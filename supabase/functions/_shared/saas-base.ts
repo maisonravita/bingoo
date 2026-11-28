@@ -996,7 +996,22 @@ export async function saasRecapMensuel(seulement?: string, apercu = false) {
     const { data: w } = await admin.from("workspaces").select("*").eq("id", wsId).single();
     if (!w || (w.profile as any)?.qa && !seulement) continue;
     const blocs: { titre: string; lignes: string[]; action: string; lien: string }[] = [];
-    for (const a of liste.slice(0, 5)) {
+    for (const a of liste.filter((x) => !String(x.slug).endsWith("-modele")).slice(0, 5)) {
+      const lienApp = a.domaine_statut === "ok" && a.domaine ? `https://${a.domaine}/` : `${site}/#/app/${a.slug}`;
+      // Site vitrine : visites et demandes reçues, et une action adaptée à un site (pas de revenu ni d'abonnés)
+      if (a.spec?.site?.page) {
+        const [{ data: vis }, ...dem] = await Promise.all([
+          admin.from("saas_app_visites").select("vues").eq("app_id", a.id).gte("jour", debut.toISOString().slice(0, 10)).lt("jour", fin.toISOString().slice(0, 10)),
+          ...["saas_app_rows", "saas_app_attente"].map((t) => admin.from(t).select("id", { count: "exact", head: true }).eq("app_id", a.id).eq("col", "demandes").gte("at", debut.toISOString()).lt("at", fin.toISOString())),
+        ]);
+        const visites = (vis ?? []).reduce((t: number, v: any) => t + Number(v.vues ?? 0), 0);
+        const demandes = dem.reduce((t: number, r: any) => t + Number(r.count ?? 0), 0);
+        const action = visites < 50 ? "Peu de visites : ajoute le lien de ton site sur ta fiche Google, ton Instagram et ta signature d'e-mail."
+          : demandes === 0 ? "Des visites mais aucune demande : demande à Bingoo! un bouton de contact plus visible en haut de la page (une seule modification)."
+          : "Ça marche : réponds à chaque demande dans la journée et demande un avis Google à tes clients contents.";
+        blocs.push({ titre: String(a.spec?.nom ?? a.slug), lignes: [`${visites.toLocaleString("fr-FR")} visite${visites > 1 ? "s" : ""} · ${demandes} demande${demandes > 1 ? "s" : ""} reçue${demandes > 1 ? "s" : ""}`], action, lien: lienApp });
+        continue;
+      }
       const ch: any = await appChiffres(a.id).catch(() => null);
       if (!ch) continue;
       const [{ count: nouveaux }, { data: vis }] = await Promise.all([
@@ -1023,10 +1038,27 @@ export async function saasRecapMensuel(seulement?: string, apercu = false) {
       blocs.push({ titre: String(a.spec?.nom ?? a.slug), lignes, action, lien });
     }
     if (!blocs.length) continue;
+    // Ce que l'abonnement a apporté le mois dernier, et ce qui repart à zéro ce mois-ci (abonnés seulement)
+    const { VENTE, limitesDe } = await import("./core.ts");
+    let compte: string[] = [];
+    if (VENTE.includes(w.plan) && ["active", "trialing", "past_due"].includes(w.plan_status ?? "")) {
+      const lim = limitesDe(w.plan);
+      const [{ count: modifs }, { count: vids }] = await Promise.all([
+        admin.from("activity").select("id", { count: "exact", head: true }).eq("workspace_id", wsId).eq("kind", "modifier_app").gte("created_at", debut.toISOString()).lt("created_at", fin.toISOString()),
+        admin.from("activity").select("id", { count: "exact", head: true }).eq("workspace_id", wsId).in("kind", ["video_libre", "video"]).gte("created_at", debut.toISOString()).lt("created_at", fin.toISOString()),
+      ]);
+      compte = [
+        `En ${debut.toLocaleDateString("fr-FR", { month: "long", timeZone: "UTC" })} : ${modifs ?? 0} modification${(modifs ?? 0) > 1 ? "s" : ""} sur ${lim.modifier} et ${vids ?? 0} vidéo${(vids ?? 0) > 1 ? "s" : ""} sur ${lim.videos}.`,
+        `Ce mois-ci, tes ${lim.modifier} modifications et tes ${lim.videos} vidéos sont de nouveau disponibles.`,
+        (vids ?? 0) < lim.videos ? `Idée : une vidéo de 20 secondes qui présente ${blocs[0].titre}, à publier sur tes réseaux.` : "",
+        `Tes sites et logiciels restent en ligne tant que ton abonnement est actif.`,
+      ].filter(Boolean);
+    }
     const titre = `Ton récap de ${mois}`;
-    const text = [titre, "", ...blocs.flatMap((b) => [b.titre, ...b.lignes.map((l) => `- ${l}`), `À faire ce mois-ci : ${b.action}`, b.lien, ""]), `Ouvrir Bingoo! : ${site}/#/explorer/createurs`].join("\n");
-    const html = `<div style="font-family:Arial,sans-serif;color:#15161A;max-width:560px"><h2 style="margin:0 0 4px">${escH(titre)}</h2><p style="color:#5B5D66;margin:0 0 16px">Ce qu'ont fait tes SaaS le mois dernier, et la prochaine marche.</p>
+    const text = [titre, "", ...blocs.flatMap((b) => [b.titre, ...b.lignes.map((l) => `- ${l}`), `À faire ce mois-ci : ${b.action}`, b.lien, ""]), ...(compte.length ? ["Ton abonnement", ...compte.map((l) => `- ${l}`), ""] : []), `Ouvrir Bingoo! : ${site}/#/explorer/createurs`].join("\n");
+    const html = `<div style="font-family:Arial,sans-serif;color:#15161A;max-width:560px"><h2 style="margin:0 0 4px">${escH(titre)}</h2><p style="color:#5B5D66;margin:0 0 16px">Ce qu'ont fait tes sites et tes logiciels le mois dernier, et la prochaine marche.</p>
 ${blocs.map((b) => `<div style="border:1px solid #E7E5E4;border-radius:14px;padding:14px 16px;margin:0 0 12px"><p style="margin:0 0 6px;font-weight:bold;font-size:17px">${escH(b.titre)}</p>${b.lignes.map((l) => `<p style="margin:3px 0;font-size:14px;color:#3F3F46">${escH(l)}</p>`).join("")}<p style="margin:10px 0 0;font-size:14px;background:#FFF7ED;color:#9A3412;padding:8px 10px;border-radius:9px"><b>À faire ce mois-ci :</b> ${escH(b.action)}</p><p style="margin:10px 0 0"><a href="${b.lien}" style="color:#C2410C;font-weight:bold;font-size:13.5px">Ouvrir ${escH(b.titre)} →</a></p></div>`).join("")}
+${compte.length ? `<div style="border-radius:14px;padding:14px 16px;margin:0 0 12px;background:#F5F5F4"><p style="margin:0 0 6px;font-weight:bold;font-size:15px">Ton abonnement</p>${compte.map((l) => `<p style="margin:3px 0;font-size:14px;color:#3F3F46">${escH(l)}</p>`).join("")}</div>` : ""}
 <p style="margin-top:6px"><a href="${site}/#/explorer/createurs" style="background:#E0531F;color:#fff;padding:10px 16px;border-radius:10px;text-decoration:none;font-weight:bold;font-size:14px">Ouvrir Bingoo!</a></p></div>`;
     if (apercu) { apercus.push({ workspace: wsId, sujet: titre, html }); continue; }
     const to = await teamAddress(w as Workspace);
