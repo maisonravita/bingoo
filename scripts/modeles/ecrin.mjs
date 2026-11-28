@@ -36,14 +36,14 @@ export const sections = [
   <style>
     #hero { position: relative; overflow: hidden; min-height: 0 !important; padding: clamp(130px, 12vw, 150px) 24px 0 !important; text-align: center; color: #fff; background: radial-gradient(ellipse 50% 40% at 55% 70%, #B5638E, transparent 70%), radial-gradient(ellipse 50% 50% at 20% 30%, #7A2B5E, transparent 70%), linear-gradient(180deg, #4A1A3C, #6E2C58 60%, #B5638E) !important; }
     #hero small { font-size: 12px; font-weight: 600; color: ${R}; }
-    #hero h1 { margin: 10px auto 0; max-width: 13ch; font-weight: 600; font-size: clamp(40px, 4.4vw, 60px); line-height: 1.1; letter-spacing: -.02em; color: #fff; }
+    #hero h1 { margin: 10px auto 0; max-width: 16ch; font-weight: 600; font-size: clamp(40px, 4.4vw, 60px); line-height: 1.1; letter-spacing: -.02em; color: #fff; }
     #hero p { margin: 16px auto 0; max-width: 400px; font-size: 14px; line-height: 1.5; color: rgb(255 255 255 / .7); }
     #hero .ec-ch { display: flex; width: min(400px, 100%); margin: 26px auto 0; padding: 3px; border-radius: 6px; background: #fff; box-shadow: 0 0 0 3px rgb(247 168 196 / .35); } #hero .ec-ch span { flex: 1; padding: 10px 12px; text-align: left; font-size: 12px; color: #8C7F88; } #hero .ec-ch a { padding: 10px 18px; border-radius: 5px; background: ${P}; color: #fff; font-size: 12px; font-weight: 600; text-decoration: none; }
     #hero .ec-ev { position: relative; height: 260px; max-width: 560px; margin: 60px auto 0; }
     .ec-c { position: absolute; bottom: -60px; width: 190px; height: 290px; border-radius: 18px; padding: 22px; text-align: left; box-shadow: 0 20px 40px -10px rgb(0 0 0 / .35); }
     .ec-c em { position: absolute; left: 24px; top: 26px; writing-mode: vertical-rl; font-style: normal; font-size: 9px; opacity: .7; } .ec-c b { position: absolute; left: 36px; top: 26px; writing-mode: vertical-rl; font-size: 14px; font-weight: 500; } .ec-c small { position: absolute; left: 36px; bottom: 26px; writing-mode: vertical-rl; font-size: 12px; }
     .ec-pu { position: absolute; right: 30px; bottom: 50px; width: 24px; height: 18px; border-radius: 4px; background: #1F0E1A; } .ec-lg { position: absolute; right: 22px; top: 22px; font-size: 22px; color: ${R}; }
-    #hero .k1 { left: 0; transform: rotate(-55deg); transform-origin: bottom right; } #hero .k2 { left: calc(50% - 95px); bottom: -40px; } #hero .k3 { right: 0; transform: rotate(55deg); transform-origin: bottom left; }
+    #hero .k1 { left: 40px; bottom: -90px; transform: rotate(-40deg); } #hero .k2 { left: calc(50% - 95px); bottom: -40px; } #hero .k3 { right: 40px; bottom: -90px; transform: rotate(40deg); }
   </style>
   <small>La banque tout-en-un, pour chacun</small>
   <h1>Une banque en ligne simple et maline</h1>
