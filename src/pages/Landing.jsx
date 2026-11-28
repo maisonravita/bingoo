@@ -238,8 +238,8 @@ export const VITRINE = [
 // [fichier, nom, légende, style à reprendre quand on part de ce modèle]
 // Une seule vidéo par style : des modèles qui ne se ressemblent pas
 const VIDEOS_RANGS = [
-  // Le choix de Jean (28/11) : les vidéos du 27/11, plus Brûlerie, Boulangerie et Trame
-  [["atelio", "Atelio", "Assistant IA pour salons · style lueur", "lueur"], ["bingoo-prisme", "Bingoo!", "Créateur d'applis · style prisme", "prisme"], ["fournil", "Boulangerie artisanale", "Rennes · style éditorial, avec images", "editorial"], ["kalia", "Kalia", "Assistant IA pour restaurants", "nuit"], ["bingoo-declic", "Bingoo!", "Du chaos à l'ordre · style déclic", "declic"], ["brulerie", "Brûlerie Nord", "Torréfacteur · style deux tons", "pop"], ["typo", "Typo", "Typographie animée · rouge et noir", "pop"], ["atelier-meche", "Atelier Mèche", "Salon de coiffure · boules et typographie", "nuit"], ["trame-film", "Trame", "Logiciel pour artisans · style film", "film"], ["bingoo-ere", "Bingoo!", "Une nouvelle ère du logiciel · film produit", "clair"]],
+  // Le choix de Jean (28/11, 18h39) : toutes les vidéos du 27/11, plus Trame
+  [["atelier-meche", "Atelier Mèche", "Salon de coiffure · boules et typographie", "nuit"], ["trame-film", "Trame", "Logiciel pour artisans · style film", "film"], ["bingoo-prisme", "Bingoo!", "Créateur d'applis · style prisme", "prisme"], ["atelio", "Atelio", "Assistant IA pour salons · style lueur", "lueur"], ["bingoo-declic", "Bingoo!", "Du chaos à l'ordre · style déclic", "declic"], ["kalia", "Kalia", "Assistant IA pour restaurants", "nuit"], ["typo", "Typo", "Typographie animée · rouge et noir", "pop"], ["bingoo-ere", "Bingoo!", "Une nouvelle ère du logiciel · film produit", "clair"]],
 ];
 const NOMS_STYLES = { film: "film", verre: "interface", lueur: "lueur", prisme: "prisme", declic: "déclic", relief: "relief", clair: "clair", aura: "aura", nuit: "nuit", pop: "deux tons", editorial: "éditorial", minimal: "minimal" };
 // Une vidéo ne tourne que quand elle est à l'écran (les bandes en contiennent une trentaine)
