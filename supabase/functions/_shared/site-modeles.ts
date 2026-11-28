@@ -92,6 +92,8 @@ export const MODELES_SITE: ModeleSite[] = [
     mots: /automatisation|automatiser|agents?|workflow|int[ée]grations?|api|connecter|zapier|ia\b|d[ée]veloppeurs?/ },
   { id: "cap", nom: "Cap", slug: "cap-modele", pour: "Appli de finances, virements, fintech",
     mots: /fintech|virements?|envoyer de l.argent|transfert|paiement mobile|appli bancaire|finances|statistiques|revenus/ },
+  { id: "floraison", nom: "Floraison", slug: "floraison-modele", pour: "Épargne, placement, crypto stable",
+    mots: /[ée]pargne|placement|rendement|crypto|stablecoin|blockchain|defi|tr[ée]sorerie|investissement|int[ée]r[êe]ts/ },
   { id: "nocta", nom: "Nocta", slug: "nocta-2v0n", pour: "Appli, produit, lancement", genre: "lancement",
     mots: /\bappli|application|startup|produit|logiciel|lancement|plateforme|[ée]v[ée]nement|festival|conf[ée]rence|salon professionnel|pr[ée]commande|liste d.attente|jeu vid[ée]o|podcast|newsletter/ },
 ];
