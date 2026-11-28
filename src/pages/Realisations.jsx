@@ -28,7 +28,7 @@ export default function Realisations() {
   const ws = useWs()?.ws, ouvert = paye(ws);
   const debloquer = () => nav("/abonnement?formule=explorer_pro&periode=mois");
   return (
-    <div className="min-h-screen text-ink" style={{ ...JK, background: `linear-gradient(rgba(246,250,255,.42), rgba(246,250,255,.42)), url(${NUAGES}) center top / 100% auto repeat-y, #EEF5FC` }}>
+    <div className="min-h-screen text-ink" style={{ ...JK, background: `linear-gradient(rgba(246,250,255,.42), rgba(246,250,255,.42)), url(${NUAGES}) center / cover no-repeat fixed, #EEF5FC` }}>
       <style>{`@import url("https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&display=swap");.ciel-mono{font-family:"Geist Mono",ui-monospace,monospace}`}</style>
       <header className="absolute inset-x-0 top-0 z-30 px-3 sm:px-6 pt-3">
         <div className="mx-auto flex h-[58px] max-w-[1240px] items-center justify-between gap-3 pl-5 pr-2 text-white">
