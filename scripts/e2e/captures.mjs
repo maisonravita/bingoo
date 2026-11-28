@@ -72,6 +72,43 @@ const photo = async (page, nom, chemin, attente = 5000) => {
   await page.goto(`${SITE}/?c=${Date.now()}`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await page.waitForTimeout(3000);
   await page.screenshot({ path: `${DOSSIER}/accueil.png` }); console.log("✓ accueil"); await ctx.close();
 }
+// CONSTRUIRE=audit-tour : tout le parcours, visiteur puis membre, ordinateur et téléphone : une capture par page,
+// erreurs JS, requêtes en échec, débordements, images cassées, éléments en orange (ancienne allure), anciens noms
+if (CONSTRUIRE === "audit-tour") {
+  const VISITEUR = [["accueil", "/accueil"], ["realisations", "/realisations"], ["auth", "/auth"], ["decouvrir", "/decouvrir"]];
+  const MEMBRE = [["explorer", "/explorer"], ["idee", "/explorer/idee"], ["modeles", "/explorer/modeles"], ["trouver", "/explorer/trouver"], ["monsaas", "/explorer/mon-saas"], ["motion", "/explorer/motion"], ["atelier", "/explorer/atelier"], ["abonnement", "/abonnement"], ["clients", "/explorer/clients"], ["reglages", "/explorer/reglages-saas"]];
+  for (const [dev, vp, mobile] of [["ordi", { width: 1440, height: 900 }, false], ["tel", { width: 390, height: 844 }, true]]) {
+    for (const [qui, liste] of [["visiteur", VISITEUR], ["membre", MEMBRE]]) {
+      const ctx = qui === "membre"
+        ? (await ouvrir(ws, { "bingoo-guide": "fini", "bingoo-parcours-vu": "1" }, { viewport: vp, isMobile: mobile, hasTouch: mobile })).ctx
+        : await browser.newContext({ viewport: vp, isMobile: mobile, hasTouch: mobile, locale: "fr-FR" });
+      for (const [nom, h] of liste) {
+        const p = await ctx.newPage(); const err = [], echecs = [];
+        p.on("pageerror", (e) => err.push("JS " + e.message.slice(0, 140)));
+        p.on("console", (m) => { if (m.type() === "error" && !/favicon|Failed to load resource/.test(m.text())) err.push(m.text().slice(0, 140)); });
+        p.on("response", (r) => { if (r.status() >= 400 && !/favicon/.test(r.url())) echecs.push(r.status() + " " + r.url().replace(/\?.*/, "").slice(0, 100)); });
+        const t0 = Date.now();
+        await p.goto(`${SITE}/?c=${t0}#${h}`, { waitUntil: "networkidle", timeout: 45000 }).catch(() => null);
+        await p.waitForTimeout(4000); const duree = Date.now() - t0;
+        const info = await p.evaluate(() => {
+          const vw = window.innerWidth;
+          const deborde = [...document.querySelectorAll("body *")].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > vw + 4 && getComputedStyle(e).position !== "fixed" && !e.closest("[class*=overflow-hidden],[class*=overflow-x],.modeles-defile,iframe"); }).map((e) => (e.tagName + "." + String(e.className).split(" ")[0] + " " + (e.innerText || "").trim().slice(0, 30)).trim()).slice(0, 4);
+          const imgs = [...document.images].filter((i) => i.complete && i.naturalWidth === 0 && i.src).map((i) => i.src.slice(0, 90)).slice(0, 4);
+          // ancienne allure : boutons ou fonds orange
+          const orange = [...document.querySelectorAll("button, a, span, div")].filter((e) => { const c = getComputedStyle(e); const bg = c.backgroundColor; const m = bg.match(/rgba?\((\d+), (\d+), (\d+)/); return m && +m[1] > 200 && +m[2] > 60 && +m[2] < 130 && +m[3] < 80 && e.getBoundingClientRect().width > 20; }).map((e) => (e.innerText || e.tagName).trim().slice(0, 25)).slice(0, 5);
+          const txt = document.body.innerText;
+          const anciens = ["Kairo", "Nexora", "Explorer les SaaS", "Trouver mon SaaS", "Acheter ou vendre", "Mes favoris", "Valider une idée"].filter((m) => txt.includes(m));
+          return { titre: document.title, h1: (document.querySelector("h1")?.innerText || "").replace(/\s+/g, " ").slice(0, 60), url: location.hash, hauteur: document.body.scrollHeight, deborde, imgs, orange, anciens, vide: txt.trim().length < 80 };
+        }).catch((e) => ({ erreur: e.message.slice(0, 80) }));
+        await p.screenshot({ path: `${DOSSIER}/tour-${dev}-${qui}-${nom}.jpg`, type: "jpeg", quality: 72 });
+        console.log("TOUR " + JSON.stringify({ dev, qui, nom, duree, ...info, erreurs: [...new Set(err)].slice(0, 4), echecs: [...new Set(echecs)].slice(0, 4) }));
+        await p.close();
+      }
+      await ctx.close();
+    }
+  }
+  console.log("✓ audit-tour");
+}
 // CONSTRUIRE=audit : audit de la page d'accueil (ordinateur et téléphone) : vitesse, erreurs, débordements, images, vidéo
 if (CONSTRUIRE === "audit") {
   for (const [nom, vp, mobile] of [["ordi", { width: 1440, height: 900 }, false], ["tel", { width: 390, height: 844 }, true]]) {
@@ -1733,7 +1770,7 @@ if (CONSTRUIRE === "spec") {
     await page.screenshot({ path: `${DOSSIER}/atelier-${CAS}-fin.png`, fullPage: true }).catch(() => null);
   }
   await ctx.close();
-} else if (CONSTRUIRE === "page-modeles" || CONSTRUIRE === "recap-mail" || CONSTRUIRE === "arret" || CONSTRUIRE === "mon-site" || CONSTRUIRE === "accueil-complet" || CONSTRUIRE === "realisations" || CONSTRUIRE === "film-cartes" || CONSTRUIRE === "film-presentation" || CONSTRUIRE === "modele-site" || CONSTRUIRE === "verif-offres" || CONSTRUIRE === "abonnement" || CONSTRUIRE === "gratuit" || CONSTRUIRE === "premier-client" || CONSTRUIRE === "audit" || CONSTRUIRE === "motion" || CONSTRUIRE === "video-produit" || CONSTRUIRE === "film" || CONSTRUIRE === "selection" || CONSTRUIRE === "plan" || CONSTRUIRE === "quatre" || CONSTRUIRE === "photos" || CONSTRUIRE === "diag-site" || CONSTRUIRE === "vitrine" || CONSTRUIRE === "connecteurs" || CONSTRUIRE === "pages" || CONSTRUIRE === "videos-varies" || CONSTRUIRE === "lien-public" || CONSTRUIRE === "stores" || CONSTRUIRE === "style-outil" || CONSTRUIRE === "brouillon" || CONSTRUIRE === "connexions" || CONSTRUIRE === "rdv-photos" || CONSTRUIRE === "acompte" || CONSTRUIRE === "marche" || CONSTRUIRE === "marche-paye" || CONSTRUIRE === "marche-locataire" || CONSTRUIRE === "flux" || CONSTRUIRE === "semis" || CONSTRUIRE === "plan-apercu" || CONSTRUIRE === "motion-style" || CONSTRUIRE === "modeles-video" || CONSTRUIRE === "video-images" || CONSTRUIRE === "video-clip" || CONSTRUIRE === "automatisations" || CONSTRUIRE === "gratuit-ia" || CONSTRUIRE === "visiteur-apercu" || CONSTRUIRE === "galerie" || CONSTRUIRE === "vitrine-accueil" || CONSTRUIRE === "edition-directe" || CONSTRUIRE === "modif-rendue" || CONSTRUIRE === "support" || CONSTRUIRE === "support-ecran" || CONSTRUIRE === "blog" || CONSTRUIRE === "pages") {
+} else if (CONSTRUIRE === "page-modeles" || CONSTRUIRE === "recap-mail" || CONSTRUIRE === "arret" || CONSTRUIRE === "mon-site" || CONSTRUIRE === "accueil-complet" || CONSTRUIRE === "realisations" || CONSTRUIRE === "audit-tour" || CONSTRUIRE === "film-cartes" || CONSTRUIRE === "film-presentation" || CONSTRUIRE === "modele-site" || CONSTRUIRE === "verif-offres" || CONSTRUIRE === "abonnement" || CONSTRUIRE === "gratuit" || CONSTRUIRE === "premier-client" || CONSTRUIRE === "audit" || CONSTRUIRE === "motion" || CONSTRUIRE === "video-produit" || CONSTRUIRE === "film" || CONSTRUIRE === "selection" || CONSTRUIRE === "plan" || CONSTRUIRE === "quatre" || CONSTRUIRE === "photos" || CONSTRUIRE === "diag-site" || CONSTRUIRE === "vitrine" || CONSTRUIRE === "connecteurs" || CONSTRUIRE === "pages" || CONSTRUIRE === "videos-varies" || CONSTRUIRE === "lien-public" || CONSTRUIRE === "stores" || CONSTRUIRE === "style-outil" || CONSTRUIRE === "brouillon" || CONSTRUIRE === "connexions" || CONSTRUIRE === "rdv-photos" || CONSTRUIRE === "acompte" || CONSTRUIRE === "marche" || CONSTRUIRE === "marche-paye" || CONSTRUIRE === "marche-locataire" || CONSTRUIRE === "flux" || CONSTRUIRE === "semis" || CONSTRUIRE === "plan-apercu" || CONSTRUIRE === "motion-style" || CONSTRUIRE === "modeles-video" || CONSTRUIRE === "video-images" || CONSTRUIRE === "video-clip" || CONSTRUIRE === "automatisations" || CONSTRUIRE === "gratuit-ia" || CONSTRUIRE === "visiteur-apercu" || CONSTRUIRE === "galerie" || CONSTRUIRE === "vitrine-accueil" || CONSTRUIRE === "edition-directe" || CONSTRUIRE === "modif-rendue" || CONSTRUIRE === "support" || CONSTRUIRE === "support-ecran" || CONSTRUIRE === "blog" || CONSTRUIRE === "pages") {
   console.log("Compte gratuit photographié");
 } else if (!CONSTRUIRE) {
   const { ctx, page } = await ouvrir(ws);
