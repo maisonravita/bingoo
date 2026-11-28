@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import Logo from "../components/Logo";
+import mascotte from "../assets/mascotte-blanche.png";
 import { cx } from "../lib/utils";
 import { legalReady } from "./Legal";
 import ResultatsBingoo from "../components/ResultatsBingoo";
@@ -316,6 +317,25 @@ function Vitrine({ choisir }) {
 
 // Les cartes de la vitrine (SaaS, vidéos) remplissent le champ d'idée du haut de page
 const remplirIdee = (texte, genre) => window.dispatchEvent(new CustomEvent("bingoo-remplir", { detail: { texte, genre } }));
+// Ce que Bingoo! construit (défilé sous le ciel)
+const CREATIONS = [["Sites vitrines", "M3 5h18v14H3zM3 9h18"], ["Logiciels SaaS", "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"], ["Applications", "M7 2h10v20H7zM11 18h2"], ["Jeux", "M6 11h4M8 9v4M15 12h.01M18 10h.01M17.3 5H6.7a4 4 0 0 0-4 3.6L2 15a3 3 0 0 0 5.2 2l1.6-2h6.4l1.6 2A3 3 0 0 0 22 15l-.7-6.4A4 4 0 0 0 17.3 5Z"], ["Vidéos motion design", "M8 5v14l11-7Z"], ["Outils en ligne", "M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4Z"], ["Prise de rendez-vous", "M4 5h16v16H4zM4 9h16M8 3v4M16 3v4"], ["Boutiques", "M5 7h14l-1 13H6ZM9 7a3 3 0 0 1 6 0"]];
+
+/** Les vrais modèles de la bibliothèque en arc (vignettes réelles), sous le champ de création */
+function ArcModeles() {
+  const liste = ["cadran", "boussole", "abri", "halo", "nuage", "socle", "pilier", "signal", "floraison"];
+  const mid = (liste.length - 1) / 2;
+  return (
+    <div className="hero-in mx-auto mt-14 hidden max-w-[1180px] sm:block" style={{ perspective: "1400px", animationDelay: ".3s" }} aria-hidden>
+      <div className="flex items-center justify-center gap-3" style={{ transformStyle: "preserve-3d" }}>
+        {liste.map((slug, i) => { const d = i - mid, a = Math.abs(d); return (
+          <div key={slug} className="arc-carte shrink-0 overflow-hidden rounded-[14px] border border-white/60 bg-white shadow-[0_20px_40px_-18px_rgba(0,40,100,.55)]" style={{ width: a === 0 ? 170 : 150 - a * 8, height: a === 0 ? 200 : 186 - a * 10, transform: `rotateY(${-d * 11}deg) translateZ(${-a * a * 14}px)`, opacity: 1 - a * 0.06 }}>
+            <img src={`/vitrine/${slug}.jpg`} alt="" className="h-full w-full object-cover object-left-top" loading="lazy" />
+          </div>); })}
+      </div>
+    </div>
+  );
+}
+
 function IdeeHero({ nav, nb }) {
   const [texte, setTexte] = useState(""), [choix, setChoix] = useState(null), [busy, setBusy] = useState(false), [compte, setCompte] = useState(null);
   // Le genre se lit dans la phrase (« un site… », « une app mobile… ») tant que le membre n'a pas choisi lui-même
@@ -367,11 +387,11 @@ function IdeeHero({ nav, nb }) {
             ))}
           </div>
         )}
-        <button type="submit" disabled={busy} className="w-full sm:w-auto sm:ml-auto inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-accent px-4 py-2.5 text-[15px] font-semibold text-white transition hover:bg-accent-dark disabled:opacity-60">{busy ? "Un instant…" : <>{url ? "Faire ma version" : "Construire mon idée"} <Arrow /></>}</button>
+        <button type="submit" disabled={busy} className="hero-envoyer w-full sm:w-auto sm:ml-auto inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-accent px-4 py-2.5 text-[15px] font-semibold text-white transition hover:bg-accent-dark disabled:opacity-60">{busy ? "Un instant…" : <>{url ? "Faire ma version" : "Construire mon idée"} <Arrow /></>}</button>
       </div>
     </form>
-    <p className="hero-in mx-auto mt-3 max-w-[720px] px-1 text-left text-[13px] text-ink-soft" style={{ animationDelay: ".2s" }}>{url ? "Bingoo! relève ses couleurs, ses polices et son organisation. Jamais ses textes, ses images ni son logo." : type === "video" ? "20 secondes en motion design, à tes couleurs, avec une musique libre de droits. Compris dans Essentiel : 5 vidéos par mois." : type === "outil" ? "Ton premier outil ou jeu est offert, sans carte bancaire." : type === "site" ? "Ton site en ligne en quelques minutes : tes services, tes prix, tes horaires et un formulaire." : "Écrans, comptes clients et abonnements sur ton Stripe. Tu vois l'aperçu avant de payer."}</p>
-    <div className="hero-in mx-auto mt-8 flex max-w-[1080px] flex-wrap justify-center gap-2" style={{ animationDelay: ".24s" }}>
+    <p className="hero-aide hero-in mx-auto mt-3 max-w-[720px] px-1 text-left text-[13px] text-ink-soft" style={{ animationDelay: ".2s" }}>{url ? "Bingoo! relève ses couleurs, ses polices et son organisation. Jamais ses textes, ses images ni son logo." : type === "video" ? "20 secondes en motion design, à tes couleurs, avec une musique libre de droits. Compris dans Essentiel : 5 vidéos par mois." : type === "outil" ? "Ton premier outil ou jeu est offert, sans carte bancaire." : type === "site" ? "Ton site en ligne en quelques minutes : tes services, tes prix, tes horaires et un formulaire." : "Écrans, comptes clients et abonnements sur ton Stripe. Tu vois l'aperçu avant de payer."}</p>
+    <div className="hero-amorces hero-in mx-auto mt-8 flex max-w-[1080px] flex-wrap justify-center gap-2" style={{ animationDelay: ".24s" }}>
       {[["Créer un site web", "Crée-moi un site pour "], ["Créer un SaaS", "Crée-moi un logiciel pour "], ["Créer une application", "Crée-moi une application pour "], ["Créer un jeu", "Crée-moi un jeu de "], ["Créer une vidéo", "Crée-moi une vidéo pour "]].map(([l, t]) => (
         <button key={l} type="button" onClick={() => amorcer(t)} className="rounded-full border border-line bg-white px-4 py-2 text-[14px] font-medium text-ink transition hover:border-ink/30">{l}</button>
       ))}
@@ -417,46 +437,90 @@ export default function Landing() {
   const SECTION = "reveal scroll-mt-24 border-t border-line px-5 sm:px-10 py-20 sm:py-28";
   return (
     <div className="min-h-full bg-white text-ink" style={JK}>
-      <style>{`@keyframes land-in{from{opacity:0;transform:translateY(10px)}}.land-in{animation:land-in .45s ease-out both}@media (prefers-reduced-motion: reduce){.land-in{animation:none}}`}</style>
+      <style>{`@import url("https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&display=swap");.ciel-mono{font-family:"Geist Mono",ui-monospace,monospace}@keyframes ciel-defile{to{transform:translateX(-50%)}}.ciel-defile{animation:ciel-defile 40s linear infinite}.ciel .hero-aide{color:rgba(255,255,255,.88)}.ciel .hero-envoyer{background:#D9F96B;color:#0B1B33}.ciel .hero-envoyer:hover{background:#E6FB92}.ciel .hero-amorces button{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.35);color:#fff;backdrop-filter:blur(6px)}.ciel .hero-amorces button:last-child{background:#0B1B33;border-color:#0B1B33}.arc-carte{transition:transform .5s}@media (prefers-reduced-motion: reduce){.ciel-defile{animation:none}}@keyframes land-in{from{opacity:0;transform:translateY(10px)}}.land-in{animation:land-in .45s ease-out both}@media (prefers-reduced-motion: reduce){.land-in{animation:none}}`}</style>
 
-      {/* Menu flottant sombre, en pilule */}
-      <header className="sticky top-0 z-30 px-3 sm:px-6 pt-3">
-        <div className={cx("mx-auto flex h-[60px] max-w-[1180px] items-center justify-between gap-3 rounded-full bg-[#15171F]/95 pl-5 pr-2 text-white backdrop-blur border border-white/[.06] transition-shadow", defile ? "shadow-[0_18px_40px_-18px_rgba(0,0,0,.7)]" : "shadow-[0_18px_40px_-22px_rgba(0,0,0,.5)]")}>
-          <button onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} aria-label="Bingoo!, haut de page" className="shrink-0"><Logo height={28} inverse /></button>
-          <nav aria-label="Navigation principale" className="hidden lg:flex items-center gap-1 text-[14.5px] font-medium whitespace-nowrap">
-            {[["Réalisations", "realisations"], ["Comment ça marche", "comment"], ["Explorer", "explorer"], ["Tarifs", "prix"]].map(([t, id]) => <a key={id} href={`#${id}`} onClick={scrollTo(id)} className="rounded-full px-3.5 py-2 text-white/75 hover:bg-white/10 hover:text-white transition">{t}</a>)}
+      {/* Menu posé sur le ciel : la mascotte en blanc, liens en capitales, bouton citron (devient bleu nuit au défilement) */}
+      <header className={cx("fixed inset-x-0 top-0 z-30 px-3 sm:px-6 pt-3 transition-colors", defile && "pt-2")}>
+        <div className={cx("mx-auto flex h-[58px] max-w-[1240px] items-center justify-between gap-3 rounded-full pl-5 pr-2 text-white transition-all", defile ? "bg-[#0B3F8F]/90 backdrop-blur shadow-[0_18px_40px_-20px_rgba(0,20,60,.6)]" : "bg-transparent")}>
+          <button onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} aria-label="Bingoo!, haut de page" className="shrink-0"><img src={mascotte} alt="Bingoo!" className="h-8 w-auto select-none" draggable={false} /></button>
+          <nav aria-label="Navigation principale" className="ciel-mono hidden lg:flex items-center gap-1 text-[11.5px] tracking-[.12em] uppercase whitespace-nowrap">
+            {[["Réalisations", "realisations"], ["Comment ça marche", "comment"], ["Explorer", "explorer"], ["Tarifs", "prix"]].map(([t, id]) => <a key={id} href={`#${id}`} onClick={scrollTo(id)} className="rounded-full px-3.5 py-2 text-white/90 hover:bg-white/15 hover:text-white transition">{t}</a>)}
             <div className="group relative">
-              <button type="button" aria-haspopup="true" className="flex items-center gap-1 rounded-full px-3.5 py-2 text-white/75 hover:bg-white/10 hover:text-white transition">Comparer<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden><path d="m6 9 6 6 6-6" /></svg></button>
+              <button type="button" aria-haspopup="true" className="flex items-center gap-1.5 rounded-full px-3.5 py-2 uppercase tracking-[.12em] text-white/90 hover:bg-white/15 hover:text-white transition">Comparer<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden><path d="m6 9 6 6 6-6" /></svg></button>
               <div className="invisible absolute left-0 top-full pt-2 opacity-0 transition group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
-                <div className="w-56 rounded-2xl border border-white/10 bg-[#15171F] p-1.5 shadow-2xl">{COMPARER.map(([t, href]) => <a key={href} href={href} className="block rounded-xl px-3 py-2.5 text-[14px] text-white/80 hover:bg-white/10 hover:text-white">{t}</a>)}</div>
+                <div className="w-56 rounded-2xl border border-white/10 bg-[#0B3F8F] p-1.5 shadow-2xl normal-case tracking-normal">{COMPARER.map(([t, href]) => <a key={href} href={href} className="block rounded-xl px-3 py-2.5 text-[14px] text-white/85 hover:bg-white/10 hover:text-white" style={JK}>{t}</a>)}</div>
               </div>
             </div>
-            <a href="#faq" onClick={scrollTo("faq")} className="rounded-full px-3.5 py-2 text-white/75 hover:bg-white/10 hover:text-white transition">FAQ</a>
+            <a href="#faq" onClick={scrollTo("faq")} className="rounded-full px-3.5 py-2 text-white/90 hover:bg-white/15 hover:text-white transition">FAQ</a>
           </nav>
-          <div className="flex items-center gap-1.5 sm:gap-2 text-[14px] sm:text-[15px] font-semibold whitespace-nowrap">
-            <button onClick={() => nav("/connexion?mode=login")} className="rounded-full px-3 sm:px-4 py-2.5 text-white/80 hover:text-white hover:bg-white/10 transition">Se connecter</button>
-            <button onClick={go} className="rounded-full bg-white text-[#15171F] px-4 sm:px-5 py-2.5 hover:bg-white/90 transition">Commencer</button>
+          <div className="ciel-mono flex items-center gap-1.5 sm:gap-2 text-[11.5px] tracking-[.12em] uppercase whitespace-nowrap">
+            <button onClick={() => nav("/connexion?mode=login")} className="rounded-full px-3 sm:px-4 py-2.5 uppercase tracking-[.12em] text-white/90 hover:text-white hover:bg-white/15 transition">Se connecter</button>
+            <button onClick={go} className="rounded-full bg-[#D9F96B] px-4 sm:px-5 py-2.5 uppercase tracking-[.12em] text-[#0B1B33] hover:bg-[#E6FB92] transition">Commencer</button>
           </div>
         </div>
       </header>
 
       <main>
-        {/* 1. Tout commence par une idée : le champ de création, au centre */}
-        <section className="relative overflow-hidden px-5 sm:px-10 pt-14 sm:pt-24 pb-16 sm:pb-24 text-center">
-          <div className="fx-grille" aria-hidden />
-          <span className="fx-aurore h-[360px] w-[360px] bg-[#F6A06B] left-[8%] top-[60px]" aria-hidden />
-          <span className="fx-aurore h-[320px] w-[320px] bg-[#9B6BFF] right-[8%] top-[140px]" style={{ animationDelay: "-6s" }} aria-hidden />
-          <div className="relative z-[1]">
-          <h1 className="hero-in mx-auto max-w-[1180px]">
-            <span className="block text-[34px] sm:text-[56px] lg:text-[72px] font-medium leading-[1.08] tracking-[-.02em] text-[#3A3F55]">Donne ton idée.</span>
-            <span className="mt-1 block text-[42px] sm:text-[68px] lg:text-[88px] font-bold leading-[1.04] tracking-[-.035em] text-ink">Bingoo! <span className="fx-texte">la construit.</span></span>
-          </h1>
-          <p className="hero-in mx-auto mt-6 sm:mt-8 max-w-[720px] text-[17px] sm:text-[21px] leading-[1.45] text-[#3A3F55]" style={{ animationDelay: ".1s" }}><b className="font-semibold text-[#1E2030]">Pas besoin de savoir coder pour donner vie à tes idées.</b> Crée tes sites web, applications, logiciels, jeux vidéo, blogs et vidéos en motion design avec Bingoo!, sans écrire une seule ligne de code.</p>
-          <IdeeHero nav={nav} nb={nb} />
-          <div id="film" className="hero-in mx-auto mt-16 sm:mt-20 max-w-[1120px] scroll-mt-24 text-left" style={{ animationDelay: ".3s" }}>
+        {/* 1. Le ciel : le titre en deux tons, le champ de création, puis les vrais modèles de la bibliothèque en arc */}
+        <section className="ciel px-2 pt-2 sm:px-3 sm:pt-3">
+          <div className="relative overflow-hidden rounded-[22px] px-5 sm:px-10 pt-[120px] sm:pt-[150px] pb-10 text-center text-white" style={{ background: "url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/1c733c20-b282-410b-b2f3-73868a74d9ce.jpg) center 40% / cover, #1E7FD6" }}>
+            <div className="relative z-[1]">
+              <h1 className="hero-in mx-auto max-w-[1000px] text-[40px] sm:text-[62px] lg:text-[74px] font-medium leading-[1.04] tracking-[-.045em]">
+                <span className="block text-white">Donne ton idée.</span>
+                <span className="block text-[#D6ECFF]">Bingoo! la construit.</span>
+              </h1>
+              <p className="hero-in mx-auto mt-6 max-w-[600px] text-[16px] sm:text-[18px] leading-[1.5] text-white/90" style={{ animationDelay: ".1s" }}>Pas besoin de savoir coder. Crée tes sites web, logiciels, applications, jeux et vidéos en une phrase : Bingoo! les construit, les teste et les met en ligne.</p>
+              <IdeeHero nav={nav} nb={nb} />
+              <ArcModeles />
+              <p className="ciel-mono mt-6 text-[11px] uppercase tracking-[.14em] text-white/85">{VITRINE.length} modèles prêts · ton premier outil offert</p>
+            </div>
+          </div>
+        </section>
+
+        {/* Ce qu'on peut créer, en défilé continu */}
+        <div className="overflow-hidden py-7 [mask-image:linear-gradient(90deg,transparent,#000_8%,#000_92%,transparent)]" aria-label="Ce que Bingoo! construit">
+          <div className="ciel-defile flex w-max gap-14 text-[17px] font-semibold text-[#9AA0AE]">
+            {[0, 1].map((c) => <div key={c} aria-hidden={c === 1 ? true : undefined} className="flex shrink-0 gap-14">{CREATIONS.map(([t, d]) => <span key={t} className="inline-flex items-center gap-2 whitespace-nowrap"><svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>{t}</span>)}</div>)}
+          </div>
+        </div>
+
+        {/* À propos : la phrase en deux tons et les chiffres en cartes */}
+        <section className="px-5 sm:px-10 pt-16 sm:pt-24 pb-10">
+          <p className="ciel-mono text-center text-[11px] uppercase tracking-[.16em] text-ink">• À propos</p>
+          <h2 className="mx-auto mt-5 max-w-[900px] text-center text-[32px] sm:text-[46px] font-medium leading-[1.12] tracking-[-.04em] text-ink">
+            Le constructeur qui transforme ton idée <span className="inline-grid h-[.9em] w-[.9em] place-items-center rounded-full bg-[#1E8BEA] align-[-.08em] text-white"><svg viewBox="0 0 24 24" className="h-[.5em] w-[.5em]" fill="currentColor" aria-hidden><path d="M12 2 14.6 9.4 22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6Z" /></svg></span> en site, logiciel <span className="text-[#9AA0AE]">et <span className="inline-grid h-[.9em] w-[.9em] place-items-center rounded-full bg-[#D9F96B] align-[-.08em] text-[#0B1B33]"><svg viewBox="0 0 24 24" className="h-[.5em] w-[.5em]" fill="currentColor" aria-hidden><path d="M8 5v14l11-7Z" /></svg></span> vidéo</span>
+          </h2>
+          <div className="mx-auto mt-14 grid max-w-[1120px] gap-4 md:grid-cols-3">
+            <div className="relative min-h-[260px] overflow-hidden rounded-[20px] bg-[#1E8BEA]">
+              <img src="/vitrine/altiere.jpg" alt="" className="absolute inset-0 h-full w-full object-cover opacity-90" loading="lazy" />
+              <div className="absolute inset-x-3 bottom-3 rounded-[14px] bg-white p-5 text-left"><p className="text-[46px] font-medium leading-none tracking-[-.04em] text-ink tnum">{VITRINE.length}</p><p className="mt-2 text-[13px] text-ink-soft">modèles de sites et de logiciels, prêts à prendre ton nom et tes textes.</p></div>
+            </div>
+            <div className="flex min-h-[260px] flex-col justify-between rounded-[20px] bg-[#F1F2F4] p-5 text-left">
+              <div><p className="text-[12.5px] text-ink-soft">Lignes de code à écrire</p><p className="mt-3 text-[46px] font-medium leading-none tracking-[-.04em] text-ink">0</p></div>
+              <p className="text-[14px] leading-relaxed text-ink">Tu décris ton projet en une phrase. Bingoo! le construit, le teste comme un vrai client et le met en ligne à ton nom.</p>
+            </div>
+            <div className="grid gap-4">
+              <div className="flex flex-col justify-between rounded-[20px] bg-[#D9F96B] p-5 text-left"><p className="text-[12.5px] text-[#2B3A0A]">SaaS et applis suivis</p><p className="mt-2 text-[46px] font-medium leading-none tracking-[-.04em] text-[#0B1B33] tnum">{nb ? `${(Math.floor(nb / 1000) * 1000).toLocaleString("fr-FR")}+` : "…"}</p><p className="mt-4 text-[13px] text-[#2B3A0A]">avec leurs revenus, pour partir d'une idée qui marche déjà.</p></div>
+              <div className="flex items-center justify-between rounded-[20px] bg-[#0B1B33] px-5 py-5 text-white"><p className="text-[13px] text-white/75">Ton premier outil</p><p className="text-[30px] font-medium tracking-[-.03em]">offert</p></div>
+            </div>
+          </div>
+        </section>
+
+        {/* Ce que tu peux créer : trois cartes et une photo d'un vrai modèle */}
+        <section className="px-5 sm:px-10 pt-14 pb-20 text-center">
+          <p className="ciel-mono text-[11px] uppercase tracking-[.16em] text-ink">• Ce que tu peux créer</p>
+          <h2 className="mx-auto mt-5 max-w-[760px] text-[32px] sm:text-[44px] font-medium leading-[1.1] tracking-[-.04em] text-ink">Sites, logiciels et vidéos, construits pour toi</h2>
+          <p className="mx-auto mt-4 max-w-[480px] text-[15px] text-ink-soft">Que tu lances ton activité ou que tu la fasses grandir, Bingoo! s'occupe de la technique : toi, tu choisis.</p>
+          <button onClick={versIdee} className="ciel-mono mt-7 inline-flex items-center gap-3 rounded-full bg-[#0B1B33] py-1.5 pl-5 pr-1.5 text-[11.5px] uppercase tracking-[.14em] text-white hover:bg-black transition">Commencer <span className="grid h-8 w-8 place-items-center rounded-full bg-[#D9F96B] text-[#0B1B33]"><Arrow className="h-3.5 w-3.5" /></span></button>
+          <div className="mx-auto mt-12 grid max-w-[1120px] gap-3 rounded-[22px] bg-[#F1F2F4] p-3 text-left md:grid-cols-[1fr_1fr_1fr_1.3fr]">
+            {[["Sites web", "Vitrine, rendez-vous, devis : un site complet avec ses photos, sur ton nom de domaine.", "M3 5h18v14H3zM3 9h18"], ["Logiciels SaaS", "Comptes clients, abonnements sur ton Stripe, espace d'administration : prêt à vendre.", "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"], ["Vidéos motion design", "20 secondes animées à tes couleurs, pour TikTok, Reels et ta page d'accueil.", "M8 5v14l11-7Z"]].map(([t, d, ic]) => (
+              <div key={t} className="flex min-h-[230px] flex-col rounded-[16px] bg-white p-5"><span className="grid h-9 w-9 place-items-center rounded-lg bg-[#D9F96B] text-[#0B1B33]"><svg viewBox="0 0 24 24" className="h-4.5 w-4.5" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={ic} /></svg></span><p className="mt-auto text-[18px] font-medium tracking-[-.02em] text-ink">{t}</p><p className="mt-2 text-[13px] leading-relaxed text-ink-soft">{d}</p></div>
+            ))}
+            <div className="min-h-[230px] overflow-hidden rounded-[16px]"><img src="/vitrine/boussole.jpg" alt="Un site de cabinet de conseil construit avec Bingoo!" className="h-full w-full object-cover" loading="lazy" /></div>
+          </div>
+          <div id="film" className="mx-auto mt-16 max-w-[1120px] scroll-mt-24 text-left">
             <FilmAuto />
             <p className="mt-3 text-[13px] text-ink-faint">Film réel, accéléré : une idée tapée, Bingoo! qui construit, le résultat en ligne.</p>
-          </div>
           </div>
         </section>
 
