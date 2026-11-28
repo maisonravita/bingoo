@@ -1067,12 +1067,12 @@ function Securite({ s, nav }) {
   return (
     <Carte>
       <div className="flex items-center gap-2">
-        <span className={cx("grid h-6 w-6 place-items-center rounded-full text-white", s.ok ? "bg-[#29845A]" : "bg-[#C2410C]")}>{s.ok ? "✓" : "!"}</span>
+        <span className={cx("grid h-6 w-6 place-items-center rounded-full text-white", s.ok ? "bg-[#29845A]" : "bg-[#0F4FC0]")}>{s.ok ? "✓" : "!"}</span>
         <h2 className="text-[14px] font-semibold">Contrôle de sécurité</h2>
       </div>
       <p className="mt-1 text-[12.5px] text-[#616161]">{s.ok ? `Tout est propre : ${s.ecrans} écrans et sections relus.` : "Bingoo! a trouvé un point à corriger."}</p>
       <ul className="mt-3 space-y-2">
-        {s.points.map((p) => <li key={p.k} className="flex gap-2.5 text-[13px]"><span className={cx("mt-0.5 font-bold", p.ok ? "text-[#29845A]" : "text-[#C2410C]")}>{p.ok ? "✓" : "✗"}</span><span>{p.t}{!p.ok && <span className="block text-[12px] text-[#8A8A8A]">Dans : {p.ou.join(", ")}</span>}</span></li>)}
+        {s.points.map((p) => <li key={p.k} className="flex gap-2.5 text-[13px]"><span className={cx("mt-0.5 font-bold", p.ok ? "text-[#29845A]" : "text-[#0F4FC0]")}>{p.ok ? "✓" : "✗"}</span><span>{p.t}{!p.ok && <span className="block text-[12px] text-[#8A8A8A]">Dans : {p.ou.join(", ")}</span>}</span></li>)}
       </ul>
       {!s.ok && <button onClick={() => nav("/explorer/atelier")} className="mt-3 rounded-lg bg-[#303030] px-3 py-1.5 text-[12.5px] font-semibold text-white">Corriger dans l'atelier</button>}
     </Carte>

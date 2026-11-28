@@ -72,7 +72,7 @@ export const MODELES = [
     accroche: "Une vitrine avec panier, des commandes suivies jusqu'à la livraison, et le client prévenu à chaque étape.",
     metiers: ["Créatrice de bougies", "Épicerie fine", "Fleuriste", "Caviste", "Boutique de vêtements", "Librairie"],
     fonctions: ["Vitrine publique avec panier et commande", "Commandes : nouvelle, en préparation, expédiée, livrée", "E-mail au client à chaque étape", "Produits, prix, stock et catégories", "Ventes, panier moyen et meilleurs produits"],
-    couleur: "#C2410C", exemple: "Lumio, pour une créatrice de bougies",
+    couleur: "#0F4FC0", exemple: "Lumio, pour une créatrice de bougies",
   },
   {
     id: "formation", titre: "Formation en ligne", ref: { domaine: "thinkific.com", nom: "Thinkific", categorie: "Éducation et formation" },
@@ -110,7 +110,7 @@ export const MODELES = [
     couleur: "#475569", exemple: "Carnet, pour une équipe",
   },
 ];
-const COULEURS = ["#1F3D33", "#475569", "#9F1239", "#C2410C", "#B45309", "#0F766E", "#15803D", "#0E7490", "#2563EB", "#4338CA", "#7C3AED", "#BE185D", "#111827"];
+const COULEURS = ["#1F3D33", "#475569", "#9F1239", "#0F4FC0", "#B45309", "#0F766E", "#15803D", "#0E7490", "#2563EB", "#4338CA", "#7C3AED", "#BE185D", "#111827"];
 
 export default function Modeles() {
   const { session, ws } = useWs();

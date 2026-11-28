@@ -1140,7 +1140,7 @@ function Idees() {
 const VERDICT = {
   rentable: ["Petite niche rentable", "#15803D", "#DCFCE7", "Peu de concurrents, et de petits SaaS y gagnent déjà de l'argent. La meilleure place pour démarrer."],
   ouverte: ["Niche ouverte", "#1D4ED8", "#DBEAFE", "Des SaaS de taille modeste y gagnent de l'argent et la concurrence reste raisonnable."],
-  disputee: ["Très disputée", "#C2410C", "#FFEDD5", "Beaucoup de concurrents : il faudra viser un public précis pour te distinguer."],
+  disputee: ["Très disputée", "#0F4FC0", "#FFEDD5", "Beaucoup de concurrents : il faudra viser un public précis pour te distinguer."],
   geants: ["Tenue par des géants", "#6B7280", "#F3F4F6", "Les seuls revenus connus sont ceux de très grandes entreprises. Difficile d'y entrer seul."],
   a_prouver: ["Pas encore de preuve", "#6B7280", "#F3F4F6", "Aucun revenu connu pour l'instant dans la base. À valider avant d'y aller."],
 };

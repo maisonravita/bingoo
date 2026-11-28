@@ -293,7 +293,7 @@ function Reflexion({ pense, enCours }) {
 const IDEES_SAAS = ["Ajoute une page de tarifs", "Ajoute un tableau de bord de mes ventes", "Ajoute une page d'aide pour mes clients", "Ajoute un export CSV", "Change les couleurs"];
 const IDEES_SITE = ["Change la couleur du site", "Rends l'accroche plus chaleureuse", "Ajoute une question sur les délais", "Mets mes tarifs à jour", "Ajoute une section à propos"];
 // Un vrai problème trouvé par le robot (journal de vérification) : pastille orange, pas une coche verte
-const Alerte = () => <span className="grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full bg-[#FDECD8] text-[11px] font-black text-[#C2410C]">!</span>;
+const Alerte = () => <span className="grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full bg-[#FDECD8] text-[11px] font-black text-[#0F4FC0]">!</span>;
 const Coche = ({ ok }) => ok
   ? <span className="grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full bg-good/15 text-good"><svg viewBox="0 0 24 24" className="h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 5 5 9-10" /></svg></span>
   : <span className="h-[18px] w-[18px] shrink-0 animate-spin rounded-full border-2 border-line border-t-[#1765E8]" />;
@@ -753,7 +753,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
                     // Écran fait main : l'IA ne le réécrit pas, l'équipe est prévenue (alerte admin) : pas de bouton qui ne ferait rien
                     if (e.modele) return <span key={id} className="rounded-lg bg-paper px-3 py-1.5 text-[12.5px] text-ink-soft">« {e.titre} » : signalé à l'équipe Bingoo!, corrigé sous 24 h</span>;
                     if ((app.verif.offerts?.[id] ?? 0) >= 2) return <span key={id} className="rounded-lg bg-paper px-3 py-1.5 text-[12.5px] text-ink-soft">« {e.titre} » : décris le souci dans l'atelier</span>;
-                    return <button key={id} onClick={() => envoyer(`Corrige l'écran « ${e.titre} » : ${String(err).slice(0, 300) || "il ne fonctionne pas correctement"}`, id)} className="rounded-lg border border-[#F5C9A8] bg-[#FFF7F0] px-3 py-1.5 text-[12.5px] font-semibold text-[#C2410C] hover:bg-[#FDECD8]">Corriger « {e.titre} » · offert</button>;
+                    return <button key={id} onClick={() => envoyer(`Corrige l'écran « ${e.titre} » : ${String(err).slice(0, 300) || "il ne fonctionne pas correctement"}`, id)} className="rounded-lg border border-[#F5C9A8] bg-[#FFF7F0] px-3 py-1.5 text-[12.5px] font-semibold text-[#0F4FC0] hover:bg-[#FDECD8]">Corriger « {e.titre} » · offert</button>;
                   })}</div>
                 )}
               </div>
