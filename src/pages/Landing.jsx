@@ -243,7 +243,7 @@ const VIDEOS_RANGS = [
 ];
 const NOMS_STYLES = { film: "film", verre: "interface", lueur: "lueur", prisme: "prisme", declic: "déclic", relief: "relief", clair: "clair", aura: "aura", nuit: "nuit", pop: "deux tons", editorial: "éditorial", minimal: "minimal" };
 // Une vidéo ne tourne que quand elle est à l'écran (les bandes en contiennent une trentaine)
-function VideoCarte({ f, nom, quoi, style: look = "", cachee, partir }) {
+function VideoCarte({ f, nom, quoi, style: look = "", cachee, partir, h = "h-[300px] sm:h-[400px]" }) {
   const forme = "9/16";
   const ref = useRef(null);
   useEffect(() => {
@@ -252,41 +252,15 @@ function VideoCarte({ f, nom, quoi, style: look = "", cachee, partir }) {
     o.observe(v); return () => o.disconnect();
   }, []);
   return (
-    <figure aria-hidden={cachee || undefined} className="group relative shrink-0 snap-start overflow-hidden rounded-2xl border border-line bg-black">
+    <figure aria-hidden={cachee || undefined} className="group relative shrink-0 snap-start overflow-hidden rounded-[18px] border border-line bg-white shadow-[0_18px_40px_-28px_rgba(21,23,42,.45)]">
       {/* Toute la carte est un bouton : on part de ce modèle (son style est retenu pour la vidéo qu'on va décrire) */}
       <button type="button" tabIndex={cachee ? -1 : 0} onClick={() => partir?.(nom, look)} aria-label={`Partir du modèle ${nom}`} className="absolute inset-0 z-10 flex items-end justify-center bg-gradient-to-t from-black/55 via-black/0 to-black/0 pb-[74px] opacity-0 transition-opacity duration-200 focus-visible:opacity-100 group-hover:opacity-100">
         <span className="rounded-full bg-white px-4 py-2 text-[13.5px] font-bold text-[#1E2030] shadow-lg">Partir de ce modèle →</span>
       </button>
-      <video ref={ref} poster={`/videos/${f}.jpg?v=5`} muted loop playsInline preload="none" style={{ aspectRatio: forme }} className="block h-[300px] sm:h-[400px] w-auto object-cover" aria-label={cachee ? undefined : `Vidéo ${nom}, créée avec Bingoo!`}><source src={`/videos/${f}.mp4?v=5`} type="video/mp4" /><source src={`/videos/${f}.webm?v=5`} type="video/webm" /></video>
+      <video ref={ref} poster={`/videos/${f}.jpg?v=5`} muted loop playsInline preload="none" style={{ aspectRatio: forme }} className={`block ${h} w-auto object-cover`} aria-label={cachee ? undefined : `Vidéo ${nom}, créée avec Bingoo!`}><source src={`/videos/${f}.mp4?v=5`} type="video/mp4" /><source src={`/videos/${f}.webm?v=5`} type="video/webm" /></video>
       {/* La légende ne doit jamais élargir la carte : sinon la vidéo laisse une bande noire à droite */}
       <figcaption className="flex w-0 min-w-full flex-col gap-0.5 bg-white px-3.5 py-2.5"><b className="truncate text-[14px] text-ink">{nom}</b><span className="truncate text-[12.5px] text-ink-soft">{quoi}</span></figcaption>
     </figure>
-  );
-}
-// Les réalisations défilent : deux bandes de projets, puis une bande de vidéos (pause au survol)
-function VideosVitrine({ nav }) {
-  // Partir d'un modèle : son style est gardé de côté (l'écran Vidéos le reprendra), et le champ d'idée s'ouvre sur une vidéo
-  const partir = (nom, look) => {
-    try { if (look) localStorage.setItem("bingoo-style-video", JSON.stringify({ look, nom, at: Date.now() })); else localStorage.removeItem("bingoo-style-video"); } catch { /* stockage indisponible */ }
-    window.dispatchEvent(new CustomEvent("bingoo-remplir", { detail: { texte: "", genre: "video", modele: look ? { nom, look } : null } }));
-  };
-  // Défilé lent, en pause au survol ; la seconde copie ne sert qu'à boucler sans à-coup
-  const rangee = (l) => (
-    <div className="videos-rang flex w-max gap-4" style={{ animation: "vitrine 50s linear infinite" }}>
-      {[...l, ...l].map(([f, nom, quoi, style], i) => <VideoCarte key={f + i} f={f} nom={nom} quoi={quoi} style={style} cachee={i >= l.length} partir={partir} />)}
-    </div>
-  );
-  return (
-    <section className="relative left-1/2 w-screen -translate-x-1/2 overflow-hidden pt-10 pb-6 text-left" aria-label="Vidéos créées avec Bingoo!" style={{ marginTop: 40 }}>
-      <style>{"@keyframes vitrine{from{transform:translateX(0)}to{transform:translateX(-50%)}}@media (prefers-reduced-motion:reduce){.videos-rang{animation:none!important}}.videos-bande:hover .videos-rang{animation-play-state:paused}"}</style>
-      <p className="ciel-mono text-center text-[11px] uppercase tracking-[.16em] text-ink">• Et des vidéos aussi</p>
-      <h2 className="mx-auto mt-5 max-w-[760px] px-4 text-center text-[28px] sm:text-[40px] font-medium leading-tight tracking-[-.04em] text-ink" style={JK}>Des pubs en motion design, faites par Bingoo!</h2>
-      <p className="mx-auto mt-2 max-w-[680px] px-4 text-center text-[15px] text-[#5B6075]" style={JK}>Clique sur une vidéo pour partir de son modèle. Une phrase suffit : Bingoo! écrit le scénario, l'anime à tes couleurs, et tu la retouches en discutant. Pub de marque ou vidéo de ton SaaS avec ses vrais écrans, en vertical, carré ou paysage.</p>
-      <div className="videos-bande mt-7 overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_6%,#000_94%,transparent)]">
-        {rangee(VIDEOS_RANGS[0])}
-      </div>
-      <div className="mt-6 text-center"><button type="button" onClick={() => nav?.()} className="rounded-full bg-[#1E2030] px-5 py-2.5 text-[14px] font-semibold text-white hover:brightness-125" style={JK}>Créer ma vidéo →</button></div>
-    </section>
   );
 }
 
@@ -299,18 +273,30 @@ const remplirIdee = (texte, genre, site = null) => window.dispatchEvent(new Cust
 /** Les meilleurs modèles construits par Bingoo!, en défilé horizontal lent ; un clic remplit le champ, « Afficher plus » ouvre la bibliothèque */
 function DefileModeles({ nav }) {
   const MEILLEURS = ["cadran", "boussole", "abri", "halo", "nuage", "socle", "aurore", "pilier", "matiere", "signal", "ecrin", "floraison", "altiere", "forge", "lueur", "prisme"];
-  const liste = MEILLEURS.map((k) => VITRINE.find((v) => v[0] === k)).filter(Boolean);
+  const sites = MEILLEURS.map((k) => VITRINE.find((v) => v[0] === k)).filter(Boolean);
+  const videos = VIDEOS_RANGS[0];
+  // Deux réalisations, puis une vidéo qui tourne, et ainsi de suite
+  const liste = [];
+  sites.forEach((x, k) => { liste.push(["site", x]); if (k % 2 === 1 && videos[(k - 1) / 2]) liste.push(["video", videos[(k - 1) / 2]]); });
+  videos.slice(Math.ceil(sites.length / 2)).forEach((x) => liste.push(["video", x]));
+  // Une vidéo : son style est gardé de côté, et le champ d'idée s'ouvre sur une vidéo
+  const partir = (nom, look) => {
+    try { if (look) localStorage.setItem("bingoo-style-video", JSON.stringify({ look, nom, at: Date.now() })); else localStorage.removeItem("bingoo-style-video"); } catch { /* stockage indisponible */ }
+    window.dispatchEvent(new CustomEvent("bingoo-remplir", { detail: { texte: "", genre: "video", modele: look ? { nom, look } : null } }));
+  };
+  const H = "h-[240px] sm:h-[300px]";
   return (
     <div className="relative mx-auto mt-12 max-w-[1240px]">
       <button onClick={() => nav("/realisations")} className="ciel-mono absolute right-5 -top-9 z-[2] inline-flex items-center gap-2 rounded-full border border-line bg-white px-3.5 py-1.5 text-[11px] uppercase tracking-[.12em] text-ink hover:border-ink/40 transition">Afficher plus <Arrow className="h-3 w-3" /></button>
       <div className="modeles-defile overflow-hidden py-3 [mask-image:linear-gradient(90deg,transparent,#000_5%,#000_95%,transparent)]">
-        <div className="modeles-piste flex w-max gap-5">
-          {[0, 1].map((c) => liste.map(([slug, nom, label, texte, genre]) => (
-            <button key={c + slug} aria-hidden={c === 1 ? true : undefined} tabIndex={c === 1 ? -1 : 0} onClick={() => remplirIdee(texte, genre, { id: slug, nom })} className="group w-[300px] shrink-0 overflow-hidden rounded-[18px] border border-line bg-white text-left shadow-[0_18px_40px_-28px_rgba(21,23,42,.45)] transition hover:-translate-y-1">
-              <div className="aspect-[8/5] overflow-hidden bg-white/75 backdrop-blur-sm"><img src={`/vitrine/${slug}.jpg`} alt={c === 1 ? "" : `${nom}, ${label.toLowerCase()} construit avec Bingoo!`} loading="lazy" className="h-full w-full object-cover object-top transition duration-700 group-hover:scale-[1.04]" /></div>
-              <div className="flex items-center justify-between gap-3 px-4 py-3"><span className="text-[14.5px] font-semibold text-ink">{nom}</span><span className="truncate text-[12.5px] text-ink-soft">{label}</span></div>
-            </button>
-          )))}
+        <div className="modeles-piste flex w-max items-start gap-5">
+          {[0, 1].map((c) => liste.map(([genre, x]) => genre === "video"
+            ? <VideoCarte key={c + "v" + x[0]} f={x[0]} nom={x[1]} quoi={x[2]} style={x[3]} cachee={c === 1} partir={partir} h={H} />
+            : (([slug, nom, label, texte, g]) => (
+              <button key={c + slug} aria-hidden={c === 1 ? true : undefined} tabIndex={c === 1 ? -1 : 0} onClick={() => remplirIdee(texte, g, { id: slug, nom })} className="group shrink-0 overflow-hidden rounded-[18px] border border-line bg-white text-left shadow-[0_18px_40px_-28px_rgba(21,23,42,.45)] transition hover:-translate-y-1">
+                <div className={`${H} aspect-[8/5] overflow-hidden bg-white`}><img src={`/vitrine/${slug}.jpg`} alt={c === 1 ? "" : `${nom}, ${label.toLowerCase()} construit avec Bingoo!`} loading="lazy" className="h-full w-full object-cover object-top transition duration-700 group-hover:scale-[1.04]" /></div>
+                <div className="flex w-0 min-w-full flex-col gap-0.5 px-3.5 py-2.5"><b className="truncate text-[14px] text-ink">{nom}</b><span className="truncate text-[12.5px] text-ink-soft">{label}</span></div>
+              </button>))(x)))}
         </div>
       </div>
     </div>
@@ -422,7 +408,7 @@ export default function Landing() {
   const SECTION = "reveal scroll-mt-24 px-5 sm:px-10 py-20 sm:py-28";
   return (
     <div className="min-h-full text-ink" style={{ ...JK, background: "linear-gradient(rgba(246,250,255,.42), rgba(246,250,255,.42)), url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/d180de3f-3a4f-42c4-8aaf-733e5a253045.jpg) center / cover no-repeat fixed, #EEF5FC" }}>
-      <style>{`@import url("https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&display=swap");.ciel-mono{font-family:"Geist Mono",ui-monospace,monospace}@keyframes ciel-defile{to{transform:translateX(-50%)}}.modeles-piste{animation:ciel-defile 90s linear infinite}.modeles-defile:hover .modeles-piste{animation-play-state:paused}.ciel-defile{animation:ciel-defile 40s linear infinite}.ciel .hero-aide{color:#fff;width:fit-content;max-width:720px;margin-left:auto;margin-right:auto;padding:6px 12px;border-radius:10px;background:rgba(11,63,143,.5);backdrop-filter:blur(4px);text-align:center}.ciel .hero-envoyer{background:#D9F96B;color:#0B1B33}.ciel .hero-envoyer:hover{background:#E6FB92}.ciel .hero-amorces button{background:rgba(255,255,255,.92);border-color:rgba(255,255,255,.95);color:#0B1B33}.ciel .hero-amorces button:hover{background:#fff}.ciel .hero-amorces button:last-child{background:#0B1B33;border-color:#0B1B33;color:#fff}.arc-carte{transition:transform .5s}@media (prefers-reduced-motion: reduce){.ciel-defile,.modeles-piste{animation:none}}@keyframes land-in{from{opacity:0;transform:translateY(10px)}}.land-in{animation:land-in .45s ease-out both}@media (prefers-reduced-motion: reduce){.land-in{animation:none}}`}</style>
+      <style>{`@import url("https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&display=swap");.ciel-mono{font-family:"Geist Mono",ui-monospace,monospace}@keyframes ciel-defile{to{transform:translateX(-50%)}}.modeles-piste{animation:ciel-defile 150s linear infinite}.modeles-defile:hover .modeles-piste{animation-play-state:paused}.ciel-defile{animation:ciel-defile 40s linear infinite}.ciel .hero-aide{color:#fff;width:fit-content;max-width:720px;margin-left:auto;margin-right:auto;padding:6px 12px;border-radius:10px;background:rgba(11,63,143,.5);backdrop-filter:blur(4px);text-align:center}.ciel .hero-envoyer{background:#D9F96B;color:#0B1B33}.ciel .hero-envoyer:hover{background:#E6FB92}.ciel .hero-amorces button{background:rgba(255,255,255,.92);border-color:rgba(255,255,255,.95);color:#0B1B33}.ciel .hero-amorces button:hover{background:#fff}.ciel .hero-amorces button:last-child{background:#0B1B33;border-color:#0B1B33;color:#fff}.arc-carte{transition:transform .5s}@media (prefers-reduced-motion: reduce){.ciel-defile,.modeles-piste{animation:none}}@keyframes land-in{from{opacity:0;transform:translateY(10px)}}.land-in{animation:land-in .45s ease-out both}@media (prefers-reduced-motion: reduce){.land-in{animation:none}}`}</style>
 
       {/* Menu posé sur le ciel : la mascotte en blanc, liens en capitales, bouton citron (devient bleu nuit au défilement) */}
       <header className={cx("fixed inset-x-0 top-0 z-30 px-3 sm:px-6 pt-3 transition-colors", defile && "pt-2")}>
@@ -483,7 +469,6 @@ export default function Landing() {
             Le constructeur qui transforme ton idée <span className="inline-grid h-[.9em] w-[.9em] place-items-center rounded-full bg-[#1E8BEA] align-[-.08em] text-white"><svg viewBox="0 0 24 24" className="h-[.5em] w-[.5em]" fill="currentColor" aria-hidden><path d="M12 2 14.6 9.4 22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6Z" /></svg></span> en site, logiciel <span className="text-[#9AA0AE]">et <span className="inline-grid h-[.9em] w-[.9em] place-items-center rounded-full bg-[#D9F96B] align-[-.08em] text-[#0B1B33]"><svg viewBox="0 0 24 24" className="h-[.5em] w-[.5em]" fill="currentColor" aria-hidden><path d="M8 5v14l11-7Z" /></svg></span> vidéo</span>
           </h2>
           <DefileModeles nav={nav} />
-          <VideosVitrine nav={() => remplirIdee("Une vidéo pour présenter mon activité", "video")} />
         </section>
           </div>
         </section>
