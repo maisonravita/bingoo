@@ -1054,7 +1054,7 @@ export async function saasRecapMensuel(seulement?: string, apercu = false) {
         `Tes sites et logiciels restent en ligne tant que ton abonnement est actif.`,
       ].filter(Boolean);
     }
-    const titre = `Ton récap de ${mois}`;
+    const titre = `Ton récap ${/^[aeiouâéèêîôû]/i.test(mois) ? "d'" : "de "}${mois}`;
     const text = [titre, "", ...blocs.flatMap((b) => [b.titre, ...b.lignes.map((l) => `- ${l}`), `À faire ce mois-ci : ${b.action}`, b.lien, ""]), ...(compte.length ? ["Ton abonnement", ...compte.map((l) => `- ${l}`), ""] : []), `Ouvrir Bingoo! : ${site}/#/explorer/createurs`].join("\n");
     const html = `<div style="font-family:Arial,sans-serif;color:#15161A;max-width:560px"><h2 style="margin:0 0 4px">${escH(titre)}</h2><p style="color:#5B5D66;margin:0 0 16px">Ce qu'ont fait tes sites et tes logiciels le mois dernier, et la prochaine marche.</p>
 ${blocs.map((b) => `<div style="border:1px solid #E7E5E4;border-radius:14px;padding:14px 16px;margin:0 0 12px"><p style="margin:0 0 6px;font-weight:bold;font-size:17px">${escH(b.titre)}</p>${b.lignes.map((l) => `<p style="margin:3px 0;font-size:14px;color:#3F3F46">${escH(l)}</p>`).join("")}<p style="margin:10px 0 0;font-size:14px;background:#FFF7ED;color:#9A3412;padding:8px 10px;border-radius:9px"><b>À faire ce mois-ci :</b> ${escH(b.action)}</p><p style="margin:10px 0 0"><a href="${b.lien}" style="color:#C2410C;font-weight:bold;font-size:13.5px">Ouvrir ${escH(b.titre)} →</a></p></div>`).join("")}
