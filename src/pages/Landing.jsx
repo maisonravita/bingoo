@@ -272,7 +272,7 @@ function VideosVitrine({ nav }) {
   };
   // Défilé lent, en pause au survol ; la seconde copie ne sert qu'à boucler sans à-coup
   const rangee = (l) => (
-    <div className="videos-rang flex w-max gap-4" style={{ animation: "vitrine 65s linear infinite" }}>
+    <div className="videos-rang flex w-max gap-4" style={{ animation: "vitrine 50s linear infinite" }}>
       {[...l, ...l].map(([f, nom, quoi, style], i) => <VideoCarte key={f + i} f={f} nom={nom} quoi={quoi} style={style} cachee={i >= l.length} partir={partir} />)}
     </div>
   );
