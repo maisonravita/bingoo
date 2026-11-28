@@ -1,4 +1,4 @@
-// Accueil public de Bingoo! (nouvelle allure : ciel, mono, citron)
+// Accueil public de Bingoo! : page Réalisations (nouvelle allure : ciel, mono, citron)
 import { Fragment, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import mascotte from "../assets/mascotte-blanche.png";
