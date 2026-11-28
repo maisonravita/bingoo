@@ -116,5 +116,5 @@
       "main": true
     }
   },
-  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ':(exclude)scripts/e2e' ':(exclude)scripts/verif-apps.mjs' ':(exclude)scripts/stores' ':(exclude).github' ':(exclude)supabase' ':(exclude)docs'"
+  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- src public index.html package.json package-lock.json vite.config.js vite.single.config.js api brand.json vercel.json"
 }
