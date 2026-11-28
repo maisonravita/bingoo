@@ -276,9 +276,9 @@ function VideosVitrine({ nav }) {
     </div>
   );
   return (
-    <section className="relative left-1/2 w-screen -translate-x-1/2 overflow-hidden pt-10 pb-6 text-left" aria-label="Vidéos créées avec Bingoo!">
+    <section className="relative left-1/2 w-screen -translate-x-1/2 overflow-hidden pt-10 pb-6 text-left" aria-label="Vidéos créées avec Bingoo!" style={{ marginTop: 40 }}>
       <style>{"@keyframes vitrine{from{transform:translateX(0)}to{transform:translateX(-50%)}}@media (prefers-reduced-motion:reduce){.videos-rang{animation:none!important}}.videos-bande:hover .videos-rang{animation-play-state:paused}"}</style>
-      <p className="text-center text-[13px] font-semibold uppercase tracking-[.16em] text-[#5B6075]" style={JK}>Et des vidéos aussi</p>
+      <p className="ciel-mono text-center text-[11px] uppercase tracking-[.16em] text-ink">• Et des vidéos aussi</p>
       <h2 className="mx-auto mt-2 max-w-[760px] px-4 text-center text-[24px] sm:text-[32px] font-bold leading-tight text-[#1E2030]" style={JK}>Des pubs en motion design, faites par Bingoo!</h2>
       <p className="mx-auto mt-2 max-w-[680px] px-4 text-center text-[15px] text-[#5B6075]" style={JK}>Clique sur une vidéo pour partir de son modèle. Une phrase suffit : Bingoo! écrit le scénario, l'anime à tes couleurs, et tu la retouches en discutant. Pub de marque ou vidéo de ton SaaS avec ses vrais écrans, en vertical, carré ou paysage.</p>
       <div className="videos-bande mt-7 space-y-4 [mask-image:linear-gradient(90deg,transparent,#000_8%,#000_92%,transparent)]">
@@ -518,6 +518,7 @@ export default function Landing() {
             Le constructeur qui transforme ton idée <span className="inline-grid h-[.9em] w-[.9em] place-items-center rounded-full bg-[#1E8BEA] align-[-.08em] text-white"><svg viewBox="0 0 24 24" className="h-[.5em] w-[.5em]" fill="currentColor" aria-hidden><path d="M12 2 14.6 9.4 22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6Z" /></svg></span> en site, logiciel <span className="text-[#9AA0AE]">et <span className="inline-grid h-[.9em] w-[.9em] place-items-center rounded-full bg-[#D9F96B] align-[-.08em] text-[#0B1B33]"><svg viewBox="0 0 24 24" className="h-[.5em] w-[.5em]" fill="currentColor" aria-hidden><path d="M8 5v14l11-7Z" /></svg></span> vidéo</span>
           </h2>
           <DefileModeles nav={nav} />
+          <VideosVitrine nav={() => remplirIdee("Une vidéo pour présenter mon activité", "video")} />
         </section>
           </div>
         </section>
@@ -544,7 +545,6 @@ export default function Landing() {
           {/* 2. Ce que Bingoo! a vraiment construit */}
           <div id="realisations" className="scroll-mt-24 border-t border-line px-5 sm:px-10">
             <Vitrine choisir={(t, g) => remplirIdee(t, g)} />
-            <VideosVitrine nav={() => remplirIdee("Une vidéo pour présenter mon activité", "video")} />
           </div>
 
           {/* 3. Comment ça marche : Imagine. Crée. Lance. */}
