@@ -463,7 +463,7 @@ export default function Landing() {
       <main>
         {/* 1. Le ciel : le titre en deux tons, le champ de création, puis les vrais modèles de la bibliothèque en arc */}
         <section className="ciel px-2 pt-2 sm:px-3 sm:pt-3">
-          <div className="relative overflow-hidden rounded-[22px] px-5 sm:px-10 pt-[120px] sm:pt-[150px] pb-10 text-center text-white" style={{ background: "url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/1c733c20-b282-410b-b2f3-73868a74d9ce.jpg) center 40% / cover, #1E7FD6" }}>
+          <div className="relative overflow-hidden rounded-[22px] px-5 sm:px-10 pt-[120px] sm:pt-[150px] pb-14 text-center text-white" style={{ background: "url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/1c733c20-b282-410b-b2f3-73868a74d9ce.jpg) center 40% / cover, #1E7FD6" }}>
             <div className="relative z-[1]">
               <h1 className="hero-in mx-auto max-w-[1000px] text-[40px] sm:text-[62px] lg:text-[74px] font-medium leading-[1.04] tracking-[-.045em]">
                 <span className="block text-white">Donne ton idée.</span>
@@ -472,7 +472,6 @@ export default function Landing() {
               <p className="hero-in mx-auto mt-6 max-w-[600px] text-[16px] sm:text-[18px] leading-[1.5] text-white/90" style={{ animationDelay: ".1s" }}>Pas besoin de savoir coder. Crée tes sites web, logiciels, applications, jeux et vidéos en une phrase : Bingoo! les construit, les teste et les met en ligne.</p>
               <IdeeHero nav={nav} nb={nb} />
               <ArcModeles />
-              <p className="ciel-mono mt-7 inline-block rounded-full bg-[#0B3F8F]/70 px-4 py-2 text-[11px] uppercase tracking-[.14em] text-white backdrop-blur">{VITRINE.length} modèles prêts · ton premier outil offert</p>
             </div>
           </div>
         </section>
