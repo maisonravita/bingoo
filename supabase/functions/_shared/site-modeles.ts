@@ -94,6 +94,8 @@ export const MODELES_SITE: ModeleSite[] = [
     mots: /fintech|virements?|envoyer de l.argent|transfert|paiement mobile|appli bancaire|finances|statistiques|revenus/ },
   { id: "floraison", nom: "Floraison", slug: "floraison-modele", pour: "Épargne, placement, crypto stable",
     mots: /[ée]pargne|placement|rendement|crypto|stablecoin|blockchain|defi|tr[ée]sorerie|investissement|int[ée]r[êe]ts/ },
+  { id: "nuage", nom: "Nuage", slug: "nuage-modele", pour: "Agence e-mailing, newsletter, créateurs",
+    mots: /e-?mail|emailing|newsletter|mailing|cr[ée]ateurs?|marques?|fid[ée]lisation|marketing direct/ },
   { id: "nocta", nom: "Nocta", slug: "nocta-2v0n", pour: "Appli, produit, lancement", genre: "lancement",
     mots: /\bappli|application|startup|produit|logiciel|lancement|plateforme|[ée]v[ée]nement|festival|conf[ée]rence|salon professionnel|pr[ée]commande|liste d.attente|jeu vid[ée]o|podcast|newsletter/ },
 ];

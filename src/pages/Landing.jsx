@@ -169,6 +169,7 @@ function ChantierFlou({ texte, genre, children }) {
 // Premiers écrans réels de projets construits par Bingoo! (captures du robot, en visiteur) ; 5e valeur : "site" pour un site vitrine
 export const VITRINE = [
   // Modèles recopiés des maquettes de Jean (28/11) : paysage illustré, horizon, vitrine en duo
+  ["nuage", "Nuage", "Site d'agence e-mailing", "Le site de mon agence e-mailing, dans un ciel de couchant", "site"],
   ["floraison", "Floraison", "Site d'épargne en ligne", "Le site de mon placement d'épargne, avec un champ de fleurs dorées", "site"],
   ["cap", "Cap", "Site d'appli fintech", "Le site de mon appli de finances, avec le téléphone et ses cartes", "site"],
   ["lueur", "Lueur", "Site de plateforme d'automatisation", "Le site de ma plateforme d'automatisation par IA, en violet pixel", "site"],
