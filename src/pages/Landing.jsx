@@ -3,7 +3,6 @@ import { commencer } from "../lib/invite";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
-import Logo from "../components/Logo";
 import mascotte from "../assets/mascotte-blanche.png";
 import { cx } from "../lib/utils";
 import { legalReady } from "./Legal";
@@ -239,8 +238,8 @@ export const VITRINE = [
 // [fichier, nom, légende, style à reprendre quand on part de ce modèle]
 // Une seule vidéo par style : des modèles qui ne se ressemblent pas
 const VIDEOS_RANGS = [
-  // Seulement les meilleures (choix de Jean, 28/11) : bingoo-ere, bingoo-prisme, typo, nid, trame-film et pointa retirées
-  [["fournil", "Boulangerie artisanale", "Rennes · style éditorial, avec images", "editorial"], ["kilo", "Kilo", "Appli de course · style interface", "verre"], ["brulerie", "Brûlerie Nord", "Torréfacteur · style deux tons", "pop"], ["atelier-meche", "Atelier Mèche", "Salon de coiffure · boules et typographie", "nuit"], ["relais", "Relais", "Marketing · style aura, plans animés", "aura"], ["kalia", "Kalia", "Assistant IA pour restaurants", "nuit"], ["bingoo-declic", "Bingoo!", "Du chaos à l'ordre · style déclic", "declic"], ["atelio", "Atelio", "Assistant IA pour salons · style lueur", "lueur"]],
+  // Seulement les 4 meilleures, belles du début à la fin (choix de Jean, 28/11)
+  [["fournil", "Boulangerie artisanale", "Rennes · style éditorial, avec images", "editorial"], ["brulerie", "Brûlerie Nord", "Torréfacteur · style deux tons", "pop"], ["relais", "Relais", "Marketing · style aura, plans animés", "aura"], ["atelio", "Atelio", "Assistant IA pour salons · style lueur", "lueur"]],
 ];
 const NOMS_STYLES = { film: "film", verre: "interface", lueur: "lueur", prisme: "prisme", declic: "déclic", relief: "relief", clair: "clair", aura: "aura", nuit: "nuit", pop: "deux tons", editorial: "éditorial", minimal: "minimal" };
 // Une vidéo ne tourne que quand elle est à l'écran (les bandes en contiennent une trentaine)
@@ -290,50 +289,11 @@ function VideosVitrine({ nav }) {
   );
 }
 
-function Vitrine({ choisir }) {
-  const rangee = (l, sens) => (
-    <div className="vitrine-rang flex w-max gap-4" style={{ animation: `vitrine ${sens > 0 ? 70 : 80}s linear infinite${sens < 0 ? " reverse" : ""}` }}>
-      {[...l, ...l].map(([img, nom, quoi, idee, genre], i) => (
-        <button type="button" key={img + i} tabIndex={i >= l.length ? -1 : 0} aria-hidden={i >= l.length} onClick={() => choisir?.(idee, genre ?? "saas")} title={`Partir de ${nom}`} className="group w-[300px] sm:w-[380px] shrink-0 overflow-hidden rounded-2xl border border-black/[.08] bg-white text-left shadow-[0_14px_34px_-24px_rgba(20,20,40,.55)] transition hover:-translate-y-1 hover:shadow-[0_22px_44px_-24px_rgba(20,20,40,.6)]">
-          <img src={`/vitrine/${img}.jpg`} alt={`${nom}, construit avec Bingoo!`} loading="lazy" className="aspect-[16/10] w-full object-cover object-top" />
-          <span className="flex items-center justify-between gap-2 px-3.5 py-2.5"><b className="text-[14px] text-[#1E2030]">{nom}</b><span className="truncate text-[12.5px] text-[#5B6075] group-hover:hidden">{quoi}</span><span className="hidden text-[12.5px] font-semibold text-[#E8571C] group-hover:inline">Partir de celui-ci →</span></span>
-        </button>
-      ))}
-    </div>
-  );
-  return (
-    <section className="relative left-1/2 w-screen -translate-x-1/2 overflow-hidden pt-12 pb-4 text-left" aria-label="SaaS construits avec Bingoo!">
-      <style>{"@keyframes vitrine{from{transform:translateX(0)}to{transform:translateX(-50%)}}@media (prefers-reduced-motion:reduce){.vitrine-rang{animation:none!important}}.vitrine-bande:hover .vitrine-rang{animation-play-state:paused}"}</style>
-      <p className="text-center text-[13px] font-semibold uppercase tracking-[.16em] text-[#5B6075]" style={JK}>Construits avec Bingoo!</p>
-      <h2 className="mx-auto mt-2 max-w-[760px] px-4 text-center text-[24px] sm:text-[32px] font-bold leading-tight text-[#1E2030]" style={JK}>De vrais SaaS, sites, outils et jeux, déjà en ligne</h2>
-      <p className="mx-auto mt-2 max-w-[640px] px-4 text-center text-[15px] text-[#5B6075]" style={JK}>Clique sur celui qui ressemble à ton projet : Bingoo! part de là et l'adapte à toi.</p>
-      <div className="vitrine-bande mt-7 space-y-4 [mask-image:linear-gradient(90deg,transparent,#000_8%,#000_92%,transparent)]">
-        {rangee(VITRINE.filter((_, i) => i % 2 === 0), 1)}
-        {rangee(VITRINE.filter((_, i) => i % 2 === 1), -1)}
-      </div>
-    </section>
-  );
-}
 
 
 // Les cartes de la vitrine (SaaS, vidéos) remplissent le champ d'idée du haut de page
 const remplirIdee = (texte, genre, site = null) => window.dispatchEvent(new CustomEvent("bingoo-remplir", { detail: { texte, genre, site } }));
 
-/** Les vrais modèles de la bibliothèque en arc (vignettes réelles), sous le champ de création */
-function ArcModeles() {
-  const liste = ["cadran", "boussole", "abri", "halo", "nuage", "socle", "pilier", "signal", "floraison"];
-  const mid = (liste.length - 1) / 2;
-  return (
-    <div className="hero-in mx-auto mt-12 hidden max-w-[1180px] sm:block" style={{ perspective: "1400px", animationDelay: ".3s" }} aria-hidden>
-      <div className="flex items-center justify-center gap-2.5" style={{ transformStyle: "preserve-3d" }}>
-        {liste.map((slug, i) => { const d = i - mid, a = Math.abs(d); return (
-          <div key={slug} className="arc-carte shrink-0 overflow-hidden rounded-[14px] border border-white/60 bg-white shadow-[0_20px_40px_-18px_rgba(0,40,100,.55)]" style={{ width: a === 0 ? 150 : 132 - a * 7, height: a === 0 ? 176 : 164 - a * 9, transform: `rotateY(${-d * 12}deg) translateZ(${-a * a * 12}px)` }}>
-            <img src={`/vitrine/${slug}.jpg`} alt="" className="h-full w-full object-cover object-left-top" loading="lazy" />
-          </div>); })}
-      </div>
-    </div>
-  );
-}
 
 /** Les meilleurs modèles construits par Bingoo!, en défilé horizontal lent ; un clic remplit le champ, « Afficher plus » ouvre la bibliothèque */
 function DefileModeles({ nav }) {
@@ -468,7 +428,7 @@ export default function Landing() {
         <div className={cx("mx-auto flex h-[58px] max-w-[1240px] items-center justify-between gap-3 rounded-full pl-5 pr-2 text-white transition-all", defile ? "bg-[#0B3F8F]/90 backdrop-blur shadow-[0_18px_40px_-20px_rgba(0,20,60,.6)]" : "bg-transparent")}>
           <button onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} aria-label="Bingoo!, haut de page" className="shrink-0"><img src={mascotte} alt="Bingoo!" className="h-8 w-auto select-none" draggable={false} /></button>
           <nav aria-label="Navigation principale" className="ciel-mono hidden lg:flex items-center gap-1 text-[11.5px] tracking-[.12em] uppercase whitespace-nowrap">
-            {[["Réalisations", "realisations"], ["Comment ça marche", "comment"], ["Explorer", "explorer"], ["Tarifs", "prix"]].map(([t, id]) => <a key={id} href={`#${id}`} onClick={scrollTo(id)} className="rounded-full px-3.5 py-2 text-white/90 hover:bg-white/15 hover:text-white transition">{t}</a>)}
+            {[["Réalisations", "realisations"], ["Comment ça marche", "comment"], ["Explorer", "explorer"], ["Tarifs", "prix"]].map(([t, id]) => <a key={id} href={`#${id}`} onClick={id === "realisations" ? (e) => { e.preventDefault(); nav("/realisations"); } : scrollTo(id)} className="rounded-full px-3.5 py-2 text-white/90 hover:bg-white/15 hover:text-white transition">{t}</a>)}
             <div className="group relative">
               <button type="button" aria-haspopup="true" className="flex items-center gap-1.5 rounded-full px-3.5 py-2 uppercase tracking-[.12em] text-white/90 hover:bg-white/15 hover:text-white transition">Comparer<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden><path d="m6 9 6 6 6-6" /></svg></button>
               <div className="invisible absolute left-0 top-full pt-2 opacity-0 transition group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
@@ -495,12 +455,11 @@ export default function Landing() {
               </h1>
               <p className="hero-in mx-auto mt-6 max-w-[600px] text-[16px] sm:text-[18px] leading-[1.5] text-white/90" style={{ animationDelay: ".1s" }}>Pas besoin de savoir coder. Crée tes sites web, logiciels, applications, jeux et vidéos en une phrase : Bingoo! les construit, les teste et les met en ligne.</p>
               <IdeeHero nav={nav} nb={nb} />
-              <ArcModeles />
             </div>
           </div>
 
           {/* Les nuages continuent sous le premier écran : logos et modèles posés dessus */}
-          <div className="relative overflow-hidden rounded-b-[22px] pb-16" style={{ background: "linear-gradient(180deg, rgba(246,250,255,.85) 0, rgba(246,250,255,.45) 220px, rgba(235,244,253,.35) 100%), url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/d180de3f-3a4f-42c4-8aaf-733e5a253045.jpg) center / cover, #EAF3FC" }}>
+          <div className="relative overflow-hidden pb-16">
         {/* Les outils sur lesquels un projet Bingoo! se branche, en défilé continu */}
         <div className="mx-auto max-w-[1200px] px-5 sm:px-10">
             <style>{`@keyframes bingooIntegrations { from { transform: translateX(0); } to { transform: translateX(-50%); } } .bingoo-integrations-track { animation: bingooIntegrations 48s linear infinite; } .bingoo-integrations:hover .bingoo-integrations-track, .bingoo-integrations:focus-within .bingoo-integrations-track { animation-play-state: paused; } @media (prefers-reduced-motion: reduce) { .bingoo-integrations-track { animation: none; } .bingoo-integrations-copy { display: none !important; } }`}</style>
@@ -548,9 +507,6 @@ export default function Landing() {
 
         <div className="mx-auto max-w-[1200px]">
           {/* 2. Ce que Bingoo! a vraiment construit */}
-          <div id="realisations" className="scroll-mt-24 border-t border-line px-5 sm:px-10">
-            <Vitrine choisir={(t, g) => remplirIdee(t, g)} />
-          </div>
 
           {/* 3. Comment ça marche : Imagine. Crée. Lance. */}
           <section id="comment" className={SECTION}>
@@ -599,7 +555,7 @@ export default function Landing() {
             </div>
           </section>
 
-          <ResultatsBingoo className="border-t border-line px-5 sm:px-10 py-16" />
+          <ResultatsBingoo className="px-5 sm:px-10 py-16" />
 
           {/* 6. Ensuite : les premiers clients */}
           <section id="clients" className={SECTION}>
@@ -627,21 +583,21 @@ export default function Landing() {
           {/* 8. Tarifs */}
           <section id="prix" className={SECTION}>
             <Tete n="06" rub="Tarifs" titre="Ton premier outil est offert. Tu paies pour aller plus loin." />
-            <div className="mt-12 grid overflow-hidden rounded-2xl border border-line md:grid-cols-3">
+            <div className="mt-12 grid gap-3 rounded-[22px] bg-white/75 p-3 backdrop-blur-sm md:grid-cols-3">
               {[
                 ["Gratuit", "0 €", "une seule fois", ["Ton premier outil ou jeu, construit et en ligne", "L'aperçu de ton idée : nom, écrans, vrai rendu"]],
                 ["Essentiel", "9,99 €", "par mois sans engagement · 2 mois offerts à l'année", ["1 site ou SaaS en ligne", "Comptes clients et paiements sur ton Stripe", "30 modifications et 5 vidéos par mois"]],
                 ["Pro", "24,99 €", "par mois sans engagement · 2 mois offerts à l'année", ["Jusqu'à 3 sites ou SaaS en ligne", "Sur ton nom de domaine, sans le badge Bingoo!", "100 modifications et 20 vidéos par mois"]],
               ].map(([t, p, sous, l], k) => (
-                <div key={t} className={cx("p-7 sm:p-8", k > 0 && "border-t border-line md:border-l md:border-t-0", k === 2 && "bg-ink text-white")}>
-                  <p className={cx("text-[14px] font-bold uppercase tracking-wide", k === 2 ? "text-[#F6A06B]" : "text-accent")}>{t}</p>
-                  <p className="mt-5 text-[44px] font-bold leading-none tracking-[-.03em] tnum">{p}</p>
+                <div key={t} className={cx("rounded-[16px] p-7 sm:p-8", k === 2 ? "bg-[#0B1B33] text-white" : "bg-white")}>
+                  <p className={cx("ciel-mono inline-block rounded-full px-3 py-1 text-[11px] uppercase tracking-[.14em]", k === 2 ? "bg-[#D9F96B] text-[#0B1B33]" : "bg-[#EAF3FC] text-[#0B1B33]")}>{t}</p>
+                  <p className="mt-6 text-[48px] font-medium leading-none tracking-[-.05em] tnum">{p}</p>
                   <p className={cx("mt-2 text-[13.5px]", k === 2 ? "text-white/65" : "text-ink-soft")}>{sous}</p>
-                  <ul className="mt-7 space-y-3 text-[15px]">{l.map((x) => <li key={x} className="flex gap-2.5"><Check className={cx("mt-1 h-4 w-4 shrink-0", k === 2 ? "text-[#F6A06B]" : "text-accent")} />{x}</li>)}</ul>
+                  <ul className="mt-7 space-y-3 text-[15px]">{l.map((x) => <li key={x} className="flex gap-2.5"><Check className={cx("mt-1 h-4 w-4 shrink-0", k === 2 ? "text-[#D9F96B]" : "text-[#1765E8]")} />{x}</li>)}</ul>
                 </div>
               ))}
             </div>
-            <div className="mt-8 grid gap-6 border-t border-line pt-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <div className="mt-8 grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
               <p className="text-[15px] leading-relaxed text-ink-soft"><b className="font-semibold text-ink">Tu ne paies jamais nos erreurs.</b> Bingoo! teste tout ce qu'il construit : un défaut trouvé par le test est corrigé gratuitement. Une modification qui ne te convient pas ? Tu l'annules dans les 48 h et elle t'est rendue. Changer un texte, une photo, une police ou l'ordre de tes sections ne coûte jamais rien.</p>
               <p className="text-[15px] leading-relaxed text-ink-soft">Sans engagement. Tes clients te paient directement sur ton Stripe : Bingoo! ne prend rien sur tes ventes. Une question ? Réponse immédiate dans Bingoo!, et un humain en français sous 24 h.</p>
             </div>
@@ -651,9 +607,9 @@ export default function Landing() {
           <section id="faq" className={SECTION}>
             <div className="grid gap-10 lg:grid-cols-[minmax(0,.7fr)_minmax(0,1.3fr)] lg:gap-16">
               <Tete n="07" rub="Questions" titre="Questions fréquentes." />
-              <div className="divide-y divide-line border-y border-line">
+              <div className="grid gap-2">
                 {FAQ.map(([q, a]) => (
-                  <details key={q} className="group py-5">
+                  <details key={q} className="group rounded-[16px] bg-white/80 px-5 py-4 backdrop-blur-sm">
                     <summary className="flex cursor-pointer list-none justify-between gap-4 text-[17px] font-semibold text-ink">{q}<span className="mt-1 text-ink-faint transition group-open:rotate-45" aria-hidden><svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></span></summary>
                     <p className="mt-3 text-[15.5px] leading-relaxed text-ink-soft">{a}</p>
                   </details>
@@ -663,24 +619,21 @@ export default function Landing() {
           </section>
         </div>
 
-        {/* 10. Dernier appel */}
-        <section className="relative overflow-hidden border-t border-line px-5 sm:px-10 py-24 sm:py-32 text-center">
-          <div className="fx-grille" style={{ WebkitMaskImage: "radial-gradient(ellipse 60% 70% at 50% 50%, #000 25%, transparent 75%)", maskImage: "radial-gradient(ellipse 60% 70% at 50% 50%, #000 25%, transparent 75%)" }} aria-hidden />
-          <span className="fx-aurore h-[300px] w-[300px] bg-[#F6A06B] left-[18%] top-[40px]" aria-hidden />
-          <span className="fx-aurore h-[280px] w-[280px] bg-[#9B6BFF] right-[18%] top-[120px]" style={{ animationDelay: "-5s" }} aria-hidden />
-          <div className="relative z-[1]">
-          <p className="mx-auto max-w-[820px] text-[40px] sm:text-[64px] font-bold leading-[1.02] tracking-[-.045em] text-ink">Ton idée mérite d'exister.</p>
-          <p className="mx-auto mt-5 max-w-[560px] text-[18px] text-ink-soft">Écris-la en une phrase : Bingoo! te montre ce qu'il va construire, gratuitement.</p>
-          <button onClick={versIdee} className="fx-brille mt-9 inline-flex items-center gap-2 rounded-full bg-accent px-8 py-4 text-[17px] font-bold text-white hover:bg-accent-dark transition">Décrire mon idée <Arrow /></button>
+        {/* 10. Dernier appel : le ciel du haut de page, en carte */}
+        <section className="px-2 sm:px-3 pb-3">
+          <div className="rounded-[22px] px-5 sm:px-10 py-24 sm:py-32 text-center text-white" style={{ background: "url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/1c733c20-b282-410b-b2f3-73868a74d9ce.jpg) center 40% / cover, #1E7FD6" }}>
+            <img src={mascotte} alt="" className="mx-auto h-12 w-auto" draggable={false} />
+            <p className="mx-auto mt-6 max-w-[820px] text-[40px] sm:text-[64px] font-medium leading-[1.02] tracking-[-.045em]">Ton idée mérite d'exister.</p>
+            <p className="mx-auto mt-5 max-w-[560px] text-[18px] text-white/90">Écris-la en une phrase : Bingoo! te montre ce qu'il va construire, gratuitement.</p>
+            <button onClick={versIdee} className="ciel-mono mt-9 inline-flex items-center gap-3 rounded-full bg-[#D9F96B] py-2 pl-6 pr-2 text-[12px] uppercase tracking-[.14em] text-[#0B1B33] hover:bg-[#E6FB92] transition">Décrire mon idée <span className="grid h-9 w-9 place-items-center rounded-full bg-[#0B1B33] text-[#D9F96B]"><Arrow className="h-4 w-4" /></span></button>
           </div>
         </section>
       </main>
 
-      <footer className="bg-white">
-        <div className="fx-filet" aria-hidden />
+      <footer className="bg-white/70 backdrop-blur-sm">
         <div className="mx-auto grid max-w-[1200px] grid-cols-2 gap-8 px-5 sm:px-10 py-14 text-[15px] md:grid-cols-4">
-          <div className="col-span-2 md:col-span-1"><Logo height={28} /><p className="mt-4 text-[14px] text-ink-soft">Donne ton idée, Bingoo! la construit.</p></div>
-          <div><p className="font-semibold">Produit</p><ul className="mt-3 space-y-0.5 text-ink-soft [&_a]:inline-block [&_a]:py-1.5">{[["realisations", "Réalisations"], ["comment", "Comment ça marche"], ["copie", "Un site qui te plaît"], ["explorer", "Explorer"], ["prix", "Tarifs"]].map(([id, l]) => <li key={id}><a href={`#${id}`} onClick={scrollTo(id)} className="hover:text-ink">{l}</a></li>)}</ul></div>
+          <div className="col-span-2 md:col-span-1"><span className="inline-grid h-11 w-11 place-items-center rounded-[12px] bg-[#1765E8]"><img src={mascotte} alt="Bingoo!" className="h-7 w-auto" /></span><p className="mt-4 text-[14px] text-ink-soft">Donne ton idée, Bingoo! la construit.</p></div>
+          <div><p className="font-semibold">Produit</p><ul className="mt-3 space-y-0.5 text-ink-soft [&_a]:inline-block [&_a]:py-1.5">{[["realisations", "Réalisations"], ["comment", "Comment ça marche"], ["copie", "Un site qui te plaît"], ["explorer", "Explorer"], ["prix", "Tarifs"]].map(([id, l]) => <li key={id}><a href={`#${id}`} onClick={id === "realisations" ? (e) => { e.preventDefault(); nav("/realisations"); } : scrollTo(id)} className="hover:text-ink">{l}</a></li>)}</ul></div>
           <div><p className="font-semibold">Comparer et explorer</p><ul className="mt-3 space-y-0.5 text-ink-soft [&_a]:inline-block [&_a]:py-1.5"><li><a href="/comparer/codunk/" className="hover:text-ink">Bingoo! ou Codunk</a></li><li><a href="/comparer/wix/" className="hover:text-ink">Bingoo! ou Wix</a></li><li><a href="/comparer/webflow/" className="hover:text-ink">Bingoo! ou Webflow</a></li><li><a href="/saas" className="hover:text-ink">Tous les SaaS suivis</a></li><li><a href={`mailto:bingoo@maisonravita.fr?subject=${encodeURIComponent("Corriger ou retirer une fiche")}`} title="Écris-nous depuis une adresse de ton domaine : correction ou retrait sous 72 heures." className="hover:text-ink">Corriger ou retirer une fiche</a></li></ul></div>
           <div><p className="font-semibold">Compte et légal</p><ul className="mt-3 space-y-0.5 text-ink-soft [&_a]:inline-block [&_a]:py-1.5 [&_button]:py-1.5"><li><button onClick={() => nav("/connexion?mode=login")} className="hover:text-ink">Connexion</button></li><li><button onClick={go} className="hover:text-ink">Créer un compte</button></li>{legalReady && <><li><a href="#/mentions-legales" className="hover:text-ink">Mentions légales</a></li><li><a href="#/confidentialite" className="hover:text-ink">Confidentialité</a></li><li><a href="#/conditions" className="hover:text-ink">Conditions</a></li></>}<li><a href="#/opposition" className="hover:text-ink">Ne plus être contacté</a></li></ul></div>
         </div>

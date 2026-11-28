@@ -1,5 +1,5 @@
 // Accueil public de Bingoo! (nouvelle allure : ciel, mono, citron)
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import mascotte from "../assets/mascotte-blanche.png";
 import { cx } from "../lib/utils";
@@ -14,7 +14,6 @@ const NUAGES = "https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/publi
 const OUVERTS = 12; // en clair pour tout le monde ; les suivants se débloquent avec un abonnement
 const paye = (ws) => ws?.plan === "fondateur" || (["explorer", "explorer_pro", "lancer_pro", "business", "solo", "pro"].includes(ws?.plan) && ["active", "trialing", "past_due"].includes(ws?.plan_status));
 const Cadenas = () => <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="4.5" y="10.5" width="15" height="10" rx="2.5" /><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" /></svg>;
-const FILTRES = [["tous", "Tout"], ["site", "Sites web"], ["saas", "Logiciels"], ["outil", "Outils et jeux"]];
 const Arrow = ({ className = "h-4 w-4" }) => <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12h14M13 6l6 6-6 6" /></svg>;
 
 export const choisirModele = (nav, [id, nom, , texte, genre]) => {
@@ -24,12 +23,10 @@ export const choisirModele = (nav, [id, nom, , texte, genre]) => {
 
 export default function Realisations() {
   const nav = useNavigate();
-  const [filtre, setFiltre] = useState("tous");
-  useEffect(() => { document.title = "Réalisations · Bingoo!"; window.scrollTo(0, 0); }, []);
-  const liste = VITRINE.filter((v) => filtre === "tous" || (v[4] ?? "site") === filtre);
+    useEffect(() => { document.title = "Réalisations · Bingoo!"; window.scrollTo(0, 0); }, []);
+  const liste = VITRINE;
   const ws = useWs()?.ws, ouvert = paye(ws);
   const debloquer = () => nav("/abonnement?formule=explorer_pro&periode=mois");
-  const existe = (k) => VITRINE.some((v) => k === "tous" || (v[4] ?? "site") === k);
   return (
     <div className="min-h-screen text-ink" style={{ ...JK, background: `linear-gradient(rgba(246,250,255,.42), rgba(246,250,255,.42)), url(${NUAGES}) center top / 100% auto repeat-y, #EEF5FC` }}>
       <style>{`@import url("https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&display=swap");.ciel-mono{font-family:"Geist Mono",ui-monospace,monospace}`}</style>
@@ -50,11 +47,6 @@ export default function Realisations() {
             <span className="block">Tout ce que Bingoo!</span><span className="block text-[#D6ECFF]">a déjà construit.</span>
           </h1>
           <p className="mx-auto mt-5 max-w-[600px] text-[16px] sm:text-[18px] leading-[1.5] text-white/90">Choisis celui qui te plaît : Bingoo! reprend son design et l'adapte à ton activité, avec tes textes et tes couleurs.</p>
-          <div role="radiogroup" aria-label="Filtrer" className="ciel-mono mx-auto mt-9 flex flex-wrap justify-center gap-2 text-[11.5px] uppercase tracking-[.12em]">
-            {FILTRES.map(([k, l]) => existe(k) && (
-              <button key={k} role="radio" aria-checked={filtre === k} onClick={() => setFiltre(k)} className={cx("rounded-full px-4 py-2.5 uppercase tracking-[.12em] transition", filtre === k ? "bg-[#D9F96B] text-[#0B1B33]" : "bg-white/90 text-[#0B1B33] hover:bg-white")}>{l}</button>
-            ))}
-          </div>
         </div>
       </section>
 
