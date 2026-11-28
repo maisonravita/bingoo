@@ -325,10 +325,10 @@ function ArcModeles() {
   const liste = ["cadran", "boussole", "abri", "halo", "nuage", "socle", "pilier", "signal", "floraison"];
   const mid = (liste.length - 1) / 2;
   return (
-    <div className="hero-in mx-auto mt-14 hidden max-w-[1180px] sm:block" style={{ perspective: "1400px", animationDelay: ".3s" }} aria-hidden>
-      <div className="flex items-center justify-center gap-3" style={{ transformStyle: "preserve-3d" }}>
+    <div className="hero-in mx-auto mt-12 hidden max-w-[1180px] sm:block" style={{ perspective: "1400px", animationDelay: ".3s" }} aria-hidden>
+      <div className="flex items-center justify-center gap-2.5" style={{ transformStyle: "preserve-3d" }}>
         {liste.map((slug, i) => { const d = i - mid, a = Math.abs(d); return (
-          <div key={slug} className="arc-carte shrink-0 overflow-hidden rounded-[14px] border border-white/60 bg-white shadow-[0_20px_40px_-18px_rgba(0,40,100,.55)]" style={{ width: a === 0 ? 170 : 150 - a * 8, height: a === 0 ? 200 : 186 - a * 10, transform: `rotateY(${-d * 11}deg) translateZ(${-a * a * 14}px)`, opacity: 1 - a * 0.06 }}>
+          <div key={slug} className="arc-carte shrink-0 overflow-hidden rounded-[14px] border border-white/60 bg-white shadow-[0_20px_40px_-18px_rgba(0,40,100,.55)]" style={{ width: a === 0 ? 150 : 132 - a * 7, height: a === 0 ? 176 : 164 - a * 9, transform: `rotateY(${-d * 12}deg) translateZ(${-a * a * 12}px)` }}>
             <img src={`/vitrine/${slug}.jpg`} alt="" className="h-full w-full object-cover object-left-top" loading="lazy" />
           </div>); })}
       </div>
@@ -437,7 +437,7 @@ export default function Landing() {
   const SECTION = "reveal scroll-mt-24 border-t border-line px-5 sm:px-10 py-20 sm:py-28";
   return (
     <div className="min-h-full bg-white text-ink" style={JK}>
-      <style>{`@import url("https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&display=swap");.ciel-mono{font-family:"Geist Mono",ui-monospace,monospace}@keyframes ciel-defile{to{transform:translateX(-50%)}}.ciel-defile{animation:ciel-defile 40s linear infinite}.ciel .hero-aide{color:rgba(255,255,255,.88)}.ciel .hero-envoyer{background:#D9F96B;color:#0B1B33}.ciel .hero-envoyer:hover{background:#E6FB92}.ciel .hero-amorces button{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.35);color:#fff;backdrop-filter:blur(6px)}.ciel .hero-amorces button:last-child{background:#0B1B33;border-color:#0B1B33}.arc-carte{transition:transform .5s}@media (prefers-reduced-motion: reduce){.ciel-defile{animation:none}}@keyframes land-in{from{opacity:0;transform:translateY(10px)}}.land-in{animation:land-in .45s ease-out both}@media (prefers-reduced-motion: reduce){.land-in{animation:none}}`}</style>
+      <style>{`@import url("https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&display=swap");.ciel-mono{font-family:"Geist Mono",ui-monospace,monospace}@keyframes ciel-defile{to{transform:translateX(-50%)}}.ciel-defile{animation:ciel-defile 40s linear infinite}.ciel .hero-aide{color:#fff;text-shadow:0 1px 10px rgba(0,50,120,.75)}.ciel .hero-envoyer{background:#D9F96B;color:#0B1B33}.ciel .hero-envoyer:hover{background:#E6FB92}.ciel .hero-amorces button{background:rgba(255,255,255,.92);border-color:rgba(255,255,255,.95);color:#0B1B33}.ciel .hero-amorces button:hover{background:#fff}.ciel .hero-amorces button:last-child{background:#0B1B33;border-color:#0B1B33;color:#fff}.arc-carte{transition:transform .5s}@media (prefers-reduced-motion: reduce){.ciel-defile{animation:none}}@keyframes land-in{from{opacity:0;transform:translateY(10px)}}.land-in{animation:land-in .45s ease-out both}@media (prefers-reduced-motion: reduce){.land-in{animation:none}}`}</style>
 
       {/* Menu posé sur le ciel : la mascotte en blanc, liens en capitales, bouton citron (devient bleu nuit au défilement) */}
       <header className={cx("fixed inset-x-0 top-0 z-30 px-3 sm:px-6 pt-3 transition-colors", defile && "pt-2")}>
@@ -472,7 +472,7 @@ export default function Landing() {
               <p className="hero-in mx-auto mt-6 max-w-[600px] text-[16px] sm:text-[18px] leading-[1.5] text-white/90" style={{ animationDelay: ".1s" }}>Pas besoin de savoir coder. Crée tes sites web, logiciels, applications, jeux et vidéos en une phrase : Bingoo! les construit, les teste et les met en ligne.</p>
               <IdeeHero nav={nav} nb={nb} />
               <ArcModeles />
-              <p className="ciel-mono mt-6 text-[11px] uppercase tracking-[.14em] text-white/85">{VITRINE.length} modèles prêts · ton premier outil offert</p>
+              <p className="ciel-mono mt-7 inline-block rounded-full bg-[#0B3F8F]/70 px-4 py-2 text-[11px] uppercase tracking-[.14em] text-white backdrop-blur">{VITRINE.length} modèles prêts · ton premier outil offert</p>
             </div>
           </div>
         </section>
