@@ -367,6 +367,28 @@ if (CONSTRUIRE === "film-cartes") {
   await ctx2.close();
   console.log("✓ film-cartes");
 }
+// CONSTRUIRE=film-presentation : le film de présentation (scripts/film/presentation.html), calculé image par image puis assemblé.
+// IDEE=apercu : seulement quelques images clés, pour vérifier avant le rendu complet.
+if (CONSTRUIRE === "film-presentation") {
+  const { execSync } = await import("node:child_process");
+  const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 }); const page = await ctx.newPage();
+  await page.goto(`file://${process.cwd()}/scripts/film/presentation.html`, { waitUntil: "networkidle", timeout: 60000 });
+  await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(1500);
+  const duree = await page.evaluate(() => window.DUREE);
+  if (process.env.IDEE === "apercu") {
+    const cles = [1.5, 2.6, 4.8, 7.6, 8.4, 10.4, 13.8, 17.2, 20.4, 23.4, 26.4, 29.4, 32.4, 35.4, 39];
+    for (let i = 0; i < cles.length; i++) { await page.evaluate((t) => window.render(t), cles[i]); await page.waitForTimeout(60); await page.screenshot({ path: `${DOSSIER}/modele-presentation-${String(i).padStart(2, "0")}.jpg`, type: "jpeg", quality: 85 }); }
+  } else {
+    const dir = "/tmp/frames"; fs.mkdirSync(dir, { recursive: true });
+    const n = Math.round(duree * 30);
+    for (let i = 0; i < n; i++) { await page.evaluate((t) => window.render(t), i / 30); await page.screenshot({ path: `${dir}/f${String(i).padStart(5, "0")}.jpg`, type: "jpeg", quality: 92 }); }
+    try { execSync("which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)", { stdio: "inherit" }); } catch (e) { console.log("ffmpeg indisponible"); }
+    execSync(`ffmpeg -v error -y -framerate 30 -i ${dir}/f%05d.jpg -c:v libx264 -preset slow -crf 20 -pix_fmt yuv420p -movflags +faststart ${DOSSIER}/modele-film-presentation.mp4`, { stdio: "inherit" });
+    console.log(`✓ film : ${n} images`);
+  }
+  await ctx.close();
+  console.log("✓ film-presentation");
+}
 // CONSTRUIRE=arret : le parcours « Arrêter mon abonnement » (réponses du serveur simulées : aucun appel à Stripe)
 if (CONSTRUIRE === "arret") {
   const E2 = "robot-gratuit@maisonravita.fr", M2 = crypto.randomBytes(18).toString("base64url");
@@ -1691,7 +1713,7 @@ if (CONSTRUIRE === "spec") {
     await page.screenshot({ path: `${DOSSIER}/atelier-${CAS}-fin.png`, fullPage: true }).catch(() => null);
   }
   await ctx.close();
-} else if (CONSTRUIRE === "page-modeles" || CONSTRUIRE === "recap-mail" || CONSTRUIRE === "arret" || CONSTRUIRE === "mon-site" || CONSTRUIRE === "accueil-complet" || CONSTRUIRE === "film-cartes" || CONSTRUIRE === "modele-site" || CONSTRUIRE === "verif-offres" || CONSTRUIRE === "abonnement" || CONSTRUIRE === "gratuit" || CONSTRUIRE === "premier-client" || CONSTRUIRE === "audit" || CONSTRUIRE === "motion" || CONSTRUIRE === "video-produit" || CONSTRUIRE === "film" || CONSTRUIRE === "selection" || CONSTRUIRE === "plan" || CONSTRUIRE === "quatre" || CONSTRUIRE === "photos" || CONSTRUIRE === "diag-site" || CONSTRUIRE === "vitrine" || CONSTRUIRE === "connecteurs" || CONSTRUIRE === "pages" || CONSTRUIRE === "videos-varies" || CONSTRUIRE === "lien-public" || CONSTRUIRE === "stores" || CONSTRUIRE === "style-outil" || CONSTRUIRE === "brouillon" || CONSTRUIRE === "connexions" || CONSTRUIRE === "rdv-photos" || CONSTRUIRE === "acompte" || CONSTRUIRE === "marche" || CONSTRUIRE === "marche-paye" || CONSTRUIRE === "marche-locataire" || CONSTRUIRE === "flux" || CONSTRUIRE === "semis" || CONSTRUIRE === "plan-apercu" || CONSTRUIRE === "motion-style" || CONSTRUIRE === "modeles-video" || CONSTRUIRE === "video-images" || CONSTRUIRE === "video-clip" || CONSTRUIRE === "automatisations" || CONSTRUIRE === "gratuit-ia" || CONSTRUIRE === "visiteur-apercu" || CONSTRUIRE === "galerie" || CONSTRUIRE === "vitrine-accueil" || CONSTRUIRE === "edition-directe" || CONSTRUIRE === "modif-rendue" || CONSTRUIRE === "support" || CONSTRUIRE === "support-ecran" || CONSTRUIRE === "blog" || CONSTRUIRE === "pages") {
+} else if (CONSTRUIRE === "page-modeles" || CONSTRUIRE === "recap-mail" || CONSTRUIRE === "arret" || CONSTRUIRE === "mon-site" || CONSTRUIRE === "accueil-complet" || CONSTRUIRE === "film-cartes" || CONSTRUIRE === "film-presentation" || CONSTRUIRE === "modele-site" || CONSTRUIRE === "verif-offres" || CONSTRUIRE === "abonnement" || CONSTRUIRE === "gratuit" || CONSTRUIRE === "premier-client" || CONSTRUIRE === "audit" || CONSTRUIRE === "motion" || CONSTRUIRE === "video-produit" || CONSTRUIRE === "film" || CONSTRUIRE === "selection" || CONSTRUIRE === "plan" || CONSTRUIRE === "quatre" || CONSTRUIRE === "photos" || CONSTRUIRE === "diag-site" || CONSTRUIRE === "vitrine" || CONSTRUIRE === "connecteurs" || CONSTRUIRE === "pages" || CONSTRUIRE === "videos-varies" || CONSTRUIRE === "lien-public" || CONSTRUIRE === "stores" || CONSTRUIRE === "style-outil" || CONSTRUIRE === "brouillon" || CONSTRUIRE === "connexions" || CONSTRUIRE === "rdv-photos" || CONSTRUIRE === "acompte" || CONSTRUIRE === "marche" || CONSTRUIRE === "marche-paye" || CONSTRUIRE === "marche-locataire" || CONSTRUIRE === "flux" || CONSTRUIRE === "semis" || CONSTRUIRE === "plan-apercu" || CONSTRUIRE === "motion-style" || CONSTRUIRE === "modeles-video" || CONSTRUIRE === "video-images" || CONSTRUIRE === "video-clip" || CONSTRUIRE === "automatisations" || CONSTRUIRE === "gratuit-ia" || CONSTRUIRE === "visiteur-apercu" || CONSTRUIRE === "galerie" || CONSTRUIRE === "vitrine-accueil" || CONSTRUIRE === "edition-directe" || CONSTRUIRE === "modif-rendue" || CONSTRUIRE === "support" || CONSTRUIRE === "support-ecran" || CONSTRUIRE === "blog" || CONSTRUIRE === "pages") {
   console.log("Compte gratuit photographié");
 } else if (!CONSTRUIRE) {
   const { ctx, page } = await ouvrir(ws);
