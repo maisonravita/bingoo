@@ -47,7 +47,7 @@ export const sections = [
   </style>
   <div class="fl-c">
     <img src="IMG_1" alt="Un champ de fleurs dorées et deux grandes pièces">
-    <span aria-hidden="true">${LOGO}</span>
+    <span aria-hidden="true" style="display:flex;justify-content:center">${LOGO}</span>
     <h1>Là où l'argent fleurit</h1>
     <p>Une épargne stable et utile, pensée pour faire grandir votre argent sans le risquer.</p>
     <a class="fl-go" href="#quoi">Essayer maintenant</a>
