@@ -1,6 +1,7 @@
 // L'espace de son SaaS, une fois construit : l'accueil (chiffres et prochaine étape), l'atelier, les premiers clients,
 // la vidéo pub, les réglages et le dossier du projet.
 import { lazy, Suspense, useEffect, useState } from "react";
+import { miseAJourDuMois } from "../lib/miseAJour";
 import { Navigate, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { fn, supabase } from "../lib/supabase";
 import { useWs } from "../lib/ws";
@@ -358,6 +359,30 @@ const ICONES = {
 };
 const Ic = ({ k, className = "h-5 w-5" }) => <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{ICONES[k]}</svg>;
 
+/** La mise à jour proposée ce mois-ci (site vitrine) : le membre la relit et l'envoie lui-même depuis l'atelier. */
+function MiseAJourDuMois({ m }) {
+  const nav = useNavigate();
+  const d = new Date(), cle = `bingoo-maj-${m.app.id}-${d.getFullYear()}-${d.getMonth()}`;
+  const [masque, setMasque] = useState(() => { try { return localStorage.getItem(cle) === "1"; } catch { return false; } });
+  if (masque) return null;
+  const p = miseAJourDuMois(d), mois = d.toLocaleDateString("fr-FR", { month: "long" });
+  return (
+    <Carte className="mt-4">
+      <div className="flex flex-wrap items-center gap-4">
+        <div className="min-w-[220px] flex-1">
+          <p className="text-[12.5px] font-medium text-[#616161]">La mise à jour {/^[aeiou]/.test(mois) ? "d'" : "de "}{mois}</p>
+          <p className="mt-1 text-[15px] font-semibold text-[#1A1A1A]">{p.titre}</p>
+          <p className="mt-1 text-[13px] text-[#616161]">Un site qui bouge donne confiance. Tu relis la demande, tu l'ajustes si besoin, et Bingoo! s'en occupe (une modification).</p>
+        </div>
+        <div className="flex gap-2">
+          <Bouton onClick={() => { try { localStorage.setItem(cle, "1"); } catch { /* navigation privée */ } setMasque(true); }}>Pas ce mois-ci</Bouton>
+          <Bouton principal onClick={() => { try { sessionStorage.setItem("bingoo-demande", p.demande); } catch { /* navigation privée */ } nav("/explorer/atelier"); }}>Préparer cette mise à jour</Bouton>
+        </div>
+      </div>
+    </Carte>
+  );
+}
+
 // ---------------------------------------------------------------- Accueil : ses chiffres, le guide de lancement, son SaaS
 function Accueil({ m, charger }) {
   const { ws } = useWs();
@@ -385,7 +410,8 @@ function Accueil({ m, charger }) {
   const faites = etapes.filter((e) => e.ok).length;
   const premier = etapes.find((e) => !e.ok)?.k ?? null;
   const vu = ouvert === undefined ? null : (ouvert ?? premier);
-  const kpi = [["Visiteurs", ch?.visites_30j ?? null, "30 derniers jours"], ["Comptes créés", ch?.comptes ?? null, ch?.nouveaux_7j ? `+${ch.nouveaux_7j} cette semaine` : "au total"], ["Clients payants", ch?.abonnes ?? null, ch?.essais ? `${ch.essais} en essai` : "abonnés actifs"], ["Revenu mensuel", ch ? eur(ch.mrr) : null, "abonnements en cours"]];
+  const kpi = ch?.site ? [["Visiteurs", ch?.visites_30j ?? null, "30 derniers jours"], ["Demandes ce mois-ci", ch?.demandes?.mois ?? null, "contacts reçus par ton site"], ["Demandes au total", ch?.demandes?.total ?? null, "ce que ton site t'a apporté"], ["Formulaire", ch?.demandes?.total ? "Actif" : "En attente", ch?.demandes?.total ? "les demandes arrivent par e-mail" : "la 1re demande arrivera par e-mail"]]
+    : [["Visiteurs", ch?.visites_30j ?? null, "30 derniers jours"], ["Comptes créés", ch?.comptes ?? null, ch?.nouveaux_7j ? `+${ch.nouveaux_7j} cette semaine` : "au total"], ["Clients payants", ch?.abonnes ?? null, ch?.essais ? `${ch.essais} en essai` : "abonnés actifs"], ["Revenu mensuel", ch ? eur(ch.mrr) : null, "abonnements en cours"]];
 
   return (
     <>
@@ -411,6 +437,7 @@ function Accueil({ m, charger }) {
         <div className="space-y-4"><LogoEspace ws={ws} m={m} /><Securite s={ch.securite} nav={nav} /></div>
       </div>}
 
+      {ch?.site && <MiseAJourDuMois m={m} />}
       <EnBref m={m} />
 
       <Carte className="mt-4" pad={false}>

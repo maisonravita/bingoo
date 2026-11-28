@@ -572,13 +572,16 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       }
       const r = await rangerSite(admin, app.id, proprio, "demandes", { ...Object.fromEntries(Object.entries(demande).filter(([, v]) => v !== "")), statut: acompte ? "acompte en attente" : "nouvelle", ...(acompte ? { acompte: acompte.montant } : {}), _public: true, _ip: ip });
       const lignes = [`De : ${demande.nom}`, demande.email && `E-mail : ${demande.email}`, demande.telephone && `Téléphone : ${demande.telephone}`, demande.service && `Pour : ${demande.service}`, demande.date_souhaitee && `Date souhaitée : ${demande.date_souhaitee.split("-").reverse().join("/")}${demande.heure ? ` à ${demande.heure.replace(":", " h ")}` : ""}`, demande.message && `\n${demande.message}`].filter(Boolean).join("\n");
+      // Ce que le site a apporté : le numéro de cette demande depuis la mise en ligne (« c'est la 12e »)
+      const total = (await Promise.all(["saas_app_rows", "saas_app_attente"].map(async (t) => (await admin.from(t).select("id", { count: "exact", head: true }).eq("app_id", app.id).eq("col", "demandes")).count ?? 0))).reduce((x, y) => x + y, 0);
+      const rang = total > 1 ? `\n\nC'est la ${total}e demande reçue par ce site depuis sa mise en ligne.` : "\n\nC'est la toute première demande reçue par ce site. Bravo !";
       try {
-        if (proprio) { const { mailDemandeSite } = await import("./app-mails.ts"); await mailDemandeSite(app, slug, proprio, r.id, lignes, demande.nom); }
+        if (proprio) { const { mailDemandeSite } = await import("./app-mails.ts"); await mailDemandeSite(app, slug, proprio, r.id, lignes + rang, demande.nom); }
         else {
           const { sendSystem, teamAddress } = await import("./mail.ts");
           const { data: w } = await admin.from("workspaces").select("*").eq("id", app.workspace_id).single();
           const to = w ? await teamAddress(w as any) : "";
-          if (to) await sendSystem({ to, subject: `Nouvelle demande sur ${sp.nom ?? "ton site"} : ${demande.nom}`, text: `Ton site vient de recevoir une demande.\n\n${lignes}\n\n${demande.email ? "Réponds directement à cette personne par e-mail. " : ""}Pour retrouver toutes tes demandes au même endroit, crée ton accès gérant : bouton « Espace gérant » en bas de ton site, avec cette adresse e-mail.\n\nBingoo!`, replyTo: emailOk(demande.email) ? demande.email : undefined, key: `site-${r.id}` });
+          if (to) await sendSystem({ to, subject: `Nouvelle demande sur ${sp.nom ?? "ton site"} : ${demande.nom}`, text: `Ton site vient de recevoir une demande.\n\n${lignes}${rang}\n\n${demande.email ? "Réponds directement à cette personne par e-mail. " : ""}Pour retrouver toutes tes demandes au même endroit, crée ton accès gérant : bouton « Espace gérant » en bas de ton site, avec cette adresse e-mail.\n\nBingoo!`, replyTo: emailOk(demande.email) ? demande.email : undefined, key: `site-${r.id}` });
         }
       } catch (e) { console.error("site demande mail", e); }
       if (acompte) {

@@ -314,7 +314,8 @@ export function Chantier({ ws, nav, init, atelier = false }) {
   const [erreur, setErreur] = useState(null);
   const [essai, setEssai] = useState(0);
   const [echanges, setEchanges] = useState([]); // modifications demandées après la mise en ligne
-  const [demande, setDemande] = useState("");
+  // Demande préparée ailleurs (la mise à jour du mois, page Mon site) : pré-remplie une fois, jamais envoyée sans le membre
+  const [demande, setDemande] = useState(() => { try { const t = sessionStorage.getItem("bingoo-demande") ?? ""; sessionStorage.removeItem("bingoo-demande"); return t; } catch { return ""; } });
   const [ecran, setEcran] = useState("");
   const [occupe, setOccupe] = useState(false), [modifEtape, setModifEtape] = useState("");
   const [vue, setVue] = useState("ordi");

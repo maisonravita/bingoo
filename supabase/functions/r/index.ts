@@ -1302,7 +1302,14 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
       const c = await o.appChiffres(app.id);
       const debut = new Date(); debut.setUTCDate(1); debut.setUTCHours(0, 0, 0, 0);
       const [{ count: cons }, { count: mods }] = await Promise.all(["construire", "modifier_app"].map((k) => admin.from("activity").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).eq("kind", k).gte("created_at", debut.toISOString())));
-      return { ...c, quota: { construire: limitesDe(ws.plan).construire, modifier: limitesDe(ws.plan).modifier, constructions: cons ?? 0, modifications: mods ?? 0 } };
+      // Site vitrine : les demandes reçues (ce que le site a apporté depuis sa mise en ligne, et ce mois-ci)
+      const estSite = !!(await admin.from("saas_apps").select("id").eq("id", app.id).not("spec->site->page", "is", null).maybeSingle()).data;
+      let demandes: { total: number; mois: number } | null = null;
+      if (estSite) {
+        const compte = async (depuis?: string) => (await Promise.all(["saas_app_rows", "saas_app_attente"].map(async (t) => { let q = admin.from(t).select("id", { count: "exact", head: true }).eq("app_id", app.id).eq("col", "demandes"); if (depuis) q = q.gte("at", depuis); return (await q).count ?? 0; }))).reduce((x, y) => x + y, 0);
+        demandes = { total: await compte(), mois: await compte(debut.toISOString()) };
+      }
+      return { ...c, site: estSite, demandes, quota: { construire: limitesDe(ws.plan).construire, modifier: limitesDe(ws.plan).modifier, constructions: cons ?? 0, modifications: mods ?? 0 } };
     }
     if (b.quoi === "public") return await o.appPublic(app.id, !!b.public);
     if (b.quoi === "icones") return await o.appIcones(app.id, b);
