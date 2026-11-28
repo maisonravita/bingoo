@@ -254,8 +254,8 @@ function VideoCarte({ f, nom, quoi, style: look = "", cachee, partir, h = "h-[30
   return (
     <figure aria-hidden={cachee || undefined} className="group relative shrink-0 snap-start overflow-hidden rounded-[18px] border border-line bg-white shadow-[0_18px_40px_-28px_rgba(21,23,42,.45)]">
       {/* Toute la carte est un bouton : on part de ce modèle (son style est retenu pour la vidéo qu'on va décrire) */}
-      <button type="button" tabIndex={cachee ? -1 : 0} onClick={() => partir?.(nom, look)} aria-label={`Partir du modèle ${nom}`} className="absolute inset-0 z-10 flex items-end justify-center bg-gradient-to-t from-black/55 via-black/0 to-black/0 pb-[74px] opacity-0 transition-opacity duration-200 focus-visible:opacity-100 group-hover:opacity-100">
-        <span className="rounded-full bg-white px-4 py-2 text-[13.5px] font-bold text-[#1E2030] shadow-lg">Partir de ce modèle →</span>
+      <button type="button" tabIndex={cachee ? -1 : 0} onClick={() => partir?.(nom, look)} aria-label={`Partir du modèle ${nom}`} className="absolute inset-0 z-10 flex items-end justify-center bg-gradient-to-t from-black/40 via-black/0 to-black/0 pb-[74px] opacity-0 transition-opacity duration-200 focus-visible:opacity-100 group-hover:opacity-100">
+        <span className="ciel-mono whitespace-nowrap rounded-full bg-[#D9F96B] px-3.5 py-2 text-[10.5px] uppercase tracking-[.12em] text-[#0B1B33] shadow-lg">Partir de ce style →</span>
       </button>
       <video ref={ref} poster={`/videos/${f}.jpg?v=5`} muted loop playsInline preload="none" style={{ aspectRatio: forme }} className={`block ${h} w-auto object-cover`} aria-label={cachee ? undefined : `Vidéo ${nom}, créée avec Bingoo!`}><source src={`/videos/${f}.mp4?v=5`} type="video/mp4" /><source src={`/videos/${f}.webm?v=5`} type="video/webm" /></video>
       {/* La légende ne doit jamais élargir la carte : sinon la vidéo laisse une bande noire à droite */}
@@ -284,7 +284,7 @@ function DefileModeles({ nav }) {
     try { if (look) localStorage.setItem("bingoo-style-video", JSON.stringify({ look, nom, at: Date.now() })); else localStorage.removeItem("bingoo-style-video"); } catch { /* stockage indisponible */ }
     window.dispatchEvent(new CustomEvent("bingoo-remplir", { detail: { texte: "", genre: "video", modele: look ? { nom, look } : null } }));
   };
-  const H = "h-[200px] sm:h-[250px]";
+  const H = "h-[320px] sm:h-[400px]";
   return (
     <div className="relative mx-auto mt-12 max-w-[1240px]">
       <button onClick={() => nav("/realisations")} className="ciel-mono absolute right-5 -top-9 z-[2] inline-flex items-center gap-2 rounded-full border border-line bg-white px-3.5 py-1.5 text-[11px] uppercase tracking-[.12em] text-ink hover:border-ink/40 transition">Afficher plus <Arrow className="h-3 w-3" /></button>
@@ -294,7 +294,7 @@ function DefileModeles({ nav }) {
             ? <VideoCarte key={c + "v" + x[0]} f={x[0]} nom={x[1]} quoi={x[2]} style={x[3]} cachee={c === 1} partir={partir} h={H} />
             : (([slug, nom, label, texte, g]) => (
               <button key={c + slug} aria-hidden={c === 1 ? true : undefined} tabIndex={c === 1 ? -1 : 0} onClick={() => remplirIdee(texte, g, { id: slug, nom })} className="group shrink-0 overflow-hidden rounded-[18px] border border-line bg-white text-left shadow-[0_18px_40px_-28px_rgba(21,23,42,.45)] transition hover:-translate-y-1">
-                <div className={`${H} aspect-[8/5] overflow-hidden bg-white`}><img src={`/vitrine/${slug}.jpg`} alt={c === 1 ? "" : `${nom}, ${label.toLowerCase()} construit avec Bingoo!`} loading="lazy" className="h-full w-full object-cover object-top transition duration-700 group-hover:scale-[1.04]" /></div>
+                <div className={`${H} aspect-[3/4] overflow-hidden bg-white`}><img src={`/vitrine/${slug}.jpg`} alt={c === 1 ? "" : `${nom}, ${label.toLowerCase()} construit avec Bingoo!`} loading="lazy" className="h-full w-full object-cover object-top transition duration-700 group-hover:scale-[1.04]" /></div>
                 <div className="flex w-0 min-w-full flex-col gap-0.5 px-3.5 py-2.5"><b className="truncate text-[14px] text-ink">{nom}</b><span className="truncate text-[12.5px] text-ink-soft">{label}</span></div>
               </button>))(x)))}
         </div>
