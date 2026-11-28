@@ -326,9 +326,10 @@ if (CONSTRUIRE === "arret") {
   try {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR", storageState: { cookies: [], origins: [{ origin: SITE, localStorage: [{ name: `sb-${REF}-auth-token`, value: JSON.stringify(s2) }, { name: "kairo-ws", value: w2 }] }] } });
     const page = await ctx.newPage();
-    await page.route("**/functions/v1/k/abonnement-arret", (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ plan: "lancer_pro", fin: new Date(Date.now() + 18 * 864e5).toISOString(), arret_prevu: false, en_pause: false, pause_possible: true, remise_possible: true, reduire_possible: true, raisons: { prix: "Trop cher pour moi", besoin: "Je n'en ai plus besoin", resultat: "Je ne suis pas content du résultat", temps: "Je n'ai pas le temps en ce moment", autre: "Autre raison" } }) }));
+    const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "POST, OPTIONS" };
+    await page.route("**/functions/v1/k/abonnement-arret", (r) => r.request().method() === "OPTIONS" ? r.fulfill({ status: 200, headers: CORS, body: "" }) : r.fulfill({ status: 200, contentType: "application/json", headers: CORS, body: JSON.stringify({ plan: "lancer_pro", fin: new Date(Date.now() + 18 * 864e5).toISOString(), arret_prevu: false, en_pause: false, pause_possible: true, remise_possible: true, reduire_possible: true, raisons: { prix: "Trop cher pour moi", besoin: "Je n'en ai plus besoin", resultat: "Je ne suis pas content du résultat", temps: "Je n'ai pas le temps en ce moment", autre: "Autre raison" } }) }));
     await page.goto(`${SITE}/?c=${Date.now()}#/abonnement`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await page.waitForTimeout(5000);
-    await page.getByText("Arrêter mon abonnement").first().scrollIntoViewIfNeeded(); await page.screenshot({ path: `${DOSSIER}/modele-arret-00.png` });
+    await page.screenshot({ path: `${DOSSIER}/modele-arret-00.png`, fullPage: true });
     await page.getByText("Arrêter mon abonnement").first().click(); await page.waitForTimeout(800);
     await page.getByText("Je n'ai pas le temps en ce moment").click(); await page.screenshot({ path: `${DOSSIER}/modele-arret-01.png` });
     await page.getByRole("button", { name: "Continuer" }).click(); await page.waitForTimeout(600); await page.screenshot({ path: `${DOSSIER}/modele-arret-02.png` });
