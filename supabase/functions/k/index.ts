@@ -513,6 +513,11 @@ const routes: Record<string, (req: Request, b: Body) => Promise<unknown>> = {
     const { ws, userId } = await requireMember(req, b.workspace_id);
     return await recharge(ws, userId, String(b.pack ?? ""));
   },
+  async "abonnement-arret"(req, b) {
+    const { ws, userId } = await requireMember(req, b.workspace_id);
+    const { arretAbonnement } = await import("../_shared/growth.ts");
+    return await arretAbonnement(ws as never, userId, b as Record<string, unknown>);
+  },
   async "billing-portal"(req, b) {
     const { ws, userId } = await requireMember(req, b.workspace_id);
     return await portal(ws, userId);

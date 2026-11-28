@@ -314,6 +314,28 @@ if (CONSTRUIRE === "verif-offres") {
   await q(`update workspaces set plan = 'essai', plan_status = 'trialing' where id = ${lit(w2)}`);
 }
 // CONSTRUIRE=abonnement : la page Abonnement d'un compte sans formule (pack de démarrage + 4 formules) et les tarifs de l'accueil
+// CONSTRUIRE=arret : le parcours « Arrêter mon abonnement » (réponses du serveur simulées : aucun appel à Stripe)
+if (CONSTRUIRE === "arret") {
+  const E2 = "robot-gratuit@maisonravita.fr", M2 = crypto.randomBytes(18).toString("base64url");
+  const [u2] = await q(`select id from auth.users where email = ${lit(E2)}`);
+  await adminAuth(`users/${u2.id}`, "PUT", { password: M2 });
+  const s2 = await (await fetch(`${SB}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: ANON, "content-type": "application/json" }, body: JSON.stringify({ email: E2, password: M2 }) })).json();
+  const [m2] = await q(`select m.workspace_id id from members m where m.user_id = ${lit(s2.user.id)} limit 1`);
+  const w2 = m2.id;
+  await q(`update workspaces set plan = 'lancer_pro', plan_status = 'active', onboarded = true, stripe_subscription = 'sub_robot_simule', period_end = now() + interval '18 days' where id = ${lit(w2)}`);
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR", storageState: { cookies: [], origins: [{ origin: SITE, localStorage: [{ name: `sb-${REF}-auth-token`, value: JSON.stringify(s2) }, { name: "kairo-ws", value: w2 }] }] } });
+    const page = await ctx.newPage();
+    await page.route("**/functions/v1/k/abonnement-arret", (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ plan: "lancer_pro", fin: new Date(Date.now() + 18 * 864e5).toISOString(), arret_prevu: false, en_pause: false, pause_possible: true, remise_possible: true, reduire_possible: true, raisons: { prix: "Trop cher pour moi", besoin: "Je n'en ai plus besoin", resultat: "Je ne suis pas content du résultat", temps: "Je n'ai pas le temps en ce moment", autre: "Autre raison" } }) }));
+    await page.goto(`${SITE}/?c=${Date.now()}#/abonnement`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await page.waitForTimeout(5000);
+    await page.getByText("Arrêter mon abonnement").first().scrollIntoViewIfNeeded(); await page.screenshot({ path: `${DOSSIER}/modele-arret-00.png` });
+    await page.getByText("Arrêter mon abonnement").first().click(); await page.waitForTimeout(800);
+    await page.getByText("Je n'ai pas le temps en ce moment").click(); await page.screenshot({ path: `${DOSSIER}/modele-arret-01.png` });
+    await page.getByRole("button", { name: "Continuer" }).click(); await page.waitForTimeout(600); await page.screenshot({ path: `${DOSSIER}/modele-arret-02.png` });
+    await page.getByText("Non merci, je veux arrêter").click(); await page.waitForTimeout(600); await page.screenshot({ path: `${DOSSIER}/modele-arret-03.png` });
+    console.log("✓ arret"); await ctx.close();
+  } finally { await q(`update workspaces set plan = 'essai', plan_status = 'trialing', stripe_subscription = null, period_end = null where id = ${lit(w2)}`); }
+}
 if (CONSTRUIRE === "abonnement") {
   const E2 = "robot-gratuit@maisonravita.fr", M2 = crypto.randomBytes(18).toString("base64url");
   let [u2] = await q(`select id from auth.users where email = ${lit(E2)}`);
@@ -1615,7 +1637,7 @@ if (CONSTRUIRE === "spec") {
     await page.screenshot({ path: `${DOSSIER}/atelier-${CAS}-fin.png`, fullPage: true }).catch(() => null);
   }
   await ctx.close();
-} else if (CONSTRUIRE === "page-modeles" || CONSTRUIRE === "recap-mail" || CONSTRUIRE === "modele-site" || CONSTRUIRE === "verif-offres" || CONSTRUIRE === "abonnement" || CONSTRUIRE === "gratuit" || CONSTRUIRE === "premier-client" || CONSTRUIRE === "audit" || CONSTRUIRE === "motion" || CONSTRUIRE === "video-produit" || CONSTRUIRE === "film" || CONSTRUIRE === "selection" || CONSTRUIRE === "plan" || CONSTRUIRE === "quatre" || CONSTRUIRE === "photos" || CONSTRUIRE === "diag-site" || CONSTRUIRE === "vitrine" || CONSTRUIRE === "connecteurs" || CONSTRUIRE === "pages" || CONSTRUIRE === "videos-varies" || CONSTRUIRE === "lien-public" || CONSTRUIRE === "stores" || CONSTRUIRE === "style-outil" || CONSTRUIRE === "brouillon" || CONSTRUIRE === "connexions" || CONSTRUIRE === "rdv-photos" || CONSTRUIRE === "acompte" || CONSTRUIRE === "marche" || CONSTRUIRE === "marche-paye" || CONSTRUIRE === "marche-locataire" || CONSTRUIRE === "flux" || CONSTRUIRE === "semis" || CONSTRUIRE === "plan-apercu" || CONSTRUIRE === "motion-style" || CONSTRUIRE === "modeles-video" || CONSTRUIRE === "video-images" || CONSTRUIRE === "video-clip" || CONSTRUIRE === "automatisations" || CONSTRUIRE === "gratuit-ia" || CONSTRUIRE === "visiteur-apercu" || CONSTRUIRE === "galerie" || CONSTRUIRE === "vitrine-accueil" || CONSTRUIRE === "edition-directe" || CONSTRUIRE === "modif-rendue" || CONSTRUIRE === "support" || CONSTRUIRE === "support-ecran" || CONSTRUIRE === "blog" || CONSTRUIRE === "pages") {
+} else if (CONSTRUIRE === "page-modeles" || CONSTRUIRE === "recap-mail" || CONSTRUIRE === "arret" || CONSTRUIRE === "modele-site" || CONSTRUIRE === "verif-offres" || CONSTRUIRE === "abonnement" || CONSTRUIRE === "gratuit" || CONSTRUIRE === "premier-client" || CONSTRUIRE === "audit" || CONSTRUIRE === "motion" || CONSTRUIRE === "video-produit" || CONSTRUIRE === "film" || CONSTRUIRE === "selection" || CONSTRUIRE === "plan" || CONSTRUIRE === "quatre" || CONSTRUIRE === "photos" || CONSTRUIRE === "diag-site" || CONSTRUIRE === "vitrine" || CONSTRUIRE === "connecteurs" || CONSTRUIRE === "pages" || CONSTRUIRE === "videos-varies" || CONSTRUIRE === "lien-public" || CONSTRUIRE === "stores" || CONSTRUIRE === "style-outil" || CONSTRUIRE === "brouillon" || CONSTRUIRE === "connexions" || CONSTRUIRE === "rdv-photos" || CONSTRUIRE === "acompte" || CONSTRUIRE === "marche" || CONSTRUIRE === "marche-paye" || CONSTRUIRE === "marche-locataire" || CONSTRUIRE === "flux" || CONSTRUIRE === "semis" || CONSTRUIRE === "plan-apercu" || CONSTRUIRE === "motion-style" || CONSTRUIRE === "modeles-video" || CONSTRUIRE === "video-images" || CONSTRUIRE === "video-clip" || CONSTRUIRE === "automatisations" || CONSTRUIRE === "gratuit-ia" || CONSTRUIRE === "visiteur-apercu" || CONSTRUIRE === "galerie" || CONSTRUIRE === "vitrine-accueil" || CONSTRUIRE === "edition-directe" || CONSTRUIRE === "modif-rendue" || CONSTRUIRE === "support" || CONSTRUIRE === "support-ecran" || CONSTRUIRE === "blog" || CONSTRUIRE === "pages") {
   console.log("Compte gratuit photographié");
 } else if (!CONSTRUIRE) {
   const { ctx, page } = await ouvrir(ws);

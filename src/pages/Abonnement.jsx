@@ -182,6 +182,60 @@ function CreditsBingoo({ c, packs, busy, onBuy, payments }) {
   );
 }
 
+/** Arrêter l'abonnement : la raison, puis une pause, une formule moins chère ou un mois à moitié prix, puis l'arrêt si besoin. */
+function Arret({ ws, etat, onChange }) {
+  const toast = useToast();
+  const [ouvert, setOuvert] = useState(false), [etape, setEtape] = useState(1), [raison, setRaison] = useState(""), [precision, setPrecision] = useState(""), [busy, setBusy] = useState(null);
+  if (!etat) return null;
+  const jour = (d) => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
+  const agir = async (action, extra = {}) => {
+    setBusy(action + (extra.mois ?? ""));
+    try { const r = await fn("abonnement-arret", { workspace_id: ws.id, action, raison, precision, ...extra }); toast(r.message, "good"); setOuvert(false); setEtape(1); onChange(); }
+    catch (e) { toast(e.message, "bad"); }
+    setBusy(null);
+  };
+  if (etat.arret_prevu) return (
+    <Card className="p-5 sm:p-6 mb-6 flex flex-wrap items-center gap-4 border-warn/40">
+      <p className="flex-1 min-w-[220px] text-sm"><b>Ton abonnement s'arrête le {jour(etat.fin)}.</b> D'ici là, tout reste ouvert. Ensuite, tes sites passeront hors ligne (rien n'est effacé pendant 90 jours).</p>
+      <Button variant="accent" loading={busy === "reprendre"} onClick={() => agir("reprendre")}>Continuer mon abonnement</Button>
+    </Card>);
+  if (etat.en_pause) return (
+    <Card className="p-5 sm:p-6 mb-6 flex flex-wrap items-center gap-4">
+      <p className="flex-1 min-w-[220px] text-sm"><b>Abonnement en pause{etat.reprise ? ` jusqu'au ${jour(etat.reprise)}` : ""}.</b> Rien n'est prélevé et tes sites restent en ligne.</p>
+      <Button loading={busy === "reprendre"} onClick={() => agir("reprendre")}>Reprendre dès maintenant</Button>
+    </Card>);
+  const offres = [
+    etat.pause_possible && { cle: "pause1", titre: "Faire une pause d'1 mois", texte: "Rien n'est prélevé pendant 1 mois. Tes sites restent en ligne.", fait: () => agir("pause", { mois: 1 }), b: "pause1" },
+    etat.pause_possible && { cle: "pause2", titre: "Faire une pause de 2 mois", texte: "Idéal si tu manques de temps en ce moment.", fait: () => agir("pause", { mois: 2 }), b: "pause2" },
+    etat.reduire_possible && { cle: "reduire", titre: "Passer à Essentiel (9,99 € par mois)", texte: "Ton site reste en ligne, avec 30 modifications et 5 vidéos par mois.", fait: () => agir("reduire"), b: "reduire" },
+    etat.remise_possible && { cle: "remise", titre: "Ton prochain mois à moitié prix", texte: "On t'offre 50 % sur ta prochaine échéance, pour te laisser le temps d'en profiter.", fait: () => agir("remise"), b: "remise" },
+  ].filter(Boolean);
+  return (<>
+    <p className="mb-6 text-center"><button className="text-[13px] text-ink-faint underline hover:text-ink" onClick={() => { setOuvert(true); setEtape(1); }}>Arrêter mon abonnement</button></p>
+    {ouvert && <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={() => setOuvert(false)}>
+      <div className="w-full max-w-[480px] rounded-2xl bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
+        {etape === 1 && <>
+          <h2 className="text-lg font-semibold">Pourquoi veux-tu arrêter ?</h2>
+          <p className="text-sm text-ink-soft mt-1">Ta réponse nous aide à améliorer Bingoo!.</p>
+          <div className="mt-4 grid gap-2">{Object.entries(etat.raisons).map(([k, v]) => <label key={k} className={cx("flex items-center gap-3 rounded-xl border px-4 py-3 text-sm cursor-pointer", raison === k ? "border-ink bg-paper" : "border-line")}><input type="radio" name="raison" checked={raison === k} onChange={() => setRaison(k)} />{v}</label>)}</div>
+          <textarea className="mt-3 w-full rounded-xl border border-line p-3 text-sm" rows={2} placeholder="Tu veux en dire plus ? (facultatif)" value={precision} onChange={(e) => setPrecision(e.target.value)} />
+          <div className="mt-4 flex justify-end gap-2"><Button onClick={() => setOuvert(false)}>Annuler</Button><Button variant="accent" disabled={!raison} onClick={() => setEtape(offres.length ? 2 : 3)}>Continuer</Button></div>
+        </>}
+        {etape === 2 && <>
+          <h2 className="text-lg font-semibold">Avant de partir, une autre solution ?</h2>
+          <div className="mt-4 grid gap-2">{offres.map((o) => <div key={o.cle} className="flex items-center gap-3 rounded-xl border border-line px-4 py-3"><div className="flex-1"><p className="text-sm font-semibold">{o.titre}</p><p className="text-[13px] text-ink-soft">{o.texte}</p></div><Button variant="accent" loading={busy === o.b} onClick={o.fait}>Choisir</Button></div>)}</div>
+          <div className="mt-4 flex justify-between gap-2"><Button onClick={() => setEtape(1)}>Retour</Button><button className="text-[13px] text-ink-faint underline" onClick={() => setEtape(3)}>Non merci, je veux arrêter</button></div>
+        </>}
+        {etape === 3 && <>
+          <h2 className="text-lg font-semibold">Confirmer l'arrêt</h2>
+          <p className="text-sm text-ink-soft mt-2">Ton abonnement s'arrêtera le <b>{etat.fin ? jour(etat.fin) : "jour de ta prochaine échéance"}</b>. Tu gardes tout jusque-là. Ensuite, tes sites passeront hors ligne ; rien n'est effacé pendant 90 jours, tu peux revenir quand tu veux.</p>
+          <div className="mt-5 flex justify-end gap-2"><Button onClick={() => setOuvert(false)}>Je garde mon abonnement</Button><Button loading={busy === "arreter"} onClick={() => agir("arreter")}>Arrêter</Button></div>
+        </>}
+      </div>
+    </div>}
+  </>);
+}
+
 export default function Abonnement() {
   const { ws, reload } = useWs();
   const toast = useToast();
@@ -201,6 +255,9 @@ export default function Abonnement() {
   const [gar, setGar] = useState(null);
   useEffect(() => { fn("garantie", { workspace_id: ws.id }).then(setGar).catch(() => {}); }, [ws.id]);
   const [busy, setBusy] = useState(null);
+  const [arret, setArret] = useState(null);
+  const chargerArret = () => { if (ws.stripe_subscription && ["active", "trialing", "past_due"].includes(ws.plan_status) && ws.plan !== "fondateur") fn("abonnement-arret", { workspace_id: ws.id, action: "infos" }).then(setArret).catch(() => {}); };
+  useEffect(chargerArret, [ws.id, ws.stripe_subscription]); // eslint-disable-line react-hooks/exhaustive-deps
   const [ai, setAi] = useState(null);
   const [yearly, setYearly] = useState(false);
   useEffect(() => { supabase.rpc("ai_month", { p_ws: ws.id }).then(({ data }) => setAi(data ?? null)); }, [ws.id]);
@@ -257,9 +314,10 @@ export default function Abonnement() {
           {ws.period_end && ws.plan !== "essai" && <p className="text-sm text-ink-soft mt-1">Prochaine échéance le {new Date(ws.period_end).toLocaleDateString("fr-FR")}</p>}
         </div>
         <Badge tone={tone}>{label}</Badge>
-        {ws.stripe_customer && <Button loading={busy === "billing-portal"} onClick={() => go("billing-portal")}>Factures, carte, résiliation</Button>}
+        {ws.stripe_customer && <Button loading={busy === "billing-portal"} onClick={() => go("billing-portal")}>Factures et carte</Button>}
       </Card>
 
+      {arret && (arret.arret_prevu || arret.en_pause) && <Arret ws={ws} etat={arret} onChange={() => { chargerArret(); reload(); }} />}
       {aboActif && <>
       {!saas && <Quota q={quota} pack={pPack} payments={payments} busy={busy} onBuy={(k) => go("billing-recharge", undefined, k)} />}
       {!saas && <Garantie g={gar} />}
@@ -325,6 +383,7 @@ export default function Abonnement() {
         <div><p className="font-semibold">Plusieurs SaaS, une équipe, un incubateur ?</p><p className="text-sm text-ink-soft mt-1">Formule sur devis : utilisateurs et SaaS sur mesure, accompagnement au lancement.</p></div>
         <a href={`mailto:${CONTACT}?subject=${encodeURIComponent("Bingoo! Entreprise : demande de devis")}`} className="inline-flex justify-center rounded-xl border border-line bg-white px-4 py-2.5 text-sm font-semibold hover:border-ink-faint">Nous écrire</a>
       </Card>
+      {arret && !arret.arret_prevu && !arret.en_pause && <div className="mt-6"><Arret ws={ws} etat={arret} onChange={() => { chargerArret(); reload(); }} /></div>}
       <p className="text-xs text-ink-soft mt-4">Paiement sécurisé par Stripe. Facture avec TVA envoyée chaque mois. Code promo accepté à l'étape de paiement.</p>
     </div>
   );
