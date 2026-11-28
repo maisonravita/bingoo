@@ -227,7 +227,7 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, men
 
       <div className={cx("md:pt-14 transition-[padding] duration-200", replie ? "md:pl-[64px]" : "md:pl-[240px]")}>
         {bandeau}
-        <div className="md:hidden flex items-center gap-3 px-4 pt-4">{menuMobile}<Logo /></div>
+        <div className="md:hidden sticky top-0 z-40 flex h-14 items-center gap-3 bg-[#0B1B33] px-3 text-white">{menuMobile}<Logo inverse height={26} /></div>
         <main className="shopi mx-auto min-w-0 max-w-[1080px] px-4 pb-28 pt-4 md:px-8 md:pb-16 md:pt-6">{children}</main>
       </div>
     </div>
@@ -295,7 +295,7 @@ export default function Layout({ children }) {
   // Téléphone : un bouton « 3 traits » qui ouvre le menu (mêmes rubriques que sur ordinateur)
   const menu = (
     <>
-      <button onClick={() => setMore(true)} aria-label="Ouvrir le menu" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white shadow-[0_1px_0_rgba(0,0,0,.08),0_0_0_1px_rgba(0,0,0,.06)]">
+      <button onClick={() => setMore(true)} aria-label="Ouvrir le menu" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20">
         <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><path d="M4 7h16M4 12h16M4 17h16" /></svg>
       </button>
       {more && (
@@ -360,7 +360,7 @@ export default function Layout({ children }) {
   const basMobile = (
     <nav aria-label="Navigation mobile" hidden={invite} className="md:hidden fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
       <div className="grid grid-cols-4">
-        {[["/explorer/mon-saas", "Mon projet", "today"], ["/explorer/connecteur", "Mon IA", "spark"], projet && projet.type !== "outil" ? ["/explorer/clients", "Clients", "users"] : ["/explorer/modeles", "Modèles", "spark"], ["/explorer", "Explorer", "list"]].map(([to, l, ic]) => (
+        {[["/explorer/mon-saas", "Mon projet", "today"], ["/explorer/connecteur", "Mon IA", "spark"], projet && projet.type !== "outil" ? ["/explorer/clients", "Clients", "users"] : ["/explorer/modeles", "Modèles", "spark"], ["/explorer", "Idées", "list"]].map(([to, l, ic]) => (
           <NavLink key={to} to={to} end={to === "/explorer"} className={({ isActive }) => cx("relative flex flex-col items-center gap-0.5 py-2.5 text-[11.5px] font-semibold", isActive ? "text-[#1765E8]" : "text-ink-soft")}><Icon name={ic} />{l}</NavLink>
         ))}
       </div>
@@ -407,7 +407,7 @@ export default function Layout({ children }) {
         </div>
       </header>
       <main className="min-w-0 pb-16">{children}</main>
-      {fb && <Feedback onClose={() => setFb(false)} />}<Assistance />
+      {fb && <Feedback onClose={() => setFb(false)} />}<Assistance mobileHaut={!invite} />
     </div>
   );
   return (
@@ -416,7 +416,7 @@ export default function Layout({ children }) {
         {children}
       </AppShell>
       {basMobile}
-      {fb && <Feedback onClose={() => setFb(false)} />}<Assistance />
+      {fb && <Feedback onClose={() => setFb(false)} />}<Assistance mobileHaut={!invite} />
     </>
   );
 }

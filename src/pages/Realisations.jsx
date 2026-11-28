@@ -41,7 +41,7 @@ export default function Realisations() {
       </header>
 
       <section className="px-2 pt-2 sm:px-3 sm:pt-3">
-        <div className="rounded-[22px] px-5 sm:px-10 pt-[120px] sm:pt-[140px] pb-16 text-center text-white" style={{ background: `linear-gradient(180deg, rgba(246,250,255,0) 70%, rgba(246,250,255,.6) 100%), url(${CIEL}) center 40% / cover, #1E7FD6` }}>
+        <div className="rounded-[22px] px-5 sm:px-10 pt-[120px] sm:pt-[140px] pb-16 text-center text-white [text-shadow:0_2px_18px_rgba(0,40,110,.45)]" style={{ background: `linear-gradient(180deg, rgba(10,50,120,.18) 0%, rgba(10,50,120,.28) 70%, rgba(246,250,255,.4) 100%), url(${CIEL}) center 40% / cover, #1E7FD6` }}>
           <p className="ciel-mono text-[11px] uppercase tracking-[.16em] text-white/90">• Réalisations</p>
           <h1 className="mx-auto mt-5 max-w-[900px] text-[38px] sm:text-[60px] font-medium leading-[1.04] tracking-[-.045em]">
             <span className="block">Tout ce que Bingoo!</span><span className="block text-[#D6ECFF]">a déjà construit.</span>

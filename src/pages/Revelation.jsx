@@ -698,19 +698,19 @@ export function Chantier({ ws, nav, init, atelier = false }) {
   return (
     <div className="flex h-screen flex-col bg-[#FAF9F6]">
       {/* Barre du haut */}
-      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-white px-4">
-        <span className="flex items-center"><Logo height={26} /></span>
-        <span className="mx-1 h-5 w-px bg-line" />
+      <header className="flex h-14 shrink-0 items-center gap-2 sm:gap-3 bg-[#0B1B33] px-3 sm:px-4 text-white">
+        <span className="flex items-center"><Logo inverse height={24} /></span>
+        <span className="mx-1 hidden sm:block h-5 w-px bg-white/20" />
         <span className="grid h-7 w-7 place-items-center rounded-lg text-[13px] font-black text-white transition-colors duration-700" style={{ background: couleur }}>{(nom ?? c.nom ?? "?").charAt(0).toUpperCase()}</span>
         <p className="min-w-0 truncate font-semibold">{nom ?? `Ta version de ${c.nom}`}</p>
         <span className={cx("hidden sm:inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold", fini ? "bg-good/10 text-good" : "bg-accent-soft text-accent-dark")}>
           <span className={cx("h-1.5 w-1.5 rounded-full pulse-dot", fini ? "bg-good" : "bg-[#1765E8]")} />{fini ? (occupe ? "Modification…" : app?.verif?.phase === "en_cours" ? "En ligne · tests en cours" : "En ligne") : etape === 3 && app?.verif?.phase === "en_cours" ? ((app.verif.en_reparation ?? []).length ? "Bingoo! corrige" : "Bingoo! teste") : `Construction · ${Math.round(pct)} %`}
         </span>
         <div className="flex-1" />
-        {fini && <a href={lien} target="_blank" rel="noreferrer" className="rounded-lg border border-line px-3 py-1.5 text-[13.5px] font-semibold hover:bg-paper">Ouvrir ↗</a>}
+        {fini && <a href={lien} target="_blank" rel="noreferrer" className="hidden sm:inline-flex rounded-full border border-white/25 px-3 py-1.5 text-[13.5px] font-semibold hover:bg-white/10">Ouvrir ↗</a>}
         {fini && <BoutonPartager lien={lien} nom={nom} estSite={estSite} app={app} action={async (corps) => { try { await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, ...corps }); await recharger(); if (corps.quoi === "abandonner") setCle((k) => k + 1); } catch (x) { setEchanges((l) => [...l, { moi: corps.quoi === "publier" ? "Publier mes changements" : "Mode brouillon", etat: "ko", erreur: x.message }]); } }} />}
         <button onClick={() => { if (!atelier) ecrire(CLE_CHANTIER, null); nav("/explorer/mon-saas"); }} disabled={!fini && !atelier}
-          className="rounded-lg bg-ink px-3.5 py-1.5 text-[13.5px] font-semibold text-white hover:bg-ink/85 disabled:opacity-40">{atelier ? "Fermer l'atelier" : "Entrer dans Bingoo!"}</button>
+          className="shrink-0 rounded-full bg-[#D9F96B] px-3.5 py-1.5 text-[13.5px] font-semibold text-[#0B1B33] hover:bg-[#E6FB92] disabled:opacity-40">{atelier ? <>Fermer<span className="hidden sm:inline"> l'atelier</span></> : "Entrer dans Bingoo!"}</button>
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">

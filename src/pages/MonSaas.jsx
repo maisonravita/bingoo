@@ -91,7 +91,7 @@ export function Tete({ titre, sous, actions, icone }) {
         <h1 className="text-[20px] font-bold leading-tight text-[#1A1A1A]">{titre}</h1>
         {sous && <div className="mt-0.5 text-[13px] text-[#616161]">{sous}</div>}
       </div>
-      {actions && <div className="flex gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
   );
 }
