@@ -238,8 +238,8 @@ export const VITRINE = [
 // [fichier, nom, légende, style à reprendre quand on part de ce modèle]
 // Une seule vidéo par style : des modèles qui ne se ressemblent pas
 const VIDEOS_RANGS = [
-  // Seulement les 4 meilleures, belles du début à la fin (choix de Jean, 28/11)
-  [["fournil", "Boulangerie artisanale", "Rennes · style éditorial, avec images", "editorial"], ["brulerie", "Brûlerie Nord", "Torréfacteur · style deux tons", "pop"], ["relais", "Relais", "Marketing · style aura, plans animés", "aura"], ["atelio", "Atelio", "Assistant IA pour salons · style lueur", "lueur"]],
+  // Le choix de Jean (28/11) : les vidéos du 27/11, plus Brûlerie, Boulangerie et Trame
+  [["atelio", "Atelio", "Assistant IA pour salons · style lueur", "lueur"], ["bingoo-prisme", "Bingoo!", "Créateur d'applis · style prisme", "prisme"], ["fournil", "Boulangerie artisanale", "Rennes · style éditorial, avec images", "editorial"], ["kalia", "Kalia", "Assistant IA pour restaurants", "nuit"], ["bingoo-declic", "Bingoo!", "Du chaos à l'ordre · style déclic", "declic"], ["brulerie", "Brûlerie Nord", "Torréfacteur · style deux tons", "pop"], ["typo", "Typo", "Typographie animée · rouge et noir", "pop"], ["atelier-meche", "Atelier Mèche", "Salon de coiffure · boules et typographie", "nuit"], ["trame-film", "Trame", "Logiciel pour artisans · style film", "film"], ["bingoo-ere", "Bingoo!", "Une nouvelle ère du logiciel · film produit", "clair"]],
 ];
 const NOMS_STYLES = { film: "film", verre: "interface", lueur: "lueur", prisme: "prisme", declic: "déclic", relief: "relief", clair: "clair", aura: "aura", nuit: "nuit", pop: "deux tons", editorial: "éditorial", minimal: "minimal" };
 // Une vidéo ne tourne que quand elle est à l'écran (les bandes en contiennent une trentaine)
@@ -270,10 +270,10 @@ function VideosVitrine({ nav }) {
     try { if (look) localStorage.setItem("bingoo-style-video", JSON.stringify({ look, nom, at: Date.now() })); else localStorage.removeItem("bingoo-style-video"); } catch { /* stockage indisponible */ }
     window.dispatchEvent(new CustomEvent("bingoo-remplir", { detail: { texte: "", genre: "video", modele: look ? { nom, look } : null } }));
   };
-  // Les 4 meilleures, côte à côte et centrées (glissées au doigt sur téléphone), sans boucle qui les répète
+  // Défilé lent, en pause au survol ; la seconde copie ne sert qu'à boucler sans à-coup
   const rangee = (l) => (
-    <div className="mx-auto flex max-w-full snap-x gap-4 overflow-x-auto px-5 pb-2 sm:justify-center">
-      {l.map(([f, nom, quoi, style]) => <VideoCarte key={f} f={f} nom={nom} quoi={quoi} style={style} partir={partir} />)}
+    <div className="videos-rang flex w-max gap-4" style={{ animation: "vitrine 90s linear infinite" }}>
+      {[...l, ...l].map(([f, nom, quoi, style], i) => <VideoCarte key={f + i} f={f} nom={nom} quoi={quoi} style={style} cachee={i >= l.length} partir={partir} />)}
     </div>
   );
   return (
@@ -282,7 +282,7 @@ function VideosVitrine({ nav }) {
       <p className="ciel-mono text-center text-[11px] uppercase tracking-[.16em] text-ink">• Et des vidéos aussi</p>
       <h2 className="mx-auto mt-5 max-w-[760px] px-4 text-center text-[28px] sm:text-[40px] font-medium leading-tight tracking-[-.04em] text-ink" style={JK}>Des pubs en motion design, faites par Bingoo!</h2>
       <p className="mx-auto mt-2 max-w-[680px] px-4 text-center text-[15px] text-[#5B6075]" style={JK}>Clique sur une vidéo pour partir de son modèle. Une phrase suffit : Bingoo! écrit le scénario, l'anime à tes couleurs, et tu la retouches en discutant. Pub de marque ou vidéo de ton SaaS avec ses vrais écrans, en vertical, carré ou paysage.</p>
-      <div className="videos-bande mt-7">
+      <div className="videos-bande mt-7 overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_6%,#000_94%,transparent)]">
         {rangee(VIDEOS_RANGS[0])}
       </div>
       <div className="mt-6 text-center"><button type="button" onClick={() => nav?.()} className="rounded-full bg-[#1E2030] px-5 py-2.5 text-[14px] font-semibold text-white hover:brightness-125" style={JK}>Créer ma vidéo →</button></div>
