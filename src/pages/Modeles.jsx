@@ -138,7 +138,7 @@ export default function Modeles() {
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6 pb-20">
       <header className="pt-6 pb-8 max-w-3xl">
-        <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#E8571C]">Partir d'un modèle</p>
+        <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#1765E8]">Partir d'un modèle</p>
         <h1 className="mt-2 text-[34px] sm:text-[42px] font-black leading-[1.05] tracking-tight" style={HF}>Pas d'idée précise ? Pars de ce que Bingoo! a déjà construit.</h1>
         <p className="mt-3 text-[16px] text-ink-soft">Des logiciels, des sites, des outils et des jeux construits et testés par Bingoo!. Choisis-en un : tu repars de son idée, tu la changes pour ton métier, et Bingoo! construit ta version.</p>
       </header>
@@ -153,7 +153,7 @@ export default function Modeles() {
             <article key={v[0]} className="overflow-hidden rounded-2xl border border-line bg-white">
               <img src={`/vitrine/${v[0]}.jpg`} alt={`${v[1]} : ${v[2]}`} loading="lazy" className="block w-full aspect-[16/10] object-cover object-top border-b border-line" />
               <div className="p-4">
-                <p className="text-[11.5px] font-bold uppercase tracking-wider text-[#E8571C]">{GENRES[v[4] ?? "saas"]}</p>
+                <p className="text-[11.5px] font-bold uppercase tracking-wider text-[#1765E8]">{GENRES[v[4] ?? "saas"]}</p>
                 <h3 className="mt-1 text-[17px] font-bold">{v[1]} <span className="font-normal text-ink-soft">· {v[2]}</span></h3>
                 <p className="mt-1 text-[13.5px] text-ink-soft">« {v[3]} »</p>
                 <button type="button" onClick={() => reprendre(v)} className="mt-3 rounded-xl bg-ink px-4 py-2 text-[13.5px] font-bold text-white hover:opacity-90">Partir de celui-ci</button>
@@ -201,7 +201,7 @@ export default function Modeles() {
                     </div>
                     {err && <p className="text-[13px] text-[#B42318]">{err}</p>}
                     <div className="flex flex-wrap items-center gap-2 pt-1">
-                      <button disabled={busy} onClick={() => lancer(m)} className="rounded-xl bg-[#E8571C] px-5 py-2.5 text-[14px] font-bold text-white hover:opacity-90 disabled:opacity-50">{busy ? "Un instant…" : paye(ws) ? "Construire mon SaaS" : "Continuer"}</button>
+                      <button disabled={busy} onClick={() => lancer(m)} className="rounded-xl bg-[#1765E8] px-5 py-2.5 text-[14px] font-bold text-white hover:opacity-90 disabled:opacity-50">{busy ? "Un instant…" : paye(ws) ? "Construire mon SaaS" : "Continuer"}</button>
                       <button onClick={() => setOuvert(null)} className="rounded-xl px-3 py-2.5 text-[13.5px] text-ink-soft hover:text-ink">Annuler</button>
                     </div>
                     <p className="text-[11.5px] text-ink-faint">Compris dans l'abonnement Lancer (un SaaS par abonnement). Bingoo! construit la meilleure version possible ; rien ne garantit son succès commercial.</p>
@@ -212,7 +212,7 @@ export default function Modeles() {
           );
         })}
       </div>
-      <p className="mt-10 text-center text-[14px] text-ink-soft">Tu préfères partir d'un SaaS qui marche déjà ? <button onClick={() => nav("/explorer/trouver")} className="font-semibold text-ink underline underline-offset-2">Trouver mon SaaS</button></p>
+      <p className="mt-10 text-center text-[14px] text-ink-soft">Tu préfères partir d'un SaaS qui marche déjà ? <button onClick={() => nav("/explorer/trouver")} className="font-semibold text-ink underline underline-offset-2">Trouver mon idée</button></p>
     </div>
   );
 }

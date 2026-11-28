@@ -34,8 +34,8 @@ function TestAtelier({ x, verif, apercu }) {
   const enTest = apercu?._test?.phase === "en_cours";
   const conclu = d && !enTest && !verif.atelier && String(d.at ?? "") >= x.publieA;
   if (!conclu) {
-    if (enTest) return <p className="mt-1.5 ml-8 flex items-center gap-2 text-[13px] text-ink-soft"><span className="h-1.5 w-1.5 rounded-full bg-[#E8571C] pulse-dot" />{(apercu._test.en_reparation ?? []).length ? "Un écran a un souci sur la version d'aperçu : je le corrige avant de publier (offert)…" : "Je la teste sur une version d'aperçu, écran par écran. Elle ne sera mise en ligne que si tout fonctionne…"}</p>;
-    return verif.atelier ? <p className="mt-1.5 ml-8 flex items-center gap-2 text-[13px] text-ink-soft"><span className="h-1.5 w-1.5 rounded-full bg-[#E8571C] pulse-dot" />Je teste la modification écran par écran, comme un vrai utilisateur…</p> : null;
+    if (enTest) return <p className="mt-1.5 ml-8 flex items-center gap-2 text-[13px] text-ink-soft"><span className="h-1.5 w-1.5 rounded-full bg-[#1765E8] pulse-dot" />{(apercu._test.en_reparation ?? []).length ? "Un écran a un souci sur la version d'aperçu : je le corrige avant de publier (offert)…" : "Je la teste sur une version d'aperçu, écran par écran. Elle ne sera mise en ligne que si tout fonctionne…"}</p>;
+    return verif.atelier ? <p className="mt-1.5 ml-8 flex items-center gap-2 text-[13px] text-ink-soft"><span className="h-1.5 w-1.5 rounded-full bg-[#1765E8] pulse-dot" />Je teste la modification écran par écran, comme un vrai utilisateur…</p> : null;
   }
   if (!d.annule) return <p className="mt-1.5 ml-8 text-[13px] text-good">{d.avant_publication ? "Testée sur la version d'aperçu : tous les écrans fonctionnent. Elle est en ligne, regarde l'aperçu." : "Testée : tous les écrans fonctionnent. Elle reste en ligne."}</p>;
   const msg = [...(verif.journal ?? [])].reverse().find((j) => j.type === "probleme" && /version d'avant|pas mise en ligne/.test(j.t))?.t;
@@ -71,7 +71,7 @@ function BoutonPartager({ lien, nom, estSite, app, action }) {
   const faire = async (corps) => { if (busy) return; setBusy(true); try { await action(corps); } finally { setBusy(false); } };
   return (
     <div className="relative flex items-center gap-2">
-      {brouillon && <button type="button" disabled={!attente || busy} onClick={() => faire({ quoi: "publier" })} className="rounded-lg bg-[#E8571C] px-3 py-1.5 text-[13.5px] font-semibold text-white hover:brightness-110 disabled:opacity-50">{busy ? "Un instant…" : attente ? "Publier mes changements" : "Tout est publié"}</button>}
+      {brouillon && <button type="button" disabled={!attente || busy} onClick={() => faire({ quoi: "publier" })} className="rounded-lg bg-[#1765E8] px-3 py-1.5 text-[13.5px] font-semibold text-white hover:brightness-110 disabled:opacity-50">{busy ? "Un instant…" : attente ? "Publier mes changements" : "Tout est publié"}</button>}
       <button type="button" onClick={() => setO(!o)} aria-expanded={o} className="rounded-lg bg-[#2F7A4D] px-3 py-1.5 text-[13.5px] font-semibold text-white hover:brightness-110">{brouillon ? "Partager" : "Publié · Partager"}</button>
       {o && <div className="absolute right-0 top-full z-30 mt-2 w-[min(380px,calc(100vw-32px))] rounded-xl bg-white p-1 shadow-2xl">
         <CartePublie lien={lien} nom={nom} estSite={estSite} compact />
@@ -89,7 +89,7 @@ function BoutonPartager({ lien, nom, estSite, app, action }) {
 
 // Panneau de l'outil Police : deux listes (titres, texte), chaque nom écrit dans sa propre police
 // Couleurs proposées pour la couleur principale (toutes assez soutenues pour porter un texte de bouton)
-const COULEURS_ATELIER = ["#E8571C", "#B91C1C", "#BE185D", "#7E22CE", "#4338CA", "#1D4ED8", "#0E7490", "#15803D", "#A16207", "#1E293B", "#111111", "#C9A227"];
+const COULEURS_ATELIER = ["#1765E8", "#B91C1C", "#BE185D", "#7E22CE", "#4338CA", "#1D4ED8", "#0E7490", "#15803D", "#A16207", "#1E293B", "#111111", "#C9A227"];
 function PanneauPolices({ polices, essayer, enregistrer, annuler, couleur, couleurActuelle, essayerCouleur }) {
   const [t, setT] = useState(polices?.titres ?? null), [x, setX] = useState(polices?.texte ?? null);
   useEffect(() => {
@@ -103,7 +103,7 @@ function PanneauPolices({ polices, essayer, enregistrer, annuler, couleur, coule
     <div className="min-w-0 flex-1">
       <p className="mb-1 px-1 text-[11px] font-semibold uppercase tracking-wider text-white/60">{titre}</p>
       <div className="flex max-h-[180px] flex-col gap-0.5 overflow-y-auto pr-1">
-        {l.map((p) => <button key={p} type="button" onClick={() => f(p)} className={cx("rounded-lg px-2.5 py-1.5 text-left text-[16px] text-white", val === p ? "bg-[#E8571C]" : "hover:bg-white/10")} style={{ fontFamily: `"${p}", system-ui` }}>{p}</button>)}
+        {l.map((p) => <button key={p} type="button" onClick={() => f(p)} className={cx("rounded-lg px-2.5 py-1.5 text-left text-[16px] text-white", val === p ? "bg-[#1765E8]" : "hover:bg-white/10")} style={{ fontFamily: `"${p}", system-ui` }}>{p}</button>)}
       </div>
     </div>
   );
@@ -114,12 +114,12 @@ function PanneauPolices({ polices, essayer, enregistrer, annuler, couleur, coule
         <p className="mb-1.5 px-1 text-[11px] font-semibold uppercase tracking-wider text-white/60">Couleur principale <span className="normal-case tracking-normal text-white/40">· boutons, liens, accents de tout le projet</span></p>
         <div className="flex flex-wrap items-center gap-1.5 px-1">
           {COULEURS_ATELIER.map((c) => <button key={c} type="button" aria-label={`Couleur ${c}`} aria-pressed={(couleur ?? couleurActuelle)?.toLowerCase() === c.toLowerCase()} onClick={() => essayerCouleur(c)} className={cx("h-7 w-7 rounded-full border-2 transition", (couleur ?? couleurActuelle)?.toLowerCase() === c.toLowerCase() ? "border-white scale-110" : "border-white/20 hover:border-white/60")} style={{ background: c }} />)}
-          <label className="ml-1 flex cursor-pointer items-center gap-1.5 rounded-lg bg-white/10 px-2 py-1 text-[12px] font-semibold text-white">Autre<input type="color" value={couleur ?? couleurActuelle ?? "#E8571C"} onChange={(e) => essayerCouleur(e.target.value)} className="h-5 w-6 cursor-pointer border-0 bg-transparent p-0" /></label>
+          <label className="ml-1 flex cursor-pointer items-center gap-1.5 rounded-lg bg-white/10 px-2 py-1 text-[12px] font-semibold text-white">Autre<input type="color" value={couleur ?? couleurActuelle ?? "#1765E8"} onChange={(e) => essayerCouleur(e.target.value)} className="h-5 w-6 cursor-pointer border-0 bg-transparent p-0" /></label>
         </div>
       </div>
       <div className="mt-3 flex items-center justify-end gap-2">
         <button type="button" onClick={annuler} className="rounded-lg px-3 py-1.5 text-[12.5px] font-semibold text-white/70 hover:text-white">Annuler</button>
-        <button type="button" onClick={enregistrer} disabled={!polices && !couleur} className="rounded-lg bg-[#E8571C] px-3 py-1.5 text-[12.5px] font-semibold text-white disabled:opacity-40">Garder ce style (gratuit)</button>
+        <button type="button" onClick={enregistrer} disabled={!polices && !couleur} className="rounded-lg bg-[#1765E8] px-3 py-1.5 text-[12.5px] font-semibold text-white disabled:opacity-40">Garder ce style (gratuit)</button>
       </div>
     </div>
   );
@@ -177,7 +177,7 @@ export default function Revelation({ paramsDe }) {
           <div className="grid place-items-center py-24 text-center">
             <span className="relative grid h-16 w-16 place-items-center">
               <span className="absolute inset-0 rounded-full border-4 border-line" />
-              <span className="absolute inset-0 animate-spin rounded-full border-4 border-transparent border-t-[#E8571C]" />
+              <span className="absolute inset-0 animate-spin rounded-full border-4 border-transparent border-t-[#1765E8]" />
             </span>
             <h1 className="mt-6 text-[30px] sm:text-[40px] font-black leading-tight" style={HF}>Paiement reçu, merci.</h1>
             <p className="mt-2 text-[16px] text-ink-soft">Bingoo! retire le flou de tes SaaS à succès…</p>
@@ -283,10 +283,10 @@ function Reflexion({ pense, enCours }) {
       {pense.slice(0, n).map((x, i) => (
         <div key={i} className="rise">
           <p className="text-[13px] font-semibold text-ink">{x.q}</p>
-          <ul className="mt-1 space-y-0.5 text-[13px] text-ink-soft">{x.r.map((t, k) => <li key={k} className="flex gap-1.5"><span className="text-[#E8571C]">→</span><span>{t}</span></li>)}</ul>
+          <ul className="mt-1 space-y-0.5 text-[13px] text-ink-soft">{x.r.map((t, k) => <li key={k} className="flex gap-1.5"><span className="text-[#1765E8]">→</span><span>{t}</span></li>)}</ul>
         </div>
       ))}
-      {n < pense.length && <p className="flex items-center gap-2 text-[12.5px] text-ink-faint"><span className="h-1.5 w-1.5 rounded-full bg-[#E8571C] pulse-dot" />Je réfléchis…</p>}
+      {n < pense.length && <p className="flex items-center gap-2 text-[12.5px] text-ink-faint"><span className="h-1.5 w-1.5 rounded-full bg-[#1765E8] pulse-dot" />Je réfléchis…</p>}
     </div>
   );
 }
@@ -296,7 +296,7 @@ const IDEES_SITE = ["Change la couleur du site", "Rends l'accroche plus chaleure
 const Alerte = () => <span className="grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full bg-[#FDECD8] text-[11px] font-black text-[#C2410C]">!</span>;
 const Coche = ({ ok }) => ok
   ? <span className="grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full bg-good/15 text-good"><svg viewBox="0 0 24 24" className="h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 5 5 9-10" /></svg></span>
-  : <span className="h-[18px] w-[18px] shrink-0 animate-spin rounded-full border-2 border-line border-t-[#E8571C]" />;
+  : <span className="h-[18px] w-[18px] shrink-0 animate-spin rounded-full border-2 border-line border-t-[#1765E8]" />;
 
 export function Chantier({ ws, nav, init, atelier = false }) {
   const c = init ?? chantierDe(ws) ?? {};
@@ -428,7 +428,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
   useEffect(() => { if (estApp) setVue("tel"); }, [estApp]); // eslint-disable-line react-hooks/exhaustive-deps
   const ecrans = (spec?.ecrans ?? []).filter((e) => !e.public);
   const ecrits = (() => { const m = /\((\d+)\/(\d+)\)/.exec(app?.etape ?? ""); return m ? Number(m[1]) : etape >= 3 ? ecrans.length : 0; })();
-  const couleur = spec?.couleur ?? "#E8571C";
+  const couleur = spec?.couleur ?? "#1765E8";
   const nom = projet?.nom ?? spec?.nom ?? null;
   const fini = etape >= 5;
   const lien = app?.slug ? lienApp(app.slug, app.domaine_statut === "ok" ? app.domaine : null) : "";
@@ -704,7 +704,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
         <span className="grid h-7 w-7 place-items-center rounded-lg text-[13px] font-black text-white transition-colors duration-700" style={{ background: couleur }}>{(nom ?? c.nom ?? "?").charAt(0).toUpperCase()}</span>
         <p className="min-w-0 truncate font-semibold">{nom ?? `Ta version de ${c.nom}`}</p>
         <span className={cx("hidden sm:inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold", fini ? "bg-good/10 text-good" : "bg-accent-soft text-accent-dark")}>
-          <span className={cx("h-1.5 w-1.5 rounded-full pulse-dot", fini ? "bg-good" : "bg-[#E8571C]")} />{fini ? (occupe ? "Modification…" : app?.verif?.phase === "en_cours" ? "En ligne · tests en cours" : "En ligne") : etape === 3 && app?.verif?.phase === "en_cours" ? ((app.verif.en_reparation ?? []).length ? "Bingoo! corrige" : "Bingoo! teste") : `Construction · ${Math.round(pct)} %`}
+          <span className={cx("h-1.5 w-1.5 rounded-full pulse-dot", fini ? "bg-good" : "bg-[#1765E8]")} />{fini ? (occupe ? "Modification…" : app?.verif?.phase === "en_cours" ? "En ligne · tests en cours" : "En ligne") : etape === 3 && app?.verif?.phase === "en_cours" ? ((app.verif.en_reparation ?? []).length ? "Bingoo! corrige" : "Bingoo! teste") : `Construction · ${Math.round(pct)} %`}
         </span>
         <div className="flex-1" />
         {fini && <a href={lien} target="_blank" rel="noreferrer" className="rounded-lg border border-line px-3 py-1.5 text-[13.5px] font-semibold hover:bg-paper">Ouvrir ↗</a>}
@@ -729,11 +729,11 @@ export function Chantier({ ws, nav, init, atelier = false }) {
                 <div className="mt-3 space-y-2.5">
                   {[["nom", "Comment veux-tu l'appeler ?", "Laisse vide : Bingoo! propose un nom", 40], ["clients", "Qui sont tes clients, exactement ?", "Ex. les salons de coiffure à Lyon", 160], ["mieux", "Qu'est-ce que tu veux faire mieux que " + c.nom + " ?", "Ex. plus simple, moins cher, en français", 200]].map(([k, q, ph, n]) => (
                     <label key={k} className="block"><span className="text-[13px] font-semibold">{q}</span>
-                      <input value={rep[k]} maxLength={n} onChange={(e) => setRep({ ...rep, [k]: e.target.value })} placeholder={ph} className="mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 text-[13.5px] outline-none focus:border-[#E8571C]" /></label>
+                      <input value={rep[k]} maxLength={n} onChange={(e) => setRep({ ...rep, [k]: e.target.value })} placeholder={ph} className="mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 text-[13.5px] outline-none focus:border-[#1765E8]" /></label>
                   ))}
                 </div>
                 <div className="mt-3 flex gap-2">
-                  <button onClick={() => { const t = [rep.nom.trim() && `Nom souhaité, à utiliser tel quel : ${rep.nom.trim()}`, rep.clients.trim() && `Clients visés : ${rep.clients.trim()}`, rep.mieux.trim() && `Ce que je veux faire mieux : ${rep.mieux.trim()}`].filter(Boolean).join(". "); angle.current = t || null; setRep({ ...rep, angle: t || null }); setQuestions(false); }} className="rounded-lg bg-[#E8571C] px-4 py-2 text-[13px] font-semibold text-white">Construire ma version</button>
+                  <button onClick={() => { const t = [rep.nom.trim() && `Nom souhaité, à utiliser tel quel : ${rep.nom.trim()}`, rep.clients.trim() && `Clients visés : ${rep.clients.trim()}`, rep.mieux.trim() && `Ce que je veux faire mieux : ${rep.mieux.trim()}`].filter(Boolean).join(". "); angle.current = t || null; setRep({ ...rep, angle: t || null }); setQuestions(false); }} className="rounded-lg bg-[#1765E8] px-4 py-2 text-[13px] font-semibold text-white">Construire ma version</button>
                   <button onClick={() => { angle.current = null; setQuestions(false); }} className="rounded-lg px-3 py-2 text-[13px] font-semibold text-ink-soft hover:text-ink">Passer</button>
                 </div>
               </Bingoo>
@@ -743,7 +743,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
               <p>{c.idee && c.type === "outil" ? <>C'est parti : j'écris {c.apercu?.nom ?? "ton projet"} en une page, avec un design fait pour ton idée. Ensuite je l'ouvre et je l'essaie clic par clic avant de le mettre en ligne.</> : c.idee && c.type === "site" ? <>C'est parti : j'écris les textes de {c.apercu?.nom ?? "ton site"}, je le mets en ligne, puis je teste ton espace gérant (demandes, services, horaires). Ensuite, vérifie tes prix : ils sont proposés, à toi de mettre les vrais.</> : c.idee ? <>C'est parti : je construis {c.apercu?.nom ?? "ton idée"}, avec les {c.apercu?.ecrans?.length ?? ""} écrans de ton aperçu, puis je les teste un par un.</> : <>C'est parti. {c.nom} gagne déjà de l'argent : je construis ta version, avec ton nom, tes mots et ton design.</>}</p>
               <div className="mt-3 rounded-xl border border-line bg-[#FCFBF9] p-3">
                 <div className="mb-2 flex items-center justify-between text-[12.5px] text-ink-soft"><span className="font-semibold text-ink">Construction</span><span className="tnum">{Math.round(pct)} %</span></div>
-                <div className="mb-3 h-1 overflow-hidden rounded-full bg-[#ECEAE4]"><div className="h-full rounded-full bg-[#E8571C] transition-all duration-[1500ms]" style={{ width: `${pct}%` }} /></div>
+                <div className="mb-3 h-1 overflow-hidden rounded-full bg-[#ECEAE4]"><div className="h-full rounded-full bg-[#1765E8] transition-all duration-[1500ms]" style={{ width: `${pct}%` }} /></div>
                 {fini ? (
                   <details className="text-[13.5px]"><summary className="flex cursor-pointer list-none items-center gap-2.5"><Coche ok /><span>{verifTxt}</span><span className="ml-auto text-[12px] text-ink-faint">Détails</span></summary>
                     <ul className="mt-2 space-y-1.5">{lignes.map((l) => <li key={l.k} className={cx("flex gap-2.5", l.long ? "items-start" : "items-center")}>{l.alerte ? <Alerte /> : <Coche ok />}<span className={cx("min-w-0", !l.long && "truncate")}>{l.t}</span></li>)}</ul></details>
@@ -771,9 +771,9 @@ export function Chantier({ ws, nav, init, atelier = false }) {
                 {estApp && <div className="mb-3"><p className="mb-2"><b>{nom} est prête.</b> Essaie-la sur ton téléphone :</p><AppTelephone app={app} wsId={ws.id} /></div>}
                 <p>{estSite ? <><b>{nom} est en ligne.</b> C'est ton vrai site, à droite. En bas de page, « Espace gérant » : crée ton accès avec l'adresse e-mail de ton compte, puis vérifie tes prix et ajoute ton téléphone. Les demandes de tes visiteurs t'arrivent par e-mail.</> : <><b>{nom} est en ligne.</b> Essaie-le à droite : crée un compte, ajoute des données, clique partout. C'est ton vrai SaaS.</>}</p>
                 <CartePublie lien={lien} nom={nom} estSite={estSite} />
-                {ws?.plan === "essai" && <div className="mt-3 rounded-xl border-2 border-[#E8571C]/40 bg-[#FFF4EE] p-3.5 text-[13.5px]">
+                {ws?.plan === "essai" && <div className="mt-3 rounded-xl border-2 border-[#1765E8]/40 bg-[#FFF4EE] p-3.5 text-[13.5px]">
                   <p><b>Il est à toi, offert.</b> Pour le faire évoluer en discutant avec moi : <b>Essentiel, 9,99 € par mois</b>. 30 modifications et 5 vidéos motion design par mois pour le faire connaître. Sans engagement.</p>
-                  <button onClick={() => nav("/abonnement")} className="mt-2.5 rounded-lg bg-[#E8571C] px-3.5 py-2 text-[13px] font-bold text-white">Passer à Essentiel</button>
+                  <button onClick={() => nav("/abonnement")} className="mt-2.5 rounded-lg bg-[#1765E8] px-3.5 py-2 text-[13px] font-bold text-white">Passer à Essentiel</button>
                 </div>}
                 <p className="mt-1.5">Dis-moi ce que tu veux changer, en une phrase.</p>
                 <div className="mt-3 flex flex-wrap gap-1.5">{(estSite ? IDEES_SITE : IDEES_SAAS).map((x) => <button key={x} onClick={() => { setEcran(""); envoyer(x); }} disabled={occupe} className="rounded-full border border-line bg-white px-3 py-1.5 text-[12.5px] font-medium hover:border-ink-faint disabled:opacity-50">{x}</button>)}</div>
@@ -826,8 +826,8 @@ export function Chantier({ ws, nav, init, atelier = false }) {
             <div className={cx("rounded-2xl border bg-white p-2.5 transition", fini ? "border-line focus-within:border-ink-faint focus-within:shadow-[0_8px_30px_-18px_rgba(21,23,42,.4)]" : "border-line opacity-60")}>
               {commentaires.length > 0 && <div className="mb-2 space-y-1 border-b border-line px-1 pb-2">
                 <div className="flex items-center justify-between"><p className="text-[11.5px] font-semibold uppercase tracking-wider text-ink-faint">Remarques épinglées · {commentaires.length}</p>
-                  <button type="button" onClick={traiterRemarques} disabled={!fini || remarqueEnvoi > 0} className="rounded-md bg-[#E8571C] px-2.5 py-1 text-[12px] font-semibold text-white disabled:opacity-40">Faire traiter par Bingoo!</button></div>
-                {commentaires.map((c, i) => <div key={c.id} className="flex items-center gap-2 text-[13px]"><span className="grid h-5 w-5 shrink-0 place-items-center rounded-full rounded-bl-sm bg-[#E8571C] text-[11px] font-bold text-white">{i + 1}</span><span className="min-w-0 flex-1 truncate" title={c.element}>{c.texte}</span><button type="button" aria-label="Retirer la remarque" onClick={() => retirerRemarques([c.id])} className="text-ink-faint hover:text-ink">×</button></div>)}
+                  <button type="button" onClick={traiterRemarques} disabled={!fini || remarqueEnvoi > 0} className="rounded-md bg-[#1765E8] px-2.5 py-1 text-[12px] font-semibold text-white disabled:opacity-40">Faire traiter par Bingoo!</button></div>
+                {commentaires.map((c, i) => <div key={c.id} className="flex items-center gap-2 text-[13px]"><span className="grid h-5 w-5 shrink-0 place-items-center rounded-full rounded-bl-sm bg-[#1765E8] text-[11px] font-bold text-white">{i + 1}</span><span className="min-w-0 flex-1 truncate" title={c.element}>{c.texte}</span><button type="button" aria-label="Retirer la remarque" onClick={() => retirerRemarques([c.id])} className="text-ink-faint hover:text-ink">×</button></div>)}
               </div>}
               {file.length > 0 && <div className="mb-2 space-y-1 border-b border-line px-1 pb-2">
                 <p className="text-[11.5px] font-semibold uppercase tracking-wider text-ink-faint">En attente · {file.length}</p>
@@ -852,7 +852,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
                 <button type="button" onClick={() => fichierRef.current?.click()} disabled={!fini || occupe || jointes.length >= 4} title="Joindre une image : ton logo, une photo, ou une capture d'un site à imiter" aria-label="Joindre une image" className="grid h-8 w-8 place-items-center rounded-lg text-ink-soft hover:bg-[#F1EFEA] disabled:opacity-30">
                   <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12.5l-8.5 8.5a6 6 0 0 1-8.5-8.5l9-9a4 4 0 0 1 5.7 5.7l-9 9a2 2 0 0 1-2.8-2.8l8.4-8.4" /></svg>
                 </button>
-                <button type="button" onClick={() => setModePlan((v) => !v)} disabled={!fini} title="Mode plan : Bingoo! te montre ce qu'il va faire avant de toucher à ton SaaS (gratuit)" className={cx("rounded-lg px-2.5 py-1 text-[12.5px] font-semibold disabled:opacity-30", modePlan ? "bg-[#E8571C] text-white" : "text-ink-soft hover:bg-[#F1EFEA]")}>Plan d'abord</button>
+                <button type="button" onClick={() => setModePlan((v) => !v)} disabled={!fini} title="Mode plan : Bingoo! te montre ce qu'il va faire avant de toucher à ton SaaS (gratuit)" className={cx("rounded-lg px-2.5 py-1 text-[12.5px] font-semibold disabled:opacity-30", modePlan ? "bg-[#1765E8] text-white" : "text-ink-soft hover:bg-[#F1EFEA]")}>Plan d'abord</button>
                 <div className="flex-1" />
                 <button type="submit" disabled={!app || demande.trim().length < 3} aria-label={occupe || !fini ? "Ajouter à la file" : "Envoyer"} title={occupe || !fini ? "Ajouter à la file : Bingoo! la lance dès qu'il est libre" : "Envoyer"} className="grid h-8 w-8 place-items-center rounded-full bg-ink text-white disabled:opacity-30">
                   <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
@@ -865,7 +865,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
               {conso && <p>
                 Modifications : <b className="text-ink-soft tabular-nums">{conso.mod?.utilise ?? 0} sur {conso.mod?.max ?? 30}</b> ce mois
                 {" · "}Crédits : <b className="text-ink-soft tabular-nums">{conso.credits}</b> <span title="Une fois les modifications du mois utilisées, chaque modification coûte 1 crédit">(1 par modification en plus)</span>
-                {(conso.mod?.utilise ?? 0) >= (conso.mod?.max ?? 30) && conso.credits <= 0 ? <> · {ws?.plan === "explorer_pro" ? <button type="button" onClick={() => nav("/abonnement#lancer-pro")} className="font-semibold text-[#E8571C] underline">passer à Lancer Pro (100 par mois)</button> : <button type="button" onClick={() => nav("/abonnement")} className="font-semibold text-ink-soft underline">recharger des crédits</button>}</> : <> · <button type="button" onClick={() => nav("/abonnement")} className="underline-offset-2 hover:underline">recharger</button></>}
+                {(conso.mod?.utilise ?? 0) >= (conso.mod?.max ?? 30) && conso.credits <= 0 ? <> · {ws?.plan === "explorer_pro" ? <button type="button" onClick={() => nav("/abonnement#lancer-pro")} className="font-semibold text-[#1765E8] underline">passer à Lancer Pro (100 par mois)</button> : <button type="button" onClick={() => nav("/abonnement")} className="font-semibold text-ink-soft underline">recharger des crédits</button>}</> : <> · <button type="button" onClick={() => nav("/abonnement")} className="underline-offset-2 hover:underline">recharger</button></>}
                 {conso.repart ? <> · nouvelles modifications le {(() => { const d = new Date(conso.repart); return (d.getDate() === 1 ? "1er" : d.getDate()) + " " + d.toLocaleDateString("fr-FR", { month: "long" }); })()}</> : null}
               </p>}
               <p>Double-clic sur un texte de l'aperçu pour le modifier : gratuit, ne compte pas dans tes modifications.</p>
@@ -880,7 +880,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
               {[["ordi", "Ordinateur"], ["tel", "Téléphone"]].map(([k, l]) => <button key={k} onClick={() => setVue(k)} className={cx("rounded-md px-2.5 py-1", vue === k ? "bg-ink text-white" : "text-ink-soft")}>{l}</button>)}
             </div>
             <div className="flex rounded-lg border border-line bg-white p-0.5 text-[12.5px] font-semibold">
-              {[["texte", "✎ Modifier un texte", "Clique sur un texte de l'aperçu pour le réécrire sur place (gratuit). Astuce : un double-clic sur un texte marche aussi"], ["pointer", "◎ Sélectionner", "Clique sur un élément de l'aperçu : change sa couleur, sa taille, son texte, ou demande à Bingoo!"], ["commenter", "💬 Commenter", "Épingle une remarque sur un élément ; Bingoo! les traite toutes d'un coup"], ...(app?.spec?.site?.page?.sections?.length > 1 ? [["sections", "⠿ Sections", "Fais glisser les sections de la page pour changer leur ordre (gratuit)"]] : []), ["image", "▣ Image", "Clique sur une image de l'aperçu pour la remplacer par la tienne (gratuit)"], ["police", "Aa Style", "Choisis les polices et la couleur principale de tout le projet, avec l'aperçu immédiat (gratuit)"]].map(([k, l, t]) => <button key={k} title={t} disabled={!fini} onClick={() => { setOutil((o) => (o === k ? null : k)); if (outil === k) deselectionner(); }} className={cx("rounded-md px-2.5 py-1 disabled:opacity-40", outil === k ? "bg-[#E8571C] text-white" : "text-ink-soft hover:text-ink")}>{l}</button>)}
+              {[["texte", "✎ Modifier un texte", "Clique sur un texte de l'aperçu pour le réécrire sur place (gratuit). Astuce : un double-clic sur un texte marche aussi"], ["pointer", "◎ Sélectionner", "Clique sur un élément de l'aperçu : change sa couleur, sa taille, son texte, ou demande à Bingoo!"], ["commenter", "💬 Commenter", "Épingle une remarque sur un élément ; Bingoo! les traite toutes d'un coup"], ...(app?.spec?.site?.page?.sections?.length > 1 ? [["sections", "⠿ Sections", "Fais glisser les sections de la page pour changer leur ordre (gratuit)"]] : []), ["image", "▣ Image", "Clique sur une image de l'aperçu pour la remplacer par la tienne (gratuit)"], ["police", "Aa Style", "Choisis les polices et la couleur principale de tout le projet, avec l'aperçu immédiat (gratuit)"]].map(([k, l, t]) => <button key={k} title={t} disabled={!fini} onClick={() => { setOutil((o) => (o === k ? null : k)); if (outil === k) deselectionner(); }} className={cx("rounded-md px-2.5 py-1 disabled:opacity-40", outil === k ? "bg-[#1765E8] text-white" : "text-ink-soft hover:text-ink")}>{l}</button>)}
             </div>
             <div className="relative">
               <button onClick={ouvrirHistorique} disabled={!fini} className="rounded-lg border border-line bg-white px-2.5 py-1.5 text-[12.5px] font-semibold text-ink-soft hover:text-ink disabled:opacity-40">Historique</button>
@@ -896,28 +896,28 @@ export function Chantier({ ws, nav, init, atelier = false }) {
             </button>
           </div>
           <div className={cx("relative mx-auto min-h-0 w-full flex-1 overflow-hidden rounded-xl border border-line bg-white shadow-[0_30px_80px_-50px_rgba(21,23,42,.5)] transition-[max-width] duration-500", vue === "tel" ? "max-w-[390px]" : "max-w-none")}>
-            {fini ? <iframe ref={cadreRef} key={cle} title={`Aperçu de ${nom}`} src={lienApercu} onLoad={() => pousserOutil()} className={cx("absolute inset-0 h-full w-full border-0", outil && "ring-2 ring-inset ring-[#E8571C]")} />
+            {fini ? <iframe ref={cadreRef} key={cle} title={`Aperçu de ${nom}`} src={lienApercu} onLoad={() => pousserOutil()} className={cx("absolute inset-0 h-full w-full border-0", outil && "ring-2 ring-inset ring-[#1765E8]")} />
               : specEnDirect(app?.brouillon ?? (app?.statut === "pret" ? app?.spec : null)) ? <EnDirect app={app} etape={etape} /> : <Assemblage nom={nom} couleur={couleur} ecrans={ecrans} ecrits={ecrits} etape={etape} />}
             <input ref={fichierImage} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; remplacerImage(f); }} />
             {fini && outil === "image" && imageCible && <div className="absolute left-1/2 top-3 z-20 flex w-[min(560px,calc(100%-24px))] -translate-x-1/2 items-center gap-2 rounded-xl bg-ink/95 p-1.5 shadow-2xl">
               <span className="min-w-0 flex-1 truncate px-2 text-[13px] text-white/80">Remplacer {imageCible}</span>
-              <button type="button" onClick={() => { fichierImage.current?.click(); setImageCible(null); }} className="shrink-0 rounded-lg bg-[#E8571C] px-3 py-1.5 text-[12.5px] font-semibold text-white">Choisir ma photo</button>
+              <button type="button" onClick={() => { fichierImage.current?.click(); setImageCible(null); }} className="shrink-0 rounded-lg bg-[#1765E8] px-3 py-1.5 text-[12.5px] font-semibold text-white">Choisir ma photo</button>
               <button type="button" onClick={() => { setImageCible(null); imageVisee.current = null; }} aria-label="Annuler" className="shrink-0 px-2 text-white/70 hover:text-white">×</button>
             </div>}
             {fini && outil === "police" && <PanneauPolices polices={polices} essayer={essayerPolice} enregistrer={enregistrerPolice} couleur={couleurEssai} couleurActuelle={app?.spec?.design?.couleurs?.primary ?? app?.spec?.couleur} essayerCouleur={essayerCouleur} annuler={() => { setPolices(null); setCouleurEssai(null); setOutil(null); setCle((k) => k + 1); }} />}
             {fini && element?.chemin && outil === "commenter" && <div className="absolute left-1/2 top-3 z-20 flex w-[min(560px,calc(100%-24px))] -translate-x-1/2 items-center gap-2 rounded-xl bg-ink/95 p-1.5 shadow-2xl">
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#E8571C] text-[12px] font-bold text-white">{commentaires.length + 1}</span>
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#1765E8] text-[12px] font-bold text-white">{commentaires.length + 1}</span>
               <input autoFocus value={remarque} onChange={(e) => setRemarque(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") epingler(); if (e.key === "Escape") deselectionner(); }} placeholder={`Ta remarque sur ${element.description.slice(0, 40)}…`} className="min-w-0 flex-1 bg-transparent px-1 text-[13.5px] text-white outline-none placeholder:text-white/45" />
-              <button type="button" onClick={epingler} disabled={remarque.trim().length < 2} className="shrink-0 rounded-lg bg-[#E8571C] px-3 py-1.5 text-[12.5px] font-semibold text-white disabled:opacity-40">Épingler</button>
+              <button type="button" onClick={epingler} disabled={remarque.trim().length < 2} className="shrink-0 rounded-lg bg-[#1765E8] px-3 py-1.5 text-[12.5px] font-semibold text-white disabled:opacity-40">Épingler</button>
               <button type="button" onClick={deselectionner} aria-label="Annuler" className="shrink-0 px-2 text-white/70 hover:text-white">×</button>
             </div>}
             {fini && element?.chemin && outil !== "commenter" && <BarreSelection element={element} retoucher={retoucher} fermer={deselectionner}
               editer={() => { try { cadreRef.current?.contentWindow?.postMessage({ type: "bingoo-atelier-editer" }, "*"); } catch (_) { /* rien */ } }}
               demander={() => saisieRef.current?.focus()} />}
-            {occupe && <div className="absolute inset-x-0 top-0 h-1 overflow-hidden bg-[#ECEAE4]"><div className="h-full w-1/3 animate-[barre_1.2s_ease-in-out_infinite] bg-[#E8571C]" /></div>}
+            {occupe && <div className="absolute inset-x-0 top-0 h-1 overflow-hidden bg-[#ECEAE4]"><div className="h-full w-1/3 animate-[barre_1.2s_ease-in-out_infinite] bg-[#1765E8]" /></div>}
             {occupe && fini && <div className="pointer-events-none absolute inset-0 grid place-items-center bg-white/45 backdrop-blur-[1.5px]">
               <div className="flex max-w-[86%] items-center gap-3 rounded-2xl bg-ink/90 px-5 py-3.5 text-white shadow-2xl">
-                <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#E8571C] pulse-dot" />
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#1765E8] pulse-dot" />
                 <div className="min-w-0"><p className="text-[14px] font-semibold">Bingoo! applique ta demande</p><p className="truncate text-[12.5px] text-white/65">{modifEtape || "Je lis ta demande…"} · l'aperçu se met à jour tout seul</p></div>
               </div>
             </div>}
@@ -951,7 +951,7 @@ function BarreSelection({ element, retoucher, fermer, editer, demander }) {
       <button type="button" onClick={() => retoucher({ cache: !r.cache })} className={cx(btn, r.cache && "bg-white/15")} title="Masquer cet élément">{r.cache ? "Afficher" : "Masquer"}</button>
       {Object.keys(r).length > 0 && <button type="button" onClick={() => retoucher(null)} className={btn} title="Annuler les retouches de cet élément">↺</button>}
       <span className="mx-0.5 h-5 w-px bg-white/15" />
-      <button type="button" onClick={demander} className="shrink-0 whitespace-nowrap rounded-lg bg-[#E8571C] px-3 py-1.5 text-[12.5px] font-semibold text-white hover:brightness-110">Demander à Bingoo!</button>
+      <button type="button" onClick={demander} className="shrink-0 whitespace-nowrap rounded-lg bg-[#1765E8] px-3 py-1.5 text-[12.5px] font-semibold text-white hover:brightness-110">Demander à Bingoo!</button>
       <button type="button" onClick={fermer} aria-label="Fermer la sélection" className={btn}>×</button>
     </div>
   );
@@ -960,12 +960,12 @@ function BarreSelection({ element, retoucher, fermer, editer, demander }) {
 function QuotaAtteint({ plan, nav, erreur }) {
   const pro = plan === "lancer_pro" || plan === "business" || plan === "fondateur";
   return (
-    <div className="rounded-xl border border-[#E8571C]/30 bg-[#FFF6F1] p-3">
+    <div className="rounded-xl border border-[#1765E8]/30 bg-[#FFF6F1] p-3">
       <p className="font-semibold">{/crédit/.test(erreur) && !/modifications/.test(erreur) ? "Plus de modifications ni de crédits ce mois-ci." : "Tu as utilisé toutes tes modifications du mois."}</p>
       {pro ? <p className="mt-1 text-[13.5px] text-ink-soft">Continue tout de suite avec des crédits (1 crédit par modification), ou attends le 1er du mois.</p>
         : <p className="mt-1 text-[13.5px] text-ink-soft">Passe à <b>Pro</b> : <b>100 modifications et 20 vidéos par mois</b> au lieu de 30 et 5, pour 24,99 € HT par mois. Tu gardes ton SaaS et ta durée, la différence est facturée au prorata. Ou continue avec des crédits.</p>}
       <div className="mt-2.5 flex flex-wrap gap-2">
-        {!pro && <button onClick={() => nav("/abonnement#lancer-pro")} className="rounded-lg bg-[#E8571C] px-3.5 py-2 text-[13px] font-semibold text-white">Passer à Pro</button>}
+        {!pro && <button onClick={() => nav("/abonnement#lancer-pro")} className="rounded-lg bg-[#1765E8] px-3.5 py-2 text-[13px] font-semibold text-white">Passer à Pro</button>}
         <button onClick={() => nav("/abonnement")} className="rounded-lg border border-line bg-white px-3.5 py-2 text-[13px] font-semibold">Recharger des crédits</button>
       </div>
     </div>
@@ -974,7 +974,7 @@ function QuotaAtteint({ plan, nav, erreur }) {
 const Moi = ({ children }) => <div className="ml-10 flex justify-end"><p className="rounded-2xl rounded-br-md bg-[#F1EFEA] px-3.5 py-2.5 text-[14.5px] leading-snug">{children}</p></div>;
 const Bingoo = ({ children }) => (
   <div className="rise flex gap-2.5">
-    <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#E8571C] text-[12px] font-black text-white">B</span>
+    <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#1765E8] text-[12px] font-black text-white">B</span>
     <div className="min-w-0 flex-1 text-[14.5px] leading-relaxed">{children}</div>
   </div>
 );
@@ -984,7 +984,7 @@ const Bingoo = ({ children }) => (
 // Site : sections déjà écrites par le moteur + emplacements « en cours d'écriture » ; avant le plan, le brouillon dans le gabarit éditorial.
 // SaaS : l'application avec ses données d'exemple, limitée aux écrans déjà écrits, ouverte sur le dernier.
 const echap = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const enAttente = (a) => `<section id="${echap(a.id)}" style="padding:96px 24px;border-top:1px solid rgba(0,0,0,.06)"><div style="max-width:1100px;margin:0 auto"><p style="font:600 12px/1 system-ui,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:#E8571C">● Bingoo! écrit cette section</p><p style="margin-top:16px;font:400 24px/1.45 system-ui,sans-serif;color:#9a9eae;max-width:52ch">${echap(a.attente)}</p><div style="margin-top:30px;display:grid;gap:12px"><div style="height:14px;width:72%;border-radius:8px;background:#ecebe6"></div><div style="height:14px;width:56%;border-radius:8px;background:#ecebe6"></div><div style="height:14px;width:64%;border-radius:8px;background:#ecebe6"></div></div></div></section>`;
+const enAttente = (a) => `<section id="${echap(a.id)}" style="padding:96px 24px;border-top:1px solid rgba(0,0,0,.06)"><div style="max-width:1100px;margin:0 auto"><p style="font:600 12px/1 system-ui,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:#1765E8">● Bingoo! écrit cette section</p><p style="margin-top:16px;font:400 24px/1.45 system-ui,sans-serif;color:#9a9eae;max-width:52ch">${echap(a.attente)}</p><div style="margin-top:30px;display:grid;gap:12px"><div style="height:14px;width:72%;border-radius:8px;background:#ecebe6"></div><div style="height:14px;width:56%;border-radius:8px;background:#ecebe6"></div><div style="height:14px;width:64%;border-radius:8px;background:#ecebe6"></div></div></div></section>`;
 export function specEnDirect(b) {
   if (!b?.nom) return null;
   const { _modif, _test, ...sp } = b; // eslint-disable-line no-unused-vars
@@ -1015,7 +1015,7 @@ function EnDirect({ app, etape }) {
     <div className="absolute inset-0">
       <AppCadre key={d.cle} slug={app.slug} spec={d.spec} version={d.cle} apercu essai={d.quoi === "saas"} ecran={d.ecran} ancre={d.quoi === "site" && d.cle.startsWith("p") ? ancre : null} className="absolute inset-0 h-full w-full border-0" />
       <div className="pointer-events-none absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-ink/90 px-4 py-2 text-[12.5px] font-semibold text-white shadow-xl">
-        <span className="h-2 w-2 rounded-full bg-[#E8571C] pulse-dot" />
+        <span className="h-2 w-2 rounded-full bg-[#1765E8] pulse-dot" />
         {etape >= 3 ? "Bingoo! teste ta version…" : d.quoi === "site" ? (d.cle === "g" ? "Bingoo! prépare ta page…" : `Bingoo! écrit ta page${n ? ` · ${n[0]}/${n[1]} sections` : ""}`) : `Bingoo! écrit tes écrans${n ? ` · ${n[0]}/${n[1]}` : ""}`}
       </div>
     </div>
@@ -1027,7 +1027,7 @@ function Assemblage({ nom, etape }) {
   return (
     <div className="absolute inset-0 grid place-items-center bg-[#FAF9F6] p-6 text-center">
       <div>
-        <span className="mx-auto block h-8 w-8 animate-spin rounded-full border-[3px] border-[#ECEAE4] border-t-[#E8571C]" />
+        <span className="mx-auto block h-8 w-8 animate-spin rounded-full border-[3px] border-[#ECEAE4] border-t-[#1765E8]" />
         <p className="mt-4 text-[16px] font-semibold">{etape < 1 ? "Bingoo! lit ton idée…" : `Bingoo! écrit ${nom ?? "ta version"}…`}</p>
         <p className="mt-1 text-[13.5px] text-ink-faint">Ta page s'affiche ici dès que les premiers textes sont écrits.</p>
       </div>

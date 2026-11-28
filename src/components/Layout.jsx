@@ -84,7 +84,7 @@ function Anneau({ pct, lettre, size = 42 }) {
     <span className="relative grid place-items-center" style={{ width: size, height: size }}>
       <svg viewBox="0 0 44 44" className="absolute inset-0 -rotate-90" aria-hidden>
         <circle cx="22" cy="22" r={r} fill="none" stroke="#E7E5E0" strokeWidth="3" />
-        {pct != null && <circle cx="22" cy="22" r={r} fill="none" stroke={pct < 15 ? "#DC2626" : "#E8571C"} strokeWidth="3" strokeLinecap="round" strokeDasharray={L} strokeDashoffset={L * (1 - Math.max(0.02, pct / 100))} className="transition-all duration-700" />}
+        {pct != null && <circle cx="22" cy="22" r={r} fill="none" stroke={pct < 15 ? "#DC2626" : "#1765E8"} strokeWidth="3" strokeLinecap="round" strokeDasharray={L} strokeDashoffset={L * (1 - Math.max(0.02, pct / 100))} className="transition-all duration-700" />}
       </svg>
       <span className="grid h-[30px] w-[30px] place-items-center rounded-full bg-ink text-[13px] font-bold text-white">{lettre}</span>
     </span>
@@ -160,7 +160,7 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, men
   const actif = (n) => (n.to.includes("#") ? loc.pathname === n.to.split("#")[0] && loc.hash.includes(n.to.split("#")[1]) : loc.pathname === n.to && !(n.to === "/abonnement" && loc.hash.includes("credits"))) || (n.also ?? []).includes(loc.pathname);
   const pct = credits?.total ? Math.round((credits.solde / credits.total) * 100) : null;
   const nomSaas = saas?.nom ?? ws.profile?.nom ?? ws.name ?? "Mon espace";
-  const couleur = saas?.couleur ?? "#E8571C";
+  const couleur = saas?.couleur ?? "#1765E8";
   const lien = (n) => (
     <NavLink key={n.label} to={n.to} end title={replie ? n.label : undefined}
       className={cx("flex h-8 items-center gap-2.5 rounded-lg px-2 text-[13.5px] font-semibold transition", replie && "justify-center px-0", actif(n) ? "bg-white text-[#1A1A1A] shadow-[0_1px_0_rgba(0,0,0,.08),0_0_0_1px_rgba(0,0,0,.04)]" : "text-[#303030] hover:bg-[#E3E3E3]")}>
@@ -361,7 +361,7 @@ export default function Layout({ children }) {
     <nav aria-label="Navigation mobile" hidden={invite} className="md:hidden fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
       <div className="grid grid-cols-4">
         {[["/explorer/mon-saas", "Mon projet", "today"], ["/explorer/connecteur", "Mon IA", "spark"], projet && projet.type !== "outil" ? ["/explorer/clients", "Clients", "users"] : ["/explorer/modeles", "Modèles", "spark"], ["/explorer", "Explorer", "list"]].map(([to, l, ic]) => (
-          <NavLink key={to} to={to} end={to === "/explorer"} className={({ isActive }) => cx("relative flex flex-col items-center gap-0.5 py-2.5 text-[11.5px] font-semibold", isActive ? "text-[#E8571C]" : "text-ink-soft")}><Icon name={ic} />{l}</NavLink>
+          <NavLink key={to} to={to} end={to === "/explorer"} className={({ isActive }) => cx("relative flex flex-col items-center gap-0.5 py-2.5 text-[11.5px] font-semibold", isActive ? "text-[#1765E8]" : "text-ink-soft")}><Icon name={ic} />{l}</NavLink>
         ))}
       </div>
     </nav>

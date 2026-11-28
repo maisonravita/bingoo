@@ -333,16 +333,16 @@ export default function Abonnement() {
         const sous = { explorer_pro: "Ton site ou ton SaaS", lancer_pro: "Pour aller plus loin, à ton nom" };
         return (<>
           {!actifSub && demarrage && (
-            <Card className="p-5 sm:p-6 mb-6 border-2 border-[#E8571C]/40">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#E8571C]">Pour commencer</p>
+            <Card className="p-5 sm:p-6 mb-6 border-2 border-[#1765E8]/40">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#1765E8]">Pour commencer</p>
               <p className="font-serif text-2xl mt-1">Pack de démarrage : {eur(demarrage.price)} € HT, une seule fois</p>
               <p className="text-sm text-ink-soft mt-1">Tu essaies pendant un mois, puis tu choisis ton abonnement pour garder ton projet en ligne. Sans engagement.</p>
               {finPack && <p className="text-sm mt-2"><b>Ton mois de démarrage</b> va jusqu'au {finPack.toLocaleDateString("fr-FR")} : choisis ton abonnement ci-dessous pour continuer après.</p>}
               <div className="mt-4 grid gap-3 sm:grid-cols-3">
                 {[["site", "Un site", "Ton site en ligne 1 mois, 30 modifications, 5 vidéos"], ["explorer_pro", "Un SaaS ou une appli", "Ton SaaS en ligne 1 mois, 30 modifications, 5 vidéos"], ["video", "Des vidéos", "10 vidéos motion design, à tes couleurs"]].map(([k, t, d]) => (
-                  <button key={k} disabled={!!busy || !payments} onClick={() => goPack(k)} className="text-left rounded-xl border-2 border-line bg-white p-4 hover:border-[#E8571C] disabled:opacity-50">
+                  <button key={k} disabled={!!busy || !payments} onClick={() => goPack(k)} className="text-left rounded-xl border-2 border-line bg-white p-4 hover:border-[#1765E8] disabled:opacity-50">
                     <p className="font-semibold">{t}</p><p className="text-[13px] text-ink-soft mt-1">{d}</p>
-                    <p className="mt-3 text-sm font-bold text-[#E8571C]">{busy === "pack-" + k ? "…" : `Commencer pour ${eur(demarrage.price)} €`}</p>
+                    <p className="mt-3 text-sm font-bold text-[#1765E8]">{busy === "pack-" + k ? "…" : `Commencer pour ${eur(demarrage.price)} €`}</p>
                   </button>))}
               </div>
             </Card>
@@ -355,14 +355,14 @@ export default function Abonnement() {
               const an = p.periodes?.find((x) => x.key === "an");
               const actif = ws.plan === p.key && ["active", "trialing", "past_due"].includes(ws.plan_status) && !!ws.stripe_subscription;
               return (
-                <Card key={p.key} id={p.key === "lancer_pro" ? "lancer-pro" : undefined} className={cx("p-5 flex flex-col", p.key === "explorer_pro" && "border-2 border-[#E8571C]/50", p.key === "lancer_pro" && "border-2 border-ink")}>
+                <Card key={p.key} id={p.key === "lancer_pro" ? "lancer-pro" : undefined} className={cx("p-5 flex flex-col", p.key === "explorer_pro" && "border-2 border-[#1765E8]/50", p.key === "lancer_pro" && "border-2 border-ink")}>
                   <div className="flex items-center justify-between gap-2"><p className="text-[12px] font-semibold text-ink-soft">{sous[p.key]}</p>{p.key === "lancer_pro" && <span className="rounded-full bg-ink px-2 py-0.5 text-[11px] font-bold text-white">3 projets : 8,33 € chacun</span>}</div>
                   <p className="font-serif text-2xl mt-0.5">{p.label}</p>
                   <p className="mt-2"><span className="font-serif text-3xl tnum">{eur(per?.parMois ?? p.price)} €</span><span className="text-ink-soft text-sm"> HT / mois</span></p>
                   {an && <p className="text-[12.5px] text-ink-soft">ou <b>{eur(an.total)} € par an</b> : <span className="font-semibold text-good">2 mois offerts</span></p>}
                   <ul className="mt-3 space-y-1.5 text-[13px] flex-1">{(per?.inclus ?? []).map((x) => <li key={x} className="flex gap-2"><span className="text-good">✓</span><span>{x}</span></li>)}</ul>
                   {actif ? <span className="mt-4 rounded-xl bg-good/10 text-good px-4 py-2.5 text-sm font-semibold text-center">Ta formule actuelle</span>
-                    : <button disabled={!!busy || !payments} onClick={() => go("billing-checkout", p.key, undefined, "mois")} className={cx("mt-4 rounded-xl px-4 py-2.5 text-sm font-bold disabled:opacity-50", p.key === "explorer_pro" ? "bg-[#E8571C] text-white hover:opacity-90" : "border-2 border-ink bg-white hover:bg-paper")}>{busy === p.key ? "…" : `Choisir ${p.label}`}</button>}
+                    : <button disabled={!!busy || !payments} onClick={() => go("billing-checkout", p.key, undefined, "mois")} className={cx("mt-4 rounded-xl px-4 py-2.5 text-sm font-bold disabled:opacity-50", p.key === "explorer_pro" ? "bg-[#1765E8] text-white hover:opacity-90" : "border-2 border-ink bg-white hover:bg-paper")}>{busy === p.key ? "…" : `Choisir ${p.label}`}</button>}
                   {!actif && an && <button disabled={!!busy || !payments} onClick={() => go("billing-checkout", p.key, undefined, "an")} className="mt-2 text-[12.5px] underline text-ink-soft hover:text-ink">Payer à l'année : 2 mois offerts</button>}
                 </Card>
               );

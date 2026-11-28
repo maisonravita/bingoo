@@ -104,7 +104,7 @@ export default function Motion() {
   const graine = graineDe(script?.nom ?? sel?.id);
   const style = script?.style === "sobre" ? "sobre" : "percutant";
   const [W, H] = FORMATS[format];
-  const opts = { nom: script?.nom ?? "", couleur: script?.couleur ?? "#E8571C", lien: script?.lien ?? "", images: [], style, police, graine };
+  const opts = { nom: script?.nom ?? "", couleur: script?.couleur ?? "#1765E8", lien: script?.lien ?? "", images: [], style, police, graine };
   // Nouvelles vidéos : suite de scènes (moteur « pub premium ») ; anciennes : gabarit fixe de 21 s
   const scenes = !!script?.scenes?.length, duree = scenes ? dureeTotale(script) : DUREE;
   // Les images de la vidéo (photos du membre ou images créées) : chargées une fois, puis dessinées par le moteur
@@ -243,11 +243,11 @@ export default function Motion() {
       {/* La discussion */}
       <section className="flex min-h-0 w-full shrink-0 flex-col border-r border-line bg-white lg:w-[400px]">
         <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
-          <div><p className="text-[12px] font-bold uppercase tracking-wide text-[#E8571C]">Vidéo motion design</p><p className="text-[15px] font-bold">{script?.nom ?? "Ta vidéo"}</p></div>
+          <div><p className="text-[12px] font-bold uppercase tracking-wide text-[#1765E8]">Vidéo motion design</p><p className="text-[15px] font-bold">{script?.nom ?? "Ta vidéo"}</p></div>
           {sel && <button onClick={() => { setSel(null); setFil([]); }} disabled={busy} className="rounded-lg border border-line px-2.5 py-1.5 text-[12.5px] font-semibold text-ink-soft hover:text-ink">Nouvelle vidéo</button>}
         </div>
         <div ref={bas} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-[14px]">
-          {(!ws?.plan || ws.plan === "essai") && <div className="rounded-xl border border-[#E8571C]/30 bg-[#FFF4EE] p-3 text-[13px]"><b>Les vidéos sont dans les formules.</b> Essentiel : 5 vidéos par mois. Pro : 20 par mois. <button onClick={() => nav("/abonnement")} className="font-semibold text-[#E8571C] underline">Voir les formules</button></div>}
+          {(!ws?.plan || ws.plan === "essai") && <div className="rounded-xl border border-[#1765E8]/30 bg-[#FFF4EE] p-3 text-[13px]"><b>Les vidéos sont dans les formules.</b> Essentiel : 5 vidéos par mois. Pro : 20 par mois. <button onClick={() => nav("/abonnement")} className="font-semibold text-[#1765E8] underline">Voir les formules</button></div>}
           {!sel && !fil.length && <div className="rounded-2xl bg-[#F7F5F1] p-4">
             <p className="font-semibold">Décris ta vidéo en une phrase.</p>
             <p className="mt-1 text-ink-soft">Pour quoi, pour qui : Bingoo! écrit le scénario, choisit les couleurs et l'anime tout de suite. 20 secondes, en vertical, carré ou paysage, avec une musique libre de droits.</p>
@@ -255,7 +255,7 @@ export default function Motion() {
           </div>}
           {fil.map((x, i) => <div key={i} className="space-y-2">
             <p className="ml-auto w-fit max-w-[90%] rounded-2xl bg-[#F1EFEA] px-3.5 py-2">{x.moi}</p>
-            <div className="flex gap-2.5"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#E8571C] text-[12px] font-black text-white">B</span>
+            <div className="flex gap-2.5"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#1765E8] text-[12px] font-black text-white">B</span>
               <div className="pt-1">{x.etat === "encours" ? <p className="text-ink-soft">{x.logo ? "Je pose ton logo et je reprends sa couleur…" : x.creer ? "J'écris le scénario et je choisis le style…" : "Je retouche ta vidéo…"}</p>
                 : x.etat === "ok" && x.texte ? <p>{x.texte}</p>
                 : x.etat === "ok" ? <p>{x.creer ? "Ta vidéo est prête, elle joue à droite." : "C'est fait, regarde la nouvelle version."}{x.note ? <span className="mt-1 block text-ink-soft">Remarque : {x.note}</span> : null}</p>
@@ -266,12 +266,12 @@ export default function Motion() {
             <ol className="mt-2 list-decimal space-y-0.5 pl-5 text-ink-soft">{script.scenes.map((e, i) => <li key={i}>{e.texte || e.barre || (e.items ?? []).map((x) => x.texte ?? x).join(" · ") || e.valeur || script.nom}</li>)}</ol></details>}
           {script && !scenes && <details className="rounded-xl border border-line p-3 text-[13px]"><summary className="cursor-pointer font-semibold">Le scénario</summary>
             <div className="mt-2 space-y-1"><p><b>{script.accroche}</b></p>{script.probleme && <p className="text-ink-soft">{script.probleme}</p>}<p className="text-ink-soft">{script.presentation}</p>
-              <p className="text-ink-faint">{(script.ecrans ?? []).map((e) => e.titre).join(" · ")}</p><p className="text-ink-faint">{(script.benefices ?? []).join(" · ")}</p><p className="font-semibold text-[#E8571C]">{script.appel}</p></div></details>}
+              <p className="text-ink-faint">{(script.ecrans ?? []).map((e) => e.titre).join(" · ")}</p><p className="text-ink-faint">{(script.benefices ?? []).join(" · ")}</p><p className="font-semibold text-[#1765E8]">{script.appel}</p></div></details>}
         </div>
         <form onSubmit={(e) => { e.preventDefault(); envoyer(); }} className="border-t border-line p-3">
           {sel && !busy && !saisie && <div className="mb-1.5 flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]">{IDEES.map((x) => <button key={x} type="button" onClick={() => setSaisie(x)} className="shrink-0 rounded-full border border-line bg-white px-3 py-1 text-[12px] font-medium text-ink-soft hover:text-ink">{x}</button>)}</div>}
           {monApp && !sel && <label className="mb-1.5 flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-[#FCFBF9] px-3 py-2 text-[13px]">
-            <input type="checkbox" checked={avecProduit ?? parleDe(saisie, monApp)} onChange={(e) => setAvecProduit(e.target.checked)} className="h-4 w-4 accent-[#E8571C]" />
+            <input type="checkbox" checked={avecProduit ?? parleDe(saisie, monApp)} onChange={(e) => setAvecProduit(e.target.checked)} className="h-4 w-4 accent-[#1765E8]" />
             <span>Montrer les vrais écrans de <b>{monApp.spec?.nom ?? "mon SaaS"}</b> dans la vidéo</span>
           </label>}
           <div className="rounded-2xl border border-line bg-[#FCFBF9] p-2 focus-within:border-ink/30">
@@ -303,7 +303,7 @@ export default function Motion() {
         <div className={cx("relative overflow-hidden rounded-2xl bg-black shadow-[0_40px_120px_-40px_rgba(0,0,0,.8)] ring-1 ring-white/10", format === "vertical" ? "h-[min(68vh,640px)] aspect-[9/16]" : format === "carre" ? "h-[min(60vh,560px)] aspect-square" : "w-[min(100%,900px)] aspect-video")}>
           {produit && aCapturer.length > 0 && <AppCadre slug={produit.slug} spec={produit.spec} version={produit.version ?? 1} capture={aCapturer} className="fixed -left-[9999px] top-0 w-[1280px] h-[800px] pointer-events-none" />}
           {script ? <canvas ref={canvas} width={W} height={H} className="h-full w-full" /> : <div className="grid h-full w-full place-items-center p-6 text-center text-[13.5px] text-white/45">{busy ? "Bingoo! écrit ta vidéo…" : videos == null ? "Chargement…" : "Ta vidéo apparaîtra ici."}</div>}
-          {busy && <div className="absolute inset-x-0 top-0 h-1 overflow-hidden bg-white/10"><div className="h-full w-1/3 animate-[barre_1.2s_ease-in-out_infinite] bg-[#E8571C]" /></div>}
+          {busy && <div className="absolute inset-x-0 top-0 h-1 overflow-hidden bg-white/10"><div className="h-full w-1/3 animate-[barre_1.2s_ease-in-out_infinite] bg-[#1765E8]" /></div>}
           {attenteClips && export_ == null && <div className="absolute left-3 top-3 rounded-full bg-black/70 px-3 py-1.5 text-[12px] font-semibold text-white">Les images s'animent… une à deux minutes</div>}
           {export_ != null && <div className="absolute inset-x-0 bottom-0 bg-black/75 px-4 py-3 text-[12.5px]"><p className="font-semibold">Enregistrement… {Math.round(export_ * 100)} %</p><p className="text-white/55">Garde cet onglet ouvert ({Math.round(duree)} secondes).</p></div>}
         </div>
@@ -314,7 +314,7 @@ export default function Motion() {
             {[...Object.entries(AMBIANCES), ["aucune", "Sans musique"]].map(([k, l]) => <option key={k} value={k} className="text-ink">{k === "aucune" ? l : `Musique : ${l}`}</option>)}
           </select>
           {musique !== "aucune" && <button onClick={ecouter} disabled={export_ != null} className="rounded-xl px-2 py-2 text-[#D9F96B] hover:underline">{ecoute ? "■ Arrêter" : "▶ Écouter"}</button>}
-          <button onClick={telecharger} disabled={export_ != null} className="rounded-xl bg-[#E8571C] px-5 py-2 font-bold hover:brightness-110 disabled:opacity-60">{export_ != null ? "Enregistrement…" : "Télécharger"}</button>
+          <button onClick={telecharger} disabled={export_ != null} className="rounded-xl bg-[#1765E8] px-5 py-2 font-bold hover:brightness-110 disabled:opacity-60">{export_ != null ? "Enregistrement…" : "Télécharger"}</button>
         </div>}
         {videos?.length > 1 && <div className="flex max-w-full flex-wrap justify-center gap-1.5">{videos.slice(0, 8).map((v, i) => <button key={v.id} onClick={() => setSel(v)} className={cx("rounded-lg px-2.5 py-1 text-[12px] font-semibold", sel?.id === v.id ? "bg-white text-ink" : "bg-white/10 text-white/70 hover:bg-white/20")}>{v.script?.nom ?? "Vidéo"} · v{videos.length - i}</button>)}</div>}
         <p className="text-[11.5px] text-white/35">Musique composée par Bingoo! : libre de droits, publiable partout.</p>

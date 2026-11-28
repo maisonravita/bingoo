@@ -68,7 +68,7 @@ export function pageApercu(id, nom, ap) {
 function specSite(nom, ap, compo) {
   const page = compo ? pageApercu(compo, nom, ap) : null;
   return {
-    type: "site", nom, slogan: ap.accroche || "", pitch: ap.pitch || "", design: ap.design ?? undefined, couleur: ap.design?.couleurs?.primary ?? "#E8571C",
+    type: "site", nom, slogan: ap.accroche || "", pitch: ap.pitch || "", design: ap.design ?? undefined, couleur: ap.design?.couleurs?.primary ?? "#1765E8",
     site: { ...(page ? { page } : {}), gabarit: "editorial", metier: ap.metier || "", cta: ap.cta || "Me contacter", modele: ap.modele || "vitrine", demande: /devis/i.test(ap.cta ?? "") ? "devis" : /r[ée]serv/i.test(ap.cta ?? "") ? "reservation" : /rendez|rdv/i.test(ap.cta ?? "") ? "rdv" : "message", points_forts: ap.points_forts ?? [], etapes: ap.etapes ?? [] },
     demo: { services: (ap.services ?? []).map((x) => { const n = prixNombre(x.prix); return { titre: x.titre, description: x.description || "", prix: n, prix_texte: /partir/i.test(x.prix ?? "") }; }), horaires: [], infos: [{}] },
     ecrans: [],
@@ -135,7 +135,7 @@ function ModeleReel({ ap, choisir }) {
       </div>
       {ms.length > 1 && <div className="mt-3 grid grid-cols-3 gap-2">
         {ms.map((x) => (
-          <button key={x.id} type="button" onClick={() => choisir(x.id)} className={cx("overflow-hidden rounded-xl border-2 bg-white text-left transition", x.id === m?.id ? "border-[#E8571C]" : "border-line hover:border-ink/30")}>
+          <button key={x.id} type="button" onClick={() => choisir(x.id)} className={cx("overflow-hidden rounded-xl border-2 bg-white text-left transition", x.id === m?.id ? "border-[#1765E8]" : "border-line hover:border-ink/30")}>
             <div className="h-16 bg-[#F6F5F2] bg-cover bg-center" style={x.photo ? { backgroundImage: `url(${x.photo})` } : undefined} />
             <p className="px-2 pt-1.5 text-[12.5px] font-bold leading-tight">{x.nom}</p>
             <p className="px-2 pb-1.5 text-[11px] text-ink-faint leading-tight">{x.pour}</p>
@@ -327,25 +327,25 @@ export default function Idee() {
                   </div>
                 </div>}
                 {ap.plus_tard?.length > 0 && <><p className="mt-5 text-[13px] font-bold">Ensuite, dans l'atelier</p><p className="mt-1 text-[13.5px] text-ink-soft">{ap.plus_tard.join(" · ")}</p></>}
-                {!site && !outil && idee.type !== "app" && ap.plutot_outil && <div className="mt-5 rounded-xl border border-[#E8571C]/30 bg-[#FFF7F0] p-3.5">
+                {!site && !outil && idee.type !== "app" && ap.plutot_outil && <div className="mt-5 rounded-xl border border-[#1765E8]/30 bg-[#FFF7F0] p-3.5">
                   <p className="text-[14px] font-bold text-ink">Ton idée ressemble plutôt à un outil ou à un jeu</p>
                   <p className="mt-1 text-[13.5px] text-ink-soft">Un logiciel arrive avec des comptes, une page de vente et des formules d'abonnement. Pour une page qu'on ouvre et qu'on utilise tout de suite, sans compte, choisis l'outil : c'est plus simple et plus rapide.</p>
-                  <button type="button" onClick={() => changerType(idee, "outil")} className="mt-2.5 rounded-full bg-[#E8571C] px-4 py-2 text-[13px] font-semibold text-white">Construire un outil ou un jeu à la place</button>
+                  <button type="button" onClick={() => changerType(idee, "outil")} className="mt-2.5 rounded-full bg-[#1765E8] px-4 py-2 text-[13px] font-semibold text-white">Construire un outil ou un jeu à la place</button>
                 </div>}
-                {outil && ap.plutot_logiciel && <div className="mt-5 rounded-xl border border-[#E8571C]/30 bg-[#FFF7F0] p-3.5">
+                {outil && ap.plutot_logiciel && <div className="mt-5 rounded-xl border border-[#1765E8]/30 bg-[#FFF7F0] p-3.5">
                   <p className="text-[14px] font-bold text-ink">Ton idée demande plutôt un logiciel</p>
                   <p className="mt-1 text-[13.5px] text-ink-soft">Elle a besoin de comptes ou de données gardées en ligne : une page seule ne le fera pas. Un logiciel le fera vraiment.</p>
-                  <button type="button" onClick={() => changerType(idee, "saas")} className="mt-2.5 rounded-full bg-[#E8571C] px-4 py-2 text-[13px] font-semibold text-white">Construire un logiciel à la place</button>
+                  <button type="button" onClick={() => changerType(idee, "saas")} className="mt-2.5 rounded-full bg-[#1765E8] px-4 py-2 text-[13px] font-semibold text-white">Construire un logiciel à la place</button>
                 </div>}
                 {outil && <div className="mt-5 rounded-xl border border-line bg-paper p-3.5">
                   <p className="text-[13px] font-bold">Ouvert directement</p>
                   <p className="mt-1 text-[13.5px] text-ink-soft">Pas de compte, pas de page de vente, pas d'abonnement : on ouvre le lien et on s'en sert. Les scores et les réglages restent sur l'appareil du visiteur.</p>
                   {ap.ambiance?.esprit && <p className="mt-3 flex flex-wrap items-center gap-2 text-[13.5px]"><span className="h-5 w-5 rounded-full border border-black/10" style={{ background: ap.ambiance.fond }} /><span className="h-5 w-5 rounded-full border border-black/10" style={{ background: ap.ambiance.accent }} /><span><b>Son allure :</b> <span className="text-ink-soft">{ap.ambiance.esprit}</span></span></p>}
                 </div>}
-                {site && ap.plutot_logiciel && <div className="mt-5 rounded-xl border border-[#E8571C]/30 bg-[#FFF7F0] p-3.5">
+                {site && ap.plutot_logiciel && <div className="mt-5 rounded-xl border border-[#1765E8]/30 bg-[#FFF7F0] p-3.5">
                   <p className="text-[14px] font-bold text-ink">Ton idée ressemble plutôt à un logiciel</p>
                   <p className="mt-1 text-[13.5px] text-ink-soft">Des personnes doivent s'y connecter et agir (publier, s'inscrire, réserver avec un compte) : un site vitrine pourra seulement le présenter. Un logiciel le fera vraiment.</p>
-                  <button type="button" onClick={() => { ecrire("bingoo-idee", { texte: idee.texte, titre: idee.titre, nom: idee.nom, source: idee.source, type: "saas", at: Date.now() }); window.location.reload(); }} className="mt-2.5 rounded-full bg-[#E8571C] px-4 py-2 text-[13px] font-semibold text-white">Construire un logiciel à la place</button>
+                  <button type="button" onClick={() => { ecrire("bingoo-idee", { texte: idee.texte, titre: idee.titre, nom: idee.nom, source: idee.source, type: "saas", at: Date.now() }); window.location.reload(); }} className="mt-2.5 rounded-full bg-[#1765E8] px-4 py-2 text-[13px] font-semibold text-white">Construire un logiciel à la place</button>
                 </div>}
                 {ap.limites?.length > 0 && <div className="mt-5 rounded-xl bg-[#FFF7F0] p-3"><p className="text-[13px] font-bold text-[var(--p)]">Fait autrement</p><ul className="mt-1 space-y-1">{ap.limites.map((l) => <li key={l.demande} className="text-[13.5px]"><span className="line-through decoration-[#C2410C]/50">{l.demande}</span> → {l.alternative}</li>)}</ul></div>}
               </div>

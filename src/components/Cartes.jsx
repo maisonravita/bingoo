@@ -25,7 +25,7 @@ function Anneau({ valeur, max, libelle, texte }) {
   return (
     <div className="flex items-center gap-2.5">
       <div className="relative h-14 w-14 shrink-0">
-        <svg viewBox="0 0 36 36" className="h-14 w-14 -rotate-90"><circle cx="18" cy="18" r="15.5" fill="none" stroke="#EDEDED" strokeWidth="3.5" /><circle cx="18" cy="18" r="15.5" fill="none" stroke="#E8571C" strokeWidth="3.5" strokeLinecap="round" strokeDasharray={`${p * 97.4} 97.4`} /></svg>
+        <svg viewBox="0 0 36 36" className="h-14 w-14 -rotate-90"><circle cx="18" cy="18" r="15.5" fill="none" stroke="#EDEDED" strokeWidth="3.5" /><circle cx="18" cy="18" r="15.5" fill="none" stroke="#1765E8" strokeWidth="3.5" strokeLinecap="round" strokeDasharray={`${p * 97.4} 97.4`} /></svg>
         <div className="absolute inset-0 grid place-items-center text-center leading-none"><span className="text-[17px] font-black tnum">{texte}</span></div>
       </div>
       <p className="text-[11px] font-bold tracking-wider text-ink-faint uppercase">{libelle}</p>
@@ -81,7 +81,7 @@ export function CarteSaas({ s: brut, ouvrir, debloquer }) {
   return (
     <Carte
       entete={<><CompanyLogo name={s.nom} url={`https://${s.domaine}`} className="w-10 h-10 shrink-0" pad="p-1.5" /><div className="min-w-0"><p className="font-bold text-[16px] leading-tight truncate">{s.nom}</p><p className="text-[12px] text-ink-faint truncate">{s.domaine}</p></div></>}
-      badge={s.vitrine ? <button onClick={(e) => { e.stopPropagation(); debloquer?.(); }} className="rounded-full bg-gradient-to-r from-[#E8571C] to-[#F59E0B] px-3 py-1.5 text-[12.5px] font-bold text-white">🔒 Voir le revenu</button>
+      badge={s.vitrine ? <button onClick={(e) => { e.stopPropagation(); debloquer?.(); }} className="rounded-full bg-gradient-to-r from-[#1765E8] to-[#4FA3FF] px-3 py-1.5 text-[12.5px] font-bold text-white">🔒 Voir le revenu</button>
         : mrr > 0 ? <span className="rounded-xl bg-paper px-2.5 py-1.5 text-[14px] font-black tnum">{$(mrr)} <span className="text-[11.5px] font-medium text-ink-faint">/mois</span></span> : null}
       sousTitre={(s.pays || mrr > 0) && <p className="mt-2 text-[12.5px] text-ink-soft">{drapeau(s.pays)} {mrr > 0 ? <span className={verifie ? "font-semibold text-[#166534]" : "text-ink-soft"}>{verifie ? "Revenu vérifié" : "Revenu public"}</span> : null}</p>}
       description={s.description}

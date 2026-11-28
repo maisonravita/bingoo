@@ -32,7 +32,7 @@ function useMonSaas() {
     const a = data?.[0];
     if (!a) { setM(null); return null; }
     const projet = a.saas_projets ? { id: a.saas_projets.id, ...a.saas_projets.data } : null;
-    const r = { app: a, projet, domaine: projet?.inspire?.domaine ?? null, nom: a.spec?.nom ?? projet?.nom ?? "Mon projet", couleur: a.spec?.couleur ?? "#E8571C" };
+    const r = { app: a, projet, domaine: projet?.inspire?.domaine ?? null, nom: a.spec?.nom ?? projet?.nom ?? "Mon projet", couleur: a.spec?.couleur ?? "#1765E8" };
     setM(r); return r;
   };
   useEffect(() => { charger(); }, [ws.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -107,7 +107,7 @@ const POLICE_SAAS = { editorial: "Fraunces, serif", elegant: "'Playfair Display'
 const DISPOS_SAAS = [["barre", "Menu à gauche", "Outil de travail sur ordinateur"], ["haut", "Menu en haut", "Appli simple, peu d'écrans"], ["onglets", "Onglets en bas", "Appli surtout sur téléphone"]];
 const FORMES_SAAS = [["carre", "Carré"], ["arrondi", "Arrondi"], ["pilule", "Pilule"]];
 const FONDS_SAAS = [["blanc", "Blanc", "#FFFFFF"], ["creme", "Crème", "#FAF7F2"], ["gris", "Gris", "#EEF1F5"], ["sombre", "Sombre", "#0E1116"]];
-const NUANCES = ["#E8571C", "#DC2626", "#DB2777", "#7C3AED", "#4F46E5", "#2563EB", "#0891B2", "#0F766E", "#16A34A", "#CA8A04", "#1F2937"];
+const NUANCES = ["#1765E8", "#DC2626", "#DB2777", "#7C3AED", "#4F46E5", "#2563EB", "#0891B2", "#0F766E", "#16A34A", "#CA8A04", "#1F2937"];
 // Logo redimensionné dans le navigateur (512 px au plus, PNG) avant l'envoi
 const reduireLogo = (fichier) => new Promise((ok, ko) => {
   const img = new Image(); const url = URL.createObjectURL(fichier);
@@ -336,7 +336,7 @@ function PasEncore() {
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) lancer(e); }} className="w-full resize-none bg-transparent px-1 text-[16px] outline-none placeholder:text-[#9B9B9B]" />
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {TYPES_IDEE.map(([k, l]) => <button key={k} type="button" aria-pressed={type === k} onClick={() => setChoix(k)} className={cx("rounded-full border px-3 py-1.5 text-[13.5px] font-semibold", type === k ? "border-[#1A1A1A] bg-[#1A1A1A] text-white" : "border-[#E3E3E3] bg-white text-[#303030] hover:bg-[#FAFAFA]")}>{l}</button>)}
-            <button type="submit" disabled={texte.trim().length < 4} className="ml-auto rounded-full bg-[#E8571C] px-4 py-2 text-[14px] font-semibold text-white hover:brightness-110 disabled:opacity-50">Voir l'aperçu →</button>
+            <button type="submit" disabled={texte.trim().length < 4} className="ml-auto rounded-full bg-[#1765E8] px-4 py-2 text-[14px] font-semibold text-white hover:brightness-110 disabled:opacity-50">Voir l'aperçu →</button>
           </div>
           {!texte && <div className="mt-3 flex flex-wrap gap-1.5 border-t border-black/[.06] pt-3">{(EXEMPLES_IDEE[type] ?? []).map((x) => <button key={x} type="button" onClick={() => setTexte(x)} className="rounded-full bg-[#F4F4F4] px-3 py-1.5 text-[13px] text-[#303030] hover:bg-[#ECECEC]">{x}</button>)}</div>}
         </form>
@@ -1052,7 +1052,7 @@ function Visites({ ch }) {
         <p className="text-[12.5px] text-[#616161] tnum">{j ? `${new Date(j.jour).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} · ${j.vues} visite${j.vues > 1 ? "s" : ""}` : `${total} sur 30 jours`}</p>
       </div>
       <div className="mt-4 flex h-28 items-end gap-[3px]" onMouseLeave={() => setSurvol(null)}>
-        {ch.jours.map((x, i) => <div key={x.jour} onMouseEnter={() => setSurvol(i)} className="flex h-full flex-1 items-end"><div className={cx("w-full rounded-t-[3px] transition-colors", survol === i ? "bg-[#E8571C]" : x.vues ? "bg-[#303030]" : "bg-[#EBEBEB]")} style={{ height: `${x.vues ? Math.max(6, (x.vues / max) * 100) : 4}%` }} /></div>)}
+        {ch.jours.map((x, i) => <div key={x.jour} onMouseEnter={() => setSurvol(i)} className="flex h-full flex-1 items-end"><div className={cx("w-full rounded-t-[3px] transition-colors", survol === i ? "bg-[#1765E8]" : x.vues ? "bg-[#303030]" : "bg-[#EBEBEB]")} style={{ height: `${x.vues ? Math.max(6, (x.vues / max) * 100) : 4}%` }} /></div>)}
       </div>
       <div className="mt-1.5 flex justify-between text-[11.5px] text-[#8A8A8A]"><span>il y a 30 jours</span><span>aujourd'hui</span></div>
       {total > 0 ? <ul className="mt-4 space-y-1.5 border-t border-[#EBEBEB] pt-3">

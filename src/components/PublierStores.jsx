@@ -38,13 +38,13 @@ function Plateforme({ plat, etat, identifiant, agir, t }) {
       </div>
       <p className={cx("mt-1 text-[12.5px]", t.doux)}>Identifiant : <b className="font-mono text-[12.5px]" style={{ color: "inherit" }}>{identifiant}</b></p>
       {derniere?.message && <p className={cx("mt-2 text-[13px]", t.doux)}>{derniere.message}</p>}
-      {derniere?.lien && <a href={derniere.lien} className="mt-1 inline-block text-[13px] font-semibold text-[#E8571C] underline underline-offset-2">Télécharger le fichier compilé</a>}
+      {derniere?.lien && <a href={derniere.lien} className="mt-1 inline-block text-[13px] font-semibold text-[#1765E8] underline underline-offset-2">Télécharger le fichier compilé</a>}
       {cle ? (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <span className={cx("text-[13px]", t.doux)}>Clé enregistrée : {cle.apercu}</span>
           <button onClick={() => setOuvert((o) => !o)} className={cx("text-[13px] font-semibold underline underline-offset-2", t.fort)}>Remplacer</button>
           <button onClick={() => go("retirer")} disabled={!!busy} className="text-[13px] font-semibold text-bad underline underline-offset-2">Retirer</button>
-          <button onClick={() => go("publier")} disabled={!!busy || enCours} className="ml-auto rounded-xl bg-[#E8571C] px-4 py-2 text-[14px] font-bold text-white hover:brightness-110 disabled:opacity-60">{busy === "publier" ? "Un instant…" : enCours ? "Publication en cours" : derniere?.statut === "envoyee" ? "Envoyer une mise à jour" : "Publier"}</button>
+          <button onClick={() => go("publier")} disabled={!!busy || enCours} className="ml-auto rounded-xl bg-[#1765E8] px-4 py-2 text-[14px] font-bold text-white hover:brightness-110 disabled:opacity-60">{busy === "publier" ? "Un instant…" : enCours ? "Publication en cours" : derniere?.statut === "envoyee" ? "Envoyer une mise à jour" : "Publier"}</button>
         </div>
       ) : !ouvert && <button onClick={() => setOuvert(true)} className="mt-3 rounded-xl border border-black/15 bg-white px-4 py-2 text-[14px] font-bold hover:bg-black/[.03]" style={{ color: "#1E2030" }}>Brancher mon compte</button>}
       {ouvert && (

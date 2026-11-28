@@ -46,7 +46,7 @@ export default function AppTelephone({ app, wsId, sombre = false }) {
         ) : (
           <div className="mt-3">
             <p className={cx("text-[13px]", t.doux)}>Bingoo! prépare la coque native de {nom} (écran de démarrage, plein écran, mode hors ligne) et te donne un code à scanner. C'est la même coque que celle qui ira sur les stores.</p>
-            <button disabled={busy} onClick={ouvrir} className="mt-3 rounded-xl bg-[#E8571C] px-4 py-2.5 text-[14px] font-bold text-white hover:brightness-110 disabled:opacity-60">{busy ? "Préparation de la coque…" : "Préparer l'aperçu Expo Go"}</button>
+            <button disabled={busy} onClick={ouvrir} className="mt-3 rounded-xl bg-[#1765E8] px-4 py-2.5 text-[14px] font-bold text-white hover:brightness-110 disabled:opacity-60">{busy ? "Préparation de la coque…" : "Préparer l'aperçu Expo Go"}</button>
             {err && <p className="mt-2 text-[13px] text-bad">{err}</p>}
           </div>
         )}

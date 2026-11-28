@@ -2089,7 +2089,7 @@ function OngletBlog({ app, appel, onChange }) {
       <Explication>Des articles qui répondent aux questions que tes clients tapent dans Google, et qui les amènent vers toi. Donne un sujet, Bingoo! écrit l'article (sans rien inventer sur toi) ; tu le relis et le corriges. Il est en ligne tout de suite.</Explication>
       <div className="flex flex-wrap gap-2">
         <input value={sujet} onChange={(e) => setSujet(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") ecrire(); }} placeholder="Sujet : « comment choisir un bouquet de mariage », « que faire quand la chaudière ne démarre plus »…" aria-label="Sujet de l'article" className="min-w-[260px] flex-1 rounded-xl border border-black/10 bg-white px-3 py-2.5 text-[14px] text-[#1A1A1A] outline-none" />
-        <button onClick={ecrire} disabled={busy === "ecrire" || sujet.trim().length < 4} className="rounded-xl bg-[#E8571C] px-4 py-2.5 text-[14px] font-semibold text-white disabled:opacity-40">{busy === "ecrire" ? "Écriture… (30 s environ)" : "Écrire l'article"}</button>
+        <button onClick={ecrire} disabled={busy === "ecrire" || sujet.trim().length < 4} className="rounded-xl bg-[#1765E8] px-4 py-2.5 text-[14px] font-semibold text-white disabled:opacity-40">{busy === "ecrire" ? "Écriture… (30 s environ)" : "Écrire l'article"}</button>
       </div>
       {arts.length > 0 && <a href={blog} target="_blank" rel="noreferrer" className="inline-block text-[13.5px] font-semibold underline">Voir le blog en ligne ↗</a>}
       <div className="space-y-2">
@@ -2155,7 +2155,7 @@ function OngletPhotos({ app, appel, onChange }) {
             </div>
           </div>)}
         </div>}
-        <label className={`mt-3 inline-flex cursor-pointer items-center rounded-full bg-[#E8571C] px-4 py-2 text-[14px] font-semibold text-white ${busy || photos.length >= 6 ? "pointer-events-none opacity-50" : ""}`}>
+        <label className={`mt-3 inline-flex cursor-pointer items-center rounded-full bg-[#1765E8] px-4 py-2 text-[14px] font-semibold text-white ${busy || photos.length >= 6 ? "pointer-events-none opacity-50" : ""}`}>
           {busy ? "Un instant…" : photos.length ? "Ajouter des photos" : "Déposer mes photos"}
           <input type="file" accept="image/png,image/jpeg,image/webp" multiple className="hidden" disabled={busy} onChange={(e) => { ajouter(e.target.files); e.target.value = ""; }} />
         </label>
@@ -2200,7 +2200,7 @@ function OngletAutomatisations({ app, appel, onChange }) {
             </div>
           </li>)}
         </ul>
-        {!ouvert && liste.length < 12 && <button type="button" onClick={() => setOuvert(true)} className="mt-3 rounded-full bg-[#E8571C] px-4 py-2 text-[14px] font-semibold text-white">Ajouter une automatisation</button>}
+        {!ouvert && liste.length < 12 && <button type="button" onClick={() => setOuvert(true)} className="mt-3 rounded-full bg-[#1765E8] px-4 py-2 text-[14px] font-semibold text-white">Ajouter une automatisation</button>}
         {ouvert && <div className="mt-4 grid gap-3 border-t border-black/10 pt-4 sm:grid-cols-2">
           <label className={`${et} sm:col-span-2`}>Nom<input value={f.nom} maxLength={80} onChange={(e) => setF({ ...f, nom: e.target.value })} placeholder="Facture quand la commande est payée" className={sel} /></label>
           <label className={et}>Quand une fiche est<select value={f.evenement} onChange={(e) => setF({ ...f, evenement: e.target.value })} className={sel}><option value="fiche_creee">créée</option><option value="fiche_modifiee">modifiée</option></select></label>
@@ -2214,7 +2214,7 @@ function OngletAutomatisations({ app, appel, onChange }) {
           {f.type === "modifier" && <><label className={et}>Le champ<select value={f.aChamp} onChange={(e) => setF({ ...f, aChamp: e.target.value })} className={sel}>{champs(f.collection).map((c) => <option key={c.nom} value={c.nom}>{nomChamp(f.collection, c.nom)}</option>)}</select></label><label className={et}>Nouvelle valeur<input value={f.aValeur} maxLength={300} onChange={(e) => setF({ ...f, aValeur: e.target.value })} className={sel} /></label></>}
           {f.type === "creer" && <label className={`${et} sm:col-span-2`}>Dans la liste<select value={f.aCol} onChange={(e) => setF({ ...f, aCol: e.target.value })} className={sel}>{cols.filter((c) => c.nom !== f.collection).map((c) => <option key={c.nom} value={c.nom}>{lib(c)}</option>)}</select><span className="mt-1 block font-normal text-[#6B6B6B]">Les champs qui portent le même nom dans les deux listes sont recopiés.</span></label>}
           {f.type === "email" && <><label className={`${et} sm:col-span-2`}>Objet<input value={f.sujet} maxLength={120} onChange={(e) => setF({ ...f, sujet: e.target.value })} placeholder="Nouvelle commande de {{client}}" className={sel} /></label><label className={`${et} sm:col-span-2`}>Message<textarea rows={3} value={f.texte} maxLength={1200} onChange={(e) => setF({ ...f, texte: e.target.value })} className={sel} /></label></>}
-          <div className="flex gap-3 sm:col-span-2"><button type="button" disabled={busy || (f.type === "email" && !f.sujet.trim())} onClick={ajouter} className="rounded-full bg-[#E8571C] px-4 py-2 text-[14px] font-semibold text-white disabled:opacity-50">{busy ? "Un instant…" : "Enregistrer"}</button><button type="button" onClick={() => setOuvert(false)} className="text-[13px] font-semibold text-[#6B6B6B] underline">Annuler</button></div>
+          <div className="flex gap-3 sm:col-span-2"><button type="button" disabled={busy || (f.type === "email" && !f.sujet.trim())} onClick={ajouter} className="rounded-full bg-[#1765E8] px-4 py-2 text-[14px] font-semibold text-white disabled:opacity-50">{busy ? "Un instant…" : "Enregistrer"}</button><button type="button" onClick={() => setOuvert(false)} className="text-[13px] font-semibold text-[#6B6B6B] underline">Annuler</button></div>
         </div>}
       </div>
     </div>
@@ -2255,7 +2255,7 @@ function OngletSeo({ app, appel, onChange }) {
         <label className="mt-3 block text-[13px] font-semibold text-[#1A1A1A]" htmlFor="seo-desc">Description sous le titre <span className="font-normal text-[#6B6B6B]">· {description.length}/158</span></label>
         <textarea id="seo-desc" value={description} maxLength={158} rows={3} onChange={(e) => setDescription(e.target.value)} className="mt-1 w-full rounded-lg border border-black/15 px-3 py-2 text-[15px]" />
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <button type="button" onClick={garder} disabled={busy || titre.trim().length < 5} className="rounded-full bg-[#E8571C] px-4 py-2 text-[14px] font-semibold text-white disabled:opacity-50">{busy ? "Un instant…" : "Enregistrer"}</button>
+          <button type="button" onClick={garder} disabled={busy || titre.trim().length < 5} className="rounded-full bg-[#1765E8] px-4 py-2 text-[14px] font-semibold text-white disabled:opacity-50">{busy ? "Un instant…" : "Enregistrer"}</button>
           <button type="button" onClick={() => { setTitre(auto.titre); setDescription(auto.description); }} className="text-[13px] font-semibold text-[#6B6B6B] underline">Remettre ceux proposés par Bingoo!</button>
         </div>
       </div>
@@ -2282,7 +2282,7 @@ function OngletPages({ app, appel, onChange }) {
       <div className="space-y-2">
         <input value={titre} onChange={(e) => setTitre(e.target.value)} maxLength={40} placeholder="Titre de la page (ex. À propos)" aria-label="Titre de la page" className="w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-[14px] text-[#1A1A1A] outline-none" />
         <textarea value={consigne} onChange={(e) => setConsigne(e.target.value)} rows={4} maxLength={1000} placeholder="Ce que la page doit contenir. Donne les vrais faits : ton parcours, tes prix, tes diplômes… Bingoo! n'invente rien." aria-label="Contenu voulu" className="w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-[14px] text-[#1A1A1A] outline-none" />
-        <button onClick={ajouter} disabled={busy || titre.trim().length < 2 || consigne.trim().length < 10} className="rounded-xl bg-[#E8571C] px-4 py-2.5 text-[14px] font-semibold text-white disabled:opacity-40">{busy ? "Écriture de la page… (1 minute environ)" : "Écrire la page"}</button>
+        <button onClick={ajouter} disabled={busy || titre.trim().length < 2 || consigne.trim().length < 10} className="rounded-xl bg-[#1765E8] px-4 py-2.5 text-[14px] font-semibold text-white disabled:opacity-40">{busy ? "Écriture de la page… (1 minute environ)" : "Écrire la page"}</button>
       </div>
       <div className="space-y-2">
         <div className="flex items-center justify-between rounded-xl border border-black/10 bg-white px-3 py-2.5 text-[#1A1A1A]"><p className="text-[14.5px] font-semibold">Accueil</p><span className="text-[12.5px] opacity-60">page principale</span></div>
@@ -2560,7 +2560,7 @@ function OngletConnecteurs({ app, appel, agir, busy }) {
         ))}
       </div>
       <div className="mt-4 flex items-center gap-3">
-        <button disabled={!!busy} onClick={() => agir("connecteurs", () => appel("connecteurs", { connecteurs: v }), "Connecteurs enregistrés : ils sont actifs sur ta page en ligne")} className="rounded-xl bg-[#E8571C] px-4 py-2 text-[13.5px] font-semibold !text-white hover:brightness-110 disabled:opacity-50">Enregistrer</button>
+        <button disabled={!!busy} onClick={() => agir("connecteurs", () => appel("connecteurs", { connecteurs: v }), "Connecteurs enregistrés : ils sont actifs sur ta page en ligne")} className="rounded-xl bg-[#1765E8] px-4 py-2 text-[13.5px] font-semibold !text-white hover:brightness-110 disabled:opacity-50">Enregistrer</button>
         <span className="text-[12.5px] text-white/45">{actifs ? `${actifs} branché${actifs > 1 ? "s" : ""}` : "Aucun branché pour l'instant"}</span>
       </div>
       <ConnexionsSortantes app={app} appel={appel} />
@@ -2597,7 +2597,7 @@ function ConnexionsSortantes({ app, appel }) {
         <label className="text-[13px] font-semibold" htmlFor="cx-url">Adresse à prévenir</label>
         <input id="cx-url" type="url" name="cx-url" autoComplete="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://hooks.zapier.com/hooks/catch/…" className={cx(champSombre, "mt-1.5")} />
         <div className="mt-2.5 space-y-1.5">{EVENEMENTS_CX.filter(([k]) => site ? k === "demande" : k !== "demande").map(([k, l]) => <label key={k} className="flex items-center gap-2 text-[13.5px]"><input type="checkbox" checked={ev.includes(k)} onChange={(e) => setEv((x) => e.target.checked ? [...x, k] : x.filter((y) => y !== k))} />{l}</label>)}</div>
-        <button disabled={!!busy || !url.trim() || !ev.length} onClick={() => faire("a", async () => { const r = await appel("connexion-ajouter", { url: url.trim(), evenements: ev }); setListe(r.liste); setUrl(""); toast("Connexion ajoutée : envoie un essai pour vérifier"); })} className="mt-3 rounded-xl bg-[#E8571C] px-4 py-2 text-[13.5px] font-semibold !text-white hover:brightness-110 disabled:opacity-50">{busy === "a" ? "Un instant…" : "Ajouter la connexion"}</button>
+        <button disabled={!!busy || !url.trim() || !ev.length} onClick={() => faire("a", async () => { const r = await appel("connexion-ajouter", { url: url.trim(), evenements: ev }); setListe(r.liste); setUrl(""); toast("Connexion ajoutée : envoie un essai pour vérifier"); })} className="mt-3 rounded-xl bg-[#1765E8] px-4 py-2 text-[13.5px] font-semibold !text-white hover:brightness-110 disabled:opacity-50">{busy === "a" ? "Un instant…" : "Ajouter la connexion"}</button>
       </div>
       <OutilNatif app={app} site={site} ev={ev} setEv={setEv} faire={faire} busy={busy} setListe={setListe} appel={appel} />
       {journal.length > 0 && <div className="mt-4"><p className="text-[12.5px] font-semibold text-white/60">Derniers envois</p><ul className="mt-1.5 space-y-1 text-[12.5px] text-white/55">{journal.slice(0, 6).map((j, i) => <li key={i}>{new Date(j.at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · {j.evenement === "essai" ? "essai" : EVENEMENTS_CX.find(([k]) => k === j.evenement)?.[1] ?? j.evenement} · {j.code >= 200 && j.code < 300 ? "reçu" : j.code ? `réponse ${j.code}` : "injoignable"}</li>)}</ul></div>}
@@ -2617,14 +2617,14 @@ function OutilNatif({ app, site, faire, busy, setListe, appel }) {
     <div className="mt-4 rounded-xl border border-white/10 bg-white/[.04] p-3.5">
       <p className="text-[13.5px] font-semibold">Ajouter une ligne dans Notion ou Airtable</p>
       <p className="mt-0.5 text-[12.5px] text-white/55">Sans Zapier : chaque {site ? "demande" : "fiche"} devient une ligne de ta base. Les colonnes qui portent le même nom que tes champs ({site ? "nom, email, telephone, service, date_souhaitee, message…" : "les noms de tes champs"}) sont remplies.</p>
-      <div className="mt-2.5 flex gap-2">{["notion", "airtable"].map((t) => <button key={t} onClick={() => setType(type === t ? "" : t)} className={cx("rounded-lg border px-3 py-1.5 text-[13px] font-semibold", type === t ? "border-[#E8571C] bg-[#E8571C]/15" : "border-white/15 hover:border-white/30")}>{AIDE[t][0]}</button>)}</div>
+      <div className="mt-2.5 flex gap-2">{["notion", "airtable"].map((t) => <button key={t} onClick={() => setType(type === t ? "" : t)} className={cx("rounded-lg border px-3 py-1.5 text-[13px] font-semibold", type === t ? "border-[#1765E8] bg-[#1765E8]/15" : "border-white/15 hover:border-white/30")}>{AIDE[t][0]}</button>)}</div>
       {type && <div className="mt-3 space-y-2">
         <p className="text-[12px] text-white/50">{AIDE[type][1]}</p>
         <input type="password" name="cle-outil" autoComplete="new-password" data-1p-ignore="true" data-lpignore="true" value={cle} onChange={(e) => setCle(e.target.value)} placeholder={AIDE[type][2]} aria-label={`Clé ${AIDE[type][0]}`} className={champSombre} />
         <input type="url" name="lien-outil" autoComplete="url" value={lien} onChange={(e) => setLien(e.target.value)} placeholder={AIDE[type][3]} aria-label={`Lien de la base ${AIDE[type][0]}`} className={champSombre} />
         {!site && cols.length > 1 && <select value={col} onChange={(e) => setCol(e.target.value)} className={champSombre} aria-label="Collection envoyée"><option value="">Toutes les fiches</option>{cols.map((c) => <option key={c.nom} value={c.nom}>{c.label ?? c.nom}</option>)}</select>}
         {!site && <div className="flex flex-wrap gap-3">{[["fiche_creee", "Fiche créée"], ["fiche_modifiee", "Fiche modifiée"]].map(([k, l]) => <label key={k} className="flex items-center gap-1.5 text-[13px]"><input type="checkbox" checked={evs.includes(k)} onChange={(e) => setEvs(e.target.checked ? [...evs, k] : evs.filter((x) => x !== k))} />{l}</label>)}</div>}
-        <button disabled={!!busy || cle.trim().length < 10 || lien.trim().length < 10 || !evs.length} onClick={() => faire("o", async () => { const r = await appel("connexion-ajouter", { type, cle: cle.trim(), lien: lien.trim(), collection: col || undefined, evenements: evs }); setListe(r.liste); setCle(""); setLien(""); setType(""); toast(`${AIDE[type][0]} branché : clique sur « Envoyer un essai » pour voir la ligne arriver`); })} className="rounded-xl bg-[#E8571C] px-4 py-2 text-[13.5px] font-semibold !text-white disabled:opacity-50">{busy === "o" ? "Vérification…" : `Brancher ${AIDE[type][0]}`}</button>
+        <button disabled={!!busy || cle.trim().length < 10 || lien.trim().length < 10 || !evs.length} onClick={() => faire("o", async () => { const r = await appel("connexion-ajouter", { type, cle: cle.trim(), lien: lien.trim(), collection: col || undefined, evenements: evs }); setListe(r.liste); setCle(""); setLien(""); setType(""); toast(`${AIDE[type][0]} branché : clique sur « Envoyer un essai » pour voir la ligne arriver`); })} className="rounded-xl bg-[#1765E8] px-4 py-2 text-[13.5px] font-semibold !text-white disabled:opacity-50">{busy === "o" ? "Vérification…" : `Brancher ${AIDE[type][0]}`}</button>
       </div>}
     </div>
   );
@@ -2818,7 +2818,7 @@ function OngletCode({ app, appel, onChange }) {
             <p className="text-[14px] font-semibold">github.com/{gh.depot} <span className="font-normal text-white/50">· branche {gh.branche}</span></p>
             {gh.dernier ? <p className="mt-0.5 text-[12.5px] text-white/55">Dernier envoi le {new Date(gh.dernier.at).toLocaleString("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })} · <a href={gh.dernier.url} target="_blank" rel="noreferrer" className="underline">voir le commit</a></p> : <p className="mt-0.5 text-[12.5px] text-white/55">Rien d'envoyé pour l'instant.</p>}
             <div className="mt-2.5 flex gap-2 text-[13px] font-semibold">
-              <button disabled={!!busy} onClick={envoyer} className="rounded-lg bg-[#E8571C] px-3.5 py-1.5 !text-white hover:brightness-110 disabled:opacity-50">{busy === "e" ? "Envoi…" : "Envoyer la version actuelle"}</button>
+              <button disabled={!!busy} onClick={envoyer} className="rounded-lg bg-[#1765E8] px-3.5 py-1.5 !text-white hover:brightness-110 disabled:opacity-50">{busy === "e" ? "Envoi…" : "Envoyer la version actuelle"}</button>
               <button disabled={!!busy} onClick={() => faire("d", async () => { await appel("github-debrancher"); setGh(null); })} className="rounded-lg px-3 py-1.5 text-white/60 hover:text-white">Débrancher</button>
             </div>
           </div>
@@ -2829,7 +2829,7 @@ function OngletCode({ app, appel, onChange }) {
             <label className="mt-3 block text-[13px] font-semibold" htmlFor="gh-jeton">Jeton d'accès à ce dépôt</label>
             <input id="gh-jeton" name="gh-jeton" type="text" autoComplete="off" spellCheck={false} data-1p-ignore data-lpignore="true" style={{ WebkitTextSecurity: "disc" }} value={jeton} onChange={(e) => setJeton(e.target.value)} placeholder="github_pat_…" className={cx(champSombre, "mt-1.5")} />
             <p className="mt-1.5 text-[12px] text-white/45">Jamais ton mot de passe. Sur GitHub : Settings › Developer settings › Fine-grained tokens › Generate new token, limité à ce seul dépôt, avec le droit « Contents : Read and write ». Bingoo! le range côté serveur et ne l'affiche plus.</p>
-            <button disabled={!!busy || !depot.trim() || !jeton.trim()} onClick={() => faire("b", async () => { const r = await appel("github-brancher", { depot: depot.trim(), jeton: jeton.trim() }); setGh(r.github); setJeton(""); toast("Dépôt branché : tu peux envoyer ton code"); })} className="mt-3 rounded-xl bg-[#E8571C] px-4 py-2 text-[13.5px] font-semibold !text-white hover:brightness-110 disabled:opacity-50">{busy === "b" ? "Vérification…" : "Brancher mon dépôt"}</button>
+            <button disabled={!!busy || !depot.trim() || !jeton.trim()} onClick={() => faire("b", async () => { const r = await appel("github-brancher", { depot: depot.trim(), jeton: jeton.trim() }); setGh(r.github); setJeton(""); toast("Dépôt branché : tu peux envoyer ton code"); })} className="mt-3 rounded-xl bg-[#1765E8] px-4 py-2 text-[13.5px] font-semibold !text-white hover:brightness-110 disabled:opacity-50">{busy === "b" ? "Vérification…" : "Brancher mon dépôt"}</button>
           </div>
         )}
       </div>
