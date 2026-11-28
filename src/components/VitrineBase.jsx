@@ -194,16 +194,14 @@ export function BingooIA({ go }) {
   const q = qs[qi % (qs.length || 1)];
 
   return (
-    <section id="ia" ref={ref} className="reveal relative overflow-hidden scroll-mt-24 bg-[#15171F] px-5 sm:px-10 py-20 sm:py-28 text-white" style={JK}>
-      <span className="fx-aurore h-[340px] w-[340px] bg-[#E0531F] -left-20 -top-24 opacity-40" aria-hidden />
-      <span className="fx-aurore h-[300px] w-[300px] bg-[#9B6BFF] -right-16 bottom-0 opacity-30" style={{ animationDelay: "-5s" }} aria-hidden />
+    <section id="ia" ref={ref} className="reveal relative mx-2 sm:mx-3 overflow-hidden rounded-[22px] scroll-mt-24 bg-[#0B1B33] px-5 sm:px-10 py-20 sm:py-28 text-white" style={{ ...JK, backgroundImage: "radial-gradient(ellipse 55% 60% at 80% 40%, rgba(30,95,208,.55) 0, transparent 70%), radial-gradient(ellipse 40% 50% at 5% 95%, rgba(47,123,234,.35) 0, transparent 70%)" }}>
       <div className="relative z-[1] mx-auto max-w-[1200px]">
         <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-16">
           <div>
             <div className="flex lg:justify-start"><Badge sombre>Bingoo! dans ton IA</Badge></div>
-            <h2 className="mt-6 text-[34px] sm:text-[52px] font-bold leading-[1.04] tracking-[-.035em]">Demande à ton IA.<br /><span className="fx-texte">Elle fouille dans Bingoo!</span></h2>
+            <h2 className="mt-6 text-[34px] sm:text-[52px] font-medium leading-[1.04] tracking-[-.045em]">Demande à ton IA.<br /><span className="text-[#D9F96B]">Elle fouille dans Bingoo!</span></h2>
             <p className="mt-5 max-w-[480px] text-[17px] leading-[1.55] text-white/70">Branche Bingoo! à ton IA : Claude, ChatGPT, Le Chat, Gemini, Perplexity… Pose ta question comme tu la penses : ton IA cherche dans les SaaS suivis et te répond avec leurs vrais chiffres.</p>
-            <button onClick={go} className="fx-brille mt-8 inline-flex items-center gap-2 rounded-full bg-white px-7 py-3.5 text-[16px] font-bold text-[#15171F] hover:bg-white/90 transition">Brancher Bingoo! à mon IA</button>
+            <button onClick={go} className="mt-8 inline-flex items-center gap-2 rounded-full bg-[#D9F96B] px-7 py-3.5 text-[15px] font-semibold text-[#0B1B33] hover:bg-[#E6FB92] transition" style={{ fontFamily: "'Geist Mono', ui-monospace, monospace", textTransform: "uppercase", letterSpacing: ".12em", fontSize: 12 }}>Brancher Bingoo! à mon IA →</button>
             <p className="mt-3 text-[13px] text-white/50">Essai gratuit, sans carte. Les chiffres complets sont inclus dans la formule Essentiel.</p>
           </div>
 
