@@ -442,18 +442,18 @@ export default function Landing() {
   // Un titre de section : numéro, rubrique, grand titre, chapeau. Toujours aligné à gauche, même rythme partout.
   const Tete = ({ n, rub, titre, children }) => (
     <header className="max-w-[860px]">
-      <p className="flex items-center gap-3 text-[13px] font-semibold text-ink-soft"><span className="tnum fx-texte">{n}</span><span className="h-px w-8 bg-line" aria-hidden />{rub}</p>
-      <h2 className="mt-4 text-[34px] sm:text-[52px] font-bold leading-[1.04] tracking-[-.035em] text-ink">{titre}</h2>
-      {children && <p className="mt-5 max-w-[640px] text-[17px] leading-relaxed text-ink-soft">{children}</p>}
+      <p className="ciel-mono inline-flex items-center gap-2 text-[11px] uppercase tracking-[.16em] text-ink"><span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#D9F96B] px-1.5 text-[10px] text-[#0B1B33] tnum">{n}</span>{rub}</p>
+      <h2 className="mt-5 text-[34px] sm:text-[50px] font-medium leading-[1.04] tracking-[-.045em] text-ink">{titre}</h2>
+      {children && <p className="mt-5 max-w-[620px] text-[16.5px] leading-relaxed text-ink-soft">{children}</p>}
     </header>
   );
   const Capture = ({ src, tel, alt, legende }) => (
     <figure className="min-w-0">
-      <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-[0_30px_70px_-40px_rgba(21,23,42,.55)]"><picture>{tel && <source media="(max-width: 640px)" srcSet={tel} />}<img src={src} alt={alt} loading="lazy" className="block w-full" /></picture></div>
-      {legende && <figcaption className="mt-3 text-[13px] text-ink-faint">{legende}</figcaption>}
+      <div className="rounded-[22px] bg-[#F1F2F4] p-2.5 sm:p-3"><div className="overflow-hidden rounded-[16px] bg-white shadow-[0_24px_50px_-34px_rgba(11,27,51,.5)]"><picture>{tel && <source media="(max-width: 640px)" srcSet={tel} />}<img src={src} alt={alt} loading="lazy" className="block w-full" /></picture></div></div>
+      {legende && <figcaption className="ciel-mono mt-3 text-[10.5px] uppercase tracking-[.1em] text-ink-faint">{legende}</figcaption>}
     </figure>
   );
-  const SECTION = "reveal scroll-mt-24 border-t border-line px-5 sm:px-10 py-20 sm:py-28";
+  const SECTION = "reveal scroll-mt-24 px-5 sm:px-10 py-20 sm:py-28";
   return (
     <div className="min-h-full bg-white text-ink" style={JK}>
       <style>{`@import url("https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&display=swap");.ciel-mono{font-family:"Geist Mono",ui-monospace,monospace}@keyframes ciel-defile{to{transform:translateX(-50%)}}.modeles-piste{animation:ciel-defile 90s linear infinite}.modeles-defile:hover .modeles-piste{animation-play-state:paused}.ciel-defile{animation:ciel-defile 40s linear infinite}.ciel .hero-aide{color:#fff;width:fit-content;max-width:720px;margin-left:auto;margin-right:auto;padding:6px 12px;border-radius:10px;background:rgba(11,63,143,.5);backdrop-filter:blur(4px);text-align:center}.ciel .hero-envoyer{background:#D9F96B;color:#0B1B33}.ciel .hero-envoyer:hover{background:#E6FB92}.ciel .hero-amorces button{background:rgba(255,255,255,.92);border-color:rgba(255,255,255,.95);color:#0B1B33}.ciel .hero-amorces button:hover{background:#fff}.ciel .hero-amorces button:last-child{background:#0B1B33;border-color:#0B1B33;color:#fff}.arc-carte{transition:transform .5s}@media (prefers-reduced-motion: reduce){.ciel-defile,.modeles-piste{animation:none}}@keyframes land-in{from{opacity:0;transform:translateY(10px)}}.land-in{animation:land-in .45s ease-out both}@media (prefers-reduced-motion: reduce){.land-in{animation:none}}`}</style>
@@ -558,10 +558,10 @@ export default function Landing() {
               ].map(([h, d, [src, tel, alt, leg]], k) => (
                 <li key={h} className="grid items-start gap-8 lg:grid-cols-[minmax(0,.75fr)_minmax(0,1.25fr)] lg:gap-16">
                   <div className="lg:sticky lg:top-28">
-                    <span className="grid h-9 w-9 place-items-center rounded-full fx-pastille text-[14px] font-bold text-white tnum">{k + 1}</span>
-                    <p className="mt-4 text-[44px] sm:text-[60px] font-bold leading-none tracking-[-.045em] text-ink">{h}</p>
+                    <span className="ciel-mono grid h-9 w-9 place-items-center rounded-full bg-[#D9F96B] text-[13px] text-[#0B1B33] tnum">0{k + 1}</span>
+                    <p className="mt-4 text-[44px] sm:text-[60px] font-medium leading-none tracking-[-.05em] text-ink">{h}</p>
                     <p className="mt-6 text-[17px] leading-relaxed text-ink-soft">{d}</p>
-                    {k === 0 && <button onClick={versIdee} className="mt-7 inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-3 text-[15px] font-semibold text-white hover:bg-accent-dark transition">Décrire mon idée <Arrow /></button>}
+                    {k === 0 && <button onClick={versIdee} className="ciel-mono mt-7 inline-flex items-center gap-3 rounded-full bg-[#0B1B33] py-1.5 pl-5 pr-1.5 text-[11.5px] uppercase tracking-[.14em] text-white hover:bg-black transition">Décrire mon idée <span className="grid h-8 w-8 place-items-center rounded-full bg-[#D9F96B] text-[#0B1B33]"><Arrow className="h-3.5 w-3.5" /></span></button>}
                   </div>
                   <Capture src={src} tel={tel} alt={alt} legende={leg} />
                 </li>
@@ -574,10 +574,10 @@ export default function Landing() {
             <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,.85fr)_minmax(0,1.15fr)] lg:gap-16">
               <div>
                 <Tete n="02" rub="Un site qui te plaît" titre="Tu as vu un site qui te plaît ? Colle son adresse." />
-                <ul className="mt-8 divide-y divide-line border-y border-line">
-                  {["Bingoo! le lit point par point : couleurs, polices, rubriques, ce que c'est", "Tu choisis ton nom et tu ajoutes ton logo", "Bingoo! construit ta version, dans la même ambiance, avec tes propres textes"].map((x, k) => <li key={x} className="flex gap-4 py-4 text-[16px] text-ink"><span className="tnum text-[14px] font-semibold text-ink-faint">{k + 1}</span>{x}</li>)}
+                <ul className="mt-8 grid gap-2">
+                  {["Bingoo! le lit point par point : couleurs, polices, rubriques, ce que c'est", "Tu choisis ton nom et tu ajoutes ton logo", "Bingoo! construit ta version, dans la même ambiance, avec tes propres textes"].map((x, k) => <li key={x} className="flex items-center gap-4 rounded-[14px] bg-[#F1F2F4] px-4 py-3.5 text-[15px] text-ink"><span className="ciel-mono grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white text-[11px] text-ink tnum">0{k + 1}</span>{x}</li>)}
                 </ul>
-                <p className="mt-5 text-[14px] text-ink-faint">Jamais leurs textes, leurs images, leur nom ni leur logo.</p>
+                <p className="ciel-mono mt-5 text-[10.5px] uppercase tracking-[.1em] text-ink-faint">Jamais leurs textes, leurs images, leur nom ni leur logo.</p>
               </div>
               <Capture src="/accueil/site-lu.jpg" tel="/accueil/site-lu-tel.jpg" alt="Ce que Bingoo! relève sur cal.com : type, couleurs, ambiance, rubriques, puis le nom et le logo de ta version." legende="Bingoo! vient de lire cal.com. Il reste à choisir ton nom." />
             </div>
@@ -589,7 +589,7 @@ export default function Landing() {
               <div className="order-2 lg:order-1"><button onClick={() => nav("/decouvrir")} className="block w-full text-left"><Capture src="/accueil/decouvrir.jpg" alt="La page des SaaS qui marchent, avec leur revenu vérifié." legende="L'explorateur : de vrais SaaS, leurs revenus vérifiés, leurs prix." /></button></div>
               <div className="order-1 lg:order-2">
                 <Tete n="03" rub="Explorer" titre="Pas d'idée ? Pars de ce qui marche déjà.">{nb ? (Math.floor(nb / 1000) * 1000).toLocaleString("fr-FR") : "Des milliers de"} SaaS et applis suivis, avec leurs revenus vérifiés, leurs prix, leurs concurrents et ce qu'il faut pour faire ta version. Choisis une opportunité : Bingoo! construit la tienne, à ton nom, sans reprendre leur marque.</Tete>
-                <button onClick={() => nav("/decouvrir")} className="mt-8 inline-flex items-center gap-2 rounded-xl bg-ink px-5 py-3 text-[15px] font-semibold text-white hover:bg-black transition">Explorer les opportunités <Arrow /></button>
+                <button onClick={() => nav("/decouvrir")} className="ciel-mono mt-8 inline-flex items-center gap-3 rounded-full bg-[#0B1B33] py-1.5 pl-5 pr-1.5 text-[11.5px] uppercase tracking-[.14em] text-white hover:bg-black transition">Explorer les opportunités <span className="grid h-8 w-8 place-items-center rounded-full bg-[#D9F96B] text-[#0B1B33]"><Arrow className="h-3.5 w-3.5" /></span></button>
               </div>
             </div>
           </section>
@@ -601,8 +601,8 @@ export default function Landing() {
             <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,.85fr)_minmax(0,1.15fr)] lg:gap-16">
               <div>
                 <Tete n="04" rub="Après la mise en ligne" titre="En ligne, c'est bien. Avec des clients, c'est mieux." />
-                <ul className="mt-8 divide-y divide-line border-y border-line">
-                  {["Les établissements à contacter, trouvés dans le registre public", "Le message prêt, adressé au dirigeant", "Une étape par jour, chaque matin dans ta boîte mail", "Ta vidéo de présentation et tes posts, faits par Bingoo!"].map((x) => <li key={x} className="flex gap-3 py-4 text-[16px] text-ink"><Check className="mt-1 h-4 w-4 shrink-0 text-accent" />{x}</li>)}
+                <ul className="mt-8 grid gap-2">
+                  {["Les établissements à contacter, trouvés dans le registre public", "Le message prêt, adressé au dirigeant", "Une étape par jour, chaque matin dans ta boîte mail", "Ta vidéo de présentation et tes posts, faits par Bingoo!"].map((x) => <li key={x} className="flex items-center gap-3 rounded-[14px] bg-[#F1F2F4] px-4 py-3.5 text-[15px] text-ink"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#D9F96B] text-[#0B1B33]"><Check className="h-3.5 w-3.5" /></span>{x}</li>)}
                 </ul>
               </div>
               <Capture src="/accueil/premiers-clients.jpg" tel="/accueil/premiers-clients-tel.jpg" alt="Le plan « Premiers clients » d'un vrai site construit par Bingoo! : chaque étape avec son texte prêt à copier." legende="Le plan « Premiers clients » d'un vrai site construit par Bingoo!." />
