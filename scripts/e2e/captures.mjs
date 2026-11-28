@@ -211,11 +211,11 @@ if (CONSTRUIRE === "page-modeles") {
 if (CONSTRUIRE === "recap-mail") {
   const wsRecap = String(process.env.IDEE || "").replace(/[^a-f0-9-]/g, "");
   const [cle] = await q(`select value from app_secrets where name = 'cron_key'`);
-  const r = await fetch(`${SB}/functions/v1/r/saas-recap-mensuel`, { method: "POST", headers: { "content-type": "application/json", "x-cron-key": cle.value }, body: JSON.stringify({ workspace_id: wsRecap, apercu: true }) });
+  const r = await fetch(`${SB}/functions/v1/r/${process.env.DOMAINE === "impaye" ? "relances-impayes" : "saas-recap-mensuel"}`, { method: "POST", headers: { "content-type": "application/json", "x-cron-key": cle.value }, body: JSON.stringify({ workspace_id: wsRecap, apercu: true }) });
   const j = await r.json().catch(() => ({}));
-  const ap = (j.apercus ?? [])[0];
-  console.log(ap ? `✓ récap : ${ap.sujet}` : `✗ aucun récap (${r.status})`);
-  if (ap) {
+  const ap = { sujet: (j.apercus ?? []).map((x) => x.sujet).join(" | "), html: (j.apercus ?? []).map((x) => x.html).join('<hr style="margin:30px 0;border:0;border-top:1px dashed #ccc">') };
+  console.log(j.apercus?.length ? `✓ récap : ${ap.sujet}` : `✗ aucun récap (${r.status})`);
+  if (j.apercus?.length) {
     const { chromium: ch } = createRequire(import.meta.url)("playwright");
     const b = await ch.launch(); const pg = await b.newPage({ viewport: { width: 700, height: 900 }, deviceScaleFactor: 2 });
     await pg.setContent(`<body style="margin:0;padding:30px;background:#fff">${ap.html}</body>`); await pg.waitForTimeout(500);

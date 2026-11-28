@@ -604,6 +604,7 @@ export async function stripeWebhook(req: Request) {
   } else if (ev.type === "invoice.payment_failed" && o.subscription) {
     await admin.from("workspaces").update({ plan_status: "past_due" }).eq("id", id);
     await log(id, "abonnement", "Paiement refusé : carte à mettre à jour");
+    await relancesImpayes(id).catch((e) => console.error("relance impayé", e));
   } else if (ev.type === "invoice.paid" && o.subscription) {
     await admin.from("workspaces").update({ plan_status: "active" }).eq("id", id).neq("plan", "fondateur");
   }
@@ -628,4 +629,39 @@ export async function supprimerCompte(userId: string) {
   const { error } = await admin.auth.admin.deleteUser(userId);
   if (error) throw new HttpError(500, "La suppression du compte a échoué, réessaie ou écris au support.");
   return { ok: true };
+}
+
+/** Paiements refusés (tâche quotidienne) : trois e-mails au membre, le jour même, à J+3 (pause dans 2 jours) et à J+5 (pause,
+ *  rien n'est effacé). Chacun n'est envoyé qu'une fois par incident (repéré par la date de début de l'impayé). */
+export async function relancesImpayes(seulement?: string, apercu = false) {
+  const { teamAddress, sendSystem } = await import("./mail.ts");
+  const lien = "https://bingoo.fr/#/abonnement";
+  let q = admin.from("workspaces").select("*").in("plan_status", ["past_due", "unpaid"]).not("impaye_depuis", "is", null).neq("plan", "fondateur");
+  if (seulement) q = q.eq("id", seulement);
+  const { data: wss } = await q.limit(500);
+  const ETAPES = [
+    { jour: 0, sujet: "Ton paiement Bingoo! n'est pas passé", corps: "Ton dernier paiement a été refusé par ta banque. Ça arrive souvent : carte expirée, plafond atteint ou nouvelle carte. Mets à jour ta carte en une minute pour que tout continue normalement." },
+    { jour: 3, sujet: "Plus que 2 jours pour mettre à jour ta carte", corps: "Ton paiement n'est toujours pas passé. Dans 2 jours, Bingoo! et tes sites seront mis en pause. Une minute suffit pour l'éviter." },
+    { jour: 5, sujet: "Bingoo! et tes sites sont en pause", corps: "Ton paiement n'est pas passé : Bingoo! et tes sites sont en pause. Rien n'est effacé. Mets à jour ta carte et tout revient tout de suite, tel que tu l'as laissé." },
+  ];
+  let envoyes = 0;
+  for (const w of (wss ?? []) as any[]) {
+    const jours = Math.floor((Date.now() - new Date(w.impaye_depuis).getTime()) / 864e5);
+    const etape = [...ETAPES].reverse().find((e) => jours >= e.jour);
+    if (!etape) continue;
+    const type = `impaye-${etape.jour}-${String(w.impaye_depuis).slice(0, 10)}`;
+    const { data: deja } = await admin.from("saas_relances").select("workspace_id").eq("workspace_id", w.id).eq("type", type).maybeSingle();
+    if (deja && !apercu) continue;
+    const to = await teamAddress(w as Workspace);
+    if (!to) continue;
+    const text = [etape.sujet, "", etape.corps, "", `Mettre à jour ma carte : ${lien}`, "(bouton « Factures, carte, résiliation »)", "", "Une question ? Réponds simplement à cet e-mail."].join("\n");
+    const html = `<div style="font-family:Arial,sans-serif;color:#15161A;max-width:520px"><h2 style="margin:0 0 10px">${etape.sujet}</h2><p style="margin:0 0 18px;font-size:15px;line-height:1.55;color:#3F3F46">${etape.corps}</p><p style="margin:0 0 18px"><a href="${lien}" style="background:#E0531F;color:#fff;padding:11px 18px;border-radius:10px;text-decoration:none;font-weight:bold;font-size:15px">Mettre à jour ma carte</a></p><p style="margin:0;font-size:13px;color:#71717A">Sur la page Abonnement, bouton « Factures, carte, résiliation ». Une question ? Réponds simplement à cet e-mail.</p></div>`;
+    if (apercu) return { apercus: ETAPES.map((e) => ({ sujet: e.sujet, html: html.replace(etape.sujet, e.sujet).replace(etape.corps, e.corps) })) };
+    try {
+      await sendSystem({ to, subject: etape.sujet, text, html, key: `${type}-${w.id}` });
+      await admin.from("saas_relances").upsert({ workspace_id: w.id, type, at: new Date().toISOString() });
+      envoyes++;
+    } catch (e) { console.error("relance impayé", w.id, e); }
+  }
+  return { impayes: (wss ?? []).length, envoyes };
 }
