@@ -482,7 +482,7 @@ export default function Landing() {
       <main>
         {/* 1. Le ciel : le titre en deux tons, le champ de création, puis les vrais modèles de la bibliothèque en arc */}
         <section className="ciel px-2 pt-2 sm:px-3 sm:pt-3">
-          <div className="relative overflow-hidden rounded-[22px] px-5 sm:px-10 pt-[120px] sm:pt-[150px] pb-14 text-center text-white" style={{ background: "url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/1c733c20-b282-410b-b2f3-73868a74d9ce.jpg) center 40% / cover, #1E7FD6" }}>
+          <div className="relative overflow-hidden rounded-t-[22px] px-5 sm:px-10 pt-[120px] sm:pt-[150px] pb-14 text-center text-white" style={{ background: "url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/1c733c20-b282-410b-b2f3-73868a74d9ce.jpg) center 40% / cover, #1E7FD6" }}>
             <div className="relative z-[1]">
               <h1 className="hero-in mx-auto max-w-[1000px] text-[40px] sm:text-[62px] lg:text-[74px] font-medium leading-[1.04] tracking-[-.045em]">
                 <span className="block text-white">Donne ton idée.</span>
@@ -493,8 +493,9 @@ export default function Landing() {
               <ArcModeles />
             </div>
           </div>
-        </section>
 
+          {/* Les nuages continuent sous le premier écran : logos et modèles posés dessus */}
+          <div className="relative overflow-hidden rounded-b-[22px] pb-16" style={{ background: "linear-gradient(180deg, rgba(246,250,255,.85) 0, rgba(246,250,255,.45) 220px, rgba(235,244,253,.35) 100%), url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/d180de3f-3a4f-42c4-8aaf-733e5a253045.jpg) center / cover, #EAF3FC" }}>
         {/* Les outils sur lesquels un projet Bingoo! se branche, en défilé continu */}
         <div className="mx-auto max-w-[1200px] px-5 sm:px-10">
             <style>{`@keyframes bingooIntegrations { from { transform: translateX(0); } to { transform: translateX(-50%); } } .bingoo-integrations-track { animation: bingooIntegrations 48s linear infinite; } .bingoo-integrations:hover .bingoo-integrations-track, .bingoo-integrations:focus-within .bingoo-integrations-track { animation-play-state: paused; } @media (prefers-reduced-motion: reduce) { .bingoo-integrations-track { animation: none; } .bingoo-integrations-copy { display: none !important; } }`}</style>
@@ -517,6 +518,8 @@ export default function Landing() {
             Le constructeur qui transforme ton idée <span className="inline-grid h-[.9em] w-[.9em] place-items-center rounded-full bg-[#1E8BEA] align-[-.08em] text-white"><svg viewBox="0 0 24 24" className="h-[.5em] w-[.5em]" fill="currentColor" aria-hidden><path d="M12 2 14.6 9.4 22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6Z" /></svg></span> en site, logiciel <span className="text-[#9AA0AE]">et <span className="inline-grid h-[.9em] w-[.9em] place-items-center rounded-full bg-[#D9F96B] align-[-.08em] text-[#0B1B33]"><svg viewBox="0 0 24 24" className="h-[.5em] w-[.5em]" fill="currentColor" aria-hidden><path d="M8 5v14l11-7Z" /></svg></span> vidéo</span>
           </h2>
           <DefileModeles nav={nav} />
+        </section>
+          </div>
         </section>
 
         {/* Ce que tu peux créer : trois cartes et une photo d'un vrai modèle */}
