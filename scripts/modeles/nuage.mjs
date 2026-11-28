@@ -26,6 +26,7 @@ export const sections = [
     header.nav .nav__bar { max-width: none !important; width: 100% !important; margin: 0 !important; padding: 6px 6px 6px 10px !important; min-height: 0 !important; }
     header.nav .nav__logo { display: inline-flex; align-items: center; gap: 8px; color: #fff !important; font-size: 18px; font-weight: 600; } header.nav .nav__logo i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #fff; color: #8A4FD6; font-style: normal; font-size: 13px; }
     header.nav .nav__links { justify-content: center; } header.nav .nav__link { color: #fff !important; font-size: 11.5px; }
+    header.nav:not(.nav--sur-photo) { background: rgb(138 79 214 / .9) !important; }
     header.nav .nu-go { padding: 9px 16px; border-radius: 10px; background: linear-gradient(180deg, #FFB3C9, #FF8FB0); color: #1D1726; font-size: 11.5px; font-weight: 500; text-decoration: none; }
   </style>
   <div class="wrap nav__bar">
@@ -61,7 +62,7 @@ export const sections = [
     #bonjour { position: relative; padding: 0 24px 40px !important; margin-top: -60px; background: transparent !important; text-align: center; }
     #bonjour .nu-ic { display: block; width: 90px; margin: 0 auto; padding: 14px; border-radius: 50%; background: #fff; box-shadow: 0 10px 30px -10px rgb(138 79 214 / .3); }
     #bonjour .nu-m { display: flex; align-items: center; gap: 18px; max-width: 520px; margin: 30px auto 0; padding: 20px 22px; border-radius: 14px; background: #fff; box-shadow: 0 20px 50px -20px rgb(138 79 214 / .35); text-align: left; } #bonjour .nu-m i { font-style: normal; font-size: 34px; }
-    #bonjour h2 { margin: 0; font-size: 17px; font-weight: 600; color: #1D1726; } #bonjour .nu-m p { margin: 4px 0 0; font-size: 13px; color: #3A3245; }
+    #bonjour h2 { margin: 0; font-size: 17px; font-weight: 600; color: #1D1726 !important; -webkit-text-fill-color: #1D1726; opacity: 1 !important; } #bonjour .nu-m p { margin: 4px 0 0; font-size: 13px; color: #3A3245; }
     #bonjour .nu-b2 { display: inline-block; margin-top: 10px; padding: 8px 14px; border-radius: 8px; background: rgb(255 255 255 / .8); box-shadow: 0 10px 30px -14px rgb(0 0 0 / .2); font-size: 11px; color: #1D1726; } #bonjour .nu-b2 b { font-weight: 700; }
     #bonjour .nu-cl { display: block; width: min(380px, 80%); margin: -20px auto 0; }
   </style>
