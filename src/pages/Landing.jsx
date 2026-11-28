@@ -86,7 +86,7 @@ function FilmAuto() {
   // Le film de 32 s (sans son) : l'idée, la construction en direct, un site qui te plaît, les SaaS qui marchent
   return (
     <div className="fx-halo overflow-hidden rounded-2xl bg-white">
-      <video ref={ref} src="/film-lancement.mp4?v=8" poster="/film-lancement.jpg?v=6" muted loop playsInline preload="metadata" controls aria-label="Film de présentation de Bingoo! : tu écris ton idée, Bingoo! la construit sous tes yeux (vraie construction accélérée), puis ses SaaS, sites et vidéos" className="w-full block aspect-video bg-white" />
+      <video ref={ref} src="/film-lancement.mp4?v=9" poster="/film-lancement.jpg?v=7" muted loop playsInline preload="metadata" controls aria-label="Film de présentation de Bingoo! : tu écris ton idée, Bingoo! la construit sous tes yeux (vraie construction accélérée), puis ses SaaS, sites et vidéos" className="w-full block aspect-video bg-white" />
     </div>
   );
 }
