@@ -334,6 +334,27 @@ function ArcModeles() {
   );
 }
 
+/** Les meilleurs modèles construits par Bingoo!, en défilé horizontal lent ; un clic remplit le champ, « Afficher plus » ouvre la bibliothèque */
+function DefileModeles({ nav }) {
+  const MEILLEURS = ["cadran", "boussole", "abri", "halo", "nuage", "socle", "aurore", "pilier", "matiere", "signal", "ecrin", "floraison", "altiere", "forge", "lueur", "prisme"];
+  const liste = MEILLEURS.map((k) => VITRINE.find((v) => v[0] === k)).filter(Boolean);
+  return (
+    <div className="relative mx-auto mt-12 max-w-[1240px]">
+      <button onClick={() => nav("/explorer/modeles")} className="ciel-mono absolute right-5 -top-9 z-[2] inline-flex items-center gap-2 rounded-full border border-line bg-white px-3.5 py-1.5 text-[11px] uppercase tracking-[.12em] text-ink hover:border-ink/40 transition">Afficher plus <Arrow className="h-3 w-3" /></button>
+      <div className="modeles-defile overflow-hidden py-3 [mask-image:linear-gradient(90deg,transparent,#000_5%,#000_95%,transparent)]">
+        <div className="modeles-piste flex w-max gap-5">
+          {[0, 1].map((c) => liste.map(([slug, nom, label, texte, genre]) => (
+            <button key={c + slug} aria-hidden={c === 1 ? true : undefined} tabIndex={c === 1 ? -1 : 0} onClick={() => remplirIdee(texte, genre)} className="group w-[300px] shrink-0 overflow-hidden rounded-[18px] border border-line bg-white text-left shadow-[0_18px_40px_-28px_rgba(21,23,42,.45)] transition hover:-translate-y-1">
+              <div className="aspect-[8/5] overflow-hidden bg-[#F1F2F4]"><img src={`/vitrine/${slug}.jpg`} alt={c === 1 ? "" : `${nom}, ${label.toLowerCase()} construit avec Bingoo!`} loading="lazy" className="h-full w-full object-cover object-top transition duration-700 group-hover:scale-[1.04]" /></div>
+              <div className="flex items-center justify-between gap-3 px-4 py-3"><span className="text-[14.5px] font-semibold text-ink">{nom}</span><span className="truncate text-[12.5px] text-ink-soft">{label}</span></div>
+            </button>
+          )))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function IdeeHero({ nav, nb }) {
   const [texte, setTexte] = useState(""), [choix, setChoix] = useState(null), [busy, setBusy] = useState(false), [compte, setCompte] = useState(null);
   // Le genre se lit dans la phrase (« un site… », « une app mobile… ») tant que le membre n'a pas choisi lui-même
@@ -435,7 +456,7 @@ export default function Landing() {
   const SECTION = "reveal scroll-mt-24 border-t border-line px-5 sm:px-10 py-20 sm:py-28";
   return (
     <div className="min-h-full bg-white text-ink" style={JK}>
-      <style>{`@import url("https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&display=swap");.ciel-mono{font-family:"Geist Mono",ui-monospace,monospace}@keyframes ciel-defile{to{transform:translateX(-50%)}}.ciel-defile{animation:ciel-defile 40s linear infinite}.ciel .hero-aide{color:#fff;width:fit-content;max-width:720px;margin-left:auto;margin-right:auto;padding:6px 12px;border-radius:10px;background:rgba(11,63,143,.5);backdrop-filter:blur(4px);text-align:center}.ciel .hero-envoyer{background:#D9F96B;color:#0B1B33}.ciel .hero-envoyer:hover{background:#E6FB92}.ciel .hero-amorces button{background:rgba(255,255,255,.92);border-color:rgba(255,255,255,.95);color:#0B1B33}.ciel .hero-amorces button:hover{background:#fff}.ciel .hero-amorces button:last-child{background:#0B1B33;border-color:#0B1B33;color:#fff}.arc-carte{transition:transform .5s}@media (prefers-reduced-motion: reduce){.ciel-defile{animation:none}}@keyframes land-in{from{opacity:0;transform:translateY(10px)}}.land-in{animation:land-in .45s ease-out both}@media (prefers-reduced-motion: reduce){.land-in{animation:none}}`}</style>
+      <style>{`@import url("https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&display=swap");.ciel-mono{font-family:"Geist Mono",ui-monospace,monospace}@keyframes ciel-defile{to{transform:translateX(-50%)}}.modeles-piste{animation:ciel-defile 90s linear infinite}.modeles-defile:hover .modeles-piste{animation-play-state:paused}.ciel-defile{animation:ciel-defile 40s linear infinite}.ciel .hero-aide{color:#fff;width:fit-content;max-width:720px;margin-left:auto;margin-right:auto;padding:6px 12px;border-radius:10px;background:rgba(11,63,143,.5);backdrop-filter:blur(4px);text-align:center}.ciel .hero-envoyer{background:#D9F96B;color:#0B1B33}.ciel .hero-envoyer:hover{background:#E6FB92}.ciel .hero-amorces button{background:rgba(255,255,255,.92);border-color:rgba(255,255,255,.95);color:#0B1B33}.ciel .hero-amorces button:hover{background:#fff}.ciel .hero-amorces button:last-child{background:#0B1B33;border-color:#0B1B33;color:#fff}.arc-carte{transition:transform .5s}@media (prefers-reduced-motion: reduce){.ciel-defile,.modeles-piste{animation:none}}@keyframes land-in{from{opacity:0;transform:translateY(10px)}}.land-in{animation:land-in .45s ease-out both}@media (prefers-reduced-motion: reduce){.land-in{animation:none}}`}</style>
 
       {/* Menu posé sur le ciel : la mascotte en blanc, liens en capitales, bouton citron (devient bleu nuit au défilement) */}
       <header className={cx("fixed inset-x-0 top-0 z-30 px-3 sm:px-6 pt-3 transition-colors", defile && "pt-2")}>
@@ -495,20 +516,7 @@ export default function Landing() {
           <h2 className="mx-auto mt-5 max-w-[900px] text-center text-[32px] sm:text-[46px] font-medium leading-[1.12] tracking-[-.04em] text-ink">
             Le constructeur qui transforme ton idée <span className="inline-grid h-[.9em] w-[.9em] place-items-center rounded-full bg-[#1E8BEA] align-[-.08em] text-white"><svg viewBox="0 0 24 24" className="h-[.5em] w-[.5em]" fill="currentColor" aria-hidden><path d="M12 2 14.6 9.4 22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6Z" /></svg></span> en site, logiciel <span className="text-[#9AA0AE]">et <span className="inline-grid h-[.9em] w-[.9em] place-items-center rounded-full bg-[#D9F96B] align-[-.08em] text-[#0B1B33]"><svg viewBox="0 0 24 24" className="h-[.5em] w-[.5em]" fill="currentColor" aria-hidden><path d="M8 5v14l11-7Z" /></svg></span> vidéo</span>
           </h2>
-          <div className="mx-auto mt-14 grid max-w-[1120px] gap-4 md:grid-cols-3">
-            <div className="relative min-h-[260px] overflow-hidden rounded-[20px] bg-[#1E8BEA]">
-              <img src="/vitrine/altiere.jpg" alt="" className="absolute inset-0 h-full w-full object-cover opacity-90" loading="lazy" />
-              <div className="absolute inset-x-3 bottom-3 rounded-[14px] bg-white p-5 text-left"><p className="text-[46px] font-medium leading-none tracking-[-.04em] text-ink tnum">{VITRINE.length}</p><p className="mt-2 text-[13px] text-ink-soft">modèles de sites et de logiciels, prêts à prendre ton nom et tes textes.</p></div>
-            </div>
-            <div className="flex min-h-[260px] flex-col justify-between rounded-[20px] bg-[#F1F2F4] p-5 text-left">
-              <div><p className="text-[12.5px] text-ink-soft">Lignes de code à écrire</p><p className="mt-3 text-[46px] font-medium leading-none tracking-[-.04em] text-ink">0</p></div>
-              <p className="text-[14px] leading-relaxed text-ink">Tu décris ton projet en une phrase. Bingoo! le construit, le teste comme un vrai client et le met en ligne à ton nom.</p>
-            </div>
-            <div className="grid gap-4">
-              <div className="flex flex-col justify-between rounded-[20px] bg-[#D9F96B] p-5 text-left"><p className="text-[12.5px] text-[#2B3A0A]">SaaS et applis suivis</p><p className="mt-2 text-[46px] font-medium leading-none tracking-[-.04em] text-[#0B1B33] tnum">{nb ? `${(Math.floor(nb / 1000) * 1000).toLocaleString("fr-FR")}+` : "…"}</p><p className="mt-4 text-[13px] text-[#2B3A0A]">avec leurs revenus, pour partir d'une idée qui marche déjà.</p></div>
-              <div className="flex items-center justify-between rounded-[20px] bg-[#0B1B33] px-5 py-5 text-white"><p className="text-[13px] text-white/75">Ton premier outil</p><p className="text-[30px] font-medium tracking-[-.03em]">offert</p></div>
-            </div>
-          </div>
+          <DefileModeles nav={nav} />
         </section>
 
         {/* Ce que tu peux créer : trois cartes et une photo d'un vrai modèle */}
