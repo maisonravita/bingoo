@@ -330,7 +330,7 @@ if (CONSTRUIRE === "realisations") {
   for (const [nom, vw] of [["realisations", { width: 1440, height: 900 }], ["realisations-mobile", { width: 390, height: 844 }]]) {
     const ctx = await browser.newContext({ viewport: vw, locale: "fr-FR" }); const page = await ctx.newPage();
     page.on("pageerror", (e) => console.log("   erreur JS :", e.message.slice(0, 160)));
-    await page.goto(`${SITE}/realisations?c=${Date.now()}`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await page.waitForTimeout(3000);
+    await page.goto(`${SITE}/?c=${Date.now()}#/realisations`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await page.waitForTimeout(3000);
     await page.screenshot({ path: `${DOSSIER}/modele-${nom}-00.png` });
     for (let y = 0; y < 9000; y += 700) { await page.evaluate((v) => window.scrollTo(0, v), y); await page.waitForTimeout(200); }
     await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(800);
