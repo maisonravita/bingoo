@@ -29,7 +29,7 @@ export const sections = [
   { id: "nav", html: `<header class="nav">
   <style>
     .mt-pil { display: inline-block; padding: 5px 12px; border-radius: 999px; border: 1px solid #D5D5D5; font-size: 11px; color: #0C0C0C; background: #fff; }
-    header.nav { background: #fff !important; border-bottom: 1px solid #E3E3E3 !important; }
+    header.nav, header.nav.nav--sur-photo { background: #fff !important; border-bottom: 1px solid #E3E3E3 !important; } header.nav.nav--sur-photo .nav__link, header.nav.nav--sur-photo .nav__logo, header.nav.nav--sur-photo .mt-a { color: #0C0C0C !important; }
     header.nav .nav__bar { position: relative; max-width: 1080px !important; padding: 6px 0 !important; min-height: 46px !important; }
     header.nav .nav__links { order: -1; gap: 28px !important; flex: none !important; } header.nav .nav__link { color: #0C0C0C !important; font-size: 10.5px; letter-spacing: .02em; } header.nav .nav__link small { color: #A0A0A0; margin-right: 6px; }
     header.nav .nav__logo { position: absolute; left: 50%; transform: translateX(-50%); font-size: 16px; font-weight: 600; letter-spacing: .06em; color: #0C0C0C !important; } header.nav .nav__logo span { color: ${O}; }
@@ -90,7 +90,7 @@ export const sections = [
 </section>` },
   { id: "bande", html: `<section id="bande" class="section hero-immersif mt-bande" aria-labelledby="bande-h">
   <style>
-    #bande { position: relative; overflow: hidden; isolation: isolate; height: clamp(520px, 50vw, 680px); padding: 0 !important; color: #fff; background: #9A9A9A !important; }
+    #bande { position: relative; overflow: hidden; isolation: isolate; height: clamp(520px, 50vw, 680px) !important; min-height: 520px !important; padding: 0 !important; color: #fff; background: #9A9A9A !important; }
     #bande > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; }
     #bande ul { list-style: none; position: absolute; left: 30px; top: 50px; margin: 0; padding: 0; font-size: 9.5px; letter-spacing: .02em; line-height: 2.4; color: rgb(255 255 255 / .8); } #bande ul span { margin-right: 10px; }
     #bande .mt-cs { position: absolute; right: 30px; top: 50px; margin: 0; text-align: right; font-size: clamp(20px, 1.8vw, 24px); font-weight: 300; letter-spacing: -.04em; line-height: 1.05; color: #fff; }
