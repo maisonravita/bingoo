@@ -227,7 +227,7 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, men
 
       <div className={cx("md:pt-14 transition-[padding] duration-200", replie ? "md:pl-[64px]" : "md:pl-[240px]")}>
         {bandeau}
-        <div className="md:hidden sticky top-0 z-40 flex h-14 items-center gap-3 bg-[#0B1B33] px-3 text-white">{menuMobile}<Logo inverse height={26} /></div>
+        <div className="md:hidden sticky top-0 z-40 flex h-14 items-center gap-3 bg-[#0B1B33] px-3 text-white">{menuMobile}<Logo inverse height={26} className="!self-center" /></div>
         <main className="shopi mx-auto min-w-0 max-w-[1080px] px-4 pb-28 pt-4 md:px-8 md:pb-16 md:pt-6">{children}</main>
       </div>
     </div>
