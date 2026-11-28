@@ -447,7 +447,7 @@ export default function Landing() {
       <main>
         {/* 1. Le ciel : le titre en deux tons, le champ de création, puis les vrais modèles de la bibliothèque en arc */}
         <section className="ciel px-2 pt-2 sm:px-3 sm:pt-3">
-          <div className="relative overflow-hidden rounded-t-[22px] px-5 sm:px-10 pt-[120px] sm:pt-[150px] pb-14 text-center text-white" style={{ background: "linear-gradient(180deg, rgba(246,250,255,0) 82%, rgba(246,250,255,.85) 100%), url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/1c733c20-b282-410b-b2f3-73868a74d9ce.jpg) center 40% / cover, #1E7FD6" }}>
+          <div className="relative overflow-hidden rounded-t-[22px] px-5 sm:px-10 pt-[120px] sm:pt-[150px] pb-32 text-center text-white" style={{ WebkitMaskImage: "linear-gradient(180deg,#000 72%,transparent 100%)", maskImage: "linear-gradient(180deg,#000 72%,transparent 100%)", background: "url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/1c733c20-b282-410b-b2f3-73868a74d9ce.jpg) center 40% / cover, #1E7FD6" }}>
             <div className="relative z-[1]">
               <h1 className="hero-in mx-auto max-w-[1000px] text-[40px] sm:text-[62px] lg:text-[74px] font-medium leading-[1.04] tracking-[-.045em]">
                 <span className="block text-white">Donne ton idée.</span>
