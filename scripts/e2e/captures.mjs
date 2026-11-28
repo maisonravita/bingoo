@@ -334,7 +334,7 @@ if (CONSTRUIRE === "arret") {
     await page.getByRole("button", { name: "Continuer" }).click(); await page.waitForTimeout(600); await page.screenshot({ path: `${DOSSIER}/modele-arret-02.png` });
     await page.getByText("Non merci, je veux arrêter").click(); await page.waitForTimeout(600); await page.screenshot({ path: `${DOSSIER}/modele-arret-03.png` });
     console.log("✓ arret"); await ctx.close();
-  } finally { await q(`update workspaces set plan = 'essai', plan_status = 'trialing', stripe_subscription = null, period_end = null where id = ${lit(w2)}`); }
+  } finally { await q(`update workspaces set plan = 'essai', plan_status = 'trialing', stripe_subscription = '', period_end = null where id = ${lit(w2)}`); }
 }
 if (CONSTRUIRE === "abonnement") {
   const E2 = "robot-gratuit@maisonravita.fr", M2 = crypto.randomBytes(18).toString("base64url");
