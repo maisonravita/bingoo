@@ -325,6 +325,25 @@ if (CONSTRUIRE === "mon-site") {
   console.log("✓ mon-site"); await ctx.close();
 }
 // CONSTRUIRE=accueil-complet : la page d'accueil entière, ordinateur et téléphone
+// CONSTRUIRE=realisations : la page « Afficher plus » (bureau et téléphone), puis un clic sur un modèle → l'accueil avec le modèle retenu
+if (CONSTRUIRE === "realisations") {
+  for (const [nom, vw] of [["realisations", { width: 1440, height: 900 }], ["realisations-mobile", { width: 390, height: 844 }]]) {
+    const ctx = await browser.newContext({ viewport: vw, locale: "fr-FR" }); const page = await ctx.newPage();
+    page.on("pageerror", (e) => console.log("   erreur JS :", e.message.slice(0, 160)));
+    await page.goto(`${SITE}/realisations?c=${Date.now()}`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await page.waitForTimeout(3000);
+    await page.screenshot({ path: `${DOSSIER}/modele-${nom}-00.png` });
+    for (let y = 0; y < 9000; y += 700) { await page.evaluate((v) => window.scrollTo(0, v), y); await page.waitForTimeout(200); }
+    await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(800);
+    await page.screenshot({ path: `${DOSSIER}/modele-${nom}-plein.png`, fullPage: true });
+    if (nom === "realisations") {
+      await page.locator("main button").first().click(); await page.waitForTimeout(3500);
+      await page.screenshot({ path: `${DOSSIER}/modele-${nom}-clic.png` });
+      console.log("   après clic :", page.url(), "| champ :", (await page.locator("#idee").inputValue().catch(() => "?")).slice(0, 80));
+    }
+    await ctx.close();
+  }
+  console.log("✓ realisations");
+}
 if (CONSTRUIRE === "accueil-complet") {
   for (const [nom, vw] of [["accueil-complet-00", { width: 1440, height: 900 }], ["accueil-complet-mobile-00", { width: 390, height: 844 }]]) {
     const ctx = await browser.newContext({ viewport: vw, locale: "fr-FR" }); const page = await ctx.newPage();
@@ -1713,7 +1732,7 @@ if (CONSTRUIRE === "spec") {
     await page.screenshot({ path: `${DOSSIER}/atelier-${CAS}-fin.png`, fullPage: true }).catch(() => null);
   }
   await ctx.close();
-} else if (CONSTRUIRE === "page-modeles" || CONSTRUIRE === "recap-mail" || CONSTRUIRE === "arret" || CONSTRUIRE === "mon-site" || CONSTRUIRE === "accueil-complet" || CONSTRUIRE === "film-cartes" || CONSTRUIRE === "film-presentation" || CONSTRUIRE === "modele-site" || CONSTRUIRE === "verif-offres" || CONSTRUIRE === "abonnement" || CONSTRUIRE === "gratuit" || CONSTRUIRE === "premier-client" || CONSTRUIRE === "audit" || CONSTRUIRE === "motion" || CONSTRUIRE === "video-produit" || CONSTRUIRE === "film" || CONSTRUIRE === "selection" || CONSTRUIRE === "plan" || CONSTRUIRE === "quatre" || CONSTRUIRE === "photos" || CONSTRUIRE === "diag-site" || CONSTRUIRE === "vitrine" || CONSTRUIRE === "connecteurs" || CONSTRUIRE === "pages" || CONSTRUIRE === "videos-varies" || CONSTRUIRE === "lien-public" || CONSTRUIRE === "stores" || CONSTRUIRE === "style-outil" || CONSTRUIRE === "brouillon" || CONSTRUIRE === "connexions" || CONSTRUIRE === "rdv-photos" || CONSTRUIRE === "acompte" || CONSTRUIRE === "marche" || CONSTRUIRE === "marche-paye" || CONSTRUIRE === "marche-locataire" || CONSTRUIRE === "flux" || CONSTRUIRE === "semis" || CONSTRUIRE === "plan-apercu" || CONSTRUIRE === "motion-style" || CONSTRUIRE === "modeles-video" || CONSTRUIRE === "video-images" || CONSTRUIRE === "video-clip" || CONSTRUIRE === "automatisations" || CONSTRUIRE === "gratuit-ia" || CONSTRUIRE === "visiteur-apercu" || CONSTRUIRE === "galerie" || CONSTRUIRE === "vitrine-accueil" || CONSTRUIRE === "edition-directe" || CONSTRUIRE === "modif-rendue" || CONSTRUIRE === "support" || CONSTRUIRE === "support-ecran" || CONSTRUIRE === "blog" || CONSTRUIRE === "pages") {
+} else if (CONSTRUIRE === "page-modeles" || CONSTRUIRE === "recap-mail" || CONSTRUIRE === "arret" || CONSTRUIRE === "mon-site" || CONSTRUIRE === "accueil-complet" || CONSTRUIRE === "realisations" || CONSTRUIRE === "film-cartes" || CONSTRUIRE === "film-presentation" || CONSTRUIRE === "modele-site" || CONSTRUIRE === "verif-offres" || CONSTRUIRE === "abonnement" || CONSTRUIRE === "gratuit" || CONSTRUIRE === "premier-client" || CONSTRUIRE === "audit" || CONSTRUIRE === "motion" || CONSTRUIRE === "video-produit" || CONSTRUIRE === "film" || CONSTRUIRE === "selection" || CONSTRUIRE === "plan" || CONSTRUIRE === "quatre" || CONSTRUIRE === "photos" || CONSTRUIRE === "diag-site" || CONSTRUIRE === "vitrine" || CONSTRUIRE === "connecteurs" || CONSTRUIRE === "pages" || CONSTRUIRE === "videos-varies" || CONSTRUIRE === "lien-public" || CONSTRUIRE === "stores" || CONSTRUIRE === "style-outil" || CONSTRUIRE === "brouillon" || CONSTRUIRE === "connexions" || CONSTRUIRE === "rdv-photos" || CONSTRUIRE === "acompte" || CONSTRUIRE === "marche" || CONSTRUIRE === "marche-paye" || CONSTRUIRE === "marche-locataire" || CONSTRUIRE === "flux" || CONSTRUIRE === "semis" || CONSTRUIRE === "plan-apercu" || CONSTRUIRE === "motion-style" || CONSTRUIRE === "modeles-video" || CONSTRUIRE === "video-images" || CONSTRUIRE === "video-clip" || CONSTRUIRE === "automatisations" || CONSTRUIRE === "gratuit-ia" || CONSTRUIRE === "visiteur-apercu" || CONSTRUIRE === "galerie" || CONSTRUIRE === "vitrine-accueil" || CONSTRUIRE === "edition-directe" || CONSTRUIRE === "modif-rendue" || CONSTRUIRE === "support" || CONSTRUIRE === "support-ecran" || CONSTRUIRE === "blog" || CONSTRUIRE === "pages") {
   console.log("Compte gratuit photographié");
 } else if (!CONSTRUIRE) {
   const { ctx, page } = await ouvrir(ws);

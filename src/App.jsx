@@ -15,6 +15,7 @@ import Join, { JOIN_KEY } from "./pages/Join";
 import Explorer from "./pages/Explorer";
 const PublicRetrait = lazy(() => charger(() => import("./pages/PublicRetrait")));
 import Landing from "./pages/Landing";
+const Realisations = lazy(() => import("./pages/Realisations"));
 const DesignSystem = lazy(() => charger(() => import("./pages/DesignSystem")));
 const Decouvrir = lazy(() => charger(() => import("./pages/Decouvrir")));
 const PublicApp = lazy(() => charger(() => import("./pages/PublicApp")));
@@ -34,6 +35,8 @@ function Gate() {
   }, [ws?.id, ws?.app_url]);
   if (loc.pathname === "/retrait") return <PublicRetrait />;
   if (loc.pathname === "/accueil") return <Landing />;
+  // Toutes les réalisations (« Afficher plus » de l'accueil), dans l'allure de l'accueil
+  if (loc.pathname === "/realisations") return <Suspense fallback={<Splash />}><Realisations /></Suspense>;
   // Le design system de Bingoo! : tous les composants communs, en vrai, en clair et en sombre
   if (loc.pathname === "/design-system") return <Suspense fallback={<Splash />}><DesignSystem /></Suspense>;
   // « Pas d'idée ? » : les SaaS qui marchent, en public (quelques-uns en clair, le reste flouté)

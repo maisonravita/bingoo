@@ -239,7 +239,8 @@ export const VITRINE = [
 // [fichier, nom, légende, style à reprendre quand on part de ce modèle]
 // Une seule vidéo par style : des modèles qui ne se ressemblent pas
 const VIDEOS_RANGS = [
-  [["atelier-meche", "Atelier Mèche", "Salon de coiffure · boules et typographie", "nuit"], ["bingoo-ere", "Bingoo!", "Une nouvelle ère du logiciel · film produit", "clair"], ["bingoo-prisme", "Bingoo!", "Créateur d'applis · style prisme", "prisme"], ["bingoo-declic", "Bingoo!", "Du chaos à l'ordre · style déclic", "declic"], ["kalia", "Kalia", "Assistant IA pour restaurants", "nuit"], ["typo", "Typo", "Typographie animée · rouge et noir", "pop"], ["atelio", "Atelio", "Assistant IA pour salons · style lueur", "lueur"], ["trame-film", "Trame", "Logiciel pour artisans · style film", "film"], ["kilo", "Kilo", "Appli de course · style interface", "verre"], ["fournil", "Boulangerie artisanale", "Rennes · style éditorial, avec images", "editorial"], ["relais", "Relais", "Marketing · style aura, plans animés", "aura"], ["nid", "Nid", "Conciergerie · style clair", "clair"], ["brulerie", "Brûlerie Nord", "Torréfacteur · style deux tons", "pop"], ["pointa", "Pointa", "Logiciel pour cabinets · vrais écrans", ""]],
+  // Seulement les meilleures (choix de Jean, 28/11) : bingoo-ere, bingoo-prisme, typo, nid, trame-film et pointa retirées
+  [["fournil", "Boulangerie artisanale", "Rennes · style éditorial, avec images", "editorial"], ["kilo", "Kilo", "Appli de course · style interface", "verre"], ["brulerie", "Brûlerie Nord", "Torréfacteur · style deux tons", "pop"], ["atelier-meche", "Atelier Mèche", "Salon de coiffure · boules et typographie", "nuit"], ["relais", "Relais", "Marketing · style aura, plans animés", "aura"], ["kalia", "Kalia", "Assistant IA pour restaurants", "nuit"], ["bingoo-declic", "Bingoo!", "Du chaos à l'ordre · style déclic", "declic"], ["atelio", "Atelio", "Assistant IA pour salons · style lueur", "lueur"]],
 ];
 const NOMS_STYLES = { film: "film", verre: "interface", lueur: "lueur", prisme: "prisme", declic: "déclic", relief: "relief", clair: "clair", aura: "aura", nuit: "nuit", pop: "deux tons", editorial: "éditorial", minimal: "minimal" };
 // Une vidéo ne tourne que quand elle est à l'écran (les bandes en contiennent une trentaine)
@@ -316,7 +317,7 @@ function Vitrine({ choisir }) {
 
 
 // Les cartes de la vitrine (SaaS, vidéos) remplissent le champ d'idée du haut de page
-const remplirIdee = (texte, genre) => window.dispatchEvent(new CustomEvent("bingoo-remplir", { detail: { texte, genre } }));
+const remplirIdee = (texte, genre, site = null) => window.dispatchEvent(new CustomEvent("bingoo-remplir", { detail: { texte, genre, site } }));
 
 /** Les vrais modèles de la bibliothèque en arc (vignettes réelles), sous le champ de création */
 function ArcModeles() {
@@ -340,11 +341,11 @@ function DefileModeles({ nav }) {
   const liste = MEILLEURS.map((k) => VITRINE.find((v) => v[0] === k)).filter(Boolean);
   return (
     <div className="relative mx-auto mt-12 max-w-[1240px]">
-      <button onClick={() => nav("/explorer/modeles")} className="ciel-mono absolute right-5 -top-9 z-[2] inline-flex items-center gap-2 rounded-full border border-line bg-white px-3.5 py-1.5 text-[11px] uppercase tracking-[.12em] text-ink hover:border-ink/40 transition">Afficher plus <Arrow className="h-3 w-3" /></button>
+      <button onClick={() => nav("/realisations")} className="ciel-mono absolute right-5 -top-9 z-[2] inline-flex items-center gap-2 rounded-full border border-line bg-white px-3.5 py-1.5 text-[11px] uppercase tracking-[.12em] text-ink hover:border-ink/40 transition">Afficher plus <Arrow className="h-3 w-3" /></button>
       <div className="modeles-defile overflow-hidden py-3 [mask-image:linear-gradient(90deg,transparent,#000_5%,#000_95%,transparent)]">
         <div className="modeles-piste flex w-max gap-5">
           {[0, 1].map((c) => liste.map(([slug, nom, label, texte, genre]) => (
-            <button key={c + slug} aria-hidden={c === 1 ? true : undefined} tabIndex={c === 1 ? -1 : 0} onClick={() => remplirIdee(texte, genre)} className="group w-[300px] shrink-0 overflow-hidden rounded-[18px] border border-line bg-white text-left shadow-[0_18px_40px_-28px_rgba(21,23,42,.45)] transition hover:-translate-y-1">
+            <button key={c + slug} aria-hidden={c === 1 ? true : undefined} tabIndex={c === 1 ? -1 : 0} onClick={() => remplirIdee(texte, genre, { id: slug, nom })} className="group w-[300px] shrink-0 overflow-hidden rounded-[18px] border border-line bg-white text-left shadow-[0_18px_40px_-28px_rgba(21,23,42,.45)] transition hover:-translate-y-1">
               <div className="aspect-[8/5] overflow-hidden bg-white/75 backdrop-blur-sm"><img src={`/vitrine/${slug}.jpg`} alt={c === 1 ? "" : `${nom}, ${label.toLowerCase()} construit avec Bingoo!`} loading="lazy" className="h-full w-full object-cover object-top transition duration-700 group-hover:scale-[1.04]" /></div>
               <div className="flex items-center justify-between gap-3 px-4 py-3"><span className="text-[14.5px] font-semibold text-ink">{nom}</span><span className="truncate text-[12.5px] text-ink-soft">{label}</span></div>
             </button>
@@ -361,11 +362,14 @@ function IdeeHero({ nav, nb }) {
   // Apps mobiles en V2 : une idée d'« app » est construite comme un logiciel en ligne, qui marche aussi sur téléphone
   const type = ((t) => (t === "app" ? "saas" : t))(choix ?? typeDe(texte));
   const setType = setChoix;
-  const zone = useRef(null), [modele, setModele] = useState(null); // modèle vidéo choisi dans le défilé (son style sera repris)
+  const zone = useRef(null), [modele, setModele] = useState(null), [site, setSite] = useState(null); // modèle vidéo choisi dans le défilé (son style sera repris)
   const url = estAdresse(texte);
   useEffect(() => {
-    const f = (e) => { setTexte(e.detail.texte); setChoix(e.detail.genre); setModele(e.detail.modele ?? null); zone.current?.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => zone.current?.focus(), 400); };
-    window.addEventListener("bingoo-remplir", f); return () => window.removeEventListener("bingoo-remplir", f);
+    const f = (e) => { setTexte(e.detail.texte); setChoix(e.detail.genre); setModele(e.detail.modele ?? null); setSite(e.detail.site ?? null); zone.current?.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => zone.current?.focus(), 400); };
+    window.addEventListener("bingoo-remplir", f);
+    // Modèle choisi sur la page Réalisations : il arrive ici, dans le champ, et reste retenu
+    try { const c = JSON.parse(sessionStorage.getItem("bingoo-modele-choisi") || "null"); if (c) { sessionStorage.removeItem("bingoo-modele-choisi"); setTimeout(() => f({ detail: { texte: c.texte, genre: c.genre, site: { id: c.id, nom: c.nom } } }), 600); } } catch { /* stockage indisponible */ }
+    return () => window.removeEventListener("bingoo-remplir", f);
   }, []);
   const lancer = async (e) => {
     e?.preventDefault();
@@ -376,7 +380,7 @@ function IdeeHero({ nav, nb }) {
     const vers = url ? "/explorer/copie" : type === "video" ? "/explorer/motion" : "/explorer/idee";
     try {
       if (url) { localStorage.setItem("bingoo-copie", JSON.stringify({ url: t.slice(0, 200), at: Date.now() })); localStorage.removeItem("bingoo-idee"); }
-      else { localStorage.setItem("bingoo-idee", JSON.stringify({ texte: t.slice(0, 300), type, at: Date.now() })); localStorage.removeItem("bingoo-copie"); }
+      else { localStorage.setItem("bingoo-idee", JSON.stringify({ texte: t.slice(0, 300), type, ...(site && type === "site" ? { modele_site: site.id } : {}), at: Date.now() })); localStorage.removeItem("bingoo-copie"); }
       localStorage.removeItem("bingoo-parcours2");
     } catch { /* stockage indisponible */ }
     // L'aperçu d'abord, sans compte (comme Lovable ou Bolt) : le visiteur voit son projet prendre forme tout de suite.
@@ -393,6 +397,7 @@ function IdeeHero({ nav, nb }) {
     <form onSubmit={lancer} className="hero-in mx-auto mt-10 w-full max-w-[720px] rounded-[20px] border border-ink/15 bg-white text-left transition focus-within:border-ink/40 focus-within:shadow-[0_0_0_4px_rgba(21,22,26,.06)]" style={{ animationDelay: ".16s" }}>
       <label htmlFor="idee" className="sr-only">Ton idée, ou l'adresse d'un site qui te plaît</label>
       {modele && type === "video" && <p className="m-2 mb-0 flex items-center gap-2 rounded-xl bg-accent-soft px-3 py-2 text-[13px] text-ink"><span><b>Style choisi : {modele.nom}</b> · {NOMS_STYLES[modele.look] ?? modele.look}. Décris ton activité, ta vidéo reprendra ce style.</span><button type="button" aria-label="Retirer le style" onClick={() => { setModele(null); try { localStorage.removeItem("bingoo-style-video"); } catch { /* rien */ } }} className="ml-auto grid h-6 w-6 shrink-0 place-items-center rounded-full hover:bg-black/10">×</button></p>}
+      {site && type === "site" && <p className="m-2 mb-0 flex items-center gap-2 rounded-xl bg-[#D9F96B]/45 px-3 py-2 text-[13px] text-ink"><span><b>Modèle choisi : {site.nom}</b> · Bingoo! reprend son design. Change la phrase pour parler de ton activité.</span><button type="button" aria-label="Retirer le modèle" onClick={() => setSite(null)} className="ml-auto grid h-6 w-6 shrink-0 place-items-center rounded-full hover:bg-black/10">×</button></p>}
       <textarea id="idee" ref={zone} value={texte} onChange={(e) => setTexte(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) lancer(e); }} rows={3} maxLength={300} placeholder="Décris ton idée, ou colle l'adresse d'un site qui te plaît…" className="block w-full resize-none bg-transparent px-5 pt-4 text-[17px] leading-relaxed text-ink outline-none placeholder:text-ink-faint" />
       <div className="flex flex-wrap items-center gap-2 border-t border-line px-3 py-2.5">
         {url ? (
