@@ -23,7 +23,7 @@ export const sections = [
   <style>
     header.nav { background: transparent !important; border: 0 !important; }
     header.nav .nav__logo { display: inline-flex; align-items: center; gap: 8px; color: #fff !important; font-size: 12px; line-height: 1.1; font-weight: 600; } header.nav .nav__logo i { display: grid; place-items: center; width: 22px; height: 26px; border-radius: 4px; background: ${V}; color: #0E0E0E; font-style: normal; font-weight: 900; }
-    header.nav .nav__links { display: none !important; } header.nav .nav__bar { width: 100% !important; } header.nav .nav__actions { margin-left: auto !important; } header.nav:not(.nav--sur-photo) { background: rgb(14 14 14 / .92) !important; }
+    header.nav .nav__links { display: none !important; } header.nav .nav__bar { width: 100% !important; max-width: none !important; padding: 14px 6% !important; } header.nav .nav__actions { margin-left: auto !important; } header.nav:not(.nav--sur-photo) { background: rgb(14 14 14 / .92) !important; }
     header.nav .eo-go { display: inline-flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; border-radius: 999px; background: ${V}; color: #0E0E0E; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-decoration: none; } header.nav .eo-go i { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #fff; font-style: normal; font-size: 8px; }
   </style>
   <div class="wrap nav__bar">
