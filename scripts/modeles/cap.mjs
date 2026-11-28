@@ -20,13 +20,13 @@ export const sections = [
   { id: "nav", html: `<header class="nav">
   <style>
     header.nav { top: 16px !important; left: 50% !important; right: auto !important; transform: translateX(-50%); width: min(860px, calc(100% - 32px)) !important; background: #111216 !important; border: 0 !important; border-radius: 999px; }
-    header.nav .nav__bar { max-width: none !important; padding: 6px 6px 6px 18px !important; min-height: 0 !important; }
+    header.nav { padding: 0 !important; height: auto !important; min-height: 0 !important; } header.nav .nav__bar { max-width: none !important; width: 100% !important; margin: 0 !important; padding: 5px 5px 5px 18px !important; min-height: 0 !important; height: auto !important; }
     header.nav .nav__logo { display: inline-flex; gap: 8px; align-items: center; color: #fff !important; font-size: 14px; font-weight: 600; } header.nav .nav__logo i { color: ${C}; font-style: normal; font-size: 18px; }
     header.nav .nav__links { justify-content: center; } header.nav .nav__link { color: #fff !important; font-size: 11.5px; }
     header.nav .cp-go { padding: 9px 18px; border-radius: 999px; background: ${C}; color: #1A0703; font-size: 11.5px; font-weight: 600; text-decoration: none; }
   </style>
   <div class="wrap nav__bar">
-    <a class="nav__logo" href="#hero"><i>✳</i>Cap</a>
+    <a class="nav__logo" href="#hero"><i aria-hidden="true">✲</i>Cap</a>
     <nav class="nav__links" aria-label="Principal"><div class="nav__item"><a class="nav__link" href="#envoi">À propos</a></div><div class="nav__item"><a class="nav__link" href="#envoi">Services</a></div><div class="nav__item"><a class="nav__link" href="#contact">Tarifs</a></div><div class="nav__item"><a class="nav__link" href="#contact">Contact</a></div></nav>
     <div class="nav__actions"><a class="cp-go" href="#contact">Télécharger l'appli</a></div>
     <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
