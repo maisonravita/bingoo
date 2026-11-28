@@ -317,8 +317,6 @@ function Vitrine({ choisir }) {
 
 // Les cartes de la vitrine (SaaS, vidéos) remplissent le champ d'idée du haut de page
 const remplirIdee = (texte, genre) => window.dispatchEvent(new CustomEvent("bingoo-remplir", { detail: { texte, genre } }));
-// Ce que Bingoo! construit (défilé sous le ciel)
-const CREATIONS = [["Sites vitrines", "M3 5h18v14H3zM3 9h18"], ["Logiciels SaaS", "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"], ["Applications", "M7 2h10v20H7zM11 18h2"], ["Jeux", "M6 11h4M8 9v4M15 12h.01M18 10h.01M17.3 5H6.7a4 4 0 0 0-4 3.6L2 15a3 3 0 0 0 5.2 2l1.6-2h6.4l1.6 2A3 3 0 0 0 22 15l-.7-6.4A4 4 0 0 0 17.3 5Z"], ["Vidéos motion design", "M8 5v14l11-7Z"], ["Outils en ligne", "M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4Z"], ["Prise de rendez-vous", "M4 5h16v16H4zM4 9h16M8 3v4M16 3v4"], ["Boutiques", "M5 7h14l-1 13H6ZM9 7a3 3 0 0 1 6 0"]];
 
 /** Les vrais modèles de la bibliothèque en arc (vignettes réelles), sous le champ de création */
 function ArcModeles() {
@@ -476,11 +474,19 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* Ce qu'on peut créer, en défilé continu */}
-        <div className="overflow-hidden py-7 [mask-image:linear-gradient(90deg,transparent,#000_8%,#000_92%,transparent)]" aria-label="Ce que Bingoo! construit">
-          <div className="ciel-defile flex w-max gap-14 text-[17px] font-semibold text-[#9AA0AE]">
-            {[0, 1].map((c) => <div key={c} aria-hidden={c === 1 ? true : undefined} className="flex shrink-0 gap-14">{CREATIONS.map(([t, d]) => <span key={t} className="inline-flex items-center gap-2 whitespace-nowrap"><svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>{t}</span>)}</div>)}
-          </div>
+        {/* Les outils sur lesquels un projet Bingoo! se branche, en défilé continu */}
+        <div className="mx-auto max-w-[1200px] px-5 sm:px-10">
+            <style>{`@keyframes bingooIntegrations { from { transform: translateX(0); } to { transform: translateX(-50%); } } .bingoo-integrations-track { animation: bingooIntegrations 48s linear infinite; } .bingoo-integrations:hover .bingoo-integrations-track, .bingoo-integrations:focus-within .bingoo-integrations-track { animation-play-state: paused; } @media (prefers-reduced-motion: reduce) { .bingoo-integrations-track { animation: none; } .bingoo-integrations-copy { display: none !important; } }`}</style>
+            <div className="bingoo-integrations mt-4 overflow-x-auto py-6 [mask-image:linear-gradient(90deg,transparent,#000_6%,#000_94%,transparent)]" tabIndex={0} aria-label="Intégrations disponibles">
+              <div className="bingoo-integrations-track flex w-max">
+                {[0, 1].map((copy) => <div key={copy} aria-hidden={copy === 1 ? true : undefined} className={cx("flex shrink-0 items-center", copy === 1 && "bingoo-integrations-copy")}>
+                  {Object.entries(INTEGRATION_LOGOS).map(([name, src]) => <div key={name} className="flex w-[160px] shrink-0 flex-col items-center justify-center gap-3 px-4 sm:w-[180px]">
+                    <img src={src} alt="" className="h-9 w-[88px] object-contain" decoding="async" />
+                    <span className="whitespace-nowrap text-[13px] font-medium text-ink-soft">{name}</span>
+                  </div>)}
+                </div>)}
+              </div>
+            </div>
         </div>
 
         {/* À propos : la phrase en deux tons et les chiffres en cartes */}
@@ -595,17 +601,6 @@ export default function Landing() {
           {/* 7. Intégrations : logos officiels, défilé continu */}
           <section id="branchements" className={SECTION}>
             <Tete n="05" rub="Intégrations" titre="Ton projet se branche sur tes outils.">Tu colles un identifiant ou une adresse dans les réglages, Bingoo! fait le reste. Rien à coder.</Tete>
-            <style>{`@keyframes bingooIntegrations { from { transform: translateX(0); } to { transform: translateX(-50%); } } .bingoo-integrations-track { animation: bingooIntegrations 48s linear infinite; } .bingoo-integrations:hover .bingoo-integrations-track, .bingoo-integrations:focus-within .bingoo-integrations-track { animation-play-state: paused; } @media (prefers-reduced-motion: reduce) { .bingoo-integrations-track { animation: none; } .bingoo-integrations-copy { display: none !important; } }`}</style>
-            <div className="bingoo-integrations mt-12 overflow-x-auto border-y border-line py-8 [mask-image:linear-gradient(90deg,transparent,#000_6%,#000_94%,transparent)]" tabIndex={0} aria-label="Intégrations disponibles">
-              <div className="bingoo-integrations-track flex w-max">
-                {[0, 1].map((copy) => <div key={copy} aria-hidden={copy === 1 ? true : undefined} className={cx("flex shrink-0 items-center", copy === 1 && "bingoo-integrations-copy")}>
-                  {Object.entries(INTEGRATION_LOGOS).map(([name, src]) => <div key={name} className="flex w-[160px] shrink-0 flex-col items-center justify-center gap-3 px-4 sm:w-[180px]">
-                    <img src={src} alt="" className="h-9 w-[88px] object-contain" decoding="async" />
-                    <span className="whitespace-nowrap text-[13px] font-medium text-ink-soft">{name}</span>
-                  </div>)}
-                </div>)}
-              </div>
-            </div>
             <p className="mt-8 max-w-[760px] text-[16px] leading-relaxed text-ink-soft"><b className="font-semibold text-ink">Rien n'est enfermé.</b> Ton projet vit sur ton nom de domaine, l'argent de tes clients arrive sur ton compte Stripe, et son code est à toi : téléchargeable à tout moment, ou envoyé sur ton dépôt GitHub.</p>
           </section>
         </div>
