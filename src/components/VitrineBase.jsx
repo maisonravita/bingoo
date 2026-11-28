@@ -43,10 +43,10 @@ function Courbe({ valeurs, hauteur = 220, id = "c", etiquettes = true }) {
   return (
     <div>
     <svg viewBox={`0 0 ${w} ${h}`} className="block w-full" preserveAspectRatio="none" style={{ height: hauteur - pb + 4 }} aria-hidden>
-      <defs><linearGradient id={`g-${id}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#E0531F" stopOpacity=".28" /><stop offset="1" stopColor="#E0531F" stopOpacity="0" /></linearGradient></defs>
+      <defs><linearGradient id={`g-${id}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#1765E8" stopOpacity=".28" /><stop offset="1" stopColor="#1765E8" stopOpacity="0" /></linearGradient></defs>
       {[0.25, 0.5, 0.75].map((y) => <line key={y} x1="0" x2={w} y1={pt + y * (h - pb - pt)} y2={pt + y * (h - pb - pt)} stroke="#000" strokeOpacity=".06" strokeDasharray="4 6" />)}
       <path d={`${ligne} L${w},${h - pb} L0,${h - pb} Z`} fill={`url(#g-${id})`} />
-      <path d={ligne} fill="none" stroke="#E0531F" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      <path d={ligne} fill="none" stroke="#1765E8" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
     </svg>
     {etiquettes && <div className="mt-1.5 flex justify-between text-[12px] text-ink-faint" aria-hidden>{mois.map((m, i) => (i % Math.ceil(mois.length / 6) === 0 || i === mois.length - 1) && <span key={i}>{m}</span>)}</div>}
     </div>

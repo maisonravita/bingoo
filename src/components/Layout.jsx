@@ -168,22 +168,22 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, men
     </NavLink>
   );
   return (
-    <div className="min-h-screen bg-[#F1F1F1]">
+    <div className="min-h-screen bg-[#F3F7FC]">
       {extra}
       {/* Barre du haut, noire, comme Shopify */}
-      <header className="fixed inset-x-0 top-0 z-40 hidden h-14 items-center gap-3 bg-[#1A1A1A] px-3 text-white md:flex">
+      <header className="fixed inset-x-0 top-0 z-40 hidden h-14 items-center gap-3 bg-[#0B1B33] px-3 text-white md:flex">
         <div className={cx("flex items-center gap-2", replie ? "w-[52px]" : "w-[228px]")}>
           <button onClick={() => setReplie(!replie)} aria-label={replie ? "Déplier le menu" : "Replier le menu"} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white"><Icon name="side" className="h-[18px] w-[18px]" /></button>
           {!replie && <NavLink to="/explorer/mon-saas" className="flex items-center"><Logo inverse height={24} /></NavLink>}
         </div>
         <form onSubmit={(e) => { e.preventDefault(); if (q.trim()) { nav(`/explorer/demande?q=${encodeURIComponent(q.trim())}`); setQ(""); recherche.current?.blur(); } }}
-          className="mx-auto flex w-full max-w-[560px] items-center gap-2 rounded-lg bg-[#303030] px-3 py-1.5 ring-1 ring-white/10 focus-within:bg-[#3A3A3A] focus-within:ring-white/25">
+          className="mx-auto flex w-full max-w-[560px] items-center gap-2 rounded-full bg-white/10 px-4 py-1.5 ring-1 ring-white/10 focus-within:bg-white/15 focus-within:ring-white/30">
           <Icon name="search" className="h-4 w-4 text-white/55" />
           <input ref={recherche} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un logiciel, une idée, une question…" className="min-w-0 flex-1 bg-transparent text-[13.5px] text-white outline-none placeholder:text-white/45" />
           <kbd className="rounded border border-white/15 px-1.5 text-[11px] text-white/50">⌘ K</kbd>
         </form>
         <div className="flex items-center gap-2">
-          <NavLink to="/explorer/demande" className="hidden lg:flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-semibold text-white/85 hover:bg-white/10"><Icon name="spark" className="h-4 w-4 text-[#F6A06B]" />Demander</NavLink>
+          <NavLink to="/explorer/demande" className="hidden lg:flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-semibold text-white/85 hover:bg-white/10"><Icon name="spark" className="h-4 w-4 text-[#D9F96B]" />Demander</NavLink>
           {invite ? <>
             <button onClick={() => { try { localStorage.setItem("bingoo-connexion", "1"); } catch { /* stockage indisponible */ } supabase.auth.signOut().finally(() => { window.location.hash = "#/connexion?mode=login"; }); }} className="whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-semibold text-white/85 hover:bg-white/10">Se connecter</button>
             <button onClick={() => demanderCompte("Garde tes résultats et reviens quand tu veux.")} className="whitespace-nowrap rounded-lg bg-white px-3 py-1.5 text-[13px] font-semibold text-[#1A1A1A] hover:bg-white/90">Créer mon compte</button>
@@ -200,7 +200,7 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, men
       </header>
 
       {/* Menu */}
-      <aside className={cx("fixed bottom-0 left-0 top-14 z-30 hidden flex-col bg-[#EBEBEB] px-2 pb-2 pt-3 transition-[width] duration-200 md:flex", replie ? "w-[64px]" : "w-[240px]")}>
+      <aside className={cx("fixed bottom-0 left-0 top-14 z-30 hidden flex-col bg-[#E9F0FA] px-2 pb-2 pt-3 transition-[width] duration-200 md:flex", replie ? "w-[64px]" : "w-[240px]")}>
         <nav aria-label="Navigation principale" className="flex-1 overflow-y-auto">
           {sections.map((sec, i) => (
             <div key={sec.titre ?? i} className={cx(i > 0 && "mt-4")}>
@@ -213,13 +213,13 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, men
           <div className="mb-2 rounded-xl bg-white p-3 shadow-[0_1px_0_rgba(0,0,0,.08)]">
             <p className="text-[13px] font-semibold">Garde tes résultats</p>
             <p className="mt-0.5 text-[12px] text-[#616161]">Ton compte garde tes réponses et tes SaaS.</p>
-            <button onClick={() => demanderCompte("Garde tes résultats et reviens quand tu veux.")} className="mt-2 w-full rounded-lg bg-[#1A1A1A] py-1.5 text-[12.5px] font-semibold text-white">Créer mon compte</button>
+            <button onClick={() => demanderCompte("Garde tes résultats et reviens quand tu veux.")} className="mt-2 w-full rounded-full bg-[#0B1B33] py-1.5 text-[12.5px] font-semibold text-white">Créer mon compte</button>
           </div>
         )}
         {!invite && !replie && (
           <NavLink to="/abonnement#credits" className="mb-2 block rounded-xl bg-white px-3 py-2.5 shadow-[0_1px_0_rgba(0,0,0,.08),0_0_0_1px_rgba(0,0,0,.04)] hover:bg-[#FAFAFA]">
             <div className="flex items-center justify-between text-[12.5px]"><span className="font-semibold">Crédits</span><span className="tnum font-semibold">{credits ? credits.solde : "…"}</span></div>
-            <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-[#EBEBEB]"><div className="h-full rounded-full bg-[#1A1A1A] transition-all duration-700" style={{ width: `${pct ?? 0}%` }} /></div>
+            <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-[#EBEBEB]"><div className="h-full rounded-full bg-[#1765E8] transition-all duration-700" style={{ width: `${pct ?? 0}%` }} /></div>
           </NavLink>
         )}
         {bas.length > 0 && <div className="flex flex-col gap-px border-t border-[#D4D4D4] pt-2">{bas.map(lien)}</div>}
@@ -239,13 +239,11 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, men
 // n'ont rien à montrer sans projet ; un outil ou un jeu n'a pas de clients à démarcher.
 function rubriques(ws, invite, projet) {
   const trouver = [
-    { to: "/explorer", label: "Explorer les SaaS et applis", icon: "list", also: ["/explorer/applis", "/explorer/trouver", "/explorer/copier", "/explorer/chiffres", "/explorer/niches", "/explorer/classement", "/explorer/marche", "/explorer/carte", "/explorer/idees", "/explorer/pubs", "/explorer/suivis", "/explorer/bouge", "/explorer/createurs", "/explorer/demande", "/explorer/connecteur"] },
     { to: "/explorer/modeles", label: "Partir d'un modèle", icon: "spark" },
-    { to: "/explorer/motion", label: "Vidéo motion design", icon: "video" },
-    { to: "/explorer/valider", label: "Valider une idée", icon: "shield" },
-    { to: "/explorer/favoris", label: "Mes favoris", icon: "heart" },
+    { to: "/explorer/motion", label: "Créer une vidéo", icon: "video" },
+    { to: "/explorer", label: "Idées qui rapportent", icon: "list", also: ["/explorer/applis", "/explorer/trouver", "/explorer/copier", "/explorer/chiffres", "/explorer/niches", "/explorer/classement", "/explorer/marche", "/explorer/carte", "/explorer/idees", "/explorer/pubs", "/explorer/suivis", "/explorer/bouge", "/explorer/createurs", "/explorer/demande", "/explorer/connecteur"] },
   ];
-  if (invite) return { sections: [{ items: [{ to: "/explorer/trouver", label: "Trouver mon SaaS", icon: "target" }, { to: "/explorer/modeles", label: "Partir d'un modèle", icon: "spark" }] }], bas: [] };
+  if (invite) return { sections: [{ items: [{ to: "/explorer/trouver", label: "Trouver mon idée", icon: "target" }, { to: "/explorer/modeles", label: "Partir d'un modèle", icon: "spark" }] }], bas: [] };
   return {
     sections: [
       { titre: "Mon projet", items: [
@@ -256,7 +254,7 @@ function rubriques(ws, invite, projet) {
         ...(projet ? [{ to: "/explorer/video", label: "Vidéo pub et TikTok", icon: "video", also: ["/explorer/tiktok"] }] : []),
         ...(projet && projet.type !== "outil" ? [{ to: "/explorer/dossier", label: "Mon dossier", icon: "doc", also: ["/explorer/lancer"] }] : []),
       ] },
-      { titre: "Trouver", items: trouver },
+      { titre: "Créer", items: trouver },
     ],
     bas: [],
   };
@@ -303,7 +301,7 @@ export default function Layout({ children }) {
       {more && (
         <div className="fixed inset-0 z-50" onClick={() => setMore(false)}>
           <div className="absolute inset-0 bg-ink/35" />
-          <aside className="absolute left-0 top-0 h-full w-[290px] max-w-[85vw] overflow-y-auto bg-[#EBEBEB] p-3 shadow-2xl rise" onClick={(e) => e.stopPropagation()} aria-label="Menu">
+          <aside className="absolute left-0 top-0 h-full w-[290px] max-w-[85vw] overflow-y-auto bg-[#E9F0FA] p-3 shadow-2xl rise" onClick={(e) => e.stopPropagation()} aria-label="Menu">
             <div className="mb-3 flex items-center justify-between px-1"><Logo height={26} /><button onClick={() => setMore(false)} aria-label="Fermer le menu" className="grid h-9 w-9 place-items-center rounded-lg hover:bg-white text-[18px]">✕</button></div>
             {[...sections, { titre: " ", items: bas }].map((sec, i) => (
               <div key={i} className={cx(i > 0 && "mt-4")}>
@@ -355,7 +353,7 @@ export default function Layout({ children }) {
     <div className="bg-ink text-white text-[13.5px]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center">
         <span className="text-white/80">Tu explores Bingoo! sans compte.</span>
-        <button onClick={() => demanderCompte("Garde tes résultats et reviens quand tu veux.")} className="font-semibold text-[#F6A06B] hover:underline">Créer mon compte</button>
+        <button onClick={() => demanderCompte("Garde tes résultats et reviens quand tu veux.")} className="font-semibold text-[#D9F96B] hover:underline">Créer mon compte</button>
       </div>
     </div>
   );

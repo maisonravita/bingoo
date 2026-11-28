@@ -122,7 +122,7 @@ export default function Explorer({ domaine: fixe }) {
 
 // 6 entrées. Les pages marquées « cachée » restent ouvertes par lien mais ne s'affichent pas dans les sous-onglets
 const RUBRIQUES = [
-  ["Explorer les SaaS et applis", [["liste", "Tous les SaaS", "/explorer"], ["trouver", "Trouver mon SaaS", "/explorer/trouver"], ["modeles", "Partir d'un modèle", "/explorer/modeles"], ["copier", "À lancer", "/explorer/copier"], ["niches", "Par niche", "/explorer/niches"], ["classement", "Classement", "/explorer/classement"], ["marche", "Ce qui monte", "/explorer/marche"], ["applis", "Applis mobiles", "/explorer/applis"],
+  ["Idées qui rapportent", [["liste", "Tous les SaaS", "/explorer"], ["trouver", "Trouver mon idée", "/explorer/trouver"], ["modeles", "Partir d'un modèle", "/explorer/modeles"], ["copier", "À lancer", "/explorer/copier"], ["niches", "Par niche", "/explorer/niches"], ["classement", "Classement", "/explorer/classement"], ["marche", "Ce qui monte", "/explorer/marche"], ["applis", "Applis mobiles", "/explorer/applis"],
     ["chiffres", "Chiffres d'un SaaS", "/explorer/chiffres", true], ["carte", "L'archipel", "/explorer/carte", true], ["idees", "Idées et réussites", "/explorer/idees", true], ["pubs", "Pubs et e-mails", "/explorer/pubs", true], ["suivis", "Mes suivis", "/explorer/suivis", true], ["bouge", "Ce qui a bougé", "/explorer/bouge", true], ["createurs", "Mes SaaS", "/explorer/createurs", true]]],
   ["Valider une idée", [["valider", "Valider une idée", "/explorer/valider"]]],
   ["Mes favoris", [["favoris", "Mes favoris", "/explorer/favoris"]]],
@@ -138,7 +138,7 @@ function Onglets({ actif, trouver }) {
   useEffect(() => { chargerVides().then(setVides); }, []);
   const { session: sess0, ws: ws0 } = useWs();
   const libre = !estInvite(sess0) && !estPaye(ws0);
-  const RUBS = libre ? RUBRIQUES.filter(([l]) => ["Explorer les SaaS et applis", "Valider une idée", "Mes favoris"].includes(l)).map(([l, pages]) => [l, l === "Explorer les SaaS et applis" ? pages.filter(([k]) => ["liste", "trouver", "niches", "classement", "marche"].includes(k)) : pages]) : RUBRIQUES;
+  const RUBS = libre ? RUBRIQUES.filter(([l]) => ["Idées qui rapportent", "Valider une idée", "Mes favoris"].includes(l)).map(([l, pages]) => [l, l === "Idées qui rapportent" ? pages.filter(([k]) => ["liste", "trouver", "niches", "classement", "marche"].includes(k)) : pages]) : RUBRIQUES;
   const rub = RUBS.find(([, pages]) => pages.some(([k]) => k === actif)) ?? RUBS[0];
   const [guide, setGuide] = useState(guideActif);
   const [etape, setEtape] = useState(1);
@@ -175,7 +175,7 @@ const EV = {
   trafic_hausse: ["Gagne du trafic", "#15803D"], trafic_baisse: ["Perd du trafic", "#B91C1C"],
   prix_hausse: ["Hausse de prix", "#B91C1C"], prix_baisse: ["Baisse de prix", "#15803D"], gratuit_ajoute: ["Lance une version gratuite", "#15803D"], gratuit_retire: ["Retire sa version gratuite", "#B91C1C"],
   essai_change: ["Change son essai gratuit", "#92400E"], recrutement_hausse: ["Recrute davantage", "#15803D"], recrutement_baisse: ["Recrute moins", "#92400E"], recrute_debut: ["Commence à recruter", "#15803D"],
-  recrute_fin: ["N'a plus d'offre d'emploi", "#92400E"], nouveaute: ["Publie une nouveauté", "#E0531F"], nouveau_saas: ["Entre dans la base", "#5B5D66"],
+  recrute_fin: ["N'a plus d'offre d'emploi", "#92400E"], nouveaute: ["Publie une nouveauté", "#1765E8"], nouveau_saas: ["Entre dans la base", "#5B5D66"],
 };
 export function evTexte(e) {
   const [l, c] = EV[e.type] ?? [e.type, "#5B5D66"];
@@ -741,7 +741,7 @@ function Sparkline({ pts, h = 44 }) {
   const max = Math.max(...pts.map((p) => p.n)), min = Math.min(...pts.map((p) => p.n));
   const W = 200, xy = pts.map((p, i) => [(i / (pts.length - 1)) * W, h - 4 - ((p.n - min) / Math.max(1, max - min)) * (h - 8)]);
   const d = xy.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
-  return <svg viewBox={`0 0 ${W} ${h}`} className="w-full" style={{ height: h }} preserveAspectRatio="none"><path d={`${d} L${W},${h} L0,${h} Z`} fill="#E0531F" fillOpacity=".1" /><path d={d} fill="none" stroke="#E0531F" strokeWidth="2" vectorEffect="non-scaling-stroke" /></svg>;
+  return <svg viewBox={`0 0 ${W} ${h}`} className="w-full" style={{ height: h }} preserveAspectRatio="none"><path d={`${d} L${W},${h} L0,${h} Z`} fill="#1765E8" fillOpacity=".1" /><path d={d} fill="none" stroke="#1765E8" strokeWidth="2" vectorEffect="non-scaling-stroke" /></svg>;
 }
 
 function Marche() {
@@ -906,7 +906,7 @@ function Clients({ domaine, categorie, tag, titre = "Qui démarcher dans cette n
 }
 
 // ---------------------------------------------------------------- E-mails (bibliothèque)
-const TYPE_MAIL = { promotion: ["Promotion", "#B91C1C"], lancement: ["Lancement", "#E0531F"], contenu: ["Contenu", "#1D4ED8"], evenement: ["Événement", "#7C3AED"], temoignage: ["Témoignage", "#15803D"], relance: ["Relance", "#92400E"], bienvenue: ["Bienvenue", "#0E7490"], autre: ["Autre", "#5B5D66"] };
+const TYPE_MAIL = { promotion: ["Promotion", "#B91C1C"], lancement: ["Lancement", "#1765E8"], contenu: ["Contenu", "#1D4ED8"], evenement: ["Événement", "#7C3AED"], temoignage: ["Témoignage", "#15803D"], relance: ["Relance", "#92400E"], bienvenue: ["Bienvenue", "#0E7490"], autre: ["Autre", "#5B5D66"] };
 function CarteMail({ m, saas }) {
   const { ws } = useWs();
   const [corps, setCorps] = useState(null);
@@ -1051,7 +1051,7 @@ function Histoire({ h, saas, onOuvrir }) {
 const IDEE = {
   importer: ["À lancer en France", "#1D4ED8"],
   gratuit: ["Place pour une offre gratuite", "#15803D"],
-  chauffe: ["Marché qui accélère", "#E0531F"],
+  chauffe: ["Marché qui accélère", "#1765E8"],
 };
 function idees(d) {
   const out = [];
@@ -1527,7 +1527,7 @@ function OuvertureListe({ app, projet }) {
     catch (x) { toast(x.message, "bad"); } finally { setBusy(false); }
   };
   return (
-    <div className="mt-5 rounded-2xl bg-[#F6A06B]/15 border border-[#F6A06B]/30 p-4 flex flex-wrap items-center justify-between gap-3">
+    <div className="mt-5 rounded-2xl bg-[#D9F96B]/15 border border-[#D9F96B]/30 p-4 flex flex-wrap items-center justify-between gap-3">
       {attente.length ? (
         <>
           <p className="text-[14px]"><b>{attente.length} personne{attente.length > 1 ? "s" : ""} attend{attente.length > 1 ? "ent" : ""} l'ouverture</b>{pre ? `, dont ${pre} qui ont déjà payé leur précommande` : ""}. Préviens-les : celles qui ont précommandé retrouvent leur accès en créant leur compte avec la même adresse.</p>
@@ -1572,11 +1572,11 @@ function Validation({ projet, app, recharger }) {
       <div className="mt-4 grid grid-cols-3 gap-2 text-center">
         {[[liste.length, "inscrits"], [pre.length, `précommandes sur ${v.objectif ?? 10}`], [`${Math.round(total).toLocaleString("fr-FR")} €`, "encaissés"]].map(([n, l]) => <div key={l} className="rounded-xl bg-white/5 p-3"><p className="text-[22px] font-black tnum" style={HF}>{n}</p><p className="text-[12px] text-white/55">{l}</p></div>)}
       </div>
-      <div className="mt-3 h-2 rounded-full bg-white/10 overflow-hidden"><div className="h-full bg-[#F6A06B]" style={{ width: `${pct}%` }} /></div>
+      <div className="mt-3 h-2 rounded-full bg-white/10 overflow-hidden"><div className="h-full bg-[#D9F96B]" style={{ width: `${pct}%` }} /></div>
       <p className="mt-2 text-[13px] text-white/70">{pre.length >= (v.objectif ?? 10) ? "Objectif atteint : le marché a dit oui. Construis ton SaaS, tes clients t'attendent." : `Encore ${(v.objectif ?? 10) - pre.length} précommande${(v.objectif ?? 10) - pre.length > 1 ? "s" : ""} pour valider. Partage le lien là où sont tes clients.`}</p>
       {!app.paiement?.actif && (
         <div className="mt-3 rounded-xl bg-white/5 p-3">
-          <p className="text-[13px] text-[#F6A06B]">Pour encaisser les précommandes, branche ton compte Stripe. En attendant, la page récolte les e-mails.</p>
+          <p className="text-[13px] text-[#D9F96B]">Pour encaisser les précommandes, branche ton compte Stripe. En attendant, la page récolte les e-mails.</p>
           <div className="mt-2 flex flex-wrap gap-2"><input type="password" value={cle} onChange={(e) => setCle(e.target.value)} placeholder="Clé secrète Stripe (sk_live_… ou rk_live_…)" autoComplete="off" className="flex-1 min-w-[220px] rounded-lg bg-white/10 border border-white/15 px-3 py-2 text-[13.5px]" />
             <button disabled={busy || cle.trim().length < 20} onClick={brancher} className="rounded-lg bg-white text-ink px-4 py-2 text-[13.5px] font-bold disabled:opacity-50">Brancher Stripe</button></div>
           <p className="mt-1.5 text-[12px] text-white/45">Dans Stripe : Développeurs → Clés API. La clé reste côté serveur : elle n'apparaît jamais dans ta page.</p>
@@ -1586,7 +1586,7 @@ function Validation({ projet, app, recharger }) {
         <label className="flex items-center gap-2">Objectif <input type="number" min={1} defaultValue={v.objectif ?? 10} onBlur={(e) => Number(e.target.value) !== v.objectif && regler({ objectif: e.target.value })} className="w-16 rounded-lg bg-white/10 border border-white/15 px-2 py-1" /> précommandes</label>
         <label className="flex items-center gap-2">Remise des premiers <input type="number" min={0} max={90} defaultValue={v.remise ?? 30} onBlur={(e) => Number(e.target.value) !== v.remise && regler({ remise: e.target.value })} className="w-16 rounded-lg bg-white/10 border border-white/15 px-2 py-1" /> %</label>
       </div>
-      {liste.length > 0 && <details className="mt-3"><summary className="cursor-pointer text-[13px] text-white/70">Voir les {liste.length} inscrits</summary><ul className="mt-2 max-h-48 overflow-y-auto text-[13px] divide-y divide-white/10">{liste.map((x) => <li key={x.email} className="py-1.5 flex justify-between gap-3"><span className="truncate">{x.email}</span><span className={x.precommande ? "text-[#F6A06B] font-semibold" : "text-white/45"}>{x.precommande ? `précommande ${x.formule ?? ""} · ${x.montant} €` : "liste d'attente"}</span></li>)}</ul></details>}
+      {liste.length > 0 && <details className="mt-3"><summary className="cursor-pointer text-[13px] text-white/70">Voir les {liste.length} inscrits</summary><ul className="mt-2 max-h-48 overflow-y-auto text-[13px] divide-y divide-white/10">{liste.map((x) => <li key={x.email} className="py-1.5 flex justify-between gap-3"><span className="truncate">{x.email}</span><span className={x.precommande ? "text-[#D9F96B] font-semibold" : "text-white/45"}>{x.precommande ? `précommande ${x.formule ?? ""} · ${x.montant} €` : "liste d'attente"}</span></li>)}</ul></details>}
       <p className="mt-3 text-[12.5px] text-white/50">Quand tu construis, Bingoo! garde la même adresse : ta page de précommande devient ton SaaS, et ta liste reste ici.</p>
     </div>
   );
@@ -1686,8 +1686,8 @@ function Verification({ app, recharger }) {
   const ko = (app.verif?.resultats ?? []).filter((r) => !r.ok).length;
   return (
     <div className="mt-4 flex items-center gap-2 text-[13.5px]">
-      {aFaire ? <><span className="h-4 w-4 rounded-full border-2 border-white/20 border-t-[#F6A06B] animate-spin" /><span className="text-white/80">Bingoo! teste chaque écran de ton SaaS…</span></>
-        : enReparation ? <><span className="h-4 w-4 rounded-full border-2 border-white/20 border-t-[#F6A06B] animate-spin" /><span className="text-white/80">Bingoo! répare {app.verif.repare.length} écran{app.verif.repare.length > 1 ? "s" : ""} qui ne s'ouvrai{app.verif.repare.length > 1 ? "ent" : "t"} pas bien…</span></>
+      {aFaire ? <><span className="h-4 w-4 rounded-full border-2 border-white/20 border-t-[#D9F96B] animate-spin" /><span className="text-white/80">Bingoo! teste chaque écran de ton SaaS…</span></>
+        : enReparation ? <><span className="h-4 w-4 rounded-full border-2 border-white/20 border-t-[#D9F96B] animate-spin" /><span className="text-white/80">Bingoo! répare {app.verif.repare.length} écran{app.verif.repare.length > 1 ? "s" : ""} qui ne s'ouvrai{app.verif.repare.length > 1 ? "ent" : "t"} pas bien…</span></>
         : ko ? <span className="text-[#FCA5A5]">{ko} écran{ko > 1 ? "s" : ""} sur {n} ne s'ouvre{ko > 1 ? "nt" : ""} toujours pas bien. Demande sa correction ci-dessous en une phrase.</span>
         : <span className="text-[#86EFAC]">✓ Testé par Bingoo! : les {n} écrans s'ouvrent et affichent leurs données.</span>}
       {aFaire && <AppCadre slug={app.slug} spec={app.spec} version={app.version} verif className="absolute -left-[9999px] top-0 w-[1200px] h-[800px]" />}
@@ -1746,7 +1746,7 @@ function Construire({ projet }) {
     <section className="mt-5 rounded-3xl bg-ink text-white p-6 sm:p-8 print:hidden">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-2xl">
-          <p className="text-[13px] font-bold uppercase tracking-wide text-[#F6A06B]">Ton SaaS en ligne</p>
+          <p className="text-[13px] font-bold uppercase tracking-wide text-[#D9F96B]">Ton SaaS en ligne</p>
           <h2 className="mt-1 text-[26px] sm:text-[32px] font-black leading-[1.08]" style={HF}>{pret ? `${projet.nom} tourne déjà.` : `Bingoo! construit ${projet.nom} pour toi.`}</h2>
           <p className="mt-2 text-white/70 text-[15px]">{pret ? "Ton site, les comptes de tes clients et chaque écran de l'application, avec des données d'exemple. Partage le lien, essaie-le, et demande des changements en une phrase." : "Bingoo! écrit et met en ligne la première version : le site avec tes prix, la création de compte, et les écrans du produit qui marchent pour de vrai. Trois à cinq minutes."}</p>
         </div>
@@ -1763,11 +1763,11 @@ function Construire({ projet }) {
       {pret && app.validation && app.statut !== "en_cours" && <OuvertureListe app={app} projet={projet} />}
       {app?.statut === "en_cours" ? (
         <div className="mt-6 rounded-2xl bg-white/5 border border-white/10 p-5">
-          <div className="flex items-center gap-3"><span className="h-5 w-5 rounded-full border-2 border-white/20 border-t-[#F6A06B] animate-spin" /><p className="font-semibold">{app.etape ?? "Construction en cours"}…</p></div>
+          <div className="flex items-center gap-3"><span className="h-5 w-5 rounded-full border-2 border-white/20 border-t-[#D9F96B] animate-spin" /><p className="font-semibold">{app.etape ?? "Construction en cours"}…</p></div>
           <ol className="mt-4 grid sm:grid-cols-3 gap-2 text-[13px]">
             {["Conception des données et des écrans", "Écriture et vérification du code", "Mise en ligne"].map((t, i) => {
               const ou = /Écriture|Modification/.test(app.etape ?? "") ? 1 : 0;
-              return <li key={t} className={cx("rounded-xl px-3 py-2", i < ou ? "bg-[#F6A06B]/20" : i === ou ? "bg-white/10" : "bg-white/5 text-white/45")}>{i < ou ? "✓ " : ""}{t}</li>;
+              return <li key={t} className={cx("rounded-xl px-3 py-2", i < ou ? "bg-[#D9F96B]/20" : i === ou ? "bg-white/10" : "bg-white/5 text-white/45")}>{i < ou ? "✓ " : ""}{t}</li>;
             })}
           </ol>
           <p className="mt-3 text-[12.5px] text-white/50">Tu peux quitter cette page : la construction continue et ton SaaS t'attendra ici.</p>
@@ -1781,7 +1781,7 @@ function Construire({ projet }) {
       ) : null}
 
       {pret && attente && (
-        <div className="mt-6 rounded-2xl bg-[#F6A06B]/15 border border-[#F6A06B]/40 p-4 flex flex-wrap items-center gap-3">
+        <div className="mt-6 rounded-2xl bg-[#D9F96B]/15 border border-[#D9F96B]/40 p-4 flex flex-wrap items-center gap-3">
           <div className="flex-1 min-w-[260px]">
             <p className="font-bold">Aperçu : {(attente._modif.liste ?? [attente._modif]).length > 1 ? `${(attente._modif.liste ?? []).length} modifications en attente` : attente._modif.nouveau ? `nouvel écran « ${attente._modif.titre} »` : `« ${attente._modif.titre} » modifié`}</p>
             <ul className="mt-1 text-[13px] text-white/70 space-y-0.5">{(attente._modif.liste ?? [attente._modif]).map((m, i) => <li key={i}>· {m.nouveau ? "Nouvel écran" : m.titre} : {m.demande.slice(0, 140)}</li>)}</ul>
@@ -1862,9 +1862,9 @@ function OngletCroissance({ app, appel, projet, allerA }) {
             const mois = reste != null && d.abonnes_30j > 0 ? Math.ceil(reste / d.abonnes_30j) : null;
             const pct = Math.min(100, Math.round((d.mrr / p) * 100));
             return (
-              <div key={p} className={cx("rounded-xl p-3", d.mrr >= p ? "bg-[#F6A06B]/20" : "bg-white/5")}>
+              <div key={p} className={cx("rounded-xl p-3", d.mrr >= p ? "bg-[#D9F96B]/20" : "bg-white/5")}>
                 <p className="text-[20px] font-black tnum" style={HF}>{e(p)} <span className="text-[12px] font-medium text-white/50">par mois</span></p>
-                <div className="mt-2 h-1.5 rounded-full bg-white/10 overflow-hidden"><div className="h-full bg-[#F6A06B]" style={{ width: `${pct}%` }} /></div>
+                <div className="mt-2 h-1.5 rounded-full bg-white/10 overflow-hidden"><div className="h-full bg-[#D9F96B]" style={{ width: `${pct}%` }} /></div>
                 <p className="mt-2 text-[12.5px] text-white/70">{d.mrr >= p ? "✓ Atteint" : clients == null ? "Fixe tes prix pour calculer ce palier" : `${clients.toLocaleString("fr-FR")} clients au total, encore ${reste.toLocaleString("fr-FR")}`}</p>
                 {d.mrr < p && clients != null && <p className="text-[12px] text-white/45">{mois == null ? "La date s'affiche dès tes premiers abonnés" : mois <= 24 ? `≈ ${mois} mois au rythme actuel` : `Plus de 2 ans au rythme actuel : vise ${Math.ceil(reste / 12).toLocaleString("fr-FR")} nouveaux abonnés par mois pour y être dans un an`}</p>}
               </div>
@@ -1873,7 +1873,7 @@ function OngletCroissance({ app, appel, projet, allerA }) {
         </div>
       </div>
       <div className="rounded-xl bg-white/5 border border-white/10 p-4">
-        <p className="text-[12px] font-bold uppercase tracking-wide text-[#F6A06B]">Ta priorité maintenant</p>
+        <p className="text-[12px] font-bold uppercase tracking-wide text-[#D9F96B]">Ta priorité maintenant</p>
         <p className="mt-1 font-bold">{etape[1]}</p>
         <p className="mt-1 text-[13.5px] text-white/70">{etape[2]}</p>
       </div>
@@ -1889,11 +1889,11 @@ function OngletCroissance({ app, appel, projet, allerA }) {
                 <div key={c.k} className="rounded-xl bg-white/5 p-3">
                   <p className="font-semibold text-[14px]">{titre}</p>
                   <p className="mt-0.5 text-[13px] text-white/65">{texte}</p>
-                  <div className="mt-1.5 flex gap-3 text-[12.5px]"><a href={c.url} target="_blank" rel="noopener noreferrer" className="underline text-white/60">Voir le sien</a>{onglet && <button onClick={() => allerA(onglet)} className="underline text-[#F6A06B]">Faire ma version</button>}</div>
+                  <div className="mt-1.5 flex gap-3 text-[12.5px]"><a href={c.url} target="_blank" rel="noopener noreferrer" className="underline text-white/60">Voir le sien</a>{onglet && <button onClick={() => allerA(onglet)} className="underline text-[#D9F96B]">Faire ma version</button>}</div>
                 </div>
               );
             })}
-            {m.emails > 0 && <div className="rounded-xl bg-white/5 p-3"><p className="font-semibold text-[14px]">Ses e-mails ({m.emails} reçus)</p><p className="mt-0.5 text-[13px] text-white/65">{m.nom} relance ses inscrits par e-mail. Lis-les dans Tendances → Pubs et e-mails, puis active tes propres relances.</p><button onClick={() => allerA("emails")} className="mt-1.5 underline text-[12.5px] text-[#F6A06B]">Mes e-mails</button></div>}
+            {m.emails > 0 && <div className="rounded-xl bg-white/5 p-3"><p className="font-semibold text-[14px]">Ses e-mails ({m.emails} reçus)</p><p className="mt-0.5 text-[13px] text-white/65">{m.nom} relance ses inscrits par e-mail. Lis-les dans Tendances → Pubs et e-mails, puis active tes propres relances.</p><button onClick={() => allerA("emails")} className="mt-1.5 underline text-[12.5px] text-[#D9F96B]">Mes e-mails</button></div>}
             {m.canaux.length === 0 && m.emails === 0 && <p className="text-[13px] text-white/50">Aucun canal visible sur son site pour l'instant : Bingoo! le relit chaque semaine.</p>}
           </div>
           {m.lecons.length > 0 && (
@@ -1986,7 +1986,7 @@ const champSombre = "w-full rounded-xl bg-white/10 border border-white/15 px-3 p
 const btnSombre = "rounded-xl bg-white/10 px-4 py-2 text-[13.5px] font-semibold hover:bg-white/20 disabled:opacity-50";
 const btnAccent = "rounded-xl bg-accent px-4 py-2 text-[13.5px] font-bold hover:bg-accent-dark disabled:opacity-50";
 const Explication = ({ children }) => <p className="text-[13.5px] text-white/65 max-w-3xl">{children}</p>;
-const TableDns = ({ dns }) => <table className="mt-2 w-full font-mono text-[11.5px]"><thead><tr className="text-left text-white/45"><th className="py-1 font-medium">Type</th><th className="font-medium">Nom</th><th className="font-medium">Valeur</th></tr></thead><tbody>{dns.map((r, i) => <tr key={i} className="border-t border-white/10 align-top"><td className="py-1 pr-2">{r.type}{r.ok ? " ✓" : ""}</td><td className="pr-2 break-all"><button type="button" title="Copier" onClick={() => navigator.clipboard?.writeText(r.nom)} className="text-left hover:text-[#F6A06B]">{r.nom} ⧉</button></td><td className="break-all"><button type="button" title="Copier" onClick={() => navigator.clipboard?.writeText(r.valeur)} className="text-left hover:text-[#F6A06B]">{r.valeur} ⧉</button>{r.priorite != null ? ` (priorité ${r.priorite})` : ""}</td></tr>)}</tbody></table>;
+const TableDns = ({ dns }) => <table className="mt-2 w-full font-mono text-[11.5px]"><thead><tr className="text-left text-white/45"><th className="py-1 font-medium">Type</th><th className="font-medium">Nom</th><th className="font-medium">Valeur</th></tr></thead><tbody>{dns.map((r, i) => <tr key={i} className="border-t border-white/10 align-top"><td className="py-1 pr-2">{r.type}{r.ok ? " ✓" : ""}</td><td className="pr-2 break-all"><button type="button" title="Copier" onClick={() => navigator.clipboard?.writeText(r.nom)} className="text-left hover:text-[#D9F96B]">{r.nom} ⧉</button></td><td className="break-all"><button type="button" title="Copier" onClick={() => navigator.clipboard?.writeText(r.valeur)} className="text-left hover:text-[#D9F96B]">{r.valeur} ⧉</button>{r.priorite != null ? ` (priorité ${r.priorite})` : ""}</td></tr>)}</tbody></table>;
 
 // 1. Le jumeau : ce que sort le SaaS d'inspiration, à ajouter en un clic
 function OngletJumeau({ app, appel, agir, busy, projet, onChange }) {
@@ -2022,7 +2022,7 @@ function OngletJumeau({ app, appel, agir, busy, projet, onChange }) {
               <p className="mt-1 text-[12px] text-white/40">{new Date(x.at).toLocaleDateString("fr-FR")}{x.source && <> · <a href={x.source} target="_blank" rel="noreferrer" className="underline">source</a></>}</p>
             </div>
             {x.statut === "ajoutee" ? <span className="rounded-lg bg-[#15803D]/30 px-2.5 py-1 text-[12px] font-bold text-[#86EFAC]">{x.type === "prix" ? "PRIX APPLIQUÉS" : "EN LIGNE"}</span>
-              : enApercu.has(x.id) ? <span className="rounded-lg bg-[#F6A06B]/25 px-2.5 py-1 text-[12px] font-bold text-[#F6A06B]">EN APERÇU · À VALIDER EN HAUT</span>
+              : enApercu.has(x.id) ? <span className="rounded-lg bg-[#D9F96B]/25 px-2.5 py-1 text-[12px] font-bold text-[#D9F96B]">EN APERÇU · À VALIDER EN HAUT</span>
               : enCours[x.id] || (app.statut === "en_cours" && Object.keys(enCours).length) ? <span className="rounded-lg bg-white/10 px-2.5 py-1 text-[12px] font-bold">CODAGE EN COURS…</span>
               : x.type === "prix" && x.donnees?.formules ? (
                 <div className="flex gap-2"><button onClick={() => prix(x)} disabled={!!busy} className={btnAccent}>Appliquer ces prix</button><button onClick={() => ignorer(x)} className={btnSombre}>Garder les miens</button></div>
@@ -2333,7 +2333,7 @@ function OngletLancement({ app, appel, agir, busy, projet, onChange }) {
         </div>
         <div className="rounded-xl bg-white/[.06] p-4">
           <p className="font-bold">Les 30 premiers jours</p>
-          <ul className="mt-2 space-y-1.5">{base.plan.map(([k, q, t]) => <li key={k}><label className="flex gap-2.5 text-[13.5px] cursor-pointer"><input type="checkbox" checked={!!fait[k]} onChange={() => cocher(k)} className="mt-1" /><span className={cx(fait[k] && "line-through text-white/40")}><b className="text-[#F6A06B]">{q}</b> · {t}</span></label></li>)}</ul>
+          <ul className="mt-2 space-y-1.5">{base.plan.map(([k, q, t]) => <li key={k}><label className="flex gap-2.5 text-[13.5px] cursor-pointer"><input type="checkbox" checked={!!fait[k]} onChange={() => cocher(k)} className="mt-1" /><span className={cx(fait[k] && "line-through text-white/40")}><b className="text-[#D9F96B]">{q}</b> · {t}</span></label></li>)}</ul>
         </div>
       </div>
 
@@ -2344,7 +2344,7 @@ function OngletLancement({ app, appel, agir, busy, projet, onChange }) {
 
       <div>
         <p className="font-bold">Les e-mails de lancement <span className="font-normal text-white/50 text-[13px]">· à envoyer toi-même, remplace {"{prenom}"} et {"{entreprise}"}</span></p>
-        <div className="mt-2 grid md:grid-cols-3 gap-2">{emails.map((m, i) => <div key={i} className="rounded-xl bg-white/[.06] p-3 flex flex-col"><p className="text-[12px] font-bold uppercase tracking-wide text-[#F6A06B]">{m.but}</p><p className="mt-1 font-semibold text-[14px]">{m.sujet}</p><p className="mt-1 text-[12.5px] text-white/65 whitespace-pre-line flex-1">{String(m.corps).replace("{lien de la démo}", demo)}</p><button onClick={() => copier(`${m.sujet}\n\n${String(m.corps).replace("{lien de la démo}", demo)}`)} className={cx(btnSombre, "mt-2 self-start")}>Copier</button></div>)}</div>
+        <div className="mt-2 grid md:grid-cols-3 gap-2">{emails.map((m, i) => <div key={i} className="rounded-xl bg-white/[.06] p-3 flex flex-col"><p className="text-[12px] font-bold uppercase tracking-wide text-[#D9F96B]">{m.but}</p><p className="mt-1 font-semibold text-[14px]">{m.sujet}</p><p className="mt-1 text-[12.5px] text-white/65 whitespace-pre-line flex-1">{String(m.corps).replace("{lien de la démo}", demo)}</p><button onClick={() => copier(`${m.sujet}\n\n${String(m.corps).replace("{lien de la démo}", demo)}`)} className={cx(btnSombre, "mt-2 self-start")}>Copier</button></div>)}</div>
       </div>
 
       <div className="rounded-xl bg-white/[.06] p-4">
@@ -2378,7 +2378,7 @@ function OngletEncaisser({ app, appel, agir, busy }) {
   const connecter = async () => { setPart(true); try { const r = await appel("stripe-connect"); window.location.href = r.url; } catch (e) { setPart(false); setCleVisible(true); toast(e.message, "bad"); } };
   return pay.compte ? (
     <div className="space-y-2.5 max-w-xl">
-      <p className="text-[14px] text-white/75">Stripe branché : <b className="text-white">{pay.compte}</b>{pay.test && <span className="ml-1.5 rounded bg-[#F6A06B]/25 px-1.5 py-0.5 text-[11px] font-bold text-[#F6A06B]">MODE TEST</span>}</p>
+      <p className="text-[14px] text-white/75">Stripe branché : <b className="text-white">{pay.compte}</b>{pay.test && <span className="ml-1.5 rounded bg-[#D9F96B]/25 px-1.5 py-0.5 text-[11px] font-bold text-[#D9F96B]">MODE TEST</span>}</p>
       <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" checked={!!pay.actif} disabled={!!busy} onChange={(e) => agir("actif", () => appel("paiement", { actif: e.target.checked }), e.target.checked ? "Abonnements activés" : "Application gratuite")} />Abonnement obligatoire après l'essai</label>
       <label className="flex items-center gap-2 text-[14px]">Modèle <select value={pay.modele ?? "abonnement"} onChange={(e) => agir("modele", () => appel("paiement", { modele: e.target.value }), e.target.value === "unique" ? "Paiement unique : tes clients paient une fois, accès à vie" : "Abonnement mensuel enregistré")} className="rounded-lg bg-white/10 border border-white/15 px-2 py-1"><option value="abonnement" className="text-ink">Abonnement mensuel (SaaS)</option><option value="unique" className="text-ink">Paiement unique, accès à vie (appli web)</option></select></label>
       <label className="flex items-center gap-2 text-[14px]">Essai gratuit <input type="number" min={0} max={60} value={essai} onChange={(e) => setEssai(e.target.value)} onBlur={() => Number(essai) !== Number(pay.essai_jours ?? 14) && agir("essai", () => appel("paiement", { essai_jours: Number(essai) }), "Durée d'essai enregistrée")} className="w-16 rounded-lg bg-white/10 border border-white/15 px-2 py-1" /> jours</label>
@@ -2429,7 +2429,7 @@ function OngletPrix({ app, appel, agir, busy }) {
           <div className="flex gap-1.5">{[["prix", "Tester les prix"], ["essai", "Tester la durée d'essai"]].map(([k, l]) => <button key={k} onClick={() => setType(k)} className={cx("rounded-lg px-3 py-1.5 text-[13.5px] font-semibold", type === k ? "bg-white text-ink" : "bg-white/10")}>{l}</button>)}</div>
           {type === "prix" ? <label className="block text-[13.5px]">Prix B : tes prix <input type="number" step={5} min={-50} max={100} value={ecart} onChange={(e) => setEcart(e.target.value)} className="mx-1 w-20 rounded-lg bg-white/10 border border-white/15 px-2 py-1" /> % <span className="text-white/50">({decrire("B")})</span></label>
             : <label className="block text-[13.5px]">Essai B : <input type="number" min={0} max={60} value={essaiB} onChange={(e) => setEssaiB(e.target.value)} className="mx-1 w-20 rounded-lg bg-white/10 border border-white/15 px-2 py-1" /> jours <span className="text-white/50">(A : {app.paiement?.essai_jours ?? 14} jours)</span></label>}
-          {type === "essai" && !app.paiement?.actif && <p className="text-[12.5px] text-[#F6A06B]">Branche Stripe (onglet « Encaisser ») pour que la durée d'essai compte.</p>}
+          {type === "essai" && !app.paiement?.actif && <p className="text-[12.5px] text-[#D9F96B]">Branche Stripe (onglet « Encaisser ») pour que la durée d'essai compte.</p>}
           <button disabled={!!busy} onClick={lancer} className={btnAccent}>Lancer le test</button>
         </div>
       )}
@@ -2457,7 +2457,7 @@ function OngletPrix({ app, appel, agir, busy }) {
           {p != null && (
             <div>
               <div className="flex justify-between text-[12.5px] text-white/60"><span>Probabilité que B fasse mieux ({r.mesure})</span><b className="text-white">{Math.round(p * 100)} %</b></div>
-              <div className="mt-1 h-2 rounded-full bg-white/10 overflow-hidden relative"><div className="h-full rounded-full" style={{ width: `${p * 100}%`, background: p >= 0.95 ? "#22C55E" : p <= 0.05 ? "#F87171" : "#F6A06B" }} /><span className="absolute top-0 h-full w-px bg-white/50" style={{ left: "95%" }} /><span className="absolute top-0 h-full w-px bg-white/50" style={{ left: "5%" }} /></div>
+              <div className="mt-1 h-2 rounded-full bg-white/10 overflow-hidden relative"><div className="h-full rounded-full" style={{ width: `${p * 100}%`, background: p >= 0.95 ? "#22C55E" : p <= 0.05 ? "#F87171" : "#D9F96B" }} /><span className="absolute top-0 h-full w-px bg-white/50" style={{ left: "95%" }} /><span className="absolute top-0 h-full w-px bg-white/50" style={{ left: "5%" }} /></div>
               <p className="mt-1 text-[12px] text-white/45">{r.gagnant ? `Gagnant sûr : la version ${r.gagnant}.` : !r.assez ? `Encore ${Math.max(0, 50 - Math.min(r.resultats.A.vues, r.resultats.B.vues))} visites par côté au moins.` : "Pas encore assez net : on continue."} {r.mesure === "taux d'inscription" ? "Dès 5 abonnés, la mesure passe au revenu par visite." : ""}</p>
             </div>
           )}
@@ -2523,7 +2523,7 @@ function OngletEmails({ app, appel, agir, busy }) {
 
       {e ? (
         <div className="rounded-xl bg-white/[.06] p-4">
-          <p className="text-[14px]">Domaine d'envoi : <b>{e.domaine}</b> <span className={cx("ml-1 rounded px-1.5 py-0.5 text-[11px] font-bold", e.statut === "ok" ? "bg-[#15803D]/30 text-[#86EFAC]" : "bg-[#F6A06B]/25 text-[#F6A06B]")}>{e.statut === "ok" ? "VÉRIFIÉ" : "EN ATTENTE DU DNS"}</span></p>
+          <p className="text-[14px]">Domaine d'envoi : <b>{e.domaine}</b> <span className={cx("ml-1 rounded px-1.5 py-0.5 text-[11px] font-bold", e.statut === "ok" ? "bg-[#15803D]/30 text-[#86EFAC]" : "bg-[#D9F96B]/25 text-[#D9F96B]")}>{e.statut === "ok" ? "VÉRIFIÉ" : "EN ATTENTE DU DNS"}</span></p>
           {e.statut !== "ok" && <><p className="mt-2 text-[12.5px] text-white/60">Ajoute ces enregistrements chez ton registraire :</p><TableDns dns={e.dns ?? []} /></>}
           <div className="mt-3 flex gap-2">{e.statut !== "ok" && <button disabled={!!busy} onClick={() => agir("ev", () => appel("email-verifier"), null)} className={btnSombre}>{busy === "ev" ? "Vérification…" : "Vérifier"}</button>}<button disabled={!!busy} onClick={() => agir("ed", () => appel("email-domaine", { domaine: "" }), "Domaine d'envoi retiré")} className={btnSombre}>Retirer</button></div>
         </div>
@@ -2640,7 +2640,7 @@ function BadgeBingoo({ app, appel, agir, busy, mb }) {
       {mb ? (
         <label className="mt-2 flex items-center gap-2 text-[13.5px]"><input type="checkbox" checked={sans} disabled={!!busy} onChange={(e) => { const v = e.target.checked; agir("badge", async () => { await appel("badge", { sans: v }); setSans(v); }, v ? "Badge retiré" : "Badge remis"); }} />Retirer le badge de mes pages en ligne</label>
       ) : (
-        <p className="mt-1 text-[13px] text-white/60">Il s'affiche en bas de tes pages en ligne. Pour le retirer et mettre ton {app.spec?.type === "site" ? "site" : "SaaS"} sur ton propre nom de domaine, passe à l'offre <b className="text-white">Lancer Pro</b>. <a href="#/abonnement?formule=lancer_pro" className="font-semibold text-[#F6A06B] underline underline-offset-2">Voir l'offre</a></p>
+        <p className="mt-1 text-[13px] text-white/60">Il s'affiche en bas de tes pages en ligne. Pour le retirer et mettre ton {app.spec?.type === "site" ? "site" : "SaaS"} sur ton propre nom de domaine, passe à l'offre <b className="text-white">Lancer Pro</b>. <a href="#/abonnement?formule=lancer_pro" className="font-semibold text-[#D9F96B] underline underline-offset-2">Voir l'offre</a></p>
       )}
     </div>
   );
@@ -2660,7 +2660,7 @@ function OngletDomaineInterne({ app, appel, agir, busy }) {
   useEffect(() => { if (app.domaine && app.domaine_statut !== "ok") appel("domaine-verifier").then((r) => { setDns(r.dns); setReg(r.registraire); }, () => {}); }, [app.domaine]); // eslint-disable-line react-hooks/exhaustive-deps
   return app.domaine ? (
     <div className="max-w-2xl">
-      <p className="text-[14px]"><b>{app.domaine}</b> <span className={cx("ml-1 rounded px-1.5 py-0.5 text-[11px] font-bold", app.domaine_statut === "ok" ? "bg-[#15803D]/30 text-[#86EFAC]" : "bg-[#F6A06B]/25 text-[#F6A06B]")}>{app.domaine_statut === "ok" ? "EN LIGNE" : "EN ATTENTE DU DNS"}</span></p>
+      <p className="text-[14px]"><b>{app.domaine}</b> <span className={cx("ml-1 rounded px-1.5 py-0.5 text-[11px] font-bold", app.domaine_statut === "ok" ? "bg-[#15803D]/30 text-[#86EFAC]" : "bg-[#D9F96B]/25 text-[#D9F96B]")}>{app.domaine_statut === "ok" ? "EN LIGNE" : "EN ATTENTE DU DNS"}</span></p>
       {app.domaine_statut !== "ok" && dns && <>
         <p className="mt-2 text-[12.5px] text-white/60">{reg?.nom ? <>Ton domaine est chez <b className="text-white">{reg.nom}</b>. Ouvre ses réglages DNS et ajoute ces lignes :</> : "Chez ton registraire (OVH, Gandi, IONOS…), ajoute ces lignes :"}</p>
         {reg?.lien && <a href={reg.lien} target="_blank" rel="noreferrer" className="mt-2 inline-block rounded-lg bg-accent px-3.5 py-2 text-[13px] font-bold hover:bg-accent-dark">Ouvrir les DNS chez {reg.nom} ↗</a>}
@@ -2717,7 +2717,7 @@ function OngletIA({ app, appel, agir, busy }) {
       {!e.cle && (
         <div>
           <p className="text-[13.5px]">Ce mois-ci : <b>{e.mois.toLocaleString("fr-FR")}</b> / {e.inclus.toLocaleString("fr-FR")} réponses</p>
-          <div className="mt-1.5 h-2 rounded-full bg-white/10 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${pct}%`, background: pct >= 90 ? "#F87171" : "#F6A06B" }} /></div>
+          <div className="mt-1.5 h-2 rounded-full bg-white/10 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${pct}%`, background: pct >= 90 ? "#F87171" : "#D9F96B" }} /></div>
         </div>
       )}
       {e.cle ? (
@@ -3270,7 +3270,7 @@ export function TrouveTonSaas() {
         <div className="relative -mx-4 sm:-mx-6 -mt-8 px-4 sm:px-6 pt-10 pb-16 overflow-hidden">
           <div className="pointer-events-none absolute inset-0" style={{ WebkitMaskImage: "linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent)", maskImage: "linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent)" }} aria-hidden>
             <div className="fx-grille" />
-            <span className="fx-aurore h-[260px] w-[260px] bg-[#F6A06B] left-[8%] top-10" />
+            <span className="fx-aurore h-[260px] w-[260px] bg-[#D9F96B] left-[8%] top-10" />
             <span className="fx-aurore h-[240px] w-[240px] bg-[#9B6BFF] right-[8%] top-40" style={{ animationDelay: "-6s" }} />
           </div>
           <div className="relative z-[1] mx-auto max-w-6xl lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10 lg:items-start">
@@ -3433,7 +3433,7 @@ function Jauge({ valeur, onChange }) {
       <p className="mt-2 text-[52px] sm:text-[64px] font-black leading-none tracking-tight tnum fx-texte" style={HF}>{valeur.toLocaleString("fr-FR")} €</p>
       <p className="mt-1 text-[14px] text-ink-soft">par mois</p>
       <input type="range" min={OBJ_MIN} max={OBJ_MAX} step={500} value={valeur} onChange={(e) => onChange(Number(e.target.value))} aria-label="Revenu espéré par mois"
-        className="jauge mt-8 w-full" style={{ background: `linear-gradient(90deg, #E0531F, #9B6BFF ${pct}%, #ECEAE4 ${pct}%)` }} />
+        className="jauge mt-8 w-full" style={{ background: `linear-gradient(90deg, #1765E8, #9B6BFF ${pct}%, #ECEAE4 ${pct}%)` }} />
       <div className="mt-2 flex justify-between text-[12px] text-ink-faint tnum"><span>{OBJ_MIN.toLocaleString("fr-FR")} €</span><span>{OBJ_MAX.toLocaleString("fr-FR")} € et plus</span></div>
       <p className="mt-6 rounded-2xl bg-paper px-4 py-3 text-[14.5px]">Au prix d'entrée médian d'un SaaS (17 € par mois), c'est environ <b className="tnum">{clients.toLocaleString("fr-FR")} clients</b>. Un repère, pas une promesse.</p>
     </div>
@@ -4737,7 +4737,7 @@ function Classement() {
 }
 
 // ---------------------------------------------------------------- SaaS qui s'endorment : à racheter, ou leurs clients à récupérer
-const couleurScore = (n) => n >= 60 ? "#B91C1C" : n >= 45 ? "#E0531F" : "#D97706";
+const couleurScore = (n) => n >= 60 ? "#B91C1C" : n >= 45 ? "#1765E8" : "#D97706";
 const ScoreSommeil = ({ n }) => (
   <div className="w-24 shrink-0"><div className="flex items-baseline justify-between"><span className="text-[18px] font-black tnum" style={{ color: couleurScore(n), ...HF }}>{n}</span><span className="text-[10.5px] text-ink-faint">/ 100</span></div><div className="h-1.5 rounded-full bg-paper overflow-hidden"><div className="h-full rounded-full" style={{ width: `${n}%`, background: couleurScore(n) }} /></div></div>
 );
@@ -4868,7 +4868,7 @@ function Carte() {
         <div className="absolute left-3 top-3 z-20 flex max-w-[min(420px,calc(100%-24px))] items-start gap-3 rounded-2xl bg-[#1A1340]/90 p-3 text-white shadow-lg">
           <svg viewBox="0 0 64 64" className="h-12 w-12 shrink-0" aria-hidden>
             <rect width="64" height="64" rx="14" fill="#2B1F6B" />
-            <path d="M22 50c-2-14 4-28 16-30 9-1 14 6 12 14-1 5-5 8-10 8l4 8z" fill="#E0531F" />
+            <path d="M22 50c-2-14 4-28 16-30 9-1 14 6 12 14-1 5-5 8-10 8l4 8z" fill="#1765E8" />
             <path d="M38 20c6-1 11 3 12 9l-8-2z" fill="#F6C343" />
             <path d="M50 29l7 3-7 3z" fill="#F6C343" /><circle cx="44" cy="27" r="2.6" fill="#16213A" /><circle cx="45" cy="26" r="0.9" fill="#fff" />
             <path d="M24 44c-6 2-9 8-8 13 5-2 9-6 10-11z" fill="#2F9E92" /><path d="M30 18c-1-5 2-9 6-10-1 4 0 7 2 9z" fill="#D8433A" />

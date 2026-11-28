@@ -58,18 +58,18 @@ export default function Auth({ invited = false }) {
 
   const title = invited ? "Rejoins ton équipe" : mode === "signup" ? "Crée ton compte" : mode === "reset" ? "Mot de passe oublié" : "Connecte-toi";
   const sub = invited ? "Crée ton compte ou connecte-toi pour rejoindre l'espace auquel tu as été invité."
-    : mode === "signup" ? "Trouve le SaaS à lancer et fais-le construire. Gratuit, sans carte bancaire." : mode === "reset" ? "Indique ton e-mail : on t'envoie un lien pour en choisir un nouveau." : "Content de te revoir.";
+    : mode === "signup" ? "Ton premier outil est offert. Sans carte bancaire." : mode === "reset" ? "Indique ton e-mail : on t'envoie un lien pour en choisir un nouveau." : "Content de te revoir.";
 
   return (
-    <div className="min-h-full flex flex-col" style={{ background: "radial-gradient(ellipse at 50% 0%, #FFF1E6 0%, #FAF9F6 60%)" }}>
+    <div className="min-h-full flex flex-col" style={{ background: "linear-gradient(180deg, rgba(10,40,90,.08), rgba(246,250,255,.25) 60%), url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/1c733c20-b282-410b-b2f3-73868a74d9ce.jpg) center 40% / cover fixed, #1E7FD6" }}>
       <header className="px-5 sm:px-8 py-5 flex items-center justify-between">
-        <a href="#/accueil" aria-label="Accueil Bingoo!"><Logo height={30} /></a>
-        <a href="#/accueil" className="text-[14px] font-semibold text-ink-soft hover:text-ink">← Retour au site</a>
+        <a href="#/accueil" aria-label="Accueil Bingoo!"><Logo inverse height={32} /></a>
+        <a href="#/accueil" className="rounded-full px-4 py-2 text-[12px] font-medium uppercase tracking-[.12em] text-white/90 hover:bg-white/15 hover:text-white" style={{ fontFamily: "'Geist Mono', ui-monospace, monospace" }}>← Retour au site</a>
       </header>
 
       <main className="flex-1 grid place-items-center px-4 py-8">
         <div className="w-full max-w-[420px]">
-          <div className="rounded-3xl bg-white border border-line shadow-[0_24px_60px_-34px_rgba(21,22,26,.35)] p-6 sm:p-8">
+          <div className="rounded-[26px] bg-white/95 backdrop-blur p-6 sm:p-8 shadow-[0_40px_90px_-40px_rgba(0,30,80,.55)]">
             {mode !== "reset" && (
               <div className="grid grid-cols-2 rounded-full bg-paper border border-line p-1 mb-7" role="tablist">
                 {[["login", "Se connecter"], ["signup", "Créer un compte"]].map(([k, l]) => (
@@ -78,7 +78,7 @@ export default function Auth({ invited = false }) {
                 ))}
               </div>
             )}
-            <h1 className="text-[26px] font-bold tracking-tight">{title}</h1>
+            <h1 className="text-[30px] font-medium tracking-[-.04em]">{title}</h1>
             <p className="text-ink-soft mt-1.5 text-[15px]">{sub}</p>
 
             <form onSubmit={submit} className="mt-6 space-y-4">
@@ -97,7 +97,7 @@ export default function Auth({ invited = false }) {
                 </div>
               )}
               {msg && <p className={cx("text-sm rounded-xl px-3.5 py-2.5", msg.tone === "bad" ? "bg-bad-soft text-bad" : "bg-good-soft text-good")}>{msg.text}</p>}
-              <button type="submit" disabled={busy} className="w-full rounded-full bg-accent text-white py-3.5 text-[15.5px] font-bold hover:bg-accent-dark active:scale-[0.98] transition disabled:opacity-60">
+              <button type="submit" disabled={busy} className="w-full rounded-full bg-[#0B1B33] text-white py-3.5 text-[15.5px] font-semibold hover:bg-[#1765E8] active:scale-[0.98] transition disabled:opacity-60">
                 {busy ? "Un instant…" : mode === "signup" ? "Créer mon compte" : mode === "reset" ? "Recevoir le lien" : "Se connecter"}
               </button>
               {mode === "signup" && legalReady && (
@@ -111,7 +111,7 @@ export default function Auth({ invited = false }) {
                 : <>Pas encore de compte ? <button type="button" onClick={() => setMode("signup")} className="font-semibold text-ink hover:underline">Créer un compte</button></>}
             </p>
           </div>
-          <LegalLinks className="mt-6 justify-center" />
+          <LegalLinks className="mt-6 justify-center rounded-full bg-white/80 px-4 py-2 backdrop-blur" />
         </div>
       </main>
     </div>

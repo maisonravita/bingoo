@@ -15,7 +15,7 @@ export default function ResultatsBingoo({ sombre = false, className = "" }) {
   const doux = sombre ? "text-white/65" : "text-ink-soft";
   return (
     <section className={className}>
-      <p className={`text-[14px] font-semibold ${sombre ? "text-[#F6A06B]" : "text-accent-dark"}`}>Lancés avec Bingoo!</p>
+      <p className={`text-[14px] font-semibold ${sombre ? "text-[#D9F96B]" : "text-accent-dark"}`}>Lancés avec Bingoo!</p>
       <h2 className={`mt-1 text-[26px] sm:text-[34px] font-black leading-tight ${c}`} style={{ fontFamily: "var(--font-titre)" }}>
         {d.avec_clients} SaaS lancés avec Bingoo! ont déjà des clients payants
       </h2>

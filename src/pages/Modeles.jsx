@@ -145,7 +145,7 @@ export default function Modeles() {
 
       <section className="mb-12">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-[22px] font-black tracking-tight" style={HF}>{VITRINE.length} réalisations à reprendre</h2>
+          <h2 className="text-[22px] font-black tracking-tight" style={HF}>Choisis celui qui te ressemble</h2>
           <div className="flex flex-wrap gap-1.5">{[["tous", "Tout"], ["saas", "Logiciels"], ["site", "Sites"], ["outil", "Outils et jeux"]].map(([k, l]) => <button key={k} type="button" aria-pressed={genre === k} onClick={() => setGenre(k)} className={cx("rounded-full border px-3 py-1.5 text-[13px] font-semibold", genre === k ? "border-ink bg-ink text-white" : "border-line bg-white hover:border-ink-faint")}>{l}</button>)}</div>
         </div>
         <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

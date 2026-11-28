@@ -223,7 +223,7 @@ function Decor() {
   return (
     <div className="pointer-events-none absolute inset-0" aria-hidden style={{ WebkitMaskImage: "radial-gradient(ellipse at 50% 30%, #000 30%, transparent 75%)", maskImage: "radial-gradient(ellipse at 50% 30%, #000 30%, transparent 75%)" }}>
       <div className="fx-grille" />
-      <span className="fx-aurore h-[320px] w-[320px] bg-[#F6A06B] left-[12%] top-10" />
+      <span className="fx-aurore h-[320px] w-[320px] bg-[#D9F96B] left-[12%] top-10" />
       <span className="fx-aurore h-[300px] w-[300px] bg-[#9B6BFF] right-[10%] top-40" style={{ animationDelay: "-6s" }} />
     </div>
   );

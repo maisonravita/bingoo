@@ -36,7 +36,7 @@ export default function ChoixFormule({ periodes, fondateur, onChoisir, busy, act
                 <span className={cx("text-[14px]", vedette ? "text-white/60" : "text-ink-faint")}>/ mois</span>
               </p>
               <p className={cx("mt-1.5 text-[13px]", vedette ? "text-white/65" : "text-ink-soft")}>{prixFondateur ? "prix fondateur, à vie · " : ""}{p.mois === 1 ? "facturé chaque mois" : `${eur(total)} € facturés tous les ${p.mois === 12 ? "ans" : `${p.mois} mois`}`} · sans engagement</p>
-              <ul className="mt-5 space-y-2.5 text-[14px] flex-1">{p.inclus.map((x) => <li key={x} className="flex gap-2.5"><span className={vedette ? "text-[#F6A06B]" : "text-accent"}><Tick /></span><span>{x}</span></li>)}</ul>
+              <ul className="mt-5 space-y-2.5 text-[14px] flex-1">{p.inclus.map((x) => <li key={x} className="flex gap-2.5"><span className={vedette ? "text-[#D9F96B]" : "text-accent"}><Tick /></span><span>{x}</span></li>)}</ul>
               <button onClick={() => onChoisir(p.key)} disabled={!!busy || courante} className={cx("mt-6 w-full rounded-xl py-3.5 text-[15px] font-bold transition disabled:opacity-60", vedette ? "bg-accent text-white hover:bg-accent-dark" : "bg-ink text-white hover:bg-black")}>
                 {courante ? "Ta formule actuelle" : busy === p.key ? "Ouverture du paiement…" : `Choisir ${p.label}`}
               </button>

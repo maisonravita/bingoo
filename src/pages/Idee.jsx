@@ -238,7 +238,8 @@ export default function Idee() {
     } catch (e) { setErr(e.message); setEtat("erreur"); }
   };
   useEffect(() => { if (idee?.texte && ws?.id) { if (idee.apercu?.nom) { setR({ apercu: idee.apercu, proches: idee.proches ?? [] }); setNom(idee.nom || idee.apercu.nom); setEtat("apercu"); } else charger(); } }, [ws?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!idee?.texte) return <div className="mx-auto max-w-xl px-4 py-20 text-center"><p className="text-[20px] font-bold">Écris d'abord ton idée.</p><button onClick={() => nav("/explorer/trouver")} className="mt-4 rounded-full bg-ink px-6 py-3 font-bold text-white">Explorer les SaaS qui marchent</button></div>;
+  // Pas encore d'idée : on l'écrit ici même (avant, cette page était une impasse)
+  if (!idee?.texte) return <IdeeVide />;
 
   // Lancer : un compte, l'abonnement, puis la construction habituelle (questions, paiement, construction, vérification)
   const lancer = async (quoi, proche) => {
@@ -385,5 +386,26 @@ export default function Idee() {
         </>
       ); })()}
     </div>
+  );
+}
+
+/** Écrire son idée directement dans l'espace membre : une phrase, le genre, puis l'aperçu habituel. */
+function IdeeVide() {
+  const [t, setT] = useState(""), [type, setType] = useState("site");
+  const go = (e) => { e.preventDefault(); if (t.trim().length < 8) return; ecrire("bingoo-idee", { texte: t.trim().slice(0, 300), type, at: Date.now() }); window.location.reload(); };
+  return (
+    <form onSubmit={go} className="mx-auto max-w-2xl px-4 py-14">
+      <p className="text-[12px] uppercase tracking-[.16em] text-ink-soft" style={{ fontFamily: "'Geist Mono', ui-monospace, monospace" }}>• Nouvelle idée</p>
+      <h1 className="mt-3 text-[32px] sm:text-[40px] font-medium leading-tight tracking-[-.045em]">Donne ton idée.<br /><span className="text-accent">Bingoo! la construit.</span></h1>
+      <div className="mt-7 rounded-[20px] bg-white p-2 shadow-[0_24px_60px_-34px_rgba(11,27,51,.4)] ring-1 ring-line">
+        <textarea value={t} onChange={(e) => setT(e.target.value)} rows={3} autoFocus placeholder="Décris ton idée en une phrase : pour qui, pour faire quoi…" className="block w-full resize-none bg-transparent px-4 pt-3 text-[17px] leading-relaxed outline-none" />
+        <div className="flex flex-wrap items-center gap-1.5 px-2 pb-1 pt-2">
+          {[["site", "Site web"], ["saas", "SaaS"], ["outil", "Outil ou jeu"], ["video", "Vidéo"]].map(([k, l]) => (
+            <button key={k} type="button" onClick={() => setType(k)} className={cx("rounded-full px-3.5 py-1.5 text-[13.5px] font-semibold transition", type === k ? "bg-[#0B1B33] text-white" : "text-ink-soft hover:bg-paper")}>{l}</button>
+          ))}
+          <button type="submit" disabled={t.trim().length < 8} className="ml-auto rounded-full bg-[#D9F96B] px-5 py-2 text-[14px] font-semibold text-[#0B1B33] hover:bg-[#E6FB92] disabled:opacity-50">Voir ce que Bingoo! va construire →</button>
+        </div>
+      </div>
+    </form>
   );
 }

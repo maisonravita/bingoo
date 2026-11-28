@@ -313,7 +313,7 @@ export default function Motion() {
           <select value={musique} onChange={(e) => { ecoute?.(); setEcoute(null); setMusique(e.target.value); }} disabled={export_ != null} className="rounded-xl bg-white/10 px-3 py-2 text-white outline-none">
             {[...Object.entries(AMBIANCES), ["aucune", "Sans musique"]].map(([k, l]) => <option key={k} value={k} className="text-ink">{k === "aucune" ? l : `Musique : ${l}`}</option>)}
           </select>
-          {musique !== "aucune" && <button onClick={ecouter} disabled={export_ != null} className="rounded-xl px-2 py-2 text-[#F6A06B] hover:underline">{ecoute ? "■ Arrêter" : "▶ Écouter"}</button>}
+          {musique !== "aucune" && <button onClick={ecouter} disabled={export_ != null} className="rounded-xl px-2 py-2 text-[#D9F96B] hover:underline">{ecoute ? "■ Arrêter" : "▶ Écouter"}</button>}
           <button onClick={telecharger} disabled={export_ != null} className="rounded-xl bg-[#E8571C] px-5 py-2 font-bold hover:brightness-110 disabled:opacity-60">{export_ != null ? "Enregistrement…" : "Télécharger"}</button>
         </div>}
         {videos?.length > 1 && <div className="flex max-w-full flex-wrap justify-center gap-1.5">{videos.slice(0, 8).map((v, i) => <button key={v.id} onClick={() => setSel(v)} className={cx("rounded-lg px-2.5 py-1 text-[12px] font-semibold", sel?.id === v.id ? "bg-white text-ink" : "bg-white/10 text-white/70 hover:bg-white/20")}>{v.script?.nom ?? "Vidéo"} · v{videos.length - i}</button>)}</div>}
