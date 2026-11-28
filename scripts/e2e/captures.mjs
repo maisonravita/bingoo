@@ -316,22 +316,13 @@ if (CONSTRUIRE === "verif-offres") {
 // CONSTRUIRE=abonnement : la page Abonnement d'un compte sans formule (pack de démarrage + 4 formules) et les tarifs de l'accueil
 // CONSTRUIRE=mon-site : l'accueil « Mon site » d'un compte qui a un site (chiffres des demandes, mise à jour du mois)
 if (CONSTRUIRE === "mon-site") {
-  const E2 = "robot-gratuit@maisonravita.fr", M2 = crypto.randomBytes(18).toString("base64url");
-  const [u2] = await q(`select id from auth.users where email = ${lit(E2)}`);
-  await adminAuth(`users/${u2.id}`, "PUT", { password: M2 });
-  const s2 = await (await fetch(`${SB}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: ANON, "content-type": "application/json" }, body: JSON.stringify({ email: E2, password: M2 }) })).json();
-  const [m2] = await q(`select m.workspace_id id from members m where m.user_id = ${lit(s2.user.id)} limit 1`);
-  const w2 = m2.id;
-  await q(`update workspaces set plan = 'lancer_pro', plan_status = 'active', onboarded = true where id = ${lit(w2)}`);
-  try {
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR", storageState: { cookies: [], origins: [{ origin: SITE, localStorage: [{ name: `sb-${REF}-auth-token`, value: JSON.stringify(s2) }, { name: "kairo-ws", value: w2 }] }] } });
-    const page = await ctx.newPage();
-    await page.goto(`${SITE}/?c=${Date.now()}#/explorer/mon-saas`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await page.waitForTimeout(8000);
-    await page.screenshot({ path: `${DOSSIER}/modele-monsite-00.png`, fullPage: true });
-    const b = page.getByText("Préparer cette mise à jour");
-    if (await b.count()) { await b.first().click(); await page.waitForTimeout(8000); await page.screenshot({ path: `${DOSSIER}/modele-monsite-01.png` }); }
-    console.log("✓ mon-site"); await ctx.close();
-  } finally { await q(`update workspaces set plan = 'essai', plan_status = 'trialing' where id = ${lit(w2)}`); }
+  const wsSite = String(process.env.IDEE || "").replace(/[^a-f0-9-]/g, "");
+  const { ctx, page } = await ouvrir(wsSite);
+  await page.goto(`${SITE}/?c=${Date.now()}#/explorer/mon-saas`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await page.waitForTimeout(8000);
+  await page.screenshot({ path: `${DOSSIER}/modele-monsite-00.png`, fullPage: true });
+  const b = page.getByText("Préparer cette mise à jour");
+  if (await b.count()) { await b.first().click(); await page.waitForTimeout(8000); await page.screenshot({ path: `${DOSSIER}/modele-monsite-01.png` }); }
+  console.log("✓ mon-site"); await ctx.close();
 }
 // CONSTRUIRE=arret : le parcours « Arrêter mon abonnement » (réponses du serveur simulées : aucun appel à Stripe)
 if (CONSTRUIRE === "arret") {
