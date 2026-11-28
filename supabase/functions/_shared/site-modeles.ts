@@ -86,6 +86,8 @@ export const MODELES_SITE: ModeleSite[] = [
     mots: /banque|compte|carte bancaire|cr[ée]dit|pr[êe]t|n[ée]obanque|fintech|paiement|facturation/ },
   { id: "etincelle", nom: "Étincelle", slug: "etincelle-modele", pour: "Générateur d'applis par IA, no-code",
     mots: /g[ée]n[ée]rateur|no-?code|cr[ée]er une appli|application mobile|appli|ia g[ée]n[ée]rative|prompt|builder/ },
+  { id: "echo", nom: "Écho", slug: "echo-modele", pour: "Agence YouTube, créateurs, vidéo",
+    mots: /youtube|cr[ée]ateurs?|influen|cha[îi]ne|vid[ée]o|podcast|tiktok|audience|abonn[ée]s|m[ée]dia/ },
   { id: "nocta", nom: "Nocta", slug: "nocta-2v0n", pour: "Appli, produit, lancement", genre: "lancement",
     mots: /\bappli|application|startup|produit|logiciel|lancement|plateforme|[ée]v[ée]nement|festival|conf[ée]rence|salon professionnel|pr[ée]commande|liste d.attente|jeu vid[ée]o|podcast|newsletter/ },
 ];
