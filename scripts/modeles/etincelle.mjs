@@ -33,15 +33,15 @@ export const sections = [
   { id: "hero", html: `<section id="hero" class="hero hero-immersif et-hero">
   <style>
     #hero { min-height: 0 !important; padding: 20px !important; background: linear-gradient(135deg, #3A1A0C, #1A0A02 50%, #5A2208) !important; }
-    #hero .et-cadre { position: relative; overflow: hidden; isolation: isolate; max-width: 1180px; margin: 0 auto; padding: clamp(120px, 11vw, 140px) 24px 30px; border-radius: 16px; border: 4px solid rgb(255 122 46 / .35); text-align: center; color: #fff;
+    #hero .et-cadre { position: relative; overflow: hidden; isolation: isolate; max-width: 1180px; margin: 0 auto; padding: clamp(150px, 14vw, 190px) 24px 40px; min-height: clamp(640px, 60vw, 760px); border-radius: 16px; border: 4px solid rgb(255 122 46 / .35); text-align: center; color: #fff;
       background: radial-gradient(ellipse 60% 45% at 75% 62%, rgb(255 180 90 / .85), transparent 70%), radial-gradient(ellipse 40% 40% at 15% 75%, rgb(220 60 20 / .9), transparent 70%), radial-gradient(ellipse 80% 30% at 50% 100%, #FFF4E6 10%, transparent 70%), linear-gradient(180deg, #000 30%, #3A1405 60%, #E0661F 85%, #FFE8D2); }
     #hero .et-col { position: absolute; inset: 40% 0 0; z-index: -1; background: repeating-linear-gradient(90deg, transparent 0 60px, rgb(255 230 200 / .12) 60px 61px); -webkit-mask: linear-gradient(180deg, transparent, #000 40%, transparent); mask: linear-gradient(180deg, transparent, #000 40%, transparent); }
     #hero h1 { margin: 0 auto; font-weight: 400; font-size: clamp(38px, 4vw, 54px); letter-spacing: -.02em; color: #fff; }
     #hero p { margin: 18px auto 0; max-width: 440px; font-size: 14px; line-height: 1.4; color: rgb(255 255 255 / .7); }
-    #hero .et-boite { width: min(500px, 100%); margin: 50px auto 0; padding: 18px 14px 12px 22px; border-radius: 24px; border: 1px solid rgb(255 255 255 / .6); background: linear-gradient(160deg, rgb(255 240 225 / .92), rgb(255 214 180 / .85)); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: 0 30px 60px -20px rgb(80 20 0 / .6); text-align: left; color: #6E5446; }
+    #hero .et-boite { width: min(500px, 100%); margin: 70px auto 0; padding: 18px 14px 12px 22px; border-radius: 24px; border: 1px solid rgb(255 255 255 / .6); background: linear-gradient(160deg, rgb(255 240 225 / .92), rgb(255 214 180 / .85)); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: 0 30px 60px -20px rgb(80 20 0 / .6); text-align: left; color: #6E5446; }
     #hero .et-boite > span { display: block; min-height: 80px; font-size: 13px; }
     #hero .et-bas { display: flex; align-items: center; gap: 6px; } #hero .et-bas i { padding: 6px 14px; border-radius: 999px; border: 1px solid rgb(110 84 70 / .2); background: rgb(255 255 255 / .35); font-style: normal; font-size: 11.5px; } #hero .et-bas a { margin-left: auto; padding: 10px 26px; border-radius: 999px; background: linear-gradient(180deg, #2A1308, #120702); color: #fff; font-size: 13px; text-decoration: none; }
-    #hero svg.et-vg { display: block; width: calc(100% + 48px); height: 90px; margin: 40px -24px 0; }
+    #hero svg.et-vg { display: block; width: calc(100% + 48px); height: 110px; margin: 70px -24px 0; }
     #hero small { display: block; margin-top: -40px; font-size: 13px; color: #7A5240; } #hero small::before { content: "• "; }
     @media (max-width: 599px) { #hero .et-bas { flex-wrap: wrap; } }
   </style>
