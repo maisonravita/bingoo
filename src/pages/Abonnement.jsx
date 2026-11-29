@@ -28,7 +28,7 @@ function Quota({ q, pack, payments, busy, onBuy }) {
       <div className="mt-3 h-2.5 rounded-full bg-paper overflow-hidden"><div className={cx("h-full rounded-full transition-all", pct >= 100 ? "bg-bad" : pct >= 80 ? "bg-warn" : "bg-accent")} style={{ width: `${pct}%` }} /></div>
       <p className="text-[13px] text-ink-soft mt-2">{q.base.toLocaleString("fr-FR")} inclus dans ta formule{q.report ? `, ${q.report} reportés du mois dernier` : ""}{q.recharge ? `, ${q.recharge} rechargés` : ""}. Un prospect contacté = un premier e-mail parti ; les relances ne comptent pas. Remise à zéro le {new Date(q.reset).toLocaleDateString("fr-FR")}.</p>
       {pack && <div className="mt-4 flex flex-wrap items-center gap-3">
-        <Button variant={q.left <= 0 ? "accent" : "default"} disabled={!payments || !!busy} loading={busy === pack.key} onClick={() => onBuy(pack.key)}>+100 prospects pour {pack.price} € HT</Button>
+        <Button variant={q.left <= 0 ? "accent" : "default"} disabled={!payments || !!busy} loading={busy === pack.key} onClick={() => onBuy(pack.key)}>+100 prospects pour {pack.price} €</Button>
         <span className="text-[12.5px] text-ink-faint">{payments ? "Paiement unique, valable ce mois-ci." : "Les recharges ouvrent avec les abonnements."}</span>
       </div>}
     </Card>
@@ -99,7 +99,7 @@ function Credits({ ai, packs, busy, onBuy, saas }) {
         {packs.map((p) => (
           <div key={p.key} className={cx("rounded-2xl border p-4 flex flex-col", p.key === "m" ? "border-accent bg-accent-soft/30" : "border-line bg-white")}>
             <div className="flex items-center justify-between"><span className="font-semibold">{p.label.replace("Recharge", "Crédits")}</span>{p.key === "m" && <Badge tone="accent">Le plus pris</Badge>}</div>
-            <p className="mt-2"><span className="font-serif text-4xl tnum">{p.price} €</span><span className="text-ink-soft text-sm"> HT</span></p>
+            <p className="mt-2"><span className="font-serif text-4xl tnum">{p.price} €</span></p>
             <p className="text-[13px] text-ink-soft mt-1 flex-1">{saas ? `${TRAVAIL_SAAS[p.key] ?? p.work}, ou l'équivalent en modifications et lectures de fiches.` : `${p.work}, ou l'équivalent en recherches et analyses.`}</p>
             <Button className="mt-3 w-full" variant={p.key === "m" ? "accent" : "default"} disabled={!!busy} loading={busy === p.key} onClick={() => onBuy(p.key)}>Acheter</Button>
           </div>
@@ -166,7 +166,7 @@ function CreditsBingoo({ c, packs, busy, onBuy, payments }) {
         {packs.map((p) => (
           <div key={p.key} className={cx("rounded-2xl border p-4 flex flex-col", p.key === "c60" ? "border-accent bg-accent-soft/30" : "border-line bg-white")}>
             <div className="flex items-center justify-between"><span className="font-semibold">{p.label}</span>{p.key === "c60" && <Badge tone="accent">Le plus pris</Badge>}</div>
-            <p className="mt-2"><span className="font-serif text-4xl tnum">{eur(p.price)} €</span><span className="text-ink-soft text-sm"> HT</span></p>
+            <p className="mt-2"><span className="font-serif text-4xl tnum">{eur(p.price)} €</span></p>
             <p className="text-[13px] text-ink-soft mt-1 flex-1">Par exemple {p.work}.</p>
             <Button className="mt-3 w-full" variant={p.key === "c60" ? "accent" : "default"} disabled={!!busy || !payments} loading={busy === p.key} onClick={() => onBuy(p.key)}>Acheter</Button>
           </div>
@@ -335,7 +335,7 @@ export default function Abonnement() {
           {!actifSub && demarrage && (
             <Card className="p-5 sm:p-6 mb-6 border-2 border-[#1765E8]/40">
               <p className="text-xs font-bold uppercase tracking-wider text-[#1765E8]">Pour commencer</p>
-              <p className="font-serif text-2xl mt-1">Pack de démarrage : {eur(demarrage.price)} € HT, une seule fois</p>
+              <p className="font-serif text-2xl mt-1">Pack de démarrage : {eur(demarrage.price)} €, une seule fois</p>
               <p className="text-sm text-ink-soft mt-1">Tu essaies pendant un mois, puis tu choisis ton abonnement pour garder ton projet en ligne. Sans engagement.</p>
               {finPack && <p className="text-sm mt-2"><b>Ton mois de démarrage</b> va jusqu'au {finPack.toLocaleDateString("fr-FR")} : choisis ton abonnement ci-dessous pour continuer après.</p>}
               <div className="mt-4 grid gap-3 sm:grid-cols-3">
@@ -358,7 +358,7 @@ export default function Abonnement() {
                 <Card key={p.key} id={p.key === "lancer_pro" ? "lancer-pro" : undefined} className={cx("p-5 flex flex-col", p.key === "explorer_pro" && "border-2 border-[#1765E8]/50", p.key === "lancer_pro" && "border-2 border-ink")}>
                   <div className="flex items-center justify-between gap-2"><p className="text-[12px] font-semibold text-ink-soft">{sous[p.key]}</p>{p.key === "lancer_pro" && <span className="rounded-full bg-ink px-2 py-0.5 text-[11px] font-bold text-white">3 projets : 8,33 € chacun</span>}</div>
                   <p className="font-serif text-2xl mt-0.5">{p.label}</p>
-                  <p className="mt-2"><span className="font-serif text-3xl tnum">{eur(per?.parMois ?? p.price)} €</span><span className="text-ink-soft text-sm"> HT / mois</span></p>
+                  <p className="mt-2"><span className="font-serif text-3xl tnum">{eur(per?.parMois ?? p.price)} €</span><span className="text-ink-soft text-sm"> / mois</span></p>
                   {an && <p className="text-[12.5px] text-ink-soft">ou <b>{eur(an.total)} € par an</b> : <span className="font-semibold text-good">2 mois offerts</span></p>}
                   <ul className="mt-3 space-y-1.5 text-[13px] flex-1">{(per?.inclus ?? []).map((x) => <li key={x} className="flex gap-2"><span className="text-good">✓</span><span>{x}</span></li>)}</ul>
                   {actif ? <span className="mt-4 rounded-xl bg-good/10 text-good px-4 py-2.5 text-sm font-semibold text-center">Ta formule actuelle</span>
@@ -384,7 +384,7 @@ export default function Abonnement() {
         <a href={`mailto:${CONTACT}?subject=${encodeURIComponent("Bingoo! Entreprise : demande de devis")}`} className="inline-flex justify-center rounded-xl border border-line bg-white px-4 py-2.5 text-sm font-semibold hover:border-ink-faint">Nous écrire</a>
       </Card>
       {arret && !arret.arret_prevu && !arret.en_pause && <div className="mt-6"><Arret ws={ws} etat={arret} onChange={() => { chargerArret(); reload(); }} /></div>}
-      <p className="text-xs text-ink-soft mt-4">Paiement sécurisé par Stripe. Facture avec TVA envoyée chaque mois. Code promo accepté à l'étape de paiement.</p>
+      <p className="text-xs text-ink-soft mt-4">Paiement sécurisé par Stripe. Facture envoyée à chaque paiement (TVA non facturée à ce jour). Code promo accepté à l'étape de paiement.</p>
     </div>
   );
 }
