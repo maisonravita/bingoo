@@ -172,7 +172,8 @@ Choisis la mise en page de chaque section selon la fiche et les plans Taste, san
       }
       plan.images.sort((a: any, b: any) => Number(a.id.slice(4)) - Number(b.id.slice(4)) || a.id.localeCompare(b.id));
     }
-    const r = await imagesPage((plan.images ?? []).slice(0, maxImages), PLAFOND_EUR - compteur.cout - 0.3).catch((x) => { journal.push(`Images : ${String(x).slice(0, 120)}`); return { images: {}, cout: 0 }; });
+    // Les photos ont leur propre part du budget (avant : le reste après le plan, souvent 1 ou 2 photos seulement)
+    const r = await imagesPage((plan.images ?? []).slice(0, maxImages), Math.max(ref ? 0.17 : 0.09, PLAFOND_EUR - compteur.cout - 0.3)).catch((x) => { journal.push(`Images : ${String(x).slice(0, 120)}`); return { images: {}, cout: 0 }; });
     Object.assign(images, r.images); imagesEur = r.cout;
     journal.push(`Images : ${Object.keys(r.images).length} générée(s), ${r.cout.toFixed(3)} €`);
   }
