@@ -72,6 +72,34 @@ const photo = async (page, nom, chemin, attente = 5000) => {
   await page.goto(`${SITE}/?c=${Date.now()}`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await page.waitForTimeout(3000);
   await page.screenshot({ path: `${DOSSIER}/accueil.png` }); console.log("✓ accueil"); await ctx.close();
 }
+// CONSTRUIRE=accueil-visuels : les images des sections de l'accueil, refaites avec l'interface actuelle (bleu Bingoo!)
+if (CONSTRUIRE === "accueil-visuels") {
+  const vis = async (nom, vp, mobile, h, prep, avant) => {
+    const { ctx } = await ouvrir(ws, { "bingoo-guide": "fini", "bingoo-parcours-vu": "1", ...(prep || {}) }, { viewport: vp, isMobile: mobile, hasTouch: mobile });
+    const p = await ctx.newPage(); p.on("pageerror", (e) => console.log("   erreur JS :", e.message.slice(0, 140)));
+    await p.goto(`${SITE}/?c=${Date.now()}#${h}`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await p.waitForTimeout(5000);
+    if (avant) await avant(p);
+    await p.screenshot({ path: `${DOSSIER}/modele-vis-${nom}.jpg`, type: "jpeg", quality: 88 }); await ctx.close(); console.log("   ✓ " + nom);
+  };
+  const ORDI = { width: 1440, height: 900 }, TEL = { width: 390, height: 844 };
+  // 1. L'idée tapée dans le champ de l'accueil (visiteur), seulement la carte du champ
+  { const ctx = await browser.newContext({ viewport: ORDI, deviceScaleFactor: 2, locale: "fr-FR" }); const p = await ctx.newPage();
+    await p.goto(`${SITE}/?c=${Date.now()}#/accueil`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await p.waitForTimeout(2500);
+    await p.locator("#idee").fill("Le site de mon agence d'architecture d'intérieur à Annecy, avec ma méthode et mes réalisations"); await p.getByRole("button", { name: /Site web/ }).first().click().catch(() => null); await p.waitForTimeout(800);
+    const b = await p.locator("#idee").evaluate((e) => { const f = e.closest("form") || e.parentElement.parentElement; const r = f.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
+    await p.screenshot({ path: `${DOSSIER}/modele-vis-idee.jpg`, type: "jpeg", quality: 90, clip: { x: b.x - 28, y: b.y - 28, width: b.w + 56, height: b.h + 56 } }); await ctx.close(); console.log("   ✓ idee"); }
+  // 2. L'atelier : le projet fini, puis une demande en cours d'écriture
+  await vis("atelier", ORDI, false, "/explorer/atelier");
+  await vis("atelier-tel", TEL, true, "/explorer/atelier");
+  await vis("atelier-demande", ORDI, false, "/explorer/atelier", null, async (p) => { await p.locator("textarea").first().fill("Ajoute une page avec mes tarifs et un bouton pour réserver").catch(() => null); await p.waitForTimeout(600); });
+  // 3. Premiers clients, idées qui rapportent
+  await vis("clients", ORDI, false, "/explorer/clients"); await vis("clients-tel", TEL, true, "/explorer/clients");
+  await vis("idees", ORDI, false, "/explorer");
+  // 4. Un site qui te plaît : Bingoo! lit l'adresse (lecture réelle, un peu de crédit IA)
+  await vis("site-lu", ORDI, false, "/explorer/idee", { "bingoo-idee": JSON.stringify({ texte: "https://cal.com", type: "url", at: Date.now() }) }, async (p) => { await p.waitForTimeout(45000); });
+  await vis("site-lu-tel", TEL, true, "/explorer/idee", { "bingoo-idee": JSON.stringify({ texte: "https://cal.com", type: "url", at: Date.now() }) }, async (p) => { await p.waitForTimeout(45000); });
+  console.log("✓ accueil-visuels");
+}
 // CONSTRUIRE=audit-tour : tout le parcours, visiteur puis membre, ordinateur et téléphone : une capture par page,
 // erreurs JS, requêtes en échec, débordements, images cassées, éléments en orange (ancienne allure), anciens noms
 if (CONSTRUIRE === "audit-tour") {
@@ -1770,7 +1798,7 @@ if (CONSTRUIRE === "spec") {
     await page.screenshot({ path: `${DOSSIER}/atelier-${CAS}-fin.png`, fullPage: true }).catch(() => null);
   }
   await ctx.close();
-} else if (CONSTRUIRE === "page-modeles" || CONSTRUIRE === "recap-mail" || CONSTRUIRE === "arret" || CONSTRUIRE === "mon-site" || CONSTRUIRE === "accueil-complet" || CONSTRUIRE === "realisations" || CONSTRUIRE === "audit-tour" || CONSTRUIRE === "film-cartes" || CONSTRUIRE === "film-presentation" || CONSTRUIRE === "modele-site" || CONSTRUIRE === "verif-offres" || CONSTRUIRE === "abonnement" || CONSTRUIRE === "gratuit" || CONSTRUIRE === "premier-client" || CONSTRUIRE === "audit" || CONSTRUIRE === "motion" || CONSTRUIRE === "video-produit" || CONSTRUIRE === "film" || CONSTRUIRE === "selection" || CONSTRUIRE === "plan" || CONSTRUIRE === "quatre" || CONSTRUIRE === "photos" || CONSTRUIRE === "diag-site" || CONSTRUIRE === "vitrine" || CONSTRUIRE === "connecteurs" || CONSTRUIRE === "pages" || CONSTRUIRE === "videos-varies" || CONSTRUIRE === "lien-public" || CONSTRUIRE === "stores" || CONSTRUIRE === "style-outil" || CONSTRUIRE === "brouillon" || CONSTRUIRE === "connexions" || CONSTRUIRE === "rdv-photos" || CONSTRUIRE === "acompte" || CONSTRUIRE === "marche" || CONSTRUIRE === "marche-paye" || CONSTRUIRE === "marche-locataire" || CONSTRUIRE === "flux" || CONSTRUIRE === "semis" || CONSTRUIRE === "plan-apercu" || CONSTRUIRE === "motion-style" || CONSTRUIRE === "modeles-video" || CONSTRUIRE === "video-images" || CONSTRUIRE === "video-clip" || CONSTRUIRE === "automatisations" || CONSTRUIRE === "gratuit-ia" || CONSTRUIRE === "visiteur-apercu" || CONSTRUIRE === "galerie" || CONSTRUIRE === "vitrine-accueil" || CONSTRUIRE === "edition-directe" || CONSTRUIRE === "modif-rendue" || CONSTRUIRE === "support" || CONSTRUIRE === "support-ecran" || CONSTRUIRE === "blog" || CONSTRUIRE === "pages") {
+} else if (CONSTRUIRE === "page-modeles" || CONSTRUIRE === "recap-mail" || CONSTRUIRE === "arret" || CONSTRUIRE === "mon-site" || CONSTRUIRE === "accueil-complet" || CONSTRUIRE === "realisations" || CONSTRUIRE === "audit-tour" || CONSTRUIRE === "accueil-visuels" || CONSTRUIRE === "film-cartes" || CONSTRUIRE === "film-presentation" || CONSTRUIRE === "modele-site" || CONSTRUIRE === "verif-offres" || CONSTRUIRE === "abonnement" || CONSTRUIRE === "gratuit" || CONSTRUIRE === "premier-client" || CONSTRUIRE === "audit" || CONSTRUIRE === "motion" || CONSTRUIRE === "video-produit" || CONSTRUIRE === "film" || CONSTRUIRE === "selection" || CONSTRUIRE === "plan" || CONSTRUIRE === "quatre" || CONSTRUIRE === "photos" || CONSTRUIRE === "diag-site" || CONSTRUIRE === "vitrine" || CONSTRUIRE === "connecteurs" || CONSTRUIRE === "pages" || CONSTRUIRE === "videos-varies" || CONSTRUIRE === "lien-public" || CONSTRUIRE === "stores" || CONSTRUIRE === "style-outil" || CONSTRUIRE === "brouillon" || CONSTRUIRE === "connexions" || CONSTRUIRE === "rdv-photos" || CONSTRUIRE === "acompte" || CONSTRUIRE === "marche" || CONSTRUIRE === "marche-paye" || CONSTRUIRE === "marche-locataire" || CONSTRUIRE === "flux" || CONSTRUIRE === "semis" || CONSTRUIRE === "plan-apercu" || CONSTRUIRE === "motion-style" || CONSTRUIRE === "modeles-video" || CONSTRUIRE === "video-images" || CONSTRUIRE === "video-clip" || CONSTRUIRE === "automatisations" || CONSTRUIRE === "gratuit-ia" || CONSTRUIRE === "visiteur-apercu" || CONSTRUIRE === "galerie" || CONSTRUIRE === "vitrine-accueil" || CONSTRUIRE === "edition-directe" || CONSTRUIRE === "modif-rendue" || CONSTRUIRE === "support" || CONSTRUIRE === "support-ecran" || CONSTRUIRE === "blog" || CONSTRUIRE === "pages") {
   console.log("Compte gratuit photographié");
 } else if (!CONSTRUIRE) {
   const { ctx, page } = await ouvrir(ws);
