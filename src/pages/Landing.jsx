@@ -547,7 +547,7 @@ export default function Landing() {
                 </ul>
                 <p className="ciel-mono mt-5 text-[10.5px] uppercase tracking-[.1em] text-ink-faint">Jamais leurs textes, leurs images, leur nom ni leur logo.</p>
               </div>
-              <Capture src="/accueil/site-lu.jpg" tel="/accueil/site-lu-tel.jpg" alt="Ce que Bingoo! relève sur cal.com : type, couleurs, ambiance, rubriques, puis le nom et le logo de ta version." legende="Bingoo! vient de lire cal.com. Il reste à choisir ton nom." />
+              <Capture src="/accueil/site-url-v3.jpg" alt="Le champ de Bingoo! avec l'adresse cal.com collée : Bingoo! va lire ce site et faire ta version." legende="Tu colles l'adresse, Bingoo! relève l'ambiance et fait ta version, à ton nom." />
             </div>
           </section>
 
