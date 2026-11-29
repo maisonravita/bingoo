@@ -3,7 +3,7 @@ import { Fragment, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import mascotte from "../assets/mascotte-blanche.png";
 import { cx } from "../lib/utils";
-import { VITRINE } from "./Landing";
+import { VITRINE, vitrineTriee } from "./Landing";
 import { useWs } from "../lib/ws";
 
 // « Afficher plus » de l'accueil : toutes les réalisations de Bingoo!, dans la même allure que l'accueil (ciel, mono, citron).
@@ -24,7 +24,7 @@ export const choisirModele = (nav, [id, nom, , texte, genre]) => {
 export default function Realisations() {
   const nav = useNavigate();
     useEffect(() => { document.title = "Réalisations · Bingoo!"; window.scrollTo(0, 0); }, []);
-  const liste = VITRINE;
+  const liste = vitrineTriee(VITRINE);
   const ws = useWs()?.ws, ouvert = paye(ws);
   const debloquer = () => nav("/abonnement?formule=explorer_pro&periode=mois");
   return (

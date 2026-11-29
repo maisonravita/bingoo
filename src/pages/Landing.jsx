@@ -175,6 +175,10 @@ function ChantierFlou({ texte, genre, children }) {
 
 // Un clic sur un SaaS de la vitrine remplit l'idée (point de départ à adapter)
 // Premiers écrans réels de projets construits par Bingoo! (captures du robot, en visiteur) ; 5e valeur : "site" pour un site vitrine
+// Les plus beaux modèles d'abord (29 nov. 2026, choix de Jean), en alternant les métiers ; le reste suit dans l'ordre de VITRINE
+export const MEILLEURS_MODELES = ["velours", "sable", "vapeur", "sommet", "eclat", "ligne", "sillage", "rasoir", "levain", "sauge", "escapade", "glycine",
+  "apaise", "mouvance", "satin", "vitalite", "crete", "ivoire", "tablee", "rivage", "arome", "pivoine", "fournee", "cadran", "halo", "nuage", "zenith", "trait", "cepage", "vendange"];
+export const vitrineTriee = (v) => [...MEILLEURS_MODELES.map((id) => v.find((x) => x[0] === id)).filter(Boolean), ...v.filter((x) => !MEILLEURS_MODELES.includes(x[0]))];
 export const VITRINE = [
   // Modèles tirés des maquettes de Jean (29/11) : commerces et métiers de proximité
   ["levain", "Levain", "Site de boulangerie", "Le site de ma boulangerie artisanale, avec nos pains et les précommandes", "site"],
@@ -339,7 +343,7 @@ function VideoTuile({ f, nom, quoi, look, cachee, partir, H }) {
 }
 
 function DefileModeles({ nav }) {
-  const MEILLEURS = ["cadran", "levain", "rituel", "halo", "tablee", "petale", "nuage", "batisse", "coteau", "socle", "rasoir", "instant", "aurore", "ancrage", "ailleurs", "grain"];
+  const MEILLEURS = MEILLEURS_MODELES.slice(0, 18);
   const sites = MEILLEURS.map((k) => VITRINE.find((v) => v[0] === k)).filter(Boolean);
   const videos = VIDEOS_RANGS[0];
   // Deux réalisations, puis une vidéo qui tourne, et ainsi de suite
