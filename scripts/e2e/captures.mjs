@@ -405,6 +405,40 @@ if (CONSTRUIRE === "accueil-frappe") {
     console.log("✓", nom, "·", await z.getAttribute("placeholder")); await c.close();
   }
 }
+// CONSTRUIRE=page-longue : la page entière d'un site (IDEE = son slug) en une image, et la place de chaque bloc
+// (sections, cartes, titres, boutons, images) pour la vidéo « Vitrine 3D »
+if (CONSTRUIRE === "page-longue") {
+  const slug = String(process.env.IDEE || "").replace(/[^a-z0-9-]/g, "");
+  const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR", deviceScaleFactor: 1 }); const p = await c.newPage();
+  await p.goto(`${SITE}/?c=${Date.now()}#/app/${slug}`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null);
+  await p.waitForTimeout(7000);
+  let f = p.frames().find((x) => x !== p.mainFrame()) ?? p.mainFrame();
+  // Tout charger (images paresseuses, apparitions au défilement), puis revenir en haut
+  const H0 = await f.evaluate(() => document.documentElement.scrollHeight);
+  for (let y = 0; y < H0; y += 500) { await f.evaluate((v) => scrollTo(0, v), y); await p.waitForTimeout(250); }
+  await f.evaluate(() => { scrollTo(0, 0); document.querySelectorAll("*").forEach((e) => { const s = getComputedStyle(e); if (s.position === "fixed" || s.position === "sticky") e.style.position = "absolute"; if (+s.opacity < 1 && e.closest("section")) e.style.opacity = "1"; e.style.transitionDuration = "0s"; e.style.animation = "none"; }); document.querySelectorAll(".bingoo-badge,[data-bingoo-badge],a[href*='bingoo.fr']").forEach((e) => { if (/Built by/i.test(e.textContent)) e.remove(); }); });
+  const H = Math.min(9000, await f.evaluate(() => document.documentElement.scrollHeight));
+  await p.setViewportSize({ width: 1440, height: H }); await p.waitForTimeout(3000);
+  f = p.frames().find((x) => x !== p.mainFrame()) ?? p.mainFrame();
+  const cadre = await p.locator("iframe").first().boundingBox().catch(() => null);
+  await p.screenshot({ path: `${DOSSIER}/page-longue.png`, clip: { x: cadre?.x ?? 0, y: cadre?.y ?? 0, width: 1440, height: H } }).catch((e) => console.log("✗ capture", e.message));
+  const blocs = await f.evaluate(() => {
+    const r = (e) => { const b = e.getBoundingClientRect(); return { x: Math.round(b.x), y: Math.round(b.y + scrollY), w: Math.round(b.width), h: Math.round(b.height) }; };
+    const sections = [...document.querySelectorAll("section, header, footer")].filter((e) => e.getBoundingClientRect().height > 120 && !e.parentElement.closest("section")).map((e) => ({ id: e.id || e.tagName.toLowerCase(), ...r(e) }));
+    const pop = [];
+    for (const e of document.querySelectorAll("article, li, figure, img, .card, [class*=card], a.btn, button, h1, h2, form > div, [data-bingoo] > *")) {
+      const b = r(e); if (b.w < 60 || b.h < 30 || b.w > 1300 || b.h > 900) continue;
+      const s = getComputedStyle(e), fondPlein = s.backgroundColor !== "rgba(0, 0, 0, 0)" || s.backgroundImage !== "none" || e.tagName === "IMG";
+      const genre = /^H[12]$/.test(e.tagName) ? "titre" : e.tagName === "IMG" ? "image" : /BUTTON|A/.test(e.tagName) ? "bouton" : "carte";
+      if (genre === "carte" && !fondPlein && !(+s.borderTopWidth > 0) && !s.boxShadow.includes("px")) continue;
+      pop.push({ genre, ...b });
+    }
+    return { largeur: 1440, hauteur: document.documentElement.scrollHeight, sections, pop: pop.slice(0, 60), couleur: getComputedStyle(document.body).backgroundColor, titre: document.querySelector("h1")?.innerText ?? "" };
+  });
+  fs.writeFileSync(`${DOSSIER}/page-longue.json`, JSON.stringify(blocs, null, 1));
+  console.log("✓ page-longue", slug, H, "px ·", blocs.sections.length, "sections ·", blocs.pop.length, "blocs");
+  await c.close();
+}
 if (CONSTRUIRE === "parcours-site") {
   const texte = String(process.env.IDEE ?? "").length > 8 ? process.env.IDEE : "Le site de ma boulangerie artisanale à Lyon";
   const wsP = await creerEspace("Robot parcours " + new Date().toISOString().slice(0, 16));
