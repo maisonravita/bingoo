@@ -580,7 +580,7 @@ export default function Landing() {
           {/* 7. Intégrations : logos officiels, défilé continu */}
           <section id="branchements" className={SECTION}>
             <Tete n="05" rub="Intégrations" titre="Ton projet se branche sur tes outils.">Tu colles un identifiant ou une adresse dans les réglages, Bingoo! fait le reste. Rien à coder.</Tete>
-                        <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                        <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               {[["Paiements", ["Stripe"]], ["Mesure d'audience", ["Google Analytics", "Meta Pixel", "Google Tag Manager"]], ["Rendez-vous et e-mails", ["Calendly", "Mailchimp"]], ["Automatisations", ["Zapier", "Make", "n8n"]], ["Code et IA", ["GitHub", "Claude", "ChatGPT"]]].map(([t, l]) => (
                 <div key={t} className="rounded-[18px] bg-white/80 p-5 backdrop-blur-sm last:lg:col-span-1">
                   <p className="ciel-mono text-[10.5px] uppercase tracking-[.14em] text-ink-soft">{t}</p>
