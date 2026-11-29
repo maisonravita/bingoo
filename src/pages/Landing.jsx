@@ -285,9 +285,9 @@ export const VITRINE = [
 // Une seule vidéo par style : des modèles qui ne se ressemblent pas
 const VIDEOS_RANGS = [
   // Le choix de Jean (28/11, 18h42) : vidéos du 27/11 sans Typo, plus Trame
-  [["atelier-meche", "Atelier Mèche", "Salon de coiffure · boules et typographie", "nuit"], ["trame-film", "Trame", "Logiciel pour artisans · style film", "film"], ["bingoo-prisme", "Bingoo!", "Créateur d'applis · style prisme", "prisme"], ["atelio", "Atelio", "Assistant IA pour salons · style lueur", "lueur"], ["bingoo-declic", "Bingoo!", "Du chaos à l'ordre · style déclic", "declic"], ["kalia", "Kalia", "Assistant IA pour restaurants", "nuit"], ["bingoo-ere", "Bingoo!", "Une nouvelle ère du logiciel · film produit", "clair"]],
+  [["vitrine3d-comptoir", "Le Comptoir", "Barbier · Vitrine 3D, bientôt dans Bingoo!", "vitrine3d"], ["atelier-meche", "Atelier Mèche", "Salon de coiffure · boules et typographie", "nuit"], ["trame-film", "Trame", "Logiciel pour artisans · style film", "film"], ["bingoo-prisme", "Bingoo!", "Créateur d'applis · style prisme", "prisme"], ["atelio", "Atelio", "Assistant IA pour salons · style lueur", "lueur"], ["bingoo-declic", "Bingoo!", "Du chaos à l'ordre · style déclic", "declic"], ["kalia", "Kalia", "Assistant IA pour restaurants", "nuit"], ["bingoo-ere", "Bingoo!", "Une nouvelle ère du logiciel · film produit", "clair"]],
 ];
-const NOMS_STYLES = { film: "film", verre: "interface", lueur: "lueur", prisme: "prisme", declic: "déclic", relief: "relief", clair: "clair", aura: "aura", nuit: "nuit", pop: "deux tons", editorial: "éditorial", minimal: "minimal" };
+const NOMS_STYLES = { vitrine3d: "vitrine 3D", film: "film", verre: "interface", lueur: "lueur", prisme: "prisme", declic: "déclic", relief: "relief", clair: "clair", aura: "aura", nuit: "nuit", pop: "deux tons", editorial: "éditorial", minimal: "minimal" };
 // Une vidéo ne tourne que quand elle est à l'écran (les bandes en contiennent une trentaine)
 function VideoCarte({ f, nom, quoi, style: look = "", cachee, partir, h = "h-[300px] sm:h-[400px]" }) {
   const forme = "9/16";
@@ -319,7 +319,7 @@ const remplirIdee = (texte, genre, site = null) => window.dispatchEvent(new Cust
 /** Les meilleurs modèles construits par Bingoo!, en défilé horizontal lent ; un clic remplit le champ, « Afficher plus » ouvre la bibliothèque */
 /** Une vidéo dans le défilé : même format paysage que les sites, la vidéo verticale au centre, sur son propre fond flouté. Elle ne joue que visible. */
 // Les vidéos déjà exportées en paysage (16:9) par Bingoo! : affichées plein cadre
-const VIDEOS_PAYSAGE = new Set(["atelier-meche", "bingoo-ere", "bingoo-prisme", "kalia", "trame-film", "atelio", "bingoo-declic"]);
+const VIDEOS_PAYSAGE = new Set(["vitrine3d-comptoir", "atelier-meche", "bingoo-ere", "bingoo-prisme", "kalia", "trame-film", "atelio", "bingoo-declic"]);
 function VideoTuile({ f, nom, quoi, look, cachee, partir, H }) {
   const ref = useRef(null), large = VIDEOS_PAYSAGE.has(f);
   useEffect(() => {
@@ -352,6 +352,7 @@ function DefileModeles({ nav }) {
   videos.slice(Math.ceil(sites.length / 2)).forEach((x) => liste.push(["video", x]));
   // Une vidéo : son style est gardé de côté, et le champ d'idée s'ouvre sur une vidéo
   const partir = (nom, look) => {
+    if (look === "vitrine3d") look = ""; // Vitrine 3D : pas encore choisissable comme style (moteur 3D en cours de branchement)
     try { if (look) localStorage.setItem("bingoo-style-video", JSON.stringify({ look, nom, at: Date.now() })); else localStorage.removeItem("bingoo-style-video"); } catch { /* stockage indisponible */ }
     window.dispatchEvent(new CustomEvent("bingoo-remplir", { detail: { texte: "", genre: "video", modele: look ? { nom, look } : null } }));
   };
