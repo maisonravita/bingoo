@@ -1116,6 +1116,59 @@ if (CONSTRUIRE === "semis") {
   const ids = await q(`select id from saas_app_users where email like ${lit(`robot+semis${t}@maisonravita.fr`)}`);
   for (const x of ids) { await q(`delete from saas_app_rows where espace_id = ${lit(x.id)}`); await q(`delete from saas_app_users where id = ${lit(x.id)}`); }
 }
+// CONSTRUIRE=corrections : preuves des corrections du 29 nov. 2026 (aperçu gratuit unique, fenêtre d'abonnement par-dessus
+// l'aperçu, marque du client sur le modèle, autre modèle pour un SaaS, aide sous 48 h ouvrées). Rien n'est payé.
+if (CONSTRUIRE === "corrections") {
+  const apercuDe = async (texte, type) => {
+    const r = await fetch(`${SB}/functions/v1/r/saas-idee-apercu`, { method: "POST", headers: { apikey: ANON, Authorization: `Bearer ${session.access_token}`, "content-type": "application/json" }, body: JSON.stringify({ workspace_id: ws, texte, type, reponses: [] }) });
+    const j = await r.json().catch(() => ({})); console.log(`aperçu ${type} : ${r.status} ${j.apercu ? "✓" : j.questions ? "questions" : "✗"}`); return j;
+  };
+  // Le compte gratuit
+  const E2 = "robot-gratuit@maisonravita.fr", M2 = crypto.randomBytes(18).toString("base64url");
+  let [u2] = await q(`select id from auth.users where email = ${lit(E2)}`);
+  if (!u2) u2 = await adminAuth("users", "POST", { email: E2, password: M2, email_confirm: true, user_metadata: { name: "Robot gratuit" } }); else await adminAuth(`users/${u2.id}`, "PUT", { password: M2 });
+  const s2 = await (await fetch(`${SB}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: ANON, "content-type": "application/json" }, body: JSON.stringify({ email: E2, password: M2 }) })).json();
+  const [m2] = await q(`select m.workspace_id id from members m where m.user_id = ${lit(s2.user.id)} limit 1`);
+  await q(`update workspaces set plan = 'essai', plan_status = 'trialing', onboarded = true where id = ${lit(m2.id)}`);
+  const gratuit = async (extra, vw = { width: 1440, height: 900 }) => { const c = await browser.newContext({ viewport: vw, locale: "fr-FR", ...(vw.width < 500 ? { isMobile: true, hasTouch: true } : {}), storageState: { cookies: [], origins: [{ origin: SITE, localStorage: [{ name: `sb-${REF}-auth-token`, value: JSON.stringify(s2) }, { name: "kairo-ws", value: m2.id }, ...Object.entries(extra).map(([name, v]) => ({ name, value: JSON.stringify(v) }))] }] } }); const pg = await c.newPage(); pg.on("pageerror", (e) => console.log("   erreur JS :", e.message.slice(0, 160))); return { c, pg }; };
+  // 1. Un seul aperçu gratuit par compte : le compte gratuit demande un aperçu (déjà vu → message)
+  { const r = await fetch(`${SB}/functions/v1/r/saas-idee-apercu`, { method: "POST", headers: { apikey: ANON, Authorization: `Bearer ${s2.access_token}`, "content-type": "application/json" }, body: JSON.stringify({ workspace_id: m2.id, texte: "Un outil pour suivre les heures de mes intérimaires", type: "saas", reponses: [] }) });
+    console.log("aperçu gratuit (2e demande) :", r.status);
+    const { c, pg } = await gratuit({ "bingoo-idee": { texte: "Un outil pour suivre les heures de mes intérimaires", type: "saas", at: Date.now() } });
+    await pg.goto(`${SITE}/?c=${Date.now()}#/explorer/idee`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await pg.waitForTimeout(9000);
+    await pg.screenshot({ path: `${DOSSIER}/c1-apercu-unique.png` }); console.log("✓ c1-apercu-unique"); await c.close(); }
+  // 2. SaaS : l'aperçu, l'autre modèle, puis Construire → la fenêtre par-dessus l'aperçu (ordinateur et téléphone)
+  const saas = await apercuDe("Un logiciel pour les auto-écoles : planning des leçons de conduite, suivi des heures de chaque élève et paiements", "saas");
+  if (saas.apercu) for (const [suf, vw] of [["", { width: 1440, height: 900 }], ["-tel", { width: 390, height: 844 }]]) {
+    const { c, pg } = await gratuit({ "bingoo-idee": { texte: "Un logiciel pour les auto-écoles", type: "saas", at: Date.now(), apercu: saas.apercu, proches: [] } }, vw);
+    await pg.goto(`${SITE}/?c=${Date.now()}#/explorer/idee`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await pg.waitForTimeout(8000);
+    const autre = pg.getByText("Choisis un autre modèle").first();
+    if (await autre.count()) { await autre.scrollIntoViewIfNeeded(); await pg.waitForTimeout(600); await pg.locator("button[aria-pressed]").filter({ hasText: /Clair|Sombre/ }).nth(1).click().catch(() => null); await pg.waitForTimeout(3500); await autre.scrollIntoViewIfNeeded(); await pg.screenshot({ path: `${DOSSIER}/c2-saas-autre-modele${suf}.png` }); console.log("✓ c2-saas-autre-modele" + suf); } else console.log("✗ pas de choix de modèle SaaS");
+    await pg.getByRole("button", { name: /^Construire/ }).first().click().catch((e) => console.log("✗ construire", e.message.slice(0, 80)));
+    const f = await pg.getByRole("dialog", { name: "Choisir une formule" }).waitFor({ timeout: 10000 }).then(() => true, () => false);
+    await pg.waitForTimeout(800); await pg.screenshot({ path: `${DOSSIER}/c3-fenetre-abonnement${suf}.png` }); console.log(f ? "✓ c3-fenetre-abonnement" + suf : "✗ fenêtre absente");
+    await c.close();
+  }
+  // 3. Site : le modèle le plus proche, au nom, au logo et à la couleur du client
+  const site = await apercuDe("Le site de ma boulangerie artisanale à Nantes, pains au levain et viennoiseries", "site");
+  if (site.apercu) {
+    const { c, pg } = await gratuit({ "bingoo-idee": { texte: "Le site de ma boulangerie artisanale à Nantes", type: "site", at: Date.now(), apercu: site.apercu, proches: [], nom: "Fournée Lune" } });
+    await pg.goto(`${SITE}/?c=${Date.now()}#/explorer/idee`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await pg.waitForTimeout(8000);
+    // Un logo inventé pour l'essai (un croissant de lune), dessiné dans la page puis envoyé comme un vrai fichier
+    const png = await pg.evaluate(() => { const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d"); g.fillStyle = "#7A2E8C"; g.beginPath(); g.arc(128, 128, 110, 0, 7); g.fill(); g.fillStyle = "#fff"; g.beginPath(); g.arc(150, 110, 90, 0, 7); g.fill(); return c.toDataURL("image/png").split(",")[1]; });
+    await pg.locator('input[type=file][accept*="image/png"]').first().setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") }).catch((e) => console.log("✗ logo", e.message.slice(0, 80)));
+    await pg.waitForTimeout(6000);
+    await pg.locator('input[type=color][aria-label="Ma couleur"]').evaluate((el) => { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set; set.call(el, "#7a2e8c"); el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); }).catch(() => null);
+    await pg.waitForTimeout(7000);
+    await pg.screenshot({ path: `${DOSSIER}/c4-site-marque.png` }); console.log("✓ c4-site-marque");
+    await c.close();
+  }
+  // 4. L'aide : un humain répond sous 48 h ouvrées
+  { const { c, pg } = await gratuit({}); await pg.goto(`${SITE}/?c=${Date.now()}#/aide`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await pg.waitForTimeout(4000);
+    await pg.screenshot({ path: `${DOSSIER}/c5-aide.png` }); console.log("✓ c5-aide"); await c.close(); }
+  // Le logo d'essai est retiré de l'espace gratuit
+  await fetch(`${SB}/functions/v1/r/espace-logo`, { method: "POST", headers: { apikey: ANON, Authorization: `Bearer ${s2.access_token}`, "content-type": "application/json" }, body: JSON.stringify({ workspace_id: m2.id, logo: null }) }).catch(() => null);
+}
 if (CONSTRUIRE === "plan-apercu") {
   // Le plan d'un site avant la construction, tel que le membre le voit (l'aperçu coûte un petit appel d'IA)
   const { ctx: c2, page: p2 } = await ouvrir(ws, { "bingoo-idee": { texte: "Le site de mon salon de barbier à Bordeaux, coupe homme 25 €, taille de barbe 18 €, ouvert du mardi au samedi", type: "site", at: Date.now() } });
