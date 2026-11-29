@@ -168,6 +168,12 @@ function ChantierFlou({ texte, genre, children }) {
 // Un clic sur un SaaS de la vitrine remplit l'idée (point de départ à adapter)
 // Premiers écrans réels de projets construits par Bingoo! (captures du robot, en visiteur) ; 5e valeur : "site" pour un site vitrine
 export const VITRINE = [
+  // Modèles tirés des maquettes de Jean (29/11) : commerces et métiers de proximité
+  ["rituel", "Rituel", "Site d'institut de soins", "Le site de mon institut de soins et de massages, avec la prise de rendez-vous", "site"],
+  ["petale", "Pétale", "Site de fleuriste", "Le site de ma boutique de fleuriste, avec mes bouquets et la livraison", "site"],
+  ["instant", "Instant", "Site de photographe", "Le site de mon activité de photographe de mariage, avec mes prestations", "site"],
+  ["coteau", "Coteau", "Site de vigneron", "Le site de mon domaine viticole, avec nos vins et les dégustations au domaine", "site"],
+  ["ailleurs", "Ailleurs", "Site d'agence de voyages", "Le site de mon agence de voyages sur mesure, avec nos destinations", "site"],
   // Modèles recopiés des maquettes de Jean (28/11) : paysage illustré, horizon, vitrine en duo
   ["nuage", "Nuage", "Site d'agence e-mailing", "Le site de mon agence e-mailing, dans un ciel de couchant", "site"],
   ["floraison", "Floraison", "Site d'épargne en ligne", "Le site de mon placement d'épargne, avec un champ de fleurs dorées", "site"],
@@ -205,10 +211,7 @@ export const VITRINE = [
   ["orbe", "Orbe", "Site d'outil IA", "Le site de mon outil de retouche photo et vidéo par IA pour les créateurs", "site"],
   ["onde", "Onde", "Site de galerie en ligne", "Le site de ma galerie en ligne d'œuvres numériques, avec les enchères", "site"],
   // Premiers écrans signatures (26/11) : mot géant, hublot, galerie courbe, lueur
-  ["domaine-trois-collines", "Domaine des Trois Collines", "Site de vigneron", "Le site de mon domaine viticole dans le Luberon, avec les dégustations au domaine", "site"],
-  ["cap-lointain", "Cap Lointain", "Site d'agence de voyages", "Le site de mon agence de voyages sur mesure en Islande et en Norvège", "site"],
   ["maison-rive", "Maison Rive", "Site d'agence immobilière", "Le site de mon agence immobilière de prestige à Biarritz, avec l'estimation offerte", "site"],
-  ["studio-brume", "Studio Brume", "Site de studio de design", "Le site de mon studio de design graphique à Lyon : identités visuelles, typographies et campagnes", "site"],
   ["nocta", "Nocta", "Page d'appli mobile", "La page de présentation de mon appli qui suit le sommeil, le cœur, les pas et l'humeur", "site"],
   // Sites du nouveau design (novembre 2026), mis en avant. Un seul premier écran « aplat de couleur et grand titre » : plusieurs côte à côte se ressemblent trop.
   ["atelier-nord", "Atelier Nord", "Site d'architecte d'intérieur", "Le site de mon agence d'architecture d'intérieur à Annecy, avec ma méthode et mes réalisations", "site"],
@@ -297,7 +300,7 @@ function VideoTuile({ f, nom, quoi, look, cachee, partir, H }) {
 }
 
 function DefileModeles({ nav }) {
-  const MEILLEURS = ["cadran", "boussole", "abri", "halo", "nuage", "socle", "aurore", "pilier", "matiere", "signal", "ecrin", "floraison", "altiere", "forge", "lueur", "prisme"];
+  const MEILLEURS = ["cadran", "rituel", "boussole", "abri", "petale", "halo", "nuage", "coteau", "socle", "instant", "aurore", "ailleurs", "matiere", "signal", "ecrin", "floraison"];
   const sites = MEILLEURS.map((k) => VITRINE.find((v) => v[0] === k)).filter(Boolean);
   const videos = VIDEOS_RANGS[0];
   // Deux réalisations, puis une vidéo qui tourne, et ainsi de suite

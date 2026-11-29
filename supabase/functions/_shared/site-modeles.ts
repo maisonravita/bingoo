@@ -6,20 +6,25 @@ import { admin } from "./core.ts";
 export type ModeleSite = { id: string; nom: string; slug: string; pour: string; mots: RegExp; genre?: "vitrine" | "portfolio" | "lancement" };
 
 export const MODELES_SITE: ModeleSite[] = [
+  // 29 nov. 2026 : modèles tirés des maquettes de Jean pour les commerces et métiers de proximité (prioritaires à égalité)
+  { id: "rituel", nom: "Rituel", slug: "rituel-modele", pour: "Institut de soins, spa, massage",
+    mots: /spa\b|massage|institut|soins? du (visage|corps)|esth[ée]ti|bien-[êe]tre|acupunct|r[ée]flexolog|hammam|sauna|naturopath|sophro|[ée]nerg[ée]ti|relaxation|kin[ée]|ost[ée]o/ },
+  { id: "petale", nom: "Pétale", slug: "petale-modele", pour: "Fleuriste, atelier floral",
+    mots: /fleur|fleuriste|bouquet|floral|florale|plantes?\b|jardinerie|p[ée]pini[èe]re|composition florale/ },
+  { id: "instant", nom: "Instant", slug: "instant-modele", pour: "Photographe, vidéaste, mariage", genre: "portfolio",
+    mots: /photograph|vid[ée]aste|mariage|portraits?\b|shooting|s[ée]ance photo|reportage|faire-part|wedding planner|organisat(eur|rice) de mariage/ },
+  { id: "coteau", nom: "Coteau", slug: "coteau-modele", pour: "Vigneron, domaine, producteur",
+    mots: /vign|domaine|vin\b|vins\b|cave|caviste|ch[âa]teau|cuv[ée]e|d[ée]gustation|[œo]nolog|brasser|distill|ferme|producteur|terroir|mara[îi]ch|apicult|miel|olive|fromag|[ée]levage/ },
+  { id: "ailleurs", nom: "Ailleurs", slug: "ailleurs-modele", pour: "Agence de voyages, tourisme",
+    mots: /voyage|tourisme|s[ée]jour|circuit|excursion|vacances|destination|trek|safari|croisi[èe]re|guide|randonn|aventure|lune de miel|tour-?op[ée]rat/ },
   { id: "atelier-meche", nom: "Atelier Mèche", slug: "atelier-meche-6i09", pour: "Salon, beauté, bien-être",
     mots: /coiff|barb|salon|beaut|esth[ée]ti|onglerie|ongles|spa\b|massage|institut|maquill|tatou|cils|soins? du visage|perruqu/ },
   { id: "hotel-des-quais", nom: "Hôtel des Quais", slug: "hotel-des-quais-6u5r", pour: "Hôtel, gîte, hébergement",
     mots: /h[ôo]tel|g[îi]te|chambres? d.h[ôo]tes|h[ée]bergement|camping|r[ée]sidence|auberge|location (saisonni|de vacances)|conciergerie|s[ée]jour/ },
-  { id: "cap-lointain", nom: "Cap Lointain", slug: "cap-lointain-6a2v", pour: "Voyage, tourisme, activités",
-    mots: /voyage|tourisme|excursion|randonn|guide|surf|plong|ski|kayak|parapente|escalade|croisi[èe]re|safari|trek|aventure|activit[ée]s? (de )?plein air/ },
   { id: "maison-rive", nom: "Maison Rive", slug: "maison-rive-4y5y", pour: "Immobilier, conseil, cabinet",
     mots: /immobili|agence|notaire|avocat|courtier|expert[- ]comptable|comptab|cabinet|conseil|patrimoine|assurance|gestion locative|syndic|banque|finance/ },
   { id: "atelier-nord", nom: "Atelier Nord", slug: "atelier-nord-0y1j", pour: "Artisan, architecte, travaux",
     mots: /architect|d[ée]corat|int[ée]rieur|menuis|[ée]b[ée]nist|plomb|[ée]lectric|r[ée]nov|ma[çc]on|peintre|paysag|jardin|charpent|couvreur|carrel|chauffag|artisan(?!al)|btp|travaux|cuisiniste|serrur|garage|m[ée]cani|carross/ },
-  { id: "domaine-trois-collines", nom: "Domaine des Trois Collines", slug: "domaine-des-trois-collines-4o4k", pour: "Domaine, producteur, terroir",
-    mots: /vign|domaine|vin\b|vins\b|cave|ch[âa]teau|brasser|distill|ferme|producteur|terroir|mara[îi]ch|apicult|miel|olive|fromag|[ée]levage|haras|[ée]quitation|centre [ée]questre/ },
-  { id: "studio-brume", nom: "Studio Brume", slug: "studio-brume-4y2q", pour: "Créatif, studio, portfolio", genre: "portfolio",
-    mots: /design|graphis|photograph|vid[ée]ast|studio|cr[ée]ati|artiste|illustrat|portfolio|agence (web|de communication|cr[ée]ative)|d[ée]veloppeu|motion|architecte d.int|styliste|mode\b|couturi/ },
   { id: "studio-souffle", nom: "Studio Souffle", slug: "studio-souffle-2s58", pour: "Sport, yoga, coaching",
     mots: /yoga|pilates|sport|coach|danse|fitness|salle de (sport|gym)|musculation|m[ée]ditation|sophro|bien-[êe]tre|kin[ée]|ost[ée]o|naturopath|psycho|th[ée]rapeut|di[ée]t[ée]ti|boxe|arts martiaux|natation|[ée]cole de/ },
   { id: "comptoir-de-lina", nom: "Le Comptoir de Lina", slug: "le-comptoir-de-lina-0k2d", pour: "Restaurant, café, métier de bouche",
@@ -107,7 +112,7 @@ export function modelesSitePour(texte: string, genre = "vitrine", n = 3): Modele
   const tries = MODELES_SITE.map((m, i) => ({ m, s: score(m), i })).sort((a, b) => b.s - a.s || a.i - b.i).map((x) => x.m);
   // Rien de reconnu : un portfolio va au studio, un lancement à Nocta, une vitrine à l'artisan (le plus polyvalent)
   if (!tries.length || score(tries[0]) <= 4) {
-    const defaut = genre === "portfolio" ? "studio-brume" : genre === "lancement" ? "nocta" : "atelier-nord";
+    const defaut = genre === "portfolio" ? "instant" : genre === "lancement" ? "nocta" : "atelier-nord";
     const d = MODELES_SITE.find((m) => m.id === defaut)!;
     return [d, ...tries.filter((m) => m.id !== defaut)].slice(0, n);
   }
