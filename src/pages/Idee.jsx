@@ -185,6 +185,8 @@ function ModeleReel({ ap, choisir, nom, logo, textes, ecrit }) {
     if (textes?.length && propose.length >= 3 && neuf.length >= 2 && propose !== neuf) { try { const re = new RegExp(propose.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g"); sp = JSON.parse(JSON.stringify(sp).replace(re, neuf.replace(/["\\$]/g, ""))); } catch { /* nom illisible */ } }
     if (ancien.length >= 3 && neuf.length >= 2 && ancien !== neuf) { try { const re = new RegExp(ancien.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g"); sp = JSON.parse(JSON.stringify(sp).replace(re, neuf.replace(/["\\$]/g, ""))); } catch { /* nom illisible : on garde celui du modèle */ } }
     if (!textes?.length) sp = textesClient(sp, ap, neuf || ap.nom);
+    // Les données de la page (carte et prix, adresse, téléphone, horaires) sont celles du client, jamais celles du modèle
+    sp = { ...sp, demo: { ...(sp.demo ?? {}), services: (ap.services ?? []).map((x) => { const n = prixNombre(x.prix); return { titre: x.titre, description: x.description || "", prix: n, prix_texte: /partir/i.test(x.prix ?? "") }; }), horaires: [], infos: [{ zone: "", email: "", adresse: "", facebook: "", instagram: "", telephone: "" }] } };
     const c = ap.design?.couleurs?.primary;
     if (c) sp = { ...sp, couleur: c, ...(sp.design ? { design: { ...sp.design, couleurs: { ...(sp.design.couleurs ?? {}), primary: c } } } : {}) };
     return { ...sp, sans_badge: true, ...(logo ? { logo } : {}) };
@@ -345,7 +347,7 @@ export default function Idee() {
   // Ta marque : couleur choisie (gardée avec l'idée) et logo de l'espace (envoyé une fois, repris partout)
   const [marque, setMarque] = useState(() => ({ couleur: idee?.marque?.couleur ?? null, logo: null }));
   const [envoiLogo, setEnvoiLogo] = useState(false);
-  useEffect(() => { if (ws?.id && !estInvite(session)) lireLogoEspace(ws).then((l) => l?.url && setMarque((m) => ({ ...m, logo: l.url, couleur: m.couleur ?? l.couleur ?? null }))); }, [ws?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (ws?.id && !estInvite(session)) lireLogoEspace(ws).then((l) => l?.url && setMarque((m) => (m.logo ? m : { ...m, logo: l.url, couleur: m.couleur ?? l.couleur ?? null }))); }, [ws?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const choisirCouleur = (c) => { setMarque((m) => ({ ...m, couleur: c })); ecrire("bingoo-idee", { ...(lire("bingoo-idee") ?? idee), marque: { couleur: c } }); };
   const choisirLogo = async (f) => {
     if (!f) return;
