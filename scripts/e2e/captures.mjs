@@ -1160,7 +1160,7 @@ if (CONSTRUIRE === "videos-paysage") {
     ["bingoo-prisme", { texte: "Une pub pour Bingoo!, le créateur d'applis, de sites et de vidéos : tu donnes ton idée, Bingoo! la construit, style prisme", look: "prisme" }],
     ["bingoo-declic", { texte: "Une pub pour Bingoo! : du chaos de tes idées à un logiciel en ligne, construit pour toi, style déclic", look: "declic" }],
     ["bingoo-ere", { texte: "Une nouvelle ère du logiciel : avec Bingoo!, tu donnes ton idée et ton logiciel est en ligne, film produit style clair", look: "clair" }],
-  ].filter(([f]) => !process.env.IDEE || process.env.IDEE.split(",").includes(f));
+  ].filter(([f], _, l) => !l.some(([g]) => String(process.env.IDEE ?? "").split(",").includes(g)) || String(process.env.IDEE).split(",").includes(f));
   for (const [fichier, src] of LISTE) {
     if (src.id) await q(`insert into saas_videos (workspace_id, format, script, texte, at) select ${lit(wsP)}, 'paysage', script, texte, now() from saas_videos where id = ${lit(src.id)}`);
     else { const r = await appel("video-creer", { workspace_id: wsP, texte: src.texte, format: "paysage", look: src.look }); console.log(r.ok ? `   scénario écrit : ${fichier} (${r.j?.script?.look})` : `   ✗ ${fichier} : ${r.t}`); if (!r.ok) continue; }
