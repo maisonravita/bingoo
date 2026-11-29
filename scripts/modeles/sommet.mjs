@@ -15,7 +15,7 @@ const P = "travel landscape photography, vivid natural colors, high detail, no t
 export const images = [
   { id: "IMG_1", pour: "hero", taille: { width: 1920, height: 1100 }, prompt: `Majestic snow-capped mountain range under a deep blue sky with light clouds, the lower half of the image showing the peaks, cold blue tones, ${P}.` },
   { id: "IMG_2", pour: "destinations", taille: "portrait_4_3", prompt: `A golden sandstone rock formation in rippled desert dunes under a blue sky with white clouds, ${P}.` },
-  { id: "IMG_3", pour: "destinations", taille: "portrait_4_3", prompt: `Aerial view of a tiny tropical island with a hut, white sand, colorful parasols and turquoise water, ${P}.` },
+  { id: "IMG_3b", pour: "destinations", taille: "portrait_4_3", prompt: `A tropical beach with white sand, palm trees and a wooden overwater bungalow on turquoise water, eye-level view, ${P}.` },
   { id: "IMG_4", pour: "destinations", taille: "portrait_4_3", prompt: `A camel caravan walking on red desert dunes at sunset under dramatic orange clouds, ${P}.` },
 ];
 export const nav = [{ mot: "Accueil", ancre: "hero" }, { mot: "Destinations", ancre: "destinations" }, { mot: "À propos", ancre: "destinations" }, { mot: "Questions", ancre: "contact" }];
@@ -53,7 +53,7 @@ export const sections = [
   <div class="so-t"><h2 id="de-h">Votre voyage vers la destination<br>idéale commence ici</h2><a href="#contact">Toutes les destinations →</a></div>
   <div class="so-g">
     <article><img src="IMG_2" alt="Des dunes et un rocher doré"><span>↗</span><h3>Aube du désert</h3><p>dès 550 € / personne</p></article>
-    <article><img src="IMG_3" alt="Une petite île tropicale"><span>↗</span><h3>Île lagon</h3><p>dès 890 € / personne</p></article>
+    <article><img src="IMG_3b" alt="Une plage tropicale"><span>↗</span><h3>Île lagon</h3><p>dès 890 € / personne</p></article>
     <article><img src="IMG_4" alt="Une caravane dans les dunes rouges"><span>↗</span><h3>Dunes pourpres</h3><p>dès 620 € / personne</p></article>
   </div>
 </section>` },

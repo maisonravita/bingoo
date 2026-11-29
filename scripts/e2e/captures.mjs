@@ -302,12 +302,16 @@ if (CONSTRUIRE === "modele-site") {
   const [m2] = await q(`select m.workspace_id id from members m where m.user_id = ${lit(s2.user.id)} limit 1`);
   const slug = `${M.slugBase}-modele`;
   const [deja] = await q(`select spec->'site'->'page'->'images' im from saas_apps where slug = ${lit(slug)}`);
-  let imgs = deja?.im && Object.keys(deja.im).length >= M.images.length && M.images.every((d) => deja.im[d.id] && (!d.detourer || deja.im[d.id].detoure)) && process.env.REFAIRE_IMAGES !== "1" ? deja.im : null;
-  if (!imgs) {
-    const r = await fetch(`${SB}/functions/v1/r/modele-images`, { method: "POST", headers: { apikey: ANON, Authorization: `Bearer ${s2.access_token}`, "content-type": "application/json" }, body: JSON.stringify({ workspace_id: m2.id, demandes: M.images }) });
+  // Images déjà faites et toujours valables : gardées ; seules les manquantes (échec, nouvel id, détourage absent) sont générées
+  const avant = process.env.REFAIRE_IMAGES === "1" ? {} : (deja?.im ?? {});
+  const ok = (d) => avant[d.id] && (!d.detourer || avant[d.id].detoure);
+  const manquantes = M.images.filter((d) => !ok(d));
+  let imgs = Object.fromEntries(M.images.filter(ok).map((d) => [d.id, avant[d.id]]));
+  if (manquantes.length) {
+    const r = await fetch(`${SB}/functions/v1/r/modele-images`, { method: "POST", headers: { apikey: ANON, Authorization: `Bearer ${s2.access_token}`, "content-type": "application/json" }, body: JSON.stringify({ workspace_id: m2.id, demandes: manquantes }) });
     const j = await r.json().catch(() => ({}));
-    imgs = j.images ?? {};
-    console.log(`images : ${Object.keys(imgs).length}/${M.images.length} (${r.status})`);
+    imgs = { ...imgs, ...(j.images ?? {}) };
+    console.log(`images : ${Object.keys(j.images ?? {}).length}/${manquantes.length} nouvelles, ${M.images.length - manquantes.length} reprises (${r.status})`);
   } else console.log("images : reprises de la version précédente");
   const page = { nav: M.nav, sections: M.sections, images: imgs };
   const patch = { nom: M.nom, design: M.design, site: { modele: "vitrine", metier: M.metier, gabarit: "editorial", page }, gen: { journal: M.journal, modele_bibliotheque: true, at: new Date().toISOString() } };
