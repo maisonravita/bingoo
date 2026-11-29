@@ -368,12 +368,12 @@ function DefileModeles({ nav }) {
 const PHRASES_TAPEES = [
   "Copie-moi ce SaaS à succès…",
   "Crée-moi un site pour mon salon de coiffure",
-  "Crée-moi une application de prise de rendez-vous",
-  "Crée-moi un jeu de quiz pour mes clients",
+  "Crée-moi une app web de prise de rendez-vous",
+  "Crée-moi un simulateur de prix pour mes clients",
   "Crée-moi une vidéo pub pour TikTok",
   "Crée-moi le site de mon restaurant, avec la réservation",
   "Crée-moi un outil de devis pour mon entreprise",
-  "Crée-moi un logiciel pour gérer mes clients",
+  "Crée-moi une app web pour gérer mes clients",
 ];
 function usePhraseTapee(actif) {
   const [txt, setTxt] = useState("");
