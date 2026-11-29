@@ -12,7 +12,7 @@ const charger = (src, cors = true) => new Promise((ok, ko) => { const i = new Im
 const ETAPES = { page: "Je photographie ton site en entier…", objets: "Je prépare les objets de ton métier…", calcul: "Je monte la vidéo…" };
 
 export default function Vitrine3D({ ws, app, fermer }) {
-  const [etape, setEtape] = useState("page"), [erreur, setErreur] = useState(null), [prog, setProg] = useState(null), [musique, setMusique] = useState("energique");
+  const [etape, setEtape] = useState("page"), [pagePrete, setPagePrete] = useState(false), [erreur, setErreur] = useState(null), [prog, setProg] = useState(null), [musique, setMusique] = useState("energique");
   const zone = useRef(null), V = useRef(null), page = useRef(null);
   const s = app.spec ?? {};
 
@@ -21,7 +21,7 @@ export default function Vitrine3D({ ws, app, fermer }) {
     const ecoute = (ev) => {
       const d = ev.data; if (d?.type !== "bingoo-page" || d?.slug !== app.slug || page.current) return;
       if (d.erreur || !d.svg) { setErreur(`La photo de ton site n'a pas marché (${d.erreur ?? "vide"}). Réessaie dans un instant.`); return; }
-      page.current = d; setEtape("objets");
+      page.current = d; setEtape("objets"); setPagePrete(true);
     };
     window.addEventListener("message", ecoute);
     const delai = setTimeout(() => { if (!page.current) setErreur("La photo de ton site prend trop de temps. Réessaie dans un instant."); }, 60000);
@@ -30,7 +30,7 @@ export default function Vitrine3D({ ws, app, fermer }) {
 
   // 2 et 3. Les objets du métier, puis la vidéo
   useEffect(() => {
-    if (etape !== "objets") return;
+    if (!pagePrete) return; // une seule fois (l'étape change ensuite sans relancer ce montage)
     let vivant = true, raf = 0;
     (async () => {
       try {
@@ -53,7 +53,7 @@ export default function Vitrine3D({ ws, app, fermer }) {
       } catch (x) { if (vivant) setErreur(x?.message ?? "La vidéo n'a pas pu être montée."); }
     })();
     return () => { vivant = false; cancelAnimationFrame(raf); };
-  }, [etape === "objets"]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pagePrete]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => V.current?.liberer?.(), []);
 
   const telecharger = async () => {
