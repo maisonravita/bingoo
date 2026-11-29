@@ -64,10 +64,14 @@ export function specSite(c: any, p: any) {
   const cta = court(c?.cta, 28) || ({ rdv: "Prendre rendez-vous", devis: "Demander un devis", reservation: "Réserver", message: "Me contacter", inscription: "Être prévenu" } as any)[demandeType];
   const metier = court(c?.metier, 50) || court(ap.cible, 50) || "Professionnel";
   const V = { cta, demande: demandeType, metier, modele, horaires: modele === "vitrine" };
+  // Prix : seulement ceux que le membre a écrits (un « 25 € » inventé sur un barbier qui n'en donnait aucun, vu le 29 nov. 2026) ;
+  // sinon « Sur demande » et il les ajoute dans son espace
+  const textePrix = String(p?.idee?.texte ?? "") + " " + (Array.isArray(p?.idee?.reponses) ? p.idee.reponses.map((x: any) => x?.r ?? "").join(" ") : "");
+  const prixDonne = (n: number) => new RegExp(`(^|[^\\d])${String(n).replace(".", "[.,]")}${Number.isInteger(n) ? "" : "0*"}([.,]0+)?\\s?(€|euros?|eur\\b)`, "i").test(textePrix);
   const services = liste(c?.services).slice(0, 8).map((x: any, i: number) => ({
     titre: court(x?.titre, 60) || `Service ${i + 1}`, description: court(x?.description, 220),
     // Le prix peut arriver en texte (« 35 € », « à partir de 80 € ») : on garde le nombre
-    prix: (() => { const n = Number(String(x?.prix ?? "").replace(/\s/g, "").replace(",", ".").match(/\d+(\.\d+)?/)?.[0]); return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null; })(),
+    prix: (() => { const n = Number(String(x?.prix ?? "").replace(/\s/g, "").replace(",", ".").match(/\d+(\.\d+)?/)?.[0]); return Number.isFinite(n) && n > 0 && prixDonne(n) ? Math.round(n * 100) / 100 : null; })(),
     prix_texte: /partir/i.test(String(x?.prix_texte ?? "") + " " + String(x?.prix ?? "")) ? "à partir de" : "", duree: court(x?.duree, 20), ordre: i + 1, visible: true,
   })).filter((x: any) => x.titre);
   if (!services.length && modele !== "lancement") {

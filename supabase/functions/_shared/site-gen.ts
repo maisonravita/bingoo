@@ -165,6 +165,11 @@ Choisis la mise en page de chaque section selon la fiche et les plans Taste, san
       const hero = ref.sections.find((x) => x.id === "hero")?.html ?? "";
       for (const id of [...new Set(hero.match(/\bIMG_\d+\b/g) ?? [])].slice(0, 4)) if (!plan.images.some((x: any) => x.id === id) && ref.prompts[id])
         plan.images.push({ id, pour: "hero", prompt: `${ref.prompts[id]} Subject adapted to this activity: ${(e.metier ?? "").slice(0, 80)}.` });
+      // Au moins 4 photos différentes sur la page (avant : 2, et la même revenait dans deux sections, vu le 29 nov. 2026)
+      for (const [id, pr] of Object.entries(ref.prompts)) {
+        if (plan.images.length >= 4) break;
+        if (/^IMG_\d+$/.test(id) && pr && !plan.images.some((x: any) => x.id === id)) plan.images.push({ id, pour: "ambiance", prompt: `${pr} Subject adapted to this activity: ${(e.metier ?? "").slice(0, 80)}.` });
+      }
       plan.images.sort((a: any, b: any) => Number(a.id.slice(4)) - Number(b.id.slice(4)) || a.id.localeCompare(b.id));
     }
     const r = await imagesPage((plan.images ?? []).slice(0, maxImages), PLAFOND_EUR - compteur.cout - 0.3).catch((x) => { journal.push(`Images : ${String(x).slice(0, 120)}`); return { images: {}, cout: 0 }; });
@@ -188,7 +193,7 @@ Choisis la mise en page de chaque section selon la fiche et les plans Taste, san
   }
   const jetons = new Set(Object.keys(images));
   imagesVues = images; await signaler();
-  const aide = Object.keys(images).length ? `Images disponibles (utilise exactement ces jetons comme src) : ${Object.entries(images).map(([k, v]) => `${k} (${v.prompt.slice(0, 80)})`).join(" ; ")}` : bouche ? "Aucune image : c'est un restaurant ou un métier de bouche. N'invente JAMAIS de photo de plat, de salle ni de produit (ni image, ni dessin de nourriture). Suis « Visuels sans photo du membre » : premier écran typographique sur un aplat (ground-brand ou ground-inverse), la carte ou l'adresse en très grand, AUCUN emplacement vide ni cadre « Vos photos ici »." : "Aucune image disponible : suis « Visuels sans photo du membre » (premier écran typographique sur un aplat, aucun emplacement vide).";
+  const aide = Object.keys(images).length ? `Images disponibles (utilise exactement ces jetons comme src, chacun UNE SEULE FOIS sur toute la page : jamais la même photo dans deux sections) : ${Object.entries(images).map(([k, v]) => `${k} (${v.prompt.slice(0, 80)})`).join(" ; ")}` : bouche ? "Aucune image : c'est un restaurant ou un métier de bouche. N'invente JAMAIS de photo de plat, de salle ni de produit (ni image, ni dessin de nourriture). Suis « Visuels sans photo du membre » : premier écran typographique sur un aplat (ground-brand ou ground-inverse), la carte ou l'adresse en très grand, AUCUN emplacement vide ni cadre « Vos photos ici »." : "Aucune image disponible : suis « Visuels sans photo du membre » (premier écran typographique sur un aplat, aucun emplacement vide).";
 
   // 3. Écriture par lots de sections (le lot 1 écrit aussi le header)
   const lots: Section[][] = [];
