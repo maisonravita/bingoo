@@ -30,7 +30,7 @@ export default function Aide() {
     finally { setBusy(false); }
   };
   return (
-    <div>
+    <div className="mx-auto max-w-4xl px-4 sm:px-6 py-8 sm:py-10">
       <PageHead title="Aide" sub="Les réponses aux questions les plus fréquentes." />
       <Card className="divide-y divide-line">
         {FAQ.map(([q, a], i) => (
