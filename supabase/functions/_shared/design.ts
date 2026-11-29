@@ -97,15 +97,19 @@ export function tirerDesign(categorie: string, dejaVues: { categorie?: string; v
 }
 
 /** Le résumé injecté dans le plan (~25 lignes, en français). La palette et les polices sont imposées : l'IA ne les choisit plus. */
-export function texteDesign(d: DesignChoisi): string {
+export function texteDesign(d0: DesignChoisi): string {
+  // Un design incomplet (modèle de la bibliothèque sans « eviter » ni « sections », SaaS sans design) ne doit jamais
+  // faire tomber le moteur de pages : il retombait alors sur le gabarit de secours (bug du 29 nov. 2026)
+  if (!d0?.couleurs) return "";
+  const d: any = { categorie: "", style: "", sections: "", eviter: [], ...d0, polices: { titres: "", texte: "", ...(d0.polices ?? {}) } };
   const c = d.couleurs;
   return [
     `SYSTÈME DE DESIGN IMPOSÉ (catégorie « ${d.categorie} », ne pas le changer) :`,
     `- Style : ${d.style} ; mode ${d.mode === "dark" ? "sombre" : "clair"}.`,
     `- Couleurs : principale ${c.primary} (texte dessus ${c.on_primary || "#FFFFFF"}), secondaire ${c.secondary}, accent ${c.accent}, fond ${c.background}, texte ${c.foreground}, cartes ${c.card || c.background}, discret ${c.muted_foreground}, bordures ${c.border}.`,
     `- Polices : titres ${d.polices.titres}, texte ${d.polices.texte}.`,
-    `- Structure conseillée : ${d.sections}.`,
-    d.eviter.length ? `- À éviter : ${d.eviter.join(" ; ")}.` : "",
+    d.sections ? `- Structure conseillée : ${d.sections}.` : "",
+    Array.isArray(d.eviter) && d.eviter.length ? `- À éviter : ${d.eviter.join(" ; ")}.` : "",
     `- Contrôles : contraste du texte 4,5:1 minimum, focus visible au clavier, aucun emoji à la place d'une icône, curseur pointeur sur tout ce qui se clique, aucun texte ni badge coupé, rien ne déborde à 390 px.`,
   ].filter(Boolean).join("\n");
 }
