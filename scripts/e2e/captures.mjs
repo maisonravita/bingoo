@@ -1152,7 +1152,8 @@ if (CONSTRUIRE === "corrections") {
   // 3. Site : le modèle le plus proche, au nom, au logo et à la couleur du client
   const site = await apercuDe("Le site de ma boulangerie artisanale à Nantes, pains au levain et viennoiseries", "site");
   if (site.apercu) {
-    const { c, pg } = await gratuit({ "bingoo-idee": { texte: "Le site de ma boulangerie artisanale à Nantes", type: "site", at: Date.now(), apercu: site.apercu, proches: [], nom: "Fournée Lune" } });
+    // Compte du robot (son budget d'essai gratuit est épuisé par les tests) : même page d'aperçu
+    const { ctx: c, page: pg } = await ouvrir(ws, { "bingoo-idee": { texte: "Le site de ma boulangerie artisanale à Nantes", type: "site", at: Date.now(), apercu: site.apercu, proches: [], nom: "Fournée Lune" } });
     await pg.goto(`${SITE}/?c=${Date.now()}#/explorer/idee`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await pg.waitForTimeout(8000);
     // Un logo inventé pour l'essai (un croissant de lune), dessiné dans la page puis envoyé comme un vrai fichier
     const png = await pg.evaluate(() => { const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d"); g.fillStyle = "#7A2E8C"; g.beginPath(); g.arc(128, 128, 110, 0, 7); g.fill(); g.fillStyle = "#fff"; g.beginPath(); g.arc(150, 110, 90, 0, 7); g.fill(); return c.toDataURL("image/png").split(",")[1]; });
@@ -1175,7 +1176,8 @@ if (CONSTRUIRE === "corrections") {
   // 4. L'aide : un humain répond sous 48 h ouvrées
   { const { c, pg } = await gratuit({}); await pg.goto(`${SITE}/?c=${Date.now()}#/aide`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await pg.waitForTimeout(4000);
     await pg.screenshot({ path: `${DOSSIER}/c5-aide.png` }); console.log("✓ c5-aide"); await c.close(); }
-  // Le logo d'essai est retiré de l'espace gratuit
+  // Le logo d'essai est retiré (espace du robot et espace gratuit)
+  await fetch(`${SB}/functions/v1/r/espace-logo`, { method: "POST", headers: { apikey: ANON, Authorization: `Bearer ${session.access_token}`, "content-type": "application/json" }, body: JSON.stringify({ workspace_id: ws, logo: null }) }).catch(() => null);
   await fetch(`${SB}/functions/v1/r/espace-logo`, { method: "POST", headers: { apikey: ANON, Authorization: `Bearer ${s2.access_token}`, "content-type": "application/json" }, body: JSON.stringify({ workspace_id: m2.id, logo: null }) }).catch(() => null);
 }
 if (CONSTRUIRE === "plan-apercu") {

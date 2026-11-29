@@ -43,7 +43,7 @@ export function knowledgeOf(ws: { knowledge?: string }) {
 // Relances, Radar et Espion restent compris dans la limite IA. credits = recherches vérifiées d'e-mails (comptées seulement si trouvé).
 export const PLANS: Record<string, { label: string; price: number; factor: number; seats: number; credits: number; ai: number; quota: number }> = {
   // Gratuit : presque aucune IA (2 centimes par mois au plus) ; tout ce qui ne demande pas d'IA reste ouvert
-  essai: { label: "Aperçu gratuit", price: 0, factor: 0.5, seats: 1, credits: 0, ai: 0.02, quota: 0 },
+  essai: { label: "Aperçu gratuit", price: 0, factor: 0.5, seats: 1, credits: 0, ai: 0.04, quota: 0 }, // 29 nov. 2026 : 0,04 € = l'aperçu + la page des 3 modèles réécrite pour le client
   // Veille du marché SaaS, sans prospection (pas d'envoi, pas de tâches de prospection de nuit)
   explorer: { label: "Trouver", price: 9.99, factor: 0.5, seats: 1, credits: 0, ai: 1, quota: 0 },
   // 27 nov. 2026 : Gratuit + Essentiel 9,99 € + Pro 24,99 €
