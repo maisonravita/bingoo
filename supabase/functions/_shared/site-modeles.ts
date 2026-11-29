@@ -110,6 +110,34 @@ export const MODELES_SITE: ModeleSite[] = [
     mots: /\bappli|application|startup|produit|logiciel|lancement|plateforme|[ée]v[ée]nement|festival|conf[ée]rence|salon professionnel|pr[ée]commande|liste d.attente|jeu vid[ée]o|podcast|newsletter/ },
 ];
 
+// 29 nov. 2026 (3) : variantes tirées des autres maquettes de Jean. Chacune reprend les mots de son métier, donc
+// l'aperçu montre le modèle principal et ses variantes ; l'IA choisit parmi elles d'après l'idée (modeles_proches).
+const MOTS = (id: string) => MODELES_SITE.find((m) => m.id === id)!.mots;
+const VARIANTES: [string, string, string, string, ModeleSite["genre"]?][] = [
+  ["fournee", "Fournée", "Boulangerie, pâtisserie", "levain"], ["mie", "Mie", "Pâtisserie, viennoiserie, biscuits", "levain"],
+  ["velours", "Velours", "Restaurant gastronomique", "tablee"], ["arome", "Arôme", "Café, torréfacteur, brunch", "grain"],
+  ["sable", "Sable & Cuir", "Barbier, coiffeur homme", "rasoir"], ["moustache", "Moustache", "Barbier avec boutique", "rasoir"],
+  ["argile", "Argile", "Institut de massage, bien-être", "rituel"], ["vapeur", "Vapeur", "Spa privatif, hammam, sauna", "rituel"],
+  ["eclat", "Éclat", "Soins du visage, institut", "rituel"], ["satin", "Satin", "Esthéticienne, soins du visage", "rituel"],
+  ["sauge", "Sauge", "Soins naturels, cosmétiques", "rituel"],
+  ["mouvance", "Mouvance", "Yoga, stretching, mobilité", "ancrage"], ["zenith", "Zénith", "Studio de yoga", "ancrage"], ["cadence", "Cadence", "Coach sportif, nutrition", "ancrage"],
+  ["ligne", "Ligne", "Architecture d'intérieur", "faite"], ["trait", "Trait", "Agence d'architecture", "faite"],
+  ["pivoine", "Pivoine", "Fleuriste haut de gamme", "petale"], ["glycine", "Glycine", "Fleuriste champêtre", "petale"],
+  ["sillage", "Sillage", "Photographe de mariage", "instant", "portfolio"], ["ivoire", "Ivoire", "Photographe de mariage, couples", "instant", "portfolio"],
+  ["cepage", "Cépage", "Caviste, bar à vins", "coteau"], ["prairie", "Prairie", "Ferme, producteur, vente directe", "coteau"], ["vendange", "Vendange", "Domaine viticole", "coteau"],
+  ["escapade", "Escapade", "Voyages, retraites", "ailleurs"], ["sommet", "Sommet", "Voyages nature, aventure", "ailleurs"],
+  ["rivage", "Rivage", "Agence de voyages locale", "ailleurs"], ["crete", "Crête", "Excursions, randonnées guidées", "ailleurs"],
+];
+// Chaque variante est rangée juste après son modèle principal : à égalité de mots, elles passent avant les autres métiers
+for (const [id, nom, pour, base, genre] of VARIANTES.slice().reverse())
+  MODELES_SITE.splice(MODELES_SITE.findIndex((m) => m.id === base) + 1, 0, { id, nom, slug: `${id}-modele`, pour, mots: MOTS(base), ...(genre ? { genre } : {}) });
+MODELES_SITE.splice(MODELES_SITE.findIndex((m) => m.id === "rituel") + 1, 0,
+  { id: "vitalite", nom: "Vitalité", slug: "vitalite-modele", pour: "Santé, compléments, bien-être",
+    mots: /compl[ée]ments?( alimentaires?)?|vitamine|nutrition|sant[ée]|clinique|laboratoire|pharmac|parapharm|dermatolog|m[ée]decin|cabinet m[ée]dical|di[ée]t[ée]ti|longévit|immunit/ },
+  { id: "apaise", nom: "Apaise", slug: "apaise-modele", pour: "Psychologue, thérapeute",
+    mots: /psycholog|psychoth[ée]rap|psychiatr|th[ée]rapeut|th[ée]rapie|hypno|coach de vie|sophrolog|[ée]coute|accompagnement [ée]motionnel|couple en th[ée]rapie/ },
+);
+
 /** Les modèles les plus proches de la demande, du plus proche au moins proche (3 par défaut, jamais deux fois le même). */
 export function modelesSitePour(texte: string, genre = "vitrine", n = 3): ModeleSite[] {
   const t = String(texte ?? "").toLowerCase();
