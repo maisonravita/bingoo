@@ -1,0 +1,119 @@
+{
+  "duree_s": 282,
+  "app": {
+    "slug": "sublima-3k6c",
+    "statut": "pret",
+    "version": 4,
+    "verif": {
+      "at": "2026-11-29T21:42:39.714Z",
+      "ok": true,
+      "phase": "fini",
+      "reste": [],
+      "essais": {
+        "assistant_config": 1
+      },
+      "mesure": {
+        "ok": true,
+        "fin": "2026-11-29T21:42:39.532Z",
+        "cout": 0.055,
+        "debut": "2026-11-29T21:40:51.937Z",
+        "ecrans": 9,
+        "entree": "modele",
+        "essais": 1,
+        "modele": "reservation",
+        "famille": "reservation",
+        "premier": {
+          "ko": 1,
+          "ok": false,
+          "testes": 9
+        }
+      },
+      "repare": [],
+      "journal": [
+        {
+          "t": "Les 9 écrans sont écrits. Je les teste un par un, comme un vrai utilisateur.",
+          "at": "2026-11-29T21:40:51.937Z",
+          "type": "info"
+        },
+        {
+          "t": "Test n° 1 : 8 écrans sur 9 fonctionnent. 1 problème : « Assistant configuration ».",
+          "at": "2026-11-29T21:41:48.487Z",
+          "type": "probleme"
+        },
+        {
+          "t": "Je corrige « Assistant configuration » (essai 1/3) : Avec les données d'exemple, ce bloc reste vide : « un bloc ». Le calcul ne trouve rien : vérifie les noms exacts des collections et des cham",
+          "at": "2026-11-29T21:41:48.487Z",
+          "type": "correction"
+        },
+        {
+          "t": "« Assistant configuration » réécrit. Je reteste tous les écrans, y compris ceux qui partagent ses données.",
+          "at": "2026-11-29T21:42:02.608251+00:00",
+          "type": "correction"
+        },
+        {
+          "t": "Test n° 2 : les 9 écrans fonctionnent, avec leurs données et leurs boutons.",
+          "at": "2026-11-29T21:42:39.532Z",
+          "type": "ok"
+        },
+        {
+          "t": "Tout est propre : les 9 écrans ont été testés et fonctionnent. Ton SaaS est prêt.",
+          "at": "2026-11-29T21:42:39.532Z",
+          "type": "ok"
+        }
+      ],
+      "version": 4,
+      "passages": 2,
+      "dernieres": {
+        "assistant_config": "Avec les données d'exemple, ce bloc reste vide : « un bloc ». Le calcul ne trouve rien : vérifie les noms exacts des collections et des champs des données d'exe"
+      },
+      "resultats": [
+        {
+          "id": "planning",
+          "ok": true,
+          "erreur": null
+        },
+        {
+          "id": "tableau_bord",
+          "ok": true,
+          "erreur": null
+        },
+        {
+          "id": "rendezvous",
+          "ok": true,
+          "erreur": null
+        },
+        {
+          "id": "clients",
+          "ok": true,
+          "erreur": null
+        },
+        {
+          "id": "prestations",
+          "ok": true,
+          "erreur": null
+        },
+        {
+          "id": "disponibilites",
+          "ok": true,
+          "erreur": null
+        },
+        {
+          "id": "assistant_config",
+          "ok": true,
+          "erreur": null
+        },
+        {
+          "id": "bons_cadeaux_en_ligne",
+          "ok": true,
+          "erreur": null
+        },
+        {
+          "id": "pub_reserver",
+          "ok": true,
+          "erreur": null
+        }
+      ],
+      "en_reparation": []
+    }
+  }
+}

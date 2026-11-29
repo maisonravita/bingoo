@@ -1,0 +1,22 @@
+{
+  "gen": {
+    "at": "2026-11-29T21:41:09.970Z",
+    "cout": 0.319,
+    "appels": 5,
+    "entree": 139043,
+    "modele": "claude-sonnet-5-5",
+    "sortie": 7785,
+    "duree_s": 44,
+    "journal": [
+      "Premier écran : composition Lueur",
+      "Plan : hero, usage, reservation, fonctions, promesse, tarifs, faq, contact",
+      "Images : 2 générée(s), 0.055 €",
+      "Sections : usage=etapes, reservation=liste, fonctions=recit, promesse=liste",
+      "Essai 1 : tarifs (Les prestations (institut, maison) sont déjà affichées par l)"
+    ],
+    "vitrine": true,
+    "images_eur": 0.0552,
+    "corrections": 1
+  },
+  "sections": 9
+}
