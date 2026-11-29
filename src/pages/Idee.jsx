@@ -122,6 +122,32 @@ function SaasReel({ nom, ap, logo }) {
   );
 }
 // Site : le modèle de la bibliothèque sur lequel il sera construit (vrai site déjà en ligne), et les 2 autres proposés
+/** Le premier écran du modèle avec les textes du client (titre, phrase, métier, bouton) : le reste de la page garde la
+ *  mise en page du modèle, ses textes sont réécrits à la construction. Rien n'est modifié sur le modèle lui-même. */
+function textesClient(sp, ap, nom) {
+  const sections = sp?.site?.page?.sections;
+  const i = (sections ?? []).findIndex((x) => x.id === "hero");
+  if (i < 0 || typeof DOMParser === "undefined") return sp;
+  try {
+    const doc = new DOMParser().parseFromString(`<body>${sections[i].html}</body>`, "text/html"), h = doc.body;
+    const mettre = (el, t) => { if (el && t) el.textContent = t; };
+    const h1 = h.querySelector("h1");
+    if (h1 && ap.accroche) {
+      const parts = [...h1.children].filter((x) => x.tagName === "SPAN");
+      if (parts.length >= 2) { const mots = ap.accroche.split(/\s+/), n = parts.length; parts.forEach((sp2, k) => mettre(sp2, mots.slice(Math.round((k * mots.length) / n), Math.round(((k + 1) * mots.length) / n)).join(" ") || "\u00a0")); [...h1.childNodes].filter((x) => x.nodeType === 3).forEach((x) => { x.textContent = " "; }); }
+      else mettre(h1, ap.accroche);
+    }
+    mettre(h.querySelector(".t-label, [class*='eyebrow'], [class*='__label']"), ap.metier);
+    const geant = h.querySelector("[class*='__mot']"); if (geant) mettre(geant, (String(nom).split(/\s+/).filter((m) => m.length > 2).pop() || nom).toLowerCase().slice(0, 12));
+    const intro = [...h.querySelectorAll("p")].find((x) => !/__mot|__phrase/.test(x.className) && !x.querySelector("a") && x.textContent.trim().length > 20);
+    mettre(intro, ap.pitch);
+    const phrase = h.querySelector("[class*='__phrase']"); if (phrase && ap.points_forts?.[0]?.texte) { const t = [...phrase.childNodes].find((x) => x.nodeType === 3 && x.textContent.trim()); if (t) t.textContent = ap.points_forts[0].texte + " "; }
+    const btn = h.querySelector("a.btn, .btn-row a"); if (btn && ap.cta) mettre(btn, ap.cta);
+    h.querySelectorAll("img[alt]").forEach((im) => im.setAttribute("alt", ap.metier || nom));
+    const nv = [...sections]; nv[i] = { ...sections[i], html: h.innerHTML };
+    return { ...sp, site: { ...sp.site, page: { ...sp.site.page, sections: nv } } };
+  } catch { return sp; }
+}
 function ModeleReel({ ap, choisir, nom, logo }) {
   const ms = ap.modeles_site ?? [];
   const m = ms.find((x) => x.id === ap.modele_site) ?? ms[0];
@@ -133,6 +159,7 @@ function ModeleReel({ ap, choisir, nom, logo }) {
     let sp = base.spec;
     const ancien = String(sp.nom ?? "").trim(), neuf = String(nom ?? "").trim();
     if (ancien.length >= 3 && neuf.length >= 2 && ancien !== neuf) { try { const re = new RegExp(ancien.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g"); sp = JSON.parse(JSON.stringify(sp).replace(re, neuf.replace(/["\\$]/g, ""))); } catch { /* nom illisible : on garde celui du modèle */ } }
+    sp = textesClient(sp, ap, neuf || ap.nom);
     const c = ap.design?.couleurs?.primary;
     if (c) sp = { ...sp, couleur: c, ...(sp.design ? { design: { ...sp.design, couleurs: { ...(sp.design.couleurs ?? {}), primary: c } } } : {}) };
     return { ...sp, sans_badge: true, ...(logo ? { logo } : {}) };

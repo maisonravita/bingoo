@@ -15,7 +15,7 @@ export const MODELES_SITE: ModeleSite[] = [
   { id: "maison-rive", nom: "Maison Rive", slug: "maison-rive-4y5y", pour: "Immobilier, conseil, cabinet",
     mots: /immobili|agence|notaire|avocat|courtier|expert[- ]comptable|comptab|cabinet|conseil|patrimoine|assurance|gestion locative|syndic|banque|finance/ },
   { id: "atelier-nord", nom: "Atelier Nord", slug: "atelier-nord-0y1j", pour: "Artisan, architecte, travaux",
-    mots: /architect|d[ée]corat|int[ée]rieur|menuis|[ée]b[ée]nist|plomb|[ée]lectric|r[ée]nov|ma[çc]on|peintre|paysag|jardin|charpent|couvreur|carrel|chauffag|artisan|btp|travaux|cuisiniste|serrur|garage|m[ée]cani|carross/ },
+    mots: /architect|d[ée]corat|int[ée]rieur|menuis|[ée]b[ée]nist|plomb|[ée]lectric|r[ée]nov|ma[çc]on|peintre|paysag|jardin|charpent|couvreur|carrel|chauffag|artisan(?!al)|btp|travaux|cuisiniste|serrur|garage|m[ée]cani|carross/ },
   { id: "domaine-trois-collines", nom: "Domaine des Trois Collines", slug: "domaine-des-trois-collines-4o4k", pour: "Domaine, producteur, terroir",
     mots: /vign|domaine|vin\b|vins\b|cave|ch[âa]teau|brasser|distill|ferme|producteur|terroir|mara[îi]ch|apicult|miel|olive|fromag|[ée]levage|haras|[ée]quitation|centre [ée]questre/ },
   { id: "studio-brume", nom: "Studio Brume", slug: "studio-brume-4y2q", pour: "Créatif, studio, portfolio", genre: "portfolio",
@@ -143,10 +143,11 @@ export async function refModele(id: string): Promise<RefModele | null> {
 }
 
 /** Les modèles proposés dans l'aperçu, avec la photo d'en-tête de chacun (aucune IA : ce sont de vrais sites déjà construits). */
-export async function modelesApercu(texte: string, genre = "vitrine", prefere: string | null = null) {
-  // Modèle choisi dans la galerie (« Partir de celui-ci ») : il passe en premier
-  const p = modeleSiteParId(prefere);
-  const ms = p ? [p, ...modelesSitePour(texte, genre, 3).filter((m) => m.id !== p.id)].slice(0, 3) : modelesSitePour(texte, genre, 3);
+export async function modelesApercu(texte: string, genre = "vitrine", prefere: string | null = null, choixIA: string[] = []) {
+  // Ordre : le modèle choisi dans la galerie (« Partir de celui-ci »), puis le choix de l'IA (qui comprend le métier :
+  // « boulangerie artisanale » va au restaurant, pas à l'artisan du bâtiment), puis la recherche par mots
+  const ms: ModeleSite[] = [];
+  for (const m of [modeleSiteParId(prefere), ...choixIA.map((id) => modeleSiteParId(id)), ...modelesSitePour(texte, genre, 6)]) if (m && !ms.some((x) => x.id === m.id) && ms.length < 3) ms.push(m);
   const { data } = await admin.from("saas_apps").select("slug, spec->site->page->images->IMG_1->>url").in("slug", ms.map((m) => m.slug));
   const photo = new Map((data ?? []).map((x: any) => [x.slug, x.url ?? null]));
   return ms.map((m) => ({ id: m.id, nom: m.nom, pour: m.pour, slug: m.slug, photo: photo.get(m.slug) ?? null }));
