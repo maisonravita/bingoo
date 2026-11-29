@@ -47,7 +47,7 @@ export default function Promo({ ws, app, fermer }) {
       V.current = creerPromo({ ...res.current, couleurs: c ? { ciel: c } : {}, textes: {
         gagne: f.gagne, carte: f.lot, offre: f.lot, mois: MOIS[m], premier, jours, marques, geant1: (f.lot.split(" ").find((w) => w.length > 3) ?? f.lot).toUpperCase(), geant2: nom.toUpperCase(),
         prix: f.prix, prixSous: f.prixSous, semaines: [`${f.semaines} SEMAINES`, `${f.semaines} GAGNANTS`], jour: f.jour, action: f.action, finHaut: "rendez-vous chez", finNom: nom.toUpperCase() } });
-      const cv = V.current.canvas; cv.className = "block h-full w-auto"; zone.current?.replaceChildren(cv);
+      const cv = V.current.canvas; cv.className = "absolute inset-0 h-full w-full"; zone.current?.replaceChildren(cv);
       const t0 = performance.now();
       const tour = () => { if (!vivant) return; if (!V.current.enExport) V.current.dessinerA(((performance.now() - t0) / 1000) % V.current.duree, 30, true); raf = requestAnimationFrame(tour); };
       tour();
