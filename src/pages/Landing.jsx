@@ -273,7 +273,7 @@ const remplirIdee = (texte, genre, site = null) => window.dispatchEvent(new Cust
 /** Les meilleurs modèles construits par Bingoo!, en défilé horizontal lent ; un clic remplit le champ, « Afficher plus » ouvre la bibliothèque */
 /** Une vidéo dans le défilé : même format paysage que les sites, la vidéo verticale au centre, sur son propre fond flouté. Elle ne joue que visible. */
 // Les vidéos déjà exportées en paysage (16:9) par Bingoo! : affichées plein cadre
-const VIDEOS_PAYSAGE = new Set(["atelier-meche", "bingoo-ere", "bingoo-prisme", "kalia", "trame-film"]);
+const VIDEOS_PAYSAGE = new Set(["atelier-meche", "bingoo-ere", "bingoo-prisme", "kalia", "trame-film", "atelio", "bingoo-declic"]);
 function VideoTuile({ f, nom, quoi, look, cachee, partir, H }) {
   const ref = useRef(null), large = VIDEOS_PAYSAGE.has(f);
   useEffect(() => {
