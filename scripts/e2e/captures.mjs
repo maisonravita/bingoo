@@ -422,6 +422,30 @@ if (CONSTRUIRE === "video-accueil") {
   await p.screenshot({ path: `${DOSSIER}/video-accueil.png` });
   console.log("✓ video-accueil", await v.evaluate((x) => x.tagName + " " + (x.readyState ?? "")).catch(() => "?")); await c.close();
 }
+// CONSTRUIRE=vitrine3d : le vrai parcours dans la page Vidéo (IDEE = l'espace du membre) : bouton « Filmer mon site en 3D »,
+// photo de la page, objets du métier, aperçu qui tourne, puis le téléchargement de la vidéo, gardé tel quel
+if (CONSTRUIRE === "vitrine3d") {
+  const wsV = String(process.env.IDEE || "").replace(/[^a-f0-9-]/g, "");
+  const { ctx, page } = await ouvrir(wsV, {}, { acceptDownloads: true });
+  page.on("console", (m) => { if (m.type() === "error") console.log("   console :", m.text().slice(0, 200)); });
+  const t0 = Date.now(); const et = (x) => console.log(`[${Math.round((Date.now() - t0) / 1000)} s] ${x}`);
+  await page.goto(`${SITE}/?c=${t0}#/explorer/motion`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await page.waitForTimeout(5000);
+  await page.screenshot({ path: `${DOSSIER}/v3d-0-page-video.png` });
+  const carte = page.getByRole("button", { name: /Filmer .* en 3D/ });
+  if (!(await carte.count())) { console.log("✗ carte Vitrine 3D absente :", (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, " ").slice(0, 300)); }
+  else {
+    await carte.first().click(); et("clic : Filmer en 3D");
+    await page.waitForTimeout(4000); await page.screenshot({ path: `${DOSSIER}/v3d-1-preparation.png` });
+    await page.locator("[data-vitrine3d] canvas").waitFor({ timeout: 180000 }).then(() => et("aperçu prêt"), () => console.log("✗ pas d'aperçu :", ""));
+    const msg = await page.locator('[role=dialog]').innerText().catch(() => ""); if (/n'a pas|trop de temps|impossible|erreur/i.test(msg)) console.log("✗ message :", msg.replace(/\s+/g, " ").slice(0, 300));
+    for (const k of [1, 2, 3]) { await page.waitForTimeout(2500); await page.screenshot({ path: `${DOSSIER}/v3d-2-apercu-${k}.png` }); }
+    const dl = page.waitForEvent("download", { timeout: 600000 });
+    await page.getByRole("button", { name: /Télécharger la vidéo/ }).click().catch((e) => console.log("✗ bouton télécharger", e.message)); et("export lancé");
+    const d = await dl.catch((e) => { console.log("✗ pas de téléchargement", e.message); return null; });
+    if (d) { const nomF = d.suggestedFilename(); await d.saveAs(`${DOSSIER}/v3d-video-${nomF.endsWith(".webm") ? "export.webm" : "export.mp4"}`); et(`vidéo téléchargée : ${nomF}`); }
+  }
+  await ctx.close();
+}
 if (CONSTRUIRE === "objets-3d") {
   const O = await import(`../objets3d/${String(process.env.IDEE || "").replace(/[^a-z0-9-]/g, "")}.mjs`);
   const E2 = "robot-gratuit@maisonravita.fr", M2 = crypto.randomBytes(18).toString("base64url");

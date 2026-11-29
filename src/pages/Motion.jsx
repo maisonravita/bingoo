@@ -5,6 +5,8 @@ import { useNavigate } from "react-router-dom";
 import { envoyerLogo, lireLogoEspace, poserLogoEspace } from "../lib/logo";
 import { fn, supabase } from "../lib/supabase";
 import AppCadre from "../components/AppCadre";
+import { lazy, Suspense } from "react";
+const Vitrine3D = lazy(() => import("../components/Vitrine3D"));
 import { useWs } from "../lib/ws";
 import { cx } from "../lib/utils";
 import { DUREE, FORMATS, dessiner, exporterVideo, graineDe, preparerPolice } from "../lib/videoPub";
@@ -39,7 +41,7 @@ export default function Motion() {
   const [busy, setBusy] = useState(false);
   const [format, setFormat] = useState("vertical");
   const [lecture, setLecture] = useState(true);
-  const [musique, setMusique] = useState("energique");
+  const [musique, setMusique] = useState("energique"), [vitrine3d, setVitrine3d] = useState(false);
   const [export_, setExport] = useState(null);
   const [ecoute, setEcoute] = useState(null);
   const canvas = useRef(null), t0 = useRef(performance.now()), bas = useRef(null), lance = useRef(false), fichier = useRef(null);
@@ -248,6 +250,11 @@ export default function Motion() {
         </div>
         <div ref={bas} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-[14px]">
           {(!ws?.plan || ws.plan === "essai") && <div className="rounded-xl border border-[#1765E8]/30 bg-[#FFF4EE] p-3 text-[13px]"><b>Les vidéos sont dans les formules.</b> Essentiel : 5 vidéos par mois. Pro : 20 par mois. <button onClick={() => nav("/abonnement")} className="font-semibold text-[#1765E8] underline">Voir les formules</button></div>}
+          {!sel && !fil.length && monApp?.spec?.site?.page && ws?.plan && ws.plan !== "essai" && <button onClick={() => setVitrine3d(true)} className="block w-full overflow-hidden rounded-2xl border border-[#1765E8]/25 bg-white text-left shadow-[0_10px_30px_-22px_rgba(23,101,232,.8)] hover:border-[#1765E8]/60">
+            <video src="/videos/paysage/vitrine3d-comptoir.mp4" poster="/videos/paysage/vitrine3d-comptoir.jpg" muted loop autoPlay playsInline className="block aspect-video w-full object-cover" />
+            <span className="block p-3"><span className="text-[11.5px] font-bold uppercase tracking-wide text-[#1765E8]">Nouveau · Vitrine 3D</span><b className="mt-0.5 block text-[14.5px]">Filmer {monApp.spec?.nom ?? "mon site"} en 3D</b><span className="mt-0.5 block text-[12.5px] text-ink-soft">Ton vrai site survolé en 3D, avec les objets de ton métier. Prêt en une minute.</span></span>
+          </button>}
+          {vitrine3d && monApp && <Suspense fallback={null}><Vitrine3D ws={ws} app={monApp} fermer={() => setVitrine3d(false)} /></Suspense>}
           {!sel && !fil.length && <div className="rounded-2xl bg-[#F7F5F1] p-4">
             <p className="font-semibold">Décris ta vidéo en une phrase.</p>
             <p className="mt-1 text-ink-soft">Pour quoi, pour qui : Bingoo! écrit le scénario, choisit les couleurs et l'anime tout de suite. 20 secondes, en vertical, carré ou paysage, avec une musique libre de droits.</p>

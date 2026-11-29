@@ -1776,6 +1776,39 @@ function Verif() {
   if (pub) return html\`<div id="verif-zone"><\${SiteVitrine} onAuth=\${() => {}}/></div>\`;
   return E ? html\`<div id="verif-zone" class=\${OUTIL ? "" : "p-6"}><\${Garde} k=\${E.id} titre=\${E.titre}><\${E.Comp} user=\${{ id: "v", nom: "Camille Martin", email: "camille@exemple.fr", role: "admin" }} params=\${null} etat=\${{ acces: true }}/></\${Garde}></div>\` : null;
 }
+// Vitrine 3D : la page entière du site, photographiée d'un bloc (image vectorielle) avec la place de ses blocs
+function CapturePage() {
+  useEffect(() => {
+    const t = setTimeout(async () => {
+      const z = document.getElementById("cap-page");
+      try {
+        // Les images chargées (8 s au plus), plus rien de fixe ni d'animé, le badge retiré
+        for (let k = 0; k < 32 && [...z.querySelectorAll("img")].some((i) => !i.complete); k++) await new Promise((ok) => setTimeout(ok, 250));
+        if (!document.getElementById("sans-anim")) { const st = document.createElement("style"); st.id = "sans-anim"; st.textContent = "*,*::before,*::after{animation:none!important;transition:none!important}"; document.head.appendChild(st); }
+        z.querySelectorAll("*").forEach((e) => { const s = getComputedStyle(e); if (s.position === "fixed" || s.position === "sticky") e.style.position = "absolute"; });
+        await new Promise((ok) => setTimeout(ok, 500));
+        const base = z.getBoundingClientRect().top, H = Math.min(9000, Math.ceil(z.scrollHeight));
+        const r = (e) => { const b = e.getBoundingClientRect(); return { x: Math.round(b.x), y: Math.round(b.y - base), w: Math.round(b.width), h: Math.round(b.height) }; };
+        const sections = [...z.querySelectorAll("section, header, footer")].filter((e) => e.getBoundingClientRect().height > 120 && !e.parentElement.closest("section")).map((e) => ({ id: e.id || e.tagName.toLowerCase(), ...r(e) }));
+        const pop = [];
+        for (const e of z.querySelectorAll("article, li, figure, img, .card, [class*=card], a.btn, button, h1, h2, [data-bingoo] > *, form > div")) {
+          const b = r(e); if (b.w < 60 || b.h < 30 || b.w > 1300 || b.h > 900 || b.y + b.h > H) continue;
+          if (pop.some((p) => b.x >= p.x - 4 && b.y >= p.y - 4 && b.x + b.w <= p.x + p.w + 4 && b.y + b.h <= p.y + p.h + 4)) continue; // déjà dans un bloc soulevé
+          const s = getComputedStyle(e), plein = s.backgroundColor !== "rgba(0, 0, 0, 0)" || s.backgroundImage !== "none" || e.tagName === "IMG" || +s.borderTopWidth > 0 || s.boxShadow.includes("px");
+          const genre = /^H[12]$/.test(e.tagName) ? "titre" : e.tagName === "IMG" ? "image" : /BUTTON|A/.test(e.tagName) ? "bouton" : "carte";
+          if (genre === "carte" && !plein) continue;
+          pop.push({ genre, ...b });
+        }
+        const { toSvg } = await import("https://cdn.jsdelivr.net/npm/html-to-image@1.11.13/+esm");
+        const opts = { width: 1440, height: H, backgroundColor: getComputedStyle(document.body).backgroundColor || "#ffffff" };
+        const svg = await Promise.race([toSvg(z, opts).catch(() => toSvg(z, { ...opts, skipFonts: true })), new Promise((_, non) => setTimeout(() => non(new Error("Photo de la page trop longue")), 30000))]);
+        parent.postMessage({ type: "bingoo-page", slug: B.slug, svg, blocs: { largeur: 1440, hauteur: H, sections, pop: pop.slice(0, 40) } }, "*");
+      } catch (x) { try { parent.postMessage({ type: "bingoo-page", slug: B.slug, erreur: String(x?.message ?? x).slice(0, 200) }, "*"); } catch (y) {} }
+    }, 2500);
+    return () => clearTimeout(t);
+  }, []);
+  return html\`<div id="cap-page" style="width:1440px"><\${SiteVitrine} onAuth=\${() => {}}/></div>\`;
+}
 // Vidéo pub : chaque écran demandé est affiché avec les données d'exemple, photographié, puis envoyé à la page Bingoo!
 function Capture() {
   const ids = (B.capture ?? []).filter((id) => ECRANS.some((e) => e.id === id));
@@ -1871,6 +1904,7 @@ function Outil() {
   return html\`\${!S.sans_badge && html\`<style>[data-bingoo-outil]>:first-child::after{content:"";display:block;height:64px}</style>\`}<div data-bingoo-outil class="min-h-screen"><\${Garde} k=\${E.id} titre=\${E.titre}><\${E.Comp} user=\${null} params=\${null}/></\${Garde}></div><\${BadgeBingoo}/>\`;
 }
 function Racine() {
+  if (B.capture && B.capture[0] === "__page__") return html\`<\${CapturePage}/>\`;
   if (B.capture) return html\`<\${Capture}/>\`;
   if (B.verif) return html\`<\${Verif}/>\`;
   if (OUTIL) return html\`<\${Outil}/>\`;

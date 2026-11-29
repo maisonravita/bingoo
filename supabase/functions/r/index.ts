@@ -1845,6 +1845,33 @@ Si tu ne sais pas, si c'est un bug que tu ne peux pas régler, un remboursement,
     }
     return r;
   },
+  // Vitrine 3D : les objets du métier qui flottent autour du site (créés une fois par métier, gardés, environ 0,17 €)
+  async "video-objets"(req, b) {
+    const { ws } = await requireMember(req, b.workspace_id);
+    if (ws.plan === "essai") throw new HttpError(402, "Les vidéos motion design sont comprises dans Essentiel et Pro. Choisis une formule dans Abonnement.");
+    const { data: app } = await admin.from("saas_apps").select("spec").eq("id", String(b.app_id ?? "")).eq("workspace_id", ws.id).maybeSingle();
+    const s: any = (app as any)?.spec ?? {};
+    const libelle = String(s.site?.metier || s.cible_courte || s.cible || s.nom || "commerce").slice(0, 80);
+    const cle = libelle.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z ]/g, " ").replace(/\b(de|du|des|la|le|les|et|a|en|pour)\b/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "commerce";
+    const { data: deja } = await admin.from("objets_3d").select("images").eq("metier", cle).maybeSingle();
+    if (Array.isArray((deja as any)?.images) && (deja as any).images.length >= 3) return { metier: libelle, objets: (deja as any).images, deja: true };
+    await quota(ws.id, "video_objets", 4);
+    setAi({ ws: ws.id, live: true, feature: "video-objets" });
+    const r = await askJson<{ objets: string[] }>(`Métier : « ${libelle} ». Donne 5 objets emblématiques de ce métier, à montrer en petites icônes 3D qui flottent autour de son site dans une vidéo.
+Des outils, des accessoires ou des symboles du métier (ex. barbier : ciseaux, rasoir droit, peigne, blaireau, flacon d'huile à barbe). Jamais une personne, jamais un logo ni une marque, jamais un texte.
+Restaurant, boulangerie, café ou autre métier de bouche : uniquement des ustensiles et des objets (fouet, rouleau à pâtisserie, tasse vide, sac kraft fermé), jamais un plat, un pain ou un produit à manger.
+JSON seul : { "objets": ["description anglaise courte et précise de l'objet 1 (matière, couleur)", … 5] }`, { fast: true, maxTokens: 500 });
+    const S = "glossy 3D icon render, soft studio lighting, smooth clay and chrome materials, subtle reflections, centered, isolated on plain white background, no text, no logo, no people";
+    const demandes = (r?.objets ?? []).slice(0, 5).map((o, i) => ({ id: `IMG_${i + 1}`, pour: "objet", detourer: true, taille: "square_hd", prompt: `${String(o).slice(0, 200)}, ${S}.` }));
+    if (demandes.length < 3) throw new HttpError(502, "Bingoo! n'a pas trouvé les objets de ton métier, réessaie dans un instant");
+    const { imagesPage, detourer } = await import("../_shared/gen-images.ts");
+    const g: any = await imagesPage(demandes, 0.3);
+    const urls: string[] = [];
+    for (const d of demandes) { const im = g?.images?.[d.id]; if (!im?.url) continue; const t = await detourer(im.url).catch(() => null); if (t?.url) urls.push(t.url); }
+    if (urls.length < 3) throw new HttpError(502, "Les objets de ton métier n'ont pas pu être créés, réessaie dans un instant");
+    await admin.from("objets_3d").upsert({ metier: cle, libelle, images: urls, at: new Date().toISOString() });
+    return { metier: libelle, objets: urls, deja: false };
+  },
   async "video-creer"(req, b) {
     const { ws, userId } = await requireMember(req, b.workspace_id);
     const texte = String(b.texte ?? "").trim().slice(0, 800);

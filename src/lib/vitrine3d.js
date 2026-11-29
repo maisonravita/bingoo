@@ -114,18 +114,21 @@ export function creerVitrine3D(o) {
   carte.position.set(0, -carteH / PX / 2, 0.02); monde.add(carte);
 
   // Clés de caméra (cadrées sur la vidéo de référence de Jean, au dixième de seconde)
-  const yHeros = -(carteH / PX) * 0.5, yFin = -(PH - 5.2);
+  const yHeros = -(carteH / PX) * 0.5, yFin = -Math.max(PH * 0.55, PH - 9.5);
   const dToute = (PH / 2) / Math.tan((34 * Math.PI) / 360) * 1.12;
   const dCarte = (carteH / PX / 2 + 2.6) / Math.tan((34 * Math.PI) / 360);
+  // Le survol dure selon la longueur de la page (v2) : une page courte ne s'attarde plus sur son bas
+  const trajet = clamp(1.0 + PH * 0.06, 2.4, 4.6);
+  const T = { pousse: 1.1 }; T.bas = T.pousse + trajet; T.souffle = T.bas + 0.55; T.ensemble = T.souffle + 1.3; T.tenue = T.ensemble + 0.7; T.pose = T.tenue + 0.9; T.fin = T.pose + 4.4;
   const cles = [
     { t: 0, y: yHeros + 0.4, tilt: 64, d: 19, roll: -6, x: 0.8 },
-    { t: 1.1, y: yHeros - 0.8, tilt: 58, d: 15.5, roll: -3, x: 0.3, ease: quart },
-    { t: 4.9, y: yFin, tilt: 52, d: 14, roll: 4, x: -0.4, ease: quart },
-    { t: 6.1, y: yFin + 0.9, tilt: 46, d: 15, roll: 2, x: -0.2, ease: lisse },
-    { t: 7.4, y: -PH / 2, tilt: 6, d: dToute, roll: 0, x: 0, ease: quart },
-    { t: 8.1, y: -PH / 2 - 0.3, tilt: 4, d: dToute * 1.04, roll: 0, x: 0, ease: lisse },
-    { t: 9.0, y: yHeros + 1.45, tilt: 0, d: dCarte, roll: 0, x: 0, ease: expo },
-    { t: DUREE_VITRINE3D, y: yHeros + 1.45, tilt: 0, d: dCarte * 0.96, roll: 0, x: 0, ease: lisse },
+    { t: T.pousse, y: yHeros - 0.8, tilt: 58, d: 15.5, roll: -3, x: 0.3, ease: quart },
+    { t: T.bas, y: yFin, tilt: 52, d: 14, roll: 4, x: -0.4, ease: quart },
+    { t: T.souffle, y: yFin + 0.9, tilt: 46, d: 15, roll: 2, x: -0.2, ease: lisse },
+    { t: T.ensemble, y: -PH / 2, tilt: 6, d: dToute, roll: 0, x: 0, ease: quart },
+    { t: T.tenue, y: -PH / 2 - 0.3, tilt: 4, d: dToute * 1.04, roll: 0, x: 0, ease: lisse },
+    { t: T.pose, y: yHeros + 1.45, tilt: 0, d: dCarte, roll: 0, x: 0, ease: expo },
+    { t: T.fin, y: yHeros + 1.45, tilt: 0, d: dCarte * 0.96, roll: 0, x: 0, ease: lisse },
   ];
 
   function poser(t) {
@@ -137,9 +140,9 @@ export function creerVitrine3D(o) {
     scene.fog.near = c.d * 1.05; scene.fog.far = c.d * 3.2;
     cam.rotateZ((c.roll * Math.PI) / 180);
     // La page s'efface derrière la carte finale ; les blocs retombent pendant la vue d'ensemble
-    const fin = clamp((t - 8.55) / 0.5);
+    const fin = clamp((t - (T.tenue + 0.45)) / 0.5);
     matPage.opacity = 1 - fin; matOmbrePage.opacity = 1 - fin * 0.6; carte.material.opacity = lisse(fin); carte.visible = fin > 0; plan.visible = fin < 1;
-    const ensemble = clamp((t - 6.2) / 0.8) * (1 - clamp((t - 8.5) / 0.4));
+    const ensemble = clamp((t - (T.souffle + 0.1)) / 0.8) * (1 - clamp((t - (T.tenue + 0.4)) / 0.4));
     for (const p of pops) {
       const proche = clamp(1 - Math.abs(p.cy - c.y) / 7.5); // se soulève quand la caméra passe dessus
       const z = p.haut * lisse(proche) * (1 - ensemble) * (1 - fin) + Math.sin(t * 2.1 + p.graine) * 0.03 * proche;
@@ -152,9 +155,12 @@ export function creerVitrine3D(o) {
         const ang = Math.atan2(b.base.y - yHeros, b.base.x) + t * 0.06;
         const r = Math.hypot(b.base.x, b.base.y - yHeros) * mix(1, 0.98, fin);
         p = new THREE.Vector3(Math.cos(ang) * r * 1.05, yHeros + Math.sin(ang) * r * 0.72, b.base.z + fin * 0.8);
+        // Arrivée franche autour de la carte finale : ils surgissent de loin en tournoyant, l'un après l'autre
+        const arr = lisse(clamp((t - (T.pose - 0.7) - (b.graine % 1) * 0.35) / 0.75));
+        if (fin > 0) { const k = 1 - arr; p.x *= 1 + k * 1.6; p.y = yHeros + (p.y - yHeros) * (1 + k * 1.6); p.z += k * 7; }
       }
       b.m.position.set(p.x, p.y + flot, p.z + flot * 0.5);
-      b.m.quaternion.copy(cam.quaternion); b.m.rotateZ(tour);
+      b.m.quaternion.copy(cam.quaternion); b.m.rotateZ(tour + (b.rang === 0 && fin > 0 ? (1 - lisse(clamp((t - (T.pose - 0.7)) / 1.1))) * 5 : 0));
       b.m.material.opacity = b.rang === 0 ? 1 : 1 - fin;
     }
     return c;
@@ -168,9 +174,9 @@ export function creerVitrine3D(o) {
 
   function vitesse(t) { const a = camera(t, cles), b = camera(t + 1 / 60, cles); return Math.hypot(a.y - b.y, a.d - b.d, a.tilt / 10 - b.tilt / 10) * 60; }
 
-  function dessinerA(t, fps = 30) {
+  function dessinerA(t, fps = 30, apercu = false) {
     const v = vitesse(t);
-    const n = Math.round(clamp(v / 3, 1, 10)); // jusqu'à 10 sous-images dans les grands mouvements
+    const n = Math.round(clamp(v / 3, 1, apercu ? 2 : 10)); // jusqu'à 10 sous-images dans les grands mouvements (2 en aperçu)
     for (let k = 0; k < n; k++) {
       poser(t + ((k / n) - 0.5) * (0.9 / fps));
       rendu.render(scene, cam);
@@ -194,7 +200,17 @@ export function creerVitrine3D(o) {
     const vg = ctx.createRadialGradient(W / 2, H * 0.45, H * 0.3, W / 2, H / 2, H * 0.95);
     vg.addColorStop(0, "rgba(255,255,255,0)"); vg.addColorStop(1, "rgba(235,242,252,.55)"); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
     // Textes de fin : l'étiquette, puis le nom, mot à mot
-    const f = clamp((t - 9.0) / 0.9);
+    // Reflet lumineux qui traverse la carte finale (v2)
+    const r = clamp((t - (T.pose + 0.9)) / 1.1);
+    if (r > 0 && r < 1) {
+      poser(t); const coin = (x, y) => { const v = new THREE.Vector3(x, y, 0.02).project(cam); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; };
+      const [x0, y0] = coin(-PW / 2, 0), [x1, y1] = coin(PW / 2, -carteH / PX);
+      ctx.save(); rondi(ctx, x0, y0, x1 - x0, y1 - y0, 36 * (x1 - x0) / page.width); ctx.clip();
+      const bx = mix(x0 - (x1 - x0) * 0.4, x1 + (x1 - x0) * 0.2, lisse(r)), lg = ctx.createLinearGradient(bx, y0, bx + (x1 - x0) * 0.25, y1);
+      lg.addColorStop(0, "rgba(255,255,255,0)"); lg.addColorStop(0.5, "rgba(255,255,255,.38)"); lg.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.globalCompositeOperation = "screen"; ctx.fillStyle = lg; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); ctx.restore();
+    }
+    const f = clamp((t - T.pose) / 0.9);
     if (f > 0) {
       const yT = H * 0.17;
       ctx.save(); ctx.globalAlpha = lisse(clamp(f * 2)); ctx.font = `600 ${Math.round(H * 0.024)}px ${police}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
@@ -213,5 +229,5 @@ export function creerVitrine3D(o) {
     }
     return sortie;
   }
-  return { canvas: sortie, dessinerA, duree: DUREE_VITRINE3D, liberer: () => rendu.dispose() };
+  return { canvas: sortie, dessinerA, duree: T.fin, liberer: () => rendu.dispose() };
 }
