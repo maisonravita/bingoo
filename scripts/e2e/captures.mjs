@@ -387,7 +387,7 @@ if (CONSTRUIRE === "accueil-complet") {
     page.on("pageerror", (e) => console.log("   erreur JS :", e.message.slice(0, 160)));
     await page.goto(`${SITE}/?c=${Date.now()}`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await page.waitForTimeout(4000);
     await page.screenshot({ path: `${DOSSIER}/modele-${nom}.png` });
-    for (const y of [650, 1500, 2600]) { await page.evaluate((v) => window.scrollTo(0, v), y); await page.waitForTimeout(1200); await page.screenshot({ path: `${DOSSIER}/modele-${nom.replace("-00", "-y" + y)}.png` }); }
+    for (const y of (process.env.IDEE === "tout" ? Array.from({ length: 16 }, (_, k) => 650 + k * 800) : [650, 1500, 2600])) { await page.evaluate((v) => window.scrollTo(0, v), y); await page.waitForTimeout(1200); await page.screenshot({ path: `${DOSSIER}/modele-${nom.replace("-00", "-y" + y)}.png` }); }
     for (let y = 0; y < 12000; y += 700) { await page.evaluate((v) => window.scrollTo(0, v), y); await page.waitForTimeout(250); }
     await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(800);
     await page.screenshot({ path: `${DOSSIER}/modele-${nom.replace("-00", "-plein")}.png`, fullPage: true });
