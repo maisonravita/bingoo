@@ -391,6 +391,60 @@ if (CONSTRUIRE === "verif-offres") {
 }
 // CONSTRUIRE=abonnement : la page Abonnement d'un compte sans formule (pack de démarrage + 4 formules) et les tarifs de l'accueil
 // CONSTRUIRE=mon-site : l'accueil « Mon site » d'un compte qui a un site (chiffres des demandes, mise à jour du mois)
+// CONSTRUIRE=parcours-site : le parcours complet d'un vrai client, de l'idée au site en ligne (IDEE = la phrase du client)
+// 1. il écrit son idée  2. aperçu avec 3 modèles, textes réécrits pour lui  3. vue téléphone  4. « Construire »  5. site en ligne + espace gérant
+if (CONSTRUIRE === "parcours-site") {
+  const texte = String(process.env.IDEE ?? "").length > 8 ? process.env.IDEE : "Le site de ma boulangerie artisanale à Lyon";
+  const wsP = await creerEspace("Robot parcours " + new Date().toISOString().slice(0, 16));
+  await q(`update workspaces set plan = 'lancer_pro', plan_status = 'active', onboarded = true where id = ${lit(wsP)}`);
+  const { ctx, page } = await ouvrir(wsP, { "bingoo-idee": { texte, type: "site", at: Date.now() } });
+  const t0 = Date.now(); const etape = (n) => console.log(`[${Math.round((Date.now() - t0) / 1000)} s] ${n}`);
+  etape(`idée : « ${texte} »`);
+  await page.goto(`${SITE}/?c=${t0}#/explorer/idee`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null);
+  const bouton = page.getByRole("button", { name: /^Construire / });
+  await bouton.first().waitFor({ timeout: 150000 }).catch(() => console.log("✗ aperçu : pas de bouton Construire après 150 s"));
+  etape("aperçu affiché");
+  // Les textes du modèle réécrits pour le client (badge « Bingoo! écrit tes textes… » qui disparaît)
+  await page.waitForFunction(() => !/écrit tes textes/i.test(document.body.innerText), null, { timeout: 90000 }).catch(() => console.log("⚠ textes encore en cours d'écriture après 90 s"));
+  await page.waitForTimeout(4000); etape("textes du client posés");
+  const modeles = await page.evaluate(() => { try { const a = JSON.parse(localStorage.getItem("bingoo-idee")).apercu; return { nom: a.nom, modeles: (a.modeles_site ?? []).map((m) => m.nom || m.id), choisi: a.modele_site ?? null }; } catch (e) { return String(e.message); } });
+  console.log("Modèles proposés :", JSON.stringify(modeles));
+  await page.screenshot({ path: `${DOSSIER}/parcours-1-apercu.png` });
+  await page.screenshot({ path: `${DOSSIER}/parcours-1-apercu-plein.png`, fullPage: true });
+  const tel = page.getByRole("button", { name: /Téléphone/ });
+  if (await tel.count()) { await tel.first().click().catch(() => null); await page.waitForTimeout(2500); await page.screenshot({ path: `${DOSSIER}/parcours-2-apercu-telephone.png` }); const o = page.getByRole("button", { name: /Ordinateur/ }); if (await o.count()) await o.first().click().catch(() => null); }
+  else console.log("⚠ bouton Téléphone introuvable");
+  const nomProjet = await bouton.first().innerText().catch(() => "?"); etape(`clic : ${nomProjet}`);
+  await bouton.first().click().catch((e) => console.log("✗ clic Construire", e.message));
+  let fin = false, n = 0;
+  while (Date.now() - t0 < 25 * 60e3 && !fin) {
+    await page.waitForTimeout(20000);
+    if (++n % 3 === 1) await page.screenshot({ path: `${DOSSIER}/parcours-3-construction-${String(n).padStart(2, "0")}.png`, timeout: 15000 }).catch(() => null);
+    const [v] = await q(`select verif->>'phase' p, statut from saas_apps where workspace_id = ${lit(wsP)} order by at desc limit 1`);
+    fin = v?.p === "fini" || v?.statut === "erreur";
+    if (!v && Date.now() - t0 > 6 * 60e3) { console.log("✗ BLOQUÉ AVANT LA CONSTRUCTION · URL", page.url(), "·", (await page.evaluate(() => document.body.innerText).catch(() => "")).replace(/\s+/g, " ").slice(0, 400)); break; }
+  }
+  const [a] = await q(`select slug, statut, verif->>'phase' phase, spec->'site'->>'modele' modele, jsonb_array_length(coalesce(spec->'site'->'page'->'sections','[]'::jsonb)) sections, (select count(*) from jsonb_object_keys(coalesce(spec->'site'->'page'->'images','{}'::jsonb))) images from saas_apps where workspace_id = ${lit(wsP)} order by at desc limit 1`);
+  etape(`construction ${fin ? "terminée" : "PAS terminée"} : ${JSON.stringify(a ?? null)}`);
+  await page.waitForTimeout(3000); await page.screenshot({ path: `${DOSSIER}/parcours-4-fin-construction.png` }).catch(() => null);
+  if (a?.slug) {
+    for (const [nom, vp] of [["parcours-5-site", { width: 1440, height: 900 }], ["parcours-6-site-telephone", { width: 390, height: 844 }]]) {
+      const c2 = await browser.newContext({ viewport: vp, locale: "fr-FR" }); const p2 = await c2.newPage();
+      const err = []; p2.on("pageerror", (e) => err.push(e.message.slice(0, 120)));
+      await p2.goto(`${SITE}/?c=${Date.now()}#/app/${a.slug}`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null);
+      await p2.waitForTimeout(7000);
+      await p2.screenshot({ path: `${DOSSIER}/${nom}.png` }).catch(() => null);
+      await p2.screenshot({ path: `${DOSSIER}/${nom}-plein.png`, fullPage: true }).catch(() => null);
+      const f = p2.frames().find((x) => x !== p2.mainFrame()) ?? p2.mainFrame();
+      const info = await f.evaluate(() => ({ titre: document.querySelector("h1")?.innerText ?? null, vides: [...document.images].filter((i) => i.dataset.vide || /IMG_|PHOTO_/.test(i.getAttribute("src") ?? "")).length, imgs: document.images.length, deborde: document.documentElement.scrollWidth > innerWidth + 2 })).catch(() => null);
+      console.log(`${nom} :`, JSON.stringify(info), err.length ? "erreurs : " + err.join(" | ") : "aucune erreur");
+      await c2.close();
+    }
+    await page.goto(`${SITE}/?c=${Date.now()}#/explorer/mon-saas`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null);
+    await page.waitForTimeout(8000); await page.screenshot({ path: `${DOSSIER}/parcours-7-espace-gerant.png` }).catch(() => null);
+  }
+  etape("fin du parcours"); await ctx.close();
+}
 if (CONSTRUIRE === "mon-site") {
   const wsSite = String(process.env.IDEE || "").replace(/[^a-f0-9-]/g, "");
   const { ctx, page } = await ouvrir(wsSite);
