@@ -405,8 +405,16 @@ if (CONSTRUIRE === "parcours-site") {
   await bouton.first().waitFor({ timeout: 150000 }).catch(() => console.log("✗ aperçu : pas de bouton Construire après 150 s"));
   etape("aperçu affiché");
   // Les textes du modèle réécrits pour le client (badge « Bingoo! écrit tes textes… » qui disparaît)
-  await page.waitForFunction(() => !/écrit tes textes/i.test(document.body.innerText), null, { timeout: 90000 }).catch(() => console.log("⚠ textes encore en cours d'écriture après 90 s"));
-  await page.waitForTimeout(4000); etape("textes du client posés");
+  await page.waitForTimeout(25000); etape("textes du client posés");
+  // Un commerce de bouche dépose ses vraies photos dans l'aperçu (pour le test : 3 photos prises ailleurs, comme le ferait un client)
+  if (/boulang|p[âa]tiss|restaurant|caf[ée]/i.test(texte)) {
+    const [src] = await q(`select spec->'site'->'page'->'images' im from saas_apps where slug = 'fournee-modele'`);
+    const urls = Object.values(src?.im ?? {}).map((x) => x?.url).filter(Boolean).slice(1, 4);
+    const fichiers = []; for (const [i, u] of urls.entries()) { const b = Buffer.from(await (await fetch(u)).arrayBuffer()); fichiers.push({ name: `photo-${i + 1}.jpg`, mimeType: "image/jpeg", buffer: b }); }
+    const champ = page.locator('label:has-text("Ajouter mes photos") input[type="file"]');
+    if (fichiers.length && await champ.count()) { await champ.first().setInputFiles(fichiers).catch((e) => console.log("✗ photos", e.message)); await page.getByAltText("Ma photo 1").waitFor({ timeout: 60000 }).catch(() => console.log("✗ photos non affichées")); etape(`${fichiers.length} photos du client déposées`); }
+    else console.log("✗ bloc « Ajouter mes photos » introuvable");
+  }
   const modeles = await page.evaluate(() => { try { const a = JSON.parse(localStorage.getItem("bingoo-idee")).apercu; return { nom: a.nom, modeles: (a.modeles_site ?? []).map((m) => m.nom || m.id), choisi: a.modele_site ?? null }; } catch (e) { return String(e.message); } });
   console.log("Modèles proposés :", JSON.stringify(modeles));
   await page.screenshot({ path: `${DOSSIER}/parcours-1-apercu.png` });
