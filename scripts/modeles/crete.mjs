@@ -33,13 +33,13 @@ export const sections = [
     extraCss: "header.nav .nav__links { padding: 3px; border: 1px solid rgb(255 255 255 / .4); border-radius: 999px; background: rgb(255 255 255 / .1); } header.nav { padding-top: 14px; }" }),
   { id: "hero", html: `<section id="hero" class="hero hero-immersif cr-hero">
   <style>
-    #hero { position: relative; overflow: hidden; isolation: isolate; min-height: 0 !important; height: clamp(560px, 56vw, 740px) !important; margin: 0 clamp(16px, 2vw, 24px); border-radius: 0 0 24px 24px; padding: clamp(150px, 14vw, 200px) clamp(24px, 6vw, 80px) 0 !important; text-align: center; }
+    #hero { position: relative; overflow: hidden; isolation: isolate; min-height: 0 !important; height: clamp(560px, 56vw, 740px) !important; margin: 0 clamp(16px, 2vw, 24px); border-radius: 0 0 24px 24px; padding: clamp(110px, 10vw, 140px) clamp(24px, 6vw, 80px) 0 !important; text-align: center; }
     #hero > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; } #hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: rgb(30 20 20 / .15); }
     #hero small { display: inline-block; padding: 4px 12px; border: 1px solid rgb(255 255 255 / .5); border-radius: 999px; font-size: 9.5px; color: #fff; }
     #hero h1 { margin: 14px auto 0; max-width: 640px; font-family: ${T}; font-weight: 300; font-size: clamp(34px, 3.8vw, 52px); line-height: 1.1; color: #fff !important; -webkit-text-fill-color: #fff; }
     #hero .cr-bas { position: absolute; left: clamp(24px, 6vw, 80px); right: 0; bottom: 30px; display: grid; grid-template-columns: 1fr 1.4fr .9fr .9fr .4fr; gap: 10px; align-items: end; text-align: left; }
     #hero .cr-v { padding: 16px; border: 1px solid rgb(255 255 255 / .35); border-radius: 14px; background: rgb(255 255 255 / .14); backdrop-filter: blur(8px); font-size: 10px; line-height: 1.45; color: #fff; } #hero .cr-v a { display: inline-block; margin-top: 12px; padding: 5px 12px; border: 1px solid rgb(255 255 255 / .5); border-radius: 999px; color: #fff !important; text-decoration: none; }
-    #hero .cr-bas figure { position: relative; margin: 0; } #hero .cr-bas img { width: 100%; aspect-ratio: 3 / 3.4; object-fit: cover; border-radius: 12px; display: block; } #hero .cr-bas figcaption { position: absolute; left: 10px; bottom: 8px; font-size: 10px; color: #fff; }
+    #hero .cr-bas figure { position: relative; margin: 0; } #hero .cr-bas img { width: 100%; aspect-ratio: 3 / 2.2; object-fit: cover; border-radius: 12px; display: block; } #hero .cr-bas figcaption { position: absolute; left: 10px; bottom: 8px; font-size: 10px; color: #fff; }
     @media (max-width: 899px) { #hero .cr-bas { grid-template-columns: 1fr 1fr; right: clamp(24px, 6vw, 80px); } #hero .cr-bas figure:nth-child(n+3) { display: none; } }
   </style>
   <img src="IMG_1" alt="Un volcan au lever du soleil au-dessus des nuages">
