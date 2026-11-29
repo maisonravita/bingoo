@@ -25,7 +25,7 @@ export async function imagesPage(demandes: { id: string; pour: string; prompt: s
   if (!cle) return { images, cout };
   const ctx = aiCtx.getStore() ?? {};
   await Promise.all(demandes.slice(0, Math.max(0, Math.floor(budgetEur / PRIX_EUR()))).map(async (d) => {
-    const id = o.apercu || /^IMG_\d$/.test(d.id) ? d.id : `IMG_${Object.keys(images).length + 1}`;
+    const id = o.apercu || /^IMG_\w+$/.test(d.id) ? d.id : `IMG_${Object.keys(images).length + 1}`;
     const r = await fetch(`https://fal.run/${MODELE()}`, {
       method: "POST", headers: { authorization: `Key ${cle}`, "content-type": "application/json" },
       body: JSON.stringify({ prompt: String(d.prompt).slice(0, 900) + (o.apercu ? GARDE_FOU_APERCU : GARDE_FOU), image_size: d.taille ?? o.taille ?? (o.apercu ? "landscape_4_3" : "landscape_16_9"), num_images: 1, enable_safety_checker: true, ...(o.apercu ? { num_inference_steps: 4 } : {}) }),

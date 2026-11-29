@@ -1822,9 +1822,9 @@ Si tu ne sais pas, si c'est un bug que tu ne peux pas régler, un remboursement,
     const { ws } = await requireMember(req, b.workspace_id);
     if (!/^Robot/.test(String(ws.name ?? "")) && ws.plan !== "fondateur") throw new HttpError(403, "Réservé à la bibliothèque de modèles");
     const { imagesPage } = await import("../_shared/gen-images.ts");
-    const demandes = (Array.isArray(b.demandes) ? b.demandes : []).slice(0, 8).map((d: any) => ({ id: String(d.id), pour: String(d.pour ?? ""), prompt: String(d.prompt ?? "").slice(0, 900), taille: d.taille }));
+    const demandes = (Array.isArray(b.demandes) ? b.demandes : []).slice(0, 12).map((d: any) => ({ id: String(d.id), pour: String(d.pour ?? ""), prompt: String(d.prompt ?? "").slice(0, 900), taille: d.taille }));
     setAi({ ws: ws.id, live: true, feature: "modele-images" });
-    const r: any = await imagesPage(demandes, 0.6);
+    const r: any = await imagesPage(demandes, 1.2);
     // Images à détourer (fond transparent : un véhicule ou un objet posé devant un grand mot)
     const { detourer } = await import("../_shared/gen-images.ts");
     for (const d of (Array.isArray(b.demandes) ? b.demandes : []).filter((x: any) => x?.detourer)) {
