@@ -434,8 +434,14 @@ if (CONSTRUIRE === "parcours-site") {
       await p2.goto(`${SITE}/?c=${Date.now()}#/app/${a.slug}`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null);
       await p2.waitForTimeout(7000);
       await p2.screenshot({ path: `${DOSSIER}/${nom}.png` }).catch(() => null);
-      await p2.screenshot({ path: `${DOSSIER}/${nom}-plein.png`, fullPage: true }).catch(() => null);
       const f = p2.frames().find((x) => x !== p2.mainFrame()) ?? p2.mainFrame();
+      // Le site défile dans son cadre : un écran tous les 0,9 hauteur, jusqu'en bas (8 au plus)
+      const haut = await f.evaluate(() => document.documentElement.scrollHeight).catch(() => vp.height);
+      for (let k = 1, y = Math.round(vp.height * .9); y < haut && k <= 8; k++, y += Math.round(vp.height * .9)) {
+        await f.evaluate((v) => window.scrollTo(0, v), y).catch(() => null); await p2.waitForTimeout(1200);
+        await p2.screenshot({ path: `${DOSSIER}/${nom}-${k}.png` }).catch(() => null);
+      }
+      await f.evaluate(() => window.scrollTo(0, 0)).catch(() => null);
       const info = await f.evaluate(() => ({ titre: document.querySelector("h1")?.innerText ?? null, vides: [...document.images].filter((i) => i.dataset.vide || /IMG_|PHOTO_/.test(i.getAttribute("src") ?? "")).length, imgs: document.images.length, deborde: document.documentElement.scrollWidth > innerWidth + 2 })).catch(() => null);
       console.log(`${nom} :`, JSON.stringify(info), err.length ? "erreurs : " + err.join(" | ") : "aucune erreur");
       await c2.close();
