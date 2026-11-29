@@ -1,0 +1,22 @@
+{
+  "gen": {
+    "at": "2026-11-29T20:56:20.836Z",
+    "cout": 0.3101,
+    "appels": 5,
+    "entree": 139273,
+    "modele": "claude-sonnet-5-5",
+    "sortie": 7055,
+    "duree_s": 48,
+    "journal": [
+      "Premier écran : composition Lueur",
+      "Plan : hero, journee, reservation, agenda, formules, faq, essai",
+      "Images : 2 générée(s), 0.055 €",
+      "Sections : journee=etapes, reservation=liste, agenda=duo, formules=liste",
+      "Essai 1 : agenda (Cette section reprend le sujet de la section « journee » (« )"
+    ],
+    "vitrine": true,
+    "images_eur": 0.0552,
+    "corrections": 1
+  },
+  "sections": 8
+}

@@ -1,0 +1,100 @@
+{
+  "duree_s": 248,
+  "app": {
+    "slug": "sublima-3p6b",
+    "statut": "pret",
+    "version": 3,
+    "verif": {
+      "at": "2026-11-29T20:57:00.606Z",
+      "ok": true,
+      "phase": "fini",
+      "reste": [],
+      "essais": {},
+      "mesure": {
+        "ok": true,
+        "fin": "2026-11-29T20:57:00.376Z",
+        "cout": 0,
+        "debut": "2026-11-29T20:56:07.741Z",
+        "ecrans": 9,
+        "entree": "modele",
+        "essais": 0,
+        "modele": "reservation",
+        "famille": "reservation",
+        "premier": {
+          "ko": 0,
+          "ok": true,
+          "testes": 9
+        }
+      },
+      "repare": [],
+      "journal": [
+        {
+          "t": "Les 9 écrans sont écrits. Je les teste un par un, comme un vrai utilisateur.",
+          "at": "2026-11-29T20:56:07.741Z",
+          "type": "info"
+        },
+        {
+          "t": "Test n° 1 : les 9 écrans fonctionnent, avec leurs données et leurs boutons.",
+          "at": "2026-11-29T20:57:00.376Z",
+          "type": "ok"
+        },
+        {
+          "t": "Tout est propre : les 9 écrans ont été testés et fonctionnent. Ton SaaS est prêt.",
+          "at": "2026-11-29T20:57:00.376Z",
+          "type": "ok"
+        }
+      ],
+      "version": 3,
+      "passages": 1,
+      "dernieres": {},
+      "resultats": [
+        {
+          "id": "planning",
+          "ok": true,
+          "erreur": null
+        },
+        {
+          "id": "tableau_bord",
+          "ok": true,
+          "erreur": null
+        },
+        {
+          "id": "rendezvous",
+          "ok": true,
+          "erreur": null
+        },
+        {
+          "id": "clients",
+          "ok": true,
+          "erreur": null
+        },
+        {
+          "id": "prestations",
+          "ok": true,
+          "erreur": null
+        },
+        {
+          "id": "disponibilites",
+          "ok": true,
+          "erreur": null
+        },
+        {
+          "id": "assistant_textes",
+          "ok": true,
+          "erreur": null
+        },
+        {
+          "id": "cartes_cadeaux",
+          "ok": true,
+          "erreur": null
+        },
+        {
+          "id": "pub_reserver",
+          "ok": true,
+          "erreur": null
+        }
+      ],
+      "en_reparation": []
+    }
+  }
+}
