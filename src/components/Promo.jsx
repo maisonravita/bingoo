@@ -24,8 +24,10 @@ export default function Promo({ ws, app, fermer }) {
         const urls = Object.values(s.site?.page?.images ?? {}).map((x) => x?.url).filter(Boolean).slice(0, 4);
         const [photos, ob] = await Promise.all([Promise.all(urls.map((u) => charger(u).catch(() => null))), fn("r/video-objets", { workspace_id: ws.id, app_id: app.id }).catch(() => ({ objets: [] }))]);
         const objets = (await Promise.all((ob.objets ?? []).map((u) => charger(u).catch(() => null)))).filter(Boolean);
-        const lien = document.createElement("link"); lien.rel = "stylesheet"; lien.href = "https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@600;700;800;900&display=swap"; document.head.appendChild(lien);
-        await Promise.race([Promise.all([document.fonts.load("400 100px Anton"), document.fonts.load("800 100px Inter")]), new Promise((ok) => setTimeout(ok, 4000))]);
+        // Les polices des grands mots : la feuille de style d'abord, puis les polices elles-mêmes (sinon le texte sort dans une police de secours)
+        const lien = document.createElement("link"); lien.rel = "stylesheet"; lien.href = "https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@600;700;800;900&display=swap";
+        await new Promise((ok) => { lien.onload = ok; lien.onerror = ok; document.head.appendChild(lien); setTimeout(ok, 5000); });
+        await Promise.race([Promise.all([document.fonts.load("400 100px Anton"), document.fonts.load("800 100px Inter"), document.fonts.load("700 100px Inter")]), new Promise((ok) => setTimeout(ok, 5000))]);
         if (!vivant) return; res.current = { photos: photos.filter(Boolean), objets }; setEtat("pret");
       } catch (x) { if (vivant) setErreur(x?.message ?? "La vidéo n'a pas pu être préparée."); }
     })();
