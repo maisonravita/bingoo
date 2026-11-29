@@ -35,22 +35,26 @@ export default function Vitrine3D({ ws, app, fermer }) {
     (async () => {
       try {
         const [{ objets, metier }, img] = await Promise.all([fn("r/video-objets", { workspace_id: ws.id, app_id: app.id }), charger(page.current.svg, false)]);
-        setEtape("calcul");
+        setEtape("calcul"); console.info("vitrine3d: objets", objets.length, "page", img.width, img.height);
         // La page vectorielle redessinée en image (la 3D a besoin de pixels)
         const H = page.current.blocs.hauteur, c = Object.assign(document.createElement("canvas"), { width: 1440, height: H });
         c.getContext("2d").drawImage(img, 0, 0, 1440, H);
+        console.info("vitrine3d: page redessinée");
         const imgs = (await Promise.all(objets.map((u) => charger(u).catch(() => null)))).filter(Boolean);
+        console.info("vitrine3d: objets chargés", imgs.length);
         const { creerVitrine3D } = await import("../lib/vitrine3d.js");
+        console.info("vitrine3d: moteur chargé");
         if (!vivant) return;
         const police = `'${s.design?.polices?.titres ?? "Plus Jakarta Sans"}', 'Plus Jakarta Sans', system-ui, sans-serif`;
-        await document.fonts?.load?.(`800 40px ${police}`).catch(() => null);
+        await Promise.race([document.fonts?.load?.(`800 40px ${police}`).catch(() => null), new Promise((ok) => setTimeout(ok, 3000))]);
+        console.info("vitrine3d: police prête");
         V.current = creerVitrine3D({ page: c, blocs: page.current.blocs, objets: imgs, titre: s.nom ?? "", badge: [s.site?.metier || metier, s.site?.ville].filter(Boolean).join(" · "), accent: s.design?.couleurs?.primary, police, largeur: 1920, hauteur: 1080 });
         const cv = V.current.canvas; cv.className = "block h-auto w-full rounded-xl"; zone.current?.replaceChildren(cv);
-        setEtape("pret");
+        setEtape("pret"); console.info("vitrine3d: prêt", V.current.duree);
         const t0 = performance.now();
         const tour = () => { if (!vivant) return; if (!V.current.enExport) V.current.dessinerA(((performance.now() - t0) / 1000) % V.current.duree, 30, true); raf = requestAnimationFrame(tour); };
         tour();
-      } catch (x) { if (vivant) setErreur(x?.message ?? "La vidéo n'a pas pu être montée."); }
+      } catch (x) { console.error("vitrine3d:", x); if (vivant) setErreur(x?.message ?? "La vidéo n'a pas pu être montée."); }
     })();
     return () => { vivant = false; cancelAnimationFrame(raf); };
   }, [pagePrete]); // eslint-disable-line react-hooks/exhaustive-deps

@@ -427,8 +427,8 @@ if (CONSTRUIRE === "video-accueil") {
 if (CONSTRUIRE === "vitrine3d") {
   const wsV = String(process.env.IDEE || "").replace(/[^a-f0-9-]/g, "");
   const { ctx, page } = await ouvrir(wsV, {}, { acceptDownloads: true });
-  page.on("console", (m) => { if (m.type() === "error") console.log("   console :", m.text().slice(0, 200)); });
   const t0 = Date.now(); const et = (x) => console.log(`[${Math.round((Date.now() - t0) / 1000)} s] ${x}`);
+  page.on("console", (m) => { if (m.type() === "error" || /vitrine3d/.test(m.text())) et("console : " + m.text().slice(0, 240)); });
   await page.goto(`${SITE}/?c=${t0}#/explorer/motion`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await page.waitForTimeout(5000);
   await page.screenshot({ path: `${DOSSIER}/v3d-0-page-video.png` });
   const carte = page.getByRole("button", { name: /Filmer .* en 3D/ });
