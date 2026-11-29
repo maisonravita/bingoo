@@ -446,6 +446,17 @@ if (CONSTRUIRE === "vitrine3d") {
   }
   await ctx.close();
 }
+// CONSTRUIRE=rubans : la carte « Rubans » de la page Vidéo (IDEE = l'espace), la fenêtre ouverte et l'aperçu qui tourne
+if (CONSTRUIRE === "rubans") {
+  const { ctx, page } = await ouvrir(String(process.env.IDEE || "").replace(/[^a-f0-9-]/g, ""));
+  page.on("pageerror", (e) => console.log("   erreur :", e.message.slice(0, 200)));
+  await page.goto(`${SITE}/?c=${Date.now()}#/explorer/motion`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await page.waitForTimeout(5000);
+  await page.screenshot({ path: `${DOSSIER}/rubans-0-carte.png` });
+  const b = page.getByRole("button", { name: /Tes mots en rubans/ });
+  if (await b.count()) { await b.first().click(); await page.waitForTimeout(2600); await page.screenshot({ path: `${DOSSIER}/rubans-1-fenetre.png` }); await page.waitForTimeout(1300); await page.screenshot({ path: `${DOSSIER}/rubans-2-fenetre.png` }); console.log("✓ rubans"); }
+  else console.log("✗ carte Rubans absente");
+  await ctx.close();
+}
 if (CONSTRUIRE === "objets-3d") {
   const O = await import(`../objets3d/${String(process.env.IDEE || "").replace(/[^a-z0-9-]/g, "")}.mjs`);
   const E2 = "robot-gratuit@maisonravita.fr", M2 = crypto.randomBytes(18).toString("base64url");
@@ -2069,7 +2080,7 @@ if (CONSTRUIRE === "spec") {
     await page.screenshot({ path: `${DOSSIER}/atelier-${CAS}-fin.png`, fullPage: true }).catch(() => null);
   }
   await ctx.close();
-} else if (["parcours-site", "accueil-frappe", "page-longue", "objets-3d", "vitrine3d", "video-accueil", "modeles-video"].includes(CONSTRUIRE) || CONSTRUIRE === "page-modeles" || CONSTRUIRE === "recap-mail" || CONSTRUIRE === "arret" || CONSTRUIRE === "mon-site" || CONSTRUIRE === "accueil-complet" || CONSTRUIRE === "realisations" || CONSTRUIRE === "audit-tour" || CONSTRUIRE === "accueil-visuels" || CONSTRUIRE === "film-cartes" || CONSTRUIRE === "film-presentation" || CONSTRUIRE === "modele-site" || CONSTRUIRE === "verif-offres" || CONSTRUIRE === "abonnement" || CONSTRUIRE === "gratuit" || CONSTRUIRE === "premier-client" || CONSTRUIRE === "audit" || CONSTRUIRE === "motion" || CONSTRUIRE === "video-produit" || CONSTRUIRE === "film" || CONSTRUIRE === "selection" || CONSTRUIRE === "plan" || CONSTRUIRE === "quatre" || CONSTRUIRE === "photos" || CONSTRUIRE === "diag-site" || CONSTRUIRE === "vitrine" || CONSTRUIRE === "connecteurs" || CONSTRUIRE === "pages" || CONSTRUIRE === "videos-varies" || CONSTRUIRE === "lien-public" || CONSTRUIRE === "stores" || CONSTRUIRE === "style-outil" || CONSTRUIRE === "brouillon" || CONSTRUIRE === "connexions" || CONSTRUIRE === "rdv-photos" || CONSTRUIRE === "acompte" || CONSTRUIRE === "marche" || CONSTRUIRE === "marche-paye" || CONSTRUIRE === "marche-locataire" || CONSTRUIRE === "flux" || CONSTRUIRE === "semis" || CONSTRUIRE === "plan-apercu" || CONSTRUIRE === "motion-style" || CONSTRUIRE === "modeles-video" || CONSTRUIRE === "video-images" || CONSTRUIRE === "video-clip" || CONSTRUIRE === "automatisations" || CONSTRUIRE === "gratuit-ia" || CONSTRUIRE === "visiteur-apercu" || CONSTRUIRE === "galerie" || CONSTRUIRE === "vitrine-accueil" || CONSTRUIRE === "edition-directe" || CONSTRUIRE === "modif-rendue" || CONSTRUIRE === "support" || CONSTRUIRE === "support-ecran" || CONSTRUIRE === "blog" || CONSTRUIRE === "pages") {
+} else if (["rubans", "parcours-site", "accueil-frappe", "page-longue", "objets-3d", "vitrine3d", "video-accueil", "modeles-video"].includes(CONSTRUIRE) || CONSTRUIRE === "page-modeles" || CONSTRUIRE === "recap-mail" || CONSTRUIRE === "arret" || CONSTRUIRE === "mon-site" || CONSTRUIRE === "accueil-complet" || CONSTRUIRE === "realisations" || CONSTRUIRE === "audit-tour" || CONSTRUIRE === "accueil-visuels" || CONSTRUIRE === "film-cartes" || CONSTRUIRE === "film-presentation" || CONSTRUIRE === "modele-site" || CONSTRUIRE === "verif-offres" || CONSTRUIRE === "abonnement" || CONSTRUIRE === "gratuit" || CONSTRUIRE === "premier-client" || CONSTRUIRE === "audit" || CONSTRUIRE === "motion" || CONSTRUIRE === "video-produit" || CONSTRUIRE === "film" || CONSTRUIRE === "selection" || CONSTRUIRE === "plan" || CONSTRUIRE === "quatre" || CONSTRUIRE === "photos" || CONSTRUIRE === "diag-site" || CONSTRUIRE === "vitrine" || CONSTRUIRE === "connecteurs" || CONSTRUIRE === "pages" || CONSTRUIRE === "videos-varies" || CONSTRUIRE === "lien-public" || CONSTRUIRE === "stores" || CONSTRUIRE === "style-outil" || CONSTRUIRE === "brouillon" || CONSTRUIRE === "connexions" || CONSTRUIRE === "rdv-photos" || CONSTRUIRE === "acompte" || CONSTRUIRE === "marche" || CONSTRUIRE === "marche-paye" || CONSTRUIRE === "marche-locataire" || CONSTRUIRE === "flux" || CONSTRUIRE === "semis" || CONSTRUIRE === "plan-apercu" || CONSTRUIRE === "motion-style" || CONSTRUIRE === "modeles-video" || CONSTRUIRE === "video-images" || CONSTRUIRE === "video-clip" || CONSTRUIRE === "automatisations" || CONSTRUIRE === "gratuit-ia" || CONSTRUIRE === "visiteur-apercu" || CONSTRUIRE === "galerie" || CONSTRUIRE === "vitrine-accueil" || CONSTRUIRE === "edition-directe" || CONSTRUIRE === "modif-rendue" || CONSTRUIRE === "support" || CONSTRUIRE === "support-ecran" || CONSTRUIRE === "blog" || CONSTRUIRE === "pages") {
   console.log("Compte gratuit photographié");
 } else if (!CONSTRUIRE) {
   const { ctx, page } = await ouvrir(ws);
