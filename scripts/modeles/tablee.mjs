@@ -49,12 +49,12 @@ export const sections = [
   { id: "reserver", html: `<section id="reserver" class="section ta-res" aria-label="Réserver une table">
   <style>
     #reserver { padding: 14px 24px !important; background: #0E0E0E !important; }
-    #reserver form { display: grid; grid-template-columns: 1fr 1fr 1.2fr 1fr; gap: 14px; max-width: 860px; margin: 0 auto; }
-    #reserver label { display: flex; align-items: center; justify-content: center; height: 52px; background: #262626; color: #8A8A8A; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
+    #reserver .ta-f { display: grid; grid-template-columns: 1fr 1fr 1.2fr 1fr; gap: 14px; max-width: 860px; margin: 0 auto; }
+    #reserver .ta-f span { display: flex; align-items: center; justify-content: center; height: 52px; background: #262626; color: #8A8A8A; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
     #reserver a { display: grid; place-items: center; height: 52px; background: #8E7F6A; color: #fff; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; text-decoration: none; }
-    @media (max-width: 767px) { #reserver form { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 767px) { #reserver .ta-f { grid-template-columns: 1fr 1fr; } }
   </style>
-  <form onsubmit="return false"><label>Date</label><label>Heure</label><label>Nombre de personnes</label><a href="#contact">Réserver</a></form>
+  <div class="ta-f"><span>Date</span><span>Heure</span><span>Nombre de personnes</span><a href="#contact">Réserver</a></div>
 </section>` },
   { id: "apropos", html: `<section id="apropos" class="section ta-ap" aria-labelledby="ap-h">
   <style>

@@ -42,7 +42,7 @@ export const sections = [
     #hero { position: relative; overflow: hidden; isolation: isolate; min-height: 0 !important; height: clamp(460px, 48vw, 640px) !important; padding: 0 !important; background: #EDEBE8 !important; }
     #hero::after, #hero [data-bingoo-voile] { display: none !important; }
     #hero > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; }
-    #hero h1 { position: absolute; left: 50%; top: 14%; margin: 0; font-family: ${F}; font-weight: 600; font-size: clamp(26px, 3vw, 42px); line-height: 1.2; text-transform: uppercase; color: #1E1E1E !important; -webkit-text-fill-color: #1E1E1E; }
+    #hero h1 { position: absolute; left: 47%; top: 22%; margin: 0; font-family: ${F}; font-weight: 600; font-size: clamp(26px, 3vw, 42px); line-height: 1.2; text-transform: uppercase; color: #1E1E1E !important; -webkit-text-fill-color: #1E1E1E; }
     #hero h1 span { display: block; } #hero h1 span:last-child { margin: 18px 0 0 -26%; }
     @media (max-width: 767px) { #hero h1 { left: 8%; } #hero h1 span:last-child { margin-left: 0; } }
   </style>
