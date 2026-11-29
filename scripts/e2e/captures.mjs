@@ -393,6 +393,18 @@ if (CONSTRUIRE === "verif-offres") {
 // CONSTRUIRE=mon-site : l'accueil « Mon site » d'un compte qui a un site (chiffres des demandes, mise à jour du mois)
 // CONSTRUIRE=parcours-site : le parcours complet d'un vrai client, de l'idée au site en ligne (IDEE = la phrase du client)
 // 1. il écrit son idée  2. aperçu avec 3 modèles, textes réécrits pour lui  3. vue téléphone  4. « Construire »  5. site en ligne + espace gérant
+// CONSTRUIRE=accueil-frappe : le champ d'idée qui s'écrit tout seul, une image toutes les 0,25 s pendant 14 s (pour un GIF)
+if (CONSTRUIRE === "accueil-frappe") {
+  for (const [nom, vp] of [["frappe", { width: 1440, height: 900 }], ["frappe-tel", { width: 390, height: 844 }]]) {
+    const c = await browser.newContext({ viewport: vp, locale: "fr-FR" }); const p = await c.newPage();
+    await p.goto(`${SITE}/?c=${Date.now()}`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null);
+    const z = p.locator("#idee"); await z.scrollIntoViewIfNeeded().catch(() => null); await p.waitForTimeout(600);
+    const boite = await z.boundingBox(); const clip = boite ? { x: Math.max(0, boite.x - 30), y: Math.max(0, boite.y - 30), width: Math.min(vp.width, boite.width + 60), height: boite.height + 120 } : undefined;
+    for (let k = 0; k < (nom === "frappe" ? 56 : 24); k++) { await p.screenshot({ path: `${DOSSIER}/${nom}-${String(k).padStart(2, "0")}.png`, clip }).catch(() => null); await p.waitForTimeout(250); }
+    await p.screenshot({ path: `${DOSSIER}/${nom}-page.png` }).catch(() => null);
+    console.log("✓", nom, "·", await z.getAttribute("placeholder")); await c.close();
+  }
+}
 if (CONSTRUIRE === "parcours-site") {
   const texte = String(process.env.IDEE ?? "").length > 8 ? process.env.IDEE : "Le site de ma boulangerie artisanale à Lyon";
   const wsP = await creerEspace("Robot parcours " + new Date().toISOString().slice(0, 16));

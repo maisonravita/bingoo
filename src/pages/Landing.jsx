@@ -363,6 +363,36 @@ function DefileModeles({ nav }) {
   );
 }
 
+// Le champ d'idée s'écrit tout seul tant qu'il est vide (29 nov. 2026, demande de Jean) : une phrase tapée lettre à lettre,
+// effacée, puis la suivante, pour montrer tout ce que Bingoo! sait faire. Mouvement réduit : les phrases changent sans frappe.
+const PHRASES_TAPEES = [
+  "Copie-moi ce SaaS à succès…",
+  "Crée-moi un site pour mon salon de coiffure",
+  "Crée-moi une application de prise de rendez-vous",
+  "Crée-moi un jeu de quiz pour mes clients",
+  "Crée-moi une vidéo pub pour TikTok",
+  "Crée-moi le site de mon restaurant, avec la réservation",
+  "Crée-moi un outil de devis pour mon entreprise",
+  "Crée-moi un logiciel pour gérer mes clients",
+];
+function usePhraseTapee(actif) {
+  const [txt, setTxt] = useState("");
+  useEffect(() => {
+    if (!actif) return;
+    const reduit = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let i = 0, n = 0, efface = false, t;
+    const pas = () => {
+      const ph = PHRASES_TAPEES[i % PHRASES_TAPEES.length];
+      if (reduit) { setTxt(ph); i++; t = setTimeout(pas, 2600); return; }
+      if (!efface) { n++; setTxt(ph.slice(0, n)); if (n >= ph.length) { efface = true; t = setTimeout(pas, 1700); return; } t = setTimeout(pas, 38 + Math.random() * 45); }
+      else { n--; setTxt(ph.slice(0, n)); if (n <= 0) { efface = false; i++; t = setTimeout(pas, 350); return; } t = setTimeout(pas, 18); }
+    };
+    t = setTimeout(pas, 500);
+    return () => clearTimeout(t);
+  }, [actif]);
+  return txt;
+}
+
 function IdeeHero({ nav, nb }) {
   const [texte, setTexte] = useState(""), [choix, setChoix] = useState(null), [busy, setBusy] = useState(false), [compte, setCompte] = useState(null);
   // Le genre se lit dans la phrase (« un site… », « une app mobile… ») tant que le membre n'a pas choisi lui-même
@@ -378,6 +408,7 @@ function IdeeHero({ nav, nb }) {
     try { const c = JSON.parse(sessionStorage.getItem("bingoo-modele-choisi") || "null"); if (c) { sessionStorage.removeItem("bingoo-modele-choisi"); setTimeout(() => f({ detail: { texte: c.texte, genre: c.genre, site: { id: c.id, nom: c.nom } } }), 600); } } catch { /* stockage indisponible */ }
     return () => window.removeEventListener("bingoo-remplir", f);
   }, []);
+  const tapee = usePhraseTapee(!texte);
   const lancer = async (e) => {
     e?.preventDefault();
     const t = texte.trim();
@@ -405,7 +436,7 @@ function IdeeHero({ nav, nb }) {
       <label htmlFor="idee" className="sr-only">Ton idée, ou l'adresse d'un site qui te plaît</label>
       {modele && type === "video" && <p className="m-2 mb-0 flex items-center gap-2 rounded-xl bg-accent-soft px-3 py-2 text-[13px] text-ink"><span><b>Style choisi : {modele.nom}</b> · {NOMS_STYLES[modele.look] ?? modele.look}. Décris ton activité, ta vidéo reprendra ce style.</span><button type="button" aria-label="Retirer le style" onClick={() => { setModele(null); try { localStorage.removeItem("bingoo-style-video"); } catch { /* rien */ } }} className="ml-auto grid h-6 w-6 shrink-0 place-items-center rounded-full hover:bg-black/10">×</button></p>}
       {site && type === "site" && <p className="m-2 mb-0 flex items-center gap-2 rounded-xl bg-[#D9F96B]/45 px-3 py-2 text-[13px] text-ink"><span><b>Modèle choisi : {site.nom}</b> · Bingoo! reprend son design. Change la phrase pour parler de ton activité.</span><button type="button" aria-label="Retirer le modèle" onClick={() => setSite(null)} className="ml-auto grid h-6 w-6 shrink-0 place-items-center rounded-full hover:bg-black/10">×</button></p>}
-      <textarea id="idee" ref={zone} value={texte} onChange={(e) => setTexte(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) lancer(e); }} rows={3} maxLength={300} placeholder="Décris ton idée, ou colle l'adresse d'un site qui te plaît…" className="block w-full resize-none bg-transparent px-5 pt-4 text-[17px] leading-relaxed text-ink !outline-none !shadow-none focus-visible:!outline-none placeholder:text-ink-faint" />
+      <textarea id="idee" ref={zone} value={texte} onChange={(e) => setTexte(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) lancer(e); }} rows={3} maxLength={300} placeholder={tapee ? `${tapee}|` : "Décris ton idée, ou colle l'adresse d'un site qui te plaît…"} className="block w-full resize-none bg-transparent px-5 pt-4 text-[17px] leading-relaxed text-ink !outline-none !shadow-none focus-visible:!outline-none placeholder:text-ink-faint" />
       <div className="flex flex-wrap items-center gap-2 border-t border-line px-3 py-2.5">
         {url ? (
           <span className="inline-flex items-center gap-1.5 px-2 text-[13.5px] font-semibold text-ink"><svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" /></svg>Une adresse : Bingoo! va lire ce site et faire ta version</span>
