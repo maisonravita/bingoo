@@ -1,0 +1,95 @@
+{
+  "duree_s": 198,
+  "app": {
+    "slug": "sublima-3p5v",
+    "statut": "pret",
+    "version": 2,
+    "verif": {
+      "at": "2026-11-29T14:27:13.855Z",
+      "ok": true,
+      "phase": "fini",
+      "reste": [],
+      "essais": {},
+      "mesure": {
+        "ok": true,
+        "fin": "2026-11-29T14:27:13.700Z",
+        "cout": 0,
+        "debut": "2026-11-29T14:26:36.679Z",
+        "ecrans": 8,
+        "entree": "modele",
+        "essais": 0,
+        "modele": "reservation",
+        "famille": "reservation",
+        "premier": {
+          "ko": 0,
+          "ok": true,
+          "testes": 8
+        }
+      },
+      "repare": [],
+      "journal": [
+        {
+          "t": "Les 8 écrans sont écrits. Je les teste un par un, comme un vrai utilisateur.",
+          "at": "2026-11-29T14:26:36.679Z",
+          "type": "info"
+        },
+        {
+          "t": "Test n° 1 : les 8 écrans fonctionnent, avec leurs données et leurs boutons.",
+          "at": "2026-11-29T14:27:13.700Z",
+          "type": "ok"
+        },
+        {
+          "t": "Tout est propre : les 8 écrans ont été testés et fonctionnent. Ton SaaS est prêt.",
+          "at": "2026-11-29T14:27:13.700Z",
+          "type": "ok"
+        }
+      ],
+      "version": 2,
+      "passages": 1,
+      "dernieres": {},
+      "resultats": [
+        {
+          "id": "planning",
+          "ok": true,
+          "erreur": null
+        },
+        {
+          "id": "tableau_bord",
+          "ok": true,
+          "erreur": null
+        },
+        {
+          "id": "rendezvous",
+          "ok": true,
+          "erreur": null
+        },
+        {
+          "id": "clients",
+          "ok": true,
+          "erreur": null
+        },
+        {
+          "id": "prestations",
+          "ok": true,
+          "erreur": null
+        },
+        {
+          "id": "disponibilites",
+          "ok": true,
+          "erreur": null
+        },
+        {
+          "id": "messages_ia",
+          "ok": true,
+          "erreur": null
+        },
+        {
+          "id": "pub_reserver",
+          "ok": true,
+          "erreur": null
+        }
+      ],
+      "en_reparation": []
+    }
+  }
+}
