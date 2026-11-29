@@ -1,0 +1,22 @@
+{
+  "gen": {
+    "at": "2026-11-29T22:13:20.976Z",
+    "cout": 0.2908,
+    "appels": 6,
+    "entree": 165401,
+    "modele": "claude-sonnet-5-5",
+    "sortie": 8785,
+    "duree_s": 44,
+    "journal": [
+      "Premier écran : composition Bento vivant",
+      "Plan : hero, journee, reservation, agenda, chiffres, tarifs, faq, essai",
+      "Sections : journee=etapes, reservation=liste, agenda=manifeste, tarifs=liste",
+      "Essai 1 : agenda (Cette section reprend le sujet de la section « journee » (« )",
+      "Essai 2 : chiffres (Cette section reprend le sujet de la section « agenda » (« c)"
+    ],
+    "vitrine": true,
+    "images_eur": 0,
+    "corrections": 2
+  },
+  "sections": 9
+}
