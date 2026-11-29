@@ -272,8 +272,10 @@ const remplirIdee = (texte, genre, site = null) => window.dispatchEvent(new Cust
 
 /** Les meilleurs modèles construits par Bingoo!, en défilé horizontal lent ; un clic remplit le champ, « Afficher plus » ouvre la bibliothèque */
 /** Une vidéo dans le défilé : même format paysage que les sites, la vidéo verticale au centre, sur son propre fond flouté. Elle ne joue que visible. */
+// Les vidéos déjà exportées en paysage (16:9) par Bingoo! : affichées plein cadre
+const VIDEOS_PAYSAGE = new Set(["atelier-meche", "bingoo-ere", "bingoo-prisme", "kalia", "trame-film"]);
 function VideoTuile({ f, nom, quoi, look, cachee, partir, H }) {
-  const ref = useRef(null);
+  const ref = useRef(null), large = VIDEOS_PAYSAGE.has(f);
   useEffect(() => {
     const v = ref.current; if (!v || !("IntersectionObserver" in window)) return;
     const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) v.play().catch(() => {}); else v.pause(); }, { threshold: 0.3 });
@@ -282,8 +284,10 @@ function VideoTuile({ f, nom, quoi, look, cachee, partir, H }) {
   return (
     <button aria-hidden={cachee || undefined} tabIndex={cachee ? -1 : 0} onClick={() => partir(nom, look)} className="group shrink-0 overflow-hidden rounded-[18px] border border-line bg-white text-left shadow-[0_18px_40px_-28px_rgba(21,23,42,.45)] transition hover:-translate-y-1">
       <div className={`${H} relative aspect-[8/5] overflow-hidden bg-[#0B1B33]`}>
-        <img src={`/videos/${f}.jpg?v=5`} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-125 object-cover opacity-60 blur-2xl" />
-        <video ref={ref} src={`/videos/${f}.mp4`} poster={`/videos/${f}.jpg?v=5`} muted loop playsInline preload="none" aria-label={cachee ? undefined : `Vidéo ${nom} faite avec Bingoo!`} className="relative mx-auto h-full w-auto shadow-[0_0_40px_rgba(0,0,0,.35)]" />
+        {large
+          ? <video ref={ref} src={`/videos/paysage/${f}.mp4`} poster={`/videos/paysage/${f}.jpg`} muted loop playsInline preload="none" aria-label={cachee ? undefined : `Vidéo ${nom} faite avec Bingoo!`} className="absolute inset-0 h-full w-full object-cover" />
+          : <><img src={`/videos/${f}.jpg?v=5`} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-125 object-cover opacity-60 blur-2xl" />
+            <video ref={ref} src={`/videos/${f}.mp4`} poster={`/videos/${f}.jpg?v=5`} muted loop playsInline preload="none" aria-label={cachee ? undefined : `Vidéo ${nom} faite avec Bingoo!`} className="relative mx-auto h-full w-auto shadow-[0_0_40px_rgba(0,0,0,.35)]" /></>}
         <span className="ciel-mono absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-[#D9F96B] px-2.5 py-1 text-[10px] uppercase tracking-[.12em] text-[#0B1B33]">▶ Vidéo</span>
         <span className="ciel-mono absolute bottom-3 right-3 rounded-full bg-white px-3 py-1.5 text-[10px] uppercase tracking-[.12em] text-[#0B1B33] opacity-0 transition group-hover:opacity-100">Partir de ce style →</span>
       </div>

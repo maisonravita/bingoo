@@ -1169,7 +1169,7 @@ if (CONSTRUIRE === "videos-paysage") {
     await page.locator("canvas").first().waitFor({ timeout: 120000 }).catch(() => null); await page.waitForTimeout(2500);
     await page.getByRole("button", { name: "16:9", exact: true }).click().catch(() => null); await page.waitForTimeout(2500);
     await page.screenshot({ path: `${DOSSIER}/paysage-${fichier}.png` });
-    const dl = page.waitForEvent("download", { timeout: 240000 }).catch(() => null);
+    const dl = page.waitForEvent("download", { timeout: 900000 }).catch(() => null);
     await page.getByRole("button", { name: "Télécharger" }).click().catch(() => null);
     const d = await dl;
     if (d) { const ext = d.suggestedFilename().split(".").pop() || "mp4"; await d.saveAs(`${DOSSIER}/paysage-${fichier}.${ext}`).catch(() => null); console.log(`✓ ${fichier} exportée (${ext})`); } else console.log(`✗ ${fichier} : pas d'export`);
