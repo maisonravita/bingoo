@@ -254,10 +254,11 @@ export default function Idee() {
       ecrire(CLE_CHANTIER, { domaine: proche.domaine, nom: proche.nom, categorie: "", ws: ws.id });
     }
     // Un outil ou un jeu se construit avec la formule Site (la moins chère) comme avec Lancer
-    const site = quoi === "idee" && (idee.type === "site" || idee.type === "outil");
+    const site = quoi === "idee" && (idee.type === "site" || idee.type === "outil"); // un site payé avec l'ancienne formule « Site » reste accepté
     if (paye(ws, site ? "site" : "saas") || (quoi === "idee" && offert)) { nav("/explorer/revelation"); return; }
-    // Site : sa propre formule, moins chère (9,99 € par mois) ; SaaS : Lancer
-    const plan = site ? "site" : "explorer_pro";
+    // 27 nov. 2026 : une seule formule d'entrée pour tout (site, SaaS, outil) : Essentiel. L'ancienne formule « Site » n'est plus vendue
+    // (le paiement la refusait et le visiteur tombait sur la page Abonnement sans formule choisie).
+    const plan = "explorer_pro";
     setBusy(true);
     try { const { url } = await fn("billing-checkout", { workspace_id: ws.id, plan, periode: "mois", retour: "revelation" }); if (url) { window.location.href = url; return; } nav("/explorer/revelation"); }
     catch { nav(`/abonnement?formule=${plan}&periode=mois`); }
