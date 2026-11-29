@@ -27,7 +27,7 @@ export const sections = [
     #hero { min-height: 0 !important; padding: 10px clamp(24px, 7vw, 90px) 0 !important; background: ${L} !important; }
     #hero::after, #hero [data-bingoo-voile] { display: none !important; }
     #hero .ze-c { position: relative; overflow: hidden; isolation: isolate; height: clamp(420px, 46vw, 600px); border-radius: 34px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-    #hero .ze-c img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; }
+    #hero .ze-c img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; filter: brightness(.68); }
     #hero h1 { margin: 0; font-family: ${T}; font-weight: 800; font-size: clamp(52px, 8vw, 110px); line-height: 1; letter-spacing: -.01em; text-transform: uppercase; color: #fff !important; -webkit-text-fill-color: #fff; }
     #hero p { margin: 8px 0 0; font-size: clamp(13px, 1.3vw, 17px); letter-spacing: .04em; text-transform: uppercase; color: #fff !important; -webkit-text-fill-color: #fff; }
     #hero a { margin-top: 60px; padding: 16px 40px; border-radius: 18px; background: ${K}; color: #fff !important; font-size: 17px; letter-spacing: .04em; text-transform: uppercase; text-decoration: none; }

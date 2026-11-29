@@ -30,9 +30,9 @@ export const sections = [
     #hero { position: relative; overflow: hidden; min-height: 0 !important; height: clamp(520px, 50vw, 680px) !important; padding: 0 !important; background: ${S} !important; border-bottom: 1px solid #DCD5C9; }
     #hero::after, #hero [data-bingoo-voile] { display: none !important; }
     #hero > img { position: absolute; right: 0; top: 0; width: 62%; height: 100%; object-fit: cover; clip-path: polygon(30% 0, 100% 0, 100% 100%, 0 100%); }
-    #hero .li-t { position: relative; z-index: 2; max-width: 440px; padding: clamp(60px, 7vw, 90px) 0 0 clamp(24px, 7vw, 90px); }
+    #hero .li-t { position: relative; z-index: 2; max-width: 460px !important; padding: clamp(60px, 7vw, 90px) 0 0 clamp(24px, 7vw, 90px); }
     #hero small { display: flex; align-items: center; gap: 12px; font-family: ${M}; font-size: 10.5px; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; color: ${O}; } #hero small::before { content: ""; width: 30px; height: 1px; background: ${O}; }
-    #hero h1 { margin: 22px 0 0; font-family: ${T}; font-weight: 500; font-size: clamp(48px, 5.6vw, 78px); line-height: .95; letter-spacing: -.01em; color: ${N} !important; -webkit-text-fill-color: ${N}; } #hero h1 em { color: ${O} !important; -webkit-text-fill-color: ${O}; }
+    #hero h1 { max-width: 440px !important; margin: 22px 0 0; font-family: ${T}; font-weight: 500; font-size: clamp(48px, 5.6vw, 78px); line-height: .95; letter-spacing: -.01em; color: ${N} !important; -webkit-text-fill-color: ${N}; } #hero h1 em { color: ${O} !important; -webkit-text-fill-color: ${O}; }
     #hero p { margin: 22px 0 0; font-family: ${M}; font-size: 12.5px; line-height: 1.65; color: #2E2C27 !important; -webkit-text-fill-color: #2E2C27; }
     #hero a { display: inline-block; margin-top: 30px; padding: 16px 26px; background: ${O}; color: #fff !important; font-family: ${M}; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; text-decoration: none; }
     @media (max-width: 767px) { #hero { height: auto !important; padding-bottom: 300px !important; } #hero > img { top: auto; bottom: 0; width: 100%; height: 280px; clip-path: none; } }

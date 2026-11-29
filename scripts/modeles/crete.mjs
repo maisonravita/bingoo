@@ -34,7 +34,7 @@ export const sections = [
   { id: "hero", html: `<section id="hero" class="hero hero-immersif cr-hero">
   <style>
     #hero { position: relative; overflow: hidden; isolation: isolate; min-height: 0 !important; height: clamp(560px, 56vw, 740px) !important; margin: 0 clamp(16px, 2vw, 24px); border-radius: 0 0 24px 24px; padding: clamp(150px, 14vw, 200px) clamp(24px, 6vw, 80px) 0 !important; text-align: center; }
-    #hero > img:first-child { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; } #hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: rgb(30 20 20 / .15); }
+    #hero > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; } #hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: rgb(30 20 20 / .15); }
     #hero small { display: inline-block; padding: 4px 12px; border: 1px solid rgb(255 255 255 / .5); border-radius: 999px; font-size: 9.5px; color: #fff; }
     #hero h1 { margin: 14px auto 0; max-width: 640px; font-family: ${T}; font-weight: 300; font-size: clamp(34px, 3.8vw, 52px); line-height: 1.1; color: #fff !important; -webkit-text-fill-color: #fff; }
     #hero .cr-bas { position: absolute; left: clamp(24px, 6vw, 80px); right: 0; bottom: 30px; display: grid; grid-template-columns: 1fr 1.4fr .9fr .9fr .4fr; gap: 10px; align-items: end; text-align: left; }
