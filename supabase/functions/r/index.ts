@@ -50,7 +50,8 @@ async function logoEspace(wsId: string): Promise<{ url: string; couleur: string 
 /** Compte gratuit : le PREMIER projet est offert si c'est un outil ou un jeu (quelques centimes d'IA). Un seul par espace,
  *  jamais s'il a déjà eu un projet, et dans la limite d'un nombre d'outils offerts par jour sur toute la plateforme. */
 async function outilOffert(wsId: string, type: unknown): Promise<boolean> {
-  if (String(type ?? "") !== "outil") return false;
+  // 29 nov. 2026 : plus rien n'est construit ni mis en ligne gratuitement (le gratuit = un aperçu par compte)
+  if (Deno.env.get("OUTIL_OFFERT") !== "oui" || String(type ?? "") !== "outil") return false;
   const { count } = await admin.from("saas_apps").select("id", { count: "exact", head: true }).eq("workspace_id", wsId);
   if ((count ?? 0) > 0) return false;
   const { count: enCours } = await admin.from("saas_projets").select("id", { count: "exact", head: true }).eq("workspace_id", wsId).eq("data->>offert", "true").neq("statut", "erreur");
@@ -597,13 +598,13 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
   // Construire à partir d'une idée libre : l'aperçu gratuit (modération, questions si l'idée est floue, écrans, maquette, limites, SaaS proches)
   async "saas-idee-apercu"(req, b) {
     const { ws } = await requireMember(req, b.workspace_id);
-    // L'aperçu fait partie de l'offre gratuite (3 par mois) : jamais bloqué par la fin de l'essai, même pour un visiteur
+    // L'aperçu est l'offre gratuite (un par compte) : jamais bloqué par la fin de l'essai, même pour un visiteur
     await quota(ws.id, "idee_apercu", 12, 1, true);
-    // Offre gratuite : 3 aperçus par mois, sans images IA (le reste de Bingoo! sans IA reste ouvert)
+    // Offre gratuite : un seul aperçu par compte, sans images IA (le reste de Bingoo! sans IA reste ouvert)
     const gratuit = ws.plan === "essai";
     if (gratuit) {
-      const { count } = await admin.from("activity").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).in("kind", ["idee_apercu", "site_apercu", "outil_apercu"]).gte("created_at", monthStart());
-      if ((count ?? 0) >= APERCUS_GRATUITS) throw new HttpError(402, `Tu as utilisé tes ${APERCUS_GRATUITS} aperçus gratuits du mois. Ils reviennent le 1er du mois, ou choisis une offre pour construire ton idée tout de suite.`);
+      const { count } = await admin.from("activity").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).in("kind", ["idee_apercu", "site_apercu", "outil_apercu"]);
+      if ((count ?? 0) >= APERCUS_GRATUITS) throw new HttpError(402, "Tu as déjà vu l'aperçu gratuit de ton idée. Pour en voir d'autres et construire ton projet, choisis Essentiel ou Pro.");
     }
     const { ideeApercu } = await import("../_shared/idee.ts");
     const r = await ideeApercu(ws.id, String(b.texte ?? ""), String(b.type ?? "saas"), Array.isArray(b.reponses) ? b.reponses : [], { sansImages: gratuit, modeleSite: b.modele_site ? String(b.modele_site) : null });
@@ -619,7 +620,7 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     if (ws.plan === "explorer") throw new HttpError(402, "« Construire mon idée » est dans les formules Essentiel et Pro.");
     // Compte gratuit : son premier outil ou jeu est offert ; tout le reste demande une offre
     const offert = ws.plan === "essai" && await outilOffert(ws.id, b.type);
-    if (ws.plan === "essai" && !offert) throw new HttpError(402, String(b.type ?? "") === "outil" ? "Ton premier outil ou jeu était offert et tu l'as déjà construit. Pour en construire un autre, choisis l'offre Essentiel ou Lancer dans Abonnement." : "Ton premier outil ou jeu est offert. Un site ou un logiciel fait partie des offres payantes : choisis Essentiel ou Pro dans Abonnement.");
+    if (ws.plan === "essai" && !offert) throw new HttpError(402, String(b.type ?? "") === "outil" ? "La construction fait partie des formules Essentiel et Pro : choisis-en une dans Abonnement pour que Bingoo! construise ton projet." : "Ton premier outil ou jeu est offert. Un site ou un logiciel fait partie des offres payantes : choisis Essentiel ou Pro dans Abonnement.");
     // La formule Site construit des sites, pas des SaaS
     if (ws.plan === "site" && !["site", "outil"].includes(String(b.type ?? "saas"))) throw new HttpError(402, "Ta formule Site construit des sites web, des outils et des jeux. Pour un SaaS, passe à la formule Essentiel.");
     const au = await autreSaas(ws as { id: string; periode?: string; plan?: string });
@@ -1590,14 +1591,14 @@ Clés JSON : resume (une phrase), etapes (2 à 6 étapes courtes et concrètes, 
     const { ask } = await import("../_shared/core.ts");
     const reponse = await ask(`Question du membre : « ${question} »\n\nSon compte : ${contexte}`, { fast: true, maxTokens: 500, cacheSystem: true, system: `Tu es l'assistance de Bingoo! (bingoo.fr), en français, en tutoyant, en 2 à 5 phrases simples, concrètes, sans jargon.
 Bingoo! crée pour des commerçants, artisans et indépendants : des sites, des SaaS et apps, des vidéos motion design, et aide à trouver les premiers clients.
-Offres : Gratuit (premier outil ou jeu, offert une seule fois ; pas de vidéo gratuite) ; Essentiel 9,99 € HT/mois (1 site ou SaaS en ligne, 30 modifications, 5 vidéos par mois) ; Pro 24,99 € HT/mois (jusqu'à 3 sites ou SaaS, nom de domaine, sans badge, 100 modifications, 20 vidéos par mois). Pack de démarrage 9,99 € une fois. Crédits : 1 par modification en plus, 2 par vidéo en plus, 30 un autre site, 60 un autre SaaS. Les anciennes formules (Site, Lancer, Lancer Pro, Vidéo) restent valables pour ceux qui les ont.
+Offres : Gratuit (un seul aperçu de l'idée par compte : nom, écrans, rendu ; rien n'est mis en ligne ; pas de vidéo gratuite) ; Essentiel 9,99 € HT/mois (1 site ou SaaS en ligne, 30 modifications, 5 vidéos par mois) ; Pro 24,99 € HT/mois (jusqu'à 3 sites ou SaaS, nom de domaine, sans badge, 100 modifications, 20 vidéos par mois). Pack de démarrage 9,99 € une fois. Crédits : 1 par modification en plus, 2 par vidéo en plus, 30 un autre site, 60 un autre SaaS. Les anciennes formules (Site, Lancer, Lancer Pro, Vidéo) restent valables pour ceux qui les ont.
 Ce qu'il faut savoir :
 - L'atelier (menu Mon SaaS ou Atelier) : on écrit ce qu'on veut changer, Bingoo! le fait. Gratuit et sans limite : modifier un texte (clic sur le texte), remplacer une image (outil Image), choisir les polices (outil Police), réordonner les sections (outil Sections). Les autres demandes comptent dans les modifications du mois (30 en Essentiel, 100 en Pro), puis 1 crédit chacune.
 - Tu ne paies jamais nos erreurs : un défaut trouvé par le test de Bingoo! est corrigé gratuitement, et une modification annulée dans les 48 h (« Pas ce que tu voulais ? Annule ») est rendue.
 - Crédits : rechargeables dans Abonnement. Vidéo pub : dans Vidéos. Nom de domaine et retrait du badge « Built by Bingoo! » : formule Pro.
 - Paiements des clients du membre : sur son propre compte Stripe, Bingoo! ne prend aucune commission.
 - Arrêter l'abonnement : Abonnement, en un clic.
-Si tu ne sais pas, si c'est un bug que tu ne peux pas régler, un remboursement, une facture ou une question sensible : dis-le franchement et invite à cliquer sur le bouton « Parler à un humain » sous la conversation (réponse par e-mail le jour même). N'invente jamais une fonction, un prix ni une gratuité : seuls sont gratuits les points listés ci-dessus.` });
+Si tu ne sais pas, si c'est un bug que tu ne peux pas régler, un remboursement, une facture ou une question sensible : dis-le franchement et invite à cliquer sur le bouton « Parler à un humain » sous la conversation (réponse par e-mail sous 48 h ouvrées). N'invente jamais une fonction, un prix ni une gratuité : seuls sont gratuits les points listés ci-dessus.` });
     return { reponse: reponse.trim().slice(0, 1500) };
   },
   async limites(req, b) {

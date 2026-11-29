@@ -46,6 +46,48 @@ const port = srv.address().port;
 const { chromium } = createRequire(import.meta.url)("playwright");
 const browser = await chromium.launch();
 let total = 0, casses = 0;
+
+/** Un vrai client sur l'adresse publique : s'inscrire, entrer dans l'app (ordinateur et téléphone). → { compte?, telephone? } */
+async function parcoursClient(a) {
+  const out = {};
+  const prefixe = `demo-verif${Date.now().toString(16)}`;
+  for (const [largeur, haut, tel] of [[1280, 900, false], [390, 844, true]]) {
+    const ctx = await browser.newContext({ viewport: { width: largeur, height: haut }, locale: "fr-FR", ...(tel ? { isMobile: true, hasTouch: true } : {}) });
+    const p = await ctx.newPage();
+    try {
+      await p.goto(`https://www.bingoo.fr/#/app/${a.slug}`, { waitUntil: "domcontentloaded", timeout: 45000 });
+      await p.waitForTimeout(3500);
+      // Le bouton d'inscription de la page de vente, ou le lien « Pas encore de compte ? » de la connexion
+      const inscription = p.getByRole("button", { name: /cr[ée]er (un|mon|votre) compte|commencer|essayer|s'inscrire|d[ée]marrer|je m'inscris/i }).or(p.getByRole("link", { name: /cr[ée]er (un|mon|votre) compte|commencer|essayer|s'inscrire|d[ée]marrer/i }));
+      if (!(await p.getByLabel(/^E-mail$/i).count())) {
+        if (await inscription.count()) await inscription.first().click({ timeout: 8000 });
+        else { const conn = p.getByRole("button", { name: /se connecter|connexion/i }); if (await conn.count()) await conn.first().click({ timeout: 8000 }); }
+        await p.waitForTimeout(1200);
+      }
+      const basculer = p.getByRole("button", { name: /^cr[ée]er (un|mon) compte$|^s'inscrire$|^inscription$/i });
+      if (!(await p.getByLabel(/votre nom/i).count()) && await basculer.count()) { await basculer.first().click(); await p.waitForTimeout(500); }
+      if (!(await p.getByLabel(/^E-mail$/i).count())) { out.compte ??= `${tel ? "Au téléphone, l" : "L"}e formulaire de création de compte est introuvable depuis la page d'accueil.`; await ctx.close(); continue; }
+      if (await p.getByLabel(/votre nom/i).count()) await p.getByLabel(/votre nom/i).fill("Client Test");
+      await p.getByLabel(/^E-mail$/i).fill(`${prefixe}${tel ? "t" : "o"}@demo.local`);
+      await p.getByLabel(/mot de passe/i).fill(`Verif-${Math.random().toString(36).slice(2, 12)}9`);
+      await p.getByRole("button", { name: /cr[ée]er mon compte/i }).click({ timeout: 8000 });
+      // Entré : le formulaire disparaît et l'application s'affiche
+      const entre = await p.getByLabel(/mot de passe/i).waitFor({ state: "detached", timeout: 20000 }).then(() => true, () => false);
+      if (!entre) { const msg = (await p.locator("form .text-red-600").first().textContent().catch(() => "")) || "rien ne se passe"; out.compte ??= `${tel ? "Au téléphone, l" : "L"}a création de compte échoue (${String(msg).slice(0, 120)}).`; await ctx.close(); continue; }
+      await p.waitForTimeout(2500);
+      if (tel) {
+        const deborde = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        if (deborde > 4) out.telephone = `Au téléphone (390 px), l'écran ouvert après l'inscription déborde de ${deborde} px sur le côté : rien ne doit dépasser de la largeur de l'écran.`;
+      }
+    } catch (e) { out.compte ??= `Le parcours client s'interrompt (${String(e?.message ?? e).split("\n")[0].slice(0, 120)}).`; }
+    await ctx.close();
+  }
+  // Les comptes d'essai et leurs données d'exemple sont retirés
+  await q(`with u as (select id from saas_app_users where app_id = ${lit(a.id)} and email like ${lit(prefixe + "%@demo.local")})
+    , r as (delete from saas_app_rows where user_id in (select id from u) returning 1)
+    delete from saas_app_users where id in (select id from u)`).catch((e) => console.log("  nettoyage du compte d'essai impossible :", String(e?.message ?? e).slice(0, 80)));
+  return out;
+}
 for (const a of apps) {
   const t0 = Date.now();
   let resultats = null;
@@ -125,6 +167,15 @@ for (const a of apps) {
       const r0 = resultats.resultats[0];
       r0.ok = false; r0.erreur = String((r0.erreur ? r0.erreur + " " : "") + "Page publique " + pbs.join(" ; ")).slice(0, 700);
     }
+  }
+  // 29 nov. 2026 : le parcours d'un vrai client, sur l'adresse publique du SaaS, à l'ordinateur puis au téléphone :
+  // il crée un compte (adresse de démonstration, jamais comptée dans les inscriptions du membre ni écrite), arrive dans
+  // l'application, et au téléphone rien ne déborde de l'écran. Le compte d'essai est supprimé juste après.
+  if (!a.apercu && !["site", "outil"].includes(a.spec?.type) && resultats?.resultats?.length) {
+    const echecs = await parcoursClient(a);
+    if (echecs.compte) await q(`insert into admin_alertes (workspace_id, app_id, ecran, texte) values (${lit(a.workspace_id)}, ${lit(a.id)}, 'inscription', ${lit("Parcours client : " + echecs.compte)})`).catch(() => {});
+    if (echecs.telephone) { const r0 = resultats.resultats[0]; r0.ok = false; r0.erreur = String((r0.erreur ? r0.erreur + " " : "") + echecs.telephone).slice(0, 700); }
+    console.log(`  parcours client : compte ${echecs.compte ? "✗" : "✓"} · téléphone ${echecs.telephone ? "✗" : "✓"}`);
   }
   // Un écran qui s'affiche bien mais trahit sa famille est aussi à reprendre
   const fid = fidelite(a.spec);

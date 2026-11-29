@@ -4,7 +4,7 @@ import { useWs } from "../lib/ws";
 import { cx } from "../lib/utils";
 
 /** Bulle d'aide, sur toutes les pages : réponse immédiate (l'assistant connaît Bingoo! et le compte),
- *  puis « Parler à un humain », qui prévient l'équipe par e-mail (réponse le jour même). */
+ *  puis « Parler à un humain », qui prévient l'équipe par e-mail (réponse sous 48 h ouvrées). */
 export default function Assistance({ haut = false, mobileHaut = false } = {}) {
   const { ws } = useWs();
   const [ouvert, setOuvert] = useState(false);
@@ -25,7 +25,7 @@ export default function Assistance({ haut = false, mobileHaut = false } = {}) {
     const derniere = [...fil].reverse().find((x) => x.qui === "moi")?.texte || q.trim();
     if (!derniere) { setFil((f) => [...f, { qui: "bingoo", texte: "Écris d'abord ta question en une phrase, puis clique sur « Parler à un humain »." }]); return; }
     setBusy(true);
-    try { await fn("r/support", { workspace_id: ws.id, question: derniere, humain: true, echange: fil }); setFil((f) => [...f, { qui: "humain", texte: "C'est transmis à l'équipe Bingoo! : tu reçois la réponse par e-mail, à l'adresse de ton compte, le jour même." }]); }
+    try { await fn("r/support", { workspace_id: ws.id, question: derniere, humain: true, echange: fil }); setFil((f) => [...f, { qui: "humain", texte: "C'est transmis à l'équipe Bingoo! : tu reçois la réponse par e-mail, à l'adresse de ton compte, sous 48 h ouvrées." }]); }
     catch (e) { setFil((f) => [...f, { qui: "bingoo", texte: `L'envoi n'a pas marché (${e.message}). Réessaie dans un instant.` }]); }
     finally { setBusy(false); }
   };
@@ -47,7 +47,7 @@ export default function Assistance({ haut = false, mobileHaut = false } = {}) {
             <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") poser(); }} placeholder="Ta question…" aria-label="Ta question" className="min-w-0 flex-1 rounded-xl border border-line px-3 py-2 text-[14px] outline-none focus:border-ink" />
             <button type="button" onClick={poser} disabled={busy || q.trim().length < 3} className="rounded-xl bg-ink px-3.5 text-[13px] font-semibold text-white disabled:opacity-40">Envoyer</button>
           </div>
-          <button type="button" onClick={humain} disabled={busy} className="mt-2 w-full rounded-xl border border-line py-2 text-[13px] font-semibold text-ink-soft hover:text-ink disabled:opacity-40">Parler à un humain (réponse par e-mail le jour même)</button>
+          <button type="button" onClick={humain} disabled={busy} className="mt-2 w-full rounded-xl border border-line py-2 text-[13px] font-semibold text-ink-soft hover:text-ink disabled:opacity-40">Parler à un humain (réponse par e-mail sous 48 h ouvrées)</button>
         </div>
       </div>}
       <button type="button" onClick={() => setOuvert((o) => !o)} aria-label={ouvert ? "Fermer l'aide" : "Ouvrir l'aide"} className={(haut ? "bottom-[72px]" : mobileHaut ? "bottom-[84px] md:bottom-4" : "bottom-4") + " fixed right-4 z-[60] flex h-12 items-center gap-2 rounded-full bg-ink px-4 text-[14px] font-semibold text-white shadow-lg hover:brightness-125"}>

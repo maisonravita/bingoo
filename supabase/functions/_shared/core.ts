@@ -69,8 +69,8 @@ export const GRATUIT_IA = /^(explorer\/idee-apercu|video|support)$/;
 /** Marque blanche (retirer le badge « Built by Bingoo! », brancher son nom de domaine) : l'offre du dessus seulement. */
 export const MARQUE_BLANCHE = ["lancer_pro", "business", "fondateur"];
 export const marqueBlanche = (ws: { plan?: string | null; plan_status?: string | null } | null | undefined) => !!ws && MARQUE_BLANCHE.includes(ws.plan ?? "") && ["active", "trialing", "past_due"].includes(ws.plan_status ?? "");
-/** Aperçus d'idée offerts chaque mois sur l'offre gratuite. */
-export const APERCUS_GRATUITS = 2;
+/** 29 nov. 2026 : l'offre gratuite = un seul aperçu d'idée par compte, rien mis en ligne. */
+export const APERCUS_GRATUITS = 1;
 // videos : vidéos motion design comprises chaque mois (au-delà : COUT_CREDITS.video la vidéo)
 export const LIMITES: Record<string, { construire: number; modifier: number; tiktok: number; pareil: number; scripts: number; ia: number; videos: number; projets: number }> = {
   explorer: { construire: 0, modifier: 0, tiktok: 0, pareil: 0, scripts: 0, ia: 1, videos: 0, projets: 0 },

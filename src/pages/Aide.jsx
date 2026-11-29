@@ -25,7 +25,7 @@ export default function Aide() {
     if (q.trim().length < 5) return;
     setBusy(true);
     // Envoyée à l'équipe, qui est prévenue par e-mail tout de suite (avant : rangée sans que personne ne soit prévenu)
-    try { await fn("r/support", { workspace_id: ws.id, question: q.trim().slice(0, 2000), humain: true }); setQ(""); toast("Question envoyée : on te répond par e-mail le jour même.", "good"); }
+    try { await fn("r/support", { workspace_id: ws.id, question: q.trim().slice(0, 2000), humain: true }); setQ(""); toast("Question envoyée : on te répond par e-mail sous 48 h ouvrées.", "good"); }
     catch (e) { toast(e.message || "Envoi impossible, réessaie dans un instant.", "bad"); }
     finally { setBusy(false); }
   };
@@ -44,7 +44,7 @@ export default function Aide() {
       </Card>
       <Card className="p-5 mt-5">
         <p className="font-semibold">Tu ne trouves pas ta réponse ?</p>
-        <p className="text-sm text-ink-soft">Pose ta question ici : un humain te répond par e-mail le jour même. Pour une réponse immédiate, clique sur « Aide » en bas à droite.</p>
+        <p className="text-sm text-ink-soft">Pose ta question ici : un humain te répond par e-mail sous 48 h ouvrées. Pour une réponse immédiate, clique sur « Aide » en bas à droite.</p>
         <textarea value={q} onChange={(e) => setQ(e.target.value)} rows={3} placeholder="Ta question…" className="mt-3 w-full rounded-lg border border-line px-3 py-2.5 bg-white text-sm" />
         <button disabled={busy || q.trim().length < 5} className="mt-2 rounded-full bg-ink text-white px-5 py-2.5 text-sm font-medium disabled:opacity-40" onClick={ask}>{busy ? "Envoi…" : "Envoyer la question"}</button>
       </Card>

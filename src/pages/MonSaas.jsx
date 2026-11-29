@@ -497,6 +497,8 @@ function Accueil({ m, charger }) {
 
 // ---------------------------------------------------------------- Premiers clients d'un SITE : le plan du commerce de proximité
 // 10 étapes concrètes, chacune avec le texte prêt à copier (fiche Google, message à l'entourage, groupes du quartier, flyer, avis)
+// Gardé pour plus tard : le plan des sites n'est plus affiché (29 nov. 2026, plan clients réservé aux SaaS)
+// eslint-disable-next-line no-unused-vars
 function PlanSite({ m }) {
   const toast = useToast();
   const sp = m.app.spec ?? {}, st = sp.site ?? {};
@@ -562,9 +564,8 @@ function PlanSite({ m }) {
 
 // ---------------------------------------------------------------- Premiers clients : le plan jour par jour, à partir du SaaS modèle
 function Clients({ m }) {
-  if (m.app?.spec?.type === "site") return <PlanSite m={m} />;
-  // Un outil ou un jeu se partage, il ne se vend pas : pas de plan de démarchage
-  if (m.app?.spec?.type === "outil") return <><Tete titre="Faire connaître ton projet" sous={`${m.nom} s'ouvre directement : il suffit d'envoyer son lien.`} /><Carte><p className="text-[14.5px] text-[#303030]">Un outil ou un jeu n'a pas de clients à démarcher. Partage son lien à tes proches, sur tes réseaux ou dans les groupes où se trouvent ceux qui en ont besoin. Le bouton « Publié · Partager » de l'atelier te donne le lien, WhatsApp et l'e-mail.</p></Carte></>;
+  // 29 nov. 2026 : le plan des premiers clients est réservé aux SaaS (un site ou un outil se partage par son lien)
+  if (m.app?.spec?.type === "site" || m.app?.spec?.type === "outil") return <><Tete titre="Faire connaître ton projet" sous={`${m.nom} s'ouvre directement : il suffit d'envoyer son lien.`} /><Carte><p className="text-[14.5px] text-[#303030]">Un outil ou un jeu n'a pas de clients à démarcher. Partage son lien à tes proches, sur tes réseaux ou dans les groupes où se trouvent ceux qui en ont besoin. Le bouton « Publié · Partager » de l'atelier te donne le lien, WhatsApp et l'e-mail.</p></Carte></>;
   return <ClientsSaas m={m} />;
 }
 function ClientsSaas({ m }) {

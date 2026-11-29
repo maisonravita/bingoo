@@ -423,6 +423,12 @@ export function Chantier({ ws, nav, init, atelier = false }) {
 
   const spec = app?.spec?.ecrans?.length ? app.spec : app?.brouillon;
   const estSite = spec?.type === "site" || c.type === "site";
+  // 29 nov. 2026 : le temps de construction réel (construction + tests), médiane des 30 derniers jours, par type
+  const [durees, setDurees] = useState(null);
+  useEffect(() => { supabase.rpc("duree_construction").then(({ data }) => setDurees(data ?? null), () => {}); }, []);
+  const typeProjet = spec?.type ?? c.type ?? "saas";
+  const duree = durees?.[typeProjet]?.mediane_s;
+  const dureeTexte = duree == null ? null : duree < 90 ? `≈ ${Math.max(1, Math.round(duree / 60)) === 1 && duree < 60 ? "moins d'1 min" : "1 min"}` : `≈ ${Math.round(duree / 60)} min`;
   const estApp = !!spec?.mobile || c.type === "app";
   // App mobile : l'aperçu s'ouvre sur la vue téléphone
   useEffect(() => { if (estApp) setVue("tel"); }, [estApp]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -706,6 +712,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
         <span className={cx("hidden sm:inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold", fini ? "bg-good/10 text-good" : "bg-accent-soft text-accent-dark")}>
           <span className={cx("h-1.5 w-1.5 rounded-full pulse-dot", fini ? "bg-good" : "bg-[#1765E8]")} />{fini ? (occupe ? "Modification…" : app?.verif?.phase === "en_cours" ? "En ligne · tests en cours" : "En ligne") : etape === 3 && app?.verif?.phase === "en_cours" ? ((app.verif.en_reparation ?? []).length ? "Bingoo! corrige" : "Bingoo! teste") : `Construction · ${Math.round(pct)} %`}
         </span>
+        {!fini && dureeTexte && <span title="Temps réel médian, construction et tests compris, sur les 30 derniers jours" className="hidden md:inline text-[12px] text-white/55">{dureeTexte} en général</span>}
         <div className="flex-1" />
         {fini && <a href={lien} target="_blank" rel="noreferrer" className="hidden sm:inline-flex rounded-full border border-white/25 px-3 py-1.5 text-[13.5px] font-semibold hover:bg-white/10">Ouvrir ↗</a>}
         {fini && <BoutonPartager lien={lien} nom={nom} estSite={estSite} app={app} action={async (corps) => { try { await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, ...corps }); await recharger(); if (corps.quoi === "abandonner") setCle((k) => k + 1); } catch (x) { setEchanges((l) => [...l, { moi: corps.quoi === "publier" ? "Publier mes changements" : "Mode brouillon", etat: "ko", erreur: x.message }]); } }} />}

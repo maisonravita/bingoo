@@ -58,7 +58,7 @@ export default function Auth({ invited = false }) {
 
   const title = invited ? "Rejoins ton équipe" : mode === "signup" ? "Crée ton compte" : mode === "reset" ? "Mot de passe oublié" : "Connecte-toi";
   const sub = invited ? "Crée ton compte ou connecte-toi pour rejoindre l'espace auquel tu as été invité."
-    : mode === "signup" ? "Ton premier outil est offert. Sans carte bancaire." : mode === "reset" ? "Indique ton e-mail : on t'envoie un lien pour en choisir un nouveau." : "Content de te revoir.";
+    : mode === "signup" ? "Vois l'aperçu de ton idée, gratuitement. Sans carte bancaire." : mode === "reset" ? "Indique ton e-mail : on t'envoie un lien pour en choisir un nouveau." : "Content de te revoir.";
 
   return (
     <div className="min-h-full flex flex-col" style={{ background: "linear-gradient(180deg, rgba(10,40,90,.08), rgba(246,250,255,.25) 60%), url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/1c733c20-b282-410b-b2f3-73868a74d9ce.jpg) center 40% / cover fixed, #1E7FD6" }}>

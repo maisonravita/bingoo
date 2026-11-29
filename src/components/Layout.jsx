@@ -250,7 +250,7 @@ function rubriques(ws, invite, projet) {
         { to: "/explorer/mon-saas", label: "Accueil", icon: "today", also: ["/explorer/reglages-saas"] },
         { to: "/explorer/connecteur", label: "Construire avec mon IA", icon: "spark" },
         ...(projet ? [{ to: "/explorer/atelier", label: "Atelier", icon: "chat" }] : []),
-        ...(projet && projet.type !== "outil" ? [{ to: "/explorer/clients", label: projet.type === "site" ? "Faire venir des clients" : "Premiers clients", icon: "users", also: ["/explorer/methodes"] }] : []),
+        ...(projet && !["outil", "site"].includes(projet.type) ? [{ to: "/explorer/clients", label: "Premiers clients", icon: "users", also: ["/explorer/methodes"] }] : []),
         ...(projet ? [{ to: "/explorer/video", label: "Vidéo pub et TikTok", icon: "video", also: ["/explorer/tiktok"] }] : []),
         ...(projet && projet.type !== "outil" ? [{ to: "/explorer/dossier", label: "Mon dossier", icon: "doc", also: ["/explorer/lancer"] }] : []),
       ] },
@@ -360,7 +360,7 @@ export default function Layout({ children }) {
   const basMobile = (
     <nav aria-label="Navigation mobile" hidden={invite} className="md:hidden fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
       <div className="grid grid-cols-4">
-        {[["/explorer/mon-saas", "Mon projet", "today"], ["/explorer/connecteur", "Mon IA", "spark"], projet && projet.type !== "outil" ? ["/explorer/clients", "Clients", "users"] : ["/explorer/modeles", "Modèles", "spark"], ["/explorer", "Idées", "list"]].map(([to, l, ic]) => (
+        {[["/explorer/mon-saas", "Mon projet", "today"], ["/explorer/connecteur", "Mon IA", "spark"], projet && !["outil", "site"].includes(projet.type) ? ["/explorer/clients", "Clients", "users"] : ["/explorer/modeles", "Modèles", "spark"], ["/explorer", "Idées", "list"]].map(([to, l, ic]) => (
           <NavLink key={to} to={to} end={to === "/explorer"} className={({ isActive }) => cx("relative flex flex-col items-center gap-0.5 py-2.5 text-[11.5px] font-semibold", isActive ? "text-[#1765E8]" : "text-ink-soft")}><Icon name={ic} />{l}</NavLink>
         ))}
       </div>

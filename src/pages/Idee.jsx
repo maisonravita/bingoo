@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { fn, supabase } from "../lib/supabase";
 import { useWs } from "../lib/ws";
 import { cx } from "../lib/utils";
+import { envoyerLogo, lireLogoEspace, poserLogoEspace } from "../lib/logo";
 import { demanderCompte, estInvite } from "../lib/invite";
 import CompanyLogo from "../components/CompanyLogo";
 
@@ -79,8 +80,14 @@ function specSite(nom, ap, compo) {
 // écrit avec les vrais composants et des données d'exemple ; les autres écrans sont annoncés dans le menu.
 // Une des trois propositions de style : le VRAI rendu de la page (gabarit des sites, ou coque des SaaS), en petit
 // Aperçu d'une app mobile : la vraie app (coque des apps Bingoo!, largeur de téléphone) avec l'écran principal de l'idée
-function TelReel({ nom, ap }) {
-  const spec = useMemo(() => ({ ...specApercuSaas(nom, ap), mobile: true }), [nom, ap]);
+/** 29 nov. 2026 : la marque du client (couleur, logo) posée sur l'aperçu, et reprise telle quelle à la construction. */
+export function avecMarque(ap, marque) {
+  if (!ap || !marque?.couleur || !/^#[0-9a-f]{6}$/i.test(marque.couleur)) return ap;
+  const teinter = (d) => d ? { ...d, couleurs: { ...(d.couleurs ?? {}), primary: marque.couleur } } : d;
+  return { ...ap, design: teinter(ap.design), designs: (ap.designs ?? []).map(teinter) };
+}
+function TelReel({ nom, ap, logo }) {
+  const spec = useMemo(() => ({ ...specApercuSaas(nom, ap), mobile: true, ...(logo ? { logo } : {}) }), [nom, ap, logo]);
   const slug = "apercu-tel-" + (nom || "app").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "");
   return (
     <div className="mx-auto w-[390px] max-w-full overflow-hidden rounded-[2rem] border border-black/15 bg-white shadow-[0_30px_70px_-35px_rgba(20,20,40,.55)]">
@@ -91,8 +98,8 @@ function TelReel({ nom, ap }) {
     </div>
   );
 }
-function SaasReel({ nom, ap }) {
-  const spec = useMemo(() => specApercuSaas(nom, ap), [nom, ap]);
+function SaasReel({ nom, ap, logo }) {
+  const spec = useMemo(() => ({ ...specApercuSaas(nom, ap), ...(logo ? { logo } : {}) }), [nom, ap, logo]);
   const slug = "apercu-" + (nom || "saas").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "");
   const boite = useRef(null), [k, setK] = useState(0.6);
   useEffect(() => {
@@ -115,9 +122,21 @@ function SaasReel({ nom, ap }) {
   );
 }
 // Site : le modèle de la bibliothèque sur lequel il sera construit (vrai site déjà en ligne), et les 2 autres proposés
-function ModeleReel({ ap, choisir }) {
+function ModeleReel({ ap, choisir, nom, logo }) {
   const ms = ap.modeles_site ?? [];
   const m = ms.find((x) => x.id === ap.modele_site) ?? ms[0];
+  // Le modèle le plus proche, rendu avec le nom, la couleur et le logo du client (rien n'est modifié sur le modèle lui-même)
+  const [base, setBase] = useState(null);
+  useEffect(() => { setBase(null); if (!m?.slug) return; supabase.rpc("saas_app_public", { p_slug: m.slug }).then(({ data }) => setBase(data?.spec ? data : false), () => setBase(false)); }, [m?.slug]);
+  const spec = useMemo(() => {
+    if (!base) return null;
+    let sp = base.spec;
+    const ancien = String(sp.nom ?? "").trim(), neuf = String(nom ?? "").trim();
+    if (ancien.length >= 3 && neuf.length >= 2 && ancien !== neuf) { try { const re = new RegExp(ancien.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g"); sp = JSON.parse(JSON.stringify(sp).replace(re, neuf.replace(/["\\$]/g, ""))); } catch { /* nom illisible : on garde celui du modèle */ } }
+    const c = ap.design?.couleurs?.primary;
+    if (c) sp = { ...sp, couleur: c, ...(sp.design ? { design: { ...sp.design, couleurs: { ...(sp.design.couleurs ?? {}), primary: c } } } : {}) };
+    return { ...sp, sans_badge: true, ...(logo ? { logo } : {}) };
+  }, [base, nom, logo, ap.design]);
   const boite = useRef(null), [k, setK] = useState(0.6);
   useEffect(() => {
     const el = boite.current; if (!el) return;
@@ -130,7 +149,9 @@ function ModeleReel({ ap, choisir }) {
       <div className="overflow-hidden rounded-2xl border border-black/10 bg-white shadow-[0_30px_70px_-35px_rgba(20,20,40,.5)]">
         <div className="flex items-center gap-1.5 border-b border-black/[.06] bg-[#F6F5F2] px-3 py-2"><span className="h-2.5 w-2.5 rounded-full bg-[#FF5F57]" /><span className="h-2.5 w-2.5 rounded-full bg-[#FEBC2E]" /><span className="h-2.5 w-2.5 rounded-full bg-[#28C840]" /><span className="ml-2 truncate text-[11.5px] text-ink-faint">Modèle « {m?.nom} » · ton site reprend cette mise en page, avec tes textes et tes photos</span></div>
         <div ref={boite} className="relative w-full overflow-hidden" style={{ height: H }}>
-          {m && <iframe key={m.slug} title={`Modèle ${m.nom}`} src={`/#/app/${m.slug}`} className="absolute left-0 top-0 border-0" style={{ width: 1280, height: H / k, transform: `scale(${k})`, transformOrigin: "0 0" }} />}
+          {m && spec ? <div className="absolute left-0 top-0" style={{ width: 1280, height: H / k, transform: `scale(${k})`, transformOrigin: "0 0" }}><Suspense fallback={<div className="h-full animate-pulse bg-[#F6F5F2]" />}><AppCadre slug={"apercu-" + m.slug} spec={spec} version={JSON.stringify(spec).length} essai className="h-full w-full" /></Suspense></div>
+            : m && base === false ? <iframe key={m.slug} title={`Modèle ${m.nom}`} src={`/#/app/${m.slug}`} className="absolute left-0 top-0 border-0" style={{ width: 1280, height: H / k, transform: `scale(${k})`, transformOrigin: "0 0" }} />
+            : <div className="h-full animate-pulse bg-[#F6F5F2]" />}
         </div>
       </div>
       {ms.length > 1 && <div className="mt-3 grid grid-cols-3 gap-2">
@@ -144,9 +165,30 @@ function ModeleReel({ ap, choisir }) {
     </div>
   );
 }
-function SiteReel({ nom, ap }) {
+/** 29 nov. 2026 : pour un SaaS aussi, le client choisit un autre modèle (trois mises en forme tirées pour son métier). */
+function AutresModelesSaas({ ap, choisir }) {
+  const ds = ap.designs ?? [];
+  if (ds.length < 2) return null;
+  const nomStyle = (d) => String(d.style ?? d.categorie ?? "Modèle").split(/[,(]/)[0].trim().slice(0, 28);
+  return (
+    <div className="mt-3">
+      <p className="text-[12.5px] font-semibold text-ink-soft">Choisis un autre modèle</p>
+      <div className="mt-1.5 grid grid-cols-3 gap-2">
+        {ds.map((d, i) => { const actif = d.categorie === ap.design?.categorie && d.variante === ap.design?.variante && d.polices?.titres === ap.design?.polices?.titres; const c = d.couleurs ?? {}; return (
+          <button key={i} type="button" aria-pressed={actif} onClick={() => choisir(d)} className={cx("overflow-hidden rounded-xl border-2 bg-white text-left transition", actif ? "border-[#1765E8]" : "border-line hover:border-ink/30")}>
+            <div className="flex h-12 items-end gap-1 p-2" style={{ background: c.background ?? "#F6F5F2" }}>
+              <span className="h-full w-1/3 rounded-md" style={{ background: c.primary }} /><span className="h-2/3 w-1/4 rounded-md opacity-80" style={{ background: c.secondary ?? c.accent ?? c.primary }} /><span className="h-1/3 w-1/5 rounded-md" style={{ background: c.text ?? c.foreground ?? "#111" }} />
+            </div>
+            <p className="truncate px-2 pt-1.5 text-[12.5px] font-bold leading-tight" style={{ fontFamily: d.polices?.titres }}>{nomStyle(d)}</p>
+            <p className="truncate px-2 pb-1.5 text-[11px] text-ink-faint leading-tight">{d.mode === "dark" ? "Sombre" : "Clair"} · {d.polices?.titres}</p>
+          </button>); })}
+      </div>
+    </div>
+  );
+}
+function SiteReel({ nom, ap, logo }) {
   const compo = ap.composition && ap.composition !== "auto" ? ap.composition : ap.compositions?.[0];
-  const spec = useMemo(() => specSite(nom, ap, compo), [nom, ap, compo]);
+  const spec = useMemo(() => ({ ...specSite(nom, ap, compo), ...(logo ? { logo } : {}) }), [nom, ap, compo, logo]);
   const slug = (nom || "mon-site").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "");
   // Rendu en largeur d'ordinateur (1280 px), réduit à la place disponible : on voit le site comme ses clients le verront
   const boite = useRef(null), [k, setK] = useState(0.6);
@@ -179,14 +221,8 @@ function SiteReel({ nom, ap }) {
 // Le prix, dit AVANT de construire : ce que ça coûte à ce membre-là (compris dans sa formule, crédits, ou la formule à prendre)
 const euros = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ",")) + " €";
 // Compte gratuit : le premier projet est offert si c'est un outil ou un jeu (le serveur le vérifie de son côté)
-function useOutilOffert(ws, type) {
-  const [ok, setOk] = useState(false);
-  useEffect(() => {
-    if (type !== "outil" || !ws?.id || ws.plan !== "essai") { setOk(false); return; }
-    supabase.from("saas_apps").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).then(({ count }) => setOk((count ?? 0) === 0));
-  }, [ws?.id, ws?.plan, type]);
-  return ok;
-}
+// 29 nov. 2026 : plus de projet offert (le gratuit = un aperçu par compte, rien en ligne)
+function useOutilOffert() { return false; }
 function Prix({ ws, type }) {
   const offert = useOutilOffert(ws, type);
   const [t, setT] = useState(null), [deja, setDeja] = useState(null);
@@ -203,8 +239,7 @@ function Prix({ ws, type }) {
   if (offert) txt = <><b>Offert</b> : ton premier outil ou jeu est construit et mis en ligne gratuitement, sans carte bancaire. Pour le modifier en discutant ensuite : formule Essentiel, {euros(mois("explorer_pro") ?? 9.99)} par mois.</>;
   else if (paye(ws, site ? "site" : type)) txt = deja ? <>Tu as déjà un {site ? "projet" : "SaaS"} en ligne : celui-ci coûte <b>60 crédits</b>, le premier reste en ligne.</> : <><b>Compris dans ta formule</b> : c'est {outil ? "le projet" : site ? "ton site" : "ton SaaS"} de l'abonnement, sans rien payer de plus.</>;
   else if (!site && ws?.plan === "site" && actif(ws)) txt = <>Ta formule Site construit des sites. Pour {type === "app" ? "une app" : "un SaaS"}, passe à la formule Essentiel : <b>{euros(lancer)} par mois</b>.</>;
-  else if (site) txt = <>Formule Site : <b>{euros(mois("site") ?? 9.99)}/mois, hébergement inclus</b>, sans engagement{mois("site", "an") ? <> (ou {euros(mois("site", "an"))}/mois en payant l'année)</> : null}. Nom de domaine personnalisé en plus : tu l'achètes où tu veux, on le branche gratuitement.</>;
-  else txt = <>Formule SaaS : <b>{euros(lancer)} par mois{fondateur ? ", prix fondateur à vie" : ""}</b>, sans engagement. {type === "app" ? "Ton app" : "Ton SaaS"} est compris dans l'abonnement.</>;
+  else txt = <>Formule Essentiel : <b>{euros(lancer)} par mois</b>, sans engagement, hébergement inclus. {outil ? "Ton outil" : site ? "Ton site" : type === "app" ? "Ton app" : "Ton SaaS"} est compris dans l'abonnement.</>;
   return <p className="w-full rounded-xl bg-[#F7F7F5] px-3 py-2 text-[13.5px]">{txt}</p>;
 }
 
@@ -239,12 +274,26 @@ export default function Idee() {
   };
   useEffect(() => { if (idee?.texte && ws?.id) { if (idee.apercu?.nom) { setR({ apercu: idee.apercu, proches: idee.proches ?? [] }); setNom(idee.nom || idee.apercu.nom); setEtat("apercu"); } else charger(); } }, [ws?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // Pas encore d'idée : on l'écrit ici même (avant, cette page était une impasse)
+  const [fenetre, setFenetre] = useState(false);
+  // Ta marque : couleur choisie (gardée avec l'idée) et logo de l'espace (envoyé une fois, repris partout)
+  const [marque, setMarque] = useState(() => ({ couleur: idee?.marque?.couleur ?? null, logo: null }));
+  const [envoiLogo, setEnvoiLogo] = useState(false);
+  useEffect(() => { if (ws?.id && !estInvite(session)) lireLogoEspace(ws).then((l) => l?.url && setMarque((m) => ({ ...m, logo: l.url, couleur: m.couleur ?? l.couleur ?? null }))); }, [ws?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const choisirCouleur = (c) => { setMarque((m) => ({ ...m, couleur: c })); ecrire("bingoo-idee", { ...(lire("bingoo-idee") ?? idee), marque: { couleur: c } }); };
+  const choisirLogo = async (f) => {
+    if (!f) return;
+    if (estInvite(session) || !ws) { demanderCompte("Crée ton compte gratuit pour poser ton logo sur ton aperçu."); return; }
+    setEnvoiLogo(true);
+    try { const l = await envoyerLogo(ws, f); await poserLogoEspace(ws, l); setMarque((m) => ({ logo: l.url, couleur: m.couleur ?? l.couleur ?? null })); if (!marque.couleur && l.couleur) choisirCouleur(l.couleur); }
+    catch (x) { alert(String(x?.message ?? "Logo refusé")); }
+    finally { setEnvoiLogo(false); }
+  };
   if (!idee?.texte) return <IdeeVide />;
 
   // Lancer : un compte, l'abonnement, puis la construction habituelle (questions, paiement, construction, vérification)
   const lancer = async (quoi, proche) => {
     if (estInvite(session) || !ws) { demanderCompte("Crée ton compte gratuit pour construire ton idée."); return; }
-    const ap = r?.apercu;
+    const ap = avecMarque(r?.apercu, marque);
     if (quoi === "idee") {
       garderNom(idee.texte, nom.trim() || ap.nom);
       ecrire(`bingoo-reponses-${DOMAINE_IDEE}`, { nom: nom.trim() || ap.nom, clients: ap.cible, mieux: "", angle: null });
@@ -258,15 +307,20 @@ export default function Idee() {
     if (paye(ws, site ? "site" : "saas") || (quoi === "idee" && offert)) { nav("/explorer/revelation"); return; }
     // 27 nov. 2026 : une seule formule d'entrée pour tout (site, SaaS, outil) : Essentiel. L'ancienne formule « Site » n'est plus vendue
     // (le paiement la refusait et le visiteur tombait sur la page Abonnement sans formule choisie).
-    const plan = "explorer_pro";
+    // 29 nov. 2026 : la fenêtre d'abonnement s'ouvre par-dessus l'aperçu, qui reste visible derrière
+    setFenetre(true);
+  };
+  // Paiement depuis la fenêtre : Essentiel ou Pro, au mois ou à l'année
+  const payer = async (plan, periode) => {
     setBusy(true);
-    try { const { url } = await fn("billing-checkout", { workspace_id: ws.id, plan, periode: "mois", retour: "revelation" }); if (url) { window.location.href = url; return; } nav("/explorer/revelation"); }
-    catch { nav(`/abonnement?formule=${plan}&periode=mois`); }
+    try { const { url } = await fn("billing-checkout", { workspace_id: ws.id, plan, periode, retour: "revelation" }); if (url) { window.location.href = url; return; } nav("/explorer/revelation"); }
+    catch { nav(`/abonnement?formule=${plan}&periode=${periode}`); }
     finally { setBusy(false); }
   };
 
   return (
     <div className="mx-auto max-w-5xl px-4 sm:px-6 py-8 sm:py-12">
+      {fenetre && <FenetreAbonnement type={idee?.type} busy={busy} payer={payer} fermer={() => setFenetre(false)} />}
       <p className="text-[13px] font-bold uppercase tracking-[.16em] text-accent-dark">Ton idée{idee.type === "app" ? " d'app" : idee.type === "site" ? " de site" : idee.type === "outil" ? " d'outil ou de jeu" : ""}</p>
       <h1 className="mt-2 text-[28px] sm:text-[38px] font-black leading-[1.08] tracking-tight" style={HF}>{idee.titre ?? <>« {idee.texte} »</>}</h1>
       <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -293,7 +347,7 @@ export default function Idee() {
         </div>
       )}
 
-      {etat === "apercu" && r?.apercu && (() => { const ap = r.apercu, site = idee.type === "site", outil = idee.type === "outil"; return (
+      {etat === "apercu" && r?.apercu && (() => { const ap = avecMarque(r.apercu, marque), site = idee.type === "site", outil = idee.type === "outil"; return (
         <>
           <section className="mt-8 rounded-3xl border-2 border-ink bg-white p-5 sm:p-7">
             <p className="text-[12px] font-bold uppercase tracking-[.14em] text-ink-faint">L'aperçu de ta première version</p>
@@ -301,6 +355,18 @@ export default function Idee() {
               <div>
                 <label className="text-[12.5px] font-semibold text-ink-soft" htmlFor="nom-idee">{site ? "Le nom affiché sur ton site" : "Son nom"}</label>
                 <input id="nom-idee" value={nom} onChange={(e) => { setNom(e.target.value.slice(0, 40)); garderNom(idee.texte, e.target.value); }} className="mt-1 w-full rounded-xl border border-line px-3 py-2 text-[22px] font-black outline-none focus:border-ink" style={HF} />
+                {!outil && <div className="mt-3 flex flex-wrap items-center gap-2.5 text-[13px]">
+                  <label className={cx("inline-flex cursor-pointer items-center gap-2 rounded-full border border-line bg-white px-3 py-1.5 font-semibold hover:border-ink/40", envoiLogo && "opacity-60")}>
+                    {marque.logo ? <img src={marque.logo} alt="" className="h-5 w-5 rounded object-contain" /> : <span aria-hidden className="grid h-5 w-5 place-items-center rounded bg-paper text-[12px]">+</span>}
+                    {envoiLogo ? "Envoi…" : marque.logo ? "Changer mon logo" : "Ajouter mon logo"}
+                    <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={envoiLogo} onChange={(e) => choisirLogo(e.target.files?.[0])} />
+                  </label>
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-line bg-white px-3 py-1.5 font-semibold hover:border-ink/40">
+                    <span className="h-5 w-5 rounded-full border border-black/10" style={{ background: ap.design?.couleurs?.primary ?? "#1765E8" }} />Ma couleur
+                    <input type="color" aria-label="Ma couleur" value={ap.design?.couleurs?.primary ?? "#1765E8"} onChange={(e) => choisirCouleur(e.target.value)} className="sr-only" />
+                  </label>
+                  {marque.couleur && <button type="button" onClick={() => choisirCouleur(null)} className="text-ink-soft underline-offset-4 hover:underline">Couleur proposée</button>}
+                </div>}
                 <p className="mt-3 text-[15px]">{ap.pitch}</p>
                 <p className="mt-1 text-[13.5px] text-ink-soft">Pour : {ap.cible}</p>
                 <p className="mt-5 text-[13px] font-bold">{outil ? "Ce qu'on verra et ce qu'on pourra faire dans la page" : site ? `Ce que Bingoo! construit maintenant (${ap.ecrans.length} parties)` : idee.type === "app" ? `Ce que Bingoo! construit maintenant (${ap.ecrans.length} onglets)` : `Ce que Bingoo! construit maintenant (${ap.ecrans.length} écrans)`}</p>
@@ -350,7 +416,7 @@ export default function Idee() {
                 </div>}
                 {ap.limites?.length > 0 && <div className="mt-5 rounded-xl bg-[#FFF7F0] p-3"><p className="text-[13px] font-bold text-[var(--p)]">Fait autrement</p><ul className="mt-1 space-y-1">{ap.limites.map((l) => <li key={l.demande} className="text-[13.5px]"><span className="line-through decoration-[#0F4FC0]/50">{l.demande}</span> → {l.alternative}</li>)}</ul></div>}
               </div>
-              {!outil && <div className="order-first">{site ? (ap.modeles_site?.length ? <ModeleReel ap={ap} choisir={(id) => { const na = { ...ap, modele_site: id }; setR((x) => ({ ...x, apercu: na })); ecrire("bingoo-idee", { ...idee, apercu: na }); }} /> : <SiteReel nom={nom || ap.nom} ap={ap} />) : idee.type === "app" ? <TelReel nom={nom || ap.nom} ap={ap} /> : <SaasReel nom={nom || ap.nom} ap={ap} />}<p className="mt-2 text-center text-[12px] text-ink-faint">{site ? "Ta future page d'accueil : Bingoo! a choisi la mise en scène, les couleurs et les polices qui vont à ton projet. Fais-la défiler. Tu ajouteras ta photo, tes horaires et ton adresse ensuite." : "Ton écran principal dans la vraie coque de ton SaaS, avec des données d'exemple : la construction écrit chaque écran pour de vrai, avec ces couleurs et ces polices."}</p>{!site && (ap.principal?.blocs ?? []).some((b) => (b.images ?? []).some(Boolean)) && <p className="mt-1 text-center text-[11px] text-ink-faint">Images d'exemple créées par l'IA pour cet aperçu : tu mettras les tiennes.</p>}</div>}
+              {!outil && <div className="order-first">{site ? (ap.modeles_site?.length ? <ModeleReel ap={ap} nom={nom || ap.nom} logo={marque.logo} choisir={(id) => { const na = { ...ap, modele_site: id }; setR((x) => ({ ...x, apercu: na })); ecrire("bingoo-idee", { ...idee, apercu: na }); }} /> : <SiteReel nom={nom || ap.nom} ap={ap} logo={marque.logo} />) : idee.type === "app" ? <TelReel nom={nom || ap.nom} ap={ap} logo={marque.logo} /> : <><SaasReel nom={nom || ap.nom} ap={ap} logo={marque.logo} /><AutresModelesSaas ap={ap} choisir={(d) => { const na = { ...r.apercu, design: d }; setR((x) => ({ ...x, apercu: na })); ecrire("bingoo-idee", { ...idee, apercu: na }); }} /></>}<p className="mt-2 text-center text-[12px] text-ink-faint">{site ? "Ta future page d'accueil : Bingoo! a choisi la mise en scène, les couleurs et les polices qui vont à ton projet. Fais-la défiler. Tu ajouteras ta photo, tes horaires et ton adresse ensuite." : "Ton écran principal dans la vraie coque de ton SaaS, avec des données d'exemple : la construction écrit chaque écran pour de vrai, avec ces couleurs et ces polices."}</p>{!site && (ap.principal?.blocs ?? []).some((b) => (b.images ?? []).some(Boolean)) && <p className="mt-1 text-center text-[11px] text-ink-faint">Images d'exemple créées par l'IA pour cet aperçu : tu mettras les tiennes.</p>}</div>}
             </div>
             {ideeCourte && site && <div className="mt-6 rounded-2xl border border-line bg-[#FBFAF7] p-4 sm:p-5">
               <p className="text-[15px] font-bold">Dis-en un peu plus pour un site plus riche <span className="font-normal text-ink-faint">· facultatif, 1 minute</span></p>
@@ -408,5 +474,42 @@ function IdeeVide() {
         </div>
       </div>
     </form>
+  );
+}
+
+/** La fenêtre d'abonnement, par-dessus l'aperçu (qui reste visible, flouté, derrière). */
+function FenetreAbonnement({ type, busy, payer, fermer }) {
+  const [periode, setPeriode] = useState("mois");
+  const quoi = type === "site" ? "ton site" : type === "outil" ? "ton outil" : type === "app" ? "ton app" : "ton SaaS";
+  const F = [
+    ["explorer_pro", "Essentiel", "9,99 €", "99,90 €", ["1 site ou SaaS en ligne", "Comptes clients et paiements sur ton Stripe", "30 modifications et 5 vidéos par mois"]],
+    ["lancer_pro", "Pro", "24,99 €", "249,90 €", ["Jusqu'à 3 sites ou SaaS en ligne", "Sur ton nom de domaine, sans le badge Bingoo!", "100 modifications et 20 vidéos par mois"]],
+  ];
+  useEffect(() => { const f = (e) => e.key === "Escape" && fermer(); addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, [fermer]);
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Choisir une formule" className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-[#0B1B33]/45 p-4 backdrop-blur-[3px]" onClick={(e) => e.target === e.currentTarget && fermer()}>
+      <div className="w-full max-w-[720px] rounded-[24px] bg-white p-6 sm:p-8 shadow-[0_40px_100px_-30px_rgba(11,27,51,.6)]">
+        <div className="flex items-start justify-between gap-4">
+          <div><p className="text-[12px] uppercase tracking-[.16em] text-ink-soft" style={{ fontFamily: "'Geist Mono', ui-monospace, monospace" }}>• Dernière étape</p>
+            <h2 className="mt-2 text-[26px] sm:text-[30px] font-medium leading-tight tracking-[-.04em]">Bingoo! construit {quoi} dès que tu choisis ta formule.</h2>
+            <p className="mt-2 text-[14.5px] text-ink-soft">Ton aperçu est gardé. Sans engagement, tu arrêtes quand tu veux.</p></div>
+          <button onClick={fermer} aria-label="Fermer" className="grid h-9 w-9 shrink-0 place-items-center rounded-full hover:bg-paper text-[20px]">×</button>
+        </div>
+        <div role="radiogroup" aria-label="Période" className="mt-5 inline-flex rounded-full bg-paper p-1 text-[13px] font-semibold">
+          {[["mois", "Au mois"], ["an", "À l'année · 2 mois offerts"]].map(([k, l]) => <button key={k} role="radio" aria-checked={periode === k} onClick={() => setPeriode(k)} className={cx("rounded-full px-4 py-1.5 transition", periode === k ? "bg-[#0B1B33] text-white" : "text-ink-soft")}>{l}</button>)}
+        </div>
+        <div className="mt-5 grid gap-3 sm:grid-cols-2">
+          {F.map(([k, nom, m, an, l], i) => (
+            <div key={k} className={cx("flex flex-col rounded-[18px] p-5", i === 1 ? "bg-[#0B1B33] text-white" : "bg-[#F3F7FC]")}>
+              <p className={cx("inline-block self-start rounded-full px-3 py-1 text-[11px] uppercase tracking-[.14em]", i === 1 ? "bg-[#D9F96B] text-[#0B1B33]" : "bg-white text-[#0B1B33]")} style={{ fontFamily: "'Geist Mono', ui-monospace, monospace" }}>{nom}</p>
+              <p className="mt-4 text-[36px] font-medium leading-none tracking-[-.05em]">{periode === "an" ? an : m}<span className={cx("ml-1 text-[14px] tracking-normal", i === 1 ? "text-white/60" : "text-ink-soft")}>HT / {periode === "an" ? "an" : "mois"}</span></p>
+              <ul className="mt-4 flex-1 space-y-2 text-[14px]">{l.map((x) => <li key={x} className="flex gap-2"><span className={i === 1 ? "text-[#D9F96B]" : "text-[#1765E8]"}>✓</span>{x}</li>)}</ul>
+              <button disabled={busy} onClick={() => payer(k, periode)} className={cx("mt-5 rounded-full py-3 text-[15px] font-semibold transition disabled:opacity-60", i === 1 ? "bg-[#D9F96B] text-[#0B1B33] hover:bg-[#E6FB92]" : "bg-[#0B1B33] text-white hover:bg-[#1765E8]")}>{busy ? "Un instant…" : `Choisir ${nom}`}</button>
+            </div>
+          ))}
+        </div>
+        <p className="mt-4 text-center text-[12.5px] text-ink-faint">Paiement sécurisé par Stripe. Tes clients te paient directement sur ton propre Stripe.</p>
+      </div>
+    </div>
   );
 }
