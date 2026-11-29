@@ -407,6 +407,19 @@ if (CONSTRUIRE === "accueil-frappe") {
 }
 // CONSTRUIRE=page-longue : la page entière d'un site (IDEE = son slug) en une image, et la place de chaque bloc
 // (sections, cartes, titres, boutons, images) pour la vidéo « Vitrine 3D »
+// CONSTRUIRE=objets-3d : les objets flottants de la vidéo Vitrine 3D (IDEE = le métier, scripts/objets3d/<métier>.mjs), détourés
+if (CONSTRUIRE === "objets-3d") {
+  const O = await import(`../objets3d/${String(process.env.IDEE || "").replace(/[^a-z0-9-]/g, "")}.mjs`);
+  const E2 = "robot-gratuit@maisonravita.fr", M2 = crypto.randomBytes(18).toString("base64url");
+  const [u2] = await q(`select id from auth.users where email = ${lit(E2)}`);
+  await adminAuth(`users/${u2.id}`, "PUT", { password: M2 });
+  const s2 = await (await fetch(`${SB}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: ANON, "content-type": "application/json" }, body: JSON.stringify({ email: E2, password: M2 }) })).json();
+  const [m2] = await q(`select m.workspace_id id from members m where m.user_id = ${lit(s2.user.id)} limit 1`);
+  const r = await fetch(`${SB}/functions/v1/r/modele-images`, { method: "POST", headers: { apikey: ANON, Authorization: `Bearer ${s2.access_token}`, "content-type": "application/json" }, body: JSON.stringify({ workspace_id: m2.id, demandes: O.objets }) });
+  const j = await r.json().catch(() => ({}));
+  for (const [k, v] of Object.entries(j.images ?? {})) { const b = Buffer.from(await (await fetch(v.url)).arrayBuffer()); fs.writeFileSync(`${DOSSIER}/objet-${k}.png`, b); }
+  console.log("✓ objets-3d", Object.keys(j.images ?? {}).length, "/", O.objets.length, r.status, Object.values(j.images ?? {}).filter((x) => x.detoure).length, "détourés");
+}
 if (CONSTRUIRE === "page-longue") {
   const slug = String(process.env.IDEE || "").replace(/[^a-z0-9-]/g, "");
   const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR", deviceScaleFactor: 1 }); const p = await c.newPage();
