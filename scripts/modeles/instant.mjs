@@ -40,7 +40,7 @@ export const sections = [
 </header>` },
   { id: "hero", html: `<section id="hero" class="hero hero-immersif in-hero">
   <style>
-    #hero { position: relative; overflow: hidden; isolation: isolate; min-height: 0 !important; height: clamp(560px, 62vw, 820px); padding: 0 24px !important; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; text-align: center; }
+    #hero { position: relative; overflow: hidden; isolation: isolate; min-height: 0 !important; height: clamp(560px, 62vw, 820px) !important; padding: 0 24px !important; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; text-align: center; }
     #hero > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
     #hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgb(30 26 22 / .35), transparent 35%, transparent 60%, rgb(30 26 22 / .35)); }
     #hero h1 { margin: 0; font-family: "Cormorant Garamond", serif; font-weight: 400; font-size: clamp(30px, 3.6vw, 50px); line-height: 1.05; letter-spacing: .02em; text-transform: uppercase; color: #fff !important; -webkit-text-fill-color: #fff; }
@@ -76,7 +76,7 @@ export const sections = [
   <style>
     #bande { position: relative; overflow: hidden; isolation: isolate; padding: clamp(110px, 12vw, 170px) 24px !important; text-align: center; }
     #bande > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: grayscale(1); z-index: -2; } #bande::before { content: ""; position: absolute; inset: 0; z-index: -1; background: rgb(20 18 16 / .55); }
-    #bande h2 { margin: 0; font-family: "Cormorant Garamond", serif; font-weight: 400; font-size: clamp(34px, 4vw, 56px); color: #fff !important; -webkit-text-fill-color: #fff; }
+    #bande h2 { margin: 0 auto; text-align: center; width: 100%; font-family: "Cormorant Garamond", serif; font-weight: 400; font-size: clamp(34px, 4vw, 56px); color: #fff !important; -webkit-text-fill-color: #fff; }
     #bande h2 span { display: block; margin-top: -6px; font-family: "Pinyon Script", cursive; font-size: 1.15em; }
   </style>
   <img src="IMG_4" alt="Des invités qui rient pendant une réception">

@@ -37,7 +37,7 @@ export const sections = [
 </header>` },
   { id: "hero", html: `<section id="hero" class="hero hero-immersif co-hero">
   <style>
-    #hero { position: relative; overflow: hidden; isolation: isolate; min-height: 0 !important; height: clamp(520px, 58vw, 760px); padding: 0 24px !important; display: grid; place-items: center; text-align: center; }
+    #hero { position: relative; overflow: hidden; isolation: isolate; min-height: 0 !important; height: clamp(520px, 58vw, 760px) !important; padding: 0 24px !important; display: grid; place-items: center; text-align: center; }
     #hero > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; }
     #hero h1 { margin: 0; font-family: "Alegreya", serif; font-weight: 400; font-size: clamp(36px, 4vw, 58px); color: #fff !important; -webkit-text-fill-color: #fff; text-shadow: 0 2px 18px rgb(60 30 0 / .35); }
     #hero .co-orn { display: block; margin-top: 10px; color: #fff; font-size: 14px; letter-spacing: .4em; }
