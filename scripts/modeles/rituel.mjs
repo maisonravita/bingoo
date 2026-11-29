@@ -36,7 +36,7 @@ export const sections = [
     <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
   </div>
 </header>` },
-  { id: "hero", html: `<section id="hero" class="hero hero-immersif ri-hero">
+  { id: "hero", html: `<section id="hero" class="hero s-clair ri-hero">
   <style>
     #hero { position: relative; overflow: hidden; isolation: isolate; min-height: 0 !important; height: clamp(480px, 52vw, 680px) !important; padding: 0 clamp(24px, 4vw, 60px) !important; display: flex; align-items: center; }
     #hero > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
