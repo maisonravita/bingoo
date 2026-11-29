@@ -452,8 +452,8 @@ if (CONSTRUIRE === "rubans") {
   page.on("pageerror", (e) => console.log("   erreur :", e.message.slice(0, 200)));
   await page.goto(`${SITE}/?c=${Date.now()}#/explorer/motion`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await page.waitForTimeout(5000);
   await page.screenshot({ path: `${DOSSIER}/rubans-0-carte.png` });
-  const b = page.getByRole("button", { name: /Tes mots en rubans/ });
-  if (await b.count()) { await b.first().click(); await page.waitForTimeout(2600); await page.screenshot({ path: `${DOSSIER}/rubans-1-fenetre.png` }); await page.waitForTimeout(1300); await page.screenshot({ path: `${DOSSIER}/rubans-2-fenetre.png` }); console.log("✓ rubans"); }
+  const b = page.getByRole("button", { name: /pub de ton jeu concours/ });
+  if (await b.count()) { await b.first().click(); await page.waitForTimeout(9000); await page.screenshot({ path: `${DOSSIER}/rubans-1-fenetre.png` }); await page.waitForTimeout(2500); await page.screenshot({ path: `${DOSSIER}/rubans-2-fenetre.png` }); console.log("✓ rubans"); }
   else console.log("✗ carte Rubans absente");
   await ctx.close();
 }

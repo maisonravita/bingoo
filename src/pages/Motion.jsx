@@ -7,7 +7,7 @@ import { fn, supabase } from "../lib/supabase";
 import AppCadre from "../components/AppCadre";
 import { lazy, Suspense } from "react";
 const Vitrine3D = lazy(() => import("../components/Vitrine3D"));
-const Rubans = lazy(() => import("../components/Rubans"));
+const Promo = lazy(() => import("../components/Promo"));
 import { useWs } from "../lib/ws";
 import { cx } from "../lib/utils";
 import { DUREE, FORMATS, dessiner, exporterVideo, graineDe, preparerPolice } from "../lib/videoPub";
@@ -42,7 +42,7 @@ export default function Motion() {
   const [busy, setBusy] = useState(false);
   const [format, setFormat] = useState("vertical");
   const [lecture, setLecture] = useState(true);
-  const [musique, setMusique] = useState("energique"), [vitrine3d, setVitrine3d] = useState(false), [rubans, setRubans] = useState(false);
+  const [musique, setMusique] = useState("energique"), [vitrine3d, setVitrine3d] = useState(false), [promo, setPromo] = useState(false);
   const [export_, setExport] = useState(null);
   const [ecoute, setEcoute] = useState(null);
   const canvas = useRef(null), t0 = useRef(performance.now()), bas = useRef(null), lance = useRef(false), fichier = useRef(null);
@@ -255,11 +255,11 @@ export default function Motion() {
             <video src="/videos/paysage/vitrine3d-comptoir.mp4" poster="/videos/paysage/vitrine3d-comptoir.jpg" muted loop autoPlay playsInline className="block aspect-video w-full object-cover" />
             <span className="block p-3"><span className="text-[11.5px] font-bold uppercase tracking-wide text-[#1765E8]">Nouveau · Vitrine 3D</span><b className="mt-0.5 block text-[14.5px]">Filmer {monApp.spec?.nom ?? "mon site"} en 3D</b><span className="mt-0.5 block text-[12.5px] text-ink-soft">Ton vrai site survolé en 3D, avec les objets de ton métier. Prêt en une minute.</span></span>
           </button>}
-          {!sel && !fil.length && ws?.plan && ws.plan !== "essai" && <button onClick={() => setRubans(true)} className="block w-full overflow-hidden rounded-2xl border border-line bg-white text-left hover:border-ink/30">
-            <video src="/videos/paysage/rubans-demo.mp4" poster="/videos/paysage/rubans-demo.jpg" muted loop autoPlay playsInline className="block aspect-video w-full object-cover" />
-            <span className="block p-3"><span className="text-[11.5px] font-bold uppercase tracking-wide text-[#1765E8]">Nouveau · Rubans</span><b className="mt-0.5 block text-[14.5px]">Tes mots en rubans de couleur</b><span className="mt-0.5 block text-[12.5px] text-ink-soft">Une boucle animée pour tes réseaux, prête tout de suite, sans crédit.</span></span>
+          {!sel && !fil.length && monApp?.spec?.site?.page && ws?.plan && ws.plan !== "essai" && <button onClick={() => setPromo(true)} className="flex w-full items-center gap-3 overflow-hidden rounded-2xl border border-line bg-white p-2 text-left hover:border-ink/30">
+            <video src="/videos/promo-comptoir.mp4" poster="/videos/promo-comptoir.jpg" muted loop autoPlay playsInline className="h-[150px] w-[84px] shrink-0 rounded-xl object-cover" />
+            <span className="block"><span className="text-[11.5px] font-bold uppercase tracking-wide text-[#1765E8]">Nouveau · Promo</span><b className="mt-0.5 block text-[14.5px]">La pub de ton jeu concours</b><span className="mt-0.5 block text-[12.5px] text-ink-soft">25 s en vertical pour TikTok et Reels, avec tes photos. Prête en une minute.</span></span>
           </button>}
-          {rubans && <Suspense fallback={null}><Rubans ws={ws} app={monApp} fermer={() => setRubans(false)} /></Suspense>}
+          {promo && monApp && <Suspense fallback={null}><Promo ws={ws} app={monApp} fermer={() => setPromo(false)} /></Suspense>}
           {vitrine3d && monApp && <Suspense fallback={null}><Vitrine3D ws={ws} app={monApp} fermer={() => setVitrine3d(false)} /></Suspense>}
           {!sel && !fil.length && <div className="rounded-2xl bg-[#F7F5F1] p-4">
             <p className="font-semibold">Décris ta vidéo en une phrase.</p>
