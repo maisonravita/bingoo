@@ -149,7 +149,7 @@ function ModeleReel({ ap, choisir, nom, logo }) {
       <div className="overflow-hidden rounded-2xl border border-black/10 bg-white shadow-[0_30px_70px_-35px_rgba(20,20,40,.5)]">
         <div className="flex items-center gap-1.5 border-b border-black/[.06] bg-[#F6F5F2] px-3 py-2"><span className="h-2.5 w-2.5 rounded-full bg-[#FF5F57]" /><span className="h-2.5 w-2.5 rounded-full bg-[#FEBC2E]" /><span className="h-2.5 w-2.5 rounded-full bg-[#28C840]" /><span className="ml-2 truncate text-[11.5px] text-ink-faint">Modèle « {m?.nom} » · ton site reprend cette mise en page, avec tes textes et tes photos</span></div>
         <div ref={boite} className="relative w-full overflow-hidden" style={{ height: H }}>
-          {m && spec ? <div className="absolute left-0 top-0" style={{ width: 1280, height: H / k, transform: `scale(${k})`, transformOrigin: "0 0" }}><Suspense fallback={<div className="h-full animate-pulse bg-[#F6F5F2]" />}><AppCadre slug={"apercu-" + m.slug} spec={spec} version={JSON.stringify(spec).length} essai className="h-full w-full" /></Suspense></div>
+          {m && spec ? <div className="absolute left-0 top-0" style={{ width: 1280, height: H / k, transform: `scale(${k})`, transformOrigin: "0 0" }}><Suspense fallback={<div className="h-full animate-pulse bg-[#F6F5F2]" />}><AppCadre slug={"apercu-" + m.slug} spec={spec} version={JSON.stringify(spec).length} apercu className="h-full w-full" /></Suspense></div>
             : m && base === false ? <iframe key={m.slug} title={`Modèle ${m.nom}`} src={`/#/app/${m.slug}`} className="absolute left-0 top-0 border-0" style={{ width: 1280, height: H / k, transform: `scale(${k})`, transformOrigin: "0 0" }} />
             : <div className="h-full animate-pulse bg-[#F6F5F2]" />}
         </div>
@@ -169,7 +169,7 @@ function ModeleReel({ ap, choisir, nom, logo }) {
 function AutresModelesSaas({ ap, choisir }) {
   const ds = ap.designs ?? [];
   if (ds.length < 2) return null;
-  const nomStyle = (d) => String(d.style ?? d.categorie ?? "Modèle").split(/[,(]/)[0].trim().slice(0, 28);
+  const nomStyle = (d, i) => `Modèle ${i + 1}`;
   return (
     <div className="mt-3">
       <p className="text-[12.5px] font-semibold text-ink-soft">Choisis un autre modèle</p>
@@ -179,7 +179,7 @@ function AutresModelesSaas({ ap, choisir }) {
             <div className="flex h-12 items-end gap-1 p-2" style={{ background: c.background ?? "#F6F5F2" }}>
               <span className="h-full w-1/3 rounded-md" style={{ background: c.primary }} /><span className="h-2/3 w-1/4 rounded-md opacity-80" style={{ background: c.secondary ?? c.accent ?? c.primary }} /><span className="h-1/3 w-1/5 rounded-md" style={{ background: c.text ?? c.foreground ?? "#111" }} />
             </div>
-            <p className="truncate px-2 pt-1.5 text-[12.5px] font-bold leading-tight" style={{ fontFamily: d.polices?.titres }}>{nomStyle(d)}</p>
+            <p className="truncate px-2 pt-1.5 text-[12.5px] font-bold leading-tight" style={{ fontFamily: d.polices?.titres }}>{nomStyle(d, i)}</p>
             <p className="truncate px-2 pb-1.5 text-[11px] text-ink-faint leading-tight">{d.mode === "dark" ? "Sombre" : "Clair"} · {d.polices?.titres}</p>
           </button>); })}
       </div>
@@ -330,7 +330,7 @@ export default function Idee() {
       </div>
 
       {etat === "charge" && <div className="mt-10 flex items-center gap-3 rounded-2xl border border-line bg-white p-6"><span className="h-5 w-5 animate-spin rounded-full border-2 border-line border-t-accent" /><span className="text-[15px] text-ink-soft">{idee.type === "outil" ? "Bingoo! étudie ton idée et prépare ce qu'on verra dans la page…" : idee.type === "site" ? "Bingoo! étudie ton idée et prépare l'aperçu de ton site…" : "Bingoo! étudie ton idée et cherche ce qui marche déjà sur ce créneau…"}</span></div>}
-      {etat === "erreur" && <div className="mt-10 rounded-2xl border border-bad/30 bg-bad/5 p-6"><p className="font-semibold">{err}</p><button onClick={() => charger(reponses)} className="mt-3 rounded-xl bg-ink px-4 py-2 font-bold text-white">Réessayer</button></div>}
+      {etat === "erreur" && <div className="mt-10 rounded-2xl border border-bad/30 bg-bad/5 p-6"><p className="font-semibold">{err}</p>{/aperçu gratuit|offres payantes|Essentiel ou Pro/.test(String(err)) ? <button onClick={() => nav("/abonnement")} className="mt-3 rounded-xl bg-ink px-4 py-2 font-bold text-white">Voir Essentiel et Pro</button> : <button onClick={() => charger(reponses)} className="mt-3 rounded-xl bg-ink px-4 py-2 font-bold text-white">Réessayer</button>}</div>}
       {etat === "refus" && <div className="mt-10 rounded-2xl border border-bad/30 bg-bad/5 p-6"><p className="text-[17px] font-bold">Bingoo! ne peut pas construire cette idée.</p><p className="mt-1 text-ink-soft">{r.refus}</p><button onClick={() => { ecrire("bingoo-idee", null); nav("/accueil"); }} className="mt-4 rounded-xl bg-ink px-4 py-2 font-bold text-white">Écrire une autre idée</button></div>}
 
       {etat === "questions" && (
