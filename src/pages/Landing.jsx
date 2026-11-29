@@ -169,6 +169,12 @@ function ChantierFlou({ texte, genre, children }) {
 // Premiers écrans réels de projets construits par Bingoo! (captures du robot, en visiteur) ; 5e valeur : "site" pour un site vitrine
 export const VITRINE = [
   // Modèles tirés des maquettes de Jean (29/11) : commerces et métiers de proximité
+  ["levain", "Levain", "Site de boulangerie", "Le site de ma boulangerie artisanale, avec nos pains et les précommandes", "site"],
+  ["tablee", "Tablée", "Site de restaurant", "Le site de mon restaurant, avec la carte et la réservation de table", "site"],
+  ["grain", "Grain", "Site de café", "Le site de mon café et brunch, avec la carte de saison et nos horaires", "site"],
+  ["rasoir", "Rasoir", "Site de barbier", "Le site de mon salon de barbier, avec les tarifs et la prise de rendez-vous", "site"],
+  ["ancrage", "Ancrage", "Site de studio de pilates", "Le site de mon studio de pilates et yoga, avec les cours et le planning", "site"],
+  ["batisse", "Bâtisse", "Site d'entreprise du bâtiment", "Le site de mon entreprise du bâtiment, avec nos métiers et la demande de devis", "site"],
   ["rituel", "Rituel", "Site d'institut de soins", "Le site de mon institut de soins et de massages, avec la prise de rendez-vous", "site"],
   ["petale", "Pétale", "Site de fleuriste", "Le site de ma boutique de fleuriste, avec mes bouquets et la livraison", "site"],
   ["instant", "Instant", "Site de photographe", "Le site de mon activité de photographe de mariage, avec mes prestations", "site"],
@@ -211,14 +217,10 @@ export const VITRINE = [
   ["orbe", "Orbe", "Site d'outil IA", "Le site de mon outil de retouche photo et vidéo par IA pour les créateurs", "site"],
   ["onde", "Onde", "Site de galerie en ligne", "Le site de ma galerie en ligne d'œuvres numériques, avec les enchères", "site"],
   // Premiers écrans signatures (26/11) : mot géant, hublot, galerie courbe, lueur
-  ["maison-rive", "Maison Rive", "Site d'agence immobilière", "Le site de mon agence immobilière de prestige à Biarritz, avec l'estimation offerte", "site"],
   ["nocta", "Nocta", "Page d'appli mobile", "La page de présentation de mon appli qui suit le sommeil, le cœur, les pas et l'humeur", "site"],
   // Sites du nouveau design (novembre 2026), mis en avant. Un seul premier écran « aplat de couleur et grand titre » : plusieurs côte à côte se ressemblent trop.
-  ["atelier-nord", "Atelier Nord", "Site d'architecte d'intérieur", "Le site de mon agence d'architecture d'intérieur à Annecy, avec ma méthode et mes réalisations", "site"],
   ["hotel-des-quais", "Hôtel des Quais", "Site d'hôtel", "Le site de mon hôtel 4 étoiles à Bordeaux, avec les chambres et la réservation", "site"],
   ["atelier-meche", "Atelier Mèche", "Site de salon de coiffure", "Le site de mon salon de coiffure à Nantes, avec les tarifs et la prise de rendez-vous", "site"],
-  ["comptoir-de-lina", "Le Comptoir de Lina", "Site de restaurant", "Le site de mon bistrot de quartier à Lyon, avec la carte et la réservation", "site"],
-  ["studio-souffle", "Studio Souffle", "Site de studio de yoga", "Le site de mon studio de yoga et pilates à Strasbourg, avec les tarifs et la réservation d'un cours", "site"],
   ["quatre-alignes", "Quatre Alignés", "Jeu contre l'ordinateur", "Un jeu de puissance 4 contre l'ordinateur", "outil"],
   ["rendezo", "Rendezo", "Réservation en ligne", "Un outil de réservation en ligne pour les indépendants, avec rappel la veille"],
   ["tablio", "Tablio", "Restaurant : tables et commandes", "Un outil pour gérer les réservations de tables et les commandes de mon restaurant"],
@@ -300,7 +302,7 @@ function VideoTuile({ f, nom, quoi, look, cachee, partir, H }) {
 }
 
 function DefileModeles({ nav }) {
-  const MEILLEURS = ["cadran", "rituel", "boussole", "abri", "petale", "halo", "nuage", "coteau", "socle", "instant", "aurore", "ailleurs", "matiere", "signal", "ecrin", "floraison"];
+  const MEILLEURS = ["cadran", "levain", "rituel", "halo", "tablee", "petale", "nuage", "batisse", "coteau", "socle", "rasoir", "instant", "aurore", "ancrage", "ailleurs", "grain"];
   const sites = MEILLEURS.map((k) => VITRINE.find((v) => v[0] === k)).filter(Boolean);
   const videos = VIDEOS_RANGS[0];
   // Deux réalisations, puis une vidéo qui tourne, et ainsi de suite

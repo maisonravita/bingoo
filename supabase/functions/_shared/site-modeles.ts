@@ -6,9 +6,22 @@ import { admin } from "./core.ts";
 export type ModeleSite = { id: string; nom: string; slug: string; pour: string; mots: RegExp; genre?: "vitrine" | "portfolio" | "lancement" };
 
 export const MODELES_SITE: ModeleSite[] = [
+  // 29 nov. 2026 (2) : commerces de bouche, barbier, sport, bâtiment
+  { id: "levain", nom: "Levain", slug: "levain-modele", pour: "Boulangerie, pâtisserie",
+    mots: /boulang|p[âa]tiss|viennoiser|pain\b|pains\b|levain|croissant|chocolat(ier|erie)|g[âa]teau|cake design|biscuit|confiser/ },
+  { id: "grain", nom: "Grain", slug: "grain-modele", pour: "Café, brunch, salon de thé",
+    mots: /caf[ée]\b|coffee|brunch|salon de th[ée]|torr[ée]fact|barista|petit-d[ée]jeuner|bar [àa] (jus|smoothie)|cantine|sandwich|snack|food truck/ },
+  { id: "tablee", nom: "Tablée", slug: "tablee-modele", pour: "Restaurant, bistrot, traiteur",
+    mots: /restaurant|resto\b|bistrot|bistro\b|brasserie|trattoria|pizz|traiteur|cuisine|gastronom|chef\b|burger|cr[êe]pe|sushi|table d.h[ôo]tes|bar\b|cave [àa] manger/ },
+  { id: "rasoir", nom: "Rasoir", slug: "rasoir-modele", pour: "Barbier, coiffeur homme",
+    mots: /barb|coiffeur pour homme|coiffure homme|d[ée]grad[ée]|rasage|moustache|tatou/ },
+  { id: "ancrage", nom: "Ancrage", slug: "ancrage-modele", pour: "Pilates, yoga, coach sportif",
+    mots: /pilates|yoga|coach|sport|fitness|danse|salle de (sport|gym)|musculation|m[ée]ditation|stretching|renforcement|entra[îi]n|natation|boxe|arts martiaux|cours collectifs/ },
+  { id: "batisse", nom: "Bâtisse", slug: "batisse-modele", pour: "Bâtiment, artisan, rénovation",
+    mots: /b[âa]timent|btp|construction|r[ée]nov|ma[çc]on|plomb|[ée]lectric|chauffag|charpent|couvreur|toiture|menuis|carrel|peintre|plaquiste|artisan(?!al)|travaux|isolation|serrur|terrass|paysag|jardin/ },
   // 29 nov. 2026 : modèles tirés des maquettes de Jean pour les commerces et métiers de proximité (prioritaires à égalité)
   { id: "rituel", nom: "Rituel", slug: "rituel-modele", pour: "Institut de soins, spa, massage",
-    mots: /spa\b|massage|institut|soins? du (visage|corps)|esth[ée]ti|bien-[êe]tre|acupunct|r[ée]flexolog|hammam|sauna|naturopath|sophro|[ée]nerg[ée]ti|relaxation|kin[ée]|ost[ée]o/ },
+    mots: /spa\b|massage|institut|beaut|soins? du (visage|corps)|esth[ée]ti|bien-[êe]tre|acupunct|r[ée]flexolog|hammam|sauna|naturopath|sophro|[ée]nerg[ée]ti|relaxation|kin[ée]|ost[ée]o/ },
   { id: "petale", nom: "Pétale", slug: "petale-modele", pour: "Fleuriste, atelier floral",
     mots: /fleur|fleuriste|bouquet|floral|florale|plantes?\b|jardinerie|p[ée]pini[èe]re|composition florale/ },
   { id: "instant", nom: "Instant", slug: "instant-modele", pour: "Photographe, vidéaste, mariage", genre: "portfolio",
@@ -17,18 +30,10 @@ export const MODELES_SITE: ModeleSite[] = [
     mots: /vign|domaine|vin\b|vins\b|cave|caviste|ch[âa]teau|cuv[ée]e|d[ée]gustation|[œo]nolog|brasser|distill|ferme|producteur|terroir|mara[îi]ch|apicult|miel|olive|fromag|[ée]levage/ },
   { id: "ailleurs", nom: "Ailleurs", slug: "ailleurs-modele", pour: "Agence de voyages, tourisme",
     mots: /voyage|tourisme|s[ée]jour|circuit|excursion|vacances|destination|trek|safari|croisi[èe]re|guide|randonn|aventure|lune de miel|tour-?op[ée]rat/ },
-  { id: "atelier-meche", nom: "Atelier Mèche", slug: "atelier-meche-6i09", pour: "Salon, beauté, bien-être",
-    mots: /coiff|barb|salon|beaut|esth[ée]ti|onglerie|ongles|spa\b|massage|institut|maquill|tatou|cils|soins? du visage|perruqu/ },
+  { id: "atelier-meche", nom: "Atelier Mèche", slug: "atelier-meche-6i09", pour: "Salon de coiffure, ongles, maquillage",
+    mots: /coiff|salon de coiffure|onglerie|ongles|manucure|maquill|cils|sourcils|extensions?|perruqu|brushing|coloration|m[èe]ches/ },
   { id: "hotel-des-quais", nom: "Hôtel des Quais", slug: "hotel-des-quais-6u5r", pour: "Hôtel, gîte, hébergement",
     mots: /h[ôo]tel|g[îi]te|chambres? d.h[ôo]tes|h[ée]bergement|camping|r[ée]sidence|auberge|location (saisonni|de vacances)|conciergerie|s[ée]jour/ },
-  { id: "maison-rive", nom: "Maison Rive", slug: "maison-rive-4y5y", pour: "Immobilier, conseil, cabinet",
-    mots: /immobili|agence|notaire|avocat|courtier|expert[- ]comptable|comptab|cabinet|conseil|patrimoine|assurance|gestion locative|syndic|banque|finance/ },
-  { id: "atelier-nord", nom: "Atelier Nord", slug: "atelier-nord-0y1j", pour: "Artisan, architecte, travaux",
-    mots: /architect|d[ée]corat|int[ée]rieur|menuis|[ée]b[ée]nist|plomb|[ée]lectric|r[ée]nov|ma[çc]on|peintre|paysag|jardin|charpent|couvreur|carrel|chauffag|artisan(?!al)|btp|travaux|cuisiniste|serrur|garage|m[ée]cani|carross/ },
-  { id: "studio-souffle", nom: "Studio Souffle", slug: "studio-souffle-2s58", pour: "Sport, yoga, coaching",
-    mots: /yoga|pilates|sport|coach|danse|fitness|salle de (sport|gym)|musculation|m[ée]ditation|sophro|bien-[êe]tre|kin[ée]|ost[ée]o|naturopath|psycho|th[ée]rapeut|di[ée]t[ée]ti|boxe|arts martiaux|natation|[ée]cole de/ },
-  { id: "comptoir-de-lina", nom: "Le Comptoir de Lina", slug: "le-comptoir-de-lina-0k2d", pour: "Restaurant, café, métier de bouche",
-    mots: /restaurant|bistrot|brasserie|caf[ée]\b|bar\b|boulang|p[âa]tiss|traiteur|pizz|burger|cr[êe]pe|food|cuisine|chocolat|glac|[ée]picerie|boucher|charcut|poissonn|sushi|cantine/ },
   { id: "vallee-verte", nom: "Vallée Verte", slug: "vallee-verte-modele", pour: "Immobilier nature, campagne",
     mots: /campagne|montagne|nature|vall[ée]e|chalet|maison(s)? (de|à|en) (campagne|montagne)|[ée]colo|for[êe]t|lac\b|rural|village|vercors|alpes|pyr[ée]n|jura|vosges/ },
   { id: "onde", nom: "Onde", slug: "onde-modele", pour: "Galerie, boutique d'œuvres, enchères", genre: "portfolio",
@@ -112,7 +117,7 @@ export function modelesSitePour(texte: string, genre = "vitrine", n = 3): Modele
   const tries = MODELES_SITE.map((m, i) => ({ m, s: score(m), i })).sort((a, b) => b.s - a.s || a.i - b.i).map((x) => x.m);
   // Rien de reconnu : un portfolio va au studio, un lancement à Nocta, une vitrine à l'artisan (le plus polyvalent)
   if (!tries.length || score(tries[0]) <= 4) {
-    const defaut = genre === "portfolio" ? "instant" : genre === "lancement" ? "nocta" : "atelier-nord";
+    const defaut = genre === "portfolio" ? "instant" : genre === "lancement" ? "nocta" : "batisse";
     const d = MODELES_SITE.find((m) => m.id === defaut)!;
     return [d, ...tries.filter((m) => m.id !== defaut)].slice(0, n);
   }
