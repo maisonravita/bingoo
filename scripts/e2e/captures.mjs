@@ -82,14 +82,20 @@ if (CONSTRUIRE === "accueil-visuels") {
     await p.screenshot({ path: `${DOSSIER}/modele-vis-${nom}.jpg`, type: "jpeg", quality: 88 }); await ctx.close(); console.log("   ✓ " + nom);
   };
   const ORDI = { width: 1440, height: 900 }, TEL = { width: 390, height: 844 };
+  // 0. IDEE=url : seulement le champ de l'accueil avec l'adresse d'un site qui plaît
+  if (process.env.IDEE === "url") { const ctx = await browser.newContext({ viewport: ORDI, deviceScaleFactor: 2, locale: "fr-FR" }); const p = await ctx.newPage();
+    await p.goto(`${SITE}/?c=${Date.now()}#/accueil`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await p.waitForTimeout(2500);
+    await p.locator("#idee").fill("https://cal.com"); await p.waitForTimeout(1500);
+    const b = await p.locator("#idee").evaluate((e) => { const f = e.closest("form") || e.parentElement.parentElement; const r = f.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
+    await p.screenshot({ path: `${DOSSIER}/modele-vis-url.jpg`, type: "jpeg", quality: 90, clip: { x: b.x - 28, y: b.y - 28, width: b.w + 56, height: b.h + 90 } }); await ctx.close(); console.log("✓ accueil-visuels url"); }
   // 1. L'idée tapée dans le champ de l'accueil (visiteur), seulement la carte du champ
-  { const ctx = await browser.newContext({ viewport: ORDI, deviceScaleFactor: 2, locale: "fr-FR" }); const p = await ctx.newPage();
+  else { const ctx = await browser.newContext({ viewport: ORDI, deviceScaleFactor: 2, locale: "fr-FR" }); const p = await ctx.newPage();
     await p.goto(`${SITE}/?c=${Date.now()}#/accueil`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await p.waitForTimeout(2500);
     await p.locator("#idee").fill("Le site de mon agence d'architecture d'intérieur à Annecy, avec ma méthode et mes réalisations"); await p.getByRole("button", { name: /Site web/ }).first().click().catch(() => null); await p.waitForTimeout(800);
     const b = await p.locator("#idee").evaluate((e) => { const f = e.closest("form") || e.parentElement.parentElement; const r = f.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
     await p.screenshot({ path: `${DOSSIER}/modele-vis-idee.jpg`, type: "jpeg", quality: 90, clip: { x: b.x - 28, y: b.y - 28, width: b.w + 56, height: b.h + 56 } }); await ctx.close(); console.log("   ✓ idee"); }
   // 2. L'atelier : le projet fini, puis une demande en cours d'écriture
-  await vis("atelier", ORDI, false, "/explorer/atelier");
+  if (process.env.IDEE !== "url") { await vis("atelier", ORDI, false, "/explorer/atelier");
   await vis("atelier-tel", TEL, true, "/explorer/atelier");
   await vis("atelier-demande", ORDI, false, "/explorer/atelier", null, async (p) => { await p.locator("textarea").first().fill("Ajoute une page avec mes tarifs et un bouton pour réserver").catch(() => null); await p.waitForTimeout(600); });
   // 3. Premiers clients, idées qui rapportent
@@ -98,7 +104,7 @@ if (CONSTRUIRE === "accueil-visuels") {
   // 4. Un site qui te plaît : Bingoo! lit l'adresse (lecture réelle, un peu de crédit IA)
   await vis("site-lu", ORDI, false, "/explorer/idee", { "bingoo-idee": JSON.stringify({ texte: "https://cal.com", type: "url", at: Date.now() }) }, async (p) => { await p.waitForTimeout(45000); });
   await vis("site-lu-tel", TEL, true, "/explorer/idee", { "bingoo-idee": JSON.stringify({ texte: "https://cal.com", type: "url", at: Date.now() }) }, async (p) => { await p.waitForTimeout(45000); });
-  console.log("✓ accueil-visuels");
+  console.log("✓ accueil-visuels"); }
 }
 // CONSTRUIRE=audit-tour : tout le parcours, visiteur puis membre, ordinateur et téléphone : une capture par page,
 // erreurs JS, requêtes en échec, débordements, images cassées, éléments en orange (ancienne allure), anciens noms

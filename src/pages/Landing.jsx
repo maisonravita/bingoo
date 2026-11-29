@@ -84,8 +84,8 @@ function FilmAuto() {
   useLectureAuto(ref);
   // Le film de 32 s (sans son) : l'idée, la construction en direct, un site qui te plaît, les SaaS qui marchent
   return (
-    <div className="fx-halo overflow-hidden rounded-2xl bg-white">
-      <video ref={ref} src="/film-lancement.mp4?v=9" poster="/film-lancement.jpg?v=7" muted loop playsInline preload="metadata" controls aria-label="Film de présentation de Bingoo! : tu écris ton idée, Bingoo! la construit sous tes yeux (vraie construction accélérée), puis ses SaaS, sites et vidéos" className="w-full block aspect-video bg-white" />
+    <div className="overflow-hidden rounded-[22px] bg-[#0B1B33] shadow-[0_40px_90px_-50px_rgba(11,27,51,.6)]">
+      <video ref={ref} src="/film-lancement.mp4?v=9" poster="/film-lancement.jpg?v=7" muted loop playsInline preload="metadata" aria-label="Film de présentation de Bingoo! : tu écris ton idée, Bingoo! la construit sous tes yeux (vraie construction accélérée), puis ses SaaS, sites et vidéos" className="w-full block aspect-video bg-white" />
     </div>
   );
 }
@@ -271,6 +271,27 @@ const remplirIdee = (texte, genre, site = null) => window.dispatchEvent(new Cust
 
 
 /** Les meilleurs modèles construits par Bingoo!, en défilé horizontal lent ; un clic remplit le champ, « Afficher plus » ouvre la bibliothèque */
+/** Une vidéo dans le défilé : même format paysage que les sites, la vidéo verticale au centre, sur son propre fond flouté. Elle ne joue que visible. */
+function VideoTuile({ f, nom, quoi, look, cachee, partir, H }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const v = ref.current; if (!v || !("IntersectionObserver" in window)) return;
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) v.play().catch(() => {}); else v.pause(); }, { threshold: 0.3 });
+    io.observe(v); return () => io.disconnect();
+  }, []);
+  return (
+    <button aria-hidden={cachee || undefined} tabIndex={cachee ? -1 : 0} onClick={() => partir(nom, look)} className="group shrink-0 overflow-hidden rounded-[18px] border border-line bg-white text-left shadow-[0_18px_40px_-28px_rgba(21,23,42,.45)] transition hover:-translate-y-1">
+      <div className={`${H} relative aspect-[8/5] overflow-hidden bg-[#0B1B33]`}>
+        <img src={`/videos/${f}.jpg?v=5`} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-125 object-cover opacity-60 blur-2xl" />
+        <video ref={ref} src={`/videos/${f}.mp4`} poster={`/videos/${f}.jpg?v=5`} muted loop playsInline preload="none" aria-label={cachee ? undefined : `Vidéo ${nom} faite avec Bingoo!`} className="relative mx-auto h-full w-auto shadow-[0_0_40px_rgba(0,0,0,.35)]" />
+        <span className="ciel-mono absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-[#D9F96B] px-2.5 py-1 text-[10px] uppercase tracking-[.12em] text-[#0B1B33]">▶ Vidéo</span>
+        <span className="ciel-mono absolute bottom-3 right-3 rounded-full bg-white px-3 py-1.5 text-[10px] uppercase tracking-[.12em] text-[#0B1B33] opacity-0 transition group-hover:opacity-100">Partir de ce style →</span>
+      </div>
+      <div className="flex w-0 min-w-full flex-col gap-0.5 px-3.5 py-2.5"><b className="truncate text-[14px] text-ink">{nom}</b><span className="truncate text-[12.5px] text-ink-soft">{quoi}</span></div>
+    </button>
+  );
+}
+
 function DefileModeles({ nav }) {
   const MEILLEURS = ["cadran", "boussole", "abri", "halo", "nuage", "socle", "aurore", "pilier", "matiere", "signal", "ecrin", "floraison", "altiere", "forge", "lueur", "prisme"];
   const sites = MEILLEURS.map((k) => VITRINE.find((v) => v[0] === k)).filter(Boolean);
@@ -284,17 +305,17 @@ function DefileModeles({ nav }) {
     try { if (look) localStorage.setItem("bingoo-style-video", JSON.stringify({ look, nom, at: Date.now() })); else localStorage.removeItem("bingoo-style-video"); } catch { /* stockage indisponible */ }
     window.dispatchEvent(new CustomEvent("bingoo-remplir", { detail: { texte: "", genre: "video", modele: look ? { nom, look } : null } }));
   };
-  const H = "h-[320px] sm:h-[400px]";
+  const H = "h-[210px] sm:h-[260px]";
   return (
     <div className="relative mx-auto mt-12 max-w-[1240px]">
       <button onClick={() => nav("/realisations")} className="ciel-mono absolute right-5 -top-9 z-[2] inline-flex items-center gap-2 rounded-full border border-line bg-white px-3.5 py-1.5 text-[11px] uppercase tracking-[.12em] text-ink hover:border-ink/40 transition">Afficher plus <Arrow className="h-3 w-3" /></button>
       <div className="modeles-defile overflow-hidden py-3 [mask-image:linear-gradient(90deg,transparent,#000_5%,#000_95%,transparent)]">
         <div className="modeles-piste flex w-max items-start gap-5">
           {[0, 1].map((c) => liste.map(([genre, x]) => genre === "video"
-            ? <VideoCarte key={c + "v" + x[0]} f={x[0]} nom={x[1]} quoi={x[2]} style={x[3]} cachee={c === 1} partir={partir} h={H} />
+            ? <VideoTuile key={c + "v" + x[0]} f={x[0]} nom={x[1]} quoi={x[2]} look={x[3]} cachee={c === 1} partir={partir} H={H} />
             : (([slug, nom, label, texte, g]) => (
               <button key={c + slug} aria-hidden={c === 1 ? true : undefined} tabIndex={c === 1 ? -1 : 0} onClick={() => remplirIdee(texte, g, { id: slug, nom })} className="group shrink-0 overflow-hidden rounded-[18px] border border-line bg-white text-left shadow-[0_18px_40px_-28px_rgba(21,23,42,.45)] transition hover:-translate-y-1">
-                <div className={`${H} aspect-[3/4] overflow-hidden bg-white`}><img src={`/vitrine/${slug}.jpg`} alt={c === 1 ? "" : `${nom}, ${label.toLowerCase()} construit avec Bingoo!`} loading="lazy" className="h-full w-full object-cover object-top transition duration-700 group-hover:scale-[1.04]" /></div>
+                <div className={`${H} aspect-[8/5] overflow-hidden bg-white`}><img src={`/vitrine/${slug}.jpg`} alt={c === 1 ? "" : `${nom}, ${label.toLowerCase()} construit avec Bingoo!`} loading="lazy" className="h-full w-full object-cover object-top transition duration-700 group-hover:scale-[1.04]" /></div>
                 <div className="flex w-0 min-w-full flex-col gap-0.5 px-3.5 py-2.5"><b className="truncate text-[14px] text-ink">{nom}</b><span className="truncate text-[12.5px] text-ink-soft">{label}</span></div>
               </button>))(x)))}
         </div>
@@ -499,9 +520,9 @@ export default function Landing() {
             <Tete n="01" rub="Comment ça marche" titre="Trois temps. Aucune ligne de code." />
             <ol className="mt-14 space-y-20 sm:space-y-28">
               {[
-                ["Imagine.", "Décris ton projet en une phrase, comme tu l'expliquerais à quelqu'un : « le site de mon agence d'architecture d'intérieur à Annecy ». Bingoo! comprend s'il s'agit d'un site, d'un logiciel, d'un outil, d'un jeu ou d'une vidéo, et te montre son nom, ses écrans et un vrai rendu. Si une partie ne peut pas marcher telle quelle, il te le dit avant de construire.", ["/accueil/idee-tapee-v2.jpg", null, "Le champ de création de Bingoo!, avec l'idée d'Atelier Nord tapée.", null]],
-                ["Crée.", "Bingoo! construit sous tes yeux, écran par écran : il écrit, teste comme un vrai client et corrige ce qui ne marche pas. Une à deux minutes pour un outil ou un jeu, quelques minutes pour un site ou un logiciel simple. Ensuite, tu changes ce que tu veux en discutant, ou d'un double-clic sur un texte.", ["/accueil/construit-en-cours-v2.jpg", "/accueil/construit-en-cours-v2-tel.jpg", "Une vraie construction en cours : le site « Atelier Nord », architecte d'intérieur à Annecy, s'écrit sous les yeux de son créateur.", "Une vraie construction en cours, sur un compte réel : le site d'Atelier Nord à 40 %."]],
-                ["Lance.", "Ton projet est en ligne, à ton nom, avec son adresse à partager. Un site arrive avec ses pages, ses photos et sa prise de rendez-vous ; un logiciel avec sa page de présentation, les comptes de tes clients et l'abonnement sur ton Stripe ; un outil ou un jeu s'ouvre directement. Puis Bingoo! t'aide à trouver tes premiers clients.", ["/accueil/construit-fini-v2.jpg", "/accueil/construit-fini-v2-tel.jpg", "Le même site, fini et publié : Atelier Nord est en ligne, avec son adresse à partager.", "Le même site, fini et publié, avec son adresse à partager."]],
+                ["Imagine.", "Décris ton projet en une phrase, comme tu l'expliquerais à quelqu'un : « le site de mon agence d'architecture d'intérieur à Annecy ». Bingoo! comprend s'il s'agit d'un site, d'un logiciel, d'un outil, d'un jeu ou d'une vidéo, et te montre son nom, ses écrans et un vrai rendu. Si une partie ne peut pas marcher telle quelle, il te le dit avant de construire.", ["/accueil/idee-v3.jpg", null, "Le champ de création de Bingoo!, avec l'idée d'Atelier Nord tapée.", null]],
+                ["Crée.", "Bingoo! construit sous tes yeux, écran par écran : il écrit, teste comme un vrai client et corrige ce qui ne marche pas. Une à deux minutes pour un outil ou un jeu, quelques minutes pour un site ou un logiciel simple. Ensuite, tu changes ce que tu veux en discutant, ou d'un double-clic sur un texte.", ["/accueil/atelier-demande-v3.jpg", "/accueil/atelier-tel-v3.jpg", "L'atelier de Bingoo! : le projet Pointa à droite, la demande de changement écrite en une phrase à gauche.", "L'atelier : tu demandes un changement en une phrase, Bingoo! le fait et le teste."]],
+                ["Lance.", "Ton projet est en ligne, à ton nom, avec son adresse à partager. Un site arrive avec ses pages, ses photos et sa prise de rendez-vous ; un logiciel avec sa page de présentation, les comptes de tes clients et l'abonnement sur ton Stripe ; un outil ou un jeu s'ouvre directement. Puis Bingoo! t'aide à trouver tes premiers clients.", ["/accueil/atelier-v3.jpg", "/accueil/atelier-tel-v3.jpg", "Pointa, un logiciel de prise de rendez-vous construit par Bingoo!, en ligne avec son adresse à partager.", "Pointa, construit par Bingoo! : en ligne, publié, avec son adresse à partager."]],
               ].map(([h, d, [src, tel, alt, leg]], k) => (
                 <li key={h} className="grid items-start gap-8 lg:grid-cols-[minmax(0,.75fr)_minmax(0,1.25fr)] lg:gap-16">
                   <div className="lg:sticky lg:top-28">
@@ -533,7 +554,7 @@ export default function Landing() {
           {/* 5. Explorer : les opportunités avant de commencer */}
           <section id="explorer" className={SECTION}>
             <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,.85fr)] lg:gap-16">
-              <div className="order-2 lg:order-1"><button onClick={() => nav("/decouvrir")} className="block w-full text-left"><Capture src="/accueil/decouvrir.jpg" alt="La page des SaaS qui marchent, avec leur revenu vérifié." legende="L'explorateur : de vrais SaaS, leurs revenus vérifiés, leurs prix." /></button></div>
+              <div className="order-2 lg:order-1"><button onClick={() => nav("/decouvrir")} className="block w-full text-left"><Capture src="/accueil/idees-v3.jpg" alt="La page des SaaS qui marchent, avec leur revenu vérifié." legende="L'explorateur : de vrais SaaS, leurs revenus vérifiés, leurs prix." /></button></div>
               <div className="order-1 lg:order-2">
                 <Tete n="03" rub="Explorer" titre="Pas d'idée ? Pars de ce qui marche déjà.">{nb ? (Math.floor(nb / 1000) * 1000).toLocaleString("fr-FR") : "Des milliers de"} SaaS et applis suivis, avec leurs revenus vérifiés, leurs prix, leurs concurrents et ce qu'il faut pour faire ta version. Choisis une opportunité : Bingoo! construit la tienne, à ton nom, sans reprendre leur marque.</Tete>
                 <button onClick={() => nav("/decouvrir")} className="ciel-mono mt-8 inline-flex items-center gap-3 rounded-full bg-[#0B1B33] py-1.5 pl-5 pr-1.5 text-[11.5px] uppercase tracking-[.14em] text-white hover:bg-black transition">Explorer les opportunités <span className="grid h-8 w-8 place-items-center rounded-full bg-[#D9F96B] text-[#0B1B33]"><Arrow className="h-3.5 w-3.5" /></span></button>
@@ -552,14 +573,21 @@ export default function Landing() {
                   {["Les établissements à contacter, trouvés dans le registre public", "Le message prêt, adressé au dirigeant", "Une étape par jour, chaque matin dans ta boîte mail", "Ta vidéo de présentation et tes posts, faits par Bingoo!"].map((x) => <li key={x} className="flex items-center gap-3 rounded-[14px] bg-white/75 backdrop-blur-sm px-4 py-3.5 text-[15px] text-ink"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#D9F96B] text-[#0B1B33]"><Check className="h-3.5 w-3.5" /></span>{x}</li>)}
                 </ul>
               </div>
-              <Capture src="/accueil/premiers-clients.jpg" tel="/accueil/premiers-clients-tel.jpg" alt="Le plan « Premiers clients » d'un vrai site construit par Bingoo! : chaque étape avec son texte prêt à copier." legende="Le plan « Premiers clients » d'un vrai site construit par Bingoo!." />
+              <Capture src="/accueil/clients-v3.jpg" tel="/accueil/clients-tel-v3.jpg" alt="Le plan « Premiers clients » d'un vrai site construit par Bingoo! : chaque étape avec son texte prêt à copier." legende="Le plan « Premiers clients » d'un vrai site construit par Bingoo!." />
             </div>
           </section>
 
           {/* 7. Intégrations : logos officiels, défilé continu */}
           <section id="branchements" className={SECTION}>
             <Tete n="05" rub="Intégrations" titre="Ton projet se branche sur tes outils.">Tu colles un identifiant ou une adresse dans les réglages, Bingoo! fait le reste. Rien à coder.</Tete>
-            <p className="mt-8 max-w-[760px] text-[16px] leading-relaxed text-ink-soft"><b className="font-semibold text-ink">Rien n'est enfermé.</b> Ton projet vit sur ton nom de domaine, l'argent de tes clients arrive sur ton compte Stripe, et son code est à toi : téléchargeable à tout moment, ou envoyé sur ton dépôt GitHub.</p>
+                        <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {[["Paiements", ["Stripe"]], ["Mesure d'audience", ["Google Analytics", "Meta Pixel", "Google Tag Manager"]], ["Rendez-vous et e-mails", ["Calendly", "Mailchimp"]], ["Automatisations", ["Zapier", "Make", "n8n"]], ["Code et IA", ["GitHub", "Claude", "ChatGPT"]]].map(([t, l]) => (
+                <div key={t} className="rounded-[18px] bg-white/80 p-5 backdrop-blur-sm last:lg:col-span-1">
+                  <p className="ciel-mono text-[10.5px] uppercase tracking-[.14em] text-ink-soft">{t}</p>
+                  <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">{l.filter((n) => INTEGRATION_LOGOS[n]).map((n) => <span key={n} className="inline-flex items-center gap-2 text-[14px] font-medium text-ink"><img src={INTEGRATION_LOGOS[n]} alt="" className="h-6 w-auto max-w-[70px] object-contain" />{n}</span>)}</div>
+                </div>))}
+            </div>
+<p className="mt-6 max-w-[760px] text-[16px] leading-relaxed text-ink-soft"><b className="font-semibold text-ink">Rien n'est enfermé.</b> Ton projet vit sur ton nom de domaine, l'argent de tes clients arrive sur ton compte Stripe, et son code est à toi : téléchargeable à tout moment, ou envoyé sur ton dépôt GitHub.</p>
           </section>
         </div>
 
