@@ -1147,6 +1147,37 @@ if (CONSTRUIRE === "motion-style") {
   if (d) { const f = `${DOSSIER}/style-export.${(d.suggestedFilename().split(".").pop() || "mp4")}`; await d.saveAs(f).catch(() => null); console.log("✓ Export :", d.suggestedFilename(), fs.existsSync(f) ? fs.statSync(f).size + " octets" : "?"); } else console.log("✗ export sans fichier");
   await ctx.close();
 }
+if (CONSTRUIRE === "videos-paysage") {
+  // Les vidéos de la vitrine en paysage (16:9), exportées comme un membre les télécharge. Quand le scénario existe encore,
+  // on reprend le même ; sinon Bingoo! en écrit un nouveau avec la même idée et la même allure.
+  const appel = async (route, corps) => { const r = await fetch(`${SB}/functions/v1/r/${route}`, { method: "POST", headers: { apikey: ANON, Authorization: `Bearer ${session.access_token}`, "content-type": "application/json" }, body: JSON.stringify(corps) }); const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch { /* texte */ } return { ok: r.ok, j, t: t.slice(0, 200) }; };
+  const wsP = await creerEspace("Robot paysage " + new Date().toISOString().slice(0, 16)); await q(`update workspaces set plan = 'lancer_pro', plan_status = 'active', onboarded = true where id = ${lit(wsP)}`);
+  const LISTE = [
+    ["atelio", { id: "386e70d1-3ed4-4710-aa6d-d99ce8ae2557" }],
+    ["trame-film", { id: "ea95d80f-ebff-423b-95e1-c9767a34b7f4" }],
+    ["atelier-meche", { texte: "Une pub pour Atelier Mèche, salon de coiffure mixte à Nantes : coupes, couleurs, balayages, sur rendez-vous, style nuit", look: "nuit" }],
+    ["kalia", { texte: "Une pub pour Kalia, l'assistant IA qui prend les réservations et répond aux clients des restaurants, style nuit", look: "nuit" }],
+    ["bingoo-prisme", { texte: "Une pub pour Bingoo!, le créateur d'applis, de sites et de vidéos : tu donnes ton idée, Bingoo! la construit, style prisme", look: "prisme" }],
+    ["bingoo-declic", { texte: "Une pub pour Bingoo! : du chaos de tes idées à un logiciel en ligne, construit pour toi, style déclic", look: "declic" }],
+    ["bingoo-ere", { texte: "Une nouvelle ère du logiciel : avec Bingoo!, tu donnes ton idée et ton logiciel est en ligne, film produit style clair", look: "clair" }],
+  ].filter(([f]) => !process.env.IDEE || process.env.IDEE.split(",").includes(f));
+  for (const [fichier, src] of LISTE) {
+    if (src.id) await q(`insert into saas_videos (workspace_id, format, script, texte, at) select ${lit(wsP)}, 'paysage', script, texte, now() from saas_videos where id = ${lit(src.id)}`);
+    else { const r = await appel("video-creer", { workspace_id: wsP, texte: src.texte, format: "paysage", look: src.look }); console.log(r.ok ? `   scénario écrit : ${fichier} (${r.j?.script?.look})` : `   ✗ ${fichier} : ${r.t}`); if (!r.ok) continue; }
+    const { ctx, page } = await ouvrir(wsP, { "bingoo-guide": "fini" });
+    await page.goto(`${SITE}/?c=${Date.now()}#/explorer/motion`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null);
+    await page.locator("canvas").first().waitFor({ timeout: 120000 }).catch(() => null); await page.waitForTimeout(2500);
+    await page.getByRole("button", { name: "16:9", exact: true }).click().catch(() => null); await page.waitForTimeout(2500);
+    await page.screenshot({ path: `${DOSSIER}/paysage-${fichier}.png` });
+    const dl = page.waitForEvent("download", { timeout: 240000 }).catch(() => null);
+    await page.getByRole("button", { name: "Télécharger" }).click().catch(() => null);
+    const d = await dl;
+    if (d) { const ext = d.suggestedFilename().split(".").pop() || "mp4"; await d.saveAs(`${DOSSIER}/paysage-${fichier}.${ext}`).catch(() => null); console.log(`✓ ${fichier} exportée (${ext})`); } else console.log(`✗ ${fichier} : pas d'export`);
+    await ctx.close();
+  }
+  await q(`delete from saas_videos where workspace_id = ${lit(wsP)}`);
+  console.log("✓ videos-paysage");
+}
 if (CONSTRUIRE === "modeles-video") {
   // La galerie des modèles vidéo de l'accueil, vue par un visiteur
   const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR" }); const p = await c.newPage();
