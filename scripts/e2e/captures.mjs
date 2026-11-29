@@ -408,6 +408,20 @@ if (CONSTRUIRE === "accueil-frappe") {
 // CONSTRUIRE=page-longue : la page entière d'un site (IDEE = son slug) en une image, et la place de chaque bloc
 // (sections, cartes, titres, boutons, images) pour la vidéo « Vitrine 3D »
 // CONSTRUIRE=objets-3d : les objets flottants de la vidéo Vitrine 3D (IDEE = le métier, scripts/objets3d/<métier>.mjs), détourés
+// CONSTRUIRE=video-accueil : la tuile d'une vidéo modèle (IDEE = son fichier) dans le défilé de l'accueil
+if (CONSTRUIRE === "video-accueil") {
+  const nomV = String(process.env.IDEE || "").replace(/[^a-z0-9-]/g, "");
+  const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR" }); const p = await c.newPage();
+  await p.goto(`${SITE}/?c=${Date.now()}`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await p.waitForTimeout(2000);
+  const v = p.locator(`video:has(source[src*="${nomV}"]), video[src*="${nomV}"], img[src*="${nomV}"]`).first();
+  console.log("tuile trouvée :", await v.count());
+  await p.evaluate(() => document.querySelectorAll(".modeles-piste").forEach((x) => (x.style.animationPlayState = "paused")));
+  await v.scrollIntoViewIfNeeded().catch(() => null);
+  await p.evaluate((n) => { const e = document.querySelector(`video source[src*="${n}"]`)?.closest("video") ?? document.querySelector(`video[src*="${n}"]`); const piste = e?.closest(".modeles-piste"); if (e && piste) { const b = e.getBoundingClientRect(); piste.style.transform = `translateX(${-(b.left - piste.getBoundingClientRect().left) + 200}px)`; } }, nomV);
+  await p.waitForTimeout(4500);
+  await p.screenshot({ path: `${DOSSIER}/video-accueil.png` });
+  console.log("✓ video-accueil", await v.evaluate((x) => x.tagName + " " + (x.readyState ?? "")).catch(() => "?")); await c.close();
+}
 if (CONSTRUIRE === "objets-3d") {
   const O = await import(`../objets3d/${String(process.env.IDEE || "").replace(/[^a-z0-9-]/g, "")}.mjs`);
   const E2 = "robot-gratuit@maisonravita.fr", M2 = crypto.randomBytes(18).toString("base64url");
