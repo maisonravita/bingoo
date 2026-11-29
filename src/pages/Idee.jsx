@@ -574,7 +574,7 @@ function IdeeVide() {
   const go = (e) => { e.preventDefault(); if (t.trim().length < 8) return; ecrire("bingoo-idee", { texte: t.trim().slice(0, 300), type, at: Date.now() }); window.location.reload(); };
   return (
     <form onSubmit={go} className="mx-auto max-w-2xl px-4 py-14">
-      <p className="text-[12px] uppercase tracking-[.16em] text-ink-soft" style={{ fontFamily: "'Geist Mono', ui-monospace, monospace" }}>• Nouvelle idée</p>
+      <p className="text-[12px] uppercase tracking-[.16em] text-ink-soft" style={{ fontFamily: "'Plus Jakarta Sans', Geist, system-ui, sans-serif" }}>• Nouvelle idée</p>
       <h1 className="mt-3 text-[32px] sm:text-[40px] font-medium leading-tight tracking-[-.045em]">Donne ton idée.<br /><span className="text-accent">Bingoo! la construit.</span></h1>
       <div className="mt-7 rounded-[20px] bg-white p-2 shadow-[0_24px_60px_-34px_rgba(11,27,51,.4)] ring-1 ring-line">
         <textarea value={t} onChange={(e) => setT(e.target.value)} rows={3} autoFocus placeholder="Décris ton idée en une phrase : pour qui, pour faire quoi…" className="block w-full resize-none bg-transparent px-4 pt-3 text-[17px] leading-relaxed !outline-none" />
@@ -602,7 +602,7 @@ function FenetreAbonnement({ type, busy, payer, fermer }) {
     <div role="dialog" aria-modal="true" aria-label="Choisir une formule" className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-[#0B1B33]/45 p-4 backdrop-blur-[3px]" onClick={(e) => e.target === e.currentTarget && fermer()}>
       <div className="w-full max-w-[720px] rounded-[24px] bg-white p-6 sm:p-8 shadow-[0_40px_100px_-30px_rgba(11,27,51,.6)]">
         <div className="flex items-start justify-between gap-4">
-          <div><p className="text-[12px] uppercase tracking-[.16em] text-ink-soft" style={{ fontFamily: "'Geist Mono', ui-monospace, monospace" }}>• Dernière étape</p>
+          <div><p className="text-[12px] uppercase tracking-[.16em] text-ink-soft" style={{ fontFamily: "'Plus Jakarta Sans', Geist, system-ui, sans-serif" }}>• Dernière étape</p>
             <h2 className="mt-2 text-[26px] sm:text-[30px] font-medium leading-tight tracking-[-.04em]">Bingoo! construit {quoi} dès que tu choisis ta formule.</h2>
             <p className="mt-2 text-[14.5px] text-ink-soft">Ton aperçu est gardé. Sans engagement, tu arrêtes quand tu veux.</p></div>
           <button onClick={fermer} aria-label="Fermer" className="grid h-9 w-9 shrink-0 place-items-center rounded-full hover:bg-paper text-[20px]">×</button>
@@ -613,7 +613,7 @@ function FenetreAbonnement({ type, busy, payer, fermer }) {
         <div className="mt-5 grid gap-3 sm:grid-cols-2">
           {F.map(([k, nom, m, an, l], i) => (
             <div key={k} className={cx("flex flex-col rounded-[18px] p-5", i === 1 ? "bg-[#0B1B33] text-white" : "bg-[#F3F7FC]")}>
-              <p className={cx("inline-block self-start rounded-full px-3 py-1 text-[11px] uppercase tracking-[.14em]", i === 1 ? "bg-[#D9F96B] text-[#0B1B33]" : "bg-white text-[#0B1B33]")} style={{ fontFamily: "'Geist Mono', ui-monospace, monospace" }}>{nom}</p>
+              <p className={cx("inline-block self-start rounded-full px-3 py-1 text-[11px] uppercase tracking-[.14em]", i === 1 ? "bg-[#D9F96B] text-[#0B1B33]" : "bg-white text-[#0B1B33]")} style={{ fontFamily: "'Plus Jakarta Sans', Geist, system-ui, sans-serif" }}>{nom}</p>
               <p className="mt-4 text-[36px] font-medium leading-none tracking-[-.05em]">{periode === "an" ? an : m}<span className={cx("ml-1 text-[14px] tracking-normal", i === 1 ? "text-white/60" : "text-ink-soft")}>HT / {periode === "an" ? "an" : "mois"}</span></p>
               <ul className="mt-4 flex-1 space-y-2 text-[14px]">{l.map((x) => <li key={x} className="flex gap-2"><span className={i === 1 ? "text-[#D9F96B]" : "text-[#1765E8]"}>✓</span>{x}</li>)}</ul>
               <button disabled={busy} onClick={() => payer(k, periode)} className={cx("mt-5 rounded-full py-3 text-[15px] font-semibold transition disabled:opacity-60", i === 1 ? "bg-[#D9F96B] text-[#0B1B33] hover:bg-[#E6FB92]" : "bg-[#0B1B33] text-white hover:bg-[#1765E8]")}>{busy ? "Un instant…" : `Choisir ${nom}`}</button>

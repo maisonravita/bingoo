@@ -29,7 +29,7 @@ export default function Realisations() {
   const debloquer = () => nav("/abonnement?formule=explorer_pro&periode=mois");
   return (
     <div className="min-h-screen text-ink" style={{ ...JK, background: `linear-gradient(rgba(246,250,255,.42), rgba(246,250,255,.42)), url(${NUAGES}) center / cover no-repeat fixed, #EEF5FC` }}>
-      <style>{`@import url("https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&display=swap");.ciel-mono{font-family:"Geist Mono",ui-monospace,monospace}`}</style>
+      <style>{`/* Police mono retirée (29 nov. 2026, Jean la trouvait laide) : les étiquettes et boutons reprennent la police du site */.ciel-mono{font-family:"Plus Jakarta Sans",Geist,system-ui,sans-serif;font-weight:600;text-transform:none!important;letter-spacing:0!important;font-size:max(13.5px,1em)!important}`}</style>
       <header className="absolute inset-x-0 top-0 z-30 px-3 sm:px-6 pt-3">
         <div className="mx-auto flex h-[58px] max-w-[1240px] items-center justify-between gap-3 pl-5 pr-2 text-white">
           <button onClick={() => nav("/accueil")} aria-label="Bingoo!, accueil" className="shrink-0"><img src={mascotte} alt="Bingoo!" className="h-8 w-auto select-none" draggable={false} /></button>

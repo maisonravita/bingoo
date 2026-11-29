@@ -64,7 +64,7 @@ export default function Auth({ invited = false }) {
     <div className="min-h-full flex flex-col" style={{ background: "linear-gradient(180deg, rgba(10,40,90,.08), rgba(246,250,255,.25) 60%), url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/1c733c20-b282-410b-b2f3-73868a74d9ce.jpg) center 40% / cover fixed, #1E7FD6" }}>
       <header className="px-5 sm:px-8 py-5 flex items-center justify-between">
         <a href="#/accueil" aria-label="Accueil Bingoo!"><Logo inverse height={32} /></a>
-        <a href="#/accueil" className="rounded-full px-4 py-2 text-[12px] font-medium uppercase tracking-[.12em] text-white/90 hover:bg-white/15 hover:text-white" style={{ fontFamily: "'Geist Mono', ui-monospace, monospace" }}>← Retour au site</a>
+        <a href="#/accueil" className="rounded-full px-4 py-2 text-[12px] font-medium uppercase tracking-[.12em] text-white/90 hover:bg-white/15 hover:text-white" style={{ fontFamily: "'Plus Jakarta Sans', Geist, system-ui, sans-serif" }}>← Retour au site</a>
       </header>
 
       <main className="flex-1 grid place-items-center px-4 py-8">
