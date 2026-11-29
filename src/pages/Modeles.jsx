@@ -7,7 +7,7 @@ import { demanderCompte, estInvite } from "../lib/invite";
 import { VITRINE } from "./Landing";
 
 // Réalisations de Bingoo! (les mêmes que le défilé de l'accueil, vraies captures) : on repart de leur idée, à adapter
-const GENRES = { site: "Site web", outil: "Outil ou jeu", saas: "Logiciel" };
+const GENRES = { site: "Site web", outil: "App web", saas: "Logiciel" };
 
 // Galerie « Partir d'un modèle » : les modèles faits main de Bingoo! (écrans écrits et testés à l'avance),
 // adaptés au métier du membre. Chaque modèle s'appuie sur un SaaS de référence de la base, qui sert de point de départ

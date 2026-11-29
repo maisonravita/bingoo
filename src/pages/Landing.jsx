@@ -56,10 +56,10 @@ function useReveal() {
 /* ---------- La preuve : l'application filmée sur un vrai compte, en 4 onglets ---------- */
 const FAQ = [
   ["Je ne sais pas coder, ça marche quand même ?", "Oui. Tu décris ton idée en une phrase (ou tu colles l'adresse d'un site qui te plaît), et Bingoo! construit tout. Pour un logiciel : les écrans, les comptes de tes clients, les paiements avec ton Stripe, la page de présentation. Pour un site : tes textes, tes pages, tes photos, ton formulaire ou la prise de rendez-vous. Tu n'écris pas une ligne de code."],
-  ["Qu'est-ce que Bingoo! peut construire ?", "Quatre choses. Un logiciel en ligne (SaaS) avec ses comptes clients et ses abonnements. Un site web pour ton activité, avec ses pages, son blog et son formulaire. Un outil ou un jeu qu'on ouvre et qu'on utilise tout de suite, sans compte (convertisseur, simulateur, jeu de plateau). Une vidéo en motion design pour le présenter. Tout marche aussi sur téléphone, dans le navigateur. Les apps à publier sur l'App Store et Google Play seront disponibles dans la V2. Si une partie de ton idée ne peut pas marcher telle quelle, Bingoo! te le dit avant de construire et propose une autre façon de faire."],
+  ["Qu'est-ce que Bingoo! peut construire ?", "Cinq choses. Un site web pour ton activité, avec ses pages et son formulaire. Une vidéo en motion design pour le présenter. Un logiciel en ligne (SaaS) avec ses comptes clients et ses abonnements. Une app web qu'on ouvre et qu'on utilise tout de suite, sans compte (simulateur, calculateur de devis, convertisseur). Un blog, avec ses articles. Tout marche aussi sur téléphone, dans le navigateur. Bingoo! ne crée pas de jeux ni d'applis à publier sur l'App Store ou Google Play. Si une partie de ton idée ne peut pas marcher telle quelle, Bingoo! te le dit avant de construire et propose une autre façon de faire."],
   ["Je vois quoi avant de payer ?", "Après ton inscription gratuite : l'aperçu de ton idée (son nom, ses écrans, un vrai rendu de l'écran principal) et ce qui sera fait autrement. Un aperçu gratuit par compte, sans carte bancaire. Tu paies seulement quand tu cliques sur « Construire »."],
   ["Combien ça coûte ?", "L'aperçu de ton idée est gratuit (un par compte). Pour construire, deux formules sans engagement : Essentiel à 9,99 € par mois (1 site ou SaaS en ligne, 30 modifications et 5 vidéos par mois) et Pro à 24,99 € par mois (jusqu'à 3 sites ou SaaS, ton nom de domaine, sans badge Bingoo!, 100 modifications et 20 vidéos). Tes clients te paient directement sur ton Stripe : Bingoo! ne prend rien sur tes ventes."],
-  ["Ça prend combien de temps ?", "Une à deux minutes pour un outil ou un jeu, quelques minutes pour un site ou un SaaS simple, plus longtemps pour un SaaS de nombreux écrans : tu regardes Bingoo! écrire chaque écran, le tester comme un vrai client et corriger ce qui ne marche pas. Ensuite tu modifies ce que tu veux dans l'atelier, en une phrase ou d'un double-clic sur un texte."],
+  ["Ça prend combien de temps ?", "Une à deux minutes pour une app web, quelques minutes pour un site ou un SaaS simple, plus longtemps pour un SaaS de nombreux écrans : tu regardes Bingoo! écrire chaque écran, le tester comme un vrai client et corriger ce qui ne marche pas. Ensuite tu modifies ce que tu veux dans l'atelier, en une phrase ou d'un double-clic sur un texte."],
   ["« Un site qui te plaît » : c'est légal ?", "Bingoo! reprend l'ambiance d'un site (ses couleurs, ses polices, l'organisation de ses pages), qui ne se protègent pas. Il ne reprend jamais ses textes, ses images, son nom ni son logo : ta version porte ton nom, ton logo et tes propres textes."],
   ["Mon projet est à moi ?", "Oui. Il est à ton nom (et sur ton propre nom de domaine avec l'abonnement Pro), et l'argent de tes clients arrive sur ton compte Stripe. Tu peux télécharger son code à tout moment, ou l'envoyer sur ton dépôt GitHub."],
   ["Bingoo! garantit que ça va marcher ?", "Non, et personne ne peut le garantir. Bingoo! construit un produit qui fonctionne et t'aide ensuite à trouver tes premiers clients ; le reste dépend du marché et de ce que tu fais chaque jour."],
@@ -93,17 +93,24 @@ function FilmAuto() {
 // Le point d'entrée (façon Foundable) : un seul encadré pour l'idée OU l'adresse d'un site qui plaît.
 // Une adresse → Bingoo! lit ce site point par point (sans IA) et fait ta version, même style, ton nom, ton logo.
 // Une idée → Bingoo! la construit écran par écran sous tes yeux. Dans les deux cas : le compte d'abord.
-export const TYPES_IDEE = [["saas", "SaaS", "M4 6h16v12H4z M4 10h16"], ["site", "Site web", "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M3 12h18 M12 3c3 3.5 3 14.5 0 18 M12 3c-3 3.5-3 14.5 0 18"], ["outil", "Outil ou jeu", "M6 9h12a4 4 0 0 1 4 4v1a3 3 0 0 1-5.6 1.5L15.5 14h-7l-.9 1.5A3 3 0 0 1 2 14v-1a4 4 0 0 1 4-4z M8 11.5v2 M7 12.5h2 M16.5 12.5h.01"], ["video", "Vidéo", "M4 5h16v14H4z M10 9l5 3-5 3z"]];
-export const EXEMPLES_IDEE = { video: ["Une vidéo pour présenter mon salon de barbier", "Le teaser de l'ouverture de ma boulangerie", "Une pub animée pour mon coaching en ligne"], saas: ["Une app de réservation pour les coiffeurs", "Un CRM simple pour les agents immobiliers", "notion.so"], site: ["Le site de mon salon de coiffure à Lyon", "Un site pour mon activité de plombier", "Le site de ma pizzeria avec les réservations"], outil: ["Un convertisseur de devises", "Un jeu de puissance 4 contre l'ordinateur", "Un simulateur de prêt immobilier"], app: ["Une app pour suivre mes séances de sport", "Une app de recettes de la semaine", "Une app pour gérer mon budget"] };
+// Ce que Bingoo! construit (29 nov. 2026, choix de Jean) : ni jeu, ni appli à publier sur les stores. « App web » = un outil en ligne ;
+// « Blog » = un site web avec ses articles (enregistré comme un site, le blog demandé dans la consigne).
+export const TYPES_IDEE = [["site", "Site web", "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M3 12h18 M12 3c3 3.5 3 14.5 0 18 M12 3c-3 3.5-3 14.5 0 18"], ["video", "Vidéo motion design", "M4 5h16v14H4z M10 9l5 3-5 3z"], ["saas", "SaaS", "M4 6h16v12H4z M4 10h16"], ["outil", "App web", "M3 5h18v14H3z M3 9h18 M7 7h.01 M10 7h.01"], ["blog", "Blog", "M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4"]];
+export const EXEMPLES_IDEE = { video: ["Une vidéo pour présenter mon salon de barbier", "Le teaser de l'ouverture de ma boulangerie", "Une pub animée pour mon coaching en ligne"], saas: ["Une app de réservation pour les coiffeurs", "Un CRM simple pour les agents immobiliers", "notion.so"], site: ["Le site de mon salon de coiffure à Lyon", "Un site pour mon activité de plombier", "Le site de ma pizzeria avec les réservations"], outil: ["Un simulateur de prêt immobilier", "Un calculateur de devis pour mes clients", "Un convertisseur de devises"], blog: ["Un blog de recettes de saison", "Le blog de mon cabinet de kiné, avec des conseils", "Un blog sur le voyage en famille"], app: ["Une app pour suivre mes séances de sport", "Une app de recettes de la semaine", "Une app pour gérer mon budget"] };
 export const typeDe = (t) => {
   const x = String(t ?? "").toLowerCase();
   if (/\b(vid[ée]os?|motion|clip|teaser|reels?|tiktok|pub anim[ée]e|animation)\b/.test(x)) return "video";
   if (/\b(app|appli|application)s?\b[^.]{0,30}\b(mobile|téléphone|telephone|iphone|android|smartphone)\b|\bapp(li)? (mobile|iphone|android)\b|\bapplication mobile\b/.test(x)) return "app";
   // Petit outil ou jeu : un objet qu'on ouvre et qu'on utilise seul, sans compte (jamais dès qu'il est question de clients, d'équipe ou d'abonnés)
   if (/\b(jeu|jeux|quiz|morpion|puissance ?4|tetris|snake|serpent|memory|2048|pendu|sudoku|d[ée]mineur|casse[- ]briques|convertisseur|calculatrice|calculateur|simulateur|minuteur|chronom[èe]tre|pomodoro|g[ée]n[ée]rateur|tirage au sort|compteur)\b/.test(x) && !/\b(clients?|[ée]quipe|abonn[ée]s?|abonnement|saas|plateforme|crm|gestion|membres|site)\b/.test(x)) return "outil";
-  if (/\b(site|sites|page|vitrine|landing|boutique en ligne|e-?shop|portfolio|blog)\b/.test(x) && !/\b(logiciel|saas|plateforme|outil|crm|tableau de bord)\b/.test(x)) return "site";
+  if (/\bblog\b/.test(x) && !/\b(logiciel|saas|plateforme)\b/.test(x)) return "blog";
+  if (/\b(site|sites|page|vitrine|landing|boutique en ligne|e-?shop|portfolio)\b/.test(x) && !/\b(logiciel|saas|plateforme|outil|crm|tableau de bord)\b/.test(x)) return "site";
   return "saas";
 };
+/** Ce qui est gardé pour l'aperçu : un blog se construit comme un site web, avec son blog demandé dans la consigne. */
+export const ideeAGarder = (texte, type, plus = {}) => type === "blog"
+  ? { texte, type: "site", blog: true, reponses: [{ q: "Format du site", r: "Un blog : la page d'accueil présente l'auteur et ses sujets, met en avant les derniers articles et invite à s'abonner ; les articles s'écrivent ensuite dans l'onglet Blog" }], ...plus, at: Date.now() }
+  : { texte, type, ...plus, at: Date.now() };
 const estAdresse = (t) => /^(https?:\/\/)?(www\.)?[a-z0-9][a-z0-9-]*(\.[a-z0-9-]+)*\.[a-z]{2,}(\/\S*)?$/i.test(String(t ?? "").trim());
 
 // Le compte, juste avant que Bingoo! commence : e-mail et mot de passe, ou connexion si on a déjà un compte
@@ -397,7 +404,7 @@ function IdeeHero({ nav, nb }) {
   const [texte, setTexte] = useState(""), [choix, setChoix] = useState(null), [busy, setBusy] = useState(false), [compte, setCompte] = useState(null);
   // Le genre se lit dans la phrase (« un site… », « une app mobile… ») tant que le membre n'a pas choisi lui-même
   // Apps mobiles en V2 : une idée d'« app » est construite comme un logiciel en ligne, qui marche aussi sur téléphone
-  const type = ((t) => (t === "app" ? "saas" : t))(choix ?? typeDe(texte));
+  const type = ((t) => (t === "app" ? "saas" : t))(choix ?? (texte.trim() ? typeDe(texte) : "site"));
   const setType = setChoix;
   const zone = useRef(null), [modele, setModele] = useState(null), [site, setSite] = useState(null); // modèle vidéo choisi dans le défilé (son style sera repris)
   const url = estAdresse(texte);
@@ -418,7 +425,7 @@ function IdeeHero({ nav, nb }) {
     const vers = url ? "/explorer/copie" : type === "video" ? "/explorer/motion" : "/explorer/idee";
     try {
       if (url) { localStorage.setItem("bingoo-copie", JSON.stringify({ url: t.slice(0, 200), at: Date.now() })); localStorage.removeItem("bingoo-idee"); }
-      else { localStorage.setItem("bingoo-idee", JSON.stringify({ texte: t.slice(0, 300), type, ...(site && type === "site" ? { modele_site: site.id } : {}), at: Date.now() })); localStorage.removeItem("bingoo-copie"); }
+      else { localStorage.setItem("bingoo-idee", JSON.stringify(ideeAGarder(t.slice(0, 300), type, site && type === "site" ? { modele_site: site.id } : {}))); localStorage.removeItem("bingoo-copie"); }
       localStorage.removeItem("bingoo-parcours2");
     } catch { /* stockage indisponible */ }
     // L'aperçu d'abord, sans compte (comme Lovable ou Bolt) : le visiteur voit son projet prendre forme tout de suite.

@@ -312,7 +312,7 @@ function Prix({ ws, type }) {
   const fondateur = t.fondateur?.left > 0 ? t.fondateur.price : null;
   const lancer = fondateur ?? mois("explorer_pro") ?? 9.99;
   let txt;
-  if (offert) txt = <><b>Offert</b> : ton premier outil ou jeu est construit et mis en ligne gratuitement, sans carte bancaire. Pour le modifier en discutant ensuite : formule Essentiel, {euros(mois("explorer_pro") ?? 9.99)} par mois.</>;
+  if (offert) txt = <><b>Offert</b> : ta première app web est construite et mis en ligne gratuitement, sans carte bancaire. Pour le modifier en discutant ensuite : formule Essentiel, {euros(mois("explorer_pro") ?? 9.99)} par mois.</>;
   else if (paye(ws, site ? "site" : type)) txt = deja ? <>Tu as déjà un {site ? "projet" : "SaaS"} en ligne : celui-ci coûte <b>60 crédits</b>, le premier reste en ligne.</> : <><b>Compris dans ta formule</b> : c'est {outil ? "le projet" : site ? "ton site" : "ton SaaS"} de l'abonnement, sans rien payer de plus.</>;
   else if (!site && ws?.plan === "site" && actif(ws)) txt = <>Ta formule Site construit des sites. Pour {type === "app" ? "une app" : "un SaaS"}, passe à la formule Essentiel : <b>{euros(lancer)} par mois</b>.</>;
   else txt = <>Formule Essentiel : <b>{euros(lancer)} par mois</b>, sans engagement, hébergement inclus. {outil ? "Ton outil" : site ? "Ton site" : type === "app" ? "Ton app" : "Ton SaaS"} est compris dans l'abonnement.</>;
@@ -436,7 +436,7 @@ export default function Idee() {
       <h1 className="mt-2 text-[28px] sm:text-[38px] font-black leading-[1.08] tracking-tight" style={HF}>{idee.titre ?? <>« {idee.texte} »</>}</h1>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <span className="text-[13.5px] text-ink-soft">Bingoo! construit :</span>
-        {[["saas", "Un logiciel (SaaS)"], ["site", "Un site web"], ["outil", "Un outil ou un jeu"]].map(([k, l]) => <button key={k} aria-pressed={(idee.type ?? "saas") === k} disabled={etat === "charge"} onClick={() => { if ((idee.type ?? "saas") === k) return; changerType(idee, k); }} className={cx("rounded-full border px-3 py-1.5 text-[13px] font-semibold transition", (idee.type ?? "saas") === k ? "border-ink bg-ink text-white" : "border-line bg-white hover:border-ink-faint")}>{l}</button>)}
+        {[["site", "Un site web"], ["saas", "Un SaaS"], ["outil", "Une app web"]].map(([k, l]) => <button key={k} aria-pressed={(idee.type ?? "saas") === k} disabled={etat === "charge"} onClick={() => { if ((idee.type ?? "saas") === k) return; changerType(idee, k); }} className={cx("rounded-full border px-3 py-1.5 text-[13px] font-semibold transition", (idee.type ?? "saas") === k ? "border-ink bg-ink text-white" : "border-line bg-white hover:border-ink-faint")}>{l}</button>)}
         <button onClick={() => { ecrire("bingoo-idee", null); nav("/accueil"); }} className="ml-1 text-[13.5px] font-semibold text-ink-soft underline-offset-4 hover:underline">Changer d'idée</button>
       </div>
 
@@ -579,7 +579,7 @@ function IdeeVide() {
       <div className="mt-7 rounded-[20px] bg-white p-2 shadow-[0_24px_60px_-34px_rgba(11,27,51,.4)] ring-1 ring-line">
         <textarea value={t} onChange={(e) => setT(e.target.value)} rows={3} autoFocus placeholder="Décris ton idée en une phrase : pour qui, pour faire quoi…" className="block w-full resize-none bg-transparent px-4 pt-3 text-[17px] leading-relaxed !outline-none" />
         <div className="flex flex-wrap items-center gap-1.5 px-2 pb-1 pt-2">
-          {[["site", "Site web"], ["saas", "SaaS"], ["outil", "Outil ou jeu"], ["video", "Vidéo"]].map(([k, l]) => (
+          {[["site", "Site web"], ["video", "Vidéo motion design"], ["saas", "SaaS"], ["outil", "App web"]].map(([k, l]) => (
             <button key={k} type="button" onClick={() => setType(k)} className={cx("rounded-full px-3.5 py-1.5 text-[13.5px] font-semibold transition", type === k ? "bg-[#0B1B33] text-white" : "text-ink-soft hover:bg-paper")}>{l}</button>
           ))}
           <button type="submit" disabled={t.trim().length < 8} className="ml-auto rounded-full bg-[#D9F96B] px-5 py-2 text-[14px] font-semibold text-[#0B1B33] hover:bg-[#E6FB92] disabled:opacity-50">Voir ce que Bingoo! va construire →</button>

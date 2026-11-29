@@ -13,7 +13,7 @@ import { nomCanal as nomBrut } from "../lib/plan30";
 const nomCanal = (c) => { const n = nomBrut(c) ?? ""; return n.charAt(0).toUpperCase() + n.slice(1); };
 import { angleDe } from "../lib/angle";
 import { ONGLETS_APP, PremiersClients, ReglagesApp } from "./Explorer";
-import { EXEMPLES_IDEE, TYPES_IDEE, typeDe } from "./Landing";
+import { EXEMPLES_IDEE, TYPES_IDEE, ideeAGarder, typeDe } from "./Landing";
 import { Chantier } from "./Revelation";
 import { charger } from "../lib/charger";
 
@@ -312,17 +312,17 @@ function Identite({ m, charger }) {
   );
 }
 
-// Espace sans projet : on part d'une idée, comme sur la page d'accueil (logiciel, site, outil ou jeu, vidéo).
+// Espace sans projet : on part d'une idée, comme sur la page d'accueil (site, vidéo, SaaS, app web, blog).
 // Partir d'un SaaS qui marche déjà et construire avec sa propre IA restent proposés, en second.
 function PasEncore() {
   const nav = useNavigate();
   const [texte, setTexte] = useState(""), [choix, setChoix] = useState(null);
-  const type = ((t) => (t === "app" ? "saas" : t))(choix ?? typeDe(texte));
+  const type = ((t) => (t === "app" ? "saas" : t))(choix ?? (texte.trim() ? typeDe(texte) : "site"));
   const lancer = (e) => {
     e?.preventDefault();
     const t = texte.trim();
     if (t.length < 4) return;
-    try { localStorage.setItem("bingoo-idee", JSON.stringify({ texte: t.slice(0, 300), type, at: Date.now() })); localStorage.removeItem("bingoo-copie"); localStorage.removeItem("bingoo-parcours2"); } catch { /* stockage indisponible */ }
+    try { localStorage.setItem("bingoo-idee", JSON.stringify(ideeAGarder(t.slice(0, 300), type))); localStorage.removeItem("bingoo-copie"); localStorage.removeItem("bingoo-parcours2"); } catch { /* stockage indisponible */ }
     nav(type === "video" ? "/explorer/motion" : "/explorer/idee");
   };
   return (
@@ -332,7 +332,7 @@ function PasEncore() {
         <p className="mt-1 text-center text-[14px] text-[#616161]">Décris ton idée en une phrase. Bingoo! te montre l'aperçu, puis le construit, le teste et le met en ligne.</p>
         <form onSubmit={lancer} className="mt-5 rounded-2xl border border-[#E3E3E3] bg-white p-3">
           <label htmlFor="idee-espace" className="sr-only">Ton idée</label>
-          <textarea id="idee-espace" value={texte} onChange={(e) => setTexte(e.target.value)} rows={3} maxLength={300} placeholder={type === "site" ? "Un site pour mon salon de coiffure à Lyon" : type === "outil" ? "Un convertisseur de devises" : type === "video" ? "Une vidéo pour présenter mon activité" : "Un logiciel de réservation pour les coiffeurs"}
+          <textarea id="idee-espace" value={texte} onChange={(e) => setTexte(e.target.value)} rows={3} maxLength={300} placeholder={type === "site" ? "Un site pour mon salon de coiffure à Lyon" : type === "outil" ? "Un simulateur de prêt immobilier" : type === "blog" ? "Un blog de recettes de saison" : type === "video" ? "Une vidéo pour présenter mon activité" : "Un logiciel de réservation pour les coiffeurs"}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) lancer(e); }} className="w-full resize-none bg-transparent px-1 text-[16px] outline-none placeholder:text-[#9B9B9B]" />
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {TYPES_IDEE.map(([k, l]) => <button key={k} type="button" aria-pressed={type === k} onClick={() => setChoix(k)} className={cx("rounded-full border px-3 py-1.5 text-[13.5px] font-semibold", type === k ? "border-[#1A1A1A] bg-[#1A1A1A] text-white" : "border-[#E3E3E3] bg-white text-[#303030] hover:bg-[#FAFAFA]")}>{l}</button>)}
