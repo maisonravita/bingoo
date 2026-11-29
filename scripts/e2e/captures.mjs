@@ -1159,8 +1159,17 @@ if (CONSTRUIRE === "corrections") {
     await pg.locator('input[type=file][accept*="image/png"]').first().setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") }).catch((e) => console.log("✗ logo", e.message.slice(0, 80)));
     await pg.waitForTimeout(6000);
     await pg.locator('input[type=color][aria-label="Ma couleur"]').evaluate((el) => { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set; set.call(el, "#7a2e8c"); el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); }).catch(() => null);
-    await pg.waitForTimeout(7000);
+    await pg.waitForTimeout(3000);
+    // La page du modèle réécrite pour le client (badge « Bingoo! écrit tes textes… » jusqu'à la fin)
+    await pg.getByText("Bingoo! écrit tes textes…").waitFor({ state: "detached", timeout: 90000 }).catch(() => console.log("✗ textes toujours en cours"));
+    await pg.waitForTimeout(4000);
     await pg.screenshot({ path: `${DOSSIER}/c4-site-marque.png` }); console.log("✓ c4-site-marque");
+    // Plus bas dans la page du modèle : les sections aussi sont au nom du client
+    const cadre = pg.frames().find((f) => f !== pg.mainFrame());
+    for (const [k, y] of [[1, 1100], [2, 2300]]) { await cadre?.evaluate((yy) => scrollTo(0, yy), y).catch(() => null); await pg.waitForTimeout(1500); await pg.screenshot({ path: `${DOSSIER}/c4-site-marque-bas${k}.png` }); }
+    await cadre?.evaluate(() => scrollTo(0, 0)).catch(() => null);
+    await pg.getByRole("button", { name: "Téléphone", exact: true }).click().catch(() => console.log("✗ bascule téléphone")); await pg.waitForTimeout(5000);
+    await pg.screenshot({ path: `${DOSSIER}/c4-site-telephone.png` }); console.log("✓ c4-site-telephone");
     await c.close();
   }
   // 4. L'aide : un humain répond sous 48 h ouvrées

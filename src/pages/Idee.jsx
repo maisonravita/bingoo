@@ -148,7 +148,29 @@ function textesClient(sp, ap, nom) {
     return { ...sp, site: { ...sp.site, page: { ...sp.site.page, sections: nv } } };
   } catch { return sp; }
 }
-function ModeleReel({ ap, choisir, nom, logo }) {
+/** Les textes réécrits pour le client remplacent ceux du modèle, partout (sections et menu) : la mise en page reste. */
+function remplacerTextes(sp, paires) {
+  const sections = sp?.site?.page?.sections;
+  if (!sections?.length || !paires?.length || typeof DOMParser === "undefined") return sp;
+  const t = new Map(paires.map(([o, n]) => [o, n]));
+  const norm = (x) => x.replace(/\s+/g, " ").trim();
+  const nv = sections.map((sec) => {
+    try {
+      const h = new DOMParser().parseFromString(`<body>${sec.html}</body>`, "text/html").body;
+      const w = h.ownerDocument.createTreeWalker(h, NodeFilter.SHOW_TEXT);
+      for (let n = w.nextNode(); n; n = w.nextNode()) {
+        if (n.parentElement?.closest("style, script, svg")) continue;
+        const v = t.get(norm(n.textContent)); if (!v) continue;
+        const [, avant, , apres] = n.textContent.match(/^(\s*)([\s\S]*?)(\s*)$/) ?? [];
+        n.textContent = (avant ?? "") + v + (apres ?? "");
+      }
+      return { ...sec, html: h.innerHTML };
+    } catch { return sec; }
+  });
+  const nav = (sp.site.page.nav ?? []).map((x) => (x?.mot && t.get(norm(String(x.mot))) ? { ...x, mot: t.get(norm(String(x.mot))) } : x));
+  return { ...sp, site: { ...sp.site, page: { ...sp.site.page, sections: nv, nav } } };
+}
+function ModeleReel({ ap, choisir, nom, logo, textes, ecrit }) {
   const ms = ap.modeles_site ?? [];
   const m = ms.find((x) => x.id === ap.modele_site) ?? ms[0];
   // Le modèle le plus proche, rendu avec le nom, la couleur et le logo du client (rien n'est modifié sur le modèle lui-même)
@@ -156,14 +178,19 @@ function ModeleReel({ ap, choisir, nom, logo }) {
   useEffect(() => { setBase(null); if (!m?.slug) return; supabase.rpc("saas_app_public", { p_slug: m.slug }).then(({ data }) => setBase(data?.spec ? data : false), () => setBase(false)); }, [m?.slug]);
   const spec = useMemo(() => {
     if (!base) return null;
-    let sp = base.spec;
+    let sp = textes?.length ? remplacerTextes(base.spec, textes) : base.spec;
     const ancien = String(sp.nom ?? "").trim(), neuf = String(nom ?? "").trim();
+    // Textes réécrits avec le nom proposé ; si le client l'a changé, son nom remplace l'ancien partout
+    const propose = String(ap.nom ?? "").trim();
+    if (textes?.length && propose.length >= 3 && neuf.length >= 2 && propose !== neuf) { try { const re = new RegExp(propose.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g"); sp = JSON.parse(JSON.stringify(sp).replace(re, neuf.replace(/["\\$]/g, ""))); } catch { /* nom illisible */ } }
     if (ancien.length >= 3 && neuf.length >= 2 && ancien !== neuf) { try { const re = new RegExp(ancien.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g"); sp = JSON.parse(JSON.stringify(sp).replace(re, neuf.replace(/["\\$]/g, ""))); } catch { /* nom illisible : on garde celui du modèle */ } }
-    sp = textesClient(sp, ap, neuf || ap.nom);
+    if (!textes?.length) sp = textesClient(sp, ap, neuf || ap.nom);
     const c = ap.design?.couleurs?.primary;
     if (c) sp = { ...sp, couleur: c, ...(sp.design ? { design: { ...sp.design, couleurs: { ...(sp.design.couleurs ?? {}), primary: c } } } : {}) };
     return { ...sp, sans_badge: true, ...(logo ? { logo } : {}) };
-  }, [base, nom, logo, ap.design]);
+  }, [base, nom, logo, ap.design, textes]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Ordinateur ou téléphone : le vrai rendu aux deux tailles
+  const [tel, setTel] = useState(false);
   const boite = useRef(null), [k, setK] = useState(0.6);
   useEffect(() => {
     const el = boite.current; if (!el) return;
@@ -174,9 +201,10 @@ function ModeleReel({ ap, choisir, nom, logo }) {
   return (
     <div>
       <div className="overflow-hidden rounded-2xl border border-black/10 bg-white shadow-[0_30px_70px_-35px_rgba(20,20,40,.5)]">
-        <div className="flex items-center gap-1.5 border-b border-black/[.06] bg-[#F6F5F2] px-3 py-2"><span className="h-2.5 w-2.5 rounded-full bg-[#FF5F57]" /><span className="h-2.5 w-2.5 rounded-full bg-[#FEBC2E]" /><span className="h-2.5 w-2.5 rounded-full bg-[#28C840]" /><span className="ml-2 truncate text-[11.5px] text-ink-faint">Modèle « {m?.nom} » · ton site reprend cette mise en page, avec tes textes et tes photos</span></div>
+        <div className="flex items-center gap-1.5 border-b border-black/[.06] bg-[#F6F5F2] px-3 py-2"><span className="h-2.5 w-2.5 rounded-full bg-[#FF5F57]" /><span className="h-2.5 w-2.5 rounded-full bg-[#FEBC2E]" /><span className="h-2.5 w-2.5 rounded-full bg-[#28C840]" /><span className="ml-2 truncate text-[11.5px] text-ink-faint">Modèle « {m?.nom} » · ton site reprend cette mise en page, avec tes textes et tes photos</span>{ecrit && <span className="ml-auto shrink-0 animate-pulse rounded-full bg-[#E6F0FE] px-2 py-0.5 text-[11px] font-semibold text-[#0F4FC0]">Bingoo! écrit tes textes…</span>}<span className={cx("flex shrink-0 rounded-full bg-white p-0.5 text-[11px] font-semibold", !ecrit && "ml-auto")}>{[[false, "Ordinateur"], [true, "Téléphone"]].map(([v, l]) => <button key={l} type="button" aria-pressed={tel === v} onClick={() => setTel(v)} className={cx("rounded-full px-2 py-0.5", tel === v ? "bg-[#0B1B33] text-white" : "text-ink-soft")}>{l}</button>)}</span></div>
         <div ref={boite} className="relative w-full overflow-hidden" style={{ height: H }}>
-          {m && spec ? <div className="absolute left-0 top-0" style={{ width: 1280, height: H / k, transform: `scale(${k})`, transformOrigin: "0 0" }}><Suspense fallback={<div className="h-full animate-pulse bg-[#F6F5F2]" />}><AppCadre slug={"apercu-" + m.slug} spec={spec} version={JSON.stringify(spec).length} apercu className="h-full w-full" /></Suspense></div>
+          {m && spec && tel ? <div className="mx-auto h-full w-[390px] max-w-full border-x border-black/10"><Suspense fallback={<div className="h-full animate-pulse bg-[#F6F5F2]" />}><AppCadre slug={"apercu-tel-" + m.slug} spec={spec} version={JSON.stringify(spec).length} apercu className="h-full w-full" /></Suspense></div>
+            : m && spec ? <div className="absolute left-0 top-0" style={{ width: 1280, height: H / k, transform: `scale(${k})`, transformOrigin: "0 0" }}><Suspense fallback={<div className="h-full animate-pulse bg-[#F6F5F2]" />}><AppCadre slug={"apercu-" + m.slug} spec={spec} version={JSON.stringify(spec).length} apercu className="h-full w-full" /></Suspense></div>
             : m && base === false ? <iframe key={m.slug} title={`Modèle ${m.nom}`} src={`/#/app/${m.slug}`} className="absolute left-0 top-0 border-0" style={{ width: 1280, height: H / k, transform: `scale(${k})`, transformOrigin: "0 0" }} />
             : <div className="h-full animate-pulse bg-[#F6F5F2]" />}
         </div>
@@ -302,6 +330,18 @@ export default function Idee() {
   useEffect(() => { if (idee?.texte && ws?.id) { if (idee.apercu?.nom) { setR({ apercu: idee.apercu, proches: idee.proches ?? [] }); setNom(idee.nom || idee.apercu.nom); setEtat("apercu"); } else charger(); } }, [ws?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // Pas encore d'idée : on l'écrit ici même (avant, cette page était une impasse)
   const [fenetre, setFenetre] = useState(false);
+  // Site : la page du modèle affiché est réécrite pour le client (une fois par modèle, gardée avec l'idée)
+  const [ecritTextes, setEcritTextes] = useState(null);
+  const modeleVu = r?.apercu?.modele_site ?? r?.apercu?.modeles_site?.[0]?.id ?? null;
+  useEffect(() => {
+    const a0 = r?.apercu;
+    if (etat !== "apercu" || idee?.type !== "site" || !modeleVu || !ws?.id || a0?.textes_modeles?.[modeleVu] || ecritTextes === modeleVu) return;
+    setEcritTextes(modeleVu);
+    const resume = { nom: a0.nom, metier: a0.metier, pitch: a0.pitch, cible: a0.cible, cta: a0.cta, services: a0.services, points_forts: a0.points_forts, etapes: a0.etapes };
+    fn("r/saas-idee-textes-modele", { workspace_id: ws.id, modele_id: modeleVu, idee: idee.texte, apercu: resume })
+      .then((x) => { setR((y) => { const na = { ...y.apercu, textes_modeles: { ...(y.apercu.textes_modeles ?? {}), [modeleVu]: x?.textes ?? [] } }; ecrire("bingoo-idee", { ...(lire("bingoo-idee") ?? idee), apercu: na }); return { ...y, apercu: na }; }); }, () => {})
+      .finally(() => setEcritTextes((v) => (v === modeleVu ? null : v)));
+  }, [etat, modeleVu, ws?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // Ta marque : couleur choisie (gardée avec l'idée) et logo de l'espace (envoyé une fois, repris partout)
   const [marque, setMarque] = useState(() => ({ couleur: idee?.marque?.couleur ?? null, logo: null }));
   const [envoiLogo, setEnvoiLogo] = useState(false);
@@ -443,7 +483,7 @@ export default function Idee() {
                 </div>}
                 {ap.limites?.length > 0 && <div className="mt-5 rounded-xl bg-[#FFF7F0] p-3"><p className="text-[13px] font-bold text-[var(--p)]">Fait autrement</p><ul className="mt-1 space-y-1">{ap.limites.map((l) => <li key={l.demande} className="text-[13.5px]"><span className="line-through decoration-[#0F4FC0]/50">{l.demande}</span> → {l.alternative}</li>)}</ul></div>}
               </div>
-              {!outil && <div className="order-first">{site ? (ap.modeles_site?.length ? <ModeleReel ap={ap} nom={nom || ap.nom} logo={marque.logo} choisir={(id) => { const na = { ...ap, modele_site: id }; setR((x) => ({ ...x, apercu: na })); ecrire("bingoo-idee", { ...idee, apercu: na }); }} /> : <SiteReel nom={nom || ap.nom} ap={ap} logo={marque.logo} />) : idee.type === "app" ? <TelReel nom={nom || ap.nom} ap={ap} logo={marque.logo} /> : <><SaasReel nom={nom || ap.nom} ap={ap} logo={marque.logo} /><AutresModelesSaas ap={ap} choisir={(d) => { const na = { ...r.apercu, design: d }; setR((x) => ({ ...x, apercu: na })); ecrire("bingoo-idee", { ...idee, apercu: na }); }} /></>}<p className="mt-2 text-center text-[12px] text-ink-faint">{site ? "Ta future page d'accueil : Bingoo! a choisi la mise en scène, les couleurs et les polices qui vont à ton projet. Fais-la défiler. Tu ajouteras ta photo, tes horaires et ton adresse ensuite." : "Ton écran principal dans la vraie coque de ton SaaS, avec des données d'exemple : la construction écrit chaque écran pour de vrai, avec ces couleurs et ces polices."}</p>{!site && (ap.principal?.blocs ?? []).some((b) => (b.images ?? []).some(Boolean)) && <p className="mt-1 text-center text-[11px] text-ink-faint">Images d'exemple créées par l'IA pour cet aperçu : tu mettras les tiennes.</p>}</div>}
+              {!outil && <div className="order-first">{site ? (ap.modeles_site?.length ? <ModeleReel ap={ap} nom={nom || ap.nom} logo={marque.logo} textes={ap.textes_modeles?.[ap.modele_site ?? ap.modeles_site?.[0]?.id]} ecrit={!!ecritTextes} choisir={(id) => { const na = { ...ap, modele_site: id }; setR((x) => ({ ...x, apercu: na })); ecrire("bingoo-idee", { ...idee, apercu: na }); }} /> : <SiteReel nom={nom || ap.nom} ap={ap} logo={marque.logo} />) : idee.type === "app" ? <TelReel nom={nom || ap.nom} ap={ap} logo={marque.logo} /> : <><SaasReel nom={nom || ap.nom} ap={ap} logo={marque.logo} /><AutresModelesSaas ap={ap} choisir={(d) => { const na = { ...r.apercu, design: d }; setR((x) => ({ ...x, apercu: na })); ecrire("bingoo-idee", { ...idee, apercu: na }); }} /></>}<p className="mt-2 text-center text-[12px] text-ink-faint">{site ? "Ta future page d'accueil : Bingoo! a choisi la mise en scène, les couleurs et les polices qui vont à ton projet. Fais-la défiler. Tu ajouteras ta photo, tes horaires et ton adresse ensuite." : "Ton écran principal dans la vraie coque de ton SaaS, avec des données d'exemple : la construction écrit chaque écran pour de vrai, avec ces couleurs et ces polices."}</p>{!site && (ap.principal?.blocs ?? []).some((b) => (b.images ?? []).some(Boolean)) && <p className="mt-1 text-center text-[11px] text-ink-faint">Images d'exemple créées par l'IA pour cet aperçu : tu mettras les tiennes.</p>}</div>}
             </div>
             {ideeCourte && site && <div className="mt-6 rounded-2xl border border-line bg-[#FBFAF7] p-4 sm:p-5">
               <p className="text-[15px] font-bold">Dis-en un peu plus pour un site plus riche <span className="font-normal text-ink-faint">· facultatif, 1 minute</span></p>

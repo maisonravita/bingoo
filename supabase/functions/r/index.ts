@@ -614,6 +614,17 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     else if ((r as any).refus) await log(ws.id, `${pre}_refus`, `Idée refusée : ${String(b.texte ?? "").slice(0, 160)}`);
     return r;
   },
+  // 29 nov. 2026 : un autre modèle choisi dans l'aperçu d'un site → sa page réécrite pour ce client (après un aperçu seulement)
+  async "saas-idee-textes-modele"(req, b) {
+    const { ws } = await requireMember(req, b.workspace_id);
+    await quota(ws.id, "idee_textes_modele", 12, 1, true);
+    const { count } = await admin.from("activity").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).in("kind", ["site_apercu", "idee_apercu", "outil_apercu"]);
+    if (!(count ?? 0)) throw new HttpError(403, "Commence par l'aperçu de ton idée de site.");
+    const ap = (b.apercu && typeof b.apercu === "object") ? b.apercu : {};
+    setAi({ ws: ws.id, live: true, feature: "explorer/idee-apercu" });
+    const { textesModele } = await import("../_shared/idee.ts");
+    return { textes: await textesModele(String(b.modele_id ?? ""), { ...ap, idee: String(b.idee ?? "").slice(0, 400) }) };
+  },
   // Le projet né d'une idée (même suite qu'un projet « concurrent » : questions, paiement, construction, vérification)
   async "saas-lancer-idee"(req, b) {
     const { ws } = await requireMember(req, b.workspace_id);
