@@ -96,6 +96,9 @@ ${html}` };
   const jetonPhoto = (n: number) => (nbPhotos ? `PHOTO_${n}` : `IMG_${n}`);
   const consigneCompo = compo ? consigneComposition(compo).replace(/\bIMG_([1-3])\b/g, (_m, n) => jetonPhoto(Number(n))) : "";
   if (compo) journal.push(`Premier écran : composition ${compo.nom}`);
+  // Un modèle de la bibliothèque a souvent plusieurs photos dans son premier écran et ses galeries : on en prévoit autant
+  // (avant : 3 au plus, et la page répétait la même photo à la place des manquantes, vu le 29 nov. 2026)
+  const maxImages = ref ? 6 : (compo?.nbImages ?? 1) === 3 ? 5 : 3;
   // Horaires ou adresse inconnus : ni marqueur, ni étiquette « Horaires » ou « Adresse » vide sur la page
   const sansH = !(e.horaires ?? []).some((h: any) => h?.ouvert), sansA = !String((e.infos as any)?.adresse ?? "").trim();
   const manque = [sansH ? "Aucun horaire connu : pas de marqueur horaires, ni titre, ni étiquette « Horaires »." : "", sansA ? "Aucune adresse postale connue : pas de marqueur adresse, ni étiquette « Adresse » ; parle de la ville ou du quartier si le brief les cite." : ""].filter(Boolean).join("\n");
@@ -117,8 +120,8 @@ Fais le plan de SA page (JSON seul) :
 { "nav": [{ "mot": "un mot", "ancre": "id-de-section" }] (3 à 5),
   "sections": [{ "id": "id-court-en-minuscules", "role": "hero|offre|lieu|fonctionnement|produit|ecrans|prix|faq|visite|inscription|closing…",
     "idee": "ce que la section dit et pourquoi elle donne envie, en une phrase", "visuel": "le visuel précis de la section (typographie, formes, maquette, photo IMG_n)",
-    "marqueurs": ["services"|"horaires"|"contact"|"inscription"|"adresse"|"realisations"], "image": "IMG_1 ou null" }] (4 à 8 selon la matière du brief : 4 ou 5 si le brief tient en quelques lignes ; la première "hero", la dernière "closing" ; jamais deux sections sur le même sujet, chaque marqueur une seule fois hors "contact"),
-  "images": [{ "id": "IMG_1", "pour": "id de section", "prompt": "prompt anglais détaillé pour un générateur d'images : ambiance, matière, lumière, cadrage ; jamais de personnes reconnaissables, de texte, de logo, ni de plat, produit ou lieu présenté comme celui du membre" }] (0 à ${(compo?.nbImages ?? 1) === 3 ? 5 : 3}) }
+    "marqueurs": ["services"|"horaires"|"contact"|"inscription"|"adresse"|"realisations"], "image": "IMG_1 ou null" }] (${ref ? `${Math.max(4, Math.min(8, ref.plan.length))}, comme le modèle, avec chacune de ses sections adaptée à ce métier (une galerie, des formules ou un récit du modèle restent une galerie, des formules ou un récit)` : "4 à 8 selon la matière du brief : 4 ou 5 si le brief tient en quelques lignes"} ; la première "hero", la dernière "closing" ; jamais deux sections sur le même sujet, chaque marqueur une seule fois hors "contact"),
+  "images": [{ "id": "IMG_1", "pour": "id de section", "prompt": "prompt anglais détaillé pour un générateur d'images : ambiance, matière, lumière, cadrage ; jamais de personnes reconnaissables, de texte, de logo, ni de plat, produit ou lieu présenté comme celui du membre" }] (0 à ${maxImages}) }
 Choisis la mise en page de chaque section selon la fiche et les plans Taste, sans deux voisines identiques.${!boucheP && !nbPhotos && imagesPossibles ? `\nPrévois ${(compo?.nbImages ?? 1) === 3 ? "IMG_4 et IMG_5" : "IMG_2 et IMG_3"} pour les sections du milieu (grandes photos d'ambiance bord à bord : la matière, le lieu, le paysage, un détail du métier ; jamais un faux travail du membre), en plus des images du premier écran.` : ""}${compo ? `\nLe premier écran est imposé (composition « ${compo.nom} »).${compo.photo && !nbPhotos ? ` ${(compo.nbImages ?? 1) === 3 ? "IMG_1, IMG_2 et IMG_3 vont au premier écran" : "IMG_1 va au premier écran"} : ${compo.image}` : ""}` : ""}`, opts(3000));
   budget();
   if (!Array.isArray(plan?.sections) || plan.sections.length < 3) throw new Error("Plan de page invalide");
@@ -156,7 +159,15 @@ Choisis la mise en page de chaque section selon la fiche et les plans Taste, san
     for (const d of plan.images as any[]) if (voulues.includes(d.id)) d.taille = (compo.nbImages ?? 1) === 3 ? "portrait_4_3" : { width: 1920, height: 1088 };
   }
   if (!bouche && !(e.photosMembre ?? []).length && (plan.images ?? []).length) {
-    const r = await imagesPage((plan.images ?? []).slice(0, (compo?.nbImages ?? 1) === 3 ? 5 : 3), PLAFOND_EUR - compteur.cout - 0.3).catch((x) => { journal.push(`Images : ${String(x).slice(0, 120)}`); return { images: {}, cout: 0 }; });
+    // Modèle : chaque image de son premier écran existe aussi sur la page du membre (même cadrage, sujet de ce métier)
+    if (ref && !nbPhotos) {
+      plan.images = Array.isArray(plan.images) ? plan.images : [];
+      const hero = ref.sections.find((x) => x.id === "hero")?.html ?? "";
+      for (const id of [...new Set(hero.match(/\bIMG_\d+\b/g) ?? [])].slice(0, 4)) if (!plan.images.some((x: any) => x.id === id) && ref.prompts[id])
+        plan.images.push({ id, pour: "hero", prompt: `${ref.prompts[id]} Subject adapted to this activity: ${(e.metier ?? "").slice(0, 80)}.` });
+      plan.images.sort((a: any, b: any) => Number(a.id.slice(4)) - Number(b.id.slice(4)) || a.id.localeCompare(b.id));
+    }
+    const r = await imagesPage((plan.images ?? []).slice(0, maxImages), PLAFOND_EUR - compteur.cout - 0.3).catch((x) => { journal.push(`Images : ${String(x).slice(0, 120)}`); return { images: {}, cout: 0 }; });
     Object.assign(images, r.images); imagesEur = r.cout;
     journal.push(`Images : ${Object.keys(r.images).length} générée(s), ${r.cout.toFixed(3)} €`);
   }
@@ -185,7 +196,7 @@ Choisis la mise en page de chaque section selon la fiche et les plans Taste, san
   const planTexte = JSON.stringify({ nav: plan.nav, sections: plan.sections });
   // Le bas de page : une mise en page signature par section du milieu, les photos restantes vont aux récits et aux duos
   const pourHero = new Set(compo?.photo ? ((compo.nbImages ?? 1) === 3 ? [1, 2, 3] : [1]).map((n) => nbPhotos ? `PHOTO_${n}` : `IMG_${n}`) : []);
-  const photosLibres = Object.keys(images).filter((k) => /^(IMG_[1-5]|PHOTO_[1-6])$/.test(k) && !pourHero.has(k)).sort();
+  const photosLibres = Object.keys(images).filter((k) => /^(IMG_\d+|PHOTO_[1-6])$/.test(k) && !(k === "IMG_6" && compo?.detourage) && !pourHero.has(k)).sort();
   const misesSections = choisirSections(plan.sections, photosLibres);
   // Modèle : chaque section reprend la mise en page de la section du modèle au même rang (récit, liste, duo…)
   if (ref) {

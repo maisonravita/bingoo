@@ -595,6 +595,18 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     if (error) throw new HttpError(500, `Stockage : ${error.message}`);
     return { url: admin.storage.from("apps").getPublicUrl(chemin).data.publicUrl };
   },
+  // Une vraie photo du membre déposée dans l'aperçu d'un site (avant la construction) : elle ira sur sa page
+  async "idee-photo"(req, b) {
+    const { ws } = await requireMember(req, b.workspace_id);
+    await quota(ws.id, "idee-photo", 30);
+    const m = String(b.image ?? "").match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
+    if (!m || m[2].length > 2_000_000) throw new HttpError(400, "Photo invalide (JPG, PNG ou WebP, 1,5 Mo au plus)");
+    const bin = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
+    const chemin = `images/photo-${ws.id.slice(0, 8)}-${crypto.randomUUID().slice(0, 10)}.${m[1] === "jpeg" ? "jpg" : m[1]}`;
+    const { error } = await admin.storage.from("apps").upload(chemin, bin, { contentType: `image/${m[1]}`, upsert: false, cacheControl: "31536000" });
+    if (error) throw new HttpError(500, `Stockage : ${error.message}`);
+    return { url: admin.storage.from("apps").getPublicUrl(chemin).data.publicUrl };
+  },
   // Construire à partir d'une idée libre : l'aperçu gratuit (modération, questions si l'idée est floue, écrans, maquette, limites, SaaS proches)
   async "saas-idee-apercu"(req, b) {
     const { ws } = await requireMember(req, b.workspace_id);

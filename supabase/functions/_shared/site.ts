@@ -108,6 +108,9 @@ export async function pageSurMesure(appId: string, demarrerVerification: (id: st
     // Gabarit de secours : jamais un site cassé ; la raison est gardée pour « Qualité des constructions »
     spec.gen = { echec: String((x as Error)?.message ?? x).slice(0, 240), at: new Date().toISOString() };
     console.error("moteur de pages", x);
+    // Un site client retombé sur le gabarit de secours : ce n'est plus ce que l'aperçu a montré, Jean doit le savoir
+    const { alerterPanne } = await import("./alertes.ts");
+    await alerterPanne("moteur-pages", "un site est sorti sur le gabarit de secours", `Le moteur de pages a échoué pour « ${spec.nom ?? "?"} » (modèle ${spec.site?.modele_site ?? "aucun"}) : ${String((x as Error)?.message ?? x).slice(0, 300)}\n\nLe client a reçu l'ancien gabarit au lieu du modèle choisi. Les détails sont dans les journaux de la fonction r (« moteur de pages »).`);
   }
   await admin.from("saas_apps").update({ brouillon: spec, etape: `Écriture des écrans (${spec.ecrans.length - 1}/${spec.ecrans.length})`, maj: new Date().toISOString() }).eq("id", appId);
   await demarrerVerification(appId, spec).catch((x) => console.error("verification site", x));
@@ -157,6 +160,8 @@ ${exemples}`;
   } catch (x) {
     gen = { echec: String((x as Error)?.message ?? x).slice(0, 240), journal: ((x as any)?.journal ?? []).slice(-12), at: new Date().toISOString(), vitrine: true };
     console.error("moteur de pages (SaaS)", x);
+    const { alerterPanne } = await import("./alertes.ts");
+    await alerterPanne("moteur-pages-saas", "une page de présentation de SaaS est sortie sur le gabarit", `Le moteur de pages a échoué pour la présentation de « ${spec.nom ?? "?"} » : ${String((x as Error)?.message ?? x).slice(0, 300)}`);
   }
   const { data: ou } = await admin.rpc("saas_app_page_set", { p_app: appId, p_page: page, p_gen: gen });
   console.log("vitrine SaaS", appId, ou, page ? `${page.sections.length} sections` : "secours");

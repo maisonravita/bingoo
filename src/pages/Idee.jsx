@@ -81,6 +81,25 @@ function specSite(nom, ap, compo) {
 // Une des trois propositions de style : le VRAI rendu de la page (gabarit des sites, ou coque des SaaS), en petit
 // Aperçu d'une app mobile : la vraie app (coque des apps Bingoo!, largeur de téléphone) avec l'écran principal de l'idée
 /** 29 nov. 2026 : la marque du client (couleur, logo) posée sur l'aperçu, et reprise telle quelle à la construction. */
+// Commerces de bouche : Bingoo! n'invente jamais de photo de plat ou de produit (même règle que la construction)
+const BOUCHE = /boulang|p[âa]tiss|viennois|restaurant|resto\b|caf[ée]\b|brunch|traiteur|bistro|brasserie|pizz|cuisine|food|boucher|charcut|fromag|chocolat|glac|cr[êe]p|burger|sushi|[ée]picerie|caviste|salon de th[ée]/i;
+function PhotosMembre({ photos, envoi, ajouter, retirer, bouche }) {
+  return (
+    <div className="mt-3 rounded-xl border border-line bg-[#FAFAF8] p-3 text-[13px]">
+      <p className="text-ink-soft">{bouche
+        ? <><b className="text-ink">Les photos de l'aperçu sont celles du modèle.</b> Pour un commerce de bouche, Bingoo! n'invente jamais de photo de tes produits : ajoute les tiennes (6 au plus) pour que ton site ressemble à l'aperçu. Sans elles, il sortira sans photos, et tu pourras les ajouter ensuite.</>
+        : <><b className="text-ink">Les photos de l'aperçu sont celles du modèle.</b> Bingoo! en crée de nouvelles pour ton site, dans le même style. Tu peux aussi déposer tes vraies photos (6 au plus) : elles passent avant.</>}</p>
+      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+        {photos.map((u, i) => <span key={u} className="relative"><img src={u} alt={`Ma photo ${i + 1}`} className="h-14 w-14 rounded-lg border border-black/10 object-cover" /><button type="button" aria-label={`Retirer la photo ${i + 1}`} onClick={() => retirer(u)} className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-ink text-[11px] font-bold text-white">×</button></span>)}
+        {photos.length < 6 && <label className={cx("inline-flex cursor-pointer items-center rounded-full border border-line bg-white px-3 py-1.5 font-semibold hover:border-ink/40", envoi && "pointer-events-none opacity-60")}>
+          {envoi ? "Envoi…" : photos.length ? "Ajouter des photos" : "Ajouter mes photos"}
+          <input type="file" accept="image/png,image/jpeg,image/webp" multiple className="sr-only" disabled={envoi} onChange={(e) => { ajouter(e.target.files); e.target.value = ""; }} />
+        </label>}
+      </div>
+    </div>
+  );
+}
+
 export function avecMarque(ap, marque) {
   if (!ap || !marque?.couleur || !/^#[0-9a-f]{6}$/i.test(marque.couleur)) return ap;
   const teinter = (d) => d ? { ...d, couleurs: { ...(d.couleurs ?? {}), primary: marque.couleur } } : d;
@@ -357,6 +376,29 @@ export default function Idee() {
     catch (x) { alert(String(x?.message ?? "Logo refusé")); }
     finally { setEnvoiLogo(false); }
   };
+  // Ses vraies photos, déposées dans l'aperçu d'un site : elles passent avant les images créées (et sont les seules pour un
+  // commerce de bouche, où Bingoo! n'invente jamais de photo). Gardées avec l'idée, envoyées à la construction.
+  const [photos, setPhotos] = useState(() => (Array.isArray(idee?.photos) ? idee.photos : []));
+  const [envoiPhotos, setEnvoiPhotos] = useState(false);
+  const garderPhotos = (l) => { setPhotos(l); ecrire("bingoo-idee", { ...(lire("bingoo-idee") ?? idee), photos: l }); };
+  const ajouterPhotos = async (fichiers) => {
+    if (estInvite(session) || !ws) { demanderCompte("Crée ton compte gratuit pour ajouter tes photos."); return; }
+    const place = 6 - photos.length; if (place <= 0) return;
+    setEnvoiPhotos(true);
+    try {
+      const l = [...photos];
+      for (const f of [...(fichiers ?? [])].slice(0, place)) {
+        if (!/^image\/(png|jpeg|webp)$/.test(f.type)) continue;
+        const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = URL.createObjectURL(f); });
+        const k = Math.min(1, 1800 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        const r = await fn("r/idee-photo", { workspace_id: ws.id, image: c.toDataURL("image/jpeg", 0.85) });
+        if (r?.url) l.push(r.url);
+      }
+      garderPhotos(l);
+    } catch (x) { alert(String(x?.message ?? "Photo refusée")); }
+    finally { setEnvoiPhotos(false); }
+  };
   if (!idee?.texte) return <IdeeVide />;
 
   // Lancer : un compte, l'abonnement, puis la construction habituelle (questions, paiement, construction, vérification)
@@ -366,7 +408,7 @@ export default function Idee() {
     if (quoi === "idee") {
       garderNom(idee.texte, nom.trim() || ap.nom);
       ecrire(`bingoo-reponses-${DOMAINE_IDEE}`, { nom: nom.trim() || ap.nom, clients: ap.cible, mieux: "", angle: null });
-      ecrire(CLE_CHANTIER, { idee: true, domaine: DOMAINE_IDEE, nom: nom.trim() || ap.nom, categorie: "", ws: ws.id, ideeTexte: idee.texte, type: idee.type, reponses: [...(idee.reponses ?? []), ...reponsesPlus(), ...(idee.type !== "site" ? reponsesPlan() : reponsesSite())], apercu: { ...ap, nom: nom.trim() || ap.nom, ...(idee.type === "site" && planSite.demande ? { demande: planSite.demande } : {}), ...(idee.type !== "site" && retires.length ? { ecrans: ap.ecrans.filter((e) => !retires.includes(e.titre)) } : {}) }, source: idee.source ?? null });
+      ecrire(CLE_CHANTIER, { idee: true, domaine: DOMAINE_IDEE, nom: nom.trim() || ap.nom, categorie: "", ws: ws.id, ideeTexte: idee.texte, type: idee.type, reponses: [...(idee.reponses ?? []), ...reponsesPlus(), ...(idee.type !== "site" ? reponsesPlan() : reponsesSite())], apercu: { ...ap, photos_membre: photos, nom: nom.trim() || ap.nom, ...(idee.type === "site" && planSite.demande ? { demande: planSite.demande } : {}), ...(idee.type !== "site" && retires.length ? { ecrans: ap.ecrans.filter((e) => !retires.includes(e.titre)) } : {}) }, source: idee.source ?? null });
     } else {
       ecrire(`bingoo-reponses-${proche.domaine}`, { nom: "", clients: ap?.cible ?? "", mieux: idee.texte, angle: `Ce que je veux faire mieux : ${idee.texte}` });
       ecrire(CLE_CHANTIER, { domaine: proche.domaine, nom: proche.nom, categorie: "", ws: ws.id });
@@ -436,6 +478,7 @@ export default function Idee() {
                   </label>
                   {marque.couleur && <button type="button" onClick={() => choisirCouleur(null)} className="text-ink-soft underline-offset-4 hover:underline">Couleur proposée</button>}
                 </div>}
+                {site && <PhotosMembre photos={photos} envoi={envoiPhotos} ajouter={ajouterPhotos} retirer={(u) => garderPhotos(photos.filter((x) => x !== u))} bouche={BOUCHE.test(`${idee.texte} ${ap.cible ?? ""}`)} />}
                 <p className="mt-3 text-[15px]">{ap.pitch}</p>
                 <p className="mt-1 text-[13.5px] text-ink-soft">Pour : {ap.cible}</p>
                 <p className="mt-5 text-[13px] font-bold">{outil ? "Ce qu'on verra et ce qu'on pourra faire dans la page" : site ? `Ce que Bingoo! construit maintenant (${ap.ecrans.length} parties)` : idee.type === "app" ? `Ce que Bingoo! construit maintenant (${ap.ecrans.length} onglets)` : `Ce que Bingoo! construit maintenant (${ap.ecrans.length} écrans)`}</p>

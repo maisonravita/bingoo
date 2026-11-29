@@ -31,7 +31,15 @@ export async function imagesPage(demandes: { id: string; pour: string; prompt: s
       body: JSON.stringify({ prompt: String(d.prompt).slice(0, 900) + (o.apercu ? GARDE_FOU_APERCU : GARDE_FOU), image_size: d.taille ?? o.taille ?? (o.apercu ? "landscape_4_3" : "landscape_16_9"), num_images: 1, enable_safety_checker: true, ...(o.apercu ? { num_inference_steps: 4 } : {}) }),
       signal: AbortSignal.timeout(60_000),
     });
-    if (!r.ok) throw new Error(`fal ${r.status} : ${(await r.text()).slice(0, 160)}`);
+    if (!r.ok) {
+      const t = (await r.text()).slice(0, 160);
+      // Crédit épuisé ou compte bloqué : plus aucune photo pour personne, Jean est prévenu tout de suite
+      if (r.status === 401 || r.status === 402 || r.status === 403 || /balance|locked|billing/i.test(t)) {
+        const { alerterPanne } = await import("./alertes.ts");
+        await alerterPanne("fal", "plus aucune photo générée", `fal.ai refuse les images (${r.status}) : ${t}\n\nTant que ce n'est pas réglé, les sites et les vidéos sortent sans photos. Recharge le crédit sur fal.ai → Dashboard → Billing (et active la recharge automatique).`);
+      }
+      throw new Error(`fal ${r.status} : ${t}`);
+    }
     const url = (await r.json())?.images?.[0]?.url;
     if (!url) return;
     // Copie chez Bingoo! (l'adresse fal est temporaire)

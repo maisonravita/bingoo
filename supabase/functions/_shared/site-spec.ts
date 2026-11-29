@@ -75,7 +75,11 @@ export function specSite(c: any, p: any) {
     const [t0, d0] = D0[demandeType] ?? D0.message;
     services.push({ titre: t0, description: d0, prix: null, prix_texte: "", duree: "", ordre: 1, visible: true });
   }
-  const H = liste(c?.horaires);
+  // Horaires : seulement si le membre en a donné (dans son idée ou ses réponses). Sinon l'IA les invente (« du mardi au samedi,
+  // 9 h – 19 h » vu le 29 nov. 2026 sur un barbier qui n'en avait donné aucun) : rien n'est affiché, il les ajoute dans son espace
+  const texteMembre = String(p?.idee?.texte ?? "") + " " + (Array.isArray(p?.idee?.reponses) ? p.idee.reponses.map((x: any) => x?.r ?? "").join(" ") : "");
+  const heuresDonnees = /\b\d{1,2}\s?h(\s?\d{2})?\b|\b\d{1,2}:\d{2}\b|horaire|ouvert|ferm[ée]|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|7\s?j(ours)?\s?(sur|\/)\s?7|24\s?h/i.test(texteMembre);
+  const H = heuresDonnees ? liste(c?.horaires) : [];
   // Hébergement (hôtel, gîte…) : ouvert tous les jours, à toute heure, quoi que l'IA ait proposé
   const septSurSept = /(h[ôo]tel|g[îi]te|chambres? d.h[ôo]tes|r[ée]sidence|auberge|camping|palace|location saisonni|urgence|d[ée]pannage 24)/i.test(`${metier} ${p?.idee?.texte ?? ""}`);
   // Sans horaires donnés par l'IA : aucun horaire affiché (avant : « lundi–vendredi, fermé le week-end » inventé pour tous)
@@ -133,6 +137,8 @@ export function specSite(c: any, p: any) {
       // Gabarit de page : « taste » = kit Taste (layout-v4). Jamais écrit par l'IA : fixé par construireSite ou par les essais.
       ...(["taste"].includes(c?.gabarit) ? { gabarit: c.gabarit } : {}),
       modele, metier, ville, cta, demande: demandeType,
+      // Les vraies photos déposées par le membre dans l'aperçu (29 nov. 2026) : le moteur de pages les pose à la place des images
+      ...(Array.isArray(ap.photos_membre) && ap.photos_membre.length ? { photos: ap.photos_membre.filter((u: unknown) => typeof u === "string" && /^https:\/\/[a-z0-9.-]+\.supabase\.co\/storage\/v1\/object\/public\/apps\/images\//.test(u)).slice(0, 6) } : {}),
       ...(modele === "lancement" ? { lancement: { quand: court(c?.lancement?.quand, 40) || "Bientôt", offre: court(c?.lancement?.offre, 140) } } : {}),
       points_forts: liste(c?.points_forts).slice(0, 3).map((x: any) => ({ titre: court(x?.titre, 50), texte: sansClaim(court(x?.texte, 200)), icone: ICONES.includes(x?.icone) ? x.icone : "etoile" })).filter((x: any) => x.titre),
       etapes: liste(c?.etapes).slice(0, 3).map((x: any) => ({ titre: court(x?.titre, 40), texte: court(x?.texte, 200) })).filter((x: any) => x.titre),
