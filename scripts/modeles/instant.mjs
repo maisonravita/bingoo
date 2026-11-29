@@ -38,7 +38,7 @@ export const sections = [
     <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
   </div>
 </header>` },
-  { id: "hero", html: `<section id="hero" class="hero in-hero">
+  { id: "hero", html: `<section id="hero" class="hero hero-immersif in-hero">
   <style>
     #hero { position: relative; overflow: hidden; isolation: isolate; min-height: 0 !important; height: clamp(560px, 62vw, 820px); padding: 0 24px !important; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; text-align: center; }
     #hero > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
@@ -72,7 +72,7 @@ export const sections = [
     <div class="in-txt"><h2 id="ap-h">Ancrée dans l'instant, avec un œil pour la beauté</h2><p>Je photographie un mariage en mêlant portraits soignés et reportage spontané. Mon but : garder l'émotion, l'ambiance et les moments inattendus, pendant que vous profitez pleinement de votre journée.</p><a class="in-bt" href="#offres">Voir les galeries</a><img class="in-mini" src="IMG_3" alt="Une longue table de réception dressée"></div>
   </div>
 </section>` },
-  { id: "bande", html: `<section id="bande" class="section in-bande" aria-labelledby="bande-h">
+  { id: "bande", html: `<section id="bande" class="section s-recit in-bande" aria-labelledby="bande-h">
   <style>
     #bande { position: relative; overflow: hidden; isolation: isolate; padding: clamp(110px, 12vw, 170px) 24px !important; text-align: center; }
     #bande > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: grayscale(1); z-index: -2; } #bande::before { content: ""; position: absolute; inset: 0; z-index: -1; background: rgb(20 18 16 / .55); }
