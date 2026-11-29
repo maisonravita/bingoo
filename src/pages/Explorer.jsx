@@ -2245,7 +2245,7 @@ function OngletSeo({ app, appel, onChange }) {
   ];
   const ok = points.filter((p) => p[0]).length;
   const garder = async () => { setBusy(true); try { await appel("seo", { titre: titre.trim(), description: description.trim() }); toast("Enregistré : Google le lira à son prochain passage"); onChange?.(); } catch (x) { toast(x.message, "bad"); } finally { setBusy(false); } };
-  if (s.type === "outil") return <Explication>Un outil ou un jeu tient en une page : son titre et sa description sont déjà lus par Google. Le suivi détaillé du référencement concerne les sites et les logiciels.</Explication>;
+  if (s.type === "outil") return <Explication>Une app web tient en une page : son titre et sa description sont déjà lus par Google. Le suivi détaillé du référencement concerne les sites et les logiciels.</Explication>;
   return (
     <div className="space-y-5">
       <Explication>Ce que Google et les réseaux lisent de ton projet, et ce qui lui manque pour mieux apparaître. Les points sont vérifiés sur ton projet réel. Bingoo! ne connaît pas ton trafic : pour le mesurer, branche Google Analytics dans Connecteurs.</Explication>

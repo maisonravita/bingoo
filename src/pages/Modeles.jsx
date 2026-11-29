@@ -140,13 +140,13 @@ export default function Modeles() {
       <header className="pt-6 pb-8 max-w-3xl">
         <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#1765E8]">Partir d'un modèle</p>
         <h1 className="mt-2 text-[34px] sm:text-[42px] font-black leading-[1.05] tracking-tight" style={HF}>Pas d'idée précise ? Pars de ce que Bingoo! a déjà construit.</h1>
-        <p className="mt-3 text-[16px] text-ink-soft">Des logiciels, des sites, des outils et des jeux construits et testés par Bingoo!. Choisis-en un : tu repars de son idée, tu la changes pour ton métier, et Bingoo! construit ta version.</p>
+        <p className="mt-3 text-[16px] text-ink-soft">Des logiciels, des sites et des apps web construits et testés par Bingoo!. Choisis-en un : tu repars de son idée, tu la changes pour ton métier, et Bingoo! construit ta version.</p>
       </header>
 
       <section className="mb-12">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-[22px] font-black tracking-tight" style={HF}>Choisis celui qui te ressemble</h2>
-          <div className="flex flex-wrap gap-1.5">{[["tous", "Tout"], ["saas", "Logiciels"], ["site", "Sites"], ["outil", "Outils et jeux"]].map(([k, l]) => <button key={k} type="button" aria-pressed={genre === k} onClick={() => setGenre(k)} className={cx("rounded-full border px-3 py-1.5 text-[13px] font-semibold", genre === k ? "border-ink bg-ink text-white" : "border-line bg-white hover:border-ink-faint")}>{l}</button>)}</div>
+          <div className="flex flex-wrap gap-1.5">{[["tous", "Tout"], ["saas", "Logiciels"], ["site", "Sites"], ["outil", "Apps web"]].map(([k, l]) => <button key={k} type="button" aria-pressed={genre === k} onClick={() => setGenre(k)} className={cx("rounded-full border px-3 py-1.5 text-[13px] font-semibold", genre === k ? "border-ink bg-ink text-white" : "border-line bg-white hover:border-ink-faint")}>{l}</button>)}</div>
         </div>
         <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {VITRINE.filter((v) => genre === "tous" || (v[4] ?? "saas") === genre).map((v) => (

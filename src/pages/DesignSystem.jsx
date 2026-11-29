@@ -151,7 +151,7 @@ function Contenu({ theme, setTheme }) {
           <Card className="grid gap-5 p-6 md:grid-cols-2">
             <Field label="Nom du projet" hint="Visible par tes clients."><Input defaultValue="Atelier Nord" /></Field>
             <Field label="Adresse e-mail" error={emailFaux ? "Il manque la fin de l'adresse, par exemple jean@atelier-nord.fr." : null}><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
-            <Field label="Type de projet"><Select defaultValue="site"><option value="saas">SaaS</option><option value="site">Site web</option><option value="outil">Outil ou jeu</option><option value="video">Vidéo</option></Select></Field>
+            <Field label="Type de projet"><Select defaultValue="site"><option value="saas">SaaS</option><option value="site">Site web</option><option value="outil">App web</option><option value="video">Vidéo</option></Select></Field>
             <Field label="Désactivé"><Input disabled value="Lecture seule" readOnly /></Field>
             <Field label="Description" className="md:col-span-2"><Textarea rows={3} placeholder="Décris ton idée en une phrase" /></Field>
             <div className="flex flex-wrap items-center gap-6 md:col-span-2"><Case label="Recevoir le récapitulatif" defaultChecked /><Case label="Rendre public" /><Interrupteur checked={notif} onChange={setNotif} label="Notifications" /></div>
