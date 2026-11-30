@@ -542,6 +542,29 @@ if (CONSTRUIRE === "retouche-image") {
   }
   await ctx.close();
 }
+// CONSTRUIRE=code-promo : page Abonnement (IDEE = « espace:CODE ») : un faux code (refusé), puis le vrai (accepté)
+if (CONSTRUIRE === "code-promo") {
+  const [wsP, vrai = ""] = String(process.env.IDEE || "").split(":");
+  const { ctx, page } = await ouvrir(wsP.replace(/[^a-f0-9-]/g, ""));
+  page.on("pageerror", (e) => console.log("   erreur :", e.message.slice(0, 200)));
+  await page.goto(`${SITE}/?c=${Date.now()}#/abonnement`, { waitUntil: "domcontentloaded", timeout: 60000 }).catch(() => null); await page.waitForTimeout(7000);
+  const lien = page.getByRole("button", { name: /J'ai un code promo/ });
+  if (!(await lien.count())) console.log("✗ pas de lien code promo");
+  else {
+    await lien.first().scrollIntoViewIfNeeded(); await lien.first().click(); await page.waitForTimeout(500);
+    const champ = page.getByLabel("Code promo");
+    await champ.fill("FAUX-CODE"); await page.getByRole("button", { name: "Valider" }).click(); await page.waitForTimeout(2500);
+    await page.screenshot({ path: `${DOSSIER}/code-1-refuse.png` });
+    const t1 = (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, " ");
+    console.log(/n'existe pas/.test(t1) ? "✓ faux code refusé" : "✗ pas de refus");
+    await champ.fill(vrai.replace(/[^A-Z0-9-]/gi, "")); await page.getByRole("button", { name: "Valider" }).click(); await page.waitForTimeout(3000);
+    await page.screenshot({ path: `${DOSSIER}/code-2-accepte.png` });
+    const t2 = (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, " ");
+    console.log(/Code accepté/.test(t2) ? "✓ code accepté" : "✗ pas de confirmation");
+    await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(2500); await page.screenshot({ path: `${DOSSIER}/code-3-haut.png` });
+  }
+  await ctx.close();
+}
 // CONSTRUIRE=retouche-plus : dans l'atelier (IDEE = l'espace) : échanger deux images, cadrer une photo, descendre un élément
 if (CONSTRUIRE === "retouche-plus") {
   const { ctx, page } = await ouvrir(String(process.env.IDEE || "").replace(/[^a-f0-9-]/g, ""));
@@ -2234,7 +2257,7 @@ if (CONSTRUIRE === "spec") {
     await page.screenshot({ path: `${DOSSIER}/atelier-${CAS}-fin.png`, fullPage: true }).catch(() => null);
   }
   await ctx.close();
-} else if (["images-app", "rubans", "parcours-site", "accueil-frappe", "accueil-idee", "accueil-section", "page-longue", "page-tel", "film-site", "page-membre", "retouche-image", "retouche-plus", "objets-3d", "vitrine3d", "video-accueil", "modeles-video"].includes(CONSTRUIRE) || CONSTRUIRE === "page-modeles" || CONSTRUIRE === "recap-mail" || CONSTRUIRE === "arret" || CONSTRUIRE === "mon-site" || CONSTRUIRE === "accueil-complet" || CONSTRUIRE === "realisations" || CONSTRUIRE === "audit-tour" || CONSTRUIRE === "accueil-visuels" || CONSTRUIRE === "film-cartes" || CONSTRUIRE === "film-presentation" || CONSTRUIRE === "modele-site" || CONSTRUIRE === "verif-offres" || CONSTRUIRE === "abonnement" || CONSTRUIRE === "gratuit" || CONSTRUIRE === "premier-client" || CONSTRUIRE === "audit" || CONSTRUIRE === "motion" || CONSTRUIRE === "video-produit" || CONSTRUIRE === "film" || CONSTRUIRE === "selection" || CONSTRUIRE === "plan" || CONSTRUIRE === "quatre" || CONSTRUIRE === "photos" || CONSTRUIRE === "diag-site" || CONSTRUIRE === "vitrine" || CONSTRUIRE === "connecteurs" || CONSTRUIRE === "pages" || CONSTRUIRE === "videos-varies" || CONSTRUIRE === "lien-public" || CONSTRUIRE === "stores" || CONSTRUIRE === "style-outil" || CONSTRUIRE === "brouillon" || CONSTRUIRE === "connexions" || CONSTRUIRE === "rdv-photos" || CONSTRUIRE === "acompte" || CONSTRUIRE === "marche" || CONSTRUIRE === "marche-paye" || CONSTRUIRE === "marche-locataire" || CONSTRUIRE === "flux" || CONSTRUIRE === "semis" || CONSTRUIRE === "plan-apercu" || CONSTRUIRE === "motion-style" || CONSTRUIRE === "modeles-video" || CONSTRUIRE === "video-images" || CONSTRUIRE === "video-clip" || CONSTRUIRE === "automatisations" || CONSTRUIRE === "gratuit-ia" || CONSTRUIRE === "visiteur-apercu" || CONSTRUIRE === "galerie" || CONSTRUIRE === "vitrine-accueil" || CONSTRUIRE === "edition-directe" || CONSTRUIRE === "modif-rendue" || CONSTRUIRE === "support" || CONSTRUIRE === "support-ecran" || CONSTRUIRE === "blog" || CONSTRUIRE === "pages") {
+} else if (["images-app", "rubans", "parcours-site", "accueil-frappe", "accueil-idee", "accueil-section", "page-longue", "page-tel", "film-site", "page-membre", "retouche-image", "retouche-plus", "code-promo", "objets-3d", "vitrine3d", "video-accueil", "modeles-video"].includes(CONSTRUIRE) || CONSTRUIRE === "page-modeles" || CONSTRUIRE === "recap-mail" || CONSTRUIRE === "arret" || CONSTRUIRE === "mon-site" || CONSTRUIRE === "accueil-complet" || CONSTRUIRE === "realisations" || CONSTRUIRE === "audit-tour" || CONSTRUIRE === "accueil-visuels" || CONSTRUIRE === "film-cartes" || CONSTRUIRE === "film-presentation" || CONSTRUIRE === "modele-site" || CONSTRUIRE === "verif-offres" || CONSTRUIRE === "abonnement" || CONSTRUIRE === "gratuit" || CONSTRUIRE === "premier-client" || CONSTRUIRE === "audit" || CONSTRUIRE === "motion" || CONSTRUIRE === "video-produit" || CONSTRUIRE === "film" || CONSTRUIRE === "selection" || CONSTRUIRE === "plan" || CONSTRUIRE === "quatre" || CONSTRUIRE === "photos" || CONSTRUIRE === "diag-site" || CONSTRUIRE === "vitrine" || CONSTRUIRE === "connecteurs" || CONSTRUIRE === "pages" || CONSTRUIRE === "videos-varies" || CONSTRUIRE === "lien-public" || CONSTRUIRE === "stores" || CONSTRUIRE === "style-outil" || CONSTRUIRE === "brouillon" || CONSTRUIRE === "connexions" || CONSTRUIRE === "rdv-photos" || CONSTRUIRE === "acompte" || CONSTRUIRE === "marche" || CONSTRUIRE === "marche-paye" || CONSTRUIRE === "marche-locataire" || CONSTRUIRE === "flux" || CONSTRUIRE === "semis" || CONSTRUIRE === "plan-apercu" || CONSTRUIRE === "motion-style" || CONSTRUIRE === "modeles-video" || CONSTRUIRE === "video-images" || CONSTRUIRE === "video-clip" || CONSTRUIRE === "automatisations" || CONSTRUIRE === "gratuit-ia" || CONSTRUIRE === "visiteur-apercu" || CONSTRUIRE === "galerie" || CONSTRUIRE === "vitrine-accueil" || CONSTRUIRE === "edition-directe" || CONSTRUIRE === "modif-rendue" || CONSTRUIRE === "support" || CONSTRUIRE === "support-ecran" || CONSTRUIRE === "blog" || CONSTRUIRE === "pages") {
   console.log("Compte gratuit photographié");
 } else if (!CONSTRUIRE) {
   const { ctx, page } = await ouvrir(ws);
