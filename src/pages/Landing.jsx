@@ -505,8 +505,8 @@ function Branchements() {
         </div>
       </div>
       <div className="relative mx-auto aspect-square w-full max-w-[560px]">
-        <div className="absolute inset-[4%] rounded-full border border-white/70 bg-white/25 backdrop-blur-[2px]" />
-        <div className="absolute inset-[21%] rounded-full border border-white/70 bg-white/30" />
+        <div className="absolute inset-[6%] rounded-full border border-white/70 bg-white/25 backdrop-blur-[2px]" />
+        <div className="absolute inset-[23%] rounded-full border border-white/70 bg-white/30" />
         <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full" aria-hidden="true">
           {places.map((p) => <line key={p.n} x1="50" y1="50" x2={p.x} y2={p.y} stroke="rgba(11,27,51,.22)" strokeWidth=".25" strokeDasharray="1.2 1.2" style={{ animation: `fil ${2 + p.i * 0.3}s linear infinite` }} />)}
         </svg>
