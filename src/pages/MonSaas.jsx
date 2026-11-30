@@ -44,7 +44,8 @@ export default function MonSaas({ page }) {
   const { ws } = useWs();
   const nav = useNavigate();
   if (m === undefined) return <div className="py-24 grid place-items-center"><Spinner /></div>;
-  if (!m) return <PasEncore />;
+  // Pas encore de projet : l'atelier (et les autres pages du projet) affichent d'abord « Qu'est-ce qu'on construit ? »
+  if (!m) return page === "atelier" ? <Navigate to="/explorer/mon-saas?atelier=1" replace /> : <PasEncore />;
   if (page === "atelier") return <Chantier ws={ws} nav={nav} init={{ domaine: m.domaine, nom: m.projet?.inspire?.nom ?? m.domaine ?? m.nom, projet: m.projet ? { id: m.projet.id, nom: m.projet.nom, pitch: m.projet.pitch, cible: m.projet.cible } : null, app: m.app }} atelier />;
   if (page === "dossier") return m.domaine ? <Navigate to={`/explorer/lancer?d=${encodeURIComponent(m.domaine)}`} replace /> : <PasEncore />;
   return (
@@ -328,6 +329,7 @@ function PasEncore() {
   return (
     <Carte className="mx-auto mt-10 max-w-2xl">
       <div className="py-4">
+        {/atelier=1/.test(window.location.hash) && <p className="mb-4 rounded-xl bg-[#EEF4FF] px-4 py-3 text-center text-[14px] text-[#1E3A8A]">L'atelier s'ouvre dès que ton premier projet est construit. Décris ton idée juste en dessous : ensuite, tu modifies tout dans l'atelier.</p>}
         <h1 className="text-center text-[22px] font-bold">Qu'est-ce qu'on construit ?</h1>
         <p className="mt-1 text-center text-[14px] text-[#616161]">Décris ton idée en une phrase. Bingoo! te montre l'aperçu, puis le construit, le teste et le met en ligne.</p>
         <form onSubmit={lancer} className="mt-5 rounded-2xl border border-[#E3E3E3] bg-white p-3">

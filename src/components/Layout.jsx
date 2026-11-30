@@ -249,7 +249,8 @@ function rubriques(ws, invite, projet) {
       { titre: "Mon projet", items: [
         { to: "/explorer/mon-saas", label: "Accueil", icon: "today", also: ["/explorer/reglages-saas"] },
         { to: "/explorer/connecteur", label: "Construire avec mon IA", icon: "spark" },
-        ...(projet ? [{ to: "/explorer/atelier", label: "Atelier", icon: "chat" }] : []),
+        // L'atelier est toujours dans le menu (sans projet, il invite à décrire son idée d'abord)
+        { to: "/explorer/atelier", label: "Atelier", icon: "chat" },
         ...(projet && !["outil", "site"].includes(projet.type) ? [{ to: "/explorer/clients", label: "Premiers clients", icon: "users", also: ["/explorer/methodes"] }] : []),
         ...(projet ? [{ to: "/explorer/video", label: "Vidéo pub et TikTok", icon: "video", also: ["/explorer/tiktok"] }] : []),
         ...(projet && projet.type !== "outil" ? [{ to: "/explorer/dossier", label: "Mon dossier", icon: "doc", also: ["/explorer/lancer"] }] : []),
