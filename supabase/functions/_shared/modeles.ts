@@ -9,7 +9,8 @@ export { specBoutique, specFormation, specFormulaires, specNotes, specRecrutemen
 
 /** Le modèle qui convient au projet, ou null (construction classique écran par écran). */
 // Chaque famille marque des points selon les mots du projet ; la plus présente l'emporte.
-export function modeleDe(p: any): string | null {
+// seuil : nombre de mots du métier à trouver (2 pour une idée courte tapée en « App web », 3 pour un projet décrit en entier)
+export function modeleDe(p: any, seuil = 3): string | null {
   const t = [p?.pitch, p?.cible, p?.probleme, ...(p?.equivalences ?? []).map((x: any) => x?.chez_toi), ...(p?.mvp ?? []).map((x: any) => x?.fonction)].join(" ").toLowerCase();
   const n = (re: RegExp) => (t.match(re) ?? []).length;
   // Pas pour un logiciel dont le cœur est ailleurs (billetterie, location de biens, restaurant…). Mots entiers : « tableau de bord » n'est pas une « table »
@@ -27,7 +28,7 @@ export function modeleDe(p: any): string | null {
     fidelite: n(/fid[ée]lit[ée]|fid[ée]lis\w*|cartes? (de )?fid|points? de fid|programme de points|cumul\w* (des )?points|r[ée]compenses?|parrainage/g),
     interventions: n(/interventions?|techniciens?|d[ée]pannages?|sur le terrain|terrain|rapports? d.intervention|bons? d.intervention|tourn[ée]es?|maintenance|chantiers? (du jour|en cours)|planning (des |d.)?([ée]quipes?|techniciens?|interventions?)/g),
     emporter: n(/click.?(and|&|et).?collect|[àa] emporter|vente [àa] emporter|commandes? (en ligne )?[àa] (emporter|retirer)|retrait (en|au) (magasin|boutique|comptoir)|heure de retrait|commande (puis|et) retrait|pr[ée]commande (de )?repas/g),
-    locatif: n(/gestion locative|loyers?|locataires?|bailleurs?|propri[ée]taires? (bailleurs?|de logements?)|quittances?|biens? (immobiliers? )?(en|à la) location|parc locatif|baux?\b|d[ée]p[ôo]t de garantie|candidatures? (de |des )?locataires?/g),
+    locatif: n(/gestion locative|loyers?|appartements? (en location|lou[ée]s|[àa] louer)|mes appartements|locataires?|bailleurs?|propri[ée]taires? (bailleurs?|de logements?)|quittances?|biens? (immobiliers? )?(en|à la) location|parc locatif|baux?\b|d[ée]p[ôo]t de garantie|candidatures? (de |des )?locataires?/g),
     espace: n(/espace clients?|portail clients?|extranet|pi[èe]ces? (justificatives? )?[àa] fournir|documents? [àa] fournir|partag\w* (de |des )?documents?|[ée]change de documents?|suivi (de |des )?dossiers?|avancement (du |des )?dossiers?|cabinet (comptable|d.avocats?|de conseil)|expert.comptable|courtier/g),
     annuaire: n(/annuaires?|r[ée]pertoires?|r[ée]f[ée]rencement (de |des )?(pros|professionnels|artisans|prestataires)|trouver (un|une|le bon) (professionnel|artisan|prestataire|th[ée]rapeute|coach)|mises? en relation|fiches? (de |des )?(professionnels?|prestataires?|artisans?)|guide (des|de) (bonnes )?adresses/g),
     evenements: n(/billett?erie|billets?|[ée]v[ée]nements?|spectacles?|concerts?|soir[ée]es?|places? (de |pour )?(spectacle|concert|soir[ée]e)|r[ée]server sa place|jauge|festival|ateliers? (collectifs?|du mois)/g),
@@ -49,14 +50,14 @@ export function modeleDe(p: any): string | null {
   if (estimation >= 2 || (estimation >= 1 && /simulat|estimateur|configurateur|calculateur de (prix|tarifs?|co[ûu]ts?|devis)/.test(t))) return "estimation";
   const [autre1, score1] = Object.entries(autres).sort((x, y) => y[1] - x[1])[0];
   const best = Math.max(reservation, devis, crm);
-  if (score1 >= 3 && score1 > best && score1 > ecriture) return autre1;
+  if (score1 >= seuil && score1 > best && score1 > ecriture) return autre1;
   // Appli grand public ou communauté (sport, progression, habitudes, révisions…) : pas un modèle de réservation ou de devis,
   // même si elle parle de « séances » ; le générateur libre la conçoit pour la personne elle-même
   const grandPublic = n(/entra[iî]nements?|progression|objectifs?|d[ée]fis?|classements?|communaut|coureurs?|course à pied|musculation|habitudes?|r[ée]visions?|nutrition|calories|journal|records?|motivation|apprentissage/g);
   if (grandPublic >= 4 && grandPublic >= best) return null;
-  if (ecriture >= 3 && ecriture > best) return "ecriture";
+  if (ecriture >= seuil && ecriture > best) return "ecriture";
   // Une mention en passant (« facturation », « une séance ») ne fait pas d'un logiciel de fidélité un outil de devis
-  if (best < 3) return null;
+  if (best < seuil) return null;
   if (crm >= best && crm > devis && crm > reservation) return "crm";
   return devis > reservation ? "devis" : "reservation";
 }
