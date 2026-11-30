@@ -508,12 +508,6 @@ const Chiffre = ({ v, l }) => <div className="mt-4"><p className="text-[24px] fo
 const Coche = ({ children }) => <p className="mt-5 flex items-start gap-2.5 rounded-xl bg-white/[.07] px-3.5 py-3 text-[12.5px] leading-snug text-white/85"><span className="mt-px grid h-4 w-4 shrink-0 place-items-center rounded-full border border-[#D9F96B] text-[9px] text-[#D9F96B]">✓</span>{children}</p>;
 
 function TroisTemps({ versIdee, voir }) {
-  const refs = useRef([]); const [actif, setActif] = useState(0);
-  useEffect(() => {
-    // L'étape active : la dernière dont le haut a passé le milieu de l'écran
-    const maj = () => { let k = 0; refs.current.forEach((el, i) => { if (el && el.getBoundingClientRect().top < innerHeight * 0.55) k = i; }); setActif(k); };
-    maj(); addEventListener("scroll", maj, { passive: true }); return () => removeEventListener("scroll", maj);
-  }, []);
   const visuels = [
     <div key="0" className="relative sm:h-[440px]">
       <img src="/accueil/obj-ecrans.webp" alt="" className="pointer-events-none absolute -right-6 -top-6 hidden w-[40%] sm:block drop-shadow-[0_30px_30px_rgba(11,27,51,.25)]" loading="lazy" />
@@ -542,19 +536,12 @@ function TroisTemps({ versIdee, voir }) {
     </div>,
   ];
   return (
-    <div className="mx-auto mt-16 grid max-w-[1120px] gap-10 lg:grid-cols-[150px_minmax(0,1fr)]">
-      <nav aria-label="Étapes" className="hidden lg:block">
-        <div className="sticky top-36 flex gap-4">
-          <div className="relative w-[3px] rounded-full bg-ink/10"><div className="absolute inset-x-0 top-0 rounded-full bg-ink transition-all duration-500" style={{ height: `${((actif + 1) / ETAPES.length) * 100}%` }} /></div>
-          <ol className="space-y-7 py-1">{ETAPES.map((e, k) => <li key={e.h}><button onClick={() => refs.current[k]?.scrollIntoView({ behavior: "smooth", block: "center" })} className={cx("text-left text-[13px] leading-tight transition", k === actif ? "font-semibold text-ink" : "text-ink/35 hover:text-ink/60")}><span className="tnum">0{k + 1}</span><br />{e.court}</button></li>)}</ol>
-        </div>
-      </nav>
+    <div className="mx-auto mt-16 max-w-[1120px]">
       <ol className="space-y-24 sm:space-y-40">
         {ETAPES.map((e, k) => (
-          <li key={e.h} ref={(el) => (refs.current[k] = el)} data-k={k} className="grid items-center gap-10 md:grid-cols-[minmax(0,.85fr)_minmax(0,1.15fr)] md:gap-14">
+          <li key={e.h} data-k={k} className="grid items-center gap-10 md:grid-cols-[minmax(0,.85fr)_minmax(0,1.15fr)] md:gap-14">
             <div>
-              <span className="grid h-9 w-9 place-items-center rounded-full bg-[#D9F96B] text-[13px] font-semibold text-[#0B1B33] tnum">0{k + 1}</span>
-              <h3 className="mt-5 text-[44px] sm:text-[56px] font-medium leading-[.95] tracking-[-.05em] text-ink">{e.h}</h3>
+              <h3 className="text-[44px] sm:text-[56px] font-medium leading-[.95] tracking-[-.05em] text-ink">{e.h}</h3>
               <p className="mt-5 max-w-[440px] text-[16px] leading-relaxed text-ink-soft">{e.d}</p>
               {e.btn && <button onClick={k === 0 ? versIdee : voir} className="mt-7 inline-flex items-center gap-2 rounded-full border border-ink/80 bg-white/40 px-4 py-2 text-[13.5px] font-medium text-ink backdrop-blur-sm transition hover:bg-ink hover:text-white">{e.btn} <Arrow className="h-3.5 w-3.5" /></button>}
             </div>
@@ -697,7 +684,7 @@ export default function Landing() {
               <div>
                 <Tete n="02" rub="Un site qui te plaît" titre="Tu as vu un site qui te plaît ? Colle son adresse." />
                 <ul className="mt-8 grid gap-2">
-                  {["Bingoo! le lit point par point : couleurs, polices, rubriques, ce que c'est", "Tu choisis ton nom et tu ajoutes ton logo", "Bingoo! construit ta version, dans la même ambiance, avec tes propres textes"].map((x, k) => <li key={x} className="flex items-center gap-4 rounded-[14px] bg-white/75 backdrop-blur-sm px-4 py-3.5 text-[15px] text-ink"><span className="ciel-mono grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white text-[11px] text-ink tnum">0{k + 1}</span>{x}</li>)}
+                  {["Bingoo! le lit point par point : couleurs, polices, rubriques, ce que c'est", "Tu choisis ton nom et tu ajoutes ton logo", "Bingoo! construit ta version, dans la même ambiance, avec tes propres textes"].map((x, k) => <li key={x} className="flex items-center gap-4 rounded-[14px] bg-white/75 backdrop-blur-sm px-4 py-3.5 text-[15px] text-ink">{x}</li>)}
                 </ul>
                 <p className="ciel-mono mt-5 text-[10.5px] uppercase tracking-[.1em] text-ink-faint">Jamais leurs textes, leurs images, leur nom ni leur logo.</p>
               </div>
