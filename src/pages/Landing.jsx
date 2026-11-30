@@ -485,6 +485,23 @@ function useVisiteComptee() {
     compter("visite");
   }, []);
 }
+/** Une vidéo motion design faite par Bingoo! (Vitrine 3D d'un restaurant), en lecture automatique et en grand */
+function VideoMotion({ versVideo }) {
+  const ref = useRef(null);
+  useLectureAuto(ref);
+  return (
+    <div id="video-motion" className="mx-auto max-w-[1240px] scroll-mt-24 text-center">
+      <p className="ciel-mono text-[11px] uppercase tracking-[.16em] text-ink">Vidéo motion design</p>
+      <h2 className="mx-auto mt-5 max-w-[820px] text-[34px] sm:text-[52px] font-medium leading-[1.04] tracking-[-.045em] text-ink">Ton site, en film.</h2>
+      <p className="mx-auto mt-4 max-w-[520px] text-[16px] text-ink-soft">Cette vidéo a été faite par Bingoo! à partir du site d'un restaurant : sa page qui défile en 3D, ses objets, ses couleurs.</p>
+      <div className="mt-10 rounded-[28px] bg-white/70 p-2.5 backdrop-blur-sm shadow-[0_40px_80px_-40px_rgba(11,27,51,.55)]">
+        <video ref={ref} src="/videos/paysage/vitrine3d-comptoir.mp4" poster="/videos/paysage/vitrine3d-comptoir.jpg" muted loop playsInline preload="metadata" className="block aspect-video w-full rounded-[20px] bg-[#0B1B33] object-cover" aria-label="Vidéo motion design Vitrine 3D d'un restaurant, faite par Bingoo!" />
+      </div>
+      <button onClick={versVideo} className="mt-8 inline-flex items-center gap-2 rounded-full border border-ink/80 bg-white/40 px-5 py-2.5 text-[14px] font-medium text-ink backdrop-blur-sm transition hover:bg-ink hover:text-white">Créer ma vidéo <Arrow className="h-3.5 w-3.5" /></button>
+    </div>
+  );
+}
+
 /** « Comment ça marche » : rail des étapes à gauche (suit le défilement), grand titre, et à droite de vraies captures de
  * Bingoo! dans des cartes posées sur le ciel, avec une carte bleu nuit et un objet 3D par étape */
 const ETAPES = [
@@ -646,7 +663,9 @@ export default function Landing() {
 
         {/* Le film de Bingoo! */}
         <section className="px-5 sm:px-10 pt-14 pb-20 text-center">
-          <div id="film" className="mx-auto max-w-[1120px] scroll-mt-24 text-left">
+          {/* Une vraie vidéo motion design faite par Bingoo!, en grand */}
+          <VideoMotion versVideo={() => nav("/explorer/motion")} />
+          <div id="film" className="mx-auto mt-24 max-w-[1120px] scroll-mt-24 text-left">
             <FilmAuto />
             <p className="mt-3 text-[13px] text-ink-faint">Film réel, accéléré : une idée tapée, Bingoo! qui construit, le résultat en ligne.</p>
           </div>
