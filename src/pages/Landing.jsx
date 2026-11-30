@@ -476,6 +476,41 @@ function useVisiteComptee() {
     compter("visite");
   }, []);
 }
+/** Tarifs de l'accueil (30 nov. 2026) : le thème de la page Abonnement (noir profond, ruban de lumière, cartes en verre),
+ * posé sur le ciel ; bascule mois / année ; chaque carte mène au champ d'idée */
+function TarifsVerre({ versIdee }) {
+  const [annee, setAnnee] = useState(false);
+  const VERRE = "relative flex flex-col overflow-hidden rounded-[30px] border border-white/15 bg-[linear-gradient(160deg,rgba(255,255,255,.08),rgba(255,255,255,.015))] p-7 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,.12)] sm:p-8";
+  const LUEUR = "border-[#BFE3FF]/60 shadow-[0_0_0_1px_rgba(160,210,255,.25),0_0_42px_rgba(90,170,255,.35),inset_0_0_36px_rgba(140,200,255,.18)]";
+  const cartes = [
+    ["Aperçu", "0 €", "", "un par compte, sans carte bancaire", ["L'aperçu de ton idée : nom, écrans, rendu", "Sans carte bancaire", "Rien n'est mis en ligne avant l'abonnement"], "Essayer gratuitement"],
+    ["Essentiel", annee ? "99,90 €" : "9,99 €", annee ? "/an" : "/mois", annee ? "HT, 2 mois offerts" : "HT, sans engagement · 2 mois offerts à l'année", ["1 site ou SaaS en ligne", "Comptes clients et paiements sur ton Stripe", "30 modifications et 5 vidéos par mois"], "Commencer"],
+    ["Pro", annee ? "249,90 €" : "24,99 €", annee ? "/an" : "/mois", annee ? "HT, 2 mois offerts" : "HT, sans engagement · 2 mois offerts à l'année", ["Jusqu'à 3 sites ou SaaS en ligne", "Sur ton nom de domaine, sans le badge Bingoo!", "100 modifications et 20 vidéos par mois"], "Commencer"],
+  ];
+  return (
+    <div className="relative isolate mt-12 overflow-hidden rounded-[36px] bg-[#030303] px-5 pb-10 pt-24 text-white shadow-[0_50px_100px_-50px_rgba(11,27,51,.8)] sm:px-10 sm:pt-32">
+      <img src="/accueil/tarifs-ruban.jpg" alt="" aria-hidden="true" className="pointer-events-none absolute -right-[20%] top-0 -z-10 w-[125%] max-w-none select-none opacity-90 sm:-right-[6%] sm:w-[92%]" style={{ maskImage: "radial-gradient(75% 70% at 55% 45%, #000 55%, transparent 100%)", WebkitMaskImage: "radial-gradient(75% 70% at 55% 45%, #000 55%, transparent 100%)" }} loading="lazy" />
+      <p aria-hidden="true" className="pointer-events-none absolute left-1/2 top-[10px] -z-10 -translate-x-1/2 select-none whitespace-nowrap text-[110px] font-bold leading-none tracking-[-.06em] text-transparent sm:top-[-6px] sm:text-[210px]" style={{ backgroundImage: "linear-gradient(180deg,rgba(60,120,255,.55),rgba(40,90,200,.06))", WebkitBackgroundClip: "text", backgroundClip: "text" }}>Tarifs</p>
+      <div className="grid gap-5 md:grid-cols-3">
+        {cartes.map(([t, prix, per, sous, l, btn], k) => (
+          <div key={t} className={cx(VERRE, k === 2 && LUEUR)}>
+            <p className="text-[24px] font-normal leading-none tracking-[-.02em]">{t}</p>
+            <p className="mt-3 flex flex-wrap items-baseline gap-x-1.5 whitespace-nowrap"><span className="text-[44px] font-medium leading-none tracking-[-.05em] tnum lg:text-[52px]">{prix}</span>{per && <span className="text-[19px] text-white/55">{per}</span>}</p>
+            <p className="mt-2 min-h-[38px] text-[13px] text-white/50">{sous}</p>
+            <ul className="mt-5 flex-1 space-y-3.5">{l.map((x) => <li key={x} className="flex items-center gap-3 text-[14px] text-white/85"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white/[.12]"><Check className="h-3.5 w-3.5 text-white" /></span>{x}</li>)}</ul>
+            <button onClick={versIdee} className="mt-7 w-full rounded-full bg-white px-5 py-3 text-[15px] font-medium text-black transition hover:bg-white/85">{btn}</button>
+          </div>))}
+      </div>
+      <div className="mt-8 flex flex-wrap items-center gap-4">
+        <button role="switch" aria-checked={annee} aria-label="Payer à l'année" onClick={() => setAnnee(!annee)} className={cx("relative h-[34px] w-[62px] rounded-full border transition", annee ? "border-white bg-white" : "border-white/30 bg-white/10")}>
+          <span className={cx("absolute top-1/2 h-[26px] w-[26px] -translate-y-1/2 rounded-full transition-all", annee ? "left-[31px] bg-black" : "left-[3px] bg-white")} />
+        </button>
+        <span className="text-[17px] text-white/85">{annee ? "À l'année : 2 mois offerts" : "Au mois"}</span>
+      </div>
+    </div>
+  );
+}
+
 /** Intégrations : Bingoo! au centre, ses outils en deux couronnes reliées au centre, et ce qui reste au membre */
 const CATEGORIES_OUTILS = [["Paiements", ["Stripe"]], ["Mesure d'audience", ["Google Analytics", "Meta Pixel", "Google Tag Manager"]], ["Rendez-vous et e-mails", ["Calendly", "Mailchimp"]], ["Automatisations", ["Zapier", "Make", "n8n"]], ["Code et IA", ["GitHub", "Claude", "ChatGPT"]]];
 const COURONNES = [["Stripe", "Google Analytics", "Calendly", "Zapier", "GitHub", "Meta Pixel"], ["Mailchimp", "Make", "n8n", "Claude", "ChatGPT", "Google Tag Manager"]];
@@ -768,20 +803,7 @@ export default function Landing() {
           {/* 8. Tarifs */}
           <section id="prix" className={SECTION}>
             <Tete n="06" rub="Tarifs" titre="L'aperçu est gratuit. Tu paies pour construire." />
-            <div className="mt-12 grid gap-3 rounded-[22px] bg-white/75 p-3 backdrop-blur-sm md:grid-cols-3">
-              {[
-                ["Aperçu gratuit", "0 €", "un par compte", ["L'aperçu de ton idée : nom, écrans, rendu à partir d'un modèle", "Sans carte bancaire", "Rien n'est mis en ligne avant l'abonnement"]],
-                ["Essentiel", "9,99 €", "par mois sans engagement · 2 mois offerts à l'année", ["1 site ou SaaS en ligne", "Comptes clients et paiements sur ton Stripe", "30 modifications et 5 vidéos par mois"]],
-                ["Pro", "24,99 €", "par mois sans engagement · 2 mois offerts à l'année", ["Jusqu'à 3 sites ou SaaS en ligne", "Sur ton nom de domaine, sans le badge Bingoo!", "100 modifications et 20 vidéos par mois"]],
-              ].map(([t, p, sous, l], k) => (
-                <div key={t} className={cx("rounded-[16px] p-7 sm:p-8", k === 2 ? "bg-[#0B1B33] text-white" : "bg-white")}>
-                  <p className={cx("ciel-mono inline-block rounded-full px-3 py-1 text-[11px] uppercase tracking-[.14em]", k === 2 ? "bg-[#D9F96B] text-[#0B1B33]" : "bg-[#EAF3FC] text-[#0B1B33]")}>{t}</p>
-                  <p className="mt-6 text-[48px] font-medium leading-none tracking-[-.05em] tnum">{p}</p>
-                  <p className={cx("mt-2 text-[13.5px]", k === 2 ? "text-white/65" : "text-ink-soft")}>{sous}</p>
-                  <ul className="mt-7 space-y-3 text-[15px]">{l.map((x) => <li key={x} className="flex gap-2.5"><Check className={cx("mt-1 h-4 w-4 shrink-0", k === 2 ? "text-[#D9F96B]" : "text-[#1765E8]")} />{x}</li>)}</ul>
-                </div>
-              ))}
-            </div>
+            <TarifsVerre versIdee={versIdee} />
             <div className="mt-8 grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
               <p className="text-[15px] leading-relaxed text-ink-soft"><b className="font-semibold text-ink">Tu ne paies jamais nos erreurs.</b> Bingoo! teste tout ce qu'il construit : un défaut trouvé par le test est corrigé gratuitement. Une modification qui ne te convient pas ? Tu l'annules dans les 48 h et elle t'est rendue. Changer un texte, une photo, une police ou l'ordre de tes sections ne coûte jamais rien.</p>
               <p className="text-[15px] leading-relaxed text-ink-soft">Sans engagement. Tes clients te paient directement sur ton Stripe : Bingoo! ne prend rien sur tes ventes. Une question ? Réponse immédiate dans Bingoo!, et un humain en français sous 24 h.</p>
