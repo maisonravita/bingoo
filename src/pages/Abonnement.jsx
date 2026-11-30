@@ -21,6 +21,11 @@ const CONTACT = "bingoo@maisonravita.fr";
 const VERRE = "relative overflow-hidden rounded-[34px] border border-white/15 bg-[linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.015))] backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,.12)]";
 const LUEUR = "border-[#BFE3FF]/60 shadow-[0_0_0_1px_rgba(160,210,255,.25),0_0_42px_rgba(90,170,255,.35),inset_0_0_36px_rgba(140,200,255,.18)]";
 const BOUTON = "mt-6 w-full rounded-full bg-white px-5 py-3 text-[15px] font-medium text-black transition hover:bg-white/85 disabled:opacity-50";
+// Affichées tout de suite au chargement, remplacées par celles du serveur dès qu'elles arrivent (mêmes prix, mêmes clés)
+const PLANS_DEFAUT = [
+  { key: "explorer_pro", label: "Essentiel", price: 9.99, periodes: [{ key: "mois", parMois: 9.99, inclus: ["1 site ou SaaS en ligne, à ton nom", "Comptes clients et paiements sur ton Stripe", "30 modifications par mois dans l'atelier", "5 vidéos motion design par mois", "Ton plan pour tes 10 premiers clients", "L'assistant IA de ton site ou SaaS"] }, { key: "an", total: 99.9 }] },
+  { key: "lancer_pro", label: "Pro", price: 24.99, periodes: [{ key: "mois", parMois: 24.99, inclus: ["Jusqu'à 3 sites ou SaaS en ligne", "Sur ton nom de domaine", "Sans le badge « Built by Bingoo! » ni le « Fait avec Bingoo! » des vidéos", "100 modifications par mois dans l'atelier", "20 vidéos motion design par mois", "1 000 réponses de l'assistant IA par mois"] }, { key: "an", total: 249.9 }] },
+];
 const Coche = () => <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white/[.12]"><svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg></span>;
 
 /** Prospects contactés ce mois-ci : le quota de la formule, le report, les recharges, et le bouton +100. */
@@ -265,8 +270,8 @@ export default function Abonnement() {
   const [yearly, setYearly] = useState(false);
   useEffect(() => { supabase.rpc("ai_month", { p_ws: ws.id }).then(({ data }) => setAi(data ?? null)); }, [ws.id]);
   const [payments, setPayments] = useState(true);
-  const [fond, setFond] = useState(null);
-  useEffect(() => { fn("plans").then((r) => { setFond(r.fondateur ?? null); setPlans(r.plans ?? []); setPacks(r.packs ?? []); setCPacks(r.credit_packs ?? []); setPPack(r.prospect_pack ?? null); setDemarrage(r.demarrage ?? null); setPayments(r.payments !== false); }).catch(() => {}); }, []);
+  const [fond, setFond] = useState(null), [charge, setCharge] = useState(false);
+  useEffect(() => { fn("plans").then((r) => { setFond(r.fondateur ?? null); setPlans(r.plans ?? []); setPacks(r.packs ?? []); setCPacks(r.credit_packs ?? []); setPPack(r.prospect_pack ?? null); setDemarrage(r.demarrage ?? null); setPayments(r.payments !== false); }).catch(() => {}).finally(() => setCharge(true)); }, []);
   useEffect(() => {
     const q = new URLSearchParams(loc.search);
     if (q.get("paiement") === "ok") { toast("Paiement confirmé, merci ! Ton abonnement s'active dans quelques secondes.", "good"); setTimeout(reload, 4000); }
@@ -308,8 +313,9 @@ export default function Abonnement() {
   const actifSub = ws.stripe_subscription && ["active", "trialing", "past_due"].includes(ws.plan_status);
   const finPack = ws.pack_ends && !ws.stripe_subscription ? new Date(ws.pack_ends) : null;
   const sous = { explorer_pro: "Ton site ou ton SaaS, à ton nom", lancer_pro: "Pour aller plus loin : 3 projets, ton domaine" };
-  const formules = ["explorer_pro", "lancer_pro"].map((k) => plans.find((p) => p.key === k)).filter(Boolean);
-  const avecPack = !actifSub && demarrage;
+  const formules = ["explorer_pro", "lancer_pro"].map((k) => (plans.length ? plans : PLANS_DEFAUT).find((p) => p.key === k)).filter(Boolean);
+  const pack = demarrage ?? (charge ? null : { price: 9.99 });
+  const avecPack = !actifSub && pack;
   const blocsSuivi = (<>
     {!saas && <Quota q={quota} pack={pPack} payments={payments} busy={busy} onBuy={(k) => go("billing-recharge", undefined, k)} />}
     {!saas && <Garantie g={gar} />}
@@ -346,7 +352,7 @@ export default function Abonnement() {
 
         {/* Les formules */}
         <div className={cx("mt-16 grid gap-5 sm:mt-24", avecPack ? "lg:grid-cols-3" : "mx-auto max-w-[860px] sm:grid-cols-2")}>
-          {avecPack && <PackCarte demarrage={demarrage} finPack={finPack} busy={busy} payments={payments} onGo={goPack} />}
+          {avecPack && <PackCarte demarrage={pack} finPack={finPack} busy={busy} payments={payments} onGo={goPack} />}
           {formules.map((p) => {
             const per = p.periodes?.find((x) => x.key === "mois") ?? p.periodes?.[0], an = p.periodes?.find((x) => x.key === "an");
             const actif = ws.plan === p.key && actifSub;
@@ -359,7 +365,7 @@ export default function Abonnement() {
                 <p className="mt-4 text-[13.5px] leading-snug text-white/70">{sous[p.key]}.</p>
                 <ul className="mt-6 flex-1 space-y-3.5">{(per?.inclus ?? []).map((x) => <li key={x} className="flex items-center gap-3 text-[13.5px] text-white/85"><Coche />{x}</li>)}</ul>
                 {actif ? <span className="mt-6 rounded-full border border-emerald-300/40 bg-emerald-400/10 px-5 py-3 text-center text-[14px] font-medium text-emerald-200">Ta formule actuelle</span>
-                  : <button disabled={!!busy || !payments} onClick={() => go("billing-checkout", p.key, undefined, annuel ? "an" : "mois")} className={BOUTON}>{busy === p.key || busy === (annuel ? "an" : "mois") ? "…" : `Choisir ${p.label}`}</button>}
+                  : <button disabled={!!busy || !payments || !charge} onClick={() => go("billing-checkout", p.key, undefined, annuel ? "an" : "mois")} className={BOUTON}>{busy === p.key || busy === (annuel ? "an" : "mois") ? "…" : `Choisir ${p.label}`}</button>}
               </div>
             );
           })}

@@ -505,7 +505,7 @@ if (CONSTRUIRE === "page-membre") {
   const [wsP, route = "abonnement"] = String(process.env.IDEE || "").split(":");
   const { ctx, page } = await ouvrir(wsP.replace(/[^a-f0-9-]/g, ""));
   page.on("pageerror", (e) => console.log("   erreur :", e.message.slice(0, 200)));
-  await page.goto(`${SITE}/?c=${Date.now()}#/${route.replace(/[^a-z0-9/-]/g, "")}`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await page.waitForTimeout(5000);
+  await page.goto(`${SITE}/?c=${Date.now()}#/${route.replace(/[^a-z0-9/-]/g, "")}`, { waitUntil: "domcontentloaded", timeout: 60000 }).catch(() => null); await page.waitForTimeout(1200); await page.screenshot({ path: `${DOSSIER}/membre-debut.png` }); await page.waitForTimeout(5000);
   const h = await page.evaluate(() => document.documentElement.scrollHeight);
   for (let k = 0, y = 0; y < h && k < 6; k++, y += 800) { await page.evaluate((v) => scrollTo(0, v), y); await page.waitForTimeout(900); await page.screenshot({ path: `${DOSSIER}/membre-${k}.png` }); }
   console.log("✓ page-membre", route, h); await ctx.close();
