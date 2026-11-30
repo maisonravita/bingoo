@@ -338,7 +338,7 @@ export async function preparerPolice(police = "Plus Jakarta Sans") {
 /** Export image par image (WebCodecs) : chaque image est dessinée à son instant exact, puis encodée en H.264.
  * Rien ne dépend de la vitesse de l'ordinateur : la vidéo est toujours fluide (30 images par seconde pile).
  * La musique est rendue hors temps réel (OfflineAudioContext) puis encodée en AAC (ou Opus). */
-async function exporterImageParImage(canvas, dessinerA, onProgres, musique, graine, duree, { instants = null, coupes = [], avant = null } = {}) {
+async function exporterImageParImage(canvas, dessinerA, onProgres, musique, graine, duree, { instants = null, coupes = [], avant = null, voix = null } = {}) {
   const { Muxer, ArrayBufferTarget } = await import("mp4-muxer");
   const W = canvas.width, H = canvas.height, FPS = 30, N = Math.round(duree * FPS);
   // H.264 d'abord (lu partout, iPhone compris) ; VP9 si le navigateur n'a pas d'encodeur H.264
@@ -349,11 +349,13 @@ async function exporterImageParImage(canvas, dessinerA, onProgres, musique, grai
   }
   if (!codec) throw new Error("Aucun encodeur vidéo");
   // La musique, rendue d'un coup, à la même durée que l'image
+  // La voix off (ElevenLabs) : posée par-dessus la musique, qui baisse un peu pendant qu'elle parle
   let son = null;
-  if (musique) {
-    const { jouerMusique } = await import("./musiqueVideo.js");
+  if (musique || voix) {
     const RATE = 48000, oac = new OfflineAudioContext(2, Math.ceil((duree + 0.2) * RATE), RATE);
-    jouerMusique(oac, oac.destination, musique, duree + 0.2, 0.02, graine, coupes);
+    const fond = oac.createGain(); fond.gain.value = voix ? 0.45 : 1; fond.connect(oac.destination);
+    if (musique) { const { jouerMusique } = await import("./musiqueVideo.js"); jouerMusique(oac, fond, musique, duree + 0.2, 0.02, graine, coupes); }
+    if (voix) { const vb = await oac.decodeAudioData(voix.slice(0)); const src = oac.createBufferSource(); src.buffer = vb; src.connect(oac.destination); src.start(0.4); }
     const buf = await oac.startRendering();
     for (const [c, m] of [["mp4a.40.2", "aac"], ["opus", "opus"]]) {
       const r = await AudioEncoder.isConfigSupported({ codec: c, sampleRate: RATE, numberOfChannels: 2, bitrate: 160_000 }).catch(() => null);
@@ -406,16 +408,16 @@ async function exporterImageParImage(canvas, dessinerA, onProgres, musique, grai
 /** Enregistre la vidéo complète avec la musique choisie ; renvoie { blob, ext }.
  * Image par image quand le navigateur le permet (fluide sur toutes les machines), sinon en temps réel. */
 export async function exporterVideo(canvas, dessinerA, onProgres, musique = null, graine = 0, duree = DUREE, opts = {}) {
-  if (typeof window !== "undefined" && window.VideoEncoder && window.VideoFrame && (!musique || (window.AudioEncoder && window.OfflineAudioContext))) {
+  if (typeof window !== "undefined" && window.VideoEncoder && window.VideoFrame && (!(musique || opts.voix) || (window.AudioEncoder && window.OfflineAudioContext))) {
     try { return await exporterImageParImage(canvas, dessinerA, onProgres, musique, graine, duree, opts); }
     catch (e) { console.warn("Export image par image impossible, enregistrement en temps réel", e); }
   }
-  return exporterTempsReel(canvas, dessinerA, onProgres, musique, graine, duree);
+  return exporterTempsReel(canvas, dessinerA, onProgres, musique, graine, duree, opts.voix);
 }
 
-async function exporterTempsReel(canvas, dessinerA, onProgres, musique = null, graine = 0, duree = DUREE) {
+async function exporterTempsReel(canvas, dessinerA, onProgres, musique = null, graine = 0, duree = DUREE, voix = null) {
   const DUREE_V = duree;
-  const avecSon = !!musique;
+  const avecSon = !!musique || !!voix;
   const types = avecSon
     ? ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=avc1,mp4a.40.2", "video/mp4;codecs=avc1,opus", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"]
     : ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"];
@@ -425,10 +427,11 @@ async function exporterTempsReel(canvas, dessinerA, onProgres, musique = null, g
   let ac = null, flux = image;
   if (avecSon) {
     // La musique est composée en direct et enregistrée avec l'image (rien ne sort des haut-parleurs)
-    const { jouerMusique } = await import("./musiqueVideo.js");
     ac = new (window.AudioContext || window.webkitAudioContext)();
     const dest = ac.createMediaStreamDestination();
-    jouerMusique(ac, dest, musique, DUREE_V + 0.2, ac.currentTime + 0.02, graine);
+    const fond = ac.createGain(); fond.gain.value = voix ? 0.45 : 1; fond.connect(dest);
+    if (musique) { const { jouerMusique } = await import("./musiqueVideo.js"); jouerMusique(ac, fond, musique, DUREE_V + 0.2, ac.currentTime + 0.02, graine); }
+    if (voix) { const vb = await ac.decodeAudioData(voix.slice(0)); const src = ac.createBufferSource(); src.buffer = vb; src.connect(dest); src.start(ac.currentTime + 0.4); }
     flux = new MediaStream([...image.getVideoTracks(), ...dest.stream.getAudioTracks()]);
   }
   const rec = new MediaRecorder(flux, { mimeType: type, videoBitsPerSecond: 8_000_000, ...(avecSon ? { audioBitsPerSecond: 160_000 } : {}) });

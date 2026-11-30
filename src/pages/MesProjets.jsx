@@ -12,7 +12,8 @@ const ETAT = (s) => (s === "pret" || s === "ouvert" ? ["En ligne", "#0C5132", "#
 export default function MesProjets() {
   const nav = useNavigate();
   const { ws } = useWs();
-  const [projets, setProjets] = useState(null);
+  const [projets, setProjets] = useState(null), [videos, setVideos] = useState([]);
+  useEffect(() => { supabase.from("videos_membre").select("id, titre, format, url, created_at").eq("workspace_id", ws.id).order("created_at", { ascending: false }).limit(12).then(({ data }) => setVideos(data ?? []), () => {}); }, [ws.id]);
   const choisi = lireProjetChoisi(ws.id);
   useEffect(() => {
     supabase.from("saas_apps").select("id, slug, statut, at, maj, spec->nom, spec->type, spec->couleur, spec->site->metier").eq("workspace_id", ws.id)
@@ -64,6 +65,25 @@ export default function MesProjets() {
             );
           })}
           <button type="button" onClick={() => nav("/explorer/nouveau")} className="grid min-h-[150px] place-items-center rounded-2xl border border-dashed border-[#D4D4D4] bg-white/60 text-[15px] font-semibold text-[#616161] hover:border-[#1A1A1A] hover:text-[#1A1A1A]">+ Créer un nouveau projet</button>
+        </div>
+      )}
+
+      {/* Les vidéos motion design exportées : gardées ici (les 12 dernières), à revoir ou retélécharger */}
+      <div className="mt-10 flex items-end justify-between gap-4">
+        <h2 className="text-[20px] font-semibold tracking-[-.01em] text-[#1A1A1A]">Mes vidéos</h2>
+        <button type="button" onClick={() => nav("/explorer/motion")} className="text-[14px] font-semibold text-[#1765E8] hover:underline">+ Créer une vidéo</button>
+      </div>
+      {!videos.length ? <p className="mt-2 text-[14.5px] text-[#616161]">Tes vidéos motion design apparaîtront ici dès que tu en exportes une.</p> : (
+        <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {videos.map((v) => (
+            <div key={v.id} className="overflow-hidden rounded-2xl border border-[#E3E3E3] bg-white">
+              <video src={v.url} controls preload="metadata" playsInline className={`w-full bg-black ${v.format === "vertical" || v.format === "9:16" ? "aspect-[9/16]" : v.format === "carre" || v.format === "1:1" ? "aspect-square" : "aspect-video"}`} />
+              <div className="flex items-center justify-between gap-2 px-3 py-2.5">
+                <div className="min-w-0"><p className="truncate text-[14px] font-semibold text-[#1A1A1A]">{v.titre}</p><p className="text-[12px] text-[#8A8A8A]">{new Date(v.created_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</p></div>
+                <a href={v.url} download className="shrink-0 rounded-lg border border-[#E3E3E3] px-2.5 py-1.5 text-[12.5px] font-semibold hover:bg-[#FAFAFA]">Télécharger</a>
+              </div>
+            </div>
+          ))}
         </div>
       )}
     </div>

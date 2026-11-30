@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import AppCadre from "./AppCadre";
 import { exporterVideo } from "../lib/videoPub";
 import { AMBIANCES } from "../lib/musiqueVideo";
+import { garderVideo } from "../lib/garderVideo";
 
 const charger = (src, cors = true) => new Promise((ok, ko) => { const i = new Image(); if (cors) i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = () => ko(new Error("Image non chargée")); i.src = src; });
 const NOMS_BLOCS = { hero: "Accueil", header: "Accueil", prestations: "Prestations", services: "Prestations", carte: "La carte", tarifs: "Tarifs", realisations: "Réalisations", galerie: "Galerie", methode: "Méthode", equipe: "L'équipe", avis: "Avis", questions: "Questions", faq: "Questions", contact: "Contact", footer: "Contact", atmosphere: "L'ambiance", apropos: "À propos" };
@@ -103,6 +104,7 @@ export default function FilmSite({ ws, app, style = "showreel", fermer }) {
     try {
       const { blob, ext } = await exporterVideo(v.canvas, (t) => v.dessinerA(t), setProg, musique === "aucune" ? null : musique, 0, v.duree);
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${nom.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-")}-${S.fichier}.${ext}`; a.click();
+      garderVideo(ws, blob, `${nom} · film`, vertical ? "9:16" : "16:9");
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     } catch (x) { alert(x?.message ?? "Export impossible"); } finally { v.enExport = false; setProg(null); }
   };

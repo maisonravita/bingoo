@@ -30,6 +30,28 @@ async function autreSaas(ws: { id: string; periode?: string; plan?: string }) {
   const { count: changes } = await admin.from("saas_apps").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).eq("statut", "remplace").gte("at", new Date(Date.now() - 365 * 864e5).toISOString());
   return { deja: true, changement: ws.periode === "an" && (changes ?? 0) < 1, ids: autres.map((x) => x.id) };
 }
+/** Relance du 3e jour : projet construit il y a 3 à 4 jours, aucun passage du créateur depuis 2 jours (aucune activité dans son espace). */
+async function relanceTroisJours() {
+  const de = new Date(Date.now() - 4 * 864e5).toISOString(), a = new Date(Date.now() - 3 * 864e5).toISOString();
+  const { data: apps } = await admin.from("saas_apps").select("id, slug, workspace_id, spec->nom, spec->type, at").eq("statut", "pret").gte("at", de).lt("at", a).limit(200);
+  let envoyes = 0;
+  const { sendSystem } = await import("../_shared/mail.ts");
+  for (const x of (apps ?? []) as any[]) {
+    const { count } = await admin.from("activity").select("id", { count: "exact", head: true }).eq("workspace_id", x.workspace_id).gte("created_at", new Date(Date.now() - 2 * 864e5).toISOString());
+    if (count) continue;
+    const { data: m } = await admin.from("members").select("email").eq("workspace_id", x.workspace_id).eq("role", "owner").limit(1).maybeSingle();
+    if (!m?.email || /@(demo\.local|maisonravita\.fr)$/.test(m.email)) continue;
+    const nom = x.nom ?? "Ton projet";
+    try {
+      await sendSystem({ to: m.email, key: `relance3j-${x.id}`, subject: `${nom} t'attend sur Bingoo!`,
+        text: `Bonjour,\n\n${nom} est en ligne depuis 3 jours : https://www.bingoo.fr/#/app/${x.slug}\n\nPour le faire évoluer, ouvre ton atelier et dis à Bingoo! ce que tu veux changer, en une phrase : https://www.bingoo.fr/#/explorer/projets\n\nQuelques idées pour commencer : ajoute ton logo, mets tes vrais prix, ou change la photo du haut.\n\nÀ tout de suite,\nBingoo!` });
+      envoyes++;
+      // Noté dans l'espace : la relance ne repart jamais (l'activité du jour fait aussi sauter le prochain passage)
+      await admin.from("activity").insert({ workspace_id: x.workspace_id, kind: "relance3j", summary: String(x.id) });
+    } catch { /* déjà envoyé (même clé) */ }
+  }
+  return { vus: apps?.length ?? 0, envoyes };
+}
 /** Vidéo comprise dans la formule ce mois-ci (vidéos libres + vidéos pub déjà faites < quota du mois) */
 async function videoComprise(wsId: string, plan?: string | null) {
   const max = limitesDe(plan).videos ?? 0;
@@ -711,6 +733,53 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     if (e2 || !app) throw new HttpError(500, "Le projet n'a pas été enregistré, réessaie.");
     await log(ws.id, "construire", `Projet gratuit à partir du modèle ${m.nom} : ${nom}`);
     return { ok: true, app_id: app.id, slug: app.slug };
+  },
+  // Vidéos gardées dans « Mes projets » : une adresse d'envoi signée (le fichier va directement dans le stockage),
+  // puis l'enregistrement. On garde les 12 dernières vidéos de l'espace.
+  // Voix off des vidéos motion design (ElevenLabs). Sans la clé ELEVENLABS_API_KEY dans les secrets : « bientôt », rien n'est dépensé.
+  async "video-voix"(req, b) {
+    const { ws } = await requireMember(req, b.workspace_id);
+    const cle = Deno.env.get("ELEVENLABS_API_KEY");
+    if (!cle) throw new HttpError(503, "La voix off arrive très bientôt sur Bingoo!.");
+    if ((ws.plan ?? "essai") === "essai") throw new HttpError(402, "La voix off est comprise dans Essentiel et Pro.");
+    await quota(ws.id, "video_voix", 30);
+    const texte = String(b.texte ?? "").replace(/\s+/g, " ").trim().slice(0, 600);
+    if (texte.length < 3) throw new HttpError(400, "Écris le texte que la voix doit dire.");
+    // Voix prêtes à l'emploi d'ElevenLabs, qui parlent français avec le modèle multilingue
+    const VOIX: Record<string, string> = { femme: "21m00Tcm4TlvDq8ikWAM", homme: "pNInz6obpgDQGcFmaJgB", jeune: "EXAVITQu4vr4xnSDxMaL", grave: "VR6AewLTigWG4xSOukaG" };
+    const id = VOIX[String(b.voix ?? "femme")] ?? VOIX.femme;
+    const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${id}?output_format=mp3_44100_128`, {
+      method: "POST", headers: { "xi-api-key": cle, "content-type": "application/json", accept: "audio/mpeg" },
+      body: JSON.stringify({ text: texte, model_id: "eleven_multilingual_v2", voice_settings: { stability: 0.5, similarity_boost: 0.75 } }),
+      signal: AbortSignal.timeout(45000),
+    });
+    if (!r.ok) { console.error("elevenlabs", r.status); throw new HttpError(502, "La voix n'a pas pu être créée, réessaie dans un instant."); }
+    const buf = new Uint8Array(await r.arrayBuffer());
+    let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+    await log(ws.id, "video_voix", `Voix off : ${texte.slice(0, 60)}`);
+    return { audio: btoa(bin), type: "audio/mpeg" };
+  },
+  async "video-envoi"(req, b) {
+    const { ws } = await requireMember(req, b.workspace_id);
+    await quota(ws.id, "video_envoi", 40, 1, true);
+    const ext = String(b.ext ?? "mp4") === "webm" ? "webm" : "mp4";
+    const chemin = `videos/${ws.id}/${crypto.randomUUID()}.${ext}`;
+    const { data, error } = await admin.storage.from("apps").createSignedUploadUrl(chemin);
+    if (error || !data) throw new HttpError(500, "Envoi de la vidéo impossible pour le moment.");
+    return { chemin, token: data.token };
+  },
+  async "video-garder"(req, b) {
+    const { ws } = await requireMember(req, b.workspace_id);
+    const chemin = String(b.chemin ?? "");
+    if (!new RegExp(`^videos/${ws.id}/[0-9a-f-]{36}\\.(mp4|webm)$`).test(chemin)) throw new HttpError(400, "Vidéo introuvable");
+    const url = admin.storage.from("apps").getPublicUrl(chemin).data.publicUrl;
+    const titre = String(b.titre ?? "Ma vidéo").replace(/\s+/g, " ").trim().slice(0, 80) || "Ma vidéo";
+    const format = ["16:9", "9:16", "1:1", "paysage", "vertical", "carre"].includes(String(b.format ?? "")) ? String(b.format) : null;
+    await admin.from("videos_membre").insert({ workspace_id: ws.id, titre, format, chemin, url });
+    // Au-delà de 12, les plus anciennes partent (fichier et ligne)
+    const { data: vieilles } = await admin.from("videos_membre").select("id, chemin").eq("workspace_id", ws.id).order("created_at", { ascending: false }).range(12, 60);
+    if (vieilles?.length) { await admin.storage.from("apps").remove(vieilles.map((v) => v.chemin)); await admin.from("videos_membre").delete().in("id", vieilles.map((v) => v.id)); }
+    return { ok: true, url };
   },
   async "saas-construire"(req, b) {
     const { ws } = await membreOuCron(req, b.workspace_id);
@@ -1553,6 +1622,8 @@ JSON : { "titre": "ce que le client taperait dans Google, 70 caractères au plus
     await cron(req);
     const out: Record<string, unknown> = {};
     if (b.mails !== false) { const { appMailsCron } = await import("../_shared/app-mails.ts"); out.mails = await appMailsCron().catch((e) => ({ erreur: String(e?.message ?? e) })); }
+    // 3 jours après la construction, si le créateur n'est pas revenu sur Bingoo! : un e-mail avec son lien (une seule fois par projet)
+    if (b.relance3j !== false) out.relance3j = await relanceTroisJours().catch((e) => ({ erreur: String(e?.message ?? e) }));
     if (b.createurs !== false && new Date().getUTCHours() === 2 || b.createurs === true) { const { appsCreateursCron } = await import("../_shared/app-owner.ts"); out.createurs = await appsCreateursCron().catch((e) => ({ erreur: String(e?.message ?? e) })); const { appsAbCron } = await import("../_shared/app-owner.ts"); out.ab = await appsAbCron().catch((e) => ({ erreur: String(e?.message ?? e) })); }
     if (b.jumeau !== false) {
       const { appJumeau } = await import("../_shared/app-owner.ts");

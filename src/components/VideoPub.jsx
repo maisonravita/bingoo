@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { fn } from "../lib/supabase";
 import { useWs } from "../lib/ws";
+import { garderVideo } from "../lib/garderVideo";
 import { useToast } from "./ui";
 import { cx } from "../lib/utils";
 import { DUREE, FORMATS, STYLES, dessiner, exporterVideo, graineDe, preparerPolice } from "../lib/videoPub";
@@ -103,6 +104,7 @@ export default function VideoPub({ app, lien, nu = false, angleInitial = "" }) {
     try {
       const { blob, ext } = await exporterVideo(canvas.current, dessinerA, setExport, musique === "aucune" ? null : musique, graine);
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${app.slug}-pub-${format}.${ext}`; a.click();
+      garderVideo(ws, blob, `${app.spec?.nom ?? "Mon projet"} · vidéo pub`, format);
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       toast("Vidéo téléchargée");
     } catch (e) { toast(e.message, "bad"); } finally { setExport(null); }

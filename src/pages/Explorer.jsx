@@ -2668,6 +2668,7 @@ function OngletDomaineInterne({ app, appel, agir, busy }) {
   useEffect(() => { if (app.domaine && app.domaine_statut !== "ok") appel("domaine-verifier").then((r) => { setDns(r.dns); setReg(r.registraire); }, () => {}); }, [app.domaine]); // eslint-disable-line react-hooks/exhaustive-deps
   return app.domaine ? (
     <div className="max-w-2xl">
+      <EtapesDomaine etape={app.domaine_statut === "ok" ? 4 : 3} />
       <p className="text-[14px]"><b>{app.domaine}</b> <span className={cx("ml-1 rounded px-1.5 py-0.5 text-[11px] font-bold", app.domaine_statut === "ok" ? "bg-[#15803D]/30 text-[#86EFAC]" : "bg-[#D9F96B]/25 text-[#D9F96B]")}>{app.domaine_statut === "ok" ? "EN LIGNE" : "EN ATTENTE DU DNS"}</span></p>
       {app.domaine_statut !== "ok" && dns && <>
         <p className="mt-2 text-[12.5px] text-white/60">{reg?.nom ? <>Ton domaine est chez <b className="text-white">{reg.nom}</b>. Ouvre ses réglages DNS et ajoute ces lignes :</> : "Chez ton registraire (OVH, Gandi, IONOS…), ajoute ces lignes :"}</p>
@@ -2681,9 +2682,33 @@ function OngletDomaineInterne({ app, appel, agir, busy }) {
     </div>
   ) : (
     <div className="space-y-2.5 max-w-xl">
+      <EtapesDomaine etape={1} />
       <Explication>Ton SaaS sur ton adresse, par exemple monsaas.fr ou app.monsaas.fr. Achète le domaine chez un registraire, puis indique-le ici. Tes articles seront aussi sur monsaas.fr/blog.</Explication>
       <div className="flex gap-2"><input value={dom} onChange={(e) => setDom(e.target.value)} placeholder="monsaas.fr" className={champSombre} /><button disabled={!!busy || !/\./.test(dom)} onClick={() => agir("dom", async () => { const r = await appel("domaine", { domaine: dom.trim() }); setDns(r.dns); setReg(r.registraire); }, "Domaine ajouté : il reste à régler le DNS")} className={btnAccent}>{busy === "dom" ? "Ajout…" : "Utiliser ce domaine"}</button></div>
     </div>
+  );
+}
+
+// Le nom de domaine pas à pas (clients Pro) : où en est le membre, et quoi faire maintenant
+function EtapesDomaine({ etape }) {
+  const E = [
+    ["Achète ton nom", <>Chez OVH, Gandi ou IONOS, environ 10 € par an : <a href="https://www.ovhcloud.com/fr/domains/" target="_blank" rel="noreferrer" className="underline">OVH</a> · <a href="https://www.gandi.net/fr/domain" target="_blank" rel="noreferrer" className="underline">Gandi</a> · <a href="https://www.ionos.fr/domaine/noms-de-domaine" target="_blank" rel="noreferrer" className="underline">IONOS</a></>],
+    ["Écris-le ici", "Par exemple monsite.fr. Bingoo! te donne alors les lignes à ajouter."],
+    ["Ajoute les lignes chez ton registraire", "Un copier-coller dans ses réglages DNS. Bingoo! vérifie toutes les heures et t'écrit quand c'est prêt."],
+    ["En ligne sur ton nom", "Ton site répond sur ton adresse, avec le cadenas https."],
+  ];
+  return (
+    <ol className="mb-4 space-y-2">
+      {E.map(([t, d], i) => {
+        const n = i + 1, fait = n < etape || etape === 4, encours = n === etape && etape !== 4;
+        return (
+          <li key={t} className={cx("flex gap-3 rounded-xl border p-3", encours ? "border-[#D9F96B]/60 bg-[#D9F96B]/10" : "border-white/10 bg-white/[.03]")}>
+            <span className={cx("grid h-6 w-6 shrink-0 place-items-center rounded-full text-[12px] font-bold", fait ? "bg-[#15803D] text-white" : encours ? "bg-[#D9F96B] text-[#0B1B33]" : "bg-white/10 text-white/60")}>{fait ? "✓" : n}</span>
+            <div><p className={cx("text-[13.5px] font-semibold", !fait && !encours && "text-white/60")}>{t}</p>{(encours || (n === 1 && etape <= 2)) && <p className="mt-0.5 text-[12.5px] text-white/65">{d}</p>}</div>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 

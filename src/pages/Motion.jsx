@@ -10,6 +10,7 @@ const Vitrine3D = lazy(() => import("../components/Vitrine3D"));
 const Promo = lazy(() => import("../components/Promo"));
 const FilmSite = lazy(() => import("../components/FilmSite"));
 import { useWs } from "../lib/ws";
+import { garderVideo } from "../lib/garderVideo";
 import { cx } from "../lib/utils";
 import { DUREE, FORMATS, dessiner, exporterVideo, graineDe, preparerPolice } from "../lib/videoPub";
 import { AMBIANCES, ecouterMusique, tempoMusique } from "../lib/musiqueVideo";
@@ -43,6 +44,17 @@ export default function Motion() {
   const [busy, setBusy] = useState(false);
   const [format, setFormat] = useState("vertical");
   const [lecture, setLecture] = useState(true);
+  // Voix off (ElevenLabs) : le texte, la voix choisie, et le son prêt à poser sur la vidéo
+  const [voixOuverte, setVoixOuverte] = useState(false), [voixTexte, setVoixTexte] = useState(""), [voixNom, setVoixNom] = useState("femme"), [voixSon, setVoixSon] = useState(null), [voixEtat, setVoixEtat] = useState(null);
+  const creerVoix = async () => {
+    setVoixEtat("…");
+    try {
+      const r = await fn("r/video-voix", { workspace_id: ws.id, texte: voixTexte, voix: voixNom });
+      const bin = atob(r.audio), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      setVoixSon(u.buffer); setVoixEtat(null);
+      new Audio(URL.createObjectURL(new Blob([u], { type: r.type }))).play().catch(() => {});
+    } catch (e) { setVoixEtat(e.message); }
+  };
   const [musique, setMusique] = useState("energique"), [vitrine3d, setVitrine3d] = useState(false), [promo, setPromo] = useState(false), [film, setFilm] = useState(null);
   const [export_, setExport] = useState(null);
   const [ecoute, setEcoute] = useState(null);
@@ -235,9 +247,10 @@ export default function Motion() {
   const telecharger = async () => {
     setExport(0);
     try {
-      const { blob, ext } = await exporterVideo(canvas.current, dessinerA, setExport, musique === "aucune" ? null : musique, graine, duree, scenes ? { instants: (t) => sousInstants(script, t), coupes: coupesScenes(script), ...(Object.keys(clipsVideo).length ? { avant: (t) => calerClips(t, true) } : {}) } : {});
+      const { blob, ext } = await exporterVideo(canvas.current, dessinerA, setExport, musique === "aucune" ? null : musique, graine, duree, { ...(scenes ? { instants: (t) => sousInstants(script, t), coupes: coupesScenes(script), ...(Object.keys(clipsVideo).length ? { avant: (t) => calerClips(t, true) } : {}) } : {}), ...(voixSon ? { voix: voixSon } : {}) });
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
       a.download = `${String(script?.nom ?? "video").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-")}-${format}.${ext}`; a.click();
+      garderVideo(ws, blob, script?.nom ? `${script.nom}` : "Ma vidéo", format);
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     } catch (e) { alert(e.message); } finally { setExport(null); }
   };
@@ -334,7 +347,18 @@ export default function Motion() {
             {[...Object.entries(AMBIANCES), ["aucune", "Sans musique"]].map(([k, l]) => <option key={k} value={k} className="text-ink">{k === "aucune" ? l : `Musique : ${l}`}</option>)}
           </select>
           {musique !== "aucune" && <button onClick={ecouter} disabled={export_ != null} className="rounded-xl px-2 py-2 text-[#D9F96B] hover:underline">{ecoute ? "■ Arrêter" : "▶ Écouter"}</button>}
+          <button onClick={() => { setVoixOuverte(!voixOuverte); if (!voixTexte && script?.nom) setVoixTexte(`${script.nom}. `); }} disabled={export_ != null} className={cx("rounded-xl px-3 py-2 hover:bg-white/20", voixSon ? "bg-[#D9F96B] text-[#0B1B33]" : "bg-white/10")}>{voixSon ? "✓ Voix off" : "+ Voix off"}</button>
           <button onClick={telecharger} disabled={export_ != null} className="rounded-xl bg-[#1765E8] px-5 py-2 font-bold hover:brightness-110 disabled:opacity-60">{export_ != null ? "Enregistrement…" : "Télécharger"}</button>
+        </div>}
+        {script && voixOuverte && <div className="w-full max-w-[560px] rounded-2xl bg-white/10 p-3 text-[13px]">
+          <p className="font-semibold">Voix off <span className="font-normal text-white/50">· la voix lit ton texte par-dessus la musique</span></p>
+          <textarea value={voixTexte} onChange={(e) => setVoixTexte(e.target.value)} maxLength={600} rows={3} placeholder="Ce que la voix dit, en une ou deux phrases" className="mt-2 w-full resize-none rounded-xl bg-white/10 px-3 py-2 text-white outline-none placeholder:text-white/40" />
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <select value={voixNom} onChange={(e) => setVoixNom(e.target.value)} className="rounded-xl bg-white/10 px-3 py-2 text-white outline-none">{[["femme", "Voix de femme"], ["homme", "Voix d'homme"], ["jeune", "Voix jeune"], ["grave", "Voix grave"]].map(([k, l]) => <option key={k} value={k} className="text-ink">{l}</option>)}</select>
+            <button onClick={creerVoix} disabled={voixTexte.trim().length < 3 || voixEtat === "…"} className="rounded-xl bg-[#D9F96B] px-4 py-2 font-semibold text-[#0B1B33] disabled:opacity-50">{voixEtat === "…" ? "Création…" : voixSon ? "Refaire la voix" : "Créer la voix"}</button>
+            {voixSon && <button onClick={() => setVoixSon(null)} className="px-2 py-2 text-white/60 hover:text-white">Retirer</button>}
+          </div>
+          {voixEtat && voixEtat !== "…" && <p className="mt-2 text-white/70">{voixEtat}</p>}
         </div>}
         {videos?.length > 1 && <div className="flex max-w-full flex-wrap justify-center gap-1.5">{videos.slice(0, 8).map((v, i) => <button key={v.id} onClick={() => setSel(v)} className={cx("rounded-lg px-2.5 py-1 text-[12px] font-semibold", sel?.id === v.id ? "bg-white text-ink" : "bg-white/10 text-white/70 hover:bg-white/20")}>{v.script?.nom ?? "Vidéo"} · v{videos.length - i}</button>)}</div>}
         <p className="text-[11.5px] text-white/35">Musique composée par Bingoo! : libre de droits, publiable partout.</p>

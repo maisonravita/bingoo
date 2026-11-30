@@ -11,6 +11,14 @@ import Logo from "../components/Logo";
 import AppCadre, { lienApp } from "../components/AppCadre";
 import AppTelephone from "../components/AppTelephone";
 import { indexChoisi } from "../lib/choix";
+// « aujourd'hui à 10:12 », « hier à 18:04 », « le 27 nov. à 09:30 » : pour revenir à une version sans chercher
+import { choisirProjet, lireProjetChoisi } from "../lib/projetChoisi";
+const quandVersion = (at) => {
+  const d = new Date(at), j = new Date(); j.setHours(0, 0, 0, 0);
+  const h = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  const ecart = Math.round((j - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+  return ecart <= 0 ? `aujourd'hui à ${h}` : ecart === 1 ? `hier à ${h}` : `le ${d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} à ${h}`;
+};
 // Polices proposées à l'atelier : la liste acceptée par la coque des apps (src/lib/appShell.js, POLICES), titres en premier choix
 const POLICES_TITRES = ["Cormorant Garamond", "Playfair Display", "DM Serif Display", "Fraunces", "Lora", "Merriweather", "Bebas Neue", "Oswald", "Barlow Condensed", "Space Grotesk", "Sora", "Outfit", "Poppins", "Montserrat", "Plus Jakarta Sans", "Archivo", "Urbanist", "Raleway"];
 const POLICES_TEXTE = ["Inter", "DM Sans", "Manrope", "Plus Jakarta Sans", "Work Sans", "Lato", "Open Sans", "Roboto", "Nunito", "Rubik", "Lexend", "Barlow", "Quicksand", "Outfit", "Lora", "Merriweather"];
@@ -403,6 +411,8 @@ export function Chantier({ ws, nav, init, atelier = false }) {
           const { data } = await supabase.from("saas_apps").select("id, slug, statut, etape, erreur, spec, brouillon, domaine, domaine_statut, version, verif, publie, publie_at, maj").eq("projet_id", p.id).maybeSingle();
           if (!data) continue;
           setApp(data);
+          // Le projet qu'on vient de construire devient celui de l'atelier et de « Mes projets » (même s'il en existe d'autres)
+          if (!atelier && lireProjetChoisi(ws.id) !== data.id) choisirProjet(ws.id, data.id);
           if (/Vérif/i.test(data.etape ?? "")) setEtape(3);
           if (data.statut === "pret" && data.spec?.ecrans?.length) {
             // Mise en ligne toute fraîche, vérification pas encore posée : on attend un peu (jamais « prêt » sans test)
@@ -902,11 +912,11 @@ export function Chantier({ ws, nav, init, atelier = false }) {
               {[["texte", "✎ Modifier un texte", "Clique sur un texte de l'aperçu pour le réécrire sur place (sans IA). Astuce : un double-clic sur un texte marche aussi"], ["pointer", "◎ Sélectionner", "Clique sur un élément de l'aperçu : change sa couleur, sa taille, son texte, ou demande à Bingoo!"], ["commenter", "💬 Commenter", "Épingle une remarque sur un élément ; Bingoo! les traite toutes d'un coup"], ...(app?.spec?.site?.page?.sections?.length > 1 ? [["sections", "⠿ Sections", "Fais glisser les sections de la page pour changer leur ordre (sans IA)"]] : []), ["image", "▣ Image", "Clique sur une image de l'aperçu pour la remplacer par la tienne (sans IA)"], ["police", "Aa Style", "Choisis les polices et la couleur principale de tout le projet, avec l'aperçu immédiat (sans IA)"]].map(([k, l, t]) => <button key={k} title={t} disabled={!fini} onClick={() => { setOutil((o) => (o === k ? null : k)); if (outil === k) deselectionner(); }} className={cx("rounded-md px-2.5 py-1 disabled:opacity-40", outil === k ? "bg-[#1765E8] text-white" : "text-ink-soft hover:text-ink")}>{l}</button>)}
             </div>
             <div className="relative">
-              <button onClick={ouvrirHistorique} disabled={!fini} className="rounded-lg border border-line bg-white px-2.5 py-1.5 text-[12.5px] font-semibold text-ink-soft hover:text-ink disabled:opacity-40">Historique</button>
-              {versions && <div className="absolute right-0 top-10 z-20 w-64 rounded-xl border border-line bg-white p-1.5 shadow-xl">
+              <button onClick={ouvrirHistorique} disabled={!fini} className="rounded-lg border border-line bg-white px-2.5 py-1.5 text-[12.5px] font-semibold text-ink-soft hover:text-ink disabled:opacity-40">↺ Versions</button>
+              {versions && <div className="absolute right-0 top-10 z-20 max-h-[70vh] w-72 overflow-y-auto rounded-xl border border-line bg-white p-1.5 shadow-xl">
                 {(app?.spec?.type === "site" || !app?.spec?.gabarit_app) && !app?.spec?.mobile && <button onClick={nouveauDesign} disabled={occupe} className="mb-1 flex w-full items-center rounded-lg px-2.5 py-2 text-left text-[12.5px] font-semibold hover:bg-[#F7F5F1]">Appliquer le nouveau design</button>}
                 {app?.spec?.designs_precedents?.length > 0 && <button onClick={revenirDesign} disabled={occupe} className="mb-1 flex w-full items-center justify-between rounded-lg border-b border-line px-2.5 py-2 text-left text-[12.5px] font-semibold hover:bg-[#F7F5F1]"><span>Revenir au design précédent</span><span className="font-normal text-ink-faint">{new Date(app.spec.designs_precedents[0].at).toLocaleString("fr-FR", { day: "numeric", month: "short" })}</span></button>}
-                {versions.length ? versions.map((v) => <button key={v.version} onClick={() => restaurer(v.version)} disabled={occupe} className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-[12.5px] hover:bg-[#F7F5F1]"><span>Version {v.version}</span><span className="text-ink-faint">{new Date(v.at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span></button>) : <p className="px-2.5 py-2 text-[12.5px] text-ink-faint">Pas encore d'ancienne version.</p>}
+                {versions.length ? <><p className="px-2.5 pb-1 pt-1.5 text-[11.5px] text-ink-faint">Ton projet tel qu'il était à ce moment-là. Un clic pour y revenir (la version actuelle reste dans la liste).</p>{versions.map((v) => <button key={v.version} onClick={() => { if (window.confirm(`Revenir à ton projet tel qu'il était ${quandVersion(v.at)} ?`)) restaurer(v.version); }} disabled={occupe} className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-[12.5px] hover:bg-[#F7F5F1]"><span className="font-medium">{quandVersion(v.at).replace(/^./, (c) => c.toUpperCase())}</span><span className="shrink-0 text-[11.5px] font-semibold text-[#1765E8]">Revenir ici</span></button>)}</> : <p className="px-2.5 py-2 text-[12.5px] text-ink-faint">Pas encore d'ancienne version.</p>}
               </div>}
             </div>
             <div className="min-w-[160px] flex-1 truncate rounded-lg border border-line bg-white px-3 py-1.5 text-[12.5px] text-ink-faint">{outil === "texte" ? "Clique sur un texte de l'aperçu pour le modifier" : outil === "pointer" ? "Clique sur un élément de l'aperçu pour le sélectionner" : outil === "commenter" ? "Clique sur un élément pour y épingler une remarque" : outil === "sections" ? "Attrape « ⠿ Glisser » et dépose la section où tu veux (ou ↑ ↓)" : outil === "image" ? "Clique sur une image de l'aperçu pour la remplacer par la tienne" : outil === "police" ? "Choisis tes polices et ta couleur : l'aperçu change tout de suite" : fini ? lien.replace(/^https?:\/\//, "") : "Aperçu en construction…"}</div>
