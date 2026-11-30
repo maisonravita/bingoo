@@ -30,23 +30,21 @@ export const sections = [
     @import url("https://fonts.googleapis.com/css2?family=Marcellus&family=Outfit:wght@300;400;500;600&display=swap");
     header.nav { background: #FBFAF7 !important; border: 0 !important; border-bottom: 1px solid #E6E3DC !important; }
     header.nav .nav__bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
-    header.nav .gz-devise { font-family: ${T}; font-style: italic; font-size: 13px; color: #6B6862; }
-    header.nav .nav__logo { justify-self: center; font-family: ${T}; font-size: 30px; letter-spacing: .14em; color: #1A1A1A !important; text-decoration: none; }
-    header.nav .nav__links { grid-column: 1 / -1; justify-content: center; gap: 18px !important; padding-top: 12px; margin-top: 12px; border-top: 1px solid #E6E3DC; }
-    header.nav .nav__link { color: #1A1A1A !important; font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
-    header.nav .nav__actions { justify-self: end; } header.nav .gz-cherche { display: inline-flex; align-items: center; gap: 8px; font-family: ${T}; font-style: italic; font-size: 13px; color: #8C8880; text-decoration: none; }
+    header.nav .nav__logo { grid-column: 2; grid-row: 1; justify-self: center; font-family: ${T}; font-size: 30px; letter-spacing: .14em; color: #1A1A1A !important; text-decoration: none; }
+    header.nav .nav__links { grid-column: 1; grid-row: 1; justify-content: flex-start; gap: 14px !important; }
+    header.nav .nav__link { color: #1A1A1A !important; font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
+    header.nav .nav__actions { grid-column: 3; grid-row: 1; justify-self: end; } header.nav .gz-cherche { display: inline-flex; align-items: center; gap: 8px; font-family: ${T}; font-style: italic; font-size: 13px; color: #8C8880; text-decoration: none; }
     header.nav .nav__toggle { color: #1A1A1A; }
-    @media (max-width: 899px) { header.nav .gz-devise, header.nav .gz-cherche { display: none; } header.nav .nav__bar { grid-template-columns: 1fr auto; } }
+    @media (max-width: 899px) { header.nav .gz-cherche { display: none; } header.nav .nav__bar { grid-template-columns: auto 1fr; } header.nav .nav__logo { grid-column: 1; } }
   </style>
   <div class="wrap nav__bar">
-    <span class="gz-devise">— des histoires pour chaque jour</span>
     <a class="nav__logo" href="#hero">GAZETTE</a>
     <div class="nav__actions"><a class="gz-cherche" href="#articles"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>chercher un article…</a></div>
     <nav class="nav__links" aria-label="Principal"><div class="nav__item"><a class="nav__link" href="#hero">Accueil</a></div><div class="nav__item"><a class="nav__link" href="#articles">Articles</a></div><div class="nav__item"><a class="nav__link" href="#populaires">Populaires</a></div><div class="nav__item"><a class="nav__link" href="#contact">Newsletter</a></div></nav>
     <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
   </div>
 </header>` },
-  { id: "hero", html: `<section id="hero" class="hero gz-hero">
+  { id: "hero", html: `<section id="hero" class="hero hero-immersif gz-hero">
   <style>
     #hero { padding: clamp(24px, 3vw, 36px) 24px 0 !important; background: #FBFAF7 !important; min-height: 0 !important; }
     #hero .gz-une { position: relative; overflow: hidden; isolation: isolate; max-width: 1180px; margin: 0 auto; min-height: clamp(420px, 44vw, 560px); display: flex; flex-direction: column; justify-content: space-between; padding: clamp(28px, 4vw, 56px); }
