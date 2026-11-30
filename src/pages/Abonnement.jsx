@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { fn, supabase } from "../lib/supabase";
 import { useWs } from "../lib/ws";
-import { Badge, Button, Card, PageHead, useToast } from "../components/ui";
+import { Badge, Button, Card, useToast } from "../components/ui";
 import { cx } from "../lib/utils";
 import { SubNav } from "../components/SubNav";
 import { modeExplorer } from "../lib/mode";
@@ -17,6 +17,11 @@ const FEATURES = {
 };
 const VEILLE = ["explorer", "explorer_pro", "lancer_pro", "business"];
 const CONTACT = "bingoo@maisonravita.fr";
+// Page Tarifs (30 nov. 2026, référence choisie par Jean) : noir profond, ruban de lumière bleue, cartes en verre
+const VERRE = "relative overflow-hidden rounded-[34px] border border-white/15 bg-[linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.015))] backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,.12)]";
+const LUEUR = "border-[#BFE3FF]/60 shadow-[0_0_0_1px_rgba(160,210,255,.25),0_0_42px_rgba(90,170,255,.35),inset_0_0_36px_rgba(140,200,255,.18)]";
+const BOUTON = "mt-6 w-full rounded-full bg-white px-5 py-3 text-[15px] font-medium text-black transition hover:bg-white/85 disabled:opacity-50";
+const Coche = () => <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white/[.12]"><svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg></span>;
 
 /** Prospects contactés ce mois-ci : le quota de la formule, le report, les recharges, et le bouton +100. */
 function Quota({ q, pack, payments, busy, onBuy }) {
@@ -119,10 +124,10 @@ function MoisEnCours({ l }) {
   const ia = l.ia ?? { pct: 0 };
   const repart = new Date(l.repart).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
   return (
-    <Card className="p-5 sm:p-6 mb-6">
+    <div className={VERRE + " p-6 sm:p-8 mb-6"}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="font-semibold text-lg">Ton mois</p>
-        <p className="text-sm text-ink-soft">Tout repart à zéro le {repart}</p>
+        <p className="text-[22px] font-medium tracking-[-.02em]">Ton mois</p>
+        <p className="text-sm text-white/55">Tout repart à zéro le {repart}</p>
       </div>
       <div className="mt-4 grid sm:grid-cols-2 gap-x-8 gap-y-4">
         {LIGNES_MOIS.map(([k, t, sous]) => {
@@ -130,55 +135,53 @@ function MoisEnCours({ l }) {
           const pct = m.max ? Math.min(100, Math.round((m.utilise / m.max) * 100)) : 100;
           return (
             <div key={k}>
-              <div className="flex items-baseline justify-between gap-2"><p className="text-[14px] font-semibold">{t}</p><p className="text-[13px] tnum"><b>{m.utilise}</b><span className="text-ink-soft"> / {m.max || "—"}</span></p></div>
-              <div className="mt-1.5 h-1.5 rounded-full bg-paper overflow-hidden"><div className={cx("h-full rounded-full", pct >= 100 ? "bg-red-500" : pct >= 80 ? "bg-amber-500" : "bg-ink")} style={{ width: `${m.max ? pct : 0}%` }} /></div>
-              <p className="mt-1 text-[12px] text-ink-soft">{m.max ? sous : "Pas compris dans ta formule"}</p>
+              <div className="flex items-baseline justify-between gap-2"><p className="text-[14px] font-medium">{t}</p><p className="text-[13px] tnum"><b>{m.utilise}</b><span className="text-white/45"> / {m.max || "—"}</span></p></div>
+              <div className="mt-1.5 h-1.5 rounded-full bg-white/10 overflow-hidden"><div className={cx("h-full rounded-full", pct >= 100 ? "bg-red-400" : pct >= 80 ? "bg-amber-400" : "bg-[#7CC4FF]")} style={{ width: `${m.max ? pct : 0}%` }} /></div>
+              <p className="mt-1 text-[12px] text-white/45">{m.max ? sous : "Pas compris dans ta formule"}</p>
             </div>
           );
         })}
       </div>
-      <div className="mt-5 border-t border-line pt-3 flex items-center gap-3">
-        <p className="text-[13px] text-ink-soft flex-1">Utilisation de l'IA ce mois-ci</p>
-        <div className="w-40 h-1.5 rounded-full bg-paper overflow-hidden"><div className={cx("h-full rounded-full", ia.pct >= 90 ? "bg-red-500" : ia.pct >= 70 ? "bg-amber-500" : "bg-ink")} style={{ width: `${ia.pct}%` }} /></div>
+      <div className="mt-5 border-t border-white/10 pt-3 flex items-center gap-3">
+        <p className="text-[13px] text-white/55 flex-1">Utilisation de l'IA ce mois-ci</p>
+        <div className="w-40 h-1.5 rounded-full bg-white/10 overflow-hidden"><div className={cx("h-full rounded-full", ia.pct >= 90 ? "bg-red-400" : ia.pct >= 70 ? "bg-amber-400" : "bg-[#7CC4FF]")} style={{ width: `${ia.pct}%` }} /></div>
         <p className="text-[13px] tnum w-10 text-right">{ia.pct} %</p>
       </div>
-    </Card>
+    </div>
   );
 }
 
 function CreditsBingoo({ c, packs, busy, onBuy, payments }) {
   if (!packs.length) return null;
   return (
-    <Card id="credits" className="p-5 sm:p-6 mb-6 scroll-mt-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="font-semibold text-lg">Tes crédits</p>
-        <p className="text-sm text-ink-soft">Solde : <b className="text-ink text-base tnum">{c ? `${c.solde} crédit${c.solde > 1 ? "s" : ""}` : "…"}</b></p>
+    <section id="credits" className="mt-20 scroll-mt-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div><p className="text-[13px] text-white/50">Au-delà de ton mois</p><h2 className="mt-1 text-[34px] sm:text-[44px] font-medium leading-none tracking-[-.04em]">Tes crédits</h2></div>
+        <p className="rounded-full border border-white/15 bg-white/[.05] px-4 py-2 text-sm text-white/60 backdrop-blur-xl">Solde : <b className="text-white tnum">{c ? `${c.solde} crédit${c.solde > 1 ? "s" : ""}` : "…"}</b></p>
       </div>
-      <div className="mt-3 grid sm:grid-cols-3 gap-2">
+      <div className="mt-6 grid gap-2 sm:grid-cols-4">
         {ACTIONS_CREDITS.map(([l, k, sous]) => (
-          <div key={k} className="rounded-xl bg-paper/70 border border-line px-3.5 py-2.5">
-            <p className="text-[13.5px] font-semibold">{l}</p>
-            <p className="text-[12.5px] text-ink-soft"><b className="text-ink">{c?.couts?.[k] ?? { modification: 1, video: 2, site: 30, saas: 60 }[k]} crédit{k === "modification" ? "" : "s"}</b> · {sous}</p>
-          </div>
-        ))}
+          <div key={k} className="rounded-2xl border border-white/10 bg-white/[.03] px-4 py-3 backdrop-blur-xl">
+            <p className="text-[13.5px] font-medium">{l}</p>
+            <p className="mt-0.5 text-[12.5px] text-white/50"><b className="text-white">{c?.couts?.[k] ?? { modification: 1, video: 2, site: 30, saas: 60 }[k]} crédit{k === "modification" ? "" : "s"}</b> · {sous}</p>
+          </div>))}
       </div>
-      <div className="mt-4 grid sm:grid-cols-3 gap-3">
-        {packs.map((p) => (
-          <div key={p.key} className={cx("rounded-2xl border p-4 flex flex-col", p.key === "c60" ? "border-accent bg-accent-soft/30" : "border-line bg-white")}>
-            <div className="flex items-center justify-between"><span className="font-semibold">{p.label}</span>{p.key === "c60" && <Badge tone="accent">Le plus pris</Badge>}</div>
-            <p className="mt-2"><span className="font-serif text-4xl tnum">{eur(p.price)} €</span><span className="text-ink-soft text-sm"> HT</span></p>
-            <p className="text-[13px] text-ink-soft mt-1 flex-1">Par exemple {p.work}.</p>
-            <Button className="mt-3 w-full" variant={p.key === "c60" ? "accent" : "default"} disabled={!!busy || !payments} loading={busy === p.key} onClick={() => onBuy(p.key)}>Acheter</Button>
-          </div>
-        ))}
+      <div className="mt-4 grid gap-4 sm:grid-cols-3">
+        {packs.map((p) => { const vedette = p.key === "c60"; return (
+          <div key={p.key} className={cx(VERRE, "flex flex-col p-6", vedette && LUEUR)}>
+            <div className="flex items-center justify-between"><span className="text-[19px] font-medium">{p.label}</span>{vedette && <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11.5px] font-semibold text-[#9FD3FF]">Le plus pris</span>}</div>
+            <p className="mt-3"><span className="text-[44px] font-medium leading-none tracking-[-.04em] tnum">{eur(p.price)} €</span><span className="text-white/45 text-sm"> HT</span></p>
+            <p className="mt-3 flex-1 text-[13px] text-white/55">Par exemple {p.work}.</p>
+            <button disabled={!!busy || !payments} onClick={() => onBuy(p.key)} className={BOUTON}>{busy === p.key ? "…" : "Acheter"}</button>
+          </div>); })}
       </div>
-      <p className="text-[12px] text-ink-faint mt-3">Paiement unique, sans abonnement, facture fournie. Tes crédits ne périment pas tant que ton abonnement est actif. Une action qui échoue te rend ses crédits.</p>
+      <p className="mt-4 text-[12px] text-white/40">Paiement unique, sans abonnement, facture fournie. Tes crédits ne périment pas tant que ton abonnement est actif. Une action qui échoue te rend ses crédits.</p>
       {c?.mouvements?.length > 0 && (
-        <details className="mt-3 text-[13px]"><summary className="cursor-pointer text-ink-soft">Historique</summary>
-          <ul className="mt-2 space-y-1">{c.mouvements.map((m, i) => <li key={i} className="flex justify-between gap-3"><span>{m.motif} <span className="text-ink-faint">· {new Date(m.at).toLocaleDateString("fr-FR")}</span></span><b className={cx("tnum", m.delta > 0 ? "text-[#15803D]" : "")}>{m.delta > 0 ? "+" : ""}{m.delta}</b></li>)}</ul>
+        <details className="mt-3 text-[13px]"><summary className="cursor-pointer text-white/50">Historique</summary>
+          <ul className="mt-2 space-y-1">{c.mouvements.map((m, i) => <li key={i} className="flex justify-between gap-3"><span>{m.motif} <span className="text-white/35">· {new Date(m.at).toLocaleDateString("fr-FR")}</span></span><b className={cx("tnum", m.delta > 0 ? "text-[#8BE28B]" : "")}>{m.delta > 0 ? "+" : ""}{m.delta}</b></li>)}</ul>
         </details>
       )}
-    </Card>
+    </section>
   );
 }
 
@@ -302,89 +305,104 @@ export default function Abonnement() {
   const [label, tone] = ws.plan === "essai" ? [saas ? "Verrouillé" : daysLeft > 0 ? `Aperçu : ${daysLeft} jour${daysLeft > 1 ? "s" : ""} restant${daysLeft > 1 ? "s" : ""}` : (payments ? "Essai terminé" : "Accès de lancement"), daysLeft > 0 || !payments ? "accent" : "bad"] : STATUS[ws.plan_status] ?? [ws.plan_status, "muted"];
 
   const aboActif = ws.plan === "fondateur" || (!!ws.stripe_subscription && ["active", "trialing", "past_due"].includes(ws.plan_status));
+  const actifSub = ws.stripe_subscription && ["active", "trialing", "past_due"].includes(ws.plan_status);
+  const finPack = ws.pack_ends && !ws.stripe_subscription ? new Date(ws.pack_ends) : null;
+  const sous = { explorer_pro: "Ton site ou ton SaaS, à ton nom", lancer_pro: "Pour aller plus loin : 3 projets, ton domaine" };
+  const formules = ["explorer_pro", "lancer_pro"].map((k) => plans.find((p) => p.key === k)).filter(Boolean);
+  const avecPack = !actifSub && demarrage;
+  const blocsSuivi = (<>
+    {!saas && <Quota q={quota} pack={pPack} payments={payments} busy={busy} onBuy={(k) => go("billing-recharge", undefined, k)} />}
+    {!saas && <Garantie g={gar} />}
+    {saas ? <MoisEnCours l={lim} /> : ai && <AiGauge ai={ai} saas={saas} />}
+    {saas ? <CreditsBingoo c={credits} packs={cPacks} payments={payments} busy={busy} onBuy={(k) => go("billing-recharge", undefined, k)} />
+      : <Credits saas={saas} ai={ai} packs={packs.filter((p) => !p.prospects)} busy={busy} onBuy={(k) => go("billing-recharge", undefined, k)} />}
+  </>);
   return (
     <div>
       <SubNav section="reglages" />
-      <PageHead title="Abonnement" sub="Sans engagement : tu changes de formule ou tu arrêtes quand tu veux." />
-      {!payments && <Card className="p-4 sm:p-5 mb-6 border-accent/30 bg-accent-soft/40"><p className="font-semibold">Les abonnements ouvrent très bientôt</p><p className="text-sm text-ink-soft mt-1">Tu seras prévenu par e-mail dès l'ouverture : tes SaaS se débloqueront dès ton paiement.</p></Card>}
-      <Card className="p-5 sm:p-6 mb-6 flex flex-wrap items-center gap-4">
-        <div className="flex-1 min-w-[200px]">
-          <p className="text-sm text-ink-soft">Ta formule</p>
-          <p className="font-serif text-3xl">{ws.plan === "fondateur" ? "Fondateur (offerte)" : plans.find((p) => p.key === ws.plan)?.label ?? "Aucune formule"}</p>
-          {ws.period_end && ws.plan !== "essai" && <p className="text-sm text-ink-soft mt-1">Prochaine échéance le {new Date(ws.period_end).toLocaleDateString("fr-FR")}</p>}
-        </div>
-        <Badge tone={tone}>{label}</Badge>
-        {ws.stripe_customer && <Button loading={busy === "billing-portal"} onClick={() => go("billing-portal")}>Factures et carte</Button>}
-      </Card>
+      <div className="relative isolate -mx-4 overflow-hidden rounded-none bg-[#030303] px-5 pb-16 pt-10 text-white sm:mx-0 sm:rounded-[36px] sm:px-10 lg:px-14">
+        {/* Le ruban de lumière (rendu 3D) et le grand mot derrière les cartes */}
+        <img src="/accueil/tarifs-ruban.jpg" alt="" aria-hidden="true" className="pointer-events-none absolute -right-[18%] top-[6%] -z-10 w-[120%] max-w-none select-none opacity-90 sm:-right-[8%] sm:w-[95%]" style={{ maskImage: "radial-gradient(75% 70% at 55% 45%, #000 55%, transparent 100%)", WebkitMaskImage: "radial-gradient(75% 70% at 55% 45%, #000 55%, transparent 100%)" }} />
+        <p aria-hidden="true" className="pointer-events-none absolute left-1/2 top-[70px] -z-10 -translate-x-1/2 select-none whitespace-nowrap text-[120px] font-bold leading-none tracking-[-.06em] text-transparent sm:top-[40px] sm:text-[230px]" style={{ backgroundImage: "linear-gradient(180deg,rgba(60,120,255,.55),rgba(40,90,200,.08))", WebkitBackgroundClip: "text", backgroundClip: "text" }}>Tarifs</p>
 
-      {arret && (arret.arret_prevu || arret.en_pause) && <Arret ws={ws} etat={arret} onChange={() => { chargerArret(); reload(); }} />}
-      {aboActif && <>
-      {!saas && <Quota q={quota} pack={pPack} payments={payments} busy={busy} onBuy={(k) => go("billing-recharge", undefined, k)} />}
-      {!saas && <Garantie g={gar} />}
-      {saas ? <MoisEnCours l={lim} /> : ai && <AiGauge ai={ai} saas={saas} />}
-      {saas ? <CreditsBingoo c={credits} packs={cPacks} payments={payments} busy={busy} onBuy={(k) => go("billing-recharge", undefined, k)} />
-        : <Credits saas={saas} ai={ai} packs={packs.filter((p) => !p.prospects)} busy={busy} onBuy={(k) => go("billing-recharge", undefined, k)} />}
-
-      </>}
-      {(() => {
-        const actifSub = ws.stripe_subscription && ["active", "trialing", "past_due"].includes(ws.plan_status);
-        const finPack = ws.pack_ends && !ws.stripe_subscription ? new Date(ws.pack_ends) : null;
-        const ordre = ["explorer_pro", "lancer_pro"];
-        const sous = { explorer_pro: "Ton site ou ton SaaS", lancer_pro: "Pour aller plus loin, à ton nom" };
-        return (<>
-          {!actifSub && demarrage && (
-            <Card className="p-5 sm:p-6 mb-6 border-2 border-[#1765E8]/40">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#1765E8]">Pour commencer</p>
-              <p className="font-serif text-2xl mt-1">Pack de démarrage : {eur(demarrage.price)} € HT, une seule fois</p>
-              <p className="text-sm text-ink-soft mt-1">Tu essaies pendant un mois, puis tu choisis ton abonnement pour garder ton projet en ligne. Sans engagement.</p>
-              {finPack && <p className="text-sm mt-2"><b>Ton mois de démarrage</b> va jusqu'au {finPack.toLocaleDateString("fr-FR")} : choisis ton abonnement ci-dessous pour continuer après.</p>}
-              <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                {[["site", "Un site", "Ton site en ligne 1 mois, 30 modifications, 5 vidéos"], ["explorer_pro", "Un SaaS ou une appli", "Ton SaaS en ligne 1 mois, 30 modifications, 5 vidéos"], ["video", "Des vidéos", "10 vidéos motion design, à tes couleurs"]].map(([k, t, d]) => (
-                  <button key={k} disabled={!!busy || !payments} onClick={() => goPack(k)} className="text-left rounded-xl border-2 border-line bg-white p-4 hover:border-[#1765E8] disabled:opacity-50">
-                    <p className="font-semibold">{t}</p><p className="text-[13px] text-ink-soft mt-1">{d}</p>
-                    <p className="mt-3 text-sm font-bold text-[#1765E8]">{busy === "pack-" + k ? "…" : `Commencer pour ${eur(demarrage.price)} €`}</p>
-                  </button>))}
-              </div>
-            </Card>
-          )}
-          <h2 className="font-serif text-2xl mb-1">Ton abonnement</h2>
-          <p className="text-sm text-ink-soft mb-6">Selon ce que tu crées. Sans engagement : tu changes ou tu arrêtes quand tu veux.</p>
-          <div className="grid gap-4 sm:grid-cols-2 max-w-4xl">
-            {ordre.map((k) => plans.find((p) => p.key === k)).filter(Boolean).map((p) => {
-              const per = p.periodes?.find((x) => x.key === "mois") ?? p.periodes?.[0];
-              const an = p.periodes?.find((x) => x.key === "an");
-              const actif = ws.plan === p.key && ["active", "trialing", "past_due"].includes(ws.plan_status) && !!ws.stripe_subscription;
-              return (
-                <Card key={p.key} id={p.key === "lancer_pro" ? "lancer-pro" : undefined} className={cx("p-5 flex flex-col", p.key === "explorer_pro" && "border-2 border-[#1765E8]/50", p.key === "lancer_pro" && "border-2 border-ink")}>
-                  <div className="flex items-center justify-between gap-2"><p className="text-[12px] font-semibold text-ink-soft">{sous[p.key]}</p>{p.key === "lancer_pro" && <span className="rounded-full bg-ink px-2 py-0.5 text-[11px] font-bold text-white">3 projets : 8,33 € chacun</span>}</div>
-                  <p className="font-serif text-2xl mt-0.5">{p.label}</p>
-                  <p className="mt-2"><span className="font-serif text-3xl tnum">{eur(per?.parMois ?? p.price)} €</span><span className="text-ink-soft text-sm"> HT / mois</span></p>
-                  {an && <p className="text-[12.5px] text-ink-soft">ou <b>{eur(an.total)} € par an</b> : <span className="font-semibold text-good">2 mois offerts</span></p>}
-                  <ul className="mt-3 space-y-1.5 text-[13px] flex-1">{(per?.inclus ?? []).map((x) => <li key={x} className="flex gap-2"><span className="text-good">✓</span><span>{x}</span></li>)}</ul>
-                  {actif ? <span className="mt-4 rounded-xl bg-good/10 text-good px-4 py-2.5 text-sm font-semibold text-center">Ta formule actuelle</span>
-                    : <button disabled={!!busy || !payments} onClick={() => go("billing-checkout", p.key, undefined, "mois")} className={cx("mt-4 rounded-xl px-4 py-2.5 text-sm font-bold disabled:opacity-50", p.key === "explorer_pro" ? "bg-[#1765E8] text-white hover:opacity-90" : "border-2 border-ink bg-white hover:bg-paper")}>{busy === p.key ? "…" : `Choisir ${p.label}`}</button>}
-                  {!actif && an && <button disabled={!!busy || !payments} onClick={() => go("billing-checkout", p.key, undefined, "an")} className="mt-2 text-[12.5px] underline text-ink-soft hover:text-ink">Payer à l'année : 2 mois offerts</button>}
-                </Card>
-              );
-            })}
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-[13px] text-white/50">Abonnement</p>
+            <h1 className="mt-1 bg-[linear-gradient(90deg,#BFE6FF,#6FB6FF)] bg-clip-text text-[40px] font-medium leading-none tracking-[-.04em] text-transparent sm:text-[56px]">Bingoo!</h1>
+            <p className="mt-3 max-w-[420px] text-[14.5px] text-white/60">Sans engagement : tu changes de formule ou tu arrêtes quand tu veux.</p>
           </div>
-          <p className="mt-3 text-[12.5px] text-ink-faint">En payant, tu acceptes les <a href="#/conditions" className="underline hover:text-ink">conditions générales</a> et tu demandes l'accès immédiat. Particulier : tu peux te rétracter sous 14 jours, seul le temps déjà utilisé est retenu.</p>
-        </>);
-      })()}
-      {!aboActif && <div className="mt-8">
-      {!saas && <Quota q={quota} pack={pPack} payments={payments} busy={busy} onBuy={(k) => go("billing-recharge", undefined, k)} />}
-      {!saas && <Garantie g={gar} />}
-      {saas ? <MoisEnCours l={lim} /> : ai && <AiGauge ai={ai} saas={saas} />}
-      {saas ? <CreditsBingoo c={credits} packs={cPacks} payments={payments} busy={busy} onBuy={(k) => go("billing-recharge", undefined, k)} />
-        : <Credits saas={saas} ai={ai} packs={packs.filter((p) => !p.prospects)} busy={busy} onBuy={(k) => go("billing-recharge", undefined, k)} />}
+          {/* Ta formule, en une pilule */}
+          <div className="flex flex-wrap items-center gap-2 rounded-full border border-white/15 bg-white/[.05] p-1.5 pl-5 backdrop-blur-xl">
+            <span className="text-[13px] text-white/55">Ta formule</span>
+            <b className="text-[14px] font-medium">{ws.plan === "fondateur" ? "Fondateur (offerte)" : plans.find((p) => p.key === ws.plan)?.label ?? "Aucune"}</b>
+            <span className={cx("rounded-full px-2.5 py-1 text-[11.5px] font-semibold", tone === "bad" ? "bg-red-500/15 text-red-300" : tone === "good" ? "bg-emerald-400/15 text-emerald-300" : "bg-[#6FB6FF]/15 text-[#A9D6FF]")}>{label}</span>
+            {ws.period_end && ws.plan !== "essai" && <span className="text-[12.5px] text-white/45">échéance le {new Date(ws.period_end).toLocaleDateString("fr-FR")}</span>}
+            {ws.stripe_customer && <button onClick={() => go("billing-portal")} className="rounded-full bg-white px-3.5 py-1.5 text-[12.5px] font-medium text-black hover:bg-white/85">{busy === "billing-portal" ? "…" : "Factures et carte"}</button>}
+          </div>
+        </div>
 
-      </div>}
-      <Card className="mt-6 p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4 bg-paper/50">
-        <div><p className="font-semibold">Plusieurs SaaS, une équipe, un incubateur ?</p><p className="text-sm text-ink-soft mt-1">Formule sur devis : utilisateurs et SaaS sur mesure, accompagnement au lancement.</p></div>
-        <a href={`mailto:${CONTACT}?subject=${encodeURIComponent("Bingoo! Entreprise : demande de devis")}`} className="inline-flex justify-center rounded-xl border border-line bg-white px-4 py-2.5 text-sm font-semibold hover:border-ink-faint">Nous écrire</a>
-      </Card>
-      {arret && !arret.arret_prevu && !arret.en_pause && <div className="mt-6"><Arret ws={ws} etat={arret} onChange={() => { chargerArret(); reload(); }} /></div>}
-      <p className="text-xs text-ink-soft mt-4">Paiement sécurisé par Stripe. Facture avec TVA envoyée chaque mois. Code promo accepté à l'étape de paiement.</p>
+        {!payments && <div className={VERRE + " mt-8 p-5"}><p className="font-medium">Les abonnements ouvrent très bientôt</p><p className="mt-1 text-sm text-white/55">Tu seras prévenu par e-mail dès l'ouverture : tes projets se débloqueront dès ton paiement.</p></div>}
+        {arret && (arret.arret_prevu || arret.en_pause) && <div className="mt-8 rounded-[24px] bg-white text-ink p-1"><Arret ws={ws} etat={arret} onChange={() => { chargerArret(); reload(); }} /></div>}
+
+        {/* Les formules */}
+        <div className={cx("mt-16 grid gap-5 sm:mt-24", avecPack ? "lg:grid-cols-3" : "mx-auto max-w-[860px] sm:grid-cols-2")}>
+          {avecPack && <PackCarte demarrage={demarrage} finPack={finPack} busy={busy} payments={payments} onGo={goPack} />}
+          {formules.map((p) => {
+            const per = p.periodes?.find((x) => x.key === "mois") ?? p.periodes?.[0], an = p.periodes?.find((x) => x.key === "an");
+            const actif = ws.plan === p.key && actifSub;
+            const pro = p.key === "lancer_pro", annuel = yearly && an;
+            return (
+              <div key={p.key} id={pro ? "lancer-pro" : undefined} className={cx(VERRE, "flex flex-col p-7 sm:p-8", pro && LUEUR)}>
+                <div className="flex items-start justify-between gap-2"><p className="text-[26px] font-normal leading-none tracking-[-.02em]">{p.label}</p>{pro && <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11.5px] font-semibold text-[#9FD3FF]">3 projets : 8,33 € chacun</span>}</div>
+                <p className="mt-3 flex items-baseline gap-1"><span className="text-[54px] font-medium leading-none tracking-[-.05em] tnum">{eur(annuel ? an.total : per?.parMois ?? p.price)} €</span><span className="text-[20px] text-white/55">{annuel ? "/an" : "/mois"}</span></p>
+                <p className="mt-2 text-[13px] text-white/50">{annuel ? <>HT, soit <b className="text-white/80">2 mois offerts</b></> : an ? <>HT · ou {eur(an.total)} € par an, 2 mois offerts</> : "HT"}</p>
+                <p className="mt-4 text-[13.5px] leading-snug text-white/70">{sous[p.key]}.</p>
+                <ul className="mt-6 flex-1 space-y-3.5">{(per?.inclus ?? []).map((x) => <li key={x} className="flex items-center gap-3 text-[13.5px] text-white/85"><Coche />{x}</li>)}</ul>
+                {actif ? <span className="mt-6 rounded-full border border-emerald-300/40 bg-emerald-400/10 px-5 py-3 text-center text-[14px] font-medium text-emerald-200">Ta formule actuelle</span>
+                  : <button disabled={!!busy || !payments} onClick={() => go("billing-checkout", p.key, undefined, annuel ? "an" : "mois")} className={BOUTON}>{busy === p.key || busy === (annuel ? "an" : "mois") ? "…" : `Choisir ${p.label}`}</button>}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Mensuel / annuel */}
+        <div className="mt-8 flex flex-wrap items-center gap-4">
+          <button role="switch" aria-checked={yearly} onClick={() => setYearly(!yearly)} className={cx("relative h-[34px] w-[62px] rounded-full border transition", yearly ? "border-white bg-white" : "border-white/30 bg-white/10")}>
+            <span className={cx("absolute top-1/2 h-[26px] w-[26px] -translate-y-1/2 rounded-full transition-all", yearly ? "left-[31px] bg-black" : "left-[3px] bg-white")} />
+          </button>
+          <span className="text-[18px] text-white/85">{yearly ? "À l'année : 2 mois offerts" : "Au mois"}</span>
+        </div>
+        <p className="mt-6 max-w-[860px] text-[12.5px] text-white/40">En payant, tu acceptes les <a href="#/conditions" className="underline hover:text-white">conditions générales</a> et tu demandes l'accès immédiat. Particulier : tu peux te rétracter sous 14 jours, seul le temps déjà utilisé est retenu.</p>
+
+        <div className="mt-16">{blocsSuivi}</div>
+
+        {/* Sur devis */}
+        <div className={VERRE + " mt-16 flex flex-wrap items-center justify-between gap-5 p-7 sm:p-8"}>
+          <div><p className="text-[22px] font-medium tracking-[-.02em]">Plusieurs projets, une équipe, un incubateur ?</p><p className="mt-1 text-[14px] text-white/55">Formule sur devis : utilisateurs et projets sur mesure, accompagnement au lancement.</p></div>
+          <a href={`mailto:${CONTACT}?subject=${encodeURIComponent("Bingoo! Entreprise : demande de devis")}`} className="rounded-full border border-white/30 px-5 py-2.5 text-[14px] font-medium hover:bg-white hover:text-black">Nous écrire</a>
+        </div>
+        {arret && !arret.arret_prevu && !arret.en_pause && <div className="mt-8"><Arret ws={ws} etat={arret} onChange={() => { chargerArret(); reload(); }} /></div>}
+        <p className="mt-6 text-[12px] text-white/35">Paiement sécurisé par Stripe. Facture avec TVA envoyée chaque mois. Code promo accepté à l'étape de paiement.</p>
+      </div>
+    </div>
+  );
+}
+
+/** Le pack de démarrage, en première carte : une seule fois, puis le choix du projet */
+function PackCarte({ demarrage, finPack, busy, payments, onGo }) {
+  const [choix, setChoix] = useState("site");
+  const OPTIONS = [["site", "Un site", ["Ton site en ligne 1 mois", "30 modifications", "5 vidéos motion design"]], ["explorer_pro", "Un SaaS", ["Ton SaaS ou ton appli en ligne 1 mois", "30 modifications", "5 vidéos motion design"]], ["video", "Des vidéos", ["10 vidéos motion design", "À tes couleurs", "Sans abonnement"]]];
+  const o = OPTIONS.find((x) => x[0] === choix);
+  return (
+    <div className={cx(VERRE, "flex flex-col p-7 sm:p-8")}>
+      <p className="text-[26px] font-normal leading-none tracking-[-.02em]">Démarrage</p>
+      <p className="mt-3 flex items-baseline gap-1"><span className="text-[54px] font-medium leading-none tracking-[-.05em] tnum">{eur(demarrage.price)} €</span><span className="text-[20px] text-white/55">une fois</span></p>
+      <p className="mt-2 text-[13px] text-white/50">HT, sans engagement</p>
+      <p className="mt-4 text-[13.5px] leading-snug text-white/70">Tu essaies un mois, puis tu choisis ton abonnement pour garder ton projet en ligne.</p>
+      <div className="mt-5 flex rounded-full border border-white/15 bg-white/[.04] p-1">{OPTIONS.map(([k, t]) => <button key={k} onClick={() => setChoix(k)} className={cx("flex-1 rounded-full px-2 py-1.5 text-[12.5px] font-medium transition", choix === k ? "bg-white text-black" : "text-white/60 hover:text-white")}>{t}</button>)}</div>
+      <ul className="mt-5 flex-1 space-y-3.5">{o[2].map((x) => <li key={x} className="flex items-center gap-3 text-[13.5px] text-white/85"><Coche />{x}</li>)}</ul>
+      {finPack && <p className="mt-4 text-[12.5px] text-white/55">Ton mois de démarrage va jusqu'au {finPack.toLocaleDateString("fr-FR")}.</p>}
+      <button disabled={!!busy || !payments} onClick={() => onGo(choix)} className={BOUTON}>{busy === "pack-" + choix ? "…" : `Commencer pour ${eur(demarrage.price)} €`}</button>
     </div>
   );
 }
