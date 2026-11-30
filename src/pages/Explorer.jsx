@@ -199,7 +199,8 @@ function Liste({ copier: copierPage = false }) {
   const navDem = useNavigate();
   const [parcours] = useState(() => lirePar());
   // Première visite : on commence par les 3 questions (une seule fois)
-  useEffect(() => { try { if (guideActif()) { localStorage.setItem("bingoo-guide", "en_cours"); localStorage.setItem("bingoo-parcours-vu", "1"); navDem("/explorer/trouver"); } } catch { /* stockage indisponible */ } }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // 30 nov. 2026 (Jean) : « SaaS à succès » montre directement les SaaS qui marchent, plus de questionnaire au premier passage
+  void guideActif; void navDem;
   const nav = useNavigate();
   const { ws } = useWs();
   // Affichage en cartes (par défaut) ou en tableau, gardé d'une visite à l'autre

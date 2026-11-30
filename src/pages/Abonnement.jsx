@@ -360,7 +360,7 @@ export default function Abonnement() {
             const pro = p.key === "lancer_pro", annuel = yearly && an;
             return (
               <div key={p.key} id={pro ? "lancer-pro" : undefined} className={cx(VERRE, "flex flex-col p-7 sm:p-8", pro && LUEUR)}>
-                <div className="flex items-start justify-between gap-2"><p className="text-[26px] font-normal leading-none tracking-[-.02em]">{p.label}</p>{pro && <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11.5px] font-semibold text-[#9FD3FF]">3 projets : 8,33 € chacun</span>}</div>
+                <div className="flex items-start justify-between gap-2"><p className="text-[26px] font-normal leading-none tracking-[-.02em]">{p.label}</p>{pro && <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11.5px] font-semibold text-[#9FD3FF]">3 projets : 13,33 € chacun</span>}</div>
                 <p className="mt-3 flex flex-wrap items-baseline gap-x-1.5 whitespace-nowrap"><span className="text-[42px] font-medium leading-none tracking-[-.05em] tnum 2xl:text-[54px]">{eur(annuel ? an.total : per?.parMois ?? p.price)} €</span><span className="text-[20px] text-white/55">{annuel ? "/an" : "/mois"}</span></p>
                 <p className="mt-2 text-[13px] text-white/50">{annuel ? <>HT, soit <b className="text-white/80">2 mois offerts</b></> : an ? <>HT · ou {eur(an.total)} € par an, 2 mois offerts</> : "HT"}</p>
                 <p className="mt-4 text-[13.5px] leading-snug text-white/70">{sous[p.key]}.</p>

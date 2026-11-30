@@ -56,10 +56,10 @@ export default function MesProjets() {
                   </div>
                   <span className="shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold" style={{ color: fg, background: bg }}>{etat}</span>
                 </div>
-                <div className="mt-5 flex flex-wrap gap-2">
-                  <button type="button" onClick={() => ouvrir(p, "/explorer/atelier")} className="flex-1 rounded-xl bg-[#1A1A1A] px-3 py-2.5 text-[14px] font-semibold text-white hover:bg-[#333]">Ouvrir l'atelier</button>
-                  <button type="button" onClick={() => ouvrir(p, "/explorer/mon-saas")} className="rounded-xl border border-[#E3E3E3] px-3 py-2.5 text-[14px] font-semibold text-[#1A1A1A] hover:bg-[#FAFAFA]">Tableau de bord</button>
-                  {(p.statut === "pret" || p.statut === "ouvert") && p.slug && <a href={`#/app/${p.slug}`} target="_blank" rel="noopener noreferrer" className="rounded-xl border border-[#E3E3E3] px-3 py-2.5 text-[14px] font-semibold text-[#1A1A1A] hover:bg-[#FAFAFA]">Voir</a>}
+                <div className="mt-5 flex flex-wrap gap-2 whitespace-nowrap text-[13.5px]">
+                  <button type="button" onClick={() => ouvrir(p, "/explorer/atelier")} className="flex-1 rounded-xl bg-[#1A1A1A] px-3 py-2 text-[13.5px] font-semibold text-white hover:bg-[#333]">Ouvrir l'atelier</button>
+                  <button type="button" onClick={() => ouvrir(p, "/explorer/mon-saas")} className="rounded-xl border border-[#E3E3E3] px-3 py-2 text-[13.5px] font-semibold text-[#1A1A1A] hover:bg-[#FAFAFA]">Tableau de bord</button>
+                  {(p.statut === "pret" || p.statut === "ouvert") && p.slug && <a href={`#/app/${p.slug}`} target="_blank" rel="noopener noreferrer" className="rounded-xl border border-[#E3E3E3] px-3 py-2 text-[13.5px] font-semibold text-[#1A1A1A] hover:bg-[#FAFAFA]">Voir</a>}
                 </div>
               </div>
             );
@@ -77,7 +77,7 @@ export default function MesProjets() {
         <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {videos.map((v) => (
             <div key={v.id} className="overflow-hidden rounded-2xl border border-[#E3E3E3] bg-white">
-              <video src={v.url} controls preload="metadata" playsInline className={`w-full bg-black ${v.format === "vertical" || v.format === "9:16" ? "aspect-[9/16]" : v.format === "carre" || v.format === "1:1" ? "aspect-square" : "aspect-video"}`} />
+              <video src={`${v.url}#t=1`} controls preload="metadata" playsInline className={`w-full bg-black ${v.format === "vertical" || v.format === "9:16" ? "aspect-[9/16]" : v.format === "carre" || v.format === "1:1" ? "aspect-square" : "aspect-video"}`} />
               <div className="flex items-center justify-between gap-2 px-3 py-2.5">
                 <div className="min-w-0"><p className="truncate text-[14px] font-semibold text-[#1A1A1A]">{v.titre}</p><p className="text-[12px] text-[#8A8A8A]">{new Date(v.created_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</p></div>
                 <a href={v.url} download className="shrink-0 rounded-lg border border-[#E3E3E3] px-2.5 py-1.5 text-[12.5px] font-semibold hover:bg-[#FAFAFA]">Télécharger</a>
