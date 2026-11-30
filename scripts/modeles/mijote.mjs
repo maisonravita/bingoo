@@ -43,7 +43,7 @@ export const sections = [
 </header>` },
   { id: "hero", html: `<section id="hero" class="hero mj-hero">
   <style>
-    #hero { padding: clamp(30px, 4vw, 50px) 24px 0 !important; background: #FDF8EF !important; min-height: 0 !important; text-align: center; }
+    #hero { padding: clamp(96px, 9vw, 120px) 24px 0 !important; background: #FDF8EF !important; min-height: 0 !important; text-align: center; }
     #hero h1 { margin: 0; font-family: ${T}; font-weight: 400; font-size: clamp(58px, 10.6vw, 152px); line-height: .95; letter-spacing: -.01em; color: ${R} !important; -webkit-text-fill-color: ${R}; text-transform: uppercase; white-space: nowrap; }
     #hero p { margin: clamp(22px, 3vw, 40px) auto 0; max-width: 430px; font-size: 14px; font-weight: 500; line-height: 1.6; letter-spacing: .04em; text-transform: uppercase; color: #1B1410 !important; }
     #hero img { display: block; width: 100%; max-width: 1180px; height: clamp(300px, 34vw, 480px); margin: clamp(24px, 3vw, 40px) auto 0; object-fit: cover; border-radius: 10px; }
