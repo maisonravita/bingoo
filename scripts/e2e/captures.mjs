@@ -491,7 +491,7 @@ if (CONSTRUIRE === "film-site") {
   page.on("pageerror", (e) => et("erreur : " + e.message.slice(0, 200))); page.on("console", (m) => { if (m.type() === "error") et("console : " + m.text().slice(0, 200)); });
   await page.goto(`${SITE}/?c=${t0}#/explorer/motion`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await page.waitForTimeout(5000);
   await page.screenshot({ path: `${DOSSIER}/film-0-page-video.png` });
-  const b = page.getByRole("button", { name: new RegExp(`Nouveau · ${styleF === "showreel" ? "Showreel" : "Lancement"}`) });
+  const b = page.getByRole("button", { name: new RegExp(`Nouveau · ${{ showreel: "Showreel", typo: "Typo cinétique" }[styleF] ?? "Lancement"}`) });
   if (!(await b.count())) console.log("✗ carte absente");
   else {
     await b.first().click(); et("clic");
