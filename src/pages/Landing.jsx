@@ -730,18 +730,6 @@ export default function Landing() {
 
           <ResultatsBingoo className="px-5 sm:px-10 py-16" />
 
-          {/* 6. Ensuite : les premiers clients */}
-          <section id="clients" className={SECTION}>
-            <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,.85fr)_minmax(0,1.15fr)] lg:gap-16">
-              <div>
-                <Tete n="04" rub="Après la mise en ligne" titre="En ligne, c'est bien. Avec des clients, c'est mieux." />
-                <ul className="mt-8 grid gap-2">
-                  {["Les établissements à contacter, trouvés dans le registre public", "Le message prêt, adressé au dirigeant", "Une étape par jour, chaque matin dans ta boîte mail", "Ta vidéo de présentation et tes posts, faits par Bingoo!"].map((x) => <li key={x} className="flex items-center gap-3 rounded-[14px] bg-white/75 backdrop-blur-sm px-4 py-3.5 text-[15px] text-ink"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#D9F96B] text-[#0B1B33]"><Check className="h-3.5 w-3.5" /></span>{x}</li>)}
-                </ul>
-              </div>
-              <Capture src="/accueil/clients-v3.jpg" tel="/accueil/clients-tel-v3.jpg" alt="Le plan « Premiers clients » d'un vrai site construit par Bingoo! : chaque étape avec son texte prêt à copier." legende="Le plan « Premiers clients » d'un vrai site construit par Bingoo!." />
-            </div>
-          </section>
 
         </div>
 
