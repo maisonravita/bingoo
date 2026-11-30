@@ -137,6 +137,12 @@ MODELES_SITE.push(
     mots: /carnets? de (voyage|route)|blog[^.]{0,40}voyag|voyag[^.]{0,30}blog|r[ée]cits? de voyage|globe-?trott|road ?trip|tour du monde|travel ?blog/ },
   { id: "rosee", nom: "Rosée", slug: "rosee-modele", pour: "Journal en ligne bien-être, art de vivre", genre: "blog",
     mots: /(blog|journal|magazine)[^.]{0,40}(bien-[êe]tre|slow|art de vivre|lifestyle|zen|m[ée]ditation|d[ée]veloppement personnel)|(bien-[êe]tre|art de vivre|slow ?life|d[ée]veloppement personnel)[^.]{0,40}(blog|journal|magazine)/ },
+  { id: "octet", nom: "Octet", slug: "octet-modele", pour: "Blog tech et tutoriels", genre: "blog",
+    mots: /blog[^.]{0,40}(tech|code|programm|d[ée]velopp|informatique|no.?code|ia\b|intelligence artificielle)|tutoriels?|(tech|code|programmation|d[ée]veloppement web|informatique)[^.]{0,30}blog/ },
+  { id: "fil", nom: "Fil", slug: "fil-modele", pour: "Blog d'entreprise, actualités d'une marque", genre: "blog",
+    mots: /blog (d.|de l.|de notre |de mon |de ma )?(entreprise|marque|soci[ée]t[ée]|boutique|start-?up|pme)|actualit[ée]s de (notre|mon|ma|l.|la) (entreprise|marque|soci[ée]t[ée])|journal de (la marque|l.entreprise)|newsroom|salle de presse/ },
+  { id: "plume", nom: "Plume", slug: "plume-modele", pour: "Blog personnel, journal en ligne", genre: "blog",
+    mots: /blog (perso|personnel)|journal (intime|perso|personnel)|mon (petit )?blog|carnet (perso|intime)|[ée]crire (mes|sur ma|sur mes) (vie|pens[ée]es|journ[ée]es|humeurs)/ },
   { id: "gazette", nom: "Gazette", slug: "gazette-modele", pour: "Blog magazine, mode de vie, culture", genre: "blog",
     mots: /\bblog\b|magazine|webzine|journal en ligne|lifestyle/ },
 );
