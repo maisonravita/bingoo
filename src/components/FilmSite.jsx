@@ -12,6 +12,7 @@ const charger = (src, cors = true) => new Promise((ok, ko) => { const i = new Im
 const NOMS_BLOCS = { hero: "Accueil", header: "Accueil", prestations: "Prestations", services: "Prestations", carte: "La carte", tarifs: "Tarifs", realisations: "Réalisations", galerie: "Galerie", methode: "Méthode", equipe: "L'équipe", avis: "Avis", questions: "Questions", faq: "Questions", contact: "Contact", footer: "Contact", atmosphere: "L'ambiance", apropos: "À propos" };
 const STYLES = {
   showreel: { titre: "Showreel", sous: "Ton site en bande démo : un mur de tes pages, une plongée sur chacune, un carrousel, ta fin.", fichier: "showreel" },
+  typo: { titre: "Typo cinétique", sous: "20 secondes façon affiche : ton nom en géant avec tes photos dans les lettres, tes rubriques, des bandes de texte, des coupes franches.", fichier: "typo" },
   lancement: { titre: "Lancement", sous: "30 secondes : ta phrase tapée au clavier, ton site qui se construit à l'écran, qui en sort, puis sur téléphone.", fichier: "lancement" },
 };
 
@@ -73,6 +74,16 @@ export default function FilmSite({ ws, app, style = "showreel", fermer }) {
         const { creerLancement } = await import("../lib/lancement.js"); if (!vivant) return;
         V.current = creerLancement({ largeur, hauteur, page: r.page, telephone: r.telephone, champ: r.champ, blocs: r.blocs, police: r.police,
           textes: { idee, nom, fin: nom, adresse: s.site?.domaine || "Nouveau site en ligne" } });
+      } else if (style === "typo") {
+        const { creerTypo } = await import("../lib/typo.js"); if (!vivant) return;
+        const urls = Object.values(s.site?.page?.images ?? {}).map((x) => x?.url).filter(Boolean).slice(0, 8);
+        const photos = [...(await Promise.all(urls.map((u) => charger(u).catch(() => null)))).filter(Boolean), ...r.ecrans.map((e) => e.img)];
+        const mots = nom.split(" "), rubriques = [...new Set(r.ecrans.map((e) => e.nom).filter((x) => x && x !== nom))].slice(0, 5);
+        const metierM = metier ? metier[0].toUpperCase() + metier.slice(1) : "";
+        V.current = creerTypo({ largeur, hauteur, photos, police: r.police, couleurs: accent ? { vif: accent } : {},
+          textes: { ouverture: mots.length > 1 ? [mots[0].toUpperCase(), mots.slice(1).join(" ").toUpperCase() + "."] : [nom.toUpperCase() + "."], geant: (mots.sort((a, b) => b.length - a.length)[0] ?? nom).toUpperCase(),
+            liste: rubriques.length >= 3 ? rubriques : [metierM || nom, ville || "Près de chez vous", "En ligne"], listeTitre: nom, grille: [metierM || nom, ville || "Sur rendez-vous", "En ligne."].map((x) => x.endsWith(".") ? x : x + "."),
+            bande: nom.toUpperCase(), bande2: (metierM || "Nouveau site").toUpperCase(), phrase: ["Découvre", ...nom.split(" ").slice(0, 3)].map((x, i, a) => i === a.length - 1 ? x + "." : x), accentPhrase: nom.split(" ")[0], adresse: s.site?.domaine || "Nouveau site en ligne" } });
       } else {
         const { creerShowreel } = await import("../lib/showreel.js"); if (!vivant) return;
         V.current = creerShowreel({ largeur, hauteur, ecrans: r.ecrans, telephones: r.telephone ? [r.telephone] : [], police: r.police, couleurs: accent ? { lueur: accent } : {},
