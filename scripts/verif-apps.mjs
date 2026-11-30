@@ -177,6 +177,7 @@ for (const a of apps) {
     if (echecs.compte) await q(`insert into admin_alertes (workspace_id, app_id, ecran, texte) values (${lit(a.workspace_id)}, ${lit(a.id)}, 'inscription', ${lit("Parcours client : " + echecs.compte)})`).catch(() => {});
     if (echecs.telephone) { const r0 = resultats.resultats[0]; r0.ok = false; r0.erreur = String((r0.erreur ? r0.erreur + " " : "") + echecs.telephone).slice(0, 700); }
     console.log(`  parcours client : compte ${echecs.compte ? "✗" : "✓"} · téléphone ${echecs.telephone ? "✗" : "✓"}`);
+    if (echecs.compte) console.log(`    ${echecs.compte}`);
   }
   // Un écran qui s'affiche bien mais trahit sa famille est aussi à reprendre
   const fid = fidelite(a.spec);
