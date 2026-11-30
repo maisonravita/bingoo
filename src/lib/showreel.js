@@ -169,7 +169,7 @@ export function creerShowreel(o) {
       let a = k, dy = (1 - k) * taille * U * 0.45, fl = (1 - k) * 14;
       if (sortieA != null) { const s = seg(t, sortieA + i * 0.04, sortieA + 0.35 + i * 0.04); a *= 1 - s; dy -= s * taille * U * 0.3; fl += s * 10; }
       ctx.save(); ctx.globalAlpha = a; ctx.filter = fl > 0.3 ? `blur(${fl * U}px)` : "none";
-      ctx.fillStyle = accent && m.replace(/[.,!]/g, "") === accent ? C.accent : couleur; ctx.fillText(m, cx, y + dy); ctx.restore();
+      ctx.fillStyle = accent && m.replace(/[.,!]/g, "") === accent.replace(/[.,!]/g, "") ? C.accent : couleur; ctx.fillText(m, cx, y + dy); ctx.restore();
       cx += ctx.measureText(m).width + esp;
     });
   }

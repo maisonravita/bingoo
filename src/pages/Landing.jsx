@@ -285,9 +285,10 @@ export const VITRINE = [
 // Une seule vidéo par style : des modèles qui ne se ressemblent pas
 const VIDEOS_RANGS = [
   // Le choix de Jean (28/11, 18h42) : vidéos du 27/11 sans Typo, plus Trame
-  [["vitrine3d-comptoir", "Le Comptoir", "Barbier · style Vitrine 3D", "vitrine3d"], ["atelier-meche", "Atelier Mèche", "Salon de coiffure · boules et typographie", "nuit"], ["trame-film", "Trame", "Logiciel pour artisans · style film", "film"], ["bingoo-prisme", "Bingoo!", "Créateur d'applis · style prisme", "prisme"], ["atelio", "Atelio", "Assistant IA pour salons · style lueur", "lueur"], ["bingoo-declic", "Bingoo!", "Du chaos à l'ordre · style déclic", "declic"], ["kalia", "Kalia", "Assistant IA pour restaurants", "nuit"], ["bingoo-ere", "Bingoo!", "Une nouvelle ère du logiciel · film produit", "clair"]],
+  // Les films « CV » de Bingoo! (30/11) : Lancement (une idée qui prend vie) et Showreel (nos réalisations)
+  [["lancement-bingoo", "Atelier Nord", "Une idée qui prend vie · style Lancement", "lancement"], ["showreel-bingoo", "Bingoo!", "Nos réalisations · style Showreel", "showreel"], ["vitrine3d-comptoir", "Le Comptoir", "Barbier · style Vitrine 3D", "vitrine3d"], ["atelier-meche", "Atelier Mèche", "Salon de coiffure · boules et typographie", "nuit"], ["trame-film", "Trame", "Logiciel pour artisans · style film", "film"], ["bingoo-prisme", "Bingoo!", "Créateur d'applis · style prisme", "prisme"], ["atelio", "Atelio", "Assistant IA pour salons · style lueur", "lueur"], ["bingoo-declic", "Bingoo!", "Du chaos à l'ordre · style déclic", "declic"], ["kalia", "Kalia", "Assistant IA pour restaurants", "nuit"], ["bingoo-ere", "Bingoo!", "Une nouvelle ère du logiciel · film produit", "clair"]],
 ];
-const NOMS_STYLES = { vitrine3d: "vitrine 3D", film: "film", verre: "interface", lueur: "lueur", prisme: "prisme", declic: "déclic", relief: "relief", clair: "clair", aura: "aura", nuit: "nuit", pop: "deux tons", editorial: "éditorial", minimal: "minimal" };
+const NOMS_STYLES = { lancement: "lancement", showreel: "showreel", vitrine3d: "vitrine 3D", film: "film", verre: "interface", lueur: "lueur", prisme: "prisme", declic: "déclic", relief: "relief", clair: "clair", aura: "aura", nuit: "nuit", pop: "deux tons", editorial: "éditorial", minimal: "minimal" };
 // Une vidéo ne tourne que quand elle est à l'écran (les bandes en contiennent une trentaine)
 function VideoCarte({ f, nom, quoi, style: look = "", cachee, partir, h = "h-[300px] sm:h-[400px]" }) {
   const forme = "9/16";
@@ -352,7 +353,7 @@ function DefileModeles({ nav }) {
   videos.slice(Math.ceil(sites.length / 2)).forEach((x) => liste.push(["video", x]));
   // Une vidéo : son style est gardé de côté, et le champ d'idée s'ouvre sur une vidéo
   const partir = (nom, look) => {
-    if (look === "vitrine3d") { nav("/explorer/motion"); return; } // Vitrine 3D : se crée depuis la page Vidéo, à partir de son site
+    if (["vitrine3d", "showreel", "lancement"].includes(look)) { nav("/explorer/motion"); return; } // ces styles se créent depuis la page Vidéo, à partir de son site
     try { if (look) localStorage.setItem("bingoo-style-video", JSON.stringify({ look, nom, at: Date.now() })); else localStorage.removeItem("bingoo-style-video"); } catch { /* stockage indisponible */ }
     window.dispatchEvent(new CustomEvent("bingoo-remplir", { detail: { texte: "", genre: "video", modele: look ? { nom, look } : null } }));
   };
@@ -485,17 +486,17 @@ function useVisiteComptee() {
     compter("visite");
   }, []);
 }
-/** Une vidéo motion design faite par Bingoo! (Vitrine 3D d'un barbier), en lecture automatique et en grand */
+/** Le film « Lancement » fait par Bingoo! (une idée tapée qui devient un site en ligne), en lecture automatique et en grand */
 function VideoMotion({ versVideo }) {
   const ref = useRef(null);
   useLectureAuto(ref);
   return (
     <div id="video-motion" className="mx-auto max-w-[1240px] scroll-mt-24 text-center">
       <p className="ciel-mono text-[11px] uppercase tracking-[.16em] text-ink">Vidéo motion design</p>
-      <h2 className="mx-auto mt-5 max-w-[820px] text-[34px] sm:text-[52px] font-medium leading-[1.04] tracking-[-.045em] text-ink">Ton site, en film.</h2>
-      <p className="mx-auto mt-4 max-w-[520px] text-[16px] text-ink-soft">Cette vidéo a été faite par Bingoo! à partir du site d'un barbier : sa page qui défile en 3D, ses outils qui flottent, ses couleurs.</p>
+      <h2 className="mx-auto mt-5 max-w-[820px] text-[34px] sm:text-[52px] font-medium leading-[1.04] tracking-[-.045em] text-ink">Une idée qui prend vie.</h2>
+      <p className="mx-auto mt-4 max-w-[520px] text-[16px] text-ink-soft">Ce film de 30 secondes a été fait par Bingoo! à partir d'un vrai site : la phrase tapée au clavier, le site qui se construit à l'écran, puis en ligne.</p>
       <div className="mt-10 rounded-[28px] bg-white/70 p-2.5 backdrop-blur-sm shadow-[0_40px_80px_-40px_rgba(11,27,51,.55)]">
-        <video ref={ref} src="/videos/paysage/vitrine3d-comptoir.mp4" poster="/videos/paysage/vitrine3d-comptoir.jpg" muted loop playsInline preload="metadata" className="block aspect-video w-full rounded-[20px] bg-[#0B1B33] object-cover" aria-label="Vidéo motion design Vitrine 3D d'un barbier, faite par Bingoo!" />
+        <video ref={ref} src="/videos/paysage/lancement-bingoo.mp4" poster="/videos/paysage/lancement-bingoo.jpg" muted loop playsInline preload="metadata" className="block aspect-video w-full rounded-[20px] bg-[#05080F] object-cover" aria-label="Film motion design Lancement fait par Bingoo! : une idée tapée au clavier devient un site en ligne" />
       </div>
       <button onClick={versVideo} className="mt-8 inline-flex items-center gap-2 rounded-full border border-ink/80 bg-white/40 px-5 py-2.5 text-[14px] font-medium text-ink backdrop-blur-sm transition hover:bg-ink hover:text-white">Créer ma vidéo <Arrow className="h-3.5 w-3.5" /></button>
     </div>

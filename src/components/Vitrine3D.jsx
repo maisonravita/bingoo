@@ -19,7 +19,7 @@ export default function Vitrine3D({ ws, app, fermer }) {
   // 1. La page entière, envoyée par le cadre caché
   useEffect(() => {
     const ecoute = (ev) => {
-      const d = ev.data; if (d?.type !== "bingoo-page" || d?.slug !== app.slug || page.current) return;
+      const d = ev.data; if (d?.type !== "bingoo-page" || d?.slug !== app.slug || d?.tel || page.current) return;
       if (d.erreur || !d.svg) { setErreur(`La photo de ton site n'a pas marché (${d.erreur ?? "vide"}). Réessaie dans un instant.`); return; }
       page.current = d; setEtape("objets"); setPagePrete(true);
     };

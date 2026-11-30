@@ -1795,7 +1795,7 @@ function Verif() {
   return E ? html\`<div id="verif-zone" class=\${OUTIL ? "" : "p-6"}><\${Garde} k=\${E.id} titre=\${E.titre}><\${E.Comp} user=\${{ id: "v", nom: "Camille Martin", email: "camille@exemple.fr", role: "admin" }} params=\${null} etat=\${{ acces: true }}/></\${Garde}></div>\` : null;
 }
 // Vitrine 3D : la page entière du site, photographiée d'un bloc (image vectorielle) avec la place de ses blocs
-function CapturePage() {
+function CapturePage({ larg = 1440 }) {
   useEffect(() => {
     const t = setTimeout(async () => {
       const z = document.getElementById("cap-page");
@@ -1805,7 +1805,7 @@ function CapturePage() {
         if (!document.getElementById("sans-anim")) { const st = document.createElement("style"); st.id = "sans-anim"; st.textContent = "*,*::before,*::after{animation:none!important;transition:none!important}"; document.head.appendChild(st); }
         z.querySelectorAll("*").forEach((e) => { const s = getComputedStyle(e); if (s.position === "fixed" || s.position === "sticky") e.style.position = "absolute"; });
         await new Promise((ok) => setTimeout(ok, 500));
-        const base = z.getBoundingClientRect().top, H = Math.min(9000, Math.ceil(z.scrollHeight));
+        const base = z.getBoundingClientRect().top, H = Math.min(larg < 600 ? 2600 : 9000, Math.ceil(z.scrollHeight));
         const r = (e) => { const b = e.getBoundingClientRect(); return { x: Math.round(b.x), y: Math.round(b.y - base), w: Math.round(b.width), h: Math.round(b.height) }; };
         const sections = [...z.querySelectorAll("section, header, footer")].filter((e) => e.getBoundingClientRect().height > 120 && !e.parentElement.closest("section")).map((e) => ({ id: e.id || e.tagName.toLowerCase(), ...r(e) }));
         const pop = [];
@@ -1818,14 +1818,14 @@ function CapturePage() {
           pop.push({ genre, ...b });
         }
         const { toSvg } = await import("https://cdn.jsdelivr.net/npm/html-to-image@1.11.13/+esm");
-        const opts = { width: 1440, height: H, backgroundColor: getComputedStyle(document.body).backgroundColor || "#ffffff" };
+        const opts = { width: larg, height: H, backgroundColor: getComputedStyle(document.body).backgroundColor || "#ffffff" };
         const svg = await Promise.race([toSvg(z, opts).catch(() => toSvg(z, { ...opts, skipFonts: true })), new Promise((_, non) => setTimeout(() => non(new Error("Photo de la page trop longue")), 30000))]);
-        parent.postMessage({ type: "bingoo-page", slug: B.slug, svg, blocs: { largeur: 1440, hauteur: H, sections, pop: pop.slice(0, 40) } }, "*");
-      } catch (x) { try { parent.postMessage({ type: "bingoo-page", slug: B.slug, erreur: String(x?.message ?? x).slice(0, 200) }, "*"); } catch (y) {} }
+        parent.postMessage({ type: "bingoo-page", slug: B.slug, svg, tel: larg < 600, blocs: { largeur: larg, hauteur: H, sections, pop: pop.slice(0, 40) } }, "*");
+      } catch (x) { try { parent.postMessage({ type: "bingoo-page", slug: B.slug, tel: larg < 600, erreur: String(x?.message ?? x).slice(0, 200) }, "*"); } catch (y) {} }
     }, 2500);
     return () => clearTimeout(t);
   }, []);
-  return html\`<div id="cap-page" style="width:1440px"><\${SiteVitrine} onAuth=\${() => {}}/></div>\`;
+  return html\`<div id="cap-page" style=\${"width:" + larg + "px"}><\${SiteVitrine} onAuth=\${() => {}}/></div>\`;
 }
 // Vidéo pub : chaque écran demandé est affiché avec les données d'exemple, photographié, puis envoyé à la page Bingoo!
 function Capture() {
@@ -1923,6 +1923,7 @@ function Outil() {
 }
 function Racine() {
   if (B.capture && B.capture[0] === "__page__") return html\`<\${CapturePage}/>\`;
+  if (B.capture && B.capture[0] === "__page_tel__") return html\`<\${CapturePage} larg=\${390}/>\`;
   if (B.capture) return html\`<\${Capture}/>\`;
   if (B.verif) return html\`<\${Verif}/>\`;
   if (OUTIL) return html\`<\${Outil}/>\`;

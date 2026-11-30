@@ -8,6 +8,7 @@ import AppCadre from "../components/AppCadre";
 import { lazy, Suspense } from "react";
 const Vitrine3D = lazy(() => import("../components/Vitrine3D"));
 const Promo = lazy(() => import("../components/Promo"));
+const FilmSite = lazy(() => import("../components/FilmSite"));
 import { useWs } from "../lib/ws";
 import { cx } from "../lib/utils";
 import { DUREE, FORMATS, dessiner, exporterVideo, graineDe, preparerPolice } from "../lib/videoPub";
@@ -42,7 +43,7 @@ export default function Motion() {
   const [busy, setBusy] = useState(false);
   const [format, setFormat] = useState("vertical");
   const [lecture, setLecture] = useState(true);
-  const [musique, setMusique] = useState("energique"), [vitrine3d, setVitrine3d] = useState(false), [promo, setPromo] = useState(false);
+  const [musique, setMusique] = useState("energique"), [vitrine3d, setVitrine3d] = useState(false), [promo, setPromo] = useState(false), [film, setFilm] = useState(null);
   const [export_, setExport] = useState(null);
   const [ecoute, setEcoute] = useState(null);
   const canvas = useRef(null), t0 = useRef(performance.now()), bas = useRef(null), lance = useRef(false), fichier = useRef(null);
@@ -259,6 +260,12 @@ export default function Motion() {
             <video src="/videos/promo-comptoir.mp4" poster="/videos/promo-comptoir.jpg" muted loop autoPlay playsInline className="h-[150px] w-[84px] shrink-0 rounded-xl object-cover" />
             <span className="block"><span className="text-[11.5px] font-bold uppercase tracking-wide text-[#1765E8]">Nouveau · Promo</span><b className="mt-0.5 block text-[14.5px]">La pub de ton jeu concours</b><span className="mt-0.5 block text-[12.5px] text-ink-soft">25 s en vertical pour TikTok et Reels, avec tes photos. Prête en une minute.</span></span>
           </button>}
+          {!sel && !fil.length && monApp?.spec?.site?.page && ws?.plan && ws.plan !== "essai" && <div className="grid grid-cols-2 gap-2">{[["lancement", "Lancement", "Ta phrase tapée, ton site qui se construit et sort de l'écran. 30 s."], ["showreel", "Showreel", "Tes pages en bande démo : mur 3D, plongée, carrousel. 18 s."]].map(([k, t, d]) => (
+            <button key={k} onClick={() => setFilm(k)} className="overflow-hidden rounded-2xl border border-line bg-white text-left hover:border-ink/30">
+              <video src={`/videos/paysage/${k}-bingoo.mp4`} poster={`/videos/paysage/${k}-bingoo.jpg`} muted loop autoPlay playsInline className="block aspect-video w-full object-cover" />
+              <span className="block p-2.5"><span className="text-[11px] font-bold uppercase tracking-wide text-[#1765E8]">Nouveau · {t}</span><span className="mt-0.5 block text-[12px] leading-snug text-ink-soft">{d}</span></span>
+            </button>))}</div>}
+          {film && monApp && <Suspense fallback={null}><FilmSite ws={ws} app={monApp} style={film} fermer={() => setFilm(null)} /></Suspense>}
           {promo && monApp && <Suspense fallback={null}><Promo ws={ws} app={monApp} fermer={() => setPromo(false)} /></Suspense>}
           {vitrine3d && monApp && <Suspense fallback={null}><Vitrine3D ws={ws} app={monApp} fermer={() => setVitrine3d(false)} /></Suspense>}
           {!sel && !fil.length && <div className="rounded-2xl bg-[#F7F5F1] p-4">
