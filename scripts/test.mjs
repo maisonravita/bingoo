@@ -30,7 +30,7 @@ export { cibleOutil } from "./${S}/connexions.ts";
 export { agendaDe } from "./${S}/app-runtime.ts";
 export { controlerSection, doublonsServices, sujetDejaTraite } from "./${S}/gen-nettoyage.ts";
 export { choisirComposition, choisirSections } from "./${S}/gen-compositions.ts";
-export { modeleDe, specReservation, specDevis, specEcriture, specCrm, specProjets, specSupport, specBoutique, specFormation, specRecrutement, specReseaux, specFormulaires, specNotes, specEstimation } from "./${S}/modeles.ts";
+export { modeleDe, specReservation, specDevis, specEcriture, specCrm, specProjets, specSupport, specBoutique, specFormation, specRecrutement, specReseaux, specFormulaires, specNotes, specEstimation, specStock, specAdherents, specFidelite, specInterventions } from "./${S}/modeles.ts";
 `;
 const stubs = {
   name: "stubs",
@@ -300,14 +300,14 @@ await test("couverture des exemples : un statut filtré par l'écran existe dans
   if (r2.ajouts.length) throw new Error("valeur technique ajoutée");
 });
 await test("modèles faits main : chaque écran a son code (jamais d'écran livré vide)", () => {
-  for (const [n, f] of [["reservation", T.specReservation], ["devis", T.specDevis], ["ecriture", T.specEcriture], ["crm", T.specCrm], ["projets", T.specProjets], ["support", T.specSupport], ["boutique", T.specBoutique], ["formation", T.specFormation], ["recrutement", T.specRecrutement], ["reseaux", T.specReseaux], ["formulaires", T.specFormulaires], ["notes", T.specNotes], ["estimation", T.specEstimation]]) {
+  for (const [n, f] of [["reservation", T.specReservation], ["devis", T.specDevis], ["ecriture", T.specEcriture], ["crm", T.specCrm], ["projets", T.specProjets], ["support", T.specSupport], ["boutique", T.specBoutique], ["formation", T.specFormation], ["recrutement", T.specRecrutement], ["reseaux", T.specReseaux], ["formulaires", T.specFormulaires], ["notes", T.specNotes], ["estimation", T.specEstimation], ["stock", T.specStock], ["adherents", T.specAdherents], ["fidelite", T.specFidelite], ["interventions", T.specInterventions]]) {
     const sp = f({ vocab: {} });
     for (const e of sp.ecrans) if (!e.modele || !e.code || /\nundefined\s*$/.test(e.code) || !/function\s+Ecran/.test(e.code)) throw new Error(n + " : écran " + e.id + " sans code");
   }
 });
 await test("modèles faits main : le bon modèle est reconnu à partir du projet", () => {
   const cas = [["support", "Un helpdesk : les tickets de support client, un centre d'aide et des réponses aux clients par e-mail. Support client simple."], ["boutique", "Une boutique en ligne pour vendre en ligne : panier, commandes en ligne et stocks."], ["recrutement", "Recrutement simplifié : offres d'emploi, suivi des candidats, page carrières."], ["reseaux", "Planification des publications sur Instagram, LinkedIn et TikTok avec un calendrier éditorial."], ["formulaires", "Créez des formulaires et des sondages, questionnaires de satisfaction."], ["crm", "Un CRM : prospects, pipeline, leads et suivi commercial."]];
-  cas.push(["estimation", "Un simulateur de prix pour mon salon de coiffure : le client choisit sa coupe et voit le prix tout de suite."], ["estimation", "Un calculateur de prix pour mes travaux de peinture au m², avec les options."], ["devis", "Créer mes devis et mes factures en PDF, avec les relances des impayés."]);
+  cas.push(["estimation", "Un simulateur de prix pour mon salon de coiffure : le client choisit sa coupe et voit le prix tout de suite."], ["estimation", "Un calculateur de prix pour mes travaux de peinture au m², avec les options."], ["devis", "Créer mes devis et mes factures en PDF, avec les relances des impayés."], ["stock", "Gérer le stock de ma quincaillerie : inventaire, ruptures, alertes de seuil et réapprovisionnement des fournisseurs."], ["adherents", "Gérer les adhérents de mon club : cotisations, adhésions à renouveler et inscriptions."], ["fidelite", "Une carte de fidélité pour mon café : les clients cumulent des points et gagnent des récompenses."], ["interventions", "Suivre les interventions de mes techniciens sur le terrain : planning, dépannages et rapports d'intervention."]);
   for (const [attendu, pitch] of cas) { const m = T.modeleDe({ pitch }); if (m !== attendu) throw new Error(attendu + " attendu, " + m + " reconnu"); }
 });
 console.log("\nDesign system");

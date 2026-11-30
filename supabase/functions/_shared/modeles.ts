@@ -2,8 +2,8 @@
 // ils viennent d'un modèle soigné et testé. L'IA n'adapte que le vocabulaire, les offres et les textes au client.
 // deno-lint-ignore-file no-explicit-any
 import { MODELES_CODE } from "./modeles-code.ts";
-import { FAIT_TROIS, PERSO_ESTIMATION, specEstimation } from "./modeles-trois.ts";
-export { specEstimation };
+import { FAIT_TROIS, PERSO_ESTIMATION, PERSO_STOCK, PERSO_ADHERENTS, PERSO_FIDELITE, PERSO_INTERVENTIONS, specEstimation, specStock, specAdherents, specFidelite, specInterventions } from "./modeles-trois.ts";
+export { specEstimation, specStock, specAdherents, specFidelite, specInterventions };
 import { FAIT_PLUS, PERSO_BOUTIQUE, PERSO_FORMATION, PERSO_FORMULAIRES, PERSO_NOTES, PERSO_RECRUTEMENT, PERSO_RESEAUX, PERSO_SUPPORT, specBoutique, specFormation, specFormulaires, specNotes, specRecrutement, specReseaux, specSupport } from "./modeles-plus.ts";
 export { specBoutique, specFormation, specFormulaires, specNotes, specRecrutement, specReseaux, specSupport };
 
@@ -23,6 +23,11 @@ export function modeleDe(p: any): string | null {
   const crm = n(/\bcrm\b|prospect|pipeline|\bleads?\b|opportunit|affaires? (en cours|commerciales?)|suivi commercial|relances? (commerciales?|clients?)|cycle de vente|force de vente|fichier clients?|portefeuille clients?/g);
   // Deuxième série de modèles (support, boutique, formation, recrutement, réseaux sociaux, formulaires, notes)
   const autres: Record<string, number> = {
+    adherents: n(/adh[ée]rents?|adh[ée]sions?|cotisations?|licenci[ée]s?|membres? (du|de l.|d.un) (club|association|asso)|\bclub\b|association|salle de (sport|musculation|fitness|danse|boxe)|abonn[ée]s? (de la|à la) salle|renouvellements?/g),
+    fidelite: n(/fid[ée]lit[ée]|fid[ée]lis\w*|cartes? (de )?fid|points? de fid|programme de points|cumul\w* (des )?points|r[ée]compenses?|parrainage/g),
+    interventions: n(/interventions?|techniciens?|d[ée]pannages?|sur le terrain|terrain|rapports? d.intervention|bons? d.intervention|tourn[ée]es?|maintenance|chantiers? (du jour|en cours)|planning (des |d.)?([ée]quipes?|techniciens?|interventions?)/g),
+    // Stock : gérer ce qu'on a en réserve (avant « boutique », qui vend en ligne)
+    stock: n(/gestion (de |du |des )?stocks?|\bstocks?\b|inventaires?|r[ée]appro\w*|entrep[ôo]ts?|ruptures?|seuils? d.alerte|mouvements? de stock|bons? de (sortie|r[ée]ception)/g),
     support: n(/\btickets? (de )?support|support client|service client|helpdesk|\bsav\b|centre d.aide|demandes? (des |de vos )?clients|r[ée]ponses? aux clients/g),
     boutique: n(/boutique en ligne|e-?commerce|\bpaniers?\b|commandes? en ligne|vente en ligne|vendre en ligne|catalogue (de )?produits|\bstocks?\b|livraisons? (à|a) domicile|click.?and.?collect/g),
     formation: n(/formations? en ligne|cours en ligne|\bcours\b|le[çc]ons?|modules? de formation|apprenants?|stagiaires?|formateurs?|programme de formation/g),
@@ -332,5 +337,5 @@ export function specProjets(perso: any) {
   return { vocab: V, ecrans, collections, demo: { tableaux, demandes: dm }, demo_ancre: jour(0), agenda: null, famille: "projets", disposition: "barre" };
 }
 
-export const PERSO: Record<string, (p: any) => string> = { estimation: PERSO_ESTIMATION, reservation: PERSO_RESERVATION, devis: PERSO_DEVIS, ecriture: PERSO_ECRITURE, crm: PERSO_CRM, projets: PERSO_PROJETS, support: PERSO_SUPPORT, boutique: PERSO_BOUTIQUE, formation: PERSO_FORMATION, recrutement: PERSO_RECRUTEMENT, reseaux: PERSO_RESEAUX, formulaires: PERSO_FORMULAIRES, notes: PERSO_NOTES };
-export const SPEC: Record<string, (perso: any) => any> = { estimation: specEstimation, reservation: specReservation, devis: specDevis, ecriture: specEcriture, crm: specCrm, projets: specProjets, support: specSupport, boutique: specBoutique, formation: specFormation, recrutement: specRecrutement, reseaux: specReseaux, formulaires: specFormulaires, notes: specNotes };
+export const PERSO: Record<string, (p: any) => string> = { estimation: PERSO_ESTIMATION, stock: PERSO_STOCK, adherents: PERSO_ADHERENTS, fidelite: PERSO_FIDELITE, interventions: PERSO_INTERVENTIONS, reservation: PERSO_RESERVATION, devis: PERSO_DEVIS, ecriture: PERSO_ECRITURE, crm: PERSO_CRM, projets: PERSO_PROJETS, support: PERSO_SUPPORT, boutique: PERSO_BOUTIQUE, formation: PERSO_FORMATION, recrutement: PERSO_RECRUTEMENT, reseaux: PERSO_RESEAUX, formulaires: PERSO_FORMULAIRES, notes: PERSO_NOTES };
+export const SPEC: Record<string, (perso: any) => any> = { estimation: specEstimation, stock: specStock, adherents: specAdherents, fidelite: specFidelite, interventions: specInterventions, reservation: specReservation, devis: specDevis, ecriture: specEcriture, crm: specCrm, projets: specProjets, support: specSupport, boutique: specBoutique, formation: specFormation, recrutement: specRecrutement, reseaux: specReseaux, formulaires: specFormulaires, notes: specNotes };
