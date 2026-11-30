@@ -485,6 +485,86 @@ function useVisiteComptee() {
     compter("visite");
   }, []);
 }
+/** « Comment ça marche » : rail des étapes à gauche (suit le défilement), grand titre, et à droite de vraies captures de
+ * Bingoo! dans des cartes posées sur le ciel, avec une carte bleu nuit et un objet 3D par étape */
+const ETAPES = [
+  { h: "Imagine.", court: "Imagine", d: "Décris ton projet en une phrase, comme tu l'expliquerais à quelqu'un. Bingoo! comprend s'il s'agit d'un site, d'une vidéo, d'un SaaS, d'une app web ou d'un blog, et te montre son nom, ses écrans et un vrai rendu avant de construire.", btn: "Décrire mon idée" },
+  { h: "Crée.", court: "Crée", d: "Bingoo! construit sous tes yeux, écran par écran : il écrit, teste comme un vrai client et corrige ce qui ne marche pas. Ensuite, tu changes ce que tu veux en discutant, ou d'un double-clic sur un texte." },
+  { h: "Lance.", court: "Lance", d: "Ton projet est en ligne, à ton nom, avec son adresse à partager. Un site arrive avec ses pages et ses photos, un logiciel avec les comptes de tes clients et l'abonnement sur ton Stripe. Puis Bingoo! t'aide à trouver tes premiers clients.", btn: "Voir des réalisations" },
+];
+const CarteCapture = ({ src, alt, className = "" }) => (
+  <div className={cx("rounded-[22px] bg-white/80 p-2 backdrop-blur-md shadow-[0_30px_60px_-30px_rgba(11,27,51,.45)]", className)}>
+    <img src={src} alt={alt} loading="lazy" className="block w-full rounded-[16px]" />
+  </div>
+);
+const CarteNuit = ({ titre, children, className = "" }) => (
+  <div className={cx("relative overflow-hidden rounded-[22px] bg-[#0B1B33] p-5 sm:p-6 text-white shadow-[0_30px_60px_-24px_rgba(11,27,51,.6)]", className)}>
+    <span className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-[#1765E8]/35 blur-2xl" />
+    <p className="relative text-[20px] sm:text-[21px] font-medium leading-[1.15] tracking-[-.03em]">{titre}</p>
+    <div className="relative">{children}</div>
+  </div>
+);
+const Chiffre = ({ v, l }) => <div className="mt-4"><p className="text-[24px] font-medium leading-none tracking-[-.04em] text-[#D9F96B]">{v}</p><p className="mt-1.5 text-[12.5px] text-white/60">{l}</p></div>;
+const Coche = ({ children }) => <p className="mt-5 flex items-start gap-2.5 rounded-xl bg-white/[.07] px-3.5 py-3 text-[12.5px] leading-snug text-white/85"><span className="mt-px grid h-4 w-4 shrink-0 place-items-center rounded-full border border-[#D9F96B] text-[9px] text-[#D9F96B]">✓</span>{children}</p>;
+
+function TroisTemps({ versIdee, voir }) {
+  const refs = useRef([]); const [actif, setActif] = useState(0);
+  useEffect(() => {
+    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) setActif(Number(e.target.dataset.k)); }), { rootMargin: "-45% 0px -45% 0px" });
+    refs.current.forEach((el) => el && io.observe(el)); return () => io.disconnect();
+  }, []);
+  const visuels = [
+    <div key="0" className="relative sm:h-[440px]">
+      <img src="/accueil/obj-ecrans.webp" alt="" className="pointer-events-none absolute -right-6 -top-6 hidden w-[40%] sm:block drop-shadow-[0_30px_30px_rgba(11,27,51,.25)]" loading="lazy" />
+      <CarteCapture src="/accueil/idee-v4.jpg" alt="Le champ de création de Bingoo!, avec une idée de site tapée." className="relative sm:absolute sm:right-0 sm:top-[22%] sm:w-[94%]" />
+      <CarteNuit titre="Un champ, cinq façons de créer" className="mt-3 sm:absolute sm:bottom-0 sm:-left-6 sm:mt-0 sm:w-[50%]">
+        <div className="mt-4 flex flex-wrap gap-1.5">{["Site web", "Vidéo", "SaaS", "App web", "Blog"].map((t) => <span key={t} className="rounded-full bg-white/10 px-3 py-1 text-[12.5px] text-white/90">{t}</span>)}</div>
+      </CarteNuit>
+    </div>,
+    <div key="1" className="relative sm:h-[440px]">
+      <CarteCapture src="/accueil/atelier-demande-v3.jpg" alt="L'atelier de Bingoo! : le projet à droite, la demande de changement écrite en une phrase à gauche." className="relative sm:absolute sm:left-0 sm:top-0 sm:w-[84%]" />
+      <CarteNuit titre="Construit, puis testé" className="mt-3 sm:absolute sm:-bottom-4 sm:right-0 sm:mt-0 sm:w-[52%]">
+        <Chiffre v="1 à 2 min" l="pour une app web" />
+        <Chiffre v="Quelques minutes" l="pour un site ou un logiciel simple" />
+        <Coche>Chaque écran est essayé comme un vrai client, puis corrigé.</Coche>
+      </CarteNuit>
+      <img src="/accueil/obj-cube.webp" alt="" className="pointer-events-none absolute -bottom-10 right-[40%] hidden w-[16%] sm:block drop-shadow-[0_24px_24px_rgba(11,27,51,.3)]" loading="lazy" />
+    </div>,
+    <div key="2" className="relative sm:h-[440px]">
+      <img src="/accueil/obj-verre.webp" alt="" className="pointer-events-none absolute -left-[6%] top-[30%] hidden w-[80%] sm:block" loading="lazy" />
+      <CarteCapture src="/vitrine/atelier-nord.jpg" alt="Atelier Nord, le site d'une architecte d'intérieur à Annecy construit par Bingoo!, en ligne." className="relative sm:absolute sm:right-0 sm:top-0 sm:w-[80%]" />
+      <CarteNuit titre="En ligne, à ton nom" className="mt-3 sm:absolute sm:-bottom-4 sm:right-[4%] sm:mt-0 sm:w-[52%]">
+        <p className="mt-4 flex items-center gap-2 text-[13px] text-white/80"><span className="h-2 w-2 rounded-full bg-[#D9F96B]" />Publié, avec ton adresse à partager</p>
+        <p className="mt-2 flex items-center gap-2 text-[13px] text-white/80"><span className="h-2 w-2 rounded-full bg-[#D9F96B]" />Ton nom de domaine, si tu en as un</p>
+        <Coche>Ensuite, un plan pas à pas pour tes premiers clients.</Coche>
+      </CarteNuit>
+    </div>,
+  ];
+  return (
+    <div className="mx-auto mt-16 grid max-w-[1120px] gap-10 lg:grid-cols-[150px_minmax(0,1fr)]">
+      <nav aria-label="Étapes" className="hidden lg:block">
+        <div className="sticky top-36 flex gap-4">
+          <div className="relative w-[3px] rounded-full bg-ink/10"><div className="absolute inset-x-0 top-0 rounded-full bg-ink transition-all duration-500" style={{ height: `${((actif + 1) / ETAPES.length) * 100}%` }} /></div>
+          <ol className="space-y-7 py-1">{ETAPES.map((e, k) => <li key={e.h}><button onClick={() => refs.current[k]?.scrollIntoView({ behavior: "smooth", block: "center" })} className={cx("text-left text-[13px] leading-tight transition", k === actif ? "font-semibold text-ink" : "text-ink/35 hover:text-ink/60")}><span className="tnum">0{k + 1}</span><br />{e.court}</button></li>)}</ol>
+        </div>
+      </nav>
+      <ol className="space-y-24 sm:space-y-40">
+        {ETAPES.map((e, k) => (
+          <li key={e.h} ref={(el) => (refs.current[k] = el)} data-k={k} className="grid items-center gap-10 md:grid-cols-[minmax(0,.85fr)_minmax(0,1.15fr)] md:gap-14">
+            <div>
+              <span className="grid h-9 w-9 place-items-center rounded-full bg-[#D9F96B] text-[13px] font-semibold text-[#0B1B33] tnum">0{k + 1}</span>
+              <h3 className="mt-5 text-[44px] sm:text-[56px] font-medium leading-[.95] tracking-[-.05em] text-ink">{e.h}</h3>
+              <p className="mt-5 max-w-[440px] text-[16px] leading-relaxed text-ink-soft">{e.d}</p>
+              {e.btn && <button onClick={k === 0 ? versIdee : voir} className="mt-7 inline-flex items-center gap-2 rounded-full border border-ink/80 bg-white/40 px-4 py-2 text-[13.5px] font-medium text-ink backdrop-blur-sm transition hover:bg-ink hover:text-white">{e.btn} <Arrow className="h-3.5 w-3.5" /></button>}
+            </div>
+            {visuels[k]}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 export default function Landing() {
   const nav = useNavigate();
   useVisiteComptee();
@@ -607,23 +687,7 @@ export default function Landing() {
           {/* 3. Comment ça marche : Imagine. Crée. Lance. */}
           <section id="comment" className={SECTION}>
             <Tete n="01" rub="Comment ça marche" titre="Trois temps. Aucune ligne de code." />
-            <ol className="mt-14 space-y-20 sm:space-y-28">
-              {[
-                ["Imagine.", "Décris ton projet en une phrase, comme tu l'expliquerais à quelqu'un : « le site de mon agence d'architecture d'intérieur à Annecy ». Bingoo! comprend s'il s'agit d'un site, d'une vidéo, d'un SaaS, d'une app web ou d'un blog, et te montre son nom, ses écrans et un vrai rendu. Si une partie ne peut pas marcher telle quelle, il te le dit avant de construire.", ["/accueil/idee-v3.jpg", null, "Le champ de création de Bingoo!, avec l'idée d'Atelier Nord tapée.", null]],
-                ["Crée.", "Bingoo! construit sous tes yeux, écran par écran : il écrit, teste comme un vrai client et corrige ce qui ne marche pas. Une à deux minutes pour une app web, quelques minutes pour un site ou un logiciel simple. Ensuite, tu changes ce que tu veux en discutant, ou d'un double-clic sur un texte.", ["/accueil/atelier-demande-v3.jpg", "/accueil/atelier-tel-v3.jpg", "L'atelier de Bingoo! : le projet Pointa à droite, la demande de changement écrite en une phrase à gauche.", "L'atelier : tu demandes un changement en une phrase, Bingoo! le fait et le teste."]],
-                ["Lance.", "Ton projet est en ligne, à ton nom, avec son adresse à partager. Un site arrive avec ses pages, ses photos et sa prise de rendez-vous ; un logiciel avec sa page de présentation, les comptes de tes clients et l'abonnement sur ton Stripe ; une app web s'ouvre directement. Puis Bingoo! t'aide à trouver tes premiers clients.", ["/accueil/atelier-v3.jpg", "/accueil/atelier-tel-v3.jpg", "Pointa, un logiciel de prise de rendez-vous construit par Bingoo!, en ligne avec son adresse à partager.", "Pointa, construit par Bingoo! : en ligne, publié, avec son adresse à partager."]],
-              ].map(([h, d, [src, tel, alt, leg]], k) => (
-                <li key={h} className="grid items-start gap-8 lg:grid-cols-[minmax(0,.75fr)_minmax(0,1.25fr)] lg:gap-16">
-                  <div className="lg:sticky lg:top-28">
-                    <span className="ciel-mono grid h-9 w-9 place-items-center rounded-full bg-[#D9F96B] text-[13px] text-[#0B1B33] tnum">0{k + 1}</span>
-                    <p className="mt-4 text-[44px] sm:text-[60px] font-medium leading-none tracking-[-.05em] text-ink">{h}</p>
-                    <p className="mt-6 text-[17px] leading-relaxed text-ink-soft">{d}</p>
-                    {k === 0 && <button onClick={versIdee} className="ciel-mono mt-7 inline-flex items-center gap-3 rounded-full bg-[#0B1B33] py-1.5 pl-5 pr-1.5 text-[11.5px] uppercase tracking-[.14em] text-white hover:bg-black transition">Décrire mon idée <span className="grid h-8 w-8 place-items-center rounded-full bg-[#D9F96B] text-[#0B1B33]"><Arrow className="h-3.5 w-3.5" /></span></button>}
-                  </div>
-                  <Capture src={src} tel={tel} alt={alt} legende={leg} />
-                </li>
-              ))}
-            </ol>
+            <TroisTemps versIdee={versIdee} voir={() => nav("/realisations")} />
           </section>
 
           {/* 4. Un site qui te plaît */}
