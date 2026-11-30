@@ -551,11 +551,11 @@ if (CONSTRUIRE === "retouche-plus") {
   const page_ = async () => { let f = await cadre.elementHandle().then((h) => h?.contentFrame()).catch(() => null); while (f && f.childFrames().length) f = f.childFrames()[0]; return f; };
   // Deux images de la page : chacune amenée au centre de l'aperçu au moment de cliquer dessus (comme en faisant défiler)
   let f = await page_();
-  const viser = async (i) => { f = await page_(); return f?.evaluate((n) => { const l = [...document.querySelectorAll("img")].filter((x) => x.getBoundingClientRect().width > 100 && x.getBoundingClientRect().height > 70); const x = l[n]; if (!x) return null; x.scrollIntoView({ block: "center" }); const r = x.getBoundingClientRect(); let p = null; for (const fy of [0.85, 0.7, 0.15, 0.3, 0.5]) for (const fx of [0.85, 0.15, 0.7, 0.3, 0.5]) { if (p) break; const px = r.left + r.width * fx, py = r.top + r.height * fy, t = document.elementFromPoint(px, py); if (t && (t === x || !(t.innerText || "").trim())) p = { x: px, y: py }; } p = p ?? { x: r.left + r.width / 2, y: r.top + r.height / 2 }; return { ...p, src: x.getAttribute("src") }; }, i).catch(() => null); };
+  const viser = async (i) => { f = await page_(); const ib = await f?.frameElement?.().then((h) => h.boundingBox()).catch(() => null); const o = ib ?? boite; return f?.evaluate((n) => { const l = [...document.querySelectorAll("img")].filter((x) => x.getBoundingClientRect().width > 100 && x.getBoundingClientRect().height > 70); const x = l[n]; if (!x) return null; x.scrollIntoView({ block: "center" }); const r = x.getBoundingClientRect(); let p = null; for (const fy of [0.85, 0.7, 0.15, 0.3, 0.5]) for (const fx of [0.85, 0.15, 0.7, 0.3, 0.5]) { if (p) break; const px = r.left + r.width * fx, py = r.top + r.height * fy, t = document.elementFromPoint(px, py); if (t && (t === x || !(t.innerText || "").trim())) p = { x: px, y: py }; } p = p ?? { x: r.left + r.width / 2, y: r.top + r.height / 2 }; return { ...p, src: x.getAttribute("src") }; }, i).then((r) => r && { ...r, x: r.x + (o?.x ?? 0), y: r.y + (o?.y ?? 0) }).catch(() => null); };
   const deux = [await viser(0)]; await page.waitForTimeout(600); deux[0] = await viser(0);
   if (!deux[0] || !boite) console.log("✗ pas d'image");
   else {
-    await page.mouse.dblclick(boite.x + deux[0].x, boite.y + deux[0].y); await page.waitForTimeout(1200);
+    await page.mouse.dblclick(deux[0].x, deux[0].y); await page.waitForTimeout(1200);
     const ech = page.getByRole("button", { name: /Échanger/ });
     if (!(await ech.count())) console.log("✗ pas de bouton Échanger");
     else {
@@ -567,7 +567,7 @@ if (CONSTRUIRE === "retouche-plus") {
         f = await page_(); await f?.evaluate(() => { window.__diag = []; addEventListener("click", (e) => window.__diag.push(["clic", e.target.tagName, Math.round(e.clientX), Math.round(e.clientY), !!window.__bingooImageSous?.(e.clientX, e.clientY)]), true); const pm = window.parent.postMessage.bind(window.parent); window.parent.postMessage = (m, o) => { window.__diag.push(["msg", m?.type]); return pm(m, o); }; }).catch(() => null);
         const ifr = await f?.frameElement?.().then((h) => h.boundingBox()).catch(() => null);
         console.log("   · cadre extérieur", JSON.stringify(boite), "intérieur", JSON.stringify(ifr), "visé", JSON.stringify([deux[1].x, deux[1].y]));
-        await page.mouse.click((ifr?.x ?? boite.x) + deux[1].x, (ifr?.y ?? boite.y) + deux[1].y); await page.waitForTimeout(12000);
+        await page.mouse.click(deux[1].x, deux[1].y); await page.waitForTimeout(12000);
         console.log("   · reçu", JSON.stringify(await f?.evaluate(() => window.__diag).catch(() => "?")));
       }
       await page.screenshot({ path: `${DOSSIER}/plus-2-echangees.png` });
@@ -581,7 +581,7 @@ if (CONSTRUIRE === "retouche-plus") {
     f = await page_();
     await viser(0); await page.waitForTimeout(600); const une = await viser(0);
     if (une) {
-      await page.mouse.click(boite.x + une.x, boite.y + une.y); await page.waitForTimeout(1200);
+      await page.mouse.click(une.x, une.y); await page.waitForTimeout(1200);
       const cadrer = page.getByRole("button", { name: /Cadrer/ });
       if (await cadrer.count()) { await cadrer.first().click(); await page.locator('input[aria-label="Cadrage haut-bas"]').fill("10").catch(() => null); await page.waitForTimeout(1500); console.log("✓ cadrage proposé et réglé"); } else console.log("✗ pas de bouton Cadrer");
       const desc = page.getByRole("button", { name: /Descendre/ });
