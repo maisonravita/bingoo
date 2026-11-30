@@ -3,6 +3,7 @@
   "outputDirectory": "dist-single",
   "installCommand": "npm install --no-audit --no-fund",
   "framework": null,
+  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ':(exclude)supabase' ':(exclude)scripts/e2e' ':(exclude).github'",
   "rewrites": [
     {
       "source": "/mcp",
@@ -115,6 +116,5 @@
       "*": false,
       "main": true
     }
-  },
-  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- src public index.html package.json package-lock.json vite.config.js vite.single.config.js api brand.json vercel.json"
+  }
 }
