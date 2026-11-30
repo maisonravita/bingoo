@@ -956,7 +956,7 @@ function BarreSelection({ element, retoucher, fermer, editer, demander }) {
   const r = element.retouche ?? {}, ech = r.echelle ?? 1;
   const btn = "grid h-8 min-w-8 shrink-0 place-items-center whitespace-nowrap rounded-lg px-2 text-[12.5px] font-semibold text-white/85 hover:bg-white/10 hover:text-white";
   return (
-    <div className="absolute left-1/2 top-3 z-20 flex max-w-[calc(100%-24px)] -translate-x-1/2 items-center gap-0.5 overflow-x-auto whitespace-nowrap rounded-xl bg-ink/95 p-1 text-white shadow-2xl ring-1 ring-black/10 [scrollbar-width:none]">
+    <div className="absolute left-1/2 top-3 z-20 flex max-w-[calc(100%-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-0.5 whitespace-nowrap rounded-xl bg-ink/95 p-1 text-white shadow-2xl ring-1 ring-black/10 [scrollbar-width:none]">
       <span className="hidden max-w-[160px] shrink truncate px-2 text-[12px] text-white/55 2xl:block">{element.description}</span>
       {element.texte && <button type="button" onClick={editer} className={btn} title="Réécrire ce texte sur place">✎ Texte</button>}
       <label className={cx(btn, "cursor-pointer gap-1.5 !flex items-center")} title="Couleur du texte">
