@@ -529,9 +529,9 @@ if (CONSTRUIRE === "retouche-image") {
     const barre = page.getByRole("button", { name: "Choisir ma photo" });
     console.log(await barre.count() ? "✓ double-clic : « Choisir ma photo » proposé pour " + img.src : "✗ double-clic : pas de barre de remplacement");
     if (await barre.count()) {
-      const entree = page.locator('input[type=file][accept="image/png,image/jpeg,image/webp"].hidden').first();
-      await barre.click().catch(() => null);
-      await entree.setInputFiles("public/vitrine/levain.jpg").catch((e) => console.log("✗ fichier", e.message));
+      // Comme une personne : « Choisir ma photo » ouvre le sélecteur de fichiers, on y prend une photo
+      const [choix] = await Promise.all([page.waitForEvent("filechooser", { timeout: 8000 }).catch(() => null), barre.click().catch(() => null)]);
+      if (!choix) console.log("✗ le sélecteur de photos ne s'est pas ouvert"); else await choix.setFiles("public/vitrine/levain.jpg");
       await page.waitForTimeout(12000); await page.screenshot({ path: `${DOSSIER}/ret-2-remplacee.png` });
       const txt = (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, " ");
       console.log(/image remplacée/.test(txt) ? "✓ image remplacée" : "✗ pas de confirmation", "·", (txt.match(/Retouches : \d+ sur \d+/) ?? ["compteur absent"])[0]);
