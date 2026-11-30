@@ -30,7 +30,9 @@ export default function MonEspace() {
   ];
   return (
     <div className="pb-16">
-      <section className="px-2 pt-2 sm:px-3 sm:pt-3">
+      {/* Mêmes réglages que le ciel de l'accueil : bouton vert, aide sur fond bleu, amorces blanches */}
+      <style>{`.ciel .hero-aide{color:#fff;width:fit-content;max-width:720px;margin-left:auto;margin-right:auto;padding:6px 12px;border-radius:10px;background:rgba(11,63,143,.5);backdrop-filter:blur(4px);text-align:center}.ciel .hero-envoyer{background:#D9F96B;color:#0B1B33}.ciel .hero-envoyer:hover{background:#E6FB92}.ciel .hero-amorces button{background:rgba(255,255,255,.92);border-color:rgba(255,255,255,.95);color:#0B1B33}.ciel .hero-amorces button:hover{background:#fff}.ciel .hero-amorces button:last-child{background:#0B1B33;border-color:#0B1B33;color:#fff}`}</style>
+      <section className="ciel px-2 pt-2 sm:px-3 sm:pt-3">
         <div className="relative overflow-hidden rounded-[22px] px-5 sm:px-10 pt-14 sm:pt-16 pb-14 text-center text-white" style={{ background: CIEL }}>
           <p className="text-[13px] font-semibold uppercase tracking-[.16em] text-white/85">Mon espace{prenom ? ` · ${prenom}` : ""}</p>
           <h1 className="mx-auto mt-3 max-w-[820px] text-[34px] sm:text-[50px] font-medium leading-[1.05] tracking-[-.04em]">Quelle est ta prochaine idée ?</h1>
