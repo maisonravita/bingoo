@@ -96,7 +96,7 @@ const TOUTES = [...(await (await fetch(`${SITE}/sitemap-apps.xml`)).text()).matc
         let txt = "";
         for (let essai = 0; essai < 16; essai++) {
           await page.waitForTimeout(500);
-          txt = await cadre.locator("main").innerText().catch(() => "");
+          txt = await cadre.locator("main").first().innerText().catch(() => "");
           if (txt.trim().length >= 40 && !/Chargement…?\s*$/.test(txt.trim())) break;
         }
         if (/Cet écran n'a pas pu|a rencontré un problème|Erreur dans l'écran/i.test(txt) || txt.trim().length < 40) vides.push(nom);
