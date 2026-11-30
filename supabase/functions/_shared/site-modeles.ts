@@ -156,6 +156,32 @@ MODELES_SITE.splice(MODELES_SITE.findIndex((m) => m.id === "rituel") + 1, 0,
     mots: /psycholog|psychoth[ée]rap|psychiatr|th[ée]rapeut|th[ée]rapie|hypno|coach de vie|sophrolog|[ée]coute|accompagnement [ée]motionnel|couple en th[ée]rapie/ },
 );
 
+// 1er déc. 2026 : modèles tirés des maquettes du premier lot de Jean (fabrique scripts/modeles/_fabrique.mjs), rangés après
+// leur modèle principal ; les pages de présentation de SaaS ont leurs propres mots et montrent de vraies captures des modèles d'appli.
+const VARIANTES_2: [string, string, string, string, ModeleSite["genre"]?][] = [
+  ["soie", "Soie", "Salon de coiffure haut de gamme", "atelier-meche"], ["ecarlate", "Écarlate", "Studio photo mode et portrait", "instant", "portfolio"],
+  ["minuit", "Minuit", "Photographe de mariage et de couples", "instant", "portfolio"], ["terre", "Terre", "Agence d'architecture", "faite"],
+  ["brun", "Brun", "Architecte d'intérieur, décoration", "faite"], ["vertu", "Vertu", "Compléments alimentaires, bien-être", "vitalite"],
+  ["adresse", "Adresse", "Agence immobilière", "seuil"], ["reel", "Reel", "Agence réseaux sociaux, contenus", "cadran"],
+  ["onyx", "Onyx", "Agence web et design", "cadran"], ["neurone", "Neurone", "Conseil en intelligence artificielle", "boussole"],
+  ["lagon", "Lagon", "Voyages au soleil", "ailleurs"], ["tropique", "Tropique", "Voyages d'aventure", "ailleurs"],
+  ["sentier", "Sentier", "Randonnées, voyages nature", "ailleurs"], ["horizon", "Horizon", "Agence de voyages", "ailleurs"],
+  ["potager", "Potager", "Restaurant de salades et bols", "tablee"],
+];
+for (const [id, nom, pour, base, genre] of VARIANTES_2.slice().reverse())
+  MODELES_SITE.splice(MODELES_SITE.findIndex((m) => m.id === base) + 1, 0, { id, nom, slug: `${id}-modele`, pour, mots: MOTS(base), ...(genre ? { genre } : {}) });
+// Avant Orbe : à égalité, « un logiciel de devis » va à la page qui montre un logiciel de devis
+MODELES_SITE.splice(MODELES_SITE.findIndex((m) => m.id === "orbe"), 0,
+  { id: "pouls", nom: "Pouls", slug: "pouls-modele", pour: "Logiciel de prise de rendez-vous", genre: "lancement",
+    mots: /(logiciel|appli(cation)?|saas|outil|plateforme)[^.]{0,40}(rendez-vous|r[ée]servations?|agenda|prise de rdv)|(rendez-vous|r[ée]servation|agenda)[^.]{0,30}(en ligne|logiciel|saas)/ },
+  { id: "trame", nom: "Trame", slug: "trame-modele", pour: "Logiciel de gestion de projets", genre: "lancement",
+    mots: /(logiciel|appli(cation)?|saas|outil|plateforme)[^.]{0,40}(projets?|t[âa]ches|kanban|[ée]quipes?)|gestion de projets?/ },
+  { id: "rouage", nom: "Rouage", slug: "rouage-modele", pour: "Logiciel d'interventions terrain", genre: "lancement",
+    mots: /(logiciel|appli(cation)?|saas|outil|plateforme)[^.]{0,40}(interventions?|techniciens?|terrain|d[ée]pannage|maintenance)/ },
+  { id: "obole", nom: "Obole", slug: "obole-modele", pour: "Logiciel de devis et factures", genre: "lancement",
+    mots: /(logiciel|appli(cation)?|saas|outil|plateforme)[^.]{0,40}(devis|factur|paiements?|encaiss)|facturation en ligne/ },
+);
+
 // Activités qu'aucun modèle ne montre en photo (un club de foot n'est pas un studio de pilates) : site sans les photos d'un modèle
 const HORS_MODELES = /\bfoot|soccer|rugby|basket|hand ?ball|volley|hockey|tennis|padel|badminton|golf|club (sportif|de sport)|association sportive|[ée]quipe (de|du|des)|cyclis|[ée]quitation|centre [ée]questre|karting|tir à l'arc|p[ée]tanque|athl[ée]tisme|escalade|ski\b|surf\b/;
 /** Le modèle montre vraiment ce métier : ses mots sont dans la demande (en français), et la demande n'est pas une activité qu'aucun modèle ne montre. */
