@@ -132,9 +132,9 @@ const VARIANTES: [string, string, string, string, ModeleSite["genre"]?][] = [
 // un commerce qui veut « un site avec un blog » garde le modèle de son métier ; Gazette est le blog par défaut.
 MODELES_SITE.push(
   { id: "mijote", nom: "Mijoté", slug: "mijote-modele", pour: "Blog de recettes de cuisine", genre: "blog",
-    mots: /recettes?|blog culinaire|food ?blog|cuisine maison|blog (de )?cuisine/ },
+    mots: /recettes?|blog[^.]{0,30}(cuisine|culinaire)|blog culinaire|food ?blog|cuisine maison|blog (de )?cuisine/ },
   { id: "carnet", nom: "Carnet", slug: "carnet-modele", pour: "Blog de voyage, récits et guides", genre: "blog",
-    mots: /carnets? de (voyage|route)|blog (de )?voyages?|r[ée]cits? de voyage|globe-?trott|road ?trip|tour du monde|travel ?blog/ },
+    mots: /carnets? de (voyage|route)|blog[^.]{0,40}voyag|voyag[^.]{0,30}blog|r[ée]cits? de voyage|globe-?trott|road ?trip|tour du monde|travel ?blog/ },
   { id: "rosee", nom: "Rosée", slug: "rosee-modele", pour: "Journal en ligne bien-être, art de vivre", genre: "blog",
     mots: /(blog|journal|magazine)[^.]{0,40}(bien-[êe]tre|slow|art de vivre|lifestyle|zen|m[ée]ditation|d[ée]veloppement personnel)|(bien-[êe]tre|art de vivre|slow ?life|d[ée]veloppement personnel)[^.]{0,40}(blog|journal|magazine)/ },
   { id: "gazette", nom: "Gazette", slug: "gazette-modele", pour: "Blog magazine, mode de vie, culture", genre: "blog",
