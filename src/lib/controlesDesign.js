@@ -67,6 +67,15 @@ export function controlesDesign(zone, page = false, lint = null) {
   for (const el of textes.slice(0, 400)) {
     const cs = getComputedStyle(el), c = rgb(cs.color), fs = fondsDe(el);
     if (!c || !fs || c[3] < 0.5) continue;
+    // Texte posé sur une photo d'un autre bloc (en-tête transparent au-dessus du premier écran) : pas mesurable ici non plus.
+    // On s'arrête au premier parent à fond plein (une carte opaque au-dessus d'une photo reste mesurée)
+    const rc = el.getBoundingClientRect(); let surPhoto = false;
+    for (const n of (document.elementsFromPoint?.(rc.left + rc.width / 2, rc.top + rc.height / 2) ?? [])) {
+      if (n === el) continue;
+      if (n.contains(el)) { const b = rgb(getComputedStyle(n).backgroundColor); if (b && b[3] > 0.9) break; continue; }
+      if (/^(IMG|VIDEO|CANVAS|PICTURE)$/.test(n.tagName) || /url\(/.test(getComputedStyle(n).backgroundImage)) { surPhoto = true; break; }
+    }
+    if (surPhoto) continue;
     const taille = parseFloat(cs.fontSize), gras = Number(cs.fontWeight) >= 700;
     const seuil = taille >= 24 || (gras && taille >= 18.66) ? 3 : 4.5;
     const r = Math.min(...fs.map((f) => ratio(c, f)));
