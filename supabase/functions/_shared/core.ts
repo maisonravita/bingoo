@@ -117,7 +117,7 @@ export const PERIODES_PAR_PLAN: Record<string, typeof PERIODES> = {
 };
 // Pro : site ou SaaS en marque blanche, 100 modifications et 20 vidéos par mois
 PERIODES_PAR_PLAN.lancer_pro = {
-  mois: { label: "1 mois", mois: 1, parMois: 39.99, inclus: ["Jusqu'à 3 sites ou SaaS en ligne", "Sur ton nom de domaine", "Sans le badge « Built by Bingoo! » ni le « Fait avec Bingoo! » des vidéos", "100 modifications par mois dans l'atelier", "20 vidéos motion design par mois", "1 000 réponses de l'assistant IA par mois"] },
+  mois: { label: "1 mois", mois: 1, parMois: 39.99, inclus: ["Jusqu'à 3 sites ou SaaS en ligne", "Sur ton nom de domaine", "Sans le badge « Built by Bingoo! » ni le « Fait avec Bingoo! » des vidéos", "100 modifications par mois dans l'atelier", "20 vidéos motion design par mois", "30 crédits offerts chaque mois", "1 000 réponses de l'assistant IA par mois"] },
   an: { label: "12 mois", mois: 12, parMois: 399.9 / 12, inclus: ["Tout ce qu'il y a dans 1 mois", "399,90 € HT facturés une fois par an : 2 mois offerts"] },
 };
 // Vidéo : seulement des vidéos motion design
@@ -298,6 +298,8 @@ export const COUT_CREDITS = { modification: 1, video: 2, video_retouche: 1, saas
  *  au-delà, 1 crédit (COUT_CREDITS.retouches) les RETOUCHES_PAR_CREDIT suivantes. */
 export const RETOUCHES_MOIS: Record<string, number> = { explorer: 30, explorer_pro: 100, site: 100, lancer_pro: 300, business: 300, video: 30, fondateur: 1000 };
 export const RETOUCHES_PAR_CREDIT = 10;
+/** Crédits compris chaque mois dans Pro (30 nov. 2026, Jean : l'offre la plus chère a tout, crédits compris) */
+export const CREDITS_PRO_MOIS = 30;
 export async function retoucheDirecte(wsId: string, plan: string | null | undefined, quoi: string) {
   const max = RETOUCHES_MOIS[plan ?? ""] ?? 30;
   const { count } = await admin.from("activity").select("id", { count: "exact", head: true }).eq("workspace_id", wsId).eq("kind", "retouche").gte("created_at", monthStart());

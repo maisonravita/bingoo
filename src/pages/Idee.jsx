@@ -611,7 +611,7 @@ function ChoixOffre({ busy, gratuit, payer }) {
   const F = [
     ["gratuit", "Gratuit", "0 €", "0 €", ["1 site à partir d'un modèle, à ton nom et à ta couleur", "Tu le modifies toi-même dans l'atelier (textes, images, couleurs)", "Avec le badge « Built by Bingoo! »"]],
     ["explorer_pro", "Essentiel", "14,99 €", "149,90 €", ["1 site, SaaS, app web ou blog construit par l'IA", "30 modifications par l'IA et 5 vidéos motion design par mois", "Comptes clients et paiements sur ton Stripe"]],
-    ["lancer_pro", "Pro", "39,99 €", "399,90 €", ["Jusqu'à 3 sites, SaaS, apps web ou blogs", "100 modifications par l'IA et 20 vidéos par mois", "Ton nom de domaine, sans le badge Bingoo!"]],
+    ["lancer_pro", "Pro", "39,99 €", "399,90 €", ["Jusqu'à 3 sites, SaaS, apps web ou blogs", "100 modifications par l'IA et 20 vidéos par mois", "30 crédits offerts chaque mois", "Ton nom de domaine, sans le badge Bingoo!"]],
   ];
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
@@ -642,7 +642,7 @@ function FenetreAbonnement({ type, busy, payer, fermer }) {
   const quoi = type === "site" ? "ton site" : type === "outil" ? "ton outil" : type === "app" ? "ton app" : "ton SaaS";
   const F = [
     ["explorer_pro", "Essentiel", "14,99 €", "149,90 €", ["1 site ou SaaS en ligne", "Comptes clients et paiements sur ton Stripe", "30 modifications et 5 vidéos par mois"]],
-    ["lancer_pro", "Pro", "39,99 €", "399,90 €", ["Jusqu'à 3 sites ou SaaS en ligne", "Sur ton nom de domaine, sans le badge Bingoo!", "100 modifications et 20 vidéos par mois"]],
+    ["lancer_pro", "Pro", "39,99 €", "399,90 €", ["Jusqu'à 3 sites ou SaaS en ligne", "Sur ton nom de domaine, sans le badge Bingoo!", "100 modifications et 20 vidéos par mois", "30 crédits offerts chaque mois"]],
   ];
   useEffect(() => { const f = (e) => e.key === "Escape" && fermer(); addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, [fermer]);
   return (

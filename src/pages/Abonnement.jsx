@@ -25,7 +25,7 @@ const BOUTON = "mt-6 w-full rounded-full bg-white px-5 py-3 text-[15px] font-med
 // Affichées tout de suite au chargement, remplacées par celles du serveur dès qu'elles arrivent (mêmes prix, mêmes clés)
 const PLANS_DEFAUT = [
   { key: "explorer_pro", label: "Essentiel", price: 14.99, periodes: [{ key: "mois", parMois: 14.99, inclus: ["1 site ou SaaS en ligne, à ton nom", "Comptes clients et paiements sur ton Stripe", "30 modifications par mois dans l'atelier", "5 vidéos motion design par mois", "Ton plan pour tes 10 premiers clients", "L'assistant IA de ton site ou SaaS"] }, { key: "an", total: 99.9 }] },
-  { key: "lancer_pro", label: "Pro", price: 39.99, periodes: [{ key: "mois", parMois: 39.99, inclus: ["Jusqu'à 3 sites ou SaaS en ligne", "Sur ton nom de domaine", "Sans le badge « Built by Bingoo! » ni le « Fait avec Bingoo! » des vidéos", "100 modifications par mois dans l'atelier", "20 vidéos motion design par mois", "1 000 réponses de l'assistant IA par mois"] }, { key: "an", total: 249.9 }] },
+  { key: "lancer_pro", label: "Pro", price: 39.99, periodes: [{ key: "mois", parMois: 39.99, inclus: ["Jusqu'à 3 sites ou SaaS en ligne", "Sur ton nom de domaine", "Sans le badge « Built by Bingoo! » ni le « Fait avec Bingoo! » des vidéos", "100 modifications par mois dans l'atelier", "20 vidéos motion design par mois", "30 crédits offerts chaque mois", "1 000 réponses de l'assistant IA par mois"] }, { key: "an", total: 249.9 }] },
 ];
 const Coche = () => <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white/[.12]"><svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg></span>;
 

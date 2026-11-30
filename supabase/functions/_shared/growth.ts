@@ -1,7 +1,7 @@
 // Croissance : préchauffage, boîte mail, équipe, CRM, agenda, abonnements Stripe.
 import nodemailer from "npm:nodemailer@6.9.16";
 import { HttpError } from "./http.ts";
-import { admin, alerteJean, env, log, PACKS, PERIODES, periodesDe, PLANS, VENTE, type Prospect, type Workspace } from "./core.ts";
+import { admin, alerteJean, CREDITS_PRO_MOIS, env, log, PACKS, PERIODES, periodesDe, PLANS, VENTE, type Prospect, type Workspace } from "./core.ts";
 
 const APP = (ws: Workspace) => (ws.app_url || env("APP_URL", "https://bingoo.fr")).replace(/\/$/, "");
 const today = () => new Date().toISOString().slice(0, 10);
@@ -609,6 +609,12 @@ export async function stripeWebhook(req: Request) {
     await relancesImpayes(id).catch((e) => console.error("relance impayé", e));
   } else if (ev.type === "invoice.paid" && o.subscription) {
     await admin.from("workspaces").update({ plan_status: "active" }).eq("id", id).neq("plan", "fondateur");
+    // 30 nov. 2026 (Jean) : Pro comprend 30 crédits chaque mois (360 d'un coup pour un an payé), une seule fois par facture
+    const { data: w } = await admin.from("workspaces").select("plan, periode").eq("id", id).maybeSingle();
+    if (w?.plan === "lancer_pro" && Number(o.amount_paid ?? 0) > 0) {
+      // ref unique = la facture : jamais deux fois les crédits pour le même paiement (Stripe peut renvoyer l'événement)
+      await admin.from("credits").upsert({ workspace_id: id, delta: w.periode === "an" ? CREDITS_PRO_MOIS * 12 : CREDITS_PRO_MOIS, motif: "Crédits compris dans Pro", ref: `pro-${String(o.id ?? "")}` }, { onConflict: "ref", ignoreDuplicates: true });
+    }
   }
   return { ok: true };
 }

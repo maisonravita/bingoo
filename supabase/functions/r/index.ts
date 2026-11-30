@@ -1684,7 +1684,10 @@ Si tu ne sais pas, si c'est un bug que tu ne peux pas régler, un remboursement,
     const fin = new Date(); fin.setUTCMonth(fin.getUTCMonth() + 1, 1); fin.setUTCHours(0, 0, 0, 0);
     const { count: vids } = await admin.from("activity").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).in("kind", ["video_libre", "video"]).gte("created_at", monthStart());
     const { count: retouches } = await admin.from("activity").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).eq("kind", "retouche").gte("created_at", monthStart());
-    return { plan: ws.plan, pack_ends: (ws as any).pack_ends ?? null, repart: fin.toISOString(), mois: { ...Object.fromEntries(ks.map((k, i) => [k, { utilise: utilises[i], max: lim[k] }])), videos: { utilise: vids ?? 0, max: lim.videos ?? 0 }, retouches: { utilise: retouches ?? 0, max: RETOUCHES_MOIS[ws.plan ?? ""] ?? 30 } }, ia: { pct: budget > 0 ? Math.min(100, Math.round((depense / budget) * 100)) : 0 } };
+    // Projets : ceux qui existent (pas ce mois-ci) ; offre gratuite = 1 projet à partir d'un modèle
+    const { count: nProjets } = await admin.from("saas_apps").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).not("statut", "in", "(remplace,erreur,validation,retire)");
+    const maxProjets = (ws.plan ?? "essai") === "essai" ? 1 : Math.max(1, lim.projets ?? 1);
+    return { projets: { utilise: nProjets ?? 0, max: maxProjets }, plan: ws.plan, pack_ends: (ws as any).pack_ends ?? null, repart: fin.toISOString(), mois: { ...Object.fromEntries(ks.map((k, i) => [k, { utilise: utilises[i], max: lim[k] }])), videos: { utilise: vids ?? 0, max: lim.videos ?? 0 }, retouches: { utilise: retouches ?? 0, max: RETOUCHES_MOIS[ws.plan ?? ""] ?? 30 } }, ia: { pct: budget > 0 ? Math.min(100, Math.round((depense / budget) * 100)) : 0 } };
   },
   // Crédits Bingoo! : solde, derniers mouvements, ce que coûte chaque action
   async credits(req, b) {

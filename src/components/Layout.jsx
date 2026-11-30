@@ -75,8 +75,32 @@ function useCredits(ws, invite) {
   const [maj, setMaj] = useState(0);
   // Une dépense de crédits (vidéo, modification…) prévient la barre latérale pour que le solde affiché suive
   useEffect(() => { const f = () => setMaj((n) => n + 1); window.addEventListener("bingoo-credits", f); return () => window.removeEventListener("bingoo-credits", f); }, []);
-  useEffect(() => { if (!invite) fn("r/credits", { workspace_id: ws.id }).then(setC).catch(() => {}); }, [ws.id, invite, loc.pathname, maj]);
+  useEffect(() => { if (!invite) Promise.all([fn("r/credits", { workspace_id: ws.id }), fn("r/limites", { workspace_id: ws.id }).catch(() => null)]).then(([cr, li]) => setC({ ...cr, limites: li })).catch(() => {}); }, [ws.id, invite, loc.pathname, maj]);
   return c;
+}
+// Ce mois-ci, toujours sous les yeux : projets, modifications par l'IA, vidéos et crédits. Au bout d'une limite, le bouton
+// pour passer à l'offre du dessus (ou recharger des crédits quand on est déjà sur Pro).
+const NOM_OFFRE = { essai: "Gratuit", explorer_pro: "Essentiel", lancer_pro: "Pro", fondateur: "Fondateur", business: "Lancer à plusieurs", site: "Site", video: "Vidéo", explorer: "Trouver" };
+function Compteurs({ credits, plan }) {
+  const li = credits?.limites;
+  const lignes = li ? [["Projets", li.projets], ["Modifications par l'IA", li.mois?.modifier], ["Vidéos", li.mois?.videos]].filter(([, x]) => x && x.max > 0) : [];
+  const plein = lignes.some(([, x]) => x.utilise >= x.max);
+  const haut = ["lancer_pro", "fondateur", "business"].includes(plan ?? "");
+  return (
+    <div className="mb-2 rounded-xl bg-white px-3 py-2.5 shadow-[0_1px_0_rgba(0,0,0,.08),0_0_0_1px_rgba(0,0,0,.04)]">
+      <div className="flex items-center justify-between text-[12px]"><span className="font-semibold text-[#1A1A1A]">Ce mois-ci</span><span className="rounded-full bg-[#F1F1F1] px-1.5 py-px text-[11px] font-semibold text-[#616161]">{NOM_OFFRE[plan ?? "essai"] ?? "Offre"}</span></div>
+      {lignes.map(([l, x]) => (
+        <div key={l} className="mt-1.5">
+          <div className="flex justify-between text-[11.5px] text-[#616161]"><span>{l}</span><span className={cx("tnum font-semibold", x.utilise >= x.max ? "text-[#B42318]" : "text-[#1A1A1A]")}>{x.utilise} sur {x.max}</span></div>
+          <div className="mt-0.5 h-1 overflow-hidden rounded-full bg-[#EBEBEB]"><div className={cx("h-full rounded-full transition-all duration-700", x.utilise >= x.max ? "bg-[#B42318]" : "bg-[#1765E8]")} style={{ width: `${Math.min(100, Math.round((x.utilise / Math.max(1, x.max)) * 100))}%` }} /></div>
+        </div>
+      ))}
+      <NavLink to="/abonnement#credits" className="mt-1.5 flex justify-between text-[11.5px] text-[#616161] hover:text-[#1A1A1A]"><span>Crédits</span><span className="tnum font-semibold text-[#1A1A1A]">{credits ? credits.solde : "…"}</span></NavLink>
+      {(plein || (plan ?? "essai") === "essai") && (haut
+        ? <NavLink to="/abonnement#credits" className="mt-2 block rounded-lg bg-[#1A1A1A] py-1.5 text-center text-[12.5px] font-semibold text-white hover:bg-[#333]">Acheter des crédits</NavLink>
+        : <NavLink to="/abonnement" className="mt-2 block rounded-lg bg-[#1765E8] py-1.5 text-center text-[12.5px] font-semibold text-white hover:brightness-110">{(plan ?? "essai") === "essai" ? "Passer à Essentiel ou Pro" : "Passer à Pro"}</NavLink>)}
+    </div>
+  );
 }
 // L'avatar entouré de l'anneau des crédits restants
 function Anneau({ pct, lettre, size = 42 }) {
@@ -153,7 +177,6 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, men
   // Le SaaS du créateur : son nom et sa couleur en haut à droite, comme la boutique sur Shopify
   useEffect(() => { if (!invite) supabase.from("saas_apps").select("spec->nom, spec->couleur").eq("workspace_id", ws.id).not("statut", "in", "(remplace,retire)").order("at", { ascending: false }).limit(1).then(({ data }) => setSaas(data?.[0] ?? null)); }, [ws.id, invite]);
   const actif = (n) => (n.to.includes("#") ? loc.pathname === n.to.split("#")[0] && loc.hash.includes(n.to.split("#")[1]) : loc.pathname === n.to && !(n.to === "/abonnement" && loc.hash.includes("credits"))) || (n.also ?? []).includes(loc.pathname);
-  const pct = credits?.total ? Math.round((credits.solde / credits.total) * 100) : null;
   const nomSaas = saas?.nom ?? ws.profile?.nom ?? ws.name ?? "Mon espace";
   const couleur = saas?.couleur ?? "#1765E8";
   const lien = (n) => (
@@ -206,12 +229,7 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, men
             <button onClick={() => demanderCompte("Garde tes résultats et reviens quand tu veux.")} className="mt-2 w-full rounded-full bg-[#0B1B33] py-1.5 text-[12.5px] font-semibold text-white">Créer mon compte</button>
           </div>
         )}
-        {!invite && !replie && (
-          <NavLink to="/abonnement#credits" className="mb-2 block rounded-xl bg-white px-3 py-2.5 shadow-[0_1px_0_rgba(0,0,0,.08),0_0_0_1px_rgba(0,0,0,.04)] hover:bg-[#FAFAFA]">
-            <div className="flex items-center justify-between text-[12.5px]"><span className="font-semibold">Crédits</span><span className="tnum font-semibold">{credits ? credits.solde : "…"}</span></div>
-            <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-[#EBEBEB]"><div className="h-full rounded-full bg-[#1765E8] transition-all duration-700" style={{ width: `${pct ?? 0}%` }} /></div>
-          </NavLink>
-        )}
+        {!invite && !replie && <Compteurs credits={credits} plan={ws.plan} />}
         {bas.length > 0 && <div className="flex flex-col gap-px border-t border-[#D4D4D4] pt-2">{bas.map(lien)}</div>}
       </aside>
 
