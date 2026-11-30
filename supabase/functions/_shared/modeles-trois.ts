@@ -74,6 +74,10 @@ export function specEstimation(perso: any) {
 }
 
 export const FAIT_TROIS: Record<string, string> = {
+  annuaire: "Cette version fait exactement ceci, et rien d'autre : un annuaire public de professionnels avec recherche par nom, catégorie et ville, fiches avec présentation, tarif indicatif et note, fiches mises en avant en tête ; un formulaire de contact sur chaque fiche (le visiteur reçoit une confirmation, la demande arrive dans « Mises en relation » et part au professionnel par e-mail en un clic) ; une page publique où un professionnel inscrit son activité, validée avant d'être publiée ; un tableau de bord (fiches en ligne, inscriptions à valider, mises en relation par semaine, les plus demandés). Les professionnels n'ont pas de compte : pas de paiement d'abonnement, pas d'avis laissés par les visiteurs, pas de carte, pas de réservation en ligne.",
+  espace: "Cette version fait exactement ceci, et rien d'autre : les dossiers des clients avec leurs étapes (le client reçoit un e-mail à chaque changement d'étape) ; les pièces à fournir par chaque client, avec une date limite, les retards et la relance par e-mail qui liste ce qui manque ; les documents partagés avec un client (fichier PDF ou image téléversé, lien envoyé par e-mail) ; une page publique où un client transmet un document par lien de partage (Drive, iCloud…) avec un e-mail de confirmation ; un tableau de bord (dossiers bloqués, pièces attendues et reçues). Les clients n'ont pas de compte ni de mot de passe : pas de messagerie intégrée, pas de signature électronique, pas de stockage de gros fichiers.",
+  locatif: "Cette version fait exactement ceci, et rien d'autre : les logements (adresse, type, surface, loyer, charges, dépôt de garantie, locataire et date d'entrée, loué ou vacant) ; les loyers mois par mois, ajoutés en un clic pour tous les logements loués, marqués encaissés, en attente ou en retard (après le 5 du mois), avec la relance et la quittance envoyées par e-mail au locataire ; une page publique des logements libres où l'on dépose sa candidature (situation, revenus) et le choix du locataire en un clic ; un tableau de bord (occupation, encaissé, retards, candidatures). Pas de signature de bail, pas de révision automatique des loyers, pas de comptabilité ni de déclaration fiscale, pas de prélèvement.",
+  emporter: "Cette version fait exactement ceci, et rien d'autre : une carte de produits par catégorie (prix, description, disponible ou épuisé en un clic) ; une page publique où le client remplit son panier, choisit son heure de retrait par tranche de 15 minutes et laisse son nom et son téléphone (e-mail de confirmation s'il en donne un) ; les commandes du jour en quatre colonnes (reçues, en préparation, prêtes, retirées) qu'un clic fait avancer, avec un e-mail au client quand la commande est prête ; un tableau de bord (commandes et ventes du jour, à préparer, panier moyen, ventes des 14 derniers jours, produits les plus commandés). Paiement sur place : pas de paiement en ligne, pas de livraison, pas d'impression de ticket en cuisine.",
   interventions: "Cette version fait exactement ceci, et rien d'autre : un planning de la semaine par technicien (couleur de chacun, demandes à placer, création d'une intervention dans une case) ; chaque intervention suivie par étapes à faire glisser (à planifier, planifiée, en cours, terminée, facturée) avec client, adresse, objet, date et heure ; un rapport d'intervention (travaux réalisés, pièces, temps passé, montant, nom du client qui signe) envoyé par e-mail au client ; l'équipe et sa charge ; une page publique où un client demande une intervention (avec e-mail de confirmation) ; un tableau de bord (la journée, à planifier, terminées, à facturer). Pas de géolocalisation ni d'itinéraire, pas de signature dessinée à l'écran, pas de photos, pas de facture PDF.",
   fidelite: "Cette version fait exactement ceci, et rien d'autre : une carte de fidélité à points pour chaque client (points, visites, montant dépensé, dernière visite, niveau) ; un écran de caisse où l'on retrouve le client par son nom, son e-mail ou son téléphone, tape le montant de l'achat (les points s'ajoutent selon la règle du programme) et offre une récompense ; des récompenses à débloquer avec les points ; une page publique où le client crée sa carte (points de bienvenue, e-mail de confirmation) ; un tableau de bord (inscrits, passages, meilleurs clients) et l'envoi d'un e-mail aux clients qui ne sont pas revenus depuis 60 jours. Pas de carte dans le portefeuille du téléphone, pas de QR code, pas de lien avec une caisse enregistreuse.",
   adherents: "Cette version fait exactement ceci, et rien d'autre : la liste des membres avec leur formule, leur date de début et de fin et leur statut calculé (à jour, à renouveler sous 30 jours, expirée, à valider) ; des formules d'adhésion (prix, durée en mois) ; une page publique d'inscription où l'on choisit sa formule (l'inscription arrive à valider, avec un e-mail de confirmation) ; les relances par e-mail des adhésions qui se terminent ou sont expirées, le renouvellement en un clic ; l'historique des cotisations encaissées ; un tableau de bord (membres actifs, à renouveler, expirés, encaissé par mois, répartition par formule). Pas de paiement en ligne, pas de planning de cours ni de contrôle d'accès, pas de carte de membre.",
@@ -241,4 +245,162 @@ export function specInterventions(perso: any) {
   }
   ["Fuite à vérifier", "Devis sur place"].forEach((d, k) => interventions.push({ type: V.types[(k + 2) % V.types.length], client_nom: nomNo(60 + k), telephone: "06 81 22 30 4" + k, email: mel(nomNo(60 + k)), adresse: 12 + k + " " + RUES[k + 3], technicien: "", date: "", heure: "", statut: "a_planifier", description: d, rapport: "", materiel: "", temps_passe: 0, montant: 0, signature_nom: "", cree_le: instant(-k, 8 + k) }));
   return { vocab: V, ecrans, collections, demo: { interventions, techniciens }, demo_ancre: jour(0), agenda: { collection: "interventions", champ_date: "date", champ_heure: "heure", duree: 60, champs_titre: ["type", "client_nom"] }, famille: "gestion", disposition: "barre" };
+}
+
+// ---------------------------------------------------------------- Click & collect (carte, commande en ligne, préparation, retrait)
+export const PERSO_EMPORTER = (p: any) => `Un logiciel de commandes à emporter (click & collect) va être livré pour : « ${p.nom} » — ${p.pitch}. Pour : ${p.cible}.
+Rendez un objet JSON :
+- vocab : { carte: comment ce commerce appelle sa liste de produits (« La carte », « Le menu », « Nos produits »…) }
+- ouverture : heure du premier retrait (« 11:30 »), fermeture : heure du dernier (« 21:30 »)
+- produits : 10 produits réellement vendus à emporter par ce commerce, en 3 ou 4 catégories : { nom (40 caractères max), categorie (2 mots), prix (euros, nombre), description (une phrase courte) }
+Tout en français, sans nom de marque réelle.`;
+
+export function specEmporter(perso: any) {
+  const h0 = (x: unknown, d: string) => /^\d{2}:\d{2}$/.test(String(x ?? "")) ? String(x) : d;
+  const V: any = { carte: court(perso?.vocab?.carte, 24) || "La carte", ouverture: h0(perso?.ouverture, "11:30"), fermeture: h0(perso?.fermeture, "21:30") };
+  const ecrans = avecCode("emporter", V, [
+    { id: "commandes", titre: "Commandes", icone: "panier", but: "Les commandes du jour en colonnes, de la réception au retrait." },
+    { id: "tableau_bord", titre: "Tableau de bord", icone: "graphique", but: "Les ventes, les prochains retraits et les produits les plus commandés." },
+    { id: "menu", titre: V.carte.slice(0, 24), icone: "tag", but: "Les produits à commander, leur prix, et ceux qui sont épuisés." },
+    { id: "pub_commander", titre: "Commander", icone: "carte", but: "La page publique où le client remplit son panier et choisit l'heure de retrait.", public: true, lecture: ["produits"], ecriture: "commandes" },
+  ]);
+  const collections = [
+    { nom: "produits", label: "Produits", champs: [{ nom: "nom", type: "texte" }, { nom: "categorie", type: "texte" }, { nom: "prix", type: "nombre" }, { nom: "description", type: "texte" }, { nom: "dispo", type: "booleen" }] },
+    { nom: "commandes", label: "Commandes", champs: [{ nom: "numero", type: "texte" }, { nom: "client_nom", type: "texte" }, { nom: "telephone", type: "texte" }, { nom: "email", type: "email" }, { nom: "lignes", type: "json" }, { nom: "total", type: "nombre" }, { nom: "retrait", type: "texte" }, { nom: "date", type: "date" }, { nom: "statut", type: "choix", valeurs: ["recue", "preparation", "prete", "retiree", "annulee"] }, { nom: "note", type: "texte" }] },
+  ];
+  const P0 = liste(perso?.produits).length >= 4 ? liste(perso.produits) : [
+    ["Burger maison", "Plats", 12.5, "Steak haché, cheddar, oignons confits."], ["Salade fraîcheur", "Plats", 10.9, "Légumes de saison et vinaigrette maison."], ["Wrap poulet", "Plats", 9.5, "Poulet grillé, crudités, sauce yaourt."], ["Plat du jour", "Plats", 13.9, "Selon l'humeur du chef."],
+    ["Frites maison", "Accompagnements", 3.5, "Coupées et cuites chaque jour."], ["Soupe du moment", "Accompagnements", 4.9, "Légumes frais de saison."],
+    ["Cookie chocolat", "Desserts", 2.9, "Encore tiède le midi."], ["Tarte du jour", "Desserts", 4.5, "Fruits de saison."], ["Limonade maison", "Boissons", 3.5, "Citron pressé, peu sucrée."], ["Eau pétillante", "Boissons", 2, "50 cl."],
+  ].map(([nom, categorie, prix, description]) => ({ nom, categorie, prix, description }));
+  const produits = P0.slice(0, 16).map((p: any, i: number) => ({ ref: "p" + (i + 1), nom: court(p?.nom, 60) || "Produit " + (i + 1), categorie: court(p?.categorie, 30), prix: Math.max(0.5, Math.round(nombre(p?.prix, 8) * 10) / 10), description: court(p?.description, 140), dispo: i !== 5 }));
+  const h = hasardDe(19), [ho, mo] = V.ouverture.split(":").map(Number), [hf] = V.fermeture.split(":").map(Number);
+  const heure = (k: number) => { const m = ho * 60 + mo + (k % Math.max(1, (hf - ho) * 4)) * 15; return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); };
+  const commandes: any[] = [];
+  let no = 1040;
+  // Aujourd'hui d'abord (la coque n'affiche que 60 exemples par liste), puis demain, puis les jours passés
+  for (const d of [0, -1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]) {
+    const n = d === 0 ? 22 : d < 0 ? 4 : 2 + Math.round(h() * 2);
+    for (let i = 0; i < n; i++) {
+      const lignes: any[] = [], k = 1 + Math.floor(h() * 3);
+      for (let j = 0; j < k; j++) { const p = produits[Math.floor(Math.pow(h(), 1.3) * produits.length)]; const ex = lignes.find((l) => l.nom === p.nom); if (ex) ex.qte++; else lignes.push({ nom: p.nom, prix: p.prix, qte: 1 + (h() < 0.25 ? 1 : 0) }); }
+      const nom = nomNo(no), total = Math.round(lignes.reduce((s, l) => s + l.prix * l.qte, 0) * 100) / 100, r = Math.floor((i / n) * Math.max(1, (hf - ho) * 4));
+      const statut = d > 0 ? (h() < 0.05 ? "annulee" : "retiree") : d < 0 ? "recue" : i < n * 0.5 ? "retiree" : i < n * 0.65 ? "prete" : i < n * 0.82 ? "preparation" : "recue";
+      commandes.push({ numero: "#" + no++, client_nom: nom, telephone: "06 " + String(no).slice(-2) + " 14 88 " + String(no + 7).slice(-2), email: mel(nom), lignes, total, retrait: heure(r), date: jour(-d), statut, note: "", cree_le: instant(-d, 10 + (i % 10)) });
+    }
+  }
+  V.categories = [...new Set(produits.map((p: any) => p.categorie))];
+  for (const e of ecrans) if (e.code) e.code = e.code.replace(/^const V = .*\n/, `const V = ${JSON.stringify(V)};\n`);
+  return { vocab: V, ecrans, collections, demo: { produits, commandes }, demo_ancre: jour(0), agenda: null, famille: "gestion", disposition: "barre" };
+}
+
+// ---------------------------------------------------------------- Gestion locative (biens, loyers, quittances, candidatures)
+export const PERSO_LOCATIF = (p: any) => `Un logiciel de gestion locative va être livré pour : « ${p.nom} » — ${p.pitch}. Pour : ${p.cible}.
+Rendez un objet JSON :
+- ville : la ville principale des biens (une ville française)
+- biens : 8 logements réalistes pour ce bailleur : { nom (« Appartement A102 », « Studio rue Pasteur »…), type (« T1 », « T2 », « T3 », « Studio », « Maison »), surface (m², nombre), loyer (euros hors charges, nombre réaliste pour la ville), charges (euros, nombre) }
+Tout en français.`;
+
+export function specLocatif(perso: any) {
+  const V: any = { jour_echeance: 5 };
+  const ecrans = avecCode("locatif", V, [
+    { id: "tableau_bord", titre: "Tableau de bord", icone: "graphique", but: "Les loyers du mois, l'occupation, les retards et les candidatures." },
+    { id: "loyers", titre: "Loyers", icone: "panier", but: "Les loyers mois par mois : encaissés, en attente, en retard, quittances et relances par e-mail." },
+    { id: "biens", titre: "Biens", icone: "boite", but: "Les logements, leur loyer, leur locataire et les candidatures pour ceux qui sont libres." },
+    { id: "pub_louer", titre: "À louer", icone: "carte", but: "La page publique des logements libres, où l'on dépose sa candidature.", public: true, lecture: ["biens"], ecriture: "candidatures" },
+  ]);
+  const collections = [
+    { nom: "biens", label: "Biens", champs: [{ nom: "nom", type: "texte" }, { nom: "adresse", type: "texte" }, { nom: "type", type: "texte" }, { nom: "surface", type: "nombre" }, { nom: "loyer", type: "nombre" }, { nom: "charges", type: "nombre" }, { nom: "depot", type: "nombre" }, { nom: "locataire", type: "texte" }, { nom: "locataire_email", type: "email" }, { nom: "locataire_tel", type: "texte" }, { nom: "entree", type: "date" }, { nom: "description", type: "texte" }] },
+    { nom: "loyers", label: "Loyers", champs: [{ nom: "bien_id", type: "texte" }, { nom: "bien_nom", type: "texte" }, { nom: "locataire_nom", type: "texte" }, { nom: "locataire_email", type: "email" }, { nom: "mois", type: "texte" }, { nom: "montant", type: "nombre" }, { nom: "statut", type: "choix", valeurs: ["attente", "paye"] }, { nom: "paye_le", type: "date" }, { nom: "relance_le", type: "date" }, { nom: "quittance_le", type: "date" }] },
+    { nom: "candidatures", label: "Candidatures", champs: [{ nom: "nom", type: "texte" }, { nom: "email", type: "email" }, { nom: "telephone", type: "texte" }, { nom: "situation", type: "texte" }, { nom: "revenus", type: "nombre" }, { nom: "message", type: "texte" }, { nom: "bien_nom", type: "texte" }, { nom: "statut", type: "choix", valeurs: ["nouvelle", "retenue", "refusee"] }, { nom: "date", type: "date" }] },
+  ];
+  const ville = court(perso?.ville, 40) || "Lyon";
+  const RUES = ["rue Pasteur", "avenue Foch", "rue des Lilas", "boulevard Voltaire", "rue de la République", "place Bellecour", "rue Victor Hugo", "quai Saint-Antoine"];
+  const B0 = liste(perso?.biens).length >= 4 ? liste(perso.biens) : [["Appartement A101", "T3", 68, 980, 90], ["Appartement A102", "T2", 52, 760, 70], ["Appartement B201", "T3", 71, 1020, 95], ["Studio C03", "Studio", 28, 520, 40], ["Studio C04", "Studio", 26, 500, 40], ["Maison des Tilleuls", "Maison", 96, 1350, 60], ["Appartement B202", "T2", 48, 720, 65], ["Appartement A201", "T4", 85, 1180, 110]].map(([nom, type, surface, loyer, charges]) => ({ nom, type, surface, loyer, charges }));
+  const biens = B0.slice(0, 10).map((b: any, i: number) => { const libre = i === 4 || i === 7; const nom = nomNo(i + 40); return { ref: "b" + (i + 1), nom: court(b?.nom, 50) || "Logement " + (i + 1), adresse: (4 + i * 9) + " " + RUES[i % RUES.length] + ", " + ville, type: court(b?.type, 12) || "T2", surface: Math.round(nombre(b?.surface, 45)), loyer: Math.round(nombre(b?.loyer, 700)), charges: Math.round(nombre(b?.charges, 50)), depot: Math.round(nombre(b?.loyer, 700)), locataire: libre ? "" : nom, locataire_email: libre ? "" : mel(nom), locataire_tel: libre ? "" : "06 2" + i + " 45 61 7" + i, entree: libre ? "" : jour(-90 - i * 70), description: libre ? "Lumineux, proche des commerces et des transports." : "" }; });
+  const mois = (k: number) => { const d = new Date(); d.setUTCDate(15); d.setUTCMonth(d.getUTCMonth() - k); return d.toISOString().slice(0, 7); };
+  const loyers: any[] = [];
+  for (let k = 0; k < 6; k++) for (const [i, b] of biens.entries()) {
+    if (!b.locataire) continue;
+    const retard = (k === 0 && (i === 2 || i === 5)) || (k === 1 && i === 2), attente = k === 0 && i % 3 === 1;
+    loyers.push({ bien_id: b.ref, bien_nom: b.nom, locataire_nom: b.locataire, locataire_email: b.locataire_email, mois: mois(k), montant: b.loyer + b.charges, statut: retard || attente ? "attente" : "paye", ...(retard || attente ? {} : { paye_le: mois(k) + "-0" + (2 + (i % 5)), quittance_le: k > 0 ? mois(k) + "-0" + (3 + (i % 5)) : undefined }) });
+  }
+  const candidatures = [["Inès Robin", "CDI", 2400, 4], ["Hugo Masson", "Indépendant", 3100, 4], ["Lina Faure", "Étudiant", 900, 7]].map(([nom, situation, revenus, bi]: any, k) => ({ nom, email: mel(nom), telephone: "07 1" + k + " 32 54 0" + k, situation, revenus, message: k === 0 ? "Je travaille à dix minutes, disponible pour une visite cette semaine." : "", bien_nom: biens[bi].nom, statut: "nouvelle", date: jour(-k * 2) }));
+  return { vocab: V, ecrans, collections, demo: { biens, loyers, candidatures }, demo_ancre: jour(0), agenda: null, famille: "gestion", disposition: "barre" };
+}
+
+// ---------------------------------------------------------------- Espace client (dossiers, pièces à fournir, documents partagés)
+export const PERSO_ESPACE = (p: any) => `Un espace client (suivi de dossiers et échange de documents) va être livré pour ce métier : « ${p.nom} » — ${p.pitch}. Pour : ${p.cible}.
+Rendez un objet JSON :
+- vocab : { client: au singulier, clients: au pluriel }
+- dossier_type : le nom d'un dossier type (« Bilan annuel 2026 », « Achat immobilier », « Dossier de prêt »…)
+- etapes : 4 ou 5 étapes d'un dossier dans ce métier, dans l'ordre (2 à 3 mots chacune)
+- pieces : 6 pièces que ce métier demande souvent à ses clients (30 caractères max chacune)
+- categories : 4 catégories de documents que ce métier envoie à ses clients (« Devis », « Compte rendu », « Facture »…)
+- clients : 8 clients fictifs : { nom (prénom et nom), entreprise (ou "" pour un particulier) }
+Tout en français, sans nom de marque réelle. Majuscule au début de chaque mot de vocab.`;
+
+export function specEspace(perso: any) {
+  const v = perso?.vocab ?? {};
+  const etapes = liste(perso?.etapes).map((x: unknown) => court(x, 30)).filter(Boolean).slice(0, 6);
+  const pieces0 = liste(perso?.pieces).map((x: unknown) => court(x, 50)).filter(Boolean).slice(0, 8);
+  const cats = liste(perso?.categories).map((x: unknown) => court(x, 30)).filter(Boolean).slice(0, 6);
+  const V: any = { client: court(v.client, 24) || "Client", clients: court(v.clients, 24) || "Clients", dossier_type: court(perso?.dossier_type, 50) || "Dossier annuel", etapes: etapes.length >= 3 ? etapes : ["Dossier ouvert", "Pièces reçues", "En traitement", "Validation", "Terminé"], categories: cats.length ? cats : ["Compte rendu", "Devis", "Facture", "Attestation"], exemples_pieces: pieces0.slice(0, 2) };
+  const ecrans = avecCode("espace", V, [
+    { id: "tableau_bord", titre: "Tableau de bord", icone: "graphique", but: "Les dossiers bloqués par des pièces manquantes, ce qui est reçu, et l'avancement." },
+    { id: "clients", titre: V.clients.slice(0, 24), icone: "contacts", but: "Chaque dossier, son étape (le client est prévenu à chaque étape) et ses documents." },
+    { id: "pieces", titre: "Pièces à fournir", icone: "liste", but: "Ce que chaque client doit transmettre, et la relance qui part en un clic." },
+    { id: "documents", titre: "Documents", icone: "fichier", but: "Les fichiers partagés avec les clients, envoyés par e-mail." },
+    { id: "pub_deposer", titre: "Déposer", icone: "carte", but: "La page publique où un client transmet un document.", public: true, lecture: [], ecriture: "pieces" },
+  ]);
+  const collections = [
+    { nom: "clients", label: V.clients, champs: [{ nom: "nom", type: "texte" }, { nom: "entreprise", type: "texte" }, { nom: "email", type: "email" }, { nom: "telephone", type: "texte" }, { nom: "dossier", type: "texte" }, { nom: "etape", type: "texte" }] },
+    { nom: "pieces", label: "Pièces", champs: [{ nom: "titre", type: "texte" }, { nom: "client_nom", type: "texte" }, { nom: "client_email", type: "email" }, { nom: "echeance", type: "date" }, { nom: "statut", type: "choix", valeurs: ["attendue", "recue"] }, { nom: "recue_le", type: "date" }, { nom: "relance_le", type: "date" }, { nom: "lien", type: "texte" }, { nom: "message", type: "texte" }] },
+    { nom: "documents", label: "Documents", champs: [{ nom: "titre", type: "texte" }, { nom: "client_nom", type: "texte" }, { nom: "categorie", type: "texte" }, { nom: "url", type: "texte" }, { nom: "date", type: "date" }, { nom: "envoye", type: "booleen" }] },
+  ];
+  const PIECES = pieces0.length >= 3 ? pieces0 : ["Pièce d'identité", "Relevés bancaires", "Justificatif de domicile", "Factures d'achat", "Avis d'imposition", "Contrat signé"];
+  const C0 = liste(perso?.clients).length >= 4 ? liste(perso.clients) : Array.from({ length: 8 }, (_, i) => ({ nom: nomNo(i + 20), entreprise: i % 2 ? "" : ["Atelier Morel", "Boulangerie Lenoir", "Studio Varenne", "SARL Petit & Fils"][i / 2] }));
+  const clients = C0.slice(0, 10).map((c: any, i: number) => { const nom = court(c?.nom, 40) || nomNo(i + 20); return { nom, entreprise: court(c?.entreprise, 50), email: mel(nom), telephone: "06 5" + i + " 72 18 3" + i, dossier: V.dossier_type, etape: V.etapes[Math.min(V.etapes.length - 1, i % (V.etapes.length + 1))] }; });
+  const pieces: any[] = [], documents: any[] = [];
+  clients.forEach((c: any, i: number) => {
+    const k = V.etapes.indexOf(c.etape);
+    PIECES.slice(0, 3 + (i % 3)).forEach((t, j) => { const recue = k >= 1 && (k >= 2 || j < 2); pieces.push({ titre: t, client_nom: c.nom, client_email: c.email, echeance: jour(-6 + i * 3 + j), statut: recue ? "recue" : "attendue", ...(recue ? { recue_le: jour(-(12 - i - j)) } : {}), lien: "" }); });
+    if (k >= 1) documents.push({ titre: V.categories[0] + " — " + c.nom.split(" ")[1], client_nom: c.nom, categorie: V.categories[0], url: "https://exemple.fr/document.pdf", date: jour(-(10 - i)), envoye: true });
+    if (k >= 3) documents.push({ titre: V.categories[2 % V.categories.length] + " " + (i + 1), client_nom: c.nom, categorie: V.categories[2 % V.categories.length], url: "https://exemple.fr/document.pdf", date: jour(-(3 + i)), envoye: true });
+  });
+  return { vocab: V, ecrans, collections, demo: { clients, pieces, documents }, demo_ancre: jour(0), agenda: null, famille: "gestion", disposition: "barre" };
+}
+
+// ---------------------------------------------------------------- Annuaire (fiches de professionnels, recherche publique, mises en relation)
+export const PERSO_ANNUAIRE = (p: any) => `Un annuaire en ligne va être livré pour : « ${p.nom} » — ${p.pitch}. Pour : ${p.cible}.
+Rendez un objet JSON :
+- vocab : { pro: le nom d'un professionnel listé au singulier (« Professionnel », « Thérapeute », « Artisan », « Prestataire »…), pros: au pluriel }
+- titre_public : le titre de la page de recherche (8 mots au plus)
+- categories : 5 catégories ou spécialités de cet annuaire (3 mots au plus chacune)
+- villes : 4 villes françaises
+- fiches : 12 professionnels fictifs : { nom (nom d'activité crédible, sans marque réelle), categorie (une des catégories), ville (une des villes), description (2 phrases), tarif (« À partir de 45 € », « 60 € la séance »…), note (4 ou 5) }
+Tout en français. Majuscule au début de chaque mot de vocab.`;
+
+export function specAnnuaire(perso: any) {
+  const v = perso?.vocab ?? {};
+  const cats = liste(perso?.categories).map((x: unknown) => court(x, 30)).filter(Boolean).slice(0, 8);
+  const villes = liste(perso?.villes).map((x: unknown) => court(x, 30)).filter(Boolean).slice(0, 6);
+  const V: any = { pro: court(v.pro, 24) || "Professionnel", pros: court(v.pros, 24) || "Professionnels", titre_public: court(perso?.titre_public, 70), categories: cats.length ? cats : ["Ostéopathe", "Naturopathe", "Sophrologue", "Coach sportif", "Masseur"] };
+  const VILLES = villes.length ? villes : ["Paris", "Lyon", "Nantes", "Bordeaux"];
+  const ecrans = avecCode("annuaire", V, [
+    { id: "tableau_bord", titre: "Tableau de bord", icone: "graphique", but: "Les fiches en ligne, les inscriptions à valider et les mises en relation." },
+    { id: "fiches", titre: "Fiches", icone: "contacts", but: "Les professionnels de l'annuaire : publier, masquer, mettre en avant." },
+    { id: "demandes", titre: "Mises en relation", icone: "message", but: "Les demandes des visiteurs, transmises au professionnel par e-mail." },
+    { id: "pub_annuaire", titre: "Annuaire", icone: "carte", but: "La page publique de recherche par catégorie et par ville, avec le formulaire de contact.", public: true, lecture: ["fiches"], ecriture: "demandes" },
+    { id: "pub_inscrire", titre: "S'inscrire", icone: "fichier", but: "La page publique où un professionnel inscrit son activité.", public: true, lecture: [], ecriture: "fiches" },
+  ]);
+  const collections = [
+    { nom: "fiches", label: "Fiches", champs: [{ nom: "nom", type: "texte" }, { nom: "categorie", type: "texte" }, { nom: "ville", type: "texte" }, { nom: "description", type: "texte" }, { nom: "tarif", type: "texte" }, { nom: "telephone", type: "texte" }, { nom: "email", type: "email" }, { nom: "note", type: "nombre" }, { nom: "statut", type: "choix", valeurs: ["a_valider", "publiee", "masquee"] }, { nom: "en_avant", type: "booleen" }, { nom: "date", type: "date" }] },
+    { nom: "demandes", label: "Mises en relation", champs: [{ nom: "nom", type: "texte" }, { nom: "email", type: "email" }, { nom: "telephone", type: "texte" }, { nom: "message", type: "texte" }, { nom: "fiche_nom", type: "texte" }, { nom: "categorie", type: "texte" }, { nom: "ville", type: "texte" }, { nom: "date", type: "date" }, { nom: "transmise", type: "booleen" }] },
+  ];
+  const F0 = liste(perso?.fiches).length >= 6 ? liste(perso.fiches) : Array.from({ length: 12 }, (_, i) => ({ nom: ["Cabinet", "Atelier", "Espace", "Studio"][i % 4] + " " + FAMILLES[(i * 5) % FAMILLES.length], categorie: V.categories[i % V.categories.length], ville: VILLES[i % VILLES.length], description: "Accompagnement personnalisé, sur rendez-vous. Première séance pour faire le point ensemble.", tarif: "À partir de " + (40 + (i % 4) * 10) + " €", note: 4 + (i % 2) }));
+  const fiches = F0.slice(0, 16).map((f: any, i: number) => { const nom = court(f?.nom, 60) || "Activité " + (i + 1); return { nom, categorie: V.categories.includes(f?.categorie) ? f.categorie : V.categories[i % V.categories.length], ville: court(f?.ville, 30) || VILLES[i % VILLES.length], description: court(f?.description, 260), tarif: court(f?.tarif, 40), telephone: "06 6" + (i % 10) + " 11 22 " + String(30 + i).slice(-2), email: mel(nom), note: Math.min(5, Math.max(3, Math.round(nombre(f?.note, 5)))), statut: i === 10 || i === 11 ? "a_valider" : "publiee", en_avant: i === 0 || i === 3, date: jour(-60 + i * 4) }; });
+  const h = hasardDe(67), MSG = ["Bonjour, je souhaiterais prendre rendez-vous la semaine prochaine.", "Bonjour, quels sont vos créneaux le samedi ?", "Bonjour, est-ce que vous vous déplacez à domicile ?", "Bonjour, je voudrais un premier rendez-vous pour faire le point."];
+  const demandes = Array.from({ length: 34 }, (_, i) => { const f = fiches[Math.floor(Math.pow(h(), 1.5) * 10)], nom = nomNo(i + 70), age = Math.round(Math.pow(h(), 0.9) * 55); return { nom, email: mel(nom), telephone: i % 3 ? "07 " + String(10 + i).slice(-2) + " 45 32 11" : "", message: MSG[i % MSG.length], fiche_nom: f.nom, categorie: f.categorie, ville: f.ville, date: jour(-age), transmise: age > 1, cree_le: instant(-age, 9 + (i % 10)) }; });
+  return { vocab: V, ecrans, collections, demo: { fiches, demandes }, demo_ancre: jour(0), agenda: null, famille: "gestion", disposition: "barre" };
 }
