@@ -3,7 +3,7 @@
 // mêmes polices et couleurs), avec SES textes et SES images. L'aperçu propose les 3 modèles les plus proches.
 import { admin } from "./core.ts";
 
-export type ModeleSite = { id: string; nom: string; slug: string; pour: string; mots: RegExp; genre?: "vitrine" | "portfolio" | "lancement" };
+export type ModeleSite = { id: string; nom: string; slug: string; pour: string; mots: RegExp; genre?: "vitrine" | "portfolio" | "lancement" | "blog" };
 
 export const MODELES_SITE: ModeleSite[] = [
   // 29 nov. 2026 (2) : commerces de bouche, barbier, sport, bâtiment
@@ -128,6 +128,18 @@ const VARIANTES: [string, string, string, string, ModeleSite["genre"]?][] = [
   ["escapade", "Escapade", "Voyages, retraites", "ailleurs"], ["sommet", "Sommet", "Voyages nature, aventure", "ailleurs"],
   ["rivage", "Rivage", "Agence de voyages locale", "ailleurs"], ["crete", "Crête", "Excursions, randonnées guidées", "ailleurs"],
 ];
+// 30 nov. 2026 : blogs, d'après les maquettes de Jean (recettes, voyage, journal bien-être, magazine). Rangés en dernier :
+// un commerce qui veut « un site avec un blog » garde le modèle de son métier ; Gazette est le blog par défaut.
+MODELES_SITE.push(
+  { id: "mijote", nom: "Mijoté", slug: "mijote-modele", pour: "Blog de recettes de cuisine", genre: "blog",
+    mots: /recettes?|blog culinaire|food ?blog|cuisine maison|blog (de )?cuisine/ },
+  { id: "carnet", nom: "Carnet", slug: "carnet-modele", pour: "Blog de voyage, récits et guides", genre: "blog",
+    mots: /carnets? de (voyage|route)|blog (de )?voyages?|r[ée]cits? de voyage|globe-?trott|road ?trip|tour du monde|travel ?blog/ },
+  { id: "rosee", nom: "Rosée", slug: "rosee-modele", pour: "Journal en ligne bien-être, art de vivre", genre: "blog",
+    mots: /(blog|journal|magazine)[^.]{0,40}(bien-[êe]tre|slow|art de vivre|lifestyle|zen|m[ée]ditation|d[ée]veloppement personnel)|(bien-[êe]tre|art de vivre|slow ?life|d[ée]veloppement personnel)[^.]{0,40}(blog|journal|magazine)/ },
+  { id: "gazette", nom: "Gazette", slug: "gazette-modele", pour: "Blog magazine, mode de vie, culture", genre: "blog",
+    mots: /\bblog\b|magazine|webzine|journal en ligne|lifestyle/ },
+);
 // Chaque variante est rangée juste après son modèle principal : à égalité de mots, elles passent avant les autres métiers
 for (const [id, nom, pour, base, genre] of VARIANTES.slice().reverse())
   MODELES_SITE.splice(MODELES_SITE.findIndex((m) => m.id === base) + 1, 0, { id, nom, slug: `${id}-modele`, pour, mots: MOTS(base), ...(genre ? { genre } : {}) });
@@ -153,7 +165,7 @@ export function modelesSitePour(texte: string, genre = "vitrine", n = 3): Modele
   const tries = MODELES_SITE.map((m, i) => ({ m, s: score(m), i })).sort((a, b) => b.s - a.s || a.i - b.i).map((x) => x.m);
   // Rien de reconnu : un portfolio va au studio, un lancement à Nocta, une vitrine à l'artisan (le plus polyvalent)
   if (!tries.length || score(tries[0]) <= 4) {
-    const defaut = genre === "portfolio" ? "instant" : genre === "lancement" ? "nocta" : "batisse";
+    const defaut = genre === "portfolio" ? "instant" : genre === "lancement" ? "nocta" : genre === "blog" ? "gazette" : "batisse";
     const d = MODELES_SITE.find((m) => m.id === defaut)!;
     return [d, ...tries.filter((m) => m.id !== defaut)].slice(0, n);
   }
