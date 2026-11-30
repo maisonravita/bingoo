@@ -602,6 +602,9 @@ export default function Landing() {
   useVisiteComptee();
   useReveal();
   const go = () => commencer(nav);
+  // Déjà connecté (vrai compte) : « Mon espace » au lieu de « Se connecter »
+  const [connecte, setConnecte] = useState(false);
+  useEffect(() => { supabase.auth.getSession().then(({ data }) => setConnecte(!!data.session && !data.session.user?.is_anonymous)).catch(() => {}); }, []);
   const nb = useNbSaas();
   const [defile, setDefile] = useState(false);
   useEffect(() => { const f = () => setDefile(window.scrollY > 8); f(); window.addEventListener("scroll", f, { passive: true }); return () => window.removeEventListener("scroll", f); }, []);
@@ -640,7 +643,7 @@ export default function Landing() {
             <a href="#faq" onClick={scrollTo("faq")} className="rounded-full px-3.5 py-2 text-white/90 hover:bg-white/15 hover:text-white transition">FAQ</a>
           </nav>
           <div className="ciel-mono flex items-center gap-1.5 sm:gap-2 text-[11.5px] tracking-[.12em] uppercase whitespace-nowrap">
-            <button onClick={() => nav("/connexion?mode=login")} className="rounded-full px-3 sm:px-4 py-2.5 uppercase tracking-[.12em] text-white/90 hover:text-white hover:bg-white/15 transition">Se connecter</button>
+            <button onClick={() => nav(connecte ? "/explorer/mon-saas" : "/connexion?mode=login")} className="rounded-full px-3 sm:px-4 py-2.5 uppercase tracking-[.12em] text-white/90 hover:text-white hover:bg-white/15 transition">{connecte ? "Mon espace" : "Se connecter"}</button>
             <button onClick={go} className="rounded-full bg-[#D9F96B] px-4 sm:px-5 py-2.5 uppercase tracking-[.12em] text-[#0B1B33] hover:bg-[#E6FB92] transition">Commencer</button>
           </div>
         </div>

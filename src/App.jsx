@@ -19,7 +19,6 @@ const Realisations = lazy(() => import("./pages/Realisations"));
 const DesignSystem = lazy(() => charger(() => import("./pages/DesignSystem")));
 const Decouvrir = lazy(() => charger(() => import("./pages/Decouvrir")));
 const PublicApp = lazy(() => charger(() => import("./pages/PublicApp")));
-import OnboardingExplorer from "./pages/OnboardingExplorer";
 import { Conditions, Confidentialite, legalReady, MentionsLegales, Opposition } from "./pages/Legal";
 import { supabase } from "./lib/supabase";
 import { charger } from "./lib/charger";
@@ -66,7 +65,8 @@ function Gate() {
   if (estInvite(session) && (!ws || !ws.onboarded)) return <EspaceInvite />;
   // Compte créé juste après avoir écrit une idée ou une adresse sur l'accueil : on file droit à la construction
   if ((!ws || !ws.onboarded) && departEnAttente()) return <EspaceDepart vers={departEnAttente()} />;
-  if (!ws || !ws.onboarded) return <OnboardingExplorer />;
+  // Compte tout neuf sans idée en attente : son espace est préparé et il arrive sur « Nouvelle idée » (plus l'ancien « Quel est ton SaaS ? »)
+  if (!ws || !ws.onboarded) return <EspaceDepart vers="/accueil" />;
   return (
     <Layout>
       <ErrorBoundary resetKey={loc.pathname}>
