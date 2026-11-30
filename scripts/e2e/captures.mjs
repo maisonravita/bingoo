@@ -518,7 +518,8 @@ if (CONSTRUIRE === "retouche-image") {
   await page.screenshot({ path: `${DOSSIER}/ret-0-atelier.png` });
   const cadre = page.locator("iframe").first(), boite = await cadre.boundingBox().catch(() => null);
   const f = await cadre.elementHandle().then((h) => h?.contentFrame()).catch(() => null);
-  const img = f ? await f.evaluate(() => { const i = [...document.querySelectorAll("img")].find((x) => { const r = x.getBoundingClientRect(); return r.width > 120 && r.height > 80 && r.top >= 0 && r.top < innerHeight - 60; }); if (!i) return null; const r = i.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, src: i.getAttribute("src")?.slice(-60) }; }).catch(() => null) : null;
+  // L'image visée : celle que l'atelier repère lui-même sous un point (balise img ou fond en image), au tiers haut de l'aperçu
+  const img = f && boite ? await f.evaluate(([w, h]) => { for (const [px, py] of [[0.5, 0.4], [0.3, 0.5], [0.7, 0.3], [0.5, 0.7]]) { const el = window.__bingooImageSous?.(w * px, h * py); if (el) return { x: w * px, y: h * py, src: (el.getAttribute?.("src") || "fond").slice(-60) }; } return null; }, [boite.width, boite.height]).catch(() => null) : null;
   if (!boite || !img) console.log("✗ pas d'image visible dans l'aperçu");
   else {
     await page.mouse.dblclick(boite.x + img.x, boite.y + img.y); await page.waitForTimeout(1500);
