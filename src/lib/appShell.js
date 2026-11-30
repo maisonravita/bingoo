@@ -1022,7 +1022,16 @@ function nettoyerDom(racine) {
 }
 function jetonsTaste() {
   const c = S.design?.couleurs ?? {}, pol = { titres: S.police_titres || S.police || S.design?.polices?.titres, texte: S.police || S.design?.polices?.texte }, ok = (x) => /^#[0-9a-f]{6}$/i.test(x ?? "") ? x : null;
-  const bg = ok(c.background) ?? "#ffffff", fg = ok(c.foreground) ?? "#111111", acc = ok(c.primary) ?? (S.couleur || "#1D4ED8"), onp = ok(c.on_primary) ?? "#ffffff";
+  const bg = ok(c.background) ?? "#ffffff", fg = ok(c.foreground) ?? "#111111", acc0 = ok(c.primary) ?? (S.couleur || "#1D4ED8"), onp0 = ok(c.on_primary) ?? "#ffffff";
+  // Bouton principal lisible (4,5:1) : texte blanc ou noir selon la couleur ; une couleur moyenne trop claire pour le blanc et trop
+  // sombre pour le noir est assombrie juste assez, en gardant sa teinte
+  const lumP = (h) => [1, 3, 5].map((i) => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const ctrP = (a, b) => { const x = lumP(a), y = lumP(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  let acc = /^#[0-9a-f]{6}$/i.test(acc0) ? acc0 : "#1D4ED8", onp = onp0;
+  if (ctrP(acc, onp) < 4.5) {
+    if (ctrP(acc, "#111111") >= 4.5) onp = "#111111";
+    else { onp = "#ffffff"; for (let k = 0; k < 40 && ctrP(acc, "#ffffff") < 4.6; k++) acc = "#" + [1, 3, 5].map((i) => Math.round(parseInt(acc.slice(i, i + 2), 16) * 0.94).toString(16).padStart(2, "0")).join(""); }
+  }
   // Encre du texte : presque neutre (noir ou blanc à peine teinté par la marque). La couleur de la marque sert aux aplats, aux
   // boutons et aux accents, plus au texte courant : une page entière écrite en bleu ou en violet paraît plate et « générée ».
   const sombreBg = ((h) => (0.299 * parseInt(h.slice(1, 3), 16) + 0.587 * parseInt(h.slice(3, 5), 16) + 0.114 * parseInt(h.slice(5, 7), 16)) / 255 < 0.4)(bg);
