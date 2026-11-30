@@ -307,8 +307,20 @@ export async function retoucheDirecte(wsId: string, plan: string | null | undefi
     const { data } = await admin.rpc("credits_depenser", { p_ws: wsId, p_n: COUT_CREDITS.retouches, p_motif: `${RETOUCHES_PAR_CREDIT} retouches en plus` });
     if (!data) throw new HttpError(402, `Tu as fait tes ${max} retouches comprises ce mois-ci. 1 crédit = ${RETOUCHES_PAR_CREDIT} retouches de plus : recharge tes crédits dans Abonnement, ou attends le 1er du mois.`);
   }
-  await admin.from("activity").insert({ workspace_id: wsId, kind: "retouche", summary: quoi.slice(0, 80) });
-  return { utilise: utilise + 1, max };
+  const debite = utilise >= max && (utilise - max) % RETOUCHES_PAR_CREDIT === 0;
+  const { data: ligne } = await admin.from("activity").insert({ workspace_id: wsId, kind: "retouche", summary: quoi.slice(0, 80) }).select("id").single();
+  return { utilise: utilise + 1, max, id: (ligne as { id?: string } | null)?.id ?? null, debite };
+}
+/** Une retouche qui n'a pas pu se faire n'est pas comptée (et le crédit éventuel est rendu). */
+export async function retoucheAnnulee(wsId: string, r: { id: string | null; debite: boolean } | null | undefined) {
+  if (!r) return;
+  if (r.id) await admin.from("activity").delete().eq("id", r.id).eq("workspace_id", wsId).eq("kind", "retouche");
+  if (r.debite) await creditsRendre(wsId, COUT_CREDITS.retouches, "Retouche non faite : crédit rendu");
+}
+/** Compte une retouche, la fait, et la décompte si elle échoue. */
+export async function avecRetouche<T>(wsId: string, plan: string | null | undefined, quoi: string, faire: () => Promise<T>, compter = true): Promise<T> {
+  const r = compter ? await retoucheDirecte(wsId, plan, quoi) : null;
+  try { return await faire(); } catch (e) { await retoucheAnnulee(wsId, r).catch(() => null); throw e; }
 }
 export async function creditsSolde(wsId: string): Promise<number> {
   const { data } = await admin.rpc("credits_solde", { p_ws: wsId });

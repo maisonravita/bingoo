@@ -872,7 +872,9 @@ export async function saasEditionDirecte(appId: string, b: any) {
   } else if (b.quoi === "image-echanger") {
     // Deux images de la page échangent leur place (adresses ou étiquettes IMG_n, dans la page et dans ses sections)
     const A = String(b.a ?? ""), B = String(b.b ?? "");
-    if (A.length < 4 || B.length < 4 || A === B || !page?.sections?.length) throw new Error("Images introuvables");
+    // Seulement des adresses d'images complètes (ou étiquettes IMG_n) : jamais un bout de code de la page
+    const adresse = (x: string) => /^(https:\/\/[^\s"'<>()\\]{6,600}|IMG_\d{1,3})$/.test(x);
+    if (!adresse(A) || !adresse(B) || A === B || !page?.sections?.length) throw new Error("Images introuvables");
     let na = 0, nb = 0;
     for (const [k, v] of Object.entries(page.images ?? {}) as [string, any][]) { if (v?.url === A) { page.images[k] = { ...v, url: B }; na++; } else if (v?.url === B) { page.images[k] = { ...v, url: A }; nb++; } }
     const T = "\u0000BINGOO_ECHANGE\u0000";
