@@ -510,8 +510,9 @@ const Coche = ({ children }) => <p className="mt-5 flex items-start gap-2.5 roun
 function TroisTemps({ versIdee, voir }) {
   const refs = useRef([]); const [actif, setActif] = useState(0);
   useEffect(() => {
-    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) setActif(Number(e.target.dataset.k)); }), { rootMargin: "-45% 0px -45% 0px" });
-    refs.current.forEach((el) => el && io.observe(el)); return () => io.disconnect();
+    // L'étape active : la dernière dont le haut a passé le milieu de l'écran
+    const maj = () => { let k = 0; refs.current.forEach((el, i) => { if (el && el.getBoundingClientRect().top < innerHeight * 0.55) k = i; }); setActif(k); };
+    maj(); addEventListener("scroll", maj, { passive: true }); return () => removeEventListener("scroll", maj);
   }, []);
   const visuels = [
     <div key="0" className="relative sm:h-[440px]">
