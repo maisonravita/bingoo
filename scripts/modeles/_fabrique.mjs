@@ -49,7 +49,7 @@ export function fabrique(c) {
   </style>
   <img src="${hi}" alt="${esc(h.alt)}"><div class="fb-in">${surTitre}<h1>${h.titre}</h1><p>${esc(h.texte)}</p>${boutons}</div>${pastille}
 </section>`;
-  else if (h.type === "carte") heroHtml = `<section id="hero" class="hero hero-carte">
+  else if (h.type === "carte") heroHtml = `<section id="hero" class="hero s-clair">
   <style>
     #hero { padding: clamp(96px, 9vw, 120px) clamp(16px, 2vw, 28px) 20px !important; background: ${k.fond} !important; min-height: 0 !important; }
     #hero .fb-c { position: relative; overflow: hidden; isolation: isolate; min-height: clamp(520px, 78vh, 760px); border-radius: ${Math.max(R, 20)}px; display: flex; align-items: center; padding: clamp(30px, 6vw, 90px); }
