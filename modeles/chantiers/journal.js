@@ -1,0 +1,14 @@
+function Ecran(props) {
+  const C = useCollection("chantiers"), J = useCollection("journal");
+  const [cid, setCid] = useState(props?.params?.chantier ?? params?.chantier ?? null), [m, setM] = useState(null);
+  if (C.loading || J.loading) return html`<${ui.Loading}/>`;
+  const c = C.rows.find((x) => x.id === cid) ?? C.rows.find((x) => x.statut !== "termine") ?? C.rows[0];
+  if (!c) return html`<${ui.Empty} texte="Créez d'abord un chantier."/>`;
+  const L = J.rows.filter((j) => j.chantier_id === c.id || j.chantier_nom === c.nom).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const enregistrer = async () => { if (!m.texte) { toast("Écrivez ce qui s'est passé", "bad"); return; } await J.add({ ...m, chantier_id: c.id, chantier_nom: c.nom }); setM(null); toast("Ajouté au journal"); };
+  return html`<${ui.Page} titre="Journal de chantier" sous=${c.nom + " : ce qui s'est passé jour après jour, avec les photos."} actions=${html`<${ui.Button} onClick=${() => setM({ date: aujISO(), texte: "", meteo: "Beau", photo: "" })}>Ajouter une entrée</${ui.Button}>`}>
+    <div class="mb-4"><${ChoixChantier} C=${C.rows} id=${c.id} set=${setCid}/></div>
+    ${!L.length ? html`<${ui.Empty} texte="Aucune entrée pour ce chantier."/>` : html`<div class="relative space-y-4 border-l-2 border-slate-200 pl-6">${L.map((j) => html`<div class="relative"><span class="absolute -left-[31px] top-1 h-3.5 w-3.5 rounded-full border-2 border-white bg-[var(--c)]"></span><div class="rounded-2xl border border-slate-200 bg-white p-4"><div class="flex items-center justify-between gap-3"><p class="font-semibold capitalize">${new Date(j.date + "T12:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</p><span class="text-xs text-slate-500">${j.meteo ? "Météo : " + j.meteo : ""}</span></div><p class="mt-2 text-sm text-slate-700">${j.texte}</p>${j.photo && html`<img src=${j.photo} alt="Photo du chantier" class="mt-3 max-h-64 rounded-xl object-cover"/>`}</div></div>`)}</div>`}
+    <${ui.Modal} open=${!!m} onClose=${() => setM(null)} titre="Nouvelle entrée" actions=${html`<${ui.Button} variant="secondary" onClick=${() => setM(null)}>Annuler</${ui.Button}><${ui.Button} onClick=${enregistrer}>Ajouter</${ui.Button}>`}>${m && html`<div class="grid gap-3 sm:grid-cols-2"><${ui.Input} label="Date" type="date" value=${m.date} onInput=${(v) => setM({ ...m, date: v })}/><${ui.Select} label="Météo" value=${m.meteo} onChange=${(v) => setM({ ...m, meteo: v })} options=${["Beau", "Nuageux", "Pluie", "Gel", "Vent"].map((x) => [x, x])}/><div class="sm:col-span-2"><${ui.Textarea} label="Ce qui s'est passé" rows="4" value=${m.texte} onInput=${(v) => setM({ ...m, texte: v })}/></div><div class="sm:col-span-2"><${ui.Fichier} label="Photo" accept="image/*" value=${m.photo ? { url: m.photo } : null} onChange=${(f) => setM({ ...m, photo: f?.url ?? "" })}/></div></div>`}</${ui.Modal}>
+  </${ui.Page}>`;
+}

@@ -74,6 +74,10 @@ export function specEstimation(perso: any) {
 }
 
 export const FAIT_TROIS: Record<string, string> = {
+  evenements: "Cette version fait exactement ceci, et rien d'autre : des dates (titre, jour, heure, lieu, nombre de places, prix ou gratuit) ; une billetterie publique où l'on choisit une date et un nombre de places, laisse son nom et son e-mail, et reçoit un code billet par e-mail (paiement sur place) ; la liste des participants par date avec le pointage à l'entrée et un e-mail envoyé à tous ; le remplissage de chaque date ; un tableau de bord (dates à venir, places vendues, recette). Pas de paiement en ligne, pas de QR code, pas de plan de salle ni de places numérotées.",
+  location: "Cette version fait exactement ceci, et rien d'autre : un parc de matériel (prix par jour, caution, nombre disponible) ; les disponibilités jour par jour sur deux semaines ; une page publique où le client choisit, indique ses dates et voit le prix avant d'envoyer sa demande ; chaque location suivie de la demande au retour (confirmée, sortie, rendue, refusée) avec un e-mail au client à chaque étape et une alerte quand le matériel n'est pas assez disponible ; un tableau de bord (demandes, départs, retours, chiffre du mois). Pas de paiement en ligne ni d'encaissement de caution, pas de contrat signé en ligne, pas de livraison.",
+  chantiers: "Cette version fait exactement ceci, et rien d'autre : des chantiers (client, adresse, dates, budget, en cours ou terminé) ; les tâches par lot à cocher avec leur date, qui calculent l'avancement ; les dépenses par catégorie comparées au budget ; un journal de chantier jour par jour avec météo et photo ; un point d'avancement envoyé par e-mail au client (ce qui est fait, ce qui vient) ; un tableau de bord (chantiers en cours et en retard, budget engagé, tâches de la semaine). Pas de devis ni de facture, pas de diagramme de Gantt, pas d'accès pour le client ou les sous-traitants.",
+  equipe: "Cette version fait exactement ceci, et rien d'autre : le planning de la semaine par personne (créneaux avec horaires, pause et poste), la copie de la semaine précédente et l'envoi du planning par e-mail à chacun ; le total d'heures comparé au contrat ; les absences et demandes de congés à valider ou refuser (la personne est prévenue par e-mail), visibles dans le planning ; un tableau de bord (qui travaille aujourd'hui, heures de la semaine, absents, congés à valider). Pas de pointage ni de badgeuse, pas de calcul de paie, pas d'application pour les salariés.",
   annuaire: "Cette version fait exactement ceci, et rien d'autre : un annuaire public de professionnels avec recherche par nom, catégorie et ville, fiches avec présentation, tarif indicatif et note, fiches mises en avant en tête ; un formulaire de contact sur chaque fiche (le visiteur reçoit une confirmation, la demande arrive dans « Mises en relation » et part au professionnel par e-mail en un clic) ; une page publique où un professionnel inscrit son activité, validée avant d'être publiée ; un tableau de bord (fiches en ligne, inscriptions à valider, mises en relation par semaine, les plus demandés). Les professionnels n'ont pas de compte : pas de paiement d'abonnement, pas d'avis laissés par les visiteurs, pas de carte, pas de réservation en ligne.",
   espace: "Cette version fait exactement ceci, et rien d'autre : les dossiers des clients avec leurs étapes (le client reçoit un e-mail à chaque changement d'étape) ; les pièces à fournir par chaque client, avec une date limite, les retards et la relance par e-mail qui liste ce qui manque ; les documents partagés avec un client (fichier PDF ou image téléversé, lien envoyé par e-mail) ; une page publique où un client transmet un document par lien de partage (Drive, iCloud…) avec un e-mail de confirmation ; un tableau de bord (dossiers bloqués, pièces attendues et reçues). Les clients n'ont pas de compte ni de mot de passe : pas de messagerie intégrée, pas de signature électronique, pas de stockage de gros fichiers.",
   locatif: "Cette version fait exactement ceci, et rien d'autre : les logements (adresse, type, surface, loyer, charges, dépôt de garantie, locataire et date d'entrée, loué ou vacant) ; les loyers mois par mois, ajoutés en un clic pour tous les logements loués, marqués encaissés, en attente ou en retard (après le 5 du mois), avec la relance et la quittance envoyées par e-mail au locataire ; une page publique des logements libres où l'on dépose sa candidature (situation, revenus) et le choix du locataire en un clic ; un tableau de bord (occupation, encaissé, retards, candidatures). Pas de signature de bail, pas de révision automatique des loyers, pas de comptabilité ni de déclaration fiscale, pas de prélèvement.",
@@ -403,4 +407,156 @@ export function specAnnuaire(perso: any) {
   const h = hasardDe(67), MSG = ["Bonjour, je souhaiterais prendre rendez-vous la semaine prochaine.", "Bonjour, quels sont vos créneaux le samedi ?", "Bonjour, est-ce que vous vous déplacez à domicile ?", "Bonjour, je voudrais un premier rendez-vous pour faire le point."];
   const demandes = Array.from({ length: 34 }, (_, i) => { const f = fiches[Math.floor(Math.pow(h(), 1.5) * 10)], nom = nomNo(i + 70), age = Math.round(Math.pow(h(), 0.9) * 55); return { nom, email: mel(nom), telephone: i % 3 ? "07 " + String(10 + i).slice(-2) + " 45 32 11" : "", message: MSG[i % MSG.length], fiche_nom: f.nom, categorie: f.categorie, ville: f.ville, date: jour(-age), transmise: age > 1, cree_le: instant(-age, 9 + (i % 10)) }; });
   return { vocab: V, ecrans, collections, demo: { fiches, demandes }, demo_ancre: jour(0), agenda: null, famille: "gestion", disposition: "barre" };
+}
+
+// ---------------------------------------------------------------- Billetterie (dates, réservations publiques avec code, pointage)
+export const PERSO_EVENEMENTS = (p: any) => `Une billetterie en ligne va être livrée pour : « ${p.nom} » — ${p.pitch}. Pour : ${p.cible}.
+Rendez un objet JSON :
+- vocab : { evenements: comment cette structure appelle ses dates au pluriel (« Événements », « Spectacles », « Ateliers », « Soirées », « Concerts »…) }
+- titre_public : le titre de la page de réservation (6 mots au plus)
+- lieu : le lieu habituel (nom et ville)
+- evenements : 7 dates réalistes : { titre (40 caractères max), description (une phrase), heure (« 20:30 »), places (nombre), prix (euros, nombre ; 0 si gratuit) }
+Tout en français, sans nom de marque réelle ni d'artiste réel. Majuscule au début de chaque mot de vocab.`;
+
+export function specEvenements(perso: any) {
+  const V: any = { evenements: court(perso?.vocab?.evenements, 24) || "Événements", titre_public: court(perso?.titre_public, 60) };
+  const ecrans = avecCode("evenements", V, [
+    { id: "tableau_bord", titre: "Tableau de bord", icone: "graphique", but: "Les prochaines dates et leur remplissage, la recette, les places vendues." },
+    { id: "evenements", titre: V.evenements.slice(0, 24), icone: "agenda", but: "Les dates, leurs places et leur prix." },
+    { id: "participants", titre: "Participants", icone: "contacts", but: "La liste des inscrits par date, le pointage à l'entrée et un message à tous." },
+    { id: "pub_billetterie", titre: "Billetterie", icone: "carte", but: "La page publique où l'on réserve sa place et reçoit son code billet.", public: true, lecture: ["evenements"], ecriture: "billets" },
+  ]);
+  const collections = [
+    { nom: "evenements", label: V.evenements, champs: [{ nom: "titre", type: "texte" }, { nom: "date", type: "date" }, { nom: "heure", type: "texte" }, { nom: "lieu", type: "texte" }, { nom: "places", type: "nombre" }, { nom: "prix", type: "nombre" }, { nom: "description", type: "texte" }] },
+    { nom: "billets", label: "Billets", champs: [{ nom: "evenement_id", type: "texte" }, { nom: "evenement_titre", type: "texte" }, { nom: "nom", type: "texte" }, { nom: "email", type: "email" }, { nom: "quantite", type: "nombre" }, { nom: "montant", type: "nombre" }, { nom: "code", type: "texte" }, { nom: "statut", type: "choix", valeurs: ["confirme", "present", "annule"] }, { nom: "date", type: "date" }] },
+  ];
+  const lieu = court(perso?.lieu, 60) || "La Grande Salle, Lyon";
+  const E0 = liste(perso?.evenements).length >= 3 ? liste(perso.evenements) : [["Soirée d'ouverture", "Musique live et apéritif pour lancer la saison.", "20:00", 120, 15], ["Atelier découverte", "Deux heures pour s'initier, matériel fourni.", "14:00", 20, 25], ["Concert acoustique", "Un trio en formation intimiste.", "20:30", 80, 18], ["Conférence du mois", "Une heure d'échange suivie de questions.", "19:00", 60, 0], ["Atelier avancé", "Pour aller plus loin, en petit groupe.", "10:00", 12, 35], ["Grande soirée", "La soirée de fin de saison.", "21:00", 150, 22], ["Projection et débat", "Film suivi d'une discussion.", "20:00", 70, 8]].map(([titre, description, heure, places, prix]) => ({ titre, description, heure, places, prix }));
+  const decal = [-24, -10, 3, 6, 11, 18, 27];
+  const evenements = E0.slice(0, 9).map((e: any, i: number) => ({ ref: "e" + (i + 1), titre: court(e?.titre, 60) || "Date " + (i + 1), description: court(e?.description, 200), heure: /^\d{2}:\d{2}$/.test(e?.heure) ? e.heure : "20:00", places: Math.max(5, Math.round(nombre(e?.places, 50))), prix: Math.max(0, Math.round(nombre(e?.prix, 15))), lieu, date: jour(decal[i % decal.length] + Math.floor(i / decal.length) * 30) }));
+  const h = hasardDe(13), billets: any[] = [];
+  // Les dates à venir d'abord (la coque n'affiche que 60 exemples par liste), 8 réservations au plus par date
+  const ordre = [...evenements.entries()].sort((x, y) => (decal[y[0] % decal.length] >= 0 ? 1 : 0) - (decal[x[0] % decal.length] >= 0 ? 1 : 0));
+  for (const [i, e] of ordre) {
+    const age = decal[i % decal.length], cible = Math.round(e.places * (age < 0 ? 0.85 + h() * 0.15 : age < 8 ? 0.6 + h() * 0.35 : 0.2 + h() * 0.4));
+    let n = 0;
+    for (let k = 0; n < cible && billets.length < 60 && k < 8; k++) { const q = k === 7 ? Math.max(1, cible - n) : Math.max(1, Math.round(cible / 8)), nom = nomNo(i * 13 + k); n += q; billets.push({ evenement_id: e.ref, evenement_titre: e.titre, nom, email: mel(nom), quantite: q, montant: q * e.prix, code: (e.titre.slice(0, 2) + (100 + k * 7)).toUpperCase().replace(/[^A-Z0-9]/g, "X"), statut: age < 0 ? (h() < 0.88 ? "present" : "confirme") : h() < 0.04 ? "annule" : "confirme", date: jour(Math.min(age, 0) - 1 - Math.round(h() * 20)) }); if (k > 40) break; }
+  }
+  return { vocab: V, ecrans, collections, demo: { evenements, billets }, demo_ancre: jour(0), agenda: { collection: "evenements", champ_date: "date", champ_heure: "heure", duree: 120, champs_titre: ["titre"] }, famille: "gestion", disposition: "barre" };
+}
+
+// ---------------------------------------------------------------- Location de matériel (parc, disponibilités, demandes, sorties et retours)
+export const PERSO_LOCATION = (p: any) => `Un logiciel de location de matériel va être livré pour : « ${p.nom} » — ${p.pitch}. Pour : ${p.cible}.
+Rendez un objet JSON :
+- vocab : { materiel: comment ce loueur appelle ce qu'il loue (« Matériel », « Véhicules », « Équipements », « Articles »…) }
+- titre_public : le titre de la page de réservation (8 mots au plus)
+- materiel : 8 éléments réellement loués par ce métier : { nom (40 caractères max), categorie (2 mots), prix_jour (euros, nombre), caution (euros, nombre), quantite (nombre en parc, 1 à 6), description (une phrase) }
+Tout en français, sans nom de marque réelle. Majuscule au début de chaque mot de vocab.`;
+
+export function specLocation(perso: any) {
+  const V: any = { materiel: court(perso?.vocab?.materiel, 24) || "Matériel", titre_public: court(perso?.titre_public, 70) };
+  const ecrans = avecCode("location", V, [
+    { id: "tableau_bord", titre: "Tableau de bord", icone: "graphique", but: "Les demandes à traiter, les départs et retours, le chiffre du mois." },
+    { id: "planning", titre: "Disponibilités", icone: "agenda", but: "Ce qui est loué et ce qui reste, jour par jour, sur deux semaines." },
+    { id: "locations", titre: "Locations", icone: "liste", but: "Chaque location de la demande au retour, avec un e-mail au client à chaque étape." },
+    { id: "materiel", titre: V.materiel.slice(0, 24), icone: "boite", but: "Le parc : prix par jour, caution, nombre disponible." },
+    { id: "pub_reserver", titre: "Louer", icone: "carte", but: "La page publique où l'on choisit, voit le prix et demande une location.", public: true, lecture: ["materiel"], ecriture: "locations" },
+  ]);
+  const collections = [
+    { nom: "materiel", label: V.materiel, champs: [{ nom: "nom", type: "texte" }, { nom: "categorie", type: "texte" }, { nom: "prix_jour", type: "nombre" }, { nom: "caution", type: "nombre" }, { nom: "quantite", type: "nombre" }, { nom: "description", type: "texte" }] },
+    { nom: "locations", label: "Locations", champs: [{ nom: "materiel_id", type: "texte" }, { nom: "materiel_nom", type: "texte" }, { nom: "client_nom", type: "texte" }, { nom: "email", type: "email" }, { nom: "telephone", type: "texte" }, { nom: "debut", type: "date" }, { nom: "fin", type: "date" }, { nom: "quantite", type: "nombre" }, { nom: "montant", type: "nombre" }, { nom: "caution", type: "nombre" }, { nom: "statut", type: "choix", valeurs: ["demande", "confirmee", "en_cours", "rendue", "annulee"] }, { nom: "message", type: "texte" }] },
+  ];
+  const M0 = liste(perso?.materiel).length >= 4 ? liste(perso.materiel) : [["Perforateur", "Outillage", 25, 150, 3, "Pour percer béton et maçonnerie."], ["Échafaudage roulant", "Hauteur", 45, 300, 2, "Jusqu'à 6 m de hauteur de travail."], ["Ponceuse à parquet", "Sols", 55, 300, 2, "Avec sacs et abrasifs."], ["Bétonnière 160 L", "Maçonnerie", 35, 200, 2, "Moteur électrique, facile à déplacer."], ["Nettoyeur haute pression", "Extérieur", 30, 150, 4, "Pour terrasses et façades."], ["Remorque 750 kg", "Transport", 40, 400, 2, "Sans permis spécial."], ["Tronçonneuse", "Jardin", 35, 200, 2, "Avec protections fournies."], ["Scie sur table", "Outillage", 40, 250, 1, "Coupes droites précises."]].map(([nom, categorie, prix_jour, caution, quantite, description]) => ({ nom, categorie, prix_jour, caution, quantite, description }));
+  const materiel = M0.slice(0, 12).map((m: any, i: number) => ({ ref: "m" + (i + 1), nom: court(m?.nom, 50) || "Article " + (i + 1), categorie: court(m?.categorie, 30), prix_jour: Math.max(1, Math.round(nombre(m?.prix_jour, 30))), caution: Math.max(0, Math.round(nombre(m?.caution, 150))), quantite: Math.min(10, Math.max(1, Math.round(nombre(m?.quantite, 2)))), description: court(m?.description, 160) }));
+  const h = hasardDe(31), locations: any[] = [];
+  for (let i = 0; i < 46; i++) {
+    const m = materiel[Math.floor(Math.pow(h(), 1.2) * materiel.length)], debut = Math.round(-150 + Math.pow(h(), 0.6) * 165), duree = 1 + Math.floor(h() * 4), fin = debut + duree - 1, nom = nomNo(i + 90);
+    const statut = debut > 1 ? (h() < 0.35 ? "demande" : "confirmee") : fin >= 0 ? (debut === 1 || debut === 0 ? "confirmee" : "en_cours") : (fin === -1 && h() < 0.4 ? "en_cours" : h() < 0.06 ? "annulee" : "rendue");
+    const q = Math.min(m.quantite, 1 + (h() < 0.2 ? 1 : 0));
+    locations.push({ materiel_id: m.ref, materiel_nom: m.nom, client_nom: nom, email: mel(nom), telephone: "06 " + String(30 + i).slice(-2) + " 61 47 2" + (i % 10), debut: jour(debut), fin: jour(fin), quantite: q, montant: m.prix_jour * duree * q, caution: m.caution, statut, message: "" });
+  }
+  // Du matériel sorti en ce moment et des départs dans les 48 h : le tableau de bord et les disponibilités racontent une vraie journée
+  [[-2, 1, "en_cours"], [-1, 2, "en_cours"], [-4, 0, "en_cours"], [1, 3, "confirmee"], [2, 4, "confirmee"]].forEach(([d, f, st], k) => { const m = materiel[(k * 3) % materiel.length], nom = nomNo(170 + k); locations.push({ materiel_id: m.ref, materiel_nom: m.nom, client_nom: nom, email: mel(nom), telephone: "06 7" + k + " 33 18 0" + k, debut: jour(d as number), fin: jour(f as number), quantite: 1, montant: m.prix_jour * ((f as number) - (d as number) + 1), caution: m.caution, statut: st, message: "" }); });
+  [[2, 3], [4, 6]].forEach(([d, f], k) => { const m = materiel[k + 1], nom = nomNo(150 + k); locations.push({ materiel_id: m.ref, materiel_nom: m.nom, client_nom: nom, email: mel(nom), telephone: "", debut: jour(d), fin: jour(f), quantite: 1, montant: m.prix_jour * (f - d + 1), caution: m.caution, statut: "demande", message: k ? "Je peux venir le chercher dès 8 h." : "" }); });
+  return { vocab: V, ecrans, collections, demo: { materiel, locations: locations.sort((a, b) => b.debut.localeCompare(a.debut)) }, demo_ancre: jour(0), agenda: { collection: "locations", champ_date: "debut", champ_heure: null, duree: 60, champs_titre: ["materiel_nom", "client_nom"] }, famille: "gestion", disposition: "barre" };
+}
+
+// ---------------------------------------------------------------- Suivi de chantier (avancement, tâches par lot, budget, journal, point au client)
+export const PERSO_CHANTIERS = (p: any) => `Un logiciel de suivi de chantiers va être livré pour : « ${p.nom} » — ${p.pitch}. Pour : ${p.cible}.
+Rendez un objet JSON :
+- chantiers : 4 chantiers réalistes de ce métier : { nom (40 caractères max), client (prénom et nom, ou nom d'entreprise fictive), budget (euros, nombre réaliste), duree_semaines (nombre) }
+- lots : 4 lots ou phases typiques d'un chantier de ce métier, dans l'ordre (2 à 3 mots chacun)
+- taches : pour chaque lot, 3 tâches courtes (40 caractères max), dans l'ordre : tableau de 4 tableaux de 3 textes
+Tout en français, sans nom de marque réelle.`;
+
+export function specChantiers(perso: any) {
+  const V: any = {};
+  const ecrans = avecCode("chantiers", V, [
+    { id: "tableau_bord", titre: "Tableau de bord", icone: "graphique", but: "L'avancement et le budget de chaque chantier, les retards et les tâches de la semaine." },
+    { id: "chantiers", titre: "Chantiers", icone: "boite", but: "Chaque chantier, ses chiffres, et le point d'avancement envoyé au client." },
+    { id: "taches", titre: "Tâches", icone: "check", but: "Les tâches par lot à cocher, et les dépenses du chantier." },
+    { id: "journal", titre: "Journal", icone: "fichier", but: "Ce qui s'est passé jour après jour, avec les photos." },
+  ]);
+  const collections = [
+    { nom: "chantiers", label: "Chantiers", champs: [{ nom: "nom", type: "texte" }, { nom: "client", type: "texte" }, { nom: "email", type: "email" }, { nom: "adresse", type: "texte" }, { nom: "debut", type: "date" }, { nom: "fin_prevue", type: "date" }, { nom: "budget", type: "nombre" }, { nom: "statut", type: "choix", valeurs: ["en_cours", "termine"] }, { nom: "point_le", type: "date" }] },
+    { nom: "taches", label: "Tâches", champs: [{ nom: "chantier_id", type: "texte" }, { nom: "chantier_nom", type: "texte" }, { nom: "titre", type: "texte" }, { nom: "lot", type: "texte" }, { nom: "date", type: "date" }, { nom: "fait", type: "booleen" }, { nom: "fait_le", type: "date" }] },
+    { nom: "depenses", label: "Dépenses", champs: [{ nom: "chantier_id", type: "texte" }, { nom: "chantier_nom", type: "texte" }, { nom: "libelle", type: "texte" }, { nom: "categorie", type: "texte" }, { nom: "montant", type: "nombre" }, { nom: "date", type: "date" }] },
+    { nom: "journal", label: "Journal", champs: [{ nom: "chantier_id", type: "texte" }, { nom: "chantier_nom", type: "texte" }, { nom: "date", type: "date" }, { nom: "texte", type: "texte" }, { nom: "meteo", type: "texte" }, { nom: "photo", type: "texte" }] },
+  ];
+  const LOTS = liste(perso?.lots).map((x: unknown) => court(x, 30)).filter(Boolean).slice(0, 5);
+  const lots = LOTS.length >= 3 ? LOTS : ["Préparation", "Gros œuvre", "Second œuvre", "Finitions"];
+  const T0 = liste(perso?.taches);
+  const tachesLot = lots.map((l, i) => { const t = liste(T0[i]).map((x: unknown) => court(x, 50)).filter(Boolean); return t.length ? t.slice(0, 4) : [["Protection des lieux", "Dépose de l'existant", "Évacuation des gravats"], ["Démolition des cloisons", "Reprise de la dalle", "Création des ouvertures"], ["Plomberie", "Électricité", "Plâtrerie"], ["Peinture", "Pose des sols", "Nettoyage de fin de chantier"]][i % 4]; });
+  const C0 = liste(perso?.chantiers).length >= 2 ? liste(perso.chantiers) : [{ nom: "Rénovation cuisine", client: "Claire Martin", budget: 18500, duree_semaines: 5 }, { nom: "Salle de bains complète", client: "Thomas Bernard", budget: 12800, duree_semaines: 4 }, { nom: "Extension bois 25 m²", client: "Famille Dubois", budget: 46000, duree_semaines: 10 }, { nom: "Aménagement de combles", client: "Atelier Morel", budget: 24000, duree_semaines: 7 }];
+  const RUES = ["rue des Lilas", "avenue Foch", "chemin des Vignes", "rue Pasteur"];
+  const pos = [0.75, 0.35, 0.55, 1];
+  const chantiers = C0.slice(0, 5).map((c: any, i: number) => { const sem = Math.max(2, Math.round(nombre(c?.duree_semaines, 6))), p = pos[i % pos.length], debut = -Math.round(sem * 7 * p) - (p >= 1 ? 10 : 0); return { ref: "c" + (i + 1), nom: court(c?.nom, 60) || "Chantier " + (i + 1), client: court(c?.client, 50) || nomNo(i), email: mel(court(c?.client, 50) || nomNo(i)), adresse: (6 + i * 11) + " " + RUES[i % RUES.length], debut: jour(debut), fin_prevue: i === 1 ? jour(-3) : jour(debut + sem * 7), budget: Math.max(1000, Math.round(nombre(c?.budget, 15000))), statut: p >= 1 ? "termine" : "en_cours", _p: p, _sem: sem, _debut: debut }; });
+  const taches: any[] = [], depenses: any[] = [], journal: any[] = [];
+  const h = hasardDe(47), CATS = ["Matériaux", "Main-d'œuvre", "Sous-traitance", "Location"];
+  for (const c of chantiers) {
+    const toutes = lots.flatMap((l, li) => tachesLot[li].map((t: string) => ({ t, l })));
+    toutes.forEach((x, k) => { const quand = c._debut + Math.round(((k + 0.5) / toutes.length) * c._sem * 7); taches.push({ chantier_id: c.ref, chantier_nom: c.nom, titre: x.t, lot: x.l, date: jour(quand), fait: k / toutes.length < c._p, ...(k / toutes.length < c._p ? { fait_le: jour(quand) } : {}) }); });
+    for (let k = 0; k < 4; k++) depenses.push({ chantier_id: c.ref, chantier_nom: c.nom, libelle: CATS[k] + " — " + lots[Math.min(lots.length - 1, k)].toLowerCase(), categorie: CATS[k], montant: Math.round(c.budget * c._p * (0.15 + h() * 0.2)), date: jour(c._debut + k * 5) });
+    if (c.statut !== "termine") [["Installation du chantier, protections posées. Le client a validé le planning.", "Beau"], ["Bonne journée : la première phase avance comme prévu.", "Nuageux"], ["Livraison des matériaux reçue et contrôlée.", "Beau"]].forEach(([t, m], k) => journal.push({ chantier_id: c.ref, chantier_nom: c.nom, date: jour(Math.min(-1, c._debut + k * 4)), texte: t, meteo: m, photo: "" }));
+  }
+  chantiers.forEach((c: any) => { delete c._p; delete c._sem; delete c._debut; });
+  return { vocab: V, ecrans, collections, demo: { chantiers, taches: taches.slice(0, 60), depenses, journal }, demo_ancre: jour(0), agenda: { collection: "taches", champ_date: "date", champ_heure: null, duree: 60, champs_titre: ["titre", "chantier_nom"] }, famille: "gestion", disposition: "barre" };
+}
+
+// ---------------------------------------------------------------- Planning d'équipe (créneaux de la semaine, heures, absences et congés)
+export const PERSO_EQUIPE = (p: any) => `Un logiciel de planning d'équipe va être livré pour : « ${p.nom} » — ${p.pitch}. Pour : ${p.cible}.
+Rendez un objet JSON :
+- postes : 3 postes de travail réels dans cette activité (« Salle », « Cuisine », « Caisse »… 2 mots au plus)
+- employes : 6 personnes : { nom (prénom et nom), poste (un des postes), heures_semaine (35, 24, 20 ou 39) }
+- horaires : les deux créneaux types de la journée : { matin: { debut: "08:00", fin: "15:00" }, soir: { debut: "15:00", fin: "22:00" } }
+Tout en français.`;
+
+export function specEquipe(perso: any) {
+  const V: any = {};
+  const ecrans = avecCode("equipe", V, [
+    { id: "tableau_bord", titre: "Tableau de bord", icone: "graphique", but: "Qui travaille aujourd'hui, les heures de la semaine, les absents et les congés à valider." },
+    { id: "planning", titre: "Planning", icone: "agenda", but: "La semaine de chaque personne, à envoyer par e-mail à toute l'équipe." },
+    { id: "absences", titre: "Absences", icone: "horloge", but: "Les congés et absences, à valider, qui apparaissent dans le planning." },
+    { id: "equipe", titre: "Équipe", icone: "contacts", but: "Chaque personne, son contrat et ses heures planifiées." },
+  ]);
+  const collections = [
+    { nom: "employes", label: "Équipe", champs: [{ nom: "nom", type: "texte" }, { nom: "poste", type: "texte" }, { nom: "email", type: "email" }, { nom: "telephone", type: "texte" }, { nom: "heures_semaine", type: "nombre" }, { nom: "couleur", type: "texte" }] },
+    { nom: "creneaux", label: "Créneaux", champs: [{ nom: "employe_nom", type: "texte" }, { nom: "date", type: "date" }, { nom: "debut", type: "texte" }, { nom: "fin", type: "texte" }, { nom: "pause", type: "nombre" }, { nom: "poste", type: "texte" }] },
+    { nom: "absences", label: "Absences", champs: [{ nom: "employe_nom", type: "texte" }, { nom: "type", type: "texte" }, { nom: "debut", type: "date" }, { nom: "fin", type: "date" }, { nom: "statut", type: "choix", valeurs: ["demande", "validee", "refusee"] }, { nom: "motif", type: "texte" }] },
+  ];
+  const postes = liste(perso?.postes).map((x: unknown) => court(x, 20)).filter(Boolean).slice(0, 4);
+  const P = postes.length ? postes : ["Salle", "Cuisine", "Caisse"];
+  const E0 = liste(perso?.employes).length >= 3 ? liste(perso.employes) : Array.from({ length: 6 }, (_, i) => ({ nom: nomNo(i + 110), poste: P[i % P.length], heures_semaine: [35, 35, 24, 35, 20, 39][i] }));
+  const COUL = ["#4338CA", "#BE185D", "#047857", "#B45309", "#0369A1", "#7E22CE", "#B91C1C", "#0F766E"];
+  const employes = E0.slice(0, 8).map((e: any, i: number) => { const nom = court(e?.nom, 40) || nomNo(i + 110); return { nom, poste: P.includes(e?.poste) ? e.poste : P[i % P.length], email: mel(nom), telephone: "06 4" + i + " 18 27 3" + i, heures_semaine: [20, 24, 28, 35, 39].includes(Number(e?.heures_semaine)) ? Number(e.heures_semaine) : 35, couleur: COUL[i % COUL.length] }; });
+  const hh = (x: unknown, d: string) => /^\d{2}:\d{2}$/.test(String(x ?? "")) ? String(x) : d;
+  const matin = { debut: hh(perso?.horaires?.matin?.debut, "08:00"), fin: hh(perso?.horaires?.matin?.fin, "15:00") }, soir = { debut: hh(perso?.horaires?.soir?.debut, "15:00"), fin: hh(perso?.horaires?.soir?.fin, "22:00") };
+  const lundi = (() => { const d = new Date(); return -((d.getUTCDay() + 6) % 7); })();
+  const creneaux: any[] = [];
+  for (const w of [0, -1]) employes.forEach((e: any, i: number) => {
+    const nbJ = e.heures_semaine >= 35 ? 5 : e.heures_semaine >= 24 ? 4 : 3;
+    for (let k = 0; k < nbJ; k++) { const j = (i + k * (i % 2 ? 1 : 1)) % 7, c = (i + k) % 2 ? soir : matin; if (creneaux.length < 60) creneaux.push({ employe_nom: e.nom, date: jour(lundi + w * 7 + j), debut: c.debut, fin: c.fin, pause: 30, poste: e.poste }); }
+  });
+  const absences = [{ employe_nom: employes[2].nom, type: "Congés payés", debut: jour(lundi + 10), fin: jour(lundi + 16), statut: "demande", motif: "Vacances en famille" }, { employe_nom: employes[4].nom, type: "Formation", debut: jour(lundi + 3), fin: jour(lundi + 3), statut: "validee", motif: "" }, { employe_nom: employes[1].nom, type: "RTT", debut: jour(lundi + 22), fin: jour(lundi + 22), statut: "demande", motif: "" }, { employe_nom: employes[0].nom, type: "Congés payés", debut: jour(lundi - 30), fin: jour(lundi - 24), statut: "validee", motif: "" }];
+  return { vocab: V, ecrans, collections, demo: { employes, creneaux, absences }, demo_ancre: jour(0), agenda: null, famille: "gestion", disposition: "barre" };
 }
