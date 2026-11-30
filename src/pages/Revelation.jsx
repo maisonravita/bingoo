@@ -322,7 +322,8 @@ export function Chantier({ ws, nav, init, atelier = false }) {
   const [cle, setCle] = useState(0);
   // Outils de l'atelier : modifier un texte en cliquant dessus, pointer un élément, joindre des images, revenir en arrière
   const [outil, setOutil] = useState(null); // null | "texte" | "pointer" | "commenter" | "sections" | "image" | "police"
-  const imageVisee = useRef(null), fichierImage = useRef(null);
+  const imageVisee = useRef(null), fichierImage = useRef(null), echangeRef = useRef(null);
+  const [echangeDe, setEchangeDe] = useState(null); // { src, description } : l'image à échanger, en attente de la seconde
   const [imageCible, setImageCible] = useState(null);
   const [polices, setPolices] = useState(null); // { titres, texte } en cours d'essai
   const [couleurEssai, setCouleurEssai] = useState(null); // couleur principale en cours d'essai (#rrggbb)
@@ -477,7 +478,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
       if (e.source !== cadreRef.current?.contentWindow) return;
       const d = e.data ?? {};
       if (d.type === "bingoo-atelier-pret") { pousserOutil(); return; }
-      if (d.type === "bingoo-atelier-element") { setElement({ description: String(d.description ?? "").slice(0, 300), ecran: String(d.ecran ?? ""), chemin: String(d.chemin ?? ""), signe: String(d.signe ?? ""), texte: !!d.texte, couleur: d.couleur, fond: d.fond, retouche: d.retouche ?? {} }); return; }
+      if (d.type === "bingoo-atelier-element") { setElement({ description: String(d.description ?? "").slice(0, 300), ecran: String(d.ecran ?? ""), chemin: String(d.chemin ?? ""), signe: String(d.signe ?? ""), texte: !!d.texte, image: !!d.image, voisins: Number(d.voisins) || 1, couleur: d.couleur, fond: d.fond, retouche: d.retouche ?? {} }); return; }
       if (d.type === "bingoo-atelier-ordre" && app && Array.isArray(d.ordre)) {
         const n = echanges.length;
         setEchanges((l) => [...l, { moi: "Sections réordonnées", etat: "encours" }]);
@@ -486,6 +487,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
         return;
       }
       // Image cliquée : un bandeau propose de choisir la photo (le navigateur n'ouvre le choix de fichier que sur un vrai clic)
+      if (d.type === "bingoo-atelier-image" && app && d.src && echangeRef.current) { const a = echangeRef.current; if (String(d.src) !== a.src) { echangeRef.current = null; setEchangeDe(null); echangerImages(a.src, String(d.src)); } return; }
       if (d.type === "bingoo-atelier-image" && app && d.src) { imageVisee.current = String(d.src); setImageCible(String(d.description ?? "cette image").slice(0, 80)); if (d.double) setOutil("image"); return; }
       if (d.type === "bingoo-atelier-texte" && app) {
         const avant = String(d.avant ?? ""), apres = String(d.apres ?? "");
@@ -549,6 +551,16 @@ export function Chantier({ ws, nav, init, atelier = false }) {
       setEchanges((l) => l.map((x, k2) => (k2 === n ? { ...x, etat: "ok", faits: ["image remplacée (retouche sans IA)"] } : x))); majConso();
       await recharger(); setCle((k2) => k2 + 1);
     } catch (x) { setEchanges((l) => l.map((y, k2) => (k2 === n ? { ...y, etat: "ko", erreur: x.message } : y))); }
+  };
+  // Échanger deux images de la page (sans IA) : la première choisie, puis un clic sur la seconde
+  const echangerImages = async (a, b) => {
+    if (!app) return; const n = echanges.length;
+    setEchanges((l) => [...l, { moi: "Échanger deux images", etat: "encours" }]);
+    try {
+      await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "image-echanger", a, b });
+      setEchanges((l) => l.map((x, k) => (k === n ? { ...x, etat: "ok", faits: ["images échangées (retouche sans IA)"] } : x))); majConso();
+      await recharger(); setCle((k) => k + 1);
+    } catch (x) { setEchanges((l) => l.map((y, k) => (k === n ? { ...y, etat: "ko", erreur: x.message } : y))); }
   };
   // Outil Police : essai en direct dans l'aperçu, puis enregistrement (sans IA, gratuit)
   const essayerPolice = (p) => { setPolices(p); try { cadreRef.current?.contentWindow?.postMessage({ type: "bingoo-atelier-police", ...p }, "*"); } catch (_) { /* aperçu pas prêt */ } };
@@ -906,9 +918,14 @@ export function Chantier({ ws, nav, init, atelier = false }) {
             {fini ? <iframe ref={cadreRef} key={cle} title={`Aperçu de ${nom}`} src={lienApercu} onLoad={() => pousserOutil()} className={cx("absolute inset-0 h-full w-full border-0", outil && "ring-2 ring-inset ring-[#1765E8]")} />
               : specEnDirect(app?.brouillon ?? (app?.statut === "pret" ? app?.spec : null)) ? <EnDirect app={app} etape={etape} /> : <Assemblage nom={nom} couleur={couleur} ecrans={ecrans} ecrits={ecrits} etape={etape} />}
             <input ref={fichierImage} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; remplacerImage(f); }} />
+            {fini && echangeDe && <div className="absolute left-1/2 top-3 z-20 flex w-[min(560px,calc(100%-24px))] -translate-x-1/2 items-center gap-2 rounded-xl bg-ink/95 p-1.5 shadow-2xl">
+              <span className="min-w-0 flex-1 truncate px-2 text-[13px] text-white/85">Clique sur l'autre image à échanger avec {echangeDe.description}</span>
+              <button type="button" onClick={() => { echangeRef.current = null; setEchangeDe(null); }} className="shrink-0 rounded-lg px-2.5 py-1.5 text-[12.5px] text-white/70 hover:text-white">Annuler</button>
+            </div>}
             {fini && outil === "image" && imageCible && <div className="absolute left-1/2 top-3 z-20 flex w-[min(560px,calc(100%-24px))] -translate-x-1/2 items-center gap-2 rounded-xl bg-ink/95 p-1.5 shadow-2xl">
               <span className="min-w-0 flex-1 truncate px-2 text-[13px] text-white/80">Remplacer {imageCible}</span>
               <button type="button" onClick={() => { fichierImage.current?.click(); setImageCible(null); }} className="shrink-0 rounded-lg bg-[#1765E8] px-3 py-1.5 text-[12.5px] font-semibold text-white">Choisir ma photo</button>
+              <button type="button" onClick={() => { const e = { src: imageVisee.current, description: imageCible }; echangeRef.current = e; setEchangeDe(e); setImageCible(null); setOutil("image"); }} className="shrink-0 rounded-lg px-2.5 py-1.5 text-[12.5px] font-semibold text-white/85 hover:bg-white/10" title="Échanger la place de cette image avec une autre image de la page">⇄ Échanger</button>
               <button type="button" onClick={() => { setImageCible(null); imageVisee.current = null; }} aria-label="Annuler" className="shrink-0 px-2 text-white/70 hover:text-white">×</button>
             </div>}
             {fini && outil === "police" && <PanneauPolices polices={polices} essayer={essayerPolice} enregistrer={enregistrerPolice} couleur={couleurEssai} couleurActuelle={app?.spec?.design?.couleurs?.primary ?? app?.spec?.couleur} essayerCouleur={essayerCouleur} annuler={() => { setPolices(null); setCouleurEssai(null); setOutil(null); setCle((k) => k + 1); }} />}
@@ -956,11 +973,31 @@ function BarreSelection({ element, retoucher, fermer, editer, demander }) {
       <button type="button" onClick={() => retoucher({ echelle: Math.min(3, Math.round((ech + 0.1) * 100) / 100) })} className={btn} title="Plus grand">A+</button>
       <button type="button" onClick={() => retoucher({ gras: !r.gras })} className={cx(btn, r.gras && "bg-white/15")} title="Gras"><b>G</b></button>
       <button type="button" onClick={() => retoucher({ cache: !r.cache })} className={cx(btn, r.cache && "bg-white/15")} title="Masquer cet élément">{r.cache ? "Afficher" : "Masquer"}</button>
+      {element.voisins > 1 && <>
+        <span className="mx-0.5 h-5 w-px bg-white/15" />
+        <button type="button" onClick={() => retoucher({ deplace: (r.deplace ?? 0) - 1 || undefined })} className={btn} title="Monter cet élément (avant son voisin)">↑ Monter</button>
+        <button type="button" onClick={() => retoucher({ deplace: (r.deplace ?? 0) + 1 || undefined })} className={btn} title="Descendre cet élément (après son voisin)">↓ Descendre</button>
+      </>}
+      {element.image && <Cadrage valeur={r.cadre} changer={(cadre) => retoucher({ cadre })} btn={btn} />}
       {Object.keys(r).length > 0 && <button type="button" onClick={() => retoucher(null)} className={btn} title="Annuler les retouches de cet élément">↺</button>}
       <span className="mx-0.5 h-5 w-px bg-white/15" />
       <button type="button" onClick={demander} className="shrink-0 whitespace-nowrap rounded-lg bg-[#1765E8] px-3 py-1.5 text-[12.5px] font-semibold text-white hover:brightness-110">Demander à Bingoo!</button>
       <button type="button" onClick={fermer} aria-label="Fermer la sélection" className={btn}>×</button>
     </div>
+  );
+}
+// Cadrage d'une photo : quelle partie se voit dans son cadre (gauche-droite, haut-bas), sans IA
+function Cadrage({ valeur, changer, btn }) {
+  const [ouvert, setOuvert] = useState(false);
+  const [x, y] = String(valeur ?? "50% 50%").split(" ").map((v) => parseInt(v, 10) || 50);
+  return (
+    <span className="inline-flex shrink-0 items-center">
+      <button type="button" onClick={() => setOuvert(!ouvert)} className={cx(btn, ouvert && "bg-white/15")} title="Choisir la partie visible de la photo">⛶ Cadrer</button>
+      {ouvert && <span className="inline-flex items-center gap-1.5 px-1 text-[11.5px] text-white/70">
+        ↔<input type="range" min="0" max="100" value={x} onChange={(e) => changer(`${e.target.value}% ${y}%`)} aria-label="Cadrage gauche-droite" className="w-20 accent-[#D9F96B]" />
+        ↕<input type="range" min="0" max="100" value={y} onChange={(e) => changer(`${x}% ${e.target.value}%`)} aria-label="Cadrage haut-bas" className="w-20 accent-[#D9F96B]" />
+      </span>}
+    </span>
   );
 }
 // Modifications du mois utilisées : on propose la formule supérieure (Lancer Pro), sinon des crédits

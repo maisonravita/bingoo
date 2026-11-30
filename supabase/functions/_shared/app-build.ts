@@ -646,6 +646,9 @@ export async function saasRetouche(appId: string, b: any) {
   const ecran = String(b.ecran ?? "_site").slice(0, 80), signe = String(b.signe ?? "").slice(0, 40);
   const c = b.css && typeof b.css === "object" ? b.css : {}, coul = (x: unknown) => /^#[0-9a-f]{6}$/i.test(String(x ?? "")) ? String(x) : undefined;
   const css: any = { couleur: coul(c.couleur), fond: coul(c.fond), echelle: Number(c.echelle) > 0 ? Math.min(3, Math.max(0.5, Math.round(Number(c.echelle) * 100) / 100)) : undefined, gras: c.gras === true || undefined, cache: c.cache === true || undefined };
+  // Cadrage d'une photo (partie visible, en %) et déplacement d'un élément parmi ses voisins (de -6 à +6)
+  { const m = String(c.cadre ?? "").match(/^(\d{1,3})% (\d{1,3})%$/); if (m && Number(m[1]) <= 100 && Number(m[2]) <= 100) css.cadre = `${m[1]}% ${m[2]}%`; }
+  if (Number.isInteger(c.deplace) && c.deplace !== 0) css.deplace = Math.max(-6, Math.min(6, c.deplace));
   for (const k of Object.keys(css)) if (css[k] === undefined || (k === "echelle" && css[k] === 1)) delete css[k];
   const { data: app } = await admin.from("saas_apps").select("spec, brouillon, version").eq("id", appId).single();
   const spec = structuredClone(app?.spec ?? {}) as any;
@@ -866,6 +869,18 @@ export async function saasEditionDirecte(appId: string, b: any) {
       try { const { detourer } = await import("./gen-images.ts"); const d = await detourer(url); if (d && !(d.haut != null && d.haut < 0.3)) { page.images.IMG_6 = { ...page.images.IMG_6, url: d.url }; ok = true; } } catch (x) { console.error("détourage remplacement", x); }
       if (!ok) { delete page.images.IMG_6; for (const s of page.sections) if (typeof s.html === "string") s.html = s.html.replace(/<img\b[^>]*\bhero-mot__sujet\b[^>]*>/gi, ""); }
     }
+  } else if (b.quoi === "image-echanger") {
+    // Deux images de la page échangent leur place (adresses ou étiquettes IMG_n, dans la page et dans ses sections)
+    const A = String(b.a ?? ""), B = String(b.b ?? "");
+    if (A.length < 4 || B.length < 4 || A === B || !page?.sections?.length) throw new Error("Images introuvables");
+    let na = 0, nb = 0;
+    for (const [k, v] of Object.entries(page.images ?? {}) as [string, any][]) { if (v?.url === A) { page.images[k] = { ...v, url: B }; na++; } else if (v?.url === B) { page.images[k] = { ...v, url: A }; nb++; } }
+    const T = "\u0000BINGOO_ECHANGE\u0000";
+    for (const s of page.sections) if (typeof s.html === "string" && (s.html.includes(A) || s.html.includes(B))) {
+      na += s.html.split(A).length - 1; nb += s.html.split(B).length - 1;
+      s.html = s.html.split(A).join(T).split(B).join(A).split(T).join(B);
+    }
+    if (!na || !nb) throw new Error("Une des deux images est introuvable dans la page");
   } else if (b.quoi === "police") {
     const ok = (p: unknown) => typeof p === "string" && /^[A-Za-z0-9 ]{2,40}$/.test(p);
     if (!ok(b.titres) || !ok(b.texte)) throw new Error("Police invalide");

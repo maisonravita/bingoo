@@ -542,6 +542,51 @@ if (CONSTRUIRE === "retouche-image") {
   }
   await ctx.close();
 }
+// CONSTRUIRE=retouche-plus : dans l'atelier (IDEE = l'espace) : échanger deux images, cadrer une photo, descendre un élément
+if (CONSTRUIRE === "retouche-plus") {
+  const { ctx, page } = await ouvrir(String(process.env.IDEE || "").replace(/[^a-f0-9-]/g, ""));
+  page.on("pageerror", (e) => console.log("   erreur :", e.message.slice(0, 200)));
+  await page.goto(`${SITE}/?c=${Date.now()}#/explorer/atelier`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await page.waitForTimeout(9000);
+  const cadre = page.locator("iframe").first(), boite = await cadre.boundingBox().catch(() => null);
+  const page_ = async () => { let f = await cadre.elementHandle().then((h) => h?.contentFrame()).catch(() => null); while (f && f.childFrames().length) f = f.childFrames()[0]; return f; };
+  // Deux images visibles (on descend jusqu'à en voir deux)
+  let f = await page_(), deux = null;
+  for (let k = 0; k < 8 && !deux; k++) {
+    deux = await f?.evaluate(() => { const l = [...document.querySelectorAll("img")].filter((x) => { const r = x.getBoundingClientRect(); return r.width > 100 && r.height > 70 && r.top > 10 && r.bottom < innerHeight - 10 && r.left >= 0; }); return l.length >= 2 ? l.slice(0, 2).map((x) => { const r = x.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, src: x.getAttribute("src") }; }) : null; }).catch(() => null);
+    if (!deux) { await f?.evaluate(() => scrollBy(0, innerHeight * 0.6)).catch(() => null); await page.waitForTimeout(700); }
+  }
+  if (!deux || !boite) console.log("✗ pas deux images visibles");
+  else {
+    await page.mouse.dblclick(boite.x + deux[0].x, boite.y + deux[0].y); await page.waitForTimeout(1200);
+    const ech = page.getByRole("button", { name: /Échanger/ });
+    if (!(await ech.count())) console.log("✗ pas de bouton Échanger");
+    else {
+      await ech.first().click(); await page.waitForTimeout(800); await page.screenshot({ path: `${DOSSIER}/plus-1-echange-attente.png` });
+      await page.mouse.click(boite.x + deux[1].x, boite.y + deux[1].y); await page.waitForTimeout(12000);
+      await page.screenshot({ path: `${DOSSIER}/plus-2-echangees.png` });
+      f = await page_();
+      const apres = await f?.evaluate(([a, b]) => { const l = [...document.querySelectorAll("img")].map((x) => x.getAttribute("src")); return { a: l.indexOf(a), b: l.indexOf(b) }; }, [deux[0].src, deux[1].src]).catch(() => null);
+      const txt = (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, " ");
+      console.log(/images échangées/i.test(txt) ? "✓ images échangées" : "✗ pas de confirmation d'échange", JSON.stringify(apres));
+    }
+    // Cadrer une photo et descendre un élément avec l'outil Sélectionner
+    await page.getByRole("button", { name: /Sélectionner/ }).first().click().catch(() => null); await page.waitForTimeout(800);
+    f = await page_();
+    const une = await f?.evaluate(() => { const x = [...document.querySelectorAll("img")].find((i) => { const r = i.getBoundingClientRect(); return r.width > 100 && r.height > 70 && r.top > 10 && r.bottom < innerHeight - 10; }); if (!x) return null; const r = x.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }).catch(() => null);
+    if (une) {
+      await page.mouse.click(boite.x + une.x, boite.y + une.y); await page.waitForTimeout(1200);
+      const cadrer = page.getByRole("button", { name: /Cadrer/ });
+      if (await cadrer.count()) { await cadrer.first().click(); await page.locator('input[aria-label="Cadrage haut-bas"]').fill("10").catch(() => null); await page.waitForTimeout(1500); console.log("✓ cadrage proposé et réglé"); } else console.log("✗ pas de bouton Cadrer");
+      const desc = page.getByRole("button", { name: /Descendre/ });
+      if (await desc.count()) { await desc.first().click(); await page.waitForTimeout(1500); console.log("✓ descendre proposé et cliqué"); } else console.log("· pas de Descendre (élément seul dans son bloc)");
+      await page.screenshot({ path: `${DOSSIER}/plus-3-selection.png` });
+      await page.waitForTimeout(2000);
+    }
+    const t2 = (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, " ");
+    console.log("   ", (t2.match(/Retouches : \d+ sur \d+/) ?? ["compteur absent"])[0], "·", (t2.match(/Modifications : \d+ sur \d+/) ?? [""])[0]);
+  }
+  await ctx.close();
+}
 // CONSTRUIRE=rubans : la carte « Rubans » de la page Vidéo (IDEE = l'espace), la fenêtre ouverte et l'aperçu qui tourne
 if (CONSTRUIRE === "rubans") {
   const { ctx, page } = await ouvrir(String(process.env.IDEE || "").replace(/[^a-f0-9-]/g, ""));
@@ -2182,7 +2227,7 @@ if (CONSTRUIRE === "spec") {
     await page.screenshot({ path: `${DOSSIER}/atelier-${CAS}-fin.png`, fullPage: true }).catch(() => null);
   }
   await ctx.close();
-} else if (["images-app", "rubans", "parcours-site", "accueil-frappe", "accueil-idee", "accueil-section", "page-longue", "page-tel", "film-site", "page-membre", "retouche-image", "objets-3d", "vitrine3d", "video-accueil", "modeles-video"].includes(CONSTRUIRE) || CONSTRUIRE === "page-modeles" || CONSTRUIRE === "recap-mail" || CONSTRUIRE === "arret" || CONSTRUIRE === "mon-site" || CONSTRUIRE === "accueil-complet" || CONSTRUIRE === "realisations" || CONSTRUIRE === "audit-tour" || CONSTRUIRE === "accueil-visuels" || CONSTRUIRE === "film-cartes" || CONSTRUIRE === "film-presentation" || CONSTRUIRE === "modele-site" || CONSTRUIRE === "verif-offres" || CONSTRUIRE === "abonnement" || CONSTRUIRE === "gratuit" || CONSTRUIRE === "premier-client" || CONSTRUIRE === "audit" || CONSTRUIRE === "motion" || CONSTRUIRE === "video-produit" || CONSTRUIRE === "film" || CONSTRUIRE === "selection" || CONSTRUIRE === "plan" || CONSTRUIRE === "quatre" || CONSTRUIRE === "photos" || CONSTRUIRE === "diag-site" || CONSTRUIRE === "vitrine" || CONSTRUIRE === "connecteurs" || CONSTRUIRE === "pages" || CONSTRUIRE === "videos-varies" || CONSTRUIRE === "lien-public" || CONSTRUIRE === "stores" || CONSTRUIRE === "style-outil" || CONSTRUIRE === "brouillon" || CONSTRUIRE === "connexions" || CONSTRUIRE === "rdv-photos" || CONSTRUIRE === "acompte" || CONSTRUIRE === "marche" || CONSTRUIRE === "marche-paye" || CONSTRUIRE === "marche-locataire" || CONSTRUIRE === "flux" || CONSTRUIRE === "semis" || CONSTRUIRE === "plan-apercu" || CONSTRUIRE === "motion-style" || CONSTRUIRE === "modeles-video" || CONSTRUIRE === "video-images" || CONSTRUIRE === "video-clip" || CONSTRUIRE === "automatisations" || CONSTRUIRE === "gratuit-ia" || CONSTRUIRE === "visiteur-apercu" || CONSTRUIRE === "galerie" || CONSTRUIRE === "vitrine-accueil" || CONSTRUIRE === "edition-directe" || CONSTRUIRE === "modif-rendue" || CONSTRUIRE === "support" || CONSTRUIRE === "support-ecran" || CONSTRUIRE === "blog" || CONSTRUIRE === "pages") {
+} else if (["images-app", "rubans", "parcours-site", "accueil-frappe", "accueil-idee", "accueil-section", "page-longue", "page-tel", "film-site", "page-membre", "retouche-image", "retouche-plus", "objets-3d", "vitrine3d", "video-accueil", "modeles-video"].includes(CONSTRUIRE) || CONSTRUIRE === "page-modeles" || CONSTRUIRE === "recap-mail" || CONSTRUIRE === "arret" || CONSTRUIRE === "mon-site" || CONSTRUIRE === "accueil-complet" || CONSTRUIRE === "realisations" || CONSTRUIRE === "audit-tour" || CONSTRUIRE === "accueil-visuels" || CONSTRUIRE === "film-cartes" || CONSTRUIRE === "film-presentation" || CONSTRUIRE === "modele-site" || CONSTRUIRE === "verif-offres" || CONSTRUIRE === "abonnement" || CONSTRUIRE === "gratuit" || CONSTRUIRE === "premier-client" || CONSTRUIRE === "audit" || CONSTRUIRE === "motion" || CONSTRUIRE === "video-produit" || CONSTRUIRE === "film" || CONSTRUIRE === "selection" || CONSTRUIRE === "plan" || CONSTRUIRE === "quatre" || CONSTRUIRE === "photos" || CONSTRUIRE === "diag-site" || CONSTRUIRE === "vitrine" || CONSTRUIRE === "connecteurs" || CONSTRUIRE === "pages" || CONSTRUIRE === "videos-varies" || CONSTRUIRE === "lien-public" || CONSTRUIRE === "stores" || CONSTRUIRE === "style-outil" || CONSTRUIRE === "brouillon" || CONSTRUIRE === "connexions" || CONSTRUIRE === "rdv-photos" || CONSTRUIRE === "acompte" || CONSTRUIRE === "marche" || CONSTRUIRE === "marche-paye" || CONSTRUIRE === "marche-locataire" || CONSTRUIRE === "flux" || CONSTRUIRE === "semis" || CONSTRUIRE === "plan-apercu" || CONSTRUIRE === "motion-style" || CONSTRUIRE === "modeles-video" || CONSTRUIRE === "video-images" || CONSTRUIRE === "video-clip" || CONSTRUIRE === "automatisations" || CONSTRUIRE === "gratuit-ia" || CONSTRUIRE === "visiteur-apercu" || CONSTRUIRE === "galerie" || CONSTRUIRE === "vitrine-accueil" || CONSTRUIRE === "edition-directe" || CONSTRUIRE === "modif-rendue" || CONSTRUIRE === "support" || CONSTRUIRE === "support-ecran" || CONSTRUIRE === "blog" || CONSTRUIRE === "pages") {
   console.log("Compte gratuit photographié");
 } else if (!CONSTRUIRE) {
   const { ctx, page } = await ouvrir(ws);

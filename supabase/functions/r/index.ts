@@ -1031,7 +1031,7 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     const o = await import("../_shared/app-owner.ts");
     // Atelier : texte modifié en cliquant dessus dans l'aperçu (sans IA, gratuit ; limité par jour contre les abus)
     // Édition directe (sans IA, gratuite) : glisser les sections, remplacer une image, choisir les polices
-    if (["sections-ordre", "image-remplacer", "police", "couleur"].includes(b.quoi)) {
+    if (["sections-ordre", "image-remplacer", "image-echanger", "police", "couleur"].includes(b.quoi)) {
       await quota(ws.id, "edition_directe", 300);
       await retoucheDirecte(ws.id, ws.plan, b.quoi);
       const { saasEditionDirecte } = await import("../_shared/app-build.ts");

@@ -1996,6 +1996,19 @@ function Racine() {
       el.style.color = c.couleur || ""; el.style.backgroundColor = c.fond || "";
       el.style.fontSize = c.echelle && c.echelle !== 1 ? Number(el.dataset.bingooTaille) * c.echelle + "px" : "";
       el.style.fontWeight = c.gras ? "800" : ""; el.style.display = c.cache ? "none" : "";
+      // Cadrage d'une photo : la partie visible dans son cadre
+      if (el.tagName === "IMG") el.style.objectPosition = c.cadre || "";
+      // Déplacement parmi ses voisins : ordre visuel (le parent passe en colonne flexible s'il ne l'était pas), sans toucher au document
+      const p = el.parentElement;
+      if (p && (c.deplace || p.dataset.bingooOrdre)) {
+        const freres = [...p.children], ds = getComputedStyle(p).display;
+        if (c.deplace && !/flex|grid/.test(ds) && !p.dataset.bingooOrdre) { p.dataset.bingooOrdre = "colonne"; p.style.display = "flex"; p.style.flexDirection = "column"; }
+        else if (c.deplace && !p.dataset.bingooOrdre) p.dataset.bingooOrdre = "1";
+        freres.forEach((f, k) => { if (f !== el && !f.dataset.bingooDeplace) f.style.order = String(k * 2); });
+        const k0 = freres.indexOf(el), cible = Math.max(0, Math.min(freres.length - 1, k0 + (c.deplace || 0)));
+        el.style.order = c.deplace ? String(cible * 2 + (c.deplace > 0 ? 1 : -1)) : String(k0 * 2);
+        if (c.deplace) el.dataset.bingooDeplace = "1"; else delete el.dataset.bingooDeplace;
+      }
     }
   };
   // Remarques épinglées (atelier seulement) : une pastille numérotée sur chaque élément commenté
@@ -2017,7 +2030,7 @@ function Racine() {
   let attente = 0;
   new MutationObserver((ms) => { if (ms.every((m) => calque.contains(m.target) || m.target === calque)) return; clearTimeout(attente); attente = setTimeout(() => { appliquer(); dessinerEpingles(); }, 60); }).observe(document.body, { childList: true, subtree: true });
   setTimeout(appliquer, 300);
-  const decrireChoisi = (el) => { const cs = getComputedStyle(el); return { type: "bingoo-atelier-element", description: decrire(el), ecran: ecranCourant(), chemin: chemin(el), signe: signe(el), texte: !!cibleTexte(el), couleur: hex(cs.color) || "#111111", fond: hex(cs.backgroundColor) || "#ffffff", retouche: (retouches.find((r) => r.chemin === chemin(el) && (r.ecran || "_site") === ecranCourant()) || {}).css || {} }; };
+  const decrireChoisi = (el) => { const cs = getComputedStyle(el); return { type: "bingoo-atelier-element", description: decrire(el), ecran: ecranCourant(), chemin: chemin(el), signe: signe(el), texte: !!cibleTexte(el), image: el.tagName === "IMG", voisins: el.parentElement ? el.parentElement.children.length : 1, couleur: hex(cs.color) || "#111111", fond: hex(cs.backgroundColor) || "#ffffff", retouche: (retouches.find((r) => r.chemin === chemin(el) && (r.ecran || "_site") === ecranCourant()) || {}).css || {} }; };
   addEventListener("message", (e) => {
     if (e.source !== window.parent || !permis(e.origin)) return;
     const d = e.data || {};
@@ -2025,7 +2038,7 @@ function Racine() {
       // Aperçu immédiat d'une retouche (le parent l'enregistre de son côté)
       const i = retouches.findIndex((r) => r.chemin === d.chemin && (r.ecran || "_site") === (d.ecran || "_site"));
       if (d.css && Object.keys(d.css).length) { const r = { chemin: d.chemin, ecran: d.ecran || "_site", signe: d.signe, css: d.css }; if (i >= 0) retouches[i] = r; else retouches.push(r); }
-      else if (i >= 0) { let el = null; try { el = document.querySelector(d.chemin); } catch (x) {} if (el) { el.style.color = el.style.backgroundColor = el.style.fontSize = el.style.fontWeight = el.style.display = ""; } retouches.splice(i, 1); }
+      else if (i >= 0) { let el = null; try { el = document.querySelector(d.chemin); } catch (x) {} if (el) { el.style.color = el.style.backgroundColor = el.style.fontSize = el.style.fontWeight = el.style.display = el.style.objectPosition = el.style.order = ""; delete el.dataset.bingooDeplace; } retouches.splice(i, 1); }
       appliquer(); placer(cadreChoisi, choisi); return;
     }
     if (d.type === "bingoo-atelier-epingles") { epingles = Array.isArray(d.liste) ? d.liste : []; dessinerEpingles(); return; }
