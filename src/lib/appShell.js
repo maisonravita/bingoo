@@ -118,6 +118,15 @@ function cssTaste(spec) {
 }
 const policeUrl = (st) => "https://fonts.googleapis.com/css2?" + [...new Set([st.police, st.titres])].map((p) => "family=" + p.replace(/ /g, "+") + (p === "Fraunces" ? ":opsz,wght@9..144,500;9..144,700" : p === "Playfair Display" || p === "Bebas Neue" || p === "DM Serif Display" ? (p === "Playfair Display" ? ":wght@500;700;800" : "") : ":wght@400;500;600;700;800")).join("&") + "&display=swap";
 
+/** Couleur de marque lisible : texte blanc dessus (boutons) et texte dessus du blanc (liens) à 4,5:1 au moins. Une couleur trop
+ * claire est assombrie juste ce qu'il faut, en gardant sa teinte ; une couleur déjà lisible ne change pas. */
+export function surBlanc(hex) {
+  const lum = (r, g, b) => [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+  let [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  for (let k = 0; k < 40 && 1.05 / (lum(r, g, b) + 0.05) < 4.6; k++) [r, g, b] = [r, g, b].map((v) => Math.round(v * 0.94));
+  return "#" + [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("");
+}
+
 export function appHtml({ spec, slug, api, token = null, apercu = false, paiement = null, retour = null, retourPaiement = false, session = null, encaisse = false, ab = null, variante = "A", invite = null, tour = false, articles = [], blog = null, source = null, ecran = null, validation = null, precommande = null, verif = false, page = null, capture = null, essai = false, ancre = null, enLigne = false }) {
   // Capture (vidéo pub) : mêmes données d'exemple que la vérification, aucune requête au serveur
   if (capture) verif = true;
@@ -126,7 +135,7 @@ export function appHtml({ spec, slug, api, token = null, apercu = false, paiemen
 <title>${String(spec.nom ?? "Mon SaaS").replace(/[<&]/g, "")}</title>
 <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.13/dist/index.global.js"></script>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="${policeUrl(policesDe(spec))}">
-<style>:root{--c:${/^#[0-9a-f]{6}$/i.test(spec.design?.couleurs?.primary ?? "") ? spec.design.couleurs.primary : /^#[0-9a-f]{6}$/i.test(spec.couleur ?? "") ? spec.couleur : "#4F46E5"};--ch:var(--c);--fh:"${policesDe(spec).titres}",ui-sans-serif,system-ui,sans-serif}body{font-family:"${policesDe(spec).police}",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;background:#F8FAFC;color:#0F172A}h1,h2,h3,.fh{font-family:var(--fh)}.menu-fonce [class~="text-slate-600"],.menu-fonce [class~="text-slate-500"]{color:rgba(255,255,255,.72)}.menu-fonce [class~="text-slate-400"]{color:rgba(255,255,255,.55)}.menu-fonce [class~="bg-slate-50"]{background:rgba(255,255,255,.08)}.menu-fonce [class~="border-slate-100"]{border-color:rgba(255,255,255,.12)}.menu-fonce [class~="hover:bg-slate-50"]:hover,.menu-fonce [class~="hover:bg-slate-100"]:hover{background:rgba(255,255,255,.1)}.menu-fonce a{color:inherit}
+<style>:root{--c:${surBlanc(/^#[0-9a-f]{6}$/i.test(spec.design?.couleurs?.primary ?? "") ? spec.design.couleurs.primary : /^#[0-9a-f]{6}$/i.test(spec.couleur ?? "") ? spec.couleur : "#4F46E5")};--ch:var(--c);--fh:"${policesDe(spec).titres}",ui-sans-serif,system-ui,sans-serif}body{font-family:"${policesDe(spec).police}",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;background:#F8FAFC;color:#0F172A}h1,h2,h3,.fh{font-family:var(--fh)}.menu-fonce [class~="text-slate-600"],.menu-fonce [class~="text-slate-500"]{color:rgba(255,255,255,.72)}.menu-fonce [class~="text-slate-400"]{color:rgba(255,255,255,.55)}.menu-fonce [class~="bg-slate-50"]{background:rgba(255,255,255,.08)}.menu-fonce [class~="border-slate-100"]{border-color:rgba(255,255,255,.12)}.menu-fonce [class~="hover:bg-slate-50"]:hover,.menu-fonce [class~="hover:bg-slate-100"]:hover{background:rgba(255,255,255,.1)}.menu-fonce a{color:inherit}
 .forme-carre .rounded-2xl,.forme-carre .rounded-xl,.forme-carre .rounded-3xl{border-radius:.375rem}.forme-carre .rounded-lg{border-radius:.25rem}
 .forme-pilule .rounded-2xl{border-radius:1.5rem}.forme-pilule .rounded-xl{border-radius:1.1rem}.forme-pilule button.rounded-xl,.forme-pilule button.rounded-lg,.forme-pilule a.rounded-xl{border-radius:999px}
 .fond-creme{background:#FAF7F2}.fond-creme main [class~="bg-slate-50"]{background:#F3EEE6}
