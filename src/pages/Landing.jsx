@@ -511,54 +511,6 @@ function TarifsVerre({ versIdee }) {
   );
 }
 
-/** Intégrations : Bingoo! au centre, ses outils en deux couronnes reliées au centre, et ce qui reste au membre */
-const CATEGORIES_OUTILS = [["Paiements", ["Stripe"]], ["Mesure d'audience", ["Google Analytics", "Meta Pixel", "Google Tag Manager"]], ["Rendez-vous et e-mails", ["Calendly", "Mailchimp"]], ["Automatisations", ["Zapier", "Make", "n8n"]], ["Code et IA", ["GitHub", "Claude", "ChatGPT"]]];
-const COURONNES = [["Stripe", "Google Analytics", "Calendly", "Zapier", "GitHub", "Meta Pixel"], ["Mailchimp", "Make", "n8n", "Claude", "ChatGPT", "Google Tag Manager"]];
-function Branchements() {
-  const places = COURONNES.flatMap((noms, c) => noms.map((n, i) => { const a = ((i / noms.length) * 360 + (c ? 30 : 0) - 90) * Math.PI / 180, r = c ? 44 : 27; return { n, c, x: 50 + Math.cos(a) * r, y: 50 + Math.sin(a) * r, i }; }));
-  return (
-    <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
-      <style>{`@keyframes flotte{0%,100%{transform:translate(-50%,-50%) translateY(0)}50%{transform:translate(-50%,-50%) translateY(-6px)}}@keyframes fil{to{stroke-dashoffset:-12}}`}</style>
-      <div>
-        <p className="ciel-mono text-[11px] uppercase tracking-[.16em] text-ink">Intégrations</p>
-        <h2 className="mt-5 text-[34px] sm:text-[50px] font-medium leading-[1.04] tracking-[-.045em] text-ink">Ton projet se branche sur tes outils.</h2>
-        <p className="mt-5 max-w-[520px] text-[16.5px] leading-relaxed text-ink-soft">Tu colles un identifiant ou une adresse dans les réglages, Bingoo! fait le reste. Rien à coder.</p>
-        <ul className="mt-8 divide-y divide-ink/10 rounded-[20px] bg-white/75 px-5 backdrop-blur-sm">
-          {CATEGORIES_OUTILS.map(([t, l]) => (
-            <li key={t} className="flex items-center justify-between gap-4 py-3.5">
-              <span className="text-[14.5px] font-medium text-ink">{t}</span>
-              <span className="flex items-center gap-2.5">{l.filter((n) => INTEGRATION_LOGOS[n]).map((n) => <img key={n} src={INTEGRATION_LOGOS[n]} alt={n} title={n} className="h-5 w-auto max-w-[56px] object-contain" />)}</span>
-            </li>))}
-        </ul>
-        <div className="relative mt-4 overflow-hidden rounded-[20px] bg-[#0B1B33] p-6 text-white">
-          <span className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-[#1765E8]/35 blur-2xl" />
-          <p className="relative text-[20px] font-medium tracking-[-.02em]">Rien n'est enfermé.</p>
-          <div className="relative mt-4 grid gap-2.5 sm:grid-cols-3">
-            {[["Ton nom de domaine", "Ton projet vit à ton adresse."], ["Ton compte Stripe", "L'argent de tes clients arrive chez toi."], ["Ton code", "Téléchargeable, ou envoyé sur ton GitHub."]].map(([t, d]) => (
-              <div key={t} className="rounded-xl bg-white/[.07] p-3"><p className="flex items-center gap-2 text-[13.5px] font-semibold"><span className="grid h-4 w-4 place-items-center rounded-full border border-[#D9F96B] text-[9px] text-[#D9F96B]">✓</span>{t}</p><p className="mt-1 text-[12.5px] leading-snug text-white/65">{d}</p></div>))}
-          </div>
-        </div>
-      </div>
-      <div className="relative mx-auto aspect-square w-full max-w-[560px]">
-        <div className="absolute inset-[6%] rounded-full border border-white/70 bg-white/25 backdrop-blur-[2px]" />
-        <div className="absolute inset-[23%] rounded-full border border-white/70 bg-white/30" />
-        <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full" aria-hidden="true">
-          {places.map((p) => <line key={p.n} x1="50" y1="50" x2={p.x} y2={p.y} stroke="rgba(11,27,51,.22)" strokeWidth=".25" strokeDasharray="1.2 1.2" style={{ animation: `fil ${2 + p.i * 0.3}s linear infinite` }} />)}
-        </svg>
-        <div className="absolute left-1/2 top-1/2 grid h-[22%] w-[22%] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-[28%] bg-[#0B1B33] shadow-[0_30px_60px_-24px_rgba(11,27,51,.7)]">
-          <img src={mascotte} alt="Bingoo!" className="h-[52%] w-auto" draggable={false} />
-        </div>
-        {places.map((p) => (
-          <div key={p.n} className="absolute flex flex-col items-center" style={{ left: `${p.x}%`, top: `${p.y}%`, transform: "translate(-50%,-50%)", animation: `flotte ${4 + (p.i % 3)}s ease-in-out ${p.i * 0.4}s infinite` }}>
-            <span className={cx("grid place-items-center rounded-[22%] bg-white shadow-[0_14px_30px_-16px_rgba(11,27,51,.45)]", p.c ? "h-[52px] w-[52px] sm:h-[60px] sm:w-[60px]" : "h-[60px] w-[60px] sm:h-[70px] sm:w-[70px]")}>
-              <img src={INTEGRATION_LOGOS[p.n]} alt="" className="h-[46%] w-auto max-w-[70%] object-contain" />
-            </span>
-            <span className="mt-1.5 hidden whitespace-nowrap rounded-full bg-white/70 px-2 py-0.5 text-[11px] font-medium text-ink backdrop-blur-sm sm:block">{p.n}</span>
-          </div>))}
-      </div>
-    </div>
-  );
-}
 
 /** Le film « Lancement » fait par Bingoo! (une idée tapée qui devient un site en ligne), en lecture automatique et en grand */
 function VideoMotion({ versVideo }) {
@@ -791,10 +743,6 @@ export default function Landing() {
             </div>
           </section>
 
-          {/* 7. Intégrations : à gauche les catégories et ce qui reste à toi, à droite Bingoo! au centre de ses outils */}
-          <section id="branchements" className={SECTION}>
-            <Branchements />
-          </section>
         </div>
 
         <BingooIA go={go} />
