@@ -517,7 +517,7 @@ if (CONSTRUIRE === "retouche-image") {
   await page.goto(`${SITE}/?c=${Date.now()}#/explorer/atelier`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await page.waitForTimeout(9000);
   await page.screenshot({ path: `${DOSSIER}/ret-0-atelier.png` });
   const cadre = page.locator("iframe").first(), boite = await cadre.boundingBox().catch(() => null);
-  const f = page.frames().find((x) => x !== page.mainFrame());
+  const f = await cadre.elementHandle().then((h) => h?.contentFrame()).catch(() => null);
   const img = f ? await f.evaluate(() => { const i = [...document.querySelectorAll("img")].find((x) => { const r = x.getBoundingClientRect(); return r.width > 120 && r.height > 80 && r.top >= 0 && r.top < innerHeight - 60; }); if (!i) return null; const r = i.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, src: i.getAttribute("src")?.slice(-60) }; }).catch(() => null) : null;
   if (!boite || !img) console.log("✗ pas d'image visible dans l'aperçu");
   else {
@@ -532,7 +532,7 @@ if (CONSTRUIRE === "retouche-image") {
       await page.waitForTimeout(12000); await page.screenshot({ path: `${DOSSIER}/ret-2-remplacee.png` });
       const txt = (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, " ");
       console.log(/image remplacée/.test(txt) ? "✓ image remplacée" : "✗ pas de confirmation", "·", (txt.match(/Retouches : \d+ sur \d+/) ?? ["compteur absent"])[0]);
-      const nouv = await (page.frames().find((x) => x !== page.mainFrame()))?.evaluate(() => [...document.querySelectorAll("img")].map((i) => i.getAttribute("src") || "").filter((s) => s.includes("/apps/images/")).length).catch(() => 0);
+      const nouv = await (await page.locator("iframe").first().elementHandle().then((h) => h?.contentFrame()).catch(() => null))?.evaluate(() => [...document.querySelectorAll("img")].map((i) => i.getAttribute("src") || "").filter((s) => s.includes("/apps/images/")).length).catch(() => 0);
       console.log("   images du membre dans l'aperçu :", nouv);
     }
   }
