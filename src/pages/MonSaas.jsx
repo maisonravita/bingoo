@@ -46,6 +46,7 @@ export default function MonSaas({ page }) {
   if (m === undefined) return <div className="py-24 grid place-items-center"><Spinner /></div>;
   // Pas encore de projet : l'atelier (et les autres pages du projet) affichent d'abord « Qu'est-ce qu'on construit ? »
   if (!m) return page === "atelier" ? <Navigate to="/explorer/mon-saas?atelier=1" replace /> : <PasEncore />;
+  if (page === "nouveau") return <PasEncore />;
   if (page === "atelier") return <Chantier ws={ws} nav={nav} init={{ domaine: m.domaine, nom: m.projet?.inspire?.nom ?? m.domaine ?? m.nom, projet: m.projet ? { id: m.projet.id, nom: m.projet.nom, pitch: m.projet.pitch, cible: m.projet.cible } : null, app: m.app }} atelier />;
   if (page === "dossier") return m.domaine ? <Navigate to={`/explorer/lancer?d=${encodeURIComponent(m.domaine)}`} replace /> : <PasEncore />;
   return (
@@ -420,7 +421,7 @@ function Accueil({ m, charger }) {
       <Tete icone={<Tuile m={m} />} titre={m.nom}
         sous={<span className="inline-flex flex-wrap items-center gap-x-2"><span className="inline-flex items-center gap-1.5 rounded-full bg-[#CDFEE1] px-2 py-0.5 text-[12px] font-semibold text-[#0C5132]"><span className="h-1.5 w-1.5 rounded-full bg-[#29845A]" />En ligne</span>
           <button onClick={() => navigator.clipboard?.writeText(lien).then(() => { setCopie(true); setTimeout(() => setCopie(false), 1600); })} className="truncate hover:text-[#1A1A1A] hover:underline">{copie ? "Lien copié" : lien.replace(/^https?:\/\//, "")}</button></span>}
-        actions={<><Bouton onClick={() => window.open(lien, "_blank", "noopener")}>Voir mon projet</Bouton><Bouton onClick={() => nav("/explorer/connecteur")}>Faire évoluer avec mon IA</Bouton><Bouton principal onClick={() => nav("/explorer/atelier")}>Ouvrir l'atelier</Bouton></>} />
+        actions={<><Bouton onClick={() => window.open(lien, "_blank", "noopener")}>Voir en ligne</Bouton><Bouton principal onClick={() => nav("/explorer/atelier")}>Ouvrir l'atelier</Bouton></>} />
 
       <Carte pad={false}>
         <div className="grid grid-cols-2 divide-[#EBEBEB] lg:grid-cols-4 lg:divide-x">
@@ -434,6 +435,22 @@ function Accueil({ m, charger }) {
         </div>
       </Carte>
 
+      <div className="mt-4 grid gap-4 lg:grid-cols-[1.5fr_1fr]">
+        <Carte titre="Ton projet" sous="Ce que voient tes clients" actions={<Bouton onClick={() => window.open(lien, "_blank", "noopener")}>Ouvrir</Bouton>}>
+          <div className="relative aspect-[16/10] overflow-hidden rounded-lg ring-1 ring-[#EBEBEB]">
+            <iframe key={m.app.version} title={`Aperçu de ${m.nom}`} src={lien} tabIndex={-1} className="pointer-events-none absolute left-0 top-0 h-[300%] w-[300%] origin-top-left scale-[.3333] border-0" />
+          </div>
+        </Carte>
+        <div className="space-y-4">
+          <Carte titre="Atelier" sous="Demande un changement en une phrase et regarde-le arriver en direct.">
+            <Bouton principal className="w-full" onClick={() => nav("/explorer/atelier")}>Ouvrir l'atelier</Bouton>
+            {ch?.quota && <p className="mt-2 text-center text-[12px] text-[#8A8A8A] tnum">{ch.quota.modifications} sur {ch.quota.modifier} modifications utilisées ce mois-ci</p>}
+          </Carte>
+          <Carte titre="Mon dossier" sous="Le marché, ton plan chiffré sur 12 mois, tes concurrents et les risques à éviter.">
+            <Bouton className="w-full" onClick={() => nav("/explorer/dossier")}>Ouvrir mon dossier</Bouton>
+          </Carte>
+        </div>
+      </div>
       {ch?.jours && <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <Visites ch={ch} />
         <div className="space-y-4"><LogoEspace ws={ws} m={m} /><Securite s={ch.securite} nav={nav} /></div>
@@ -473,26 +490,12 @@ function Accueil({ m, charger }) {
         </ul>
       </Carte>
 
+      {/* Les réglages du projet, regroupés en bas : apparence, textes et prix, informations légales */}
+      <h2 className="mt-10 mb-1 text-[18px] font-semibold text-[#1A1A1A]">Réglages de {m.nom}</h2>
       <Identite m={m} charger={charger} />
       <Textes m={m} charger={charger} />
       <Legal m={m} charger={charger} />
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-[1.5fr_1fr]">
-        <Carte titre="Ton projet" sous="Ce que voient tes clients" actions={<Bouton onClick={() => window.open(lien, "_blank", "noopener")}>Ouvrir</Bouton>}>
-          <div className="relative aspect-[16/10] overflow-hidden rounded-lg ring-1 ring-[#EBEBEB]">
-            <iframe key={m.app.version} title={`Aperçu de ${m.nom}`} src={lien} tabIndex={-1} className="pointer-events-none absolute left-0 top-0 h-[300%] w-[300%] origin-top-left scale-[.3333] border-0" />
-          </div>
-        </Carte>
-        <div className="space-y-4">
-          <Carte titre="Atelier" sous="Demande un changement en une phrase et regarde-le arriver en direct.">
-            <Bouton principal className="w-full" onClick={() => nav("/explorer/atelier")}>Ouvrir l'atelier</Bouton>
-            {ch?.quota && <p className="mt-2 text-center text-[12px] text-[#8A8A8A] tnum">{ch.quota.modifications} sur {ch.quota.modifier} modifications utilisées ce mois-ci</p>}
-          </Carte>
-          <Carte titre="Mon dossier" sous="Le marché, ton plan chiffré sur 12 mois, tes concurrents et les risques à éviter.">
-            <Bouton className="w-full" onClick={() => nav("/explorer/dossier")}>Ouvrir mon dossier</Bouton>
-          </Carte>
-        </div>
-      </div>
     </>
   );
 }

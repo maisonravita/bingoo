@@ -17,6 +17,7 @@ const ICONS = {
   shield: <><path d="M12 3 5 6v5.5c0 4.2 2.9 7.6 7 9.5 4.1-1.9 7-5.3 7-9.5V6z" /><path d="m9 12 2 2 4-4" /></>,
   check: <><rect x="3.5" y="5" width="17" height="14" rx="2.5" /><path d="m4 7 8 6 8-6" /></>,
   inbox: <><path d="M3.5 13.5 6 5h12l2.5 8.5V19H3.5z" /><path d="M3.5 13.5H9l1 2h4l1-2h5.5" /></>,
+  plus: <path d="M12 5v14M5 12h14" />,
   list: <><path d="M8 6h12M8 12h12M8 18h12" /><circle cx="4" cy="6" r="1" /><circle cx="4" cy="12" r="1" /><circle cx="4" cy="18" r="1" /></>,
   phone: <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" />,
   li: <><rect x="3.5" y="3.5" width="17" height="17" rx="3" /><path d="M8 10.5V16M8 7.8v.01M11.5 16v-5.5M11.5 13c0-1.6 1-2.6 2.4-2.6s2.1 1 2.1 2.6V16" /></>,
@@ -65,7 +66,7 @@ function WsSwitch({ ws, list, select, className }) {
   );
 }
 
-// ---------------------------------------------------------------- Bingoo! : barre latérale fixe + barre du haut (recherche, compte et crédits)
+// ---------------------------------------------------------------- Bingoo! : barre latérale fixe + barre du haut (nouveau projet, compte et crédits)
 const FORMULE = { site: "Site", explorer_pro: "Essentiel", lancer_pro: "Pro", video: "Vidéo", business: "Business", fondateur: "Fondateur", explorer: "Trouver", essai: "Sans formule" };
 const DUREE_F = { mois: "1 mois", trimestre: "3 mois", an: "12 mois" };
 function useCredits(ws, invite) {
@@ -146,15 +147,9 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, men
   const credits = useCredits(ws, invite);
   const [replie, setReplie] = useState(() => { try { return localStorage.getItem("bingoo-menu") === "1"; } catch { return false; } });
   const [compte, setCompte] = useState(false);
-  const [q, setQ] = useState("");
   const [saas, setSaas] = useState(null);
-  const recherche = useRef(null);
   useEffect(() => { try { localStorage.setItem("bingoo-menu", replie ? "1" : "0"); } catch { /* sans effet */ } }, [replie]);
   useEffect(() => setCompte(false), [loc.pathname]);
-  useEffect(() => {
-    const k = (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); recherche.current?.focus(); } };
-    window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
-  }, []);
   // Le SaaS du créateur : son nom et sa couleur en haut à droite, comme la boutique sur Shopify
   useEffect(() => { if (!invite) supabase.from("saas_apps").select("spec->nom, spec->couleur").eq("workspace_id", ws.id).not("statut", "in", "(remplace,retire)").order("at", { ascending: false }).limit(1).then(({ data }) => setSaas(data?.[0] ?? null)); }, [ws.id, invite]);
   const actif = (n) => (n.to.includes("#") ? loc.pathname === n.to.split("#")[0] && loc.hash.includes(n.to.split("#")[1]) : loc.pathname === n.to && !(n.to === "/abonnement" && loc.hash.includes("credits"))) || (n.also ?? []).includes(loc.pathname);
@@ -176,14 +171,9 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, men
           <button onClick={() => setReplie(!replie)} aria-label={replie ? "Déplier le menu" : "Replier le menu"} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white"><Icon name="side" className="h-[18px] w-[18px]" /></button>
           {!replie && <NavLink to="/explorer/mon-saas" className="flex items-center"><Logo inverse height={24} /></NavLink>}
         </div>
-        <form onSubmit={(e) => { e.preventDefault(); if (q.trim()) { nav(`/explorer/demande?q=${encodeURIComponent(q.trim())}`); setQ(""); recherche.current?.blur(); } }}
-          className="mx-auto flex w-full max-w-[560px] items-center gap-2 rounded-full bg-white/10 px-4 py-1.5 ring-1 ring-white/10 focus-within:bg-white/15 focus-within:ring-white/30">
-          <Icon name="search" className="h-4 w-4 text-white/55" />
-          <input ref={recherche} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un logiciel, une idée, une question…" className="min-w-0 flex-1 bg-transparent text-[13.5px] text-white outline-none placeholder:text-white/45" />
-          <kbd className="rounded border border-white/15 px-1.5 text-[11px] text-white/50">⌘ K</kbd>
-        </form>
+        <div className="flex-1" />
         <div className="flex items-center gap-2">
-          <NavLink to="/explorer/demande" className="hidden lg:flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-semibold text-white/85 hover:bg-white/10"><Icon name="spark" className="h-4 w-4 text-[#D9F96B]" />Demander</NavLink>
+{!invite && <NavLink to="/explorer/nouveau" className="hidden sm:flex items-center gap-1.5 rounded-lg bg-[#D9F96B] px-3 py-1.5 text-[13px] font-semibold text-[#0B1B33] hover:bg-[#E6FB92]"><Icon name="plus" className="h-4 w-4" />Nouveau projet</NavLink>}
           {invite ? <>
             <button onClick={() => { try { localStorage.setItem("bingoo-connexion", "1"); } catch { /* stockage indisponible */ } supabase.auth.signOut().finally(() => { window.location.hash = "#/connexion?mode=login"; }); }} className="whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-semibold text-white/85 hover:bg-white/10">Se connecter</button>
             <button onClick={() => demanderCompte("Garde tes résultats et reviens quand tu veux.")} className="whitespace-nowrap rounded-lg bg-white px-3 py-1.5 text-[13px] font-semibold text-[#1A1A1A] hover:bg-white/90">Créer mon compte</button>
@@ -239,16 +229,21 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, men
 // n'ont rien à montrer sans projet ; un outil ou un jeu n'a pas de clients à démarcher.
 function rubriques(ws, invite, projet) {
   const trouver = [
+    // Créer : un nouveau projet (site, SaaS, app web, blog, vidéo), à partir d'une phrase ou d'un modèle
+    { to: "/explorer/nouveau", label: "Nouveau projet", icon: "plus" },
     { to: "/explorer/modeles", label: "Partir d'un modèle", icon: "spark" },
     { to: "/explorer/motion", label: "Créer une vidéo", icon: "video" },
-    { to: "/explorer", label: "Idées qui rapportent", icon: "list", also: ["/explorer/applis", "/explorer/trouver", "/explorer/copier", "/explorer/chiffres", "/explorer/niches", "/explorer/classement", "/explorer/marche", "/explorer/carte", "/explorer/idees", "/explorer/pubs", "/explorer/suivis", "/explorer/bouge", "/explorer/createurs", "/explorer/demande", "/explorer/connecteur"] },
+  ];
+  // Pour aller plus loin (en bas, à part) : les idées qui rapportent et la construction avec son propre Claude ou ChatGPT
+  const plusLoin = [
+    { to: "/explorer", label: "Trouver une idée", icon: "list", also: ["/explorer/applis", "/explorer/trouver", "/explorer/copier", "/explorer/chiffres", "/explorer/niches", "/explorer/classement", "/explorer/marche", "/explorer/carte", "/explorer/idees", "/explorer/pubs", "/explorer/suivis", "/explorer/bouge", "/explorer/createurs", "/explorer/demande"] },
+    { to: "/explorer/connecteur", label: "Avec Claude ou ChatGPT", icon: "plug" },
   ];
   if (invite) return { sections: [{ items: [{ to: "/explorer/trouver", label: "Trouver mon idée", icon: "target" }, { to: "/explorer/modeles", label: "Partir d'un modèle", icon: "spark" }] }], bas: [] };
   return {
     sections: [
       { titre: "Mon projet", items: [
         { to: "/explorer/mon-saas", label: "Accueil", icon: "today", also: ["/explorer/reglages-saas"] },
-        { to: "/explorer/connecteur", label: "Construire avec mon IA", icon: "spark" },
         // L'atelier est toujours dans le menu (sans projet, il invite à décrire son idée d'abord)
         { to: "/explorer/atelier", label: "Atelier", icon: "chat" },
         ...(projet && !["outil", "site"].includes(projet.type) ? [{ to: "/explorer/clients", label: "Premiers clients", icon: "users", also: ["/explorer/methodes"] }] : []),
@@ -256,6 +251,7 @@ function rubriques(ws, invite, projet) {
         ...(projet && projet.type !== "outil" ? [{ to: "/explorer/dossier", label: "Mon dossier", icon: "doc", also: ["/explorer/lancer"] }] : []),
       ] },
       { titre: "Créer", items: trouver },
+      { titre: "Aller plus loin", items: plusLoin },
     ],
     bas: [],
   };

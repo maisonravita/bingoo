@@ -84,7 +84,7 @@ export default function Explorer({ domaine: fixe }) {
   // Après le paiement : le flou disparaît, puis Bingoo! construit le SaaS choisi
   if (d === "revelation") return <Suspense fallback={null}><Revelation paramsDe={paramsDe} /></Suspense>;
   // L'espace de son SaaS : accueil, atelier (plein écran), premiers clients, vidéo pub, réglages, dossier
-  if (["mon-saas", "atelier", "clients", "methodes", "tiktok", "video", "reglages-saas", "dossier"].includes(d) && ws && (estPaye(ws) || (ws.plan === "site" && ["active", "trialing", "past_due"].includes(ws.plan_status)))) return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><MonSaas page={d} /></Suspense>;
+  if (["mon-saas", "nouveau", "atelier", "clients", "methodes", "tiktok", "video", "reglages-saas", "dossier"].includes(d) && ws && (estPaye(ws) || (ws.plan === "site" && ["active", "trialing", "past_due"].includes(ws.plan_status)))) return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><MonSaas page={d} /></Suspense>;
   // « Mon espace » d'un compte sans abonnement (un compte payé a son accueil de projet)
   if (d === "espace") return ws && (estPaye(ws) || (ws.plan === "site" && ["active", "trialing", "past_due"].includes(ws.plan_status))) ? <Navigate to="/explorer/mon-saas" replace /> : <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><MonEspace /></Suspense>;
   // Avant le paiement, avec un compte gratuit : explorer est ouvert (liste, niches, classement, ce qui monte, chiffres),
