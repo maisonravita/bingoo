@@ -520,7 +520,7 @@ if (CONSTRUIRE === "retouche-image") {
   const f = await cadre.elementHandle().then((h) => h?.contentFrame()).catch(() => null);
   // L'image visée : celle que l'atelier repère lui-même sous un point (balise img ou fond en image), au tiers haut de l'aperçu
   const img = f && boite ? await f.evaluate(([w, h]) => { for (const [px, py] of [[0.5, 0.4], [0.3, 0.5], [0.7, 0.3], [0.5, 0.7]]) { const el = window.__bingooImageSous?.(w * px, h * py); if (el) return { x: w * px, y: h * py, src: (el.getAttribute?.("src") || "fond").slice(-60) }; } return null; }, [boite.width, boite.height]).catch(() => null) : null;
-  if (!boite || !img) console.log("✗ pas d'image visible dans l'aperçu");
+  if (!boite || !img) console.log("✗ pas d'image visible dans l'aperçu", !!f, JSON.stringify(boite), f ? await f.evaluate(([w, h]) => ({ url: location.href.slice(0, 80), imgs: document.querySelectorAll("img").length, fn: typeof window.__bingooImageSous, sous: (document.elementsFromPoint(w / 2, h * 0.4) || []).slice(0, 5).map((e) => e.tagName + "." + String(e.className).slice(0, 20)) }), [boite?.width ?? 800, boite?.height ?? 600]).catch((e) => e.message) : null);
   else {
     await page.mouse.dblclick(boite.x + img.x, boite.y + img.y); await page.waitForTimeout(1500);
     await page.screenshot({ path: `${DOSSIER}/ret-1-double-clic.png` });
