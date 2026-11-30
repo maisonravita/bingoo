@@ -551,7 +551,7 @@ if (CONSTRUIRE === "retouche-plus") {
   const page_ = async () => { let f = await cadre.elementHandle().then((h) => h?.contentFrame()).catch(() => null); while (f && f.childFrames().length) f = f.childFrames()[0]; return f; };
   // Deux images de la page : chacune amenée au centre de l'aperçu au moment de cliquer dessus (comme en faisant défiler)
   let f = await page_();
-  const viser = async (i) => { f = await page_(); return f?.evaluate((n) => { const l = [...document.querySelectorAll("img")].filter((x) => x.getBoundingClientRect().width > 100 && x.getBoundingClientRect().height > 70); const x = l[n]; if (!x) return null; x.scrollIntoView({ block: "center" }); const r = x.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, src: x.getAttribute("src") }; }, i).catch(() => null); };
+  const viser = async (i) => { f = await page_(); return f?.evaluate((n) => { const l = [...document.querySelectorAll("img")].filter((x) => x.getBoundingClientRect().width > 100 && x.getBoundingClientRect().height > 70); const x = l[n]; if (!x) return null; x.scrollIntoView({ block: "center" }); const r = x.getBoundingClientRect(); let p = null; for (const fy of [0.85, 0.7, 0.15, 0.3, 0.5]) for (const fx of [0.85, 0.15, 0.7, 0.3, 0.5]) { if (p) break; const px = r.left + r.width * fx, py = r.top + r.height * fy, t = document.elementFromPoint(px, py); if (t && (t === x || !(t.innerText || "").trim())) p = { x: px, y: py }; } p = p ?? { x: r.left + r.width / 2, y: r.top + r.height / 2 }; return { ...p, src: x.getAttribute("src") }; }, i).catch(() => null); };
   const deux = [await viser(0)]; await page.waitForTimeout(600); deux[0] = await viser(0);
   if (!deux[0] || !boite) console.log("✗ pas d'image");
   else {

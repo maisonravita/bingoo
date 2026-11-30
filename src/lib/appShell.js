@@ -2060,7 +2060,11 @@ function Racine() {
     if (!bloquer(e)) return;
     if (mode === "sections") return;
     if (mode === "image") { const img = window.__bingooImageSous(e.clientX, e.clientY); if (!img) return; choisi = img; montrer(null); placer(cadreChoisi, img); envoyer({ type: "bingoo-atelier-image", src: img.getAttribute("src") || "", description: decrire(img), largeur: img.naturalWidth || 0, hauteur: img.naturalHeight || 0 }); return; }
-    if (mode === "pointer" || mode === "commenter") { choisi = e.target; montrer(null); placer(cadreChoisi, choisi); envoyer(decrireChoisi(choisi)); return; }
+    if (mode === "pointer" || mode === "commenter") {
+      // Un voile ou un cadre vide posé sur une photo : c'est la photo qu'on choisit (pour la cadrer, l'échanger…)
+      let el = e.target; if (el.tagName !== "IMG" && !(el.innerText || "").trim()) { const img = window.__bingooImageSous(e.clientX, e.clientY); if (img) el = img; }
+      choisi = el; montrer(null); placer(cadreChoisi, choisi); envoyer(decrireChoisi(choisi)); return;
+    }
     const el = cibleTexte(e.target); if (!el) return;
     const avant = texteDirect(el); const m0 = temporaire ? null : (apresEdition || mode); apresEdition = null; placer(cadreChoisi, null); temporaire = false; mode = null; montrer(null); document.body.style.cursor = "";
     const fin = (garder) => { el.contentEditable = "false"; el.removeEventListener("keydown", touche); el.removeEventListener("blur", sortie); mode = m0; const apres = texteDirect(el); if (garder && apres && apres !== avant) envoyer({ type: "bingoo-atelier-texte", avant, apres, ecran: window.__bingooEcran || "_site" }); else if (!garder) el.innerText = avant; };
