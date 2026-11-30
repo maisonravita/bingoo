@@ -8,6 +8,7 @@ import { cx } from "../lib/utils";
 import { envoyerLogo, lireLogoEspace, poserLogoEspace } from "../lib/logo";
 import { demanderCompte, estInvite } from "../lib/invite";
 import CompanyLogo from "../components/CompanyLogo";
+import { choisirProjet } from "../lib/projetChoisi";
 
 // Le nom donné à une idée est retenu (par texte d'idée) : refaire la même idée ne change pas le nom du projet
 const cleNom = (t) => "bingoo-nom:" + String(t ?? "").trim().toLowerCase().replace(/\s+/g, " ").slice(0, 200);
@@ -339,6 +340,10 @@ export default function Idee() {
   const ideeCourte = idee?.type === "site" && (String(idee?.texte ?? "") + (idee?.reponses ?? []).map((x) => x?.r ?? "").join(" ")).trim().length < 260;
   const reponsesPlus = () => [["Ce qui te rend différent", plus.diff], ["Comment ça se passe pour un client", plus.deroule], ["Adresse, horaires et prix à afficher", plus.infos]].filter(([, v]) => v.trim().length >= 3).map(([q, v]) => ({ q, r: v.trim().slice(0, 400) }));
   const offert = useOutilOffert(ws, idee?.type);
+  // 30 nov. 2026 (le parcours de Jean) : juste après le compte, on choisit son offre (Gratuit, Essentiel ou Pro), puis on revient ici
+  const cleOffre = `bingoo-offre-choisie-${ws?.id ?? ""}`;
+  const [offreChoisie, setOffreChoisie] = useState(() => { try { if (/paiement=ok/.test(window.location.hash)) { localStorage.setItem(`bingoo-offre-choisie-${ws?.id ?? ""}`, "payant"); return "payant"; } return localStorage.getItem(`bingoo-offre-choisie-${ws?.id ?? ""}`); } catch { return "gratuit"; } });
+  const choisirOffre = (o) => { try { localStorage.setItem(cleOffre, o); } catch { /* stockage indisponible */ } setOffreChoisie(o); };
   const charger = async (rep = []) => {
     setEtat("charge"); setErr(null);
     try {
@@ -416,19 +421,30 @@ export default function Idee() {
     // Un outil ou un jeu se construit avec la formule Site (la moins chère) comme avec Lancer
     const site = quoi === "idee" && (idee.type === "site" || idee.type === "outil"); // un site payé avec l'ancienne formule « Site » reste accepté
     if (paye(ws, site ? "site" : "saas") || (quoi === "idee" && offert)) { nav("/explorer/revelation"); return; }
+    // Offre gratuite : un site construit à partir du modèle choisi, avec ses textes, son nom et sa couleur (aucune IA en plus)
+    if (quoi === "idee" && idee.type === "site" && ap?.modeles_site?.length) {
+      const m = ap.modele_site ?? ap.modeles_site[0].id;
+      setBusy(true);
+      try {
+        const x = await fn("r/projet-gratuit", { workspace_id: ws.id, modele: m, nom: nom.trim() || ap.nom, couleur: marque.couleur ?? ap.design?.couleurs?.primary ?? null, textes: ap.textes_modeles?.[m] ?? [], texte: idee.texte });
+        choisirProjet(ws.id, x.app_id); ecrire("bingoo-idee", null); nav("/explorer/atelier"); return;
+      } catch (x) { if (!/402/.test(String(x?.status ?? "")) && !/offre gratuite/i.test(String(x?.message ?? ""))) { alert(String(x?.message ?? "Erreur, réessaie")); return; } }
+      finally { setBusy(false); }
+    }
     // 27 nov. 2026 : une seule formule d'entrée pour tout (site, SaaS, outil) : Essentiel. L'ancienne formule « Site » n'est plus vendue
     // (le paiement la refusait et le visiteur tombait sur la page Abonnement sans formule choisie).
     // 29 nov. 2026 : la fenêtre d'abonnement s'ouvre par-dessus l'aperçu, qui reste visible derrière
     setFenetre(true);
   };
   // Paiement depuis la fenêtre : Essentiel ou Pro, au mois ou à l'année
-  const payer = async (plan, periode) => {
+  const payer = async (plan, periode, retour = "revelation") => {
     setBusy(true);
-    try { const { url } = await fn("billing-checkout", { workspace_id: ws.id, plan, periode, retour: "revelation" }); if (url) { window.location.href = url; return; } nav("/explorer/revelation"); }
+    try { const { url } = await fn("billing-checkout", { workspace_id: ws.id, plan, periode, retour }); if (url) { window.location.href = url; return; } nav("/explorer/revelation"); }
     catch { nav(`/abonnement?formule=${plan}&periode=${periode}`); }
     finally { setBusy(false); }
   };
 
+  if (ws && !estInvite(session) && !paye(ws, "saas") && !offreChoisie) return <ChoixOffre busy={busy} gratuit={() => choisirOffre("gratuit")} payer={(p, per) => { choisirOffre("payant"); payer(p, per, "idee"); }} />;
   return (
     <div className="mx-auto max-w-5xl px-4 sm:px-6 py-8 sm:py-12">
       {fenetre && <FenetreAbonnement type={idee?.type} busy={busy} payer={payer} fermer={() => setFenetre(false)} />}
@@ -586,6 +602,37 @@ function IdeeVide() {
         </div>
       </div>
     </form>
+  );
+}
+
+/** Juste après la création du compte : le choix de l'offre (Gratuit, Essentiel ou Pro). On revient ensuite sur l'idée. */
+function ChoixOffre({ busy, gratuit, payer }) {
+  const [periode, setPeriode] = useState("mois");
+  const F = [
+    ["gratuit", "Gratuit", "0 €", "0 €", ["1 site à partir d'un modèle, à ton nom et à ta couleur", "Tu le modifies toi-même dans l'atelier (textes, images, couleurs)", "Avec le badge « Built by Bingoo! »"]],
+    ["explorer_pro", "Essentiel", "14,99 €", "149,90 €", ["1 site, SaaS, app web ou blog construit par l'IA", "30 modifications par l'IA et 5 vidéos motion design par mois", "Comptes clients et paiements sur ton Stripe"]],
+    ["lancer_pro", "Pro", "39,99 €", "399,90 €", ["Jusqu'à 3 sites, SaaS, apps web ou blogs", "100 modifications par l'IA et 20 vidéos par mois", "Ton nom de domaine, sans le badge Bingoo!"]],
+  ];
+  return (
+    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
+      <p className="text-center text-[13px] font-bold uppercase tracking-[.16em] text-[#1765E8]">Bienvenue sur Bingoo!</p>
+      <h1 className="mt-2 text-center text-[32px] sm:text-[42px] font-semibold leading-[1.08] tracking-[-.03em]">Choisis ton offre</h1>
+      <p className="mx-auto mt-2 max-w-xl text-center text-[15.5px] text-ink-soft">Ton idée est gardée : tu y reviens juste après. Sans engagement, tu changes d'offre quand tu veux.</p>
+      <div role="radiogroup" aria-label="Période" className="mx-auto mt-6 flex w-fit rounded-full bg-paper p-1 text-[13px] font-semibold">
+        {[["mois", "Au mois"], ["an", "À l'année · 2 mois offerts"]].map(([k, l]) => <button key={k} role="radio" aria-checked={periode === k} onClick={() => setPeriode(k)} className={cx("rounded-full px-4 py-1.5 transition", periode === k ? "bg-white shadow-sm" : "text-ink-soft")}>{l}</button>)}
+      </div>
+      <div className="mt-7 grid gap-4 md:grid-cols-3">
+        {F.map(([k, nom, m, an, l], i) => (
+          <div key={k} className={cx("flex flex-col rounded-[22px] p-6", i === 2 ? "bg-[#0B1B33] text-white" : i === 1 ? "border-2 border-[#1765E8] bg-white" : "border border-line bg-white")}>
+            <p className="text-[15px] font-semibold">{nom}{i === 1 && <span className="ml-2 rounded-full bg-[#1765E8] px-2 py-0.5 text-[11px] font-semibold text-white">Le plus choisi</span>}</p>
+            <p className="mt-3 text-[38px] font-semibold leading-none tracking-[-.04em]">{periode === "an" ? an : m}<span className={cx("ml-1 text-[14px] font-normal tracking-normal", i === 2 ? "text-white/60" : "text-ink-soft")}>{k === "gratuit" ? "" : periode === "an" ? "HT / an" : "HT / mois"}</span></p>
+            <ul className="mt-5 flex-1 space-y-2.5 text-[14px]">{l.map((x) => <li key={x} className="flex gap-2"><span className={i === 2 ? "text-[#D9F96B]" : "text-[#1765E8]"}>✓</span>{x}</li>)}</ul>
+            <button disabled={busy} onClick={() => (k === "gratuit" ? gratuit() : payer(k, periode))} className={cx("mt-6 rounded-full py-3 text-[15px] font-semibold transition disabled:opacity-60", i === 2 ? "bg-[#D9F96B] text-[#0B1B33] hover:bg-[#E6FB92]" : i === 1 ? "bg-[#1765E8] text-white hover:brightness-110" : "border border-line hover:bg-paper")}>{busy ? "…" : k === "gratuit" ? "Continuer gratuitement" : `Choisir ${nom}`}</button>
+          </div>
+        ))}
+      </div>
+      <p className="mt-5 text-center text-[12.5px] text-ink-faint">Paiement sécurisé par Stripe. Tu as un code promo ? Tu le mettras dans Abonnement.</p>
+    </div>
   );
 }
 

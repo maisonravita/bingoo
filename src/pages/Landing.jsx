@@ -58,7 +58,7 @@ const FAQ = [
   ["Je ne sais pas coder, ça marche quand même ?", "Oui. Tu décris ton idée en une phrase (ou tu colles l'adresse d'un site qui te plaît), et Bingoo! construit tout. Pour un logiciel : les écrans, les comptes de tes clients, les paiements avec ton Stripe, la page de présentation. Pour un site : tes textes, tes pages, tes photos, ton formulaire ou la prise de rendez-vous. Tu n'écris pas une ligne de code."],
   ["Qu'est-ce que Bingoo! peut construire ?", "Cinq choses. Un site web pour ton activité, avec ses pages et son formulaire. Une vidéo en motion design pour le présenter. Un logiciel en ligne (SaaS) avec ses comptes clients et ses abonnements. Une app web qu'on ouvre et qu'on utilise tout de suite, sans compte (simulateur, calculateur de devis, convertisseur). Un blog, avec ses articles. Tout marche aussi sur téléphone, dans le navigateur. Bingoo! ne crée pas de jeux ni d'applis à publier sur l'App Store ou Google Play. Si une partie de ton idée ne peut pas marcher telle quelle, Bingoo! te le dit avant de construire et propose une autre façon de faire."],
   ["Je vois quoi avant de payer ?", "Après ton inscription gratuite : l'aperçu de ton idée (son nom, ses écrans, un vrai rendu de l'écran principal) et ce qui sera fait autrement. Un aperçu gratuit par compte, sans carte bancaire. Tu paies seulement quand tu cliques sur « Construire »."],
-  ["Combien ça coûte ?", "L'aperçu de ton idée est gratuit (un par compte). Pour construire, deux formules sans engagement : Essentiel à 14,99 € par mois (1 site ou SaaS en ligne, 30 modifications et 5 vidéos par mois) et Pro à 39,99 € par mois (jusqu'à 3 sites ou SaaS, ton nom de domaine, sans badge Bingoo!, 100 modifications et 20 vidéos). Tes clients te paient directement sur ton Stripe : Bingoo! ne prend rien sur tes ventes."],
+  ["Combien ça coûte ?", "Gratuit : un site à partir d'un modèle, que tu modifies toi-même (avec le badge Bingoo!). Pour que l'IA construise et modifie pour toi, deux formules sans engagement : Essentiel à 14,99 € par mois (1 site ou SaaS en ligne, 30 modifications et 5 vidéos par mois) et Pro à 39,99 € par mois (jusqu'à 3 sites ou SaaS, ton nom de domaine, sans badge Bingoo!, 100 modifications et 20 vidéos). Tes clients te paient directement sur ton Stripe : Bingoo! ne prend rien sur tes ventes."],
   ["Ça prend combien de temps ?", "Une à deux minutes pour une app web, quelques minutes pour un site ou un SaaS simple, plus longtemps pour un SaaS de nombreux écrans : tu regardes Bingoo! écrire chaque écran, le tester comme un vrai client et corriger ce qui ne marche pas. Ensuite tu modifies ce que tu veux dans l'atelier, en une phrase ou d'un double-clic sur un texte."],
   ["« Un site qui te plaît » : c'est légal ?", "Bingoo! reprend l'ambiance d'un site (ses couleurs, ses polices, l'organisation de ses pages), qui ne se protègent pas. Il ne reprend jamais ses textes, ses images, son nom ni son logo : ta version porte ton nom, ton logo et tes propres textes."],
   ["Mon projet est à moi ?", "Oui. Il est à ton nom (et sur ton propre nom de domaine avec l'abonnement Pro), et l'argent de tes clients arrive sur ton compte Stripe. Tu peux télécharger son code à tout moment, ou l'envoyer sur ton dépôt GitHub."],
@@ -106,7 +106,7 @@ const estAdresse = (t) => /^(https?:\/\/)?(www\.)?[a-z0-9][a-z0-9-]*(\.[a-z0-9-]
 
 // Le compte, juste avant que Bingoo! commence : e-mail et mot de passe, ou connexion si on a déjà un compte
 export function CompteAvant({ quoi, onFini, onRetour, retourTexte = "← Modifier" }) {
-  const [mode, setMode] = useState("signup"), [email, setEmail] = useState(""), [mdp, setMdp] = useState(""), [busy, setBusy] = useState(false), [msg, setMsg] = useState(null);
+  const [mode, setMode] = useState("choix"), [email, setEmail] = useState(""), [mdp, setMdp] = useState(""), [busy, setBusy] = useState(false), [msg, setMsg] = useState(null);
   const envoyer = async (e) => {
     e.preventDefault(); setBusy(true); setMsg(null);
     try {
@@ -122,9 +122,20 @@ export function CompteAvant({ quoi, onFini, onRetour, retourTexte = "← Modifie
     } catch (x) { setMsg({ t: /already registered/i.test(x.message) ? "Un compte existe déjà avec cette adresse : connecte-toi." : x.message }); if (/already registered/i.test(x.message)) setMode("login"); }
     finally { setBusy(false); }
   };
+  if (mode === "choix") return (
+    <div className="hero-in mx-auto w-full max-w-[480px] rounded-[28px] border border-black/[.09] bg-white p-6 sm:p-8 text-center shadow-[0_30px_80px_-24px_rgba(20,20,40,.45)]" style={JK}>
+      <p className="text-[30px] font-bold leading-tight tracking-[-.02em] text-[#1E2030]">On se connaît ?</p>
+      <p className="mx-auto mt-2 max-w-[360px] text-[15px] text-[#5B6075]">{quoi}</p>
+      <div className="mt-6 grid gap-2.5">
+        <button type="button" autoFocus onClick={() => setMode("signup")} className="rounded-full bg-[#1765E8] px-5 py-3.5 text-[16px] font-bold text-white hover:brightness-110">Créer un compte</button>
+        <button type="button" onClick={() => setMode("login")} className="rounded-full border border-black/15 px-5 py-3.5 text-[16px] font-bold text-[#1E2030] hover:bg-black/[.03]">Se connecter</button>
+      </div>
+      <button type="button" onClick={onRetour} className="mt-4 text-[13.5px] font-semibold text-[#5B6075] hover:text-[#1E2030]">{retourTexte}</button>
+    </div>
+  );
   return (
     <form onSubmit={envoyer} className="hero-in mx-auto w-full max-w-[560px] rounded-[28px] border border-black/[.09] bg-white p-5 sm:p-7 text-left shadow-[0_30px_80px_-24px_rgba(20,20,40,.45)]" style={JK}>
-      <p className="text-[12px] font-bold uppercase tracking-[.14em] text-accent">Dernière étape avant de construire</p>
+      <p className="text-[12px] font-bold uppercase tracking-[.14em] text-accent">On se connaît ?</p>
       <p className="mt-1.5 text-[24px] font-bold leading-tight text-[#1E2030]">{mode === "signup" ? "Crée ton compte gratuit" : "Connecte-toi"}</p>
       <p className="mt-1 text-[14.5px] text-[#5B6075]">{quoi}</p>
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -429,7 +440,8 @@ export function IdeeHero({ nav, nb }) {
     const { data } = await supabase.auth.getSession();
     setBusy(false);
     if (data.session && !data.session.user?.is_anonymous) { nav(vers); return; }
-    nav(vers);
+    // 30 nov. 2026 (le parcours de Jean) : l'idée, puis « On se connaît ? » (créer un compte ou se connecter), puis l'offre
+    setCompte(vers);
   };
   if (compte) return <ChantierFlou texte={texte.trim()} genre={url ? "url" : type}><CompteAvant quoi={url ? `Bingoo! va lire ${texte.trim().replace(/^https?:\/\//, "").replace(/\/$/, "")} point par point et construire ta version, à ton nom et avec ton logo.` : `Bingoo! va construire « ${texte.trim().slice(0, 80)}${texte.trim().length > 80 ? "…" : ""} » écran par écran, sous tes yeux.`} onRetour={() => setCompte(null)} onFini={() => nav(compte)} /></ChantierFlou>;
   // Amorces de phrase (« Crée-moi un site pour… ») : le genre se déduit de la phrase, le curseur se place au bout
@@ -483,7 +495,7 @@ function TarifsVerre({ versIdee }) {
   const VERRE = "relative flex flex-col overflow-hidden rounded-[30px] border border-white/15 bg-[linear-gradient(160deg,rgba(255,255,255,.08),rgba(255,255,255,.015))] p-7 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,.12)] sm:p-8";
   const LUEUR = "border-[#BFE3FF]/60 shadow-[0_0_0_1px_rgba(160,210,255,.25),0_0_42px_rgba(90,170,255,.35),inset_0_0_36px_rgba(140,200,255,.18)]";
   const cartes = [
-    ["Aperçu", "0 €", "", "un par compte, sans carte bancaire", ["L'aperçu de ton idée : nom, écrans, rendu", "Sans carte bancaire", "Rien n'est mis en ligne avant l'abonnement"], "Essayer gratuitement"],
+    ["Gratuit", "0 €", "", "sans carte bancaire", ["1 site à partir d'un modèle, à ton nom et à ta couleur", "Tu le modifies toi-même dans l'atelier", "Avec le badge « Built by Bingoo! »"], "Commencer gratuitement"],
     ["Essentiel", annee ? "149,90 €" : "14,99 €", annee ? "/an" : "/mois", annee ? "HT, 2 mois offerts" : "HT, sans engagement · 2 mois offerts à l'année", ["1 site ou SaaS en ligne", "Comptes clients et paiements sur ton Stripe", "30 modifications et 5 vidéos par mois"], "Commencer"],
     ["Pro", annee ? "399,90 €" : "39,99 €", annee ? "/an" : "/mois", annee ? "HT, 2 mois offerts" : "HT, sans engagement · 2 mois offerts à l'année", ["Jusqu'à 3 sites ou SaaS en ligne", "Sur ton nom de domaine, sans le badge Bingoo!", "100 modifications et 20 vidéos par mois"], "Commencer"],
   ];

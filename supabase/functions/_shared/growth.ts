@@ -425,8 +425,9 @@ export async function checkout(ws: Workspace, userId: string, planKey: string, y
     allow_promotion_codes: "true", billing_address_collection: "required",
     "tax_id_collection[enabled]": "true", "customer_update[name]": "auto", "customer_update[address]": "auto",
     // Depuis « Trouver mon SaaS » : retour sur la révélation (le flou disparaît, la construction démarre)
-    success_url: retour === "revelation" ? `${APP(ws)}/#/explorer/revelation?paiement=ok` : `${APP(ws)}/#/abonnement?paiement=ok`,
-    cancel_url: retour === "revelation" ? `${APP(ws)}/#/explorer/trouver?paiement=annule` : `${APP(ws)}/#/abonnement?paiement=annule`,
+    // retour « idee » : l'offre choisie juste après le compte, on revient sur l'idée pour répondre aux questions puis construire
+    success_url: retour === "revelation" ? `${APP(ws)}/#/explorer/revelation?paiement=ok` : retour === "idee" ? `${APP(ws)}/#/explorer/idee?paiement=ok` : `${APP(ws)}/#/abonnement?paiement=ok`,
+    cancel_url: retour === "revelation" ? `${APP(ws)}/#/explorer/trouver?paiement=annule` : retour === "idee" ? `${APP(ws)}/#/explorer/idee?paiement=annule` : `${APP(ws)}/#/abonnement?paiement=annule`,
   });
   return { url: s.url };
 }

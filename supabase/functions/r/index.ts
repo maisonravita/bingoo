@@ -666,6 +666,52 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     if (rt?.waitUntil) rt.waitUntil(travail); else await travail;
     return { id: pj.id, statut: "en_cours" };
   },
+  // Offre gratuite (30 nov. 2026, Jean) : 1 projet qui ne coûte rien en IA. C'est le modèle choisi dans l'aperçu, avec les textes
+  // déjà écrits pour le client, son nom et sa couleur. Il le modifie ensuite à la main dans l'atelier (retouches directes, sans IA).
+  async "projet-gratuit"(req, b) {
+    const { ws } = await requireMember(req, b.workspace_id);
+    await quota(ws.id, "projet_gratuit", 3, 1, true);
+    const { count } = await admin.from("saas_apps").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).not("statut", "in", "(remplace,erreur,validation,retire)");
+    if ((count ?? 0) >= 1) throw new HttpError(402, "L'offre gratuite comprend 1 projet, et tu l'as déjà. Pour en créer d'autres : Essentiel ou Pro dans Abonnement.");
+    const { modeleSiteParId, MODELES_SITE } = await import("../_shared/site-modeles.ts");
+    const m = modeleSiteParId(String(b.modele ?? "")) ?? MODELES_SITE[0];
+    const { data: base } = await admin.from("saas_apps").select("spec").eq("slug", m.slug).maybeSingle();
+    const modele = (base as any)?.spec;
+    if (!modele?.site?.page?.sections?.length) throw new HttpError(404, "Modèle introuvable, choisis-en un autre.");
+    const nom = String(b.nom ?? "").replace(/[<>"\\]/g, "").replace(/\s+/g, " ").trim().slice(0, 40) || "Mon site";
+    const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const norm = (t: string) => t.replace(/\s+/g, " ").trim();
+    // Les textes du client (déjà écrits pendant l'aperçu) remplacent ceux du modèle : du texte seulement, jamais du code
+    const paires = new Map<string, string>((Array.isArray(b.textes) ? b.textes : []).slice(0, 200)
+      .filter((x: unknown) => Array.isArray(x) && typeof x[0] === "string" && typeof x[1] === "string")
+      .map((x: string[]) => [norm(x[0]).slice(0, 600), norm(x[1]).slice(0, 600)]));
+    let spec = JSON.parse(JSON.stringify(modele));
+    spec.site.page.sections = spec.site.page.sections.map((sec: any) => typeof sec?.html !== "string" ? sec : ({ ...sec, html: sec.html.replace(/>([^<]+)</g, (tout: string, txt: string) => {
+      const n = paires.get(norm(txt)); if (!n) return tout;
+      const [, avant, , apres] = txt.match(/^(\s*)([\s\S]*?)(\s*)$/) ?? [];
+      return `>${avant ?? ""}${esc(n)}${apres ?? ""}<`;
+    }) }));
+    spec.site.page.nav = (spec.site.page.nav ?? []).map((x: any) => (x?.mot && paires.get(norm(String(x.mot))) ? { ...x, mot: paires.get(norm(String(x.mot))) } : x));
+    // Le nom du modèle devient celui du client, partout
+    const ancien = String(spec.nom ?? "").trim();
+    if (ancien.length >= 3) spec = JSON.parse(JSON.stringify(spec).split(ancien).join(nom.replace(/["\\]/g, "")));
+    spec.nom = nom;
+    const c = String(b.couleur ?? "");
+    if (/^#[0-9a-f]{6}$/i.test(c)) { spec.couleur = c; if (spec.design?.couleurs) spec.design.couleurs.primary = c; }
+    spec.sans_badge = false; spec.offert = true; spec.site.modele_site = m.id;
+    delete spec.gen;
+    const { DOMAINE_IDEE } = await import("../_shared/idee.ts");
+    let { data: s } = await admin.from("saas").select("id").eq("domaine", DOMAINE_IDEE).maybeSingle();
+    if (!s) ({ data: s } = await admin.from("saas").insert({ domaine: DOMAINE_IDEE, nom: "Idée libre", statut: "retire" }).select("id").single());
+    const texte = String(b.texte ?? "").trim().slice(0, 400);
+    const { data: pj, error } = await admin.from("saas_projets").insert({ workspace_id: ws.id, saas_id: s!.id, statut: "pret", data: { entree: "site", nom_choisi: nom, nom, offert: true, idee: { texte, type: "site", apercu: { modele_site: m.id } } } }).select("id").single();
+    if (error || !pj) throw new HttpError(500, "Le projet n'a pas été enregistré, réessaie.");
+    const { nouveauSlug } = await import("../_shared/app-build.ts");
+    const { data: app, error: e2 } = await admin.from("saas_apps").insert({ projet_id: pj.id, workspace_id: ws.id, slug: nouveauSlug(nom), statut: "pret", spec, version: 1, etape: null }).select("id, slug").single();
+    if (e2 || !app) throw new HttpError(500, "Le projet n'a pas été enregistré, réessaie.");
+    await log(ws.id, "construire", `Projet gratuit à partir du modèle ${m.nom} : ${nom}`);
+    return { ok: true, app_id: app.id, slug: app.slug };
+  },
   async "saas-construire"(req, b) {
     const { ws } = await membreOuCron(req, b.workspace_id);
     if (ws.plan === "explorer") throw new HttpError(402, "« Construire mon SaaS » est dans les formules Essentiel et Pro.");
@@ -1619,7 +1665,7 @@ Clés JSON : resume (une phrase), etapes (2 à 6 étapes courtes et concrètes, 
     const { ask } = await import("../_shared/core.ts");
     const reponse = await ask(`Question du membre : « ${question} »\n\nSon compte : ${contexte}`, { fast: true, maxTokens: 500, cacheSystem: true, system: `Tu es l'assistance de Bingoo! (bingoo.fr), en français, en tutoyant, en 2 à 5 phrases simples, concrètes, sans jargon.
 Bingoo! crée pour des commerçants, artisans et indépendants : des sites, des SaaS et apps, des vidéos motion design, et aide à trouver les premiers clients.
-Offres : Gratuit (un seul aperçu de l'idée par compte : nom, écrans, rendu ; rien n'est mis en ligne ; pas de vidéo gratuite) ; Essentiel 14,99 € HT/mois (1 site ou SaaS en ligne, 30 modifications, 5 vidéos par mois) ; Pro 39,99 € HT/mois (jusqu'à 3 sites ou SaaS, nom de domaine, sans badge, 100 modifications, 20 vidéos par mois). Pack de démarrage 9,99 € une fois. Crédits : 1 par modification en plus, 2 par vidéo en plus, 30 un autre site, 60 un autre SaaS. Les anciennes formules (Site, Lancer, Lancer Pro, Vidéo) restent valables pour ceux qui les ont.
+Offres : Gratuit (1 site à partir d'un modèle, à son nom et sa couleur, modifié à la main dans l'atelier, avec le badge Bingoo! ; pas de vidéo gratuite) ; Essentiel 14,99 € HT/mois (1 site ou SaaS en ligne, 30 modifications, 5 vidéos par mois) ; Pro 39,99 € HT/mois (jusqu'à 3 sites ou SaaS, nom de domaine, sans badge, 100 modifications, 20 vidéos par mois). Pack de démarrage 9,99 € une fois. Crédits : 1 par modification en plus, 2 par vidéo en plus, 30 un autre site, 60 un autre SaaS. Les anciennes formules (Site, Lancer, Lancer Pro, Vidéo) restent valables pour ceux qui les ont.
 Ce qu'il faut savoir :
 - L'atelier (menu Mon SaaS ou Atelier) : on écrit ce qu'on veut changer, Bingoo! le fait. Gratuit et sans limite : modifier un texte (clic sur le texte), remplacer une image (outil Image), choisir les polices (outil Police), réordonner les sections (outil Sections). Les autres demandes comptent dans les modifications du mois (30 en Essentiel, 100 en Pro), puis 1 crédit chacune.
 - Tu ne paies jamais nos erreurs : un défaut trouvé par le test de Bingoo! est corrigé gratuitement, et une modification annulée dans les 48 h (« Pas ce que tu voulais ? Annule ») est rendue.
