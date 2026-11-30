@@ -654,8 +654,19 @@ export function repairJson(t: string): unknown {
   return null;
 }
 
+// Bingoo! doit toujours répondre à la demande d'un client : jamais de refus ni de demande de précisions à la place du JSON
+const TOUJOURS_JSON = "\n\nRéponds uniquement avec un objet JSON valide, sans texte autour. Si la demande est courte ou qu'une information manque, complète avec ce qui est habituel pour ce genre de projet, avec des textes prudents et généraux : ne refuse jamais et ne demande jamais de précisions.";
 export async function askJson<T>(prompt: string, opts: AskOpts = {}): Promise<T> {
-  const text = await ask(prompt + "\n\nRéponds uniquement avec un objet JSON valide, sans texte autour.", opts);
+  try { return await askJsonUneFois<T>(prompt, opts); }
+  catch (e) {
+    // Une seconde chance si l'IA a répondu par du texte (refus, question) au lieu du JSON
+    if (!(e instanceof HttpError) || e.status !== 502) throw e;
+    console.warn("askJson : seconde tentative");
+    return await askJsonUneFois<T>(prompt + "\n\nIMPORTANT : ta réponse précédente n'était pas du JSON. Rends maintenant le JSON complet demandé, rien d'autre.", opts);
+  }
+}
+async function askJsonUneFois<T>(prompt: string, opts: AskOpts = {}): Promise<T> {
+  const text = await ask(prompt + TOUJOURS_JSON, opts);
   const fenced = [...text.matchAll(/```(?:json)?\s*([\s\S]*?)```/g)].at(-1);
   if (fenced) { try { return JSON.parse(fenced[1]) as T; } catch { /* suite */ } }
   const first = text.indexOf("{"), end = text.lastIndexOf("}");

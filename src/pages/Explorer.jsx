@@ -54,7 +54,8 @@ const preuveFaible = (su) => (su?.type === "revenu_verifie" && Number(su.montant
 const TRIS = [["copiable", "Les plus faciles à lancer"], ["succes_montant", "Plus gros revenu prouvé"], ["score_croissance", "En croissance"], ["postes", "Qui recrutent le plus"], ["nouveaute", "Nouveautés récentes"], ["rang_web", "Les plus connus"], ["prix_entree_eur", "Prix d'entrée"], ["created_at", "Ajoutés récemment"]];
 const PAGE = 48;
 // Niveau de formule pour Explorer : 1 = Starter, 2 = Pro, 3 = Business (et anciennes formules, aperçu, fondateur)
-const niv = (ws) => (ws?.plan === "explorer" || ws?.plan === "site" ? 1 : ws?.plan === "explorer_pro" || ws?.plan === "lancer_pro" ? 2 : 3);
+// Pro (l'offre la plus haute en vente) a tout, export compris
+const niv = (ws) => (ws?.plan === "explorer" || ws?.plan === "site" ? 1 : ws?.plan === "explorer_pro" ? 2 : 3);
 function Verrou({ titre, texte, formule = "Pro", sombre = false }) {
   const nav = useNavigate();
   return (
@@ -208,7 +209,7 @@ function Liste({ copier: copierPage = false }) {
   const [ia, setIa] = useState(null); // recherche par le sens : { q, termes, resultats }
   // Export CSV de la liste affichée (formule Business)
   const exporter = (liste) => {
-    if (niv(ws) < 3) { toast("L'export est dans la formule Business", "bad"); nav("/abonnement"); return; }
+    if (niv(ws) < 3) { toast("L'export est dans la formule Pro", "bad"); nav("/abonnement"); return; }
     const col = ["nom", "domaine", "categorie", "pays", "prix_entree_eur", "gratuit", "recrute", "postes", "nouveaute", "rang_web", "tags", "description"];
     const cel = (v) => { const t = Array.isArray(v) ? v.join(" | ") : v == null ? "" : String(v); return /[;"\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
     const csv = "\ufeff" + [col.join(";"), ...liste.map((r) => col.map((c) => cel(r[c])).join(";"))].join("\n");
@@ -3833,7 +3834,8 @@ export function PremiersClients({ s, a, r, app }) {
   const contactes = (pros ?? []).filter((x) => x.etat && x.etat !== "").length;
   const cibleTxt = a.type === "metier" ? a.les : "tes clients";
   // Les prospects trouvés pour toi : formules 3 mois et 12 mois (les messages, les groupes et le plan restent ouverts à tous)
-  const verrou = ws?.plan === "explorer_pro" && (ws.periode ?? "mois") === "mois";
+  // 30 nov. 2026 : compris dans Essentiel et Pro, au mois comme à l'année (la durée « 3 mois » n'existe plus)
+  const verrou = false;
   return (
     <section className="mt-6 rounded-3xl border border-line bg-white overflow-hidden">
       <div className="px-5 sm:px-7 pt-6 pb-4 border-b border-line flex flex-wrap items-end gap-4">

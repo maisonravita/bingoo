@@ -579,7 +579,7 @@ export async function stripeWebhook(req: Request) {
   if (ev.type === "checkout.session.completed") {
     // Paiement différé (prélèvement SEPA…) : l'abonnement n'est activé qu'une fois réglé (invoice.paid ou async_payment_succeeded)
     const paid = o.payment_status === "paid" || o.payment_status === "no_payment_required";
-    const plan = PLANS[String(o.metadata?.plan ?? "")] && !["essai", "fondateur"].includes(String(o.metadata?.plan)) ? String(o.metadata.plan) : "solo";
+    const plan = PLANS[String(o.metadata?.plan ?? "")] && !["essai", "fondateur"].includes(String(o.metadata?.plan)) ? String(o.metadata.plan) : "explorer_pro";
     if (!paid) {
       await admin.from("workspaces").update({ plan, plan_status: "incomplete", stripe_subscription: String(o.subscription ?? ""), stripe_customer: String(o.customer ?? ""), ...(o.metadata?.fondateur === "1" ? { founder_price: true } : {}) }).eq("id", id).neq("plan", "fondateur");
       await log(id, "abonnement", "Paiement en cours de validation : l'abonnement démarre dès qu'il est confirmé");

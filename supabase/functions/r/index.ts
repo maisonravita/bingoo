@@ -216,7 +216,6 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     const { ws } = await requireMember(req, b.workspace_id);
     const { data: payant } = await admin.rpc("saas_paye_ws", { p_ws: ws.id });
     if (!payant) throw new HttpError(402, "Les prospects trouvés par Bingoo! font partie de la formule payante.");
-    if (ws.plan === "explorer_pro" && ((ws as { periode?: string }).periode ?? "mois") === "mois") throw new HttpError(402, "Tes 10 premiers clients en 7 jours font partie des formules 3 mois et 12 mois.");
     await quota(ws.id, "saas_prospects", 15);
     const domaine = String(b.domaine ?? "").toLowerCase().slice(0, 120);
     if (!domaine) throw new HttpError(400, "SaaS manquant");
@@ -1273,7 +1272,7 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     if (b.quoi === "stripe-connect") return await o.stripeConnectLien(app.id, ws.id);
     // Marque blanche : le nom de domaine et le retrait du badge « Built by Bingoo! » sont dans l'offre Lancer Pro
     if ((b.quoi === "domaine" && String(b.domaine ?? "").trim()) || b.quoi === "badge") {
-      if (!marqueBlanche(ws as any)) throw new HttpError(402, "Ton nom de domaine et le retrait du badge « Built by Bingoo! » font partie de la formule Pro : passe à Lancer Pro dans Abonnement.");
+      if (!marqueBlanche(ws as any)) throw new HttpError(402, "Ton nom de domaine et le retrait du badge « Built by Bingoo! » font partie de la formule Pro : passe à Pro dans Abonnement.");
     }
     if (b.quoi === "badge") {
       const { data: a } = await admin.from("saas_apps").select("spec, version").eq("id", app.id).single();
