@@ -2117,7 +2117,10 @@ function Racine() {
   addEventListener("resize", () => { if (mode === "sections") dessinerPoignees(); });
   window.__bingooPoignees = { dessiner: dessinerPoignees, contient: (x) => poignees.contains(x) };
   // Image sous le curseur, même recouverte d'un voile (premier écran plein cadre)
-  window.__bingooImageSous = (x, y) => (document.elementsFromPoint(x, y) || []).find((el) => el.tagName === "IMG" && !cadre.contains(el)) || null;
+  // Photo sous le curseur, même posée sous un calque animé ou rendue insensible au pointeur (pointer-events: none)
+  window.__bingooImageSous = (x, y) => (document.elementsFromPoint(x, y) || []).find((el) => el.tagName === "IMG" && !cadre.contains(el))
+    || [...document.images].reverse().find((el) => { if (cadre.contains(el)) return false; const r = el.getBoundingClientRect(); if (r.width < 40 || r.height < 40 || x < r.left || x > r.right || y < r.top || y > r.bottom) return false; const cs = getComputedStyle(el); return cs.visibility !== "hidden" && cs.display !== "none" && Number(cs.opacity) > 0.05; })
+    || null;
   // Essai d'une police : appliquée tout de suite dans l'aperçu (l'enregistrement se fait côté Bingoo!)
   addEventListener("message", (e) => {
     if (e.source !== window.parent || !permis(e.origin)) return;
