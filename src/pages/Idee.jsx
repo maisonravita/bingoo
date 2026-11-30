@@ -8,6 +8,7 @@ import { cx } from "../lib/utils";
 import { envoyerLogo, lireLogoEspace, poserLogoEspace } from "../lib/logo";
 import { demanderCompte, estInvite } from "../lib/invite";
 import CompanyLogo from "../components/CompanyLogo";
+import { typeVoulu } from "./Landing";
 import { choisirProjet } from "../lib/projetChoisi";
 
 // Le nom donné à une idée est retenu (par texte d'idée) : refaire la même idée ne change pas le nom du projet
@@ -323,7 +324,8 @@ function Prix({ ws, type }) {
 export default function Idee() {
   const { ws, session } = useWs();
   const nav = useNavigate();
-  const [idee] = useState(() => lire("bingoo-idee"));
+  // La phrase décide du genre quand elle dit clairement « site » (voir typeVoulu)
+  const [idee] = useState(() => { const x = lire("bingoo-idee"); if (!x?.texte) return x; const t = typeVoulu(x.texte, x.type); if (t === x.type) return x; const y = { ...x, type: t, apercu: undefined, proches: undefined }; ecrire("bingoo-idee", y); return y; });
   useEffect(() => { if (idee?.type === "video") nav("/explorer/motion", { replace: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [etat, setEtat] = useState("charge"), [r, setR] = useState(null), [err, setErr] = useState(null);
   const [reponses, setReponses] = useState([]), [choix, setChoix] = useState({}), [nom, setNom] = useState(""), [busy, setBusy] = useState(false);

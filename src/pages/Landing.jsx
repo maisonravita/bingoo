@@ -99,7 +99,11 @@ export const typeDe = (t) => {
   return "saas";
 };
 /** Ce qui est gardé pour l'aperçu : un blog se construit comme un site web, avec son blog demandé dans la consigne. */
-export const ideeAGarder = (texte, type, plus = {}) => type === "blog"
+// 30 nov. 2026 : « un site pour mon salon de coiffure » avec « App web » ou « SaaS » resté sélectionné devenait un outil de prix.
+// Quand la phrase dit clairement « site » (ou « blog »), c'est la phrase qui décide.
+export const typeVoulu = (texte, type) => { const d = typeDe(texte); return (d === "site" || d === "blog") && ["outil", "saas", "app"].includes(type) ? d : type; };
+export const ideeAGarder = (texte, type0, plus = {}) => { const type = typeVoulu(texte, type0); return ideeAGarder0(texte, type, plus); };
+const ideeAGarder0 = (texte, type, plus = {}) => type === "blog"
   ? { texte, type: "site", blog: true, reponses: [{ q: "Format du site", r: "Un blog : la page d'accueil présente l'auteur et ses sujets, met en avant les derniers articles et invite à s'abonner ; les articles s'écrivent ensuite dans l'onglet Blog" }], ...plus, at: Date.now() }
   : { texte, type, ...plus, at: Date.now() };
 const estAdresse = (t) => /^(https?:\/\/)?(www\.)?[a-z0-9][a-z0-9-]*(\.[a-z0-9-]+)*\.[a-z]{2,}(\/\S*)?$/i.test(String(t ?? "").trim());

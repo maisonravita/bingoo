@@ -634,6 +634,7 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     // L'aperçu est l'offre gratuite (un par compte) : jamais bloqué par la fin de l'essai, même pour un visiteur
     await quota(ws.id, "idee_apercu", 12, 1, true);
     // Offre gratuite : un seul aperçu par compte, sans images IA (le reste de Bingoo! sans IA reste ouvert)
+    if (["outil", "saas", "app"].includes(String(b.type ?? "")) && /\b(site|sites|vitrine|landing|portfolio)\b/i.test(String(b.texte ?? "")) && !/\b(logiciel|saas|plateforme|outil|crm|tableau de bord|app(li|lication)?s? web)\b/i.test(String(b.texte ?? ""))) b.type = "site";
     const gratuit = ws.plan === "essai";
     if (gratuit) {
       const { count } = await admin.from("activity").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).in("kind", ["idee_apercu", "site_apercu", "outil_apercu"]);
@@ -671,6 +672,8 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     if (au.deja && !au.changement) { const solde = await creditsSolde(ws.id); if (solde < coutAutre(b.type)) throw new HttpError(402, MSG_AUTRE(solde, b.type, ws.plan)); }
     await quota(ws.id, "lancer", 10);
     const texte = String(b.texte ?? "").trim().slice(0, 400), apercu = b.apercu && typeof b.apercu === "object" ? b.apercu : null;
+    // La phrase dit « site » (sans logiciel, outil ni tableau de bord) : on construit un site, même si « App web » ou « SaaS » était resté choisi
+    if (["outil", "saas", "app"].includes(String(b.type ?? "")) && /\b(site|sites|vitrine|landing|portfolio)\b/i.test(texte) && !/\b(logiciel|saas|plateforme|outil|crm|tableau de bord|app(li|lication)?s? web)\b/i.test(texte)) b.type = "site";
     if (texte.length < 6 || !apercu?.nom || !Array.isArray(apercu.ecrans)) throw new HttpError(400, "Idée ou aperçu manquant : refais l'aperçu de ton idée");
     const { DOMAINE_IDEE, saasLancerIdee } = await import("../_shared/idee.ts");
     // Le SaaS « support » (invisible) des projets nés d'une idée
