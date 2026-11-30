@@ -75,9 +75,11 @@ export async function pageSurMesure(appId: string, demarrerVerification: (id: st
   try {
     const { genererPage } = await import("./site-gen.ts");
     // Modèle de la bibliothèque : celui choisi dans l'aperçu, sinon le plus proche de la demande (28 nov. 2026)
-    const { refModele, modelesSitePour, modeleSiteParId } = await import("./site-modeles.ts");
+    const { refModele, modelesSitePour, modeleSiteParId, modeleConvient } = await import("./site-modeles.ts");
     const texteDemande = [idee.texte, spec.site?.metier, spec.pitch].filter(Boolean).join(" ");
-    const idModele = [idee.apercu?.modele_site, idee.apercu?.modeles_site?.[0]?.id].find((x) => modeleSiteParId(x)) ?? modelesSitePour(texteDemande, spec.site?.modele ?? "vitrine", 1)[0]?.id;
+    // L'aperçu sans modèle (aucun ne montre ce métier) reste sans modèle : jamais les photos d'un autre métier
+    const sansModele = Array.isArray(idee.apercu?.modeles_site) && !idee.apercu.modeles_site.length;
+    const idModele = [idee.apercu?.modele_site, idee.apercu?.modeles_site?.[0]?.id].find((x) => modeleSiteParId(x)) ?? (sansModele ? undefined : modelesSitePour(texteDemande, spec.site?.modele ?? "vitrine", 6).find((m) => modeleConvient(m, texteDemande))?.id);
     const ref = idModele ? await refModele(idModele).catch(() => null) : null;
     // Le site prend l'allure du modèle : ses polices, ses couleurs et son style (la page de référence les utilise)
     if (ref?.design) { spec.design = { ...ref.design }; spec.site = { ...spec.site, modele_site: ref.id }; }

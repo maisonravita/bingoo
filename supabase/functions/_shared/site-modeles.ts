@@ -138,6 +138,14 @@ MODELES_SITE.splice(MODELES_SITE.findIndex((m) => m.id === "rituel") + 1, 0,
     mots: /psycholog|psychoth[ée]rap|psychiatr|th[ée]rapeut|th[ée]rapie|hypno|coach de vie|sophrolog|[ée]coute|accompagnement [ée]motionnel|couple en th[ée]rapie/ },
 );
 
+// Activités qu'aucun modèle ne montre en photo (un club de foot n'est pas un studio de pilates) : site sans les photos d'un modèle
+const HORS_MODELES = /\bfoot|soccer|rugby|basket|hand ?ball|volley|hockey|tennis|padel|badminton|golf|club (sportif|de sport)|association sportive|[ée]quipe (de|du|des)|cyclis|[ée]quitation|centre [ée]questre|karting|tir à l'arc|p[ée]tanque|athl[ée]tisme|escalade|ski\b|surf\b/;
+/** Le modèle montre vraiment ce métier : ses mots sont dans la demande (en français), et la demande n'est pas une activité qu'aucun modèle ne montre. */
+export function modeleConvient(m: ModeleSite | null | undefined, texte: string) {
+  const t = String(texte ?? "").toLowerCase();
+  return !!m && !HORS_MODELES.test(t) && m.mots.test(t);
+}
+
 /** Les modèles les plus proches de la demande, du plus proche au moins proche (3 par défaut, jamais deux fois le même). */
 export function modelesSitePour(texte: string, genre = "vitrine", n = 3): ModeleSite[] {
   const t = String(texte ?? "").toLowerCase();
@@ -181,11 +189,16 @@ export async function refModele(id: string): Promise<RefModele | null> {
 }
 
 /** Les modèles proposés dans l'aperçu, avec la photo d'en-tête de chacun (aucune IA : ce sont de vrais sites déjà construits). */
-export async function modelesApercu(texte: string, genre = "vitrine", prefere: string | null = null, choixIA: string[] = []) {
+export async function modelesApercu(texte: string, genre = "vitrine", prefere: string | null = null, choixIA: string[] = [], texteFr = "") {
   // Ordre : le modèle choisi dans la galerie (« Partir de celui-ci »), puis le choix de l'IA (qui comprend le métier :
   // « boulangerie artisanale » va au restaurant, pas à l'artisan du bâtiment), puis la recherche par mots
   const ms: ModeleSite[] = [];
-  for (const m of [modeleSiteParId(prefere), ...choixIA.map((id) => modeleSiteParId(id)), ...modelesSitePour(texte, genre, 6)]) if (m && !ms.some((x) => x.id === m.id) && ms.length < 3) ms.push(m);
+  // Seuls les modèles qui montrent vraiment ce métier (sinon leurs photos trompent : un club de foot montré avec un studio de pilates, 30 nov. 2026) ;
+  // aucun ne convient : l'aperçu est un beau site sans photo
+  const fr = texteFr || texte;
+  const ok = (m: ModeleSite | null) => modeleConvient(m, fr);
+  const prefereM = modeleSiteParId(prefere);
+  for (const m of [prefereM, ...[...choixIA.map((id) => modeleSiteParId(id)), ...modelesSitePour(texte, genre, 6)].filter(ok)]) if (m && !ms.some((x) => x.id === m.id) && ms.length < 3) ms.push(m);
   const { data } = await admin.from("saas_apps").select("slug, spec->site->page->images->IMG_1->>url").in("slug", ms.map((m) => m.slug));
   const photo = new Map((data ?? []).map((x: any) => [x.slug, x.url ?? null]));
   return ms.map((m) => ({ id: m.id, nom: m.nom, pour: m.pour, slug: m.slug, photo: photo.get(m.slug) ?? null }));

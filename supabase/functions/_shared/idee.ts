@@ -245,9 +245,9 @@ Règles : aucun avis client, aucun chiffre ni année d'expérience inventés. To
     const mots = new Set(MODELES_SITE.flatMap((m) => [sans(m.nom), sans(m.id)]).filter((x) => x.length > 2));
     const fautif = String(apercu.nom ?? "").split(/\s+/).find((w) => mots.has(sans(w).replace(/[^a-z-]/g, "")) && !sans(idee).includes(sans(w)));
     if (fautif) { const reste = String(apercu.nom).split(/\s+/).filter((w) => w !== fautif).join(" ").trim(); apercu.nom = reste.length >= 3 ? reste : `Maison ${String(apercu.metier ?? "").split(/\s+/)[0] || "Atelier"}`.trim(); } }
-  const modelesSite = await modelesApercu(`${texte} ${apercu.metier} ${apercu.metier} ${String(r?.secteur_en ?? "")}`, apercu.modele, modeleSite, choixIA).catch(() => []);
-  // Avec des modèles à montrer, plus besoin de photo d'aperçu générée
-  const images = !modelesSite.length && !estAlimentaire(texte) && !!Deno.env.get("FAL_KEY");
+  const modelesSite = await modelesApercu(`${texte} ${apercu.metier} ${apercu.metier} ${String(r?.secteur_en ?? "")}`, apercu.modele, modeleSite, choixIA, texte).catch(() => []);
+  // Aucun modèle ne montre ce métier : un beau site sans photo (pas de photo inventée pour l'aperçu)
+  const images = false && !estAlimentaire(texte) && !!Deno.env.get("FAL_KEY");
   const compositions = compositionsPour({ type: typeDeProjet({ site: true, modele: apercu.modele, metier: apercu.metier, idee }), texte, images });
   let photo: string | null = null;
   const avecPhoto = compositions.find((c) => COMPOSITIONS[c].photo);
