@@ -564,7 +564,7 @@ if (CONSTRUIRE === "retouche-plus") {
       await page.screenshot({ path: `${DOSSIER}/plus-1-echange-attente.png` });
       if (!deux[1]) console.log("✗ pas de seconde image"); else {
         // Diagnostic : ce que l'aperçu reçoit au clic (compteurs et noms de balises seulement)
-        f = await page_(); await f?.evaluate(() => { window.__diag = []; addEventListener("click", (e) => window.__diag.push(["clic", e.target.tagName, Math.round(e.clientX), Math.round(e.clientY), !!window.__bingooImageSous?.(e.clientX, e.clientY)]), true); const pm = window.parent.postMessage.bind(window.parent); window.parent.postMessage = (m, o) => { window.__diag.push(["msg", m?.type]); return pm(m, o); }; }).catch(() => null);
+        f = await page_(); await f?.evaluate(() => { window.__diag = []; addEventListener("click", (e) => window.__diag.push(["clic", e.target.tagName, Math.round(e.clientX), Math.round(e.clientY), !!window.__bingooImageSous?.(e.clientX, e.clientY), [...document.images].map((i) => { const r = i.getBoundingClientRect(), c = getComputedStyle(i); return [Math.round(r.top), Math.round(r.bottom), c.opacity, c.visibility, c.display]; })]), true); const pm = window.parent.postMessage.bind(window.parent); window.parent.postMessage = (m, o) => { window.__diag.push(["msg", m?.type]); return pm(m, o); }; }).catch(() => null);
         const ifr = await f?.frameElement?.().then((h) => h.boundingBox()).catch(() => null);
         console.log("   · cadre extérieur", JSON.stringify(boite), "intérieur", JSON.stringify(ifr), "visé", JSON.stringify([deux[1].x, deux[1].y]));
         await page.mouse.click(deux[1].x, deux[1].y); await page.waitForTimeout(12000);
