@@ -328,7 +328,7 @@ export default function Abonnement() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-[13px] text-white/50">Abonnement</p>
-            <h1 className="mt-1 text-[40px] font-medium leading-none tracking-[-.04em] text-[#A9D6FF] sm:text-[56px]">Bingoo!</h1>
+            <p role="heading" aria-level="1" className="mt-1 text-[40px] font-medium leading-none tracking-[-.04em] sm:text-[56px]" style={{ color: "#A9D6FF" }}>Bingoo!</p>
             <p className="mt-3 max-w-[420px] text-[14.5px] text-white/60">Sans engagement : tu changes de formule ou tu arrêtes quand tu veux.</p>
           </div>
           {/* Ta formule, en une pilule */}
@@ -354,7 +354,7 @@ export default function Abonnement() {
             return (
               <div key={p.key} id={pro ? "lancer-pro" : undefined} className={cx(VERRE, "flex flex-col p-7 sm:p-8", pro && LUEUR)}>
                 <div className="flex items-start justify-between gap-2"><p className="text-[26px] font-normal leading-none tracking-[-.02em]">{p.label}</p>{pro && <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11.5px] font-semibold text-[#9FD3FF]">3 projets : 8,33 € chacun</span>}</div>
-                <p className="mt-3 flex flex-wrap items-baseline gap-x-1.5 whitespace-nowrap"><span className="text-[46px] font-medium leading-none tracking-[-.05em] tnum xl:text-[54px]">{eur(annuel ? an.total : per?.parMois ?? p.price)} €</span><span className="text-[20px] text-white/55">{annuel ? "/an" : "/mois"}</span></p>
+                <p className="mt-3 flex flex-wrap items-baseline gap-x-1.5 whitespace-nowrap"><span className="text-[42px] font-medium leading-none tracking-[-.05em] tnum 2xl:text-[54px]">{eur(annuel ? an.total : per?.parMois ?? p.price)} €</span><span className="text-[20px] text-white/55">{annuel ? "/an" : "/mois"}</span></p>
                 <p className="mt-2 text-[13px] text-white/50">{annuel ? <>HT, soit <b className="text-white/80">2 mois offerts</b></> : an ? <>HT · ou {eur(an.total)} € par an, 2 mois offerts</> : "HT"}</p>
                 <p className="mt-4 text-[13.5px] leading-snug text-white/70">{sous[p.key]}.</p>
                 <ul className="mt-6 flex-1 space-y-3.5">{(per?.inclus ?? []).map((x) => <li key={x} className="flex items-center gap-3 text-[13.5px] text-white/85"><Coche />{x}</li>)}</ul>
@@ -396,7 +396,7 @@ function PackCarte({ demarrage, finPack, busy, payments, onGo }) {
   return (
     <div className={cx(VERRE, "flex flex-col p-7 sm:p-8")}>
       <p className="text-[26px] font-normal leading-none tracking-[-.02em]">Démarrage</p>
-      <p className="mt-3 flex flex-wrap items-baseline gap-x-1.5 whitespace-nowrap"><span className="text-[46px] font-medium leading-none tracking-[-.05em] tnum xl:text-[54px]">{eur(demarrage.price)} €</span><span className="text-[20px] text-white/55">une fois</span></p>
+      <p className="mt-3 flex flex-wrap items-baseline gap-x-1.5 whitespace-nowrap"><span className="text-[42px] font-medium leading-none tracking-[-.05em] tnum 2xl:text-[54px]">{eur(demarrage.price)} €</span><span className="text-[20px] text-white/55">une fois</span></p>
       <p className="mt-2 text-[13px] text-white/50">HT, sans engagement</p>
       <p className="mt-4 text-[13.5px] leading-snug text-white/70">Tu essaies un mois, puis tu choisis ton abonnement pour garder ton projet en ligne.</p>
       <div className="mt-5 flex rounded-full border border-white/15 bg-white/[.04] p-1">{OPTIONS.map(([k, t]) => <button key={k} onClick={() => setChoix(k)} className={cx("flex-1 rounded-full px-2 py-1.5 text-[12.5px] font-medium transition", choix === k ? "bg-white text-black" : "text-white/60 hover:text-white")}>{t}</button>)}</div>
