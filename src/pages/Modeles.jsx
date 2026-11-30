@@ -103,6 +103,13 @@ export const MODELES = [
     couleur: "#111827", exemple: "Formo, pour recueillir des avis",
   },
   {
+    id: "estimation", titre: "Estimateur de prix", ref: { domaine: "convertcalculator.com", nom: "ConvertCalculator", categorie: "Autre" },
+    accroche: "Le client choisit, voit son prix tout de suite et vous l'envoie : vous n'avez plus qu'à rappeler.",
+    metiers: ["Coiffure et beauté", "Artisans du bâtiment", "Ménage et entretien", "Déménagement", "Traiteur", "Photographe"],
+    fonctions: ["Grille de tarifs (forfait, m², heure, personne…)", "Options et remises qui changent le prix", "Simulateur public avec le prix en direct", "Demandes reçues avec le prix calculé, à suivre", "Estimation envoyée par e-mail au client"],
+    couleur: "#C2410C", exemple: "Coupe & Co, le prix d'une coupe en trois clics",
+  },
+  {
     id: "notes", titre: "Notes et wiki", ref: { domaine: "notion.so", nom: "Notion", categorie: "Collaboration et documents" },
     accroche: "Des pages qu'on écrit en blocs et qu'on range en arborescence : les notes et procédures de toute l'équipe.",
     metiers: ["Équipe", "Agence", "Indépendant", "Association", "Étudiant", "Cabinet"],

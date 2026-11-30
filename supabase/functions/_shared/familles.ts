@@ -134,7 +134,7 @@ export function familleParDefaut(t: string): string {
 /** Modèles faits main compatibles avec chaque famille : un modèle ne s'impose plus à un produit d'une autre famille. */
 export const MODELES_DE_FAMILLE: Record<string, string[]> = {
   // L'écriture par IA n'est PAS un modèle pour un éditeur de documents ou de formulaires (Tally devenait un outil de rédaction)
-  reservation: ["reservation"], gestion: ["devis", "reservation", "support", "boutique", "recrutement", "formation", "reseaux"], crm: ["crm", "support"], ia: ["ecriture"], projets: ["projets"],
+  reservation: ["reservation"], gestion: ["estimation", "devis", "reservation", "support", "boutique", "recrutement", "formation", "reseaux"], crm: ["crm", "support", "estimation"], ia: ["ecriture"], projets: ["projets"],
   edition: ["notes", "formulaires"], contenu: ["boutique", "reseaux"], apprentissage: ["formation"], analyse: ["formulaires"], automatisation: ["reseaux"],
 };
 
