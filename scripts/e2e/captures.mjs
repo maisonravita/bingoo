@@ -517,7 +517,9 @@ if (CONSTRUIRE === "retouche-image") {
   await page.goto(`${SITE}/?c=${Date.now()}#/explorer/atelier`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await page.waitForTimeout(9000);
   await page.screenshot({ path: `${DOSSIER}/ret-0-atelier.png` });
   const cadre = page.locator("iframe").first(), boite = await cadre.boundingBox().catch(() => null);
-  const f = await cadre.elementHandle().then((h) => h?.contentFrame()).catch(() => null);
+  let f = await cadre.elementHandle().then((h) => h?.contentFrame()).catch(() => null);
+  // L'aperçu contient lui-même le cadre de l'app (plein écran) : on descend jusqu'à la page
+  while (f && f.childFrames().length) f = f.childFrames()[0];
   // L'image visée : celle que l'atelier repère lui-même sous un point (balise img ou fond en image), au tiers haut de l'aperçu
   const img = f && boite ? await f.evaluate(([w, h]) => { for (const [px, py] of [[0.5, 0.4], [0.3, 0.5], [0.7, 0.3], [0.5, 0.7]]) { const el = window.__bingooImageSous?.(w * px, h * py); if (el) return { x: w * px, y: h * py, src: (el.getAttribute?.("src") || "fond").slice(-60) }; } return null; }, [boite.width, boite.height]).catch(() => null) : null;
   if (!boite || !img) console.log("✗ pas d'image visible dans l'aperçu", !!f, JSON.stringify(boite), f ? await f.evaluate(([w, h]) => ({ url: location.href.slice(0, 80), imgs: document.querySelectorAll("img").length, fn: typeof window.__bingooImageSous, sous: (document.elementsFromPoint(w / 2, h * 0.4) || []).slice(0, 5).map((e) => e.tagName + "." + String(e.className).slice(0, 20)) }), [boite?.width ?? 800, boite?.height ?? 600]).catch((e) => e.message) : null);
@@ -533,7 +535,8 @@ if (CONSTRUIRE === "retouche-image") {
       await page.waitForTimeout(12000); await page.screenshot({ path: `${DOSSIER}/ret-2-remplacee.png` });
       const txt = (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, " ");
       console.log(/image remplacée/.test(txt) ? "✓ image remplacée" : "✗ pas de confirmation", "·", (txt.match(/Retouches : \d+ sur \d+/) ?? ["compteur absent"])[0]);
-      const nouv = await (await page.locator("iframe").first().elementHandle().then((h) => h?.contentFrame()).catch(() => null))?.evaluate(() => [...document.querySelectorAll("img")].map((i) => i.getAttribute("src") || "").filter((s) => s.includes("/apps/images/")).length).catch(() => 0);
+      let g = await page.locator("iframe").first().elementHandle().then((h) => h?.contentFrame()).catch(() => null); while (g && g.childFrames().length) g = g.childFrames()[0];
+      const nouv = await g?.evaluate(() => [...document.querySelectorAll("img")].map((i) => i.getAttribute("src") || "").filter((s) => s.includes("/apps/images/")).length).catch(() => 0);
       console.log("   images du membre dans l'aperçu :", nouv);
     }
   }
