@@ -565,7 +565,7 @@ export default function Landing() {
   // Un titre de section : numéro, rubrique, grand titre, chapeau. Toujours aligné à gauche, même rythme partout.
   const Tete = ({ n, rub, titre, children }) => (
     <header className="max-w-[860px]">
-      <p className="ciel-mono inline-flex items-center gap-2 text-[11px] uppercase tracking-[.16em] text-ink"><span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#D9F96B] px-1.5 text-[10px] text-[#0B1B33] tnum">{n}</span>{rub}</p>
+      <p className="ciel-mono inline-flex items-center gap-2 text-[11px] uppercase tracking-[.16em] text-ink">{rub}</p>
       <h2 className="mt-5 text-[34px] sm:text-[50px] font-medium leading-[1.04] tracking-[-.045em] text-ink">{titre}</h2>
       {children && <p className="mt-5 max-w-[620px] text-[16.5px] leading-relaxed text-ink-soft">{children}</p>}
     </header>
