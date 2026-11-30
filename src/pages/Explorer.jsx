@@ -20,6 +20,7 @@ import AppCadre, { API, blogApp, lienApp } from "../components/AppCadre";
 const VideoPub = lazy(() => charger(() => import("../components/VideoPub")));
 const Revelation = lazy(() => charger(() => import("./Revelation")));
 const Modeles = lazy(() => charger(() => import("./Modeles")));
+const MonEspace = lazy(() => charger(() => import("./MonEspace")));
 const MonSaas = lazy(() => charger(() => import("./MonSaas")));
 const ApplisMobiles = lazy(() => charger(() => import("../components/ApplisMobiles")));
 const IdeePage = lazy(() => charger(() => import("./Idee")));
@@ -83,6 +84,8 @@ export default function Explorer({ domaine: fixe }) {
   if (d === "revelation") return <Suspense fallback={null}><Revelation paramsDe={paramsDe} /></Suspense>;
   // L'espace de son SaaS : accueil, atelier (plein écran), premiers clients, vidéo pub, réglages, dossier
   if (["mon-saas", "atelier", "clients", "methodes", "tiktok", "video", "reglages-saas", "dossier"].includes(d) && ws && (estPaye(ws) || (ws.plan === "site" && ["active", "trialing", "past_due"].includes(ws.plan_status)))) return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><MonSaas page={d} /></Suspense>;
+  // « Mon espace » d'un compte sans abonnement (un compte payé a son accueil de projet)
+  if (d === "espace") return ws && (estPaye(ws) || (ws.plan === "site" && ["active", "trialing", "past_due"].includes(ws.plan_status))) ? <Navigate to="/explorer/mon-saas" replace /> : <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><MonEspace /></Suspense>;
   // Avant le paiement, avec un compte gratuit : explorer est ouvert (liste, niches, classement, ce qui monte, chiffres),
   // la fiche complète, les pubs, la veille et la construction sont réservées à l'abonnement
   if (ws && !estPaye(ws)) {
@@ -93,8 +96,8 @@ export default function Explorer({ domaine: fixe }) {
     if (["niches", "classement", "marche", "chiffres"].includes(d)) return <><Onglets actif={d} />{d === "niches" ? <Niches /> : d === "classement" ? <Classement /> : d === "marche" ? <Marche /> : <ChiffresSaas />}</>;
     if (d === "lancer") return <Navigate to="/abonnement" replace />;
     if (d.includes(".")) return <FicheApercu domaine={d} />;
-    // Compte sans abonnement : son espace, c'est « Nouvelle idée » (plus l'ancien questionnaire « Tu viens sur Bingoo! pour quoi ? »)
-    if (d !== "trouver") return <Navigate to="/accueil" replace />;
+    // Compte sans abonnement : son espace (« Mon espace ») (plus l'ancien questionnaire « Tu viens sur Bingoo! pour quoi ? »)
+    if (d !== "trouver") return <Navigate to="/explorer/espace" replace />;
   }
   if (d === "favoris") return <><Onglets actif="favoris" /><Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><MesFavoris /></Suspense></>;
   if (d === "valider") return <><Onglets actif="valider" /><Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><ValiderIdee /></Suspense></>;

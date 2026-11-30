@@ -396,7 +396,7 @@ function usePhraseTapee(actif) {
   return txt;
 }
 
-function IdeeHero({ nav, nb }) {
+export function IdeeHero({ nav, nb }) {
   const [texte, setTexte] = useState(""), [choix, setChoix] = useState(null), [busy, setBusy] = useState(false), [compte, setCompte] = useState(null);
   // Le genre se lit dans la phrase (« un site… », « une app mobile… ») tant que le membre n'a pas choisi lui-même
   // Apps mobiles en V2 : une idée d'« app » est construite comme un logiciel en ligne, qui marche aussi sur téléphone

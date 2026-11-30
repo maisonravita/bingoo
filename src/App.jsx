@@ -65,8 +65,8 @@ function Gate() {
   if (estInvite(session) && (!ws || !ws.onboarded)) return <EspaceInvite />;
   // Compte créé juste après avoir écrit une idée ou une adresse sur l'accueil : on file droit à la construction
   if ((!ws || !ws.onboarded) && departEnAttente()) return <EspaceDepart vers={departEnAttente()} />;
-  // Compte tout neuf sans idée en attente : son espace est préparé et il arrive sur « Nouvelle idée » (plus l'ancien « Quel est ton SaaS ? »)
-  if (!ws || !ws.onboarded) return <EspaceDepart vers="/accueil" />;
+  // Compte tout neuf sans idée en attente : son espace est préparé et il arrive sur « Mon espace » (plus l'ancien « Quel est ton SaaS ? »)
+  if (!ws || !ws.onboarded) return <EspaceDepart vers="/explorer/espace" />;
   return (
     <Layout>
       <ErrorBoundary resetKey={loc.pathname}>

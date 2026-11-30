@@ -388,10 +388,10 @@ export default function Layout({ children }) {
       {bandeauPaiement}
       <header className="sticky top-0 z-40 border-b border-line/70 bg-white/80 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
-          <NavLink to="/accueil"><Logo /></NavLink>
+          <NavLink to={invite ? "/accueil" : "/explorer/espace"}><Logo /></NavLink>
           {/* Même parcours que l'accueil : une idée (ou une adresse), les SaaS qui marchent, les modèles */}
           <nav className="ml-4 hidden md:flex items-center gap-1 whitespace-nowrap text-[14px] font-medium">
-            {[["/accueil", "Nouvelle idée"], ["/explorer", "Explorer les SaaS"], ["/explorer/modeles", "Modèles"]].map(([to, l]) => invite && to === "/explorer"
+            {[...(invite ? [["/accueil", "Nouvelle idée"]] : [["/explorer/espace", "Mon espace"]]), ["/explorer", "Explorer les SaaS"], ["/explorer/modeles", "Modèles"]].map(([to, l]) => invite && to === "/explorer"
               ? <button key={to} onClick={() => demanderCompte("Crée ton compte gratuit pour explorer les SaaS qui marchent.")} className="rounded-xl px-3 py-2 text-ink-soft hover:text-ink">{l}</button>
               : <NavLink key={to} to={to} end className={({ isActive }) => cx("rounded-xl px-3 py-2", isActive ? "text-ink" : "text-ink-soft hover:text-ink")}>{l}</NavLink>)}
           </nav>
