@@ -57,27 +57,31 @@ async function parcoursClient(a) {
     try {
       await p.goto(`https://www.bingoo.fr/#/app/${a.slug}`, { waitUntil: "domcontentloaded", timeout: 45000 });
       await p.waitForTimeout(3500);
+      // L'app publique vit dans un cadre (AppCadre) : on cherche les boutons et le formulaire à l'intérieur
+      await p.locator("iframe").first().waitFor({ timeout: 15000 }).catch(() => {});
+      const r = (await p.locator("iframe").count()) ? p.frameLocator("iframe").first() : p;
+      await r.locator("a, button").first().waitFor({ timeout: 15000 }).catch(() => {});
       // Le bouton d'inscription de la page de vente, ou le lien « Pas encore de compte ? » de la connexion
-      const inscription = p.getByRole("button", { name: /cr[ée]er (un|mon|votre) compte|commencer|essayer|s'inscrire|d[ée]marrer|je m'inscris/i }).or(p.getByRole("link", { name: /cr[ée]er (un|mon|votre) compte|commencer|essayer|s'inscrire|d[ée]marrer/i }));
+      const inscription = r.getByRole("button", { name: /cr[ée]er (un|mon|votre) compte|commencer|essayer|s'inscrire|d[ée]marrer|je m'inscris/i }).or(r.getByRole("link", { name: /cr[ée]er (un|mon|votre) compte|commencer|essayer|s'inscrire|d[ée]marrer/i }));
       let clique = "";
-      if (!(await p.getByLabel(/^E-mail$/i).count())) {
+      if (!(await r.getByLabel(/^E-mail$/i).count())) {
         if (await inscription.count()) { const b0 = inscription.first(); clique = `${(await b0.textContent().catch(() => "")).trim().slice(0, 40)} → ${await b0.getAttribute("href").catch(() => null) ?? "bouton"}`; await b0.click({ timeout: 8000 }); }
-        else { const conn = p.getByRole("button", { name: /se connecter|connexion/i }); if (await conn.count()) await conn.first().click({ timeout: 8000 }); }
+        else { const conn = r.getByRole("button", { name: /se connecter|connexion/i }); if (await conn.count()) await conn.first().click({ timeout: 8000 }); }
         await p.waitForTimeout(1200);
       }
-      const basculer = p.getByRole("button", { name: /^cr[ée]er (un|mon) compte$|^s'inscrire$|^inscription$/i });
-      if (!(await p.getByLabel(/votre nom/i).count()) && await basculer.count()) { await basculer.first().click(); await p.waitForTimeout(500); }
-      if (!(await p.getByLabel(/^E-mail$/i).count())) { out.compte ??= `${tel ? "Au téléphone, l" : "L"}e formulaire de création de compte est introuvable depuis la page d'accueil${clique ? ` (clic sur « ${clique} », adresse ensuite ${p.url().replace(/^https:\/\/[^/]+/, "")}, ${await p.locator("input").count()} champ(s) visibles)` : ` (aucun bouton d'inscription trouvé ; ${JSON.stringify(await p.evaluate(() => { const a = [...document.querySelectorAll('a[href="#essai"]')]; return { cadres: document.querySelectorAll("iframe").length, texte: document.body.innerText.length, essai: a.length, visibles: a.filter((x) => x.getClientRects().length).length, noms: a.slice(0, 3).map((x) => [x.innerText.slice(0, 30), x.closest("[aria-hidden],[inert]")?.tagName ?? null]) }; }).catch((e) => String(e).slice(0, 80)))})`}.`; await ctx.close(); continue; }
-      if (await p.getByLabel(/votre nom/i).count()) await p.getByLabel(/votre nom/i).fill("Client Test");
-      await p.getByLabel(/^E-mail$/i).fill(`${prefixe}${tel ? "t" : "o"}@demo.local`);
-      await p.getByLabel(/mot de passe/i).fill(`Verif-${Math.random().toString(36).slice(2, 12)}9`);
-      await p.getByRole("button", { name: /cr[ée]er mon compte/i }).click({ timeout: 8000 });
+      const basculer = r.getByRole("button", { name: /^cr[ée]er (un|mon) compte$|^s'inscrire$|^inscription$/i });
+      if (!(await r.getByLabel(/votre nom/i).count()) && await basculer.count()) { await basculer.first().click(); await p.waitForTimeout(500); }
+      if (!(await r.getByLabel(/^E-mail$/i).count())) { out.compte ??= `${tel ? "Au téléphone, l" : "L"}e formulaire de création de compte est introuvable depuis la page d'accueil${clique ? ` (clic sur « ${clique} », adresse ensuite ${p.url().replace(/^https:\/\/[^/]+/, "")}, ${await r.locator("input").count()} champ(s) visibles)` : ` (aucun bouton d'inscription trouvé ; ${JSON.stringify(await p.evaluate(() => { const a = [...(document.querySelector("iframe")?.contentDocument ?? document).querySelectorAll('a[href="#essai"]')]; return { cadres: document.querySelectorAll("iframe").length, texte: document.body.innerText.length, essai: a.length, visibles: a.filter((x) => x.getClientRects().length).length, noms: a.slice(0, 3).map((x) => [x.innerText.slice(0, 30), x.closest("[aria-hidden],[inert]")?.tagName ?? null]) }; }).catch((e) => String(e).slice(0, 80)))})`}.`; await ctx.close(); continue; }
+      if (await r.getByLabel(/votre nom/i).count()) await r.getByLabel(/votre nom/i).fill("Client Test");
+      await r.getByLabel(/^E-mail$/i).fill(`${prefixe}${tel ? "t" : "o"}@demo.local`);
+      await r.getByLabel(/mot de passe/i).fill(`Verif-${Math.random().toString(36).slice(2, 12)}9`);
+      await r.getByRole("button", { name: /cr[ée]er mon compte/i }).click({ timeout: 8000 });
       // Entré : le formulaire disparaît et l'application s'affiche
-      const entre = await p.getByLabel(/mot de passe/i).waitFor({ state: "detached", timeout: 20000 }).then(() => true, () => false);
-      if (!entre) { const msg = (await p.locator("form .text-red-600").first().textContent().catch(() => "")) || "rien ne se passe"; out.compte ??= `${tel ? "Au téléphone, l" : "L"}a création de compte échoue (${String(msg).slice(0, 120)}).`; await ctx.close(); continue; }
+      const entre = await r.getByLabel(/mot de passe/i).waitFor({ state: "detached", timeout: 20000 }).then(() => true, () => false);
+      if (!entre) { const msg = (await r.locator("form .text-red-600").first().textContent().catch(() => "")) || "rien ne se passe"; out.compte ??= `${tel ? "Au téléphone, l" : "L"}a création de compte échoue (${String(msg).slice(0, 120)}).`; await ctx.close(); continue; }
       await p.waitForTimeout(2500);
       if (tel) {
-        const deborde = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        const deborde = await p.evaluate(() => { const d = document.querySelector("iframe")?.contentDocument; return Math.max(document.documentElement.scrollWidth - window.innerWidth, d ? d.documentElement.scrollWidth - window.innerWidth : 0); });
         if (deborde > 4) out.telephone = `Au téléphone (390 px), l'écran ouvert après l'inscription déborde de ${deborde} px sur le côté : rien ne doit dépasser de la largeur de l'écran.`;
       }
     } catch (e) { out.compte ??= `Le parcours client s'interrompt (${String(e?.message ?? e).split("\n")[0].slice(0, 120)}).`; }
