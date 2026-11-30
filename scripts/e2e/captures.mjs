@@ -555,7 +555,7 @@ if (CONSTRUIRE === "retouche-plus") {
     deux = await f?.evaluate(() => { const l = [...document.querySelectorAll("img")].filter((x) => { const r = x.getBoundingClientRect(); return r.width > 100 && r.height > 70 && r.top > 10 && r.bottom < innerHeight - 10 && r.left >= 0; }); return l.length >= 2 ? l.slice(0, 2).map((x) => { const r = x.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, src: x.getAttribute("src") }; }) : null; }).catch(() => null);
     if (!deux) { await f?.evaluate(() => scrollBy(0, innerHeight * 0.6)).catch(() => null); await page.waitForTimeout(700); }
   }
-  if (!deux || !boite) console.log("✗ pas deux images visibles");
+  if (!deux || !boite) console.log("✗ pas deux images visibles", JSON.stringify(await f?.evaluate(() => ({ url: location.href.slice(-40), h: innerHeight, sy: scrollY, sh: document.documentElement.scrollHeight, imgs: [...document.querySelectorAll("img")].slice(0, 8).map((x) => { const r = x.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.width), Math.round(r.height)]; }) })).catch((e) => e.message)));
   else {
     await page.mouse.dblclick(boite.x + deux[0].x, boite.y + deux[0].y); await page.waitForTimeout(1200);
     const ech = page.getByRole("button", { name: /Échanger/ });
