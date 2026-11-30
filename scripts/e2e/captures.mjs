@@ -549,20 +549,20 @@ if (CONSTRUIRE === "retouche-plus") {
   await page.goto(`${SITE}/?c=${Date.now()}#/explorer/atelier`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await page.waitForTimeout(9000);
   const cadre = page.locator("iframe").first(), boite = await cadre.boundingBox().catch(() => null);
   const page_ = async () => { let f = await cadre.elementHandle().then((h) => h?.contentFrame()).catch(() => null); while (f && f.childFrames().length) f = f.childFrames()[0]; return f; };
-  // Deux images visibles (on descend jusqu'à en voir deux)
-  let f = await page_(), deux = null;
-  for (let k = 0; k < 8 && !deux; k++) {
-    deux = await f?.evaluate(() => { const l = [...document.querySelectorAll("img")].filter((x) => { const r = x.getBoundingClientRect(); return r.width > 100 && r.height > 70 && r.top > 10 && r.bottom < innerHeight - 10 && r.left >= 0; }); return l.length >= 2 ? l.slice(0, 2).map((x) => { const r = x.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, src: x.getAttribute("src") }; }) : null; }).catch(() => null);
-    if (!deux) { await f?.evaluate(() => scrollBy(0, innerHeight * 0.6)).catch(() => null); await page.waitForTimeout(700); }
-  }
-  if (!deux || !boite) console.log("✗ pas deux images visibles", JSON.stringify(await f?.evaluate(() => ({ url: location.href.slice(-40), h: innerHeight, sy: scrollY, sh: document.documentElement.scrollHeight, imgs: [...document.querySelectorAll("img")].slice(0, 8).map((x) => { const r = x.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.width), Math.round(r.height)]; }) })).catch((e) => e.message)));
+  // Deux images de la page : chacune amenée au centre de l'aperçu au moment de cliquer dessus (comme en faisant défiler)
+  let f = await page_();
+  const viser = async (i) => { f = await page_(); return f?.evaluate((n) => { const l = [...document.querySelectorAll("img")].filter((x) => x.getBoundingClientRect().width > 100 && x.getBoundingClientRect().height > 70); const x = l[n]; if (!x) return null; x.scrollIntoView({ block: "center" }); const r = x.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, src: x.getAttribute("src") }; }, i).catch(() => null); };
+  const deux = [await viser(0)]; await page.waitForTimeout(600); deux[0] = await viser(0);
+  if (!deux[0] || !boite) console.log("✗ pas d'image");
   else {
     await page.mouse.dblclick(boite.x + deux[0].x, boite.y + deux[0].y); await page.waitForTimeout(1200);
     const ech = page.getByRole("button", { name: /Échanger/ });
     if (!(await ech.count())) console.log("✗ pas de bouton Échanger");
     else {
-      await ech.first().click(); await page.waitForTimeout(800); await page.screenshot({ path: `${DOSSIER}/plus-1-echange-attente.png` });
-      await page.mouse.click(boite.x + deux[1].x, boite.y + deux[1].y); await page.waitForTimeout(12000);
+      await ech.first().click(); await page.waitForTimeout(800);
+      deux[1] = await viser(1); await page.waitForTimeout(700); deux[1] = await viser(1);
+      await page.screenshot({ path: `${DOSSIER}/plus-1-echange-attente.png` });
+      if (!deux[1]) console.log("✗ pas de seconde image"); else { await page.mouse.click(boite.x + deux[1].x, boite.y + deux[1].y); await page.waitForTimeout(12000); }
       await page.screenshot({ path: `${DOSSIER}/plus-2-echangees.png` });
       f = await page_();
       const apres = await f?.evaluate(([a, b]) => { const l = [...document.querySelectorAll("img")].map((x) => x.getAttribute("src")); return { a: l.indexOf(a), b: l.indexOf(b) }; }, [deux[0].src, deux[1].src]).catch(() => null);
@@ -572,7 +572,7 @@ if (CONSTRUIRE === "retouche-plus") {
     // Cadrer une photo et descendre un élément avec l'outil Sélectionner
     await page.getByRole("button", { name: /Sélectionner/ }).first().click().catch(() => null); await page.waitForTimeout(800);
     f = await page_();
-    const une = await f?.evaluate(() => { const x = [...document.querySelectorAll("img")].find((i) => { const r = i.getBoundingClientRect(); return r.width > 100 && r.height > 70 && r.top > 10 && r.bottom < innerHeight - 10; }); if (!x) return null; const r = x.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }).catch(() => null);
+    await viser(0); await page.waitForTimeout(600); const une = await viser(0);
     if (une) {
       await page.mouse.click(boite.x + une.x, boite.y + une.y); await page.waitForTimeout(1200);
       const cadrer = page.getByRole("button", { name: /Cadrer/ });
