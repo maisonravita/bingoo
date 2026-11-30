@@ -59,14 +59,15 @@ async function parcoursClient(a) {
       await p.waitForTimeout(3500);
       // Le bouton d'inscription de la page de vente, ou le lien « Pas encore de compte ? » de la connexion
       const inscription = p.getByRole("button", { name: /cr[ée]er (un|mon|votre) compte|commencer|essayer|s'inscrire|d[ée]marrer|je m'inscris/i }).or(p.getByRole("link", { name: /cr[ée]er (un|mon|votre) compte|commencer|essayer|s'inscrire|d[ée]marrer/i }));
+      let clique = "";
       if (!(await p.getByLabel(/^E-mail$/i).count())) {
-        if (await inscription.count()) await inscription.first().click({ timeout: 8000 });
+        if (await inscription.count()) { const b0 = inscription.first(); clique = `${(await b0.textContent().catch(() => "")).trim().slice(0, 40)} → ${await b0.getAttribute("href").catch(() => null) ?? "bouton"}`; await b0.click({ timeout: 8000 }); }
         else { const conn = p.getByRole("button", { name: /se connecter|connexion/i }); if (await conn.count()) await conn.first().click({ timeout: 8000 }); }
         await p.waitForTimeout(1200);
       }
       const basculer = p.getByRole("button", { name: /^cr[ée]er (un|mon) compte$|^s'inscrire$|^inscription$/i });
       if (!(await p.getByLabel(/votre nom/i).count()) && await basculer.count()) { await basculer.first().click(); await p.waitForTimeout(500); }
-      if (!(await p.getByLabel(/^E-mail$/i).count())) { out.compte ??= `${tel ? "Au téléphone, l" : "L"}e formulaire de création de compte est introuvable depuis la page d'accueil.`; await ctx.close(); continue; }
+      if (!(await p.getByLabel(/^E-mail$/i).count())) { out.compte ??= `${tel ? "Au téléphone, l" : "L"}e formulaire de création de compte est introuvable depuis la page d'accueil${clique ? ` (clic sur « ${clique} », adresse ensuite ${p.url().replace(/^https:\/\/[^/]+/, "")}, ${await p.locator("input").count()} champ(s) visibles)` : " (aucun bouton d'inscription trouvé)"}.`; await ctx.close(); continue; }
       if (await p.getByLabel(/votre nom/i).count()) await p.getByLabel(/votre nom/i).fill("Client Test");
       await p.getByLabel(/^E-mail$/i).fill(`${prefixe}${tel ? "t" : "o"}@demo.local`);
       await p.getByLabel(/mot de passe/i).fill(`Verif-${Math.random().toString(36).slice(2, 12)}9`);
