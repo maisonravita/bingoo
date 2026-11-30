@@ -728,8 +728,8 @@ export function Chantier({ ws, nav, init, atelier = false }) {
         <div className="flex-1" />
         {fini && <a href={lien} target="_blank" rel="noreferrer" className="hidden sm:inline-flex rounded-full border border-white/25 px-3 py-1.5 text-[13.5px] font-semibold hover:bg-white/10">Ouvrir ↗</a>}
         {fini && <BoutonPartager lien={lien} nom={nom} estSite={estSite} app={app} action={async (corps) => { try { await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, ...corps }); await recharger(); if (corps.quoi === "abandonner") setCle((k) => k + 1); } catch (x) { setEchanges((l) => [...l, { moi: corps.quoi === "publier" ? "Publier mes changements" : "Mode brouillon", etat: "ko", erreur: x.message }]); } }} />}
-        <button onClick={() => { if (!atelier) ecrire(CLE_CHANTIER, null); nav("/explorer/mon-saas"); }} disabled={!fini && !atelier}
-          className="shrink-0 rounded-full bg-[#D9F96B] px-3.5 py-1.5 text-[13.5px] font-semibold text-[#0B1B33] hover:bg-[#E6FB92] disabled:opacity-40">{atelier ? <>Fermer<span className="hidden sm:inline"> l'atelier</span></> : "Entrer dans Bingoo!"}</button>
+        <button onClick={() => { if (!atelier) ecrire(CLE_CHANTIER, null); nav("/explorer/projets"); }} disabled={!fini && !atelier}
+          className="shrink-0 rounded-full bg-[#D9F96B] px-3.5 py-1.5 text-[13.5px] font-semibold text-[#0B1B33] hover:bg-[#E6FB92] disabled:opacity-40">{atelier ? <>Quitter<span className="hidden sm:inline"> l'atelier</span></> : "Aller à mes projets"}</button>
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
@@ -791,7 +791,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
                 <p>{estSite ? <><b>{nom} est en ligne.</b> C'est ton vrai site, à droite. En bas de page, « Espace gérant » : crée ton accès avec l'adresse e-mail de ton compte, puis vérifie tes prix et ajoute ton téléphone. Les demandes de tes visiteurs t'arrivent par e-mail.</> : <><b>{nom} est en ligne.</b> Essaie-le à droite : crée un compte, ajoute des données, clique partout. C'est ton vrai SaaS.</>}</p>
                 <CartePublie lien={lien} nom={nom} estSite={estSite} />
                 {ws?.plan === "essai" && <div className="mt-3 rounded-xl border-2 border-[#1765E8]/40 bg-[#FFF4EE] p-3.5 text-[13.5px]">
-                  <p><b>Il est à toi, offert.</b> Pour le faire évoluer en discutant avec moi : <b>Essentiel, 9,99 € par mois</b>. 30 modifications et 5 vidéos motion design par mois pour le faire connaître. Sans engagement.</p>
+                  <p><b>Il est à toi, offert.</b> Pour le faire évoluer en discutant avec moi : <b>Essentiel, 14,99 € par mois</b>. 30 modifications et 5 vidéos motion design par mois pour le faire connaître. Sans engagement.</p>
                   <button onClick={() => nav("/abonnement")} className="mt-2.5 rounded-lg bg-[#1765E8] px-3.5 py-2 text-[13px] font-bold text-white">Passer à Essentiel</button>
                 </div>}
                 <p className="mt-1.5">Dis-moi ce que tu veux changer, en une phrase.</p>
@@ -1007,7 +1007,7 @@ function QuotaAtteint({ plan, nav, erreur }) {
     <div className="rounded-xl border border-[#1765E8]/30 bg-[#FFF6F1] p-3">
       <p className="font-semibold">{/crédit/.test(erreur) && !/modifications/.test(erreur) ? "Plus de modifications ni de crédits ce mois-ci." : "Tu as utilisé toutes tes modifications du mois."}</p>
       {pro ? <p className="mt-1 text-[13.5px] text-ink-soft">Continue tout de suite avec des crédits (1 crédit par modification), ou attends le 1er du mois.</p>
-        : <p className="mt-1 text-[13.5px] text-ink-soft">Passe à <b>Pro</b> : <b>100 modifications et 20 vidéos par mois</b> au lieu de 30 et 5, pour 24,99 € HT par mois. Tu gardes ton SaaS et ta durée, la différence est facturée au prorata. Ou continue avec des crédits.</p>}
+        : <p className="mt-1 text-[13.5px] text-ink-soft">Passe à <b>Pro</b> : <b>100 modifications et 20 vidéos par mois</b> au lieu de 30 et 5, pour 39,99 € HT par mois. Tu gardes ton SaaS et ta durée, la différence est facturée au prorata. Ou continue avec des crédits.</p>}
       <div className="mt-2.5 flex flex-wrap gap-2">
         {!pro && <button onClick={() => nav("/abonnement#lancer-pro")} className="rounded-lg bg-[#1765E8] px-3.5 py-2 text-[13px] font-semibold text-white">Passer à Pro</button>}
         <button onClick={() => nav("/abonnement")} className="rounded-lg border border-line bg-white px-3.5 py-2 text-[13px] font-semibold">Recharger des crédits</button>

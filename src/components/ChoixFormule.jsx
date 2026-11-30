@@ -4,9 +4,8 @@ import { cx } from "../lib/utils";
 
 // Repli si le serveur ne répond pas : mêmes valeurs que PERIODES dans supabase/functions/_shared/core.ts
 export const PERIODES_LOCAL = [
-  { key: "mois", label: "1 mois", mois: 1, parMois: 24.99, inclus: ["Ton SaaS construit et en ligne, à ton nom", "Tes SaaS à succès, avec leur nom et leurs chiffres", "Ton plan sur 30 jours, avec l'étape du jour chaque matin par e-mail", "Tes 10 premiers clients : des établissements à contacter, trouvés pour toi", "40 scripts de vidéos par mois, prêts à tourner", "L'assistant IA de ton SaaS"] },
-  { key: "trimestre", label: "3 mois", mois: 3, parMois: 16.99, inclus: ["Tout ce qu'il y a dans 1 mois", "Moins cher chaque mois", "Facturé tous les 3 mois"] },
-  { key: "an", label: "12 mois", mois: 12, parMois: 9.99, inclus: ["Tout ce qu'il y a dans 1 mois", "Le prix le plus bas par mois", "Changer de SaaS une fois dans l'année", "Réponse prioritaire par e-mail"] },
+  { key: "mois", label: "1 mois", mois: 1, parMois: 14.99, inclus: ["1 site ou SaaS en ligne, à ton nom", "Comptes clients et paiements sur ton Stripe", "30 modifications par mois dans l'atelier", "5 vidéos motion design par mois"] },
+  { key: "an", label: "12 mois", mois: 12, parMois: 149.9 / 12, inclus: ["Tout ce qu'il y a dans 1 mois", "149,90 € HT facturés une fois par an : 2 mois offerts"] },
 ];
 const eur = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ","));
 const Tick = () => <svg viewBox="0 0 24 24" className="mt-0.5 h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>;

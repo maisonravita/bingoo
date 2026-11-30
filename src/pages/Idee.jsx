@@ -310,7 +310,7 @@ function Prix({ ws, type }) {
   const outil = type === "outil", site = type === "site" || outil;
   const mois = (k, per = "mois") => (t.plans ?? []).find((p) => p.key === k)?.periodes?.find((x) => x.key === per)?.parMois;
   const fondateur = t.fondateur?.left > 0 ? t.fondateur.price : null;
-  const lancer = fondateur ?? mois("explorer_pro") ?? 9.99;
+  const lancer = fondateur ?? mois("explorer_pro") ?? 14.99;
   let txt;
   if (offert) txt = <><b>Offert</b> : ta première app web est construite et mis en ligne gratuitement, sans carte bancaire. Pour le modifier en discutant ensuite : formule Essentiel, {euros(mois("explorer_pro") ?? 9.99)} par mois.</>;
   else if (paye(ws, site ? "site" : type)) txt = deja ? <>Tu as déjà un {site ? "projet" : "SaaS"} en ligne : celui-ci coûte <b>60 crédits</b>, le premier reste en ligne.</> : <><b>Compris dans ta formule</b> : c'est {outil ? "le projet" : site ? "ton site" : "ton SaaS"} de l'abonnement, sans rien payer de plus.</>;
@@ -594,8 +594,8 @@ function FenetreAbonnement({ type, busy, payer, fermer }) {
   const [periode, setPeriode] = useState("mois");
   const quoi = type === "site" ? "ton site" : type === "outil" ? "ton outil" : type === "app" ? "ton app" : "ton SaaS";
   const F = [
-    ["explorer_pro", "Essentiel", "9,99 €", "99,90 €", ["1 site ou SaaS en ligne", "Comptes clients et paiements sur ton Stripe", "30 modifications et 5 vidéos par mois"]],
-    ["lancer_pro", "Pro", "24,99 €", "249,90 €", ["Jusqu'à 3 sites ou SaaS en ligne", "Sur ton nom de domaine, sans le badge Bingoo!", "100 modifications et 20 vidéos par mois"]],
+    ["explorer_pro", "Essentiel", "14,99 €", "149,90 €", ["1 site ou SaaS en ligne", "Comptes clients et paiements sur ton Stripe", "30 modifications et 5 vidéos par mois"]],
+    ["lancer_pro", "Pro", "39,99 €", "399,90 €", ["Jusqu'à 3 sites ou SaaS en ligne", "Sur ton nom de domaine, sans le badge Bingoo!", "100 modifications et 20 vidéos par mois"]],
   ];
   useEffect(() => { const f = (e) => e.key === "Escape" && fermer(); addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, [fermer]);
   return (

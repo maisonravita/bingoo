@@ -46,11 +46,11 @@ export const PLANS: Record<string, { label: string; price: number; factor: numbe
   essai: { label: "Aperçu gratuit", price: 0, factor: 0.5, seats: 1, credits: 0, ai: 0.04, quota: 0 }, // 29 nov. 2026 : 0,04 € = l'aperçu + la page des 3 modèles réécrite pour le client
   // Veille du marché SaaS, sans prospection (pas d'envoi, pas de tâches de prospection de nuit)
   explorer: { label: "Trouver", price: 9.99, factor: 0.5, seats: 1, credits: 0, ai: 1, quota: 0 },
-  // 27 nov. 2026 : Gratuit + Essentiel 9,99 € + Pro 24,99 €
-  explorer_pro: { label: "Essentiel", price: 9.99, factor: 0.5, seats: 1, credits: 0, ai: 4, quota: 0 },
+  // 30 nov. 2026 (Jean) : Gratuit + Essentiel 14,99 € + Pro 39,99 €
+  explorer_pro: { label: "Essentiel", price: 14.99, factor: 0.5, seats: 1, credits: 0, ai: 4, quota: 0 },
   business: { label: "Lancer à plusieurs", price: 69.99, factor: 1, seats: 3, credits: 0, ai: 12, quota: 0 },
   // 20 nov. 2026 : formule supérieure de Lancer, toujours un seul SaaS, pour ceux qui modifient beaucoup
-  lancer_pro: { label: "Pro", price: 24.99, factor: 1, seats: 1, credits: 0, ai: 10, quota: 0 },
+  lancer_pro: { label: "Pro", price: 39.99, factor: 1, seats: 1, credits: 0, ai: 10, quota: 0 },
   // Vidéos motion design seulement (20 par mois), sans site ni SaaS
   video: { label: "Vidéo", price: 9.99, factor: 0.5, seats: 1, credits: 0, ai: 1, quota: 0 },
   // 20 nov. 2026 : un site web (vitrine d'un commerce, d'un artisan, d'un indépendant), sans les données ni les outils SaaS
@@ -106,8 +106,8 @@ export const FOUNDER = { plan: "explorer_pro", price: 19, places: 0 };
 /** Formule en vente : « Lancer », un seul SaaS par abonnement, payé au mois, au trimestre ou à l'année (prix affichés par mois).
  *  Plus la durée est longue, plus elle comprend de choses. Les anciennes formules (Trouver, Lancer à plusieurs) restent pour leurs abonnés. */
 export const PERIODES: Record<string, { label: string; mois: number; parMois: number; inclus: string[] }> = {
-  mois: { label: "1 mois", mois: 1, parMois: 9.99, inclus: ["1 site ou SaaS en ligne, à ton nom", "Comptes clients et paiements sur ton Stripe", "30 modifications par mois dans l'atelier", "5 vidéos motion design par mois", "Ton plan pour tes 10 premiers clients", "L'assistant IA de ton site ou SaaS"] },
-  an: { label: "12 mois", mois: 12, parMois: 99.9 / 12, inclus: ["Tout ce qu'il y a dans 1 mois", "99,90 € HT facturés une fois par an : 2 mois offerts"] },
+  mois: { label: "1 mois", mois: 1, parMois: 14.99, inclus: ["1 site ou SaaS en ligne, à ton nom", "Comptes clients et paiements sur ton Stripe", "30 modifications par mois dans l'atelier", "5 vidéos motion design par mois", "Ton plan pour tes 10 premiers clients", "L'assistant IA de ton site ou SaaS"] },
+  an: { label: "12 mois", mois: 12, parMois: 149.9 / 12, inclus: ["Tout ce qu'il y a dans 1 mois", "149,90 € HT facturés une fois par an : 2 mois offerts"] },
 };
 // 27 nov. 2026 : un modèle gratuit + 2 formules (Essentiel, Pro). Site et Vidéo ne sont plus vendues, gardées pour les abonnés existants
 export const VENTE = ["explorer_pro", "lancer_pro"];
@@ -117,8 +117,8 @@ export const PERIODES_PAR_PLAN: Record<string, typeof PERIODES> = {
 };
 // Pro : site ou SaaS en marque blanche, 100 modifications et 20 vidéos par mois
 PERIODES_PAR_PLAN.lancer_pro = {
-  mois: { label: "1 mois", mois: 1, parMois: 24.99, inclus: ["Jusqu'à 3 sites ou SaaS en ligne", "Sur ton nom de domaine", "Sans le badge « Built by Bingoo! » ni le « Fait avec Bingoo! » des vidéos", "100 modifications par mois dans l'atelier", "20 vidéos motion design par mois", "1 000 réponses de l'assistant IA par mois"] },
-  an: { label: "12 mois", mois: 12, parMois: 249.9 / 12, inclus: ["Tout ce qu'il y a dans 1 mois", "249,90 € HT facturés une fois par an : 2 mois offerts"] },
+  mois: { label: "1 mois", mois: 1, parMois: 39.99, inclus: ["Jusqu'à 3 sites ou SaaS en ligne", "Sur ton nom de domaine", "Sans le badge « Built by Bingoo! » ni le « Fait avec Bingoo! » des vidéos", "100 modifications par mois dans l'atelier", "20 vidéos motion design par mois", "1 000 réponses de l'assistant IA par mois"] },
+  an: { label: "12 mois", mois: 12, parMois: 399.9 / 12, inclus: ["Tout ce qu'il y a dans 1 mois", "399,90 € HT facturés une fois par an : 2 mois offerts"] },
 };
 // Vidéo : seulement des vidéos motion design
 PERIODES_PAR_PLAN.video = {

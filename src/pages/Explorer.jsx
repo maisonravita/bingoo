@@ -20,7 +20,7 @@ import AppCadre, { API, blogApp, lienApp } from "../components/AppCadre";
 const VideoPub = lazy(() => charger(() => import("../components/VideoPub")));
 const Revelation = lazy(() => charger(() => import("./Revelation")));
 const Modeles = lazy(() => charger(() => import("./Modeles")));
-const MonEspace = lazy(() => charger(() => import("./MonEspace")));
+const MesProjets = lazy(() => charger(() => import("./MesProjets")));
 const MonSaas = lazy(() => charger(() => import("./MonSaas")));
 const ApplisMobiles = lazy(() => charger(() => import("../components/ApplisMobiles")));
 const IdeePage = lazy(() => charger(() => import("./Idee")));
@@ -84,9 +84,12 @@ export default function Explorer({ domaine: fixe }) {
   // Après le paiement : le flou disparaît, puis Bingoo! construit le SaaS choisi
   if (d === "revelation") return <Suspense fallback={null}><Revelation paramsDe={paramsDe} /></Suspense>;
   // L'espace de son SaaS : accueil, atelier (plein écran), premiers clients, vidéo pub, réglages, dossier
-  if (["mon-saas", "nouveau", "atelier", "clients", "methodes", "tiktok", "video", "reglages-saas", "dossier"].includes(d) && ws && (estPaye(ws) || (ws.plan === "site" && ["active", "trialing", "past_due"].includes(ws.plan_status)))) return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><MonSaas page={d} /></Suspense>;
+  // Mes projets : tous les projets du membre (gratuit ou payant), l'atelier s'ouvre sur celui qu'il choisit
+  if (d === "projets" && ws) return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><MesProjets /></Suspense>;
+  // L'espace d'un projet (gratuit ou payant : les limites de l'offre sont vérifiées par le serveur à chaque action)
+  if (["mon-saas", "nouveau", "atelier", "clients", "methodes", "tiktok", "video", "reglages-saas", "dossier"].includes(d) && ws) return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><MonSaas page={d} /></Suspense>;
   // « Mon espace » d'un compte sans abonnement (un compte payé a son accueil de projet)
-  if (d === "espace") return ws && (estPaye(ws) || (ws.plan === "site" && ["active", "trialing", "past_due"].includes(ws.plan_status))) ? <Navigate to="/explorer/mon-saas" replace /> : <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><MonEspace /></Suspense>;
+  if (d === "espace") return <Navigate to="/explorer/projets" replace />;
   // Avant le paiement, avec un compte gratuit : explorer est ouvert (liste, niches, classement, ce qui monte, chiffres),
   // la fiche complète, les pubs, la veille et la construction sont réservées à l'abonnement
   if (ws && !estPaye(ws)) {
@@ -98,7 +101,7 @@ export default function Explorer({ domaine: fixe }) {
     if (d === "lancer") return <Navigate to="/abonnement" replace />;
     if (d.includes(".")) return <FicheApercu domaine={d} />;
     // Compte sans abonnement : son espace (« Mon espace ») (plus l'ancien questionnaire « Tu viens sur Bingoo! pour quoi ? »)
-    if (d !== "trouver") return <Navigate to="/explorer/espace" replace />;
+    if (d !== "trouver") return <Navigate to="/explorer/projets" replace />;
   }
   if (d === "favoris") return <><Onglets actif="favoris" /><Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><MesFavoris /></Suspense></>;
   if (d === "valider") return <><Onglets actif="valider" /><Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><ValiderIdee /></Suspense></>;
@@ -1599,7 +1602,7 @@ function Validation({ projet, app, recharger }) {
 
 // ---------------------------------------------------------------- Ton budget : ce que coûte le lancement, et ce que rapporte chaque euro de pub
 // Coûts certains (abonnement Bingoo!, domaine, frais Stripe) + simulation sur 12 mois à partir de TES hypothèses (modifiables).
-const BINGOO_PRO = 24.99; // €/mois (formule 1 mois), construction, hébergement, e-mails et paiements inclus
+const BINGOO_PRO = 39.99; // €/mois (formule 1 mois), construction, hébergement, e-mails et paiements inclus
 const DOMAINE_AN = 12; // ≈ €/an pour un .com ou un .fr
 const STRIPE = (prix) => prix * 0.015 + 0.25; // carte européenne standard
 function Budget({ projet, inspire }) {

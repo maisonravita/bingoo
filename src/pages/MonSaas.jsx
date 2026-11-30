@@ -16,6 +16,7 @@ import { ONGLETS_APP, PremiersClients, ReglagesApp } from "./Explorer";
 import { EXEMPLES_IDEE, TYPES_IDEE, ideeAGarder, typeDe } from "./Landing";
 import { Chantier } from "./Revelation";
 import { charger } from "../lib/charger";
+import { lireProjetChoisi } from "../lib/projetChoisi";
 
 const VideoPub = lazy(() => charger(() => import("../components/VideoPub")));
 const HF = { fontFamily: "var(--font-titre)" };
@@ -27,15 +28,19 @@ function useMonSaas() {
   const { ws } = useWs();
   const [m, setM] = useState(undefined);
   const charger = async () => {
-    const { data } = await supabase.from("saas_apps").select("id, slug, spec, brouillon, statut, version, verif, domaine, domaine_statut, paiement, icones, public, projet_id, saas_projets(id, data)")
-      .eq("workspace_id", ws.id).not("statut", "in", "(remplace,retire)").order("at", { ascending: false }).limit(1);
+    // Le projet choisi dans « Mes projets », sinon le plus récent
+    const champs = "id, slug, spec, brouillon, statut, version, verif, domaine, domaine_statut, paiement, icones, public, projet_id, saas_projets(id, data)";
+    const choisi = lireProjetChoisi(ws.id);
+    let data = null;
+    if (choisi) ({ data } = await supabase.from("saas_apps").select(champs).eq("workspace_id", ws.id).eq("id", choisi).not("statut", "in", "(remplace,retire)").limit(1));
+    if (!data?.length) ({ data } = await supabase.from("saas_apps").select(champs).eq("workspace_id", ws.id).not("statut", "in", "(remplace,retire)").order("at", { ascending: false }).limit(1));
     const a = data?.[0];
     if (!a) { setM(null); return null; }
     const projet = a.saas_projets ? { id: a.saas_projets.id, ...a.saas_projets.data } : null;
     const r = { app: a, projet, domaine: projet?.inspire?.domaine ?? null, nom: a.spec?.nom ?? projet?.nom ?? "Mon projet", couleur: a.spec?.couleur ?? "#1765E8" };
     setM(r); return r;
   };
-  useEffect(() => { charger(); }, [ws.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { charger(); const f = () => charger(); window.addEventListener("bingoo-projet", f); return () => window.removeEventListener("bingoo-projet", f); }, [ws.id]); // eslint-disable-line react-hooks/exhaustive-deps
   return [m, charger];
 }
 

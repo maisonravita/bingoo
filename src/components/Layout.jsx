@@ -227,31 +227,22 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, men
 // Les rubriques : son SaaS d'abord, puis trouver une idée. Le compte (crédits, abonnement, paramètres, aide) est dans le menu du nom, en haut.
 // projet : { type } quand l'espace a un projet construit ou en cours, null sinon. Atelier, clients, vidéo du projet et dossier
 // n'ont rien à montrer sans projet ; un outil ou un jeu n'a pas de clients à démarcher.
-function rubriques(ws, invite, projet) {
-  const trouver = [
-    // Créer : un nouveau projet (site, SaaS, app web, blog, vidéo), à partir d'une phrase ou d'un modèle
-    { to: "/explorer/nouveau", label: "Nouveau projet", icon: "plus" },
-    { to: "/explorer/modeles", label: "Partir d'un modèle", icon: "spark" },
-    { to: "/explorer/motion", label: "Créer une vidéo", icon: "video" },
-  ];
-  // Pour aller plus loin (en bas, à part) : les idées qui rapportent et la construction avec son propre Claude ou ChatGPT
-  const plusLoin = [
-    { to: "/explorer", label: "Trouver une idée", icon: "list", also: ["/explorer/applis", "/explorer/trouver", "/explorer/copier", "/explorer/chiffres", "/explorer/niches", "/explorer/classement", "/explorer/marche", "/explorer/carte", "/explorer/idees", "/explorer/pubs", "/explorer/suivis", "/explorer/bouge", "/explorer/createurs", "/explorer/demande"] },
-    { to: "/explorer/connecteur", label: "Avec Claude ou ChatGPT", icon: "plug" },
-  ];
+function rubriques(ws, invite, projet) { // eslint-disable-line no-unused-vars
   if (invite) return { sections: [{ items: [{ to: "/explorer/trouver", label: "Trouver mon idée", icon: "target" }, { to: "/explorer/modeles", label: "Partir d'un modèle", icon: "spark" }] }], bas: [] };
+  // 30 nov. 2026, le plan de Jean : mes projets, l'atelier, créer, la vidéo, les SaaS à succès, le profil, l'abonnement
   return {
     sections: [
-      { titre: "Mon projet", items: [
-        { to: "/explorer/mon-saas", label: "Accueil", icon: "today", also: ["/explorer/reglages-saas"] },
-        // L'atelier est toujours dans le menu (sans projet, il invite à décrire son idée d'abord)
+      { items: [
+        { to: "/explorer/projets", label: "Mes projets", icon: "side", also: ["/explorer/mon-saas", "/explorer/reglages-saas", "/explorer/clients", "/explorer/methodes", "/explorer/video", "/explorer/tiktok", "/explorer/dossier", "/explorer/lancer", "/explorer/espace"] },
         { to: "/explorer/atelier", label: "Atelier", icon: "chat" },
-        ...(projet && !["outil", "site"].includes(projet.type) ? [{ to: "/explorer/clients", label: "Premiers clients", icon: "users", also: ["/explorer/methodes"] }] : []),
-        ...(projet ? [{ to: "/explorer/video", label: "Vidéo pub et TikTok", icon: "video", also: ["/explorer/tiktok"] }] : []),
-        ...(projet && projet.type !== "outil" ? [{ to: "/explorer/dossier", label: "Mon dossier", icon: "doc", also: ["/explorer/lancer"] }] : []),
+        { to: "/explorer/nouveau", label: "Créer", icon: "plus", also: ["/explorer/modeles", "/explorer/idee", "/explorer/copie", "/explorer/connecteur"] },
+        { to: "/explorer/motion", label: "Créer une vidéo motion design", icon: "video" },
+        { to: "/explorer", label: "SaaS à succès", icon: "list", also: ["/explorer/applis", "/explorer/trouver", "/explorer/copier", "/explorer/chiffres", "/explorer/niches", "/explorer/classement", "/explorer/marche", "/explorer/carte", "/explorer/idees", "/explorer/pubs", "/explorer/suivis", "/explorer/bouge", "/explorer/createurs", "/explorer/demande", "/explorer/favoris", "/explorer/valider"] },
       ] },
-      { titre: "Créer", items: trouver },
-      { titre: "Aller plus loin", items: plusLoin },
+      { titre: "Mon compte", items: [
+        { to: "/reglages", label: "Profil", icon: "user", also: ["/equipe"] },
+        { to: "/abonnement", label: "Abonnement et crédits", icon: "card" },
+      ] },
     ],
     bas: [],
   };
@@ -365,7 +356,6 @@ export default function Layout({ children }) {
   );
   // Avant le paiement : le parcours seul (questions, SaaS floutés, paiement), sans le menu de l'application.
   // Après le paiement : la révélation et l'atelier en plein écran, sinon l'interface complète.
-  const paye = ws.plan === "fondateur" || (["explorer", "explorer_pro", "lancer_pro", "business", "solo", "pro", "site"].includes(ws.plan) && ["active", "trialing", "past_due"].includes(ws.plan_status));
   if (bloque && !["/abonnement", "/aide", "/reglages"].includes(loc.pathname)) return (
     <div className="min-h-screen grid place-items-center bg-[#F1F1F1] p-6">
       {extra}
@@ -379,7 +369,8 @@ export default function Layout({ children }) {
     </div>
   );
   if (loc.pathname.startsWith("/explorer/revelation") || loc.pathname.startsWith("/explorer/atelier")) return <>{extra}{children}{fb && <Feedback onClose={() => setFb(false)} />}<Assistance haut /></>;
-  if (!paye || invite) return (
+  // 30 nov. 2026 : gratuit ou payant, même espace avec le menu de gauche ; seul le visiteur sans compte garde la barre simple
+  if (invite) return (
     <div className="min-h-full">
       {extra}
       {bandeauPaiement}
