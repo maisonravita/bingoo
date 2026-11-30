@@ -1,6 +1,6 @@
 // Fonction « r » : Bingoo! Radar, Espion et Studio (modules de croissance), séparée pour des mises à jour légères.
 import { HttpError, json, readJson, refuserInvite, wrap } from "../_shared/http.ts";
-import { admin, askJson, aiBudget, aiSpent, COUT_CREDITS, limiteMois, limitesDe, utiliseMois, creditsDepenser, creditsRendre, creditsSolde, log, quota, requireMember, setAi, type Prospect, APERCUS_GRATUITS, monthStart, marqueBlanche } from "../_shared/core.ts";
+import { admin, askJson, aiBudget, aiSpent, COUT_CREDITS, RETOUCHES_MOIS, RETOUCHES_PAR_CREDIT, retoucheDirecte, limiteMois, limitesDe, utiliseMois, creditsDepenser, creditsRendre, creditsSolde, log, quota, requireMember, setAi, type Prospect, APERCUS_GRATUITS, monthStart, marqueBlanche } from "../_shared/core.ts";
 // Identifiant de l'app sur les stores (bundle iOS = paquet Android) : fr.bingoo.<slug>, lettres et chiffres seulement
 const identifiantStore = (slug: string) => "fr.bingoo." + (String(slug).toLowerCase().replace(/[^a-z0-9]+/g, "").replace(/^[0-9]+/, "") || "app").slice(0, 40);
 import { radarCron, radarGetConfig, radarSetConfig, radarToProspect, scanRadar } from "../_shared/radar.ts";
@@ -1033,6 +1033,7 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     // Édition directe (sans IA, gratuite) : glisser les sections, remplacer une image, choisir les polices
     if (["sections-ordre", "image-remplacer", "police", "couleur"].includes(b.quoi)) {
       await quota(ws.id, "edition_directe", 300);
+      await retoucheDirecte(ws.id, ws.plan, b.quoi);
       const { saasEditionDirecte } = await import("../_shared/app-build.ts");
       const r = await saasEditionDirecte(app.id, b);
       await log(ws.id, "app_reglage", b.quoi === "police" ? `Polices : ${String(b.titres).slice(0, 30)} / ${String(b.texte).slice(0, 30)}` : b.quoi === "couleur" ? `Couleur principale : ${String(b.couleur).slice(0, 7)}` : b.quoi === "sections-ordre" ? "Ordre des sections modifié" : "Image remplacée");
@@ -1094,6 +1095,7 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     }
     if (b.quoi === "texte") {
       await quota(ws.id, "texte_app", 300);
+      await retoucheDirecte(ws.id, ws.plan, "texte");
       const { saasModifierTexte } = await import("../_shared/app-build.ts");
       const r = await saasModifierTexte(app.id, String(b.avant ?? ""), String(b.apres ?? ""), b.ecran ? String(b.ecran) : null);
       if (r.n) await log(ws.id, "texte_app", `Texte modifié : « ${String(b.avant ?? "").slice(0, 40)} »`);
@@ -1239,6 +1241,10 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     // Atelier, outil Sélectionner : retouche directe d'un élément (couleur, fond, taille, gras, masqué), gratuite et sans IA
     if (b.quoi === "retouche") {
       await quota(ws.id, "retouche_app", 600);
+      // Une retouche d'élément compte une fois (les réglages successifs du même élément dans les 10 min sont la même retouche)
+      const cle = `élément ${String(b.chemin ?? "").slice(0, 60)}`;
+      const { count: deja } = await admin.from("activity").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).eq("kind", "retouche").eq("summary", cle).gte("created_at", new Date(Date.now() - 10 * 60e3).toISOString());
+      if (!deja) await retoucheDirecte(ws.id, ws.plan, cle);
       const { saasRetouche } = await import("../_shared/app-build.ts");
       return await saasRetouche(app.id, b);
     }
@@ -1632,7 +1638,8 @@ Si tu ne sais pas, si c'est un bug que tu ne peux pas régler, un remboursement,
     const [depense, budget] = await Promise.all([aiSpent(ws.id), aiBudget(ws.id)]);
     const fin = new Date(); fin.setUTCMonth(fin.getUTCMonth() + 1, 1); fin.setUTCHours(0, 0, 0, 0);
     const { count: vids } = await admin.from("activity").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).in("kind", ["video_libre", "video"]).gte("created_at", monthStart());
-    return { plan: ws.plan, pack_ends: (ws as any).pack_ends ?? null, repart: fin.toISOString(), mois: { ...Object.fromEntries(ks.map((k, i) => [k, { utilise: utilises[i], max: lim[k] }])), videos: { utilise: vids ?? 0, max: lim.videos ?? 0 } }, ia: { pct: budget > 0 ? Math.min(100, Math.round((depense / budget) * 100)) : 0 } };
+    const { count: retouches } = await admin.from("activity").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).eq("kind", "retouche").gte("created_at", monthStart());
+    return { plan: ws.plan, pack_ends: (ws as any).pack_ends ?? null, repart: fin.toISOString(), mois: { ...Object.fromEntries(ks.map((k, i) => [k, { utilise: utilises[i], max: lim[k] }])), videos: { utilise: vids ?? 0, max: lim.videos ?? 0 }, retouches: { utilise: retouches ?? 0, max: RETOUCHES_MOIS[ws.plan ?? ""] ?? 30 } }, ia: { pct: budget > 0 ? Math.min(100, Math.round((depense / budget) * 100)) : 0 } };
   },
   // Crédits Bingoo! : solde, derniers mouvements, ce que coûte chaque action
   async credits(req, b) {

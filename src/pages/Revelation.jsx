@@ -339,7 +339,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
   const cadreRef = useRef(null), fichierRef = useRef(null), saisieRef = useRef(null);
   // Ce que le membre a consommé : modifications du mois, crédits, part de son IA du mois
   const [conso, setConso] = useState(null);
-  const majConso = () => { if (!ws?.id) return; Promise.all([fn("r/limites", { workspace_id: ws.id }), fn("r/credits", { workspace_id: ws.id })]).then(([l, c]) => setConso({ mod: l?.mois?.modifier, ia: l?.ia?.pct ?? 0, repart: l?.repart, credits: c?.solde ?? 0 })).catch(() => {}); };
+  const majConso = () => { if (!ws?.id) return; Promise.all([fn("r/limites", { workspace_id: ws.id }), fn("r/credits", { workspace_id: ws.id })]).then(([l, c]) => setConso({ mod: l?.mois?.modifier, retouches: l?.mois?.retouches, ia: l?.ia?.pct ?? 0, repart: l?.repart, credits: c?.solde ?? 0 })).catch(() => {}); };
   useEffect(() => { majConso(); }, [ws?.id, echanges.length, occupe]); // eslint-disable-line react-hooks/exhaustive-deps
   const lance = useRef(false);
   const parCredits = useRef(false); // l'utilisateur a accepté de payer ce SaaS supplémentaire en crédits
@@ -481,19 +481,19 @@ export function Chantier({ ws, nav, init, atelier = false }) {
       if (d.type === "bingoo-atelier-ordre" && app && Array.isArray(d.ordre)) {
         const n = echanges.length;
         setEchanges((l) => [...l, { moi: "Sections réordonnées", etat: "encours" }]);
-        try { await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "sections-ordre", ordre: d.ordre.map(String).slice(0, 40) }); setEchanges((l) => l.map((x, k) => (k === n ? { ...x, etat: "ok", faits: ["ordre des sections enregistré (gratuit)"] } : x))); }
+        try { await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "sections-ordre", ordre: d.ordre.map(String).slice(0, 40) }); setEchanges((l) => l.map((x, k) => (k === n ? { ...x, etat: "ok", faits: ["ordre des sections enregistré (sans IA)"] } : x))); }
         catch (x) { setEchanges((l) => l.map((y, k) => (k === n ? { ...y, etat: "ko", erreur: x.message } : y))); setCle((k) => k + 1); }
         return;
       }
       // Image cliquée : un bandeau propose de choisir la photo (le navigateur n'ouvre le choix de fichier que sur un vrai clic)
-      if (d.type === "bingoo-atelier-image" && app && d.src) { imageVisee.current = String(d.src); setImageCible(String(d.description ?? "cette image").slice(0, 80)); return; }
+      if (d.type === "bingoo-atelier-image" && app && d.src) { imageVisee.current = String(d.src); setImageCible(String(d.description ?? "cette image").slice(0, 80)); if (d.double) setOutil("image"); return; }
       if (d.type === "bingoo-atelier-texte" && app) {
         const avant = String(d.avant ?? ""), apres = String(d.apres ?? "");
         const n = echanges.length, versionAvant = app.version;
         setEchanges((l) => [...l, { moi: `Texte : « ${avant.slice(0, 60)} » → « ${apres.slice(0, 60)} »`, etat: "encours" }]);
         try {
           const r = await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "texte", avant, apres, ecran: d.ecran });
-          if (r?.ok && r.n) { setEchanges((l) => l.map((x, k) => (k === n ? { ...x, etat: "ok", faits: ["texte modifié (gratuit)"], versionAvant } : x))); await recharger(); }
+          if (r?.ok && r.n) { setEchanges((l) => l.map((x, k) => (k === n ? { ...x, etat: "ok", faits: ["texte modifié (retouche sans IA)"], versionAvant } : x))); await recharger(); }
           else { setEchanges((l) => l.filter((_, k) => k !== n)); envoyer(`Remplace le texte « ${avant} » par « ${apres} »`, String(d.ecran ?? "").startsWith("_") ? "" : d.ecran); }
         } catch (x) { setEchanges((l) => l.map((y, k) => (k === n ? { ...y, etat: "ko", erreur: x.message } : y))); }
       }
@@ -546,7 +546,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
       c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
       const { url } = await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "image", image: c.toDataURL(f.type === "image/png" ? "image/png" : "image/jpeg", 0.88) });
       await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "image-remplacer", avant, url });
-      setEchanges((l) => l.map((x, k2) => (k2 === n ? { ...x, etat: "ok", faits: ["image remplacée (gratuit)"] } : x)));
+      setEchanges((l) => l.map((x, k2) => (k2 === n ? { ...x, etat: "ok", faits: ["image remplacée (retouche sans IA)"] } : x)));
       await recharger(); setCle((k2) => k2 + 1);
     } catch (x) { setEchanges((l) => l.map((y, k2) => (k2 === n ? { ...y, etat: "ko", erreur: x.message } : y))); }
   };
@@ -561,7 +561,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     try {
       if (polices) await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "police", ...polices });
       if (couleurEssai) await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "couleur", couleur: couleurEssai });
-      setEchanges((l) => l.map((x, k) => (k === n ? { ...x, etat: "ok", faits: ["style enregistré (gratuit)"] } : x))); setPolices(null); setCouleurEssai(null); setOutil(null); await recharger(); setCle((k) => k + 1);
+      setEchanges((l) => l.map((x, k) => (k === n ? { ...x, etat: "ok", faits: ["style enregistré (retouche sans IA)"] } : x))); setPolices(null); setCouleurEssai(null); setOutil(null); await recharger(); setCle((k) => k + 1);
     } catch (x) { setEchanges((l) => l.map((y, k) => (k === n ? { ...y, etat: "ko", erreur: x.message } : y))); }
   };
   // Image jointe : réduite dans le navigateur (1600 px au plus), puis déposée chez Bingoo!
@@ -875,7 +875,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
                 {(conso.mod?.utilise ?? 0) >= (conso.mod?.max ?? 30) && conso.credits <= 0 ? <> · {ws?.plan === "explorer_pro" ? <button type="button" onClick={() => nav("/abonnement#lancer-pro")} className="font-semibold text-[#1765E8] underline">passer à Lancer Pro (100 par mois)</button> : <button type="button" onClick={() => nav("/abonnement")} className="font-semibold text-ink-soft underline">recharger des crédits</button>}</> : <> · <button type="button" onClick={() => nav("/abonnement")} className="underline-offset-2 hover:underline">recharger</button></>}
                 {conso.repart ? <> · nouvelles modifications le {(() => { const d = new Date(conso.repart); return (d.getDate() === 1 ? "1er" : d.getDate()) + " " + d.toLocaleDateString("fr-FR", { month: "long" }); })()}</> : null}
               </p>}
-              <p>Double-clic sur un texte de l'aperçu pour le modifier : gratuit, ne compte pas dans tes modifications.</p>
+              <p>Double-clic sur un texte ou une image de l'aperçu pour le changer, ou outils Image et Style : sans IA, hors de tes modifications.{conso?.retouches ? <> Retouches : <b className="text-ink-soft tabular-nums">{conso.retouches.utilise} sur {conso.retouches.max}</b> ce mois, puis 1 crédit les 10.</> : null}</p>
             </div>
           </form>
         </section>
@@ -887,7 +887,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
               {[["ordi", "Ordinateur"], ["tel", "Téléphone"]].map(([k, l]) => <button key={k} onClick={() => setVue(k)} className={cx("rounded-md px-2.5 py-1", vue === k ? "bg-ink text-white" : "text-ink-soft")}>{l}</button>)}
             </div>
             <div className="flex rounded-lg border border-line bg-white p-0.5 text-[12.5px] font-semibold">
-              {[["texte", "✎ Modifier un texte", "Clique sur un texte de l'aperçu pour le réécrire sur place (gratuit). Astuce : un double-clic sur un texte marche aussi"], ["pointer", "◎ Sélectionner", "Clique sur un élément de l'aperçu : change sa couleur, sa taille, son texte, ou demande à Bingoo!"], ["commenter", "💬 Commenter", "Épingle une remarque sur un élément ; Bingoo! les traite toutes d'un coup"], ...(app?.spec?.site?.page?.sections?.length > 1 ? [["sections", "⠿ Sections", "Fais glisser les sections de la page pour changer leur ordre (gratuit)"]] : []), ["image", "▣ Image", "Clique sur une image de l'aperçu pour la remplacer par la tienne (gratuit)"], ["police", "Aa Style", "Choisis les polices et la couleur principale de tout le projet, avec l'aperçu immédiat (gratuit)"]].map(([k, l, t]) => <button key={k} title={t} disabled={!fini} onClick={() => { setOutil((o) => (o === k ? null : k)); if (outil === k) deselectionner(); }} className={cx("rounded-md px-2.5 py-1 disabled:opacity-40", outil === k ? "bg-[#1765E8] text-white" : "text-ink-soft hover:text-ink")}>{l}</button>)}
+              {[["texte", "✎ Modifier un texte", "Clique sur un texte de l'aperçu pour le réécrire sur place (sans IA). Astuce : un double-clic sur un texte marche aussi"], ["pointer", "◎ Sélectionner", "Clique sur un élément de l'aperçu : change sa couleur, sa taille, son texte, ou demande à Bingoo!"], ["commenter", "💬 Commenter", "Épingle une remarque sur un élément ; Bingoo! les traite toutes d'un coup"], ...(app?.spec?.site?.page?.sections?.length > 1 ? [["sections", "⠿ Sections", "Fais glisser les sections de la page pour changer leur ordre (sans IA)"]] : []), ["image", "▣ Image", "Clique sur une image de l'aperçu pour la remplacer par la tienne (sans IA)"], ["police", "Aa Style", "Choisis les polices et la couleur principale de tout le projet, avec l'aperçu immédiat (sans IA)"]].map(([k, l, t]) => <button key={k} title={t} disabled={!fini} onClick={() => { setOutil((o) => (o === k ? null : k)); if (outil === k) deselectionner(); }} className={cx("rounded-md px-2.5 py-1 disabled:opacity-40", outil === k ? "bg-[#1765E8] text-white" : "text-ink-soft hover:text-ink")}>{l}</button>)}
             </div>
             <div className="relative">
               <button onClick={ouvrirHistorique} disabled={!fini} className="rounded-lg border border-line bg-white px-2.5 py-1.5 text-[12.5px] font-semibold text-ink-soft hover:text-ink disabled:opacity-40">Historique</button>

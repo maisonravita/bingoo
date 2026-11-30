@@ -293,7 +293,23 @@ export const PACKS: Record<string, { label: string; price: number; credit: numbe
   c150: { label: "150 crédits", price: 49.99, credit: 0, work: "2 autres SaaS et 15 vidéos", credits: 150 },
 };
 /** Ce que coûte chaque action en crédits Bingoo! */
-export const COUT_CREDITS = { modification: 1, video: 2, video_retouche: 1, saas: 60, site: 30 };
+export const COUT_CREDITS = { modification: 1, video: 2, video_retouche: 1, saas: 60, site: 30, retouches: 1 };
+/** Retouches directes dans l'atelier (texte, image, couleur, police, ordre des sections) : sans IA, comprises chaque mois ;
+ *  au-delà, 1 crédit (COUT_CREDITS.retouches) les RETOUCHES_PAR_CREDIT suivantes. */
+export const RETOUCHES_MOIS: Record<string, number> = { explorer: 30, explorer_pro: 100, site: 100, lancer_pro: 300, business: 300, video: 30, fondateur: 1000 };
+export const RETOUCHES_PAR_CREDIT = 10;
+export async function retoucheDirecte(wsId: string, plan: string | null | undefined, quoi: string) {
+  const max = RETOUCHES_MOIS[plan ?? ""] ?? 30;
+  const { count } = await admin.from("activity").select("id", { count: "exact", head: true }).eq("workspace_id", wsId).eq("kind", "retouche").gte("created_at", monthStart());
+  const utilise = count ?? 0;
+  // Au-delà des retouches comprises : 1 crédit au début de chaque tranche de 10
+  if (utilise >= max && (utilise - max) % RETOUCHES_PAR_CREDIT === 0) {
+    const { data } = await admin.rpc("credits_depenser", { p_ws: wsId, p_n: COUT_CREDITS.retouches, p_motif: `${RETOUCHES_PAR_CREDIT} retouches en plus` });
+    if (!data) throw new HttpError(402, `Tu as fait tes ${max} retouches comprises ce mois-ci. 1 crédit = ${RETOUCHES_PAR_CREDIT} retouches de plus : recharge tes crédits dans Abonnement, ou attends le 1er du mois.`);
+  }
+  await admin.from("activity").insert({ workspace_id: wsId, kind: "retouche", summary: quoi.slice(0, 80) });
+  return { utilise: utilise + 1, max };
+}
 export async function creditsSolde(wsId: string): Promise<number> {
   const { data } = await admin.rpc("credits_solde", { p_ws: wsId });
   return Number(data ?? 0);

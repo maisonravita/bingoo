@@ -122,9 +122,9 @@ function Credits({ ai, packs, busy, onBuy, saas }) {
 }
 
 // Crédits Bingoo! : une modification en plus, une vidéo en plus, un autre site ou SaaS
-const ACTIONS_CREDITS = [["Une modification en plus", "modification", "au-delà de celles du mois"], ["Une vidéo en plus", "video", "au-delà de celles du mois"], ["Un autre site", "site", "au-delà de ceux compris"], ["Un autre SaaS", "saas", "au-delà de ceux compris"]];
+const ACTIONS_CREDITS = [["Une modification en plus", "modification", "au-delà de celles du mois"], ["Une vidéo en plus", "video", "au-delà de celles du mois"], ["10 retouches en plus", "retouches", "texte, image, couleur, au-delà des comprises"], ["Un autre site", "site", "au-delà de ceux compris"], ["Un autre SaaS", "saas", "au-delà de ceux compris"]];
 // Ce que l'abonné a utilisé ce mois-ci, face aux limites de sa formule
-const LIGNES_MOIS = [["construire", "Constructions de SaaS", "Reconstruire ou repartir de zéro"], ["modifier", "Modifications dans l'Atelier", "Au-delà : 1 crédit la modification"], ["videos", "Vidéos motion design", "Au-delà : 2 crédits la vidéo"], ["tiktok", "Recherches TikTok", "Vidéos et comptes à étudier"], ["pareil", "Scripts « Faire pareil »", "Une vidéo TikTok adaptée à ton SaaS"], ["scripts", "Lots de 10 scripts vidéo", "Prêts à tourner, 40 par mois"]];
+const LIGNES_MOIS = [["construire", "Constructions de SaaS", "Reconstruire ou repartir de zéro"], ["modifier", "Modifications dans l'Atelier", "Au-delà : 1 crédit la modification"], ["videos", "Vidéos motion design", "Au-delà : 2 crédits la vidéo"], ["retouches", "Retouches directes", "Texte, image, couleur, police, sans IA · au-delà : 1 crédit les 10"], ["tiktok", "Recherches TikTok", "Vidéos et comptes à étudier"], ["pareil", "Scripts « Faire pareil »", "Une vidéo TikTok adaptée à ton SaaS"], ["scripts", "Lots de 10 scripts vidéo", "Prêts à tourner, 40 par mois"]];
 function MoisEnCours({ l }) {
   if (!l?.mois) return null;
   const ia = l.ia ?? { pct: 0 };
@@ -165,11 +165,11 @@ function CreditsBingoo({ c, packs, busy, onBuy, payments }) {
         <div><p className="text-[13px] text-white/50">Au-delà de ton mois</p><h2 className="mt-1 text-[34px] sm:text-[44px] font-medium leading-none tracking-[-.04em]">Tes crédits</h2></div>
         <p className="rounded-full border border-white/15 bg-white/[.05] px-4 py-2 text-sm text-white/60 backdrop-blur-xl">Solde : <b className="text-white tnum">{c ? `${c.solde} crédit${c.solde > 1 ? "s" : ""}` : "…"}</b></p>
       </div>
-      <div className="mt-6 grid gap-2 sm:grid-cols-4">
+      <div className="mt-6 grid gap-2 sm:grid-cols-3 lg:grid-cols-5">
         {ACTIONS_CREDITS.map(([l, k, sous]) => (
           <div key={k} className="rounded-2xl border border-white/10 bg-white/[.03] px-4 py-3 backdrop-blur-xl">
             <p className="text-[13.5px] font-medium">{l}</p>
-            <p className="mt-0.5 text-[12.5px] text-white/50"><b className="text-white">{c?.couts?.[k] ?? { modification: 1, video: 2, site: 30, saas: 60 }[k]} crédit{k === "modification" ? "" : "s"}</b> · {sous}</p>
+            <p className="mt-0.5 text-[12.5px] text-white/50"><b className="text-white">{c?.couts?.[k] ?? { modification: 1, video: 2, site: 30, saas: 60, retouches: 1 }[k]} crédit{["modification", "retouches"].includes(k) ? "" : "s"}</b> · {sous}</p>
           </div>))}
       </div>
       <div className="mt-4 grid gap-4 sm:grid-cols-3">

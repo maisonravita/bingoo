@@ -2040,7 +2040,9 @@ function Racine() {
   const bloquer = (e) => { if (!mode || window.__bingooPoignees?.contient(e.target)) return false; e.preventDefault(); e.stopPropagation(); return true; };
   addEventListener("mousedown", bloquer, true);
   // Dans l'atelier, un double-clic sur un texte le rend modifiable, même sans choisir l'outil
-  addEventListener("dblclick", (e) => { if (!atelier || mode) return; const el = cibleTexte(e.target); if (!el) return; e.preventDefault(); e.stopPropagation(); mode = "texte"; temporaire = true; el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); }, true);
+  addEventListener("dblclick", (e) => { if (!atelier || mode) return; const el = cibleTexte(e.target);
+    // Double-clic sur une image : elle est choisie, l'atelier propose « Choisir ma photo »
+    if (!el) { const img = window.__bingooImageSous?.(e.clientX, e.clientY); if (!img) return; e.preventDefault(); e.stopPropagation(); choisi = img; placer(cadreChoisi, img); envoyer({ type: "bingoo-atelier-image", double: true, src: img.getAttribute("src") || "", description: decrire(img), largeur: img.naturalWidth || 0, hauteur: img.naturalHeight || 0 }); return; } e.preventDefault(); e.stopPropagation(); mode = "texte"; temporaire = true; el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); }, true);
   addEventListener("click", (e) => {
     if (!bloquer(e)) return;
     if (mode === "sections") return;
