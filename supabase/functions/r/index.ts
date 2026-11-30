@@ -1035,7 +1035,7 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
       await quota(ws.id, "edition_directe", 300);
       const { saasEditionDirecte } = await import("../_shared/app-build.ts");
       const r = await avecRetouche(ws.id, ws.plan, b.quoi, () => saasEditionDirecte(app.id, b));
-      await log(ws.id, "app_reglage", b.quoi === "police" ? `Polices : ${String(b.titres).slice(0, 30)} / ${String(b.texte).slice(0, 30)}` : b.quoi === "couleur" ? `Couleur principale : ${String(b.couleur).slice(0, 7)}` : b.quoi === "sections-ordre" ? "Ordre des sections modifié" : "Image remplacée");
+      await log(ws.id, "app_reglage", b.quoi === "police" ? `Polices : ${String(b.titres).slice(0, 30)} / ${String(b.texte).slice(0, 30)}` : b.quoi === "couleur" ? `Couleur principale : ${String(b.couleur).slice(0, 7)}` : b.quoi === "sections-ordre" ? "Ordre des sections modifié" : b.quoi === "image-echanger" ? "Images échangées" : "Image remplacée");
       return r;
     }
     // Référencement : le titre et la description montrés par Google et les réseaux (texte seul, sans IA, gratuit)
