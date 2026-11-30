@@ -542,6 +542,45 @@ if (CONSTRUIRE === "retouche-image") {
   }
   await ctx.close();
 }
+// CONSTRUIRE=maquettes : toutes les nouveautés photographiées (IDEE = « espace payé:espace gratuit »)
+if (CONSTRUIRE === "maquettes") {
+  const [wsP, wsG] = String(process.env.IDEE || "").split(":").map((x) => x.replace(/[^a-f0-9-]/g, ""));
+  const vue = async (page, nom, plein = false) => { await page.screenshot({ path: `${DOSSIER}/${nom}.png`, fullPage: plein }); console.log("✓", nom); };
+  const aller = async (page, chemin, att = 7000) => { await page.goto(`${SITE}/?c=${Date.now()}#${chemin}`, { waitUntil: "domcontentloaded", timeout: 60000 }).catch(() => null); await page.waitForTimeout(att); };
+  // 1. Accueil sans compte : l'idée, le démarrage, puis « On se connaît ? »
+  { const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR" }); const p = await c.newPage();
+    await p.goto(`${SITE}/?c=${Date.now()}#/accueil`, { waitUntil: "domcontentloaded", timeout: 60000 }).catch(() => null); await p.waitForTimeout(3000);
+    await p.locator("#idee").fill("Le site de mon salon de coiffure à Lyon"); await vue(p, "m01-accueil-idee");
+    await p.getByRole("button", { name: /Construire mon idée/ }).first().click(); await p.waitForTimeout(1300); await vue(p, "m02-demarrage");
+    await p.waitForTimeout(2200); await vue(p, "m03-on-se-connait");
+    await p.getByRole("button", { name: "Créer un compte" }).click().catch(() => null); await p.waitForTimeout(600); await vue(p, "m04-creer-compte");
+    await p.goto(`${SITE}/?c=${Date.now()}#/accueil`, { waitUntil: "domcontentloaded" }).catch(() => null); await p.waitForTimeout(2500);
+    await p.evaluate(() => document.getElementById("tarifs")?.scrollIntoView()); await p.waitForTimeout(1500); await vue(p, "m05-tarifs");
+    await c.close(); }
+  // 2. Compte gratuit : « Choisis ton offre » juste après le compte
+  if (wsG) {
+    await q(`update workspaces set plan = 'essai', plan_status = 'trialing', onboarded = true where id = ${lit(wsG)}`);
+    const { ctx, page } = await ouvrir(wsG, { "bingoo-idee": { texte: "Le site de mon salon de coiffure à Lyon", type: "site", at: Date.now() } });
+    await aller(page, "/explorer/idee", 6000); await vue(page, "m06-choisis-ton-offre");
+    await aller(page, "/explorer/projets", 6000); await vue(page, "m07-gratuit-mes-projets");
+    await ctx.close();
+  }
+  // 3. Compte payé : le menu, Mes projets, l'accueil du projet, l'atelier et ses versions, la vidéo, le domaine
+  {
+    const { ctx, page } = await ouvrir(wsP);
+    await aller(page, "/explorer/projets", 8000); await vue(page, "m08-mes-projets", true);
+    await aller(page, "/explorer/mon-saas", 9000); await vue(page, "m09-accueil-projet");
+    await aller(page, "/explorer/atelier", 12000); await vue(page, "m10-atelier");
+    const v = page.getByRole("button", { name: /Versions/ }); if (await v.count()) { await v.first().click(); await page.waitForTimeout(2500); await vue(page, "m11-atelier-versions"); } else console.log("✗ pas de bouton Versions");
+    await aller(page, "/explorer/nouveau", 5000); await vue(page, "m12-creer");
+    await aller(page, "/explorer/motion", 9000); await vue(page, "m13-video");
+    const vo = page.getByRole("button", { name: /Voix off/ }); if (await vo.count()) { await vo.first().click(); await page.waitForTimeout(1200); await vue(page, "m14-voix-off"); } else console.log("· pas de vidéo ouverte pour la voix off");
+    await aller(page, "/explorer/reglages-saas?onglet=domaine", 8000); await vue(page, "m15-domaine");
+    await aller(page, "/explorer", 8000); await vue(page, "m16-saas-a-succes");
+    await aller(page, "/reglages", 5000); await vue(page, "m17-profil");
+    await ctx.close();
+  }
+}
 // CONSTRUIRE=code-promo : page Abonnement (IDEE = « espace:CODE ») : un faux code (refusé), puis le vrai (accepté)
 if (CONSTRUIRE === "code-promo") {
   const [wsP, vrai = ""] = String(process.env.IDEE || "").split(":");
@@ -2257,7 +2296,7 @@ if (CONSTRUIRE === "spec") {
     await page.screenshot({ path: `${DOSSIER}/atelier-${CAS}-fin.png`, fullPage: true }).catch(() => null);
   }
   await ctx.close();
-} else if (["images-app", "rubans", "parcours-site", "accueil-frappe", "accueil-idee", "accueil-section", "page-longue", "page-tel", "film-site", "page-membre", "retouche-image", "retouche-plus", "code-promo", "objets-3d", "vitrine3d", "video-accueil", "modeles-video"].includes(CONSTRUIRE) || CONSTRUIRE === "page-modeles" || CONSTRUIRE === "recap-mail" || CONSTRUIRE === "arret" || CONSTRUIRE === "mon-site" || CONSTRUIRE === "accueil-complet" || CONSTRUIRE === "realisations" || CONSTRUIRE === "audit-tour" || CONSTRUIRE === "accueil-visuels" || CONSTRUIRE === "film-cartes" || CONSTRUIRE === "film-presentation" || CONSTRUIRE === "modele-site" || CONSTRUIRE === "verif-offres" || CONSTRUIRE === "abonnement" || CONSTRUIRE === "gratuit" || CONSTRUIRE === "premier-client" || CONSTRUIRE === "audit" || CONSTRUIRE === "motion" || CONSTRUIRE === "video-produit" || CONSTRUIRE === "film" || CONSTRUIRE === "selection" || CONSTRUIRE === "plan" || CONSTRUIRE === "quatre" || CONSTRUIRE === "photos" || CONSTRUIRE === "diag-site" || CONSTRUIRE === "vitrine" || CONSTRUIRE === "connecteurs" || CONSTRUIRE === "pages" || CONSTRUIRE === "videos-varies" || CONSTRUIRE === "lien-public" || CONSTRUIRE === "stores" || CONSTRUIRE === "style-outil" || CONSTRUIRE === "brouillon" || CONSTRUIRE === "connexions" || CONSTRUIRE === "rdv-photos" || CONSTRUIRE === "acompte" || CONSTRUIRE === "marche" || CONSTRUIRE === "marche-paye" || CONSTRUIRE === "marche-locataire" || CONSTRUIRE === "flux" || CONSTRUIRE === "semis" || CONSTRUIRE === "plan-apercu" || CONSTRUIRE === "motion-style" || CONSTRUIRE === "modeles-video" || CONSTRUIRE === "video-images" || CONSTRUIRE === "video-clip" || CONSTRUIRE === "automatisations" || CONSTRUIRE === "gratuit-ia" || CONSTRUIRE === "visiteur-apercu" || CONSTRUIRE === "galerie" || CONSTRUIRE === "vitrine-accueil" || CONSTRUIRE === "edition-directe" || CONSTRUIRE === "modif-rendue" || CONSTRUIRE === "support" || CONSTRUIRE === "support-ecran" || CONSTRUIRE === "blog" || CONSTRUIRE === "pages") {
+} else if (["images-app", "rubans", "parcours-site", "accueil-frappe", "accueil-idee", "accueil-section", "page-longue", "page-tel", "film-site", "page-membre", "retouche-image", "retouche-plus", "code-promo", "maquettes", "objets-3d", "vitrine3d", "video-accueil", "modeles-video"].includes(CONSTRUIRE) || CONSTRUIRE === "page-modeles" || CONSTRUIRE === "recap-mail" || CONSTRUIRE === "arret" || CONSTRUIRE === "mon-site" || CONSTRUIRE === "accueil-complet" || CONSTRUIRE === "realisations" || CONSTRUIRE === "audit-tour" || CONSTRUIRE === "accueil-visuels" || CONSTRUIRE === "film-cartes" || CONSTRUIRE === "film-presentation" || CONSTRUIRE === "modele-site" || CONSTRUIRE === "verif-offres" || CONSTRUIRE === "abonnement" || CONSTRUIRE === "gratuit" || CONSTRUIRE === "premier-client" || CONSTRUIRE === "audit" || CONSTRUIRE === "motion" || CONSTRUIRE === "video-produit" || CONSTRUIRE === "film" || CONSTRUIRE === "selection" || CONSTRUIRE === "plan" || CONSTRUIRE === "quatre" || CONSTRUIRE === "photos" || CONSTRUIRE === "diag-site" || CONSTRUIRE === "vitrine" || CONSTRUIRE === "connecteurs" || CONSTRUIRE === "pages" || CONSTRUIRE === "videos-varies" || CONSTRUIRE === "lien-public" || CONSTRUIRE === "stores" || CONSTRUIRE === "style-outil" || CONSTRUIRE === "brouillon" || CONSTRUIRE === "connexions" || CONSTRUIRE === "rdv-photos" || CONSTRUIRE === "acompte" || CONSTRUIRE === "marche" || CONSTRUIRE === "marche-paye" || CONSTRUIRE === "marche-locataire" || CONSTRUIRE === "flux" || CONSTRUIRE === "semis" || CONSTRUIRE === "plan-apercu" || CONSTRUIRE === "motion-style" || CONSTRUIRE === "modeles-video" || CONSTRUIRE === "video-images" || CONSTRUIRE === "video-clip" || CONSTRUIRE === "automatisations" || CONSTRUIRE === "gratuit-ia" || CONSTRUIRE === "visiteur-apercu" || CONSTRUIRE === "galerie" || CONSTRUIRE === "vitrine-accueil" || CONSTRUIRE === "edition-directe" || CONSTRUIRE === "modif-rendue" || CONSTRUIRE === "support" || CONSTRUIRE === "support-ecran" || CONSTRUIRE === "blog" || CONSTRUIRE === "pages") {
   console.log("Compte gratuit photographié");
 } else if (!CONSTRUIRE) {
   const { ctx, page } = await ouvrir(ws);
