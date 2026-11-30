@@ -562,7 +562,14 @@ if (CONSTRUIRE === "retouche-plus") {
       await ech.first().click(); await page.waitForTimeout(800);
       deux[1] = await viser(1); await page.waitForTimeout(700); deux[1] = await viser(1);
       await page.screenshot({ path: `${DOSSIER}/plus-1-echange-attente.png` });
-      if (!deux[1]) console.log("✗ pas de seconde image"); else { await page.mouse.click(boite.x + deux[1].x, boite.y + deux[1].y); await page.waitForTimeout(12000); }
+      if (!deux[1]) console.log("✗ pas de seconde image"); else {
+        // Diagnostic : ce que l'aperçu reçoit au clic (compteurs et noms de balises seulement)
+        f = await page_(); await f?.evaluate(() => { window.__diag = []; addEventListener("click", (e) => window.__diag.push(["clic", e.target.tagName, Math.round(e.clientX), Math.round(e.clientY), !!window.__bingooImageSous?.(e.clientX, e.clientY)]), true); const pm = window.parent.postMessage.bind(window.parent); window.parent.postMessage = (m, o) => { window.__diag.push(["msg", m?.type]); return pm(m, o); }; }).catch(() => null);
+        const ifr = await f?.frameElement?.().then((h) => h.boundingBox()).catch(() => null);
+        console.log("   · cadre extérieur", JSON.stringify(boite), "intérieur", JSON.stringify(ifr), "visé", JSON.stringify([deux[1].x, deux[1].y]));
+        await page.mouse.click((ifr?.x ?? boite.x) + deux[1].x, (ifr?.y ?? boite.y) + deux[1].y); await page.waitForTimeout(12000);
+        console.log("   · reçu", JSON.stringify(await f?.evaluate(() => window.__diag).catch(() => "?")));
+      }
       await page.screenshot({ path: `${DOSSIER}/plus-2-echangees.png` });
       f = await page_();
       const apres = await f?.evaluate(([a, b]) => { const l = [...document.querySelectorAll("img")].map((x) => x.getAttribute("src")); return { a: l.indexOf(a), b: l.indexOf(b) }; }, [deux[0].src, deux[1].src]).catch(() => null);
