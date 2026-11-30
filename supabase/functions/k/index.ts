@@ -518,6 +518,23 @@ const routes: Record<string, (req: Request, b: Body) => Promise<unknown>> = {
     const { arretAbonnement } = await import("../_shared/growth.ts");
     return await arretAbonnement(ws as never, userId, b as Record<string, unknown>);
   },
+  // Code promo Bingoo! : ouvre une offre complète quelques jours (réservé au propriétaire de l'espace)
+  async "code-promo"(req, b) {
+    const { ws, userId, role } = await requireMember(req, b.workspace_id);
+    if (role !== "owner") throw new HttpError(403, "Seul le propriétaire de l'espace peut utiliser un code promo.");
+    const code = String(b.code ?? "").trim().toUpperCase();
+    if (!/^[A-Z0-9-]{4,32}$/.test(code)) throw new HttpError(400, "Ce code n'existe pas ou n'est plus valable.");
+    // 10 essais par heure au plus (même quand l'abonnement est arrêté : le code sert justement à repartir)
+    const { count: essais } = await admin.from("activity").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).eq("kind", "code_promo_essai").gte("created_at", new Date(Date.now() - 3600e3).toISOString());
+    if ((essais ?? 0) >= 10) throw new HttpError(429, "Trop d'essais : réessaie dans une heure.");
+    await log(ws.id, "code_promo_essai", "Essai d'un code promo");
+    const { data, error } = await admin.rpc("code_promo_utiliser", { p_code: code, p_ws: ws.id });
+    if (error) throw new HttpError(500, "Code promo : réessaie dans un instant.");
+    const r = data as { ok: boolean; erreur?: string; plan?: string; jusqu_au?: string };
+    if (!r?.ok) throw new HttpError(400, r?.erreur ?? "Ce code n'existe pas ou n'est plus valable.");
+    await log(ws.id, "abonnement", `Code promo utilisé : offre ${r.plan} jusqu'au ${r.jusqu_au}`);
+    return r;
+  },
   async "billing-portal"(req, b) {
     const { ws, userId } = await requireMember(req, b.workspace_id);
     return await portal(ws, userId);

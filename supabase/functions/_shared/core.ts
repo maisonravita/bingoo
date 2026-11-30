@@ -148,7 +148,7 @@ export function assertPlan(ws: PlanFields) {
   if (!(plan in PLANS)) throw new HttpError(402, "Formule inconnue : choisis une formule dans Réglages → Abonnement.");
   // Pack de démarrage : un mois, puis l'abonnement prend le relais
   const fin = (ws as { pack_ends?: string | null }).pack_ends;
-  if (fin && !(ws as { stripe_subscription?: string | null }).stripe_subscription && fin < new Date().toISOString().slice(0, 10)) throw new HttpError(402, "Ton mois de démarrage est fini : choisis ton abonnement dans Abonnement pour continuer (ton projet est gardé).");
+  if (fin && !(ws as { stripe_subscription?: string | null }).stripe_subscription && fin < new Date().toISOString().slice(0, 10)) throw new HttpError(402, "Ta période offerte (mois de démarrage ou code promo) est finie : choisis ton abonnement dans Abonnement pour continuer (ton projet est gardé).");
   // Liste blanche : seuls un abonnement réglé ou une période d'essai Stripe donnent accès aux actions payantes
   const st = ws.plan_status ?? "";
   if (st === "active" || st === "trialing") return;

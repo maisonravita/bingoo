@@ -389,6 +389,7 @@ export default function Abonnement() {
           <a href={`mailto:${CONTACT}?subject=${encodeURIComponent("Bingoo! Entreprise : demande de devis")}`} className="rounded-full border border-white/30 px-5 py-2.5 text-[14px] font-medium hover:bg-white hover:text-black">Nous écrire</a>
         </div>
         {arret && !arret.arret_prevu && !arret.en_pause && <div className="mt-8"><Arret ws={ws} etat={arret} onChange={() => { chargerArret(); reload(); }} /></div>}
+        <CodePromo ws={ws} onOk={reload} />
         <p className="mt-6 text-[12px] text-white/35">Paiement sécurisé par Stripe. Facture avec TVA envoyée chaque mois. Code promo accepté à l'étape de paiement.</p>
       </div>
     </div>
@@ -411,5 +412,29 @@ function PackCarte({ demarrage, finPack, busy, payments, onGo }) {
       {finPack && <p className="mt-4 text-[12.5px] text-white/55">Ton mois de démarrage va jusqu'au {finPack.toLocaleDateString("fr-FR")}.</p>}
       <button disabled={!!busy || !payments} onClick={() => onGo(choix)} className={BOUTON}>{busy === "pack-" + choix ? "…" : `Commencer pour ${eur(demarrage.price)} €`}</button>
     </div>
+  );
+}
+
+// « J'ai un code promo » : ouvre une offre complète pendant quelques jours, sans carte
+function CodePromo({ ws, onOk }) {
+  const toast = useToast();
+  const [ouvert, setOuvert] = useState(false), [code, setCode] = useState(""), [occupe, setOccupe] = useState(false);
+  const valider = async (e) => {
+    e.preventDefault(); if (!code.trim() || occupe) return; setOccupe(true);
+    try {
+      const r = await fn("code-promo", { workspace_id: ws.id, code: code.trim() });
+      const fin = r.jusqu_au ? new Date(r.jusqu_au).toLocaleDateString("fr-FR", { day: "numeric", month: "long" }) : "";
+      toast(`Code accepté : tout Bingoo! est ouvert${fin ? ` jusqu'au ${fin}` : ""}.`, "good"); setCode(""); setOuvert(false); onOk?.();
+    } catch (x) { toast(x.message, "bad"); }
+    setOccupe(false);
+  };
+  if (!ouvert) return <button type="button" onClick={() => setOuvert(true)} className="mt-10 text-[13.5px] text-white/60 underline underline-offset-4 hover:text-white">J'ai un code promo</button>;
+  return (
+    <form onSubmit={valider} className="mt-10 flex max-w-[460px] flex-wrap items-center gap-2">
+      <input autoFocus value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="TON CODE" aria-label="Code promo" maxLength={32}
+        className="min-w-0 flex-1 rounded-full border border-white/20 bg-white/10 px-4 py-2.5 text-[14px] uppercase tracking-[.08em] text-white placeholder:text-white/35 focus:border-white/50 focus:outline-none" />
+      <button type="submit" disabled={occupe || !code.trim()} className="rounded-full bg-[#D9F96B] px-5 py-2.5 text-[14px] font-semibold text-[#0B1B33] disabled:opacity-50">{occupe ? "…" : "Valider"}</button>
+      <button type="button" onClick={() => { setOuvert(false); setCode(""); }} className="px-2 text-[13px] text-white/50 hover:text-white">Annuler</button>
+    </form>
   );
 }
