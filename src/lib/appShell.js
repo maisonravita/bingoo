@@ -2062,7 +2062,7 @@ function Racine() {
     if (mode === "image") { const img = window.__bingooImageSous(e.clientX, e.clientY); if (!img) return; choisi = img; montrer(null); placer(cadreChoisi, img); envoyer({ type: "bingoo-atelier-image", src: img.getAttribute("src") || "", description: decrire(img), largeur: img.naturalWidth || 0, hauteur: img.naturalHeight || 0 }); return; }
     if (mode === "pointer" || mode === "commenter") {
       // Un voile ou un cadre vide posé sur une photo : c'est la photo qu'on choisit (pour la cadrer, l'échanger…)
-      let el = e.target; if (el.tagName !== "IMG" && !(el.innerText || "").trim()) { const img = window.__bingooImageSous(e.clientX, e.clientY); if (img) el = img; }
+      let el = e.target; if (el.tagName !== "IMG" && ![...el.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim()) && !el.closest("a,button,input,textarea,select,label")) { const img = window.__bingooImageSous(e.clientX, e.clientY); if (img) el = img; }
       choisi = el; montrer(null); placer(cadreChoisi, choisi); envoyer(decrireChoisi(choisi)); return;
     }
     const el = cibleTexte(e.target); if (!el) return;
