@@ -557,7 +557,7 @@ if (CONSTRUIRE === "retouche-plus") {
   else {
     await page.mouse.dblclick(deux[0].x, deux[0].y); await page.waitForTimeout(1200);
     const ech = page.getByRole("button", { name: /Échanger/ });
-    if (!(await ech.count())) console.log("✗ pas de bouton Échanger");
+    if (!(await ech.count())) { console.log("✗ pas de bouton Échanger", JSON.stringify(deux[0]), JSON.stringify(boite)); await page.screenshot({ path: `${DOSSIER}/plus-0-double.png` }); }
     else {
       await ech.first().click(); await page.waitForTimeout(800);
       deux[1] = await viser(1); await page.waitForTimeout(700); deux[1] = await viser(1);
