@@ -644,26 +644,9 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* Ce que tu peux créer : trois cartes et une carte Bingoo! (mascotte, bleu nuit, citron) qui mène au champ d'idée */}
+        {/* Le film de Bingoo! */}
         <section className="px-5 sm:px-10 pt-14 pb-20 text-center">
-          <p className="ciel-mono text-[11px] uppercase tracking-[.16em] text-ink">• Ce que tu peux créer</p>
-          <h2 className="mx-auto mt-5 max-w-[760px] text-[32px] sm:text-[44px] font-medium leading-[1.1] tracking-[-.04em] text-ink">Sites, logiciels et vidéos, construits pour toi</h2>
-          <p className="mx-auto mt-4 max-w-[480px] text-[15px] text-ink-soft">Que tu lances ton activité ou que tu la fasses grandir, Bingoo! s'occupe de la technique : toi, tu choisis.</p>
-          <button onClick={versIdee} className="ciel-mono mt-7 inline-flex items-center gap-3 rounded-full bg-[#0B1B33] py-1.5 pl-5 pr-1.5 text-[11.5px] uppercase tracking-[.14em] text-white hover:bg-black transition">Commencer <span className="grid h-8 w-8 place-items-center rounded-full bg-[#D9F96B] text-[#0B1B33]"><Arrow className="h-3.5 w-3.5" /></span></button>
-          <div className="mx-auto mt-12 grid max-w-[1120px] gap-3 rounded-[22px] bg-white/75 backdrop-blur-sm p-3 text-left md:grid-cols-[1fr_1fr_1fr_1.3fr]">
-            {[["Sites web", "Vitrine, rendez-vous, devis : un site complet avec ses photos, sur ton nom de domaine.", "M3 5h18v14H3zM3 9h18"], ["Logiciels SaaS", "Comptes clients, abonnements sur ton Stripe, espace d'administration : prêt à vendre.", "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"], ["Vidéos motion design", "20 secondes animées à tes couleurs, pour TikTok, Reels et ta page d'accueil.", "M8 5v14l11-7Z"]].map(([t, d, ic]) => (
-              <div key={t} className="flex min-h-[230px] flex-col rounded-[16px] bg-white p-5"><span className="grid h-9 w-9 place-items-center rounded-lg bg-[#D9F96B] text-[#0B1B33]"><svg viewBox="0 0 24 24" className="h-4.5 w-4.5" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={ic} /></svg></span><p className="mt-auto text-[18px] font-medium tracking-[-.02em] text-ink">{t}</p><p className="mt-2 text-[13px] leading-relaxed text-ink-soft">{d}</p></div>
-            ))}
-            <button onClick={versIdee} className="group relative flex min-h-[230px] flex-col justify-between overflow-hidden rounded-[16px] bg-[#0B1B33] p-5 text-left text-white">
-              <span className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full bg-[#1765E8]/40 blur-2xl" />
-              <img src={mascotte} alt="" className="relative h-14 w-auto self-start transition group-hover:-rotate-6" draggable={false} />
-              <span className="relative">
-                <span className="block text-[22px] font-medium leading-[1.15] tracking-[-.03em]">Une phrase suffit.<br />Bingoo! fait le reste.</span>
-                <span className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#D9F96B] py-1.5 pl-4 pr-1.5 text-[13px] font-semibold text-[#0B1B33]">Donner mon idée <span className="grid h-6 w-6 place-items-center rounded-full bg-[#0B1B33] text-white transition group-hover:translate-x-0.5">→</span></span>
-              </span>
-            </button>
-          </div>
-          <div id="film" className="mx-auto mt-16 max-w-[1120px] scroll-mt-24 text-left">
+          <div id="film" className="mx-auto max-w-[1120px] scroll-mt-24 text-left">
             <FilmAuto />
             <p className="mt-3 text-[13px] text-ink-faint">Film réel, accéléré : une idée tapée, Bingoo! qui construit, le résultat en ligne.</p>
           </div>
