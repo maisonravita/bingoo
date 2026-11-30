@@ -79,16 +79,6 @@ function useLectureAuto(ref) {
     return () => io.disconnect();
   }, [ref]);
 }
-function FilmAuto() {
-  const ref = useRef(null);
-  useLectureAuto(ref);
-  // Le film de 32 s (sans son) : l'idée, la construction en direct, un site qui te plaît, les SaaS qui marchent
-  return (
-    <div className="overflow-hidden rounded-[22px] bg-[#0B1B33] shadow-[0_40px_90px_-50px_rgba(11,27,51,.6)]">
-      <video ref={ref} src="/film-lancement.mp4?v=9" poster="/film-lancement.jpg?v=7" muted loop playsInline preload="metadata" aria-label="Film de présentation de Bingoo! : tu écris ton idée, Bingoo! la construit sous tes yeux (vraie construction accélérée), puis ses SaaS, sites et vidéos" className="w-full block aspect-video bg-white" />
-    </div>
-  );
-}
 
 // Le point d'entrée (façon Foundable) : un seul encadré pour l'idée OU l'adresse d'un site qui plaît.
 // Une adresse → Bingoo! lit ce site point par point (sans IA) et fait ta version, même style, ton nom, ton logo.
@@ -491,7 +481,7 @@ function VideoMotion({ versVideo }) {
   const ref = useRef(null);
   useLectureAuto(ref);
   return (
-    <div id="video-motion" className="mx-auto max-w-[1240px] scroll-mt-24 text-center">
+    <div id="film" className="mx-auto max-w-[1240px] scroll-mt-24 text-center">
       <p className="ciel-mono text-[11px] uppercase tracking-[.16em] text-ink">Vidéo motion design</p>
       <h2 className="mx-auto mt-5 max-w-[820px] text-[34px] sm:text-[52px] font-medium leading-[1.04] tracking-[-.045em] text-ink">Une idée qui prend vie.</h2>
       <p className="mx-auto mt-4 max-w-[520px] text-[16px] text-ink-soft">Ce film de 30 secondes a été fait par Bingoo! à partir d'un vrai site : la phrase tapée au clavier, le site qui se construit à l'écran, puis en ligne.</p>
@@ -666,10 +656,6 @@ export default function Landing() {
         <section className="px-5 sm:px-10 pt-14 pb-20 text-center">
           {/* Une vraie vidéo motion design faite par Bingoo!, en grand */}
           <VideoMotion versVideo={() => nav("/explorer/motion")} />
-          <div id="film" className="mx-auto mt-24 max-w-[1120px] scroll-mt-24 text-left">
-            <FilmAuto />
-            <p className="mt-3 text-[13px] text-ink-faint">Film réel, accéléré : une idée tapée, Bingoo! qui construit, le résultat en ligne.</p>
-          </div>
         </section>
 
         <div className="mx-auto max-w-[1200px]">
