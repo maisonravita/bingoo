@@ -493,7 +493,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
         setEchanges((l) => [...l, { moi: `Texte : « ${avant.slice(0, 60)} » → « ${apres.slice(0, 60)} »`, etat: "encours" }]);
         try {
           const r = await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "texte", avant, apres, ecran: d.ecran });
-          if (r?.ok && r.n) { setEchanges((l) => l.map((x, k) => (k === n ? { ...x, etat: "ok", faits: ["texte modifié (retouche sans IA)"], versionAvant } : x))); await recharger(); }
+          if (r?.ok && r.n) { setEchanges((l) => l.map((x, k) => (k === n ? { ...x, etat: "ok", faits: ["texte modifié (retouche sans IA)"], versionAvant } : x))); majConso(); await recharger(); }
           else { setEchanges((l) => l.filter((_, k) => k !== n)); envoyer(`Remplace le texte « ${avant} » par « ${apres} »`, String(d.ecran ?? "").startsWith("_") ? "" : d.ecran); }
         } catch (x) { setEchanges((l) => l.map((y, k) => (k === n ? { ...y, etat: "ko", erreur: x.message } : y))); }
       }
@@ -546,7 +546,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
       c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
       const { url } = await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "image", image: c.toDataURL(f.type === "image/png" ? "image/png" : "image/jpeg", 0.88) });
       await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "image-remplacer", avant, url });
-      setEchanges((l) => l.map((x, k2) => (k2 === n ? { ...x, etat: "ok", faits: ["image remplacée (retouche sans IA)"] } : x)));
+      setEchanges((l) => l.map((x, k2) => (k2 === n ? { ...x, etat: "ok", faits: ["image remplacée (retouche sans IA)"] } : x))); majConso();
       await recharger(); setCle((k2) => k2 + 1);
     } catch (x) { setEchanges((l) => l.map((y, k2) => (k2 === n ? { ...y, etat: "ko", erreur: x.message } : y))); }
   };
@@ -561,7 +561,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     try {
       if (polices) await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "police", ...polices });
       if (couleurEssai) await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "couleur", couleur: couleurEssai });
-      setEchanges((l) => l.map((x, k) => (k === n ? { ...x, etat: "ok", faits: ["style enregistré (retouche sans IA)"] } : x))); setPolices(null); setCouleurEssai(null); setOutil(null); await recharger(); setCle((k) => k + 1);
+      setEchanges((l) => l.map((x, k) => (k === n ? { ...x, etat: "ok", faits: ["style enregistré (retouche sans IA)"] } : x))); majConso(); setPolices(null); setCouleurEssai(null); setOutil(null); await recharger(); setCle((k) => k + 1);
     } catch (x) { setEchanges((l) => l.map((y, k) => (k === n ? { ...y, etat: "ko", erreur: x.message } : y))); }
   };
   // Image jointe : réduite dans le navigateur (1600 px au plus), puis déposée chez Bingoo!
