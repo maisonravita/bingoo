@@ -6,6 +6,7 @@ import { Badge, Button, Card, useToast } from "../components/ui";
 import { cx } from "../lib/utils";
 import { SubNav } from "../components/SubNav";
 import { modeExplorer } from "../lib/mode";
+import mascotte from "../assets/mascotte-blanche.png";
 
 // Prix affiché à la française : 19,99 € ; un prix rond reste rond (29 €)
 const eur = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ","));
@@ -334,7 +335,7 @@ export default function Abonnement() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-[13px] text-white/50">Abonnement</p>
-            <p role="heading" aria-level="1" className="mt-1 text-[40px] font-medium leading-none tracking-[-.04em] sm:text-[56px]" style={{ color: "#A9D6FF" }}>Bingoo!</p>
+            <h1 className="mt-2"><img src={mascotte} alt="Bingoo!" className="h-[64px] w-auto sm:h-[80px]" draggable={false} /></h1>
             <p className="mt-3 max-w-[420px] text-[14.5px] text-white/60">Sans engagement : tu changes de formule ou tu arrêtes quand tu veux.</p>
           </div>
           {/* Ta formule, en une pilule */}
