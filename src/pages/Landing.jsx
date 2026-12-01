@@ -438,7 +438,55 @@ function usePhraseTapee(actif) {
   return txt;
 }
 
-export function IdeeHero({ nav, nb }) {
+// 1er déc. 2026 (plan « Accueil », point 2) : pendant que le visiteur écrit, les modèles reconnus s'affichent en direct.
+// Aucun appel IA : la même liste et le même choix que le serveur pour les sites et blogs (site-modeles-liste.ts),
+// et une simple comparaison de mots avec la galerie pour les SaaS et apps web. Un modèle de site se choisit d'un clic.
+const MOTS_VIDES = new Set(["logici", "applic", "client", "gestio", "simple", "platef", "outils", "servic", "person", "pouvoi", "toutes", "chaque", "permet", "suivre", "propre"]);
+const racines = (t) => String(t ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").split(/[^a-z]+/).filter((w) => w.length >= 5).map((w) => w.slice(0, 6)).filter((w) => !MOTS_VIDES.has(w));
+function ModelesEnDirect({ texte, type, site, onChoisir }) {
+  const [listes, setListes] = useState(null), [vus, setVus] = useState([]);
+  const sitePossible = type === "site" || type === "blog";
+  useEffect(() => {
+    if (listes) return;
+    Promise.all([import("../../supabase/functions/_shared/site-modeles-liste.ts"), import("./Modeles.jsx")])
+      .then(([a, b]) => setListes({ sites: a, apps: b.MODELES ?? [] })).catch(() => {});
+  }, [listes]);
+  useEffect(() => {
+    const t = texte.trim();
+    if (!listes || t.length < 6 || site) { setVus([]); return; }
+    const id = setTimeout(() => {
+      if (sitePossible) {
+        const { modelesSitePour, modeleConvient } = listes.sites;
+        setVus(modelesSitePour(t, type === "blog" ? "blog" : "vitrine", 3).filter((m) => modeleConvient(m, t)).map((m) => ({ id: m.id, nom: m.nom, pour: m.pour, img: `/vitrine/${m.id}.jpg`, site: true })));
+      } else if (type === "saas" || type === "outil") {
+        const r = new Set(racines(t));
+        const notes = listes.apps.map((m) => ({ m, n: [...new Set(racines([m.titre, ...(m.metiers ?? [])].join(" ")))].filter((w) => r.has(w)).length })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 3);
+        setVus(notes.map(({ m }) => ({ id: m.id, nom: m.titre, pour: (m.metiers ?? []).slice(0, 3).join(", "), img: `/modeles/${m.id}-1.webp`, site: false })));
+      } else setVus([]);
+    }, 250);
+    return () => clearTimeout(id);
+  }, [texte, type, site, listes, sitePossible]);
+  if (!vus.length) return null;
+  return (
+    <div className="hero-in mx-auto mt-4 max-w-[720px] text-left" aria-live="polite">
+      <p className="px-1 text-[13px] font-semibold text-white">{vus[0].site ? "Modèles faits pour ton idée · choisis-en un, ou laisse Bingoo! décider" : "Modèles d'appli proches de ton idée"}</p>
+      <div className="mt-2 grid grid-cols-3 gap-2">
+        {vus.map((v) => {
+          const corps = <><div className="aspect-[8/5] overflow-hidden rounded-lg bg-white"><img src={v.img} alt="" loading="lazy" className="h-full w-full object-cover object-top" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} /></div><p className="mt-1.5 truncate text-[13px] font-semibold text-ink">{v.nom}</p><p className="truncate text-[11.5px] text-ink-soft">{v.pour}</p></>;
+          return v.site
+            ? <button key={v.id} type="button" onClick={() => onChoisir({ id: v.id, nom: v.nom })} className="rounded-xl bg-white/90 p-1.5 pb-2 text-left transition hover:bg-white hover:shadow-lg" aria-label={`Partir du modèle ${v.nom}`}>{corps}</button>
+            : <div key={v.id} className="rounded-xl bg-white/90 p-1.5 pb-2">{corps}</div>;
+        })}
+      </div>
+    </div>
+  );
+}
+
+// Exemples sous le champ (plan « Accueil », point 1) : des pros ET des particuliers, chacun remplit le champ d'un clic
+const EXEMPLES_ACCUEIL = ["Le site de mon salon de coiffure", "Le blog de mes voyages", "Le site de mon mariage", "Une vidéo pour l'anniversaire de ma mère", "Un logiciel de réservation pour mon institut", "Le site de ma boulangerie"];
+
+// adresse : version « colle l'adresse de ton site » (page Rocket), sans exemples ni « Pas d'idée »
+export function IdeeHero({ nav, nb, adresse = false }) {
   const [texte, setTexte] = useState(""), [choix, setChoix] = useState(null), [busy, setBusy] = useState(false), [compte, setCompte] = useState(null);
   // Le genre se lit dans la phrase (« un site… », « une app mobile… ») tant que le membre n'a pas choisi lui-même
   // Apps mobiles en V2 : une idée d'« app » est construite comme un logiciel en ligne, qui marche aussi sur téléphone
@@ -482,7 +530,7 @@ export function IdeeHero({ nav, nb }) {
       <label htmlFor="idee" className="sr-only">Ton idée, ou l'adresse d'un site qui te plaît</label>
       {modele && type === "video" && <p className="m-2 mb-0 flex items-center gap-2 rounded-xl bg-accent-soft px-3 py-2 text-[13px] text-ink"><span><b>Style choisi : {modele.nom}</b> · {NOMS_STYLES[modele.look] ?? modele.look}. Décris ton activité, ta vidéo reprendra ce style.</span><button type="button" aria-label="Retirer le style" onClick={() => { setModele(null); try { localStorage.removeItem("bingoo-style-video"); } catch { /* rien */ } }} className="ml-auto grid h-6 w-6 shrink-0 place-items-center rounded-full hover:bg-black/10">×</button></p>}
       {site && type === "site" && <p className="m-2 mb-0 flex items-center gap-2 rounded-xl bg-[#D9F96B]/45 px-3 py-2 text-[13px] text-ink"><span><b>Modèle choisi : {site.nom}</b> · Bingoo! reprend son design. Change la phrase pour parler de ton activité.</span><button type="button" aria-label="Retirer le modèle" onClick={() => setSite(null)} className="ml-auto grid h-6 w-6 shrink-0 place-items-center rounded-full hover:bg-black/10">×</button></p>}
-      <textarea id="idee" ref={zone} value={texte} onChange={(e) => setTexte(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) lancer(e); }} rows={3} maxLength={300} placeholder={tapee ? `${tapee}|` : "Décris ton idée, ou colle l'adresse d'un site qui te plaît…"} className="block w-full resize-none bg-transparent px-5 pt-4 text-[17px] leading-relaxed text-ink !outline-none !shadow-none focus-visible:!outline-none placeholder:text-ink-faint" />
+      <textarea id="idee" ref={zone} value={texte} onChange={(e) => setTexte(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) lancer(e); }} rows={3} maxLength={300} placeholder={adresse ? "Colle l'adresse de ton site (par exemple monsite.fr)…" : tapee ? `${tapee}|` : "Décris ton idée, ou colle l'adresse d'un site qui te plaît…"} className="block w-full resize-none bg-transparent px-5 pt-4 text-[17px] leading-relaxed text-ink !outline-none !shadow-none focus-visible:!outline-none placeholder:text-ink-faint" />
       <div className="flex flex-wrap items-center gap-2 border-t border-line px-3 py-2.5">
         {url ? (
           <span className="inline-flex items-center gap-1.5 px-2 text-[13.5px] font-semibold text-ink"><svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" /></svg>Une adresse : Bingoo! va lire ce site et faire ta version</span>
@@ -498,13 +546,18 @@ export function IdeeHero({ nav, nb }) {
         <button type="submit" disabled={busy} className="hero-envoyer w-full sm:w-auto sm:ml-auto inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-accent px-4 py-2.5 text-[15px] font-semibold text-white transition hover:bg-accent-dark disabled:opacity-60">{busy ? "Un instant…" : <>{url ? "Faire ma version" : "Construire mon idée"} <Arrow /></>}</button>
       </div>
     </form>
+    {!adresse && <>
     <p className="hero-aide hero-in mx-auto mt-3 max-w-[720px] px-1 text-left text-[13px] text-ink-soft" style={{ animationDelay: ".2s" }}>{url ? "Bingoo! relève ses couleurs, ses polices et son organisation. Jamais ses textes, ses images ni son logo." : type === "video" ? "20 secondes en motion design, à tes couleurs, avec une musique libre de droits. Compris dans Essentiel : 5 vidéos par mois." : type === "outil" ? "Calculateur, simulateur ou convertisseur : ton app web s'ouvre directement, sans compte." : type === "site" ? "Ton site en ligne en quelques minutes : tes services, tes prix, tes horaires et un formulaire." : "Écrans, comptes clients et abonnements sur ton Stripe. Tu vois l'aperçu avant de payer."}</p>
+    <ModelesEnDirect texte={url ? "" : texte} type={type} site={site} onChoisir={(m) => { setChoix(type === "blog" ? "blog" : "site"); setSite(m); zone.current?.focus(); }} />
     <div className="hero-amorces hero-in mx-auto mt-8 flex max-w-[1080px] flex-wrap justify-center gap-2" style={{ animationDelay: ".24s" }}>
-      {[["Créer un site web", "Crée-moi un site pour "], ["Créer une vidéo", "Crée-moi une vidéo motion design pour "], ["Créer un SaaS", "Crée-moi un logiciel pour "], ["Créer une app web", "Crée-moi une app web pour "], ["Créer un blog", "Crée-moi un blog sur "]].map(([l, t]) => (
-        <button key={l} type="button" onClick={() => amorcer(t)} className="rounded-full border border-line bg-white px-4 py-2 text-[14px] font-medium text-ink transition hover:border-ink/30">{l}</button>
+      {EXEMPLES_ACCUEIL.map((t) => (
+        <button key={t} type="button" onClick={() => { setChoix(null); setSite(null); setTexte(t); setTimeout(() => zone.current?.focus(), 30); }} className="rounded-full border border-line bg-white px-4 py-2 text-[14px] font-medium text-ink transition hover:border-ink/30">{t}</button>
       ))}
-      <button type="button" onClick={() => nav("/decouvrir")} className="inline-flex items-center gap-1.5 rounded-full border border-ink bg-ink px-4 py-2 text-[14px] font-medium text-white transition hover:bg-black">Trouver une idée rentable <Arrow className="h-3.5 w-3.5" /></button>
     </div>
+    <p className="hero-in mt-5 text-center" style={{ animationDelay: ".28s" }}>
+      <button type="button" onClick={() => nav("/decouvrir")} className="inline-flex items-center gap-2 rounded-full border border-ink bg-ink px-5 py-2.5 text-[15px] font-semibold text-white transition hover:bg-black">Pas d'idée ? Pars d'un SaaS qui gagne déjà de l'argent <Arrow className="h-3.5 w-3.5" /></button>
+    </p>
+    </>}
     <p className="sr-only">{nb ? `${nb} SaaS et applis suivis par Bingoo!` : ""}</p>
   </>);
 }
@@ -669,7 +722,7 @@ export default function Landing() {
   const SECTION = "reveal scroll-mt-24 px-5 sm:px-10 py-20 sm:py-28";
   return (
     <div className="min-h-full text-ink" style={{ ...JK, background: "linear-gradient(rgba(246,250,255,.42), rgba(246,250,255,.42)), url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/d180de3f-3a4f-42c4-8aaf-733e5a253045.jpg) center / cover no-repeat fixed, #EEF5FC" }}>
-      <style>{`/* Police mono retirée (29 nov. 2026, Jean la trouvait laide) : les étiquettes et boutons reprennent la police du site */.ciel-mono{font-family:"Plus Jakarta Sans",Geist,system-ui,sans-serif;font-weight:600;text-transform:none!important;letter-spacing:0!important;font-size:max(13.5px,1em)!important}.ciel-mono *{text-transform:none!important;letter-spacing:0!important}@keyframes ciel-defile{to{transform:translateX(-50%)}}.modeles-piste{animation:ciel-defile 150s linear infinite}.modeles-defile:hover .modeles-piste{animation-play-state:paused}.ciel-defile{animation:ciel-defile 40s linear infinite}.ciel .hero-aide{color:#fff;width:fit-content;max-width:720px;margin-left:auto;margin-right:auto;padding:6px 12px;border-radius:10px;background:rgba(11,63,143,.5);backdrop-filter:blur(4px);text-align:center}.ciel .hero-envoyer{background:#D9F96B;color:#0B1B33}.ciel .hero-envoyer:hover{background:#E6FB92}.ciel .hero-amorces button{background:rgba(255,255,255,.92);border-color:rgba(255,255,255,.95);color:#0B1B33}.ciel .hero-amorces button:hover{background:#fff}.ciel .hero-amorces button:last-child{background:#0B1B33;border-color:#0B1B33;color:#fff}.arc-carte{transition:transform .5s}@media (prefers-reduced-motion: reduce){.ciel-defile,.modeles-piste{animation:none}}@keyframes land-in{from{opacity:0;transform:translateY(10px)}}.land-in{animation:land-in .45s ease-out both}@media (prefers-reduced-motion: reduce){.land-in{animation:none}}`}</style>
+      <style>{`/* Police mono retirée (29 nov. 2026, Jean la trouvait laide) : les étiquettes et boutons reprennent la police du site */.ciel-mono{font-family:"Plus Jakarta Sans",Geist,system-ui,sans-serif;font-weight:600;text-transform:none!important;letter-spacing:0!important;font-size:max(13.5px,1em)!important}.ciel-mono *{text-transform:none!important;letter-spacing:0!important}@keyframes ciel-defile{to{transform:translateX(-50%)}}.modeles-piste{animation:ciel-defile 150s linear infinite}.modeles-defile:hover .modeles-piste{animation-play-state:paused}.ciel-defile{animation:ciel-defile 40s linear infinite}.ciel .hero-aide{color:#fff;width:fit-content;max-width:720px;margin-left:auto;margin-right:auto;padding:6px 12px;border-radius:10px;background:rgba(11,63,143,.5);backdrop-filter:blur(4px);text-align:center}.ciel .hero-envoyer{background:#D9F96B;color:#0B1B33}.ciel .hero-envoyer:hover{background:#E6FB92}.ciel .hero-amorces button{background:rgba(255,255,255,.92);border-color:rgba(255,255,255,.95);color:#0B1B33}.ciel .hero-amorces button:hover{background:#fff}.ciel .arc-carte{transition:transform .5s}@media (prefers-reduced-motion: reduce){.ciel-defile,.modeles-piste{animation:none}}@keyframes land-in{from{opacity:0;transform:translateY(10px)}}.land-in{animation:land-in .45s ease-out both}@media (prefers-reduced-motion: reduce){.land-in{animation:none}}`}</style>
 
       {/* Menu posé sur le ciel : la mascotte en blanc, liens en capitales, bouton citron (devient bleu nuit au défilement) */}
       <header className={cx("fixed inset-x-0 top-0 z-30 px-3 sm:px-6 pt-3 transition-colors", defile && "pt-2")}>
@@ -695,13 +748,15 @@ export default function Landing() {
       <main>
         {/* 1. Le ciel : le titre en deux tons, le champ de création, puis les vrais modèles de la bibliothèque en arc */}
         <section className="ciel px-2 pt-2 sm:px-3 sm:pt-3">
-          <div className="relative overflow-hidden rounded-t-[22px] px-5 sm:px-10 pt-[120px] sm:pt-[150px] pb-32 text-center text-white" style={{ WebkitMaskImage: "linear-gradient(180deg,#000 72%,transparent 100%)", maskImage: "linear-gradient(180deg,#000 72%,transparent 100%)", background: "url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/1c733c20-b282-410b-b2f3-73868a74d9ce.jpg) center 40% / cover, #1E7FD6" }}>
+          <div className="relative overflow-hidden rounded-t-[22px] px-5 sm:px-10 pt-[120px] sm:pt-[150px] pb-40 text-center text-white" style={{ WebkitMaskImage: "linear-gradient(180deg,#000 86%,transparent 100%)", maskImage: "linear-gradient(180deg,#000 86%,transparent 100%)", background: "url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/1c733c20-b282-410b-b2f3-73868a74d9ce.jpg) center 40% / cover, #1E7FD6" }}>
             <div className="relative z-[1]">
+              {/* 1er déc. 2026 : Rocket.new ferme le 31 décembre ; le bandeau disparaît seul le 1er janvier */}
+              {Date.now() < Date.UTC(2027, 0, 1) && <a href="#/rocket-ferme" onClick={(e) => { e.preventDefault(); nav("/rocket-ferme"); }} className="hero-in mb-6 inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-[13.5px] font-medium text-white backdrop-blur transition hover:bg-white/25">Rocket ferme le 31 décembre : garde ton site en ligne <Arrow className="h-3.5 w-3.5" /></a>}
               <h1 className="hero-in mx-auto max-w-[1000px] text-[40px] sm:text-[62px] lg:text-[74px] font-medium leading-[1.04] tracking-[-.045em]">
                 <span className="block text-white">Donne ton idée.</span>
                 <span className="block text-[#D6ECFF]">Bingoo! la construit.</span>
               </h1>
-              <p className="hero-in mx-auto mt-6 max-w-[600px] text-[16px] sm:text-[18px] leading-[1.5] text-white/90" style={{ animationDelay: ".1s" }}>Pas besoin de savoir coder. Crée tes sites web, vidéos, SaaS, apps web et blogs en une phrase : Bingoo! les construit, les teste et les met en ligne.</p>
+              <p className="hero-in mx-auto mt-6 max-w-[600px] text-[16px] sm:text-[18px] leading-[1.5] text-white/90" style={{ animationDelay: ".1s" }}>Ton site, ton SaaS, ton blog ou ta vidéo, prêts pour ton métier et à ton nom. Écris ton idée : Bingoo! part d'un modèle fait pour toi, le construit, le teste et le met en ligne.</p>
               <IdeeHero nav={nav} nb={nb} />
             </div>
           </div>

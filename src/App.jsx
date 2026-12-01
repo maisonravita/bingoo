@@ -18,6 +18,7 @@ import Landing from "./pages/Landing";
 const Realisations = lazy(() => import("./pages/Realisations"));
 const DesignSystem = lazy(() => charger(() => import("./pages/DesignSystem")));
 const Decouvrir = lazy(() => charger(() => import("./pages/Decouvrir")));
+const RocketFerme = lazy(() => charger(() => import("./pages/RocketFerme")));
 const PublicApp = lazy(() => charger(() => import("./pages/PublicApp")));
 import { Conditions, Confidentialite, legalReady, MentionsLegales, Opposition } from "./pages/Legal";
 import { supabase } from "./lib/supabase";
@@ -40,6 +41,7 @@ function Gate() {
   if (loc.pathname === "/design-system") return <Suspense fallback={<Splash />}><DesignSystem /></Suspense>;
   // « Pas d'idée ? » : les SaaS qui marchent, en public (quelques-uns en clair, le reste flouté)
   if (loc.pathname === "/decouvrir") return <Suspense fallback={<Splash />}><Decouvrir /></Suspense>;
+  if (loc.pathname === "/rocket-ferme") return <Suspense fallback={<Splash />}><RocketFerme /></Suspense>;
   if (loc.pathname.startsWith("/app/")) return <PublicApp slug={loc.pathname.split("/")[2] ?? ""} />;
   if (loc.pathname === "/desabonne") return <div className="min-h-screen grid place-items-center bg-paper p-6 text-center"><div><p className="text-[22px] font-black">{new URLSearchParams(loc.search).get("ok") === "1" ? "C'est noté." : "Lien expiré."}</p><p className="mt-2 text-ink-soft">{new URLSearchParams(loc.search).get("ok") === "1" ? "Tu ne recevras plus les relances ni les annonces de cette application. Les e-mails liés à ton compte et à ton paiement restent envoyés." : "Ce lien de désinscription n'est plus valable."}</p></div></div>;
   if (loc.pathname === "/opposition") return <Opposition />;
