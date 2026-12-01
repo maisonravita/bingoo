@@ -321,7 +321,7 @@ const VIDEOS_RANGS = [
   [["lancement-bingoo", "Atelier Nord", "Une idée qui prend vie · style Lancement", "lancement"], ["showreel-bingoo", "Bingoo!", "Nos réalisations · style Showreel", "showreel"], ["typo-bingoo", "Bingoo!", "Une idée · style Typo cinétique", "typo"], ["vitrine3d-comptoir", "Le Comptoir", "Barbier · style Vitrine 3D", "vitrine3d"], ["atelier-meche", "Atelier Mèche", "Salon de coiffure · boules et typographie", "nuit"], ["trame-film", "Trame", "Logiciel pour artisans · style film", "film"], ["bingoo-prisme", "Bingoo!", "Créateur d'applis · style prisme", "prisme"], ["atelio", "Atelio", "Assistant IA pour salons · style lueur", "lueur"], ["bingoo-declic", "Bingoo!", "Du chaos à l'ordre · style déclic", "declic"], ["kalia", "Kalia", "Assistant IA pour restaurants", "nuit"], ["bingoo-ere", "Bingoo!", "Une nouvelle ère du logiciel · film produit", "clair"]],
 ];
 const NOMS_STYLES = { typo: "typo cinétique", lancement: "lancement", showreel: "showreel", vitrine3d: "vitrine 3D", film: "film", verre: "interface", lueur: "lueur", prisme: "prisme", declic: "déclic", relief: "relief", clair: "clair", aura: "aura", nuit: "nuit", pop: "deux tons", editorial: "éditorial", minimal: "minimal" };
-// Une vidéo ne tourne que quand elle est à l'écran (les bandes en contiennent une trentaine)
+// Une vidéo ne tourne que quand elle est à l'écran (accueil remis en ligne le 1er déc. 2026, 23 h 15) (les bandes en contiennent une trentaine)
 function VideoCarte({ f, nom, quoi, style: look = "", cachee, partir, h = "h-[300px] sm:h-[400px]" }) {
   const forme = "9/16";
   const ref = useRef(null);
