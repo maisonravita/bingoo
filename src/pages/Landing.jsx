@@ -798,6 +798,38 @@ export default function Landing() {
         </div>
 
         <div className="mx-auto max-w-[1200px]">
+          {/* De la phrase au site : une vraie demande et le vrai site obtenu (capture réelle, 1er déc. 2026) */}
+          <section id="phrase" className={SECTION}>
+            <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)] lg:gap-16">
+              <div>
+                <Tete rub="De la phrase au site" titre="Tu écris une phrase. Tu reçois ton site." />
+                <blockquote className="mt-8 border-l-2 border-ink pl-5 text-[19px] sm:text-[21px] leading-[1.45] tracking-[-.01em] text-ink">« Mon salon de coiffure mixte rue Crébillon à Nantes : coupe femme 42 €, coupe homme 26 €, couleur dès 58 €, balayage dès 85 €. Ouvert du mardi au samedi. »</blockquote>
+                <p className="mt-6 text-[16px] leading-relaxed text-ink-soft">Bingoo! part d'un modèle dessiné pour ce métier, y met tes prestations, tes prix, tes horaires et ton plan, et le met en ligne avec la prise de rendez-vous.</p>
+                <button onClick={versIdee} className="ciel-mono mt-8 inline-flex items-center gap-3 rounded-full bg-[#0B1B33] py-1.5 pl-5 pr-1.5 text-[11.5px] uppercase tracking-[.14em] text-white hover:bg-[#13294a]">Écrire ma phrase<span className="grid h-9 w-9 place-items-center rounded-full bg-[#D9F96B] text-[#0B1B33]"><Arrow /></span></button>
+              </div>
+              <Capture src="/accueil/phrase-site.jpg" tel="/accueil/phrase-site-tel.jpg" alt="Le site d'Atelier Mèche construit par Bingoo! à partir de cette phrase : coupes et couleurs à Nantes, quatre prestations avec leurs prix." legende="Le site obtenu, tel que Bingoo! l'a mis en ligne." />
+            </div>
+          </section>
+
+          {/* Ce que tu reçois : quatre points, texte seul */}
+          <section id="recois" className={SECTION}>
+            <Tete rub="Ce que tu reçois" titre="Un vrai site, pas une page de démo." />
+            <div className="mt-12 grid gap-x-10 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                ["Plusieurs pages", "L'accueil, tes prestations et tes infos pratiques, chacune dans le menu."],
+                ["Rendez-vous et plan", "Tes clients choisissent leur jour, voient tes horaires et trouvent ton adresse."],
+                ["Vérifié chaque jour", "Bingoo! ouvre ton site tous les jours comme un client et corrige ce qui ne va pas."],
+                ["À ton nom", "Ton nom, tes couleurs et, si tu en as un, ton nom de domaine."],
+              ].map(([t, d], i) => (
+                <div key={t} className="border-t border-ink/15 pt-5">
+                  <p className="ciel-mono text-[11px] tracking-[.14em] text-ink-faint">{String(i + 1).padStart(2, "0")}</p>
+                  <p className="mt-3 text-[21px] font-medium tracking-[-.02em] text-ink">{t}</p>
+                  <p className="mt-2 text-[15.5px] leading-relaxed text-ink-soft">{d}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+
           {/* Tarifs */}
           <section id="prix" className={SECTION}>
             <Tete n="01" rub="Tarifs" titre="L'aperçu est gratuit. Tu paies pour construire." />
