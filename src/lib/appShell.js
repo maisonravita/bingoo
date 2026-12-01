@@ -233,7 +233,34 @@ const VERRS = [];
 ${CODE_VERIF_GESTES}
 // Image introuvable (lien mort, exemple inventé) : remplacée par un fond doux plutôt qu'une icône cassée
 const IMG_VIDE = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eef2f7"/><stop offset="1" stop-color="#dfe6ef"/></linearGradient></defs><rect width="400" height="300" fill="url(#g)"/><circle cx="200" cy="138" r="34" fill="none" stroke="#b6c2d2" stroke-width="8"/><path d="M150 214h100" stroke="#b6c2d2" stroke-width="8" stroke-linecap="round"/></svg>');
-addEventListener("error", (e) => { const t = e.target; if (t && t.tagName === "IMG" && !t.dataset.vide) { t.dataset.vide = "1"; t.src = IMG_VIDE; } }, true);
+// 1er déc. 2026 (Jean : « Bingoo doit être capable de faire de beaux sites sans image ») : une photo absente devient un
+// aplat travaillé aux couleurs du site (dégradé, halos, fines lignes, grande initiale), différent à chaque image, au lieu
+// d'une icône d'image vide. Même balise img : la mise en page du site (cadrage, ratio, recouvrement) ne bouge pas.
+let N_SANS_PHOTO = 0;
+const rgbDe = (c) => { const m = String(c).match(/\\d+(\\.\\d+)?/g); return m && m.length >= 3 ? m.slice(0, 3).map(Number) : [79, 70, 229]; };
+const melange = (a, b, k) => a.map((x, i) => Math.round(x + (b[i] - x) * k));
+const hexDe = (r) => "#" + r.map((x) => Math.max(0, Math.min(255, x)).toString(16).padStart(2, "0")).join("");
+function aplatSansPhoto(img) {
+  const tmp = document.createElement("span"); tmp.style.color = "var(--c, #4F46E5)"; document.body.appendChild(tmp);
+  const base = rgbDe(getComputedStyle(tmp).color); tmp.remove();
+  const k = N_SANS_PHOTO++, noir = [12, 12, 14], blanc = [255, 255, 255];
+  const fonce = hexDe(melange(base, noir, 0.55 + (k % 3) * 0.08)), milieu = hexDe(melange(base, noir, 0.12 * (k % 2))), clair = hexDe(melange(base, blanc, 0.45 + (k % 4) * 0.08));
+  const ax = [18, 78, 32, 64, 50][k % 5], ay = [22, 30, 74, 68, 16][k % 5], bx = 100 - ax, by = 100 - ay;
+  const lettre = String(img.alt || document.title || "").trim().replace(/[^A-Za-zÀ-ÿ0-9]/g, "").slice(0, 1).toUpperCase();
+  const police = (getComputedStyle(document.documentElement).getPropertyValue("--fh") || "Georgia, serif").replace(/"/g, "'");
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">'
+    + '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + fonce + '"/><stop offset=".55" stop-color="' + milieu + '"/><stop offset="1" stop-color="' + fonce + '"/></linearGradient>'
+    + '<radialGradient id="a" cx="' + ax + '%" cy="' + ay + '%" r="55%"><stop offset="0" stop-color="' + clair + '" stop-opacity=".75"/><stop offset="1" stop-color="' + clair + '" stop-opacity="0"/></radialGradient>'
+    + '<radialGradient id="b" cx="' + bx + '%" cy="' + by + '%" r="45%"><stop offset="0" stop-color="#000" stop-opacity=".35"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>'
+    + '<pattern id="l" width="26" height="26" patternUnits="userSpaceOnUse" patternTransform="rotate(' + (30 + (k % 4) * 15) + ')"><line x1="0" y1="0" x2="0" y2="26" stroke="#fff" stroke-opacity=".06" stroke-width="1"/></pattern></defs>'
+    + '<rect width="1600" height="1000" fill="url(#g)"/><rect width="1600" height="1000" fill="url(#a)"/><rect width="1600" height="1000" fill="url(#b)"/><rect width="1600" height="1000" fill="url(#l)"/>'
+    + '<circle cx="' + (bx * 16) + '" cy="' + (ay * 10) + '" r="' + (220 + (k % 3) * 60) + '" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="2"/>'
+    + (lettre ? '<text x="' + (k % 2 ? 1180 : 420) + '" y="760" font-family="' + police + '" font-size="720" font-weight="700" fill="#fff" fill-opacity=".09" text-anchor="middle">' + lettre + '</text>' : "")
+    + '</svg>';
+  img.dataset.sansPhoto = "1";
+  img.src = "data:image/svg+xml," + encodeURIComponent(svg);
+}
+addEventListener("error", (e) => { const t = e.target; if (t && t.tagName === "IMG" && !t.dataset.vide) { t.dataset.vide = "1"; try { aplatSansPhoto(t); } catch { t.src = IMG_VIDE; } } }, true);
 if (B.verif) {
   addEventListener("error", (e) => VERRS.push(String(e.message ?? e)));
   addEventListener("unhandledrejection", (e) => VERRS.push(String(e.reason?.message ?? e.reason)));
