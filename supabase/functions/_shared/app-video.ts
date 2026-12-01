@@ -256,7 +256,19 @@ async function poserImages(scenes: any[], photos: string[], creer: boolean, clip
   return { scenes: out, images };
 }
 
+// Les styles tirés des vidéos de référence de Jean, selon l'activité. Un logiciel, une appli ou une IA : les styles d'interface ;
+// un commerce ou un artisan : les styles qui gardent ses photos (film de marque, aura, éditorial)
+export const STYLES_MODELES_TECH = ["declic", "prisme", "lueur", "relief", "clair", "film", "aura"];
+export const STYLES_MODELES_COMMERCE = ["film", "aura", "editorial", "film", "aura"];
+export function styleModele(texte: string) {
+  const tech = /logiciel|appli|application|saas|plateforme|outil|\bia\b|intelligence artificielle|assistant|chatbot|agent|site internet|en ligne|startup|tech/i.test(texte);
+  return auHasard(tech ? STYLES_MODELES_TECH : STYLES_MODELES_COMMERCE);
+}
+
 export async function videoLibre(texte: string, titresEcrans: string[] = [], o: { photos?: string[]; videos?: string[]; images?: boolean; clips?: boolean; look?: string } = {}): Promise<ScriptLibre & { secteur_en?: string }> {
+  // 1er déc. 2026 (Jean : « toutes les vidéos en modèles que j'ai données, pour au final faire de la merde ») : sans style choisi,
+  // Bingoo! part d'un des styles tirés de ses vidéos de référence, et plus des quatre allures génériques
+  if (!o.look && !titresEcrans.length) o = { ...o, look: styleModele(texte) };
   // Allure « verre » : demandée par le bouton de style, ou écrite dans la demande (« style verre », « style interface »)
   const verre = o.look === "verre" || /\b(style|allure)\s+(verre|interface)\b/i.test(texte);
   // Allure « relief » : demandée seulement (bouton de style, « style relief »)

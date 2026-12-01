@@ -2173,7 +2173,7 @@ JSON seul : { "objets": ["description anglaise courte et précise de l'objet 1 (
     if (parCredit) await creditsDepenser(ws.id, COUT_CREDITS.video, "Vidéo en plus");
     try {
     setAi({ ws: ws.id, live: true, feature: "video" });
-    const { videoLibre } = await import("../_shared/app-video.ts");
+    const { videoLibre, LOOKS_VIDEO } = await import("../_shared/app-video.ts");
     // Son SaaS ou son site construit par Bingoo! : ses vrais écrans entrent dans la vidéo
     let produit: { id: string; slug: string; titres: string[]; nom: string; couleur: string | null } | null = null;
     if (b.app_id) {
@@ -2191,7 +2191,7 @@ JSON seul : { "objets": ["description anglaise courte et précise de l'objet 1 (
     // Images : les photos du membre (déposées chez Bingoo!) passent d'abord ; les images créées sont réservées aux offres payantes
     const prefixeImg = admin.storage.from("apps").getPublicUrl("images/").data.publicUrl;
     const photosVideo = (Array.isArray(b.photos) ? b.photos : []).map((u: unknown) => String(u ?? "")).filter((u: string) => u.startsWith(prefixeImg) && /\.(jpg|png|webp)$/.test(u) && !/["<>\s]/.test(u)).slice(0, 3);
-    try { sc = await videoLibre(produit?.nom ? `${texte} (le logiciel s'appelle « ${produit.nom} » : c'est ce nom-là, jamais un autre)` : texte, produit?.titres ?? [], { look: ["nuit", "pop", "editorial", "minimal", "verre", "clair", "aura", "film"].includes(String(b.look ?? "")) ? String(b.look) : undefined, photos: photosVideo, videos: (Array.isArray(b.videos) ? b.videos : []).map((u: unknown) => String(u ?? "")).filter((u: string) => u.startsWith(admin.storage.from("apps").getPublicUrl(`videos/${ws.id}/`).data.publicUrl) && /^[^"<>\s?#]+\.(mp4|webm)$/.test(u)).slice(0, 3), images: !produit && ws.plan !== "essai", clips: !produit && ws.plan !== "essai" && Deno.env.get("CLIPS_VIDEO") === "oui" && userId === "ff2e0bc3-a5dd-46c8-80e7-45bf334dd807" /* clips animés coupés (26/11, environ 0,50 € le clip) : seulement si le secret CLIPS_VIDEO vaut « oui », et pour le compte robot */ }); } catch (e) { if ((e as any)?.status === 400) throw new HttpError(400, (e as Error).message); throw e; }
+    try { sc = await videoLibre(produit?.nom ? `${texte} (le logiciel s'appelle « ${produit.nom} » : c'est ce nom-là, jamais un autre)` : texte, produit?.titres ?? [], { look: Object.keys(LOOKS_VIDEO).includes(String(b.look ?? "")) ? String(b.look) : undefined, photos: photosVideo, videos: (Array.isArray(b.videos) ? b.videos : []).map((u: unknown) => String(u ?? "")).filter((u: string) => u.startsWith(admin.storage.from("apps").getPublicUrl(`videos/${ws.id}/`).data.publicUrl) && /^[^"<>\s?#]+\.(mp4|webm)$/.test(u)).slice(0, 3), images: !produit && ws.plan !== "essai", clips: !produit && ws.plan !== "essai" && Deno.env.get("CLIPS_VIDEO") === "oui" && userId === "ff2e0bc3-a5dd-46c8-80e7-45bf334dd807" /* clips animés coupés (26/11, environ 0,50 € le clip) : seulement si le secret CLIPS_VIDEO vaut « oui », et pour le compte robot */ }); } catch (e) { if ((e as any)?.status === 400) throw new HttpError(400, (e as Error).message); throw e; }
     const { categorieDesign, tirerDesign } = await import("../_shared/design.ts");
     const d: any = tirerDesign(categorieDesign(String(sc.secteur_en ?? "") || texte));
     const { secteur_en: _s, ...script } = sc;
