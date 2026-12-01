@@ -43,7 +43,8 @@ function page(app, titre, description, canon, corps, o = {}) {
   const ld = o.ld, image = /^https:\/\//.test(o.image || "") ? o.image : null;
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(titre)}</title><meta name="description" content="${esc(description)}"><link rel="canonical" href="${canon}">
-<meta property="og:title" content="${esc(titre)}"><meta property="og:description" content="${esc(description)}"><meta property="og:type" content="article">${image ? `<meta property="og:image" content="${esc(image)}">` : ""}
+${o.canon ? `<meta property="og:url" content="${esc(o.canon)}">` : ""}<meta property="og:locale" content="fr_FR"><meta property="og:site_name" content="${esc(app.nom)}">${o.date ? `<meta property="article:published_time" content="${esc(o.date)}">` : ""}<meta name="twitter:card" content="${image ? "summary_large_image" : "summary"}"><meta name="twitter:title" content="${esc(titre)}"><meta name="twitter:description" content="${esc(description)}">
+<link rel="alternate" type="application/rss+xml" title="${esc(app.nom)}" href="${app.domaine ? `https://${app.domaine}/blog/rss.xml` : `${SITE}/a/${app.slug}/rss.xml`}"><meta property="og:title" content="${esc(titre)}"><meta property="og:description" content="${esc(description)}"><meta property="og:type" content="article">${image ? `<meta property="og:image" content="${esc(image)}">` : ""}
 ${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>` : ""}
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="${polices}">
 <style>*{box-sizing:border-box}body{margin:0;background:${fond};color:${encre};font-family:"${fTexte}",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.7;-webkit-font-smoothing:antialiased}
@@ -64,6 +65,9 @@ h3{font-family:"${fTitres}",serif;font-size:21px;margin:28px 0 6px}p,li{font-siz
 .r{color:${doux}}
 .cta{margin-top:56px;background:${c};color:${surC};border-radius:24px;padding:30px 30px 32px}.cta h2{margin:0 0 6px;color:${surC}}.cta p{margin:0 0 20px;opacity:.88}.cta a.b{background:${surC};color:${c}}
 .art{display:block;background:${carte};border:1px solid ${ligne};border-radius:18px;padding:22px 24px;margin:14px 0;text-decoration:none;color:inherit;transition:transform .2s}.art:hover{transform:translateY(-2px)}.art b{font-family:"${fTitres}",serif;font-size:22px;font-weight:600;display:block;margin-bottom:4px}
+.cats{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}.cats a{padding:7px 14px;border-radius:999px;border:1px solid ${ligne};color:inherit;text-decoration:none;font-size:14px}.cats a.on{background:${c};border-color:${c};color:${surC}}
+.tag{display:inline-block;margin-bottom:6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:${c};font-weight:600}
+.part{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:40px;padding-top:22px;border-top:1px solid ${ligne};font-size:14px}.part span{color:${doux};margin-right:4px}.part a{padding:7px 13px;border-radius:999px;border:1px solid ${ligne};color:inherit;text-decoration:none;font-weight:600}
 footer{max-width:720px;margin:0 auto;padding:0 20px 40px;color:${doux};font-size:13px}</style></head><body>
 <header class="tete"><div class="in"><a class="m" href="${accueil}">${logo}${esc(app.nom)}</a><a class="b" href="${accueil}" style="font-size:14px;padding:10px 16px">${esc(bouton)}</a></div></header>
 ${o.avant ?? ""}<main class="w">${corps}
@@ -79,6 +83,7 @@ export default async function handler(req, res) {
     const surDomaine = !/(^|\.)(bingoo\.fr|maisonravita\.fr|vercel\.app)$|^localhost$|^127\./.test(host);
     const appCle = surDomaine ? host : String(u.searchParams.get("app") || "").replace(/[^a-z0-9-]/g, "");
     const art = String(u.searchParams.get("a") || "").replace(/[^a-z0-9-]/g, "");
+    const flux = u.searchParams.get("rss") === "1", plan = u.searchParams.get("plan") === "1", cat = String(u.searchParams.get("cat") || "").slice(0, 40);
     res.setHeader("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=86400");
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     if (!appCle) { res.statusCode = 404; return res.end("Introuvable"); }
@@ -88,7 +93,23 @@ export default async function handler(req, res) {
       const pub = surDomaine ? await rpc("saas_app_par_domaine", { p_domaine: host }) : await rpc("saas_app_public", { p_slug: appCle });
       if (!pub) { res.statusCode = 404; return res.end("Introuvable"); }
       const app = { ...pub.spec, slug: pub.slug, domaine: pub.domaine };
-      const corps = `<p class="sur">Le blog</p><h1>${esc(app.nom)}</h1><p class="chapo">${esc(app.pitch)}</p>${(pub.articles || []).map((a) => `<a class="art" href="${base(a.slug)}"><b>${esc(a.titre)}</b><div class="r">${esc(a.resume)}</div></a>`).join("") || "<p>Aucun article pour l'instant.</p>"}`;
+      const tous = (pub.articles || []).filter((a) => a && a.slug).sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
+      const accueilBlog = surDomaine ? `https://${host}/blog` : `${SITE}/a/${appCle}`;
+      // Flux RSS : les lecteurs et les outils d'e-mail suivent les nouveaux articles
+      if (flux) {
+        res.setHeader("Content-Type", "application/rss+xml; charset=utf-8");
+        const x = (v) => esc(v).replace(/&#39;/g, "&apos;");
+        return res.end(`<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>${x(app.nom)}</title><link>${x(accueilBlog)}</link><description>${x(app.pitch || "")}</description><language>fr</language><atom:link href="${x(accueilBlog + (surDomaine ? "/rss.xml" : "/rss.xml"))}" rel="self" type="application/rss+xml"/>${tous.slice(0, 30).map((a) => `<item><title>${x(a.titre)}</title><link>${x(base(a.slug))}</link><guid>${x(base(a.slug))}</guid>${a.at ? `<pubDate>${new Date(a.at).toUTCString()}</pubDate>` : ""}${a.categorie ? `<category>${x(a.categorie)}</category>` : ""}<description>${x(a.resume || "")}</description></item>`).join("")}</channel></rss>`);
+      }
+      // Plan du site du blog, à donner à Google (Search Console)
+      if (plan) {
+        res.setHeader("Content-Type", "application/xml; charset=utf-8");
+        return res.end(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${esc(accueilBlog)}</loc></url>${tous.map((a) => `<url><loc>${esc(base(a.slug))}</loc>${a.maj || a.at ? `<lastmod>${String(a.maj || a.at).slice(0, 10)}</lastmod>` : ""}</url>`).join("")}</urlset>`);
+      }
+      const cats = [...new Set(tous.map((a) => a.categorie).filter(Boolean))];
+      const vus = cat ? tous.filter((a) => a.categorie === cat) : tous;
+      const filtre = cats.length > 1 ? `<nav class="cats"><a href="${accueilBlog}" class="${cat ? "" : "on"}">Tous</a>${cats.map((c) => `<a href="${accueilBlog}?cat=${encodeURIComponent(c)}" class="${c === cat ? "on" : ""}">${esc(c)}</a>`).join("")}</nav>` : "";
+      const corps = `<p class="sur">Le blog</p><h1>${esc(app.nom)}</h1><p class="chapo">${esc(app.pitch)}</p>${filtre}${vus.map((a) => `<a class="art" href="${base(a.slug)}">${a.categorie ? `<span class="tag">${esc(a.categorie)}</span>` : ""}<b>${esc(a.titre)}</b><div class="r">${esc(a.resume)}</div></a>`).join("") || "<p>Aucun article pour l'instant.</p>"}<p class="r" style="font-size:14px;margin-top:28px"><a href="${accueilBlog}/rss.xml" style="color:inherit">Suivre par flux RSS</a></p>`;
       const img = app.site?.page?.images?.PHOTO_1?.url || app.site?.page?.images?.IMG_1?.url;
       return res.end(page(app, `Blog · ${app.nom}`, app.pitch || "", surDomaine ? `https://${host}/blog` : `${SITE}/a/${appCle}`, corps, { image: img }));
     }
@@ -97,13 +118,15 @@ export default async function handler(req, res) {
     const a = d.article, app = d.app;
     const canon = app.domaine ? `https://${app.domaine}/blog/${a.slug}` : `${SITE}/a/${app.slug}/${a.slug}`;
     const mots = String(a.contenu ?? "").split(/\s+/).length, date = a.at ? new Date(a.at).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "";
-    const corps = `<p class="sur">Le blog de ${esc(app.nom)}</p><h1>${esc(a.titre)}</h1><p class="chapo">${esc(a.resume)}</p><div class="meta">${date ? `<span>${esc(date)}</span><span>·</span>` : ""}<span>${Math.max(1, Math.round(mots / 220))} min de lecture</span></div>`;
+    const partage = [["LinkedIn", `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(canon)}`], ["Facebook", `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(canon)}`], ["X", `https://x.com/intent/post?url=${encodeURIComponent(canon)}&text=${encodeURIComponent(a.titre)}`], ["WhatsApp", `https://wa.me/?text=${encodeURIComponent(a.titre + " " + canon)}`], ["E-mail", `mailto:?subject=${encodeURIComponent(a.titre)}&body=${encodeURIComponent(canon)}`]];
+    const blocPartage = `<div class="part"><span>Partager</span>${partage.map(([n, h]) => `<a href="${esc(h)}" target="_blank" rel="noopener">${n}</a>`).join("")}</div>`;
+    const corps = `<p class="sur">${a.categorie ? esc(a.categorie) : `Le blog de ${esc(app.nom)}`}</p><h1>${esc(a.titre)}</h1><p class="chapo">${esc(a.resume)}</p><div class="meta">${date ? `<span>${esc(date)}</span><span>·</span>` : ""}<span>${Math.max(1, Math.round(mots / 220))} min de lecture</span></div>`;
     const avantCorps = /^https:\/\//.test(app.image || "") ? `<div class="cover"><img src="${esc(app.image)}" alt=""></div>` : "";
     const ld = { "@context": "https://schema.org", "@type": "Article", headline: a.titre, description: a.resume || "", datePublished: a.at || undefined, mainEntityOfPage: canon, publisher: { "@type": "Organization", name: app.nom }, keywords: (a.mots_cles || []).join(", ") };
     // Avec une photo : le titre, puis la photo pleine largeur, puis le texte ; sans photo : tout dans la colonne de lecture
     const html = avantCorps
-      ? page(app, a.titre, a.resume || "", canon, `<div class="corps">${md(a.contenu)}</div>`, { ld, image: app.image, avant: `<div class="w" style="padding-bottom:0">${corps}</div>${avantCorps}` })
-      : page(app, a.titre, a.resume || "", canon, `${corps}<div class="corps">${md(a.contenu)}</div>`, { ld });
+      ? page(app, a.titre, a.resume || "", canon, `<div class="corps">${md(a.contenu)}</div>${blocPartage}`, { ld, image: app.image, canon, date: a.at, avant: `<div class="w" style="padding-bottom:0">${corps}</div>${avantCorps}` })
+      : page(app, a.titre, a.resume || "", canon, `${corps}<div class="corps">${md(a.contenu)}</div>${blocPartage}`, { ld, canon, date: a.at });
     return res.end(html);
   } catch (e) {
     res.statusCode = 500;

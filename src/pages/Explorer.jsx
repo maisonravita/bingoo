@@ -2090,30 +2090,70 @@ function OngletBlog({ app, appel, onChange }) {
   const blog = blogApp(app.slug, dom);
   const [arts, setArts] = useState(app.lancement?.articles ?? []);
   const [sujet, setSujet] = useState(""), [busy, setBusy] = useState(""), [edit, setEdit] = useState(null);
+  // Écrire soi-même (sans IA, sans crédit) ; l'aide à l'écriture (plan, relecture, titres) coûte 1 crédit et ne publie rien
+  const vide = { titre: "", categorie: "", contenu: "" };
+  const [neuf, setNeuf] = useState(null), [aide, setAide] = useState(null);
+  const cats = [...new Set(arts.map((a) => a.categorie).filter(Boolean))];
   const ecrire = async () => { if (sujet.trim().length < 4) return; setBusy("ecrire"); try { const r = await appel("article-ecrire", { sujet: sujet.trim() }); setArts(r.articles); setSujet(""); toast("Article écrit et en ligne"); onChange?.(); } catch (x) { toast(x.message, "bad"); } finally { setBusy(""); } };
-  const garder = async () => { setBusy("garder"); try { const r = await appel("article-modifier", edit); setArts(r.articles); setEdit(null); toast("Article enregistré"); } catch (x) { toast(x.message, "bad"); } finally { setBusy(""); } };
+  const publier = async () => { setBusy("publier"); try { const r = await appel("article-creer", neuf); setArts(r.articles); setNeuf(null); setAide(null); toast("Article publié"); onChange?.(); } catch (x) { toast(x.message, "bad"); } finally { setBusy(""); } };
+  const demanderAide = async (mode, cible, poser) => { setBusy("aide-" + mode); try { const r = await appel("article-aide", { mode, titre: cible.titre, contenu: cible.contenu }); setAide({ ...r.aide, poser }); } catch (x) { toast(x.message, "bad"); } finally { setBusy(""); } };
+  const garder = async () => { setBusy("garder"); try { const r = await appel("article-modifier", edit); setArts(r.articles); setEdit(null); setAide(null); toast("Article enregistré"); } catch (x) { toast(x.message, "bad"); } finally { setBusy(""); } };
   const retirer = async (slug) => { if (!window.confirm("Supprimer cet article ? Il ne sera plus en ligne.")) return; try { const r = await appel("article-supprimer", { slug }); setArts(r.articles); } catch (x) { toast(x.message, "bad"); } };
+  const champ = "w-full rounded-lg border border-black/10 px-2.5 py-2";
+  const boutonsAide = (cible, poser) => (
+    <div className="flex flex-wrap items-center gap-1.5 text-[12.5px]">
+      <span className="opacity-60">Aide à l'écriture, 1 crédit :</span>
+      {[["plan", "Un plan"], ["relecture", "Relire mon texte"], ["titres", "Des titres"]].map(([m, l]) => <button key={m} type="button" onClick={() => demanderAide(m, cible, poser)} disabled={!!busy} className="rounded-full border border-black/15 px-2.5 py-1 font-semibold hover:bg-black/5 disabled:opacity-40">{busy === "aide-" + m ? "…" : l}</button>)}
+    </div>
+  );
+  const blocAide = aide && (
+    <div className="space-y-2 rounded-lg bg-[#F4F6FB] p-3 text-[13.5px]">
+      {aide.mode === "titres" ? <>{aide.titres.map((t) => <button key={t} type="button" onClick={() => { aide.poser({ titre: t }); setAide(null); }} className="block w-full rounded-lg bg-white px-2.5 py-2 text-left font-semibold hover:bg-black/5">{t}</button>)}</>
+        : <><pre className="max-h-64 overflow-auto whitespace-pre-wrap font-sans">{aide.contenu}</pre>{aide.remarques?.length > 0 && <ul className="list-disc pl-5 opacity-70">{aide.remarques.map((r) => <li key={r}>{r}</li>)}</ul>}
+          <button type="button" onClick={() => { aide.poser({ contenu: aide.contenu }); setAide(null); }} className="rounded-lg bg-[#1A1A1A] px-3 py-1.5 text-[13px] font-semibold text-white">{aide.mode === "plan" ? "Partir de ce plan" : "Garder la version relue"}</button></>}
+      <button type="button" onClick={() => setAide(null)} className="ml-2 text-[13px] font-semibold opacity-60">Fermer</button>
+    </div>
+  );
   return (
     <div className="space-y-5">
-      <Explication>Des articles qui répondent aux questions que tes clients tapent dans Google, et qui les amènent vers toi. Donne un sujet, Bingoo! écrit l'article (sans rien inventer sur toi) ; tu le relis et le corriges. Il est en ligne tout de suite.</Explication>
-      <div className="flex flex-wrap gap-2">
-        <input value={sujet} onChange={(e) => setSujet(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") ecrire(); }} placeholder="Sujet : « comment choisir un bouquet de mariage », « que faire quand la chaudière ne démarre plus »…" aria-label="Sujet de l'article" className="min-w-[260px] flex-1 rounded-xl border border-black/10 bg-white px-3 py-2.5 text-[14px] text-[#1A1A1A] outline-none" />
-        <button onClick={ecrire} disabled={busy === "ecrire" || sujet.trim().length < 4} className="rounded-xl bg-[#1765E8] px-4 py-2.5 text-[14px] font-semibold text-white disabled:opacity-40">{busy === "ecrire" ? "Écriture… (30 s environ)" : "Écrire l'article"}</button>
-      </div>
-      {arts.length > 0 && <a href={blog} target="_blank" rel="noreferrer" className="inline-block text-[13.5px] font-semibold underline">Voir le blog en ligne ↗</a>}
+      <Explication>Des articles qui répondent aux questions que tes clients tapent dans Google, et qui les amènent vers toi. Écris-les toi-même (gratuit), ou donne un sujet et Bingoo! écrit l'article sans rien inventer sur toi. Chaque article est en ligne tout de suite, avec son adresse, ses balises pour Google et des boutons de partage.</Explication>
+      {neuf ? (
+        <div className="space-y-2 rounded-xl border border-black/10 bg-white p-3 text-[#1A1A1A]">
+          <input value={neuf.titre} onChange={(e) => setNeuf({ ...neuf, titre: e.target.value })} placeholder="Titre : la question que ton client taperait dans Google" aria-label="Titre" className={`${champ} text-[15px] font-semibold`} />
+          <input value={neuf.categorie} onChange={(e) => setNeuf({ ...neuf, categorie: e.target.value })} list="blog-cats" placeholder="Catégorie (facultatif) : Conseils, Actualités…" aria-label="Catégorie" className={`${champ} text-[13.5px]`} />
+          <datalist id="blog-cats">{cats.map((c) => <option key={c} value={c} />)}</datalist>
+          <textarea value={neuf.contenu} onChange={(e) => setNeuf({ ...neuf, contenu: e.target.value })} rows={14} placeholder={"Ton texte. Pour un intertitre, commence la ligne par ## ; pour une liste, par - ; pour du gras, **entre deux étoiles**."} aria-label="Texte" className={`${champ} text-[14px]`} />
+          {boutonsAide(neuf, (x) => setNeuf((n) => ({ ...n, ...x })))}
+          {blocAide}
+          <div className="flex gap-2"><button onClick={publier} disabled={busy === "publier" || neuf.titre.trim().length < 4 || neuf.contenu.trim().length < 80} className="rounded-lg bg-[#1765E8] px-3.5 py-2 text-[13.5px] font-semibold text-white disabled:opacity-40">{busy === "publier" ? "Publication…" : "Publier l'article"}</button><button onClick={() => { setNeuf(null); setAide(null); }} className="rounded-lg px-3 py-2 text-[13.5px] font-semibold">Annuler</button></div>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          <button onClick={() => setNeuf(vide)} className="rounded-xl bg-[#1A1A1A] px-4 py-2.5 text-[14px] font-semibold text-white">Écrire un article moi-même</button>
+          <div className="flex flex-wrap gap-2">
+            <input value={sujet} onChange={(e) => setSujet(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") ecrire(); }} placeholder="Ou un sujet, et Bingoo! l'écrit : « comment choisir un bouquet de mariage »…" aria-label="Sujet de l'article" className="min-w-[260px] flex-1 rounded-xl border border-black/10 bg-white px-3 py-2.5 text-[14px] text-[#1A1A1A]" />
+            <button onClick={ecrire} disabled={busy === "ecrire" || sujet.trim().length < 4} className="rounded-xl bg-[#1765E8] px-4 py-2.5 text-[14px] font-semibold text-white disabled:opacity-40">{busy === "ecrire" ? "Écriture… (30 s environ)" : "Écrire l'article"}</button>
+          </div>
+        </div>
+      )}
+      {arts.length > 0 && <p className="flex flex-wrap gap-x-4 gap-y-1 text-[13.5px] font-semibold"><a href={blog} target="_blank" rel="noreferrer" className="underline">Voir le blog en ligne ↗</a><a href={`${blog}rss.xml`} target="_blank" rel="noreferrer" className="underline">Flux RSS</a><a href={`${blog}sitemap.xml`} target="_blank" rel="noreferrer" className="underline" title="À donner à Google dans la Search Console">Plan du blog pour Google</a></p>}
       <div className="space-y-2">
         {!arts.length && <p className="text-[14px] opacity-70">Pas encore d'article. Commence par la question qu'on te pose le plus souvent.</p>}
         {arts.map((a) => edit?.slug === a.slug ? (
           <div key={a.slug} className="space-y-2 rounded-xl border border-black/10 bg-white p-3 text-[#1A1A1A]">
-            <input value={edit.titre} onChange={(e) => setEdit({ ...edit, titre: e.target.value })} aria-label="Titre" className="w-full rounded-lg border border-black/10 px-2.5 py-2 text-[15px] font-semibold" />
-            <input value={edit.resume} onChange={(e) => setEdit({ ...edit, resume: e.target.value })} aria-label="Résumé" className="w-full rounded-lg border border-black/10 px-2.5 py-2 text-[13.5px]" />
-            <textarea value={edit.contenu} onChange={(e) => setEdit({ ...edit, contenu: e.target.value })} rows={14} aria-label="Contenu" className="w-full rounded-lg border border-black/10 px-2.5 py-2 font-mono text-[13px]" />
-            <div className="flex gap-2"><button onClick={garder} disabled={busy === "garder"} className="rounded-lg bg-[#1A1A1A] px-3 py-1.5 text-[13px] font-semibold text-white disabled:opacity-40">Enregistrer</button><button onClick={() => setEdit(null)} className="rounded-lg px-3 py-1.5 text-[13px] font-semibold">Annuler</button></div>
+            <input value={edit.titre} onChange={(e) => setEdit({ ...edit, titre: e.target.value })} aria-label="Titre" className={`${champ} text-[15px] font-semibold`} />
+            <input value={edit.categorie} onChange={(e) => setEdit({ ...edit, categorie: e.target.value })} list="blog-cats" placeholder="Catégorie" aria-label="Catégorie" className={`${champ} text-[13.5px]`} />
+            <datalist id="blog-cats">{cats.map((c) => <option key={c} value={c} />)}</datalist>
+            <input value={edit.resume} onChange={(e) => setEdit({ ...edit, resume: e.target.value })} aria-label="Résumé" className={`${champ} text-[13.5px]`} />
+            <textarea value={edit.contenu} onChange={(e) => setEdit({ ...edit, contenu: e.target.value })} rows={14} aria-label="Contenu" className={`${champ} text-[14px]`} />
+            {boutonsAide(edit, (x) => setEdit((n) => ({ ...n, ...x })))}
+            {blocAide}
+            <div className="flex gap-2"><button onClick={garder} disabled={busy === "garder"} className="rounded-lg bg-[#1A1A1A] px-3 py-1.5 text-[13px] font-semibold text-white disabled:opacity-40">Enregistrer</button><button onClick={() => { setEdit(null); setAide(null); }} className="rounded-lg px-3 py-1.5 text-[13px] font-semibold">Annuler</button></div>
           </div>
         ) : (
           <div key={a.slug} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-black/10 bg-white px-3 py-2.5 text-[#1A1A1A]">
-            <div className="min-w-0 flex-1"><p className="truncate text-[14.5px] font-semibold">{a.titre}</p><p className="truncate text-[12.5px] opacity-60">{a.resume}</p></div>
-            <div className="flex gap-1.5 text-[13px] font-semibold"><a href={`${blog}${a.slug}`} target="_blank" rel="noreferrer" className="rounded-lg px-2.5 py-1.5 hover:bg-black/5">Voir</a><button onClick={() => setEdit({ slug: a.slug, titre: a.titre, resume: a.resume ?? "", contenu: a.contenu ?? "" })} className="rounded-lg px-2.5 py-1.5 hover:bg-black/5">Modifier</button><button onClick={() => retirer(a.slug)} className="rounded-lg px-2.5 py-1.5 text-[#B42318] hover:bg-black/5">Supprimer</button></div>
+            <div className="min-w-0 flex-1"><p className="truncate text-[14.5px] font-semibold">{a.categorie && <span className="mr-2 rounded-full bg-black/5 px-2 py-0.5 text-[11.5px] font-semibold uppercase tracking-wide opacity-70">{a.categorie}</span>}{a.titre}</p><p className="truncate text-[12.5px] opacity-60">{a.resume}</p></div>
+            <div className="flex gap-1.5 text-[13px] font-semibold"><a href={`${blog}${a.slug}`} target="_blank" rel="noreferrer" className="rounded-lg px-2.5 py-1.5 hover:bg-black/5">Voir</a><button onClick={() => { setAide(null); setEdit({ slug: a.slug, titre: a.titre, categorie: a.categorie ?? "", resume: a.resume ?? "", contenu: a.contenu ?? "" }); }} className="rounded-lg px-2.5 py-1.5 hover:bg-black/5">Modifier</button><button onClick={() => retirer(a.slug)} className="rounded-lg px-2.5 py-1.5 text-[#B42318] hover:bg-black/5">Supprimer</button></div>
           </div>
         ))}
       </div>

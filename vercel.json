@@ -38,6 +38,22 @@
       "destination": "/api/saas?sitemap=1"
     },
     {
+      "source": "/a/:app/rss.xml",
+      "destination": "/api/article?app=:app&rss=1"
+    },
+    {
+      "source": "/a/:app/sitemap.xml",
+      "destination": "/api/article?app=:app&plan=1"
+    },
+    {
+      "source": "/blog/rss.xml",
+      "destination": "/api/article?rss=1"
+    },
+    {
+      "source": "/blog/sitemap.xml",
+      "destination": "/api/article?plan=1"
+    },
+    {
       "source": "/a/:app",
       "destination": "/api/article?app=:app"
     },
