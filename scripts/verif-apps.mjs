@@ -76,6 +76,11 @@ let total = 0, casses = 0;
 let CLE_SERVICE = null;
 const cleService = async () => CLE_SERVICE ??= (await (await fetch(`https://api.supabase.com/v1/projects/${REF}/api-keys?reveal=true`, { headers: { Authorization: `Bearer ${TOK}` } })).json()).find((k) => k.name === "service_role")?.api_key;
 /** Photos de chaque section du site publié (1440 et 390 px), envoyées au directeur artistique (r/site-oeil). */
+// Le cadre qui porte le site (jamais celui du plan Google Maps posé dans la page depuis le 1er déc. 2026)
+async function cadreDuSite(p) {
+  for (const f of p.frames()) { if (/maps\.google|google\.com\/maps/.test(f.url())) continue; if (await f.locator("main section, main .section, #hero").count().catch(() => 0)) return f; }
+  return p.mainFrame();
+}
 const refsModeles = new Map();
 async function refModele(a, SB, cle) {
   const id = String(a.spec?.site?.modele_site ?? "");
@@ -87,7 +92,7 @@ async function refModele(a, SB, cle) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR" });
   const p = await ctx.newPage();
   await p.goto(`http://localhost:${port}/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await p.waitForTimeout(3500);
-  const fr = p.frames().find((f) => f !== p.mainFrame()) ?? p.mainFrame();
+  const fr = await cadreDuSite(p);
   const h = Math.min(4800, await fr.evaluate(() => document.documentElement.scrollHeight).catch(() => 2700));
   const urls = [];
   for (let k = 0, y = 0; k < 3 && y < h; k++, y += 1600) {
@@ -113,7 +118,7 @@ async function oeil(a) {
     const ctx = await browser.newContext({ viewport: { width: largeur, height: 900 }, locale: "fr-FR", ...(largeur < 500 ? { isMobile: true, hasTouch: true } : {}) });
     const p = await ctx.newPage();
     await p.goto(`http://localhost:${port}/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await p.waitForTimeout(3500);
-    const fr = p.frames().find((f) => f !== p.mainFrame()) ?? p.mainFrame();
+    const fr = await cadreDuSite(p);
     for (const id of ids) {
       const el = fr.locator(`#${id}`).first();
       if (!(await el.count())) continue;
