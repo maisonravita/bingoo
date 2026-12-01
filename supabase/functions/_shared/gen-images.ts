@@ -151,8 +151,11 @@ async function chercherLibre(prompt: string, orientation: "landscape" | "portrai
   const mots = new Set([...q.split(" "), ...metier.split(" ")].filter((w) => w.length > 2));
   const requetes = [...new Set([q, q.split(" ").slice(0, 3).join(" "), metier && `${metier} ${q.split(" ")[0]}`, metier].filter(Boolean))];
   let meilleur: { url: string; score: number } | null = null;
+  // Le sujet principal (« plumber », « hairdresser »…) doit être dans les étiquettes, ou au moins deux mots du sujet :
+  // sinon aucune photo (un aplat aux couleurs du site vaut mieux qu'un pont pour un plombier, vu le 1er déc. 2026)
+  const principal = q.split(" ").find((w) => w.length > 3) ?? "";
   for (const rq of requetes) {
-    for (const c of await candidatsLibres(rq, orientation)) {
+    for (const c of (await candidatsLibres(rq, orientation)).filter((c) => (principal && c.tags.includes(principal.replace(/s$/, ""))) || [...mots].filter((w) => c.tags.includes(w)).length >= 2)) {
       const score = [...mots].filter((w) => c.tags.includes(w)).length * 10 - c.rang * 0.3 + (metier && metier.split(" ").some((w) => w && c.tags.includes(w)) ? 15 : 0);
       if (!meilleur || score > meilleur.score) meilleur = { url: c.url, score };
     }
