@@ -877,47 +877,71 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     const vieux = (aVerifier ?? []).filter((x: any) => !x.va || Number(x.vv) !== Number(x.version) || Date.now() - new Date(x.va).getTime() > 864e5).length;
     const aRegarder = (sites ?? []).filter((x: any) => (x.oeil?.version ?? -1) !== x.version).length + vieux;
     if (!aRegarder) return { rien: true };
-    const h = { authorization: `Bearer ${jeton}`, accept: "application/vnd.github+json", "user-agent": "bingoo" };
-    // Jamais deux robots en même temps
-    const enCours = await fetch("https://api.github.com/repos/maisonravita/bingoo/actions/runs?status=in_progress&per_page=30", { headers: h }).then((x) => x.json()).catch(() => null);
-    const enAttente = await fetch("https://api.github.com/repos/maisonravita/bingoo/actions/runs?status=queued&per_page=30", { headers: h }).then((x) => x.json()).catch(() => null);
-    // Jean (1er déc.) : la règle vaut entre robots de TEST seulement ; les collectes de l'Explorer (plusieurs heures par jour) ne bloquent pas l'œil
-    const test = (l: any) => (l?.workflow_runs ?? []).filter((x: any) => /captures|verif-apps/.test(String(x.path ?? ""))).length;
-    if (test(enCours) + test(enAttente) > 0) return { attend: "un robot de test tourne déjà", sites: aRegarder };
-    const r = await fetch("https://api.github.com/repos/maisonravita/bingoo/actions/workflows/verif-apps.yml/dispatches", { method: "POST", headers: { authorization: `Bearer ${jeton}`, accept: "application/vnd.github+json", "user-agent": "bingoo" }, body: JSON.stringify({ ref: "main", inputs: { max: "15" } }) });
-    return { lance: r.status === 204, sites: aRegarder, statut: r.status };
+    const { lancerRobotVerif } = await import("../_shared/robots.ts");
+    const r = await lancerRobotVerif(15);
+    return r.lance ? { lance: true, sites: aRegarder } : { attend: r.raison, sites: aRegarder };
   },
+  // L'équipe de relecture (1er déc. 2026, plan validé par Jean) : le testeur (robot verif-apps) photographie le site et le
+  // modèle dont il est copié ; le directeur artistique compare section par section AU MODÈLE (jamais « est-ce beau ? ») ;
+  // le designer corrige sans sortir du cadre du modèle (texte, photo, bloc retiré) ; jusqu'à 3 tours, arrêt dès que tout
+  // est à 8/10 ou qu'un tour n'apporte rien
   async "site-oeil"(req, b) {
     const { ws } = await membreOuCron(req, b.workspace_id);
     const { data: app } = await admin.from("saas_apps").select("id, version, spec, publie, slug").eq("id", String(b.app_id ?? "")).eq("workspace_id", ws.id).maybeSingle();
     if (!app) throw new HttpError(404, "Application introuvable");
     const spec = structuredClone((app.publie ?? app.spec) as any);
     if (spec?.type !== "site" || !spec.site?.page?.sections?.length) return { ignore: "pas un site" };
-    if (spec.site.oeil?.version === app.version) return { ignore: "déjà regardé" };
+    const avant = spec.site.oeil ?? {};
+    if (avant.version === app.version) return { ignore: "déjà regardé" };
+    // Une série de tours continue tant que la version est celle produite par le tour précédent ; sinon (modification du membre), nouvelle série
+    const tour = avant.attendue === app.version ? Number(avant.tours ?? 0) + 1 : 1;
     const caps = (Array.isArray(b.captures) ? b.captures : []).filter((c: any) => /^[a-z0-9-]{1,40}$/.test(String(c?.id)) && /^https:\/\//.test(String(c?.ordi ?? ""))).slice(0, 9);
     if (caps.length < 2) throw new HttpError(400, "Captures manquantes");
+    const refs = (Array.isArray(b.modele?.captures) ? b.modele.captures : []).filter((u: any) => /^https:\/\//.test(String(u))).slice(0, 3).map(String);
     setAi({ ws: ws.id, live: true, essential: true, feature: "site/oeil" });
     const { askJson } = await import("../_shared/core.ts");
-    const images = caps.flatMap((c: any) => [String(c.ordi), ...(/^https:\/\//.test(String(c.tel ?? "")) ? [String(c.tel)] : [])]).slice(0, 16);
-    const r = await askJson<any>(`Tu es directeur artistique d'une agence web exigeante. Voici les captures du site « ${spec.nom} » (${spec.site?.metier ?? ""}), section par section, dans cet ordre : ${caps.map((c: any) => `${c.id} (ordinateur${c.tel ? " puis téléphone" : ""})`).join(", ")}.
-Note CHAQUE section listée (toutes, sans en oublier) de 1 à 10 comme pour un client qui paie, en te comparant aux meilleurs sites de studios (10 = digne d'un studio, 6 = correct mais banal, 4 = raté) et dis le défaut principal : texte qui déborde ou se chevauche, contraste faible, zone vide, photo hors sujet ou floue, mise en page déséquilibrée, trop de texte, bouton peu visible, rendu téléphone cassé.
-Pour chaque section notée 7 ou moins, écris la consigne de correction précise, en une ou deux phrases, qui garde le style, les couleurs et les polices du site (jamais « refais tout »).
-JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut": "...", "consigne": "..." }] }`, { fort: true, images, maxTokens: 2500 });
+    const images = [...refs, ...caps.flatMap((c: any) => [String(c.ordi), ...(/^https:\/\//.test(String(c.tel ?? "")) ? [String(c.tel)] : [])])].slice(0, 18);
+    const r = await askJson<any>(`Tu es le directeur artistique d'une agence web exigeante. Le site « ${spec.nom} » (${spec.site?.metier ?? ""}) doit être une copie fidèle d'un modèle de la bibliothèque${b.modele?.nom ? ` (« ${String(b.modele.nom).slice(0, 40)} »)` : ""}, avec les textes, prix et infos du client.
+${refs.length ? `Les ${refs.length} premières images sont le MODÈLE (la référence de qualité, de haut en bas). Les suivantes sont` : "Les images sont"} le site du client, section par section, dans cet ordre : ${caps.map((c: any) => `${c.id} (ordinateur${c.tel ? " puis téléphone" : ""})`).join(", ")}.
+Note CHAQUE section du client de 1 à 10 : 10 = aussi belle que la même section du modèle. Ne juge pas le style (il est imposé par le modèle) : cherche ce qui s'en éloigne ou ce qui casse : photo hors sujet, floue, montrant une marque, un logo ou une personne célèbre ; texte qui déborde, se coupe mal ou se chevauche ; titre trop long qui casse la ligne ; texte creux ou générique ; contraste faible ; bouton invisible ; section plus vide que dans le modèle ; rendu téléphone cassé.
+Pour chaque section notée 7 ou moins, choisis UNE correction qui reste dans le cadre du modèle :
+- "texte" : réécrire les textes de la section (plus courts, plus concrets, mieux coupés) ; la consigne dit quoi changer ;
+- "photo" : changer la photo ; "sujet" = la nouvelle photo voulue, en anglais, précise, propre à ce métier, sans marque ni logo ni personne célèbre ;
+- "retirer" : retirer la section (seulement si elle n'apporte rien et n'existe pas dans le modèle) ;
+- "reprendre" : retoucher la mise en forme pour retrouver celle du modèle (débordement, contraste, alignement), sans rien inventer.
+JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut": "...", "action": "texte|photo|retirer|reprendre", "consigne": "...", "sujet": "..." }] }`, { fort: true, images, maxTokens: 3000 });
     const notes = (Array.isArray(r?.sections) ? r.sections : []).filter((x: any) => caps.some((c: any) => c.id === x?.id));
-    const faibles = notes.filter((x: any) => Number(x.note) <= 7 && x.id !== "nav" && String(x.consigne ?? "").length > 10).sort((a: any, c: any) => Number(a.note) - Number(c.note)).slice(0, 4);
-    let faits: string[] = [], rates: string[] = [];
-    if (faibles.length) {
-      const { retoucherPage } = await import("../_shared/site-gen.ts");
-      const res = await retoucherPage(spec, faibles.map((x: any) => ({ action: "modifier" as const, id: x.id, consigne: `Correction du directeur artistique : ${String(x.defaut ?? "").slice(0, 200)}. ${String(x.consigne).slice(0, 400)} Garde exactement le style, les couleurs, les polices, les textes et les marqueurs data-bingoo ; ne change que ce qui corrige le défaut.` })));
-      faits = res.faits; rates = res.rates;
+    const faibles = notes.filter((x: any) => Number(x.note) <= 7 && x.id !== "nav").sort((a: any, c: any) => Number(a.note) - Number(c.note)).slice(0, 4);
+    const faits: string[] = [], rates: string[] = [];
+    // Photos : nouvelle photo libre de droits sur le sujet demandé (mêmes règles : métier, pas de marque, jamais deux fois la même)
+    const photos = faibles.filter((x: any) => x.action === "photo" && String(x.sujet ?? "").length > 8);
+    if (photos.length) {
+      const { photosLibres } = await import("../_shared/gen-images.ts");
+      const demandes = photos.flatMap((x: any) => { const sec = spec.site.page.sections.find((s: any) => s.id === x.id); const jeton = (String(sec?.html ?? "").match(/\b(IMG|PHOTO)_\d+\b/) ?? [])[0]; return jeton && !String(spec.site.page.images?.[jeton]?.prompt ?? "").includes("photo du membre") ? [{ id: jeton, prompt: String(x.sujet).slice(0, 300) }] : []; });
+      const l = demandes.length ? await photosLibres(demandes as any).catch(() => ({ images: {} as Record<string, any> })) : { images: {} };
+      for (const d of demandes) { const u = (l.images as any)[d.id]; if (u?.url) { spec.site.page.images[d.id] = { url: u.url, prompt: d.prompt }; faits.push(`photo de « ${d.id} » changée`); } else rates.push(`pas de meilleure photo pour ${d.id}`); }
     }
-    spec.site = { ...spec.site, oeil: { version: (app.version ?? 0) + (faits.length ? 1 : 0), at: new Date().toISOString(), note: r?.note_globale ?? null, notes: notes.map((x: any) => ({ id: x.id, note: x.note, defaut: String(x.defaut ?? "").slice(0, 160) })), refaites: faibles.map((x: any) => x.id) } };
-    // La page corrigée est mise en ligne comme une modification de l'atelier (nouvelle version, revérifiée par le robot)
-    const maj: any = { spec, maj: new Date().toISOString(), ...(faits.length ? { version: (app.version ?? 0) + 1 } : {}) };
+    const retouches = faibles.filter((x: any) => ["texte", "reprendre", "retirer"].includes(x.action) && (x.action === "retirer" || String(x.consigne ?? "").length > 10));
+    if (retouches.length) {
+      const { retoucherPage } = await import("../_shared/site-gen.ts");
+      const res = await retoucherPage(spec, retouches.map((x: any) => x.action === "retirer" && !["hero", "contact"].includes(x.id)
+        ? { action: "supprimer" as const, id: x.id }
+        : { action: "modifier" as const, id: x.id, consigne: `Correction du directeur artistique (${x.action === "texte" ? "TEXTES SEULEMENT" : "MISE EN FORME SEULEMENT"}) : ${String(x.defaut ?? "").slice(0, 200)}. ${String(x.consigne).slice(0, 400)} Garde EXACTEMENT la structure HTML, les classes, le <style>, les images, les couleurs, les polices et les marqueurs data-bingoo de la section : c'est un modèle de la bibliothèque. Aucun fait inventé.` }));
+      faits.push(...res.faits); rates.push(...res.rates);
+    }
+    const min = notes.length ? Math.min(...notes.map((x: any) => Number(x.note) || 0)) : 10;
+    const encore = faits.length > 0 && tour < 3 && min < 8;
+    const nouvelle = (app.version ?? 0) + (faits.length ? 1 : 0);
+    spec.site = { ...spec.site, oeil: { version: encore ? -1 : nouvelle, attendue: nouvelle, tours: tour, phase: encore ? "en_cours" : "fini", at: new Date().toISOString(), note: r?.note_globale ?? null,
+      notes: notes.map((x: any) => ({ id: x.id, note: x.note, defaut: String(x.defaut ?? "").slice(0, 160), action: x.action })), refaites: faits, historique: [...(avant.attendue === app.version ? avant.historique ?? [] : []), { tour, note: r?.note_globale ?? null, min, faits: faits.length }].slice(-6) } };
+    // La page corrigée est mise en ligne comme une modification de l'atelier (nouvelle version, revérifiée par le robot,
+    // puis un nouveau tour de l'équipe si des sections restent sous 8/10)
+    const maj: any = { spec, maj: new Date().toISOString(), ...(faits.length ? { version: nouvelle } : {}) };
     if (app.publie) maj.publie = spec;
     await admin.from("saas_apps").update(maj).eq("id", app.id);
-    await log(ws.id, "site_oeil", `Œil : note ${r?.note_globale ?? "?"}/10, ${faits.length} section(s) refaite(s)`);
-    return { note: r?.note_globale ?? null, notes, refaites: faits, rates };
+    if (encore) { const { lancerRobotVerif } = await import("../_shared/robots.ts"); await lancerRobotVerif().catch(() => null); }
+    await log(ws.id, "site_oeil", `Équipe de relecture, tour ${tour} : note ${r?.note_globale ?? "?"}/10 (la plus basse ${min}), ${faits.length} correction(s)${encore ? ", nouveau tour" : ", terminé"}`);
+    return { tour, note: r?.note_globale ?? null, min, notes, refaites: faits, rates, encore };
   },
   async "saas-app-verif"(req, b) {
     const { ws } = await membreOuCron(req, b.workspace_id);

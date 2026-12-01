@@ -76,6 +76,33 @@ let total = 0, casses = 0;
 let CLE_SERVICE = null;
 const cleService = async () => CLE_SERVICE ??= (await (await fetch(`https://api.supabase.com/v1/projects/${REF}/api-keys?reveal=true`, { headers: { Authorization: `Bearer ${TOK}` } })).json()).find((k) => k.name === "service_role")?.api_key;
 /** Photos de chaque section du site publié (1440 et 390 px), envoyées au directeur artistique (r/site-oeil). */
+const refsModeles = new Map();
+async function refModele(a, SB, cle) {
+  const id = String(a.spec?.site?.modele_site ?? "");
+  if (!/^[a-z0-9-]{2,40}$/.test(id)) return null;
+  if (refsModeles.has(id)) return refsModeles.get(id);
+  const [m] = await q(`select spec, slug from saas_apps where slug = ${lit(id + "-modele")}`);
+  if (!m?.spec?.site?.page?.sections?.length) { refsModeles.set(id, null); return null; }
+  page = appHtml({ spec: m.spec, slug: m.slug, api: "https://exemple.invalid/api" });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR" });
+  const p = await ctx.newPage();
+  await p.goto(`http://localhost:${port}/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await p.waitForTimeout(3500);
+  const fr = p.frames().find((f) => f !== p.mainFrame()) ?? p.mainFrame();
+  const h = Math.min(4800, await fr.evaluate(() => document.documentElement.scrollHeight).catch(() => 2700));
+  const urls = [];
+  for (let k = 0, y = 0; k < 3 && y < h; k++, y += 1600) {
+    await fr.evaluate((yy) => scrollTo(0, yy), y).catch(() => null); await p.waitForTimeout(900);
+    const img = await p.screenshot({ type: "jpeg", quality: 60 }).catch(() => null);
+    if (!img) continue;
+    const chemin = `oeil/ref-${id}-${k}.jpg`;
+    const up = await fetch(`${SB}/storage/v1/object/apps/${chemin}`, { method: "POST", headers: { Authorization: `Bearer ${cle}`, apikey: cle, "content-type": "image/jpeg", "x-upsert": "true" }, body: img });
+    if (up.ok) urls.push(`${SB}/storage/v1/object/public/apps/${chemin}`);
+  }
+  await ctx.close();
+  const ref = urls.length ? { nom: m.spec.nom ?? id, captures: urls } : null;
+  refsModeles.set(id, ref);
+  return ref;
+}
 async function oeil(a) {
   const SB = `https://${REF}.supabase.co`, cle = await cleService();
   if (!cle) throw new Error("clé de stockage indisponible");
@@ -103,10 +130,14 @@ async function oeil(a) {
   const captures = Object.values(caps).filter((c) => c.ordi);
   console.log(`  œil : ${captures.length} sections photographiées`);
   if (captures.length < 2) return;
+  // La référence : le modèle dont le site est copié, photographié en entier (3 morceaux au plus) pour que le directeur
+  // artistique compare au modèle, et non à son idée de ce qui est beau
+  const modele = await refModele(a, SB, cle).catch((e) => { console.log("  œil : modèle non photographié", String(e?.message ?? e).slice(0, 80)); return null; });
   const [{ value: cron }] = await q(`select value from app_secrets where name = 'cron_key'`);
-  const r = await fetch(`${SB}/functions/v1/r/site-oeil`, { method: "POST", headers: { "content-type": "application/json", "x-cron-key": cron, apikey: cle }, body: JSON.stringify({ workspace_id: a.workspace_id, app_id: a.id, captures }), signal: AbortSignal.timeout(170000) });
+  const r = await fetch(`${SB}/functions/v1/r/site-oeil`, { method: "POST", headers: { "content-type": "application/json", "x-cron-key": cron, apikey: cle }, body: JSON.stringify({ workspace_id: a.workspace_id, app_id: a.id, captures, ...(modele ? { modele } : {}) }), signal: AbortSignal.timeout(170000) });
   const j = await r.json().catch(() => ({}));
-  console.log(`  œil : ${r.status} note ${j.note ?? "?"}/10 · ${(j.notes ?? []).map((x) => `${x.id} ${x.note}`).join(", ")} · refaites : ${(j.refaites ?? []).join(" ; ") || "aucune"}${j.error ? " · " + String(j.error).slice(0, 120) : ""}`);
+  console.log(`  œil (tour ${j.tour ?? "?"}) : ${r.status} note ${j.note ?? "?"}/10, la plus basse ${j.min ?? "?"}${j.encore ? ", nouveau tour" : ""} · ${(j.notes ?? []).map((x) => `${x.id} ${x.note}`).join(", ")} · refaites : ${(j.refaites ?? []).join(" ; ") || "aucune"}${j.error ? " · " + String(j.error).slice(0, 120) : ""}`);
+  return j;
 }
 
 /** Un vrai client sur l'adresse publique : s'inscrire, entrer dans l'app (ordinateur et téléphone). → { compte?, telephone? } */
@@ -257,7 +288,11 @@ for (const a of apps) {
   // sections faibles. Une fois par version ; jamais pour une modification en aperçu.
   // (seule la page publique compte ici : ses problèmes sont rangés sur le premier écran)
   if (!BLANC && !ko.some((r) => r.id === resultats.resultats[0]?.id) && a.spec?.type === "site" && a.spec?.site?.page?.sections?.length && !a.apercu && a.spec?.site?.oeil?.version !== a.version) {
-    try { await oeil(a); } catch (e) { console.log("  œil impossible :", String(e?.message ?? e).slice(0, 160)); }
+    try {
+      const j = await oeil(a);
+      // Nouveau tour de l'équipe : le site corrigé est repris tout de suite dans ce même passage (testé, puis regardé)
+      if (j?.encore && (a._tours ?? 0) < 3) { const [n] = await q(`select id, workspace_id, slug, version, spec from saas_apps where id = ${lit(a.id)}`); if (n) apps.push({ ...n, _tours: (a._tours ?? 0) + 1 }); }
+    } catch (e) { console.log("  œil impossible :", String(e?.message ?? e).slice(0, 160)); }
   }
   // Envoi à Bingoo! (clé interne lue dans la base, jamais affichée) : enregistre le résultat et lance la réparation
   if (BLANC) continue;

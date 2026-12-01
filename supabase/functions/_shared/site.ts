@@ -51,6 +51,8 @@ export async function construireSite(appId: string, p: any, demarrerVerification
   if (surMesure) { await lancerEcran!("__page"); return; }
   // La vérification est posée avant la mise en ligne : le site ne paraît jamais « prêt » sans avoir été testé
   await demarrerVerification(appId, spec).catch((x) => console.error("verification site", x));
+  // L'équipe de relecture (testeur + directeur artistique) part tout de suite, sans attendre le passage planifié
+  { const { lancerRobotVerif } = await import("./robots.ts"); await lancerRobotVerif().catch(() => null); }
   const e0 = spec.ecrans[0];
   await admin.rpc("saas_app_ecran_set", { p_app: appId, p_id: e0.id, p_code: e0.code, p_ok: true });
 }
