@@ -1,5 +1,6 @@
 // Liste des modèles de sites et choix du plus proche (1er déc. 2026) : sans aucun import, pour servir aussi à la page d'accueil,
 // qui montre en direct les modèles reconnus pendant que le visiteur écrit (sans appel IA). Le serveur la reprend via site-modeles.ts.
+import IDS_BLOCS from "./modeles-fabrique-ids.json" with { type: "json" };
 
 export type ModeleSite = { id: string; nom: string; slug: string; pour: string; mots: RegExp; genre?: "vitrine" | "portfolio" | "lancement" | "blog" };
 
@@ -260,6 +261,7 @@ export function modeleConvient(m: ModeleSite | null | undefined, texte: string) 
 }
 
 /** Les modèles les plus proches de la demande, du plus proche au moins proche (3 par défaut, jamais deux fois le même). */
+const AVEC_BLOCS = new Set<string>(IDS_BLOCS as string[]);
 export function modelesSitePour(texte: string, genre = "vitrine", n = 3): ModeleSite[] {
   const t = String(texte ?? "").toLowerCase();
   // Une demande de logiciel (« un logiciel de réservation pour mon institut ») passe avant les sites vitrines du même métier
@@ -268,7 +270,10 @@ export function modelesSitePour(texte: string, genre = "vitrine", n = 3): Modele
   // Les premiers modèles écrits par l'IA (avant les maquettes de Jean) passent après les autres à score égal (1er déc. 2026 :
   // « Atelier Mèche » sortait avant « Soie » pour un salon de coiffure, et le site du membre en avait l'allure générique)
   const ANCIENS = new Set(["atelier-meche", "hotel-des-quais", "nocta"]);
-  const tries = MODELES_SITE.map((m, i) => ({ m, s: score(m), i: i + (ANCIENS.has(m.id) ? 1000 : 0) })).sort((a, b) => b.s - a.s || a.i - b.i).map((x) => x.m);
+  // Les modèles faits de blocs (tirés des maquettes de Jean, 1er déc. 2026) passent devant tous les autres dès qu'ils
+  // correspondent à la demande : eux seuls donnent les pages multiples, les blocs signature, le plan d'accès…
+  const blocs = (m: ModeleSite) => AVEC_BLOCS.has(m.id) && score(m) > 4 ? 1 : 0;
+  const tries = MODELES_SITE.map((m, i) => ({ m, s: score(m), b: blocs(m), i: i + (ANCIENS.has(m.id) ? 1000 : 0) })).sort((a, b) => b.b - a.b || b.s - a.s || a.i - b.i).map((x) => x.m);
   // Rien de reconnu : un portfolio va au studio, un lancement à Nocta, une vitrine à l'artisan (le plus polyvalent)
   if (!tries.length || score(tries[0]) <= 4) {
     const defaut = genre === "portfolio" ? "instant" : genre === "lancement" ? "nocta" : genre === "blog" ? "gazette" : "batisse";
