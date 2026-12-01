@@ -251,6 +251,10 @@ function Liste({ copier: copierPage = false }) {
     if (f.succes) q = q.eq("a_succes", true);
     if (f.decollage) q = q.eq("en_decollage", true);
     if (f.copier) q = q.gte("copiable", 60);
+    // Filtres pour débutants (plan partie 5), lus dans les raisons calculées chaque nuit par la base
+    if (f.seul) q = q.contains("copiable_raisons", ["Petite équipe"]).not("copiable_raisons", "cs", '{"Technologie que Bingoo! ne construit pas encore (vidéo, image, 3D, appli mobile, infrastructure…)"}').not("copiable_raisons", "cs", '{"Vente sur devis (cycle long)"}');
+    if (f.sansPub) q = q.contains("copiable_raisons", ["Clients trouvés sans pub payante"]);
+    if (f.franceVide) q = q.contains("copiable_raisons", ["Pas d'équivalent français repéré"]);
     if (f.genre) q = q.eq("genre", f.genre);
     if (f.actif) q = q.gte("nouveaute", new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10));
     if (f.copier || copierPage) q = q.order("constructible", { ascending: false, nullsFirst: false });
@@ -311,6 +315,9 @@ function Liste({ copier: copierPage = false }) {
           <Chip on={f.copier} onClick={() => setF((x) => ({ ...x, copier: !x.copier, tri: !x.copier ? "copiable" : (x.tri === "copiable" ? "score_croissance" : x.tri) }))}>Faciles à lancer</Chip>
           <Chip on={f.succes} onClick={() => setF((x) => ({ ...x, succes: !x.succes, decollage: false, tri: !x.succes ? "succes_montant" : (x.tri === "succes_montant" ? "score_croissance" : x.tri) }))}>SaaS à succès</Chip>
           <Chip on={f.decollage} onClick={() => setF((x) => ({ ...x, decollage: !x.decollage, succes: false, tri: !x.decollage ? "succes_montant" : x.tri }))}>En décollage</Chip>
+          <Chip on={f.seul} onClick={() => set("seul", !f.seul)}>Lançable seul</Chip>
+          <Chip on={f.sansPub} onClick={() => set("sansPub", !f.sansPub)}>Sans pub payante</Chip>
+          <Chip on={f.franceVide} onClick={() => set("franceVide", !f.franceVide)}>Marché français vide</Chip>
           <Chip on={f.gratuit} onClick={() => set("gratuit", !f.gratuit)}>Version gratuite</Chip>
           <Chip on={f.recrute} onClick={() => set("recrute", !f.recrute)}>Recrutent</Chip>
           <Chip on={f.actif} onClick={() => set("actif", !f.actif)}>Nouveauté ce mois-ci</Chip>
@@ -486,6 +493,35 @@ function FicheApercu({ domaine }) {
 }
 
 // Fiche au format « rapport » : à droite, l'image du produit, les chiffres clés et les actions
+// Dossier de lancement (plan partie 5) : une page pour décider, écrite à partir des données de la fiche (2 crédits)
+function DossierLancement({ s }) {
+  const { ws } = useWs(); const toast = useToast();
+  const cle = `bingoo-dossier:${s.id}`;
+  const [d, setD] = useState(() => { try { return JSON.parse(localStorage.getItem(cle) || "null"); } catch { return null; } });
+  const [ouvert, setOuvert] = useState(false), [busy, setBusy] = useState(false);
+  const faire = async () => {
+    if (!window.confirm("Préparer le dossier de lancement de " + s.nom + " ? Il coûte 2 crédits (rendus si ça échoue).")) return;
+    setBusy(true);
+    try { const r = await fn("r/dossier-saas", { workspace_id: ws.id, saas_id: s.id }); setD(r.dossier); setOuvert(true); try { localStorage.setItem(cle, JSON.stringify(r.dossier)); } catch { /* stockage plein */ } }
+    catch (x) { toast(x.message, "bad"); } finally { setBusy(false); }
+  };
+  const bloc = (t, contenu) => contenu && (Array.isArray(contenu) ? contenu.length > 0 : true) && <section className="mt-5"><h3 className="text-[15px] font-bold">{t}</h3>{Array.isArray(contenu) ? <ul className="mt-1.5 list-disc space-y-1 pl-5 text-[14.5px]">{contenu.map((x, i) => <li key={i}>{typeof x === "string" ? x : <><b>{x.nom}</b> : {x.note}</>}</li>)}</ul> : <p className="mt-1.5 text-[14.5px] leading-relaxed">{contenu}</p>}</section>;
+  return (
+    <>
+      <button onClick={() => (d ? setOuvert(true) : faire())} disabled={busy} className="mt-2 w-full rounded-xl border border-ink/15 bg-white px-4 py-2.5 text-[14px] font-bold hover:border-ink/40 disabled:opacity-50">{busy ? "Préparation du dossier… (30 s)" : d ? "Voir mon dossier de lancement" : "Dossier de lancement · 2 crédits"}</button>
+      {ouvert && d && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4" onClick={() => setOuvert(false)}>
+          <div className="max-h-[88vh] w-full max-w-2xl overflow-auto rounded-2xl bg-white p-6 text-ink" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-3"><div><p className="text-[12px] font-bold uppercase tracking-wider text-accent-dark">Dossier de lancement</p><h2 className="text-[24px] font-black">Ta version de {d.saas?.nom}</h2><p className="text-[12px] text-ink-faint">Préparé le {new Date(d.at).toLocaleDateString("fr-FR")} à partir des données de la fiche. Un revenu vérifié n'est pas un bénéfice, et rien ne garantit le succès.</p></div><button onClick={() => setOuvert(false)} className="text-[22px] leading-none text-ink-faint" aria-label="Fermer">×</button></div>
+            {bloc("En bref", d.verdict)}{bloc("Le marché", d.marche)}{bloc("Les concurrents", d.concurrents)}{bloc("Le prix à viser", d.prix)}{bloc("Ce que ta première version doit faire", d.fonctions)}{bloc("Tes 10 premiers clients", d.premiers_clients)}{bloc("Les risques", d.risques)}
+            <div className="mt-6 flex flex-wrap gap-2"><button onClick={() => { const t = [`Dossier de lancement : ta version de ${d.saas?.nom}`, d.verdict, d.marche, ...(d.concurrents ?? []).map((c) => `- ${c.nom} : ${c.note}`), d.prix, ...(d.fonctions ?? []).map((x) => `- ${x}`), ...(d.premiers_clients ?? []).map((x) => `- ${x}`), ...(d.risques ?? []).map((x) => `- ${x}`)].filter(Boolean).join("\n\n"); navigator.clipboard?.writeText(t).then(() => toast("Dossier copié"), () => null); }} className="rounded-xl border border-line px-4 py-2 text-[14px] font-semibold">Copier le texte</button><button onClick={() => { localStorage.removeItem(cle); setD(null); setOuvert(false); }} className="rounded-xl px-4 py-2 text-[14px] font-semibold text-ink-faint">Effacer ce dossier</button></div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 function RapportCote({ s, lancer }) {
   const [bad, setBad] = useState(false);
   const mrr = Number(s.succes?.mrr ?? 0) || Number(s.succes?.revenu_30j ?? 0) || (s.succes?.montant ? Number(s.succes.montant) / 12 : 0);
@@ -503,7 +539,12 @@ function RapportCote({ s, lancer }) {
         <div className="rounded-xl bg-paper py-2.5" title="Estimation : 1 = un week-end en solo, 10 = plusieurs mois"><p className="text-[10.5px] font-bold uppercase tracking-wider text-ink-faint">Difficulté</p><p className="mt-0.5 font-black tnum text-[15px]">{s.difficulte != null ? `${s.difficulte}/10` : "—"}</p><p className="text-[10.5px] text-ink-faint">estimée</p></div>
       </div>
       {(s.categorie || cible) && <div className="mt-2.5 flex flex-wrap gap-1.5">{s.categorie && <span className="rounded-full bg-accent/10 text-accent-dark px-2.5 py-1 text-[12px] font-semibold">{s.categorie}</span>}{cible && <span className="rounded-full bg-ink text-white px-2.5 py-1 text-[12px] font-semibold">{cible}</span>}</div>}
+      {/* Ce que le chiffre veut dire, et la fraîcheur de la fiche (plan partie 5) */}
+      {mrr > 0 && <p className="mt-2.5 rounded-lg bg-paper px-2.5 py-2 text-[12px] leading-snug text-ink-soft">{verifie ? "Revenu vérifié : ce que ce SaaS encaisse chaque mois, lu chez son outil de paiement." : "Revenu annoncé ou estimé, non vérifié."} Ce n'est pas son bénéfice, et ça ne garantit pas que ta version gagnera autant.</p>}
+      {(s.trustmrr?.lu_at || s.lu_at) && <p className="mt-1.5 text-[11.5px] text-ink-faint">Fiche mise à jour le {new Date(s.trustmrr?.lu_at || s.lu_at).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}</p>}
       <button onClick={lancer} className="mt-3 w-full rounded-xl bg-accent text-white px-4 py-3 text-[15px] font-bold hover:bg-accent-dark">Lancer ma version</button>
+      <p className="mt-1.5 text-[11.5px] leading-snug text-ink-faint">Bingoo! part du logiciel déjà testé le plus proche, ajoute ce qui manque, et te dit franchement ce qui n'est pas couvert.</p>
+      <DossierLancement s={s} />
       <button onClick={() => { window.location.hash = `#/explorer/connecteur?saas=${s.id}&nom=${encodeURIComponent(s.nom ?? "")}`; }} className="mt-2 w-full rounded-xl border border-ink/15 bg-white px-4 py-2.5 text-[14px] font-bold hover:border-ink/40">Construire avec mon IA</button>
       <div className="mt-2 grid grid-cols-2 gap-2"><Favori grand id={s.id} nom={s.nom} className="w-full px-2" /><BoutonSuivre saasId={s.id} /></div>
       <a href={`https://www.facebook.com/ads/library/?active_status=all&ad_type=all&country=ALL&q=${encodeURIComponent(s.nom || s.domaine)}`} target="_blank" rel="noopener noreferrer" className="mt-2 block rounded-xl border border-line bg-white px-3 py-2.5 text-center text-[13.5px] font-semibold hover:border-ink">Voir ses pubs Facebook et Instagram ↗</a>
