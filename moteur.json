@@ -1,0 +1,20 @@
+{
+  "gen": {
+    "at": "2026-12-01T20:10:02.473Z",
+    "cout": 0.1373,
+    "appels": 1,
+    "entree": 4911,
+    "modele": "claude-opus-5-5",
+    "sortie": 4985,
+    "duree_s": 43,
+    "journal": [
+      "Modèle de la bibliothèque : Soie",
+      "Pages : Infos pratiques (3 blocs)",
+      "Page : blocs du modèle Soie (carte, cartes, duo, liste)",
+      "Copie à l'identique : 6/6 photo(s) du modèle reprises"
+    ],
+    "images_eur": 0,
+    "corrections": 0
+  },
+  "sections": 6
+}
