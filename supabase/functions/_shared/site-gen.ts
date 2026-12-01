@@ -93,7 +93,8 @@ export async function genererPage(e: EntreePage): Promise<{ page: PageGeneree; m
         if (demandes.length) {
           const g = await imagesPage(demandes as any, 0.6).catch((x) => { journal.push(`Images : ${String(x).slice(0, 120)}`); return { images: {}, cout: 0 }; });
           Object.assign(imagesD, g.images); imagesEurD = g.cout;
-          const manquent = demandes.filter((d) => !imagesD[d.id]).map((d) => ({ ...d, q: String((e.brief ?? "").length <= 100 ? e.brief : e.metier || e.brief || "").slice(0, 100) }));
+          // Blocs : chaque photo a son propre sujet précis en anglais (écrit pour ce métier) ; copie du modèle : le métier en français
+          const manquent = demandes.filter((d) => !imagesD[d.id]).map((d) => (demandesBlocs ? d : { ...d, q: String((e.brief ?? "").length <= 100 ? e.brief : e.metier || e.brief || "").slice(0, 100) }));
           if (manquent.length) { const l = await photosLibresDeDroits(manquent as any).catch(() => ({ images: {} as Record<string, any> })); Object.assign(imagesD, l.images); if (Object.keys(l.images).length) journal.push(`Images : ${Object.keys(l.images).length} photo(s) libre(s)`); }
         }
         const sectionsF = sectionsD.map((x) => ({ id: x.id, html: x.html.replace(/data-bingoo="(horaires|adresse)"/g, (m, k) => (k === "horaires" && !(e.horaires ?? []).some((h: any) => h?.ouvert)) || (k === "adresse" && !String((e.infos as any)?.adresse ?? "").trim()) ? "" : m) }));

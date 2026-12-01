@@ -126,7 +126,7 @@ const MOTS_VIDES_EN = new Set(["a", "an", "the", "with", "and", "of", "on", "in"
 const requeteLibre = (prompt: string) => String(prompt).split(",")[0].toLowerCase().replace(/[^a-z0-9 -]/g, " ").split(/\s+/).filter((w) => w && !MOTS_VIDES_EN.has(w)).slice(0, 6).join(" ");
 // Pixabay renvoie parfois des jouets, personnages ou peintures (« plumber blue cap overalls » → une figurine connue) :
 // on écarte ces étiquettes et on garde la photo dont les étiquettes collent le plus au métier.
-const ETIQUETTES_EXCLUES = /\b(toy|toys|figure|figurine|action figure|doll|lego|mario|nintendo|super mario|cartoon|anime|game|video game|character|superhero|mask|costume|halloween|painting|illustration|drawing|3d|render|digital art|ai generated|generated|fantasy|bodypaint|body painting|face paint|makeup art|sunset|clouds)\b/;
+const ETIQUETTES_EXCLUES = /\b(toy|toys|figure|figurine|action figure|doll|lego|mario|nintendo|super mario|cartoon|anime|game|video game|character|superhero|mask|costume|halloween|painting|illustration|drawing|3d|render|digital art|ai generated|generated|fantasy|bodypaint|body painting|face paint|makeup art|sunset|clouds|sexy|pin-?up|lingerie|bikini|erotic|seductive|sensual|boudoir|glamou?r|fashion|cosplay|nude)\b/;
 async function candidatsLibres(q: string, orientation: "landscape" | "portrait", fr = false): Promise<{ url: string; tags: string; rang: number }[]> {
   const out: { url: string; tags: string; rang: number }[] = [];
   const pexels = Deno.env.get("PEXELS_API_KEY");

@@ -45,7 +45,7 @@ export function fabrique(c) {
   let heroHtml;
   if (h.type === "photo" || h.type === "sombre") heroHtml = `<section id="hero" class="hero hero-immersif">
   <style>
-    #hero { position: relative; overflow: hidden; isolation: isolate; min-height: ${h.hauteur ?? "92vh"} !important; display: flex; align-items: ${h.centre ? "center" : "flex-end"}; justify-content: ${h.centre ? "center" : "flex-start"}; padding: 140px clamp(24px, 6vw, 90px) clamp(60px, 8vw, 110px) !important; text-align: ${h.centre ? "center" : "left"}; background: #111 !important; }
+    #hero { position: relative; overflow: hidden; isolation: isolate; min-height: min(${h.hauteur ?? "92vh"}, 900px) !important; display: flex; align-items: ${h.centre ? "center" : "flex-end"}; justify-content: ${h.centre ? "center" : "flex-start"}; padding: 140px clamp(24px, 6vw, 90px) clamp(60px, 8vw, 110px) !important; text-align: ${h.centre ? "center" : "left"}; background: #111 !important; }
     #hero > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; ${h.type === "sombre" ? "opacity: .55;" : ""} }
     #hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(${h.centre ? "180deg, rgb(0 0 0 / .45), rgb(0 0 0 / .25) 50%, rgb(0 0 0 / .55)" : "0deg, rgb(0 0 0 / .65), rgb(0 0 0 / .05) 70%"}); }
     ${commun}
@@ -95,7 +95,7 @@ export function fabrique(c) {
     #hero .fb-men { margin-top: 16px; font-size: 14px; color: ${k.doux} !important; }
     #hero .fb-flot { position: absolute; right: clamp(20px, 3vw, 50px); bottom: clamp(24px, 4vw, 60px); display: grid; gap: 4px; min-width: 280px; padding: 22px 26px; border-radius: ${Math.min(R, 16)}px; background: ${k.carte}; border: 1px solid ${k.ligne}; box-shadow: 0 24px 60px -24px rgb(0 0 0 / .3); color: ${k.texte}; }
     #hero .fb-flot strong { font-family: ${titreF}; font-size: 20px; font-weight: ${f.graisseTitre ?? 500}; } #hero .fb-flot span { font-size: 15px; color: ${k.doux}; }
-    @media (max-width: 899px) { #hero .fb-in { width: auto !important; max-width: none !important; } #hero { display: block; padding-top: 0 !important; } #hero > img { position: relative; display: block; width: calc(100% + 48px); margin: 0 -24px 0; height: 46vh; } #hero::before { display: none; } #hero .fb-in { margin-top: 28px; } #hero .fb-flot { position: static; margin-top: 28px; min-width: 0; } }
+    @media (max-width: 899px) { #hero .fb-in { width: auto !important; max-width: none !important; } #hero { display: block; padding-top: 0 !important; } #hero > img { position: relative; display: block; width: calc(100% + 48px); margin: 0 -24px 0; height: min(46vh, 420px); } #hero::before { display: none; } #hero .fb-in { margin-top: 28px; } #hero .fb-flot { position: static; margin-top: 28px; min-width: 0; } }
   </style>
   <img src="${hi}" alt="${esc(h.alt)}"><div class="fb-in">${surTitre}<h1>${h.titre}${h.titre2 ? `<em>${h.titre2}</em>` : ""}</h1><p>${esc(h.texte)}</p>${boutons}${h.mention ? `<p class="fb-men">${esc(h.mention)}</p>` : ""}</div>${h.carte ? `<div class="fb-flot"><strong>${esc(h.carte[0])}</strong><span>${esc(h.carte[1])}</span></div>` : ""}
 </section>`;
