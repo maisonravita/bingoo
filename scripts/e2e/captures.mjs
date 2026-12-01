@@ -308,7 +308,7 @@ if (CONSTRUIRE === "modele-site") for (const ID_MODELE of LISTE_MODELES) {
   // Images déjà faites et toujours valables : gardées ; seules les manquantes (échec, nouvel id, détourage absent) sont générées
   const avant = process.env.REFAIRE_IMAGES === "1" ? {} : (deja?.im ?? {});
   // Une image dont la consigne a changé (ou rangée sous un mauvais numéro) est refaite
-  const ok = (d) => avant[d.id] && (!avant[d.id].prompt || avant[d.id].prompt === d.prompt) && (!d.detourer || avant[d.id].detoure);
+  const ok = (d) => avant[d.id] && avant[d.id].source !== "openverse" && (!avant[d.id].prompt || avant[d.id].prompt === d.prompt) && (!d.detourer || avant[d.id].detoure);
   const manquantes = M.images.filter((d) => !ok(d));
   let imgs = Object.fromEntries(M.images.filter(ok).map((d) => [d.id, avant[d.id]]));
   if (manquantes.length) {

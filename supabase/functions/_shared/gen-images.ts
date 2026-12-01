@@ -120,7 +120,7 @@ export async function clipEtat(suivi: string, resultat: string): Promise<{ etat:
 
 // Photos libres (1er déc. 2026, choix de Jean : « fais-le sans fal ») : quand fal ne peut pas générer (crédit épuisé),
 // les modèles de la bibliothèque prennent de vraies photos libres de droits. Pexels si la clé PEXELS_API_KEY existe
-// (usage commercial libre, sans mention), sinon Openverse en CC0 / domaine public (sans clé). Jamais pour le site d'un
+// (usage commercial libre, sans mention). Sans clé, pas de photo (Openverse essayé puis retiré : hors sujet, marques visibles). Jamais pour le site d'un
 // vrai client de la restauration (règle estAlimentaire) : ici, seulement les modèles.
 const MOTS_VIDES_EN = new Set(["a", "an", "the", "with", "and", "of", "on", "in", "at", "by", "for", "to", "from", "seen", "its", "their", "his", "her", "very", "high", "detail", "no", "text", "logo", "watermark", "photography", "photo", "view", "close-up", "shot", "style"]);
 const requeteLibre = (prompt: string) => String(prompt).split(",")[0].toLowerCase().replace(/[^a-z0-9 -]/g, " ").split(/\s+/).filter((w) => w && !MOTS_VIDES_EN.has(w)).slice(0, 6).join(" ");
@@ -131,9 +131,7 @@ async function chercherLibre(q: string, orientation: "landscape" | "portrait"): 
     const p = r?.ok ? (await r.json())?.photos ?? [] : [];
     if (p.length) return p[0]?.src?.large2x ?? p[0]?.src?.large ?? null;
   }
-  const r = await fetch(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&license=cc0,pdm&aspect_ratio=${orientation === "portrait" ? "tall" : "wide"}&size=large&page_size=5&mature=false`, { headers: { "user-agent": "Bingoo/1.0 (bingoo.fr)" }, signal: AbortSignal.timeout(15_000) }).catch(() => null);
-  const res = r?.ok ? (await r.json())?.results ?? [] : [];
-  return res.find((x: any) => /\.(jpe?g|png|webp)(\?|$)/i.test(x?.url ?? ""))?.url ?? res[0]?.url ?? null;
+  return null; // Openverse retiré le jour même : photos hors sujet et marques visibles
 }
 export async function photosLibres(demandes: { id: string; prompt: string; taille?: string | { width: number; height: number } }[]) {
   const images: Record<string, { url: string; prompt: string; source: string }> = {};
