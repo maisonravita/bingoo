@@ -1,0 +1,79 @@
+{
+  "duree_s": 117,
+  "app": {
+    "slug": "cabinet-morel-683c",
+    "statut": "pret",
+    "version": 2,
+    "verif": {
+      "at": "2026-12-01T16:28:33.653Z",
+      "ok": false,
+      "phase": "fini",
+      "reste": [
+        "demandes"
+      ],
+      "essais": {},
+      "mesure": {
+        "ok": false,
+        "fin": "2026-12-01T16:28:33.310Z",
+        "cout": 0,
+        "debut": "2026-12-01T16:28:08.732Z",
+        "ecrans": 4,
+        "entree": "site",
+        "essais": 0,
+        "modele": "site",
+        "famille": "gestion",
+        "premier": {
+          "ko": 1,
+          "ok": false,
+          "testes": 4
+        }
+      },
+      "repare": [],
+      "journal": [
+        {
+          "t": "Les 4 écrans sont écrits. Je les teste un par un, comme un vrai utilisateur.",
+          "at": "2026-12-01T16:28:08.732Z",
+          "type": "info"
+        },
+        {
+          "t": "Test n° 1 : 3 écrans sur 4 fonctionnent. 1 problème : « Demandes ».",
+          "at": "2026-12-01T16:28:32.965Z",
+          "type": "probleme"
+        },
+        {
+          "t": "« Demandes » : un souci de données que je ne peux pas corriger seul. L'équipe Bingoo! est prévenue et le corrige sous 24 h.",
+          "at": "2026-12-01T16:28:32.966Z",
+          "type": "reste"
+        }
+      ],
+      "version": 2,
+      "passages": 1,
+      "dernieres": {
+        "demandes": "Finition : Contraste trop faible (minimum 4,5:1) : « À traiter (3) (4.2:1) »."
+      },
+      "resultats": [
+        {
+          "id": "accueil",
+          "ok": true,
+          "erreur": null
+        },
+        {
+          "id": "demandes",
+          "ok": false,
+          "erreur": "Finition : Contraste trop faible (minimum 4,5:1) : « À traiter (3) (4.2:1) »."
+        },
+        {
+          "id": "services",
+          "ok": true,
+          "erreur": null
+        },
+        {
+          "id": "infos",
+          "ok": true,
+          "erreur": null
+        }
+      ],
+      "en_reparation": []
+    }
+  }
+}
