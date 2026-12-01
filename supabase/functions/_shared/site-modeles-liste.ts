@@ -265,7 +265,10 @@ export function modelesSitePour(texte: string, genre = "vitrine", n = 3): Modele
   // Une demande de logiciel (« un logiciel de réservation pour mon institut ») passe avant les sites vitrines du même métier
   const logiciel = /\b(logiciel|saas|plateforme|appli(cation)?|outil)\b/.test(t);
   const score = (m: ModeleSite) => (t.match(new RegExp(m.mots.source, "g")) ?? []).length * 10 + (m.genre === genre ? 4 : 0) + (logiciel && m.genre === "lancement" ? 6 : 0);
-  const tries = MODELES_SITE.map((m, i) => ({ m, s: score(m), i })).sort((a, b) => b.s - a.s || a.i - b.i).map((x) => x.m);
+  // Les premiers modèles écrits par l'IA (avant les maquettes de Jean) passent après les autres à score égal (1er déc. 2026 :
+  // « Atelier Mèche » sortait avant « Soie » pour un salon de coiffure, et le site du membre en avait l'allure générique)
+  const ANCIENS = new Set(["atelier-meche", "hotel-des-quais", "nocta"]);
+  const tries = MODELES_SITE.map((m, i) => ({ m, s: score(m), i: i + (ANCIENS.has(m.id) ? 1000 : 0) })).sort((a, b) => b.s - a.s || a.i - b.i).map((x) => x.m);
   // Rien de reconnu : un portfolio va au studio, un lancement à Nocta, une vitrine à l'artisan (le plus polyvalent)
   if (!tries.length || score(tries[0]) <= 4) {
     const defaut = genre === "portfolio" ? "instant" : genre === "lancement" ? "nocta" : genre === "blog" ? "gazette" : "batisse";
