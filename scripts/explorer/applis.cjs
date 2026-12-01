@@ -3,7 +3,7 @@
 //    et meilleur rang « recettes » (le seul signal de revenu public : Apple ne publie aucun chiffre).
 // 2. Recherche publique par mots-clés pour aller au-delà des classements.
 // 3. Fiche détaillée (nom, éditeur, note, avis, prix, description) par lots de 150, puis écriture dans saas_mobiles.
-// Les jeux sont écartés, ainsi que les applis avec moins de 5 avis (souvent abandonnées).
+// Les jeux sont écartés, ainsi que les applis avec moins de 5 avis (souvent abandonnées) et, sans classement de revenus, moins de 100 avis.
 const court = (e) => String(e?.message ?? e).split(/[\n{:]/)[0].slice(0, 60); // journaux publics : jamais de données ni de requête
 const TOK = process.env.SUPABASE_ACCESS_TOKEN, REF = "fbsjbnnmzazylmquzryo";
 const FIN = Date.now() + Number(process.env.MINUTES || 300) * 60_000;
@@ -98,6 +98,8 @@ async function fiches(force = false) {
       const d = String(r.description ?? "");
       const abo = /subscription|subscribe|auto-renew|premium|pro version|unlock all|free trial|abonnement/i.test(d) || /\bpro\b|premium|plus\b/i.test(String(r.trackName ?? ""));
       const x = ids.get(r.trackId) ?? {};
+      // Base de données limitée (1er déc. 2026) : une appli sans classement de revenus et avec moins de 100 avis n'est pas gardée
+      if (!x.rang && (r.userRatingCount ?? 0) < 100) continue;
       lignes.push(`(${r.trackId}, ${lit(String(r.trackName).slice(0, 120))}, ${lit(String(r.sellerName ?? r.artistName ?? "").slice(0, 120))}, ${lit(GENRE_FR[r.primaryGenreName] ?? r.primaryGenreName)},
         ${lit(d.replace(/\s+/g, " ").slice(0, 320))}, ${r.averageUserRating != null ? Number(r.averageUserRating).toFixed(2) : "null"}, ${Number(r.userRatingCount) || 0},
         ${r.price != null ? Number(r.price) : "null"}, ${lit(r.currency)}, ${abo}, ${lit(r.artworkUrl100)}, ${lit(String(r.trackViewUrl ?? "").split("?")[0])}, ${lit(r.sellerUrl)},

@@ -28,8 +28,10 @@ const { fidelite: fideliteF } = await import("/tmp/fidelite.verif.mjs");
 const fidelite = (spec) => fideliteF(spec, FAMILLES);
 
 const enLigne = await q(`select id, workspace_id, slug, version, spec from saas_apps where statut = 'pret'
-  ${SLUG ? `and slug = ${lit(SLUG)}` : BLANC ? "" : `and (verif is null or coalesce((verif->>'version')::int, -1) <> version or (verif->>'phase' = 'en_cours' and jsonb_array_length(coalesce(verif->'en_reparation', '[]'::jsonb)) = 0)) and maj < now() - interval '1 minute'`}
-  order by maj desc limit ${MAX}`);
+  ${SLUG ? `and slug = ${lit(SLUG)}` : BLANC ? "" : `and (verif is null or coalesce((verif->>'version')::int, -1) <> version or coalesce((verif->>'at')::timestamptz, 'epoch') < now() - interval '1 day' or (verif->>'phase' = 'en_cours' and jsonb_array_length(coalesce(verif->'en_reparation', '[]'::jsonb)) = 0)) and maj < now() - interval '1 minute'`}
+  order by (verif is null or coalesce((verif->>'version')::int, -1) <> version) desc, maj desc limit ${MAX}`);
+// Tour quotidien (1er déc. 2026) : un SaaS ou un site déjà vérifié est revu chaque jour, même sans changement
+// (une bibliothèque externe, la coque ou un service peuvent casser ce qui marchait la veille)
 // Modifications de l'atelier en attente de test sur leur version d'aperçu (le membre a fermé la page) : testées ici,
 // et publiées seulement si tout passe (r/saas-app-verif-brouillon)
 const apercus = BLANC ? [] : (await q(`select id, workspace_id, slug, version, brouillon - '_modif' - '_test' as spec, coalesce((brouillon->'_test'->>'passages')::int, 0) passage from saas_apps
@@ -37,7 +39,31 @@ const apercus = BLANC ? [] : (await q(`select id, workspace_id, slug, version, b
   ${SLUG ? `and slug = ${lit(SLUG)}` : `and maj < now() - interval '1 minute'`} limit ${MAX}`)).map((a) => ({ ...a, apercu: true }));
 const apps = [...apercus, ...enLigne];
 console.log(apps.length, "SaaS à vérifier");
-if (!apps.length) process.exit(0);
+async function verifierBlogs() {
+// Blogs des membres, une fois par jour : la liste, le flux RSS et le dernier article doivent répondre
+// (une alerte dans l'administration sinon ; aucune donnée de la base dans les journaux, seulement des compteurs)
+try {
+  const [der] = await q(`select value from app_secrets where name = 'blogs_verif_at'`);
+  if (!der?.value || Date.now() - new Date(der.value).getTime() > 20 * 3600e3) {
+    await q(`insert into app_secrets (name, value) values ('blogs_verif_at', ${lit(new Date().toISOString())}) on conflict (name) do update set value = excluded.value`);
+    const blogs = await q(`select id, workspace_id, slug, (select x->>'slug' from jsonb_array_elements(lancement->'articles') x order by x->>'at' desc nulls last limit 1) dernier
+      from saas_apps where statut = 'pret' and jsonb_array_length(coalesce(lancement->'articles', '[]'::jsonb)) > 0 and slug not like '%-modele' limit 200`);
+    let bons = 0, ko = 0;
+    for (const b of blogs) {
+      const urls = [`/a/${b.slug}`, `/a/${b.slug}/rss.xml`, ...(b.dernier ? [`/a/${b.slug}/${b.dernier}`] : [])];
+      const pbs = [];
+      for (const u of urls) {
+        const r = await fetch(`https://www.bingoo.fr${u}`, { signal: AbortSignal.timeout(20000), headers: { "user-agent": "Bingoo-verif/1.0" } }).catch(() => null);
+        const t = r?.ok ? await r.text().catch(() => "") : "";
+        if (!r?.ok || t.length < 200) pbs.push(`${u.replace(`/a/${b.slug}`, "") || "/"} : ${r?.status ?? "injoignable"}`);
+      }
+      if (pbs.length) { ko++; await q(`insert into admin_alertes (workspace_id, app_id, ecran, texte) values (${lit(b.workspace_id)}, ${lit(b.id)}, 'blog', ${lit("Blog en panne : " + pbs.join(" ; "))})`); } else bons++;
+    }
+    console.log(`Blogs : ${bons} bons, ${ko} en panne`);
+  }
+} catch (e) { console.log("blogs : vérification impossible", String(e?.message ?? e).slice(0, 120)); }
+}
+if (!apps.length) { await verifierBlogs(); process.exit(0); }
 
 // Petit serveur local : la page de chaque SaaS est servie depuis une vraie adresse (les modules ES en ont besoin)
 let page = "";
@@ -241,5 +267,6 @@ for (const a of apps) {
     headers := jsonb_build_object('content-type', 'application/json', 'x-cron-key', (select value from app_secrets where name = 'cron_key')), timeout_milliseconds := 60000)`);
 }
 await browser.close(); srv.close();
+await verifierBlogs();
 console.log(`Bilan : ${total} SaaS vérifiés, ${casses} avec au moins un écran à réparer`);
 fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY || "/dev/null", `${total} SaaS vérifiés, ${casses} à réparer\n`);

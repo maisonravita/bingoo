@@ -846,12 +846,36 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
   // section et dit ce qui est faible ; les 3 plus faibles (note ≤ 6) sont refaites. Une fois par version.
   // Déclencheur de l'œil (pg_cron, toutes les 10 min) : GitHub ne lance presque jamais seul le robot de vérification
   // planifié ; s'il reste des sites à regarder, Bingoo! le lance lui-même (clé GITHUB_ACTIONS_TOKEN, ajoutée par Jean)
+  // Alerte AVANT les limites (1er déc. 2026, plan « Fiabilité » de Jean) : toutes les heures, la taille de la base (limite
+  // 500 Mo de l'offre gratuite) et les dépenses d'IA du jour ; une alerte dans l'administration et un e-mail (au plus toutes les 3 h)
+  async "limites-base"(req) {
+    await cron(req);
+    const { alerterPanne } = await import("../_shared/alertes.ts");
+    const out: Record<string, unknown> = {};
+    const { data: taille } = await admin.rpc("bingoo_taille_base");
+    const mo = Math.round(Number(taille ?? 0) / 1048576);
+    out.base_mo = mo;
+    if (mo >= 450) {
+      // Au-delà de 480 Mo : le ménage de nuit passe tout de suite
+      if (mo >= 480) { const { data: m } = await admin.rpc("bingoo_menage"); out.menage = m; }
+      await alerterPanne("base", mo >= 480 ? "base de données presque pleine" : "base de données à surveiller", `La base fait ${mo} Mo pour une limite de 500 Mo (offre gratuite). Au-delà, le projet peut être mis en pause et tous les sites s'arrêtent.${mo >= 480 ? " Le ménage automatique vient d'être lancé." : ""}`);
+    }
+    const debut = new Date(); debut.setUTCHours(0, 0, 0, 0);
+    const { data: ia } = await admin.from("ai_usage").select("cost_eur").gte("at", debut.toISOString()).limit(20000);
+    const eur = Math.round((ia ?? []).reduce((t: number, x: any) => t + Number(x.cost_eur ?? 0), 0) * 100) / 100;
+    out.ia_eur_jour = eur;
+    if (eur >= 40) await alerterPanne("ia-jour", "dépenses d'IA élevées aujourd'hui", `Les appels d'IA ont coûté ${eur} € depuis minuit (habituellement moins de 10 € par jour). Vérifie qu'aucun robot ne tourne en boucle.`);
+    return out;
+  },
   async "oeil-relance"(req) {
     await cron(req);
     const jeton = Deno.env.get("GITHUB_ACTIONS_TOKEN");
     if (!jeton) return { ignore: "clé GitHub absente" };
     const { data: sites } = await admin.from("saas_apps").select("id, version, spec->site->oeil").eq("statut", "pret").eq("spec->>type", "site").gte("maj", new Date(Date.now() - 2 * 864e5).toISOString()).limit(50);
-    const aRegarder = (sites ?? []).filter((x: any) => (x.oeil?.version ?? -1) !== x.version).length;
+    // Aussi le tour quotidien (1er déc. 2026) : tout SaaS ou site dont la dernière vérification a plus d'un jour
+    const { data: aVerifier } = await admin.from("saas_apps").select("id, version, vv:verif->>version, va:verif->>at").eq("statut", "pret").not("slug", "like", "%-modele").limit(500);
+    const vieux = (aVerifier ?? []).filter((x: any) => !x.va || Number(x.vv) !== Number(x.version) || Date.now() - new Date(x.va).getTime() > 864e5).length;
+    const aRegarder = (sites ?? []).filter((x: any) => (x.oeil?.version ?? -1) !== x.version).length + vieux;
     if (!aRegarder) return { rien: true };
     const h = { authorization: `Bearer ${jeton}`, accept: "application/vnd.github+json", "user-agent": "bingoo" };
     // Jamais deux robots en même temps
