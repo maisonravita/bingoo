@@ -1,0 +1,16 @@
+// Modèle « Recueil » : pompes funèbres, d'après une maquette de Jean (photo d'un banc sous un arbre, capitales espacées, très sobre).
+import { fabrique } from "./_fabrique.mjs";
+export const { nom, slugBase, metier, design, images, nav, sections, journal } = fabrique({
+  nom: "Recueil", slug: "recueil", metier: "Pompes funèbres, services funéraires", style: "Ivoire et vert sauge", marque: "Recueil", bouton: "Nous joindre 24 h/24", email: "contact@recueil-funeraire.fr",
+  photo: "serene peaceful photography, nature, soft daylight, calm, dignified, high detail, no text, no logo, no watermark",
+  theme: { rayon: 2, majuscules: true, polices: { titres: "Cormorant Garamond", serif: true, texte: "Lato", import: "family=Cormorant+Garamond:wght@500;600&family=Lato:wght@400;700", graisseTitre: 500 }, couleurs: { fond: "#FAF8F3", texte: "#1E1E1C", doux: "#67645E", accent: "#5E6B4E", surAccent: "#fff", carte: "#FFFFFF", doux2: "#F2EFE7", ligne: "#E4E0D5", sombre: "#2E3328" } },
+  nav: [["Nos services", "services"], ["Notre maison", "maison"], ["Prévoyance", "prevoyance"], ["Questions", "faq"]],
+  hero: { type: "photo", centre: true, sur: "Nous vous accompagnons", titre: "Une paix durable", texte: "Un accompagnement personnel et attentif pour vous et votre famille, dans les moments où vous en avez besoin.", bouton: "Nous joindre", ancre: "contact", bouton2: "Nos services", photo: "A wooden bench under a large tree on a green hill with a soft cloudy sky", alt: "Un banc sous un arbre" },
+  sections: [
+    { id: "services", type: "cartes", sous: "Nos services", titre: "Nous sommes là pour vous", colonnes: 3, cartes: [{ titre: "Organiser des obsèques", texte: "Toutes les démarches, pas à pas.", photo: "An elderly couple seen from behind, arm around shoulder, soft light" }, { titre: "Nous contacter", texte: "Un conseiller répond jour et nuit.", photo: "Elderly hands folded on a checked fabric, soft light" }, { titre: "Visiter nos salons", texte: "Des lieux calmes pour se recueillir.", photo: "A calm funeral home building with a pitched roof under a blue sky" }] },
+    { id: "maison", type: "duo", fond: "doux", sous: "Notre maison", titre: "Cinq générations au service des familles", texte: "Depuis cinq générations, nous accompagnons les familles de la région avec respect, discrétion et professionnalisme.", points: [["Salons de recueillement", "Trois salons et une salle de réception."], ["Toutes cérémonies", "Religieuses ou civiles."]], photo: "A calm elegant reception room with green sofas and chandeliers", alt: "Un salon de recueillement" },
+    { id: "prevoyance", type: "etapes", sous: "Prévoyance", titre: "Préparer à l'avance, pour soulager ses proches", etapes: [["Rendez-vous", "Chez vous ou dans nos bureaux."], ["Vos souhaits", "Consignés et respectés."], ["Sérénité", "Vos proches n'auront rien à décider."]] },
+    { id: "faq", type: "faq", sous: "Questions", titre: "Questions fréquentes", questions: [["Que faire en premier lors d'un décès ?", "Appelez-nous à toute heure : nous vous guidons pour chaque démarche."], ["Pouvez-vous intervenir partout ?", "Oui, dans toute la région et pour un rapatriement."]] },
+  ],
+  fin: { titre: "Nous sommes là, jour et nuit", texte: "Un conseiller vous répond 24 h/24, 7 j/7." },
+});

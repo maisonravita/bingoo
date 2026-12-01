@@ -293,8 +293,11 @@ if (CONSTRUIRE === "recap-mail") {
     await pg.screenshot({ path: `${DOSSIER}/modele-recap-00.png`, fullPage: true }); await b.close();
   }
 }
-if (CONSTRUIRE === "modele-site") {
-  const M = await import(`../modeles/${String(process.env.IDEE || "").replace(/[^a-z0-9-]/g, "")}.mjs`);
+// IDEE peut lister plusieurs modèles séparés par des virgules (1er déc. 2026) : un seul passage du robot pour un lot,
+// la vue téléphone n'est alors photographiée que pour un modèle seul
+const LISTE_MODELES = String(process.env.IDEE || "").split(",").map((x) => x.trim().replace(/[^a-z0-9-]/g, "")).filter(Boolean);
+if (CONSTRUIRE === "modele-site") for (const ID_MODELE of LISTE_MODELES) {
+  const M = await import(`../modeles/${ID_MODELE}.mjs`);
   const E2 = "robot-gratuit@maisonravita.fr", M2 = crypto.randomBytes(18).toString("base64url");
   const [u2] = await q(`select id from auth.users where email = ${lit(E2)}`);
   await adminAuth(`users/${u2.id}`, "PUT", { password: M2 });
@@ -319,7 +322,7 @@ if (CONSTRUIRE === "modele-site") {
   if (deja) await q(`update saas_apps set spec = spec || ${lit(JSON.stringify(patch))}::jsonb, maj = now() where slug = ${lit(slug)}`);
   else await q(`insert into saas_apps select (jsonb_populate_record(null::saas_apps, to_jsonb(a) || jsonb_build_object('id', gen_random_uuid(), 'slug', ${lit(slug)}, 'domaine', null, 'brouillon', null, 'spec', a.spec || ${lit(JSON.stringify(patch))}::jsonb))).* from saas_apps a where slug = 'maison-rive-4y5y'`);
   console.log("✓ modèle posé :", slug);
-  for (const [nom, vw] of [[`modele-${M.slugBase}`, { width: 1440, height: 900 }], [`modele-${M.slugBase}-mobile`, { width: 390, height: 844 }]]) {
+  for (const [nom, vw] of [[`modele-${M.slugBase}`, { width: 1440, height: 900 }], [`modele-${M.slugBase}-mobile`, { width: 390, height: 844 }]].slice(0, LISTE_MODELES.length > 1 ? 1 : 2)) {
     const c = await browser.newContext({ viewport: vw, locale: "fr-FR" }); const p = await c.newPage();
     await p.goto(`${SITE}/?c=${Date.now()}#/app/${slug}`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await p.waitForTimeout(6000);
     // Le site vit dans un cadre qui défile seul : une photo par écran, du haut en bas (assemblées ensuite)

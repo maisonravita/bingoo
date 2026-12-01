@@ -190,7 +190,62 @@ MODELES_SITE.splice(MODELES_SITE.findIndex((m) => m.id === "orbe"), 0,
 );
 
 // Activités qu'aucun modèle ne montre en photo (un club de foot n'est pas un studio de pilates) : site sans les photos d'un modèle
-const HORS_MODELES = /\bfoot|soccer|rugby|basket|hand ?ball|volley|hockey|tennis|padel|badminton|golf|club (sportif|de sport)|association sportive|[ée]quipe (de|du|des)|cyclis|[ée]quitation|centre [ée]questre|karting|tir à l'arc|p[ée]tanque|athl[ée]tisme|escalade|ski\b|surf\b/;
+// 1er déc. 2026 : 50 modèles tirés du deuxième envoi de maquettes de Jean (sport, artisans, santé, droit, restauration,
+// animaux, école, ménage, associations, mode, bijoux, tatouage, funéraire), écrits avec la fabrique. Placés en tête :
+// à égalité de mots, le modèle du métier précis passe devant un modèle plus général.
+MODELES_SITE.unshift(
+  { id: "ambre", nom: "Ambre", slug: "ambre-modele", pour: "Club de sport et bien-être haut de gamme", mots: /club (priv[ée]|de remise en forme|de bien-[êe]tre)|wellness|(sport|salle|gym)[^.]{0,25}(luxe|premium|haut de gamme)/ },
+  { id: "fonte", nom: "Fonte", slug: "fonte-modele", pour: "Salle de sport, fitness, musculation", mots: /salle de (sport|musculation|fitness|boxe)|fitness|musculation|crossfit|\bgym\b|boxe/ },
+  { id: "crampon", nom: "Crampon", slug: "crampon-modele", pour: "Académie de football, école de foot", mots: /acad[ée]mie de (foot|football)|[ée]cole de foot|centre de formation[^.]{0,20}foot/ },
+  { id: "pelouse", nom: "Pelouse", slug: "pelouse-modele", pour: "Club de football amateur", mots: /club de (foot|football)|\bfoot(ball)?\b|soccer|futsal/ },
+  { id: "filet", nom: "Filet", slug: "filet-modele", pour: "Club de tennis", mots: /tennis/ },
+  { id: "revers", nom: "Revers", slug: "revers-modele", pour: "Club de padel", mots: /padel|squash/ },
+  { id: "cuivre", nom: "Cuivre", slug: "cuivre-modele", pour: "Plombier, chauffagiste", mots: /plombi|chauffagiste|sanitaire|d[ée]bouchage|chauffe-eau|chaudi[èe]re/ },
+  { id: "volt", nom: "Volt", slug: "volt-modele", pour: "Électricien", mots: /[ée]lectricien|[ée]lectricit[ée]|borne de recharge|domotique/ },
+  { id: "virage", nom: "Virage", slug: "virage-modele", pour: "Auto-école", mots: /auto-?[ée]cole|permis de conduire|moto-?[ée]cole|code de la route/ },
+  { id: "nacre", nom: "Nacre", slug: "nacre-modele", pour: "Cabinet dentaire", mots: /dentiste|dentaire|orthodont|implant/ },
+  { id: "sourire", nom: "Sourire", slug: "sourire-modele", pour: "Centre dentaire", mots: /dentiste|dentaire|centre dentaire|chirurgien-dentiste/ },
+  { id: "lumen", nom: "Lumen", slug: "lumen-modele", pour: "Centre médical, imagerie, clinique", mots: /m[ée]decin|m[ée]dical|clinique|centre de sant[ée]|imagerie|radiolog|\birm\b|kin[ée]|ost[ée]opath|infirmi|sage-femme|orthophon|podolog|psychomot/ },
+  { id: "balance", nom: "Balance", slug: "balance-modele", pour: "Cabinet d'avocats", mots: /avocat|juridique|cabinet d'avocats|notaire|huissier|commissaire de justice/ },
+  { id: "toge", nom: "Toge", slug: "toge-modele", pour: "Avocat, cabinet juridique", mots: /avocat|p[ée]naliste|juriste/ },
+  { id: "droit", nom: "Droit", slug: "droit-modele", pour: "Cabinet d'avocats, conseil juridique", mots: /avocat|cabinet (juridique|d'avocats)|conseil juridique/ },
+  { id: "levier", nom: "Levier", slug: "levier-modele", pour: "Consultant, conseil en stratégie", mots: /consultant|conseil en (strat|management|organisation)|cabinet de conseil|coach (business|d'entreprise)/ },
+  { id: "bilan", nom: "Bilan", slug: "bilan-modele", pour: "Expert-comptable, conseil financier", mots: /comptab|expert-comptable|fiscal|gestion de patrimoine|conseiller financier|courtier/ },
+  { id: "braise", nom: "Braise", slug: "braise-modele", pour: "Pizzeria, feu de bois", mots: /pizz/ },
+  { id: "wok", nom: "Wok", slug: "wok-modele", pour: "Restaurant asiatique", mots: /asiati|japonais|sushi|ramen|chinois|tha[iï]|vietnam|nouilles|\bwok\b|cor[ée]en|indien|libanais/ },
+  { id: "smash", nom: "Smash", slug: "smash-modele", pour: "Burger, fast-food", mots: /burger|fast-?food/ },
+  { id: "croc", nom: "Croc", slug: "croc-modele", pour: "Street food, snack, livraison rapide", mots: /street ?food|snack|tacos|kebab|\bwraps?\b|poulet frit/ },
+  { id: "damier", nom: "Damier", slug: "damier-modele", pour: "Plats livrés, livraison de repas", mots: /livraison de (repas|plats)|dark kitchen|plats? (cuisin[ée]s|livr[ée]s)|repas livr[ée]s/ },
+  { id: "gamelle", nom: "Gamelle", slug: "gamelle-modele", pour: "Alimentation pour animaux, boutique en ligne", mots: /croquettes|alimentation (pour )?(chiens?|chats?|animaux)|nourriture pour (chiens?|chats?)|animalerie|pet ?food/ },
+  { id: "museau", nom: "Museau", slug: "museau-modele", pour: "Vétérinaire, clinique vétérinaire", mots: /v[ée]t[ée]rinaire|clinique v[ée]t/ },
+  { id: "toison", nom: "Toison", slug: "toison-modele", pour: "Toiletteur, toilettage canin", mots: /toilett|[ée]ducateur canin|pension (canine|pour chiens|pour chats)|garde de chiens|pet ?sitt|chenil/ },
+  { id: "vernis", nom: "Vernis", slug: "vernis-modele", pour: "Onglerie, prothésiste ongulaire", mots: /ongl|manucure|\bnails?\b|vernis|extensions de cils|cils/ },
+  { id: "preau", nom: "Préau", slug: "preau-modele", pour: "École, établissement scolaire", mots: /[ée]cole (primaire|maternelle|priv[ée]e|élémentaire)|coll[èe]ge|lyc[ée]e|cr[èe]che|[ée]tablissement scolaire/ },
+  { id: "cartable", nom: "Cartable", slug: "cartable-modele", pour: "École en ligne, soutien scolaire", mots: /soutien scolaire|cours particuliers|[ée]cole en ligne|aide aux devoirs|cours en ligne|tutorat|professeur particulier|prof particulier/ },
+  { id: "plumeau", nom: "Plumeau", slug: "plumeau-modele", pour: "Ménage à domicile, aide ménagère", mots: /(?<!d[ée])m[ée]nage(?!ment)|aide m[ée]nag|repassage|aide [àa] domicile|services? [àa] la personne/ },
+  { id: "brillant", nom: "Brillant", slug: "brillant-modele", pour: "Nettoyage professionnel, bureaux", mots: /nettoyage|propret[ée]|entretien de (bureaux|locaux)|lavage de vitres/ },
+  { id: "carton", nom: "Carton", slug: "carton-modele", pour: "Déménagement, déménageur", mots: /d[ée]m[ée]nag|garde-meubles/ },
+  { id: "entraide", nom: "Entraide", slug: "entraide-modele", pour: "Association, ONG, collecte de dons", mots: /association|\bong\b|fondation|humanitaire|caritati|b[ée]n[ée]vol|collecte de dons|solidarit/ },
+  { id: "fret", nom: "Fret", slug: "fret-modele", pour: "Transport, logistique", mots: /transporteur|transport (routier|de marchandises)|logistique|transitaire|\bfret\b|livraison de (colis|marchandises)/ },
+  { id: "altitude", nom: "Altitude", slug: "altitude-modele", pour: "Inspection par drone, services techniques", mots: /drone|inspection|thermograph|[ée]olien|photovolta|industri|ing[ée]nierie|topograph|g[ée]om[èe]tre/ },
+  { id: "estrade", nom: "Estrade", slug: "estrade-modele", pour: "Conférences, événements, webinaires", mots: /conf[ée]rences?|s[ée]minaire|webinaire|[ée]v[ée]nementiel|salon professionnel|festival/ },
+  { id: "mousse", nom: "Mousse", slug: "mousse-modele", pour: "Agence créative, identité de marque", mots: /agence (cr[ée]ative|de communication|de branding|de design)|identit[ée] (visuelle|de marque)|branding/ },
+  { id: "pointe", nom: "Pointe", slug: "pointe-modele", pour: "École de danse", mots: /danse|ballet|hip-hop/ },
+  { id: "profil", nom: "Profil", slug: "profil-modele", pour: "Portfolio personnel, CV en ligne", mots: /portfolio|cv en ligne|freelance|designer (ux|ui|produit)|site perso|mon parcours/, genre: "portfolio" },
+  { id: "badge", nom: "Badge", slug: "badge-modele", pour: "Portfolio de designer", mots: /designer|graphiste|directeur artistique|webdesigner|illustrat/, genre: "portfolio" },
+  { id: "objectif", nom: "Objectif", slug: "objectif-modele", pour: "Portfolio de photographe", mots: /photographe|vid[ée]aste|portfolio photo/, genre: "portfolio" },
+  { id: "dandy", nom: "Dandy", slug: "dandy-modele", pour: "Boutique de vêtements homme", mots: /v[êe]tements? (homme|pour homme)|pr[êe]t-[àa]-porter|mode homme|boutique de v[êe]tements|chemises|costumes?/ },
+  { id: "cuir", nom: "Cuir", slug: "cuir-modele", pour: "Maroquinerie, vestes en cuir", mots: /maroquinerie|\bcuir\b|sacs? [àa] main|ceintures/ },
+  { id: "capuche", nom: "Capuche", slug: "capuche-modele", pour: "Streetwear, marque de vêtements", mots: /streetwear|sweats?|hoodies?|t-shirts?|marque de v[êe]tements/ },
+  { id: "perle", nom: "Perle", slug: "perle-modele", pour: "Bijouterie, créatrice de bijoux", mots: /bijou|joaill|cr[ée]atrice de bijoux/ },
+  { id: "ecume", nom: "Écume", slug: "ecume-modele", pour: "Bijoux fins, joaillerie", mots: /bijou|joaill|bagues? de fian[çc]ailles|alliances/ },
+  { id: "encre", nom: "Encre", slug: "encre-modele", pour: "Tatoueur, salon de tatouage", mots: /tatou|tattoo/ },
+  { id: "aiguille", nom: "Aiguille", slug: "aiguille-modele", pour: "Studio de tatouage et piercing", mots: /tatou|tattoo|piercing|perceur/ },
+  { id: "recueil", nom: "Recueil", slug: "recueil-modele", pour: "Pompes funèbres", mots: /pompes fun[èe]bres|fun[ée]raire|obs[èe]ques|fun[ée]rarium|cr[ée]mation/ },
+  { id: "granit", nom: "Granit", slug: "granit-modele", pour: "Marbrerie funéraire, monuments", mots: /marbrerie|monuments? fun|pierre tombale|tombe|gravure sur pierre/ },
+);
+
+const HORS_MODELES = /\brugby|basket|hand ?ball|volley|hockey|badminton|golf|cyclis|[ée]quitation|centre [ée]questre|karting|tir à l'arc|p[ée]tanque|athl[ée]tisme|escalade|ski\b|surf\b/;
 /** Le modèle montre vraiment ce métier : ses mots sont dans la demande (en français), et la demande n'est pas une activité qu'aucun modèle ne montre. */
 export function modeleConvient(m: ModeleSite | null | undefined, texte: string) {
   const t = String(texte ?? "").toLowerCase();

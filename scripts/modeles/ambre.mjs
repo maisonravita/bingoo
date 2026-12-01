@@ -1,0 +1,16 @@
+// Modèle « Ambre » : club privé de sport et de récupération, d'après une maquette de Jean (photo sombre et chaude, titre en bas à gauche).
+import { fabrique } from "./_fabrique.mjs";
+export const { nom, slugBase, metier, design, images, nav, sections, journal } = fabrique({
+  nom: "Ambre", slug: "ambre", metier: "Club de sport et bien-être haut de gamme", style: "Bronze et nuit", marque: "Ambre", bouton: "Devenir membre", email: "club@ambre-club.fr",
+  photo: "luxury private gym and wellness club photography, warm indirect lighting, dark wood and stone, high detail, no text, no logo, no watermark",
+  theme: { rayon: 10, polices: { titres: "Manrope", texte: "Manrope", import: "family=Manrope:wght@400;500;600", graisseTitre: 500 }, couleurs: { fond: "#F4F1EC", texte: "#1B1815", doux: "#6E665D", accent: "#1B1815", carte: "#FFFFFF", doux2: "#EAE4DB", ligne: "#DDD5CA", sombre: "#1B1815" } },
+  nav: [["Bouger", "bouger"], ["Récupérer", "recuperer"], ["Adhésion", "adhesion"], ["Questions", "faq"]],
+  hero: { type: "photo", titre: "Bien bouger. Bien récupérer.", texte: "Un club privé pour celles et ceux qui s'entraînent avec intention et se reposent vraiment.", bouton: "Découvrir le club", ancre: "bouger", photo: "A long dark luxurious gym corridor with warm ceiling light coves, treadmills and weight machines, wood slat columns", alt: "Le couloir du club" },
+  sections: [
+    { id: "bouger", type: "cartes", sous: "Bouger", titre: "Des espaces pensés pour progresser", colonnes: 3, cartes: [{ titre: "Plateau de musculation", texte: "Machines haut de gamme et poids libres.", photo: "Premium dark gym with dumbbells racks and warm lighting" }, { titre: "Cours en petit groupe", texte: "Huit personnes maximum, coachs diplômés.", photo: "A small group training class in a warm minimal studio" }, { titre: "Coaching privé", texte: "Un programme écrit pour vous.", photo: "A personal trainer guiding a woman lifting a kettlebell, warm light" }] },
+    { id: "recuperer", type: "duo", fond: "doux", sous: "Récupérer", titre: "La récupération fait partie de l'entraînement", texte: "Sauna, bain froid, salle de repos et massages : tout est là pour que votre corps récupère aussi bien qu'il travaille.", points: [["Sauna et bain froid", "En accès libre pour les membres."], ["Massages sportifs", "Sur rendez-vous, au club."]], photo: "A calm sauna with warm wood and soft light, empty", alt: "Le sauna du club" },
+    { id: "adhesion", type: "prix", sous: "Adhésion", titre: "Choisissez votre adhésion", offres: [{ nom: "Essentiel", prix: "89 €", unite: " / mois", points: ["Accès au plateau", "Sauna et bain froid", "Sans engagement"] }, { nom: "Club", prix: "149 €", unite: " / mois", points: ["Tout l'Essentiel", "Cours illimités", "1 massage par mois"] }, { nom: "Privé", prix: "290 €", unite: " / mois", points: ["Tout le Club", "4 séances de coaching", "Bilan trimestriel"] }] },
+    { id: "faq", type: "faq", sous: "Questions", titre: "Avant de nous rejoindre", questions: [["Puis-je visiter avant ?", "Oui, réservez une visite : elle est offerte et sans engagement."], ["Quels sont les horaires ?", "Tous les jours de 6 h à 23 h."]] },
+  ],
+  fin: { titre: "Venez visiter le club", texte: "Une visite guidée et une séance d'essai, offertes." },
+});

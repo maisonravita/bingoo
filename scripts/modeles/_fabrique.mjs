@@ -64,7 +64,7 @@ export function fabrique(c) {
   <style>
     #hero { padding: clamp(100px, 10vw, 130px) clamp(20px, 3vw, 40px) clamp(30px, 4vw, 50px) !important; background: ${k.fond} !important; min-height: 0 !important; }
     ${commun}
-    #hero h1 { margin: 0; font-size: clamp(64px, 13vw, 210px); line-height: .86; color: ${h.couleurTitre ?? k.texte} !important; -webkit-text-fill-color: ${h.couleurTitre ?? k.texte}; text-align: center; white-space: nowrap; }
+    #hero h1 { margin: 0; font-size: clamp(44px, ${Math.min(13, +(150 / Math.max(6, String(h.titre).replace(/<[^>]+>/g, '').length)).toFixed(2))}vw, 210px); line-height: .86; color: ${h.couleurTitre ?? k.texte} !important; -webkit-text-fill-color: ${h.couleurTitre ?? k.texte}; text-align: center; white-space: nowrap; }
     #hero .fb-mots { display: flex; justify-content: space-between; margin: 12px auto 0; max-width: 1400px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: ${h.couleurTitre ?? k.doux}; }
     #hero .fb-g { display: grid; grid-template-columns: 1fr 1.6fr; gap: clamp(20px, 3vw, 40px); align-items: end; max-width: 1400px; margin: clamp(26px, 3vw, 40px) auto 0; }
     #hero .fb-g img { width: 100%; height: clamp(300px, 34vw, 500px); object-fit: cover; border-radius: ${R}px; } #hero p { color: ${k.doux} !important; } #hero .fb-b1 { background: ${k.accent}; color: ${k.surAccent ?? "#fff"}; } #hero .fb-b2 { border: 1px solid ${k.texte}; color: ${k.texte}; }
