@@ -1364,10 +1364,10 @@ if (CONSTRUIRE === "saas-modeles") {
   const bilan = [];
   for (const id of liste) {
     const m = SPEC[id]({}), slug = `test-saas-${id}`, ko = [], ok = [];
-    const spec = { nom: `Test ${id}`, pitch: `Modèle ${id}, testé par le robot`, couleur: "#1D4ED8", type: "saas", ...m, modele: id };
+    const spec = { nom: `Test ${id}`, pitch: `Modèle ${id}, testé par le robot`, couleur: "#1D4ED8", type: "saas", formules: [{ nom: "Essentiel", prix: 9, points: ["Tout compris"] }], ...m, modele: id };
     const [deja] = await q(`select id from saas_apps where slug = ${lit(slug)}`);
-    if (deja) await q(`update saas_apps set spec = spec || ${lit(JSON.stringify(spec))}::jsonb, publie = null, paiement = jsonb_build_object('actif', true, 'essai_jours', 0, 'modele', 'abonnement', 'prix', 9), statut = (select statut from saas_apps where slug = ${lit(SOURCE)}), maj = now() where slug = ${lit(slug)}`);
-    else await q(`insert into saas_apps select (jsonb_populate_record(null::saas_apps, to_jsonb(a) || jsonb_build_object('id', gen_random_uuid(), 'slug', ${lit(slug)}, 'domaine', null, 'domaine_statut', null, 'brouillon', null, 'publie', null, 'lancement', null, 'paiement', jsonb_build_object('actif', true, 'essai_jours', 0, 'modele', 'abonnement', 'prix', 9), 'spec', a.spec || ${lit(JSON.stringify(spec))}::jsonb))).* from saas_apps a where slug = ${lit(SOURCE)}`);
+    if (deja) await q(`update saas_apps set spec = spec || ${lit(JSON.stringify(spec))}::jsonb, publie = null, paiement = jsonb_build_object('actif', true, 'essai_jours', 14, 'modele', 'abonnement'), statut = (select statut from saas_apps where slug = ${lit(SOURCE)}), maj = now() where slug = ${lit(slug)}`);
+    else await q(`insert into saas_apps select (jsonb_populate_record(null::saas_apps, to_jsonb(a) || jsonb_build_object('id', gen_random_uuid(), 'slug', ${lit(slug)}, 'domaine', null, 'domaine_statut', null, 'brouillon', null, 'publie', null, 'lancement', null, 'paiement', jsonb_build_object('actif', true, 'essai_jours', 14, 'modele', 'abonnement'), 'spec', a.spec || ${lit(JSON.stringify(spec))}::jsonb))).* from saas_apps a where slug = ${lit(SOURCE)}`);
     // Clé Stripe de TEST : copiée de base à base, jamais lue ni affichée par le robot
     await q(`insert into saas_app_secrets (app_id, stripe_key) select (select id from saas_apps where slug = ${lit(slug)}), stripe_key from saas_app_secrets where app_id = (select id from saas_apps where slug = 'outilvoisin-6n5b') and (stripe_key like 'sk\\_test\\_%' or stripe_key like 'rk\\_test\\_%') on conflict (app_id) do update set stripe_key = excluded.stripe_key`).catch((e) => ko.push("clé test : " + String(e.message).slice(0, 60)));
     const api = async (act, corps, jeton) => { const r = await fetch(`${SB}/functions/v1/t/app/${slug}/${act}`, { method: "POST", headers: { apikey: ANON, "content-type": "application/json", ...(jeton ? { "x-app-token": jeton } : {}) }, body: JSON.stringify(corps) }); return { status: r.status, j: await r.json().catch(() => ({})) }; };
@@ -1393,7 +1393,7 @@ if (CONSTRUIRE === "saas-modeles") {
     const re = await api("login", { email: mel, password: mdp }); verif(!!re.j.token, "déconnexion puis reconnexion", re.status); tok = re.j.token ?? tok;
     const mauvais = await api("login", { email: mel, password: mdp + "x" }); verif(mauvais.status >= 400, "mauvais mot de passe refusé", mauvais.status);
     const demo = await api("demo", {}); verif(!!demo.j.token, "compte d'essai sans inscription", demo.status);
-    const pay = await api("checkout", { retour: `${SITE}/` }, tok);
+    const pay = await api("checkout", { formule: 0, retour: "https://www.bingoo.fr/" }, tok);
     verif(/^https:\/\/checkout\.stripe\.com\//.test(pay.j.url ?? ""), "paiement d'abonnement (Stripe, mode test)", `${pay.status} ${String(pay.j.error ?? "").slice(0, 70)}`);
     // L'écran d'accueil de l'appli, ouvert par le client connecté
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR", storageState: { cookies: [], origins: [{ origin: SITE, localStorage: [{ name: `bingoo-app:${slug}`, value: tok }] }] } });
