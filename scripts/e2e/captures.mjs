@@ -2327,6 +2327,20 @@ if (CONSTRUIRE === "spec") {
   } else note(false, "Aucun SaaS à l'ancien gabarit pour tester le nouveau design");
   fs.writeFileSync(`${DOSSIER}/atelier-bilan.txt`, bilan.join("\n"));
   console.log("BILAN ATELIER\n" + bilan.join("\n"));
+} else if (CONSTRUIRE === "atelier-style") {
+  // Plan partie 6 : le panneau « Aa Style et coordonnées » de l'atelier, ouvert sur le dernier site construit par le robot
+  const [a0] = await q(`select a.id, a.slug, a.workspace_id ws from saas_apps a join members m on m.workspace_id = a.workspace_id
+    where m.user_id = ${lit(uid)} and a.spec->>'type' = 'site' and a.statut = 'pret' order by a.maj desc limit 1`);
+  if (!a0) throw new Error("Aucun site du robot");
+  const { ctx, page } = await ouvrir(a0.ws);
+  await page.goto(`${SITE}/?c=${Date.now()}#/explorer/atelier`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null);
+  await page.waitForTimeout(6000);
+  await page.screenshot({ path: `${DOSSIER}/atelier-avant.png` });
+  await page.getByRole("button", { name: /Aa Style et coordonnées/ }).first().click().catch(() => console.log("✗ bouton Style introuvable"));
+  await page.waitForTimeout(3500);
+  await page.screenshot({ path: `${DOSSIER}/atelier-style.png` });
+  console.log("atelier-style :", a0.slug, (await page.getByText("Coordonnées").count()) ? "✓ coordonnées visibles" : "✗ coordonnées absentes", (await page.getByText(/Ta prochaine demande/).count()) ? "✓ prix de la demande affiché" : "✗ prix absent");
+  await ctx.close();
 } else if (CONSTRUIRE === "atelier") {
   // Robot de l'atelier, de bout en bout sur le dernier site construit par le robot :
   // DOMAINE=casse : une modification qui casse l'écran « Demandes » est mise en ligne par le vrai bouton (endpoint) ;
