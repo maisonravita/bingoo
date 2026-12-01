@@ -248,7 +248,9 @@ export async function saasConstruire(appId: string, lancerEcran: (ecranId: strin
   // Idée hors modèle (1er déc. 2026, plan partie 4) : on part du modèle le plus proche de la même famille (déjà écrit et
   // testé), on lui ajoute les écrans conçus pour ce qu'il ne fait pas, et on dit honnêtement au membre ce qui n'est pas couvert
   // (avant : le modèle par défaut de la famille était pris sans rien dire ; il sert maintenant de base « la plus proche »)
-  const proche = !modeleExact ? (() => { const m = modeleDe(p, 1); return m && SPEC[m] && (MODELES_DE_FAMILLE[famille0] ?? []).includes(m) ? m : (MODELE_DE_LA_FAMILLE[famille0] ?? null); })() : null;
+  const proche = !modeleExact ? (() => { const m = modeleDe(p, 1); if (m && SPEC[m] && (MODELES_DE_FAMILLE[famille0] ?? []).includes(m)) return m;
+    // Hors de la famille devinée, seulement si l'idée en parle vraiment (2 mots du modèle au moins : « adhérents », « cotisations »…)
+    const m2 = modeleDe(p, 2); return m2 && SPEC[m2] ? m2 : (MODELE_DE_LA_FAMILLE[famille0] ?? null); })() : null;
   const modele = modeleExact ?? proche;
   const FAIT_MODELE = !modele ? "" : proche
     ? `Une base déjà écrite servira de départ (le logiciel le plus proche de cette idée) ; ${String((FAIT as Record<string, string>)[modele] ?? "").replace(/^Cette version fait exactement ceci, et rien d'autre :/, "elle fait :").split(" Les textes (")[0]} Elle ne couvre pas forcément toute l'idée : conçois quand même les écrans de l'idée, Y COMPRIS ceux que cette base ne fait pas (ils seront ajoutés à la base). Les textes du site ne promettent que ce que la base et ces écrans font.`
