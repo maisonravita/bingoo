@@ -47,6 +47,42 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 const browser = await chromium.launch();
 let total = 0, casses = 0;
 
+let CLE_SERVICE = null;
+const cleService = async () => CLE_SERVICE ??= (await (await fetch(`https://api.supabase.com/v1/projects/${REF}/api-keys?reveal=true`, { headers: { Authorization: `Bearer ${TOK}` } })).json()).find((k) => k.name === "service_role")?.api_key;
+/** Photos de chaque section du site publié (1440 et 390 px), envoyées au directeur artistique (r/site-oeil). */
+async function oeil(a) {
+  const SB = `https://${REF}.supabase.co`, cle = await cleService();
+  if (!cle) throw new Error("clé de stockage indisponible");
+  const ids = a.spec.site.page.sections.map((x) => x.id).filter((id) => id !== "nav" && /^[a-z0-9-]{1,40}$/.test(id)).slice(0, 8);
+  const caps = Object.fromEntries(ids.map((id) => [id, { id }]));
+  page = appHtml({ spec: a.spec, slug: a.slug, api: "https://exemple.invalid/api" });
+  for (const [largeur, cleC] of [[1440, "ordi"], [390, "tel"]]) {
+    const ctx = await browser.newContext({ viewport: { width: largeur, height: 900 }, locale: "fr-FR", ...(largeur < 500 ? { isMobile: true, hasTouch: true } : {}) });
+    const p = await ctx.newPage();
+    await p.goto(`http://localhost:${port}/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await p.waitForTimeout(3500);
+    const fr = p.frames().find((f) => f !== p.mainFrame()) ?? p.mainFrame();
+    for (const id of ids) {
+      const el = fr.locator(`#${id}`).first();
+      if (!(await el.count())) continue;
+      await el.scrollIntoViewIfNeeded().catch(() => null); await p.waitForTimeout(700);
+      const box = await el.boundingBox().catch(() => null); if (!box || box.height < 20) continue;
+      const img = await p.screenshot({ type: "jpeg", quality: 70, clip: { x: 0, y: Math.max(0, box.y), width: largeur, height: Math.min(box.height, largeur < 500 ? 1400 : 1000) } }).catch(() => null);
+      if (!img) continue;
+      const chemin = `oeil/${a.slug}-v${a.version}-${id}-${cleC}.jpg`;
+      const up = await fetch(`${SB}/storage/v1/object/apps/${chemin}`, { method: "POST", headers: { Authorization: `Bearer ${cle}`, apikey: cle, "content-type": "image/jpeg", "x-upsert": "true" }, body: img });
+      if (up.ok) caps[id][cleC] = `${SB}/storage/v1/object/public/apps/${chemin}`;
+    }
+    await ctx.close();
+  }
+  const captures = Object.values(caps).filter((c) => c.ordi);
+  console.log(`  œil : ${captures.length} sections photographiées`);
+  if (captures.length < 2) return;
+  const [{ value: cron }] = await q(`select value from app_secrets where name = 'cron_key'`);
+  const r = await fetch(`${SB}/functions/v1/r/site-oeil`, { method: "POST", headers: { "content-type": "application/json", "x-cron-key": cron, apikey: cle }, body: JSON.stringify({ workspace_id: a.workspace_id, app_id: a.id, captures }), signal: AbortSignal.timeout(170000) });
+  const j = await r.json().catch(() => ({}));
+  console.log(`  œil : ${r.status} note ${j.note ?? "?"}/10 · ${(j.notes ?? []).map((x) => `${x.id} ${x.note}`).join(", ")} · refaites : ${(j.refaites ?? []).join(" ; ") || "aucune"}${j.error ? " · " + String(j.error).slice(0, 120) : ""}`);
+}
+
 /** Un vrai client sur l'adresse publique : s'inscrire, entrer dans l'app (ordinateur et téléphone). → { compte?, telephone? } */
 async function parcoursClient(a) {
   const out = {};
@@ -190,6 +226,12 @@ for (const a of apps) {
   total++; if (ko.length) casses++;
   console.log(`${ko.length ? "✗" : "✓"} ${a.slug} (${a.spec?.nom}) : ${resultats.resultats.length - ko.length}/${resultats.ecrans} écrans bons en ${Math.round((Date.now() - t0) / 1000)} s`);
   for (const r of ko) console.log(`    - ${r.id} : ${String(r.erreur ?? "").slice(0, 220)}`);
+  // Boucle « œil » (1er déc. 2026) : un site qui marche est photographié section par section (ordinateur et téléphone),
+  // les photos vont dans le stockage, et r/site-oeil les fait juger par un directeur artistique qui fait refaire les
+  // sections faibles. Une fois par version ; jamais pour une modification en aperçu.
+  if (!BLANC && !ko.length && a.spec?.type === "site" && a.spec?.site?.page?.sections?.length && !a.apercu && a.spec?.site?.oeil?.version !== a.version) {
+    try { await oeil(a); } catch (e) { console.log("  œil impossible :", String(e?.message ?? e).slice(0, 160)); }
+  }
   // Envoi à Bingoo! (clé interne lue dans la base, jamais affichée) : enregistre le résultat et lance la réparation
   if (BLANC) continue;
   const corps = JSON.stringify(a.apercu ? { workspace_id: a.workspace_id, app_id: a.id, passage: a.passage, resultats: resultats.resultats } : { workspace_id: a.workspace_id, app_id: a.id, version: a.version, resultats: resultats.resultats });

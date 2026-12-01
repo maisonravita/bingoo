@@ -841,6 +841,41 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
   },
   // Vérification avant livraison : la page Bingoo! ouvre chaque écran avec les données d'exemple et envoie le résultat ;
   // les écrans qui plantent sont réécrits automatiquement (2 essais par écran au plus).
+  // Boucle « œil » (1er déc. 2026, plan validé par Jean) : le robot de vérification photographie chaque section du site
+  // publié (ordinateur et téléphone) ; un directeur artistique (IA qui voit les images, modèle le plus fort) note chaque
+  // section et dit ce qui est faible ; les 3 plus faibles (note ≤ 6) sont refaites. Une fois par version.
+  async "site-oeil"(req, b) {
+    const { ws } = await membreOuCron(req, b.workspace_id);
+    const { data: app } = await admin.from("saas_apps").select("id, version, spec, publie, slug").eq("id", String(b.app_id ?? "")).eq("workspace_id", ws.id).maybeSingle();
+    if (!app) throw new HttpError(404, "Application introuvable");
+    const spec = structuredClone((app.publie ?? app.spec) as any);
+    if (spec?.type !== "site" || !spec.site?.page?.sections?.length) return { ignore: "pas un site" };
+    if (spec.site.oeil?.version === app.version) return { ignore: "déjà regardé" };
+    const caps = (Array.isArray(b.captures) ? b.captures : []).filter((c: any) => /^[a-z0-9-]{1,40}$/.test(String(c?.id)) && /^https:\/\//.test(String(c?.ordi ?? ""))).slice(0, 9);
+    if (caps.length < 2) throw new HttpError(400, "Captures manquantes");
+    setAi({ ws: ws.id, live: false, essential: true, feature: "site/oeil" });
+    const { askJson } = await import("../_shared/core.ts");
+    const images = caps.flatMap((c: any) => [String(c.ordi), ...(/^https:\/\//.test(String(c.tel ?? "")) ? [String(c.tel)] : [])]).slice(0, 16);
+    const r = await askJson<any>(`Tu es directeur artistique d'une agence web exigeante. Voici les captures du site « ${spec.nom} » (${spec.site?.metier ?? ""}), section par section, dans cet ordre : ${caps.map((c: any) => `${c.id} (ordinateur${c.tel ? " puis téléphone" : ""})`).join(", ")}.
+Note chaque section de 1 à 10 comme pour un client qui paie (10 = digne d'un studio, 6 = correct mais banal, 4 = raté) et dis le défaut principal : texte qui déborde ou se chevauche, contraste faible, zone vide, photo hors sujet ou floue, mise en page déséquilibrée, trop de texte, bouton peu visible, rendu téléphone cassé.
+Pour chaque section notée 6 ou moins, écris la consigne de correction précise, en une ou deux phrases, qui garde le style, les couleurs et les polices du site (jamais « refais tout »).
+JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut": "...", "consigne": "..." }] }`, { fort: true, images, maxTokens: 2500 });
+    const notes = (Array.isArray(r?.sections) ? r.sections : []).filter((x: any) => caps.some((c: any) => c.id === x?.id));
+    const faibles = notes.filter((x: any) => Number(x.note) <= 6 && x.id !== "nav" && String(x.consigne ?? "").length > 10).sort((a: any, c: any) => Number(a.note) - Number(c.note)).slice(0, 3);
+    let faits: string[] = [], rates: string[] = [];
+    if (faibles.length) {
+      const { retoucherPage } = await import("../_shared/site-gen.ts");
+      const res = await retoucherPage(spec, faibles.map((x: any) => ({ action: "modifier" as const, id: x.id, consigne: `Correction du directeur artistique : ${String(x.defaut ?? "").slice(0, 200)}. ${String(x.consigne).slice(0, 400)} Garde exactement le style, les couleurs, les polices, les textes et les marqueurs data-bingoo ; ne change que ce qui corrige le défaut.` })));
+      faits = res.faits; rates = res.rates;
+    }
+    spec.site = { ...spec.site, oeil: { version: (app.version ?? 0) + (faits.length ? 1 : 0), at: new Date().toISOString(), note: r?.note_globale ?? null, notes: notes.map((x: any) => ({ id: x.id, note: x.note, defaut: String(x.defaut ?? "").slice(0, 160) })), refaites: faibles.map((x: any) => x.id) } };
+    // La page corrigée est mise en ligne comme une modification de l'atelier (nouvelle version, revérifiée par le robot)
+    const maj: any = { spec, maj: new Date().toISOString(), ...(faits.length ? { version: (app.version ?? 0) + 1 } : {}) };
+    if (app.publie) maj.publie = spec;
+    await admin.from("saas_apps").update(maj).eq("id", app.id);
+    await log(ws.id, "site_oeil", `Œil : note ${r?.note_globale ?? "?"}/10, ${faits.length} section(s) refaite(s)`);
+    return { note: r?.note_globale ?? null, notes, refaites: faits, rates };
+  },
   async "saas-app-verif"(req, b) {
     const { ws } = await membreOuCron(req, b.workspace_id);
     const { data: app } = await admin.from("saas_apps").select("id, version, verif, spec, at, slug, domaine, domaine_statut").eq("id", String(b.app_id ?? "")).eq("workspace_id", ws.id).maybeSingle();
