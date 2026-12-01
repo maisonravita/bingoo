@@ -62,8 +62,40 @@ export async function genererPage(e: EntreePage): Promise<{ page: PageGeneree; m
   const t0 = Date.now(), journal: string[] = [];
   // Modèle de la bibliothèque : sa page sert de patron (structure, classes, effets), le contenu est celui du membre
   const ref = e.ref ?? null;
+  // Modèle fait avec la fabrique : la page du membre est la copie du modèle (textes et photos du membre), pas une réécriture
+  if (ref && !e.sansSections?.length) {
+    const { decalquable, decalquer } = await import("./site-decalque.ts");
+    if (decalquable(ref)) {
+      const compteurD: Compteur = { cout: 0, entree: 0, sortie: 0, appels: 0, modeles: {} };
+      const storeD = aiCtx.getStore(); if (storeD) storeD.compteur = compteurD;
+      try {
+        journal.push(`Modèle de la bibliothèque : ${ref.nom}`);
+        const sectionsD = await decalquer({ ...e, email: (e.infos as any)?.email ?? null }, ref, journal);
+        // Photos : celles du membre d'abord ; sinon générées ou libres de droits sur le sujet de chaque photo du modèle ;
+        // jamais d'image inventée pour un métier de bouche (les emplacements deviennent des aplats aux couleurs du site)
+        const ids = [...new Set(sectionsD.flatMap((x) => x.html.match(/\bIMG_\d+\b/g) ?? []))].sort((a, b) => Number(a.slice(4)) - Number(b.slice(4)));
+        const imagesD: PageGeneree["images"] = {};
+        const photos = (e.photosMembre ?? []).slice(0, ids.length);
+        photos.forEach((u, i) => { imagesD[ids[i]] = { url: u, prompt: "photo du membre" }; });
+        const boucheD = estAlimentaire(`${e.brief} ${e.metier ?? ""}`);
+        let imagesEurD = 0;
+        const demandes = boucheD ? [] : ids.filter((id) => !imagesD[id]).slice(0, 8).map((id) => ({ id, pour: "page", prompt: `${ref.prompts[id] || "Professional photography"} Subject adapted to this activity: ${(e.metier ?? "").slice(0, 80)}.`, taille: id === "IMG_1" ? { width: 1920, height: 1088 } : "landscape_4_3" }));
+        if (boucheD && !photos.length) journal.push("Images : restauration, aucune image inventée (aplats aux couleurs du site)");
+        if (demandes.length) {
+          const g = await imagesPage(demandes as any, 0.3).catch((x) => { journal.push(`Images : ${String(x).slice(0, 120)}`); return { images: {}, cout: 0 }; });
+          Object.assign(imagesD, g.images); imagesEurD = g.cout;
+          const manquent = demandes.filter((d) => !imagesD[d.id]).map((d) => ({ ...d, q: String((e.brief ?? "").length <= 100 ? e.brief : e.metier || e.brief || "").slice(0, 100) }));
+          if (manquent.length) { const l = await photosLibresDeDroits(manquent as any).catch(() => ({ images: {} as Record<string, any> })); Object.assign(imagesD, l.images); if (Object.keys(l.images).length) journal.push(`Images : ${Object.keys(l.images).length} photo(s) libre(s)`); }
+        }
+        const sectionsF = sectionsD.map((x) => ({ id: x.id, html: x.html.replace(/data-bingoo="(horaires|adresse)"/g, (m, k) => (k === "horaires" && !(e.horaires ?? []).some((h: any) => h?.ouvert)) || (k === "adresse" && !String((e.infos as any)?.adresse ?? "").trim()) ? "" : m) }));
+        const navD = (ref.nav ?? []).length ? ref.nav : sectionsF.filter((x) => !["nav", "hero", "contact"].includes(x.id)).slice(0, 4).map((x) => ({ mot: x.id, ancre: x.id }));
+        const mesureD: MesurePage = { modele: Object.keys(compteurD.modeles).join(", "), cout: Math.round((compteurD.cout + imagesEurD) * 1e4) / 1e4, images_eur: imagesEurD, entree: compteurD.entree, sortie: compteurD.sortie, appels: compteurD.appels, duree_s: Math.round((Date.now() - t0) / 1000), corrections: 0, journal };
+        return { page: { sections: sectionsF, images: imagesD, nav: navD as any }, mesure: mesureD };
+      } catch (x) { journal.push(`Copie du modèle impossible (${String((x as any)?.message ?? x).slice(0, 100)}) : page écrite par l'IA`); }
+    }
+  }
   if (ref) {
-    journal.push(`Modèle de la bibliothèque : ${ref.nom}`);
+    if (!journal.some((j) => j.startsWith("Modèle de la bibliothèque"))) journal.push(`Modèle de la bibliothèque : ${ref.nom}`);
     const html = ref.sections.map((x) => `<!--section:${x.id}-->\n${x.html}`).join("\n").slice(0, 16000);
     e = { ...e, consignes: `${e.consignes ? e.consignes + "\n\n" : ""}## PAGE MODÈLE À REPRODUIRE : « ${ref.nom} » (site de la bibliothèque Bingoo!)
 Cette page est construite SUR CE MODÈLE. Reprends sa structure à l'identique : le même nombre de sections, dans le même ordre, avec le même rôle, les mêmes mises en page (mêmes balises, mêmes classes, mêmes effets, même rythme d'images et de vides).
