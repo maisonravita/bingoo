@@ -32,6 +32,7 @@ export function fabrique(c) {
   <style>
     ${imports}
     header.nav { ${sur ? "position: absolute !important; left: 0; right: 0; top: 0; z-index: 20; background: transparent !important;" : `background: ${k.fond} !important;`} border: 0 !important; ${sur ? "" : `border-bottom: 1px solid ${k.ligne} !important;`} }
+    main img:not([src^="data:"]), footer img:not([src^="data:"]) { filter: saturate(.8) contrast(1.05) sepia(.1) brightness(.99); }
     header.nav .nav__logo { font-family: ${titreF}; font-size: 22px; font-weight: ${f.graisse ?? 600}; color: ${navTexte} !important; text-decoration: none; ${T.logoMaj ? "letter-spacing: .12em; text-transform: uppercase;" : ""} }
     header.nav .nav__link { color: ${navTexte} !important; opacity: .85; font-size: 13.5px; } header.nav .nav__toggle { color: ${navTexte}; }
     header.nav .fb-go { padding: 10px 18px; border-radius: ${Math.min(R, 999)}px; background: ${sur ? "#fff" : k.accent}; color: ${sur ? surBlanc : k.surAccent ?? "#fff"}; font-size: 13px; font-weight: 600; text-decoration: none; }
@@ -149,8 +150,10 @@ export function fabrique(c) {
     #${id} .fb-in { max-width: 1200px; margin: 0 auto; } #${id} .fb-tete { ${centre ? "text-align: center; margin: 0 auto;" : ""} max-width: 760px; }
     #${id} .fb-tete small { font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: ${fond === k.sombre ? "rgb(255 255 255 / .6)" : k.accent}; }
     #${id} h2 { margin: 10px 0 0; font-family: ${titreF}; font-weight: ${f.graisseTitre ?? 500}; font-size: clamp(32px, 4vw, 54px); line-height: 1.05; ${maj} color: inherit; }
-    #${id} .fb-tete p { margin: 14px ${centre ? "auto" : "0"} 0; max-width: 560px; font-size: 15px; line-height: 1.6; opacity: .75; }
+    #${id} .fb-tete p { margin: 16px ${centre ? "auto" : "0"} 0; max-width: 600px; font-size: 18px; line-height: 1.6; opacity: .85; }
     ${css}
+    #${id} :is(p, li, dd, summary ~ *):not(.fb-p):not(.fb-gros):not(.fb-tete p) { font-size: max(16px, 1em) !important; line-height: 1.65; }
+    #${id} :is(article p, li, .fb-l p, details p) { opacity: .88 !important; }
   </style>
   <div class="fb-in"><div class="fb-tete">${sous ? `<small>${esc(sous)}</small>` : ""}<h2 id="${id}-h">${titre}</h2>${c._p ? "" : ""}</div>${inner}</div>
 </section>` });
@@ -158,7 +161,7 @@ export function fabrique(c) {
     const fond = s.fond === "sombre" ? k.sombre : s.fond === "doux" ? k.doux2 ?? k.carte : k.fond;
     if (s.type === "cartes") {
       const n = s.cartes.length, cols = s.colonnes ?? (n >= 4 ? 4 : n);
-      const inner = `<div class="fb-g">${s.cartes.map((x) => `<article>${x.image || x.photo ? `<img src="${x.image ?? img(x.photo, s.format ?? "portrait_4_3")}" alt="${esc(x.titre)}">` : ""}<div>${x.tag ? `<span class="fb-tag">${esc(x.tag)}</span>` : ""}<h3>${esc(x.titre)}</h3>${x.texte ? `<p>${esc(x.texte)}</p>` : ""}${x.prix ? `<strong>${esc(x.prix)}</strong>` : ""}</div></article>`).join("")}</div>`;
+      const inner = `<div class="fb-g">${s.cartes.map((x) => `<article>${x.image || x.photo ? `<img src="${x.image ?? img(x.photo, s.format ?? "portrait_4_3")}" alt="${esc(x.titre)}">` : ""}<div>${x.tag && c._tags ? `<span class="fb-tag">${esc(x.tag)}</span>` : ""}<h3>${esc(x.titre)}</h3>${x.texte ? `<p>${esc(x.texte)}</p>` : ""}${x.prix ? `<strong>${esc(x.prix)}</strong>` : ""}</div></article>`).join("")}</div>`;
       const rangs = s.variante === "rangs" ? `#${s.id} .fb-g { grid-template-columns: 1fr !important; gap: 16px !important; } #${s.id} article { flex-direction: row !important; align-items: stretch; } #${s.id} article:nth-child(even) { flex-direction: row-reverse !important; } #${s.id} article img { width: 44% !important; aspect-ratio: auto !important; min-height: 240px; } #${s.id} article div { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: clamp(22px, 3vw, 40px) !important; } #${s.id} article .fb-tag { align-self: flex-start; } #${s.id} article h3 { font-size: clamp(22px, 2.4vw, 30px) !important; } @media (max-width: 700px) { #${s.id} article, #${s.id} article:nth-child(even) { flex-direction: column !important; } #${s.id} article img { width: 100% !important; min-height: 200px; } }` : "";
       sections.push(sec(s.id, fond, inner, `${rangs} #${s.id} .fb-g { display: grid; grid-template-columns: repeat(${cols}, 1fr); gap: 18px; margin-top: 40px; }
     #${s.id} article { overflow: hidden; border-radius: ${R}px; background: ${fond === k.sombre ? "rgb(255 255 255 / .06)" : k.carte}; border: 1px solid ${fond === k.sombre ? "rgb(255 255 255 / .1)" : k.ligne}; display: flex; flex-direction: column; }
@@ -271,6 +274,7 @@ export function fabrique(c) {
 </section>` });
     }
   }
+  const clairFin = !!c.formulaire, fdF = k.doux2 ?? k.carte;
   sections.push({ id: "contact", html: `<footer class="footer closing" id="contact" aria-labelledby="contact-h">
   <style>
     #contact { padding: clamp(70px, 8vw, 100px) clamp(20px, 4vw, 50px) 28px !important; background: ${k.sombre} !important; color: #fff; text-align: center; }
@@ -280,7 +284,10 @@ export function fabrique(c) {
     #contact .fb-pied { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; max-width: 1200px; margin: 70px auto 0; padding-top: 20px; border-top: 1px solid rgb(255 255 255 / .15); font-size: 12px; color: rgb(255 255 255 / .6); }
   </style>
   ${c.formulaire ? `<style>#contact .bingoo-form{--ink:currentColor;display:grid;grid-template-columns:1fr 1fr;gap:14px 18px;max-width:680px;margin:30px auto 0;text-align:left}#contact .bingoo-form .plein{grid-column:1/-1}#contact .bingoo-form label{color:inherit}#contact .bingoo-form .btn--primary{background:${k.accent === k.sombre ? "#fff" : k.accent};color:${k.accent === k.sombre ? k.sombre : k.surAccent ?? "#fff"};border:0;border-radius:999px;padding:14px 26px;font-weight:600;cursor:pointer}@media (max-width:640px){#contact .bingoo-form{grid-template-columns:1fr}}</style>` : ""}
-  <h2 id="contact-h">${c.fin.titre}</h2><p>${esc(c.fin.texte)}</p>${c.formulaire ? `<div class="fb-form" data-bingoo="contact"></div>` : `<a class="fb-go" href="mailto:${c.email}">${esc(c.fin.bouton ?? c.bouton)}</a>`}
+  ${clairFin ? `<style>#contact { background: ${fdF} !important; color: ${k.texte} !important; --ink: ${k.texte}; text-align: left !important; } #contact h2 { color: ${k.texte} !important; margin: 0 !important; font-size: clamp(32px, 3.6vw, 50px) !important; } #contact p { color: ${k.texte} !important; opacity: .78; margin-left: 0 !important; font-size: 17px !important; }
+    #contact .fb-fin { display: grid; grid-template-columns: .9fr 1.1fr; gap: clamp(30px, 5vw, 80px); max-width: 1200px; margin: 0 auto; align-items: start; } #contact .bingoo-form { margin: 0 !important; max-width: none !important; } #contact .bingoo-form :is(input, select, textarea) { background: #fff !important; border-color: ${k.ligne} !important; } #contact h2 { text-wrap: balance; }
+    #contact .bingoo-form .btn--primary { background: ${k.accent} !important; color: ${k.surAccent ?? "#fff"} !important; } #contact .fb-pied { border-top-color: ${k.ligne} !important; color: ${k.texte} !important; opacity: .6; } @media (max-width: 860px) { #contact .fb-fin { grid-template-columns: 1fr; } }</style>` : ""}
+  ${clairFin ? `<div class="fb-fin"><div><h2 id="contact-h">${c.fin.titre}</h2><p>${esc(c.fin.texte)}</p></div><div class="fb-form" data-bingoo="contact"></div></div>` : `<h2 id="contact-h">${c.fin.titre}</h2><p>${esc(c.fin.texte)}</p><a class="fb-go" href="mailto:${c.email}">${esc(c.fin.bouton ?? c.bouton)}</a>`}
   <div class="fb-pied"><span>© ${esc(c.marque.replace(/<[^>]+>/g, ""))}${c.formulaire ? "" : " · modèle de la bibliothèque Bingoo!"}</span><span>${c.formulaire ? esc(c.email ?? "") : esc(c.email)}</span></div>
 </footer>` });
   return {
