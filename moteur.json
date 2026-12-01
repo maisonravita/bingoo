@@ -1,0 +1,21 @@
+{
+  "gen": {
+    "at": "2026-12-01T18:59:23.056Z",
+    "cout": 0.1322,
+    "appels": 1,
+    "entree": 4496,
+    "modele": "claude-opus-5-5",
+    "sortie": 4847,
+    "duree_s": 54,
+    "journal": [
+      "Modèle de la bibliothèque : Cuivre",
+      "Pages : Prestations (3 blocs), Votre devis (3 blocs)",
+      "Page : blocs du modèle Cuivre (photo, cartes, manifeste, duo, liste, faq, infos)",
+      "Images : Error: fal 403 : {\"detail\":\"User is locked. Reason: Exhausted balance. Top up your balance at fal.ai/dashboard/billing.\"",
+      "Images : 8 photo(s) libre(s)"
+    ],
+    "images_eur": 0,
+    "corrections": 0
+  },
+  "sections": 9
+}
