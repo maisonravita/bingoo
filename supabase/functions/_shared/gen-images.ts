@@ -163,7 +163,9 @@ async function chercherLibre(prompt: string, orientation: "landscape" | "portrai
 // Site d'un membre (d.q) : la recherche part de son métier, en français (« coiffeuse à domicile »), pas de la consigne
 // du modèle (qui a donné un écran d'ordinateur pour une coiffeuse, 1er déc. 2026) ; chaque image prend une photo différente.
 const MOTS_VIDES_FR = new Set(["le", "la", "les", "de", "des", "du", "un", "une", "et", "à", "a", "au", "aux", "en", "pour", "mon", "ma", "mes", "son", "sa", "ses", "chez", "sur", "dans", "avec", "site", "activité", "entreprise", "société", "paris", "lyon", "marseille", "toulouse", "nice", "nantes", "bordeaux", "lille"]);
-const requeteFr = (q: string) => String(q).toLowerCase().replace(/[^a-zà-ÿ0-9' -]/g, " ").split(/\s+/).filter((w) => w.length > 1 && !MOTS_VIDES_FR.has(w)).slice(0, 4).join(" ");
+// Mots français ambigus pour une banque de photos (« coiffeuse » est aussi un meuble) : remplacés par le geste du métier
+const SENS_FR: [RegExp, string][] = [[/\bcoiffeu(r|se)s?\b/g, "coiffure cheveux"], [/\bbarbiers?\b/g, "barbier barbe"], [/\besth[ée]ticienne\b/g, "soin visage"], [/\bplombiers?\b/g, "plombier tuyau"], [/\bjardiniers?\b|\bpaysagistes?\b/g, "jardin entretien"], [/\bavocat(e|s)?\b/g, "avocat justice"]];
+const requeteFr = (q: string) => SENS_FR.reduce((t, [r, m]) => t.replace(r, m), String(q).toLowerCase()).replace(/[^a-zà-ÿ0-9' -]/g, " ").split(/\s+/).filter((w) => w.length > 1 && !MOTS_VIDES_FR.has(w)).slice(0, 4).join(" ");
 export async function photosLibres(demandes: { id: string; prompt: string; q?: string; taille?: string | { width: number; height: number } }[]) {
   const images: Record<string, { url: string; prompt: string; source: string }> = {};
   const prises = new Set<string>(), parRequete = new Map<string, { url: string; tags: string; rang: number }[]>();
@@ -176,7 +178,10 @@ export async function photosLibres(demandes: { id: string; prompt: string; q?: s
       for (const q of [...new Set(qs)]) {
         const cle = `${q}|${o}`;
         if (!parRequete.has(cle)) parRequete.set(cle, await candidatsLibres(q, o, true));
-        url = parRequete.get(cle)!.find((c) => !prises.has(c.url))?.url ?? null;
+        // Les photos dont les étiquettes reprennent les mots du métier passent devant
+        const mots = q.split(" ").filter((w) => w.length > 3);
+        const tri = [...parRequete.get(cle)!].sort((a, b) => mots.filter((w) => b.tags.includes(w)).length - mots.filter((w) => a.tags.includes(w)).length || a.rang - b.rang);
+        url = tri.find((c) => !prises.has(c.url))?.url ?? null;
         if (url) break;
       }
     }
