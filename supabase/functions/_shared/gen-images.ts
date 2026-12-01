@@ -124,29 +124,47 @@ export async function clipEtat(suivi: string, resultat: string): Promise<{ etat:
 // vrai client de la restauration (règle estAlimentaire) : ici, seulement les modèles.
 const MOTS_VIDES_EN = new Set(["a", "an", "the", "with", "and", "of", "on", "in", "at", "by", "for", "to", "from", "seen", "its", "their", "his", "her", "very", "high", "detail", "no", "text", "logo", "watermark", "photography", "photo", "view", "close-up", "shot", "style"]);
 const requeteLibre = (prompt: string) => String(prompt).split(",")[0].toLowerCase().replace(/[^a-z0-9 -]/g, " ").split(/\s+/).filter((w) => w && !MOTS_VIDES_EN.has(w)).slice(0, 6).join(" ");
-async function chercherLibre(q: string, orientation: "landscape" | "portrait"): Promise<string | null> {
+// Pixabay renvoie parfois des jouets, personnages ou peintures (« plumber blue cap overalls » → une figurine connue) :
+// on écarte ces étiquettes et on garde la photo dont les étiquettes collent le plus au métier.
+const ETIQUETTES_EXCLUES = /\b(toy|toys|figure|figurine|action figure|doll|lego|mario|nintendo|super mario|cartoon|anime|game|video game|character|superhero|mask|costume|halloween|painting|illustration|drawing|3d|render|digital art|ai generated|generated|fantasy|bodypaint|body painting|face paint|makeup art|sunset|clouds)\b/;
+async function candidatsLibres(q: string, orientation: "landscape" | "portrait"): Promise<{ url: string; tags: string; rang: number }[]> {
+  const out: { url: string; tags: string; rang: number }[] = [];
   const pexels = Deno.env.get("PEXELS_API_KEY");
   if (pexels) {
-    const r = await fetch(`https://api.pexels.com/v1/search?query=${encodeURIComponent(q)}&orientation=${orientation}&per_page=5`, { headers: { authorization: pexels }, signal: AbortSignal.timeout(15_000) }).catch(() => null);
+    const r = await fetch(`https://api.pexels.com/v1/search?query=${encodeURIComponent(q)}&orientation=${orientation}&per_page=10`, { headers: { authorization: pexels }, signal: AbortSignal.timeout(15_000) }).catch(() => null);
     const p = r?.ok ? (await r.json())?.photos ?? [] : [];
-    if (p.length) return p[0]?.src?.large2x ?? p[0]?.src?.large ?? null;
+    p.forEach((x: any, i: number) => { const u = x?.src?.large2x ?? x?.src?.large; if (u) out.push({ url: u, tags: String(x?.alt ?? "").toLowerCase(), rang: i }); });
   }
-  // Pixabay (Pexels a suspendu les nouvelles clés le 1er déc. 2026) : clé gratuite PIXABAY_API_KEY, photos seulement, déjà triées sûres.
+  // Pixabay (Pexels a suspendu les nouvelles clés le 1er déc. 2026) : clé gratuite PIXABAY_API_KEY, photos seulement, filtre sûr.
   const pixabay = Deno.env.get("PIXABAY_API_KEY");
   if (pixabay) {
-    const r = await fetch(`https://pixabay.com/api/?key=${encodeURIComponent(pixabay)}&q=${encodeURIComponent(q)}&image_type=photo&orientation=${orientation === "portrait" ? "vertical" : "horizontal"}&safesearch=true&min_width=1200&per_page=5`, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
+    const r = await fetch(`https://pixabay.com/api/?key=${encodeURIComponent(pixabay)}&q=${encodeURIComponent(q)}&image_type=photo&orientation=${orientation === "portrait" ? "vertical" : "horizontal"}&safesearch=true&min_width=1200&per_page=20`, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
     const p = r?.ok ? (await r.json())?.hits ?? [] : [];
-    if (p.length) return p[0]?.largeImageURL ?? p[0]?.webformatURL ?? null;
+    p.forEach((x: any, i: number) => { const u = x?.largeImageURL ?? x?.webformatURL; if (u) out.push({ url: u, tags: String(x?.tags ?? "").toLowerCase(), rang: i }); });
   }
-  return null; // Openverse retiré le jour même : photos hors sujet et marques visibles
+  return out.filter((c) => !ETIQUETTES_EXCLUES.test(c.tags));
+}
+async function chercherLibre(prompt: string, orientation: "landscape" | "portrait"): Promise<string | null> {
+  const clauses = String(prompt).split(",");
+  const q = requeteLibre(prompt);
+  const metier = requeteLibre(clauses.find((c, i) => i > 0 && /photograph/i.test(c)) ?? "").replace(/\bprofessional\b/g, "").trim();
+  const mots = new Set([...q.split(" "), ...metier.split(" ")].filter((w) => w.length > 2));
+  const requetes = [...new Set([q, q.split(" ").slice(0, 3).join(" "), metier && `${metier} ${q.split(" ")[0]}`, metier].filter(Boolean))];
+  let meilleur: { url: string; score: number } | null = null;
+  for (const rq of requetes) {
+    for (const c of await candidatsLibres(rq, orientation)) {
+      const score = [...mots].filter((w) => c.tags.includes(w)).length * 10 - c.rang * 0.3 + (metier && metier.split(" ").some((w) => w && c.tags.includes(w)) ? 15 : 0);
+      if (!meilleur || score > meilleur.score) meilleur = { url: c.url, score };
+    }
+    if (meilleur && meilleur.score >= 30) break;
+  }
+  return meilleur && meilleur.score > 0 ? meilleur.url : null;
 }
 export async function photosLibres(demandes: { id: string; prompt: string; taille?: string | { width: number; height: number } }[]) {
   const images: Record<string, { url: string; prompt: string; source: string }> = {};
   for (const d of demandes) {
     const t = d.taille as any, portrait = typeof t === "string" ? /portrait/.test(t) : !!t && t.height > t.width;
-    const q = requeteLibre(d.prompt);
-    let url = await chercherLibre(q, portrait ? "portrait" : "landscape");
-    if (!url && q.split(" ").length > 2) url = await chercherLibre(q.split(" ").slice(0, 2).join(" "), portrait ? "portrait" : "landscape");
+    const url = await chercherLibre(d.prompt, portrait ? "portrait" : "landscape");
     if (!url) continue;
     const r = await fetch(url, { signal: AbortSignal.timeout(30_000), headers: { "user-agent": "Bingoo/1.0 (bingoo.fr)" } }).catch(() => null);
     if (!r?.ok) continue;
