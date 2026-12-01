@@ -93,6 +93,9 @@ export async function genererPage(e: EntreePage): Promise<{ page: PageGeneree; m
         photos.forEach((u, i) => { imagesD[ids[i]] = { url: u, prompt: "photo du membre" }; });
         // Copie à l'identique : chaque emplacement reprend la photo du modèle au même sujet (si le membre n'a pas mis la sienne)
         for (const b of demandesBlocs ?? []) if (b?.url_modele && ids.includes(b.id) && !imagesD[b.id]) imagesD[b.id] = { url: b.url_modele, prompt: "photo du modèle" };
+        // Copie d'un modèle fait à la main (Levain, Rituel, Pétale…, tirés des maquettes de Jean) : la page reprend le HTML du
+        // modèle avec les mêmes jetons IMG_n, donc chaque photo du modèle retrouve sa place (jamais pour un métier de bouche)
+        if (!demandesBlocs && !estAlimentaire(`${e.brief} ${e.metier ?? ""}`)) for (const id of ids) { const u = (ref as any).images?.[id]?.url; if (u && !imagesD[id]) imagesD[id] = { url: u, prompt: "photo du modèle" }; }
         const boucheD = estAlimentaire(`${e.brief} ${e.metier ?? ""}`);
         let imagesEurD = 0;
         const demandes = boucheD ? [] : ids.filter((id) => !imagesD[id]).slice(0, 10).map((id) => { const b = demandesBlocs?.find((x) => x.id === id); return b ? { id, pour: b.pour ?? "page", prompt: b.prompt, taille: b.taille ?? "landscape_4_3" } : { id, pour: "page", prompt: `${ref.prompts[id] || "Professional photography"} Subject adapted to this activity: ${(e.metier ?? "").slice(0, 80)}.`, taille: id === "IMG_1" ? { width: 1920, height: 1088 } : "landscape_4_3" }; });
