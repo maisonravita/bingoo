@@ -287,7 +287,10 @@ for (const a of apps) {
   // les photos vont dans le stockage, et r/site-oeil les fait juger par un directeur artistique qui fait refaire les
   // sections faibles. Une fois par version ; jamais pour une modification en aperçu.
   // (seule la page publique compte ici : ses problèmes sont rangés sur le premier écran)
-  if (!BLANC && !ko.some((r) => r.id === resultats.resultats[0]?.id) && a.spec?.type === "site" && a.spec?.site?.page?.sections?.length && !a.apercu && a.spec?.site?.oeil?.version !== a.version) {
+  // Un défaut de la page publique (contraste, débordement…) ne bloque plus l'équipe : c'est à elle de le corriger ;
+  // seule une page qui ne s'affiche pas l'arrête
+  const pagePublique = ko.find((r) => r.id === resultats.resultats[0]?.id);
+  if (!BLANC && !(pagePublique && /introuvable|ne s.affiche|vide|plantage|erreur javascript|page blanche|injoignable/i.test(String(pagePublique.erreur ?? ""))) && a.spec?.type === "site" && a.spec?.site?.page?.sections?.length && !a.apercu && a.spec?.site?.oeil?.version !== a.version) {
     try {
       const j = await oeil(a);
       // Nouveau tour de l'équipe : le site corrigé est repris tout de suite dans ce même passage (testé, puis regardé)
