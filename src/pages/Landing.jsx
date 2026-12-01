@@ -824,15 +824,16 @@ export default function Landing() {
                   ))}
                 </ul>
               </div>
-              <div className="grid items-center gap-8 overflow-hidden rounded-[22px] bg-[#0B1B33] p-7 sm:p-10 text-white sm:grid-cols-[minmax(0,1fr)_auto] shadow-[0_24px_50px_-30px_rgba(11,27,51,.7)]">
-                <div>
-                  <p className="ciel-mono text-[11px] uppercase tracking-[.16em] text-white/55">La vidéo motion design</p>
-                  <p className="mt-4 text-[28px] sm:text-[34px] font-medium leading-[1.1] tracking-[-.035em]">Ton site devient une pub animée.</p>
-                  <p className="mt-5 max-w-[400px] text-[16px] leading-relaxed text-white/75">Une vidéo de 20 à 30 secondes faite à partir de ton site, à tes couleurs, prête pour TikTok, Reels et ta page d'accueil.</p>
-                  <button onClick={() => nav("/explorer/motion")} className="ciel-mono mt-8 inline-flex items-center gap-3 rounded-full bg-white py-1.5 pl-5 pr-1.5 text-[11.5px] uppercase tracking-[.14em] text-[#0B1B33] hover:bg-white/90">Créer ma vidéo<span className="grid h-9 w-9 place-items-center rounded-full bg-[#D9F96B] text-[#0B1B33]"><Arrow /></span></button>
-                </div>
-                <div className="flex justify-center gap-3">
-                  <VideoCarte f="showreel-bingoo" nom="Bingoo!" quoi="Style Showreel" style="showreel" partir={() => nav("/explorer/motion")} h="h-[300px] sm:h-[360px]" />
+              <div className="flex flex-col overflow-hidden rounded-[22px] bg-[#0B1B33] p-7 sm:p-10 text-white shadow-[0_24px_50px_-30px_rgba(11,27,51,.7)]">
+                <p className="ciel-mono text-[11px] uppercase tracking-[.16em] text-white/55">La vidéo motion design</p>
+                <p className="mt-4 text-[28px] sm:text-[34px] font-medium leading-[1.1] tracking-[-.035em]">Ton site devient une pub animée.</p>
+                <p className="mt-4 max-w-[520px] text-[16px] leading-relaxed text-white/75">Une vidéo de 20 à 30 secondes faite à partir de ton site, à tes couleurs, prête pour TikTok, Reels et ta page d'accueil.</p>
+                <button onClick={() => nav("/explorer/motion")} className="mt-7 block overflow-hidden rounded-[16px] text-left ring-1 ring-white/10" aria-label="Créer une vidéo dans ce style">
+                  <video src="/videos/paysage/atelio.mp4" poster="/videos/paysage/atelio.jpg" autoPlay muted loop playsInline preload="metadata" className="block aspect-video w-full object-cover" aria-label="Vidéo Atelio, assistant IA pour salons, style Lueur, faite par Bingoo!" />
+                </button>
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
+                  <p className="text-[13.5px] text-white/60">Atelio · assistant IA pour salons · style Lueur</p>
+                  <button onClick={() => nav("/explorer/motion")} className="ciel-mono inline-flex items-center gap-3 rounded-full bg-white py-1.5 pl-5 pr-1.5 text-[11.5px] uppercase tracking-[.14em] text-[#0B1B33] hover:bg-white/90">Créer ma vidéo<span className="grid h-9 w-9 place-items-center rounded-full bg-[#D9F96B] text-[#0B1B33]"><Arrow /></span></button>
                 </div>
               </div>
             </div>
