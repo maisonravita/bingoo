@@ -73,6 +73,19 @@ export function fabrique(c) {
   <h1>${h.titre}</h1>${h.mots ? `<div class="fb-mots">${h.mots.map((m) => `<span>${esc(m)}</span>`).join("")}</div>` : ""}
   <div class="fb-g"><div><p>${esc(h.texte)}</p>${boutons}</div><img src="${hi}" alt="${esc(h.alt)}"></div>
 </section>`;
+  // vitrine : titre centré, puis une grande capture dessous (pages de lancement de SaaS)
+  else if (h.type === "vitrine") heroHtml = `<section id="hero" class="hero s-clair">
+  <style>
+    #hero { padding: clamp(110px, 11vw, 140px) clamp(20px, 4vw, 50px) 0 !important; background: ${h.fondSombre ? k.sombre : k.fond} !important; min-height: 0 !important; text-align: center; overflow: hidden; }
+    ${commun}
+    #hero .fb-in { max-width: 820px; margin: 0 auto; } #hero .fb-sur { background: ${h.fondSombre ? "rgb(255 255 255 / .1)" : k.doux2 ?? k.carte}; color: ${h.fondSombre ? "#fff" : k.accent}; border: 1px solid ${h.fondSombre ? "rgb(255 255 255 / .15)" : k.ligne}; }
+    #hero h1 { font-size: clamp(44px, 6vw, 84px); color: ${h.fondSombre ? "#fff" : k.texte} !important; -webkit-text-fill-color: ${h.fondSombre ? "#fff" : k.texte}; } #hero p { margin-left: auto; margin-right: auto; color: ${h.fondSombre ? "rgb(255 255 255 / .75)" : k.doux} !important; }
+    #hero .fb-bts { justify-content: center; } #hero .fb-b1 { background: ${k.accent}; color: ${k.surAccent ?? "#fff"}; } #hero .fb-b2 { border: 1px solid ${h.fondSombre ? "rgb(255 255 255 / .3)" : k.ligne}; color: ${h.fondSombre ? "#fff" : k.texte}; }
+    #hero .fb-cap { max-width: 1100px; margin: clamp(40px, 5vw, 60px) auto 0; padding: 10px 10px 0; border-radius: ${Math.max(R, 18)}px ${Math.max(R, 18)}px 0 0; background: ${h.fondSombre ? "rgb(255 255 255 / .08)" : k.doux2 ?? k.carte}; border: 1px solid ${h.fondSombre ? "rgb(255 255 255 / .12)" : k.ligne}; border-bottom: 0; }
+    #hero .fb-cap img { display: block; width: 100%; aspect-ratio: 16 / 8.6; object-fit: cover; object-position: top left; border-radius: ${Math.max(R, 18) - 6}px ${Math.max(R, 18) - 6}px 0 0; }
+  </style>
+  <div class="fb-in">${surTitre}<h1>${h.titre}</h1><p>${esc(h.texte)}</p>${boutons}</div><div class="fb-cap"><img src="${hi}" alt="${esc(h.alt)}"></div>
+</section>`;
   else heroHtml = `<section id="hero" class="hero">
   <style>
     #hero { padding: clamp(110px, 11vw, 140px) clamp(24px, 5vw, 70px) clamp(50px, 6vw, 80px) !important; background: ${k.fond} !important; min-height: 0 !important; }
