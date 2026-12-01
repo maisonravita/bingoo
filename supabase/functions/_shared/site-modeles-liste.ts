@@ -170,6 +170,7 @@ for (const [id, nom, pour, base, genre] of VARIANTES_2.slice().reverse())
   MODELES_SITE.splice(MODELES_SITE.findIndex((m) => m.id === base) + 1, 0, { id, nom, slug: `${id}-modele`, pour, mots: MOTS(base), ...(genre ? { genre } : {}) });
 // Avant Orbe : à égalité, « un logiciel de devis » va à la page qui montre un logiciel de devis
 MODELES_SITE.splice(MODELES_SITE.findIndex((m) => m.id === "orbe"), 0,
+  { id: "velin", nom: "Vélin", slug: "velin-modele", pour: "Logiciel de réservation pour salons et instituts", genre: "lancement", mots: /(logiciel|appli(cation)?|saas|outil|plateforme)[^.]{0,40}(salons?|instituts?|coiff|beaut|esth[ée]ti|ongl|barb)|r[ée]servation en ligne pour (mon |un |les )?(salon|institut)/ },
   { id: "pouls", nom: "Pouls", slug: "pouls-modele", pour: "Logiciel de prise de rendez-vous", genre: "lancement",
     mots: /(logiciel|appli(cation)?|saas|outil|plateforme)[^.]{0,40}(rendez-vous|r[ée]servations?|agenda|prise de rdv)|(rendez-vous|r[ée]servation|agenda)[^.]{0,30}(en ligne|logiciel|saas)/ },
   { id: "trame", nom: "Trame", slug: "trame-modele", pour: "Logiciel de gestion de projets", genre: "lancement",
@@ -261,7 +262,9 @@ export function modeleConvient(m: ModeleSite | null | undefined, texte: string) 
 /** Les modèles les plus proches de la demande, du plus proche au moins proche (3 par défaut, jamais deux fois le même). */
 export function modelesSitePour(texte: string, genre = "vitrine", n = 3): ModeleSite[] {
   const t = String(texte ?? "").toLowerCase();
-  const score = (m: ModeleSite) => (t.match(new RegExp(m.mots.source, "g")) ?? []).length * 10 + (m.genre === genre ? 4 : 0);
+  // Une demande de logiciel (« un logiciel de réservation pour mon institut ») passe avant les sites vitrines du même métier
+  const logiciel = /\b(logiciel|saas|plateforme|appli(cation)?|outil)\b/.test(t);
+  const score = (m: ModeleSite) => (t.match(new RegExp(m.mots.source, "g")) ?? []).length * 10 + (m.genre === genre ? 4 : 0) + (logiciel && m.genre === "lancement" ? 6 : 0);
   const tries = MODELES_SITE.map((m, i) => ({ m, s: score(m), i })).sort((a, b) => b.s - a.s || a.i - b.i).map((x) => x.m);
   // Rien de reconnu : un portfolio va au studio, un lancement à Nocta, une vitrine à l'artisan (le plus polyvalent)
   if (!tries.length || score(tries[0]) <= 4) {

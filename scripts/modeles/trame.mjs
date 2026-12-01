@@ -4,7 +4,7 @@ import { fabrique } from "./_fabrique.mjs";
 export const { nom, slugBase, metier, design, images, nav, sections, journal } = fabrique({
   nom: "Trame", slug: "trame", metier: "Logiciel de gestion de projets", style: "Page de lancement SaaS", marque: "trame", bouton: "Essai gratuit", email: "hello@trame-app.fr",
   photo: "modern bright office photography, people working on laptops, natural light, high detail, no text, no logo, no watermark, no screen content",
-  theme: { rayon: 18, polices: { titres: "Manrope", texte: "Inter", import: "family=Manrope:wght@600;800&family=Inter:wght@400;500;600", graisseTitre: 700 }, couleurs: { fond: "#F7F6FC", texte: "#101322", doux: "#5C6174", accent: "#6D4AFF", carte: "#FFFFFF", doux2: "#EEF0F6", ligne: "#E1E4EE", sombre: "#101322" } },
+  theme: { rayon: 18, polices: { titres: "Manrope", texte: "Inter", import: "family=Manrope:wght@600;800&family=Inter:wght@400;500;600", graisseTitre: 700 }, couleurs: { fond: "#14112B", texte: "#F2F0FF", doux: "#A9A4C9", accent: "#8B6CFF", surAccent: "#fff", carte: "#1E1A3A", doux2: "#191533", ligne: "#2D2850", sombre: "#0C0A1C" } },
   nav: [["Fonctions", "fonctions"], ["Comment ça marche", "etapes"], ["Tarifs", "tarifs"], ["Questions", "faq"]],
   hero: { type: "split", sur: "Gestion de projets", titre: "Tous vos projets, une seule vue", texte: "Tâches, échéances et équipe : chacun sait quoi faire, et quand.", bouton: "Essayer gratuitement", ancre: "tarifs", bouton2: "Voir une démo", image: "https://bingoo.fr/modeles/projets-1.webp", alt: "Capture de l'application" },
   sections: [
