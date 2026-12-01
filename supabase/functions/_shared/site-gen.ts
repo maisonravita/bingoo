@@ -15,7 +15,8 @@ import { controlerSection, nettoyer, remplacerTextePage } from "./gen-nettoyage.
 export { controlerSection, nettoyer, remplacerTextePage };
 import { doublonsServices, sujetDejaTraite } from "./gen-nettoyage.ts";
 
-export const PLAFOND_EUR = 0.5;
+// 2,50 € par construction (1er déc. 2026, choix de Jean : avant 0,50 €, trop peu pour un rendu de professionnel)
+export const PLAFOND_EUR = 2.5;
 
 type Section = { id: string; role: string; idee: string; visuel: string; marqueurs?: string[]; image?: string | null };
 type Plan = { nav: { mot: string; ancre: string }[]; sections: Section[]; images: { id: string; pour: string; prompt: string }[] };
@@ -70,8 +71,16 @@ export async function genererPage(e: EntreePage): Promise<{ page: PageGeneree; m
       const storeD = aiCtx.getStore(); if (storeD) storeD.compteur = compteurD;
       try {
         journal.push(`Modèle de la bibliothèque : ${ref.nom}`);
-        const sectionsD = await decalquer({ ...e, email: (e.infos as any)?.email ?? null }, ref, journal);
-        // Photos : celles du membre d'abord ; sinon générées ou libres de droits sur le sujet de chaque photo du modèle ;
+        // Bibliothèque de blocs d'abord (modèles de la fabrique) : l'IA choisit et remplit les blocs, la fabrique dessine ;
+        // sinon copie du modèle (textes remplacés) ; sinon, plus bas, page écrite par l'IA
+        const { aBlocs, composerBlocs } = await import("./site-blocs.ts");
+        let sectionsD: { id: string; html: string }[] | null = null, demandesBlocs: any[] | null = null, navBlocs: any[] | null = null;
+        if (aBlocs(ref.id)) {
+          try { const b = await composerBlocs({ ...e, email: (e.infos as any)?.email ?? null }, ref.id, journal); sectionsD = b.sections; demandesBlocs = b.images; navBlocs = b.nav; }
+          catch (x) { journal.push(`Blocs impossibles (${String((x as any)?.message ?? x).slice(0, 80)}) : copie du modèle`); }
+        }
+        if (!sectionsD) sectionsD = await decalquer({ ...e, email: (e.infos as any)?.email ?? null }, ref, journal);
+        // Photos : celles du membre d'abord ; sinon générées ou libres de droits sur le sujet de chaque photo ;
         // jamais d'image inventée pour un métier de bouche (les emplacements deviennent des aplats aux couleurs du site)
         const ids = [...new Set(sectionsD.flatMap((x) => x.html.match(/\bIMG_\d+\b/g) ?? []))].sort((a, b) => Number(a.slice(4)) - Number(b.slice(4)));
         const imagesD: PageGeneree["images"] = {};
@@ -79,16 +88,16 @@ export async function genererPage(e: EntreePage): Promise<{ page: PageGeneree; m
         photos.forEach((u, i) => { imagesD[ids[i]] = { url: u, prompt: "photo du membre" }; });
         const boucheD = estAlimentaire(`${e.brief} ${e.metier ?? ""}`);
         let imagesEurD = 0;
-        const demandes = boucheD ? [] : ids.filter((id) => !imagesD[id]).slice(0, 8).map((id) => ({ id, pour: "page", prompt: `${ref.prompts[id] || "Professional photography"} Subject adapted to this activity: ${(e.metier ?? "").slice(0, 80)}.`, taille: id === "IMG_1" ? { width: 1920, height: 1088 } : "landscape_4_3" }));
+        const demandes = boucheD ? [] : ids.filter((id) => !imagesD[id]).slice(0, 10).map((id) => { const b = demandesBlocs?.find((x) => x.id === id); return b ? { id, pour: b.pour ?? "page", prompt: b.prompt, taille: b.taille ?? "landscape_4_3" } : { id, pour: "page", prompt: `${ref.prompts[id] || "Professional photography"} Subject adapted to this activity: ${(e.metier ?? "").slice(0, 80)}.`, taille: id === "IMG_1" ? { width: 1920, height: 1088 } : "landscape_4_3" }; });
         if (boucheD && !photos.length) journal.push("Images : restauration, aucune image inventée (aplats aux couleurs du site)");
         if (demandes.length) {
-          const g = await imagesPage(demandes as any, 0.3).catch((x) => { journal.push(`Images : ${String(x).slice(0, 120)}`); return { images: {}, cout: 0 }; });
+          const g = await imagesPage(demandes as any, 0.6).catch((x) => { journal.push(`Images : ${String(x).slice(0, 120)}`); return { images: {}, cout: 0 }; });
           Object.assign(imagesD, g.images); imagesEurD = g.cout;
           const manquent = demandes.filter((d) => !imagesD[d.id]).map((d) => ({ ...d, q: String((e.brief ?? "").length <= 100 ? e.brief : e.metier || e.brief || "").slice(0, 100) }));
           if (manquent.length) { const l = await photosLibresDeDroits(manquent as any).catch(() => ({ images: {} as Record<string, any> })); Object.assign(imagesD, l.images); if (Object.keys(l.images).length) journal.push(`Images : ${Object.keys(l.images).length} photo(s) libre(s)`); }
         }
         const sectionsF = sectionsD.map((x) => ({ id: x.id, html: x.html.replace(/data-bingoo="(horaires|adresse)"/g, (m, k) => (k === "horaires" && !(e.horaires ?? []).some((h: any) => h?.ouvert)) || (k === "adresse" && !String((e.infos as any)?.adresse ?? "").trim()) ? "" : m) }));
-        const navD = (ref.nav ?? []).length ? ref.nav : sectionsF.filter((x) => !["nav", "hero", "contact"].includes(x.id)).slice(0, 4).map((x) => ({ mot: x.id, ancre: x.id }));
+        const navD = navBlocs?.length ? navBlocs : (ref.nav ?? []).length ? ref.nav : sectionsF.filter((x) => !["nav", "hero", "contact"].includes(x.id)).slice(0, 4).map((x) => ({ mot: x.id, ancre: x.id }));
         const mesureD: MesurePage = { modele: Object.keys(compteurD.modeles).join(", "), cout: Math.round((compteurD.cout + imagesEurD) * 1e4) / 1e4, images_eur: imagesEurD, entree: compteurD.entree, sortie: compteurD.sortie, appels: compteurD.appels, duree_s: Math.round((Date.now() - t0) / 1000), corrections: 0, journal };
         return { page: { sections: sectionsF, images: imagesD, nav: navD as any }, mesure: mesureD };
       } catch (x) { journal.push(`Copie du modèle impossible (${String((x as any)?.message ?? x).slice(0, 100)}) : page écrite par l'IA`); }

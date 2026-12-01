@@ -230,8 +230,9 @@ export async function quota(workspaceId: string, kind: string, max: number, want
 // ---------------------------------------------------------------- Claude
 const WRITE_MODEL = () => env("ANTHROPIC_MODEL", "claude-sonnet-5-5");
 const FAST_MODEL = () => env("ANTHROPIC_FAST_MODEL", "claude-haiku-5-5");
+const DESIGN_MODEL = () => env("ANTHROPIC_DESIGN_MODEL", "claude-opus-5-5");
 type Block = { type: string; text?: string };
-export type AskOpts = { fast?: boolean; maxTokens?: number; system?: string; cacheSystem?: boolean; tools?: unknown[]; sources?: string[]; images?: string[] };
+export type AskOpts = { fast?: boolean; fort?: boolean; maxTokens?: number; system?: string; cacheSystem?: boolean; tools?: unknown[]; sources?: string[]; images?: string[] };
 
 // ---------------------------------------------------------------- Coût IA : mesure, budgets, garde-fous
 // Prix en dollars par million de jetons (entrée, sortie), modifiables via le secret AI_PRICES (JSON). Recherche web : par requête.
@@ -561,7 +562,8 @@ export async function ask(prompt: string, opts: AskOpts = {}): Promise<string> {
   const eco = web && !ctx.live && !ctx.essential && env("AI_ECO_BACKGROUND", "1") !== "0";
   if (eco) opts = { ...opts, fast: true, tools: (opts.tools ?? []).map((t) => (t as { name?: string }).name === "web_search" ? { ...(t as object), max_uses: Math.min(Number((t as { max_uses?: number }).max_uses ?? 4), 4) } : t) };
   const base: Record<string, unknown> = {
-    model: opts.fast ? FAST_MODEL() : WRITE_MODEL(),
+    // fort : la passe de design des sites (1er déc. 2026, choix de Jean : 2 à 3 € par site, le meilleur modèle pour le design)
+    model: opts.fort ? DESIGN_MODEL() : opts.fast ? FAST_MODEL() : WRITE_MODEL(),
     max_tokens: Math.max(opts.maxTokens ?? 1500, 1500),
     // cacheSystem : consigne longue et identique d'un appel à l'autre (moteur de pages), relue à 10 % du prix
     system: opts.system && opts.cacheSystem ? [{ type: "text", text: opts.system, cache_control: { type: "ephemeral" } }] : opts.system ?? "Tu es un expert en développement commercial B2B en France. Réponds en français.",
