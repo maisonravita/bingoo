@@ -85,6 +85,15 @@ export async function genererPage(e: EntreePage): Promise<{ page: PageGeneree; m
           catch (x) { journal.push(`Blocs impossibles (${String((x as any)?.message ?? x).slice(0, 80)}) : copie du modèle`); }
         }
         if (!sectionsD) sectionsD = await decalquer({ ...e, email: (e.infos as any)?.email ?? null }, ref, journal);
+        // Modèle fait à la main (copié à l'identique) : pages en plus et « Horaires et accès » dessinés aux couleurs du modèle
+        if (!demandesBlocs && sectionsD?.length) {
+          try {
+            const { composerExtras } = await import("./site-blocs.ts");
+            const x = await composerExtras(e as any, ref.design, journal);
+            if (x.infos) { const k = sectionsD.findIndex((s) => s.id === "contact" || /<footer\b/i.test(s.html)); sectionsD.splice(k < 0 ? sectionsD.length : k, 0, x.infos as any); }
+            if (x.pages.length) { pagesBlocs = x.pages as any; sectionsD = [...sectionsD, ...x.pages.flatMap((p) => p.sections as any)]; }
+          } catch (x) { journal.push(`Extras impossibles (${String((x as any)?.message ?? x).slice(0, 80)})`); }
+        }
         // Photos : celles du membre d'abord ; sinon générées ou libres de droits sur le sujet de chaque photo ;
         // jamais d'image inventée pour un métier de bouche (les emplacements deviennent des aplats aux couleurs du site)
         const ids = [...new Set(sectionsD.flatMap((x) => x.html.match(/\bIMG_\d+\b/g) ?? []))].sort((a, b) => Number(a.slice(4)) - Number(b.slice(4)));
