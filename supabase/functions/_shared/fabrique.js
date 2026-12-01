@@ -49,7 +49,10 @@ export function fabrique(c) {
     #hero h1 { margin: 16px 0 0; font-family: ${titreF}; font-weight: ${f.graisseTitre ?? 500}; line-height: 1; letter-spacing: -.01em; ${maj} }
     #hero p { margin: 18px 0 0; max-width: 520px; font-size: 16px; line-height: 1.6; }
     #hero .fb-bts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; } #hero .fb-b1, #hero .fb-b2 { padding: 13px 22px; border-radius: ${R >= 30 ? 999 : R / 2}px; font-size: 14px; font-weight: 600; text-decoration: none; }
-    #hero .fb-pas { position: absolute; left: clamp(20px, 3vw, 40px); bottom: clamp(20px, 3vw, 40px); display: grid; gap: 2px; padding: 14px 18px; border-radius: 14px; background: rgb(255 255 255 / .14); backdrop-filter: blur(10px); color: #fff; font-size: 13px; } #hero .fb-pas strong { font-size: 15px; }`;
+    #hero .fb-pas { position: absolute; left: clamp(20px, 3vw, 40px); bottom: clamp(20px, 3vw, 40px); display: grid; gap: 2px; padding: 14px 18px; border-radius: 14px; background: rgb(255 255 255 / .14); backdrop-filter: blur(10px); color: #fff; font-size: 13px; } #hero .fb-pas strong { font-size: 15px; }
+    @media (prefers-reduced-motion: no-preference) { #hero .fb-sur, #hero h1, #hero p, #hero .fb-bts, #hero .fb-mots { animation: fbMonte .8s cubic-bezier(.2,.7,.2,1) both; } #hero h1 { animation-delay: .08s; } #hero p { animation-delay: .2s; } #hero .fb-bts { animation-delay: .3s; }
+      #hero > img, #hero .fb-c > img, #hero .fb-g > img, #hero .fb-cap img { animation: fbZoom 1.6s cubic-bezier(.2,.7,.2,1) both; } #hero .fb-pas, #hero .fb-flot { animation: fbMonte .8s .45s cubic-bezier(.2,.7,.2,1) both; } }
+    @keyframes fbMonte { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: none; } } @keyframes fbZoom { from { transform: scale(1.06); } to { transform: scale(1); } }`;
   let heroHtml;
   if (h.type === "photo" || h.type === "sombre") heroHtml = `<section id="hero" class="hero hero-immersif">
   <style>
@@ -151,7 +154,8 @@ export function fabrique(c) {
     if (s.type === "cartes") {
       const n = s.cartes.length, cols = s.colonnes ?? (n >= 4 ? 4 : n);
       const inner = `<div class="fb-g">${s.cartes.map((x) => `<article>${x.image || x.photo ? `<img src="${x.image ?? img(x.photo, s.format ?? "portrait_4_3")}" alt="${esc(x.titre)}">` : ""}<div>${x.tag ? `<span class="fb-tag">${esc(x.tag)}</span>` : ""}<h3>${esc(x.titre)}</h3>${x.texte ? `<p>${esc(x.texte)}</p>` : ""}${x.prix ? `<strong>${esc(x.prix)}</strong>` : ""}</div></article>`).join("")}</div>`;
-      sections.push(sec(s.id, fond, inner, `#${s.id} .fb-g { display: grid; grid-template-columns: repeat(${cols}, 1fr); gap: 18px; margin-top: 40px; }
+      const rangs = s.variante === "rangs" ? `#${s.id} .fb-g { grid-template-columns: 1fr !important; gap: 16px !important; } #${s.id} article { flex-direction: row !important; align-items: stretch; } #${s.id} article:nth-child(even) { flex-direction: row-reverse !important; } #${s.id} article img { width: 44% !important; aspect-ratio: auto !important; min-height: 240px; } #${s.id} article div { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: clamp(22px, 3vw, 40px) !important; } #${s.id} article h3 { font-size: clamp(22px, 2.4vw, 30px) !important; } @media (max-width: 700px) { #${s.id} article, #${s.id} article:nth-child(even) { flex-direction: column !important; } #${s.id} article img { width: 100% !important; min-height: 200px; } }` : "";
+      sections.push(sec(s.id, fond, inner, `${rangs} #${s.id} .fb-g { display: grid; grid-template-columns: repeat(${cols}, 1fr); gap: 18px; margin-top: 40px; }
     #${s.id} article { overflow: hidden; border-radius: ${R}px; background: ${fond === k.sombre ? "rgb(255 255 255 / .06)" : k.carte}; border: 1px solid ${fond === k.sombre ? "rgb(255 255 255 / .1)" : k.ligne}; display: flex; flex-direction: column; }
     #${s.id} article img { width: 100%; aspect-ratio: ${s.ratio ?? "4 / 4.6"}; object-fit: cover; } #${s.id} article div { padding: 18px 20px 22px; }
     #${s.id} .fb-tag { display: inline-block; margin-bottom: 8px; padding: 4px 10px; border-radius: 999px; background: ${k.accent}; color: ${k.surAccent ?? "#fff"}; font-size: 11px; font-weight: 600; }
@@ -199,6 +203,38 @@ export function fabrique(c) {
     #${s.id} ul { flex: 1; margin: 18px 0 0; padding: 0; list-style: none; } #${s.id} li { padding: 7px 0; font-size: 14px; opacity: .85; } #${s.id} li::before { content: "✓  "; color: ${k.accent}; }
     #${s.id} .fb-g a { margin-top: 20px; padding: 12px; border-radius: ${R >= 30 ? 999 : R / 2}px; background: ${k.accent}; color: ${k.surAccent ?? "#fff"}; text-align: center; font-size: 14px; font-weight: 600; text-decoration: none; }
     @media (max-width: 899px) { #${s.id} .fb-g { grid-template-columns: 1fr; } }`, s.titre, s.sous, true));
+    } else if (s.type === "manifeste") {
+      // Grande typographie (1er déc. 2026) : une phrase forte sur toute la largeur ; *mot* passe en italique de couleur
+      const t = esc(s.titre).replace(/\*([^*]{1,60})\*/g, "<em>$1</em>");
+      sections.push({ id: s.id, html: `<section id="${s.id}" class="section" aria-label="${esc(String(s.titre).replace(/\*/g, "").slice(0, 80))}">
+  <style>#${s.id} { padding: clamp(90px, 11vw, 160px) clamp(20px, 5vw, 70px) !important; background: ${fond} !important; color: ${fond === k.sombre ? "#fff" : k.texte}; }
+    #${s.id} .fb-in { max-width: 1240px; margin: 0 auto; } #${s.id} small { display: block; margin-bottom: 22px; font-size: 11px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: ${fond === k.sombre ? "rgb(255 255 255 / .6)" : k.accent}; }
+    #${s.id} p.fb-gros { margin: 0; font-family: ${titreF}; font-weight: ${f.graisseTitre ?? 500}; font-size: clamp(36px, 5.6vw, 88px); line-height: 1.04; letter-spacing: -.02em; ${maj} text-wrap: balance; }
+    #${s.id} p.fb-gros em { font-style: italic; color: ${fond === k.sombre ? "#fff" : k.accent}; } #${s.id} p.fb-sous { margin: 28px 0 0; max-width: 560px; font-size: 16px; line-height: 1.65; opacity: .75; }</style>
+  <div class="fb-in">${s.sous ? `<small>${esc(s.sous)}</small>` : ""}<p class="fb-gros">${t}</p>${s.texte ? `<p class="fb-sous">${esc(s.texte)}</p>` : ""}</div>
+</section>` });
+    } else if (s.type === "mosaique") {
+      // Mosaïque de photos asymétrique : une grande, une haute, une large
+      const ids = s.photos.slice(0, 5).map((p, i) => img(p, i === 0 ? "portrait_4_3" : "landscape_4_3"));
+      const inner = `<div class="fb-mo">${ids.map((x, i) => `<img src="${x}" alt="" class="fb-mo${i}">`).join("")}</div>`;
+      sections.push(sec(s.id, fond, inner, `#${s.id} .fb-mo { display: grid; grid-template-columns: 1.3fr 1fr 1fr; grid-template-rows: 260px 260px; gap: 12px; margin-top: 36px; }
+    #${s.id} .fb-mo img { width: 100%; height: 100%; object-fit: cover; border-radius: ${Math.min(R, 16)}px; } #${s.id} .fb-mo0 { grid-row: span 2; } #${s.id} .fb-mo3 { grid-column: span 2; } #${s.id} .fb-mo4 { display: none; }
+    @media (max-width: 760px) { #${s.id} .fb-mo { grid-template-columns: 1fr 1fr; grid-template-rows: 300px 180px 180px; } #${s.id} .fb-mo0 { grid-column: span 2; grid-row: auto; } #${s.id} .fb-mo3 { grid-column: span 2; } }`, s.titre, s.sous, s.centre));
+    } else if (s.type === "avantapres") {
+      // Avant / après (rénovation, coiffure, nettoyage, jardin…) : deux photos côte à côte avec leur étiquette
+      const a = img(s.avant, "landscape_4_3"), b = img(s.apres, "landscape_4_3");
+      const inner = `<div class="fb-aa"><figure><img src="${a}" alt="Avant"><figcaption>Avant</figcaption></figure><figure><img src="${b}" alt="Après"><figcaption>Après</figcaption></figure></div>${s.texte ? `<p class="fb-aat">${esc(s.texte)}</p>` : ""}`;
+      sections.push(sec(s.id, fond, inner, `#${s.id} .fb-aa { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 36px; } #${s.id} figure { position: relative; margin: 0; }
+    #${s.id} figure img { width: 100%; aspect-ratio: 4 / 3.2; object-fit: cover; border-radius: ${Math.min(R, 18)}px; display: block; }
+    #${s.id} figcaption { position: absolute; left: 14px; top: 14px; padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; background: ${k.sombre}; color: #fff; } #${s.id} figure + figure figcaption { background: ${k.accent}; color: ${k.surAccent ?? "#fff"}; }
+    #${s.id} .fb-aat { margin: 20px 0 0; max-width: 620px; font-size: 15px; line-height: 1.6; opacity: .75; } @media (max-width: 700px) { #${s.id} .fb-aa { grid-template-columns: 1fr; } }`, s.titre, s.sous, s.centre));
+    } else if (s.type === "avis") {
+      // Avis de clients : UNIQUEMENT ceux donnés par le membre (jamais inventés)
+      const inner = `<div class="fb-av">${s.avis.slice(0, 3).map(([t, qui, det]) => `<figure><blockquote>« ${esc(t)} »</blockquote><figcaption><strong>${esc(qui)}</strong>${det ? `<span>${esc(det)}</span>` : ""}</figcaption></figure>`).join("")}</div>`;
+      sections.push(sec(s.id, fond, inner, `#${s.id} .fb-av { display: grid; grid-template-columns: repeat(${Math.min(3, s.avis.length)}, 1fr); gap: 18px; margin-top: 40px; }
+    #${s.id} figure { margin: 0; padding: 28px; border-radius: ${R}px; background: ${fond === k.sombre ? "rgb(255 255 255 / .06)" : k.carte}; border: 1px solid ${fond === k.sombre ? "rgb(255 255 255 / .1)" : k.ligne}; display: flex; flex-direction: column; justify-content: space-between; gap: 22px; }
+    #${s.id} blockquote { margin: 0; font-family: ${titreF}; font-size: 21px; line-height: 1.35; } #${s.id} figcaption strong { display: block; font-size: 14px; } #${s.id} figcaption span { font-size: 13px; opacity: .65; }
+    @media (max-width: 899px) { #${s.id} .fb-av { grid-template-columns: 1fr; } }`, s.titre, s.sous, s.centre));
     } else if (s.type === "bandeau") {
       sections.push({ id: s.id, html: `<section id="${s.id}" class="section" aria-label="${esc(s.mots[0])}" style="overflow:hidden">
   <style>#${s.id} { padding: 16px 0 !important; overflow: hidden; background: ${s.fond === "accent" ? k.accent : k.sombre} !important; color: ${s.fond === "accent" ? k.surAccent ?? "#fff" : "#fff"}; } #${s.id} .fb-r { display: flex; gap: 28px; white-space: nowrap; font-family: ${titreF}; font-size: 15px; letter-spacing: .12em; text-transform: uppercase; }</style>

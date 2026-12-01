@@ -25,7 +25,22 @@ const BLOCS = `Blocs disponibles (champ « type ») et leurs champs :
 - prix : { sous, titre, offres: [{ nom, prix, unite (ex. « / mois », « / séance »), points: [3 courts] }] (2 ou 3) } — formules (seulement si ses prix sont connus)
 - chiffres : { sous, titre, chiffres: [[valeur, légende]] (3 ou 4) } — UNIQUEMENT des chiffres donnés par le professionnel, sinon ne pas utiliser ce bloc
 - bandeau : { mots: [4 à 6 mots ou expressions courtes] } — ruban défilant entre deux sections
+- manifeste : { sous, titre (UNE phrase forte de 8 à 16 mots sur sa façon de travailler ; un ou deux mots entre *astérisques* passent en italique de couleur), texte (facultatif, une phrase) } — bloc signature en très grande typographie
+- mosaique : { sous, titre, photos: [5 sujets en anglais, le premier en hauteur] } — bloc signature, mosaïque de photos asymétrique
+- avantapres : { sous, titre, avant (sujet en anglais : l'état AVANT), apres (sujet en anglais : le même lieu ou la même chose APRÈS), texte (une phrase) } — bloc signature pour les métiers qui transforment (rénovation, coiffure, nettoyage, jardin, peinture, déménagement…)
+- avis : { sous, titre, avis: [[texte de l'avis, prénom ou nom, détail]] } — SEULEMENT des avis écrits mot pour mot dans le brief du professionnel ; sinon ne jamais utiliser ce bloc
+Les cartes acceptent aussi « variante »: "rangs" (une carte par ligne, grande photo à gauche, en alternance) pour 2 à 4 cartes avec photo.
 Chaque bloc a aussi « id » (court, minuscules, sans espace) et peut avoir « fond »: "doux" (fond légèrement teinté, pour alterner).`;
+
+// Un parti pris tiré au hasard à chaque site : deux plombiers n'ont pas la même page
+const PARTIS = [
+  "un manifeste juste après le premier écran, puis les prestations en cartes « rangs »",
+  "les prestations tout de suite, puis une mosaïque de photos au milieu de la page",
+  "un avant/après tôt dans la page si le métier transforme quelque chose, sinon une mosaïque",
+  "une page sobre et éditoriale : manifeste, duo, liste des prix, questions",
+  "une page très visuelle : cartes avec photos, mosaïque, peu de texte",
+  "une page qui rassure : étapes détaillées, duo sur la méthode, questions nombreuses",
+];
 
 // Toute chaîne venue de l'IA est rendue inoffensive avant la fabrique (certains champs y sont posés tels quels)
 const propre = (v: any): any => typeof v === "string" ? v.replace(/[<>]/g, "").slice(0, 600) : Array.isArray(v) ? v.slice(0, 12).map(propre) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, propre(x)])) : v;
@@ -42,6 +57,10 @@ function valide(s: any) {
     case "prix": return ok(s.offres) && s.offres.every((x: any) => x?.nom && Array.isArray(x.points));
     case "chiffres": return ok(s.chiffres);
     case "bandeau": return ok(s.mots);
+    case "manifeste": return typeof s.titre === "string" && s.titre.length >= 15;
+    case "mosaique": return ok(s.photos) && s.photos.length >= 4;
+    case "avantapres": return !!s.avant && !!s.apres;
+    case "avis": return ok(s.avis) && s.avis.every((x: any) => Array.isArray(x) && x[0] && x[1]);
     default: return false;
   }
 }
@@ -66,7 +85,8 @@ ${BLOCS}
 
 Règles :
 - Premier écran : garde son type (« ${base.hero.type} ») et ses champs ; titre court et fort (3 à 7 mots), texte d'une ou deux phrases. « photo » = le sujet de la photo en anglais, précis et propre à CE métier (jamais de texte, de logo, ni de personne reconnaissable).
-- 4 à 6 blocs entre le premier écran et la fin, dans un ordre qui raconte : ce qu'il fait, comment, pour qui, ses prix, les questions. Deux blocs voisins jamais du même type. Alterne « fond »: "doux".
+- 5 à 7 blocs entre le premier écran et la fin, dans un ordre qui raconte : ce qu'il fait, comment, pour qui, ses prix, les questions. Deux blocs voisins jamais du même type. Alterne « fond »: "doux" (et au plus un "sombre").
+- Au moins UN bloc signature (manifeste, mosaique, avantapres) bien placé : c'est lui qui fait dire « waouh ». Parti pris de cette page (pour que deux sites du même métier ne se ressemblent pas) : ${PARTIS[Math.floor(Math.random() * PARTIS.length)]}.
 - Ses prestations vont dans un bloc liste ou cartes avec SES prix ; un prix inconnu = « Sur demande ». Pas de bloc chiffres ni prix sans ses chiffres.
 - Aucun fait inventé : pas d'années d'expérience, de nombre de clients, d'avis, de notes, de labels, d'adresse, de téléphone, de nom de personne qu'il n'a pas donnés.
 - Vocabulaire de SON métier, français, vouvoiement, phrases simples et chaleureuses.
@@ -77,7 +97,7 @@ JSON : { "hero": {…}, "sections": [{ "id", "type", … }], "nav": [[mot, id]],
   let retour = "";
   for (let essai = 1; essai <= 2; essai++) {
     const r = propre(await askJson<any>(consigne(retour), { fort: true, maxTokens: 6000 }));
-    const sections = (Array.isArray(r?.sections) ? r.sections : []).filter(valide).slice(0, 7)
+    const sections = (Array.isArray(r?.sections) ? r.sections : []).filter(valide).slice(0, 8)
       .map((s: any, i: number) => ({ ...s, id: String(s.id || `bloc${i}`).toLowerCase().replace(/[^a-z0-9-]/g, "") || `bloc${i}`, ...(s.type === "cartes" ? { colonnes: Math.max(2, Math.min(4, Number(s.colonnes) || Math.min(4, s.cartes.length))) } : {}) }));
     if (!r?.hero?.titre || sections.length < 3) { retour = "ATTENTION : ta réponse précédente était incomplète (premier écran ou blocs manquants)."; continue; }
     const ids = new Set(sections.map((s: any) => s.id));

@@ -1200,7 +1200,7 @@ function SitePageGeneree({ onAuth, saas }) {
     // Apparitions au défilement : chaque bloc monte doucement en entrant dans l'écran. Jamais pendant la vérification, les
     // captures, dans l'atelier ni si le visiteur a demandé moins d'animations ; au bout de 8 s tout est visible quoi qu'il arrive.
     if (!B.verif && !B.capture && !B.apercu && !B.ancre && "IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      const cibles = [...el.querySelectorAll("main > :is(section, .section):not(:first-child) :is(.wrap, .container) > *, footer :is(.wrap, .container) > *")].slice(0, 140);
+      const cibles = [...el.querySelectorAll("main > :is(section, .section):not(:first-child) :is(.wrap, .container) > *, footer :is(.wrap, .container) > *, main > :is(section, .section):not(:first-child) .fb-in > :not(.fb-g):not(.fb-l):not(.fb-m):not(.fb-mo):not(.fb-av), main > :is(section, .section):not(:first-child) :is(.fb-g, .fb-l, .fb-m, .fb-mo, .fb-av, .fb-aa) > *")].slice(0, 160);
       const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("bg-in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -6% 0px", threshold: 0.04 });
       cibles.forEach((c) => { c.classList.add("bg-rev"); c.style.transitionDelay = Math.min(3, [...c.parentElement.children].indexOf(c)) * 80 + "ms"; io.observe(c); });
       setTimeout(() => { io.disconnect(); cibles.forEach((c) => c.classList.add("bg-in")); }, 8000);

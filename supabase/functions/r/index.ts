@@ -700,150 +700,17 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
   async "projet-gratuit"(req, b) {
     const { ws } = await requireMember(req, b.workspace_id);
     await quota(ws.id, "projet_gratuit", 3, 1, true);
-    const { count } = await admin.from("saas_apps").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).not("statut", "in", "(remplace,erreur,validation,retire)");
-    if ((count ?? 0) >= 1) throw new HttpError(402, "L'offre gratuite comprend 1 projet, et tu l'as déjà. Pour en créer d'autres : Essentiel ou Pro dans Abonnement.");
-    const { modeleSiteParId, MODELES_SITE } = await import("../_shared/site-modeles.ts");
-    const m = modeleSiteParId(String(b.modele ?? "")) ?? MODELES_SITE[0];
-    const { data: base } = await admin.from("saas_apps").select("spec").eq("slug", m.slug).maybeSingle();
-    const modele = (base as any)?.spec;
-    if (!modele?.site?.page?.sections?.length) throw new HttpError(404, "Modèle introuvable, choisis-en un autre.");
-    const nom = String(b.nom ?? "").replace(/[<>"\\]/g, "").replace(/\s+/g, " ").trim().slice(0, 40) || "Mon site";
-    const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    const norm = (t: string) => t.replace(/\s+/g, " ").trim();
-    // Les textes du client (déjà écrits pendant l'aperçu) remplacent ceux du modèle : du texte seulement, jamais du code
-    const paires = new Map<string, string>((Array.isArray(b.textes) ? b.textes : []).slice(0, 200)
-      .filter((x: unknown) => Array.isArray(x) && typeof x[0] === "string" && typeof x[1] === "string")
-      .map((x: string[]) => [norm(x[0]).slice(0, 600), norm(x[1]).slice(0, 600)]));
-    let spec = JSON.parse(JSON.stringify(modele));
-    spec.site.page.sections = spec.site.page.sections.map((sec: any) => typeof sec?.html !== "string" ? sec : ({ ...sec, html: sec.html.replace(/>([^<]+)</g, (tout: string, txt: string) => {
-      const n = paires.get(norm(txt)); if (!n) return tout;
-      const [, avant, , apres] = txt.match(/^(\s*)([\s\S]*?)(\s*)$/) ?? [];
-      return `>${avant ?? ""}${esc(n)}${apres ?? ""}<`;
-    }) }));
-    spec.site.page.nav = (spec.site.page.nav ?? []).map((x: any) => (x?.mot && paires.get(norm(String(x.mot))) ? { ...x, mot: paires.get(norm(String(x.mot))) } : x));
-    // Le nom du modèle devient celui du client, partout
-    const ancien = String(spec.nom ?? "").trim();
-    if (ancien.length >= 3) spec = JSON.parse(JSON.stringify(spec).split(ancien).join(nom.replace(/["\\]/g, "")));
-    spec.nom = nom;
-    const c = String(b.couleur ?? "");
-    if (/^#[0-9a-f]{6}$/i.test(c)) { spec.couleur = c; if (spec.design?.couleurs) spec.design.couleurs.primary = c; }
-    spec.sans_badge = false; spec.offert = true; spec.site.modele_site = m.id;
-    delete spec.gen;
-    const { DOMAINE_IDEE } = await import("../_shared/idee.ts");
-    let { data: s } = await admin.from("saas").select("id").eq("domaine", DOMAINE_IDEE).maybeSingle();
-    if (!s) ({ data: s } = await admin.from("saas").insert({ domaine: DOMAINE_IDEE, nom: "Idée libre", statut: "retire" }).select("id").single());
-    const texte = String(b.texte ?? "").trim().slice(0, 400);
-    const { data: pj, error } = await admin.from("saas_projets").insert({ workspace_id: ws.id, saas_id: s!.id, statut: "pret", data: { entree: "site", nom_choisi: nom, nom, offert: true, idee: { texte, type: "site", apercu: { modele_site: m.id } } } }).select("id").single();
-    if (error || !pj) throw new HttpError(500, "Le projet n'a pas été enregistré, réessaie.");
-    const { nouveauSlug } = await import("../_shared/app-build.ts");
-    const { data: app, error: e2 } = await admin.from("saas_apps").insert({ projet_id: pj.id, workspace_id: ws.id, slug: nouveauSlug(nom), statut: "pret", spec, version: 1, etape: null }).select("id, slug").single();
-    if (e2 || !app) throw new HttpError(500, "Le projet n'a pas été enregistré, réessaie.");
-    await log(ws.id, "construire", `Projet gratuit à partir du modèle ${m.nom} : ${nom}`);
-    return { ok: true, app_id: app.id, slug: app.slug };
+    const { data: sites } = await admin.from("saas_apps").select("id, version, spec->site->oeil").eq("statut", "pret").eq("spec->>type", "site").gte("maj", new Date(Date.now() - 2 * 864e5).toISOString()).limit(50);
+    const aRegarder = (sites ?? []).filter((x: any) => (x.oeil?.version ?? -1) !== x.version).length;
+    if (!aRegarder) return { rien: true };
+    const h = { authorization: `Bearer ${jeton}`, accept: "application/vnd.github+json", "user-agent": "bingoo" };
+    // Jamais deux robots en même temps
+    const enCours = await fetch("https://api.github.com/repos/maisonravita/bingoo/actions/runs?status=in_progress&per_page=5", { headers: h }).then((x) => x.json()).catch(() => null);
+    const enAttente = await fetch("https://api.github.com/repos/maisonravita/bingoo/actions/runs?status=queued&per_page=5", { headers: h }).then((x) => x.json()).catch(() => null);
+    if ((enCours?.total_count ?? 0) + (enAttente?.total_count ?? 0) > 0) return { attend: "un robot tourne déjà", sites: aRegarder };
+    const r = await fetch("https://api.github.com/repos/maisonravita/bingoo/actions/workflows/verif-apps.yml/dispatches", { method: "POST", headers: { authorization: `Bearer ${jeton}`, accept: "application/vnd.github+json", "user-agent": "bingoo" }, body: JSON.stringify({ ref: "main", inputs: { max: "15" } }) });
+    return { lance: r.status === 204, sites: aRegarder, statut: r.status };
   },
-  // Vidéos gardées dans « Mes projets » : une adresse d'envoi signée (le fichier va directement dans le stockage),
-  // puis l'enregistrement. On garde les 12 dernières vidéos de l'espace.
-  // Voix off des vidéos motion design (ElevenLabs). Sans la clé ELEVENLABS_API_KEY dans les secrets : « bientôt », rien n'est dépensé.
-  async "video-voix"(req, b) {
-    const { ws } = await requireMember(req, b.workspace_id);
-    const cle = Deno.env.get("ELEVENLABS_API_KEY");
-    if (!cle) throw new HttpError(503, "La voix off arrive très bientôt sur Bingoo!.");
-    if ((ws.plan ?? "essai") === "essai") throw new HttpError(402, "La voix off est comprise dans Essentiel et Pro.");
-    await quota(ws.id, "video_voix", 30);
-    const texte = String(b.texte ?? "").replace(/\s+/g, " ").trim().slice(0, 600);
-    if (texte.length < 3) throw new HttpError(400, "Écris le texte que la voix doit dire.");
-    // Voix prêtes à l'emploi d'ElevenLabs, qui parlent français avec le modèle multilingue
-    const VOIX: Record<string, string> = { femme: "21m00Tcm4TlvDq8ikWAM", homme: "pNInz6obpgDQGcFmaJgB", jeune: "EXAVITQu4vr4xnSDxMaL", grave: "VR6AewLTigWG4xSOukaG" };
-    const id = VOIX[String(b.voix ?? "femme")] ?? VOIX.femme;
-    const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${id}?output_format=mp3_44100_128`, {
-      method: "POST", headers: { "xi-api-key": cle, "content-type": "application/json", accept: "audio/mpeg" },
-      body: JSON.stringify({ text: texte, model_id: "eleven_multilingual_v2", voice_settings: { stability: 0.5, similarity_boost: 0.75 } }),
-      signal: AbortSignal.timeout(45000),
-    });
-    if (!r.ok) { console.error("elevenlabs", r.status); throw new HttpError(502, "La voix n'a pas pu être créée, réessaie dans un instant."); }
-    const buf = new Uint8Array(await r.arrayBuffer());
-    let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
-    await log(ws.id, "video_voix", `Voix off : ${texte.slice(0, 60)}`);
-    return { audio: btoa(bin), type: "audio/mpeg" };
-  },
-  async "video-envoi"(req, b) {
-    const { ws } = await requireMember(req, b.workspace_id);
-    await quota(ws.id, "video_envoi", 40, 1, true);
-    const ext = String(b.ext ?? "mp4") === "webm" ? "webm" : "mp4";
-    const chemin = `videos/${ws.id}/${crypto.randomUUID()}.${ext}`;
-    const { data, error } = await admin.storage.from("apps").createSignedUploadUrl(chemin);
-    if (error || !data) throw new HttpError(500, "Envoi de la vidéo impossible pour le moment.");
-    return { chemin, token: data.token };
-  },
-  async "video-garder"(req, b) {
-    const { ws } = await requireMember(req, b.workspace_id);
-    const chemin = String(b.chemin ?? "");
-    if (!new RegExp(`^videos/${ws.id}/[0-9a-f-]{36}\\.(mp4|webm)$`).test(chemin)) throw new HttpError(400, "Vidéo introuvable");
-    const url = admin.storage.from("apps").getPublicUrl(chemin).data.publicUrl;
-    const titre = String(b.titre ?? "Ma vidéo").replace(/\s+/g, " ").trim().slice(0, 80) || "Ma vidéo";
-    const format = ["16:9", "9:16", "1:1", "paysage", "vertical", "carre"].includes(String(b.format ?? "")) ? String(b.format) : null;
-    await admin.from("videos_membre").insert({ workspace_id: ws.id, titre, format, chemin, url });
-    // Au-delà de 12, les plus anciennes partent (fichier et ligne)
-    const { data: vieilles } = await admin.from("videos_membre").select("id, chemin").eq("workspace_id", ws.id).order("created_at", { ascending: false }).range(12, 60);
-    if (vieilles?.length) { await admin.storage.from("apps").remove(vieilles.map((v) => v.chemin)); await admin.from("videos_membre").delete().in("id", vieilles.map((v) => v.id)); }
-    return { ok: true, url };
-  },
-  async "saas-construire"(req, b) {
-    const { ws } = await membreOuCron(req, b.workspace_id);
-    if (ws.plan === "explorer") throw new HttpError(402, "« Construire mon SaaS » est dans les formules Essentiel et Pro.");
-    const { data: pr } = await admin.from("saas_projets").select("id, data, statut").eq("id", String(b.projet_id ?? "")).eq("workspace_id", ws.id).maybeSingle();
-    // Compte gratuit : seul le projet offert (premier outil ou jeu) se construit
-    const offert = ws.plan === "essai" && (pr?.data as any)?.offert === true && (pr?.data as any)?.idee?.type === "outil";
-    if (ws.plan === "essai" && !offert) throw new HttpError(402, "La construction fait partie des offres payantes : choisis Essentiel ou Pro dans Abonnement pour que Bingoo! construise ton projet.");
-    if (!pr || pr.statut !== "pret") throw new HttpError(404, "Projet introuvable");
-    if (ws.plan === "site" && !["site", "outil"].includes((pr.data as any)?.idee?.type)) throw new HttpError(402, "Ta formule Site construit des sites web, des outils et des jeux. Pour un SaaS, passe à la formule Essentiel.");
-    const { data: ex } = await admin.from("saas_apps").select("id, statut, maj, etape").eq("projet_id", pr.id).maybeSingle();
-    if (ex?.statut === "en_cours" && Date.now() - new Date(ex.maj).getTime() < 10 * 60e3) return { id: ex.id, statut: "en_cours" };
-    // Un seul SaaS par abonnement (toutes formules) : un autre SaaS = 60 crédits, sauf le changement annuel de la durée 12 mois (il remplace le premier)
-    let remplacer: string[] = [], parCredits = false;
-    if (!ex && !req.headers.get("x-cron-key")) {
-      const au = await autreSaas(ws as { id: string; periode?: string; plan?: string });
-      if (au.deja) {
-        if (au.changement && b.credits !== true) remplacer = au.ids;
-        else if (b.credits === true) parCredits = true;
-        else throw new HttpError(402, MSG_AUTRE(await creditsSolde(ws.id), (pr.data as any)?.idee?.type, ws.plan));
-      }
-    }
-    // Une reprise après échec ne compte pas : le client n'a rien obtenu
-    if (!req.headers.get("x-cron-key") && !parCredits && ex?.statut !== "erreur") { await quota(ws.id, "construire", 3); if (!offert) await quotaMois(ws.id, ws.plan, "construire"); }
-    const typeP = (pr.data as any)?.idee?.type;
-    if (parCredits) await creditsDepenser(ws.id, coutAutre(typeP), coutAutre(typeP) === COUT_CREDITS.site ? "Autre site" : "Autre SaaS");
-    if (remplacer.length) await admin.from("saas_apps").update({ statut: "remplace", public: false }).in("id", remplacer);
-    setAi({ ws: ws.id, live: true, feature: "construire" });
-    const { saasConstruire, nouveauSlug } = await import("../_shared/app-build.ts");
-    // Chaque écran s'écrit dans sa propre invocation (limite de durée d'une invocation)
-    const cle = await secret("cron_key");
-    const lancerEcran = async (ecran: string) => {
-      const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/r/saas-app-ecran`, { method: "POST", headers: { "content-type": "application/json", "x-cron-key": cle }, body: JSON.stringify({ app_id: id, ecran, ws: ws.id }) });
-      if (!r.ok) console.error("saas-app-ecran", r.status, await r.text());
-    };
-    const nom = String((pr.data as { nom?: string })?.nom ?? "saas");
-    let id = ex?.id;
-    const essai2 = /2e essai/.test(String((ex as any)?.etape ?? ""));
-    if (id) await admin.from("saas_apps").update({ statut: "en_cours", brouillon: null, erreur: null, etape: essai2 ? "Démarrage (2e essai)" : "Démarrage", maj: new Date().toISOString() }).eq("id", id);
-    else id = (await admin.from("saas_apps").insert({ projet_id: pr.id, workspace_id: ws.id, slug: nouveauSlug(nom), etape: "Démarrage" }).select("id").single()).data!.id;
-    await log(ws.id, "construire", `Construction du SaaS ${nom}`);
-    // Logo de l'espace : rangé dans le projet pour que la construction le pose (sauf si le projet a déjà le sien)
-    { const lg = await logoEspace(ws.id); if (lg?.url) await admin.from("saas_projets").update({ data: { ...(pr.data as any), logo_espace: lg.url } }).eq("id", pr.id); }
-    const travail = saasConstruire(id!, lancerEcran).catch(async (e) => {
-      console.error("construire", e);
-      await admin.from("saas_apps").update({ statut: ex?.statut === "pret" ? "pret" : "erreur", erreur: String(e?.message ?? e).slice(0, 300), etape: null }).eq("id", id!);
-    });
-    // deno-lint-ignore no-explicit-any
-    const rt = (globalThis as any).EdgeRuntime;
-    if (rt?.waitUntil) rt.waitUntil(travail); else await travail;
-    return { id, statut: "en_cours" };
-  },
-  // Vérification avant livraison : la page Bingoo! ouvre chaque écran avec les données d'exemple et envoie le résultat ;
-  // les écrans qui plantent sont réécrits automatiquement (2 essais par écran au plus).
-  // Boucle « œil » (1er déc. 2026, plan validé par Jean) : le robot de vérification photographie chaque section du site
-  // publié (ordinateur et téléphone) ; un directeur artistique (IA qui voit les images, modèle le plus fort) note chaque
-  // section et dit ce qui est faible ; les 3 plus faibles (note ≤ 6) sont refaites. Une fois par version.
   async "site-oeil"(req, b) {
     const { ws } = await membreOuCron(req, b.workspace_id);
     const { data: app } = await admin.from("saas_apps").select("id, version, spec, publie, slug").eq("id", String(b.app_id ?? "")).eq("workspace_id", ws.id).maybeSingle();
@@ -857,11 +724,11 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     const { askJson } = await import("../_shared/core.ts");
     const images = caps.flatMap((c: any) => [String(c.ordi), ...(/^https:\/\//.test(String(c.tel ?? "")) ? [String(c.tel)] : [])]).slice(0, 16);
     const r = await askJson<any>(`Tu es directeur artistique d'une agence web exigeante. Voici les captures du site « ${spec.nom} » (${spec.site?.metier ?? ""}), section par section, dans cet ordre : ${caps.map((c: any) => `${c.id} (ordinateur${c.tel ? " puis téléphone" : ""})`).join(", ")}.
-Note chaque section de 1 à 10 comme pour un client qui paie (10 = digne d'un studio, 6 = correct mais banal, 4 = raté) et dis le défaut principal : texte qui déborde ou se chevauche, contraste faible, zone vide, photo hors sujet ou floue, mise en page déséquilibrée, trop de texte, bouton peu visible, rendu téléphone cassé.
-Pour chaque section notée 6 ou moins, écris la consigne de correction précise, en une ou deux phrases, qui garde le style, les couleurs et les polices du site (jamais « refais tout »).
+Note CHAQUE section listée (toutes, sans en oublier) de 1 à 10 comme pour un client qui paie, en te comparant aux meilleurs sites de studios (10 = digne d'un studio, 6 = correct mais banal, 4 = raté) et dis le défaut principal : texte qui déborde ou se chevauche, contraste faible, zone vide, photo hors sujet ou floue, mise en page déséquilibrée, trop de texte, bouton peu visible, rendu téléphone cassé.
+Pour chaque section notée 7 ou moins, écris la consigne de correction précise, en une ou deux phrases, qui garde le style, les couleurs et les polices du site (jamais « refais tout »).
 JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut": "...", "consigne": "..." }] }`, { fort: true, images, maxTokens: 2500 });
     const notes = (Array.isArray(r?.sections) ? r.sections : []).filter((x: any) => caps.some((c: any) => c.id === x?.id));
-    const faibles = notes.filter((x: any) => Number(x.note) <= 6 && x.id !== "nav" && String(x.consigne ?? "").length > 10).sort((a: any, c: any) => Number(a.note) - Number(c.note)).slice(0, 3);
+    const faibles = notes.filter((x: any) => Number(x.note) <= 7 && x.id !== "nav" && String(x.consigne ?? "").length > 10).sort((a: any, c: any) => Number(a.note) - Number(c.note)).slice(0, 4);
     let faits: string[] = [], rates: string[] = [];
     if (faibles.length) {
       const { retoucherPage } = await import("../_shared/site-gen.ts");
