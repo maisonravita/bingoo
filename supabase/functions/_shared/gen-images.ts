@@ -131,6 +131,13 @@ async function chercherLibre(q: string, orientation: "landscape" | "portrait"): 
     const p = r?.ok ? (await r.json())?.photos ?? [] : [];
     if (p.length) return p[0]?.src?.large2x ?? p[0]?.src?.large ?? null;
   }
+  // Pixabay (Pexels a suspendu les nouvelles clés le 1er déc. 2026) : clé gratuite PIXABAY_API_KEY, photos seulement, déjà triées sûres.
+  const pixabay = Deno.env.get("PIXABAY_API_KEY");
+  if (pixabay) {
+    const r = await fetch(`https://pixabay.com/api/?key=${encodeURIComponent(pixabay)}&q=${encodeURIComponent(q)}&image_type=photo&orientation=${orientation === "portrait" ? "vertical" : "horizontal"}&safesearch=true&min_width=1200&per_page=5`, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
+    const p = r?.ok ? (await r.json())?.hits ?? [] : [];
+    if (p.length) return p[0]?.largeImageURL ?? p[0]?.webformatURL ?? null;
+  }
   return null; // Openverse retiré le jour même : photos hors sujet et marques visibles
 }
 export async function photosLibres(demandes: { id: string; prompt: string; taille?: string | { width: number; height: number } }[]) {
@@ -148,7 +155,7 @@ export async function photosLibres(demandes: { id: string; prompt: string; taill
     const chemin = `libres/${crypto.randomUUID()}.jpg`;
     const { error } = await admin.storage.from("apps").upload(chemin, bin, { contentType: r.headers.get("content-type") ?? "image/jpeg", cacheControl: "31536000" });
     if (error) continue;
-    images[d.id] = { url: admin.storage.from("apps").getPublicUrl(chemin).data.publicUrl, prompt: d.prompt, source: Deno.env.get("PEXELS_API_KEY") ? "pexels" : "openverse" };
+    images[d.id] = { url: admin.storage.from("apps").getPublicUrl(chemin).data.publicUrl, prompt: d.prompt, source: Deno.env.get("PEXELS_API_KEY") ? "pexels" : "pixabay" };
   }
   return { images };
 }
