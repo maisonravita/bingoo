@@ -92,6 +92,29 @@ export function fabrique(c) {
   <h1>${h.titre}</h1>${h.mots ? `<div class="fb-mots">${h.mots.map((m) => `<span>${esc(m)}</span>`).join("")}</div>` : ""}
   <div class="fb-g"><div><p>${esc(h.texte)}</p>${boutons}</div><img src="${hi}" alt="${esc(h.alt)}"></div>
 </section>`;
+  // filigrane (1er déc. 2026, maquette de cave à vins de Jean) : fond blanc, un grand mot pâle en fond de page, la photo
+  // (détourée sur blanc) à gauche, le titre à empattements à droite (petite ligne au-dessus, grand nom, ligne en capitales),
+  // deux boutons (plein et contour) et de fines lignes ondulées
+  else if (h.type === "filigrane") heroHtml = `<section id="hero" class="hero s-clair">
+  <style>
+    #hero { position: relative; overflow: hidden; isolation: isolate; min-height: min(86vh, 820px) !important; display: flex; align-items: center; padding: clamp(110px, 10vw, 140px) clamp(24px, 5vw, 80px) clamp(50px, 6vw, 90px) !important; background: ${k.fond} !important; }
+    #hero .fb-fil { position: absolute; left: 60%; top: 50%; transform: translate(-50%, -50%); z-index: -2; font-family: ${titreF}; font-size: clamp(150px, 27vw, 440px); line-height: 1; letter-spacing: .06em; color: ${h.couleurMot ?? k.doux2 ?? k.ligne}; white-space: nowrap; pointer-events: none; user-select: none; }
+    #hero > img { position: absolute; left: 0; bottom: 0; width: 46%; height: 100%; object-fit: cover; object-position: center; z-index: -1; }
+    #hero svg.fb-ondes { position: absolute; left: 0; bottom: 0; width: 46%; height: 70%; z-index: 0; pointer-events: none; }
+    ${commun}
+    #hero .fb-in { position: relative; margin-left: auto; width: min(520px, 44vw); text-align: left; }
+    #hero .fb-sur { padding: 0; border-radius: 0; background: none; font-family: ${titreF}; font-size: clamp(22px, 2.4vw, 34px); letter-spacing: .02em; text-transform: uppercase; color: ${k.texte}; }
+    #hero h1 { margin: 6px 0 0; font-size: clamp(64px, 9vw, 150px); line-height: .95; letter-spacing: .01em; color: ${k.texte} !important; -webkit-text-fill-color: ${k.texte}; }
+    #hero p { margin-top: 14px; font-size: clamp(16px, 1.6vw, 22px); letter-spacing: .08em; text-transform: uppercase; color: ${k.texte} !important; opacity: .9; }
+    #hero .fb-bts { margin-top: 34px; gap: 22px; } #hero .fb-b1, #hero .fb-b2 { padding: 15px 30px; border-radius: 999px; font-size: 15px; letter-spacing: .06em; text-transform: uppercase; }
+    #hero .fb-b1 { background: ${k.accent}; color: ${k.surAccent ?? "#fff"}; box-shadow: 0 14px 30px -14px ${k.accent}; } #hero .fb-b2 { border: 1.5px solid ${k.accent}; color: ${k.accent}; background: ${k.fond}; }
+    @media (max-width: 899px) { #hero { display: block; padding-top: 0 !important; min-height: 0 !important; } #hero > img { position: relative; display: block; width: calc(100% + 48px); margin: 0 -24px; height: min(48vh, 440px); } #hero svg.fb-ondes { display: none; } #hero .fb-fil { top: 62%; font-size: 34vw; } #hero .fb-in { width: auto; margin-top: 30px; } }
+  </style>
+  <img src="${hi}" alt="${esc(h.alt)}">
+  <svg class="fb-ondes" viewBox="0 0 600 500" preserveAspectRatio="none" aria-hidden="true"><path d="M-20 120 C 120 180, 60 320, 200 360 S 380 420, 420 520" fill="none" stroke="${k.accent}" stroke-width="1.4" opacity=".7"/><path d="M-40 180 C 90 240, 40 380, 180 410 S 330 470, 360 560" fill="none" stroke="${k.doux}" stroke-width="1.1" opacity=".45"/><path d="M-30 260 C 70 300, 30 420, 140 450 S 260 500, 290 580" fill="none" stroke="${k.accent}" stroke-width="1" opacity=".35"/></svg>
+  <div class="fb-fil" aria-hidden="true">${esc(h.mot ?? "")}</div>
+  <div class="fb-in">${h.sur ? `<span class="fb-sur">${esc(h.sur)}</span>` : ""}<h1>${h.titre}</h1><p>${esc(h.texte)}</p>${boutons}</div>
+</section>`;
   // fondu (1er déc. 2026, vu chez un concurrent) : la photo du lieu occupe la droite et se fond dans le fond de page,
   // titre élégant avec une 2e ligne en italique (h.titre2), mention sous le bouton (h.mention), petite carte posée sur la photo (h.carte)
   else if (h.type === "fondu") heroHtml = `<section id="hero" class="hero s-clair">

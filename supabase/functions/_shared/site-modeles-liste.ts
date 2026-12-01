@@ -123,7 +123,7 @@ const VARIANTES: [string, string, string, string, ModeleSite["genre"]?][] = [
   ["ligne", "Ligne", "Architecture d'intérieur", "faite"], ["trait", "Trait", "Agence d'architecture", "faite"],
   ["pivoine", "Pivoine", "Fleuriste haut de gamme", "petale"], ["glycine", "Glycine", "Fleuriste champêtre", "petale"],
   ["sillage", "Sillage", "Photographe de mariage", "instant", "portfolio"], ["ivoire", "Ivoire", "Photographe de mariage, couples", "instant", "portfolio"],
-  ["cepage", "Cépage", "Caviste, bar à vins", "coteau"], ["prairie", "Prairie", "Ferme, producteur, vente directe", "coteau"], ["vendange", "Vendange", "Domaine viticole", "coteau"],
+  ["grenat", "Grenat", "Cave à vins, caviste", "coteau"], ["cepage", "Cépage", "Caviste, bar à vins", "coteau"], ["prairie", "Prairie", "Ferme, producteur, vente directe", "coteau"], ["vendange", "Vendange", "Domaine viticole", "coteau"],
   ["escapade", "Escapade", "Voyages, retraites", "ailleurs"], ["sommet", "Sommet", "Voyages nature, aventure", "ailleurs"],
   ["rivage", "Rivage", "Agence de voyages locale", "ailleurs"], ["crete", "Crête", "Excursions, randonnées guidées", "ailleurs"],
 ];
