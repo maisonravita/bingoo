@@ -177,7 +177,7 @@ Choisis la mise en page de chaque section selon la fiche et les plans Taste, san
     Object.assign(images, r.images); imagesEur = r.cout;
     journal.push(`Images : ${Object.keys(r.images).length} générée(s), ${r.cout.toFixed(3)} €`);
     // fal indisponible ou à court de crédit : vraies photos libres de droits en relais (jamais pour un métier de bouche, exclu plus haut)
-    const manquent = (plan.images ?? []).slice(0, maxImages).filter((d: any) => !images[d.id]);
+    const manquent = (plan.images ?? []).slice(0, maxImages).filter((d: any) => !images[d.id]).map((d: any) => ({ ...d, q: String((e.brief ?? "").length <= 100 ? e.brief : e.metier || e.brief || "").slice(0, 100) }));
     if (manquent.length) { const l = await photosLibresDeDroits(manquent).catch(() => ({ images: {} as Record<string, any> }));
       Object.assign(images, l.images); if (Object.keys(l.images).length) journal.push(`Images : ${Object.keys(l.images).length} photo(s) libre(s) en relais`); }
   }
