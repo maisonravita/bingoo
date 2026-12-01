@@ -320,7 +320,8 @@ if (CONSTRUIRE === "modele-site") for (const ID_MODELE of LISTE_MODELES) {
   const page = { nav: M.nav, sections: M.sections, images: imgs };
   const patch = { nom: M.nom, design: M.design, site: { modele: "vitrine", metier: M.metier, gabarit: "editorial", page }, gen: { journal: M.journal, modele_bibliotheque: true, at: new Date().toISOString() } };
   if (deja) await q(`update saas_apps set spec = spec || ${lit(JSON.stringify(patch))}::jsonb, maj = now() where slug = ${lit(slug)}`);
-  else await q(`insert into saas_apps select (jsonb_populate_record(null::saas_apps, to_jsonb(a) || jsonb_build_object('id', gen_random_uuid(), 'slug', ${lit(slug)}, 'domaine', null, 'brouillon', null, 'spec', a.spec || ${lit(JSON.stringify(patch))}::jsonb))).* from saas_apps a where slug = 'maison-rive-4y5y'`);
+  // Modèle de départ pour la ligne (un modèle de la bibliothèque, jamais un site de test : ceux-là sont supprimés chaque nuit)
+  else await q(`insert into saas_apps select (jsonb_populate_record(null::saas_apps, to_jsonb(a) || jsonb_build_object('id', gen_random_uuid(), 'slug', ${lit(slug)}, 'domaine', null, 'brouillon', null, 'spec', a.spec || ${lit(JSON.stringify(patch))}::jsonb))).* from saas_apps a where slug = 'soie-modele'`);
   console.log("✓ modèle posé :", slug);
   for (const [nom, vw] of [[`modele-${M.slugBase}`, { width: 1440, height: 900 }], [`modele-${M.slugBase}-mobile`, { width: 390, height: 844 }]].slice(0, LISTE_MODELES.length > 1 ? 1 : 2)) {
     const c = await browser.newContext({ viewport: vw, locale: "fr-FR" }); const p = await c.newPage();
