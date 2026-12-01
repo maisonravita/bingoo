@@ -2023,7 +2023,7 @@ Règles : français simple, tutoiement, phrases courtes. AUCUN chiffre qui n'est
 JSON : {
  "verdict": "2 phrases : vaut-il le coup pour un débutant seul, et pourquoi",
  "marche": "3 phrases : qui paie, pour quel problème, ce que montrent les chiffres disponibles",
- "concurrents": [{ "nom": "...", "note": "une phrase : son prix et ce qui le distingue" }] (5 au plus, pris dans les données, les français d'abord),
+ "concurrents": [{ "nom": "...", "note": "une phrase : son prix et ce qui le distingue" }] (5 au plus, pris dans « concurrents » des données, JAMAIS ${s.nom} lui-même, les français d'abord ; [] s'il n'y en a pas),
  "prix": "2 phrases : quel prix d'entrée viser en France, appuyé sur les prix des données",
  "fonctions": [5 fonctions indispensables de la première version, courtes],
  "premiers_clients": [5 actions concrètes pour trouver les 10 premiers clients en France, appuyées sur les canaux qui marchent pour lui s'ils sont connus],
