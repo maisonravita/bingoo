@@ -8,6 +8,8 @@ import { askJson } from "./core.ts";
 import { fabrique } from "./fabrique.js";
 import CONFIGS from "./modeles-fabrique.json" with { type: "json" };
 import { controlerSection } from "./gen-nettoyage.ts";
+import { CONSIGNE_TEXTES_FR } from "./design-fiches.ts";
+import { lintFr } from "../../../src/lib/controlesDesign.js";
 
 type Entree = { nom: string; brief: string; metier?: string; ville?: string; cta?: string; services?: any[]; horaires?: any[]; infos?: any; email?: string | null; photosMembre?: string[] };
 
@@ -68,6 +70,7 @@ Règles :
 - Ses prestations vont dans un bloc liste ou cartes avec SES prix ; un prix inconnu = « Sur demande ». Pas de bloc chiffres ni prix sans ses chiffres.
 - Aucun fait inventé : pas d'années d'expérience, de nombre de clients, d'avis, de notes, de labels, d'adresse, de téléphone, de nom de personne qu'il n'a pas donnés.
 - Vocabulaire de SON métier, français, vouvoiement, phrases simples et chaleureuses.
+- ${CONSIGNE_TEXTES_FR}
 - « nav » : 3 ou 4 entrées [mot, id d'un bloc]. « fin » : { titre (une phrase d'appel), texte (une phrase) }. « bouton » : le bouton du menu (2 à 3 mots).
 ${retour}
 JSON : { "hero": {…}, "sections": [{ "id", "type", … }], "nav": [[mot, id]], "fin": { "titre", "texte" }, "bouton": "…" }`;
@@ -92,6 +95,9 @@ JSON : { "hero": {…}, "sections": [{ "id", "type", … }], "nav": [[mot, id]],
     // Contrôles d'honnêteté (mêmes règles que le moteur de pages) : un fait inventé fait refaire la composition une fois
     const briefFaits = `${e.brief} ${JSON.stringify(faits)}`;
     const pbs = page.sections.filter((s: any) => s.id !== "nav").flatMap((s: any) => controlerSection(s.id, s.html, briefFaits).filter((p) => /inventée|Prix/.test(p)).map((p) => `${s.id} : ${p}`));
+    // Formules creuses refusées par le robot de vérification (« en quelques clics », « n'hésitez pas »…) : même règle ici
+    const texteVisible = page.sections.map((s: any) => s.html.replace(/<style[\s\S]*?<\/style>/g, " ").replace(/<[^>]+>/g, " ")).join(" ").replace(/\s+/g, " ");
+    for (const p of lintFr(texteVisible)) pbs.push(`texte : ${p}`);
     if (pbs.length && essai === 1) { retour = `CORRIGE ces problèmes de ta réponse précédente : ${pbs.slice(0, 5).join(" ; ")}`; journal.push(`Blocs : essai 1 refait (${pbs.length} fait(s) inventé(s))`); continue; }
     journal.push(`Page : blocs du modèle ${base.nom} (${base.hero.type}, ${sections.map((s: any) => s.type).join(", ")})`);
     return { sections: page.sections, images: page.images as { id: string; pour: string; taille: any; prompt: string }[], nav: page.nav, design: page.design };
