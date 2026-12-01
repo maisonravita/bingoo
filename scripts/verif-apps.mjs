@@ -229,7 +229,8 @@ for (const a of apps) {
   // Boucle « œil » (1er déc. 2026) : un site qui marche est photographié section par section (ordinateur et téléphone),
   // les photos vont dans le stockage, et r/site-oeil les fait juger par un directeur artistique qui fait refaire les
   // sections faibles. Une fois par version ; jamais pour une modification en aperçu.
-  if (!BLANC && !ko.length && a.spec?.type === "site" && a.spec?.site?.page?.sections?.length && !a.apercu && a.spec?.site?.oeil?.version !== a.version) {
+  // (seule la page publique compte ici : ses problèmes sont rangés sur le premier écran)
+  if (!BLANC && !ko.some((r) => r.id === resultats.resultats[0]?.id) && a.spec?.type === "site" && a.spec?.site?.page?.sections?.length && !a.apercu && a.spec?.site?.oeil?.version !== a.version) {
     try { await oeil(a); } catch (e) { console.log("  œil impossible :", String(e?.message ?? e).slice(0, 160)); }
   }
   // Envoi à Bingoo! (clé interne lue dans la base, jamais affichée) : enregistre le résultat et lance la réparation
