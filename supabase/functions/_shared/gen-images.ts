@@ -127,20 +127,21 @@ const requeteLibre = (prompt: string) => String(prompt).split(",")[0].toLowerCas
 // Pixabay renvoie parfois des jouets, personnages ou peintures (« plumber blue cap overalls » → une figurine connue) :
 // on écarte ces étiquettes et on garde la photo dont les étiquettes collent le plus au métier.
 const ETIQUETTES_EXCLUES = /\b(toy|toys|figure|figurine|action figure|doll|lego|mario|nintendo|super mario|cartoon|anime|game|video game|character|superhero|mask|costume|halloween|painting|illustration|drawing|3d|render|digital art|ai generated|generated|fantasy|bodypaint|body painting|face paint|makeup art|sunset|clouds|sexy|pin-?up|lingerie|bikini|erotic|seductive|sensual|boudoir|glamou?r|fashion|cosplay|nude)\b/;
-async function candidatsLibres(q: string, orientation: "landscape" | "portrait", fr = false): Promise<{ url: string; tags: string; rang: number }[]> {
-  const out: { url: string; tags: string; rang: number }[] = [];
+async function candidatsLibres(q: string, orientation: "landscape" | "portrait", fr = false): Promise<{ url: string; tags: string; rang: number; cle: string }[]> {
+  // « cle » : l'identifiant de la photo chez la banque (l'adresse de Pixabay change à chaque recherche pour la même photo)
+  const out: { url: string; tags: string; rang: number; cle: string }[] = [];
   const pexels = Deno.env.get("PEXELS_API_KEY");
   if (pexels) {
     const r = await fetch(`https://api.pexels.com/v1/search?query=${encodeURIComponent(q)}&orientation=${orientation}&per_page=10${fr ? "&locale=fr-FR" : ""}`, { headers: { authorization: pexels }, signal: AbortSignal.timeout(15_000) }).catch(() => null);
     const p = r?.ok ? (await r.json())?.photos ?? [] : [];
-    p.forEach((x: any, i: number) => { const u = x?.src?.large2x ?? x?.src?.large; if (u) out.push({ url: u, tags: String(x?.alt ?? "").toLowerCase(), rang: i }); });
+    p.forEach((x: any, i: number) => { const u = x?.src?.large2x ?? x?.src?.large; if (u) out.push({ url: u, tags: String(x?.alt ?? "").toLowerCase(), rang: i, cle: `pexels:${x?.id ?? u}` }); });
   }
   // Pixabay (Pexels a suspendu les nouvelles clés le 1er déc. 2026) : clé gratuite PIXABAY_API_KEY, photos seulement, filtre sûr.
   const pixabay = Deno.env.get("PIXABAY_API_KEY");
   if (pixabay) {
     const r = await fetch(`https://pixabay.com/api/?key=${encodeURIComponent(pixabay)}&q=${encodeURIComponent(q)}&image_type=photo&orientation=${orientation === "portrait" ? "vertical" : "horizontal"}&safesearch=true&min_width=1200&per_page=20${fr ? "&lang=fr" : ""}`, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
     const p = r?.ok ? (await r.json())?.hits ?? [] : [];
-    p.forEach((x: any, i: number) => { const u = x?.largeImageURL ?? x?.webformatURL; if (u) out.push({ url: u, tags: String(x?.tags ?? "").toLowerCase(), rang: i }); });
+    p.forEach((x: any, i: number) => { const u = x?.largeImageURL ?? x?.webformatURL; if (u) out.push({ url: u, tags: String(x?.tags ?? "").toLowerCase(), rang: i, cle: `pixabay:${x?.id ?? u}` }); });
   }
   return out.filter((c) => !ETIQUETTES_EXCLUES.test(c.tags));
 }
@@ -153,18 +154,19 @@ async function chercherLibre(prompt: string, orientation: "landscape" | "portrai
   // propre au métier (« plumber », « faucet », « pipe »…) ; les mots du métier servent aussi de requêtes de secours
   const V = vocab.map((w) => String(w).toLowerCase().trim()).filter((w) => w.length > 2).slice(0, 14);
   const requetes = [...new Set([q, q.split(" ").slice(0, 3).join(" "), metier && `${metier} ${q.split(" ")[0]}`, metier, ...V.slice(0, 4)].filter(Boolean))];
-  let meilleur: { url: string; score: number } | null = null;
+  let meilleur: { url: string; score: number; cle: string } | null = null;
   // Le sujet principal (« plumber », « hairdresser »…) doit être dans les étiquettes, ou au moins deux mots du sujet :
   // sinon aucune photo (un aplat aux couleurs du site vaut mieux qu'un pont pour un plombier, vu le 1er déc. 2026)
   const principal = q.split(" ").find((w) => w.length > 3) ?? "";
   for (const rq of requetes) {
-    for (const c of (await candidatsLibres(rq, orientation)).filter((c) => !prises.has(c.url) && (V.length ? V.some((w) => c.tags.includes(w)) : true) && ((principal && c.tags.includes(principal.replace(/s$/, ""))) || [...mots].filter((w) => c.tags.includes(w)).length >= 2 || (V.length > 0 && V.filter((w) => c.tags.includes(w)).length >= 2)))) {
+    for (const c of (await candidatsLibres(rq, orientation)).filter((c) => !prises.has(c.cle) && (V.length ? V.some((w) => c.tags.includes(w)) : true) && ((principal && c.tags.includes(principal.replace(/s$/, ""))) || [...mots].filter((w) => c.tags.includes(w)).length >= 2 || (V.length > 0 && V.filter((w) => c.tags.includes(w)).length >= 2)))) {
       const score = [...mots].filter((w) => c.tags.includes(w)).length * 10 + V.filter((w) => c.tags.includes(w)).length * 8 - c.rang * 0.3 + (metier && metier.split(" ").some((w) => w && c.tags.includes(w)) ? 15 : 0);
-      if (!meilleur || score > meilleur.score) meilleur = { url: c.url, score };
+      if (!meilleur || score > meilleur.score) meilleur = { url: c.url, score, cle: c.cle };
     }
     if (meilleur && meilleur.score >= 30) break;
   }
-  return meilleur && meilleur.score > 0 ? meilleur.url : null;
+  if (meilleur && meilleur.score > 0) { prises.add(meilleur.cle); return meilleur.url; }
+  return null;
 }
 // Site d'un membre (d.q) : la recherche part de son métier, en français (« coiffeuse à domicile »), pas de la consigne
 // du modèle (qui a donné un écran d'ordinateur pour une coiffeuse, 1er déc. 2026) ; chaque image prend une photo différente.
@@ -174,7 +176,7 @@ const SENS_FR: [RegExp, string][] = [[/\bcoiffeu(r|se)s?\b/g, "coiffure cheveux"
 const requeteFr = (q: string) => SENS_FR.reduce((t, [r, m]) => t.replace(r, m), String(q).toLowerCase()).replace(/[^a-zà-ÿ0-9' -]/g, " ").split(/\s+/).filter((w) => w.length > 1 && !MOTS_VIDES_FR.has(w)).slice(0, 4).join(" ");
 export async function photosLibres(demandes: { id: string; prompt: string; q?: string; taille?: string | { width: number; height: number } }[], vocab: string[] = []) {
   const images: Record<string, { url: string; prompt: string; source: string }> = {};
-  const prises = new Set<string>(), parRequete = new Map<string, { url: string; tags: string; rang: number }[]>();
+  const prises = new Set<string>(), parRequete = new Map<string, { url: string; tags: string; rang: number; cle: string }[]>();
   for (const d of demandes) {
     const t = d.taille as any, portrait = typeof t === "string" ? /portrait/.test(t) : !!t && t.height > t.width;
     const o = portrait ? "portrait" : "landscape";
@@ -187,13 +189,12 @@ export async function photosLibres(demandes: { id: string; prompt: string; q?: s
         // Les photos dont les étiquettes reprennent les mots du métier passent devant
         const mots = q.split(" ").filter((w) => w.length > 3);
         const tri = [...parRequete.get(cle)!].sort((a, b) => mots.filter((w) => b.tags.includes(w)).length - mots.filter((w) => a.tags.includes(w)).length || a.rang - b.rang);
-        url = tri.find((c) => !prises.has(c.url))?.url ?? null;
+        const pris = tri.find((c) => !prises.has(c.cle)); url = pris?.url ?? null; if (pris) prises.add(pris.cle);
         if (url) break;
       }
     }
     if (!url) url = await chercherLibre(d.prompt, o, vocab, prises);
-    if (!url || prises.has(url)) continue;
-    prises.add(url);
+    if (!url) continue;
     const r = await fetch(url, { signal: AbortSignal.timeout(30_000), headers: { "user-agent": "Bingoo/1.0 (bingoo.fr)" } }).catch(() => null);
     if (!r?.ok) continue;
     const bin = new Uint8Array(await r.arrayBuffer());

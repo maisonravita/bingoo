@@ -234,7 +234,7 @@ export function fabrique(c) {
     #${s.id} .fb-carte { width: 100%; height: 420px; align-self: start; border-radius: ${Math.min(R, 20)}px; overflow: hidden; background: ${k.doux2 ?? k.carte}; } #${s.id} .fb-carte iframe { display: block; width: 100%; height: 420px; border: 0; filter: grayscale(.25); } @media (max-width: 800px) { #${s.id} .fb-carte, #${s.id} .fb-carte iframe { height: 320px; } } @media (max-width: 800px) { #${s.id} .fb-i { grid-template-columns: 1fr; } }`, s.titre, s.sous, s.centre));
     } else if (s.type === "manifeste") {
       // Grande typographie (1er déc. 2026) : une phrase forte sur toute la largeur ; *mot* passe en italique de couleur
-      const t = esc(s.titre).replace(/\*([^*]{1,60})\*/g, "<em>$1</em>");
+      const t = esc(s.titre).replace(/\*(\s*)([^*]{1,60}?)(\s*)\*/g, "$1<em>$2</em>$3").replace(/<\/em>(?=[A-Za-zÀ-ÿ0-9])/g, "</em> ");
       sections.push({ id: s.id, html: `<section id="${s.id}" class="section" aria-label="${esc(String(s.titre).replace(/\*/g, "").slice(0, 80))}">
   <style>#${s.id} { padding: clamp(90px, 11vw, 160px) clamp(20px, 5vw, 70px) !important; background: ${fond} !important; color: ${fond === k.sombre ? "#fff" : k.texte}; }
     #${s.id} .fb-in { max-width: 1240px; margin: 0 auto; } #${s.id} small { display: block; margin-bottom: 22px; font-size: 11px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: ${fond === k.sombre ? "rgb(255 255 255 / .6)" : k.accent}; }

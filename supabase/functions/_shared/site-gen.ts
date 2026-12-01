@@ -350,6 +350,11 @@ export type ActionPage = { action: "modifier" | "ajouter" | "supprimer"; id?: st
 export async function retoucherPage(spec: any, actions: ActionPage[], imagesJointes: string[] = []): Promise<{ faits: string[]; rates: string[] }> {
   const page: PageGeneree = spec.site.page, faits: string[] = [], rates: string[] = [];
   page.images = page.images ?? {};
+  // Sites de plusieurs pages : les sections des pages supplémentaires se retouchent comme celles de l'accueil
+  // (réunies le temps de la retouche, puis rendues à leur page ; une section ajoutée va sur l'accueil)
+  const pagesSup: { slug: string; sections: { id: string; html: string }[] }[] = Array.isArray(spec.site.pages) ? spec.site.pages : [];
+  const pageDe = new Map<string, string>(); for (const p of pagesSup) for (const x of p.sections ?? []) pageDe.set(x.id, p.slug);
+  if (pageDe.size) page.sections = [...page.sections, ...pagesSup.flatMap((p) => p.sections ?? [])];
   imagesJointes.slice(0, 4).forEach((u) => { const k = `PHOTO_${Object.keys(page.images).filter((x) => x.startsWith("PHOTO_")).length + 1}`; page.images[k] = { url: u, prompt: "photo du membre" }; });
   const jetons = new Set(Object.keys(page.images));
   const systeme = `${REGLES_PAGE}\n\n## Palette et polices imposées\n${texteDesign(spec.design)}`;
@@ -390,6 +395,10 @@ Réécris ${existante ? "cette section" : "la nouvelle section"} en entier : une
       page.sections.splice(pos < 0 ? page.sections.length : pos, 0, { id: nouvelId, html });
       faits.push(`section « ${nouvelId} » ajoutée`);
     }
+  }
+  if (pageDe.size) {
+    spec.site.pages = pagesSup.map((p) => ({ ...p, sections: page.sections.filter((x) => pageDe.get(x.id) === p.slug) }));
+    page.sections = page.sections.filter((x) => !pageDe.has(x.id));
   }
   return { faits, rates };
 }
