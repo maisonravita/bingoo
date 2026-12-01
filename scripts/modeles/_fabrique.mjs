@@ -13,13 +13,16 @@ export function fabrique(c) {
   const nav = c.nav.map(([mot, ancre]) => ({ mot, ancre }));
   const sur = ["photo", "sombre"].includes(c.hero.type);
   const navTexte = sur ? "#fff" : k.texte;
+  // Bouton blanc du menu posé sur une photo : texte foncé même quand le thème est sombre (texte clair → invisible sur blanc)
+  const clair = (hex) => { const n = parseInt(String(hex).replace("#", "").slice(0, 6), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 150; };
+  const surBlanc = clair(k.texte) ? (clair(k.sombre) ? "#111" : k.sombre) : k.texte;
   const sections = [{ id: "nav", html: `<header class="nav">
   <style>
     ${imports}
     header.nav { ${sur ? "position: absolute !important; left: 0; right: 0; top: 0; z-index: 20; background: transparent !important;" : `background: ${k.fond} !important;`} border: 0 !important; ${sur ? "" : `border-bottom: 1px solid ${k.ligne} !important;`} }
     header.nav .nav__logo { font-family: ${titreF}; font-size: 22px; font-weight: ${f.graisse ?? 600}; color: ${navTexte} !important; text-decoration: none; ${T.logoMaj ? "letter-spacing: .12em; text-transform: uppercase;" : ""} }
     header.nav .nav__link { color: ${navTexte} !important; opacity: .85; font-size: 13.5px; } header.nav .nav__toggle { color: ${navTexte}; }
-    header.nav .fb-go { padding: 10px 18px; border-radius: ${Math.min(R, 999)}px; background: ${sur ? "#fff" : k.accent}; color: ${sur ? k.texte : k.surAccent ?? "#fff"}; font-size: 13px; font-weight: 600; text-decoration: none; }
+    header.nav .fb-go { padding: 10px 18px; border-radius: ${Math.min(R, 999)}px; background: ${sur ? "#fff" : k.accent}; color: ${sur ? surBlanc : k.surAccent ?? "#fff"}; font-size: 13px; font-weight: 600; text-decoration: none; }
   </style>
   <div class="wrap nav__bar"><a class="nav__logo" href="#hero">${esc(c.marque)}</a><nav class="nav__links" aria-label="Principal">${nav.map((n) => `<div class="nav__item"><a class="nav__link" href="#${n.ancre}">${esc(n.mot)}</a></div>`).join("")}</nav><div class="nav__actions"><a class="fb-go" href="#contact">${esc(c.bouton)}</a></div><button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></div>
 </header>` }];
