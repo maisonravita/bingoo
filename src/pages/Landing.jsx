@@ -811,21 +811,30 @@ export default function Landing() {
             </div>
           </section>
 
-          {/* Ce que tu reçois : quatre points, texte seul */}
+          {/* Ton site, et sa vidéo (1er déc. 2026, demande de Jean : une partie qui parle aussi du motion design) */}
           <section id="recois" className={SECTION}>
-            <Tete rub="Ce que tu reçois" titre="Un vrai site, pas une page de démo." />
-            <div className="mt-12 grid gap-4 sm:grid-cols-2">
-              {[
-                ["Plusieurs pages", "L'accueil, tes prestations et tes infos pratiques, chacune dans le menu."],
-                ["Rendez-vous et plan", "Tes clients choisissent leur jour, voient tes horaires et trouvent ton adresse."],
-                ["Vérifié chaque jour", "Bingoo! ouvre ton site tous les jours comme un client et corrige ce qui ne va pas."],
-                ["À ton nom", "Ton nom, tes couleurs et, si tu en as un, ton nom de domaine."],
-              ].map(([t, d]) => (
-                <div key={t} className="rounded-[22px] bg-white/75 p-7 sm:p-9 backdrop-blur-sm shadow-[0_24px_50px_-40px_rgba(11,27,51,.5)]">
-                  <p className="text-[24px] sm:text-[28px] font-medium leading-tight tracking-[-.03em] text-ink">{t}</p>
-                  <p className="mt-3 max-w-[440px] text-[16px] leading-relaxed text-ink-soft">{d}</p>
+            <Tete rub="Ce que tu reçois" titre="Ton site. Et sa vidéo." />
+            <div className="mt-12 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+              <div className="flex flex-col rounded-[22px] bg-white/75 p-7 sm:p-10 backdrop-blur-sm shadow-[0_24px_50px_-40px_rgba(11,27,51,.5)]">
+                <p className="ciel-mono text-[11px] uppercase tracking-[.16em] text-ink-faint">Le site</p>
+                <p className="mt-4 text-[28px] sm:text-[34px] font-medium leading-[1.1] tracking-[-.035em] text-ink">Un vrai site, pas une page de démo.</p>
+                <ul className="mt-8 grid gap-0 text-[16px] text-ink-soft">
+                  {[["Plusieurs pages", "l'accueil, tes prestations, tes infos pratiques"], ["Rendez-vous et plan", "tes clients choisissent leur jour et trouvent ton adresse"], ["Vérifié chaque jour", "Bingoo! l'ouvre comme un client et corrige ce qui ne va pas"], ["À ton nom", "tes couleurs et, si tu en as un, ton nom de domaine"]].map(([t, d]) => (
+                    <li key={t} className="border-t border-ink/10 py-4"><b className="font-medium text-ink">{t}</b> : {d}</li>
+                  ))}
+                </ul>
+              </div>
+              <div className="grid items-center gap-8 overflow-hidden rounded-[22px] bg-[#0B1B33] p-7 sm:p-10 text-white sm:grid-cols-[minmax(0,1fr)_auto] shadow-[0_24px_50px_-30px_rgba(11,27,51,.7)]">
+                <div>
+                  <p className="ciel-mono text-[11px] uppercase tracking-[.16em] text-white/55">La vidéo motion design</p>
+                  <p className="mt-4 text-[28px] sm:text-[34px] font-medium leading-[1.1] tracking-[-.035em]">Ton site devient une pub animée.</p>
+                  <p className="mt-5 max-w-[400px] text-[16px] leading-relaxed text-white/75">Une vidéo de 20 à 30 secondes faite à partir de ton site, à tes couleurs, prête pour TikTok, Reels et ta page d'accueil.</p>
+                  <button onClick={() => nav("/explorer/motion")} className="ciel-mono mt-8 inline-flex items-center gap-3 rounded-full bg-white py-1.5 pl-5 pr-1.5 text-[11.5px] uppercase tracking-[.14em] text-[#0B1B33] hover:bg-white/90">Créer ma vidéo<span className="grid h-9 w-9 place-items-center rounded-full bg-[#D9F96B] text-[#0B1B33]"><Arrow /></span></button>
                 </div>
-              ))}
+                <div className="flex justify-center gap-3">
+                  <VideoCarte f="lancement-bingoo" nom="Atelier Nord" quoi="Style Lancement" style="lancement" partir={() => nav("/explorer/motion")} h="h-[300px] sm:h-[360px]" />
+                </div>
+              </div>
             </div>
           </section>
 
