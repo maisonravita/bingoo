@@ -1969,7 +1969,10 @@ Si tu ne sais pas, si c'est un bug que tu ne peux pas régler, un remboursement,
     const { imagesPage } = await import("../_shared/gen-images.ts");
     const demandes = (Array.isArray(b.demandes) ? b.demandes : []).slice(0, 12).map((d: any) => ({ id: String(d.id), pour: String(d.pour ?? ""), prompt: String(d.prompt ?? "").slice(0, 900), taille: d.taille }));
     setAi({ ws: ws.id, live: true, feature: "modele-images" });
-    const r: any = await imagesPage(demandes, 1.2);
+    // fal d'abord ; s'il refuse (crédit épuisé) ou en rate, de vraies photos libres de droits prennent la place
+    const r: any = await imagesPage(demandes, 1.2).catch((e: any) => ({ images: {}, cout: 0, erreur: String(e?.message ?? e).slice(0, 120) }));
+    const manquent = demandes.filter((d) => !r.images?.[d.id]);
+    if (manquent.length) { const { photosLibres } = await import("../_shared/gen-images.ts"); const l = await photosLibres(manquent); r.images = { ...(r.images ?? {}), ...l.images }; r.libres = Object.keys(l.images).length; }
     // Images à détourer (fond transparent : un véhicule ou un objet posé devant un grand mot)
     const { detourer } = await import("../_shared/gen-images.ts");
     for (const d of (Array.isArray(b.demandes) ? b.demandes : []).filter((x: any) => x?.detourer)) {
