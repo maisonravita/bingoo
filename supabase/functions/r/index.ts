@@ -855,9 +855,11 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     if (!aRegarder) return { rien: true };
     const h = { authorization: `Bearer ${jeton}`, accept: "application/vnd.github+json", "user-agent": "bingoo" };
     // Jamais deux robots en même temps
-    const enCours = await fetch("https://api.github.com/repos/maisonravita/bingoo/actions/runs?status=in_progress&per_page=5", { headers: h }).then((x) => x.json()).catch(() => null);
-    const enAttente = await fetch("https://api.github.com/repos/maisonravita/bingoo/actions/runs?status=queued&per_page=5", { headers: h }).then((x) => x.json()).catch(() => null);
-    if ((enCours?.total_count ?? 0) + (enAttente?.total_count ?? 0) > 0) return { attend: "un robot tourne déjà", sites: aRegarder };
+    const enCours = await fetch("https://api.github.com/repos/maisonravita/bingoo/actions/runs?status=in_progress&per_page=30", { headers: h }).then((x) => x.json()).catch(() => null);
+    const enAttente = await fetch("https://api.github.com/repos/maisonravita/bingoo/actions/runs?status=queued&per_page=30", { headers: h }).then((x) => x.json()).catch(() => null);
+    // Jean (1er déc.) : la règle vaut entre robots de TEST seulement ; les collectes de l'Explorer (plusieurs heures par jour) ne bloquent pas l'œil
+    const test = (l: any) => (l?.workflow_runs ?? []).filter((x: any) => /captures|verif-apps/.test(String(x.path ?? ""))).length;
+    if (test(enCours) + test(enAttente) > 0) return { attend: "un robot de test tourne déjà", sites: aRegarder };
     const r = await fetch("https://api.github.com/repos/maisonravita/bingoo/actions/workflows/verif-apps.yml/dispatches", { method: "POST", headers: { authorization: `Bearer ${jeton}`, accept: "application/vnd.github+json", "user-agent": "bingoo" }, body: JSON.stringify({ ref: "main", inputs: { max: "15" } }) });
     return { lance: r.status === 204, sites: aRegarder, statut: r.status };
   },
