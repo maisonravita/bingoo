@@ -38,7 +38,7 @@ export type EntreePage = {
 };
 /** La page pendant son écriture : sections écrites (dans l'ordre du plan) et sections encore attendues */
 export type PageEnCours = { sections: { id: string; html: string; attente?: string }[]; attente: { id: string; idee: string }[]; images: Record<string, { url: string; prompt: string }>; nav: { mot: string; ancre: string }[] };
-export type PageGeneree = { sections: { id: string; html: string }[]; images: Record<string, { url: string; prompt: string }>; nav: Plan["nav"] };
+export type PageGeneree = { sections: { id: string; html: string }[]; images: Record<string, { url: string; prompt: string }>; nav: Plan["nav"]; pages?: { slug: string; titre: string; sections: { id: string; html: string }[] }[] };
 export type MesurePage = { modele: string; cout: number; images_eur: number; entree: number; sortie: number; appels: number; duree_s: number; corrections: number; journal: string[] };
 
 const decoupe = (texte: string) => {
@@ -74,9 +74,9 @@ export async function genererPage(e: EntreePage): Promise<{ page: PageGeneree; m
         // Bibliothèque de blocs d'abord (modèles de la fabrique) : l'IA choisit et remplit les blocs, la fabrique dessine ;
         // sinon copie du modèle (textes remplacés) ; sinon, plus bas, page écrite par l'IA
         const { aBlocs, composerBlocs } = await import("./site-blocs.ts");
-        let sectionsD: { id: string; html: string }[] | null = null, demandesBlocs: any[] | null = null, navBlocs: any[] | null = null;
+        let sectionsD: { id: string; html: string }[] | null = null, demandesBlocs: any[] | null = null, navBlocs: any[] | null = null; let pagesBlocs: { slug: string; titre: string; sections: { id: string; html: string }[] }[] = [], vocabBlocs: string[] = [];
         if (aBlocs(ref.id)) {
-          try { const b = await composerBlocs({ ...e, email: (e.infos as any)?.email ?? null }, ref.id, journal); sectionsD = b.sections; demandesBlocs = b.images; navBlocs = b.nav; }
+          try { const b = await composerBlocs({ ...e, email: (e.infos as any)?.email ?? null }, ref.id, journal); sectionsD = [...b.sections, ...b.pages.flatMap((p) => p.sections)]; pagesBlocs = b.pages; vocabBlocs = b.vocab ?? []; demandesBlocs = b.images; navBlocs = b.nav; }
           catch (x) { journal.push(`Blocs impossibles (${String((x as any)?.message ?? x).slice(0, 80)}) : copie du modèle`); }
         }
         if (!sectionsD) sectionsD = await decalquer({ ...e, email: (e.infos as any)?.email ?? null }, ref, journal);
@@ -95,12 +95,15 @@ export async function genererPage(e: EntreePage): Promise<{ page: PageGeneree; m
           Object.assign(imagesD, g.images); imagesEurD = g.cout;
           // Blocs : chaque photo a son propre sujet précis en anglais (écrit pour ce métier) ; copie du modèle : le métier en français
           const manquent = demandes.filter((d) => !imagesD[d.id]).map((d) => (demandesBlocs ? d : { ...d, q: String((e.brief ?? "").length <= 100 ? e.brief : e.metier || e.brief || "").slice(0, 100) }));
-          if (manquent.length) { const l = await photosLibresDeDroits(manquent as any).catch(() => ({ images: {} as Record<string, any> })); Object.assign(imagesD, l.images); if (Object.keys(l.images).length) journal.push(`Images : ${Object.keys(l.images).length} photo(s) libre(s)`); }
+          if (manquent.length) { const l = await photosLibresDeDroits(manquent as any, vocabBlocs).catch(() => ({ images: {} as Record<string, any> })); Object.assign(imagesD, l.images); if (Object.keys(l.images).length) journal.push(`Images : ${Object.keys(l.images).length} photo(s) libre(s)`); }
         }
         const sectionsF = sectionsD.map((x) => ({ id: x.id, html: x.html.replace(/data-bingoo="(horaires|adresse)"/g, (m, k) => (k === "horaires" && !(e.horaires ?? []).some((h: any) => h?.ouvert)) || (k === "adresse" && !String((e.infos as any)?.adresse ?? "").trim()) ? "" : m) }));
         const navD = navBlocs?.length ? navBlocs : (ref.nav ?? []).length ? ref.nav : sectionsF.filter((x) => !["nav", "hero", "contact"].includes(x.id)).slice(0, 4).map((x) => ({ mot: x.id, ancre: x.id }));
         const mesureD: MesurePage = { modele: Object.keys(compteurD.modeles).join(", "), cout: Math.round((compteurD.cout + imagesEurD) * 1e4) / 1e4, images_eur: imagesEurD, entree: compteurD.entree, sortie: compteurD.sortie, appels: compteurD.appels, duree_s: Math.round((Date.now() - t0) / 1000), corrections: 0, journal };
-        return { page: { sections: sectionsF, images: imagesD, nav: navD as any }, mesure: mesureD };
+        // Les sections des pages supplémentaires repartent dans leur page (elles ont eu leurs photos avec l'accueil)
+        const dansPage = new Set(pagesBlocs.flatMap((p) => p.sections.map((x) => x.id)));
+        const pagesF = pagesBlocs.map((p) => ({ slug: p.slug, titre: p.titre, sections: p.sections.map((x) => sectionsF.find((y) => y.id === x.id) ?? x) }));
+        return { page: { sections: sectionsF.filter((x) => !dansPage.has(x.id)), images: imagesD, nav: navD as any, ...(pagesF.length ? { pages: pagesF } : {}) }, mesure: mesureD };
       } catch (x) { journal.push(`Copie du modèle impossible (${String((x as any)?.message ?? x).slice(0, 100)}) : page écrite par l'IA`); }
     }
   }

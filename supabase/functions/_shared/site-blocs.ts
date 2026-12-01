@@ -29,6 +29,7 @@ const BLOCS = `Blocs disponibles (champ « type ») et leurs champs :
 - mosaique : { sous, titre, photos: [5 sujets en anglais, le premier en hauteur] } — bloc signature, mosaïque de photos asymétrique
 - avantapres : { sous, titre, avant (sujet en anglais : l'état AVANT), apres (sujet en anglais : le même lieu ou la même chose APRÈS), texte (une phrase) } — bloc signature pour les métiers qui transforment (rénovation, coiffure, nettoyage, jardin, peinture, déménagement…)
 - avis : { sous, titre, avis: [[texte de l'avis, prénom ou nom, détail]] } — SEULEMENT des avis écrits mot pour mot dans le brief du professionnel ; sinon ne jamais utiliser ce bloc
+- infos : { sous, titre, texte (une phrase d'accueil) } — horaires, adresse, téléphone et plan d'accès, remplis automatiquement avec SES informations ; seulement s'il a donné ses horaires ou son adresse
 Les cartes acceptent aussi « variante »: "rangs" (une carte par ligne, grande photo à gauche, en alternance) pour 2 à 4 cartes avec photo.
 Chaque bloc a aussi « id » (court, minuscules, sans espace) et peut avoir « fond »: "doux" (fond légèrement teinté, pour alterner).`;
 
@@ -60,6 +61,7 @@ function valide(s: any) {
     case "manifeste": return typeof s.titre === "string" && s.titre.length >= 15;
     case "mosaique": return ok(s.photos) && s.photos.length >= 4;
     case "avantapres": return !!s.avant && !!s.apres;
+    case "infos": return true;
     case "avis": return ok(s.avis) && s.avis.every((x: any) => Array.isArray(x) && x[0] && x[1]);
     default: return false;
   }
@@ -91,15 +93,31 @@ Règles :
 - Aucun fait inventé : pas d'années d'expérience, de nombre de clients, d'avis, de notes, de labels, d'adresse, de téléphone, de nom de personne qu'il n'a pas donnés.
 - Vocabulaire de SON métier, français, vouvoiement, phrases simples et chaleureuses.
 - ${CONSIGNE_TEXTES_FR}
-- « nav » : 3 ou 4 entrées [mot, id d'un bloc]. « fin » : { titre (une phrase d'appel), texte (une phrase) }. « bouton » : le bouton du menu (2 à 3 mots).
+- Textes nourris (c'est ce qui fait un vrai site, pas un modèle vide) : une carte = 2 phrases concrètes ; un duo = 3 à 4 phrases ; une réponse de FAQ = 2 phrases ; toujours avec les mots de son métier et ce qu'il a dit, jamais de généralités.
+- ${(e.horaires ?? []).some((h: any) => h?.ouvert) || (e.infos as any)?.adresse ? "Il a donné ses horaires ou son adresse : mets un bloc « infos » (sur l'accueil ou sur une page)." : "Pas de bloc « infos » (ni horaires ni adresse)."}
+- SITE DE PLUSIEURS PAGES : en plus de l'accueil, écris « pages » : 2 pages (3 si son activité est riche), chacune { "titre" (1 ou 2 mots pour le menu : « Prestations », « Tarifs », « À propos », « Réalisations », « La carte », « Infos pratiques »…), "sous" (2 à 4 mots), "intro" (1 ou 2 phrases), "sections": [3 ou 4 blocs] }. Une page approfondit ce que l'accueil survole (le détail de chaque prestation avec ses prix, la méthode, les questions…) sans recopier l'accueil ; elle peut reprendre les mêmes types de blocs avec un autre contenu.
+- « nav » : 3 ou 4 entrées [mot, id d'un bloc de l'accueil]. « fin » : { titre (une phrase d'appel), texte (une phrase) }. « bouton » : le bouton du menu (2 à 3 mots).
 ${retour}
-JSON : { "hero": {…}, "sections": [{ "id", "type", … }], "nav": [[mot, id]], "fin": { "titre", "texte" }, "bouton": "…" }`;
+« mots_photo » : 8 à 12 mots anglais (un mot chacun) qu'on trouverait dans les étiquettes d'une banque de photos pour CE métier : les gestes, outils, lieux et objets typiques (ex. plombier : plumber, plumbing, pipe, faucet, sink, wrench, boiler, bathroom). Aucun mot général (people, work, business, house).
+Photos : au plus 6 photos sur l'accueil et 3 par page ; ailleurs, préfère les blocs sans photo (manifeste, liste, étapes, faq, cartes sans photo).
+JSON : { "mots_photo": [...], "hero": {…}, "sections": [{ "id", "type", … }], "pages": [{ "titre", "sous", "intro", "sections": [{ "id", "type", … }] }], "nav": [[mot, id]], "fin": { "titre", "texte" }, "bouton": "…" }`;
   let retour = "";
   for (let essai = 1; essai <= 2; essai++) {
-    const r = propre(await askJson<any>(consigne(retour), { fort: true, maxTokens: 6000 }));
+    const r = propre(await askJson<any>(consigne(retour), { fort: true, maxTokens: 12000 }));
     const sections = (Array.isArray(r?.sections) ? r.sections : []).filter(valide).slice(0, 8)
       .map((s: any, i: number) => ({ ...s, id: String(s.id || `bloc${i}`).toLowerCase().replace(/[^a-z0-9-]/g, "") || `bloc${i}`, ...(s.type === "cartes" ? { colonnes: Math.max(2, Math.min(4, Number(s.colonnes) || Math.min(4, s.cartes.length))) } : {}) }));
     if (!r?.hero?.titre || sections.length < 3) { retour = "ATTENTION : ta réponse précédente était incomplète (premier écran ou blocs manquants)."; continue; }
+    // Pages supplémentaires : leurs blocs reçoivent un id préfixé par la page, et un en-tête (le h1 de la page)
+    const vus = new Set(sections.map((s: any) => s.id));
+    const pages = (Array.isArray(r.pages) ? r.pages : []).slice(0, 3).map((pg: any) => {
+      const titre = String(pg?.titre ?? "").trim().slice(0, 24);
+      const slug = titre.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30);
+      if (!titre || !slug || vus.has(slug)) return null;
+      vus.add(slug);
+      const bl = (Array.isArray(pg.sections) ? pg.sections : []).filter(valide).slice(0, 4).map((x: any, i: number) => ({ ...x, id: `${slug}-${String(x.id || i).toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 16) || i}`, ...(x.type === "cartes" ? { colonnes: Math.max(2, Math.min(4, Number(x.colonnes) || Math.min(4, x.cartes.length))) } : {}) }));
+      if (bl.length < 2) return null;
+      return { slug, titre, sections: [{ id: `${slug}-tete`, type: "tete", sous: String(pg.sous ?? ""), titre: String(pg.titre_long ?? titre), texte: String(pg.intro ?? "") }, ...bl] };
+    }).filter(Boolean) as { slug: string; titre: string; sections: any[] }[];
     const ids = new Set(sections.map((s: any) => s.id));
     const nav = (Array.isArray(r.nav) ? r.nav : []).filter((x: any) => Array.isArray(x) && ids.has(String(x[1]))).slice(0, 4);
     const c = {
@@ -108,7 +126,8 @@ JSON : { "hero": {…}, "sections": [{ "id", "type", … }], "nav": [[mot, id]],
       photo: `professional photography for ${String(e.metier ?? base.metier).slice(0, 60)}, natural light, high detail, no text, no logo, no brand, no watermark`, marque: e.nom, metier: e.metier ?? base.metier, email: e.email ?? "", formulaire: true,
       bouton: String(r.bouton || e.cta || base.bouton).slice(0, 30),
       hero: { ...base.hero, ...r.hero, type: base.hero.type, image: undefined, ancre: ids.has(String(r.hero.ancre)) ? r.hero.ancre : sections[0].id },
-      sections, nav: nav.length >= 2 ? nav : sections.slice(0, 4).map((s: any) => [String(s.titre ?? s.sous ?? s.id).split(" ").slice(0, 2).join(" "), s.id]),
+      horaires: (e.horaires ?? []).filter((h: any) => h?.jour), adresse: String((e.infos as any)?.adresse ?? ""), telephone: String((e.infos as any)?.telephone ?? ""),
+      sections: [...sections, ...pages.flatMap((p) => p.sections)], nav: nav.length >= 2 ? nav : sections.slice(0, 4).map((s: any) => [String(s.titre ?? s.sous ?? s.id).split(" ").slice(0, 2).join(" "), s.id]),
       fin: { titre: String(r.fin?.titre ?? base.fin.titre), texte: String(r.fin?.texte ?? base.fin.texte) },
     };
     const page = fabrique(c);
@@ -119,8 +138,14 @@ JSON : { "hero": {…}, "sections": [{ "id", "type", … }], "nav": [[mot, id]],
     const texteVisible = page.sections.map((s: any) => s.html.replace(/<style[\s\S]*?<\/style>/g, " ").replace(/<[^>]+>/g, " ")).join(" ").replace(/\s+/g, " ");
     for (const p of lintFr(texteVisible)) pbs.push(`texte : ${p}`);
     if (pbs.length && essai === 1) { retour = `CORRIGE ces problèmes de ta réponse précédente : ${pbs.slice(0, 5).join(" ; ")}`; journal.push(`Blocs : essai 1 refait (${pbs.length} fait(s) inventé(s))`); continue; }
+    // L'accueil d'un côté, chaque page de l'autre (même fabrique : mêmes jetons d'images, même thème)
+    const dePage = new Map<string, string>(); for (const p of pages) for (const x of p.sections) dePage.set(x.id, p.slug);
+    const accueil = page.sections.filter((x: any) => !dePage.has(x.id));
+    const pagesHtml = pages.map((p) => ({ slug: p.slug, titre: p.titre, sections: page.sections.filter((x: any) => dePage.get(x.id) === p.slug) }));
+    if (pages.length) journal.push(`Pages : ${pages.map((p) => `${p.titre} (${p.sections.length - 1} blocs)`).join(", ")}`);
     journal.push(`Page : blocs du modèle ${base.nom} (${base.hero.type}, ${sections.map((s: any) => s.type).join(", ")})`);
-    return { sections: page.sections, images: page.images as { id: string; pour: string; taille: any; prompt: string }[], nav: page.nav, design: page.design };
+    const vocab = (Array.isArray(r.mots_photo) ? r.mots_photo : []).map((w: any) => String(w).toLowerCase().replace(/[^a-z]/g, "")).filter((w: string) => w.length > 2 && !/^(people|person|work|business|house|home|man|woman|service|professional)$/.test(w)).slice(0, 12);
+    return { sections: accueil, pages: pagesHtml, vocab, images: page.images as { id: string; pour: string; taille: any; prompt: string }[], nav: page.nav, design: page.design };
   }
   throw new Error("Composition par blocs impossible");
 }

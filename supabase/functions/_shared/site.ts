@@ -97,7 +97,8 @@ export async function pageSurMesure(appId: string, demarrerVerification: (id: st
         await admin.from("saas_apps").update({ brouillon: { ...spec, site: { ...spec.site, page_live: pl } }, etape: n ? `Écriture de la page (${n}/${tot})` : "Plan de la page", maj: new Date().toISOString() }).eq("id", appId);
       },
     });
-    spec.site = { ...spec.site, page: g.page };
+    // Site de plusieurs pages (1er déc. 2026) : les pages écrites avec l'accueil vont dans spec.site.pages (menu et rendu déjà prêts)
+    { const { pages, ...pg } = g.page as any; spec.site = { ...spec.site, page: pg, ...(Array.isArray(pages) && pages.length ? { pages } : {}) }; }
     spec.gen = { ...g.mesure, at: new Date().toISOString() };
     // Relecture du sens : la page parle-t-elle bien de CE métier et de CETTE demande ? (corrigée tout de suite sinon)
     try {

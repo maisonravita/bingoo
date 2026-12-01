@@ -144,19 +144,22 @@ async function candidatsLibres(q: string, orientation: "landscape" | "portrait",
   }
   return out.filter((c) => !ETIQUETTES_EXCLUES.test(c.tags));
 }
-async function chercherLibre(prompt: string, orientation: "landscape" | "portrait"): Promise<string | null> {
+async function chercherLibre(prompt: string, orientation: "landscape" | "portrait", vocab: string[] = [], prises: Set<string> = new Set()): Promise<string | null> {
   const clauses = String(prompt).split(",");
   const q = requeteLibre(prompt);
   const metier = requeteLibre(clauses.find((c, i) => i > 0 && /photograph/i.test(c)) ?? "").replace(/\bprofessional\b/g, "").trim();
   const mots = new Set([...q.split(" "), ...metier.split(" ")].filter((w) => w.length > 2));
-  const requetes = [...new Set([q, q.split(" ").slice(0, 3).join(" "), metier && `${metier} ${q.split(" ")[0]}`, metier].filter(Boolean))];
+  // Vocabulaire du métier (1er déc. 2026, sites sans fal) : une photo n'est gardée que si ses étiquettes contiennent un mot
+  // propre au métier (« plumber », « faucet », « pipe »…) ; les mots du métier servent aussi de requêtes de secours
+  const V = vocab.map((w) => String(w).toLowerCase().trim()).filter((w) => w.length > 2).slice(0, 14);
+  const requetes = [...new Set([q, q.split(" ").slice(0, 3).join(" "), metier && `${metier} ${q.split(" ")[0]}`, metier, ...V.slice(0, 4)].filter(Boolean))];
   let meilleur: { url: string; score: number } | null = null;
   // Le sujet principal (« plumber », « hairdresser »…) doit être dans les étiquettes, ou au moins deux mots du sujet :
   // sinon aucune photo (un aplat aux couleurs du site vaut mieux qu'un pont pour un plombier, vu le 1er déc. 2026)
   const principal = q.split(" ").find((w) => w.length > 3) ?? "";
   for (const rq of requetes) {
-    for (const c of (await candidatsLibres(rq, orientation)).filter((c) => (principal && c.tags.includes(principal.replace(/s$/, ""))) || [...mots].filter((w) => c.tags.includes(w)).length >= 2)) {
-      const score = [...mots].filter((w) => c.tags.includes(w)).length * 10 - c.rang * 0.3 + (metier && metier.split(" ").some((w) => w && c.tags.includes(w)) ? 15 : 0);
+    for (const c of (await candidatsLibres(rq, orientation)).filter((c) => !prises.has(c.url) && (V.length ? V.some((w) => c.tags.includes(w)) : true) && ((principal && c.tags.includes(principal.replace(/s$/, ""))) || [...mots].filter((w) => c.tags.includes(w)).length >= 2 || (V.length > 0 && V.filter((w) => c.tags.includes(w)).length >= 2)))) {
+      const score = [...mots].filter((w) => c.tags.includes(w)).length * 10 + V.filter((w) => c.tags.includes(w)).length * 8 - c.rang * 0.3 + (metier && metier.split(" ").some((w) => w && c.tags.includes(w)) ? 15 : 0);
       if (!meilleur || score > meilleur.score) meilleur = { url: c.url, score };
     }
     if (meilleur && meilleur.score >= 30) break;
@@ -169,7 +172,7 @@ const MOTS_VIDES_FR = new Set(["le", "la", "les", "de", "des", "du", "un", "une"
 // Mots français ambigus pour une banque de photos (« coiffeuse » est aussi un meuble) : remplacés par le geste du métier
 const SENS_FR: [RegExp, string][] = [[/\bcoiffeu(r|se)s?\b/g, "coiffure cheveux"], [/\bbarbiers?\b/g, "barbier barbe"], [/\besth[ée]ticienne\b/g, "soin visage"], [/\bplombiers?\b/g, "plombier tuyau"], [/\bjardiniers?\b|\bpaysagistes?\b/g, "jardin entretien"], [/\bavocat(e|s)?\b/g, "avocat justice"]];
 const requeteFr = (q: string) => SENS_FR.reduce((t, [r, m]) => t.replace(r, m), String(q).toLowerCase()).replace(/[^a-zà-ÿ0-9' -]/g, " ").split(/\s+/).filter((w) => w.length > 1 && !MOTS_VIDES_FR.has(w)).slice(0, 4).join(" ");
-export async function photosLibres(demandes: { id: string; prompt: string; q?: string; taille?: string | { width: number; height: number } }[]) {
+export async function photosLibres(demandes: { id: string; prompt: string; q?: string; taille?: string | { width: number; height: number } }[], vocab: string[] = []) {
   const images: Record<string, { url: string; prompt: string; source: string }> = {};
   const prises = new Set<string>(), parRequete = new Map<string, { url: string; tags: string; rang: number }[]>();
   for (const d of demandes) {
@@ -188,7 +191,7 @@ export async function photosLibres(demandes: { id: string; prompt: string; q?: s
         if (url) break;
       }
     }
-    if (!url) url = await chercherLibre(d.prompt, o);
+    if (!url) url = await chercherLibre(d.prompt, o, vocab, prises);
     if (!url || prises.has(url)) continue;
     prises.add(url);
     const r = await fetch(url, { signal: AbortSignal.timeout(30_000), headers: { "user-agent": "Bingoo/1.0 (bingoo.fr)" } }).catch(() => null);

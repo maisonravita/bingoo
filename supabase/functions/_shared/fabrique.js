@@ -138,6 +138,11 @@ export function fabrique(c) {
   sections.push({ id: "hero", html: heroHtml });
 
   // ---- Sections
+  // Photos agrandies au clic : l'élément « popover » du navigateur (aucun script, fermeture en touchant à côté ou avec Échap)
+  const zooms = (id, ids) => ids.map((x, i) => `<div id="${id}-z${i}" popover class="fb-z"><img src="${x}" alt=""><button type="button" popovertarget="${id}-z${i}" popovertargetaction="hide" aria-label="Fermer">×</button></div>`).join("");
+  const ZOOM_CSS = (id) => `#${id} .fb-zb { all: unset; display: block; cursor: zoom-in; overflow: hidden; border-radius: ${Math.min(R, 16)}px; } #${id} .fb-zb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .6s cubic-bezier(.2,.7,.2,1); } #${id} .fb-zb:hover img { transform: scale(1.04); } #${id} .fb-zb:focus-visible { outline: 3px solid ${k.accent}; outline-offset: 3px; }
+    #${id} .fb-z { position: fixed; inset: 0; margin: auto; width: fit-content; height: fit-content; padding: 0; border: 0; background: transparent; max-width: min(92vw, 1100px); max-height: 88vh; overflow: visible; } #${id} .fb-z::backdrop { background: rgb(0 0 0 / .82); } #${id} .fb-z img { display: block; width: auto; min-width: min(70vw, 700px); max-width: min(92vw, 1100px); max-height: 88vh; object-fit: contain; border-radius: 12px; }
+    #${id} .fb-z button { position: absolute; top: -14px; right: -14px; width: 40px; height: 40px; border: 0; border-radius: 999px; background: #fff; color: #111; font-size: 24px; line-height: 1; cursor: pointer; }`;
   const sec = (id, fond, inner, css, titre, sous, centre) => ({ id, html: `<section id="${id}" class="section" aria-labelledby="${id}-h">
   <style>
     #${id} { padding: clamp(70px, 8vw, 110px) clamp(20px, 4vw, 50px) !important; background: ${fond} !important; color: ${fond === k.sombre ? "#fff" : k.texte}; }
@@ -181,8 +186,8 @@ export function fabrique(c) {
     @media (max-width: 899px) { #${s.id} .fb-l { grid-template-columns: 1fr; } }`, s.titre, s.sous, s.centre));
     } else if (s.type === "galerie") {
       const ids = s.photos.map((p) => img(p, "portrait_4_3"));
-      const inner = `<div class="fb-m">${ids.map((x, i) => `<img src="${x}" alt="" class="fb-m${i % 5}">`).join("")}</div>`;
-      sections.push(sec(s.id, fond, inner, `#${s.id} .fb-m { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 230px; grid-auto-flow: dense; gap: 12px; margin-top: 36px; }
+      const inner = `<div class="fb-m">${ids.map((x, i) => `<button type="button" class="fb-zb fb-m${i % 5}" popovertarget="${s.id}-z${i}" aria-label="Agrandir la photo"><img src="${x}" alt=""></button>`).join("")}</div>${zooms(s.id, ids)}`;
+      sections.push(sec(s.id, fond, inner, `${ZOOM_CSS(s.id)} #${s.id} .fb-m > button:first-child { grid-column: span 2; grid-row: span 2; } #${s.id} .fb-m { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 230px; grid-auto-flow: dense; gap: 12px; margin-top: 36px; }
     #${s.id} .fb-m img { width: 100%; height: 100%; object-fit: cover; border-radius: ${Math.min(R, 14)}px; } #${s.id} .fb-m img:first-child { grid-column: span 2; grid-row: span 2; }
     @media (max-width: 760px) { #${s.id} .fb-m { grid-template-columns: 1fr 1fr; } }`, s.titre, s.sous, s.centre));
     } else if (s.type === "etapes") {
@@ -203,6 +208,30 @@ export function fabrique(c) {
     #${s.id} ul { flex: 1; margin: 18px 0 0; padding: 0; list-style: none; } #${s.id} li { padding: 7px 0; font-size: 14px; opacity: .85; } #${s.id} li::before { content: "✓  "; color: ${k.accent}; }
     #${s.id} .fb-g a { margin-top: 20px; padding: 12px; border-radius: ${R >= 30 ? 999 : R / 2}px; background: ${k.accent}; color: ${k.surAccent ?? "#fff"}; text-align: center; font-size: 14px; font-weight: 600; text-decoration: none; }
     @media (max-width: 899px) { #${s.id} .fb-g { grid-template-columns: 1fr; } }`, s.titre, s.sous, true));
+    } else if (s.type === "tete") {
+      // En-tête d'une page supplémentaire (Prestations, À propos…) : le seul h1 de la page, sobre, sous le menu
+      sections.push({ id: s.id, html: `<section id="${s.id}" class="section" aria-labelledby="${s.id}-h">
+  <style>#${s.id} { padding: clamp(150px, 16vw, 210px) clamp(20px, 4vw, 50px) clamp(50px, 6vw, 80px) !important; background: ${k.sombre} !important; color: #fff; }
+    #${s.id} .fb-in { max-width: 1200px; margin: 0 auto; } #${s.id} small { font-size: 11px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: rgb(255 255 255 / .65); } #${s.id} h1 { color: #fff !important; } #${s.id} p { color: rgb(255 255 255 / .78) !important; }
+    #${s.id} h1 { margin: 14px 0 0; max-width: 900px; font-family: ${titreF}; font-weight: ${f.graisseTitre ?? 500}; font-size: clamp(42px, 6vw, 84px); line-height: 1.02; letter-spacing: -.02em; ${maj} }
+    #${s.id} p { margin: 22px 0 0; max-width: 620px; font-size: 17px; line-height: 1.65; opacity: .78; }
+    @media (prefers-reduced-motion: no-preference) { #${s.id} h1, #${s.id} p { animation: fbMonte .8s cubic-bezier(.2,.7,.2,1) both; } #${s.id} p { animation-delay: .12s; } }</style>
+  <div class="fb-in">${s.sous ? `<small>${esc(s.sous)}</small>` : ""}<h1 id="${s.id}-h">${esc(s.titre)}</h1>${s.texte ? `<p>${esc(s.texte)}</p>` : ""}</div>
+</section>` });
+    } else if (s.type === "infos") {
+      // Venir nous voir : les horaires et l'adresse DONNÉS par le professionnel, et la carte (seulement avec une adresse)
+      const J = ["", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
+      const hs = (c.horaires ?? []).filter((h) => h && h.jour);
+      const adr = String(c.adresse ?? "").trim(), tel = String(c.telephone ?? "").trim();
+      const lignes = hs.length ? `<ul class="fb-h">${[1, 2, 3, 4, 5, 6, 7].map((j) => { const h = hs.find((x) => Number(x.jour) === j); return `<li><span>${J[j]}</span><span>${h?.ouvert ? `${esc(h.debut ?? "")} – ${esc(h.fin ?? "")}` : "Fermé"}</span></li>`; }).join("")}</ul>` : "";
+      // La carte : un emplacement que le site remplit lui-même (le HTML des pages ne peut jamais porter de cadre externe)
+      const carte = adr ? `<div class="fb-carte" data-bingoo="carte" data-adresse="${esc(adr)}"></div>` : "";
+      const inner = `<div class="fb-i"><div>${s.texte ? `<p class="fb-it">${esc(s.texte)}</p>` : ""}${lignes}${adr ? `<p class="fb-ad"><strong>Adresse</strong>${esc(adr)}</p>` : ""}${tel ? `<p class="fb-ad"><strong>Téléphone</strong><a href="tel:${esc(tel.replace(/\s/g, ""))}">${esc(tel)}</a></p>` : ""}${adr ? `<a class="fb-b" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(adr)}">Itinéraire</a>` : ""}</div>${carte}</div>`;
+      sections.push(sec(s.id, fond, inner, `#${s.id} .fb-i { display: grid; grid-template-columns: ${carte ? "1fr 1.25fr" : "1fr"}; gap: clamp(24px, 4vw, 60px); margin-top: 40px; align-items: stretch; }
+    #${s.id} .fb-it { margin: 0 0 22px; font-size: 16px; line-height: 1.6; opacity: .8; } #${s.id} .fb-h { list-style: none; margin: 0; padding: 0; } #${s.id} .fb-h li { display: flex; justify-content: space-between; padding: 11px 0; border-bottom: 1px solid ${fond === k.sombre ? "rgb(255 255 255 / .12)" : k.ligne}; font-size: 15px; }
+    #${s.id} .fb-h li span:last-child { font-weight: 600; } #${s.id} .fb-ad { margin: 18px 0 0; font-size: 15px; line-height: 1.5; } #${s.id} .fb-ad strong { display: block; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: ${k.accent}; margin-bottom: 4px; } #${s.id} .fb-ad a { color: inherit; }
+    #${s.id} .fb-b { display: inline-block; margin-top: 24px; padding: 13px 24px; border-radius: ${R >= 30 ? 999 : R / 2}px; background: ${k.accent}; color: ${k.surAccent ?? "#fff"}; font-size: 14px; font-weight: 600; text-decoration: none; }
+    #${s.id} .fb-carte { width: 100%; height: 420px; align-self: start; border-radius: ${Math.min(R, 20)}px; overflow: hidden; background: ${k.doux2 ?? k.carte}; } #${s.id} .fb-carte iframe { display: block; width: 100%; height: 420px; border: 0; filter: grayscale(.25); } @media (max-width: 800px) { #${s.id} .fb-carte, #${s.id} .fb-carte iframe { height: 320px; } } @media (max-width: 800px) { #${s.id} .fb-i { grid-template-columns: 1fr; } }`, s.titre, s.sous, s.centre));
     } else if (s.type === "manifeste") {
       // Grande typographie (1er déc. 2026) : une phrase forte sur toute la largeur ; *mot* passe en italique de couleur
       const t = esc(s.titre).replace(/\*([^*]{1,60})\*/g, "<em>$1</em>");
@@ -216,9 +245,9 @@ export function fabrique(c) {
     } else if (s.type === "mosaique") {
       // Mosaïque de photos asymétrique : une grande, une haute, une large
       const ids = s.photos.slice(0, 5).map((p, i) => img(p, i === 0 ? "portrait_4_3" : "landscape_4_3"));
-      const inner = `<div class="fb-mo">${ids.map((x, i) => `<img src="${x}" alt="" class="fb-mo${i}">`).join("")}</div>`;
+      const inner = `<div class="fb-mo">${ids.map((x, i) => `<button type="button" class="fb-zb fb-mo${i}" popovertarget="${s.id}-z${i}" aria-label="Agrandir la photo"><img src="${x}" alt=""></button>`).join("")}</div>${zooms(s.id, ids)}`;
       sections.push(sec(s.id, fond, inner, `#${s.id} .fb-mo { display: grid; grid-template-columns: 1.3fr 1fr 1fr; grid-template-rows: 260px 260px; gap: 12px; margin-top: 36px; }
-    #${s.id} .fb-mo img { width: 100%; height: 100%; object-fit: cover; border-radius: ${Math.min(R, 16)}px; } #${s.id} .fb-mo0 { grid-row: span 2; } #${s.id} .fb-mo3 { grid-column: span 2; } #${s.id} .fb-mo4 { display: none; }
+    ${ZOOM_CSS(s.id)} #${s.id} .fb-mo img { width: 100%; height: 100%; object-fit: cover; border-radius: ${Math.min(R, 16)}px; } #${s.id} .fb-mo0 { grid-row: span 2; } #${s.id} .fb-mo3 { grid-column: span 2; } #${s.id} .fb-mo4 { display: none; }
     @media (max-width: 760px) { #${s.id} .fb-mo { grid-template-columns: 1fr 1fr; grid-template-rows: 300px 180px 180px; } #${s.id} .fb-mo0 { grid-column: span 2; grid-row: auto; } #${s.id} .fb-mo3 { grid-column: span 2; } }`, s.titre, s.sous, s.centre));
     } else if (s.type === "avantapres") {
       // Avant / après (rénovation, coiffure, nettoyage, jardin…) : deux photos côte à côte avec leur étiquette
