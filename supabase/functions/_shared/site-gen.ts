@@ -79,7 +79,8 @@ export async function genererPage(e: EntreePage): Promise<{ page: PageGeneree; m
           try {
             // Copie à l'identique (Jean, 1er déc. 2026 : « pourquoi tu copies pas juste les modèles ? ») : la suite de blocs
             // et les photos du modèle, seuls les textes changent ; jamais pour un métier de bouche (aucune image inventée)
-            const copie = !estAlimentaire(`${e.brief} ${e.metier ?? ""}`) && Object.keys(ref.images ?? {}).length > 0;
+            // (un modèle sans photo, comme les logiciels ou les cabinets d'avocats, se copie aussi : sa structure seule)
+            const copie = !estAlimentaire(`${e.brief} ${e.metier ?? ""}`);
             const b = await composerBlocs({ ...e, email: (e.infos as any)?.email ?? null }, ref.id, journal, { copie, imagesModele: ref.images }); sectionsD = [...b.sections, ...b.pages.flatMap((p) => p.sections)]; pagesBlocs = b.pages; vocabBlocs = b.vocab ?? []; demandesBlocs = b.images; navBlocs = b.nav; }
           catch (x) { journal.push(`Blocs impossibles (${String((x as any)?.message ?? x).slice(0, 80)}) : copie du modèle`); }
         }
