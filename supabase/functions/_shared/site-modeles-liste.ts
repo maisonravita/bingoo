@@ -272,7 +272,9 @@ export function modelesSitePour(texte: string, genre = "vitrine", n = 3): Modele
   const ANCIENS = new Set(["atelier-meche", "hotel-des-quais", "nocta"]);
   // Les modèles faits de blocs (tirés des maquettes de Jean, 1er déc. 2026) passent devant tous les autres dès qu'ils
   // correspondent à la demande : eux seuls donnent les pages multiples, les blocs signature, le plan d'accès…
-  const blocs = (m: ModeleSite) => AVEC_BLOCS.has(m.id) && score(m) > 4 ? 1 : 0;
+  // … mais seulement à score égal : un fleuriste ne prend jamais un modèle de studio photo parce qu'il est fait de blocs
+  const meilleur = Math.max(0, ...MODELES_SITE.map(score));
+  const blocs = (m: ModeleSite) => AVEC_BLOCS.has(m.id) && score(m) > 4 && score(m) >= meilleur ? 1 : 0;
   const tries = MODELES_SITE.map((m, i) => ({ m, s: score(m), b: blocs(m), i: i + (ANCIENS.has(m.id) ? 1000 : 0) })).sort((a, b) => b.b - a.b || b.s - a.s || a.i - b.i).map((x) => x.m);
   // Rien de reconnu : un portfolio va au studio, un lancement à Nocta, une vitrine à l'artisan (le plus polyvalent)
   if (!tries.length || score(tries[0]) <= 4) {

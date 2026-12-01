@@ -47,7 +47,9 @@ export async function modelesApercu(texte: string, genre = "vitrine", prefere: s
   // Parmi les modèles qui conviennent, ceux faits de blocs (tirés des maquettes de Jean) d'abord (1er déc. 2026) ;
   // le modèle choisi par le membre dans la galerie reste toujours premier
   const cand = [...choixIA.map((id) => modeleSiteParId(id)), ...modelesSitePour(texte, genre, 6)].filter(ok) as ModeleSite[];
-  const parBlocs = cand.map((m, i) => ({ m, i, b: (IDS_BLOCS as string[]).includes(m.id) ? 0 : 1 })).sort((a, b) => a.b - b.b || a.i - b.i).map((x) => x.m);
+  // Le modèle fait de blocs le mieux classé par les mots passe devant le choix de l'IA, s'il est bien du métier demandé
+  const tete = modelesSitePour(texte, genre, 1)[0];
+  const parBlocs = tete && (IDS_BLOCS as string[]).includes(tete.id) && ok(tete) ? [tete, ...cand.filter((m) => m.id !== tete.id)] : cand;
   for (const m of [prefereM, ...parBlocs]) if (m && !ms.some((x) => x.id === m.id) && ms.length < 3) ms.push(m);
   const { data } = await admin.from("saas_apps").select("slug, spec->site->page->images->IMG_1->>url").in("slug", ms.map((m) => m.slug));
   const photo = new Map((data ?? []).map((x: any) => [x.slug, x.url ?? null]));
