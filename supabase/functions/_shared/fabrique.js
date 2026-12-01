@@ -8,9 +8,17 @@ const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;");
 // Les configurations de tous les modèles faits avec la fabrique (relevées par scripts/modeles/_configs.mjs)
 export const CONFIGS = new Map();
 
+// Contraste (WCAG) entre deux couleurs « #rrggbb »
+const lum = (hex) => { const n = parseInt(String(hex).replace("#", "").slice(0, 6), 16); const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+const contraste = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+
 export function fabrique(c) {
   if (c.slug) CONFIGS.set(c.slug, c);
-  const T = c.theme, f = T.polices, k = T.couleurs, R = T.rayon ?? 16;
+  const T = c.theme, f = T.polices, R = T.rayon ?? 16;
+  // Texte des boutons lisible (4,5:1 au moins) : blanc ou presque noir selon la couleur d'accent (un orange vif garde
+  // son orange, avec un texte foncé ; vu par le robot de vérification le 1er déc. 2026)
+  const k = { ...T.couleurs };
+  if (/^#[0-9a-f]{6}$/i.test(k.accent ?? "") && contraste(k.accent, /^#[0-9a-f]{6}$/i.test(k.surAccent ?? "") ? k.surAccent : "#FFFFFF") < 4.5) k.surAccent = contraste(k.accent, "#FFFFFF") >= contraste(k.accent, "#141414") ? "#FFFFFF" : "#141414";
   const titreF = `"${f.titres}", ${f.serif ? "serif" : "sans-serif"}`, maj = T.majuscules ? "text-transform: uppercase; letter-spacing: .01em;" : "";
   const imports = `@import url("https://fonts.googleapis.com/css2?${f.import}&display=swap");`;
   const images = [], img = (prompt, taille = "landscape_4_3", pour = "page") => { const id = "IMG_" + (images.length + 1); images.push({ id, pour, taille, prompt: `${prompt}, ${c.photo}` }); return id; };
@@ -192,7 +200,7 @@ export function fabrique(c) {
     #${s.id} .fb-g a { margin-top: 20px; padding: 12px; border-radius: ${R >= 30 ? 999 : R / 2}px; background: ${k.accent}; color: ${k.surAccent ?? "#fff"}; text-align: center; font-size: 14px; font-weight: 600; text-decoration: none; }
     @media (max-width: 899px) { #${s.id} .fb-g { grid-template-columns: 1fr; } }`, s.titre, s.sous, true));
     } else if (s.type === "bandeau") {
-      sections.push({ id: s.id, html: `<section id="${s.id}" class="section" aria-label="${esc(s.mots[0])}">
+      sections.push({ id: s.id, html: `<section id="${s.id}" class="section" aria-label="${esc(s.mots[0])}" style="overflow:hidden">
   <style>#${s.id} { padding: 16px 0 !important; overflow: hidden; background: ${s.fond === "accent" ? k.accent : k.sombre} !important; color: ${s.fond === "accent" ? k.surAccent ?? "#fff" : "#fff"}; } #${s.id} .fb-r { display: flex; gap: 28px; white-space: nowrap; font-family: ${titreF}; font-size: 15px; letter-spacing: .12em; text-transform: uppercase; }</style>
   <div class="fb-r">${Array.from({ length: 4 }, () => s.mots.map((m) => `<span>${esc(m)}</span><span>/</span>`).join("")).join("")}</div>
 </section>` });
