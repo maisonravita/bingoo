@@ -803,11 +803,11 @@ export default function Landing() {
             <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)] lg:gap-16">
               <div>
                 <Tete rub="De la phrase au site" titre="Tu écris une phrase. Tu reçois ton site." />
-                <blockquote className="mt-8 border-l-2 border-ink pl-5 text-[19px] sm:text-[21px] leading-[1.45] tracking-[-.01em] text-ink">« Mon salon de coiffure mixte rue Crébillon à Nantes : coupe femme 42 €, coupe homme 26 €, couleur dès 58 €, balayage dès 85 €. Ouvert du mardi au samedi. »</blockquote>
-                <p className="mt-6 text-[16px] leading-relaxed text-ink-soft">Bingoo! part d'un modèle dessiné pour ce métier, y met tes prestations, tes prix, tes horaires et ton plan, et le met en ligne avec la prise de rendez-vous.</p>
+                <blockquote className="mt-8 border-l-2 border-ink pl-5 text-[19px] sm:text-[21px] leading-[1.45] tracking-[-.01em] text-ink">« Mon atelier d'architecture et d'intérieur : maisons contemporaines et rénovations. Je veux montrer mes projets et recevoir des demandes de rendez-vous. »</blockquote>
+                <p className="mt-6 text-[16px] leading-relaxed text-ink-soft">Bingoo! part d'un modèle dessiné pour ton métier, comme « Ligne » ici, et le remplit avec tes textes, tes projets, tes prix et tes horaires. Puis il le met en ligne.</p>
                 <button onClick={versIdee} className="ciel-mono mt-8 inline-flex items-center gap-3 rounded-full bg-[#0B1B33] py-1.5 pl-5 pr-1.5 text-[11.5px] uppercase tracking-[.14em] text-white hover:bg-[#13294a]">Écrire ma phrase<span className="grid h-9 w-9 place-items-center rounded-full bg-[#D9F96B] text-[#0B1B33]"><Arrow /></span></button>
               </div>
-              <Capture src="/accueil/phrase-site.jpg" tel="/accueil/phrase-site-tel.jpg" alt="Le site d'Atelier Mèche construit par Bingoo! à partir de cette phrase : coupes et couleurs à Nantes, quatre prestations avec leurs prix." legende="Le site obtenu, tel que Bingoo! l'a mis en ligne." />
+              <Capture src="/accueil/phrase-site.jpg" tel="/accueil/phrase-site-tel.jpg" alt="Ligne, un site d'atelier d'architecture fait par Bingoo! : « Une architecture qui élève le quotidien », une maison en béton et bois avec un olivier." legende="« Ligne », un des modèles de Bingoo!, en ligne." />
             </div>
           </section>
 
