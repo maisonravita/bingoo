@@ -5,6 +5,7 @@ import { Navigate, useNavigate } from "react-router-dom";
 import { fn, supabase } from "../lib/supabase";
 import { useWs } from "../lib/ws";
 import { cx } from "../lib/utils";
+import { useToast } from "../components/ui";
 import { resumeFr } from "../lib/angle";
 import CompanyLogo from "../components/CompanyLogo";
 import Logo from "../components/Logo";
@@ -98,7 +99,44 @@ function BoutonPartager({ lien, nom, estSite, app, action }) {
 // Panneau de l'outil Police : deux listes (titres, texte), chaque nom écrit dans sa propre police
 // Couleurs proposées pour la couleur principale (toutes assez soutenues pour porter un texte de bouton)
 const COULEURS_ATELIER = ["#1765E8", "#B91C1C", "#BE185D", "#7E22CE", "#4338CA", "#1D4ED8", "#0E7490", "#15803D", "#A16207", "#1E293B", "#111111", "#C9A227"];
-function PanneauPolices({ polices, essayer, enregistrer, annuler, couleur, couleurActuelle, essayerCouleur }) {
+// Réglages globaux en un seul endroit (plan partie 6) : logo et coordonnées, à côté des polices et de la couleur.
+// Gratuits, sans IA ; l'aperçu se recharge après chaque enregistrement
+function ReglagesGlobaux({ app, ws, apres }) {
+  const toast = useToast();
+  const site = app?.spec?.type === "site";
+  const [co, setCo] = useState(null), [busy, setBusy] = useState("");
+  useEffect(() => { if (site && app?.id) fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "coordonnees" }).then((r) => setCo(r.coordonnees), () => setCo({})); }, [app?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const logo = async (f) => {
+    if (!f) return; setBusy("logo");
+    try {
+      const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error("Image illisible")); i.src = URL.createObjectURL(f); });
+      const k = Math.min(1, 512 / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "identite", logo: c.toDataURL("image/png") });
+      toast("Logo enregistré"); apres?.();
+    } catch (x) { toast(x.message, "bad"); } finally { setBusy(""); }
+  };
+  const garderCo = async () => { setBusy("co"); try { const r = await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "coordonnees", valeurs: co }); setCo(r.coordonnees); toast("Coordonnées enregistrées"); apres?.(); } catch (x) { toast(x.message, "bad"); } finally { setBusy(""); } };
+  const champ = (k, l, ph) => <label key={k} className="block text-[11.5px] font-semibold text-white/70">{l}<input value={co?.[k] ?? ""} onChange={(e) => setCo({ ...co, [k]: e.target.value })} placeholder={ph} className="mt-0.5 w-full rounded-md bg-white/10 px-2 py-1.5 text-[13px] font-normal text-white placeholder:text-white/30 outline-none focus:bg-white/15" /></label>;
+  return (
+    <div className="mt-3 border-t border-white/10 pt-3">
+      <div className="flex flex-wrap items-center gap-2 px-1">
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-white/60">Logo</p>
+        {app?.spec?.logo && <img src={app.spec.logo} alt="" className="h-7 w-auto rounded bg-white/90 p-0.5" />}
+        <label className={cx("cursor-pointer rounded-lg bg-white/10 px-2.5 py-1 text-[12px] font-semibold text-white hover:bg-white/15", busy === "logo" && "opacity-50")}>{busy === "logo" ? "Envoi…" : app?.spec?.logo ? "Changer" : "Ajouter mon logo"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => logo(e.target.files?.[0])} /></label>
+      </div>
+      {site && co && (
+        <div className="mt-3 px-1">
+          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-white/60">Coordonnées <span className="normal-case tracking-normal text-white/40">· partout sur le site et dans le formulaire</span></p>
+          <div className="grid grid-cols-2 gap-2">{champ("telephone", "Téléphone", "06 12 34 56 78")}{champ("email", "E-mail", "contact@…")}{champ("adresse", "Adresse", "12 rue …, Lyon")}{champ("zone", "Zone desservie", "Lyon et environs")}</div>
+          <div className="mt-2">{champ("instagram", "Instagram", "https://instagram.com/…")}</div>
+          <button type="button" onClick={garderCo} disabled={busy === "co"} className="mt-2 rounded-lg bg-white/15 px-3 py-1.5 text-[12.5px] font-semibold text-white hover:bg-white/20 disabled:opacity-40">{busy === "co" ? "Enregistrement…" : "Enregistrer les coordonnées (gratuit)"}</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PanneauPolices({ polices, essayer, enregistrer, annuler, couleur, couleurActuelle, essayerCouleur, app, ws, apres }) {
   const [t, setT] = useState(polices?.titres ?? null), [x, setX] = useState(polices?.texte ?? null);
   useEffect(() => {
     if (document.getElementById("polices-atelier")) return;
@@ -116,7 +154,7 @@ function PanneauPolices({ polices, essayer, enregistrer, annuler, couleur, coule
     </div>
   );
   return (
-    <div className="absolute left-1/2 top-3 z-20 w-[min(560px,calc(100%-24px))] -translate-x-1/2 rounded-xl bg-ink/95 p-3 shadow-2xl">
+    <div className="absolute left-1/2 top-3 z-20 max-h-[calc(100%-24px)] w-[min(560px,calc(100%-24px))] -translate-x-1/2 overflow-y-auto rounded-xl bg-ink/95 p-3 shadow-2xl">
       <div className="flex gap-3">{liste("Titres", POLICES_TITRES, t, (p) => choisir(p, x ?? "Inter"))}{liste("Texte", POLICES_TEXTE, x, (p) => choisir(t ?? p, p))}</div>
       <div className="mt-3 border-t border-white/10 pt-3">
         <p className="mb-1.5 px-1 text-[11px] font-semibold uppercase tracking-wider text-white/60">Couleur principale <span className="normal-case tracking-normal text-white/40">· boutons, liens, accents de tout le projet</span></p>
@@ -125,6 +163,7 @@ function PanneauPolices({ polices, essayer, enregistrer, annuler, couleur, coule
           <label className="ml-1 flex cursor-pointer items-center gap-1.5 rounded-lg bg-white/10 px-2 py-1 text-[12px] font-semibold text-white">Autre<input type="color" value={couleur ?? couleurActuelle ?? "#1765E8"} onChange={(e) => essayerCouleur(e.target.value)} className="h-5 w-6 cursor-pointer border-0 bg-transparent p-0" /></label>
         </div>
       </div>
+      {app && <ReglagesGlobaux app={app} ws={ws} apres={apres} />}
       <div className="mt-3 flex items-center justify-end gap-2">
         <button type="button" onClick={annuler} className="rounded-lg px-3 py-1.5 text-[12.5px] font-semibold text-white/70 hover:text-white">Annuler</button>
         <button type="button" onClick={enregistrer} disabled={!polices && !couleur} className="rounded-lg bg-[#1765E8] px-3 py-1.5 text-[12.5px] font-semibold text-white disabled:opacity-40">Garder ce style (gratuit)</button>
@@ -898,6 +937,8 @@ export function Chantier({ ws, nav, init, atelier = false }) {
             {/* Seules les vraies limites de l'atelier : les modifications du mois, puis les crédits (l'IA consommée n'a pas à inquiéter le membre) */}
             <div className="mt-1.5 px-1 text-[11.5px] leading-relaxed text-ink-faint">
               <p className="mb-1 font-semibold text-[#2F7A4D]">Tu ne paies jamais nos erreurs : un défaut trouvé par notre test est corrigé gratuitement, et une modification annulée t'est rendue.</p>
+              {/* Le prix de la prochaine demande, dit avant de l'envoyer (plan partie 6) */}
+              {conso && <p className="mb-1 font-semibold text-ink-soft">Ta prochaine demande : {(conso.mod?.utilise ?? 0) < (conso.mod?.max ?? 30) ? `comprise dans ton forfait (il t'en reste ${(conso.mod?.max ?? 30) - (conso.mod?.utilise ?? 0)} ce mois)` : conso.credits > 0 ? "1 crédit" : "il te faut 1 crédit"}.</p>}
               {conso && <p>
                 Modifications : <b className="text-ink-soft tabular-nums">{conso.mod?.utilise ?? 0} sur {conso.mod?.max ?? 30}</b> ce mois
                 {" · "}Crédits : <b className="text-ink-soft tabular-nums">{conso.credits}</b> <span title="Une fois les modifications du mois utilisées, chaque modification coûte 1 crédit">(1 par modification en plus)</span>
@@ -916,7 +957,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
               {[["ordi", "Ordinateur"], ["tel", "Téléphone"]].map(([k, l]) => <button key={k} onClick={() => setVue(k)} className={cx("rounded-md px-2.5 py-1", vue === k ? "bg-ink text-white" : "text-ink-soft")}>{l}</button>)}
             </div>
             <div className="flex rounded-lg border border-line bg-white p-0.5 text-[12.5px] font-semibold">
-              {[["texte", "✎ Modifier un texte", "Clique sur un texte de l'aperçu pour le réécrire sur place (sans IA). Astuce : un double-clic sur un texte marche aussi"], ["pointer", "◎ Sélectionner", "Clique sur un élément de l'aperçu : change sa couleur, sa taille, son texte, ou demande à Bingoo!"], ["commenter", "💬 Commenter", "Épingle une remarque sur un élément ; Bingoo! les traite toutes d'un coup"], ...(app?.spec?.site?.page?.sections?.length > 1 ? [["sections", "⠿ Sections", "Fais glisser les sections de la page pour changer leur ordre (sans IA)"]] : []), ["image", "▣ Image", "Clique sur une image de l'aperçu pour la remplacer par la tienne (sans IA)"], ["police", "Aa Style", "Choisis les polices et la couleur principale de tout le projet, avec l'aperçu immédiat (sans IA)"]].map(([k, l, t]) => <button key={k} title={t} disabled={!fini} onClick={() => { setOutil((o) => (o === k ? null : k)); if (outil === k) deselectionner(); }} className={cx("rounded-md px-2.5 py-1 disabled:opacity-40", outil === k ? "bg-[#1765E8] text-white" : "text-ink-soft hover:text-ink")}>{l}</button>)}
+              {[["texte", "✎ Modifier un texte", "Clique sur un texte de l'aperçu pour le réécrire sur place (sans IA). Astuce : un double-clic sur un texte marche aussi"], ["pointer", "◎ Sélectionner", "Clique sur un élément de l'aperçu : change sa couleur, sa taille, son texte, ou demande à Bingoo!"], ["commenter", "💬 Commenter", "Épingle une remarque sur un élément ; Bingoo! les traite toutes d'un coup"], ...(app?.spec?.site?.page?.sections?.length > 1 ? [["sections", "⠿ Sections", "Fais glisser les sections de la page pour changer leur ordre (sans IA)"]] : []), ["image", "▣ Image", "Clique sur une image de l'aperçu pour la remplacer par la tienne (sans IA)"], ["police", "Aa Style et coordonnées", "Polices, couleur, logo et coordonnées de tout le projet, au même endroit (gratuit, sans IA)"]].map(([k, l, t]) => <button key={k} title={t} disabled={!fini} onClick={() => { setOutil((o) => (o === k ? null : k)); if (outil === k) deselectionner(); }} className={cx("rounded-md px-2.5 py-1 disabled:opacity-40", outil === k ? "bg-[#1765E8] text-white" : "text-ink-soft hover:text-ink")}>{l}</button>)}
             </div>
             <div className="relative">
               <button onClick={ouvrirHistorique} disabled={!fini} className="rounded-lg border border-line bg-white px-2.5 py-1.5 text-[12.5px] font-semibold text-ink-soft hover:text-ink disabled:opacity-40">↺ Versions</button>
@@ -945,7 +986,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
               <button type="button" onClick={() => { const e = { src: imageVisee.current, description: imageCible }; echangeRef.current = e; setEchangeDe(e); setImageCible(null); setOutil("image"); }} className="shrink-0 rounded-lg px-2.5 py-1.5 text-[12.5px] font-semibold text-white/85 hover:bg-white/10" title="Échanger la place de cette image avec une autre image de la page">⇄ Échanger</button>
               <button type="button" onClick={() => { setImageCible(null); imageVisee.current = null; }} aria-label="Annuler" className="shrink-0 px-2 text-white/70 hover:text-white">×</button>
             </div>}
-            {fini && outil === "police" && <PanneauPolices polices={polices} essayer={essayerPolice} enregistrer={enregistrerPolice} couleur={couleurEssai} couleurActuelle={app?.spec?.design?.couleurs?.primary ?? app?.spec?.couleur} essayerCouleur={essayerCouleur} annuler={() => { setPolices(null); setCouleurEssai(null); setOutil(null); setCle((k) => k + 1); }} />}
+            {fini && outil === "police" && <PanneauPolices polices={polices} essayer={essayerPolice} enregistrer={enregistrerPolice} couleur={couleurEssai} couleurActuelle={app?.spec?.design?.couleurs?.primary ?? app?.spec?.couleur} essayerCouleur={essayerCouleur} annuler={() => { setPolices(null); setCouleurEssai(null); setOutil(null); setCle((k) => k + 1); }} app={app} ws={ws} apres={() => { reload?.(); setCle((k) => k + 1); }} />}
             {fini && element?.chemin && outil === "commenter" && <div className="absolute left-1/2 top-3 z-20 flex w-[min(560px,calc(100%-24px))] -translate-x-1/2 items-center gap-2 rounded-xl bg-ink/95 p-1.5 shadow-2xl">
               <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#1765E8] text-[12px] font-bold text-white">{commentaires.length + 1}</span>
               <input autoFocus value={remarque} onChange={(e) => setRemarque(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") epingler(); if (e.key === "Escape") deselectionner(); }} placeholder={`Ta remarque sur ${element.description.slice(0, 40)}…`} className="min-w-0 flex-1 bg-transparent px-1 text-[13.5px] text-white outline-none placeholder:text-white/45" />
@@ -998,7 +1039,7 @@ function BarreSelection({ element, retoucher, fermer, editer, demander }) {
       {element.image && <Cadrage valeur={r.cadre} changer={(cadre) => retoucher({ cadre })} btn={btn} />}
       {Object.keys(r).length > 0 && <button type="button" onClick={() => retoucher(null)} className={btn} title="Annuler les retouches de cet élément">↺</button>}
       <span className="mx-0.5 h-5 w-px bg-white/15" />
-      <button type="button" onClick={demander} className="shrink-0 whitespace-nowrap rounded-lg bg-[#1765E8] px-3 py-1.5 text-[12.5px] font-semibold text-white hover:brightness-110">Demander à Bingoo!</button>
+      <button type="button" onClick={demander} className="shrink-0 whitespace-nowrap rounded-lg bg-[#1765E8] px-3 py-1.5 text-[12.5px] font-semibold text-white hover:brightness-110">Modifier avec Bingoo!</button>
       <button type="button" onClick={fermer} aria-label="Fermer la sélection" className={btn}>×</button>
     </div>
   );

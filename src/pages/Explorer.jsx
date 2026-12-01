@@ -134,7 +134,7 @@ const RUBRIQUES = [
     ["chiffres", "Chiffres d'un SaaS", "/explorer/chiffres", true], ["carte", "L'archipel", "/explorer/carte", true], ["idees", "Idées et réussites", "/explorer/idees", true], ["pubs", "Pubs et e-mails", "/explorer/pubs", true], ["suivis", "Mes suivis", "/explorer/suivis", true], ["bouge", "Ce qui a bougé", "/explorer/bouge", true], ["createurs", "Mes SaaS", "/explorer/createurs", true]]],
   ["Valider une idée", [["valider", "Valider une idée", "/explorer/valider"]]],
   ["Mes favoris", [["favoris", "Mes favoris", "/explorer/favoris"]]],
-  ["Demande à Bingoo!", [["demande", "Demande à Bingoo!", "/explorer/demande"], ["connecteur", "Dans mon IA (Claude, ChatGPT…)", "/explorer/connecteur"]]],
+  ["Chercher avec Bingoo!", [["demande", "Chercher avec Bingoo!", "/explorer/demande"], ["connecteur", "Dans mon IA (Claude, ChatGPT…)", "/explorer/connecteur"]]],
   ["Acheter / vendre", [["vendre", "À vendre", "/explorer/vendre"], ["bourse", "Construits sur Bingoo!", "/explorer/bourse", true], ["racheter", "SaaS qui s'endorment", "/explorer/racheter", true]]],
 ];
 // Pages qui dépendent de contenus encore rares : cachées tant qu'elles sont vides (sauf si on y est)
@@ -545,7 +545,7 @@ function RapportCote({ s, lancer }) {
       <button onClick={lancer} className="mt-3 w-full rounded-xl bg-accent text-white px-4 py-3 text-[15px] font-bold hover:bg-accent-dark">Lancer ma version</button>
       <p className="mt-1.5 text-[11.5px] leading-snug text-ink-faint">Bingoo! part du logiciel déjà testé le plus proche, ajoute ce qui manque, et te dit franchement ce qui n'est pas couvert.</p>
       <DossierLancement s={s} />
-      <button onClick={() => { window.location.hash = `#/explorer/connecteur?saas=${s.id}&nom=${encodeURIComponent(s.nom ?? "")}`; }} className="mt-2 w-full rounded-xl border border-ink/15 bg-white px-4 py-2.5 text-[14px] font-bold hover:border-ink/40">Construire avec mon IA</button>
+      <button onClick={() => { window.location.hash = `#/explorer/connecteur?saas=${s.id}&nom=${encodeURIComponent(s.nom ?? "")}`; }} className="mt-2 w-full rounded-xl border border-ink/15 bg-white px-4 py-2.5 text-[14px] font-bold hover:border-ink/40">Le faire avec ChatGPT ou Claude</button>
       <div className="mt-2 grid grid-cols-2 gap-2"><Favori grand id={s.id} nom={s.nom} className="w-full px-2" /><BoutonSuivre saasId={s.id} /></div>
       <a href={`https://www.facebook.com/ads/library/?active_status=all&ad_type=all&country=ALL&q=${encodeURIComponent(s.nom || s.domaine)}`} target="_blank" rel="noopener noreferrer" className="mt-2 block rounded-xl border border-line bg-white px-3 py-2.5 text-center text-[13.5px] font-semibold hover:border-ink">Voir ses pubs Facebook et Instagram ↗</a>
     </div>
@@ -1426,7 +1426,7 @@ function Lancer() {
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <button onClick={generer} disabled={busy || autre === null} className={cx("rounded-xl px-7 py-3.5 font-bold disabled:opacity-60", bloque ? "bg-line text-ink-faint cursor-pointer hover:bg-line" : "bg-accent text-white hover:bg-accent-dark")}>{busy ? "Préparation de ton projet… (une à deux minutes)" : niv(ws) < 2 ? "Disponible avec la formule Essentiel" : bloque ? "Préparer mon projet" : autre?.deja ? `Préparer mon projet · ${COUT_AUTRE} crédits` : "Préparer mon projet"}</button>
             {bloque && <a href="#/abonnement#credits" className="rounded-xl bg-ink px-5 py-3.5 font-bold text-white hover:opacity-90">Recharger des crédits</a>}
-            {d && <a href={`#/explorer/connecteur?domaine=${encodeURIComponent(d)}&nom=${encodeURIComponent(nomInspi || d)}`} className="rounded-xl border border-ink/15 bg-white px-5 py-3.5 font-bold hover:border-ink/40">Construire avec mon IA</a>}
+            {d && <a href={`#/explorer/connecteur?domaine=${encodeURIComponent(d)}&nom=${encodeURIComponent(nomInspi || d)}`} className="rounded-xl border border-ink/15 bg-white px-5 py-3.5 font-bold hover:border-ink/40">Le faire avec ChatGPT ou Claude</a>}
           </div>
         </div>
       ) : null}
@@ -3790,7 +3790,7 @@ function Paquet({ res, r }) {
         </div>
         <div className="mt-5 flex flex-wrap gap-2">
           <button onClick={() => nav(lienLancer(s, a))} className="rounded-xl bg-accent text-white px-6 py-3.5 font-bold hover:bg-accent-dark">Bingoo! construit ma version</button>
-          <button onClick={() => nav(`/explorer/connecteur?domaine=${encodeURIComponent(s.domaine)}&nom=${encodeURIComponent(s.nom ?? s.domaine)}`)} className="rounded-xl border border-ink/15 bg-white px-6 py-3.5 font-bold hover:border-ink/40">Construire avec mon IA</button>
+          <button onClick={() => nav(`/explorer/connecteur?domaine=${encodeURIComponent(s.domaine)}&nom=${encodeURIComponent(s.nom ?? s.domaine)}`)} className="rounded-xl border border-ink/15 bg-white px-6 py-3.5 font-bold hover:border-ink/40">Le faire avec ChatGPT ou Claude</button>
         </div>
       </section>
       <CommentIlSeFaitConnaitre s={s} />

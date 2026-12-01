@@ -1473,6 +1473,34 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     if (b.quoi === "designs") return await o.appDesigns(app.id);
     if (b.quoi === "design-nouveau") { await log(ws.id, "app_reglage", "Nouveau design appliqué"); const { appliquerNouveauDesign } = await import("../_shared/site.ts"); return await appliquerNouveauDesign(app.id); }
     if (b.quoi === "design-revenir") { await log(ws.id, "app_reglage", "Retour au design précédent"); return await o.appDesignRevenir(app.id); }
+    // Coordonnées du site (plan partie 6 : réglages globaux en un seul endroit) : téléphone, e-mail, adresse, zone, Instagram.
+    // Elles vont là où le site les lit : la fiche « infos » du gérant s'il a ouvert son espace, sinon le contenu de départ
+    if (b.quoi === "coordonnees") {
+      const { data: a0 } = await admin.from("saas_apps").select("spec, publie").eq("id", app.id).single();
+      if ((a0?.spec as any)?.type !== "site") throw new HttpError(400, "Les coordonnées se règlent sur un site");
+      const CHAMPS = ["telephone", "email", "adresse", "zone", "instagram"];
+      const { data: pr } = await admin.from("saas_app_users").select("id, espace_id").eq("app_id", app.id).eq("role", "admin").not("email", "like", "%@demo.local").order("at").limit(5);
+      const proprio = ((pr ?? []) as any[]).find((u) => !u.espace_id || u.espace_id === u.id) ?? null;
+      const lire = async () => {
+        if (proprio) { const { data } = await admin.from("saas_app_rows").select("id, data").eq("app_id", app.id).eq("espace_id", proprio.id).eq("col", "infos").order("at").limit(1).maybeSingle(); return { id: data?.id ?? null, d: (data?.data ?? {}) as any }; }
+        return { id: null, d: (((a0?.spec as any)?.demo?.infos ?? [])[0] ?? {}) as any };
+      };
+      const avant = await lire();
+      if (!b.valeurs) return { coordonnees: Object.fromEntries(CHAMPS.map((k) => [k, String(avant.d?.[k] ?? "")])) };
+      const v = Object.fromEntries(CHAMPS.map((k) => [k, String((b.valeurs as any)?.[k] ?? "").trim().slice(0, 200)]));
+      if (v.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) throw new HttpError(400, "Adresse e-mail invalide");
+      if (v.instagram && !/^https:\/\/(www\.)?instagram\.com\//.test(v.instagram)) throw new HttpError(400, "Le lien Instagram doit commencer par https://instagram.com/");
+      const d = { ...avant.d, ...v };
+      if (proprio) {
+        if (avant.id) await admin.from("saas_app_rows").update({ data: d, maj: new Date().toISOString() }).eq("id", avant.id);
+        else await admin.from("saas_app_rows").insert({ app_id: app.id, user_id: proprio.id, espace_id: proprio.id, col: "infos", data: d });
+      } else {
+        const poser = (sp: any) => sp ? { ...sp, demo: { ...(sp.demo ?? {}), infos: [d, ...((sp.demo?.infos ?? []).slice(1))] } } : sp;
+        await admin.from("saas_apps").update({ spec: poser(a0?.spec), ...(a0?.publie ? { publie: poser(a0.publie) } : {}) }).eq("id", app.id);
+      }
+      await log(ws.id, "app_reglage", "Coordonnées du site modifiées");
+      return { coordonnees: v };
+    }
     if (b.quoi === "identite") { await log(ws.id, "app_reglage", "Logo, couleur ou style modifiés"); return await o.appIdentite(app.id, b); }
     if (b.quoi === "ab-resultats") return await o.appAbResultats(app.id);
     if (b.quoi === "lancement-fait") return await o.appLancementFait(app.id, String(b.cle ?? ""), !!b.fait);
