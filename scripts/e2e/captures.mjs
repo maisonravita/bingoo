@@ -2327,6 +2327,15 @@ if (CONSTRUIRE === "spec") {
   } else note(false, "Aucun SaaS à l'ancien gabarit pour tester le nouveau design");
   fs.writeFileSync(`${DOSSIER}/atelier-bilan.txt`, bilan.join("\n"));
   console.log("BILAN ATELIER\n" + bilan.join("\n"));
+} else if (CONSTRUIRE === "voir-site") {
+  // Photo d'un site publié (IDEE = son adresse courte), ordinateur et téléphone, sans rien modifier
+  const slug = String(process.env.IDEE || "").replace(/[^a-z0-9-]/g, "");
+  for (const [n, vw] of [["voir-site", { width: 1440, height: 900 }], ["voir-site-mobile", { width: 390, height: 844 }]]) {
+    const ctx = await browser.newContext({ viewport: vw, locale: "fr-FR" }); const p = await ctx.newPage();
+    await p.goto(`https://www.bingoo.fr/#/app/${slug}`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await p.waitForTimeout(6000);
+    await p.screenshot({ path: `${DOSSIER}/${n}.png`, fullPage: true }); await ctx.close();
+  }
+  console.log("voir-site :", slug);
 } else if (CONSTRUIRE === "atelier-style") {
   // Plan partie 6 : le panneau « Aa Style et coordonnées » de l'atelier, ouvert sur le dernier site construit par le robot
   const [a0] = await q(`select a.id, a.slug, a.workspace_id ws from saas_apps a join members m on m.workspace_id = a.workspace_id
