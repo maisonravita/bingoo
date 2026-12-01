@@ -244,8 +244,15 @@ export async function saasConstruire(appId: string, lancerEcran: (ecranId: strin
   // Un modèle fait main ne s'impose qu'à un produit de sa famille (avant : tout produit qui parlait de rendez-vous devenait le même logiciel)
   const modeleBrut = modeleDe(p);
   // Lancé depuis la galerie de modèles : le modèle choisi par le membre passe avant tout
-  const modele = SPEC[p.modele_force] ? String(p.modele_force) : modeleBrut && (MODELES_DE_FAMILLE[famille0] ?? []).includes(modeleBrut) ? modeleBrut : (MODELE_DE_LA_FAMILLE[famille0] ?? null);
-  const FAIT_MODELE = modele ? (FAIT as Record<string, string>)[modele] : "";
+  const modeleExact = SPEC[p.modele_force] ? String(p.modele_force) : modeleBrut && (MODELES_DE_FAMILLE[famille0] ?? []).includes(modeleBrut) ? modeleBrut : null;
+  // Idée hors modèle (1er déc. 2026, plan partie 4) : on part du modèle le plus proche de la même famille (déjà écrit et
+  // testé), on lui ajoute les écrans conçus pour ce qu'il ne fait pas, et on dit honnêtement au membre ce qui n'est pas couvert
+  // (avant : le modèle par défaut de la famille était pris sans rien dire ; il sert maintenant de base « la plus proche »)
+  const proche = !modeleExact ? (() => { const m = modeleDe(p, 1); return m && SPEC[m] && (MODELES_DE_FAMILLE[famille0] ?? []).includes(m) ? m : (MODELE_DE_LA_FAMILLE[famille0] ?? null); })() : null;
+  const modele = modeleExact ?? proche;
+  const FAIT_MODELE = !modele ? "" : proche
+    ? `Une base déjà écrite servira de départ (le logiciel le plus proche de cette idée) ; ${String((FAIT as Record<string, string>)[modele] ?? "").replace(/^Cette version fait exactement ceci, et rien d'autre :/, "elle fait :").split(" Les textes (")[0]} Elle ne couvre pas forcément toute l'idée : conçois quand même les écrans de l'idée, Y COMPRIS ceux que cette base ne fait pas (ils seront ajoutés à la base). Les textes du site ne promettent que ce que la base et ces écrans font.`
+    : (FAIT as Record<string, string>)[modele];
   // Deux SaaS construits ne doivent pas se ressembler : palette variée, et pas les couleurs ni les allures des derniers construits
   const { data: recents } = await admin.from("saas_apps").select("spec").neq("id", appId).not("statut", "in", "(remplace,retire,erreur)").order("maj", { ascending: false }).limit(8);
   const couleursPrises = (recents ?? []).map((r: any) => r.spec?.couleur).filter(Boolean);
@@ -356,7 +363,21 @@ ${CONSIGNE_TEXTES_FR}`, { maxTokens: 16000 });
   if (modele) {
     // Modèle fait main : écrans, collections, données vivantes et agenda viennent du modèle (déjà écrits et testés)
     const m = SPEC[modele](perso);
-    Object.assign(spec, { ecrans: m.ecrans, collections: m.collections, demo: m.demo, demo_ancre: m.demo_ancre, agenda: m.agenda, modele, vocab: m.vocab });
+    // Modèle le plus proche : l'IA trie les écrans conçus pour l'idée (ceux qui font ce que le modèle ne fait pas sont gardés)
+    let ajouts: any[] = [], colsConcues: any[] = [], couverture: any = null;
+    if (proche) {
+      const concus = (spec.ecrans ?? []).filter((e: any) => !e.public && !e.code);
+      colsConcues = (spec.collections ?? []).filter((c: any) => !(m.collections ?? []).some((x: any) => x.nom === c.nom));
+      const tri = await askJson<any>(`Idée du membre : « ${p.nom} » — ${p.pitch}. Ses besoins : ${(p.mvp ?? []).map((x: any) => x?.fonction).filter(Boolean).join(" ; ").slice(0, 900)}.
+On part d'un logiciel déjà écrit, le modèle « ${modele} », qui fait exactement ceci : ${String((FAIT as Record<string, string>)[modele] ?? "").slice(0, 1200)}
+Écrans conçus pour l'idée : ${concus.map((e: any) => `${e.id} : ${e.titre} — ${e.but ?? ""}`).join(" | ").slice(0, 1500)}
+JSON : { "ajouter": [ids des écrans conçus qui apportent une fonction importante de l'idée que le modèle ne fait pas ; 3 au plus ; [] si le modèle suffit], "non_couvert": [besoins de l'idée que ni le modèle ni les écrans ajoutés ne couvrent, en phrases courtes pour le membre ; 4 au plus ; [] si tout est couvert] }`, { fast: true, maxTokens: 700 }).catch(() => null);
+      const ids = new Set((Array.isArray(tri?.ajouter) ? tri.ajouter : []).map(String));
+      ajouts = concus.filter((e: any) => ids.has(e.id)).slice(0, 3).map((e: any) => ((m.ecrans ?? []).some((x: any) => x.id === e.id) ? { ...e, id: `${e.id}_plus` } : e));
+      couverture = { base: modele, ajoutes: ajouts.map((e: any) => e.titre), non_couvert: (Array.isArray(tri?.non_couvert) ? tri.non_couvert : []).slice(0, 4).map((x: any) => String(x).slice(0, 140)) };
+      console.log("modèle le plus proche", modele, "écrans ajoutés", ajouts.length, "non couvert", couverture.non_couvert.length);
+    }
+    Object.assign(spec, { ecrans: [...m.ecrans, ...ajouts], collections: [...m.collections, ...(ajouts.length ? colsConcues : [])].slice(0, 10), demo: m.demo, demo_ancre: m.demo_ancre, agenda: m.agenda, modele, vocab: m.vocab, ...(couverture ? { couverture } : {}) });
     // Modèle propre à une famille (Projets) : la coque suit cette famille, quel que soit le choix de la conception
     if (m.famille && FAMILLES[m.famille]) Object.assign(spec, { famille: m.famille, interface: FAMILLES[m.famille].interface, disposition: m.disposition ?? FAMILLES[m.famille].disposition });
   }

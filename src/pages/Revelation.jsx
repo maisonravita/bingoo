@@ -800,6 +800,13 @@ export function Chantier({ ws, nav, init, atelier = false }) {
                 {estApp && <div className="mb-3"><p className="mb-2"><b>{nom} est prête.</b> Essaie-la sur ton téléphone :</p><AppTelephone app={app} wsId={ws.id} /></div>}
                 <p>{estSite ? <><b>{nom} est en ligne.</b> C'est ton vrai site, à droite. En bas de page, « Espace gérant » : crée ton accès avec l'adresse e-mail de ton compte, puis vérifie tes prix et ajoute ton téléphone. Les demandes de tes visiteurs t'arrivent par e-mail.</> : <><b>{nom} est en ligne.</b> Essaie-le à droite : crée un compte, ajoute des données, clique partout. C'est ton vrai SaaS.</>}</p>
                 <CartePublie lien={lien} nom={nom} estSite={estSite} />
+                {/* Idée hors modèle : construite sur le logiciel le plus proche ; ce qui n'est pas couvert est dit franchement */}
+                {app?.spec?.couverture && <div className="mt-3 rounded-xl border border-black/10 bg-white p-3.5 text-[13.5px] text-[#1A1A1A]">
+                  <p><b>Construit sur un logiciel déjà testé</b>{app.spec.couverture.ajoutes?.length ? <>, avec {app.spec.couverture.ajoutes.length} écran{app.spec.couverture.ajoutes.length > 1 ? "s" : ""} en plus pour ton idée : {app.spec.couverture.ajoutes.join(", ")}</> : ""}.</p>
+                  {app.spec.couverture.non_couvert?.length > 0
+                    ? <><p className="mt-2 font-semibold">Pas encore dans cette version :</p><ul className="mt-1 list-disc pl-5">{app.spec.couverture.non_couvert.map((x) => <li key={x}>{x}</li>)}</ul><p className="mt-1.5 opacity-70">Demande-les dans l'Atelier, une par une : Bingoo! les ajoute et les teste.</p></>
+                    : <p className="mt-1.5 opacity-70">Tout ce que tu as décrit est couvert.</p>}
+                </div>}
                 {ws?.plan === "essai" && <div className="mt-3 rounded-xl border-2 border-[#1765E8]/40 bg-[#FFF4EE] p-3.5 text-[13.5px]">
                   <p><b>Il est à toi, offert.</b> Pour le faire évoluer en discutant avec moi : <b>Essentiel, 14,99 € par mois</b>. 30 modifications et 5 vidéos motion design par mois pour le faire connaître. Sans engagement.</p>
                   <button onClick={() => nav("/abonnement")} className="mt-2.5 rounded-lg bg-[#1765E8] px-3.5 py-2 text-[13px] font-bold text-white">Passer à Essentiel</button>
