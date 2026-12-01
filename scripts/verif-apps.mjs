@@ -290,7 +290,8 @@ for (const a of apps) {
   // Un défaut de la page publique (contraste, débordement…) ne bloque plus l'équipe : c'est à elle de le corriger ;
   // seule une page qui ne s'affiche pas l'arrête
   const pagePublique = ko.find((r) => r.id === resultats.resultats[0]?.id);
-  if (!BLANC && !(pagePublique && /introuvable|ne s.affiche|vide|plantage|erreur javascript|page blanche|injoignable/i.test(String(pagePublique.erreur ?? ""))) && a.spec?.type === "site" && a.spec?.site?.page?.sections?.length && !a.apercu && a.spec?.site?.oeil?.version !== a.version) {
+  if (a.spec?.type === "site" && a.spec?.site?.oeil?.version === a.version) console.log("  œil : déjà passé sur cette version");
+  if (!BLANC && !(pagePublique && /ne s.affiche pas|page blanche|plantage|erreur javascript|injoignable/i.test(String(pagePublique.erreur ?? ""))) && a.spec?.type === "site" && a.spec?.site?.page?.sections?.length && !a.apercu && a.spec?.site?.oeil?.version !== a.version) {
     try {
       const j = await oeil(a);
       // Nouveau tour de l'équipe : le site corrigé est repris tout de suite dans ce même passage (testé, puis regardé)
