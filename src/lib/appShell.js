@@ -610,7 +610,9 @@ function Donnees() {
     const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return;
     setBusy(c.nom);
     try {
-      const L = lireCsv(await f.text()); if (L.length < 2) throw new Error("Le fichier est vide ou n'a pas de ligne de titres.");
+      // Fichier Excel (.xlsx, .xls) lu directement : la première feuille devient un tableau, comme un CSV
+      let texte; if (/\\.xlsx?$/i.test(f.name)) { const X = await import("https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs"); const wb = X.read(await f.arrayBuffer(), { cellDates: true }); texte = X.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]], { FS: ";", dateNF: "yyyy-mm-dd" }); } else texte = await f.text();
+      const L = lireCsv(texte); if (L.length < 2) throw new Error("Le fichier est vide ou n'a pas de ligne de titres.");
       const ch = c.champs ?? []; const tete = L[0].map((h) => ch.find((x) => sansAccent(x.nom) === sansAccent(h) || sansAccent(x.label ?? "") === sansAccent(h)));
       if (!tete.some(Boolean)) throw new Error("Aucune colonne reconnue. Titres attendus : " + ch.map((x) => x.nom).join(", "));
       let ok = 0;
@@ -621,10 +623,10 @@ function Donnees() {
       toast(ok + " ligne" + (ok > 1 ? "s" : "") + " importée" + (ok > 1 ? "s" : "") + " dans " + c.label); compter();
     } catch (x) { toast(x.message, "bad"); } finally { setBusy(null); }
   };
-  return html\`<\${ui.Page} titre="Mes données" sous="Exportez vos données en un clic, ou importe celles que vous avez déjà (fichier Excel enregistré en CSV).">
+  return html\`<\${ui.Page} titre="Mes données" sous="Exportez vos données en un clic, ou importez celles que vous avez déjà : fichier Excel ou CSV, avec une ligne de titres.">
     <div class="grid sm:grid-cols-2 gap-4">\${cols.map((c) => html\`<\${ui.Card} titre=\${c.label}><p class="text-3xl font-bold tabular-nums">\${n[c.nom] ?? "…"}</p><p class="text-sm text-slate-500">enregistrement\${n[c.nom] > 1 ? "s" : ""}</p>
       <p class="mt-3 text-xs text-slate-400">Colonnes : \${(c.champs ?? []).map((x) => x.nom).join(", ")}</p>
-      <div class="mt-4 flex flex-wrap gap-2"><\${ui.Button} variant="secondary" onClick=\${() => exporter(c)}>Exporter</\${ui.Button}><\${ui.Button} variant="secondary" onClick=\${() => lienSheets(c)}>Relier à Google Sheets</\${ui.Button}><label class=\${cls("inline-flex cursor-pointer items-center rounded-xl bg-[var(--c)] px-4 py-2 text-sm font-semibold text-white", busy && "opacity-50 pointer-events-none")}>\${busy === c.nom ? "Import…" : "Importer un fichier"}<input type="file" accept=".csv,text/csv" class="hidden" onChange=\${(e) => importer(c, e)}/></label></div></\${ui.Card}>\`)}</div>
+      <div class="mt-4 flex flex-wrap gap-2"><\${ui.Button} variant="secondary" onClick=\${() => exporter(c)}>Exporter</\${ui.Button}><\${ui.Button} variant="secondary" onClick=\${() => lienSheets(c)}>Relier à Google Sheets</\${ui.Button}><label class=\${cls("inline-flex cursor-pointer items-center rounded-xl bg-[var(--c)] px-4 py-2 text-sm font-semibold text-white", busy && "opacity-50 pointer-events-none")}>\${busy === c.nom ? "Import…" : "Importer un fichier"}<input type="file" accept=".csv,text/csv,.xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" class="hidden" onChange=\${(e) => importer(c, e)}/></label></div></\${ui.Card}>\`)}</div>
   </\${ui.Page}>\`;
 }
 // Premiers pas : ce qu'un nouveau client fait en arrivant (masquable)
