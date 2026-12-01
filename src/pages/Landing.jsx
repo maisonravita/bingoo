@@ -162,8 +162,17 @@ export function CompteAvant({ quoi, onFini, onRetour, retourTexte = "← Modifie
 // Rien n'est construit tant que le compte n'existe pas, et l'écran ne prétend pas le contraire.
 // Vidéo : un lecteur vertical sombre avec un titre animé
 // Derrière l'inscription : une vraie capture de Bingoo! en train de construire (jamais une maquette dessinée)
-const FOND_FLOU = { saas: "/accueil/construit-en-cours-v2.jpg", app: "/accueil/construit-en-cours-v2.jpg", site: "/accueil/construit-en-cours-v2.jpg", url: "/accueil/site-lu.jpg", video: null };
 function ChantierFlou({ texte, genre, children }) {
+  // Derrière la fenêtre : le modèle que Bingoo! a reconnu pour CETTE idée (1er déc. 2026 : l'ancienne capture d'un autre
+  // projet trompait le visiteur) ; aucun modèle reconnu, ou un SaaS : un fond uni
+  const [fond, setFond] = useState(null);
+  useEffect(() => {
+    if (genre !== "site") return;
+    import("../../supabase/functions/_shared/site-modeles-liste.ts").then(({ modelesSitePour, modeleConvient }) => {
+      const m = modelesSitePour(texte, "vitrine", 3).find((x) => modeleConvient(x, texte));
+      if (m) setFond(`/vitrine/${m.id}.jpg`);
+    }).catch(() => {});
+  }, [texte, genre]);
   useEffect(() => { const o = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = o; }; }, []);
   // La fenêtre « On se connaît ? » arrive après le démarrage (environ 2,5 s ; tout de suite si les animations sont réduites)
   const [pret, setPret] = useState(() => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
@@ -171,8 +180,8 @@ function ChantierFlou({ texte, genre, children }) {
   return createPortal(
     <div className="fixed inset-0 z-[90] overflow-y-auto bg-white text-left" style={JK} role="dialog" aria-modal="true" aria-label="Crée ton compte pour lancer la construction">
       <style>{`@keyframes flou-shim{0%{background-position:-400px 0}100%{background-position:400px 0}}.flou-sk{background:linear-gradient(90deg,#EEEDEA 0,#F7F6F3 40%,#EEEDEA 80%);background-size:800px 100%;animation:flou-shim 1.6s linear infinite}@media (prefers-reduced-motion: reduce){.flou-sk{animation:none}}`}</style>
-      <div aria-hidden className="pointer-events-none select-none absolute inset-0" style={{ filter: "blur(3.5px)", transform: "scale(1.02)", background: "#15171F" }}>
-        {FOND_FLOU[genre] !== null && <img src={FOND_FLOU[genre] ?? FOND_FLOU.saas} alt="" className="h-full w-full object-cover object-left-top" />}
+      <div aria-hidden className="pointer-events-none select-none absolute inset-0" style={{ filter: "blur(8px)", transform: "scale(1.04)", background: "radial-gradient(1200px 600px at 50% 0%, #1E3A6E, #0B1B33)" }}>
+        {fond && <img src={fond} alt="" className="h-full w-full object-cover object-top" />}
       </div>
       <div className="absolute inset-0 bg-[#15171F]/25" aria-hidden />
       <div className="relative z-[1] flex min-h-full flex-col items-center justify-center gap-5 px-4 py-10">
