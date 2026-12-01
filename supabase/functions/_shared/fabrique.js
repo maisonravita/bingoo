@@ -115,6 +115,31 @@ export function fabrique(c) {
   <div class="fb-fil" aria-hidden="true">${esc(h.mot ?? "")}</div>
   <div class="fb-in">${h.sur ? `<span class="fb-sur">${esc(h.sur)}</span>` : ""}<h1>${h.titre}</h1><p>${esc(h.texte)}</p>${boutons}</div>
 </section>`;
+  // titan (1er déc. 2026, maquette VTC de Jean) : un titre géant sur deux lignes (la 1re en gris à gauche, la 2e en noir à
+  // droite), une petite phrase à gauche, le bouton en haut à droite, puis une grande photo arrondie avec des pastilles en
+  // bas à gauche (h.mots) et deux repères en couleur en bas à droite (h.chiffres)
+  else if (h.type === "titan") heroHtml = `<section id="hero" class="hero s-clair">
+  <style>
+    #hero { padding: clamp(100px, 9vw, 120px) clamp(20px, 3.5vw, 50px) clamp(30px, 4vw, 50px) !important; background: ${k.fond} !important; min-height: 0 !important; }
+    ${commun}
+    #hero .fb-l1 { display: flex; align-items: flex-start; justify-content: space-between; gap: 30px; }
+    #hero .fb-l1 span, #hero h1 { font-family: ${titreF}; font-weight: ${f.graisseTitre ?? 600}; font-size: clamp(64px, 11.5vw, 190px); line-height: .9; letter-spacing: -.035em; }
+    #hero .fb-l1 span { color: ${k.doux}; } #hero h1 { margin: 0; color: ${k.texte} !important; -webkit-text-fill-color: ${k.texte}; text-align: right; }
+    #hero .fb-l2 { display: flex; align-items: flex-end; justify-content: space-between; gap: 30px; margin-top: clamp(6px, 1vw, 14px); }
+    #hero .fb-l2 p { max-width: 230px; margin: 0 0 1.2em; font-size: 14px; line-height: 1.5; color: ${k.doux} !important; }
+    #hero .fb-b1 { margin-top: clamp(10px, 2vw, 30px); padding: 17px 30px; border-radius: 999px; background: ${k.accent}; color: ${k.surAccent ?? "#111"}; font-size: 15px; font-weight: 600; white-space: nowrap; }
+    #hero .fb-ph { position: relative; margin-top: clamp(20px, 2.6vw, 34px); border-radius: ${Math.max(R, 26)}px; overflow: hidden; }
+    #hero .fb-ph img { display: block; width: 100%; height: clamp(340px, 44vw, 620px); object-fit: cover; }
+    #hero .fb-ps { position: absolute; left: clamp(16px, 2vw, 28px); bottom: clamp(16px, 2vw, 28px); display: grid; gap: 8px; justify-items: start; }
+    #hero .fb-ps span { padding: 5px 12px; border: 1px solid rgb(255 255 255 / .85); border-radius: 999px; color: #fff; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; background: rgb(0 0 0 / .18); backdrop-filter: blur(4px); }
+    #hero .fb-ch { position: absolute; right: clamp(16px, 2.4vw, 34px); bottom: clamp(16px, 2vw, 28px); display: flex; gap: clamp(18px, 3vw, 44px); }
+    #hero .fb-ch b { font-family: ${titreF}; font-size: clamp(26px, 3vw, 40px); font-weight: 700; color: ${k.accent}; text-shadow: 0 2px 18px rgb(0 0 0 / .35); } #hero .fb-ch small { margin-left: 8px; color: #fff; font-size: 12px; }
+    @media (max-width: 760px) { #hero .fb-l1 { flex-direction: column; } #hero h1 { text-align: left; } #hero .fb-l2 { flex-direction: column-reverse; align-items: flex-start; } #hero .fb-ch { position: static; padding: 14px 4px 0; } #hero .fb-ch b { text-shadow: none; } #hero .fb-ch small { color: ${k.doux}; } }
+  </style>
+  <div class="fb-l1"><span aria-hidden="true">${esc(h.titre1 ?? "")}</span><a class="fb-b1" href="#${h.ancre ?? nav[1]?.ancre ?? "contact"}">${esc(h.bouton)}</a></div>
+  <div class="fb-l2"><p>${esc(h.texte)}</p><h1>${h.titre1 ? `<span class="fb-cache" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">${esc(h.titre1)} </span>` : ""}${h.titre}</h1></div>
+  <div class="fb-ph"><img src="${hi}" alt="${esc(h.alt)}">${h.mots ? `<div class="fb-ps">${h.mots.map((m) => `<span>${esc(m)}</span>`).join("")}</div>` : ""}${h.chiffres ? `<div class="fb-ch">${h.chiffres.map(([v, l]) => `<span><b>${esc(v)}</b><small>${esc(l)}</small></span>`).join("")}</div>` : ""}</div>
+</section>`;
   // fondu (1er déc. 2026, vu chez un concurrent) : la photo du lieu occupe la droite et se fond dans le fond de page,
   // titre élégant avec une 2e ligne en italique (h.titre2), mention sous le bouton (h.mention), petite carte posée sur la photo (h.carte)
   else if (h.type === "fondu") heroHtml = `<section id="hero" class="hero s-clair">
@@ -125,7 +150,7 @@ export function fabrique(c) {
     ${commun}
     #hero .fb-in { position: relative; width: min(660px, 44vw) !important; max-width: min(660px, 44vw) !important; } #hero .fb-in h1 { max-width: 100% !important; }
     #hero .fb-sur { padding: 0; border-radius: 0; background: none; color: ${k.accent}; font-weight: 600; } #hero .fb-sur::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 10px; border-radius: 50%; background: ${k.accent}; vertical-align: 1px; }
-    #hero h1 { margin-top: 22px; font-size: clamp(44px, 5.4vw, 96px); line-height: 1.02; color: ${k.texte} !important; -webkit-text-fill-color: ${k.texte}; } #hero h1 em { display: block; font-style: italic; color: ${k.accent}; -webkit-text-fill-color: ${k.accent}; }
+    #hero h1 { margin-top: 22px; font-size: clamp(44px, 5.4vw, 96px); line-height: 1.02; color: ${k.texte} !important; -webkit-text-fill-color: ${k.texte}; } #hero h1 em { display: block; font-style: ${h.romain ? "normal" : "italic"}; color: ${k.accent}; -webkit-text-fill-color: ${k.accent}; }
     #hero p { font-size: 18px; color: ${k.doux} !important; } #hero .fb-b1 { padding: 17px 28px; font-size: 16px; background: ${k.accent}; color: ${k.surAccent ?? "#fff"}; } #hero .fb-b2 { padding: 17px 24px; font-size: 16px; color: ${k.texte}; border: 1px solid ${k.ligne}; background: color-mix(in srgb, ${k.fond} 70%, transparent); }
     #hero .fb-men { margin-top: 16px; font-size: 14px; color: ${k.doux} !important; }
     #hero .fb-flot { position: absolute; right: clamp(20px, 3vw, 50px); bottom: clamp(24px, 4vw, 60px); display: grid; gap: 4px; min-width: 280px; padding: 22px 26px; border-radius: ${Math.min(R, 16)}px; background: ${k.carte}; border: 1px solid ${k.ligne}; box-shadow: 0 24px 60px -24px rgb(0 0 0 / .3); color: ${k.texte}; }
@@ -171,7 +196,7 @@ export function fabrique(c) {
   <style>
     #${id} { padding: clamp(70px, 8vw, 110px) clamp(20px, 4vw, 50px) !important; background: ${fond} !important; color: ${fond === k.sombre ? "#fff" : k.texte}; }
     #${id} .fb-in { max-width: 1200px; margin: 0 auto; } #${id} .fb-tete { ${centre ? "text-align: center; margin: 0 auto;" : ""} max-width: 760px; }
-    #${id} .fb-tete small { font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: ${fond === k.sombre ? "rgb(255 255 255 / .6)" : k.accent}; }
+    #${id} .fb-tete small { font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: ${fond === k.sombre ? "rgb(255 255 255 / .6)" : k.etiquette ?? k.accent}; }
     #${id} h2 { margin: 10px 0 0; font-family: ${titreF}; font-weight: ${f.graisseTitre ?? 500}; font-size: clamp(32px, 4vw, 54px); line-height: 1.05; ${maj} color: inherit; }
     #${id} .fb-tete p { margin: 16px ${centre ? "auto" : "0"} 0; max-width: 600px; font-size: 18px; line-height: 1.6; opacity: .85; }
     ${css}
