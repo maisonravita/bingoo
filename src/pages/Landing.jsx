@@ -832,7 +832,7 @@ export default function Landing() {
                   <button onClick={() => nav("/explorer/motion")} className="ciel-mono mt-8 inline-flex items-center gap-3 rounded-full bg-white py-1.5 pl-5 pr-1.5 text-[11.5px] uppercase tracking-[.14em] text-[#0B1B33] hover:bg-white/90">Créer ma vidéo<span className="grid h-9 w-9 place-items-center rounded-full bg-[#D9F96B] text-[#0B1B33]"><Arrow /></span></button>
                 </div>
                 <div className="flex justify-center gap-3">
-                  <VideoCarte f="lancement-bingoo" nom="Atelier Nord" quoi="Style Lancement" style="lancement" partir={() => nav("/explorer/motion")} h="h-[300px] sm:h-[360px]" />
+                  <VideoCarte f="showreel-bingoo" nom="Bingoo!" quoi="Style Showreel" style="showreel" partir={() => nav("/explorer/motion")} h="h-[300px] sm:h-[360px]" />
                 </div>
               </div>
             </div>
