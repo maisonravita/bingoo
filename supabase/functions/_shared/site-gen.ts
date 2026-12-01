@@ -9,7 +9,7 @@ import { ask, askJson } from "./core.ts";
 import { texteDesign } from "./design.ts";
 import { FICHES, typeDeProjet } from "./design-fiches.ts";
 import { MARQUEURS_DONNEES, REGLES_PAGE } from "./gen-regles.ts";
-import { detourer, estAlimentaire, imagesPage } from "./gen-images.ts";
+import { detourer, estAlimentaire, imagesPage, photosLibres as photosLibresDeDroits } from "./gen-images.ts";
 import { COMPOSITIONS, SECTIONS, choisirComposition, choisirSections, consigneComposition, consigneSections, controlerCompo, estSectionSignature, nettoyerHeroCompo } from "./gen-compositions.ts";
 import { controlerSection, nettoyer, remplacerTextePage } from "./gen-nettoyage.ts";
 export { controlerSection, nettoyer, remplacerTextePage };
@@ -176,6 +176,10 @@ Choisis la mise en page de chaque section selon la fiche et les plans Taste, san
     const r = await imagesPage((plan.images ?? []).slice(0, maxImages), Math.max(ref ? 0.17 : 0.09, PLAFOND_EUR - compteur.cout - 0.3)).catch((x) => { journal.push(`Images : ${String(x).slice(0, 120)}`); return { images: {}, cout: 0 }; });
     Object.assign(images, r.images); imagesEur = r.cout;
     journal.push(`Images : ${Object.keys(r.images).length} générée(s), ${r.cout.toFixed(3)} €`);
+    // fal indisponible ou à court de crédit : vraies photos libres de droits en relais (jamais pour un métier de bouche, exclu plus haut)
+    const manquent = (plan.images ?? []).slice(0, maxImages).filter((d: any) => !images[d.id]);
+    if (manquent.length) { const l = await photosLibresDeDroits(manquent).catch(() => ({ images: {} as Record<string, any> }));
+      Object.assign(images, l.images); if (Object.keys(l.images).length) journal.push(`Images : ${Object.keys(l.images).length} photo(s) libre(s) en relais`); }
   }
   // Mot géant : le sujet détouré (IMG_6) se pose au-dessus du mot ; sans détourage, le mot reste simplement devant la photo
   if (compo?.detourage) {
