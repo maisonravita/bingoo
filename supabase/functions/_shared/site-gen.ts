@@ -76,7 +76,11 @@ export async function genererPage(e: EntreePage): Promise<{ page: PageGeneree; m
         const { aBlocs, composerBlocs } = await import("./site-blocs.ts");
         let sectionsD: { id: string; html: string }[] | null = null, demandesBlocs: any[] | null = null, navBlocs: any[] | null = null; let pagesBlocs: { slug: string; titre: string; sections: { id: string; html: string }[] }[] = [], vocabBlocs: string[] = [];
         if (aBlocs(ref.id)) {
-          try { const b = await composerBlocs({ ...e, email: (e.infos as any)?.email ?? null }, ref.id, journal); sectionsD = [...b.sections, ...b.pages.flatMap((p) => p.sections)]; pagesBlocs = b.pages; vocabBlocs = b.vocab ?? []; demandesBlocs = b.images; navBlocs = b.nav; }
+          try {
+            // Copie à l'identique (Jean, 1er déc. 2026 : « pourquoi tu copies pas juste les modèles ? ») : la suite de blocs
+            // et les photos du modèle, seuls les textes changent ; jamais pour un métier de bouche (aucune image inventée)
+            const copie = !estAlimentaire(`${e.brief} ${e.metier ?? ""}`) && Object.keys(ref.images ?? {}).length > 0;
+            const b = await composerBlocs({ ...e, email: (e.infos as any)?.email ?? null }, ref.id, journal, { copie, imagesModele: ref.images }); sectionsD = [...b.sections, ...b.pages.flatMap((p) => p.sections)]; pagesBlocs = b.pages; vocabBlocs = b.vocab ?? []; demandesBlocs = b.images; navBlocs = b.nav; }
           catch (x) { journal.push(`Blocs impossibles (${String((x as any)?.message ?? x).slice(0, 80)}) : copie du modèle`); }
         }
         if (!sectionsD) sectionsD = await decalquer({ ...e, email: (e.infos as any)?.email ?? null }, ref, journal);
@@ -86,6 +90,8 @@ export async function genererPage(e: EntreePage): Promise<{ page: PageGeneree; m
         const imagesD: PageGeneree["images"] = {};
         const photos = (e.photosMembre ?? []).slice(0, ids.length);
         photos.forEach((u, i) => { imagesD[ids[i]] = { url: u, prompt: "photo du membre" }; });
+        // Copie à l'identique : chaque emplacement reprend la photo du modèle au même sujet (si le membre n'a pas mis la sienne)
+        for (const b of demandesBlocs ?? []) if (b?.url_modele && ids.includes(b.id) && !imagesD[b.id]) imagesD[b.id] = { url: b.url_modele, prompt: "photo du modèle" };
         const boucheD = estAlimentaire(`${e.brief} ${e.metier ?? ""}`);
         let imagesEurD = 0;
         const demandes = boucheD ? [] : ids.filter((id) => !imagesD[id]).slice(0, 10).map((id) => { const b = demandesBlocs?.find((x) => x.id === id); return b ? { id, pour: b.pour ?? "page", prompt: b.prompt, taille: b.taille ?? "landscape_4_3" } : { id, pour: "page", prompt: `${ref.prompts[id] || "Professional photography"} Subject adapted to this activity: ${(e.metier ?? "").slice(0, 80)}.`, taille: id === "IMG_1" ? { width: 1920, height: 1088 } : "landscape_4_3" }; });

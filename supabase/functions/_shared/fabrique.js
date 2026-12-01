@@ -21,7 +21,7 @@ export function fabrique(c) {
   if (/^#[0-9a-f]{6}$/i.test(k.accent ?? "") && contraste(k.accent, /^#[0-9a-f]{6}$/i.test(k.surAccent ?? "") ? k.surAccent : "#FFFFFF") < 4.5) k.surAccent = contraste(k.accent, "#FFFFFF") >= contraste(k.accent, "#141414") ? "#FFFFFF" : "#141414";
   const titreF = `"${f.titres}", ${f.serif ? "serif" : "sans-serif"}`, maj = T.majuscules ? "text-transform: uppercase; letter-spacing: .01em;" : "";
   const imports = `@import url("https://fonts.googleapis.com/css2?${f.import}&display=swap");`;
-  const images = [], img = (prompt, taille = "landscape_4_3", pour = "page") => { const id = "IMG_" + (images.length + 1); images.push({ id, pour, taille, prompt: `${prompt}, ${c.photo}` }); return id; };
+  const images = [], img = (prompt, taille = "landscape_4_3", pour = "page") => { const id = "IMG_" + (images.length + 1); images.push({ id, pour, taille, sujet: String(prompt), prompt: `${prompt}, ${c.photo}` }); return id; };
   const nav = c.nav.map(([mot, ancre]) => ({ mot, ancre }));
   const sur = ["photo", "sombre"].includes(c.hero.type);
   const navTexte = sur ? "#fff" : k.texte;
@@ -32,7 +32,7 @@ export function fabrique(c) {
   <style>
     ${imports}
     header.nav { ${sur ? "position: absolute !important; left: 0; right: 0; top: 0; z-index: 20; background: transparent !important;" : `background: ${k.fond} !important;`} border: 0 !important; ${sur ? "" : `border-bottom: 1px solid ${k.ligne} !important;`} }
-    main img:not([src^="data:"]), footer img:not([src^="data:"]) { filter: saturate(.8) contrast(1.05) sepia(.1) brightness(.99); }
+    ${c.harmoniser ? `main img:not([src^="data:"]), footer img:not([src^="data:"]) { filter: saturate(.8) contrast(1.05) sepia(.1) brightness(1.02); }` : ""}
     header.nav .nav__logo { font-family: ${titreF}; font-size: 22px; font-weight: ${f.graisse ?? 600}; color: ${navTexte} !important; text-decoration: none; ${T.logoMaj ? "letter-spacing: .12em; text-transform: uppercase;" : ""} }
     header.nav .nav__link { color: ${navTexte} !important; opacity: .85; font-size: 13.5px; } header.nav .nav__toggle { color: ${navTexte}; }
     header.nav .fb-go { padding: 10px 18px; border-radius: ${Math.min(R, 999)}px; background: ${sur ? "#fff" : k.accent}; color: ${sur ? surBlanc : k.surAccent ?? "#fff"}; font-size: 13px; font-weight: 600; text-decoration: none; }

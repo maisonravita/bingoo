@@ -7,7 +7,7 @@ import { MODELES_SITE, modeleConvient, modelesSitePour, modeleSiteParId, type Mo
 export * from "./site-modeles-liste.ts";
 
 /** Ce qu'on reprend d'un modèle : premier écran, plan, mises en page des sections, design, HTML de référence et photo d'en-tête. */
-export type RefModele = { id: string; nom: string; compo: string | null; plan: string[]; mises: Record<string, string>; design: any; sections: { id: string; html: string }[]; nav: { mot: string; ancre: string }[]; photo: string | null; prompts: Record<string, string> };
+export type RefModele = { id: string; nom: string; compo: string | null; plan: string[]; mises: Record<string, string>; design: any; sections: { id: string; html: string }[]; nav: { mot: string; ancre: string }[]; photo: string | null; prompts: Record<string, string>; images?: Record<string, { url: string; prompt: string }> };
 
 const NOMS_COMPO: Record<string, string> = { "Cinéma": "cinema", "Mot géant": "mot-geant", "Hublot": "hublot", "Lueur": "lueur", "Galerie courbe": "galerie", "Bento vivant": "bento", "Affiche": "affiche", "Carte": "carte", "Ruban": "ruban", "Moitié": "moitie", "Arche": "arche", "Bandeau": "bandeau", "Mosaïque": "mosaique", "Paysage illustré": "paysage", "Vitrine en duo": "vitrine-duo", "Horizon": "horizon" };
 
@@ -29,6 +29,8 @@ export async function refModele(id: string): Promise<RefModele | null> {
     id: m.id, nom: m.nom, compo: NOMS_COMPO[nomCompo] ?? null, plan: plan.length ? plan : page.sections.map((s: any) => s.id).filter((x: string) => x !== "nav"),
     mises, design: spec.design ?? null, sections: page.sections.map((s: any) => ({ id: String(s.id), html: String(s.html ?? "") })), nav: page.nav ?? [],
     photo: (page.images?.IMG_1 as any)?.url ?? null, prompts,
+    // Les photos du modèle (copie à l'identique d'un modèle fait de blocs : elles reprennent leur place, 1er déc. 2026)
+    images: Object.fromEntries(Object.entries(page.images ?? {}).map(([k, v]: [string, any]) => [k, { url: String(v?.url ?? ""), prompt: String(v?.prompt ?? "") }]).filter(([, v]: any) => v.url)),
   };
 }
 
