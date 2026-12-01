@@ -10,7 +10,9 @@ type Ref = import("./site-modeles.ts").RefModele;
 type Entree = { nom: string; brief: string; metier?: string; ville?: string; cta?: string; services?: any[]; horaires?: any[]; infos?: any; email?: string | null };
 
 /** Un modèle se décalque quand ses sections portent leur propre style (modèles faits avec la fabrique de la bibliothèque). */
-export const decalquable = (ref: Ref | null | undefined) => !!ref && ref.sections.filter((s) => /<style>/.test(s.html)).length >= Math.min(3, ref.sections.length - 1);
+// Tous les modèles de la bibliothèque sont de vrais sites déjà construits et vérifiés : on les copie tous (avant : seulement
+// ceux de la fabrique, et « Atelier Mèche » repartait dans une page réécrite par l'IA)
+export const decalquable = (ref: Ref | null | undefined) => !!ref && ref.sections.filter((s) => s.id !== "nav" && s.html.length > 200).length >= 3;
 
 // Les morceaux de texte visibles d'une page : entre deux balises (hors <style> et <script>), et les textes alternatifs
 const RE_MORCEAU = /(<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>)|>([^<>]*[A-Za-zÀ-ÿ0-9][^<>]*)<|\balt="([^"]*[A-Za-zÀ-ÿ][^"]*)"/g;
