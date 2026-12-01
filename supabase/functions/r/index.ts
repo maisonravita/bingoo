@@ -853,7 +853,7 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     if (spec.site.oeil?.version === app.version) return { ignore: "déjà regardé" };
     const caps = (Array.isArray(b.captures) ? b.captures : []).filter((c: any) => /^[a-z0-9-]{1,40}$/.test(String(c?.id)) && /^https:\/\//.test(String(c?.ordi ?? ""))).slice(0, 9);
     if (caps.length < 2) throw new HttpError(400, "Captures manquantes");
-    setAi({ ws: ws.id, live: false, essential: true, feature: "site/oeil" });
+    setAi({ ws: ws.id, live: true, essential: true, feature: "site/oeil" });
     const { askJson } = await import("../_shared/core.ts");
     const images = caps.flatMap((c: any) => [String(c.ordi), ...(/^https:\/\//.test(String(c.tel ?? "")) ? [String(c.tel)] : [])]).slice(0, 16);
     const r = await askJson<any>(`Tu es directeur artistique d'une agence web exigeante. Voici les captures du site « ${spec.nom} » (${spec.site?.metier ?? ""}), section par section, dans cet ordre : ${caps.map((c: any) => `${c.id} (ordinateur${c.tel ? " puis téléphone" : ""})`).join(", ")}.
