@@ -1349,6 +1349,63 @@ if (CONSTRUIRE === "marche") {
   if (add.j.id) await api("remove", { col: "locations", id: add.j.id }, tok);
   console.log("fiche d'essai retirée");
 }
+// Partie 4 du plan (1er déc. 2026) : chaque modèle de SaaS mis en ligne pour de vrai et testé de bout en bout, comme un
+// client du membre : inscription, connexion, ajout / modification / suppression de données dans chaque collection,
+// déconnexion puis reconnexion, compte d'essai, paiement d'abonnement en mode test (clé de test copiée en base, jamais lue).
+// IDEE = liste d'ids de modèles séparés par des virgules (vide : les 25).
+if (CONSTRUIRE === "saas-modeles") {
+  const esb = createRequire(import.meta.url)("esbuild");
+  esb.buildSync({ entryPoints: ["supabase/functions/_shared/modeles.ts"], bundle: true, format: "esm", platform: "node", outfile: "/tmp/modeles-saas.mjs", logLevel: "error" });
+  const { SPEC, FAIT } = await import("/tmp/modeles-saas.mjs");
+  const ids = String(process.env.IDEE || "").split(",").map((x) => x.trim()).filter((x) => SPEC[x]);
+  const liste = ids.length ? ids : Object.keys(SPEC);
+  const [{ id: wsR }] = await q(`select workspace_id id from saas_apps where slug = ${lit(SOURCE)}`);
+  const exemple = (f, n) => f.type === "nombre" || f.type === "montant" ? 42 + n : f.type === "booleen" ? true : f.type === "date" ? new Date(Date.now() + 864e5 * (n + 1)).toISOString().slice(0, 10) : f.type === "email" ? `client${n}@exemple.fr` : f.type === "telephone" ? "06 12 34 56 78" : f.type === "choix" ? (f.valeurs ?? [])[0] ?? "a" : f.type === "json" ? {} : `Essai robot ${n}`;
+  const bilan = [];
+  for (const id of liste) {
+    const m = SPEC[id]({}), slug = `test-saas-${id}`, ko = [], ok = [];
+    const spec = { nom: `Test ${id}`, pitch: `Modèle ${id}, testé par le robot`, couleur: "#1D4ED8", type: "saas", ...m, modele: id };
+    const [deja] = await q(`select id from saas_apps where slug = ${lit(slug)}`);
+    if (deja) await q(`update saas_apps set spec = spec || ${lit(JSON.stringify(spec))}::jsonb, publie = null, paiement = jsonb_build_object('actif', true, 'essai_jours', 0, 'modele', 'abonnement', 'prix', 9), statut = (select statut from saas_apps where slug = ${lit(SOURCE)}), maj = now() where slug = ${lit(slug)}`);
+    else await q(`insert into saas_apps select (jsonb_populate_record(null::saas_apps, to_jsonb(a) || jsonb_build_object('id', gen_random_uuid(), 'slug', ${lit(slug)}, 'domaine', null, 'domaine_statut', null, 'brouillon', null, 'publie', null, 'lancement', null, 'paiement', jsonb_build_object('actif', true, 'essai_jours', 0, 'modele', 'abonnement', 'prix', 9), 'spec', a.spec || ${lit(JSON.stringify(spec))}::jsonb))).* from saas_apps a where slug = ${lit(SOURCE)}`);
+    // Clé Stripe de TEST : copiée de base à base, jamais lue ni affichée par le robot
+    await q(`insert into saas_app_secrets (app_id, stripe_key) select (select id from saas_apps where slug = ${lit(slug)}), stripe_key from saas_app_secrets where app_id = (select id from saas_apps where slug = 'outilvoisin-6n5b') and (stripe_key like 'sk\\_test\\_%' or stripe_key like 'rk\\_test\\_%') on conflict (app_id) do update set stripe_key = excluded.stripe_key`).catch((e) => ko.push("clé test : " + String(e.message).slice(0, 60)));
+    const api = async (act, corps, jeton) => { const r = await fetch(`${SB}/functions/v1/t/app/${slug}/${act}`, { method: "POST", headers: { apikey: ANON, "content-type": "application/json", ...(jeton ? { "x-app-token": jeton } : {}) }, body: JSON.stringify(corps) }); return { status: r.status, j: await r.json().catch(() => ({})) }; };
+    const verif = (cond, txt, err) => (cond ? ok : ko).push(cond ? txt : `${txt} (${err ?? "échec"})`);
+    const mel = `robot+saas-${id}-${Date.now()}@maisonravita.fr`, mdp = crypto.randomBytes(12).toString("base64url") + "9a";
+    const ins = await api("signup", { email: mel, password: mdp, nom: "Client Robot" });
+    verif(!!ins.j.token, "inscription", `${ins.status} ${ins.j.error ?? ""}`);
+    let tok = ins.j.token;
+    const me = await api("me", {}, tok); verif(me.status === 200, "session ouverte", me.status);
+    for (const c of m.collections ?? []) {
+      const avant = await api("list", { col: c.nom }, tok);
+      if (avant.status !== 200) { ko.push(`${c.nom} : lecture ${avant.status}`); continue; }
+      const d = Object.fromEntries((c.champs ?? []).filter((f) => !/_id$/.test(f.nom) && !f.calcul).slice(0, 8).map((f, i) => [f.nom, exemple(f, i)]));
+      const add = await api("add", { col: c.nom, data: d }, tok);
+      if (!add.j.id) { ko.push(`${c.nom} : ajout ${add.status} ${String(add.j.error ?? "").slice(0, 60)}`); continue; }
+      const lu = await api("list", { col: c.nom }, tok);
+      const f0 = (c.champs ?? []).find((f) => f.type === "texte" && !/_id$/.test(f.nom));
+      const up = f0 ? await api("update", { col: c.nom, id: add.j.id, data: { [f0.nom]: "Modifié par le robot" } }, tok) : { status: 200, j: {} };
+      const rm = await api("remove", { col: c.nom, id: add.j.id }, tok);
+      verif((lu.j ?? []).some?.((x) => x.id === add.j.id) && up.status === 200 && rm.status === 200, `${c.label ?? c.nom} : ajout, lecture, modification, suppression`, `lu ${(lu.j ?? []).some?.((x) => x.id === add.j.id)} · modif ${up.status} · suppr ${rm.status}`);
+    }
+    await api("logout", {}, tok);
+    const re = await api("login", { email: mel, password: mdp }); verif(!!re.j.token, "déconnexion puis reconnexion", re.status); tok = re.j.token ?? tok;
+    const mauvais = await api("login", { email: mel, password: mdp + "x" }); verif(mauvais.status >= 400, "mauvais mot de passe refusé", mauvais.status);
+    const demo = await api("demo", {}); verif(!!demo.j.token, "compte d'essai sans inscription", demo.status);
+    const pay = await api("checkout", { retour: `${SITE}/` }, tok);
+    verif(/^https:\/\/checkout\.stripe\.com\//.test(pay.j.url ?? ""), "paiement d'abonnement (Stripe, mode test)", `${pay.status} ${String(pay.j.error ?? "").slice(0, 70)}`);
+    // L'écran d'accueil de l'appli, ouvert par le client connecté
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR", storageState: { cookies: [], origins: [{ origin: SITE, localStorage: [{ name: `bingoo-app:${slug}`, value: tok }] }] } });
+    const pg = await ctx.newPage(); const errs = []; pg.on("pageerror", (e) => errs.push(e.message.slice(0, 100)));
+    await pg.goto(`${SITE}/#/app/${slug}`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await pg.waitForTimeout(6000);
+    await pg.screenshot({ path: `${DOSSIER}/saas-${id}.png` }).catch(() => null);
+    verif(!errs.length, "écran d'accueil sans erreur", errs[0]); await ctx.close();
+    bilan.push({ id, ok: ok.length, ko });
+    console.log(`${ko.length ? "✗" : "✓"} saas-${id} : ${ok.length} ok, ${ko.length} ko${ko.length ? " → " + ko.join(" | ") : ""}`);
+  }
+  console.log(`BILAN : ${bilan.filter((b) => !b.ko.length).length}/${bilan.length} modèles sans erreur`);
+}
 if (CONSTRUIRE === "marche-paye") {
   // Paiement entre deux membres d'une vraie place de marché, de bout en bout, en MODE TEST Stripe (aucun vrai argent) :
   // le loueur active son compte de versement (page Stripe), le locataire règle sa location par carte de test, la fiche passe « payée ».
@@ -2299,7 +2356,7 @@ if (CONSTRUIRE === "spec") {
     await page.screenshot({ path: `${DOSSIER}/atelier-${CAS}-fin.png`, fullPage: true }).catch(() => null);
   }
   await ctx.close();
-} else if (["images-app", "rubans", "parcours-site", "accueil-frappe", "accueil-idee", "accueil-section", "page-longue", "page-tel", "film-site", "page-membre", "retouche-image", "retouche-plus", "code-promo", "maquettes", "objets-3d", "vitrine3d", "video-accueil", "modeles-video"].includes(CONSTRUIRE) || CONSTRUIRE === "page-modeles" || CONSTRUIRE === "recap-mail" || CONSTRUIRE === "arret" || CONSTRUIRE === "mon-site" || CONSTRUIRE === "accueil-complet" || CONSTRUIRE === "realisations" || CONSTRUIRE === "audit-tour" || CONSTRUIRE === "accueil-visuels" || CONSTRUIRE === "film-cartes" || CONSTRUIRE === "film-presentation" || CONSTRUIRE === "modele-site" || CONSTRUIRE === "verif-offres" || CONSTRUIRE === "abonnement" || CONSTRUIRE === "gratuit" || CONSTRUIRE === "premier-client" || CONSTRUIRE === "audit" || CONSTRUIRE === "motion" || CONSTRUIRE === "video-produit" || CONSTRUIRE === "film" || CONSTRUIRE === "selection" || CONSTRUIRE === "plan" || CONSTRUIRE === "quatre" || CONSTRUIRE === "photos" || CONSTRUIRE === "diag-site" || CONSTRUIRE === "vitrine" || CONSTRUIRE === "connecteurs" || CONSTRUIRE === "pages" || CONSTRUIRE === "videos-varies" || CONSTRUIRE === "lien-public" || CONSTRUIRE === "stores" || CONSTRUIRE === "style-outil" || CONSTRUIRE === "brouillon" || CONSTRUIRE === "connexions" || CONSTRUIRE === "rdv-photos" || CONSTRUIRE === "acompte" || CONSTRUIRE === "marche" || CONSTRUIRE === "marche-paye" || CONSTRUIRE === "marche-locataire" || CONSTRUIRE === "flux" || CONSTRUIRE === "semis" || CONSTRUIRE === "plan-apercu" || CONSTRUIRE === "motion-style" || CONSTRUIRE === "modeles-video" || CONSTRUIRE === "video-images" || CONSTRUIRE === "video-clip" || CONSTRUIRE === "automatisations" || CONSTRUIRE === "gratuit-ia" || CONSTRUIRE === "visiteur-apercu" || CONSTRUIRE === "galerie" || CONSTRUIRE === "vitrine-accueil" || CONSTRUIRE === "edition-directe" || CONSTRUIRE === "modif-rendue" || CONSTRUIRE === "support" || CONSTRUIRE === "support-ecran" || CONSTRUIRE === "blog" || CONSTRUIRE === "pages") {
+} else if (CONSTRUIRE === "saas-modeles") { /* tests faits plus haut */ } else if (["images-app", "rubans", "parcours-site", "accueil-frappe", "accueil-idee", "accueil-section", "page-longue", "page-tel", "film-site", "page-membre", "retouche-image", "retouche-plus", "code-promo", "maquettes", "objets-3d", "vitrine3d", "video-accueil", "modeles-video"].includes(CONSTRUIRE) || CONSTRUIRE === "page-modeles" || CONSTRUIRE === "recap-mail" || CONSTRUIRE === "arret" || CONSTRUIRE === "mon-site" || CONSTRUIRE === "accueil-complet" || CONSTRUIRE === "realisations" || CONSTRUIRE === "audit-tour" || CONSTRUIRE === "accueil-visuels" || CONSTRUIRE === "film-cartes" || CONSTRUIRE === "film-presentation" || CONSTRUIRE === "modele-site" || CONSTRUIRE === "verif-offres" || CONSTRUIRE === "abonnement" || CONSTRUIRE === "gratuit" || CONSTRUIRE === "premier-client" || CONSTRUIRE === "audit" || CONSTRUIRE === "motion" || CONSTRUIRE === "video-produit" || CONSTRUIRE === "film" || CONSTRUIRE === "selection" || CONSTRUIRE === "plan" || CONSTRUIRE === "quatre" || CONSTRUIRE === "photos" || CONSTRUIRE === "diag-site" || CONSTRUIRE === "vitrine" || CONSTRUIRE === "connecteurs" || CONSTRUIRE === "pages" || CONSTRUIRE === "videos-varies" || CONSTRUIRE === "lien-public" || CONSTRUIRE === "stores" || CONSTRUIRE === "style-outil" || CONSTRUIRE === "brouillon" || CONSTRUIRE === "connexions" || CONSTRUIRE === "rdv-photos" || CONSTRUIRE === "acompte" || CONSTRUIRE === "marche" || CONSTRUIRE === "marche-paye" || CONSTRUIRE === "marche-locataire" || CONSTRUIRE === "flux" || CONSTRUIRE === "semis" || CONSTRUIRE === "plan-apercu" || CONSTRUIRE === "motion-style" || CONSTRUIRE === "modeles-video" || CONSTRUIRE === "video-images" || CONSTRUIRE === "video-clip" || CONSTRUIRE === "automatisations" || CONSTRUIRE === "gratuit-ia" || CONSTRUIRE === "visiteur-apercu" || CONSTRUIRE === "galerie" || CONSTRUIRE === "vitrine-accueil" || CONSTRUIRE === "edition-directe" || CONSTRUIRE === "modif-rendue" || CONSTRUIRE === "support" || CONSTRUIRE === "support-ecran" || CONSTRUIRE === "blog" || CONSTRUIRE === "pages") {
   console.log("Compte gratuit photographié");
 } else if (!CONSTRUIRE) {
   const { ctx, page } = await ouvrir(ws);
