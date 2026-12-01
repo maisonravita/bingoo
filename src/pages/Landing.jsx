@@ -814,17 +814,16 @@ export default function Landing() {
           {/* Ce que tu reçois : quatre points, texte seul */}
           <section id="recois" className={SECTION}>
             <Tete rub="Ce que tu reçois" titre="Un vrai site, pas une page de démo." />
-            <div className="mt-12 grid gap-x-10 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-12 grid gap-4 sm:grid-cols-2">
               {[
                 ["Plusieurs pages", "L'accueil, tes prestations et tes infos pratiques, chacune dans le menu."],
                 ["Rendez-vous et plan", "Tes clients choisissent leur jour, voient tes horaires et trouvent ton adresse."],
                 ["Vérifié chaque jour", "Bingoo! ouvre ton site tous les jours comme un client et corrige ce qui ne va pas."],
                 ["À ton nom", "Ton nom, tes couleurs et, si tu en as un, ton nom de domaine."],
-              ].map(([t, d], i) => (
-                <div key={t} className="border-t border-ink/15 pt-5">
-                  <p className="ciel-mono text-[11px] tracking-[.14em] text-ink-faint">{String(i + 1).padStart(2, "0")}</p>
-                  <p className="mt-3 text-[21px] font-medium tracking-[-.02em] text-ink">{t}</p>
-                  <p className="mt-2 text-[15.5px] leading-relaxed text-ink-soft">{d}</p>
+              ].map(([t, d]) => (
+                <div key={t} className="rounded-[22px] bg-white/75 p-7 sm:p-9 backdrop-blur-sm shadow-[0_24px_50px_-40px_rgba(11,27,51,.5)]">
+                  <p className="text-[24px] sm:text-[28px] font-medium leading-tight tracking-[-.03em] text-ink">{t}</p>
+                  <p className="mt-3 max-w-[440px] text-[16px] leading-relaxed text-ink-soft">{d}</p>
                 </div>
               ))}
             </div>
