@@ -172,6 +172,7 @@ function PanneauPolices({ polices, essayer, enregistrer, annuler, couleur, coule
   );
 }
 
+const LIMITE_JOUR = /prévues par ta formule aujourd'hui/;
 export default function Revelation({ paramsDe }) {
   const { ws, reload } = useWs();
   const nav = useNavigate();
@@ -771,7 +772,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
         <span className="grid h-7 w-7 place-items-center rounded-lg text-[13px] font-black text-white transition-colors duration-700" style={{ background: couleur }}>{(nom ?? c.nom ?? "?").charAt(0).toUpperCase()}</span>
         <p className="min-w-0 truncate font-semibold">{nom ?? `Ta version de ${c.nom}`}</p>
         <span className={cx("hidden sm:inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold", fini ? "bg-good/10 text-good" : "bg-accent-soft text-accent-dark")}>
-          <span className={cx("h-1.5 w-1.5 rounded-full pulse-dot", fini ? "bg-good" : "bg-[#1765E8]")} />{fini ? (occupe ? "Modification…" : app?.verif?.phase === "en_cours" ? "En ligne · tests en cours" : "En ligne") : etape === 3 && app?.verif?.phase === "en_cours" ? ((app.verif.en_reparation ?? []).length ? "Bingoo! corrige" : "Bingoo! teste") : `Construction · ${Math.round(pct)} %`}
+          <span className={cx("h-1.5 w-1.5 rounded-full pulse-dot", fini ? "bg-good" : "bg-[#1765E8]")} />{fini ? (occupe ? "Modification…" : app?.verif?.phase === "en_cours" ? "En ligne · tests en cours" : "En ligne") : etape === 3 && app?.verif?.phase === "en_cours" ? ((app.verif.en_reparation ?? []).length ? "Bingoo! corrige" : "Bingoo! teste") : LIMITE_JOUR.test(erreur ?? "") ? "En pause" : `Construction · ${Math.round(pct)} %`}
         </span>
         {!fini && dureeTexte && <span title="Temps réel médian, construction et tests compris, sur les 30 derniers jours" className="hidden md:inline text-[12px] text-white/55">{dureeTexte} en général</span>}
         <div className="flex-1" />
@@ -889,7 +890,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
                   {/il te manque/.test(erreur)
                     ? <button onClick={() => nav("/abonnement")} className="mt-2.5 rounded-lg bg-ink px-4 py-2 text-[13px] font-semibold text-white">Recharger mes crédits</button>
                     : <button onClick={() => { parCredits.current = true; setErreur(null); setEssai((e) => e + 1); }} className="mt-2.5 rounded-lg bg-ink px-4 py-2 text-[13px] font-semibold text-white">Construire avec 60 crédits</button>}
-                </> : /prévues par ta formule aujourd'hui/.test(erreur) ? <>
+                </> : LIMITE_JOUR.test(erreur) ? <>
                   {/* Limite du jour : « Relancer » ne servirait à rien, on montre l'abonnement */}
                   <p>{erreur} Rien n'est perdu : ton projet t'attend ici.</p>
                   <div className="mt-2.5 flex flex-wrap gap-2">
@@ -981,7 +982,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
           </div>
           <div className={cx("relative mx-auto min-h-0 w-full flex-1 overflow-hidden rounded-xl border border-line bg-white shadow-[0_30px_80px_-50px_rgba(21,23,42,.5)] transition-[max-width] duration-500", vue === "tel" ? "max-w-[390px]" : "max-w-none")}>
             {fini ? <iframe ref={cadreRef} key={cle} title={`Aperçu de ${nom}`} src={lienApercu} onLoad={() => pousserOutil()} className={cx("absolute inset-0 h-full w-full border-0", outil && "ring-2 ring-inset ring-[#1765E8]")} />
-              : specEnDirect(app?.brouillon ?? (app?.statut === "pret" ? app?.spec : null)) ? <EnDirect app={app} etape={etape} /> : <Assemblage nom={nom} couleur={couleur} ecrans={ecrans} ecrits={ecrits} etape={etape} />}
+              : specEnDirect(app?.brouillon ?? (app?.statut === "pret" ? app?.spec : null)) ? <EnDirect app={app} etape={etape} /> : <Assemblage nom={nom} couleur={couleur} ecrans={ecrans} ecrits={ecrits} etape={etape} enPause={LIMITE_JOUR.test(erreur ?? "")} />}
             <input ref={fichierImage} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; remplacerImage(f); }} />
             {fini && echangeDe && <div className="absolute left-1/2 top-3 z-20 flex w-[min(560px,calc(100%-24px))] -translate-x-1/2 items-center gap-2 rounded-xl bg-ink/95 p-1.5 shadow-2xl">
               <span className="min-w-0 flex-1 truncate px-2 text-[13px] text-white/85">Clique sur l'autre image à échanger avec {echangeDe.description}</span>
@@ -1132,7 +1133,8 @@ function EnDirect({ app, etape }) {
 }
 
 // Avant que la première version ne s'affiche : un simple état, sans fausse interface dessinée
-function Assemblage({ nom, etape }) {
+function Assemblage({ nom, etape, enPause }) {
+  if (enPause) return <div className="absolute inset-0 grid place-items-center bg-[#FAF9F6] p-6 text-center"><div><p className="text-[16px] font-semibold">{nom ?? "Ta version"} est en pause</p><p className="mt-1 text-[13.5px] text-ink-faint">La construction reprend dès que tu la relances, demain matin ou avec une formule plus grande.</p></div></div>;
   return (
     <div className="absolute inset-0 grid place-items-center bg-[#FAF9F6] p-6 text-center">
       <div>
