@@ -257,7 +257,7 @@ MODELES_SITE.unshift(
   { id: "granit", nom: "Granit", slug: "granit-modele", pour: "Marbrerie funéraire, monuments", mots: /pompes fun[èe]bres|obs[èe]ques|marbrerie|monuments? fun|pierre tombale|tombe|gravure sur pierre/ },
 );
 
-const HORS_MODELES = /\brugby|basket|hand ?ball|volley|hockey|badminton|golf|cyclis|[ée]quitation|centre [ée]questre|karting|tir à l'arc|p[ée]tanque|athl[ée]tisme|escalade|ski\b|surf\b/;
+export const HORS_MODELES = /\brugby|basket|hand ?ball|volley|hockey|badminton|golf|cyclis|[ée]quitation|centre [ée]questre|karting|tir à l'arc|p[ée]tanque|athl[ée]tisme|escalade|ski\b|surf\b/;
 /** Le modèle montre vraiment ce métier : ses mots sont dans la demande (en français), et la demande n'est pas une activité qu'aucun modèle ne montre. */
 export function modeleConvient(m: ModeleSite | null | undefined, texte: string) {
   const t = String(texte ?? "").toLowerCase();

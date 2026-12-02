@@ -1,9 +1,8 @@
-import IDS_BLOCS from "./modeles-fabrique-ids.json" with { type: "json" };
 // Bibliothèque de modèles de sites (28 nov. 2026, choix de Jean) : un site client n'est plus inventé de zéro,
 // il part du site de la bibliothèque le plus proche de sa demande (même premier écran, mêmes mises en page,
 // mêmes polices et couleurs), avec SES textes et SES images. L'aperçu propose les 3 modèles les plus proches.
 import { admin } from "./core.ts";
-import { MODELES_SITE, modeleConvient, modelesSitePour, modeleSiteParId, type ModeleSite } from "./site-modeles-liste.ts";
+import { HORS_MODELES, MODELES_SITE, modeleConvient, modelesSitePour, modeleSiteParId, type ModeleSite } from "./site-modeles-liste.ts";
 export * from "./site-modeles-liste.ts";
 
 /** Ce qu'on reprend d'un modèle : premier écran, plan, mises en page des sections, design, HTML de référence et photo d'en-tête. */
@@ -46,10 +45,13 @@ export async function modelesApercu(texte: string, genre = "vitrine", prefere: s
   const prefereM = modeleSiteParId(prefere);
   // Parmi les modèles qui conviennent, ceux faits de blocs (tirés des maquettes de Jean) d'abord (1er déc. 2026) ;
   // le modèle choisi par le membre dans la galerie reste toujours premier
-  const cand = [...choixIA.map((id) => modeleSiteParId(id)), ...modelesSitePour(texte, genre, 6)].filter(ok) as ModeleSite[];
-  // Le modèle fait de blocs le mieux classé par les mots passe devant le choix de l'IA, s'il est bien du métier demandé
-  const tete = modelesSitePour(texte, genre, 1)[0];
-  const parBlocs = tete && (IDS_BLOCS as string[]).includes(tete.id) && ok(tete) ? [tete, ...cand.filter((m) => m.id !== tete.id)] : cand;
+  // 2 déc. 2026 (Jean : « beaucoup d'erreurs ») : le choix de l'IA, qui a lu la demande et la liste des modèles, passe en
+  // premier et n'est plus écarté par la recherche par mots (une « agence de location de voiture » partait sur l'agence
+  // immobilière parce que les mots du modèle voiture ne contenaient pas « location »). Les mots ne servent plus que si
+  // l'IA n'a rien proposé.
+  const parIA = choixIA.map((id) => modeleSiteParId(id)).filter((m) => m && !HORS_MODELES.test(fr.toLowerCase())) as ModeleSite[];
+  const parMots = modelesSitePour(texte, genre, 6).filter(ok);
+  const parBlocs = parIA.length ? parIA : parMots;
   for (const m of [prefereM, ...parBlocs]) if (m && !ms.some((x) => x.id === m.id) && ms.length < 3) ms.push(m);
   const { data } = await admin.from("saas_apps").select("slug, spec->site->page->images->IMG_1->>url").in("slug", ms.map((m) => m.slug));
   const photo = new Map((data ?? []).map((x: any) => [x.slug, x.url ?? null]));

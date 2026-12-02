@@ -1876,6 +1876,24 @@ if (CONSTRUIRE === "stores") {
   const r4 = await appel("saas-app-stores", { workspace_id: ws, app_id: a.id, plateforme: "ios", quoi: "retirer" });
   const [reste] = await q(`select count(*)::int n from vault.secrets where name like ${lit("stores:" + a.id + "%")}`); console.log(r4.ok && !r4.j?.ios?.cle && reste.n === 0 ? "✓ clé retirée du coffre" : "✗ retrait");
 }
+if (CONSTRUIRE === "comprehension") {
+  // 2 déc. 2026 : des demandes pièges, une par métier ; on lit le métier compris et les modèles proposés (aucune construction)
+  const wsC = await creerEspace("Robot comprehension " + new Date().toISOString().slice(0, 16)); await q(`update workspaces set plan = 'lancer_pro', plan_status = 'active', onboarded = true where id = ${lit(wsC)}`);
+  const DEMANDES = (process.env.IDEE && process.env.IDEE.includes("|") ? process.env.IDEE.split("|") : [
+    "Crée moi un site pour mon agence de location de voiture", "Le site de mon agence immobilière à Lyon", "Site pour ma boulangerie artisanale à Nantes",
+    "Un site pour mon coach sportif à domicile", "Site de mon cabinet d'avocats en droit du travail", "Le site de mon salon de coiffure afro",
+    "Site pour mon food truck de burgers", "Le site de mon garage auto à Rennes", "Site pour mon école de conduite", "Le site de mon chauffeur VTC à Nice",
+    "Site de location de bateaux à Marseille", "Le site de mon club de foot amateur", "Site pour mon mariage le 12 juin", "Site de ma photographe de mariage",
+    "Le site de mon entreprise de nettoyage de bureaux", "Site pour mon fleuriste de quartier", "Site pour ma cave à vins", "Le site de mon hôtel 4 étoiles à Annecy",
+  ]).slice(0, 20);
+  for (const texte of DEMANDES) {
+    const r = await fetch(`${SB}/functions/v1/r/saas-idee-apercu`, { method: "POST", headers: { apikey: ANON, Authorization: `Bearer ${session.access_token}`, "content-type": "application/json" }, body: JSON.stringify({ workspace_id: wsC, texte, type: "site", reponses: [{ q: "Précisions", r: "Rien de plus" }] }) });
+    const j = await r.json().catch(() => ({}));
+    const a = j.apercu ?? {};
+    console.log(`« ${texte} » → métier : ${a.metier ?? "?"} · modèles : ${(a.modeles_site ?? []).map((m) => m.id).join(", ") || "aucun"}${j.questions ? " · (questions)" : ""}${r.ok ? "" : ` · ✗ ${r.status}`}`);
+  }
+  await q(`delete from activity where workspace_id = ${lit(wsC)}`).catch(() => null);
+}
 if (CONSTRUIRE === "gratuit-ia") {
   // Offre gratuite : 3 aperçus par mois sans images IA, aucune construction, moins de 2 centimes d'IA
   const appel = async (route, corps) => { const r = await fetch(`${SB}/functions/v1/r/${route}`, { method: "POST", headers: { apikey: ANON, Authorization: `Bearer ${session.access_token}`, "content-type": "application/json" }, body: JSON.stringify(corps) }); const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch {} return { ok: r.ok, status: r.status, j, t: t.slice(0, 160) }; };
