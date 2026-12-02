@@ -1,3 +1,4 @@
+import { ESSENTIEL_MENSUEL } from "../lib/tarifs-publics";
 // Accueil public de Bingoo! : page Réalisations (nouvelle allure : ciel, mono, citron)
 import { Fragment, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
@@ -56,7 +57,7 @@ export default function Realisations() {
             {!ouvert && i === OUVERTS && (
               <div className="sm:col-span-2 lg:col-span-3 flex flex-col items-center gap-4 rounded-[22px] bg-[#0B1B33] px-6 py-8 text-center text-white sm:flex-row sm:text-left">
                 <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#D9F96B] text-[#0B1B33]"><Cadenas /></span>
-                <span className="min-w-0"><span className="block text-[22px] font-medium tracking-[-.03em]">Débloque tous les modèles</span><span className="mt-1 block text-[15px] text-white/75">Avec Essentiel à 9,99 € par mois, sans engagement : tous les designs, et ton site ou SaaS en ligne.</span></span>
+                <span className="min-w-0"><span className="block text-[22px] font-medium tracking-[-.03em]">Débloque tous les modèles</span><span className="mt-1 block text-[15px] text-white/75">Avec Essentiel à {ESSENTIEL_MENSUEL} HT par mois, sans engagement : tous les designs, et ton site ou SaaS en ligne.</span></span>
                 <button onClick={debloquer} className="ciel-mono shrink-0 rounded-full bg-[#D9F96B] px-5 py-3 text-[11.5px] uppercase tracking-[.12em] text-[#0B1B33] hover:bg-[#E6FB92] sm:ml-auto">Voir tous les modèles →</button>
               </div>
             )}

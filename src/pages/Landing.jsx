@@ -1,3 +1,4 @@
+import { ESSENTIEL_MENSUEL } from "../lib/tarifs-publics";
 import { LANGUES, langueActuelle, choisirLangue } from "../lib/langue";
 import { commencer } from "../lib/invite";
 import { useEffect, useRef, useState } from "react";
@@ -174,9 +175,6 @@ function ChantierFlou({ texte, genre, children }) {
     }).catch(() => {});
   }, [texte, genre]);
   useEffect(() => { const o = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = o; }; }, []);
-  // La fenêtre « On se connaît ? » arrive après le démarrage (environ 2,5 s ; tout de suite si les animations sont réduites)
-  const [pret, setPret] = useState(() => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
-  useEffect(() => { if (pret) return; const t = setTimeout(() => setPret(true), 2500); return () => clearTimeout(t); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return createPortal(
     <div className="fixed inset-0 z-[90] overflow-y-auto bg-white text-left" style={JK} role="dialog" aria-modal="true" aria-label="Crée ton compte pour lancer la construction">
       <style>{`@keyframes flou-shim{0%{background-position:-400px 0}100%{background-position:400px 0}}.flou-sk{background:linear-gradient(90deg,#EEEDEA 0,#F7F6F3 40%,#EEEDEA 80%);background-size:800px 100%;animation:flou-shim 1.6s linear infinite}@media (prefers-reduced-motion: reduce){.flou-sk{animation:none}}`}</style>
@@ -185,34 +183,13 @@ function ChantierFlou({ texte, genre, children }) {
       </div>
       <div className="absolute inset-0 bg-[#15171F]/25" aria-hidden />
       <div className="relative z-[1] flex min-h-full flex-col items-center justify-center gap-5 px-4 py-10">
-        {/* Les premières secondes : Bingoo! démarre sous les yeux du visiteur, puis la fenêtre de compte arrive */}
-        <Demarrage texte={texte} genre={genre} />
-        <div className={cx("w-full transition-all duration-500", pret ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-4 opacity-0")}>{children}</div>
+        <div className="w-full">{children}</div>
       </div>
     </div>,
     document.body,
   );
 }
-const ETAPES_DEMARRAGE = { site: ["Lecture de ton idée", "Choix du modèle et des couleurs", "Plan de tes pages"], video: ["Lecture de ton idée", "Choix du style", "Écriture des scènes"], url: ["Lecture du site", "Relevé du design", "Plan de ta version"], saas: ["Lecture de ton idée", "Choix des écrans", "Plan de ton logiciel"] };
-function Demarrage({ texte, genre }) {
-  const [n, setN] = useState(0);
-  const etapes = ETAPES_DEMARRAGE[genre] ?? ETAPES_DEMARRAGE.saas;
-  useEffect(() => { const ts = etapes.map((_, i) => setTimeout(() => setN(i + 1), 700 * (i + 1))); return () => ts.forEach(clearTimeout); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  return (
-    <div className="w-full max-w-[480px] rounded-2xl bg-[#0B1B33]/80 px-5 py-4 text-white shadow-2xl backdrop-blur" aria-live="polite">
-      <p className="truncate text-[13px] text-white/60">« {String(texte ?? "").slice(0, 90)}{String(texte ?? "").length > 90 ? "…" : ""} »</p>
-      <ul className="mt-2 space-y-1.5 text-[14px]">
-        {etapes.map((e, i) => (
-          <li key={e} className={cx("flex items-center gap-2 transition-opacity duration-300", i < n + 1 ? "opacity-100" : "opacity-30")}>
-            {i < n ? <span className="grid h-4 w-4 place-items-center rounded-full bg-[#D9F96B] text-[10px] font-bold text-[#0B1B33]">✓</span> : <span className="h-4 w-4 animate-pulse rounded-full border-2 border-white/50" />}
-            {e}
-          </li>
-        ))}
-      </ul>
-      <p className="mt-2 text-[12.5px] text-white/60">{n >= etapes.length ? "C'est parti : crée ton compte pour que Bingoo! construise la suite." : "Bingoo! démarre…"}</p>
-    </div>
-  );
-}
+
 
 // Un clic sur un SaaS de la vitrine remplit l'idée (point de départ à adapter)
 // Premiers écrans réels de projets construits par Bingoo! (captures du robot, en visiteur) ; 5e valeur : "site" pour un site vitrine
@@ -589,7 +566,7 @@ function TarifsVerre({ versIdee }) {
   const LUEUR = "border-[#BFE3FF]/60 shadow-[0_0_0_1px_rgba(160,210,255,.25),0_0_42px_rgba(90,170,255,.35),inset_0_0_36px_rgba(140,200,255,.18)]";
   const cartes = [
     ["Gratuit", "0 €", "", "sans carte bancaire", ["1 site à partir d'un modèle, à ton nom et à ta couleur", "Tu le modifies toi-même dans l'atelier", "Avec le badge « Built by Bingoo! »"], "Commencer gratuitement"],
-    ["Essentiel", annee ? "149,90 €" : "14,99 €", annee ? "/an" : "/mois", annee ? "HT, 2 mois offerts" : "HT, sans engagement · 2 mois offerts à l'année", ["1 site ou SaaS en ligne", "Comptes clients et paiements sur ton Stripe", "30 modifications et 5 vidéos par mois"], "Commencer"],
+    ["Essentiel", annee ? "149,90 €" : ESSENTIEL_MENSUEL, annee ? "/an" : "/mois", annee ? "HT, 2 mois offerts" : "HT, sans engagement · 2 mois offerts à l'année", ["1 site ou SaaS en ligne", "Comptes clients et paiements sur ton Stripe", "30 modifications et 5 vidéos par mois"], "Commencer"],
     ["Pro", annee ? "399,90 €" : "39,99 €", annee ? "/an" : "/mois", annee ? "HT, 2 mois offerts" : "HT, sans engagement · 2 mois offerts à l'année", ["Jusqu'à 3 sites ou SaaS en ligne", "Sur ton nom de domaine, sans le badge Bingoo!", "100 modifications et 20 vidéos par mois", "30 crédits offerts chaque mois"], "Commencer"],
   ];
   return (

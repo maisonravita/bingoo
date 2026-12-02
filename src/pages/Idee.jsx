@@ -172,12 +172,18 @@ function textesClient(sp, ap, nom) {
 /** Les textes réécrits pour le client remplacent ceux du modèle, partout (sections et menu) : la mise en page reste. */
 function remplacerTextes(sp, paires) {
   const sections = sp?.site?.page?.sections;
-  if (!sections?.length || !paires?.length || typeof DOMParser === "undefined") return sp;
-  const t = new Map(paires.map(([o, n]) => [o, n]));
+  if (!sections?.length || typeof DOMParser === "undefined") return sp;
+  const t = new Map((paires ?? []).map(([o, n]) => [o, n]));
   const norm = (x) => x.replace(/\s+/g, " ").trim();
   const nv = sections.map((sec) => {
     try {
       const h = new DOMParser().parseFromString(`<body>${sec.html}</body>`, "text/html").body;
+      // Les coordonnées du propriétaire seront configurées dans l’atelier.
+      for (const lien of h.querySelectorAll('a[href^="mailto:" i]')) {
+        lien.removeAttribute("href");
+        lien.setAttribute("aria-disabled", "true");
+        lien.title = "Adresse de contact à configurer dans l’atelier";
+      }
       const w = h.ownerDocument.createTreeWalker(h, NodeFilter.SHOW_TEXT);
       for (let n = w.nextNode(); n; n = w.nextNode()) {
         if (n.parentElement?.closest("style, script, svg")) continue;
@@ -199,7 +205,7 @@ function ModeleReel({ ap, choisir, nom, logo, textes, ecrit }) {
   useEffect(() => { setBase(null); if (!m?.slug) return; supabase.rpc("saas_app_public", { p_slug: m.slug }).then(({ data }) => setBase(data?.spec ? data : false), () => setBase(false)); }, [m?.slug]);
   const spec = useMemo(() => {
     if (!base) return null;
-    let sp = textes?.length ? remplacerTextes(base.spec, textes) : base.spec;
+    let sp = remplacerTextes(base.spec, textes);
     const ancien = String(sp.nom ?? "").trim(), neuf = String(nom ?? "").trim();
     // Textes réécrits avec le nom proposé ; si le client l'a changé, son nom remplace l'ancien partout
     const propose = String(ap.nom ?? "").trim();
@@ -303,11 +309,20 @@ const euros = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace("."
 function useOutilOffert() { return false; }
 function Prix({ ws, type }) {
   const offert = useOutilOffert(ws, type);
-  const [t, setT] = useState(null), [deja, setDeja] = useState(null);
+  const [t, setT] = useState(null), [devis, setDevis] = useState(null);
+  const cle = ws?.id ? [ws.id, ws.plan, ws.periode, type].join("/") : "";
+  const prix = devis?.cle === cle ? devis : null;
   useEffect(() => {
     fn("plans").then(setT).catch(() => setT({}));
-    if (ws?.id) supabase.from("saas_apps").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).not("statut", "in", "(remplace,erreur,validation,retire)").then(({ count }) => setDeja((count ?? 0) > 0));
-  }, [ws?.id]);
+  }, []);
+  useEffect(() => {
+    if (!ws?.id || !paye(ws, ["site", "outil"].includes(type) ? "site" : type)) return;
+    let actif = true;
+    fn("r/construction-prix", { workspace_id: ws.id, type })
+      .then((res) => { if (actif) setDevis({ ...res, cle }); })
+      .catch(() => { if (actif) setDevis({ cle, erreur: true }); });
+    return () => { actif = false; };
+  }, [ws, type, cle]);
   if (!t) return null;
   const outil = type === "outil", site = type === "site" || outil;
   const mois = (k, per = "mois") => (t.plans ?? []).find((p) => p.key === k)?.periodes?.find((x) => x.key === per)?.parMois;
@@ -315,7 +330,13 @@ function Prix({ ws, type }) {
   const lancer = fondateur ?? mois("explorer_pro") ?? 14.99;
   let txt;
   if (offert) txt = <><b>Offert</b> : ta première app web est construite et mis en ligne gratuitement, sans carte bancaire. Pour le modifier en discutant ensuite : formule Essentiel, {euros(mois("explorer_pro") ?? 9.99)} par mois.</>;
-  else if (paye(ws, site ? "site" : type)) txt = deja ? <>Tu as déjà un {site ? "projet" : "SaaS"} en ligne : celui-ci coûte <b>60 crédits</b>, le premier reste en ligne.</> : <><b>Compris dans ta formule</b> : c'est {outil ? "le projet" : site ? "ton site" : "ton SaaS"} de l'abonnement, sans rien payer de plus.</>;
+  else if (paye(ws, site ? "site" : type)) {
+    if (!prix) txt = "Vérification du coût de construction…";
+    else if (prix.erreur) txt = "Le coût de construction est momentanément indisponible.";
+    else if (prix.compris) txt = <><b>Compris dans ta formule.</b> Tu disposes encore d’une place pour ce projet.</>;
+    else if (prix.changement) txt = <>Ta formule annuelle permet de remplacer un projet. Pour garder tes projets actuels en ligne, compte <b>{prix.credits} crédits</b>.</>;
+    else txt = <>Tes places incluses sont utilisées. Ce projet supplémentaire coûte <b>{prix.credits} crédits</b>. Tes projets actuels restent en ligne.</>;
+  }
   else if (!site && ws?.plan === "site" && actif(ws)) txt = <>Ta formule Site construit des sites. Pour {type === "app" ? "une app" : "un SaaS"}, passe à la formule Essentiel : <b>{euros(lancer)} par mois</b>.</>;
   else txt = <>Formule Essentiel : <b>{euros(lancer)} par mois</b>, sans engagement, hébergement inclus. {outil ? "Ton outil" : site ? "Ton site" : type === "app" ? "Ton app" : "Ton SaaS"} est compris dans l'abonnement.</>;
   return <p className="w-full rounded-xl bg-[#F7F7F5] px-3 py-2 text-[13.5px]">{txt}</p>;
@@ -328,6 +349,7 @@ export default function Idee() {
   const [idee] = useState(() => { const x = lire("bingoo-idee"); if (!x?.texte) return x; const t = typeVoulu(x.texte, x.type); if (t === x.type) return x; const y = { ...x, type: t, apercu: undefined, proches: undefined }; ecrire("bingoo-idee", y); return y; });
   useEffect(() => { if (idee?.type === "video") nav("/explorer/motion", { replace: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [etat, setEtat] = useState("charge"), [r, setR] = useState(null), [err, setErr] = useState(null);
+  const [avisQuota, setAvisQuota] = useState("");
   const [reponses, setReponses] = useState([]), [choix, setChoix] = useState({}), [nom, setNom] = useState(""), [busy, setBusy] = useState(false);
   // Idée de site trop courte : 3 questions facultatives avant la construction, pour que la page ait de vraies choses à dire
   // (sinon l'IA redit la même offre dans plusieurs sections). Les réponses partent dans les précisions de l'idée.
@@ -412,6 +434,21 @@ export default function Idee() {
   const lancer = async (quoi, proche) => {
     if (estInvite(session) || !ws) { demanderCompte("Crée ton compte gratuit pour construire ton idée."); return; }
     const ap = avecMarque(r?.apercu, marque);
+    if (quoi === "idee" && paye(ws, ["site", "outil"].includes(idee.type) ? "site" : "saas")) {
+      setBusy(true);
+      setAvisQuota("");
+      try {
+        const { reprise } = await fn("r/construction-disponibilite", { workspace_id: ws.id });
+        if (reprise) {
+          const date = new Date(reprise).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" });
+          setAvisQuota("Limite quotidienne de construction atteinte. Tu peux reprendre le " + date + " (heure locale).");
+          return;
+        }
+      } catch (erreur) {
+        setAvisQuota(erreur?.message || "La vérification du quota a échoué. Réessaie dans un instant.");
+        return;
+      } finally { setBusy(false); }
+    }
     if (quoi === "idee") {
       garderNom(idee.texte, nom.trim() || ap.nom);
       ecrire(`bingoo-reponses-${DOMAINE_IDEE}`, { nom: nom.trim() || ap.nom, clients: ap.cible, mieux: "", angle: null });
@@ -567,6 +604,7 @@ export default function Idee() {
             </div>}
             <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-line pt-5">
               <Prix ws={ws} type={idee.type} />
+              {avisQuota && <p role="alert" className="w-full text-sm font-semibold text-ink">{avisQuota}</p>}
               <button disabled={busy || nom.trim().length < 2} onClick={() => lancer("idee")} className="rounded-full bg-accent px-7 py-3.5 text-[16px] font-bold text-white shadow-[0_12px_30px_-14px_rgba(226,85,35,.9)] disabled:opacity-50">{busy ? "Un instant…" : offert ? `Construire ${nom.trim() || ap.nom} gratuitement` : `Construire ${nom.trim() || ap.nom}`}</button>
               <p className="text-[13px] text-ink-soft">{site ? <>Bingoo! écrit tes textes, met ton site en ligne et teste ton espace gérant. Tu vérifies ensuite tes prix et tes horaires.</> : outil ? <>Bingoo! l'écrit avec un design fait pour ton idée, l'essaie clic par clic, corrige, puis le met en ligne. Tu le modifies ensuite en discutant.</> : <>Bingoo! le construit, teste chaque écran comme un vrai utilisateur, corrige, puis le met en ligne.{idee.type === "app" ? " Tu l'essaies ensuite sur ton téléphone dans Expo Go (gratuit). La publication sur l'App Store et Google Play arrive bientôt." : ""}</>}</p>
             </div>

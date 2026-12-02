@@ -8,8 +8,21 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const slugCat = (c) => String(c).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 async function rest(path) {
   const r = await fetch(`${URL_}/rest/v1/${path}`, { headers: { apikey: KEY, Authorization: `Bearer ${KEY}` } });
+  if (r.status === 401 || r.status === 403) return null;
   if (!r.ok) throw new Error(`base ${r.status}`);
   return r.json();
+}
+// When the full directory is private, reuse the same approved public examples as Explorer.
+async function exemplesPublics() {
+  const response = await fetch(`${URL_}/rest/v1/rpc/saas_decouvrir`, {
+    method: "POST",
+    headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" },
+    body: "{}",
+  });
+  if (!response.ok) throw new Error(`catalogue ${response.status}`);
+  const { clairs } = await response.json();
+  if (!Array.isArray(clairs)) throw new Error("Catalogue indisponible");
+  return clairs;
 }
 const date = (d) => d ? new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "";
 const prix = (s) => s.prix_entree_eur != null ? `dès ${s.prix_entree_eur} € par mois` : s.sur_devis ? "sur devis" : "non affiché";
@@ -39,27 +52,29 @@ export default async function handler(req, res) {
     const cat = String(u.searchParams.get("c") || "");
     res.setHeader("Cache-Control", "public, s-maxage=43200, stale-while-revalidate=86400");
     if (u.searchParams.get("sitemap")) {
-      const rows = await rest("saas_public?select=domaine,lu_at&limit=20000");
+      const rows = await rest("saas_public?select=domaine,lu_at&limit=20000") ?? await exemplesPublics();
       res.setHeader("Content-Type", "application/xml; charset=utf-8");
       return res.end(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${SITE}/saas</loc></url>${rows.map((r) => `<url><loc>${SITE}/saas/${esc(r.domaine)}</loc>${r.lu_at ? `<lastmod>${r.lu_at.slice(0, 10)}</lastmod>` : ""}</url>`).join("")}</urlset>`);
     }
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     if (!d) {
-      const rows = await rest("saas_public?select=domaine,nom,categorie&order=nom&limit=20000");
+      const rows = await rest("saas_public?select=domaine,nom,categorie&order=nom&limit=20000") ?? await exemplesPublics();
       const parCat = new Map(); for (const r of rows) parCat.set(r.categorie, [...(parCat.get(r.categorie) ?? []), r]);
       const liste = cat ? [...parCat.entries()].filter(([c]) => slugCat(c) === cat) : [...parCat.entries()].sort((a, b) => b[1].length - a[1].length);
-      const corps = `<h1>${cat && liste[0] ? `Logiciels SaaS : ${esc(liste[0][0])}` : "Tous les logiciels SaaS suivis par Bingoo!"}</h1><p class="lead">${rows.length.toLocaleString("fr-FR")} logiciels, leurs prix, leurs formules et leurs recrutements, relus chaque semaine sur leurs propres sites.</p>
+      const corps = `<h1>${cat && liste[0] ? `Logiciels SaaS : ${esc(liste[0][0])}` : "Annuaire public des logiciels SaaS"}</h1><p class="lead">${rows.length.toLocaleString("fr-FR")} logiciels consultables dans l’annuaire public.</p>
 ${cat ? "" : `<div>${[...parCat.keys()].map((c) => `<a class="tag" href="${SITE}/saas?c=${slugCat(c)}">${esc(c)} (${parCat.get(c).length})</a>`).join("")}</div>`}
 ${liste.map(([c, l]) => `<h2>${esc(c)}</h2><ul class="l">${l.slice(0, cat ? 2000 : 12).map((s) => `<li><a href="${SITE}/saas/${esc(s.domaine)}">${esc(s.nom)}</a><span style="color:var(--faint)">${esc(s.domaine)}</span></li>`).join("")}</ul>${!cat && l.length > 12 ? `<p><a href="${SITE}/saas?c=${slugCat(c)}">Voir les ${l.length} logiciels ${esc(c)}</a></p>` : ""}`).join("")}`;
       return res.end(page({ titre: cat && liste[0] ? `${liste[0][0]} : les logiciels SaaS, leurs prix et formules | Bingoo!` : "Tous les logiciels SaaS : prix, formules, recrutements | Bingoo!", description: "Les prix, formules, essais gratuits et recrutements des logiciels SaaS, relus chaque semaine sur leurs sites.", canon: `${SITE}/saas${cat ? `?c=${cat}` : ""}`, corps }));
     }
-    const [s] = await rest(`saas_public?select=*&domaine=eq.${encodeURIComponent(d)}&limit=1`);
+    const details = await rest(`saas_public?select=*&domaine=eq.${encodeURIComponent(d)}&limit=1`);
+    const exemples = details === null ? await exemplesPublics() : null;
+    const s = exemples ? exemples.find(row => row.domaine === d) : details[0];
     if (!s) { res.statusCode = 404; return res.end(page({ titre: "Logiciel introuvable | Bingoo!", description: "Ce logiciel n'est pas dans la base.", canon: `${SITE}/saas`, corps: `<h1>Ce logiciel n'est pas encore suivi.</h1><p class="lead"><a href="${SITE}/saas">Voir tous les SaaS</a></p>` })); }
-    const alt = await rest(`saas_public?select=domaine,nom,prix_entree_eur,sur_devis,gratuit,pays&categorie=eq.${encodeURIComponent(s.categorie)}&domaine=neq.${encodeURIComponent(d)}&order=postes.desc.nullslast&limit=8`);
+    const alt = exemples ? exemples.filter(row => row.domaine !== d && row.categorie === s.categorie).slice(0, 8) : await rest(`saas_public?select=domaine,nom,prix_entree_eur,sur_devis,gratuit,pays&categorie=eq.${encodeURIComponent(s.categorie)}&domaine=neq.${encodeURIComponent(d)}&order=postes.desc.nullslast&limit=8`) ?? [];
     const annee = new Date().getFullYear();
     const corps = `<h1>${esc(s.nom)} : prix, formules et alternatives</h1><p class="lead">${esc(s.description)}${s.cible ? ` Pour ${esc(s.cible.charAt(0).toLowerCase() + s.cible.slice(1))}` : ""}</p>
 <div class="g"><div class="c"><small>Prix d'entrée</small><b>${esc(prix(s))}</b>${s.lien_prix ? `<small><a href="${esc(s.lien_prix)}" rel="nofollow noopener" target="_blank">page des tarifs</a></small>` : ""}</div>
-<div class="c"><small>Version gratuite ou essai</small><b>${s.gratuit ? "Version gratuite" : s.essai ? (/\d/.test(s.essai) ? `Essai ${esc(s.essai)}` : "Essai gratuit") : "Non"}</b></div>
+<div class="c"><small>Version gratuite ou essai</small><b>${s.gratuit ? "Version gratuite" : s.essai ? (/\d/.test(s.essai) ? `Essai ${esc(s.essai)}` : "Essai gratuit") : s.gratuit == null && s.essai == null ? "Non renseigné" : "Non"}</b></div>
 <div class="c"><small>Recrute</small><b>${s.recrute ? `Oui${s.postes ? ` · ${s.postes} postes` : ""}` : "Pas d'offre lue"}</b></div>
 <div class="c"><small>Dernière nouveauté publiée</small><b>${s.nouveaute ? date(s.nouveaute) : "Non trouvée"}</b></div></div>
 ${(s.formules ?? []).length ? `<h2>Les formules de ${esc(s.nom)}</h2><ul class="l">${s.formules.map((f) => `<li><span>${esc(f.nom)}</span><b>${esc(f.prix)}</b></li>`).join("")}</ul>` : ""}
@@ -68,6 +83,6 @@ ${alt.length ? `<h2>Alternatives à ${esc(s.nom)} en ${annee}</h2><ul class="l">
     const jsonld = { "@context": "https://schema.org", "@type": "SoftwareApplication", name: s.nom, applicationCategory: "BusinessApplication", operatingSystem: "Web", url: `https://${s.domaine}`, description: s.description, ...(s.prix_entree_eur != null ? { offers: { "@type": "Offer", price: String(s.prix_entree_eur), priceCurrency: "EUR" } } : {}) };
     return res.end(page({ titre: `${s.nom} : prix, formules et alternatives (${annee}) | Bingoo!`, description: `${s.nom} : ${prix(s)}${s.gratuit ? ", version gratuite" : s.essai ? ", essai gratuit" : ""}. Formules, recrutement et alternatives, relevés le ${date(s.lu_at)}.`, canon: `${SITE}/saas/${s.domaine}`, corps, jsonld }));
   } catch (e) {
-    res.statusCode = 500; res.setHeader("Content-Type", "text/plain; charset=utf-8"); return res.end("Page indisponible pour l'instant.");
+    res.setHeader("Cache-Control", "no-store"); res.statusCode = 500; res.setHeader("Content-Type", "text/plain; charset=utf-8"); return res.end("Page indisponible pour l'instant.");
   }
 }
