@@ -334,6 +334,7 @@ export default function Idee() {
   const [idee] = useState(() => { const x = lire("bingoo-idee"); if (!x?.texte) return x; const t = typeVoulu(x.texte, x.type); if (t === x.type) return x; const y = { ...x, type: t, apercu: undefined, proches: undefined }; ecrire("bingoo-idee", y); return y; });
   useEffect(() => { if (idee?.type === "video") nav("/explorer/motion", { replace: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [etat, setEtat] = useState("charge"), [r, setR] = useState(null), [err, setErr] = useState(null);
+  const [avisQuota, setAvisQuota] = useState("");
   const [reponses, setReponses] = useState([]), [choix, setChoix] = useState({}), [nom, setNom] = useState(""), [busy, setBusy] = useState(false);
   // Idée de site trop courte : 3 questions facultatives avant la construction, pour que la page ait de vraies choses à dire
   // (sinon l'IA redit la même offre dans plusieurs sections). Les réponses partent dans les précisions de l'idée.
@@ -418,6 +419,21 @@ export default function Idee() {
   const lancer = async (quoi, proche) => {
     if (estInvite(session) || !ws) { demanderCompte("Crée ton compte gratuit pour construire ton idée."); return; }
     const ap = avecMarque(r?.apercu, marque);
+    if (quoi === "idee" && paye(ws, ["site", "outil"].includes(idee.type) ? "site" : "saas")) {
+      setBusy(true);
+      setAvisQuota("");
+      try {
+        const { reprise } = await fn("r/construction-disponibilite", { workspace_id: ws.id });
+        if (reprise) {
+          const date = new Date(reprise).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" });
+          setAvisQuota("Limite quotidienne de construction atteinte. Tu peux reprendre le " + date + " (heure locale).");
+          return;
+        }
+      } catch (erreur) {
+        setAvisQuota(erreur?.message || "La vérification du quota a échoué. Réessaie dans un instant.");
+        return;
+      } finally { setBusy(false); }
+    }
     if (quoi === "idee") {
       garderNom(idee.texte, nom.trim() || ap.nom);
       ecrire(`bingoo-reponses-${DOMAINE_IDEE}`, { nom: nom.trim() || ap.nom, clients: ap.cible, mieux: "", angle: null });
@@ -573,6 +589,7 @@ export default function Idee() {
             </div>}
             <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-line pt-5">
               <Prix ws={ws} type={idee.type} />
+              {avisQuota && <p role="alert" className="w-full text-sm font-semibold text-ink">{avisQuota}</p>}
               <button disabled={busy || nom.trim().length < 2} onClick={() => lancer("idee")} className="rounded-full bg-accent px-7 py-3.5 text-[16px] font-bold text-white shadow-[0_12px_30px_-14px_rgba(226,85,35,.9)] disabled:opacity-50">{busy ? "Un instant…" : offert ? `Construire ${nom.trim() || ap.nom} gratuitement` : `Construire ${nom.trim() || ap.nom}`}</button>
               <p className="text-[13px] text-ink-soft">{site ? <>Bingoo! écrit tes textes, met ton site en ligne et teste ton espace gérant. Tu vérifies ensuite tes prix et tes horaires.</> : outil ? <>Bingoo! l'écrit avec un design fait pour ton idée, l'essaie clic par clic, corrige, puis le met en ligne. Tu le modifies ensuite en discutant.</> : <>Bingoo! le construit, teste chaque écran comme un vrai utilisateur, corrige, puis le met en ligne.{idee.type === "app" ? " Tu l'essaies ensuite sur ton téléphone dans Expo Go (gratuit). La publication sur l'App Store et Google Play arrive bientôt." : ""}</>}</p>
             </div>
