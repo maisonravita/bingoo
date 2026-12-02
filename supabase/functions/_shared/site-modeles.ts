@@ -51,6 +51,9 @@ export async function modelesApercu(texte: string, genre = "vitrine", prefere: s
   // l'IA n'a rien proposé.
   const parIA = choixIA.map((id) => modeleSiteParId(id)).filter((m) => m && !HORS_MODELES.test(fr.toLowerCase())) as ModeleSite[];
   const parMots = modelesSitePour(texte, genre, 6).filter(ok);
+  // Les trois premiers modèles écrits par l'IA (avant les maquettes de Jean) passent après les autres choix de l'IA
+  const ANCIENS = new Set(["atelier-meche", "hotel-des-quais", "nocta"]);
+  parIA.sort((a, b) => Number(ANCIENS.has(a.id)) - Number(ANCIENS.has(b.id)));
   const parBlocs = parIA.length ? parIA : parMots;
   for (const m of [prefereM, ...parBlocs]) if (m && !ms.some((x) => x.id === m.id) && ms.length < 3) ms.push(m);
   const { data } = await admin.from("saas_apps").select("slug, spec->site->page->images->IMG_1->>url").in("slug", ms.map((m) => m.slug));
