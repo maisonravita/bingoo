@@ -16,6 +16,35 @@ import { DUREE, FORMATS, dessiner, exporterVideo, graineDe, preparerPolice } fro
 import { AMBIANCES, ecouterMusique, tempoMusique } from "../lib/musiqueVideo";
 import { caleSurTempo, coupesScenes, dessinerScenes, dureeTotale, policeMotion, sousInstants } from "../lib/motion";
 
+// La galerie des modèles (les vidéos de l'accueil) : un clic sur « Reproduire » refait la même vidéo au nom du membre.
+// genre : "site" (filme son site construit par Bingoo!), "script" (scénario gardé : même vidéo, textes réécrits), "style" (même allure)
+const MODELES_MOTION = [
+  { f: "atelio", nom: "Atelio", quoi: "Assistant IA · style Lueur", genre: "script", look: "lueur" },
+  { f: "trame-film", nom: "Trame", quoi: "Logiciel d'artisans · style Film", genre: "script", look: "film" },
+  { f: "lancement-bingoo", nom: "Lancement", quoi: "Ton site qui se construit · 30 s", genre: "site", k: "lancement" },
+  { f: "showreel-bingoo", nom: "Showreel", quoi: "Tes pages en bande démo · 18 s", genre: "site", k: "showreel" },
+  { f: "typo-bingoo", nom: "Typo cinétique", quoi: "Ton nom en géant · 20 s", genre: "site", k: "typo" },
+  { f: "vitrine3d-comptoir", nom: "Vitrine 3D", quoi: "Ton site survolé en 3D", genre: "site", k: "vitrine3d", paysage: true },
+  { f: "promo-comptoir", nom: "Promo", quoi: "La pub de ton jeu concours · 25 s", genre: "site", k: "promo" },
+  { f: "atelier-meche", nom: "Atelier Mèche", quoi: "Salon de coiffure · style Nuit", genre: "style", look: "nuit" },
+  { f: "kalia", nom: "Kalia", quoi: "Assistant pour restaurants · style Nuit", genre: "style", look: "nuit" },
+  { f: "bingoo-prisme", nom: "Prisme", quoi: "Doux et irisé", genre: "style", look: "prisme" },
+  { f: "bingoo-declic", nom: "Déclic", quoi: "Du chaos à l'ordre", genre: "style", look: "declic" },
+  { f: "bingoo-ere", nom: "Film produit", quoi: "Une nouvelle ère · style Clair", genre: "style", look: "clair" },
+];
+function TuileModele({ m, choisir }) {
+  const ref = useRef(null), src = m.paysage ? `/videos/paysage/${m.f}` : `/videos/${m.f}`;
+  return (
+    <div className="overflow-hidden rounded-2xl border border-line bg-white" onMouseEnter={() => ref.current?.play().catch(() => {})} onMouseLeave={() => ref.current?.pause()}>
+      <video ref={ref} src={`${src}.mp4`} poster={`${src}.jpg`} muted loop playsInline preload="none" className={cx("block w-full bg-[#0B1B33] object-cover", m.paysage ? "aspect-video" : "aspect-[9/12]")} aria-label={`Modèle ${m.nom}`} />
+      <div className="p-2.5">
+        <p className="text-[13px] font-bold leading-tight">{m.nom}</p>
+        <p className="mt-0.5 text-[11.5px] leading-snug text-ink-soft">{m.quoi}</p>
+        <button type="button" onClick={() => choisir(m)} className="mt-2 w-full rounded-lg bg-ink py-1.5 text-[12.5px] font-semibold text-white hover:bg-ink/85">Reproduire</button>
+      </div>
+    </div>
+  );
+}
 const lire = (k) => { try { return JSON.parse(localStorage.getItem(k) ?? "null"); } catch { return null; } };
 const IDEES = ["Ajoute mon logo", "Plus dynamique", "Fond blanc", "Accroche plus forte", "Ajoute un mot géant qui claque", "Mets-la en bleu marine", "Termine par mon site"];
 const EXEMPLES = ["Une vidéo pour présenter mon salon de barbier à Lyon", "Le teaser de l'ouverture de ma boulangerie le 3 décembre", "Une pub pour mon coaching sportif en ligne"];
@@ -198,6 +227,16 @@ export default function Motion() {
 
   // Ses propres photos et vidéos (3 au plus) : elles passent en plein écran dans la prochaine vidéo créée, jamais retouchées.
   // Une photo est réduite ici avant l'envoi ; une vidéo part directement dans le dossier de son espace.
+  const [modele, setModele] = useState(null), [besoinSite, setBesoinSite] = useState(null), saisieRef = useRef(null);
+  const reproduire = (m) => {
+    if (m.genre === "site") {
+      if (!monApp?.spec?.site?.page) { setBesoinSite(m); return; }
+      if (m.k === "vitrine3d") setVitrine3d(true); else if (m.k === "promo") setPromo(true); else setFilm(m.k);
+      return;
+    }
+    setBesoinSite(null); setModele(m); setStyleVideo(m.look ?? "");
+    setTimeout(() => saisieRef.current?.focus(), 50);
+  };
   const [styleVideo, setStyleVideo] = useState(() => { // le style du modèle choisi sur l'accueil, s'il a été cliqué il y a moins de 30 minutes
     try { const x = JSON.parse(localStorage.getItem("bingoo-style-video") ?? "null"); return x?.look && Date.now() - Number(x.at ?? 0) < 30 * 6e4 ? String(x.look) : ""; } catch { return ""; } }), [medias, setMedias] = useState([]), [envoiMedia, setEnvoiMedia] = useState(false), fichiersMedia = useRef(null);
   async function ajouterMedias(liste) {
@@ -234,8 +273,8 @@ export default function Motion() {
     const n = fil.length;
     setFil((l) => [...l, { moi: t, etat: "encours", creer }]); setSaisie(""); setBusy(true);
     try {
-      const v = creer ? await fn("r/video-creer", { workspace_id: ws.id, texte: t, format, ...(monApp && (avecProduit ?? parleDe(t, monApp)) ? { app_id: monApp.id } : {}), ...(styleVideo ? { look: styleVideo } : {}), photos: medias.filter((m) => m.type === "photo").map((m) => m.url), videos: medias.filter((m) => m.type === "video").map((m) => m.url) }) : await fn("r/video-retouche", { workspace_id: ws.id, video_id: sel.id, demande: t, format });
-      setVideos((l) => [v, ...(l ?? [])]); setSel(v); setLecture(true); if (creer) { setMedias([]); try { localStorage.removeItem("bingoo-style-video"); } catch { /* stockage indisponible */ } }
+      const v = creer ? await fn("r/video-creer", { workspace_id: ws.id, texte: t, format, ...(monApp && (avecProduit ?? parleDe(t, monApp)) ? { app_id: monApp.id } : {}), ...(styleVideo ? { look: styleVideo } : {}), ...(modele?.genre === "script" ? { modele: modele.f } : {}), photos: medias.filter((m) => m.type === "photo").map((m) => m.url), videos: medias.filter((m) => m.type === "video").map((m) => m.url) }) : await fn("r/video-retouche", { workspace_id: ws.id, video_id: sel.id, demande: t, format });
+      setVideos((l) => [v, ...(l ?? [])]); setSel(v); setLecture(true); if (creer) { setMedias([]); setModele(null); try { localStorage.removeItem("bingoo-style-video"); } catch { /* stockage indisponible */ } }
       const lm = creer ? memoLogo() : null; if (lm?.url) await poserLogo(v, lm).catch(() => null);
       setFil((l) => l.map((x, k) => (k === n ? { ...x, etat: "ok", note: v.script?.note } : x)));
     } catch (e) {
@@ -265,24 +304,17 @@ export default function Motion() {
         </div>
         <div ref={bas} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-[14px]">
           {(!ws?.plan || ws.plan === "essai") && <div className="rounded-xl border border-[#1765E8]/30 bg-[#FFF4EE] p-3 text-[13px]"><b>Les vidéos sont dans les formules.</b> Essentiel : 5 vidéos par mois. Pro : 20 par mois. <button onClick={() => nav("/abonnement")} className="font-semibold text-[#1765E8] underline">Voir les formules</button></div>}
-          {!sel && !fil.length && monApp?.spec?.site?.page && ws?.plan && ws.plan !== "essai" && <button onClick={() => setVitrine3d(true)} className="block w-full overflow-hidden rounded-2xl border border-[#1765E8]/25 bg-white text-left shadow-[0_10px_30px_-22px_rgba(23,101,232,.8)] hover:border-[#1765E8]/60">
-            <video src="/videos/paysage/vitrine3d-comptoir.mp4" poster="/videos/paysage/vitrine3d-comptoir.jpg" muted loop autoPlay playsInline className="block aspect-video w-full object-cover" />
-            <span className="block p-3"><span className="text-[11.5px] font-bold uppercase tracking-wide text-[#1765E8]">Nouveau · Vitrine 3D</span><b className="mt-0.5 block text-[14.5px]">Filmer {monApp.spec?.nom ?? "mon site"} en 3D</b><span className="mt-0.5 block text-[12.5px] text-ink-soft">Ton vrai site survolé en 3D, avec les objets de ton métier. Prêt en une minute.</span></span>
-          </button>}
-          {!sel && !fil.length && monApp?.spec?.site?.page && ws?.plan && ws.plan !== "essai" && <button onClick={() => setPromo(true)} className="flex w-full items-center gap-3 overflow-hidden rounded-2xl border border-line bg-white p-2 text-left hover:border-ink/30">
-            <video src="/videos/promo-comptoir.mp4" poster="/videos/promo-comptoir.jpg" muted loop autoPlay playsInline className="h-[150px] w-[84px] shrink-0 rounded-xl object-cover" />
-            <span className="block"><span className="text-[11.5px] font-bold uppercase tracking-wide text-[#1765E8]">Nouveau · Promo</span><b className="mt-0.5 block text-[14.5px]">La pub de ton jeu concours</b><span className="mt-0.5 block text-[12.5px] text-ink-soft">25 s en vertical pour TikTok et Reels, avec tes photos. Prête en une minute.</span></span>
-          </button>}
-          {!sel && !fil.length && monApp?.spec?.site?.page && ws?.plan && ws.plan !== "essai" && <div className="grid grid-cols-2 gap-2">{[["lancement", "Lancement", "Ta phrase tapée, ton site qui se construit et sort de l'écran. 30 s."], ["showreel", "Showreel", "Tes pages en bande démo : mur 3D, plongée, carrousel. 18 s."], ["typo", "Typo cinétique", "Ton nom en géant, tes photos dans les lettres, coupes franches. 20 s."]].map(([k, t, d]) => (
-            <button key={k} onClick={() => setFilm(k)} className="overflow-hidden rounded-2xl border border-line bg-white text-left hover:border-ink/30">
-              <video src={`/videos/paysage/${k}-bingoo.mp4`} poster={`/videos/paysage/${k}-bingoo.jpg`} muted loop autoPlay playsInline className="block aspect-video w-full object-cover" />
-              <span className="block p-2.5"><span className="text-[11px] font-bold uppercase tracking-wide text-[#1765E8]">Nouveau · {t}</span><span className="mt-0.5 block text-[12px] leading-snug text-ink-soft">{d}</span></span>
-            </button>))}</div>}
+          {!sel && !fil.length && <div>
+            <p className="font-semibold">Choisis un modèle et reproduis-le à ton nom</p>
+            <p className="mt-0.5 text-[12.5px] text-ink-soft">Survole pour le voir bouger. « Reproduire » refait la même vidéo avec ton nom et ton activité.</p>
+            {besoinSite && <div className="mt-2 rounded-xl border border-[#1765E8]/30 bg-[#F3F7FF] p-3 text-[13px]"><b>{besoinSite.nom}</b> filme ton site construit par Bingoo! : crée d'abord ton site, puis reviens ici. <button onClick={() => nav("/explorer/nouveau")} className="font-semibold text-[#1765E8] underline">Créer mon site</button></div>}
+            <div className="mt-3 grid grid-cols-2 gap-2.5">{MODELES_MOTION.map((m) => <TuileModele key={m.f} m={m} choisir={reproduire} />)}</div>
+          </div>}
           {film && monApp && <Suspense fallback={null}><FilmSite ws={ws} app={monApp} style={film} fermer={() => setFilm(null)} /></Suspense>}
           {promo && monApp && <Suspense fallback={null}><Promo ws={ws} app={monApp} fermer={() => setPromo(false)} /></Suspense>}
           {vitrine3d && monApp && <Suspense fallback={null}><Vitrine3D ws={ws} app={monApp} fermer={() => setVitrine3d(false)} /></Suspense>}
           {!sel && !fil.length && <div className="rounded-2xl bg-[#F7F5F1] p-4">
-            <p className="font-semibold">Décris ta vidéo en une phrase.</p>
+            <p className="font-semibold">Ou décris ta vidéo en une phrase.</p>
             <p className="mt-1 text-ink-soft">Pour quoi, pour qui : Bingoo! écrit le scénario, choisit les couleurs et l'anime tout de suite. 20 secondes, en vertical, carré ou paysage, avec une musique libre de droits.</p>
             <div className="mt-3 flex flex-wrap gap-1.5">{EXEMPLES.map((x) => <button key={x} onClick={() => setSaisie(x)} className="rounded-full border border-line bg-white px-3 py-1.5 text-left text-[12.5px] hover:border-ink/30">{x}</button>)}</div>
           </div>}
@@ -302,6 +334,7 @@ export default function Motion() {
               <p className="text-ink-faint">{(script.ecrans ?? []).map((e) => e.titre).join(" · ")}</p><p className="text-ink-faint">{(script.benefices ?? []).join(" · ")}</p><p className="font-semibold text-[#1765E8]">{script.appel}</p></div></details>}
         </div>
         <form onSubmit={(e) => { e.preventDefault(); envoyer(); }} className="border-t border-line p-3">
+          {modele && !sel && <div className="mb-1.5 flex items-center gap-2 rounded-xl bg-[#EEF4FF] px-3 py-2 text-[13px]"><span className="min-w-0 flex-1"><b>Modèle : {modele.nom}</b> · écris ton nom et ton activité, Bingoo! refait la même vidéo pour toi.</span><button type="button" onClick={() => { setModele(null); setStyleVideo(""); }} aria-label="Retirer le modèle" className="text-ink-soft hover:text-ink">×</button></div>}
           {sel && !busy && !saisie && <div className="mb-1.5 flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]">{IDEES.map((x) => <button key={x} type="button" onClick={() => setSaisie(x)} className="shrink-0 rounded-full border border-line bg-white px-3 py-1 text-[12px] font-medium text-ink-soft hover:text-ink">{x}</button>)}</div>}
           {monApp && !sel && <label className="mb-1.5 flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-[#FCFBF9] px-3 py-2 text-[13px]">
             <input type="checkbox" checked={avecProduit ?? parleDe(saisie, monApp)} onChange={(e) => setAvecProduit(e.target.checked)} className="h-4 w-4 accent-[#1765E8]" />
@@ -314,7 +347,7 @@ export default function Motion() {
             </div>}
             <textarea value={saisie} onChange={(e) => setSaisie(e.target.value)} rows={2} disabled={busy} maxLength={800}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); envoyer(); } }}
-              placeholder={sel ? "Demande un changement (ex. : fond blanc, plus court, change l'accroche)…" : "Ex. : une vidéo pour présenter mon salon de barbier"} className="block w-full resize-none bg-transparent px-1.5 text-[14.5px] outline-none placeholder:text-ink-faint" />
+              ref={saisieRef} placeholder={sel ? "Demande un changement (ex. : fond blanc, plus court, change l'accroche)…" : modele ? `Ton nom et ton activité (ex. : Kiosque, l'appli de réservation de mon food truck à Lille)` : "Ex. : une vidéo pour présenter mon salon de barbier"} className="block w-full resize-none bg-transparent px-1.5 text-[14.5px] outline-none placeholder:text-ink-faint" />
             <div className="flex items-center justify-between">
               <input ref={fichier} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { choisirLogo(e.target.files?.[0]); e.target.value = ""; }} />
               <button type="button" onClick={() => fichier.current?.click()} disabled={busy || envoiLogo} className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-[12.5px] font-semibold text-ink-soft hover:bg-[#F1EFEA] hover:text-ink disabled:opacity-40">

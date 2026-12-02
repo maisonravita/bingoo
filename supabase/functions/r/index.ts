@@ -1,5 +1,6 @@
 // Fonction « r » : Bingoo! Radar, Espion et Studio (modules de croissance), séparée pour des mises à jour légères.
 import { HttpError, json, readJson, refuserInvite, wrap } from "../_shared/http.ts";
+import MODELES_VIDEO from "../_shared/modeles-video.json" with { type: "json" };
 import { admin, askJson, aiBudget, aiSpent, COUT_CREDITS, RETOUCHES_MOIS, RETOUCHES_PAR_CREDIT, retoucheDirecte, retoucheAnnulee, avecRetouche, limiteMois, limitesDe, utiliseMois, creditsDepenser, creditsRendre, creditsSolde, log, quota, requireMember, setAi, type Prospect, APERCUS_GRATUITS, monthStart, marqueBlanche } from "../_shared/core.ts";
 // Identifiant de l'app sur les stores (bundle iOS = paquet Android) : fr.bingoo.<slug>, lettres et chiffres seulement
 const identifiantStore = (slug: string) => "fr.bingoo." + (String(slug).toLowerCase().replace(/[^a-z0-9]+/g, "").replace(/^[0-9]+/, "") || "app").slice(0, 40);
@@ -2241,6 +2242,12 @@ JSON seul : { "objets": ["description anglaise courte et précise de l'objet 1 (
     // Images : les photos du membre (déposées chez Bingoo!) passent d'abord ; les images créées sont réservées aux offres payantes
     const prefixeImg = admin.storage.from("apps").getPublicUrl("images/").data.publicUrl;
     const photosVideo = (Array.isArray(b.photos) ? b.photos : []).map((u: unknown) => String(u ?? "")).filter((u: string) => u.startsWith(prefixeImg) && /\.(jpg|png|webp)$/.test(u) && !/["<>\s]/.test(u)).slice(0, 3);
+    // « Reproduire » un modèle de la galerie : même vidéo (scènes, ordre, durées, style, police), textes réécrits pour le membre
+    const modeleVideo = (MODELES_VIDEO as Record<string, any>)[String(b.modele ?? "")] ?? null;
+    if (modeleVideo) {
+      const { videoLibreRetouche } = await import("../_shared/app-video.ts");
+      sc = await videoLibreRetouche(modeleVideo, `Refais EXACTEMENT cette vidéo pour une autre activité : ${texte}. Remplace le nom par celui de cette activité (s'il n'est pas donné, invente un nom court et crédible) et réécris TOUS les textes pour elle, avec ses mots à elle, à la même longueur. Garde le même nombre de scènes, le même ordre, les mêmes types, les mêmes durées, les mêmes fonds, le même style (look) et la même couleur, sauf si l'activité appelle clairement une autre couleur.`, texte);
+    } else
     try { sc = await videoLibre(produit?.nom ? `${texte} (le logiciel s'appelle « ${produit.nom} » : c'est ce nom-là, jamais un autre)` : texte, produit?.titres ?? [], { look: Object.keys(LOOKS_VIDEO).includes(String(b.look ?? "")) ? String(b.look) : undefined, photos: photosVideo, videos: (Array.isArray(b.videos) ? b.videos : []).map((u: unknown) => String(u ?? "")).filter((u: string) => u.startsWith(admin.storage.from("apps").getPublicUrl(`videos/${ws.id}/`).data.publicUrl) && /^[^"<>\s?#]+\.(mp4|webm)$/.test(u)).slice(0, 3), images: !produit && ws.plan !== "essai", clips: !produit && ws.plan !== "essai" && Deno.env.get("CLIPS_VIDEO") === "oui" && userId === "ff2e0bc3-a5dd-46c8-80e7-45bf334dd807" /* clips animés coupés (26/11, environ 0,50 € le clip) : seulement si le secret CLIPS_VIDEO vaut « oui », et pour le compte robot */ }); } catch (e) { if ((e as any)?.status === 400) throw new HttpError(400, (e as Error).message); throw e; }
     const { categorieDesign, tirerDesign } = await import("../_shared/design.ts");
     const d: any = tirerDesign(categorieDesign(String(sc.secteur_en ?? "") || texte));
@@ -2248,7 +2255,7 @@ JSON seul : { "objets": ["description anglaise courte et précise de l'objet 1 (
     // La couleur choisie par l'IA pour la pub (franche), sinon celle du système de design du métier
     // Vidéo de son SaaS : son vrai nom et sa couleur, pas ceux imaginés par l'IA
     if (produit?.nom) { script.nom = produit.nom; if (produit.couleur) script.couleur = produit.couleur; }
-    const final = { ...script, couleur: script.couleur ?? d?.couleurs?.primary ?? "#E8571C", police: d?.polices?.titres ?? "Plus Jakarta Sans", ...(produit ? { produit: { app_id: produit.id, slug: produit.slug } } : {}) };
+    const final = { ...script, couleur: script.couleur ?? d?.couleurs?.primary ?? "#E8571C", police: (modeleVideo && script.police) || d?.polices?.titres || "Plus Jakarta Sans", ...(produit ? { produit: { app_id: produit.id, slug: produit.slug } } : {}) };
     const { data: v } = await admin.from("saas_videos").insert({ app_id: null, workspace_id: ws.id, format, script: final, texte }).select("id, format, script, texte, at").single();
     await log(ws.id, "video_libre", `Vidéo : ${texte.slice(0, 80)}`);
     return v;
