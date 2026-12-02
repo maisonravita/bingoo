@@ -8,6 +8,32 @@ import { admin } from "./core.ts";
 export const estAlimentaire = (t: unknown) => /\b(restaurants?|resto|brasseries?|bistrots?|bistros?|pizzerias?|traiteurs?|boulangeries?|p[aâ]tisseries?|caf[ée]s?|bars?|sushis?|kebabs?|burgers?|cr[eê]peries?|artisans? glaciers?|ma[iî]tres? glaciers?|glaces artisanales|cr[eè]mes glac[ée]es|chocolatiers?|[ée]piceries?|food ?trucks?|cantines?|gastronomi\w*|cuisines? (japonaise|italienne|indienne|libanaise|thai|chinoise|fran[cç]aise|du monde)|plats?|recettes?|cuisiniers?|boucheries?|fromageries?|cavistes?|salons? de th[ée]|coffee|bakery|restaurant|food|recipes?|dishes|meals?)\b/i.test(String(t ?? ""));
 import { aiCtx } from "./ai-ctx.ts";
 
+// Plafond des TESTS sur fal (Jean, 2 déc. 2026 : « met une limite de 3 dollars pour les tests ») : les robots, les modèles de
+// la bibliothèque et les appels sans espace s'arrêtent à FAL_PLAFOND_TESTS_USD (3 $ par défaut) depuis le 2 déc. 2026 ;
+// au-delà, les photos libres de droits prennent le relais. Les sites des vrais membres ne sont jamais bloqués par ce plafond.
+const DEBUT_PLAFOND = "2026-12-02T00:00:00Z";
+let testsCache: { at: number; ok: boolean } | null = null;
+const wsTests = new Map<string, boolean>();
+async function estUnTest(ws: string | null | undefined) {
+  if (!ws) return true;
+  if (!wsTests.has(ws)) { const { data } = await admin.from("workspaces").select("name").eq("id", ws).maybeSingle(); wsTests.set(ws, /^robot/i.test(String(data?.name ?? ""))); }
+  return wsTests.get(ws)!;
+}
+export async function falAutorise(): Promise<boolean> {
+  const ctx = aiCtx.getStore() ?? {};
+  if (!(await estUnTest(ctx.ws))) return true;
+  if (testsCache && Date.now() - testsCache.at < 60_000) return testsCache.ok;
+  const plafondEur = (Number(Deno.env.get("FAL_PLAFOND_TESTS_USD") ?? "3") || 3) * (Number(Deno.env.get("USD_EUR") ?? "0.92") || 0.92);
+  const { data: robots } = await admin.from("workspaces").select("id").ilike("name", "robot%").limit(2000);
+  const ids = (robots ?? []).map((x: any) => x.id);
+  const somme = async (q: any) => ((await q).data ?? []).reduce((t: number, x: any) => t + Number(x.cost_eur ?? 0), 0);
+  const base = () => admin.from("ai_usage").select("cost_eur").like("model", "fal-ai/%").gte("at", DEBUT_PLAFOND).limit(20000);
+  const depense = (await somme(base().is("workspace_id", null))) + (ids.length ? await somme(base().in("workspace_id", ids)) : 0);
+  testsCache = { at: Date.now(), ok: depense < plafondEur };
+  if (!testsCache.ok) console.log(`fal : plafond des tests atteint (${depense.toFixed(2)} € sur ${plafondEur.toFixed(2)} €)`);
+  return testsCache.ok;
+}
+
 const MODELE_BASE = () => Deno.env.get("FAL_MODELE") ?? "fal-ai/flux-2-pro";
 const PRIX_BASE_EUR = () => (Number(Deno.env.get("FAL_PRIX_USD") ?? "0.03") || 0.03) * (Number(Deno.env.get("USD_EUR") ?? "0.92") || 0.92);
 const GARDE_FOU = ", one single continuous photograph taken in one place (never a collage, a split screen, a diptych or two scenes side by side), editorial photograph, natural light, no people, no faces, no text, no letters, no writing anywhere (blank book spines, blank labels, blank signs and screens), no logo, no watermark";
@@ -22,7 +48,7 @@ export async function imagesPage(demandes: { id: string; pour: string; prompt: s
   const cle = Deno.env.get("FAL_KEY");
   const images: Record<string, { url: string; prompt: string }> = {};
   let cout = 0;
-  if (!cle) return { images, cout };
+  if (!cle || !(await falAutorise())) return { images, cout };
   const ctx = aiCtx.getStore() ?? {};
   await Promise.all(demandes.slice(0, Math.max(0, Math.floor(budgetEur / PRIX_EUR()))).map(async (d) => {
     const id = o.apercu || /^IMG_\w+$/.test(d.id) ? d.id : `IMG_${Object.keys(images).length + 1}`;
@@ -67,7 +93,7 @@ async function hautDuSujet(bin: Uint8Array): Promise<number | null> {
   } catch (x) { console.error("hautDuSujet", x); return null; }
 }
 export async function detourer(image: string): Promise<{ url: string; cout: number; haut: number | null } | null> {
-  const cle = Deno.env.get("FAL_KEY"); if (!cle || !/^https:\/\//.test(image)) return null;
+  const cle = Deno.env.get("FAL_KEY"); if (!cle || !/^https:\/\//.test(image) || !(await falAutorise())) return null;
   const r = await fetch(`https://fal.run/${MODELE_DETOURAGE()}`, {
     method: "POST", headers: { authorization: `Key ${cle}`, "content-type": "application/json" },
     body: JSON.stringify({ image_url: image, model: "General Use (Heavy)", operating_resolution: "2048x2048", output_format: "png", refine_foreground: true }),
@@ -91,6 +117,7 @@ const PRIX_CLIP_EUR = () => 5 * (Number(Deno.env.get("FAL_PRIX_CLIP_USD_S") ?? "
 const FILE_FAL = /^https:\/\/queue\.fal\.run\/[a-z0-9\/._-]+$/i;
 export async function clipLancer(image: string, mouvement: string) {
   const cle = Deno.env.get("FAL_KEY"); if (!cle) throw new Error("Clé d'images absente");
+  if (!(await falAutorise())) throw new Error("Plafond des tests atteint (images)");
   const r = await fetch(`https://queue.fal.run/${MODELE_CLIP()}`, {
     method: "POST", headers: { authorization: `Key ${cle}`, "content-type": "application/json" },
     body: JSON.stringify({ prompt: String(mouvement).slice(0, 600) + ". Static camera, plain background, no people, no hands, no text, no logo.", start_image_url: image, duration: "5", generate_audio: false }),
