@@ -1,0 +1,112 @@
+{
+  "duree_s": 146,
+  "app": {
+    "slug": "petale-3m3k",
+    "statut": "pret",
+    "version": 4,
+    "verif": {
+      "at": "2026-12-02T08:22:17.144Z",
+      "ok": true,
+      "phase": "fini",
+      "reste": [],
+      "essais": {
+        "__page": 2
+      },
+      "mesure": {
+        "ok": true,
+        "fin": "2026-12-02T08:22:17.005Z",
+        "cout": 0.109,
+        "debut": "2026-12-02T08:20:48.977Z",
+        "ecrans": 4,
+        "entree": "site",
+        "essais": 2,
+        "modele": "site",
+        "famille": "gestion",
+        "premier": {
+          "ko": 0,
+          "ok": true,
+          "testes": 4
+        }
+      },
+      "repare": [],
+      "journal": [
+        {
+          "t": "Les 4 écrans sont écrits. Je les teste un par un, comme un vrai utilisateur.",
+          "at": "2026-12-02T08:20:48.977Z",
+          "type": "info"
+        },
+        {
+          "t": "Test n° 1 : les 4 écrans fonctionnent, avec leurs données et leurs boutons.",
+          "at": "2026-12-02T08:21:16.588Z",
+          "type": "ok"
+        },
+        {
+          "t": "Je corrige l'affichage de ta page (essai 1/2) : La page doit avoir un seul grand titre (h1), elle en a 0.",
+          "at": "2026-12-02T08:21:16.588Z",
+          "type": "correction"
+        },
+        {
+          "t": "Affichage de ta page corrigé. Je reteste tout.",
+          "at": "2026-12-02T08:21:25.123665+00:00",
+          "type": "correction"
+        },
+        {
+          "t": "Test n° 2 : les 4 écrans fonctionnent, avec leurs données et leurs boutons.",
+          "at": "2026-12-02T08:21:48.077Z",
+          "type": "ok"
+        },
+        {
+          "t": "Je corrige l'affichage de ta page (essai 2/2) : Ordre des titres : un h3 suit un h1.",
+          "at": "2026-12-02T08:21:48.077Z",
+          "type": "correction"
+        },
+        {
+          "t": "Affichage de ta page corrigé. Je reteste tout.",
+          "at": "2026-12-02T08:21:55.265466+00:00",
+          "type": "correction"
+        },
+        {
+          "t": "Test n° 3 : les 4 écrans fonctionnent, avec leurs données et leurs boutons.",
+          "at": "2026-12-02T08:22:17.005Z",
+          "type": "ok"
+        },
+        {
+          "t": "Petit défaut d'affichage sur ta page, à revoir dans l'atelier : Ordre des titres : un h3 suit un h1.",
+          "at": "2026-12-02T08:22:17.005Z",
+          "type": "info"
+        },
+        {
+          "t": "Tout est propre : ton espace gérant (4 écrans) a été testé et fonctionne. Ton site est prêt.",
+          "at": "2026-12-02T08:22:17.005Z",
+          "type": "ok"
+        }
+      ],
+      "version": 4,
+      "passages": 3,
+      "dernieres": {},
+      "resultats": [
+        {
+          "id": "accueil",
+          "ok": true,
+          "erreur": null
+        },
+        {
+          "id": "demandes",
+          "ok": true,
+          "erreur": null
+        },
+        {
+          "id": "services",
+          "ok": true,
+          "erreur": null
+        },
+        {
+          "id": "infos",
+          "ok": true,
+          "erreur": null
+        }
+      ],
+      "en_reparation": []
+    }
+  }
+}

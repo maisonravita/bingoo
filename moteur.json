@@ -1,0 +1,19 @@
+{
+  "gen": {
+    "at": "2026-12-02T08:20:45.024Z",
+    "cout": 0.0421,
+    "appels": 2,
+    "entree": 4435,
+    "modele": "claude-sonnet-5-5",
+    "sortie": 2162,
+    "duree_s": 17,
+    "journal": [
+      "Modèle de la bibliothèque : Pétale",
+      "Page : copie du modèle Pétale, 36 textes adaptés au membre",
+      "Extras du modèle : Prestations, Infos pratiques + horaires et accès"
+    ],
+    "images_eur": 0,
+    "corrections": 0
+  },
+  "sections": 6
+}
