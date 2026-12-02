@@ -65,6 +65,7 @@ export function fabrique(c) {
     #hero .fb-sur { background: rgb(255 255 255 / .16); color: #fff; } #hero h1 { font-size: clamp(46px, 7vw, 104px); color: #fff !important; -webkit-text-fill-color: #fff; }
     #hero p { color: rgb(255 255 255 / .88) !important; ${h.centre ? "margin-left: auto; margin-right: auto;" : ""} } #hero .fb-bts { ${h.centre ? "justify-content: center;" : ""} }
     #hero .fb-b1 { background: ${k.accent}; color: ${k.surAccent ?? "#fff"}; } #hero .fb-b2 { border: 1px solid rgb(255 255 255 / .6); color: #fff; }
+    ${h.police ? `#hero h1 { font-family: "${h.police}", cursive; font-weight: 400; text-transform: none; letter-spacing: 0; font-size: clamp(56px, 9vw, 140px); line-height: 1.05; } #hero h1 i { font-style: normal; display: inline-block; width: clamp(40px, 8vw, 130px); height: 1px; margin: 0 .3em; vertical-align: middle; background: rgb(255 255 255 / .7); }` : ""}
   </style>
   <img src="${hi}" alt="${esc(h.alt)}"><div class="fb-in">${surTitre}<h1>${h.titre}</h1><p>${esc(h.texte)}</p>${boutons}</div>${pastille}
 </section>`;
@@ -158,6 +159,37 @@ export function fabrique(c) {
     @media (max-width: 899px) { #hero .fb-in { width: auto !important; max-width: none !important; } #hero { display: block; padding-top: 0 !important; } #hero > img { position: relative; display: block; width: calc(100% + 48px); margin: 0 -24px 0; height: min(46vh, 420px); } #hero::before { display: none; } #hero .fb-in { margin-top: 28px; } #hero .fb-flot { position: static; margin-top: 28px; min-width: 0; } }
   </style>
   <img src="${hi}" alt="${esc(h.alt)}"><div class="fb-in">${surTitre}<h1>${h.titre}${h.titre2 ? `<em>${h.titre2}</em>` : ""}</h1><p>${esc(h.texte)}</p>${boutons}${h.mention ? `<p class="fb-men">${esc(h.mention)}</p>` : ""}</div>${h.carte ? `<div class="fb-flot"><strong>${esc(h.carte[0])}</strong><span>${esc(h.carte[1])}</span></div>` : ""}
+</section>`;
+  // triptyque (2 déc. 2026, maquette de photographe de mariage) : trois photos côte à côte, puis une phrase centrée en capitales
+  else if (h.type === "triptyque") { const p2 = img(h.photo2 ?? h.photo, "portrait_4_3", "hero"), p3 = img(h.photo3 ?? h.photo, "portrait_4_3", "hero"); heroHtml = `<section id="hero" class="hero s-clair">
+  <style>
+    #hero { padding: clamp(84px, 8vw, 100px) clamp(16px, 2.5vw, 34px) clamp(60px, 7vw, 100px) !important; background: ${k.fond} !important; min-height: 0 !important; text-align: center; }
+    ${commun}
+    #hero .fb-tri { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 1240px; margin: 0 auto; } #hero .fb-tri img { width: 100%; aspect-ratio: 3 / 3.6; object-fit: cover; display: block; animation: fbZoom 1.6s cubic-bezier(.2,.7,.2,1) both; }
+    #hero .fb-in { max-width: 860px; margin: clamp(40px, 5vw, 64px) auto 0; } #hero .fb-sur { padding: 0; background: none; color: ${k.doux}; letter-spacing: .2em; }
+    #hero h1 { font-size: clamp(30px, 3.6vw, 52px); line-height: 1.12; color: ${k.texte} !important; -webkit-text-fill-color: ${k.texte}; } #hero p { margin-left: auto; margin-right: auto; color: ${k.doux} !important; font-size: 15px; }
+    #hero .fb-bts { justify-content: center; } #hero .fb-b1 { padding: 6px 2px; border-radius: 0; background: none; color: ${k.texte}; border-bottom: 1px solid ${k.texte}; font-size: 12px; letter-spacing: .16em; text-transform: uppercase; }
+    @media (max-width: 699px) { #hero .fb-tri { grid-template-columns: 1fr 1fr; } #hero .fb-tri img:first-child { grid-column: 1 / -1; aspect-ratio: 4 / 3; } }
+  </style>
+  <div class="fb-tri"><img src="${hi}" alt="${esc(h.alt)}"><img src="${p2}" alt=""><img src="${p3}" alt=""></div><div class="fb-in">${surTitre}<h1>${h.titre}</h1><p>${esc(h.texte)}</p>${boutons}</div>
+</section>`; }
+  // reservation (2 déc. 2026, maquettes de location de bateaux) : grande photo, titre, et une barre de réservation posée dessous
+  else if (h.type === "reservation") heroHtml = `<section id="hero" class="hero hero-immersif">
+  <style>
+    #hero { position: relative; isolation: isolate; min-height: min(92vh, 860px) !important; display: flex; flex-direction: column; justify-content: ${h.centre ? "center" : "flex-end"}; align-items: ${h.centre ? "center" : "flex-start"}; text-align: ${h.centre ? "center" : "left"}; padding: 130px clamp(24px, 6vw, 90px) 150px !important; background: #0b1b2b !important; overflow: visible; }
+    #hero > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
+    #hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgb(0 0 0 / .35), rgb(0 0 0 / .1) 45%, rgb(0 0 0 / .45)); }
+    ${commun}
+    #hero .fb-in { max-width: ${h.centre ? "900px" : "640px"}; } #hero .fb-sur { background: rgb(255 255 255 / .16); color: #fff; }
+    #hero h1 { font-size: clamp(46px, 7vw, 110px); color: #fff !important; -webkit-text-fill-color: #fff; } #hero p { color: rgb(255 255 255 / .88) !important; ${h.centre ? "margin-left: auto; margin-right: auto;" : ""} } #hero .fb-bts { ${h.centre ? "justify-content: center;" : ""} }
+    #hero .fb-b1 { background: ${k.accent}; color: ${k.surAccent ?? "#fff"}; } #hero .fb-b2 { border: 1px solid rgb(255 255 255 / .6); color: #fff; }
+    #hero .fb-resa { position: absolute; left: 50%; bottom: -46px; transform: translateX(-50%); width: min(1100px, calc(100% - 40px)); display: grid; grid-template-columns: repeat(${(h.champs ?? []).length}, 1fr) auto; align-items: center; gap: 6px; padding: 16px 16px 16px 26px; border-radius: ${Math.min(R, 20)}px; background: ${k.carte}; color: ${k.texte}; box-shadow: 0 30px 60px -30px rgb(0 0 0 / .45); text-align: left; animation: fbMonte .8s .4s cubic-bezier(.2,.7,.2,1) both; }
+    #hero .fb-resa div { padding-right: 14px; border-right: 1px solid ${k.ligne}; } #hero .fb-resa small { display: block; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: ${k.doux}; } #hero .fb-resa b { display: block; margin-top: 4px; font-size: 15px; font-weight: 600; }
+    #hero .fb-resa a { padding: 15px 24px; border-radius: ${R >= 30 ? 999 : R / 2}px; background: ${k.accent}; color: ${k.surAccent ?? "#fff"}; font-weight: 600; font-size: 14px; text-decoration: none; white-space: nowrap; }
+    @media (max-width: 899px) { #hero { padding-bottom: 60px !important; } #hero .fb-resa { position: relative; left: auto; bottom: auto; transform: none; width: 100%; margin-top: 34px; grid-template-columns: 1fr 1fr; } #hero .fb-resa div { border: 0; } #hero .fb-resa a { grid-column: 1 / -1; text-align: center; } }
+  </style>
+  <img src="${hi}" alt="${esc(h.alt)}"><div class="fb-in">${surTitre}<h1>${h.titre}</h1><p>${esc(h.texte)}</p>${h.bouton ? boutons : ""}</div>
+  <div class="fb-resa">${(h.champs ?? []).map(([l, v]) => `<div><small>${esc(l)}</small><b>${esc(v)}</b></div>`).join("")}<a href="#contact">${esc(h.resa ?? c.bouton)}</a></div>
 </section>`;
   // vitrine : titre centré, puis une grande capture dessous (pages de lancement de SaaS)
   else if (h.type === "vitrine") heroHtml = `<section id="hero" class="hero s-clair">
