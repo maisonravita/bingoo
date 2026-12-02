@@ -23,7 +23,7 @@ export function fabrique(c) {
   const imports = `@import url("https://fonts.googleapis.com/css2?${f.import}&display=swap");`;
   const images = [], img = (prompt, taille = "landscape_4_3", pour = "page") => { const id = "IMG_" + (images.length + 1); images.push({ id, pour, taille, sujet: String(prompt), prompt: `${prompt}, ${c.photo}` }); return id; };
   const nav = c.nav.map(([mot, ancre]) => ({ mot, ancre }));
-  const sur = ["photo", "sombre"].includes(c.hero.type);
+  const sur = ["photo", "sombre", "reservation"].includes(c.hero.type);
   const navTexte = sur ? "#fff" : k.texte;
   // Bouton blanc du menu posé sur une photo : texte foncé même quand le thème est sombre (texte clair → invisible sur blanc)
   const clair = (hex) => { const n = parseInt(String(hex).replace("#", "").slice(0, 6), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 150; };
@@ -176,17 +176,17 @@ export function fabrique(c) {
   // reservation (2 déc. 2026, maquettes de location de bateaux) : grande photo, titre, et une barre de réservation posée dessous
   else if (h.type === "reservation") heroHtml = `<section id="hero" class="hero hero-immersif">
   <style>
-    #hero { position: relative; isolation: isolate; min-height: min(92vh, 860px) !important; display: flex; flex-direction: column; justify-content: ${h.centre ? "center" : "flex-end"}; align-items: ${h.centre ? "center" : "flex-start"}; text-align: ${h.centre ? "center" : "left"}; padding: 130px clamp(24px, 6vw, 90px) 150px !important; background: #0b1b2b !important; overflow: visible; }
+    #hero { position: relative; z-index: 3; isolation: isolate; margin-bottom: 46px; min-height: min(92vh, 860px) !important; display: flex; flex-direction: column; justify-content: ${h.centre ? "center" : "flex-end"}; align-items: ${h.centre ? "center" : "flex-start"}; text-align: ${h.centre ? "center" : "left"}; padding: 130px clamp(24px, 6vw, 90px) 150px !important; background: #0b1b2b !important; overflow: visible; }
     #hero > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
     #hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgb(0 0 0 / .35), rgb(0 0 0 / .1) 45%, rgb(0 0 0 / .45)); }
     ${commun}
     #hero .fb-in { max-width: ${h.centre ? "900px" : "640px"}; } #hero .fb-sur { background: rgb(255 255 255 / .16); color: #fff; }
     #hero h1 { font-size: clamp(46px, 7vw, 110px); color: #fff !important; -webkit-text-fill-color: #fff; } #hero p { color: rgb(255 255 255 / .88) !important; ${h.centre ? "margin-left: auto; margin-right: auto;" : ""} } #hero .fb-bts { ${h.centre ? "justify-content: center;" : ""} }
     #hero .fb-b1 { background: ${k.accent}; color: ${k.surAccent ?? "#fff"}; } #hero .fb-b2 { border: 1px solid rgb(255 255 255 / .6); color: #fff; }
-    #hero .fb-resa { position: absolute; left: 50%; bottom: -46px; transform: translateX(-50%); width: min(1100px, calc(100% - 40px)); display: grid; grid-template-columns: repeat(${(h.champs ?? []).length}, 1fr) auto; align-items: center; gap: 6px; padding: 16px 16px 16px 26px; border-radius: ${Math.min(R, 20)}px; background: ${k.carte}; color: ${k.texte}; box-shadow: 0 30px 60px -30px rgb(0 0 0 / .45); text-align: left; animation: fbMonte .8s .4s cubic-bezier(.2,.7,.2,1) both; }
+    #hero .fb-resa { position: absolute; left: 0; right: 0; bottom: -46px; margin: 0 auto; width: min(1100px, calc(100% - 40px)); display: grid; grid-template-columns: repeat(${(h.champs ?? []).length}, 1fr) auto; align-items: center; gap: 6px; padding: 16px 16px 16px 26px; border-radius: ${Math.min(R, 20)}px; background: ${k.carte}; color: ${k.texte}; box-shadow: 0 30px 60px -30px rgb(0 0 0 / .45); text-align: left; animation: fbMonte .8s .4s cubic-bezier(.2,.7,.2,1) both; }
     #hero .fb-resa div { padding-right: 14px; border-right: 1px solid ${k.ligne}; } #hero .fb-resa small { display: block; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: ${k.doux}; } #hero .fb-resa b { display: block; margin-top: 4px; font-size: 15px; font-weight: 600; }
     #hero .fb-resa a { padding: 15px 24px; border-radius: ${R >= 30 ? 999 : R / 2}px; background: ${k.accent}; color: ${k.surAccent ?? "#fff"}; font-weight: 600; font-size: 14px; text-decoration: none; white-space: nowrap; }
-    @media (max-width: 899px) { #hero { padding-bottom: 60px !important; } #hero .fb-resa { position: relative; left: auto; bottom: auto; transform: none; width: 100%; margin-top: 34px; grid-template-columns: 1fr 1fr; } #hero .fb-resa div { border: 0; } #hero .fb-resa a { grid-column: 1 / -1; text-align: center; } }
+    @media (max-width: 899px) { #hero { padding-bottom: 60px !important; margin-bottom: 0; } #hero .fb-resa { position: relative; left: auto; right: auto; bottom: auto; width: 100%; margin-top: 34px; grid-template-columns: 1fr 1fr; } #hero .fb-resa div { border: 0; } #hero .fb-resa a { grid-column: 1 / -1; text-align: center; } }
   </style>
   <img src="${hi}" alt="${esc(h.alt)}"><div class="fb-in">${surTitre}<h1>${h.titre}</h1><p>${esc(h.texte)}</p>${h.bouton ? boutons : ""}</div>
   <div class="fb-resa">${(h.champs ?? []).map(([l, v]) => `<div><small>${esc(l)}</small><b>${esc(v)}</b></div>`).join("")}<a href="#contact">${esc(h.resa ?? c.bouton)}</a></div>
