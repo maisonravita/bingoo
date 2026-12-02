@@ -828,6 +828,11 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     if (vieilles?.length) { await admin.storage.from("apps").remove(vieilles.map((v) => v.chemin)); await admin.from("videos_membre").delete().in("id", vieilles.map((v) => v.id)); }
     return { ok: true, url };
   },
+  async "construction-prix"(req, b) {
+    const { ws } = await requireMember(req, b.workspace_id);
+    const { deja, changement } = await autreSaas(ws);
+    return { compris: !deja, changement, credits: deja ? coutAutre(b.type) : 0 };
+  },
   async "construction-disponibilite"(req, b) {
     const { ws } = await requireMember(req, b.workspace_id);
     const autres = await autreSaas(ws);

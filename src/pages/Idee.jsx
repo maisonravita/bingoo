@@ -309,11 +309,20 @@ const euros = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace("."
 function useOutilOffert() { return false; }
 function Prix({ ws, type }) {
   const offert = useOutilOffert(ws, type);
-  const [t, setT] = useState(null), [deja, setDeja] = useState(null);
+  const [t, setT] = useState(null), [devis, setDevis] = useState(null);
+  const cle = ws?.id ? [ws.id, ws.plan, ws.periode, type].join("/") : "";
+  const prix = devis?.cle === cle ? devis : null;
   useEffect(() => {
     fn("plans").then(setT).catch(() => setT({}));
-    if (ws?.id) supabase.from("saas_apps").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).not("statut", "in", "(remplace,erreur,validation,retire)").then(({ count }) => setDeja((count ?? 0) > 0));
-  }, [ws?.id]);
+  }, []);
+  useEffect(() => {
+    if (!ws?.id || !paye(ws, ["site", "outil"].includes(type) ? "site" : type)) return;
+    let actif = true;
+    fn("r/construction-prix", { workspace_id: ws.id, type })
+      .then((res) => { if (actif) setDevis({ ...res, cle }); })
+      .catch(() => { if (actif) setDevis({ cle, erreur: true }); });
+    return () => { actif = false; };
+  }, [ws, type, cle]);
   if (!t) return null;
   const outil = type === "outil", site = type === "site" || outil;
   const mois = (k, per = "mois") => (t.plans ?? []).find((p) => p.key === k)?.periodes?.find((x) => x.key === per)?.parMois;
@@ -321,7 +330,13 @@ function Prix({ ws, type }) {
   const lancer = fondateur ?? mois("explorer_pro") ?? 14.99;
   let txt;
   if (offert) txt = <><b>Offert</b> : ta première app web est construite et mis en ligne gratuitement, sans carte bancaire. Pour le modifier en discutant ensuite : formule Essentiel, {euros(mois("explorer_pro") ?? 9.99)} par mois.</>;
-  else if (paye(ws, site ? "site" : type)) txt = deja ? <>Tu as déjà un {site ? "projet" : "SaaS"} en ligne : celui-ci coûte <b>60 crédits</b>, le premier reste en ligne.</> : <><b>Compris dans ta formule</b> : c'est {outil ? "le projet" : site ? "ton site" : "ton SaaS"} de l'abonnement, sans rien payer de plus.</>;
+  else if (paye(ws, site ? "site" : type)) {
+    if (!prix) txt = "Vérification du coût de construction…";
+    else if (prix.erreur) txt = "Le coût de construction est momentanément indisponible.";
+    else if (prix.compris) txt = <><b>Compris dans ta formule.</b> Tu disposes encore d’une place pour ce projet.</>;
+    else if (prix.changement) txt = <>Ta formule annuelle permet de remplacer un projet. Pour garder tes projets actuels en ligne, compte <b>{prix.credits} crédits</b>.</>;
+    else txt = <>Tes places incluses sont utilisées. Ce projet supplémentaire coûte <b>{prix.credits} crédits</b>. Tes projets actuels restent en ligne.</>;
+  }
   else if (!site && ws?.plan === "site" && actif(ws)) txt = <>Ta formule Site construit des sites. Pour {type === "app" ? "une app" : "un SaaS"}, passe à la formule Essentiel : <b>{euros(lancer)} par mois</b>.</>;
   else txt = <>Formule Essentiel : <b>{euros(lancer)} par mois</b>, sans engagement, hébergement inclus. {outil ? "Ton outil" : site ? "Ton site" : type === "app" ? "Ton app" : "Ton SaaS"} est compris dans l'abonnement.</>;
   return <p className="w-full rounded-xl bg-[#F7F7F5] px-3 py-2 text-[13.5px]">{txt}</p>;
