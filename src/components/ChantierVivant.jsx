@@ -25,7 +25,7 @@ function Curseur({ x, y, c, nom, duree, clic }) {
 
 /** fait : nombre d'étapes faites ; total : nombre d'étapes ; quoi : "site" | "saas" ; neuf : titre de ce qui vient d'arriver ;
  *  test : phase de test ; zone : partie de l'aperçu où se trouve le travail ("haut" | "bas") */
-export default function ChantierVivant({ fait = 0, total = 0, quoi = "site", neuf = null, test = false, zone = "bas" }) {
+export default function ChantierVivant({ fait = 0, total = 0, quoi = "site", neuf = null, test = false, zone = "bas", essaim = true }) {
   const reduit = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const cible = (focus) => {
     const [y0, y1] = focus ? (zone === "haut" ? [15, 45] : [50, 82]) : [8, 88];
@@ -57,11 +57,11 @@ export default function ChantierVivant({ fait = 0, total = 0, quoi = "site", neu
   return (
     <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden" aria-hidden>
       <style>{"@keyframes cvClic{from{transform:scale(.3);opacity:1}to{transform:scale(2.2);opacity:0}}@keyframes cvBulle{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}"}</style>
-      {!reduit && pts.map((a, i) => <Curseur key={i} {...a} />)}
+      {essaim && !reduit && pts.map((a, i) => <Curseur key={i} {...a} />)}
       {bulle && <div key={bulle.k} className="absolute right-4 top-4 max-w-[70%] rounded-xl bg-white/95 px-3 py-2 text-[12.5px] font-semibold text-ink shadow-xl ring-1 ring-black/5" style={{ animation: "cvBulle .3s ease-out" }}><span className="mr-1.5 inline-block h-2 w-2 rounded-full" style={{ background: bulle.c }} />{bulle.t}</div>}
       <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-2.5 whitespace-nowrap rounded-full bg-ink/90 px-4 py-2 text-[12.5px] font-semibold text-white shadow-xl">
         <span className="flex -space-x-1">{NOMMES.slice(0, 4).map((a) => <span key={a.nom} className="h-3 w-3 rounded-full ring-2 ring-ink" style={{ background: a.c }} />)}</span>
-        <span>{agents} agents au travail</span>
+        <span>{essaim ? `${agents} agents au travail` : "L'équipe construit"}</span>
         <span className="text-white/45">·</span>
         <span className="tabular-nums">{test ? "tests en cours" : total ? `${fait}/${total} ${quoi === "saas" ? "écrans" : "sections"}` : "plan en cours"}</span>
         {total > 0 && !test && <span className="h-1 w-16 overflow-hidden rounded-full bg-white/15"><span className="block h-full rounded-full bg-[#D9F96B] transition-all duration-700" style={{ width: `${Math.round((100 * fait) / total)}%` }} /></span>}

@@ -1114,15 +1114,17 @@ const NOMS_SECTIONS = { hero: "Premier écran", nav: "Menu", faq: "Questions", p
 const nomSection = (id) => NOMS_SECTIONS[id] ?? String(id ?? "").replace(/[-_]+/g, " ").replace(/^./, (c) => c.toUpperCase());
 function EnDirect({ app, etape }) {
   const src = app?.brouillon ?? (app?.statut === "pret" ? app?.spec : null);
-  const d = useMemo(() => specEnDirect(src), [src]);
-  // La section qui vient d'arriver (la première nouvelle depuis la dernière lecture), hors premier écran
-  const vues = useRef(new Set()), [ancre, setAncre] = useState(null), [neuf, setNeuf] = useState(null), ecransVus = useRef(0);
-  useEffect(() => {
+  // Les sections qui viennent d'arriver : elles se construisent sous les yeux du membre dans l'aperçu (texte tapé, photos dévoilées)
+  const vues = useRef(new Set()), [neuf, setNeuf] = useState(null), ecransVus = useRef(0);
+  const neuves = useMemo(() => {
     const ecrites = (src?.site?.page_live?.sections ?? []).filter((x) => x.html).map((x) => x.id);
-    const neuves = ecrites.filter((id) => !vues.current.has(id) && id !== "nav");
+    const n = ecrites.filter((id) => !vues.current.has(id) && id !== "nav");
     ecrites.forEach((id) => vues.current.add(id));
-    if (neuves.length) { setAncre(neuves[0] === "hero" ? null : neuves[0]); setNeuf({ t: nomSection(neuves[0]), haut: neuves[0] === "hero" }); }
+    return n;
   }, [src]);
+  const d = useMemo(() => { const x = specEnDirect(src); return x && neuves.length ? { ...x, spec: { ...x.spec, _chantier: { neuves } } } : x; }, [src]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ancre = neuves.length ? (neuves[0] === "hero" ? null : neuves[0]) : null;
+  useEffect(() => { if (neuves.length) setNeuf({ t: nomSection(neuves[0]), haut: neuves[0] === "hero" }); }, [neuves]);
   // SaaS : le dernier écran monté
   useEffect(() => {
     const faits = (src?.ecrans ?? []).filter((e) => e.code && !e.public);
@@ -1133,7 +1135,7 @@ function EnDirect({ app, etape }) {
   return (
     <div className="absolute inset-0">
       <AppCadre key={d.cle} slug={app.slug} spec={d.spec} version={d.cle} apercu essai={d.quoi === "saas"} ecran={d.ecran} ancre={d.quoi === "site" && d.cle.startsWith("p") ? ancre : null} className="absolute inset-0 h-full w-full border-0" />
-      <ChantierVivant quoi={d.quoi} fait={n?.[0] ?? 0} total={n?.[1] ?? 0} test={etape >= 3} neuf={neuf?.t ?? null} zone="haut" />
+      <ChantierVivant quoi={d.quoi} fait={n?.[0] ?? 0} total={n?.[1] ?? 0} test={etape >= 3} neuf={neuf?.t ?? null} zone="haut" essaim={false} />
     </div>
   );
 }
@@ -1146,7 +1148,7 @@ function Assemblage({ nom, etape, enPause }) {
         <p className="text-[16px] font-semibold">{etape < 1 ? "L'équipe lit ton idée…" : `L'équipe prépare ${nom ?? "ta version"}…`}</p>
         <p className="mt-1 text-[13.5px] text-ink-faint">Le plan se dessine ici, puis chaque partie s'écrit sous tes yeux.</p>
       </div>
-      <ChantierVivant fait={0} total={0} />
+      <ChantierVivant fait={0} total={0} essaim={false} />
     </div>
   );
   if (enPause) return <div className="absolute inset-0 grid place-items-center bg-[#FAF9F6] p-6 text-center"><div><p className="text-[16px] font-semibold">{nom ?? "Ta version"} est en pause</p><p className="mt-1 text-[13.5px] text-ink-faint">La construction reprend dès que tu la relances, demain matin ou avec une formule plus grande.</p></div></div>;
