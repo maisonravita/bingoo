@@ -889,6 +889,13 @@ export function Chantier({ ws, nav, init, atelier = false }) {
                   {/il te manque/.test(erreur)
                     ? <button onClick={() => nav("/abonnement")} className="mt-2.5 rounded-lg bg-ink px-4 py-2 text-[13px] font-semibold text-white">Recharger mes crédits</button>
                     : <button onClick={() => { parCredits.current = true; setErreur(null); setEssai((e) => e + 1); }} className="mt-2.5 rounded-lg bg-ink px-4 py-2 text-[13px] font-semibold text-white">Construire avec 60 crédits</button>}
+                </> : /prévues par ta formule aujourd'hui/.test(erreur) ? <>
+                  {/* Limite du jour : « Relancer » ne servirait à rien, on montre l'abonnement */}
+                  <p>{erreur} Rien n'est perdu : ton projet t'attend ici.</p>
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    <button onClick={() => nav("/abonnement")} className="rounded-lg bg-ink px-4 py-2 text-[13px] font-semibold text-white">Voir les formules</button>
+                    <button onClick={() => nav("/explorer/projets")} className="rounded-lg border border-line px-4 py-2 text-[13px] font-semibold">Retour à mes projets</button>
+                  </div>
                 </> : <>
                   <p>Petit contretemps : {erreur} Rien n'est perdu, je reprends là où je me suis arrêté.</p>
                   <button onClick={() => { setErreur(null); setEssai((e) => e + 1); }} className="mt-2.5 rounded-lg bg-ink px-4 py-2 text-[13px] font-semibold text-white">Relancer</button>
