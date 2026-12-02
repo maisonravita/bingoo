@@ -934,19 +934,19 @@ export function Chantier({ ws, nav, init, atelier = false }) {
                 </button>
               </div>
             </div>
-            {/* Seules les vraies limites de l'atelier : les modifications du mois, puis les crédits (l'IA consommée n'a pas à inquiéter le membre) */}
-            <div className="mt-1.5 px-1 text-[11.5px] leading-relaxed text-ink-faint">
-              <p className="mb-1 font-semibold text-[#2F7A4D]">Tu ne paies jamais nos erreurs : un défaut trouvé par notre test est corrigé gratuitement, et une modification annulée t'est rendue.</p>
-              {/* Le prix de la prochaine demande, dit avant de l'envoyer (plan partie 6) */}
-              {conso && <p className="mb-1 font-semibold text-ink-soft">Ta prochaine demande : {(conso.mod?.utilise ?? 0) < (conso.mod?.max ?? 30) ? `comprise dans ton forfait (il t'en reste ${(conso.mod?.max ?? 30) - (conso.mod?.utilise ?? 0)} ce mois)` : conso.credits > 0 ? "1 crédit" : "il te faut 1 crédit"}.</p>}
-              {conso && <p>
-                Modifications : <b className="text-ink-soft tabular-nums">{conso.mod?.utilise ?? 0} sur {conso.mod?.max ?? 30}</b> ce mois
-                {" · "}Crédits : <b className="text-ink-soft tabular-nums">{conso.credits}</b> <span title="Une fois les modifications du mois utilisées, chaque modification coûte 1 crédit">(1 par modification en plus)</span>
-                {(conso.mod?.utilise ?? 0) >= (conso.mod?.max ?? 30) && conso.credits <= 0 ? <> · {ws?.plan === "explorer_pro" ? <button type="button" onClick={() => nav("/abonnement#lancer-pro")} className="font-semibold text-[#1765E8] underline">passer à Pro (100 par mois)</button> : <button type="button" onClick={() => nav("/abonnement")} className="font-semibold text-ink-soft underline">recharger des crédits</button>}</> : <> · <button type="button" onClick={() => nav("/abonnement")} className="underline-offset-2 hover:underline">recharger</button></>}
-                {conso.repart ? <> · nouvelles modifications le {(() => { const d = new Date(conso.repart); return (d.getDate() === 1 ? "1er" : d.getDate()) + " " + d.toLocaleDateString("fr-FR", { month: "long" }); })()}</> : null}
-              </p>}
-              <p>Double-clic sur un texte ou une image de l'aperçu pour le changer, ou outils Image et Style : sans IA, hors de tes modifications.{conso?.retouches ? <> Retouches : <b className="text-ink-soft tabular-nums">{conso.retouches.utilise} sur {conso.retouches.max}</b> ce mois, puis 1 crédit les 10.</> : null}</p>
-            </div>
+            {/* Une seule ligne : ce qu'il reste. Le détail (crédits, retouches, remise à zéro) au survol, et en clair seulement quand il ne reste plus rien */}
+            {conso && (() => {
+              const max = conso.mod?.max ?? 30, reste = Math.max(0, max - (conso.mod?.utilise ?? 0));
+              const d = conso.repart ? new Date(conso.repart) : null;
+              const repart = d ? (d.getDate() === 1 ? "1er" : d.getDate()) + " " + d.toLocaleDateString("fr-FR", { month: "long" }) : null;
+              const detail = [`Modifications : ${max - reste} sur ${max} ce mois`, `Crédits : ${conso.credits} (1 par modification en plus)`, repart && `Nouvelles modifications le ${repart}`, conso.retouches && `Double-clic sur l'aperçu, outils Image et Style : sans IA, ${conso.retouches.utilise} sur ${conso.retouches.max} retouches ce mois`, "Un défaut trouvé par notre test est corrigé gratuitement, une modification annulée t'est rendue"].filter(Boolean).join("\n");
+              return <p title={detail} className="mt-1.5 cursor-help px-1 text-[11.5px] text-ink-faint">
+                {reste > 0 ? <><b className="font-semibold text-ink-soft tabular-nums">{reste}</b> modification{reste > 1 ? "s" : ""} restante{reste > 1 ? "s" : ""} ce mois</>
+                  : conso.credits > 0 ? <>Modifications du mois utilisées : 1 crédit par demande ({conso.credits} restant{conso.credits > 1 ? "s" : ""})</>
+                  : <>Modifications du mois utilisées · {ws?.plan === "explorer_pro" ? <button type="button" onClick={() => nav("/abonnement#lancer-pro")} className="font-semibold text-[#1765E8] underline">passer à Pro (100 par mois)</button> : <button type="button" onClick={() => nav("/abonnement")} className="font-semibold text-ink-soft underline">recharger des crédits</button>}{repart ? <> ou attendre le {repart}</> : null}</>}
+                <span className="text-[#2F7A4D]"> · Tu ne paies jamais nos erreurs</span>
+              </p>;
+            })()}
           </form>
         </section>
 
