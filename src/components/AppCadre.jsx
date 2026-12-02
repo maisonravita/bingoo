@@ -41,6 +41,11 @@ export default function AppCadre({ enLigne = false, slug, spec, version, paiemen
   const [shell, setShell] = useState(null);
   useEffect(() => { verifierVersion(); }, []);
   useEffect(() => { let vivant = true; chargerGabarit().then((m) => { if (vivant) setShell(() => m.appHtml); }); return () => { vivant = false; }; }, []);
+  // Site tout juste créé (offre gratuite, prêt d'un coup) : à sa première ouverture, ses parties se construisent sous les yeux
+  // du membre (même animation que pendant une construction), une seule fois
+  const [rejouer] = useState(() => { try { const t = Number(localStorage.getItem("bingoo-rejouer-" + slug) ?? 0); return t > 0 && Date.now() - t < 10 * 6e4 && !!spec?.site?.page?.sections?.length; } catch { return false; } });
+  useEffect(() => { if (rejouer) setTimeout(() => { try { localStorage.removeItem("bingoo-rejouer-" + slug); } catch { /* stockage indisponible */ } }, 3000); }, [rejouer, slug]);
+  if (rejouer && spec && !spec._chantier) spec = { ...spec, _chantier: { neuves: spec.site.page.sections.map((x) => x.id).filter((x) => x !== "nav") } };
   const doc = useMemo(() => !shell ? null : shell({ spec, slug, api: API, token: tour ? null : lire(slug), apercu, paiement, retour: lienApp(slug, domaine), retourPaiement, session, encaisse, ab, variante: variante(slug, ab), invite, tour, articles: articles ?? [], blog: blogApp(slug, domaine), source, ecran, validation, precommande, verif, page, capture, essai, ancre, enLigne }), [shell, slug, version, essai, ancre, capture?.join(","), validation?.inscrits, paiement?.actif, paiement?.essai_jours, paiement?.modele, ab?.actif, ab?.ecart, tour]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const ecoute = (e) => {

@@ -730,6 +730,16 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     const paires = new Map<string, string>((Array.isArray(b.textes) ? b.textes : []).slice(0, 200)
       .filter((x: unknown) => Array.isArray(x) && typeof x[0] === "string" && typeof x[1] === "string")
       .map((x: string[]) => [norm(x[0]).slice(0, 600), norm(x[1]).slice(0, 600)]));
+    // Textes du client manquants ou incomplets (l'aperçu ne les a pas tous réécrits) : Bingoo! les réécrit ici, sinon le
+    // site gratuit restait celui du modèle (2 déc. 2026, « Dreamy Production » sorti en « Capuche »)
+    { const { textesDuModele, textesModele } = await import("../_shared/idee.ts");
+      const total = textesDuModele(modele).length;
+      if (paires.size < total * 0.6) {
+        setAi({ ws: ws.id, live: true, feature: "explorer/idee-apercu" });
+        const ap = (b.apercu && typeof b.apercu === "object") ? b.apercu : {};
+        const t = await textesModele(m.id, { ...ap, nom, idee: String(b.texte ?? "").slice(0, 400) }).catch(() => null);
+        for (const [o, n] of t ?? []) if (!paires.has(norm(o))) paires.set(norm(o).slice(0, 600), norm(n).slice(0, 600));
+      } }
     let spec = JSON.parse(JSON.stringify(modele));
     spec.site.page.sections = spec.site.page.sections.map((sec: any) => typeof sec?.html !== "string" ? sec : ({ ...sec, html: sec.html.replace(/>([^<]+)</g, (tout: string, txt: string) => {
       const n = paires.get(norm(txt)); if (!n) return tout;
@@ -738,12 +748,26 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     }) }));
     spec.site.page.nav = (spec.site.page.nav ?? []).map((x: any) => (x?.mot && paires.get(norm(String(x.mot))) ? { ...x, mot: paires.get(norm(String(x.mot))) } : x));
     // Le nom du modèle devient celui du client, partout
-    const ancien = String(spec.nom ?? "").trim();
-    if (ancien.length >= 3) spec = JSON.parse(JSON.stringify(spec).split(ancien).join(nom.replace(/["\\]/g, "")));
+    const ancien = String(spec.nom ?? "").trim(), propre = nom.replace(/["\\]/g, "");
+    // Toutes les formes du nom du modèle (« Capuche », « CAPUCHE », « capuche ») ; son adresse e-mail d'exemple et la
+    // mention « modèle de la bibliothèque » disparaissent
+    if (ancien.length >= 3) {
+      const re = new RegExp(ancien.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+      // Dans les textes seulement (jamais dans les adresses des photos, qui contiennent le nom du modèle en minuscules)
+      const remplace = (t: string) => t.replace(re, (x: string) => (x === x.toUpperCase() ? propre.toUpperCase() : propre));
+      spec.site.page.sections = spec.site.page.sections.map((sec: any) => typeof sec?.html !== "string" ? sec : ({ ...sec, html: sec.html.replace(/>([^<]+)</g, (_t: string, txt: string) => `>${remplace(txt)}<`).replace(/\b(alt|title|aria-label)="([^"]*)"/g, (_t: string, a: string, v: string) => `${a}="${remplace(v)}"`) }));
+      spec.site.page.nav = (spec.site.page.nav ?? []).map((x: any) => (x?.mot ? { ...x, mot: remplace(String(x.mot)) } : x));
+      for (const k of ["slogan", "pitch", "cible_courte"]) if (typeof spec[k] === "string") spec[k] = remplace(spec[k]);
+    }
+    spec.site.page.sections = spec.site.page.sections.map((sec: any) => typeof sec?.html !== "string" ? sec : ({ ...sec, html: sec.html
+      .replace(/\s*·\s*modèle de la bibliothèque Bingoo!/gi, "")
+      .replace(/<a\b[^>]*href="mailto:[^"]*"[^>]*>[^<]*<\/a>/gi, "")
+      .replace(/[\w.+-]+@[\w-]+\.(fr|com|net|io)\b/gi, "") }));
     spec.nom = nom;
     const c = String(b.couleur ?? "");
     if (/^#[0-9a-f]{6}$/i.test(c)) { spec.couleur = c; if (spec.design?.couleurs) spec.design.couleurs.primary = c; }
     spec.sans_badge = false; spec.offert = true; spec.site.modele_site = m.id;
+    if (typeof b.apercu?.metier === "string" && b.apercu.metier.trim()) spec.site.metier = String(b.apercu.metier).trim().slice(0, 80);
     delete spec.gen;
     const { DOMAINE_IDEE } = await import("../_shared/idee.ts");
     let { data: s } = await admin.from("saas").select("id").eq("domaine", DOMAINE_IDEE).maybeSingle();

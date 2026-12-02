@@ -1297,7 +1297,7 @@ function SitePageGeneree({ onAuth, saas }) {
   const chantierFait = useRef(false);
   useEffect(() => {
     const el = ref.current, neuves = S._chantier?.neuves ?? [];
-    if (!cssPret || !el || !B.apercu || !neuves.length || chantierFait.current) return;
+    if (!cssPret || !el || !neuves.length || chantierFait.current) return;
     chantierFait.current = true;
     setTimeout(() => animerChantier(neuves.map((id) => el.querySelector("#" + CSS.escape(id))).filter(Boolean)), 150);
   }, [cssPret, contenu]);

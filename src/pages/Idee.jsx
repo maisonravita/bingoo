@@ -428,7 +428,9 @@ export default function Idee() {
       const m = ap.modele_site ?? ap.modeles_site[0].id;
       setBusy(true);
       try {
-        const x = await fn("r/projet-gratuit", { workspace_id: ws.id, modele: m, nom: nom.trim() || ap.nom, couleur: marque.couleur ?? ap.design?.couleurs?.primary ?? null, textes: ap.textes_modeles?.[m] ?? [], texte: idee.texte });
+        const x = await fn("r/projet-gratuit", { workspace_id: ws.id, modele: m, nom: nom.trim() || ap.nom, couleur: marque.couleur ?? ap.design?.couleurs?.primary ?? null, textes: ap.textes_modeles?.[m] ?? [], texte: idee.texte, apercu: { nom: nom.trim() || ap.nom, metier: ap.metier, pitch: ap.pitch, cible: ap.cible, cta: ap.cta, services: ap.services, points_forts: ap.points_forts, etapes: ap.etapes } });
+        // Le site gratuit est prêt d'un coup : il se construit quand même sous ses yeux à la première ouverture de l'atelier
+        try { localStorage.setItem("bingoo-rejouer-" + x.slug, String(Date.now())); } catch { /* stockage indisponible */ }
         choisirProjet(ws.id, x.app_id); ecrire("bingoo-idee", null); nav("/explorer/atelier"); return;
       } catch (x) { if (!/402/.test(String(x?.status ?? "")) && !/offre gratuite/i.test(String(x?.message ?? ""))) { alert(String(x?.message ?? "Erreur, réessaie")); return; } }
       finally { setBusy(false); }

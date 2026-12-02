@@ -721,6 +721,36 @@ if (CONSTRUIRE === "page-longue") {
   console.log("✓ page-longue", slug, H, "px ·", blocs.sections.length, "sections ·", blocs.pop.length, "blocs");
   await c.close();
 }
+if (CONSTRUIRE === "gratuit-site") {
+  // 2 déc. 2026 (retours d'utilisateurs) : l'offre gratuite, d'une idée au site prêt d'un coup ; le nom donné doit être partout,
+  // jamais celui du modèle, et le site se construit sous les yeux à la première ouverture de l'atelier
+  const texte = String(process.env.IDEE ?? "").length > 8 ? process.env.IDEE : "creebmoi un site poyr Dreamy production le meilleur label de rap de l'histoire de la music française";
+  const wsG = await creerEspace("Robot gratuit-site " + new Date().toISOString().slice(0, 16));
+  await q(`update workspaces set plan = 'essai', plan_status = 'trialing', onboarded = true where id = ${lit(wsG)}`);
+  const { ctx, page } = await ouvrir(wsG, { "bingoo-idee": { texte, type: "site", at: Date.now() } });
+  const t0 = Date.now(); const etape = (n) => console.log(`[${Math.round((Date.now() - t0) / 1000)} s] ${n}`);
+  await page.goto(`${SITE}/?c=${t0}#/explorer/idee`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null);
+  const bouton = page.getByRole("button", { name: /^Construire / });
+  await bouton.first().waitFor({ timeout: 150000 }).catch(() => console.log("✗ pas de bouton Construire"));
+  etape("aperçu affiché"); await page.waitForTimeout(25000);
+  const ap = await page.evaluate(() => { try { const a = JSON.parse(localStorage.getItem("bingoo-idee")).apercu; return { nom: a.nom, metier: a.metier, modeles: (a.modeles_site ?? []).map((m) => m.id) }; } catch (e) { return String(e); } });
+  console.log("Aperçu :", JSON.stringify(ap));
+  await page.screenshot({ path: `${DOSSIER}/gratuit-1-apercu.png` });
+  etape("clic : " + await bouton.first().innerText().catch(() => "?"));
+  await bouton.first().click().catch((e) => console.log("✗ clic", e.message));
+  for (let i = 0; i < 10; i++) { await page.waitForTimeout(i < 2 ? 4000 : 2500); await page.screenshot({ path: `${DOSSIER}/gratuit-2-atelier-${String(i).padStart(2, "0")}.png` }).catch(() => null); }
+  const [a] = await q(`select slug, spec->>'nom' nom, spec->'site'->>'modele_site' ms, spec->'site'->>'metier' metier, (spec->'site'->'page')::text p from saas_apps where workspace_id = ${lit(wsG)} order by at desc limit 1`);
+  if (a) {
+    const mod = String(a.ms ?? ""), txt = String(a.p ?? "").replace(/<[^>]+>/g, " ");
+    console.log(`Site : ${a.slug} · nom « ${a.nom} » · modèle ${mod} · métier ${a.metier}`);
+    console.log(new RegExp(mod, "i").test(txt.replace(/https?:[^\s"]+/g, "")) ? `✗ le nom du modèle « ${mod} » reste dans le texte` : "✓ aucun reste du nom du modèle");
+    console.log(/modèle de la bibliothèque/i.test(txt) ? "✗ mention « modèle de la bibliothèque »" : "✓ pas de mention du modèle");
+    console.log(txt.includes(String(a.nom).split(" ")[0]) ? `✓ le nom « ${a.nom} » est sur le site` : "✗ nom du client absent");
+    const p2 = await ctx.newPage(); await p2.goto(`${SITE}/?c=${Date.now()}#/app/${a.slug}`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await p2.waitForTimeout(6000);
+    await p2.screenshot({ path: `${DOSSIER}/gratuit-3-site.png`, fullPage: true }).catch(() => null);
+  } else console.log("✗ aucun site créé");
+  await ctx.close();
+}
 if (CONSTRUIRE === "parcours-site") {
   const texte = String(process.env.IDEE ?? "").length > 8 ? process.env.IDEE : "Le site de ma boulangerie artisanale à Lyon";
   const wsP = await creerEspace("Robot parcours " + new Date().toISOString().slice(0, 16));
