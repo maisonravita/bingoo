@@ -228,7 +228,7 @@ function Liste({ copier: copierPage = false }) {
     try { const r = await fn("r/saas-recherche", { workspace_id: ws.id, q, categorie: f.categorie || null }); setIa({ q, ...r }); }
     catch (x) { toast(x.message, "bad"); } finally { setIaBusy(false); }
   };
-  const [rows, setRows] = useState(null);
+  const [rows, setRows] = useState(null), [erreurListe, setErreurListe] = useState(false), [relire, setRelire] = useState(0);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
   const [stats, setStats] = useState(null);
@@ -261,9 +261,17 @@ function Liste({ copier: copierPage = false }) {
     if (f.tri === "copiable") q = q.order("copiable", { ascending: false, nullsFirst: false }).order("revenu_tri", { ascending: false, nullsFirst: false });
     else { const tri = !estPaye(ws) && ["score_croissance", "succes_montant", "rang_web"].includes(f.tri) ? "revenu_tri" : f.tri; q = q.order(tri, { ascending: tri === "prix_entree_eur" || tri === "rang_web", nullsFirst: false }).order("nom").range(page * PAGE, page * PAGE + PAGE - 1); }
     let vivant = true;
-    q.then(({ data, count }) => { if (vivant) { setRows(data ?? []); setTotal(count ?? 0); } });
+    // Base froide (premier passage de la journée) : la liste peut dépasser le délai ; on réessaie avant de dire qu'il n'y a rien
+    // (2 déc. 2026 : « Aucun SaaS ne correspond » s'affichait avec « 27 067 résultats » au-dessus)
+    const lire = (essai) => q.then(({ data, count, error }) => {
+      if (!vivant) return;
+      if (error && essai < 2) { setTimeout(() => vivant && lire(essai + 1), 800); return; }
+      if (error) { setErreurListe(true); setRows([]); return; }
+      setErreurListe(false); setRows(data ?? []); setTotal(count ?? 0);
+    });
+    lire(0);
     return () => { vivant = false; };
-  }, [f, page]);
+  }, [f, page, relire]);
 
   useEffect(() => {
     // Compté côté base : l'API ne renvoie jamais plus de 1 000 lignes, donc compter ici donnait un faux total
@@ -353,7 +361,8 @@ function Liste({ copier: copierPage = false }) {
           {rows?.length > 0 && !vitrine && <button onClick={() => exporter(rows)} className="text-[13px] font-semibold underline">Exporter (CSV)</button>}
         </div></div>}
       {(() => { const liste = ia ? ia.resultats : rows; return !liste ? <div className="py-20 grid place-items-center"><Spinner /></div> : !liste.length ? (
-        <p className="py-16 text-center text-ink-soft">Aucun SaaS ne correspond. Élargis les filtres, ou ajoute le logiciel que tu cherches.</p>
+        erreurListe ? <p className="py-16 text-center text-ink-soft">La liste met plus de temps que prévu à charger. <button onClick={() => { setRows(null); setRelire((x) => x + 1); }} className="font-semibold text-ink underline">Réessayer</button></p>
+        : <p className="py-16 text-center text-ink-soft">Aucun SaaS ne correspond. Élargis les filtres, ou ajoute le logiciel que tu cherches.</p>
       ) : vue === "cartes" ? (
         <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
           {(vitrine ? liste.slice(0, 20) : liste).map((s) => <CarteSaas key={s.id ?? s.domaine} s={s} ouvrir={() => nav(`/explorer/${s.domaine}`)} debloquer={() => nav("/abonnement")} />)}
