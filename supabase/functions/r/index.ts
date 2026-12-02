@@ -690,6 +690,10 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     const au = await autreSaas(ws as { id: string; periode?: string; plan?: string });
     if (au.deja && !au.changement) { const solde = await creditsSolde(ws.id); if (solde < coutAutre(b.type)) throw new HttpError(402, MSG_AUTRE(solde, b.type, ws.plan)); }
     await quota(ws.id, "lancer", 10);
+    // Audit du 2 déc. 2026 : la construction qui suit la préparation a ses propres limites (3 par jour, et le quota du mois).
+    // On les vérifie ICI, avant de préparer le projet : sinon le membre voit son projet préparé puis bloqué en pleine construction.
+    // Même règle que « saas-construire » : un autre SaaS payé en crédits ne compte pas dans ces limites.
+    if (!(au.deja && !au.changement)) { await quota(ws.id, "construire", 3); if (!offert) await quotaMois(ws.id, ws.plan, "construire"); }
     const texte = String(b.texte ?? "").trim().slice(0, 400), apercu = b.apercu && typeof b.apercu === "object" ? b.apercu : null;
     // La phrase dit « site » (sans logiciel, outil ni tableau de bord) : on construit un site, même si « App web » ou « SaaS » était resté choisi
     if (["outil", "saas", "app"].includes(String(b.type ?? "")) && /\b(site|sites|vitrine|landing|portfolio)\b/i.test(texte) && !/\b(logiciel|saas|plateforme|outil|crm|tableau de bord|app(li|lication)?s? web)\b/i.test(texte)) b.type = "site";

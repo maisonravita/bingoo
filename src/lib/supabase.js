@@ -20,7 +20,7 @@ export async function fn(name, body) {
     try { const j = await error.context?.json?.(); if (j?.error) message = j.error; } catch { /* corps illisible */ }
     if (/non-2xx|Failed to fetch|FunctionsFetchError/i.test(message)) message = "Le serveur n'a pas pu terminer (délai ou surcharge). Réessaie dans un instant.";
     if (/^Limite du jour atteinte/i.test(message)) {
-      const label = name.endsWith("saas-construire") ? "constructions" : QUOTA_LABEL[QUOTA_OF[name.split("/").pop()]];
+      const label = /saas-(construire|lancer-idee)$/.test(name) ? "constructions" : QUOTA_LABEL[QUOTA_OF[name.split("/").pop()]];
       message = `Tu as utilisé toutes les ${label ?? "actions de ce type"} prévues par ta formule aujourd'hui. Tu peux continuer demain matin, ou passer à une formule plus grande dans Abonnement.`;
     }
     if (/^Crée ton compte/.test(message) && navigator.userActivation?.isActive !== false) window.dispatchEvent(new CustomEvent("bingoo-compte", { detail: null }));

@@ -173,7 +173,8 @@ function PanneauPolices({ polices, essayer, enregistrer, annuler, couleur, coule
   );
 }
 
-const LIMITE_JOUR = /prévues par ta formule aujourd'hui/;
+// Limite du jour OU du mois (constructions) : « Relancer » ne servirait à rien, on montre les formules
+const LIMITE_JOUR = /prévues par ta formule aujourd'hui|constructions du mois/;
 export default function Revelation({ paramsDe }) {
   const { ws, reload } = useWs();
   const nav = useNavigate();
