@@ -1,5 +1,5 @@
 import { LANGUES, langueActuelle, choisirLangue, chargerTraducteur } from "../lib/langue";
-import { CompteModal, MotDePasseManquant, demanderCompte, estInvite } from "../lib/invite";
+import { CompteModal, MotDePasseManquant, demanderCompte, estInvite, deconnecter } from "../lib/invite";
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { fn, supabase } from "../lib/supabase";
@@ -158,7 +158,7 @@ function MenuCompte({ ws, list, select, credits, invite, isAdmin, onAvis, onClos
       <div className="border-t border-line pt-1.5">
         {invite
           ? <button onClick={() => { onClose(); demanderCompte("Garde tes résultats et reviens quand tu veux."); }} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[14.5px] font-semibold text-accent-dark hover:bg-paper">Créer mon compte</button>
-          : <button onClick={() => supabase.auth.signOut()} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[14.5px] hover:bg-paper"><Icon name="logout" className="w-[18px] h-[18px]" />Se déconnecter</button>}
+          : <button onClick={deconnecter} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[14.5px] hover:bg-paper"><Icon name="logout" className="w-[18px] h-[18px]" />Se déconnecter</button>}
       </div>
     </div>
   );
@@ -325,7 +325,7 @@ export default function Layout({ children }) {
               <button className="text-left" onClick={() => { setMore(false); setFb(true); }}>Donner mon avis</button>
               {invite
                 ? <button className="text-left font-semibold text-accent-dark" onClick={() => { setMore(false); demanderCompte("Garde tes résultats et reviens quand tu veux."); }}>Créer mon compte</button>
-                : <button className="text-left font-semibold" onClick={() => supabase.auth.signOut()}>Se déconnecter</button>}
+                : <button className="text-left font-semibold" onClick={deconnecter}>Se déconnecter</button>}
               <LegalLinks className="mt-1" />
             </div>
           </aside>
@@ -382,7 +382,7 @@ export default function Layout({ children }) {
         <h1 className="text-[20px] font-bold text-[#1A1A1A]">Ton accès est bloqué</h1>
         <p className="mt-2 text-[14px] text-[#616161]">Ton paiement n'est pas passé depuis le {jour(ws.impaye_depuis)}. Bingoo! et ton SaaS sont en pause. Rien n'est effacé : mets à jour ta carte et tout revient tout de suite.</p>
         <NavLink to="/abonnement" className="mt-5 inline-flex w-full justify-center rounded-lg bg-[#303030] px-4 py-2.5 text-[14px] font-semibold text-white hover:bg-[#1A1A1A]">Mettre à jour ma carte</NavLink>
-        <div className="mt-3 flex justify-center gap-4 text-[13px] text-[#616161]"><NavLink to="/aide" className="hover:underline">Aide</NavLink><button onClick={() => supabase.auth.signOut()} className="hover:underline">Se déconnecter</button></div>
+        <div className="mt-3 flex justify-center gap-4 text-[13px] text-[#616161]"><NavLink to="/aide" className="hover:underline">Aide</NavLink><button onClick={deconnecter} className="hover:underline">Se déconnecter</button></div>
       </div>
     </div>
   );

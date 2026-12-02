@@ -1,3 +1,4 @@
+import { deconnecter } from "../lib/invite";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { fn, supabase } from "../lib/supabase";
@@ -57,7 +58,7 @@ export default function Parametres() {
             <Link to="/aide"><Bouton>Aide</Bouton></Link>
           </div>
         </Carte>
-        <div><Bouton onClick={() => supabase.auth.signOut()}>Se déconnecter</Bouton></div>
+        <div><Bouton onClick={deconnecter}>Se déconnecter</Bouton></div>
         <SupprimerCompte />
       </div>
     </div>

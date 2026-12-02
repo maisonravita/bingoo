@@ -8,6 +8,14 @@ import { cx } from "./utils";
 // ce qui coûte de l'IA, envoie un message ou touche au paiement lui demande de créer son compte (le serveur refuse aussi).
 export const estInvite = (session) => session?.user?.is_anonymous === true;
 export const COMPTE_REQUIS = /^Crée ton compte/;
+// Déconnexion : retour à l'accueil. Sans ça, se déconnecter depuis l'Explorer recréait aussitôt une visite sans compte
+export const deconnecter = async () => {
+  // Le drapeau empêche App de recréer une visite sans compte pendant la déconnexion (supprimé à la prochaine connexion ou à « Commencer »)
+  try { localStorage.setItem("bingoo-connexion", "1"); } catch { /* stockage indisponible */ }
+  await supabase.auth.signOut().catch(() => null);
+  if (window.location.hash.startsWith("#/")) window.location.hash = "#/";
+  else { window.history.replaceState(null, "", "/"); window.dispatchEvent(new PopStateEvent("popstate")); }
+};
 export const demanderCompte = (raison) => window.dispatchEvent(new CustomEvent("bingoo-compte", { detail: raison ?? null }));
 
 export async function commencer(nav, chemin = "/explorer/trouver") {
