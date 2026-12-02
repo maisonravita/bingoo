@@ -7,7 +7,7 @@ const decoupe = (t) => { const [a, ...b] = String(t ?? "").split(/\s[·—-]\s|\
 
 function bloc(b, i) {
   const el = (b.elements ?? []).filter(Boolean).slice(0, 4), titre = b.titre || "";
-  const jour = (k) => { const d = new Date(); d.setDate(d.getDate() + k * 2 - 1); return d.toISOString().slice(0, 10); };
+  const quand = (k) => { if (k === 0) return "Aujourd'hui"; if (k === 1) return "Demain"; const d = new Date(); d.setDate(d.getDate() + k); return d.toLocaleDateString("fr-FR", { weekday: "long" }).replace(/^./, (c) => c.toUpperCase()); };
   switch (b.type) {
     case "kpi": {
       // Un chiffre au début (« 48 séances ») ou après un libellé (« Série : 5 jours ») ; sans chiffre, ce n'est pas une carte de chiffre
@@ -18,7 +18,8 @@ function bloc(b, i) {
       return { g: "carte", titre: titre || "En bref", k: "liste", lignes: el.map((x, j) => ({ id: "l" + j, ...decoupe(x) })) };
     }
     case "graphique": return { g: "carte", titre, k: "ligne", donnees: ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"].map((label, j) => ({ label, valeur: [4, 6, 5, 8, 7, 10, 9][j] + (i % 3) })) };
-    case "calendrier": return { g: "carte", titre, k: "calendrier", lignes: el.map((x, j) => ({ id: "c" + j, date: jour(j), titre: x })) };
+    // Un calendrier du mois avec 3 rendez-vous paraît vide : dans l'aperçu, c'est la liste de ce qui est en cours, jour par jour
+    case "calendrier": return { g: "carte", titre, k: "liste", lignes: el.map((x, j) => { const { titre: t, sous } = decoupe(x); return { id: "c" + j, titre: t, sous: [quand(j), sous].filter(Boolean).join(" · ") }; }) };
     case "colonnes": return { g: "carte", titre, k: "kanban", colonnes: el.slice(0, 3), lignes: el.slice(0, 3).flatMap((c, j) => [{ id: `k${j}a`, statut: c, titre: `${titre || "Élément"} ${j * 2 + 1}` }, ...(j % 2 ? [] : [{ id: `k${j}b`, statut: c, titre: `${titre || "Élément"} ${j * 2 + 2}` }])]) };
     case "galerie": return { g: "carte", titre, k: "galerie", lignes: el.map((x, j) => ({ id: "g" + j, ...decoupe(x), image: b.images?.[j]?.url ?? null })) };
     case "chat": return { g: "carte", titre, k: "fil", lignes: el.map((x, j) => ({ id: "f" + j, auteur: j % 2 ? "Camille" : "Client", texte: x })) };
