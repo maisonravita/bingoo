@@ -172,12 +172,18 @@ function textesClient(sp, ap, nom) {
 /** Les textes réécrits pour le client remplacent ceux du modèle, partout (sections et menu) : la mise en page reste. */
 function remplacerTextes(sp, paires) {
   const sections = sp?.site?.page?.sections;
-  if (!sections?.length || !paires?.length || typeof DOMParser === "undefined") return sp;
-  const t = new Map(paires.map(([o, n]) => [o, n]));
+  if (!sections?.length || typeof DOMParser === "undefined") return sp;
+  const t = new Map((paires ?? []).map(([o, n]) => [o, n]));
   const norm = (x) => x.replace(/\s+/g, " ").trim();
   const nv = sections.map((sec) => {
     try {
       const h = new DOMParser().parseFromString(`<body>${sec.html}</body>`, "text/html").body;
+      // Les coordonnées du propriétaire seront configurées dans l’atelier.
+      for (const lien of h.querySelectorAll('a[href^="mailto:" i]')) {
+        lien.removeAttribute("href");
+        lien.setAttribute("aria-disabled", "true");
+        lien.title = "Adresse de contact à configurer dans l’atelier";
+      }
       const w = h.ownerDocument.createTreeWalker(h, NodeFilter.SHOW_TEXT);
       for (let n = w.nextNode(); n; n = w.nextNode()) {
         if (n.parentElement?.closest("style, script, svg")) continue;
@@ -199,7 +205,7 @@ function ModeleReel({ ap, choisir, nom, logo, textes, ecrit }) {
   useEffect(() => { setBase(null); if (!m?.slug) return; supabase.rpc("saas_app_public", { p_slug: m.slug }).then(({ data }) => setBase(data?.spec ? data : false), () => setBase(false)); }, [m?.slug]);
   const spec = useMemo(() => {
     if (!base) return null;
-    let sp = textes?.length ? remplacerTextes(base.spec, textes) : base.spec;
+    let sp = remplacerTextes(base.spec, textes);
     const ancien = String(sp.nom ?? "").trim(), neuf = String(nom ?? "").trim();
     // Textes réécrits avec le nom proposé ; si le client l'a changé, son nom remplace l'ancien partout
     const propose = String(ap.nom ?? "").trim();
