@@ -32,15 +32,15 @@ const MODELES_MOTION = [
   { f: "bingoo-declic", nom: "Déclic", quoi: "Du chaos à l'ordre", genre: "style", look: "declic" },
   { f: "bingoo-ere", nom: "Film produit", quoi: "Une nouvelle ère · style Clair", genre: "style", look: "clair" },
 ];
-function TuileModele({ m, choisir }) {
+function TuileModele({ m, choisir, actif }) {
   const ref = useRef(null), src = m.paysage ? `/videos/paysage/${m.f}` : `/videos/${m.f}`;
   return (
-    <div className="overflow-hidden rounded-2xl border border-line bg-white" onMouseEnter={() => ref.current?.play().catch(() => {})} onMouseLeave={() => ref.current?.pause()}>
-      <video ref={ref} src={`${src}.mp4`} poster={`${src}.jpg`} muted loop playsInline preload="none" className={cx("block w-full bg-[#0B1B33] object-cover", m.paysage ? "aspect-video" : "aspect-[9/12]")} aria-label={`Modèle ${m.nom}`} />
+    <div className={cx("overflow-hidden rounded-2xl bg-white/[.06] text-white ring-1", actif ? "ring-2 ring-[#D9F96B]" : "ring-white/10")} onMouseEnter={() => ref.current?.play().catch(() => {})} onMouseLeave={() => ref.current?.pause()}>
+      <video ref={ref} src={`${src}.mp4`} poster={`${src}.jpg`} muted loop playsInline preload="none" className="block aspect-[9/14] w-full bg-black object-cover" aria-label={`Modèle ${m.nom}`} />
       <div className="p-2.5">
         <p className="text-[13px] font-bold leading-tight">{m.nom}</p>
-        <p className="mt-0.5 text-[11.5px] leading-snug text-ink-soft">{m.quoi}</p>
-        <button type="button" onClick={() => choisir(m)} className="mt-2 w-full rounded-lg bg-ink py-1.5 text-[12.5px] font-semibold text-white hover:bg-ink/85">Reproduire</button>
+        <p className="mt-0.5 text-[11.5px] leading-snug text-white/55">{m.quoi}</p>
+        <button type="button" onClick={() => choisir(m)} className={cx("mt-2 w-full rounded-lg py-1.5 text-[12.5px] font-semibold", actif ? "bg-[#D9F96B] text-[#0B1B33]" : "bg-white text-[#0B1B33] hover:bg-white/85")}>{actif ? "Choisi : écris ton activité" : "Reproduire"}</button>
       </div>
     </div>
   );
@@ -305,10 +305,9 @@ export default function Motion() {
         <div ref={bas} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-[14px]">
           {(!ws?.plan || ws.plan === "essai") && <div className="rounded-xl border border-[#1765E8]/30 bg-[#FFF4EE] p-3 text-[13px]"><b>Les vidéos sont dans les formules.</b> Essentiel : 5 vidéos par mois. Pro : 20 par mois. <button onClick={() => nav("/abonnement")} className="font-semibold text-[#1765E8] underline">Voir les formules</button></div>}
           {!sel && !fil.length && <div>
-            <p className="font-semibold">Choisis un modèle et reproduis-le à ton nom</p>
-            <p className="mt-0.5 text-[12.5px] text-ink-soft">Survole pour le voir bouger. « Reproduire » refait la même vidéo avec ton nom et ton activité.</p>
+            <p className="font-semibold">Choisis un modèle à droite et clique « Reproduire »</p>
+            <p className="mt-0.5 text-[12.5px] text-ink-soft">Bingoo! refait la même vidéo avec ton nom et ton activité.</p>
             {besoinSite && <div className="mt-2 rounded-xl border border-[#1765E8]/30 bg-[#F3F7FF] p-3 text-[13px]"><b>{besoinSite.nom}</b> filme ton site construit par Bingoo! : crée d'abord ton site, puis reviens ici. <button onClick={() => nav("/explorer/nouveau")} className="font-semibold text-[#1765E8] underline">Créer mon site</button></div>}
-            <div className="mt-3 grid grid-cols-2 gap-2.5">{MODELES_MOTION.map((m) => <TuileModele key={m.f} m={m} choisir={reproduire} />)}</div>
           </div>}
           {film && monApp && <Suspense fallback={null}><FilmSite ws={ws} app={monApp} style={film} fermer={() => setFilm(null)} /></Suspense>}
           {promo && monApp && <Suspense fallback={null}><Promo ws={ws} app={monApp} fermer={() => setPromo(false)} /></Suspense>}
@@ -366,6 +365,11 @@ export default function Motion() {
 
       {/* La vidéo */}
       <section className="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-auto bg-[#111114] p-4 text-white">
+        {!sel && !fil.length && !busy && <div className="absolute inset-0 z-10 overflow-y-auto bg-[#111114] p-5">
+          <p className="text-[12px] font-bold uppercase tracking-wide text-white/50">Les modèles</p>
+          <p className="mt-1 text-[18px] font-bold">Choisis une vidéo, Bingoo! la refait à ton nom</p>
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">{MODELES_MOTION.map((m) => <TuileModele key={m.f} m={m} choisir={reproduire} actif={modele?.f === m.f} />)}</div>
+        </div>}
         <div className={cx("relative overflow-hidden rounded-2xl bg-black shadow-[0_40px_120px_-40px_rgba(0,0,0,.8)] ring-1 ring-white/10", format === "vertical" ? "h-[min(68vh,640px)] aspect-[9/16]" : format === "carre" ? "h-[min(60vh,560px)] aspect-square" : "w-[min(100%,900px)] aspect-video")}>
           {produit && aCapturer.length > 0 && <AppCadre slug={produit.slug} spec={produit.spec} version={produit.version ?? 1} capture={aCapturer} className="fixed -left-[9999px] top-0 w-[1280px] h-[800px] pointer-events-none" />}
           {script ? <canvas ref={canvas} width={W} height={H} className="h-full w-full" /> : <div className="grid h-full w-full place-items-center p-6 text-center text-[13.5px] text-white/45">{busy ? "Bingoo! écrit ta vidéo…" : videos == null ? "Chargement…" : "Ta vidéo apparaîtra ici."}</div>}
