@@ -1140,39 +1140,51 @@ function FormulaireSite({ d, liste }) {
 function animerChantier(secs) {
   if (!secs.length || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const st = document.createElement("style");
-  st.textContent = ".bg-ch-t{color:transparent!important;outline:1.5px dashed rgba(124,92,255,.6);outline-offset:3px;border-radius:4px}.bg-ch-t *{color:transparent!important}.bg-ch-i{clip-path:inset(0 100% 0 0);transition:clip-path .8s cubic-bezier(.6,0,.2,1)}.bg-ch-i.bg-vu{clip-path:inset(0 0 0 0)}.bg-ch-c{position:absolute;left:0;top:0;z-index:99999;pointer-events:none;transition:transform .45s cubic-bezier(.45,.05,.25,1)}.bg-ch-c b{position:absolute;left:16px;top:14px;white-space:nowrap;border-radius:99px;padding:2px 8px;font:700 11px/1.4 system-ui,sans-serif;color:#fff}";
+  st.textContent = ".bg-ch-t{color:transparent!important;outline:1.5px dashed rgba(124,92,255,.6);outline-offset:3px;border-radius:4px}.bg-ch-t *{color:transparent!important}.bg-ch-i{clip-path:inset(0 100% 0 0);outline:1.5px dashed rgba(18,184,134,.6);transition:clip-path .8s cubic-bezier(.6,0,.2,1)}.bg-ch-i.bg-vu{clip-path:inset(0 0 0 0)}.bg-ch-c{position:absolute;left:0;top:0;z-index:99999;pointer-events:none;transition:transform .45s cubic-bezier(.45,.05,.25,1)}.bg-ch-c b{position:absolute;left:16px;top:14px;white-space:nowrap;border-radius:99px;padding:2px 8px;font:700 11px/1.4 system-ui,sans-serif;color:#fff}";
   document.head.appendChild(st);
   const AG = { t: ["Rédactrice", "#FF6B2C"], i: ["Photographe", "#12B886"], b: ["Designer", "#7C5CFF"] }, curs = {};
   const cur = (k) => { if (curs[k]) return curs[k]; const d = document.createElement("div"); d.className = "bg-ch-c"; d.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" style="filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))"><path d="M3 2l18 8.5-7.6 2.1L10 21z" fill="' + AG[k][1] + '" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg><b style="background:' + AG[k][1] + '">' + AG[k][0] + "</b>"; document.body.appendChild(d); curs[k] = d; return d; };
   const aller = (k, el) => { const r = el.getBoundingClientRect(); cur(k).style.transform = "translate(" + Math.round(r.left + scrollX + Math.min(Math.max(r.width - 12, 8), 24)) + "px," + Math.round(r.top + scrollY + Math.min(r.height / 2, 40)) + "px)"; };
-  const items = [];
-  for (const s of secs) s.querySelectorAll("h1,h2,h3,h4,p,li,blockquote,dt,dd,figcaption,a.btn,button,img").forEach((el) => {
-    if (el.closest("[data-bingoo],nav,header")) return;
-    const img = el.tagName === "IMG";
-    if (!img && (!el.textContent.trim() || el.querySelector("h1,h2,h3,h4,p,li,img"))) return;
-    if (img && (el.offsetWidth < 40 || el.offsetHeight < 40)) return;
-    items.push(el);
+  // Chaque partie : ses éléments, dans l'ordre (au plus 14 animés, le reste apparaît d'un coup avec elle)
+  const parSection = secs.map((s) => {
+    const items = [];
+    s.querySelectorAll("h1,h2,h3,h4,p,li,blockquote,dt,dd,figcaption,a.btn,a,button,img,strong,small").forEach((el) => {
+      if (el.closest("[data-bingoo],nav,header") || el.closest(".bg-ch-c")) return;
+      const img = el.tagName === "IMG";
+      if (!img && (!el.textContent.trim() || el.querySelector("h1,h2,h3,h4,p,li,img,a,strong"))) return;
+      if (img && (el.offsetWidth < 40 || el.offsetHeight < 40)) return;
+      if (items.some((x) => x.contains(el))) return;
+      items.push(el);
+    });
+    return items;
   });
-  // Au-delà de 40 éléments, le reste apparaît d'un coup (la section suivante arrive vite)
-  const anim = items.slice(0, 40);
-  anim.forEach((el) => el.classList.add(el.tagName === "IMG" ? "bg-ch-i" : "bg-ch-t"));
-  let i = 0;
-  const fin = () => { Object.values(curs).forEach((c) => c.remove()); st.remove(); };
+  // Toute la page part en plan : cadres en pointillés, textes invisibles, photos cachées
+  parSection.flat().forEach((el) => el.classList.add(el.tagName === "IMG" ? "bg-ch-i" : "bg-ch-t"));
+  const fin = () => { Object.values(curs).forEach((c) => c.remove()); st.remove(); if (secs.length > 1) scrollTo({ top: 0, behavior: "smooth" }); };
+  let si = 0, i = 0, anim = [];
+  const sectionSuivante = () => {
+    if (si >= secs.length) { setTimeout(fin, 700); return; }
+    const items = parSection[si];
+    anim = items.slice(0, 14); items.slice(14).forEach((el) => el.classList.remove("bg-ch-t", "bg-ch-i"));
+    if (secs.length > 1) secs[si].scrollIntoView({ behavior: "smooth", block: "start" });
+    si++; i = 0;
+    setTimeout(suivant, secs.length > 1 ? 650 : 300);
+  };
   const suivant = () => {
-    if (i >= anim.length) { setTimeout(fin, 600); return; }
+    if (i >= anim.length) { setTimeout(sectionSuivante, 250); return; }
     const el = anim[i++], img = el.tagName === "IMG", k = img ? "i" : /^(A|BUTTON)$/.test(el.tagName) ? "b" : "t";
     aller(k, el);
     setTimeout(() => {
-      if (img) { el.classList.add("bg-vu"); setTimeout(() => el.classList.remove("bg-ch-i", "bg-vu"), 850); setTimeout(suivant, 450); return; }
+      if (img) { el.classList.add("bg-vu"); setTimeout(() => el.classList.remove("bg-ch-i", "bg-vu"), 850); setTimeout(suivant, 420); return; }
       const simple = [...el.childNodes].every((n) => n.nodeType === 3), txt = el.textContent;
       el.classList.remove("bg-ch-t");
       if (simple && txt.trim().length <= 240) {
-        el.textContent = ""; let j = 0; const pas = Math.max(1, Math.round(txt.length / 24));
-        const t = setInterval(() => { j += pas; el.textContent = txt.slice(0, j); if (j >= txt.length) { clearInterval(t); el.textContent = txt; setTimeout(suivant, 80); } }, 24);
-      } else { el.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 320, easing: "ease-out" }); setTimeout(suivant, 260); }
-    }, 380);
+        el.textContent = ""; let j = 0; const pas = Math.max(1, Math.round(txt.length / 18));
+        const t = setInterval(() => { j += pas; el.textContent = txt.slice(0, j); if (j >= txt.length) { clearInterval(t); el.textContent = txt; setTimeout(suivant, 60); } }, 22);
+      } else { el.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 300, easing: "ease-out" }); setTimeout(suivant, 220); }
+    }, 300);
   };
-  setTimeout(suivant, 450);
+  setTimeout(sectionSuivante, 400);
 }
 function SitePageGeneree({ onAuth, saas }) {
   const P = SITE.page, ref = useRef(null), [d, setD] = useState(null);

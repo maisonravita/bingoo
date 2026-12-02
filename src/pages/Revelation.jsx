@@ -1117,13 +1117,15 @@ function EnDirect({ app, etape }) {
   // Les sections qui viennent d'arriver : elles se construisent sous les yeux du membre dans l'aperçu (texte tapé, photos dévoilées)
   const vues = useRef(new Set()), [neuf, setNeuf] = useState(null), ecransVus = useRef(0);
   const neuves = useMemo(() => {
-    const ecrites = (src?.site?.page_live?.sections ?? []).filter((x) => x.html).map((x) => x.id);
+    // Page écrite d'un seul bloc (site copié d'un modèle) : elle arrive entière, et se construit alors partie par partie
+    const live = (src?.site?.page_live?.sections ?? []).filter((x) => x.html).map((x) => x.id);
+    const ecrites = live.length ? live : (src?.site?.page?.sections ?? []).filter((x) => x.html).map((x) => x.id);
     const n = ecrites.filter((id) => !vues.current.has(id) && id !== "nav");
     ecrites.forEach((id) => vues.current.add(id));
     return n;
   }, [src]);
   const d = useMemo(() => { const x = specEnDirect(src); return x && neuves.length ? { ...x, spec: { ...x.spec, _chantier: { neuves } } } : x; }, [src]); // eslint-disable-line react-hooks/exhaustive-deps
-  const ancre = neuves.length ? (neuves[0] === "hero" ? null : neuves[0]) : null;
+  const ancre = neuves.length === 1 && neuves[0] !== "hero" ? neuves[0] : null; // plusieurs parties : l'aperçu défile tout seul pendant leur construction
   useEffect(() => { if (neuves.length) setNeuf({ t: nomSection(neuves[0]), haut: neuves[0] === "hero" }); }, [neuves]);
   // SaaS : le dernier écran monté
   useEffect(() => {

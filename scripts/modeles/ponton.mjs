@@ -9,10 +9,10 @@ export const { nom, slugBase, metier, design, images, nav, sections, journal } =
   hero: { type: "reservation", centre: true, titre: "La mer, à votre rythme", texte: "Bateaux à la journée ou à la semaine, avec ou sans skipper, au départ du port.", photo: "A white motor yacht moored at a sunny marina at sunset, palm tree and wooden deck in the foreground", alt: "Un bateau amarré au port au coucher du soleil", champs: [["Départ", "Port de plaisance"], ["Date", "jj/mm/aaaa"], ["Formule", "Journée"], ["Bateau", "Tous"]], resa: "Trouver un bateau" },
   sections: [
     { id: "bateaux", type: "cartes", sous: "Nos bateaux", titre: "Le bateau de votre prochaine escapade", colonnes: 4, ratio: "3 / 4", format: "portrait_4_3", cartes: [
-      { titre: "Azur", texte: "Day-boat · 6 personnes", photo: "A small yacht at night with warm deck lights, seen from the stern" },
-      { titre: "Écume", texte: "Yacht 14 m · 10 personnes", photo: "A white motor yacht on turquoise water seen from straight above" },
-      { titre: "Horizon", texte: "Vedette 10 m · 8 personnes", photo: "A dark motor boat speeding on blue sea, aerial view" },
-      { titre: "Dauphin", texte: "Voilier 12 m · 8 personnes", photo: "The teak deck and railing of a sailing boat with the sea behind" },
+      { titre: "Azur", texte: "Day-boat · 6 personnes", prix: "dès 390 € / jour", photo: "A small yacht at night with warm deck lights, seen from the stern" },
+      { titre: "Écume", texte: "Yacht 14 m · 10 personnes", prix: "dès 1 800 € / jour", photo: "A white motor yacht on turquoise water seen from straight above" },
+      { titre: "Horizon", texte: "Vedette 10 m · 8 personnes", prix: "dès 750 € / jour", photo: "A dark motor boat speeding on blue sea, aerial view" },
+      { titre: "Dauphin", texte: "Voilier 12 m · 8 personnes", prix: "dès 650 € / jour", photo: "The teak deck and railing of a sailing boat with the sea behind" },
     ] },
     { id: "experience", type: "duo", fond: "doux", sous: "L'expérience", titre: "Une sortie en mer simple, du quai au retour", texte: "Nous préparons le bateau, vous expliquons tout au départ et restons joignables pendant toute la sortie.", points: [["Bateaux récents", "Entretenus après chaque sortie."], ["Accueil au ponton", "Prise en main de 20 minutes."]], photo: "The cockpit and steering wheel of a modern white boat, sea and sky in the background" },
     { id: "escales", type: "etapes", sous: "Escales", titre: "Des criques à découvrir", etapes: [["Les calanques", "À 40 minutes du port, eau turquoise."], ["L'île", "Plage de sable, déjeuner possible."], ["Le phare", "Pour le coucher de soleil."]] },
