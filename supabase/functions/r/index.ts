@@ -434,7 +434,22 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     // Jusqu'à 4 projets par passage : plusieurs membres qui lancent en même temps ne font pas la queue minute par minute
     const ids: string[] = [];
     for (let i = 0; i < 4; i++) { const r = await demarrerLancement(null); if (!r.id) break; ids.push(r.id); }
-    return { ids };
+    // Filet (audit client du 2 déc. 2026) : un site dont les écrans sont écrits mais dont la page n'est jamais partie (l'appel
+    // de la page s'est perdu) reste bloqué ; au bout de 3 minutes sans nouvelle, la page est relancée (2 fois au plus)
+    const relances: string[] = [];
+    try {
+      const il = (min: number) => new Date(Date.now() - min * 6e4).toISOString();
+      const { data: bloques } = await admin.from("saas_apps").select("id, workspace_id, brouillon").not("brouillon", "is", null).eq("brouillon->>type", "site")
+        .is("brouillon->site->page", null).is("brouillon->site->page_live", null).lt("maj", il(3)).gt("maj", il(60)).limit(3);
+      for (const a of (bloques ?? []) as any[]) {
+        const b0 = a.brouillon ?? {}, n = Number(b0._relance_page ?? 0);
+        if (n >= 2 || !(b0.ecrans ?? []).length || !(b0.ecrans ?? []).every((e: any) => e?.code)) continue;
+        await admin.from("saas_apps").update({ brouillon: { ...b0, _relance_page: n + 1 }, etape: "Écriture de la page sur mesure", maj: new Date().toISOString() }).eq("id", a.id);
+        const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/r/saas-app-ecran`, { method: "POST", headers: { "content-type": "application/json", "x-cron-key": req.headers.get("x-cron-key") ?? "" }, body: JSON.stringify({ app_id: a.id, ecran: "__page", ws: a.workspace_id }) });
+        if (r.ok) relances.push(a.id); else console.error("relance page", a.id, r.status);
+      }
+    } catch (x) { console.error("filet page", x); }
+    return { ids, relances };
   },
   // Banc d'essai interne (clé des tâches planifiées) : prépare le projet d'une copie dans un espace de test
   async "saas-qa-lancer"(req, b) {
