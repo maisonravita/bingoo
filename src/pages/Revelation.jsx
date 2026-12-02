@@ -1,6 +1,7 @@
 // Après le paiement : le flou disparaît, le SaaS choisi apparaît en grand, puis Bingoo! construit sa version en plein écran.
 // Une fois en ligne, le créateur entre dans l'interface complète de Bingoo!.
 import { useEffect, useMemo, useRef, useState } from "react";
+import ChantierVivant from "../components/ChantierVivant";
 import { Navigate, useNavigate } from "react-router-dom";
 import { fn, supabase } from "../lib/supabase";
 import { useWs } from "../lib/ws";
@@ -1094,7 +1095,8 @@ const Bingoo = ({ children }) => (
 // Site : sections déjà écrites par le moteur + emplacements « en cours d'écriture » ; avant le plan, le brouillon dans le gabarit éditorial.
 // SaaS : l'application avec ses données d'exemple, limitée aux écrans déjà écrits, ouverte sur le dernier.
 const echap = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const enAttente = (a) => `<section id="${echap(a.id)}" style="padding:96px 24px;border-top:1px solid rgba(0,0,0,.06)"><div style="max-width:1100px;margin:0 auto"><p style="font:600 12px/1 system-ui,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:#1765E8">● Bingoo! écrit cette section</p><p style="margin-top:16px;font:400 24px/1.45 system-ui,sans-serif;color:#9a9eae;max-width:52ch">${echap(a.attente)}</p><div style="margin-top:30px;display:grid;gap:12px"><div style="height:14px;width:72%;border-radius:8px;background:#ecebe6"></div><div style="height:14px;width:56%;border-radius:8px;background:#ecebe6"></div><div style="height:14px;width:64%;border-radius:8px;background:#ecebe6"></div></div></div></section>`;
+// Section pas encore écrite : son plan tracé en pointillés (le designer la dessine, les textes et les photos arrivent ensuite)
+const enAttente = (a) => `<section id="${echap(a.id)}" style="padding:72px 24px;border-top:1px dashed rgba(23,101,232,.25)"><style>@keyframes bgTrace{0%{background-position:-400px 0}100%{background-position:400px 0}}.bg-trace{background:linear-gradient(90deg,#eeede8 0,#f8f7f3 40%,#eeede8 80%);background-size:800px 100%;animation:bgTrace 1.6s linear infinite}</style><div style="max-width:1100px;margin:0 auto"><p style="font:600 12px/1 system-ui,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#7C5CFF">● Le designer trace cette section</p><p style="margin-top:14px;font:400 22px/1.45 system-ui,sans-serif;color:#9a9eae;max-width:52ch">${echap(a.attente)}</p><div style="margin-top:26px;display:grid;grid-template-columns:1.2fr 1fr;gap:20px"><div style="border:1.5px dashed rgba(124,92,255,.45);border-radius:14px;padding:22px;display:grid;gap:12px"><div class="bg-trace" style="height:22px;width:70%;border-radius:8px"></div><div class="bg-trace" style="height:12px;width:92%;border-radius:6px"></div><div class="bg-trace" style="height:12px;width:80%;border-radius:6px"></div><div class="bg-trace" style="height:36px;width:38%;border-radius:10px;margin-top:8px"></div></div><div style="border:1.5px dashed rgba(18,184,134,.5);border-radius:14px;min-height:170px;display:grid;place-items:center;font:600 12px/1 system-ui,sans-serif;color:#12B886">image</div></div></div></section>`;
 export function specEnDirect(b) {
   if (!b?.nom) return null;
   const { _modif, _test, ...sp } = b; // eslint-disable-line no-unused-vars
@@ -1108,32 +1110,45 @@ export function specEnDirect(b) {
   if (!faits.some((e) => !e.public)) return null;
   return { spec: { ...sp, ecrans: faits }, cle: "e" + faits.length, quoi: "saas", ecran: faits.filter((e) => !e.public).at(-1)?.id };
 }
+const NOMS_SECTIONS = { hero: "Premier écran", nav: "Menu", faq: "Questions", prix: "Tarifs", tarifs: "Tarifs", contact: "Contact", avis: "Avis", galerie: "Galerie", equipe: "Équipe", apropos: "À propos", infos: "Infos pratiques" };
+const nomSection = (id) => NOMS_SECTIONS[id] ?? String(id ?? "").replace(/[-_]+/g, " ").replace(/^./, (c) => c.toUpperCase());
 function EnDirect({ app, etape }) {
   const src = app?.brouillon ?? (app?.statut === "pret" ? app?.spec : null);
   const d = useMemo(() => specEnDirect(src), [src]);
   // La section qui vient d'arriver (la première nouvelle depuis la dernière lecture), hors premier écran
-  const vues = useRef(new Set()), [ancre, setAncre] = useState(null);
+  const vues = useRef(new Set()), [ancre, setAncre] = useState(null), [neuf, setNeuf] = useState(null), ecransVus = useRef(0);
   useEffect(() => {
     const ecrites = (src?.site?.page_live?.sections ?? []).filter((x) => x.html).map((x) => x.id);
     const neuves = ecrites.filter((id) => !vues.current.has(id) && id !== "nav");
     ecrites.forEach((id) => vues.current.add(id));
-    if (neuves.length) setAncre(neuves[0] === "hero" ? null : neuves[0]);
+    if (neuves.length) { setAncre(neuves[0] === "hero" ? null : neuves[0]); setNeuf({ t: nomSection(neuves[0]), haut: neuves[0] === "hero" }); }
+  }, [src]);
+  // SaaS : le dernier écran monté
+  useEffect(() => {
+    const faits = (src?.ecrans ?? []).filter((e) => e.code && !e.public);
+    if (src?.type !== "site" && faits.length > ecransVus.current) { ecransVus.current = faits.length; setNeuf({ t: faits.at(-1)?.titre ?? "Écran", haut: true }); }
   }, [src]);
   if (!d) return null;
   const n = (() => { const m = /\((\d+)\/(\d+)\)/.exec(app?.etape ?? ""); return m ? [Number(m[1]), Number(m[2])] : null; })();
   return (
     <div className="absolute inset-0">
       <AppCadre key={d.cle} slug={app.slug} spec={d.spec} version={d.cle} apercu essai={d.quoi === "saas"} ecran={d.ecran} ancre={d.quoi === "site" && d.cle.startsWith("p") ? ancre : null} className="absolute inset-0 h-full w-full border-0" />
-      <div className="pointer-events-none absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-ink/90 px-4 py-2 text-[12.5px] font-semibold text-white shadow-xl">
-        <span className="h-2 w-2 rounded-full bg-[#1765E8] pulse-dot" />
-        {etape >= 3 ? "Bingoo! teste ta version…" : d.quoi === "site" ? (d.cle === "g" ? "Bingoo! prépare ta page…" : `Bingoo! écrit ta page${n ? ` · ${n[0]}/${n[1]} sections` : ""}`) : `Bingoo! écrit tes écrans${n ? ` · ${n[0]}/${n[1]}` : ""}`}
-      </div>
+      <ChantierVivant quoi={d.quoi} fait={n?.[0] ?? 0} total={n?.[1] ?? 0} test={etape >= 3} neuf={neuf?.t ?? null} zone="haut" />
     </div>
   );
 }
 
 // Avant que la première version ne s'affiche : un simple état, sans fausse interface dessinée
 function Assemblage({ nom, etape, enPause }) {
+  if (!enPause) return (
+    <div className="absolute inset-0 grid place-items-center bg-[#FAF9F6] p-6 text-center">
+      <div>
+        <p className="text-[16px] font-semibold">{etape < 1 ? "L'équipe lit ton idée…" : `L'équipe prépare ${nom ?? "ta version"}…`}</p>
+        <p className="mt-1 text-[13.5px] text-ink-faint">Le plan se dessine ici, puis chaque partie s'écrit sous tes yeux.</p>
+      </div>
+      <ChantierVivant fait={0} total={0} />
+    </div>
+  );
   if (enPause) return <div className="absolute inset-0 grid place-items-center bg-[#FAF9F6] p-6 text-center"><div><p className="text-[16px] font-semibold">{nom ?? "Ta version"} est en pause</p><p className="mt-1 text-[13.5px] text-ink-faint">La construction reprend dès que tu la relances, demain matin ou avec une formule plus grande.</p></div></div>;
   return (
     <div className="absolute inset-0 grid place-items-center bg-[#FAF9F6] p-6 text-center">
