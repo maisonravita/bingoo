@@ -125,6 +125,21 @@ export async function pageSurMesure(appId: string, demarrerVerification: (id: st
 
 /** Page de présentation d'un SaaS écrite par le moteur de pages (comme les sites) : en parallèle de l'écriture des écrans.
  *  Elle s'enregistre sans écraser les écrans (saas_app_page_set) ; en cas d'échec, l'ancienne page de présentation reste. */
+/** Premier écran d'une page de SaaS : tirée parmi les mises en scène qui conviennent à un logiciel, en écartant celles
+ *  des 4 derniers SaaS (lues dans leur page). */
+const COMPOS_SAAS = ["lueur", "bento", "affiche", "horizon", "vitrine-duo", "paysage"];
+async function compoSaaSLibre(appId: string): Promise<string> {
+  const { data } = await admin.from("saas_apps").select("spec->site->page->sections").neq("id", appId).not("spec->site->page", "is", null).or("spec->>type.is.null,spec->>type.neq.site").order("maj", { ascending: false, nullsFirst: false }).limit(4);
+  const prises = new Set<string>();
+  for (const r of (data ?? []) as any[]) {
+    const h = String((r.sections ?? []).find((x: any) => x?.id === "hero")?.html ?? "");
+    const m = h.match(/class="hero hero-([a-z]+)/); if (m) prises.add(m[1] === "duo" ? "vitrine-duo" : m[1] === "mot" ? "mot-geant" : m[1]);
+  }
+  const libres = COMPOS_SAAS.filter((c) => !prises.has(c));
+  const liste = libres.length ? libres : COMPOS_SAAS;
+  return liste[Math.floor(Math.random() * liste.length)];
+}
+
 export async function vitrineSaaS(appId: string) {
   const { data: app } = await admin.from("saas_apps").select("brouillon, spec").eq("id", appId).single();
   const spec = ((app?.brouillon ?? app?.spec) ?? null) as any;
@@ -156,12 +171,16 @@ ${exemples}`;
   let page: any = null, gen: any;
   try {
     const { genererPage } = await import("./site-gen.ts");
+    // Premier écran : jamais celui des derniers SaaS construits (avant, presque tous tombaient sur le même « bento »)
+    const compo = await compoSaaSLibre(appId);
     const g = await genererPage({
-      nom: spec.nom, brief, modele: "saas", metier: court(spec.cible, 80), cta: court(spec.cta || "Essayer gratuitement", 30),
+      nom: spec.nom, brief, modele: "saas", compo, metier: court(spec.cible, 80), cta: court(spec.cta || "Essayer gratuitement", 30),
       design: spec.design, faq: spec.faq, consignes,
       services: (spec.formules ?? []).map((f: any) => ({ titre: f.nom, prix: `${f.prix} € par mois`, duree: f.pour })),
     });
-    page = g.page; gen = { ...g.mesure, at: new Date().toISOString(), vitrine: true };
+    page = g.page; gen = { ...g.mesure, at: new Date().toISOString(), vitrine: true, compo };
+    // Les compositions de site mènent à #contact : sur un SaaS, le bouton mène à l'essai
+    for (const x of page?.sections ?? []) if (typeof x?.html === "string") x.html = x.html.replaceAll('href="#contact"', 'href="#essai"');
   } catch (x) {
     gen = { echec: String((x as Error)?.message ?? x).slice(0, 240), journal: ((x as any)?.journal ?? []).slice(-12), at: new Date().toISOString(), vitrine: true };
     console.error("moteur de pages (SaaS)", x);
