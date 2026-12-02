@@ -19,7 +19,11 @@ function bloc(b, i) {
     }
     case "graphique": return { g: "carte", titre, k: "ligne", donnees: ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"].map((label, j) => ({ label, valeur: [4, 6, 5, 8, 7, 10, 9][j] + (i % 3) })) };
     // Un calendrier du mois avec 3 rendez-vous paraît vide : dans l'aperçu, c'est la liste de ce qui est en cours, jour par jour
-    case "calendrier": return { g: "carte", titre, k: "liste", lignes: el.map((x, j) => { const { titre: t, sous } = decoupe(x); return { id: "c" + j, titre: t, sous: [quand(j), sous].filter(Boolean).join(" · ") }; }) };
+    case "calendrier": return { g: "carte", titre, k: "liste", lignes: el.map((x, j) => {
+      // « Lundi : ménage Studio Opéra » : le moment est déjà écrit, il passe en dessous ; sinon on en donne un
+      const { titre: t, sous } = decoupe(x), moment = /^(lun|mar|mer|jeu|ven|sam|dim|aujourd|demain|\d)/i.test(t);
+      return moment && sous ? { id: "c" + j, titre: sous.replace(/^./, (c) => c.toUpperCase()), sous: t } : { id: "c" + j, titre: t, sous: [quand(j), sous].filter(Boolean).join(" · ") };
+    }) };
     case "colonnes": return { g: "carte", titre, k: "kanban", colonnes: el.slice(0, 3), lignes: el.slice(0, 3).flatMap((c, j) => [{ id: `k${j}a`, statut: c, titre: `${titre || "Élément"} ${j * 2 + 1}` }, ...(j % 2 ? [] : [{ id: `k${j}b`, statut: c, titre: `${titre || "Élément"} ${j * 2 + 2}` }])]) };
     case "galerie": return { g: "carte", titre, k: "galerie", lignes: el.map((x, j) => ({ id: "g" + j, ...decoupe(x), image: b.images?.[j]?.url ?? null })) };
     case "chat": return { g: "carte", titre, k: "fil", lignes: el.map((x, j) => ({ id: "f" + j, auteur: j % 2 ? "Camille" : "Client", texte: x })) };
