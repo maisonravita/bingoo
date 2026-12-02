@@ -39,7 +39,7 @@ export default function ChantierVivant({ fait = 0, total = 0, quoi = "site", neu
     if (!neuf) return;
     focus.current = Date.now() + 3500;
     const qui = test ? "Testeuse" : quoi === "saas" ? "Intégrateur" : /photo|galerie|image/i.test(neuf) ? "Photographe" : "Rédactrice";
-    setBulle({ t: test ? `${qui} vérifie « ${neuf} »` : quoi === "saas" ? `${qui} a monté l'écran « ${neuf} »` : `${qui} a écrit « ${neuf} »`, c: NOMMES.find((a) => a.nom === qui)?.c ?? "#1765E8", k: Date.now() });
+    setBulle({ t: test ? `${qui} vérifie « ${neuf} »` : quoi === "saas" ? `${qui} a monté l'écran « ${neuf} »` : qui === "Photographe" ? `${qui} a posé les photos de « ${neuf} »` : `${qui} a écrit « ${neuf} »`, c: NOMMES.find((a) => a.nom === qui)?.c ?? "#1765E8", k: Date.now() });
     const t = setTimeout(() => setBulle(null), 3200);
     return () => clearTimeout(t);
   }, [neuf]); // eslint-disable-line react-hooks/exhaustive-deps
