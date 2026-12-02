@@ -1136,12 +1136,15 @@ function FormulaireSite({ d, liste }) {
 }
 function SitePageGeneree({ onAuth, saas }) {
   const P = SITE.page, ref = useRef(null), [d, setD] = useState(null);
+  // La page reste cachée tant que sa feuille de style n'est pas chargée (sinon le texte brut s'affichait une seconde)
+  const [cssPret, setCssPret] = useState(false);
   useEffect(() => {
     if (!B.apercu) call("vue", { variante: "A", source: B.source }).catch(() => {});
     // SaaS : les « prestations » de la page sont ses formules d'abonnement (prix par mois)
     if (saas) setD({ services: (S.formules ?? []).map((f) => ({ titre: f.nom, prix: f.prix, mois: true, description: [f.pour, ...(f.inclus ?? []).slice(0, 3)].filter(Boolean).join(" · ") })), horaires: [], infos: {} });
     else call("site-info").then(setD, () => setD({ services: S.demo?.services ?? [], horaires: S.demo?.horaires ?? [], infos: (S.demo?.infos ?? [])[0] ?? {} }));
-    const l = document.createElement("link"); l.rel = "stylesheet"; l.href = TASTE_CSS; document.head.appendChild(l);
+    const l = document.createElement("link"); l.rel = "stylesheet"; l.href = TASTE_CSS; l.onload = l.onerror = () => setCssPret(true); document.head.appendChild(l);
+    const delai = setTimeout(() => setCssPret(true), 6000);
     const st = document.createElement("style"); st.textContent = jetonsTaste(); document.head.appendChild(st);
     // Premier écran en deux colonnes, sur ordinateur : il occupe tout l'écran, la photo aussi (sinon une bande vide restait dessous)
     const st2 = document.createElement("style"); st2.textContent = ".bg-rev{opacity:0;transform:translateY(18px);transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1)}.bg-rev.bg-in{opacity:1;transform:none}"
@@ -1156,7 +1159,7 @@ function SitePageGeneree({ onAuth, saas }) {
       + ".field textarea{height:auto;min-height:140px;padding-block:14px}.field :is(input,select,textarea):focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 30%,transparent)}.field select option{color:#111;background:#fff}.field :is(input,textarea)::placeholder{color:color-mix(in srgb,var(--ink) 50%,transparent)}"
       + "main :is(section,.section)>:is(.wrap,.container),header>:is(.wrap,.container),footer>:is(.wrap,.container){width:min(100% - 2*var(--gut),var(--container))!important;margin-inline:auto!important}@media (min-width:1024px){section.hero:has(.hero-split),section.section--hero:has(.hero-split){display:flex!important;flex-direction:column}section.hero:has(.hero-split)>.wrap,section.section--hero:has(.hero-split)>.wrap{flex:1 1 auto;height:auto!important;display:flex!important;flex-direction:column}section.hero>.wrap>.hero-text.hero-split{flex:1 1 auto;height:auto!important;align-items:stretch}.hero-split>.hero-visual{height:auto!important;align-self:stretch!important}.hero-split>.hero-copy{align-self:center;justify-content:center}}"; document.head.appendChild(st2);
     const r = document.documentElement; r.dataset.radius = r.dataset.radius || "soft"; r.dataset.buttons = r.dataset.buttons || "solid"; r.lang = "fr";
-    return () => { l.remove(); st.remove(); };
+    return () => { clearTimeout(delai); l.remove(); st.remove(); };
   }, []);
   // Assemblage : le header, puis les sections dans <main id="top"> (les règles du kit en dépendent), puis la fin (footer.closing)
   // Sites de plusieurs pages : la page affichée (null = accueil) ; une sous-page garde l'en-tête et le pied de page de l'accueil
@@ -1244,7 +1247,8 @@ function SitePageGeneree({ onAuth, saas }) {
     el.querySelectorAll("[data-bingoo]").forEach((m) => { const C = DonneesSite[m.dataset.bingoo]; if (C) render(html\`<\${C} d=\${d}/>\`, m); });
   }, [d, contenu]);
   return html\`<div class=\${cls("min-h-screen", saas && "pg-saas")} style="background:var(--p-bg);color:var(--p-ink)">
-    <div ref=\${ref}></div>
+    \${!cssPret && html\`<div style="position:fixed;inset:0;display:grid;place-items:center;background:var(--p-bg,#fff);z-index:50"><span style="width:28px;height:28px;border-radius:50%;border:3px solid color-mix(in srgb,var(--p-ink,#111) 15%,transparent);border-top-color:var(--p-accent,#1765E8);animation:bgTourne .8s linear infinite"></span><style>@keyframes bgTourne{to{transform:rotate(360deg)}}</style></div>\`}
+    <div ref=\${ref} style=\${cssPret ? "" : "visibility:hidden"}></div>
     <div class="bg-legal"><div class="wrap flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-6 t-small muted"><span class="flex flex-wrap items-center gap-x-6"><\${LiensLegaux}/>\${(B.articles ?? []).length > 0 && html\`<a href=\${"https://www.bingoo.fr/a/" + B.slug + "/"} target="_top" class="inline-flex min-h-11 items-center hover:underline">Le blog</a>\`}</span><span class="flex flex-wrap items-center gap-x-6"><button onClick=\${() => onAuth("login")} class="inline-flex min-h-11 items-center hover:underline">\${saas ? "Se connecter" : "Espace gérant"}</button><span>Site créé avec Bingoo!</span></span></div></div>
   </div>\`;
 }
