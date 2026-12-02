@@ -727,7 +727,7 @@ if (CONSTRUIRE === "gratuit-site") {
   const texte = String(process.env.IDEE ?? "").length > 8 ? process.env.IDEE : "creebmoi un site poyr Dreamy production le meilleur label de rap de l'histoire de la music française";
   const wsG = await creerEspace("Robot gratuit-site " + new Date().toISOString().slice(0, 16));
   await q(`update workspaces set plan = 'essai', plan_status = 'trialing', onboarded = true where id = ${lit(wsG)}`);
-  const { ctx, page } = await ouvrir(wsG, { "bingoo-idee": { texte, type: "site", at: Date.now() } });
+  const { ctx, page } = await ouvrir(wsG, { "bingoo-idee": { texte, type: "site", at: Date.now() }, [`bingoo-offre-choisie-${wsG}`]: "gratuit" });
   const t0 = Date.now(); const etape = (n) => console.log(`[${Math.round((Date.now() - t0) / 1000)} s] ${n}`);
   await page.goto(`${SITE}/?c=${t0}#/explorer/idee`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null);
   const bouton = page.getByRole("button", { name: /^Construire / });
