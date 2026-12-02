@@ -335,9 +335,9 @@ export default function Idee() {
   // Le plan d'un logiciel, vérifié avant de construire : écrans gardés ou retirés, fonctions en plus, rôles, règles et calculs
   const [retires, setRetires] = useState([]), [plan, setPlan] = useState({ ajouts: "", roles: "", regles: "" });
   // Le plan d'un site, vérifié avant de construire : ce que le visiteur fait (rendez-vous, devis…), les sections voulues ou non, ce qu'il ne faut pas écrire
-  const [planSite, setPlanSite] = useState({ demande: "", avec: [], sans: [], interdit: "" });
+  const [planSite, setPlanSite] = useState({ demande: "", avec: [], sans: [], interdit: "", prix: "" });
   const SECTIONS_SITE = ["Services et prix", "Photos", "Comment ça se passe", "À propos", "Questions fréquentes", "Horaires et accès", "Zone d'intervention", "Réalisations"];
-  const reponsesSite = () => [["Sections à mettre sur la page", planSite.avec.join(", ")], ["Sections à NE PAS mettre sur la page", planSite.sans.join(", ")], ["Ce qu'il ne faut jamais écrire sur le site", planSite.interdit]].filter(([, v]) => String(v).trim().length >= 3).map(([q, v]) => ({ q, r: String(v).trim().slice(0, 400) }));
+  const reponsesSite = () => [["Prix du client, à afficher tels quels sur le site (services et tarifs)", planSite.prix], ["Sections à mettre sur la page", planSite.avec.join(", ")], ["Sections à NE PAS mettre sur la page", planSite.sans.join(", ")], ["Ce qu'il ne faut jamais écrire sur le site", planSite.interdit]].filter(([, v]) => String(v).trim().length >= 3).map(([q, v]) => ({ q, r: String(v).trim().slice(0, 400) }));
   const reponsesPlan = () => [["Écrans à ne pas construire", retires.join(", ")], ["Fonctions à ajouter", plan.ajouts], ["Qui utilise le logiciel et ce que chacun peut faire", plan.roles], ["Règles, calculs et étapes à respecter exactement", plan.regles]].filter(([, v]) => String(v).trim().length >= 3).map(([q, v]) => ({ q, r: String(v).trim().slice(0, 600) }));
   const ideeCourte = idee?.type === "site" && (String(idee?.texte ?? "") + (idee?.reponses ?? []).map((x) => x?.r ?? "").join(" ")).trim().length < 260;
   const reponsesPlus = () => [["Ce qui te rend différent", plus.diff], ["Comment ça se passe pour un client", plus.deroule], ["Adresse, horaires et prix à afficher", plus.infos]].filter(([, v]) => v.trim().length >= 3).map(([q, v]) => ({ q, r: v.trim().slice(0, 400) }));
@@ -504,6 +504,10 @@ export default function Idee() {
                 {site && !ap.plutot_logiciel && <div className="mt-4 rounded-2xl border border-line bg-[#FBFAF7] p-4">
                   <p className="text-[14.5px] font-bold">Vérifie le plan de ton site <span className="font-normal text-ink-faint">· facultatif</span></p>
                   <p className="mt-1 text-[13px] text-ink-soft">Ce que tu choisis ici est suivi à la lettre, et vérifié sur le site construit avant de te le livrer.</p>
+                  {/* Audit client du 2 déc. 2026 : sans prix donnés, le site affichait « Sur demande » (Bingoo! n'invente jamais un prix) */}
+                  <label className="mt-3 block text-[13px] font-semibold">Tes prix <span className="font-normal text-ink-faint">· affichés sur ton site</span>
+                    <textarea value={planSite.prix} onChange={(e) => setPlanSite((x) => ({ ...x, prix: e.target.value }))} placeholder="Ex. semi-rigide 290 € la journée, voilier 650 €, skipper 200 €" rows={2} maxLength={400} className="mt-1.5 w-full resize-none rounded-xl border border-line bg-white px-3 py-2 text-[14px] font-normal outline-none focus:border-ink" />
+                  </label>
                   <p className="mt-3 text-[13px] font-semibold">Ce que tes visiteurs font sur ton site</p>
                   <div className="mt-1.5 flex flex-wrap gap-2">{[["rdv", "Prendre rendez-vous"], ["reservation", "Réserver (date et nombre de personnes)"], ["devis", "Demander un devis"], ["message", "Te contacter"]].map(([k, l]) => <button key={k} type="button" aria-pressed={planSite.demande === k} onClick={() => setPlanSite((x) => ({ ...x, demande: x.demande === k ? "" : k }))} className={cx("rounded-full border px-3 py-1.5 text-[13px] font-semibold", planSite.demande === k ? "border-ink bg-ink text-white" : "border-line bg-white hover:border-ink/40")}>{l}</button>)}</div>
                   <p className="mt-3 text-[13px] font-semibold">Les sections de ta page <span className="font-normal text-ink-faint">(un clic : à mettre, deux clics : à ne pas mettre)</span></p>

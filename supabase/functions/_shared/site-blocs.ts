@@ -131,7 +131,7 @@ JSON : { "mots_photo": [...], "hero": {…}, "sections": [{ "id", "type", … }]
       const aDesPrix = (brutes as any[]).some((x: any) => x && (x.type === "liste" || x.type === "prix" || (x.type === "cartes" && (x.cartes ?? []).some((c: any) => c?.prix || c?.tag))));
       const services = (e.services ?? []).filter((x: any) => x?.titre).slice(0, 6);
       if (!aDesPrix && services.length) {
-        const tarifs = { id: "tarifs", type: "liste", fond: "doux", sous: "Tarifs", titre: "Nos tarifs", lignes: services.map((x: any) => [String(x.titre).slice(0, 60), String(x.description || x.duree || "").slice(0, 140), String(x.prix || "Sur demande").slice(0, 30)]) };
+        const tarifs = { id: "tarifs", type: "liste", fond: "doux", sous: "Tarifs", titre: "Nos tarifs", lignes: services.map((x: any) => [String(x.titre).slice(0, 60), String(x.description || x.duree || "").slice(0, 140), (x.prix == null || x.prix === "" ? "Sur demande" : /€/.test(String(x.prix)) ? String(x.prix) : `${x.prix_texte ? "dès " : ""}${String(x.prix).replace(".", ",")} €`).slice(0, 30)]) };
         const iq = (brutes as any[]).findIndex((x: any) => x?.type === "faq");
         brutes.splice(iq < 0 ? brutes.length : iq, 0, tarifs);
       }

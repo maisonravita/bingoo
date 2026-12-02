@@ -1199,7 +1199,7 @@ function SitePageGeneree({ onAuth, saas }) {
     const delai = setTimeout(() => setCssPret(true), 6000);
     const st = document.createElement("style"); st.textContent = jetonsTaste(); document.head.appendChild(st);
     // Premier écran en deux colonnes, sur ordinateur : il occupe tout l'écran, la photo aussi (sinon une bande vide restait dessous)
-    const st2 = document.createElement("style"); st2.textContent = ".bg-rev{opacity:0;transform:translateY(18px);transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1)}.bg-rev.bg-in{opacity:1;transform:none}"
+    const st2 = document.createElement("style"); st2.textContent = "header.nav .nav__logo{white-space:nowrap}@media (max-width:600px){header.nav .nav__logo{font-size:min(18px,4.6vw)!important;letter-spacing:.05em!important;max-width:66vw;overflow:hidden;text-overflow:ellipsis}}.bg-rev{opacity:0;transform:translateY(18px);transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1)}.bg-rev.bg-in{opacity:1;transform:none}"
       + ".ground-brand{--bg:var(--p-accent);--surface:color-mix(in srgb,var(--p-accent) 86%,var(--p-accent-ink));--card:color-mix(in srgb,var(--p-accent) 86%,var(--p-accent-ink));--ink:var(--p-accent-ink);--muted:color-mix(in srgb,var(--p-accent-ink) 80%,var(--p-accent));--accent:var(--p-accent-ink);--accent-ink:var(--p-accent);--action:var(--p-accent-ink);--action-ink:var(--p-accent);--line:color-mix(in srgb,var(--p-accent-ink) 22%,transparent);background:var(--bg);color:var(--ink)}"
       + ".ground-brand :is(h1,h2,h3,p,li,a:not(.btn)),.ground-inverse :is(h1,h2,h3,p,li,a:not(.btn)){color:inherit}"
       + "main>section.hero:is(.ground-brand,.ground-inverse):not(:has(img)){display:flex!important;flex-direction:column;justify-content:flex-end;padding-bottom:clamp(40px,6vw,88px)!important}main>section.hero:not(:has(img)) .t-lead{font-size:clamp(19px,1.5vw,24px)}"
@@ -1964,9 +1964,14 @@ function Capture() {
 // Petit autocollant « Built by Bingoo! » (façon « Made in Bolt ») sur les pages publiques : lien vers Bingoo!. Jamais pendant les tests ni les captures (il gênerait la vérification des chevauchements).
 // Toujours affiché sur les pages en ligne : seul le créateur en offre Lancer Pro peut le retirer (sans_badge, vérifié par le serveur)
 function BadgeBingoo() {
+  // Audit client du 2 déc. 2026 : l'autocollant cachait le bouton de réservation. Il se replie en simple icône après quelques
+  // secondes (le texte revient au survol) et reste plus petit sur téléphone.
+  const [plie, setPlie] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setPlie(true), 4000); return () => clearTimeout(t); }, []);
   if (B.verif || B.capture || S.sans_badge) return null;
-  return html\`<div style="position:fixed;right:16px;bottom:16px;z-index:2147483000;display:flex;align-items:center;border-radius:12px;background:#fff;box-shadow:0 8px 30px -8px rgba(15,23,42,.35),0 0 0 1px rgba(15,23,42,.08);font:600 13px/1 ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;color:#15161a">
-    <a href=\${"https://www.bingoo.fr/?ref=badge&s=" + encodeURIComponent(B.slug ?? "")} target="_blank" rel="noopener" style="display:flex;align-items:center;gap:8px;padding:8px 12px 8px 8px;color:inherit;text-decoration:none">
+  return html\`<div class=\${cls("bg-badge", plie && "bg-plie")} style="position:fixed;right:14px;bottom:14px;z-index:2147483000;display:flex;align-items:center;border-radius:12px;background:#fff;box-shadow:0 8px 30px -8px rgba(15,23,42,.35),0 0 0 1px rgba(15,23,42,.08);font:600 13px/1 ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;color:#15161a">
+    <style>.bg-badge span{display:inline-block;max-width:160px;overflow:hidden;white-space:nowrap;transition:max-width .35s ease,opacity .25s}.bg-badge.bg-plie span{max-width:0;opacity:0}.bg-badge.bg-plie a{padding:6px!important;gap:0!important}.bg-badge:hover span{max-width:160px;opacity:1}.bg-badge:hover a{padding:8px 12px 8px 8px!important;gap:8px!important}</style>
+    <a href=\${"https://www.bingoo.fr/?ref=badge&s=" + encodeURIComponent(B.slug ?? "")} target="_blank" rel="noopener" aria-label="Site fait avec Bingoo!" style="display:flex;align-items:center;gap:8px;padding:8px 12px 8px 8px;color:inherit;text-decoration:none">
       <img src="https://www.bingoo.fr/icon-192.png" alt="" width="24" height="24" style="width:24px;height:24px;border-radius:6px"/><span>Built by <b style="color:#E8571C">Bingoo!</b></span></a>
   </div>\`;
 }
