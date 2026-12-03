@@ -1573,9 +1573,13 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
     }
     if (b.quoi === "restaurer") {
       const { data: v } = await admin.from("saas_app_versions").select("spec").eq("app_id", app.id).eq("version", Number(b.version)).maybeSingle();
-      if (!v) throw new HttpError(404, "Version introuvable");
-      const { data: cur } = await admin.from("saas_apps").select("version").eq("id", app.id).single();
-      await admin.from("saas_apps").update({ spec: v.spec, brouillon: null, version: (cur?.version ?? 0) + 1, maj: new Date().toISOString() }).eq("id", app.id);
+      const { data: cur } = await admin.from("saas_apps").select("version, brouillon").eq("id", app.id).single();
+      // Audit du 3 déc. 2026 : « Annule » sur une modification restée en brouillon (jamais mise en ligne) demandait la
+      // version en ligne elle-même, absente de l'historique : « Version introuvable ». Annuler = jeter le brouillon.
+      const brouillonSeul = !v && Number(b.version) === Number(cur?.version) && !!(cur?.brouillon as any)?._modif;
+      if (!v && !brouillonSeul) throw new HttpError(404, "Version introuvable");
+      if (v) await admin.from("saas_apps").update({ spec: v.spec, brouillon: null, version: (cur?.version ?? 0) + 1, maj: new Date().toISOString() }).eq("id", app.id);
+      else await admin.from("saas_apps").update({ brouillon: null, maj: new Date().toISOString() }).eq("id", app.id);
       await log(ws.id, "app_reglage", `Retour à la version ${b.version}`);
       // Annuler la dernière modification payée (dans les 48 h) : elle est rendue, modification du mois ou crédit (10 par mois au plus)
       const { data: pm } = await admin.from("saas_apps").select("paiement_modif").eq("id", app.id).single();
