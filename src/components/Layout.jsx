@@ -253,7 +253,9 @@ function rubriques(ws, invite, projet) { // eslint-disable-line no-unused-vars
       { items: [
         { to: "/explorer/projets", label: "Mes projets", icon: "side", also: ["/explorer/mon-saas", "/explorer/reglages-saas", "/explorer/clients", "/explorer/methodes", "/explorer/video", "/explorer/tiktok", "/explorer/dossier", "/explorer/lancer", "/explorer/espace"] },
         { to: "/explorer/atelier", label: "Atelier", icon: "chat" },
-        { to: "/explorer/nouveau", label: "Créer", icon: "plus", also: ["/explorer/modeles", "/explorer/idee", "/explorer/copie", "/explorer/connecteur"] },
+        { to: "/explorer/nouveau", label: "Créer", icon: "plus", also: ["/explorer/idee", "/explorer/copie", "/explorer/connecteur"] },
+        // 3 déc. 2026 (Jean) : tous les modèles de la bibliothèque, en un endroit
+        { to: "/explorer/modeles", label: "Modèles", icon: "eye" },
         { to: "/explorer/motion", label: "Vidéo motion design", icon: "video" },
         { to: "/explorer", label: "SaaS à succès", icon: "list", also: ["/explorer/applis", "/explorer/trouver", "/explorer/copier", "/explorer/chiffres", "/explorer/niches", "/explorer/classement", "/explorer/marche", "/explorer/carte", "/explorer/idees", "/explorer/pubs", "/explorer/suivis", "/explorer/bouge", "/explorer/createurs", "/explorer/demande", "/explorer/favoris", "/explorer/valider"] },
       ] },

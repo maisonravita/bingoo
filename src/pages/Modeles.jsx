@@ -5,6 +5,23 @@ import { useWs } from "../lib/ws";
 import { cx } from "../lib/utils";
 import { demanderCompte, estInvite } from "../lib/invite";
 import { VITRINE } from "./Landing";
+import { MODELES_SITE } from "../../supabase/functions/_shared/site-modeles-liste.ts";
+
+// 3 déc. 2026 (Jean : « une partie où on voit tous les modèles qu'on avait faits ») : TOUS les modèles de sites de la
+// bibliothèque (vitrines, portfolios, pages de lancement, blogs), puis les logiciels et apps web de la vitrine.
+// Chaque carte : la vraie capture du modèle, « Voir en ligne » (le modèle lui-même) et « Partir de celui-ci ».
+const GENRES_SITE = { vitrine: "Site vitrine", portfolio: "Portfolio", lancement: "Page de lancement", blog: "Blog" };
+const FILTRES = [["tous", "Tout"], ["vitrine", "Sites vitrines"], ["portfolio", "Portfolios"], ["lancement", "Lancements"], ["blog", "Blogs"], ["saas", "Logiciels"], ["outil", "Apps web"]];
+const TOUS_MODELES = [
+  ...MODELES_SITE.map((m) => {
+    const v = VITRINE.find((x) => x[0] === m.id), g = m.genre ?? "vitrine";
+    return { id: m.id, nom: m.nom, pour: m.pour, slug: m.slug, filtre: g, etiquette: GENRES_SITE[g], type: g === "blog" ? "blog" : "site",
+      texte: v?.[3] ?? (g === "blog" ? `Le blog de mon activité : ${m.pour.toLowerCase()}` : `Le site de mon activité : ${m.pour.toLowerCase()}`) };
+  }),
+  ...VITRINE.filter((v) => !["site", "blog"].includes(v[4] ?? "saas") && !MODELES_SITE.some((m) => m.id === v[0]))
+    .map((v) => ({ id: v[0], nom: v[1], pour: v[2], slug: null, filtre: v[4] ?? "saas", etiquette: GENRES[v[4] ?? "saas"], type: v[4] ?? "saas", texte: v[3] })),
+];
+const sansAccent = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 // Réalisations de Bingoo! (les mêmes que le défilé de l'accueil, vraies captures) : on repart de leur idée, à adapter
 const GENRES = { site: "Site web", outil: "App web", saas: "Logiciel" };
@@ -209,9 +226,11 @@ export default function Modeles() {
   const [ouvert, setOuvert] = useState(null), [img, setImg] = useState({}), [f, setF] = useState(null), [busy, setBusy] = useState(false), [err, setErr] = useState(null);
   useEffect(() => { document.title = "Partir d'un modèle · Bingoo!"; }, []);
 
-  const [genre, setGenre] = useState("tous");
+  const [genre, setGenre] = useState("tous"), [cherche, setCherche] = useState("");
   // Repartir d'une réalisation : son idée est posée dans l'aperçu, où le membre la modifie avant de construire
-  const reprendre = ([id, , , texte, g]) => { ecrire("bingoo-idee", { texte, type: g ?? "saas", modele_site: id, at: Date.now() }); ecrire("bingoo-copie", null); nav("/explorer/idee"); };
+  const reprendre = (m) => { ecrire("bingoo-idee", { texte: m.texte, type: m.type, ...(m.slug ? { modele_site: m.id } : {}), at: Date.now() }); ecrire("bingoo-copie", null); nav("/explorer/idee"); };
+  const q = sansAccent(cherche.trim());
+  const liste = TOUS_MODELES.filter((m) => (genre === "tous" || m.filtre === genre) && (!q || sansAccent(`${m.nom} ${m.pour}`).includes(q)));
   const choisir = (m) => { setOuvert(m.id); setF({ metier: "", nom: "", couleur: m.couleur }); setErr(null); };
   const lancer = async (m) => {
     if (estInvite(session) || !ws) { demanderCompte("Crée ton compte gratuit pour lancer ton SaaS à partir de ce modèle."); return; }
@@ -236,23 +255,30 @@ export default function Modeles() {
 
       <section className="mb-12">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-[22px] font-black tracking-tight" style={HF}>Choisis celui qui te ressemble</h2>
-          <div className="flex flex-wrap gap-1.5">{[["tous", "Tout"], ["saas", "Logiciels"], ["site", "Sites"], ["outil", "Apps web"]].map(([k, l]) => <button key={k} type="button" aria-pressed={genre === k} onClick={() => setGenre(k)} className={cx("rounded-full border px-3 py-1.5 text-[13px] font-semibold", genre === k ? "border-ink bg-ink text-white" : "border-line bg-white hover:border-ink-faint")}>{l}</button>)}</div>
+          <h2 className="text-[22px] font-black tracking-tight" style={HF}>Tous les modèles <span className="font-semibold text-ink-faint">· {liste.length}</span></h2>
+          <input value={cherche} onChange={(e) => setCherche(e.target.value)} placeholder="Chercher un métier : boulangerie, coach, avocat…" aria-label="Chercher un modèle" className="w-full sm:w-72 rounded-full border border-line bg-white px-4 py-2 text-[13.5px] outline-none focus:border-ink/40" />
         </div>
+        <div className="mt-3 flex flex-wrap gap-1.5">{FILTRES.map(([k, l]) => <button key={k} type="button" aria-pressed={genre === k} onClick={() => setGenre(k)} className={cx("rounded-full border px-3 py-1.5 text-[13px] font-semibold", genre === k ? "border-ink bg-ink text-white" : "border-line bg-white text-ink-soft hover:border-ink/40")}>{l}</button>)}</div>
         <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {VITRINE.filter((v) => genre === "tous" || (v[4] ?? "saas") === genre).map((v) => (
-            <article key={v[0]} className="overflow-hidden rounded-2xl border border-line bg-white">
-              <img src={`/vitrine/${v[0]}.jpg`} alt={`${v[1]} : ${v[2]}`} loading="lazy" className="block w-full aspect-[16/10] object-cover object-top border-b border-line" />
-              <div className="p-4">
-                <p className="text-[11.5px] font-bold uppercase tracking-wider text-[#1765E8]">{GENRES[v[4] ?? "saas"]}</p>
-                <h3 className="mt-1 text-[17px] font-bold">{v[1]} <span className="font-normal text-ink-soft">· {v[2]}</span></h3>
-                <p className="mt-1 text-[13.5px] text-ink-soft">« {v[3]} »</p>
-                <button type="button" onClick={() => reprendre(v)} className="mt-3 rounded-xl bg-ink px-4 py-2 text-[13.5px] font-bold text-white hover:opacity-90">Partir de celui-ci</button>
+          {liste.map((m) => (
+            <article key={m.filtre + m.id} className="flex flex-col overflow-hidden rounded-2xl border border-line bg-white">
+              <div className="relative aspect-[16/10] border-b border-line bg-[#F4F2EE]">
+                <span className="absolute inset-0 grid place-items-center text-[22px] font-black text-ink-faint" style={HF}>{m.nom}</span>
+                <img src={`/vitrine/${m.id}.jpg`} alt={`${m.nom} : ${m.pour}`} loading="lazy" onError={(e) => { e.currentTarget.style.display = "none"; }} className="relative block h-full w-full object-cover object-top" />
+              </div>
+              <div className="flex flex-1 flex-col p-4">
+                <p className="text-[11.5px] font-bold uppercase tracking-wider text-[#1765E8]">{m.etiquette}</p>
+                <h3 className="mt-1 text-[17px] font-bold">{m.nom} <span className="font-normal text-ink-soft">· {m.pour}</span></h3>
+                <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
+                  <button type="button" onClick={() => reprendre(m)} className="rounded-xl bg-ink px-4 py-2 text-[13.5px] font-bold text-white hover:opacity-90">Partir de celui-ci</button>
+                  {m.slug && <a href={`/s/${m.slug}`} target="_blank" rel="noopener" className="rounded-xl border border-line px-3 py-2 text-[13.5px] font-semibold text-ink-soft hover:border-ink/40">Voir en ligne ↗</a>}
+                </div>
               </div>
             </article>
           ))}
+          {!liste.length && <p className="col-span-full py-10 text-center text-ink-soft">Aucun modèle pour « {cherche} ». Écris ton idée dans Créer : Bingoo! part du modèle le plus proche.</p>}
         </div>
-        <p className="mt-3 text-[12.5px] text-ink-faint">Vraies captures de projets construits par Bingoo!. Ta version est reconstruite pour toi à partir de l'idée : elle ne sera pas identique à l'image.</p>
+        <p className="mt-3 text-[12.5px] text-ink-faint">Vraies captures des modèles de Bingoo!. Ta version reprend la mise en page du modèle, avec ton nom, tes textes et tes couleurs.</p>
       </section>
 
       <h2 className="mb-4 text-[22px] font-black tracking-tight" style={HF}>Modèles de logiciels prêts à l'emploi</h2>
