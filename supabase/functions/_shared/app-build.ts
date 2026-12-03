@@ -738,6 +738,13 @@ Un changement de couleur, de police, d'allure, de nom, de textes du site ou de p
     //    modifiée (jamais une nouvelle section) ; les sections sœurs suivent dans retoucherPage
     const LISTE = /\b(carte|menu|tarifs?|prix|prestations?|services?|formules?|soins|plats?)\b/;
     const mot = (d.match(LISTE) ?? [])[1];
+    // 3. Une page en plus (« ajoute une page Tarifs », « crée une page contact ») : la page est créée, quoi que le planificateur
+    //    ait répondu (test du 3 déc. 2026 : il ne renvoyait rien et le membre lisait « n'a pas pu être écrite »)
+    const pg = d.match(/\b(?:ajoute|ajouter|rajoute|cr[ée]e|cr[ée]er)\b[^.]*?\b(?:une |des )(?:nouvelle |autre )?pages?\s+(?:«\s*)?(?:de |d'|des |du |pour |sur |« )?([a-zà-ÿ'][a-zà-ÿ' -]{1,28}?)(?:\s*»)?(?=$|[.,;!?]| avec | qui | où | pour | et )/i);
+    if (pg && !(Array.isArray(plan.page) && plan.page.some((x: any) => x?.action === "nouvelle_page"))) {
+      const titre = pg[1].trim().replace(/^(les?|la|l')\s*/i, "");
+      plan.page = [{ action: "nouvelle_page", titre: titre.charAt(0).toUpperCase() + titre.slice(1), consigne: demande }, ...(Array.isArray(plan.page) ? plan.page.filter((x: any) => x?.action !== "nouvelle_page") : [])].slice(0, 4);
+    }
     // (« ajoute une page tarifs » est une page en plus, pas un élément de liste)
     if (mot && !/\bpages?\b/.test(d) && /\b(ajoute|ajouter|rajoute|retire|retirer|enl[eè]ve|supprime|change|mets?|passe|remplace)\b/.test(d)) {
       const toutes = [...spec.site.page.sections, ...(spec.site.pages ?? []).flatMap((p: any) => p.sections ?? [])];
@@ -843,6 +850,7 @@ Un changement de couleur, de police, d'allure, de nom, de textes du site ou de p
       dernier = e;
     } catch (x) { console.error("atelier écran", (x as any)?.message ?? x); if (/pause|plafond|crédit/i.test(String((x as any)?.message ?? x))) throw x; rates.push(`écran « ${e?.titre ?? t.consigne.slice(0, 30)} » : à reformuler`); }
   }
+  if (!faits.length) console.error("atelier : rien de fait", JSON.stringify({ demande: String(demande).slice(0, 200), plan }).slice(0, 1500), rates.join(" | ").slice(0, 400));
   if (!faits.length) throw new Error(rates[0] ? `Rien n'a pu être fait (${rates.join(" ; ")}). Reformule ta demande.` : "La modification n'a pas pu être écrite correctement, reformule ta demande");
   const m = { demande, ecran: dernier?.id ?? null, titre: faits.join(", ").slice(0, 300), faits, rates, nouveau: false, suggestion, at: new Date().toISOString() };
   spec._modif = { ...m, liste: [...avant.map(({ liste: _l, ...x }: any) => x), m] };
