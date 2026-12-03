@@ -404,7 +404,7 @@ export async function retoucherPage(spec: any, actions: ActionPage[], imagesJoin
   if (pageDe.size) page.sections = [...page.sections, ...pagesSup.flatMap((p) => p.sections ?? [])];
   // Éléments des listes (titres <h3> et prix) avant la retouche, pour savoir ce que la demande a changé
   const avantEl = new Map<string, Map<string, string>>(); for (const x of page.sections) avantEl.set(x.id, elementsDe(x.html));
-  const modifiees: { id: string; consigne: string }[] = [];
+  const modifiees: { id: string; consigne: string }[] = [], introuvables: string[] = [];
   imagesJointes.slice(0, 4).forEach((u) => { const k = `PHOTO_${Object.keys(page.images).filter((x) => x.startsWith("PHOTO_")).length + 1}`; page.images[k] = { url: u, prompt: "photo du membre" }; });
   // Une image demandée sans photo jointe (3 déc. 2026, test de Jean : « je n'arrive pas à ajouter d'image sur un site sans
   // image ») : Bingoo! en crée une pour le métier du membre, utilisable aussitôt comme les autres
@@ -420,12 +420,13 @@ export async function retoucherPage(spec: any, actions: ActionPage[], imagesJoin
       else rates.push("La photo n'a pas pu être créée : joins la tienne avec le trombone, elle sera placée où tu veux.");
     } catch (x) { console.error("retouche image", (x as Error)?.message ?? x); }
   }
+  const nouvellesPages = new Set<string>();
   // Nouvelle page demandée (« ajoute une page tarifs ») : une page de plus, avec son lien dans le menu, faite d'une section
   const slugPage = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30) || "page";
   for (const a of actions) if (a.action === "nouvelle_page") {
     const titre = String(a.titre || a.consigne || "Nouvelle page").replace(/^page\s+/i, "").slice(0, 30).trim();
     let slug = slugPage(titre); while (pagesSup.some((p) => p.slug === slug) || page.sections.some((x) => x.id === slug)) slug += "-2";
-    pagesSup.push({ slug, titre: titre.charAt(0).toUpperCase() + titre.slice(1), sections: [] } as any);
+    pagesSup.push({ slug, titre: titre.charAt(0).toUpperCase() + titre.slice(1), sections: [] } as any); nouvellesPages.add(slug);
     pageDe.set(`${slug}-1`, slug);
     Object.assign(a, { action: "ajouter", id: `${slug}-1`, consigne: `Toute la page « ${titre} » d'un site de plusieurs pages, en UNE section complète (titre <h2>, contenu riche et utile). ${String(a.consigne ?? "").slice(0, 600)}` });
   }
@@ -442,7 +443,7 @@ export async function retoucherPage(spec: any, actions: ActionPage[], imagesJoin
     const existante = page.sections.find((s) => s.id === id);
     if (a.action === "ajouter" && pageDe.has(id) && !existante) { /* section d'une nouvelle page : son id est déjà réservé */ }
     const nouvelId = a.action === "ajouter" ? (id && !existante ? id : `s${Date.now().toString(36).slice(-4)}`) : id;
-    if (a.action === "modifier" && !existante) { rates.push(`Section « ${id} » introuvable.`); continue; }
+    if (a.action === "modifier" && !existante) { introuvables.push(id); continue; }
     const voisines = page.sections.map((s) => s.id).join(", ");
     const consigne = String(a.consigne ?? "").slice(0, 800);
     // Relecture (3 déc. 2026) : les captures de la section (ordinateur, téléphone) sont jointes, pour corriger ce qui se voit
@@ -498,9 +499,11 @@ ${dernier.length ? `TA PROPOSITION PRÉCÉDENTE A ÉTÉ REFUSÉE par le contrôl
       else faits.push(`section « ${v.soeur} » mise à jour de la même façon`);
     }
   }
+  // Une section visée par erreur (id inventé par le planificateur) n'est signalée que si rien d'autre n'a été fait
+  if (introuvables.length && !faits.length) rates.push(`Section « ${introuvables[0]} » introuvable.`);
   if (pageDe.size) {
     spec.site.pages = pagesSup.map((p) => ({ ...p, sections: page.sections.filter((x) => pageDe.get(x.id) === p.slug) })).filter((p) => p.sections.length);
-    for (const p of spec.site.pages) if (!faits.some((f) => f.includes(p.slug)) && p.sections.some((x: any) => x.id === `${p.slug}-1`)) faits.push(`page « ${(p as any).titre ?? p.slug} » ajoutée au menu`);
+    for (const p of spec.site.pages) if (nouvellesPages.has(p.slug)) faits.push(`page « ${(p as any).titre ?? p.slug} » ajoutée au menu`);
     page.sections = page.sections.filter((x) => !pageDe.has(x.id));
   }
   return { faits, rates };
