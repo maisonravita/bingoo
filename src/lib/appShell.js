@@ -1211,6 +1211,11 @@ function brancherContact(el) {
 const RE_MAIL = /[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+/g, RE_TEL = /(?:\\+33\\s?|0)[1-9](?:[\\s.-]?\\d{2}){4}/g;
 const chiffresTel = (x) => String(x ?? "").replace(/\\D/g, "").replace(/^33/, "0");
 const telInvente = (x) => /(?:00){3}$/.test(chiffresTel(x));
+// Numéro retiré (3 déc. 2026, relecture : « ou au , du mardi », « Appelez le . ») : la phrase qui l'annonçait est refermée
+function phraseSansNumero(v) {
+  return v.replace(/\\s*(?:,\\s*)?(?:ou\\s+)?(?:par\\s+t[ée]l[ée]phone\\s+)?(?:appelez(?:-nous)?(?:\\s+le)?|t[ée]l[ée]phonez(?:-nous)?\\s+au|joignable\\s+au|au)\\s*(?=[.,;:!)]|$)/gi, "")
+    .replace(/\\s+([.,;:!])/g, "$1").replace(/^\\s*[.,;:]\\s*/, "").replace(/,\\s*\\./g, ".");
+}
 function nettoyerCoordonnees(el, inf) {
   const mailOk = String(inf?.email ?? "").trim().toLowerCase(), telOk = telInvente(inf?.telephone) ? "" : chiffresTel(inf?.telephone);
   const bonMail = (m) => !!mailOk && m.toLowerCase() === mailOk, bonTel = (t) => !!telOk && chiffresTel(t) === telOk;
@@ -1224,10 +1229,12 @@ function nettoyerCoordonnees(el, inf) {
   const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), noeuds = [];
   for (let n = w.nextNode(); n; n = w.nextNode()) if (!dansWidget(n) && (n.nodeValue.search(RE_MAIL) >= 0 || n.nodeValue.search(RE_TEL) >= 0)) noeuds.push(n);
   for (const n of noeuds) {
-    n.nodeValue = n.nodeValue.replace(RE_MAIL, (m) => (bonMail(m) ? m : "")).replace(RE_TEL, (t) => (bonTel(t) ? t : "")).replace(/\\s*[·|•]\\s*$/, "");
+    n.nodeValue = phraseSansNumero(n.nodeValue.replace(RE_MAIL, (m) => (bonMail(m) ? m : "")).replace(RE_TEL, (t) => (bonTel(t) ? t : ""))).replace(/\\s*[·|•]\\s*$/, "");
     const p = n.parentElement;
     if (p && !p.textContent.trim() && !p.querySelector("img, svg") && !p.matches("main, section, footer, header, body")) p.remove();
   }
+  // Une ligne « Téléphone » restée sans numéro disparaît avec son libellé
+  if (!telOk) el.querySelectorAll("li, dt, dd, p, div, span").forEach((x) => { if (dansWidget(x) || x.children.length > 3) return; if (/^\\s*(t[ée]l[ée]phone|t[ée]l\\.?)\\s*:?\\s*$/i.test(x.textContent)) { const par = x.parentElement; x.remove(); if (par && !par.textContent.trim() && !par.querySelector("img, svg") && !par.matches("main, section, footer, header, body")) par.remove(); } });
 }
 function SitePageGeneree({ onAuth, saas }) {
   const P = SITE.page, ref = useRef(null), [d, setD] = useState(null);
