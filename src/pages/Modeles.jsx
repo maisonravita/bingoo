@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { fn } from "../lib/supabase";
 import { useWs } from "../lib/ws";
@@ -12,7 +12,8 @@ import { MODELES_SITE } from "../../supabase/functions/_shared/site-modeles-list
 // Chaque carte : la vraie capture du modèle, « Voir en ligne » (le modèle lui-même) et « Partir de celui-ci ».
 const GENRES_SITE = { vitrine: "Site vitrine", portfolio: "Portfolio", lancement: "Page de lancement", blog: "Blog" };
 const FILTRES = [["tous", "Tout"], ["vitrine", "Sites vitrines"], ["portfolio", "Portfolios"], ["lancement", "Lancements"], ["blog", "Blogs"], ["saas", "Logiciels"], ["outil", "Apps web"]];
-const TOUS_MODELES = [
+// Calculée à l'affichage (au chargement du fichier, GENRES et VITRINE ne sont pas encore prêts)
+const tousModeles = () => [
   ...MODELES_SITE.map((m) => {
     const v = VITRINE.find((x) => x[0] === m.id), g = m.genre ?? "vitrine";
     return { id: m.id, nom: m.nom, pour: m.pour, slug: m.slug, filtre: g, etiquette: GENRES_SITE[g], type: g === "blog" ? "blog" : "site",
@@ -230,6 +231,7 @@ export default function Modeles() {
   // Repartir d'une réalisation : son idée est posée dans l'aperçu, où le membre la modifie avant de construire
   const reprendre = (m) => { ecrire("bingoo-idee", { texte: m.texte, type: m.type, ...(m.slug ? { modele_site: m.id } : {}), at: Date.now() }); ecrire("bingoo-copie", null); nav("/explorer/idee"); };
   const q = sansAccent(cherche.trim());
+  const TOUS_MODELES = useMemo(tousModeles, []);
   const liste = TOUS_MODELES.filter((m) => (genre === "tous" || m.filtre === genre) && (!q || sansAccent(`${m.nom} ${m.pour}`).includes(q)));
   const choisir = (m) => { setOuvert(m.id); setF({ metier: "", nom: "", couleur: m.couleur }); setErr(null); };
   const lancer = async (m) => {
