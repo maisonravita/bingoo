@@ -527,7 +527,8 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
         return { status: 200, body: {
           services: (par.services ?? []).filter((x) => x.visible !== false).sort((a, b) => (Number(a.ordre) || 0) - (Number(b.ordre) || 0)).slice(0, 30).map(nettoie),
           horaires: (par.horaires ?? []).sort((a, b) => (Number(a.jour) || 0) - (Number(b.jour) || 0)).slice(0, 7).map(nettoie),
-          infos: nettoie((par.infos ?? [])[0] ?? {}),
+          // Un numéro « … 00 00 00 » est un numéro d'exemple (modèle ou données de départ), jamais celui du gérant
+          infos: ((x: any) => (/(?:00){3}$/.test(String(x.telephone ?? "").replace(/\D/g, "")) ? { ...x, telephone: "" } : x))(nettoie((par.infos ?? [])[0] ?? {})),
           realisations: (par.realisations ?? []).filter((x) => x.visible !== false && x.titre).sort((a, b) => (Number(a.ordre) || 0) - (Number(b.ordre) || 0)).slice(0, 40).map(nettoie),
           inscrits, pris,
           // Paiement en ligne possible : le commerçant a branché sa clé Stripe
