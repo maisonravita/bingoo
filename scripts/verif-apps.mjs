@@ -70,7 +70,8 @@ let page = "";
 const srv = http.createServer((req, res) => { res.writeHead(200, { "content-type": "text/html; charset=utf-8" }); res.end(page); }).listen(0);
 const port = srv.address().port;
 const { chromium } = createRequire(import.meta.url)("playwright");
-const browser = await chromium.launch();
+// Locale française jusque dans le navigateur (le champ date s'affichait mm/dd/yyyy et la relecture le notait comme défaut)
+const browser = await chromium.launch({ args: ["--lang=fr-FR"] });
 let total = 0, casses = 0;
 
 let CLE_SERVICE = null;
