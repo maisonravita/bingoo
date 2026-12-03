@@ -79,7 +79,7 @@ export default function Explorer({ domaine: fixe }) {
   if (d === "motion") return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><MotionPage /></Suspense>;
   if (d === "idee") return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><IdeePage /></Suspense>;
   if (d === "copie") return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><CopiePage /></Suspense>;
-  if (d === "modeles") return <><Onglets actif="modeles" /><Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><Modeles /></Suspense></>;
+  if (d === "modeles") return <><Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><Modeles /></Suspense></>;
   if (estInvite(session) && d !== "trouver") return <Navigate to="/explorer/trouver" replace />;
   // Après le paiement : le flou disparaît, puis Bingoo! construit le SaaS choisi
   if (d === "revelation") return <Suspense fallback={null}><Revelation paramsDe={paramsDe} /></Suspense>;

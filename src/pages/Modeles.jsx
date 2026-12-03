@@ -22,6 +22,10 @@ const tousModeles = () => [
   ...VITRINE.filter((v) => !["site", "blog"].includes(v[4] ?? "saas") && !MODELES_SITE.some((m) => m.id === v[0]))
     .map((v) => ({ id: v[0], nom: v[1], pour: v[2], slug: null, filtre: v[4] ?? "saas", etiquette: GENRES[v[4] ?? "saas"], type: v[4] ?? "saas", texte: v[3] })),
 ];
+// 3 déc. 2026 (Jean) : les modèles qu'il a choisis passent en tête, dans l'ordre de ses captures ; les autres suivent
+const ids = (de, a) => { const L = MODELES_SITE.map((m) => m.id); return L.slice(L.indexOf(de), L.indexOf(a) + 1); };
+const EN_TETE = [...ids("vivier", "gazette"), "rendezo", "tablio", ...ids("accord", "virage"), ...ids("encre", "cepage")];
+const rang = (id) => { const i = EN_TETE.indexOf(id); return i < 0 ? EN_TETE.length : i; };
 const sansAccent = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 // Réalisations de Bingoo! (les mêmes que le défilé de l'accueil, vraies captures) : on repart de leur idée, à adapter
@@ -225,13 +229,13 @@ export default function Modeles() {
   const { session, ws } = useWs();
   const nav = useNavigate();
   const [ouvert, setOuvert] = useState(null), [img, setImg] = useState({}), [f, setF] = useState(null), [busy, setBusy] = useState(false), [err, setErr] = useState(null);
-  useEffect(() => { document.title = "Partir d'un modèle · Bingoo!"; }, []);
+  useEffect(() => { document.title = "Modèles · Bingoo!"; }, []);
 
   const [genre, setGenre] = useState("tous"), [cherche, setCherche] = useState("");
   // Repartir d'une réalisation : son idée est posée dans l'aperçu, où le membre la modifie avant de construire
   const reprendre = (m) => { ecrire("bingoo-idee", { texte: m.texte, type: m.type, ...(m.slug ? { modele_site: m.id } : {}), at: Date.now() }); ecrire("bingoo-copie", null); nav("/explorer/idee"); };
   const q = sansAccent(cherche.trim());
-  const TOUS_MODELES = useMemo(tousModeles, []);
+  const TOUS_MODELES = useMemo(() => tousModeles().map((m, i) => ({ m, i })).sort((a, b) => rang(a.m.id) - rang(b.m.id) || a.i - b.i).map(({ m }) => m), []);
   const liste = TOUS_MODELES.filter((m) => (genre === "tous" || m.filtre === genre) && (!q || sansAccent(`${m.nom} ${m.pour}`).includes(q)));
   const choisir = (m) => { setOuvert(m.id); setF({ metier: "", nom: "", couleur: m.couleur }); setErr(null); };
   const lancer = async (m) => {
@@ -249,15 +253,11 @@ export default function Modeles() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6 pb-20">
-      <header className="pt-6 pb-8 max-w-3xl">
-        <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#1765E8]">Partir d'un modèle</p>
-        <h1 className="mt-2 text-[34px] sm:text-[42px] font-black leading-[1.05] tracking-tight" style={HF}>Pas d'idée précise ? Pars de ce que Bingoo! a déjà construit.</h1>
-        <p className="mt-3 text-[16px] text-ink-soft">Des logiciels, des sites et des apps web construits et testés par Bingoo!. Choisis-en un : tu repars de son idée, tu la changes pour ton métier, et Bingoo! construit ta version.</p>
-      </header>
+      <div className="pt-8" />
 
       <section className="mb-12">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-[22px] font-black tracking-tight" style={HF}>Tous les modèles <span className="font-semibold text-ink-faint">· {liste.length}</span></h2>
+          <h1 className="text-[30px] sm:text-[36px] font-black tracking-tight" style={HF}>Modèles pour t'inspirer</h1>
           <input value={cherche} onChange={(e) => setCherche(e.target.value)} placeholder="Chercher un métier : boulangerie, coach, avocat…" aria-label="Chercher un modèle" className="w-full sm:w-72 rounded-full border border-line bg-white px-4 py-2 text-[13.5px] outline-none focus:border-ink/40" />
         </div>
         <div className="mt-3 flex flex-wrap gap-1.5">{FILTRES.map(([k, l]) => <button key={k} type="button" aria-pressed={genre === k} onClick={() => setGenre(k)} className={cx("rounded-full border px-3 py-1.5 text-[13px] font-semibold", genre === k ? "border-ink bg-ink text-white" : "border-line bg-white text-ink-soft hover:border-ink/40")}>{l}</button>)}</div>
