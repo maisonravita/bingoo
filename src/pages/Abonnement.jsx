@@ -23,6 +23,9 @@ const VERRE = "relative overflow-hidden rounded-[34px] border border-white/15 bg
 const LUEUR = "border-[#BFE3FF]/60 shadow-[0_0_0_1px_rgba(160,210,255,.25),0_0_42px_rgba(90,170,255,.35),inset_0_0_36px_rgba(140,200,255,.18)]";
 const BOUTON = "mt-6 w-full rounded-full bg-white px-5 py-3 text-[15px] font-medium text-black transition hover:bg-white/85 disabled:opacity-50";
 // Affichées tout de suite au chargement, remplacées par celles du serveur dès qu'elles arrivent (mêmes prix, mêmes clés)
+// Formules qui ne sont plus vendues mais qu'un code promo ou un ancien abonnement peut donner (3 déc. 2026 : un compte
+// « Lancer à plusieurs » obtenu par code promo voyait « Ta formule : Aucune »)
+const NOMS_FORMULE = { business: "Lancer à plusieurs", site: "Site", video: "Vidéo", explorer: "Trouver", explorer_pro: "Essentiel", lancer_pro: "Pro" };
 const PLANS_DEFAUT = [
   { key: "explorer_pro", label: "Essentiel", price: 14.99, periodes: [{ key: "mois", parMois: 14.99, inclus: ["1 site ou SaaS en ligne, à ton nom", "Comptes clients et paiements sur ton Stripe", "30 modifications par mois dans l'atelier", "5 vidéos motion design par mois", "Ton plan pour tes 10 premiers clients", "L'assistant IA de ton site ou SaaS"] }, { key: "an", total: 99.9 }] },
   { key: "lancer_pro", label: "Pro", price: 39.99, periodes: [{ key: "mois", parMois: 39.99, inclus: ["Jusqu'à 3 sites ou SaaS en ligne", "Sur ton nom de domaine", "Sans le badge « Built by Bingoo! » ni le « Fait avec Bingoo! » des vidéos", "100 modifications par mois dans l'atelier", "20 vidéos motion design par mois", "30 crédits offerts chaque mois", "1 000 réponses de l'assistant IA par mois"] }, { key: "an", total: 249.9 }] },
@@ -341,9 +344,10 @@ export default function Abonnement() {
           {/* Ta formule, en une pilule */}
           <div className="flex flex-wrap items-center gap-2 rounded-full border border-white/15 bg-white/[.05] p-1.5 pl-5 backdrop-blur-xl">
             <span className="text-[13px] text-white/55">Ta formule</span>
-            <b className="text-[14px] font-medium">{ws.plan === "fondateur" ? "Fondateur (offerte)" : plans.find((p) => p.key === ws.plan)?.label ?? "Aucune"}</b>
+            <b className="text-[14px] font-medium">{ws.plan === "fondateur" ? "Fondateur (offerte)" : plans.find((p) => p.key === ws.plan)?.label ?? NOMS_FORMULE[ws.plan] ?? "Aucune"}{finPack && ws.plan !== "essai" ? " · offerte" : ""}</b>
             <span className={cx("rounded-full px-2.5 py-1 text-[11.5px] font-semibold", tone === "bad" ? "bg-red-500/15 text-red-300" : tone === "good" ? "bg-emerald-400/15 text-emerald-300" : "bg-[#6FB6FF]/15 text-[#A9D6FF]")}>{label}</span>
-            {ws.period_end && ws.plan !== "essai" && <span className="text-[12.5px] text-white/45">échéance le {new Date(ws.period_end).toLocaleDateString("fr-FR")}</span>}
+            {ws.period_end && ws.plan !== "essai" && !finPack && <span className="text-[12.5px] text-white/45">échéance le {new Date(ws.period_end).toLocaleDateString("fr-FR")}</span>}
+            {finPack && ws.plan !== "essai" && <span className="text-[12.5px] text-white/45">jusqu'au {finPack.toLocaleDateString("fr-FR")}</span>}
             {ws.stripe_customer && <button onClick={() => go("billing-portal")} className="rounded-full bg-white px-3.5 py-1.5 text-[12.5px] font-medium text-black hover:bg-white/85">{busy === "billing-portal" ? "…" : "Factures et carte"}</button>}
           </div>
         </div>
