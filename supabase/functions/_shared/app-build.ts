@@ -759,7 +759,7 @@ Un changement de couleur, de police, d'allure, de nom, de textes du site ou de p
   { const g = garderApparence(avantApparence, spec, "Modification par l'atelier"); if (g.designs_precedents !== spec.designs_precedents) spec.designs_precedents = g.designs_precedents; }
   // 2 bis. Page écrite sur mesure : sections modifiées, ajoutées ou supprimées (mêmes règles et contrôles qu'à la construction)
   if (spec.site?.page?.sections?.length && Array.isArray(plan?.page) && plan.page.length) {
-    try { const { retoucherPage } = await import("./site-gen.ts"); const r = await retoucherPage(spec, plan.page, images); faits.push(...r.faits); rates.push(...r.rates); }
+    try { const { retoucherPage } = await import("./site-gen.ts"); const r = await retoucherPage(spec, plan.page, images, { soeurs: true }); faits.push(...r.faits); rates.push(...r.rates); }
     catch (x) { rates.push(`Page : ${String((x as Error)?.message ?? x).slice(0, 120)}`); }
   }
   // 3. Structure : supprimer, renommer, réordonner (jamais le dernier écran privé)

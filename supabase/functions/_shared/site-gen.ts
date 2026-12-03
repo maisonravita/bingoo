@@ -366,7 +366,29 @@ ${avecNav ? "Le header : header.nav avec le logo (le nom), les mots du plan vers
 export type ActionPage = { action: "modifier" | "ajouter" | "supprimer"; id?: string; apres?: string; consigne?: string };
 /** Atelier : modifier, ajouter ou supprimer des sections d'une page générée (Sonnet, même consigne que la construction).
  *  Les images jointes par le membre deviennent des jetons utilisables (elles passent avant tout visuel). */
-export async function retoucherPage(spec: any, actions: ActionPage[], imagesJointes: string[] = []): Promise<{ faits: string[]; rates: string[] }> {
+// Audit du 3 déc. 2026 : « ajoute un taco au chorizo à la carte » ne changeait que la page « La carte » ; la carte de
+// l'accueil (mêmes tacos) restait l'ancienne, et l'atelier annonçait « en ligne ». Deux sections qui listent au moins deux
+// mêmes éléments (titres <h3>) sont « sœurs » : une demande du membre sur l'une est appliquée aux deux, puis on vérifie
+// que leurs listes (éléments et prix) sont les mêmes partout ; sinon on le dit au membre au lieu d'annoncer une réussite.
+const texteDe = (h: string) => String(h ?? "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+function elementsDe(html: string): Map<string, string> {
+  const m = new Map<string, string>();
+  const re = /<h3\b[^>]*>([\s\S]*?)<\/h3>([\s\S]*?)(?=<h3\b|$)/gi;
+  for (const x of String(html ?? "").matchAll(re)) {
+    const titre = texteDe(x[1]).toLowerCase(); if (titre.length < 3 || titre.length > 60) continue;
+    const prix = (texteDe(x[2]).match(/\d+(?:[,.]\d{1,2})?\s?€|sur demande|gratuit/i) ?? [""])[0].replace(/\s/g, "").replace(".", ",").toLowerCase();
+    m.set(titre, prix);
+  }
+  return m;
+}
+function soeursDe(sections: { id: string; html: string }[], id: string): string[] {
+  const ref = sections.find((s) => s.id === id); if (!ref) return [];
+  const a = elementsDe(ref.html); if (a.size < 2) return [];
+  return sections.filter((s) => s.id !== id && !["nav", "hero"].includes(s.id) && !/<footer\b/i.test(s.html))
+    .filter((s) => { const b = elementsDe(s.html); let n = 0; for (const k of a.keys()) if (b.has(k)) n++; return n >= 2; })
+    .map((s) => s.id);
+}
+export async function retoucherPage(spec: any, actions: ActionPage[], imagesJointes: string[] = [], opts: { soeurs?: boolean } = {}): Promise<{ faits: string[]; rates: string[] }> {
   const page: PageGeneree = spec.site.page, faits: string[] = [], rates: string[] = [];
   page.images = page.images ?? {};
   // Sites de plusieurs pages : les sections des pages supplémentaires se retouchent comme celles de l'accueil
@@ -374,10 +396,22 @@ export async function retoucherPage(spec: any, actions: ActionPage[], imagesJoin
   const pagesSup: { slug: string; sections: { id: string; html: string }[] }[] = Array.isArray(spec.site.pages) ? spec.site.pages : [];
   const pageDe = new Map<string, string>(); for (const p of pagesSup) for (const x of p.sections ?? []) pageDe.set(x.id, p.slug);
   if (pageDe.size) page.sections = [...page.sections, ...pagesSup.flatMap((p) => p.sections ?? [])];
+  // Demande du membre : les sections sœurs reçoivent la même consigne (au plus 6 retouches en tout)
+  const groupes: string[][] = [];
+  if (opts.soeurs) {
+    const deja = new Set(actions.map((x) => String(x.id ?? "")));
+    for (const x of [...actions]) {
+      if (x.action !== "modifier") continue;
+      const sx = soeursDe(page.sections, String(x.id ?? "")).filter((id) => !deja.has(id));
+      if (!sx.length) continue;
+      groupes.push([String(x.id), ...sx]);
+      for (const id of sx) { deja.add(id); actions.push({ action: "modifier", id, consigne: `${String(x.consigne ?? "").slice(0, 600)} (Cette section montre les mêmes éléments que la section « ${x.id} » : applique EXACTEMENT le même changement, mêmes noms, mêmes descriptions et mêmes prix ; adapte un titre qui annonce un nombre d'éléments.)` }); }
+    }
+  }
   imagesJointes.slice(0, 4).forEach((u) => { const k = `PHOTO_${Object.keys(page.images).filter((x) => x.startsWith("PHOTO_")).length + 1}`; page.images[k] = { url: u, prompt: "photo du membre" }; });
   const jetons = new Set(Object.keys(page.images));
   const systeme = `${REGLES_PAGE}\n\n## Palette et polices imposées\n${texteDesign(spec.design)}`;
-  for (const a of actions.slice(0, 4)) {
+  for (const a of actions.slice(0, opts.soeurs ? 6 : 4)) {
     const id = String(a.id ?? "").toLowerCase().replace(/[^a-z0-9-]/g, "");
     if (a.action === "supprimer") {
       if (["nav", "hero"].includes(id)) { rates.push("Le premier écran et le menu ne se suppriment pas (ils peuvent être modifiés)."); continue; }
@@ -413,6 +447,16 @@ Réécris ${existante ? "cette section" : "la nouvelle section"} en entier : une
       const pos = i >= 0 ? i + 1 : Math.max(1, page.sections.findIndex((s) => /<footer\b/i.test(s.html)));
       page.sections.splice(pos < 0 ? page.sections.length : pos, 0, { id: nouvelId, html });
       faits.push(`section « ${nouvelId} » ajoutée`);
+    }
+  }
+  for (const g of groupes) {
+    const listes = g.map((id) => ({ id, el: elementsDe(page.sections.find((s) => s.id === id)?.html ?? "") }));
+    const ref = listes[0];
+    for (const l of listes.slice(1)) {
+      const manque = [...ref.el.keys()].filter((k) => !l.el.has(k)), enTrop = [...l.el.keys()].filter((k) => !ref.el.has(k) && listes.length === 2);
+      const prix = [...ref.el.keys()].filter((k) => l.el.has(k) && ref.el.get(k) && l.el.get(k) && ref.el.get(k) !== l.el.get(k));
+      if (manque.length || enTrop.length || prix.length) rates.push(`La section « ${l.id} » ne montre pas la même chose que « ${ref.id} »${manque.length ? ` (manque : ${manque.slice(0, 3).join(", ")})` : ""}${enTrop.length ? ` (en trop : ${enTrop.slice(0, 3).join(", ")})` : ""}${prix.length ? ` (prix différents : ${prix.slice(0, 3).join(", ")})` : ""}. Redemande le changement en citant les deux endroits.`);
+      else faits.push(`section « ${l.id} » mise à jour de la même façon`);
     }
   }
   if (pageDe.size) {
