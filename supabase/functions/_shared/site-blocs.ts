@@ -136,6 +136,20 @@ JSON : { "mots_photo": [...], "hero": {…}, "sections": [{ "id", "type", … }]
         brutes.splice(iq < 0 ? brutes.length : iq, 0, tarifs);
       }
     }
+    // Prix : seuls ceux que le membre a donnés passent (3 déc. 2026, audit : « Citadine · 485 000 € », prix du modèle immobilier
+    // gardés sur un site de location de voitures). Un prix dont les chiffres ne sont pas dans ses données devient « Sur demande ».
+    const nombres = (t: string) => (String(t ?? "").replace(/(\d)[\s\u202f\u00a0](?=\d{3}\b)/g, "$1").match(/\d+(?:[.,]\d+)?/g) ?? []).map((x) => parseFloat(x.replace(",", ".")));
+    const connus = new Set(nombres(`${e.brief ?? ""} ${JSON.stringify(faits)}`));
+    const prixConnu = (p: any) => nombres(String(p ?? "")).every((n) => connus.has(n));
+    const nettoyerPrix = (x: any) => {
+      if (!x || typeof x !== "object") return x;
+      if (x.type === "cartes" && Array.isArray(x.cartes)) x.cartes = x.cartes.map((c: any) => c?.prix && !prixConnu(c.prix) ? { ...c, prix: undefined } : c);
+      if (x.type === "liste" && Array.isArray(x.lignes)) x.lignes = x.lignes.map((l: any) => Array.isArray(l) && l[2] && !/sur demande/i.test(String(l[2])) && !prixConnu(l[2]) ? [l[0], l[1], "Sur demande"] : l);
+      if (x.type === "prix" && Array.isArray(x.offres) && x.offres.some((o: any) => !prixConnu(o?.prix))) return null;
+      return x;
+    };
+    brutes = (brutes as any[]).map(nettoyerPrix).filter(Boolean);
+    if (Array.isArray(r?.pages)) for (const pg of r.pages) if (Array.isArray(pg?.sections)) pg.sections = pg.sections.map(nettoyerPrix).filter(Boolean);
     const sections = brutes.slice(0, 8)
       .map((s: any, i: number) => ({ ...s, id: String(s.id || `bloc${i}`).toLowerCase().replace(/[^a-z0-9-]/g, "") || `bloc${i}`, ...(s.type === "cartes" ? { colonnes: Math.max(2, Math.min(4, Number(s.colonnes) || Math.min(4, s.cartes.length))) } : {}) }));
     if (!r?.hero?.titre || sections.length < 3) { retour = "ATTENTION : ta réponse précédente était incomplète (premier écran ou blocs manquants)."; continue; }

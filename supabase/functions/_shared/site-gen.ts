@@ -27,6 +27,9 @@ export type EntreePage = {
   design: any; photosMembre?: string[]; services?: any[]; horaires?: any[]; infos?: any; faq?: any[];
   /** Consignes propres au genre de projet (page de présentation d'un SaaS : boutons vers l'essai, maquettes des vrais écrans) */
   consignes?: string;
+  /** Le modèle montre-t-il le métier du membre ? Sinon ses photos ne sont jamais reprises (3 déc. 2026, audit : une agence de
+   *  location de voitures construite sur un modèle immobilier montrait des maisons avec piscine) */
+  modeleDuMetier?: boolean;
   /** Plan validé par le membre avant la construction : sections voulues, et sections refusées (retirées du plan quoi qu'il arrive) */
   avecSections?: string[]; sansSections?: string[];
   /** Mise en scène du premier écran choisie par le membre (sinon Bingoo! choisit) */
@@ -81,7 +84,7 @@ export async function genererPage(e: EntreePage): Promise<{ page: PageGeneree; m
             // et les photos du modèle, seuls les textes changent ; jamais pour un métier de bouche (aucune image inventée)
             // (un modèle sans photo, comme les logiciels ou les cabinets d'avocats, se copie aussi : sa structure seule)
             const copie = true; // 3 déc. 2026 (Jean) : aussi pour un métier de bouche, avec les photos du modèle marquées « exemple »
-            const b = await composerBlocs({ ...e, email: (e.infos as any)?.email ?? null }, ref.id, journal, { copie, imagesModele: ref.images }); sectionsD = [...b.sections, ...b.pages.flatMap((p) => p.sections)]; pagesBlocs = b.pages; vocabBlocs = b.vocab ?? []; demandesBlocs = b.images; navBlocs = b.nav; }
+            const b = await composerBlocs({ ...e, email: (e.infos as any)?.email ?? null }, ref.id, journal, { copie, imagesModele: e.modeleDuMetier === false ? undefined : ref.images }); sectionsD = [...b.sections, ...b.pages.flatMap((p) => p.sections)]; pagesBlocs = b.pages; vocabBlocs = b.vocab ?? []; demandesBlocs = b.images; navBlocs = b.nav; }
           catch (x) { journal.push(`Blocs impossibles (${String((x as any)?.message ?? x).slice(0, 80)}) : copie du modèle`); }
         }
         if (!sectionsD) sectionsD = await decalquer({ ...e, email: (e.infos as any)?.email ?? null }, ref, journal);
@@ -106,10 +109,11 @@ export async function genererPage(e: EntreePage): Promise<{ page: PageGeneree; m
         // modèle avec les mêmes jetons IMG_n, donc chaque photo du modèle retrouve sa place (jamais pour un métier de bouche)
         // 3 déc. 2026 (Jean, remplace la règle du 23/29 nov.) : métier de bouche compris. Ces photos sont des EXEMPLES (exemple: true) :
         // l'atelier les signale, le membre les remplace en un clic, une relance lui rappelle à 3 jours ; jamais de badge sur le site public
-        if (!demandesBlocs) for (const id of ids) { const u = (ref as any).images?.[id]?.url; if (u && !imagesD[id]) imagesD[id] = { url: u, prompt: "photo du modèle", exemple: true }; }
+        if (e.modeleDuMetier === false) journal.push(`Photos du modèle ${ref.nom} non reprises : autre métier`);
+        if (!demandesBlocs && e.modeleDuMetier !== false) for (const id of ids) { const u = (ref as any).images?.[id]?.url; if (u && !imagesD[id]) imagesD[id] = { url: u, prompt: "photo du modèle", exemple: true }; }
         const boucheD = estAlimentaire(`${e.brief} ${e.metier ?? ""}`);
         let imagesEurD = 0;
-        const demandes = boucheD ? [] : ids.filter((id) => !imagesD[id]).slice(0, 10).map((id) => { const b = demandesBlocs?.find((x) => x.id === id); return b ? { id, pour: b.pour ?? "page", prompt: b.prompt, taille: b.taille ?? "landscape_4_3" } : { id, pour: "page", prompt: `${ref.prompts[id] || "Professional photography"} Subject adapted to this activity: ${(e.metier ?? "").slice(0, 80)}.`, taille: id === "IMG_1" ? { width: 1920, height: 1088 } : "landscape_4_3" }; });
+        const demandes = boucheD ? [] : ids.filter((id) => !imagesD[id]).slice(0, 10).map((id) => { const b = demandesBlocs?.find((x) => x.id === id); return b ? { id, pour: b.pour ?? "page", prompt: b.prompt, taille: b.taille ?? "landscape_4_3" } : { id, pour: "page", prompt: e.modeleDuMetier === false ? `Professional photography for this activity: ${String(e.metier || e.brief || "").slice(0, 120)}. Natural light, high detail, no text, no logo.` : `${ref.prompts[id] || "Professional photography"} Subject adapted to this activity: ${(e.metier ?? "").slice(0, 80)}.`, taille: id === "IMG_1" ? { width: 1920, height: 1088 } : "landscape_4_3" }; });
         if (boucheD) { const n = Object.values(imagesD).filter((x: any) => x.exemple).length; journal.push(n ? `Images : restauration, ${n} photo(s) du modèle en exemple, à remplacer par le membre` : "Images : restauration, aucune image inventée (aplats aux couleurs du site)"); }
         if (demandes.length) {
           const g = await imagesPage(demandes as any, 0.6).catch((x) => { journal.push(`Images : ${String(x).slice(0, 120)}`); return { images: {}, cout: 0 }; });

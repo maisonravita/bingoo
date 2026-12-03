@@ -73,6 +73,13 @@ JSON : { "textes": [${tous.length} chaînes] }`, { maxTokens: 9000 });
     // Ni adresse e-mail du modèle en texte, ni mention « modèle de la bibliothèque »
     s.html = s.html.replace(/(>[^<]*?)\b[\w.+-]+@[\w-]+\.[\w.-]+/g, (m, avant) => `${avant}${e.email ?? ""}`).replace(/\s*·?\s*modèle de la bibliothèque Bingoo!?/gi, "");
   }
+  // Prix du modèle restés dans le texte (3 déc. 2026, audit « Citadine · 485 000 € ») : un montant en euros dont les chiffres ne
+  // sont pas dans les faits du membre devient « Sur demande »
+  const nombres = (t: string) => (String(t ?? "").replace(/(\d)[\s\u202f\u00a0](?=\d{3}\b)/g, "$1").match(/\d+(?:[.,]\d+)?/g) ?? []).map((x) => parseFloat(x.replace(",", ".")));
+  const connus = new Set(nombres(`${e.brief ?? ""} ${faits}`));
+  let retires = 0;
+  for (const s of out) s.html = s.html.replace(/(>[^<]*?)((?:dès |à partir de )?\d[\d\s\u202f\u00a0.,]*\s?€(?:\s?(?:HT|TTC))?)/gi, (m, avant, prix) => nombres(prix).every((n) => connus.has(n)) ? m : (retires++, `${avant}Sur demande`));
+  if (retires) journal.push(`Prix du modèle retirés : ${retires}`);
   journal.push(`Page : copie du modèle ${ref.nom}, ${tous.length} textes adaptés au membre`);
   return out;
 }

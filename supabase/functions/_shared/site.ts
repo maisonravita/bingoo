@@ -86,7 +86,7 @@ export async function pageSurMesure(appId: string, demarrerVerification: (id: st
     // Le site prend l'allure du modèle : ses polices, ses couleurs et son style (la page de référence les utilise)
     if (ref?.design) { spec.design = { ...ref.design }; spec.site = { ...spec.site, modele_site: ref.id }; }
     const g = await genererPage({
-      ref,
+      ref, modeleDuMetier: ref ? modeleConvient(modeleSiteParId(ref.id), texteDemande) : undefined,
       nom: spec.nom, brief: [idee.texte, ...(Array.isArray(idee.reponses) ? idee.reponses.map((x: any) => `${x.q} : ${x.r}`) : [])].filter(Boolean).join("\n") || String(spec.pitch ?? ""),
       modele: spec.site?.modele, metier: spec.site?.metier, ville: spec.site?.ville, cta: spec.site?.cta, demande: spec.site?.demande,
       sansSections: String((Array.isArray(idee.reponses) ? idee.reponses : []).find((x: any) => x?.q === "Sections à NE PAS mettre sur la page")?.r ?? "").split(",").map((x) => x.trim()).filter(Boolean),
