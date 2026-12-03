@@ -89,7 +89,7 @@ function PhotosMembre({ photos, envoi, ajouter, retirer, bouche }) {
   return (
     <div className="mt-3 rounded-xl border border-line bg-[#FAFAF8] p-3 text-[13px]">
       <p className="text-ink-soft">{bouche
-        ? <><b className="text-ink">Les photos de l'aperçu sont celles du modèle.</b> Pour un commerce de bouche, Bingoo! n'invente jamais de photo de tes produits : ajoute les tiennes (6 au plus) pour que ton site ressemble à l'aperçu. Sans elles, il sortira sans photos, et tu pourras les ajouter ensuite.</>
+        ? <><b className="text-ink">Les photos de l'aperçu sont celles du modèle.</b> Ton site sortira avec ces photos en exemple, pour donner envie : remplace-les par les tiennes, ici (6 au plus) ou ensuite dans l'atelier, en un clic.</>
         : <><b className="text-ink">Les photos de l'aperçu sont celles du modèle.</b> Bingoo! en crée de nouvelles pour ton site, dans le même style. Tu peux aussi déposer tes vraies photos (6 au plus) : elles passent avant.</>}</p>
       <div className="mt-2.5 flex flex-wrap items-center gap-2">
         {photos.map((u, i) => <span key={u} className="relative"><img src={u} alt={`Ma photo ${i + 1}`} className="h-14 w-14 rounded-lg border border-black/10 object-cover" /><button type="button" aria-label={`Retirer la photo ${i + 1}`} onClick={() => retirer(u)} className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-ink text-[11px] font-bold text-white">×</button></span>)}

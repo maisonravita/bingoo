@@ -38,7 +38,7 @@ export type EntreePage = {
 };
 /** La page pendant son écriture : sections écrites (dans l'ordre du plan) et sections encore attendues */
 export type PageEnCours = { sections: { id: string; html: string; attente?: string }[]; attente: { id: string; idee: string }[]; images: Record<string, { url: string; prompt: string }>; nav: { mot: string; ancre: string }[] };
-export type PageGeneree = { sections: { id: string; html: string }[]; images: Record<string, { url: string; prompt: string }>; nav: Plan["nav"]; pages?: { slug: string; titre: string; sections: { id: string; html: string }[] }[] };
+export type PageGeneree = { sections: { id: string; html: string }[]; images: Record<string, { url: string; prompt: string; exemple?: boolean }>; nav: Plan["nav"]; pages?: { slug: string; titre: string; sections: { id: string; html: string }[] }[] };
 export type MesurePage = { modele: string; cout: number; images_eur: number; entree: number; sortie: number; appels: number; duree_s: number; corrections: number; journal: string[] };
 
 const decoupe = (texte: string) => {
@@ -80,7 +80,7 @@ export async function genererPage(e: EntreePage): Promise<{ page: PageGeneree; m
             // Copie à l'identique (Jean, 1er déc. 2026 : « pourquoi tu copies pas juste les modèles ? ») : la suite de blocs
             // et les photos du modèle, seuls les textes changent ; jamais pour un métier de bouche (aucune image inventée)
             // (un modèle sans photo, comme les logiciels ou les cabinets d'avocats, se copie aussi : sa structure seule)
-            const copie = !estAlimentaire(`${e.brief} ${e.metier ?? ""}`);
+            const copie = true; // 3 déc. 2026 (Jean) : aussi pour un métier de bouche, avec les photos du modèle marquées « exemple »
             const b = await composerBlocs({ ...e, email: (e.infos as any)?.email ?? null }, ref.id, journal, { copie, imagesModele: ref.images }); sectionsD = [...b.sections, ...b.pages.flatMap((p) => p.sections)]; pagesBlocs = b.pages; vocabBlocs = b.vocab ?? []; demandesBlocs = b.images; navBlocs = b.nav; }
           catch (x) { journal.push(`Blocs impossibles (${String((x as any)?.message ?? x).slice(0, 80)}) : copie du modèle`); }
         }
@@ -101,14 +101,16 @@ export async function genererPage(e: EntreePage): Promise<{ page: PageGeneree; m
         const photos = (e.photosMembre ?? []).slice(0, ids.length);
         photos.forEach((u, i) => { imagesD[ids[i]] = { url: u, prompt: "photo du membre" }; });
         // Copie à l'identique : chaque emplacement reprend la photo du modèle au même sujet (si le membre n'a pas mis la sienne)
-        for (const b of demandesBlocs ?? []) if (b?.url_modele && ids.includes(b.id) && !imagesD[b.id]) imagesD[b.id] = { url: b.url_modele, prompt: "photo du modèle" };
+        for (const b of demandesBlocs ?? []) if (b?.url_modele && ids.includes(b.id) && !imagesD[b.id]) imagesD[b.id] = { url: b.url_modele, prompt: "photo du modèle", exemple: true };
         // Copie d'un modèle fait à la main (Levain, Rituel, Pétale…, tirés des maquettes de Jean) : la page reprend le HTML du
         // modèle avec les mêmes jetons IMG_n, donc chaque photo du modèle retrouve sa place (jamais pour un métier de bouche)
-        if (!demandesBlocs && !estAlimentaire(`${e.brief} ${e.metier ?? ""}`)) for (const id of ids) { const u = (ref as any).images?.[id]?.url; if (u && !imagesD[id]) imagesD[id] = { url: u, prompt: "photo du modèle" }; }
+        // 3 déc. 2026 (Jean, remplace la règle du 23/29 nov.) : métier de bouche compris. Ces photos sont des EXEMPLES (exemple: true) :
+        // l'atelier les signale, le membre les remplace en un clic, une relance lui rappelle à 3 jours ; jamais de badge sur le site public
+        if (!demandesBlocs) for (const id of ids) { const u = (ref as any).images?.[id]?.url; if (u && !imagesD[id]) imagesD[id] = { url: u, prompt: "photo du modèle", exemple: true }; }
         const boucheD = estAlimentaire(`${e.brief} ${e.metier ?? ""}`);
         let imagesEurD = 0;
         const demandes = boucheD ? [] : ids.filter((id) => !imagesD[id]).slice(0, 10).map((id) => { const b = demandesBlocs?.find((x) => x.id === id); return b ? { id, pour: b.pour ?? "page", prompt: b.prompt, taille: b.taille ?? "landscape_4_3" } : { id, pour: "page", prompt: `${ref.prompts[id] || "Professional photography"} Subject adapted to this activity: ${(e.metier ?? "").slice(0, 80)}.`, taille: id === "IMG_1" ? { width: 1920, height: 1088 } : "landscape_4_3" }; });
-        if (boucheD && !photos.length) journal.push("Images : restauration, aucune image inventée (aplats aux couleurs du site)");
+        if (boucheD) { const n = Object.values(imagesD).filter((x: any) => x.exemple).length; journal.push(n ? `Images : restauration, ${n} photo(s) du modèle en exemple, à remplacer par le membre` : "Images : restauration, aucune image inventée (aplats aux couleurs du site)"); }
         if (demandes.length) {
           const g = await imagesPage(demandes as any, 0.6).catch((x) => { journal.push(`Images : ${String(x).slice(0, 120)}`); return { images: {}, cout: 0 }; });
           Object.assign(imagesD, g.images); imagesEurD = g.cout;

@@ -972,7 +972,37 @@ ${top.map((x, i) => `<div style="border:1px solid #E7E5E4;border-radius:14px;pad
       envoyes++;
     } catch (e) { console.error("relance j3", w.id, e); }
   }
-  return { comptes: (wss ?? []).length, envoyes };
+  const photos = await saasRelancePhotos(seulement).catch((e) => { console.error("relance photos", e); return 0; });
+  return { comptes: (wss ?? []).length, envoyes, photos };
+}
+
+/** 3 déc. 2026 : un site sorti avec les photos d'exemple du modèle (commerce de bouche, entre autres) les garde encore
+ *  3 jours après : un e-mail rappelle au membre de mettre les siennes (une seule fois par site, sans IA). */
+async function saasRelancePhotos(seulement?: string): Promise<number> {
+  const { teamAddress, sendSystem } = await import("./mail.ts");
+  let q = admin.from("saas_apps").select("id, slug, workspace_id, spec").eq("statut", "pret").not("slug", "like", "%-modele");
+  q = seulement ? q.eq("workspace_id", seulement) : q.gte("at", new Date(Date.now() - 4 * 864e5).toISOString()).lt("at", new Date(Date.now() - 3 * 864e5).toISOString());
+  const { data: apps } = await q.limit(300);
+  let n = 0;
+  for (const a of (apps ?? []) as any[]) {
+    const exemples = Object.values(a.spec?.site?.page?.images ?? {}).filter((x: any) => x?.exemple).length;
+    if (a.spec?.type !== "site" || !exemples) continue;
+    const { data: deja } = await admin.from("saas_relances").select("workspace_id").eq("workspace_id", a.workspace_id).eq("type", `photos-${a.id}`).maybeSingle();
+    if (deja && !seulement) continue;
+    const { data: w } = await admin.from("workspaces").select("*").eq("id", a.workspace_id).maybeSingle();
+    if (!w || /^Robot /.test(String((w as any).name ?? ""))) continue;
+    const to = await teamAddress(w as Workspace); if (!to) continue;
+    const nom = String(a.spec?.nom ?? "ton site"), lien = `https://bingoo.fr/#/explorer/projets`;
+    const phrase = `${exemples} photo${exemples > 1 ? "s" : ""} de ${nom} ${exemples > 1 ? "sont" : "est"} encore celle${exemples > 1 ? "s" : ""} du modèle : tes visiteurs y voient des exemples, pas ton travail. Remplace-${exemples > 1 ? "les" : "la"} par les tiennes en un clic dans l'atelier (clique sur la photo).`;
+    const text = [`Mets tes photos sur ${nom}`, "", phrase, "", `Ouvrir l'atelier : ${lien}`].join("\n");
+    const html = `<div style="font-family:Arial,sans-serif;color:#15161A;max-width:560px"><h2 style="margin:0 0 8px">Mets tes photos sur ${escH(nom)}</h2><p style="color:#5B5D66;margin:0 0 16px">${escH(phrase)}</p><p><a href="${lien}" style="display:inline-block;background:#C2410C;color:#fff;text-decoration:none;font-weight:bold;border-radius:10px;padding:10px 16px">Ouvrir l'atelier</a></p></div>`;
+    try {
+      await sendSystem({ to, subject: `${nom} : remplace les photos d'exemple par les tiennes`, text, html, key: `relance-photos-${a.id}${seulement ? `-${Date.now()}` : ""}` });
+      if (!seulement) await admin.from("saas_relances").upsert({ workspace_id: a.workspace_id, type: `photos-${a.id}`, at: new Date().toISOString() });
+      n++;
+    } catch (e) { console.error("relance photos", a.id, e); }
+  }
+  return n;
 }
 
 

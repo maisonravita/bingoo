@@ -919,7 +919,7 @@ export async function saasEditionDirecte(appId: string, b: any) {
     if (avant.length < 4 || !page?.sections?.length) throw new Error("Image introuvable");
     let n = 0;
     // L'image peut être écrite dans la page sous son adresse ou sous une étiquette (IMG_1) qui renvoie à page.images
-    for (const [k, v] of Object.entries(page.images ?? {}) as [string, any][]) if (v?.url === avant) { page.images[k] = { ...v, url }; n++; }
+    for (const [k, v] of Object.entries(page.images ?? {}) as [string, any][]) if (v?.url === avant) { const { exemple: _e, ...reste } = v; page.images[k] = { ...reste, url, prompt: "photo du membre" }; n++; }
     for (const s of page.sections) if (typeof s.html === "string" && s.html.includes(avant)) { s.html = s.html.split(avant).join(url); n++; }
     if (!n) throw new Error("Image introuvable dans la page");
     // Mot géant : la photo d'en-tête a une copie détourée (IMG_6) posée par-dessus. Nouvelle photo, nouveau détourage ;

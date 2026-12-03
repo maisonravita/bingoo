@@ -906,6 +906,12 @@ export function Chantier({ ws, nav, init, atelier = false }) {
               </Bingoo>
             )}
           </div>
+          {/* Photos d'exemple du modèle encore sur le site (3 déc. 2026) : on les fait remplacer, en un clic */}
+          {fini && (() => { const n = Object.values(app?.spec?.site?.page?.images ?? {}).filter((x) => x?.exemple).length; return n > 0 && (
+            <div className="mx-3 mb-0 mt-2 flex items-center gap-3 rounded-xl border border-[#F5C9A8] bg-[#FFF6EF] px-3 py-2.5 text-[13px] text-[#7C2D12]">
+              <span className="flex-1"><b>{n} photo{n > 1 ? "s" : ""} d'exemple</b> sur ton site, pour donner envie. Remplace-{n > 1 ? "les" : "la"} par les tiennes : clique sur une photo dans l'aperçu.</span>
+              <button type="button" onClick={() => setOutil("image")} className="shrink-0 rounded-lg bg-[#C2410C] px-3 py-1.5 text-[12.5px] font-semibold text-white">Mettre mes photos</button>
+            </div>); })()}
           {/* La zone de saisie */}
           <form onSubmit={(e) => { e.preventDefault(); envoyer(); }} className="shrink-0 border-t border-line p-3">
             <div className={cx("rounded-2xl border bg-white p-2.5 transition", fini ? "border-line focus-within:border-ink-faint focus-within:shadow-[0_8px_30px_-18px_rgba(21,23,42,.4)]" : "border-line opacity-60")}>
