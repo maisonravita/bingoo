@@ -739,7 +739,29 @@ Un changement de couleur, de police, d'allure, de nom, de textes du site ou de p
   if (spec.type === "site" && spec.site?.page?.sections?.length && plan && typeof plan === "object") {
     const d = String(demande ?? "").toLowerCase();
     // 1. Pas de nouvel écran privé, sauf demande explicite d'un écran ou d'un espace de gestion
-    if (Array.isArray(plan.ecrans) && !/(écran|ecran|espace|tableau de bord|gérant|gerant|gestion|admin)/.test(d)) plan.ecrans = plan.ecrans.filter((x: any) => (spec.ecrans ?? []).some((e: any) => e.id === String(x?.id ?? "")));
+    // (test du 3 déc. : « ajoute une question » réécrivait aussi l'écran « Accueil » de l'espace gérant) : aucun écran,
+    // nouveau ou existant, sans demande qui parle de l'espace de gestion
+    if (Array.isArray(plan.ecrans) && !/(écran|ecran|espace|tableau de bord|gérant|gerant|gestion|admin|réservations? reçues|demandes reçues)/.test(d)) plan.ecrans = [];
+    // Les anciens réglages de texte (faq, atouts, problème, textes du site) ne s'affichent pas sur une page écrite sur mesure :
+    // ce qu'ils devaient changer devient une retouche de la section qui le porte (test du 3 déc. : la question ajoutée
+    // n'apparaissait nulle part, alors que l'atelier disait « Modification écrite »)
+    {
+      const S0 = plan.site && typeof plan.site === "object" ? plan.site : {};
+      const W0 = plan.site_web && typeof plan.site_web === "object" ? plan.site_web : {};
+      const voulu: [string, RegExp][] = [];
+      if (Array.isArray(S0.faq) && S0.faq.length) voulu.push(["faq", /faq|question/i]);
+      if ((Array.isArray(S0.atouts) && S0.atouts.length) || (Array.isArray(W0.points_forts) && W0.points_forts.length)) voulu.push(["atouts", /atout|pourquoi|points|esprit|engagement|avantage/i]);
+      if (W0.apropos) voulu.push(["apropos", /propos|histoire|esprit|qui|equipe|équipe/i]);
+      if (Array.isArray(W0.etapes) && W0.etapes.length) voulu.push(["etapes", /etape|étape|deroule|déroulé|comment|commande/i]);
+      if (typeof S0.probleme === "string" && S0.probleme.trim()) voulu.push(["probleme", /probleme|problème|pourquoi|esprit/i]);
+      const deja = Array.isArray(plan.page) ? plan.page : [];
+      const titreDe = (h: string) => (String(h).match(/<h2\b[^>]*>([\s\S]*?)<\/h2>/i) ?? [])[1] ?? "";
+      for (const [, re] of voulu) {
+        const cible = spec.site.page.sections.find((x: any) => re.test(x.id) || re.test(titreDe(x.html)));
+        if (cible && !deja.some((x: any) => x?.id === cible.id)) deja.push({ action: "modifier", id: cible.id, consigne: demande });
+      }
+      if (voulu.length) { plan.page = deja.slice(0, 4); for (const k of ["faq", "atouts", "probleme"]) delete S0[k]; delete plan.site_web; }
+    }
     // 2. Un élément ajouté, retiré ou changé « à la carte / au menu / aux tarifs… » : la section qui porte cette liste est
     //    modifiée (jamais une nouvelle section) ; les sections sœurs suivent dans retoucherPage
     const LISTE = /\b(carte|menu|tarifs?|prix|prestations?|services?|formules?|soins|plats?)\b/;
