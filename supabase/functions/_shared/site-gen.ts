@@ -369,7 +369,7 @@ ${avecNav ? "Le header : header.nav avec le logo (le nom), les mots du plan vers
 }
 
 // ---------------------------------------------------------------- Atelier sur une page écrite par le moteur
-export type ActionPage = { action: "modifier" | "ajouter" | "supprimer"; id?: string; apres?: string; consigne?: string };
+export type ActionPage = { action: "modifier" | "ajouter" | "supprimer" | "nouvelle_page"; id?: string; apres?: string; consigne?: string; titre?: string };
 /** Atelier : modifier, ajouter ou supprimer des sections d'une page générée (Sonnet, même consigne que la construction).
  *  Les images jointes par le membre deviennent des jetons utilisables (elles passent avant tout visuel). */
 // Audit du 3 déc. 2026 : « ajoute un taco au chorizo à la carte » ne changeait que la page « La carte » ; la carte de
@@ -406,6 +406,29 @@ export async function retoucherPage(spec: any, actions: ActionPage[], imagesJoin
   const avantEl = new Map<string, Map<string, string>>(); for (const x of page.sections) avantEl.set(x.id, elementsDe(x.html));
   const modifiees: { id: string; consigne: string }[] = [];
   imagesJointes.slice(0, 4).forEach((u) => { const k = `PHOTO_${Object.keys(page.images).filter((x) => x.startsWith("PHOTO_")).length + 1}`; page.images[k] = { url: u, prompt: "photo du membre" }; });
+  // Une image demandée sans photo jointe (3 déc. 2026, test de Jean : « je n'arrive pas à ajouter d'image sur un site sans
+  // image ») : Bingoo! en crée une pour le métier du membre, utilisable aussitôt comme les autres
+  const veutImage = actions.slice(0, 4).filter((a) => a.action !== "supprimer" && /\b(images?|photos?|visuels?|illustrations?|banni[eè]re)\b/i.test(String(a.consigne ?? "")));
+  if (veutImage.length && !imagesJointes.length) {
+    try {
+      const n0 = Object.keys(page.images).filter((k) => /^IMG_\d+$/.test(k)).length;
+      const sujet = String(spec.site?.metier || spec.cible_courte || spec.pitch || spec.nom || "").slice(0, 160);
+      const demandes = veutImage.slice(0, 2).map((a, i) => ({ id: `IMG_${n0 + 10 + i}`, pour: "page", prompt: `Professional, natural-light photograph for this business: ${sujet}. What the owner asked: ${String(a.consigne).slice(0, 300)}. Realistic, high detail, no text, no logo, no watermark.` }));
+      const { images } = await imagesPage(demandes, 0.4);
+      for (const [k, v] of Object.entries(images)) page.images[k] = { ...v, exemple: true } as any;
+      if (Object.keys(images).length) faits.push(Object.keys(images).length > 1 ? "photos créées" : "photo créée");
+      else rates.push("La photo n'a pas pu être créée : joins la tienne avec le trombone, elle sera placée où tu veux.");
+    } catch (x) { console.error("retouche image", (x as Error)?.message ?? x); }
+  }
+  // Nouvelle page demandée (« ajoute une page tarifs ») : une page de plus, avec son lien dans le menu, faite d'une section
+  const slugPage = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30) || "page";
+  for (const a of actions) if (a.action === "nouvelle_page") {
+    const titre = String(a.titre || a.consigne || "Nouvelle page").replace(/^page\s+/i, "").slice(0, 30).trim();
+    let slug = slugPage(titre); while (pagesSup.some((p) => p.slug === slug) || page.sections.some((x) => x.id === slug)) slug += "-2";
+    pagesSup.push({ slug, titre: titre.charAt(0).toUpperCase() + titre.slice(1), sections: [] } as any);
+    pageDe.set(`${slug}-1`, slug);
+    Object.assign(a, { action: "ajouter", id: `${slug}-1`, consigne: `Toute la page « ${titre} » d'un site de plusieurs pages, en UNE section complète (titre <h2>, contenu riche et utile). ${String(a.consigne ?? "").slice(0, 600)}` });
+  }
   const jetons = new Set(Object.keys(page.images));
   const systeme = `${REGLES_PAGE}\n\n## Palette et polices imposées\n${texteDesign(spec.design)}`;
   const traiter = async (liste: ActionPage[]) => { for (const a of liste) {
@@ -417,6 +440,7 @@ export async function retoucherPage(spec: any, actions: ActionPage[], imagesJoin
       continue;
     }
     const existante = page.sections.find((s) => s.id === id);
+    if (a.action === "ajouter" && pageDe.has(id) && !existante) { /* section d'une nouvelle page : son id est déjà réservé */ }
     const nouvelId = a.action === "ajouter" ? (id && !existante ? id : `s${Date.now().toString(36).slice(-4)}`) : id;
     if (a.action === "modifier" && !existante) { rates.push(`Section « ${id} » introuvable.`); continue; }
     const voisines = page.sections.map((s) => s.id).join(", ");
@@ -472,7 +496,8 @@ ${dernier.length ? `TA PROPOSITION PRÉCÉDENTE A ÉTÉ REFUSÉE par le contrôl
     }
   }
   if (pageDe.size) {
-    spec.site.pages = pagesSup.map((p) => ({ ...p, sections: page.sections.filter((x) => pageDe.get(x.id) === p.slug) }));
+    spec.site.pages = pagesSup.map((p) => ({ ...p, sections: page.sections.filter((x) => pageDe.get(x.id) === p.slug) })).filter((p) => p.sections.length);
+    for (const p of spec.site.pages) if (!faits.some((f) => f.includes(p.slug)) && p.sections.some((x: any) => x.id === `${p.slug}-1`)) faits.push(`page « ${(p as any).titre ?? p.slug} » ajoutée au menu`);
     page.sections = page.sections.filter((x) => !pageDe.has(x.id));
   }
   return { faits, rates };

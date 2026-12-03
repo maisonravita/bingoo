@@ -301,12 +301,15 @@ const euros = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace("."
 // Compte gratuit : le premier projet est offert si c'est un outil ou un jeu (le serveur le vérifie de son côté)
 // 29 nov. 2026 : plus de projet offert (le gratuit = un aperçu par compte, rien en ligne)
 function useOutilOffert() { return false; }
+// Projets compris dans chaque formule (même règle que le serveur, LIMITES.projets dans core.ts) : avant, le message
+// « celui-ci coûte 60 crédits » s'affichait dès le 2e projet, même en Business (3 compris) — 3 déc. 2026, test de Jean
+const PROJETS_COMPRIS = { explorer_pro: 1, site: 1, business: 3, lancer_pro: 3, fondateur: 10 };
 function Prix({ ws, type }) {
   const offert = useOutilOffert(ws, type);
   const [t, setT] = useState(null), [deja, setDeja] = useState(null);
   useEffect(() => {
     fn("plans").then(setT).catch(() => setT({}));
-    if (ws?.id) supabase.from("saas_apps").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).not("statut", "in", "(remplace,erreur,validation,retire)").then(({ count }) => setDeja((count ?? 0) > 0));
+    if (ws?.id) supabase.from("saas_apps").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).not("statut", "in", "(remplace,erreur,validation,retire)").then(({ count }) => setDeja((count ?? 0) >= (PROJETS_COMPRIS[ws.plan] ?? 1)));
   }, [ws?.id]);
   if (!t) return null;
   const outil = type === "outil", site = type === "site" || outil;
@@ -503,13 +506,13 @@ export default function Idee() {
                 <p className="mt-1 text-[13.5px] text-ink-soft">Pour : {ap.cible}</p>
                 <p className="mt-5 text-[13px] font-bold">{outil ? "Ce qu'on verra et ce qu'on pourra faire dans la page" : site ? `Ce que Bingoo! construit maintenant (${ap.ecrans.length} parties)` : idee.type === "app" ? `Ce que Bingoo! construit maintenant (${ap.ecrans.length} onglets)` : `Ce que Bingoo! construit maintenant (${ap.ecrans.length} écrans)`}</p>
                 <ol className="mt-2 space-y-1.5">{ap.ecrans.map((e, i) => { const off = retires.includes(e.titre); return <li key={e.titre} className={cx("flex items-start gap-2.5 text-[14px]", off && "opacity-45")}><span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-paper text-[11px] font-bold">{i + 1}</span><span className={cx("flex-1", off && "line-through")}><b>{e.titre}</b> <span className="text-ink-soft">— {e.role}</span></span>{!site && i > 0 && <button type="button" onClick={() => setRetires((l) => (off ? l.filter((x) => x !== e.titre) : [...l, e.titre]))} className="shrink-0 rounded-full border border-line px-2 py-0.5 text-[11.5px] font-semibold text-ink-soft hover:text-ink">{off ? "Remettre" : "Retirer"}</button>}</li>; })}</ol>
+                {/* 3 déc. 2026 (test de Jean : « archi chargé ») : les réglages facultatifs sont repliés, les prix restent en vue */}
                 {site && !ap.plutot_logiciel && <div className="mt-4 rounded-2xl border border-line bg-[#FBFAF7] p-4">
-                  <p className="text-[14.5px] font-bold">Vérifie le plan de ton site <span className="font-normal text-ink-faint">· facultatif</span></p>
-                  <p className="mt-1 text-[13px] text-ink-soft">Ce que tu choisis ici est suivi à la lettre, et vérifié sur le site construit avant de te le livrer.</p>
                   {/* Audit client du 2 déc. 2026 : sans prix donnés, le site affichait « Sur demande » (Bingoo! n'invente jamais un prix) */}
-                  <label className="mt-3 block text-[13px] font-semibold">Tes prix <span className="font-normal text-ink-faint">· affichés sur ton site</span>
+                  <label className="block text-[13px] font-semibold">Tes prix <span className="font-normal text-ink-faint">· affichés sur ton site</span>
                     <textarea value={planSite.prix} onChange={(e) => setPlanSite((x) => ({ ...x, prix: e.target.value }))} placeholder="Ex. semi-rigide 290 € la journée, voilier 650 €, skipper 200 €" rows={2} maxLength={400} className="mt-1.5 w-full resize-none rounded-xl border border-line bg-white px-3 py-2 text-[14px] font-normal outline-none focus:border-ink" />
                   </label>
+                  <details className="mt-3 group"><summary className="cursor-pointer list-none text-[13px] font-semibold text-ink-soft hover:text-ink"><span className="group-open:hidden">+ Plus de réglages</span><span className="hidden group-open:inline">− Moins de réglages</span> <span className="font-normal text-ink-faint">· facultatif</span></summary>
                   <p className="mt-3 text-[13px] font-semibold">Ce que tes visiteurs font sur ton site</p>
                   <div className="mt-1.5 flex flex-wrap gap-2">{[["rdv", "Prendre rendez-vous"], ["reservation", "Réserver (date et nombre de personnes)"], ["devis", "Demander un devis"], ["message", "Te contacter"]].map(([k, l]) => <button key={k} type="button" aria-pressed={planSite.demande === k} onClick={() => setPlanSite((x) => ({ ...x, demande: x.demande === k ? "" : k }))} className={cx("rounded-full border px-3 py-1.5 text-[13px] font-semibold", planSite.demande === k ? "border-ink bg-ink text-white" : "border-line bg-white hover:border-ink/40")}>{l}</button>)}</div>
                   <p className="mt-3 text-[13px] font-semibold">Les sections de ta page <span className="font-normal text-ink-faint">(un clic : à mettre, deux clics : à ne pas mettre)</span></p>
@@ -517,6 +520,14 @@ export default function Idee() {
                   <label className="mt-3 block text-[13px] font-semibold">Ce qu'il ne faut jamais écrire
                     <textarea value={planSite.interdit} onChange={(e) => setPlanSite((x) => ({ ...x, interdit: e.target.value }))} placeholder="Ex. ne parle pas de livraison ; pas de tarif pour les mariages, ils sont sur devis" rows={2} maxLength={400} className="mt-1.5 w-full resize-none rounded-xl border border-line bg-white px-3 py-2 text-[13.5px] font-normal outline-none focus:border-ink/40" />
                   </label>
+                  {ideeCourte && <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                    {[["diff", `Qu'est-ce qui rend ${nom.trim() || ap.nom} différent ?`, "Ex. tout est fait maison, ouvert le dimanche, installé dans le quartier depuis 2010…"], ["deroule", "Comment ça se passe pour un client ?", "Ex. on commande la veille par téléphone, on vient sur place, on livre…"], ["infos", "Adresse et horaires", "Ex. 14 rue de Gand, Lille · du mardi au dimanche, 7 h – 19 h 30"]].map(([k, q, ph]) => (
+                      <label key={k} className="block text-[13px] font-semibold">{q}
+                        <textarea value={plus[k]} onChange={(e) => setPlus((x) => ({ ...x, [k]: e.target.value }))} placeholder={ph} rows={3} maxLength={400} className="mt-1.5 w-full resize-none rounded-xl border border-line bg-white px-3 py-2 text-[13.5px] font-normal outline-none focus:border-ink/40" />
+                      </label>
+                    ))}
+                  </div>}
+                  </details>
                 </div>}
                 {!site && <div className="mt-4 rounded-2xl border border-line bg-[#FBFAF7] p-4">
                   <p className="text-[14.5px] font-bold">Vérifie le plan avant de construire <span className="font-normal text-ink-faint">· facultatif</span></p>
@@ -529,7 +540,7 @@ export default function Idee() {
                     ))}
                   </div>
                 </div>}
-                {ap.plus_tard?.length > 0 && <><p className="mt-5 text-[13px] font-bold">Ensuite, dans l'atelier</p><p className="mt-1 text-[13.5px] text-ink-soft">{ap.plus_tard.join(" · ")}</p></>}
+                {!site && ap.plus_tard?.length > 0 && <><p className="mt-5 text-[13px] font-bold">Ensuite, dans l'atelier</p><p className="mt-1 text-[13.5px] text-ink-soft">{ap.plus_tard.join(" · ")}</p></>}
                 {!site && !outil && idee.type !== "app" && ap.plutot_outil && <div className="mt-5 rounded-xl border border-[#1765E8]/30 bg-[#FFF7F0] p-3.5">
                   <p className="text-[14px] font-bold text-ink">Ton idée ressemble plutôt à un outil ou à un jeu</p>
                   <p className="mt-1 text-[13.5px] text-ink-soft">Un logiciel arrive avec des comptes, une page de vente et des formules d'abonnement. Pour une page qu'on ouvre et qu'on utilise tout de suite, sans compte, choisis l'outil : c'est plus simple et plus rapide.</p>
@@ -554,17 +565,6 @@ export default function Idee() {
               </div>
               {!outil && <div className="order-first">{site ? (ap.modeles_site?.length ? <ModeleReel ap={ap} nom={nom || ap.nom} logo={marque.logo} textes={ap.textes_modeles?.[ap.modele_site ?? ap.modeles_site?.[0]?.id]} ecrit={!!ecritTextes} choisir={(id) => { const na = { ...ap, modele_site: id }; setR((x) => ({ ...x, apercu: na })); ecrire("bingoo-idee", { ...idee, apercu: na }); }} /> : <SiteReel nom={nom || ap.nom} ap={ap} logo={marque.logo} />) : idee.type === "app" ? <TelReel nom={nom || ap.nom} ap={ap} logo={marque.logo} /> : <><SaasReel nom={nom || ap.nom} ap={ap} logo={marque.logo} /><AutresModelesSaas ap={ap} choisir={(d) => { const na = { ...r.apercu, design: d }; setR((x) => ({ ...x, apercu: na })); ecrire("bingoo-idee", { ...idee, apercu: na }); }} /></>}<p className="mt-2 text-center text-[12px] text-ink-faint">{site ? "Ta future page d'accueil : Bingoo! a choisi la mise en scène, les couleurs et les polices qui vont à ton projet. Fais-la défiler. Tu ajouteras ta photo, tes horaires et ton adresse ensuite." : "Ton écran principal dans la vraie coque de ton SaaS, avec des données d'exemple : la construction écrit chaque écran pour de vrai, avec ces couleurs et ces polices."}</p>{!site && (ap.principal?.blocs ?? []).some((b) => (b.images ?? []).some(Boolean)) && <p className="mt-1 text-center text-[11px] text-ink-faint">Images d'exemple créées par l'IA pour cet aperçu : tu mettras les tiennes.</p>}</div>}
             </div>
-            {ideeCourte && site && <div className="mt-6 rounded-2xl border border-line bg-[#FBFAF7] p-4 sm:p-5">
-              <p className="text-[15px] font-bold">Dis-en un peu plus pour un site plus riche <span className="font-normal text-ink-faint">· facultatif, 1 minute</span></p>
-              <p className="mt-1 text-[13px] text-ink-soft">Ton idée est courte : avec ces réponses, Bingoo! écrit des sections qui racontent vraiment ton activité au lieu de répéter ton offre. Rien n'est inventé : ce que tu n'écris pas n'apparaîtra pas.</p>
-              <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                {[["diff", `Qu'est-ce qui rend ${nom.trim() || ap.nom} différent ?`, "Ex. tout est fait maison, ouvert le dimanche, installé dans le quartier depuis 2010…"], ["deroule", "Comment ça se passe pour un client ?", "Ex. on commande la veille par téléphone, on vient sur place, on livre…"], ["infos", "Adresse, horaires et prix à afficher", "Ex. 14 rue de Gand, Lille · du mardi au dimanche, 7 h – 19 h 30 · baguette 1,20 €"]].map(([k, q, ph]) => (
-                  <label key={k} className="block text-[13px] font-semibold">{q}
-                    <textarea value={plus[k]} onChange={(e) => setPlus((x) => ({ ...x, [k]: e.target.value }))} placeholder={ph} rows={3} maxLength={400} className="mt-1.5 w-full resize-none rounded-xl border border-line bg-white px-3 py-2 text-[13.5px] font-normal outline-none focus:border-ink/40" />
-                  </label>
-                ))}
-              </div>
-            </div>}
             <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-line pt-5">
               <Prix ws={ws} type={idee.type} />
               <button disabled={busy || nom.trim().length < 2} onClick={() => lancer("idee")} className="rounded-full bg-accent px-7 py-3.5 text-[16px] font-bold text-white shadow-[0_12px_30px_-14px_rgba(226,85,35,.9)] disabled:opacity-50">{busy ? "Un instant…" : offert ? `Construire ${nom.trim() || ap.nom} gratuitement` : `Construire ${nom.trim() || ap.nom}`}</button>
