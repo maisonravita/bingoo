@@ -773,6 +773,16 @@ Un changement de couleur, de police, d'allure, de nom, de textes du site ou de p
       const titre = pg[1].trim().replace(/^(les?|la|l')\s*/i, "");
       plan.page = [{ action: "nouvelle_page", titre: titre.charAt(0).toUpperCase() + titre.slice(1), consigne: demande }, ...(Array.isArray(plan.page) ? plan.page.filter((x: any) => x?.action !== "nouvelle_page") : [])].slice(0, 4);
     }
+    // 4. Retrait d'une section (test du 3 déc. : « retire la section pour qui » devenait une modification vide, refusée)
+    const titreH2 = (h: string) => String((String(h).match(/<h2\b[^>]*>([\s\S]*?)<\/h2>/i) ?? [])[1] ?? "").replace(/<[^>]+>/g, " ").toLowerCase();
+    const sansAcc = (t: string) => String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    if (Array.isArray(plan.page)) plan.page = plan.page.map((x: any) => x?.action === "modifier" && /\b(retir|supprim|enlev|enlèv)\w*\b[^.]{0,40}\b(enti[eè]rement|toute la section|la section|cette section)\b/i.test(String(x.consigne ?? "")) && !/\b(bouton|phrase|ligne|carte|photo|image|mot|prix|élément|element)\b/i.test(String(x.consigne ?? "").slice(0, 60)) ? { action: "supprimer", id: x.id } : x);
+    const ret = d.match(/\b(?:retire|retirer|enl[eè]ve|enlever|supprime|supprimer|vire|virer)\b\s+(?:la |cette |toute la )?section\s+(?:«\s*)?(?:de |des |du |d')?(.+?)(?:\s*»)?$/i);
+    if (ret) {
+      const mots = sansAcc(ret[1]).split(/[^a-z0-9]+/).filter((m) => m.length > 2);
+      const c = spec.site.page.sections.filter((x: any) => !["nav", "hero"].includes(x.id)).map((x: any) => ({ x, n: mots.filter((m) => sansAcc(`${x.id} ${titreH2(x.html)}`).includes(m)).length + (sansAcc(x.id) === sansAcc(ret[1]).replace(/[^a-z0-9]/g, "") ? 3 : 0) })).sort((a: any, b: any) => b.n - a.n)[0];
+      if (c && c.n > 0) plan.page = [{ action: "supprimer", id: c.x.id }, ...(Array.isArray(plan.page) ? plan.page.filter((y: any) => y?.id !== c.x.id) : [])];
+    }
     // (« ajoute une page tarifs » est une page en plus, pas un élément de liste)
     if (mot && !/\bpages?\b/.test(d) && /\b(ajoute|ajouter|rajoute|retire|retirer|enl[eè]ve|supprime|change|mets?|passe|remplace)\b/.test(d)) {
       const toutes = [...spec.site.page.sections, ...(spec.site.pages ?? []).flatMap((p: any) => p.sections ?? [])];
@@ -785,6 +795,22 @@ Un changement de couleur, de police, d'allure, de nom, de textes du site ou de p
         const autres = (Array.isArray(plan.page) ? plan.page : []).filter((x: any) => x?.action !== "ajouter" && x?.id !== cible.id);
         plan.page = [{ action: "modifier", id: cible.id, consigne: `${demande} (Ajoute, retire ou change l'élément dans la liste existante de cette section, au même format que les autres éléments ; adapte un titre qui annonce un nombre d'éléments.)` }, ...autres];
       }
+    }
+  }
+  // Filet de sécurité (test du 3 déc. 2026, « change le grand titre » : le planificateur ne rendait rien) : sur un site écrit
+  // sur mesure, une demande sans aucune action reconnue retouche la section la plus proche (le premier écran par défaut)
+  if (spec.type === "site" && spec.site?.page?.sections?.length && plan && typeof plan === "object") {
+    const R0 = plan.reglages && typeof plan.reglages === "object" ? plan.reglages : {};
+    const rienDeVisible = !(Array.isArray(plan.page) && plan.page.length) && !Object.keys(R0).some((k) => R0[k] != null && R0[k] !== "") && !(plan.site && typeof plan.site === "object" && Object.values(plan.site).some((v) => v != null && v !== "" && !(Array.isArray(v) && !v.length))) && !(Array.isArray(plan.supprimer) && plan.supprimer.length) && !(Array.isArray(plan.ecrans) && plan.ecrans.length) && !(Array.isArray(plan.impossible) && plan.impossible.length);
+    if (rienDeVisible) {
+      const sa = (t: string) => String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      const mots = sa(demande).split(/[^a-z0-9]+/).filter((m) => m.length > 3);
+      const texteSec = (h: string) => sa(String(h).replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ")).slice(0, 1500);
+      const cand = spec.site.page.sections.filter((x: any) => x.id !== "nav").map((x: any) => ({ id: x.id, n: mots.filter((m) => texteSec(x.html).includes(m) || sa(x.id).includes(m)).length }));
+      const titre = /\b(grand titre|titre principal|accroche|slogan|sous-titre|premier [ée]cran|en haut|bouton principal|haut de (la )?page)\b/i.test(demande);
+      const meilleur = cand.sort((a: any, b: any) => b.n - a.n)[0];
+      const cible = titre || !meilleur || meilleur.n < 2 ? (spec.site.page.sections.find((x: any) => x.id === "hero") ?? spec.site.page.sections[1]) : spec.site.page.sections.find((x: any) => x.id === meilleur.id);
+      if (cible) plan.page = [{ action: "modifier", id: cible.id, consigne: (element ? `Sur l'élément ${element} : ` : "") + demande }];
     }
   }
   // 0. Limites : ce que Bingoo! ne sait pas faire est dit clairement, avec l'alternative faite à la place
