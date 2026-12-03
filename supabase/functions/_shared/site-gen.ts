@@ -396,22 +396,13 @@ export async function retoucherPage(spec: any, actions: ActionPage[], imagesJoin
   const pagesSup: { slug: string; sections: { id: string; html: string }[] }[] = Array.isArray(spec.site.pages) ? spec.site.pages : [];
   const pageDe = new Map<string, string>(); for (const p of pagesSup) for (const x of p.sections ?? []) pageDe.set(x.id, p.slug);
   if (pageDe.size) page.sections = [...page.sections, ...pagesSup.flatMap((p) => p.sections ?? [])];
-  // Demande du membre : les sections sœurs reçoivent la même consigne (au plus 6 retouches en tout)
-  const groupes: string[][] = [];
-  if (opts.soeurs) {
-    const deja = new Set(actions.map((x) => String(x.id ?? "")));
-    for (const x of [...actions]) {
-      if (x.action !== "modifier") continue;
-      const sx = soeursDe(page.sections, String(x.id ?? "")).filter((id) => !deja.has(id));
-      if (!sx.length) continue;
-      groupes.push([String(x.id), ...sx]);
-      for (const id of sx) { deja.add(id); actions.push({ action: "modifier", id, consigne: `${String(x.consigne ?? "").slice(0, 600)} (Cette section montre les mêmes éléments que la section « ${x.id} » : applique EXACTEMENT le même changement, mêmes noms, mêmes descriptions et mêmes prix ; adapte un titre qui annonce un nombre d'éléments.)` }); }
-    }
-  }
+  // Éléments des listes (titres <h3> et prix) avant la retouche, pour savoir ce que la demande a changé
+  const avantEl = new Map<string, Map<string, string>>(); for (const x of page.sections) avantEl.set(x.id, elementsDe(x.html));
+  const modifiees: { id: string; consigne: string }[] = [];
   imagesJointes.slice(0, 4).forEach((u) => { const k = `PHOTO_${Object.keys(page.images).filter((x) => x.startsWith("PHOTO_")).length + 1}`; page.images[k] = { url: u, prompt: "photo du membre" }; });
   const jetons = new Set(Object.keys(page.images));
   const systeme = `${REGLES_PAGE}\n\n## Palette et polices imposées\n${texteDesign(spec.design)}`;
-  for (const a of actions.slice(0, opts.soeurs ? 6 : 4)) {
+  const traiter = async (liste: ActionPage[]) => { for (const a of liste) {
     const id = String(a.id ?? "").toLowerCase().replace(/[^a-z0-9-]/g, "");
     if (a.action === "supprimer") {
       if (["nav", "hero"].includes(id)) { rates.push("Le premier écran et le menu ne se suppriment pas (ils peuvent être modifiés)."); continue; }
@@ -440,7 +431,7 @@ Réécris ${existante ? "cette section" : "la nouvelle section"} en entier : une
       if (!pbs.length) html = propre;
     }
     if (!html) { rates.push(`Section « ${nouvelId} » : la modification n'a pas passé les contrôles, rien n'a changé.`); continue; }
-    if (existante) { existante.html = html; faits.push(`section « ${id} » modifiée`); }
+    if (existante) { existante.html = html; faits.push(`section « ${id} » modifiée`); modifiees.push({ id, consigne }); }
     else {
       const apres = String(a.apres ?? "").toLowerCase();
       const i = page.sections.findIndex((s) => s.id === apres);
@@ -448,15 +439,30 @@ Réécris ${existante ? "cette section" : "la nouvelle section"} en entier : une
       page.sections.splice(pos < 0 ? page.sections.length : pos, 0, { id: nouvelId, html });
       faits.push(`section « ${nouvelId} » ajoutée`);
     }
-  }
-  for (const g of groupes) {
-    const listes = g.map((id) => ({ id, el: elementsDe(page.sections.find((s) => s.id === id)?.html ?? "") }));
-    const ref = listes[0];
-    for (const l of listes.slice(1)) {
-      const manque = [...ref.el.keys()].filter((k) => !l.el.has(k)), enTrop = [...l.el.keys()].filter((k) => !ref.el.has(k) && listes.length === 2);
-      const prix = [...ref.el.keys()].filter((k) => l.el.has(k) && ref.el.get(k) && l.el.get(k) && ref.el.get(k) !== l.el.get(k));
-      if (manque.length || enTrop.length || prix.length) rates.push(`La section « ${l.id} » ne montre pas la même chose que « ${ref.id} »${manque.length ? ` (manque : ${manque.slice(0, 3).join(", ")})` : ""}${enTrop.length ? ` (en trop : ${enTrop.slice(0, 3).join(", ")})` : ""}${prix.length ? ` (prix différents : ${prix.slice(0, 3).join(", ")})` : ""}. Redemande le changement en citant les deux endroits.`);
-      else faits.push(`section « ${l.id} » mise à jour de la même façon`);
+  } };
+  await traiter(actions.slice(0, 4));
+  // Audit du 3 déc. 2026 : ce que la demande a changé dans une liste (élément ajouté, retiré, prix) est appliqué aux sections
+  // sœurs (même liste ailleurs, sur l'accueil ou une autre page), puis vérifié ; un écart est dit au membre.
+  if (opts.soeurs) {
+    const nomDe = (html: string, cle: string) => ([...String(html).matchAll(/<h3\b[^>]*>([\s\S]*?)<\/h3>/gi)].map((m) => texteDe(m[1])).find((t) => t.toLowerCase() === cle) ?? cle);
+    const suite: ActionPage[] = [], verifs: { ref: string; soeur: string; ajoutes: string[]; retires: string[]; prix: [string, string][] }[] = [];
+    for (const m of modifiees.slice(0, 3)) {
+      const html = page.sections.find((x) => x.id === m.id)?.html ?? "", avant = avantEl.get(m.id) ?? new Map(), apres = elementsDe(html);
+      const ajoutes = [...apres.keys()].filter((k) => !avant.has(k)), retires = [...avant.keys()].filter((k) => !apres.has(k));
+      const prix = [...apres.keys()].filter((k) => avant.has(k) && apres.get(k) && avant.get(k) !== apres.get(k)).map((k) => [k, apres.get(k)!] as [string, string]);
+      if (!ajoutes.length && !retires.length && !prix.length) continue;
+      const changes = [...ajoutes.map((k) => `ajouter « ${nomDe(html, k)} »${apres.get(k) ? ` à ${apres.get(k)}` : ""}`), ...retires.map((k) => `retirer « ${k} »`), ...prix.map(([k, v]) => `« ${nomDe(html, k)} » passe à ${v}`)].join(" ; ");
+      for (const sid of soeursDe(page.sections, m.id).filter((x) => !modifiees.some((z) => z.id === x) && !suite.some((z) => z.id === x)).slice(0, 2)) {
+        suite.push({ action: "modifier", id: sid, consigne: `${m.consigne.slice(0, 500)} (Même changement que dans la section « ${m.id} » : ${changes}. Garde tout le reste de cette section, mêmes styles ; adapte un titre qui annonce un nombre d'éléments.)` });
+        verifs.push({ ref: m.id, soeur: sid, ajoutes, retires, prix });
+      }
+    }
+    if (suite.length) await traiter(suite);
+    for (const v of verifs) {
+      const el = elementsDe(page.sections.find((x) => x.id === v.soeur)?.html ?? "");
+      const manque = v.ajoutes.filter((k) => !el.has(k)), reste = v.retires.filter((k) => el.has(k)), prix = v.prix.filter(([k, p]) => el.has(k) && el.get(k) !== p).map(([k]) => k);
+      if (manque.length || reste.length || prix.length) rates.push(`La section « ${v.soeur} » ne montre pas encore le même changement que « ${v.ref} »${manque.length ? ` (manque : ${manque.join(", ")})` : ""}${reste.length ? ` (encore là : ${reste.join(", ")})` : ""}${prix.length ? ` (prix à corriger : ${prix.join(", ")})` : ""}. Redemande-le en citant cette partie.`);
+      else faits.push(`section « ${v.soeur} » mise à jour de la même façon`);
     }
   }
   if (pageDe.size) {
