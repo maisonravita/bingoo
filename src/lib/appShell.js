@@ -1186,6 +1186,49 @@ function animerChantier(secs) {
   };
   setTimeout(sectionSuivante, 400);
 }
+// Audit du 3 déc. 2026 : sur un site fait à partir d'un modèle, « Prendre rendez-vous » menait à l'adresse e-mail du
+// modèle (mailto:accueil@lumen-sante.fr) ou à un pied de page vide. Chaque site a donc toujours un formulaire de demande
+// (il arrive dans l'espace du gérant, ou l'attend), et les boutons d'action y mènent.
+const CTA_CONTACT = /rendez-vous|r[ée]serv|contact|devis|[ée]crire|demande|appel|joindre|commander|inscri/i;
+function brancherContact(el) {
+  if (!el.querySelector('[data-bingoo="contact"], [data-bingoo="inscription"]')) {
+    const rdv = SITE.demande === "rdv" || SITE.demande === "reservation";
+    const s = document.createElement("section");
+    s.className = "section"; s.id = "bingoo-contact";
+    s.innerHTML = '<div class="wrap"><h2 class="t-h2">' + (rdv ? "Prendre rendez-vous" : "Nous contacter") + '</h2><p class="muted" style="margin:8px 0 24px">'
+      + (rdv ? "Indiquez le jour qui vous arrange : nous vous confirmons le rendez-vous rapidement." : "Écrivez-nous : nous vous répondons rapidement.") + '</p><div data-bingoo="contact"></div></div>';
+    const pied = [...el.querySelectorAll("footer")].pop(), main = el.querySelector("main");
+    if (main) main.appendChild(s); else if (pied?.parentElement) pied.parentElement.insertBefore(s, pied); else el.appendChild(s);
+  }
+  el.querySelectorAll("a[href]").forEach((a) => {
+    const h = a.getAttribute("href") || "", txt = a.textContent.replace(/\\s+/g, " ").trim();
+    if (/@|\\d{2}[\\s.]?\\d{2}[\\s.]?\\d{2}/.test(txt)) return; // le lien montre lui-même une adresse ou un numéro : traité par nettoyerCoordonnees
+    if ((/^(mailto|tel):/i.test(h) || h === "#" || h === "#contact") && CTA_CONTACT.test(txt)) a.setAttribute("href", "#accueil-contact");
+  });
+}
+// Jamais d'e-mail ni de téléphone que le gérant n'a pas donnés : ceux du modèle, ou inventés (« 05 59 00 00 00 »).
+// Seuls restent ceux de ses infos (onglet Infos de son espace).
+const RE_MAIL = /[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+/g, RE_TEL = /(?:\\+33\\s?|0)[1-9](?:[\\s.-]?\\d{2}){4}/g;
+const chiffresTel = (x) => String(x ?? "").replace(/\\D/g, "").replace(/^33/, "0");
+const telInvente = (x) => /(?:00){3}$/.test(chiffresTel(x));
+function nettoyerCoordonnees(el, inf) {
+  const mailOk = String(inf?.email ?? "").trim().toLowerCase(), telOk = telInvente(inf?.telephone) ? "" : chiffresTel(inf?.telephone);
+  const bonMail = (m) => !!mailOk && m.toLowerCase() === mailOk, bonTel = (t) => !!telOk && chiffresTel(t) === telOk;
+  const dansWidget = (n) => !!n.parentElement?.closest("[data-bingoo]");
+  el.querySelectorAll('a[href^="mailto:"], a[href^="tel:"]').forEach((a) => {
+    if (dansWidget(a)) return;
+    const h = a.getAttribute("href"), mail = /^mailto:/i.test(h), val = decodeURIComponent(h.replace(/^(mailto|tel):/i, "").split("?")[0]);
+    if (mail ? bonMail(val) : bonTel(val)) return;
+    if (/@|\\d{2}[\\s.]?\\d{2}[\\s.]?\\d{2}/.test(a.textContent)) a.remove(); else a.setAttribute("href", "#accueil-contact");
+  });
+  const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), noeuds = [];
+  for (let n = w.nextNode(); n; n = w.nextNode()) if (!dansWidget(n) && (n.nodeValue.search(RE_MAIL) >= 0 || n.nodeValue.search(RE_TEL) >= 0)) noeuds.push(n);
+  for (const n of noeuds) {
+    n.nodeValue = n.nodeValue.replace(RE_MAIL, (m) => (bonMail(m) ? m : "")).replace(RE_TEL, (t) => (bonTel(t) ? t : "")).replace(/\\s*[·|•]\\s*$/, "");
+    const p = n.parentElement;
+    if (p && !p.textContent.trim() && !p.querySelector("img, svg") && !p.matches("main, section, footer, header, body")) p.remove();
+  }
+}
 function SitePageGeneree({ onAuth, saas }) {
   const P = SITE.page, ref = useRef(null), [d, setD] = useState(null);
   // La page reste cachée tant que sa feuille de style n'est pas chargée (sinon le texte brut s'affichait une seconde)
@@ -1220,6 +1263,7 @@ function SitePageGeneree({ onAuth, saas }) {
   useEffect(() => {
     const el = ref.current; if (!el) return;
     el.innerHTML = contenu; nettoyerDom(el);
+    if (!saas) brancherContact(el);
     // Une page de site a peu de photos : chargées tout de suite (en différé, certaines restaient des cadres vides)
     el.querySelectorAll("img[loading=lazy]").forEach((i) => { i.loading = "eager"; });
     // Texte posé sur une photo : la section passe en texte clair, avec un voile sombre derrière les mots (sinon un titre foncé
@@ -1304,6 +1348,7 @@ function SitePageGeneree({ onAuth, saas }) {
   useEffect(() => {
     const el = ref.current; if (!el || !d) return;
     el.querySelectorAll("[data-bingoo]").forEach((m) => { const C = DonneesSite[m.dataset.bingoo]; if (C) render(html\`<\${C} d=\${d}/>\`, m); });
+    if (!saas) nettoyerCoordonnees(el, d.infos ?? {});
   }, [d, contenu]);
   return html\`<div class=\${cls("min-h-screen", saas && "pg-saas")} style="background:var(--p-bg);color:var(--p-ink)">
     \${!cssPret && html\`<div style="position:fixed;inset:0;display:grid;place-items:center;background:var(--p-bg,#fff);z-index:50"><span style="width:28px;height:28px;border-radius:50%;border:3px solid color-mix(in srgb,var(--p-ink,#111) 15%,transparent);border-top-color:var(--p-accent,#1765E8);animation:bgTourne .8s linear infinite"></span><style>@keyframes bgTourne{to{transform:rotate(360deg)}}</style></div>\`}

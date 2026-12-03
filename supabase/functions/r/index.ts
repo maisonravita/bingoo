@@ -772,6 +772,22 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     if (/^#[0-9a-f]{6}$/i.test(c)) { spec.couleur = c; if (spec.design?.couleurs) spec.design.couleurs.primary = c; }
     spec.sans_badge = false; spec.offert = true; spec.site.modele_site = m.id;
     if (typeof b.apercu?.metier === "string" && b.apercu.metier.trim()) spec.site.metier = String(b.apercu.metier).trim().slice(0, 80);
+    else if (spec.site) delete spec.site.metier; // sinon le métier du modèle (« Centre médical, imagerie ») partait dans le titre Google
+    // Audit du 3 déc. 2026 : la fiche du modèle (présentation, accroche, atouts, FAQ, formules, données d'exemple) n'est jamais
+    // celle du client. Avant, « Cabinet Kinésia » se présentait à Google comme « Maison Rive, agence immobilière à Biarritz »,
+    // avec le téléphone d'exemple du modèle. On garde la page réécrite ; tout le reste part de ce que le client a dit.
+    { const apx = (b.apercu && typeof b.apercu === "object") ? b.apercu : {} as any;
+      const t = (x: unknown, n: number) => String(x ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+      // Présentation : celle de l'aperçu, sinon le premier paragraphe du premier écran du site (déjà réécrit pour le client)
+      const h1 = spec.site.page.sections.find((x: any) => /<h1\b/i.test(String(x?.html ?? "")));
+      const lead = h1 ? t((String(h1.html).match(/<p\b[^>]*>([^<]{25,300})<\/p>/i) ?? [])[1], 260) : "";
+      spec.pitch = t(apx.pitch, 260) || lead || `${nom}${spec.site?.metier ? `, ${spec.site.metier}` : ""}`;
+      spec.slogan = t(apx.slogan, 120); spec.cible_courte = t(apx.metier, 80); spec.cible = t(apx.cible, 120);
+      spec.atouts = []; spec.faq = []; spec.formules = []; spec.probleme = "";
+      const prixDe = (x: unknown) => { const n = Number(String(x ?? "").replace(",", ".").replace(/[^\d.]/g, "")); return n > 0 ? n : null; };
+      const services = (Array.isArray(apx.services) ? apx.services : []).filter((x: any) => x?.titre).slice(0, 12)
+        .map((x: any, i: number) => ({ titre: t(x.titre, 80), description: t(x.description, 200), prix: prixDe(x.prix), ordre: i + 1, visible: true }));
+      spec.demo = { ...(spec.demo ?? {}), services, horaires: [], realisations: [], demandes: [], infos: [{ zone: t(apx.ville, 80), email: "", telephone: "", adresse: "" }] }; }
     delete spec.gen;
     const { DOMAINE_IDEE } = await import("../_shared/idee.ts");
     let { data: s } = await admin.from("saas").select("id").eq("domaine", DOMAINE_IDEE).maybeSingle();

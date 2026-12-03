@@ -510,6 +510,9 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
           // Avant l'accès du gérant : seulement le vrai contenu de départ (jamais de projets ni d'inscrits d'exemple)
           const semees = new Set(Array.isArray(sp.semer) ? sp.semer : ["services", "horaires", "infos"]);
           par = Object.fromEntries(COLS_SITE.filter((c) => semees.has(c)).map((c) => [c, ((sp.demo ?? {})[c] ?? []).map((x: any, i: number) => ({ ...x, id: `d${i}` }))]));
+          // Audit du 3 déc. 2026 : avant que le gérant ait saisi ses infos, jamais d'e-mail ni de téléphone de départ :
+          // ils venaient du modèle ou étaient inventés (« 05 59 00 00 00 »), et les clients écrivaient à une adresse inconnue
+          par.infos = (par.infos ?? []).map((x: any) => ({ ...x, email: "", telephone: /(?:00){3}$/.test(String(x?.telephone ?? "").replace(/\D/g, "")) ? "" : x?.telephone ?? "" }));
         }
         // Page de lancement : le vrai nombre d'inscrits (affiché seulement à partir de 10)
         if (sp.site?.modele === "lancement") { const n = await compterSite(admin, app.id, "inscrits", {}); inscrits = n >= 10 ? n : null; }
