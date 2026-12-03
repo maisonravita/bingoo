@@ -960,18 +960,24 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     const refs = (Array.isArray(b.modele?.captures) ? b.modele.captures : []).filter((u: any) => /^https:\/\//.test(String(u))).slice(0, 3).map(String);
     setAi({ ws: ws.id, live: true, essential: true, feature: "site/oeil" });
     const { askJson } = await import("../_shared/core.ts");
-    const images = [...refs, ...caps.flatMap((c: any) => [String(c.ordi), ...(/^https:\/\//.test(String(c.tel ?? "")) ? [String(c.tel)] : [])])].slice(0, 18);
+    // 3 déc. 2026 : l'appel à l'IA ne passait que 4 images (le modèle + la 1re section) : 65 notes sur 87 disaient « aucune
+    // capture fournie » et des sections étaient réécrites à l'aveugle. Toutes les images passent désormais (20 au plus) :
+    // les captures téléphone ne sont gardées que s'il reste de la place, et une section sans capture n'est jamais notée.
+    const avecTel = refs.length + caps.length * 2 <= 20;
+    const capsVues = caps.slice(0, 20 - refs.length);
+    const images = [...refs, ...capsVues.flatMap((c: any) => [String(c.ordi), ...(avecTel && /^https:\/\//.test(String(c.tel ?? "")) ? [String(c.tel)] : [])])];
     const r = await askJson<any>(`Tu es le directeur artistique d'une agence web exigeante. Le site « ${spec.nom} » (${spec.site?.metier ?? ""}) doit être une copie fidèle d'un modèle de la bibliothèque${b.modele?.nom ? ` (« ${String(b.modele.nom).slice(0, 40)} »)` : ""}, avec les textes, prix et infos du client.
-${refs.length ? `Les ${refs.length} premières images sont le MODÈLE (la référence de qualité, de haut en bas). Les suivantes sont` : "Les images sont"} le site du client, section par section, dans cet ordre : ${caps.map((c: any) => `${c.id} (ordinateur${c.tel ? " puis téléphone" : ""})`).join(", ")}.
+${refs.length ? `Les ${refs.length} premières images sont le MODÈLE (la référence de qualité, de haut en bas). Les suivantes sont` : "Les images sont"} le site du client, section par section, dans cet ordre : ${capsVues.map((c: any) => `${c.id} (ordinateur${avecTel && c.tel ? " puis téléphone" : ""})`).join(", ")}.
+Si tu ne vois pas la capture d'une section, ne la note pas (ne la mets pas dans "sections") : jamais de note ni de correction à l'aveugle.
 Note CHAQUE section du client de 1 à 10 : 10 = aussi belle que la même section du modèle. Ne juge pas le style (il est imposé par le modèle) : cherche ce qui s'en éloigne ou ce qui casse : photo hors sujet, floue, montrant une marque, un logo ou une personne célèbre ; texte qui déborde, se coupe mal ou se chevauche ; titre trop long qui casse la ligne ; texte creux ou générique ; contraste faible ; bouton invisible ; section plus vide que dans le modèle ; rendu téléphone cassé.
-Pour chaque section notée 7 ou moins, choisis UNE correction qui reste dans le cadre du modèle :
+Pour chaque section notée 8 ou moins, choisis UNE correction qui reste dans le cadre du modèle :
 - "texte" : réécrire les textes de la section (plus courts, plus concrets, mieux coupés) ; la consigne dit quoi changer ;
 - "photo" : changer la photo ; "sujet" = la nouvelle photo voulue, en anglais, précise, propre à ce métier, sans marque ni logo ni personne célèbre ;
 - "retirer" : retirer la section (seulement si elle n'apporte rien et n'existe pas dans le modèle) ;
 - "reprendre" : retoucher la mise en forme pour retrouver celle du modèle (débordement, contraste, alignement), sans rien inventer.
-JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut": "...", "action": "texte|photo|retirer|reprendre", "consigne": "...", "sujet": "..." }] }`, { fort: true, images, maxTokens: 3000 });
-    const notes = (Array.isArray(r?.sections) ? r.sections : []).filter((x: any) => caps.some((c: any) => c.id === x?.id));
-    const faibles = notes.filter((x: any) => Number(x.note) <= 7 && x.id !== "nav").sort((a: any, c: any) => Number(a.note) - Number(c.note)).slice(0, 4);
+JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut": "...", "action": "texte|photo|retirer|reprendre", "consigne": "...", "sujet": "..." }] }`, { fort: true, images, maxImages: 20, maxTokens: 3000 });
+    const notes = (Array.isArray(r?.sections) ? r.sections : []).filter((x: any) => capsVues.some((c: any) => c.id === x?.id) && !/capture (n'a|non|manquante|absente)|aucune capture|pas de capture/i.test(String(x?.defaut ?? "")));
+    const faibles = notes.filter((x: any) => Number(x.note) <= 8 && x.id !== "nav").sort((a: any, c: any) => Number(a.note) - Number(c.note)).slice(0, 4);
     const faits: string[] = [], rates: string[] = [];
     // Photos : nouvelle photo libre de droits sur le sujet demandé (mêmes règles : métier, pas de marque, jamais deux fois la même)
     const photos = faibles.filter((x: any) => x.action === "photo" && String(x.sujet ?? "").length > 8);
@@ -990,7 +996,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       faits.push(...res.faits); rates.push(...res.rates);
     }
     const min = notes.length ? Math.min(...notes.map((x: any) => Number(x.note) || 0)) : 10;
-    const encore = faits.length > 0 && tour < 3 && min < 8;
+    const encore = faits.length > 0 && tour < 3 && min < 9;
     const nouvelle = (app.version ?? 0) + (faits.length ? 1 : 0);
     spec.site = { ...spec.site, oeil: { version: encore ? -1 : nouvelle, attendue: nouvelle, tours: tour, phase: encore ? "en_cours" : "fini", at: new Date().toISOString(), note: r?.note_globale ?? null,
       notes: notes.map((x: any) => ({ id: x.id, note: x.note, defaut: String(x.defaut ?? "").slice(0, 160), action: x.action })), refaites: faits, historique: [...(avant.attendue === app.version ? avant.historique ?? [] : []), { tour, note: r?.note_globale ?? null, min, faits: faits.length }].slice(-6) } };

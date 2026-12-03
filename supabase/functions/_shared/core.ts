@@ -232,7 +232,7 @@ const WRITE_MODEL = () => env("ANTHROPIC_MODEL", "claude-sonnet-5-5");
 const FAST_MODEL = () => env("ANTHROPIC_FAST_MODEL", "claude-haiku-5-5");
 const DESIGN_MODEL = () => env("ANTHROPIC_DESIGN_MODEL", "claude-opus-5-5");
 type Block = { type: string; text?: string };
-export type AskOpts = { fast?: boolean; fort?: boolean; maxTokens?: number; system?: string; cacheSystem?: boolean; tools?: unknown[]; sources?: string[]; images?: string[] };
+export type AskOpts = { fast?: boolean; fort?: boolean; maxTokens?: number; system?: string; cacheSystem?: boolean; tools?: unknown[]; sources?: string[]; images?: string[]; maxImages?: number };
 
 // ---------------------------------------------------------------- Coût IA : mesure, budgets, garde-fous
 // Prix en dollars par million de jetons (entrée, sortie), modifiables via le secret AI_PRICES (JSON). Recherche web : par requête.
@@ -568,7 +568,7 @@ export async function ask(prompt: string, opts: AskOpts = {}): Promise<string> {
     // cacheSystem : consigne longue et identique d'un appel à l'autre (moteur de pages), relue à 10 % du prix
     system: opts.system && opts.cacheSystem ? [{ type: "text", text: opts.system, cache_control: { type: "ephemeral" } }] : opts.system ?? "Tu es un expert en développement commercial B2B en France. Réponds en français.",
     // Images jointes (adresses publiques) : l'IA les voit avant de lire la demande
-    messages: [{ role: "user", content: opts.images?.length ? [...opts.images.slice(0, 4).map((url) => ({ type: "image", source: { type: "url", url } })), { type: "text", text: prompt }] : prompt }],
+    messages: [{ role: "user", content: opts.images?.length ? [...opts.images.slice(0, Math.min(20, opts.maxImages ?? 4)).map((url) => ({ type: "image", source: { type: "url", url } })), { type: "text", text: prompt }] : prompt }],
   };
   if (opts.tools?.length) base.tools = opts.tools;
   const text = (d: { content?: Block[] }) => (d.content ?? []).filter((b) => b.type === "text").map((b) => b.text ?? "").join("").trim();
