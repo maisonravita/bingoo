@@ -8,7 +8,7 @@ create or replace function public.saas_niches_rafraichir() returns void language
   insert into saas_niches_cache (cat, tag, n)
   select '', t, count(*) from saas, unnest(tags) t
   where statut = 'ok' and not exists (select 1 from saas_tags_exclus x where x.tag = lower(t))
-  group by t having count(*) >= 2 order by 2 desc limit 30;
+  group by t having count(*) >= 2 order by count(*) desc, t limit 30;
   insert into saas_niches_cache (cat, tag, n)
   select categorie, t, n from (
     select categorie, t, count(*) n, row_number() over (partition by categorie order by count(*) desc, t) r
@@ -20,6 +20,6 @@ revoke all on function public.saas_niches_rafraichir() from anon, authenticated;
 select public.saas_niches_rafraichir();
 create or replace function public.saas_niches(cat text default null)
  returns table(tag text, n bigint) language sql stable security definer set search_path to 'public' as $$
-  select c.tag, c.n from saas_niches_cache c where c.cat = coalesce(cat, '') order by 2 desc, 1 limit 30
+  select c.tag, c.n from saas_niches_cache c where c.cat = coalesce(saas_niches.cat, '') order by 2 desc, 1 limit 30
 $$;
 select cron.schedule('bingoo-niches-cache', '17 * * * *', 'select public.saas_niches_rafraichir()');
