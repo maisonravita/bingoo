@@ -992,7 +992,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       const { retoucherPage } = await import("../_shared/site-gen.ts");
       const res = await retoucherPage(spec, retouches.map((x: any) => x.action === "retirer" && !["hero", "contact"].includes(x.id)
         ? { action: "supprimer" as const, id: x.id }
-        : { action: "modifier" as const, id: x.id, consigne: `Correction du directeur artistique (${x.action === "texte" ? "TEXTES SEULEMENT" : "MISE EN FORME SEULEMENT"}) : ${String(x.defaut ?? "").slice(0, 200)}. ${String(x.consigne).slice(0, 400)} Garde EXACTEMENT la structure HTML, les classes, le <style>, les images, les couleurs, les polices et les marqueurs data-bingoo de la section : c'est un modèle de la bibliothèque. Aucun fait inventé.` }));
+        : { action: "modifier" as const, id: x.id, voir: (() => { const c = caps.find((c: any) => c.id === x.id); return c ? [String(c.ordi), ...(/^https:\/\//.test(String(c.tel ?? "")) ? [String(c.tel)] : [])] : []; })(), consigne: `Correction du directeur artistique (${x.action === "texte" ? "TEXTES SEULEMENT" : "MISE EN FORME SEULEMENT"}) : ${String(x.defaut ?? "").slice(0, 200)}. ${String(x.consigne).slice(0, 400)} Garde EXACTEMENT la structure HTML, les classes, les images, les couleurs, les polices et les marqueurs data-bingoo de la section : c'est un modèle de la bibliothèque. Son <style> reste tel quel ; tu peux seulement y AJOUTER une règle @media (max-width: 640px) pour corriger le rendu sur téléphone. Aucun fait inventé.` }));
       faits.push(...res.faits); rates.push(...res.rates);
     }
     const min = notes.length ? Math.min(...notes.map((x: any) => Number(x.note) || 0)) : 10;
