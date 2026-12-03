@@ -25,6 +25,8 @@ const tousModeles = () => [
 // 3 déc. 2026 (Jean) : les modèles qu'il a choisis passent en tête, dans l'ordre de ses captures ; les autres suivent
 const ids = (de, a) => { const L = MODELES_SITE.map((m) => m.id); return L.slice(L.indexOf(de), L.indexOf(a) + 1); };
 const EN_TETE = [...ids("vivier", "gazette"), "rendezo", "tablio", ...ids("accord", "virage"), ...ids("encre", "cepage")];
+// Retirés de la page (Jean, 3 déc. : « enlève ça, j'aime pas »)
+const CACHES = ["trajet"];
 const rang = (id) => { const i = EN_TETE.indexOf(id); return i < 0 ? EN_TETE.length : i; };
 const sansAccent = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
@@ -235,7 +237,7 @@ export default function Modeles() {
   // Repartir d'une réalisation : son idée est posée dans l'aperçu, où le membre la modifie avant de construire
   const reprendre = (m) => { ecrire("bingoo-idee", { texte: m.texte, type: m.type, ...(m.slug ? { modele_site: m.id } : {}), at: Date.now() }); ecrire("bingoo-copie", null); nav("/explorer/idee"); };
   const q = sansAccent(cherche.trim());
-  const TOUS_MODELES = useMemo(() => tousModeles().map((m, i) => ({ m, i })).sort((a, b) => rang(a.m.id) - rang(b.m.id) || a.i - b.i).map(({ m }) => m), []);
+  const TOUS_MODELES = useMemo(() => tousModeles().filter((m) => !CACHES.includes(m.id)).map((m, i) => ({ m, i })).sort((a, b) => rang(a.m.id) - rang(b.m.id) || a.i - b.i).map(({ m }) => m), []);
   const liste = TOUS_MODELES.filter((m) => (genre === "tous" || m.filtre === genre) && (!q || sansAccent(`${m.nom} ${m.pour}`).includes(q)));
   const choisir = (m) => { setOuvert(m.id); setF({ metier: "", nom: "", couleur: m.couleur }); setErr(null); };
   const lancer = async (m) => {
