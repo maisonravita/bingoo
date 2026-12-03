@@ -1682,7 +1682,7 @@ section.s-liste .s-liste__tete { display: flex; justify-content: space-between; 
 .s-liste__num { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .s-liste__ligne h3 { margin: 0; font-family: var(--font-display); font-weight: 500; font-size: clamp(24px, 2.8vw, 42px); line-height: 1.05; letter-spacing: -.02em; }
 .s-liste__ligne p { margin: 0; color: var(--muted); font-size: 16px; line-height: 1.55; }
-@media (max-width: 767px) { .s-liste__ligne { grid-template-columns: 40px minmax(0, 1fr); } .s-liste__ligne p { grid-column: 2; } .s-liste__tete { flex-direction: column; align-items: start; } }
+@media (max-width: 767px) { .s-liste__ligne { grid-template-columns: 40px minmax(0, 1fr); } .s-liste__ligne p { grid-column: 2; } section.s-liste .s-liste__tete { flex-direction: column; align-items: start; text-align: left; gap: 12px; } }
 /* Duo : une moitié photo pleine hauteur, l'autre le texte et une liste de points avec filets */
 section.s-duo { padding: 0 !important; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: clamp(480px, calc(var(--hv, 100vh) * .8), 780px) !important; height: auto !important; }
 .s-duo > figure { margin: 0; position: relative; overflow: hidden; min-height: 320px; }
