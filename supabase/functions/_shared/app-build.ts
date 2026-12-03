@@ -733,7 +733,7 @@ Un changement de couleur, de police, d'allure, de nom, de textes du site ou de p
   if (spec.type === "site" && spec.site?.page?.sections?.length && plan && typeof plan === "object") {
     const d = String(demande ?? "").toLowerCase();
     // 1. Pas de nouvel écran privé, sauf demande explicite d'un écran ou d'un espace de gestion
-    if (Array.isArray(plan.ecrans) && !/(écran|ecran|espace|tableau de bord|gérant|gerant|gestion|admin)/.test(d)) plan.ecrans = plan.ecrans.filter((x: any) => String(x?.id ?? "nouveau") !== "nouveau");
+    if (Array.isArray(plan.ecrans) && !/(écran|ecran|espace|tableau de bord|gérant|gerant|gestion|admin)/.test(d)) plan.ecrans = plan.ecrans.filter((x: any) => (spec.ecrans ?? []).some((e: any) => e.id === String(x?.id ?? "")));
     // 2. Un élément ajouté, retiré ou changé « à la carte / au menu / aux tarifs… » : la section qui porte cette liste est
     //    modifiée (jamais une nouvelle section) ; les sections sœurs suivent dans retoucherPage
     const LISTE = /\b(carte|menu|tarifs?|prix|prestations?|services?|formules?|soins|plats?)\b/;

@@ -415,7 +415,7 @@ export async function retoucherPage(spec: any, actions: ActionPage[], imagesJoin
     if (a.action === "modifier" && !existante) { rates.push(`Section « ${id} » introuvable.`); continue; }
     const voisines = page.sections.map((s) => s.id).join(", ");
     const consigne = String(a.consigne ?? "").slice(0, 800);
-    let html = "";
+    let html = "", dernier: string[] = [];
     for (let essai = 1; essai <= 3 && !html; essai++) {
       const brut = await ask(`Page actuelle (ordre des sections) : ${voisines}.
 ${existante ? `HTML actuel de la section « ${id} » :\n${existante.html.slice(0, 12000)}\n` : `Nouvelle section à créer, id « ${nouvelId} ».\n`}
@@ -428,9 +428,9 @@ Réécris ${existante ? "cette section" : "la nouvelle section"} en entier : une
       const brutPropre = s ? nettoyer(s.html, jetons) : "";
       const propre = /class="[^"]*\b(hero-(cine|mot|hublot|lueur|galerie|bento|affiche|carte|ruban|moitie|arche|bandeau|mosaique)|s-(recit|manifeste|liste|duo|etapes))\b/.test(existante?.html ?? "") || /class="[^"]*\b(hero-(cine|mot|hublot|lueur|galerie|bento|affiche|carte|ruban|moitie|arche|bandeau|mosaique)|s-(recit|manifeste|liste|duo|etapes))\b/.test(brutPropre) ? nettoyerHeroCompo(brutPropre) : brutPropre;
       const pbs = propre ? controlerSection(nouvelId, propre, `${JSON.stringify(spec.demo ?? {})} ${consigne} ${spec.pitch ?? ""}`) : ["vide"];
-      if (!pbs.length) html = propre;
+      if (!pbs.length) html = propre; else dernier = pbs;
     }
-    if (!html) { rates.push(`Section « ${nouvelId} » : la modification n'a pas passé les contrôles, rien n'a changé.`); continue; }
+    if (!html) { console.error("retouche refusée", nouvelId, dernier.join(" | ")); rates.push(`Section « ${nouvelId} » : la modification n'a pas passé les contrôles, rien n'a changé${dernier[0] ? ` (${String(dernier[0]).slice(0, 140)})` : ""}.`); continue; }
     if (existante) { existante.html = html; faits.push(`section « ${id} » modifiée`); modifiees.push({ id, consigne }); }
     else {
       const apres = String(a.apres ?? "").toLowerCase();
