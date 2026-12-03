@@ -15,7 +15,7 @@ export const MODELES_SITE: ModeleSite[] = [
   { id: "rasoir", nom: "Rasoir", slug: "rasoir-modele", pour: "Barbier, coiffeur homme",
     mots: /barb|coiffeur pour homme|coiffure homme|d[ée]grad[ée]|rasage|moustache|tatou/ },
   { id: "ancrage", nom: "Ancrage", slug: "ancrage-modele", pour: "Pilates, yoga, coach sportif",
-    mots: /pilates|yoga|coach|sport|fitness|danse|salle de (sport|gym)|musculation|m[ée]ditation|stretching|renforcement|entra[îi]n|natation|boxe|arts martiaux|cours collectifs/ },
+    mots: /pilates|yoga|coach (sportif|fitness|de sport|yoga|pilates)|coaching sportif|sport|fitness|danse|salle de (sport|gym)|musculation|m[ée]ditation|stretching|renforcement|entra[îi]n|natation|boxe|arts martiaux|cours collectifs/ },
   { id: "batisse", nom: "Bâtisse", slug: "batisse-modele", pour: "Bâtiment, artisan, rénovation",
     mots: /b[âa]timent|btp|construction|r[ée]nov|ma[çc]on|plomb|[ée]lectric|chauffag|charpent|couvreur|toiture|menuis|carrel|peintre|plaquiste|artisan(?!al)|travaux|isolation|serrur|terrass|paysag|jardin/ },
   // 29 nov. 2026 : modèles tirés des maquettes de Jean pour les commerces et métiers de proximité (prioritaires à égalité)
@@ -32,7 +32,7 @@ export const MODELES_SITE: ModeleSite[] = [
   { id: "atelier-meche", nom: "Atelier Mèche", slug: "atelier-meche-6i09", pour: "Salon de coiffure, ongles, maquillage",
     mots: /coiff|salon de coiffure|onglerie|ongles|manucure|maquill|cils|sourcils|extensions?|perruqu|brushing|coloration|m[èe]ches/ },
   { id: "hotel-des-quais", nom: "Hôtel des Quais", slug: "hotel-des-quais-6u5r", pour: "Hôtel, gîte, hébergement",
-    mots: /h[ôo]tel|g[îi]te|chambres? d.h[ôo]tes|h[ée]bergement|camping|r[ée]sidence|auberge|location (saisonni|de vacances)|conciergerie|s[ée]jour/ },
+    mots: /h[ôo]tel|g[îi]te|chambres? d.h[ôo]tes|h[ée]bergement|camping|r[ée]sidence|auberge|location (saisonni|de vacances|courte dur[ée]e)|courte dur[ée]e|airbnb|conciergerie|s[ée]jour/ },
   { id: "vallee-verte", nom: "Vallée Verte", slug: "vallee-verte-modele", pour: "Immobilier nature, campagne",
     mots: /g[îi]tes?|chambres? d.h[ôo]tes|campagne|montagne|nature|vall[ée]e|chalet|maison(s)? (de|à|en) (campagne|montagne)|[ée]colo|for[êe]t|lac\b|rural|village|vercors|alpes|pyr[ée]n|jura|vosges/ },
   { id: "onde", nom: "Onde", slug: "onde-modele", pour: "Galerie, boutique d'œuvres, enchères", genre: "portfolio",
@@ -42,7 +42,7 @@ export const MODELES_SITE: ModeleSite[] = [
   { id: "lyra", nom: "Lyra", slug: "lyra-modele", pour: "Appli, assistant, produit mobile", genre: "lancement",
     mots: /\bappli|application mobile|assistant|iphone|android|t[ée]l[ée]chargement|abonnement|produit num[ée]rique|\bia\b/ },
   { id: "seuil", nom: "Seuil", slug: "seuil-modele", pour: "Agence immobilière, biens à vendre",
-    mots: /immobili|appartements?|maisons? [àa] vendre|achat|vente|location(?! de (voitures?|v[ée]hicules?|utilitaires?|camions?|vans?|v[ée]los?|scooters?|mat[ée]riel|bateaux?))|biens?\b|logement|promoteur|r[ée]sidence|neuf\b|courtier/ },
+    mots: /immobili|appartements?|maisons? [àa] vendre|achat|vente|location(?! (courte|saisonni|de vacances|de courte)| de (voitures?|v[ée]hicules?|utilitaires?|camions?|vans?|v[ée]los?|scooters?|mat[ée]riel|bateaux?))|biens?\b|logement|promoteur|r[ée]sidence|neuf\b|courtier/ },
   { id: "faite", nom: "Faîte", slug: "faite-modele", pour: "Architecte, constructeur, maisons d'exception",
     mots: /d[ée]corat|architecte d.int[ée]rieur|design d.int[ée]rieur|ma[çc]on|menuisi|charpent|couvreu|peintre en b[âa]timent|architect|constructeur|construction|maisons? d.architecte|b[âa]tisseur|ma[îi]tre d.[œo]euvre|bureau d.[ée]tudes|paysagiste|chalet|maison contemporaine/ },
   { id: "teinte", nom: "Teinte", slug: "teinte-modele", pour: "Garage, mécanique, carrosserie (réparation de voitures)",
@@ -112,7 +112,7 @@ export const MODELES_SITE: ModeleSite[] = [
   { id: "floraison", nom: "Floraison", slug: "floraison-modele", pour: "Épargne, placement, crypto stable",
     mots: /[ée]pargne|placement|rendement|crypto|stablecoin|blockchain|defi|tr[ée]sorerie|investissement|int[ée]r[êe]ts/ },
   { id: "nuage", nom: "Nuage", slug: "nuage-modele", pour: "Agence e-mailing, newsletter, créateurs",
-    mots: /e-?mail|emailing|newsletter|mailing|cr[ée]ateurs?|marques?|fid[ée]lisation|marketing direct/ },
+    mots: /e-?mailing|newsletter|mailing|fid[ée]lisation|marketing direct/ },
   { id: "nocta", nom: "Nocta", slug: "nocta-2v0n", pour: "Appli, produit, lancement", genre: "lancement",
     mots: /\bappli|application|startup|produit|logiciel|lancement|plateforme|[ée]v[ée]nement|festival|conf[ée]rence|salon professionnel|pr[ée]commande|liste d.attente|jeu vid[ée]o|podcast|newsletter/ },
 ];
@@ -161,7 +161,7 @@ MODELES_SITE.splice(MODELES_SITE.findIndex((m) => m.id === "rituel") + 1, 0,
   { id: "vitalite", nom: "Vitalité", slug: "vitalite-modele", pour: "Santé, compléments, bien-être",
     mots: /compl[ée]ments?( alimentaires?)?|vitamine|nutrition|sant[ée]|clinique|laboratoire|pharmac|parapharm|dermatolog|m[ée]decin|cabinet m[ée]dical|di[ée]t[ée]ti|longévit|immunit/ },
   { id: "apaise", nom: "Apaise", slug: "apaise-modele", pour: "Psychologue, thérapeute",
-    mots: /psycholog|psychoth[ée]rap|psychiatr|th[ée]rapeut|th[ée]rapie|hypno|coach de vie|sophrolog|[ée]coute|accompagnement [ée]motionnel|couple en th[ée]rapie/ },
+    mots: /psycholog|psychoth[ée]rap|psychiatr|th[ée]rapeut|th[ée]rapie|hypno|coach de vie|coach en d[ée]veloppement personnel|d[ée]veloppement personnel|sophrolog|[ée]coute|accompagnement [ée]motionnel|couple en th[ée]rapie/ },
 );
 
 // 1er déc. 2026 : modèles tirés des maquettes du premier lot de Jean (fabrique scripts/modeles/_fabrique.mjs), rangés après
@@ -270,12 +270,22 @@ export function modeleConvient(m: ModeleSite | null | undefined, texte: string) 
 }
 
 /** Les modèles les plus proches de la demande, du plus proche au moins proche (3 par défaut, jamais deux fois le même). */
+const BASE_VARIANTE = new Map<string, string>([...VARIANTES, ...VARIANTES_2].map((v) => [v[0], v[3]]));
 const AVEC_BLOCS = new Set<string>(IDS_BLOCS as string[]);
 export function modelesSitePour(texte: string, genre = "vitrine", n = 3): ModeleSite[] {
   const t = String(texte ?? "").toLowerCase();
   // Une demande de logiciel (« un logiciel de réservation pour mon institut ») passe avant les sites vitrines du même métier
   const logiciel = /\b(logiciel|saas|plateforme|appli(cation)?|outil)\b/.test(t);
-  const score = (m: ModeleSite) => (t.match(new RegExp(m.mots.source, "g")) ?? []).length * 10 + (m.genre === genre ? 4 : 0) + (logiciel && m.genre === "lancement" ? 6 : 0);
+  // Précision (3 déc. 2026, test de Jean : le fond flouté montrait un autre métier) : les mots du libellé du modèle
+  // (« Restaurant de salades et bols ») départagent les modèles qui partagent les mêmes mots-clés ; une variante ne passe
+  // devant son modèle principal que si la demande cite ce qui la distingue (« salades », « bols »)
+  const VAGUES = new Set(["salon", "cabin", "agenc", "bouti", "entre", "ateli", "studi", "servi", "centr", "group", "maiso", "conse"]);
+  const radicaux = (x: string) => (x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").match(/[a-z]{5,}/g) ?? []).map((w) => w.slice(0, 5)).filter((r) => !VAGUES.has(r));
+  const tn = t.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const precis = (m: ModeleSite, sauf: string[] = []) => radicaux(m.pour).filter((r) => !sauf.includes(r) && new RegExp(`\\b${r}`).test(tn)).length;
+  const propre = (m: ModeleSite) => { const b = BASE_VARIANTE.get(m.id); return b ? precis(m, radicaux(MODELES_SITE.find((x) => x.id === b)?.pour ?? "")) : 1; };
+  const nMots = (m: ModeleSite) => (t.match(new RegExp(m.mots.source, "g")) ?? []).length;
+  const score = (m: ModeleSite) => (nMots(m) ? nMots(m) * 10 + precis(m) * 3 : 0) + (m.genre === genre ? 4 : 0) + (logiciel && m.genre === "lancement" ? 6 : 0);
   // Les premiers modèles écrits par l'IA (avant les maquettes de Jean) passent après les autres à score égal (1er déc. 2026 :
   // « Atelier Mèche » sortait avant « Soie » pour un salon de coiffure, et le site du membre en avait l'allure générique)
   const ANCIENS = new Set(["atelier-meche", "hotel-des-quais", "nocta"]);
@@ -283,8 +293,8 @@ export function modelesSitePour(texte: string, genre = "vitrine", n = 3): Modele
   // correspondent à la demande : eux seuls donnent les pages multiples, les blocs signature, le plan d'accès…
   // … mais seulement à score égal : un fleuriste ne prend jamais un modèle de studio photo parce qu'il est fait de blocs
   const meilleur = Math.max(0, ...MODELES_SITE.map(score));
-  const blocs = (m: ModeleSite) => AVEC_BLOCS.has(m.id) && score(m) > 4 && score(m) >= meilleur ? 1 : 0;
-  const tries = MODELES_SITE.map((m, i) => ({ m, s: score(m), b: blocs(m), i: i + (ANCIENS.has(m.id) ? 1000 : 0) })).sort((a, b) => b.b - a.b || b.s - a.s || a.i - b.i).map((x) => x.m);
+  const blocs = (m: ModeleSite) => AVEC_BLOCS.has(m.id) && score(m) > 4 && score(m) >= meilleur && propre(m) > 0 ? 1 : 0;
+  const tries = MODELES_SITE.map((m, i) => ({ m, s: score(m), b: blocs(m), i: i + (ANCIENS.has(m.id) ? 1000 : 0) + (BASE_VARIANTE.has(m.id) && !propre(m) ? 500 : 0) })).sort((a, b) => b.b - a.b || b.s - a.s || a.i - b.i).map((x) => x.m);
   // Rien de reconnu : un portfolio va au studio, un lancement à Nocta, une vitrine à l'artisan (le plus polyvalent)
   if (!tries.length || score(tries[0]) <= 4) {
     const defaut = genre === "portfolio" ? "instant" : genre === "lancement" ? "nocta" : genre === "blog" ? "gazette" : "batisse";
