@@ -728,6 +728,29 @@ AJOUTER, RETIRER OU CHANGER UN ÉLÉMENT D'UNE LISTE (un plat ou un taco de la c
 LIMITES : les SaaS de Bingoo! envoient de vrais e-mails (tout de suite ou programmés), font des PDF, utilisent l'IA, stockent des fichiers et des images, ont des pages publiques et l'abonnement au SaaS par Stripe. Ils ne savent PAS : envoyer des SMS ou passer des appels, envoyer des notifications sur téléphone, encaisser un paiement par carte dans un écran (paiement des clients de l'utilisateur), faire de la visioconférence, se connecter à un autre service (Google Agenda, réseaux sociaux, logiciel comptable, WhatsApp…), publier automatiquement sur les réseaux, lire un code-barres. Si la demande en touche une, ne fais jamais semblant : mets-la dans impossible et fais l'alternative la plus proche (ex. rappel par SMS → rappel par e-mail programmé ; paiement en ligne → lien de paiement saisi par l'utilisateur et statut « payé »).
 Un changement de couleur, de police, d'allure, de nom, de textes du site ou de prix ne demande AUCUN écran. Rends {} pour ce qui ne change pas.`, { fast: true, maxTokens: 2500, images }).catch((x) => { console.error("atelier plan", x?.message ?? x); if (/pause|plafond|crédit/i.test(String(x?.message ?? x))) throw x; return { ecrans: [{ id: ecranId, consigne: demande }] }; });
   const faits: string[] = [], rates: string[] = [];
+  // Audit du 3 déc. 2026 : sur un site écrit sur mesure, « ajoute un taco à la carte » produisait selon les fois un écran
+  // « Ma carte », une section ratée, ou rien sur l'autre carte. Deux garde-fous, quoi que le planificateur réponde :
+  if (spec.type === "site" && spec.site?.page?.sections?.length && plan && typeof plan === "object") {
+    const d = String(demande ?? "").toLowerCase();
+    // 1. Pas de nouvel écran privé, sauf demande explicite d'un écran ou d'un espace de gestion
+    if (Array.isArray(plan.ecrans) && !/(écran|ecran|espace|tableau de bord|gérant|gerant|gestion|admin)/.test(d)) plan.ecrans = plan.ecrans.filter((x: any) => String(x?.id ?? "nouveau") !== "nouveau");
+    // 2. Un élément ajouté, retiré ou changé « à la carte / au menu / aux tarifs… » : la section qui porte cette liste est
+    //    modifiée (jamais une nouvelle section) ; les sections sœurs suivent dans retoucherPage
+    const LISTE = /\b(carte|menu|tarifs?|prix|prestations?|services?|formules?|soins|plats?)\b/;
+    const mot = (d.match(LISTE) ?? [])[1];
+    if (mot && /\b(ajoute|ajouter|rajoute|retire|retirer|enl[eè]ve|supprime|change|mets?|passe|remplace)\b/.test(d)) {
+      const toutes = [...spec.site.page.sections, ...(spec.site.pages ?? []).flatMap((p: any) => p.sections ?? [])];
+      const nbH3 = (h: string) => (String(h).match(/<h3\b/gi) ?? []).length;
+      const racine = mot.replace(/s$/, "");
+      const cible = toutes.filter((x: any) => nbH3(x.html) >= 2 && !/<footer\b/i.test(x.html))
+        .map((x: any) => ({ x, score: (new RegExp(racine).test(x.id) ? 2 : 0) + (new RegExp(racine, "i").test((String(x.html).match(/<h2\b[^>]*>([\s\S]*?)<\/h2>/i) ?? [])[1] ?? "") ? 1 : 0) }))
+        .filter((c: any) => c.score > 0).sort((a: any, b: any) => b.score - a.score)[0]?.x;
+      if (cible) {
+        const autres = (Array.isArray(plan.page) ? plan.page : []).filter((x: any) => x?.action !== "ajouter" && x?.id !== cible.id);
+        plan.page = [{ action: "modifier", id: cible.id, consigne: `${demande} (Ajoute, retire ou change l'élément dans la liste existante de cette section, au même format que les autres éléments ; adapte un titre qui annonce un nombre d'éléments.)` }, ...autres];
+      }
+    }
+  }
   // 0. Limites : ce que Bingoo! ne sait pas faire est dit clairement, avec l'alternative faite à la place
   for (const x of (Array.isArray(plan?.impossible) ? plan.impossible : []).slice(0, 3)) if (x?.demande) rates.push(`${String(x.demande).slice(0, 120)} : impossible dans ${spec.type === "site" ? "un site" : "un SaaS"} Bingoo!${x.alternative ? ` ; à la place : ${String(x.alternative).slice(0, 160)}` : ""}`);
   // Apparence avant modification : gardée pour le retour en un clic (apparence.ts)
