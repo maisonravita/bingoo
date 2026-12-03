@@ -728,6 +728,12 @@ AJOUTER, RETIRER OU CHANGER UN ÉLÉMENT D'UNE LISTE (un plat ou un taco de la c
 LIMITES : les SaaS de Bingoo! envoient de vrais e-mails (tout de suite ou programmés), font des PDF, utilisent l'IA, stockent des fichiers et des images, ont des pages publiques et l'abonnement au SaaS par Stripe. Ils ne savent PAS : envoyer des SMS ou passer des appels, envoyer des notifications sur téléphone, encaisser un paiement par carte dans un écran (paiement des clients de l'utilisateur), faire de la visioconférence, se connecter à un autre service (Google Agenda, réseaux sociaux, logiciel comptable, WhatsApp…), publier automatiquement sur les réseaux, lire un code-barres. Si la demande en touche une, ne fais jamais semblant : mets-la dans impossible et fais l'alternative la plus proche (ex. rappel par SMS → rappel par e-mail programmé ; paiement en ligne → lien de paiement saisi par l'utilisateur et statut « payé »).
 Un changement de couleur, de police, d'allure, de nom, de textes du site ou de prix ne demande AUCUN écran. Rends {} pour ce qui ne change pas.`, { fast: true, maxTokens: 2500, images }).catch((x) => { console.error("atelier plan", x?.message ?? x); if (/pause|plafond|crédit/i.test(String(x?.message ?? x))) throw x; return { ecrans: [{ id: ecranId, consigne: demande }] }; });
   const faits: string[] = [], rates: string[] = [];
+  // Test du 3 déc. 2026 : le planificateur range parfois les actions de page sous « actions », « sections » ou
+  // « modifications » au lieu de « page » ; elles étaient ignorées (« n'a pas pu être écrite »)
+  if (plan && typeof plan === "object" && !(Array.isArray(plan.page) && plan.page.length)) {
+    const alias = [plan.actions, plan.sections, plan.modifications, plan.page_actions].find((x) => Array.isArray(x) && x.length && x.every((y: any) => y && typeof y === "object" && "action" in y));
+    if (alias) plan.page = alias;
+  }
   // Audit du 3 déc. 2026 : sur un site écrit sur mesure, « ajoute un taco à la carte » produisait selon les fois un écran
   // « Ma carte », une section ratée, ou rien sur l'autre carte. Deux garde-fous, quoi que le planificateur réponde :
   if (spec.type === "site" && spec.site?.page?.sections?.length && plan && typeof plan === "object") {
