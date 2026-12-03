@@ -796,7 +796,9 @@ Un changement de couleur, de police, d'allure, de nom, de textes du site ou de p
   const ENUM: Record<string, string[]> = { style: ["moderne", "doux", "sombre", "editorial", "vif", "rond", "tech", "elegant", "sport", "geometrique", "nature"], fond: ["blanc", "creme", "gris", "sombre"], forme: ["carre", "arrondi", "pilule"], disposition: ["barre", "haut", "onglets"] };
   // Le membre garde la main sur le système de design : sa couleur remplace la principale (texte blanc dessus, comme
   // l'exige la consigne « assez foncée ») ; un autre fond ou une autre allure lui rend les réglages d'origine
-  if (/^#[0-9a-f]{6}$/i.test(String(R.couleur ?? "")) && String(R.couleur).toLowerCase() !== String(spec.couleur ?? "").toLowerCase()) {
+  // Comparée à la couleur vraiment affichée (celle du design) : test du 3 déc. 2026, « couleur » et design s'étaient
+  // désynchronisés ; le rouge demandé était jugé « déjà là » et le site restait orange
+  if (/^#[0-9a-f]{6}$/i.test(String(R.couleur ?? "")) && String(R.couleur).toLowerCase() !== String(spec.design?.couleurs?.primary ?? spec.couleur ?? "").toLowerCase()) {
     spec.couleur = R.couleur; faits.push("couleur");
     if (spec.design?.couleurs) spec.design = { ...spec.design, couleurs: { ...spec.design.couleurs, primary: R.couleur, on_primary: "#FFFFFF", ring: R.couleur } };
   }
