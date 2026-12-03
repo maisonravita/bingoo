@@ -815,7 +815,10 @@ Un changement de couleur, de police, d'allure, de nom, de textes du site ou de p
   }
   // 4. Écrans à écrire : le premier est compris, chaque écran en plus est payé (modification du mois ou crédit)
   let aEcrire = (Array.isArray(plan?.ecrans) ? plan.ecrans : []).filter((x: any) => x?.consigne).slice(0, 4).map((x: any) => ({ id: String(x.id ?? "nouveau"), consigne: String(x.consigne).slice(0, 1200) }));
-  if (!faits.length && !aEcrire.length) aEcrire = [{ id: ecranId, consigne: (element ? `Sur l'élément ${element} : ` : "") + demande }];
+  // Site écrit sur mesure dont la retouche de page a échoué : on le dit (rates), sans écrire la demande dans un nouvel écran
+  // (audit du 3 déc. 2026 : « ajoute un taco à la carte » devenait un écran « Ma carte »)
+  const pageTentee = spec.type === "site" && spec.site?.page?.sections?.length && Array.isArray(plan?.page) && plan.page.length;
+  if (!faits.length && !aEcrire.length && !pageTentee && !(spec.type === "site" && spec.site?.page?.sections?.length && !spec.ecrans.some((x: any) => x.id === ecranId))) aEcrire = [{ id: ecranId, consigne: (element ? `Sur l'élément ${element} : ` : "") + demande }];
   let dernier: any = null;
   for (const [i, t] of aEcrire.entries()) {
     if (i > 0 && payer && !(await payer())) { rates.push(`${aEcrire.length - i} écran(s) non faits : plus de modifications ni de crédits`); break; }

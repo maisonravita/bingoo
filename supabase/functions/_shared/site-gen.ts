@@ -427,7 +427,7 @@ Réécris ${existante ? "cette section" : "la nouvelle section"} en entier : une
       // Un premier écran de composition (hero-cine, hero-mot…) garde la structure du kit : jamais de style écrit à la main
       const brutPropre = s ? nettoyer(s.html, jetons) : "";
       const propre = /class="[^"]*\b(hero-(cine|mot|hublot|lueur|galerie|bento|affiche|carte|ruban|moitie|arche|bandeau|mosaique)|s-(recit|manifeste|liste|duo|etapes))\b/.test(existante?.html ?? "") || /class="[^"]*\b(hero-(cine|mot|hublot|lueur|galerie|bento|affiche|carte|ruban|moitie|arche|bandeau|mosaique)|s-(recit|manifeste|liste|duo|etapes))\b/.test(brutPropre) ? nettoyerHeroCompo(brutPropre) : brutPropre;
-      const pbs = propre ? controlerSection(nouvelId, propre, `${JSON.stringify(spec.demo ?? {})} ${consigne} ${spec.pitch ?? ""}`) : ["vide"];
+      const pbs = propre ? controlerSection(nouvelId, propre, `${JSON.stringify(spec.demo ?? {})} ${consigne} ${spec.pitch ?? ""} ${existante ? texteDe(existante.html) : ""}`) : ["vide"]; // les prix déjà affichés (souvent donnés par le membre) ne sont pas inventés
       if (!pbs.length) html = propre; else dernier = pbs;
     }
     if (!html) { console.error("retouche refusée", nouvelId, dernier.join(" | ")); rates.push(`Section « ${nouvelId} » : la modification n'a pas passé les contrôles, rien n'a changé${dernier[0] ? ` (${String(dernier[0]).slice(0, 140)})` : ""}.`); continue; }
