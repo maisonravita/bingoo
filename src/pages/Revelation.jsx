@@ -476,6 +476,8 @@ export function Chantier({ ws, nav, init, atelier = false }) {
 
   const spec = app?.spec?.ecrans?.length ? app.spec : app?.brouillon;
   const estSite = spec?.type === "site" || c.type === "site";
+  // 3 déc. 2026 : l'atelier disait « Je modifie ton SaaS » pour un site ; chaque texte suit le type du projet
+  const quoiProjet = estSite ? "ton site" : ({ outil: "ton outil", app: "ton app", blog: "ton blog" })[spec?.type ?? c.type] ?? "ton SaaS";
   // 29 nov. 2026 : le temps de construction réel (construction + tests), médiane des 30 derniers jours, par type
   const [durees, setDurees] = useState(null);
   useEffect(() => { supabase.rpc("duree_construction").then(({ data }) => setDurees(data ?? null), () => {}); }, []);
@@ -790,7 +792,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
           <div ref={fil} className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-5">
             {atelier ? (
               <Bingoo>
-                <p>Bienvenue dans l'atelier de <b>{nom ?? "ton SaaS"}</b>. {fini ? "Essaie-le à droite, puis dis-moi ce que tu veux changer, en une phrase." : "J'ouvre ton SaaS…"}</p>
+                <p>Bienvenue dans l'atelier de <b>{nom || quoiProjet}</b>. {fini ? "Essaie-le à droite, puis dis-moi ce que tu veux changer, en une phrase." : "J'ouvre ton SaaS…"}</p>
                 {fini && <div className="mt-3 flex flex-wrap gap-1.5">{(estSite ? IDEES_SITE : IDEES_SAAS).map((x) => <button key={x} onClick={() => { setEcran(""); envoyer(x); }} disabled={occupe} className="rounded-full border border-line bg-white px-3 py-1.5 text-[12.5px] font-medium hover:border-ink-faint disabled:opacity-50">{x}</button>)}</div>}
               </Bingoo>
             ) : <>
@@ -876,7 +878,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
                         <button onClick={() => { setEchanges((l) => l.filter((_, k) => k !== i)); setDemande(x.attente.texte); saisieRef.current?.focus(); }} className="rounded-lg border border-line bg-white px-3.5 py-1.5 text-[13px] font-semibold">Changer ma demande</button>
                       </div> : <p className="mt-2 text-[12.5px] text-ink-faint">Plan lancé ↓</p>}
                     </div>
-                    : x.etat === "encours" ? <p className="flex items-center gap-2.5 text-ink-soft"><Coche ok={false} />Je modifie ton SaaS… (une à deux minutes)</p>
+                    : x.etat === "encours" ? <p className="flex items-center gap-2.5 text-ink-soft"><Coche ok={false} />Je modifie {quoiProjet}… (une à deux minutes)</p>
                     : x.etat === "ok" ? <div><p className="flex items-center gap-2.5"><Coche ok />{x.publieA ? "Modification écrite." : app?.publie != null ? "C'est dans ton brouillon, regarde l'aperçu. Clique sur « Publier mes changements » pour le mettre en ligne." : "C'est en ligne, regarde l'aperçu."}{x.credit ? " (1 crédit utilisé)" : ""}</p><TestAtelier x={x} verif={app?.verif} apercu={app?.brouillon} />{x.faits?.length > 0 && <ul className="mt-1.5 ml-8 list-disc text-[13.5px] text-ink-soft">{x.faits.map((f) => <li key={f}>{f.charAt(0).toUpperCase() + f.slice(1)}</li>)}</ul>}{x.rates?.length > 0 && <p className="mt-1 ml-8 text-[13px] text-[#9A3412]">{x.rates.join(" ; ")}</p>}{x.versionAvant && <button onClick={() => restaurer(x.versionAvant)} disabled={occupe} title="Annuler dans les 48 h : la modification (ou le crédit) t'est rendue" className="mt-1.5 ml-8 text-[12.5px] font-semibold text-ink-soft underline-offset-2 hover:underline disabled:opacity-40">↶ Pas ce que tu voulais ? Annule, elle t'est rendue</button>}</div>
                       : /modifications du mois|Il te faut \d+ crédit/.test(x.erreur ?? "") ? <QuotaAtteint plan={ws?.plan} nav={nav} erreur={x.erreur} />
                       : <p className="text-[#B42318]">{x.erreur}</p>}
