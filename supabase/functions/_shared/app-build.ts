@@ -783,8 +783,24 @@ Un changement de couleur, de police, d'allure, de nom, de textes du site ou de p
       const c = spec.site.page.sections.filter((x: any) => !["nav", "hero"].includes(x.id)).map((x: any) => ({ x, n: mots.filter((m) => sansAcc(`${x.id} ${titreH2(x.html)}`).includes(m)).length + (sansAcc(x.id) === sansAcc(ret[1]).replace(/[^a-z0-9]/g, "") ? 3 : 0) })).sort((a: any, b: any) => b.n - a.n)[0];
       if (c && c.n > 0) plan.page = [{ action: "supprimer", id: c.x.id }, ...(Array.isArray(plan.page) ? plan.page.filter((y: any) => y?.id !== c.x.id) : [])];
     }
+    // 5. Retrait des photos (4 déc. 2026, Jean : « j'aimerais enlever les images » créait une photo de plus).
+    //    Chaque section qui porte une photo est recomposée par le designer, sans elle.
+    const sansPhotos = /\b(enl[eè]?v\w*|retir\w*|supprim\w*|vir\w*|efface\w*|enlever|sans)\b[^.]{0,30}\b(les |toutes les |des |mes |ces |la |l'|cette |une )?(images?|photos?|visuels?|illustrations?)\b/i.test(d)
+      && !/\b(remplac\w*|par (les |des )?(miennes|mes)|change\w*)\b/i.test(d);
+    if (sansPhotos) {
+      const toutes = [...spec.site.page.sections, ...(spec.site.pages ?? []).flatMap((p: any) => p.sections ?? [])];
+      const avecPhoto = toutes.filter((x: any) => /\b(IMG|PHOTO)_\d+\b/.test(String(x.html)));
+      const pluriel = /\b(les|toutes|des|mes|ces)\s+(images|photos|visuels|illustrations)\b|\b(images|photos)\b/i.test(d);
+      // « enlève la photo du haut / des services » : la section nommée ; sinon (pluriel) toutes celles qui en portent
+      const nommee = avecPhoto.find((x: any) => { const t = sansAcc(`${x.id} ${titreH2(x.html)}`); return sansAcc(d).split(/[^a-z0-9]+/).some((m) => m.length > 3 && !/^(image|photo|enlev|retir|supprim|toute|aimerai|voudrai|visuel)/.test(m) && t.includes(m)) || (x.id === "hero" && /\b(haut|premier|principale|grande)\b/i.test(d)); });
+      const cibles = pluriel && !nommee ? avecPhoto : nommee ? [nommee] : avecPhoto.slice(0, 1);
+      if (cibles.length) {
+        plan.page = cibles.slice(0, 8).map((x: any) => ({ action: "modifier", id: x.id, sansImages: true, consigne: `${demande}\n(Designer : retire TOUTES les photos de cette section — balises <img>, images de fond, jetons IMG_n ou PHOTO_n — et recompose la mise en page pour qu'elle reste belle sans elles : colonne pleine largeur au lieu d'une colonne photo, typographie plus présente, aplat ou dégradé des couleurs de la palette, formes ou chiffres en visuel. Garde tous les textes, liens et boutons.)` }));
+        delete plan.site_web; delete plan.ecrans;
+      }
+    }
     // (« ajoute une page tarifs » est une page en plus, pas un élément de liste)
-    if (mot && !/\bpages?\b/.test(d) && /\b(ajoute|ajouter|rajoute|retire|retirer|enl[eè]ve|supprime|change|mets?|passe|remplace)\b/.test(d)) {
+    if (mot && !sansPhotos && !/\bpages?\b/.test(d) && /\b(ajoute|ajouter|rajoute|retire|retirer|enl[eè]ve|supprime|change|mets?|passe|remplace)\b/.test(d)) {
       const toutes = [...spec.site.page.sections, ...(spec.site.pages ?? []).flatMap((p: any) => p.sections ?? [])];
       const nbH3 = (h: string) => (String(h).match(/<h3\b/gi) ?? []).length;
       const racine = mot.replace(/s$/, "");

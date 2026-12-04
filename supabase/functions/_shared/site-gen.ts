@@ -369,7 +369,7 @@ ${avecNav ? "Le header : header.nav avec le logo (le nom), les mots du plan vers
 }
 
 // ---------------------------------------------------------------- Atelier sur une page écrite par le moteur
-export type ActionPage = { action: "modifier" | "ajouter" | "supprimer" | "nouvelle_page"; id?: string; apres?: string; consigne?: string; titre?: string; voir?: string[] };
+export type ActionPage = { action: "modifier" | "ajouter" | "supprimer" | "nouvelle_page"; id?: string; apres?: string; consigne?: string; titre?: string; voir?: string[]; sansImages?: boolean };
 /** Atelier : modifier, ajouter ou supprimer des sections d'une page générée (Sonnet, même consigne que la construction).
  *  Les images jointes par le membre deviennent des jetons utilisables (elles passent avant tout visuel). */
 // Audit du 3 déc. 2026 : « ajoute un taco au chorizo à la carte » ne changeait que la page « La carte » ; la carte de
@@ -408,7 +408,7 @@ export async function retoucherPage(spec: any, actions: ActionPage[], imagesJoin
   imagesJointes.slice(0, 4).forEach((u) => { const k = `PHOTO_${Object.keys(page.images).filter((x) => x.startsWith("PHOTO_")).length + 1}`; page.images[k] = { url: u, prompt: "photo du membre" }; });
   // Une image demandée sans photo jointe (3 déc. 2026, test de Jean : « je n'arrive pas à ajouter d'image sur un site sans
   // image ») : Bingoo! en crée une pour le métier du membre, utilisable aussitôt comme les autres
-  const veutImage = actions.slice(0, 4).filter((a) => a.action !== "supprimer" && /\b(images?|photos?|visuels?|illustrations?|banni[eè]re)\b/i.test(String(a.consigne ?? "")));
+  const veutImage = actions.slice(0, 4).filter((a) => a.action !== "supprimer" && !a.sansImages && !/\b(enl[eè]?v|retir|supprim|effac|vir[eé]|sans (image|photo)|plus d(e |')(image|photo))/i.test(String(a.consigne ?? "")) && /\b(images?|photos?|visuels?|illustrations?|banni[eè]re)\b/i.test(String(a.consigne ?? "")));
   if (veutImage.length && !imagesJointes.length) {
     try {
       const n0 = Object.keys(page.images).filter((k) => /^IMG_\d+$/.test(k)).length;
@@ -474,7 +474,22 @@ ${dernier.length ? `TA PROPOSITION PRÉCÉDENTE A ÉTÉ REFUSÉE par le contrôl
       faits.push(`section « ${nouvelId} » ajoutée`);
     }
   } };
-  await traiter(actions.slice(0, 4));
+  await traiter(actions.slice(0, actions.some((a) => a.sansImages) ? 8 : 4));
+  // 4 déc. 2026 (Jean : « enlève les images ») : le designer recompose chaque section sans photo ; ce qui reste
+  // d'une image (balise, fond) est retiré ensuite, pour qu'aucune photo ne survive à la demande
+  const sansImg = actions.filter((a) => a.sansImages).map((a) => String(a.id ?? ""));
+  if (sansImg.length) {
+    let n = 0;
+    for (const x of page.sections) if (sansImg.includes(x.id)) {
+      const avant = x.html;
+      x.html = x.html.replace(/<picture\b[\s\S]*?<\/picture>/gi, (m) => /\b(IMG|PHOTO)_\d+\b/.test(m) ? "" : m)
+        .replace(/<img\b[^>]*\b(IMG|PHOTO)_\d+\b[^>]*>/gi, "")
+        .replace(/background(-image)?\s*:\s*[^;"']*url\(\s*['"]?(IMG|PHOTO)_\d+['"]?\s*\)[^;"']*;?/gi, "");
+      if (x.html !== avant) n++;
+    }
+    if (!faits.some((f) => /section/.test(f)) && !n) rates.push("Aucune photo trouvée à retirer.");
+    else faits.push("photos retirées, mise en page recomposée");
+  }
   // Audit du 3 déc. 2026 : ce que la demande a changé dans une liste (élément ajouté, retiré, prix) est appliqué aux sections
   // sœurs (même liste ailleurs, sur l'accueil ou une autre page), puis vérifié ; un écart est dit au membre.
   if (opts.soeurs) {
