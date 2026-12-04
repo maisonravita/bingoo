@@ -25,7 +25,8 @@ export default function Realisations() {
   const nav = useNavigate();
     useEffect(() => { document.title = "Réalisations · Bingoo!"; window.scrollTo(0, 0); }, []);
   const liste = vitrineTriee(VITRINE);
-  const ws = useWs()?.ws, ouvert = paye(ws);
+  // 4 déc. 2026 (Jean) : tous les modèles en clair pour tout le monde
+  const ws = useWs()?.ws, ouvert = true; void paye; void ws;
   const debloquer = () => nav("/abonnement?formule=explorer_pro&periode=mois");
   return (
     <div className="min-h-screen text-ink" style={{ ...JK, background: `linear-gradient(rgba(246,250,255,.42), rgba(246,250,255,.42)), url(${NUAGES}) center / cover no-repeat fixed, #EEF5FC` }}>
