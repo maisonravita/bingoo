@@ -151,11 +151,12 @@ function MoisEnCours({ l }) {
           );
         })}
       </div>
-      <div className="mt-5 border-t border-white/10 pt-3 flex items-center gap-3">
+      {/* 4 déc. 2026 : l'enveloppe IA d'un compte gratuit (0,04 €) est pleine dès la 1re construction : la ligne faisait croire à un blocage */}
+      {!["essai", "explorer", "", null, undefined].includes(l.plan) && <div className="mt-5 border-t border-white/10 pt-3 flex items-center gap-3">
         <p className="text-[13px] text-white/55 flex-1">Utilisation de l'IA ce mois-ci</p>
         <div className="w-40 h-1.5 rounded-full bg-white/10 overflow-hidden"><div className={cx("h-full rounded-full", ia.pct >= 90 ? "bg-red-400" : ia.pct >= 70 ? "bg-amber-400" : "bg-[#7CC4FF]")} style={{ width: `${ia.pct}%` }} /></div>
         <p className="text-[13px] tnum w-10 text-right">{ia.pct} %</p>
-      </div>
+      </div>}
     </div>
   );
 }
