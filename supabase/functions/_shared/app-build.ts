@@ -795,7 +795,7 @@ Un changement de couleur, de police, d'allure, de nom, de textes du site ou de p
       const nommee = avecPhoto.find((x: any) => { const t = sansAcc(`${x.id} ${titreH2(x.html)}`); return sansAcc(d).split(/[^a-z0-9]+/).some((m) => m.length > 3 && !/^(image|photo|enlev|retir|supprim|toute|aimerai|voudrai|visuel)/.test(m) && t.includes(m)) || (x.id === "hero" && /\b(haut|premier|principale|grande)\b/i.test(d)); });
       const cibles = pluriel && !nommee ? avecPhoto : nommee ? [nommee] : avecPhoto.slice(0, 1);
       if (cibles.length) {
-        plan.page = cibles.slice(0, 8).map((x: any) => ({ action: "modifier", id: x.id, sansImages: true, consigne: `${demande}\n(Designer : retire TOUTES les photos de cette section — balises <img>, images de fond, jetons IMG_n ou PHOTO_n — et recompose la mise en page pour qu'elle reste belle sans elles : colonne pleine largeur au lieu d'une colonne photo, typographie plus présente, aplat ou dégradé des couleurs de la palette, formes ou chiffres en visuel. Garde tous les textes, liens et boutons.)` }));
+        plan.page = cibles.slice(0, 8).map((x: any) => ({ action: "modifier", id: x.id, sansImages: true, consigne: `${demande}\n(Designer : retire TOUTES les photos de cette section — balises <img>, images de fond, jetons IMG_n ou PHOTO_n — et recompose la mise en page pour qu'elle reste belle sans elles : colonne pleine largeur au lieu d'une colonne photo, typographie plus présente, aplat ou dégradé des couleurs de la palette, formes ou chiffres en visuel. GARDE le bloc <style> de la section et réécris ses règles pour la nouvelle mise en page (une section sans style est un échec). Garde tous les textes, liens et boutons.)` }));
         delete plan.site_web; delete plan.ecrans;
       }
     }
