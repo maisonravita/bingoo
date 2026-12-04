@@ -137,8 +137,6 @@ export const MODELES_SITE: ModeleSite[] = [
     mots: /h[ée]bergement|cloud|serveurs?|d[ée]veloppeurs?|\bapi\b|infrastructure|devops|base de donn[ée]es|cybers[ée]curit[ée]|outil technique/ },
   { id: "strate", nom: "Strate", slug: "strate-modele", pour: "Cabinet de conseil, études, recherche",
     mots: /cabinet de conseil|consult(ant|ing)|conseil en (strat[ée]gie|management|organisation)|[ée]tudes? de march[ée]|institut d.[ée]tudes|recherche|rapport annuel|livre blanc/ },
-  { id: "volume", nom: "Volume", slug: "volume-modele", pour: "Architecte, constructeur de maisons",
-    mots: /architecte|maisons? (bois|d.architecte|contemporaines?|passives?)|ossature bois|constructeur de maisons|agence d.architecture/ },
   { id: "agrume", nom: "Agrume", slug: "agrume-modele", pour: "Agence digitale, applis pour restaurants et commerces",
     mots: /agence (digitale|web|num[ée]rique)|applis? (pour|de) (restaurants?|commerces?|fid[ée]lit[ée])|carte de fid[ée]lit[ée]|click and collect|commande en ligne|foodtech/ },
   { id: "tremplin", nom: "Tremplin", slug: "tremplin-modele", pour: "Recrutement, offres d'emploi, cabinet RH",

@@ -217,7 +217,7 @@ function Demarrage({ texte, genre }) {
 // Un clic sur un SaaS de la vitrine remplit l'idée (point de départ à adapter)
 // Premiers écrans réels de projets construits par Bingoo! (captures du robot, en visiteur) ; 5e valeur : "site" pour un site vitrine
 // Les plus beaux modèles d'abord (29 nov. 2026, choix de Jean), en alternant les métiers ; le reste suit dans l'ordre de VITRINE
-export const MEILLEURS_MODELES = ["velours", "apaise", "vapeur", "sommet", "eclat", "ligne", "envol", "calque", "plie", "fresque", "clarte", "sillon", "carmin", "strate", "rayon", "dune", "grue", "volume", "agrume", "tremplin", "foyer", "parcours", "sillage", "rasoir", "levain", "sauge", "escapade", "glycine",
+export const MEILLEURS_MODELES = ["velours", "apaise", "vapeur", "sommet", "eclat", "ligne", "envol", "calque", "plie", "fresque", "clarte", "sillon", "carmin", "strate", "rayon", "dune", "grue", "agrume", "tremplin", "foyer", "parcours", "sillage", "rasoir", "levain", "sauge", "escapade", "glycine",
   "sable", "mouvance", "satin", "vitalite", "crete", "ivoire", "tablee", "rivage", "arome", "pivoine", "fournee", "cadran", "halo", "nuage", "zenith", "trait", "cepage", "vendange"];
 export const vitrineTriee = (v) => [...MEILLEURS_MODELES.map((id) => v.find((x) => x[0] === id)).filter(Boolean), ...v.filter((x) => !MEILLEURS_MODELES.includes(x[0]))];
 export const VITRINE = [
@@ -300,7 +300,6 @@ export const VITRINE = [
   ["grue", "Grue", "Site de logiciel BTP", "Le site de mon logiciel de suivi de chantier, avec les fonctions et les tarifs", "site"],
   ["foyer", "Foyer", "Site de logiciel technique", "Le site de ma plateforme pour développeurs, avec les produits et les tarifs", "site"],
   ["strate", "Strate", "Site de cabinet de conseil", "Le site de mon cabinet de conseil, avec notre étude et notre méthode", "site"],
-  ["volume", "Volume", "Site d'architecte", "Le site de mon agence d'architecture, avec nos maisons et notre approche", "site"],
   ["agrume", "Agrume", "Site d'agence digitale", "Le site de mon agence digitale, avec nos services et nos cas clients", "site"],
   ["tremplin", "Tremplin", "Site de recrutement", "Le site de mon cabinet de recrutement, avec les offres d'emploi", "site"],
   ["rayon", "Rayon", "Site de courtier en crédit", "Le site de mon activité de courtier en crédit immobilier", "site"],
