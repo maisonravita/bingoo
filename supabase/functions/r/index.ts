@@ -799,6 +799,12 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
       const services = (Array.isArray(apx.services) ? apx.services : []).filter((x: any) => x?.titre).slice(0, 12)
         .map((x: any, i: number) => ({ titre: t(x.titre, 80), description: t(x.description, 200), prix: prixDe(x.prix), ordre: i + 1, visible: true }));
       spec.demo = { ...(spec.demo ?? {}), services, horaires: [], realisations: [], demandes: [], infos: [{ zone: t(apx.ville, 80), email: "", telephone: "", adresse: "" }] }; }
+    // 4 déc. 2026 : l'espace gérant du modèle gardait le métier du modèle (« Agence immobilière de prestige » sur un site de coach)
+    { const metier = String(spec.site?.metier || spec.cible_courte || "").trim().slice(0, 80);
+      spec.ecrans = (spec.ecrans ?? []).map((e: any) => {
+        const m0 = String(e.code ?? "").match(/^const V = (.*);\n/); if (!m0) return e;
+        try { const V = JSON.parse(m0[1]); if (metier) V.metier = metier; else delete V.metier; return { ...e, code: String(e.code).replace(/^const V = .*;\n/, `const V = ${JSON.stringify(V)};\n`) }; } catch { return e; }
+      }); }
     delete spec.gen;
     const { DOMAINE_IDEE } = await import("../_shared/idee.ts");
     let { data: s } = await admin.from("saas").select("id").eq("domaine", DOMAINE_IDEE).maybeSingle();
