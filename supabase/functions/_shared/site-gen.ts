@@ -104,13 +104,13 @@ export async function genererPage(e: EntreePage): Promise<{ page: PageGeneree; m
         const photos = (e.photosMembre ?? []).slice(0, ids.length);
         photos.forEach((u, i) => { imagesD[ids[i]] = { url: u, prompt: "photo du membre" }; });
         // Copie à l'identique : chaque emplacement reprend la photo du modèle au même sujet (si le membre n'a pas mis la sienne)
-        for (const b of demandesBlocs ?? []) if (b?.url_modele && ids.includes(b.id) && !imagesD[b.id]) imagesD[b.id] = { url: b.url_modele, prompt: "photo du modèle", exemple: true };
+        // 4 déc. 2026 (Jean) : les photos du modèle ne sont plus reprises (photo générée pour le métier, sinon aucune)
         // Copie d'un modèle fait à la main (Levain, Rituel, Pétale…, tirés des maquettes de Jean) : la page reprend le HTML du
         // modèle avec les mêmes jetons IMG_n, donc chaque photo du modèle retrouve sa place (jamais pour un métier de bouche)
         // 3 déc. 2026 (Jean, remplace la règle du 23/29 nov.) : métier de bouche compris. Ces photos sont des EXEMPLES (exemple: true) :
         // l'atelier les signale, le membre les remplace en un clic, une relance lui rappelle à 3 jours ; jamais de badge sur le site public
         if (e.modeleDuMetier === false) journal.push(`Photos du modèle ${ref.nom} non reprises : autre métier`);
-        if (!demandesBlocs && e.modeleDuMetier !== false) for (const id of ids) { const u = (ref as any).images?.[id]?.url; if (u && !imagesD[id]) imagesD[id] = { url: u, prompt: "photo du modèle", exemple: true }; }
+        if (false) for (const id of ids) { const u = (ref as any).images?.[id]?.url; if (u && !imagesD[id]) imagesD[id] = { url: u, prompt: "photo du modèle", exemple: true }; }
         const boucheD = estAlimentaire(`${e.brief} ${e.metier ?? ""}`);
         let imagesEurD = 0;
         const demandes = boucheD ? [] : ids.filter((id) => !imagesD[id]).slice(0, 10).map((id) => { const b = demandesBlocs?.find((x) => x.id === id); return b ? { id, pour: b.pour ?? "page", prompt: b.prompt, taille: b.taille ?? "landscape_4_3" } : { id, pour: "page", prompt: e.modeleDuMetier === false ? `Professional photography for this activity: ${String(e.metier || e.brief || "").slice(0, 120)}. Natural light, high detail, no text, no logo.` : `${ref.prompts[id] || "Professional photography"} Subject adapted to this activity: ${(e.metier ?? "").slice(0, 80)}.`, taille: id === "IMG_1" ? { width: 1920, height: 1088 } : "landscape_4_3" }; });

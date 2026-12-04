@@ -201,8 +201,13 @@ const MOTS_VIDES_FR = new Set(["le", "la", "les", "de", "des", "du", "un", "une"
 // Mots français ambigus pour une banque de photos (« coiffeuse » est aussi un meuble) : remplacés par le geste du métier
 const SENS_FR: [RegExp, string][] = [[/\bcoiffeu(r|se)s?\b/g, "coiffure cheveux"], [/\bbarbiers?\b/g, "barbier barbe"], [/\besth[ée]ticienne\b/g, "soin visage"], [/\bplombiers?\b/g, "plombier tuyau"], [/\bjardiniers?\b|\bpaysagistes?\b/g, "jardin entretien"], [/\bavocat(e|s)?\b/g, "avocat justice"]];
 const requeteFr = (q: string) => SENS_FR.reduce((t, [r, m]) => t.replace(r, m), String(q).toLowerCase()).replace(/[^a-zà-ÿ0-9' -]/g, " ").split(/\s+/).filter((w) => w.length > 1 && !MOTS_VIDES_FR.has(w)).slice(0, 4).join(" ");
+// 4 déc. 2026 (Jean) : plus de photos de banque d'images. Une photo est générée pour le métier, sinon il n'y en a pas
+// (l'emplacement devient un aplat aux couleurs du site). Relecture du 3 déc. : 8 sites sur 10 avaient des photos libres
+// hors sujet ou avec des marques (colibri pour un loueur de voitures, Kérastase, smart).
+export const PHOTOS_LIBRES_ACTIVES = false;
 export async function photosLibres(demandes: { id: string; prompt: string; q?: string; taille?: string | { width: number; height: number } }[], vocab: string[] = []) {
   const images: Record<string, { url: string; prompt: string; source: string }> = {};
+  if (!PHOTOS_LIBRES_ACTIVES) return { images };
   const prises = new Set<string>(), parRequete = new Map<string, { url: string; tags: string; rang: number; cle: string }[]>();
   for (const d of demandes) {
     const t = d.taille as any, portrait = typeof t === "string" ? /portrait/.test(t) : !!t && t.height > t.width;

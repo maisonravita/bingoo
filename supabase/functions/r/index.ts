@@ -983,10 +983,11 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
     // Photos : nouvelle photo libre de droits sur le sujet demandé (mêmes règles : métier, pas de marque, jamais deux fois la même)
     const photos = faibles.filter((x: any) => x.action === "photo" && String(x.sujet ?? "").length > 8);
     if (photos.length) {
-      const { photosLibres } = await import("../_shared/gen-images.ts");
+      // 4 déc. 2026 (Jean) : photo générée pour le métier, sinon la photo est retirée (aplat) ; plus de banque d'images
+      const { imagesPage } = await import("../_shared/gen-images.ts");
       const demandes = photos.flatMap((x: any) => { const sec = spec.site.page.sections.find((s: any) => s.id === x.id); const jeton = (String(sec?.html ?? "").match(/\b(IMG|PHOTO)_\d+\b/) ?? [])[0]; return jeton && !String(spec.site.page.images?.[jeton]?.prompt ?? "").includes("photo du membre") ? [{ id: jeton, prompt: String(x.sujet).slice(0, 300) }] : []; });
-      const l = demandes.length ? await photosLibres(demandes as any).catch(() => ({ images: {} as Record<string, any> })) : { images: {} };
-      for (const d of demandes) { const u = (l.images as any)[d.id]; if (u?.url) { spec.site.page.images[d.id] = { url: u.url, prompt: d.prompt }; faits.push(`photo de « ${d.id} » changée`); } else rates.push(`pas de meilleure photo pour ${d.id}`); }
+      const l = demandes.length ? await imagesPage(demandes.map((d: any) => ({ id: d.id, pour: "page", prompt: `${d.prompt}. Realistic professional photograph, natural light, no text, no logo, no brand, no watermark.` })) as any, 0.3).catch(() => ({ images: {} as Record<string, any>, cout: 0 })) : { images: {} };
+      for (const d of demandes) { const u = (l.images as any)[d.id]; if (u?.url) { spec.site.page.images[d.id] = { url: u.url, prompt: d.prompt }; faits.push(`photo de « ${d.id} » régénérée`); } else { delete spec.site.page.images[d.id]; faits.push(`photo de « ${d.id} » retirée`); } }
     }
     const retouches = faibles.filter((x: any) => ["texte", "reprendre", "retirer"].includes(x.action) && (x.action === "retirer" || String(x.consigne ?? "").length > 10));
     if (retouches.length) {
