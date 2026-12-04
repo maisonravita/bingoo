@@ -1196,7 +1196,8 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
     const ids = new Set(ecrans.map((e) => e.id));
     const resultats = (Array.isArray(b.resultats) ? b.resultats : []).filter((r: any) => ids.has(r?.id)).map((r: any) => ({ id: String(r.id), ok: !!r.ok, erreur: r.erreur ? String(r.erreur).slice(0, 700) : null }));
     if (!resultats.length) return { etat: "rien" };
-    const casses = resultats.filter((r: any) => !r.ok && !(t.reste_avant ?? []).includes(r.id) && !inchange(r.id));
+    // Les défauts de la page publique sont rattachés au premier écran (« Page publique : … ») : ils comptent toujours
+    const casses = resultats.filter((r: any) => !r.ok && !(t.reste_avant ?? []).includes(r.id) && (!inchange(r.id) || /Page publique/.test(String(r.erreur ?? ''))));
     const { publierBrouillon } = await import("../_shared/app-owner.ts");
     if (!casses.length) {
       await publierBrouillon(app.id, resultats, `Modification testée avant publication (${t.titre}) : les ${resultats.length} écrans fonctionnent. Elle est en ligne.`);
@@ -1220,8 +1221,12 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
     const payes = -(cr ?? []).reduce((n: number, x: any) => n + Math.min(0, Number(x.delta ?? 0)), 0);
     if (payes > 0) await creditsRendre(ws.id, payes, "Modification non publiée (test raté) : crédits rendus");
     const vf = (app.verif ?? {}) as any, maintenant = new Date().toISOString();
-    const texte = `La modification (${t.titre}) cassait ${casses.map((r: any) => `« ${titre(r.id)} »`).join(", ")} sur la version d'aperçu : je ne l'ai pas mise en ligne, tes clients n'ont rien vu. Elle t'est rendue${payes ? ` (${payes} crédit${payes > 1 ? "s" : ""} compris)` : ""} : reformule-la ou demande-la autrement.`;
-    await admin.from("saas_apps").update({ brouillon: null, verif: { ...vf, dernier_atelier: { titre: t.titre, annule: true, avant_publication: true, at: maintenant }, journal: [...(vf.journal ?? []), { at: maintenant, t: texte, type: "probleme" }].slice(-40) } }).eq("id", app.id);
+    // 4 déc. 2026 : un défaut de la page elle-même est dit comme tel, avec la raison (avant : « cassait Accueil », incompréhensible)
+    const pagePb = casses.map((r: any) => (String(r.erreur ?? "").match(/Page publique : (.*)$/) ?? [])[1]).filter(Boolean)[0];
+    const ecransPb = casses.filter((r: any) => !/^Page publique/.test(String(r.erreur ?? "")) && !(inchange(r.id) && /Page publique/.test(String(r.erreur ?? ""))));
+    const quoi = [pagePb ? `abîmait l'affichage de ta page (${String(pagePb).slice(0, 220)})` : "", ecransPb.length ? `cassait ${ecransPb.map((r: any) => `« ${titre(r.id)} »`).join(", ")}` : ""].filter(Boolean).join(" et ") || `cassait ${casses.map((r: any) => `« ${titre(r.id)} »`).join(", ")}`;
+    const texte = `La modification (${t.titre}) ${quoi} sur la version d'aperçu : je ne l'ai pas mise en ligne, tes clients n'ont rien vu. Elle t'est rendue${payes ? ` (${payes} crédit${payes > 1 ? "s" : ""} compris)` : ""} : reformule-la ou demande-la autrement.`;
+    await admin.from("saas_apps").update({ brouillon: null, verif: { ...vf, dernier_atelier: { titre: t.titre, annule: true, avant_publication: true, at: maintenant, erreurs: casses.map((r: any) => ({ id: r.id, erreur: r.erreur })) }, journal: [...(vf.journal ?? []), { at: maintenant, t: texte, type: "probleme" }].slice(-40) } }).eq("id", app.id);
     await log(ws.id, "app_reglage", `Robot de l'atelier : modification non publiée (${casses.length} écran(s) cassé(s) sur l'aperçu)`);
     return { etat: "refuse" };
   },
