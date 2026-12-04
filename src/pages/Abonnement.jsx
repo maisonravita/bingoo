@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { fn, supabase } from "../lib/supabase";
 import { useWs } from "../lib/ws";
 import { Badge, Button, Card, useToast } from "../components/ui";
@@ -319,7 +319,7 @@ export default function Abonnement() {
   const sous = { explorer_pro: "Ton site ou ton SaaS, à ton nom", lancer_pro: "Pour aller plus loin : 3 projets, ton domaine" };
   const formules = ["explorer_pro", "lancer_pro"].map((k) => (plans.length ? plans : PLANS_DEFAUT).find((p) => p.key === k)).filter(Boolean);
   const pack = demarrage ?? (charge ? null : { price: 9.99 });
-  const avecPack = !actifSub && pack;
+  const avecPack = !actifSub; // la carte Démarrage gratuite (4 déc. 2026) occupe la 1re colonne
   const blocsSuivi = (<>
     {!saas && <Quota q={quota} pack={pPack} payments={payments} busy={busy} onBuy={(k) => go("billing-recharge", undefined, k)} />}
     {!saas && <Garantie g={gar} />}
@@ -357,7 +357,7 @@ export default function Abonnement() {
 
         {/* Les formules */}
         <div className={cx("mt-16 grid gap-5 sm:mt-24", avecPack ? "lg:grid-cols-3" : "mx-auto max-w-[860px] sm:grid-cols-2")}>
-          {avecPack && <PackCarte demarrage={pack} finPack={finPack} busy={busy} payments={payments} onGo={goPack} />}
+          {!actifSub && <DemarrageGratuit actuel={ws.plan === "essai"} />}
           {formules.map((p) => {
             const per = p.periodes?.find((x) => x.key === "mois") ?? p.periodes?.[0], an = p.periodes?.find((x) => x.key === "an");
             const actif = ws.plan === p.key && actifSub;
@@ -400,7 +400,21 @@ export default function Abonnement() {
   );
 }
 
-/** Le pack de démarrage, en première carte : une seule fois, puis le choix du projet */
+/** Démarrage gratuit (4 déc. 2026, Jean) : 0 €, un projet de base, comme sur l'accueil (remplace le pack à 9,99 €) */
+function DemarrageGratuit({ actuel }) {
+  const nav = useNavigate();
+  return (
+    <div className={cx(VERRE, "flex flex-col p-7 sm:p-8")}>
+      <p className="text-[26px] font-normal leading-none tracking-[-.02em]">Démarrage</p>
+      <p className="mt-3 flex flex-wrap items-baseline gap-x-1.5 whitespace-nowrap"><span className="text-[42px] font-medium leading-none tracking-[-.05em] tnum 2xl:text-[54px]">0 €</span><span className="text-[20px] text-white/55">gratuit</span></p>
+      <p className="mt-2 text-[13px] text-white/50">Sans carte bancaire</p>
+      <p className="mt-4 text-[13.5px] leading-snug text-white/70">Ton projet de base, pour démarrer. Tu passes à Essentiel ou Pro quand tu veux aller plus loin.</p>
+      <ul className="mt-5 flex-1 space-y-3.5">{["1 site à partir d'un modèle, à ton nom et à ta couleur", "Tu le modifies toi-même dans l'atelier", "Avec le badge « Built by Bingoo! »"].map((x) => <li key={x} className="flex items-center gap-3 text-[13.5px] text-white/85"><Coche />{x}</li>)}</ul>
+      <button disabled={actuel} onClick={() => nav("/explorer/idee")} className={BOUTON}>{actuel ? "Ta formule actuelle" : "Commencer gratuitement"}</button>
+    </div>
+  );
+}
+/** Le pack de démarrage, en première carte : une seule fois, puis le choix du projet (plus affiché depuis le 4 déc. 2026) */
 function PackCarte({ demarrage, finPack, busy, payments, onGo }) {
   const [choix, setChoix] = useState("site");
   const OPTIONS = [["site", "Un site", ["Ton site en ligne 1 mois", "30 modifications", "5 vidéos motion design"]], ["explorer_pro", "Un SaaS", ["Ton SaaS ou ton appli en ligne 1 mois", "30 modifications", "5 vidéos motion design"]], ["video", "Des vidéos", ["10 vidéos motion design", "À tes couleurs", "Sans abonnement"]]];
