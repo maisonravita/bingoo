@@ -444,7 +444,7 @@ export default function Idee() {
     setFenetre(true);
   };
   // Paiement depuis la fenêtre : Essentiel ou Pro, au mois ou à l'année
-  const payer = async (plan, periode, retour = "revelation") => {
+  const payer = async (plan, periode, retour = "idee") => {
     setBusy(true);
     try { const { url } = await fn("billing-checkout", { workspace_id: ws.id, plan, periode, retour }); if (url) { window.location.href = url; return; } nav("/explorer/revelation"); }
     catch { nav(`/abonnement?formule=${plan}&periode=${periode}`); }

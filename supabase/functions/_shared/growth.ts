@@ -426,8 +426,9 @@ export async function checkout(ws: Workspace, userId: string, planKey: string, y
     "tax_id_collection[enabled]": "true", "customer_update[name]": "auto", "customer_update[address]": "auto",
     // Depuis « Trouver mon SaaS » : retour sur la révélation (le flou disparaît, la construction démarre)
     // retour « idee » : l'offre choisie juste après le compte, on revient sur l'idée pour répondre aux questions puis construire
-    success_url: retour === "revelation" ? `${APP(ws)}/#/explorer/revelation?paiement=ok` : retour === "idee" ? `${APP(ws)}/#/explorer/idee?paiement=ok` : `${APP(ws)}/#/abonnement?paiement=ok`,
-    cancel_url: retour === "revelation" ? `${APP(ws)}/#/explorer/trouver?paiement=annule` : retour === "idee" ? `${APP(ws)}/#/explorer/idee?paiement=annule` : `${APP(ws)}/#/abonnement?paiement=annule`,
+    // 4 déc. 2026 (Jean) : retour « /chemin » = la page où était le client quand il a choisi de payer (atelier, projets…)
+    success_url: /^\/[A-Za-z0-9/_-]{1,120}$/.test(retour) ? `${APP(ws)}/#${retour}?paiement=ok` : retour === "revelation" ? `${APP(ws)}/#/explorer/revelation?paiement=ok` : retour === "idee" ? `${APP(ws)}/#/explorer/idee?paiement=ok` : `${APP(ws)}/#/abonnement?paiement=ok`,
+    cancel_url: /^\/[A-Za-z0-9/_-]{1,120}$/.test(retour) ? `${APP(ws)}/#/abonnement?paiement=annule` : retour === "revelation" ? `${APP(ws)}/#/explorer/trouver?paiement=annule` : retour === "idee" ? `${APP(ws)}/#/explorer/idee?paiement=annule` : `${APP(ws)}/#/abonnement?paiement=annule`,
   });
   return { url: s.url };
 }

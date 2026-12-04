@@ -7,6 +7,7 @@ import { useWs } from "../lib/ws";
 import { cx } from "../lib/utils";
 import { LegalLinks } from "../pages/Legal";
 import Logo from "./Logo";
+import { useToast } from "./ui";
 import Feedback from "./Feedback";
 import Assistance from "./Assistance";
 
@@ -268,10 +269,20 @@ function rubriques(ws, invite, projet) { // eslint-disable-line no-unused-vars
   };
 }
 
+export const PAGE_AVANT_PAIEMENT = "bingoo-page-avant-paiement";
 export default function Layout({ children }) {
-  const { ws, list, select, session } = useWs();
+  const { ws, list, select, session, reload } = useWs();
   const invite = estInvite(session);
   const loc = useLocation();
+  const navRetour = useNavigate();
+  const toastRetour = useToast();
+  // 4 déc. 2026 (Jean) : après le paiement, le client revient là où il était (pas sur une idée de Bingoo!)
+  useEffect(() => {
+    if (!loc.pathname.startsWith("/abonnement")) { try { sessionStorage.setItem(PAGE_AVANT_PAIEMENT, loc.pathname); } catch { /* navigation privée */ } }
+    const q = new URLSearchParams(loc.search);
+    if (["/abonnement", "/explorer/idee", "/explorer/revelation"].some((p) => loc.pathname.startsWith(p))) return;
+    if (q.get("paiement") === "ok") { toastRetour("Paiement confirmé, merci ! Ton abonnement s'active dans quelques secondes.", "good"); setTimeout(() => reload?.(), 4000); setTimeout(() => reload?.(), 10000); navRetour(loc.pathname, { replace: true }); }
+  }, [loc.pathname, loc.search]); // eslint-disable-line react-hooks/exhaustive-deps
   const [more, setMore] = useState(false);
   const [fb, setFb] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);

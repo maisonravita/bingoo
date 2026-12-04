@@ -298,7 +298,9 @@ export default function Abonnement() {
   const go = async (route, plan, pack, periode) => {
     setBusy(periode ?? plan ?? pack ?? route);
     try {
-      const r = await fn(route, { workspace_id: ws.id, plan, yearly, pack, periode });
+      let retour = ""; try { retour = route === "billing-checkout" ? (sessionStorage.getItem("bingoo-page-avant-paiement") ?? "") : ""; } catch { /* rien */ }
+      if (/^\/(explorer\/(idee|revelation|nouveau)|$)/.test(retour)) retour = "";
+      const r = await fn(route, { workspace_id: ws.id, plan, yearly, pack, periode, retour });
       // Changement de formule sur place (Lancer → Lancer Pro) : pas de page de paiement, la différence est facturée au prorata
       if (r?.change) { toast("C'est fait : ta formule est changée."); setTimeout(() => window.location.reload(), 900); return; }
       window.location.href = r.url;
