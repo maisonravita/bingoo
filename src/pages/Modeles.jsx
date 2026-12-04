@@ -24,7 +24,7 @@ const tousModeles = () => [
 ];
 // 3 déc. 2026 (Jean) : les modèles qu'il a choisis passent en tête, dans l'ordre de ses captures ; les autres suivent
 const ids = (de, a) => { const L = MODELES_SITE.map((m) => m.id); return L.slice(L.indexOf(de), L.indexOf(a) + 1); };
-const EN_TETE = [...ids("vivier", "gazette"), "rendezo", "tablio", ...ids("accord", "virage"), ...ids("encre", "cepage"), ...ids("envol", "carmin")];
+const EN_TETE = [...ids("vivier", "gazette"), "rendezo", "tablio", ...ids("accord", "virage"), ...ids("encre", "cepage"), ...ids("envol", "carmin"), ...ids("grue", "parcours")];
 // Retirés de la page (Jean, 3 déc. : « enlève ça, j'aime pas »)
 const CACHES = ["trajet"];
 const rang = (id) => { const i = EN_TETE.indexOf(id); return i < 0 ? EN_TETE.length : i; };

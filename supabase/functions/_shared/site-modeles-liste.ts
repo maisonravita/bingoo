@@ -130,6 +130,25 @@ export const MODELES_SITE: ModeleSite[] = [
     mots: /agricult|exploitation agricole|coop[ée]rative|agritech|irrigation|c[ée]r[ée]ales|semences|capteurs? (agricoles|dans les champs)|tracteur|agronom|grandes cultures/ },
   { id: "carmin", nom: "Carmin", slug: "carmin-modele", pour: "Photographe éditorial, vidéaste, réalisateur", genre: "portfolio",
     mots: /photograph(e|ie) (de mode|[ée]ditorial|publicitaire|culinaire)|shooting mode|lookbook|campagnes? photo|book photo|r[ée]alisat(eur|rice)|clip|directeur photo/ },
+  // 4 déc. 2026 (2e lot) : modèles sans photo, d'après les maquettes de Jean
+  { id: "grue", nom: "Grue", slug: "grue-modele", pour: "Logiciel pour le BTP, suivi de chantier", genre: "lancement",
+    mots: /chantiers?|conduc(teur|trice) de travaux|suivi de chantier|logiciel (pour le )?(btp|b[âa]timent)|journal de chantier|gros [œo]euvre|promoteur immobilier/ },
+  { id: "foyer", nom: "Foyer", slug: "foyer-modele", pour: "Logiciel technique, hébergement, outil pour développeurs", genre: "lancement",
+    mots: /h[ée]bergement|cloud|serveurs?|d[ée]veloppeurs?|\bapi\b|infrastructure|devops|base de donn[ée]es|cybers[ée]curit[ée]|outil technique/ },
+  { id: "strate", nom: "Strate", slug: "strate-modele", pour: "Cabinet de conseil, études, recherche",
+    mots: /cabinet de conseil|consult(ant|ing)|conseil en (strat[ée]gie|management|organisation)|[ée]tudes? de march[ée]|institut d.[ée]tudes|recherche|rapport annuel|livre blanc/ },
+  { id: "volume", nom: "Volume", slug: "volume-modele", pour: "Architecte, constructeur de maisons",
+    mots: /architecte|maisons? (bois|d.architecte|contemporaines?|passives?)|ossature bois|constructeur de maisons|agence d.architecture/ },
+  { id: "agrume", nom: "Agrume", slug: "agrume-modele", pour: "Agence digitale, applis pour restaurants et commerces",
+    mots: /agence (digitale|web|num[ée]rique)|applis? (pour|de) (restaurants?|commerces?|fid[ée]lit[ée])|carte de fid[ée]lit[ée]|click and collect|commande en ligne|foodtech/ },
+  { id: "tremplin", nom: "Tremplin", slug: "tremplin-modele", pour: "Recrutement, offres d'emploi, cabinet RH",
+    mots: /recrutement|recruteur|offres? d.emploi|job ?board|cabinet rh|ressources humaines|int[ée]rim|chasseur de t[êe]tes|candidats?|emploi/ },
+  { id: "rayon", nom: "Rayon", slug: "rayon-modele", pour: "Courtier en crédit, conseil financier, assurance",
+    mots: /courtier|courtage|cr[ée]dit immobilier|pr[êe]t immobilier|rachat de cr[ée]dit|assurance (emprunteur|de pr[êe]t)|conseil(ler)? (financier|en gestion de patrimoine)|cgp|mutuelle/ },
+  { id: "dune", nom: "Dune", slug: "dune-modele", pour: "Agence de voyages sur mesure, expéditions",
+    mots: /exp[ée]ditions?|voyages? (sur mesure|d.aventure|de luxe)|safari|d[ée]sert|raid|road ?trip|treks?|agence de voyages/ },
+  { id: "parcours", nom: "Parcours", slug: "parcours-modele", pour: "Golf, club sportif, domaine de loisirs",
+    mots: /golf|green|practice|country club|club house|club-house|domaine de loisirs|tennis club|padel/ },
 ];
 
 // 29 nov. 2026 (3) : variantes tirées des autres maquettes de Jean. Chacune reprend les mots de son métier, donc
