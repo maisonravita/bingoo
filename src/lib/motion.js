@@ -3,6 +3,8 @@
 // Langage visuel : fond noir profond ou blanc vignetté, objets lumineux posés sur un halo, mots qui arrivent un par un
 // (un mot clé en couleur), chiffres qui comptent (seulement ceux donnés par la personne), aplat couleur, logo qui sort du flou.
 
+import { ALLURES } from "./motionRef";
+
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const prog = (t, a, b) => clamp((t - a) / (b - a));
 const eo = (x) => 1 - Math.pow(1 - x, 3);
@@ -92,14 +94,14 @@ function plaqueLogo(ctx, cx, cy, hauteur, u, ombre = true, image = true) {
 let F = "system-ui", C = [79, 70, 229], CV = C, NOIR = true, INK = "#fff", INK2 = (a) => `rgba(255,255,255,${a})`;
 // Quatre allures pour que deux vidéos ne se ressemblent pas : nuit (sombre, capitales grasses), pop (couleur de la marque
 // partout), editorial (crème, titres à empattements, casse normale, sans halo), minimal (blanc pur, sobre, sans halo)
-export const LOOKS = ["nuit", "pop", "editorial", "minimal", "verre", "clair", "aura", "film", "lueur", "prisme", "declic", "relief"];
+export const LOOKS = ["nuit", "pop", "editorial", "minimal", "verre", "clair", "aura", "film", "lueur", "prisme", "declic", "relief", ...Object.keys(ALLURES)];
 let LOOK = "nuit";
 // Les vrais écrans du SaaS ou du site du membre (captures de son produit), par titre : { titre: image }
 let ECRANS = {}, ECRANS_L = [];
 // Les images de la vidéo (photos du membre ou images créées pour lui), par identifiant : { IMG_1: image chargée }
 let IMAGES = {};
 const ecranDe = (titre, i = 0) => { const n = (x) => String(x ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim(); const k = Object.keys(ECRANS).find((x) => n(x) === n(titre)); return (k && ECRANS[k]) || ECRANS_L[i % Math.max(1, ECRANS_L.length)] || null; };
-export const policeMotion = (script) => ({ editorial: "Fraunces", minimal: "Plus Jakarta Sans", prisme: "Plus Jakarta Sans" }[LOOKS.includes(script?.look) ? script.look : "nuit"] ?? "Inter Tight");
+export const policeMotion = (script) => ALLURES[script?.look]?.police ?? ({ editorial: "Fraunces", minimal: "Plus Jakarta Sans", prisme: "Plus Jakarta Sans" }[LOOKS.includes(script?.look) ? script.look : "nuit"] ?? "Inter Tight");
 const MAJ = (x) => (LOOK === "nuit" ? String(x ?? "").toUpperCase() : String(x ?? ""));
 
 // Palette selon le fond de la scène : noir, blanc, ou couleur de la marque (plein écran)
@@ -111,6 +113,8 @@ function palette(mode) {
   INK = NOIR ? "#fff" : "#0E0F13"; INK2 = NOIR ? (a) => `rgba(255,255,255,${a})` : (a) => `rgba(14,15,19,${a})`;
 }
 function fond(ctx, W, H, t, u) {
+  // Allures tirées des vidéos de référence (motionRef.js) : chacune peint son propre décor
+  if (ALLURES[LOOK]) { ALLURES[LOOK].decor(ctx, { W, H, t, u, m: Math.min(W, H), F }); return; }
   // Film : chaque plan peint son propre fond (noir pour la phrase tapée, crème ensuite, couleur pleine pour les grands mots)
   if (LOOK === "film") { ctx.fillStyle = "#F6F4EF"; ctx.fillRect(0, 0, W, H); return; }
   // Aura : blanc pur ; la couleur n'existe que dans le dégradé irisé des pièces
@@ -1945,7 +1949,8 @@ export function dessinerScenes(ctx, W, H, t, script, { logo = null, ecrans = nul
   LOOK = LOOKS.includes(script?.look) ? script.look : "nuit";
   F = `"${policeMotion(script)}", "Inter", "Helvetica Neue", Arial, system-ui, sans-serif`;
   serre(ctx, "-0.01em");
-  const FOND = LOOK === "editorial" || LOOK === "minimal" || LOOK === "pop" || LOOK === "clair" || LOOK === "aura" || LOOK === "film" || LOOK === "prisme" || LOOK === "declic" || LOOK === "relief" ? "blanc" : LOOK === "verre" || LOOK === "lueur" ? "noir" : script?.fond === "blanc" ? "blanc" : "noir";
+  const AL = ALLURES[LOOK] ?? null;
+  const FOND = AL ? AL.fond : LOOK === "editorial" || LOOK === "minimal" || LOOK === "pop" || LOOK === "clair" || LOOK === "aura" || LOOK === "film" || LOOK === "prisme" || LOOK === "declic" || LOOK === "relief" ? "blanc" : LOOK === "verre" || LOOK === "lueur" ? "noir" : script?.fond === "blanc" ? "blanc" : "noir";
   // Pop : graisse moyenne partout (les titres très gras deviennent des linéales serrées, comme une pub de marque)
   const policeCtx = LOOK === "pop" ? Object.getOwnPropertyDescriptor(Object.getPrototypeOf(ctx), "font") : null;
   if (policeCtx?.set) try { Object.defineProperty(ctx, "font", { configurable: true, get() { return policeCtx.get.call(this); }, set(v) { policeCtx.set.call(this, String(v).replace(/^(italic )?(\d{3}) /, (m, it, w) => `${it || ""}${Math.min(+w, 600)} `)); } }); } catch { /* contexte figé */ }
@@ -1956,6 +1961,7 @@ export function dessinerScenes(ctx, W, H, t, script, { logo = null, ecrans = nul
   fond(ctx, W, H, t, u);
   const scenes = (script?.scenes ?? []).filter((x) => SCENES[x?.type]);
   { let r = 0; RANGS = scenes.map((x) => (x.type === "impact" ? r++ : 0)); }
+  const RANG_TYPE = scenes.map((x, j) => scenes.slice(0, j).filter((y) => y.type === x.type).length);
   const MP = LOOK === "pop" ? modesPop(scenes) : null;
   let de = 0;
   for (let i = 0; i < scenes.length; i++) {
@@ -1968,6 +1974,7 @@ export function dessinerScenes(ctx, W, H, t, script, { logo = null, ecrans = nul
     let modeScene = ["couleur", "blanc", "noir"].includes(e.fond) ? e.fond : FOND;
     if ((LOOK === "editorial" || LOOK === "minimal") && modeScene === "noir") modeScene = "blanc";
     if (MP) modeScene = MP[i];
+    if (AL) modeScene = FOND;
     if (LOOK === "verre" || LOOK === "lueur") modeScene = "noir";
     if (LOOK === "clair" || LOOK === "aura" || LOOK === "film" || LOOK === "prisme" || LOOK === "declic" || LOOK === "relief") modeScene = "blanc";
     palette(modeScene);
@@ -1975,7 +1982,10 @@ export function dessinerScenes(ctx, W, H, t, script, { logo = null, ecrans = nul
     ctx.save();
     // Caméra : léger zoom continu ; entrée nette depuis un flou, sortie en zoom avant + flou
     // Chaque allure a sa propre façon de bouger (sinon toutes les vidéos se ressemblent)
-    if (LOOK === "pop") {
+    if (AL) {
+      // Allures de référence : coupes franches, le plan s'efface juste avant le suivant (chaque scène règle ses entrées)
+      ctx.globalAlpha = derniere ? 1 : 1 - prog(local, d - 0.16, d); if ("filter" in ctx) ctx.filter = "none";
+    } else if (LOOK === "pop") {
       // Pop : le fond change d'un coup, le contenu monte du bas (vite, puis se pose) et repart par le haut
       const pz = pulsation(script, t); ctx.translate(W / 2, H / 2); ctx.scale(pz, pz); ctx.translate(-W / 2, -H / 2);
       const arr = 1 - Math.pow(1 - prog(local, 0, 0.42), 4), dep = derniere ? 0 : Math.pow(prog(local, d - 0.2, d), 3);
@@ -2033,11 +2043,16 @@ export function dessinerScenes(ctx, W, H, t, script, { logo = null, ecrans = nul
     // Sans cela le navigateur floute chaque pièce une par une (des centaines par image) et l'export ne finit jamais.
     const ctxEcran = ctx, hors = ["verre", "clair", "aura", "lueur", "prisme", "declic", "relief"].includes(LOOK) && "filter" in ctx && ctx.filter !== "none" ? tampon(W, H) : null;
     if (hors) ctx = hors.ctx;
+    if (AL) {
+      const cx2 = ctx, sAl = { W, H, u, t: local, d, vertical, i, n: RANG_TYPE[i], m: Math.min(W, H), F, nom: script.nom ?? "", lien: script.lien ?? "", icone, plaque: LOGO?.width ? (x, y, h) => plaqueLogo(cx2, x, y, h, u) : null };
+      try { (AL.scenes[e.type] || AL.scenes.mots)(ctx, sAl, e); } catch (x) { console.warn("scène", LOOK, e.type, x); } finally { ctx.restore(); }
+      continue;
+    }
     try { ((LOOK === "relief" && RELIEF[e.type]) || (LOOK === "declic" && DECLIC[e.type]) || (LOOK === "prisme" && PRISME[e.type]) || (LOOK === "lueur" && LUEUR[e.type]) || (LOOK === "verre" && VERRE[e.type]) || (LOOK === "clair" && CLAIR[e.type]) || (LOOK === "aura" && AURA[e.type]) || (LOOK === "film" && FILM[e.type]) || SCENES[e.type])(ctx, { W, H, u, t: local, d, vertical, i, nom: script.nom ?? "", lien: script.lien ?? "" }, e); }
     catch (x) { console.warn("scène", e.type, x); }
     finally { if (hors) { ctx = ctxEcran; ctx.drawImage(hors.canvas, 0, 0, W, H); } if (sansHalo) try { delete ctx.shadowBlur; } catch { /* rien */ } ctx.restore(); }
     // Vague de couleur qui balaie l'écran à l'entrée de la scène (style Jiwa)
-    if (e.transition === "vague" && local < 0.7 && LOOK !== "verre" && LOOK !== "lueur" && LOOK !== "prisme" && LOOK !== "declic" && LOOK !== "relief" && LOOK !== "clair" && LOOK !== "aura" && LOOK !== "film") {
+    if (e.transition === "vague" && local < 0.7 && !AL && LOOK !== "verre" && LOOK !== "lueur" && LOOK !== "prisme" && LOOK !== "declic" && LOOK !== "relief" && LOOK !== "clair" && LOOK !== "aura" && LOOK !== "film") {
       const q = eio(prog(local, 0, 0.7));
       ctx.save(); ctx.fillStyle = rgba(C, 1);
       if (LOOK === "pop") {
@@ -2105,7 +2120,7 @@ export function dessinerScenes(ctx, W, H, t, script, { logo = null, ecrans = nul
     }
   }
   // Son logo en petit, en haut, pendant toute la vidéo (sauf l'aplat et la fin, où il est en grand)
-  if (LOGO?.width && LOOK !== "film") {
+  if (LOGO?.width && LOOK !== "film" && !AL) {
     let a = 0, de2 = 0;
     for (const e of scenes) { const d = dureeScene(e); if (t >= de2 && t < de2 + d) a = ["aplat", "logo", "impact"].includes(e.type) ? 0 : Math.min(1, (t - de2) / 0.4, (de2 + d - t) / 0.3); de2 += d; }
     if (a > 0.01 && LOGO?.width) { ctx.save(); ctx.globalAlpha = a * 0.95; if ("filter" in ctx) ctx.filter = "none"; const hl = 40 * u, kl = Math.min(LOGO.width / LOGO.height, 3.2); plaqueLogo(ctx, 40 * u + hl * 0.32 + (hl * kl) / 2, 40 * u + hl * 0.82, hl, u); ctx.restore(); }

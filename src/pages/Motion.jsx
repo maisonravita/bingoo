@@ -19,6 +19,23 @@ import { caleSurTempo, coupesScenes, dessinerScenes, dureeTotale, policeMotion, 
 // La galerie des modèles (les vidéos de l'accueil) : un clic sur « Reproduire » refait la même vidéo au nom du membre.
 // genre : "site" (filme son site construit par Bingoo!), "script" (scénario gardé : même vidéo, textes réécrits), "style" (même allure)
 const MODELES_MOTION = [
+  // Les 16 styles tirés des vidéos de référence de Jean (4 déc. 2026) : « Reproduire » refait la même construction pour son activité
+  { f: "ref-menthe", nom: "Menthe", quoi: "Appli, finance · vert lumineux", genre: "style", look: "menthe" },
+  { f: "ref-affiche", nom: "Affiche", quoi: "Événement · capitales géantes", genre: "style", look: "affiche" },
+  { f: "ref-horizon", nom: "Horizon", quoi: "Marque audacieuse · ciel et citron", genre: "style", look: "horizon" },
+  { f: "ref-ile", nom: "Île", quoi: "Bien-être · cercles doux", genre: "style", look: "ile" },
+  { f: "ref-reflet", nom: "Reflet", quoi: "Studio, agence · écran dans le noir", genre: "style", look: "reflet" },
+  { f: "ref-manchette", nom: "Manchette", quoi: "Plateforme · noir, blanc, rouge", genre: "style", look: "manchette" },
+  { f: "ref-orbite", nom: "Orbite", quoi: "Appli · icônes néon", genre: "style", look: "orbite" },
+  { f: "ref-corail", nom: "Corail", quoi: "Studio, marque · rose et bordeaux", genre: "style", look: "corail" },
+  { f: "ref-onde", nom: "Onde", quoi: "Conseil, B2B · rouge et gris", genre: "style", look: "onde" },
+  { f: "ref-braise", nom: "Braise", quoi: "Coaching · orange chaud", genre: "style", look: "braise" },
+  { f: "ref-emeraude", nom: "Émeraude", quoi: "Logiciel B2B · or puis vert", genre: "style", look: "emeraude" },
+  { f: "ref-chapitres", nom: "Chapitres", quoi: "Appli, tutoriel · cadre néon", genre: "style", look: "chapitres" },
+  { f: "ref-bandes", nom: "Bandes", quoi: "Appli grand public · violet", genre: "style", look: "bandes" },
+  { f: "ref-fenetres", nom: "Fenêtres", quoi: "Jeune, fun · recherche et éclats", genre: "style", look: "fenetres" },
+  { f: "ref-bonbon", nom: "Bonbon", quoi: "Assurance, service · rose vif", genre: "style", look: "bonbon" },
+  { f: "ref-rebus", nom: "Rébus", quoi: "Conseil premium · bleu roi", genre: "style", look: "rebus" },
   { f: "atelio", nom: "Atelio", quoi: "Assistant IA · style Lueur", genre: "script", look: "lueur" },
   { f: "trame-film", nom: "Trame", quoi: "Logiciel d'artisans · style Film", genre: "script", look: "film" },
   { f: "lancement-bingoo", nom: "Lancement", quoi: "Ton site qui se construit · 30 s", genre: "site", k: "lancement" },
@@ -355,7 +372,7 @@ export default function Motion() {
               <input ref={fichiersMedia} type="file" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" className="hidden" onChange={(e) => { ajouterMedias(e.target.files); e.target.value = ""; }} />
               <button type="button" onClick={() => fichiersMedia.current?.click()} disabled={busy || envoiMedia || medias.length >= 3} className="mr-auto flex items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-white px-3 py-1.5 text-[13px] font-semibold text-ink-soft hover:border-ink/30 hover:text-ink disabled:opacity-40">{envoiMedia ? "Envoi…" : medias.length ? `+ Photos et vidéos (${medias.length}/3)` : "+ Photos et vidéos"}</button>
               {!sel && <select value={styleVideo} onChange={(e) => setStyleVideo(e.target.value)} disabled={busy} aria-label="Style de la vidéo" className="order-last w-full rounded-xl border border-line bg-white px-3 py-2 text-[13px] font-semibold text-ink-soft">
-                <option value="">Style de la vidéo : au choix de Bingoo!</option><option value="nuit">Nuit</option><option value="pop">Deux tons</option><option value="editorial">Éditorial</option><option value="minimal">Minimal</option><option value="clair">Clair</option><option value="aura">Aura (dégradé)</option><option value="film">Film (avec bruitages)</option><option value="verre">Interface (verre)</option><option value="lueur">Lueur (IA, violet)</option><option value="prisme">Prisme (doux, irisé)</option><option value="declic">Déclic (outil, net)</option><option value="relief">Relief (3D, blocs)</option>
+                <option value="">Style de la vidéo : au choix de Bingoo!</option><option value="nuit">Nuit</option><option value="pop">Deux tons</option><option value="editorial">Éditorial</option><option value="minimal">Minimal</option><option value="clair">Clair</option><option value="aura">Aura (dégradé)</option><option value="film">Film (avec bruitages)</option><option value="verre">Interface (verre)</option><option value="lueur">Lueur (IA, violet)</option><option value="prisme">Prisme (doux, irisé)</option><option value="declic">Déclic (outil, net)</option><option value="relief">Relief (3D, blocs)</option><optgroup label="Nouveaux styles"><option value="menthe">Menthe</option><option value="affiche">Affiche</option><option value="horizon">Horizon</option><option value="ile">Île</option><option value="reflet">Reflet</option><option value="manchette">Manchette</option><option value="orbite">Orbite</option><option value="corail">Corail</option><option value="onde">Onde</option><option value="braise">Braise</option><option value="emeraude">Émeraude</option><option value="chapitres">Chapitres</option><option value="bandes">Bandes</option><option value="fenetres">Fenêtres</option><option value="bonbon">Bonbon</option><option value="rebus">Rébus</option></optgroup>
               </select>}
               <button type="submit" disabled={busy || saisie.trim().length < 3} aria-label="Créer la vidéo" className="flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full bg-ink px-4 text-[13.5px] font-bold text-white disabled:opacity-30">{sel ? "Envoyer" : "Créer"}
               <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5M5 12l7-7 7 7" /></svg></button>
