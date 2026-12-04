@@ -3,7 +3,7 @@ import { Fragment, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import mascotte from "../assets/mascotte-blanche.png";
 import { cx } from "../lib/utils";
-import { VITRINE, vitrineTriee } from "./Landing";
+import { MEILLEURS_MODELES, VITRINE, vitrineTriee } from "./Landing";
 import { useWs } from "../lib/ws";
 import { MODELES_SITE } from "../../supabase/functions/_shared/site-modeles-liste.ts";
 
@@ -27,8 +27,11 @@ export default function Realisations() {
     useEffect(() => { document.title = "Réalisations · Bingoo!"; window.scrollTo(0, 0); }, []);
   // 4 déc. 2026 (Jean : « nos modèles ne sont plus là ») : la page ne montrait que la vitrine (93 sites) ; elle montre
   // maintenant toute la bibliothèque, les modèles sans fiche de vitrine à la suite
-  const liste = [...vitrineTriee(VITRINE), ...MODELES_SITE.filter((m) => !VITRINE.some((v) => v[0] === m.id) && !["trajet"].includes(m.id))
-    .map((m) => [m.id, m.nom, m.genre === "blog" ? `Blog · ${m.pour}` : `Site · ${m.pour}`, `Le site de mon activité : ${m.pour.toLowerCase()}`, m.genre === "blog" ? "blog" : "site"])];
+  const ajoutes = MODELES_SITE.filter((m) => !VITRINE.some((v) => v[0] === m.id) && !["trajet"].includes(m.id))
+    .map((m) => [m.id, m.nom, m.genre === "blog" ? `Blog · ${m.pour}` : `Site · ${m.pour}`, `Le site de mon activité : ${m.pour.toLowerCase()}`, m.genre === "blog" ? "blog" : "site"]);
+  // (Jean, 19 h 39 : « mets ça un peu plus haut ») : juste après ses favoris, avant le reste de la vitrine et les logiciels
+  const triee = vitrineTriee(VITRINE), nbFavoris = MEILLEURS_MODELES.filter((id) => VITRINE.some((v) => v[0] === id)).length;
+  const liste = [...triee.slice(0, nbFavoris), ...ajoutes, ...triee.slice(nbFavoris)];
   // 4 déc. 2026 (Jean) : tous les modèles en clair pour tout le monde
   const ws = useWs()?.ws, ouvert = true; void paye; void ws;
   const debloquer = () => nav("/abonnement?formule=explorer_pro&periode=mois");
