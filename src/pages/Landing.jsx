@@ -217,7 +217,7 @@ function Demarrage({ texte, genre }) {
 // Un clic sur un SaaS de la vitrine remplit l'idée (point de départ à adapter)
 // Premiers écrans réels de projets construits par Bingoo! (captures du robot, en visiteur) ; 5e valeur : "site" pour un site vitrine
 // Les plus beaux modèles d'abord (29 nov. 2026, choix de Jean), en alternant les métiers ; le reste suit dans l'ordre de VITRINE
-export const MEILLEURS_MODELES = ["velours", "apaise", "vapeur", "sommet", "eclat", "ligne", "sillage", "rasoir", "levain", "sauge", "escapade", "glycine",
+export const MEILLEURS_MODELES = ["velours", "apaise", "vapeur", "sommet", "eclat", "ligne", "envol", "calque", "plie", "fresque", "clarte", "sillon", "carmin", "sillage", "rasoir", "levain", "sauge", "escapade", "glycine",
   "sable", "mouvance", "satin", "vitalite", "crete", "ivoire", "tablee", "rivage", "arome", "pivoine", "fournee", "cadran", "halo", "nuage", "zenith", "trait", "cepage", "vendange"];
 export const vitrineTriee = (v) => [...MEILLEURS_MODELES.map((id) => v.find((x) => x[0] === id)).filter(Boolean), ...v.filter((x) => !MEILLEURS_MODELES.includes(x[0]))];
 export const VITRINE = [
@@ -289,6 +289,14 @@ export const VITRINE = [
   ["elan", "Élan", "Page de lancement d'outil IA", "La page de lancement de mon outil IA, avec le tableau de bord et l'inscription", "site"],
   ["halo", "Halo", "Site de logiciel SaaS", "La page de lancement de mon logiciel, avec un aperçu du tableau de bord", "site"],
   ["cadran", "Cadran", "Site d'agence marketing", "Le site de mon agence marketing, avec nos résultats et nos services", "site"],
+  // 4 déc. 2026 : modèles sans photo (maquettes de Jean)
+  ["envol", "Envol", "Site d'appli mobile", "Le site de lancement de mon appli, avec les fonctions et les tarifs", "site"],
+  ["clarte", "Clarté", "Site de coach", "Le site de mon activité de coach, avec mon approche et les séances", "site"],
+  ["calque", "Calque", "Site d'agence créative", "Le site de mon studio créatif, avec nos services et nos projets", "site"],
+  ["fresque", "Fresque", "Portfolio de designer", "Mon portfolio de designer indépendant, avec mes études de cas", "site"],
+  ["plie", "Plié", "Site d'école de danse", "Le site de mon école de danse, avec le planning et les tarifs", "site"],
+  ["sillon", "Sillon", "Site agricole", "Le site de mon exploitation agricole, avec nos services et nos sites", "site"],
+  ["carmin", "Carmin", "Portfolio de photographe", "Mon portfolio de photographe, avec mes campagnes et mes tarifs", "site"],
   ["altiere", "Altière", "Site de groupe immobilier", "Le site de mon groupe immobilier et hôtelier, avec nos projets et le contact", "site"],
   ["houle", "Houle", "Site d'école de surf", "Le site de mon école de surf dans les Landes, avec les cours et les réservations", "site"],
   ["escale", "Escale", "Site de constructeur", "Le site de lancement de mon van aménagé électrique, avec le modèle phare et l'essai", "site"],

@@ -115,6 +115,21 @@ export const MODELES_SITE: ModeleSite[] = [
     mots: /e-?mailing|newsletter|mailing|fid[ée]lisation|marketing direct/ },
   { id: "nocta", nom: "Nocta", slug: "nocta-2v0n", pour: "Appli, produit, lancement", genre: "lancement",
     mots: /\bappli|application|startup|produit|logiciel|lancement|plateforme|[ée]v[ée]nement|festival|conf[ée]rence|salon professionnel|pr[ée]commande|liste d.attente|jeu vid[ée]o|podcast|newsletter/ },
+  // 4 déc. 2026 : modèles sans photo, d'après les maquettes de Jean (tout le visuel en CSS)
+  { id: "envol", nom: "Envol", slug: "envol-modele", pour: "Appli mobile, outil pour créateurs de contenu", genre: "lancement",
+    mots: /r[ée]seaux sociaux|\bposts?\b|cr[ée]ation de contenu|cr[ée]ateurs? de contenu|linkedin|instagram|programmation de posts|r[ée]daction (de posts|par l.ia)/ },
+  { id: "clarte", nom: "Clarté", slug: "clarte-modele", pour: "Coach, thérapeute, accompagnement",
+    mots: /coach(ing)? de vie|life coach|d[ée]veloppement personnel|th[ée]rapeute|psycholog|psychoth[ée]rap|hypno|accompagnement|bilan de comp[ée]tences|reconversion|coach(ing)? (pro|professionnel|mental)/ },
+  { id: "calque", nom: "Calque", slug: "calque-modele", pour: "Agence créative, studio graphique",
+    mots: /agence cr[ée]ative|studio (graphique|cr[ée]atif|de design)|graphiste|identit[ée] visuelle|branding|agence de communication|design graphique|agence de design/ },
+  { id: "fresque", nom: "Fresque", slug: "fresque-modele", pour: "Designer, directeur artistique, freelance créatif", genre: "portfolio",
+    mots: /designer|freelance|directeur artistique|directrice artistique|\bux\b|\bui\b|webdesign|product design|portfolio/ },
+  { id: "plie", nom: "Plié", slug: "plie-modele", pour: "École de danse, studio, cours collectifs",
+    mots: /danse|ballet|[ée]cole de danse|hip-?hop|claquettes|salsa|zumba|barre au sol|gala/ },
+  { id: "sillon", nom: "Sillon", slug: "sillon-modele", pour: "Exploitation agricole, coopérative, agritech",
+    mots: /agricult|exploitation agricole|coop[ée]rative|agritech|irrigation|c[ée]r[ée]ales|semences|capteurs? (agricoles|dans les champs)|tracteur|agronom|grandes cultures/ },
+  { id: "carmin", nom: "Carmin", slug: "carmin-modele", pour: "Photographe éditorial, vidéaste, réalisateur", genre: "portfolio",
+    mots: /photograph(e|ie) (de mode|[ée]ditorial|publicitaire|culinaire)|shooting mode|lookbook|campagnes? photo|book photo|r[ée]alisat(eur|rice)|clip|directeur photo/ },
 ];
 
 // 29 nov. 2026 (3) : variantes tirées des autres maquettes de Jean. Chacune reprend les mots de son métier, donc
