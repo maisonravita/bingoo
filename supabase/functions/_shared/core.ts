@@ -302,6 +302,10 @@ export const crTxt = (n: number) => `${cr(n).toLocaleString("fr-FR").replace(/\u
 export const COUT_CREDITS = { modification: 1, video: 2, video_retouche: 1, saas: 60, site: 30, retouches: 1 };
 /** Retouches directes dans l'atelier (texte, image, couleur, police, ordre des sections) : sans IA, comprises chaque mois ;
  *  au-delà, 1 crédit (COUT_CREDITS.retouches) les RETOUCHES_PAR_CREDIT suivantes. */
+/** 4 déc. 2026 (Jean) : recharges réservées aux abonnés ; un compte gratuit est envoyé vers Essentiel ou Pro. */
+export const estGratuit = (plan: string | null | undefined) => ["essai", "explorer", ""].includes(String(plan ?? ""));
+export const SUITE_GRATUIT = "Passe à Essentiel ou Pro dans Abonnement pour continuer.";
+async function planDe(wsId: string) { const { data } = await admin.from("workspaces").select("plan").eq("id", wsId).maybeSingle(); return (data as { plan?: string } | null)?.plan ?? ""; }
 export const RETOUCHES_MOIS: Record<string, number> = { explorer: 30, explorer_pro: 100, site: 100, lancer_pro: 300, business: 300, video: 30, fondateur: 1000 };
 export const RETOUCHES_PAR_CREDIT = 10;
 /** Crédits compris chaque mois dans Pro (30 nov. 2026, Jean : l'offre la plus chère a tout, crédits compris) */
@@ -313,7 +317,7 @@ export async function retoucheDirecte(wsId: string, plan: string | null | undefi
   // Au-delà des retouches comprises : 1 crédit au début de chaque tranche de 10
   if (utilise >= max && (utilise - max) % RETOUCHES_PAR_CREDIT === 0) {
     const { data } = await admin.rpc("credits_depenser", { p_ws: wsId, p_n: COUT_CREDITS.retouches, p_motif: `${RETOUCHES_PAR_CREDIT} retouches en plus` });
-    if (!data) throw new HttpError(402, `Tu as fait tes ${max} retouches comprises ce mois-ci. ${crTxt(1)} = ${RETOUCHES_PAR_CREDIT} retouches de plus : recharge tes crédits dans Abonnement, ou attends le 1er du mois.`);
+    if (!data) throw new HttpError(402, estGratuit(plan) ? `Tu as fait tes ${max} retouches comprises ce mois-ci. ${SUITE_GRATUIT}` : `Tu as fait tes ${max} retouches comprises ce mois-ci. ${crTxt(1)} = ${RETOUCHES_PAR_CREDIT} retouches de plus : recharge tes crédits dans Abonnement, ou attends le 1er du mois.`);
   }
   const debite = utilise >= max && (utilise - max) % RETOUCHES_PAR_CREDIT === 0;
   const { data: ligne } = await admin.from("activity").insert({ workspace_id: wsId, kind: "retouche", summary: quoi.slice(0, 80) }).select("id").single();
@@ -340,7 +344,7 @@ export async function creditsDepenser(wsId: string, n: number, motif: string) {
   if (error) throw new HttpError(500, "Crédits : " + error.message);
   if (!data) {
     const solde = await creditsSolde(wsId);
-    throw new HttpError(402, `Il te faut ${crTxt(n)} (tu en as ${cr(solde)}). Recharge tes crédits dans Abonnement.`);
+    throw new HttpError(402, `Il te faut ${crTxt(n)} (tu en as ${cr(solde)}). ${estGratuit(await planDe(wsId)) ? SUITE_GRATUIT : "Recharge tes crédits dans Abonnement."}`);
   }
 }
 /** Rend des crédits (travail qui a échoué). */
@@ -525,7 +529,7 @@ export async function aiGuard() {
     if (extra > 0) return;
     const { count } = await admin.from("activity").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("kind", "budget_ia").ilike("summary", "Enveloppe IA du mois utilisée%").gte("created_at", monthStart());
     if (!count) await admin.from("activity").insert({ workspace_id: ws, kind: "budget_ia", summary: "Enveloppe IA du mois utilisée : ton équipe IA est en pause. Recharge pour continuer tout de suite (réponses des prospects toujours traitées)." });
-    throw new HttpError(402, "L'enveloppe IA du mois est utilisée : ton équipe IA est en pause. Ajoute une recharge dans Abonnement pour continuer tout de suite, ou attends le 1er du mois.");
+    throw new HttpError(402, estGratuit(await planDe(ws)) ? "Tu as utilisé l'IA comprise dans l'offre gratuite. " + SUITE_GRATUIT : "L'enveloppe IA du mois est utilisée : ton équipe IA est en pause. Ajoute une recharge dans Abonnement pour continuer tout de suite, ou attends le 1er du mois.");
   }
   if (spent >= budget * 0.8) {
     const { count } = await admin.from("activity").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("kind", "budget_ia").ilike("summary", "80 %%").gte("created_at", monthStart());

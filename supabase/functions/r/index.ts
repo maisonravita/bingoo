@@ -1,7 +1,7 @@
 // Fonction « r » : Bingoo! Radar, Espion et Studio (modules de croissance), séparée pour des mises à jour légères.
 import { HttpError, json, readJson, refuserInvite, wrap } from "../_shared/http.ts";
 import MODELES_VIDEO from "../_shared/modeles-video.json" with { type: "json" };
-import { cr, crTxt, admin, askJson, aiBudget, aiSpent, COUT_CREDITS, RETOUCHES_MOIS, RETOUCHES_PAR_CREDIT, retoucheDirecte, retoucheAnnulee, avecRetouche, limiteMois, limitesDe, utiliseMois, creditsDepenser, creditsRendre, creditsSolde, log, quota, requireMember, setAi, type Prospect, APERCUS_GRATUITS, monthStart, marqueBlanche } from "../_shared/core.ts";
+import { cr, crTxt, estGratuit, SUITE_GRATUIT, admin, askJson, aiBudget, aiSpent, COUT_CREDITS, RETOUCHES_MOIS, RETOUCHES_PAR_CREDIT, retoucheDirecte, retoucheAnnulee, avecRetouche, limiteMois, limitesDe, utiliseMois, creditsDepenser, creditsRendre, creditsSolde, log, quota, requireMember, setAi, type Prospect, APERCUS_GRATUITS, monthStart, marqueBlanche } from "../_shared/core.ts";
 
 // Bingoo Fair (4 déc. 2026) : une construction payée en crédits qui échoue rend ses crédits (avant : seule la relance était
 // gratuite ; un client qui abandonnait avait payé pour rien). Rendus une seule fois, notés sur le projet.
@@ -1933,7 +1933,7 @@ Clés JSON : resume (une phrase), etapes (2 à 6 étapes courtes et concrètes, 
       try { await quotaMois(ws.id, ws.plan, "modifier"); }
       catch (e) {
         if ((e as HttpError).status !== 402) throw e;
-        if (await creditsSolde(ws.id) < COUT_CREDITS.modification) throw new HttpError(402, `Tu as utilisé les modifications de ton mois. Une modification en plus = ${crTxt(COUT_CREDITS.modification)} : recharge tes crédits dans Abonnement.`);
+        if (await creditsSolde(ws.id) < COUT_CREDITS.modification) throw new HttpError(402, estGratuit(ws.plan) ? `Les modifications par l'IA ne sont pas comprises dans l'offre gratuite. ${SUITE_GRATUIT}` : `Tu as utilisé les modifications de ton mois. Une modification en plus = ${crTxt(COUT_CREDITS.modification)} : recharge tes crédits dans Abonnement.`);
         await creditsDepenser(ws.id, COUT_CREDITS.modification, "Modification en plus");
         parCredit = true;
       }
