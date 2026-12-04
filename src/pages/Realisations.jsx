@@ -5,6 +5,7 @@ import mascotte from "../assets/mascotte-blanche.png";
 import { cx } from "../lib/utils";
 import { VITRINE, vitrineTriee } from "./Landing";
 import { useWs } from "../lib/ws";
+import { MODELES_SITE } from "../../supabase/functions/_shared/site-modeles-liste.ts";
 
 // « Afficher plus » de l'accueil : toutes les réalisations de Bingoo!, dans la même allure que l'accueil (ciel, mono, citron).
 // Un clic ramène sur l'accueil avec l'idée du modèle dans le champ ET le modèle retenu : la construction reprend son design.
@@ -24,7 +25,10 @@ export const choisirModele = (nav, [id, nom, , texte, genre]) => {
 export default function Realisations() {
   const nav = useNavigate();
     useEffect(() => { document.title = "Réalisations · Bingoo!"; window.scrollTo(0, 0); }, []);
-  const liste = vitrineTriee(VITRINE);
+  // 4 déc. 2026 (Jean : « nos modèles ne sont plus là ») : la page ne montrait que la vitrine (93 sites) ; elle montre
+  // maintenant toute la bibliothèque, les modèles sans fiche de vitrine à la suite
+  const liste = [...vitrineTriee(VITRINE), ...MODELES_SITE.filter((m) => !VITRINE.some((v) => v[0] === m.id) && !["trajet"].includes(m.id))
+    .map((m) => [m.id, m.nom, m.genre === "blog" ? `Blog · ${m.pour}` : `Site · ${m.pour}`, `Le site de mon activité : ${m.pour.toLowerCase()}`, m.genre === "blog" ? "blog" : "site"])];
   // 4 déc. 2026 (Jean) : tous les modèles en clair pour tout le monde
   const ws = useWs()?.ws, ouvert = true; void paye; void ws;
   const debloquer = () => nav("/abonnement?formule=explorer_pro&periode=mois");
