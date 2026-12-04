@@ -1,9 +1,9 @@
 // Accueil public de Bingoo! : page Réalisations (nouvelle allure : ciel, mono, citron)
-import { Fragment, useEffect } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import mascotte from "../assets/mascotte-blanche.png";
 import { cx } from "../lib/utils";
-import { MEILLEURS_MODELES, VITRINE, vitrineTriee } from "./Landing";
+import { MEILLEURS_MODELES, NOMS_STYLES, VIDEOS_RANGS, VITRINE, vitrineTriee } from "./Landing";
 import { useWs } from "../lib/ws";
 import { MODELES_SITE } from "../../supabase/functions/_shared/site-modeles-liste.ts";
 
@@ -21,6 +21,27 @@ export const choisirModele = (nav, [id, nom, , texte, genre]) => {
   try { sessionStorage.setItem("bingoo-modele-choisi", JSON.stringify({ id, nom, texte, genre: genre ?? "site" })); } catch { /* stockage indisponible */ }
   nav("/accueil");
 };
+
+
+// Les modèles vidéo (motion design) : la vidéo joue au survol ; un clic ramène sur l'accueil avec ce style retenu
+const STYLES_PAGE_VIDEO = ["vitrine3d", "showreel", "lancement", "typo"];
+function CarteVideo({ v: [f, nom, quoi, look], nav }) {
+  const ref = useRef(null);
+  const partir = () => {
+    if (STYLES_PAGE_VIDEO.includes(look)) { nav("/explorer/motion"); return; } // ces styles partent du site du membre, depuis la page Vidéo
+    try { localStorage.setItem("bingoo-style-video", JSON.stringify({ look, nom, at: Date.now() })); sessionStorage.setItem("bingoo-modele-choisi", JSON.stringify({ nom, look })); } catch { /* stockage indisponible */ }
+    nav("/accueil");
+  };
+  return (
+    <button onClick={partir} onMouseEnter={() => ref.current?.play().catch(() => {})} onMouseLeave={() => ref.current?.pause()} className="group overflow-hidden rounded-[20px] bg-white/75 p-2 text-left backdrop-blur-sm transition hover:-translate-y-1 hover:bg-white">
+      <div className="relative aspect-[9/16] overflow-hidden rounded-[14px] bg-[#0B1B33]">
+        <video ref={ref} poster={`/videos/${f}.jpg?v=5`} muted loop playsInline preload="none" className="h-full w-full object-cover" aria-label={`Vidéo ${nom}, faite avec Bingoo!`}><source src={`/videos/${f}.mp4?v=5`} type="video/mp4" /><source src={`/videos/${f}.webm?v=5`} type="video/webm" /></video>
+        <span className="ciel-mono absolute left-2.5 top-2.5 rounded-full bg-[#D9F96B] px-2.5 py-1 text-[10px] uppercase tracking-[.12em] text-[#0B1B33]">▶ Vidéo</span>
+      </div>
+      <span className="block px-1.5 pt-2.5 pb-1"><span className="block truncate text-[15px] font-semibold text-ink">{nom}</span><span className="block truncate text-[12.5px] text-ink-soft">{quoi}</span><span className="mt-1 block text-[11.5px] font-semibold text-[#1765E8]">Style {NOMS_STYLES[look] ?? look} →</span></span>
+    </button>
+  );
+}
 
 export default function Realisations() {
   const nav = useNavigate();
@@ -59,6 +80,11 @@ export default function Realisations() {
       </section>
 
       <main className="mx-auto max-w-[1240px] px-5 sm:px-8 pt-10 pb-24">
+        {/* 4 déc. 2026 (Jean : « rajoute-les aux modèles ») : toutes les vidéos en motion design, avant les sites */}
+        <h2 className="text-[26px] sm:text-[32px] font-medium tracking-[-.035em] text-ink">Vidéos en motion design <span className="text-ink-soft">({VIDEOS_RANGS[0].length})</span></h2>
+        <p className="mt-1.5 text-[15px] text-ink-soft">Choisis un style : Bingoo! refait la même vidéo pour ton activité.</p>
+        <div className="mt-5 mb-12 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">{VIDEOS_RANGS[0].map((v) => <CarteVideo key={v[0]} v={v} nav={nav} />)}</div>
+        <h2 className="mb-5 text-[26px] sm:text-[32px] font-medium tracking-[-.035em] text-ink">Sites, blogs et logiciels</h2>
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {liste.map((v, i) => { const [slug, nom, label] = v, cache = !ouvert && i >= OUVERTS; return (<Fragment key={slug}>
             {!ouvert && i === OUVERTS && (
