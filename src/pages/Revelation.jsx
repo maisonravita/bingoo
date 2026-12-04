@@ -879,7 +879,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
                       </div> : <p className="mt-2 text-[12.5px] text-ink-faint">Plan lancé ↓</p>}
                     </div>
                     : x.etat === "encours" ? <p className="flex items-center gap-2.5 text-ink-soft"><Coche ok={false} />Je modifie {quoiProjet}… (une à deux minutes)</p>
-                    : x.etat === "ok" ? <div><p className="flex items-center gap-2.5"><Coche ok />{x.publieA ? "Modification écrite." : app?.publie != null ? "C'est dans ton brouillon, regarde l'aperçu. Clique sur « Publier mes changements » pour le mettre en ligne." : "C'est en ligne, regarde l'aperçu."}{x.credit ? " (1 crédit utilisé)" : ""}</p><TestAtelier x={x} verif={app?.verif} apercu={app?.brouillon} />{x.faits?.length > 0 && <ul className="mt-1.5 ml-8 list-disc text-[13.5px] text-ink-soft">{x.faits.map((f) => <li key={f}>{f.charAt(0).toUpperCase() + f.slice(1)}</li>)}</ul>}{x.rates?.length > 0 && <p className="mt-1 ml-8 text-[13px] text-[#9A3412]">{x.rates.join(" ; ")}</p>}{x.versionAvant && <button onClick={() => restaurer(x.versionAvant)} disabled={occupe} title="Annuler dans les 48 h : la modification (ou le crédit) t'est rendue" className="mt-1.5 ml-8 text-[12.5px] font-semibold text-ink-soft underline-offset-2 hover:underline disabled:opacity-40">↶ Pas ce que tu voulais ? Annule, elle t'est rendue</button>}</div>
+                    : x.etat === "ok" ? <div><p className="flex items-center gap-2.5"><Coche ok />{x.publieA ? "Modification écrite." : app?.publie != null ? "C'est dans ton brouillon, regarde l'aperçu. Clique sur « Publier mes changements » pour le mettre en ligne." : "C'est en ligne, regarde l'aperçu."}{x.credit ? " (25 crédits utilisés)" : ""}</p><TestAtelier x={x} verif={app?.verif} apercu={app?.brouillon} />{x.faits?.length > 0 && <ul className="mt-1.5 ml-8 list-disc text-[13.5px] text-ink-soft">{x.faits.map((f) => <li key={f}>{f.charAt(0).toUpperCase() + f.slice(1)}</li>)}</ul>}{x.rates?.length > 0 && <p className="mt-1 ml-8 text-[13px] text-[#9A3412]">{x.rates.join(" ; ")}</p>}{x.versionAvant && <button onClick={() => restaurer(x.versionAvant)} disabled={occupe} title="Annuler dans les 48 h : la modification (ou le crédit) t'est rendue" className="mt-1.5 ml-8 text-[12.5px] font-semibold text-ink-soft underline-offset-2 hover:underline disabled:opacity-40">↶ Pas ce que tu voulais ? Annule, elle t'est rendue</button>}</div>
                       : /modifications (du|de ton) mois|Il te faut \d+ crédit/.test(x.erreur ?? "") ? <QuotaAtteint plan={ws?.plan} nav={nav} erreur={x.erreur} />
                       : <p className="text-[#B42318]">{x.erreur}</p>}
                 </Bingoo>
@@ -893,7 +893,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
                   <p>{erreur}</p>
                   {/il te manque/.test(erreur)
                     ? <button onClick={() => nav("/abonnement")} className="mt-2.5 rounded-lg bg-ink px-4 py-2 text-[13px] font-semibold text-white">Recharger mes crédits</button>
-                    : <button onClick={() => { parCredits.current = true; setErreur(null); setEssai((e) => e + 1); }} className="mt-2.5 rounded-lg bg-ink px-4 py-2 text-[13px] font-semibold text-white">Construire avec 60 crédits</button>}
+                    : <button onClick={() => { parCredits.current = true; setErreur(null); setEssai((e) => e + 1); }} className="mt-2.5 rounded-lg bg-ink px-4 py-2 text-[13px] font-semibold text-white">Construire avec mes crédits</button>}
                 </> : LIMITE_JOUR.test(erreur) ? <>
                   {/* Limite du jour : « Relancer » ne servirait à rien, on montre l'abonnement */}
                   <p>{erreur} Rien n'est perdu : ton projet t'attend ici.</p>
@@ -957,10 +957,10 @@ export function Chantier({ ws, nav, init, atelier = false }) {
               const max = conso.mod?.max ?? 30, reste = Math.max(0, max - (conso.mod?.utilise ?? 0));
               const d = conso.repart ? new Date(conso.repart) : null;
               const repart = d ? (d.getDate() === 1 ? "1er" : d.getDate()) + " " + d.toLocaleDateString("fr-FR", { month: "long" }) : null;
-              const detail = [`Modifications : ${max - reste} sur ${max} ce mois`, `Crédits : ${conso.credits} (1 par modification en plus)`, repart && `Nouvelles modifications le ${repart}`, conso.retouches && `Double-clic sur l'aperçu, outils Image et Style : sans IA, ${conso.retouches.utilise} sur ${conso.retouches.max} retouches ce mois`, "Un défaut trouvé par notre test est corrigé gratuitement, une modification annulée t'est rendue"].filter(Boolean).join("\n");
+              const detail = [`Modifications : ${max - reste} sur ${max} ce mois`, `Crédits : ${conso.credits} (25 par modification en plus)`, repart && `Nouvelles modifications le ${repart}`, conso.retouches && `Double-clic sur l'aperçu, outils Image et Style : sans IA, ${conso.retouches.utilise} sur ${conso.retouches.max} retouches ce mois`, "Un défaut trouvé par notre test est corrigé gratuitement, une modification annulée t'est rendue"].filter(Boolean).join("\n");
               return <p title={detail} className="mt-1.5 cursor-help px-1 text-[11.5px] text-ink-faint">
                 {reste > 0 ? <><b className="font-semibold text-ink-soft tabular-nums">{reste}</b> modification{reste > 1 ? "s" : ""} restante{reste > 1 ? "s" : ""} ce mois</>
-                  : conso.credits > 0 ? <>Modifications du mois utilisées : 1 crédit par demande ({conso.credits} restant{conso.credits > 1 ? "s" : ""})</>
+                  : conso.credits > 0 ? <>Modifications du mois utilisées : 25 crédits par demande ({conso.credits} restant{conso.credits > 1 ? "s" : ""})</>
                   : <>Modifications du mois utilisées · {ws?.plan === "explorer_pro" ? <button type="button" onClick={() => nav("/abonnement#lancer-pro")} className="font-semibold text-[#1765E8] underline">passer à Pro (100 par mois)</button> : <button type="button" onClick={() => nav("/abonnement")} className="font-semibold text-ink-soft underline">{GRATUITS.includes(ws?.plan) ? "prendre un abonnement" : "recharger des crédits"}</button>}{repart ? <> ou attendre le {repart}</> : null}</>}
                 <span className="text-[#2F7A4D]"> · Tu ne paies jamais nos erreurs</span>
               </p>;
@@ -1084,18 +1084,17 @@ function QuotaAtteint({ plan, nav, erreur }) {
   if (GRATUITS.includes(plan)) return (
     <div className="rounded-xl border border-[#1765E8]/30 bg-[#F1F6FF] p-3">
       <p className="font-semibold">Les modifications gratuites sont terminées.</p>
-      <p className="mt-1 text-[13.5px] text-ink-soft">Avec <b>Essentiel</b>, tu as <b>30 modifications et 5 vidéos par mois</b>, ton site en ligne à ton nom, pour 14,99 € HT par mois, sans engagement.</p>
+      <p className="mt-1 text-[13.5px] text-ink-soft">Avec <b>Essentiel</b>, tu as <b>1 000 crédits d'usage par mois</b> (30 modifications et 5 vidéos), ton site en ligne à ton nom, pour 14,99 € HT par mois, sans engagement.</p>
       <div className="mt-2.5 flex flex-wrap gap-2">
         <button onClick={() => nav("/abonnement")} className="rounded-lg bg-[#1765E8] px-3.5 py-2 text-[13px] font-semibold text-white">Prendre un abonnement</button>
-        <button onClick={() => nav("/abonnement#credits")} className="rounded-lg border border-line bg-white px-3.5 py-2 text-[13px] font-semibold">Ou acheter des crédits</button>
       </div>
     </div>
   );
   return (
     <div className="rounded-xl border border-[#1765E8]/30 bg-[#FFF6F1] p-3">
       <p className="font-semibold">{/crédit/.test(erreur) && !/modifications/.test(erreur) ? "Plus de modifications ni de crédits ce mois-ci." : "Tu as utilisé toutes tes modifications du mois."}</p>
-      {pro ? <p className="mt-1 text-[13.5px] text-ink-soft">Continue tout de suite avec des crédits (1 crédit par modification), ou attends le 1er du mois.</p>
-        : <p className="mt-1 text-[13.5px] text-ink-soft">Passe à <b>Pro</b> : <b>100 modifications et 20 vidéos par mois</b> au lieu de 30 et 5, pour 39,99 € HT par mois. Tu gardes ton SaaS et ta durée, la différence est facturée au prorata. Ou continue avec des crédits.</p>}
+      {pro ? <p className="mt-1 text-[13.5px] text-ink-soft">Continue tout de suite avec des crédits (25 crédits par modification), ou attends le 1er du mois.</p>
+        : <p className="mt-1 text-[13.5px] text-ink-soft">Passe à <b>Pro</b> : <b>4 250 crédits d'usage par mois</b> au lieu de 1 000, pour 39,99 € HT par mois. Tu gardes ton SaaS et ta durée, la différence est facturée au prorata. Ou continue avec des crédits.</p>}
       <div className="mt-2.5 flex flex-wrap gap-2">
         {!pro && <button onClick={() => nav("/abonnement#lancer-pro")} className="rounded-lg bg-[#1765E8] px-3.5 py-2 text-[13px] font-semibold text-white">Passer à Pro</button>}
         <button onClick={() => nav("/abonnement")} className="rounded-lg border border-line bg-white px-3.5 py-2 text-[13px] font-semibold">Recharger des crédits</button>

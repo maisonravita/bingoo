@@ -318,7 +318,7 @@ function Prix({ ws, type }) {
   const lancer = fondateur ?? mois("explorer_pro") ?? 14.99;
   let txt;
   if (offert) txt = <><b>Offert</b> : ta première app web est construite et mis en ligne gratuitement, sans carte bancaire. Pour le modifier en discutant ensuite : formule Essentiel, {euros(mois("explorer_pro") ?? 9.99)} par mois.</>;
-  else if (paye(ws, site ? "site" : type)) txt = deja ? <>Tu as déjà un {site ? "projet" : "SaaS"} en ligne : celui-ci coûte <b>60 crédits</b>, le premier reste en ligne.</> : <><b>Compris dans ta formule</b> : c'est {outil ? "le projet" : site ? "ton site" : "ton SaaS"} de l'abonnement, sans rien payer de plus.</>;
+  else if (paye(ws, site ? "site" : type)) txt = deja ? <>Tu as déjà un {site ? "projet" : "SaaS"} en ligne : celui-ci coûte <b>{site ? "750" : "1 500"} crédits</b>, le premier reste en ligne.</> : <><b>Compris dans ta formule</b> : c'est {outil ? "le projet" : site ? "ton site" : "ton SaaS"} de l'abonnement, sans rien payer de plus.</>;
   else if (!site && ws?.plan === "site" && actif(ws)) txt = <>Ta formule Site construit des sites. Pour {type === "app" ? "une app" : "un SaaS"}, passe à la formule Essentiel : <b>{euros(lancer)} par mois</b>.</>;
   else txt = <>Formule Essentiel : <b>{euros(lancer)} par mois</b>, sans engagement, hébergement inclus. {outil ? "Ton outil" : site ? "Ton site" : type === "app" ? "Ton app" : "Ton SaaS"} est compris dans l'abonnement.</>;
   return <p className="w-full rounded-xl bg-[#F7F7F5] px-3 py-2 text-[13.5px]">{txt}</p>;
@@ -618,8 +618,8 @@ function ChoixOffre({ busy, gratuit, payer }) {
   const [periode, setPeriode] = useState("mois");
   const F = [
     ["gratuit", "Gratuit", "0 €", "0 €", ["1 site à partir d'un modèle, à ton nom et à ta couleur", "Tu le modifies toi-même dans l'atelier (textes, images, couleurs)", "Avec le badge « Built by Bingoo! »"]],
-    ["explorer_pro", "Essentiel", "14,99 €", "149,90 €", ["1 site, SaaS, app web ou blog construit par l'IA", "30 modifications par l'IA et 5 vidéos motion design par mois", "Comptes clients et paiements sur ton Stripe"]],
-    ["lancer_pro", "Pro", "39,99 €", "399,90 €", ["Jusqu'à 3 sites, SaaS, apps web ou blogs", "100 modifications par l'IA et 20 vidéos par mois", "30 crédits offerts chaque mois", "Ton nom de domaine, sans le badge Bingoo!"]],
+    ["explorer_pro", "Essentiel", "14,99 €", "149,90 €", ["1 site, SaaS, app web ou blog construit par l'IA", "1 000 crédits d'usage par mois : 30 modifications et 5 vidéos", "Comptes clients et paiements sur ton Stripe"]],
+    ["lancer_pro", "Pro", "39,99 €", "399,90 €", ["Jusqu'à 3 sites, SaaS, apps web ou blogs", "4 250 crédits d'usage par mois : 100 modifications, 20 vidéos et 750 crédits en plus", "Ton nom de domaine, sans le badge Bingoo!"]],
   ];
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
@@ -649,8 +649,8 @@ function FenetreAbonnement({ type, busy, payer, fermer }) {
   const [periode, setPeriode] = useState("mois");
   const quoi = type === "site" ? "ton site" : type === "outil" ? "ton outil" : type === "app" ? "ton app" : "ton SaaS";
   const F = [
-    ["explorer_pro", "Essentiel", "14,99 €", "149,90 €", ["1 site ou SaaS en ligne", "Comptes clients et paiements sur ton Stripe", "30 modifications et 5 vidéos par mois"]],
-    ["lancer_pro", "Pro", "39,99 €", "399,90 €", ["Jusqu'à 3 sites ou SaaS en ligne", "Sur ton nom de domaine, sans le badge Bingoo!", "100 modifications et 20 vidéos par mois", "30 crédits offerts chaque mois"]],
+    ["explorer_pro", "Essentiel", "14,99 €", "149,90 €", ["1 site ou SaaS en ligne", "Comptes clients et paiements sur ton Stripe", "1 000 crédits d'usage par mois (30 modifications et 5 vidéos)"]],
+    ["lancer_pro", "Pro", "39,99 €", "399,90 €", ["Jusqu'à 3 sites ou SaaS en ligne", "Sur ton nom de domaine, sans le badge Bingoo!", "4 250 crédits d'usage par mois : 100 modifications, 20 vidéos et 750 crédits en plus"]],
   ];
   useEffect(() => { const f = (e) => e.key === "Escape" && fermer(); addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, [fermer]);
   return (

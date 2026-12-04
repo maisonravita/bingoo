@@ -1,4 +1,4 @@
-// Vidéo pub en motion design du SaaS : scénario écrit par l'IA (10 crédits), animation et export dans le navigateur.
+// Vidéo pub en motion design du SaaS : scénario écrit par l'IA, animation et export dans le navigateur.
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { fn } from "../lib/supabase";
@@ -85,7 +85,7 @@ export default function VideoPub({ app, lien, nu = false, angleInitial = "" }) {
     try {
       const v = await fn("r/saas-video", { workspace_id: ws.id, app_id: app.id, format, angle: angle.trim() || undefined });
       setVideos((l) => [v, ...(l ?? [])]); setSel(v); setSolde((s) => (s ?? cout) - cout); setLecture(true); window.dispatchEvent(new Event("bingoo-credits"));
-      toast("Ta vidéo est prête : 10 crédits utilisés");
+      toast("Ta vidéo est prête");
     } catch (e) { toast(e.message, "bad"); } finally { setBusy(false); }
   };
   const coutRetouche = 3;

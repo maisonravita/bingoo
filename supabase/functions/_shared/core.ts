@@ -106,7 +106,7 @@ export const FOUNDER = { plan: "explorer_pro", price: 19, places: 0 };
 /** Formule en vente : « Lancer », un seul SaaS par abonnement, payé au mois, au trimestre ou à l'année (prix affichés par mois).
  *  Plus la durée est longue, plus elle comprend de choses. Les anciennes formules (Trouver, Lancer à plusieurs) restent pour leurs abonnés. */
 export const PERIODES: Record<string, { label: string; mois: number; parMois: number; inclus: string[] }> = {
-  mois: { label: "1 mois", mois: 1, parMois: 14.99, inclus: ["1 site ou SaaS en ligne, à ton nom", "Comptes clients et paiements sur ton Stripe", "30 modifications par mois dans l'atelier", "5 vidéos motion design par mois", "Ton plan pour tes 10 premiers clients", "L'assistant IA de ton site ou SaaS"] },
+  mois: { label: "1 mois", mois: 1, parMois: 14.99, inclus: ["1 site ou SaaS en ligne, à ton nom", "Comptes clients et paiements sur ton Stripe", "1 000 crédits d'usage par mois : 30 modifications et 5 vidéos", "Ton plan pour tes 10 premiers clients", "L'assistant IA de ton site ou SaaS"] },
   an: { label: "12 mois", mois: 12, parMois: 149.9 / 12, inclus: ["Tout ce qu'il y a dans 1 mois", "149,90 € HT facturés une fois par an : 2 mois offerts"] },
 };
 // 27 nov. 2026 : un modèle gratuit + 2 formules (Essentiel, Pro). Site et Vidéo ne sont plus vendues, gardées pour les abonnés existants
@@ -117,7 +117,7 @@ export const PERIODES_PAR_PLAN: Record<string, typeof PERIODES> = {
 };
 // Pro : site ou SaaS en marque blanche, 100 modifications et 20 vidéos par mois
 PERIODES_PAR_PLAN.lancer_pro = {
-  mois: { label: "1 mois", mois: 1, parMois: 39.99, inclus: ["Jusqu'à 3 sites ou SaaS en ligne", "Sur ton nom de domaine", "Sans le badge « Built by Bingoo! » ni le « Fait avec Bingoo! » des vidéos", "100 modifications par mois dans l'atelier", "20 vidéos motion design par mois", "30 crédits offerts chaque mois", "1 000 réponses de l'assistant IA par mois"] },
+  mois: { label: "1 mois", mois: 1, parMois: 39.99, inclus: ["Jusqu'à 3 sites ou SaaS en ligne", "Sur ton nom de domaine", "Sans le badge « Built by Bingoo! » ni le « Fait avec Bingoo! » des vidéos", "4 250 crédits d'usage par mois : 100 modifications, 20 vidéos et 750 crédits en plus", "1 000 réponses de l'assistant IA par mois"] },
   an: { label: "12 mois", mois: 12, parMois: 399.9 / 12, inclus: ["Tout ce qu'il y a dans 1 mois", "399,90 € HT facturés une fois par an : 2 mois offerts"] },
 };
 // Vidéo : seulement des vidéos motion design
@@ -126,7 +126,7 @@ PERIODES_PAR_PLAN.video = {
 };
 // Site : moins cher qu'un SaaS (pas de données de marché, pas de comptes clients ni d'abonnements à gérer)
 PERIODES_PAR_PLAN.site = {
-  mois: { label: "1 mois", mois: 1, parMois: 9.99, inclus: ["Ton site en ligne, hébergement inclus", "Les demandes de tes clients reçues par e-mail et rangées", "Tes services, tes prix et tes horaires modifiables à tout moment", "Ton plan pour tes premiers clients du quartier", "30 modifications par mois dans l'atelier", "5 vidéos motion design par mois"] },
+  mois: { label: "1 mois", mois: 1, parMois: 9.99, inclus: ["Ton site en ligne, hébergement inclus", "Les demandes de tes clients reçues par e-mail et rangées", "Tes services, tes prix et tes horaires modifiables à tout moment", "Ton plan pour tes premiers clients du quartier", "1 000 crédits d'usage par mois : 30 modifications et 5 vidéos"] },
   an: { label: "12 mois", mois: 12, parMois: 7.99, inclus: ["Tout ce qu'il y a dans 1 mois", "95,88 € facturés une fois par an (2 € de moins chaque mois)", "Réponse prioritaire par e-mail"] },
 };
 /** Formules qui permettent de construire un SaaS (la formule Site ne construit que des sites) */
@@ -289,10 +289,15 @@ export const PACKS: Record<string, { label: string; price: number; credit: numbe
   l: { label: "Recharge L", price: 35, credit: 19, work: "environ 2 800 e-mails rédigés de plus" },
   p100: { label: "Recharge 100 prospects", price: 19, credit: 0, work: "100 prospects contactés de plus ce mois-ci", prospects: 100 },
   // Crédits Bingoo! : modification en plus 1, vidéo en plus 2, autre site 30, autre SaaS 60
-  c20: { label: "20 crédits", price: 9.99, credit: 0, work: "20 modifications, ou 10 vidéos", credits: 20 },
-  c60: { label: "60 crédits", price: 24.99, credit: 0, work: "1 autre SaaS, ou 2 autres sites, ou 30 vidéos", credits: 60 },
-  c150: { label: "150 crédits", price: 49.99, credit: 0, work: "2 autres SaaS et 15 vidéos", credits: 150 },
+  c20: { label: "500 crédits", price: 9.99, credit: 0, work: "20 modifications ou 10 vidéos en plus", credits: 20 },
+  c60: { label: "1 500 crédits", price: 24.99, credit: 0, work: "60 modifications ou 30 vidéos en plus", credits: 60 },
+  c150: { label: "3 750 crédits", price: 49.99, credit: 0, work: "150 modifications ou 75 vidéos en plus", credits: 150 },
 };
+/** Affichage (4 déc. 2026, Jean : « parler en 1 000 crédits » comme Lovable et Bolt) : 1 crédit interne = 25 crédits
+ *  montrés au membre. Les calculs restent en crédits internes ; tout ce qui s'affiche passe par cr(). Essentiel = 1 000 */
+export const CREDITS_AFFICHES = 25;
+export const cr = (n: number) => Math.round(Number(n ?? 0) * CREDITS_AFFICHES);
+export const crTxt = (n: number) => `${cr(n).toLocaleString("fr-FR").replace(/\u202f/g, " ")} crédit${Math.abs(cr(n)) > 1 ? "s" : ""}`;
 /** Ce que coûte chaque action en crédits Bingoo! */
 export const COUT_CREDITS = { modification: 1, video: 2, video_retouche: 1, saas: 60, site: 30, retouches: 1 };
 /** Retouches directes dans l'atelier (texte, image, couleur, police, ordre des sections) : sans IA, comprises chaque mois ;
@@ -308,7 +313,7 @@ export async function retoucheDirecte(wsId: string, plan: string | null | undefi
   // Au-delà des retouches comprises : 1 crédit au début de chaque tranche de 10
   if (utilise >= max && (utilise - max) % RETOUCHES_PAR_CREDIT === 0) {
     const { data } = await admin.rpc("credits_depenser", { p_ws: wsId, p_n: COUT_CREDITS.retouches, p_motif: `${RETOUCHES_PAR_CREDIT} retouches en plus` });
-    if (!data) throw new HttpError(402, `Tu as fait tes ${max} retouches comprises ce mois-ci. 1 crédit = ${RETOUCHES_PAR_CREDIT} retouches de plus : recharge tes crédits dans Abonnement, ou attends le 1er du mois.`);
+    if (!data) throw new HttpError(402, `Tu as fait tes ${max} retouches comprises ce mois-ci. ${crTxt(1)} = ${RETOUCHES_PAR_CREDIT} retouches de plus : recharge tes crédits dans Abonnement, ou attends le 1er du mois.`);
   }
   const debite = utilise >= max && (utilise - max) % RETOUCHES_PAR_CREDIT === 0;
   const { data: ligne } = await admin.from("activity").insert({ workspace_id: wsId, kind: "retouche", summary: quoi.slice(0, 80) }).select("id").single();
@@ -335,7 +340,7 @@ export async function creditsDepenser(wsId: string, n: number, motif: string) {
   if (error) throw new HttpError(500, "Crédits : " + error.message);
   if (!data) {
     const solde = await creditsSolde(wsId);
-    throw new HttpError(402, `Il te faut ${n} crédit${n > 1 ? "s" : ""} (tu en as ${solde}). Recharge tes crédits dans Abonnement.`);
+    throw new HttpError(402, `Il te faut ${crTxt(n)} (tu en as ${cr(solde)}). Recharge tes crédits dans Abonnement.`);
   }
 }
 /** Rend des crédits (travail qui a échoué). */

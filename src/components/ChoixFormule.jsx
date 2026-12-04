@@ -4,7 +4,7 @@ import { cx } from "../lib/utils";
 
 // Repli si le serveur ne répond pas : mêmes valeurs que PERIODES dans supabase/functions/_shared/core.ts
 export const PERIODES_LOCAL = [
-  { key: "mois", label: "1 mois", mois: 1, parMois: 14.99, inclus: ["1 site ou SaaS en ligne, à ton nom", "Comptes clients et paiements sur ton Stripe", "30 modifications par mois dans l'atelier", "5 vidéos motion design par mois"] },
+  { key: "mois", label: "1 mois", mois: 1, parMois: 14.99, inclus: ["1 site ou SaaS en ligne, à ton nom", "Comptes clients et paiements sur ton Stripe", "1 000 crédits d'usage par mois : 30 modifications et 5 vidéos"] },
   { key: "an", label: "12 mois", mois: 12, parMois: 149.9 / 12, inclus: ["Tout ce qu'il y a dans 1 mois", "149,90 € HT facturés une fois par an : 2 mois offerts"] },
 ];
 const eur = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ","));

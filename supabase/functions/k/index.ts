@@ -511,6 +511,8 @@ const routes: Record<string, (req: Request, b: Body) => Promise<unknown>> = {
   },
   async "billing-recharge"(req, b) {
     const { ws, userId } = await requireMember(req, b.workspace_id);
+    // 4 déc. 2026 (Jean) : les crédits sont réservés aux abonnés (comme Lovable et Bolt) : un compte gratuit prend d'abord une formule
+    if (/^c\d+$/.test(String(b.pack ?? "")) && ["essai", "explorer", "", null, undefined].includes((ws as any).plan)) throw new HttpError(402, "Les crédits servent à aller au-delà de ton mois : ils sont réservés aux abonnés. Choisis d'abord Essentiel ou Pro.");
     return await recharge(ws, userId, String(b.pack ?? ""));
   },
   async "abonnement-arret"(req, b) {

@@ -509,7 +509,7 @@ function DossierLancement({ s }) {
   const [d, setD] = useState(() => { try { return JSON.parse(localStorage.getItem(cle) || "null"); } catch { return null; } });
   const [ouvert, setOuvert] = useState(false), [busy, setBusy] = useState(false);
   const faire = async () => {
-    if (!window.confirm("Préparer le dossier de lancement de " + s.nom + " ? Il coûte 2 crédits (rendus si ça échoue).")) return;
+    if (!window.confirm("Préparer le dossier de lancement de " + s.nom + " ? Il coûte 50 crédits (rendus si ça échoue).")) return;
     setBusy(true);
     try { const r = await fn("r/dossier-saas", { workspace_id: ws.id, saas_id: s.id }); setD(r.dossier); setOuvert(true); try { localStorage.setItem(cle, JSON.stringify(r.dossier)); } catch { /* stockage plein */ } }
     catch (x) { toast(x.message, "bad"); } finally { setBusy(false); }
@@ -517,7 +517,7 @@ function DossierLancement({ s }) {
   const bloc = (t, contenu) => contenu && (Array.isArray(contenu) ? contenu.length > 0 : true) && <section className="mt-5"><h3 className="text-[15px] font-bold">{t}</h3>{Array.isArray(contenu) ? <ul className="mt-1.5 list-disc space-y-1 pl-5 text-[14.5px]">{contenu.map((x, i) => <li key={i}>{typeof x === "string" ? x : <><b>{x.nom}</b> : {x.note}</>}</li>)}</ul> : <p className="mt-1.5 text-[14.5px] leading-relaxed">{contenu}</p>}</section>;
   return (
     <>
-      <button onClick={() => (d ? setOuvert(true) : faire())} disabled={busy} className="mt-2 w-full rounded-xl border border-ink/15 bg-white px-4 py-2.5 text-[14px] font-bold hover:border-ink/40 disabled:opacity-50">{busy ? "Préparation du dossier… (30 s)" : d ? "Voir mon dossier de lancement" : "Dossier de lancement · 2 crédits"}</button>
+      <button onClick={() => (d ? setOuvert(true) : faire())} disabled={busy} className="mt-2 w-full rounded-xl border border-ink/15 bg-white px-4 py-2.5 text-[14px] font-bold hover:border-ink/40 disabled:opacity-50">{busy ? "Préparation du dossier… (30 s)" : d ? "Voir mon dossier de lancement" : "Dossier de lancement · 50 crédits"}</button>
       {ouvert && d && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4" onClick={() => setOuvert(false)}>
           <div className="max-h-[88vh] w-full max-w-2xl overflow-auto rounded-2xl bg-white p-6 text-ink" onClick={(e) => e.stopPropagation()}>
@@ -1781,15 +1781,15 @@ function Construire({ projet }) {
     catch (x) {
       // Un autre SaaS que celui de l'abonnement : il s'ajoute pour 60 crédits, après confirmation
       if (!/crédits/.test(x.message ?? "")) { toast(x.message, "bad"); return; }
-      if (!await demander(`${x.message}\n\nLancer ce SaaS pour 60 crédits ?`, { ok: "Lancer pour 60 crédits" })) return;
-      try { await fn("r/saas-construire", { workspace_id: ws.id, projet_id: projet.id, credits: true }); await charger(); toast("60 crédits utilisés : Bingoo! construit ton nouveau SaaS"); }
+      if (!await demander(`${x.message}\n\nLancer ce SaaS pour 1 500 crédits ?`, { ok: "Lancer pour 1 500 crédits" })) return;
+      try { await fn("r/saas-construire", { workspace_id: ws.id, projet_id: projet.id, credits: true }); await charger(); toast("1 500 crédits utilisés : Bingoo! construit ton nouveau SaaS"); }
       catch (y) { toast(y.message, "bad"); if (/Recharge/.test(y.message ?? "")) nav("/abonnement#credits"); }
     }
   };
   const modifier = async (e) => {
     e.preventDefault();
     setEnvoi(true);
-    try { const r = await fn("r/saas-app-modifier", { workspace_id: ws.id, app_id: app.id, ecran: ecran || "nouveau", demande }); setDemande(""); await charger(); toast(`Bingoo! code ta modification : l'aperçu arrive dans une minute${r?.credit ? " (1 crédit utilisé)" : ""}`); }
+    try { const r = await fn("r/saas-app-modifier", { workspace_id: ws.id, app_id: app.id, ecran: ecran || "nouveau", demande }); setDemande(""); await charger(); toast(`Bingoo! code ta modification : l'aperçu arrive dans une minute${r?.credit ? " (25 crédits utilisés)" : ""}`); }
     catch (x) { toast(x.message, "bad"); if (/Recharge/.test(x.message ?? "")) nav("/abonnement#credits"); } finally { setEnvoi(false); }
   };
   if (app === undefined) return null;
@@ -2152,7 +2152,7 @@ function OngletBlog({ app, appel, onChange }) {
   const champ = "w-full rounded-lg border border-black/10 px-2.5 py-2";
   const boutonsAide = (cible, poser) => (
     <div className="flex flex-wrap items-center gap-1.5 text-[12.5px]">
-      <span className="opacity-60">Aide à l'écriture, 1 crédit :</span>
+      <span className="opacity-60">Aide à l'écriture, 25 crédits :</span>
       {[["plan", "Un plan"], ["relecture", "Relire mon texte"], ["titres", "Des titres"]].map(([m, l]) => <button key={m} type="button" onClick={() => demanderAide(m, cible, poser)} disabled={!!busy} className="rounded-full border border-black/15 px-2.5 py-1 font-semibold hover:bg-black/5 disabled:opacity-40">{busy === "aide-" + m ? "…" : l}</button>)}
     </div>
   );

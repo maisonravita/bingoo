@@ -27,8 +27,8 @@ const BOUTON = "mt-6 w-full rounded-full bg-white px-5 py-3 text-[15px] font-med
 // « Lancer à plusieurs » obtenu par code promo voyait « Ta formule : Aucune »)
 const NOMS_FORMULE = { business: "Lancer à plusieurs", site: "Site", video: "Vidéo", explorer: "Trouver", explorer_pro: "Essentiel", lancer_pro: "Pro" };
 const PLANS_DEFAUT = [
-  { key: "explorer_pro", label: "Essentiel", price: 14.99, periodes: [{ key: "mois", parMois: 14.99, inclus: ["1 site ou SaaS en ligne, à ton nom", "Comptes clients et paiements sur ton Stripe", "30 modifications par mois dans l'atelier", "5 vidéos motion design par mois", "Ton plan pour tes 10 premiers clients", "L'assistant IA de ton site ou SaaS"] }, { key: "an", total: 99.9 }] },
-  { key: "lancer_pro", label: "Pro", price: 39.99, periodes: [{ key: "mois", parMois: 39.99, inclus: ["Jusqu'à 3 sites ou SaaS en ligne", "Sur ton nom de domaine", "Sans le badge « Built by Bingoo! » ni le « Fait avec Bingoo! » des vidéos", "100 modifications par mois dans l'atelier", "20 vidéos motion design par mois", "30 crédits offerts chaque mois", "1 000 réponses de l'assistant IA par mois"] }, { key: "an", total: 249.9 }] },
+  { key: "explorer_pro", label: "Essentiel", price: 14.99, periodes: [{ key: "mois", parMois: 14.99, inclus: ["1 site ou SaaS en ligne, à ton nom", "Comptes clients et paiements sur ton Stripe", "1 000 crédits d'usage par mois : 30 modifications et 5 vidéos", "Ton plan pour tes 10 premiers clients", "L'assistant IA de ton site ou SaaS"] }, { key: "an", total: 99.9 }] },
+  { key: "lancer_pro", label: "Pro", price: 39.99, periodes: [{ key: "mois", parMois: 39.99, inclus: ["Jusqu'à 3 sites ou SaaS en ligne", "Sur ton nom de domaine", "Sans le badge « Built by Bingoo! » ni le « Fait avec Bingoo! » des vidéos", "4 250 crédits d'usage par mois : 100 modifications, 20 vidéos et 750 crédits en plus", "1 000 réponses de l'assistant IA par mois"] }, { key: "an", total: 249.9 }] },
 ];
 const Coche = () => <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white/[.12]"><svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg></span>;
 
@@ -127,7 +127,7 @@ function Credits({ ai, packs, busy, onBuy, saas }) {
 // Crédits Bingoo! : une modification en plus, une vidéo en plus, un autre site ou SaaS
 const ACTIONS_CREDITS = [["Une modification en plus", "modification", "au-delà de celles du mois"], ["Une vidéo en plus", "video", "au-delà de celles du mois"], ["10 retouches en plus", "retouches", "texte, image, couleur, au-delà des comprises"], ["Un autre site", "site", "au-delà de ceux compris"], ["Un autre SaaS", "saas", "au-delà de ceux compris"]];
 // Ce que l'abonné a utilisé ce mois-ci, face aux limites de sa formule
-const LIGNES_MOIS = [["construire", "Constructions de SaaS", "Reconstruire ou repartir de zéro"], ["modifier", "Modifications dans l'Atelier", "Au-delà : 1 crédit la modification"], ["videos", "Vidéos motion design", "Au-delà : 2 crédits la vidéo"], ["retouches", "Retouches directes", "Texte, image, couleur, police, sans IA · au-delà : 1 crédit les 10"], ["tiktok", "Recherches TikTok", "Vidéos et comptes à étudier"], ["pareil", "Scripts « Faire pareil »", "Une vidéo TikTok adaptée à ton SaaS"], ["scripts", "Lots de 10 scripts vidéo", "Prêts à tourner, 40 par mois"]];
+const LIGNES_MOIS = [["construire", "Constructions de SaaS", "Reconstruire ou repartir de zéro"], ["modifier", "Modifications dans l'Atelier", "Au-delà : 25 crédits la modification"], ["videos", "Vidéos motion design", "Au-delà : 50 crédits la vidéo"], ["retouches", "Retouches directes", "Texte, image, couleur, police, sans IA · au-delà : 25 crédits les 10"], ["tiktok", "Recherches TikTok", "Vidéos et comptes à étudier"], ["pareil", "Scripts « Faire pareil »", "Une vidéo TikTok adaptée à ton SaaS"], ["scripts", "Lots de 10 scripts vidéo", "Prêts à tourner, 40 par mois"]];
 function MoisEnCours({ l }) {
   if (!l?.mois) return null;
   const ia = l.ia ?? { pct: 0 };
@@ -160,8 +160,15 @@ function MoisEnCours({ l }) {
   );
 }
 
-function CreditsBingoo({ c, packs, busy, onBuy, payments }) {
+function CreditsBingoo({ c, packs, busy, onBuy, payments, gratuit }) {
   if (!packs.length) return null;
+  // 4 déc. 2026 (Jean) : recharges réservées aux abonnés, comme chez Lovable et Bolt
+  if (gratuit) return (
+    <section id="credits" className="mt-20 scroll-mt-6">
+      <p className="text-[13px] text-white/50">Au-delà de ton mois</p><h2 className="mt-1 text-[34px] sm:text-[44px] font-medium leading-none tracking-[-.04em]">Les crédits</h2>
+      <p className="mt-4 max-w-[640px] text-[14px] text-white/60">Chaque formule donne des crédits d'usage chaque mois (1 000 avec Essentiel, 4 250 avec Pro). Quand tu as tout utilisé, tu recharges : 500 crédits pour 9,99 €, 1 500 pour 24,99 €, 3 750 pour 49,99 €. Les recharges sont réservées aux abonnés : choisis d'abord ta formule.</p>
+    </section>
+  );
   return (
     <section id="credits" className="mt-20 scroll-mt-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -172,7 +179,7 @@ function CreditsBingoo({ c, packs, busy, onBuy, payments }) {
         {ACTIONS_CREDITS.map(([l, k, sous]) => (
           <div key={k} className="rounded-2xl border border-white/10 bg-white/[.03] px-4 py-3 backdrop-blur-xl">
             <p className="text-[13.5px] font-medium">{l}</p>
-            <p className="mt-0.5 text-[12.5px] text-white/50"><b className="text-white">{c?.couts?.[k] ?? { modification: 1, video: 2, site: 30, saas: 60, retouches: 1 }[k]} crédit{["modification", "retouches"].includes(k) ? "" : "s"}</b> · {sous}</p>
+            <p className="mt-0.5 text-[12.5px] text-white/50"><b className="text-white">{c?.couts?.[k] ?? { modification: 25, video: 50, site: 750, saas: 1500, retouches: 25 }[k]} crédit{["modification", "retouches"].includes(k) ? "" : "s"}</b> · {sous}</p>
           </div>))}
       </div>
       <div className="mt-4 grid gap-4 sm:grid-cols-3">
@@ -184,7 +191,7 @@ function CreditsBingoo({ c, packs, busy, onBuy, payments }) {
             <button disabled={!!busy || !payments} onClick={() => onBuy(p.key)} className={BOUTON}>{busy === p.key ? "…" : "Acheter"}</button>
           </div>); })}
       </div>
-      <p className="mt-4 text-[12px] text-white/40">Paiement unique, sans abonnement, facture fournie. Tes crédits ne périment pas tant que ton abonnement est actif. Une action qui échoue te rend ses crédits.</p>
+      <p className="mt-4 text-[12px] text-white/40">Paiement unique, facture fournie. Tes crédits ne périment pas tant que ton abonnement est actif. Une action qui échoue te rend ses crédits.</p>
       {c?.mouvements?.length > 0 && (
         <details className="mt-3 text-[13px]"><summary className="cursor-pointer text-white/50">Historique</summary>
           <ul className="mt-2 space-y-1">{c.mouvements.map((m, i) => <li key={i} className="flex justify-between gap-3"><span>{m.motif} <span className="text-white/35">· {new Date(m.at).toLocaleDateString("fr-FR")}</span></span><b className={cx("tnum", m.delta > 0 ? "text-[#8BE28B]" : "")}>{m.delta > 0 ? "+" : ""}{m.delta}</b></li>)}</ul>
@@ -324,7 +331,7 @@ export default function Abonnement() {
     {!saas && <Quota q={quota} pack={pPack} payments={payments} busy={busy} onBuy={(k) => go("billing-recharge", undefined, k)} />}
     {!saas && <Garantie g={gar} />}
     {saas ? <MoisEnCours l={lim} /> : ai && <AiGauge ai={ai} saas={saas} />}
-    {saas ? <CreditsBingoo c={credits} packs={cPacks} payments={payments} busy={busy} onBuy={(k) => go("billing-recharge", undefined, k)} />
+    {saas ? <CreditsBingoo c={credits} packs={cPacks} payments={payments} busy={busy} gratuit={["essai", "explorer", "", null, undefined].includes(ws.plan)} onBuy={(k) => go("billing-recharge", undefined, k)} />
       : <Credits saas={saas} ai={ai} packs={packs.filter((p) => !p.prospects)} busy={busy} onBuy={(k) => go("billing-recharge", undefined, k)} />}
   </>);
   return (

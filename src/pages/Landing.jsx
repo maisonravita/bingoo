@@ -589,8 +589,8 @@ function TarifsVerre({ versIdee }) {
   const LUEUR = "border-[#BFE3FF]/60 shadow-[0_0_0_1px_rgba(160,210,255,.25),0_0_42px_rgba(90,170,255,.35),inset_0_0_36px_rgba(140,200,255,.18)]";
   const cartes = [
     ["Gratuit", "0 €", "", "sans carte bancaire", ["1 site à partir d'un modèle, à ton nom et à ta couleur", "Tu le modifies toi-même dans l'atelier", "Avec le badge « Built by Bingoo! »"], "Commencer gratuitement"],
-    ["Essentiel", annee ? "149,90 €" : "14,99 €", annee ? "/an" : "/mois", annee ? "HT, 2 mois offerts" : "HT, sans engagement · 2 mois offerts à l'année", ["1 site ou SaaS en ligne", "Comptes clients et paiements sur ton Stripe", "30 modifications et 5 vidéos par mois"], "Commencer"],
-    ["Pro", annee ? "399,90 €" : "39,99 €", annee ? "/an" : "/mois", annee ? "HT, 2 mois offerts" : "HT, sans engagement · 2 mois offerts à l'année", ["Jusqu'à 3 sites ou SaaS en ligne", "Sur ton nom de domaine, sans le badge Bingoo!", "100 modifications et 20 vidéos par mois", "30 crédits offerts chaque mois"], "Commencer"],
+    ["Essentiel", annee ? "149,90 €" : "14,99 €", annee ? "/an" : "/mois", annee ? "HT, 2 mois offerts" : "HT, sans engagement · 2 mois offerts à l'année", ["1 site ou SaaS en ligne", "Comptes clients et paiements sur ton Stripe", "1 000 crédits d'usage par mois (30 modifications et 5 vidéos)"], "Commencer"],
+    ["Pro", annee ? "399,90 €" : "39,99 €", annee ? "/an" : "/mois", annee ? "HT, 2 mois offerts" : "HT, sans engagement · 2 mois offerts à l'année", ["Jusqu'à 3 sites ou SaaS en ligne", "Sur ton nom de domaine, sans le badge Bingoo!", "4 250 crédits d'usage par mois : 100 modifications, 20 vidéos et 750 crédits en plus"], "Commencer"],
   ];
   return (
     <div className="relative isolate mt-12 overflow-hidden rounded-[36px] bg-[#030303] px-5 pb-10 pt-24 text-white shadow-[0_50px_100px_-50px_rgba(11,27,51,.8)] sm:px-10 sm:pt-32">

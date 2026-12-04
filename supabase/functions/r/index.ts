@@ -1,7 +1,7 @@
 // Fonction « r » : Bingoo! Radar, Espion et Studio (modules de croissance), séparée pour des mises à jour légères.
 import { HttpError, json, readJson, refuserInvite, wrap } from "../_shared/http.ts";
 import MODELES_VIDEO from "../_shared/modeles-video.json" with { type: "json" };
-import { admin, askJson, aiBudget, aiSpent, COUT_CREDITS, RETOUCHES_MOIS, RETOUCHES_PAR_CREDIT, retoucheDirecte, retoucheAnnulee, avecRetouche, limiteMois, limitesDe, utiliseMois, creditsDepenser, creditsRendre, creditsSolde, log, quota, requireMember, setAi, type Prospect, APERCUS_GRATUITS, monthStart, marqueBlanche } from "../_shared/core.ts";
+import { cr, crTxt, admin, askJson, aiBudget, aiSpent, COUT_CREDITS, RETOUCHES_MOIS, RETOUCHES_PAR_CREDIT, retoucheDirecte, retoucheAnnulee, avecRetouche, limiteMois, limitesDe, utiliseMois, creditsDepenser, creditsRendre, creditsSolde, log, quota, requireMember, setAi, type Prospect, APERCUS_GRATUITS, monthStart, marqueBlanche } from "../_shared/core.ts";
 
 // Bingoo Fair (4 déc. 2026) : une construction payée en crédits qui échoue rend ses crédits (avant : seule la relance était
 // gratuite ; un client qui abandonnait avait payé pour rien). Rendus une seule fois, notés sur le projet.
@@ -74,7 +74,7 @@ async function videoComprise(wsId: string, plan?: string | null) {
 const coutAutre = (type?: string) => (["site", "outil"].includes(String(type ?? "")) ? COUT_CREDITS.site : COUT_CREDITS.saas);
 const MSG_AUTRE = (solde: number, type?: string, plan?: string) => {
   const c = coutAutre(type), quoi = c === COUT_CREDITS.site ? "site" : "SaaS", n = Math.max(1, limitesDe(plan).projets ?? 1);
-  return `Ton abonnement comprend ${n > 1 ? `${n} sites ou SaaS` : "1 site ou SaaS"}, déjà construit${n > 1 ? "s" : ""}. Un autre ${quoi} coûte ${c} crédits (les autres restent en ligne)${solde < c ? ` : il te manque ${c - solde} crédits` : ""}${n < 3 ? ". Avec Pro, tu en as jusqu'à 3" : ""}.`;
+  return `Ton abonnement comprend ${n > 1 ? `${n} sites ou SaaS` : "1 site ou SaaS"}, déjà construit${n > 1 ? "s" : ""}. Un autre ${quoi} coûte ${crTxt(c)} (les autres restent en ligne)${solde < c ? ` : il te manque ${crTxt(c - solde)}` : ""}${n < 3 ? ". Avec Pro, tu en as jusqu'à 3" : ""}.`;
 };
 /** Logo de l'espace (fichier rangé dans le stockage, sans table) : { url, couleur } ou null. */
 async function logoEspace(wsId: string): Promise<{ url: string; couleur: string | null } | null> {
@@ -875,7 +875,7 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     // Crédits déjà rendus après un échec (Bingoo Fair) : la relance se paie de nouveau, sinon le projet serait offert
     const dejaRendu = !!(ex as any)?.paiement_modif?.construction_rendue && ex?.statut === "erreur";
     if (dejaRendu && !req.headers.get("x-cron-key")) {
-      if (b.credits !== true) throw new HttpError(402, `Ta construction précédente a échoué et ses crédits t'ont été rendus. La relancer coûte de nouveau ${coutAutre((pr.data as any)?.idee?.type)} crédits.`);
+      if (b.credits !== true) throw new HttpError(402, `Ta construction précédente a échoué et ses crédits t'ont été rendus. La relancer coûte de nouveau ${crTxt(coutAutre((pr.data as any)?.idee?.type))}.`);
       parCredits = true;
     }
     if (!ex && !req.headers.get("x-cron-key")) {
@@ -1621,7 +1621,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
           const n = -(depenses ?? []).reduce((t: number, x: any) => t + Number(x.delta || 0), 0);
           if (n > 0) await creditsRendre(ws.id, n, "Modification annulée : crédits rendus");
           await log(ws.id, "modif_rendue", `Modification annulée et rendue (${acts?.length ?? 0} modification(s), ${n} crédit(s))`);
-          return { ok: true, rendue: { modifications: acts?.length ?? 0, credits: n } };
+          return { ok: true, rendue: { modifications: acts?.length ?? 0, credits: cr(n) } };
         }
       }
       return { ok: true };
@@ -1933,7 +1933,7 @@ Clés JSON : resume (une phrase), etapes (2 à 6 étapes courtes et concrètes, 
       try { await quotaMois(ws.id, ws.plan, "modifier"); }
       catch (e) {
         if ((e as HttpError).status !== 402) throw e;
-        if (await creditsSolde(ws.id) < COUT_CREDITS.modification) throw new HttpError(402, "Tu as utilisé les modifications de ton mois. Une modification en plus = 1 crédit : recharge tes crédits dans Abonnement.");
+        if (await creditsSolde(ws.id) < COUT_CREDITS.modification) throw new HttpError(402, `Tu as utilisé les modifications de ton mois. Une modification en plus = ${crTxt(COUT_CREDITS.modification)} : recharge tes crédits dans Abonnement.`);
         await creditsDepenser(ws.id, COUT_CREDITS.modification, "Modification en plus");
         parCredit = true;
       }
@@ -1993,11 +1993,11 @@ Clés JSON : resume (une phrase), etapes (2 à 6 étapes courtes et concrètes, 
     const { ask } = await import("../_shared/core.ts");
     const reponse = await ask(`Question du membre : « ${question} »\n\nSon compte : ${contexte}`, { fast: true, maxTokens: 500, cacheSystem: true, system: `Tu es l'assistance de Bingoo! (bingoo.fr), en français, en tutoyant, en 2 à 5 phrases simples, concrètes, sans jargon.
 Bingoo! crée pour des commerçants, artisans et indépendants : des sites, des SaaS et apps, des vidéos motion design, et aide à trouver les premiers clients.
-Offres : Gratuit (1 site à partir d'un modèle, à son nom et sa couleur, modifié à la main dans l'atelier, avec le badge Bingoo! ; pas de vidéo gratuite) ; Essentiel 14,99 € HT/mois (1 site ou SaaS en ligne, 30 modifications, 5 vidéos par mois) ; Pro 39,99 € HT/mois (jusqu'à 3 sites ou SaaS, nom de domaine, sans badge, 100 modifications, 20 vidéos par mois). Pack de démarrage 9,99 € une fois. Crédits : 1 par modification en plus, 2 par vidéo en plus, 30 un autre site, 60 un autre SaaS. Les anciennes formules (Site, Lancer, Lancer Pro, Vidéo) restent valables pour ceux qui les ont.
+Offres : Gratuit (1 site à partir d'un modèle, à son nom et sa couleur, modifié à la main dans l'atelier, avec le badge Bingoo! ; pas de vidéo gratuite) ; Essentiel 14,99 € HT/mois (1 site ou SaaS en ligne, 30 modifications, 5 vidéos par mois) ; Pro 39,99 € HT/mois (jusqu'à 3 sites ou SaaS, nom de domaine, sans badge, 100 modifications, 20 vidéos par mois). Crédits : 1 par modification en plus, 2 par vidéo en plus, 30 un autre site, 60 un autre SaaS. Les anciennes formules (Site, Lancer, Lancer Pro, Vidéo) restent valables pour ceux qui les ont.
 Ce qu'il faut savoir :
-- L'atelier (menu Mon SaaS ou Atelier) : on écrit ce qu'on veut changer, Bingoo! le fait. Gratuit et sans limite : modifier un texte (clic sur le texte), remplacer une image (outil Image), choisir les polices (outil Police), réordonner les sections (outil Sections). Les autres demandes comptent dans les modifications du mois (30 en Essentiel, 100 en Pro), puis 1 crédit chacune.
+- L'atelier (menu Mon SaaS ou Atelier) : on écrit ce qu'on veut changer, Bingoo! le fait. Gratuit et sans limite : modifier un texte (clic sur le texte), remplacer une image (outil Image), choisir les polices (outil Police), réordonner les sections (outil Sections). Les autres demandes comptent dans les modifications du mois (30 en Essentiel, 100 en Pro), puis 25 crédits chacune (une vidéo en plus : 50 crédits).
 - Tu ne paies jamais nos erreurs : un défaut trouvé par le test de Bingoo! est corrigé gratuitement, et une modification annulée dans les 48 h (« Pas ce que tu voulais ? Annule ») est rendue.
-- Crédits : rechargeables dans Abonnement. Vidéo pub : dans Vidéos. Nom de domaine et retrait du badge « Built by Bingoo! » : formule Pro.
+- Crédits : Essentiel = 1 000 crédits par mois, Pro = 4 250 ; recharges réservées aux abonnés (500 crédits 9,99 €, 1 500 crédits 24,99 €, 3 750 crédits 49,99 €) dans Abonnement. Vidéo pub : dans Vidéos. Nom de domaine et retrait du badge « Built by Bingoo! » : formule Pro.
 - Paiements des clients du membre : sur son propre compte Stripe, Bingoo! ne prend aucune commission.
 - Arrêter l'abonnement : Abonnement, en un clic.
 Si tu ne sais pas, si c'est un bug que tu ne peux pas régler, un remboursement, une facture ou une question sensible : dis-le franchement et invite à cliquer sur le bouton « Parler à un humain » sous la conversation (réponse par e-mail sous 48 h ouvrées). N'invente jamais une fonction, un prix ni une gratuité : seuls sont gratuits les points listés ci-dessus.` });
@@ -2025,7 +2025,9 @@ Si tu ne sais pas, si c'est un bug que tu ne peux pas régler, un remboursement,
       admin.from("credits").select("delta").eq("workspace_id", ws.id).gt("delta", 0),
     ]);
     const total = (entrees ?? []).reduce((n, x) => n + Number(x.delta), 0);
-    return { solde: await creditsSolde(ws.id), total, mouvements: data ?? [], couts: COUT_CREDITS };
+    // Affichage en crédits « Bingoo! » (×25, 4 déc. 2026) : solde, total, mouvements et coûts
+    const couts = Object.fromEntries(Object.entries(COUT_CREDITS).map(([k, v]) => [k, cr(v)]));
+    return { solde: cr(await creditsSolde(ws.id)), total: cr(total), mouvements: (data ?? []).map((m: any) => ({ ...m, delta: cr(m.delta) })), couts };
   },
   // Vidéo pub en motion design : l'IA écrit le scénario (10 crédits), la page l'anime et l'exporte en vidéo
   async "saas-video"(req, b) {
