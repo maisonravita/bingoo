@@ -2,6 +2,17 @@
 import { HttpError, json, readJson, refuserInvite, wrap } from "../_shared/http.ts";
 import MODELES_VIDEO from "../_shared/modeles-video.json" with { type: "json" };
 import { admin, askJson, aiBudget, aiSpent, COUT_CREDITS, RETOUCHES_MOIS, RETOUCHES_PAR_CREDIT, retoucheDirecte, retoucheAnnulee, avecRetouche, limiteMois, limitesDe, utiliseMois, creditsDepenser, creditsRendre, creditsSolde, log, quota, requireMember, setAi, type Prospect, APERCUS_GRATUITS, monthStart, marqueBlanche } from "../_shared/core.ts";
+
+// Bingoo Fair (4 déc. 2026) : une construction payée en crédits qui échoue rend ses crédits (avant : seule la relance était
+// gratuite ; un client qui abandonnait avait payé pour rien). Rendus une seule fois, notés sur le projet.
+async function rendreConstruction(appId: string, wsId: string) {
+  const { data } = await admin.from("saas_apps").select("paiement_modif").eq("id", appId).maybeSingle();
+  const n = Number((data as any)?.paiement_modif?.construction_credits ?? 0);
+  if (!n || (data as any)?.paiement_modif?.construction_rendue) return;
+  await creditsRendre(wsId, n, "Construction échouée : crédits rendus");
+  await admin.from("saas_apps").update({ paiement_modif: { ...((data as any).paiement_modif ?? {}), construction_rendue: true } }).eq("id", appId);
+}
+
 // Identifiant de l'app sur les stores (bundle iOS = paquet Android) : fr.bingoo.<slug>, lettres et chiffres seulement
 const identifiantStore = (slug: string) => "fr.bingoo." + (String(slug).toLowerCase().replace(/[^a-z0-9]+/g, "").replace(/^[0-9]+/, "") || "app").slice(0, 40);
 import { radarCron, radarGetConfig, radarSetConfig, radarToProspect, scanRadar } from "../_shared/radar.ts";
@@ -857,10 +868,16 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     if (ws.plan === "essai" && !offert) throw new HttpError(402, "La construction fait partie des offres payantes : choisis Essentiel ou Pro dans Abonnement pour que Bingoo! construise ton projet.");
     if (!pr || pr.statut !== "pret") throw new HttpError(404, "Projet introuvable");
     if (ws.plan === "site" && !["site", "outil"].includes((pr.data as any)?.idee?.type)) throw new HttpError(402, "Ta formule Site construit des sites web, des outils et des jeux. Pour un SaaS, passe à la formule Essentiel.");
-    const { data: ex } = await admin.from("saas_apps").select("id, statut, maj, etape").eq("projet_id", pr.id).maybeSingle();
+    const { data: ex } = await admin.from("saas_apps").select("id, statut, maj, etape, paiement_modif").eq("projet_id", pr.id).maybeSingle();
     if (ex?.statut === "en_cours" && Date.now() - new Date(ex.maj).getTime() < 10 * 60e3) return { id: ex.id, statut: "en_cours" };
     // Un seul SaaS par abonnement (toutes formules) : un autre SaaS = 60 crédits, sauf le changement annuel de la durée 12 mois (il remplace le premier)
     let remplacer: string[] = [], parCredits = false;
+    // Crédits déjà rendus après un échec (Bingoo Fair) : la relance se paie de nouveau, sinon le projet serait offert
+    const dejaRendu = !!(ex as any)?.paiement_modif?.construction_rendue && ex?.statut === "erreur";
+    if (dejaRendu && !req.headers.get("x-cron-key")) {
+      if (b.credits !== true) throw new HttpError(402, `Ta construction précédente a échoué et ses crédits t'ont été rendus. La relancer coûte de nouveau ${coutAutre((pr.data as any)?.idee?.type)} crédits.`);
+      parCredits = true;
+    }
     if (!ex && !req.headers.get("x-cron-key")) {
       const au = await autreSaas(ws as { id: string; periode?: string; plan?: string });
       if (au.deja) {
@@ -888,11 +905,13 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     if (id) await admin.from("saas_apps").update({ statut: "en_cours", brouillon: null, erreur: null, etape: essai2 ? "Démarrage (2e essai)" : "Démarrage", maj: new Date().toISOString() }).eq("id", id);
     else id = (await admin.from("saas_apps").insert({ projet_id: pr.id, workspace_id: ws.id, slug: nouveauSlug(nom), etape: "Démarrage" }).select("id").single()).data!.id;
     await log(ws.id, "construire", `Construction du SaaS ${nom}`);
+    if (parCredits) await admin.from("saas_apps").update({ paiement_modif: { construction_credits: coutAutre(typeP), at: new Date().toISOString() } }).eq("id", id!);
     // Logo de l'espace : rangé dans le projet pour que la construction le pose (sauf si le projet a déjà le sien)
     { const lg = await logoEspace(ws.id); if (lg?.url) await admin.from("saas_projets").update({ data: { ...(pr.data as any), logo_espace: lg.url } }).eq("id", pr.id); }
     const travail = saasConstruire(id!, lancerEcran).catch(async (e) => {
       console.error("construire", e);
       await admin.from("saas_apps").update({ statut: ex?.statut === "pret" ? "pret" : "erreur", erreur: String(e?.message ?? e).slice(0, 300), etape: null }).eq("id", id!);
+      if (ex?.statut !== "pret") await rendreConstruction(id!, ws.id).catch((x) => console.error("rendre construction", x));
     });
     // deno-lint-ignore no-explicit-any
     const rt = (globalThis as any).EdgeRuntime;
@@ -2465,7 +2484,7 @@ JSON seul : { "objets": ["description anglaise courte et précise de l'objet 1 (
       for (const ecran of vides) await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/r/saas-app-ecran`, { method: "POST", headers: { "content-type": "application/json", "x-cron-key": cle }, body: JSON.stringify({ app_id: a.id, ecran, ws: a.workspace_id }) }).catch(() => null);
     }
     for (const a of (bloquees ?? []) as any[]) {
-      if (/2e essai/.test(a.etape ?? "")) { await admin.from("saas_apps").update({ statut: "erreur", erreur: "La construction n'a pas abouti. Relance-la : la plupart du temps, le deuxième passage réussit.", etape: null }).eq("id", a.id); continue; }
+      if (/2e essai/.test(a.etape ?? "")) { await admin.from("saas_apps").update({ statut: "erreur", erreur: "La construction n'a pas abouti. Tes crédits t'ont été rendus s'il y en avait. Relance-la : la plupart du temps, le deuxième passage réussit.", etape: null }).eq("id", a.id); await rendreConstruction(a.id, a.workspace_id).catch(() => null); continue; }
       await admin.from("saas_apps").update({ etape: "Démarrage (2e essai)", maj: new Date(Date.now() - 11 * 60e3).toISOString() }).eq("id", a.id);
       await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/r/saas-construire`, { method: "POST", headers: { "content-type": "application/json", "x-cron-key": cle }, body: JSON.stringify({ workspace_id: a.workspace_id, projet_id: a.projet_id }) }).catch(() => null);
     }
