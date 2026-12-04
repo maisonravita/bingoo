@@ -1180,9 +1180,13 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
   // la modification est rendue (modifications du mois et crédits), et le membre le lit dans l'atelier.
   async "saas-app-verif-brouillon"(req, b) {
     const { ws } = await membreOuCron(req, b.workspace_id);
-    const { data: app } = await admin.from("saas_apps").select("id, version, verif, brouillon").eq("id", String(b.app_id ?? "")).eq("workspace_id", ws.id).maybeSingle();
+    const { data: app } = await admin.from("saas_apps").select("id, version, verif, brouillon, spec").eq("id", String(b.app_id ?? "")).eq("workspace_id", ws.id).maybeSingle();
     if (!app) throw new HttpError(404, "Application introuvable");
     const br = app.brouillon as any, t = br?._test;
+    // 4 déc. 2026 (test de Jean, Silhouette : « enlève les images » jamais publié) : un écran que la modification n'a pas
+    // touché (même code qu'en ligne) ne bloque pas sa publication ; seuls les écrans nouveaux ou changés comptent
+    const codeEnLigne = new Map<string, string>(((app.spec as any)?.ecrans ?? []).map((e: any) => [String(e.id), JSON.stringify(e.code ?? null)]));
+    const inchange = (id: string) => { const e = (br?.ecrans ?? []).find((x: any) => x.id === id); return !!e && codeEnLigne.has(id) && codeEnLigne.get(id) === JSON.stringify(e.code ?? null); };
     if (!t || t.phase !== "en_cours") return { etat: "rien" };
     // Résultats d'un passage déjà dépassé (une correction est arrivée entre-temps) : ignorés
     if (b.passage != null && Number(b.passage) !== Number(t.passages ?? 0)) return { etat: "ancien" };
@@ -1192,7 +1196,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
     const ids = new Set(ecrans.map((e) => e.id));
     const resultats = (Array.isArray(b.resultats) ? b.resultats : []).filter((r: any) => ids.has(r?.id)).map((r: any) => ({ id: String(r.id), ok: !!r.ok, erreur: r.erreur ? String(r.erreur).slice(0, 700) : null }));
     if (!resultats.length) return { etat: "rien" };
-    const casses = resultats.filter((r: any) => !r.ok && !(t.reste_avant ?? []).includes(r.id));
+    const casses = resultats.filter((r: any) => !r.ok && !(t.reste_avant ?? []).includes(r.id) && !inchange(r.id));
     const { publierBrouillon } = await import("../_shared/app-owner.ts");
     if (!casses.length) {
       await publierBrouillon(app.id, resultats, `Modification testée avant publication (${t.titre}) : les ${resultats.length} écrans fonctionnent. Elle est en ligne.`);
