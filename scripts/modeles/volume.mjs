@@ -12,7 +12,13 @@ export const design = {
   polices: { titres: "Inter Tight", texte: "Inter Tight" },
   couleurs: { background: FOND, foreground: NOIR, primary: NOIR, on_primary: "#FFFFFF", card: "#FFFFFF", muted: "#F0EFEB", border: "#E3E2DD", muted_foreground: DOUX, accent: "#B8743F", secondary: "#FFFFFF", ring: NOIR, on_accent: "#FFFFFF" },
 };
-export const images = [];
+// 4 déc. 2026 (Jean : « pour ça, mets une vraie image ») : photos générées pour le modèle (pas de banque d'images)
+export const images = [
+  { id: "IMG_1", pour: "hero", taille: "landscape_16_9", prompt: "Architectural photograph of a modern single-storey house clad in vertical dark wood slats with a steep black metal roof, large floor-to-ceiling glass window reflecting a warm sunset sky, a few trees in the foreground, golden hour light, clean minimal composition, high detail, no text, no logo, no people" },
+  { id: "IMG_2", pour: "maisons", taille: "landscape_4_3", prompt: "Architectural photograph of a contemporary wooden house among pine trees in south-west France, horizontal cedar cladding, large glass sliding doors, soft morning light, minimal, high detail, no text, no people" },
+  { id: "IMG_3", pour: "maisons", taille: "landscape_4_3", prompt: "Architectural photograph of a modern stone and timber house on a hillside in Provence, flat roof, terrace with olive trees, warm afternoon light, minimal, high detail, no text, no people" },
+  { id: "IMG_4", pour: "maisons", taille: "landscape_4_3", prompt: "Architectural photograph of a black timber-clad house with a gabled roof on the edge of a forest in Brittany, large window glowing at dusk, minimal, high detail, no text, no people" },
+];
 export const nav = [{ mot: "Maisons", ancre: "maisons" }, { mot: "Approche", ancre: "approche" }, { mot: "Contact", ancre: "contact" }];
 // Façade : ciel couchant, toit noir en pente, bardage vertical, baie qui reflète la lumière, feuillage en halos
 const FACADE = (h = "clamp(320px, 38vw, 520px)", decal = 0) => `<div class="vo-facade" style="height:${h}" aria-hidden="true">
@@ -52,13 +58,14 @@ export const sections = [
     .vo-baie { position: absolute; top: 36%; bottom: 0; width: 22%; background: linear-gradient(160deg, #FFE3B8 0%, #F5A35E 40%, #8C4A26 100%); border: 6px solid #141414; transform: skewY(9deg); transform-origin: left; box-shadow: inset 0 0 40px rgb(255 200 120 / .6); }
     .vo-baie::after { content: ""; position: absolute; inset: 0 48% 0 auto; width: 3px; background: #141414; }
     .vo-feuilles { position: absolute; left: -4%; bottom: -10%; width: 34%; height: 80%; background: radial-gradient(circle at 30% 40%, #6B7A2A 0 14%, transparent 15%), radial-gradient(circle at 55% 30%, #8A8F33 0 12%, transparent 13%), radial-gradient(circle at 45% 60%, #4E5A1E 0 18%, transparent 19%), radial-gradient(circle at 20% 70%, #79862C 0 16%, transparent 17%), radial-gradient(circle at 70% 65%, #5D6B24 0 15%, transparent 16%); filter: blur(1.5px); }
+    .vo-photo { display: block; width: 100%; height: clamp(320px, 38vw, 540px); object-fit: cover; border-radius: 2px; }
     @media (max-width: 767px) { #hero .vo-mots span:nth-child(n+4) { display: none; } }
   </style>
   <div class="vo-in">
     <h1>vo<em>l</em>ume</h1>
     <div class="vo-mots"><span>Lumière</span><span>Espace</span><span>Forme</span><span>Silence</span><span>Précision</span></div>
     <div class="vo-liens"><a href="#approche">À propos</a><a href="#maisons">Maisons</a><a href="#contact">Lieux</a><a href="#maisons">Réalisations</a><a href="#contact">Contact</a></div>
-    ${FACADE()}
+    <img class="vo-photo" src="IMG_1" alt="Maison à bardage bois et grande baie vitrée au coucher du soleil">
   </div>
 </section>` },
   { id: "maisons", html: `<section id="maisons" class="section vo-ma" aria-labelledby="maisons-h">
@@ -75,9 +82,9 @@ export const sections = [
   <div class="vo-in">
     <div class="vo-tete"><h2 id="maisons-h">Maisons</h2><span>2019 — 2026</span></div>
     <div class="vo-g">
-      <figure>${FACADE("280px", -6)}<figcaption><b>Maison des Pins</b><span>Landes · 160 m²</span></figcaption></figure>
-      <figure>${FACADE("280px", 10)}<figcaption><b>Maison Talus</b><span>Drôme · 120 m²</span></figcaption></figure>
-      <figure>${FACADE("280px", -14)}<figcaption><b>Maison Lisière</b><span>Bretagne · 210 m²</span></figcaption></figure>
+      <figure><img class="vo-photo" style="height:280px" src="IMG_2" alt="Maison en bois parmi les pins"><figcaption><b>Maison des Pins</b><span>Landes · 160 m²</span></figcaption></figure>
+      <figure><img class="vo-photo" style="height:280px" src="IMG_3" alt="Maison de pierre et de bois à flanc de colline"><figcaption><b>Maison Talus</b><span>Drôme · 120 m²</span></figcaption></figure>
+      <figure><img class="vo-photo" style="height:280px" src="IMG_4" alt="Maison noire en bordure de forêt"><figcaption><b>Maison Lisière</b><span>Bretagne · 210 m²</span></figcaption></figure>
     </div>
   </div>
 </section>` },
@@ -111,4 +118,4 @@ export const sections = [
   </div>
 </footer>` },
 ];
-export const journal = ["Plan : hero (nom géant, façade bois dessinée en CSS), maisons, approche, contact — sans photo"];
+export const journal = ["Plan : hero (nom géant, photo de maison), maisons (3 photos), approche, contact"];

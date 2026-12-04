@@ -341,6 +341,32 @@ function Reflexion({ pense, enCours }) {
   );
 }
 const IDEES_SAAS = ["Ajoute une page de tarifs", "Ajoute un tableau de bord de mes ventes", "Ajoute une page d'aide pour mes clients", "Ajoute un export CSV", "Change les couleurs"];
+// 4 déc. 2026 (Jean : « l'atelier fort inspiré d'Elementor ») : panneau d'éléments ; un clic prépare la demande
+// d'ajout (rien n'est envoyé sans le bouton, une modification n'est jamais dépensée par erreur)
+const ELEMENTS = [
+  ["Titre", "M5 5h14M12 5v14", "Ajoute un grand titre"], ["Texte", "M5 7h14M5 12h14M5 17h9", "Ajoute un paragraphe de texte"],
+  ["Bouton", "M4 9h16v6H4zM9 12h6", "Ajoute un bouton"], ["Image", "M4 5h16v14H4zM4 15l5-5 5 5 3-3 3 3", "Ajoute une image"],
+  ["À propos", "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1.5-4 4.5-6 8-6s6.5 2 8 6", "Ajoute une section à propos"], ["Services", "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z", "Ajoute une section de services"],
+  ["Tarifs", "M12 3v18M16 7H10a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6H7", "Ajoute une section de tarifs"], ["Questions", "M9 9a3 3 0 1 1 4 2.8c-.8.4-1 1-1 1.7M12 17h.01", "Ajoute une section de questions fréquentes"],
+  ["Avis clients", "M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z", "Ajoute une section d'avis clients"], ["Chiffres", "M4 20V10M10 20V4M16 20v-7M22 20H2", "Ajoute une section de chiffres clés"],
+  ["Galerie", "M3 3h8v8H3zM13 3h8v5h-8zM13 10h8v11h-8zM3 13h8v8H3z", "Ajoute une galerie"], ["Équipe", "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM17 11a3 3 0 1 0 0-6M3 20c1-3.5 3.5-5 6-5s5 1.5 6 5M15 15c2.5 0 5 1.5 6 5", "Ajoute une section équipe"],
+  ["Horaires", "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2", "Ajoute les horaires d'ouverture"], ["Contact", "M4 6h16v12H4zM4 7l8 6 8-6", "Ajoute une section contact"],
+  ["Carte", "M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4z", "Ajoute une carte avec notre adresse"], ["Nouvelle page", "M6 3h9l5 5v13H6zM14 3v6h6M12 12v6M9 15h6", "Ajoute une nouvelle page "],
+];
+const STYLE_SOMBRE = `.atelier-sombre{background:#1C1D20!important}
+.atelier-sombre .at-panneau{background:#26282C!important;border-color:#34373C!important}
+.atelier-sombre .at-panneau .bg-white,.atelier-sombre .at-barre .bg-white{background:#2F3236!important}
+.atelier-sombre .at-panneau .text-ink,.atelier-sombre .at-barre .text-ink{color:#ECECEC!important}
+.atelier-sombre .at-panneau .text-ink-soft,.atelier-sombre .at-barre .text-ink-soft{color:#B9BCC2!important}
+.atelier-sombre .at-panneau .text-ink-faint,.atelier-sombre .at-barre .text-ink-faint{color:#8B8F96!important}
+.atelier-sombre .at-panneau .border-line,.atelier-sombre .at-barre .border-line{border-color:#3A3D42!important}
+.atelier-sombre .at-panneau [class*="bg-[#F"],.atelier-sombre .at-panneau [class*="bg-[#E"],.atelier-sombre .at-barre [class*="bg-[#F"]{background:#34373C!important}
+.atelier-sombre .at-panneau textarea,.atelier-sombre .at-panneau select,.atelier-sombre .at-panneau input{color:#ECECEC!important;background-color:transparent}
+.atelier-sombre .at-panneau select{background:#2F3236!important}
+.atelier-sombre .at-panneau,.atelier-sombre .at-panneau p,.atelier-sombre .at-panneau li,.atelier-sombre .at-panneau span{color:#E2E3E6}
+.atelier-sombre .at-panneau .bg-ink{background:#ECECEC!important;color:#1C1D20!important}
+.atelier-sombre .at-panneau .bg-ink svg{color:#1C1D20}
+.atelier-sombre .at-cadre{border-color:#34373C!important;box-shadow:0 30px 80px -40px rgba(0,0,0,.8)!important}`;
 const IDEES_SITE = ["Change la couleur du site", "Rends l'accroche plus chaleureuse", "Ajoute une question sur les délais", "Mets mes tarifs à jour", "Ajoute une section à propos"];
 // Un vrai problème trouvé par le robot (journal de vérification) : pastille orange, pas une coche verte
 const Alerte = () => <span className="grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full bg-[#FDECD8] text-[11px] font-black text-[#0F4FC0]">!</span>;
@@ -369,6 +395,8 @@ export function Chantier({ ws, nav, init, atelier = false }) {
   const [ecran, setEcran] = useState("");
   const [occupe, setOccupe] = useState(false), [modifEtape, setModifEtape] = useState("");
   const [vue, setVue] = useState("ordi");
+  const [panneau, setPanneau] = useState("chat"); // atelier : "chat" | "elements"
+  const [chercheEl, setChercheEl] = useState("");
   const [cle, setCle] = useState(0);
   // Outils de l'atelier : modifier un texte en cliquant dessus, pointer un élément, joindre des images, revenir en arrière
   const [outil, setOutil] = useState(null); // null | "texte" | "pointer" | "commenter" | "sections" | "image" | "police"
@@ -768,9 +796,10 @@ export function Chantier({ ws, nav, init, atelier = false }) {
   const verifTxt = app?.verif?.phase === "fini" ? ((app.verif.reste ?? []).length ? `Terminé : ${ecrans.length} écrans écrits et testés, ${(app.verif.reste ?? []).length} encore à corriger` : `Terminé : ${ecrans.length} écrans écrits et testés, tout fonctionne`) : app?.verif?.phase === "en_cours" ? `En ligne : ${ecrans.length} écrans écrits, les tests continuent en arrière-plan` : `Terminé : ${ecrans.length} écrans écrits`;
 
   return (
-    <div className="flex h-screen flex-col bg-[#FAF9F6]">
+    <div className={cx("flex h-screen flex-col bg-[#FAF9F6]", atelier && "atelier-sombre")}>
+      {atelier && <style>{STYLE_SOMBRE}</style>}
       {/* Barre du haut */}
-      <header className="flex h-14 shrink-0 items-center gap-2 sm:gap-3 bg-[#0B1B33] px-3 sm:px-4 text-white">
+      <header className={cx("flex h-14 shrink-0 items-center gap-2 sm:gap-3 px-3 sm:px-4 text-white", atelier ? "bg-[#26282C] border-b border-[#34373C]" : "bg-[#0B1B33]")}>
         <span className="flex items-center"><Logo inverse height={24} /></span>
         <span className="mx-1 hidden sm:block h-5 w-px bg-white/20" />
         <span className="grid h-7 w-7 place-items-center rounded-lg text-[13px] font-black text-white transition-colors duration-700" style={{ background: couleur }}>{(nom ?? c.nom ?? "?").charAt(0).toUpperCase()}</span>
@@ -780,6 +809,11 @@ export function Chantier({ ws, nav, init, atelier = false }) {
         </span>
         {!fini && dureeTexte && <span title="Temps réel médian, construction et tests compris, sur les 30 derniers jours" className="hidden md:inline text-[12px] text-white/55">{dureeTexte} en général</span>}
         <div className="flex-1" />
+        {atelier && fini && <div className="hidden md:flex items-center gap-1 rounded-lg px-1" role="group" aria-label="Taille de l'aperçu">
+          {[["ordi", "Ordinateur", "M3 5h18v11H3zM8 20h8M12 16v4"], ["tab", "Tablette", "M6 3h12v18H6zM11 18h2"], ["tel", "Téléphone", "M8 3h8v18H8zM11 18h2"]].map(([k, l, d]) => <button key={k} type="button" onClick={() => setVue(k)} title={l} aria-label={l} aria-pressed={vue === k}
+            className={cx("grid h-9 w-10 place-items-center rounded-md border-b-2 transition", vue === k ? "border-white text-white" : "border-transparent text-white/55 hover:text-white")}><svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d={d} /></svg></button>)}
+        </div>}
+        {atelier && fini && <div className="flex-1 hidden md:block" />}
         {fini && <a href={lien} target="_blank" rel="noreferrer" className="hidden sm:inline-flex rounded-full border border-white/25 px-3 py-1.5 text-[13.5px] font-semibold hover:bg-white/10">Ouvrir ↗</a>}
         {fini && <BoutonPartager lien={lien} nom={nom} estSite={estSite} app={app} action={async (corps) => { try { await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, ...corps }); await recharger(); if (corps.quoi === "abandonner") setCle((k) => k + 1); } catch (x) { setEchanges((l) => [...l, { moi: corps.quoi === "publier" ? "Publier mes changements" : "Mode brouillon", etat: "ko", erreur: x.message }]); } }} />}
         <button onClick={() => { if (!atelier) ecrire(CLE_CHANTIER, null); nav("/explorer/projets"); }} disabled={!fini && !atelier}
@@ -788,8 +822,22 @@ export function Chantier({ ws, nav, init, atelier = false }) {
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         {/* La conversation */}
-        <section className="flex min-h-0 flex-col border-line bg-white lg:w-[440px] lg:shrink-0 lg:border-r max-lg:h-[46vh] max-lg:border-b">
-          <div ref={fil} className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-5">
+        <section className="at-panneau flex min-h-0 flex-col border-line bg-white lg:w-[440px] lg:shrink-0 lg:border-r max-lg:h-[46vh] max-lg:border-b">
+          {atelier && <div className="flex shrink-0 border-b border-line text-[13px] font-semibold" role="tablist">
+            {[["chat", "Discuter"], ["elements", "Éléments"]].map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={panneau === k} onClick={() => setPanneau(k)} className={cx("flex-1 border-b-2 py-3 transition", panneau === k ? "border-[#ECECEC] text-ink" : "border-transparent text-ink-faint hover:text-ink-soft")}>{l}</button>)}
+          </div>}
+          {atelier && panneau === "elements" && <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+            <input value={chercheEl} onChange={(e) => setChercheEl(e.target.value)} placeholder="Chercher un élément…" className="w-full rounded-md border border-line bg-white px-3 py-2 text-[13px] outline-none" />
+            <p className="mt-4 mb-2 text-[11.5px] font-semibold uppercase tracking-wider text-ink-faint">▾ Éléments Bingoo!</p>
+            <div className="grid grid-cols-2 gap-2">
+              {ELEMENTS.filter(([l]) => !chercheEl.trim() || l.toLowerCase().includes(chercheEl.trim().toLowerCase())).map(([l, d, phrase]) => <button key={l} type="button" disabled={!fini}
+                onClick={() => { setDemande(phrase); setPanneau("chat"); setTimeout(() => { saisieRef.current?.focus(); const n = phrase.length; saisieRef.current?.setSelectionRange?.(n, n); }, 30); }}
+                className="flex aspect-[1.15] flex-col items-center justify-center gap-2.5 rounded-md border border-line bg-white text-[12.5px] text-ink-soft transition hover:border-ink-faint hover:text-ink disabled:opacity-40">
+                <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>{l}</button>)}
+            </div>
+            <p className="mt-4 text-[12px] leading-relaxed text-ink-faint">Un clic prépare la demande dans « Discuter » : précise-la si tu veux, puis envoie. Rien n'est utilisé avant l'envoi.</p>
+          </div>}
+          <div ref={fil} hidden={atelier && panneau === "elements"} className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-5">
             {atelier ? (
               <Bingoo>
                 <p>Bienvenue dans l'atelier de <b>{nom || quoiProjet}</b>. {fini ? "Essaie-le à droite, puis dis-moi ce que tu veux changer, en une phrase." : "J'ouvre ton SaaS…"}</p>
@@ -970,8 +1018,8 @@ export function Chantier({ ws, nav, init, atelier = false }) {
 
         {/* L'aperçu */}
         <section className="flex min-h-0 flex-1 flex-col p-3 sm:p-4">
-          <div className="mb-2.5 flex flex-wrap items-center gap-2">
-            <div className="flex rounded-lg border border-line bg-white p-0.5 text-[12.5px] font-semibold">
+          <div className="at-barre mb-2.5 flex flex-wrap items-center gap-2">
+            <div className={cx("flex rounded-lg border border-line bg-white p-0.5 text-[12.5px] font-semibold", atelier && fini && "md:hidden")}>
               {[["ordi", "Ordinateur"], ["tel", "Téléphone"]].map(([k, l]) => <button key={k} onClick={() => setVue(k)} className={cx("rounded-md px-2.5 py-1", vue === k ? "bg-ink text-white" : "text-ink-soft")}>{l}</button>)}
             </div>
             <div className="flex rounded-lg border border-line bg-white p-0.5 text-[12.5px] font-semibold">
@@ -990,7 +1038,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
               <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" /></svg>
             </button>
           </div>
-          <div className={cx("relative mx-auto min-h-0 w-full flex-1 overflow-hidden rounded-xl border border-line bg-white shadow-[0_30px_80px_-50px_rgba(21,23,42,.5)] transition-[max-width] duration-500", vue === "tel" ? "max-w-[390px]" : "max-w-none")}>
+          <div className={cx("at-cadre relative mx-auto min-h-0 w-full flex-1 overflow-hidden rounded-xl border border-line bg-white shadow-[0_30px_80px_-50px_rgba(21,23,42,.5)] transition-[max-width] duration-500", vue === "tel" ? "max-w-[390px]" : vue === "tab" ? "max-w-[820px]" : "max-w-none")}>
             {fini ? <iframe ref={cadreRef} key={cle} title={`Aperçu de ${nom}`} src={lienApercu} onLoad={() => pousserOutil()} className={cx("absolute inset-0 h-full w-full border-0", outil && "ring-2 ring-inset ring-[#1765E8]")} />
               : specEnDirect(app?.brouillon ?? (app?.statut === "pret" ? app?.spec : null)) ? <EnDirect app={app} etape={etape} /> : <Assemblage nom={nom} couleur={couleur} ecrans={ecrans} ecrits={ecrits} etape={etape} enPause={LIMITE_JOUR.test(erreur ?? "")} />}
             <input ref={fichierImage} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; remplacerImage(f); }} />
