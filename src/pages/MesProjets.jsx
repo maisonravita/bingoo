@@ -118,7 +118,7 @@ export default function MesProjets() {
                 <button type="button" onClick={() => nav(cat === "video" ? "/explorer/motion" : "/explorer/nouveau")} className="mt-5 rounded-xl bg-white px-5 py-3 text-[15px] font-semibold text-[#141417] hover:bg-[#E9E9EC]">{cat === "video" ? "Créer ma première vidéo" : "Créer mon premier projet"}</button>
               </div>
             ) : (
-              <div className="grid gap-x-4 gap-y-7 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="grid gap-x-5 gap-y-8 sm:grid-cols-2 2xl:grid-cols-3">
                 {visibles.map((p) => {
                   const nom = p.nom || p.metier || "Mon projet";
                   return (
@@ -128,8 +128,8 @@ export default function MesProjets() {
                         <span className={`absolute bottom-3 left-3 rounded-md px-2 py-1 text-[12px] font-semibold backdrop-blur ${EN_LIGNE(p.statut) ? "bg-black/70 text-white" : p.statut === "erreur" ? "bg-[#8E1F0B]/90 text-white" : "bg-[#FFF1A8] text-[#4F4700]"}`}>{ETAT(p.statut)}</span>
                         <span className="absolute inset-0 grid place-items-center rounded-xl bg-black/45 opacity-0 transition-opacity group-hover:opacity-100"><span className="rounded-xl bg-white px-4 py-2 text-[14px] font-semibold text-[#141417]">Ouvrir l'atelier</span></span>
                       </button>
-                      <div className="mt-3 flex items-start justify-between gap-3">
-                        <div className="min-w-0">
+                      <div className="mt-3 flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+                        <div className="min-w-0 flex-1 basis-[140px]">
                           <p className="truncate text-[15px] font-medium">{nom}</p>
                           <p className="mt-0.5 text-[12.5px] text-[#77777F]">{GENRE[p.type] ?? "Projet"} · {date(p.maj || p.at)}</p>
                         </div>
