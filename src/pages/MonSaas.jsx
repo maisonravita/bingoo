@@ -169,7 +169,7 @@ function Textes({ m, charger }) {
         : <input maxLength={max} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} className={champCls} />}</label>
   );
   return (
-    <Carte className="mt-4" titre="Textes et prix" sous="Change les phrases de ton site et tes formules toi-même, en direct : sans IA et sans utiliser de modification."
+    <Carte className="mt-4" titre="Textes et prix" sous="Change les phrases de ton site et tes formules toi-même, en direct : sans utiliser de modification."
       actions={<Bouton onClick={() => { setOuvert(!ouvert); if (!ouvert) setF(init()); }}>{ouvert ? "Fermer" : "Modifier"}</Bouton>}>
       {!ouvert ? (
         <div className="grid gap-2 text-[13px] text-[#616161] sm:grid-cols-2">
@@ -621,7 +621,7 @@ function Video({ m }) {
 }
 
 // ---------------------------------------------------------------- Réglages du SaaS, rangés comme les paramètres de Shopify
-const SECTIONS = [["encaisser", "Paiements", "stripe"], ["blog", "Blog", null], ["pages", "Pages", null], ["photos", "Photos", null], ["automatisations", "Automatisations", null], ["seo", "Référencement", null], ["domaine", "Nom de domaine", "domaine"], ["connecteurs", "Connecteurs", null], ["emails", "E-mails", null], ["ia", "Assistant IA", null], ["prix", "Prix testés", null], ["lancement", "Kit de lancement", null], ["croissance", "Croissance", null], ["jumeau", "Nouveautés du modèle", null], ["monde", "Visibilité et revente", null], ["mobile", "Application mobile", null], ["versions", "Versions", null], ["code", "Code source", null]];
+const SECTIONS = [["encaisser", "Paiements", "stripe"], ["blog", "Blog", null], ["pages", "Pages", null], ["photos", "Photos", null], ["automatisations", "Automatisations", null], ["seo", "Référencement", null], ["domaine", "Nom de domaine", "domaine"], ["connecteurs", "Connecteurs", null], ["emails", "E-mails", null], ["ia", "Assistant intégré", null], ["prix", "Prix testés", null], ["lancement", "Kit de lancement", null], ["croissance", "Croissance", null], ["jumeau", "Nouveautés du modèle", null], ["monde", "Visibilité et revente", null], ["mobile", "Application mobile", null], ["versions", "Versions", null], ["code", "Code source", null]];
 function Reglages({ m, charger }) {
   const loc = useLocation();
   const nav = useNavigate();
@@ -630,7 +630,7 @@ function Reglages({ m, charger }) {
   const connus = new Set(ONGLETS_APP.map(([k]) => k));
   return (
     <>
-      <Tete titre="Réglages du projet" sous={`Les réglages de ${m.nom} : paiements, domaine, e-mails, assistant IA, versions et code.`} />
+      <Tete titre="Réglages du projet" sous={`Les réglages de ${m.nom} : paiements, domaine, e-mails, assistant intégré, versions et code.`} />
       <div className="grid gap-4 md:grid-cols-[220px_1fr]">
         <Carte pad={false} className="h-fit">
           <nav className="p-1.5">
@@ -775,11 +775,11 @@ function CeQuiMarche({ m }) {
 
 // Une analyse IA refusée : on dit clairement pourquoi, et ce qui reste disponible
 function ErreurIA({ err, garde }) {
-  const limite = /enveloppe IA|limite d'utilisation|Pause de sécurité/.test(err);
+  const limite = /enveloppe IA|enveloppe du mois|limite d'utilisation|Pause de sécurité/.test(err);
   return (
     <div className={cx("mt-3 rounded-xl px-4 py-3 text-left text-[13px]", limite ? "bg-[#FFF4E5] text-[#5E4200]" : "bg-[#FEE9E7] text-[#8E1F0B]")}>
-      <p className="font-semibold">{limite ? "L'IA de ton mois est épuisée" : "L'analyse n'a pas abouti"}</p>
-      <p className="mt-0.5">{limite ? "Tu as utilisé toute l'IA comprise dans ta formule ce mois-ci. Elle repart le 1er du mois, ou tout de suite avec une recharge." : err}{garde ? " Ta dernière analyse reste affichée ci-dessous." : ""}</p>
+      <p className="font-semibold">{limite ? "Ton mois Bingoo! est épuisé" : "L'analyse n'a pas abouti"}</p>
+      <p className="mt-0.5">{limite ? "Tu as utilisé tout ce que comprend ta formule ce mois-ci. Ça repart le 1er du mois, ou tout de suite avec une recharge." : err}{garde ? " Ta dernière analyse reste affichée ci-dessous." : ""}</p>
       {limite && <a href="#/abonnement" className="mt-2 inline-block font-semibold underline">Ajouter une recharge</a>}
     </div>
   );
@@ -829,7 +829,7 @@ function TikTok({ m }) {
               <li>4. 6 idées de vidéos pour {m.nom}, prêtes à filmer</li>
             </ul>
             <Bouton principal className="mt-4" disabled={busy} onClick={() => lancer(false)}>{busy ? "Analyse en cours…" : "Lancer l'analyse TikTok"}</Bouton>
-            <p className="mt-2 text-[12px] text-[#8A8A8A]">Utilise l'IA comprise dans ta formule ce mois-ci. Le résultat reste enregistré ici, tu le retrouves à chaque visite.</p>
+            <p className="mt-2 text-[12px] text-[#8A8A8A]">Compris dans ta formule ce mois-ci. Le résultat reste enregistré ici, tu le retrouves à chaque visite.</p>
             {err && <ErreurIA err={err} />}
           </div>
         ) : (

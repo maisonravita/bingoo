@@ -198,10 +198,10 @@ export function BingooIA({ go }) {
       <div className="relative z-[1] mx-auto max-w-[1200px]">
         <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-16">
           <div>
-            <div className="flex lg:justify-start"><Badge sombre>Bingoo! dans ton IA</Badge></div>
-            <h2 className="mt-6 text-[34px] sm:text-[52px] font-medium leading-[1.04] tracking-[-.045em]">Demande à ton IA.<br /><span className="text-[#D9F96B]">Elle fouille dans Bingoo!</span></h2>
-            <p className="mt-5 max-w-[480px] text-[17px] leading-[1.55] text-white/70">Branche Bingoo! à ton IA : Claude, ChatGPT, Le Chat, Gemini, Perplexity… Pose ta question comme tu la penses : ton IA cherche dans les SaaS suivis et te répond avec leurs vrais chiffres.</p>
-            <button onClick={go} className="mt-8 inline-flex items-center gap-2 rounded-full bg-[#D9F96B] px-7 py-3.5 text-[15px] font-semibold text-[#0B1B33] hover:bg-[#E6FB92] transition" style={{ fontFamily: "'Plus Jakarta Sans', Geist, system-ui, sans-serif", textTransform: "uppercase", letterSpacing: ".12em", fontSize: 12 }}>Brancher Bingoo! à mon IA →</button>
+            <div className="flex lg:justify-start"><Badge sombre>Bingoo! dans ton assistant</Badge></div>
+            <h2 className="mt-6 text-[34px] sm:text-[52px] font-medium leading-[1.04] tracking-[-.045em]">Demande à ton assistant.<br /><span className="text-[#D9F96B]">Elle fouille dans Bingoo!</span></h2>
+            <p className="mt-5 max-w-[480px] text-[17px] leading-[1.55] text-white/70">Branche Bingoo! à ton assistant : Claude, ChatGPT, Le Chat, Gemini, Perplexity… Pose ta question comme tu la penses : ton assistant cherche dans les SaaS suivis et te répond avec leurs vrais chiffres.</p>
+            <button onClick={go} className="mt-8 inline-flex items-center gap-2 rounded-full bg-[#D9F96B] px-7 py-3.5 text-[15px] font-semibold text-[#0B1B33] hover:bg-[#E6FB92] transition" style={{ fontFamily: "'Plus Jakarta Sans', Geist, system-ui, sans-serif", textTransform: "uppercase", letterSpacing: ".12em", fontSize: 12 }}>Brancher Bingoo! à mon assistant →</button>
             <p className="mt-3 text-[13px] text-white/50">Essai gratuit, sans carte. Les chiffres complets sont inclus dans la formule Essentiel.</p>
           </div>
 
@@ -218,7 +218,7 @@ export function BingooIA({ go }) {
                   <Mini valeurs={x.courbe} />
                 </div>
               ))}
-              {!fini && <p className="px-1 pt-2 text-[13.5px] text-white/45">{tape ? "Ton IA cherche dans Bingoo!…" : ""}</p>}
+              {!fini && <p className="px-1 pt-2 text-[13.5px] text-white/45">{tape ? "Ton assistant cherche dans Bingoo!…" : ""}</p>}
             </div>
             <div className="mt-3 flex flex-wrap gap-1.5">{qs.map((x, k) => <button key={x.q} onClick={() => setQi(k)} className={cx("rounded-full px-3 py-1.5 text-[12.5px] transition", k === qi % qs.length ? "bg-white text-[#15171F] font-semibold" : "bg-white/[.08] text-white/70 hover:bg-white/15")}>{x.q}</button>)}</div>
           </div>

@@ -328,7 +328,7 @@ async function stepOnce(ws: Workspace, m: Mission) {
   if (m.deadline && new Date(`${m.deadline}T23:59:59`).getTime() < Date.now())
     return await stopMission(m, "echeance", "Échéance atteinte : la mission est mise en pause. Prolonge la date pour la relancer.");
   if (m.max_budget != null && Number(m.spent ?? 0) >= Number(m.max_budget))
-    return await stopMission(m, "budget", `Budget IA de la mission atteint (${Number(m.spent ?? 0).toLocaleString("fr-FR")} € sur ${Number(m.max_budget).toLocaleString("fr-FR")} €) : mission en pause.`);
+    return await stopMission(m, "budget", `Budget de la mission atteint (${Number(m.spent ?? 0).toLocaleString("fr-FR")} € sur ${Number(m.max_budget).toLocaleString("fr-FR")} €) : mission en pause.`);
   const s = await missionStats(m);
   const reached = (m.goal_type === "rdv" ? s.rdv : s.clients) >= m.goal_count;
   if (reached) return await stopMission(m, "objectif", "Objectif atteint : la mission est mise en pause. Tu peux la clôturer ou relever l'objectif.");
@@ -414,7 +414,7 @@ async function stepOnce(ws: Workspace, m: Mission) {
 
 /** Tâche planifiée : jours ouvrés, 8 h – 18 h, quelques missions par passage, budget de temps limité. */
 export async function missionPilotCron() {
-  if (await (await import("./core.ts")).backgroundPaused()) return { pause: "IA automatique en pause" };
+  if (await (await import("./core.ts")).backgroundPaused()) return { pause: "Automatisations en pause" };
   const bgm = await (await import("./core.ts")).bgMode();
   const h = Number(new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "numeric", hourCycle: "h23" }).format(new Date()));
   const dow = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", weekday: "short" }).format(new Date());

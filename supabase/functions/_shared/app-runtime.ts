@@ -361,7 +361,7 @@ export async function appApi(admin: SupabaseClient, req: Request, slug: string, 
       if (action === "public-info") return { status: 200, body: { nom: t.nom ?? "" } };
       // Outil IA public (générateur, correcteur, coach…) : seulement si la page le déclare, plafonné par visiteur et par application chaque jour
       if (action === "public-ia") {
-        if (page.ia !== true) throw new Err(403, "IA non disponible sur cette page");
+        if (page.ia !== true) throw new Err(403, "Assistant non disponible sur cette page");
         const consigne = String(b.consigne ?? "").trim().slice(0, 1500);
         const texte = String(b.texte ?? "").slice(0, 6000);
         if (!consigne) throw new Err(400, "Consigne vide");
@@ -1043,10 +1043,10 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
         const { data: w } = await admin.from("workspaces").select("plan").eq("id", app.workspace_id).maybeSingle();
         const inclus = IA_INCLUSE[w?.plan ?? ""] ?? 300;
         const mois = (await admin.rpc("saas_app_ia_mois", { p_app: app.id })).data ?? 0;
-        if (mois >= inclus) throw new Err(429, "L'assistant IA a atteint son quota du mois. L'éditeur de l'application peut le prolonger.");
+        if (mois >= inclus) throw new Err(429, "L'assistant a atteint son quota du mois. L'éditeur de l'application peut le prolonger.");
       }
       const ok = (await admin.rpc("saas_app_ia_compter", { p_app: app.id, p_user: u0.id, p_max_user: estDemo(u0.email) ? 5 : cle ? 500 : 40, p_max_app: cle ? 20000 : 400 })).data;
-      if (!ok) throw new Err(429, "Limite d'utilisation de l'IA atteinte pour aujourd'hui, réessaie demain");
+      if (!ok) throw new Err(429, "Limite d'utilisation de l'assistant atteinte pour aujourd'hui, réessaie demain");
       const { ask, askJson } = await import("./core.ts");
       const { aiCtx } = await import("./ai-ctx.ts");
       const prompt = `Tu es l'assistant intégré de l'application « ${String(app.spec?.nom ?? "").slice(0, 60)} » (${String(app.spec?.pitch ?? "").slice(0, 200)}).
@@ -1057,10 +1057,10 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
         const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": cle, "anthropic-version": "2023-06-01", "content-type": "application/json" },
           body: JSON.stringify({ model: Deno.env.get("ANTHROPIC_FAST_MODEL") ?? "claude-haiku-5-5", max_tokens: 2500, messages: [{ role: "user", content: prompt + (b.json ? "\nRéponds uniquement en JSON valide." : "") }] }) });
         const j = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Err(502, r.status === 401 ? "La clé d'IA de l'application n'est plus valable : préviens l'éditeur" : "L'assistant IA ne répond pas, réessaie dans un instant");
+        if (!r.ok) throw new Err(502, r.status === 401 ? "La clé de l'assistant de l'application n'est plus valable : préviens l'éditeur" : "L'assistant ne répond pas, réessaie dans un instant");
         const t = String(j.content?.[0]?.text ?? "").trim();
         if (!b.json) return { status: 200, body: { resultat: t } };
-        try { return { status: 200, body: { resultat: JSON.parse(t.replace(/^```(?:json)?\s*|\s*```$/g, "")) } }; } catch { throw new Err(502, "Réponse de l'IA illisible, réessaie"); }
+        try { return { status: 200, body: { resultat: JSON.parse(t.replace(/^```(?:json)?\s*|\s*```$/g, "")) } }; } catch { throw new Err(502, "Réponse illisible, réessaie"); }
       }
       const ctxIa = { ws: null, feature: `app/ia/${slug}`.slice(0, 60), live: true };
       if (b.json) return { status: 200, body: { resultat: await aiCtx.run(ctxIa, () => askJson<unknown>(prompt + "\nRéponds uniquement en JSON valide.", { fast: true, maxTokens: 2500 })) } };

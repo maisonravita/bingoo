@@ -12,9 +12,9 @@ import mascotte from "../assets/mascotte-blanche.png";
 const eur = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ","));
 const FEATURES = {
   explorer: ["Tes SaaS en tendance débloqués, avec leurs vrais revenus", "Leur visibilité, leur pub et leurs canaux", "Ton plan sur 30 jours", "Ton plan pour tes 10 premiers clients, avec des établissements à contacter", "L'étape du jour chaque matin par e-mail", "Toute la base SaaS et 10 SaaS suivis"],
-  explorer_pro: ["Tout Trouver", "3 SaaS construits par mois, à ton nom (30 modifications)", "En ligne, branché à ton Stripe", "SaaS et catégories suivis sans limite", "Les SaaS à vendre et à racheter", "1 000 réponses de l'assistant IA de tes SaaS par mois"],
-  lancer_pro: ["Tout Lancer", "Ton nom de domaine, sans le badge « Built by Bingoo! » ni le « Fait avec Bingoo! » des vidéos", "100 modifications par mois dans l'atelier (au lieu de 30)", "1 000 réponses de l'assistant IA de ton SaaS par mois", "Tes 10 premiers clients en 7 jours compris"],
-  business: ["Tout Lancer", "10 SaaS construits par mois (100 modifications)", "3 000 réponses de l'assistant IA de tes SaaS par mois", "3 utilisateurs", "Export CSV des listes", "Support prioritaire"],
+  explorer_pro: ["Tout Trouver", "3 SaaS construits par mois, à ton nom (30 modifications)", "En ligne, branché à ton Stripe", "SaaS et catégories suivis sans limite", "Les SaaS à vendre et à racheter", "1 000 réponses de l'assistant intégré de tes SaaS par mois"],
+  lancer_pro: ["Tout Lancer", "Ton nom de domaine, sans le badge « Built by Bingoo! » ni le « Fait avec Bingoo! » des vidéos", "100 modifications par mois dans l'atelier (au lieu de 30)", "1 000 réponses de l'assistant intégré de ton SaaS par mois", "Tes 10 premiers clients en 7 jours compris"],
+  business: ["Tout Lancer", "10 SaaS construits par mois (100 modifications)", "3 000 réponses de l'assistant intégré de tes SaaS par mois", "3 utilisateurs", "Export CSV des listes", "Support prioritaire"],
 };
 const VEILLE = ["explorer", "explorer_pro", "lancer_pro", "business"];
 const CONTACT = "bingoo@maisonravita.fr";
@@ -27,8 +27,8 @@ const BOUTON = "mt-6 w-full rounded-full bg-white px-5 py-3 text-[15px] font-med
 // « Lancer à plusieurs » obtenu par code promo voyait « Ta formule : Aucune »)
 const NOMS_FORMULE = { business: "Lancer à plusieurs", site: "Site", video: "Vidéo", explorer: "Trouver", explorer_pro: "Essentiel", lancer_pro: "Pro" };
 const PLANS_DEFAUT = [
-  { key: "explorer_pro", label: "Essentiel", price: 14.99, periodes: [{ key: "mois", parMois: 14.99, inclus: ["1 site ou SaaS en ligne, à ton nom", "Comptes clients et paiements sur ton Stripe", "1 000 crédits d'usage par mois : 30 modifications et 5 vidéos", "Ton plan pour tes 10 premiers clients", "L'assistant IA de ton site ou SaaS"] }, { key: "an", total: 99.9 }] },
-  { key: "lancer_pro", label: "Pro", price: 39.99, periodes: [{ key: "mois", parMois: 39.99, inclus: ["Jusqu'à 3 sites ou SaaS en ligne", "Sur ton nom de domaine", "Sans le badge « Built by Bingoo! » ni le « Fait avec Bingoo! » des vidéos", "4 250 crédits d'usage par mois : 100 modifications, 20 vidéos et 750 crédits en plus", "1 000 réponses de l'assistant IA par mois"] }, { key: "an", total: 249.9 }] },
+  { key: "explorer_pro", label: "Essentiel", price: 14.99, periodes: [{ key: "mois", parMois: 14.99, inclus: ["1 site ou SaaS en ligne, à ton nom", "Comptes clients et paiements sur ton Stripe", "1 000 crédits d'usage par mois : 30 modifications et 5 vidéos", "Ton plan pour tes 10 premiers clients", "L'assistant intégré de ton site ou SaaS"] }, { key: "an", total: 99.9 }] },
+  { key: "lancer_pro", label: "Pro", price: 39.99, periodes: [{ key: "mois", parMois: 39.99, inclus: ["Jusqu'à 3 sites ou SaaS en ligne", "Sur ton nom de domaine", "Sans le badge « Built by Bingoo! » ni le « Fait avec Bingoo! » des vidéos", "4 250 crédits d'usage par mois : 100 modifications, 20 vidéos et 750 crédits en plus", "1 000 réponses de l'assistant intégré par mois"] }, { key: "an", total: 249.9 }] },
 ];
 const Coche = () => <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white/[.12]"><svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg></span>;
 
@@ -86,16 +86,16 @@ function AiGauge({ ai, saas }) {
   const extra = Number(ai.balance ?? 0), paused = pct >= 100 && extra <= 0;
   return (
     <Card className="p-5 sm:p-6 mb-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-2"><p className="font-semibold">{saas ? "IA utilisée ce mois-ci" : "Travail de ton équipe IA ce mois-ci"}</p><p className="text-sm text-ink-soft tnum">{pct} % de l'enveloppe incluse</p></div>
+      <div className="flex flex-wrap items-baseline justify-between gap-2"><p className="font-semibold">{saas ? "Utilisation ce mois-ci" : "Travail de ton équipe Bingoo! ce mois-ci"}</p><p className="text-sm text-ink-soft tnum">{pct} % de l'enveloppe incluse</p></div>
       <div className="mt-3 h-2.5 rounded-full bg-paper overflow-hidden"><div className={cx("h-full rounded-full transition-all", pct >= 100 ? "bg-bad" : pct >= 80 ? "bg-warn" : "bg-accent")} style={{ width: `${pct}%` }} /></div>
-      {Object.keys(ai.by ?? {}).length > 0 && <p className="text-[12.5px] text-ink-faint mt-2">{Object.entries(ai.by).slice(0, 5).map(([k]) => FEAT[k] ?? (k.startsWith("app/") ? "Assistant IA de tes SaaS" : k.startsWith("explorer/") ? "Bingoo!" : "Autres tâches")).filter((x, i, a) => a.indexOf(x) === i).join(" · ")}</p>}
+      {Object.keys(ai.by ?? {}).length > 0 && <p className="text-[12.5px] text-ink-faint mt-2">{Object.entries(ai.by).slice(0, 5).map(([k]) => FEAT[k] ?? (k.startsWith("app/") ? "Assistant intégré de tes SaaS" : k.startsWith("explorer/") ? "Bingoo!" : "Autres tâches")).filter((x, i, a) => a.indexOf(x) === i).join(" · ")}</p>}
       {extra > 0 && <p className="text-sm mt-3"><b>Crédits achetés disponibles :</b> {Math.round((extra / Math.max(0.01, Number(ai.budget))) * 100)} % d'enveloppe en plus, utilisée seulement une fois l'enveloppe du mois finie. Elle ne périme pas.</p>}
-      <p className={cx("text-sm mt-3", paused ? "text-bad font-medium" : "text-ink-soft")}>{paused ? (saas ? "L'IA de Bingoo! est en pause jusqu'au 1er du mois : l'enveloppe est utilisée. Tes SaaS en ligne continuent de tourner. Achète des crédits pour la relancer tout de suite." : "Ton équipe IA est en pause jusqu'au 1er du mois : l'enveloppe est utilisée. Les réponses de tes prospects restent traitées. Achète des crédits pour la relancer tout de suite.") : pct >= 100 ? "L'enveloppe du mois est utilisée : ton équipe continue grâce à tes crédits achetés." : pct >= 60 ? (saas ? "Quand l'enveloppe est finie, l'IA s'arrête jusqu'au 1er du mois, sauf crédits achetés. Tes SaaS en ligne continuent de tourner." : "Au-delà de 60 %, la veille de nuit passe en mode économe pour garder l'essentiel (missions, réponses) jusqu'à la fin du mois.") : (saas ? "Tout fonctionne à plein régime." : "Tout fonctionne à plein régime. Les réponses de tes prospects sont toujours traitées, quoi qu'il arrive.")}</p>
+      <p className={cx("text-sm mt-3", paused ? "text-bad font-medium" : "text-ink-soft")}>{paused ? (saas ? "Bingoo! est en pause jusqu'au 1er du mois : l'enveloppe est utilisée. Tes SaaS en ligne continuent de tourner. Achète des crédits pour la relancer tout de suite." : "Ton équipe Bingoo! est en pause jusqu'au 1er du mois : l'enveloppe est utilisée. Les réponses de tes prospects restent traitées. Achète des crédits pour la relancer tout de suite.") : pct >= 100 ? "L'enveloppe du mois est utilisée : ton équipe continue grâce à tes crédits achetés." : pct >= 60 ? (saas ? "Quand l'enveloppe est finie, Bingoo! s'arrête jusqu'au 1er du mois, sauf crédits achetés. Tes SaaS en ligne continuent de tourner." : "Au-delà de 60 %, la veille de nuit passe en mode économe pour garder l'essentiel (missions, réponses) jusqu'à la fin du mois.") : (saas ? "Tout fonctionne à plein régime." : "Tout fonctionne à plein régime. Les réponses de tes prospects sont toujours traitées, quoi qu'il arrive.")}</p>
     </Card>
   );
 }
 
-/** Acheter des crédits IA : paiement unique, quand l'enveloppe du mois ne suffit pas. */
+/** Acheter des crédits : paiement unique, quand l'enveloppe du mois ne suffit pas. */
 // Ce que paie un pack de crédits côté Bingoo! (une construction de SaaS coûte environ 1 € d'IA)
 const TRAVAIL_SAAS = { s: "environ 3 SaaS construits de plus", m: "environ 8 SaaS construits de plus", l: "environ 17 SaaS construits de plus" };
 function Credits({ ai, packs, busy, onBuy, saas }) {
@@ -105,10 +105,10 @@ function Credits({ ai, packs, busy, onBuy, saas }) {
   return (
     <Card id="credits" className={cx("p-5 sm:p-6 mb-6 scroll-mt-6", paused && "!border-accent ring-1 ring-accent")}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="font-semibold text-lg">Acheter des crédits IA</p>
+        <p className="font-semibold text-lg">Acheter des crédits</p>
         {ai && <p className="text-sm text-ink-soft">Crédits achetés disponibles : <b className="text-ink">{Number(ai.balance ?? 0) > 0 ? "oui" : "aucun"}</b></p>}
       </div>
-      <p className="text-sm text-ink-soft mt-1">{paused ? "Ton équipe IA est en pause : achète des crédits pour la relancer tout de suite." : "Pour en faire plus que ce qui est inclus dans ta formule ce mois-ci."}</p>
+      <p className="text-sm text-ink-soft mt-1">{paused ? "Ton équipe Bingoo! est en pause : achète des crédits pour la relancer tout de suite." : "Pour en faire plus que ce qui est inclus dans ta formule ce mois-ci."}</p>
       <div className="mt-4 grid sm:grid-cols-3 gap-3">
         {packs.map((p) => (
           <div key={p.key} className={cx("rounded-2xl border p-4 flex flex-col", p.key === "m" ? "border-accent bg-accent-soft/30" : "border-line bg-white")}>
@@ -127,7 +127,7 @@ function Credits({ ai, packs, busy, onBuy, saas }) {
 // Crédits Bingoo! : une modification en plus, une vidéo en plus, un autre site ou SaaS
 const ACTIONS_CREDITS = [["Une modification en plus", "modification", "au-delà de celles du mois"], ["Une vidéo en plus", "video", "au-delà de celles du mois"], ["10 retouches en plus", "retouches", "texte, image, couleur, au-delà des comprises"], ["Un autre site", "site", "au-delà de ceux compris"], ["Un autre SaaS", "saas", "au-delà de ceux compris"]];
 // Ce que l'abonné a utilisé ce mois-ci, face aux limites de sa formule
-const LIGNES_MOIS = [["construire", "Constructions de SaaS", "Reconstruire ou repartir de zéro"], ["modifier", "Modifications dans l'Atelier", "Au-delà : 25 crédits la modification"], ["videos", "Vidéos motion design", "Au-delà : 50 crédits la vidéo"], ["retouches", "Retouches directes", "Texte, image, couleur, police, sans IA · au-delà : 25 crédits les 10"], ["tiktok", "Recherches TikTok", "Vidéos et comptes à étudier"], ["pareil", "Scripts « Faire pareil »", "Une vidéo TikTok adaptée à ton SaaS"], ["scripts", "Lots de 10 scripts vidéo", "Prêts à tourner, 40 par mois"]];
+const LIGNES_MOIS = [["construire", "Constructions de SaaS", "Reconstruire ou repartir de zéro"], ["modifier", "Modifications dans l'Atelier", "Au-delà : 25 crédits la modification"], ["videos", "Vidéos motion design", "Au-delà : 50 crédits la vidéo"], ["retouches", "Retouches directes", "Texte, image, couleur, police · au-delà : 25 crédits les 10"], ["tiktok", "Recherches TikTok", "Vidéos et comptes à étudier"], ["pareil", "Scripts « Faire pareil »", "Une vidéo TikTok adaptée à ton SaaS"], ["scripts", "Lots de 10 scripts vidéo", "Prêts à tourner, 40 par mois"]];
 function MoisEnCours({ l }) {
   if (!l?.mois) return null;
   const ia = l.ia ?? { pct: 0 };
@@ -153,7 +153,7 @@ function MoisEnCours({ l }) {
       </div>
       {/* 4 déc. 2026 : l'enveloppe IA d'un compte gratuit (0,04 €) est pleine dès la 1re construction : la ligne faisait croire à un blocage */}
       {!["essai", "explorer", "", null, undefined].includes(l.plan) && <div className="mt-5 border-t border-white/10 pt-3 flex items-center gap-3">
-        <p className="text-[13px] text-white/55 flex-1">Utilisation de l'IA ce mois-ci</p>
+        <p className="text-[13px] text-white/55 flex-1">Utilisation ce mois-ci</p>
         <div className="w-40 h-1.5 rounded-full bg-white/10 overflow-hidden"><div className={cx("h-full rounded-full", ia.pct >= 90 ? "bg-red-400" : ia.pct >= 70 ? "bg-amber-400" : "bg-[#7CC4FF]")} style={{ width: `${ia.pct}%` }} /></div>
         <p className="text-[13px] tnum w-10 text-right">{ia.pct} %</p>
       </div>}
@@ -288,7 +288,7 @@ export default function Abonnement() {
     const q = new URLSearchParams(loc.search);
     if (q.get("paiement") === "ok") { toast("Paiement confirmé, merci ! Ton abonnement s'active dans quelques secondes.", "good"); setTimeout(reload, 4000); }
     if (q.get("paiement") === "annule") toast("Paiement annulé : rien n'a été prélevé.");
-    if (q.get("recharge") === "ok") { toast("Crédits payés, merci ! Ils sont ajoutés dans quelques secondes et ton équipe IA repart.", "good"); setTimeout(() => supabase.rpc("ai_month", { p_ws: ws.id }).then(({ data }) => setAi(data ?? null)), 5000); }
+    if (q.get("recharge") === "ok") { toast("Crédits payés, merci ! Ils sont ajoutés dans quelques secondes et ton équipe Bingoo! repart.", "good"); setTimeout(() => supabase.rpc("ai_month", { p_ws: ws.id }).then(({ data }) => setAi(data ?? null)), 5000); }
     if (q.get("recharge") === "prospects") { toast("Recharge payée, merci ! 100 prospects de plus ce mois-ci.", "good"); setTimeout(() => fn("quota", { workspace_id: ws.id }).then(setQuota).catch(() => {}), 5000); }
     if (q.get("recharge") === "credits") { toast("Crédits payés, merci ! Ils arrivent sur ton solde dans quelques secondes.", "good"); setTimeout(chargerCredits, 4000); }
     if (q.get("recharge") === "annule") toast("Achat annulé : rien n'a été prélevé.");

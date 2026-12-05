@@ -219,7 +219,7 @@ async function verifCall(action, b) {
   if (action === "add") { const r = { ...b.data, id: "v" + (++VSEQ), created_at: new Date().toISOString(), updated_at: null, ...(regle?.partage === true ? { _moi: true, _auteur: "Camille", _auteur_id: "v" } : regle?.partage === "parties" ? { _recu: false } : {}) }; L.push(r); return r; }
   if (action === "update") { const r = L.find((x) => x.id === b.id); if (r) Object.assign(r, b.data, { updated_at: new Date().toISOString() }); return r ?? {}; }
   if (action === "remove") { VSTORE[b.col] = L.filter((x) => x.id !== b.id); return { ok: true }; }
-  if (action === "ia") return { resultat: b.json ? {} : "Texte d'essai rédigé par l'IA." };
+  if (action === "ia") return { resultat: b.json ? {} : "Texte d'essai rédigé automatiquement." };
   if (action === "mail") return { id: "m" + (++VSEQ), quand: b.quand ?? new Date().toISOString() };
   if (action === "mails") return [];
   if (action === "encaisser-etat") return { branche: true, pret: true, commission: 10 };

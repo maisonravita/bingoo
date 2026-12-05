@@ -57,7 +57,7 @@ export default function ValiderIdee() {
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6">
       <p className="text-[12.5px] font-bold tracking-wider text-accent-dark">VALIDER UNE IDÉE</p>
       <h1 className="text-[34px] font-black leading-tight tracking-tight" style={HF}>Ton idée, face aux vrais chiffres.</h1>
-      <p className="mt-1 text-ink-soft max-w-3xl">Décris ton idée : Bingoo! cherche les concurrents dans sa base de SaaS au revenu vérifié et d'applis mobiles, puis donne un score sur 100. Chaque point est expliqué par un chiffre réel. Aucune IA : le résultat ne s'invente rien.</p>
+      <p className="mt-1 text-ink-soft max-w-3xl">Décris ton idée : Bingoo! cherche les concurrents dans sa base de SaaS au revenu vérifié et d'applis mobiles, puis donne un score sur 100. Chaque point est expliqué par un chiffre réel. Rien n'est inventé : tout vient de chiffres réels.</p>
       <div className="mt-5 rounded-2xl border border-line bg-white p-4">
         <textarea value={texte} onChange={(e) => setTexte(e.target.value.slice(0, 500))} rows={3} placeholder="Ex. : un outil de facturation et de devis pour les freelances" className="w-full resize-none text-[15.5px] outline-none" />
         <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-line">

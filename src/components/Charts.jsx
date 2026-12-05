@@ -28,7 +28,7 @@ export function Kpi({ icon, value, label, cur, prev, sub }) {
 export const SRC = {
   google: ["Google (référencement)", "#F26B2A"], google_ads: ["Google Ads", "#F9A03F"], linkedin: ["LinkedIn", "#0A66C2"], instagram: ["Instagram", "#E1306C"],
   facebook: ["Facebook", "#1877F2"], tiktok: ["TikTok", "#111111"], youtube: ["YouTube", "#FF0000"], x: ["X (Twitter)", "#5B5E66"], email: ["E-mails", "#1F7A4D"],
-  direct: ["Accès direct", "#9A9CA3"], sites: ["Autres sites", "#C9B8A6"], autres_moteurs: ["Autres moteurs", "#E8C07A"], ia: ["Assistants IA", "#8B5CF6"],
+  direct: ["Accès direct", "#9A9CA3"], sites: ["Autres sites", "#C9B8A6"], autres_moteurs: ["Autres moteurs", "#E8C07A"], ia: ["Assistants (ChatGPT…)", "#8B5CF6"],
 };
 export const srcLabel = (k) => SRC[k]?.[0] ?? k;
 export const srcColor = (k, i = 0) => SRC[k]?.[1] ?? ["#D9C7B5", "#B6A08A", "#8F7A66"][i % 3];

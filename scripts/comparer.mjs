@@ -42,7 +42,7 @@ const PAGES = {
     sources: [["[1] Ayko, Webflow plans & pricing changes (mai 2026)", "https://www.ayko.com/blog/webflow-plans-pricing-changes"], ["Aide Webflow : Updated pricing and simplified plans for May 2026", "https://help.webflow.com/hc/en-us/articles/51059955082387"]],
   },
   codunk: {
-    nom: "Codunk", titre: "Bingoo! ou Codunk : quel constructeur de SaaS par IA choisir ?",
+    nom: "Codunk", titre: "Bingoo! ou Codunk : quel constructeur de SaaS choisir ?",
     accroche: "Codunk et Bingoo! construisent tous les deux un SaaS à partir de ton idée. La différence : Bingoo! part aussi de ce qui marche déjà (plus de 100 000 SaaS à explorer), teste chaque écran avant de dire « prêt », et ne prend aucune commission sur tes ventes.",
     lignes: [
       ["Point de départ", "Ton idée, un SaaS qui marche déjà, ou l'adresse d'un site qui te plaît", "Ton idée"],

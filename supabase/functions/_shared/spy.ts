@@ -182,7 +182,7 @@ Format : {"nom": "", "site": "https://…"}`, { fast: true, maxTokens: 1500, too
 //    sinon toutes les 2 semaines), puis publicités (toutes les 2 semaines), découverte (chaque semaine), besoins (toutes les 2 semaines).
 //    Mode économe : un espace qui a utilisé 60 % de son budget IA du mois n'a plus de travaux lourds de nuit.
 export async function spyCron() {
-  if (await (await import("./core.ts")).backgroundPaused()) return { pause: "IA automatique en pause" };
+  if (await (await import("./core.ts")).backgroundPaused()) return { pause: "Automatisations en pause" };
   const t0 = Date.now();
   const { checkCompetitor, siteText, sha } = await import("./pro.ts");
   const { competitorAds } = await import("./campaigns.ts");

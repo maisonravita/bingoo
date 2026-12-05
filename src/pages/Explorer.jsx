@@ -134,7 +134,7 @@ const RUBRIQUES = [
     ["chiffres", "Chiffres d'un SaaS", "/explorer/chiffres", true], ["carte", "L'archipel", "/explorer/carte", true], ["idees", "Idées et réussites", "/explorer/idees", true], ["pubs", "Pubs et e-mails", "/explorer/pubs", true], ["suivis", "Mes suivis", "/explorer/suivis", true], ["bouge", "Ce qui a bougé", "/explorer/bouge", true], ["createurs", "Mes SaaS", "/explorer/createurs", true]]],
   ["Valider une idée", [["valider", "Valider une idée", "/explorer/valider"]]],
   ["Mes favoris", [["favoris", "Mes favoris", "/explorer/favoris"]]],
-  ["Chercher avec Bingoo!", [["demande", "Chercher avec Bingoo!", "/explorer/demande"], ["connecteur", "Dans mon IA (Claude, ChatGPT…)", "/explorer/connecteur"]]],
+  ["Chercher avec Bingoo!", [["demande", "Chercher avec Bingoo!", "/explorer/demande"], ["connecteur", "Dans mon assistant (Claude, ChatGPT…)", "/explorer/connecteur"]]],
   ["Acheter / vendre", [["vendre", "À vendre", "/explorer/vendre"], ["bourse", "Construits sur Bingoo!", "/explorer/bourse", true], ["racheter", "SaaS qui s'endorment", "/explorer/racheter", true]]],
 ];
 // Pages qui dépendent de contenus encore rares : cachées tant qu'elles sont vides (sauf si on y est)
@@ -690,7 +690,7 @@ function Fiche({ domaine }) {
           ) : <p className="mt-1 text-[13.5px] text-ink-faint">Pas dans le million de sites les plus cités sur le web (ou pas encore relevé).</p>}
           <h2 className="mt-6 font-bold">Outils de son site</h2>
           <div className="mt-2 flex flex-wrap gap-1.5">{(s.outils ?? []).filter((o) => o.toLowerCase() !== (s.nom ?? "").toLowerCase()).map((o) => <span key={o} className="rounded-md bg-paper px-2 py-1 text-[12.5px]">{o}</span>)}{!(s.outils ?? []).length && <span className="text-[13.5px] text-ink-faint">Aucun repéré</span>}</div>
-          <p className="mt-6 text-[12px] text-ink-faint">Relevé du {date(s.lu_at)}. Informations lues sur le site du logiciel{s.lecture === "sans_ia" ? " sans IA : prix, version gratuite et essai détectés automatiquement, à vérifier sur son site. La description en français et les formules arriveront à la prochaine lecture par l'IA." : "."}</p>
+          <p className="mt-6 text-[12px] text-ink-faint">Relevé du {date(s.lu_at)}. Informations lues sur le site du logiciel{s.lecture === "sans_ia" ? " : prix, version gratuite et essai détectés automatiquement, à vérifier sur son site. La description en français et les formules arriveront à la prochaine lecture." : "."}</p>
         </section>
       </div>
       </>)}
@@ -957,7 +957,7 @@ function Clients({ domaine, categorie, tag, titre = "Qui démarcher dans cette n
               <p className="mt-2 text-[12.5px] text-white/60">À qui écrire : {sg.interlocuteur || "dirigeant"} · NAF {sg.naf.join(", ")}</p>
             </div>
           ))}
-          <p className="md:col-span-2 text-[11.5px] text-white/50">Segments proposés par une IA à partir de ce que ces logiciels vendent et à qui ; nombres : {r.source}.</p>
+          <p className="md:col-span-2 text-[11.5px] text-white/50">Segments proposés par Bingoo! à partir de ce que ces logiciels vendent et à qui ; nombres : {r.source}.</p>
         </div>
       ) : <p className="mt-3 text-white/70 text-[14px]">Pas assez d'informations sur ces logiciels pour proposer des clients.</p>)}
     </section>
@@ -1348,7 +1348,7 @@ function Parcours({ etape }) {
 }
 
 // Ce que la version construite par Bingoo! fera, et ce qu'elle ne fera pas encore
-const FERA = ["Site, comptes de tes clients, essai gratuit et abonnements (ton Stripe)", "Les écrans propres à son type de logiciel : éditeur de documents, tableau de projets, formulaires, toile de création, vitrine, assistant IA, agenda…", "Pages publiques sans compte : réservation, formulaire, avis, commande", "Vrais e-mails : confirmations, rappels planifiés, relances", "Documents PDF (devis, factures, contrats), photos et fichiers", "Assistant IA qui rédige, résume et analyse", "Agenda à ajouter dans Google Agenda ou Outlook"];
+const FERA = ["Site, comptes de tes clients, essai gratuit et abonnements (ton Stripe)", "Les écrans propres à son type de logiciel : éditeur de documents, tableau de projets, formulaires, toile de création, vitrine, assistant intégré, agenda…", "Pages publiques sans compte : réservation, formulaire, avis, commande", "Vrais e-mails : confirmations, rappels planifiés, relances", "Documents PDF (devis, factures, contrats), photos et fichiers", "Assistant intégré qui rédige, résume et analyse", "Agenda à ajouter dans Google Agenda ou Outlook"];
 const FERA_PAS = ["Vidéo, image ou son générés", "Appli mobile native ou extension de navigateur", "SMS", "Synchronisation dans les deux sens avec Google, Outlook ou un autre logiciel"];
 function CeQueTaCopieFera({ saas, compact = false }) {
   return (
@@ -1513,7 +1513,7 @@ function Lancer() {
               <button onClick={() => { navigator.clipboard?.writeText(p.construction).then(() => toast("Texte copié"), () => toast("Copie impossible : sélectionne le texte", "bad")); }} className="mt-2 rounded-xl bg-ink text-white px-4 py-2.5 text-[14px] font-bold hover:bg-black print:hidden">Copier le texte</button>
             </Bloc>
           )}
-          <p className="mt-4 text-[12px] text-ink-faint">Projet préparé par une IA à partir des données de la base Explorer. Ta version de {nomInspi}, sans en reprendre le nom, les textes mot pour mot ni le design. Vérifie la disponibilité du nom (INPI, nom de domaine) avant de le déposer.</p>
+          <p className="mt-4 text-[12px] text-ink-faint">Projet préparé par Bingoo! à partir des données de la base Explorer. Ta version de {nomInspi}, sans en reprendre le nom, les textes mot pour mot ni le design. Vérifie la disponibilité du nom (INPI, nom de domaine) avant de le déposer.</p>
         </>
       )}
     </div>
@@ -1881,7 +1881,7 @@ function Construire({ projet }) {
 }
 
 // Réglages d'un SaaS construit, par onglets : jumeau, lancement, encaissement, prix testés, e-mails, domaine, monde et bourse, code
-export const ONGLETS_APP = [["croissance", "Croissance"], ["versions", "Versions"], ["ia", "Assistant IA"], ["jumeau", "Jumeau"], ["lancement", "Lancement"], ["blog", "Blog"], ["pages", "Pages"], ["seo", "Référencement"], ["photos", "Photos"], ["automatisations", "Automatisations"], ["encaisser", "Encaisser"], ["prix", "Prix testés"], ["emails", "E-mails"], ["domaine", "Domaine"], ["connecteurs", "Connecteurs"], ["monde", "Monde et bourse"], ["mobile", "Mobile"], ["code", "Code"]];
+export const ONGLETS_APP = [["croissance", "Croissance"], ["versions", "Versions"], ["ia", "Assistant intégré"], ["jumeau", "Jumeau"], ["lancement", "Lancement"], ["blog", "Blog"], ["pages", "Pages"], ["seo", "Référencement"], ["photos", "Photos"], ["automatisations", "Automatisations"], ["encaisser", "Encaisser"], ["prix", "Prix testés"], ["emails", "E-mails"], ["domaine", "Domaine"], ["connecteurs", "Connecteurs"], ["monde", "Monde et bourse"], ["mobile", "Mobile"], ["code", "Code"]];
 // ---------------------------------------------------------------- Plan de croissance : tes vrais chiffres, les paliers, et ce qui fait grandir le SaaS copié
 const PALIERS = [1000, 10000, 100000];
 const CANAL_ACTION = {
@@ -2448,7 +2448,7 @@ function OngletLancement({ app, appel, agir, busy, projet, onChange }) {
 
       <div className="rounded-xl bg-white/[.06] p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div><p className="font-bold">Les articles <span className="font-normal text-white/50 text-[13px]">· pages publiques lisibles par Google, liées depuis ton site</span></p><p className="text-[13px] text-white/60">Trois articles sur ce que tape ta cible dans Google (« alternative à {projet?.inspire?.nom ?? "…"} », « comment … »), écrits par l'IA.</p></div>
+          <div><p className="font-bold">Les articles <span className="font-normal text-white/50 text-[13px]">· pages publiques lisibles par Google, liées depuis ton site</span></p><p className="text-[13px] text-white/60">Trois articles sur ce que tape ta cible dans Google (« alternative à {projet?.inspire?.nom ?? "…"} », « comment … »), écrits par Bingoo!.</p></div>
           <button disabled={!!busy} onClick={() => agir("lancement", () => appel("lancement"), "Articles en ligne")} className={l.articles?.length ? btnSombre : btnAccent}>{busy === "lancement" ? "Écriture… (une minute)" : l.articles?.length ? "Réécrire les articles" : "Écrire les articles"}</button>
         </div>
         {l.articles?.length > 0 && <div className="mt-2 grid md:grid-cols-3 gap-2">{l.articles.map((x) => <a key={x.slug} href={`${blog}${x.slug}`} target="_blank" rel="noreferrer" className="rounded-xl bg-white/5 p-3 hover:bg-white/10"><p className="font-semibold text-[14px]">{x.titre}</p><p className="mt-1 text-[12.5px] text-white/55">{x.resume}</p></a>)}</div>}
@@ -2837,7 +2837,7 @@ function OngletIA({ app, appel, agir, busy }) {
   const pct = Math.min(100, Math.round((e.mois / Math.max(1, e.inclus)) * 100));
   return (
     <div className="space-y-3 max-w-xl">
-      <Explication>Ton SaaS a un assistant IA intégré (rédiger, résumer, analyser). Ta formule inclut {e.inclus.toLocaleString("fr-FR")} réponses par mois, pour toutes tes applications. Au-delà, branche ta propre clé Anthropic : les réponses te sont alors facturées directement par Anthropic, sans limite de Bingoo!.</Explication>
+      <Explication>Ton SaaS a un assistant intégré (rédiger, résumer, analyser). Ta formule inclut {e.inclus.toLocaleString("fr-FR")} réponses par mois, pour toutes tes applications. Au-delà, branche ta propre clé Anthropic : les réponses te sont alors facturées directement par Anthropic, sans limite de Bingoo!.</Explication>
       {!e.cle && (
         <div>
           <p className="text-[13.5px]">Ce mois-ci : <b>{e.mois.toLocaleString("fr-FR")}</b> / {e.inclus.toLocaleString("fr-FR")} réponses</p>
@@ -4265,8 +4265,8 @@ function DemandeBingoo() {
             ))}
           </div>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[13.5px] text-ink-soft">
-            <span>Tu préfères demander dans ton IA (Claude, ChatGPT, Le Chat, Gemini…) ?</span>
-            <button onClick={() => nav("/explorer/connecteur")} className="font-semibold text-accent-dark hover:underline">Connecte Bingoo! à ton IA</button>
+            <span>Tu préfères demander dans ton assistant (Claude, ChatGPT, Le Chat, Gemini…) ?</span>
+            <button onClick={() => nav("/explorer/connecteur")} className="font-semibold text-accent-dark hover:underline">Connecte Bingoo! à ton assistant</button>
           </div>
         </div>
       )}
@@ -4307,7 +4307,7 @@ function DemandeBingoo() {
               </div>
             ))}</div>
           )}
-          <p className="mt-6 rounded-xl bg-paper border border-line px-4 py-3 text-[13.5px]">Tu préfères demander directement à ton IA (Claude, ChatGPT, Le Chat, Gemini…) ? <button onClick={() => nav("/explorer/connecteur")} className="font-semibold underline">Connecte Bingoo! à ton IA</button> : elle répondra avec ces mêmes chiffres.</p>
+          <p className="mt-6 rounded-xl bg-paper border border-line px-4 py-3 text-[13.5px]">Tu préfères demander directement à ton assistant (Claude, ChatGPT, Le Chat, Gemini…) ? <button onClick={() => nav("/explorer/connecteur")} className="font-semibold underline">Connecte Bingoo! à ton assistant</button> : elle répondra avec ces mêmes chiffres.</p>
         </div>
       )}
     </div>

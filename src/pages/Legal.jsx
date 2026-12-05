@@ -169,6 +169,7 @@ export function Conditions() {
 
       <h2>1. Le service</h2>
       <p>{brand.name} est un service en ligne, sur abonnement, qui aide à lancer un logiciel en ligne (SaaS) inspiré de logiciels qui fonctionnent déjà : recherche de logiciels et de niches (Explorer), choix guidé, construction et hébergement de votre propre logiciel, modifications par l'Atelier, et outils pour trouver vos premiers clients (méthodes et publicités qui marchent, idées de vidéos TikTok, vidéo publicitaire animée, pistes de premiers clients). Le service utilise des agents d'intelligence artificielle.</p>
+      <p>Certaines fonctions de {brand.name} (aperçus, constructions, modifications, textes, images et vidéos) sont réalisées à l'aide de systèmes d'intelligence artificielle.</p>
 
       <h2>1 bis. Explorer et « Lancer ta version »</h2>
       <p>{brand.name} permet aussi d'observer le marché des logiciels en ligne (Explorer : fiches, niches, classement, tendances) et de lancer votre propre logiciel inspiré d'un logiciel qui marche (« Lancer ta version ») : préparation d'un projet (fonctionnalités équivalentes, prix, plan), page de précommande, puis construction et hébergement d'une application web (site, comptes de vos clients, écrans, pages publiques, assistant d'intelligence artificielle intégré, encaissement par votre propre compte Stripe).</p>

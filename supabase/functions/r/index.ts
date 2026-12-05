@@ -260,7 +260,7 @@ async function siteDepuisModele(ws: { id: string }, b: any, offert: boolean) {
   const { nouveauSlug } = await import("../_shared/app-build.ts");
   const { data: app, error: e2 } = await admin.from("saas_apps").insert({ projet_id: pj.id, workspace_id: ws.id, slug: nouveauSlug(nom), statut: "pret", spec, version: 1, etape: null }).select("id, slug").single();
   if (e2 || !app) throw new HttpError(500, "Le projet n'a pas été enregistré, réessaie.");
-  await log(ws.id, "construire", `${offert ? "Projet gratuit" : "Site construit sans IA (mode secours)"} à partir du modèle ${m.nom} : ${nom}`);
+  await log(ws.id, "construire", `${offert ? "Projet gratuit" : "Site construit (mode secours)"} à partir du modèle ${m.nom} : ${nom}`);
   return { ok: true, app_id: app.id, slug: app.slug };
 }
 
@@ -1647,7 +1647,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       }
       const version = Number(a!.version ?? 0) + 1;
       await admin.from("saas_apps").update({ spec: r.spec, version, maj: new Date().toISOString() }).eq("id", app.id);
-      await log(ws.id, "app_reglage", `Atelier (sans IA) : ${r.faits.join(" ; ").slice(0, 200)}`);
+      await log(ws.id, "app_reglage", `Atelier : ${r.faits.join(" ; ").slice(0, 200)}`);
       return { ok: true, version_avant: Number(a!.version ?? 0), version, faits: r.faits };
     }
     if (b.quoi === "croissance") return await o.appCroissance(app.id);
@@ -1696,7 +1696,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
         if (!t.ok) throw new HttpError(400, "Clé refusée par Anthropic : vérifie-la ou crée-en une nouvelle");
       }
       await admin.from("saas_app_secrets").upsert({ app_id: app.id, ia_cle: cle || null, maj: new Date().toISOString() });
-      await log(ws.id, "app_reglage", cle ? "Clé d'IA branchée" : "Clé d'IA retirée");
+      await log(ws.id, "app_reglage", cle ? "Clé de l'assistant branchée" : "Clé de l'assistant retirée");
       return { ok: true };
     }
     if (b.quoi === "chiffres") {
@@ -1990,7 +1990,7 @@ Clés JSON : resume (une phrase), etapes (2 à 6 étapes courtes et concrètes, 
       try { await quotaMois(ws.id, ws.plan, "modifier"); }
       catch (e) {
         if ((e as HttpError).status !== 402) throw e;
-        if (await creditsSolde(ws.id) < COUT_CREDITS.modification) throw new HttpError(402, estGratuit(ws.plan) ? `Les modifications par l'IA ne sont pas comprises dans l'offre gratuite. ${SUITE_GRATUIT}` : `Tu as utilisé les modifications de ton mois. Une modification en plus = ${crTxt(COUT_CREDITS.modification)} : recharge tes crédits dans Abonnement.`);
+        if (await creditsSolde(ws.id) < COUT_CREDITS.modification) throw new HttpError(402, estGratuit(ws.plan) ? `Les modifications par Bingoo! ne sont pas comprises dans l'offre gratuite. ${SUITE_GRATUIT}` : `Tu as utilisé les modifications de ton mois. Une modification en plus = ${crTxt(COUT_CREDITS.modification)} : recharge tes crédits dans Abonnement.`);
         await creditsDepenser(ws.id, COUT_CREDITS.modification, "Modification en plus");
         parCredit = true;
       }

@@ -188,8 +188,8 @@ async function claude(body: Record<string, unknown>) {
   }
   if (!r.ok) {
     const msg = data?.error?.message ?? `erreur ${r.status}`;
-    if (/credit balance/i.test(msg)) throw new HttpError(402, "Crédit IA épuisé : recharge le compte Anthropic pour continuer");
-    throw new HttpError(502, "IA : " + msg);
+    if (/credit balance/i.test(msg)) throw new HttpError(402, "Service momentanément indisponible, réessaie plus tard");
+    throw new HttpError(502, "Service indisponible : " + msg);
   }
   return data;
 }

@@ -166,7 +166,7 @@ JSON : { "videos": [{ "i": numéro sans le V, "note": 0-10, "type": "demo_outil|
   (data as any).niche = niche; (data as any).modele = modele || null;
   if (!data.formats.length && !data.comptes.length && !data.videos.length) { console.error("tiktok", erreurs);
     // Plus d'IA disponible (enveloppe du mois, pause de sécurité) : on le dit tel quel, « réessaie » serait trompeur
-    const limite = erreurs.find((e) => /enveloppe IA|limite d'utilisation|Pause de sécurité/.test(e));
+    const limite = erreurs.find((e) => /enveloppe IA|enveloppe du mois|limite d'utilisation|Pause de sécurité/.test(e));
     if (limite) throw new Error(limite); throw new Error(`La recherche n'a rien donné, réessaie dans un instant${erreurs.length ? ` (${erreurs[0].slice(0, 160)})` : ""}`); }
   // Les « Faire pareil » déjà écrits restent attachés à l'analyse, même après une actualisation
   const { data: avant } = await admin.from("saas_tiktok").select("data").eq("app_id", app.id).maybeSingle();

@@ -15,7 +15,7 @@ const IAS = [
   { id: "claude", nom: "Claude", note: "Site ou application", etapes: ["Ouvre Plug-ins dans le menu de gauche (ou Paramètres, puis Connecteurs).", "Clique sur « Ajouter », puis « Ajouter un connecteur personnalisé ».", "Nomme-le Bingoo! et colle ton adresse.", "Dans une conversation, active Bingoo! dans le menu des outils."] },
   { id: "chatgpt", nom: "ChatGPT", note: "Site ou application", etapes: ["Ouvre Paramètres, puis Applications et connecteurs.", "Active le mode développeur dans les paramètres avancés.", "Crée un connecteur, colle ton adresse, sans authentification.", "Choisis Bingoo! dans les outils d'une conversation."] },
   { id: "lechat", nom: "Le Chat", note: "Mistral, offre gratuite comprise", etapes: ["Dans le menu de gauche, ouvre Intelligence, puis Connecteurs.", "Clique sur « + Ajouter un connecteur », onglet « Connecteur MCP personnalisé ».", "Nomme-le bingoo (sans espace) et colle ton adresse.", "Dans une conversation, active Bingoo! dans la barre d'outils."] },
-  { id: "gemini", nom: "Gemini", note: "Selon les pays et les comptes", etapes: ["Sur gemini.google.com, ouvre Paramètres, puis Applications connectées.", "Sous « Applications personnalisées », choisis « Ajouter une application personnalisée ».", "Colle ton adresse et valide.", "Demande à Gemini d'utiliser Bingoo! dans ta conversation."], info: "Google ouvre cette option progressivement : si tu ne la vois pas encore, utilise une autre IA de la liste." },
+  { id: "gemini", nom: "Gemini", note: "Selon les pays et les comptes", etapes: ["Sur gemini.google.com, ouvre Paramètres, puis Applications connectées.", "Sous « Applications personnalisées », choisis « Ajouter une application personnalisée ».", "Colle ton adresse et valide.", "Demande à Gemini d'utiliser Bingoo! dans ta conversation."], info: "Google ouvre cette option progressivement : si tu ne la vois pas encore, utilise un autre assistant de la liste." },
   { id: "perplexity", nom: "Perplexity", note: "Pro, Max ou Enterprise", etapes: ["Ouvre Paramètres, puis Connecteurs.", "Clique sur « + Connecteur personnalisé » et choisis « Distant ».", "Nomme-le Bingoo!, colle ton adresse, sans authentification.", "Active Bingoo! dans ta conversation."] },
 ];
 const OUTILS_CODE = [
@@ -28,7 +28,7 @@ const OUTILS_CODE = [
 ];
 const EXEMPLES = [
   ["Trouver", "Trouve-moi 3 SaaS de facturation qui grandissent en ce moment, avec leur revenu vérifié"],
-  ["Construire", "Construis ma version d'un outil de prise de notes, avec un assistant IA intégré"],
+  ["Construire", "Construis ma version d'un outil de prise de notes, avec un assistant intégré"],
   ["Améliorer", "Ajoute un tableau de bord des ventes à mon SaaS et publie la nouvelle version"],
   ["Valider", "Donne-moi la fiche de url2pin.com et dis-moi si je peux lancer ma version"],
 ];
@@ -83,7 +83,7 @@ const base = "https://www.bingoo.fr/mcp"; // www : bingoo.fr redirige, et une re
     setNouvelle(`${base}/${data}`); charger();
   };
   const copier = async (t, quoi = "Copié") => { try { await navigator.clipboard.writeText(t); toast(quoi, "good"); } catch { toast("Sélectionne le texte pour le copier"); } };
-  const revoquer = async (k) => { await supabase.from("saas_api_cles").update({ revoquee: true }).eq("id", k.id); toast("Adresse révoquée : l'IA qui l'utilisait n'a plus accès", "good"); charger(); };
+  const revoquer = async (k) => { await supabase.from("saas_api_cles").update({ revoquee: true }).eq("id", k.id); toast("Adresse révoquée : l'assistant qui l'utilisait n'a plus accès", "good"); charger(); };
   const marquerBranche = () => { setBranche(true); try { localStorage.setItem("bingoo-ia-branchee", "1"); } catch { /* stockage indisponible */ } };
   const adresse = nouvelle ?? (actives[0] ? `${base}/${actives[0].debut}…` : "");
   const choix = IAS.find((x) => x.id === ia) ?? null;
@@ -94,16 +94,16 @@ const base = "https://www.bingoo.fr/mcp"; // www : bingoo.fr redirige, et une re
       <div className="grid gap-8 lg:grid-cols-[1.1fr_1fr] lg:items-center">
         <div>
           <span className="inline-flex items-center gap-2 rounded-full bg-accent-soft px-3 py-1 text-[12.5px] font-bold text-accent-dark">✦ Avec Claude, ChatGPT, Le Chat, Gemini, Perplexity…</span>
-          <h1 className="mt-4 text-[38px] sm:text-[52px] font-black leading-[1.02] tracking-tight" style={HF}>Ton IA construit.<br />Bingoo! met en ligne.</h1>
-          <p className="mt-4 max-w-xl text-[16.5px] leading-relaxed text-ink-soft">Branche Bingoo! sur ton IA en 2 minutes, quelle qu'elle soit. Elle trouve un SaaS qui marche déjà, conçoit ta version avec toi, écran par écran, sans limite. Bingoo! l'héberge, la vérifie et la publie.</p>
+          <h1 className="mt-4 text-[38px] sm:text-[52px] font-black leading-[1.02] tracking-tight" style={HF}>Ton assistant construit.<br />Bingoo! met en ligne.</h1>
+          <p className="mt-4 max-w-xl text-[16.5px] leading-relaxed text-ink-soft">Branche Bingoo! sur ton assistant en 2 minutes, quel qu'il soit. Il trouve un SaaS qui marche déjà, conçoit ta version avec toi, écran par écran, sans limite. Bingoo! l'héberge, la vérifie et la publie.</p>
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <a href="#etapes" className="rounded-full bg-ink px-6 py-3 text-[15px] font-bold text-white hover:bg-ink/90">{etape === 1 ? "Commencer" : etape === 2 ? "Continuer à l'étape 2" : "Voir ma demande"}</a>
-            <button onClick={() => nav("/explorer/modeles")} className="text-[14px] font-semibold text-ink-soft underline-offset-4 hover:underline">Pas d'IA ? Bingoo! construit seul →</button>
+            <button onClick={() => nav("/explorer/modeles")} className="text-[14px] font-semibold text-ink-soft underline-offset-4 hover:underline">Pas d'assistant ? Bingoo! construit seul →</button>
           </div>
         </div>
         <div className="rounded-[28px] border border-line bg-paper p-3 shadow-[0_20px_60px_rgba(17,17,17,.08)]">
           <div className="rounded-[22px] bg-white p-5">
-            <div className="flex items-center gap-2 border-b border-line pb-3"><span className="h-2.5 w-2.5 rounded-full bg-[#FF5F57]" /><span className="h-2.5 w-2.5 rounded-full bg-[#FEBC2E]" /><span className="h-2.5 w-2.5 rounded-full bg-[#28C840]" /><span className="ml-2 text-[12.5px] font-semibold text-ink-faint">Ton IA · Bingoo! activé</span></div>
+            <div className="flex items-center gap-2 border-b border-line pb-3"><span className="h-2.5 w-2.5 rounded-full bg-[#FF5F57]" /><span className="h-2.5 w-2.5 rounded-full bg-[#FEBC2E]" /><span className="h-2.5 w-2.5 rounded-full bg-[#28C840]" /><span className="ml-2 text-[12.5px] font-semibold text-ink-faint">Ton assistant · Bingoo! activé</span></div>
             <div className="mt-4 space-y-3 text-[14px]">
               <p className="ml-auto max-w-[85%] rounded-2xl rounded-br-md bg-ink px-4 py-2.5 text-white">Construis ma version de Calendly pour les coachs sportifs</p>
               <div className="max-w-[92%] rounded-2xl rounded-bl-md bg-paper px-4 py-3">
@@ -143,7 +143,7 @@ const base = "https://www.bingoo.fr/mcp"; // www : bingoo.fr redirige, et une re
           {paye && <p className="mt-3 text-[13px] text-ink-soft">Ton abonnement inclut 5 000 questions par mois, avec tous les chiffres.</p>}
         </Etape>
 
-        <Etape n={2} titre="Branche-la sur ton IA" sous="Une seule fois. Ensuite, Bingoo! est disponible dans toutes tes conversations." fait={aCle && (branche || utilisee)} actif={etape === 2}>
+        <Etape n={2} titre="Branche-la sur ton assistant" sous="Une seule fois. Ensuite, Bingoo! est disponible dans toutes tes conversations." fait={aCle && (branche || utilisee)} actif={etape === 2}>
           <div className="flex flex-wrap gap-1.5">{[...IAS, { id: "code", nom: "Outils de code", note: "Claude Code, Codex, Cursor…" }].map((x) => (
             <button key={x.id} onClick={() => setIa(x.id)} aria-pressed={ia === x.id} className={cx("rounded-2xl border px-4 py-2 text-left transition", ia === x.id ? "border-ink bg-ink text-white" : "border-line bg-white hover:border-ink-faint")}>
               <span className="block text-[14px] font-bold">{x.nom}</span><span className={cx("block text-[11.5px]", ia === x.id ? "text-white/60" : "text-ink-faint")}>{x.note}</span>
@@ -167,16 +167,16 @@ const base = "https://www.bingoo.fr/mcp"; // www : bingoo.fr redirige, et une re
           {!adresse && <p className="mt-3 text-[13px] text-ink-faint">Crée d'abord ton adresse à l'étape 1.</p>}
         </Etape>
 
-        <Etape n={3} titre="Demande-lui ton SaaS" sous="Choisis le SaaS qui servira de modèle : Bingoo! écrit la demande parfaite pour ton IA." fait={false} actif={etape === 3}>
+        <Etape n={3} titre="Demande-lui ton SaaS" sous="Choisis le SaaS qui servira de modèle : Bingoo! écrit la demande parfaite pour ton assistant." fait={false} actif={etape === 3}>
           <input value={cible} onChange={(e) => setCible(e.target.value)} placeholder={idDepuis ? `${nom} (ou un autre : calendly.com, notion.so…)` : "Ex. calendly.com, notion.so, Tally…"} className="w-full rounded-xl border border-line bg-white px-4 py-3 text-[15px] outline-none focus:border-ink" />
           {demande ? (
             <div className="mt-3 rounded-2xl bg-paper p-4">
               <p className="text-[12px] font-bold uppercase tracking-wide text-ink-faint">Ta demande pour {nom}</p>
               <p className="mt-1.5 text-[14.5px] leading-relaxed">{demande}</p>
-              <button onClick={() => copier(demande, "Demande copiée : colle-la dans ton IA")} className="mt-3 rounded-xl bg-accent px-5 py-2.5 text-[14px] font-bold text-white">Copier la demande</button>
+              <button onClick={() => copier(demande, "Demande copiée : colle-la dans ton assistant")} className="mt-3 rounded-xl bg-accent px-5 py-2.5 text-[14px] font-bold text-white">Copier la demande</button>
             </div>
           ) : <p className="mt-2 text-[13px] text-ink-faint">Ou pars d'une des questions plus haut : un clic pour la copier.</p>}
-          <p className="mt-4 text-[12.5px] text-ink-faint">Construire avec ton IA demande l'abonnement Essentiel et compte comme une construction du mois. Tes questions passent par ton IA : Bingoo! ne lui donne que les chiffres et les outils.</p>
+          <p className="mt-4 text-[12.5px] text-ink-faint">Construire avec ton assistant demande l'abonnement Essentiel et compte comme une construction du mois. Tes questions passent par ton assistant : Bingoo! ne lui donne que les chiffres et les outils.</p>
         </Etape>
       </div>
 

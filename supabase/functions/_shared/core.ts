@@ -106,7 +106,7 @@ export const FOUNDER = { plan: "explorer_pro", price: 19, places: 0 };
 /** Formule en vente : « Lancer », un seul SaaS par abonnement, payé au mois, au trimestre ou à l'année (prix affichés par mois).
  *  Plus la durée est longue, plus elle comprend de choses. Les anciennes formules (Trouver, Lancer à plusieurs) restent pour leurs abonnés. */
 export const PERIODES: Record<string, { label: string; mois: number; parMois: number; inclus: string[] }> = {
-  mois: { label: "1 mois", mois: 1, parMois: 14.99, inclus: ["1 site ou SaaS en ligne, à ton nom", "Comptes clients et paiements sur ton Stripe", "1 000 crédits d'usage par mois : 30 modifications et 5 vidéos", "Ton plan pour tes 10 premiers clients", "L'assistant IA de ton site ou SaaS"] },
+  mois: { label: "1 mois", mois: 1, parMois: 14.99, inclus: ["1 site ou SaaS en ligne, à ton nom", "Comptes clients et paiements sur ton Stripe", "1 000 crédits d'usage par mois : 30 modifications et 5 vidéos", "Ton plan pour tes 10 premiers clients", "L'assistant intégré de ton site ou SaaS"] },
   an: { label: "12 mois", mois: 12, parMois: 149.9 / 12, inclus: ["Tout ce qu'il y a dans 1 mois", "149,90 € HT facturés une fois par an : 2 mois offerts"] },
 };
 // 27 nov. 2026 : un modèle gratuit + 2 formules (Essentiel, Pro). Site et Vidéo ne sont plus vendues, gardées pour les abonnés existants
@@ -117,7 +117,7 @@ export const PERIODES_PAR_PLAN: Record<string, typeof PERIODES> = {
 };
 // Pro : site ou SaaS en marque blanche, 100 modifications et 20 vidéos par mois
 PERIODES_PAR_PLAN.lancer_pro = {
-  mois: { label: "1 mois", mois: 1, parMois: 39.99, inclus: ["Jusqu'à 3 sites ou SaaS en ligne", "Sur ton nom de domaine", "Sans le badge « Built by Bingoo! » ni le « Fait avec Bingoo! » des vidéos", "4 250 crédits d'usage par mois : 100 modifications, 20 vidéos et 750 crédits en plus", "1 000 réponses de l'assistant IA par mois"] },
+  mois: { label: "1 mois", mois: 1, parMois: 39.99, inclus: ["Jusqu'à 3 sites ou SaaS en ligne", "Sur ton nom de domaine", "Sans le badge « Built by Bingoo! » ni le « Fait avec Bingoo! » des vidéos", "4 250 crédits d'usage par mois : 100 modifications, 20 vidéos et 750 crédits en plus", "1 000 réponses de l'assistant intégré par mois"] },
   an: { label: "12 mois", mois: 12, parMois: 399.9 / 12, inclus: ["Tout ce qu'il y a dans 1 mois", "399,90 € HT facturés une fois par an : 2 mois offerts"] },
 };
 // Vidéo : seulement des vidéos motion design
@@ -426,7 +426,7 @@ async function gardeCredit(live: boolean) {
   }
   const { data } = await admin.from("app_secrets").select("value").eq("name", "ia_reserve_eur").maybeSingle();
   const reserve = Number(data?.value ?? 3);
-  if (r <= reserve && !live) { await alerteSolde("reserve", r); throw new HttpError(503, "Tâches IA de fond en pause : crédit réservé aux utilisateurs."); }
+  if (r <= reserve && !live) { await alerteSolde("reserve", r); throw new HttpError(503, "Tâches de fond en pause : capacité réservée aux utilisateurs."); }
 }
 
 export async function aiGuard() {
@@ -443,7 +443,7 @@ export async function aiGuard() {
     // Réglable sans redéploiement : app_secrets « ia_plafond_apps » (euros par jour, toutes les apps ensemble)
     const capApps = reg("ia_plafond_apps") ?? Number(env("AI_APPS_CAP_EUR", "0.5"));
     const { data } = await admin.from("ai_usage").select("cost_eur").is("workspace_id", null).like("feature", "app/%").gte("at", dayStart());
-    if ((data ?? []).reduce((a, r) => a + Number(r.cost_eur ?? 0), 0) >= capApps) throw new HttpError(503, "L'assistant IA est très demandé aujourd'hui, réessaie dans quelques heures.");
+    if ((data ?? []).reduce((a, r) => a + Number(r.cost_eur ?? 0), 0) >= capApps) throw new HttpError(503, "L'assistant est très demandé aujourd'hui, réessaie dans quelques heures.");
     return;
   }
   if (!ws && ctx.feature === "explorer/verif") {
@@ -456,7 +456,7 @@ export async function aiGuard() {
   if (!ws && String(ctx.feature ?? "").startsWith("explorer/") && reg("catalogue_ia") !== 1) {
     // Ajout de nouveaux SaaS au catalogue (lecture des sites, amorçage, niches, sous-niches, enrichissements) : SANS IA.
     // Chaque étape bascule sur sa version sans IA (mots-clés, prix affichés, signes d'un SaaS). Rallumer : app_secrets catalogue_ia = 1.
-    throw new HttpError(503, "Catalogue : lecture sans IA");
+    throw new HttpError(503, "Catalogue : lecture simplifiée");
   }
   if (!ws && String(ctx.feature ?? "").startsWith("explorer/")) {
     // Base Explorer (lecture des SaaS, niches, recherche) : enveloppe à part, pour ne pas épuiser celle des outils gratuits
@@ -497,10 +497,10 @@ export async function aiGuard() {
     // Interrupteur général de l'IA automatique (nuit, tâches de fond) : app_secrets « background_ai » = « off ».
     // Ce que l'utilisateur lance lui-même et les réponses des prospects continuent.
     const mode = await bgMode();
-    if (mode === "off") throw new HttpError(503, "IA automatique en pause sur la plateforme.");
+    if (mode === "off") throw new HttpError(503, "Automatisations en pause sur la plateforme.");
     if (mode === "clients" && ws) {
       const { data: w } = await admin.from("workspaces").select("plan").eq("id", ws).maybeSingle();
-      if (w && isTestSpace(w)) throw new HttpError(503, "IA automatique en pause sur les espaces de test.");
+      if (w && isTestSpace(w)) throw new HttpError(503, "Automatisations en pause sur les espaces de test.");
     }
   }
   if (cap > 0) {
@@ -510,7 +510,7 @@ export async function aiGuard() {
     // (leur seule limite est la leur : modifications du mois, crédits, budget IA de leur formule). Les tâches de fond, si.
     let sansLimite = false;
     if (ctx.live && spent >= cap) { const { data: sl } = await admin.from("app_secrets").select("value").eq("name", "ia_sans_limite").maybeSingle(); sansLimite = sl?.value === "1"; }
-    if ((spent >= cap && !sansLimite) || (!ctx.live && spent >= cap * 0.7)) throw new HttpError(503, "Pause de sécurité : le plafond quotidien d'IA de la plateforme est atteint. Reprise automatique dans la nuit (à minuit UTC).");
+    if ((spent >= cap && !sansLimite) || (!ctx.live && spent >= cap * 0.7)) throw new HttpError(503, "Pause de sécurité : le plafond quotidien de la plateforme est atteint. Reprise automatique dans la nuit (à minuit UTC).");
   }
   // Construire, réparer, modifier un SaaS : déjà limités par les quotas mensuels de la formule
   // (3 ou 10 constructions, 30 ou 100 modifications) ; ils ne doivent pas s'arrêter à mi-chemin faute d'enveloppe.
@@ -518,7 +518,7 @@ export async function aiGuard() {
     // Une construction ne doit pas s'arrêter à mi-chemin : seulement un plafond dur, très au-dessus de l'usage normal
     // (les constructions et modifications en plus sont payées en crédits).
     const [spent, budget, extra] = await Promise.all([aiSpent(ws), aiBudget(ws), aiBalance(ws)]);
-    if (spent >= budget * 2.5 + extra) throw new HttpError(402, "Tu as atteint la limite d'utilisation de l'IA de ce mois. Elle repart le 1er du mois.");
+    if (spent >= budget * 2.5 + extra) throw new HttpError(402, "Tu as atteint la limite d'utilisation de ce mois. Elle repart le 1er du mois.");
     return;
   }
   // Les constructions ont leur propre quota : elles ne comptent pas dans l'enveloppe des autres usages
@@ -527,13 +527,13 @@ export async function aiGuard() {
     // Au-delà de l'enveloppe : on puise dans les recharges achetées, s'il en reste
     const extra = await aiBalance(ws);
     if (extra > 0) return;
-    const { count } = await admin.from("activity").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("kind", "budget_ia").ilike("summary", "Enveloppe IA du mois utilisée%").gte("created_at", monthStart());
-    if (!count) await admin.from("activity").insert({ workspace_id: ws, kind: "budget_ia", summary: "Enveloppe IA du mois utilisée : ton équipe IA est en pause. Recharge pour continuer tout de suite (réponses des prospects toujours traitées)." });
-    throw new HttpError(402, estGratuit(await planDe(ws)) ? "Tu as utilisé l'IA comprise dans l'offre gratuite. " + SUITE_GRATUIT : "L'enveloppe IA du mois est utilisée : ton équipe IA est en pause. Ajoute une recharge dans Abonnement pour continuer tout de suite, ou attends le 1er du mois.");
+    const { count } = await admin.from("activity").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("kind", "budget_ia").ilike("summary", "Enveloppe du mois utilisée%").gte("created_at", monthStart());
+    if (!count) await admin.from("activity").insert({ workspace_id: ws, kind: "budget_ia", summary: "Enveloppe du mois utilisée : ton équipe Bingoo! est en pause. Recharge pour continuer tout de suite (réponses des prospects toujours traitées)." });
+    throw new HttpError(402, estGratuit(await planDe(ws)) ? "Tu as utilisé ce que comprend l'offre gratuite. " + SUITE_GRATUIT : "L'enveloppe du mois est utilisée : ton équipe Bingoo! est en pause. Ajoute une recharge dans Abonnement pour continuer tout de suite, ou attends le 1er du mois.");
   }
   if (spent >= budget * 0.8) {
     const { count } = await admin.from("activity").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("kind", "budget_ia").ilike("summary", "80 %%").gte("created_at", monthStart());
-    if (!count) await admin.from("activity").insert({ workspace_id: ws, kind: "budget_ia", summary: "80 % de l'enveloppe IA du mois utilisée : la veille de nuit passe en mode économe. Une recharge permet de garder le plein régime." });
+    if (!count) await admin.from("activity").insert({ workspace_id: ws, kind: "budget_ia", summary: "80 % de l'enveloppe du mois utilisée : la veille de nuit passe en mode économe. Une recharge permet de garder le plein régime." });
   }
 }
 
@@ -562,7 +562,7 @@ async function call(body: Record<string, unknown>, key: string) {
 // ── Mode secours (5 déc. 2026, Jean : « Bingoo! doit marcher aussi sans IA, quand il y a une panne tout est impacté »)
 // Une panne de l'IA (crédit épuisé, clé refusée, service surchargé ou en erreur) est notée ; pendant 5 minutes, les parcours
 // qui ont une version sans IA (aperçu et construction d'un site, vidéo) la prennent directement, puis l'IA est réessayée.
-export const MSG_PAUSE_IA = "L'IA de Bingoo! est en pause quelques instants. En attendant, tout ce qui se fait à la main marche : clique sur un texte pour le changer, et utilise Sélectionner, les couleurs, les polices et les sections.";
+export const MSG_PAUSE_IA = "Bingoo! est en pause quelques instants. En attendant, tout ce qui se fait à la main marche : clique sur un texte pour le changer, et utilise Sélectionner, les couleurs, les polices et les sections.";
 let panneCache = { at: 0, val: false };
 // Interrupteur « IA coupée » (5 déc. 2026, Jean : « quand l'IA sera coupée faut que ça marche quand même ») :
 // app_secrets « ia_coupee » = "1" coupe l'IA pour tous ; une liste d'identifiants d'espaces (séparés par des virgules)
@@ -595,7 +595,7 @@ async function noterPanne(panne: boolean) {
 /** L'erreur vient-elle d'une IA indisponible (et pas d'une demande refusée) ? */
 // deno-lint-ignore no-explicit-any
 export function estPanneIA(e: any): boolean {
-  return (e instanceof HttpError && (e.status === 503 || (e.status === 502 && /^IA :|aucun texte|n'a pas pu/i.test(e.message)))) || /timeout|timed out|aborted|fetch failed/i.test(String(e?.message ?? e?.name ?? ""));
+  return (e instanceof HttpError && (e.status === 503 || (e.status === 502 && /^IA :|^Service indisponible :|aucun texte|aucune réponse reçue|n'a pas pu/i.test(e.message)))) || /timeout|timed out|aborted|fetch failed/i.test(String(e?.message ?? e?.name ?? ""));
 }
 /** Tente la version avec IA ; en panne (ou déjà notée en panne), la version sans IA prend le relais. */
 export async function avecSecours<T>(ia: () => Promise<T>, secours: () => Promise<T> | T, quoi = ""): Promise<T> {
@@ -684,10 +684,10 @@ export async function ask(prompt: string, opts: AskOpts = {}): Promise<string> {
       }
       throw new HttpError(503, MSG_PAUSE_IA);
     }
-    throw new HttpError(502, "IA : " + msg);
+    throw new HttpError(502, "Service indisponible : " + msg);
   }
   const out = text(r.data);
-  if (!out) throw new HttpError(502, `L'IA n'a renvoyé aucun texte (${r.data?.stop_reason ?? "?"})`);
+  if (!out) throw new HttpError(502, `Aucune réponse reçue (${r.data?.stop_reason ?? "?"})`);
   return out;
 }
 
@@ -746,5 +746,5 @@ async function askJsonUneFois<T>(prompt: string, opts: AskOpts = {}): Promise<T>
     try { return JSON.parse(text.slice(start, end + 1)) as T; } catch { /* on avance */ }
   }
   console.error("JSON illisible", text.length, text.slice(0, 300), "…", text.slice(-300));
-  throw new HttpError(502, "Réponse de l'IA illisible, réessaie");
+  throw new HttpError(502, "Réponse illisible, réessaie");
 }

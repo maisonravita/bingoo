@@ -84,7 +84,7 @@ function useCredits(ws, invite) {
 const NOM_OFFRE = { essai: "Gratuit", explorer_pro: "Essentiel", lancer_pro: "Pro", fondateur: "Fondateur", business: "Lancer à plusieurs", site: "Site", video: "Vidéo", explorer: "Trouver" };
 function Compteurs({ credits, plan }) {
   const li = credits?.limites;
-  const lignes = li ? [["Projets", li.projets], ["Modifications par l'IA", li.mois?.modifier], ["Vidéos", li.mois?.videos]].filter(([, x]) => x && x.max > 0) : [];
+  const lignes = li ? [["Projets", li.projets], ["Modifications par Bingoo!", li.mois?.modifier], ["Vidéos", li.mois?.videos]].filter(([, x]) => x && x.max > 0) : [];
   const plein = lignes.some(([, x]) => x.utilise >= x.max);
   const haut = ["lancer_pro", "fondateur", "business"].includes(plan ?? "");
   return (
@@ -379,7 +379,7 @@ export default function Layout({ children }) {
   const basMobile = (
     <nav aria-label="Navigation mobile" hidden={invite} className="md:hidden fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
       <div className="grid grid-cols-4">
-        {[["/explorer/mon-saas", "Mon projet", "today"], ["/explorer/connecteur", "Mon IA", "spark"], projet && !["outil", "site"].includes(projet.type) ? ["/explorer/clients", "Clients", "users"] : ["/explorer/modeles", "Modèles", "spark"], ["/explorer", "Idées", "list"]].map(([to, l, ic]) => (
+        {[["/explorer/mon-saas", "Mon projet", "today"], ["/explorer/connecteur", "Mon assistant", "spark"], projet && !["outil", "site"].includes(projet.type) ? ["/explorer/clients", "Clients", "users"] : ["/explorer/modeles", "Modèles", "spark"], ["/explorer", "Idées", "list"]].map(([to, l, ic]) => (
           <NavLink key={to} to={to} end={to === "/explorer"} className={({ isActive }) => cx("relative flex flex-col items-center gap-0.5 py-2.5 text-[11.5px] font-semibold", isActive ? "text-[#1765E8]" : "text-ink-soft")}><Icon name={ic} />{l}</NavLink>
         ))}
       </div>
