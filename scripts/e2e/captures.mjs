@@ -312,21 +312,24 @@ if (CONSTRUIRE === "vitrine-longue") {
       const haut = await fr.evaluate(() => Math.max(document.documentElement.scrollHeight, document.body.scrollHeight)).catch(() => 900);
       // Un premier passage pour faire apparaître les blocs qui se dévoilent au défilement
       for (let y = 0; y < Math.min(haut, 4500); y += 450) { await fr.evaluate((yy) => scrollTo(0, yy), y).catch(() => null); await p.waitForTimeout(160); }
-      const bouts = [];
+      const bouts = [], pos = [];
       for (let y = 0, k = 0; y < Math.min(haut, 4500) && k < 5; y += 900, k++) {
         await fr.evaluate((yy) => scrollTo(0, yy), y).catch(() => null); await p.waitForTimeout(k ? 900 : 1500);
-        bouts.push(await cible.screenshot({ type: "png" }));
+        // En bas de page le défilement s'arrête avant : on note où il est vraiment pour ne pas répéter la fin
+        const reel = await fr.evaluate(() => scrollY).catch(() => y); if (k && reel <= pos[pos.length - 1]) break;
+        pos.push(reel); bouts.push(await cible.screenshot({ type: "png" }));
         // Le menu collant ne se répète pas sur chaque écran
         if (k === 0) await fr.evaluate(() => document.querySelectorAll("*").forEach((e) => { const ps = getComputedStyle(e).position; if (ps === "fixed" || ps === "sticky") e.style.visibility = "hidden"; })).catch(() => null);
       }
-      const metas = await Promise.all(bouts.map((b) => sharp(b).metadata())), L = metas[0].width, H = metas.reduce((a, m) => a + m.height, 0); let y = 0;
-      const img = await sharp({ create: { width: L, height: H, channels: 3, background: "#fff" } }).composite(bouts.map((b, i) => { const o = { input: b, top: y, left: 0 }; y += metas[i].height; return o; })).png().toBuffer();
+      const metas = await Promise.all(bouts.map((b) => sharp(b).metadata())), L = metas[0].width, ech = metas[0].height / 900, H = Math.round(pos[pos.length - 1] * ech) + metas[metas.length - 1].height;
+      const img = await sharp({ create: { width: L, height: H, channels: 3, background: "#fff" } }).composite(bouts.map((b, i) => ({ input: b, top: Math.round(pos[i] * ech), left: 0 }))).png().toBuffer();
       await sharp(img).resize({ width: 560 }).jpeg({ quality: 74, mozjpeg: true }).toFile(`${DOSSIER}/longue-${id}.jpg`);
       console.log(`✓ ${id} (${bouts.length} écrans)`);
     } catch (e) { console.log(`✗ ${id} : ${e.message}`); }
     await c.close();
   };
   for (let i = 0; i < liste.length; i += 3) await Promise.all(liste.slice(i, i + 3).map(un));
+  await browser.close(); process.exit(0); // rien d'autre : surtout pas le parcours de construction par défaut
 }
 if (CONSTRUIRE === "modele-site") for (const ID_MODELE of LISTE_MODELES) {
   const M = await import(`../modeles/${ID_MODELE}.mjs`);
