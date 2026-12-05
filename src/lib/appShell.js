@@ -2388,6 +2388,18 @@ addEventListener("click", (e) => {
 // même une fois le champ rempli (le texte indicatif, lui, disparaît)
 new MutationObserver(() => { for (const el of document.querySelectorAll(".truncate:not([title])")) { const t = el.textContent.trim(); if (t) el.title = t; } for (const el of document.querySelectorAll("input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=checkbox]):not([type=radio]):not([aria-label]):not([aria-labelledby]):not([title]),select:not([aria-label]):not([aria-labelledby]):not([title]),textarea:not([aria-label]):not([aria-labelledby]):not([title])")) { if (el.closest("label") || (el.id && document.querySelector('label[for="' + el.id + '"]'))) continue; let titre = null; for (let n = el.parentElement, k = 0; n && k < 6 && !titre; n = n.parentElement, k++) titre = n.querySelector("h1,h2,h3,h4,legend,p.font-semibold,span.font-semibold"); const nom = (el.placeholder || "").replace(/[….]+$/, "").trim() || el.getAttribute("name") || (el.tagName === "SELECT" && el.options[el.selectedIndex]?.text) || (titre?.textContent || "").trim().slice(0, 60) || (el.type === "file" ? "Choisir un fichier" : el.tagName === "TEXTAREA" ? "Texte" : "Champ"); if (nom) el.setAttribute("aria-label", nom); } }).observe(document.getElementById("root"), { childList: true, subtree: true });
 render(html\`<\${Racine}/>\`, document.getElementById("root"));
+// Apps web (outils) sur téléphone : une rangée plus large que l'écran (compteurs, boutons côte à côte) passe à la ligne
+// au lieu d'être coupée. Ne touche à rien quand la page tient dans l'écran.
+if (OUTIL) { const tenir = () => { try {
+  const W = document.documentElement.clientWidth; if (W > 760 || document.documentElement.scrollWidth <= W + 1) return;
+  for (const el of document.querySelectorAll("#root *")) { const r = el.getBoundingClientRect(); if (r.width === 0 || (r.right <= W + 1 && r.left >= -1)) continue;
+    let p = el.parentElement; while (p && p.id !== "root" && getComputedStyle(p).display.indexOf("flex") < 0) p = p.parentElement;
+    if (p && p.id !== "root" && !p.dataset.bingooTenu) { p.dataset.bingooTenu = "1"; p.style.flexWrap = "wrap"; p.style.justifyContent = "center"; p.style.rowGap = "10px"; p.style.maxWidth = "100%"; }
+    else if (r.width > W) { el.style.maxWidth = "100%"; el.style.boxSizing = "border-box"; } }
+  if (document.documentElement.scrollWidth > W + 1) document.documentElement.style.overflowX = "hidden";
+} catch (x) { /* page en cours de rendu */ } };
+  setTimeout(tenir, 600); setTimeout(tenir, 2000); addEventListener("resize", () => setTimeout(tenir, 200)); new MutationObserver(() => { clearTimeout(window.__bingooTenir); window.__bingooTenir = setTimeout(tenir, 300); }).observe(document.getElementById("root"), { childList: true, subtree: true }); }
+
 // Aperçus : la page reste cachée tant que ses styles ne sont pas prêts (sinon on voit le texte brut pendant le chargement)
 { const voile = document.getElementById("bg-voile"); if (voile) { const t0 = Date.now(), sonde = document.createElement("i"); sonde.className = "hidden"; document.body.appendChild(sonde);
   const fin = () => { voile.remove(); sonde.remove(); };
