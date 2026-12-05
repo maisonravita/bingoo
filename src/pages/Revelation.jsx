@@ -733,7 +733,8 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     if (t.length < 3 && !/^(annule|r[ée]tablis)/i.test(t) || !app) return;
     const imgs = attendue ? attendue.images : jointes, el = attendue ? attendue.element : (opts.el ?? element);
     // D'abord le moteur de commandes, sans IA ; l'IA seulement si le membre la demande (bouton « Confier à l'IA »)
-    if (!opts.ia && !attendue && fini && !occupe && !testEnCours && await commandeSansIA(t, el, imgs, opts)) { setElement(null); return; }
+    // (une demande mise en file pendant qu'une autre s'appliquait passe aussi d'abord par le moteur)
+    if (!opts.ia && !attendue?.ia && fini && !occupe && !testEnCours && await commandeSansIA(t, el, imgs, opts)) { setElement(null); return; }
     // Bingoo! est occupé (ou construit encore) : la demande attend son tour dans la file
     // Mode plan : d'abord le plan (gratuit, rien n'est modifié), le membre valide ensuite
     if (!attendue && modePlan && fini) {
@@ -747,7 +748,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     }
     if (attendue && occupe) { setFile((f) => [...f, attendue]); return; }
     if (!attendue && (occupe || !fini || testEnCours)) {
-      setFile((f) => [...f, { texte: t, ecran: ecranForce ?? ecran, images: imgs, element: el }]); setDemande(""); setJointes([]); setElement(null); setOutil(null);
+      setFile((f) => [...f, { texte: t, ecran: ecranForce ?? ecran, images: imgs, element: el, ia: !!opts.ia }]); setDemande(""); setJointes([]); setElement(null); setOutil(null);
       return;
     }
     if (occupe) return;
@@ -977,7 +978,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
                       {x.plan.ecrans?.length > 0 && <p className="mt-2 text-[12.5px] text-ink-faint">Touché : {x.plan.ecrans.join(", ")}</p>}
                       {x.plan.question && <p className="mt-2 text-[13.5px] text-[#9A3412]">{x.plan.question}</p>}
                       {x.etat === "plan" ? <div className="mt-3 flex flex-wrap gap-2">
-                        <button onClick={() => { setEchanges((l) => l.map((y, k) => (k === i ? { ...y, etat: "plan-lance" } : y))); const a = x.attente; envoyer(`${a.texte}\n\nPlan validé par le membre, à suivre :\n${x.plan.etapes.map((e, k) => `${k + 1}. ${e}`).join("\n")}`, a.ecran || "", a); }} className="rounded-lg bg-ink px-3.5 py-1.5 text-[13px] font-semibold text-white">Construire ce plan</button>
+                        <button onClick={() => { setEchanges((l) => l.map((y, k) => (k === i ? { ...y, etat: "plan-lance" } : y))); const a = x.attente; envoyer(`${a.texte}\n\nPlan validé par le membre, à suivre :\n${x.plan.etapes.map((e, k) => `${k + 1}. ${e}`).join("\n")}`, a.ecran || "", { ...a, ia: true }); }} className="rounded-lg bg-ink px-3.5 py-1.5 text-[13px] font-semibold text-white">Construire ce plan</button>
                         <button onClick={() => { setEchanges((l) => l.filter((_, k) => k !== i)); setDemande(x.attente.texte); saisieRef.current?.focus(); }} className="rounded-lg border border-line bg-white px-3.5 py-1.5 text-[13px] font-semibold">Changer ma demande</button>
                       </div> : <p className="mt-2 text-[12.5px] text-ink-faint">Plan lancé ↓</p>}
                     </div>

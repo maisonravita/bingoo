@@ -571,6 +571,8 @@ if (CONSTRUIRE === "commandes") {
   const [wsC, appC] = String(process.env.IDEE || "").split(":").map((x) => x.replace(/[^a-f0-9-]/g, ""));
   const debut = new Date().toISOString();
   const { ctx, page } = await ouvrir(wsC, { "bingoo-guide": "fini", "bingoo-projet-choisi": { ws: wsC, id: appC } });
+  // Toute demande partie vers l'IA (modification, plan) est comptée, même si l'IA échoue ensuite
+  const versIA = []; page.on("request", (r) => { if (/\/r\/(saas-app-modifier|saas-app-plan)\b/.test(r.url())) versIA.push(new URL(r.url()).pathname); });
   await page.goto(`${SITE}/?c=${Date.now()}#/explorer/atelier`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await page.waitForTimeout(9000);
   const cadreApp = async () => { let f = await page.locator("iframe").first().elementHandle().then((h) => h?.contentFrame()).catch(() => null); while (f && f.childFrames().length) f = f.childFrames()[0]; return f; };
   const cliche = async (nom) => { await page.waitForTimeout(1200); await page.screenshot({ path: `${DOSSIER}/cmd-${nom}.png` }); };
@@ -638,7 +640,7 @@ if (CONSTRUIRE === "commandes") {
     console.log(r7?.h2 === "Nos formules" && r7.boutons === 2 ? `✓ S7 après rechargement : ${JSON.stringify(r7)}` : `✗ S7 ${JSON.stringify(r7)}`); await cliche("7-recharge");
     // 8. Ni IA ni crédit pendant tout le test
     const [s8] = await q(`select (select count(*) from ai_usage where workspace_id = ${lit(wsC)} and at >= ${lit(debut)}) ia, (select coalesce(sum(cost_eur),0) from ai_usage where workspace_id = ${lit(wsC)} and at >= ${lit(debut)}) eur, (select count(*) from credits where workspace_id = ${lit(wsC)} and at >= ${lit(debut)}) credits, (select string_agg(left(summary, 90), ' | ') from activity where workspace_id = ${lit(wsC)} and created_at >= ${lit(debut)}) journal`);
-    console.log(Number(s8.ia) === 0 && Number(s8.credits) === 0 ? `✓ S8 aucun appel d'IA, aucun crédit (${s8.ia} appel, ${s8.credits} mouvement)` : `✗ S8 IA ${s8.ia} (${s8.eur} €), crédits ${s8.credits}`);
+    console.log(Number(s8.ia) === 0 && Number(s8.credits) === 0 && !versIA.length ? `✓ S8 aucune demande envoyée à l'IA, aucun appel d'IA, aucun crédit (${s8.ia} appel, ${s8.credits} mouvement)` : `✗ S8 demandes vers l'IA ${versIA.length} (${versIA.join(", ")}), IA ${s8.ia} (${s8.eur} €), crédits ${s8.credits}`);
     console.log("   journal :", s8.journal);
   } catch (e) { console.log("✗ arrêt :", e.message); await cliche("erreur"); }
   await ctx.close(); process.exit(0);
