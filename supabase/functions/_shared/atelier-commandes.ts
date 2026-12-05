@@ -319,6 +319,11 @@ export function executer(spec0: any, ops: any[]): { spec: any; faits: string[] }
     }
     else if (k === "menu-deplacer") { const p = pageDe(spec, op.page); p.menu_apres = String(op.apres ?? "").slice(0, 40); delete p.menu; }
     else if (k === "reglage") {
+      if (op.couleur && /^#[0-9a-f]{6}$/i.test(op.couleur) && /^#[0-9a-f]{6}$/i.test(String(op.ancien ?? ""))) {
+        // Sur un site, la couleur d'accent mesurée dans l'aperçu est remplacée dans toutes ses parties (boutons, liens, petits titres)
+        const re = new RegExp(String(op.ancien).replace("#", "#"), "gi");
+        for (const p of pages(spec)) for (const s of p.sections) if (typeof s.html === "string") s.html = s.html.replace(re, op.couleur);
+      }
       if (op.couleur && /^#[0-9a-f]{6}$/i.test(op.couleur)) { spec.couleur = op.couleur; if (spec.design?.couleurs) spec.design = { ...spec.design, couleurs: { ...spec.design.couleurs, primary: op.couleur, ring: op.couleur } }; }
       for (const f of ["police", "police_titres"]) if (op[f] && /^[A-Za-z0-9 ]{2,40}$/.test(op[f])) spec[f] = op[f];
     }

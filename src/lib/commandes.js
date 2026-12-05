@@ -471,7 +471,11 @@ export const COMMANDES = [
       return { ops: [{ op: "style-global", genre: coll.genre, page, media, css, fait: `tous les ${coll.genre}${coll.site ? " du site" : " de la page"} : ${dit.join(", ")}${MEDIA_TXT[media]}` }] };
     }
     // La couleur principale du site (« mets le site en vert », « change la couleur principale »)
-    if (/\b(couleur principale|couleur du site|le site en|theme|couleur de la marque|couleurs? du site)\b/.test(d)) { const c = couleurDe(d); if (c) return { ops: [{ op: "reglage", couleur: c.hex, fait: `couleur principale du site : ${c.nom}` }] };
+    if (/\b(couleur principale|couleur du site|le site en|theme|couleur de la marque|couleurs? du site)\b/.test(d)) { const c = couleurDe(d); if (c) {
+        // La couleur d'accent réelle du site est remplacée partout ; un site sans accent : ses boutons pleins prennent la couleur
+        const ancien = ctx.inv?.theme?.accentSature ?? null, sur = clair(c.hex) ? "#111111" : "#FFFFFF";
+        const boutons = ancien ? [] : (ctx.inv?.elements ?? []).filter((e) => e.type === "bouton" && !e.dansMenu && e.styles?.fond).slice(0, 8);
+        return { ops: [{ op: "reglage", couleur: c.hex, ...(ancien ? { ancien } : {}), fait: `couleur principale du site : ${c.nom}` }, ...boutons.map((e) => ({ op: "style", cible: cibleOp(e), media: "tout", css: { fond: c.hex, couleur: sur } }))] }; }
       return { question: "Quelle couleur pour ton site ?", choix: ["bleu", "vert", "bordeaux", "noir", "doré", "rose", "orange", "violet"].map((x) => ({ label: cap(x), texte: `mets la couleur du site en ${x}` })).concat([{ label: "Un code précis…", remplir: "mets la couleur du site en #" }]) }; }
     const r = trouverCible(d, brut, ctx);
     if (r.els) return { choix: r.els, demande: brut };

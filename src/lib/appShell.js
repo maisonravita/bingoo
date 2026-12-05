@@ -2208,7 +2208,7 @@ function Racine() {
         const tag = el.tagName.toLowerCase(); if (exclu(el)) continue;
         compte[tag] = (compte[tag] || 0) + 1;
         // Les prix (« 55 € », « dès 45 € ») sont souvent dans un strong ou un span : seuls ceux-là comptent comme éléments
-        if (["strong", "b", "span"].includes(tag) && !(el.children.length === 0 && el.textContent.trim().length <= 40 && /\d\s?(€|euros?)|€\s?\d/i.test(el.textContent))) continue;
+        if (["strong", "b", "span"].includes(tag) && !(el.children.length === 0 && el.textContent.trim().length <= 40 && /\\d\\s?(€|euros?)|€\\s?\\d/i.test(el.textContent))) continue;
         if (["div", "article", "li"].includes(tag) && !cartes.has(el)) continue;
         if (tag === "p" && !el.textContent.trim()) continue;
         const r = el.getBoundingClientRect();
@@ -2226,7 +2226,9 @@ function Racine() {
       const secs = [...main.querySelectorAll(":scope > section, :scope > [data-bingoo-section]")].map((s) => getComputedStyle(s)).map((c) => ({ fond: hx(c.backgroundColor), texte: hx(c.color) })).filter((x) => x.fond);
       const claire = secs.find((x) => { const n = parseInt(x.fond.slice(1), 16); return (0.299 * (n >> 16 & 255) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) > 200; }) || secs[0] || { fond: hx(getComputedStyle(document.body).backgroundColor) || "#ffffff", texte: hx(corps.color) || "#111111" };
       const b = [...document.querySelectorAll('main .btn, main [class*="fb-b"], main .fb-go, main a[class*="btn"], main button[type="submit"], header .fb-go, header .btn')].map((x) => ({ x, c: getComputedStyle(x) })).find(({ c }) => hx(c.backgroundColor));
-      return { titrePolice: cs ? cs.fontFamily : "", titrePoids: cs ? Number(cs.fontWeight) || 600 : 600, titreMaj: cs ? cs.textTransform === "uppercase" : false, titreEspacement: cs ? cs.letterSpacing : "normal",
+      const sat = {}; for (const x of document.querySelectorAll("main a, main button, header a, main small, main em, main strong")) { const c2 = getComputedStyle(x); for (const v of [c2.backgroundColor, c2.color]) { const h = hx(v); if (!h) continue; const r = parseInt(h.slice(1, 3), 16) / 255, g = parseInt(h.slice(3, 5), 16) / 255, bl = parseInt(h.slice(5, 7), 16) / 255, mx = Math.max(r, g, bl), mn = Math.min(r, g, bl), l = (mx + mn) / 2; if (mx - mn > 0.18 && l > 0.12 && l < 0.88) sat[h] = (sat[h] || 0) + 1; } }
+      const accentSature = Object.entries(sat).sort((p, q) => q[1] - p[1])[0]?.[0] || null;
+      return { accentSature, titrePolice: cs ? cs.fontFamily : "", titrePoids: cs ? Number(cs.fontWeight) || 600 : 600, titreMaj: cs ? cs.textTransform === "uppercase" : false, titreEspacement: cs ? cs.letterSpacing : "normal",
         textePolice: corps.fontFamily, fond: claire.fond, texte: claire.texte || hx(corps.color) || "#111111", accent: b ? hx(b.c.backgroundColor) : null, surAccent: b ? hx(b.c.color) : null, rayon: b ? parseFloat(b.c.borderTopLeftRadius) || 0 : 8 };
     } catch (x) { return null; } })();
     return { page: window.__bingooPage || "accueil", mobile: innerWidth < 768, elements: E, sections: S, theme, images: [...new Set([...document.querySelectorAll("main img")].map((i) => i.getAttribute("src")).filter((s) => s && !/^data:/.test(s)))].slice(0, 12) };
