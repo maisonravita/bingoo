@@ -590,7 +590,8 @@ if (CONSTRUIRE === "commandes") {
   const fil = async () => (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, " ");
   const dire = async (t, attente = 5000) => {
     const avant = (await fil()).length; const z = page.locator("textarea").last(); await z.fill(t); await z.press("Enter");
-    await page.waitForTimeout(attente); await page.locator("iframe").first().waitFor({ timeout: 20000 }).catch(() => null); await page.waitForTimeout(3500);
+    await page.waitForTimeout(attente); for (let k = 0; k < 30 && /J'applique…/.test(await fil()); k++) await page.waitForTimeout(1000);
+    await page.locator("iframe").first().waitFor({ timeout: 20000 }).catch(() => null); await page.waitForTimeout(3500);
     const apres = await fil(); const bout = apres.slice(Math.max(0, apres.lastIndexOf(t))).slice(0, 360); console.log(`   « ${t} » → ${bout.slice(t.length).trim().slice(0, 300)}`); return bout;
   };
   const selectionner = async (sel) => {
