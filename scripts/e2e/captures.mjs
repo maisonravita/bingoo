@@ -296,6 +296,23 @@ if (CONSTRUIRE === "recap-mail") {
 // IDEE peut lister plusieurs modèles séparés par des virgules (1er déc. 2026) : un seul passage du robot pour un lot,
 // la vue téléphone n'est alors photographiée que pour un modèle seul
 const LISTE_MODELES = String(process.env.IDEE || "").split(",").map((x) => x.trim().replace(/[^a-z0-9-]/g, "")).filter(Boolean);
+// CONSTRUIRE=secours : le mode sans IA de bout en bout (aperçu de site, construction, vidéo), à lancer pendant une panne de l'IA
+if (CONSTRUIRE === "secours") {
+  const appel = async (route, corps) => { const r = await fetch(`${SB}/functions/v1/r/${route}`, { method: "POST", headers: { apikey: ANON, Authorization: `Bearer ${session.access_token}`, "content-type": "application/json" }, body: JSON.stringify({ workspace_id: ws, ...corps }) }); const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch { /* texte */ } return { status: r.status, j, t: t.slice(0, 300) }; };
+  const idee = "Je veux un site pour mon salon de coiffure à Lyon qui s'appelle Chez Léa";
+  let t0 = Date.now(); const ap = await appel("saas-idee-apercu", { texte: idee, type: "site", reponses: [] });
+  const a = ap.j?.apercu; console.log(`aperçu (${ap.status}, ${Date.now() - t0} ms) :`, a ? JSON.stringify({ sans_ia: a.sans_ia, nom: a.nom, metier: a.metier, cta: a.cta, modeles: (a.modeles_site ?? []).map((m) => m.id) }) : ap.t);
+  if (a) {
+    t0 = Date.now(); const tx = await appel("saas-idee-textes-modele", { modele_id: a.modele_site, idee, apercu: { nom: a.nom, metier: a.metier } });
+    console.log(`textes du modèle (${tx.status}, ${Date.now() - t0} ms) :`, Array.isArray(tx.j?.textes) ? `${tx.j.textes.length} paires` : tx.t);
+    t0 = Date.now(); const l = await appel("saas-lancer-idee", { texte: idee, type: "site", reponses: [], apercu: a, nom: a.nom });
+    console.log(`construction (${l.status}, ${Date.now() - t0} ms) :`, JSON.stringify(l.j ?? l.t));
+    if (l.j?.slug) { const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR" }); const p = await c.newPage(); await p.goto(`${SITE}/?c=${Date.now()}#/app/${l.j.slug}`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await p.waitForTimeout(5000); await p.screenshot({ path: `${DOSSIER}/secours-site.png` }); console.log("✓ site photographié"); await c.close(); }
+  }
+  t0 = Date.now(); const v = await appel("video-creer", { texte: "Une pub pour mon salon de coiffure à Lyon qui s'appelle Chez Léa", look: "bonbon" });
+  console.log(`vidéo (${v.status}, ${Date.now() - t0} ms) :`, v.j?.script ? JSON.stringify({ sans_ia: v.j.script.sans_ia, look: v.j.script.look, nom: v.j.script.nom, scenes: v.j.script.scenes.map((x) => x.texte ?? "").slice(0, 4) }) : v.t);
+  await browser.close(); process.exit(0);
+}
 // CONSTRUIRE=vitrine-longue : la page entière de chaque modèle de site (5 écrans au plus), assemblée en une image
 // étroite et haute, pour la vitrine façon boutique de thèmes (Jean, 5 déc. 2026). IDEE = « 1/3 » (une part de la liste) ou des ids.
 if (CONSTRUIRE === "vitrine-longue") {
