@@ -302,7 +302,7 @@ if (CONSTRUIRE === "vitrine-longue") {
   const sharp = (await import("sharp")).default;
   const tous = [...fs.readFileSync("supabase/functions/_shared/site-modeles-liste.ts", "utf8").matchAll(/\{ id: "([a-z0-9-]+)", nom: "[^"]*", slug: "([a-z0-9-]+)"/g)].map((m) => ({ id: m[1], slug: m[2] }));
   const part = /^(\d+)\/(\d+)$/.exec(String(process.env.IDEE || "")), n = tous.length;
-  const liste = part ? tous.slice(Math.floor(((+part[1] - 1) * n) / +part[2]), Math.floor((+part[1] * n) / +part[2])) : tous.filter((m) => LISTE_MODELES.includes(m.id));
+  const liste = part ? tous.slice(Math.floor(((+part[1] - 1) * n) / +part[2]), Math.floor((+part[1] * n) / +part[2])) : LISTE_MODELES.map((id) => tous.find((m) => m.id === id) ?? { id, slug: `${id}-modele` });
   console.log(`${liste.length} modèles à photographier`);
   const un = async ({ id, slug }) => {
     const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR" }); const p = await c.newPage();
