@@ -449,9 +449,12 @@ export function Chantier({ ws, nav, init, atelier = false }) {
           if (!c.idee && deja?.[0] && (!voulu || deja[0].data?.nom === voulu)) p = { id: deja[0].id, ...deja[0].data };
           else {
             // Idée libre (page d'accueil) : le projet part de l'idée et de l'aperçu validé, sans SaaS d'origine
-            const { id } = c.idee
+            const lance0 = c.idee
               ? await fn("r/saas-lancer-idee", { workspace_id: ws.id, texte: c.ideeTexte, type: c.type ?? "saas", reponses: c.reponses ?? [], apercu: c.apercu, nom: (rep.nom ?? "").trim() || c.apercu?.nom || null, source: c.source ?? null })
               : await fn("r/saas-lancer", { workspace_id: ws.id, domaine: c.domaine, angle: angle.current, nom: (rep.nom ?? "").trim() || null, modele: c.modele ?? null, couleur: c.couleur ?? null, allure: c.allure ?? null, source: c.source ?? null });
+            // Mode secours (IA en panne) : le site est déjà construit à partir de son modèle, on ouvre l'atelier
+            if (lance0?.direct && lance0.app_id) { localStorage.removeItem(CLE_CHANTIER); try { localStorage.setItem("bingoo-rejouer-" + lance0.slug, String(Date.now())); } catch { /* stockage indisponible */ } choisirProjet(ws.id, lance0.app_id); nav("/explorer/atelier"); return; }
+            const { id } = lance0;
             setEtape(0);
             const finPreparation = Date.now() + 38 * 60_000;
             let intervalle = 3500;

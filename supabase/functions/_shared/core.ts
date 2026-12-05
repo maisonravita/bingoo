@@ -421,7 +421,7 @@ async function gardeCredit(live: boolean) {
     // Décision de Jean (20 nov.) : la pause automatique ne bloque plus les clients (interrupteur « ia_sans_limite » = 1 dans app_secrets).
     // Les demandes des utilisateurs passent jusqu'au vrai solde Anthropic ; seules les tâches de fond restent en pause.
     const { data: sl } = await admin.from("app_secrets").select("value").eq("name", "ia_sans_limite").maybeSingle();
-    if (!(sl?.value === "1" && live)) throw new HttpError(503, "Bingoo! fait une courte pause de maintenance sur l'IA. Réessaie un peu plus tard.");
+    if (!(sl?.value === "1" && live)) throw new HttpError(503, MSG_PAUSE_IA);
     return;
   }
   const { data } = await admin.from("app_secrets").select("value").eq("name", "ia_reserve_eur").maybeSingle();
@@ -559,6 +559,33 @@ async function call(body: Record<string, unknown>, key: string) {
   return { ok: res!.ok, status: res!.status, data };
 }
 
+// ── Mode secours (5 déc. 2026, Jean : « Bingoo! doit marcher aussi sans IA, quand il y a une panne tout est impacté »)
+// Une panne de l'IA (crédit épuisé, clé refusée, service surchargé ou en erreur) est notée ; pendant 5 minutes, les parcours
+// qui ont une version sans IA (aperçu et construction d'un site, vidéo) la prennent directement, puis l'IA est réessayée.
+export const MSG_PAUSE_IA = "L'IA de Bingoo! est en pause quelques instants. En attendant, tout ce qui se fait à la main marche : clique sur un texte pour le changer, et utilise Sélectionner, les couleurs, les polices et les sections.";
+let panneCache = { at: 0, val: false };
+export async function iaEnPanne(): Promise<boolean> {
+  if (Date.now() - panneCache.at < 30e3) return panneCache.val;
+  const { data } = await admin.from("app_secrets").select("value").eq("name", "ia_panne_at").maybeSingle();
+  const val = !!data?.value && Date.now() - new Date(String(data.value)).getTime() < 5 * 60e3;
+  panneCache = { at: Date.now(), val }; return val;
+}
+async function noterPanne(panne: boolean) {
+  panneCache = { at: Date.now(), val: panne };
+  if (panne) await admin.from("app_secrets").upsert({ name: "ia_panne_at", value: new Date().toISOString() }).then(() => null, () => null);
+  else await admin.from("app_secrets").delete().eq("name", "ia_panne_at").then(() => null, () => null);
+}
+/** L'erreur vient-elle d'une IA indisponible (et pas d'une demande refusée) ? */
+// deno-lint-ignore no-explicit-any
+export function estPanneIA(e: any): boolean {
+  return (e instanceof HttpError && (e.status === 503 || (e.status === 502 && /^IA :|aucun texte|n'a pas pu/i.test(e.message)))) || /timeout|timed out|aborted|fetch failed/i.test(String(e?.message ?? e?.name ?? ""));
+}
+/** Tente la version avec IA ; en panne (ou déjà notée en panne), la version sans IA prend le relais. */
+export async function avecSecours<T>(ia: () => Promise<T>, secours: () => Promise<T> | T, quoi = ""): Promise<T> {
+  if (await iaEnPanne()) { console.log("mode secours (IA en panne) :", quoi); return await secours(); }
+  try { return await ia(); } catch (e) { if (!estPanneIA(e)) throw e; console.warn("IA indisponible, mode secours :", quoi, (e as Error)?.message); return await secours(); }
+}
+
 export async function ask(prompt: string, opts: AskOpts = {}): Promise<string> {
   const key = env("ANTHROPIC_API_KEY");
   if (!key) throw new HttpError(500, "Clé ANTHROPIC_API_KEY manquante dans les secrets Supabase");
@@ -614,14 +641,16 @@ export async function ask(prompt: string, opts: AskOpts = {}): Promise<string> {
     base.messages = [{ role: "user", content: prompt }];
     r = await run();
   }
+  if (r.ok && panneCache.val) await noterPanne(false); // l'IA répond de nouveau : fin du mode secours
   if (!r.ok) {
     const msg = r.data?.error?.message ?? `erreur ${r.status}`;
+    if (/credit balance/i.test(msg) || r.status === 401 || r.status === 402 || r.status === 429 || r.status >= 500 || /overloaded|x-api-key|authentication/i.test(msg)) await noterPanne(true);
     if (/credit balance/i.test(msg)) {
       // Le vrai solde Anthropic fait foi : on note l'épuisement (compteur à zéro jusqu'à la prochaine recharge) et on prévient Jean une fois
       await admin.from("app_secrets").upsert({ name: "ia_credit_epuise_at", value: new Date().toISOString() }).then(() => null, () => null);
       soldeCache = { at: Date.now(), restant: 0 };
       await alerteSolde("stop", 0).catch(() => null);
-      throw new HttpError(503, "Bingoo! fait une courte pause de maintenance sur l'IA. Réessaie un peu plus tard."); // Jean est prévenu par e-mail
+      throw new HttpError(503, MSG_PAUSE_IA); // Jean est prévenu par e-mail
     }
     if (r.status === 401 || /x-api-key|authentication/i.test(msg)) {
       // Clé de l'IA refusée : Jean est prévenu par e-mail (au plus une fois par heure), le visiteur voit un message propre
@@ -630,7 +659,7 @@ export async function ask(prompt: string, opts: AskOpts = {}): Promise<string> {
         await admin.from("app_secrets").upsert({ name: "ia_cle_refusee_at", value: new Date().toISOString() }).then(() => null, () => null);
         await alerteJean("Bingoo! : la clé de l'IA est refusée", "Anthropic refuse la clé ANTHROPIC_API_KEY : plus aucun aperçu, construction ni vidéo ne marche. Crée une nouvelle clé sur console.anthropic.com et remplace-la dans Supabase → Edge Functions → Secrets.").catch(() => null);
       }
-      throw new HttpError(503, "Bingoo! fait une courte pause de maintenance sur l'IA. Réessaie un peu plus tard.");
+      throw new HttpError(503, MSG_PAUSE_IA);
     }
     throw new HttpError(502, "IA : " + msg);
   }

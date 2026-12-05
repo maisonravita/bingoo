@@ -156,3 +156,48 @@ export function appliquerRecette(look: string, scenes: Record<string, any>[], no
     return { ...e, type: ty, duree };
   });
 }
+
+// ── Mode secours (5 déc. 2026, Jean : « Bingoo! doit marcher aussi sans IA ») : quand l'IA est en panne, la vidéo est écrite
+// ici, sans IA. Les scènes suivent la recette de l'allure ; les textes sont sobres et valent pour toute activité, avec le nom
+// et le métier tirés de la demande. Le membre peut ensuite changer chaque texte.
+type V = { nom: string; quoi: string; Quoi: string };
+const it = (...l: string[]) => l.map((texte) => ({ texte }));
+const ic = (...l: [string, string][]) => l.map(([texte, icone]) => ({ texte, icone }));
+const SANS_IA: Record<string, (v: V) => Record<string, unknown>[]> = {
+  menthe: (v) => [{ texte: v.nom }, { texte: `${v.Quoi}, en beaucoup mieux`, accent: "mieux" }, { texte: "Simple, rapide, près de vous" }, { avant: "Une envie ?", texte: "Venez." }, { texte: "Tout au même endroit", items: ["Conseil", "Qualité", "Suivi"] }, { items: it("Réponse rapide", "Prix clairs", "Équipe à l'écoute") }, { texte: "Faites-vous plaisir dès aujourd'hui", accent: "plaisir" }, { texte: `${v.nom}, on vous attend.` }],
+  affiche: (v) => [{ texte: "Go" }, { texte: "Ouvert maintenant" }, { texte: `${v.Quoi} près de chez vous`.slice(0, 32) }, { texte: "Le meilleur est pour vous" }, { texte: v.nom, items: ic(["Sur rendez-vous", "agenda"], ["Prix clairs", "euro"], ["Équipe passionnée", "etoile"], ["Réponse rapide", "message"]) }, { texte: "Maintenant" }, { texte: "Retrouvez-nous sur" }],
+  horizon: (v) => [{ texte: v.nom }, { texte: `${v.quoi}, comme vous ne l'avez jamais vu`, accent: "jamais" }, { texte: "ce qui nous fait avancer", items: it("plus de soin", "plus de temps", "plus de sourires") }, { texte: "ce qui change pour vous", accent: "vous", items: it("un accueil attentif", "un travail soigné", "un suivi simple") }, { texte: "le chemin", items: ["écrivez-nous", "on se voit", "c'est parti"] }, { texte: "ne soyez pas en retard" }, { texte: "à très vite" }],
+  ile: (v) => [{ texte: "Parfois" }, { texte: "une seule rencontre", accent: "seule" }, { texte: "change tout" }, { items: it("Écouter", "Conseiller", "Accompagner") }, { texte: `${v.Quoi}, avec soin` }],
+  reflet: (v) => [{ texte: `On s'occupe de tout.` }, { texte: "Soin.", avant: v.quoi.slice(0, 20) }, { texte: "Un travail fait avec intention", accent: "intention" }, { texte: "Chaque" }, { texte: "Des clients qui reviennent", accent: "reviennent" }, { texte: "Fait exprès" }, { texte: `${v.nom}, avec vous` }],
+  manchette: (v) => [{ texte: "Grand", avant: "format" }, { texte: `Voici ${v.nom}, tout simplement`, accent: v.nom.split(" ")[0] }, { texte: `Le bon réflexe, c'est` }, { texte: "Fait pour vous", items: ["Votre projet", "Vos envies", "Votre temps"] }, { texte: "Ce qu'on nous demande", items: it("un conseil", "un rendez-vous", "un devis", "une idée") }, { texte: "Réserver" }, { texte: "Contactez-nous dès aujourd'hui" }, { texte: "On y va" }],
+  orbite: (v) => [{ items: ic(["Rapide", "eclair"], ["Simple", "check"], ["Proche", "lieu"], ["Attentif", "coeur"], ["Clair", "etoile"], ["Joignable", "message"], ["Disponible", "horloge"]) }, { texte: "Pour chaque idée" }, { items: ["Choisir", "Réserver", "Profiter"] }, { texte: "Pour chaque envie" }, { texte: "Demandez, c'est fait" }, { texte: `${v.nom}, tout simplement` }],
+  corail: (v) => [{ texte: v.quoi.slice(0, 30) }, { texte: "Plus haut" }, { texte: "Pas juste du bon travail", accent: "travail" }, { texte: "Pour qui ?", items: it("Les particuliers", "Les professionnels") }, { texte: "Un service qui compte", accent: "compte" }, { texte: v.Quoi.slice(0, 40) }],
+  onde: (v) => [{ texte: "Votre temps est précieux", accent: "précieux" }, { texte: "On vous répond en une journée", accent: "journée" }, { items: ic(["Moins d'attente", "horloge"], ["Moins de stress", "coeur"], ["Moins de frais", "euro"]) }, { texte: "Les meilleurs choisissent la clarté", accent: "clarté" }, { items: it("Plus simple", "Plus rapide", "Plus proche", "Plus clair") }, { texte: "La qualité n'est pas un détail, c'est un engagement." }, { texte: v.quoi.split(" ").slice(0, 3).join(" ").replace(/\s+(de|du|des|la|le|les|et|en|à)$/i, "").toUpperCase().slice(0, 22) }],
+  braise: (v) => [{ texte: "Avec un vrai cap" }, { texte: "Trouver votre élan", accent: "élan" }, { texte: "Chaque étape compte", items: it("Écoute", "Idée", "Plan", "Action", "Élan") }, { items: it("On se rencontre", "On construit ensemble", "Vous avancez") }, { texte: "Votre projet, en mouvement" }, { texte: v.Quoi.slice(0, 40) }],
+  emeraude: (v) => [{ texte: "Trop d'attente, trop de complications", accent: "complications" }, { avant: "et beaucoup", texte: "de temps perdu" }, { texte: v.nom }, { texte: "Tout devient simple, en quelques jours", accent: "simple" }, { texte: "Avec nous", items: it("Réponse rapide", "Prix clairs", "Suivi régulier", "Résultat garanti") }, { texte: "C'est réglé" }, { texte: "Nous contacter" }],
+  chapitres: (v) => [{ texte: v.nom }, { texte: "Chaque jour, il y a quelque chose à régler", accent: "régler" }, { texte: "Trop de choix", items: ic(["", "message"], ["", "etoile"], ["", "agenda"], ["", "horloge"]) }, { texte: "Vous voulez juste la solution ?", accent: "solution" }, { texte: v.Quoi.slice(0, 24), items: it("Vous nous écrivez", "On vous répond", "C'est réglé") }, { texte: "Allez-y" }, { texte: `${v.nom}, la solution simple` }],
+  bandes: (v) => [{ texte: v.nom }, { texte: "Pour vous", items: it("Le matin", "Le midi", "Le soir", "Le week-end") }, { texte: "Un seul réflexe pour tout" }, { texte: "Comment ça marche", items: it("Choisir", "Réserver", "Profiter") }, { texte: `${v.Quoi.slice(0, 30)}, simplement` }],
+  fenetres: (v) => [{ texte: "Par où commencer ?" }, { items: it("Comparer les offres", "Demander autour de soi", "Chercher des heures", "Remettre à demain", "Tout laisser tomber") }, { texte: "Stop" }, { texte: "On vous guide, une étape à la fois", accent: "guide" }, { texte: v.Quoi.slice(0, 40) }],
+  bonbon: (v) => [{ texte: "On s'occupe de vous", accent: "vous" }, { texte: "On veille." }, { texte: "Votre rythme", items: it("En semaine", "Le week-end") }, { items: it("Essentiel", "Confort", "Complet", "Sur mesure") }, { texte: "On aime vous voir" }],
+  rebus: (v) => [{ texte: `${v.Quoi} pour vous accompagner pas à pas`.slice(0, 60), accent: "pas" }, { texte: "Tout est compris", items: it("Conseil personnalisé", "Suivi régulier", "Prix clairs") }, { avant: "Et ensuite ?", texte: "On commence" }, { texte: "Sans complication", accent: "complication", items: it("Tout en ligne", "Réponse en 24 h", "Suivi en direct") }, { texte: `${v.nom}, avec vous` }],
+};
+const sansAccents = (x: string) => x.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+/** Une vidéo complète écrite sans IA (mode secours). nomImpose : le nom du logiciel ou du site du membre. */
+export function videoSansIA(texte: string, look?: string, nomImpose?: string) {
+  const t = String(texte ?? "").replace(/\s+/g, " ").trim();
+  const allure = RECETTES[look ?? ""] ? String(look) : (() => {
+    const s = sansAccents(t);
+    const choix = /logiciel|appli|saas|plateforme|outil|\bia\b|startup|tech/.test(s) ? ["menthe", "orbite", "emeraude", "chapitres", "reflet", "horizon"]
+      : /concert|soiree|evenement|spectacle|festival|match|lancement/.test(s) ? ["affiche", "bandes", "manchette"]
+      : /yoga|bien-etre|spa|massage|nature|therap|sophro|naturo|psy/.test(s) ? ["ile", "braise", "rebus"]
+      : /coach|formation|conseil|cabinet|avocat|comptab|agence|consult/.test(s) ? ["onde", "braise", "rebus", "corail"]
+      : ["bonbon", "corail", "affiche", "ile", "fenetres", "manchette"];
+    return choix[Math.floor(Math.random() * choix.length)];
+  })();
+  const nomEcrit = (t.match(/[«"“]\s*([^»"”]{2,30}?)\s*[»"”]/) ?? t.match(/(?:appel[ée]e?s?|nomm[ée]e?s?|s'appelle)\s+([A-ZÉÈ0-9][\wÀ-ÿ&' -]{1,28}?)(?=[,.;!?]|\s+(?:à|a|au|en|pour|qui|avec)(?=\s|$)|$)/) ?? [])[1];
+  const quoi0 = (t.match(/pour (?:mon|ma|mes|notre|nos|un|une|le|la|l')\s*([^,.;!?]{3,40}?)(?:\s+(?:à|a|au|en|dans|avec|qui|pour|sur)(?=\s|$)|[,.;!?]|$)/i) ?? [])[1] ?? "";
+  const quoi = (quoi0 || "votre projet").trim().toLowerCase().slice(0, 30), Quoi = quoi.charAt(0).toUpperCase() + quoi.slice(1);
+  const nom = String(nomImpose || nomEcrit || (quoi0 ? Quoi.split(" ").slice(0, 3).join(" ").replace(/\s+(de|du|des|d'|la|le|les|et|en|à)$/i, "") : "Votre marque")).trim().slice(0, 28);
+  const scenes = (SANS_IA[allure] ?? SANS_IA.bonbon)({ nom, quoi, Quoi }).map((x, i) => ({ type: RECETTES[allure].scenes[i]?.[0] ?? "mots", ...x }));
+  return { genre: "libre" as const, look: allure, nom, fond: "noir" as const, lien: "", scenes: appliquerRecette(allure, scenes, nom), sans_ia: true };
+}
