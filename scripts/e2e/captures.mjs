@@ -637,7 +637,7 @@ if (CONSTRUIRE === "commandes") {
     const cm = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "fr-FR" }); const pm = await cm.newPage();
     await pm.goto(`${SITE}/?c=${Date.now()}#/app/${ap.slug}`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await pm.waitForTimeout(6000);
     let fm = pm.mainFrame(); while (fm.childFrames().length) fm = fm.childFrames()[0];
-    const mob = await fm.evaluate(() => getComputedStyle(document.querySelector("#hero h1")).color).catch((e) => "err " + e.message);
+    const mob = await fm.evaluate(() => getComputedStyle(document.querySelector("#hero h1")).webkitTextFillColor).catch((e) => "err " + e.message);
     await pm.screenshot({ path: `${DOSSIER}/cmd-5b-mobile.png` }); await cm.close();
     console.log(/220, 38, 38/.test(mob) && !/220, 38, 38/.test(ordi) ? `✓ S5 titre rouge sur mobile (${mob}), inchangé sur ordinateur (${ordi})` : `✗ S5 mobile ${mob} ; ordinateur ${ordi}`); await cliche("5a-ordi");
     // 6. Deux boutons du même nom : un choix avant d'agir

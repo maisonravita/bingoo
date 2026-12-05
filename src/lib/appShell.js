@@ -1241,7 +1241,7 @@ function nettoyerCoordonnees(el, inf) {
 const GENRES_STYLE = { boutons: ':is(.btn,.fb-go,[class*="fb-b"],button:not(.nav__toggle),a[class*="btn"],a[class*="cta"])', titres: ":is(h1,h2,h3)", textes: "p", images: "img", liens: 'a:not(.btn):not([class*="fb-b"]):not(.fb-go)', sections: ":is(main>section,main>.section)" };
 function cssStyles(L) {
   const decl = (c) => { const o = [];
-    if (c.couleur) o.push("color:" + c.couleur); if (c.fond) o.push("background:" + c.fond); if (c.taille) o.push("font-size:" + c.taille + "px"); if (c.poids) o.push("font-weight:" + c.poids);
+    if (c.couleur) o.push("color:" + c.couleur, "-webkit-text-fill-color:" + c.couleur); if (c.fond) o.push("background:" + c.fond); if (c.taille) o.push("font-size:" + c.taille + "px"); if (c.poids) o.push("font-weight:" + c.poids);
     if (c.italique != null) o.push("font-style:" + (c.italique ? "italic" : "normal")); if (c.majuscules != null) o.push("text-transform:" + (c.majuscules ? "uppercase" : "none"));
     if (c.align) { o.push("text-align:" + c.align); if (c.align === "center") o.push("margin-left:auto", "margin-right:auto"); }
     if (c.padding) o.push("padding:" + c.padding); if (c.marge_haut != null) o.push("margin-top:" + c.marge_haut + "px"); if (c.marge_bas != null) o.push("margin-bottom:" + c.marge_bas + "px");
