@@ -495,6 +495,36 @@ if (CONSTRUIRE === "accueil-section") {
   if (y0 != null) for (let k = 0, y = y0; y < y0 + h && k < 8; k++, y += 760) { await p.evaluate((v) => scrollTo(0, v), y); await p.waitForTimeout(1600); await p.screenshot({ path: `${DOSSIER}/section-${k}.png` }); }
   console.log("✓ accueil-section", id, y0, h); await c.close();
 }
+// CONSTRUIRE=app-web (IDEE = slugs séparés par des virgules) : une app web publiée, utilisée comme un visiteur, sur ordinateur et
+// téléphone : erreurs de la page, champs remplis, bouton principal cliqué, résultat photographié.
+if (CONSTRUIRE === "app-web") {
+  const slugs = String(process.env.IDEE || "").split(",").map((x) => x.trim().replace(/[^a-z0-9-]/g, "")).filter(Boolean); let total = 0;
+  for (const slug of slugs) for (const [nom, vp] of [["ordi", { width: 1440, height: 900 }], ["tel", { width: 390, height: 844, isMobile: true, hasTouch: true }]]) {
+    const c = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, isMobile: !!vp.isMobile, hasTouch: !!vp.hasTouch, locale: "fr-FR" }); const p = await c.newPage();
+    const err = []; p.on("pageerror", (e) => err.push("JS " + e.message.slice(0, 140))); p.on("response", (r) => { if (r.status() >= 500) err.push(r.status() + " " + new URL(r.url()).pathname); });
+    await p.goto(`${SITE}/?c=${Date.now()}#/app/${slug}`, { waitUntil: "networkidle", timeout: 60000 }).catch((e) => err.push("chargement " + e.message.slice(0, 80))); await p.waitForTimeout(6000);
+    let f = p.mainFrame(); while (f.childFrames().length) f = f.childFrames()[0];
+    await p.screenshot({ path: `${DOSSIER}/web-${slug}-${nom}-1.png` });
+    const r = await f.evaluate(() => {
+      const vis = (e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(e).visibility !== "hidden"; };
+      const champs = [...document.querySelectorAll("main input, main select, main textarea, #root input, #root select, #root textarea")].filter(vis);
+      let n = 0; for (const x of champs) { const t = (x.type || "").toLowerCase(); if (x.tagName === "SELECT") { if (x.options.length > 1) { x.selectedIndex = 1; n++; } } else if (["number", "range"].includes(t)) { x.value = String(Math.max(Number(x.min) || 0, 25)); n++; } else if (t === "checkbox" || t === "radio") { if (!x.checked) x.click(); n++; } else if (t === "email") { x.value = "visiteur@exemple.fr"; n++; } else if (t === "date") { x.value = new Date(Date.now() + 864e5 * 3).toISOString().slice(0, 10); n++; } else if (t === "tel") { x.value = "0612345678"; n++; } else if (!["hidden", "file", "submit", "button", "password"].includes(t)) { x.value = "Test du robot"; n++; }
+        x.dispatchEvent(new Event("input", { bubbles: true })); x.dispatchEvent(new Event("change", { bubbles: true })); }
+      const texteAvant = document.body.innerText.length;
+      const btn = [...document.querySelectorAll("button, a.btn, [role=button]")].filter(vis).find((b) => /calcul|estim|convert|simul|valider|envoyer|obtenir|voir|résultat|lancer|générer|commencer|réserver|ajouter|go/i.test(b.innerText)) || [...document.querySelectorAll("main button, #root button")].filter(vis)[0];
+      if (btn) btn.click();
+      return { champs: champs.length, remplis: n, bouton: btn ? btn.innerText.trim().slice(0, 40) : null, texteAvant, deborde: document.documentElement.scrollWidth > innerWidth + 2 };
+    }).catch((e) => ({ erreur: e.message.slice(0, 100) }));
+    await p.waitForTimeout(2500);
+    const apres = await f.evaluate(() => document.body.innerText.length).catch(() => 0);
+    await p.screenshot({ path: `${DOSSIER}/web-${slug}-${nom}-2.png` });
+    const ko = [...err, ...(r.erreur ? ["page " + r.erreur] : []), ...(r.deborde ? ["la page déborde en largeur"] : []), ...(!r.bouton ? ["aucun bouton trouvé"] : [])];
+    total += ko.length;
+    console.log(`${ko.length ? "✗" : "✓"} ${slug} (${nom}) : ${r.champs ?? "?"} champs, ${r.remplis ?? "?"} remplis, bouton « ${r.bouton ?? "—"} », texte ${r.texteAvant ?? "?"} → ${apres}${ko.length ? " ; " + ko.join(" ; ") : ""}`);
+    await c.close();
+  }
+  console.log(`BILAN : ${total} problème(s)`); process.exit(0);
+}
 // CONSTRUIRE=page-tel : le premier écran d'une app publiée, sur téléphone (IDEE = slug), en haute définition
 if (CONSTRUIRE === "page-tel") {
   const slug = String(process.env.IDEE || "").replace(/[^a-z0-9-]/g, "");
