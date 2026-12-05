@@ -10,6 +10,8 @@ import ResultatsBingoo from "../components/ResultatsBingoo";
 import { Fenetre } from "../components/VitrineAccueil";
 import { supabase } from "../lib/supabase";
 import { BingooIA } from "../components/VitrineBase";
+import { MODELES_SITE } from "../../supabase/functions/_shared/site-modeles-liste.ts";
+import LONGUES from "../data/vitrineLongue.json";
 
 // Page d'accueil publique de Bingoo! : épurée, et chaque promesse adossée à une preuve.
 // Deux preuves seulement : l'application filmée sur un vrai compte, et l'essai en direct sur le site du visiteur.
@@ -403,34 +405,65 @@ function VideoTuile({ f, nom, quoi, look, cachee, partir, H }) {
   );
 }
 
+// Tous les modèles de site, dans l'ordre de la vitrine : les favoris de Jean, puis la bibliothèque, puis le reste (logiciels)
+export function tousLesModeles() {
+  const ajoutes = MODELES_SITE.filter((m) => !VITRINE.some((v) => v[0] === m.id) && !["trajet"].includes(m.id))
+    .map((m) => [m.id, m.nom, m.genre === "blog" ? `Blog · ${m.pour}` : `Site · ${m.pour}`, `Le site de mon activité : ${m.pour.toLowerCase()}`, m.genre === "blog" ? "blog" : "site"]);
+  const triee = vitrineTriee(VITRINE), nb = MEILLEURS_MODELES.filter((id) => VITRINE.some((v) => v[0] === id)).length;
+  return [...triee.slice(0, nb), ...ajoutes, ...triee.slice(nb)];
+}
+// L'aperçu d'un modèle : la page entière (capture haute) quand elle existe, sinon le haut de la page
+export const apercuModele = (id) => (LONGUES[id] ? { src: `/vitrine-longue/${id}.jpg`, ratio: LONGUES[id] } : { src: `/vitrine/${id}.jpg`, ratio: 5 / 8 });
+
+// 5 déc. 2026 (Jean, capture d'Arturium : « je veux que les modèles des sites soient comme ça ») : un mur de colonnes
+// décalées, chaque modèle montré en entier de haut en bas, les colonnes glissent doucement (une vers le haut, l'autre vers le bas)
+function CarteMur({ x, cachee }) {
+  const [id, nom, label, texte, g] = x, a = apercuModele(id);
+  return (
+    <button aria-hidden={cachee || undefined} tabIndex={cachee ? -1 : 0} onClick={() => remplirIdee(texte, g, { id, nom })} className="group relative block w-full overflow-hidden rounded-[14px] border border-white/70 bg-white text-left shadow-[0_24px_50px_-30px_rgba(11,27,51,.55)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_30px_60px_-28px_rgba(11,27,51,.65)]">
+      <img src={a.src} alt={cachee ? "" : `${nom}, ${label.toLowerCase()} construit avec Bingoo!`} loading="lazy" style={{ aspectRatio: `1 / ${Math.min(a.ratio, 1.75)}` }} className="block w-full object-cover object-top" />
+      <span className="absolute inset-x-2 bottom-2 flex items-center justify-between gap-2 rounded-[10px] bg-[#0B1B33]/90 px-3 py-2 text-white opacity-0 backdrop-blur transition group-hover:opacity-100"><span className="min-w-0"><b className="block truncate text-[13.5px]">{nom}</b><span className="block truncate text-[11.5px] text-white/70">{label}</span></span><span className="shrink-0 rounded-full bg-[#D9F96B] px-2.5 py-1 text-[11px] font-semibold text-[#0B1B33]">Partir de celui-ci →</span></span>
+    </button>
+  );
+}
+function VideoMur({ v: [f, nom, quoi, look], partir, cachee }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current; if (!el || !("IntersectionObserver" in window)) return;
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) el.play().catch(() => {}); else el.pause(); }, { threshold: 0.3 });
+    io.observe(el); return () => io.disconnect();
+  }, []);
+  return (
+    <button aria-hidden={cachee || undefined} tabIndex={cachee ? -1 : 0} onClick={() => partir(nom, look)} className="group relative block w-full overflow-hidden rounded-[14px] border border-white/70 bg-[#0B1B33] shadow-[0_24px_50px_-30px_rgba(11,27,51,.55)] transition duration-300 hover:-translate-y-1">
+      <video ref={ref} src={`/videos/${f}.mp4`} poster={`/videos/${f}.jpg?v=5`} muted loop playsInline preload="none" aria-label={cachee ? undefined : `Vidéo ${nom} faite avec Bingoo!`} className="block aspect-[9/16] w-full object-cover" />
+      <span className="ciel-mono absolute left-2.5 top-2.5 rounded-full bg-[#D9F96B] px-2.5 py-1 text-[10px] text-[#0B1B33]">▶ Vidéo</span>
+      <span className="absolute inset-x-2 bottom-2 rounded-[10px] bg-[#0B1B33]/85 px-3 py-2 text-left text-white opacity-0 backdrop-blur transition group-hover:opacity-100"><b className="block truncate text-[13.5px]">{nom}</b><span className="block truncate text-[11.5px] text-white/70">{quoi}</span></span>
+    </button>
+  );
+}
 function DefileModeles({ nav }) {
-  const MEILLEURS = MEILLEURS_MODELES.slice(0, 18);
-  const sites = MEILLEURS.map((k) => VITRINE.find((v) => v[0] === k)).filter(Boolean);
-  const videos = VIDEOS_RANGS[0];
-  // Deux réalisations, puis une vidéo qui tourne, et ainsi de suite
-  const liste = [];
-  sites.forEach((x, k) => { liste.push(["site", x]); if (k % 2 === 1 && videos[(k - 1) / 2]) liste.push(["video", videos[(k - 1) / 2]]); });
-  videos.slice(Math.ceil(sites.length / 2)).forEach((x) => liste.push(["video", x]));
-  // Une vidéo : son style est gardé de côté, et le champ d'idée s'ouvre sur une vidéo
+  const sites = tousLesModeles().filter(([id]) => LONGUES[id]).slice(0, 60), videos = VIDEOS_RANGS[0];
+  // Une vidéo toutes les trois pages
+  const tout = []; sites.forEach((x, k) => { tout.push(["site", x]); if (k % 3 === 2 && videos[(k - 2) / 3]) tout.push(["video", videos[(k - 2) / 3]]); });
   const partir = (nom, look) => {
     if (["vitrine3d", "showreel", "lancement", "typo"].includes(look)) { nav("/explorer/motion"); return; } // ces styles se créent depuis la page Vidéo, à partir de son site
     try { if (look) localStorage.setItem("bingoo-style-video", JSON.stringify({ look, nom, at: Date.now() })); else localStorage.removeItem("bingoo-style-video"); } catch { /* stockage indisponible */ }
     window.dispatchEvent(new CustomEvent("bingoo-remplir", { detail: { texte: "", genre: "video", modele: look ? { nom, look } : null } }));
   };
-  const H = "h-[210px] sm:h-[260px]";
+  const N = 5, cols = Array.from({ length: N }, (_, c) => tout.filter((_, k) => k % N === c));
   return (
-    <div className="relative mx-auto mt-12 max-w-[1240px]">
+    <div className="relative mx-auto mt-12 max-w-[1400px] px-3 sm:px-5">
       <button onClick={() => nav("/realisations")} className="ciel-mono absolute right-5 -top-9 z-[2] inline-flex items-center gap-2 rounded-full border border-line bg-white px-3.5 py-1.5 text-[11px] uppercase tracking-[.12em] text-ink hover:border-ink/40 transition">Afficher plus <Arrow className="h-3 w-3" /></button>
-      <div className="modeles-defile overflow-hidden py-3 [mask-image:linear-gradient(90deg,transparent,#000_5%,#000_95%,transparent)]">
-        <div className="modeles-piste flex w-max items-start gap-5">
-          {[0, 1].map((c) => liste.map(([genre, x]) => genre === "video"
-            ? <VideoTuile key={c + "v" + x[0]} f={x[0]} nom={x[1]} quoi={x[2]} look={x[3]} cachee={c === 1} partir={partir} H={H} />
-            : (([slug, nom, label, texte, g]) => (
-              <button key={c + slug} aria-hidden={c === 1 ? true : undefined} tabIndex={c === 1 ? -1 : 0} onClick={() => remplirIdee(texte, g, { id: slug, nom })} className="group shrink-0 overflow-hidden rounded-[18px] border border-line bg-white text-left shadow-[0_18px_40px_-28px_rgba(21,23,42,.45)] transition hover:-translate-y-1">
-                <div className={`${H} aspect-[8/5] overflow-hidden bg-white`}><img src={`/vitrine/${slug}.jpg`} alt={c === 1 ? "" : `${nom}, ${label.toLowerCase()} construit avec Bingoo!`} loading="lazy" className="h-full w-full object-cover object-top transition duration-700 group-hover:scale-[1.04]" /></div>
-                <div className="flex w-0 min-w-full flex-col gap-0.5 px-3.5 py-2.5"><b className="truncate text-[14px] text-ink">{nom}</b><span className="truncate text-[12.5px] text-ink-soft">{label}</span></div>
-              </button>))(x)))}
-        </div>
+      <div className="mur-modeles grid h-[760px] grid-cols-2 gap-4 overflow-hidden sm:h-[860px] sm:grid-cols-3 lg:grid-cols-5 lg:gap-5 [mask-image:linear-gradient(180deg,transparent,#000_7%,#000_93%,transparent)]">
+        {cols.map((col, c) => (
+          <div key={c} className={c >= 3 ? "hidden lg:block" : c === 2 ? "hidden sm:block" : ""} style={{ paddingTop: [70, 0, 150, 40, 110][c] }}>
+            <div className="mur-colonne flex flex-col gap-4 lg:gap-5" style={{ animationDuration: `${150 + c * 22}s`, animationDirection: c % 2 ? "reverse" : "normal" }}>
+              {[0, 1].map((d) => col.map(([genre, x]) => genre === "video"
+                ? <VideoMur key={d + "v" + x[0]} v={x} partir={partir} cachee={d === 1} />
+                : <CarteMur key={d + x[0]} x={x} cachee={d === 1} />))}
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -750,7 +783,7 @@ export default function Landing() {
   const SECTION = "reveal scroll-mt-24 px-5 sm:px-10 py-20 sm:py-28";
   return (
     <div className="min-h-full text-ink" style={{ ...JK, background: "linear-gradient(rgba(246,250,255,.42), rgba(246,250,255,.42)), url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/d180de3f-3a4f-42c4-8aaf-733e5a253045.jpg) center / cover no-repeat fixed, #EEF5FC" }}>
-      <style>{`/* Police mono retirée (29 nov. 2026, Jean la trouvait laide) : les étiquettes et boutons reprennent la police du site */.ciel-mono{font-family:"Plus Jakarta Sans",Geist,system-ui,sans-serif;font-weight:600;text-transform:none!important;letter-spacing:0!important;font-size:max(13.5px,1em)!important}.ciel-mono *{text-transform:none!important;letter-spacing:0!important}@keyframes ciel-defile{to{transform:translateX(-50%)}}.modeles-piste{animation:ciel-defile 150s linear infinite}.modeles-defile:hover .modeles-piste{animation-play-state:paused}.ciel-defile{animation:ciel-defile 40s linear infinite}.ciel .hero-aide{color:#fff;width:fit-content;max-width:720px;margin-left:auto;margin-right:auto;padding:6px 12px;border-radius:10px;background:rgba(11,63,143,.5);backdrop-filter:blur(4px);text-align:center}.ciel .hero-envoyer{background:#D9F96B;color:#0B1B33}.ciel .hero-envoyer:hover{background:#E6FB92}.ciel .hero-amorces button{background:rgba(255,255,255,.92);border-color:rgba(255,255,255,.95);color:#0B1B33}.ciel .hero-amorces button:hover{background:#fff}.ciel .arc-carte{transition:transform .5s}@media (prefers-reduced-motion: reduce){.ciel-defile,.modeles-piste{animation:none}}@keyframes land-in{from{opacity:0;transform:translateY(10px)}}.land-in{animation:land-in .45s ease-out both}@media (prefers-reduced-motion: reduce){.land-in{animation:none}}`}</style>
+      <style>{`/* Police mono retirée (29 nov. 2026, Jean la trouvait laide) : les étiquettes et boutons reprennent la police du site */.ciel-mono{font-family:"Plus Jakarta Sans",Geist,system-ui,sans-serif;font-weight:600;text-transform:none!important;letter-spacing:0!important;font-size:max(13.5px,1em)!important}.ciel-mono *{text-transform:none!important;letter-spacing:0!important}@keyframes ciel-defile{to{transform:translateX(-50%)}}@keyframes mur-monte{to{transform:translateY(-50%)}}.mur-colonne{animation:mur-monte 160s linear infinite}.mur-modeles:hover .mur-colonne{animation-play-state:paused}.modeles-piste{animation:ciel-defile 150s linear infinite}.modeles-defile:hover .modeles-piste{animation-play-state:paused}.ciel-defile{animation:ciel-defile 40s linear infinite}.ciel .hero-aide{color:#fff;width:fit-content;max-width:720px;margin-left:auto;margin-right:auto;padding:6px 12px;border-radius:10px;background:rgba(11,63,143,.5);backdrop-filter:blur(4px);text-align:center}.ciel .hero-envoyer{background:#D9F96B;color:#0B1B33}.ciel .hero-envoyer:hover{background:#E6FB92}.ciel .hero-amorces button{background:rgba(255,255,255,.92);border-color:rgba(255,255,255,.95);color:#0B1B33}.ciel .hero-amorces button:hover{background:#fff}.ciel .arc-carte{transition:transform .5s}@media (prefers-reduced-motion: reduce){.ciel-defile,.modeles-piste,.mur-colonne{animation:none}}@keyframes land-in{from{opacity:0;transform:translateY(10px)}}.land-in{animation:land-in .45s ease-out both}@media (prefers-reduced-motion: reduce){.land-in{animation:none}}`}</style>
 
       {/* Menu posé sur le ciel : la mascotte en blanc, liens en capitales, bouton citron (devient bleu nuit au défilement) */}
       <header className={cx("fixed inset-x-0 top-0 z-30 px-3 sm:px-6 pt-3 transition-colors", defile && "pt-2")}>

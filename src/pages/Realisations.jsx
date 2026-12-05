@@ -1,11 +1,10 @@
 // Accueil public de Bingoo! : page Réalisations (nouvelle allure : ciel, mono, citron)
-import { Fragment, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import mascotte from "../assets/mascotte-blanche.png";
 import { cx } from "../lib/utils";
-import { MEILLEURS_MODELES, NOMS_STYLES, VIDEOS_RANGS, VITRINE, vitrineTriee } from "./Landing";
+import { NOMS_STYLES, VIDEOS_RANGS, apercuModele, tousLesModeles } from "./Landing";
 import { useWs } from "../lib/ws";
-import { MODELES_SITE } from "../../supabase/functions/_shared/site-modeles-liste.ts";
 
 // « Afficher plus » de l'accueil : toutes les réalisations de Bingoo!, dans la même allure que l'accueil (ciel, mono, citron).
 // Un clic ramène sur l'accueil avec l'idée du modèle dans le champ ET le modèle retenu : la construction reprend son design.
@@ -48,11 +47,8 @@ export default function Realisations() {
     useEffect(() => { document.title = "Réalisations · Bingoo!"; window.scrollTo(0, 0); }, []);
   // 4 déc. 2026 (Jean : « nos modèles ne sont plus là ») : la page ne montrait que la vitrine (93 sites) ; elle montre
   // maintenant toute la bibliothèque, les modèles sans fiche de vitrine à la suite
-  const ajoutes = MODELES_SITE.filter((m) => !VITRINE.some((v) => v[0] === m.id) && !["trajet"].includes(m.id))
-    .map((m) => [m.id, m.nom, m.genre === "blog" ? `Blog · ${m.pour}` : `Site · ${m.pour}`, `Le site de mon activité : ${m.pour.toLowerCase()}`, m.genre === "blog" ? "blog" : "site"]);
-  // (Jean, 19 h 39 : « mets ça un peu plus haut ») : juste après ses favoris, avant le reste de la vitrine et les logiciels
-  const triee = vitrineTriee(VITRINE), nbFavoris = MEILLEURS_MODELES.filter((id) => VITRINE.some((v) => v[0] === id)).length;
-  const liste = [...triee.slice(0, nbFavoris), ...ajoutes, ...triee.slice(nbFavoris)];
+  // Toute la bibliothèque : les favoris de Jean, les modèles de la bibliothèque, puis le reste de la vitrine et les logiciels
+  const liste = tousLesModeles();
   // 4 déc. 2026 (Jean) : tous les modèles en clair pour tout le monde
   const ws = useWs()?.ws, ouvert = true; void paye; void ws;
   const debloquer = () => nav("/abonnement?formule=explorer_pro&periode=mois");
@@ -85,26 +81,20 @@ export default function Realisations() {
         <p className="mt-1.5 text-[15px] text-ink-soft">Choisis un style : Bingoo! refait la même vidéo pour ton activité.</p>
         <div className="mt-5 mb-12 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">{VIDEOS_RANGS[0].map((v) => <CarteVideo key={v[0]} v={v} nav={nav} />)}</div>
         <h2 className="mb-5 text-[26px] sm:text-[32px] font-medium tracking-[-.035em] text-ink">Sites, blogs et logiciels</h2>
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {liste.map((v, i) => { const [slug, nom, label] = v, cache = !ouvert && i >= OUVERTS; return (<Fragment key={slug}>
-            {!ouvert && i === OUVERTS && (
-              <div className="sm:col-span-2 lg:col-span-3 flex flex-col items-center gap-4 rounded-[22px] bg-[#0B1B33] px-6 py-8 text-center text-white sm:flex-row sm:text-left">
-                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#D9F96B] text-[#0B1B33]"><Cadenas /></span>
-                <span className="min-w-0"><span className="block text-[22px] font-medium tracking-[-.03em]">Débloque tous les modèles</span><span className="mt-1 block text-[15px] text-white/75">Avec Essentiel à 9,99 € par mois, sans engagement : tous les designs, et ton site ou SaaS en ligne.</span></span>
-                <button onClick={debloquer} className="ciel-mono shrink-0 rounded-full bg-[#D9F96B] px-5 py-3 text-[11.5px] uppercase tracking-[.12em] text-[#0B1B33] hover:bg-[#E6FB92] sm:ml-auto">Voir tous les modèles →</button>
-              </div>
-            )}
-            <button onClick={() => (cache ? debloquer() : choisirModele(nav, v))} className="group overflow-hidden rounded-[20px] bg-white/75 p-2.5 text-left backdrop-blur-sm transition hover:-translate-y-1 hover:bg-white">
-              <div className="relative aspect-[8/5] overflow-hidden rounded-[14px] bg-white shadow-[0_18px_40px_-28px_rgba(11,27,51,.45)]">
-                <img src={`/vitrine/${slug}.jpg`} alt={cache ? "" : `${nom}, ${label.toLowerCase()} construit avec Bingoo!`} loading="lazy" className={cx("h-full w-full object-cover object-top transition duration-700", cache ? "scale-110 blur-[10px]" : "group-hover:scale-[1.04]")} />
-                {cache && <span className="absolute inset-0 grid place-items-center bg-white/20"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#0B1B33] text-[#D9F96B] shadow-lg"><Cadenas /></span></span>}
+        {/* 5 déc. 2026 (Jean, capture d'Arturium) : chaque modèle en entier, en colonnes de hauteurs libres ; au survol l'aperçu descend dans la page */}
+        <div className="columns-1 gap-5 sm:columns-2 lg:columns-3">
+          {liste.map((v) => { const [slug, nom, label] = v, a = apercuModele(slug), long = a.ratio > 1.2; return (
+            <button key={slug} onClick={() => choisirModele(nav, v)} className="group mb-5 block w-full break-inside-avoid overflow-hidden rounded-[20px] bg-white/75 p-2.5 text-left backdrop-blur-sm transition hover:-translate-y-1 hover:bg-white">
+              <div className="relative overflow-hidden rounded-[14px] bg-white shadow-[0_18px_40px_-28px_rgba(11,27,51,.45)]" style={{ aspectRatio: `1 / ${Math.min(a.ratio, 1.9)}` }}>
+                <img src={a.src} alt={`${nom}, ${label.toLowerCase()} construit avec Bingoo!`} loading="lazy" className={cx("absolute inset-x-0 top-0 w-full", long ? "apercu-long" : "h-full object-cover object-top")} style={long ? { "--descente": `${(1 - Math.min(a.ratio, 1.9) / a.ratio) * 100}%` } : undefined} />
               </div>
               <div className="flex items-center justify-between gap-3 px-2 pt-3 pb-1.5">
-                <span className="min-w-0"><span className={cx("block text-[16px] font-semibold text-ink", cache && "blur-[5px] select-none")}>{nom}</span><span className="block truncate text-[13px] text-ink-soft">{label}</span></span>
-                <span className="ciel-mono inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#0B1B33] px-3.5 py-2 text-[10.5px] uppercase tracking-[.12em] text-white transition group-hover:bg-[#1765E8]">{cache ? "Débloquer" : "Partir de celui-ci"} <Arrow className="h-3 w-3 text-[#D9F96B]" /></span>
+                <span className="min-w-0"><span className="block text-[16px] font-semibold text-ink">{nom}</span><span className="block truncate text-[13px] text-ink-soft">{label}</span></span>
+                <span className="ciel-mono inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#0B1B33] px-3.5 py-2 text-[10.5px] uppercase tracking-[.12em] text-white transition group-hover:bg-[#1765E8]">Partir de celui-ci <Arrow className="h-3 w-3" /></span>
               </div>
-            </button></Fragment>); })}
+            </button>); })}
         </div>
+        <style>{`.apercu-long{transition:transform 5s cubic-bezier(.45,0,.3,1)}.group:hover .apercu-long{transform:translateY(calc(-1 * var(--descente)))}@media (prefers-reduced-motion: reduce){.apercu-long{transition:none}}`}</style>
       </main>
     </div>
   );
