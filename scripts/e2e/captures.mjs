@@ -566,6 +566,83 @@ if (CONSTRUIRE === "page-membre") {
   for (let k = 0, y = 0; y < h && k < 6; k++, y += 800) { await page.evaluate((v) => scrollTo(0, v), y); await page.waitForTimeout(900); await page.screenshot({ path: `${DOSSIER}/membre-${k}.png` }); }
   console.log("✓ page-membre", route, h); await ctx.close();
 }
+// CONSTRUIRE=commandes (IDEE = « espace:app ») : les 8 scénarios de l'atelier sans IA, joués comme une personne dans le chat
+if (CONSTRUIRE === "commandes") {
+  const [wsC, appC] = String(process.env.IDEE || "").split(":").map((x) => x.replace(/[^a-f0-9-]/g, ""));
+  const debut = new Date().toISOString();
+  const { ctx, page } = await ouvrir(wsC, { "bingoo-guide": "fini", "bingoo-projet-choisi": { ws: wsC, id: appC } });
+  await page.goto(`${SITE}/?c=${Date.now()}#/explorer/atelier`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await page.waitForTimeout(9000);
+  const cadreApp = async () => { let f = await page.locator("iframe").first().elementHandle().then((h) => h?.contentFrame()).catch(() => null); while (f && f.childFrames().length) f = f.childFrames()[0]; return f; };
+  const cliche = async (nom) => { await page.waitForTimeout(1200); await page.screenshot({ path: `${DOSSIER}/cmd-${nom}.png` }); };
+  const fil = async () => (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, " ");
+  const dire = async (t, attente = 5000) => {
+    const avant = (await fil()).length; const z = page.locator("textarea").last(); await z.fill(t); await z.press("Enter");
+    await page.waitForTimeout(attente); await page.locator("iframe").first().waitFor({ timeout: 20000 }).catch(() => null); await page.waitForTimeout(3500);
+    const apres = await fil(); const bout = apres.slice(Math.max(0, apres.lastIndexOf(t))).slice(0, 360); console.log(`   « ${t} » → ${bout.slice(t.length).trim().slice(0, 300)}`); return bout;
+  };
+  const selectionner = async (sel) => {
+    const outil = page.getByRole("button", { name: /Sélectionner/ }).first(); if (!(await outil.evaluate((b) => b.className.includes("bg-[#1765E8]")).catch(() => false))) await outil.click().catch(() => null);
+    await page.waitForTimeout(800); const f = await cadreApp(); const h = await f?.$(sel); if (!h) { console.log("✗ élément introuvable :", sel); return false; }
+    await h.scrollIntoViewIfNeeded().catch(() => null); await page.waitForTimeout(500); const b = await h.boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await page.waitForTimeout(1200);
+    await outil.click().catch(() => null); await page.waitForTimeout(300); return true;
+  };
+  const lire = async (fnc, arg) => { const f = await cadreApp(); return f ? f.evaluate(fnc, arg).catch((e) => "err " + e.message) : "pas de cadre"; };
+  const inv = await lire(() => document.querySelectorAll("[data-bingoo-section]").length);
+  console.log("parties repérées dans l'aperçu :", inv); await cliche("0-atelier");
+  try {
+    // 1. Un bouton sélectionné + « aggrandis ça »
+    const p0 = await lire(() => getComputedStyle(document.querySelector(".fb-b1")).padding);
+    if (await selectionner(".fb-b1")) { await dire("aggrandis ça"); const p1 = await lire(() => getComputedStyle(document.querySelector(".fb-b1")).padding); console.log(p1 !== p0 ? `✓ S1 bouton agrandi (${p0} → ${p1})` : `✗ S1 bouton inchangé (${p0})`); }
+    await cliche("1-agrandi");
+    // 2. Un texte remplacé, et seulement lui
+    const nbAvant = await lire(() => document.querySelector("main").innerText.length);
+    await dire("remplace « Nos prix, sans surprise » par « Nos formules »");
+    const h2 = await lire(() => document.querySelector("#tarifs h2")?.innerText); const nbApres = await lire(() => document.querySelector("main").innerText.length);
+    console.log(h2 === "Nos formules" ? `✓ S2 titre remplacé (texte de la page : ${nbAvant} → ${nbApres} caractères, écart attendu ${"Nos formules".length - "Nos prix, sans surprise".length})` : `✗ S2 titre : ${h2}`);
+    await lire(() => document.querySelector("#tarifs")?.scrollIntoView()); await cliche("2-texte");
+    // 3. « retire Tarifs du menu » : la page Tarifs reste joignable par son adresse
+    await dire("ajoute une page Tarifs");
+    await dire("retire Tarifs du menu");
+    const menu3 = await lire(() => [...document.querySelectorAll("header a")].map((a) => a.innerText.trim()).filter(Boolean).join(" · "));
+    const [s3] = await q(`select (select jsonb_agg(jsonb_build_object('slug', p->>'slug', 'menu', p->'menu')) from jsonb_array_elements(spec->'site'->'pages') p) pages from saas_apps where id = ${lit(appC)}`);
+    console.log(!/Tarifs/.test(menu3) && JSON.stringify(s3?.pages ?? []).includes("tarifs") ? `✓ S3 menu sans Tarifs (${menu3}) ; page gardée ${JSON.stringify(s3.pages)}` : `✗ S3 menu : ${menu3} ; pages ${JSON.stringify(s3?.pages)}`);
+    await lire(() => scrollTo(0, 0)); await cliche("3-menu");
+    await lire(() => window.__bingooAllerPage?.("tarifs")); await page.waitForTimeout(1500); console.log("   page Tarifs ouverte par son adresse :", await lire(() => window.__bingooPage + " · " + (document.querySelector("main h2")?.innerText ?? ""))); await cliche("3b-page-tarifs");
+    await lire(() => window.__bingooAllerPage?.("accueil")); await page.waitForTimeout(800);
+    // 4. Une page Contact ajoutée et mise au menu, puis tout annulé d'un coup
+    await dire("ajoute une page Contact et mets-la dans le menu");
+    const menu4 = await lire(() => [...document.querySelectorAll("header a")].map((a) => a.innerText.trim()).join(" · ")); await cliche("4a-contact");
+    await dire("annule ça");
+    const menu4b = await lire(() => [...document.querySelectorAll("header a")].map((a) => a.innerText.trim()).join(" · "));
+    const [s4] = await q(`select (select count(*) from jsonb_array_elements(spec->'site'->'pages') p where p->>'slug' = 'contact') n from saas_apps where id = ${lit(appC)}`);
+    console.log(/Contact/.test(menu4) && !/\bContact\b/.test(menu4b) && Number(s4?.n) === 0 ? `✓ S4 Contact ajoutée (${menu4}) puis annulée d'un coup (${menu4b})` : `✗ S4 avant : ${menu4} ; après : ${menu4b} ; pages contact : ${s4?.n}`); await cliche("4b-annule");
+    // 5. Le titre modifié sur mobile seulement
+    await dire("mets le titre en rouge uniquement sur mobile");
+    const ordi = await lire(() => getComputedStyle(document.querySelector("#hero h1")).color);
+    const [ap] = await q(`select slug from saas_apps where id = ${lit(appC)}`);
+    const cm = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "fr-FR" }); const pm = await cm.newPage();
+    await pm.goto(`${SITE}/?c=${Date.now()}#/app/${ap.slug}`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await pm.waitForTimeout(6000);
+    let fm = pm.mainFrame(); while (fm.childFrames().length) fm = fm.childFrames()[0];
+    const mob = await fm.evaluate(() => getComputedStyle(document.querySelector("#hero h1")).color).catch((e) => "err " + e.message);
+    await pm.screenshot({ path: `${DOSSIER}/cmd-5b-mobile.png` }); await cm.close();
+    console.log(/220, 38, 38/.test(mob) && !/220, 38, 38/.test(ordi) ? `✓ S5 titre rouge sur mobile (${mob}), inchangé sur ordinateur (${ordi})` : `✗ S5 mobile ${mob} ; ordinateur ${ordi}`); await cliche("5a-ordi");
+    // 6. Deux boutons du même nom : un choix avant d'agir
+    await dire("duplique le bouton Nous appeler");
+    const r6 = await dire("mets le bouton Nous appeler en vert", 2500);
+    const puces = page.getByRole("button", { name: /Bouton « Nous appeler »/ }); const n6 = await puces.count();
+    console.log(n6 >= 2 && /plusieurs/.test(r6) ? `✓ S6 choix proposé (${n6} boutons) avant d'agir` : `✗ S6 pas de choix (${n6}) : ${r6.slice(0, 160)}`); await cliche("6a-choix");
+    if (n6) { await puces.nth(1).click(); await page.waitForTimeout(8000); const c6 = await lire(() => [...document.querySelectorAll(".fb-b2")].map((b) => getComputedStyle(b).backgroundColor).join(" / ")); console.log("   couleurs des deux boutons :", c6); await cliche("6b-vert"); }
+    // 7. Rechargement : tout est gardé
+    await page.reload({ waitUntil: "networkidle" }).catch(() => null); await page.waitForTimeout(10000);
+    const r7 = await lire(() => ({ h2: document.querySelector("#tarifs h2")?.innerText, boutons: document.querySelectorAll(".fb-b2").length, pad: getComputedStyle(document.querySelector(".fb-b1")).padding }));
+    console.log(r7?.h2 === "Nos formules" && r7.boutons === 2 ? `✓ S7 après rechargement : ${JSON.stringify(r7)}` : `✗ S7 ${JSON.stringify(r7)}`); await cliche("7-recharge");
+    // 8. Ni IA ni crédit pendant tout le test
+    const [s8] = await q(`select (select count(*) from ai_usage where workspace_id = ${lit(wsC)} and at >= ${lit(debut)}) ia, (select coalesce(sum(cost_eur),0) from ai_usage where workspace_id = ${lit(wsC)} and at >= ${lit(debut)}) eur, (select count(*) from credits where workspace_id = ${lit(wsC)} and at >= ${lit(debut)}) credits, (select string_agg(left(summary, 90), ' | ') from activity where workspace_id = ${lit(wsC)} and created_at >= ${lit(debut)}) journal`);
+    console.log(Number(s8.ia) === 0 && Number(s8.credits) === 0 ? `✓ S8 aucun appel d'IA, aucun crédit (${s8.ia} appel, ${s8.credits} mouvement)` : `✗ S8 IA ${s8.ia} (${s8.eur} €), crédits ${s8.credits}`);
+    console.log("   journal :", s8.journal);
+  } catch (e) { console.log("✗ arrêt :", e.message); await cliche("erreur"); }
+  await ctx.close(); process.exit(0);
+}
 // CONSTRUIRE=retouche-image : dans l'atelier (IDEE = l'espace), double-clic sur une image de l'aperçu, puis une photo de la « galerie »
 if (CONSTRUIRE === "retouche-image") {
   const { ctx, page } = await ouvrir(String(process.env.IDEE || "").replace(/[^a-f0-9-]/g, ""));

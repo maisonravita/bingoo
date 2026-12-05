@@ -1627,6 +1627,28 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
     }
     if (b.quoi === "domaine") { await log(ws.id, "app_reglage", `Nom de domaine : ${String(b.domaine ?? "retiré").slice(0, 80)}`); return await o.appDomaine(app.id, b.domaine); }
     if (b.quoi === "domaine-verifier") return await o.appDomaineVerifier(app.id);
+    // Atelier sans IA : les opérations comprises par le moteur de commandes (src/lib/commandes.js), exécutées d'un bloc.
+    // Aucun appel d'IA, aucun crédit ; une seule version (« annule ça » revient en arrière d'un coup).
+    if (b.quoi === "commandes") {
+      await quota(ws.id, "edition_directe", 300);
+      const { executer, ErreurCommande } = await import("../_shared/atelier-commandes.ts");
+      const { data: a } = await admin.from("saas_apps").select("spec, version, brouillon").eq("id", app.id).single();
+      if ((a?.brouillon as any)?._modif) throw new HttpError(409, "Une modification est encore en préparation : attends qu'elle soit terminée (ou annule-la) avant d'en demander une autre.");
+      if ((a?.spec as any)?.type !== "site" || !(a?.spec as any)?.site?.page) throw new HttpError(400, "Ces commandes servent aux sites construits par Bingoo!");
+      const ops = Array.isArray(b.ops) ? b.ops.slice(0, 40) : [];
+      if (!ops.length) throw new HttpError(400, "Aucune modification à faire");
+      let r: { spec: any; faits: string[] };
+      try { r = executer(a!.spec, ops); } catch (e) {
+        const m = String((e as Error)?.message ?? e);
+        if (m.startsWith("LIENS:")) return { liens: JSON.parse(m.slice(6)) };
+        if (e instanceof ErreurCommande) throw new HttpError(400, m);
+        throw e;
+      }
+      const version = Number(a!.version ?? 0) + 1;
+      await admin.from("saas_apps").update({ spec: r.spec, version, maj: new Date().toISOString() }).eq("id", app.id);
+      await log(ws.id, "app_reglage", `Atelier (sans IA) : ${r.faits.join(" ; ").slice(0, 200)}`);
+      return { ok: true, version_avant: Number(a!.version ?? 0), version, faits: r.faits };
+    }
     if (b.quoi === "croissance") return await o.appCroissance(app.id);
     if (b.quoi === "versions") {
       const { data } = await admin.from("saas_app_versions").select("version, at, spec->ecrans").eq("app_id", app.id).order("version", { ascending: false }).limit(15);

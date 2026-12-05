@@ -1236,6 +1236,27 @@ function nettoyerCoordonnees(el, inf) {
   // Une ligne « Téléphone » restée sans numéro disparaît avec son libellé
   if (!telOk) el.querySelectorAll("li, dt, dd, p, div, span").forEach((x) => { if (dansWidget(x) || x.children.length > 3) return; if (/^\\s*(t[ée]l[ée]phone|t[ée]l\\.?)\\s*:?\\s*$/i.test(x.textContent)) { const par = x.parentElement; x.remove(); if (par && !par.textContent.trim() && !par.querySelector("img, svg") && !par.matches("main, section, footer, header, body")) par.remove(); } });
 }
+// Styles posés par l'atelier (commandes sans IA) : par élément (data-bx) ou par genre sur une page / tout le site, pour tous
+// les écrans, le téléphone ou l'ordinateur. Les :not(#…) donnent à la règle plus de poids que celles des sections (#id h1 !important).
+const GENRES_STYLE = { boutons: ':is(.btn,.fb-go,[class*="fb-b"],button:not(.nav__toggle),a[class*="btn"],a[class*="cta"])', titres: ":is(h1,h2,h3)", textes: "p", images: "img", liens: 'a:not(.btn):not([class*="fb-b"]):not(.fb-go)', sections: ":is(main>section,main>.section)" };
+function cssStyles(L) {
+  const decl = (c) => { const o = [];
+    if (c.couleur) o.push("color:" + c.couleur); if (c.fond) o.push("background:" + c.fond); if (c.taille) o.push("font-size:" + c.taille + "px"); if (c.poids) o.push("font-weight:" + c.poids);
+    if (c.italique != null) o.push("font-style:" + (c.italique ? "italic" : "normal")); if (c.majuscules != null) o.push("text-transform:" + (c.majuscules ? "uppercase" : "none"));
+    if (c.align) { o.push("text-align:" + c.align); if (c.align === "center") o.push("margin-left:auto", "margin-right:auto"); }
+    if (c.padding) o.push("padding:" + c.padding); if (c.marge_haut != null) o.push("margin-top:" + c.marge_haut + "px"); if (c.marge_bas != null) o.push("margin-bottom:" + c.marge_bas + "px");
+    if (c.arrondi != null) o.push("border-radius:" + c.arrondi + "px"); if (c.bordure) o.push(c.bordure === "aucune" ? "border:0" : "border:" + String(c.bordure).replace(" ", " solid "));
+    if (c.ombre) o.push("box-shadow:" + (c.ombre === "aucune" ? "none" : c.ombre === "forte" ? "0 18px 40px rgba(0,0,0,.28)" : "0 8px 24px rgba(0,0,0,.12)"));
+    if (c.largeur) o.push("width:" + c.largeur, "max-width:100%"); if (c.hauteur) o.push("height:" + c.hauteur); if (c.espacement) o.push("letter-spacing:" + c.espacement + "px"); if (c.cache) o.push("display:none");
+    return o.map((x) => x + " !important").join(";"); };
+  const fort = ":not(#_bx1):not(#_bx2)", MED = { mobile: "@media (max-width:767px)", ordi: "@media (min-width:768px)" };
+  const regles = (Array.isArray(L) ? L : []).slice().sort((a, b) => (a.bx ? 1 : 0) - (b.bx ? 1 : 0)).map((r) => {
+    const sel = r.bx ? '[data-bx="' + String(r.bx).replace(/[^a-z0-9]/gi, "") + '"]' + fort : r.global && GENRES_STYLE[r.global] ? (r.page ? 'main[data-bingoo-page="' + String(r.page).replace(/[^a-z0-9-]/gi, "") + '"] ' : ":is(header,main,footer) ") + GENRES_STYLE[r.global] + fort : null;
+    const d = sel && decl(r.css || {}); if (!d) return "";
+    return MED[r.media] ? MED[r.media] + "{" + sel + "{" + d + "}}" : sel + "{" + d + "}";
+  });
+  return regles.join("\\n");
+}
 function SitePageGeneree({ onAuth, saas }) {
   const P = SITE.page, ref = useRef(null), [d, setD] = useState(null);
   // La page reste cachée tant que sa feuille de style n'est pas chargée (sinon le texte brut s'affichait une seconde)
@@ -1265,11 +1286,14 @@ function SitePageGeneree({ onAuth, saas }) {
   }, []);
   // Assemblage : le header, puis les sections dans <main id="top"> (les règles du kit en dépendent), puis la fin (footer.closing)
   // Sites de plusieurs pages : la page affichée (null = accueil) ; une sous-page garde l'en-tête et le pied de page de l'accueil
-  const PAGES = SITE.pages ?? [], [pg, setPg] = useState(null), versAncre = useRef(null);
-  const contenu = useMemo(() => { const PG = PAGES.find((x) => x.slug === pg), base = P.sections ?? [], src = PG ? [...base.filter((x) => x.id === "nav"), ...PG.sections, ...base.filter((x) => /<footer\\b/i.test(String(x.html)))] : base; const L = src.map((s) => ({ id: s.id, html: String(s.html).replace(/<\\/?main\\b[^>]*>/gi, "") })); const fin = L.filter((s) => /<footer\\b/i.test(s.html)), nav = L.filter((s) => s.id === "nav"); return [...nav.map((s) => s.html), '<main id="top">', ...L.filter((s) => s.id !== "nav" && !fin.includes(s)).map((s) => s.html.replace(/<(section|div|article|aside)\\b/i, (m, t) => "<" + t + ' data-bingoo-section="' + String(s.id).replace(/[^a-z0-9_-]/gi, "") + '"')), "</main>", ...fin.map((s) => s.html)].join("\\n").replace(/src=("|')(IMG_\\w+|PHOTO_\\d+)\\1/g, (m, q, k) => P.images?.[k]?.url ? \`src=\${q}\${P.images[k].url}\${q}\${P.images[k].exemple && B.apercu ? ' data-bingoo-exemple="1"' : ''}\` : m); }, [pg]);
+  const PAGES = SITE.pages ?? [], [pg, setPg] = useState(() => { const m = String(location.hash || "").match(/^#page:([a-z0-9-]+)/); return m && PAGES.some((x) => x.slug === m[1]) ? m[1] : null; }), versAncre = useRef(null);
+  // Atelier (commandes) : la page affichée est connue, et l'atelier peut en afficher une autre
+  window.__bingooPage = pg || "accueil"; window.__bingooAllerPage = (s) => setPg(s && s !== "accueil" && PAGES.some((x) => x.slug === s) ? s : null);
+  const contenu = useMemo(() => { const PG = PAGES.find((x) => x.slug === pg), base = P.sections ?? [], src = PG ? [...base.filter((x) => x.id === "nav"), ...PG.sections, ...base.filter((x) => /<footer\\b/i.test(String(x.html)))] : base; const L = src.filter((s) => !s.cache).map((s) => ({ id: s.id, html: String(s.html).replace(/<\\/?main\\b[^>]*>/gi, "") })); const marque = (s) => s.html.replace(/<(header|footer|nav)\\b/i, (m, t) => "<" + t + ' data-bingoo-section="' + String(s.id).replace(/[^a-z0-9_-]/gi, "") + '"'); const fin = L.filter((s) => /<footer\\b/i.test(s.html)), nav = L.filter((s) => s.id === "nav"); return [...nav.map(marque), '<main id="top" data-bingoo-page="' + (PG ? PG.slug : "accueil") + '">', ...L.filter((s) => s.id !== "nav" && !fin.includes(s)).map((s) => s.html.replace(/<(section|div|article|aside)\\b/i, (m, t) => "<" + t + ' data-bingoo-section="' + String(s.id).replace(/[^a-z0-9_-]/gi, "") + '"')), "</main>", ...fin.map(marque)].join("\\n").replace(/src=("|')(IMG_\\w+|PHOTO_\\d+)\\1/g, (m, q, k) => P.images?.[k]?.url ? \`src=\${q}\${P.images[k].url}\${q}\${P.images[k].exemple && B.apercu ? ' data-bingoo-exemple="1"' : ''}\` : m); }, [pg]);
   useEffect(() => {
     const el = ref.current; if (!el) return;
     el.innerHTML = contenu; nettoyerDom(el);
+    { let st = document.getElementById("bingoo-styles"); if (!st) { st = document.createElement("style"); st.id = "bingoo-styles"; document.head.appendChild(st); } st.textContent = cssStyles(SITE.styles); }
     if (!saas) brancherContact(el);
     // Atelier seulement (jamais le site public) : les photos d'exemple du modèle portent un badge, pour être remplacées
     if (B.apercu) el.querySelectorAll("img[data-bingoo-exemple]").forEach((img) => { const p = img.parentElement; if (!p || p.querySelector(":scope > .bingoo-badge-exemple")) return; if (getComputedStyle(p).position === "static") p.style.position = "relative"; const t = document.createElement("span"); t.className = "bingoo-badge-exemple"; t.textContent = "Photo d'exemple · clique pour mettre la tienne"; t.style.cssText = "position:absolute;left:12px;top:12px;z-index:5;padding:5px 10px;border-radius:999px;background:rgba(17,17,17,.82);color:#fff;font:600 12px/1.2 system-ui,sans-serif;pointer-events:none"; p.appendChild(t); });
@@ -1318,7 +1342,7 @@ function SitePageGeneree({ onAuth, saas }) {
     // Logo du membre : il remplace la marque dessinée (en-tête et pied de page)
     // Sans marque dessinée : le logo se place devant le nom, dans le lien du haut
     if (S.logo && !el.querySelector(".mark")) { const lien = el.querySelector(".nav__logo, header a[href='#top']:not(.skip-link)"); if (lien && !lien.querySelector("img")) lien.insertAdjacentHTML("afterbegin", '<span class="mark"></span>'); }
-    if (S.logo) el.querySelectorAll(".mark").forEach((m) => { const i = document.createElement("img"); i.src = S.logo; i.alt = ""; i.setAttribute("aria-hidden", "true"); i.style.cssText = "height:1.75em;width:auto;max-width:5em;object-fit:contain;display:inline-block;vertical-align:middle;margin-right:.45em;border-radius:6px"; m.replaceWith(i); });
+    if (S.logo) el.querySelectorAll(".mark").forEach((m) => { const i = document.createElement("img"); i.dataset.bingooInjecte = "1"; i.src = S.logo; i.alt = ""; i.setAttribute("aria-hidden", "true"); i.style.cssText = "height:1.75em;width:auto;max-width:5em;object-fit:contain;display:inline-block;vertical-align:middle;margin-right:.45em;border-radius:6px"; m.replaceWith(i); });
     // Menu du téléphone : le bouton du header ouvre et ferme la liste des liens
     const t = el.querySelector(".nav__toggle"), nav = el.querySelector(".nav");
     if (t && nav) t.addEventListener("click", () => { const o = nav.classList.toggle("is-open"); t.setAttribute("aria-expanded", o ? "true" : "false"); });
@@ -1339,10 +1363,10 @@ function SitePageGeneree({ onAuth, saas }) {
     el.querySelectorAll('[data-bingoo="carte"][data-adresse]').forEach((d) => { if (d.querySelector("iframe")) return; const f = document.createElement("iframe"); f.title = "Plan d'accès"; f.loading = "lazy"; f.referrerPolicy = "no-referrer"; f.src = "https://maps.google.com/maps?q=" + encodeURIComponent(String(d.dataset.adresse).slice(0, 200)) + "&z=15&output=embed"; d.appendChild(f); });
     // Pages supplémentaires : un lien par page dans le menu (la page en cours est soulignée)
     const liens = el.querySelector(".nav__links");
-    if (liens && PAGES.length) for (const x of PAGES) { /* Audit du 3 déc. 2026 : un lien du menu porte déjà ce nom (« La carte » vers la section de l'accueil) : il mène à la page, sans doublon */ const nomP = String(x.titre ?? "").trim().toLowerCase(), meme = [...liens.querySelectorAll("a")].find((a) => a.textContent.trim().toLowerCase() === nomP); if (meme) { meme.setAttribute("href", "#page:" + x.slug); if (x.slug === pg) { meme.setAttribute("aria-current", "page"); meme.style.textDecoration = "underline"; meme.style.textUnderlineOffset = "6px"; } continue; } const d2 = document.createElement("div"); d2.className = "nav__item"; const a2 = document.createElement("a"); a2.className = "nav__link"; a2.href = "#page:" + x.slug; a2.textContent = x.titre; if (x.slug === pg) { a2.setAttribute("aria-current", "page"); a2.style.textDecoration = "underline"; a2.style.textUnderlineOffset = "6px"; } d2.appendChild(a2); liens.appendChild(d2); }
+    if (liens && PAGES.length) for (const x of PAGES) { if (x.menu === false) continue; /* Audit du 3 déc. 2026 : un lien du menu porte déjà ce nom (« La carte » vers la section de l'accueil) : il mène à la page, sans doublon */ const nomP = String(x.titre ?? "").trim().toLowerCase(), meme = [...liens.querySelectorAll("a")].find((a) => a.textContent.trim().toLowerCase() === nomP); if (meme) { meme.setAttribute("href", "#page:" + x.slug); if (x.slug === pg) { meme.setAttribute("aria-current", "page"); meme.style.textDecoration = "underline"; meme.style.textUnderlineOffset = "6px"; } continue; } const d2 = document.createElement("div"); d2.className = "nav__item"; const a2 = document.createElement("a"); a2.className = "nav__link"; a2.href = "#page:" + x.slug; a2.textContent = x.titre; if (x.slug === pg) { a2.setAttribute("aria-current", "page"); a2.style.textDecoration = "underline"; a2.style.textUnderlineOffset = "6px"; } a2.dataset.bingooPageLien = x.slug; d2.dataset.bingooInjecte = "1"; d2.appendChild(a2); const ref = x.menu_apres ? [...liens.querySelectorAll("a")].find((a) => a.textContent.trim().toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "") === String(x.menu_apres).trim().toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")) : null; const bloc = ref ? (ref.closest(".nav__item") && ref.closest(".nav__item").parentElement === liens ? ref.closest(".nav__item") : ref) : null; if (bloc && bloc.parentElement === liens) bloc.after(d2); else if (x.menu_apres === "" && liens.firstElementChild) liens.firstElementChild.before(d2); else liens.appendChild(d2); }
     const allerA = (h, doux = true) => { const c = h === "#accueil-contact" ? ((m) => m && (m.closest("section, footer") || m))(el.querySelector('[data-bingoo="contact"], [data-bingoo="inscription"]')) : h === "#" || h === "#top" ? null : (() => { try { return el.querySelector(h); } catch (x) { return null; } })(); if (c) c.scrollIntoView({ behavior: doux ? "smooth" : "auto", block: "start" }); else scrollTo(0, 0); };
     if (versAncre.current) { const h = versAncre.current; versAncre.current = null; setTimeout(() => allerA(h, false), 350); } else if (pg) scrollTo(0, 0);
-    el.querySelectorAll('a[href^="#page:"], a[href="#accueil-contact"]').forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); e.stopImmediatePropagation(); nav?.classList.remove("is-open"); const h = a.getAttribute("href"); if (h.startsWith("#page:")) { versAncre.current = "#top"; setPg(h.slice(6)); } else if (pg) { versAncre.current = h; setPg(null); } else allerA(h); }));
+    el.querySelectorAll('a[href^="#page:"], a[href="#accueil-contact"]').forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); e.stopImmediatePropagation(); nav?.classList.remove("is-open"); const h = a.getAttribute("href"); if (h.startsWith("#page:")) { versAncre.current = "#top"; setPg(h.slice(6)); try { history.replaceState(null, "", location.pathname + location.search + h); } catch (x) {} } else if (pg) { versAncre.current = h; setPg(null); try { history.replaceState(null, "", location.pathname + location.search); } catch (x) {} } else allerA(h); }));
     // Sur une sous-page, un lien du menu vers une section de l'accueil y ramène d'abord
     if (pg) el.querySelectorAll('a[href^="#"]:not([href^="#page:"]):not([href="#accueil-contact"]):not([href="#essai"]):not([href="#connexion"])').forEach((a) => a.addEventListener("click", (e) => { const h = a.getAttribute("href"); let ici = null; try { ici = h.length > 1 && h !== "#top" ? el.querySelector(h) : null; } catch (x) {} if (!ici) { e.preventDefault(); e.stopImmediatePropagation(); versAncre.current = h; setPg(null); } }));
     el.querySelectorAll('a[href^="#"]:not([href^="#page:"]):not([href="#accueil-contact"]):not([href="#essai"]):not([href="#connexion"])').forEach((a) => a.addEventListener("click", (e) => { const c = el.querySelector(a.getAttribute("href") === "#" || a.getAttribute("href") === "#top" ? "main,section" : a.getAttribute("href")); if (c) { e.preventDefault(); c.scrollIntoView({ behavior: "smooth" }); nav?.classList.remove("is-open"); } }));
@@ -2165,6 +2189,42 @@ function Racine() {
       }
     }
   };
+  // Moteur de commandes de l'atelier : l'inventaire des éléments affichés (type, texte, partie, place, styles calculés),
+  // pour comprendre « le deuxième bouton », « le titre au-dessus des prix » ou « ça » sans IA
+  const inventaire = () => {
+    const hx = (c) => hex(c) || null, E = [], S = []; let ordre = 0;
+    const exclu = (el) => !!el.closest("[data-bingoo-voile],.bingoo-badge-exemple,[data-bingoo-injecte]") || el === cadre || el === cadreChoisi;
+    const typeDe = (el) => { const t = el.tagName; if (t === "IMG") return "image"; if (/^H[1-4]$/.test(t)) return "titre"; if (t === "A" || t === "BUTTON") return el.matches('.btn,.fb-go,[class*="fb-b"],button,[class*="btn"],[class*="cta"],[class*="bouton"]') ? "bouton" : el.closest("header,nav") ? "lien-menu" : "lien"; if (t === "P") return t && el.previousElementSibling && /^H[1-2]$/.test(el.previousElementSibling.tagName) && el.textContent.length < 160 ? "sous-titre" : "texte"; return "carte"; };
+    const styles = (el) => { const c = getComputedStyle(el); return { taille: parseFloat(c.fontSize) || 16, poids: Number(c.fontWeight) || 400, align: c.textAlign, couleur: hx(c.color), fond: hx(c.backgroundColor), padding: [parseFloat(c.paddingTop) || 0, parseFloat(c.paddingRight) || 0], arrondi: parseFloat(c.borderTopLeftRadius) || 0, marge_haut: parseFloat(c.marginTop) || 0, marge_bas: parseFloat(c.marginBottom) || 0, largeur: el.offsetWidth, hauteur: el.offsetHeight }; };
+    for (const root of document.querySelectorAll("[data-bingoo-section]")) {
+      const id = root.dataset.bingooSection, titre = ((root.querySelector("h1,h2") || {}).innerText || "").replace(/\\s+/g, " ").trim().slice(0, 60);
+      const menu = root.tagName === "HEADER" || root.tagName === "NAV", pied = root.tagName === "FOOTER";
+      S.push({ id, titre, menu, pied });
+      E.push({ cle: chemin(root), page: window.__bingooPage || "accueil", section: id, sectionTitre: titre, tag: root.tagName.toLowerCase(), index: 0, type: "section", texte: "", dansMenu: menu, dansPied: pied, ordre: ordre++, styles: styles(root) });
+      const compte = {};
+      // Les cartes : un bloc avec un titre, répété au moins deux fois côte à côte
+      const cartes = new Set(); root.querySelectorAll("h3,h4").forEach((h) => { for (let x = h.parentElement, k = 0; x && x !== root && k < 4; x = x.parentElement, k++) { const p = x.parentElement; if (p && [...p.children].filter((y) => y.tagName === x.tagName && y.className === x.className).length >= 2 && x.querySelectorAll("h3,h4").length === 1) { cartes.add(x); break; } } });
+      for (const el of root.querySelectorAll("h1,h2,h3,h4,p,a,button,img,div,article,li")) {
+        const tag = el.tagName.toLowerCase(); if (exclu(el)) continue;
+        compte[tag] = (compte[tag] || 0) + 1;
+        if (["div", "article", "li"].includes(tag) && !cartes.has(el)) continue;
+        if (tag === "p" && !el.textContent.trim()) continue;
+        const r = el.getBoundingClientRect();
+        E.push({ cle: chemin(el), page: window.__bingooPage || "accueil", section: id, sectionTitre: titre, tag, index: compte[tag] - 1, type: cartes.has(el) ? "carte" : typeDe(el), niveau: /^h[1-4]$/.test(tag) ? Number(tag[1]) : null,
+          texte: (el.tagName === "IMG" ? el.getAttribute("alt") || "" : el.innerText || "").replace(/\\s+/g, " ").trim().slice(0, 120), href: el.getAttribute("href") || null, src: el.tagName === "IMG" ? el.getAttribute("src") : null,
+          classe: el.getAttribute("class") || "", dansMenu: menu || !!el.closest("header,nav"), dansPied: pied || !!el.closest("footer"), ordre: ordre++, y: Math.round(r.top + scrollY), visible: r.width > 0 && r.height > 0, bx: el.dataset.bx || null, styles: styles(el) });
+      }
+      // Les pages en plus ajoutées au menu par Bingoo! (pas dans le HTML) : connues par leur page
+      if (menu) root.querySelectorAll("a[data-bingoo-page-lien]").forEach((a) => E.push({ cle: chemin(a), page: window.__bingooPage || "accueil", section: id, tag: "a", index: -1, type: "lien-menu", texte: a.innerText.trim(), href: a.getAttribute("href"), pageLien: a.dataset.bingooPageLien, dansMenu: true, ordre: ordre++, styles: styles(a) }));
+    }
+    return { page: window.__bingooPage || "accueil", mobile: innerWidth < 768, elements: E, sections: S };
+  };
+  addEventListener("message", (e) => {
+    if (e.source !== window.parent || !permis(e.origin)) return;
+    const d = e.data || {}; if (d.type !== "bingoo-atelier-inventaire") return;
+    const repondre = () => { try { e.source.postMessage({ type: "bingoo-atelier-inventaire", id: d.id, ...inventaire() }, e.origin); } catch (x) { /* aperçu fermé */ } };
+    if (d.page && d.page !== (window.__bingooPage || "accueil") && window.__bingooAllerPage) { window.__bingooAllerPage(d.page); setTimeout(repondre, 700); } else repondre();
+  });
   // Remarques épinglées (atelier seulement) : une pastille numérotée sur chaque élément commenté
   let epingles = [];
   const calque = document.createElement("div"); calque.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:2147483645"; document.body.appendChild(calque);
