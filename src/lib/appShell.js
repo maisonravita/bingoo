@@ -293,7 +293,7 @@ const lisible = (() => {
       if (el.closest(".hero-cine, .hero-mot, .hero-hublot, .hero-lueur, .hero-galerie, .hero-bento, .hero-affiche, .hero-carte, .hero-ruban, .hero-moitie, .hero-arche, .hero-bandeau, .hero-mosaique, .hero-paysage, .hero-horizon, .hero-immersif, .s-recit, .s-clair") || (window.__bingooNavHaut && el.closest(".nav"))) continue;
       // Un bouton plein (fond de couleur, dégradé) garde ses couleurs : seuls les liens et boutons sans fond sont corrigés
       const btn = el.closest("a, button, [role=button]");
-      if (btn) { const cb = getComputedStyle(btn), bg = num(cb.backgroundColor); if ((bg && bg[3] > 0.1) || (cb.backgroundImage && cb.backgroundImage !== "none") || /\bbtn\b/.test(btn.className)) continue; }
+      if (btn) { const cb = getComputedStyle(btn), bg = num(cb.backgroundColor); if ((bg && bg[3] > 0.1) || (cb.backgroundImage && cb.backgroundImage !== "none") || /\\bbtn\\b/.test(btn.className)) continue; }
       let texte = false; for (const k of el.childNodes) if (k.nodeType === 3 && k.textContent.trim().length > 1) { texte = true; break; }
       if (!texte) continue; n++;
       const cs = getComputedStyle(el), c = num(cs.color); if (!c || c[3] < 0.5) continue;
@@ -1684,7 +1684,7 @@ function Precommande() {
   }, []);
   const rejoindre = async (e) => { e.preventDefault(); setBusy("liste"); try { await call("liste", { email, source: B.source }); setFait(true); } catch (x) { toast(x.message, "bad"); } finally { setBusy(null); } };
   const precommander = async (i) => {
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast("Indiquez d'abord votre e-mail, juste au-dessus", "bad"); document.getElementById("pc-email")?.focus(); return; }
+    if (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email)) { toast("Indiquez d'abord votre e-mail, juste au-dessus", "bad"); document.getElementById("pc-email")?.focus(); return; }
     setBusy(i); try { allerVers((await call("precommande", { email, formule: i, retour: RETOUR(), source: B.source })).url); } catch (x) { toast(x.message, "bad"); setBusy(null); }
   };
   const remise = Number(V.remise ?? 0), reduit = (p) => Math.round(Number(p) * (1 - remise / 100) * 100) / 100;
@@ -2158,8 +2158,8 @@ function Racine() {
   cadre.style.borderStyle = "dashed";
   // Chemin stable d'un élément (balise et rang à chaque niveau) : les retouches s'y réappliquent à chaque affichage
   const chemin = (el) => { const l = []; for (let x = el; x && x !== document.body && l.length < 30; x = x.parentElement) { let n = 1; for (let y = x.previousElementSibling; y; y = y.previousElementSibling) if (y.tagName === x.tagName) n++; l.unshift(x.tagName.toLowerCase() + ":nth-of-type(" + n + ")"); } return "body > " + l.join(" > "); };
-  const signe = (el) => (el.innerText || el.getAttribute("alt") || el.tagName).replace(/\s+/g, " ").trim().slice(0, 40);
-  const hex = (c) => { const m = String(c).match(/\d+(\.\d+)?/g); if (!m || m.length < 3 || (m.length > 3 && Number(m[3]) === 0)) return null; return "#" + m.slice(0, 3).map((v) => Math.round(Number(v)).toString(16).padStart(2, "0")).join(""); };
+  const signe = (el) => (el.innerText || el.getAttribute("alt") || el.tagName).replace(/\\s+/g, " ").trim().slice(0, 40);
+  const hex = (c) => { const m = String(c).match(/\\d+(\\.\\d+)?/g); if (!m || m.length < 3 || (m.length > 3 && Number(m[3]) === 0)) return null; return "#" + m.slice(0, 3).map((v) => Math.round(Number(v)).toString(16).padStart(2, "0")).join(""); };
   // Retouches directes de l'outil Sélectionner (couleur, fond, taille, gras, masqué) : enregistrées dans le projet, sans IA
   let retouches = Array.isArray(S.retouches) ? S.retouches.slice() : [];
   const ecranCourant = () => window.__bingooEcran || "_site";

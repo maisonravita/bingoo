@@ -403,6 +403,27 @@ await test("Notion et Airtable : la base est reconnue depuis le lien copié", ()
   assert.equal(T.cibleOutil("airtable", "https://airtable.com/appAbCdEf12345678"), null);
 });
 
+console.log("Atelier sans IA");
+await test("le code de la page n'a aucune expression régulière mal échappée (\\d devient d dans la chaîne)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const s = readFileSync(new URL("../src/lib/appShell.js", import.meta.url), "utf8");
+  const blk = s.slice(s.indexOf("return `<!doctype html>"), s.indexOf("</script></body></html>`;"));
+  const L = [...blk.matchAll(/(?<!\\)\\([dswbDSWB.(\[\]/?+*|^-])/g)];
+  assert.equal(L.length, 0, L.slice(0, 3).map((m) => blk.slice(m.index - 30, m.index + 10)).join(" | "));
+});
+await test("le moteur comprend les suggestions du chat et ne laisse jamais sans proposition", async () => {
+  const { analyser } = await import(new URL("../src/lib/commandes.js", import.meta.url));
+  const el = (o) => ({ page: "accueil", styles: { taille: 16, fond: "#ffffff" }, ...o });
+  const inv = { page: "accueil", images: ["/a.jpg", "/b.jpg"], theme: {}, sections: [{ id: "nav", menu: true }, { id: "hero", titre: "Accroche" }, { id: "contact", titre: "Contact" }],
+    elements: [el({ cle: "h1", section: "hero", tag: "h1", index: 0, type: "titre", niveau: 1, texte: "Accroche", ordre: 1 }), el({ cle: "b", section: "hero", tag: "a", index: 0, type: "bouton", texte: "Réserver", ordre: 2 }), el({ cle: "p", section: "hero", tag: "strong", index: 0, type: "texte", texte: "45 €", ordre: 3 })] };
+  const ctx = { inv, pages: [], site: { nom: "Chez Léa", metier: "Salon de coiffure", coordonnees: { telephone: "01 02 03 04 05" } } };
+  for (const p of ["Change la couleur du site", "Rends l'accroche plus chaleureuse", "Ajoute une question sur les délais", "Mets mes tarifs à jour", "Ajoute une section à propos", "Ajoute une section contact", "Ajoute un bouton", "Ajoute une carte avec notre adresse", "Un cours collectif en posture du guerrier", "fais un truc stylé"]) {
+    const r = analyser(p, ctx);
+    assert.ok(r.ops?.length || r.question || r.erreur || (r.inconnu && r.idees?.length), `${p} → ${JSON.stringify(r).slice(0, 120)}`);
+  }
+  assert.ok(analyser("Rends l'accroche plus chaleureuse", ctx).choix.every((c) => !/Chez Chez/.test(c.label)));
+});
+
 console.log(`\n${ok} réussi${ok > 1 ? "s" : ""}, ${ko} échec${ko > 1 ? "s" : ""}`);
 writeFileSync(join(dir, "done"), "");
 process.exit(ko ? 1 : 0);
