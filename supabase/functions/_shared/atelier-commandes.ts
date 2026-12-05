@@ -321,9 +321,13 @@ export function executer(spec0: any, ops: any[]): { spec: any; faits: string[] }
     else if (k === "reglage") {
       if (op.couleur && /^#[0-9a-f]{6}$/i.test(op.couleur) && /^#[0-9a-f]{6}$/i.test(String(op.ancien ?? ""))) {
         // Sur un site, la couleur d'accent mesurée dans l'aperçu est remplacée dans toutes ses parties (boutons, liens, petits titres)
-        const re = new RegExp(String(op.ancien).replace("#", "#"), "gi");
-        for (const p of pages(spec)) for (const s of p.sections) if (typeof s.html === "string") s.html = s.html.replace(re, op.couleur);
+        const re = new RegExp(String(op.ancien), "gi"); let n = 0;
+        for (const p of pages(spec)) for (const s of p.sections) if (typeof s.html === "string") s.html = s.html.replace(re, () => { n++; return op.couleur; });
+        op._remplaces = n;
       }
+      // Pas d'accent dans le HTML du site (palette neutre, couleur venue d'ailleurs) : ses boutons pleins prennent la couleur
+      if (op.couleur && /^#[0-9a-f]{6}$/i.test(op.couleur) && !op._remplaces && Array.isArray(op.boutons))
+        for (const c of op.boutons.slice(0, 10)) { try { regle(spec, { bx: marquer(spec, c) }, "tout", { fond: op.couleur, couleur: /^#[0-9a-f]{6}$/i.test(String(op.sur)) ? op.sur : "#FFFFFF" }); } catch (_) { /* bouton introuvable : on passe */ } }
       if (op.couleur && /^#[0-9a-f]{6}$/i.test(op.couleur)) { spec.couleur = op.couleur; if (spec.design?.couleurs) spec.design = { ...spec.design, couleurs: { ...spec.design.couleurs, primary: op.couleur, ring: op.couleur } }; }
       for (const f of ["police", "police_titres"]) if (op[f] && /^[A-Za-z0-9 ]{2,40}$/.test(op[f])) spec[f] = op[f];
     }
