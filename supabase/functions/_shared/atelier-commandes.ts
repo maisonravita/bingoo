@@ -109,6 +109,48 @@ function pageDe(spec: any, slug: string) {
   return p;
 }
 /** Les liens internes qui mènent à une page (pour prévenir avant de la supprimer) */
+
+const couleurOk = (c: any, d: string) => /^#[0-9a-f]{6}$/i.test(String(c ?? "")) ? String(c) : d;
+const policeOk = (p: any) => String(p ?? "").replace(/[^A-Za-z0-9 ,"'-]/g, "").slice(0, 120);
+const lumi = (h: string) => { const n = parseInt(h.slice(1), 16); return 0.299 * (n >> 16 & 255) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255); };
+/** HTML d'une partie ajoutée par l'atelier. Tout le texte est échappé ; le style vient de la mesure du site (op.theme). */
+function partieHtml(spec: any, op: any): string {
+  const T = op.theme ?? {}, c = op.contenu ?? {}, g = String(op.genre ?? "");
+  const GENRES = ["contact", "apropos", "services", "tarifs", "faq", "galerie", "infos", "equipe", "chiffres", "avis", "texte"];
+  if (!GENRES.includes(g)) throw new ErreurCommande("Ce genre de partie ne peut pas être ajouté.");
+  const tous = JSON.stringify(spec.site ?? {});
+  let id = slugDe(g); const ids = new Set(pages(spec).flatMap((p) => p.sections.map((x: any) => x.id))); { let n = 2; const b = id; while (ids.has(id)) id = `${b}-${n++}`; }
+  const fond = couleurOk(T.fond, "#ffffff"), texte = couleurOk(T.texte, lumi(fond) > 140 ? "#141414" : "#ffffff"), accent = couleurOk(T.accent, texte), sur = couleurOk(T.surAccent, lumi(accent) > 150 ? "#111111" : "#ffffff");
+  const accentTxt = Math.abs(lumi(accent) - lumi(fond)) > 60 ? accent : texte, R = Math.max(0, Math.min(40, Number(T.rayon) || 8));
+  const tf = policeOk(T.titrePolice) || "inherit", bf = policeOk(T.textePolice) || "inherit", tw = [300, 400, 500, 600, 700, 800, 900].includes(Number(T.titrePoids)) ? Number(T.titrePoids) : 600;
+  const ligne = lumi(fond) > 140 ? "rgba(0,0,0,.1)" : "rgba(255,255,255,.14)", carte = lumi(fond) > 140 ? "rgba(0,0,0,.035)" : "rgba(255,255,255,.06)";
+  const e = (t: any, n = 400) => echapHtml(String(t ?? "").slice(0, n));
+  const items: any[] = (Array.isArray(c.items) ? c.items : []).slice(0, 12).map((x: any) => (Array.isArray(x) ? x : [x]).map((y: any) => String(y ?? "")));
+  let corps = "", css = "";
+  if (g === "contact") { corps = `<div class="bx-form" data-bingoo="contact"></div>`; css = `#${id} .bx-form{margin-top:34px;max-width:680px}`; }
+  else if (g === "services" || g === "equipe") { corps = `<div class="bx-g">${items.map(([t, d]) => `<article><h3>${e(t, 80)}</h3>${d ? `<p>${e(d)}</p>` : ""}</article>`).join("")}</div>`;
+    css = `#${id} .bx-g{display:grid;grid-template-columns:repeat(${Math.min(3, Math.max(1, items.length))},1fr);gap:18px;margin-top:38px}#${id} article{padding:24px;border:1px solid ${ligne};border-radius:${Math.min(R, 22)}px;background:${carte}}#${id} h3{margin:0;font-family:${tf};font-weight:${tw};font-size:20px;line-height:1.25}#${id} article p{margin:10px 0 0;font-size:14.5px;line-height:1.6;opacity:.75}@media(max-width:760px){#${id} .bx-g{grid-template-columns:1fr}}`; }
+  else if (g === "tarifs") { corps = `<div class="bx-l">${items.map(([t, d, p]) => `<div><div><h3>${e(t, 80)}</h3>${d ? `<p>${e(d, 200)}</p>` : ""}</div><strong>${e(p || "Sur demande", 40)}</strong></div>`).join("")}</div>`;
+    css = `#${id} .bx-l{margin-top:34px;max-width:820px}#${id} .bx-l>div{display:flex;justify-content:space-between;gap:20px;align-items:baseline;padding:18px 0;border-bottom:1px solid ${ligne}}#${id} h3{margin:0;font-family:${tf};font-weight:${tw};font-size:19px}#${id} .bx-l p{margin:4px 0 0;font-size:14px;opacity:.7}#${id} strong{white-space:nowrap;font-size:17px;color:${accentTxt}}`; }
+  else if (g === "faq") { corps = `<div class="bx-q">${items.map(([q, r], i) => `<details${i === 0 ? " open" : ""}><summary>${e(q, 160)}</summary><p>${e(r, 600)}</p></details>`).join("")}</div>`;
+    css = `#${id} .bx-q{margin-top:30px;max-width:820px}#${id} details{border-bottom:1px solid ${ligne};padding:18px 0}#${id} summary{cursor:pointer;list-style:none;font-family:${tf};font-weight:${tw};font-size:18px;display:flex;justify-content:space-between;gap:16px}#${id} summary::after{content:"+";color:${accentTxt};font-size:22px;line-height:1}#${id} details[open] summary::after{content:"–"}#${id} summary::-webkit-details-marker{display:none}#${id} details p{margin:12px 0 0;font-size:15px;line-height:1.65;opacity:.78}`; }
+  else if (g === "galerie") { const srcs = (Array.isArray(op.images) ? op.images : []).map(String).filter((s: string) => /^(https:\/\/|\/)[^"'<>\s]+$/.test(s) && tous.includes(s)).slice(0, 6);
+    if (srcs.length < 2) throw new ErreurCommande("Il faut au moins deux photos sur le site pour faire une galerie : ajoute tes photos avec l'outil Image.");
+    corps = `<div class="bx-gal">${srcs.map((s: string) => `<img src="${echapAttr(s)}" alt="" loading="lazy">`).join("")}</div>`;
+    css = `#${id} .bx-gal{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:34px}#${id} .bx-gal img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:${Math.min(R, 18)}px;display:block}@media(max-width:760px){#${id} .bx-gal{grid-template-columns:1fr 1fr}}`; }
+  else if (g === "infos") { corps = `<div class="bx-i">${items.map(([t, d]) => `<div><small>${e(t, 40)}</small><p>${/^(tel:|mailto:)/.test(String(d)) ? "" : ""}${e(String(d).replace(/^(tel:|mailto:)/, ""), 200)}</p></div>`).join("")}</div>`;
+    css = `#${id} .bx-i{display:grid;grid-template-columns:repeat(${Math.min(3, Math.max(1, items.length))},1fr);gap:22px;margin-top:34px}#${id} .bx-i small{margin:0 0 6px}#${id} .bx-i p{margin:0;font-size:16px;line-height:1.55;white-space:pre-line}@media(max-width:760px){#${id} .bx-i{grid-template-columns:1fr}}`; }
+  else if (g === "chiffres") { corps = `<div class="bx-c">${items.map(([v, l]) => `<div><strong>${e(v, 20)}</strong><p>${e(l, 80)}</p></div>`).join("")}</div>`;
+    css = `#${id} .bx-c{display:grid;grid-template-columns:repeat(${Math.min(4, Math.max(1, items.length))},1fr);gap:22px;margin-top:34px}#${id} .bx-c strong{display:block;font-family:${tf};font-weight:${tw};font-size:clamp(34px,4vw,52px);color:${accentTxt}}#${id} .bx-c p{margin:6px 0 0;opacity:.75}`; }
+  else if (g === "avis") { corps = `<div class="bx-g">${items.map(([t, n]) => `<figure><blockquote>« ${e(t, 500)} »</blockquote><figcaption>${e(n, 60)}</figcaption></figure>`).join("")}</div>`;
+    css = `#${id} .bx-g{display:grid;grid-template-columns:repeat(${Math.min(3, Math.max(1, items.length))},1fr);gap:18px;margin-top:34px}#${id} figure{margin:0;padding:24px;border:1px solid ${ligne};border-radius:${Math.min(R, 22)}px;background:${carte}}#${id} blockquote{margin:0;font-size:16px;line-height:1.6}#${id} figcaption{margin-top:14px;font-weight:600;color:${accentTxt}}@media(max-width:760px){#${id} .bx-g{grid-template-columns:1fr}}`; }
+  else if (g === "apropos" || g === "texte") { const img = (Array.isArray(op.images) ? op.images : []).map(String).find((s: string) => /^(https:\/\/|\/)[^"'<>\s]+$/.test(s) && tous.includes(s));
+    const paras = (Array.isArray(c.paragraphes) ? c.paragraphes : []).slice(0, 4).map((p: any) => `<p class="bx-p">${e(p, 700)}</p>`).join("");
+    corps = img && g === "apropos" ? `<div class="bx-duo"><div>${paras}</div><img src="${echapAttr(img)}" alt="" loading="lazy"></div>` : paras;
+    css = `#${id} .bx-p{margin:16px 0 0;max-width:680px;font-size:16.5px;line-height:1.7;opacity:.82}#${id} .bx-duo{display:grid;grid-template-columns:1.1fr .9fr;gap:clamp(24px,5vw,70px);align-items:center;margin-top:10px}#${id} .bx-duo img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:${Math.min(R, 22)}px}@media(max-width:760px){#${id} .bx-duo{grid-template-columns:1fr}}`; }
+  const bouton = c.bouton && op.genre !== "contact" ? `<a class="bx-b" href="#accueil-contact">${e(c.bouton, 40)}</a>` : "";
+  return `<section id="${id}" class="section bx-partie" data-bx-genre="${g}" aria-labelledby="${id}-h"><style>#${id}{padding:clamp(64px,8vw,112px) clamp(20px,5vw,64px)!important;background:${fond}!important;color:${texte}!important;font-family:${bf}}#${id} .bx-in{max-width:1160px;margin:0 auto}#${id} small{display:block;margin-bottom:12px;font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:${accentTxt}}#${id} h2{margin:0;font-family:${tf};font-weight:${tw};${T.titreMaj ? "text-transform:uppercase;" : ""}font-size:clamp(30px,3.6vw,48px);line-height:1.1;color:inherit;-webkit-text-fill-color:currentColor}#${id} .bx-lead{margin:16px 0 0;max-width:640px;font-size:16.5px;line-height:1.65;opacity:.8}#${id} .bx-b{display:inline-block;margin-top:30px;padding:13px 24px;border-radius:${R}px;background:${accent};color:${sur};font-weight:600;text-decoration:none}${css}</style><div class="bx-in">${c.sous ? `<small>${e(c.sous, 40)}</small>` : ""}<h2 id="${id}-h">${e(c.titre || "Nouvelle partie", 120)}</h2>${c.texte ? `<p class="bx-lead">${e(c.texte, 400)}</p>` : ""}${corps}${bouton}</div></section>`;
+}
 export function liensVersPage(spec: any, slug: string): string[] {
   const out: string[] = [];
   for (const p of pages(spec)) for (const s of p.sections) for (const m of String(s.html ?? "").matchAll(new RegExp(`<a\\b[^>]*href="#page:${slug}"[^>]*>([\\s\\S]*?)</a>`, "gi"))) out.push(`« ${texteDe(m[1]).slice(0, 40) || "lien"} » (${p.titre}, partie ${s.id})`);
@@ -171,6 +213,35 @@ export function executer(spec0: any, ops: any[]): { spec: any; faits: string[] }
         : op.genre === "carte" && op.modele ? null : "";
       if (op.genre === "carte") { const { s, o, fin } = localiser(spec, op.modele); let copie = s.html.slice(o.debut, fin).replace(/\sdata-bx="[^"]*"/gi, ""); if (t) copie = copie.replace(/(<h[2-4]\b[^>]*>)([\s\S]*?)(<\/h[2-4]>)/i, `$1${t}$3`); s.html = s.html.slice(0, fin) + copie + s.html.slice(fin); }
       else { if (!html) throw new ErreurCommande(op.genre === "image" ? "Joins d'abord ton image avec le trombone, puis redemande." : "Ce genre d'élément ne peut pas être ajouté."); inserer(spec, op.position, html); }
+    }
+    // Une partie entière, dans le style mesuré du site (polices, couleurs, bouton) et avec SES informations : jamais d'avis,
+    // de chiffres ni de noms inventés. Les images ne peuvent être que celles déjà présentes sur le site.
+    else if (k === "partie-ajouter") {
+      const P = pages(spec), pg = P.find((p) => p.slug === (op.page || "accueil")) ?? P[0], L = pg.ref?.sections ?? spec.site.page.sections;
+      const html = partieHtml(spec, op); const id = (html.match(/^<section id="([^"]+)"/) ?? [])[1];
+      // Place : après la partie donnée, en haut (après le premier écran), sinon avant la fin de page (contact / pied)
+      let i = op.apres ? L.findIndex((x: any) => x.id === op.apres) + 1 : 0;
+      if (!op.apres || i <= 0) {
+        if (op.ou === "haut") { const h = L.findIndex((x: any) => !/^\s*<(header|nav)\b/i.test(String(x.html))); i = h >= 0 ? h + 1 : L.length; }
+        else { i = L.length; while (i > 0 && /^\s*<footer\b/i.test(String(L[i - 1].html))) i--; if (i > 1 && op.genre !== "contact" && /id="contact"|data-bingoo="contact"/i.test(String(L[i - 1]?.html)) ) i--; }
+      }
+      L.splice(Math.max(1, i), 0, { id, html });
+    }
+    else if (k === "faq-question") {
+      const q = String(op.question ?? "").trim().slice(0, 160), rep = String(op.reponse ?? "").trim().slice(0, 600);
+      if (!q) throw new ErreurCommande("La question est vide.");
+      const P = pages(spec), pg = P.find((p) => p.slug === (op.page || "accueil")) ?? P[0];
+      const s = op.section ? section(spec, op.page, op.section) : null;
+      const D = s ? ouvertures(s.html, "details") : [];
+      if (s && D.length) { const o = D[D.length - 1], fin = finElement(s.html, o); let copie = s.html.slice(o.debut, fin).replace(/\sdata-bx="[^"]*"/gi, "").replace(/\sopen(="[^"]*")?/i, "");
+        copie = copie.replace(/(<summary\b[^>]*>)([\s\S]*?)(<\/summary>)/i, (_m, a, int, c) => a + remplacerDans(int, "", echapHtml(q)) + c);
+        copie = copie.replace(/(<\/summary>)([\s\S]*?)(<\/details>)/i, (_m, a, int, c) => a + (/<p\b/i.test(int) ? int.replace(/(<p\b[^>]*>)[\s\S]*?(<\/p>)/i, `$1${echapHtml(rep)}$2`) : `<p>${echapHtml(rep)}</p>`) + c);
+        s.html = s.html.slice(0, fin) + copie + s.html.slice(fin); }
+      else if (s) { const H = ouvertures(s.html, "h3"); if (!H.length) throw new ErreurCommande("Je ne reconnais pas les questions de cette partie.");
+        const o = H[H.length - 1], fh = finElement(s.html, o), pp = s.html.slice(fh).match(/^\s*<p\b[^>]*>[\s\S]*?<\/p>/i), fin = fh + (pp ? pp[0].length : 0);
+        const bloc = s.html.slice(o.debut, fin).replace(/\sdata-bx="[^"]*"/gi, "").replace(/(<h3\b[^>]*>)[\s\S]*?(<\/h3>)/i, `$1${echapHtml(q)}$2`).replace(/(<p\b[^>]*>)[\s\S]*?(<\/p>)/i, `$1${echapHtml(rep)}$2`);
+        s.html = s.html.slice(0, fin) + bloc + s.html.slice(fin); }
+      else { const L = pg.ref?.sections ?? spec.site.page.sections, html = partieHtml(spec, { ...op, genre: "faq", contenu: { sous: "Questions", titre: "Vos questions", items: [[q, rep]] } }); let i = L.length; while (i > 1 && /^\s*<footer\b|id="contact"/i.test(String(L[i - 1].html))) i--; L.splice(i, 0, { id: (html.match(/^<section id="([^"]+)"/) ?? [])[1], html }); }
     }
     else if (k.startsWith("section-")) {
       const P = pages(spec), pg = P.find((p) => p.slug === (op.page || "accueil")) ?? P[0], L = pg.ref?.sections ?? spec.site.page.sections;

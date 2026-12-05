@@ -577,6 +577,34 @@ if (CONSTRUIRE === "page-membre") {
   for (let k = 0, y = 0; y < h && k < 6; k++, y += 800) { await page.evaluate((v) => scrollTo(0, v), y); await page.waitForTimeout(900); await page.screenshot({ path: `${DOSSIER}/membre-${k}.png` }); }
   console.log("✓ page-membre", route, h); await ctx.close();
 }
+// CONSTRUIRE=commandes-naturel (IDEE = « espace:app ») : les suggestions du chat et des phrases libres, sans IA
+if (CONSTRUIRE === "commandes-naturel") {
+  const [wsC, appC] = String(process.env.IDEE || "").split(":").map((x) => x.replace(/[^a-f0-9-]/g, ""));
+  const debut = new Date().toISOString();
+  const { ctx, page } = await ouvrir(wsC, { "bingoo-guide": "fini", "bingoo-projet-choisi": { ws: wsC, id: appC } });
+  const versIA = []; page.on("request", (r) => { if (/\/r\/(saas-app-modifier|saas-app-plan)\b/.test(r.url())) versIA.push(new URL(r.url()).pathname); });
+  await page.goto(`${SITE}/?c=${Date.now()}#/explorer/atelier`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await page.waitForTimeout(9000);
+  const fil = async () => (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, " ");
+  const attendre = async () => { await page.waitForTimeout(4000); for (let k = 0; k < 30 && /J'applique…/.test(await fil()); k++) await page.waitForTimeout(1000); await page.waitForTimeout(3500); };
+  const dire = async (t) => { const z = page.locator("textarea").last(); await z.fill(t); await z.press("Enter"); await attendre(); const a = await fil(); console.log(`   « ${t} » → ${a.slice(a.lastIndexOf(t) + t.length).trim().slice(0, 260)}`); };
+  const puce = async (re) => { const b = page.getByRole("button", { name: re }).last(); if (!(await b.count())) { console.log("   ✗ pas de choix", re); return false; } console.log("   clic :", (await b.innerText()).slice(0, 80)); await b.click(); await attendre(); return true; };
+  const photo = async (n) => { await page.waitForTimeout(800); await page.screenshot({ path: `${DOSSIER}/nat-${n}.png` }); };
+  try {
+    await dire("Ajoute une section contact"); await photo("1-contact-existe");
+    await dire("Ajoute une section à propos"); let f = await page.locator("iframe").first().elementHandle().then((h) => h?.contentFrame()); while (f && f.childFrames().length) f = f.childFrames()[0];
+    await f?.evaluate(() => document.querySelector('[data-bx-genre="apropos"]')?.scrollIntoView()); await photo("2-apropos");
+    await dire("Ajoute une question sur les délais"); f = await page.locator("iframe").first().elementHandle().then((h) => h?.contentFrame()); while (f && f.childFrames().length) f = f.childFrames()[0];
+    await f?.evaluate(() => [...document.querySelectorAll("summary, h3")].find((x) => /délais/.test(x.textContent))?.scrollIntoView({ block: "center" })); await photo("3-question");
+    await dire("Change la couleur du site"); await photo("4a-couleurs"); await puce(/^Vert$/); await photo("4b-vert");
+    await dire("Rends l'accroche plus chaleureuse"); await photo("5a-accroches"); await puce(/^Chez .*on prend soin de vous$/); await photo("5b-accroche");
+    await dire("Mets mes tarifs à jour"); await photo("6-tarifs");
+    await dire("Un cours collectif en posture du guerrier"); await photo("7-phrase-libre");
+    await dire("j'aimerais une FAQ après le salon"); await photo("8-faq");
+    const [s8] = await q(`select (select count(*) from ai_usage where workspace_id = ${lit(wsC)} and at >= ${lit(debut)}) ia, (select count(*) from credits where workspace_id = ${lit(wsC)} and at >= ${lit(debut)}) credits`);
+    console.log(!versIA.length && Number(s8.ia) === 0 && Number(s8.credits) === 0 ? "✓ aucune demande envoyée à l'IA, aucun crédit" : `✗ IA ${versIA.length}/${s8.ia}, crédits ${s8.credits}`);
+  } catch (e) { console.log("✗ arrêt :", e.message); await photo("erreur"); }
+  await ctx.close(); process.exit(0);
+}
 // CONSTRUIRE=commandes (IDEE = « espace:app ») : les 8 scénarios de l'atelier sans IA, joués comme une personne dans le chat
 if (CONSTRUIRE === "commandes") {
   const [wsC, appC] = String(process.env.IDEE || "").split(":").map((x) => x.replace(/[^a-f0-9-]/g, ""));

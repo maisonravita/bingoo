@@ -201,10 +201,118 @@ const DEPL = /\b(deplace|monte|remonte|descends?|place|mets|passe|bouge|remets)\
 const POS = /\b(avant|apres|au-dessus|au dessus|en dessous|en-dessous|sous|tout en haut|en haut|tout en bas|en bas|en premier|en dernier|premier|derniere?)\b/;
 const pronomPage = /\b(mets|place|deplace|ajoute|renomme|duplique)-la\b|\bla (mettre|placer|deplacer)\b|\bcette (nouvelle )?page\b|\bla nouvelle page\b/;
 
+// ───────────── Parties entières (« ajoute une section contact », « il me faudrait une FAQ », « mets les horaires »)
+const GENRES_PARTIE = [
+  ["contact", /\b(contact|formulaire( de contact)?|nous (ecrire|joindre|contacter)|me (contacter|joindre)|prise de contact)\b/, "Contact"],
+  ["apropos", /\b(a propos|qui (sommes|suis)[- ]?(nous|je)?|notre histoire|mon histoire|presentation|qui on est)\b/, "À propos"],
+  ["infos", /\b(horaires?( d'ouverture)?|adresse|plan d'acces|acces|nous trouver|venir|carte avec (notre|l'|mon|ton|votre) adresse|coordonnees|infos? pratiques?)\b/, "Infos pratiques"],
+  ["tarifs", /\b(tarifs?|prix|grille tarifaire|formules?)\b/, "Tarifs"],
+  ["faq", /\b(faq|questions?( frequentes)?|foire aux questions)\b/, "Questions"],
+  ["avis", /\b(avis( clients?)?|temoignages?)\b/, "Avis"],
+  ["chiffres", /\b(chiffres?( cles)?|statistiques?)\b/, "Chiffres clés"],
+  ["galerie", /\b(galerie|photos|realisations|portfolio)\b/, "Galerie"],
+  ["equipe", /\b(equipe)\b/, "Équipe"],
+  ["services", /\b(services?|prestations?|offres?|soins|ce que (nous faisons|je fais))\b/, "Services"],
+];
+const VERBE_AJOUT = /^(ajoute|ajouter|rajoute|cree|creer|insere|integre|mets|met|place|fais|il me faut|il faut|il faudrait|je veux|j'aimerais|je voudrais|on pourrait avoir|ajoute moi|rajoute moi)\b/;
+export function genrePartie(d) {
+  const reste = d.replace(VERBE_AJOUT, "").replace(/^\s*(moi |nous )?(aussi |encore )?(une?|des|les|la|le|l'|du|de la|ma|mon|mes|notre|nos)?\s*(nouvelle |nouveau |petite? |vraie? )?/, "");
+  const parti = /^(section|partie|bloc|rubrique|zone|encart|espace)s?\b/.test(reste);
+  const objet = reste.replace(/^(section|partie|bloc|rubrique|zone|encart|espace)s?\s*(de |d'|des |du |avec |pour |sur |"|«)?\s*(la |les |le |l'|une |un |nos |notre |mes |mon )?/, "");
+  if (!parti && /^(bouton|titre|sous-titre|paragraphe|texte|phrase|image|photo|lien|carte(?! avec)|ligne|question)s?\b/.test(objet)) return null;
+  for (const [g, re, nom] of GENRES_PARTIE) if (re.test(objet.slice(0, 60))) return { genre: g, nom, parti };
+  return parti ? { genre: "texte", nom: "Texte", parti } : null;
+}
+const minus = (t) => String(t || "").charAt(0).toLowerCase() + String(t || "").slice(1);
+function contenuPartie(g, ctx, brut) {
+  const nom = ctx.site?.nom || "notre maison", metier = ctx.site?.metier || "", co = ctx.site?.coordonnees || {}, cites = citations(brut);
+  const paires = cites.map((c) => c.split(/\s*[:–—|]\s*|\s+-\s+/));
+  if (g === "contact") return { contenu: { sous: "Contact", titre: "Parlons de votre projet", texte: "Une question, une demande de rendez-vous ? Écrivez-nous : nous vous répondons rapidement." } };
+  if (g === "apropos") return { contenu: { sous: "À propos", titre: cites[0] || `${nom}, en quelques mots`, paragraphes: cites.length > 1 ? cites.slice(1) : [
+    `${nom}${metier ? `, c'est un métier : ${minus(metier)}` : ""}. Notre façon de travailler est simple : vous écouter, vous conseiller honnêtement et faire un travail soigné.`,
+    "Chaque demande est différente : nous prenons le temps de comprendre la vôtre avant de vous proposer ce qui vous convient vraiment."] }, images: true };
+  if (g === "services") return { contenu: { sous: "Services", titre: "Ce que nous proposons", items: paires.length ? paires.map(([t, d]) => [t, d || ""]) : [
+    ["Premier rendez-vous", "Un échange pour comprendre votre besoin, vos attentes et vos contraintes."], ["Accompagnement sur mesure", "Une solution pensée pour vous, expliquée simplement, sans jargon."], ["Suivi", "Nous restons disponibles après, pour ajuster si besoin."]] } };
+  if (g === "faq") return { contenu: { sous: "Questions", titre: "Vos questions", items: paires.length ? paires.map(([q, r]) => [q, r || "Contactez-nous : nous vous répondons rapidement."]) : [
+    ["Comment prendre rendez-vous ?", "Par le formulaire de contact ou par téléphone : nous vous répondons rapidement pour fixer un créneau."],
+    ["Quels sont vos délais ?", "Nous vous proposons un premier rendez-vous dans les meilleurs délais, selon vos disponibilités."],
+    ["Combien ça coûte ?", "Chaque demande est différente : nous vous donnons un prix clair avant de commencer, sans surprise."]] } };
+  if (g === "tarifs") { if (!paires.length) return { question: "Quelles prestations et quels prix ? Écris-les entre guillemets, par exemple :", choix: [{ label: "Écrire mes tarifs", remplir: "ajoute une section tarifs « Séance découverte : 30 € » « Suivi mensuel : 120 € »" }] };
+    return { contenu: { sous: "Tarifs", titre: "Nos tarifs", items: paires.map((p) => p.length >= 3 ? [p[0], p[1], p[2]] : [p[0], "", p[1] || "Sur demande"]) } }; }
+  if (g === "avis") { if (!paires.length) return { question: "Je ne mets que de vrais avis. Colle le texte d'un avis et le prénom du client :", choix: [{ label: "Écrire un avis", remplir: "ajoute une section avis « Texte de l'avis — Prénom »" }] };
+    return { contenu: { sous: "Avis", titre: "Ils nous ont fait confiance", items: paires.map(([t, n]) => [t, n || ""]) } }; }
+  if (g === "chiffres") { if (!paires.length) return { question: "Je ne mets que tes vrais chiffres. Écris-les entre guillemets :", choix: [{ label: "Écrire mes chiffres", remplir: "ajoute une section chiffres « 10 ans : d'expérience » « 500 : clients accompagnés »" }] };
+    return { contenu: { sous: "En chiffres", titre: "Quelques repères", items: paires.map(([v, l]) => [v, l || ""]) } }; }
+  if (g === "equipe") { if (!paires.length) return { question: "Qui fait partie de l'équipe ? Écris chaque personne entre guillemets :", choix: [{ label: "Écrire l'équipe", remplir: "ajoute une section équipe « Prénom : son rôle »" }] };
+    return { contenu: { sous: "L'équipe", titre: "Qui sommes-nous", items: paires.map(([t, d]) => [t, d || ""]) } }; }
+  if (g === "galerie") { const im = (ctx.inv?.images ?? []); if (im.length < 2) return { erreur: "Il faut au moins deux photos sur le site pour une galerie : ajoute tes photos avec l'outil Image, puis redemande." };
+    return { contenu: { sous: "Galerie", titre: cites[0] || "En images" }, images: true }; }
+  if (g === "infos") { const L = []; if (co.adresse) L.push(["Adresse", co.adresse]); if (co.telephone) L.push(["Téléphone", co.telephone]); if (co.email) L.push(["E-mail", co.email]); if (co.zone && !co.adresse) L.push(["Zone", co.zone]);
+    const h = cites.find((c) => /\d/.test(c)); if (h) L.unshift(["Horaires", h.replace(/\s*[,;]\s*/g, "\n")]);
+    if (/horaire/.test(nettoyer(brut)) && !h) return { question: "Quels sont tes horaires ? Écris-les entre guillemets :", choix: [{ label: "Écrire mes horaires", remplir: "ajoute les horaires « Lundi au vendredi : 9h – 19h, samedi : 9h – 13h »" }] };
+    if (!L.length) return { erreur: "Je n'ai ni ton adresse ni ton téléphone : renseigne-les dans « Style et coordonnées », puis redemande." };
+    return { contenu: { sous: "Infos pratiques", titre: "Nous trouver", items: L } }; }
+  return { contenu: { sous: "", titre: cites[0] || "Notre approche", paragraphes: cites.slice(1).length ? cites.slice(1) : ["Écrivez ici ce que vous voulez dire à vos visiteurs."] } };
+}
+const ACCROCHES = {
+  chaleureuse: (n, m) => [`Bienvenue chez ${n}`, `Chez ${n}, on prend soin de vous`, m ? `${m}, avec le sourire` : `Ici, vous êtes attendu`],
+  professionnelle: (n, m) => [m ? `${m} : un travail sérieux, des résultats concrets` : `Un travail sérieux, des résultats concrets`, `${n}, votre partenaire de confiance`, `L'exigence au service de vos projets`],
+  courte: (n, m) => [`${n}`, m ? `${m}, tout simplement` : `Tout simplement`, `Bien plus qu'un service`],
+  dynamique: (n, m) => [`Passez à la vitesse supérieure`, `${n} : on s'y met ?`, m ? `${m}, version énergie` : `Place à l'action`],
+};
+
 export const COMMANDES = [
   { nom: "annuler", motifs: [/^(annule|annuler|defais|reviens? en arriere|retour en arriere|ctrl ?\+? ?z|undo)\b/], faire: () => ({ annuler: true }) },
   { nom: "retablir", motifs: [/^(retablis|retablir|refais|redo|ctrl ?\+? ?y|remets? (la|ma) (derniere )?modif)/], faire: () => ({ retablir: true }) },
 
+
+  // Parties entières
+  { nom: "partie-ajouter", motifs: [VERBE_AJOUT, /^(une?|des|d'autres|une autre)\s/], si: (d) => !/\bpage\b/.test(d) && !/\b(a jour|change|modifie|corrige|actualise)\b/.test(d) && !!genrePartie(d), faire: (d, brut, ctx) => {
+    const { genre, nom } = genrePartie(d), S = ctx.inv?.sections ?? [], page = ctx.inv?.page || "accueil";
+    const deja = genre === "texte" ? null : S.filter((s) => !s.menu).find((s) => { const n = norm(`${s.id} ${s.titre ?? ""}`); return (GENRES_PARTIE.find((x) => x[0] === genre)?.[1] ?? /$^/).test(n) || (genre === "faq" && /question|faq/.test(n)) || (genre === "apropos" && /propos|histoire|qui/.test(n)); });
+    const encore = /\b(une autre|un autre|deuxieme|seconde|encore une|nouvelle)\b/.test(d);
+    if (deja && !encore) return { question: `Il y a déjà une partie ${nom} sur la page (« ${deja.titre || deja.id} »). Que veux-tu faire ?`, choix: [
+      { label: "La mettre plus haut", texte: `mets la partie ${deja.id} tout en haut` }, { label: "La dupliquer", texte: `duplique la partie ${deja.id}` },
+      ...(genre === "contact" ? [{ label: "Faire une page Contact", texte: "ajoute une page Contact" }] : genre === "faq" ? [{ label: "Ajouter une question", remplir: "ajoute la question « » avec la réponse « »" }] : []),
+      { label: `En ajouter une autre`, texte: `ajoute une autre section ${nom.toLowerCase()}` }] };
+    const c = contenuPartie(genre, ctx, brut); if (c.question || c.erreur) return c;
+    const p = d.match(/\b(apres|avant|sous|au-dessus de|au dessus de|en dessous de)\s+(?:la |les |le |l')?(?:section |partie )?([a-z0-9' -]{3,40})$/);
+    let apres = null; if (p) { const ref = sectionParNom(S.filter((s) => !s.menu), p[2]); if (ref) { const i = S.findIndex((s) => s.id === ref.id); apres = /avant|dessus/.test(p[1]) ? S[i - 1]?.id ?? null : ref.id; } }
+    const ou = /\b(en haut|tout en haut|au debut|en premier)\b/.test(d) ? "haut" : null;
+    return { ops: [{ op: "partie-ajouter", page, genre, contenu: c.contenu, theme: ctx.inv?.theme ?? null, images: c.images ? (genre === "apropos" ? (ctx.inv?.images ?? []).slice(1) : (ctx.inv?.images ?? [])) : undefined, ...(apres ? { apres } : {}), ...(ou ? { ou } : {}), fait: `partie ${nom} ajoutée${apres ? ` après « ${S.find((s) => s.id === apres)?.titre || apres} »` : ou ? " en haut de la page" : ""} : clique sur ses textes pour les personnaliser` }] };
+  } },
+  // Une question dans la FAQ (« ajoute une question sur les délais », « ajoute la question « … » avec la réponse « … » »)
+  { nom: "faq-question", motifs: [/\b(ajoute|rajoute|mets|cree|insere)\b.*\bquestion\b/], faire: (d, brut, ctx) => {
+    const cites = citations(brut).filter((x) => x.trim()), S = ctx.inv?.sections ?? [];
+    const faq = S.find((s) => !s.menu && /question|faq/.test(norm(`${s.id} ${s.titre ?? ""}`)));
+    const SUJETS = [[/delai/, "Quels sont vos délais ?", "Nous vous proposons un premier rendez-vous dans les meilleurs délais, selon vos disponibilités."],
+      [/prix|tarif|cout|combien/, "Combien ça coûte ?", "Chaque demande est différente : nous vous donnons un prix clair avant de commencer, sans surprise."],
+      [/paiement|payer|regler/, "Comment se passe le paiement ?", "Le prix est annoncé à l'avance ; nous vous indiquons les moyens de paiement acceptés lors de la prise de rendez-vous."],
+      [/rendez-vous|rdv|reserv/, "Comment prendre rendez-vous ?", "Par le formulaire de contact ou par téléphone : nous vous répondons rapidement pour fixer un créneau."],
+      [/annul|report/, "Puis-je annuler ou déplacer un rendez-vous ?", "Oui : prévenez-nous le plus tôt possible et nous trouvons ensemble un autre créneau."],
+      [/deplac|domicile|zone|secteur/, "Vous déplacez-vous ?", "Contactez-nous en indiquant votre adresse : nous vous disons rapidement si nous intervenons chez vous."],
+      [/horaire|ouvert/, "Quels sont vos horaires ?", "Nos horaires sont indiqués sur cette page ; en dehors, écrivez-nous et nous vous répondons dès que possible."]];
+    let q = cites[0], r = cites[1];
+    if (!q) { const s = SUJETS.find(([re]) => re.test(d)); if (!s) return { question: "Quelle question veux-tu ajouter ?", choix: [...SUJETS.slice(0, 5).map(([, x]) => ({ label: x, texte: `ajoute la question « ${x} »` })), { label: "Une autre…", remplir: "ajoute la question « » avec la réponse « »" }] }; q = s[1]; r = r || s[2]; }
+    if (!r) r = SUJETS.find(([re]) => re.test(norm(q)))?.[2] ?? "Contactez-nous : nous vous répondons rapidement.";
+    return { ops: [{ op: "faq-question", page: ctx.inv?.page || "accueil", section: faq?.id ?? null, question: q, reponse: r, theme: ctx.inv?.theme ?? null, fait: `question « ${q} » ajoutée${faq ? "" : " dans une nouvelle partie Questions"} (clique sur la réponse pour l'ajuster)` }] };
+  } },
+  // L'accroche du premier écran (« rends l'accroche plus chaleureuse », « change le grand titre »)
+  { nom: "accroche", motifs: [/\b(accroche|slogan|phrase d'accueil|titre principal|grand titre)\b/], si: (d) => !/\b(couleur|taille|gras|agrandis|reduis|centre|police|rouge|bleu|vert|noir|blanc)\b/.test(d) && !/^(ajoute|rajoute|cree|insere|ajouter)\b/.test(d), faire: (d, brut, ctx) => {
+    const h = (ctx.inv?.elements ?? []).find((e) => e.type === "titre" && e.niveau === 1 && !e.dansMenu) ?? (ctx.inv?.elements ?? []).find((e) => e.type === "titre" && !e.dansMenu);
+    if (!h) return { erreur: "Je ne trouve pas l'accroche sur la page affichée." };
+    const cite = citations(brut)[0]; if (cite) return { el: h, ops: [{ op: "texte", avant: "", apres: cite, cible: cibleOp(h), fait: `accroche remplacée par « ${cite} »` }] };
+    const ton = /chaleur|accueill|humain|douce|sympa|convivial/.test(d) ? "chaleureuse" : /pro|serieu|sobre|elegant|chic/.test(d) ? "professionnelle" : /court|simple|percutant/.test(d) ? "courte" : /dynamique|energi|punchy|fun/.test(d) ? "dynamique" : "chaleureuse";
+    const nomS = ctx.site?.nom || "nous", met = ctx.site?.metier || "";
+    return { question: `Voici trois accroches ${ton === "courte" ? "plus courtes" : `plus ${ton}s`} pour remplacer « ${h.texte.slice(0, 60)} ». Laquelle ?`, choix: [...ACCROCHES[ton](nomS, met).map((x) => ({ label: x, texte: `remplace l'accroche par « ${x} »`, cle: h.cle })), { label: "J'écris la mienne", remplir: "remplace l'accroche par « »" }] };
+  } },
+  // Les prix (« mets mes tarifs à jour », « change mes prix »)
+  { nom: "prix", motifs: [/\b(tarifs?|prix)\b.*\b(a jour|jour|change|modifie|actualise|corrige|met)\b|\b(mets?|change|modifie|actualise|corrige|mettre)\b.*\b(tarifs?|prix)\b/], si: (d, ctx, brut) => citations(brut).length === 0 && !VERBE_AJOUT.test(d.replace(/^mets? (a jour )?/, "")) , faire: (d, brut, ctx) => {
+    const P = (ctx.inv?.elements ?? []).filter((e) => e.texte && e.texte.length <= 40 && /\d\s?(€|euros?)|€\s?\d|\bsur demande\b/i.test(e.texte) && !["section", "carte"].includes(e.type));
+    const vus = new Set(), L = P.filter((e) => !vus.has(e.texte) && vus.add(e.texte)).slice(0, 10);
+    if (!L.length) return { question: "Je ne vois pas de prix sur cette page. Veux-tu ajouter une partie Tarifs ?", choix: [{ label: "Ajouter mes tarifs", remplir: "ajoute une section tarifs « Prestation : prix »" }] };
+    return { question: "Quel prix veux-tu changer ?", choix: L.map((e) => ({ label: e.texte, remplir: `remplace « ${e.texte} » par « »` })) };
+  } },
   // Pages
   { nom: "page-ajouter", motifs: [/\b(ajoute|cree|rajoute|fais|mets|nouvelle)\b.*\bpage\b/], faire: (d, brut, ctx) => {
     if (/\b(menu)\b/.test(d) && !/\b(nouvelle|ajoute une|cree une|rajoute une)\b/.test(d)) return null;
@@ -315,7 +423,8 @@ export const COMMANDES = [
   // Éléments : ajouter
   { nom: "element-ajouter", motifs: [AJOUT], si: (d) => /\b(titre|sous-titre|paragraphe|texte|phrase|bouton|image|photo|carte)\b/.test(d) && !/\bpage\b/.test(d), faire: (d, brut, ctx) => {
     const genre = /\bbouton\b/.test(d) ? "bouton" : /\b(image|photo)\b/.test(d) ? "image" : /\bcarte\b/.test(d) ? "carte" : /\b(titre|sous-titre)\b/.test(d) ? "titre" : "paragraphe";
-    const texte = citations(brut)[0] ?? "", E = ctx.inv?.elements ?? [];
+    const E = ctx.inv?.elements ?? [], vide = !citations(brut)[0];
+    const texte = citations(brut)[0] ?? { titre: "Votre titre", paragraphe: "Votre texte ici : cliquez dessus pour l'écrire.", bouton: "Nous contacter", carte: "", image: "" }[genre] ?? "";
     let position = null, ou = "le bas de la page";
     const p = d.match(/\b(avant|apres|au-dessus|au dessus|en dessous|en-dessous|sous|a la fin|au debut|tout en bas|en bas|tout en haut)\b\s*(?:de |du |des |de la |de l')?(.*)$/);
     if (p && p[2] && !/^(la page|page)$/.test(p[2].trim())) {
@@ -329,7 +438,7 @@ export const COMMANDES = [
     if (genre === "image") { const src = (ctx.jointes ?? [])[0]; if (!src) return { erreur: "Joins d'abord ton image avec le trombone, puis redemande « ajoute cette image sous le titre »." }; return { ops: [{ op: "element-ajouter", genre, src, texte, position, fait: `image ajoutée ${ou}` }] }; }
     if (genre === "carte") { const carte = (position.cible ? E.filter((e) => e.type === "carte" && e.section === position.cible.section) : E.filter((e) => e.type === "carte" && (!position.section || e.section === position.section))).slice(-1)[0]; if (!carte) return { erreur: "Il n'y a pas de cartes dans cette partie : sélectionne une carte existante, puis demande « ajoute une carte »." }; return { ops: [{ op: "element-ajouter", genre, texte, modele: cibleOp(carte), fait: `carte ajoutée dans « ${carte.sectionTitre ?? carte.section} »` }] }; }
     const href = genre === "bouton" ? (() => { const v = d.match(/\bvers (?:la page )?([a-z0-9' -]+)$/)?.[1]; const pg = v ? pageParNom(ctx.pages ?? [], v) : null; return pg ? `#page:${pg.slug}` : "#accueil-contact"; })() : undefined;
-    return { ops: [{ op: "element-ajouter", genre, texte, href, classe: modeleCls(genre === "titre" ? "titre" : genre === "bouton" ? "bouton" : "texte"), position, fait: `${genre === "paragraphe" ? "paragraphe" : genre} ${texte ? `« ${texte.slice(0, 40)} » ` : ""}ajouté ${ou}` }] };
+    return { ops: [{ op: "element-ajouter", genre, texte, href, classe: modeleCls(genre === "titre" ? "titre" : genre === "bouton" ? "bouton" : "texte"), position, fait: `${genre === "paragraphe" ? "paragraphe" : genre} ${texte && !vide ? `« ${texte.slice(0, 40)} » ` : ""}ajouté ${ou}${vide && genre !== "image" ? " : clique dessus pour écrire ton texte" : ""}` }] };
   } },
 
   // Éléments : supprimer, masquer, afficher, dupliquer, déplacer
@@ -362,7 +471,8 @@ export const COMMANDES = [
       return { ops: [{ op: "style-global", genre: coll.genre, page, media, css, fait: `tous les ${coll.genre}${coll.site ? " du site" : " de la page"} : ${dit.join(", ")}${MEDIA_TXT[media]}` }] };
     }
     // La couleur principale du site (« mets le site en vert », « change la couleur principale »)
-    if (/\b(couleur principale|couleur du site|le site en|theme|couleur de la marque|couleurs? du site)\b/.test(d)) { const c = couleurDe(d); if (c) return { ops: [{ op: "reglage", couleur: c.hex, fait: `couleur principale du site : ${c.nom}` }] }; }
+    if (/\b(couleur principale|couleur du site|le site en|theme|couleur de la marque|couleurs? du site)\b/.test(d)) { const c = couleurDe(d); if (c) return { ops: [{ op: "reglage", couleur: c.hex, fait: `couleur principale du site : ${c.nom}` }] };
+      return { question: "Quelle couleur pour ton site ?", choix: ["bleu", "vert", "bordeaux", "noir", "doré", "rose", "orange", "violet"].map((x) => ({ label: cap(x), texte: `mets la couleur du site en ${x}` })).concat([{ label: "Un code précis…", remplir: "mets la couleur du site en #" }]) }; }
     const r = trouverCible(d, brut, ctx);
     if (r.els) return { choix: r.els, demande: brut };
     if (!r.el) return r.type ? { erreur: `Je ne trouve pas ce ${LIBELLE[r.type] ?? "élément"} sur la page affichée.` } : { erreur: "Sélectionne l'élément dans l'aperçu (outil Sélectionner), ou nomme-le : « le titre », « le bouton Réserver »." };
@@ -395,6 +505,7 @@ export const COMMANDES = [
     return { question: moderne ? `« Plus moderne » n'est pas un réglage précis. Pour ${decrire(el)}, je peux :` : `Que veux-tu changer sur ${decrire(el)} ?`, choix: L.map((x) => ({ label: cap(x.replace(/ (de |à )?ça$/, "").replace(/ ça$/, "")), texte: x, cle: el.cle, ...(/change le texte/.test(x) ? { remplir: "remplace le texte de ça par « »" } : {}) })) };
   } },
 ];
+
 const cap = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 
 /**
@@ -417,7 +528,7 @@ export function analyser(texte, ctx0 = {}) {
       res = c.faire(d, brut, ctx);
       if (res) break;
     }
-    if (!res) return { inconnu: true, compris, morceau: brut };
+    if (!res) return { inconnu: true, compris, morceau: brut, idees: idees(d, ctx, brut) };
     if (res.annuler || res.retablir) { if (morceaux.length > 1) return { erreur: "Demande « annule » ou « rétablis » seule, dans un message à part." }; return res; }
     if (res.choix && !res.question) { const L = res.choix.map((e) => cap(decrire(e))); return { choix: res.choix.map((e, i) => ({ label: L.filter((x) => x === L[i]).length > 1 ? `${L[i]} — ${L.slice(0, i + 1).filter((x) => x === L[i]).length}${L.slice(0, i + 1).filter((x) => x === L[i]).length === 1 ? "er" : "e"} sur la page` : L[i], texte, cle: e.cle })), question: "Il y en a plusieurs. Lequel ?", demande: texte }; }
     if (res.question || res.erreur) return res;
@@ -427,5 +538,29 @@ export function analyser(texte, ctx0 = {}) {
   return { ops, faits };
 }
 
+/** Ce que la personne voulait sans doute : des demandes comprises, tirées des mots de sa phrase */
+export function idees(d, ctx = {}, brut = "") {
+  // L'élément sélectionné d'abord : une phrase sans verbe sur un texte = le nouveau texte ; sur une photo = ce qu'elle doit montrer
+  const E = ctx.inv?.elements ?? [], sel = ctx.selection ? E.find((e) => e.cle === ctx.selection.cle) : null, phrase = String(brut).trim().replace(/^[«"“]|[»"”]$/g, "").trim();
+  const O = [];
+  if (sel && sel.type === "image") O.push({ label: "Mettre ma propre photo", action: "photo", src: sel.src }, { label: `Faire créer par Bingoo! une photo : « ${phrase.slice(0, 60)} »`, ia: true, texte: `Remplace cette image par une photo qui montre : ${phrase}` });
+  else if (sel && sel.type !== "section" && phrase.length <= 160) O.push({ label: `Écrire « ${phrase.slice(0, 50)} » à la place`, texte: `remplace le texte de ça par « ${phrase} »`, cle: sel.cle });
+  if (sel) O.push(...[`agrandis ça`, `change la couleur de ça`, `supprime ça`].map((t) => ({ label: cap(t.replace(/ (de )?ça$/, "")), texte: t, cle: sel.cle })));
+  else if (phrase.length <= 120 && !/\b(ajoute|supprime|retire|change|mets|agrandis|reduis)\b/.test(d)) {
+    const h = E.find((e) => e.type === "titre" && e.niveau === 1 && !e.dansMenu);
+    if (h) O.push({ label: `Mettre « ${phrase.slice(0, 50)} » comme accroche`, texte: `remplace l'accroche par « ${phrase} »`, cle: h.cle });
+    if ((ctx.inv?.images ?? []).length) O.push({ label: "Une photo qui montre ça (sélectionne-la d'abord)", action: "selectionner" });
+  }
+  const L = [], g = GENRES_PARTIE.find(([, re]) => re.test(d));
+  if (g) L.push(`ajoute une section ${g[2].toLowerCase()}`);
+  const c = couleurDe(d); if (c) L.push(`mets le site en ${c.nom}`), L.push(`mets le titre en ${c.nom}`);
+  if (/(titre|accroche)/.test(d)) L.push("agrandis le titre", "rends l'accroche plus chaleureuse");
+  if (/bouton/.test(d)) L.push("agrandis le bouton", "arrondis les coins des boutons");
+  if (/(image|photo)/.test(d)) L.push("agrandis l'image", "ajoute une galerie");
+  if (/(menu|page)/.test(d)) L.push("ajoute une page Contact", "retire Tarifs du menu");
+  if (/(texte|ecrit|phrase)/.test(d)) L.push("remplace « ancien texte » par « nouveau texte »");
+  for (const x of ["ajoute une section contact", "change la couleur du site", "rends l'accroche plus chaleureuse", "ajoute une question sur les délais"]) if (L.length < 4 && !L.includes(x)) L.push(x);
+  return [...O, ...[...new Set(L)].map((t) => ({ label: cap(t), texte: t }))].slice(0, 6);
+}
 /** Les phrases que l'atelier comprend (aide affichée quand une demande n'est pas comprise) */
 export const EXEMPLES = ["agrandis le titre", "mets le bouton Réserver en rouge", "remplace « Nos offres » par « Nos formules »", "retire Tarifs du menu", "ajoute une page Contact", "monte la partie avis", "mets le fond de la partie contact en noir", "centre le titre uniquement sur mobile", "tous les boutons de la page en arrondi", "annule ça"];

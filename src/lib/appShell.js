@@ -2217,7 +2217,17 @@ function Racine() {
       // Les pages en plus ajoutées au menu par Bingoo! (pas dans le HTML) : connues par leur page
       if (menu) root.querySelectorAll("a[data-bingoo-page-lien]").forEach((a) => E.push({ cle: chemin(a), page: window.__bingooPage || "accueil", section: id, tag: "a", index: -1, type: "lien-menu", texte: a.innerText.trim(), href: a.getAttribute("href"), pageLien: a.dataset.bingooPageLien, dansMenu: true, ordre: ordre++, styles: styles(a) }));
     }
-    return { page: window.__bingooPage || "accueil", mobile: innerWidth < 768, elements: E, sections: S };
+    // Le style réel du site (pour qu'une partie ajoutée sans IA lui ressemble) : titres, texte, fond clair, bouton principal
+    const theme = (() => { try {
+      const main = document.querySelector("main") || document.body, h2 = main.querySelector("section h2") || main.querySelector("h2, h1");
+      const cs = h2 ? getComputedStyle(h2) : null, corps = getComputedStyle(main.querySelector("section p") || document.body);
+      const secs = [...main.querySelectorAll(":scope > section, :scope > [data-bingoo-section]")].map((s) => getComputedStyle(s)).map((c) => ({ fond: hx(c.backgroundColor), texte: hx(c.color) })).filter((x) => x.fond);
+      const claire = secs.find((x) => { const n = parseInt(x.fond.slice(1), 16); return (0.299 * (n >> 16 & 255) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) > 200; }) || secs[0] || { fond: hx(getComputedStyle(document.body).backgroundColor) || "#ffffff", texte: hx(corps.color) || "#111111" };
+      const b = [...document.querySelectorAll('main .btn, main [class*="fb-b"], main .fb-go, main a[class*="btn"], main button[type="submit"], header .fb-go, header .btn')].map((x) => ({ x, c: getComputedStyle(x) })).find(({ c }) => hx(c.backgroundColor));
+      return { titrePolice: cs ? cs.fontFamily : "", titrePoids: cs ? Number(cs.fontWeight) || 600 : 600, titreMaj: cs ? cs.textTransform === "uppercase" : false, titreEspacement: cs ? cs.letterSpacing : "normal",
+        textePolice: corps.fontFamily, fond: claire.fond, texte: claire.texte || hx(corps.color) || "#111111", accent: b ? hx(b.c.backgroundColor) : null, surAccent: b ? hx(b.c.color) : null, rayon: b ? parseFloat(b.c.borderTopLeftRadius) || 0 : 8 };
+    } catch (x) { return null; } })();
+    return { page: window.__bingooPage || "accueil", mobile: innerWidth < 768, elements: E, sections: S, theme, images: [...new Set([...document.querySelectorAll("main img")].map((i) => i.getAttribute("src")).filter((s) => s && !/^data:/.test(s)))].slice(0, 12) };
   };
   addEventListener("message", (e) => {
     if (e.source !== window.parent || !permis(e.origin)) return;
