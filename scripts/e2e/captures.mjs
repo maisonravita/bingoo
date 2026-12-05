@@ -584,7 +584,7 @@ if (CONSTRUIRE === "commandes") {
     const outil = page.getByRole("button", { name: /Sélectionner/ }).first(); if (!(await outil.evaluate((b) => b.className.includes("bg-[#1765E8]")).catch(() => false))) await outil.click().catch(() => null);
     await page.waitForTimeout(800); const f = await cadreApp(); const h = await f?.$(sel); if (!h) { console.log("✗ élément introuvable :", sel); return false; }
     await h.scrollIntoViewIfNeeded().catch(() => null); await page.waitForTimeout(500); const b = await h.boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await page.waitForTimeout(1200);
-    await outil.click().catch(() => null); await page.waitForTimeout(300); return true;
+    return true;
   };
   const lire = async (fnc, arg) => { const f = await cadreApp(); return f ? f.evaluate(fnc, arg).catch((e) => "err " + e.message) : "pas de cadre"; };
   const inv = await lire(() => document.querySelectorAll("[data-bingoo-section]").length);
