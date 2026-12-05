@@ -564,7 +564,24 @@ async function call(body: Record<string, unknown>, key: string) {
 // qui ont une version sans IA (aperçu et construction d'un site, vidéo) la prennent directement, puis l'IA est réessayée.
 export const MSG_PAUSE_IA = "L'IA de Bingoo! est en pause quelques instants. En attendant, tout ce qui se fait à la main marche : clique sur un texte pour le changer, et utilise Sélectionner, les couleurs, les polices et les sections.";
 let panneCache = { at: 0, val: false };
-export async function iaEnPanne(): Promise<boolean> {
+// Interrupteur « IA coupée » (5 déc. 2026, Jean : « quand l'IA sera coupée faut que ça marche quand même ») :
+// app_secrets « ia_coupee » = "1" coupe l'IA pour tous ; une liste d'identifiants d'espaces (séparés par des virgules)
+// la coupe pour ces espaces seulement (tests du robot). Coupée, toute demande à l'IA est refusée tout de suite ET notée
+// (ai_usage, modèle « coupee », coût 0) : un parcours qui tente encore l'IA se voit, même rattrapé par son mode secours.
+let coupeCache = { at: 0, val: "" };
+async function valeurCoupee(): Promise<string> {
+  if (Date.now() - coupeCache.at < 15e3) return coupeCache.val;
+  const { data } = await admin.from("app_secrets").select("value").eq("name", "ia_coupee").maybeSingle();
+  coupeCache = { at: Date.now(), val: String(data?.value ?? "").trim() }; return coupeCache.val;
+}
+export async function iaCoupee(wsId?: string | null): Promise<boolean> {
+  const v = await valeurCoupee(); if (!v) return false;
+  if (v === "1") return true;
+  const ws = wsId ?? (aiCtx.getStore() ?? {}).ws;
+  return !!ws && v.split(",").map((x) => x.trim()).includes(String(ws));
+}
+export async function iaEnPanne(wsId?: string | null): Promise<boolean> {
+  if (await iaCoupee(wsId)) return true;
   if (Date.now() - panneCache.at < 30e3) return panneCache.val;
   const { data } = await admin.from("app_secrets").select("value").eq("name", "ia_panne_at").maybeSingle();
   const val = !!data?.value && Date.now() - new Date(String(data.value)).getTime() < 5 * 60e3;
@@ -587,6 +604,12 @@ export async function avecSecours<T>(ia: () => Promise<T>, secours: () => Promis
 }
 
 export async function ask(prompt: string, opts: AskOpts = {}): Promise<string> {
+  if (await iaCoupee()) {
+    const c = aiCtx.getStore() ?? {};
+    console.warn("IA coupée : appel refusé", c.feature ?? "autre");
+    await admin.from("ai_usage").insert({ workspace_id: c.ws ?? null, feature: `coupee/${String(c.feature ?? "autre")}`.slice(0, 80), model: "coupee", input_tokens: 0, output_tokens: 0, searches: 0, cost_eur: 0 }).then(() => null, () => null);
+    throw new HttpError(503, MSG_PAUSE_IA);
+  }
   const key = env("ANTHROPIC_API_KEY");
   if (!key) throw new HttpError(500, "Clé ANTHROPIC_API_KEY manquante dans les secrets Supabase");
   await aiGuard();

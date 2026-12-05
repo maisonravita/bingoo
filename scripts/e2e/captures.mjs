@@ -298,6 +298,17 @@ if (CONSTRUIRE === "recap-mail") {
 const LISTE_MODELES = String(process.env.IDEE || "").split(",").map((x) => x.trim().replace(/[^a-z0-9-]/g, "")).filter(Boolean);
 // CONSTRUIRE=secours : le mode sans IA de bout en bout (aperçu de site, construction, vidéo), à lancer pendant une panne de l'IA
 if (CONSTRUIRE === "secours") {
+  // L'IA est COUPÉE pour l'espace du robot (interrupteur ia_coupee) : le parcours doit aller au bout sans jamais la tenter.
+  // Toute tentative est notée (ai_usage, modèle « coupee ») et fait échouer le test, même rattrapée par un mode secours.
+  const debut = new Date().toISOString();
+  await q(`insert into app_secrets(name, value) values ('ia_coupee', ${lit(ws)}) on conflict (name) do update set value = excluded.value`);
+  await new Promise((r) => setTimeout(r, 16000)); // le cache de l'interrupteur (15 s) se renouvelle
+  const fin = async (code) => {
+    await q(`delete from app_secrets where name = 'ia_coupee' and value = ${lit(ws)}`).catch(() => null);
+    const [t] = await q(`select count(*)::int n, coalesce(string_agg(distinct feature, ', '), '') f from ai_usage where workspace_id = ${lit(ws)} and at >= ${lit(debut)} and (model = 'coupee' or cost_eur > 0)`);
+    console.log(`tentatives d'IA pendant le test : ${t.n}${t.n ? ` (${t.f})` : ""}`);
+    await browser.close(); process.exit(t.n ? 1 : code);
+  };
   const appel = async (route, corps) => { const r = await fetch(`${SB}/functions/v1/r/${route}`, { method: "POST", headers: { apikey: ANON, Authorization: `Bearer ${session.access_token}`, "content-type": "application/json" }, body: JSON.stringify({ workspace_id: ws, ...corps }) }); const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch { /* texte */ } return { status: r.status, j, t: t.slice(0, 300) }; };
   const idee = "Je veux un site pour mon salon de coiffure à Lyon qui s'appelle Chez Léa";
   let t0 = Date.now(); const ap = await appel("saas-idee-apercu", { texte: idee, type: "site", reponses: [] });
@@ -311,7 +322,7 @@ if (CONSTRUIRE === "secours") {
   }
   t0 = Date.now(); const v = await appel("video-creer", { texte: "Une pub pour mon salon de coiffure à Lyon qui s'appelle Chez Léa", look: "bonbon" });
   console.log(`vidéo (${v.status}, ${Date.now() - t0} ms) :`, v.j?.script ? JSON.stringify({ sans_ia: v.j.script.sans_ia, look: v.j.script.look, nom: v.j.script.nom, scenes: v.j.script.scenes.map((x) => x.texte ?? "").slice(0, 4) }) : v.t);
-  await browser.close(); process.exit(0);
+  await fin(0);
 }
 // CONSTRUIRE=vitrine-longue : la page entière de chaque modèle de site (5 écrans au plus), assemblée en une image
 // étroite et haute, pour la vitrine façon boutique de thèmes (Jean, 5 déc. 2026). IDEE = « 1/3 » (une part de la liste) ou des ids.

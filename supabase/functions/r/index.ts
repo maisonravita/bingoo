@@ -193,7 +193,8 @@ async function siteDepuisModele(ws: { id: string }, b: any, offert: boolean) {
   // site gratuit restait celui du modèle (2 déc. 2026, « Dreamy Production » sorti en « Capuche »)
   { const { textesDuModele, textesModele } = await import("../_shared/idee.ts");
     const total = textesDuModele(modele).length;
-    if (paires.size < total * 0.6) {
+    const { iaEnPanne } = await import("../_shared/core.ts");
+    if (paires.size < total * 0.6 && !(await iaEnPanne(ws.id))) {
       setAi({ ws: ws.id, live: true, feature: "explorer/idee-apercu" });
       const ap = (b.apercu && typeof b.apercu === "object") ? b.apercu : {};
       const t = await textesModele(m.id, { ...ap, nom, idee: String(b.texte ?? "").slice(0, 400) }).catch(() => null);
@@ -811,7 +812,7 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     // le membre l'ajuste ensuite à la main dans l'atelier (5 déc. 2026, Jean : « Bingoo! doit marcher aussi sans IA »)
     if (String(b.type ?? "") === "site" && (apercu.modele_site || apercu.modeles_site?.[0]?.id)) {
       const { iaEnPanne } = await import("../_shared/core.ts");
-      if (await iaEnPanne()) {
+      if (await iaEnPanne(ws.id)) {
         const mid = String(apercu.modele_site ?? apercu.modeles_site[0].id);
         const x = await siteDepuisModele(ws, { modele: mid, nom: nomChoisi, couleur: b.couleur ?? apercu.design?.couleurs?.primary ?? null, textes: apercu.textes_modeles?.[mid] ?? [], texte, apercu }, false);
         return { ...x, direct: true, sans_ia: true };
@@ -2392,7 +2393,12 @@ JSON seul : { "objets": ["description anglaise courte et précise de l'objet 1 (
     const photosVideo = (Array.isArray(b.photos) ? b.photos : []).map((u: unknown) => String(u ?? "")).filter((u: string) => u.startsWith(prefixeImg) && /\.(jpg|png|webp)$/.test(u) && !/["<>\s]/.test(u)).slice(0, 3);
     // « Reproduire » un modèle de la galerie : même vidéo (scènes, ordre, durées, style, police), textes réécrits pour le membre
     const modeleVideo = (MODELES_VIDEO as Record<string, any>)[String(b.modele ?? "")] ?? null;
-    if (modeleVideo) {
+    // IA coupée ou déjà notée en panne : la version sans IA directement, sans même tenter l'IA
+    const { iaEnPanne: enPanneVideo } = await import("../_shared/core.ts");
+    if (await enPanneVideo(ws.id)) {
+      if (modeleVideo) sc = { ...modeleVideo, nom: produit?.nom || modeleVideo.nom, sans_ia: true };
+      else { const { videoSansIA } = await import("../_shared/motion-recettes.ts"); sc = videoSansIA(texte, String(b.look ?? ""), produit?.nom); }
+    } else if (modeleVideo) {
       const { videoLibreRetouche } = await import("../_shared/app-video.ts");
       try { sc = await videoLibreRetouche(modeleVideo, `Refais EXACTEMENT cette vidéo pour une autre activité : ${texte}. Remplace le nom par celui de cette activité (s'il n'est pas donné, invente un nom court et crédible) et réécris TOUS les textes pour elle, avec ses mots à elle, à la même longueur. Garde le même nombre de scènes, le même ordre, les mêmes types, les mêmes durées, les mêmes fonds, le même style (look) et la même couleur, sauf si l'activité appelle clairement une autre couleur.`, texte); } catch (e) { const { estPanneIA } = await import("../_shared/core.ts"); if (!estPanneIA(e)) throw e; sc = { ...modeleVideo, nom: produit?.nom || modeleVideo.nom, sans_ia: true }; } // mode secours : le modèle tel quel
     } else

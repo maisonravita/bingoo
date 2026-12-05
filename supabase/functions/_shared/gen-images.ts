@@ -21,6 +21,8 @@ async function estUnTest(ws: string | null | undefined) {
 }
 export async function falAutorise(): Promise<boolean> {
   const ctx = aiCtx.getStore() ?? {};
+  // IA coupée (interrupteur « ia_coupee ») : aucune image générée non plus
+  { const { iaCoupee } = await import("./core.ts"); if (await iaCoupee(ctx.ws)) return false; }
   if (!(await estUnTest(ctx.ws))) return true;
   if (testsCache && Date.now() - testsCache.at < 60_000) return testsCache.ok;
   const plafondEur = (Number(Deno.env.get("FAL_PLAFOND_TESTS_USD") ?? "3") || 3) * (Number(Deno.env.get("USD_EUR") ?? "0.92") || 0.92);
