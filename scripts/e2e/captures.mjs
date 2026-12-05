@@ -589,6 +589,9 @@ if (CONSTRUIRE === "commandes-naturel") {
   const dire = async (t) => { const z = page.locator("textarea").last(); await z.fill(t); await z.press("Enter"); await attendre(); const a = await fil(); console.log(`   « ${t} » → ${a.slice(a.lastIndexOf(t) + t.length).trim().slice(0, 260)}`); };
   const puce = async (re) => { const b = page.getByRole("button", { name: re }).last(); if (!(await b.count())) { console.log("   ✗ pas de choix", re); return false; } console.log("   clic :", (await b.innerText()).slice(0, 80)); await b.click(); await attendre(); return true; };
   const photo = async (n) => { await page.waitForTimeout(800); await page.screenshot({ path: `${DOSSIER}/nat-${n}.png` }); };
+  const invRobot = await page.evaluate(() => new Promise((res) => { const f = document.querySelector("iframe"); const id = "robot"; const t = setTimeout(() => res(null), 4000); addEventListener("message", (e) => { if (e.data?.type === "bingoo-atelier-inventaire" && e.data.id === id) { clearTimeout(t); res(e.data); } }); f.contentWindow.postMessage({ type: "bingoo-atelier-inventaire", id }, "*"); }));
+  console.log("INVENTAIRE thème :", JSON.stringify(invRobot?.theme)); console.log("INVENTAIRE boutons :", JSON.stringify((invRobot?.elements ?? []).filter((e) => e.type === "bouton").map((e) => [e.section, e.tag, e.index, e.texte, e.styles?.fond])));
+  if (process.env.SEULEMENT_INVENTAIRE) { await ctx.close(); process.exit(0); }
   try {
     await dire("Ajoute une section contact"); await photo("1-contact-existe");
     await dire("Ajoute une section à propos"); let f = await page.locator("iframe").first().elementHandle().then((h) => h?.contentFrame()); while (f && f.childFrames().length) f = f.childFrames()[0];
