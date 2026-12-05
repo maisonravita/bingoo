@@ -296,6 +296,38 @@ if (CONSTRUIRE === "recap-mail") {
 // IDEE peut lister plusieurs modèles séparés par des virgules (1er déc. 2026) : un seul passage du robot pour un lot,
 // la vue téléphone n'est alors photographiée que pour un modèle seul
 const LISTE_MODELES = String(process.env.IDEE || "").split(",").map((x) => x.trim().replace(/[^a-z0-9-]/g, "")).filter(Boolean);
+// CONSTRUIRE=vitrine-longue : la page entière de chaque modèle de site (5 écrans au plus), assemblée en une image
+// étroite et haute, pour la vitrine façon boutique de thèmes (Jean, 5 déc. 2026). IDEE = « 1/3 » (une part de la liste) ou des ids.
+if (CONSTRUIRE === "vitrine-longue") {
+  const sharp = (await import("sharp")).default;
+  const tous = [...fs.readFileSync("supabase/functions/_shared/site-modeles-liste.ts", "utf8").matchAll(/\{ id: "([a-z0-9-]+)", nom: "[^"]*", slug: "([a-z0-9-]+)"/g)].map((m) => ({ id: m[1], slug: m[2] }));
+  const part = /^(\d+)\/(\d+)$/.exec(String(process.env.IDEE || "")), n = tous.length;
+  const liste = part ? tous.slice(Math.floor(((+part[1] - 1) * n) / +part[2]), Math.floor((+part[1] * n) / +part[2])) : tous.filter((m) => LISTE_MODELES.includes(m.id));
+  console.log(`${liste.length} modèles à photographier`);
+  const un = async ({ id, slug }) => {
+    const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR" }); const p = await c.newPage();
+    try {
+      await p.goto(`${SITE}/?c=${Date.now()}#/app/${slug}`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await p.waitForTimeout(4000);
+      const cadre = await p.$("iframe"), fr = (await cadre?.contentFrame()) ?? p.mainFrame(), cible = cadre ?? p;
+      const haut = await fr.evaluate(() => Math.max(document.documentElement.scrollHeight, document.body.scrollHeight)).catch(() => 900);
+      // Un premier passage pour faire apparaître les blocs qui se dévoilent au défilement
+      for (let y = 0; y < Math.min(haut, 4500); y += 450) { await fr.evaluate((yy) => scrollTo(0, yy), y).catch(() => null); await p.waitForTimeout(160); }
+      const bouts = [];
+      for (let y = 0, k = 0; y < Math.min(haut, 4500) && k < 5; y += 900, k++) {
+        await fr.evaluate((yy) => scrollTo(0, yy), y).catch(() => null); await p.waitForTimeout(k ? 900 : 1500);
+        bouts.push(await cible.screenshot({ type: "png" }));
+        // Le menu collant ne se répète pas sur chaque écran
+        if (k === 0) await fr.evaluate(() => document.querySelectorAll("*").forEach((e) => { const ps = getComputedStyle(e).position; if (ps === "fixed" || ps === "sticky") e.style.visibility = "hidden"; })).catch(() => null);
+      }
+      const metas = await Promise.all(bouts.map((b) => sharp(b).metadata())), L = metas[0].width, H = metas.reduce((a, m) => a + m.height, 0); let y = 0;
+      const img = await sharp({ create: { width: L, height: H, channels: 3, background: "#fff" } }).composite(bouts.map((b, i) => { const o = { input: b, top: y, left: 0 }; y += metas[i].height; return o; })).png().toBuffer();
+      await sharp(img).resize({ width: 560 }).jpeg({ quality: 74, mozjpeg: true }).toFile(`${DOSSIER}/longue-${id}.jpg`);
+      console.log(`✓ ${id} (${bouts.length} écrans)`);
+    } catch (e) { console.log(`✗ ${id} : ${e.message}`); }
+    await c.close();
+  };
+  for (let i = 0; i < liste.length; i += 3) await Promise.all(liste.slice(i, i + 3).map(un));
+}
 if (CONSTRUIRE === "modele-site") for (const ID_MODELE of LISTE_MODELES) {
   const M = await import(`../modeles/${ID_MODELE}.mjs`);
   const E2 = "robot-gratuit@maisonravita.fr", M2 = crypto.randomBytes(18).toString("base64url");

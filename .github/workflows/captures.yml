@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
-      - run: npm i --no-save playwright@1.48.2 && npx playwright install --with-deps chromium
+      - run: npm i --no-save playwright@1.48.2 sharp@0.33.5 && npx playwright install --with-deps chromium
       # Site construit depuis main et servi sur place (quand la mise en ligne Vercel est en retard ou bloquée)
       - name: Site local
         if: ${{ github.event.inputs.local == '1' }}
