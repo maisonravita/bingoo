@@ -2194,7 +2194,7 @@ function Racine() {
   const inventaire = () => {
     const hx = (c) => hex(c) || null, E = [], S = []; let ordre = 0;
     const exclu = (el) => !!el.closest("[data-bingoo-voile],.bingoo-badge-exemple,[data-bingoo-injecte]") || el === cadre || el === cadreChoisi;
-    const typeDe = (el) => { const t = el.tagName; if (t === "IMG") return "image"; if (/^H[1-4]$/.test(t)) return "titre"; if (t === "A" || t === "BUTTON") return el.matches('.btn,.fb-go,[class*="fb-b"],button,[class*="btn"],[class*="cta"],[class*="bouton"]') ? "bouton" : el.closest("header,nav") ? "lien-menu" : "lien"; if (t === "P") return t && el.previousElementSibling && /^H[1-2]$/.test(el.previousElementSibling.tagName) && el.textContent.length < 160 ? "sous-titre" : "texte"; return "carte"; };
+    const typeDe = (el) => { const t = el.tagName; if (t === "IMG") return "image"; if (t === "STRONG" || t === "B" || t === "SPAN") return "texte"; if (/^H[1-4]$/.test(t)) return "titre"; if (t === "A" || t === "BUTTON") return el.matches('.btn,.fb-go,[class*="fb-b"],button,[class*="btn"],[class*="cta"],[class*="bouton"]') ? "bouton" : el.closest("header,nav") ? "lien-menu" : "lien"; if (t === "P") return t && el.previousElementSibling && /^H[1-2]$/.test(el.previousElementSibling.tagName) && el.textContent.length < 160 ? "sous-titre" : "texte"; return "carte"; };
     const styles = (el) => { const c = getComputedStyle(el); return { taille: parseFloat(c.fontSize) || 16, poids: Number(c.fontWeight) || 400, align: c.textAlign, couleur: hx(c.color), fond: hx(c.backgroundColor), padding: [parseFloat(c.paddingTop) || 0, parseFloat(c.paddingRight) || 0], arrondi: parseFloat(c.borderTopLeftRadius) || 0, marge_haut: parseFloat(c.marginTop) || 0, marge_bas: parseFloat(c.marginBottom) || 0, largeur: el.offsetWidth, hauteur: el.offsetHeight }; };
     for (const root of document.querySelectorAll("[data-bingoo-section]")) {
       const id = root.dataset.bingooSection, titre = ((root.querySelector("h1,h2") || {}).innerText || "").replace(/\\s+/g, " ").trim().slice(0, 60);
@@ -2204,9 +2204,11 @@ function Racine() {
       const compte = {};
       // Les cartes : un bloc avec un titre, répété au moins deux fois côte à côte
       const cartes = new Set(); root.querySelectorAll("h3,h4").forEach((h) => { for (let x = h.parentElement, k = 0; x && x !== root && k < 4; x = x.parentElement, k++) { const p = x.parentElement; if (p && [...p.children].filter((y) => y.tagName === x.tagName && y.className === x.className).length >= 2 && x.querySelectorAll("h3,h4").length === 1) { cartes.add(x); break; } } });
-      for (const el of root.querySelectorAll("h1,h2,h3,h4,p,a,button,img,div,article,li")) {
+      for (const el of root.querySelectorAll("h1,h2,h3,h4,p,a,button,img,div,article,li,strong,b,span")) {
         const tag = el.tagName.toLowerCase(); if (exclu(el)) continue;
         compte[tag] = (compte[tag] || 0) + 1;
+        // Les prix (« 55 € », « dès 45 € ») sont souvent dans un strong ou un span : seuls ceux-là comptent comme éléments
+        if (["strong", "b", "span"].includes(tag) && !(el.children.length === 0 && el.textContent.trim().length <= 40 && /\d\s?(€|euros?)|€\s?\d/i.test(el.textContent))) continue;
         if (["div", "article", "li"].includes(tag) && !cartes.has(el)) continue;
         if (tag === "p" && !el.textContent.trim()) continue;
         const r = el.getBoundingClientRect();

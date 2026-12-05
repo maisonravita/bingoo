@@ -229,7 +229,7 @@ function contenuPartie(g, ctx, brut) {
   const paires = cites.map((c) => c.split(/\s*[:–—|]\s*|\s+-\s+/));
   if (g === "contact") return { contenu: { sous: "Contact", titre: "Parlons de votre projet", texte: "Une question, une demande de rendez-vous ? Écrivez-nous : nous vous répondons rapidement." } };
   if (g === "apropos") return { contenu: { sous: "À propos", titre: cites[0] || `${nom}, en quelques mots`, paragraphes: cites.length > 1 ? cites.slice(1) : [
-    `${nom}${metier ? `, c'est un métier : ${minus(metier)}` : ""}. Notre façon de travailler est simple : vous écouter, vous conseiller honnêtement et faire un travail soigné.`,
+    `${nom}${metier ? `, ${minus(metier)}` : ""} : notre façon de travailler est simple. Vous écouter, vous conseiller honnêtement et faire un travail soigné.`,
     "Chaque demande est différente : nous prenons le temps de comprendre la vôtre avant de vous proposer ce qui vous convient vraiment."] }, images: true };
   if (g === "services") return { contenu: { sous: "Services", titre: "Ce que nous proposons", items: paires.length ? paires.map(([t, d]) => [t, d || ""]) : [
     ["Premier rendez-vous", "Un échange pour comprendre votre besoin, vos attentes et vos contraintes."], ["Accompagnement sur mesure", "Une solution pensée pour vous, expliquée simplement, sans jargon."], ["Suivi", "Nous restons disponibles après, pour ajuster si besoin."]] } };
@@ -255,7 +255,7 @@ function contenuPartie(g, ctx, brut) {
   return { contenu: { sous: "", titre: cites[0] || "Notre approche", paragraphes: cites.slice(1).length ? cites.slice(1) : ["Écrivez ici ce que vous voulez dire à vos visiteurs."] } };
 }
 const ACCROCHES = {
-  chaleureuse: (n, m) => [`Bienvenue chez ${n}`, `Chez ${n}, on prend soin de vous`, m ? `${m}, avec le sourire` : `Ici, vous êtes attendu`],
+  chaleureuse: (n, m) => [/^chez\b/i.test(n) ? `Bienvenue ${minus(n)}` : `Bienvenue chez ${n}`, /^chez\b/i.test(n) ? `${n}, on prend soin de vous` : `Chez ${n}, on prend soin de vous`, m ? `${m}, avec le sourire` : `Ici, vous êtes attendu`],
   professionnelle: (n, m) => [m ? `${m} : un travail sérieux, des résultats concrets` : `Un travail sérieux, des résultats concrets`, `${n}, votre partenaire de confiance`, `L'exigence au service de vos projets`],
   courte: (n, m) => [`${n}`, m ? `${m}, tout simplement` : `Tout simplement`, `Bien plus qu'un service`],
   dynamique: (n, m) => [`Passez à la vitesse supérieure`, `${n} : on s'y met ?`, m ? `${m}, version énergie` : `Place à l'action`],
