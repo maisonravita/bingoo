@@ -205,9 +205,9 @@ Réponds en JSON : { "activite": "...", "modeles": ["id", ...] }`, { maxTokens: 
 export async function brouillonSiteSansIA(idee: string, precisions: string[] = [], modeleSite: string | null = null) {
   const texte = [idee, ...precisions].join(" ").replace(/\s+/g, " ").trim(), t = texte.toLowerCase();
   if (/phishing|hame[çc]onnage|arnaque|faux (site|avis|documents?)|imiter (une|la|le)|identifiants|mot de passe|carte bancaire/.test(t)) return { refus: "Bingoo! ne construit pas ce genre de site." };
-  const { modelesSitePour, modeleSiteParId } = await import("./site-modeles.ts");
+  const { modelesSitePour, modeleSiteParId, modeleConvient } = await import("./site-modeles.ts");
   const genre = /\b(blog|magazine|journal|recettes?|articles?|r[ée]cits?)\b/.test(t) ? "blog" : /\b(photographe|graphiste|illustrat|portfolio|d[ée]veloppeu|designer|vid[ée]aste|artiste)/.test(t) ? "portfolio" : "vitrine";
-  const proches = [modeleSiteParId(modeleSite), ...modelesSitePour(texte, genre, 3)].filter(Boolean) as any[];
+  const proches = [modeleSiteParId(modeleSite), ...modelesSitePour(texte, genre, 6).filter((m) => modeleConvient(m, texte))].filter(Boolean) as any[];
   const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
   // Le métier : celui du modèle le plus proche, sinon ce qui suit « pour mon / ma … » dans la demande
   const dit = (t.match(/pour (?:mon|ma|mes|notre|nos|un|une|le|la)\s+([^,.;!?]{3,60}?)(?:\s+(?:à|a|au|en|dans|avec|qui|pour)(?=\s|$)|[,.;!?]|$)/) ?? [])[1];
