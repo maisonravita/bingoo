@@ -607,6 +607,38 @@ if (CONSTRUIRE === "page-membre") {
   for (let k = 0, y = 0; y < h && k < 6; k++, y += 800) { await page.evaluate((v) => scrollTo(0, v), y); await page.waitForTimeout(900); await page.screenshot({ path: `${DOSSIER}/membre-${k}.png` }); }
   console.log("✓ page-membre", route, h); await ctx.close();
 }
+// CONSTRUIRE=conversation (IDEE = « espace:app ») : questions, suites, corrections et phrases composées dans le vrai chat, sans IA
+if (CONSTRUIRE === "conversation") {
+  const [wsC, appC] = String(process.env.IDEE || "").split(":").map((x) => x.replace(/[^a-f0-9-]/g, ""));
+  const debut = new Date().toISOString();
+  const { ctx, page } = await ouvrir(wsC, { "bingoo-guide": "fini", "bingoo-projet-choisi": { ws: wsC, id: appC } });
+  const versIA = []; page.on("request", (r) => { if (/\/r\/(saas-app-modifier|saas-app-plan|video|motion|generer|ia)\b/.test(r.url())) versIA.push(new URL(r.url()).pathname); });
+  await page.goto(`${SITE}/?c=${Date.now()}#/explorer/atelier`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await page.waitForTimeout(9000);
+  const fil = async () => (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, " ");
+  const attendre = async () => { await page.waitForTimeout(4000); for (let k = 0; k < 30 && /J'applique…/.test(await fil()); k++) await page.waitForTimeout(1000); await page.waitForTimeout(3500); };
+  const dire = async (t) => { const z = page.locator("textarea").last(); await z.fill(t); await z.press("Enter"); await attendre(); const a = await fil(); const r = a.slice(a.lastIndexOf(t) + t.length).trim().slice(0, 300); console.log(`   « ${t} » → ${r}`); return r; };
+  const photo = async (n) => { await page.waitForTimeout(800); await page.screenshot({ path: `${DOSSIER}/conv-${n}.png` }); };
+  const cadre = async () => { let f = await page.locator("iframe").first().elementHandle().then((h) => h?.contentFrame()).catch(() => null); while (f && f.childFrames().length) f = f.childFrames()[0]; return f; };
+  const lire = async (fnc) => { const f = await cadre(); return f ? f.evaluate(fnc).catch((e) => "err " + e.message) : "pas de cadre"; };
+  const specDe = async () => (await q(`select spec::text s, version from saas_apps where id = ${lit(appC)}`))[0];
+  try {
+    const s0 = await specDe();
+    let r = await dire("Pourquoi personne ne réserve sur mon site ?"); await photo("1-question-reservations");
+    r = await dire("Si j'enlève la partie tarifs, qu'est-ce qui va casser ?"); await photo("2-question-consequence");
+    const s1 = await specDe(); console.log(s1.version === s0.version ? "✓ questions : rien modifié" : `✗ questions : version ${s0.version} → ${s1.version}`);
+    r = await dire("Fais une pub verticale pour Chez Léa"); await photo("3-video");
+    r = await dire("Mets « Voir et réserver » sur le bouton Prendre rendez-vous du salon et place-le après la photo."); await photo("4-compose");
+    const h4 = await lire(() => { const s = document.querySelector("#salon"); if (!s) return "pas de #salon"; const h = s.innerHTML; return { texte: /Voir et réserver/.test(s.innerText), apres: h.indexOf("<img") < h.indexOf("Voir et réserver") }; });
+    console.log("   salon :", JSON.stringify(h4));
+    r = await dire("Ajoute une page Contact, relie-la au bouton du haut et montre-moi le résultat sur mobile avant de publier."); await photo("5-page-lien-mobile");
+    const s5 = await specDe(); console.log(/#page:contact/.test(s5.s) ? "✓ bouton relié à la page Contact" : "✗ lien Contact absent");
+    r = await dire("mets le bouton Voir les prestations en rouge"); r = await dire("agrandis le bouton Voir les prestations"); await photo("6a-rouge-grand");
+    r = await dire("Annule juste le changement de couleur, garde le reste"); await photo("6b-couleur-annulee");
+    const [s8] = await q(`select (select count(*) from ai_usage where workspace_id = ${lit(wsC)} and at >= ${lit(debut)}) ia, (select count(*) from credits where workspace_id = ${lit(wsC)} and at >= ${lit(debut)}) credits`);
+    console.log(!versIA.length && Number(s8.ia) === 0 && Number(s8.credits) === 0 ? "✓ aucune demande envoyée à l'IA, aucun crédit" : `✗ IA ${versIA.join(",")}/${s8.ia}, crédits ${s8.credits}`);
+  } catch (e) { console.log("✗ arrêt :", e.message); await photo("erreur"); }
+  await ctx.close(); process.exit(0);
+}
 // CONSTRUIRE=commandes-naturel (IDEE = « espace:app ») : les suggestions du chat et des phrases libres, sans IA
 if (CONSTRUIRE === "commandes-naturel") {
   const [wsC, appC] = String(process.env.IDEE || "").split(":").map((x) => x.replace(/[^a-f0-9-]/g, ""));
