@@ -35,6 +35,8 @@ const quotaMois = (wsId: string, plan: string, kind: "construire" | "modifier") 
 /** Une modification faite depuis l'atelier sans IA compte comme une modification du mois (comme avec l'IA) ;
  *  au-delà, elle coûte des crédits. rendreModification annule le décompte quand rien n'a été changé. */
 async function facturerModification(ws: any, libelle: string) {
+  // Offre gratuite : les modifications faites sans IA restent libres (choix de Jean, 6 déc. 2026) ; seule l'IA y est fermée
+  if (estGratuit(ws.plan)) { await log(ws.id, "modifier_direct", `Modification sans IA (offre gratuite) : ${String(libelle).slice(0, 120)}`); return { parCredit: false, at: new Date().toISOString(), gratuit: true }; }
   let parCredit = false;
   try { await quotaMois(ws.id, ws.plan, "modifier"); }
   catch (e) {
@@ -47,7 +49,8 @@ async function facturerModification(ws: any, libelle: string) {
   await log(ws.id, "modifier_app", `Modification (atelier) : ${String(libelle).slice(0, 120)}`);
   return { parCredit, at };
 }
-async function rendreModification(ws: any, f: { parCredit: boolean; at: string }) {
+async function rendreModification(ws: any, f: { parCredit: boolean; at: string; gratuit?: boolean }) {
+  if (f.gratuit) return;
   const { data } = await admin.from("activity").select("id").eq("workspace_id", ws.id).eq("kind", "modifier_app").gte("created_at", f.at).order("created_at", { ascending: false }).limit(1);
   if (data?.[0]) await admin.from("activity").delete().eq("id", data[0].id);
   if (f.parCredit) await creditsRendre(ws.id, COUT_CREDITS.modification, "Modification non faite : crédits rendus");
@@ -1635,6 +1638,8 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
         visites: { sur30j: (vis ?? []).reduce((s: number, x: any) => s + Number(x.vues ?? 0), 0), jours: (vis ?? []).length },
         brouillon: !!a?.publie, version: a?.version ?? null, versions: vers ?? [],
         ...(await faitsVideo(ws, app.id)),
+        // L'IA est-elle là ? Oui : ce que le chat ne sait pas faire seul part automatiquement vers elle
+        ia_disponible: !estGratuit(ws.plan) && !(await (await import("../_shared/core.ts")).iaEnPanne(ws.id)),
       } };
     }
     if (b.quoi === "commandes") {

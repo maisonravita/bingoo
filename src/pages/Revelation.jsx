@@ -760,6 +760,8 @@ export function Chantier({ ws, nav, init, atelier = false }) {
       const n = echanges.length, ajouter = (o) => setEchanges((l) => [...l, { moi: opts.affiche ?? t, element: el?.description, sansIA: true, ...o }]);
       if (r.video) return executerVideo(r, ajouter, n);
       if (r.saas) return executerSaas(r, ajouter, n);
+      // Ce que le chat ne sait pas faire seul part vers l'IA quand elle est disponible (sans clic sur « Confier à Bingoo! »)
+      if ((r.manque || r.inconnu || (!r.reponse && !r.question)) && r.sujet !== "video" && (await faitsProjet())?.ia_disponible) return false;
       if (r.erreur) { ajouter({ etat: "info", info: r.erreur }); return true; }
       if (r.question && !r.reponse) { ajouter({ etat: "choix", question: r.question, choix: r.choix ?? [], images: imgs, el }); return true; }
       setEchanges((l) => [...l, r.reponse ? { moi: opts.affiche ?? t, element: el?.description, sansIA: true, etat: "reponse", reponse: r.reponse, choix: r.choix ?? [], images: imgs, el } : { moi: opts.affiche ?? t, element: el?.description, sansIA: true, etat: "inconnu", morceau: "", idees: [], images: imgs, el }]);
@@ -782,6 +784,8 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     ctx.site = { ...ctx.site, couleur: sp.design?.couleurs?.accent ?? sp.design?.couleurs?.primary ?? sp.couleur ?? null, logo: sp.logo ?? logoEspaceRef.current ?? null };
     if (/\bmp4\b|export/i.test(t) && /coup|d[ée]passe|tronqu/i.test(t) && ctx.faits?.videos?.[0]) ctx.mesureVideo = await import("../lib/videoExport").then((m) => m.mesurerVideo(ctx.faits.videos[0])).catch(() => null);
     const r = comprendre(t, ctx); sujetRef.current = r.sujet ?? null; if (r.videoMemo) videoMemoRef.current = r.videoMemo;
+    // Ce que le moteur sans IA ne comprend pas, ou ne sait pas faire, part vers l'IA quand elle est disponible ; sinon il le dit
+    if ((r.inconnu || r.manque) && r.sujet !== "video" && ctx.faits?.ia_disponible) { attenteRef.current = null; return false; }
     const n = echanges.length, ajouter = (o) => setEchanges((l) => [...l, { moi: opts.affiche ?? t, element: el?.description, sansIA: true, ...o }]);
     setDemande(""); setJointes([]);
     // Une suite (« celui du bas », « pareil sur la page Tarifs », « finalement sur mobile seulement ») : la demande est rejouée

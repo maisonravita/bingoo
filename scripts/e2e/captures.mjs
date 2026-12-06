@@ -607,6 +607,24 @@ if (CONSTRUIRE === "page-membre") {
   for (let k = 0, y = 0; y < h && k < 6; k++, y += 800) { await page.evaluate((v) => scrollTo(0, v), y); await page.waitForTimeout(900); await page.screenshot({ path: `${DOSSIER}/membre-${k}.png` }); }
   console.log("✓ page-membre", route, h); await ctx.close();
 }
+// CONSTRUIRE=relais (IDEE = « espace:app ») : une demande que le moteur sans IA ne sait pas faire part seule vers l'IA
+if (CONSTRUIRE === "relais") {
+  const [wsC, appC] = String(process.env.IDEE || "").split(":").map((x) => x.replace(/[^a-f0-9-]/g, ""));
+  const debut = new Date().toISOString();
+  const { ctx, page } = await ouvrir(wsC, { "bingoo-guide": "fini", "bingoo-projet-choisi": { ws: wsC, id: appC } });
+  const versIA = []; page.on("request", (r) => { if (/\/r\/(saas-app-modifier|saas-app-plan)\b/.test(r.url())) versIA.push(new URL(r.url()).pathname); });
+  await page.goto(`${SITE}/?c=${Date.now()}#/explorer/atelier`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await page.waitForTimeout(9000);
+  const fil = async () => (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, " ");
+  const z = page.locator("textarea").last(), t = "Ajoute une section avec un petit jeu où le visiteur devine sa coupe idéale en trois questions";
+  const m0 = Number((await q(`select count(*) n from activity where workspace_id = ${lit(wsC)} and kind = 'modifier_app' and created_at >= date_trunc('month', now())`))[0].n);
+  await z.fill(t); await z.press("Enter"); await page.waitForTimeout(1500); for (let k = 0; k < 10 && (await z.inputValue()) === t; k++) { await page.waitForTimeout(2000); await z.press("Enter"); }
+  await page.waitForTimeout(20000); await page.screenshot({ path: `${DOSSIER}/relais-1.png` });
+  for (let k = 0; k < 36 && !/Modification écrite|C'est dans ton brouillon|regarde l'aperçu|n'a pas pu|erreur/i.test((await fil()).slice(-1500)); k++) await page.waitForTimeout(5000);
+  await page.waitForTimeout(3000); await page.screenshot({ path: `${DOSSIER}/relais-2.png` });
+  const [s8] = await q(`select (select count(*) from ai_usage where workspace_id = ${lit(wsC)} and at >= ${lit(debut)}) ia, (select count(*) from activity where workspace_id = ${lit(wsC)} and kind = 'modifier_app' and created_at >= date_trunc('month', now())) mods`);
+  console.log(versIA.length ? `✓ relais vers l'IA sans clic : ${versIA.join(", ")} ; appels IA ${s8.ia} ; modifications du mois ${m0} → ${s8.mods}` : `✗ aucune demande vers l'IA (${(await fil()).slice(-300)})`);
+  await ctx.close(); process.exit(0);
+}
 // CONSTRUIRE=conversation-video (IDEE = « espace:app ») : vidéo créée et retouchée depuis le chat, export MP4, bouton de paiement, sans IA
 if (CONSTRUIRE === "conversation-video") {
   const [wsC, appC] = String(process.env.IDEE || "").split(":").map((x) => x.replace(/[^a-f0-9-]/g, ""));
