@@ -1,0 +1,105 @@
+  1 A  ✓ exécuté et vérifié             ✓ reformulation  
+  2 A  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✗ undefined sur undefined/undefined ; mesuré start
+  3 A  ✓ exécuté et vérifié             ✓ reformulation  
+  4 A  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+  5 A  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✗ fond rgb(255, 255, 255) (Réserver rgb(42, 33, 27))
+  6 A  ✓ exécuté et vérifié             ✓ reformulation  
+  7 A  ✓ exécuté et vérifié             ✓ reformulation  
+  8 A  ✓ exécuté et vérifié             ✓ reformulation  
+  9 A  ✓ exécuté et vérifié             ✓ reformulation  
+ 10 A  ✓ question correctement résolue  ✓ reformulation  
+ 11 B  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+ 12 B  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+ 13 B  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+ 14 B  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+ 15 B  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✗ modèle pouls ; bouton « Prendre rendez-vous » ; destination : un formulaire de d
+ 16 B  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+ 17 B  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+ 18 B  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+ 19 B  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✗ sans prix false ; prestations Coupe femme, Brushing, Couleur ; prix restants dan
+ 20 B  ✓ question correctement résolue  ✓ reformulation   | tenue ✓
+ 21 C  ✓ exécuté et vérifié             ✓ reformulation  
+ 22 C  ✓ exécuté et vérifié             ✓ reformulation  
+ 23 C  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+ 24 C  ✓ exécuté et vérifié             ✓ reformulation  
+ 25 C  ✓ exécuté et vérifié             ✓ reformulation  
+ 26 C  ✓ exécuté et vérifié             ✓ reformulation  
+ 27 C  ✓ exécuté et vérifié             ✓ reformulation  
+ 28 C  ✓ exécuté et vérifié             ✓ reformulation  
+ 29 C  ✓ question correctement résolue  ✓ reformulation  
+ 30 C  ✓ question correctement résolue  ✓ reformulation  
+ 31 D  ✓ exécuté et vérifié             ✓ reformulation  
+ 32 D  ✓ exécuté et vérifié             ✓ reformulation  
+ 33 D  ✓ exécuté et vérifié             ✓ reformulation  
+ 34 D  ✓ exécuté et vérifié             ✓ reformulation  
+ 35 D  ✓ exécuté et vérifié             ✓ reformulation  
+ 36 D  ✓ exécuté et vérifié             ✓ reformulation  
+ 37 D  ✓ exécuté et vérifié             ✓ reformulation  
+ 38 D  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✗ bouton rgb(255, 255, 255) rayon 11px ; polices Manrope, sans-serif
+ 39 D  ✓ question correctement résolue  ✓ reformulation  
+ 40 D  ✓ question correctement résolue  ✓ reformulation  
+ 41 E  ✓ exécuté et vérifié             ✓ reformulation  
+ 42 E  ✓ exécuté et vérifié             ✓ reformulation  
+ 43 E  ✓ exécuté et vérifié             ✓ reformulation  
+ 44 E  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+ 45 E  ✓ exécuté et vérifié             ✓ reformulation  
+ 46 E  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✗ mobile 50% 50% ; ordinateur 50% 50% (avant 50% 50%)
+ 47 E  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+ 48 E  ✓ question correctement résolue  ✓ reformulation  
+ 49 E  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+ 50 E  ✓ question correctement résolue  ✓ reformulation  
+ 51 F  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✗ erreur
+ 52 F  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+ 53 F  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✗ question
+ 54 F  ✓ question correctement résolue  ✓ reformulation  
+ 55 F  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+551 X  ✓ question correctement résolue  ✓ reformulation  
+ 56 F  ✓ question correctement résolue  ✓ reformulation  
+ 57 F  ✓ question correctement résolue  ✓ reformulation  
+ 58 F  ✓ exécuté et vérifié             ✓ reformulation  
+ 59 F  ✓ exécuté et vérifié             ✓ reformulation  
+ 60 F  ✓ question correctement résolue  ✓ reformulation  
+ 61 G  ✓ question correctement résolue  ✓ reformulation   | tenue ✓
+ 62 G  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+ 63 G  ✓ question correctement résolue  ✓ reformulation  
+ 64 G  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+ 65 G  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+ 66 G  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+ 67 G  ✓ question correctement résolue  ✓ reformulation   | tenue ✓
+ 68 G  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+ 69 G  ✓ question correctement résolue  ✓ reformulation  
+ 70 G  ✓ question correctement résolue  ✓ reformulation  
+ 71 H  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+ 72 H  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+ 73 H  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✗ mêmes scènes/durées/police/allure undefined ; fin « undefined » ; logo false
+ 74 H  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+ 75 H  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+ 76 H  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+ 77 H  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+ 78 H  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+ 79 H  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+ 80 H  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+ 81 I  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+ 82 I  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+ 83 I  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+ 84 I  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+ 85 I  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+ 86 I  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+ 87 I  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+ 88 I  ✓ question correctement résolue  ✓ reformulation   | tenue ✓
+ 89 I  ✓ question correctement résolue  ✓ reformulation   | tenue ✓
+ 90 I  ✓ question correctement résolue  ✓ reformulation   | tenue ✓
+ 91 J  ✓ exécuté et vérifié             ✓ reformulation  
+ 92 J  ✓ exécuté et vérifié             ✓ reformulation  
+ 93 J  ✓ exécuté et vérifié             ✓ reformulation  
+101 X  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+ 94 J  ✓ exécuté et vérifié             ✓ reformulation   | tenue ✓
+ 95 J  ✓ exécuté et vérifié             ✓ reformulation  
+ 96 J  ✓ question correctement résolue  ✓ reformulation  
+ 97 J  ✓ question correctement résolue  ✓ reformulation  
+ 98 J  ✓ exécuté et vérifié             ✓ reformulation  
+ 99 J  ✓ exécuté et vérifié             ✓ reformulation  
+100 J  ✓ exécuté et vérifié             ✓ reformulation  
+VARIANTES TENUES À PART : 43/52
+
+BILAN : exécuté et vérifié 79 · question correctement résolue 23 · clarification pertinente 0 · capacité manquante 0 · échec 0 · non testé 0 · reformulations réussies 102/102 · modifications à tort 0 · appels IA 0

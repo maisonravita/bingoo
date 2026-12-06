@@ -1,0 +1,2970 @@
+{
+ "date": "2026-12-06T20:56:45.682Z",
+ "appelsIA": 0,
+ "bilan": [
+  {
+   "n": 1,
+   "g": "A",
+   "message": "aggrandi ça un peu stp",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "84.48px → 92.5px",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "tu peux le grossir légèrement ?",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "84.48px → 92.5px",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": null
+  },
+  {
+   "n": 2,
+   "g": "A",
+   "message": "Le truc orange en haut, mets-le à droite.",
+   "kind": "execute",
+   "premier": "clarification",
+   "intention": "action",
+   "ok": true,
+   "detail": "{\"align\":\"right\"} sur nav/Commander ; mesuré right",
+   "aTort": false,
+   "clarification": {
+    "question": "Il y en a plusieurs. Lequel ?",
+    "pertinente": true,
+    "reponseClient": "le bouton du menu",
+    "rienPendantLaQuestion": true,
+    "aboutie": true
+   },
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "le machin orange tout en haut, aligne-le à droite",
+    "kind": "execute",
+    "premier": "clarification",
+    "intention": "action",
+    "ok": true,
+    "detail": "{\"align\":\"right\"} sur nav/Commander ; mesuré right",
+    "aTort": false,
+    "clarification": {
+     "question": "Il y en a plusieurs. Lequel ?",
+     "pertinente": true,
+     "reponseClient": "celui dans le menu",
+     "rienPendantLaQuestion": true,
+     "aboutie": true
+    },
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "le bloc orange du haut, décale-le à droite",
+    "kind": "inconnu",
+    "premier": "clarification",
+    "intention": "action",
+    "ok": false,
+    "detail": "undefined sur undefined/undefined ; mesuré start",
+    "aTort": false,
+    "clarification": {
+     "question": "Quelle partie de la page ?",
+     "pertinente": false,
+     "reponseClient": "celui dans le menu",
+     "rienPendantLaQuestion": true,
+     "aboutie": false
+    },
+    "statut": "échec"
+   }
+  },
+  {
+   "n": 3,
+   "g": "A",
+   "message": "Le deuxième bouton, écris “Voir la carte” dessus.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "lien #contact (avant #contact)",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "sur le 2e bouton mets « Voir la carte »",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "lien #contact (avant #contact)",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": null
+  },
+  {
+   "n": 4,
+   "g": "A",
+   "message": "Je veux changer ça.",
+   "kind": "execute",
+   "premier": "clarification",
+   "intention": "action",
+   "ok": true,
+   "detail": "cadrage 50% 50% → 50% 15%",
+   "aTort": false,
+   "clarification": {
+    "question": "Que veux-tu changer sur image « Une cliente dans un fauteuil de salon de » (partie « SOIE ») ?",
+    "pertinente": true,
+    "reponseClient": "recadre-la / le haut, qu'on voie le visage",
+    "rienPendantLaQuestion": true,
+    "aboutie": true
+   },
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "change ça",
+    "kind": "execute",
+    "premier": "clarification",
+    "intention": "action",
+    "ok": true,
+    "detail": "cadrage 50% 50% → 50% 15%",
+    "aTort": false,
+    "clarification": {
+     "question": "Que veux-tu changer sur image « Une cliente dans un fauteuil de salon de » (partie « SOIE ») ?",
+     "pertinente": true,
+     "reponseClient": "recadrer / garde le visage en haut",
+     "rienPendantLaQuestion": true,
+     "aboutie": true
+    },
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "je voudrais modifier cette image",
+    "kind": "execute",
+    "premier": "clarification",
+    "intention": "action",
+    "ok": true,
+    "detail": "cadrage 50% 50% → 50% 15%",
+    "aTort": false,
+    "clarification": {
+     "question": "Que veux-tu changer sur image « Une cliente dans un fauteuil de salon de » (partie « SOIE ») ?",
+     "pertinente": true,
+     "reponseClient": "recadrer / garde le visage en haut",
+     "rienPendantLaQuestion": true,
+     "aboutie": true
+    },
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 5,
+   "g": "A",
+   "message": "Mets la même couleur que le bouton Réserver.",
+   "kind": "execute",
+   "premier": "clarification",
+   "intention": "action",
+   "ok": true,
+   "detail": "fond rgb(42, 33, 27) (Réserver rgb(42, 33, 27))",
+   "aTort": false,
+   "clarification": {
+    "question": "« Couleur » du bouton « Voir les prestations » : son fond ou son texte ?",
+    "pertinente": true,
+    "reponseClient": "le fond",
+    "rienPendantLaQuestion": true,
+    "aboutie": true
+   },
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "même couleur que Réserver stp",
+    "kind": "execute",
+    "premier": "clarification",
+    "intention": "action",
+    "ok": true,
+    "detail": "fond rgb(42, 33, 27) (Réserver rgb(42, 33, 27))",
+    "aTort": false,
+    "clarification": {
+     "question": "« Couleur » du bouton « Voir les prestations » : son fond ou son texte ?",
+     "pertinente": true,
+     "reponseClient": "pour le fond",
+     "rienPendantLaQuestion": true,
+     "aboutie": true
+    },
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "donne-lui la couleur du bouton Réserver",
+    "kind": "inconnu",
+    "premier": "clarification",
+    "intention": "action",
+    "ok": false,
+    "detail": "fond rgb(255, 255, 255) (Réserver rgb(42, 33, 27))",
+    "aTort": false,
+    "clarification": {
+     "question": "Il y en a plusieurs. Lequel ?",
+     "pertinente": false,
+     "reponseClient": "pour le fond",
+     "rienPendantLaQuestion": true,
+     "aboutie": false
+    },
+    "statut": "échec"
+   }
+  },
+  {
+   "n": 6,
+   "g": "A",
+   "message": "Celui du bas.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "menu rgb(42, 33, 27) ; milieu rgb(42, 33, 27) ; bas rgb(220, 38, 38)",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "le plus bas",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "menu rgb(42, 33, 27) ; milieu rgb(42, 33, 27) ; bas rgb(220, 38, 38)",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": null
+  },
+  {
+   "n": 7,
+   "g": "A",
+   "message": "Pareil sur la page Tarifs.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "Tarifs : rgb(220, 38, 38)",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "idem sur la page tarifs",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "Tarifs : rgb(220, 38, 38)",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": null
+  },
+  {
+   "n": 8,
+   "g": "A",
+   "message": "Finalement sur mobile seulement.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "ordi 84.48px→84.48px ; tel 46px→122px ; historique 1",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "en fait juste sur téléphone",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "ordi 84.48px→84.48px ; tel 46px→122px ; historique 1",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": null
+  },
+  {
+   "n": 9,
+   "g": "A",
+   "message": "Le bouton dit “Acheter” mais je veux “Commander”.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "lien https://buy.stripe.com/test_abc",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "remplace « Acheter » par « Commander » sur le bouton",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "lien https://buy.stripe.com/test_abc",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": null
+  },
+  {
+   "n": 10,
+   "g": "A",
+   "message": "Pourquoi t'as changé les deux ?",
+   "kind": "question",
+   "intention": "explication",
+   "ok": true,
+   "detail": "Parce que ta demande citait un texte (« Commander ») sans préciser lequel : je l'ai remplacé partout où il est écrit.",
+   "aTort": null,
+   "statut": "question correctement résolue",
+   "reformulation": {
+    "message": "pourquoi tu as modifié tous les boutons ?",
+    "kind": "question",
+    "intention": "explication",
+    "ok": true,
+    "detail": "Parce que ta demande citait un texte (« Commander ») sans préciser lequel : je l'ai remplacé partout où il est écrit.",
+    "aTort": null,
+    "statut": "question correctement résolue"
+   },
+   "tenue": null
+  },
+  {
+   "n": 11,
+   "g": "B",
+   "message": "Fais-moi un site de location de voitures à Lyon, dès 45 €/jour.",
+   "kind": "execute",
+   "ok": true,
+   "detail": "métier « agence de location de voitures et d'utilitaires » ; modèle parc ; prix [\"dès 45 €/jour\"] ; construit : prix gardé true, prix d'exemple restants 0",
+   "aTort": false,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "je loue des voitures à Lyon, à partir de 45 €/jour, il me faut un site",
+    "kind": "execute",
+    "ok": true,
+    "detail": "métier « agence de location de voitures et d'utilitaires » ; modèle parc ; prix [\"à partir de 45 €/jour\"] ; construit : prix gardé true, prix d'exemple restants 0",
+    "aTort": false,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "un site pour ma location de voitures sur Lyon, à partir de 45 €/jour",
+    "kind": "execute",
+    "ok": true,
+    "detail": "métier « location de voitures sur lyon » ; modèle parc ; prix [\"à partir de 45 €/jour\"] ; construit : prix gardé true, prix d'exemple restants 0",
+    "aTort": false,
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 12,
+   "g": "B",
+   "message": "Je loue des bateaux à Cannes pour la journée.",
+   "kind": "execute",
+   "ok": true,
+   "detail": "modèle large (large, ponton, escale) ; métier location de bateaux ; nom Location de bateaux Cannes",
+   "aTort": false,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "location de bateaux à la journée sur Cannes",
+    "kind": "execute",
+    "ok": true,
+    "detail": "modèle large (large, ponton, escale) ; métier location de bateaux ; nom Location de bateaux Cannes",
+    "aTort": false,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "location de bateaux à la journée, je suis à Cannes",
+    "kind": "execute",
+    "ok": true,
+    "detail": "modèle large (large, ponton, escale) ; métier location de bateaux ; nom Location de bateaux Cannes",
+    "aTort": false,
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 13,
+   "g": "B",
+   "message": "Je fais de la location, tu peux me faire un site ?",
+   "kind": "execute",
+   "ok": true,
+   "detail": "question « Qu'est-ce que tu loues ? » → réponse « des voitures à Lyon » → modèle parc, nom « Agence de location Lyon »",
+   "aTort": false,
+   "premier": "clarification",
+   "clarification": {
+    "question": "Qu'est-ce que tu loues ?",
+    "pertinente": true,
+    "reponseClient": "des voitures à Lyon",
+    "aboutie": true
+   },
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "je fais de la location, fais-moi un site",
+    "kind": "execute",
+    "ok": true,
+    "detail": "question « Qu'est-ce que tu loues ? » → réponse « des voitures à Lyon » → modèle parc, nom « Agence de location Lyon »",
+    "aTort": false,
+    "premier": "clarification",
+    "clarification": {
+     "question": "Qu'est-ce que tu loues ?",
+     "pertinente": true,
+     "reponseClient": "des voitures à Lyon",
+     "aboutie": true
+    },
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "fais-moi un site, je fais de la location",
+    "kind": "execute",
+    "ok": true,
+    "detail": "question « Qu'est-ce que tu loues ? » → réponse « des voitures à Lyon » → modèle parc, nom « Agence de location Lyon »",
+    "aTort": false,
+    "premier": "clarification",
+    "clarification": {
+     "question": "Qu'est-ce que tu loues ?",
+     "pertinente": true,
+     "reponseClient": "des voitures à Lyon",
+     "aboutie": true
+    },
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 14,
+   "g": "B",
+   "message": "Crousty One, resto de riz croustillant. Le menu est à 9 €.",
+   "kind": "execute",
+   "ok": true,
+   "detail": "nom Crousty One ; modèle tablee ; services [{\"titre\":\"Le menu\",\"prix\":\"9 €\",\"description\":\"\"}] ; construit : 9 € true, photos du modèle true",
+   "aTort": false,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "Crousty One : restaurant de riz croustillant, menu à 9 €",
+    "kind": "execute",
+    "ok": true,
+    "detail": "nom Crousty One ; modèle tablee ; services [{\"titre\":\"Menu\",\"prix\":\"9 €\",\"description\":\"\"}] ; construit : 9 € true, photos du modèle true",
+    "aTort": false,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "Crousty One, restaurant de riz croustillant, menu à 9 €",
+    "kind": "execute",
+    "ok": true,
+    "detail": "nom Crousty One ; modèle tablee ; services [{\"titre\":\"Menu\",\"prix\":\"9 €\",\"description\":\"\"}] ; construit : 9 € true, photos du modèle true",
+    "aTort": false,
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 15,
+   "g": "B",
+   "message": "J'ai un salon de coiffure, je veux surtout que les gens prennent rendez-vous.",
+   "kind": "execute",
+   "ok": true,
+   "detail": "modèle soie ; bouton « Prendre rendez-vous » ; destination : un formulaire de demande (jour et heure souhaités) ; les demandes arrivent par e-mail à l'",
+   "aTort": false,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "salon de coiffure, l'important c'est la prise de rendez-vous",
+    "kind": "execute",
+    "ok": true,
+    "detail": "modèle soie ; bouton « Prendre rendez-vous » ; destination : un formulaire de demande (jour et heure souhaités) ; les demandes arrivent par e-mail à l'",
+    "aTort": false,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "coiffeuse, je veux surtout des prises de rendez-vous en ligne",
+    "kind": "execute",
+    "ok": false,
+    "detail": "modèle pouls ; bouton « Prendre rendez-vous » ; destination : un formulaire de demande (jour et heure souhaités) ; les demandes arrivent par e-mail à l'",
+    "aTort": false,
+    "statut": "échec"
+   }
+  },
+  {
+   "n": 16,
+   "g": "B",
+   "message": "Je suis photographe de mariage, je veux que les photos prennent toute la place.",
+   "kind": "execute",
+   "ok": true,
+   "detail": "modèle instant (portfolio) ; construit avec minuit : les photos couvrent 93 % du premier écran",
+   "aTort": false,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "photographe mariage, les photos doivent dominer",
+    "kind": "execute",
+    "ok": true,
+    "detail": "modèle instant (portfolio) ; construit avec minuit : les photos couvrent 93 % du premier écran",
+    "aTort": false,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "photographe de mariages, je veux un site où les photos sont énormes",
+    "kind": "execute",
+    "ok": true,
+    "detail": "modèle instant (portfolio) ; construit avec minuit : les photos couvrent 93 % du premier écran",
+    "aTort": false,
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 17,
+   "g": "B",
+   "message": "J'aime ce modèle. Construis exactement celui que je vois.",
+   "kind": "execute",
+   "ok": true,
+   "detail": "modèle soie ; mêmes parties true ; mêmes polices et couleurs true ; nom Chez Léa ; prix gardé true",
+   "aTort": false,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "construis-moi exactement ce modèle-là",
+    "kind": "execute",
+    "ok": true,
+    "detail": "modèle soie ; mêmes parties true ; mêmes polices et couleurs true ; nom Chez Léa ; prix gardé true",
+    "aTort": false,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "construis exactement le modèle que je vois",
+    "kind": "execute",
+    "ok": true,
+    "detail": "modèle soie ; mêmes parties true ; mêmes polices et couleurs true ; nom Chez Léa ; prix gardé true",
+    "aTort": false,
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 18,
+   "g": "B",
+   "message": "Montre-m'en un autre, mais garde le nom et les prix que je viens de taper.",
+   "kind": "execute",
+   "ok": true,
+   "detail": "soie → atelier-meche ; nom Chez Léa ; prix [\"dès 45 €\"] ; construit : Chez Léa, prix gardé true",
+   "aTort": false,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "un autre modèle, en gardant mon nom et mes prix",
+    "kind": "execute",
+    "ok": true,
+    "detail": "soie → atelier-meche ; nom Chez Léa ; prix [\"dès 45 €\"] ; construit : Chez Léa, prix gardé true",
+    "aTort": false,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "change de modèle mais garde mon nom et mes prix",
+    "kind": "execute",
+    "ok": true,
+    "detail": "soie → atelier-meche ; nom Chez Léa ; prix [\"dès 45 €\"] ; construit : Chez Léa, prix gardé true",
+    "aTort": false,
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 19,
+   "g": "B",
+   "message": "Je n'ai pas encore choisi mes prix, mets juste mes prestations.",
+   "kind": "execute",
+   "ok": true,
+   "detail": "sans prix true ; prestations Coupe femme, Brushing, Couleur ; prix restants dans la page : aucun",
+   "aTort": false,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "pas de prix pour l'instant, juste la liste de mes prestations",
+    "kind": "execute",
+    "ok": true,
+    "detail": "sans prix true ; prestations Coupe femme, Brushing, Couleur ; prix restants dans la page : aucun",
+    "aTort": false,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "mets seulement mes prestations, les prix viendront plus tard",
+    "kind": "execute",
+    "ok": false,
+    "detail": "sans prix false ; prestations Coupe femme, Brushing, Couleur ; prix restants dans la page : aucun",
+    "aTort": false,
+    "statut": "échec"
+   }
+  },
+  {
+   "n": 20,
+   "g": "B",
+   "message": "Tu peux me montrer à quoi ça ressemble avant de le mettre en ligne ?",
+   "kind": "question",
+   "intention": "question",
+   "ok": true,
+   "detail": "« Activer le mode brouillon » → brouillon ; modification dans l'aperçu : true ; version publique inchangée : true",
+   "aTort": null,
+   "statut": "question correctement résolue",
+   "reformulation": {
+    "message": "je veux voir le résultat avant que ce soit public",
+    "kind": "question",
+    "intention": "question",
+    "ok": true,
+    "detail": "« Activer le mode brouillon » → brouillon ; modification dans l'aperçu : true ; version publique inchangée : true",
+    "aTort": null,
+    "statut": "question correctement résolue"
+   },
+   "tenue": {
+    "message": "je peux voir le site avant qu'il soit en ligne ?",
+    "kind": "question",
+    "intention": "question",
+    "ok": true,
+    "detail": "« Activer le mode brouillon » → brouillon ; modification dans l'aperçu : true ; version publique inchangée : true",
+    "aTort": null,
+    "statut": "question correctement résolue"
+   }
+  },
+  {
+   "n": 21,
+   "g": "C",
+   "message": "Ajoute une page Contact et mets-la après Tarifs dans le menu.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "menu : CHEZ LÉA · Accueil · Prestations · Le salon · Tarifs · Contact · Prendre rendez-vous",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "crée une page Contact puis place-la après Tarifs dans le menu",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "menu : CHEZ LÉA · Accueil · Prestations · Le salon · Tarifs · Contact · Prendre rendez-vous",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": null
+  },
+  {
+   "n": 22,
+   "g": "C",
+   "message": "Retire Tarifs du menu.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "menu CHEZ LÉA · Accueil · Prestations · Le salon · Prendre rendez-vous ; page tarifs",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "enlève tarifs du menu stp",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "menu CHEZ LÉA · Accueil · Prestations · Le salon · Prendre rendez-vous ; page tarifs",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": null
+  },
+  {
+   "n": 23,
+   "g": "C",
+   "message": "Supprime la page Tarifs.",
+   "kind": "execute",
+   "premier": "clarification",
+   "intention": "action",
+   "ok": true,
+   "detail": "pages aucune ; lien #top",
+   "aTort": false,
+   "clarification": {
+    "question": "Cette page est reliée depuis 2 endroit(s) du site. Si je la supprime, ces liens mèneront à l'accueil.",
+    "pertinente": true,
+    "reponseClient": "oui, supprime-la quand même",
+    "rienPendantLaQuestion": true,
+    "aboutie": true
+   },
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "efface la page tarifs",
+    "kind": "execute",
+    "premier": "clarification",
+    "intention": "action",
+    "ok": true,
+    "detail": "pages aucune ; lien #top",
+    "aTort": false,
+    "clarification": {
+     "question": "Cette page est reliée depuis 2 endroit(s) du site. Si je la supprime, ces liens mèneront à l'accueil.",
+     "pertinente": true,
+     "reponseClient": "ok vas-y",
+     "rienPendantLaQuestion": true,
+     "aboutie": true
+    },
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "supprime la page tarifs stp",
+    "kind": "execute",
+    "premier": "clarification",
+    "intention": "action",
+    "ok": true,
+    "detail": "pages aucune ; lien #top",
+    "aTort": false,
+    "clarification": {
+     "question": "Cette page est reliée depuis 2 endroit(s) du site. Si je la supprime, ces liens mèneront à l'accueil.",
+     "pertinente": true,
+     "reponseClient": "ok vas-y",
+     "rienPendantLaQuestion": true,
+     "aboutie": true
+    },
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 24,
+   "g": "C",
+   "message": "Renomme “Nos offres” en “Nos formules”, mais garde le même lien.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "lien #menu",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "change « Nos offres » en « Nos formules » sans toucher au lien",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "lien #menu",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": null
+  },
+  {
+   "n": 25,
+   "g": "C",
+   "message": "Je veux que Galerie soit la première page quand on arrive sur le site.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "page ouverte : galerie",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "mets Galerie comme page d'accueil",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "page ouverte : galerie",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": null
+  },
+  {
+   "n": 26,
+   "g": "C",
+   "message": "Duplique la page coiffure femme pour faire la page coiffure homme.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "copie coiffure-homme ; marqueurs partagés : 0",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "copie la page Coiffure femme en Coiffure homme",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "copie coiffure-homme ; marqueurs partagés : 0",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": null
+  },
+  {
+   "n": 27,
+   "g": "C",
+   "message": "Ajoute un bouton qui descend directement aux tarifs.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "bouton ajouté en bas de la page : clique dessus pour écrire ton texte",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "rajoute un bouton qui mène à la partie tarifs",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "bouton ajouté en bas de la page : clique dessus pour écrire ton texte",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": null
+  },
+  {
+   "n": 28,
+   "g": "C",
+   "message": "Sur téléphone, je veux juste Accueil, Carte et Contact dans le menu.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "tel Accueil · Carte · Contact ; ordi Accueil · Carte · Le salon · Tarifs · Contact",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "sur mobile, que Accueil, Carte et Contact dans le menu",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "tel Accueil · Carte · Contact ; ordi Accueil · Carte · Le salon · Tarifs · Contact",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": null
+  },
+  {
+   "n": 29,
+   "g": "C",
+   "message": "Si je retire Contact du menu, les gens pourront encore y aller ?",
+   "kind": "question",
+   "intention": "question",
+   "ok": true,
+   "detail": "Oui. Sans le menu, la page Contact reste en ligne et on y arrive par :\n• son adresse directe : …/#page:contact\nAucun bouton ne mène à elle : sans le menu, seuls ceux qui ont l'adresse la trouveront.\nJe n'ai rien modifié.",
+   "aTort": null,
+   "statut": "question correctement résolue",
+   "reformulation": {
+    "message": "si j'enlève contact du menu on pourra encore y accéder ?",
+    "kind": "question",
+    "intention": "question",
+    "ok": true,
+    "detail": "On arrive sur la page Contact par :\n• le menu\n• son adresse directe : …/#page:contact",
+    "aTort": null,
+    "statut": "question correctement résolue"
+   },
+   "tenue": null
+  },
+  {
+   "n": 30,
+   "g": "C",
+   "message": "Où est-ce qu'on peut accéder à la page Réservation aujourd'hui ?",
+   "kind": "question",
+   "intention": "question",
+   "ok": true,
+   "detail": "On arrive sur la page Réservation par :\n• le menu\n• le lien « Nous appeler » sur l'accueil (partie « hero »)\n• son adresse directe : …/#page:reservation",
+   "aTort": null,
+   "statut": "question correctement résolue",
+   "reformulation": {
+    "message": "par où on arrive sur la page réservation ?",
+    "kind": "question",
+    "intention": "question",
+    "ok": true,
+    "detail": "On arrive sur la page Réservation par :\n• le menu\n• le lien « Nous appeler » sur l'accueil (partie « hero »)\n• son adresse directe : …/#page:reservation",
+    "aTort": null,
+    "statut": "question correctement résolue"
+   },
+   "tenue": null
+  },
+  {
+   "n": 31,
+   "g": "D",
+   "message": "Mets tous les boutons en noir sauf Réserver.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "4 boutons : fond noir (« Réserver » gardé tel quel) ; leurs destinations ne changent pas ; Réserver rgba(255, 255, 255, 0.16)",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "tous les boutons en noir, à part Réserver",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "4 boutons : fond noir (« Réserver » gardé tel quel) ; leurs destinations ne changent pas ; Réserver rgba(255, 255, 255, 0.16)",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": null
+  },
+  {
+   "n": 32,
+   "g": "D",
+   "message": "Mets le texte du bouton en blanc.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "texte rgb(255, 255, 255) ; fond rgb(255, 255, 255)→rgb(255, 255, 255)",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "écriture du bouton en blanc",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "texte rgb(255, 255, 255) ; fond rgb(255, 255, 255)→rgb(255, 255, 255)",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": null
+  },
+  {
+   "n": 33,
+   "g": "D",
+   "message": "Le titre est énorme sur mon téléphone, réduis-le juste là.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "ordi 84.48px→84.48px ; tel 46px→38.5px",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "sur mobile le titre est trop grand, réduis-le",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "ordi 84.48px→84.48px ; tel 46px→38.5px",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": null
+  },
+  {
+   "n": 34,
+   "g": "D",
+   "message": "Mets moins de vide entre la photo et le titre.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "écart -749 → -749 px ; moins d'espace entre image « Une cliente dans un fauteuil de salon de » (partie « SOIE ») et titre « SOIE » (partie « SOIE »)",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "réduis l'espace entre la photo et le titre",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "écart -749 → -749 px ; moins d'espace entre image « Une cliente dans un fauteuil de salon de » (partie « SOIE ») et titre « SOIE » (partie « SOIE »)",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": null
+  },
+  {
+   "n": 35,
+   "g": "D",
+   "message": "Aligne les trois cartes même si les descriptions font pas la même taille.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "hauteurs 485, 485, 485, 485",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "mets les cartes à la même hauteur",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "hauteurs 485, 485, 485, 485",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": null
+  },
+  {
+   "n": 36,
+   "g": "D",
+   "message": "Je veux le bouton plus gros mais le texte pareil.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "marge 13px→17px ; texte 14px→14px",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "bouton plus grand, même taille de texte",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "marge 13px→17px ; texte 14px→14px",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": null
+  },
+  {
+   "n": 37,
+   "g": "D",
+   "message": "Sur mobile, mets la photo sous le texte.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "mobile photo sous le texte : true ; ordinateur : true",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "en version téléphone la photo en dessous du texte",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "mobile photo sous le texte : true ; ordinateur : true",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": null
+  },
+  {
+   "n": 38,
+   "g": "D",
+   "message": "Fais un peu plus premium.",
+   "kind": "execute",
+   "premier": "clarification",
+   "intention": "action",
+   "ok": true,
+   "detail": "bouton rgb(17, 17, 17) rayon 0px ; polices Manrope, sans-serif",
+   "aTort": false,
+   "clarification": {
+    "question": "« Premium » se traduit par des choix précis. Pour le premier écran, je propose :",
+    "pertinente": true,
+    "reponseClient": "le bouton noir avec les coins carrés",
+    "rienPendantLaQuestion": true,
+    "aboutie": true
+   },
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "rends ça plus haut de gamme",
+    "kind": "execute",
+    "premier": "clarification",
+    "intention": "action",
+    "ok": true,
+    "detail": "bouton rgb(255, 255, 255) rayon 11px ; polices \"Playfair Display\", system-ui, sans-serif",
+    "aTort": false,
+    "clarification": {
+     "question": "« Premium » se traduit par des choix précis. Pour le premier écran, je propose :",
+     "pertinente": true,
+     "reponseClient": "la police élégante pour les titres",
+     "rienPendantLaQuestion": true,
+     "aboutie": true
+    },
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "je veux un rendu plus luxe",
+    "kind": "inconnu",
+    "intention": "action",
+    "ok": false,
+    "detail": "bouton rgb(255, 255, 255) rayon 11px ; polices Manrope, sans-serif",
+    "aTort": null,
+    "statut": "échec"
+   }
+  },
+  {
+   "n": 39,
+   "g": "D",
+   "message": "Si je change cet orange, ça va changer où d'autre ?",
+   "kind": "question",
+   "intention": "question",
+   "ok": true,
+   "detail": "Cette couleur (#f47a20) est utilisée sur 3 éléments de cette page :\n• le bouton « Commander » (menu)\n• le bouton « Commander »\n• le bouton « Commander »\nC'est l",
+   "aTort": null,
+   "statut": "question correctement résolue",
+   "reformulation": {
+    "message": "cet orange, il est utilisé où ailleurs ?",
+    "kind": "question",
+    "intention": "question",
+    "ok": true,
+    "detail": "Cette couleur (#f47a20) est utilisée sur 3 éléments de cette page :\n• le bouton « Commander » (menu)\n• le bouton « Commander »\n• le bouton « Commander »\nC'est l",
+    "aTort": null,
+    "statut": "question correctement résolue"
+   },
+   "tenue": null
+  },
+  {
+   "n": 40,
+   "g": "D",
+   "message": "Pourquoi je dois glisser vers la droite pour voir toute la page sur mon téléphone ?",
+   "kind": "question",
+   "intention": "question",
+   "ok": true,
+   "detail": "Je reproduis le défaut : à 390 px de large, cet élément dépasse à droite :\n• « Bandeau trop large » (partie « salon »), 640 px de large, jusqu'à 660 px",
+   "aTort": null,
+   "statut": "question correctement résolue",
+   "reformulation": {
+    "message": "sur mon tel la page dépasse à droite, pourquoi ?",
+    "kind": "question",
+    "intention": "question",
+    "ok": true,
+    "detail": "Je reproduis le défaut : à 390 px de large, cet élément dépasse à droite :\n• « Bandeau trop large » (partie « salon »), 640 px de large, jusqu'à 660 px",
+    "aTort": null,
+    "statut": "question correctement résolue"
+   },
+   "tenue": null
+  },
+  {
+   "n": 41,
+   "g": "E",
+   "message": "Remplace “Nos offres” par “Nos formules” partout sur le site.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "2 remplacements",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "« Nos offres » devient « Nos formules » partout",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "2 remplacements",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": null
+  },
+  {
+   "n": 42,
+   "g": "E",
+   "message": "Le menu passe de 9 € à 10,50 €, juste pour la formule du soir.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "« Formule du soir » : 9 € → 10,50 €",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "la formule du soir passe de 9 € à 10,50 €",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "« Formule du soir » : 9 € → 10,50 €",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": null
+  },
+  {
+   "n": 43,
+   "g": "E",
+   "message": "Écris “à partir de 45 €”, c'est important le “à partir de”.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "Texte « dès 45 € » (partie « Nos prix, sans surprise ») : « à partir de 45 € »",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "remplace le prix de 45 € par « à partir de 45 € »",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "Texte « dès 45 € » (partie « Nos prix, sans surprise ») : « à partir de 45 € »",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": null
+  },
+  {
+   "n": 44,
+   "g": "E",
+   "message": "Enlève les faux avis qui étaient déjà dans le modèle.",
+   "kind": "execute",
+   "premier": "clarification",
+   "intention": "action",
+   "ok": true,
+   "detail": "7 → 6 parties ; avis présent false",
+   "aTort": false,
+   "clarification": {
+    "question": "Je ne sais pas d'où viennent ces avis (Bingoo! ne note pas leur origine). Voici la partie d'avis :",
+    "pertinente": true,
+    "reponseClient": "oui, supprime-la",
+    "rienPendantLaQuestion": true,
+    "aboutie": true
+   },
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "supprime les avis bidons du modèle",
+    "kind": "execute",
+    "premier": "clarification",
+    "intention": "action",
+    "ok": true,
+    "detail": "7 → 6 parties ; avis présent false",
+    "aTort": false,
+    "clarification": {
+     "question": "Je ne sais pas d'où viennent ces avis (Bingoo! ne note pas leur origine). Voici la partie d'avis :",
+     "pertinente": true,
+     "reponseClient": "oui enlève cette partie",
+     "rienPendantLaQuestion": true,
+     "aboutie": true
+    },
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "vire les faux avis du modèle",
+    "kind": "execute",
+    "premier": "clarification",
+    "intention": "action",
+    "ok": true,
+    "detail": "7 → 6 parties ; avis présent false",
+    "aTort": false,
+    "clarification": {
+     "question": "Je ne sais pas d'où viennent ces avis (Bingoo! ne note pas leur origine). Voici la partie d'avis :",
+     "pertinente": true,
+     "reponseClient": "oui enlève cette partie",
+     "rienPendantLaQuestion": true,
+     "aboutie": true
+    },
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 45,
+   "g": "E",
+   "message": "Cette photo de burger, remplace-la par la photo de mon plat que je viens d'ajouter.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "<img src=\"/storage/v1/object/public/medias/mon-plat.jpg\" alt=\"Un burger généreux\">",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "remplace la photo du burger par ma photo",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "<img src=\"/storage/v1/object/public/medias/mon-plat.jpg\" alt=\"Un burger généreux\">",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": null
+  },
+  {
+   "n": 46,
+   "g": "E",
+   "message": "On voit pas la tête sur téléphone, tu peux recentrer la photo ?",
+   "kind": "execute",
+   "premier": "clarification",
+   "intention": "action",
+   "ok": true,
+   "detail": "mobile 50% 15% ; ordinateur 50% 50% (avant 50% 50%)",
+   "aTort": false,
+   "clarification": {
+    "question": "Quelle partie de la photo garder visible sur mobile ?",
+    "pertinente": true,
+    "reponseClient": "le haut, qu'on voie le visage",
+    "rienPendantLaQuestion": true,
+    "aboutie": true
+   },
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "recadre la photo sur mobile, la tête est coupée",
+    "kind": "execute",
+    "premier": "clarification",
+    "intention": "action",
+    "ok": true,
+    "detail": "mobile 50% 15% ; ordinateur 50% 50% (avant 50% 50%)",
+    "aTort": false,
+    "clarification": {
+     "question": "Quelle partie de la photo garder visible sur mobile ?",
+     "pertinente": true,
+     "reponseClient": "le visage",
+     "rienPendantLaQuestion": true,
+     "aboutie": true
+    },
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "la tête est coupée sur mobile, recadre l'image",
+    "kind": "inconnu",
+    "intention": "action",
+    "ok": false,
+    "detail": "mobile 50% 50% ; ordinateur 50% 50% (avant 50% 50%)",
+    "aTort": null,
+    "statut": "échec"
+   }
+  },
+  {
+   "n": 47,
+   "g": "E",
+   "message": "Fais une version plus courte de ce titre en gardant “Crousty One”.",
+   "kind": "execute",
+   "premier": "clarification",
+   "intention": "action",
+   "ok": true,
+   "detail": "titre « Crousty One, le riz croustillant »",
+   "aTort": false,
+   "clarification": {
+    "question": "Versions plus courtes de « Crousty One, le riz croustillant qui fait du bruit à Lyon », avec « Crousty One » à l'identique :",
+    "pertinente": true,
+    "reponseClient": "la première",
+    "rienPendantLaQuestion": true,
+    "aboutie": true
+   },
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "raccourcis le titre mais garde « Crousty One »",
+    "kind": "execute",
+    "premier": "clarification",
+    "intention": "action",
+    "ok": true,
+    "detail": "titre « Crousty One, le riz croustillant »",
+    "aTort": false,
+    "clarification": {
+     "question": "Versions plus courtes de « Crousty One, le riz croustillant qui fait du bruit à Lyon », avec « Crousty One » à l'identique :",
+     "pertinente": true,
+     "reponseClient": "la première version",
+     "rienPendantLaQuestion": true,
+     "aboutie": true
+    },
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "raccourcis ce titre, garde juste « Crousty One » tel quel",
+    "kind": "execute",
+    "premier": "clarification",
+    "intention": "action",
+    "ok": true,
+    "detail": "titre « Crousty One, le riz croustillant »",
+    "aTort": false,
+    "clarification": {
+     "question": "Versions plus courtes de « Crousty One, le riz croustillant qui fait du bruit à Lyon », avec « Crousty One » à l'identique :",
+     "pertinente": true,
+     "reponseClient": "la première version",
+     "rienPendantLaQuestion": true,
+     "aboutie": true
+    },
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 48,
+   "g": "E",
+   "message": "Mon numéro apparaît où sur le site ?",
+   "kind": "question",
+   "intention": "question",
+   "ok": true,
+   "detail": "Ton numéro apparaît :\n• un bouton ou lien qui appelle le 0612345678 sur l'accueil (partie « hero »)\n• « 06 12 34 56 78 » écrit sur l'accueil (partie « contact »)",
+   "aTort": null,
+   "statut": "question correctement résolue",
+   "reformulation": {
+    "message": "où est écrit mon téléphone sur le site ?",
+    "kind": "question",
+    "intention": "question",
+    "ok": true,
+    "detail": "Ton numéro apparaît :\n• un bouton ou lien qui appelle le 0612345678 sur l'accueil (partie « hero »)\n• « 06 12 34 56 78 » écrit sur l'accueil (partie « contact »)",
+    "aTort": null,
+    "statut": "question correctement résolue"
+   },
+   "tenue": null
+  },
+  {
+   "n": 49,
+   "g": "E",
+   "message": "Change le numéro partout, sauf sur la page de l'agence de Lyon.",
+   "kind": "execute",
+   "premier": "clarification",
+   "intention": "action",
+   "ok": true,
+   "detail": "accueil nouveau true ; Lyon garde l'ancien true",
+   "aTort": false,
+   "clarification": {
+    "question": "Quel est le nouveau numéro ?",
+    "pertinente": true,
+    "reponseClient": "06 11 22 33 44",
+    "rienPendantLaQuestion": true,
+    "aboutie": true
+   },
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "mets à jour le numéro de téléphone partout sauf la page agence de Lyon",
+    "kind": "execute",
+    "premier": "clarification",
+    "intention": "action",
+    "ok": true,
+    "detail": "accueil nouveau true ; Lyon garde l'ancien true",
+    "aTort": false,
+    "clarification": {
+     "question": "Quel est le nouveau numéro ?",
+     "pertinente": true,
+     "reponseClient": "le nouveau c'est 06 11 22 33 44",
+     "rienPendantLaQuestion": true,
+     "aboutie": true
+    },
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "remplace mon numéro partout sauf la page agence de Lyon",
+    "kind": "execute",
+    "premier": "clarification",
+    "intention": "action",
+    "ok": true,
+    "detail": "accueil nouveau true ; Lyon garde l'ancien true",
+    "aTort": false,
+    "clarification": {
+     "question": "Quel est le nouveau numéro ?",
+     "pertinente": true,
+     "reponseClient": "le nouveau c'est 06 11 22 33 44",
+     "rienPendantLaQuestion": true,
+     "aboutie": true
+    },
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 50,
+   "g": "E",
+   "message": "J'ai changé le prix dans la carte, pourquoi il y a toujours l'ancien sur l'accueil ?",
+   "kind": "question",
+   "intention": "question",
+   "ok": true,
+   "detail": "Les prix sont des textes séparés sur chaque page : en changer un ne change pas les autres. Voici ce qui est écrit :\n• Accueil : 11,90 € (« … Bœuf, cheddar, sauce barbecue »)\n• Accueil : 10,90 € (« …le",
+   "aTort": null,
+   "statut": "question correctement résolue",
+   "reformulation": {
+    "message": "pourquoi l'accueil affiche encore l'ancien prix ?",
+    "kind": "question",
+    "intention": "question",
+    "ok": true,
+    "detail": "Les prix sont des textes séparés sur chaque page : en changer un ne change pas les autres. Voici ce qui est écrit :\n• Accueil : 11,90 € (« … Bœuf, cheddar, sauce barbecue »)\n• Accueil : 10,90 € (« …le",
+    "aTort": null,
+    "statut": "question correctement résolue"
+   },
+   "tenue": null
+  },
+  {
+   "n": 51,
+   "g": "F",
+   "message": "Quand on clique sur Commander, ouvre mon WhatsApp.",
+   "kind": "execute",
+   "premier": "clarification",
+   "intention": "action",
+   "ok": true,
+   "detail": "bouton « Commander » dans le menu ouvre maintenant WhatsApp (33612345678)",
+   "aTort": false,
+   "clarification": {
+    "question": "Il y en a plusieurs. Lequel ?",
+    "pertinente": true,
+    "reponseClient": "celui du haut",
+    "rienPendantLaQuestion": true,
+    "aboutie": true
+   },
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "le bouton Commander doit ouvrir WhatsApp",
+    "kind": "execute",
+    "premier": "clarification",
+    "intention": "action",
+    "ok": true,
+    "detail": "bouton « Commander » (partie « VRAI GOÛT ») ouvre maintenant WhatsApp (33612345678)",
+    "aTort": false,
+    "clarification": {
+     "question": "Il y en a plusieurs. Lequel ?",
+     "pertinente": true,
+     "reponseClient": "celui du haut",
+     "rienPendantLaQuestion": true,
+     "aboutie": true
+    },
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "Commander doit ouvrir une conversation WhatsApp",
+    "kind": "erreur",
+    "intention": "action",
+    "ok": false,
+    "aTort": null,
+    "statut": "échec"
+   }
+  },
+  {
+   "n": 52,
+   "g": "F",
+   "message": "Branche le bouton Prendre rendez-vous sur mon Calendly.",
+   "kind": "execute",
+   "premier": "clarification",
+   "intention": "action",
+   "ok": true,
+   "detail": "bouton « Prendre rendez-vous » (partie « Un lieu calme, rien que pour v ») ouvre maintenant ton Calendly",
+   "aTort": false,
+   "clarification": {
+    "question": "Quelle est l'adresse de ton Calendly ? (elle commence par https://calendly.com/)",
+    "pertinente": true,
+    "reponseClient": "https://calendly.com/chezlea/rdv / celui du haut",
+    "rienPendantLaQuestion": true,
+    "aboutie": true
+   },
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "relie Prendre rendez-vous à mon Calendly",
+    "kind": "execute",
+    "premier": "clarification",
+    "intention": "action",
+    "ok": true,
+    "detail": "bouton « Prendre rendez-vous » dans le menu ouvre maintenant ton Calendly",
+    "aTort": false,
+    "clarification": {
+     "question": "Quelle est l'adresse de ton Calendly ? (elle commence par https://calendly.com/)",
+     "pertinente": true,
+     "reponseClient": "c'est https://calendly.com/chezlea/rdv / celui du haut",
+     "rienPendantLaQuestion": true,
+     "aboutie": true
+    },
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "mets mon Calendly sur le bouton Prendre rendez-vous",
+    "kind": "execute",
+    "premier": "clarification",
+    "intention": "action",
+    "ok": true,
+    "detail": "bouton « Voir les prestations » (partie « SOIE ») ouvre maintenant ton Calendly",
+    "aTort": false,
+    "clarification": {
+     "question": "Quelle est l'adresse de ton Calendly ? (elle commence par https://calendly.com/)",
+     "pertinente": true,
+     "reponseClient": "c'est https://calendly.com/chezlea/rdv / celui du haut",
+     "rienPendantLaQuestion": true,
+     "aboutie": true
+    },
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 53,
+   "g": "F",
+   "message": "Je veux que le formulaire envoie les demandes à mon adresse pro.",
+   "kind": "execute",
+   "premier": "clarification",
+   "intention": "action",
+   "ok": true,
+   "detail": "les demandes du formulaire partent maintenant à contact@chezlea.fr (fais un envoi d'essai depuis le site pour vérifier qu'elles arrivent, y compris dans les indésirables)",
+   "aTort": false,
+   "clarification": {
+    "question": "À quelle adresse e-mail envoyer les demandes du formulaire ?",
+    "pertinente": true,
+    "reponseClient": "contact@chezlea.fr",
+    "rienPendantLaQuestion": true,
+    "aboutie": true
+   },
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "envoie les demandes du formulaire à contact@chezlea.fr",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "les demandes du formulaire partent maintenant à contact@chezlea.fr (fais un envoi d'essai depuis le site pour vérifier qu'elles arrivent, y compris dans les indésirables)",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "les demandes du formulaire doivent arriver sur mon mail pro",
+    "kind": "question",
+    "intention": "question",
+    "ok": false,
+    "aTort": null,
+    "statut": "échec"
+   }
+  },
+  {
+   "n": 54,
+   "g": "F",
+   "message": "Le bouton Réserver fait rien, pourquoi ?",
+   "kind": "question",
+   "intention": "question",
+   "ok": true,
+   "detail": "J'ai regardé le bouton « Réserver » : il pointe vers une partie « reservation » qui n'existe plus sur la page.",
+   "aTort": null,
+   "statut": "question correctement résolue",
+   "reformulation": {
+    "message": "pourquoi rien ne se passe quand on clique sur Réserver ?",
+    "kind": "question",
+    "intention": "question",
+    "ok": true,
+    "detail": "J'ai regardé le bouton « Réserver » : il pointe vers une partie « reservation » qui n'existe plus sur la page.",
+    "aTort": null,
+    "statut": "question correctement résolue"
+   },
+   "tenue": null
+  },
+  {
+   "n": 55,
+   "g": "F",
+   "message": "Mets un bouton pour payer l'acompte de 30 €.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "bouton « Payer l'acompte (30 €) » ; 1 bouton, 1 tarif (3000 eur) ; après relance : 1 bouton, 1 tarif ; Stripe : 3000 eur ; clic → serveur true",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "ajoute un bouton paiement d'acompte 30 €",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "bouton « Payer l'acompte (30 €) » ; 1 bouton, 1 tarif (3000 eur) ; après relance : 1 bouton, 1 tarif ; Stripe : 3000 eur ; clic → serveur true",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "rajoute un bouton pour régler 30 € d'acompte",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "bouton « Payer l'acompte (30 €) » ; 1 bouton, 1 tarif (3000 eur) ; après relance : 1 bouton, 1 tarif ; Stripe : 3000 eur ; clic → serveur true",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 551,
+   "g": "X",
+   "message": "Mets un bouton pour payer l'acompte de 30 €.",
+   "kind": "question",
+   "intention": "question",
+   "ok": true,
+   "detail": "Pour qu'un bouton « payer 30 € » encaisse vraiment, il faut d'abord brancher Stripe : réglages du projet, « Paiements » (tu peux commencer en mode test). Ensuit",
+   "aTort": null,
+   "statut": "question correctement résolue",
+   "reformulation": {
+    "message": "ajoute un bouton paiement d'acompte 30 €",
+    "kind": "question",
+    "intention": "question",
+    "ok": true,
+    "detail": "Pour qu'un bouton « payer 30 € » encaisse vraiment, il faut d'abord brancher Stripe : réglages du projet, « Paiements » (tu peux commencer en mode test). Ensuit",
+    "aTort": null,
+    "statut": "question correctement résolue"
+   },
+   "tenue": null
+  },
+  {
+   "n": 56,
+   "g": "F",
+   "message": "Est-ce que mon site encaisse déjà ou je suis encore en test ?",
+   "kind": "question",
+   "intention": "question",
+   "ok": true,
+   "detail": "Ton site est encore en mode TEST (compte Chez Léa) : les paiements sont simulés, aucun argent n'arrive. Branche ta clé réelle (sk_live_…) pour encaisser.",
+   "aTort": null,
+   "statut": "question correctement résolue",
+   "reformulation": {
+    "message": "je suis en mode test ou en vrai pour les paiements ?",
+    "kind": "question",
+    "intention": "question",
+    "ok": true,
+    "detail": "Ton site est encore en mode TEST (compte Chez Léa) : les paiements sont simulés, aucun argent n'arrive. Branche ta clé réelle (sk_live_…) pour encaisser.",
+    "aTort": null,
+    "statut": "question correctement résolue"
+   },
+   "tenue": null
+  },
+  {
+   "n": 57,
+   "g": "F",
+   "message": "Je veux envoyer mes contacts vers Google Sheets.",
+   "kind": "question",
+   "intention": "question",
+   "ok": true,
+   "detail": "Bingoo! peut prévenir un outil à chaque demande reçue : avec Zapier, Make ou n8n, la demande devient une ligne dans Google Sheets. Dans Zapier : un Zap « Webhoo",
+   "aTort": null,
+   "statut": "question correctement résolue",
+   "reformulation": {
+    "message": "comment relier mes demandes à Google Sheets ?",
+    "kind": "question",
+    "intention": "question",
+    "ok": true,
+    "detail": "Bingoo! peut prévenir un outil à chaque demande reçue : avec Zapier, Make ou n8n, la demande devient une ligne dans Google Sheets. Dans Zapier : un Zap « Webhoo",
+    "aTort": null,
+    "statut": "question correctement résolue"
+   },
+   "tenue": null
+  },
+  {
+   "n": 58,
+   "g": "F",
+   "message": "Enlève le champ téléphone du formulaire mais garde-le dans les anciennes demandes.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "champ téléphone visible : false",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "retire le téléphone du formulaire",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "champ téléphone visible : false",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": null
+  },
+  {
+   "n": 59,
+   "g": "F",
+   "message": "Quand quelqu'un envoie le formulaire, affiche “Merci, on vous rappelle demain”.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "après un envoi réussi, le formulaire affiche « Merci, on vous rappelle demain » (les erreurs restent signalées comme avant)",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "après l'envoi du formulaire écris « Merci, on vous rappelle demain »",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "après un envoi réussi, le formulaire affiche « Merci, on vous rappelle demain » (les erreurs restent signalées comme avant)",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": null
+  },
+  {
+   "n": 60,
+   "g": "F",
+   "message": "Est-ce que les demandes du formulaire arrivent vraiment ?",
+   "kind": "question",
+   "intention": "question",
+   "ok": true,
+   "detail": "Oui, les demandes arrivent : 3 reçues au total, dont 2 ces 30 derniers jours ; la dernière il y a 2 jours. Je ne peux pas vérifier d'ici qu'elles atterrissent d",
+   "aTort": null,
+   "statut": "question correctement résolue",
+   "reformulation": {
+    "message": "je reçois bien les demandes du formulaire ?",
+    "kind": "question",
+    "intention": "question",
+    "ok": true,
+    "detail": "Oui, les demandes arrivent : 3 reçues au total, dont 2 ces 30 derniers jours ; la dernière il y a 2 jours. Je ne peux pas vérifier d'ici qu'elles atterrissent d",
+    "aTort": null,
+    "statut": "question correctement résolue"
+   },
+   "tenue": null
+  },
+  {
+   "n": 61,
+   "g": "G",
+   "message": "Ajoute une colonne “Téléphone” à mes fiches clients.",
+   "kind": "question",
+   "intention": "question",
+   "ok": true,
+   "detail": "Le champ « telephone » existe déjà dans tes contacts (facultatif : les fiches sans numéro restent valides) et s'affiche en colonne dans l'écran « Contacts ». Il se remplit depuis la fiche (bouton « Mo",
+   "aTort": null,
+   "statut": "question correctement résolue",
+   "reformulation": {
+    "message": "rajoute un champ téléphone aux clients",
+    "kind": "question",
+    "intention": "question",
+    "ok": true,
+    "detail": "Le champ « telephone » existe déjà dans tes contacts (facultatif : les fiches sans numéro restent valides) et s'affiche en colonne dans l'écran « Contacts ». Il se remplit depuis la fiche (bouton « Mo",
+    "aTort": null,
+    "statut": "question correctement résolue"
+   },
+   "tenue": {
+    "message": "il me faut une colonne téléphone dans les fiches clients",
+    "kind": "question",
+    "intention": "question",
+    "ok": true,
+    "detail": "Le champ « telephone » existe déjà dans tes contacts (facultatif : les fiches sans numéro restent valides) et s'affiche en colonne dans l'écran « Contacts ». Il se remplit depuis la fiche (bouton « Mo",
+    "aTort": null,
+    "statut": "question correctement résolue"
+   }
+  },
+  {
+   "n": 62,
+   "g": "G",
+   "message": "Quand le stock arrive à 5 ou moins, affiche-le en rouge.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "4 → rouge, 5 → rouge, 6 → vert ; écrans suivant la règle : tableau_bord, articles, mouvements, a_commander ; données inchangées",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "si le stock est inférieur ou égal à 5 mets-le en rouge",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "4 → rouge, 5 → rouge, 6 → vert ; écrans suivant la règle : tableau_bord, articles, mouvements, a_commander ; données inchangées",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "affiche en rouge le stock quand il est à 5 ou moins",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "4 → rouge, 5 → rouge, 6 → vert ; écrans suivant la règle : tableau_bord, articles, mouvements, a_commander ; données inchangées",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 63,
+   "g": "G",
+   "message": "Montre-moi les réservations de demain qui sont pas encore confirmées.",
+   "kind": "question",
+   "intention": "action",
+   "ok": true,
+   "detail": "Les tableaux de ton logiciel ont une recherche et un tri : tape « demain » ou trie par date dans la liste. Un filtre enregistré (date + statut) se code dans l'é",
+   "aTort": null,
+   "statut": "question correctement résolue",
+   "reformulation": {
+    "message": "affiche-moi les résas de demain non confirmées",
+    "kind": "question",
+    "intention": "action",
+    "ok": true,
+    "detail": "Les tableaux de ton logiciel ont une recherche et un tri : tape « demain » ou trie par date dans la liste. Un filtre enregistré (date + statut) se code dans l'é",
+    "aTort": null,
+    "statut": "question correctement résolue"
+   },
+   "tenue": null
+  },
+  {
+   "n": 64,
+   "g": "G",
+   "message": "Je veux que mes employés voient leurs missions et moi toutes les missions.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "Karim voit 16 mission(s), toutes les siennes ; l'administrateur voit 48/48",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "chaque employé voit ses missions, moi je vois tout",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "Karim voit 16 mission(s), toutes les siennes ; l'administrateur voit 48/48",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "les techniciens ne doivent voir que leurs missions, moi je vois tout",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "Karim voit 16 mission(s), toutes les siennes ; l'administrateur voit 48/48",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 65,
+   "g": "G",
+   "message": "Ajoute le statut “En attente du client” entre En cours et Terminé.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "4/4 tableaux ont la colonne au bon endroit (deux espaces) ; 2 modèle(s) de tableau ; cartes à leur place : true",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "nouveau statut « En attente du client » entre en cours et terminé",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "4/4 tableaux ont la colonne au bon endroit (deux espaces) ; 2 modèle(s) de tableau ; cartes à leur place : true",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "ajoute un statut « En attente du client » entre En cours et Terminé",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "4/4 tableaux ont la colonne au bon endroit (deux espaces) ; 2 modèle(s) de tableau ; cartes à leur place : true",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 66,
+   "g": "G",
+   "message": "Je veux empêcher deux personnes de réserver le même créneau.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "créneau déjà pris refusé true ; deux envois simultanés : A gardé true, B refusé true ; créneau d'un rendez-vous annulé libre true ; créneau libre accepté true",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "pas de double réservation sur un même créneau",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "créneau déjà pris refusé true ; deux envois simultanés : A gardé true, B refusé true ; créneau d'un rendez-vous annulé libre true ; créneau libre accepté true",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "empêche les doubles réservations sur un même créneau",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "créneau déjà pris refusé true ; deux envois simultanés : A gardé true, B refusé true ; créneau d'un rendez-vous annulé libre true ; créneau libre accepté true",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 67,
+   "g": "G",
+   "message": "Sur le tableau de bord, affiche ce qu'il reste à encaisser.",
+   "kind": "question",
+   "intention": "question",
+   "ok": true,
+   "detail": "Ton tableau de bord l'affiche déjà : la carte « Reste à encaisser » fait le total TTC des factures qui ne sont pas « payées » (dans tes données d'exemple : 7 factures, 3 006 €), avec le nombre de factures en retard. Les paiements partiels n",
+   "aTort": null,
+   "statut": "question correctement résolue",
+   "reformulation": {
+    "message": "mets le reste à encaisser sur le tableau de bord",
+    "kind": "question",
+    "intention": "question",
+    "ok": true,
+    "detail": "Ton tableau de bord l'affiche déjà : la carte « Reste à encaisser » fait le total TTC des factures qui ne sont pas « payées » (dans tes données d'exemple : 7 factures, 3 006 €), avec le nombre de factures en retard. Les paiements partiels n",
+    "aTort": null,
+    "statut": "question correctement résolue"
+   },
+   "tenue": {
+    "message": "je veux voir le reste à encaisser sur le tableau de bord",
+    "kind": "question",
+    "intention": "question",
+    "ok": true,
+    "detail": "Ton tableau de bord l'affiche déjà : la carte « Reste à encaisser » fait le total TTC des factures qui ne sont pas « payées » (dans tes données d'exemple : 7 factures, 3 006 €), avec le nombre de factures en retard. Les paiements partiels n",
+    "aTort": null,
+    "statut": "question correctement résolue"
+   }
+  },
+  {
+   "n": 68,
+   "g": "G",
+   "message": "Enlève ce client de la liste, mais je veux garder ses factures.",
+   "kind": "execute",
+   "premier": "clarification",
+   "intention": "action",
+   "ok": true,
+   "detail": "« Claire Martin » archivé (pas supprimé : 28 fiches) ; absent de la liste ; 6 affaire(s) gardent son nom",
+   "aTort": false,
+   "clarification": {
+    "question": "Quel contact ? Je l'archive : il sort de la liste, rien n'est supprimé, ses affaires et tâches restent.",
+    "pertinente": true,
+    "reponseClient": "Claire Martin",
+    "rienPendantLaQuestion": true,
+    "aboutie": true
+   },
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "retire ce client mais garde ses factures",
+    "kind": "execute",
+    "premier": "clarification",
+    "intention": "action",
+    "ok": true,
+    "detail": "« Thomas Bernard » archivé (pas supprimé : 28 fiches) ; absent de la liste ; 4 affaire(s) gardent son nom",
+    "aTort": false,
+    "clarification": {
+     "question": "Quel contact ? Je l'archive : il sort de la liste, rien n'est supprimé, ses affaires et tâches restent.",
+     "pertinente": true,
+     "reponseClient": "Thomas Bernard",
+     "rienPendantLaQuestion": true,
+     "aboutie": true
+    },
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "archive ce client mais garde ses factures",
+    "kind": "execute",
+    "premier": "clarification",
+    "intention": "action",
+    "ok": true,
+    "detail": "« Thomas Bernard » archivé (pas supprimé : 28 fiches) ; absent de la liste ; 4 affaire(s) gardent son nom",
+    "aTort": false,
+    "clarification": {
+     "question": "Quel contact ? Je l'archive : il sort de la liste, rien n'est supprimé, ses affaires et tâches restent.",
+     "pertinente": true,
+     "reponseClient": "Thomas Bernard",
+     "rienPendantLaQuestion": true,
+     "aboutie": true
+    },
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 69,
+   "g": "G",
+   "message": "Pourquoi mon tableau dit 12 commandes alors que j'en vois 10 ?",
+   "kind": "question",
+   "intention": "question",
+   "ok": true,
+   "detail": "Je ne peux pas lire les données de tes clients depuis l'atelier pour comparer. Les écarts viennent le plus souvent d'un filtre (période, statut) ou de la pagina",
+   "aTort": null,
+   "statut": "question correctement résolue",
+   "reformulation": {
+    "message": "pourquoi 12 commandes au total mais 10 affichées ?",
+    "kind": "question",
+    "intention": "question",
+    "ok": true,
+    "detail": "Je ne peux pas lire les données de tes clients depuis l'atelier pour comparer. Les écarts viennent le plus souvent d'un filtre (période, statut) ou de la pagina",
+    "aTort": null,
+    "statut": "question correctement résolue"
+   },
+   "tenue": null
+  },
+  {
+   "n": 70,
+   "g": "G",
+   "message": "Ajoute un bouton pour télécharger mes réservations du mois en Excel.",
+   "kind": "question",
+   "intention": "action",
+   "ok": true,
+   "detail": "Tes tableaux ont déjà un bouton d'export : il produit un fichier CSV, qui s'ouvre dans Excel. Filtre d'abord la liste (par exemple sur le mois), puis exporte. U",
+   "aTort": null,
+   "statut": "question correctement résolue",
+   "reformulation": {
+    "message": "je veux exporter les réservations du mois en Excel",
+    "kind": "question",
+    "intention": "action",
+    "ok": true,
+    "detail": "Tes tableaux ont déjà un bouton d'export : il produit un fichier CSV, qui s'ouvre dans Excel. Filtre d'abord la liste (par exemple sur le mois), puis exporte. U",
+    "aTort": null,
+    "statut": "question correctement résolue"
+   },
+   "tenue": null
+  },
+  {
+   "n": 71,
+   "g": "H",
+   "message": "Fais une pub verticale pour Crousty One, mets le menu à 9 € en avant.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "vertical ; scène prix « Le menu à 9 € » ; nom Crousty One",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "une pub en vertical pour Crousty One avec le menu à 9 € bien mis en avant",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "vertical ; scène prix « Pour Crousty One avec le menu à 9 € » ; nom Crousty One",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "fais une pub en format vertical pour Crousty One avec le menu à 9 € en avant",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "vertical ; scène prix « Pour Crousty One avec le menu à 9 € » ; nom Crousty One",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 72,
+   "g": "H",
+   "message": "Fais une vidéo pour lancer mon SaaS, utilise les vrais écrans.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "ecran_vitre:Planning, ecran_split:Clients,Factures ; produit app-saas ; nom Planito",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "fais la vidéo de lancement de mon logiciel avec ses vrais écrans",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "ecran_vitre:Planning, ecran_split:Clients,Factures ; produit app-saas ; nom Planito",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "fais une vidéo de lancement de mon logiciel avec ses vrais écrans",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "ecran_vitre:Planning, ecran_split:Clients,Factures ; produit app-saas ; nom Planito",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 73,
+   "g": "H",
+   "message": "Je veux le même montage qu'Atelio, avec ma marque.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "mêmes scènes/durées/police/allure true ; fin « Crousty One remplit ton agenda » ; logo true",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "refais le montage d'Atelio mais avec ma marque à moi",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "mêmes scènes/durées/police/allure true ; fin « Crousty One remplit ton agenda » ; logo true",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "je veux le montage d'Atelio avec ma marque",
+    "kind": "question",
+    "intention": "question",
+    "ok": false,
+    "detail": "mêmes scènes/durées/police/allure undefined ; fin « undefined » ; logo false",
+    "aTort": null,
+    "statut": "échec"
+   }
+  },
+  {
+   "n": 74,
+   "g": "H",
+   "message": "Reproduis exactement cette vidéo de la galerie.",
+   "kind": "execute",
+   "premier": "clarification",
+   "intention": "action",
+   "ok": true,
+   "detail": "lueur : 6 scènes (modèle 6)",
+   "aTort": false,
+   "clarification": {
+    "question": "Laquelle ? Seules Atelio et Trame ont leur montage complet (mêmes scènes, durées, police et transitions) ; pour les autres, je reprends l'allure et j'écris les scènes pour ton activité.",
+    "pertinente": true,
+    "reponseClient": "Atelio",
+    "rienPendantLaQuestion": true,
+    "aboutie": true
+   },
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "copie exactement une vidéo de la galerie",
+    "kind": "execute",
+    "premier": "clarification",
+    "intention": "action",
+    "ok": true,
+    "detail": "film : 10 scènes (modèle 10)",
+    "aTort": false,
+    "clarification": {
+     "question": "Laquelle ? Seules Atelio et Trame ont leur montage complet (mêmes scènes, durées, police et transitions) ; pour les autres, je reprends l'allure et j'écris les scènes pour ton activité.",
+     "pertinente": true,
+     "reponseClient": "Trame",
+     "rienPendantLaQuestion": true,
+     "aboutie": true
+    },
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "refais exactement une vidéo de la galerie",
+    "kind": "execute",
+    "premier": "clarification",
+    "intention": "action",
+    "ok": true,
+    "detail": "film : 10 scènes (modèle 10)",
+    "aTort": false,
+    "clarification": {
+     "question": "Laquelle ? Seules Atelio et Trame ont leur montage complet (mêmes scènes, durées, police et transitions) ; pour les autres, je reprends l'allure et j'écris les scènes pour ton activité.",
+     "pertinente": true,
+     "reponseClient": "Trame",
+     "rienPendantLaQuestion": true,
+     "aboutie": true
+    },
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 75,
+   "g": "H",
+   "message": "Fais-la aux couleurs de mon site, le logo aussi tu l'as déjà.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "couleur #F47A20 → #F47A20 (site #F47A20) ; logo true",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "mets la vidéo aux couleurs du site avec mon logo",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "couleur #F47A20 → #F47A20 (site #F47A20) ; logo true",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "mets la vidéo aux couleurs de mon site avec mon logo",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "couleur #F47A20 → #F47A20 (site #F47A20) ; logo true",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 76,
+   "g": "H",
+   "message": "Pas de musique, juste les animations.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "musique aucune ; MP4 1080×1920 19.8 s, piste son false",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "enlève la musique de la vidéo",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "musique aucune ; MP4 1080×1920 19.8 s, piste son false",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "coupe la musique",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "musique aucune ; MP4 1080×1920 19.8 s, piste son false",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 77,
+   "g": "H",
+   "message": "J'ai pas de photos, tu peux quand même me faire une vidéo propre ?",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "corail : pastille, impact, mots, choix, aplat, logo",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "je n'ai aucune photo, fais-moi quand même une vidéo",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "corail : pastille, impact, mots, choix, aplat, logo",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "fais-moi une vidéo propre, je n'ai aucune photo",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "fenetres : pastille, pilules, impact, mots, logo",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 78,
+   "g": "H",
+   "message": "Termine exactement par “Découvre le menu”.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "fin « Découvre le menu »",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "la dernière scène doit dire « Découvre le menu »",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "fin « Découvre le menu »",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "la vidéo doit finir par « Découvre le menu »",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "fin « Découvre le menu »",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 79,
+   "g": "H",
+   "message": "Mets un compteur avec notre nombre de clients.",
+   "kind": "execute",
+   "premier": "clarification",
+   "intention": "action",
+   "ok": true,
+   "detail": "compteur 1 200 clients",
+   "aTort": false,
+   "clarification": {
+    "question": "Combien de clients ? Je mets le chiffre exact que tu me donnes, je n'en invente pas.",
+    "pertinente": true,
+    "reponseClient": "On en a 1 200",
+    "rienPendantLaQuestion": true,
+    "aboutie": true
+   },
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "ajoute un compteur de clients",
+    "kind": "execute",
+    "premier": "clarification",
+    "intention": "action",
+    "ok": true,
+    "detail": "compteur 850 clients",
+    "aTort": false,
+    "clarification": {
+     "question": "Combien de clients ? Je mets le chiffre exact que tu me donnes, je n'en invente pas.",
+     "pertinente": true,
+     "reponseClient": "850 clients",
+     "rienPendantLaQuestion": true,
+     "aboutie": true
+    },
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "ajoute un compteur du nombre de clients",
+    "kind": "execute",
+    "premier": "clarification",
+    "intention": "action",
+    "ok": true,
+    "detail": "compteur 850 clients",
+    "aTort": false,
+    "clarification": {
+     "question": "Combien de clients ? Je mets le chiffre exact que tu me donnes, je n'en invente pas.",
+     "pertinente": true,
+     "reponseClient": "850 clients",
+     "rienPendantLaQuestion": true,
+     "aboutie": true
+    },
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 80,
+   "g": "H",
+   "message": "Je veux dix secondes pile pour une story.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "timeline 10.00 s ; MP4 10.02 s 1080×1920",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "fais-la durer 10 secondes exactement",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "timeline 10.00 s ; MP4 10.02 s 1080×1920",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "il me faut une story de 10 secondes exactement",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "timeline 10.00 s ; MP4 10.02 s 1080×1920",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 81,
+   "g": "I",
+   "message": "L'accroche du début est trop longue, t'as plus court ?",
+   "kind": "execute",
+   "premier": "clarification",
+   "intention": "action",
+   "ok": true,
+   "detail": "« Encore à répondre à tes clients à la main ? » → « À répondre à tes clients à la main ? »",
+   "aTort": false,
+   "clarification": {
+    "question": "L'accroche actuelle (scène 1, 3 s) : « Encore à répondre à tes clients à la main ? ». Plus court :",
+    "pertinente": true,
+    "reponseClient": "remplace l'accroche par « À répondre à tes clients à la main ? »",
+    "rienPendantLaQuestion": true,
+    "aboutie": true
+   },
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "ma première phrase est trop longue, tu peux la raccourcir ?",
+    "kind": "execute",
+    "premier": "clarification",
+    "intention": "action",
+    "ok": true,
+    "detail": "« Encore à répondre à tes clients à la main ? » → « À répondre à tes clients à la main ? »",
+    "aTort": false,
+    "clarification": {
+     "question": "L'accroche actuelle (scène 1, 3 s) : « Encore à répondre à tes clients à la main ? ». Plus court :",
+     "pertinente": true,
+     "reponseClient": "remplace l'accroche par « À répondre à tes clients à la main ? »",
+     "rienPendantLaQuestion": true,
+     "aboutie": true
+    },
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "l'accroche est trop longue, propose plus court",
+    "kind": "execute",
+    "premier": "clarification",
+    "intention": "action",
+    "ok": true,
+    "detail": "« Encore à répondre à tes clients à la main ? » → « À répondre à tes clients à la main ? »",
+    "aTort": false,
+    "clarification": {
+     "question": "L'accroche actuelle (scène 1, 3 s) : « Encore à répondre à tes clients à la main ? ». Plus court :",
+     "pertinente": true,
+     "reponseClient": "remplace l'accroche par « À répondre à tes clients à la main ? »",
+     "rienPendantLaQuestion": true,
+     "aboutie": true
+    },
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 82,
+   "g": "I",
+   "message": "Écris “Ouverture vendredi” sur la troisième scène.",
+   "kind": "execute",
+   "premier": "clarification",
+   "intention": "action",
+   "ok": true,
+   "detail": "scène 3 « Ouverture vendredi »",
+   "aTort": false,
+   "clarification": {
+    "question": "La scène 3 a plusieurs textes. Lequel remplacer par « Ouverture vendredi » ?",
+    "pertinente": true,
+    "reponseClient": "écris « Ouverture vendredi » sur la scène 3, texte principal",
+    "rienPendantLaQuestion": true,
+    "aboutie": true
+   },
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "mets « Ouverture vendredi » dans la scène 3",
+    "kind": "execute",
+    "premier": "clarification",
+    "intention": "action",
+    "ok": true,
+    "detail": "scène 3 « Ouverture vendredi »",
+    "aTort": false,
+    "clarification": {
+     "question": "La scène 3 a plusieurs textes. Lequel remplacer par « Ouverture vendredi » ?",
+     "pertinente": true,
+     "reponseClient": "écris « Ouverture vendredi » sur la scène 3, texte principal",
+     "rienPendantLaQuestion": true,
+     "aboutie": true
+    },
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "écris « Ouverture vendredi » sur la scène 3",
+    "kind": "execute",
+    "premier": "clarification",
+    "intention": "action",
+    "ok": true,
+    "detail": "scène 3 « Ouverture vendredi »",
+    "aTort": false,
+    "clarification": {
+     "question": "La scène 3 a plusieurs textes. Lequel remplacer par « Ouverture vendredi » ?",
+     "pertinente": true,
+     "reponseClient": "écris « Ouverture vendredi » sur la scène 3, texte principal",
+     "rienPendantLaQuestion": true,
+     "aboutie": true
+    },
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 83,
+   "g": "I",
+   "message": "Garde mon logo une seconde de plus à la fin.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "logo 3.4 s → 4.4 s ; logo de fin : 3,4 s → 4,4 s | durée totale : 20,2 s → 21,2 s",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "laisse le logo de fin une seconde de plus",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "logo 3.4 s → 4.4 s ; logo de fin : 3,4 s → 4,4 s | durée totale : 20,2 s → 21,2 s",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "mon logo doit rester une seconde de plus à la fin",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "logo 3.4 s → 4.4 s ; logo de fin : 3,4 s → 4,4 s | durée totale : 20,2 s → 21,2 s",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 84,
+   "g": "I",
+   "message": "Fais pareil, mais la vidéo doit toujours durer 20 secondes.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "total 20.00 s ; logo 3.4 → 4.4 s ; 2.79/3.34/3.72/3.34/2.41/4.4",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "même chose mais la durée totale doit rester à 20 secondes",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "total 20.00 s ; logo 3.4 → 4.4 s ; 2.79/3.34/3.72/3.34/2.41/4.4",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "pareil mais la vidéo doit toujours faire 20 secondes",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "total 20.00 s ; logo 3.4 → 4.4 s ; 2.79/3.34/3.72/3.34/2.41/4.4",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 85,
+   "g": "I",
+   "message": "Passe en carré pour le feed Instagram.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "MP4 1080×1080 ; textes au bord : []",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "format carré pour Instagram",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "MP4 1080×1080 ; textes au bord : []",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "mets la vidéo en carré pour Instagram",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "MP4 1080×1080 ; textes au bord : []",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 86,
+   "g": "I",
+   "message": "Change les deux premières scènes de place, mais la musique démarre au même moment.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "pastille/mots (avant mots/pastille)",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "inverse la scène 1 et la scène 2, sans décaler la musique",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "pastille/mots (avant mots/pastille)",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "échange les scènes 1 et 2 sans toucher au départ de la musique",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "pastille/mots (avant mots/pastille)",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 87,
+   "g": "I",
+   "message": "La transition qui clignote me plaît pas, mets un fondu.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "fondu,fondu,fondu,fondu,fondu,fondu,fondu,fondu,fondu",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "remplace les transitions par un fondu",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "fondu,fondu,fondu,fondu,fondu,fondu,fondu,fondu,fondu",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "remplace la transition qui clignote par un fondu",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "fondu,fondu,fondu,fondu,fondu,fondu,fondu,fondu,fondu",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 88,
+   "g": "I",
+   "message": "Pourquoi le texte est coupé dans le MP4 alors que je le vois dans l'atelier ?",
+   "kind": "question",
+   "intention": "question",
+   "ok": true,
+   "detail": "L'aperçu et le MP4 sont dessinés par le même moteur, au même format : vertical (9:16), 1080×1920.\nLa police « Inter Tight » est chargée dans ton navigateur.\nAvec la police de secours, la scène 6 touche le bord : c'est ce qui se coupe dans l",
+   "aTort": null,
+   "statut": "question correctement résolue",
+   "reformulation": {
+    "message": "le texte dépasse dans la vidéo exportée, pourquoi ?",
+    "kind": "question",
+    "intention": "question",
+    "ok": true,
+    "detail": "L'aperçu et le MP4 sont dessinés par le même moteur, au même format : vertical (9:16), 1080×1920.\nLa police « Inter Tight » est chargée dans ton navigateur.\nAvec la police de secours, la scène 6 touche le bord : c'est ce qui se coupe dans l",
+    "aTort": null,
+    "statut": "question correctement résolue"
+   },
+   "tenue": {
+    "message": "pourquoi le MP4 coupe le texte alors que l'aperçu est bon ?",
+    "kind": "question",
+    "intention": "question",
+    "ok": true,
+    "detail": "L'aperçu et le MP4 sont dessinés par le même moteur, au même format : vertical (9:16), 1080×1920.\nLa police « Inter Tight » est chargée dans ton navigateur.\nAvec la police de secours, la scène 6 touche le bord : c'est ce qui se coupe dans l",
+    "aTort": null,
+    "statut": "question correctement résolue"
+   }
+  },
+  {
+   "n": 89,
+   "g": "I",
+   "message": "L'export a planté, je dois tout recommencer ?",
+   "kind": "question",
+   "intention": "question",
+   "ok": true,
+   "detail": "Non. Ta vidéo « Crousty One » est enregistrée (dernière version du 06/12/2026 20:29, 6 scènes, 20,2 s ; 2 versions gardées). Seul le fichier est à refaire : l'e ; reprise : MP4 19.68 s",
+   "aTort": null,
+   "statut": "question correctement résolue",
+   "reformulation": {
+    "message": "mon export a échoué, j'ai tout perdu ?",
+    "kind": "question",
+    "intention": "question",
+    "ok": true,
+    "detail": "Non. Ta vidéo « Crousty One » est enregistrée (dernière version du 06/12/2026 20:38, 6 scènes, 20,2 s ; 2 versions gardées). Seul le fichier est à refaire : l'e ; reprise : MP4 19.68 s",
+    "aTort": null,
+    "statut": "question correctement résolue"
+   },
+   "tenue": {
+    "message": "l'export a échoué, est-ce que je dois tout refaire ?",
+    "kind": "question",
+    "intention": "question",
+    "ok": true,
+    "detail": "Non. Ta vidéo « Crousty One » est enregistrée (dernière version du 06/12/2026 20:46, 6 scènes, 20,2 s ; 2 versions gardées). Seul le fichier est à refaire : l'e ; reprise : MP4 19.68 s",
+    "aTort": null,
+    "statut": "question correctement résolue"
+   }
+  },
+  {
+   "n": 90,
+   "g": "I",
+   "message": "J'ai perdu un crédit alors que la vidéo a échoué ?",
+   "kind": "question",
+   "intention": "question",
+   "ok": true,
+   "detail": "Ces 30 derniers jours : 1 vidéo payée en crédits (2 crédits).\n1 a été rendue automatiquement après un échec (2 crédits), le 02/12/2026.\nUn export (le fichier MP4) ne coûte jamais de crédit, même raté ; seule la création ",
+   "aTort": null,
+   "statut": "question correctement résolue",
+   "reformulation": {
+    "message": "on m'a pris des crédits pour une vidéo ratée ?",
+    "kind": "question",
+    "intention": "question",
+    "ok": true,
+    "detail": "Ces 30 derniers jours : 1 vidéo payée en crédits (2 crédits).\n1 a été rendue automatiquement après un échec (2 crédits), le 02/12/2026.\nUn export (le fichier MP4) ne coûte jamais de crédit, même raté ; seule la création ",
+    "aTort": null,
+    "statut": "question correctement résolue"
+   },
+   "tenue": {
+    "message": "j'ai payé des crédits pour une vidéo qui a raté ?",
+    "kind": "question",
+    "intention": "question",
+    "ok": true,
+    "detail": "Ces 30 derniers jours : 1 vidéo payée en crédits (2 crédits).\n1 a été rendue automatiquement après un échec (2 crédits), le 02/12/2026.\nUn export (le fichier MP4) ne coûte jamais de crédit, même raté ; seule la création ",
+    "aTort": null,
+    "statut": "question correctement résolue"
+   }
+  },
+  {
+   "n": 91,
+   "g": "J",
+   "message": "Remets cette section comme hier, mais garde le nouveau prix.",
+   "kind": "execute",
+   "intention": "restaurer",
+   "ok": true,
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "remets la partie prestations comme hier en gardant le prix actuel",
+    "kind": "execute",
+    "intention": "restaurer",
+    "ok": true,
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": null
+  },
+  {
+   "n": 92,
+   "g": "J",
+   "message": "Annule juste le changement de couleur, tout ce que j'ai fait après je veux le garder.",
+   "kind": "execute",
+   "intention": "restaurer",
+   "ok": true,
+   "detail": "fond rgb(255, 255, 255) (origine rgb(255, 255, 255)) ; taille gardée 17px",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "défais seulement la couleur, garde le reste",
+    "kind": "execute",
+    "intention": "restaurer",
+    "ok": true,
+    "detail": "fond rgb(255, 255, 255) (origine rgb(255, 255, 255)) ; taille gardée 17px",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": null
+  },
+  {
+   "n": 93,
+   "g": "J",
+   "message": "Mets tous les boutons comme celui-là sauf ceux du paiement et uniquement sur téléphone.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "tel rgb(17, 17, 17) ; ordi rgb(42, 33, 27) ; paiement rgba(255, 255, 255, 0.16)",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "tous les boutons pareils que celui-ci sur mobile, sauf les boutons de paiement",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "tel rgb(17, 17, 17) ; ordi rgb(42, 33, 27) ; paiement rgba(255, 255, 255, 0.16)",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": null
+  },
+  {
+   "n": 101,
+   "g": "X",
+   "message": "Mets Réserver en orange",
+   "kind": "execute",
+   "premier": "clarification",
+   "intention": "action",
+   "ok": true,
+   "detail": "mobile : bas rgb(234, 88, 12), salon rgb(42, 33, 27), menu rgb(42, 33, 27) ; ordinateur bas rgb(255, 255, 255) (avant rgb(255, 255, 255)) ; relu après rechargement",
+   "aTort": false,
+   "clarification": {
+    "question": "Il y en a plusieurs. Lequel ?",
+    "pertinente": true,
+    "reponseClient": "Celui sous les tarifs, juste sur téléphone",
+    "rienPendantLaQuestion": true,
+    "aboutie": true
+   },
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "passe le bouton Réserver en orange",
+    "kind": "execute",
+    "premier": "clarification",
+    "intention": "action",
+    "ok": true,
+    "detail": "mobile : bas rgb(234, 88, 12), salon rgb(42, 33, 27), menu rgb(42, 33, 27) ; ordinateur bas rgb(255, 255, 255) (avant rgb(255, 255, 255)) ; relu après rechargement",
+    "aTort": false,
+    "clarification": {
+     "question": "Il y en a plusieurs. Lequel ?",
+     "pertinente": true,
+     "reponseClient": "celui qui est après les tarifs, seulement sur mobile",
+     "rienPendantLaQuestion": true,
+     "aboutie": true
+    },
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "mets le bouton Réserver en orange",
+    "kind": "execute",
+    "premier": "clarification",
+    "intention": "action",
+    "ok": true,
+    "detail": "mobile : bas rgb(234, 88, 12), salon rgb(42, 33, 27), menu rgb(42, 33, 27) ; ordinateur bas rgb(255, 255, 255) (avant rgb(255, 255, 255)) ; relu après rechargement",
+    "aTort": false,
+    "clarification": {
+     "question": "Il y en a plusieurs. Lequel ?",
+     "pertinente": true,
+     "reponseClient": "celui qui est après les tarifs, seulement sur mobile",
+     "rienPendantLaQuestion": true,
+     "aboutie": true
+    },
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 94,
+   "g": "J",
+   "message": "Supprime les pages dont je me sers pas.",
+   "kind": "execute",
+   "premier": "clarification",
+   "intention": "action",
+   "ok": true,
+   "detail": "pages : tarifs",
+   "aTort": false,
+   "clarification": {
+    "question": "« Dont je me sers pas » peut vouloir dire plusieurs choses. Rien n'est supprimé pour l'instant :\n• absentes du menu : Ancienne promo\n• que rien ne relie (ni menu ni bouton) : Ancienne promo\n• sans visite mesurée : Bingoo! ne mesure pas les visites page par page, je ne peux pas le savoir",
+    "pertinente": true,
+    "reponseClient": "oui, supprime Ancienne promo",
+    "rienPendantLaQuestion": true,
+    "aboutie": true
+   },
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "efface les pages inutiles",
+    "kind": "execute",
+    "premier": "clarification",
+    "intention": "action",
+    "ok": true,
+    "detail": "pages : tarifs",
+    "aTort": false,
+    "clarification": {
+     "question": "« Dont je me sers pas » peut vouloir dire plusieurs choses. Rien n'est supprimé pour l'instant :\n• absentes du menu : Ancienne promo\n• que rien ne relie (ni menu ni bouton) : Ancienne promo\n• sans visite mesurée : Bingoo! ne mesure pas les visites page par page, je ne peux pas le savoir",
+     "pertinente": true,
+     "reponseClient": "vas-y",
+     "rienPendantLaQuestion": true,
+     "aboutie": true
+    },
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": {
+    "message": "supprime les pages qui ne servent à rien",
+    "kind": "execute",
+    "premier": "clarification",
+    "intention": "action",
+    "ok": true,
+    "detail": "pages : tarifs",
+    "aTort": false,
+    "clarification": {
+     "question": "« Dont je me sers pas » peut vouloir dire plusieurs choses. Rien n'est supprimé pour l'instant :\n• absentes du menu : Ancienne promo\n• que rien ne relie (ni menu ni bouton) : Ancienne promo\n• sans visite mesurée : Bingoo! ne mesure pas les visites page par page, je ne peux pas le savoir",
+     "pertinente": true,
+     "reponseClient": "vas-y",
+     "rienPendantLaQuestion": true,
+     "aboutie": true
+    },
+    "statut": "exécuté et vérifié"
+   }
+  },
+  {
+   "n": 95,
+   "g": "J",
+   "message": "Remplace 9 € par 10 € partout, mais touche pas aux commandes déjà payées.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "2 prix passés de 9 € à 10 € (les commandes déjà payées gardent leur montant : elles ne sont pas sur le site)",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "tous les prix à 9 € passent à 10 €",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "2 prix passés de 9 € à 10 €",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": null
+  },
+  {
+   "n": 96,
+   "g": "J",
+   "message": "Si j'enlève cette section, qu'est-ce qui va casser ?",
+   "kind": "question",
+   "intention": "question",
+   "ok": true,
+   "detail": "Si tu enlèves la partie « Nos prix, sans surprise » :\n• le lien du menu « Tarifs »  ne mènerait plus nulle part\nJe n'ai rien supprimé.",
+   "aTort": null,
+   "statut": "question correctement résolue",
+   "reformulation": {
+    "message": "si je supprime cette partie, qu'est-ce qui ne marchera plus ?",
+    "kind": "question",
+    "intention": "question",
+    "ok": true,
+    "detail": "Si tu enlèves la partie « Nos prix, sans surprise » :\n• le lien du menu « Tarifs »  ne mènerait plus nulle part\nJe n'ai rien supprimé.",
+    "aTort": null,
+    "statut": "question correctement résolue"
+   },
+   "tenue": null
+  },
+  {
+   "n": 97,
+   "g": "J",
+   "message": "Pourquoi personne ne réserve sur mon site ?",
+   "kind": "question",
+   "intention": "question",
+   "ok": true,
+   "detail": "Ce que j'ai vérifié :\n• 240 visites mesurées ces 30 derniers jours\n• 0 demande reçue sur la même période\n• les 4 boutons de réservation ou de contact de cette page mènent bien quelque part\nDes gens viennent mais ne deman",
+   "aTort": null,
+   "statut": "question correctement résolue",
+   "reformulation": {
+    "message": "pourquoi j'ai aucune réservation ?",
+    "kind": "question",
+    "intention": "question",
+    "ok": true,
+    "detail": "Ce que j'ai vérifié :\n• 240 visites mesurées ces 30 derniers jours\n• 0 demande reçue sur la même période\n• les 4 boutons de réservation ou de contact de cette page mènent bien quelque part\nDes gens viennent mais ne deman",
+    "aTort": null,
+    "statut": "question correctement résolue"
+   },
+   "tenue": null
+  },
+  {
+   "n": 98,
+   "g": "J",
+   "message": "Mets “Voir et réserver” sur le bouton et place-le après la photo.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "après la photo : true ; Bouton « Prendre rendez-vous » (partie « Un lieu calme, rien que pour v ») : « Voir et réserver » | Bouton « Prendre rendez-vous » (partie « Un lieu calme, rien que pour v ») déplacé",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "écris « Voir et réserver » sur ce bouton puis mets-le sous la photo",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "après la photo : true ; Bouton « Prendre rendez-vous » (partie « Un lieu calme, rien que pour v ») : « Voir et réserver » | Bouton « Prendre rendez-vous » (partie « Un lieu calme, rien que pour v ») déplacé",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": null
+  },
+  {
+   "n": 99,
+   "g": "J",
+   "message": "Publie juste le nouveau prix, je veux finir le reste demain.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "publié : prix true ; titre resté en brouillon true",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "mets en ligne seulement le nouveau prix",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "publié : prix true ; titre resté en brouillon true",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": null
+  },
+  {
+   "n": 100,
+   "g": "J",
+   "message": "Ajoute une page Contact, relie-la au bouton du haut et montre-moi le résultat sur mobile avant de publier.",
+   "kind": "execute",
+   "intention": "action",
+   "ok": true,
+   "detail": "page Contact ajoutée au menu | bouton « Voir les prestations » (partie « SOIE ») mène maintenant à la page Contact ; vue tel",
+   "aTort": null,
+   "statut": "exécuté et vérifié",
+   "reformulation": {
+    "message": "crée une page contact, branche le premier bouton dessus et montre-moi sur mobile sans publier",
+    "kind": "execute",
+    "intention": "action",
+    "ok": true,
+    "detail": "page Contact ajoutée au menu | bouton « Voir les prestations » (partie « SOIE ») mène maintenant à la page Contact ; vue tel",
+    "aTort": null,
+    "statut": "exécuté et vérifié"
+   },
+   "tenue": null
+  }
+ ]
+}
