@@ -62,7 +62,7 @@ const Mini = ({ valeurs }) => {
 };
 
 /* ---------- La base : 5 vrais SaaS en croissance ---------- */
-export function BaseSaaS({ go, nb }) {
+export function BaseSaaS({ go, nb, nu = false }) {
   const data = useVitrine();
   const liste = useMemo(() => (data?.saas ?? []).filter((s) => Array.isArray(s.courbe) && s.courbe.length >= 2), [data]);
   const [i, setI] = useState(0);
@@ -78,11 +78,13 @@ export function BaseSaaS({ go, nb }) {
   const dif = Math.min(10, Math.max(1, Number(s?.difficulte) || 5));
 
   return (
-    <section id="base" className="reveal scroll-mt-28 px-5 sm:px-10 lg:px-20 py-16 sm:py-24 border-t border-black/[.07] bg-[#F4F3F0]">
+    <section id="base" className={cx("reveal scroll-mt-28", !nu && "px-5 sm:px-10 lg:px-20 py-16 sm:py-24 border-t border-black/[.07] bg-[#F4F3F0]")}>
       <div className="mx-auto max-w-[1180px]" style={JK}>
+        {!nu && <>
         <Badge>La base de SaaS</Badge>
         <h2 className="mx-auto mt-6 max-w-[900px] text-center text-[36px] sm:text-[56px] lg:text-[64px] leading-[1.02] tracking-[-.035em] text-ink" style={{ fontWeight: 800 }}>Ne pars plus d'une idée.<br /><span className="text-ink/45">Pars de ce qui encaisse déjà.</span></h2>
         <p className="mx-auto mt-5 max-w-[640px] text-center text-[17px] leading-[1.5] text-ink-soft">{nb ? <><b className="text-ink">{nb.toLocaleString("fr-FR")}</b> SaaS et applis suivis</> : "Des dizaines de milliers de SaaS et d'applis suivis"}. Revenus vérifiés chez leur outil de paiement, mois par mois. Voici 5 d'entre eux qui grandissent en ce moment.</p>
+        </>}
 
         {/* Les onglets : 5 vrais SaaS */}
         <div className="mt-10 -mx-5 sm:mx-0 overflow-x-auto px-5 sm:px-0 [scrollbar-width:none]">

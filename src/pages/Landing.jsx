@@ -9,7 +9,7 @@ import { legalReady } from "./Legal";
 import ResultatsBingoo from "../components/ResultatsBingoo";
 import { Fenetre } from "../components/VitrineAccueil";
 import { supabase } from "../lib/supabase";
-import { BingooIA } from "../components/VitrineBase";
+import { BingooIA, BaseSaaS } from "../components/VitrineBase";
 import { MODELES_SITE } from "../../supabase/functions/_shared/site-modeles-liste.ts";
 import LONGUES from "../data/vitrineLongue.json";
 
@@ -426,7 +426,7 @@ function CarteMur({ x, cachee }) {
     </button>
   );
 }
-function VideoMur({ v: [f, nom, quoi, look], partir, cachee }) {
+function VideoMur({ v: [f, nom, quoi, look], partir, cachee, badge = true }) {
   const ref = useRef(null);
   useEffect(() => {
     const el = ref.current; if (!el || !("IntersectionObserver" in window)) return;
@@ -436,15 +436,16 @@ function VideoMur({ v: [f, nom, quoi, look], partir, cachee }) {
   return (
     <button aria-hidden={cachee || undefined} tabIndex={cachee ? -1 : 0} onClick={() => partir(nom, look)} className="group relative block w-full overflow-hidden rounded-[14px] border border-white/70 bg-[#0B1B33] shadow-[0_24px_50px_-30px_rgba(11,27,51,.55)] transition duration-300 hover:-translate-y-1">
       <video ref={ref} src={`/videos/${f}.mp4`} poster={`/videos/${f}.jpg?v=5`} muted loop playsInline preload="none" aria-label={cachee ? undefined : `Vidéo ${nom} faite avec Bingoo!`} className="block aspect-[9/16] w-full object-cover" />
-      <span className="ciel-mono absolute left-2.5 top-2.5 rounded-full bg-[#D9F96B] px-2.5 py-1 text-[10px] text-[#0B1B33]">▶ Vidéo</span>
+      {badge && <span className="ciel-mono absolute left-2.5 top-2.5 rounded-full bg-[#D9F96B] px-2.5 py-1 text-[10px] text-[#0B1B33]">▶ Vidéo</span>}
       <span className="absolute inset-x-2 bottom-2 rounded-[10px] bg-[#0B1B33]/85 px-3 py-2 text-left text-white opacity-0 backdrop-blur transition group-hover:opacity-100"><b className="block truncate text-[13.5px]">{nom}</b><span className="block truncate text-[11.5px] text-white/70">{quoi}</span></span>
     </button>
   );
 }
 function DefileModeles({ nav }) {
-  const sites = tousLesModeles().filter(([id]) => LONGUES[id]).slice(0, 60), videos = VIDEOS_RANGS[0];
-  // Une vidéo toutes les trois pages
-  const tout = []; sites.forEach((x, k) => { tout.push(["site", x]); if (k % 3 === 2 && videos[(k - 2) / 3]) tout.push(["video", videos[(k - 2) / 3]]); });
+  // 7 déc. 2026 (Jean : « les meilleurs sites web que l'on a créés, qui défilent ») : le mur ne montre plus que des sites,
+  // les meilleurs d'abord ; les vidéos ont leur propre partie (le studio) plus bas
+  const sites = tousLesModeles().filter(([id]) => LONGUES[id]).slice(0, 50);
+  const tout = sites.map((x) => ["site", x]);
   const partir = (nom, look) => {
     if (["vitrine3d", "showreel", "lancement", "typo"].includes(look)) { nav("/explorer/motion"); return; } // ces styles se créent depuis la page Vidéo, à partir de son site
     try { if (look) localStorage.setItem("bingoo-style-video", JSON.stringify({ look, nom, at: Date.now() })); else localStorage.removeItem("bingoo-style-video"); } catch { /* stockage indisponible */ }
@@ -754,6 +755,49 @@ function TroisTemps({ versIdee, voir }) {
   );
 }
 
+// 7 déc. 2026 (Jean : « plus d'explication de Bingoo! ») : ce que Bingoo! fait, la bibliothèque de SaaS, l'atelier et le studio
+const AIDE_BINGOO = [
+  ["site", "Ton site web", "Un vrai site à ton métier : tes prestations, tes prix, tes horaires, la prise de rendez-vous et le plan.", "Le site de mon salon de coiffure"],
+  ["saas", "Ton SaaS", "Un logiciel avec ses comptes clients, ses écrans et ses abonnements, branché à ton Stripe pour encaisser.", "Un logiciel de réservation pour mon institut"],
+  ["outil", "Ton app web", "Un simulateur, un calculateur, un outil pour tes clients : il s'ouvre dans le navigateur, sans rien installer.", "Un simulateur de prêt immobilier"],
+  ["blog", "Ton blog", "Tes articles bien rangés, lisibles sur téléphone et trouvables sur Google.", "Le blog de mes voyages"],
+  ["video", "Ta vidéo motion design", "Une pub animée à tes couleurs, faite à partir de ton site, prête pour TikTok, Reels et YouTube.", "Une vidéo pour présenter mon salon de barbier"],
+  [null, "Trouver une idée qui marche", "Pas d'idée ? Pars d'un des SaaS qui encaissent déjà, et Bingoo! construit ta version à ton nom.", null],
+];
+const PLUS_BINGOO = [["En ligne à ton nom", "ton adresse, et ton propre nom de domaine avec Pro"], ["Tu encaisses directement", "tes clients te paient sur ton Stripe, Bingoo! ne prend rien"], ["Tu changes quand tu veux", "dans l'atelier, en une phrase ou en cliquant"], ["Vérifié chaque jour", "Bingoo! ouvre ton site comme un client et corrige ce qui ne va pas"]];
+function AideBingoo({ nav }) {
+  return (
+    <div className="mt-12">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {AIDE_BINGOO.map(([g, t, d, ex]) => (
+          <button key={t} onClick={() => (g ? remplirIdee(ex, g) : nav("/decouvrir"))} className="group flex flex-col rounded-[22px] bg-white/80 p-6 sm:p-7 text-left backdrop-blur-sm shadow-[0_24px_50px_-40px_rgba(11,27,51,.5)] transition hover:-translate-y-1 hover:bg-white">
+            <span className={cx("grid h-11 w-11 place-items-center rounded-full", g ? "bg-[#0B1B33] text-white" : "bg-[#D9F96B] text-[#0B1B33]")}>
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={(TYPES_IDEE.find(([k]) => k === g) ?? [, , "M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14z M20 20l-4-4"])[2]} /></svg>
+            </span>
+            <span className="mt-5 block text-[21px] font-medium tracking-[-.02em] text-ink">{t}</span>
+            <span className="mt-2 block flex-1 text-[15px] leading-relaxed text-ink-soft">{d}</span>
+            <span className="ciel-mono mt-5 inline-flex items-center gap-2 text-[11.5px] uppercase tracking-[.12em] text-ink">{g ? "Essayer" : "Voir les SaaS à succès"} <Arrow className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" /></span>
+          </button>
+        ))}
+      </div>
+      <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {PLUS_BINGOO.map(([t, d]) => <li key={t} className="rounded-[18px] border border-ink/10 bg-white/50 px-5 py-4 text-[14.5px] text-ink-soft"><b className="block font-medium text-ink">{t}</b>{d}</li>)}
+      </ul>
+    </div>
+  );
+}
+const ATELIER_GESTES = [["Discuter", "tu écris ce que tu veux changer, Bingoo! le fait et te montre le résultat"], ["Modifier un texte", "tu cliques sur un titre ou un paragraphe et tu tapes"], ["Sélectionner", "tu montres un bouton ou une section, et tu dis quoi faire"], ["Sections et images", "tu ajoutes, déplaces ou retires une partie, tu changes une photo"], ["Style", "couleurs, polices et coordonnées pour tout le site d'un coup"], ["Versions", "une modification ne te plaît pas ? Tu reviens en arrière en un clic"]];
+const STUDIO_POINTS = [["À partir de ton site", "tes vrais écrans, ton logo et tes couleurs"], ["Trois formats", "vertical pour TikTok et Reels, carré, et paysage pour YouTube"], ["Musique libre de droits", "composée par Bingoo!, publiable partout, et une voix off si tu veux"], ["Retouches en une phrase", "« plus court », « fond blanc », « change l'accroche »"]];
+const STUDIO_VIDEOS = ["ref-menthe", "ref-affiche", "ref-ile"];
+function StudioVideos({ nav }) {
+  const vids = STUDIO_VIDEOS.map((f) => VIDEOS_RANGS.flat().find((v) => v[0] === f)).filter(Boolean);
+  return (
+    <div className="grid grid-cols-3 gap-3 sm:gap-4">
+      {vids.map((v) => <VideoMur key={v[0]} v={v} partir={() => nav("/explorer/motion")} badge={false} />)}
+    </div>
+  );
+}
+
 export default function Landing() {
   const nav = useNavigate();
   useVisiteComptee();
@@ -855,6 +899,12 @@ export default function Landing() {
 
           <ResultatsBingoo className="px-5 sm:px-10 py-16" />
 
+          {/* Ce que Bingoo! peut t'aider à faire (7 déc. 2026) */}
+          <section id="faire" className={SECTION}>
+            <Tete rub="Ce que Bingoo! fait pour toi" titre="Tout ce qu'il faut pour lancer ton projet.">Tu écris ton idée en une phrase. Bingoo! choisit le bon point de départ, le construit à ton nom, le teste et le met en ligne. Ensuite, tu le changes quand tu veux.</Tete>
+            <AideBingoo nav={nav} />
+          </section>
+
 
         </div>
 
@@ -898,6 +948,42 @@ export default function Landing() {
                 </div>
               </div>
             </div>
+          </section>
+
+          {/* L'atelier (7 déc. 2026) : vraie capture de l'atelier, prise par le robot le 6 déc. */}
+          <section id="atelier" className={SECTION}>
+            <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)] lg:gap-16">
+              <div>
+                <Tete rub="L'atelier" titre="Ton projet se change en une phrase.">Une fois en ligne, ton site ou ton SaaS s'ouvre dans l'atelier. Tu vois le résultat à droite, et chaque changement est vérifié avant d'être publié : tes clients ne voient jamais une version cassée.</Tete>
+                <ul className="mt-8 grid gap-0 text-[15.5px] text-ink-soft">
+                  {ATELIER_GESTES.map(([t, d]) => <li key={t} className="border-t border-ink/10 py-3.5"><b className="font-medium text-ink">{t}</b> : {d}</li>)}
+                </ul>
+              </div>
+              <Capture src="/accueil/atelier-v4.jpg" tel="/accueil/atelier-v4-tel.jpg" alt="L'atelier de Bingoo! : à gauche la discussion et les suggestions, à droite le site du salon Chez Léa, avec les outils Modifier un texte, Sélectionner, Sections, Image, Style et Versions." legende="L'atelier, sur le site « Chez Léa »." />
+            </div>
+          </section>
+
+          {/* Le studio vidéo (7 déc. 2026) */}
+          <section id="studio" className={SECTION}>
+            <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-16">
+              <div className="order-2 lg:order-1"><StudioVideos nav={nav} /></div>
+              <div className="order-1 lg:order-2">
+                <Tete rub="Le studio vidéo" titre="Des vidéos motion design, sans logiciel de montage.">Tu décris la vidéo que tu veux, ou tu pars de ton site : Bingoo! écrit le scénario, anime chaque scène et te la donne en MP4, prête à publier.</Tete>
+                <ul className="mt-8 grid gap-0 text-[15.5px] text-ink-soft">
+                  {STUDIO_POINTS.map(([t, d]) => <li key={t} className="border-t border-ink/10 py-3.5"><b className="font-medium text-ink">{t}</b> : {d}</li>)}
+                </ul>
+                <button onClick={() => remplirIdee("", "video")} className="ciel-mono mt-8 inline-flex items-center gap-3 rounded-full bg-[#0B1B33] py-1.5 pl-5 pr-1.5 text-[11.5px] uppercase tracking-[.14em] text-white hover:bg-[#13294a]">Créer ma vidéo<span className="grid h-9 w-9 place-items-center rounded-full bg-[#D9F96B] text-[#0B1B33]"><Arrow /></span></button>
+              </div>
+            </div>
+          </section>
+
+          {/* La bibliothèque de SaaS à succès (7 déc. 2026) : 5 vrais SaaS en croissance, revenus vérifiés */}
+          <section id="bibliotheque" className={SECTION}>
+            <Tete rub="La bibliothèque de SaaS à succès" titre="Ne pars plus d'une idée. Pars de ce qui encaisse déjà.">
+              {nb ? `${nb.toLocaleString("fr-FR")} SaaS et applis` : "Des dizaines de milliers de SaaS et d'applis"}, avec leurs revenus vérifiés chez leur outil de paiement, leurs prix, à qui ils vendent et comment ils trouvent leurs clients. Tu choisis celui qui te plaît : Bingoo! construit ta version, à ton nom.
+            </Tete>
+            <div className="mt-10"><BaseSaaS go={() => nav("/decouvrir")} nb={nb} nu /></div>
+            <button onClick={() => nav("/decouvrir")} className="ciel-mono mt-8 inline-flex items-center gap-3 rounded-full bg-[#0B1B33] py-1.5 pl-5 pr-1.5 text-[11.5px] uppercase tracking-[.14em] text-white hover:bg-[#13294a]">Explorer la bibliothèque<span className="grid h-9 w-9 place-items-center rounded-full bg-[#D9F96B] text-[#0B1B33]"><Arrow /></span></button>
           </section>
 
           {/* Tarifs */}
