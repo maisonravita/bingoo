@@ -32,7 +32,7 @@ const ICONES = {
   verifie: ico(<><path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6l7-3z" /><path d="m9 12 2 2 4-4" /></>),
 };
 // Menu court, comme les concurrents : 4 liens et un menu « Comparer » ; le reste se découvre en descendant la page
-const MENU = [["Réalisations", "#realisations"], ["Comment ça marche", "#comment"], ["Tarifs", "#prix"], ["FAQ", "#faq"]];
+const MENU = [["Réalisations", "#realisations"], ["Comment ça marche", "#comment"], ["FAQ", "#faq"]];
 const COMPARER = [["Bingoo! ou Wix", "/comparer/wix/"], ["Bingoo! ou Webflow", "/comparer/webflow/"], ["Bingoo! ou Codunk", "/comparer/codunk/"]];
 
 // Nombre de SaaS suivis dans la base Explorer (vue publique), affiché tel quel
@@ -804,7 +804,7 @@ export default function Landing() {
         <div className={cx("mx-auto flex h-[58px] max-w-[1240px] items-center justify-between gap-3 rounded-full pl-5 pr-2 text-white transition-all", defile ? "bg-[#0B3F8F]/90 backdrop-blur shadow-[0_18px_40px_-20px_rgba(0,20,60,.6)]" : "bg-transparent")}>
           <button onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} aria-label="Bingoo!, haut de page" className="shrink-0"><img src={mascotte} alt="Bingoo!" className="h-8 w-auto select-none" draggable={false} /></button>
           <nav aria-label="Navigation principale" className="ciel-mono hidden lg:flex items-center gap-1 text-[11.5px] tracking-[.12em] uppercase whitespace-nowrap">
-            {[["Réalisations", "/realisations"], ["Explorer", "/decouvrir"], ["Tarifs", "prix"]].map(([t, id]) => <a key={id} href={`#${id}`} onClick={id === "prix" ? scrollTo("prix") : (e) => { e.preventDefault(); nav(id); }} className="rounded-full px-3.5 py-2 text-white/90 hover:bg-white/15 hover:text-white transition">{t}</a>)}
+            {[["Réalisations", "/realisations"], ["Explorer", "/decouvrir"]].map(([t, id]) => <a key={id} href={`#${id}`} onClick={id === "prix" ? scrollTo("prix") : (e) => { e.preventDefault(); nav(id); }} className="rounded-full px-3.5 py-2 text-white/90 hover:bg-white/15 hover:text-white transition">{t}</a>)}
             <div className="group relative">
               <button type="button" aria-haspopup="true" className="flex items-center gap-1.5 rounded-full px-3.5 py-2 uppercase tracking-[.12em] text-white/90 hover:bg-white/15 hover:text-white transition">Comparer<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden><path d="m6 9 6 6 6-6" /></svg></button>
               <div className="invisible absolute left-0 top-full pt-2 opacity-0 transition group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
@@ -951,15 +951,6 @@ export default function Landing() {
             <button onClick={() => nav("/decouvrir")} className="ciel-mono mt-8 inline-flex items-center gap-3 rounded-full bg-[#0B1B33] py-1.5 pl-5 pr-1.5 text-[11.5px] uppercase tracking-[.14em] text-white hover:bg-[#13294a]">Explorer la bibliothèque<span className="grid h-9 w-9 place-items-center rounded-full bg-[#D9F96B] text-[#0B1B33]"><Arrow /></span></button>
           </section>
 
-          {/* Tarifs */}
-          <section id="prix" className={SECTION}>
-            <Tete n="01" rub="Tarifs" titre="L'aperçu est gratuit. Tu paies pour construire." />
-            <TarifsVerre versIdee={versIdee} />
-            <div className="mt-8 grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-              <p className="text-[15px] leading-relaxed text-ink-soft"><b className="font-semibold text-ink">Tu ne paies jamais nos erreurs.</b> Bingoo! teste tout ce qu'il construit : un défaut trouvé par le test est corrigé gratuitement. Une modification qui ne te convient pas ? Tu l'annules dans les 48 h et elle t'est rendue. Changer un texte, une photo, une police ou l'ordre de tes sections ne coûte jamais rien.</p>
-              <p className="text-[15px] leading-relaxed text-ink-soft">Sans engagement. Tes clients te paient directement sur ton Stripe : Bingoo! ne prend rien sur tes ventes. Une question ? Réponse immédiate dans Bingoo!, et un humain en français sous 24 h.</p>
-            </div>
-          </section>
 
           {/* Questions */}
           <section id="faq" className={SECTION}>
@@ -991,7 +982,7 @@ export default function Landing() {
       <footer className="bg-white/70 backdrop-blur-sm">
         <div className="mx-auto grid max-w-[1200px] grid-cols-2 gap-8 px-5 sm:px-10 py-14 text-[15px] md:grid-cols-4">
           <div className="col-span-2 md:col-span-1"><span className="inline-grid h-11 w-11 place-items-center rounded-[12px] bg-[#1765E8]"><img src={mascotte} alt="Bingoo!" className="h-7 w-auto" /></span><p className="mt-4 text-[14px] text-ink-soft">Donne ton idée, Bingoo! la construit.</p></div>
-          <div><p className="font-semibold">Produit</p><ul className="mt-3 space-y-0.5 text-ink-soft [&_a]:inline-block [&_a]:py-1.5">{[["/realisations", "Réalisations"], ["/decouvrir", "Explorer"], ["prix", "Tarifs"]].map(([id, l]) => <li key={id}><a href={`#${id}`} onClick={id === "prix" ? scrollTo("prix") : (e) => { e.preventDefault(); nav(id); }} className="hover:text-ink">{l}</a></li>)}</ul></div>
+          <div><p className="font-semibold">Produit</p><ul className="mt-3 space-y-0.5 text-ink-soft [&_a]:inline-block [&_a]:py-1.5">{[["/realisations", "Réalisations"], ["/decouvrir", "Explorer"]].map(([id, l]) => <li key={id}><a href={`#${id}`} onClick={id === "prix" ? scrollTo("prix") : (e) => { e.preventDefault(); nav(id); }} className="hover:text-ink">{l}</a></li>)}</ul></div>
           <div><p className="font-semibold">Comparer et explorer</p><ul className="mt-3 space-y-0.5 text-ink-soft [&_a]:inline-block [&_a]:py-1.5"><li><a href="/comparer/codunk/" className="hover:text-ink">Bingoo! ou Codunk</a></li><li><a href="/comparer/wix/" className="hover:text-ink">Bingoo! ou Wix</a></li><li><a href="/comparer/webflow/" className="hover:text-ink">Bingoo! ou Webflow</a></li><li><a href="/saas" className="hover:text-ink">Tous les SaaS suivis</a></li><li><a href={`mailto:bingoo@maisonravita.fr?subject=${encodeURIComponent("Corriger ou retirer une fiche")}`} title="Écris-nous depuis une adresse de ton domaine : correction ou retrait sous 72 heures." className="hover:text-ink">Corriger ou retirer une fiche</a></li></ul></div>
           <div><p className="font-semibold">Compte et légal</p><ul className="mt-3 space-y-0.5 text-ink-soft [&_a]:inline-block [&_a]:py-1.5 [&_button]:py-1.5"><li><button onClick={() => nav("/connexion?mode=login")} className="hover:text-ink">Connexion</button></li><li><button onClick={go} className="hover:text-ink">Créer un compte</button></li>{legalReady && <><li><a href="#/mentions-legales" className="hover:text-ink">Mentions légales</a></li><li><a href="#/confidentialite" className="hover:text-ink">Confidentialité</a></li><li><a href="#/conditions" className="hover:text-ink">Conditions</a></li></>}<li><a href="#/opposition" className="hover:text-ink">Ne plus être contacté</a></li></ul></div>
         </div>
