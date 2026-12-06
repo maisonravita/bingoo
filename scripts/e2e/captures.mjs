@@ -616,7 +616,7 @@ if (CONSTRUIRE === "conversation") {
   await page.goto(`${SITE}/?c=${Date.now()}#/explorer/atelier`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await page.waitForTimeout(9000);
   const fil = async () => (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, " ");
   const attendre = async () => { await page.waitForTimeout(4000); for (let k = 0; k < 30 && /J'applique…/.test(await fil()); k++) await page.waitForTimeout(1000); await page.waitForTimeout(3500); };
-  const dire = async (t) => { const z = page.locator("textarea").last(); await z.fill(t); await z.press("Enter"); await attendre(); const a = await fil(); const r = a.slice(a.lastIndexOf(t) + t.length).trim().slice(0, 300); console.log(`   « ${t} » → ${r}`); return r; };
+  const dire = async (t) => { const z = page.locator("textarea").last(); await z.fill(t); await z.press("Enter"); await page.waitForTimeout(1500); for (let k = 0; k < 10 && (await z.inputValue()) === t; k++) { await page.waitForTimeout(2000); await z.press("Enter"); } await attendre(); const a = await fil(); const r = a.slice(a.lastIndexOf(t) + t.length).trim().slice(0, 300); console.log(`   « ${t} » → ${r}`); return r; };
   const photo = async (n) => { await page.waitForTimeout(800); await page.screenshot({ path: `${DOSSIER}/conv-${n}.png` }); };
   const cadre = async () => { let f = await page.locator("iframe").first().elementHandle().then((h) => h?.contentFrame()).catch(() => null); while (f && f.childFrames().length) f = f.childFrames()[0]; return f; };
   const lire = async (fnc) => { const f = await cadre(); return f ? f.evaluate(fnc).catch((e) => "err " + e.message) : "pas de cadre"; };
