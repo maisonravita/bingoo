@@ -63,7 +63,7 @@ export function accrochesPlusCourtes(t, accent = "") {
 }
 
 // Ce qui, dans une phrase, désigne la vidéo (et pas le site)
-export const PARLE_VIDEO = /\b(video|videos|pub|story|stories|reel|motion|montage|scenes?|transitions?|mp4|webm|export|exporter|compteur|musique|format carre|en carre|feed instagram|timeline|accroche du debut|galerie)\b/;
+export const PARLE_VIDEO = /\b(video|videos|pub|story|stories|reel|motion|montage|scenes?|transitions?|mp4|webm|export|exporter|compteur|musique|format carre|en carre|feed instagram|timeline|accroche du debut)\b/;
 const CREER2 = /\b(fais|faire|cree|creer|fabrique|genere|realise|monte|prepare)(-moi)?\s+(?:[a-z']+\s+){0,3}(une|un|ma|la)\s+(nouvelle\s+|autre\s+|petite\s+)?(video|pub|story|montage|reel|clip)\b|^(une|un|ma|nouvelle) (nouvelle |petite )?(video|pub|story|montage|reel|clip)\b/;
 const CREER = /^(fais|fait|cree|fabrique|genere|lance|realise|monte|prepare|reproduis|refais|je veux|je voudrais|il me faut|j'aimerais|tu peux|peux-tu|tu pourrais)\b.*\b(video|videos|pub|story|montage|reel|clip|galerie)\b/;
 
@@ -115,6 +115,7 @@ export function comprendreVideo(d, brut, ctx = {}) {
   if (creation && !(v0 && !/\b(une|nouvelle|autre|un) (nouvelle |autre )?(video|pub|montage|clip|reel)\b/.test(d))) return creerSimple(d, brut, ctx, memo);
 
   // ── Retoucher la vidéo en cours
+  if (!v0 && !/\b(video|videos|pub|story|stories|reel|montage|mp4|scenes?|transitions?|motion)\b/.test(dq)) return null;
   if (!v0) return garde({ reponse: "Tu n'as pas encore de vidéo à retoucher. Décris celle que tu veux (« fais une pub verticale pour… ») et je la crée.", intention: "question" });
   if (/^(retouche|modifie|change|ameliore)\b.*\bvideo\b/.test(d) && d.split(" ").length <= 6) {
     const sc = v0.script ?? {};
