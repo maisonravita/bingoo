@@ -421,7 +421,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
   const sauverRetouche = useRef(0);
   const cadreRef = useRef(null), fichierRef = useRef(null), saisieRef = useRef(null);
   // Commandes sans IA : la dernière cible (pour « mets-le aussi en gras »), et l'historique annuler / rétablir de l'atelier
-  const derniereCible = useRef(null), pileAnnuler = useRef([]), pileRetablir = useRef([]), coordRef = useRef({}), attenteRef = useRef(null), sujetRef = useRef(null), videoMemoRef = useRef({}), logoEspaceRef = useRef(undefined), saasMemoRef = useRef(null);
+  const derniereCible = useRef(null), pileAnnuler = useRef([]), pileRetablir = useRef([]), coordRef = useRef({}), attenteRef = useRef(null), sujetRef = useRef(null), videoMemoRef = useRef({}), logoEspaceRef = useRef(undefined), saasMemoRef = useRef(null), relaisRef = useRef(null);
   // Ce que le membre a consommé : modifications du mois, crédits, part de son IA du mois
   const [conso, setConso] = useState(null);
   const majConso = () => { if (!ws?.id) return; Promise.all([fn("r/limites", { workspace_id: ws.id }), fn("r/credits", { workspace_id: ws.id })]).then(([l, c]) => setConso({ mod: l?.mois?.modifier, retouches: l?.mois?.retouches, ia: l?.ia?.pct ?? 0, repart: l?.repart, credits: c?.solde ?? 0 })).catch(() => {}); };
@@ -761,7 +761,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
       if (r.video) return executerVideo(r, ajouter, n);
       if (r.saas) return executerSaas(r, ajouter, n);
       // Ce que le chat ne sait pas faire seul part vers l'IA quand elle est disponible (sans clic sur « Confier à Bingoo! »)
-      if ((r.manque || r.inconnu || (!r.reponse && !r.question)) && r.sujet !== "video" && (await faitsProjet())?.ia_disponible) return false;
+      if ((r.manque || r.inconnu || (!r.reponse && !r.question)) && r.sujet !== "video" && (await faitsProjet())?.ia_disponible) { relaisRef.current = { texte: t, reponse: r.reponse, choix: r.choix }; return false; }
       if (r.erreur) { ajouter({ etat: "info", info: r.erreur }); return true; }
       if (r.question && !r.reponse) { ajouter({ etat: "choix", question: r.question, choix: r.choix ?? [], images: imgs, el }); return true; }
       setEchanges((l) => [...l, r.reponse ? { moi: opts.affiche ?? t, element: el?.description, sansIA: true, etat: "reponse", reponse: r.reponse, choix: r.choix ?? [], images: imgs, el } : { moi: opts.affiche ?? t, element: el?.description, sansIA: true, etat: "inconnu", morceau: "", idees: [], images: imgs, el }]);
@@ -785,7 +785,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     if (/\bmp4\b|export/i.test(t) && /coup|d[ée]passe|tronqu/i.test(t) && ctx.faits?.videos?.[0]) ctx.mesureVideo = await import("../lib/videoExport").then((m) => m.mesurerVideo(ctx.faits.videos[0])).catch(() => null);
     const r = comprendre(t, ctx); sujetRef.current = r.sujet ?? null; if (r.videoMemo) videoMemoRef.current = r.videoMemo;
     // Ce que le moteur sans IA ne comprend pas, ou ne sait pas faire, part vers l'IA quand elle est disponible ; sinon il le dit
-    if ((r.inconnu || r.manque) && r.sujet !== "video" && ctx.faits?.ia_disponible) { attenteRef.current = null; return false; }
+    if ((r.inconnu || r.manque) && r.sujet !== "video" && ctx.faits?.ia_disponible) { attenteRef.current = null; relaisRef.current = { texte: t, reponse: r.reponse, choix: r.choix }; return false; }
     const n = echanges.length, ajouter = (o) => setEchanges((l) => [...l, { moi: opts.affiche ?? t, element: el?.description, sansIA: true, ...o }]);
     setDemande(""); setJointes([]);
     // Une suite (« celui du bas », « pareil sur la page Tarifs », « finalement sur mobile seulement ») : la demande est rejouée
@@ -892,7 +892,12 @@ export function Chantier({ ws, nav, init, atelier = false }) {
         }
       }
       throw new Error("C'est plus long que prévu : l'aperçu se mettra à jour tout seul.");
-    } catch (e) { maj({ etat: "ko", erreur: e.message }); } finally { setOccupe(false); setModifEtape(""); }
+    } catch (e) {
+      // L'IA s'est révélée indisponible pendant un relais automatique : on donne la réponse du chat sans IA à la place
+      const rel = relaisRef.current; relaisRef.current = null;
+      if (rel && rel.texte === t && /pause|indisponible|ne r[ée]pond pas|surcharg/i.test(String(e.message))) { faitsRef.current = {}; maj({ etat: "reponse", sansIA: true, reponse: rel.reponse ?? "Je ne sais pas faire ça seul pour l'instant, et Bingoo! est momentanément indisponible : réessaie dans quelques minutes.", choix: (rel.choix ?? []).filter((c) => !c.ia), el }); }
+      else maj({ etat: "ko", erreur: e.message });
+    } finally { setOccupe(false); setModifEtape(""); }
   };
 
   // Robot de l'atelier : pendant le test d'une modification, l'état est relu toutes les 4 s ; si la modification est
