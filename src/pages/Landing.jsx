@@ -756,36 +756,6 @@ function TroisTemps({ versIdee, voir }) {
 }
 
 // 7 déc. 2026 (Jean : « plus d'explication de Bingoo! ») : ce que Bingoo! fait, la bibliothèque de SaaS, l'atelier et le studio
-const AIDE_BINGOO = [
-  ["site", "Ton site web", "Un vrai site à ton métier : tes prestations, tes prix, tes horaires, la prise de rendez-vous et le plan.", "Le site de mon salon de coiffure"],
-  ["saas", "Ton SaaS", "Un logiciel avec ses comptes clients, ses écrans et ses abonnements, branché à ton Stripe pour encaisser.", "Un logiciel de réservation pour mon institut"],
-  ["outil", "Ton app web", "Un simulateur, un calculateur, un outil pour tes clients : il s'ouvre dans le navigateur, sans rien installer.", "Un simulateur de prêt immobilier"],
-  ["blog", "Ton blog", "Tes articles bien rangés, lisibles sur téléphone et trouvables sur Google.", "Le blog de mes voyages"],
-  ["video", "Ta vidéo motion design", "Une pub animée à tes couleurs, faite à partir de ton site, prête pour TikTok, Reels et YouTube.", "Une vidéo pour présenter mon salon de barbier"],
-  [null, "Trouver une idée qui marche", "Pas d'idée ? Pars d'un des SaaS qui encaissent déjà, et Bingoo! construit ta version à ton nom.", null],
-];
-const PLUS_BINGOO = [["En ligne à ton nom", "ton adresse, et ton propre nom de domaine avec Pro"], ["Tu encaisses directement", "tes clients te paient sur ton Stripe, Bingoo! ne prend rien"], ["Tu changes quand tu veux", "dans l'atelier, en une phrase ou en cliquant"], ["Vérifié chaque jour", "Bingoo! ouvre ton site comme un client et corrige ce qui ne va pas"]];
-function AideBingoo({ nav }) {
-  return (
-    <div className="mt-12">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {AIDE_BINGOO.map(([g, t, d, ex]) => (
-          <button key={t} onClick={() => (g ? remplirIdee(ex, g) : nav("/decouvrir"))} className="group flex flex-col rounded-[22px] bg-white/80 p-6 sm:p-7 text-left backdrop-blur-sm shadow-[0_24px_50px_-40px_rgba(11,27,51,.5)] transition hover:-translate-y-1 hover:bg-white">
-            <span className={cx("grid h-11 w-11 place-items-center rounded-full", g ? "bg-[#0B1B33] text-white" : "bg-[#D9F96B] text-[#0B1B33]")}>
-              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={(TYPES_IDEE.find(([k]) => k === g) ?? [, , "M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14z M20 20l-4-4"])[2]} /></svg>
-            </span>
-            <span className="mt-5 block text-[21px] font-medium tracking-[-.02em] text-ink">{t}</span>
-            <span className="mt-2 block flex-1 text-[15px] leading-relaxed text-ink-soft">{d}</span>
-            <span className="ciel-mono mt-5 inline-flex items-center gap-2 text-[11.5px] uppercase tracking-[.12em] text-ink">{g ? "Essayer" : "Voir les SaaS à succès"} <Arrow className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" /></span>
-          </button>
-        ))}
-      </div>
-      <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {PLUS_BINGOO.map(([t, d]) => <li key={t} className="rounded-[18px] border border-ink/10 bg-white/50 px-5 py-4 text-[14.5px] text-ink-soft"><b className="block font-medium text-ink">{t}</b>{d}</li>)}
-      </ul>
-    </div>
-  );
-}
 const ATELIER_GESTES = [["Discuter", "tu écris ce que tu veux changer, Bingoo! le fait et te montre le résultat"], ["Modifier un texte", "tu cliques sur un titre ou un paragraphe et tu tapes"], ["Sélectionner", "tu montres un bouton ou une section, et tu dis quoi faire"], ["Sections et images", "tu ajoutes, déplaces ou retires une partie, tu changes une photo"], ["Style", "couleurs, polices et coordonnées pour tout le site d'un coup"], ["Versions", "une modification ne te plaît pas ? Tu reviens en arrière en un clic"]];
 const STUDIO_POINTS = [["À partir de ton site", "tes vrais écrans, ton logo et tes couleurs"], ["Trois formats", "vertical pour TikTok et Reels, carré, et paysage pour YouTube"], ["Musique libre de droits", "composée par Bingoo!, publiable partout, et une voix off si tu veux"], ["Retouches en une phrase", "« plus court », « fond blanc », « change l'accroche »"]];
 const STUDIO_VIDEOS = ["ref-menthe", "ref-affiche", "ref-ile"];
@@ -899,11 +869,6 @@ export default function Landing() {
 
           <ResultatsBingoo className="px-5 sm:px-10 py-16" />
 
-          {/* Ce que Bingoo! peut t'aider à faire (7 déc. 2026) */}
-          <section id="faire" className={SECTION}>
-            <Tete rub="Ce que Bingoo! fait pour toi" titre="Tout ce qu'il faut pour lancer ton projet.">Tu écris ton idée en une phrase. Bingoo! choisit le bon point de départ, le construit à ton nom, le teste et le met en ligne. Ensuite, tu le changes quand tu veux.</Tete>
-            <AideBingoo nav={nav} />
-          </section>
 
 
         </div>
