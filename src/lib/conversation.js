@@ -211,8 +211,10 @@ const PRECISIONS = /\b(uniquement |seulement |juste |que )?(sur |en )?(mobile|te
 
 function suite(d, brut, ctx) {
   const H = ctx.historique ?? [], der = H[H.length - 1];
-  // La question en attente : « Celui du bas, juste sur mobile »
-  if (ctx.attente) {
+  // La question en attente : « Celui du bas, juste sur mobile ». Une nouvelle demande complète (« Ajoute une page Contact,
+  // relie-la au bouton du haut… ») n'est pas une réponse : elle remplace la question, rien n'est appliqué à l'ancienne demande
+  const nouvelle = /^(ajoute|rajoute|cree|mets|met|remplace|supprime|efface|enleve|retire|change|modifie|fais|relie|branche|deplace|passe|ecris|agrandis|reduis|cache|affiche|duplique|publie|annule|termine)\b/.test(d) && d.split(/\s+/).length > 5 && !/^(mets|met|passe|fais)[- ](le|la|les)\b/.test(d);
+  if (ctx.attente && !nouvelle) {
     // Choisir parmi plusieurs éléments (« celui du bas ») ; des choix qui portent tous sur le même élément se choisissent par leurs mots
     const c = new Set((ctx.attente.candidats ?? []).map((x) => x.cle)).size >= 2 ? choisirDansAttente(d, ctx.attente, ctx) : null;
     if (c) { const prec = d.match(PRECISIONS)?.[0]; return { rejouer: { texte: ctx.attente.texte + (prec ? ` uniquement sur ${/ordi/.test(prec) ? "ordinateur" : "mobile"}` : ""), force: c.cle }, intention: "precision" }; }
