@@ -46,8 +46,12 @@ const texteDe = (h: string) => sansAcc(h.replace(/<[^>]+>/g, " ").replace(/&nbsp
 function localiser(spec: any, c: Cible) {
   const s = section(spec, c.page, c.section), L = ouvertures(s.html, c.tag);
   const ok = (o: typeof L[number]) => {
-    if (c.src) { const src = (o.tag.match(/\ssrc="([^"]*)"/i) ?? [])[1] ?? ""; return !src || c.src.includes(src) || src.includes(c.src.split("/").pop() ?? "#"); }
+    if (c.src) { const src = (o.tag.match(/\ssrc="([^"]*)"/i) ?? [])[1] ?? "";
+      // Les photos d'un modèle ont une référence interne (IMG_3) que la page remplace par l'adresse réelle : on compare alors le texte alternatif
+      if (/^IMG_\d+$/i.test(src)) { const alt = sansAcc((o.tag.match(/\salt="([^"]*)"/i) ?? [])[1] ?? ""), v = sansAcc(c.texte ?? ""); return !v || !alt || alt === v || alt.includes(v) || v.includes(alt); }
+      return !src || c.src.includes(src) || src.includes(c.src.split("/").pop() ?? "#"); }
     if (!c.texte) return true;
+    if (/^<img\b/i.test(o.tag)) { const alt = sansAcc((o.tag.match(/\salt="([^"]*)"/i) ?? [])[1] ?? ""), v = sansAcc(c.texte); return !v || !alt || alt === v || alt.includes(v) || v.includes(alt); }
     const t = texteDe(s.html.slice(o.debut, finElement(s.html, o))), v = sansAcc(c.texte);
     return !v || t === v || t.includes(v) || v.includes(t) && t.length > 2;
   };
@@ -64,7 +68,7 @@ function marquer(spec: any, c: Cible): string {
   s.html = s.html.slice(0, o.debut) + o.tag.replace(/^(<[a-z0-9]+)/i, `$1 data-bx="${bx}"`) + s.html.slice(o.fin);
   return bx;
 }
-const CLES_CSS = new Set(["couleur", "fond", "taille", "poids", "italique", "majuscules", "align", "padding", "marge_haut", "marge_bas", "arrondi", "bordure", "ombre", "largeur", "hauteur", "cache", "espacement"]);
+const CLES_CSS = new Set(["couleur", "fond", "taille", "poids", "italique", "majuscules", "align", "padding", "marge_haut", "marge_bas", "arrondi", "bordure", "ombre", "largeur", "hauteur", "cache", "espacement", "egaliser", "ordre", "cadrage"]);
 function cssPropre(css: any): Record<string, string | number | boolean> {
   const o: Record<string, any> = {};
   for (const [k, v] of Object.entries(css ?? {})) {
@@ -78,7 +82,9 @@ function cssPropre(css: any): Record<string, string | number | boolean> {
     else if (k === "align" && ["left", "center", "right"].includes(String(v))) o[k] = String(v);
     else if (k === "bordure" && /^(\d{1,2})px #[0-9a-f]{6}$/i.test(String(v)) || (k === "bordure" && v === "aucune")) o[k] = String(v);
     else if (k === "ombre" && ["aucune", "douce", "forte"].includes(String(v))) o[k] = String(v);
-    else if (["italique", "majuscules", "cache"].includes(k)) o[k] = v === true;
+    else if (["italique", "majuscules", "cache", "egaliser"].includes(k)) o[k] = v === true;
+    else if (k === "ordre" && Number.isInteger(Number(v)) && Math.abs(Number(v)) <= 20) o[k] = Number(v);
+    else if (k === "cadrage" && /^\d{1,3}% \d{1,3}%$/.test(String(v))) o[k] = String(v);
   }
   return o;
 }
@@ -179,6 +185,34 @@ export function executer(spec0: any, ops: any[]): { spec: any; faits: string[] }
   for (const op of ops) {
     const k = String(op?.op ?? "");
     if (k === "style") { const bx = marquer(spec, op.cible); regle(spec, { bx }, op.media, op.css); }
+    // Retirer UNE propriété posée par l'atelier (« annule juste la couleur ») sans toucher aux autres
+    else if (k === "style-retirer") { const { o } = localiser(spec, op.cible), bx = (o.tag.match(/\sdata-bx="([a-z0-9]+)"/i) ?? [])[1];
+      if (!bx) throw new ErreurCommande("Ce changement n'est plus là.");
+      const r = (spec.site.styles ?? []).find((x: any) => x.bx === bx && x.media === (["mobile", "ordi"].includes(op.media) ? op.media : "tout"));
+      if (!r) throw new ErreurCommande("Ce changement n'est plus là.");
+      for (const c of op.cles ?? []) delete r.css[c];
+      spec.site.styles = spec.site.styles.filter((x: any) => Object.keys(x.css ?? {}).length); }
+    // Remplacer une photo par une image du membre, en gardant le cadre du modèle (classes, attributs, dimensions)
+    else if (k === "image-remplacer") { const src = String(op.src ?? ""); if (!/^(https:\/\/|\/)[^"'<>\s]+$/.test(src)) throw new ErreurCommande("Cette image n'est pas utilisable.");
+      const { s, o } = localiser(spec, op.cible); if (!/^<img\b/i.test(o.tag)) throw new ErreurCommande("L'élément visé n'est pas une photo.");
+      s.html = s.html.slice(0, o.debut) + o.tag.replace(/\ssrc="[^"]*"/i, ` src="${echapAttr(src)}"`).replace(/\ssrcset="[^"]*"/i, "") + s.html.slice(o.fin); }
+    // Une partie remise comme dans une version antérieure (op._source = spec de cette version, fournie par la route) ;
+    // avec garder: ["prix"], les prix actuels sont reposés dans l'ancienne version, dans le même ordre
+    else if (k === "section-restaurer") {
+      const s = section(spec, op.page, op.id), src = op._source; if (!src) throw new ErreurCommande("Cette version n'est plus dans l'historique.");
+      const ancienne = (pages(src).find((p) => p.slug === (op.page || "accueil"))?.sections ?? []).find((x: any) => x.id === op.id);
+      if (!ancienne) throw new ErreurCommande("Cette partie n'existait pas dans cette version.");
+      let html = String(ancienne.html);
+      if ((op.garder ?? []).includes("prix")) {
+        const re = /(?:(?:dès|des|à partir de)\s+)?\d+(?:[.,]\d{1,2})?\s?€(?:\s?\/\s?\w+)?/gi, txt = (h: string) => [...h.matchAll(/>([^<]+)</g)].map((m) => m[1]).join("\u0001");
+        const P = [...txt(String(s.html)).matchAll(re)].map((m) => m[0]); let i = 0;
+        html = html.replace(/>([^<]+)</g, (_t: string, x: string) => `>${x.replace(re, (m: string) => { const p = P[i++]; return p ?? m; })}<`);
+      }
+      s.html = html;
+    }
+    // La page qu'on voit en arrivant sur le site
+    else if (k === "accueil") { const sl = String(op.slug ?? ""); if (sl !== "accueil" && !(spec.site.pages ?? []).some((p: any) => p.slug === sl)) throw new ErreurCommande("Cette page n'existe pas.");
+      if (sl === "accueil") delete spec.site.accueil; else spec.site.accueil = sl; }
     else if (k === "style-global") { if (!["boutons", "titres", "textes", "images", "liens", "sections"].includes(op.genre)) throw new ErreurCommande("Genre d'élément inconnu."); regle(spec, { global: op.genre, page: op.page ?? null }, op.media, op.css); }
     else if (k === "texte") {
       const avant = String(op.avant ?? ""), apres = String(op.apres ?? "").slice(0, 600);
@@ -188,8 +222,13 @@ export function executer(spec0: any, ops: any[]): { spec: any; faits: string[] }
         const nouveau = remplacerDans(interieur, avant, apres);
         s.html = s.html.slice(0, o.fin) + nouveau + s.html.slice(o.fin + interieur.length);
       } else {
-        let n = 0; const re = new RegExp(avant.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g");
-        for (const p of pages(spec)) for (const s of p.sections) if (typeof s.html === "string") s.html = s.html.replace(/>([^<]+)</g, (_t: string, x: string) => `>${x.replace(re, () => { n++; return echapHtml(apres); })}<`);
+        // Partout où le texte est écrit (sauf les pages exclues) ; avec op.liens, aussi dans les liens d'appel et d'e-mail
+        let n = 0; const re = new RegExp(avant.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g"), exclues = new Set((op.exclure ?? []).map(String));
+        const chiffres = (t: string) => t.replace(/[^\d+]/g, ""), telAvant = chiffres(avant);
+        for (const p of pages(spec)) { if (exclues.has(p.slug)) continue; for (const s of p.sections) if (typeof s.html === "string") {
+          s.html = s.html.replace(/>([^<]+)</g, (_t: string, x: string) => `>${x.replace(re, () => { n++; return echapHtml(apres); })}<`);
+          if (op.liens && telAvant.length >= 9) s.html = s.html.replace(/href="(tel:|https:\/\/wa\.me\/)([^"]+)"/gi, (m0: string, pre: string, num: string) => chiffres(num).endsWith(telAvant.slice(-9)) ? (n++, `href="${pre}${pre === "tel:" ? chiffres(apres) : chiffres(apres).replace(/^0/, "33")}"`) : m0);
+        } }
         if (!n) throw new ErreurCommande(`Le texte « ${avant.slice(0, 50)} » n'est pas sur le site (vérifie l'orthographe exacte).`);
       }
     }
@@ -283,7 +322,17 @@ export function executer(spec0: any, ops: any[]): { spec: any; faits: string[] }
       spec.site.pages.push({ slug, titre, sections: [{ id: `${slug}-1`, html }], ...(op.menu === false || repris ? { menu: false } : {}), ...(repris ? { lien_menu: true } : {}) });
     }
     else if (k === "page-renommer") { const p = pageDe(spec, op.slug); const t = String(op.titre ?? "").trim().slice(0, 40); if (!t) throw new ErreurCommande("Le nouveau nom est vide."); p.titre = t; }
-    else if (k === "page-dupliquer") { const p = pageDe(spec, op.slug); let slug = slugDe(op.titre ?? `${p.titre} copie`); while (spec.site.pages.some((x: any) => x.slug === slug)) slug += "-2"; spec.site.pages.push({ ...structuredClone(p), slug, titre: String(op.titre ?? `${p.titre} (copie)`).slice(0, 40), sections: p.sections.map((s: any, n: number) => ({ ...s, id: `${slug}-${n + 1}`, html: String(s.html).replace(new RegExp(`id="${s.id}"`, "g"), `id="${slug}-${n + 1}"`).replace(/\sdata-bx="[^"]*"/g, "") })) }); }
+    // Réglages du formulaire de contact : champs retirés pour les prochaines demandes, message après un envoi réussi
+    else if (k === "formulaire") { const F = { ...(spec.site.formulaire ?? {}) };
+      if (Array.isArray(op.sans)) F.sans = [...new Set([...(F.sans ?? []), ...op.sans.filter((x: any) => ["telephone"].includes(x))])];
+      if (Array.isArray(op.avec)) F.sans = (F.sans ?? []).filter((x: string) => !op.avec.includes(x));
+      if (typeof op.destinataire === "string") { const e = op.destinataire.trim().toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw new ErreurCommande("Cette adresse e-mail n'est pas valide."); F.destinataire = e; }
+      if (typeof op.merci === "string") { const m = op.merci.trim().slice(0, 240); if (m) F.merci = m; else delete F.merci; }
+      spec.site.formulaire = F; }
+    else if (k === "page-dupliquer") { const p = pageDe(spec, op.slug); let slug = slugDe(op.titre ?? `${p.titre} copie`); while (spec.site.pages.some((x: any) => x.slug === slug)) slug += "-2"; const copie = structuredClone(p), nouv: Record<string, string> = {};
+      for (const sc of copie.sections ?? []) if (typeof sc.html === "string") sc.html = sc.html.replace(/\sdata-bx="([a-z0-9]+)"/gi, (_m: string, x: string) => { nouv[x] = nouv[x] ?? Math.random().toString(36).slice(2, 8); return ` data-bx="${nouv[x]}"`; });
+      for (const r of [...(spec.site.styles ?? [])]) if (r.bx && nouv[r.bx]) spec.site.styles.push({ ...structuredClone(r), bx: nouv[r.bx] });
+      spec.site.pages.push({ ...copie, slug, titre: String(op.titre ?? `${p.titre} (copie)`).slice(0, 40), sections: p.sections.map((s: any, n: number) => ({ ...s, id: `${slug}-${n + 1}`, html: String(s.html).replace(new RegExp(`id="${s.id}"`, "g"), `id="${slug}-${n + 1}"`).replace(/\sdata-bx="[^"]*"/g, "") })) }); }
     else if (k === "page-supprimer") {
       const p = pageDe(spec, op.slug), liens = liensVersPage(spec, op.slug);
       if (liens.length && op.liens !== "retirer") throw new ErreurCommande(`LIENS:${JSON.stringify(liens)}`);

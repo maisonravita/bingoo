@@ -580,7 +580,10 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       const total = (await Promise.all(["saas_app_rows", "saas_app_attente"].map(async (t) => (await admin.from(t).select("id", { count: "exact", head: true }).eq("app_id", app.id).eq("col", "demandes")).count ?? 0))).reduce((x, y) => x + y, 0);
       const rang = total > 1 ? `\n\nC'est la ${total}e demande reçue par ce site depuis sa mise en ligne.` : "\n\nC'est la toute première demande reçue par ce site. Bravo !";
       try {
-        if (proprio) { const { mailDemandeSite } = await import("./app-mails.ts"); await mailDemandeSite(app, slug, proprio, r.id, lignes + rang, demande.nom); }
+        // Destinataire choisi dans l'atelier (« envoie les demandes à mon adresse pro ») : il reçoit les demandes à la place
+        const dest = String(sp.site?.formulaire?.destinataire ?? "").trim();
+        if (dest && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(dest)) { const { mailDemandeSite } = await import("./app-mails.ts"); await mailDemandeSite(app, slug, { email: dest }, r.id, lignes + rang, demande.nom); }
+        else if (proprio) { const { mailDemandeSite } = await import("./app-mails.ts"); await mailDemandeSite(app, slug, proprio, r.id, lignes + rang, demande.nom); }
         else {
           const { sendSystem, teamAddress } = await import("./mail.ts");
           const { data: w } = await admin.from("workspaces").select("*").eq("id", app.workspace_id).single();

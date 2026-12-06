@@ -1630,16 +1630,49 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
     if (b.quoi === "domaine-verifier") return await o.appDomaineVerifier(app.id);
     // Atelier sans IA : les opérations comprises par le moteur de commandes (src/lib/commandes.js), exécutées d'un bloc.
     // Aucun appel d'IA, aucun crédit ; une seule version (« annule ça » revient en arrière d'un coup).
+    // Les faits d'un projet que le chat de l'atelier peut citer (lecture seule, rien n'est modifié) : paiement, demandes reçues,
+    // connexions sortantes, visites mesurées, versions de l'historique
+    if (b.quoi === "faits") {
+      const { data: a } = await admin.from("saas_apps").select("paiement, connexions, publie, version").eq("id", app.id).single();
+      const p: any = a?.paiement ?? {}, depuis = new Date(Date.now() - 30 * 864e5).toISOString(), j30 = depuis.slice(0, 10);
+      const compter = async (t: string, apres?: string) => { let q = admin.from(t).select("at", { count: "exact" }).eq("app_id", app.id).eq("col", "demandes").order("at", { ascending: false }).limit(1); if (apres) q = q.gte("at", apres); const { data, count } = await q; return { n: count ?? 0, der: (data?.[0] as any)?.at ?? null }; };
+      const [d, d30] = await Promise.all([compter("saas_app_rows"), compter("saas_app_rows", depuis)]);
+      const { data: vis } = await admin.from("saas_app_visites").select("jour, vues").eq("app_id", app.id).gte("jour", j30);
+      const { data: vers } = await admin.from("saas_app_versions").select("version, at").eq("app_id", app.id).order("version", { ascending: false }).limit(15);
+      const cx: any = a?.connexions ?? {};
+      return { faits: {
+        paiement: { branche: !!(p.actif || p.connect), test: p.test === true, compte: p.compte ?? null, connect: !!p.connect },
+        demandes: { total: d.n, derniere: d.der, sur30j: d30.n },
+        connexions: { adresses: (cx.liste ?? cx.adresses ?? []).length ?? 0, dernier_envoi: (cx.journal ?? [])[0] ?? null },
+        visites: { sur30j: (vis ?? []).reduce((s: number, x: any) => s + Number(x.vues ?? 0), 0), jours: (vis ?? []).length },
+        brouillon: !!a?.publie, version: a?.version ?? null, versions: vers ?? [],
+      } };
+    }
     if (b.quoi === "commandes") {
       await quota(ws.id, "edition_directe", 300);
       const { executer, ErreurCommande } = await import("../_shared/atelier-commandes.ts");
       const { data: a } = await admin.from("saas_apps").select("spec, version, brouillon").eq("id", app.id).single();
       if ((a?.brouillon as any)?._modif) throw new HttpError(409, "Une modification est encore en préparation : attends qu'elle soit terminée (ou annule-la) avant d'en demander une autre.");
       if ((a?.spec as any)?.type !== "site" || !(a?.spec as any)?.site?.page) throw new HttpError(400, "Ces commandes servent aux sites construits par Bingoo!");
-      const ops = Array.isArray(b.ops) ? b.ops.slice(0, 40) : [];
-      if (!ops.length) throw new HttpError(400, "Aucune modification à faire");
+      const ops0 = Array.isArray(b.ops) ? b.ops.slice(0, 40) : [];
+      if (!ops0.length) throw new HttpError(400, "Aucune modification à faire");
+      // Publier seulement un prix : la même opération appliquée à la version publiée, le brouillon ne bouge pas
+      const pub = ops0.filter((o: any) => o?.op === "publier-texte"), ops = ops0.filter((o: any) => o?.op !== "publier-texte");
+      if (pub.length) {
+        const { data: a2 } = await admin.from("saas_apps").select("publie").eq("id", app.id).single();
+        if (!a2?.publie) throw new HttpError(400, "Le mode brouillon n'est pas activé : tout est déjà en ligne");
+        let p2: any; try { p2 = executer(a2.publie, pub.map((o: any) => ({ op: "texte", avant: o.avant, apres: o.apres }))).spec; } catch (e) { throw new HttpError(400, String((e as Error).message)); }
+        await admin.from("saas_apps").update({ publie: p2, publie_at: new Date().toISOString() }).eq("id", app.id);
+        await log(ws.id, "app_reglage", `Publié à part : ${pub.map((o: any) => `${o.avant} → ${o.apres}`).join(", ")}`);
+        if (!ops.length) return { ok: true, publie: true, faits: pub.map((o: any) => o.fait).filter(Boolean) };
+      }
+      // Remettre une partie comme avant : la version demandée sert de source
+      for (const o of ops) if (o?.op === "section-restaurer") { const { data: v } = await admin.from("saas_app_versions").select("spec").eq("app_id", app.id).eq("version", Number(o.version)).maybeSingle(); o._source = v?.spec ?? null; }
+      // « Finalement sur mobile seulement » : on repart de la version d'avant la dernière opération (une seule modification)
+      let base = a!.spec;
+      if (Number.isInteger(b.depuis) && Number(b.depuis) < Number(a!.version ?? 0)) { const { data: v } = await admin.from("saas_app_versions").select("spec").eq("app_id", app.id).eq("version", Number(b.depuis)).maybeSingle(); if (!v?.spec) throw new HttpError(409, "Cette version n'est plus dans l'historique : je ne peux pas repartir d'avant."); base = v.spec; }
       let r: { spec: any; faits: string[] };
-      try { r = executer(a!.spec, ops); } catch (e) {
+      try { r = executer(base, ops); } catch (e) {
         const m = String((e as Error)?.message ?? e);
         if (m.startsWith("LIENS:")) return { liens: JSON.parse(m.slice(6)) };
         if (e instanceof ErreurCommande) throw new HttpError(400, m);

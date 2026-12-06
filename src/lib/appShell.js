@@ -1088,6 +1088,8 @@ const DonneesSite = {
   contact: ({ d }) => html\`<\${FormulaireSite} d=\${d}/>\`,
   inscription: ({ d }) => html\`<\${FormulaireSite} d=\${d} liste/>\`,
 };
+// Réglages du formulaire posés par l'atelier : champs retirés (les anciennes demandes gardent leurs données), message après envoi
+const FORM = (SITE && SITE.formulaire) || {};
 function FormulaireSite({ d, liste }) {
   const [f, setF] = useState({ nom: "", prenom: "", email: "", telephone: "", service: "", date_souhaitee: "", heure: "", message: "", site_web: "" }), [fait, setFait] = useState(""), [err, setErr] = useState(""), [busy, setBusy] = useState(false);
   const avecDate = SITE.demande === "rdv" || SITE.demande === "reservation", inf = d.infos ?? {};
@@ -1113,16 +1115,17 @@ function FormulaireSite({ d, liste }) {
   const envoyer = async (e) => {
     e.preventDefault(); setErr("");
     if (liste ? !f.email.trim() : !f.nom.trim()) { setErr(liste ? "Indiquez votre e-mail." : "Indiquez votre nom."); return; }
-    if (!liste && !f.email.trim() && !f.telephone.trim()) { setErr("Indiquez votre e-mail ou votre téléphone pour qu'on puisse vous répondre."); return; }
+    const sansTel = (FORM.sans ?? []).includes("telephone");
+    if (!liste && !f.email.trim() && (sansTel || !f.telephone.trim())) { setErr(sansTel ? "Indiquez votre e-mail pour qu'on puisse vous répondre." : "Indiquez votre e-mail ou votre téléphone pour qu'on puisse vous répondre."); return; }
     if (!liste && rdv && f.date_souhaitee && creneaux.some((c) => !c.pris) && !f.heure) { setErr("Choisissez une heure."); return; }
     setBusy(true);
-    try { const rep = await call("site-contact", { data: liste ? { prenom: f.prenom, email: f.email, site_web: f.site_web } : { ...f, acompte: undefined }, source: B.source, ...(acompte && f.acompte !== false ? { acompte: true, retour: RETOUR() } : {}) }); if (rep?.url) { allerVers(rep.url); return; } setFait(liste ? "Merci, vous êtes sur la liste. Vous serez prévenu à la sortie." : f.heure ? "Merci " + f.nom.split(" ")[0] + ", votre rendez-vous du " + f.date_souhaitee.split("-").reverse().slice(0, 2).join("/") + " à " + heureS(f.heure) + " est demandé. Ce créneau vous est gardé, confirmation très vite." : "Merci " + f.nom.split(" ")[0] + ", votre demande est bien envoyée. Réponse très vite."); }
+    try { const rep = await call("site-contact", { data: liste ? { prenom: f.prenom, email: f.email, site_web: f.site_web } : { ...f, acompte: undefined }, source: B.source, ...(acompte && f.acompte !== false ? { acompte: true, retour: RETOUR() } : {}) }); if (rep?.url) { allerVers(rep.url); return; } setFait(liste ? "Merci, vous êtes sur la liste. Vous serez prévenu à la sortie." : FORM.merci ? String(FORM.merci) : f.heure ? "Merci " + f.nom.split(" ")[0] + ", votre rendez-vous du " + f.date_souhaitee.split("-").reverse().slice(0, 2).join("/") + " à " + heureS(f.heure) + " est demandé. Ce créneau vous est gardé, confirmation très vite." : "Merci " + f.nom.split(" ")[0] + ", votre demande est bien envoyée. Réponse très vite."); }
     catch (x) { setErr(x.message); } finally { setBusy(false); }
   };
   if (fait) return html\`<p class="t-lead" role="status">\${fait}</p>\`;
   const L = (lib, cle, type = "text", large) => html\`<label class=\${cls("block text-[15px] font-medium", large && "plein")}>\${lib}<input type=\${type} value=\${f[cle]} onInput=\${(e) => setF({ ...f, [cle]: e.target.value })} class=\${champ} style=\${bord}/></label>\`;
   return html\`<form onSubmit=\${envoyer} class="bingoo-form text-left">
-    \${liste ? html\`\${L("Prénom", "prenom")}\${L("E-mail", "email", "email")}\` : html\`\${L("Votre nom", "nom")}\${L("Téléphone", "telephone", "tel")}\${L("E-mail", "email", "email", true)}
+    \${liste ? html\`\${L("Prénom", "prenom")}\${L("E-mail", "email", "email")}\` : html\`\${L("Votre nom", "nom")}\${!(FORM.sans ?? []).includes("telephone") && L("Téléphone", "telephone", "tel")}\${L("E-mail", "email", "email", true)}
       \${(d.services ?? []).length > 0 && html\`<label class="block text-[15px] font-medium plein">\${({ reservation: /h[ôo]tel|g[îi]te|chambre|h[ée]bergement|camping/i.test(SITE.metier || "") ? "Votre séjour" : "Votre réservation", devis: "Votre projet", message: "Votre demande" })[SITE.demande] ?? "Prestation"}<select value=\${f.service} onChange=\${(e) => setF({ ...f, service: e.target.value })} class=\${champ} style=\${bord}><option value="">Choisir…</option>\${d.services.map((s) => html\`<option value=\${s.titre}>\${s.titre}</option>\`)}</select></label>\`}
       \${avecDate && html\`<label class="block text-[15px] font-medium plein">\${rdv ? "Jour du rendez-vous" : "Date souhaitée"}<input type="date" min=\${auj} value=\${f.date_souhaitee} onInput=\${(e) => setF({ ...f, date_souhaitee: e.target.value, heure: "" })} class=\${champ} style=\${bord}/></label>\`}
       \${rdv && f.date_souhaitee && html\`<div class="plein"><p class="text-[15px] font-medium">Heure</p>\${creneaux.length ? html\`<div class="bingoo-creneaux">\${creneaux.map((c) => html\`<button type="button" disabled=\${c.pris} aria-pressed=\${f.heure === c.h} onClick=\${() => setF({ ...f, heure: c.h })}>\${heureS(c.h)}</button>\`)}</div>\` : html\`<p class="t-small muted" style="margin-top:6px">Fermé ce jour-là : choisissez un autre jour.</p>\`}</div>\`}
@@ -1248,12 +1251,14 @@ function cssStyles(L) {
     if (c.arrondi != null) o.push("border-radius:" + c.arrondi + "px"); if (c.bordure) o.push(c.bordure === "aucune" ? "border:0" : "border:" + String(c.bordure).replace(" ", " solid "));
     if (c.ombre) o.push("box-shadow:" + (c.ombre === "aucune" ? "none" : c.ombre === "forte" ? "0 18px 40px rgba(0,0,0,.28)" : "0 8px 24px rgba(0,0,0,.12)"));
     if (c.largeur) o.push("width:" + c.largeur, "max-width:100%"); if (c.hauteur) o.push("height:" + c.hauteur); if (c.espacement) o.push("letter-spacing:" + c.espacement + "px"); if (c.cache) o.push("display:none");
+    if (c.ordre != null) o.push("order:" + c.ordre); if (c.cadrage) o.push("object-position:" + c.cadrage); if (c.egaliser) o.push("display:flex", "flex-direction:column", "align-self:stretch", "height:auto");
     return o.map((x) => x + " !important").join(";"); };
   const fort = ":not(#_bx1):not(#_bx2)", MED = { mobile: "@media (max-width:767px)", ordi: "@media (min-width:768px)" };
   const regles = (Array.isArray(L) ? L : []).slice().sort((a, b) => (a.bx ? 1 : 0) - (b.bx ? 1 : 0)).map((r) => {
     const sel = r.bx ? '[data-bx="' + String(r.bx).replace(/[^a-z0-9]/gi, "") + '"]' + fort : r.global && GENRES_STYLE[r.global] ? (r.page ? 'main[data-bingoo-page="' + String(r.page).replace(/[^a-z0-9-]/gi, "") + '"] ' : ":is(header,main,footer) ") + GENRES_STYLE[r.global] + fort : null;
     const d = sel && decl(r.css || {}); if (!d) return "";
-    return MED[r.media] ? MED[r.media] + "{" + sel + "{" + d + "}}" : sel + "{" + d + "}";
+    const plus = r.css && r.css.egaliser ? sel + ">:last-child{margin-top:auto !important}" : "";
+    return MED[r.media] ? MED[r.media] + "{" + sel + "{" + d + "}" + plus + "}" : sel + "{" + d + "}" + plus;
   });
   return regles.join("\\n");
 }
@@ -1286,7 +1291,7 @@ function SitePageGeneree({ onAuth, saas }) {
   }, []);
   // Assemblage : le header, puis les sections dans <main id="top"> (les règles du kit en dépendent), puis la fin (footer.closing)
   // Sites de plusieurs pages : la page affichée (null = accueil) ; une sous-page garde l'en-tête et le pied de page de l'accueil
-  const PAGES = SITE.pages ?? [], [pg, setPg] = useState(() => { const m = String(location.hash || "").match(/^#page:([a-z0-9-]+)/); return m && PAGES.some((x) => x.slug === m[1]) ? m[1] : null; }), versAncre = useRef(null);
+  const PAGES = SITE.pages ?? [], [pg, setPg] = useState(() => { const m = String(location.hash || "").match(/^#page:([a-z0-9-]+)/); return m && PAGES.some((x) => x.slug === m[1]) ? m[1] : (SITE.accueil && PAGES.some((x) => x.slug === SITE.accueil) && !String(location.hash || "").startsWith("#") ? SITE.accueil : null); }), versAncre = useRef(null);
   // Atelier (commandes) : la page affichée est connue, et l'atelier peut en afficher une autre
   window.__bingooPage = pg || "accueil"; window.__bingooAllerPage = (s) => setPg(s && s !== "accueil" && PAGES.some((x) => x.slug === s) ? s : null);
   const contenu = useMemo(() => { const PG = PAGES.find((x) => x.slug === pg), base = P.sections ?? [], src = PG ? [...base.filter((x) => x.id === "nav"), ...PG.sections, ...base.filter((x) => /<footer\\b/i.test(String(x.html)))] : base; const L = src.filter((s) => !s.cache).map((s) => ({ id: s.id, html: String(s.html).replace(/<\\/?main\\b[^>]*>/gi, "") })); const marque = (s) => s.html.replace(/<(header|footer|nav)\\b/i, (m, t) => "<" + t + ' data-bingoo-section="' + String(s.id).replace(/[^a-z0-9_-]/gi, "") + '"'); const fin = L.filter((s) => /<footer\\b/i.test(s.html)), nav = L.filter((s) => s.id === "nav"); return [...nav.map(marque), '<main id="top" data-bingoo-page="' + (PG ? PG.slug : "accueil") + '">', ...L.filter((s) => s.id !== "nav" && !fin.includes(s)).map((s) => s.html.replace(/<(section|div|article|aside)\\b/i, (m, t) => "<" + t + ' data-bingoo-section="' + String(s.id).replace(/[^a-z0-9_-]/gi, "") + '"')), "</main>", ...fin.map(marque)].join("\\n").replace(/src=("|')(IMG_\\w+|PHOTO_\\d+)\\1/g, (m, q, k) => P.images?.[k]?.url ? \`src=\${q}\${P.images[k].url}\${q}\${P.images[k].exemple && B.apercu ? ' data-bingoo-exemple="1"' : ''}\` : m); }, [pg]);
@@ -2195,6 +2200,8 @@ function Racine() {
     const hx = (c) => hex(c) || null, E = [], S = []; let ordre = 0;
     const exclu = (el) => !!el.closest("[data-bingoo-voile],.bingoo-badge-exemple,[data-bingoo-injecte]") || el === cadre || el === cadreChoisi;
     const typeDe = (el) => { const t = el.tagName; if (t === "IMG") return "image"; if (t === "STRONG" || t === "B" || t === "SPAN") return "texte"; if (/^H[1-4]$/.test(t)) return "titre"; if (t === "A" || t === "BUTTON") return el.matches('.btn,.fb-go,[class*="fb-b"],button,[class*="btn"],[class*="cta"],[class*="bouton"]') ? "bouton" : el.closest("header,nav") ? "lien-menu" : "lien"; if (t === "P") return t && el.previousElementSibling && /^H[1-2]$/.test(el.previousElementSibling.tagName) && el.textContent.length < 160 ? "sous-titre" : "texte"; return "carte"; };
+    // Le contexte d'un élément : le titre de la carte ou du bloc où il se trouve (« Formule du soir » pour un prix)
+    const contexte = (el, root) => { for (let x = el.parentElement, k = 0; x && x !== root && k < 5; x = x.parentElement, k++) { const H = x.querySelectorAll("h3,h4"); if (H.length > 1) break; const h = H[0]; if (h && h !== el && !h.contains(el)) return (h.innerText || "").replace(/\\s+/g, " ").trim().slice(0, 60); } return ""; };
     const styles = (el) => { const c = getComputedStyle(el); return { taille: parseFloat(c.fontSize) || 16, poids: Number(c.fontWeight) || 400, align: c.textAlign, couleur: hx(c.color), fond: hx(c.backgroundColor), padding: [parseFloat(c.paddingTop) || 0, parseFloat(c.paddingRight) || 0], arrondi: parseFloat(c.borderTopLeftRadius) || 0, marge_haut: parseFloat(c.marginTop) || 0, marge_bas: parseFloat(c.marginBottom) || 0, largeur: el.offsetWidth, hauteur: el.offsetHeight }; };
     for (const root of document.querySelectorAll("[data-bingoo-section]")) {
       const id = root.dataset.bingooSection, titre = ((root.querySelector("h1,h2") || {}).innerText || "").replace(/\\s+/g, " ").trim().slice(0, 60);
@@ -2214,7 +2221,7 @@ function Racine() {
         const r = el.getBoundingClientRect();
         E.push({ cle: chemin(el), page: window.__bingooPage || "accueil", section: id, sectionTitre: titre, tag, index: compte[tag] - 1, type: cartes.has(el) ? "carte" : typeDe(el), niveau: /^h[1-4]$/.test(tag) ? Number(tag[1]) : null,
           texte: (el.tagName === "IMG" ? el.getAttribute("alt") || "" : el.innerText || "").replace(/\\s+/g, " ").trim().slice(0, 120), href: el.getAttribute("href") || null, src: el.tagName === "IMG" ? el.getAttribute("src") : null,
-          classe: el.getAttribute("class") || "", dansMenu: menu || !!el.closest("header,nav"), dansPied: pied || !!el.closest("footer"), ordre: ordre++, y: Math.round(r.top + scrollY), visible: r.width > 0 && r.height > 0, bx: el.dataset.bx || null, styles: styles(el) });
+          classe: el.getAttribute("class") || "", dansMenu: menu || !!el.closest("header,nav"), dansPied: pied || !!el.closest("footer"), ordre: ordre++, y: Math.round(r.top + scrollY), x: Math.round(r.left), visible: r.width > 0 && r.height > 0, bx: el.dataset.bx || null, styles: styles(el), contexte: contexte(el, root) });
       }
       // Les pages en plus ajoutées au menu par Bingoo! (pas dans le HTML) : connues par leur page
       if (menu) root.querySelectorAll("a[data-bingoo-page-lien]").forEach((a) => E.push({ cle: chemin(a), page: window.__bingooPage || "accueil", section: id, tag: "a", index: -1, type: "lien-menu", texte: a.innerText.trim(), href: a.getAttribute("href"), pageLien: a.dataset.bingooPageLien, dansMenu: true, ordre: ordre++, styles: styles(a) }));
@@ -2231,7 +2238,9 @@ function Racine() {
       return { accentSature, titrePolice: cs ? cs.fontFamily : "", titrePoids: cs ? Number(cs.fontWeight) || 600 : 600, titreMaj: cs ? cs.textTransform === "uppercase" : false, titreEspacement: cs ? cs.letterSpacing : "normal",
         textePolice: corps.fontFamily, fond: claire.fond, texte: claire.texte || hx(corps.color) || "#111111", accent: b ? hx(b.c.backgroundColor) : null, surAccent: b ? hx(b.c.color) : null, rayon: b ? parseFloat(b.c.borderTopLeftRadius) || 0 : 8 };
     } catch (x) { return null; } })();
-    return { page: window.__bingooPage || "accueil", mobile: innerWidth < 768, elements: E, sections: S, theme, images: [...new Set([...document.querySelectorAll("main img")].map((i) => i.getAttribute("src")).filter((s) => s && !/^data:/.test(s)))].slice(0, 12) };
+    // Ce qui dépasse à droite de l'écran (on doit glisser pour tout voir) : les éléments les plus larges en cause
+    const W = document.documentElement.clientWidth, deborde = document.documentElement.scrollWidth > W + 1 ? [...document.querySelectorAll("main *, header *, footer *")].filter((x) => { const r = x.getBoundingClientRect(); return r.width > 0 && r.right > W + 1; }).filter((x, i, L) => !L.some((y) => y !== x && y.contains(x) && y.getBoundingClientRect().right > W + 1 && y.getBoundingClientRect().width <= W + 400)).slice(0, 5).map((x) => ({ cle: chemin(x), tag: x.tagName.toLowerCase(), texte: (x.innerText || x.getAttribute("alt") || "").replace(/\\s+/g, " ").trim().slice(0, 50), section: (x.closest("[data-bingoo-section]") || {}).dataset?.bingooSection || null, droite: Math.round(x.getBoundingClientRect().right), largeur: Math.round(x.getBoundingClientRect().width) })) : [];
+    return { page: window.__bingooPage || "accueil", mobile: innerWidth < 768, largeur: W, deborde, elements: E, sections: S, theme, images: [...new Set([...document.querySelectorAll("main img")].map((i) => i.getAttribute("src")).filter((s) => s && !/^data:/.test(s)))].slice(0, 12) };
   };
   addEventListener("message", (e) => {
     if (e.source !== window.parent || !permis(e.origin)) return;

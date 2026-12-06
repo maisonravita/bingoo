@@ -13,7 +13,8 @@ import Logo from "../components/Logo";
 import AppCadre, { lienApp } from "../components/AppCadre";
 import AppTelephone from "../components/AppTelephone";
 import { indexChoisi } from "../lib/choix";
-import { analyser, EXEMPLES } from "../lib/commandes";
+import { EXEMPLES } from "../lib/commandes";
+import { comprendre } from "../lib/conversation";
 // « aujourd'hui à 10:12 », « hier à 18:04 », « le 27 nov. à 09:30 » : pour revenir à une version sans chercher
 import { choisirProjet, lireProjetChoisi } from "../lib/projetChoisi";
 const quandVersion = (at) => {
@@ -418,7 +419,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
   const sauverRetouche = useRef(0);
   const cadreRef = useRef(null), fichierRef = useRef(null), saisieRef = useRef(null);
   // Commandes sans IA : la dernière cible (pour « mets-le aussi en gras »), et l'historique annuler / rétablir de l'atelier
-  const derniereCible = useRef(null), pileAnnuler = useRef([]), pileRetablir = useRef([]), coordRef = useRef({});
+  const derniereCible = useRef(null), pileAnnuler = useRef([]), pileRetablir = useRef([]), coordRef = useRef({}), attenteRef = useRef(null), sujetRef = useRef(null);
   // Ce que le membre a consommé : modifications du mois, crédits, part de son IA du mois
   const [conso, setConso] = useState(null);
   const majConso = () => { if (!ws?.id) return; Promise.all([fn("r/limites", { workspace_id: ws.id }), fn("r/credits", { workspace_id: ws.id })]).then(([l, c]) => setConso({ mod: l?.mois?.modifier, retouches: l?.mois?.retouches, ia: l?.ia?.pct ?? 0, repart: l?.repart, credits: c?.solde ?? 0 })).catch(() => {}); };
@@ -690,20 +691,53 @@ export function Chantier({ ws, nav, init, atelier = false }) {
   });
   // Atelier sans IA : la demande est comprise et faite par le moteur de commandes (aucun appel d'IA, aucun crédit).
   // Rend true si la demande a été prise en charge (faite, question posée, refus expliqué), false pour la laisser à l'IA.
+  // Vérifie dans l'aperçu rechargé que ce qui a été enregistré se voit vraiment (avant d'annoncer « fait »)
+  const verifierApercu = async (ops) => {
+    await attendre(900); let inv = null; for (let k = 0; k < 6 && !inv; k++) { inv = await inventaireApercu(); if (!inv) await attendre(1200); }
+    if (!inv) return null;
+    const tx = (inv.elements ?? []).map((e) => e.texte).join(" \n ");
+    for (const o of ops) if (o.op === "texte" && (!o.page || o.page === inv.page) && o.apres && !(o.exclure ?? []).includes(inv.page) && !tx.includes(String(o.apres).trim().slice(0, 40))) return false;
+    return true;
+  };
+  // Les faits du projet (paiement, demandes, connexions, visites, versions) : lus au besoin, gardés une minute
+  const faitsRef = useRef({});
+  const faitsProjet = async (frais = false) => {
+    if (!frais && faitsRef.current.app === app.id && Date.now() - faitsRef.current.at < 60e3) return faitsRef.current.f;
+    try { const f = (await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "faits" }))?.faits ?? null; faitsRef.current = { app: app.id, at: Date.now(), f }; return f; } catch (_) { return null; }
+  };
   const commandeSansIA = async (t, el, imgs, opts = {}) => {
     const sp = app?.spec;
+    // Logiciels et applis : réponse précise sans IA (ou ce qui manque, dit clairement) ; jamais d'appel automatique à l'IA
+    if (sp && sp.type !== "site" && sp.type !== "outil") {
+      const r = comprendre(t, { spec: sp, faits: await faitsProjet() });
+      setDemande(""); setJointes([]);
+      setEchanges((l) => [...l, r.reponse ? { moi: opts.affiche ?? t, element: el?.description, sansIA: true, etat: "reponse", reponse: r.reponse, choix: r.choix ?? [], images: imgs, el } : { moi: opts.affiche ?? t, element: el?.description, sansIA: true, etat: "inconnu", morceau: "", idees: [], images: imgs, el }]);
+      return true;
+    }
     if (sp?.type !== "site" || !sp?.site?.page?.sections) return false;
     // L'aperçu peut être en train de se recharger : on réessaie quelques secondes ; jamais de bascule vers l'IA
-    let inv = null; for (let k = 0; k < 5 && !inv; k++) { inv = await inventaireApercu(); if (!inv) await attendre(1500); }
+    let inv = null; for (let k = 0; k < 5 && !inv; k++) { inv = await inventaireApercu(opts.page); if (!inv) await attendre(1500); }
     if (!inv) { setEchanges((l) => [...l, { moi: opts.affiche ?? t, element: el?.description, etat: "inconnu", morceau: "", info: "", images: imgs, el, apercu: true }]); setDemande(""); return true; }
     const pages = (sp.site.pages ?? []).map((p) => ({ slug: p.slug, titre: p.titre, menu: p.menu !== false }));
     const cachees = (sp.site.page.sections ?? []).filter((s) => s.cache).map((s) => ({ id: s.id, titre: s.id }));
     // Les informations du site (nom, métier, coordonnées) : pour remplir une partie ajoutée avec SES informations
     if (coordRef.current.app !== app.id) { coordRef.current = { app: app.id, co: {} }; try { coordRef.current.co = (await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "coordonnees" }))?.coordonnees ?? {}; } catch (_) { /* sans coordonnées */ } }
-    const ctx = { site: { nom: sp.nom ?? "", metier: sp.site?.metier ?? "", coordonnees: coordRef.current.co }, inv, pages, cachees, selection: el?.chemin ? { cle: el.chemin } : null, derniere: derniereCible.current, force: opts.force ?? null, confirmeLiens: !!opts.confirmeLiens, jointes: imgs.map((x) => x.url) };
-    const r = analyser(t, ctx);
+    const ctx = { spec: sp, site: { nom: sp.nom ?? "", metier: sp.site?.metier ?? "", coordonnees: coordRef.current.co, integrations: sp.site?.integrations ?? {} }, inv, pages, cachees,
+      selection: el?.chemin ? { cle: el.chemin } : null, derniere: derniereCible.current, force: opts.force ?? null, confirmeLiens: !!opts.confirmeLiens, jointes: imgs.map((x) => x.url),
+      historique: pileAnnuler.current.slice(-8), attente: opts.sansAttente ? null : attenteRef.current, publie: app?.publie ?? null, faits: await faitsProjet(), sujet: sujetRef.current };
+    const r = comprendre(t, ctx); sujetRef.current = r.sujet ?? null;
     const n = echanges.length, ajouter = (o) => setEchanges((l) => [...l, { moi: opts.affiche ?? t, element: el?.description, sansIA: true, ...o }]);
     setDemande(""); setJointes([]);
+    // Une suite (« celui du bas », « pareil sur la page Tarifs », « finalement sur mobile seulement ») : la demande est rejouée
+    if (r.rejouer) {
+      attenteRef.current = null;
+      if (!opts.affiche) setEchanges((l) => [...l, { moi: t, element: el?.description, sansIA: true, etat: "info", info: r.intention === "correction" ? "Je reprends la dernière modification avec cette correction…" : "Je reprends la demande…" }]);
+      if (r.apercu === "mobile") { setVue("tel"); await attendre(1500); }
+      return commandeSansIA(r.rejouer.texte ?? t, el, imgs, { force: r.rejouer.force, page: r.rejouer.page, depuis: r.rejouer.depuis, affiche: opts.affiche ?? t, sansAttente: true, remplace: r.intention === "correction" });
+    }
+    // L'aperçu passe sur l'écran visé (téléphone ou ordinateur) puis la demande est relue avec les mesures de cet écran (une seule fois)
+    if (r.apercu && r.remesurer && !opts.apercuFait && (r.apercu === "mobile") !== (vue === "tel")) { setVue(r.apercu === "mobile" ? "tel" : "ordi"); await attendre(1800); return commandeSansIA(t, el, imgs, { ...opts, sansAttente: true, apercuFait: true }); }
+    if (r.apercu && !r.remesurer && (r.question || r.choix || r.reponse) && !r.ops?.length) setVue(r.apercu === "mobile" ? "tel" : "ordi");
     if (r.annuler || r.retablir) {
       const pile = r.annuler ? pileAnnuler.current : pileRetablir.current, x = pile.pop();
       const v = x ? (r.annuler ? x.avant : x.apres) : r.annuler ? [...echanges].reverse().find((y) => y.versionAvant)?.versionAvant : null;
@@ -716,18 +750,35 @@ export function Chantier({ ws, nav, init, atelier = false }) {
       } catch (e) { ajouter({ etat: "ko", erreur: e.message }); } finally { setOccupe(false); }
       return true;
     }
-    if (r.choix || r.question) { ajouter({ etat: "choix", question: r.question ?? "Lequel ?", choix: r.choix ?? [], images: imgs, el }); return true; }
+    // Une question : la réponse vient des faits du projet, rien n'est modifié
+    if (r.reponse && !r.ops) { attenteRef.current = r.choix?.some((c) => c.cle) ? { texte: t, candidats: r.choix.map((c) => (inv.elements ?? []).find((e) => e.cle === c.cle)).filter(Boolean) } : null; ajouter({ etat: "reponse", reponse: r.reponse, choix: r.choix ?? [], images: imgs, el }); return true; }
+    if (r.choix || r.question) {
+      // La demande reste en attente : la prochaine réponse (« celui du bas, juste sur mobile ») la reprend
+      const cand = (r.choix ?? []).map((c) => c.cle && (inv.elements ?? []).find((e) => e.cle === c.cle)).filter(Boolean);
+      attenteRef.current = cand.length ? { texte: r.demande ?? t, candidats: cand } : null;
+      ajouter({ etat: "choix", question: r.question ?? "Lequel ?", choix: r.choix ?? [], images: imgs, el }); return true;
+    }
+    attenteRef.current = null;
     if (r.erreur) { ajouter({ etat: "info", info: r.erreur }); return true; }
     if (r.inconnu) { ajouter({ etat: "inconnu", morceau: r.morceau, idees: r.idees ?? [], images: imgs, el }); return true; }
+    if (!r.ops?.length && r.apercu) { setVue(r.apercu === "mobile" ? "tel" : "ordi"); ajouter({ etat: "info", info: `Voici le résultat sur ${r.apercu === "mobile" ? "téléphone" : "ordinateur"} (rien n'est publié).` }); return true; }
     if (!r.ops?.length) { ajouter({ etat: "info", info: "C'est déjà le cas : rien à changer." }); return true; }
     ajouter({ etat: "encours-sansia" }); setOccupe(true);
     const maj = (o) => setEchanges((l) => l.map((x, k) => (k === n ? { ...x, ...o } : x)));
     try {
-      const res = await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "commandes", ops: r.ops });
+      const res = await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "commandes", ops: r.ops, ...(opts.depuis ? { depuis: opts.depuis } : {}) });
+      if (res.publie && !res.version) { maj({ etat: "ok", faits: r.faits, sansIA: true }); await recharger(); faitsRef.current = {}; return true; }
+      faitsRef.current = {};
       if (res.liens) { maj({ etat: "choix", question: `Cette page est reliée depuis ${res.liens.length} endroit${res.liens.length > 1 ? "s" : ""} du site (${res.liens.slice(0, 3).join(", ")}). Si je la supprime, ces liens mèneront à l'accueil.`, choix: [{ label: "Supprimer quand même", texte: t, confirmeLiens: true }, { label: "Plutôt la retirer du menu", texte: t.replace(/\b(supprime|efface|enl[eè]ve|vire)\b/i, "retire") + " du menu" }] }); return true; }
-      pileAnnuler.current.push({ avant: res.version_avant, apres: res.version, faits: r.faits }); pileRetablir.current = [];
-      const derniereOp = [...r.ops].reverse().find((o) => o.cible); if (derniereOp) derniereCible.current = { el: (inv.elements ?? []).find((e) => e.section === derniereOp.cible.section && e.tag === derniereOp.cible.tag && e.index === derniereOp.cible.index) ?? null };
-      maj({ etat: "ok", faits: r.faits, sansIA: true, annulable: true }); await recharger();
+      // L'historique de l'atelier : une entrée par demande (même composée), avec ce qu'il faut pour « pourquoi », « annule juste… », « l'autre »
+      const cible = r.ops.find((o) => o.cible)?.cible, elCible = cible ? (inv.elements ?? []).find((e) => e.section === cible.section && e.tag === cible.tag && e.index === cible.index) : null;
+      if (opts.remplace && pileAnnuler.current.length) pileAnnuler.current.pop();
+      pileAnnuler.current.push({ avant: opts.depuis ?? res.version_avant, apres: res.version, version_avant: opts.depuis ?? res.version_avant, faits: r.faits, texte: t, ops: r.ops, cle: elCible?.cle ?? null, candidats: opts.candidats ?? [] }); pileRetablir.current = [];
+      if (elCible) derniereCible.current = { el: elCible };
+      maj({ etat: "encours-sansia" }); await recharger();
+      if (r.apercu) { setVue(r.apercu === "mobile" ? "tel" : "ordi"); await attendre(1200); }
+      const vu = await verifierApercu(r.ops);
+      maj({ etat: "ok", faits: r.faits, sansIA: true, annulable: true, ...(vu === false ? { avertissement: "C'est enregistré, mais je ne le vois pas encore dans l'aperçu : recharge-le pour vérifier." } : {}) });
     } catch (e) { maj({ etat: "ko", erreur: e.message }); } finally { setOccupe(false); }
     return true;
   };
@@ -986,6 +1037,11 @@ export function Chantier({ ws, nav, init, atelier = false }) {
                       </div> : <p className="mt-2 text-[12.5px] text-ink-faint">Plan lancé ↓</p>}
                     </div>
                     : x.etat === "encours-sansia" ? <p className="flex items-center gap-2.5 text-ink-soft"><Coche ok={false} />J'applique…</p>
+                    : x.etat === "reponse" ? <div className="text-[13.5px]"><p className="whitespace-pre-line">{x.reponse}</p>{x.choix?.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{x.choix.map((c, k) => <button key={k} disabled={occupe} onClick={async () => { if (c.remplir) { setDemande(c.remplir); saisieRef.current?.focus(); return; }
+                      if (c.action === "ouvrir") { window.open(lien, "_blank", "noopener"); return; }
+                      if (c.action === "videos") { location.hash = "#/explorer/motion"; return; }
+                      if (c.action === "brouillon") { try { await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "brouillon", actif: true }); await recharger(); faitsRef.current = {}; setEchanges((l) => [...l, { etat: "info", info: "Mode brouillon activé : les visiteurs gardent la version actuelle jusqu'à ce que tu publies.", sansIA: true }]); } catch (e) { setEchanges((l) => [...l, { etat: "ko", erreur: e.message, sansIA: true }]); } return; }
+                      envoyer(c.texte, undefined, undefined, { force: c.cle, el: x.el, affiche: c.label, ia: !!c.ia }); }} className="rounded-full border border-line bg-white px-3 py-1 text-[12.5px] font-semibold hover:border-[#1765E8] hover:text-[#1765E8] disabled:opacity-40">{c.label}</button>)}</div>}</div>
                     : x.etat === "info" ? <p className="text-[13.5px] text-ink-soft">{x.info}</p>
                     : x.etat === "choix" ? <div><p className="text-[13.5px]">{x.question}</p><div className="mt-2 flex flex-wrap gap-1.5">{x.choix.map((c, k) => <button key={k} disabled={occupe} onClick={() => { setEchanges((l) => l.map((y, j) => (j === i ? { ...y, etat: "info", info: `${x.question} → ${c.label}` } : y))); if (c.remplir) { setDemande(c.remplir); saisieRef.current?.focus(); return; } envoyer(c.texte, undefined, undefined, { force: c.cle, confirmeLiens: c.confirmeLiens, el: x.el, affiche: c.label }); }} className="rounded-full border border-line bg-white px-3 py-1 text-[12.5px] font-semibold hover:border-[#1765E8] hover:text-[#1765E8] disabled:opacity-40">{c.label}</button>)}</div></div>
                     : x.etat === "inconnu" ? <div className="text-[13.5px]"><p>{x.apercu ? "L'aperçu ne répond pas encore (il se recharge) : rien n'a été modifié. Renvoie ta demande dans un instant." : <>Je n'ai pas compris{x.morceau && x.morceau !== x.moi ? ` « ${x.morceau} »` : ""} : rien n'a été modifié. Tu voulais peut-être :</>}</p><div className="mt-2 flex flex-wrap gap-1.5">{(x.idees?.length ? x.idees : EXEMPLES.slice(0, 4).map((t) => ({ label: t.charAt(0).toUpperCase() + t.slice(1), texte: t }))).map((c) => <button key={c.label} disabled={occupe} onClick={() => {
@@ -994,7 +1050,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
                       if (c.action === "selectionner") { setOutil("pointer"); return; }
                       if (/«\s*(ancien|nouveau)/.test(c.texte ?? "")) { setDemande(c.texte); saisieRef.current?.focus(); return; }
                       envoyer(c.texte, undefined, undefined, { el: x.el, force: c.cle, ia: !!c.ia, affiche: c.label }); }} className={cx("rounded-full border px-3 py-1 text-[12.5px] font-semibold disabled:opacity-40", c.ia ? "border-ink bg-ink text-white" : "border-line bg-white hover:border-[#1765E8] hover:text-[#1765E8]")}>{c.label}</button>)}<button disabled={occupe} onClick={() => { setEchanges((l) => l.map((y, j) => (j === i ? { ...y, etat: "info", info: "Confié à Bingoo! ↓" } : y))); envoyer(x.moi, undefined, undefined, { ia: true, el: x.el }); }} className="rounded-full bg-ink px-3 py-1 text-[12.5px] font-semibold text-white disabled:opacity-40">Confier à Bingoo! (compte comme une modification)</button><button onClick={() => { setDemande(x.moi); saisieRef.current?.focus(); }} className="rounded-full border border-line bg-white px-3 py-1 text-[12.5px] font-semibold">Reformuler</button></div></div>
-                    : x.etat === "ok" && x.sansIA ? <div><p className="flex items-center gap-2.5"><Coche ok />{app?.publie != null ? "Fait, dans ton brouillon." : "Fait."}</p>{x.faits?.length > 0 && <ul className="mt-1.5 ml-8 list-disc text-[13.5px] text-ink-soft">{x.faits.map((f) => <li key={f}>{f.charAt(0).toUpperCase() + f.slice(1)}</li>)}</ul>}{x.annulable && <button onClick={() => envoyer("annule ça")} disabled={occupe} className="mt-1.5 ml-8 text-[12.5px] font-semibold text-ink-soft underline-offset-2 hover:underline disabled:opacity-40">↶ Annuler</button>}</div>
+                    : x.etat === "ok" && x.sansIA ? <div><p className="flex items-center gap-2.5"><Coche ok />{app?.publie != null ? "Fait, dans ton brouillon." : "Fait."}</p>{x.faits?.length > 0 && <ul className="mt-1.5 ml-8 list-disc text-[13.5px] text-ink-soft">{x.faits.map((f) => <li key={f}>{f.charAt(0).toUpperCase() + f.slice(1)}</li>)}</ul>}{x.avertissement && <p className="mt-1.5 ml-8 text-[12.5px] text-amber-700">{x.avertissement}</p>}{x.annulable && <button onClick={() => envoyer("annule ça")} disabled={occupe} className="mt-1.5 ml-8 text-[12.5px] font-semibold text-ink-soft underline-offset-2 hover:underline disabled:opacity-40">↶ Annuler</button>}</div>
                     : x.etat === "encours" ? <p className="flex items-center gap-2.5 text-ink-soft"><Coche ok={false} />Je modifie {quoiProjet}… (une à deux minutes)</p>
                     : x.etat === "ok" ? <div><p className="flex items-center gap-2.5"><Coche ok />{x.publieA ? "Modification écrite." : app?.publie != null ? "C'est dans ton brouillon, regarde l'aperçu. Clique sur « Publier mes changements » pour le mettre en ligne." : "C'est en ligne, regarde l'aperçu."}{x.credit ? " (25 crédits utilisés)" : ""}</p><TestAtelier x={x} verif={app?.verif} apercu={app?.brouillon} />{x.faits?.length > 0 && <ul className="mt-1.5 ml-8 list-disc text-[13.5px] text-ink-soft">{x.faits.map((f) => <li key={f}>{f.charAt(0).toUpperCase() + f.slice(1)}</li>)}</ul>}{x.rates?.length > 0 && <p className="mt-1 ml-8 text-[13px] text-[#9A3412]">{x.rates.join(" ; ")}</p>}{x.versionAvant && <button onClick={() => restaurer(x.versionAvant)} disabled={occupe} title="Annuler dans les 48 h : la modification (ou le crédit) t'est rendue" className="mt-1.5 ml-8 text-[12.5px] font-semibold text-ink-soft underline-offset-2 hover:underline disabled:opacity-40">↶ Pas ce que tu voulais ? Annule, elle t'est rendue</button>}</div>
                       : /modifications (du|de ton) mois|Il te faut [\d  ]+ crédit|offre gratuite/.test(x.erreur ?? "") ? <QuotaAtteint plan={ws?.plan} nav={nav} erreur={x.erreur} />

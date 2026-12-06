@@ -15,7 +15,7 @@ const FAUTES = [
   [/\bparagra(ph|f)e?/g, "paragraphe"], [/\bim+age/g, "image"], [/\bfoto/g, "photo"], [/\bcoul+eu?re?\b/g, "couleur"], [/\brajout/g, "ajout"],
   [/\b(met|mai|mais|mettre|mettez)\b(?= (le|la|les|l'|un|une|ca|en|ce|cet|cette|tout|des|du))/g, "mets"], [/\bdeplas/g, "deplac"], [/\benleve?/g, "enleve"],
   [/\bduplik/g, "dupliqu"], [/\bsection(s)?\b/g, "section$1"], [/\bmenue\b/g, "menu"], [/\bmobil\b/g, "mobile"], [/\btelefone|telphone/g, "telephone"],
-  [/\bgrossi[rst]?\b/g, "agrandis"], [/\bgrandis\b/g, "agrandis"], [/\bretr?ecis\w*/g, "reduis"], [/\breduire|reduit\b/g, "reduis"],
+  [/\bgrossi[rst]?\b/g, "agrandis"], [/\bgrandis\b/g, "agrandis"], [/\bagrandi[te]?\b/g, "agrandis"], [/\breduit?e?\b/g, "reduis"], [/\bretr?ecis\w*/g, "reduis"], [/\breduire|reduit\b/g, "reduis"],
   [/\bcentrer|centrez|centr[ée]\b/g, "centre"], [/\bsoulign\w*/g, "souligne"],
 ];
 const POLITESSE = /^(?:(?:est[- ]ce que |est ce que )?(?:tu |vous )?(?:peux|peut|pourrais|pourrait|pourriez|pouvez)(?:-tu|-vous| tu| vous)? |j'aimerais(?: bien)?(?: que tu| qu'on| que)? |je voudrais(?: que tu| qu'on| que)? |je veux(?: que tu| qu'on| que)? |il faudrait(?: que tu)? |il faut |fais en sorte que |merci de |stp |svp |s'il te plait |alors |ok |bon )+/;
@@ -28,11 +28,11 @@ export function nettoyer(t) {
 /** Les textes cités par la personne, gardés à l'identique (accents, ponctuation, majuscules) */
 export const citations = (t) => [...String(t ?? "").matchAll(/[«“"]\s*([^»”"]{1,300}?)\s*[»”"]/g)].map((m) => m[1]);
 /** Une demande en plusieurs étapes : « ajoute une page Contact, mets-la dans le menu et déplace-la après Tarifs » */
-const VERBES = "annule|retablis|refais|retire|enleve|supprime|efface|vire|cache|masque|affiche|montre|reaffiche|ajoute|cree|insere|duplique|copie|deplace|monte|remonte|descends?|place|mets?|passe|change|modifie|remplace|renomme|agrandis|reduis|augmente|diminue|arrondis|centre|aligne|relie|souligne|colore|ecris|rends";
+const VERBES = "annule|retablis|refais|retire|enleve|supprime|efface|vire|cache|masque|affiche|montre|reaffiche|ajoute|cree|insere|duplique|copie|deplace|monte|remonte|descends?|place|mets?|passe|change|modifie|remplace|renomme|agrandis|reduis|augmente|diminue|arrondis|centre|aligne|relie|branche|lie|connecte|publie|egalise|recadre|cadre|traduis|raccourcis|allonge|souligne|colore|ecris|rends";
 export function decouper(texte) {
   // Les citations sont protégées (une virgule à l'intérieur ne coupe pas la phrase)
   const cites = []; const sur = String(texte).replace(/[«“"][^»”"]*[»”"]/g, (m) => { cites.push(m); return `\u0001${cites.length - 1}\u0001`; });
-  const re = new RegExp(`\\s*(?:[.;!\\n]+|,\\s*(?:puis|et|ensuite)?|\\s(?:puis|ensuite|et aussi)\\s|\\set\\s(?=(?:${VERBES}|${VERBES.split("|").map((v) => v + "-(?:la|le|les)").join("|")})\\b))\\s*`, "i");
+  const re = new RegExp(`\\s*(?:(?<!\\d)[.;!\\n]+(?!\\d)|(?<!\\d),(?!\\d)\\s*(?:puis|et|ensuite)?|\\s(?:puis|ensuite|et aussi)\\s|\\set\\s(?=(?:${VERBES}|${VERBES.split("|").map((v) => v + "-(?:la|le|les)").join("|")})\\b))\\s*`, "i");
   return sur.split(re).map((x) => x.replace(/\u0001(\d+)\u0001/g, (_m, i) => cites[Number(i)]).trim()).filter((x) => x.length > 1);
 }
 
@@ -87,13 +87,17 @@ export function pageParNom(pages, bout) {
   return pages.find((p) => norm(p.titre) === w || p.slug === w) ?? pages.find((p) => w && (norm(p.titre).includes(w) || w.includes(norm(p.titre)))) ?? null;
 }
 const decrire = (e) => `${LIBELLE[e.type] ?? "élément"}${e.texte ? ` « ${e.texte.slice(0, 40)} »` : ""}${e.dansMenu ? " dans le menu" : e.dansPied ? " en bas de page" : e.sectionTitre ? ` (partie « ${e.sectionTitre.slice(0, 30)} »)` : ""}`;
-const cibleOp = (e) => ({ page: e.page || "accueil", section: e.section, tag: e.tag, index: e.index, ...(e.type === "image" ? { src: e.src } : { texte: e.texte }) });
+const cibleOp = (e) => ({ page: e.page || "accueil", section: e.section, tag: e.tag, index: e.index, ...(e.type === "image" ? { ...(e.src && !/^data:/.test(e.src) ? { src: e.src } : {}), texte: e.texte } : { texte: e.texte }) });
 
 /**
  * Trouve l'élément visé dans une phrase. Ordre : la cible nommée explicitement ; « ça / cet élément / -le » = l'élément
  * sélectionné ; sinon la dernière cible si elle est claire. Rend { el } , { els } (plusieurs : un choix à faire) ou { aucun }.
  */
-export function trouverCible(d, brut, ctx, types = null) {
+const pronomSeul = (d) => /^(ca|cela|ceci)$/.test(d.trim());
+const COMME_MODELE = /\b(comme|pareils? (?:que|a)|pareilles? (?:que|a)|identiques? a|sur le modele de) (celui|celle|ca|ce|cet)\b/;
+export function trouverCible(d0, brut, ctx, types = null) {
+  // La portée (« uniquement sur mobile », « partout ») ne désigne pas l'élément
+  const d = String(d0).replace(/\b(uniquement |seulement |juste |que )?(sur |en )(le |la |mon |ma |les )?(mobile|telephone|portable|tel|ordinateur|ordi|pc)s?( seulement| uniquement)?\b/g, " ").replace(/\b(partout|aussi|encore|pareil|stp|svp|un peu|legerement|beaucoup)\b/g, " ").replace(/\s+/g, " ").trim();
   const inv = ctx.inv ?? { elements: [], sections: [] }, E = inv.elements ?? [];
   if (ctx.force) { const f = E.find((e) => e.cle === ctx.force); if (f) return { el: f }; }
   // Le nom employé (« le texte du bouton » vise le bouton ; « le fond de la partie avis » vise la partie)
@@ -102,6 +106,18 @@ export function trouverCible(d, brut, ctx, types = null) {
   if (sous) type = { bouton: "bouton", titre: "titre", "sous-titre": "sous-titre", lien: "lien", image: "image", photo: "image", carte: "carte", section: "section", partie: "section", bloc: "section" }[sous[2]];
   else for (const [t, re] of NOMS) if (re.test(d)) { type = t; break; }
   if (types && type && !types.includes(type)) type = null;
+  // « Quand on clique sur Réserver » : l'élément est désigné par le texte sur lequel on clique
+  const clic = d.match(/\b(?:clique|cliquent|appuie|tape) sur (?:le bouton |le lien )?([a-z0-9' -]{2,40}?)(?=$|,|\?| (?:ca|il|rien|ne|alors|ouvre)\b)/)?.[1];
+  if (clic) { const C = E.filter((e) => e.texte && norm(e.texte) === clic.trim() && (!types || types.includes(e.type))); if (C.length === 1) return { el: C[0] }; if (C.length > 1) return { els: C, type: C[0].type }; }
+  // « Le truc orange en haut », « le bouton vert du bas » : la couleur (et la position) désignent l'élément
+  const coul = couleurDe(d.replace(/\b(en|au|de|par du|par le) (rouge|bleu|vert|noir|blanc|jaune|orange|rose|violet|gris|dore|beige|marron|bordeaux|turquoise)\b/g, "").replace(/#[0-9a-f]{3,6}\b/g, "")), vague = /\b(truc|machin|bidule|chose|element|bloc|bouton|texte|titre|carre|rectangle|pastille|bandeau)s?\b/.test(d);
+  if (coul && vague && !pronomSeul(d)) {
+    const proche = (a) => { if (!a) return false; const x = parseInt(a.slice(1), 16), y = parseInt(coul.hex.slice(1), 16); const [r1, g1, b1] = [x >> 16, x >> 8 & 255, x & 255], [r2, g2, b2] = [y >> 16, y >> 8 & 255, y & 255]; return Math.abs(r1 - r2) + Math.abs(g1 - g2) + Math.abs(b1 - b2) < 170 && Math.max(r1, g1, b1) - Math.min(r1, g1, b1) > 40 === (Math.max(r2, g2, b2) - Math.min(r2, g2, b2) > 40); };
+    let C = E.filter((e) => e.type !== "section" && (proche(e.styles?.fond) || proche(e.styles?.couleur)) && (!type || e.type === type || type === "texte"));
+    if (/\b(en haut|du haut|tout en haut)\b/.test(d)) { const ymin = Math.min(...C.map((e) => e.y ?? 0)); C = C.filter((e) => (e.y ?? 0) < ymin + 900); }
+    if (/\b(en bas|du bas|tout en bas)\b/.test(d)) C = C.sort((a, b) => (b.y ?? 0) - (a.y ?? 0)).slice(0, 1);
+    if (C.length === 1) return { el: C[0] }; if (C.length > 1) return { els: C.slice(0, 6), type: C[0].type };
+  }
   const pronom = /\b(ca|cela|ceci|cet element|cet objet|celui-ci|celle-ci|celui-la|celle-la|ce bouton|ce titre|ce texte|cette image|cette photo|ce lien|cette carte|ce bloc|cette partie|cette section|selection|selectionne)\b|-(le|la|les)\b|\b(le|la|l') (agrandir|reduire|supprimer|changer|deplacer|mettre|centrer|colorer)\b/.test(d);
   const sel = ctx.selection ? E.find((e) => e.cle === ctx.selection.cle) ?? ctx.selection : null;
   if (!type || (pronom && sel && (!type || sel.type === type || (type === "texte" && ["titre", "sous-titre", "texte"].includes(sel.type)))) && !/\b(du|de la|des) (menu|page)\b/.test(d)) {
@@ -126,16 +142,20 @@ export function trouverCible(d, brut, ctx, types = null) {
   }
   // Le texte qui désigne l'élément : cité, ou les mots qui suivent son nom (« le bouton Réserver »)
   const cites = citations(brut);
-  const apresNom = (() => { const re = new RegExp(`\\b(?:bouton|titre|lien|carte|image|photo|texte)s?\\s+([a-z0-9' -]{3,40}?)(?=$|\\s+(?:en|du|de|dans|plus|sur|a|au|par|pour|qui|avec|tout|et|vers|soit|moins)\\b)`); const x = d.match(re)?.[1]?.trim() ?? ""; return x && !/^(principal|du haut|de la|des|en|plus|qui|au|soit|un peu|tout|moins|sur|dans)/.test(x) && !couleurDe(x) ? x : ""; })();
+  const apresNom = (() => { const re = new RegExp(`\\b(?:bouton|titre|lien|carte|image|photo|texte)s?\\s+(?:de |du |des |d')?([a-z0-9' -]{3,40}?)(?=$|,|\\s+(?:en|du|de|dans|plus|sur|a|au|par|pour|qui|avec|tout|et|vers|soit|moins|fait|ne|n'|marche|fonctionne|est|sont|dit|affiche|doit|va|pourquoi|quand|beug|bug)\\b)`); const x = d.match(re)?.[1]?.trim() ?? ""; return x && !/^(principal|du haut|de la|des|en|plus|qui|au|soit|un peu|tout|moins|sur|dans|est|sont|parait|semble|fait|a |trop|vraiment|juste|la$)/.test(x) && !couleurDe(x) ? x : ""; })();
   const designe = cites.find((c) => L.some((e) => norm(e.texte).includes(norm(c)))) ?? apresNom;
   if (designe) { const v = norm(designe), exacts = L.filter((e) => norm(e.texte) === v), proches = L.filter((e) => norm(e.texte).includes(v)); if (exacts.length || proches.length) L = exacts.length ? exacts : proches; else if (apresNom && !cites.length) { /* mot qui n'est pas un texte : on l'ignore */ } }
   // Rang (« le deuxième bouton », « le dernier titre »)
   const RANGS = { premier: 1, premiere: 1, "1er": 1, "1ere": 1, deuxieme: 2, second: 2, seconde: 2, "2e": 2, "2eme": 2, troisieme: 3, "3e": 3, "3eme": 3, quatrieme: 4, "4e": 4, cinquieme: 5, "5e": 5 };
   const r = d.match(/\b(premiere?|1ere?|deuxieme|seconde?|2e(?:me)?|troisieme|3e(?:me)?|quatrieme|4e|cinquieme|5e|dernier|derniere)\b/);
   L.sort((a, b) => a.ordre - b.ordre);
+  // « Le deuxième bouton » avec une partie sélectionnée : on compte dans cette partie
+  if (r && sel && sel.type !== type && !m && L.some((e) => e.section === sel.section)) L = L.filter((e) => e.section === sel.section);
   if (r) { const k = /dernier/.test(r[1]) ? L.length - 1 : (RANGS[r[1]] ?? 1) - 1; return L[k] ? { el: L[k] } : { aucun: true, type }; }
   if (L.length === 1) return { el: L[0] };
   if (!L.length) return { aucun: true, type };
+  if (/\b(du haut|tout en haut|le plus haut|en haut de la page)\b/.test(d)) return { el: [...L].sort((a, b) => (a.y ?? a.ordre) - (b.y ?? b.ordre))[0] };
+  if (/\b(du bas|tout en bas|le plus bas|en bas de la page)\b/.test(d)) return { el: [...L].sort((a, b) => (b.y ?? b.ordre) - (a.y ?? a.ordre))[0] };
   // La sélection tranche si elle est parmi les candidats ; sinon un choix court
   if (sel && L.some((e) => e.cle === sel.cle)) return { el: L.find((e) => e.cle === sel.cle) };
   if (type === "titre" && !designe && L.some((e) => e.niveau === 1) && !/\btitres\b/.test(d)) return { el: L.find((e) => e.niveau === 1) };
@@ -143,7 +163,7 @@ export function trouverCible(d, brut, ctx, types = null) {
 }
 
 // ───────────── La portée : cet élément, tous ceux de la page, tout le site, téléphone ou ordinateur
-const mediaDe = (d) => (/\b(sur |en |version |uniquement sur |seulement sur |que sur )(le )?(mobile|telephone|portable|smartphone|petit ecran)\b|\bsur mobile\b/.test(d) ? "mobile" : /\b(sur |en |version |uniquement sur |seulement sur )(l')?(ordinateur|ordi|pc|desktop|grand ecran|bureau)\b/.test(d) ? "ordi" : "tout");
+const mediaDe = (d) => (/\b(sur |en |version |uniquement sur |seulement sur |que sur )(le |mon |ma |un |les )?(mobile|telephone|portable|smartphone|petit ecran|tel)s?\b|\bsur mobile\b/.test(d) ? "mobile" : /\b(sur |en |version |uniquement sur |seulement sur )(l')?(ordinateur|ordi|pc|desktop|grand ecran|bureau)\b/.test(d) ? "ordi" : "tout");
 const MEDIA_TXT = { mobile: " sur mobile", ordi: " sur ordinateur", tout: "" };
 const collectif = (d) => { const m = d.match(/\btou(?:s|tes) les (boutons|titres|textes|paragraphes|images|photos|liens|parties|sections)\b/); if (!m) return null; const genre = { boutons: "boutons", titres: "titres", textes: "textes", paragraphes: "textes", images: "images", photos: "images", liens: "liens", parties: "sections", sections: "sections" }[m[1]]; const site = /\b(du site|de tout le site|sur tout le site|partout|toutes les pages|tout le site)\b/.test(d); return { genre, site }; };
 
@@ -190,7 +210,7 @@ function apparence(d, el, genreCollectif) {
   else if (/\b(bordure|contour|encadre)\b/.test(d)) { const cb = c?.hex ?? (st.couleur && /^#/.test(st.couleur) ? st.couleur : "#111111"); css.bordure = `${precis && precis < 20 ? precis : 2}px ${cb}`; dit.push("avec une bordure"); }
   if (/\b(sans ombre|enleve l'ombre|retire l'ombre|pas d'ombre)\b/.test(d)) { css.ombre = "aucune"; dit.push("sans ombre"); }
   else if (/\bombre\b/.test(d)) { css.ombre = /\b(forte|marquee|grosse|plus d'ombre)\b/.test(d) ? "forte" : "douce"; dit.push("avec une ombre"); }
-  if (/\bespacement des lettres|lettres plus espacees\b/.test(d)) { css.espacement = 2; dit.push("lettres espacées"); }
+  if (/\bespacement des lettres|lettres (plus )?espacees\b/.test(d)) { css.espacement = 2; dit.push("lettres espacées"); }
   return { css, dit };
 }
 
@@ -266,8 +286,121 @@ export const COMMANDES = [
   { nom: "retablir", motifs: [/^(retablis|retablir|refais|redo|ctrl ?\+? ?y|remets? (la|ma) (derniere )?modif)/], faire: () => ({ retablir: true }) },
 
 
+  // ───── Prix (« le menu passe de 9 € à 10,50 €, juste pour la formule du soir », « remplace 9 € par 10 € partout »)
+  { nom: "prix-changer", motifs: [/\bde \d+(?:[.,]\d{1,2})?\s?(?:€|euros?)?\s+(?:a|à) \d/, /\bremplace(?:r)? \d+(?:[.,]\d{1,2})?\s?(?:€|euros?) par \d/, /\d+(?:[.,]\d{1,2})?\s?(?:€|euros?).*\b(passent|passe|deviennent|devient)\s+(?:a|à)\s+\d/], faire: (d, brut, ctx) => {
+    const m = brut.match(/(?:de|remplacer?)\s+(\d+(?:[.,]\d{1,2})?)\s?(€|euros?)?\s+(?:à|a|par)\s+(\d+(?:[.,]\d{1,2})?)\s?(€|euros?)?/i) ?? brut.match(/(?:à|a)\s+(\d+(?:[.,]\d{1,2})?)\s?(€|euros?).*?(?:passent|passe|deviennent|devient)\s+(?:à|a)\s+(\d+(?:[.,]\d{1,2})?)\s?(€|euros?)?/i); if (!m) return null;
+    const num = (x) => Number(String(x).replace(",", ".")), A = num(m[1]), B = m[3];
+    const E = (ctx.inv?.elements ?? []).filter((e) => e.texte && e.texte.length <= 80 && !["section", "carte", "image"].includes(e.type) && [...e.texte.matchAll(/(\d+(?:[.,]\d{1,2})?)\s?€/g)].some((x) => num(x[1]) === A));
+    if (!E.length) return { erreur: `Je ne trouve pas de prix à ${m[1]} € sur la page affichée.` };
+    // Le prix visé : « …, juste pour la formule du soir » ou en sujet (« la formule du soir passe de… »)
+    const q = d.match(/\b(?:juste |seulement |uniquement )?(?:pour|sur|dans) (?:la |le |les |l')?(formule|offre|menu|prestation|carte|partie)?\s*([a-z0-9' -]{2,40})$/), suj = d.match(/^(?:la |le |les |l')?(.+?)\s+(?:passe|change|devient|est|coute)\b/)?.[1] ?? "";
+    let mots = q ? motsUtiles(q[2]) : [];
+    if (!mots.length && suj) { const w = motsUtiles(suj); if (w.length && E.some((e) => w.every((x) => norm(`${e.contexte ?? ""} ${e.texte}`).includes(x)))) mots = w; }
+    let L = mots.length ? E.filter((e) => mots.every((w) => norm(`${e.contexte ?? ""} ${e.texte} ${e.sectionTitre ?? ""}`).includes(w))) : E;
+    if (mots.length && !L.length) L = E.filter((e) => mots.some((w) => norm(`${e.contexte ?? ""} ${e.texte}`).includes(w)));
+    const partout = /\bpartout|tous les|toutes les\b/.test(d);
+    const op = (e) => { const t = e.texte.match(new RegExp(`(\\d+(?:[.,]\\d{1,2})?)(\\s?)€`)) ; const ancien = [...e.texte.matchAll(/(\d+(?:[.,]\d{1,2})?)(\s?)€/g)].find((x) => num(x[1]) === A); const nouveau = `${B}${ancien?.[2] ?? " "}€`; return { op: "texte", avant: ancien[0], apres: nouveau, cible: cibleOp(e), fait: `${e.contexte ? `« ${e.contexte} » : ` : ""}${ancien[0]} → ${nouveau}` }; };
+    if (L.length === 1 || partout) { const ops = (partout ? E : L).map(op); return { ops: ops.map((o, i) => i ? o : { ...o, fait: `${ops.length > 1 ? `${ops.length} prix passés de ${m[1]} € à ${B} €` : o.fait}${(ctx.contraintes ?? []).some((c) => /paye|commande/.test(norm(c))) ? " (les commandes déjà payées gardent leur montant : elles ne sont pas sur le site)" : ""}` }).map((o, i) => (i ? { ...o, fait: undefined } : o)) }; }
+    return { question: `Il y a ${L.length} prix à ${m[1]} €. Lequel change ?`, choix: [...L.slice(0, 6).map((e) => ({ label: `${e.contexte || e.sectionTitre || "Prix"} : ${e.texte.slice(0, 30)}`, texte: brut, cle: e.cle })), { label: `Les ${L.length}`, texte: `${brut} partout` }] };
+  } },
+  // ───── « Mets la même couleur que le bouton Réserver »
+  { nom: "meme-couleur", motifs: [/\b(meme couleur|la couleur)\b.*\b(que|comme)\b/], faire: (d, brut, ctx) => {
+    const [avant, apres] = d.split(/\b(?:que|comme)\b/), rr = trouverCible(apres, apres, { ...ctx, selection: null, force: null });
+    // Plusieurs éléments de ce nom, tous de la même couleur : c'est la même référence
+    const parNom = !rr.el && !rr.els ? (ctx.inv?.elements ?? []).filter((e) => e.texte && norm(e.texte) === apres.replace(/^\s*(le |la |les |l')?(bouton |lien |titre )?/, "").trim()) : [];
+    if (parNom.length) rr.els = parNom;
+    const ref = rr.el ?? (rr.els ? [...rr.els].sort((a, b) => (a.dansMenu ? 1 : 0) - (b.dansMenu ? 1 : 0) || (a.y ?? a.ordre) - (b.y ?? b.ordre))[0] : null);
+    if (!ref) return { erreur: "Je ne trouve pas l'élément dont il faut copier la couleur." };
+    const cib = ctx.force ? trouverCible(avant, avant, ctx).el : ctx.selection ? (ctx.inv?.elements ?? []).find((e) => e.cle === ctx.selection.cle) : trouverCible(avant, avant, ctx).el;
+    if (!cib) return { erreur: "Sélectionne l'élément à recolorer, ou nomme-le." };
+    const prop = /\bfond\b/.test(d) ? "fond" : /\b(texte|ecriture|lettres)\b/.test(d) ? "couleur" : null, coul = ref.type === "bouton" ? ref.styles?.fond : ref.styles?.couleur;
+    if (!prop && cib.type === "bouton") return { question: `« Couleur » du bouton « ${cib.texte} » : son fond ou son texte ?`, choix: [{ label: `Le fond, comme celui de « ${ref.texte} » (${ref.styles?.fond})`, texte: `${brut} pour le fond`, cle: cib.cle }, { label: `Le texte, comme celui de « ${ref.texte} » (${ref.styles?.couleur})`, texte: `${brut} pour le texte`, cle: cib.cle }] };
+    const p = prop ?? "couleur", v = p === "fond" ? ref.styles?.fond : cib.type === "bouton" && ref.type === "bouton" ? ref.styles?.couleur : coul; if (!v) return { erreur: `L'élément « ${ref.texte} » n'a pas de couleur ${p === "fond" ? "de fond" : ""} lisible.` };
+    return { el: cib, ops: [{ op: "style", cible: cibleOp(cib), media: mediaDe(d), css: { [p]: v }, fait: `${p === "fond" ? "fond" : "texte"} de « ${cib.texte.slice(0, 30)} » en ${v}, comme « ${ref.texte.slice(0, 30)} »` }] };
+  } },
+  // ───── « Mets moins de vide entre la photo et le titre »
+  { nom: "espace-entre", motifs: [/\b(vide|espace|ecart|blanc|marge)\b.*\bentre\b/], faire: (d, brut, ctx) => {
+    const [, a, b] = d.match(/\bentre (?:la |le |les |l')?(.+?) et (?:la |le |les |l')?(.+)$/) ?? []; if (!a || !b) return null;
+    const cands = (t) => { const r = trouverCible(t, t, { ...ctx, selection: null }); return r.el ? [r.el] : r.els ?? []; };
+    const A = cands(a), B = cands(b), selS = ctx.selection ? (ctx.inv?.elements ?? []).find((e) => e.cle === ctx.selection.cle)?.section : null;
+    let best = null; for (const x of A) for (const y of B) { if (x.cle === y.cle) continue; const dist = Math.abs((x.y ?? x.ordre * 50) - (y.y ?? y.ordre * 50)) + (x.section !== y.section ? 1e5 : 0) + (selS && x.section !== selS ? 5e4 : 0); if (!best || dist < best.dist) best = { x, y, dist }; }
+    const E1 = best?.x, E2 = best?.y;
+    if (!E1 || !E2) return { erreur: "Je ne trouve pas ces deux éléments sur la page." };
+    const [h, bas] = (E1.y ?? E1.ordre) <= (E2.y ?? E2.ordre) ? [E1, E2] : [E2, E1], plus = /\b(plus|davantage|augmente|agrandis)\b/.test(d) && !/\bmoins\b/.test(d), k = intensite(d), media = mediaDe(d);
+    const mh = Math.max(0, Math.round((bas.styles?.marge_haut ?? 16) * (plus ? 1.5 : 0.4) * (plus ? 1 : 1 / k))), mb = Math.max(0, Math.round((h.styles?.marge_bas ?? 16) * (plus ? 1.5 : 0.4)));
+    return { ops: [{ op: "style", cible: cibleOp(bas), media, css: { marge_haut: mh }, fait: `${plus ? "plus" : "moins"} d'espace entre ${decrire(h)} et ${decrire(bas)}${MEDIA_TXT[media]}` }, { op: "style", cible: cibleOp(h), media, css: { marge_bas: mb } }] };
+  } },
+  // ───── « Aligne les trois cartes même si les descriptions font pas la même taille »
+  { nom: "egaliser", motifs: [/\b(aligne|egalise|meme hauteur|meme taille|a la meme hauteur)\b.*\bcartes?\b|\bcartes?\b.*\b(alignees?|meme hauteur)\b/], faire: (d, brut, ctx) => {
+    const E = ctx.inv?.elements ?? [], sel = ctx.selection ? E.find((e) => e.cle === ctx.selection.cle) : null;
+    let C = E.filter((e) => e.type === "carte"); if (sel) C = C.filter((e) => e.section === sel.section) .length ? C.filter((e) => e.section === sel.section) : C;
+    const parS = {}; for (const c of C) (parS[c.section] = parS[c.section] ?? []).push(c);
+    const grp = Object.values(parS).sort((a, b) => b.length - a.length)[0]; if (!grp?.length) return { erreur: "Je ne trouve pas de cartes sur la page." };
+    return { ops: grp.map((c, i) => ({ op: "style", cible: cibleOp(c), media: "tout", css: { egaliser: true }, ...(i ? {} : { fait: `${grp.length} cartes de « ${c.sectionTitre ?? c.section} » à la même hauteur, descriptions complètes et boutons alignés en bas` }) })) };
+  } },
+  // ───── « Sur téléphone, je veux juste Accueil, Carte et Contact dans le menu »
+  { nom: "menu-mobile", motifs: [/\b(juste|que|seulement|uniquement)\b.*\bmenu\b/], si: (d) => mediaDe(d) !== "tout", faire: (d, brut, ctx) => {
+    const zone = d.replace(/\b(sur|en) (le |mon |ma )?(telephone|mobile|portable|ordinateur|ordi)\b/g, " ").match(/\b(?:juste|que|seulement|uniquement)\s+(.+?)\s+(?:dans|au) (?:le )?menu\b/)?.[1] ?? "";
+    const noms = zone.split(/\s*(?:,|\bet\b)\s*/).map((x) => x.replace(/^(la |le |les |l')/, "").trim()).filter(Boolean);
+    const M = (ctx.inv?.elements ?? []).filter((e) => e.dansMenu && ["lien-menu", "lien", "bouton"].includes(e.type) && e.texte && e.tag === "a");
+    if (!noms.length || !M.length) return null;
+    const garde = M.filter((e) => noms.some((n) => norm(e.texte) === n || norm(e.texte).includes(n))), retire = M.filter((e) => !garde.includes(e)), media = mediaDe(d);
+    const manquent = noms.filter((n) => !M.some((e) => norm(e.texte).includes(n)));
+    if (manquent.length) return { erreur: `Je ne trouve pas ${manquent.map((x) => `« ${x} »`).join(", ")} dans le menu. Il contient : ${[...new Set(M.map((e) => e.texte))].join(", ")}.` };
+    return { ops: retire.map((e, i) => ({ op: "style", cible: cibleOp(e), media, css: { cache: true }, ...(i ? {} : { fait: `menu${MEDIA_TXT[media]} : ${[...new Set(garde.map((g) => g.texte))].join(", ")} (${retire.length} lien${retire.length > 1 ? "s" : ""} masqué${retire.length > 1 ? "s" : ""}${media === "mobile" ? ", le menu sur ordinateur ne change pas" : ""})` }) })) };
+  } },
+  // ───── Photos : remplacer par une image jointe (« remplace-la par la photo de mon plat que je viens d'ajouter »), recadrer
+  { nom: "photo-remplacer", motifs: [/\b(remplace|change|mets)\b.*\b(photo|image|visuel)\b|\b(photo|image)\b.*\b(remplace|par la photo|par mon|par ma)\b/], si: (d, ctx) => (ctx.jointes ?? []).length > 0, faire: (d, brut, ctx) => {
+    // La cible est hors du morceau « par la photo de mon plat que je viens d'ajouter »
+    const sansSource = d.replace(/\bpar (la |ma |mon |une |celle |cette )?(nouvelle )?(photo|image)?[^,]*?(que je viens d'(ajouter|envoyer|mettre)|jointe|ajoutee|envoyee|que j'ai (ajoutee|envoyee|mise))/, " ");
+    const r = trouverCible(sansSource, brut, ctx, ["image"]); if (r.els) return { choix: r.els, demande: brut };
+    const el = r.el?.type === "image" ? r.el : null; if (!el) return { erreur: "Sélectionne la photo à remplacer dans l'aperçu." };
+    return { el, ops: [{ op: "image-remplacer", cible: cibleOp(el), src: ctx.jointes[0], fait: "photo remplacée par la tienne, dans le même cadre" }] };
+  } },
+  { nom: "recadrer", motifs: [/\b(recentr|recadr|cadrage|point focal|on voit pas (la tete|le visage|les yeux)|coupe (la tete|le visage))\w*/], faire: (d, brut, ctx) => {
+    const r = trouverCible(d, brut, ctx, ["image"]); const el = r.el?.type === "image" ? r.el : (ctx.inv?.elements ?? []).find((e) => e.cle === ctx.selection?.cle && e.type === "image");
+    if (!el) return { erreur: "Sélectionne la photo à recadrer dans l'aperçu." };
+    const media = mediaDe(d), m = media === "tout" && /\b(telephone|mobile)\b/.test(d) ? "mobile" : media;
+    return { question: `Quelle partie de la photo garder visible${MEDIA_TXT[m]} ?`, apercu: m === "mobile" ? "mobile" : undefined, choix: [["Le haut (visage)", "50% 15%"], ["Le centre", "50% 50%"], ["Le bas", "50% 85%"], ["La gauche", "15% 50%"], ["La droite", "85% 50%"]].map(([l, v]) => ({ label: l, texte: `cadre la photo sur ${v}${m === "mobile" ? " uniquement sur mobile" : ""}`, cle: el.cle })) };
+  } },
+  { nom: "cadrer", motifs: [/^cadre la photo sur \d{1,3}% \d{1,3}%/], faire: (d, brut, ctx) => {
+    const el = (ctx.inv?.elements ?? []).find((e) => e.cle === (ctx.force ?? ctx.selection?.cle)); if (!el) return null; const v = d.match(/(\d{1,3}% \d{1,3}%)/)[1], media = mediaDe(d);
+    return { el, ops: [{ op: "style", cible: cibleOp(el), media, css: { cadrage: v }, fait: `photo recadrée${MEDIA_TXT[media]}` }] };
+  } },
+  // ───── Numéro de téléphone (« change le numéro partout, sauf sur la page de l'agence de Lyon »)
+  { nom: "numero-changer", motifs: [/\b(change|remplace|modifie|mets? a jour)\b.*\b(numero|telephone)\b/], faire: (d, brut, ctx) => {
+    const tel = /(?:\+33\s?|0)[1-9](?:[\s.-]?\d{2}){4}/g, cites = [...brut.matchAll(tel)].map((m) => m[0]), ancienSite = ctx.site?.coordonnees?.telephone;
+    const sauf = d.match(/\bsauf (?:sur |dans )?(?:la )?page (?:de |du |des )?(?:l')?([a-z0-9' -]{2,40})$/), pg = sauf ? pageParNom(ctx.pages ?? [], sauf[1]) ?? (ctx.pages ?? []).find((p) => motsUtiles(sauf[1]).some((w) => norm(p.titre).includes(w))) : null;
+    if (sauf && !pg) return { erreur: `Je ne trouve pas la page « ${sauf[1]} ».` };
+    const ancien = cites.length >= 2 ? cites[0] : ancienSite, nouveau = cites.length >= 2 ? cites[1] : cites[0];
+    if (!nouveau) return { question: "Quel est le nouveau numéro ?", choix: [{ label: "Écrire le nouveau numéro", remplir: `${brut.replace(/[.!]$/, "")} : nouveau numéro 06 ` }] };
+    if (!ancien) return { question: "Quel numéro faut-il remplacer ?", choix: [{ label: "Écrire l'ancien numéro", remplir: `remplace le numéro 0 par ${nouveau}${sauf ? ` sauf sur la page ${pg.titre}` : ""}` }] };
+    return { ops: [{ op: "texte", avant: ancien, apres: nouveau, liens: true, ...(pg ? { exclure: [pg.slug] } : {}), fait: `numéro ${ancien} remplacé par ${nouveau} dans les textes et les boutons d'appel${pg ? `, sauf sur la page ${pg.titre}` : ""}` }] };
+  } },
+  // ───── La première page vue en arrivant (« je veux que Galerie soit la première page quand on arrive sur le site »)
+  { nom: "page-accueil", motifs: [/\b(premiere page|page d'accueil|accueil|quand on arrive|en arrivant)\b/], si: (d) => /\b(soit|devienne|mets|en premier|quand on arrive|en arrivant|definis)\b/.test(d) && !/\bmenu\b/.test(d), faire: (d, brut, ctx) => {
+    const pg = (ctx.pages ?? []).find((p) => d.includes(norm(p.titre))); if (!pg) return { question: "Quelle page doit s'ouvrir en premier ?", choix: (ctx.pages ?? []).map((p) => ({ label: p.titre, texte: `je veux que ${p.titre} soit la première page quand on arrive sur le site` })) };
+    return { ops: [{ op: "accueil", slug: pg.slug, fait: `la page ${pg.titre} s'ouvre en premier quand on arrive sur le site (l'adresse principale y mène)` }] };
+  } },
+  // ───── « Enlève les faux avis qui étaient déjà dans le modèle »
+  { nom: "avis-demo", motifs: [/\b(faux|demo|exemple|modele|bidon|inventes?)\b.*\b(avis|temoignages?)\b|\b(avis|temoignages?)\b.*\b(faux|demo|exemple|du modele|bidon)\b/], faire: (d, brut, ctx) => {
+    const S = (ctx.inv?.sections ?? []).filter((s) => /avis|temoign|clients? disent|ils nous/.test(norm(`${s.id} ${s.titre ?? ""}`)));
+    if (!S.length) return { erreur: "Il n'y a aucune partie d'avis sur cette page : rien à enlever." };
+    return { question: `Je ne sais pas d'où viennent ces avis (Bingoo! ne note pas leur origine). Voici ${S.length > 1 ? "les parties" : "la partie"} d'avis :`, choix: S.flatMap((s) => [{ label: `Supprimer « ${s.titre || s.id} »`, texte: `supprime la partie ${s.id}` }, { label: `Garder « ${s.titre || s.id} »`, texte: "" }]).filter((c) => c.texte) };
+  } },
+  // ───── Formulaire : champs et message après envoi
+  { nom: "formulaire", motifs: [/\bformulaire\b/, /\bquand (quelqu'un|on|un client) envoie\b/], faire: (d, brut, ctx) => {
+    const cite = citations(brut)[0];
+    if (/\b(affiche|message|ecris|dis)\b/.test(d) && cite) return { ops: [{ op: "formulaire", merci: cite, fait: `après un envoi réussi, le formulaire affiche « ${cite} » (les erreurs restent signalées comme avant)` }] };
+    if (/\b(enleve|retire|supprime|cache)\b.*\b(champ )?(telephone|numero)\b/.test(d)) return { ops: [{ op: "formulaire", sans: ["telephone"], fait: "champ téléphone retiré du formulaire ; les demandes déjà reçues gardent leur numéro" }] };
+    if (/\b(remets|ajoute|rajoute)\b.*\b(telephone|numero)\b/.test(d)) return { ops: [{ op: "formulaire", avec: ["telephone"], fait: "champ téléphone de retour dans le formulaire" }] };
+    if (/\b(envoie|arrive|recoi|recevoir|destinataire|adresse)\b/.test(d)) { const mail = brut.match(/[\w.+-]+@[\w-]+\.[\w.]+/)?.[0];
+      return mail ? { ops: [{ op: "formulaire", destinataire: mail, fait: `les demandes du formulaire partent maintenant à ${mail} (fais un envoi d'essai depuis le site pour vérifier qu'elles arrivent, y compris dans les indésirables)` }] } : { question: "À quelle adresse e-mail envoyer les demandes du formulaire ?", choix: [{ label: "Écrire l'adresse", remplir: "envoie les demandes du formulaire à " }] }; }
+    return null;
+  } },
+
   // Parties entières
-  { nom: "partie-ajouter", motifs: [VERBE_AJOUT, /^(une?|des|d'autres|une autre)\s/], si: (d) => !/\bpage\b/.test(d) && !/\b(a jour|change|modifie|corrige|actualise)\b/.test(d) && !!genrePartie(d), faire: (d, brut, ctx) => {
+  { nom: "partie-ajouter", motifs: [VERBE_AJOUT, /^(une?|des|d'autres|une autre)\s/], si: (d) => !/\bpage\b/.test(d) && !/\b(a jour|change|modifie|corrige|actualise)\b/.test(d) && !/-(la|le|les)\b/.test(d) && !/\bmenu\b/.test(d) && !!genrePartie(d), faire: (d, brut, ctx) => {
     const { genre, nom } = genrePartie(d), S = ctx.inv?.sections ?? [], page = ctx.inv?.page || "accueil";
     const deja = genre === "texte" ? null : S.filter((s) => !s.menu).find((s) => { const n = norm(`${s.id} ${s.titre ?? ""}`); return (GENRES_PARTIE.find((x) => x[0] === genre)?.[1] ?? /$^/).test(n) || (genre === "faq" && /question|faq/.test(n)) || (genre === "apropos" && /propos|histoire|qui/.test(n)); });
     const encore = /\b(une autre|un autre|deuxieme|seconde|encore une|nouvelle)\b/.test(d);
@@ -298,10 +431,19 @@ export const COMMANDES = [
     return { ops: [{ op: "faq-question", page: ctx.inv?.page || "accueil", section: faq?.id ?? null, question: q, reponse: r, theme: ctx.inv?.theme ?? null, fait: `question « ${q} » ajoutée${faq ? "" : " dans une nouvelle partie Questions"} (clique sur la réponse pour l'ajuster)` }] };
   } },
   // L'accroche du premier écran (« rends l'accroche plus chaleureuse », « change le grand titre »)
-  { nom: "accroche", motifs: [/\b(accroche|slogan|phrase d'accueil|titre principal|grand titre)\b/], si: (d) => !/\b(couleur|taille|gras|agrandis|reduis|centre|police|rouge|bleu|vert|noir|blanc)\b/.test(d) && !/^(ajoute|rajoute|cree|insere|ajouter)\b/.test(d), faire: (d, brut, ctx) => {
+  { nom: "accroche", motifs: [/\b(accroche|slogan|phrase d'accueil|titre principal|grand titre)\b/, /\b(version plus courte|plus court|moins long|raccourcis)\b.*\btitre\b/], si: (d) => !/\b(couleur|taille|gras|agrandis|reduis|centre|police|rouge|bleu|vert|noir|blanc)\b/.test(d) && !/^(ajoute|rajoute|cree|insere|ajouter)\b/.test(d), faire: (d, brut, ctx) => {
     const h = (ctx.inv?.elements ?? []).find((e) => e.type === "titre" && e.niveau === 1 && !e.dansMenu) ?? (ctx.inv?.elements ?? []).find((e) => e.type === "titre" && !e.dansMenu);
     if (!h) return { erreur: "Je ne trouve pas l'accroche sur la page affichée." };
-    const cite = citations(brut)[0]; if (cite) return { el: h, ops: [{ op: "texte", avant: "", apres: cite, cible: cibleOp(h), fait: `accroche remplacée par « ${cite} »` }] };
+    const cite = citations(brut)[0], garder = /\b(en gardant|garde|garder|avec|qui garde|conserve)\b/.test(d) && cite;
+    if (cite && !garder) return { el: h, ops: [{ op: "texte", avant: "", apres: cite, cible: cibleOp(h), fait: `accroche remplacée par « ${cite} »` }] };
+    if (/\b(court|courte|plus court|raccourci|moins long|trop long)\w*/.test(d)) {
+      // Des versions plus courtes, tirées du titre lui-même ; le nom à garder y figure toujours, à l'identique
+      const t = h.texte.replace(/\s+/g, " ").trim(), nom = garder ? cite : (ctx.site?.nom && t.includes(ctx.site.nom) ? ctx.site.nom : null);
+      const reste = (nom ? t.replace(nom, "") : t).replace(/^[\s,:–—-]+|[\s,:–—-]+$/g, "").split(/[,:–—.!]| - /)[0].trim(), mots = reste.split(" ").filter(Boolean);
+      const V = [...new Set([nom && mots.length ? `${nom}, ${mots.slice(0, Math.min(4, mots.length)).join(" ")}` : null, nom && mots.length > 2 ? `${nom} : ${mots.slice(0, 2).join(" ")}` : null, nom ?? null, !nom ? mots.slice(0, Math.max(3, Math.ceil(mots.length / 2))).join(" ") : null].filter((x) => x && x.length < t.length))];
+      if (!V.length) return { reponse: `« ${t} » est déjà court${nom ? ` et garde « ${nom} »` : ""}.` };
+      return { question: `Versions plus courtes de « ${t.slice(0, 60)} »${nom ? `, avec « ${nom} » à l'identique` : ""} :`, choix: [...V.map((x) => ({ label: x, texte: `remplace l'accroche par « ${x} »`, cle: h.cle })), { label: "J'écris la mienne", remplir: "remplace l'accroche par « »" }] };
+    }
     const ton = /chaleur|accueill|humain|douce|sympa|convivial/.test(d) ? "chaleureuse" : /pro|serieu|sobre|elegant|chic/.test(d) ? "professionnelle" : /court|simple|percutant/.test(d) ? "courte" : /dynamique|energi|punchy|fun/.test(d) ? "dynamique" : "chaleureuse";
     const nomS = ctx.site?.nom || "nous", met = ctx.site?.metier || "";
     return { question: `Voici trois accroches ${ton === "courte" ? "plus courtes" : `plus ${ton}s`} pour remplacer « ${h.texte.slice(0, 60)} ». Laquelle ?`, choix: [...ACCROCHES[ton](nomS, met).map((x) => ({ label: x, texte: `remplace l'accroche par « ${x} »`, cle: h.cle })), { label: "J'écris la mienne", remplir: "remplace l'accroche par « »" }] };
@@ -313,6 +455,7 @@ export const COMMANDES = [
     if (!L.length) return { question: "Je ne vois pas de prix sur cette page. Veux-tu ajouter une partie Tarifs ?", choix: [{ label: "Ajouter mes tarifs", remplir: "ajoute une section tarifs « Prestation : prix »" }] };
     return { question: "Quel prix veux-tu changer ?", choix: L.map((e) => ({ label: e.texte, remplir: `remplace « ${e.texte} » par « »` })) };
   } },
+  { nom: "apercu", motifs: [/\b(montre|fais voir|affiche)[- ]moi\b.*\b(resultat|rendu|apercu|ca|le site|la page)\b/, /\b(montre|fais voir)[- ]moi\b.*\b(mobile|telephone|ordinateur)\b/], faire: (d) => ({ ops: [], apercu: /\b(mobile|telephone|portable)\b/.test(d) ? "mobile" : /\b(ordinateur|ordi)\b/.test(d) ? "ordi" : null, fait: null }) },
   // Pages
   { nom: "page-ajouter", motifs: [/\b(ajoute|cree|rajoute|fais|mets|nouvelle)\b.*\bpage\b/], faire: (d, brut, ctx) => {
     if (/\b(menu)\b/.test(d) && !/\b(nouvelle|ajoute une|cree une|rajoute une)\b/.test(d)) return null;
@@ -356,7 +499,9 @@ export const COMMANDES = [
     if (!pg || !titre) return null;
     return { ops: [{ op: "page-renommer", slug: pg.slug, titre, fait: `page ${pg.titre} renommée « ${titre} »` }] };
   } },
-  { nom: "page-dupliquer", motifs: [/\b(duplique|copie|clone)\b.*\bpage\b/], faire: (d, brut, ctx) => { const pg = pageParNom(ctx.pages ?? [], d.replace(/^.*\bpage\s+/, "")) ?? (/\bcette page\b/.test(d) ? (ctx.pages ?? []).find((p) => p.slug === ctx.inv?.page) : null); return pg ? { ops: [{ op: "page-dupliquer", slug: pg.slug, fait: `page ${pg.titre} dupliquée` }] } : null; } },
+  { nom: "page-dupliquer", motifs: [/\b(duplique|copie|clone)\b.*\bpage\b/], faire: (d, brut, ctx) => { const pg = pageParNom(ctx.pages ?? [], d.replace(/^.*\bpage\s+/, "")) ?? (/\bcette page\b/.test(d) ? (ctx.pages ?? []).find((p) => p.slug === ctx.inv?.page) : null); const nouv = d.match(/\b(?:pour (?:en )?faire|pour creer|en|qui s'appelle|nommee?) (?:la )?(?:page )?([a-z0-9' -]{2,40})$/)?.[1]; const titre = nouv ? brut.match(new RegExp(nouv.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/e/g, "[eéèêë]").replace(/a/g, "[aàâ]"), "i"))?.[0] ?? nouv : null;
+    const pg2 = nouv ? pageParNom(ctx.pages ?? [], d.replace(/^.*?\bpage\s+/, "").replace(/\s+(pour|en|qui|nommee?)\b.*$/, "")) ?? pg : pg;
+    return pg2 ? { ops: [{ op: "page-dupliquer", slug: pg2.slug, ...(titre ? { titre: cap(titre.trim()) } : {}), fait: `page ${pg2.titre} copiée${titre ? ` en « ${cap(titre.trim())} »` : ""} : une copie indépendante, avec sa propre adresse` }] } : null; } },
   { nom: "page-supprimer", motifs: [/\b(supprime|efface|retire|enleve|vire)\b.*\bpage\b/], si: (d) => !/\bmenu\b/.test(d), faire: (d, brut, ctx) => {
     const pg = pageParNom(ctx.pages ?? [], d.replace(/^.*\bpage\s+/, "")) ?? (/\bcette page\b/.test(d) ? (ctx.pages ?? []).find((p) => p.slug === ctx.inv?.page) : null);
     if (!pg) return { erreur: "Je ne trouve pas cette page. Les pages du site : " + ((ctx.pages ?? []).map((p) => p.titre).join(", ") || "aucune page en plus") + "." };
@@ -364,33 +509,55 @@ export const COMMANDES = [
   } },
 
   // Remplacer un texte (« remplace “A” par “B” », « change le texte du bouton Réserver en “Prendre RDV” »)
-  { nom: "texte", motifs: [/\b(remplace|change|modifie|corrige|ecris|mets|transforme|renomme)\b/], si: (d, ctx, brut) => citations(brut).length >= 1 && !/\bpage\b/.test(d), faire: (d, brut, ctx) => {
-    const cites = citations(brut);
+  { nom: "texte", motifs: [/\b(remplace|change|modifie|corrige|ecris|mets|transforme|renomme)\b/, /\b(dit|affiche|indique|ecrit|marque)\b.*\b(je veux|je voudrais|plutot|il faudrait|il faut|ca devrait|mieux)\b/, /\b(devient|deviennent|doit devenir|en)\b.*[«“"]/], si: (d, ctx, brut) => {
+    const c = citations(brut); if (!c.length || /\bpage\b/.test(d)) return false;
+    // « Mets le titre « X » en rouge » : la citation désigne l'élément, ce n'est pas un nouveau texte
+    if (c.length === 1 && (ctx.inv?.elements ?? []).some((e) => norm(e.texte) === norm(c[0])) && /\b(en (rouge|bleu|vert|noir|blanc|jaune|orange|rose|violet|gris|dore|beige|marron|bordeaux|gras|italique|majuscules?|grand|petit)|couleur|taille|agrandis|reduis|centre|aligne|arrondi|ombre|fond|cache|masque|supprime|deplace)\b/.test(d.replace(/[«“"][^»”"]*[»”"]/g, ""))) return false;
+    return true; }, faire: (d, brut, ctx) => {
+    let cites = citations(brut);
+    if (cites.length === 2 && norm(cites[0]).includes(norm(cites[1]))) cites = [cites[0]]; // « …, c'est important le “à partir de” » : une insistance
     if (cites.length >= 2) {
       // Si le premier texte cité est celui d'un seul élément, seul cet élément change ; sinon partout où il est écrit
       const E = (ctx.inv?.elements ?? []).filter((e) => e.texte && e.texte.includes(cites[0]) && !["image", "section"].includes(e.type));
       const exact = E.filter((e) => norm(e.texte) === norm(cites[0]));
-      const el = exact.length === 1 ? exact[0] : E.length === 1 ? E[0] : null;
+      const el = /\b(partout|sur tout le site|toutes les pages|dans tout le site)\b/.test(d) ? null : exact.length === 1 ? exact[0] : E.length === 1 ? E[0] : null;
       return { ops: [{ op: "texte", avant: cites[0], apres: cites[1], ...(el ? { cible: cibleOp(el) } : {}), fait: `« ${cites[0]} » remplacé par « ${cites[1]} »` }] };
     }
-    const r = trouverCible(d, brut.replace(/[«“"][^»”"]*[»”"]/g, ""), ctx, null);
+    let r = trouverCible(d.replace(/[«“"][^»”"]*[»”"]/g, ""), brut.replace(/[«“"][^»”"]*[»”"]/g, ""), ctx, null);
+    // Un prix cité (« écris “à partir de 45 €” ») : l'élément qui affiche ce montant
+    if (!r.el && !r.els) { const n = cites[0].match(/(\d+(?:[.,]\d{1,2})?)\s?€/)?.[1]; if (n) { const P = (ctx.inv?.elements ?? []).filter((e) => e.texte && e.texte.length <= 60 && e.texte.includes(n) && /€/.test(e.texte) && !["section", "carte", "image"].includes(e.type)); if (P.length === 1) r = { el: P[0] }; else if (P.length > 1) r = { els: P }; } }
     if (r.els) return { choix: r.els, demande: brut };
     if (!r.el) return null;
     if (/\b(lien|adresse|destination)\b/.test(d) && !/\btexte\b/.test(d)) return null;
-    return { el: r.el, ops: [{ op: "texte", avant: "", apres: cites[0], cible: cibleOp(r.el), fait: `texte du ${LIBELLE[r.el.type] ?? "bloc"} remplacé par « ${cites[0]} »` }] };
+    return { el: r.el, ops: [{ op: "texte", avant: "", apres: cites[0], cible: cibleOp(r.el), fait: `${cap(decrire(r.el))} : « ${cites[0]} »` }] };
   } },
 
   // Liens : vers une page, une partie, une adresse, un e-mail, un téléphone (« relie le bouton Réserver à la page Contact »)
-  { nom: "lien", motifs: [/\b(relie|lien|pointe|mene|amene|envoie|redirige|renvoie|dirige|ouvre)\b.*\b(vers|a la page|sur la page|au|a l'|a la|sur)\b/, /\bdestination\b/], faire: (d, brut, ctx) => {
-    const url = brut.match(/https?:\/\/[^\s"«»]+/)?.[0], mail = brut.match(/[\w.+-]+@[\w-]+\.[\w.]+/)?.[0], tel = brut.match(/(?:\+33|0)[1-9](?:[ .-]?\d{2}){4}/)?.[0];
+  { nom: "lien", motifs: [/\b(relie|lien|pointe|mene|amene|envoie|redirige|renvoie|dirige|ouvre|branche|connecte)\b.*\b(vers|a la page|sur la page|au|a l'|a la|sur|mon|ma|dessus)\b/, /\bdestination\b/, /\b(whatsapp|calendly)\b/], si: (d) => !/^(ajoute|rajoute|cree|insere|mets) (un|une|des) (bouton|lien)\b/.test(d), faire: (d, brut, ctx) => {
+    if ((/\b(relie|branche|lie|connecte|mets)-la\b/.test(d) || /^(relie|branche|lie|connecte|fais pointer)\b.*\b(dessus|vers elle|a cette page|sur cette page|a la nouvelle page)\b/.test(d)) && ctx.derniere?.page) {
+      const pg0 = ctx.derniere.page, quoi = /-la\b/.test(d) ? d.replace(/^.*?-la\s+(?:au|a la|aux|sur le|sur la|avec le)\s+/, "") : d.replace(/^(relie|branche|lie|connecte|fais pointer)\s+/, "").replace(/\s*\b(dessus|vers elle|a cette page|sur cette page|a la nouvelle page)\b.*$/, "");
+      const r0 = trouverCible(quoi, quoi, { ...ctx, force: null }, ["bouton", "lien", "lien-menu"]); if (r0.els) return { choix: r0.els, demande: brut };
+      if (!r0.el) return { erreur: "Quel bouton doit mener à cette page ?" };
+      return { el: r0.el, ops: [{ op: "lien", cible: cibleOp(r0.el), href: `#page:${pg0.slug}`, fait: `${decrire(r0.el)} mène maintenant à la page ${pg0.titre}` }] };
+    }
+    let url = brut.match(/https?:\/\/[^\s"«»]+/)?.[0]; const mail = brut.match(/[\w.+-]+@[\w-]+\.[\w.]+/)?.[0], tel = brut.match(/(?:\+33|0)[1-9](?:[ .-]?\d{2}){4}/)?.[0];
+    // WhatsApp : le numéro donné, sinon celui des coordonnées ; Calendly : l'adresse donnée (jamais inventée)
+    if (/\bwhatsapp\b/.test(d) && !url) { const n = (tel ?? ctx.site?.coordonnees?.whatsapp ?? ctx.site?.coordonnees?.telephone ?? "").replace(/\D/g, "");
+      if (n.length < 9) return { question: "Sur quel numéro WhatsApp ?", choix: [{ label: "Écrire le numéro", remplir: `${brut.replace(/[.!]$/, "")} : 06 ` }] };
+      url = `https://wa.me/${n.replace(/^0/, "33")}`; }
+    if (/\bcalendly\b/.test(d) && !(url && /calendly\.com/.test(url))) { const c = ctx.site?.integrations?.calendly; if (!c) return { question: "Quelle est l'adresse de ton Calendly ? (elle commence par https://calendly.com/)", choix: [{ label: "Coller l'adresse", remplir: `${brut.replace(/[.!]$/, "")} : https://calendly.com/` }] }; url = c; }
+    // « Quand on clique sur Commander, … » : le bouton est désigné par son texte
+    const clic = d.match(/\b(?:clique|appuie|tape) sur (?:le bouton |le lien )?([a-z0-9' -]{2,40}?)(?=$|,| ouvre| ca| alors)/)?.[1];
+    if (clic && !ctx.force) { const E = (ctx.inv?.elements ?? []).filter((e) => ["bouton", "lien", "lien-menu"].includes(e.type) && norm(e.texte) === clic.trim()); if (E.length === 1) ctx = { ...ctx, force: E[0].cle }; else if (E.length > 1) return { choix: E, demande: brut }; }
     const vers = d.split(/\b(vers|a la page|sur la page|a l'|a la|au|sur)\b/).slice(-1)[0] ?? "";
     const pg = pageParNom(ctx.pages ?? [], vers.replace(/^\s*(la )?page /, "")), sec = !pg ? sectionParNom(ctx.inv?.sections ?? [], vers) : null;
     const href = url ?? (mail ? `mailto:${mail}` : tel ? `tel:${tel.replace(/[ .-]/g, "")}` : pg ? `#page:${pg.slug}` : sec ? `#${sec.id}` : null);
+    const verif = /^https:\/\/wa\.me\//.test(href ?? "") ? "WhatsApp (" + href.slice(14) + ")" : /calendly\.com/.test(href ?? "") ? "ton Calendly" : null;
     if (!href) return { erreur: "Je n'ai pas trouvé la destination : donne une page du site, une partie, une adresse web, un e-mail ou un téléphone." };
     const r = trouverCible(d.split(/\b(vers|a la page|sur la page)\b/)[0], brut, ctx, ["bouton", "lien", "lien-menu"]);
     if (r.els) return { choix: r.els, demande: brut };
     if (!r.el || !["bouton", "lien", "lien-menu"].includes(r.el.type) || r.el.tag !== "a") return { erreur: "Sélectionne le bouton ou le lien à relier (ou nomme-le : « le bouton Réserver »)." };
-    return { el: r.el, ops: [{ op: "lien", cible: cibleOp(r.el), href, fait: `${decrire(r.el)} mène maintenant ${pg ? `à la page ${pg.titre}` : sec ? `à « ${sec.titre ?? sec.id} »` : `à ${href.replace(/^mailto:|^tel:/, "")}`}` }] };
+    return { el: r.el, ops: [{ op: "lien", cible: cibleOp(r.el), href, fait: `${decrire(r.el)} ${verif ? `ouvre maintenant ${verif}` : `mène maintenant ${pg ? `à la page ${pg.titre}` : sec ? `à « ${sec.titre ?? sec.id} »` : `à ${href.replace(/^mailto:|^tel:/, "")}`}`}` }] };
   } },
 
   // Parties de page : supprimer, masquer, afficher, dupliquer, déplacer
@@ -424,7 +591,7 @@ export const COMMANDES = [
   { nom: "element-ajouter", motifs: [AJOUT], si: (d) => /\b(titre|sous-titre|paragraphe|texte|phrase|bouton|image|photo|carte)\b/.test(d) && !/\bpage\b/.test(d), faire: (d, brut, ctx) => {
     const genre = /\bbouton\b/.test(d) ? "bouton" : /\b(image|photo)\b/.test(d) ? "image" : /\bcarte\b/.test(d) ? "carte" : /\b(titre|sous-titre)\b/.test(d) ? "titre" : "paragraphe";
     const E = ctx.inv?.elements ?? [], vide = !citations(brut)[0];
-    const texte = citations(brut)[0] ?? { titre: "Votre titre", paragraphe: "Votre texte ici : cliquez dessus pour l'écrire.", bouton: "Nous contacter", carte: "", image: "" }[genre] ?? "";
+    let texte = citations(brut)[0] ?? { titre: "Votre titre", paragraphe: "Votre texte ici : cliquez dessus pour l'écrire.", bouton: "Nous contacter", carte: "", image: "" }[genre] ?? "";
     let position = null, ou = "le bas de la page";
     const p = d.match(/\b(avant|apres|au-dessus|au dessus|en dessous|en-dessous|sous|a la fin|au debut|tout en bas|en bas|tout en haut)\b\s*(?:de |du |des |de la |de l')?(.*)$/);
     if (p && p[2] && !/^(la page|page)$/.test(p[2].trim())) {
@@ -437,12 +604,15 @@ export const COMMANDES = [
     const modeleCls = (t) => E.find((e) => e.type === t && e.classe && !e.dansMenu)?.classe ?? "";
     if (genre === "image") { const src = (ctx.jointes ?? [])[0]; if (!src) return { erreur: "Joins d'abord ton image avec le trombone, puis redemande « ajoute cette image sous le titre »." }; return { ops: [{ op: "element-ajouter", genre, src, texte, position, fait: `image ajoutée ${ou}` }] }; }
     if (genre === "carte") { const carte = (position.cible ? E.filter((e) => e.type === "carte" && e.section === position.cible.section) : E.filter((e) => e.type === "carte" && (!position.section || e.section === position.section))).slice(-1)[0]; if (!carte) return { erreur: "Il n'y a pas de cartes dans cette partie : sélectionne une carte existante, puis demande « ajoute une carte »." }; return { ops: [{ op: "element-ajouter", genre, texte, modele: cibleOp(carte), fait: `carte ajoutée dans « ${carte.sectionTitre ?? carte.section} »` }] }; }
-    const href = genre === "bouton" ? (() => { const v = d.match(/\bvers (?:la page )?([a-z0-9' -]+)$/)?.[1]; const pg = v ? pageParNom(ctx.pages ?? [], v) : null; return pg ? `#page:${pg.slug}` : "#accueil-contact"; })() : undefined;
+    const href = genre === "bouton" ? (() => { const v = d.match(/\bvers (?:la page )?([a-z0-9' -]+)$/)?.[1]; const pg = v ? pageParNom(ctx.pages ?? [], v) : null; if (pg) return `#page:${pg.slug}`;
+      const s = d.match(/\bqui (?:descend|mene|va|amene|emmene|renvoie|envoie|fait descendre)\s+(?:directement |tout droit )?(?:aux?|vers|a la|a l'|jusqu'aux?|jusqu'a la|sur)\s+(?:la |les |le )?(?:partie |section )?([a-z0-9' -]+)$/)?.[1];
+      const sec = s ? sectionParNom(ctx.inv?.sections ?? [], s) : null; return sec ? `#${sec.id}` : "#accueil-contact"; })() : undefined;
+    if (genre === "bouton" && vide && href?.startsWith("#") && !href.startsWith("#page:") && href !== "#accueil-contact") { const s = (ctx.inv?.sections ?? []).find((x) => `#${x.id}` === href); if (s) texte = `Voir ${minus(s.titre || s.id).replace(/^nos |^les |^la |^le /, "les ").slice(0, 30)}`; }
     return { ops: [{ op: "element-ajouter", genre, texte, href, classe: modeleCls(genre === "titre" ? "titre" : genre === "bouton" ? "bouton" : "texte"), position, fait: `${genre === "paragraphe" ? "paragraphe" : genre} ${texte && !vide ? `« ${texte.slice(0, 40)} » ` : ""}ajouté ${ou}${vide && genre !== "image" ? " : clique dessus pour écrire ton texte" : ""}` }] };
   } },
 
   // Éléments : supprimer, masquer, afficher, dupliquer, déplacer
-  { nom: "element", motifs: [SUPPR, CACHER, MONTRER, DUPL, /\b(deplace|monte|descends?|remonte|bouge)\b/], faire: (d, brut, ctx) => {
+  { nom: "element", motifs: [SUPPR, CACHER, MONTRER, DUPL, /\b(deplace|monte|descends?|remonte|bouge)\b/, /\b(mets|place|passe|range)\b.*\b(avant|apres|au-dessus|au dessus|en dessous|en-dessous|sous)\b/, /\b(photo|image|bouton|titre|texte|paragraphe)s? (en dessous|au-dessus|au dessus|sous|avant|apres) (du|de la|des|de l')\b/], faire: (d, brut, ctx) => {
     const r = trouverCible(d.split(/\b(avant|apres|au-dessus|au dessus|en dessous|sous)\b/)[0], brut, ctx);
     if (r.els) return { choix: r.els, demande: brut };
     if (!r.el) return r.type ? { erreur: `Je ne trouve pas ce ${LIBELLE[r.type] ?? "élément"} sur la page affichée.` } : { erreur: "Sélectionne l'élément dans l'aperçu (outil Sélectionner), ou nomme-le : « le bouton Réserver », « le deuxième titre »." };
@@ -452,9 +622,11 @@ export const COMMANDES = [
     if (CACHER.test(d) || SUPPR.test(d)) return { el, ops: [{ op: "style", cible: cibleOp(el), media, css: { cache: true }, fait: `${cap(nom)} masqué${MEDIA_TXT[media]}` }] };
     if (MONTRER.test(d)) return { el, ops: [{ op: "style", cible: cibleOp(el), media, css: { cache: null }, fait: `${cap(nom)} affiché${MEDIA_TXT[media]}` }] };
     if (DUPL.test(d)) return { el, ops: [{ op: "element-dupliquer", cible: cibleOp(el), fait: `${cap(nom)} dupliqué` }] };
-    const p = d.match(/\b(avant|apres|au-dessus|au dessus|en dessous|en-dessous|sous)\b\s*(?:de |du |des |de la |de l')?(.+)$/);
+    const p = d.match(/\b(avant|apres|au-dessus|au dessus|en dessous|en-dessous|sous)\b\s*(?:de |du |des |de la |de l')?(.+?)(?:\s+(?:sur|en|uniquement|seulement) .*)?$/);
+    if (p && media !== "tout") { const apresR = /apres|sous|dessous/.test(p[1]); return { el, ops: [{ op: "style", cible: cibleOp(el), media, css: { ordre: apresR ? 9 : -1 }, fait: `${cap(nom)} ${apresR ? "placé après" : "placé avant"} ${p[2].replace(/\s+(sur|en) (mobile|telephone|ordinateur).*$/, "")}${MEDIA_TXT[media]} (rien ne change ${media === "mobile" ? "sur ordinateur" : "sur mobile"})` }] }; }
     if (p) {
-      const repS = sectionParNom(ctx.inv?.sections ?? [], p[2]), repE = trouverCible(nettoyer(p[2]), p[2], { ...ctx, force: null, selection: null }).el;
+      const rr = trouverCible(nettoyer(p[2]), p[2], { ...ctx, force: null, selection: null }), repS = sectionParNom(ctx.inv?.sections ?? [], p[2]);
+      const repE = rr.el ?? (rr.els ?? []).filter((x) => x.section === el.section && x.cle !== el.cle).sort((a, b) => Math.abs((a.y ?? 0) - (el.y ?? 0)) - Math.abs((b.y ?? 0) - (el.y ?? 0)))[0];
       const vers = repE && repE.cle !== el.cle ? { cible: cibleOp(repE), ou: /avant|dessus/.test(p[1]) ? "avant" : "apres" } : repS ? { section: repS.id, page: ctx.inv?.page || "accueil", ou: /avant|dessus/.test(p[1]) ? "debut" : "fin" } : null;
       if (!vers) return { erreur: `Je ne trouve pas « ${p[2]} » sur la page.` };
       return { el, ops: [{ op: "element-deplacer", cible: cibleOp(el), vers, fait: `${cap(nom)} déplacé` }] };
@@ -463,8 +635,22 @@ export const COMMANDES = [
   } },
 
   // Apparence : taille, couleurs, gras, alignement, espacements, coins, bordure, ombre, largeur (élément, page, site ; mobile ou ordinateur)
-  { nom: "apparence", motifs: [/\b(agrandis|agrandir|plus grand|plus gros|reduis|plus petit|augmente|diminue|zoom|taille|px|pixels?|couleur|en (rouge|bleu|vert|noir|blanc|jaune|orange|rose|violet|gris|marron|beige|dore|bordeaux|turquoise)|fond|gras|italique|majuscules?|minuscules|centre|a gauche|a droite|espace|aere|resserre|marge|arrondi|arrondis|coins?|bordure|contour|ombre|large|largeur|#[0-9a-f]{3,6})\b/], faire: (d, brut, ctx) => {
+  { nom: "apparence", motifs: [COMME_MODELE, /\b(agrandis|agrandir|plus grand|plus gros|reduis|plus petit|augmente|diminue|zoom|taille|px|pixels?|couleur|en (rouge|bleu|vert|noir|blanc|jaune|orange|rose|violet|gris|marron|beige|dore|bordeaux|turquoise)|fond|gras|italique|majuscules?|minuscules|centre|a gauche|a droite|espace|aere|resserre|marge|arrondi|arrondis|coins?|bordure|contour|ombre|large|largeur|#[0-9a-f]{3,6})\b/], faire: (d, brut, ctx) => {
     const media = mediaDe(d), coll = collectif(d);
+    if (coll && (/\bsauf\b|\bexcepte\b|\bhormis\b|\ba part\b|\ben dehors de\b/.test(d) || COMME_MODELE.test(d))) {
+      const genreT = { boutons: "bouton", titres: "titre", textes: "texte", images: "image", liens: "lien" }[coll.genre];
+      let L = (ctx.inv?.elements ?? []).filter((e) => e.type === genreT && !(genreT === "bouton" && !e.texte));
+      const sauf = (d.match(/\b(?:sauf|excepte|hormis|a part|en dehors de)\s+(.+?)(?=$| et (?:uniquement|seulement|juste)| (?:uniquement|seulement) )/)?.[1] ?? "").replace(/^(les |le |la |ceux |celles )/, "");
+      const paiement = /\b(paiement|payer|acompte|achat|acheter|stripe|commande|commander|panier)\b/.test(sauf), noms = paiement ? [] : sauf.split(/\s*(?:,|\bet\b)\s*/).map((x) => x.replace(/^(le bouton |les boutons |le |la |l')/, "").trim()).filter(Boolean);
+      const exclus = L.filter((e) => (paiement && /pay|paiement|acompte|achat|acheter|stripe|checkout|commande|commander|panier/i.test(`${e.texte} ${e.href ?? ""}`)) || noms.some((n) => norm(e.texte).includes(n)));
+      L = L.filter((e) => !exclus.includes(e));
+      let css, dit;
+      if (COMME_MODELE.test(d)) { const m = (ctx.inv?.elements ?? []).find((e) => e.cle === (ctx.force ?? ctx.selection?.cle)); if (!m) return { erreur: "Sélectionne le bouton modèle dans l'aperçu." };
+        const st = m.styles ?? {}; css = { ...(st.fond ? { fond: st.fond } : {}), ...(st.couleur ? { couleur: st.couleur } : {}), arrondi: Math.round(st.arrondi ?? 0), ...(st.padding ? { padding: `${Math.round(st.padding[0])}px ${Math.round(st.padding[1])}px` } : {}) }; dit = [`comme « ${m.texte} »`]; L = L.filter((e) => e.cle !== m.cle); }
+      else ({ css, dit } = apparence(d.replace(/\b(sauf|excepte|hormis|a part|en dehors de)\b.*$/, ""), null, coll.genre));
+      if (!Object.keys(css).length || !L.length) return null;
+      return { ops: L.map((e, i) => ({ op: "style", cible: cibleOp(e), media, css, ...(i ? {} : { fait: `${L.length} ${coll.genre} : ${dit.join(", ")}${MEDIA_TXT[media]}${exclus.length ? ` (${[...new Set(exclus.map((x) => `« ${x.texte} »`))].join(", ")} gardé${exclus.length > 1 ? "s" : ""} tel${exclus.length > 1 ? "s" : ""} quel${exclus.length > 1 ? "s" : ""})` : ""} ; leurs destinations ne changent pas` }) })) };
+    }
     if (coll) {
       const { css, dit } = apparence(d, null, coll.genre); if (!Object.keys(css).length) return null;
       const page = coll.site ? null : (ctx.inv?.page || "accueil");
@@ -477,6 +663,8 @@ export const COMMANDES = [
         const boutons = (ctx.inv?.elements ?? []).filter((e) => e.type === "bouton" && e.styles?.fond).slice(0, 10).map(cibleOp);
         return { ops: [{ op: "reglage", couleur: c.hex, ...(ancien ? { ancien } : {}), boutons, sur, fait: `couleur principale du site : ${c.nom}` }] }; }
       return { question: "Quelle couleur pour ton site ?", choix: ["bleu", "vert", "bordeaux", "noir", "doré", "rose", "orange", "violet"].map((x) => ({ label: cap(x), texte: `mets la couleur du site en ${x}` })).concat([{ label: "Un code précis…", remplir: "mets la couleur du site en #" }]) }; }
+    // Une modification relative réservée au téléphone (ou à l'ordinateur) part de la taille sur CET écran : l'aperçu passe d'abord dessus
+    if (ctx.inv && ((media === "mobile" && !ctx.inv.mobile) || (media === "ordi" && ctx.inv.mobile)) && /\b(agrandis|reduis|plus|moins|augmente|diminue)\b/.test(d)) return { apercu: media === "mobile" ? "mobile" : "ordi", remesurer: true };
     const r = trouverCible(d, brut, ctx);
     if (r.els) return { choix: r.els, demande: brut };
     if (!r.el) return r.type ? { erreur: `Je ne trouve pas ce ${LIBELLE[r.type] ?? "élément"} sur la page affichée.` } : { erreur: "Sélectionne l'élément dans l'aperçu (outil Sélectionner), ou nomme-le : « le titre », « le bouton Réserver »." };
@@ -499,12 +687,20 @@ export const COMMANDES = [
   } },
 
   // Demande vague sur l'élément sélectionné : « change ça », « je veux modifier ce bouton », « rends ça plus moderne »
-  { nom: "vague", motifs: [/\b(change|modifie|ameliore|retouche|arrange|refais|rends?|travaille|je veux changer|fais quelque chose)\b/], faire: (d, brut, ctx) => {
+  { nom: "vague", motifs: [/\b(change|changer|modifie|modifier|ameliore|ameliorer|retouche|retoucher|arrange|arranger|refais|rends?|travaille|je veux changer|fais quelque chose)\b/, /\bfais (un peu |plus |encore )?(plus )?(premium|luxe|haut de gamme|chic|elegant|moderne|pro|classe|epure|minimaliste)\b/], faire: (d, brut, ctx) => {
+    if (/\b(premium|luxe|haut de gamme|chic|elegant|classe|epure|minimaliste)\b/.test(d)) {
+      // Des changements précis, adaptés à la partie sélectionnée (ou au premier écran) : la personne choisit
+      const E = ctx.inv?.elements ?? [], sel = ctx.selection ? E.find((e) => e.cle === ctx.selection.cle) : null, sec = sel?.section ?? (ctx.inv?.sections ?? []).find((s) => !s.menu)?.id;
+      const S = E.filter((e) => e.section === sec), t = S.find((e) => e.type === "titre"), b = S.find((e) => e.type === "bouton"), sx = S.find((e) => e.type === "section");
+      const C = [t && { label: "Titre en majuscules espacées, moins gras", texte: "mets le titre en majuscules, sans gras, lettres espacées", cle: t.cle }, b && { label: "Bouton noir, coins carrés", texte: "mets le fond de ce bouton en noir avec les coins carrés", cle: b.cle },
+        sx && { label: "Plus d'espace autour de la partie", texte: "mets plus d'espace dans cette partie", cle: sx.cle }, { label: "Police élégante pour les titres (Playfair Display)", texte: "mets la police des titres en Playfair Display" }, t && { label: "Titre plus grand", texte: "agrandis ce titre", cle: t.cle }].filter(Boolean);
+      return { question: `« Premium » se traduit par des choix précis. Pour ${sel ? decrire(sel) : "le premier écran"}, je propose :`, choix: C };
+    }
     const r = trouverCible(d, brut, ctx); const el = r.el;
     if (r.els) return { choix: r.els, demande: brut };
     if (!el) return null;
     const moderne = /\b(moderne|joli|beau|pro|professionnel|chic|elegant|attirant|mieux|sympa)\b/.test(d);
-    const A = { bouton: ["agrandis ça", "arrondis les coins de ça", "ajoute une ombre à ça", "mets le fond de ça en noir", "change le texte de ça", "supprime ça"], titre: ["agrandis ça", "mets ça en gras", "centre ça", "mets ça en majuscules", "change le texte de ça", "supprime ça"], "sous-titre": ["agrandis ça", "réduis ça", "centre ça", "change le texte de ça", "supprime ça"], texte: ["agrandis ça", "réduis ça", "centre ça", "mets ça en gras", "change le texte de ça", "supprime ça"], image: ["agrandis ça", "arrondis les coins de ça", "ajoute une ombre à ça", "supprime ça"], carte: ["arrondis les coins de ça", "ajoute une ombre à ça", "mets plus d'espace dans ça", "duplique ça", "supprime ça"], lien: ["mets ça en gras", "change la couleur de ça", "change le texte de ça", "supprime ça"], "lien-menu": ["mets ça en gras", "change le texte de ça", "supprime ça"] }[el.type] ?? ["agrandis ça", "supprime ça"];
+    const A = { bouton: ["agrandis ça", "arrondis les coins de ça", "ajoute une ombre à ça", "mets le fond de ça en noir", "change le texte de ça", "supprime ça"], titre: ["agrandis ça", "mets ça en gras", "centre ça", "mets ça en majuscules", "change le texte de ça", "supprime ça"], "sous-titre": ["agrandis ça", "réduis ça", "centre ça", "change le texte de ça", "supprime ça"], texte: ["agrandis ça", "réduis ça", "centre ça", "mets ça en gras", "change le texte de ça", "supprime ça"], image: ["remplace la photo", "recadre ça", "agrandis ça", "réduis ça", "arrondis les coins de ça", "supprime ça"], carte: ["arrondis les coins de ça", "ajoute une ombre à ça", "mets plus d'espace dans ça", "duplique ça", "supprime ça"], lien: ["mets ça en gras", "change la couleur de ça", "change le texte de ça", "supprime ça"], "lien-menu": ["mets ça en gras", "change le texte de ça", "supprime ça"] }[el.type] ?? ["agrandis ça", "supprime ça"];
     const L = moderne ? A.filter((x) => /arrondis|ombre|espace|majuscules|gras/.test(x)).concat(["mets plus d'espace autour de ça"]).slice(0, 4) : A;
     return { question: moderne ? `« Plus moderne » n'est pas un réglage précis. Pour ${decrire(el)}, je peux :` : `Que veux-tu changer sur ${decrire(el)} ?`, choix: L.map((x) => ({ label: cap(x.replace(/ (de |à )?ça$/, "").replace(/ ça$/, "")), texte: x, cle: el.cle, ...(/change le texte/.test(x) ? { remplir: "remplace le texte de ça par « »" } : {}) })) };
   } },
@@ -519,10 +715,37 @@ const cap = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
  *  { annuler } / { retablir }
  *  { erreur } / { inconnu, compris }      — rien n'est modifié ; ce qui n'est pas compris est dit
  */
+// Les morceaux qui ne sont pas des ordres : on les rattache à l'opération voisine au lieu de les traiter comme incompris
+const CONTRAINTE = /^(mais |et )?(garde|gardes|garder|en gardant|sans (toucher|changer|modifier)|touche pas|ne touche pas|conserve|laisse)\b/;
+const COMMENTAIRE = /^(c'est (important|urgent|mieux)|important|attention|merci|stp|svp|s'il te plait|please|bisous|top|super|parfait|nickel)\b/;
+const PORTEE_SEULE = /^(uniquement |seulement |juste |que )?(sur |en |pour )(le |la |mon |ma |les )?(mobile|telephone|portable|tel|ordinateur|ordi|pc|tout le site|toutes les pages)( seulement| uniquement)?$|^partout( sur le site)?$/;
+const PRECISION = /^(juste |seulement |uniquement |sauf |mais pas |pas pour |excepte )(pour |sur |dans |la |le |les )?/;
+const DECLENCHEUR = /^(quand|lorsqu'|lorsque|si|au clic|des qu'|apres que|une fois que)\s?(on|quelqu'un|les gens|le visiteur|un client|un visiteur)?\s?(clique|appuie|tape|envoie|valide|soumet|remplit|arrive)/;
+const CONSTAT = /\b(est|sont|parait|fait|font) (trop |vraiment |super |hyper )?(enorme|immense|minuscule|petit|grand|gros|large|serre|colle|illisible|moche|vide|cache|coupe)s?\b/;
+export function rattacher(morceaux) {
+  const L = [];
+  const aUnVerbe = (d) => new RegExp(`\\b(${VERBES})\\b`).test(d) || /-(le|la|les)\b|\b(est|sont|passe|fait|font|devient|dit|clique|envoie|affiche)\b/.test(d);
+  for (const m of morceaux) {
+    const d = nettoyer(m), prec = L[L.length - 1];
+    if (COMMENTAIRE.test(d)) continue;
+    // La suite d'une énumération (« juste Accueil, Carte et Contact dans le menu ») : la virgule ne coupe pas la phrase
+    if (prec && !aUnVerbe(d) && !PORTEE_SEULE.test(d) && !PRECISION.test(d) && !CONTRAINTE.test(d) && !CONSTAT.test(d)) { prec.texte += ", " + m; continue; }                                   // « c'est important le "à partir de" »
+    if (CONTRAINTE.test(d) && prec) { prec.contraintes.push(m); continue; } // « mais garde le même lien »
+    if ((PORTEE_SEULE.test(d) || PRECISION.test(d)) && prec) { prec.texte += " " + m; continue; } // « …, juste pour la formule du soir »
+    L.push({ texte: m, contraintes: [] });
+  }
+  // « Sur mobile, mets… », « Le titre est énorme sur mon téléphone, réduis-le », « Quand on clique sur X, ouvre… » : le premier
+  // morceau donne la portée, la cible ou le déclencheur du suivant
+  // Un groupe nominal seul (« Le deuxième bouton, écris… », « Le truc orange en haut, mets-le… ») désigne la cible de l'ordre suivant
+  const sansVerbe = (d) => /^(le|la|les|l'|ce|cet|cette|ces|celui|celle|un|une|mon|ma|mes|ton|ta|notre|nos|tout|toute)\b/.test(d) && !new RegExp(`\\b(${VERBES})\\b`).test(d) && !/\b(est|sont|passe|fait|font|devient|dit)\b/.test(d);
+  for (let i = 0; i < L.length - 1; i++) { const d = nettoyer(L[i].texte); if (PORTEE_SEULE.test(d) || DECLENCHEUR.test(d) || sansVerbe(d) || (CONSTAT.test(d) && !/^(ajoute|supprime|mets|change|remplace|retire)\b/.test(d))) { L[i + 1].texte = `${L[i + 1].texte} ${L[i].texte}`; L[i + 1].contraintes.push(...L[i].contraintes); L.splice(i, 1); i--; } }
+  return L;
+}
 export function analyser(texte, ctx0 = {}) {
   const ctx = { ...ctx0, pages: [...(ctx0.pages ?? [])] };
-  const morceaux = decouper(texte); if (!morceaux.length) return { inconnu: true, compris: [] };
-  const ops = [], faits = [], compris = [];
+  const blocs = rattacher(decouper(texte)), morceaux = blocs.map((b) => b.texte); if (!morceaux.length) return { inconnu: true, compris: [] };
+  ctx.contraintes = blocs.flatMap((b) => b.contraintes);
+  const ops = [], faits = [], compris = [], renomme = new Map(); let apercu = null;
   for (const brut of morceaux) {
     const d = nettoyer(brut);
     let res = null;
@@ -533,13 +756,22 @@ export function analyser(texte, ctx0 = {}) {
       if (res) break;
     }
     if (!res) return { inconnu: true, compris, morceau: brut, idees: idees(d, ctx, brut) };
+    if (res.apercu && res.remesurer) return { apercu: res.apercu, remesurer: true };
     if (res.annuler || res.retablir) { if (morceaux.length > 1) return { erreur: "Demande « annule » ou « rétablis » seule, dans un message à part." }; return res; }
     if (res.choix && !res.question) { const L = res.choix.map((e) => cap(decrire(e))); return { choix: res.choix.map((e, i) => ({ label: L.filter((x) => x === L[i]).length > 1 ? `${L[i]} — ${L.slice(0, i + 1).filter((x) => x === L[i]).length}${L.slice(0, i + 1).filter((x) => x === L[i]).length === 1 ? "er" : "e"} sur la page` : L[i], texte, cle: e.cle })), question: "Il y en a plusieurs. Lequel ?", demande: texte }; }
     if (res.question || res.erreur) return res;
+    if (!Array.isArray(res.ops)) return res; // une réponse sans opération (« ce titre est déjà court ») : rendue telle quelle
+    if (res.apercu) apercu = res.apercu;
+    // Un élément dont on vient de changer le texte se retrouve par son nouveau texte pour la suite de la phrase
+    for (const o of res.ops) {
+      const k = o.cible && `${o.cible.page}|${o.cible.section}|${o.cible.tag}|${o.cible.index}`;
+      if (k && renomme.has(k) && o.op !== "texte") o.cible = { ...o.cible, texte: renomme.get(k) };
+      if (k && o.op === "texte") renomme.set(k, o.avant ? String(renomme.get(k) ?? o.cible.texte ?? "").replace(o.avant, o.apres) : o.apres);
+    }
     ops.push(...res.ops); faits.push(...res.ops.map((o) => o.fait).filter(Boolean)); compris.push(brut);
     if (res.el) ctx.derniere = { ...(ctx.derniere ?? {}), el: res.el };
   }
-  return { ops, faits };
+  return { ops, faits, ...(apercu ? { apercu } : {}) };
 }
 
 /** Ce que la personne voulait sans doute : des demandes comprises, tirées des mots de sa phrase */
