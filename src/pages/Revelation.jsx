@@ -764,7 +764,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
       if ((r.manque || r.inconnu || (!r.reponse && !r.question)) && r.sujet !== "video" && (await faitsProjet())?.ia_disponible) { relaisRef.current = { texte: t, reponse: r.reponse, choix: r.choix }; return false; }
       if (r.erreur) { ajouter({ etat: "info", info: r.erreur }); return true; }
       if (r.question && !r.reponse) { ajouter({ etat: "choix", question: r.question, choix: r.choix ?? [], images: imgs, el }); return true; }
-      setEchanges((l) => [...l, r.reponse ? { moi: opts.affiche ?? t, element: el?.description, sansIA: true, etat: "reponse", reponse: r.reponse, choix: r.choix ?? [], images: imgs, el } : { moi: opts.affiche ?? t, element: el?.description, sansIA: true, etat: "inconnu", morceau: "", idees: [], images: imgs, el }]);
+      setEchanges((l) => [...l, r.reponse ? { moi: opts.affiche ?? t, element: el?.description, sansIA: true, etat: "reponse", reponse: r.reponse, choix: (r.choix ?? []).filter((c) => !c.ia || faitsRef.current.f?.ia_disponible), images: imgs, el } : { moi: opts.affiche ?? t, element: el?.description, sansIA: true, etat: "inconnu", morceau: "", idees: [], images: imgs, el }]);
       return true;
     }
     if (sp?.type !== "site" || !sp?.site?.page?.sections) return false;
@@ -811,7 +811,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
       return true;
     }
     // Une question : la réponse vient des faits du projet, rien n'est modifié
-    if (r.reponse && !r.ops) { attenteRef.current = r.choix?.length ? { texte: t, candidats: r.choix.map((c) => c.cle && (inv.elements ?? []).find((e) => e.cle === c.cle)).filter(Boolean), choix: r.choix } : null; ajouter({ etat: "reponse", reponse: r.reponse, choix: r.choix ?? [], images: imgs, el }); return true; }
+    if (r.reponse && !r.ops) { attenteRef.current = r.choix?.length ? { texte: t, candidats: r.choix.map((c) => c.cle && (inv.elements ?? []).find((e) => e.cle === c.cle)).filter(Boolean), choix: r.choix } : null; ajouter({ etat: "reponse", reponse: r.reponse, choix: (r.choix ?? []).filter((c) => !c.ia || faitsRef.current.f?.ia_disponible), images: imgs, el }); return true; }
     if (r.choix || r.question) {
       // La demande reste en attente : la prochaine réponse (« celui du bas, juste sur mobile ») la reprend
       const cand = (r.choix ?? []).map((c) => c.cle && (inv.elements ?? []).find((e) => e.cle === c.cle)).filter(Boolean);
