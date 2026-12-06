@@ -6,6 +6,7 @@
 // l'id de la section ; tag + index = le n-ième élément de ce genre dans la section (dans l'ordre du HTML) ; texte/src servent
 // à vérifier qu'on vise le bon (et à le retrouver si l'ordre a bougé).
 
+import { idPaiement } from "./paiement-site.ts";
 export class ErreurCommande extends Error {}
 type Cible = { page?: string; section: string; tag: string; index: number; texte?: string; src?: string };
 
@@ -243,6 +244,20 @@ export function executer(spec0: any, ops: any[]): { spec: any; faits: string[] }
     else if (k === "element-supprimer") { const { s, o, fin } = localiser(spec, op.cible); s.html = s.html.slice(0, o.debut) + s.html.slice(fin); }
     else if (k === "element-dupliquer") { const { s, o, fin } = localiser(spec, op.cible); const copie = s.html.slice(o.debut, fin).replace(/\sdata-bx="[^"]*"/gi, "").replace(/\sid="[^"]*"/gi, ""); s.html = s.html.slice(0, fin) + copie + s.html.slice(fin); }
     else if (k === "element-deplacer") { const { s, o, fin } = localiser(spec, op.cible); const bout = s.html.slice(o.debut, fin); s.html = s.html.slice(0, o.debut) + s.html.slice(fin); inserer(spec, op.vers, bout); }
+    else if (k === "bouton-paiement") {
+      // Un bouton de paiement à montant fixe : le montant et la devise sont gardés dans le projet (le serveur crée le paiement
+      // avec ces valeurs) ; redemander le même paiement ne crée ni un deuxième bouton ni un deuxième tarif
+      const montant = Math.round(Number(op.montant)), devise = /^[a-z]{3}$/.test(String(op.devise ?? "")) ? String(op.devise) : "eur";
+      if (!(montant >= 50 && montant <= 1_000_000)) throw new ErreurCommande("Le montant doit être entre 0,50 € et 10 000 €.");
+      const libelle = String(op.libelle ?? "Payer").replace(/\s+/g, " ").trim().slice(0, 80);
+      const id = idPaiement(libelle.replace(/\(.*\)/, ""), montant);
+      spec.site.paiements = [...((spec.site.paiements ?? []) as any[]).filter((x) => x?.id !== id), { id, libelle, montant, devise }];
+      const tout = pages(spec).flatMap((p: any) => (p.sections ?? []).map((x: any) => String(x.html ?? ""))).join("\n");
+      if (!tout.includes(`data-bingoo-paiement="${id}"`)) {
+        const cls = /^[a-z0-9 _-]{0,120}$/i.test(String(op.classe ?? "")) && op.classe ? ` class="${op.classe}"` : ' class="btn btn--primary"';
+        inserer(spec, op.position, `<a${cls} href="#paiement:${id}" data-bingoo-paiement="${id}">${echapHtml(libelle)}</a>`);
+      }
+    }
     else if (k === "element-ajouter") {
       const t = echapHtml(String(op.texte ?? "").slice(0, 600)), cls = /^[a-z0-9 _-]{0,120}$/i.test(String(op.classe ?? "")) ? String(op.classe ?? "") : "";
       const c = cls ? ` class="${cls}"` : "";

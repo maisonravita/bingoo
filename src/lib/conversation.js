@@ -7,6 +7,8 @@
 //      (spec, inventaire de l'aperçu, historique) et le projet n'est jamais modifié ;
 //   4. une demande d'action : le registre des commandes.
 // Une question polie (« tu peux agrandir ce bouton ? ») est une action ; une question sur les conséquences est une question.
+import { comprendreVideo } from "./videoChat.js";
+import { comprendreSaas } from "./saasChat.js";
 import { analyser, nettoyer, norm, citations, couleurDe, pageParNom, sectionParNom, trouverCible } from "./commandes.js";
 
 const cap = (t) => String(t ?? "").charAt(0).toUpperCase() + String(t ?? "").slice(1);
@@ -176,8 +178,34 @@ function choisirDansAttente(d, att, ctx) {
   if (/\b(du menu|dans le menu)\b/.test(d)) return C.find((c) => c.dansMenu) ?? null;
   if (/\b(de gauche|a gauche)\b/.test(d)) return [...C].sort((a, b) => (a.x ?? 0) - (b.x ?? 0))[0];
   if (/\b(de droite|a droite)\b/.test(d)) return [...C].sort((a, b) => (b.x ?? 0) - (a.x ?? 0))[0];
-  const m = d.match(/\b(?:sous|dans|apres|pres de|de la partie|des|du)\s+(?:les |la |le |l')?([a-z' -]{3,30})$/); if (m) { const s = sectionParNom(ctx.inv?.sections ?? [], m[1]); if (s) return C.find((c) => c.section === s.id) ?? null; }
+  // « Celui sous les tarifs » : le premier qui vient après cette partie ; « celui des tarifs » : celui qui est dedans
+  const d2 = d.replace(PRECISIONS, " ").replace(/[,;.]+/g, " ").replace(/\s+/g, " ").trim();
+  const m = d2.match(/\b(sous|en dessous de|apres|dans|pres de|de la partie|des|du)\s+(?:les |la |le |l')?([a-z' -]{3,30}?)(?=$|\s(?:juste|uniquement|seulement|sur|en|stp)\b)/);
+  if (m) { const S = ctx.inv?.sections ?? [], s = sectionParNom(S, m[2]); if (s) {
+    if (/^(sous|en dessous de|apres)$/.test(m[1])) { const ix = (id) => S.findIndex((x) => x.id === id), k = ix(s.id); const apres = C.filter((c) => ix(c.section) > k).sort((a, b) => ix(a.section) - ix(b.section) || (a.y ?? a.ordre) - (b.y ?? b.ordre)); return apres[0] ?? null; }
+    return C.find((c) => c.section === s.id) ?? null; } }
   const nom = C.find((c) => c.texte && d.includes(norm(c.texte))); return nom ?? null;
+}
+const MOTS_VIDES = new Set(["le", "la", "les", "un", "une", "des", "de", "du", "et", "ou", "en", "sur", "pour", "avec", "celui", "celle", "ceux", "plutot", "je", "veux", "prends", "choisis", "mets", "met", "fais", "oui", "non", "stp", "merci", "ca", "cela", "qui", "que", "dans", "partie", "bien"]);
+/** La réponse tapée à une question posée avec des choix : le choix qu'elle désigne, ou le choix « à remplir » complété */
+function choisirReponse(d, brut, att) {
+  const C = (att.choix ?? []).filter((c) => c.texte || c.remplir != null); if (!C.length) return null;
+  const T = C.filter((c) => c.texte);
+  // Une valeur : adresse e-mail, lien, numéro de téléphone → elle complète le choix « à remplir »
+  const val = (brut.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/) ?? brut.match(/https?:\/\/[^\s"«»]+/) ?? brut.match(/(?:\+33\s?|0)[1-9](?:[\s.-]?\d{2}){4}/) ?? [])[0];
+  const R = C.find((c) => c.remplir != null);
+  if (val && R) return { texte: `${String(R.remplir).replace(/\s*(?:\+33|0[1-9]?|https?:\/\/\S*|«\s*»?|«)\s*$/, "").trim()} ${val.replace(/[.,;]$/, "")}`.trim() };
+  // « Oui », « vas-y » : le seul choix possible, ou la confirmation demandée
+  if (/^(oui|ok|d'accord|vas-y|go|valide|confirme|parfait|c'est bon)\b/.test(d) && (T.length === 1 || att.liens)) return T[0];
+  // « La deuxième », « le premier choix »
+  const r = d.match(/^(?:la |le )?(premiere?|1er|1re|deuxieme|seconde?|2e|troisieme|3e|quatrieme|4e)\b/); if (r) return T[RANG[r[1]] ?? { "1re": 0, quatrieme: 3, "4e": 3 }[r[1]]] ?? null;
+  // Les mots de la réponse retrouvés dans un seul choix (« le fond », « le bouton noir », « recadre-la »)
+  const mots = d.replace(/-(la|le|les)\b/g, "").split(/[^a-z0-9']+/).filter((m) => m.length >= 3 && !MOTS_VIDES.has(m)).map((m) => m.replace(/s$/, ""));
+  if (!mots.length) return null;
+  const score = (c) => { const L = new Set(norm(c.label ?? "").split(/[^a-z0-9']+/).map((m) => m.replace(/s$/, ""))); return mots.filter((m) => L.has(m) || [...L].some((l) => l.length >= 5 && (l.startsWith(m) || m.startsWith(l)))).length; };
+  const S = T.map((c) => [c, score(c)]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+  if (S.length && (S.length === 1 || S[0][1] > S[1][1])) return S[0][0];
+  return null;
 }
 const PRECISIONS = /\b(uniquement |seulement |juste |que )?(sur |en )?(mobile|telephone|portable|ordinateur|ordi)( seulement| uniquement)?\b/;
 
@@ -185,8 +213,12 @@ function suite(d, brut, ctx) {
   const H = ctx.historique ?? [], der = H[H.length - 1];
   // La question en attente : « Celui du bas, juste sur mobile »
   if (ctx.attente) {
-    const c = choisirDansAttente(d, ctx.attente, ctx);
+    // Choisir parmi plusieurs éléments (« celui du bas ») ; des choix qui portent tous sur le même élément se choisissent par leurs mots
+    const c = new Set((ctx.attente.candidats ?? []).map((x) => x.cle)).size >= 2 ? choisirDansAttente(d, ctx.attente, ctx) : null;
     if (c) { const prec = d.match(PRECISIONS)?.[0]; return { rejouer: { texte: ctx.attente.texte + (prec ? ` uniquement sur ${/ordi/.test(prec) ? "ordinateur" : "mobile"}` : ""), force: c.cle }, intention: "precision" }; }
+    // Une réponse tapée à la place d'un clic : un des choix proposés, ou la valeur demandée (numéro, adresse, lien)
+    const ch = choisirReponse(d, brut, ctx.attente);
+    if (ch) return { rejouer: { texte: ch.texte, force: ch.cle ?? null, ...(ch.confirmeLiens ? { confirmeLiens: true } : {}) }, intention: "precision" };
   }
   if (!der) return null;
   // « Pareil sur mobile », « pareil sur la page Tarifs », « fais pareil pour le bouton du bas »
@@ -234,9 +266,21 @@ function suite(d, brut, ctx) {
 const PRIX_RE = /(?:(?:dès|des|à partir de)\s+)?\d+(?:[.,]\d{1,2})?\s?€(?:\s?\/\s?\w+)?/gi;
 const prixDe = (sections) => sections.flatMap((x) => [...sansBalises(x.html).matchAll(PRIX_RE)].map((m) => ({ section: x.id, prix: m[0] })));
 const SPECIAUX = [
-  { motifs: [/\b(acompte|arrhes|payer|paiement)\b/], si: (d) => /\b(bouton|mets|ajoute|cree)\b/.test(d) && !/\b(sauf|a part|excepte|hors|sans toucher)\b[^.]*\b(acompte|arrhes|payer|paiement)/.test(d), faire: (d, brut, ctx) => {
+  { motifs: [/\b(acompte|arrhes|payer|paiement|bon cadeau)\b/], si: (d) => /\b(bouton|mets|ajoute|cree|rajoute)\b/.test(d) && !/\b(sauf|a part|excepte|hors|sans toucher)\b[^.]*\b(acompte|arrhes|payer|paiement)/.test(d), faire: (d, brut, ctx) => {
     const p = ctx.faits?.paiement;
-    return { reponse: `${p?.branche ? "Stripe est branché" : "Il faut d'abord brancher Stripe (réglages du projet, « Paiements »)"}${p?.test ? ", en mode test pour l'instant" : ""}. L'acompte se règle dans les réservations : un pourcentage du prix de la prestation, payé quand le client choisit son créneau. Un bouton à montant fixe (« payer 30 € ») n'existe pas encore : je ne l'ajoute pas pour ne pas te faire un bouton qui n'encaisse rien.`, manque: true };
+    const m = brut.match(/(\d+(?:[.,]\d{1,2})?)\s?(€|euros?|eur)/i);
+    // Sans montant : la réservation sait déjà prendre un acompte en pourcentage ; un montant fixe se demande
+    if (!m) return { question: "Quel montant ? (je mets exactement celui que tu donnes)", choix: [{ label: "Écrire le montant", remplir: `${brut.replace(/[.!]+$/, "")} de ` }], intention: "action" };
+    const euros = Number(m[1].replace(",", ".")), montant = Math.round(euros * 100), aff = `${String(euros).replace(".", ",")} €`;
+    if (!(montant >= 50 && montant <= 1000000)) return { reponse: "Le montant doit être entre 0,50 € et 10 000 €.", intention: "question" };
+    if (!p?.branche) return { reponse: `Pour qu'un bouton « payer ${aff} » encaisse vraiment, il faut d'abord brancher Stripe : réglages du projet, « Paiements » (tu peux commencer en mode test). Ensuite, redemande-moi le bouton : je ne l'ajoute pas avant, pour ne pas mettre en ligne un bouton qui n'encaisse rien.`, choix: [{ label: "Ouvrir les paiements", action: "paiements" }], intention: "question", manque: false };
+    const quoi = /\barrhes\b/.test(d) ? "les arrhes" : /\bbon cadeau\b/.test(d) ? "un bon cadeau" : /\bacompte\b/.test(d) ? "l'acompte" : null;
+    const libelle = quoi ? `Payer ${quoi} (${aff})` : `Payer ${aff}`;
+    // L'emplacement et le style : ceux d'un bouton ajouté au même endroit
+    const a = analyser(`ajoute un bouton « ${libelle} »${/\b(sous|apres|dans|en bas|en haut)\b/.test(d) ? " " + d.replace(/^.*?\b(sous|apres|dans|en bas|en haut)\b/, "$1") : ""}`, ctx);
+    const op = (a.ops ?? []).find((o) => o.op === "element-ajouter" && o.genre === "bouton");
+    if (!op) return a.question || a.erreur ? a : { erreur: "Je ne trouve pas où mettre le bouton : sélectionne la partie dans l'aperçu." };
+    return { ops: [{ op: "bouton-paiement", position: op.position, classe: op.classe, libelle, montant, devise: "eur", fait: `bouton « ${libelle} » ajouté : il ouvre un paiement Stripe de ${aff}${p.test ? " (mode test : aucune carte réelle n'est débitée)" : ""}` }], intention: "action" };
   } },
   // « Publie juste le nouveau prix, je veux finir le reste demain »
   { motifs: [/\b(publie\w*|mets? en ligne|mettre en ligne)\b.*\b(juste|seulement|uniquement|que)\b/], faire: (d, brut, ctx) => {
@@ -289,24 +333,18 @@ function saas(d, brut, ctx) {
   return null;
 }
 // ───────────── Vidéos : la création sans IA passe par l'onglet Vidéos ; la retouche scène par scène n'existe pas encore
-const VIDEO = /\b(video|pub|story|stories|reel|motion|montage|scene|transition|mp4|export|logo une seconde|compteur|musique|format carre|feed instagram)\b/;
-function video(d, brut, ctx) {
-  // Le fil de la conversation : juste après une demande de vidéo, « fais-la aux couleurs du site », « termine par… » parlent de la vidéo
-  const dq = d.replace(/[«“"][^»”"]*[»”"]/g, " ");
-  const suiteVideo = ctx.sujet === "video" && !/\b(bouton|page|section|partie|formulaire|menu|titre du site)\b/.test(dq) && (/^(fais|mets|termine|ajoute|enleve|retire|garde|change|passe|ecris|pas de|sans|avec|plus|moins|je veux|et)\b|-la\b|-le\b/.test(dq) || /\b(accroche|scene|logo|fin|debut|duree|secondes?|musique|transition|format|carre|vertical|texte|plus court)\b/.test(dq));
-  if ((!VIDEO.test(d) && !suiteVideo) || (!suiteVideo && /\bbouton\b|\bpage\b|\bsection\b|\bformulaire\b/.test(d))) return null;
-  const creer = /^(fais|cree|fabrique|genere|lance|realise|monte|prepare|je veux|il me faut|j'aimerais)\b.*\b(video|pub|story|montage|reel)\b/.test(d) && !/^(je veux|il me faut) (le meme|que)\b/.test(d);
-  if (creer) return { sujet: "video", reponse: "Les vidéos se créent dans l'onglet Vidéos : décris-la, Bingoo! choisit une recette (format vertical, prix mis en avant, fin sur ton lien). Je ne peux pas la lancer depuis le chat de l'atelier.", choix: [{ label: "Ouvrir l'onglet Vidéos", action: "videos" }], manque: true, intention: "action" };
-  return { sujet: "video", reponse: "Retoucher une vidéo existante (scène, texte, durée, format, transition, musique) ne se fait pas encore depuis ce chat. Dans l'onglet Vidéos, « Retoucher » le fait (compte comme une modification).", manque: true, intention: estQuestion(brut) ? "question" : "action" };
-}
+// Les vidéos : créer et retoucher sans IA (src/lib/videoChat.js)
+function video(d, brut, ctx) { return comprendreVideo(d, brut, ctx); }
 
 /** Compréhension complète d'un message de l'atelier. Ne modifie rien : rend ce qu'il faut faire. */
 export function comprendre(texte, ctx = {}) {
   const brut = String(texte ?? "").trim(), d = nettoyer(brut);
   if (!brut) return { rien: true };
+  // Juste après une vidéo, « annule », « termine par… », « plus court ? » parlent d'elle
+  if (ctx.sujet === "video") { const v = video(d, brut, ctx); if (v) return v; }
   const s = suite(d, brut, ctx); if (s) return s;
   const v = video(d, brut, ctx); if (v) return v;
-  if (ctx.spec?.type && ctx.spec.type !== "site") { const r = saas(d, brut, ctx); if (r) return r; }
+  if (ctx.spec?.type && ctx.spec.type !== "site") { const z = comprendreSaas(d, brut, ctx); if (z) return z; const r = saas(d, brut, ctx); if (r) return r; }
   for (const x of SPECIAUX) if (x.motifs.some((m) => m.test(d)) && (!x.si || x.si(d, ctx))) { const r = x.faire(d, brut, ctx); if (r) return r; }
   if (estQuestion(brut)) {
     for (const q of QUESTIONS) { if (!q.motifs.some((m) => m.test(d))) continue; if (q.si && !q.si(d, ctx)) continue; const r = q.faire(d, brut, ctx); if (r) return { ...r, intention: "question" }; }

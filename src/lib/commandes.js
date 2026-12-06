@@ -31,11 +31,21 @@ export const citations = (t) => [...String(t ?? "").matchAll(/[«“"]\s*([^»�
 const VERBES = "annule|retablis|refais|retire|enleve|supprime|efface|vire|cache|masque|affiche|montre|reaffiche|ajoute|cree|insere|duplique|copie|deplace|monte|remonte|descends?|place|mets?|passe|change|modifie|remplace|renomme|agrandis|reduis|augmente|diminue|arrondis|centre|aligne|relie|branche|lie|connecte|publie|egalise|recadre|cadre|traduis|raccourcis|allonge|souligne|colore|ecris|rends";
 export function decouper(texte) {
   // Les citations sont protégées (une virgule à l'intérieur ne coupe pas la phrase)
-  const cites = []; const sur = String(texte).replace(/[«“"][^»”"]*[»”"]/g, (m) => { cites.push(m); return `\u0001${cites.length - 1}\u0001`; });
+  // (de même pour les adresses e-mail et les liens : leurs points ne terminent pas une phrase)
+  const cites = []; const sur = String(texte).replace(/[«“"][^»”"]*[»”"]|https?:\/\/[^\s"«»]*[^\s"«».,;!?]|[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, (m) => { cites.push(m); return `\u0001${cites.length - 1}\u0001`; });
   const re = new RegExp(`\\s*(?:(?<!\\d)[.;!\\n]+(?!\\d)|(?<!\\d),(?!\\d)\\s*(?:puis|et|ensuite)?|\\s(?:puis|ensuite|et aussi)\\s|\\set\\s(?=(?:${VERBES}|${VERBES.split("|").map((v) => v + "-(?:la|le|les)").join("|")})\\b))\\s*`, "i");
   return sur.split(re).map((x) => x.replace(/\u0001(\d+)\u0001/g, (_m, i) => cites[Number(i)]).trim()).filter((x) => x.length > 1);
 }
 
+/** Le texte d'un élément tel qu'il est écrit dans la page (l'aperçu peut l'afficher en capitales par le style) */
+function texteSource(spec, vu) {
+  const v = norm(String(vu ?? "")).replace(/\s+/g, " ").trim(); if (!v || !spec?.site?.page) return String(vu ?? "");
+  for (const sec of [...(spec.site.page.sections ?? []), ...(spec.site.pages ?? []).flatMap((p) => p.sections ?? [])]) {
+    const brut = String(sec.html ?? "").replace(/<(style|script)[^>]*>[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+    const i = norm(brut).indexOf(v); if (i >= 0 && norm(brut.slice(i, i + v.length)) === v) return brut.slice(i, i + v.length);
+  }
+  return String(vu ?? "");
+}
 // ───────────── Les valeurs : couleurs, tailles, crans
 const COULEURS = [
   [/bleu marine|marine/, "#1E2A5A", "bleu marine"], [/bleu ciel|bleu clair/, "#3B9BE0", "bleu clair"], [/turquoise/, "#0E9F9A", "turquoise"], [/bleu/, "#1D4ED8", "bleu"],
@@ -123,7 +133,14 @@ export function trouverCible(d0, brut, ctx, types = null) {
   if (!type || (pronom && sel && (!type || sel.type === type || (type === "texte" && ["titre", "sous-titre", "texte"].includes(sel.type)))) && !/\b(du|de la|des) (menu|page)\b/.test(d)) {
     if (sel) return { el: sel };
     if (ctx.derniere?.el && pronom) return { el: ctx.derniere.el };
-    if (!type) return { aucun: true };
+    if (!type) {
+      // « Mets Réserver en orange » : un bouton ou un lien nommé par son texte, sans le mot « bouton »
+      const nm = (d.match(/^(?:mets|met|passe|change|colore|agrandis|reduis|centre|aligne|deplace|cache|souligne|arrondis)\s+(?:le |la |l')?([a-z0-9' -]{3,40}?)\s+(?:en|plus|a|au|sur|tout|un peu)\b/) ?? [])[1]?.trim();
+      const L = nm ? E.filter((e) => ["bouton", "lien", "lien-menu"].includes(e.type) && norm(e.texte) === nm) : [];
+      if (L.length === 1) return { el: L[0] };
+      if (L.length > 1) { const H = /\bmenu\b/.test(d) ? L : L.filter((e) => !e.dansMenu); if (sel && H.some((e) => e.cle === sel.cle)) return { el: sel }; return H.length === 1 ? { el: H[0] } : { els: (H.length ? H : L).slice(0, 6), type: "bouton" }; }
+      return { aucun: true };
+    }
   }
   // Les candidats : du bon type, sur la bonne page et au bon endroit
   let L = E.filter((e) => e.type === type || (type === "texte" && e.type === "sous-titre") || (type === "lien" && e.type === "lien-menu") || (type === "titre" && /\b(grands?|gros) titres?\b/.test(d) ? e.niveau === 1 : false));
@@ -305,7 +322,7 @@ export const COMMANDES = [
   } },
   // ───── « Mets la même couleur que le bouton Réserver »
   { nom: "meme-couleur", motifs: [/\b(meme couleur|la couleur)\b.*\b(que|comme)\b/], faire: (d, brut, ctx) => {
-    const [avant, apres] = d.split(/\b(?:que|comme)\b/), rr = trouverCible(apres, apres, { ...ctx, selection: null, force: null });
+    const [avant, apres0] = d.split(/\b(?:que|comme)\b/), apres = String(apres0 ?? "").replace(/\s*\b(?:pour|sur|de) (?:le|la|son|sa) (?:fond|texte|ecriture)\b.*$/, ""), rr = trouverCible(apres, apres, { ...ctx, selection: null, force: null });
     // Plusieurs éléments de ce nom, tous de la même couleur : c'est la même référence
     const parNom = !rr.el && !rr.els ? (ctx.inv?.elements ?? []).filter((e) => e.texte && norm(e.texte) === apres.replace(/^\s*(le |la |les |l')?(bouton |lien |titre )?/, "").trim()) : [];
     if (parNom.length) rr.els = parNom;
@@ -370,7 +387,7 @@ export const COMMANDES = [
   // ───── Numéro de téléphone (« change le numéro partout, sauf sur la page de l'agence de Lyon »)
   { nom: "numero-changer", motifs: [/\b(change|remplace|modifie|mets? a jour)\b.*\b(numero|telephone)\b/], faire: (d, brut, ctx) => {
     const tel = /(?:\+33\s?|0)[1-9](?:[\s.-]?\d{2}){4}/g, cites = [...brut.matchAll(tel)].map((m) => m[0]), ancienSite = ctx.site?.coordonnees?.telephone;
-    const sauf = d.match(/\bsauf (?:sur |dans )?(?:la )?page (?:de |du |des )?(?:l')?([a-z0-9' -]{2,40})$/), pg = sauf ? pageParNom(ctx.pages ?? [], sauf[1]) ?? (ctx.pages ?? []).find((p) => motsUtiles(sauf[1]).some((w) => norm(p.titre).includes(w))) : null;
+    const sauf = d.match(/\bsauf (?:sur |dans )?(?:la )?page (?:de |du |des )?(?:l')?([a-z0-9' -]{2,40}?)\s*(?=$|[:,;]|\bnouveau\b|\bpar\b|\ble nouveau\b)/), pg = sauf ? pageParNom(ctx.pages ?? [], sauf[1]) ?? (ctx.pages ?? []).find((p) => motsUtiles(sauf[1]).some((w) => norm(p.titre).includes(w))) : null;
     if (sauf && !pg) return { erreur: `Je ne trouve pas la page « ${sauf[1]} ».` };
     const ancien = cites.length >= 2 ? cites[0] : ancienSite, nouveau = cites.length >= 2 ? cites[1] : cites[0];
     if (!nouveau) return { question: "Quel est le nouveau numéro ?", choix: [{ label: "Écrire le nouveau numéro", remplir: `${brut.replace(/[.!]$/, "")} : nouveau numéro 06 ` }] };
@@ -438,9 +455,13 @@ export const COMMANDES = [
     if (cite && !garder) return { el: h, ops: [{ op: "texte", avant: "", apres: cite, cible: cibleOp(h), fait: `accroche remplacée par « ${cite} »` }] };
     if (/\b(court|courte|plus court|raccourci|moins long|trop long)\w*/.test(d)) {
       // Des versions plus courtes, tirées du titre lui-même ; le nom à garder y figure toujours, à l'identique
-      const t = h.texte.replace(/\s+/g, " ").trim(), nom = garder ? cite : (ctx.site?.nom && t.includes(ctx.site.nom) ? ctx.site.nom : null);
-      const reste = (nom ? t.replace(nom, "") : t).replace(/^[\s,:–—-]+|[\s,:–—-]+$/g, "").split(/[,:–—.!]| - /)[0].trim(), mots = reste.split(" ").filter(Boolean);
-      const V = [...new Set([nom && mots.length ? `${nom}, ${mots.slice(0, Math.min(4, mots.length)).join(" ")}` : null, nom && mots.length > 2 ? `${nom} : ${mots.slice(0, 2).join(" ")}` : null, nom ?? null, !nom ? mots.slice(0, Math.max(3, Math.ceil(mots.length / 2))).join(" ") : null].filter((x) => x && x.length < t.length))];
+      // Le texte tel qu'il est écrit (l'aperçu peut l'afficher en capitales) ; le nom gardé à l'identique, tel que la personne l'a écrit
+      const t = texteSource(ctx.spec, h.texte).replace(/\s+/g, " ").trim(), nom0 = garder ? cite : ctx.site?.nom ?? null;
+      const iNom = nom0 ? norm(t).indexOf(norm(nom0)) : -1, nom = iNom >= 0 ? nom0 : null;
+      const reste = (nom ? t.slice(0, iNom) + t.slice(iNom + nom.length) : t).replace(/^[\s,:–—-]+|[\s,:–—-]+$/g, "").split(/[,:–—.!]| - /)[0].trim(), mots = reste.split(" ").filter(Boolean);
+      // Une coupure naturelle : avant « qui », « que », « pour », « à »… (au moins deux mots gardés)
+      const coupe = mots.findIndex((m, i) => i >= 2 && /^(qui|que|pour|avec|à|a|au|aux|dans|en|de|du|des|depuis|chez|sur)$/i.test(m)), court = coupe > 0 ? mots.slice(0, coupe) : mots.slice(0, Math.min(3, mots.length));
+      const V = [...new Set([nom && court.length ? `${nom}, ${court.join(" ")}` : null, nom ?? null, !nom ? court.join(" ") : null].filter((x) => x && x.length < t.length))];
       if (!V.length) return { reponse: `« ${t} » est déjà court${nom ? ` et garde « ${nom} »` : ""}.` };
       return { question: `Versions plus courtes de « ${t.slice(0, 60)} »${nom ? `, avec « ${nom} » à l'identique` : ""} :`, choix: [...V.map((x) => ({ label: x, texte: `remplace l'accroche par « ${x} »`, cle: h.cle })), { label: "J'écris la mienne", remplir: "remplace l'accroche par « »" }] };
     }
@@ -554,7 +575,9 @@ export const COMMANDES = [
     const href = url ?? (mail ? `mailto:${mail}` : tel ? `tel:${tel.replace(/[ .-]/g, "")}` : pg ? `#page:${pg.slug}` : sec ? `#${sec.id}` : null);
     const verif = /^https:\/\/wa\.me\//.test(href ?? "") ? "WhatsApp (" + href.slice(14) + ")" : /calendly\.com/.test(href ?? "") ? "ton Calendly" : null;
     if (!href) return { erreur: "Je n'ai pas trouvé la destination : donne une page du site, une partie, une adresse web, un e-mail ou un téléphone." };
-    const r = trouverCible(d.split(/\b(vers|a la page|sur la page)\b/)[0], brut, ctx, ["bouton", "lien", "lien-menu"]);
+    let r = trouverCible(d.split(/\b(vers|a la page|sur la page)\b/)[0], brut, ctx, ["bouton", "lien", "lien-menu"]);
+    // « Relie Prendre rendez-vous à… » : le texte du bouton, nommé sans le mot « bouton »
+    if (!r.el && !r.els) { const nomme = (d.match(/^(?:relie|branche|lie|connecte|redirige|fais pointer|envoie)\s+(?:le |la |l')?([a-z0-9' -]{3,40}?)\s+(?:a|au|vers|sur|avec)\s/) ?? [])[1]; const L = nomme ? (ctx.inv?.elements ?? []).filter((e) => ["bouton", "lien", "lien-menu"].includes(e.type) && e.tag === "a" && norm(e.texte) === nomme.trim()) : []; if (L.length === 1) r = { el: L[0] }; else if (L.length > 1) r = { els: L }; }
     if (r.els) return { choix: r.els, demande: brut };
     if (!r.el || !["bouton", "lien", "lien-menu"].includes(r.el.type) || r.el.tag !== "a") return { erreur: "Sélectionne le bouton ou le lien à relier (ou nomme-le : « le bouton Réserver »)." };
     return { el: r.el, ops: [{ op: "lien", cible: cibleOp(r.el), href, fait: `${decrire(r.el)} ${verif ? `ouvre maintenant ${verif}` : `mène maintenant ${pg ? `à la page ${pg.titre}` : sec ? `à « ${sec.titre ?? sec.id} »` : `à ${href.replace(/^mailto:|^tel:/, "")}`}`}` }] };
@@ -636,6 +659,9 @@ export const COMMANDES = [
 
   // Apparence : taille, couleurs, gras, alignement, espacements, coins, bordure, ombre, largeur (élément, page, site ; mobile ou ordinateur)
   { nom: "apparence", motifs: [COMME_MODELE, /\b(agrandis|agrandir|plus grand|plus gros|reduis|plus petit|augmente|diminue|zoom|taille|px|pixels?|couleur|en (rouge|bleu|vert|noir|blanc|jaune|orange|rose|violet|gris|marron|beige|dore|bordeaux|turquoise)|fond|gras|italique|majuscules?|minuscules|centre|a gauche|a droite|espace|aere|resserre|marge|arrondi|arrondis|coins?|bordure|contour|ombre|large|largeur|#[0-9a-f]{3,6})\b/], faire: (d, brut, ctx) => {
+    // « Le truc orange en haut, mets-le à droite » : l'orange désigne l'élément, ce n'est pas la couleur à mettre
+    const dCible = d;
+    if (/\b(truc|machin|bidule|chose|element|bloc|bouton|texte|titre|carre|rectangle|pastille|bandeau)s? (rouge|bleu|vert|noir|blanc|jaune|orange|rose|violet|gris|dore|beige|marron|bordeaux|turquoise)\b/.test(d) && /\b(mets?|place|aligne|deplace|passe)-?(le|la|les)?\b.*\b(a droite|a gauche|au centre|centre|en haut|en bas|plus grand|plus petit|agrandis|reduis)\b/.test(d)) d = d.replace(/\b(truc|machin|bidule|chose|element|bloc|bouton|texte|titre|carre|rectangle|pastille|bandeau)(s?) (rouge|bleu|vert|noir|blanc|jaune|orange|rose|violet|gris|dore|beige|marron|bordeaux|turquoise)\b/, "$1$2");
     const media = mediaDe(d), coll = collectif(d);
     if (coll && (/\bsauf\b|\bexcepte\b|\bhormis\b|\ba part\b|\ben dehors de\b/.test(d) || COMME_MODELE.test(d))) {
       const genreT = { boutons: "bouton", titres: "titre", textes: "texte", images: "image", liens: "lien" }[coll.genre];
@@ -665,7 +691,7 @@ export const COMMANDES = [
       return { question: "Quelle couleur pour ton site ?", choix: ["bleu", "vert", "bordeaux", "noir", "doré", "rose", "orange", "violet"].map((x) => ({ label: cap(x), texte: `mets la couleur du site en ${x}` })).concat([{ label: "Un code précis…", remplir: "mets la couleur du site en #" }]) }; }
     // Une modification relative réservée au téléphone (ou à l'ordinateur) part de la taille sur CET écran : l'aperçu passe d'abord dessus
     if (ctx.inv && ((media === "mobile" && !ctx.inv.mobile) || (media === "ordi" && ctx.inv.mobile)) && /\b(agrandis|reduis|plus|moins|augmente|diminue)\b/.test(d)) return { apercu: media === "mobile" ? "mobile" : "ordi", remesurer: true };
-    const r = trouverCible(d, brut, ctx);
+    const r = trouverCible(dCible, brut, ctx);
     if (r.els) return { choix: r.els, demande: brut };
     if (!r.el) return r.type ? { erreur: `Je ne trouve pas ce ${LIBELLE[r.type] ?? "élément"} sur la page affichée.` } : { erreur: "Sélectionne l'élément dans l'aperçu (outil Sélectionner), ou nomme-le : « le titre », « le bouton Réserver »." };
     const el = r.el;

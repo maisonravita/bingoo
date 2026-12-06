@@ -192,7 +192,9 @@ export function videoSansIA(texte: string, look?: string, nomImpose?: string) {
       : /yoga|bien-etre|spa|massage|nature|therap|sophro|naturo|psy/.test(s) ? ["ile", "braise", "rebus"]
       : /coach|formation|conseil|cabinet|avocat|comptab|agence|consult/.test(s) ? ["onde", "braise", "rebus", "corail"]
       : ["bonbon", "corail", "affiche", "ile", "fenetres", "manchette"];
-    return choix[Math.floor(Math.random() * choix.length)];
+    // Même demande, même allure (une graine tirée du texte, pas le hasard) : la vidéo se refait à l'identique
+    let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+    return choix[h % choix.length];
   })();
   const nomEcrit = (t.match(/[«"“]\s*([^»"”]{2,30}?)\s*[»"”]/) ?? t.match(/(?:appel[ée]e?s?|nomm[ée]e?s?|s'appelle)\s+([A-ZÉÈ0-9][\wÀ-ÿ&' -]{1,28}?)(?=[,.;!?]|\s+(?:à|a|au|en|pour|qui|avec)(?=\s|$)|$)/) ?? [])[1];
   const quoi0 = (t.match(/pour (?:mon|ma|mes|notre|nos|un|une|le|la|l')\s*([^,.;!?]{3,40}?)(?:\s+(?:à|a|au|en|dans|avec|qui|pour|sur)(?=\s|$)|[,.;!?]|$)/i) ?? [])[1] ?? "";

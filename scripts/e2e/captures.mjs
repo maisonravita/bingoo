@@ -607,6 +607,44 @@ if (CONSTRUIRE === "page-membre") {
   for (let k = 0, y = 0; y < h && k < 6; k++, y += 800) { await page.evaluate((v) => scrollTo(0, v), y); await page.waitForTimeout(900); await page.screenshot({ path: `${DOSSIER}/membre-${k}.png` }); }
   console.log("✓ page-membre", route, h); await ctx.close();
 }
+// CONSTRUIRE=conversation-video (IDEE = « espace:app ») : vidéo créée et retouchée depuis le chat, export MP4, bouton de paiement, sans IA
+if (CONSTRUIRE === "conversation-video") {
+  const [wsC, appC] = String(process.env.IDEE || "").split(":").map((x) => x.replace(/[^a-f0-9-]/g, ""));
+  const debut = new Date().toISOString();
+  const { ctx, page } = await ouvrir(wsC, { "bingoo-guide": "fini", "bingoo-projet-choisi": { ws: wsC, id: appC } });
+  const versIA = []; page.on("request", (r) => { if (/\/r\/(saas-app-modifier|saas-app-plan|video-retouche)\b/.test(r.url())) versIA.push(new URL(r.url()).pathname); });
+  await page.goto(`${SITE}/?c=${Date.now()}#/explorer/atelier`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await page.waitForTimeout(9000);
+  const fil = async () => (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, " ");
+  const attendre = async () => { await page.waitForTimeout(4000); for (let k = 0; k < 40 && /J'applique…/.test(await fil()); k++) await page.waitForTimeout(1000); await page.waitForTimeout(2500); };
+  const dire = async (t) => { const z = page.locator("textarea").last(); await z.fill(t); await z.press("Enter"); await page.waitForTimeout(1500); for (let k = 0; k < 10 && (await z.inputValue()) === t; k++) { await page.waitForTimeout(2000); await z.press("Enter"); } await attendre(); const a = await fil(); const r = a.slice(a.lastIndexOf(t) + t.length).trim().slice(0, 260); console.log(`   « ${t} » → ${r}`); return r; };
+  const photo = async (n) => { await page.waitForTimeout(800); await page.screenshot({ path: `${DOSSIER}/convv-${n}.png` }); };
+  const derniere = async () => (await q(`select id, format, script from saas_videos where workspace_id = ${lit(wsC)} and app_id is null and at >= ${lit(debut)} order by at desc limit 1`))[0];
+  const nbVideos = async () => Number((await q(`select count(*) n from saas_videos where workspace_id = ${lit(wsC)} and at >= ${lit(debut)}`))[0].n);
+  const specAvant = (await q(`select spec::text s from saas_apps where id = ${lit(appC)}`))[0].s;
+  try {
+    await dire("Mets un bouton pour payer l'acompte de 30 €."); await photo("1-acompte");
+    const specApres = (await q(`select spec::text s from saas_apps where id = ${lit(appC)}`))[0].s;
+    console.log(specApres === specAvant ? "✓ acompte : Stripe non branché, rien ajouté (guidage)" : "✗ acompte : le site a changé");
+    await dire("Fais une pub verticale pour Chez Léa, mets la coupe à 45 € en avant."); await photo("2-video-creee");
+    let v = await derniere(); console.log(v && v.script.sans_ia && v.script.scenes.some((x) => /45 €/.test(x.texte ?? "")) ? `✓ vidéo créée sans IA : ${v.script.scenes.length} scènes, ${v.format}, scène prix « ${v.script.scenes.find((x) => /45 €/.test(x.texte ?? "")).texte} »` : `✗ vidéo : ${JSON.stringify(v?.script?.scenes?.map((x) => x.texte))}`);
+    await dire("Termine exactement par « Prends rendez-vous »."); v = await derniere(); console.log(v.script.scenes.at(-1).texte === "Prends rendez-vous" ? "✓ dernière scène « Prends rendez-vous » (timeline enregistrée)" : `✗ fin : ${v.script.scenes.at(-1).texte}`);
+    await dire("Je veux dix secondes pile pour une story."); v = await derniere(); const tot = v.script.scenes.reduce((a, x) => a + Number(x.duree), 0); console.log(Math.abs(tot - 10) < 0.011 ? `✓ timeline : ${tot.toFixed(2)} s` : `✗ timeline : ${tot} s`); await photo("3-dix-secondes");
+    // L'export depuis le chat : le fichier téléchargé est relu (durée, dimensions) par ffprobe
+    const tel = page.waitForEvent("download", { timeout: 240000 });
+    await page.getByRole("button", { name: /Exporter le MP4/ }).last().click();
+    const dl = await tel; const chemin = `${DOSSIER}/export-chat.${(dl.suggestedFilename().split(".").pop() || "mp4")}`; await dl.saveAs(chemin); await page.waitForTimeout(3000); await photo("4-export");
+    const { execSync } = await import("node:child_process");
+    const sonde = (x) => { try { return execSync(`ffprobe -v error -show_entries format=duration:stream=codec_type,width,height -of json "${chemin}"`).toString(); } catch (e) { return "ffprobe : " + e.message.slice(0, 100); } };
+    const p = sonde(); let info = {}; try { const j = JSON.parse(p); info = { duree: Number(j.format.duration), largeur: j.streams.find((x) => x.codec_type === "video")?.width, hauteur: j.streams.find((x) => x.codec_type === "video")?.height, son: j.streams.some((x) => x.codec_type === "audio") }; } catch { info = { brut: p }; }
+    console.log(Math.abs(info.duree - 10) <= 0.06 && info.largeur === 1080 && info.hauteur === 1920 ? `✓ MP4 exporté depuis le chat : ${JSON.stringify(info)}` : `✗ MP4 : ${JSON.stringify(info)}`);
+    await dire("Passe en carré pour le feed Instagram."); v = await derniere(); console.log(v.format === "carre" ? "✓ format carré enregistré" : `✗ format ${v.format}`);
+    await page.getByRole("button", { name: /Voir la vidéo/ }).last().click(); await page.waitForTimeout(9000); await photo("5-onglet-videos");
+    const [s8] = await q(`select (select count(*) from ai_usage where workspace_id = ${lit(wsC)} and at >= ${lit(debut)}) ia, (select coalesce(sum(delta), 0) from credits where workspace_id = ${lit(wsC)} and at >= ${lit(debut)}) credits`);
+    console.log(`versions de vidéo créées : ${await nbVideos()}`);
+    console.log(!versIA.length && Number(s8.ia) === 0 ? `✓ aucune demande envoyée à l'IA (crédits : ${s8.credits})` : `✗ IA ${versIA.join(",")}/${s8.ia}`);
+  } catch (e) { console.log("✗ arrêt :", e.message); await photo("erreur"); }
+  await ctx.close(); process.exit(0);
+}
 // CONSTRUIRE=conversation (IDEE = « espace:app ») : questions, suites, corrections et phrases composées dans le vrai chat, sans IA
 if (CONSTRUIRE === "conversation") {
   const [wsC, appC] = String(process.env.IDEE || "").split(":").map((x) => x.replace(/[^a-f0-9-]/g, ""));

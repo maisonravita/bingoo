@@ -701,7 +701,8 @@ function pulsation(script, t) { const b = Number(script?.tempo) || 0; if (!b) re
 
 /** Chaque scène dure un nombre entier de temps de la musique : les changements de scène tombent sur la grosse caisse. */
 export function caleSurTempo(script, temps) {
-  if (!temps || !script?.scenes?.length) return script;
+  // Durées choisies par le membre (durée totale pile, logo plus long) : on n'y touche pas
+  if (!temps || !script?.scenes?.length || script.durees_fixes || script.duree_cible) return script;
   const scenes = script.scenes.map((s) => { const d = dureeScene(s); let n = Math.max(2, Math.round(d / temps)); while (n * temps > 5 && n > 2) n--; while (n * temps < 1.4) n++; return { ...s, duree: +(n * temps).toFixed(4) }; });
   return { ...script, scenes, tempo: temps };
 }
@@ -1982,7 +1983,10 @@ export function dessinerScenes(ctx, W, H, t, script, { logo = null, ecrans = nul
     ctx.save();
     // Caméra : léger zoom continu ; entrée nette depuis un flou, sortie en zoom avant + flou
     // Chaque allure a sa propre façon de bouger (sinon toutes les vidéos se ressemblent)
-    if (AL) {
+    if (e.transition === "fondu") {
+      // Fondu enchaîné demandé par le membre : le plan apparaît et s'efface en douceur, sans mouvement ni éclair
+      ctx.globalAlpha = Math.min(1, ent) * (1 - sort); if ("filter" in ctx) ctx.filter = "none";
+    } else if (AL) {
       // Allures de référence : coupes franches, le plan s'efface juste avant le suivant (chaque scène règle ses entrées)
       ctx.globalAlpha = derniere ? 1 : 1 - prog(local, d - 0.16, d); if ("filter" in ctx) ctx.filter = "none";
     } else if (LOOK === "pop") {

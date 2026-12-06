@@ -405,7 +405,12 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       const { count: parIp } = await admin.from("saas_app_rows").select("id", { count: "exact", head: true }).eq("app_id", app.id).eq("data->>_ip", ip).gte("at", depuis);
       if ((parIp ?? 0) >= 10) throw new Err(429, "Trop d'envois depuis cette connexion, réessaie dans une heure");
       await verifierQuota(admin, app, t, espace, col, true);
+      // Règle d'unicité (un créneau = une réservation) : vérifiée avant, puis après l'enregistrement (deux visiteurs au même instant)
+      const RGp = await import("./regles-donnees.ts"), rgp = RGp.reglesDe(app.spec), ru = (rgp.uniques ?? []).find((x) => x.col === col);
+      const memes = async () => { if (!ru) return []; let q = admin.from("saas_app_rows").select("id, data, at").eq("app_id", app.id).eq("espace_id", espace).eq("col", col); for (const c of ru.champs.slice(0, 4)) q = q.eq(`data->>${c}`, String((b.data as any)?.[c] ?? "")); return ((await q.limit(20)).data ?? []) as any[]; };
+      if (ru && RGp.conflitUnique(rgp, col, propre(b.data), await memes())) throw new Err(409, "Ce créneau vient d'être pris, choisissez-en un autre.");
       const { data: r } = await admin.from("saas_app_rows").insert({ app_id: app.id, user_id: espace, espace_id: espace, col, data: { ...propre(b.data), _public: true, _ip: ip } }).select("id, data, at, maj").single();
+      if (ru && r && RGp.perdantSimultane(rgp, col, r as any, await memes())) { await admin.from("saas_app_rows").delete().eq("id", (r as any).id); throw new Err(409, "Ce créneau vient d'être pris, choisissez-en un autre."); }
       const { mailRecu } = await import("./app-mails.ts");
       await mailRecu(app, slug, t, page, r!.id, (r!.data ?? {}) as Record<string, unknown>).catch((e) => console.error("recu", e));
       // Confirmation et rappels au visiteur : seulement à l'adresse qu'il vient de saisir
@@ -612,6 +617,17 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       return { status: 200, body: { ok: true } };
     }
 
+    // ---- Site : un bouton de paiement à montant fixe (acompte, arrhes, bon cadeau), créé dans l'atelier
+    if (action === "paiement-site") {
+      const key = await cleStripe(admin, app.id);
+      if (!key || !(app.paiement as any)?.actif) throw new Err(400, "Le paiement en ligne n'est pas encore ouvert sur ce site : contactez-nous.");
+      const retour = retourOk(String(b.retour ?? ""));
+      if (!retour) throw new Err(400, "Adresse de retour invalide");
+      const { parametresPaiementSite } = await import("./paiement-site.ts");
+      let p: Record<string, string>; try { p = parametresPaiementSite(app.spec, String(b.id ?? ""), slug, retour); } catch (e) { throw new Err(400, (e as Error).message); }
+      const sess = await stripe(key, "checkout/sessions", p);
+      return { status: 200, body: { url: sess.url } };
+    }
     // ---- Validation avant construction : liste d'attente et précommandes (sans compte)
     if (action === "liste" || action === "precommande") {
       if (!(app as any).validation?.actif) throw new Err(400, "Les inscriptions sont fermées");
@@ -1100,15 +1116,25 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       if (!data) throw new Err(404, "Élément introuvable");
       return { status: 200, body: (await auteurs([data]))[0] };
     }
+    // Règles de données déclarées dans le projet (droits par membre, archives, unicité) : appliquées ici, pas par l'écran
+    const RG = await import("./regles-donnees.ts"), regles = RG.reglesDe(app.spec);
+    const droitsDe = (col: string) => RG.filtreDroits(regles, col, user as any);
+    const unique = async (col: string, data: Record<string, unknown>, sauf?: string) => {
+      const r = (regles.uniques ?? []).find((x) => x.col === col); if (!r) return null;
+      let q = rows().eq("col", col); for (const c of r.champs.slice(0, 4)) q = q.eq(`data->>${c}`, String(data[c] ?? ""));
+      const { data: L } = await q.limit(20); return RG.conflitUnique(regles, col, data, (L ?? []) as any, sauf);
+    };
     if (action === "list") {
       let q = rows().eq("col", colOk(b.col));
+      { const f = droitsDe(colOk(b.col)); if (f) q = q.eq(`data->>${f.champ}`, f.valeur); }
+      if (RG.archivable(regles, colOk(b.col)) && !b.archives) q = q.or("data->>_archive.is.null,data->>_archive.neq.true");
       for (const [k, v] of Object.entries(b.where ?? {}).slice(0, 5)) if (/^[a-z][a-z0-9_]{0,39}$/.test(k) && ["string", "number", "boolean"].includes(typeof v)) q = q.eq(`data->>${k}`, String(v));
       const { data } = await q.order("at", { ascending: false }).limit(Math.min(1000, Number(b.limit) || 500));
       return { status: 200, body: (data ?? []).map(ligne) };
     }
     if (action === "get") {
       const { data } = await rows().eq("col", colOk(b.col)).eq("id", String(b.id)).maybeSingle();
-      if (!data) throw new Err(404, "Élément introuvable");
+      if (!data || !RG.peutVoir(droitsDe(colOk(b.col)), (data as any).data)) throw new Err(404, "Élément introuvable");
       return { status: 200, body: ligne(data) };
     }
     // Automatisations du logiciel (déclaratives) : jouées côté serveur, dans l'espace de l'utilisateur
@@ -1134,7 +1160,11 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
         if ((cible as any).espace_id === espace && (cible as any).data?._exemple !== true) throw new Err(400, `C'est votre propre ${String(regleCol(vers)?.label ?? "élément").toLowerCase().replace(/s$/, "")} : choisissez celui d'un autre membre.`);
         donnees = { ...donnees, _pour: (cible as any).espace_id };
       }
+      { const c = await unique(col, donnees); if (c) throw new Err(409, `Déjà pris : une autre fiche a les mêmes ${c.regle.champs.join(" et ")}.`); }
       const { data } = await admin.from("saas_app_rows").insert({ app_id: app.id, user_id: user.id, espace_id: espace, col, data: donnees }).select("id, data, at, maj, espace_id, user_id").single();
+      // Deux enregistrements au même instant : la fiche la plus ancienne reste, l'autre est retirée et refusée
+      if (data && (regles.uniques ?? []).some((x) => x.col === col)) { const r = (regles.uniques ?? []).find((x) => x.col === col)!; let q = rows().eq("col", col); for (const c of r.champs.slice(0, 4)) q = q.eq(`data->>${c}`, String((donnees as any)[c] ?? "")); const { data: L } = await q.limit(20);
+        if (RG.perdantSimultane(regles, col, data as any, (L ?? []) as any)) { await admin.from("saas_app_rows").delete().eq("id", (data as any).id); throw new Err(409, `Déjà pris : une autre fiche vient d'être enregistrée avec les mêmes ${r.champs.join(" et ")}.`); } }
       if (data && ((app.spec as any)?.automatisations ?? []).length) (data as any).data = await autos("fiche_creee", col, data as any);
       if ((app as any).connexions?.liste?.length) { const { prevenir } = await import("./connexions.ts"); prevenir(admin, app as any, "fiche_creee", { id: data?.id, ...((data?.data as object) ?? {}) }, col); }
       return { status: 200, body: partagee(col) ? (await auteurs([data]))[0] : parties(col) ? (await avecRecu([data]))[0] : ligne(data) };
@@ -1143,7 +1173,8 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       const col = colOk(b.col);
       // Transaction : son auteur ET le propriétaire de l'élément visé peuvent la faire avancer (accepter, refuser, terminer…)
       const { data: cur } = parties(col) ? await lesParties(rowsPartage().eq("col", col).eq("id", String(b.id))).maybeSingle() : await rows().eq("col", col).eq("id", String(b.id)).maybeSingle();
-      if (!cur) throw new Err(404, "Élément introuvable");
+      if (!cur || !RG.peutVoir(droitsDe(col), cur.data as any)) throw new Err(404, "Élément introuvable");
+      { const c = await unique(col, { ...(cur.data as object), ...propre(b.data) }, cur.id); if (c) throw new Err(409, `Déjà pris : une autre fiche a les mêmes ${c.regle.champs.join(" et ")}.`); }
       const gp = gardePaye(cur.data, propre(b.data));
       const garde = { ...(parties(col) ? { _pour: (cur.data as any)?._pour } : {}), ...gp.garde };
       const { data } = await admin.from("saas_app_rows").update({ data: { ...sansCalcul(propre({ ...(cur.data as object), ...gp.nouv })), ...garde }, maj: new Date().toISOString() }).eq("id", cur.id).select("id, data, at, maj").single();
@@ -1152,6 +1183,7 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       return { status: 200, body: ligne(data) };
     }
     if (action === "remove") {
+      { const f = droitsDe(colOk(b.col)); if (f) { const { data: cur } = await rows().eq("col", colOk(b.col)).eq("id", String(b.id)).maybeSingle(); if (!cur || !RG.peutVoir(f, (cur as any).data)) throw new Err(404, "Élément introuvable"); } }
       await admin.from("saas_app_rows").delete().eq("app_id", app.id).eq("espace_id", espace).eq("col", colOk(b.col)).eq("id", String(b.id));
       return { status: 200, body: { ok: true } };
     }

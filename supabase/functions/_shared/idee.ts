@@ -202,22 +202,56 @@ Réponds en JSON : { "activite": "...", "modeles": ["id", ...] }`, { maxTokens: 
 // Mode secours (IA en panne) : l'aperçu d'un site se fait sans IA. Le métier et les modèles viennent des mots de la demande,
 // le nom de ce qui est écrit (sinon un nom simple que le membre change juste après), les textes sont ceux, sobres, d'un site
 // de ce métier ; la page du modèle garde ses propres textes et prend le nom du client à la construction.
+/** Les prix écrits par le client, gardés mot pour mot (« dès 45 €/jour »), avec ce qu'ils désignent ; et ses prestations
+ *  listées (« coupe, brushing, couleur »), sans prix s'il n'en a pas donné. Rien n'est inventé. */
+export function servicesDuTexte(texte: string, metier = "") {
+  const T = String(texte ?? ""), out: { titre: string; prix: string; description: string }[] = [];
+  const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+  const reP = /(?:(?:dès|des|à partir de|a partir de)\s+)?\d+(?:[.,]\d{1,2})?\s?(?:€|euros?)(?:\s?\/\s?(?:jour|journée|nuit|heure|h|mois|semaine|personne|pers\.?|séance|seance|repas|menu))?/gi;
+  for (const m of T.matchAll(reP)) {
+    const avant = T.slice(0, m.index).split(/[.;!?\n]|,(?=\s*\D)/).pop()!.trim();
+    let titre = avant.replace(/\s+(?:est|sont|à|a|pour|dès|des|de)\s*$/i, "").replace(/^(?:fais-moi|fais|cr[ée]e|un site|site|de|pour|avec|j'ai|je suis|je fais|mon|ma|mes)\b.*?\b(?=le |la |les |l'|nos |mes )/i, "").replace(/\s+(?:est|sont|coûte|coute|coûtent|coutent|à|a|pour|dès|des|de)\s*$/i, "").replace(/^(?:et|mais|puis)\s+/i, "").trim();
+    if (!titre || titre.length > 40 || /^(fais|cr[ée]e|un site|site)\b/i.test(titre)) titre = cap(String(metier || "Prestation").split(/\s+(?:et|,)\s+/)[0]).slice(0, 40);
+    const prix = m[0].replace(/\s?euros?\b/i, " €").replace(/(\d)€/, "$1 €").replace(/\s+/g, " ").trim();
+    out.push({ titre: cap(titre.replace(/^(le|la|les|l')\s*/i, (x) => x)), prix, description: "" });
+  }
+  // « Mes prestations : coupe, brushing, couleur » ; « je fais des coupes, des brushings et des couleurs »
+  const liste = T.match(/(?:prestations?|services?|on propose|je propose|je fais|au menu|carte)\s*:\s*([^.;!?]{3,200})/i)?.[1];
+  if (liste) for (const x of liste.split(/,|\bet\b/).map((y) => y.trim().replace(/^(des|les|la|le|du|de la|un|une)\s+/i, "")).filter((y) => y.length >= 3 && y.length <= 40 && !/\d\s?€/.test(y)).slice(0, 8))
+    if (!out.some((o) => o.titre.toLowerCase() === x.toLowerCase())) out.push({ titre: cap(x), prix: "", description: "" });
+  return out.slice(0, 8);
+}
+export const sansPrix = (t: string) => /\b(pas (encore )?(choisi|fix[ée]|d[ée]fini|d[ée]cid[ée])\s+(mes|les|de)\s+prix|sans (les |mes )?prix|pas de prix|pas (les|mes) prix|juste (mes|les) prestations)\b/i.test(String(t ?? ""));
 export async function brouillonSiteSansIA(idee: string, precisions: string[] = [], modeleSite: string | null = null) {
-  const texte = [idee, ...precisions].join(" ").replace(/\s+/g, " ").trim(), t = texte.toLowerCase();
+  // La réponse à « Qu'est-ce que tu loues ? » complète la phrase : « des voitures à Lyon » → « location de voitures à Lyon »
+  const prec = precisions.map((p) => { const [q, r] = p.split(" → "); const pre = /tu loues/i.test(q) ? "location de" : /tu vends/i.test(q) ? "vente de" : /cours donnes/i.test(q) ? "cours de" : /transportes/i.test(q) ? "transport de" : null; return pre && r ? `${pre} ${r.replace(/^(des|du|de la|de l'|les|un|une)\s+/i, "")}` : p; });
+  const texte = [idee, ...prec].join(" ").replace(/\s+/g, " ").trim(), t = texte.toLowerCase();
   if (/phishing|hame[çc]onnage|arnaque|faux (site|avis|documents?)|imiter (une|la|le)|identifiants|mot de passe|carte bancaire/.test(t)) return { refus: "Bingoo! ne construit pas ce genre de site." };
   const { modelesSitePour, modeleSiteParId, modeleConvient } = await import("./site-modeles.ts");
+  // Une activité trop vague pour choisir un modèle (« je fais de la location ») : on demande ce qui manque, sans rien deviner
+  if (!precisions.length && !modeleSite) {
+    const vague = t.match(/\b(?:je fais|je propose|je suis dans|j'ai une? (?:activit[ée]|soci[ée]t[ée]|entreprise|boite) de|on fait)\s+(?:de la |du |des |de l')?(location|vente|r[ée]paration|livraison|cours|conseil|services?|commerce|nettoyage|transport)\b/);
+    const precis = modelesSitePour(texte, "vitrine", 3).filter((m) => modeleConvient(m, texte) && !/immobili/.test(m.pour.toLowerCase()) || (/immobili|appartement|maison|logement/.test(t) && modeleConvient(m, texte)));
+    if (vague && !precis.length) {
+      const Q: Record<string, [string, string[]]> = { location: ["Qu'est-ce que tu loues ?", ["Des voitures", "Des bateaux", "Des logements", "Du matériel"]], vente: ["Qu'est-ce que tu vends ?", ["Des vêtements", "De la nourriture", "Des objets d'art", "Autre chose"]], cours: ["Quels cours donnes-tu ?", ["Musique", "Sport", "Langues", "Soutien scolaire"]], transport: ["Qu'est-ce que tu transportes ?", ["Des personnes", "Des colis", "Des déménagements"]] };
+      const k = vague[1].normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/s$/, "");
+      const [q, choix] = Q[k] ?? ["Que fais-tu exactement, et pour qui ?", []];
+      return { questions: [{ q, choix }] };
+    }
+  }
   const genre = /\b(blog|magazine|journal|recettes?|articles?|r[ée]cits?)\b/.test(t) ? "blog" : /\b(photographe|graphiste|illustrat|portfolio|d[ée]veloppeu|designer|vid[ée]aste|artiste)/.test(t) ? "portfolio" : "vitrine";
   const proches = [modeleSiteParId(modeleSite), ...modelesSitePour(texte, genre, 6).filter((m) => modeleConvient(m, texte))].filter(Boolean) as any[];
   const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
   // Le métier : celui du modèle le plus proche, sinon ce qui suit « pour mon / ma … » dans la demande
-  const dit = (t.match(/pour (?:mon|ma|mes|notre|nos|un|une|le|la)\s+([^,.;!?]{3,60}?)(?:\s+(?:à|a|au|en|dans|avec|qui|pour)(?=\s|$)|[,.;!?]|$)/) ?? [])[1];
-  const metier = String(dit || String(proches[0]?.pour ?? "activité").split(",")[0]).trim().toLowerCase().slice(0, 50);
+  const dit = (t.match(/pour (?:mon|ma|mes|notre|nos)\s+([^,.;!?]{3,60}?)(?:\s+(?:à|a|au|en|dans|avec|qui|pour)(?=\s|$)|[,.;!?]|$)/) ?? [])[1];
+  const metier = String(dit || String(proches[0]?.pour ?? "activité").split(",")[0]).trim().toLowerCase().replace(/\s+(haut de gamme|premium|de luxe|de prestige|d'exception)\b/g, "").slice(0, 50);
   const ville = (texte.match(/(?:^|\s)(?:à|a|sur|près de)\s+([A-ZÉÈÀÂ][\wÀ-ÿ'-]+(?:[- ][A-ZÉÈ][\wÀ-ÿ'-]+)?)/) ?? [])[1] ?? "";
   // Le nom : entre guillemets, après « appelé / s'appelle », ou des mots en majuscule qui ne sont ni la ville ni le début de phrase
   const nomEcrit = (texte.match(/[«"“]\s*([^»"”]{2,40}?)\s*[»"”]/) ?? texte.match(/(?:appel[ée]e?s?|nomm[ée]e?s?|s'appelle)\s+([A-ZÉÈ0-9][\wÀ-ÿ&' -]{1,38}?)(?=[,.;!?]|\s+(?:à|a|au|en|pour|qui|avec)(?=\s|$)|$)/) ?? [])[1]
-    ?? (texte.slice(1).match(/(?<![.!?]\s)\b((?:[A-ZÉÈ][\wÀ-ÿ'&-]+)(?:\s+(?:de|du|des|&)?\s*[A-ZÉÈ][\wÀ-ÿ'&-]+){0,3})/g) ?? []).map((x) => x.trim()).find((x) => x !== ville && !/^(Je|Il|Elle|On|Nous|Un|Une|Le|La|Les|Mon|Ma|Mes|Crée|Cree|Fais|Fait|Site|Bingoo)$/i.test(x));
+    ?? ((texte.match(/^((?:[A-ZÉÈ][\wÀ-ÿ'&-]+)(?:\s+(?:de|du|des|&)?\s*[A-ZÉÈ][\wÀ-ÿ'&-]+){1,3})(?=[\s,.:]|$)/)?.[1] ? [texte.match(/^((?:[A-ZÉÈ][\wÀ-ÿ'&-]+)(?:\s+(?:de|du|des|&)?\s*[A-ZÉÈ][\wÀ-ÿ'&-]+){1,3})(?=[\s,.:]|$)/)![1]] : []).concat(texte.slice(1).match(/(?<![.!?]\s)\b((?:[A-ZÉÈ][\wÀ-ÿ'&-]+)(?:\s+(?:de|du|des|&)?\s*[A-ZÉÈ][\wÀ-ÿ'&-]+){0,3})/g) ?? [])).map((x) => x.trim()).find((x) => x !== ville && !/^(Je|J'ai|Il|Elle|On|Nous|Un|Une|Le|La|Les|Mon|Ma|Mes|Crée|Cree|Fais|Fait|Site|Bingoo)(\s|$)/i.test(x) && !/^(Je|J|Il|Elle|On|Nous|Un|Une|Le|La|Les|Mon|Ma|Mes|Crée|Cree|Fais|Fait|Site|Bingoo)$/i.test(x));
   const nom = String(nomEcrit || `${cap(metier.split(" ").slice(0, 3).join(" ").replace(/\s+(de|du|des|la|le|les|et|en)$/i, ""))}${ville ? ` ${ville}` : ""}`).trim().slice(0, 40);
-  const cta = /restaurant|bistrot|brasserie|pizz|caf[ée]|bar\b|traiteur|cr[êe]perie|sushi|burger/.test(t) ? "Réserver une table"
+  const cta = /\b(location|louer|loue|loues|louons)\b/.test(t) ? "Réserver"
+    : /restaurant|resto\b|bistrot|brasserie|pizz|caf[ée]|bar\b|traiteur|cr[êe]perie|sushi|burger/.test(t) ? "Réserver une table"
     : /coiff|barbi|esth[ée]ti|beaut|onglerie|ongle|massage|spa\b|kin[ée]|ost[ée]o|m[ée]decin|dentist|psycho|coach|th[ée]rap|sophro|naturo|soins?/.test(t) ? "Prendre rendez-vous"
     : /plomb|[ée]lectric|ma[çc]on|couvreur|menuis|peint|r[ée]novation|travaux|chauffag|jardin|paysag|d[ée]m[ée]nag|nettoyage|artisan|b[âa]timent|serrur/.test(t) ? "Demander un devis" : "Me contacter";
   const ou = ville ? ` à ${ville}` : "";
@@ -228,7 +262,9 @@ export async function brouillonSiteSansIA(idee: string, precisions: string[] = [
     ecrans: [{ titre: "Accueil", role: "La première impression : qui vous êtes et ce que vous proposez." }, { titre: "Services et tarifs", role: "Ce que vous proposez, clairement présenté." }, { titre: "Comment ça se passe", role: "Les étapes, de la demande au service." }, { titre: "À propos", role: "Votre histoire et votre façon de travailler." }, { titre: "Questions fréquentes", role: "Les réponses aux questions de vos clients." }, { titre: "Contact", role: "Le formulaire de demande, vos horaires et votre zone." }, { titre: "Espace gérant", role: "Vos demandes, vos services et vos horaires, modifiables à tout moment." }],
     points_forts: [{ titre: "Un accueil attentif", texte: "Chaque demande reçoit une réponse rapide et personnelle.", icone: "message" }, { titre: "Un travail soigné", texte: "Le savoir-faire et le sens du détail, à chaque fois.", icone: "etoile" }, { titre: "Simple à joindre", texte: "Une demande en quelques clics, une réponse sous 24 heures.", icone: "horloge" }],
     etapes: [{ titre: "Vous nous écrivez", texte: "Le formulaire prend une minute." }, { titre: "On vous répond", texte: "Une réponse claire, avec les prochaines étapes." }, { titre: "On s'occupe de tout", texte: "Le service, comme convenu." }],
-    services: [], plus_tard: ["ta photo en haut de la page d'accueil", "ton logo", "un service de plus", "d'autres textes (à propos, points forts)"], limites: [],
+    services: servicesDuTexte(texte, metier), sans_prix: sansPrix(t),
+    plus_tard: ["ta photo en haut de la page d'accueil", "ton logo", "un service de plus", "d'autres textes (à propos, points forts)"],
+    limites: /rendez-vous|r[ée]serv/.test(cta.toLowerCase()) ? [{ demande: "Prise de rendez-vous ou réservation en ligne", alternative: "un formulaire de demande (jour et heure souhaités) ; les demandes arrivent par e-mail à l'adresse de ton compte, modifiable ensuite dans l'atelier, ou sur ton lien Calendly si tu en as un" }] : [],
     modeles_proches: proches.map((m) => m.id).slice(0, 3), plutot_logiciel: false, sans_ia: true,
   };
 }
@@ -277,7 +313,7 @@ Règles : aucun avis client, aucun chiffre ni année d'expérience inventés. To
     etapes: (Array.isArray(r?.etapes) ? r.etapes : []).slice(0, 3).map((x: any) => ({ titre: court(x?.titre, 40), texte: court(x?.texte, 200) })).filter((x: any) => x.titre),
     services: (Array.isArray(r?.services) ? r.services : []).slice(0, 5).map((x: any) => ({ titre: court(x?.titre, 50), prix: court(x?.prix, 30), description: court(x?.description, 160) })).filter((x: any) => x.titre),
     principal: { titre: "Page d'accueil", blocs: [] },
-    plutot_logiciel: r?.plutot_logiciel === true, sans_ia: r?.sans_ia === true,
+    plutot_logiciel: r?.plutot_logiciel === true, sans_ia: r?.sans_ia === true, sans_prix: r?.sans_prix === true,
     plus_tard: (Array.isArray(r?.plus_tard) ? r.plus_tard : []).slice(0, 4).map((x: unknown) => court(x, 120)).filter((x: string) => x && !/paiement|acompte|panier|sms|avis|traduction|multilingue|espace (client|membre)|google|instagram|temps r[ée]el/i.test(x)),
     limites: (Array.isArray(r?.limites) ? r.limites : []).slice(0, 3).map((x: any) => ({ demande: court(x?.demande, 140), alternative: court(x?.alternative, 160) })).filter((x: any) => x.demande),
   };

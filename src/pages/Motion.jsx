@@ -11,6 +11,7 @@ const Promo = lazy(() => import("../components/Promo"));
 const FilmSite = lazy(() => import("../components/FilmSite"));
 import { useWs } from "../lib/ws";
 import { garderVideo } from "../lib/garderVideo";
+import { MODELES_MOTION } from "../lib/galerieVideo";
 import { cx } from "../lib/utils";
 import { DUREE, FORMATS, dessiner, exporterVideo, graineDe, preparerPolice } from "../lib/videoPub";
 import { AMBIANCES, ecouterMusique, tempoMusique } from "../lib/musiqueVideo";
@@ -18,37 +19,6 @@ import { caleSurTempo, coupesScenes, dessinerScenes, dureeTotale, policeMotion, 
 
 // La galerie des modèles (les vidéos de l'accueil) : un clic sur « Reproduire » refait la même vidéo au nom du membre.
 // genre : "site" (filme son site construit par Bingoo!), "script" (scénario gardé : même vidéo, textes réécrits), "style" (même allure)
-const MODELES_MOTION = [
-  // Les 16 styles tirés des vidéos de référence de Jean (4 déc. 2026) : « Reproduire » refait la même construction pour son activité
-  { f: "ref-menthe", nom: "Menthe", quoi: "Appli, finance · vert lumineux", genre: "style", look: "menthe" },
-  { f: "ref-affiche", nom: "Affiche", quoi: "Événement · capitales géantes", genre: "style", look: "affiche" },
-  { f: "ref-horizon", nom: "Horizon", quoi: "Marque audacieuse · ciel et citron", genre: "style", look: "horizon" },
-  { f: "ref-ile", nom: "Île", quoi: "Bien-être · cercles doux", genre: "style", look: "ile" },
-  { f: "ref-reflet", nom: "Reflet", quoi: "Studio, agence · écran dans le noir", genre: "style", look: "reflet" },
-  { f: "ref-manchette", nom: "Manchette", quoi: "Plateforme · noir, blanc, rouge", genre: "style", look: "manchette" },
-  { f: "ref-orbite", nom: "Orbite", quoi: "Appli · icônes néon", genre: "style", look: "orbite" },
-  { f: "ref-corail", nom: "Corail", quoi: "Studio, marque · rose et bordeaux", genre: "style", look: "corail" },
-  { f: "ref-onde", nom: "Onde", quoi: "Conseil, B2B · rouge et gris", genre: "style", look: "onde" },
-  { f: "ref-braise", nom: "Braise", quoi: "Coaching · orange chaud", genre: "style", look: "braise" },
-  { f: "ref-emeraude", nom: "Émeraude", quoi: "Logiciel B2B · or puis vert", genre: "style", look: "emeraude" },
-  { f: "ref-chapitres", nom: "Chapitres", quoi: "Appli, tutoriel · cadre néon", genre: "style", look: "chapitres" },
-  { f: "ref-bandes", nom: "Bandes", quoi: "Appli grand public · violet", genre: "style", look: "bandes" },
-  { f: "ref-fenetres", nom: "Fenêtres", quoi: "Jeune, fun · recherche et éclats", genre: "style", look: "fenetres" },
-  { f: "ref-bonbon", nom: "Bonbon", quoi: "Assurance, service · rose vif", genre: "style", look: "bonbon" },
-  { f: "ref-rebus", nom: "Rébus", quoi: "Conseil premium · bleu roi", genre: "style", look: "rebus" },
-  { f: "atelio", nom: "Atelio", quoi: "Assistant IA · style Lueur", genre: "script", look: "lueur" },
-  { f: "trame-film", nom: "Trame", quoi: "Logiciel d'artisans · style Film", genre: "script", look: "film" },
-  { f: "lancement-bingoo", nom: "Lancement", quoi: "Ton site qui se construit · 30 s", genre: "site", k: "lancement" },
-  { f: "showreel-bingoo", nom: "Showreel", quoi: "Tes pages en bande démo · 18 s", genre: "site", k: "showreel" },
-  { f: "typo-bingoo", nom: "Typo cinétique", quoi: "Ton nom en géant · 20 s", genre: "site", k: "typo" },
-  { f: "vitrine3d-comptoir", nom: "Vitrine 3D", quoi: "Ton site survolé en 3D", genre: "site", k: "vitrine3d", paysage: true },
-  { f: "promo-comptoir", nom: "Promo", quoi: "La pub de ton jeu concours · 25 s", genre: "site", k: "promo" },
-  { f: "atelier-meche", nom: "Atelier Mèche", quoi: "Salon de coiffure · style Nuit", genre: "style", look: "nuit" },
-  { f: "kalia", nom: "Kalia", quoi: "Assistant pour restaurants · style Nuit", genre: "style", look: "nuit" },
-  { f: "bingoo-prisme", nom: "Prisme", quoi: "Doux et irisé", genre: "style", look: "prisme" },
-  { f: "bingoo-declic", nom: "Déclic", quoi: "Du chaos à l'ordre", genre: "style", look: "declic" },
-  { f: "bingoo-ere", nom: "Film produit", quoi: "Une nouvelle ère · style Clair", genre: "style", look: "clair" },
-];
 function TuileModele({ m, choisir, actif }) {
   const ref = useRef(null), src = m.paysage ? `/videos/paysage/${m.f}` : `/videos/${m.f}`;
   return (
@@ -117,7 +87,9 @@ export default function Motion() {
   // Les vidéos de l'espace ; une idée venue de l'accueil (type « vidéo ») est lancée tout de suite
   useEffect(() => {
     if (!ws?.id) return;
-    fn("r/videos-libres", { workspace_id: ws.id }).then((r) => { setVideos(r.videos ?? []); setSel((s) => s ?? r.videos?.[0] ?? null); }, () => setVideos([]));
+    // Une vidéo choisie depuis le chat de l'atelier (« Voir la vidéo ») s'ouvre directement
+    let voulue = null; try { voulue = localStorage.getItem("bingoo-video-choisie"); localStorage.removeItem("bingoo-video-choisie"); } catch { /* stockage indisponible */ }
+    fn("r/videos-libres", { workspace_id: ws.id }).then((r) => { setVideos(r.videos ?? []); setSel((s) => (voulue && (r.videos ?? []).find((v) => v.id === voulue)) ?? s ?? r.videos?.[0] ?? null); }, () => setVideos([]));
     const i = lire("bingoo-idee");
     if (monApp === undefined) return; // on attend de savoir s'il a un SaaS (ses écrans entrent dans la vidéo)
     if (!lance.current && i?.type === "video" && i.texte && Date.now() - Number(i.at ?? 0) < 2 * 864e5) {
@@ -129,6 +101,8 @@ export default function Motion() {
   useEffect(() => () => ecoute?.(), [ecoute]);
   useEffect(() => { bas.current?.scrollTo({ top: bas.current.scrollHeight, behavior: "smooth" }); }, [fil.length, busy]);
 
+  // Le format et la musique enregistrés avec la vidéo (une retouche « passe en carré », « pas de musique » les change)
+  useEffect(() => { if (!sel) return; if (FORMATS[sel.format]) setFormat(sel.format); setMusique(sel.script?.musique === "aucune" ? "aucune" : (m) => (m === "aucune" ? "energique" : m)); }, [sel?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // Les scènes sont calées sur le tempo de la musique choisie : chaque changement tombe sur un temps
   const script = useMemo(() => caleSurTempo(sel?.script, musique === "aucune" ? 0 : tempoMusique(musique, graineDe(sel?.script?.nom ?? sel?.id))), [sel?.script, sel?.id, musique]);
   // Le logo de la vidéo, chargé en image autorisée (sinon l'export serait bloqué par le navigateur)
@@ -303,6 +277,8 @@ export default function Motion() {
   const telecharger = async () => {
     setExport(0);
     try {
+      // La police d'abord : un export lancé avant son chargement dessinerait les textes dans une police de secours, plus large
+      await preparerPolice(police); try { await document.fonts.ready; } catch { /* sans API des polices */ }
       const { blob, ext } = await exporterVideo(canvas.current, dessinerA, setExport, musique === "aucune" ? null : musique, graine, duree, { ...(scenes ? { instants: (t) => sousInstants(script, t), coupes: coupesScenes(script), ...(Object.keys(clipsVideo).length ? { avant: (t) => calerClips(t, true) } : {}) } : {}), ...(voixSon ? { voix: voixSon } : {}) });
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
       a.download = `${String(script?.nom ?? "video").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-")}-${format}.${ext}`; a.click();

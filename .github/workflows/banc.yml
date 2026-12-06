@@ -1,0 +1,29 @@
+name: Banc de conversation
+# Les 100 demandes du chat de l'atelier (et leurs variantes), jouées sans IA par le vrai code, dans un vrai Chrome.
+# En CI, les modèles de sites absents de la fabrique sont lus dans la base (construction du groupe B).
+on:
+  workflow_dispatch:
+    inputs:
+      scenarios: { description: "Numéros séparés par des virgules (vide = tous)", required: false, default: "" }
+permissions:
+  contents: write
+jobs:
+  banc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: mkdir -p /tmp/banc && cd /tmp/banc && npm init -y > /dev/null && npm i --no-audit --no-fund preact@10.24.3 htm@3.1.1 @tailwindcss/browser@4.1.13 playwright-core@1.48.2 esbuild
+      - name: Jouer le banc
+        run: node scripts/banc/scenarios.mjs "${{ github.event.inputs.scenarios }}" | tee /tmp/banc/sortie.txt
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN2 || secrets.SUPABASE_ACCESS_TOKEN }}
+          CHROME: /usr/bin/google-chrome
+      - name: Publier le bilan sur la branche banc-resultats
+        if: always()
+        run: |
+          mkdir -p sortie && cp /tmp/banc/bilan.json /tmp/banc/sortie.txt sortie/ 2>/dev/null || true
+          cd sortie && git init -q && git checkout -q -b banc-resultats && git add -A && git -c user.name=robot -c user.email=robot@bingoo.fr commit -qm "Banc ${{ github.sha }}" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" banc-resultats

@@ -1242,6 +1242,11 @@ function nettoyerCoordonnees(el, inf) {
 // Styles posés par l'atelier (commandes sans IA) : par élément (data-bx) ou par genre sur une page / tout le site, pour tous
 // les écrans, le téléphone ou l'ordinateur. Les :not(#…) donnent à la règle plus de poids que celles des sections (#id h1 !important).
 const GENRES_STYLE = { boutons: ':is(.btn,.fb-go,[class*="fb-b"],button:not(.nav__toggle),a[class*="btn"],a[class*="cta"])', titres: ":is(h1,h2,h3)", textes: "p", images: "img", liens: 'a:not(.btn):not([class*="fb-b"]):not(.fb-go)', sections: ":is(main>section,main>.section)" };
+// La police choisie dans l'atelier passe avant celle écrite dans le CSS des modèles (font-family en dur dans leurs parties)
+function policesAtelier() {
+  const t = S.police_titres || S.police, x = S.police, q = (p) => '"' + String(p).replace(/[^A-Za-z0-9 ]/g, "") + '", system-ui, sans-serif';
+  return (t ? "[data-bingoo-section] :is(h1,h2,h3,h4,h5){font-family:" + q(t) + " !important}" : "") + (x ? "[data-bingoo-section] :is(p,li,a,button,span,small,strong,em,label,input,textarea,select,td,th,blockquote){font-family:" + q(x) + " !important}" : "");
+}
 function cssStyles(L) {
   const decl = (c) => { const o = [];
     if (c.couleur) o.push("color:" + c.couleur, "-webkit-text-fill-color:" + c.couleur); if (c.fond) o.push("background:" + c.fond); if (c.taille) o.push("font-size:" + c.taille + "px"); if (c.poids) o.push("font-weight:" + c.poids);
@@ -1298,8 +1303,10 @@ function SitePageGeneree({ onAuth, saas }) {
   useEffect(() => {
     const el = ref.current; if (!el) return;
     el.innerHTML = contenu; nettoyerDom(el);
-    { let st = document.getElementById("bingoo-styles"); if (!st) { st = document.createElement("style"); st.id = "bingoo-styles"; document.head.appendChild(st); } st.textContent = cssStyles(SITE.styles); }
+    { let st = document.getElementById("bingoo-styles"); if (!st) { st = document.createElement("style"); st.id = "bingoo-styles"; document.head.appendChild(st); } st.textContent = cssStyles(SITE.styles) + policesAtelier(); }
     if (!saas) brancherContact(el);
+    // Boutons de paiement à montant fixe (créés dans l'atelier) : le serveur ouvre le paiement Stripe avec le montant enregistré
+    el.querySelectorAll("[data-bingoo-paiement]").forEach((b) => { b.onclick = async (ev) => { ev.preventDefault(); ev.stopPropagation(); try { const r = await call("paiement-site", { id: b.getAttribute("data-bingoo-paiement"), retour: RETOUR() }); if (r?.url) allerVers(r.url); } catch (x) { toast(x.message, "bad"); } }; });
     // Atelier seulement (jamais le site public) : les photos d'exemple du modèle portent un badge, pour être remplacées
     if (B.apercu) el.querySelectorAll("img[data-bingoo-exemple]").forEach((img) => { const p = img.parentElement; if (!p || p.querySelector(":scope > .bingoo-badge-exemple")) return; if (getComputedStyle(p).position === "static") p.style.position = "relative"; const t = document.createElement("span"); t.className = "bingoo-badge-exemple"; t.textContent = "Photo d'exemple · clique pour mettre la tienne"; t.style.cssText = "position:absolute;left:12px;top:12px;z-index:5;padding:5px 10px;border-radius:999px;background:rgba(17,17,17,.82);color:#fff;font:600 12px/1.2 system-ui,sans-serif;pointer-events:none"; p.appendChild(t); });
     // Une page de site a peu de photos : chargées tout de suite (en différé, certaines restaient des cadres vides)

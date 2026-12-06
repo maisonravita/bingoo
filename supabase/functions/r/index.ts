@@ -65,6 +65,23 @@ async function relanceTroisJours() {
   return { vus: apps?.length ?? 0, envoyes };
 }
 /** Vidéo comprise dans la formule ce mois-ci (vidéos libres + vidéos pub déjà faites < quota du mois) */
+/** Pour le chat de l'atelier : les vidéos de l'espace (versions récentes), son logiciel construit (vrais écrans) et les crédits pris pour des vidéos */
+async function faitsVideo(ws: any, appId: string) {
+  const depuis = new Date(Date.now() - 30 * 864e5).toISOString();
+  const [{ data: vids }, { data: apps }, { data: cr }] = await Promise.all([
+    admin.from("saas_videos").select("id, format, script, texte, at").eq("workspace_id", ws.id).is("app_id", null).order("at", { ascending: false }).limit(6),
+    admin.from("saas_apps").select("id, spec").eq("workspace_id", ws.id).eq("statut", "pret").neq("id", appId).order("at", { ascending: false }).limit(5),
+    admin.from("credits").select("delta, motif, at").eq("workspace_id", ws.id).gte("at", depuis).or("motif.ilike.%vidéo%,motif.ilike.%video%").limit(50),
+  ]);
+  const s = (apps ?? []).find((x: any) => ((x.spec?.ecrans ?? []) as any[]).some((e) => e?.code) && x.spec?.type !== "site");
+  const max = limitesDe(ws.plan).videos ?? 0;
+  const { count } = await admin.from("activity").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).in("kind", ["video_libre", "video"]).gte("created_at", new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString());
+  return {
+    videos: vids ?? [],
+    saas: s ? { id: s.id, nom: String((s.spec as any)?.nom ?? ""), ecrans: ((s.spec as any).ecrans as any[]).filter((e) => e?.code && e?.titre && !e.public).map((e) => String(e.titre)).slice(0, 6) } : null,
+    creditsVideo: { pris: (cr ?? []).filter((x: any) => x.delta < 0).map((x: any) => ({ montant: -x.delta, at: x.at })), rendus: (cr ?? []).filter((x: any) => x.delta > 0).map((x: any) => ({ montant: x.delta, at: x.at })), comprises: { total: max, utilisees: count ?? 0 } },
+  };
+}
 async function videoComprise(wsId: string, plan?: string | null) {
   const max = limitesDe(plan).videos ?? 0;
   if (max <= 0) return false;
@@ -200,57 +217,8 @@ async function siteDepuisModele(ws: { id: string }, b: any, offert: boolean) {
       const t = await textesModele(m.id, { ...ap, nom, idee: String(b.texte ?? "").slice(0, 400) }).catch(() => null);
       for (const [o, n] of t ?? []) if (!paires.has(norm(o))) paires.set(norm(o).slice(0, 600), norm(n).slice(0, 600));
     } }
-  let spec = JSON.parse(JSON.stringify(modele));
-  spec.site.page.sections = spec.site.page.sections.map((sec: any) => typeof sec?.html !== "string" ? sec : ({ ...sec, html: sec.html.replace(/>([^<]+)</g, (tout: string, txt: string) => {
-    const n = paires.get(norm(txt)); if (!n) return tout;
-    const [, avant, , apres] = txt.match(/^(\s*)([\s\S]*?)(\s*)$/) ?? [];
-    return `>${avant ?? ""}${esc(n)}${apres ?? ""}<`;
-  }) }));
-  spec.site.page.nav = (spec.site.page.nav ?? []).map((x: any) => (x?.mot && paires.get(norm(String(x.mot))) ? { ...x, mot: paires.get(norm(String(x.mot))) } : x));
-  // Le nom du modèle devient celui du client, partout
-  const ancien = String(spec.nom ?? "").trim(), propre = nom.replace(/["\\]/g, "");
-  // Toutes les formes du nom du modèle (« Capuche », « CAPUCHE », « capuche ») ; son adresse e-mail d'exemple et la
-  // mention « modèle de la bibliothèque » disparaissent
-  if (ancien.length >= 3) {
-    const re = new RegExp(ancien.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
-    // Dans les textes seulement (jamais dans les adresses des photos, qui contiennent le nom du modèle en minuscules)
-    const remplace = (t: string) => t.replace(re, (x: string) => (x === x.toUpperCase() ? propre.toUpperCase() : propre));
-    spec.site.page.sections = spec.site.page.sections.map((sec: any) => typeof sec?.html !== "string" ? sec : ({ ...sec, html: sec.html.replace(/>([^<]+)</g, (_t: string, txt: string) => `>${remplace(txt)}<`).replace(/\b(alt|title|aria-label)="([^"]*)"/g, (_t: string, a: string, v: string) => `${a}="${remplace(v)}"`) }));
-    spec.site.page.nav = (spec.site.page.nav ?? []).map((x: any) => (x?.mot ? { ...x, mot: remplace(String(x.mot)) } : x));
-    for (const k of ["slogan", "pitch", "cible_courte"]) if (typeof spec[k] === "string") spec[k] = remplace(spec[k]);
-  }
-  spec.site.page.sections = spec.site.page.sections.map((sec: any) => typeof sec?.html !== "string" ? sec : ({ ...sec, html: sec.html
-    .replace(/\s*·\s*modèle de la bibliothèque Bingoo!/gi, "")
-    .replace(/<a\b[^>]*href="mailto:[^"]*"[^>]*>[^<]*<\/a>/gi, "")
-    .replace(/[\w.+-]+@[\w-]+\.(fr|com|net|io)\b/gi, "") }));
-  spec.nom = nom;
-  const c = String(b.couleur ?? "");
-  if (/^#[0-9a-f]{6}$/i.test(c)) { spec.couleur = c; if (spec.design?.couleurs) spec.design.couleurs.primary = c; }
-  spec.sans_badge = false; spec.offert = offert; spec.site.modele_site = m.id;
-  if (typeof b.apercu?.metier === "string" && b.apercu.metier.trim()) spec.site.metier = String(b.apercu.metier).trim().slice(0, 80);
-  else if (spec.site) delete spec.site.metier; // sinon le métier du modèle (« Centre médical, imagerie ») partait dans le titre Google
-  // Audit du 3 déc. 2026 : la fiche du modèle (présentation, accroche, atouts, FAQ, formules, données d'exemple) n'est jamais
-  // celle du client. Avant, « Cabinet Kinésia » se présentait à Google comme « Maison Rive, agence immobilière à Biarritz »,
-  // avec le téléphone d'exemple du modèle. On garde la page réécrite ; tout le reste part de ce que le client a dit.
-  { const apx = (b.apercu && typeof b.apercu === "object") ? b.apercu : {} as any;
-    const t = (x: unknown, n: number) => String(x ?? "").replace(/\s+/g, " ").trim().slice(0, n);
-    // Présentation : celle de l'aperçu, sinon le premier paragraphe du premier écran du site (déjà réécrit pour le client)
-    const h1 = spec.site.page.sections.find((x: any) => /<h1\b/i.test(String(x?.html ?? "")));
-    const lead = h1 ? t((String(h1.html).match(/<p\b[^>]*>([^<]{25,300})<\/p>/i) ?? [])[1], 260) : "";
-    spec.pitch = t(apx.pitch, 260) || lead || `${nom}${spec.site?.metier ? `, ${spec.site.metier}` : ""}`;
-    spec.slogan = t(apx.slogan, 120); spec.cible_courte = t(apx.metier, 80); spec.cible = t(apx.cible, 120);
-    spec.atouts = []; spec.faq = []; spec.formules = []; spec.probleme = "";
-    const prixDe = (x: unknown) => { const n = Number(String(x ?? "").replace(",", ".").replace(/[^\d.]/g, "")); return n > 0 ? n : null; };
-    const services = (Array.isArray(apx.services) ? apx.services : []).filter((x: any) => x?.titre).slice(0, 12)
-      .map((x: any, i: number) => ({ titre: t(x.titre, 80), description: t(x.description, 200), prix: prixDe(x.prix), ordre: i + 1, visible: true }));
-    spec.demo = { ...(spec.demo ?? {}), services, horaires: [], realisations: [], demandes: [], infos: [{ zone: t(apx.ville, 80), email: "", telephone: "", adresse: "" }] }; }
-  // 4 déc. 2026 : l'espace gérant du modèle gardait le métier du modèle (« Agence immobilière de prestige » sur un site de coach)
-  { const metier = String(spec.site?.metier || spec.cible_courte || "").trim().slice(0, 80);
-    spec.ecrans = (spec.ecrans ?? []).map((e: any) => {
-      const m0 = String(e.code ?? "").match(/^const V = (.*);\n/); if (!m0) return e;
-      try { const V = JSON.parse(m0[1]); if (metier) V.metier = metier; else delete V.metier; return { ...e, code: String(e.code).replace(/^const V = .*;\n/, `const V = ${JSON.stringify(V)};\n`) }; } catch { return e; }
-    }); }
-  delete spec.gen;
+  const { specDepuisModele } = await import("../_shared/site-depuis-modele.ts");
+  const spec = specDepuisModele(modele, m, { ...b, __offert: offert }, paires);
   const { DOMAINE_IDEE } = await import("../_shared/idee.ts");
   let { data: s } = await admin.from("saas").select("id").eq("domaine", DOMAINE_IDEE).maybeSingle();
   if (!s) ({ data: s } = await admin.from("saas").insert({ domaine: DOMAINE_IDEE, nom: "Idée libre", statut: "retire" }).select("id").single());
@@ -1646,6 +1614,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
         connexions: { adresses: (cx.liste ?? cx.adresses ?? []).length ?? 0, dernier_envoi: (cx.journal ?? [])[0] ?? null },
         visites: { sur30j: (vis ?? []).reduce((s: number, x: any) => s + Number(x.vues ?? 0), 0), jours: (vis ?? []).length },
         brouillon: !!a?.publie, version: a?.version ?? null, versions: vers ?? [],
+        ...(await faitsVideo(ws, app.id)),
       } };
     }
     if (b.quoi === "commandes") {
@@ -1682,6 +1651,25 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       await admin.from("saas_apps").update({ spec: r.spec, version, maj: new Date().toISOString() }).eq("id", app.id);
       await log(ws.id, "app_reglage", `Atelier : ${r.faits.join(" ; ").slice(0, 200)}`);
       return { ok: true, version_avant: Number(a!.version ?? 0), version, faits: r.faits };
+    }
+    // Logiciel : changements faits sans IA depuis le chat (règles de données, statut, seuil d'alerte, archivage)
+    if (b.quoi === "saas-ops") {
+      await quota(ws.id, "edition_directe", 300);
+      const { executerSaas, ErreurSaas } = await import("../_shared/saas-ops.ts");
+      const { data: a } = await admin.from("saas_apps").select("spec, version").eq("id", app.id).single();
+      if (!a?.spec || (a.spec as any).type === "site") throw new HttpError(400, "Ces changements servent aux logiciels construits par Bingoo!");
+      const ops = Array.isArray(b.ops) ? b.ops.slice(0, 10) : []; if (!ops.length) throw new HttpError(400, "Aucune modification à faire");
+      // Les fiches utiles : tableaux de projets (toutes les équipes), fiches de l'espace du créateur (archivage), fiches d'une règle d'unicité
+      const cols = [...new Set(ops.flatMap((o: any) => o.op === "statut-ajouter" ? ["tableaux"] : o.col ? [String(o.col)] : []))].slice(0, 4);
+      const { data: L } = cols.length ? await admin.from("saas_app_rows").select("id, espace_id, col, data, at").eq("app_id", app.id).in("col", cols).limit(3000) : { data: [] as any[] };
+      const { data: mem } = await admin.from("members").select("email").eq("workspace_id", ws.id);
+      const { data: adm } = await admin.from("saas_app_users").select("espace_id, email").eq("app_id", app.id).eq("role", "admin").in("email", (mem ?? []).map((m: any) => String(m.email).toLowerCase())).limit(1);
+      let r: any; try { r = executerSaas(a.spec, (L ?? []) as any, ops, { proprio: adm?.[0]?.espace_id ?? null }); } catch (e) { if (e instanceof ErreurSaas) throw new HttpError(400, (e as Error).message); throw e; }
+      for (const id of r.modifiees) { const l = r.lignes.find((x: any) => x.id === id); await admin.from("saas_app_rows").update({ data: l.data, maj: new Date().toISOString() }).eq("id", id).eq("app_id", app.id); }
+      const version = Number(a.version ?? 0) + 1;
+      await admin.from("saas_apps").update({ spec: r.spec, version, maj: new Date().toISOString() }).eq("id", app.id);
+      await log(ws.id, "app_reglage", `Atelier (logiciel) : ${ops.map((o: any) => o.op).join(", ")}`);
+      return { ok: true, version_avant: Number(a.version ?? 0), version, constats: r.constats, fiches: r.modifiees.length };
     }
     if (b.quoi === "croissance") return await o.appCroissance(app.id);
     if (b.quoi === "versions") {
@@ -2428,9 +2416,14 @@ JSON seul : { "objets": ["description anglaise courte et précise de l'objet 1 (
     const modeleVideo = (MODELES_VIDEO as Record<string, any>)[String(b.modele ?? "")] ?? null;
     // IA coupée ou déjà notée en panne : la version sans IA directement, sans même tenter l'IA
     const { iaEnPanne: enPanneVideo } = await import("../_shared/core.ts");
-    if (await enPanneVideo(ws.id)) {
+    // Depuis le chat de l'atelier (b.sans_ia) : jamais d'IA, même quand elle marche ; la phrase y a été comprise sans IA
+    const sansIA = b.sans_ia === true || await enPanneVideo(ws.id);
+    if (sansIA) {
       if (modeleVideo) sc = { ...modeleVideo, nom: produit?.nom || modeleVideo.nom, sans_ia: true };
-      else { const { videoSansIA } = await import("../_shared/motion-recettes.ts"); sc = videoSansIA(texte, String(b.look ?? ""), produit?.nom); }
+      else { const { videoSansIA } = await import("../_shared/motion-recettes.ts"); const nomV = produit?.nom || (b.marque?.nom ? String(b.marque.nom).slice(0, 40) : undefined); sc = videoSansIA(texte, String(b.look ?? ""), nomV); }
+      const { appliquerCreation } = await import("../_shared/video-sans-ia.ts");
+      const prefLogo = admin.storage.from("apps").getPublicUrl("images/").data.publicUrl;
+      sc = appliquerCreation(sc, { extras: b.extras && typeof b.extras === "object" ? b.extras : {}, marque: b.marque && typeof b.marque === "object" ? b.marque : {}, modele: modeleVideo, logosOk: (u) => u.startsWith(prefLogo) && /^[\w./:%-]+$/.test(u) });
     } else if (modeleVideo) {
       const { videoLibreRetouche } = await import("../_shared/app-video.ts");
       try { sc = await videoLibreRetouche(modeleVideo, `Refais EXACTEMENT cette vidéo pour une autre activité : ${texte}. Remplace le nom par celui de cette activité (s'il n'est pas donné, invente un nom court et crédible) et réécris TOUS les textes pour elle, avec ses mots à elle, à la même longueur. Garde le même nombre de scènes, le même ordre, les mêmes types, les mêmes durées, les mêmes fonds, le même style (look) et la même couleur, sauf si l'activité appelle clairement une autre couleur.`, texte); } catch (e) { const { estPanneIA } = await import("../_shared/core.ts"); if (!estPanneIA(e)) throw e; sc = { ...modeleVideo, nom: produit?.nom || modeleVideo.nom, sans_ia: true }; } // mode secours : le modèle tel quel
@@ -2482,6 +2475,20 @@ JSON seul : { "objets": ["description anglaise courte et précise de l'objet 1 (
     const s0: any = v0.script ?? {};
     const script = { ...s0, logo: logo ?? undefined, ...(logo && couleurFranche(b.couleur) ? { couleur: String(b.couleur) } : {}), note: undefined };
     const { data: v } = await admin.from("saas_videos").insert({ app_id: null, workspace_id: ws.id, format: v0.format, script, texte: v0.texte }).select("id, format, script, texte, at").single();
+    return v;
+  },
+  // Retouche calculée sans IA dans le navigateur (chat de l'atelier) : vérifiée ici, gardée comme nouvelle version
+  async "video-modifier-direct"(req, b) {
+    const { ws } = await requireMember(req, b.workspace_id);
+    await quota(ws.id, "video_retouche_directe", 200);
+    const { data: v0 } = await admin.from("saas_videos").select("id, format, script, texte").eq("id", String(b.video_id ?? "")).eq("workspace_id", ws.id).is("app_id", null).maybeSingle();
+    if (!v0) throw new HttpError(404, "Vidéo introuvable");
+    const { scriptVerifie } = await import("../_shared/video-sans-ia.ts");
+    const prefLogo = admin.storage.from("apps").getPublicUrl("images/").data.publicUrl;
+    let script: any; try { script = scriptVerifie(v0.script, b.script, (u) => u.startsWith(prefLogo) && /^[\w./:%-]+$/.test(u)); } catch (e) { throw new HttpError(400, (e as Error).message); }
+    const format = ["paysage", "carre", "vertical"].includes(b.format) ? b.format : v0.format;
+    const { data: v } = await admin.from("saas_videos").insert({ app_id: null, workspace_id: ws.id, format, script, texte: v0.texte }).select("id, format, script, texte, at").single();
+    await log(ws.id, "video_retouche_directe", `Vidéo retouchée (sans IA) : ${String(b.demande ?? "").slice(0, 80)}`);
     return v;
   },
   async "videos-libres"(req, b) {
