@@ -29,7 +29,7 @@ export const MODELES_SITE: ModeleSite[] = [
     mots: /vign|domaine|vin\b|vins\b|cave|caviste|ch[âa]teau|cuv[ée]e|d[ée]gustation|[œo]nolog|brasser|distill|ferme|producteur|terroir|mara[îi]ch|apicult|miel|olive|fromag|[ée]levage/ },
   { id: "ailleurs", nom: "Ailleurs", slug: "ailleurs-modele", pour: "Agence de voyages, tourisme",
     mots: /voyage|tourisme|s[ée]jour|circuit|excursion|vacances|destination|trek|safari|croisi[èe]re|guide|randonn|aventure|lune de miel|tour-?op[ée]rat/ },
-  { id: "atelier-meche", nom: "Atelier Mèche", slug: "atelier-meche-6i09", pour: "Salon de coiffure, ongles, maquillage",
+  { id: "atelier-meche", nom: "Atelier Mèche", slug: "atelier-meche-2j0d", pour: "Salon de coiffure, ongles, maquillage",
     mots: /coiff|salon de coiffure|onglerie|ongles|manucure|maquill|cils|sourcils|extensions?|perruqu|brushing|coloration|m[èe]ches/ },
   { id: "hotel-des-quais", nom: "Hôtel des Quais", slug: "hotel-des-quais-6u5r", pour: "Hôtel, gîte, hébergement",
     mots: /h[ôo]tel|g[îi]te|chambres? d.h[ôo]tes|h[ée]bergement|camping|r[ée]sidence|auberge|location (saisonni|de vacances|courte dur[ée]e)|courte dur[ée]e|airbnb|conciergerie|s[ée]jour/ },

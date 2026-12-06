@@ -1,6 +1,8 @@
 // La construction d'un site à partir d'un modèle de la bibliothèque, sans IA (offre gratuite, mode secours) : la page du
 // modèle, avec les textes du client quand ils ont été écrits, son nom partout, sa couleur, et ses prestations et ses prix
 // mot pour mot (jamais les tarifs d'exemple du modèle). Fonction pure : la route l'enregistre ensuite.
+import { executer } from "./atelier-commandes.ts";
+
 export function specDepuisModele(modele: any, m: { id: string; nom?: string }, b: any, paires: Map<string, string>) {
   const nom = String(b.nom ?? "").replace(/[<>"\\]/g, "").replace(/\s+/g, " ").trim().slice(0, 40) || "Mon site";
   const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -58,7 +60,16 @@ export function specDepuisModele(modele: any, m: { id: string; nom?: string }, b
   delete spec.gen;
   // Les prestations et les prix du client (« dès 45 €/jour », « Le menu à 9 € »), à la place de ceux du modèle
   const apx = (b.apercu && typeof b.apercu === "object") ? b.apercu : {} as any;
-  if (apx.sans_ia || apx.sans_prix) spec = appliquerPrestations(spec, Array.isArray(apx.services) ? apx.services : [], apx.sans_prix === true);
+  if (apx.sans_ia || apx.sans_prix) {
+    const S = Array.isArray(apx.services) ? apx.services : [];
+    const avant = JSON.stringify(spec.site.page.sections);
+    spec = appliquerPrestations(spec, S, apx.sans_prix === true);
+    // Un modèle sans aucun prix dans sa page (« Tablée ») : les prestations du client ont leur propre partie, à ses couleurs
+    if (JSON.stringify(spec.site.page.sections) === avant && S.some((x: any) => x?.titre)) {
+      const c = spec.design?.couleurs ?? {}, p = spec.design?.polices ?? {};
+      try { spec = executer(spec, [{ op: "partie-ajouter", genre: "tarifs", page: "accueil", contenu: { titre: "Nos prix", items: S.filter((x: any) => x?.titre).slice(0, 8).map((x: any) => [String(x.titre), "", apx.sans_prix ? "" : String(x.prix ?? "")]) }, theme: { fond: c.background, texte: c.foreground, accent: c.primary, surAccent: c.on_primary, titrePolice: p.titres, textePolice: p.texte } }]).spec; } catch { /* la page reste celle du modèle */ }
+    }
+  }
   return spec;
 }
 
