@@ -843,7 +843,7 @@ export default function Landing() {
         <section className="px-5 sm:px-10 pt-16 sm:pt-24 pb-10">
           <p className="ciel-mono text-center text-[11px] uppercase tracking-[.16em] text-ink">• À propos</p>
           <h2 className="mx-auto mt-5 max-w-[900px] text-center text-[32px] sm:text-[46px] font-medium leading-[1.12] tracking-[-.04em] text-ink">
-            Le constructeur qui transforme ton idée <span className="inline-grid h-[.9em] w-[.9em] place-items-center rounded-full bg-[#1E8BEA] align-[-.08em] text-white"><svg viewBox="0 0 24 24" className="h-[.5em] w-[.5em]" fill="currentColor" aria-hidden><path d="M12 2 14.6 9.4 22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6Z" /></svg></span> en site, logiciel <span className="text-[#9AA0AE]">et <span className="inline-grid h-[.9em] w-[.9em] place-items-center rounded-full bg-[#D9F96B] align-[-.08em] text-[#0B1B33]"><svg viewBox="0 0 24 24" className="h-[.5em] w-[.5em]" fill="currentColor" aria-hidden><path d="M8 5v14l11-7Z" /></svg></span> vidéo</span>
+            Le constructeur qui transforme ton idée en site, logiciel <span className="text-[#9AA0AE]">et vidéo</span>
           </h2>
           <DefileModeles nav={nav} />
         </section>
