@@ -157,11 +157,12 @@ function AiCosts({ rows }) {
 /** Tableau de bord de l'administrateur de la plateforme (accès vérifié côté serveur). */
 /** Phase 1 du plan : 10 clients payants, dont 6 avec au moins 2 rendez-vous dans leurs 30 premiers jours. */
 function Pilotes() {
-  const [rows, setRows] = useState(null);
-  const load = () => supabase.rpc("admin_pilotes").then(({ data }) => setRows(data ?? []));
+  const [rows, setRows] = useState(null), [reels, setReels] = useState(new Set());
+  // Audit 6 déc. 2026 : un payant = un vrai abonnement Stripe actif (pas une formule offerte ou posée à la main)
+  const load = () => Promise.all([supabase.rpc("admin_pilotes"), supabase.rpc("admin_payants_reels")]).then(([{ data }, { data: p }]) => { setReels(new Set((p ?? []).map((x) => (typeof x === "string" ? x : Object.values(x)[0])))); setRows(data ?? []); });
   useEffect(() => { load(); }, []);
   if (!rows) return null;
-  const payants = rows.filter((r) => !["essai"].includes(r.plan) && r.plan_status === "active");
+  const payants = rows.filter((r) => reels.has(r.workspace_id));
   const reussis = rows.filter((r) => Number(r.rdv_30j) >= 2);
   const aAppliquer = rows.flatMap((r) => (r.mois_offerts ?? []).map((p) => ({ ...p, ws: r.workspace_id, name: r.name })));
   return (

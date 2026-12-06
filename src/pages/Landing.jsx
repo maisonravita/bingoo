@@ -893,7 +893,7 @@ export default function Landing() {
                   <video src="/videos/paysage/atelio.mp4" poster="/videos/paysage/atelio.jpg" autoPlay muted loop playsInline preload="metadata" className="block aspect-video w-full object-cover" aria-label="Vidéo Atelio, assistant IA pour salons, style Lueur, faite par Bingoo!" />
                 </button>
                 <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
-                  <p className="text-[13.5px] text-white/60">Atelio · assistant IA pour salons · style Lueur</p>
+                  <p className="text-[13.5px] text-white/60">Atelio · réservation en ligne pour salons · style Lueur</p>
                   <button onClick={() => nav("/explorer/motion")} className="ciel-mono inline-flex items-center gap-3 rounded-full bg-white py-1.5 pl-5 pr-1.5 text-[11.5px] uppercase tracking-[.14em] text-[#0B1B33] hover:bg-white/90">Créer ma vidéo<span className="grid h-9 w-9 place-items-center rounded-full bg-[#D9F96B] text-[#0B1B33]"><Arrow /></span></button>
                 </div>
               </div>
