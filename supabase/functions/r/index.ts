@@ -32,6 +32,26 @@ async function secret(name: string) {
 }
 // Limites du mois par formule : voir LIMITES dans core.ts
 const quotaMois = (wsId: string, plan: string, kind: "construire" | "modifier") => limiteMois(wsId, plan, kind);
+/** Une modification faite depuis l'atelier sans IA compte comme une modification du mois (comme avec l'IA) ;
+ *  au-delà, elle coûte des crédits. rendreModification annule le décompte quand rien n'a été changé. */
+async function facturerModification(ws: any, libelle: string) {
+  let parCredit = false;
+  try { await quotaMois(ws.id, ws.plan, "modifier"); }
+  catch (e) {
+    if ((e as HttpError).status !== 402) throw e;
+    if (await creditsSolde(ws.id) < COUT_CREDITS.modification) throw new HttpError(402, estGratuit(ws.plan) ? `Les modifications ne sont pas comprises dans l'offre gratuite. ${SUITE_GRATUIT}` : `Tu as utilisé les modifications de ton mois. Une modification en plus = ${crTxt(COUT_CREDITS.modification)} : recharge tes crédits dans Abonnement.`);
+    await creditsDepenser(ws.id, COUT_CREDITS.modification, "Modification en plus");
+    parCredit = true;
+  }
+  const at = new Date(Date.now() - 1000).toISOString();
+  await log(ws.id, "modifier_app", `Modification (atelier) : ${String(libelle).slice(0, 120)}`);
+  return { parCredit, at };
+}
+async function rendreModification(ws: any, f: { parCredit: boolean; at: string }) {
+  const { data } = await admin.from("activity").select("id").eq("workspace_id", ws.id).eq("kind", "modifier_app").gte("created_at", f.at).order("created_at", { ascending: false }).limit(1);
+  if (data?.[0]) await admin.from("activity").delete().eq("id", data[0].id);
+  if (f.parCredit) await creditsRendre(ws.id, COUT_CREDITS.modification, "Modification non faite : crédits rendus");
+}
 // Projets compris : LIMITES.projets (Essentiel 1, Pro 3). Au-delà : 30 crédits un site, 60 un SaaS (les autres restent en ligne), ou le changement gratuit une fois dans l'année avec la durée de 12 mois.
 // Vérifié AVANT toute dépense d'IA (préparation et construction).
 async function autreSaas(ws: { id: string; periode?: string; plan?: string }) {
@@ -1641,14 +1661,18 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       let base = a!.spec;
       if (Number.isInteger(b.depuis) && Number(b.depuis) < Number(a!.version ?? 0)) { const { data: v } = await admin.from("saas_app_versions").select("spec").eq("app_id", app.id).eq("version", Number(b.depuis)).maybeSingle(); if (!v?.spec) throw new HttpError(409, "Cette version n'est plus dans l'historique : je ne peux pas repartir d'avant."); base = v.spec; }
       let r: { spec: any; faits: string[] };
+      // Le décompte d'abord (refusé s'il ne reste ni modification ni crédit) ; rendu si rien n'est changé
+      const fact = await facturerModification(ws, ops.map((o: any) => o?.fait ?? o?.op).join(" ; "));
       try { r = executer(base, ops); } catch (e) {
+        await rendreModification(ws, fact);
         const m = String((e as Error)?.message ?? e);
         if (m.startsWith("LIENS:")) return { liens: JSON.parse(m.slice(6)) };
         if (e instanceof ErreurCommande) throw new HttpError(400, m);
         throw e;
       }
       const version = Number(a!.version ?? 0) + 1;
-      await admin.from("saas_apps").update({ spec: r.spec, version, maj: new Date().toISOString() }).eq("id", app.id);
+      // « Tu ne paies jamais nos erreurs » : annulée dans les 48 h, cette modification est rendue (route restaurer)
+      await admin.from("saas_apps").update({ spec: r.spec, version, maj: new Date().toISOString(), paiement_modif: { version_avant: Number(a!.version ?? 0), at: fact.at } }).eq("id", app.id);
       await log(ws.id, "app_reglage", `Atelier : ${r.faits.join(" ; ").slice(0, 200)}`);
       return { ok: true, version_avant: Number(a!.version ?? 0), version, faits: r.faits };
     }
@@ -1664,10 +1688,11 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       const { data: L } = cols.length ? await admin.from("saas_app_rows").select("id, espace_id, col, data, at").eq("app_id", app.id).in("col", cols).limit(3000) : { data: [] as any[] };
       const { data: mem } = await admin.from("members").select("email").eq("workspace_id", ws.id);
       const { data: adm } = await admin.from("saas_app_users").select("espace_id, email").eq("app_id", app.id).eq("role", "admin").in("email", (mem ?? []).map((m: any) => String(m.email).toLowerCase())).limit(1);
-      let r: any; try { r = executerSaas(a.spec, (L ?? []) as any, ops, { proprio: adm?.[0]?.espace_id ?? null }); } catch (e) { if (e instanceof ErreurSaas) throw new HttpError(400, (e as Error).message); throw e; }
+      const fact = await facturerModification(ws, ops.map((o: any) => o?.op).join(", "));
+      let r: any; try { r = executerSaas(a.spec, (L ?? []) as any, ops, { proprio: adm?.[0]?.espace_id ?? null }); } catch (e) { await rendreModification(ws, fact); if (e instanceof ErreurSaas) throw new HttpError(400, (e as Error).message); throw e; }
       for (const id of r.modifiees) { const l = r.lignes.find((x: any) => x.id === id); await admin.from("saas_app_rows").update({ data: l.data, maj: new Date().toISOString() }).eq("id", id).eq("app_id", app.id); }
       const version = Number(a.version ?? 0) + 1;
-      await admin.from("saas_apps").update({ spec: r.spec, version, maj: new Date().toISOString() }).eq("id", app.id);
+      await admin.from("saas_apps").update({ spec: r.spec, version, maj: new Date().toISOString(), paiement_modif: { version_avant: Number(a.version ?? 0), at: fact.at } }).eq("id", app.id);
       await log(ws.id, "app_reglage", `Atelier (logiciel) : ${ops.map((o: any) => o.op).join(", ")}`);
       return { ok: true, version_avant: Number(a.version ?? 0), version, constats: r.constats, fiches: r.modifiees.length };
     }
@@ -1695,7 +1720,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
         if ((deja ?? 0) < 10) {
           const { data: acts } = await admin.from("activity").select("id").eq("workspace_id", ws.id).eq("kind", "modifier_app").gte("created_at", p.at);
           if (acts?.length) await admin.from("activity").delete().in("id", acts.map((x: any) => x.id));
-          const { data: depenses } = await admin.from("credits").select("delta").eq("workspace_id", ws.id).lt("delta", 0).in("motif", ["Modification en plus", "Écran en plus (atelier)"]).gte("created_at", p.at);
+          const { data: depenses } = await admin.from("credits").select("delta").eq("workspace_id", ws.id).lt("delta", 0).in("motif", ["Modification en plus", "Écran en plus (atelier)"]).gte("at", p.at);
           const n = -(depenses ?? []).reduce((t: number, x: any) => t + Number(x.delta || 0), 0);
           if (n > 0) await creditsRendre(ws.id, n, "Modification annulée : crédits rendus");
           await log(ws.id, "modif_rendue", `Modification annulée et rendue (${acts?.length ?? 0} modification(s), ${n} crédit(s))`);
@@ -2486,6 +2511,10 @@ JSON seul : { "objets": ["description anglaise courte et précise de l'objet 1 (
     const { scriptVerifie } = await import("../_shared/video-sans-ia.ts");
     const prefLogo = admin.storage.from("apps").getPublicUrl("images/").data.publicUrl;
     let script: any; try { script = scriptVerifie(v0.script, b.script, (u) => u.startsWith(prefLogo) && /^[\w./:%-]+$/.test(u)); } catch (e) { throw new HttpError(400, (e as Error).message); }
+    // Revenir à la version d'avant (« annule ») ne coûte rien ; toute autre retouche compte comme une modification
+    const avant = b.annuler === true ? (await admin.from("saas_videos").select("script").eq("workspace_id", ws.id).is("app_id", null).order("at", { ascending: false }).range(1, 6)).data ?? [] : [];
+    const retour = b.annuler === true && avant.some((x: any) => JSON.stringify(x.script?.scenes) === JSON.stringify(script.scenes));
+    if (!retour) await facturerModification(ws, `vidéo : ${String(b.demande ?? "").slice(0, 100)}`);
     const format = ["paysage", "carre", "vertical"].includes(b.format) ? b.format : v0.format;
     const { data: v } = await admin.from("saas_videos").insert({ app_id: null, workspace_id: ws.id, format, script, texte: v0.texte }).select("id, format, script, texte, at").single();
     await log(ws.id, "video_retouche_directe", `Vidéo retouchée (sans IA) : ${String(b.demande ?? "").slice(0, 80)}`);

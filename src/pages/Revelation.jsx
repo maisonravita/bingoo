@@ -715,7 +715,8 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     try {
       const v = r.video.action === "creer"
         ? await fn("r/video-creer", { workspace_id: ws.id, sans_ia: true, texte: r.video.texte ?? `Vidéo pour ${app?.spec?.nom ?? "mon activité"}`, format: r.video.format ?? "vertical", ...(r.video.look ? { look: r.video.look } : {}), ...(r.video.modele ? { modele: r.video.modele } : {}), ...(r.video.app_id ? { app_id: r.video.app_id } : {}), extras: r.video.extras ?? {}, marque: r.video.marque ?? {} })
-        : await fn("r/video-modifier-direct", { workspace_id: ws.id, video_id: r.video.video_id, script: r.video.script, format: r.video.format, demande: r.faits?.join(" ; ") ?? "" });
+        : await fn("r/video-modifier-direct", { workspace_id: ws.id, video_id: r.video.video_id, script: r.video.script, format: r.video.format, demande: r.faits?.join(" ; ") ?? "", ...(r.intention === "annuler" ? { annuler: true } : {}) });
+      majConso();
       faitsRef.current = {}; videoMemoRef.current = { ...videoMemoRef.current, ...(r.video.action === "modifier" ? { avant: r.video.video_id } : {}) };
       const ecart = verifierVideo(r.video, v);
       maj({ etat: "ok", sansIA: true, faits: r.faits, video: v, ...(ecart ? { avertissement: `Enregistré, mais ${ecart}.` } : {}) });
@@ -727,7 +728,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     ajouter({ etat: "encours-sansia" }); setOccupe(true);
     const maj = (o) => setEchanges((l) => l.map((x, k) => (k === n ? { ...x, ...o } : x)));
     try {
-      const res = await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "saas-ops", ops: r.saas.ops });
+      const res = await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "saas-ops", ops: r.saas.ops }); majConso();
       faitsRef.current = {}; await recharger();
       maj({ etat: "ok", sansIA: true, faits: [...(r.faits ?? []), ...(res?.constats ?? [])], ...(res?.ecart ? { avertissement: res.ecart } : {}) });
     } catch (e) { maj({ etat: "ko", erreur: e.message }); } finally { setOccupe(false); }
@@ -822,7 +823,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     ajouter({ etat: "encours-sansia" }); setOccupe(true);
     const maj = (o) => setEchanges((l) => l.map((x, k) => (k === n ? { ...x, ...o } : x)));
     try {
-      const res = await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "commandes", ops: r.ops, ...(opts.depuis ? { depuis: opts.depuis } : {}) });
+      const res = await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "commandes", ops: r.ops, ...(opts.depuis ? { depuis: opts.depuis } : {}) }); majConso();
       if (res.publie && !res.version) { maj({ etat: "ok", faits: r.faits, sansIA: true }); await recharger(); faitsRef.current = {}; return true; }
       faitsRef.current = {};
       if (res.liens) { attenteRef.current = { texte: t, candidats: [], liens: true, choix: [{ label: "Supprimer quand même", texte: t, confirmeLiens: true }, { label: "Plutôt la retirer du menu", texte: t.replace(/\b(supprime|efface|enl[eè]ve|vire)\b/i, "retire") + " du menu" }] }; maj({ etat: "choix", question: `Cette page est reliée depuis ${res.liens.length} endroit${res.liens.length > 1 ? "s" : ""} du site (${res.liens.slice(0, 3).join(", ")}). Si je la supprime, ces liens mèneront à l'accueil.`, choix: [{ label: "Supprimer quand même", texte: t, confirmeLiens: true }, { label: "Plutôt la retirer du menu", texte: t.replace(/\b(supprime|efface|enl[eè]ve|vire)\b/i, "retire") + " du menu" }] }); return true; }
