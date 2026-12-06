@@ -258,7 +258,7 @@ export function genrePartie(d) {
   const objet = reste.replace(/^(section|partie|bloc|rubrique|zone|encart|espace)s?\s*(de |d'|des |du |avec |pour |sur |"|«)?\s*(la |les |le |l'|une |un |nos |notre |mes |mon )?/, "");
   if (!parti && /^(bouton|titre|sous-titre|paragraphe|texte|phrase|image|photo|lien|carte(?! avec)|ligne|question)s?\b/.test(objet)) return null;
   for (const [g, re, nom] of GENRES_PARTIE) if (re.test(objet.slice(0, 60))) return { genre: g, nom, parti };
-  return parti ? { genre: "texte", nom: "Texte", parti } : null;
+  return parti ? { genre: "texte", nom: "Texte", parti, objet } : null;
 }
 const minus = (t) => String(t || "").charAt(0).toLowerCase() + String(t || "").slice(1);
 function contenuPartie(g, ctx, brut) {
@@ -418,7 +418,11 @@ export const COMMANDES = [
 
   // Parties entières
   { nom: "partie-ajouter", motifs: [VERBE_AJOUT, /^(une?|des|d'autres|une autre)\s/], si: (d) => !/\bpage\b/.test(d) && !/\b(a jour|change|modifie|corrige|actualise)\b/.test(d) && !/-(la|le|les)\b/.test(d) && !/\bmenu\b/.test(d) && !!genrePartie(d), faire: (d, brut, ctx) => {
-    const { genre, nom } = genrePartie(d), S = ctx.inv?.sections ?? [], page = ctx.inv?.page || "accueil";
+    const { genre, nom, objet } = genrePartie(d), S = ctx.inv?.sections ?? [], page = ctx.inv?.page || "accueil";
+    // « Une section avec un petit jeu où le visiteur devine… » : ce contenu-là ne s'invente pas sans IA. Pas de partie vide
+    // annoncée comme faite : l'IA s'en charge si elle est là, sinon on le dit et on propose la partie de texte.
+    if (genre === "texte" && String(objet ?? "").replace(/["«»]/g, "").trim().split(/\s+/).filter(Boolean).length >= 3)
+      return { manque: true, reponse: `Une partie qui contient « ${String(brut).replace(/^.*?\b(section|partie|bloc|rubrique|zone|encart)s?\s+(avec|de|d'|pour|sur|où)?\s*/i, "").replace(/["«»]/g, "").trim().slice(0, 80)} » doit être construite par Bingoo! : ce n'est pas une modification directe. Je peux ajouter une partie de texte vide, que tu remplis en cliquant dessus.`, choix: [{ label: "Ajouter une partie de texte", texte: "ajoute une section texte" }, { label: "Confier à Bingoo!", ia: true, texte: brut }] };
     const deja = genre === "texte" ? null : S.filter((s) => !s.menu).find((s) => { const n = norm(`${s.id} ${s.titre ?? ""}`); return (GENRES_PARTIE.find((x) => x[0] === genre)?.[1] ?? /$^/).test(n) || (genre === "faq" && /question|faq/.test(n)) || (genre === "apropos" && /propos|histoire|qui/.test(n)); });
     const encore = /\b(une autre|un autre|deuxieme|seconde|encore une|nouvelle)\b/.test(d);
     if (deja && !encore) return { question: `Il y a déjà une partie ${nom} sur la page (« ${deja.titre || deja.id} »). Que veux-tu faire ?`, choix: [
@@ -784,7 +788,7 @@ export function analyser(texte, ctx0 = {}) {
     if (!res) return { inconnu: true, compris, morceau: brut, idees: idees(d, ctx, brut) };
     if (res.apercu && res.remesurer) return { apercu: res.apercu, remesurer: true };
     if (res.annuler || res.retablir) { if (morceaux.length > 1) return { erreur: "Demande « annule » ou « rétablis » seule, dans un message à part." }; return res; }
-    if (res.choix && !res.question) { const L = res.choix.map((e) => cap(decrire(e))); return { choix: res.choix.map((e, i) => ({ label: L.filter((x) => x === L[i]).length > 1 ? `${L[i]} — ${L.slice(0, i + 1).filter((x) => x === L[i]).length}${L.slice(0, i + 1).filter((x) => x === L[i]).length === 1 ? "er" : "e"} sur la page` : L[i], texte, cle: e.cle })), question: "Il y en a plusieurs. Lequel ?", demande: texte }; }
+    if (res.choix && !res.question && !res.reponse) { const L = res.choix.map((e) => cap(decrire(e))); return { choix: res.choix.map((e, i) => ({ label: L.filter((x) => x === L[i]).length > 1 ? `${L[i]} — ${L.slice(0, i + 1).filter((x) => x === L[i]).length}${L.slice(0, i + 1).filter((x) => x === L[i]).length === 1 ? "er" : "e"} sur la page` : L[i], texte, cle: e.cle })), question: "Il y en a plusieurs. Lequel ?", demande: texte }; }
     if (res.question || res.erreur) return res;
     if (!Array.isArray(res.ops)) return res; // une réponse sans opération (« ce titre est déjà court ») : rendue telle quelle
     if (res.apercu) apercu = res.apercu;
