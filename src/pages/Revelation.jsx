@@ -705,6 +705,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     if (!frais && faitsRef.current.app === app.id && Date.now() - faitsRef.current.at < 60e3) return faitsRef.current.f;
     try { const f = (await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "faits" }))?.faits ?? null; faitsRef.current = { app: app.id, at: Date.now(), f }; return f; } catch (_) { return null; }
   };
+  const sansIAEnCours = useRef(false);
   const commandeSansIA = async (t, el, imgs, opts = {}) => {
     const sp = app?.spec;
     // Logiciels et applis : réponse précise sans IA (ou ce qui manque, dit clairement) ; jamais d'appel automatique à l'IA
@@ -715,6 +716,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
       return true;
     }
     if (sp?.type !== "site" || !sp?.site?.page?.sections) return false;
+    setDemande(""); // la phrase quitte la zone de saisie tout de suite (pas de double envoi pendant la lecture de l'aperçu)
     // L'aperçu peut être en train de se recharger : on réessaie quelques secondes ; jamais de bascule vers l'IA
     let inv = null; for (let k = 0; k < 5 && !inv; k++) { inv = await inventaireApercu(opts.page); if (!inv) await attendre(1500); }
     if (!inv) { setEchanges((l) => [...l, { moi: opts.affiche ?? t, element: el?.description, etat: "inconnu", morceau: "", info: "", images: imgs, el, apercu: true }]); setDemande(""); return true; }
@@ -788,7 +790,11 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     const imgs = attendue ? attendue.images : jointes, el = attendue ? attendue.element : (opts.el ?? element);
     // D'abord le moteur de commandes, sans IA ; l'IA seulement si le membre la demande (bouton « Confier à l'IA »)
     // (une demande mise en file pendant qu'une autre s'appliquait passe aussi d'abord par le moteur)
-    if (!opts.ia && !attendue?.ia && fini && !occupe && !testEnCours && await commandeSansIA(t, el, imgs, opts)) { setElement(null); return; }
+    if (!opts.ia && !attendue?.ia && fini && !occupe && !testEnCours) {
+      if (sansIAEnCours.current) return; sansIAEnCours.current = true;
+      let fait = false; try { fait = await commandeSansIA(t, el, imgs, opts); } finally { sansIAEnCours.current = false; }
+      if (fait) { setElement(null); return; }
+    }
     // Bingoo! est occupé (ou construit encore) : la demande attend son tour dans la file
     // Mode plan : d'abord le plan (gratuit, rien n'est modifié), le membre valide ensuite
     if (!attendue && modePlan && fini) {
