@@ -244,7 +244,11 @@ function aplatSansPhoto(img) {
   const tmp = document.createElement("span"); tmp.style.color = "var(--c, #4F46E5)"; document.body.appendChild(tmp);
   const base = rgbDe(getComputedStyle(tmp).color); tmp.remove();
   const k = N_SANS_PHOTO++, noir = [12, 12, 14], blanc = [255, 255, 255];
-  const fonce = hexDe(melange(base, noir, 0.55 + (k % 3) * 0.08)), milieu = hexDe(melange(base, noir, 0.12 * (k % 2))), clair = hexDe(melange(base, blanc, 0.45 + (k % 4) * 0.08));
+  // 7 déc. 2026 (Jean : « pourquoi ça met le fond noir ») : l'aplat n'était jamais plus clair que 55 % de noir, donc noir dès que la
+  // couleur de marque est sombre. Maintenant on n'assombrit que le nécessaire pour que le texte blanc posé dessus reste lisible.
+  const lum = (r) => { const f = (v) => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(r[0]) + .7152 * f(r[1]) + .0722 * f(r[2]); };
+  let t = 0; while (t < .8 && lum(melange(base, noir, t)) > .2) t += .05;
+  const fonce = hexDe(melange(base, noir, Math.min(.85, t + (k % 3) * .04))), milieu = hexDe(melange(base, noir, t * .35 * (k % 2))), clair = hexDe(melange(base, blanc, 0.45 + (k % 4) * 0.08));
   const ax = [18, 78, 32, 64, 50][k % 5], ay = [22, 30, 74, 68, 16][k % 5], bx = 100 - ax, by = 100 - ay;
   const lettre = String(img.alt || document.title || "").trim().replace(/[^A-Za-zÀ-ÿ0-9]/g, "").slice(0, 1).toUpperCase();
   const police = (getComputedStyle(document.documentElement).getPropertyValue("--fh") || "Georgia, serif").replace(/"/g, "'");
