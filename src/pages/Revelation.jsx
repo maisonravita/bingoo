@@ -1182,11 +1182,11 @@ export function Chantier({ ws, nav, init, atelier = false }) {
               {fini && !occupe && !demande && echanges.length > 0 && <div className="mb-1.5 flex gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]">{(estSite ? IDEES_SITE : IDEES_SAAS).map((x) => <button key={x} type="button" onClick={() => { setDemande(x); saisieRef.current?.focus(); }} className="shrink-0 rounded-full border border-line bg-white px-3 py-1 text-[12px] font-medium text-ink-soft hover:border-ink/30 hover:text-ink">{x}</button>)}</div>}
               <textarea ref={saisieRef} value={demande} onChange={(e) => setDemande(e.target.value)} disabled={!app} rows={2}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); envoyer(); } }}
-                placeholder={!fini ? `Écris déjà ta première demande : ${NOM_MASCOTTE} la lance dès que la construction est finie` : occupe ? "Écris la suivante : elle attend son tour" : element ? "Que veux-tu changer sur cet élément ?" : `Demande un changement à Bingoo!…`}
+                placeholder={!fini ? `Écris déjà ta première demande : ${NOM_MASCOTTE} la lance dès que la construction est finie` : occupe ? "Écris la suivante : elle attend son tour" : element ? "Que veux-tu changer sur cet élément ?" : `Demande un changement à ${NOM_MASCOTTE}…`}
                 className="block w-full resize-none bg-transparent px-1.5 text-[14.5px] outline-none placeholder:text-ink-faint" />
               <div className="mt-1.5 flex items-center gap-2">
                 <select value={ecran} onChange={(e) => setEcran(e.target.value)} disabled={!fini} className="min-w-0 max-w-[60%] truncate rounded-lg border border-line bg-[#FCFBF9] px-2 py-1 text-[12.5px] text-ink-soft">
-                  <option value="">Où : Bingoo! choisit</option>
+                  <option value="">Où : {NOM_MASCOTTE} choisit</option>
                   {ecrans.map((e) => <option key={e.id} value={e.id}>Où : {e.titre}</option>)}
                 </select>
                 <input ref={fichierRef} type="file" accept="image/png,image/jpeg,image/webp" multiple className="hidden" onChange={(e) => { joindre(e.target.files); e.target.value = ""; }} />
