@@ -76,10 +76,6 @@ export default function Realisations() {
       </section>
 
       <main className="mx-auto max-w-[1240px] px-5 sm:px-8 pt-10 pb-24">
-        {/* 4 déc. 2026 (Jean : « rajoute-les aux modèles ») : toutes les vidéos en motion design, avant les sites */}
-        <h2 className="text-[26px] sm:text-[32px] font-medium tracking-[-.035em] text-ink">Vidéos en motion design <span className="text-ink-soft">({VIDEOS_RANGS[0].length})</span></h2>
-        <p className="mt-1.5 text-[15px] text-ink-soft">Choisis un style : Bingoo! refait la même vidéo pour ton activité.</p>
-        <div className="mt-5 mb-12 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">{VIDEOS_RANGS[0].map((v) => <CarteVideo key={v[0]} v={v} nav={nav} />)}</div>
         <h2 className="mb-5 text-[26px] sm:text-[32px] font-medium tracking-[-.035em] text-ink">Sites, blogs et logiciels</h2>
         {/* 5 déc. 2026 (Jean, capture d'Arturium) : chaque modèle en entier, en colonnes de hauteurs libres ; au survol l'aperçu descend dans la page */}
         <div className="columns-1 gap-5 sm:columns-2 lg:columns-3">
@@ -95,6 +91,10 @@ export default function Realisations() {
             </button>); })}
         </div>
         <style>{`.apercu-long{transition:transform 5s cubic-bezier(.45,0,.3,1)}.group:hover .apercu-long{transform:translateY(calc(-1 * var(--descente)))}@media (prefers-reduced-motion: reduce){.apercu-long{transition:none}}`}</style>
+        {/* 7 déc. 2026 (Jean : « Afficher plus ne montre que les vidéos ») : les sites d'abord, les vidéos en motion design à la suite */}
+        <h2 className="mt-14 text-[26px] sm:text-[32px] font-medium tracking-[-.035em] text-ink">Vidéos en motion design <span className="text-ink-soft">({VIDEOS_RANGS[0].length})</span></h2>
+        <p className="mt-1.5 text-[15px] text-ink-soft">Choisis un style : Bingoo! refait la même vidéo pour ton activité.</p>
+        <div className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">{VIDEOS_RANGS[0].map((v) => <CarteVideo key={v[0]} v={v} nav={nav} />)}</div>
       </main>
     </div>
   );
