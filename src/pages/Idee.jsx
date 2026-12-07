@@ -236,14 +236,7 @@ function ModeleReel({ ap, choisir, nom, logo, textes, ecrit }) {
             : <div className="h-full animate-pulse bg-[#F6F5F2]" />}
         </div>
       </div>
-      {ms.length > 1 && <div className="mt-3 grid grid-cols-3 gap-2">
-        {ms.map((x) => (
-          <button key={x.id} type="button" onClick={() => choisir(x.id)} className={cx("overflow-hidden rounded-xl border-2 bg-white text-left transition", x.id === m?.id ? "border-[#1765E8]" : "border-line hover:border-ink/30")}>
-            <div className="h-16 bg-[#F6F5F2] bg-cover bg-center" style={x.photo ? { backgroundImage: `url(${x.photo})` } : undefined} />
-            <p className="px-2 pt-1.5 text-[12.5px] font-bold leading-tight">{x.nom}</p>
-            <p className="px-2 pb-1.5 text-[11px] text-ink-faint leading-tight">{x.pour}</p>
-          </button>))}
-      </div>}
+      {/* 7 déc. 2026 (Jean : « les mockups qu'il propose, je ne veux plus en voir ») : Mingoo choisit le modèle seul, plus de choix entre trois */}
     </div>
   );
 }
