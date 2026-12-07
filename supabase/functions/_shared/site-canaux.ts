@@ -16,9 +16,10 @@ export function brancherCanaux(spec: any, brief: string): void {
       const parSections = [site.page.sections, ...(Array.isArray(site.pages) ? site.pages.map((p: any) => p.sections ?? []) : [])];
       for (const L of parSections) for (const s of L) {
         if (typeof s?.html !== "string") continue;
-        s.html = s.html.replace(/<a\b([^>]*?)\shref="(#(?:commander|contact|reserver)?|#page:[a-z0-9-]+)"([^>]*)>([\s\S]*?)<\/a>/gi, (m: string, a: string, _h: string, c: string, inner: string) => {
-          const t = sansAcc(inner.replace(/<[^>]+>/g, " "));
-          return /whatsapp|commander|passer commande|je commande/.test(t) ? `<a${a} href="${wa}" target="_blank" rel="noopener"${c}>${inner}</a>` : m;
+        s.html = s.html.replace(/<a\b([^>]*?)\shref="(#[a-z0-9:-]*)"([^>]*)>([\s\S]*?)<\/a>/gi, (m: string, a: string, _h: string, c: string, inner: string) => {
+          const t = sansAcc(inner.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+          // « Commander sur WhatsApp » mène à WhatsApp ; « Comment commander » reste une ancre vers l'explication
+          return /whatsapp/.test(t) || /^(commander|passer commande|je commande)\b/.test(t) ? `<a${a} href="${wa}" target="_blank" rel="noopener"${c}>${inner}</a>` : m;
         });
       }
       site.coordonnees = { ...(site.coordonnees ?? {}), whatsapp: n };
