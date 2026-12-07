@@ -95,7 +95,7 @@ const base = "https://www.bingoo.fr/mcp"; // www : bingoo.fr redirige, et une re
         <div>
           <span className="inline-flex items-center gap-2 rounded-full bg-accent-soft px-3 py-1 text-[12.5px] font-bold text-accent-dark">✦ Avec Claude, ChatGPT, Le Chat, Gemini, Perplexity…</span>
           <h1 className="mt-4 text-[38px] sm:text-[52px] font-black leading-[1.02] tracking-tight" style={HF}>Ton assistant construit.<br />Bingoo! met en ligne.</h1>
-          <p className="mt-4 max-w-xl text-[16.5px] leading-relaxed text-ink-soft">Branche Bingoo! sur ton assistant en 2 minutes, quel qu'il soit. Il trouve un SaaS qui marche déjà, conçoit ta version avec toi, écran par écran, sans limite. Bingoo! l'héberge, la vérifie et la publie.</p>
+          <p className="mt-4 max-w-xl text-[16.5px] leading-relaxed text-ink-soft">Branche Bingoo! sur ton assistant en 2 minutes, quel qu'il soit. Il conçoit ton SaaS avec toi, écran par écran, sans limite. Bingoo! l'héberge, la vérifie et la publie.</p>
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <a href="#etapes" className="rounded-full bg-ink px-6 py-3 text-[15px] font-bold text-white hover:bg-ink/90">{etape === 1 ? "Commencer" : etape === 2 ? "Continuer à l'étape 2" : "Voir ma demande"}</a>
             <button onClick={() => nav("/explorer/modeles")} className="text-[14px] font-semibold text-ink-soft underline-offset-4 hover:underline">Pas d'assistant ? Bingoo! construit seul →</button>

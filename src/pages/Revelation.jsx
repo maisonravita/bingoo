@@ -238,7 +238,7 @@ export default function Revelation({ paramsDe }) {
             {lent && <p className="mt-6 max-w-md text-[14px] text-ink-soft">C'est plus long que d'habitude. Recharge la page dans une minute ; si rien ne change, écris-nous à bingoo@maisonravita.fr.</p>}
           </div>
         ) : !liste?.length ? (
-          <Navigate to="/explorer/copier" replace />
+          <Navigate to="/explorer/projets" replace />
         ) : (
           <>
             <div className="text-center">
@@ -963,7 +963,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     return () => window.removeEventListener("message", ecoute);
   }, [robotActif]); // eslint-disable-line react-hooks/exhaustive-deps
   // Dans l'atelier, le SaaS existe déjà : pas besoin du SaaS d'origine (un SaaS lancé depuis une idée n'en a pas)
-  if (!c.domaine && !(atelier && c.app)) return <Navigate to="/explorer/copier" replace />;
+  if (!c.domaine && !(atelier && c.app)) return <Navigate to="/explorer/projets" replace />;
   // Lignes de préparation : jamais « analyse des pages de… » pour une idée (il n'y a pas de SaaS d'origine)
   const lect = c.idee && c.type === "outil" ? ["Lecture de ton idée et de ton aperçu", "Choix de l'allure : fond, couleurs, typographie"] : c.idee && c.type === "site" ? ["Lecture de ton idée et de ton aperçu", "Écriture des textes de ton site : accroche, services, prix, horaires"] : c.idee ? ["Lecture de ton idée et de ton aperçu", "Préparation du plan : écrans, données, formules"] : LECTURE(c.nom);
   const lignes = [

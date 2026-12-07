@@ -80,7 +80,7 @@ export default function Explorer({ domaine: fixe }) {
   if (d === "idee") return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><IdeePage /></Suspense>;
   if (d === "copie") return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><CopiePage /></Suspense>;
   if (d === "modeles") return <><Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><Modeles /></Suspense></>;
-  if (estInvite(session) && d !== "trouver") return <Navigate to="/explorer/trouver" replace />;
+  if (estInvite(session)) return <Navigate to="/explorer/idee" replace />;
   // Après le paiement : le flou disparaît, puis Bingoo! construit le SaaS choisi
   if (d === "revelation") return <Suspense fallback={null}><Revelation paramsDe={paramsDe} /></Suspense>;
   // L'espace de son SaaS : accueil, atelier (plein écran), premiers clients, vidéo pub, réglages, dossier
@@ -90,6 +90,8 @@ export default function Explorer({ domaine: fixe }) {
   if (["mon-saas", "nouveau", "atelier", "clients", "methodes", "tiktok", "video", "reglages-saas", "dossier"].includes(d) && ws) return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><MonSaas page={d} /></Suspense>;
   // « Mon espace » d'un compte sans abonnement (un compte payé a son accueil de projet)
   if (d === "espace") return <Navigate to="/explorer/projets" replace />;
+  // 7 déc. 2026 (Jean) : plus de moteur de recherche ni de bibliothèque de SaaS ; seule la construction reste
+  if (!["lancer", "demande", "connecteur"].includes(d ?? "")) return <Navigate to="/explorer/projets" replace />;
   // Avant le paiement, avec un compte gratuit : explorer est ouvert (liste, niches, classement, ce qui monte, chiffres),
   // la fiche complète, les pubs, la veille et la construction sont réservées à l'abonnement
   if (ws && !estPaye(ws)) {

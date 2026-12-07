@@ -9,7 +9,7 @@ import { legalReady } from "./Legal";
 import ResultatsBingoo from "../components/ResultatsBingoo";
 import { Fenetre } from "../components/VitrineAccueil";
 import { supabase } from "../lib/supabase";
-import { BingooIA, BaseSaaS } from "../components/VitrineBase";
+import { BingooIA } from "../components/VitrineBase";
 import { MODELES_SITE } from "../../supabase/functions/_shared/site-modeles-liste.ts";
 import LONGUES from "../data/vitrineLongue.json";
 
@@ -473,7 +473,6 @@ function DefileModeles({ nav }) {
 // Le champ d'idée s'écrit tout seul tant qu'il est vide (29 nov. 2026, demande de Jean) : une phrase tapée lettre à lettre,
 // effacée, puis la suivante, pour montrer tout ce que Bingoo! sait faire. Mouvement réduit : les phrases changent sans frappe.
 const PHRASES_TAPEES = [
-  "Copie-moi ce SaaS à succès…",
   "Crée-moi un site pour mon salon de coiffure",
   "Crée-moi une app web de prise de rendez-vous",
   "Crée-moi un simulateur de prix pour mes clients",
@@ -616,9 +615,6 @@ export function IdeeHero({ nav, nb, adresse = false }) {
         <button key={t} type="button" onClick={() => { setChoix(null); setSite(null); setTexte(t); setTimeout(() => zone.current?.focus(), 30); }} className="rounded-full border border-line bg-white px-4 py-2 text-[14px] font-medium text-ink transition hover:border-ink/30">{t}</button>
       ))}
     </div>
-    <p className="hero-in mt-5 text-center" style={{ animationDelay: ".28s" }}>
-      <button type="button" onClick={() => nav("/decouvrir")} className="inline-flex items-center gap-2 rounded-full border border-ink bg-ink px-5 py-2.5 text-[15px] font-semibold text-white transition hover:bg-black">Pas d'idée ? Pars d'un SaaS qui gagne déjà de l'argent <Arrow className="h-3.5 w-3.5" /></button>
-    </p>
     </>}
     <p className="sr-only">{nb ? `${nb} SaaS et applis suivis par Bingoo!` : ""}</p>
   </>);
@@ -804,7 +800,7 @@ export default function Landing() {
         <div className={cx("mx-auto flex h-[58px] max-w-[1240px] items-center justify-between gap-3 rounded-full pl-5 pr-2 text-white transition-all", defile ? "bg-[#0B3F8F]/90 backdrop-blur shadow-[0_18px_40px_-20px_rgba(0,20,60,.6)]" : "bg-transparent")}>
           <button onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} aria-label="Bingoo!, haut de page" className="shrink-0"><img src={mascotte} alt="Bingoo!" className="h-8 w-auto select-none" draggable={false} /></button>
           <nav aria-label="Navigation principale" className="ciel-mono hidden lg:flex items-center gap-1 text-[11.5px] tracking-[.12em] uppercase whitespace-nowrap">
-            {[["Réalisations", "/realisations"], ["Explorer", "/decouvrir"]].map(([t, id]) => <a key={id} href={`#${id}`} onClick={id === "prix" ? scrollTo("prix") : (e) => { e.preventDefault(); nav(id); }} className="rounded-full px-3.5 py-2 text-white/90 hover:bg-white/15 hover:text-white transition">{t}</a>)}
+            {[["Réalisations", "/realisations"]].map(([t, id]) => <a key={id} href={`#${id}`} onClick={id === "prix" ? scrollTo("prix") : (e) => { e.preventDefault(); nav(id); }} className="rounded-full px-3.5 py-2 text-white/90 hover:bg-white/15 hover:text-white transition">{t}</a>)}
             <div className="group relative">
               <button type="button" aria-haspopup="true" className="flex items-center gap-1.5 rounded-full px-3.5 py-2 uppercase tracking-[.12em] text-white/90 hover:bg-white/15 hover:text-white transition">Comparer<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden><path d="m6 9 6 6 6-6" /></svg></button>
               <div className="invisible absolute left-0 top-full pt-2 opacity-0 transition group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
@@ -942,14 +938,6 @@ export default function Landing() {
             </div>
           </section>
 
-          {/* La bibliothèque de SaaS à succès (7 déc. 2026) : 5 vrais SaaS en croissance, revenus vérifiés */}
-          <section id="bibliotheque" className={SECTION}>
-            <Tete rub="La bibliothèque de SaaS à succès" titre="Ne pars plus d'une idée. Pars de ce qui encaisse déjà.">
-              {nb ? `${nb.toLocaleString("fr-FR")} SaaS et applis` : "Des dizaines de milliers de SaaS et d'applis"}, avec leurs revenus vérifiés chez leur outil de paiement, leurs prix, à qui ils vendent et comment ils trouvent leurs clients. Tu choisis celui qui te plaît : Bingoo! construit ta version, à ton nom.
-            </Tete>
-            <div className="mt-10"><BaseSaaS go={() => nav("/decouvrir")} nb={nb} nu /></div>
-            <button onClick={() => nav("/decouvrir")} className="ciel-mono mt-8 inline-flex items-center gap-3 rounded-full bg-[#0B1B33] py-1.5 pl-5 pr-1.5 text-[11.5px] uppercase tracking-[.14em] text-white hover:bg-[#13294a]">Explorer la bibliothèque<span className="grid h-9 w-9 place-items-center rounded-full bg-[#D9F96B] text-[#0B1B33]"><Arrow /></span></button>
-          </section>
 
 
           {/* Questions */}
@@ -982,7 +970,7 @@ export default function Landing() {
       <footer className="bg-white/70 backdrop-blur-sm">
         <div className="mx-auto grid max-w-[1200px] grid-cols-2 gap-8 px-5 sm:px-10 py-14 text-[15px] md:grid-cols-4">
           <div className="col-span-2 md:col-span-1"><span className="inline-grid h-11 w-11 place-items-center rounded-[12px] bg-[#1765E8]"><img src={mascotte} alt="Bingoo!" className="h-7 w-auto" /></span><p className="mt-4 text-[14px] text-ink-soft">Donne ton idée, Bingoo! la construit.</p></div>
-          <div><p className="font-semibold">Produit</p><ul className="mt-3 space-y-0.5 text-ink-soft [&_a]:inline-block [&_a]:py-1.5">{[["/realisations", "Réalisations"], ["/decouvrir", "Explorer"]].map(([id, l]) => <li key={id}><a href={`#${id}`} onClick={id === "prix" ? scrollTo("prix") : (e) => { e.preventDefault(); nav(id); }} className="hover:text-ink">{l}</a></li>)}</ul></div>
+          <div><p className="font-semibold">Produit</p><ul className="mt-3 space-y-0.5 text-ink-soft [&_a]:inline-block [&_a]:py-1.5">{[["/realisations", "Réalisations"]].map(([id, l]) => <li key={id}><a href={`#${id}`} onClick={id === "prix" ? scrollTo("prix") : (e) => { e.preventDefault(); nav(id); }} className="hover:text-ink">{l}</a></li>)}</ul></div>
           <div><p className="font-semibold">Comparer et explorer</p><ul className="mt-3 space-y-0.5 text-ink-soft [&_a]:inline-block [&_a]:py-1.5"><li><a href="/comparer/codunk/" className="hover:text-ink">Bingoo! ou Codunk</a></li><li><a href="/comparer/wix/" className="hover:text-ink">Bingoo! ou Wix</a></li><li><a href="/comparer/webflow/" className="hover:text-ink">Bingoo! ou Webflow</a></li><li><a href="/saas" className="hover:text-ink">Tous les SaaS suivis</a></li><li><a href={`mailto:bingoo@maisonravita.fr?subject=${encodeURIComponent("Corriger ou retirer une fiche")}`} title="Écris-nous depuis une adresse de ton domaine : correction ou retrait sous 72 heures." className="hover:text-ink">Corriger ou retirer une fiche</a></li></ul></div>
           <div><p className="font-semibold">Compte et légal</p><ul className="mt-3 space-y-0.5 text-ink-soft [&_a]:inline-block [&_a]:py-1.5 [&_button]:py-1.5"><li><button onClick={() => nav("/connexion?mode=login")} className="hover:text-ink">Connexion</button></li><li><button onClick={go} className="hover:text-ink">Créer un compte</button></li>{legalReady && <><li><a href="#/mentions-legales" className="hover:text-ink">Mentions légales</a></li><li><a href="#/confidentialite" className="hover:text-ink">Confidentialité</a></li><li><a href="#/conditions" className="hover:text-ink">Conditions</a></li></>}<li><a href="#/opposition" className="hover:text-ink">Ne plus être contacté</a></li></ul></div>
         </div>

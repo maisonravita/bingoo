@@ -333,7 +333,6 @@ export default function Modeles() {
           );
         })}
       </div>
-      <p className="mt-10 text-center text-[14px] text-ink-soft">Tu préfères partir d'un SaaS qui marche déjà ? <button onClick={() => nav("/explorer/trouver")} className="font-semibold text-ink underline underline-offset-2">Trouver mon idée</button></p>
     </div>
   );
 }

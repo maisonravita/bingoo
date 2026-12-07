@@ -18,7 +18,7 @@ export const deconnecter = async () => {
 };
 export const demanderCompte = (raison) => window.dispatchEvent(new CustomEvent("bingoo-compte", { detail: raison ?? null }));
 
-export async function commencer(nav, chemin = "/explorer/trouver") {
+export async function commencer(nav, chemin = "/explorer/idee") {
   try { localStorage.setItem("bingoo-guide", "en_cours"); localStorage.removeItem("bingoo-connexion"); } catch { /* stockage indisponible */ }
   // Déjà connecté (compte ou visite précédente) : on ne remplace jamais la session en cours
   const { data } = await supabase.auth.getSession();
@@ -133,7 +133,7 @@ export function EspaceInvite() {
         const id = ws?.id ?? (await create("", ""));
         await supabase.from("workspaces").update({ onboarded: true, profile: { ...(ws?.profile ?? {}), mode: "explorer", type: "saas", invite: true } }).eq("id", id);
         await reload();
-        if (!/explorer/.test(window.location.hash + window.location.pathname)) window.location.hash = "#/explorer/trouver";
+        if (!/explorer/.test(window.location.hash + window.location.pathname)) window.location.hash = "#/explorer/idee";
       } catch (x) { setErr(x.message || "Erreur"); }
     })();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps

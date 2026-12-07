@@ -350,7 +350,6 @@ function PasEncore() {
         </form>
         <p className="mt-5 text-[12.5px] font-semibold uppercase tracking-wider text-[#8A8A8A]">Ou autrement</p>
         <div className="mt-2 grid gap-2 text-left sm:grid-cols-2">
-          <NavLink to="/explorer/trouver" className="rounded-xl border border-[#E3E3E3] px-4 py-3 hover:bg-[#FAFAFA]"><span className="block text-[14px] font-semibold">Partir d'un SaaS qui marche déjà</span><span className="block text-[12.5px] text-[#616161]">Choisis un logiciel qui gagne de l'argent, Bingoo! construit ta version.</span></NavLink>
           <NavLink to="/explorer/connecteur" className="rounded-xl border border-[#E3E3E3] px-4 py-3 hover:bg-[#FAFAFA]"><span className="block text-[14px] font-semibold">Le faire avec ChatGPT ou Claude</span><span className="block text-[12.5px] text-[#616161]">Ton Claude ou ton ChatGPT construit avec Bingoo!, écran par écran.</span></NavLink>
         </div>
       </div>

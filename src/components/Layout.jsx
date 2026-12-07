@@ -247,8 +247,8 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, men
 // projet : { type } quand l'espace a un projet construit ou en cours, null sinon. Atelier, clients, vidéo du projet et dossier
 // n'ont rien à montrer sans projet ; un outil ou un jeu n'a pas de clients à démarcher.
 function rubriques(ws, invite, projet) { // eslint-disable-line no-unused-vars
-  if (invite) return { sections: [{ items: [{ to: "/explorer/trouver", label: "Trouver mon idée", icon: "target" }, { to: "/explorer/modeles", label: "Partir d'un modèle", icon: "spark" }] }], bas: [] };
-  // 30 nov. 2026, le plan de Jean : mes projets, l'atelier, créer, la vidéo, les SaaS à succès, le profil, l'abonnement
+  if (invite) return { sections: [{ items: [{ to: "/explorer/idee", label: "Créer", icon: "plus" }, { to: "/explorer/modeles", label: "Partir d'un modèle", icon: "spark" }] }], bas: [] };
+  // 30 nov. 2026, le plan de Jean : mes projets, l'atelier, créer, la vidéo, le profil, l'abonnement (7 déc. 2026 (Jean) : plus de moteur de recherche ni de bibliothèque de SaaS ; seule la construction reste)
   return {
     sections: [
       { items: [
@@ -258,7 +258,6 @@ function rubriques(ws, invite, projet) { // eslint-disable-line no-unused-vars
         // 3 déc. 2026 (Jean) : tous les modèles de la bibliothèque, en un endroit
         { to: "/explorer/modeles", label: "Modèles", icon: "eye" },
         { to: "/explorer/motion", label: "Vidéo motion design", icon: "video" },
-        { to: "/explorer", label: "SaaS à succès", icon: "list", also: ["/explorer/applis", "/explorer/trouver", "/explorer/copier", "/explorer/chiffres", "/explorer/niches", "/explorer/classement", "/explorer/marche", "/explorer/carte", "/explorer/idees", "/explorer/pubs", "/explorer/suivis", "/explorer/bouge", "/explorer/createurs", "/explorer/demande", "/explorer/favoris", "/explorer/valider"] },
       ] },
       { titre: "Mon compte", items: [
         { to: "/reglages", label: "Profil", icon: "user", also: ["/equipe"] },
@@ -410,7 +409,7 @@ export default function Layout({ children }) {
           <NavLink to={invite ? "/accueil" : "/explorer/espace"}><Logo /></NavLink>
           {/* Même parcours que l'accueil : une idée (ou une adresse), les SaaS qui marchent, les modèles */}
           <nav className="ml-4 hidden md:flex items-center gap-1 whitespace-nowrap text-[14px] font-medium">
-            {[...(invite ? [["/accueil", "Nouvelle idée"]] : [["/explorer/espace", "Mon espace"]]), ["/explorer", "Explorer les SaaS"], ["/explorer/modeles", "Modèles"]].map(([to, l]) => invite && to === "/explorer"
+            {[...(invite ? [["/accueil", "Nouvelle idée"]] : [["/explorer/espace", "Mon espace"]]), ["/explorer/modeles", "Modèles"]].map(([to, l]) => invite && to === "/explorer"
               ? <button key={to} onClick={() => demanderCompte("Crée ton compte gratuit pour explorer les SaaS qui marchent.")} className="rounded-xl px-3 py-2 text-ink-soft hover:text-ink">{l}</button>
               : <NavLink key={to} to={to} end className={({ isActive }) => cx("rounded-xl px-3 py-2", isActive ? "text-ink" : "text-ink-soft hover:text-ink")}>{l}</NavLink>)}
           </nav>
