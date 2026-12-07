@@ -72,7 +72,7 @@ const photo = async (page, nom, chemin, attente = 5000) => {
   await page.goto(`${SITE}/?c=${Date.now()}`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await page.waitForTimeout(3000);
   await page.screenshot({ path: `${DOSSIER}/accueil.png` }); console.log("✓ accueil");
   // Les 10 meilleurs sites (cadre de navigateur) : cadre centré à l'écran, après quelques secondes de défilement
-  await page.evaluate(() => { const e = document.querySelector('[aria-label="Les 10 meilleurs sites"]'); if (e) scrollTo(0, e.getBoundingClientRect().top + scrollY - 560); }); await page.waitForTimeout(5500);
+  await page.evaluate(() => { const e = document.querySelector('[aria-label="Les 10 meilleurs sites"]'); if (e) scrollTo(0, e.getBoundingClientRect().top + scrollY - 800); }); await page.waitForTimeout(2200);
   await page.screenshot({ path: `${DOSSIER}/accueil-vitrine.png` }); console.log("✓ accueil-vitrine"); await ctx.close();
 }
 // CONSTRUIRE=accueil-visuels : les images des sections de l'accueil, refaites avec l'interface actuelle (bleu Bingoo!)

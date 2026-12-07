@@ -438,7 +438,7 @@ function DefileModeles({ nav }) {
   useEffect(() => { if (pause || reduit || !n) return; const t = setInterval(() => setI((k) => (k + 1) % n), 7000); return () => clearInterval(t); }, [pause, reduit, n]);
   if (!n) return null;
   const cadre = 0.625; // hauteur du cadre / largeur
-  const [id, nom, label, texte, g] = dix[i], a = apercuModele(id), d = Math.max(0, (1 - cadre / a.ratio) * 100);
+  const [id, nom, label, texte, g] = dix[i], a = apercuModele(id), d = Math.max(0, Math.min((1 - cadre / a.ratio) * 100, (1.5 * cadre / a.ratio) * 100)); // le cadre descend d'un écran et demi au plus : le haut du site, pas le pied de page
   const voisin = (k, cote) => { const [vid, vnom] = dix[(i + k + n) % n], va = apercuModele(vid); return (
     <button key={cote} onClick={() => setI((i + k + n) % n)} aria-label={`Voir ${vnom}`} className={`absolute top-[14%] z-0 hidden w-[24%] overflow-hidden rounded-[14px] border border-white/70 bg-white opacity-90 shadow-[0_24px_50px_-26px_rgba(11,27,51,.6)] transition hover:opacity-100 lg:block ${cote === "g" ? "left-0 -rotate-3" : "right-0 rotate-3"}`} style={{ aspectRatio: "4 / 5" }}>
       <img src={va.src} alt="" loading="lazy" className="h-full w-full object-cover object-top" />
