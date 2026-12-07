@@ -608,6 +608,26 @@ if (CONSTRUIRE === "page-membre") {
   console.log("✓ page-membre", route, h); await ctx.close();
 }
 // CONSTRUIRE=relais (IDEE = « espace:app ») : une demande que le moteur sans IA ne sait pas faire part seule vers l'IA
+
+// CONSTRUIRE=domaine (7 déc. 2026) : un vrai nom de domaine branché comme un client Pro (DOMAINE=test.noxai.fr, IDEE=ws:app),
+// vérifié jusqu'au branchement, puis le site ouvert sur ce domaine comme un visiteur
+if (CONSTRUIRE === "domaine") {
+  const [wsC, appC] = String(process.env.IDEE || "").split(":").map((x) => x.replace(/[^a-f0-9-]/g, ""));
+  const dom = String(process.env.DOMAINE || "").toLowerCase().replace(/[^a-z0-9.-]/g, "");
+  const appelR = async (corps) => { const r = await fetch(`${SB}/functions/v1/r/saas-app-reglages`, { method: "POST", headers: { apikey: ANON, Authorization: `Bearer ${session.access_token}`, "content-type": "application/json" }, body: JSON.stringify({ workspace_id: wsC, app_id: appC, ...corps }) }); return [r.status, await r.json().catch(() => ({}))]; };
+  const [s1, j1] = await appelR({ quoi: "domaine", domaine: dom });
+  console.log(`DOMAINE ajout : ${s1} ${JSON.stringify(j1).slice(0, 400)}`);
+  let st = j1.statut;
+  for (let k = 0; k < 20 && s1 === 200 && st !== "ok"; k++) { await new Promise((r) => setTimeout(r, 30000)); const [s2, j2] = await appelR({ quoi: "domaine-verifier" }); st = j2.statut; console.log(`DOMAINE vérif ${k + 1} : ${s2} ${st}`); }
+  const { ctx, page } = await ouvrir(wsC, { "bingoo-guide": "fini", "bingoo-projet-choisi": { ws: wsC, id: appC } });
+  await page.goto(`${SITE}/?c=${Date.now()}#/explorer/reglages`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await page.waitForTimeout(6000);
+  await page.screenshot({ path: `${DOSSIER}/domaine-reglages.jpg`, type: "jpeg", quality: 80, fullPage: true }); await ctx.close();
+  const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR" }); const p = await c.newPage();
+  let code = null; for (let k = 0; k < 10; k++) { const r = await p.goto(`https://${dom}/?c=${Date.now()}`, { waitUntil: "load", timeout: 45000 }).catch((e) => (console.log("DOMAINE ouverture :", e.message.slice(0, 120)), null)); code = r?.status() ?? null; if (code === 200) break; await p.waitForTimeout(30000); }
+  await p.waitForTimeout(9000);
+  console.log(`DOMAINE visite https://${dom} : ${code} · titre « ${await p.title().catch(() => "?")} » · ${(await p.evaluate(() => document.body.innerText).catch(() => "")).replace(/\s+/g, " ").slice(0, 200)}`);
+  await p.screenshot({ path: `${DOSSIER}/domaine-site.jpg`, type: "jpeg", quality: 80 }); await c.close();
+}
 if (CONSTRUIRE === "relais") {
   const [wsC, appC] = String(process.env.IDEE || "").split(":").map((x) => x.replace(/[^a-f0-9-]/g, ""));
   const debut = new Date().toISOString();
