@@ -1,6 +1,7 @@
 import { LANGUES, langueActuelle, choisirLangue } from "../lib/langue";
 import { commencer } from "../lib/invite";
 import { useEffect, useRef, useState } from "react";
+import { NOM_MASCOTTE } from "../lib/mascotte";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import mascotte from "../assets/mascotte-blanche.png";
@@ -906,16 +907,20 @@ export default function Landing() {
             </div>
           </section>
 
-          {/* L'atelier (7 déc. 2026) : vraie capture de l'atelier, prise par le robot le 6 déc. */}
+          {/* Mingoo (7 déc. 2026, Jean : « demande ce que tu veux, Mingoo le réalise, avec de vraies images de Mingoo en action ») :
+              vraies captures du robot dans l'atelier, le 7 déc. ; le mot « IA » n'apparaît pas */}
           <section id="atelier" className={SECTION}>
-            <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)] lg:gap-16">
+            <div className="grid items-start gap-12 lg:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)] lg:gap-16">
               <div>
-                <Tete rub="L'atelier" titre="Ton projet se change en une phrase.">Une fois en ligne, ton site ou ton SaaS s'ouvre dans l'atelier. Tu vois le résultat à droite, et chaque changement est vérifié avant d'être publié : tes clients ne voient jamais une version cassée.</Tete>
+                <Tete rub={`Rencontre ${NOM_MASCOTTE}`} titre={`Demande ce que tu veux, ${NOM_MASCOTTE} le réalise.`}>{NOM_MASCOTTE}, c'est le renard de Bingoo!. Il construit ton site, puis le modifie à ta place : tu écris ce que tu veux changer, en une phrase, il te propose, tu choisis, et tu vois le résultat tout de suite. Chaque changement est vérifié avant d'être publié : tes clients ne voient jamais une version cassée.</Tete>
                 <ul className="mt-8 grid gap-0 text-[15.5px] text-ink-soft">
                   {ATELIER_GESTES.map(([t, d]) => <li key={t} className="border-t border-ink/10 py-3.5"><b className="font-medium text-ink">{t}</b> : {d}</li>)}
                 </ul>
               </div>
-              <Capture src="/accueil/atelier-v4.jpg" tel="/accueil/atelier-v4-tel.jpg" alt="L'atelier de Bingoo! : à gauche la discussion et les suggestions, à droite le site du salon Chez Léa, avec les outils Modifier un texte, Sélectionner, Sections, Image, Style et Versions." legende="L'atelier, sur le site « Chez Léa »." />
+              <div className="grid gap-6">
+                <Capture src="/accueil/mingoo-propose.jpg" alt={`${NOM_MASCOTTE} dans l'atelier : à gauche la demande « Rends l'accroche plus chaleureuse » et ses trois propositions, à droite le site.`} legende="1 · Tu demandes, il propose." />
+                <Capture src="/accueil/mingoo-fait.jpg" alt={`${NOM_MASCOTTE} dans l'atelier : le choix est fait, « Fait. Accroche remplacée par Bienvenue chez Apaise », et le titre du site a changé à droite.`} legende="2 · Tu choisis, il le fait." />
+              </div>
             </div>
           </section>
 
