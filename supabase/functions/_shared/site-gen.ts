@@ -69,7 +69,7 @@ export async function genererPage(e: EntreePage): Promise<{ page: PageGeneree; m
   // Modèle fait avec la fabrique : la page du membre est la copie du modèle (textes et photos du membre), pas une réécriture
   if (ref && !e.sansSections?.length) {
     const { decalquable, decalquer } = await import("./site-decalque.ts");
-    if (decalquable(ref)) {
+    if (decalquable(ref) && !(e.modeleDuMetier === false && !(await import("./site-blocs.ts")).aBlocs(ref.id))) {
       const compteurD: Compteur = { cout: 0, entree: 0, sortie: 0, appels: 0, modeles: {} };
       const storeD = aiCtx.getStore(); if (storeD) storeD.compteur = compteurD;
       try {
@@ -83,7 +83,10 @@ export async function genererPage(e: EntreePage): Promise<{ page: PageGeneree; m
             // Copie à l'identique (Jean, 1er déc. 2026 : « pourquoi tu copies pas juste les modèles ? ») : la suite de blocs
             // et les photos du modèle, seuls les textes changent ; jamais pour un métier de bouche (aucune image inventée)
             // (un modèle sans photo, comme les logiciels ou les cabinets d'avocats, se copie aussi : sa structure seule)
-            const copie = true; // 3 déc. 2026 (Jean) : aussi pour un métier de bouche, avec les photos du modèle marquées « exemple »
+            // 7 déc. 2026 (Jean : « l'IA lit la demande, réfléchit, puis livre ») : la copie à l'identique (mêmes blocs, même ordre) ne vaut que
+            // pour un modèle du BON métier. Sinon (librairie bâtie sur un modèle de vêtements) l'IA compose les blocs que CE commerce
+            // demande, avec le thème du modèle (polices, couleurs) mais pas sa structure.
+            const copie = e.modeleDuMetier !== false; // 3 déc. 2026 (Jean) : aussi pour un métier de bouche, avec les photos du modèle marquées « exemple »
             const b = await composerBlocs({ ...e, email: (e.infos as any)?.email ?? null }, ref.id, journal, { copie, imagesModele: e.modeleDuMetier === false ? undefined : ref.images }); sectionsD = [...b.sections, ...b.pages.flatMap((p) => p.sections)]; pagesBlocs = b.pages; vocabBlocs = b.vocab ?? []; demandesBlocs = b.images; navBlocs = b.nav; }
           catch (x) { journal.push(`Blocs impossibles (${String((x as any)?.message ?? x).slice(0, 80)}) : copie du modèle`); }
         }
@@ -117,14 +120,14 @@ export async function genererPage(e: EntreePage): Promise<{ page: PageGeneree; m
         // chaque photo est demandée pour LE métier du client, avec un angle différent
         const ANGLES = ["storefront interior, wide view", "close-up of the products on display", "the owner or a customer, natural candid moment", "detail of a hand holding or choosing a product", "shelves and display, soft daylight", "a welcoming counter, warm light", "overhead flat lay of typical items", "street view of the shop front"];
         const autreMetier = e.modeleDuMetier === false;
-        const demandes = boucheD ? [] : ids.filter((id) => !imagesD[id]).slice(0, 10).map((id, n) => { const b = autreMetier ? undefined : demandesBlocs?.find((x) => x.id === id); return b ? { id, pour: b.pour ?? "page", prompt: b.prompt, taille: b.taille ?? "landscape_4_3" } : { id, pour: "page", prompt: e.modeleDuMetier === false ? `Professional photography for this activity: ${String(e.metier || e.brief || "").slice(0, 120)}. ${ANGLES[n % ANGLES.length]}. Only things that belong to this activity, nothing else. Natural light, high detail, no text, no logo.` : `${ref.prompts[id] || "Professional photography"} Subject adapted to this activity: ${(e.metier ?? "").slice(0, 80)}.`, taille: id === "IMG_1" ? { width: 1920, height: 1088 } : "landscape_4_3" }; });
+        const demandes = boucheD ? [] : ids.filter((id) => !imagesD[id]).slice(0, 10).map((id, n) => { const b = demandesBlocs?.find((x) => x.id === id); return b ? { id, pour: b.pour ?? "page", prompt: b.prompt, taille: b.taille ?? "landscape_4_3" } : { id, pour: "page", prompt: e.modeleDuMetier === false ? `Professional photography for this activity: ${String(e.metier || e.brief || "").slice(0, 120)}. ${ANGLES[n % ANGLES.length]}. Only things that belong to this activity, nothing else. Natural light, high detail, no text, no logo.` : `${ref.prompts[id] || "Professional photography"} Subject adapted to this activity: ${(e.metier ?? "").slice(0, 80)}.`, taille: id === "IMG_1" ? { width: 1920, height: 1088 } : "landscape_4_3" }; });
         if (boucheD) { const n = Object.values(imagesD).filter((x: any) => x.exemple).length; journal.push(n ? `Images : restauration, ${n} photo(s) du modèle en exemple, à remplacer par le membre` : "Images : restauration, aucune image inventée (aplats aux couleurs du site)"); }
         if (demandes.length) {
           const g = await imagesPage(demandes as any, 0.6).catch((x) => { journal.push(`Images : ${String(x).slice(0, 120)}`); return { images: {}, cout: 0 }; });
           Object.assign(imagesD, g.images); imagesEurD = g.cout;
           // Blocs : chaque photo a son propre sujet précis en anglais (écrit pour ce métier) ; copie du modèle : le métier en français
           const manquent = demandes.filter((d) => !imagesD[d.id]).map((d) => (demandesBlocs ? d : { ...d, q: String((e.brief ?? "").length <= 100 ? e.brief : e.metier || e.brief || "").slice(0, 100) }));
-          if (manquent.length) { const l = await photosLibresDeDroits(manquent as any, autreMetier ? [] : vocabBlocs).catch(() => ({ images: {} as Record<string, any> })); Object.assign(imagesD, l.images); if (Object.keys(l.images).length) journal.push(`Images : ${Object.keys(l.images).length} photo(s) libre(s)`); }
+          if (manquent.length) { const l = await photosLibresDeDroits(manquent as any, vocabBlocs).catch(() => ({ images: {} as Record<string, any> })); Object.assign(imagesD, l.images); if (Object.keys(l.images).length) journal.push(`Images : ${Object.keys(l.images).length} photo(s) libre(s)`); }
         }
         const sectionsF = sectionsD.map((x) => ({ id: x.id, html: x.html.replace(/data-bingoo="(horaires|adresse)"/g, (m, k) => (k === "horaires" && !(e.horaires ?? []).some((h: any) => h?.ouvert)) || (k === "adresse" && !String((e.infos as any)?.adresse ?? "").trim()) ? "" : m) }));
         const navD = navBlocs?.length ? navBlocs : (ref.nav ?? []).length ? ref.nav : sectionsF.filter((x) => !["nav", "hero", "contact"].includes(x.id)).slice(0, 4).map((x) => ({ mot: x.id, ancre: x.id }));
