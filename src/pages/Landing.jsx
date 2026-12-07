@@ -437,21 +437,21 @@ function DefileModeles({ nav }) {
   const reduit = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   useEffect(() => { if (pause || reduit || !n) return; const t = setInterval(() => setI((k) => (k + 1) % n), 7000); return () => clearInterval(t); }, [pause, reduit, n]);
   if (!n) return null;
-  const cadre = 0.625; // hauteur du cadre / largeur
-  const [id, nom, label, texte, g] = dix[i], a = apercuModele(id), d = Math.max(0, Math.min((1 - cadre / a.ratio) * 100, (1.5 * cadre / a.ratio) * 100)); // le cadre descend d'un écran et demi au plus : le haut du site, pas le pied de page
-  const voisin = (k, cote) => { const [vid, vnom] = dix[(i + k + n) % n], va = apercuModele(vid); return (
-    <button key={cote} onClick={() => setI((i + k + n) % n)} aria-label={`Voir ${vnom}`} className={`absolute top-[14%] z-0 hidden w-[24%] overflow-hidden rounded-[14px] border border-white/70 bg-white opacity-90 shadow-[0_24px_50px_-26px_rgba(11,27,51,.6)] transition hover:opacity-100 lg:block ${cote === "g" ? "left-0 -rotate-3" : "right-0 rotate-3"}`} style={{ aspectRatio: "4 / 5" }}>
-      <img src={va.src} alt="" loading="lazy" className="h-full w-full object-cover object-top" />
+  const cadre = 0.625; // hauteur du cadre / largeur ; la capture du haut de page (800 × 500) est nette à cette taille
+  const [id, nom, label, texte, g] = dix[i], src = (x) => `/vitrine/${x}.jpg`;
+  const voisin = (k, cote) => { const [vid, vnom] = dix[(i + k + n) % n]; return (
+    <button key={cote} onClick={() => setI((i + k + n) % n)} aria-label={`Voir ${vnom}`} className={`absolute top-[14%] z-0 hidden w-[27%] overflow-hidden rounded-[14px] border border-white/70 bg-white opacity-90 shadow-[0_24px_50px_-26px_rgba(11,27,51,.6)] transition hover:opacity-100 lg:block ${cote === "g" ? "left-0 -rotate-3" : "right-0 rotate-3"}`} style={{ aspectRatio: "4 / 5" }}>
+      <img src={src(vid)} alt="" loading="lazy" className="h-full w-full object-cover object-left-top" />
     </button>); };
   return (
     <div className="relative mx-auto mt-12 max-w-[1240px] px-3 sm:px-5" onMouseEnter={() => setPause(true)} onMouseLeave={() => setPause(false)}>
       <button onClick={() => nav("/realisations")} className="ciel-mono absolute right-5 -top-9 z-[2] inline-flex items-center gap-2 rounded-full border border-line bg-white px-3.5 py-1.5 text-[11px] uppercase tracking-[.12em] text-ink hover:border-ink/40 transition">Afficher plus <Arrow className="h-3 w-3" /></button>
       <div className="relative">
         {voisin(-1, "g")}{voisin(1, "d")}
-        <div className="relative z-[1] mx-auto w-full max-w-[1000px] overflow-hidden rounded-[18px] border border-white/80 bg-white p-2 shadow-[0_40px_90px_-40px_rgba(11,27,51,.7)] sm:p-2.5">
+        <div className="relative z-[1] mx-auto w-full max-w-[860px] overflow-hidden rounded-[18px] border border-white/80 bg-white p-2 shadow-[0_40px_90px_-40px_rgba(11,27,51,.7)] sm:p-2.5">
           <div className="flex h-7 items-center gap-1.5 px-2"><i className="h-2 w-2 rounded-full bg-[#D5DCE6]" /><i className="h-2 w-2 rounded-full bg-[#D5DCE6]" /><i className="h-2 w-2 rounded-full bg-[#D5DCE6]" /></div>
           <button onClick={() => remplirIdee(texte, g, { id, nom })} aria-label={`Partir de ${nom}`} className="group relative block w-full overflow-hidden rounded-[12px] bg-[#F3F6FA] text-left" style={{ aspectRatio: `1 / ${cadre}` }}>
-            <img key={id} src={a.src} alt={`${nom}, ${label.toLowerCase()} construit avec Bingoo!`} className="vitrine-dix absolute inset-x-0 top-0 w-full" style={{ "--d": `${d}%` }} />
+            <img key={id} src={src(id)} alt={`${nom}, ${label.toLowerCase()} construit avec Bingoo!`} className="vitrine-dix absolute inset-0 h-full w-full object-cover object-top" />
             <span className="absolute bottom-3 right-3 rounded-full bg-[#D9F96B] px-3.5 py-2 text-[12.5px] font-semibold text-[#0B1B33] opacity-0 transition group-hover:opacity-100">Partir de celui-ci →</span>
           </button>
         </div>
@@ -460,7 +460,7 @@ function DefileModeles({ nav }) {
       <div className="mt-3 flex items-center justify-center gap-2" role="tablist" aria-label="Les 10 meilleurs sites">
         {dix.map(([k, kn], j) => <button key={k} role="tab" aria-selected={j === i} aria-label={kn} onClick={() => setI(j)} className={`h-2 rounded-full transition-all ${j === i ? "w-7 bg-ink" : "w-2 bg-ink/25 hover:bg-ink/45"}`} />)}
       </div>
-      <style>{`.vitrine-dix{animation:vdix 7s cubic-bezier(.45,0,.3,1) both}@keyframes vdix{0%{opacity:0;transform:translateY(0)}6%{opacity:1}12%{transform:translateY(0)}92%,100%{opacity:1;transform:translateY(calc(-1 * var(--d)))}}@media (prefers-reduced-motion: reduce){.vitrine-dix{animation:none}}`}</style>
+      <style>{`.vitrine-dix{animation:vdix .7s ease-out both}@keyframes vdix{from{opacity:0;transform:scale(1.02)}to{opacity:1;transform:none}}@media (prefers-reduced-motion: reduce){.vitrine-dix{animation:none}}`}</style>
     </div>
   );
 }
