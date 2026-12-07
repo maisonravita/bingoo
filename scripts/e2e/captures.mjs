@@ -728,10 +728,12 @@ if (CONSTRUIRE === "mingoo") {
   const photo = async (n) => { await page.waitForTimeout(500); await page.screenshot({ path: `${DOSSIER}/mingoo-${n}.jpg`, type: "jpeg", quality: 88 }); console.log("✓ mingoo", n); };
   const fini = async () => { await page.waitForTimeout(2500); for (let k = 0; k < 30 && /J'applique…|applique ta demande/.test(await fil()); k++) await page.waitForTimeout(1000); await page.waitForTimeout(3500); };
   const dire = async (t) => { const z = page.locator("textarea").last(); await z.fill(t); await z.press("Enter"); };
+  const cadre = async () => { let f = await page.locator("iframe").first().elementHandle().then((h) => h?.contentFrame()).catch(() => null); while (f && f.childFrames().length) f = f.childFrames()[0]; return f; };
   try {
-    await dire("Mets le bouton Voir les prestations en vert"); await page.waitForTimeout(900); await photo("1-applique"); await fini(); await photo("2-resultat");
-    await dire("Ajoute une question sur les délais"); await fini(); await photo("3-suite");
-    await dire("Annule juste le changement de couleur, garde le reste"); await fini();
+    await dire("Rends l'accroche plus chaleureuse"); await fini(); await photo("1-accroche");
+    await dire("Ajoute une question sur les délais"); await fini();
+    const f = await cadre(); await f?.evaluate(() => { const e = [...document.querySelectorAll("details,summary,h2,h3")].find((x) => /délai/i.test(x.textContent)); e?.scrollIntoView({ block: "center" }); }); await page.waitForTimeout(1200); await photo("2-question");
+    await dire("Annule la dernière modification"); await fini(); await dire("Annule la dernière modification"); await fini();
   } catch (e) { console.log("✗ arrêt :", e.message); await photo("erreur"); }
   await ctx.close(); process.exit(0);
 }
