@@ -1675,6 +1675,22 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
         if (e instanceof ErreurCommande) throw new HttpError(400, m);
         throw e;
       }
+      // 7 déc. 2026 (Jean : « je demande de rajouter une page tarif, il est incapable ») : la commande créait une page vide
+      // (« Présentez ici le contenu de cette page. ») et répondait « Fait ». Une page créée sans contenu est écrite ici par la
+      // même fonction que le bouton « Ajouter une page » ; si l'écriture échoue, on le dit au lieu d'annoncer un succès.
+      try {
+        const pagesVides = (r.spec?.site?.pages ?? []).filter((x: any) => x?.sections?.length === 1 && /Présentez ici le contenu de cette page\./.test(String(x.sections[0]?.html ?? "")));
+        if (pagesVides.length && r.spec?.site?.page?.sections?.length) {
+          setAi({ ws: ws.id, live: true, feature: "construire/page" });
+          const { ecrirePageSite } = await import("../_shared/site-gen.ts");
+          for (const x of pagesVides.slice(0, 2)) {
+            try {
+              const nv = await ecrirePageSite(r.spec, String(x.titre), `Page « ${x.titre} » de ce site : le contenu qu'on attend d'une page « ${x.titre} » pour ce commerce, dans son style. Les prix que le membre n'a pas donnés ne sont pas inventés.`);
+              if (nv?.sections?.length) { x.sections = nv.sections; r.faits.push(`page « ${x.titre} » écrite`); }
+            } catch (e2) { r.faits.push(`page « ${x.titre} » créée mais son contenu n'a pas pu être écrit : redemande-moi de la remplir`); console.error("page vide non remplie", (e2 as Error)?.message); }
+          }
+        }
+      } catch (e3) { console.error("remplissage de page", (e3 as Error)?.message); }
       const version = Number(a!.version ?? 0) + 1;
       // « Tu ne paies jamais nos erreurs » : annulée dans les 48 h, cette modification est rendue (route restaurer)
       await admin.from("saas_apps").update({ spec: r.spec, version, maj: new Date().toISOString(), paiement_modif: { version_avant: Number(a!.version ?? 0), at: fact.at } }).eq("id", app.id);
