@@ -191,6 +191,7 @@ function remplacerTextes(sp, paires) {
   const nav = (sp.site.page.nav ?? []).map((x) => (x?.mot && t.get(norm(String(x.mot))) ? { ...x, mot: t.get(norm(String(x.mot))) } : x));
   return { ...sp, site: { ...sp.site, page: { ...sp.site.page, sections: nv, nav } } };
 }
+const FOND_NEUTRE = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='800' height='600'><rect width='100%' height='100%' fill='%23E9E4DC'/></svg>";
 function ModeleReel({ ap, choisir, nom, logo, textes, ecrit }) {
   const ms = ap.modeles_site ?? [];
   const m = ms.find((x) => x.id === ap.modele_site) ?? ms[0];
@@ -200,6 +201,9 @@ function ModeleReel({ ap, choisir, nom, logo, textes, ecrit }) {
   const spec = useMemo(() => {
     if (!base) return null;
     let sp = textes?.length ? remplacerTextes(base.spec, textes) : base.spec;
+    // Modèle pris pour sa mise en page seulement (aucun modèle ne montre ce métier) : ses photos montreraient un autre métier,
+    // elles laissent place à un fond neutre ; la construction fait les photos du client
+    if (ap.modele_inspire && sp?.site?.page?.images) sp = { ...sp, site: { ...sp.site, page: { ...sp.site.page, images: Object.fromEntries(Object.entries(sp.site.page.images).map(([k, v]) => [k, { ...v, url: FOND_NEUTRE }])) } } };
     const ancien = String(sp.nom ?? "").trim(), neuf = String(nom ?? "").trim();
     // Textes réécrits avec le nom proposé ; si le client l'a changé, son nom remplace l'ancien partout
     const propose = String(ap.nom ?? "").trim();
@@ -211,7 +215,7 @@ function ModeleReel({ ap, choisir, nom, logo, textes, ecrit }) {
     const c = ap.design?.couleurs?.primary;
     if (c) sp = { ...sp, couleur: c, ...(sp.design ? { design: { ...sp.design, couleurs: { ...(sp.design.couleurs ?? {}), primary: c } } } : {}) };
     return { ...sp, sans_badge: true, ...(logo ? { logo } : {}) };
-  }, [base, nom, logo, ap.design, textes]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [base, nom, logo, ap.design, ap.modele_inspire, textes]); // eslint-disable-line react-hooks/exhaustive-deps
   // Ordinateur ou téléphone : le vrai rendu aux deux tailles
   const [tel, setTel] = useState(false);
   const boite = useRef(null), [k, setK] = useState(0.6);

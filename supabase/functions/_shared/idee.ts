@@ -193,10 +193,14 @@ Voici les modèles de sites disponibles (identifiant : pour qui) :
 ${MODELES_SITE.map((m) => `${m.id} : ${m.pour}`).join("\n")}
 
 1. Dis en quelques mots ce que fait VRAIMENT ce professionnel et ce que ses clients viennent chercher (« agence de location de voitures » : des clients louent une voiture, ce n'est ni un garage ni de l'immobilier).
-2. Choisis jusqu'à 3 modèles dont le métier est LE MÊME ou très voisin (les photos du modèle doivent montrer ce que voient ses clients), du plus proche au moins proche. Un modèle d'un autre métier, même avec des mots en commun, est interdit. Si aucun ne convient, liste vide.
-Réponds en JSON : { "activite": "...", "modeles": ["id", ...] }`, { maxTokens: 400 }).catch(() => null);
+2. Choisis jusqu'à 3 modèles dont le métier est LE MÊME ou très voisin (les photos du modèle doivent montrer ce que voient ses clients), du plus proche au moins proche. Un modèle d'un autre métier, même avec des mots en commun, est interdit pour cette première liste.
+3. Si AUCUN modèle ne montre ce métier ou un métier voisin (« magasin de jouets » : aucun modèle de jouets), ne laisse pas la liste vide : choisis les modèles dont le TYPE d'activité et la mise en page conviennent le mieux (un commerce qui vend des produits va à une boutique ; un service sur rendez-vous à un modèle de service ; un restaurant à un restaurant), jamais un modèle d'un autre type (un site d'emploi pour un magasin). Ils ne serviront que d'inspiration pour la mise en page : le site sera réécrit pour ce métier. Dans ce cas, "meme_metier" vaut false.
+Réponds en JSON : { "activite": "...", "meme_metier": true ou false, "modeles": ["id", ...] }`, { maxTokens: 400 }).catch(() => null);
   const ids = new Set(MODELES_SITE.map((m) => m.id));
-  return (Array.isArray(x?.modeles) ? x.modeles : []).map((v: unknown) => String(v).trim()).filter((v: string) => ids.has(v)).slice(0, 3);
+  const liste = (Array.isArray(x?.modeles) ? x.modeles : []).map((v: unknown) => String(v).trim()).filter((v: string) => ids.has(v)).slice(0, 3) as string[] & { memeMetier?: boolean };
+  // Modèles pris pour leur mise en page seulement : l'aperçu et la construction n'en gardent pas les photos
+  liste.memeMetier = x?.meme_metier !== false;
+  return liste;
 }
 
 // Mode secours (IA en panne) : l'aperçu d'un site se fait sans IA. Le métier et les modèles viennent des mots de la demande,
@@ -345,7 +349,7 @@ Règles : aucun avis client, aucun chiffre ni année d'expérience inventés. To
   }
   // Sans photo (restauration, image indisponible) : les mises en scène sans photo de la bibliothèque, choisies pour ce métier
   const sansPhoto = compositionsPour({ type: typeDeProjet({ site: true, modele: apercu.modele, metier: apercu.metier, idee }), texte, images: false });
-  return { apercu: { ...apercu, design: ds[0], designs: ds, compositions: photo ? compositions : sansPhoto.filter((c) => !COMPOSITIONS[c].photo), photo, modeles_site: modelesSite, modele_site: modelesSite[0]?.id ?? null }, proches: [] };
+  return { apercu: { ...apercu, design: ds[0], designs: ds, compositions: photo ? compositions : sansPhoto.filter((c) => !COMPOSITIONS[c].photo), photo, modeles_site: modelesSite, modele_site: modelesSite[0]?.id ?? null, modele_inspire: choixDedie.length > 0 && (choixDedie as any).memeMetier === false }, proches: [] };
 }
 
 
