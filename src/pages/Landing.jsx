@@ -748,7 +748,7 @@ function TroisTemps({ versIdee, voir }) {
 }
 
 // 7 déc. 2026 (Jean : « plus d'explication de Bingoo! ») : ce que Bingoo! fait, la bibliothèque de SaaS, l'atelier et le studio
-const ATELIER_GESTES = [["Discuter", "tu écris ce que tu veux changer, Bingoo! le fait et te montre le résultat"], ["Modifier un texte", "tu cliques sur un titre ou un paragraphe et tu tapes"], ["Sélectionner", "tu montres un bouton ou une section, et tu dis quoi faire"], ["Sections et images", "tu ajoutes, déplaces ou retires une partie, tu changes une photo"], ["Style", "couleurs, polices et coordonnées pour tout le site d'un coup"], ["Versions", "une modification ne te plaît pas ? Tu reviens en arrière en un clic"]];
+const ATELIER_GESTES = [["Discuter", `tu écris ce que tu veux changer, ${NOM_MASCOTTE} le fait et te montre le résultat`], ["Modifier un texte", "tu cliques sur un titre ou un paragraphe et tu tapes"], ["Sélectionner", "tu montres un bouton ou une section, et tu dis quoi faire"], ["Sections et images", "tu ajoutes, déplaces ou retires une partie, tu changes une photo"], ["Style", "couleurs, polices et coordonnées pour tout le site d'un coup"], ["Versions", "une modification ne te plaît pas ? Tu reviens en arrière en un clic"]];
 const STUDIO_POINTS = [["À partir de ton site", "tes vrais écrans, ton logo et tes couleurs"], ["Trois formats", "vertical pour TikTok et Reels, carré, et paysage pour YouTube"], ["Musique libre de droits", "composée par Bingoo!, publiable partout, et une voix off si tu veux"], ["Retouches en une phrase", "« plus court », « fond blanc », « change l'accroche »"]];
 const STUDIO_VIDEOS = ["ref-menthe", "ref-affiche", "ref-ile"];
 function StudioVideos({ nav }) {
