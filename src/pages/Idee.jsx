@@ -365,7 +365,7 @@ export default function Idee() {
     const a0 = r?.apercu;
     if (etat !== "apercu" || idee?.type !== "site" || !modeleVu || !ws?.id || a0?.textes_modeles?.[modeleVu] || ecritTextes === modeleVu) return;
     setEcritTextes(modeleVu);
-    const resume = { nom: a0.nom, metier: a0.metier, pitch: a0.pitch, cible: a0.cible, cta: a0.cta, services: a0.services, points_forts: a0.points_forts, etapes: a0.etapes };
+    const resume = { nom: a0.nom, metier: a0.metier, pitch: a0.pitch, cible: a0.cible, cta: a0.cta, services: a0.services, points_forts: a0.points_forts, etapes: a0.etapes, modele_inspire: a0.modele_inspire === true };
     fn("r/saas-idee-textes-modele", { workspace_id: ws.id, modele_id: modeleVu, idee: idee.texte, apercu: resume })
       .then((x) => { setR((y) => { const na = { ...y.apercu, textes_modeles: { ...(y.apercu.textes_modeles ?? {}), [modeleVu]: x?.textes ?? [] } }; ecrire("bingoo-idee", { ...(lire("bingoo-idee") ?? idee), apercu: na }); return { ...y, apercu: na }; }); }, () => {})
       .finally(() => setEcritTextes((v) => (v === modeleVu ? null : v)));

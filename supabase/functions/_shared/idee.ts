@@ -508,13 +508,22 @@ Règles :
 - Un nom de ville ou de quartier du modèle est remplacé par celui de l'idée s'il est donné, sinon retiré de la phrase.
 - Un texte qui est un nom propre du modèle devient « ${c(ap.nom, 60)} ».
 - Français simple, sans tiret long.
-Textes du modèle (JSON) : ${JSON.stringify(morceau)}
-Rends {"textes": [exactement ${morceau.length} chaînes, dans le même ordre]}.`, { fast: true, maxTokens: 4000 }).catch(() => null);
-  // Par lots de 35 textes, en parallèle, chaque lot réessayé une fois (2 déc. 2026 : un seul appel pour 140 textes renvoyait
-  // parfois un nombre différent de textes, et tout le site gratuit restait celui du modèle, nom compris)
-  const lots: string[][] = []; for (let i = 0; i < src.length; i += 35) lots.push(src.slice(i, i + 35));
-  const rendus = await Promise.all(lots.map(async (l) => { for (let essai = 0; essai < 2; essai++) { const r = await lot(l); const t = Array.isArray(r?.textes) ? r.textes : []; if (t.length === l.length) return t; } return null; }));
+${ap.modele_inspire ? `- Ce modèle est celui d'un AUTRE métier (${m.pour}) : il ne sert que pour sa mise en page. Réécris TOUT son contenu pour le métier du professionnel : noms d'articles, catégories, rubriques, mots du menu, slogans, arguments de vente. Il ne doit rester aucun mot du métier du modèle (vêtements, golf, danse, emploi…). Les noms d'articles d'exemple deviennent des catégories ou exemples généraux de SON métier, avec le prix « Sur demande ».\n` : ""}Textes du modèle (JSON, clés numérotées) : ${JSON.stringify(Object.fromEntries(morceau.map((t, i) => [String(i), t])))}
+Rends {"textes": {"0": "...", "1": "...", ...}} avec la même numérotation : une chaîne réécrite pour CHAQUE numéro.`, { fast: true, maxTokens: 4000 }).catch(() => null);
+  // Par lots de 20 textes, en parallèle. Un texte manquant dans la réponse ne fait plus perdre tout le lot : les numéros reçus sont
+  // gardés, les autres sont redemandés (7 déc. 2026 : un lot raté laissait des « T-shirt classique » sur le site d'une librairie)
+  const lots: string[][] = []; for (let i = 0; i < src.length; i += 20) lots.push(src.slice(i, i + 20));
+  const rendus = await Promise.all(lots.map(async (l) => {
+    const recu: (string | undefined)[] = new Array(l.length).fill(undefined);
+    for (let essai = 0; essai < 3 && recu.some((x) => x === undefined); essai++) {
+      const manque = l.map((t, i) => (recu[i] === undefined ? i : -1)).filter((i) => i >= 0);
+      const r = await lot(manque.map((i) => l[i]));
+      const t = r?.textes;
+      manque.forEach((i, k) => { const v = Array.isArray(t) ? t[k] : t?.[String(k)]; if (typeof v === "string" && v.trim()) recu[i] = v; });
+    }
+    return recu;
+  }));
   const paires: string[][] = [];
-  lots.forEach((l, k) => { const t = rendus[k]; if (t) l.forEach((o, i) => { const n = c(t[i], 420); if (n && n !== o) paires.push([o, n]); }); });
+  lots.forEach((l, k) => { l.forEach((o, i) => { const n = c(rendus[k][i], 420); if (n && n !== o) paires.push([o, n]); }); });
   return paires.length ? paires : null;
 }
