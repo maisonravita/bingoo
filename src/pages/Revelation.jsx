@@ -1137,7 +1137,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
             {robotActif && app && <AppCadre key={robotActif} slug={app.slug} spec={robotActif.startsWith("apercu-") && specApercu ? specApercu : app.spec} version={app.version} verif className="pointer-events-none absolute -left-[9999px] top-0 h-[800px] w-[1200px]" />}
             {erreur && (
               <Bingoo>
-                {/Un autre SaaS coûte/.test(erreur) ? <>
+                {/Un autre (SaaS|site) coûte/.test(erreur) ? <>
                   <p>{erreur}</p>
                   {/il te manque/.test(erreur)
                     ? <button onClick={() => nav("/abonnement")} className="mt-2.5 rounded-lg bg-ink px-4 py-2 text-[13px] font-semibold text-white">Recharger mes crédits</button>
