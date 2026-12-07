@@ -65,7 +65,6 @@ const FAQ = [
   ["« Un site qui te plaît » : c'est légal ?", "Bingoo! reprend l'ambiance d'un site (ses couleurs, ses polices, l'organisation de ses pages), qui ne se protègent pas. Il ne reprend jamais ses textes, ses images, son nom ni son logo : ta version porte ton nom, ton logo et tes propres textes."],
   ["Mon projet est à moi ?", "Oui. Il est à ton nom (et sur ton propre nom de domaine avec l'abonnement Pro), et l'argent de tes clients arrive sur ton compte Stripe. Tu peux télécharger son code à tout moment, ou l'envoyer sur ton dépôt GitHub."],
   ["Bingoo! garantit que ça va marcher ?", "Non, et personne ne peut le garantir. Bingoo! construit un produit qui fonctionne et t'aide ensuite à trouver tes premiers clients ; le reste dépend du marché et de ce que tu fais chaque jour."],
-  ["D'où viennent les chiffres des SaaS ?", "Les revenus sont vérifiés directement chez l'outil de paiement des SaaS (Stripe et d'autres), via TrustMRR. Le reste vient de leurs pages publiques. Chaque chiffre a sa source sur la fiche."],
   ["Et si j'arrête mon abonnement ?", "Tu arrêtes quand tu veux. Ton projet est hébergé par Bingoo! tant que tu es abonné : avant d'arrêter, tu télécharges son code (ou tu l'envoies sur ton dépôt GitHub) pour l'héberger ailleurs, et Bingoo! te prévient avant toute mise hors ligne."],
 ];
 
