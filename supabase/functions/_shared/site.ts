@@ -102,6 +102,7 @@ export async function pageSurMesure(appId: string, demarrerVerification: (id: st
     // Site de plusieurs pages (1er déc. 2026) : les pages écrites avec l'accueil vont dans spec.site.pages (menu et rendu déjà prêts)
     { const { pages, ...pg } = g.page as any; spec.site = { ...spec.site, page: pg, ...(Array.isArray(pages) && pages.length ? { pages } : {}) }; }
     spec.gen = { ...g.mesure, at: new Date().toISOString() };
+    try { const { brancherCanaux } = await import("./site-canaux.ts"); brancherCanaux(spec, [idee.texte, ...(Array.isArray(idee.reponses) ? idee.reponses.map((x: any) => `${x.q} : ${x.r}`) : [])].filter(Boolean).join("\n") || String(spec.pitch ?? "")); } catch (e) { console.error("canaux", (e as Error)?.message); }
     // Relecture du sens : la page parle-t-elle bien de CE métier et de CETTE demande ? (corrigée tout de suite sinon)
     try {
       const { relireSens } = await import("./site-gen.ts");

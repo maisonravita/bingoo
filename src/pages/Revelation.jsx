@@ -1023,6 +1023,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
             {atelier ? (
               <Bingoo>
                 <p>Bienvenue dans l'atelier de <b>{nom || quoiProjet}</b>. {fini ? "Essaie-le à droite, puis dis-moi ce que tu veux changer, en une phrase." : "J'ouvre ton SaaS…"}</p>
+                {fini && estSite && Array.isArray(spec?.site?.a_renseigner) && spec.site.a_renseigner.length > 0 && <div className="mt-3 space-y-1.5">{spec.site.a_renseigner.map((x) => <button key={x.id} type="button" onClick={() => { setDemande(x.phrase); setPanneau("chat"); setTimeout(() => { saisieRef.current?.focus(); const n = x.phrase.length; saisieRef.current?.setSelectionRange?.(n, n); }, 30); }} className="flex w-full items-center justify-between gap-3 rounded-lg border border-[#E7C98B] bg-[#FFF8E8] px-3 py-2 text-left text-[13px] font-medium text-[#7A5600] hover:border-[#C9A24D]"><span>À faire : {x.texte}</span><span className="shrink-0 underline">Renseigner</span></button>)}</div>}
                 {fini && <div className="mt-3 flex flex-wrap gap-1.5">{(estSite ? IDEES_SITE : IDEES_SAAS).map((x) => <button key={x} onClick={() => { setEcran(""); envoyer(x); }} disabled={occupe} className="rounded-full border border-line bg-white px-3 py-1.5 text-[12.5px] font-medium hover:border-ink-faint disabled:opacity-50">{x}</button>)}</div>}
               </Bingoo>
             ) : <>

@@ -234,6 +234,8 @@ export function executer(spec0: any, ops: any[]): { spec: any; faits: string[] }
       }
     }
     else if (k === "lien") {
+      // 7 déc. 2026 : un numéro WhatsApp branché sur un bouton lève le « Numéro WhatsApp à renseigner » de l'atelier
+      if (/^https:\/\/wa\.me\/\d{9,}/.test(String(op.href ?? "")) && Array.isArray(spec.site?.a_renseigner)) { spec.site.a_renseigner = spec.site.a_renseigner.filter((x: any) => x.id !== "whatsapp"); if (!spec.site.a_renseigner.length) delete spec.site.a_renseigner; }
       const href = String(op.href ?? "");
       if (!/^(#page:[a-z0-9-]+|#[a-z0-9_-]+|#accueil-contact|https?:\/\/[^\s"<>]{3,300}|mailto:[^\s"<>]{3,120}|tel:\+?[0-9 .-]{6,20})$/i.test(href)) throw new ErreurCommande("Cette adresse de lien n'est pas valide.");
       const { s, o } = localiser(spec, op.cible); if (!/^<a\b/i.test(o.tag)) throw new ErreurCommande("Cet élément n'est pas un lien ni un bouton-lien.");
