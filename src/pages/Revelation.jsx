@@ -10,6 +10,8 @@ import { useToast } from "../components/ui";
 import { resumeFr } from "../lib/angle";
 import CompanyLogo from "../components/CompanyLogo";
 import Logo from "../components/Logo";
+import mascotte from "../assets/mascotte-blanche.png";
+import { NOM_MASCOTTE } from "../lib/mascotte";
 import AppCadre, { lienApp } from "../components/AppCadre";
 import AppTelephone from "../components/AppTelephone";
 import { indexChoisi } from "../lib/choix";
@@ -1180,7 +1182,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
               {fini && !occupe && !demande && echanges.length > 0 && <div className="mb-1.5 flex gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]">{(estSite ? IDEES_SITE : IDEES_SAAS).map((x) => <button key={x} type="button" onClick={() => { setDemande(x); saisieRef.current?.focus(); }} className="shrink-0 rounded-full border border-line bg-white px-3 py-1 text-[12px] font-medium text-ink-soft hover:border-ink/30 hover:text-ink">{x}</button>)}</div>}
               <textarea ref={saisieRef} value={demande} onChange={(e) => setDemande(e.target.value)} disabled={!app} rows={2}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); envoyer(); } }}
-                placeholder={!fini ? "Écris déjà ta première demande : Bingoo! la lance dès que la construction est finie" : occupe ? "Écris la suivante : elle attend son tour" : element ? "Que veux-tu changer sur cet élément ?" : `Demande un changement à Bingoo!…`}
+                placeholder={!fini ? `Écris déjà ta première demande : ${NOM_MASCOTTE} la lance dès que la construction est finie` : occupe ? "Écris la suivante : elle attend son tour" : element ? "Que veux-tu changer sur cet élément ?" : `Demande un changement à Bingoo!…`}
                 className="block w-full resize-none bg-transparent px-1.5 text-[14.5px] outline-none placeholder:text-ink-faint" />
               <div className="mt-1.5 flex items-center gap-2">
                 <select value={ecran} onChange={(e) => setEcran(e.target.value)} disabled={!fini} className="min-w-0 max-w-[60%] truncate rounded-lg border border-line bg-[#FCFBF9] px-2 py-1 text-[12.5px] text-ink-soft">
@@ -1264,7 +1266,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
             {occupe && fini && <div className="pointer-events-none absolute inset-0 grid place-items-center bg-white/45 backdrop-blur-[1.5px]">
               <div className="flex max-w-[86%] items-center gap-3 rounded-2xl bg-ink/90 px-5 py-3.5 text-white shadow-2xl">
                 <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#1765E8] pulse-dot" />
-                <div className="min-w-0"><p className="text-[14px] font-semibold">Bingoo! applique ta demande</p><p className="truncate text-[12.5px] text-white/65">{modifEtape || "Je lis ta demande…"} · l'aperçu se met à jour tout seul</p></div>
+                <div className="min-w-0"><p className="text-[14px] font-semibold">{NOM_MASCOTTE} applique ta demande</p><p className="truncate text-[12.5px] text-white/65">{modifEtape || "Je lis ta demande…"} · l'aperçu se met à jour tout seul</p></div>
               </div>
             </div>}
           </div>
@@ -1351,8 +1353,8 @@ function QuotaAtteint({ plan, nav, erreur }) {
 const Moi = ({ children }) => <div className="ml-10 flex justify-end"><p className="rounded-2xl rounded-br-md bg-[#F1EFEA] px-3.5 py-2.5 text-[14.5px] leading-snug">{children}</p></div>;
 const Bingoo = ({ children }) => (
   <div className="rise flex gap-2.5">
-    <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#1765E8] text-[12px] font-black text-white">B</span>
-    <div className="min-w-0 flex-1 text-[14.5px] leading-relaxed">{children}</div>
+    <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#1765E8]"><img src={mascotte} alt="" className="h-[17px] w-auto select-none" draggable={false} /></span>
+    <div className="min-w-0 flex-1 text-[14.5px] leading-relaxed"><p className="mb-0.5 text-[12px] font-semibold text-ink-faint">{NOM_MASCOTTE}</p>{children}</div>
   </div>
 );
 
@@ -1424,7 +1426,7 @@ function Assemblage({ nom, etape, enPause }) {
     <div className="absolute inset-0 grid place-items-center bg-[#FAF9F6] p-6 text-center">
       <div>
         <span className="mx-auto block h-8 w-8 animate-spin rounded-full border-[3px] border-[#ECEAE4] border-t-[#1765E8]" />
-        <p className="mt-4 text-[16px] font-semibold">{etape < 1 ? "Bingoo! lit ton idée…" : `Bingoo! écrit ${nom ?? "ta version"}…`}</p>
+        <p className="mt-4 text-[16px] font-semibold">{etape < 1 ? `${NOM_MASCOTTE} lit ton idée…` : `${NOM_MASCOTTE} écrit ${nom ?? "ta version"}…`}</p>
         <p className="mt-1 text-[13.5px] text-ink-faint">Ta page s'affiche ici dès que les premiers textes sont écrits.</p>
       </div>
     </div>
