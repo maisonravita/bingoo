@@ -1,3 +1,4 @@
+import { NOM_MASCOTTE } from "../lib/mascotte";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 const AppCadre = lazy(() => import("../components/AppCadre"));
 import { specApercuSaas } from "../lib/apercuSaas";
@@ -406,6 +407,18 @@ export default function Idee() {
     } catch (x) { alert(String(x?.message ?? "Photo refusée")); }
     finally { setEnvoiPhotos(false); }
   };
+  // 7 déc. 2026 (Jean : « je veux plus que Bingoo! montre l'aperçu, je veux qu'il arrive direct dans l'atelier et qu'il construise ») :
+  // dès que l'aperçu est prêt (il sert au choix du modèle et du nom), la construction part toute seule ; l'aperçu ne s'affiche
+  // que si elle ne peut pas partir (abonnement à choisir, erreur) ou pour un visiteur sans compte
+  const auto = !!ws && !estInvite(session), lanceAuto = useRef(false), [montrer, setMontrer] = useState(false);
+  useEffect(() => {
+    if (!auto || etat !== "apercu" || !r?.apercu || lanceAuto.current || !idee?.texte) return;
+    lanceAuto.current = true;
+    // Un retour en arrière depuis l'atelier ne relance pas la construction : l'aperçu s'affiche
+    const cleAuto = `bingoo-auto-${idee.at ?? idee.texte}`;
+    try { if (sessionStorage.getItem(cleAuto)) { setMontrer(true); return; } sessionStorage.setItem(cleAuto, "1"); } catch { /* stockage indisponible */ }
+    Promise.resolve(lancer("idee")).catch(() => null).finally(() => setMontrer(true));
+  }, [auto, etat, r]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!idee?.texte) return <IdeeVide />;
 
   // Lancer : un compte, l'abonnement, puis la construction habituelle (questions, paiement, construction, vérification)
@@ -478,7 +491,8 @@ export default function Idee() {
         </div>
       )}
 
-      {etat === "apercu" && r?.apercu && (() => { const ap = avecMarque(r.apercu, marque), site = idee.type === "site", outil = idee.type === "outil"; return (
+      {etat === "apercu" && r?.apercu && auto && !montrer && <div className="mt-10 flex items-center gap-3 rounded-2xl border border-line bg-white p-6"><span className="h-5 w-5 animate-spin rounded-full border-2 border-line border-t-accent" /><span className="text-[15px] text-ink-soft">{NOM_MASCOTTE} prépare ton atelier…</span></div>}
+      {etat === "apercu" && r?.apercu && (!auto || montrer) && (() => { const ap = avecMarque(r.apercu, marque), site = idee.type === "site", outil = idee.type === "outil"; return (
         <>
           <section className="mt-8 rounded-3xl border-2 border-ink bg-white p-5 sm:p-7">
             <p className="text-[12px] font-bold uppercase tracking-[.14em] text-ink-faint">L'aperçu de ta première version</p>
