@@ -718,6 +718,23 @@ if (CONSTRUIRE === "conversation") {
   } catch (e) { console.log("✗ arrêt :", e.message); await photo("erreur"); }
   await ctx.close(); process.exit(0);
 }
+// CONSTRUIRE=mingoo (IDEE = « espace:app ») : Mingoo au travail dans l'atelier, pour l'accueil. Trois vraies captures :
+// la demande qu'il applique, son résultat sur le site, puis une seconde demande. La couleur est remise à la fin.
+if (CONSTRUIRE === "mingoo") {
+  const [wsC, appC] = String(process.env.IDEE || "").split(":").map((x) => x.replace(/[^a-f0-9-]/g, ""));
+  const { ctx, page } = await ouvrir(wsC, { "bingoo-guide": "fini", "bingoo-projet-choisi": { ws: wsC, id: appC } });
+  await page.goto(`${SITE}/?c=${Date.now()}#/explorer/atelier`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await page.waitForTimeout(9000);
+  const fil = async () => (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, " ");
+  const photo = async (n) => { await page.waitForTimeout(500); await page.screenshot({ path: `${DOSSIER}/mingoo-${n}.jpg`, type: "jpeg", quality: 88 }); console.log("✓ mingoo", n); };
+  const fini = async () => { await page.waitForTimeout(2500); for (let k = 0; k < 30 && /J'applique…|applique ta demande/.test(await fil()); k++) await page.waitForTimeout(1000); await page.waitForTimeout(3500); };
+  const dire = async (t) => { const z = page.locator("textarea").last(); await z.fill(t); await z.press("Enter"); };
+  try {
+    await dire("Mets le bouton Voir les prestations en vert"); await page.waitForTimeout(900); await photo("1-applique"); await fini(); await photo("2-resultat");
+    await dire("Ajoute une question sur les délais"); await fini(); await photo("3-suite");
+    await dire("Annule juste le changement de couleur, garde le reste"); await fini();
+  } catch (e) { console.log("✗ arrêt :", e.message); await photo("erreur"); }
+  await ctx.close(); process.exit(0);
+}
 // CONSTRUIRE=commandes-naturel (IDEE = « espace:app ») : les suggestions du chat et des phrases libres, sans IA
 if (CONSTRUIRE === "commandes-naturel") {
   const [wsC, appC] = String(process.env.IDEE || "").split(":").map((x) => x.replace(/[^a-f0-9-]/g, ""));
