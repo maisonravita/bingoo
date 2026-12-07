@@ -161,6 +161,10 @@ JSON : { "mots_photo": [...], "hero": {…}, "sections": [{ "id", "type", … }]
       const titre = String(pg?.titre ?? "").trim().slice(0, 24);
       const slug = titre.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30);
       if (!titre || !slug || vus.has(slug)) return null;
+      // 7 déc. 2026 (banc d'essai : menu « Rayons … Nos rayons », « Conseil … Conseils ») : une page qui répète un mot déjà au menu est écartée
+      const racine = (t: string) => String(t ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/^(nos|notre|le|la|les|l'|un|une)\s+/, "").replace(/s$/, "").trim();
+      const dejaAuMenu = new Set((Array.isArray(r.nav) ? r.nav : []).filter((x: any) => Array.isArray(x)).map((x: any) => racine(String(x[0]))));
+      if (dejaAuMenu.has(racine(titre))) return null;
       vus.add(slug);
       const bl = (Array.isArray(pg.sections) ? pg.sections : []).filter(valide).slice(0, 4).map((x: any, i: number) => ({ ...x, id: `${slug}-${String(x.id || i).toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 16) || i}`, ...(x.type === "cartes" ? { colonnes: Math.max(2, Math.min(4, Number(x.colonnes) || Math.min(4, x.cartes.length))) } : {}) }));
       if (bl.length < 2) return null;

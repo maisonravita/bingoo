@@ -223,7 +223,10 @@ export async function photosLibres(demandes: { id: string; prompt: string; q?: s
         // Les photos dont les étiquettes reprennent les mots du métier passent devant
         const mots = q.split(" ").filter((w) => w.length > 3);
         const tri = [...parRequete.get(cle)!].sort((a, b) => mots.filter((w) => b.tags.includes(w)).length - mots.filter((w) => a.tags.includes(w)).length || a.rang - b.rang);
-        const pris = tri.find((c) => !prises.has(c.cle)); url = pris?.url ?? null; if (pris) prises.add(pris.cle);
+        // 7 déc. 2026 (Jean : « deux clients ne peuvent pas avoir les mêmes images ») : plus la première de la liste, toujours la même
+        // pour deux sites du même métier, mais une au hasard parmi les 6 meilleures encore libres
+        const dispo = tri.filter((c) => !prises.has(c.cle)), pris = dispo[Math.floor(Math.random() * Math.min(6, dispo.length))];
+        url = pris?.url ?? null; if (pris) prises.add(pris.cle);
         if (url) break;
       }
     }
