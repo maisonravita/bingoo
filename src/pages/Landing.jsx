@@ -414,17 +414,6 @@ export function tousLesModeles() {
 // L'aperçu d'un modèle : la page entière (capture haute) quand elle existe, sinon le haut de la page
 export const apercuModele = (id) => (LONGUES[id] ? { src: `/vitrine-longue/${id}.jpg`, ratio: LONGUES[id] } : { src: `/vitrine/${id}.jpg`, ratio: 5 / 8 });
 
-// 5 déc. 2026 (Jean, capture d'Arturium : « je veux que les modèles des sites soient comme ça ») : un mur de colonnes
-// décalées, chaque modèle montré en entier de haut en bas, les colonnes glissent doucement (une vers le haut, l'autre vers le bas)
-function CarteMur({ x, cachee }) {
-  const [id, nom, label, texte, g] = x, a = apercuModele(id);
-  return (
-    <button aria-hidden={cachee || undefined} tabIndex={cachee ? -1 : 0} onClick={() => remplirIdee(texte, g, { id, nom })} className="group relative block w-full overflow-hidden rounded-[14px] border border-white/70 bg-white text-left shadow-[0_24px_50px_-30px_rgba(11,27,51,.55)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_30px_60px_-28px_rgba(11,27,51,.65)]">
-      <img src={a.src} alt={cachee ? "" : `${nom}, ${label.toLowerCase()} construit avec Bingoo!`} loading="lazy" style={{ aspectRatio: `1 / ${Math.min(a.ratio, 1.75)}` }} className="block w-full object-cover object-top" />
-      <span className="absolute inset-x-2 bottom-2 flex items-center justify-between gap-2 rounded-[10px] bg-[#0B1B33]/90 px-3 py-2 text-white opacity-0 backdrop-blur transition group-hover:opacity-100"><span className="min-w-0"><b className="block truncate text-[13.5px]">{nom}</b><span className="block truncate text-[11.5px] text-white/70">{label}</span></span><span className="shrink-0 rounded-full bg-[#D9F96B] px-2.5 py-1 text-[11px] font-semibold text-[#0B1B33]">Partir de celui-ci →</span></span>
-    </button>
-  );
-}
 function VideoMur({ v: [f, nom, quoi, look], partir, cachee, badge = true }) {
   const ref = useRef(null);
   useEffect(() => {
@@ -441,30 +430,37 @@ function VideoMur({ v: [f, nom, quoi, look], partir, cachee, badge = true }) {
   );
 }
 function DefileModeles({ nav }) {
-  // 7 déc. 2026 (Jean : « les meilleurs sites web que l'on a créés, qui défilent ») : le mur ne montre plus que des sites,
-  // les meilleurs d'abord ; les vidéos ont leur propre partie (le studio) plus bas
-  const sites = tousLesModeles().filter(([id]) => LONGUES[id]).slice(0, 50);
-  const tout = sites.map((x) => ["site", x]);
-  const partir = (nom, look) => {
-    if (["vitrine3d", "showreel", "lancement", "typo"].includes(look)) { nav("/explorer/motion"); return; } // ces styles se créent depuis la page Vidéo, à partir de son site
-    try { if (look) localStorage.setItem("bingoo-style-video", JSON.stringify({ look, nom, at: Date.now() })); else localStorage.removeItem("bingoo-style-video"); } catch { /* stockage indisponible */ }
-    window.dispatchEvent(new CustomEvent("bingoo-remplir", { detail: { texte: "", genre: "video", modele: look ? { nom, look } : null } }));
-  };
-  const N = 5, cols = Array.from({ length: N }, (_, c) => tout.filter((_, k) => k % N === c));
+  // 7 déc. 2026 (Jean, capture de Wix : « on prend les 10 meilleurs et on les affiche comme ça ») : un grand cadre de navigateur
+  // qui montre l'un des 10 meilleurs sites de haut en bas, les deux voisins en retrait de chaque côté ; il change tout seul
+  const dix = tousLesModeles().filter(([id]) => LONGUES[id]).slice(0, 10), n = dix.length;
+  const [i, setI] = useState(0), [pause, setPause] = useState(false);
+  const reduit = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  useEffect(() => { if (pause || reduit || !n) return; const t = setInterval(() => setI((k) => (k + 1) % n), 7000); return () => clearInterval(t); }, [pause, reduit, n]);
+  if (!n) return null;
+  const cadre = 0.625; // hauteur du cadre / largeur
+  const [id, nom, label, texte, g] = dix[i], a = apercuModele(id), d = Math.max(0, (1 - cadre / a.ratio) * 100);
+  const voisin = (k, cote) => { const [vid, vnom] = dix[(i + k + n) % n], va = apercuModele(vid); return (
+    <button key={cote} onClick={() => setI((i + k + n) % n)} aria-label={`Voir ${vnom}`} className={`absolute top-[14%] z-0 hidden w-[24%] overflow-hidden rounded-[14px] border border-white/70 bg-white opacity-90 shadow-[0_24px_50px_-26px_rgba(11,27,51,.6)] transition hover:opacity-100 lg:block ${cote === "g" ? "left-0 -rotate-3" : "right-0 rotate-3"}`} style={{ aspectRatio: "4 / 5" }}>
+      <img src={va.src} alt="" loading="lazy" className="h-full w-full object-cover object-top" />
+    </button>); };
   return (
-    <div className="relative mx-auto mt-12 max-w-[1400px] px-3 sm:px-5">
+    <div className="relative mx-auto mt-12 max-w-[1240px] px-3 sm:px-5" onMouseEnter={() => setPause(true)} onMouseLeave={() => setPause(false)}>
       <button onClick={() => nav("/realisations")} className="ciel-mono absolute right-5 -top-9 z-[2] inline-flex items-center gap-2 rounded-full border border-line bg-white px-3.5 py-1.5 text-[11px] uppercase tracking-[.12em] text-ink hover:border-ink/40 transition">Afficher plus <Arrow className="h-3 w-3" /></button>
-      <div className="mur-modeles grid h-[760px] grid-cols-2 gap-4 overflow-hidden sm:h-[860px] sm:grid-cols-3 lg:grid-cols-5 lg:gap-5 [mask-image:linear-gradient(180deg,transparent,#000_7%,#000_93%,transparent)]">
-        {cols.map((col, c) => (
-          <div key={c} className={c >= 3 ? "hidden lg:block" : c === 2 ? "hidden sm:block" : ""} style={{ paddingTop: [70, 0, 150, 40, 110][c] }}>
-            <div className="mur-colonne flex flex-col gap-4 lg:gap-5" style={{ animationDuration: `${150 + c * 22}s`, animationDirection: c % 2 ? "reverse" : "normal" }}>
-              {[0, 1].map((d) => col.map(([genre, x]) => genre === "video"
-                ? <VideoMur key={d + "v" + x[0]} v={x} partir={partir} cachee={d === 1} />
-                : <CarteMur key={d + x[0]} x={x} cachee={d === 1} />))}
-            </div>
-          </div>
-        ))}
+      <div className="relative">
+        {voisin(-1, "g")}{voisin(1, "d")}
+        <div className="relative z-[1] mx-auto w-full max-w-[1000px] overflow-hidden rounded-[18px] border border-white/80 bg-white p-2 shadow-[0_40px_90px_-40px_rgba(11,27,51,.7)] sm:p-2.5">
+          <div className="flex h-7 items-center gap-1.5 px-2"><i className="h-2 w-2 rounded-full bg-[#D5DCE6]" /><i className="h-2 w-2 rounded-full bg-[#D5DCE6]" /><i className="h-2 w-2 rounded-full bg-[#D5DCE6]" /></div>
+          <button onClick={() => remplirIdee(texte, g, { id, nom })} aria-label={`Partir de ${nom}`} className="group relative block w-full overflow-hidden rounded-[12px] bg-[#F3F6FA] text-left" style={{ aspectRatio: `1 / ${cadre}` }}>
+            <img key={id} src={a.src} alt={`${nom}, ${label.toLowerCase()} construit avec Bingoo!`} className="vitrine-dix absolute inset-x-0 top-0 w-full" style={{ "--d": `${d}%` }} />
+            <span className="absolute bottom-3 right-3 rounded-full bg-[#D9F96B] px-3.5 py-2 text-[12.5px] font-semibold text-[#0B1B33] opacity-0 transition group-hover:opacity-100">Partir de celui-ci →</span>
+          </button>
+        </div>
       </div>
+      <p className="mt-5 text-center text-[15px] text-ink"><b>{nom}</b> <span className="text-ink-soft">· {label}</span></p>
+      <div className="mt-3 flex items-center justify-center gap-2" role="tablist" aria-label="Les 10 meilleurs sites">
+        {dix.map(([k, kn], j) => <button key={k} role="tab" aria-selected={j === i} aria-label={kn} onClick={() => setI(j)} className={`h-2 rounded-full transition-all ${j === i ? "w-7 bg-ink" : "w-2 bg-ink/25 hover:bg-ink/45"}`} />)}
+      </div>
+      <style>{`.vitrine-dix{animation:vdix 7s cubic-bezier(.45,0,.3,1) both}@keyframes vdix{0%{opacity:0;transform:translateY(0)}6%{opacity:1}12%{transform:translateY(0)}92%,100%{opacity:1;transform:translateY(calc(-1 * var(--d)))}}@media (prefers-reduced-motion: reduce){.vitrine-dix{animation:none}}`}</style>
     </div>
   );
 }
