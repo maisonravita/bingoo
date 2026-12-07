@@ -733,7 +733,7 @@ if (CONSTRUIRE === "mingoo") {
     await dire("Rends l'accroche plus chaleureuse");
     for (let k = 0; k < 60 && !/Laquelle \?/.test(await fil()); k++) await page.waitForTimeout(1000);
     await page.waitForTimeout(1500); await photo("1-propositions");
-    const choix = page.getByRole("button", { name: /on prend soin de vous/ }).last();
+    const choix = page.locator(".rise").last().locator("button").first();
     if (await choix.count()) { await choix.click(); await fini(); await page.waitForTimeout(2500); await photo("2-applique"); } else console.log("✗ pas de proposition à choisir");
     await dire("Ajoute une question sur les délais"); await fini();
     const f = await cadre(); await f?.evaluate(() => { const e = [...document.querySelectorAll("details,summary,h2,h3")].find((x) => /délai/i.test(x.textContent)); e?.scrollIntoView({ block: "center" }); }); await page.waitForTimeout(1200); await photo("3-question");
