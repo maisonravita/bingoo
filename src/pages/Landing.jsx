@@ -820,10 +820,9 @@ export default function Landing() {
               {/* 1er déc. 2026 : Rocket.new ferme le 31 décembre ; le bandeau disparaît seul le 1er janvier */}
               {Date.now() < Date.UTC(2027, 0, 1) && <a href="#/rocket-ferme" onClick={(e) => { e.preventDefault(); nav("/rocket-ferme"); }} className="hero-in mb-6 inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-[13.5px] font-medium text-white backdrop-blur transition hover:bg-white/25">Rocket ferme le 31 décembre : garde ton site en ligne <Arrow className="h-3.5 w-3.5" /></a>}
               <h1 className="hero-in mx-auto max-w-[1000px] text-[40px] sm:text-[62px] lg:text-[74px] font-medium leading-[1.04] tracking-[-.045em]">
-                <span className="block text-white">Donne ton idée.</span>
-                <span className="block text-[#D6ECFF]">Bingoo! la construit.</span>
+                <span className="block text-white">Donnez vie à vos idées.</span>
               </h1>
-              <p className="hero-in mx-auto mt-6 max-w-[600px] text-[16px] sm:text-[18px] leading-[1.5] text-white/90" style={{ animationDelay: ".1s" }}>Ton site, ton SaaS, ton blog ou ta vidéo, prêts pour ton métier et à ton nom. Écris ton idée : Bingoo! part d'un modèle fait pour toi, le construit, le teste et le met en ligne.</p>
+              <p className="hero-in mx-auto mt-6 max-w-[600px] text-[16px] sm:text-[18px] leading-[1.5] text-white/90" style={{ animationDelay: ".1s" }}>Imagine ton site, ton logiciel ou ta vidéo. Décris ton idée à Mingoo et commence à créer.</p>
               <IdeeHero nav={nav} nb={nb} />
             </div>
           </div>
@@ -969,7 +968,7 @@ export default function Landing() {
 
       <footer className="bg-white/70 backdrop-blur-sm">
         <div className="mx-auto grid max-w-[1200px] grid-cols-2 gap-8 px-5 sm:px-10 py-14 text-[15px] md:grid-cols-4">
-          <div className="col-span-2 md:col-span-1"><span className="inline-grid h-11 w-11 place-items-center rounded-[12px] bg-[#1765E8]"><img src={mascotte} alt="Bingoo!" className="h-7 w-auto" /></span><p className="mt-4 text-[14px] text-ink-soft">Donne ton idée, Bingoo! la construit.</p></div>
+          <div className="col-span-2 md:col-span-1"><span className="inline-grid h-11 w-11 place-items-center rounded-[12px] bg-[#1765E8]"><img src={mascotte} alt="Bingoo!" className="h-7 w-auto" /></span><p className="mt-4 text-[14px] text-ink-soft">Donnez vie à vos idées.</p></div>
           <div><p className="font-semibold">Produit</p><ul className="mt-3 space-y-0.5 text-ink-soft [&_a]:inline-block [&_a]:py-1.5">{[["/realisations", "Réalisations"]].map(([id, l]) => <li key={id}><a href={`#${id}`} onClick={id === "prix" ? scrollTo("prix") : (e) => { e.preventDefault(); nav(id); }} className="hover:text-ink">{l}</a></li>)}</ul></div>
           <div><p className="font-semibold">Comparer et explorer</p><ul className="mt-3 space-y-0.5 text-ink-soft [&_a]:inline-block [&_a]:py-1.5"><li><a href="/comparer/codunk/" className="hover:text-ink">Bingoo! ou Codunk</a></li><li><a href="/comparer/wix/" className="hover:text-ink">Bingoo! ou Wix</a></li><li><a href="/comparer/webflow/" className="hover:text-ink">Bingoo! ou Webflow</a></li><li><a href="/saas" className="hover:text-ink">Tous les SaaS suivis</a></li><li><a href={`mailto:bingoo@maisonravita.fr?subject=${encodeURIComponent("Corriger ou retirer une fiche")}`} title="Écris-nous depuis une adresse de ton domaine : correction ou retrait sous 72 heures." className="hover:text-ink">Corriger ou retirer une fiche</a></li></ul></div>
           <div><p className="font-semibold">Compte et légal</p><ul className="mt-3 space-y-0.5 text-ink-soft [&_a]:inline-block [&_a]:py-1.5 [&_button]:py-1.5"><li><button onClick={() => nav("/connexion?mode=login")} className="hover:text-ink">Connexion</button></li><li><button onClick={go} className="hover:text-ink">Créer un compte</button></li>{legalReady && <><li><a href="#/mentions-legales" className="hover:text-ink">Mentions légales</a></li><li><a href="#/confidentialite" className="hover:text-ink">Confidentialité</a></li><li><a href="#/conditions" className="hover:text-ink">Conditions</a></li></>}<li><a href="#/opposition" className="hover:text-ink">Ne plus être contacté</a></li></ul></div>
