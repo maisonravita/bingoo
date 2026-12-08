@@ -562,7 +562,7 @@ export function IdeeHero({ nav, nb, adresse = false }) {
   const lancer = async (e) => {
     e?.preventDefault();
     const t = texte.trim();
-    if (t.length < 4) { zone.current?.focus(); return; }
+    if (busy || t.length < 4) { zone.current?.focus(); return; }
     if (!/headless/i.test(navigator.userAgent)) compter("idee");
     setBusy(true);
     const vers = url ? "/explorer/copie" : type === "video" ? "/explorer/motion" : "/explorer/idee";
@@ -573,9 +573,10 @@ export function IdeeHero({ nav, nb, adresse = false }) {
     } catch { /* stockage indisponible */ }
     // L'aperçu d'abord, sans compte (comme Lovable ou Bolt) : le visiteur voit son projet prendre forme tout de suite.
     // Le compte n'est demandé qu'au moment de construire. La vidéo aussi : la première se crée sans compte.
-    const { data } = await supabase.auth.getSession();
+    let data;
+    try { ({ data } = await supabase.auth.getSession()); } catch { setBusy(false); setCompte(vers); return; }
     setBusy(false);
-    if (data.session && !data.session.user?.is_anonymous) { nav(vers); return; }
+    if (data?.session && !data.session.user?.is_anonymous) { nav(vers); return; }
     // 30 nov. 2026 (le parcours de Jean) : l'idée, puis « On se connaît ? » (créer un compte ou se connecter), puis l'offre
     setCompte(vers);
   };
@@ -583,18 +584,18 @@ export function IdeeHero({ nav, nb, adresse = false }) {
   // Amorces de phrase (« Crée-moi un site pour… ») : le genre se déduit de la phrase, le curseur se place au bout
   const amorcer = (t) => { setChoix(null); setTexte(t); setTimeout(() => { const z = zone.current; if (!z) return; z.focus(); z.setSelectionRange(t.length, t.length); }, 30); };
   return (<>
-    <form onSubmit={lancer} className="hero-in mx-auto mt-10 w-full max-w-[720px] rounded-[20px] border border-ink/15 bg-white text-left transition focus-within:border-ink/40 focus-within:shadow-[0_0_0_4px_rgba(21,22,26,.06)]" style={{ animationDelay: ".16s" }}>
+    <form onSubmit={lancer} className="hero-in mx-auto mt-8 w-full max-w-[760px] rounded-[24px] border border-ink/15 bg-white text-left shadow-[0_24px_70px_-24px_rgba(11,27,51,.45)] transition focus-within:border-ink/40 focus-within:shadow-[0_0_0_4px_rgba(21,22,26,.06)]" style={{ animationDelay: ".16s" }}>
       <label htmlFor="idee" className="sr-only">Ton idée, ou l'adresse d'un site qui te plaît</label>
       {modele && type === "video" && <p className="m-2 mb-0 flex items-center gap-2 rounded-xl bg-accent-soft px-3 py-2 text-[13px] text-ink"><span><b>Style choisi : {modele.nom}</b> · {NOMS_STYLES[modele.look] ?? modele.look}. Décris ton activité, ta vidéo reprendra ce style.</span><button type="button" aria-label="Retirer le style" onClick={() => { setModele(null); try { localStorage.removeItem("bingoo-style-video"); } catch { /* rien */ } }} className="ml-auto grid h-6 w-6 shrink-0 place-items-center rounded-full hover:bg-black/10">×</button></p>}
       {site && type === "site" && <p className="m-2 mb-0 flex items-center gap-2 rounded-xl bg-[#D9F96B]/45 px-3 py-2 text-[13px] text-ink"><span><b>Modèle choisi : {site.nom}</b> · Bingoo! reprend son design. Change la phrase pour parler de ton activité.</span><button type="button" aria-label="Retirer le modèle" onClick={() => setSite(null)} className="ml-auto grid h-6 w-6 shrink-0 place-items-center rounded-full hover:bg-black/10">×</button></p>}
-      <textarea id="idee" ref={zone} value={texte} onChange={(e) => setTexte(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) lancer(e); }} rows={3} maxLength={300} placeholder={adresse ? "Colle l'adresse de ton site (par exemple monsite.fr)…" : tapee ? `${tapee}|` : "Décris ton idée, ou colle l'adresse d'un site qui te plaît…"} className="block w-full resize-none bg-transparent px-5 pt-4 text-[17px] leading-relaxed text-ink !outline-none !shadow-none focus-visible:!outline-none placeholder:text-ink-faint" />
+      <textarea id="idee" ref={zone} value={texte} onChange={(e) => setTexte(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && !busy) lancer(e); }} rows={3} maxLength={300} placeholder={adresse ? "Colle l'adresse de ton site (par exemple monsite.fr)…" : tapee ? `${tapee}|` : "Décris ton idée, ou colle l'adresse d'un site qui te plaît…"} className="block w-full resize-none bg-transparent px-5 pt-4 text-[17px] leading-relaxed text-ink !outline-none !shadow-none focus-visible:!outline-none placeholder:text-ink-faint" />
       <div className="flex flex-wrap items-center gap-2 border-t border-line px-3 py-2.5">
         {url ? (
           <span className="inline-flex items-center gap-1.5 px-2 text-[13.5px] font-semibold text-ink"><svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" /></svg>Une adresse : Bingoo! va lire ce site et faire ta version</span>
         ) : (
-          <div role="radiogroup" aria-label="Ce que tu veux créer" className="flex flex-wrap gap-1">
+          <div role="group" aria-label="Ce que tu veux créer" className="flex flex-wrap gap-1">
             {TYPES_IDEE.map(([k, l, d]) => (
-              <button key={k} type="button" role="radio" aria-checked={type === k} onClick={() => setType(k)} className={cx("inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13.5px] font-semibold transition", type === k ? "bg-ink text-white" : "text-ink-soft hover:bg-paper hover:text-ink")}>
+              <button key={k} type="button" aria-pressed={type === k} onClick={() => setType(k)} className={cx("inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13.5px] font-semibold transition", type === k ? "bg-ink text-white" : "text-ink-soft hover:bg-paper hover:text-ink")}>
                 <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>{l}
               </button>
             ))}
@@ -815,11 +816,11 @@ export default function Landing() {
       <main>
         {/* 1. Le ciel : le titre en deux tons, le champ de création, puis les vrais modèles de la bibliothèque en arc */}
         <section className="ciel px-2 pt-2 sm:px-3 sm:pt-3">
-          <div className="relative overflow-hidden rounded-t-[22px] px-5 sm:px-10 pt-[120px] sm:pt-[150px] pb-40 text-center text-white" style={{ WebkitMaskImage: "linear-gradient(180deg,#000 86%,transparent 100%)", maskImage: "linear-gradient(180deg,#000 86%,transparent 100%)", background: "url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/1c733c20-b282-410b-b2f3-73868a74d9ce.jpg) center 40% / cover, #1E7FD6" }}>
+          <div className="relative overflow-hidden rounded-t-[22px] px-5 sm:px-10 pt-[110px] sm:pt-[138px] pb-28 sm:pb-36 text-center text-white" style={{ WebkitMaskImage: "linear-gradient(180deg,#000 86%,transparent 100%)", maskImage: "linear-gradient(180deg,#000 86%,transparent 100%)", background: "url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/1c733c20-b282-410b-b2f3-73868a74d9ce.jpg) center 40% / cover, #1E7FD6" }}>
             <div className="relative z-[1]">
               {/* 1er déc. 2026 : Rocket.new ferme le 31 décembre ; le bandeau disparaît seul le 1er janvier */}
               {Date.now() < Date.UTC(2027, 0, 1) && <a href="#/rocket-ferme" onClick={(e) => { e.preventDefault(); nav("/rocket-ferme"); }} className="hero-in mb-6 inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-[13.5px] font-medium text-white backdrop-blur transition hover:bg-white/25">Rocket ferme le 31 décembre : garde ton site en ligne <Arrow className="h-3.5 w-3.5" /></a>}
-              <h1 className="hero-in mx-auto max-w-[1000px] text-[40px] sm:text-[62px] lg:text-[74px] font-medium leading-[1.04] tracking-[-.045em]">
+              <h1 className="hero-in mx-auto max-w-[1000px] text-[42px] sm:text-[66px] lg:text-[82px] font-medium leading-[1.04] tracking-[-.045em]">
                 <span className="block text-white">Donnez vie à vos idées.</span>
               </h1>
               <p className="hero-in mx-auto mt-6 max-w-[600px] text-[16px] sm:text-[18px] leading-[1.5] text-white/90" style={{ animationDelay: ".1s" }}>Imagine ton site, ton logiciel ou ta vidéo. Décris ton idée à Mingoo et commence à créer.</p>
