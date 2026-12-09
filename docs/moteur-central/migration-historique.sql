@@ -103,5 +103,8 @@ begin
 end $$;
 revoke execute on function public.atelier_enregistrer(uuid, uuid, integer, jsonb, text, uuid, text, jsonb, text[], jsonb, jsonb, text, jsonb, bigint) from public, anon, authenticated;
 revoke execute on function public.saas_app_operations_menage() from public, anon, authenticated;
+-- Le serveur (rôle service) garde explicitement ses droits, quels que soient les réglages par défaut du projet
+grant execute on function public.atelier_enregistrer(uuid, uuid, integer, jsonb, text, uuid, text, jsonb, text[], jsonb, jsonb, text, jsonb, bigint) to service_role;
+grant select, insert, update, delete on public.saas_app_operations, public.saas_app_operation_cles to service_role;
 
 commit;
