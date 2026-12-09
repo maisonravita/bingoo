@@ -2281,6 +2281,8 @@ function Racine() {
   let attente = 0;
   new MutationObserver((ms) => { if (ms.every((m) => calque.contains(m.target) || m.target === calque)) return; clearTimeout(attente); attente = setTimeout(() => { appliquer(); dessinerEpingles(); }, 60); }).observe(document.body, { childList: true, subtree: true });
   setTimeout(appliquer, 300);
+  // Identité stable de l'élément (moteur central) : son identifiant data-bx, sa partie, sa page
+  const identite = (el) => { const sec = el.closest("[data-bingoo-section]"); return { bx: el.dataset.bx || null, section: sec ? sec.dataset.bingooSection : null, tag: el.tagName.toLowerCase(), page: window.__bingooPage || "accueil" }; };
   const decrireChoisi = (el) => { const cs = getComputedStyle(el); return { type: "bingoo-atelier-element", description: decrire(el), ecran: ecranCourant(), chemin: chemin(el), signe: signe(el), texte: !!cibleTexte(el), image: el.tagName === "IMG", voisins: el.parentElement ? el.parentElement.children.length : 1, couleur: hex(cs.color) || "#111111", fond: hex(cs.backgroundColor) || "#ffffff", retouche: (retouches.find((r) => r.chemin === chemin(el) && (r.ecran || "_site") === ecranCourant()) || {}).css || {} }; };
   addEventListener("message", (e) => {
     if (e.source !== window.parent || !permis(e.origin)) return;
@@ -2318,10 +2320,10 @@ function Racine() {
     }
     const el = cibleTexte(e.target); if (!el) return;
     const avant = texteDirect(el); const m0 = temporaire ? null : (apresEdition || mode); apresEdition = null; placer(cadreChoisi, null); temporaire = false; mode = null; montrer(null); document.body.style.cursor = "";
-    const fin = (garder) => { el.contentEditable = "false"; el.removeEventListener("keydown", touche); el.removeEventListener("blur", sortie); mode = m0; const apres = texteDirect(el); if (garder && apres && apres !== avant) envoyer({ type: "bingoo-atelier-texte", avant, apres, ecran: window.__bingooEcran || "_site" }); else if (!garder) el.innerText = avant; };
+    const fin = (garder) => { el.contentEditable = "false"; el.removeEventListener("keydown", touche); el.removeEventListener("blur", sortie); mode = m0; const apres = texteDirect(el); if (garder && apres && apres !== avant) envoyer({ type: "bingoo-atelier-texte", avant, apres, ecran: window.__bingooEcran || "_site", ...identite(el) }); else if (!garder) el.innerText = avant; };
     const touche = (k) => { if (k.key === "Enter" && !k.shiftKey) { k.preventDefault(); el.blur(); } if (k.key === "Escape") { k.preventDefault(); fin(false); } };
     const sortie = () => fin(true);
-    if (el.children.length) { const apres = window.prompt("Nouveau texte :", avant); mode = m0; if (apres != null && apres.trim() && apres.trim() !== avant) envoyer({ type: "bingoo-atelier-texte", avant, apres: apres.trim(), ecran: window.__bingooEcran || "_site" }); return; }
+    if (el.children.length) { const apres = window.prompt("Nouveau texte :", avant); mode = m0; if (apres != null && apres.trim() && apres.trim() !== avant) envoyer({ type: "bingoo-atelier-texte", avant, apres: apres.trim(), ecran: window.__bingooEcran || "_site", ...identite(el) }); return; }
     el.contentEditable = "true"; el.focus(); const sel = getSelection(); const rg = document.createRange(); rg.selectNodeContents(el); sel.removeAllRanges(); sel.addRange(rg);
     el.addEventListener("keydown", touche); el.addEventListener("blur", sortie);
   }, true);

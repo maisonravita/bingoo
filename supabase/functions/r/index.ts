@@ -1671,9 +1671,15 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       if (Number.isInteger(b.depuis) && Number(b.depuis) < Number(a!.version ?? 0)) { const { data: v } = await admin.from("saas_app_versions").select("spec").eq("app_id", app.id).eq("version", Number(b.depuis)).maybeSingle(); if (!v?.spec) throw new HttpError(409, "Cette version n'est plus dans l'historique : je ne peux pas repartir d'avant."); base = v.spec; }
       let r: { spec: any; faits: string[] };
       // Le décompte d'abord (refusé s'il ne reste ni modification ni crédit) ; rendu si rien n'est changé
-      const fact = await facturerModification(ws, ops.map((o: any) => o?.fait ?? o?.op).join(" ; "));
+      // Geste manuel (outil Sélectionner, texte modifié dans l'aperçu, parties glissées) : même moteur que le chat, même
+      // décompte qu'avant le moteur central (une retouche, comptée une fois par élément en 10 min). Le chat : une modification.
+      const manuel = b.source === "manuel", cleRetouche = `élément ${String(b.cle_geste ?? ops.map((o: any) => o?.cible?.bx ?? o?.id ?? o?.op).join(",")).slice(0, 60)}`;
+      let fact: any = null, rt: any = null;
+      if (manuel) { const { count: deja } = await admin.from("activity").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).eq("kind", "retouche").eq("summary", cleRetouche).gte("created_at", new Date(Date.now() - 10 * 60e3).toISOString()); rt = deja ? null : await retoucheDirecte(ws.id, ws.plan, cleRetouche); }
+      else fact = await facturerModification(ws, ops.map((o: any) => o?.fait ?? o?.op).join(" ; "));
+      const rendre = async () => { if (manuel) await retoucheAnnulee(ws.id, rt).catch(() => null); else await rendre(); };
       try { r = executer(base, ops); } catch (e) {
-        await rendreModification(ws, fact);
+        await rendre();
         const m = String((e as Error)?.message ?? e);
         if (m.startsWith("LIENS:")) return { liens: JSON.parse(m.slice(6)) };
         if (e instanceof ErreurCommande) throw new HttpError(400, m);
@@ -1698,9 +1704,9 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       const version = Number(a!.version ?? 0) + 1;
       // « Tu ne paies jamais nos erreurs » : annulée dans les 48 h, cette modification est rendue (route restaurer)
       // Écriture seulement si la version n'a pas bougé depuis la lecture (deux demandes simultanées : une seule passe)
-      const { data: ecrit, error: errEcrit } = await admin.from("saas_apps").update({ spec: r.spec, version, maj: new Date().toISOString(), paiement_modif: { version_avant: Number(a!.version ?? 0), at: fact.at } }).eq("id", app.id).eq("version", Number(a!.version ?? 0)).select("id");
-      if (errEcrit) { await rendreModification(ws, fact); throw new HttpError(500, "La modification n'a pas pu être enregistrée : rien n'a été changé ni décompté. Réessaie."); }
-      if (!ecrit?.length) { await rendreModification(ws, fact); throw new HttpError(409, CONFLIT); }
+      const { data: ecrit, error: errEcrit } = await admin.from("saas_apps").update({ spec: r.spec, version, maj: new Date().toISOString(), ...(fact ? { paiement_modif: { version_avant: Number(a!.version ?? 0), at: fact.at } } : {}) }).eq("id", app.id).eq("version", Number(a!.version ?? 0)).select("id");
+      if (errEcrit) { await rendre(); throw new HttpError(500, "La modification n'a pas pu être enregistrée : rien n'a été changé ni décompté. Réessaie."); }
+      if (!ecrit?.length) { await rendre(); throw new HttpError(409, CONFLIT); }
       await log(ws.id, "app_reglage", `Atelier : ${r.faits.join(" ; ").slice(0, 200)}`);
       return { ok: true, version_avant: Number(a!.version ?? 0), version, faits: r.faits };
     }

@@ -1,5 +1,6 @@
 // Après le paiement : le flou disparaît, le SaaS choisi apparaît en grand, puis Bingoo! construit sa version en plein écran.
 // Une fois en ligne, le créateur entre dans l'interface complète de Bingoo!.
+import { opTexte, opsOrdre } from "../lib/operationsManuelles.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import ChantierVivant from "../components/ChantierVivant";
 import { Navigate, useNavigate } from "react-router-dom";
@@ -567,6 +568,16 @@ export function Chantier({ ws, nav, init, atelier = false }) {
   const recharger = async () => { const { data } = await supabase.from("saas_apps").select("id, slug, statut, etape, erreur, spec, brouillon, domaine, domaine_statut, version, verif, publie, publie_at").eq("id", app.id).maybeSingle(); if (data) setApp(data); setCle((k) => k + 1); };
   // Messages de l'aperçu : un texte modifié sur place, ou un élément pointé
   useEffect(() => {
+    // Geste manuel sur un site : les opérations du moteur central, envoyées comme celles du chat (même historique, même
+    // annulation, même contrôle de version) ; seul le décompte reste celui d'une retouche
+    const gesteManuel = async (ops, libelle, n, versionAvant, cleGeste) => {
+      try {
+        const res = await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "commandes", ops, source: "manuel", cle_geste: String(cleGeste ?? "").slice(0, 40), version_attendue: app.version ?? 0 });
+        const faits = res.faits?.length ? res.faits : [libelle];
+        pileAnnuler.current.push({ avant: res.version_avant, apres: res.version, version_avant: res.version_avant, faits, texte: libelle, ops, cle: null, candidats: [] }); pileRetablir.current = [];
+        setEchanges((l) => l.map((x, k) => (k === n ? { ...x, etat: "ok", faits, versionAvant: res.version_avant ?? versionAvant, sansIA: true, annulable: true } : x))); majConso(); await recharger();
+      } catch (x) { setEchanges((l) => l.map((y, k) => (k === n ? { ...y, etat: "ko", erreur: x.message } : y))); setCle((k) => k + 1); }
+    };
     const ecoute = async (e) => {
       if (e.source !== cadreRef.current?.contentWindow) return;
       const d = e.data ?? {};
@@ -575,6 +586,8 @@ export function Chantier({ ws, nav, init, atelier = false }) {
       if (d.type === "bingoo-atelier-ordre" && app && Array.isArray(d.ordre)) {
         const n = echanges.length;
         setEchanges((l) => [...l, { moi: "Sections réordonnées", etat: "encours" }]);
+        const avantOrdre = (spec?.site?.page?.sections ?? []).map((x) => x.id), opsO = estSite && avantOrdre.length ? opsOrdre(avantOrdre, d.ordre.map(String), "accueil", Object.fromEntries((spec?.site?.page?.sections ?? []).map((x) => [x.id, x.id]))) : null;
+        if (opsO?.length) { await gesteManuel(opsO, "Sections réordonnées", n, app.version, "ordre"); return; }
         try { await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "sections-ordre", ordre: d.ordre.map(String).slice(0, 40) }); setEchanges((l) => l.map((x, k) => (k === n ? { ...x, etat: "ok", faits: ["ordre des sections enregistré"] } : x))); }
         catch (x) { setEchanges((l) => l.map((y, k) => (k === n ? { ...y, etat: "ko", erreur: x.message } : y))); setCle((k) => k + 1); }
         return;
@@ -586,6 +599,9 @@ export function Chantier({ ws, nav, init, atelier = false }) {
         const avant = String(d.avant ?? ""), apres = String(d.apres ?? "");
         const n = echanges.length, versionAvant = app.version;
         setEchanges((l) => [...l, { moi: `Texte : « ${avant.slice(0, 60)} » → « ${apres.slice(0, 60)} »`, etat: "encours" }]);
+        // Site construit par Bingoo! : le texte modifié passe par le moteur central (même opération que « remplace … par … »)
+        const opT = estSite && d.bx ? opTexte({ page: d.page, section: d.section, tag: d.tag, bx: d.bx, avant, apres }) : null;
+        if (opT) { await gesteManuel([opT], `Texte : « ${avant.slice(0, 60)} » → « ${apres.slice(0, 60)} »`, n, versionAvant, d.bx); return; }
         try {
           const r = await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "texte", avant, apres, ecran: d.ecran });
           if (r?.ok && r.n) { setEchanges((l) => l.map((x, k) => (k === n ? { ...x, etat: "ok", faits: ["texte modifié"], versionAvant } : x))); majConso(); await recharger(); }

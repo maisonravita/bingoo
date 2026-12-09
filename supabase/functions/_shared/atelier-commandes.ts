@@ -15,6 +15,7 @@ const sansAcc = (t: string) => String(t ?? "").toLowerCase().normalize("NFD").re
 const echapHtml = (t: string) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const echapAttr = (t: string) => echapHtml(t).replace(/"/g, "&quot;");
 const VIDES = new Set(["img", "input", "br", "hr", "source", "meta", "link"]);
+const clairHex = (hex: string) => { const n = parseInt(String(hex).slice(1), 16); return (0.299 * (n >> 16 & 255) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) > 170; };
 const slugDe = (t: string) => sansAcc(t).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30) || "page";
 
 function pages(spec: any): { slug: string; titre: string; sections: any[]; ref: any }[] {
@@ -196,7 +197,13 @@ export function executer(spec0: any, ops: any[]): { spec: any; faits: string[] }
   if (!spec.site) spec.site = {};
   for (const op of ops) {
     const k = String(op?.op ?? "");
-    if (k === "style") { const bx = marquer(spec, op.cible); regle(spec, { bx }, op.media, op.css); }
+    if (k === "style") {
+      const bx = marquer(spec, op.cible), css = { ...(op.css ?? {}) };
+      // Un fond posé sur un bouton sans couleur de texte : le texte devient lisible (noir ou blanc), que la demande vienne
+      // du chat ou de l'outil manuel (la règle vit ici, dans le moteur, pas dans l'interface)
+      if (/^#[0-9a-f]{6}$/i.test(String(css.fond ?? "")) && css.couleur === undefined && /^(a|button)$/i.test(String(op.cible?.tag ?? ""))) css.couleur = clairHex(css.fond) ? "#111111" : "#FFFFFF";
+      regle(spec, { bx }, op.media, css);
+    }
     // Retirer UNE propriété posée par l'atelier (« annule juste la couleur ») sans toucher aux autres
     else if (k === "style-retirer") { const { o } = localiser(spec, op.cible), bx = (o.tag.match(/\sdata-bx="([a-z0-9]+)"/i) ?? [])[1];
       if (!bx) throw new ErreurCommande("Ce changement n'est plus là.");
