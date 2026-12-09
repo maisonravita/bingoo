@@ -2,6 +2,7 @@
 // Une fois en ligne, le créateur entre dans l'interface complète de Bingoo!.
 import { opTexte, opsOrdre, opStyle, opLien, opDupliquer, opSupprimer } from "../lib/operationsManuelles.js";
 import { PanneauStructure, PanneauHistorique } from "../components/AtelierPanneaux.jsx";
+import Inspecteur from "../components/Inspecteur.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import ChantierVivant from "../components/ChantierVivant";
 import { Navigate, useNavigate } from "react-router-dom";
@@ -970,11 +971,11 @@ export function Chantier({ ws, nav, init, atelier = false }) {
   };
   // Les autres gestes de l'outil Sélectionner (italique, majuscules, alignement, coins, bordure, ombre, lien, dupliquer,
   // supprimer) : chacun est l'opération du moteur central que produit la phrase équivalente dans le chat
-  const gesteElement = (genre, valeur) => {
+  const gesteElement = (genre, valeur, media = "tout") => {
     if (!central || !element?.bx) return;
     const el = { bx: element.bx, page: element.page, section: element.section, tag: element.tag, texte: "" };
-    const L = { italique: "Italique", majuscules: "Majuscules", align: "Alignement", arrondi: "Coins", bordure: "Bordure", ombre: "Ombre" };
-    if (genre === "style") { const k = Object.keys(valeur)[0]; geste([opStyle(el, valeur)], `${L[k] ?? "Style"} : ${element.description?.slice(0, 40) || "élément"}`, element.bx, { recharge: true }); }
+    const L = { italique: "Italique", majuscules: "Majuscules", align: "Alignement", arrondi: "Coins", bordure: "Bordure", ombre: "Ombre", couleur: "Couleur", fond: "Fond", taille: "Taille", poids: "Épaisseur", espacement: "Espacement des lettres", padding: "Espacement intérieur", marge_haut: "Marge", marge_bas: "Marge", largeur: "Largeur", hauteur: "Hauteur", cache: "Affichage" };
+    if (genre === "style") { const k = Object.keys(valeur)[0], op = opStyle(el, valeur, media); if (!op) return; geste([op], `${L[k] ?? "Style"}${media === "mobile" ? " (téléphone)" : ""} : ${element.description?.slice(0, 40) || "élément"}`, element.bx, { recharge: true }); }
     else if (genre === "lien") geste([opLien(el, valeur)], `Lien : ${element.description?.slice(0, 40) || "élément"} → ${String(valeur).slice(0, 40)}`, element.bx, { recharge: true });
     else if (genre === "dupliquer") geste([opDupliquer(el)], `Dupliqué : ${element.description?.slice(0, 40) || "élément"}`, element.bx, { recharge: true });
     else if (genre === "supprimer") { const bx = element.bx; deselectionner(); aReselectionner.current = null; geste([opSupprimer({ ...el, bx })], `Supprimé : ${element.description?.slice(0, 40) || "élément"}`, bx, { recharge: true }).then(() => { aReselectionner.current = null; }); }
@@ -1341,7 +1342,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
               <button type="button" onClick={epingler} disabled={remarque.trim().length < 2} className="shrink-0 rounded-lg bg-[#1765E8] px-3 py-1.5 text-[12.5px] font-semibold text-white disabled:opacity-40">Épingler</button>
               <button type="button" onClick={deselectionner} aria-label="Annuler" className="shrink-0 px-2 text-white/70 hover:text-white">×</button>
             </div>}
-            {fini && element?.chemin && outil !== "commenter" && <BarreSelection element={element} retoucher={retoucher} fermer={deselectionner} avance={central && !!element?.bx} gesteElement={gesteElement}
+            {fini && element?.chemin && outil !== "commenter" && <BarreSelection element={element} retoucher={retoucher} fermer={deselectionner} avance={central && !!element?.bx} gesteElement={gesteElement} studio={central && !!element?.bx}
               editer={() => { try { cadreRef.current?.contentWindow?.postMessage({ type: "bingoo-atelier-editer" }, "*"); } catch (_) { /* rien */ } }}
               demander={() => saisieRef.current?.focus()} />}
             {occupe && <div className="absolute inset-x-0 top-0 h-1 overflow-hidden bg-[#ECEAE4]"><div className="h-full w-1/3 animate-[barre_1.2s_ease-in-out_infinite] bg-[#1765E8]" /></div>}
@@ -1353,17 +1354,40 @@ export function Chantier({ ws, nav, init, atelier = false }) {
             </div>}
           </div>
         </section>
+
+        {/* Studio : propriétés de l'élément sélectionné (moteur central, grand écran) */}
+        {atelier && central && fini && <aside className="at-panneau hidden min-h-0 w-[300px] shrink-0 flex-col border-l border-line bg-white lg:flex" aria-label="Propriétés">
+          <div className="flex h-[45px] shrink-0 items-center border-b border-line px-4 text-[13px] font-semibold text-ink">Propriétés</div>
+          {element?.bx && outil !== "commenter" ? <Inspecteur element={element} occupe={occupe} mobile={vue === "tel"}
+            regle={(spec?.site?.styles ?? []).find((x) => x?.bx === element.bx && (x.media ?? "tout") === "tout")?.css ?? {}}
+            regleMobile={(spec?.site?.styles ?? []).find((x) => x?.bx === element.bx && x.media === "mobile")?.css ?? {}}
+            appliquer={(css, media) => gesteElement("style", css, media)}
+            actions={{
+              lien: (v) => { const t = v.toLowerCase().replace(/^\/+/, "").trim(), pg = (spec?.site?.pages ?? []).find((p) => p?.slug === t || String(p?.titre ?? "").toLowerCase() === t); const href = pg ? `#page:${pg.slug}` : /^(https?:|mailto:|tel:|#)/.test(v) ? v : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? `mailto:${v}` : /^\+?[\d .-]{9,}$/.test(v) ? `tel:${v.replace(/[^\d+]/g, "")}` : `https://${v.replace(/^\/+/, "")}`; gesteElement("lien", href); },
+              dupliquer: () => gesteElement("dupliquer"),
+              supprimer: () => { if (window.confirm("Supprimer cet élément ? Tu pourras l'annuler depuis l'historique.")) gesteElement("supprimer"); },
+              monter: () => retoucher({ deplace: (element.retouche?.deplace ?? 0) - 1 }),
+              descendre: () => retoucher({ deplace: (element.retouche?.deplace ?? 0) + 1 }),
+              editer: () => { try { cadreRef.current?.contentWindow?.postMessage({ type: "bingoo-atelier-editer" }, "*"); } catch (_) { /* rien */ } },
+              demander: () => { setPanneau("chat"); saisieRef.current?.focus(); },
+            }} />
+            : <div className="px-4 py-5 text-[13px] leading-relaxed text-ink-soft">
+              <p>Choisis l'outil <b className="text-ink">◎ Sélectionner</b>, puis clique sur un élément de l'aperçu : ses réglages s'affichent ici.</p>
+              <p className="mt-3 text-ink-faint">En vue téléphone, les réglages ne changent que l'affichage sur téléphone.</p>
+              {outil !== "pointer" && <button type="button" onClick={() => setOutil("pointer")} className="mt-4 w-full rounded-lg border border-line bg-white py-2 text-[12.5px] font-semibold text-ink hover:border-[#1765E8]">◎ Sélectionner un élément</button>}
+            </div>}
+        </aside>}
       </div>
     </div>
   );
 }
 // Barre de l'outil Sélectionner, au-dessus de l'aperçu : retouches directes ou demande à Bingoo!
-function BarreSelection({ element, retoucher, fermer, editer, demander, avance, gesteElement }) {
+function BarreSelection({ element, retoucher, fermer, editer, demander, avance, gesteElement, studio }) {
   const r = element.retouche ?? {}, ech = r.echelle ?? 1, g = element.regle ?? {};
   const [lien, setLien] = useState(null);
   const btn = "grid h-8 min-w-8 shrink-0 place-items-center whitespace-nowrap rounded-lg px-2 text-[12.5px] font-semibold text-white/85 hover:bg-white/10 hover:text-white";
   return (
-    <div className="absolute left-1/2 top-3 z-20 flex max-w-[calc(100%-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-0.5 whitespace-nowrap rounded-xl bg-ink/95 p-1 text-white shadow-2xl ring-1 ring-black/10 [scrollbar-width:none]">
+    <div className={cx("absolute left-1/2 top-3 z-20 flex max-w-[calc(100%-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-0.5 whitespace-nowrap rounded-xl bg-ink/95 p-1 text-white shadow-2xl ring-1 ring-black/10 [scrollbar-width:none]", studio && "lg:hidden")}>
       <span className="hidden max-w-[160px] shrink truncate px-2 text-[12px] text-white/55 2xl:block">{element.description}</span>
       {element.texte && <button type="button" onClick={editer} className={btn} title="Réécrire ce texte sur place">✎ Texte</button>}
       <label className={cx(btn, "cursor-pointer gap-1.5 !flex items-center")} title="Couleur du texte">
