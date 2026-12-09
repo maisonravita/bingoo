@@ -214,7 +214,7 @@ for (const [id, nom, pour, base, genre] of VARIANTES_2.slice().reverse())
 MODELES_SITE.splice(MODELES_SITE.findIndex((m) => m.id === "orbe"), 0,
   { id: "velin", nom: "Vélin", slug: "velin-modele", pour: "Logiciel de réservation pour salons et instituts", genre: "lancement", mots: /(logiciel|appli(cation)?|saas|outil|plateforme)[^.]{0,40}(salons?|instituts?|coiff|beaut|esth[ée]ti|ongl|barb)|r[ée]servation en ligne pour (mon |un |les )?(salon|institut)/ },
   { id: "pouls", nom: "Pouls", slug: "pouls-modele", pour: "Logiciel de prise de rendez-vous", genre: "lancement",
-    mots: /(logiciel|appli(cation)?|saas|outil|plateforme)[^.]{0,40}(rendez-vous|r[ée]servations?|agenda|prise de rdv)|(rendez-vous|r[ée]servation|agenda)[^.]{0,30}(en ligne|logiciel|saas)/ },
+    mots: /(logiciel|appli(cation)?|saas|outil|plateforme)[^.]{0,40}(rendez-vous|r[ée]servations?|agenda|prise de rdv)|(rendez-vous|r[ée]servation|agenda)[^.]{0,30}(logiciel|saas|appli)/ },
   { id: "trame", nom: "Trame", slug: "trame-modele", pour: "Logiciel de gestion de projets", genre: "lancement",
     mots: /(logiciel|appli(cation)?|saas|outil|plateforme)[^.]{0,40}(projets?|t[âa]ches|kanban|[ée]quipes?)|gestion de projets?/ },
   { id: "rouage", nom: "Rouage", slug: "rouage-modele", pour: "Logiciel d'interventions terrain", genre: "lancement",

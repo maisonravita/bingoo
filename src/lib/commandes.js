@@ -123,7 +123,8 @@ export function trouverCible(d0, brut, ctx, types = null) {
   const coul = couleurDe(d.replace(/\b(en|au|de|par du|par le) (rouge|bleu|vert|noir|blanc|jaune|orange|rose|violet|gris|dore|beige|marron|bordeaux|turquoise)\b/g, "").replace(/#[0-9a-f]{3,6}\b/g, "")), vague = /\b(truc|machin|bidule|chose|element|bloc|bouton|texte|titre|carre|rectangle|pastille|bandeau)s?\b/.test(d);
   if (coul && vague && !pronomSeul(d)) {
     const proche = (a) => { if (!a) return false; const x = parseInt(a.slice(1), 16), y = parseInt(coul.hex.slice(1), 16); const [r1, g1, b1] = [x >> 16, x >> 8 & 255, x & 255], [r2, g2, b2] = [y >> 16, y >> 8 & 255, y & 255]; return Math.abs(r1 - r2) + Math.abs(g1 - g2) + Math.abs(b1 - b2) < 170 && Math.max(r1, g1, b1) - Math.min(r1, g1, b1) > 40 === (Math.max(r2, g2, b2) - Math.min(r2, g2, b2) > 40); };
-    let C = E.filter((e) => e.type !== "section" && (proche(e.styles?.fond) || proche(e.styles?.couleur)) && (!type || e.type === type || type === "texte"));
+    const typeC = type === "section" && /\bbloc\b/.test(d) && !/\b(partie|section)\b/.test(d) ? null : type;
+    let C = E.filter((e) => e.type !== "section" && (proche(e.styles?.fond) || proche(e.styles?.couleur)) && (!typeC || e.type === typeC || typeC === "texte"));
     if (/\b(en haut|du haut|tout en haut)\b/.test(d)) { const ymin = Math.min(...C.map((e) => e.y ?? 0)); C = C.filter((e) => (e.y ?? 0) < ymin + 900); }
     if (/\b(en bas|du bas|tout en bas)\b/.test(d)) C = C.sort((a, b) => (b.y ?? 0) - (a.y ?? 0)).slice(0, 1);
     if (C.length === 1) return { el: C[0] }; if (C.length > 1) return { els: C.slice(0, 6), type: C[0].type };
@@ -136,7 +137,8 @@ export function trouverCible(d0, brut, ctx, types = null) {
     if (!type) {
       // « Mets Réserver en orange » : un bouton ou un lien nommé par son texte, sans le mot « bouton »
       const nm = (d.match(/^(?:mets|met|passe|change|colore|agrandis|reduis|centre|aligne|deplace|cache|souligne|arrondis)\s+(?:le |la |l')?([a-z0-9' -]{3,40}?)\s+(?:en|plus|a|au|sur|tout|un peu)\b/) ?? [])[1]?.trim();
-      const L = nm ? E.filter((e) => ["bouton", "lien", "lien-menu"].includes(e.type) && norm(e.texte) === nm) : [];
+      const nm2 = nm ?? (d.match(/^(?:le |la |l')?([a-z0-9' -]{3,40}?)\s+(?:doit|devrait|doivent|ouvre|ouvrira|mene|menera|renvoie|redirige|pointe|envoie)\b/) ?? [])[1]?.trim();
+      const L = nm2 ? E.filter((e) => ["bouton", "lien", "lien-menu"].includes(e.type) && norm(e.texte) === nm2) : [];
       if (L.length === 1) return { el: L[0] };
       if (L.length > 1) { const H = /\bmenu\b/.test(d) ? L : L.filter((e) => !e.dansMenu); if (sel && H.some((e) => e.cle === sel.cle)) return { el: sel }; return H.length === 1 ? { el: H[0] } : { els: (H.length ? H : L).slice(0, 6), type: "bouton" }; }
       return { aucun: true };
@@ -321,8 +323,8 @@ export const COMMANDES = [
     return { question: `Il y a ${L.length} prix à ${m[1]} €. Lequel change ?`, choix: [...L.slice(0, 6).map((e) => ({ label: `${e.contexte || e.sectionTitre || "Prix"} : ${e.texte.slice(0, 30)}`, texte: brut, cle: e.cle })), { label: `Les ${L.length}`, texte: `${brut} partout` }] };
   } },
   // ───── « Mets la même couleur que le bouton Réserver »
-  { nom: "meme-couleur", motifs: [/\b(meme couleur|la couleur)\b.*\b(que|comme)\b/], faire: (d, brut, ctx) => {
-    const [avant, apres0] = d.split(/\b(?:que|comme)\b/), apres = String(apres0 ?? "").replace(/\s*\b(?:pour|sur|de) (?:le|la|son|sa) (?:fond|texte|ecriture)\b.*$/, ""), rr = trouverCible(apres, apres, { ...ctx, selection: null, force: null });
+  { nom: "meme-couleur", motifs: [/\b(meme couleur|la couleur)\b.*\b(que|comme)\b/, /\b(donne|mets|applique|reprends?)\b.*\bla (?:meme )?couleur (?:du|de la|de l'|des) (?:bouton|lien|titre)\b/], faire: (d, brut, ctx) => {
+    const [avant, apres0] = /\b(?:que|comme)\b/.test(d) ? d.split(/\b(?:que|comme)\b/) : (() => { const i = d.search(/\bla (?:meme )?couleur (?:du|de la|de l'|des) /); return [d.slice(0, i), "le " + d.slice(i).replace(/^la (?:meme )?couleur (?:du|de la|de l'|des) /, "")]; })(), apres = String(apres0 ?? "").replace(/\s*\b(?:pour|sur|de) (?:le|la|son|sa) (?:fond|texte|ecriture)\b.*$/, ""), rr = trouverCible(apres, apres, { ...ctx, selection: null, force: null });
     // Plusieurs éléments de ce nom, tous de la même couleur : c'est la même référence
     const parNom = !rr.el && !rr.els ? (ctx.inv?.elements ?? []).filter((e) => e.texte && norm(e.texte) === apres.replace(/^\s*(le |la |les |l')?(bouton |lien |titre )?/, "").trim()) : [];
     if (parNom.length) rr.els = parNom;
@@ -374,7 +376,7 @@ export const COMMANDES = [
     const el = r.el?.type === "image" ? r.el : null; if (!el) return { erreur: "Sélectionne la photo à remplacer dans l'aperçu." };
     return { el, ops: [{ op: "image-remplacer", cible: cibleOp(el), src: ctx.jointes[0], fait: "photo remplacée par la tienne, dans le même cadre" }] };
   } },
-  { nom: "recadrer", motifs: [/\b(recentr|recadr|cadrage|point focal|on voit pas (la tete|le visage|les yeux)|coupe (la tete|le visage))\w*/], faire: (d, brut, ctx) => {
+  { nom: "recadrer", motifs: [/\b(recentr|recadr|cadrage|point focal|on voit pas (la tete|le visage|les yeux)|coupe (la tete|le visage)|(tete|visage|tetes|visages) (est |sont )?coupee?s?)\w*/], faire: (d, brut, ctx) => {
     const r = trouverCible(d, brut, ctx, ["image"]); const el = r.el?.type === "image" ? r.el : (ctx.inv?.elements ?? []).find((e) => e.cle === ctx.selection?.cle && e.type === "image");
     if (!el) return { erreur: "Sélectionne la photo à recadrer dans l'aperçu." };
     const media = mediaDe(d), m = media === "tout" && /\b(telephone|mobile)\b/.test(d) ? "mobile" : media;
@@ -411,7 +413,7 @@ export const COMMANDES = [
     if (/\b(affiche|message|ecris|dis)\b/.test(d) && cite) return { ops: [{ op: "formulaire", merci: cite, fait: `après un envoi réussi, le formulaire affiche « ${cite} » (les erreurs restent signalées comme avant)` }] };
     if (/\b(enleve|retire|supprime|cache)\b.*\b(champ )?(telephone|numero)\b/.test(d)) return { ops: [{ op: "formulaire", sans: ["telephone"], fait: "champ téléphone retiré du formulaire ; les demandes déjà reçues gardent leur numéro" }] };
     if (/\b(remets|ajoute|rajoute)\b.*\b(telephone|numero)\b/.test(d)) return { ops: [{ op: "formulaire", avec: ["telephone"], fait: "champ téléphone de retour dans le formulaire" }] };
-    if (/\b(envoie|arrive|recoi|recevoir|destinataire|adresse)\b/.test(d)) { const mail = brut.match(/[\w.+-]+@[\w-]+\.[\w.]+/)?.[0];
+    if (/\b(envoie|envoyer|arrive|arrivent|arriver|recoi\w*|recevoir|destinataire|adresse|mail|e-mail|email|boite)\b/.test(d)) { const mail = brut.match(/[\w.+-]+@[\w-]+\.[\w.]+/)?.[0];
       return mail ? { ops: [{ op: "formulaire", destinataire: mail, fait: `les demandes du formulaire partent maintenant à ${mail} (fais un envoi d'essai depuis le site pour vérifier qu'elles arrivent, y compris dans les indésirables)` }] } : { question: "À quelle adresse e-mail envoyer les demandes du formulaire ?", choix: [{ label: "Écrire l'adresse", remplir: "envoie les demandes du formulaire à " }] }; }
     return null;
   } },
@@ -588,7 +590,7 @@ export const COMMANDES = [
   } },
 
   // Parties de page : supprimer, masquer, afficher, dupliquer, déplacer
-  { nom: "section", motifs: [/\b(section|partie|bloc|rubrique)s?\b/, /^(monte|remonte|descends?)\b/], si: (d) => !/\b(titre|bouton|texte|image|photo|carte|lien)s?\b/.test(d.replace(/\b(fond|couleur) (de la|du) (section|partie|bloc)\b/, "")) || /\b(section|partie|bloc) (titre|texte|image)/.test(d), faire: (d, brut, ctx) => {
+  { nom: "section", motifs: [/\b(section|partie|bloc|rubrique)s?\b/, /^(monte|remonte|descends?)\b/], si: (d) => !(/\bbloc\b/.test(d) && !/\b(partie|section|rubrique)s?\b/.test(d) && couleurDe(d)) && !/\b(titre|bouton|texte|image|photo|carte|lien)s?\b/.test(d.replace(/\b(fond|couleur) (de la|du) (section|partie|bloc)\b/, "")) || /\b(section|partie|bloc) (titre|texte|image)/.test(d), faire: (d, brut, ctx) => {
     const S = ctx.inv?.sections ?? [], page = ctx.inv?.page || "accueil";
     const nomS = d.replace(/\b(supprime|retire|enleve|efface|vire|cache|masque|affiche|montre|reaffiche|duplique|copie|deplace|monte|remonte|descends?|place|mets|passe)\b/g, " ").split(/\b(avant|apres|au-dessus|au dessus|en dessous|sous|tout en haut|en haut|tout en bas|en bas)\b/)[0];
     let s = /\b(cette|ca|la selection)\b/.test(d) && ctx.selection ? S.find((x) => x.id === ctx.selection.section) : sectionParNom(S, nomS);
@@ -717,7 +719,7 @@ export const COMMANDES = [
   } },
 
   // Demande vague sur l'élément sélectionné : « change ça », « je veux modifier ce bouton », « rends ça plus moderne »
-  { nom: "vague", motifs: [/\b(change|changer|modifie|modifier|ameliore|ameliorer|retouche|retoucher|arrange|arranger|refais|rends?|travaille|je veux changer|fais quelque chose)\b/, /\bfais (un peu |plus |encore )?(plus )?(premium|luxe|haut de gamme|chic|elegant|moderne|pro|classe|epure|minimaliste)\b/], faire: (d, brut, ctx) => {
+  { nom: "vague", motifs: [/\b(change|changer|modifie|modifier|ameliore|ameliorer|retouche|retoucher|arrange|arranger|refais|rends?|travaille|je veux changer|fais quelque chose)\b/, /\bfais (un peu |plus |encore )?(plus )?(premium|luxe|haut de gamme|chic|elegant|moderne|pro|classe|epure|minimaliste)\b/, /\b(plus|un peu plus|encore plus) (premium|luxe|luxueux|haut de gamme|chic|elegant|classe|epure|minimaliste)\b/], faire: (d, brut, ctx) => {
     if (/\b(premium|luxe|haut de gamme|chic|elegant|classe|epure|minimaliste)\b/.test(d)) {
       // Des changements précis, adaptés à la partie sélectionnée (ou au premier écran) : la personne choisit
       const E = ctx.inv?.elements ?? [], sel = ctx.selection ? E.find((e) => e.cle === ctx.selection.cle) : null, sec = sel?.section ?? (ctx.inv?.sections ?? []).find((s) => !s.menu)?.id;
@@ -751,7 +753,7 @@ const COMMENTAIRE = /^(c'est (important|urgent|mieux)|important|attention|merci|
 const PORTEE_SEULE = /^(uniquement |seulement |juste |que )?(sur |en |pour )(le |la |mon |ma |les )?(mobile|telephone|portable|tel|ordinateur|ordi|pc|tout le site|toutes les pages)( seulement| uniquement)?$|^partout( sur le site)?$/;
 const PRECISION = /^(juste |seulement |uniquement |sauf |mais pas |pas pour |excepte )(pour |sur |dans |la |le |les )?/;
 const DECLENCHEUR = /^(quand|lorsqu'|lorsque|si|au clic|des qu'|apres que|une fois que)\s?(on|quelqu'un|les gens|le visiteur|un client|un visiteur)?\s?(clique|appuie|tape|envoie|valide|soumet|remplit|arrive)/;
-const CONSTAT = /\b(est|sont|parait|fait|font) (trop |vraiment |super |hyper )?(enorme|immense|minuscule|petit|grand|gros|large|serre|colle|illisible|moche|vide|cache|coupe)s?\b/;
+const CONSTAT = /\b(est|sont|parait|fait|font) (trop |vraiment |super |hyper )?(enorme|immense|minuscule|petit|grand|gros|large|serre|colle|illisible|moche|vide|cachee?|coupee?|floue?|pixelisee?|decalee?|mal cadree?)s?\b/;
 export function rattacher(morceaux) {
   const L = [];
   const aUnVerbe = (d) => new RegExp(`\\b(${VERBES})\\b`).test(d) || /-(le|la|les)\b|\b(est|sont|passe|fait|font|devient|dit|clique|envoie|affiche)\b/.test(d);
