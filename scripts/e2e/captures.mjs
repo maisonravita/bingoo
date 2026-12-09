@@ -808,7 +808,11 @@ if (CONSTRUIRE === "moteur-central") {
   const nbOps = async () => { try { return Number((await q(`select count(*)::int n from saas_app_operations where app_id = ${lit(appT.id)}`))[0].n); } catch { return null; } };
   const h1 = async () => { const e = await etat(); const html = JSON.stringify(e.sections); const bx = (html.match(/<h1[^>]*data-bx=\\"([a-z0-9]+)\\"/) ?? [])[1]; const r = (e.styles ?? []).find((x) => x.bx === bx && x.media === "tout"); return { version: e.version, bx, css: r?.css ?? {} }; };
   const ok = (c, m) => console.log(`${c ? "✓" : "✗"} ${m}`);
-  const atelier = async (ctx) => { const page = await ctx.newPage(); page.on("pageerror", (e) => console.log("   erreur JS :", e.message.slice(0, 160))); await page.goto(`${SITE}/?c=${Date.now()}#/explorer/atelier`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await page.waitForTimeout(9000); return page; };
+  let chargement = null;
+  const atelier = async (ctx) => { const page = await ctx.newPage(); page.on("pageerror", (e) => console.log("   erreur JS :", e.message.slice(0, 160))); const t0 = Date.now();
+    await page.goto(`${SITE}/?c=${Date.now()}#/explorer/atelier`, { waitUntil: "domcontentloaded", timeout: 60000 }).catch(() => null);
+    for (let k = 0; k < 120; k++) { const f = await page.locator("iframe").first().elementHandle().then((h) => h?.contentFrame()).catch(() => null); let g = f; while (g && g.childFrames().length) g = g.childFrames()[0]; if (g && (await g.locator("h1").count().catch(() => 0))) break; await page.waitForTimeout(250); }
+    chargement = Date.now() - t0; console.log(`  atelier prêt en ${(chargement / 1000).toFixed(1)} s (site affiché dans le canevas)`); await page.waitForTimeout(4000); return page; };
   const fil = async (page) => (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, " ");
   const fini = async (page) => { await page.waitForTimeout(2500); for (let k = 0; k < 40 && /J'applique…|applique ta demande/.test(await fil(page)); k++) await page.waitForTimeout(1000); await page.waitForTimeout(2500); };
   const dire = async (page, t) => { const z = page.locator("textarea").last(); await z.fill(t); await z.press("Enter"); };
@@ -851,7 +855,7 @@ if (CONSTRUIRE === "moteur-central") {
     // 7. Historique : annuler UNE action ancienne, la plus récente reste
     await dire(A, "mets le grand titre en vert"); await fini(A);
     await dire(A, "Mets tous les boutons en noir"); await fini(A);
-    await A.getByRole("tab", { name: "Historique" }).click().catch(() => null); await A.waitForTimeout(2500); await cap(A, "10-historique");
+    if (await A.getByRole("tab", { name: "Historique" }).count()) await A.getByRole("tab", { name: "Historique" }).click().catch(() => null); else await A.locator('nav[aria-label="Studio"] button', { hasText: "Historique" }).click().catch(() => null); await A.waitForTimeout(2500); await cap(A, "10-historique");
     av = await h1(); const eAv = await etat();
     const ligne = A.locator("li").filter({ hasText: /vert/i }).first();
     await ligne.getByRole("button", { name: /^Annuler$/ }).first().click().catch(() => null); await A.waitForTimeout(6000);
@@ -864,9 +868,15 @@ if (CONSTRUIRE === "moteur-central") {
       await A.getByRole("tab", { name: "Discuter" }).click().catch(() => null);
       const choisirH1 = async () => { await A.getByRole("button", { name: /Sélectionner/ }).first().click().catch(() => null); await A.waitForTimeout(800); const fr = await cadre(A); await fr?.locator("h1").first().click({ force: true }).catch(() => null); await A.waitForTimeout(1500); };
       const taille = async (v) => { const z = A.locator('aside[aria-label="Propriétés"] input[aria-label="Taille"]'); await z.fill(String(v)); await z.press("Enter"); await A.waitForTimeout(5000); };
+      await A.locator('nav[aria-label="Studio"] button', { hasText: "Pages" }).click().catch(() => null);
       await choisirH1(); await cap(A, "12-studio-proprietes");
-      av = await h1(); await taille(58); ap = await h1();
+      { const fr = await cadre(A); const b = fr?.locator("main a[data-bx], main button[data-bx]").first(); await b?.click({ force: true }).catch(() => null); await A.waitForTimeout(1500); await cap(A, "12b-studio-bouton"); }
+      await choisirH1(); av = await h1(); const tT = Date.now(); await (async () => { const z = A.locator('aside[aria-label="Propriétés"] input[aria-label="Taille"]'); await z.fill("58"); await z.press("Enter"); })();
+      let vuT = null; for (let k = 0; k < 60 && !vuT; k++) { const px = await (await cadre(A))?.evaluate(() => getComputedStyle(document.querySelector("h1")).fontSize).catch(() => null); if (px === "58px") vuT = Date.now() - tT; else await A.waitForTimeout(100); }
+      console.log(`  studio : taille visible dans le canevas en ${vuT === null ? "plus de 6 s" : (vuT / 1000).toFixed(2) + " s"} après Entrée`); await A.waitForTimeout(3000); ap = await h1();
       ok(ap.version === av.version + 1 && Number(ap.css.taille) === 58, `studio : taille 58 px pour tous les écrans (${JSON.stringify(ap.css)})`);
+      await dire(A, "mets-le en gras"); await fini(A); { const g = await h1(); ok(g.bx === ap.bx && Number(g.css.poids) >= 700 && Number(g.css.taille) === 58, `continuité : Mingoo agit sur l'élément sélectionné et garde la taille réglée à la main (${JSON.stringify(g.css)})`); ap = g; }
+      await cap(A, "12c-studio-mingoo");
       await A.getByRole("button", { name: "Téléphone" }).first().click().catch(() => null); await A.waitForTimeout(2500); await choisirH1();
       await taille(34); const e3 = await etat(); const regles = (e3.styles ?? []).filter((x) => x.bx === ap.bx);
       const mob = regles.find((x) => x.media === "mobile")?.css ?? {}, tout = regles.find((x) => x.media === "tout")?.css ?? {};
