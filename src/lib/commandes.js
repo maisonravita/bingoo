@@ -494,7 +494,7 @@ export const COMMANDES = [
     ctx.derniere = { page: { slug, titre, nouvelle: true } }; ctx.pages = [...(ctx.pages ?? []), { slug, titre, menu }];
     return { ops: [{ op: "page-ajouter", slug, titre, menu, fait: `page ${titre} ajoutée${menu ? " au menu" : ""}` }] };
   } },
-  { nom: "page-menu", motifs: [/\bmenu\b/], faire: (d, brut, ctx) => {
+  { nom: "page-menu", motifs: [/\bmenu\b/], si: (d, ctx) => !(/^deplace\b/.test(d) && /\b(partie|section|rubrique)s? menu\b/.test(d)), faire: (d, brut, ctx) => {
     const pageRef = pronomPage.test(d) || /-la\b/.test(d) ? ctx.derniere?.page : null;
     const nomLien = citations(brut)[0] ?? d.replace(/\b(retire|enleve|supprime|cache|masque|ajoute|mets|place|deplace|rajoute)(-la)?\b/, "").replace(/\b(du|dans le|au|le|de|des|du haut) menu\b.*$/, "").replace(/^(la |le |les |l'|lien |page |onglet |l'onglet )+/, "").replace(/\b(la page|le lien|l'onglet)\b/g, "").trim();
     const pg = pageRef ?? pageParNom(ctx.pages ?? [], nomLien);
@@ -779,7 +779,8 @@ export function analyser(texte, ctx0 = {}) {
   ctx.contraintes = blocs.flatMap((b) => b.contraintes);
   const ops = [], faits = [], compris = [], renomme = new Map(); let apercu = null;
   for (const brut of morceaux) {
-    const d = nettoyer(brut);
+    // « mets / place / passe la partie X après la partie Y » = déplacer une partie (et non en ajouter une, ni toucher au menu)
+    const d = nettoyer(brut).replace(/^(?:mets|met|place|passe|bouge|range|positionne)\s+(?=(?:la |cette |ma )?(?:partie|section|rubrique)s?\b.*\b(?:avant|apres|au-dessus|au dessus|en dessous|en-dessous|sous|tout en haut|tout en bas|en haut|en bas|plus haut|plus bas)\b)/, "deplace ");
     let res = null;
     for (const c of COMMANDES) {
       if (!c.motifs.some((m) => m.test(d))) continue;

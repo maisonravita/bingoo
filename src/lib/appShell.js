@@ -2285,7 +2285,7 @@ function Racine() {
   setTimeout(appliquer, 300);
   // Identité stable de l'élément (moteur central) : son identifiant data-bx, sa partie, sa page
   const identite = (el) => { const sec = el.closest("[data-bingoo-section]"); return { bx: el.dataset.bx || null, section: sec ? sec.dataset.bingooSection : null, tag: el.tagName.toLowerCase(), page: window.__bingooPage || "accueil" }; };
-  const decrireChoisi = (el) => { const cs = getComputedStyle(el); return { type: "bingoo-atelier-element", description: decrire(el), ecran: ecranCourant(), chemin: chemin(el), signe: signe(el), texte: !!cibleTexte(el), image: el.tagName === "IMG", voisins: el.parentElement ? el.parentElement.children.length : 1, couleur: hex(cs.color) || "#111111", fond: hex(cs.backgroundColor) || "#ffffff", retouche: (retouches.find((r) => r.chemin === chemin(el) && (r.ecran || "_site") === ecranCourant()) || {}).css || {} }; };
+  const decrireChoisi = (el) => { const cs = getComputedStyle(el); const voisin = (x) => (x && x.dataset && x.dataset.bx ? x.dataset.bx : null); return { type: "bingoo-atelier-element", ...identite(el), taille: parseFloat(cs.fontSize) || 16, poids: Number(cs.fontWeight) || 400, voisinAvant: voisin(el.previousElementSibling), voisinApres: voisin(el.nextElementSibling), description: decrire(el), ecran: ecranCourant(), chemin: chemin(el), signe: signe(el), texte: !!cibleTexte(el), image: el.tagName === "IMG", voisins: el.parentElement ? el.parentElement.children.length : 1, couleur: hex(cs.color) || "#111111", fond: hex(cs.backgroundColor) || "#ffffff", retouche: (retouches.find((r) => r.chemin === chemin(el) && (r.ecran || "_site") === ecranCourant()) || {}).css || {} }; };
   addEventListener("message", (e) => {
     if (e.source !== window.parent || !permis(e.origin)) return;
     const d = e.data || {};
@@ -2299,6 +2299,8 @@ function Racine() {
     if (d.type === "bingoo-atelier-epingles") { epingles = Array.isArray(d.liste) ? d.liste : []; dessinerEpingles(); return; }
     if (d.type === "bingoo-atelier-editer") { if (choisi) { apresEdition = mode; mode = "texte"; temporaire = false; choisi.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); } return; }
     if (d.type === "bingoo-atelier-deselect") { choisi = null; placer(cadreChoisi, null); return; }
+    // Re-sélection après un rechargement (moteur central) : l'élément est retrouvé par son identifiant stable
+    if (d.type === "bingoo-atelier-choisir") { const el = /^[a-z0-9]{1,20}$/.test(String(d.bx || "")) ? document.querySelector('[data-bx="' + d.bx + '"]') : null; if (el) { choisi = el; placer(cadreChoisi, el); envoyer(decrireChoisi(el)); } return; }
     if (d.type !== "bingoo-atelier-mode") return;
     parent = e.origin; atelier = true; mode = d.mode || null; cible = null; montrer(null); setTimeout(() => window.__bingooPoignees?.dessiner(), 0); if (!mode) { choisi = null; placer(cadreChoisi, null); } document.body.style.cursor = mode ? (mode === "texte" ? "text" : mode === "commenter" ? "cell" : "crosshair") : "";
   });

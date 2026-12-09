@@ -415,6 +415,9 @@ export function executer(spec0: any, ops: any[]): { spec: any; faits: string[] }
       if (op.couleur && /^#[0-9a-f]{6}$/i.test(op.couleur)) { spec.couleur = op.couleur; if (spec.design?.couleurs) spec.design = { ...spec.design, couleurs: { ...spec.design.couleurs, primary: op.couleur, ring: op.couleur } }; }
       for (const f of ["police", "police_titres"]) if (op[f] && /^[A-Za-z0-9 ]{2,40}$/.test(op[f])) spec[f] = op[f];
     }
+    // Ancienne retouche de l'outil Sélectionner (rangée par chemin avant le moteur central) : retirée quand l'élément est
+    // retouché par le moteur, pour qu'une seule règle s'applique
+    else if (k === "retouche-retirer") { const ch = String(op.chemin ?? ""), ec = String(op.ecran ?? "_site"); if (Array.isArray(spec.retouches)) spec.retouches = spec.retouches.filter((r: any) => !(r?.chemin === ch && (r.ecran ?? "_site") === ec)); }
     else throw new ErreurCommande("Opération inconnue : " + k.slice(0, 30));
     if (op.fait) faits.push(String(op.fait).slice(0, 160));
   }
