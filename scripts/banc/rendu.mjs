@@ -79,7 +79,7 @@ export async function ouvrirBanc() {
     ctx.__page = `<!doctype html><html><head><meta charset="utf-8"></head><body><script>${bundleVideo.replace(/<\/script/g, "<\\/script")}</script></body></html>`;
     const page = await ctx.newPage(); const erreurs = []; page.on("pageerror", (e) => erreurs.push(e.message.slice(0, 200)));
     await page.goto("https://www.bingoo.fr/__banc");
-    const r = await page.evaluate(async ({ video, images, mesure, sansExport }) => {
+    const r = page.evaluate(async ({ video, images, mesure, sansExport }) => {
       const m = mesure ? await window.BV.mesurerVideo(video) : null;
       if (sansExport) return { mesure: m };
       const x = await window.BV.exporterScript(video, { filigrane: false });
@@ -90,8 +90,8 @@ export async function ouvrirBanc() {
       return out;
     }, { video, images, mesure, sansExport }).catch((e) => ({ erreur: String(e.message).slice(0, 300) }));
     // Un export qui ne se termine pas (navigateur sans accélération vidéo) est arrêté : résultat « non mesuré », jamais « réussi »
-    const r2 = await Promise.race([Promise.resolve(r), new Promise((ok) => setTimeout(() => ok({ erreur: "export vidéo trop long (plus de 150 s) : non mesuré" }), 150000))]);
-    await ctx.close().catch(() => null); return { ...r2, erreurs };
+    let minuteur; const r2 = await Promise.race([r, new Promise((ok) => { minuteur = setTimeout(() => ok({ erreur: "export vidéo trop long (plus de 150 s) : non mesuré" }), 150000); })]); clearTimeout(minuteur);
+    await Promise.race([ctx.close().catch(() => null), new Promise((ok) => setTimeout(ok, 10000))]); return { ...r2, erreurs };
   };
   return { navigateur, afficher, inventaire, appels, exporterVideo, fermer: () => navigateur.close() };
 }
