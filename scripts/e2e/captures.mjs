@@ -823,7 +823,34 @@ if (CONSTRUIRE === "moteur-central") {
     await p?.dblclick({ force: true }).catch(() => null); await A.waitForTimeout(600); await A.keyboard.press("Control+A"); await A.keyboard.type("Texte modifié par le robot du moteur central"); await A.keyboard.press("Enter"); await A.waitForTimeout(5000);
     const e1 = await etat(); ok(JSON.stringify(e1.sections).includes("Texte modifié par le robot du moteur central") && e1.version === av.version + 1, "texte modifié à la main, enregistré par le moteur");
     await dire(A, "annule"); await fini(A); const e2 = await etat(); ok(!JSON.stringify(e2.sections).includes("Texte modifié par le robot du moteur central"), "annulation : le texte d'avant revient"); await cap(A, "7-annule");
-    // 7. Le site publié, sur ordinateur et téléphone
+    // 7. Historique : annuler UNE action ancienne, la plus récente reste
+    await dire(A, "mets le grand titre en vert"); await fini(A);
+    await dire(A, "Mets tous les boutons en noir"); await fini(A);
+    await A.getByRole("tab", { name: "Historique" }).click().catch(() => null); await A.waitForTimeout(2500); await cap(A, "10-historique");
+    av = await h1(); const eAv = await etat();
+    const ligne = A.locator("li").filter({ hasText: /vert/i }).first();
+    await ligne.getByRole("button", { name: /^Annuler$/ }).first().click().catch(() => null); await A.waitForTimeout(6000);
+    ap = await h1(); const eAp = await etat();
+    ok(ap.version === av.version + 1 && (ap.css.couleur ?? "") !== av.css.couleur, `historique : couleur verte du titre annulée seule (${av.css.couleur ?? "—"} → ${ap.css.couleur ?? "thème"}), version ${av.version} → ${ap.version}`);
+    { const autres = (x) => JSON.stringify((x.styles ?? []).filter((r) => r.bx !== ap.bx)); ok(autres(eAv) === autres(eAp) && JSON.stringify(eAv.sections) === JSON.stringify(eAp.sections), "historique : les boutons noirs (action plus récente) et le reste du site sont inchangés"); }
+    await cap(A, "11-historique-annule");
+    // 8. Studio (si le panneau Propriétés est présent) : taille du titre réglée pour toutes les tailles d'écran, puis pour le téléphone seulement
+    if (await A.locator('aside[aria-label="Propriétés"]').count()) {
+      await A.getByRole("tab", { name: "Discuter" }).click().catch(() => null);
+      const choisirH1 = async () => { await A.getByRole("button", { name: /Sélectionner/ }).first().click().catch(() => null); await A.waitForTimeout(800); const fr = await cadre(A); await fr?.locator("h1").first().click({ force: true }).catch(() => null); await A.waitForTimeout(1500); };
+      const taille = async (v) => { const z = A.locator('aside[aria-label="Propriétés"] input[aria-label="Taille"]'); await z.fill(String(v)); await z.press("Enter"); await A.waitForTimeout(5000); };
+      await choisirH1(); await cap(A, "12-studio-proprietes");
+      av = await h1(); await taille(58); ap = await h1();
+      ok(ap.version === av.version + 1 && Number(ap.css.taille) === 58, `studio : taille 58 px pour tous les écrans (${JSON.stringify(ap.css)})`);
+      await A.getByRole("button", { name: "Téléphone" }).first().click().catch(() => null); await A.waitForTimeout(2500); await choisirH1();
+      await taille(34); const e3 = await etat(); const regles = (e3.styles ?? []).filter((x) => x.bx === ap.bx);
+      const mob = regles.find((x) => x.media === "mobile")?.css ?? {}, tout = regles.find((x) => x.media === "tout")?.css ?? {};
+      const vu = await (await cadre(A))?.evaluate((bx) => { const e = document.querySelector(`[data-bx="${bx}"]`); return e ? getComputedStyle(e).fontSize : null; }, ap.bx);
+      ok(Number(mob.taille) === 34 && Number(tout.taille) === 58, `studio : 34 px sur téléphone seulement, 58 px ailleurs (aperçu téléphone : ${vu})`);
+      await cap(A, "13-studio-telephone");
+      await A.getByRole("button", { name: "Ordinateur" }).first().click().catch(() => null); await A.waitForTimeout(1500);
+    } else console.log("  (pas de panneau Propriétés sur cette version : étape studio ignorée)");
+    // 9. Le site publié, sur ordinateur et téléphone
     for (const [l, h, n] of [[1440, 900, "8-site-ordinateur"], [390, 844, "9-site-telephone"]]) {
       const c2 = await browser.newContext({ viewport: { width: l, height: h }, locale: "fr-FR" }); const v = await c2.newPage();
       await v.goto(`${SITE}/?c=${Date.now()}#/app/${slugT}`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await v.waitForTimeout(5000);
