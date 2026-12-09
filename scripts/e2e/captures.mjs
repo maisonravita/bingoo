@@ -803,8 +803,8 @@ if (CONSTRUIRE === "studio-captures") {
       'spec', jsonb_set(a.spec, '{site,moteur}', '"central"')))).* from s a`);
   const [appT] = await q(`select id from saas_apps where slug = ${lit(slugT)}`);
   console.log(`copie isolée : ${slugT} (depuis ${src.slug}), espace ${wsT}`);
-  const { ctx } = await ouvrir(wsT, { "bingoo-guide": "fini", "bingoo-projet-choisi": { ws: wsT, id: appT.id } });
-  const cap = async (page, n) => { await page.waitForTimeout(700); await page.screenshot({ path: `${DOSSIER}/studio-${n}.jpg`, type: "jpeg", quality: 88 }); console.log("  capture", n); };
+  const { ctx } = await ouvrir(wsT, { "bingoo-guide": "fini", "bingoo-projet-choisi": { ws: wsT, id: appT.id } }, { deviceScaleFactor: 2 });
+  const cap = async (page, n) => { await page.waitForTimeout(800); await page.screenshot({ path: `${DOSSIER}/studio-${n}.png` }); console.log("  capture", n); };
   const cadre = async (page) => { let f = await page.locator("iframe").first().elementHandle().then((h) => h?.contentFrame()).catch(() => null); while (f && f.childFrames().length) f = f.childFrames()[0]; return f; };
   try {
     const A = await ctx.newPage(); A.on("pageerror", (e) => console.log("   erreur JS :", e.message.slice(0, 160))); const t0 = Date.now();
@@ -812,17 +812,26 @@ if (CONSTRUIRE === "studio-captures") {
     for (let k = 0; k < 160; k++) { const g = await cadre(A); if (g && (await g.locator("h1").count().catch(() => 0))) break; await A.waitForTimeout(250); }
     console.log(`  studio prêt en ${((Date.now() - t0) / 1000).toFixed(1)} s`); await A.waitForTimeout(3500);
     console.log(await A.locator('aside[aria-label="Propriétés"]').count() ? "✓ panneau Propriétés présent" : "✗ pas de panneau Propriétés");
-    await cap(A, "1-ouverture");
-    let f = await cadre(A); await f?.locator("h1").first().click({ force: true }).catch(() => null); await A.waitForTimeout(1800); await cap(A, "2-titre-selectionne");
-    f = await cadre(A); await f?.locator("main a[data-bx], main button[data-bx]").first().click({ force: true }).catch(() => null); await A.waitForTimeout(1800); await cap(A, "3-bouton-selectionne");
-    await A.getByRole("tab", { name: "Contenu" }).click().catch(() => null); await A.waitForTimeout(600); await cap(A, "4-onglet-contenu");
-    await A.getByRole("tab", { name: "Avancé" }).click().catch(() => null); await A.waitForTimeout(600); await cap(A, "5-onglet-avance");
+    console.log(`  calques : ${await A.locator('[role="tree"] [role="treeitem"], [role="tree"] > div').count()} lignes`);
+    await cap(A, "01-ouverture");
+    let f = await cadre(A); await f?.locator("h1").first().click({ force: true }).catch(() => null); await A.waitForTimeout(1800); await cap(A, "02-titre-selectionne");
+    f = await cadre(A); await f?.locator("main a[data-bx], main button[data-bx]").first().click({ force: true }).catch(() => null); await A.waitForTimeout(1800); await cap(A, "03-bouton-selectionne");
+    await A.getByRole("tab", { name: "Contenu" }).click().catch(() => null); await A.waitForTimeout(600); await cap(A, "04-onglet-contenu");
+    await A.getByRole("tab", { name: "Avancé" }).click().catch(() => null); await A.waitForTimeout(600); await cap(A, "05-onglet-avance");
     await A.getByRole("tab", { name: "Design" }).click().catch(() => null);
-    f = await cadre(A); const titres = f?.locator("main h2"); if (titres && await titres.count() > 1) { await titres.nth(1).scrollIntoViewIfNeeded().catch(() => null); await titres.nth(1).click({ force: true }).catch(() => null); } await A.waitForTimeout(1800); await cap(A, "6-autre-section");
+    await A.getByRole("button", { name: "Agrandir la conversation" }).first().click().catch(() => null); await A.waitForTimeout(900); await cap(A, "06-mingoo-plein");
+    await A.getByRole("button", { name: "Réduire la conversation" }).first().click().catch(() => null); await A.waitForTimeout(600);
     await A.getByRole("button", { name: "Téléphone" }).first().click().catch(() => null); await A.waitForTimeout(2500);
-    f = await cadre(A); await f?.locator("h1").first().click({ force: true }).catch(() => null); await A.waitForTimeout(1800); await cap(A, "7-vue-telephone");
-    await A.getByRole("button", { name: "Ordinateur" }).first().click().catch(() => null); await A.waitForTimeout(1500);
-    await A.locator('nav[aria-label="Studio"] button', { hasText: "Réglages" }).click().catch(() => null); await A.waitForTimeout(1200); await cap(A, "8-reglages");
+    f = await cadre(A); await f?.locator("h1").first().click({ force: true }).catch(() => null); await A.waitForTimeout(1800); await cap(A, "07-vue-telephone");
+    await A.getByRole("button", { name: "Ordinateur" }).first().click().catch(() => null); await A.waitForTimeout(1800);
+    await A.getByTitle("Taille réelle (⌘ 0)").click().catch(() => null); await A.waitForTimeout(1200); await cap(A, "08-zoom-100");
+    await A.getByTitle("Ajuster à l'écran (⌘ 1)").click().catch(() => null); await A.waitForTimeout(800);
+    await A.locator('nav[aria-label="Studio"] button', { hasText: "Pages" }).click().catch(() => null); await A.waitForTimeout(900); await cap(A, "09-pages");
+    await A.locator('nav[aria-label="Studio"] button', { hasText: "Réglages" }).click().catch(() => null); await A.waitForTimeout(900);
+    await A.evaluate(() => window.parent.postMessage && null); await cap(A, "10-reglages");
+    await A.getByRole("button", { name: /Masquer le panneau de gauche/ }).click().catch(() => null); await A.getByRole("button", { name: /Masquer les propriétés/ }).click().catch(() => null); await A.waitForTimeout(900); await cap(A, "11-canevas-seul");
+    const debord = await A.evaluate(() => [...document.querySelectorAll("aside *, header *, nav *")].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow === "visible" && e.children.length === 0).length);
+    console.log(`  textes qui débordent : ${debord}`);
   } catch (e) { console.log("✗ arrêt :", e.message); }
   await ctx.close(); process.exit(0);
 }

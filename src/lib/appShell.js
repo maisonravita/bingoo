@@ -2210,6 +2210,19 @@ function Racine() {
   };
   const placerChoisi = (el) => { placer(cadreChoisi, el); placerStudio(el); };
   let pageSignalee = null;
+  const NATURE = (el) => el.matches("a,button") ? "bouton" : el.tagName === "IMG" || el.tagName === "PICTURE" ? "image" : /^H[1-6]$/.test(el.tagName) ? "titre" : el.matches("p,span,small,strong,em,blockquote,li,label") ? "texte" : el.matches("ul,ol") ? "liste" : el.matches("form") ? "formulaire" : el.matches("input,textarea,select") ? "champ" : el.matches("nav") ? "menu" : el.matches("section,header,footer") ? "section" : "bloc";
+  const arbreStudio = () => {
+    let n = 0;
+    const nom = (el) => { const t = (el.getAttribute("alt") || el.getAttribute("aria-label") || el.getAttribute("placeholder") || el.textContent || "").replace(/\\s+/g, " ").trim(); return t.slice(0, 48); };
+    const visite = (el, prof) => { const out = []; for (const c of el.children) { if (n > 700 || ["STYLE", "SCRIPT", "LINK", "TEMPLATE", "svg", "SVG", "BR"].includes(c.tagName) || c.closest("[data-bingoo-injecte]")) continue;
+      if (c.dataset && c.dataset.bx) { n++; const nat = NATURE(c), feuille = ["titre", "texte", "bouton", "image", "champ"].includes(nat); out.push({ bx: c.dataset.bx, tag: c.tagName.toLowerCase(), nature: nat, nom: nom(c), cache: getComputedStyle(c).display === "none", enfants: feuille || prof > 7 ? [] : visite(c, prof + 1) }); }
+      else out.push(...visite(c, prof)); } return out; };
+    const NS = { reserver: "Réservation", reservation: "Réservation", contact: "Contact", apropos: "À propos", faq: "Questions", avis: "Avis", tarifs: "Tarifs", services: "Services", galerie: "Galerie", equipe: "Équipe", infos: "Infos pratiques", carte: "La carte", menu: "La carte", hero: "Héro", nav: "En-tête" };
+    return [...document.querySelectorAll("[data-bingoo-section]")].filter((s) => !s.parentElement.closest("[data-bingoo-section]")).map((s) => { const id = s.dataset.bingooSection, h = s.querySelector("h1,h2"), pied = !!s.querySelector(":scope > footer"), tete = id === "nav" || !!s.querySelector(":scope > header");
+      return { id, nom: tete ? "En-tête" : pied ? "Pied de page" : ((h && h.textContent) || NS[id] || id).replace(/\\s+/g, " ").trim().slice(0, 48), tete, pied, enfants: visite(s, 0) }; });
+  };
+  addEventListener("wheel", (e) => { if (!studio || !(e.ctrlKey || e.metaKey)) return; e.preventDefault(); envoyer({ type: "bingoo-atelier-zoom", delta: e.deltaY }); }, { passive: false });
+  addEventListener("keydown", (e) => { if (!studio) return; const k = (e.ctrlKey || e.metaKey) && ["=", "+", "-", "0", "1"].includes(e.key) ? e.key : e.key === "Escape" ? "Escape" : null; if (!k || (document.activeElement && document.activeElement.isContentEditable)) return; e.preventDefault(); envoyer({ type: "bingoo-atelier-touche", touche: k }); });
   window.__bingooSignalerPage = (pg) => { if (atelier && pg !== pageSignalee) { pageSignalee = pg; envoyer({ type: "bingoo-atelier-page-active", page: pg }); } };
   // Chemin stable d'un élément (balise et rang à chaque niveau) : les retouches s'y réappliquent à chaque affichage
   const chemin = (el) => { const l = []; for (let x = el; x && x !== document.body && l.length < 30; x = x.parentElement) { let n = 1; for (let y = x.previousElementSibling; y; y = y.previousElementSibling) if (y.tagName === x.tagName) n++; l.unshift(x.tagName.toLowerCase() + ":nth-of-type(" + n + ")"); } return "body > " + l.join(" > "); };
@@ -2335,6 +2348,9 @@ function Racine() {
     if (d.type === "bingoo-atelier-deselect") { choisi = null; placerChoisi(null); return; }
     // Re-sélection après un rechargement (moteur central) : l'élément est retrouvé par son identifiant stable
     if (d.type === "bingoo-atelier-choisir") { const sx = /^[a-z0-9_-]{1,40}$/i.test(String(d.section || "")) ? document.querySelector('[data-bingoo-section="' + d.section + '"]') : null; const el = sx ? (sx.querySelector("[data-bx]") || null) : /^[a-z0-9]{1,20}$/.test(String(d.bx || "")) ? document.querySelector('[data-bx="' + d.bx + '"]') : null; if (sx && el) el.scrollIntoView({ block: "start", behavior: "smooth" }); if (el) { choisi = el; placerChoisi(el); envoyer(decrireChoisi(el)); } return; }
+    // Studio : arborescence des calques (éléments identifiés), survol depuis les calques
+    if (d.type === "bingoo-atelier-arbre") { envoyer({ type: "bingoo-atelier-arbre", page: window.__bingooPage || "accueil", sections: arbreStudio() }); return; }
+    if (d.type === "bingoo-atelier-survol") { const el = /^[a-z0-9]{1,20}$/.test(String(d.bx || "")) ? document.querySelector('[data-bx="' + d.bx + '"]') : null; if (el && d.voir) { el.scrollIntoView({ block: "nearest", behavior: "smooth" }); } montrer(el); return; }
     if (d.type === "bingoo-atelier-page") { if (window.__bingooAllerPage) window.__bingooAllerPage(/^[a-z0-9-]{1,60}$/.test(String(d.page || "")) ? d.page : "accueil"); choisi = null; placerChoisi(null); scrollTo(0, 0); return; }
     if (d.type !== "bingoo-atelier-mode") return;
     parent = e.origin; atelier = true; mode = d.mode || null; studio = !!d.studio; cadreChoisi.style.borderColor = studio ? "#1765E8" : "#E8571C"; cadreChoisi.style.boxShadow = studio ? "0 0 0 3px rgba(23,101,232,.18)" : "0 0 0 4px rgba(232,87,28,.18)"; cadreChoisi.style.borderRadius = studio ? "2px" : "6px"; cadre.style.borderColor = studio ? "rgba(23,101,232,.8)" : "#E8571C"; cadre.style.background = studio ? "rgba(23,101,232,.05)" : "rgba(232,87,28,.07)"; cadre.style.borderRadius = studio ? "2px" : "6px"; cadre.style.borderWidth = studio ? "1.5px" : "2px"; pageSignalee = null; window.__bingooSignalerPage(window.__bingooPage || "accueil"); cible = null; montrer(null); setTimeout(() => window.__bingooPoignees?.dessiner(), 0); if (!mode) { choisi = null; placerChoisi(null); } document.body.style.cursor = mode ? (mode === "texte" ? "text" : mode === "commenter" ? "cell" : "crosshair") : "";
