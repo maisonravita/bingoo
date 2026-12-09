@@ -146,3 +146,12 @@ test("identifiants stables : déplacement, suppression, duplication, annulation,
   const v6 = executer(restaure, [{ op: "style", cible: { section: p.section, tag: "p", index: 0, bx: p.bx }, media: "tout", css: { couleur: "#00AA00" } }]).spec;
   assert.ok(v6.site.styles.some((r) => r.bx === p.bx && r.css.couleur === "#00AA00"));
 });
+
+test("site non activé : le moteur se comporte exactement comme avant (aucun identifiant ajouté)", () => {
+  const spec = RESTO(); delete spec.site.moteur;
+  assert.ok(!JSON.stringify(spec).includes("data-bx"));
+  const sec = sectionsDuSite(spec).find((x) => /<h2/i.test(x.section.html)).section;
+  const r = executer(spec, [{ op: "style", cible: { section: sec.id, tag: "h2", index: 0 }, media: "tout", css: { couleur: "#AA0000" } }, { op: "section-dupliquer", id: sec.id }]);
+  const n = (JSON.stringify(r.spec).match(/data-bx=/g) ?? []).length;
+  assert.equal(n, 1, "seul l'élément retouché reçoit un identifiant, comme avant le moteur central ; la copie n'en a pas");
+});

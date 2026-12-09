@@ -516,6 +516,8 @@ export function Chantier({ ws, nav, init, atelier = false }) {
 
   const spec = app?.spec?.ecrans?.length ? app.spec : app?.brouillon;
   const estSite = spec?.type === "site" || c.type === "site";
+  // Moteur central : actif seulement sur les sites marqués (activation par projet avant la mise en production)
+  const central = estSite && spec?.site?.moteur === "central";
   // 3 déc. 2026 : l'atelier disait « Je modifie ton SaaS » pour un site ; chaque texte suit le type du projet
   const quoiProjet = estSite ? "ton site" : ({ outil: "ton outil", app: "ton app", blog: "ton blog" })[spec?.type ?? c.type] ?? "ton SaaS";
   // 29 nov. 2026 : le temps de construction réel (construction + tests), médiane des 30 derniers jours, par type
@@ -586,18 +588,18 @@ export function Chantier({ ws, nav, init, atelier = false }) {
       if (d.type === "bingoo-atelier-element") {
         // Site construit par Bingoo! et élément identifié : ses réglages viennent des règles du moteur central (et d'une
         // ancienne retouche par chemin s'il en a une, qui sera retirée à la prochaine retouche)
-        const bx = typeof d.bx === "string" && /^[a-z0-9]{1,20}$/.test(d.bx) ? d.bx : null, ancienne = d.retouche && Object.keys(d.retouche).length ? d.retouche : null;
-        const regle = bx && estSite ? (spec?.site?.styles ?? []).find((x) => x?.bx === bx && (x.media ?? "tout") === "tout")?.css ?? {} : null;
+        const bx = central && typeof d.bx === "string" && /^[a-z0-9]{1,20}$/.test(d.bx) ? d.bx : null, ancienne = d.retouche && Object.keys(d.retouche).length ? d.retouche : null;
+        const regle = bx && central ? (spec?.site?.styles ?? []).find((x) => x?.bx === bx && (x.media ?? "tout") === "tout")?.css ?? {} : null;
         const depuisRegle = regle ? { ...(regle.couleur ? { couleur: regle.couleur } : {}), ...(regle.fond ? { fond: regle.fond } : {}), ...(Number(regle.poids) >= 700 ? { gras: true } : {}), ...(regle.cache ? { cache: true } : {}), ...(regle.cadrage ? { cadre: regle.cadrage } : {}) } : null;
         setElement({ description: String(d.description ?? "").slice(0, 300), ecran: String(d.ecran ?? ""), chemin: String(d.chemin ?? ""), signe: String(d.signe ?? ""), texte: !!d.texte, image: !!d.image, voisins: Number(d.voisins) || 1, couleur: d.couleur, fond: d.fond,
-          bx, section: d.section ?? null, tag: d.tag ?? null, page: d.page ?? "accueil", taille: Number(d.taille) || 16, voisinAvant: d.voisinAvant ?? null, voisinApres: d.voisinApres ?? null, ancienne: !!(bx && estSite && ancienne),
-          retouche: bx && estSite ? { ...(ancienne ?? {}), ...depuisRegle } : d.retouche ?? {} });
+          bx, section: d.section ?? null, tag: d.tag ?? null, page: d.page ?? "accueil", taille: Number(d.taille) || 16, voisinAvant: d.voisinAvant ?? null, voisinApres: d.voisinApres ?? null, ancienne: !!(bx && central && ancienne),
+          retouche: bx && central ? { ...(ancienne ?? {}), ...depuisRegle } : d.retouche ?? {} });
         return;
       }
       if (d.type === "bingoo-atelier-ordre" && app && Array.isArray(d.ordre)) {
         const n = echanges.length;
         setEchanges((l) => [...l, { moi: "Sections réordonnées", etat: "encours" }]);
-        const avantOrdre = (spec?.site?.page?.sections ?? []).map((x) => x.id), opsO = estSite && avantOrdre.length ? opsOrdre(avantOrdre, d.ordre.map(String), "accueil", Object.fromEntries((spec?.site?.page?.sections ?? []).map((x) => [x.id, x.id]))) : null;
+        const avantOrdre = (spec?.site?.page?.sections ?? []).map((x) => x.id), opsO = central && avantOrdre.length ? opsOrdre(avantOrdre, d.ordre.map(String), "accueil", Object.fromEntries((spec?.site?.page?.sections ?? []).map((x) => [x.id, x.id]))) : null;
         if (opsO?.length) { await gesteManuel(opsO, "Sections réordonnées", n, app.version, "ordre"); return; }
         try { await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "sections-ordre", ordre: d.ordre.map(String).slice(0, 40) }); setEchanges((l) => l.map((x, k) => (k === n ? { ...x, etat: "ok", faits: ["ordre des sections enregistré"] } : x))); }
         catch (x) { setEchanges((l) => l.map((y, k) => (k === n ? { ...y, etat: "ko", erreur: x.message } : y))); setCle((k) => k + 1); }
@@ -611,7 +613,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
         const n = echanges.length, versionAvant = app.version;
         setEchanges((l) => [...l, { moi: `Texte : « ${avant.slice(0, 60)} » → « ${apres.slice(0, 60)} »`, etat: "encours" }]);
         // Site construit par Bingoo! : le texte modifié passe par le moteur central (même opération que « remplace … par … »)
-        const opT = estSite && d.bx ? opTexte({ page: d.page, section: d.section, tag: d.tag, bx: d.bx, avant, apres }) : null;
+        const opT = central && d.bx ? opTexte({ page: d.page, section: d.section, tag: d.tag, bx: d.bx, avant, apres }) : null;
         if (opT) { await gesteManuel([opT], `Texte : « ${avant.slice(0, 60)} » → « ${apres.slice(0, 60)} »`, n, versionAvant, d.bx); return; }
         try {
           const r = await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "texte", avant, apres, ecran: d.ecran });
@@ -967,7 +969,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
   };
   const retoucher = (patch) => {
     if (!element?.chemin || !app) return;
-    if (estSite && element.bx && patch && "deplace" in patch) {
+    if (central && element.bx && patch && "deplace" in patch) {
       // Monter / descendre : l'élément change vraiment de place dans la page, à côté de son voisin
       const monte = (patch.deplace ?? 0) < (element.retouche?.deplace ?? 0), voisin = monte ? element.voisinAvant : element.voisinApres;
       if (!voisin) { setEchanges((l) => [...l, { moi: "Déplacer l'élément", etat: "ko", erreur: monte ? "Cet élément est déjà le premier de son bloc." : "Cet élément est déjà le dernier de son bloc." }]); return; }
@@ -981,7 +983,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     const msg = { type: "bingoo-atelier-retouche", chemin: el.chemin, ecran: el.ecran || "_site", signe: el.signe, css: el.retouche };
     try { cadreRef.current?.contentWindow?.postMessage(msg, "*"); } catch (_) { /* aperçu pas prêt */ }
     clearTimeout(sauverRetouche.current);
-    if (estSite && el.bx) {
+    if (central && el.bx) {
       sauverRetouche.current = setTimeout(() => {
         const r = el.retouche ?? {}, ech = r.echelle ?? 1;
         const op = opStyle({ bx: el.bx, page: el.page, section: el.section, tag: el.tag }, { couleur: r.couleur ?? null, fond: r.fond ?? null, taille: Math.abs(ech - 1) < 0.01 ? null : Math.round((el.taille || 16) * ech * 10) / 10, gras: r.gras === true ? true : null, cache: r.cache === true ? true : null, cadrage: r.cadre ?? null });

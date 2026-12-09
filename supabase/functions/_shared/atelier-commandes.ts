@@ -7,7 +7,7 @@
 // à vérifier qu'on vise le bon (et à le retrouver si l'ordre a bougé).
 
 import { idPaiement } from "./paiement-site.ts";
-import { poserIdsSpec, balises } from "../../../src/lib/atelierIds.js";
+import { poserIdsSpec, balises, moteurCentral } from "../../../src/lib/atelierIds.js";
 export class ErreurCommande extends Error {}
 type Cible = { page?: string; section: string; tag: string; index: number; texte?: string; src?: string; bx?: string };
 
@@ -193,7 +193,8 @@ function remplacerDans(interieur: string, avant: string, apres: string): string 
 export function executer(spec0: any, ops: any[]): { spec: any; faits: string[] } {
   if (!Array.isArray(ops) || !ops.length || ops.length > 20) throw new ErreurCommande("Rien à faire.");
   // Les identifiants stables sont posés d'abord (les mêmes que ceux de l'aperçu), puis gardés pour toujours
-  const spec = poserIdsSpec(structuredClone(spec0)); const faits: string[] = [];
+  const central = moteurCentral(spec0);
+  const spec = central ? poserIdsSpec(structuredClone(spec0)) : structuredClone(spec0); const faits: string[] = [];
   if (!spec.site) spec.site = {};
   for (const op of ops) {
     const k = String(op?.op ?? "");
@@ -324,7 +325,7 @@ export function executer(spec0: any, ops: any[]): { spec: any; faits: string[] }
       if (k === "section-supprimer") { if (premier) throw new ErreurCommande("Le menu ne se supprime pas (on peut retirer ses liens un par un)."); L.splice(i, 1); }
       else if (k === "section-masquer") L[i].cache = true;
       else if (k === "section-afficher") delete L[i].cache;
-      else if (k === "section-dupliquer") { let id = `${op.id}-2`; while (L.some((x: any) => x.id === id)) id += "b"; L.splice(i + 1, 0, { ...L[i], id, html: String(L[i].html).replace(new RegExp(`id="${op.id}"`, "g"), `id="${id}"`).replace(new RegExp(`#${op.id}\\b`, "g"), `#${id}`) }); } // identifiants de la copie renouvelés à la fin (styles recopiés)
+      else if (k === "section-dupliquer") { let id = `${op.id}-2`; while (L.some((x: any) => x.id === id)) id += "b"; L.splice(i + 1, 0, { ...L[i], id, html: String(L[i].html).replace(new RegExp(`id="${op.id}"`, "g"), `id="${id}"`).replace(new RegExp(`#${op.id}\\b`, "g"), `#${id}`).replace(central ? /(?!)/g : /\sdata-bx="[^"]*"/g, "") }); } // moteur central : identifiants de la copie renouvelés à la fin (styles recopiés) ; sinon comme avant (copie sans identifiants)
       else if (k === "section-deplacer") {
         if (premier) throw new ErreurCommande("Le menu reste en haut de la page.");
         const [x] = L.splice(i, 1);
@@ -422,5 +423,5 @@ export function executer(spec0: any, ops: any[]): { spec: any; faits: string[] }
     if (op.fait) faits.push(String(op.fait).slice(0, 160));
   }
   // Les éléments ajoutés ou copiés reçoivent leur identifiant ; deux éléments n'en partagent jamais un
-  return { spec: poserIdsSpec(spec), faits };
+  return { spec: central ? poserIdsSpec(spec) : spec, faits };
 }

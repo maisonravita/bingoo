@@ -1709,11 +1709,14 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       const { historiqueDe } = await import("../_shared/atelier-historique.ts");
       const h = historiqueDe(a!.spec, r.spec, ops);
       const paiementModif = fact ? { version_avant: Number(a!.version ?? 0), at: fact.at } : null;
-      const { data: enr, error: errRpc } = await admin.rpc("atelier_enregistrer", {
+      // Moteur central activé sur ce site seulement (spec.site.moteur = "central") ; les autres gardent l'écriture conditionnelle
+      const { moteurCentral } = await import("../../../src/lib/atelierIds.js");
+      const central = moteurCentral(a!.spec);
+      const { data: enr, error: errRpc } = !central ? { data: null, error: { code: "NON_ACTIF", message: "moteur central non actif sur ce site" } as any } : await admin.rpc("atelier_enregistrer", {
         p_app: app.id, p_workspace: ws.id, p_version_attendue: Number(a!.version ?? 0), p_spec: r.spec, p_auteur: manuel ? "client" : "mingoo", p_user: userId ?? null,
         p_resume: (r.faits.join(" ; ") || ops.map((o: any) => o?.op).join(", ") || "modification").slice(0, 300), p_ops: h.ops, p_cibles: h.cibles, p_avant: h.avant, p_apres: h.apres,
         p_cle: cle, p_paiement_modif: paiementModif, p_annule: Number.isInteger(b.annule) ? b.annule : null });
-      const sansFonction = errRpc && /PGRST202|42883|atelier_enregistrer/.test(`${(errRpc as any).code ?? ""} ${errRpc.message ?? ""}`);
+      const sansFonction = errRpc && /PGRST202|42883|NON_ACTIF|atelier_enregistrer/.test(`${(errRpc as any).code ?? ""} ${errRpc.message ?? ""}`);
       if (errRpc && !sansFonction) { await rendre(); console.error("atelier_enregistrer", errRpc.message); throw new HttpError(500, "La modification n'a pas pu être enregistrée : rien n'a été changé ni décompté. Réessaie."); }
       if (!errRpc) {
         const st = (enr as any)?.statut;

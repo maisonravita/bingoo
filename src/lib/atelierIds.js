@@ -10,6 +10,13 @@
 // recherche, aucune règle CSS des modèles ne le vise (seules les règles posées par l'atelier visent [data-bx="…"]).
 // Réversible : retirerIds() enlève tous ceux qui ne portent aucun style, ce qui rend exactement le HTML d'avant.
 
+/**
+ * Activation par projet (9 déc. 2026, avant la mise en production) : le moteur central (identifiants, gestes manuels par le
+ * moteur, historique) n'est actif que sur les sites marqués spec.site.moteur = "central". Les autres gardent exactement
+ * leur fonctionnement actuel. Retirer la marque désactive le moteur central pour ce site.
+ */
+export const moteurCentral = (spec) => spec?.site?.moteur === "central";
+
 // Balises qui ne reçoivent pas d'identifiant (techniques, ou internes à un dessin SVG)
 const SANS_ID = new Set(["style", "script", "br", "wbr", "meta", "link", "source", "track", "template", "noscript", "base", "col", "param"]);
 const RE_BX = /\sdata-bx="([a-z0-9]+)"/i;

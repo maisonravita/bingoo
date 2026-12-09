@@ -89,7 +89,9 @@ export async function ouvrirBanc() {
       const out = { ext: x.ext, octets: buf.length, duree: v.duration, largeur: v.videoWidth, hauteur: v.videoHeight, son: /soun/.test(txt) || /OpusHead|A_OPUS/.test(txt), attendu: x.duree, mesure: m };
       return out;
     }, { video, images, mesure, sansExport }).catch((e) => ({ erreur: String(e.message).slice(0, 300) }));
-    await ctx.close(); return { ...r, erreurs };
+    // Un export qui ne se termine pas (navigateur sans accélération vidéo) est arrêté : résultat « non mesuré », jamais « réussi »
+    const r2 = await Promise.race([Promise.resolve(r), new Promise((ok) => setTimeout(() => ok({ erreur: "export vidéo trop long (plus de 150 s) : non mesuré" }), 150000))]);
+    await ctx.close().catch(() => null); return { ...r2, erreurs };
   };
   return { navigateur, afficher, inventaire, appels, exporterVideo, fermer: () => navigateur.close() };
 }
