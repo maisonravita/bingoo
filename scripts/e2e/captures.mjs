@@ -764,6 +764,31 @@ if (CONSTRUIRE === "sauvegarde-base") {
   fs.writeFileSync("sauvegarde/resume.json", JSON.stringify(resume, null, 1));
   process.exit(bon ? 0 : 1);
 }
+// CONSTRUIRE=sauvegarde-dgfip (9 déc. 2026) : copie HORS de la base de dgfip_sci avant sa suppression (une ligne JSON par
+// SCI). Vérifiée en relisant le fichier écrit : chaque paquet relu a la même empreinte que celle calculée par la base.
+// Restauration : insert into dgfip_sci select * from json_populate_record(null::dgfip_sci, <ligne>::json).
+if (CONSTRUIRE === "sauvegarde-dgfip") {
+  fs.mkdirSync("sauvegarde", { recursive: true });
+  const zlib = await import("node:zlib"), crypto2 = await import("node:crypto");
+  const [{ n: attendu }] = await q(`select count(*)::int n from public.dgfip_sci`);
+  const paquets = []; let dernier = "", lignes = [];
+  for (;;) {
+    const r = await q(`select siren, row_to_json(d)::text j from public.dgfip_sci d where siren > ${lit(dernier)} order by siren limit 20000`);
+    if (!r.length) break;
+    const [{ e }] = await q(`select md5(string_agg(row_to_json(d)::text, E'\\n' order by siren)) e from public.dgfip_sci d where siren > ${lit(dernier)} and siren <= ${lit(r[r.length - 1].siren)}`);
+    paquets.push({ n: r.length, e }); lignes.push(...r.map((x) => x.j)); dernier = r[r.length - 1].siren;
+  }
+  fs.writeFileSync("sauvegarde/dgfip_sci.jsonl.gz", zlib.gzipSync(lignes.join("\n") + "\n"));
+  // Relecture du fichier écrit
+  const relu = zlib.gunzipSync(fs.readFileSync("sauvegarde/dgfip_sci.jsonl.gz")).toString("utf8").split("\n").filter(Boolean);
+  let k = 0, ecarts = 0;
+  for (const p of paquets) { const part = relu.slice(k, k + p.n); k += p.n; if (crypto2.createHash("md5").update(part.join("\n")).digest("hex") !== p.e) ecarts++; }
+  const json = relu.every((l) => { try { return !!JSON.parse(l).siren; } catch { return false; } });
+  fs.writeFileSync("sauvegarde/resume.json", JSON.stringify({ date: new Date().toISOString(), attendu, relu: relu.length, paquets: paquets.length, paquets_en_ecart: ecarts, json_valide: json }, null, 1));
+  const bon = relu.length === attendu && !ecarts && json;
+  console.log(`${bon ? "✓" : "✗"} dgfip_sci : ${relu.length} lignes relues sur ${attendu}, ${paquets.length} paquets, ${ecarts} en écart, JSON ${json ? "valide" : "invalide"}`);
+  process.exit(bon ? 0 : 1);
+}
 // CONSTRUIRE=moteur-central (9 déc. 2026) : le moteur central de l'atelier sur une COPIE ISOLÉE de Crousty One (espace de
 // test, marque spec.site.moteur = "central"). Chat et gestes manuels, deux onglets, coupure réseau, rechargement, annulation,
 // site publié sur ordinateur et téléphone. Chaque étape vérifie la base, pas seulement l'écran. Sans IA.
