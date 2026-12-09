@@ -374,7 +374,11 @@ async function jouer(banc, sc, msg, reponse) {
     clarif = { question: r1.question, pertinente, reponseClient: dites.join(" / "), rienPendantLaQuestion: enCours === avant };
   }
   const etatFinal = etat(s);
+  const nm0 = banc.exportsNonMesures();
   const v = await sc.v(r, s, r1).catch((e) => ({ ok: false, detail: "vérification : " + e.message }));
+  if (!v.ok && banc.exportsNonMesures() > nm0) v.detail = `${v.detail} ; export vidéo non mesuré (il ne se termine pas dans le navigateur du banc)`;
+  // Un export vidéo qui n'a pas pu se terminer dans le navigateur du banc : non mesuré (ni réussi, ni échoué)
+  if (/non mesuré/.test(String(v.detail ?? ""))) return { kind: r.kind, ok: false, detail: v.detail, aTort: false, statut: "non mesuré" };
   const aTort = (["question", "clarification", "manque", "inconnu", "info"].includes(r.kind) && etatFinal !== avant) || (clarif && !clarif.rienPendantLaQuestion);
   const ok1 = v.ok && !aTort && (!clarif || clarif.pertinente);
   return { kind: r.kind, premier: clarif ? "clarification" : undefined, intention: r.intention, ok: ok1, detail: v.detail, aTort, ...(clarif ? { clarification: { ...clarif, aboutie: !!v.ok && !aTort } } : {}), statut: aTort ? "échec" : ok1 ? STATUT[r.kind] ?? "échec" : "échec" };
