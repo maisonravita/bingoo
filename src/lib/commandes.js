@@ -193,7 +193,7 @@ function apparence(d, el, genreCollectif) {
   const precis = px(d), pourc = pc(d);
   const plus = /\b(agrandis|agrandir|plus grand|plus grande|plus gros|plus grosse|en plus grand|en grand|augmente|plus visible|plus imposant|zoom\w*)\b/.test(d) && !/\b(espace|marge|arrondi)/.test(d);
   const moins = /\b(reduis|plus petit|plus petite|rapetiss\w*|diminue|moins grand|moins gros|plus discret|moins visible)\b/.test(d) && !/\b(espace|marge|arrondi)/.test(d);
-  const taillePrecise = precis != null && /\b(taille|police|texte|ecriture|font|px|pixels?)\b/.test(d) && !/\b(espace|marge|arrondi|bordure|largeur|hauteur)\b/.test(d);
+  const taillePrecise = precis != null && /\b(taille|police|texte|ecriture|font|px|pixels?)\b/.test(d) && !/\b(espace|marges?|padding|interieur|arrondi|bordure|largeur|hauteur)\b/.test(d);
   if (taillePrecise && type !== "image") { css.taille = precis; dit.push(`taille ${precis} px`); }
   else if (plus || moins) {
     const s = plus ? 1 : -1;
@@ -219,7 +219,16 @@ function apparence(d, el, genreCollectif) {
   if (/\bmajuscules?\b/.test(d)) { const non = /\b(minuscules?|pas en majuscules?|sans majuscules?)\b/.test(d); css.majuscules = !non; dit.push(non ? "en minuscules" : "en majuscules"); }
   if (/\b(centre|au centre|au milieu)\b/.test(d)) { css.align = "center"; dit.push("centré"); } else if (/\ba gauche\b|\baligne a gauche\b/.test(d)) { css.align = "left"; dit.push("à gauche"); } else if (/\ba droite\b/.test(d)) { css.align = "right"; dit.push("à droite"); }
   // Espacements
-  if (/\b(plus d'espace|plus espace|plus aere|aere|respire|plus d'air|espace plus|espacement plus)\b/.test(d)) { const p = st.padding ?? [16, 16]; css.padding = `${Math.round(p[0] * 1.35 + 4)}px ${Math.round(p[1] * 1.2 + 2)}px`; css.marge_haut = Math.round((st.marge_haut || 0) + 12 * k); css.marge_bas = Math.round((st.marge_bas || 0) + 12 * k); dit.push("plus d'espace"); }
+  // Studio (10 déc. 2026) : un côté précis, « marge à gauche de 24 px », « padding en haut 12 px » (avant l'alignement « à gauche »)
+  const cote = precis != null && /\b(marges?|padding|interieur|espace interieur|espacement interieur)\b/.test(d) ? (d.match(/\b(?:a |en |du |de )?(gauche|droite|haut|bas)\b/) ?? [])[1] : null;
+  if (cote) {
+    if (css.align && /\b(gauche|droite)\b/.test(cote)) { delete css.align; const j = dit.findIndex((x) => /^à (gauche|droite)$/.test(x)); if (j >= 0) dit.splice(j, 1); }
+    if (/\b(padding|interieur)\b/.test(d)) {
+      const p = st.padding ?? [16, 16], q = [p[0], p[1], p[2] ?? p[0], p[3] ?? p[1]], i = { haut: 0, droite: 1, bas: 2, gauche: 3 }[cote];
+      q[i] = precis; css.padding = q.map((v) => `${Math.round(v)}px`).join(" "); dit.push(`espace intérieur ${cote === "haut" || cote === "bas" ? "en " : "à "}${cote} : ${precis} px`);
+    } else { css[`marge_${cote}`] = precis; dit.push(`marge ${cote === "haut" || cote === "bas" ? "en " : "à "}${cote} : ${precis} px`); }
+  }
+  else if (/\b(plus d'espace|plus espace|plus aere|aere|respire|plus d'air|espace plus|espacement plus)\b/.test(d)) { const p = st.padding ?? [16, 16]; css.padding = `${Math.round(p[0] * 1.35 + 4)}px ${Math.round(p[1] * 1.2 + 2)}px`; css.marge_haut = Math.round((st.marge_haut || 0) + 12 * k); css.marge_bas = Math.round((st.marge_bas || 0) + 12 * k); dit.push("plus d'espace"); }
   else if (/\b(moins d'espace|moins espace|resserre|plus compact|plus serre|colle)\b/.test(d)) { const p = st.padding ?? [16, 16]; css.padding = `${Math.round(Math.max(0, p[0] / 1.35))}px ${Math.round(Math.max(0, p[1] / 1.2))}px`; css.marge_haut = Math.max(0, Math.round((st.marge_haut || 0) - 10 * k)); css.marge_bas = Math.max(0, Math.round((st.marge_bas || 0) - 10 * k)); dit.push("moins d'espace"); }
   else if (precis != null && /\b(espace|espacement|marge|padding)\b/.test(d)) { css.padding = `${precis}px ${precis}px`; dit.push(`espacement ${precis} px`); }
   // Coins, bordure, ombre
