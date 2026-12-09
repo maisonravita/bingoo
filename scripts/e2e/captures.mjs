@@ -789,6 +789,43 @@ if (CONSTRUIRE === "sauvegarde-dgfip") {
   console.log(`${bon ? "✓" : "✗"} dgfip_sci : ${relu.length} lignes relues sur ${attendu}, ${paquets.length} paquets, ${ecarts} en écart, JSON ${json ? "valide" : "invalide"}`);
   process.exit(bon ? 0 : 1);
 }
+// CONSTRUIRE=studio-captures (10 déc. 2026) : vraies captures du studio sur une COPIE ISOLÉE de Crousty One (espace de test,
+// moteur central), SANS aucune modification : ouverture, élément sélectionné, bouton, vue téléphone, historique.
+if (CONSTRUIRE === "studio-captures") {
+  const wsT = await creerEspace("Robot studio " + new Date().toISOString().slice(0, 16));
+  await q(`update workspaces set plan = 'lancer_pro', plan_status = 'active', onboarded = true where id = ${lit(wsT)}`);
+  const slugT = "crousty-studio-" + crypto.randomBytes(2).toString("hex");
+  const [src] = await q(`select id, slug from saas_apps where slug like 'crousty-one-%' and spec->>'type' = 'site' and statut not in ('erreur','retire') and (spec->'site'->'page'->'sections') is not null and (spec->'site'->>'moteur') is null order by maj desc limit 1`);
+  if (!src) { console.log("✗ aucune construction de Crousty One à copier"); process.exit(1); }
+  await q(`with s as (select * from saas_apps where id = ${lit(src.id)}),
+    p as (insert into saas_projets select (jsonb_populate_record(null::saas_projets, to_jsonb(x) || jsonb_build_object('id', gen_random_uuid(), 'workspace_id', ${lit(wsT)}))).* from saas_projets x where x.id = (select projet_id from s) returning id)
+    insert into saas_apps select (jsonb_populate_record(null::saas_apps, to_jsonb(a) || jsonb_build_object('id', gen_random_uuid(), 'workspace_id', ${lit(wsT)}, 'projet_id', (select id from p), 'slug', ${lit(slugT)}, 'domaine', null, 'domaine_statut', null, 'publie', null, 'version', 1,
+      'spec', jsonb_set(a.spec, '{site,moteur}', '"central"')))).* from s a`);
+  const [appT] = await q(`select id from saas_apps where slug = ${lit(slugT)}`);
+  console.log(`copie isolée : ${slugT} (depuis ${src.slug}), espace ${wsT}`);
+  const { ctx } = await ouvrir(wsT, { "bingoo-guide": "fini", "bingoo-projet-choisi": { ws: wsT, id: appT.id } });
+  const cap = async (page, n) => { await page.waitForTimeout(700); await page.screenshot({ path: `${DOSSIER}/studio-${n}.jpg`, type: "jpeg", quality: 88 }); console.log("  capture", n); };
+  const cadre = async (page) => { let f = await page.locator("iframe").first().elementHandle().then((h) => h?.contentFrame()).catch(() => null); while (f && f.childFrames().length) f = f.childFrames()[0]; return f; };
+  try {
+    const A = await ctx.newPage(); A.on("pageerror", (e) => console.log("   erreur JS :", e.message.slice(0, 160))); const t0 = Date.now();
+    await A.goto(`${SITE}/?c=${Date.now()}#/explorer/atelier`, { waitUntil: "domcontentloaded", timeout: 60000 }).catch(() => null);
+    for (let k = 0; k < 160; k++) { const g = await cadre(A); if (g && (await g.locator("h1").count().catch(() => 0))) break; await A.waitForTimeout(250); }
+    console.log(`  studio prêt en ${((Date.now() - t0) / 1000).toFixed(1)} s`); await A.waitForTimeout(3500);
+    console.log(await A.locator('aside[aria-label="Propriétés"]').count() ? "✓ panneau Propriétés présent" : "✗ pas de panneau Propriétés");
+    await cap(A, "1-ouverture");
+    let f = await cadre(A); await f?.locator("h1").first().click({ force: true }).catch(() => null); await A.waitForTimeout(1800); await cap(A, "2-titre-selectionne");
+    f = await cadre(A); await f?.locator("main a[data-bx], main button[data-bx]").first().click({ force: true }).catch(() => null); await A.waitForTimeout(1800); await cap(A, "3-bouton-selectionne");
+    await A.getByRole("tab", { name: "Contenu" }).click().catch(() => null); await A.waitForTimeout(600); await cap(A, "4-onglet-contenu");
+    await A.getByRole("tab", { name: "Avancé" }).click().catch(() => null); await A.waitForTimeout(600); await cap(A, "5-onglet-avance");
+    await A.getByRole("tab", { name: "Design" }).click().catch(() => null);
+    f = await cadre(A); const titres = f?.locator("main h2"); if (titres && await titres.count() > 1) { await titres.nth(1).scrollIntoViewIfNeeded().catch(() => null); await titres.nth(1).click({ force: true }).catch(() => null); } await A.waitForTimeout(1800); await cap(A, "6-autre-section");
+    await A.getByRole("button", { name: "Téléphone" }).first().click().catch(() => null); await A.waitForTimeout(2500);
+    f = await cadre(A); await f?.locator("h1").first().click({ force: true }).catch(() => null); await A.waitForTimeout(1800); await cap(A, "7-vue-telephone");
+    await A.getByRole("button", { name: "Ordinateur" }).first().click().catch(() => null); await A.waitForTimeout(1500);
+    await A.locator('nav[aria-label="Studio"] button', { hasText: "Réglages" }).click().catch(() => null); await A.waitForTimeout(1200); await cap(A, "8-reglages");
+  } catch (e) { console.log("✗ arrêt :", e.message); }
+  await ctx.close(); process.exit(0);
+}
 // CONSTRUIRE=moteur-central (9 déc. 2026) : le moteur central de l'atelier sur une COPIE ISOLÉE de Crousty One (espace de
 // test, marque spec.site.moteur = "central"). Chat et gestes manuels, deux onglets, coupure réseau, rechargement, annulation,
 // site publié sur ordinateur et téléphone. Chaque étape vérifie la base, pas seulement l'écran. Sans IA.
