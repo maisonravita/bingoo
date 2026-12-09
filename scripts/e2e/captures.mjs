@@ -718,6 +718,23 @@ if (CONSTRUIRE === "conversation") {
   } catch (e) { console.log("✗ arrêt :", e.message); await photo("erreur"); }
   await ctx.close(); process.exit(0);
 }
+// CONSTRUIRE=sauvegarde (9 déc. 2026) : copie de tous les projets (contenu, version publiée, brouillon, version) HORS de la base,
+// dans un artefact privé du dépôt (90 jours), avec l'empreinte de chaque projet calculée par la base pour vérifier la copie.
+if (CONSTRUIRE === "sauvegarde") {
+  fs.mkdirSync("sauvegarde", { recursive: true });
+  const ids = (await q(`select id from saas_apps order by id`)).map((x) => x.id), lignes = [];
+  for (let k = 0; k < ids.length; k += 25) {
+    const lot = ids.slice(k, k + 25).map(lit).join(",");
+    lignes.push(...await q(`select id, workspace_id, slug, version, maj, spec, publie, brouillon, md5(spec::text) empreinte_spec, md5(coalesce(publie::text, '')) empreinte_publie from saas_apps where id in (${lot}) order by id`));
+  }
+  const zlib = await import("node:zlib");
+  const corps = JSON.stringify({ date: new Date().toISOString(), projets: lignes });
+  fs.writeFileSync("sauvegarde/projets.json.gz", zlib.gzipSync(corps));
+  const resume = { date: new Date().toISOString(), projets: lignes.length, octets: corps.length, empreintes: lignes.map((x) => [x.id, x.version, x.empreinte_spec, x.empreinte_publie]) };
+  fs.writeFileSync("sauvegarde/resume.json", JSON.stringify(resume));
+  console.log(`✓ sauvegarde : ${lignes.length} projets sur ${ids.length}, ${Math.round(corps.length / 1024)} Ko (non compressé)`);
+  process.exit(lignes.length === ids.length ? 0 : 1);
+}
 // CONSTRUIRE=moteur-central (9 déc. 2026) : le moteur central de l'atelier sur une COPIE ISOLÉE de Crousty One (espace de
 // test, marque spec.site.moteur = "central"). Chat et gestes manuels, deux onglets, coupure réseau, rechargement, annulation,
 // site publié sur ordinateur et téléphone. Chaque étape vérifie la base, pas seulement l'écran. Sans IA.
