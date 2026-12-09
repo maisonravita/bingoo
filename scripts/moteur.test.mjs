@@ -117,3 +117,32 @@ test("historique : seulement les cibles touchées, aucune donnée sensible", () 
   assert.ok(tout.length < 60000, "taille raisonnable");
   assert.equal(nettoyer({ a: "rk_live_abc123", integrations: { x: 1 } }).a, "[retiré]");
 });
+
+// Stabilité des identifiants dans tous les cas : déplacer, supprimer, dupliquer, annuler (retour à une version), recharger
+test("identifiants stables : déplacement, suppression, duplication, annulation, rechargement", () => {
+  const v1 = poserIdsSpec(SALON()), ids1 = tousIds(v1);
+  const secs = sectionsDuSite(v1).map((x) => x.section).filter((x) => x.id !== "nav");
+  const p = element(v1, (b, t, s) => b.nom === "p" && s.id === secs[0].id), h = element(v1, (b) => b.nom === "h1");
+  // Déplacer un élément : tous les identifiants restent, celui de l'élément déplacé compris
+  const v2 = executer(v1, [{ op: "element-deplacer", cible: { section: p.section, tag: "p", index: 0, bx: p.bx }, vers: { cible: { section: h.section, tag: "h1", index: 0, bx: h.bx }, ou: "avant" } }]).spec;
+  assert.deepEqual([...tousIds(v2)].sort(), [...ids1].sort(), "déplacer un élément ne change aucun identifiant");
+  // Déplacer une partie
+  const v3 = executer(v2, [{ op: "section-deplacer", page: "accueil", id: secs[0].id, vers: "bas" }]).spec;
+  assert.deepEqual([...tousIds(v3)].sort(), [...ids1].sort(), "déplacer une partie ne change aucun identifiant");
+  // Supprimer un élément : seuls disparaissent les identifiants de l'élément supprimé (et de ce qu'il contient)
+  const v4 = executer(v3, [{ op: "element-supprimer", cible: { section: h.section, tag: "h1", index: 0, bx: h.bx } }]).spec;
+  const partis = ids1.filter((x) => !tousIds(v4).includes(x));
+  assert.ok(partis.includes(h.bx) && partis.length <= 5, `seul l'élément supprimé perd son identifiant (${partis.length})`);
+  assert.ok(tousIds(v4).every((x) => ids1.includes(x)), "aucun nouvel identifiant n'apparaît");
+  // Dupliquer : l'original garde le sien, la copie en reçoit de nouveaux, jamais en double
+  const v5 = executer(v4, [{ op: "element-dupliquer", cible: { section: p.section, tag: "p", index: 0, bx: p.bx } }]).spec;
+  const ids5 = tousIds(v5); assert.equal(new Set(ids5).size, ids5.length); assert.ok(ids5.includes(p.bx));
+  // Annuler = revenir à une version enregistrée : exactement les identifiants de cette version
+  const restaure = structuredClone(v2);
+  assert.deepEqual(tousIds(poserIdsSpec(restaure)), tousIds(v2), "après annulation, les identifiants sont ceux d'avant");
+  // Rechargement : l'aperçu recalcule à partir de la version enregistrée et retrouve les mêmes
+  assert.deepEqual(tousIds(poserIdsSpec(JSON.parse(JSON.stringify(v5)))), ids5, "après rechargement, mêmes identifiants");
+  // Une modification après une annulation vise toujours le bon élément
+  const v6 = executer(restaure, [{ op: "style", cible: { section: p.section, tag: "p", index: 0, bx: p.bx }, media: "tout", css: { couleur: "#00AA00" } }]).spec;
+  assert.ok(v6.site.styles.some((r) => r.bx === p.bx && r.css.couleur === "#00AA00"));
+});

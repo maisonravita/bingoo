@@ -263,7 +263,7 @@ export function genrePartie(d) {
   return parti ? { genre: "texte", nom: "Texte", parti, objet } : null;
 }
 const minus = (t) => String(t || "").charAt(0).toLowerCase() + String(t || "").slice(1);
-function contenuPartie(g, ctx, brut) {
+export function contenuPartie(g, ctx, brut) {
   const nom = ctx.site?.nom || "notre maison", metier = ctx.site?.metier || "", co = ctx.site?.coordonnees || {}, cites = citations(brut);
   const paires = cites.map((c) => c.split(/\s*[:–—|]\s*|\s+-\s+/));
   if (g === "contact") return { contenu: { sous: "Contact", titre: "Parlons de votre projet", texte: "Une question, une demande de rendez-vous ? Écrivez-nous : nous vous répondons rapidement." } };
@@ -410,7 +410,7 @@ export const COMMANDES = [
   // ───── Formulaire : champs et message après envoi
   { nom: "formulaire", motifs: [/\bformulaire\b/, /\bquand (quelqu'un|on|un client) envoie\b/], faire: (d, brut, ctx) => {
     const cite = citations(brut)[0];
-    if (/\b(affiche|message|ecris|dis)\b/.test(d) && cite) return { ops: [{ op: "formulaire", merci: cite, fait: `après un envoi réussi, le formulaire affiche « ${cite} » (les erreurs restent signalées comme avant)` }] };
+    if (/\b(affich\w*|message|ecri\w*|dis|dire)\b/.test(d) && cite) return { ops: [{ op: "formulaire", merci: cite, fait: `après un envoi réussi, le formulaire affiche « ${cite} » (les erreurs restent signalées comme avant)` }] };
     if (/\b(enleve|retire|supprime|cache)\b.*\b(champ )?(telephone|numero)\b/.test(d)) return { ops: [{ op: "formulaire", sans: ["telephone"], fait: "champ téléphone retiré du formulaire ; les demandes déjà reçues gardent leur numéro" }] };
     if (/\b(remets|ajoute|rajoute)\b.*\b(telephone|numero)\b/.test(d)) return { ops: [{ op: "formulaire", avec: ["telephone"], fait: "champ téléphone de retour dans le formulaire" }] };
     if (/\b(envoie|envoyer|arrive|arrivent|arriver|recoi\w*|recevoir|destinataire|adresse|mail|e-mail|email|boite)\b/.test(d)) { const mail = brut.match(/[\w.+-]+@[\w-]+\.[\w.]+/)?.[0];
@@ -454,7 +454,7 @@ export const COMMANDES = [
     return { ops: [{ op: "faq-question", page: ctx.inv?.page || "accueil", section: faq?.id ?? null, question: q, reponse: r, theme: ctx.inv?.theme ?? null, fait: `question « ${q} » ajoutée${faq ? "" : " dans une nouvelle partie Questions"} (clique sur la réponse pour l'ajuster)` }] };
   } },
   // L'accroche du premier écran (« rends l'accroche plus chaleureuse », « change le grand titre »)
-  { nom: "accroche", motifs: [/\b(accroche|slogan|phrase d'accueil|titre principal|grand titre)\b/, /\b(version plus courte|plus court|moins long|raccourcis)\b.*\btitre\b/], si: (d) => !/\b(couleur|taille|gras|agrandis|reduis|centre|police|rouge|bleu|vert|noir|blanc)\b/.test(d) && !/^(ajoute|rajoute|cree|insere|ajouter)\b/.test(d), faire: (d, brut, ctx) => {
+  { nom: "accroche", motifs: [/\b(accroche|slogan|phrase d'accueil|titre principal|grand titre)\b/, /\b(version plus courte|plus court|moins long|raccourcis)\b.*\btitre\b/], si: (d) => !/\b(couleur|taille|gras|agrandis|reduis|centre|police|rouge|bleu|vert|noir|blanc)\b/.test(d) && !/^(ajoute|rajoute|cree|insere|ajouter)\b/.test(d) && !/\b(au-dessus|au dessus|en dessous|en-dessous|sous|avant|apres)\s+(du|de la|de l'|des|le|la)\s+(grand titre|titre principal|accroche)\b/.test(d), faire: (d, brut, ctx) => {
     const h = (ctx.inv?.elements ?? []).find((e) => e.type === "titre" && e.niveau === 1 && !e.dansMenu) ?? (ctx.inv?.elements ?? []).find((e) => e.type === "titre" && !e.dansMenu);
     if (!h) return { erreur: "Je ne trouve pas l'accroche sur la page affichée." };
     const cite = citations(brut)[0], garder = /\b(en gardant|garde|garder|avec|qui garde|conserve)\b/.test(d) && cite;
@@ -476,7 +476,7 @@ export const COMMANDES = [
     return { question: `Voici trois accroches ${ton === "courte" ? "plus courtes" : `plus ${ton}s`} pour remplacer « ${h.texte.slice(0, 60)} ». Laquelle ?`, choix: [...ACCROCHES[ton](nomS, met).map((x) => ({ label: x, texte: `remplace l'accroche par « ${x} »`, cle: h.cle })), { label: "J'écris la mienne", remplir: "remplace l'accroche par « »" }] };
   } },
   // Les prix (« mets mes tarifs à jour », « change mes prix »)
-  { nom: "prix", motifs: [/\b(tarifs?|prix)\b.*\b(a jour|jour|change|modifie|actualise|corrige|met)\b|\b(mets?|change|modifie|actualise|corrige|mettre)\b.*\b(tarifs?|prix)\b/], si: (d, ctx, brut) => citations(brut).length === 0 && !VERBE_AJOUT.test(d.replace(/^mets? (a jour )?/, "")) , faire: (d, brut, ctx) => {
+  { nom: "prix", motifs: [/\b(tarifs?|prix)\b.*\b(a jour|jour|change|modifie|actualise|corrige|met)\b|\b(mets?|change|modifie|actualise|corrige|mettre)\b.*\b(tarifs?|prix)\b/], si: (d, ctx, brut) => citations(brut).length === 0 && !VERBE_AJOUT.test(d.replace(/^mets? (a jour )?/, "")) && !/\b(la |une |cette )?page (tarifs?|prix)\b/.test(d), faire: (d, brut, ctx) => {
     const P = (ctx.inv?.elements ?? []).filter((e) => e.texte && e.texte.length <= 40 && /\d\s?(€|euros?)|€\s?\d|\bsur demande\b/i.test(e.texte) && !["section", "carte"].includes(e.type));
     const vus = new Set(), L = P.filter((e) => !vus.has(e.texte) && vus.add(e.texte)).slice(0, 10);
     if (!L.length) return { question: "Je ne vois pas de prix sur cette page. Veux-tu ajouter une partie Tarifs ?", choix: [{ label: "Ajouter mes tarifs", remplir: "ajoute une section tarifs « Prestation : prix »" }] };
@@ -752,7 +752,7 @@ const CONTRAINTE = /^(mais |et )?(garde|gardes|garder|en gardant|sans (toucher|c
 const COMMENTAIRE = /^(c'est (important|urgent|mieux)|important|attention|merci|stp|svp|s'il te plait|please|bisous|top|super|parfait|nickel)\b/;
 const PORTEE_SEULE = /^(uniquement |seulement |juste |que )?(sur |en |pour )(le |la |mon |ma |les )?(mobile|telephone|portable|tel|ordinateur|ordi|pc|tout le site|toutes les pages)( seulement| uniquement)?$|^partout( sur le site)?$/;
 const PRECISION = /^(juste |seulement |uniquement |sauf |mais pas |pas pour |excepte )(pour |sur |dans |la |le |les )?/;
-const DECLENCHEUR = /^(quand|lorsqu'|lorsque|si|au clic|des qu'|apres que|une fois que)\s?(on|quelqu'un|les gens|le visiteur|un client|un visiteur)?\s?(clique|appuie|tape|envoie|valide|soumet|remplit|arrive)/;
+const DECLENCHEUR = /^(quand|lorsqu'|lorsque|si|au clic|des qu'|apres que|une fois que)\s?(on|quelqu'un|les gens|le visiteur|un client|un visiteur)?\s?(clique|appuie|tape|envoie|valide|soumet|remplit|arrive)|^(apres|avant|des|au moment de|lors de) (l'|le |la |chaque |un |une )?(envoi|clic|validation|inscription|commande|reservation|paiement)\b/;
 const CONSTAT = /\b(est|sont|parait|fait|font) (trop |vraiment |super |hyper )?(enorme|immense|minuscule|petit|grand|gros|large|serre|colle|illisible|moche|vide|cachee?|coupee?|floue?|pixelisee?|decalee?|mal cadree?)s?\b/;
 export function rattacher(morceaux) {
   const L = [];
@@ -775,12 +775,14 @@ export function rattacher(morceaux) {
 }
 export function analyser(texte, ctx0 = {}) {
   const ctx = { ...ctx0, pages: [...(ctx0.pages ?? [])] };
+  // Un titre de partie qui contient une virgule (« Fait minute, fait maison ») reste un seul nom : la virgule ne coupe pas la demande
+  for (const sx of ctx0.inv?.sections ?? []) if (sx?.titre && /,/.test(sx.titre)) texte = String(texte).replace(new RegExp(sx.titre.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), sx.titre.replace(/,/g, " "));
   const blocs = rattacher(decouper(texte)), morceaux = blocs.map((b) => b.texte); if (!morceaux.length) return { inconnu: true, compris: [] };
   ctx.contraintes = blocs.flatMap((b) => b.contraintes);
   const ops = [], faits = [], compris = [], renomme = new Map(); let apercu = null;
   for (const brut of morceaux) {
     // « mets / place / passe la partie X après la partie Y » = déplacer une partie (et non en ajouter une, ni toucher au menu)
-    const d = nettoyer(brut).replace(/^(?:mets|met|place|passe|bouge|range|positionne)\s+(?=(?:la |cette |ma )?(?:partie|section|rubrique)s?\b.*\b(?:avant|apres|au-dessus|au dessus|en dessous|en-dessous|sous|tout en haut|tout en bas|en haut|en bas|plus haut|plus bas)\b)/, "deplace ");
+    const d = nettoyer(brut).replace(/^(?:mets|met|place|passe|bouge|range|positionne)\s+(?=(?:la |cette |ma )?(?:partie|section|rubrique|page)s?\b.*\b(?:avant|apres|au-dessus|au dessus|en dessous|en-dessous|sous|tout en haut|tout en bas|en haut|en bas|plus haut|plus bas)\b)/, "deplace ");
     let res = null;
     for (const c of COMMANDES) {
       if (!c.motifs.some((m) => m.test(d))) continue;
