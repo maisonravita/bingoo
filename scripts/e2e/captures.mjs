@@ -875,7 +875,7 @@ if (CONSTRUIRE === "moteur-central") {
       let vuT = null; for (let k = 0; k < 60 && !vuT; k++) { const px = await (await cadre(A))?.evaluate(() => getComputedStyle(document.querySelector("h1")).fontSize).catch(() => null); if (px === "58px") vuT = Date.now() - tT; else await A.waitForTimeout(100); }
       console.log(`  studio : taille visible dans le canevas en ${vuT === null ? "plus de 6 s" : (vuT / 1000).toFixed(2) + " s"} après Entrée`); await A.waitForTimeout(3000); ap = await h1();
       ok(ap.version === av.version + 1 && Number(ap.css.taille) === 58, `studio : taille 58 px pour tous les écrans (${JSON.stringify(ap.css)})`);
-      await dire(A, "mets-le en gras"); await fini(A); { const g = await h1(); ok(g.bx === ap.bx && Number(g.css.poids) >= 700 && Number(g.css.taille) === 58, `continuité : Mingoo agit sur l'élément sélectionné et garde la taille réglée à la main (${JSON.stringify(g.css)})`); ap = g; }
+      await dire(A, "mets-le en italique"); await fini(A); { const g = await h1(); ok(g.bx === ap.bx && g.css.italique === true && Number(g.css.taille) === 58, `continuité : Mingoo agit sur l'élément sélectionné et garde la taille réglée à la main (${JSON.stringify(g.css)})`); ap = g; }
       await cap(A, "12c-studio-mingoo");
       await A.getByRole("button", { name: "Téléphone" }).first().click().catch(() => null); await A.waitForTimeout(2500); await choisirH1();
       await taille(34); const e3 = await etat(); const regles = (e3.styles ?? []).filter((x) => x.bx === ap.bx);
