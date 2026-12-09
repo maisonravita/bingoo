@@ -735,6 +735,35 @@ if (CONSTRUIRE === "sauvegarde") {
   console.log(`✓ sauvegarde : ${lignes.length} projets sur ${ids.length}, ${Math.round(corps.length / 1024)} Ko (non compressé)`);
   process.exit(lignes.length === ids.length ? 0 : 1);
 }
+// CONSTRUIRE=sauvegarde-base (9 déc. 2026) : copie HORS de la base des séries de l'Explorer (notoriété, visibilité) avant de
+// les ranger par mois. Chaque jour est vérifié : nombre de lignes et empreinte calculée par la base = empreinte recalculée ici.
+if (CONSTRUIRE === "sauvegarde-base") {
+  fs.mkdirSync("sauvegarde", { recursive: true });
+  const zlib = await import("node:zlib"), crypto2 = await import("node:crypto");
+  const txt = (v) => (v === null || v === undefined ? "" : String(v));
+  const tables = { saas_notoriete: ["rang", "sous_reseaux"], saas_visibilite: ["visiteurs", "autorite", "pubs_actives", "rang_web"] };
+  const resume = { date: new Date().toISOString(), tables: {} }; let bon = true;
+  for (const [t, cols] of Object.entries(tables)) {
+    const jours = (await q(`select jour::text j, count(*)::int n from public.${t} group by jour order by jour`));
+    const csv = ["saas_id,jour," + cols.join(",")]; let total = 0, ecarts = 0;
+    for (const { j, n } of jours) {
+      const expr = cols.map((c) => `coalesce(${c}::text, '')`).join(" || ',' || ");
+      const rangs = await q(`select saas_id, ${cols.map((c) => c + "::text " + c).join(", ")} from public.${t} where jour = '${j}' order by saas_id`);
+      const [{ e }] = await q(`select md5(string_agg(saas_id::text || ',' || ${expr}, ';' order by saas_id)) e from public.${t} where jour = '${j}'`);
+      const local = crypto2.createHash("md5").update(rangs.map((x) => x.saas_id + "," + cols.map((c) => txt(x[c])).join(",")).join(";")).digest("hex");
+      if (rangs.length !== n || local !== e) ecarts++;
+      for (const x of rangs) csv.push(x.saas_id + "," + j + "," + cols.map((c) => txt(x[c])).join(","));
+      total += rangs.length;
+    }
+    fs.writeFileSync(`sauvegarde/${t}.csv.gz`, zlib.gzipSync(csv.join("\n") + "\n"));
+    const attendu = jours.reduce((a, x) => a + x.n, 0);
+    resume.tables[t] = { lignes: total, attendu, jours: jours.length, jours_en_ecart: ecarts };
+    console.log(`${total === attendu && !ecarts ? "✓" : "✗"} ${t} : ${total} lignes sur ${attendu}, ${jours.length} jours, ${ecarts} jour(s) en écart`);
+    if (total !== attendu || ecarts) bon = false;
+  }
+  fs.writeFileSync("sauvegarde/resume.json", JSON.stringify(resume, null, 1));
+  process.exit(bon ? 0 : 1);
+}
 // CONSTRUIRE=moteur-central (9 déc. 2026) : le moteur central de l'atelier sur une COPIE ISOLÉE de Crousty One (espace de
 // test, marque spec.site.moteur = "central"). Chat et gestes manuels, deux onglets, coupure réseau, rechargement, annulation,
 // site publié sur ordinateur et téléphone. Chaque étape vérifie la base, pas seulement l'écran. Sans IA.

@@ -39,6 +39,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ github.event.inputs.construire == 'sauvegarde' }}
         with: { name: sauvegarde-projets, path: sauvegarde, retention-days: 90, if-no-files-found: error }
+      - uses: actions/upload-artifact@v4
+        if: ${{ github.event.inputs.construire == 'sauvegarde-base' }}
+        with: { name: sauvegarde-base, path: sauvegarde, retention-days: 90, if-no-files-found: error }
       # Les images sont aussi poussées sur la branche « captures-robot » (lisible sans télécharger d'artefact)
       - name: Publier sur la branche captures-robot
         if: always()
