@@ -40,3 +40,15 @@ Ces estimations reposent sur les tailles mesurées aujourd'hui ; le gain réel d
   changer le code.
 - Chaque série temporelle (notoriété, visibilité, relevés) au même format : une ligne par sujet et par mois.
 - Une sonde quotidienne (« bingoo-limites » existe déjà) alerte à 400 Mo puis 450 Mo.
+
+## Décisions et mesures du 9 déc. 2026 (soir)
+
+- Jean valide 1, 2, 3, 6 et 7.
+- 6 abandonnée après mesure : la visibilité par mois prend plus de place (13,8 → 16,6 Mo), car un relevé par semaine
+  ne remplit pas assez la ligne du mois.
+- 7 abandonnée après mesure : sans ces index, les tris « meilleure note » et « plus d'avis » des applis mobiles passent
+  de quelques millisecondes à 3,6 s. Gain de 3 Mo, pas acceptable.
+- 1 : reprise réécrite en une seule lecture de l'ancienne table (5 s pour 890 000 relevés au lieu de plusieurs minutes).
+- Copie hors base des séries avant tout vidage : robot, mode « sauvegarde-base », vérifiée jour par jour.
+- Appliqué : 1 (notoriété par mois, 0 écart, 0 rang modifié), 2 (index en double), 3 (table de sauvegarde).
+  Base : 557 Mo → 464 Mo. Restent possibles : 4 (dgfip_sci, 40 Mo) et 5 (versions 15 → 8, ≈ 12 Mo).

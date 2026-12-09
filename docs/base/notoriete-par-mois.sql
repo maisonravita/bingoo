@@ -1,4 +1,4 @@
--- Notoriété de l'Explorer stockée par mois (proposition du 9 déc. 2026, NON APPLIQUÉE) — sans perte de donnée.
+-- Notoriété de l'Explorer stockée par mois (proposition du 9 déc. 2026, appliquée le 9 déc. 2026 avec l'accord de Jean) — sans perte de donnée.
 -- Aujourd'hui : une ligne par SaaS et par jour (≈ 30 000 lignes par jour, ≈ 95 Mo par mois). Demain : une ligne par SaaS et
 -- par mois, avec les rangs du mois dans un tableau (≈ 7,5 Mo par mois). Mesuré sur un vrai Postgres avec le même volume :
 -- 94 Mo → 15 Mo pour les 30 jours actuels.
@@ -44,12 +44,14 @@ end $$;
 create trigger saas_notoriete_rediriger before insert on public.saas_notoriete
   for each row execute function public.saas_notoriete_rediriger();
 
--- Reprise de l'existant (sans rien supprimer)
+-- Reprise de l'existant (sans rien supprimer) : une seule lecture de l'ancienne table
 insert into public.saas_notoriete_mois (saas_id, mois, rangs, sous_reseaux)
-select s.saas_id, s.m,
-  array(select n.rang from generate_series(0, 30) k left join public.saas_notoriete n on n.saas_id = s.saas_id and n.jour = s.m + k and extract(month from s.m + k) = extract(month from s.m) order by k),
-  array(select n.sous_reseaux from generate_series(0, 30) k left join public.saas_notoriete n on n.saas_id = s.saas_id and n.jour = s.m + k and extract(month from s.m + k) = extract(month from s.m) order by k)
-from (select distinct saas_id, date_trunc('month', jour)::date m from public.saas_notoriete) s
+select g.saas_id, g.m,
+  array(select (g.o -> k::text ->> 0)::integer from generate_series(1, 31) k order by k),
+  array(select (g.o -> k::text ->> 1)::integer from generate_series(1, 31) k order by k)
+from (select saas_id, date_trunc('month', jour)::date m,
+        jsonb_object_agg(extract(day from jour)::integer, jsonb_build_array(rang, sous_reseaux)) o
+      from public.saas_notoriete group by 1, 2) g
 on conflict (saas_id, mois) do nothing;
 
 -- Les deux lectures existantes, à l'identique, sur la nouvelle table
