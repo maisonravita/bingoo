@@ -1653,6 +1653,13 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       // 9 déc. 2026 (moteur central) : la modification est faite sur la version que la personne a sous les yeux. Si le site a
       // changé entre-temps (autre onglet, autre appareil, double clic), elle est refusée : rien n'est écrasé en silence.
       const CONFLIT = "Ce site vient d'être modifié ailleurs (un autre onglet ou un autre appareil). Recharge l'aperçu pour voir la dernière version, puis redemande ta modification : rien n'a été changé ni décompté.";
+      // Geste avec clé sur un site au moteur central : la base tranche (version ET clé, sous verrou) ; un renvoi du même geste
+      // après une coupure réseau reçoit « déjà fait », jamais « conflit »
+      const avecCle = typeof b.cle === "string" && /^[A-Za-z0-9_-]{8,80}$/.test(b.cle) && (a?.spec as any)?.site?.moteur === "central";
+      if (avecCle) {
+        const { data: deja } = await admin.from("saas_app_operation_cles").select("version_apres").eq("app_id", app.id).eq("cle", b.cle).maybeSingle();
+        if (deja) return { ok: true, deja: true, version_avant: Number(deja.version_apres) - 1, version: Number(deja.version_apres), faits: ["déjà enregistré (demande reçue deux fois)"] };
+      }
       if (b.version_attendue != null && Number(b.version_attendue) !== Number(a!.version ?? 0)) throw new HttpError(409, CONFLIT);
       // Publier seulement un prix : la même opération appliquée à la version publiée, le brouillon ne bouge pas
       const pub = ops0.filter((o: any) => o?.op === "publier-texte"), ops = ops0.filter((o: any) => o?.op !== "publier-texte");

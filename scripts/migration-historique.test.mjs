@@ -125,7 +125,7 @@ await t("droits : un membre lit l'historique de son espace, jamais celui d'un au
   } finally { await db.exec("reset role; reset test.uid;"); }
 });
 
-if (connexion) await t("deux modifications vraiment simultanées sur la même version : une seule passe, l'autre est refusée", async () => {
+if (connexion) await t("simultanéité réelle : deux onglets → un seul passe ; le même geste envoyé 2 puis 8 fois → un « ok », les autres « déjà fait »", async () => {
   const v = (await db.query("select version from public.saas_apps where id = $1", [A])).rows[0].version;
   const [c1, c2] = [await connexion(), await connexion()];
   const appel = (c, cle, titre) => c.query(`select public.atelier_enregistrer($1,$2,$3,$4,'client',null,'x','[]'::jsonb,'{}','{}'::jsonb,'{}'::jsonb,$5) as r`, [A, WA, v, JSON.stringify({ type: "site", ecrans: [{ id: "site" }], site: { titre: titre } }), cle]).then((x) => x.rows[0].r);
@@ -139,8 +139,17 @@ if (connexion) await t("deux modifications vraiment simultanées sur la même ve
   const q1 = await c1.query(`select public.atelier_enregistrer($1,$2,$3,'{"type":"site","ecrans":[{"id":"site"}],"site":{"titre":"double"}}'::jsonb,'client',null,'x','[]'::jsonb,'{}','{}'::jsonb,'{}'::jsonb,'double-clic-01') as r`, [A, WA, v2]).then((x) => x.rows[0].r);
   const q2p = c2.query(`select public.atelier_enregistrer($1,$2,$3,'{"type":"site","ecrans":[{"id":"site"}],"site":{"titre":"double"}}'::jsonb,'client',null,'x','[]'::jsonb,'{}','{}'::jsonb,'{}'::jsonb,'double-clic-01') as r`, [A, WA, v2]).then((x) => x.rows[0].r);
   await new Promise((r) => setTimeout(r, 400)); await c1.query("commit"); const q2 = await q2p;
-  assert.equal(q1.statut, "ok"); assert.ok(["conflit", "deja"].includes(q2.statut), "le second n'est pas appliqué : " + q2.statut);
+  assert.equal(q1.statut, "ok"); assert.equal(q2.statut, "deja", "le second envoi du même geste reçoit « déjà fait » : " + q2.statut); assert.equal(q2.version, q1.version, "avec la même version que le premier");
   assert.equal(Number((await db.query("select count(*)::int n from public.saas_app_operations where resume = 'x' and app_id = $1 and version_avant = $2", [A, v2])).rows[0].n), 1);
+  // Huit envois simultanés du même geste (réseau qui renvoie) : un seul « ok », sept « déjà fait », aucune erreur
+  const v3 = v2 + 1, cs = []; for (let k = 0; k < 8; k++) cs.push(await connexion());
+  const rs = await Promise.all(cs.map((c) => c.query(`select public.atelier_enregistrer($1,$2,$3,'{"type":"site","ecrans":[{"id":"site"}],"site":{"titre":"rafale"}}'::jsonb,'client',null,'rafale','[]'::jsonb,'{}','{}'::jsonb,'{}'::jsonb,'rafale-cle-0001') as r`, [A, WA, v3]).then((x) => x.rows[0].r)));
+  const st = rs.map((x) => x.statut).sort();
+  assert.deepEqual(st, ["deja", "deja", "deja", "deja", "deja", "deja", "deja", "ok"], st.join(","));
+  assert.ok(rs.every((x) => x.version === v3 + 1), "tous reçoivent la même version finale");
+  assert.equal(Number((await db.query("select count(*)::int n from public.saas_app_operations where resume = 'rafale'")).rows[0].n), 1);
+  assert.equal((await db.query("select version from public.saas_apps where id = $1", [A])).rows[0].version, v3 + 1);
+  for (const c of cs) await c.end();
   await c1.end(); await c2.end();
 });
 

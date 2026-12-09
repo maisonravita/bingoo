@@ -80,13 +80,15 @@ language plpgsql security definer set search_path = '' as $$
 declare
   v_app record; v_cle record; v_id bigint;
 begin
+  -- Le verrou du projet d'abord : deux envois simultanés du même geste passent l'un après l'autre, et le second voit alors
+  -- la clé enregistrée par le premier (réponse « déjà fait », jamais « conflit », jamais une seconde modification)
+  select id, workspace_id, version into v_app from public.saas_apps where id = p_app for update;
+  if not found then return jsonb_build_object('statut', 'introuvable'); end if;
+  if v_app.workspace_id <> p_workspace then return jsonb_build_object('statut', 'espace'); end if;
   if p_cle is not null then
     select operation_id, version_apres into v_cle from public.saas_app_operation_cles where app_id = p_app and cle = p_cle;
     if found then return jsonb_build_object('statut', 'deja', 'version', v_cle.version_apres, 'operation', v_cle.operation_id); end if;
   end if;
-  select id, workspace_id, version into v_app from public.saas_apps where id = p_app for update;
-  if not found then return jsonb_build_object('statut', 'introuvable'); end if;
-  if v_app.workspace_id <> p_workspace then return jsonb_build_object('statut', 'espace'); end if;
   if v_app.version <> p_version_attendue then return jsonb_build_object('statut', 'conflit', 'version', v_app.version); end if;
   update public.saas_apps
      set spec = p_spec, version = v_app.version + 1, maj = now(), paiement_modif = coalesce(p_paiement_modif, paiement_modif)
