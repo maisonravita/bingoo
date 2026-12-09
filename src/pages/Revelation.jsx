@@ -1,7 +1,7 @@
 // Après le paiement : le flou disparaît, le SaaS choisi apparaît en grand, puis Bingoo! construit sa version en plein écran.
 // Une fois en ligne, le créateur entre dans l'interface complète de Bingoo!.
 import { opTexte, opsOrdre, opStyle, opLien, opDupliquer, opSupprimer } from "../lib/operationsManuelles.js";
-import { PanneauStructure, PanneauHistorique } from "../components/AtelierPanneaux.jsx";
+import { PanneauStructure, PanneauHistorique, PanneauNavigation, BandeauHistorique } from "../components/AtelierPanneaux.jsx";
 import Inspecteur from "../components/Inspecteur.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import ChantierVivant from "../components/ChantierVivant";
@@ -536,6 +536,13 @@ export function Chantier({ ws, nav, init, atelier = false }) {
   const couleur = spec?.couleur ?? "#1765E8";
   const nom = projet?.nom ?? spec?.nom ?? null;
   const fini = etape >= 5;
+  // Studio (10 déc. 2026) : la mise en page pro (navigation à gauche avec Mingoo, canevas, propriétés à droite, historique
+  // en bandeau) pour les sites au moteur central, sur grand écran. Ailleurs, l'atelier reste celui d'avant.
+  const [grandEcran, setGrandEcran] = useState(() => typeof window !== "undefined" && window.matchMedia?.("(min-width: 1024px)").matches);
+  useEffect(() => { const m = window.matchMedia?.("(min-width: 1024px)"); if (!m) return; const f = () => setGrandEcran(m.matches); m.addEventListener?.("change", f); return () => m.removeEventListener?.("change", f); }, []);
+  const studio = atelier && central && fini && grandEcran;
+  const [pageActive, setPageActive] = useState("accueil");
+  const actionsStudio = useRef({});
   const lien = app?.slug ? lienApp(app.slug, app.domaine_statut === "ok" ? app.domaine : null) : "";
   // L'aperçu passe toujours par Bingoo! (même avec un nom de domaine) : les outils de l'atelier ne parlent qu'à Bingoo!
   const lienApercu = app?.slug ? lienApp(app.slug, null) : "";
@@ -544,7 +551,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
 
   // L'aperçu reçoit l'outil choisi (à chaque changement et à chaque rechargement), et les remarques épinglées
   const pousserEpingles = (l = commentaires) => { try { cadreRef.current?.contentWindow?.postMessage({ type: "bingoo-atelier-epingles", liste: l.map((c, i) => ({ n: i + 1, chemin: c.chemin, ecran: c.ecran, texte: c.texte })) }, "*"); } catch (_) { /* aperçu pas prêt */ } };
-  const pousserOutil = (m = outil) => { try { cadreRef.current?.contentWindow?.postMessage({ type: "bingoo-atelier-mode", mode: m === "police" ? null : m }, "*"); } catch (_) { /* aperçu pas prêt */ } pousserEpingles(); };
+  const pousserOutil = (m = outil) => { try { cadreRef.current?.contentWindow?.postMessage({ type: "bingoo-atelier-mode", mode: m === "police" ? null : m, studio }, "*"); } catch (_) { /* aperçu pas prêt */ } pousserEpingles(); };
   useEffect(() => { if (fini && app?.id) fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "commentaires" }).then((l) => setCommentaires(Array.isArray(l) ? l : []), () => null); }, [fini, app?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { pousserEpingles(); }, [commentaires]); // eslint-disable-line react-hooks/exhaustive-deps
   // Les remarques s'enregistrent une par une (jamais deux écritures en même temps, sinon l'une effacerait l'autre)
@@ -817,6 +824,13 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     ctx.site = { ...ctx.site, couleur: sp.design?.couleurs?.accent ?? sp.design?.couleurs?.primary ?? sp.couleur ?? null, logo: sp.logo ?? logoEspaceRef.current ?? null };
     if (/\bmp4\b|export/i.test(t) && /coup|d[ée]passe|tronqu/i.test(t) && ctx.faits?.videos?.[0]) ctx.mesureVideo = await import("../lib/videoExport").then((m) => m.mesurerVideo(ctx.faits.videos[0])).catch(() => null);
     const r = comprendre(t, ctx); sujetRef.current = r.sujet ?? null; if (r.videoMemo) videoMemoRef.current = r.videoMemo;
+    // Studio : en vue téléphone, un réglage d'apparence sans écran précisé ne vaut que pour le téléphone (comme le panneau
+    // Propriétés) ; « partout » ou « sur ordinateur » dans la phrase garde l'écran demandé
+    if (studio && vue === "tel" && Array.isArray(r.ops) && !/\b(partout|tous les ecrans|toutes les tailles|ordinateur|ordi|desktop|pc|mobile|telephone|portable|smartphone)\b/.test(t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""))) {
+      let change = false;
+      r.ops = r.ops.map((o) => ((o?.op === "style" || o?.op === "style-global") && (o.media ?? "tout") === "tout" ? ((change = true), { ...o, media: "mobile", fait: `${o.fait ?? "modifié"} (téléphone seulement)` }) : o));
+      if (change && Array.isArray(r.faits)) r.faits = r.faits.map((f) => `${f} (téléphone seulement)`);
+    }
     // Ce que le moteur sans IA ne comprend pas, ou ne sait pas faire, part vers l'IA quand elle est disponible ; sinon il le dit
     if ((r.inconnu || r.manque) && r.sujet !== "video" && ctx.faits?.ia_disponible) { attenteRef.current = null; relaisRef.current = { texte: t, reponse: r.reponse, choix: r.choix }; return false; }
     const n = echanges.length, ajouter = (o) => setEchanges((l) => [...l, { moi: opts.affiche ?? t, element: el?.description, sansIA: true, ...o }]);
@@ -1021,6 +1035,18 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     }, 700);
   };
   const deselectionner = () => { setElement(null); try { cadreRef.current?.contentWindow?.postMessage({ type: "bingoo-atelier-deselect" }, "*"); } catch (_) { /* rien */ } };
+  // Studio : chaque bouton de la mini-barre posée sur l'élément fait le même geste que le panneau Propriétés
+  const allerPage = (slug) => { setPageActive(slug || "accueil"); deselectionner(); try { cadreRef.current?.contentWindow?.postMessage({ type: "bingoo-atelier-page", page: slug || "accueil" }, "*"); } catch (_) { /* aperçu pas prêt */ } };
+  const choisirSection = (id) => { try { cadreRef.current?.contentWindow?.postMessage({ type: "bingoo-atelier-choisir", section: id }, "*"); } catch (_) { /* aperçu pas prêt */ } };
+  const demanderMingoo = () => { setTimeout(() => saisieRef.current?.focus(), 30); };
+  actionsStudio.current = {
+    dupliquer: () => gesteElement("dupliquer"),
+    supprimer: () => { if (window.confirm("Supprimer cet élément ? Tu pourras l'annuler depuis l'historique.")) gesteElement("supprimer"); },
+    lien: () => window.dispatchEvent(new CustomEvent("bingoo-studio-lien")),
+    monter: () => retoucher({ deplace: (element?.retouche?.deplace ?? 0) - 1 }),
+    descendre: () => retoucher({ deplace: (element?.retouche?.deplace ?? 0) + 1 }),
+    mingoo: demanderMingoo,
+  };
 
   // Le robot de Bingoo! : il ouvre chaque écran en coulisses, clique comme un utilisateur, et envoie le résultat.
   // Une seule fois par version et par passage ; il repasse dès qu'une correction arrive.
@@ -1043,7 +1069,20 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     };
     window.addEventListener("message", ecoute);
     return () => window.removeEventListener("message", ecoute);
-  }, [robotActif]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [robotActif]);
+  // Studio : page affichée dans le canevas, mini-barre d'actions posée sur l'élément sélectionné
+  useEffect(() => {
+    const ecoute = (e) => {
+      if (e.source !== cadreRef.current?.contentWindow) return;
+      const d = e.data ?? {};
+      if (d.type === "bingoo-atelier-page-active" && typeof d.page === "string") setPageActive(d.page);
+      if (d.type === "bingoo-atelier-action") actionsStudio.current[d.action]?.();
+    };
+    window.addEventListener("message", ecoute);
+    return () => window.removeEventListener("message", ecoute);
+  }, []);
+  useEffect(() => { if (studio) { if (!outil) setOutil("pointer"); if (["chat", "elements", "structure"].includes(panneau)) setPanneau("nav"); } else if (panneau === "nav" || panneau === "reglages") setPanneau("chat"); }, [studio]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { pousserOutil(); }, [studio]); // eslint-disable-line react-hooks/exhaustive-deps // eslint-disable-line react-hooks/exhaustive-deps
   // Dans l'atelier, le SaaS existe déjà : pas besoin du SaaS d'origine (un SaaS lancé depuis une idée n'en a pas)
   if (!c.domaine && !(atelier && c.app)) return <Navigate to="/explorer/projets" replace />;
   // Lignes de préparation : jamais « analyse des pages de… » pour une idée (il n'y a pas de SaaS d'origine)
@@ -1075,6 +1114,11 @@ export function Chantier({ ws, nav, init, atelier = false }) {
           {[["ordi", "Ordinateur", "M3 5h18v11H3zM8 20h8M12 16v4"], ["tab", "Tablette", "M6 3h12v18H6zM11 18h2"], ["tel", "Téléphone", "M8 3h8v18H8zM11 18h2"]].map(([k, l, d]) => <button key={k} type="button" onClick={() => setVue(k)} title={l} aria-label={l} aria-pressed={vue === k}
             className={cx("grid h-9 w-10 place-items-center rounded-md border-b-2 transition", vue === k ? "border-white text-white" : "border-transparent text-white/55 hover:text-white")}><svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d={d} /></svg></button>)}
         </div>}
+        {studio && <div className="flex items-center gap-1">
+          {[["annule", "Annuler la dernière modification", "M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"], ["rétablis", "Rétablir", "M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13"]].map(([t, l, d]) => <button key={t} type="button" disabled={occupe} onClick={() => envoyer(t)} title={l} aria-label={l}
+            className="grid h-9 w-9 place-items-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white disabled:opacity-40"><svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg></button>)}
+          <span className="ml-1 hidden xl:inline-flex items-center gap-1.5 text-[12px] text-white/55"><span className={cx("h-1.5 w-1.5 rounded-full", occupe ? "bg-[#1765E8] pulse-dot" : "bg-[#D9F96B]")} />{occupe ? "Enregistrement…" : "Enregistré"}</span>
+        </div>}
         {atelier && fini && <div className="flex-1 hidden md:block" />}
         {fini && <a href={lien} target="_blank" rel="noreferrer" className="hidden sm:inline-flex rounded-full border border-white/25 px-3 py-1.5 text-[13.5px] font-semibold hover:bg-white/10">Ouvrir ↗</a>}
         {fini && <BoutonPartager lien={lien} nom={nom} estSite={estSite} app={app} action={async (corps) => { try { await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, ...corps }); await recharger(); if (corps.quoi === "abandonner") setCle((k) => k + 1); } catch (x) { setEchanges((l) => [...l, { moi: corps.quoi === "publier" ? "Publier mes changements" : "Mode brouillon", etat: "ko", erreur: x.message }]); } }} />}
@@ -1084,8 +1128,14 @@ export function Chantier({ ws, nav, init, atelier = false }) {
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         {/* La conversation */}
-        <section className="at-panneau flex min-h-0 flex-col border-line bg-white lg:w-[440px] lg:shrink-0 lg:border-r max-lg:h-[46vh] max-lg:border-b">
-          {atelier && <div className="flex shrink-0 border-b border-line text-[13px] font-semibold" role="tablist">
+        <section className={studio ? "at-panneau flex min-h-0 w-[392px] shrink-0 flex-row border-r border-line bg-white" : "at-panneau flex min-h-0 flex-col border-line bg-white lg:w-[440px] lg:shrink-0 lg:border-r max-lg:h-[46vh] max-lg:border-b"}>
+          {studio && <nav className="flex w-[64px] shrink-0 flex-col items-center gap-1 border-r border-line py-3" aria-label="Studio">
+            {[["nav", "Pages", "M4 5h16M4 12h16M4 19h10"], ["elements", "Ajouter", "M12 5v14M5 12h14"], ["reglages", "Réglages", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"], ["historique", "Historique", "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"]].map(([k, l, d]) => <button key={k} type="button" onClick={() => setPanneau(k)} aria-pressed={panneau === k}
+              className={cx("flex w-[54px] flex-col items-center gap-1 rounded-lg py-2 text-[10.5px] font-semibold transition", panneau === k ? "bg-[#1765E8]/15 text-ink" : "text-ink-faint hover:text-ink")}>
+              <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>{l}</button>)}
+          </nav>}
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {atelier && !studio && <div className="flex shrink-0 border-b border-line text-[13px] font-semibold" role="tablist">
             {[["chat", "Discuter"], ["elements", "Éléments"], ...(central ? [["structure", "Pages"], ["historique", "Historique"]] : [])].map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={panneau === k} onClick={() => setPanneau(k)} className={cx("flex-1 border-b-2 py-3 transition", panneau === k ? "border-[#ECECEC] text-ink" : "border-transparent text-ink-faint hover:text-ink-soft")}>{l}</button>)}
           </div>}
           {atelier && panneau === "elements" && <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
@@ -1099,9 +1149,15 @@ export function Chantier({ ws, nav, init, atelier = false }) {
             </div>
             <p className="mt-4 text-[12px] leading-relaxed text-ink-faint">Un clic prépare la demande dans « Discuter » : précise-la si tu veux, puis envoie. Rien n'est utilisé avant l'envoi.</p>
           </div>}
-          {atelier && central && panneau === "structure" && <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4"><PanneauStructure spec={spec} geste={geste} inventaire={inventaireApercu} occupe={occupe} contexteSite={() => ({ nom: spec?.nom ?? "", metier: spec?.site?.metier ?? "", coordonnees: coordRef.current?.co ?? {} })} /></div>}
+          {studio && panneau === "nav" && <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3"><PanneauNavigation spec={spec} geste={geste} inventaire={inventaireApercu} occupe={occupe} pageActive={pageActive} allerPage={allerPage} choisirSection={choisirSection} sectionChoisie={element?.section ?? null} contexteSite={() => ({ nom: spec?.nom ?? "", metier: spec?.site?.metier ?? "", coordonnees: coordRef.current?.co ?? {} })} /></div>}
+          {atelier && central && (panneau === "structure" || (studio && panneau === "reglages")) && <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4"><PanneauStructure spec={spec} geste={geste} inventaire={inventaireApercu} occupe={occupe} contexteSite={() => ({ nom: spec?.nom ?? "", metier: spec?.site?.metier ?? "", coordonnees: coordRef.current?.co ?? {} })} /></div>}
           {atelier && central && panneau === "historique" && <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4"><PanneauHistorique supabase={supabase} appId={app?.id} version={app?.version} occupe={occupe} annulerOperation={annulerOperation} /></div>}
-          <div ref={fil} hidden={atelier && panneau !== "chat"} className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-5">
+          {studio && <div className="flex shrink-0 items-center gap-2.5 border-y border-line px-3 py-2.5">
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#1765E8]"><img src={mascotte} alt="" className="h-[17px] w-auto select-none" draggable={false} /></span>
+            <div className="min-w-0 flex-1"><p className="text-[13.5px] font-semibold text-ink">{NOM_MASCOTTE}</p>
+              <p className="truncate text-[11.5px] text-ink-faint" title={element?.description}>{element?.description ? `Sélection : ${element.description}` : `Page ${pageActive === "accueil" ? "d'accueil" : `« ${(spec?.site?.pages ?? []).find((x) => x.slug === pageActive)?.titre ?? pageActive} »`}`}{vue === "tel" ? " · vue téléphone" : vue === "tab" ? " · vue tablette" : ""}</p></div>
+          </div>}
+          <div ref={fil} hidden={atelier && !studio && panneau !== "chat"} className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-5">
             {atelier ? (
               <Bingoo>
                 <p>Bienvenue dans l'atelier de <b>{nom || quoiProjet}</b>. {fini ? "Essaie-le à droite, puis dis-moi ce que tu veux changer, en une phrase." : "J'ouvre ton SaaS…"}</p>
@@ -1297,15 +1353,16 @@ export function Chantier({ ws, nav, init, atelier = false }) {
               </p>;
             })()}
           </form>
+          </div>
         </section>
 
         {/* L'aperçu */}
         <section className="flex min-h-0 flex-1 flex-col p-3 sm:p-4">
           <div className="at-barre mb-2.5 flex flex-wrap items-center gap-2">
-            <div className={cx("flex rounded-lg border border-line bg-white p-0.5 text-[12.5px] font-semibold", atelier && fini && "md:hidden")}>
+            <div className={cx("flex rounded-lg border border-line bg-white p-0.5 text-[12.5px] font-semibold", atelier && fini && "md:hidden", studio && "hidden")}>
               {[["ordi", "Ordinateur"], ["tel", "Téléphone"]].map(([k, l]) => <button key={k} onClick={() => setVue(k)} className={cx("rounded-md px-2.5 py-1", vue === k ? "bg-ink text-white" : "text-ink-soft")}>{l}</button>)}
             </div>
-            <div className="flex rounded-lg border border-line bg-white p-0.5 text-[12.5px] font-semibold">
+            <div className={cx("flex rounded-lg border border-line bg-white p-0.5 text-[12.5px] font-semibold", studio && "hidden")}>
               {[["texte", "✎ Modifier un texte", "Clique sur un texte de l'aperçu pour le réécrire sur place. Astuce : un double-clic sur un texte marche aussi"], ["pointer", "◎ Sélectionner", "Clique sur un élément de l'aperçu : change sa couleur, sa taille, son texte, ou demande à Bingoo!"], ["commenter", "💬 Commenter", "Épingle une remarque sur un élément ; Bingoo! les traite toutes d'un coup"], ...(app?.spec?.site?.page?.sections?.length > 1 ? [["sections", "⠿ Sections", "Fais glisser les sections de la page pour changer leur ordre"]] : []), ["image", "▣ Image", "Clique sur une image de l'aperçu pour la remplacer par la tienne"], ["police", "Aa Style et coordonnées", "Polices, couleur, logo et coordonnées de tout le projet, au même endroit"]].map(([k, l, t]) => <button key={k} title={t} disabled={!fini} onClick={() => { setOutil((o) => (o === k ? null : k)); if (outil === k) deselectionner(); }} className={cx("rounded-md px-2.5 py-1 disabled:opacity-40", outil === k ? "bg-[#1765E8] text-white" : "text-ink-soft hover:text-ink")}>{l}</button>)}
             </div>
             <div className="relative">
@@ -1316,7 +1373,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
                 {versions.length ? <><p className="px-2.5 pb-1 pt-1.5 text-[11.5px] text-ink-faint">Ton projet tel qu'il était à ce moment-là. Un clic pour y revenir (la version actuelle reste dans la liste).</p>{versions.map((v) => <button key={v.version} onClick={() => { if (window.confirm(`Revenir à ton projet tel qu'il était ${quandVersion(v.at)} ?`)) restaurer(v.version); }} disabled={occupe} className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-[12.5px] hover:bg-[#F7F5F1]"><span className="font-medium">{quandVersion(v.at).replace(/^./, (c) => c.toUpperCase())}</span><span className="shrink-0 text-[11.5px] font-semibold text-[#1765E8]">Revenir ici</span></button>)}</> : <p className="px-2.5 py-2 text-[12.5px] text-ink-faint">Pas encore d'ancienne version.</p>}
               </div>}
             </div>
-            <div className="min-w-[160px] flex-1 truncate rounded-lg border border-line bg-white px-3 py-1.5 text-[12.5px] text-ink-faint">{outil === "texte" ? "Clique sur un texte de l'aperçu pour le modifier" : outil === "pointer" ? "Clique sur un élément de l'aperçu pour le sélectionner" : outil === "commenter" ? "Clique sur un élément pour y épingler une remarque" : outil === "sections" ? "Attrape « ⠿ Glisser » et dépose la section où tu veux (ou ↑ ↓)" : outil === "image" ? "Clique sur une image de l'aperçu pour la remplacer par la tienne" : outil === "police" ? "Choisis tes polices et ta couleur : l'aperçu change tout de suite" : fini ? lien.replace(/^https?:\/\//, "") : "Aperçu en construction…"}</div>
+            <div className={cx("min-w-[160px] flex-1 truncate rounded-lg border border-line bg-white px-3 py-1.5 text-[12.5px] text-ink-faint", studio && "!hidden")}>{outil === "texte" ? "Clique sur un texte de l'aperçu pour le modifier" : outil === "pointer" ? "Clique sur un élément de l'aperçu pour le sélectionner" : outil === "commenter" ? "Clique sur un élément pour y épingler une remarque" : outil === "sections" ? "Attrape « ⠿ Glisser » et dépose la section où tu veux (ou ↑ ↓)" : outil === "image" ? "Clique sur une image de l'aperçu pour la remplacer par la tienne" : outil === "police" ? "Choisis tes polices et ta couleur : l'aperçu change tout de suite" : fini ? lien.replace(/^https?:\/\//, "") : "Aperçu en construction…"}</div>
             <button onClick={() => setCle((k) => k + 1)} disabled={!fini} aria-label="Recharger l'aperçu" className="grid h-8 w-8 place-items-center rounded-lg border border-line bg-white text-ink-soft hover:text-ink disabled:opacity-40">
               <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" /></svg>
             </button>
@@ -1353,14 +1410,15 @@ export function Chantier({ ws, nav, init, atelier = false }) {
               </div>
             </div>}
           </div>
+          {studio && <div className="mt-2.5 shrink-0"><BandeauHistorique supabase={supabase} appId={app?.id} version={app?.version} occupe={occupe} annulerOperation={annulerOperation} ouvrir={() => setPanneau("historique")} /></div>}
         </section>
 
         {/* Studio : propriétés de l'élément sélectionné (moteur central, grand écran) */}
-        {atelier && central && fini && <aside className="at-panneau hidden min-h-0 w-[300px] shrink-0 flex-col border-l border-line bg-white lg:flex" aria-label="Propriétés">
-          <div className="flex h-[45px] shrink-0 items-center border-b border-line px-4 text-[13px] font-semibold text-ink">Propriétés</div>
-          {element?.bx && outil !== "commenter" ? <Inspecteur element={element} occupe={occupe} mobile={vue === "tel"}
+        {studio && <aside className="at-panneau flex min-h-0 w-[320px] shrink-0 flex-col border-l border-line bg-white" aria-label="Propriétés">
+                    {element?.bx && outil !== "commenter" ? <Inspecteur element={element} occupe={occupe} mobile={vue === "tel"}
             regle={(spec?.site?.styles ?? []).find((x) => x?.bx === element.bx && (x.media ?? "tout") === "tout")?.css ?? {}}
             regleMobile={(spec?.site?.styles ?? []).find((x) => x?.bx === element.bx && x.media === "mobile")?.css ?? {}}
+            regleOrdi={(spec?.site?.styles ?? []).find((x) => x?.bx === element.bx && x.media === "ordi")?.css ?? {}} mascotte={mascotte}
             appliquer={(css, media) => gesteElement("style", css, media)}
             actions={{
               lien: (v) => { const t = v.toLowerCase().replace(/^\/+/, "").trim(), pg = (spec?.site?.pages ?? []).find((p) => p?.slug === t || String(p?.titre ?? "").toLowerCase() === t); const href = pg ? `#page:${pg.slug}` : /^(https?:|mailto:|tel:|#)/.test(v) ? v : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? `mailto:${v}` : /^\+?[\d .-]{9,}$/.test(v) ? `tel:${v.replace(/[^\d+]/g, "")}` : `https://${v.replace(/^\/+/, "")}`; gesteElement("lien", href); },
@@ -1369,7 +1427,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
               monter: () => retoucher({ deplace: (element.retouche?.deplace ?? 0) - 1 }),
               descendre: () => retoucher({ deplace: (element.retouche?.deplace ?? 0) + 1 }),
               editer: () => { try { cadreRef.current?.contentWindow?.postMessage({ type: "bingoo-atelier-editer" }, "*"); } catch (_) { /* rien */ } },
-              demander: () => { setPanneau("chat"); saisieRef.current?.focus(); },
+              demander: () => { if (!studio) setPanneau("chat"); saisieRef.current?.focus(); },
             }} />
             : <div className="px-4 py-5 text-[13px] leading-relaxed text-ink-soft">
               <p>Choisis l'outil <b className="text-ink">◎ Sélectionner</b>, puis clique sur un élément de l'aperçu : ses réglages s'affichent ici.</p>
