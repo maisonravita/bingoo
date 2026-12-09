@@ -1271,7 +1271,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
                 placeholder={!fini ? `Écris déjà ta première demande : ${NOM_MASCOTTE} la lance dès que la construction est finie` : occupe ? "Écris la suivante : elle attend son tour" : element ? "Que veux-tu changer sur cet élément ?" : `Demande un changement à ${NOM_MASCOTTE}…`}
                 className="block w-full resize-none bg-transparent px-1.5 text-[14.5px] outline-none placeholder:text-ink-faint" />
               <div className="mt-1.5 flex items-center gap-2">
-                <select value={ecran} onChange={(e) => setEcran(e.target.value)} disabled={!fini} className="min-w-0 max-w-[60%] truncate rounded-lg border border-line bg-[#FCFBF9] px-2 py-1 text-[12.5px] text-ink-soft">
+                <select value={ecran} onChange={(e) => setEcran(e.target.value)} disabled={!fini} className={cx("min-w-0 max-w-[60%] truncate rounded-lg border border-line bg-[#FCFBF9] px-2 py-1 text-[12.5px] text-ink-soft", studio && "hidden")}>
                   <option value="">Où : {NOM_MASCOTTE} choisit</option>
                   {ecrans.map((e) => <option key={e.id} value={e.id}>Où : {e.titre}</option>)}
                 </select>
@@ -1279,7 +1279,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
                 <button type="button" onClick={() => fichierRef.current?.click()} disabled={!fini || occupe || jointes.length >= 4} title="Joindre une image : ton logo, une photo, ou une capture d'un site à imiter" aria-label="Joindre une image" className="grid h-8 w-8 place-items-center rounded-lg text-ink-soft hover:bg-[#F1EFEA] disabled:opacity-30">
                   <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12.5l-8.5 8.5a6 6 0 0 1-8.5-8.5l9-9a4 4 0 0 1 5.7 5.7l-9 9a2 2 0 0 1-2.8-2.8l8.4-8.4" /></svg>
                 </button>
-                <button type="button" onClick={() => setModePlan((v) => !v)} disabled={!fini} title="Mode plan : Bingoo! te montre ce qu'il va faire avant de toucher à ton SaaS (gratuit)" className={cx("rounded-lg px-2.5 py-1 text-[12.5px] font-semibold disabled:opacity-30", modePlan ? "bg-[#1765E8] text-white" : "text-ink-soft hover:bg-[#F1EFEA]")}>Plan d'abord</button>
+                <button type="button" onClick={() => setModePlan((v) => !v)} disabled={!fini} title="Mode plan : Bingoo! te montre ce qu'il va faire avant de toucher à ton SaaS (gratuit)" className={cx("rounded-lg px-2.5 py-1 text-[12.5px] font-semibold disabled:opacity-30", modePlan ? "bg-[#1765E8] text-white" : "text-ink-soft hover:bg-[#F1EFEA]")}>{studio ? "Plan" : "Plan d'abord"}</button>
                 <div className="flex-1" />
                 <button type="submit" disabled={!app || demande.trim().length < 3} aria-label={occupe || !fini ? "Ajouter à la file" : "Envoyer"} title={occupe || !fini ? "Ajouter à la file : Bingoo! la lance dès qu'il est libre" : "Envoyer"} className="grid h-8 w-8 place-items-center rounded-full bg-ink text-white disabled:opacity-30">
                   <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5M5 12l7-7 7 7" /></svg>

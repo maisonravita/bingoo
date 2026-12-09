@@ -36,10 +36,10 @@ function Couleur({ valeur, changer, libelle, retirer, actuel }) {
   const propre = !!hex(valeur);
   return (
     <div className={cx(CHAMP, "flex min-w-0 items-center gap-2 pl-1 pr-1.5")}>
-      <label className="relative h-5 w-5 shrink-0 cursor-pointer overflow-hidden rounded-[5px] shadow-[inset_0_0_0_1px_rgba(255,255,255,.14)]" style={{ background: v }}>
+      <label className="relative h-5 w-5 shrink-0 cursor-pointer overflow-hidden rounded-[5px] shadow-[inset_0_0_0_1px_rgba(255,255,255,.14)]" style={{ background: propre || hex(actuel) ? v : "repeating-conic-gradient(#3A3D44 0 25%,#24262C 0 50%) 0/8px 8px" }}>
         <input type="color" value={v.toLowerCase()} onChange={(e) => { setV(e.target.value.toUpperCase()); envoyer(e.target.value); }} aria-label={libelle} className="absolute inset-0 cursor-pointer opacity-0" />
       </label>
-      <span className="min-w-0 flex-1 truncate tabular-nums">{v}</span>
+      <span className={cx("min-w-0 flex-1 truncate tabular-nums", !propre && !hex(actuel) && "text-[#6E727B]")}>{propre || hex(actuel) ? v : "Aucun"}</span>
       {!propre && hex(actuel) && <span className="shrink-0 text-[10.5px] text-[#6E727B]">thème</span>}
       {propre && retirer && <button type="button" onClick={() => changer(null)} title="Revenir à la couleur du thème" aria-label="Revenir à la couleur du thème" className="shrink-0 rounded px-1 text-[13px] leading-none text-[#6E727B] hover:text-white">×</button>}
     </div>
@@ -153,7 +153,7 @@ export default function Inspecteur({ element, regle, regleMobile, regleOrdi, mob
         {onglet === "design" && <>
           {(element.texte || bouton) && <Groupe titre="Style">
             <Ligne libelle="Texte"><Couleur libelle="Couleur du texte" valeur={r.couleur} actuel={element.couleur} changer={(c) => set({ couleur: c })} retirer /></Ligne>
-            <Ligne libelle="Fond"><Couleur libelle="Couleur de fond" valeur={r.fond} actuel={element.fond} changer={(c) => set({ fond: c })} retirer /></Ligne>
+            <Ligne libelle="Fond"><Couleur libelle="Couleur de fond" valeur={r.fond} actuel={bouton ? element.fond : null} changer={(c) => set({ fond: c })} retirer /></Ligne>
             <Ligne libelle="Taille"><Nombre libelle="Taille du texte" valeur={tailleBase} min={8} max={160} changer={(n) => set({ taille: n })} /></Ligne>
             <Ligne libelle="Épaisseur">
               <div className={cx(CHAMP, "relative flex items-center")}>

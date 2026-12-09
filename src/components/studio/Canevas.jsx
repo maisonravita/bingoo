@@ -53,6 +53,9 @@ export default function Canevas({ vue, iframe, calques, actif, chargement }) {
   const roue = (e) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoomer(e.deltaY > 0 ? 1 / 1.1 : 1.1); } else if (zoom !== null) setDecal((d) => ({ x: d.x - e.deltaX, y: d.y - e.deltaY })); };
   useEffect(() => { const el = zone.current; if (!el) return; const f = (e) => { if (e.ctrlKey || e.metaKey) e.preventDefault(); }; el.addEventListener("wheel", f, { passive: false }); return () => el.removeEventListener("wheel", f); }, []);
 
+  // Le site garde sa mini-barre et son étiquette à taille lisible, quel que soit le zoom
+  useEffect(() => { const f = zone.current?.querySelector("iframe"); try { f?.contentWindow?.postMessage({ type: "bingoo-atelier-echelle", z }, "*"); } catch { /* aperçu pas prêt */ } }, [z, iframe]);
+  useEffect(() => { const ecoute = (e) => { if (e.data?.type === "bingoo-atelier-pret") { const f = zone.current?.querySelector("iframe"); try { f?.contentWindow?.postMessage({ type: "bingoo-atelier-echelle", z }, "*"); } catch { /* rien */ } } }; window.addEventListener("message", ecoute); return () => window.removeEventListener("message", ecoute); }, [z]);
   const deplace = main || espace;
   const largeurVue = W * z, hauteurVue = H * z;
   const x0 = (taille.w - largeurVue) / 2 + decal.x, y0 = Math.max(MARGE / 2, (taille.h - hauteurVue) / 2) + decal.y;

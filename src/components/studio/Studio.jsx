@@ -29,6 +29,13 @@ export const STYLE_STUDIO = `
 .studio ::-webkit-scrollbar{width:10px;height:10px}.studio ::-webkit-scrollbar-thumb{background:#2A2C32;border-radius:10px;border:3px solid transparent;background-clip:content-box}
 .studio ::-webkit-scrollbar-track{background:transparent}
 .studio .st-replie .st-fil{display:none!important}
+.studio .st-clair .text-\\[\\#9A3412\\]{color:#B9CCF7!important}
+.studio .st-clair [class*="bg-[#FFF1EA]"]{background:rgba(23,101,232,.16)!important}
+.studio .st-clair [class*="text-[#2F7A4D]"]{color:#7FD3A0!important}
+.studio .st-fil{padding:14px 14px!important}
+.studio .st-fil button.rounded-full{border-radius:8px!important;text-align:left;font-size:12.5px!important;padding:6px 10px!important;line-height:1.35}
+.studio .st-clair textarea{font-size:13.5px!important;line-height:1.5}
+.studio .st-clair form{padding:10px!important}
 @keyframes studioApparition{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
 .studio .studio-apparition{animation:studioApparition .18s ease-out both}
 
@@ -142,7 +149,7 @@ export default function Studio(p) {
         {/* ───── Canevas */}
         <main className="flex min-w-0 flex-1 flex-col bg-[#0B0C0F]">
           <Canevas vue={p.vue} iframe={p.iframe} calques={p.calquesCanevas} actif={p.fini} chargement={p.occupe} />
-          <div className="flex h-12 shrink-0 items-center border-t border-[#1F2126] bg-[#0E0F12] px-3">{p.bandeau}</div>
+          <div className="st-clair flex h-12 shrink-0 items-center border-t border-[#1F2126] bg-[#0E0F12] px-3">{p.bandeau}</div>
         </main>
 
         {/* ───── Propriétés */}

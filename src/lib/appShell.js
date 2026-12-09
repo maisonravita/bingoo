@@ -2178,7 +2178,7 @@ function Racine() {
   const placer = (box, el) => { if (!el || !el.isConnected) { box.style.display = "none"; return; } const r = el.getBoundingClientRect(); Object.assign(box.style, { display: "block", left: r.left - 3 + "px", top: r.top - 3 + "px", width: r.width + 6 + "px", height: r.height + 6 + "px" }); };
   cadre.style.borderStyle = "dashed";
   // Studio (10 déc. 2026) : cadre bleu à poignées, cadre de la partie avec son nom, mini-barre d'actions au-dessus de l'élément
-  let studio = false;
+  let studio = false, echelle = 1;
   const cadreSection = document.createElement("div");
   cadreSection.style.cssText = "position:fixed;pointer-events:none;z-index:2147483645;border:1.5px solid rgba(23,101,232,.75);border-radius:4px;display:none";
   const etiquette = document.createElement("span");
@@ -2204,8 +2204,9 @@ function Racine() {
     if (boite && boite !== el) { const r = boite.getBoundingClientRect(); Object.assign(cadreSection.style, { display: "block", left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
       const NS = { reserver: "Réservation", reservation: "Réservation", contact: "Contact", apropos: "À propos", faq: "Questions", avis: "Avis", tarifs: "Tarifs", services: "Services", galerie: "Galerie", equipe: "Équipe", infos: "Infos pratiques", carte: "La carte", menu: "La carte", hero: "Héro", nav: "En-tête" }; const t = ((sec.querySelector("h1,h2") || {}).textContent || NS[sec.dataset.bingooSection] || sec.dataset.bingooSection || "").replace(/ +/g, " ").trim().slice(0, 40); etiquette.style.textTransform = "none"; etiquette.textContent = "Section : " + (t || "partie"); etiquette.style.top = r.top < 26 ? "2px" : "-24px"; }
     else cadreSection.style.display = "none";
-    const r = el.getBoundingClientRect(); barre.style.display = "flex";
-    const w = barre.offsetWidth || 300, haut = r.top - 46 < 4 ? r.bottom + 10 : r.top - 46;
+    const r = el.getBoundingClientRect(); barre.style.display = "flex"; barre.style.transformOrigin = "top left"; barre.style.transform = "scale(" + echelle + ")"; etiquette.style.transformOrigin = "bottom left"; etiquette.style.transform = "scale(" + echelle + ")";
+    coinsStudio.forEach((h) => { h.style.transform = "scale(" + echelle + ")"; }); cadreChoisi.style.borderWidth = Math.max(1, 2 * echelle) + "px";
+    const w = (barre.offsetWidth || 300) * echelle, hb = 46 * echelle, haut = r.top - hb < 4 ? r.bottom + 10 * echelle : r.top - hb;
     Object.assign(barre.style, { left: Math.max(6, Math.min(innerWidth - w - 6, r.left)) + "px", top: Math.max(4, Math.min(innerHeight - 44, haut)) + "px" });
   };
   const placerChoisi = (el) => { placer(cadreChoisi, el); placerStudio(el); };
@@ -2215,7 +2216,7 @@ function Racine() {
     let n = 0;
     const nom = (el) => { const t = (el.getAttribute("alt") || el.getAttribute("aria-label") || el.getAttribute("placeholder") || el.textContent || "").replace(/\\s+/g, " ").trim(); return t.slice(0, 48); };
     const visite = (el, prof) => { const out = []; for (const c of el.children) { if (n > 700 || ["STYLE", "SCRIPT", "LINK", "TEMPLATE", "svg", "SVG", "BR"].includes(c.tagName) || c.closest("[data-bingoo-injecte]")) continue;
-      if (c.dataset && c.dataset.bx) { n++; const nat = NATURE(c), feuille = ["titre", "texte", "bouton", "image", "champ"].includes(nat); out.push({ bx: c.dataset.bx, tag: c.tagName.toLowerCase(), nature: nat, nom: nom(c), cache: getComputedStyle(c).display === "none", enfants: feuille || prof > 7 ? [] : visite(c, prof + 1) }); }
+      if (c.dataset && c.dataset.bx) { n++; const nat = NATURE(c), feuille = ["titre", "texte", "bouton", "image", "champ"].includes(nat); out.push({ bx: c.dataset.bx, tag: c.tagName.toLowerCase(), nature: nat, nom: feuille || nat === "image" ? nom(c) : "", cache: getComputedStyle(c).display === "none", enfants: feuille || prof > 7 ? [] : visite(c, prof + 1) }); }
       else out.push(...visite(c, prof)); } return out; };
     const NS = { reserver: "Réservation", reservation: "Réservation", contact: "Contact", apropos: "À propos", faq: "Questions", avis: "Avis", tarifs: "Tarifs", services: "Services", galerie: "Galerie", equipe: "Équipe", infos: "Infos pratiques", carte: "La carte", menu: "La carte", hero: "Héro", nav: "En-tête" };
     return [...document.querySelectorAll("[data-bingoo-section]")].filter((s) => !s.parentElement.closest("[data-bingoo-section]")).map((s) => { const id = s.dataset.bingooSection, h = s.querySelector("h1,h2"), pied = !!s.querySelector(":scope > footer"), tete = id === "nav" || !!s.querySelector(":scope > header");
@@ -2351,6 +2352,7 @@ function Racine() {
     // Studio : arborescence des calques (éléments identifiés), survol depuis les calques
     if (d.type === "bingoo-atelier-arbre") { envoyer({ type: "bingoo-atelier-arbre", page: window.__bingooPage || "accueil", sections: arbreStudio() }); return; }
     if (d.type === "bingoo-atelier-survol") { const el = /^[a-z0-9]{1,20}$/.test(String(d.bx || "")) ? document.querySelector('[data-bx="' + d.bx + '"]') : null; if (el && d.voir) { el.scrollIntoView({ block: "nearest", behavior: "smooth" }); } montrer(el); return; }
+    if (d.type === "bingoo-atelier-echelle") { const z = Number(d.z); echelle = z > 0.05 && z < 5 ? 1 / z : 1; placerChoisi(choisi); return; }
     if (d.type === "bingoo-atelier-page") { if (window.__bingooAllerPage) window.__bingooAllerPage(/^[a-z0-9-]{1,60}$/.test(String(d.page || "")) ? d.page : "accueil"); choisi = null; placerChoisi(null); scrollTo(0, 0); return; }
     if (d.type !== "bingoo-atelier-mode") return;
     parent = e.origin; atelier = true; mode = d.mode || null; studio = !!d.studio; cadreChoisi.style.borderColor = studio ? "#1765E8" : "#E8571C"; cadreChoisi.style.boxShadow = studio ? "0 0 0 3px rgba(23,101,232,.18)" : "0 0 0 4px rgba(232,87,28,.18)"; cadreChoisi.style.borderRadius = studio ? "2px" : "6px"; cadre.style.borderColor = studio ? "rgba(23,101,232,.8)" : "#E8571C"; cadre.style.background = studio ? "rgba(23,101,232,.05)" : "rgba(232,87,28,.07)"; cadre.style.borderRadius = studio ? "2px" : "6px"; cadre.style.borderWidth = studio ? "1.5px" : "2px"; pageSignalee = null; window.__bingooSignalerPage(window.__bingooPage || "accueil"); cible = null; montrer(null); setTimeout(() => window.__bingooPoignees?.dessiner(), 0); if (!mode) { choisi = null; placerChoisi(null); } document.body.style.cursor = mode ? (mode === "texte" ? "text" : mode === "commenter" ? "cell" : "crosshair") : "";
