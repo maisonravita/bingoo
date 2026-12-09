@@ -638,7 +638,7 @@ const POLICES_ATELIER = ["Inter", "Plus Jakarta Sans", "Manrope", "DM Sans", "Nu
 /** Atelier, « modifier un texte » : le texte cliqué dans l'aperçu est remplacé tel quel, sans IA (gratuit, instantané).
  *  Ordre : textes du site, puis l'écran où il a été cliqué, puis les autres écrans, puis les données d'exemple.
  *  Rend { ok: false } s'il n'est pas trouvé (texte calculé à l'affichage) : l'atelier passe alors par l'IA. */
-export async function saasModifierTexte(appId: string, avant0: string, apres0: string, ecranId: string | null) {
+export async function saasModifierTexte(appId: string, avant0: string, apres0: string, ecranId: string | null, essai = 0): Promise<{ ok: boolean; n: number; version?: number }> {
   const net = (x: unknown) => String(x ?? "").replace(/\s+/g, " ").trim();
   const avant = net(avant0).slice(0, 500);
   // Le nouveau texte ne doit rien casser dans le code de l'écran : pas de guillemets droits, accents graves, accolades, chevrons ni barres obliques inverses
@@ -668,12 +668,14 @@ export async function saasModifierTexte(appId: string, avant0: string, apres0: s
   if (!n && spec.demo) spec.demo = profond(spec.demo);
   if (!n) return { ok: false, n: 0 };
   const b = app?.brouillon as any;
-  await admin.from("saas_apps").update({ spec, ...(b?._modif ? { brouillon: { ...spec, _modif: b._modif } } : {}), version: (app?.version ?? 0) + 1, maj: new Date().toISOString() }).eq("id", appId);
-  return { ok: true, n };
+  // 9 déc. 2026 : écrit seulement si personne n'a modifié le site entre la lecture et l'écriture ; sinon on relit et on refait
+  const { data: ok } = await admin.from("saas_apps").update({ spec, ...(b?._modif ? { brouillon: { ...spec, _modif: b._modif } } : {}), version: (app?.version ?? 0) + 1, maj: new Date().toISOString() }).eq("id", appId).eq("version", app?.version ?? 0).select("id");
+  if (!ok?.length) { if (essai < 2) return await saasModifierTexte(appId, avant0, apres0, ecranId, essai + 1); throw new Error("Le site est modifié en ce moment ailleurs : réessaie dans un instant."); }
+  return { ok: true, n, version: (app?.version ?? 0) + 1 };
 }
 
 /** Outil Sélectionner de l'atelier : une retouche directe sur un élément, rangée dans spec.retouches et réappliquée à chaque affichage. */
-export async function saasRetouche(appId: string, b: any) {
+export async function saasRetouche(appId: string, b: any, essai = 0): Promise<{ ok: boolean; n: number; version?: number }> {
   const chemin = String(b.chemin ?? "").slice(0, 600);
   if (!/^body > [a-z0-9]+:nth-of-type\(\d+\)( > [a-z0-9]+:nth-of-type\(\d+\))*$/.test(chemin)) throw new Error("Élément invalide");
   const ecran = String(b.ecran ?? "_site").slice(0, 80), signe = String(b.signe ?? "").slice(0, 40);
@@ -689,8 +691,9 @@ export async function saasRetouche(appId: string, b: any) {
   if (Object.keys(css).length) l.push({ chemin, ecran, signe, css });
   spec.retouches = l.slice(-200);
   const br = app?.brouillon as any;
-  await admin.from("saas_apps").update({ spec, ...(br?._modif ? { brouillon: { ...br, retouches: spec.retouches } } : {}), version: (app?.version ?? 0) + 1, maj: new Date().toISOString() }).eq("id", appId);
-  return { ok: true, n: spec.retouches.length };
+  const { data: ok } = await admin.from("saas_apps").update({ spec, ...(br?._modif ? { brouillon: { ...br, retouches: spec.retouches } } : {}), version: (app?.version ?? 0) + 1, maj: new Date().toISOString() }).eq("id", appId).eq("version", app?.version ?? 0).select("id");
+  if (!ok?.length) { if (essai < 2) return await saasRetouche(appId, b, essai + 1); throw new Error("Le site est modifié en ce moment ailleurs : réessaie dans un instant."); }
+  return { ok: true, n: spec.retouches.length, version: (app?.version ?? 0) + 1 };
 }
 
 /** Atelier : une demande en langage courant, exécutée en entier (réglages, textes du site, prix, écrans à modifier, ajouter,
@@ -982,7 +985,7 @@ export async function saasReparerEcran(appId: string, ecranId: string, erreur: s
 
 /** Édition directe de l'atelier, sans IA (gratuite) : ordre des sections de la page, image remplacée, polices.
  *  Chaque changement crée une nouvelle version (l'historique permet de revenir en arrière). */
-export async function saasEditionDirecte(appId: string, b: any) {
+export async function saasEditionDirecte(appId: string, b: any, essai = 0): Promise<{ ok: boolean; version: number }> {
   const { data: app } = await admin.from("saas_apps").select("spec, brouillon, version").eq("id", appId).single();
   const spec = structuredClone(app?.spec ?? {}) as any;
   const page = spec.site?.page;
@@ -1038,6 +1041,7 @@ export async function saasEditionDirecte(appId: string, b: any) {
   } else throw new Error("Modification inconnue");
   const br = app?.brouillon as any;
   const version = (app?.version ?? 0) + 1;
-  await admin.from("saas_apps").update({ spec, ...(br?._modif ? { brouillon: { ...spec, _modif: br._modif } } : {}), version, maj: new Date().toISOString() }).eq("id", appId);
+  const { data: ok } = await admin.from("saas_apps").update({ spec, ...(br?._modif ? { brouillon: { ...spec, _modif: br._modif } } : {}), version, maj: new Date().toISOString() }).eq("id", appId).eq("version", app?.version ?? 0).select("id");
+  if (!ok?.length) { if (essai < 2) return await saasEditionDirecte(appId, b, essai + 1); throw new Error("Le site est modifié en ce moment ailleurs : réessaie dans un instant."); }
   return { ok: true, version };
 }

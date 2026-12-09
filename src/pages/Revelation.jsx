@@ -829,7 +829,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     ajouter({ etat: "encours-sansia" }); setOccupe(true);
     const maj = (o) => setEchanges((l) => l.map((x, k) => (k === n ? { ...x, ...o } : x)));
     try {
-      const res = await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "commandes", ops: r.ops, ...(opts.depuis ? { depuis: opts.depuis } : {}) }); majConso();
+      const res = await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "commandes", ops: r.ops, version_attendue: app.version ?? 0, ...(opts.depuis ? { depuis: opts.depuis } : {}) }); majConso();
       if (res.publie && !res.version) { maj({ etat: "ok", faits: r.faits, sansIA: true }); await recharger(); faitsRef.current = {}; return true; }
       faitsRef.current = {};
       if (res.liens) { attenteRef.current = { texte: t, candidats: [], liens: true, choix: [{ label: "Supprimer quand même", texte: t, confirmeLiens: true }, { label: "Plutôt la retirer du menu", texte: t.replace(/\b(supprime|efface|enl[eè]ve|vire)\b/i, "retire") + " du menu" }] }; maj({ etat: "choix", question: `Cette page est reliée depuis ${res.liens.length} endroit${res.liens.length > 1 ? "s" : ""} du site (${res.liens.slice(0, 3).join(", ")}). Si je la supprime, ces liens mèneront à l'accueil.`, choix: [{ label: "Supprimer quand même", texte: t, confirmeLiens: true }, { label: "Plutôt la retirer du menu", texte: t.replace(/\b(supprime|efface|enl[eè]ve|vire)\b/i, "retire") + " du menu" }] }); return true; }
@@ -936,7 +936,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     try { cadreRef.current?.contentWindow?.postMessage(msg, "*"); } catch (_) { /* aperçu pas prêt */ }
     clearTimeout(sauverRetouche.current);
     sauverRetouche.current = setTimeout(async () => {
-      try { await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "retouche", chemin: msg.chemin, ecran: msg.ecran, signe: msg.signe, css: msg.css }); }
+      try { const rr = await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "retouche", chemin: msg.chemin, ecran: msg.ecran, signe: msg.signe, css: msg.css }); if (Number.isInteger(rr?.version)) setApp((a) => (a ? { ...a, version: rr.version } : a)); }
       catch (x) { setEchanges((l) => [...l, { moi: "Retouche de l'élément", etat: "ko", erreur: x.message }]); }
     }, 700);
   };

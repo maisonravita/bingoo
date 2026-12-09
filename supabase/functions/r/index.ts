@@ -1650,6 +1650,10 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       if ((a?.spec as any)?.type !== "site" || !(a?.spec as any)?.site?.page) throw new HttpError(400, "Ces commandes servent aux sites construits par Bingoo!");
       const ops0 = Array.isArray(b.ops) ? b.ops.slice(0, 40) : [];
       if (!ops0.length) throw new HttpError(400, "Aucune modification à faire");
+      // 9 déc. 2026 (moteur central) : la modification est faite sur la version que la personne a sous les yeux. Si le site a
+      // changé entre-temps (autre onglet, autre appareil, double clic), elle est refusée : rien n'est écrasé en silence.
+      const CONFLIT = "Ce site vient d'être modifié ailleurs (un autre onglet ou un autre appareil). Recharge l'aperçu pour voir la dernière version, puis redemande ta modification : rien n'a été changé ni décompté.";
+      if (b.version_attendue != null && Number(b.version_attendue) !== Number(a!.version ?? 0)) throw new HttpError(409, CONFLIT);
       // Publier seulement un prix : la même opération appliquée à la version publiée, le brouillon ne bouge pas
       const pub = ops0.filter((o: any) => o?.op === "publier-texte"), ops = ops0.filter((o: any) => o?.op !== "publier-texte");
       if (pub.length) {
@@ -1693,7 +1697,10 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       } catch (e3) { console.error("remplissage de page", (e3 as Error)?.message); }
       const version = Number(a!.version ?? 0) + 1;
       // « Tu ne paies jamais nos erreurs » : annulée dans les 48 h, cette modification est rendue (route restaurer)
-      await admin.from("saas_apps").update({ spec: r.spec, version, maj: new Date().toISOString(), paiement_modif: { version_avant: Number(a!.version ?? 0), at: fact.at } }).eq("id", app.id);
+      // Écriture seulement si la version n'a pas bougé depuis la lecture (deux demandes simultanées : une seule passe)
+      const { data: ecrit, error: errEcrit } = await admin.from("saas_apps").update({ spec: r.spec, version, maj: new Date().toISOString(), paiement_modif: { version_avant: Number(a!.version ?? 0), at: fact.at } }).eq("id", app.id).eq("version", Number(a!.version ?? 0)).select("id");
+      if (errEcrit) { await rendreModification(ws, fact); throw new HttpError(500, "La modification n'a pas pu être enregistrée : rien n'a été changé ni décompté. Réessaie."); }
+      if (!ecrit?.length) { await rendreModification(ws, fact); throw new HttpError(409, CONFLIT); }
       await log(ws.id, "app_reglage", `Atelier : ${r.faits.join(" ; ").slice(0, 200)}`);
       return { ok: true, version_avant: Number(a!.version ?? 0), version, faits: r.faits };
     }

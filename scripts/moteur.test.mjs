@@ -1,0 +1,99 @@
+// Tests du moteur central de l'atelier (9 déc. 2026) : identifiants stables, exécution par identifiant, réversibilité.
+// Sans base, sans réseau, sans IA. Lancer : node scripts/moteur.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import { build } from "esbuild";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { RESTO, SALON } from "./banc/projets.mjs";
+import { poserIds, poserIdsSpec, retirerIds, balises, sectionsDuSite } from "../src/lib/atelierIds.js";
+
+const dir = mkdtempSync(join(tmpdir(), "moteur-"));
+await build({ entryPoints: ["supabase/functions/_shared/atelier-commandes.ts"], bundle: true, format: "esm", platform: "neutral", outfile: join(dir, "ac.mjs"), logLevel: "error" });
+const { executer } = await import(pathToFileURL(join(dir, "ac.mjs")).href);
+
+const tousIds = (spec) => sectionsDuSite(spec).flatMap(({ section }) => balises(section.html).map((b) => b.bx));
+const sansIds = (h) => h.replace(/\sdata-bx="[a-z0-9]+"/gi, "");
+const element = (spec, filtre) => {
+  for (const { page, section } of sectionsDuSite(spec)) for (const b of balises(section.html)) {
+    const tag = section.html.slice(b.debut, b.fin);
+    if (filtre(b, tag, section)) return { page, section: section.id, tag: b.nom, bx: b.bx, html: tag };
+  }
+  return null;
+};
+
+for (const [nom, projet] of [["restaurant", RESTO], ["salon", SALON]]) {
+  test(`${nom} : identifiants déterministes, uniques, et sans effet sur le HTML`, () => {
+    const spec = projet(), a = poserIdsSpec(spec), b = poserIdsSpec(spec);
+    assert.deepEqual(a, b, "deux calculs donnent les mêmes identifiants (aperçu = serveur)");
+    const ids = tousIds(a);
+    assert.ok(ids.length > 20, "des éléments ont reçu un identifiant");
+    assert.ok(ids.every(Boolean), "chaque élément a un identifiant");
+    assert.equal(new Set(ids).size, ids.length, "aucun identifiant en double");
+    for (const { section } of sectionsDuSite(a)) {
+      const avant = sectionsDuSite(spec).find((x) => x.section.id === section.id).section.html;
+      assert.equal(sansIds(section.html), sansIds(avant), `section ${section.id} : seul l'attribut data-bx a été ajouté`);
+      for (const m of section.html.matchAll(/<(style|script)\b[\s\S]*?<\/\1>/gi)) assert.ok(!/data-bx/.test(m[0]), "rien n'est posé dans <style> ou <script>");
+    }
+    assert.deepEqual(poserIdsSpec(a), a, "reposer les identifiants ne change rien (idempotent)");
+  });
+
+  test(`${nom} : retour en arrière exact`, () => {
+    const spec = projet();
+    assert.deepEqual(retirerIds(poserIdsSpec(spec)), retirerIds(spec), "retirer les identifiants rend le HTML d'origine");
+  });
+
+  test(`${nom} : les identifiants ne changent pas après une modification`, () => {
+    const spec = poserIdsSpec(projet()), avant = tousIds(spec);
+    const h1 = element(spec, (b) => b.nom === "h1");
+    const r = executer(spec, [{ op: "style", cible: { page: h1.page, section: h1.section, tag: "h1", index: 0, bx: h1.bx }, media: "tout", css: { couleur: "#123456" } }]);
+    assert.deepEqual(tousIds(r.spec), avant, "mêmes identifiants, même ordre");
+    assert.ok(r.spec.site.styles.some((x) => x.bx === h1.bx && x.css?.couleur === "#123456"), "le style est rattaché à l'identifiant");
+  });
+}
+
+test("le serveur retrouve les identifiants calculés par l'aperçu sur un site jamais converti", () => {
+  const brut = RESTO(), apercu = poserIdsSpec(brut);
+  const h1 = element(apercu, (b) => b.nom === "h1");
+  // Le serveur reçoit la spec SANS identifiants (jamais modifiée) et la cible avec l'identifiant vu dans l'aperçu
+  const r = executer(brut, [{ op: "style", cible: { page: h1.page, section: h1.section, tag: "h1", index: 99, bx: h1.bx }, media: "tout", css: { taille: 40 } }]);
+  assert.ok(r.spec.site.styles.some((x) => x.bx === h1.bx), "même identifiant des deux côtés");
+});
+
+test("une cible par identifiant reste juste quand deux éléments ont le même texte", () => {
+  const spec = poserIdsSpec(RESTO());
+  const sec = sectionsDuSite(spec)[1].section;
+  sec.html = sec.html.replace(/<\/section>\s*$/i, `<p data-bx="aaaaa1">Pareil</p><p data-bx="aaaaa2">Pareil</p></section>`);
+  const r = executer(spec, [{ op: "texte", cible: { section: sec.id, tag: "p", index: 0, texte: "Pareil", bx: "aaaaa2" }, avant: "Pareil", apres: "Second" }]);
+  const h = sectionsDuSite(r.spec).find((x) => x.section.id === sec.id).section.html;
+  assert.match(h, /data-bx="aaaaa1">Pareil</, "le premier n'a pas bougé");
+  assert.match(h, /data-bx="aaaaa2">Second</, "le second a changé");
+});
+
+test("un identifiant disparu est refusé clairement, sans modification partielle", () => {
+  const spec = poserIdsSpec(RESTO());
+  assert.throws(() => executer(spec, [{ op: "style", cible: { section: "hero", tag: "h1", index: 0, bx: "zzzzzz" }, media: "tout", css: { taille: 30 } }]), /n'existe plus/);
+});
+
+test("une partie dupliquée reçoit de nouveaux identifiants et garde l'allure de l'original", () => {
+  let spec = poserIdsSpec(RESTO());
+  const sec = sectionsDuSite(spec).find((x) => x.section.id !== "nav" && /<h2/i.test(x.section.html)).section;
+  const h2 = element(spec, (b, _t, s) => s.id === sec.id && b.nom === "h2");
+  spec = executer(spec, [{ op: "style", cible: { section: sec.id, tag: "h2", index: 0, bx: h2.bx }, media: "tout", css: { couleur: "#AA0000" } }]).spec;
+  const r = executer(spec, [{ op: "section-dupliquer", id: sec.id }]);
+  const ids = tousIds(r.spec);
+  assert.equal(new Set(ids).size, ids.length, "aucun identifiant en double après la copie");
+  const copie = sectionsDuSite(r.spec).find((x) => x.section.id === `${sec.id}-2`)?.section;
+  assert.ok(copie, "la copie existe");
+  const h2c = balises(copie.html).find((b) => b.nom === "h2").bx;
+  assert.notEqual(h2c, h2.bx);
+  assert.ok(r.spec.site.styles.some((x) => x.bx === h2c && x.css?.couleur === "#AA0000"), "la copie garde la couleur posée sur l'original");
+});
+
+test("svg : seule la balise svg reçoit un identifiant, jamais son dessin", () => {
+  const h = poserIds('<div><svg viewBox="0 0 2 2"><path d="M0 0"/><circle r="1"/></svg><p>x</p></div>', "t");
+  assert.equal((h.match(/data-bx/g) ?? []).length, 3);
+  assert.ok(!/<path[^>]*data-bx/.test(h) && !/<circle[^>]*data-bx/.test(h));
+});

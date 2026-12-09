@@ -97,7 +97,7 @@ export function pageParNom(pages, bout) {
   return pages.find((p) => norm(p.titre) === w || p.slug === w) ?? pages.find((p) => w && (norm(p.titre).includes(w) || w.includes(norm(p.titre)))) ?? null;
 }
 const decrire = (e) => `${LIBELLE[e.type] ?? "élément"}${e.texte ? ` « ${e.texte.slice(0, 40)} »` : ""}${e.dansMenu ? " dans le menu" : e.dansPied ? " en bas de page" : e.sectionTitre ? ` (partie « ${e.sectionTitre.slice(0, 30)} »)` : ""}`;
-const cibleOp = (e) => ({ page: e.page || "accueil", section: e.section, tag: e.tag, index: e.index, ...(e.type === "image" ? { ...(e.src && !/^data:/.test(e.src) ? { src: e.src } : {}), texte: e.texte } : { texte: e.texte }) });
+const cibleOp = (e) => ({ page: e.page || "accueil", section: e.section, tag: e.tag, index: e.index, ...(e.bx && /^[a-z0-9]{1,20}$/.test(e.bx) && e.type !== "section" ? { bx: e.bx } : {}), ...(e.type === "image" ? { ...(e.src && !/^data:/.test(e.src) ? { src: e.src } : {}), texte: e.texte } : { texte: e.texte }) });
 
 /**
  * Trouve l'élément visé dans une phrase. Ordre : la cible nommée explicitement ; « ça / cet élément / -le » = l'élément

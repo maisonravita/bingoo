@@ -7,8 +7,9 @@
 // à vérifier qu'on vise le bon (et à le retrouver si l'ordre a bougé).
 
 import { idPaiement } from "./paiement-site.ts";
+import { poserIdsSpec, balises } from "../../../src/lib/atelierIds.js";
 export class ErreurCommande extends Error {}
-type Cible = { page?: string; section: string; tag: string; index: number; texte?: string; src?: string };
+type Cible = { page?: string; section: string; tag: string; index: number; texte?: string; src?: string; bx?: string };
 
 const sansAcc = (t: string) => String(t ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim();
 const echapHtml = (t: string) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -45,6 +46,15 @@ function finElement(html: string, o: { debut: number; fin: number; tag: string }
 const texteDe = (h: string) => sansAcc(h.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&"));
 /** Trouve l'élément visé dans le HTML de sa section */
 function localiser(spec: any, c: Cible) {
+  // Identifiant stable (data-bx) : l'élément est désigné sans ambiguïté, même si l'ordre ou les textes ont changé
+  if (c?.bx && /^[a-z0-9]{1,20}$/i.test(String(c.bx))) {
+    for (const p of pages(spec)) for (const s of p.sections) {
+      if (typeof s?.html !== "string") continue;
+      const b = balises(s.html).find((x: any) => x.bx === c.bx);
+      if (b) { const o = { debut: b.debut, fin: b.fin, tag: s.html.slice(b.debut, b.fin) }; return { s, o, fin: finElement(s.html, o) }; }
+    }
+    throw new ErreurCommande("Cet élément n'existe plus sur la page (recharge l'aperçu et réessaie).");
+  }
   const s = section(spec, c.page, c.section), L = ouvertures(s.html, c.tag);
   const ok = (o: typeof L[number]) => {
     if (c.src) { const src = (o.tag.match(/\ssrc="([^"]*)"/i) ?? [])[1] ?? "";
@@ -181,7 +191,8 @@ function remplacerDans(interieur: string, avant: string, apres: string): string 
 // deno-lint-ignore no-explicit-any
 export function executer(spec0: any, ops: any[]): { spec: any; faits: string[] } {
   if (!Array.isArray(ops) || !ops.length || ops.length > 20) throw new ErreurCommande("Rien à faire.");
-  const spec = structuredClone(spec0); const faits: string[] = [];
+  // Les identifiants stables sont posés d'abord (les mêmes que ceux de l'aperçu), puis gardés pour toujours
+  const spec = poserIdsSpec(structuredClone(spec0)); const faits: string[] = [];
   if (!spec.site) spec.site = {};
   for (const op of ops) {
     const k = String(op?.op ?? "");
@@ -306,7 +317,7 @@ export function executer(spec0: any, ops: any[]): { spec: any; faits: string[] }
       if (k === "section-supprimer") { if (premier) throw new ErreurCommande("Le menu ne se supprime pas (on peut retirer ses liens un par un)."); L.splice(i, 1); }
       else if (k === "section-masquer") L[i].cache = true;
       else if (k === "section-afficher") delete L[i].cache;
-      else if (k === "section-dupliquer") { let id = `${op.id}-2`; while (L.some((x: any) => x.id === id)) id += "b"; L.splice(i + 1, 0, { ...L[i], id, html: String(L[i].html).replace(new RegExp(`id="${op.id}"`, "g"), `id="${id}"`).replace(new RegExp(`#${op.id}\\b`, "g"), `#${id}`).replace(/\sdata-bx="[^"]*"/g, "") }); }
+      else if (k === "section-dupliquer") { let id = `${op.id}-2`; while (L.some((x: any) => x.id === id)) id += "b"; L.splice(i + 1, 0, { ...L[i], id, html: String(L[i].html).replace(new RegExp(`id="${op.id}"`, "g"), `id="${id}"`).replace(new RegExp(`#${op.id}\\b`, "g"), `#${id}`) }); } // identifiants de la copie renouvelés à la fin (styles recopiés)
       else if (k === "section-deplacer") {
         if (premier) throw new ErreurCommande("Le menu reste en haut de la page.");
         const [x] = L.splice(i, 1);
@@ -400,5 +411,6 @@ export function executer(spec0: any, ops: any[]): { spec: any; faits: string[] }
     else throw new ErreurCommande("Opération inconnue : " + k.slice(0, 30));
     if (op.fait) faits.push(String(op.fait).slice(0, 160));
   }
-  return { spec, faits };
+  // Les éléments ajoutés ou copiés reçoivent leur identifiant ; deux éléments n'en partagent jamais un
+  return { spec: poserIdsSpec(spec), faits };
 }

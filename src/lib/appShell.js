@@ -1,4 +1,5 @@
 import { lintFr, controlesDesign } from "./controlesDesign.js";
+import { poserIdsSpec } from "./atelierIds.js";
 // Gabarit des SaaS construits par Bingoo! : une page complète (site public, connexion, application) assemblée
 // à partir de la spec générée. Elle tourne dans un cadre isolé (sandbox sans same-origin) : le code généré
 // n'a accès ni à la session Bingoo!, ni au stockage du site. Les écrans sont écrits par l'IA avec Preact + htm ;
@@ -128,6 +129,8 @@ export function surBlanc(hex) {
 }
 
 export function appHtml({ spec, slug, api, token = null, apercu = false, paiement = null, retour = null, retourPaiement = false, session = null, encaisse = false, ab = null, variante = "A", invite = null, tour = false, articles = [], blog = null, source = null, ecran = null, validation = null, precommande = null, verif = false, page = null, capture = null, essai = false, ancre = null, enLigne = false }) {
+  // Identifiants stables des éléments (atelier) : les mêmes que ceux que le serveur posera à la première modification
+  if (spec?.site?.page?.sections) spec = poserIdsSpec(spec);
   // Capture (vidéo pub) : mêmes données d'exemple que la vérification, aucune requête au serveur
   if (capture) verif = true;
   const boot = { style: styleDe(spec), spec, slug, api, token, apercu, paiement: paiement ?? { actif: false, essai_jours: 14 }, retour, retourPaiement, session, encaisse: !!encaisse, ab: ab ?? { actif: false }, variante, invite, tour, articles, blog, source, ecran, validation, precommande, verif, page, capture, essai, ancre: typeof ancre === "string" && /^[a-z0-9-]{1,40}$/.test(ancre) ? ancre : null, enLigne: !!enLigne };
