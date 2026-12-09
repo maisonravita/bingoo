@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import * as M from "../lib/operationsManuelles.js";
 
 const cx = (...c) => c.filter(Boolean).join(" ");
-const titreDe = (html, id) => (String(html ?? "").replace(/<(style|script)\b[\s\S]*?<\/\1>/gi, " ").match(/<h[12]\b[^>]*>([\s\S]*?)<\/h[12]>/i)?.[1] ?? "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim().slice(0, 48) || id;
+const NOMS_SECTIONS = { reserver: "Réservation", reservation: "Réservation", contact: "Contact", apropos: "À propos", faq: "Questions", avis: "Avis", tarifs: "Tarifs", services: "Services", galerie: "Galerie", equipe: "Équipe", infos: "Infos pratiques", carte: "La carte", menu: "La carte", hero: "Héro" };
+const titreDe = (html, id) => (String(html ?? "").replace(/<(style|script)\b[\s\S]*?<\/\1>/gi, " ").match(/<h[12]\b[^>]*>([\s\S]*?)<\/h[12]>/i)?.[1] ?? "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim().slice(0, 48) || NOMS_SECTIONS[id] || String(id ?? "").replace(/[-_]+/g, " ").replace(/^./, (c) => c.toUpperCase());
 const btn = "rounded-md border border-line bg-white px-2 py-1 text-[12px] font-medium text-ink-soft hover:border-ink-faint hover:text-ink disabled:opacity-40";
 const titre = "mb-2 mt-5 text-[11.5px] font-semibold uppercase tracking-wider text-ink-faint first:mt-0";
 const champ = "w-full rounded-md border border-line bg-white px-2.5 py-1.5 text-[13px] outline-none focus:border-ink-faint";

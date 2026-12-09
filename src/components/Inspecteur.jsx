@@ -24,17 +24,18 @@ function Nombre({ valeur, changer, min = 0, max = 400, unite = "px", libelle, vi
 }
 
 // Couleur : enregistrée quand on lâche le sélecteur (pas une opération par mouvement de souris)
-function Couleur({ valeur, changer, libelle, retirer }) {
-  const [v, setV] = useState(hex(valeur) ?? "#111111"), minuterie = useRef(null);
-  useEffect(() => { setV(hex(valeur) ?? "#111111"); }, [valeur]);
+function Couleur({ valeur, changer, libelle, retirer, actuel }) {
+  const base = hex(valeur) ?? hex(actuel) ?? "#111111";
+  const [v, setV] = useState(base), minuterie = useRef(null);
+  useEffect(() => { setV(base); }, [base]);
   const envoyer = (c) => { clearTimeout(minuterie.current); minuterie.current = setTimeout(() => { if (c !== valeur) changer(c); }, 450); };
   return (
     <div className="flex items-center gap-2 rounded-lg border border-line bg-white px-2 py-1.5">
-      <label className="relative h-5 w-5 shrink-0 cursor-pointer overflow-hidden rounded-md ring-1 ring-black/15" style={{ background: hex(valeur) ? v : "repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0/8px 8px" }}>
+      <label className="relative h-5 w-5 shrink-0 cursor-pointer overflow-hidden rounded-md ring-1 ring-black/15" style={{ background: hex(valeur) || hex(actuel) ? v : "repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0/8px 8px" }}>
         <input type="color" value={v} onChange={(e) => { setV(e.target.value); envoyer(e.target.value); }} aria-label={libelle} className="absolute inset-0 cursor-pointer opacity-0" />
       </label>
       <span className="flex-1 text-[12px] text-ink-soft">{libelle}</span>
-      <span className="text-[11.5px] uppercase tabular-nums text-ink-faint">{hex(valeur) ? v : "auto"}</span>
+      <span className="text-[11.5px] uppercase tabular-nums text-ink-faint" title={hex(valeur) ? "Réglée sur cet élément" : "Couleur du thème"}>{hex(valeur) ? v : hex(actuel) ? <>{v}<span className="ml-1 normal-case">· thème</span></> : "auto"}</span>
       {hex(valeur) && retirer && <button type="button" onClick={() => changer(null)} title="Revenir à la couleur du thème" className="px-1 text-[13px] text-ink-faint hover:text-ink">×</button>}
     </div>
   );
@@ -52,16 +53,22 @@ const Bascule = ({ actif, onClick, children, titre }) => (
 );
 
 // Boîte d'espacement (marges autour, espace intérieur dedans), un champ par côté, comme dans les outils de design
+function Case({ valeur, changer, min, libelle }) {
+  const [v, setV] = useState(valeur ?? "");
+  useEffect(() => { setV(valeur ?? ""); }, [valeur]);
+  const valider = () => { const n = num(v); if (n === null) { if (String(v).trim() === "" && valeur != null) changer(null); return; } const c = Math.max(min, Math.min(400, n)); if (c !== valeur) changer(c); };
+  return <input inputMode="decimal" value={v} placeholder="–" aria-label={libelle} onChange={(e) => setV(e.target.value)} onBlur={valider} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+    className="h-7 w-full min-w-0 rounded-md border border-line bg-white text-center text-[12px] tabular-nums text-ink outline-none focus:border-[#1765E8]" />;
+}
 function Boite({ titre, valeurs, changer, min = 0 }) {
-  const [h, d, b, g] = valeurs;
-  const C = (v, k, cls) => <div className={cls}><Nombre libelle="" valeur={v} min={min} max={400} unite="" vide="–" changer={(n) => changer(k, n)} /></div>;
+  const [h, d, b, g] = valeurs, C = (v, k, l) => <Case valeur={v} min={min} libelle={`${titre} ${l}`} changer={(n) => changer(k, n)} />;
   return (
     <div>
       <p className="mb-1 text-[11px] text-ink-faint">{titre}</p>
-      <div className="grid grid-cols-[1fr_1.1fr_1fr] items-center gap-1.5 rounded-lg border border-dashed border-line p-1.5">
-        <span />{C(h, 0, "")}<span />
-        {C(g, 3, "")}<span className="text-center text-[10.5px] text-ink-faint">px</span>{C(d, 1, "")}
-        <span />{C(b, 2, "")}<span />
+      <div className="grid grid-cols-3 items-center gap-1.5 rounded-lg border border-dashed border-line p-1.5">
+        <span />{C(h, 0, "haut")}<span />
+        {C(g, 3, "gauche")}<span className="text-center text-[10.5px] text-ink-faint">px</span>{C(d, 1, "droite")}
+        <span />{C(b, 2, "bas")}<span />
       </div>
     </div>
   );
@@ -99,13 +106,13 @@ export default function Inspecteur({ element, regle, regleMobile, regleOrdi, mob
 
       {onglet === "design" && <>
         {(element.texte || bouton) && <Groupe titre="Style">
-          <Couleur libelle="Couleur du texte" valeur={r.couleur} changer={(c) => set({ couleur: c })} retirer />
-          <Couleur libelle={bouton ? "Couleur de fond" : "Fond"} valeur={r.fond} changer={(c) => set({ fond: c })} retirer />
+          <Couleur libelle="Couleur du texte" valeur={r.couleur} actuel={element.couleur} changer={(c) => set({ couleur: c })} retirer />
+          <Couleur libelle={bouton ? "Couleur de fond" : "Fond"} valeur={r.fond} actuel={element.fond} changer={(c) => set({ fond: c })} retirer />
           <div className="grid grid-cols-2 gap-2">
             <Nombre libelle="Taille" valeur={tailleBase} min={8} max={160} changer={(n) => set({ taille: n })} />
             <select value={num(r.poids) ?? ""} onChange={(e) => set(e.target.value ? { poids: Number(e.target.value) } : { poids: null })} aria-label="Épaisseur"
               className="min-w-0 rounded-lg border border-line bg-white px-2 py-1.5 text-[12.5px] text-ink outline-none">
-              <option value="">Épaisseur du thème</option>
+              <option value="">Épaisseur auto</option>
               {POIDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
           </div>
@@ -189,6 +196,45 @@ export default function Inspecteur({ element, regle, regleMobile, regleOrdi, mob
         </Groupe>
       </>}
       </div>
+    </div>
+  );
+}
+
+// Rien de sélectionné : les réglages de tout le site (couleur principale, polices, tous les boutons), chacun par l'opération
+// que produit la phrase équivalente (« mets la couleur du site en bleu », « mets la police Montserrat », « tous les boutons… »)
+export function ReglagesSite({ spec, geste, M, polices, occupe, choisir }) {
+  const coul = spec?.design?.couleurs?.accent ?? spec?.design?.couleurs?.primary ?? spec?.couleur ?? null;
+  const [titres, texte] = [spec?.police_titres ?? "", spec?.police ?? ""];
+  const g = (ops, l, k) => geste(ops, l, k, { recharge: true });
+  return (
+    <div className={cx("min-h-0 flex-1 overflow-y-auto", occupe && "pointer-events-none opacity-60")}>
+      <div className="border-b border-line px-4 py-3">
+        <p className="text-[14px] font-semibold text-ink">Site</p>
+        <p className="mt-0.5 text-[11.5px] leading-relaxed text-ink-faint">Clique sur un élément du canevas pour le régler. Ici, ce qui vaut pour tout le site.</p>
+        {choisir && <button type="button" onClick={choisir} className="mt-2.5 w-full rounded-lg border border-line bg-white py-1.5 text-[12px] font-semibold text-ink-soft hover:border-[#1765E8] hover:text-ink">◎ Activer la sélection</button>}
+      </div>
+      <Groupe titre="Couleur principale">
+        <Couleur libelle="Couleur du site" valeur={coul} changer={(c) => c && g([M.opCouleurSite(c, coul)], `Couleur du site : ${c}`, "reglages")} />
+      </Groupe>
+      <Groupe titre="Polices">
+        {[["Titres", titres, polices.titres, (v) => g([M.opPolices(null, v)], `Police des titres : ${v}`, "reglages")], ["Texte", texte, polices.texte, (v) => g([M.opPolices(v, null)], `Police du texte : ${v}`, "reglages")]].map(([l, v, liste, f]) => (
+          <label key={l} className="flex items-center gap-2 rounded-lg border border-line bg-white px-2 py-1.5">
+            <span className="w-12 shrink-0 text-[11.5px] text-ink-faint">{l}</span>
+            <select value={v} onChange={(e) => e.target.value && f(e.target.value)} className="min-w-0 flex-1 bg-transparent text-[12.5px] text-ink outline-none" style={v ? { fontFamily: `"${v}", system-ui` } : undefined}>
+              <option value="">{v || "Police du thème"}</option>
+              {liste.filter((x) => x !== v).map((x) => <option key={x} value={x}>{x}</option>)}
+            </select>
+          </label>))}
+      </Groupe>
+      <Groupe titre="Tous les boutons">
+        <Couleur libelle="Fond des boutons" valeur={null} actuel={coul} changer={(c) => c && g([M.opStyleGlobal("boutons", { fond: c }, null, "tout")], `Tous les boutons en ${c}`, "boutons")} />
+        <div className="flex gap-1.5">
+          <Bascule onClick={() => g([M.opStyleGlobal("boutons", { arrondi: 0 }, null, "tout")], "Tous les boutons carrés", "boutons")}>Carrés</Bascule>
+          <Bascule onClick={() => g([M.opStyleGlobal("boutons", { arrondi: 10 }, null, "tout")], "Tous les boutons légèrement arrondis", "boutons")}>Arrondis</Bascule>
+          <Bascule onClick={() => g([M.opStyleGlobal("boutons", { arrondi: 999 }, null, "tout")], "Tous les boutons en pilule", "boutons")}>Pilule</Bascule>
+        </div>
+      </Groupe>
+      <div className="px-4 py-3.5 text-[11.5px] leading-relaxed text-ink-faint">Tout se fait aussi en parlant à Mingoo : « mets la couleur du site en vert », « tous les boutons en pilule ».</div>
     </div>
   );
 }

@@ -2,7 +2,8 @@
 // Une fois en ligne, le créateur entre dans l'interface complète de Bingoo!.
 import { opTexte, opsOrdre, opStyle, opLien, opDupliquer, opSupprimer } from "../lib/operationsManuelles.js";
 import { PanneauStructure, PanneauHistorique, PanneauNavigation, BandeauHistorique } from "../components/AtelierPanneaux.jsx";
-import Inspecteur from "../components/Inspecteur.jsx";
+import Inspecteur, { ReglagesSite } from "../components/Inspecteur.jsx";
+import * as OpsM from "../lib/operationsManuelles.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import ChantierVivant from "../components/ChantierVivant";
 import { Navigate, useNavigate } from "react-router-dom";
@@ -1099,6 +1100,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
   return (
     <div className={cx("flex h-screen flex-col bg-[#FAF9F6]", atelier && "atelier-sombre")}>
       {atelier && <style>{STYLE_SOMBRE}</style>}
+      {studio && <style>{`button[aria-label="Ouvrir l'aide"],button[aria-label="Fermer l'aide"]{display:none!important}`}</style>}
       {/* Barre du haut */}
       <header className={cx("flex h-14 shrink-0 items-center gap-2 sm:gap-3 px-3 sm:px-4 text-white", atelier ? "bg-[#26282C] border-b border-[#34373C]" : "bg-[#0B1B33]")}>
         <span className="flex items-center"><Logo inverse height={24} /></span>
@@ -1160,9 +1162,9 @@ export function Chantier({ ws, nav, init, atelier = false }) {
           <div ref={fil} hidden={atelier && !studio && panneau !== "chat"} className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-5">
             {atelier ? (
               <Bingoo>
-                <p>Bienvenue dans l'atelier de <b>{nom || quoiProjet}</b>. {fini ? "Essaie-le à droite, puis dis-moi ce que tu veux changer, en une phrase." : "J'ouvre ton SaaS…"}</p>
+                <p>{studio ? <>Je suis prêt. Sélectionne un élément ou dis-moi ce que tu veux changer sur <b>{nom || quoiProjet}</b>, je m'en occupe.</> : <>Bienvenue dans l'atelier de <b>{nom || quoiProjet}</b>. {fini ? "Essaie-le à droite, puis dis-moi ce que tu veux changer, en une phrase." : "J'ouvre ton SaaS…"}</>}</p>
                 {fini && estSite && Array.isArray(spec?.site?.a_renseigner) && spec.site.a_renseigner.length > 0 && <div className="mt-3 space-y-1.5">{spec.site.a_renseigner.map((x) => <button key={x.id} type="button" onClick={() => { setDemande(x.phrase); setPanneau("chat"); setTimeout(() => { saisieRef.current?.focus(); const n = x.phrase.length; saisieRef.current?.setSelectionRange?.(n, n); }, 30); }} className="flex w-full items-center justify-between gap-3 rounded-lg border border-[#E7C98B] bg-[#FFF8E8] px-3 py-2 text-left text-[13px] font-medium text-[#7A5600] hover:border-[#C9A24D]"><span>À faire : {x.texte}</span><span className="shrink-0 underline">Renseigner</span></button>)}</div>}
-                {fini && <div className="mt-3 flex flex-wrap gap-1.5">{(estSite ? IDEES_SITE : IDEES_SAAS).map((x) => <button key={x} onClick={() => { setEcran(""); envoyer(x); }} disabled={occupe} className="rounded-full border border-line bg-white px-3 py-1.5 text-[12.5px] font-medium hover:border-ink-faint disabled:opacity-50">{x}</button>)}</div>}
+                {fini && <div className="mt-3 flex flex-wrap gap-1.5">{(estSite ? IDEES_SITE : IDEES_SAAS).slice(0, studio ? 3 : 99).map((x) => <button key={x} onClick={() => { setEcran(""); envoyer(x); }} disabled={occupe} className="rounded-full border border-line bg-white px-3 py-1.5 text-[12.5px] font-medium hover:border-ink-faint disabled:opacity-50">{x}</button>)}</div>}
               </Bingoo>
             ) : <>
             {questions ? (
@@ -1429,11 +1431,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
               editer: () => { try { cadreRef.current?.contentWindow?.postMessage({ type: "bingoo-atelier-editer" }, "*"); } catch (_) { /* rien */ } },
               demander: () => { if (!studio) setPanneau("chat"); saisieRef.current?.focus(); },
             }} />
-            : <div className="px-4 py-5 text-[13px] leading-relaxed text-ink-soft">
-              <p>Choisis l'outil <b className="text-ink">◎ Sélectionner</b>, puis clique sur un élément de l'aperçu : ses réglages s'affichent ici.</p>
-              <p className="mt-3 text-ink-faint">En vue téléphone, les réglages ne changent que l'affichage sur téléphone.</p>
-              {outil !== "pointer" && <button type="button" onClick={() => setOutil("pointer")} className="mt-4 w-full rounded-lg border border-line bg-white py-2 text-[12.5px] font-semibold text-ink hover:border-[#1765E8]">◎ Sélectionner un élément</button>}
-            </div>}
+            : <ReglagesSite spec={spec} geste={geste} M={OpsM} occupe={occupe} polices={{ titres: POLICES_TITRES, texte: POLICES_TEXTE }} choisir={outil !== "pointer" ? () => setOutil("pointer") : null} />}
         </aside>}
       </div>
     </div>
