@@ -13,6 +13,8 @@ import { poserIds, poserIdsSpec, retirerIds, balises, sectionsDuSite } from "../
 const dir = mkdtempSync(join(tmpdir(), "moteur-"));
 await build({ entryPoints: ["supabase/functions/_shared/atelier-commandes.ts"], bundle: true, format: "esm", platform: "neutral", outfile: join(dir, "ac.mjs"), logLevel: "error" });
 const { executer } = await import(pathToFileURL(join(dir, "ac.mjs")).href);
+await build({ entryPoints: ["supabase/functions/_shared/atelier-historique.ts"], bundle: true, format: "esm", platform: "neutral", outfile: join(dir, "ah.mjs"), logLevel: "error" });
+const { historiqueDe, nettoyer } = await import(pathToFileURL(join(dir, "ah.mjs")).href);
 
 const tousIds = (spec) => sectionsDuSite(spec).flatMap(({ section }) => balises(section.html).map((b) => b.bx));
 const sansIds = (h) => h.replace(/\sdata-bx="[a-z0-9]+"/gi, "");
@@ -96,4 +98,22 @@ test("svg : seule la balise svg reçoit un identifiant, jamais son dessin", () =
   const h = poserIds('<div><svg viewBox="0 0 2 2"><path d="M0 0"/><circle r="1"/></svg><p>x</p></div>', "t");
   assert.equal((h.match(/data-bx/g) ?? []).length, 3);
   assert.ok(!/<path[^>]*data-bx/.test(h) && !/<circle[^>]*data-bx/.test(h));
+});
+
+test("historique : seulement les cibles touchées, aucune donnée sensible", () => {
+  const spec = RESTO();
+  spec.site.integrations = { calendly: "https://calendly.com/x", stripe_cle: "sk_live_51Habcdef" };
+  spec.paiement = { secret: "whsec_abcdef123" };
+  const avant = poserIdsSpec(spec), h1 = element(avant, (b) => b.nom === "h1");
+  const sec = sectionsDuSite(avant)[1].section;
+  sec.html = sec.html.replace("</section>", '<p>Notre clé sk_live_51Hxyz123 et whsec_9988aa</p></section>');
+  const ops = [{ op: "style", cible: { section: h1.section, tag: "h1", index: 0, bx: h1.bx }, media: "tout", css: { couleur: "#AA0000" } }, { op: "section-masquer", page: "accueil", id: sec.id }, { op: "section-restaurer", version: 3, _source: avant }];
+  const apres = executer(avant, ops.slice(0, 2)).spec;
+  const h = historiqueDe(avant, apres, ops), tout = JSON.stringify(h);
+  assert.ok(h.cibles.includes(h1.bx) && h.cibles.includes("partie:" + sec.id));
+  assert.ok(!/sk_live_|whsec_|calendly|integrations|"paiement"|_source/.test(tout), "ni clé, ni intégration, ni réglage de paiement, ni copie du site");
+  assert.match(h.avant[h1.bx].html, /^<h1\b/); assert.equal(h.apres[h1.bx].styles[0].css.couleur, "#AA0000");
+  assert.equal(h.avant["partie:" + sec.id].cache, false); assert.equal(h.apres["partie:" + sec.id].cache, true);
+  assert.ok(tout.length < 60000, "taille raisonnable");
+  assert.equal(nettoyer({ a: "rk_live_abc123", integrations: { x: 1 } }).a, "[retiré]");
 });

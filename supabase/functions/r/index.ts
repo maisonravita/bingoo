@@ -1703,10 +1703,29 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       } catch (e3) { console.error("remplissage de page", (e3 as Error)?.message); }
       const version = Number(a!.version ?? 0) + 1;
       // « Tu ne paies jamais nos erreurs » : annulée dans les 48 h, cette modification est rendue (route restaurer)
-      // Écriture seulement si la version n'a pas bougé depuis la lecture (deux demandes simultanées : une seule passe)
-      const { data: ecrit, error: errEcrit } = await admin.from("saas_apps").update({ spec: r.spec, version, maj: new Date().toISOString(), ...(fact ? { paiement_modif: { version_avant: Number(a!.version ?? 0), at: fact.at } } : {}) }).eq("id", app.id).eq("version", Number(a!.version ?? 0)).select("id");
-      if (errEcrit) { await rendre(); throw new HttpError(500, "La modification n'a pas pu être enregistrée : rien n'a été changé ni décompté. Réessaie."); }
-      if (!ecrit?.length) { await rendre(); throw new HttpError(409, CONFLIT); }
+      // Écriture : la modification du site ET son historique dans UNE transaction (fonction atelier_enregistrer), avec la
+      // version attendue et la clé anti-rejeu du geste. Tant que la migration n'est pas appliquée, écriture conditionnelle seule.
+      const cle = typeof b.cle === "string" && /^[A-Za-z0-9_-]{8,80}$/.test(b.cle) ? b.cle : null;
+      const { historiqueDe } = await import("../_shared/atelier-historique.ts");
+      const h = historiqueDe(a!.spec, r.spec, ops);
+      const paiementModif = fact ? { version_avant: Number(a!.version ?? 0), at: fact.at } : null;
+      const { data: enr, error: errRpc } = await admin.rpc("atelier_enregistrer", {
+        p_app: app.id, p_workspace: ws.id, p_version_attendue: Number(a!.version ?? 0), p_spec: r.spec, p_auteur: manuel ? "client" : "mingoo", p_user: userId ?? null,
+        p_resume: (r.faits.join(" ; ") || ops.map((o: any) => o?.op).join(", ") || "modification").slice(0, 300), p_ops: h.ops, p_cibles: h.cibles, p_avant: h.avant, p_apres: h.apres,
+        p_cle: cle, p_paiement_modif: paiementModif, p_annule: Number.isInteger(b.annule) ? b.annule : null });
+      const sansFonction = errRpc && /PGRST202|42883|atelier_enregistrer/.test(`${(errRpc as any).code ?? ""} ${errRpc.message ?? ""}`);
+      if (errRpc && !sansFonction) { await rendre(); console.error("atelier_enregistrer", errRpc.message); throw new HttpError(500, "La modification n'a pas pu être enregistrée : rien n'a été changé ni décompté. Réessaie."); }
+      if (!errRpc) {
+        const st = (enr as any)?.statut;
+        if (st === "deja") { await rendre(); return { ok: true, deja: true, version_avant: Number((enr as any).version) - 1, version: Number((enr as any).version), faits: ["déjà enregistré (demande reçue deux fois)"] }; }
+        if (st === "conflit") { await rendre(); throw new HttpError(409, CONFLIT); }
+        if (st === "espace" || st === "introuvable") { await rendre(); throw new HttpError(403, "Ce projet n'appartient pas à cet espace."); }
+        if (st !== "ok") { await rendre(); throw new HttpError(500, "La modification n'a pas pu être enregistrée : rien n'a été changé ni décompté."); }
+      } else {
+        const { data: ecrit, error: errEcrit } = await admin.from("saas_apps").update({ spec: r.spec, version, maj: new Date().toISOString(), ...(paiementModif ? { paiement_modif: paiementModif } : {}) }).eq("id", app.id).eq("version", Number(a!.version ?? 0)).select("id");
+        if (errEcrit) { await rendre(); throw new HttpError(500, "La modification n'a pas pu être enregistrée : rien n'a été changé ni décompté. Réessaie."); }
+        if (!ecrit?.length) { await rendre(); throw new HttpError(409, CONFLIT); }
+      }
       await log(ws.id, "app_reglage", `Atelier : ${r.faits.join(" ; ").slice(0, 200)}`);
       return { ok: true, version_avant: Number(a!.version ?? 0), version, faits: r.faits };
     }

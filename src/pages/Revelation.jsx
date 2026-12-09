@@ -4,7 +4,7 @@ import { opTexte, opsOrdre } from "../lib/operationsManuelles.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import ChantierVivant from "../components/ChantierVivant";
 import { Navigate, useNavigate } from "react-router-dom";
-import { fn, supabase } from "../lib/supabase";
+import { fn, supabase, fnAtelier } from "../lib/supabase";
 import { useWs } from "../lib/ws";
 import { cx } from "../lib/utils";
 import { useToast } from "../components/ui";
@@ -571,8 +571,9 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     // Geste manuel sur un site : les opérations du moteur central, envoyées comme celles du chat (même historique, même
     // annulation, même contrôle de version) ; seul le décompte reste celui d'une retouche
     const gesteManuel = async (ops, libelle, n, versionAvant, cleGeste) => {
+      setEchanges((l) => l.map((x, k) => (k === n ? { ...x, etat: "encours-sansia" } : x)));
       try {
-        const res = await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "commandes", ops, source: "manuel", cle_geste: String(cleGeste ?? "").slice(0, 40), version_attendue: app.version ?? 0 });
+        const res = await fnAtelier({ workspace_id: ws.id, app_id: app.id, quoi: "commandes", ops, source: "manuel", cle_geste: String(cleGeste ?? "").slice(0, 40), version_attendue: app.version ?? 0 }, { attente: (x) => setEchanges((l) => l.map((y, k) => (k === n ? { ...y, etat: "encours-sansia", info: x ? "Connexion perdue : ta modification est gardée et repart dès que le réseau revient." : undefined } : y))) });
         const faits = res.faits?.length ? res.faits : [libelle];
         pileAnnuler.current.push({ avant: res.version_avant, apres: res.version, version_avant: res.version_avant, faits, texte: libelle, ops, cle: null, candidats: [] }); pileRetablir.current = [];
         setEchanges((l) => l.map((x, k) => (k === n ? { ...x, etat: "ok", faits, versionAvant: res.version_avant ?? versionAvant, sansIA: true, annulable: true } : x))); majConso(); await recharger();
@@ -845,7 +846,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     ajouter({ etat: "encours-sansia" }); setOccupe(true);
     const maj = (o) => setEchanges((l) => l.map((x, k) => (k === n ? { ...x, ...o } : x)));
     try {
-      const res = await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "commandes", ops: r.ops, version_attendue: app.version ?? 0, ...(opts.depuis ? { depuis: opts.depuis } : {}) }); majConso();
+      const res = await fnAtelier({ workspace_id: ws.id, app_id: app.id, quoi: "commandes", ops: r.ops, version_attendue: app.version ?? 0, ...(opts.depuis ? { depuis: opts.depuis } : {}) }, { attente: (x) => maj(x ? { etat: "encours-sansia", info: "Connexion perdue : ta modification est gardée et repart dès que le réseau revient." } : { info: undefined }) }); majConso();
       if (res.publie && !res.version) { maj({ etat: "ok", faits: r.faits, sansIA: true }); await recharger(); faitsRef.current = {}; return true; }
       faitsRef.current = {};
       if (res.liens) { attenteRef.current = { texte: t, candidats: [], liens: true, choix: [{ label: "Supprimer quand même", texte: t, confirmeLiens: true }, { label: "Plutôt la retirer du menu", texte: t.replace(/\b(supprime|efface|enl[eè]ve|vire)\b/i, "retire") + " du menu" }] }; maj({ etat: "choix", question: `Cette page est reliée depuis ${res.liens.length} endroit${res.liens.length > 1 ? "s" : ""} du site (${res.liens.slice(0, 3).join(", ")}). Si je la supprime, ces liens mèneront à l'accueil.`, choix: [{ label: "Supprimer quand même", texte: t, confirmeLiens: true }, { label: "Plutôt la retirer du menu", texte: t.replace(/\b(supprime|efface|enl[eè]ve|vire)\b/i, "retire") + " du menu" }] }); return true; }
@@ -1125,7 +1126,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
                         <button onClick={() => { setEchanges((l) => l.filter((_, k) => k !== i)); setDemande(x.attente.texte); saisieRef.current?.focus(); }} className="rounded-lg border border-line bg-white px-3.5 py-1.5 text-[13px] font-semibold">Changer ma demande</button>
                       </div> : <p className="mt-2 text-[12.5px] text-ink-faint">Plan lancé ↓</p>}
                     </div>
-                    : x.etat === "encours-sansia" ? <p className="flex items-center gap-2.5 text-ink-soft"><Coche ok={false} />J'applique…</p>
+                    : x.etat === "encours-sansia" ? <p className="flex items-center gap-2.5 text-ink-soft"><Coche ok={false} />{x.info || "J'applique…"}</p>
                     : x.etat === "reponse" ? <div className="text-[13.5px]"><p className="whitespace-pre-line">{x.reponse}</p>{x.choix?.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{x.choix.map((c, k) => <button key={k} disabled={occupe} onClick={async () => { if (c.remplir) { setDemande(c.remplir); saisieRef.current?.focus(); return; }
                       if (c.action === "ouvrir") { window.open(lien, "_blank", "noopener"); return; }
                       if (c.action === "videos") { location.hash = "#/explorer/motion"; return; }
