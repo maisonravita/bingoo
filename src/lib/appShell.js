@@ -246,7 +246,9 @@ const hexDe = (r) => "#" + r.map((x) => Math.max(0, Math.min(255, x)).toString(1
 function aplatSansPhoto(img) {
   const tmp = document.createElement("span"); tmp.style.color = "var(--c, #4F46E5)"; document.body.appendChild(tmp);
   const base = rgbDe(getComputedStyle(tmp).color); tmp.remove();
-  const k = N_SANS_PHOTO++, noir = [12, 12, 14], blanc = [255, 255, 255];
+  // 9 déc. 2026 : le motif dépend de la place de l'image dans la page (ordre du document), plus de l'ordre d'arrivée des
+  // erreurs de chargement, qui variait d'un affichage à l'autre (le même site ne se dessinait pas deux fois pareil)
+  const rang = Array.prototype.indexOf.call(document.images, img), k = rang >= 0 ? rang : N_SANS_PHOTO++, noir = [12, 12, 14], blanc = [255, 255, 255];
   // 7 déc. 2026 (Jean : « pourquoi ça met le fond noir ») : l'aplat n'était jamais plus clair que 55 % de noir, donc noir dès que la
   // couleur de marque est sombre. Maintenant on n'assombrit que le nécessaire pour que le texte blanc posé dessus reste lisible.
   const lum = (r) => { const f = (v) => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(r[0]) + .7152 * f(r[1]) + .0722 * f(r[2]); };
