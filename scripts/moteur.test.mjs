@@ -14,7 +14,7 @@ const dir = mkdtempSync(join(tmpdir(), "moteur-"));
 await build({ entryPoints: ["supabase/functions/_shared/atelier-commandes.ts"], bundle: true, format: "esm", platform: "neutral", outfile: join(dir, "ac.mjs"), logLevel: "error" });
 const { executer } = await import(pathToFileURL(join(dir, "ac.mjs")).href);
 await build({ entryPoints: ["supabase/functions/_shared/atelier-historique.ts"], bundle: true, format: "esm", platform: "neutral", outfile: join(dir, "ah.mjs"), logLevel: "error" });
-const { historiqueDe, nettoyer } = await import(pathToFileURL(join(dir, "ah.mjs")).href);
+const { historiqueDe, nettoyer, annuler, ConflitAnnulation } = await import(pathToFileURL(join(dir, "ah.mjs")).href);
 
 const tousIds = (spec) => sectionsDuSite(spec).flatMap(({ section }) => balises(section.html).map((b) => b.bx));
 const sansIds = (h) => h.replace(/\sdata-bx="[a-z0-9]+"/gi, "");
@@ -110,10 +110,10 @@ test("historique : seulement les cibles touchées, aucune donnée sensible", () 
   const ops = [{ op: "style", cible: { section: h1.section, tag: "h1", index: 0, bx: h1.bx }, media: "tout", css: { couleur: "#AA0000" } }, { op: "section-masquer", page: "accueil", id: sec.id }, { op: "section-restaurer", version: 3, _source: avant }];
   const apres = executer(avant, ops.slice(0, 2)).spec;
   const h = historiqueDe(avant, apres, ops), tout = JSON.stringify(h);
-  assert.ok(h.cibles.includes(h1.bx) && h.cibles.includes("partie:" + sec.id));
+  assert.ok(h.cibles.includes(`style:bx:${h1.bx}`) && h.cibles.includes("place:" + sec.id), h.cibles.join(","));
   assert.ok(!/sk_live_|whsec_|calendly|integrations|"paiement"|_source/.test(tout), "ni clé, ni intégration, ni réglage de paiement, ni copie du site");
-  assert.match(h.avant[h1.bx].html, /^<h1\b/); assert.equal(h.apres[h1.bx].styles[0].css.couleur, "#AA0000");
-  assert.equal(h.avant["partie:" + sec.id].cache, false); assert.equal(h.apres["partie:" + sec.id].cache, true);
+  assert.equal(h.apres[`style:bx:${h1.bx}`][0].css.couleur, "#AA0000");
+  assert.equal(h.avant["place:" + sec.id].cache, false); assert.equal(h.apres["place:" + sec.id].cache, true);
   assert.ok(tout.length < 60000, "taille raisonnable");
   assert.equal(nettoyer({ a: "rk_live_abc123", integrations: { x: 1 } }).a, "[retiré]");
 });
@@ -154,4 +154,63 @@ test("site non activé : le moteur se comporte exactement comme avant (aucun ide
   const r = executer(spec, [{ op: "style", cible: { section: sec.id, tag: "h2", index: 0 }, media: "tout", css: { couleur: "#AA0000" } }, { op: "section-dupliquer", id: sec.id }]);
   const n = (JSON.stringify(r.spec).match(/data-bx=/g) ?? []).length;
   assert.equal(n, 1, "seul l'élément retouché reçoit un identifiant, comme avant le moteur central ; la copie n'en a pas");
+});
+
+// ───── Annulation individuelle
+const jsonb = (o) => JSON.parse(JSON.stringify(o, (k, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().reverse().map((x) => [x, v[x]])) : v)));
+function journal() { const L = []; return { L, faire(spec, ops) { const r = executer(spec, ops).spec, h = historiqueDe(spec, r, ops); L.push(jsonb(h)); return r; } }; }
+const textePartie = (spec, id) => sectionsDuSite(spec).find((x) => x.section.id === id)?.section.html ?? "";
+
+test("annuler une action précise garde les suivantes qui touchent d'autres éléments", () => {
+  const j = journal(); let s = poserIdsSpec(SALON());
+  const h1 = element(s, (b) => b.nom === "h1"), p = element(s, (b, t, sec) => b.nom === "p" && sec.id !== h1.section);
+  s = j.faire(s, [{ op: "style", cible: { section: h1.section, tag: "h1", index: 0, bx: h1.bx }, media: "tout", css: { couleur: "#AA0000" } }]);
+  const avantTexte = textePartie(s, p.section);
+  s = j.faire(s, [{ op: "texte", cible: { section: p.section, tag: "p", index: 0, bx: p.bx, texte: "" }, avant: "", apres: "Texte gardé" }].map((o) => ({ ...o, avant: (sectionsDuSite(s).find((x) => x.section.id === p.section).section.html.match(new RegExp(`data-bx="${p.bx}"[^>]*>([^<]{3,})`)) ?? [])[1] ?? "x" })));
+  assert.ok(textePartie(s, p.section) !== avantTexte, "le texte a bien changé");
+  const s2 = annuler(s, j.L[0]);
+  assert.ok(!(s2.site.styles ?? []).some((r) => r.bx === h1.bx), "la couleur du titre est annulée");
+  assert.equal(textePartie(s2, p.section), textePartie(s, p.section), "le texte modifié ensuite est gardé");
+});
+
+test("annuler une action dont l'élément a été retouché depuis : conflit, rien ne change", () => {
+  const j = journal(); let s = poserIdsSpec(SALON()); const h1 = element(s, (b) => b.nom === "h1"), c = { section: h1.section, tag: "h1", index: 0, bx: h1.bx };
+  s = j.faire(s, [{ op: "style", cible: c, media: "tout", css: { couleur: "#AA0000" } }]);
+  s = j.faire(s, [{ op: "style", cible: c, media: "tout", css: { couleur: "#0000AA" } }]);
+  assert.throws(() => annuler(s, j.L[0]), (e) => e instanceof ConflitAnnulation && e.cibles.includes(`style:bx:${h1.bx}`));
+  // On annule d'abord la plus récente, puis la première : tout revient comme au début
+  const s1 = annuler(s, j.L[1]), s0 = annuler(s1, j.L[0]);
+  assert.ok(!(s0.site.styles ?? []).some((r) => r.bx === h1.bx));
+});
+
+test("annuler : partie supprimée, déplacée, masquée, dupliquée, ajoutée — chacune revient exactement", () => {
+  const base = poserIdsSpec(RESTO()), secs = base.site.page.sections.map((x) => x.id), id = secs[2], id2 = secs[3];
+  for (const ops of [[{ op: "section-supprimer", page: "accueil", id }], [{ op: "section-deplacer", page: "accueil", id, vers: "bas" }], [{ op: "section-masquer", page: "accueil", id }], [{ op: "section-dupliquer", page: "accueil", id: id2 }]]) {
+    const j = journal(); const s = j.faire(base, ops);
+    assert.deepEqual(annuler(s, j.L[0]).site.page.sections, base.site.page.sections, ops[0].op);
+  }
+});
+
+test("annuler : pages (ajouter, renommer, supprimer, déplacer) et réglages (couleur du site, formulaire)", () => {
+  let base = poserIdsSpec(executer(SALON(), [{ op: "page-ajouter", titre: "Tarifs", menu: true }, { op: "page-ajouter", titre: "Équipe", menu: true }]).spec);
+  for (const ops of [[{ op: "page-ajouter", titre: "Contact" }], [{ op: "page-renommer", slug: "tarifs", titre: "Prix" }], [{ op: "page-supprimer", slug: "tarifs", liens: "retirer" }], [{ op: "page-deplacer", slug: "equipe", ref: "tarifs", ou: "avant" }], [{ op: "formulaire", sans: ["telephone"], merci: "Merci !" }], [{ op: "reglage", police: "Montserrat" }]]) {
+    const j = journal(); const s = j.faire(base, ops);
+    const r = annuler(s, j.L[0]);
+    assert.deepEqual(jsonb(r), jsonb(base), ops[0].op);
+  }
+});
+
+test("annuler une annulation remet l'action (rétablir)", () => {
+  const j = journal(); const base = poserIdsSpec(RESTO()), id = base.site.page.sections[2].id;
+  const s = j.faire(base, [{ op: "section-masquer", page: "accueil", id }]);
+  const r = annuler(s, j.L[0]); const h = jsonb(historiqueDe(s, r, [])); const re = annuler(r, h);
+  assert.deepEqual(jsonb(re.site.page.sections), jsonb(s.site.page.sections));
+});
+
+test("annuler le changement de couleur du site (couleur remplacée dans toutes les parties)", () => {
+  const base = poserIdsSpec(SALON()), html = JSON.stringify(base.site.page.sections), ancien = (html.match(/#[0-9a-fA-F]{6}/g) ?? []).find((x) => (html.split(x).length > 3));
+  assert.ok(ancien, "une couleur d'accent présente dans le site");
+  const j = journal(); const s = j.faire(base, [{ op: "reglage", couleur: "#1D4ED8", ancien }]);
+  assert.notDeepEqual(s.site.page.sections, base.site.page.sections);
+  assert.deepEqual(jsonb(annuler(s, j.L[0])), jsonb(base));
 });

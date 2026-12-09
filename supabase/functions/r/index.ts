@@ -1642,6 +1642,37 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
         ia_disponible: !estGratuit(ws.plan) && !(await (await import("../_shared/core.ts")).iaEnPanne(ws.id)),
       } };
     }
+    // Moteur central : annuler UNE action de l'historique (ou rétablir une action annulée, en annulant son annulation).
+    // Gratuit. Les actions plus récentes qui touchent d'autres éléments sont gardées ; si l'une touche les mêmes, rien ne
+    // change et la liste de ces actions est rendue pour que la personne choisisse.
+    if (b.quoi === "operation-annuler") {
+      const { data: a } = await admin.from("saas_apps").select("spec, version").eq("id", app.id).single();
+      if ((a?.spec as any)?.site?.moteur !== "central") throw new HttpError(400, "L'historique détaillé n'est pas encore activé sur ce site.");
+      const opId = Number(b.operation); if (!Number.isInteger(opId)) throw new HttpError(400, "Action inconnue");
+      const { data: op } = await admin.from("saas_app_operations").select("id, cibles, avant, apres, resume, annule").eq("id", opId).eq("app_id", app.id).maybeSingle();
+      if (!op) throw new HttpError(404, "Cette action n'est plus dans l'historique.");
+      const { data: dejaAnnulee } = await admin.from("saas_app_operations").select("id").eq("app_id", app.id).eq("annule", opId).limit(1);
+      if (dejaAnnulee?.length) return { ok: true, deja: true, faits: ["déjà annulée"] };
+      const H = await import("../_shared/atelier-historique.ts");
+      let spec: any;
+      try { spec = H.annuler(a!.spec, op as any); }
+      catch (e) {
+        if (!(e instanceof H.ConflitAnnulation)) throw e;
+        const { data: suiv } = await admin.from("saas_app_operations").select("id, resume, at, cibles").eq("app_id", app.id).gt("id", opId).order("id", { ascending: false }).limit(100);
+        const touchees = (suiv ?? []).filter((x: any) => (x.cibles ?? []).some((c: string) => e.cibles.includes(c))).map((x: any) => ({ id: x.id, resume: x.resume, at: x.at }));
+        return { conflit: true, cibles: e.cibles, suivantes: touchees, message: e.cibles.includes("trop_grand") || e.cibles.includes("donnees_retirees") ? "Cette action ne peut pas être annulée seule : reviens à une version précédente depuis l'historique des versions." : `Des actions plus récentes ont modifié les mêmes éléments (${touchees.length}). Annule-les d'abord, ou garde tout tel quel.` };
+      }
+      const h = H.historiqueDe(a!.spec, spec, []);
+      const { data: enr, error } = await admin.rpc("atelier_enregistrer", { p_app: app.id, p_workspace: ws.id, p_version_attendue: Number(a!.version ?? 0), p_spec: spec, p_auteur: "client", p_user: userId ?? null,
+        p_resume: `Annulé : ${String(op.resume).slice(0, 280)}`, p_ops: [{ op: "annuler", operation: opId }], p_cibles: h.cibles, p_avant: h.avant, p_apres: h.apres,
+        p_cle: typeof b.cle === "string" && /^[A-Za-z0-9_-]{8,80}$/.test(b.cle) ? b.cle : null, p_paiement_modif: null, p_annule: opId });
+      if (error) throw new HttpError(500, "L'annulation n'a pas pu être enregistrée : rien n'a changé.");
+      const st = (enr as any)?.statut;
+      if (st === "conflit") throw new HttpError(409, "Ce site vient d'être modifié ailleurs : recharge l'aperçu, puis réessaie.");
+      if (st !== "ok" && st !== "deja") throw new HttpError(500, "L'annulation n'a pas pu être enregistrée : rien n'a changé.");
+      await log(ws.id, "app_reglage", `Atelier : annulé « ${String(op.resume).slice(0, 120)} »`);
+      return { ok: true, version: Number((enr as any).version), faits: [`annulé : ${op.resume}`] };
+    }
     if (b.quoi === "commandes") {
       await quota(ws.id, "edition_directe", 300);
       const { executer, ErreurCommande } = await import("../_shared/atelier-commandes.ts");
