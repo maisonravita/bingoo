@@ -776,7 +776,8 @@ export function rattacher(morceaux) {
 export function analyser(texte, ctx0 = {}) {
   const ctx = { ...ctx0, pages: [...(ctx0.pages ?? [])] };
   // Un titre de partie qui contient une virgule (« Fait minute, fait maison ») reste un seul nom : la virgule ne coupe pas la demande
-  for (const sx of ctx0.inv?.sections ?? []) if (sx?.titre && /,/.test(sx.titre)) texte = String(texte).replace(new RegExp(sx.titre.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), sx.titre.replace(/,/g, " "));
+  // (hors citations : un texte entre guillemets reste exactement tel qu'il a été écrit)
+  for (const sx of ctx0.inv?.sections ?? []) if (sx?.titre && /,/.test(sx.titre)) { const re = new RegExp(sx.titre.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"); texte = String(texte).split(/(«[^»]*»|“[^”]*”|"[^"]*")/).map((m, i) => (i % 2 ? m : m.replace(re, sx.titre.replace(/,/g, " ")))).join(""); }
   const blocs = rattacher(decouper(texte)), morceaux = blocs.map((b) => b.texte); if (!morceaux.length) return { inconnu: true, compris: [] };
   ctx.contraintes = blocs.flatMap((b) => b.contraintes);
   const ops = [], faits = [], compris = [], renomme = new Map(); let apercu = null;
