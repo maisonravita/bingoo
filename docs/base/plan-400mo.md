@@ -52,3 +52,4 @@ Ces estimations reposent sur les tailles mesurées aujourd'hui ; le gain réel d
 - Copie hors base des séries avant tout vidage : robot, mode « sauvegarde-base », vérifiée jour par jour.
 - Appliqué : 1 (notoriété par mois, 0 écart, 0 rang modifié), 2 (index en double), 3 (table de sauvegarde).
   Base : 557 Mo → 464 Mo. Restent possibles : 4 (dgfip_sci, 40 Mo) et 5 (versions 15 → 8, ≈ 12 Mo).
+- 9 déc. 23 h 50 : dgfip_sci supprimée (accord de Jean, ancien Bingoo), copie hors base vérifiée. Base : 423 Mo.
