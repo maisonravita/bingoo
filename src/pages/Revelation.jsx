@@ -5,6 +5,7 @@ import { PanneauStructure, PanneauHistorique, PanneauNavigation, BandeauHistoriq
 import Inspecteur, { ReglagesSite } from "../components/Inspecteur.jsx";
 import { moteurCentral } from "../lib/atelierIds.js";
 import Studio from "../components/studio/Studio.jsx";
+import { briefVariantes } from "../lib/designDirector.js";
 import Calques from "../components/studio/Calques.jsx";
 import * as OpsM from "../lib/operationsManuelles.js";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -1392,6 +1393,12 @@ export function Chantier({ ws, nav, init, atelier = false }) {
         vue={vue} setVue={setVue} annuler={() => envoyer("annule")} retablir={() => envoyer("rétablis")} lienOuvrir={lien}
         partager={<BoutonPartager lien={lien} nom={nom} estSite={estSite} app={app} action={async (corps) => { try { await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, ...corps }); await recharger(); if (corps.quoi === "abandonner") setCle((k) => k + 1); } catch (x) { setEchanges((l) => [...l, { moi: corps.quoi === "publier" ? "Publier mes changements" : "Mode brouillon", etat: "ko", erreur: x.message }]); } }} />}
         quitter={() => nav("/explorer/projets")}
+        variantes={() => {
+          const texte = briefVariantes({ page: pageActive, element: element?.description ?? null, nombre: 3 });
+          setModePlan(true);
+          setDemande(texte);
+          setTimeout(() => { saisieRef.current?.focus(); saisieRef.current?.setSelectionRange?.(texte.length, texte.length); }, 30);
+        }}
         panneau={panneau} setPanneau={setPanneau} focusMingoo={demande}
         contexte={`${contexteMingoo}${vue === "tel" ? " · vue téléphone" : vue === "tab" ? " · vue tablette" : ""}`}
         calques={<Calques arbre={arbre} selection={element?.bx ?? null} occupe={occupe} pages={spec?.site?.pages ?? []} pageActive={pageActive} allerPage={allerPage}
