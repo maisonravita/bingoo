@@ -2356,7 +2356,7 @@ function Racine() {
         };
         for (const [k, v] of Object.entries(css)) {
           if (map[k]) el.style[map[k][0]] = map[k][1](v);
-          else if (k === "bordure") el.style.border = !v || v === "aucune" ? "" : String(v).replace(/^([0-9.]+px)\s+/, "$1 solid ");
+          else if (k === "bordure") el.style.border = !v || v === "aucune" ? "" : String(v).replace(/^([0-9.]+px)\\s+/, "$1 solid ");
           else if (k === "ombre") el.style.boxShadow = !v || v === "aucune" ? "" : v === "forte" ? "0 16px 38px rgba(0,0,0,.24)" : "0 8px 22px rgba(0,0,0,.14)";
         }
         placerChoisi(choisi);
