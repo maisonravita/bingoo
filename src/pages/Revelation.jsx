@@ -1677,7 +1677,8 @@ function QuotaAtteint({ plan, nav, erreur }) {
     </div>
   );
 }
-const estErreurQuota = (e) => /modifications (du|de ton) mois|Il te faut [\\d  ]+ crédit|offre gratuite|choisis? (?:la )?formule|formules Essentiel et Pro|construise ou modifie|comprise dans les formules/i.test(String(e ?? ""));\nconst Moi = ({ children }) => <div className="ml-10 flex justify-end"><p className="rounded-2xl rounded-br-md bg-[#F1EFEA] px-3.5 py-2.5 text-[14.5px] leading-snug">{children}</p></div>;
+const estErreurQuota = (e) => /modifications (du|de ton) mois|Il te faut [\d  ]+ crédit|offre gratuite|choisis? (?:la )?formule|formules Essentiel et Pro|construise ou modifie|comprise dans les formules/i.test(String(e ?? ""));
+const Moi = ({ children }) => <div className="ml-10 flex justify-end"><p className="rounded-2xl rounded-br-md bg-[#F1EFEA] px-3.5 py-2.5 text-[14.5px] leading-snug">{children}</p></div>;
 const Bingoo = ({ children }) => (
   <div className="rise flex gap-2.5">
     <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#1765E8]"><img src={mascotte} alt="" className="h-[17px] w-auto select-none" draggable={false} /></span>
