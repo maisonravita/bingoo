@@ -1,5 +1,5 @@
 import { LANGUES, langueActuelle, choisirLangue } from "../lib/langue";
-import { commencer } from "../lib/invite";
+import { commencer, memoriserMingoo } from "../lib/invite";
 import { useEffect, useRef, useState } from "react";
 import { NOM_MASCOTTE } from "../lib/mascotte";
 import { createPortal } from "react-dom";
@@ -566,6 +566,12 @@ export function IdeeHero({ nav, nb, adresse = false }) {
     if (!/headless/i.test(navigator.userAgent)) compter("idee");
     setBusy(true);
     const vers = url ? "/explorer/copie" : type === "video" ? "/explorer/motion" : "/explorer/idee";
+    memoriserMingoo({
+      idee: t.slice(0, 300),
+      type: url ? "copie" : type,
+      etape: "idee-recue",
+      prochaine: url ? "analyser le site de référence" : "préparer l'aperçu du projet"
+    });
     try {
       if (url) { localStorage.setItem("bingoo-copie", JSON.stringify({ url: t.slice(0, 200), at: Date.now() })); localStorage.removeItem("bingoo-idee"); }
       else { localStorage.setItem("bingoo-idee", JSON.stringify(ideeAGarder(t.slice(0, 300), type, site && type === "site" ? { modele_site: site.id } : {}))); localStorage.removeItem("bingoo-copie"); }
