@@ -1619,7 +1619,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
 
         {/* L'aperçu */}
         <section className="flex min-h-0 flex-1 flex-col p-3 sm:p-4">
-          <div className="at-barre mb-2.5 flex flex-wrap items-center gap-2">
+          <div className={cx("at-barre mb-2.5 flex flex-wrap items-center gap-2", !fini && "hidden")}>
             <div className={cx("flex rounded-lg border border-line bg-white p-0.5 text-[12.5px] font-semibold", atelier && fini && "md:hidden", studio && "hidden")}>
               {[["ordi", "Ordinateur"], ["tel", "Téléphone"]].map(([k, l]) => <button key={k} onClick={() => setVue(k)} className={cx("rounded-md px-2.5 py-1", vue === k ? "bg-ink text-white" : "text-ink-soft")}>{l}</button>)}
             </div>
