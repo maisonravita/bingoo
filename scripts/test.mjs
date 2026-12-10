@@ -352,6 +352,13 @@ await test("compositions : le métier décide, « premier » n'est pas « mer »
   assert.ok(ids("service", "salon de coiffure").has("arche"));
   assert.ok(ids("service", "cabinet d'avocat").has("moitie"));
 });
+await test("signature créative : le choix peut être stable sans uniformiser un métier", () => {
+  const hash = (s) => { let g = 2166136261; for (let i=0;i<s.length;i++){ g ^= s.charCodeAt(i); g = Math.imul(g,16777619); } return () => ((g = Math.imul(g ^ (g >>> 15), 2246822519)) >>> 0) / 4294967296; };
+  const choisir = (nom) => T.choisirComposition({ type:"service", texte:"cabinet d'avocat à Paris", images:true, aleatoire:hash(nom+"|avocat|cabinet d'avocat à Paris") })?.id;
+  assert.equal(choisir("Cabinet Atlas"), choisir("Cabinet Atlas"));
+  const variantes = new Set(["Cabinet Atlas","Cabinet Rivoli","Cabinet Orsay","Cabinet Monceau","Cabinet Vendôme","Cabinet Seine"].map(choisir));
+  assert.ok(variantes.size >= 2, "six projets du même métier ne doivent pas tous recevoir la même composition");
+});
 await test("sections du bas de page : jamais deux voisines identiques, adresse jamais dans un récit", () => {
   const plan = ["hero", "domaine", "vins", "degustation", "visite", "faq", "contact"].map((id) => ({ id, role: id === "contact" ? "closing" : id, marqueurs: id === "vins" ? ["services"] : id === "visite" ? ["adresse"] : [] }));
   for (let i = 0; i < 30; i++) {
