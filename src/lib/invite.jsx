@@ -44,6 +44,7 @@ export function retenirDecisionMingoo(decision = {}) {
   const decisions = [...(Array.isArray(courant.decisions) ? courant.decisions : []), {
     demande: String(decision.demande ?? "").slice(0, 300),
     resultat: String(decision.resultat ?? "").slice(0, 500),
+    type: ["modification", "undo", "redo", "preference"].includes(decision.type) ? decision.type : "modification",
     ecran: String(decision.ecran ?? "").slice(0, 80),
     version: Number.isInteger(decision.version) ? decision.version : null,
     at: Date.now(),

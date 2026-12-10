@@ -901,7 +901,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
           (r.annuler ? pileRetablir : pileAnnuler).current.push(r.annuler ? { ...x, annulation: res?.operation ?? null } : { ...x, operation: res?.operation ?? x.operation });
           const faitHistorique = r.annuler ? `annulé : ${x?.faits?.join(", ") || "dernière modification"}` : `rétabli : ${x?.faits?.join(", ") || "dernière modification"}`;
           ajouter({ etat: "ok", faits: [faitHistorique], sansIA: true });
-          const mem = retenirDecisionMingoo({ demande: t, resultat: faitHistorique, ecran: pageActive ?? "", version: res?.version });
+          const mem = retenirDecisionMingoo({ demande: t, resultat: faitHistorique, type: r.annuler ? "undo" : "redo", ecran: pageActive ?? "", version: res?.version });
           setRelaisMingoo(mem);
           await recharger();
           return true;
@@ -910,7 +910,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
         if (x) (r.annuler ? pileRetablir : pileAnnuler).current.push(x);
         const faitHistorique = r.annuler ? `annulé : ${x?.faits?.join(", ") || "dernière modification"}` : `rétabli : ${x?.faits?.join(", ") || "dernière modification"}`;
         ajouter({ etat: "ok", faits: [faitHistorique] });
-        const mem = retenirDecisionMingoo({ demande: t, resultat: faitHistorique, ecran: pageActive ?? "", version: Number(v) || null });
+        const mem = retenirDecisionMingoo({ demande: t, resultat: faitHistorique, type: r.annuler ? "undo" : "redo", ecran: pageActive ?? "", version: Number(v) || null });
         setRelaisMingoo(mem);
         await recharger();
       } catch (e) { ajouter({ etat: "ko", erreur: e.message }); } finally { setOccupe(false); }
@@ -1003,10 +1003,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
           // Le brouillon vient seulement d'être confié au robot : ne jamais dire « terminé » avant son verdict.
           // Le robot teste le rendu, répare jusqu'à 2 fois si nécessaire, puis publie ou refuse sans exposer une version cassée.
           maj({ etat: frais?.brouillon?._test?.phase === "en_cours" ? "verification" : "ok", credit: r?.credit, faits: fait?.faits ?? [], rates: fait?.rates ?? [], versionAvant, verificationAt: Date.now(), publieA: fait ? new Date(Date.now() - 5000).toISOString() : null });
-          if (fait?.faits?.length) {
-            const mem = retenirDecisionMingoo({ demande: t, resultat: fait.faits.join(" ; "), ecran: cibleEcran, version: frais?.version ?? data?.version });
-            setRelaisMingoo(mem);
-          }
+          if (fait?.faits?.length) maj({ decisionEnAttente: { demande: t, resultat: fait.faits.join(" ; "), ecran: cibleEcran, version: frais?.version ?? data?.version } });
           return;
         }
       }
@@ -1045,9 +1042,10 @@ export function Chantier({ ws, nav, init, atelier = false }) {
       if (x.etat !== "verification" || !x.verificationAt || at + 2000 < x.verificationAt) return x;
       if (dernier.annule) {
         const erreurs = (dernier.erreurs ?? []).map((e) => String(e?.erreur ?? "")).filter(Boolean);
-        return { ...x, etat: "verification-refusee", erreur: erreurs[0] ? `J'ai détecté un problème après la modification : ${erreurs[0]}` : "J'ai détecté un problème après la modification. Je ne l'ai pas mise en ligne.", faits: [] };
+        return { ...x, etat: "verification-refusee", erreur: erreurs[0] ? `J'ai détecté un problème après la modification : ${erreurs[0]}` : "J'ai détecté un problème après la modification. Je ne l'ai pas mise en ligne.", faits: [], decisionEnAttente: null };
       }
-      return { ...x, etat: "ok", verificationOk: true };
+      if (x.decisionEnAttente?.demande || x.decisionEnAttente?.resultat) { const mem = retenirDecisionMingoo(x.decisionEnAttente); setRelaisMingoo(mem); }
+      return { ...x, etat: "ok", verificationOk: true, decisionEnAttente: null };
     }));
   }, [testEnCours, app?.verif?.dernier_atelier?.at]); // eslint-disable-line react-hooks/exhaustive-deps
 

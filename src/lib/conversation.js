@@ -211,7 +211,7 @@ const PRECISIONS = /\b(uniquement |seulement |juste |que )?(sur |en )?(mobile|te
 
 function suite(d, brut, ctx) {
   const H = ctx.historique ?? [], der = H[H.length - 1];
-  const decisions = ctx.decisions ?? [], derniereDecision = decisions[decisions.length - 1];
+  const decisions = ctx.decisions ?? [], derniereDecision = [...decisions].reverse().find((x) => !x?.type || x.type === "modification" || x.type === "preference");
   // Après un rechargement, l'historique technique en mémoire peut être vide alors que Mingoo a conservé les dernières
   // décisions confirmées. Pour « pareil sur… », on peut reprendre la dernière demande sans inventer d'opérations.
   if (!der && derniereDecision && /^(pareil|idem|la meme chose|meme chose|fais (pareil|la meme chose)|pareil pour|et (sur|pour))\b/.test(d)) {
