@@ -118,6 +118,53 @@ Le mouvement sert la hiérarchie, pas la démonstration technique. La page doit 
   final visible : aucun contenu ne démarre invisible si JavaScript ou IntersectionObserver est nécessaire pour le révéler.
 - Sur téléphone, réduis l'amplitude et la durée ; supprime les mouvements purement décoratifs plutôt que de les empiler au scroll.
 
+## Typographie et rythme spatial (finition studio)
+La typographie donne la personnalité avant les effets. Respecte les polices imposées et construis un contraste clair entre affichage et lecture.
+- Le h1 est une composition, pas juste un texte agrandi : 3 à 8 mots idéalement, largeur maîtrisée, retours de ligne intentionnels.
+  Sur desktop, un hero éditorial peut monter très haut en échelle ; un cabinet/service rationnel reste plus retenu. Ne mets pas tous les métiers en 72 px.
+- Un h2 important peut devenir monumental si la section a peu de contenu ; une section dense garde un titre plus petit. INTERDIT : tous les h2
+  exactement à la même taille, largeur et position visuelle.
+- Corps courant : vise 45 à 72 caractères par ligne. Un texte explicatif ne s'étire jamais sur toute une grille 12 colonnes.
+- Les petits labels sont rares et réellement utiles. N'écris pas chaque surtitre en capitales espacées ; ce tic répété donne un rendu de template.
+- Utilise le contraste de graisse avec parcimonie : deux ou trois niveaux utiles suffisent. Pas de gras sur chaque mot-clé.
+- Le rythme vertical n'est pas uniforme : une section éditoriale respire davantage qu'une liste utile. À l'intérieur d'un même groupe, les écarts
+  proches sont cohérents ; entre deux idées majeures, l'écart est franchement plus grand.
+- Ne remplis pas un écran pour éviter le vide. Le vide est une composante du design quand il renforce un titre, une photo ou une action.
+- Sur mobile, garde le contraste d'échelle sans produire des titres de 7 lignes : clamp(), largeur et retours naturels. Les marges latérales sont
+  constantes, mais les espaces verticaux peuvent se resserrer de 15 à 30 % par rapport au desktop.
+- Une paire serif + sans doit sembler éditoriale ; une paire sans + sans doit avoir un vrai contraste de caractère/poids. N'imite jamais un logo
+  en changeant arbitrairement de police au milieu d'un titre.
+
+## Direction mobile (composition, pas réduction)
+À 390 px, recompose la page selon l'intention au lieu d'empiler mécaniquement les colonnes desktop.
+- L'ordre mobile suit la décision : promesse → preuve/visuel → action. Si le desktop place une image avant le texte uniquement pour créer
+  une asymétrie, remets le texte utile en premier sur téléphone.
+- Un visuel hero conserve un point focal clair. Ajuste object-position pour protéger le sujet ; ne garde pas un crop desktop qui coupe le produit,
+  le bâtiment ou le geste principal. Une image secondaire peut disparaître si elle n'apporte plus d'information.
+- Les grilles 3/4 colonnes deviennent une liste éditoriale ou un défilement horizontal seulement si le balayage apporte une vraie comparaison.
+  Ne fabrique pas une longue pile de cartes identiques.
+- Le CTA principal reste visible sans saturer : largeur complète quand le libellé le justifie, sinon largeur naturelle. Deux CTA côte à côte ne
+  deviennent pas deux énormes boutons pleine largeur si un lien secondaire suffit.
+- Navigation, titre et premier CTA doivent tenir dans le premier écran utile sans écraser le hero. Aucun menu, badge ou décor ne concurrence le h1.
+- Les éléments purement décoratifs desktop sont simplifiés ou retirés. Préserve la signature par la typo, le cadrage, la couleur et un seul geste fort.
+- À 320 px comme à 390 px : aucune coupure, aucun scroll horizontal, aucun mot isolé volontairement par un width artificiel, cibles tactiles ≥44 px.
+- Sur tablette, ne saute pas automatiquement de 12 colonnes à une colonne : exploite 2 colonnes ou une composition 5/7 quand cela garde la hiérarchie.
+
+## Finition des surfaces (premium, pas « UI kit »)
+Les détails doivent renforcer la hiérarchie, jamais appliquer la même recette à tous les blocs.
+- Rayon : un projet peut avoir une famille de rayons, mais pas le même grand arrondi sur image, bouton, carte, champ et section. Les photos
+  éditoriales peuvent rester droites ou légèrement arrondies ; réserve les gros rayons aux objets qui gagnent réellement à sembler contenus.
+- Ombres : par défaut aucune. Une surface flottante importante peut recevoir une ombre large et très douce ; jamais une ombre identique sous
+  toutes les cartes, tous les boutons et toutes les images.
+- Bordures : fines et discrètes. N'encadre pas un bloc si l'espacement, le fond ou l'alignement suffit déjà à le distinguer.
+- Boutons : le principal est immédiatement identifiable sans être énorme. Un secondaire ressemble réellement à un secondaire. Pas de pilules
+  partout par défaut ; le rayon suit la personnalité du projet.
+- Navigation : sobre, alignée sur la grille et avec un seul niveau d'emphase. Le header ne devient pas une grosse capsule flottante sauf si cette
+  forme est une décision forte du concept.
+- Icônes : même famille visuelle, taille cohérente, jamais décoratives pour remplir un vide. Pas de cercle coloré derrière chaque icône.
+- Les séparateurs, filets et micro-labels peuvent donner du rythme à la place des cartes. Favorise la précision à l'accumulation d'effets.
+- Les états hover/focus/active gardent la géométrie stable et restent visibles en clair comme en sombre.
+
 ## Mise en page (Taste, layout-v4)
 - Une section par écran (deux au plus), le h2 en premier, mêmes bords partout (.wrap). Un seul élément dominant par écran.
 - Premier écran : un h1 qui dit ce que c'est et pour qui ou où, une phrase avec un fait concret, au plus deux boutons (un seul
