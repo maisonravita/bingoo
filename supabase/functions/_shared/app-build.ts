@@ -710,6 +710,8 @@ export async function saasModifierEcran(appId: string, ecranId: string, demande:
   const avant = enAttente?._modif?.liste ?? (enAttente?._modif ? [enAttente._modif] : []);
   delete spec._modif;
   const ecrans0 = (spec.ecrans ?? []) as any[];
+  const preserveMatch = demande.match(/\b(?:garde|conserve|préserve|preserve|ne (?:change|touche|modifie) pas)(?:\s+(?:le|la|les|l'))?\s*([^,.;]{2,80}?)(?=\s+(?:mais|et)\s+(?:change|modifie|refais|retravaille|améliore|ameliore|rends)|[,.;]|$)/i);
+  const zonePreservee = preserveMatch?.[1]?.trim() || null;
   const demandeDesign = /\\b(ameliore|améliore|embellis|premium|haut de gamme|professionnel|pro|moderne|elegant|élégant|design|web ?design|refais|retravaille|revois|waw|wow|plus beau|plus propre|plus classe|apple|microsoft|stripe|linear|vercel|framer|direction artistique|directeur artistique)\\b/i.test(demande);
   const missionDesign = demandeDesign ? `
 MISSION DESIGN SENIOR — Tu agis comme un directeur artistique et product designer web avec plus de 20 ans d'expérience.
@@ -730,7 +732,7 @@ Pour une demande globale ("rends le site premium", "améliore le design", "refai
 ` : "";
   const plan = await askJson<any>(`Tu es l'atelier de Bingoo! : tu transformes la demande d'un utilisateur sur SON SaaS en actions précises.
 ${missionDesign}
-SaaS « ${spec.nom} » — ${spec.pitch ?? ""}\n${contexteProjet}\nRéglages actuels : police du texte ${spec.police ?? (POLICES_ALLURE[spec.style] ?? POLICES_ALLURE.moderne)[0]}, police des titres ${spec.police_titres ?? spec.police ?? (POLICES_ALLURE[spec.style] ?? POLICES_ALLURE.moderne)[1]}, couleur ${spec.couleur}, style ${spec.style ?? "moderne"}, fond ${spec.fond ?? "blanc"}, forme ${spec.forme ?? "arrondi"}, disposition ${spec.disposition ?? "barre"}, slogan « ${spec.slogan ?? ""} », cible « ${spec.cible_courte ?? ""} ».
+SaaS « ${spec.nom} » — ${spec.pitch ?? ""}\n${contexteProjet}\n${zonePreservee ? `CONTRAINTE DE PRÉSERVATION : conserve exactement « ${zonePreservee} ». N’altère ni son contenu, ni sa structure, ni son style. Travaille autour. Si la demande ne peut pas être satisfaite sans y toucher, laisse cette zone intacte.\n` : ""}Réglages actuels : police du texte ${spec.police ?? (POLICES_ALLURE[spec.style] ?? POLICES_ALLURE.moderne)[0]}, police des titres ${spec.police_titres ?? spec.police ?? (POLICES_ALLURE[spec.style] ?? POLICES_ALLURE.moderne)[1]}, couleur ${spec.couleur}, style ${spec.style ?? "moderne"}, fond ${spec.fond ?? "blanc"}, forme ${spec.forme ?? "arrondi"}, disposition ${spec.disposition ?? "barre"}, slogan « ${spec.slogan ?? ""} », cible « ${spec.cible_courte ?? ""} ».
 Site : problème « ${spec.probleme ?? ""} » ; atouts ${JSON.stringify((spec.atouts ?? []).slice(0, 6))} ; FAQ ${JSON.stringify((spec.faq ?? []).slice(0, 6))} ; formules ${JSON.stringify((spec.formules ?? []).slice(0, 3))}.
 Écrans (dans l'ordre) : ${ecrans0.map((x) => `${x.id} « ${x.titre} »${x.public ? " (page publique)" : ""}`).join(", ")}.
 ${ecranId !== "nouveau" ? `L'utilisateur a désigné l'écran : ${ecranId}.\n` : ""}${element ? `L'utilisateur a POINTÉ cet élément dans l'aperçu, la demande porte sur lui : ${element}\n` : ""}${images.length ? `Images jointes par l'utilisateur (tu les vois, dans cet ordre) : ${images.map((u, i) => `${i + 1}) ${u}`).join(" ; ")}.
