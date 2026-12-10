@@ -30,6 +30,7 @@ export { cibleOutil } from "./${S}/connexions.ts";
 export { agendaDe } from "./${S}/app-runtime.ts";
 export { controlerSection, doublonsServices, sujetDejaTraite } from "./${S}/gen-nettoyage.ts";
 export { choisirComposition, choisirSections } from "./${S}/gen-compositions.ts";
+export { REGLES_PAGE } from "./${S}/gen-regles.ts";
 export { modeleDe, specReservation, specDevis, specEcriture, specCrm, specProjets, specSupport, specBoutique, specFormation, specRecrutement, specReseaux, specFormulaires, specNotes, specEstimation, specStock, specAdherents, specFidelite, specInterventions, specEmporter, specLocatif, specEspace, specAnnuaire, specEvenements, specLocation, specChantiers, specEquipe } from "./${S}/modeles.ts";
 `;
 const stubs = {
@@ -374,6 +375,14 @@ await test("deux sections sur le même sujet : signalé, pas pour le nom, la vil
   assert.equal(T.sujetDejaTraite("degustations", "<section><h2>Les dégustations au domaine</h2></section>", prec, "Domaine des Trois Collines Ménerbes Vigneron").length, 1);
   assert.equal(T.sujetDejaTraite("vins", "<section><h2>Trois couleurs, un même sol</h2></section>", prec, "Domaine").length, 0);
   assert.equal(T.sujetDejaTraite("x", "<section><h2>Le Luberon autrement</h2></section>", [{ id: "a", html: "<h2>Vins du Luberon</h2>" }], "Domaine Luberon").length, 0);
+});
+await test("direction artistique : les règles interdisent les rythmes de template IA", () => {
+  const regles = T.REGLES_PAGE ?? "";
+  assert.match(regles, /Chorégraphie visuelle/);
+  assert.match(regles, /titre centré \+ 3 cartes/);
+  assert.match(regles, /franchement asymétrique/);
+  assert.match(regles, /Sur mobile, ne réduis pas seulement/);
+  assert.match(regles, /dernier tiers de la page doit accélérer/);
 });
 console.log("Logique des applications et branchements");
 await test("un seul calendrier par logiciel : les autres écrans doivent le retirer", () => {

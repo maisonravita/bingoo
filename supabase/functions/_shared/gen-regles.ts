@@ -86,6 +86,25 @@ un filet, des listes en lignes (.rows), des chiffres ou des mots en grand, une p
 - Accent : dans le h1 ou UN h2, un fragment de deux à quatre mots peut être en <em> (italique) quand la police de titres est à
   empattements. Jamais plus d'un par écran.
 
+## Chorégraphie visuelle (anti-template)
+La page doit avoir une silhouette reconnaissable quand on la regarde de loin. Ne construis jamais une suite régulière de blocs de même
+hauteur ou de grilles répétées. Alterne volontairement :
+- un moment éditorial calme (texte + filet + beaucoup d'air) ;
+- un moment visuel dominant (photo, mot géant, donnée vivante ou composition métier) ;
+- un moment utile dense seulement si le contenu le justifie.
+Deux sections successives ne peuvent pas avoir à la fois le même alignement de titre, le même nombre de colonnes ET la même densité.
+INTERDIT : « titre centré + 3 cartes » répété plus d'une fois ; trois cartes égales par défaut ; toutes les sections centrées ; tous les
+titres à gauche avec le même retrait ; une succession de rectangles arrondis flottants.
+- Sur ordinateur, au moins UNE section après le hero doit être franchement asymétrique quand la matière le permet : titre span-4 et
+  contenu start-6/span-7, image 7/5, mot géant décalé, ou liste ouverte avec colonne secondaire. L'asymétrie doit rester lisible.
+- Une section importante peut casser le rythme avec un h2 nettement plus grand ; les autres titres ne copient pas tous la même échelle.
+- Les coins arrondis et ombres sont des accents, pas une texture globale : pas d'ombre sur chaque bloc, pas de rayon identique partout.
+  Une photo pleine largeur ou bord à bord n'est pas enfermée dans une carte.
+- Sur mobile, ne réduis pas seulement la version ordinateur : conserve la hiérarchie. Le visuel dominant reste dominant, les éléments
+  secondaires passent dessous, les grands titres utilisent clamp() et les espaces verticaux restent généreux sans créer de vide.
+- Le dernier tiers de la page doit accélérer vers l'action : moins de décor, message plus net, CTA évident. Ne termine pas par une
+  nouvelle grille générique juste avant le footer.
+
 ## Mise en page (Taste, layout-v4)
 - Une section par écran (deux au plus), le h2 en premier, mêmes bords partout (.wrap). Un seul élément dominant par écran.
 - Premier écran : un h1 qui dit ce que c'est et pour qui ou où, une phrase avec un fait concret, au plus deux boutons (un seul
