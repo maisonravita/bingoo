@@ -231,6 +231,20 @@ function suite(d, brut, ctx) {
     const autre = d.replace(/^(pareil|idem|la meme chose|meme chose|fais (pareil|la meme chose)|pareil pour|et (sur|pour))\s*(pour|sur|avec)?\s*/, "");
     if (autre) return { rejouer: { texte: `${der.texte} ; même chose pour ${autre}`, remplacerCible: autre }, intention: "suite" };
   }
+  // Réaction naturelle au dernier résultat : Mingoo garde le contexte au lieu de demander de tout reformuler.
+  // Une préférence esthétique vague doit être résolue par le Design Director/IA ; le moteur conversationnel transmet donc
+  // la demande précédente, la cible et la version d'avant comme contexte de correction.
+  if (/^(j'?aime pas|je n'aime pas|j'aime pas|ca me plait pas|ça me plait pas|pas fan|bof|essaie autre chose|essaye autre chose|fais autrement|autre chose)/.test(d)) {
+    return { manque: true, intention: "alternative", contexteDesign: { demande: der.texte, faits: der.faits ?? [], cible: der.cle ?? null, version_avant: der.version_avant ?? null }, reponse: "Je garde ce qui fonctionne et j'essaie une autre direction." };
+  }
+  if (/^(encore |fais |rends )?(plus|beaucoup plus) (premium|moderne|elegant|élégant|minimaliste|sobre|impactant|haut de gamme)/.test(d)) {
+    const qualite = d.match(/(premium|moderne|elegant|minimaliste|sobre|impactant|haut de gamme)/)?.[1] ?? "abouti";
+    return { manque: true, intention: "affiner-design", contexteDesign: { demande: der.texte, faits: der.faits ?? [], cible: der.cle ?? null }, reponse: `Je pousse la même direction, en plus ${qualite}.` };
+  }
+  // « La première était mieux » / « reviens comme avant » : la préférence la plus simple doit rester un retour sûr.
+  if (/^(la |le )?(premiere|première|version d'avant|precedente|précédente) (etait|était) mieux\b|^(reviens|remets|retourne) (comme |a |à )?(avant|la version d'avant)\b/.test(d)) {
+    return { annuler: true, intention: "preference-retour", reponse: "Je remets la version précédente." };
+  }
   // « Finalement sur mobile seulement » : on repart d'avant la dernière opération, avec la nouvelle portée
   if (/^(finalement|en fait|plutot|non,? plutot|non finalement)\b/.test(d) && PRECISIONS.test(d)) {
     const prec = d.match(PRECISIONS)[0]; const base = der.texte.replace(/\s*(uniquement |seulement |juste )?(sur |en )(mobile|telephone|ordinateur|ordi)( seulement| uniquement)?/gi, "");
