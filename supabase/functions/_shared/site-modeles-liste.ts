@@ -36,7 +36,7 @@ export const MODELES_SITE: ModeleSite[] = [
   { id: "vallee-verte", nom: "Vallée Verte", slug: "vallee-verte-modele", pour: "Immobilier nature, campagne",
     mots: /g[îi]tes?|chambres? d.h[ôo]tes|campagne|montagne|nature|vall[ée]e|chalet|maison(s)? (de|à|en) (campagne|montagne)|[ée]colo|for[êe]t|lac\b|rural|village|vercors|alpes|pyr[ée]n|jura|vosges/ },
   { id: "onde", nom: "Onde", slug: "onde-modele", pour: "Galerie, boutique d'œuvres, enchères", genre: "portfolio",
-    mots: /galerie|[œo]euvres?|art\b|artistes?|ench[èe]re|collection|boutique|e-?commerce|vente en ligne|march[ée] en ligne|place de march[ée]|tirages?|affiches?|cr[ée]ations? num[ée]riques|nft|objets? d.art|antiquit|brocante|vintage/ },
+    mots: /galerie|[œo]euvres?|art\b|artistes?|ench[èe]re|collection d.[œo]euvres?|boutique d.[œo]euvres?|boutique d.art|e-?commerce d.art|vente en ligne d.[œo]euvres?|march[ée] d.art|place de march[ée] d.art|tirages? d.art|affiches? artistiques?|cr[ée]ations? num[ée]riques|nft|objets? d.art|antiquit|brocante|vintage/ },
   { id: "orbe", nom: "Orbe", slug: "orbe-modele", pour: "Outil créatif, IA, logiciel", genre: "lancement",
     mots: /\bia\b|intelligence artificielle|cr[ée]ateurs?|retouche|montage|[ée]dition (photo|vid[ée]o)|logiciel|saas|outil en ligne|automatis|start-?up|tech|d[ée]veloppeur|no-?code|futur|espace|cin[ée]ma/ },
   { id: "lyra", nom: "Lyra", slug: "lyra-modele", pour: "Appli, assistant, produit mobile", genre: "lancement",

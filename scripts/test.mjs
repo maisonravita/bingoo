@@ -32,6 +32,7 @@ export { controlerSection, doublonsServices, sujetDejaTraite } from "./${S}/gen-
 export { choisirComposition, choisirSections } from "./${S}/gen-compositions.ts";
 export { REGLES_PAGE } from "./${S}/gen-regles.ts";
 export { directionPhoto } from "./${S}/gen-images.ts";
+export { MODELES_SITE, modeleConvient } from "./${S}/site-modeles-liste.ts";
 export { modeleDe, specReservation, specDevis, specEcriture, specCrm, specProjets, specSupport, specBoutique, specFormation, specRecrutement, specReseaux, specFormulaires, specNotes, specEstimation, specStock, specAdherents, specFidelite, specInterventions, specEmporter, specLocatif, specEspace, specAnnuaire, specEvenements, specLocation, specChantiers, specEquipe } from "./${S}/modeles.ts";
 `;
 const stubs = {
@@ -424,6 +425,13 @@ await test("finitions : surfaces premium sans effet UI kit", () => {
   assert.match(r, /Pas de pilules/);
   assert.match(r, /Pas de cercle coloré derrière chaque icône/);
   assert.match(r, /géométrie stable/);
+});
+await test("modèles : une boutique informatique n'est jamais une galerie d'art", () => {
+  const onde = T.MODELES_SITE.find((m) => m.id === "onde");
+  assert.ok(onde, "modèle Onde introuvable");
+  assert.equal(T.modeleConvient(onde, "Je veux un site pour ma boutique informatique"), false);
+  assert.equal(T.modeleConvient(onde, "Boutique de réparation et vente d'ordinateurs"), false);
+  assert.equal(T.modeleConvient(onde, "Galerie et boutique d'œuvres d'art"), true);
 });
 console.log("Logique des applications et branchements");
 await test("un seul calendrier par logiciel : les autres écrans doivent le retirer", () => {
