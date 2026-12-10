@@ -896,12 +896,20 @@ export function Chantier({ ws, nav, init, atelier = false }) {
           if (res?.conflit) { if (x) pile.push(x); ajouter({ etat: "info", info: res.message ?? "Une action plus récente touche le même élément : ouvre l'historique pour choisir." }); return true; }
           if (Number.isInteger(res?.version)) versionRef.current = res.version;
           (r.annuler ? pileRetablir : pileAnnuler).current.push(r.annuler ? { ...x, annulation: res?.operation ?? null } : { ...x, operation: res?.operation ?? x.operation });
-          ajouter({ etat: "ok", faits: [r.annuler ? `annulé : ${x?.faits?.join(", ") || "dernière modification"}` : `rétabli : ${x?.faits?.join(", ")}`], sansIA: true }); await recharger();
+          const faitHistorique = r.annuler ? `annulé : ${x?.faits?.join(", ") || "dernière modification"}` : `rétabli : ${x?.faits?.join(", ") || "dernière modification"}`;
+          ajouter({ etat: "ok", faits: [faitHistorique], sansIA: true });
+          const mem = retenirDecisionMingoo({ demande: t, resultat: faitHistorique, ecran: pageActive ?? "", version: res?.version });
+          setRelaisMingoo(mem);
+          await recharger();
           return true;
         }
         await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "restaurer", version: v });
         if (x) (r.annuler ? pileRetablir : pileAnnuler).current.push(x);
-        ajouter({ etat: "ok", faits: [r.annuler ? `annulé : ${x?.faits?.join(", ") || "dernière modification"}` : `rétabli : ${x?.faits?.join(", ")}`] }); await recharger();
+        const faitHistorique = r.annuler ? `annulé : ${x?.faits?.join(", ") || "dernière modification"}` : `rétabli : ${x?.faits?.join(", ") || "dernière modification"}`;
+        ajouter({ etat: "ok", faits: [faitHistorique] });
+        const mem = retenirDecisionMingoo({ demande: t, resultat: faitHistorique, ecran: pageActive ?? "", version: Number(v) || null });
+        setRelaisMingoo(mem);
+        await recharger();
       } catch (e) { ajouter({ etat: "ko", erreur: e.message }); } finally { setOccupe(false); }
       return true;
     }
@@ -933,6 +941,10 @@ export function Chantier({ ws, nav, init, atelier = false }) {
       if (elCible) derniereCible.current = { el: elCible };
       inventaireRef.current = { page: null, at: 0, data: null };
       maj({ etat: "ok", faits: r.faits, sansIA: true, annulable: true });
+      if (r.faits?.length) {
+        const mem = retenirDecisionMingoo({ demande: opts.affiche ?? t, resultat: r.faits.join(" ; "), ecran: opts.page ?? pageActive ?? "", version: res.version });
+        setRelaisMingoo(mem);
+      }
       // L'enregistrement est confirmé par le moteur central : on ne bloque plus la réponse utilisateur sur la vérification visuelle.
       // Le contrôle du canevas continue derrière et ne remonte qu'un écart réel.
       await recharger();
