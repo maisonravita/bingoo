@@ -488,14 +488,14 @@ export default function Idee() {
         <div className="mt-8 rounded-3xl border border-line bg-white p-6">
           <p className="text-[11px] font-bold uppercase tracking-[.14em] text-ink-faint">Mingoo</p>
           <p className="mt-2 text-[18px] font-black" style={HF}>{r.questions.length > 1 ? "J'ai compris l'idée. Il me manque juste deux précisions." : "J'ai compris l'idée. Il me manque juste une précision."}</p>
-          <p className="mt-1 text-[14px] text-ink-soft">Je te demande seulement ce qui change vraiment le résultat. Ensuite je prépare ta première direction.</p>
+          <p className="mt-1 text-[14px] text-ink-soft">Réponds si tu veux préciser. Sinon Mingoo part sur l'option la plus logique et tu pourras tout modifier ensuite dans le Studio.</p>
           <div className="mt-5 space-y-5">{r.questions.map((q) => (
             <div key={q.q}><p className="font-semibold">{q.q}</p>
               <div className="mt-2 flex flex-wrap gap-2">{q.choix.map((c) => <button key={c} aria-pressed={choix[q.q] === c} onClick={() => setChoix({ ...choix, [q.q]: c })} className={cx("rounded-full border px-4 py-2 text-[14px] font-medium transition", choix[q.q] === c ? "border-ink bg-ink text-white" : "border-line bg-white hover:border-ink-faint")}>{c}</button>)}</div>
               <input placeholder="Ou écris ta réponse…" value={q.choix.includes(choix[q.q]) ? "" : choix[q.q] ?? ""} onChange={(e) => setChoix({ ...choix, [q.q]: e.target.value })} className="mt-2 w-full max-w-md rounded-xl border border-line px-3 py-2 text-[14px] outline-none focus:border-ink" />
             </div>
           ))}</div>
-          <button disabled={r.questions.some((q) => !String(choix[q.q] ?? "").trim())} onClick={() => { const rep = r.questions.map((q) => ({ q: q.q, r: choix[q.q] })); setReponses(rep); memoriserMingoo({ reponses: rep, etape: "precisions-recueillies", prochaine: "préparer la première direction" }); charger(rep); }} className="mt-6 rounded-full bg-accent px-6 py-3 font-bold text-white disabled:opacity-40">Continuer avec Mingoo</button>
+          <button onClick={() => { const rep = r.questions.map((q) => ({ q: q.q, r: String(choix[q.q] ?? "").trim() || q.choix?.[0] || "Laisser Mingoo choisir" })); setReponses(rep); memoriserMingoo({ reponses: rep, etape: "precisions-recueillies", prochaine: "préparer puis construire" }); charger(rep); }} className="mt-6 rounded-full bg-accent px-6 py-3 font-bold text-white">Continuer avec Mingoo</button>
         </div>
       )}
 
