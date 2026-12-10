@@ -124,6 +124,22 @@ const reduireLogo = (fichier) => new Promise((ok, ko) => {
 // ---------------------------------------------------------------- Ton SaaS en 30 secondes : ce qu'il fait, pour qui, comment il gagne de l'argent, ce qui est inclus
 function EnBref({ m }) {
   const sp = m.app.spec ?? {};
+  if (sp.type === "site") {
+    const site = sp.site ?? {};
+    const services = (sp.services ?? site.services ?? []).slice(0, 4);
+    return (
+      <Carte className="mt-4" titre={`${m.nom} en 30 secondes`} sous="L'essentiel de ton site, comme tes visiteurs le comprennent.">
+        <div className="grid gap-4 lg:grid-cols-3">
+          <div><p className="text-[12px] font-semibold uppercase tracking-wide text-[#8A8A8A]">Ton activité</p><p className="mt-1 text-[13.5px]">{sp.pitch || site.metier || "Ton activité et ce que tu proposes."}</p></div>
+          <div><p className="text-[12px] font-semibold uppercase tracking-wide text-[#8A8A8A]">Ce que les visiteurs trouvent</p>
+            <p className="mt-1 text-[13.5px]">{services.length ? services.map((x) => typeof x === "string" ? x : x?.nom || x?.titre).filter(Boolean).join(" · ") : "Tes services, tes informations utiles et la façon de te contacter."}</p></div>
+          <div><p className="text-[12px] font-semibold uppercase tracking-wide text-[#8A8A8A]">Action principale</p>
+            <p className="mt-1 text-[13.5px]">{site.cta || sp.cta || "Te contacter"}</p>
+            <p className="mt-2 text-[12px] text-[#8A8A8A]">Tu peux tout changer dans l'atelier en parlant à Mingoo.</p></div>
+        </div>
+      </Carte>
+    );
+  }
   const ecrans = (sp.ecrans ?? []).filter((e) => !e.public);
   const publiques = (sp.ecrans ?? []).filter((e) => e.public);
   const plusTard = [...new Set([...(m.projet?.equivalences ?? []).filter((x) => x.v1 === false).map((x) => x.chez_toi), ...(m.projet?.plus_tard ?? [])])].filter(Boolean).slice(0, 5);
@@ -223,7 +239,7 @@ function Legal({ m, charger }) {
     catch (x) { setEtat(x.message); }
   };
   return (
-    <Carte className="mt-4" titre="Tes informations légales" sous="Elles remplissent automatiquement les mentions légales, les conditions générales de vente et la politique de confidentialité de ton projet, obligatoires pour encaisser."
+    <Carte className="mt-4" titre="Tes informations légales" sous={m.app.spec?.type === "site" ? "Elles servent à compléter les mentions légales et les informations de ton activité." : "Elles remplissent automatiquement les mentions légales, les conditions générales de vente et la politique de confidentialité de ton projet, obligatoires pour encaisser."}
       actions={<span className={cx("rounded-full px-2 py-0.5 text-[12px] font-semibold", manque ? "bg-[#FFF1D6] text-[#8A5A00]" : "bg-[#CDFEE1] text-[#0C5132]")}>{manque ? `${manque} à compléter` : "Complet"}</span>}>
       <form onSubmit={enregistrer} className="grid gap-3 sm:grid-cols-2">
         {CHAMPS_LEGAUX.map(([k, l, ph, oblig]) => (
@@ -237,7 +253,7 @@ function Legal({ m, charger }) {
           {etat === "ok" ? <span className="text-[12.5px] text-[#0C5132]">Enregistré : tes documents sont à jour.</span> : etat && etat !== "…" ? <span className="text-[12.5px] text-[#B42318]">{etat}</span> : null}
         </div>
       </form>
-      <p className="mt-3 text-[12px] text-[#8A8A8A]">Modèles fournis pour démarrer, adaptés à un abonnement en ligne : fais-les relire par un professionnel si ton activité a des règles particulières (santé, finance, enfants…).</p>
+      <p className="mt-3 text-[12px] text-[#8A8A8A]">{m.app.spec?.type === "site" ? "Vérifie ces informations avant de publier, surtout si ton activité a des obligations particulières." : "Modèles fournis pour démarrer, adaptés à un abonnement en ligne : fais-les relire par un professionnel si ton activité a des règles particulières (santé, finance, enfants…)."}</p>
     </Carte>
   );
 }
@@ -503,7 +519,7 @@ function Accueil({ m, charger }) {
       {/* Les réglages du projet, regroupés en bas : apparence, textes et prix, informations légales */}
       <h2 className="mt-10 mb-1 text-[18px] font-semibold text-[#1A1A1A]">Réglages de {m.nom}</h2>
       <Identite m={m} charger={charger} />
-      <Textes m={m} charger={charger} />
+      {!estSite && <Textes m={m} charger={charger} />}
       <Legal m={m} charger={charger} />
 
     </>
