@@ -7,7 +7,7 @@ import { fn, supabase } from "../lib/supabase";
 import { useWs } from "../lib/ws";
 import { cx } from "../lib/utils";
 import { envoyerLogo, lireLogoEspace, poserLogoEspace } from "../lib/logo";
-import { demanderCompte, estInvite } from "../lib/invite";
+import { demanderCompte, estInvite, memoriserMingoo } from "../lib/invite";
 import CompanyLogo from "../components/CompanyLogo";
 import { typeVoulu } from "./Landing";
 import { choisirProjet } from "../lib/projetChoisi";
@@ -349,9 +349,16 @@ export default function Idee() {
   const choisirOffre = (o) => { try { localStorage.setItem(cleOffre, o); } catch { /* stockage indisponible */ } setOffreChoisie(o); };
   const charger = async (rep = []) => {
     setEtat("charge"); setErr(null);
+    memoriserMingoo({ idee: idee?.texte, type: idee?.type, etape: "preparation-apercu", prochaine: "comprendre le projet et préparer une première direction" });
     try {
       const x = await fn("r/saas-idee-apercu", { workspace_id: ws.id, texte: idee.texte, type: idee.type, reponses: rep, modele_site: idee.modele_site ?? null });
       setR(x); setEtat(x.refus ? "refus" : x.questions ? "questions" : "apercu");
+      memoriserMingoo({
+        idee: idee?.texte,
+        type: idee?.type,
+        etape: x.refus ? "idee-a-revoir" : x.questions ? "precisions" : "apercu-pret",
+        prochaine: x.refus ? "reformuler l'idée avec l'utilisateur" : x.questions ? "obtenir seulement les précisions utiles" : "faire valider la direction avant construction"
+      });
       // Même idée déjà construite ou nommée sur cet appareil : on garde le nom choisi la première fois
       if (x.apercu) { const garde = nomGarde(idee.texte); setNom(idee.nom || garde || x.apercu.nom); ecrire("bingoo-idee", { ...idee, ...(garde && !idee.nom ? { nom: garde } : {}), reponses: rep, apercu: x.apercu, proches: x.proches }); }
     } catch (e) { setErr(e.message); setEtat("erreur"); }

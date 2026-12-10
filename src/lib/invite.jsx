@@ -18,6 +18,28 @@ export const deconnecter = async () => {
 };
 export const demanderCompte = (raison) => window.dispatchEvent(new CustomEvent("bingoo-compte", { detail: raison ?? null }));
 
+// Mémoire légère du parcours Mingoo : elle suit l'utilisateur avant et après le compte.
+// Elle ne remplace pas les données métier du projet ; elle permet à Mingoo de reprendre naturellement là où il s'est arrêté.
+const CLE_MINGOO = "bingoo-mingoo-parcours";
+export function memoriserMingoo(patch = {}) {
+  try {
+    const avant = JSON.parse(localStorage.getItem(CLE_MINGOO) ?? "null") ?? {};
+    const apres = { ...avant, ...patch, at: Date.now() };
+    localStorage.setItem(CLE_MINGOO, JSON.stringify(apres));
+    window.dispatchEvent(new CustomEvent("bingoo-mingoo-parcours", { detail: apres }));
+    return apres;
+  } catch { return patch; }
+}
+export function parcoursMingoo() {
+  try {
+    const x = JSON.parse(localStorage.getItem(CLE_MINGOO) ?? "null");
+    return x && Date.now() - Number(x.at ?? 0) < 7 * 864e5 ? x : null;
+  } catch { return null; }
+}
+export function oublierParcoursMingoo() {
+  try { localStorage.removeItem(CLE_MINGOO); } catch { /* stockage indisponible */ }
+}
+
 export async function commencer(nav, chemin = "/explorer/idee") {
   try { localStorage.setItem("bingoo-guide", "en_cours"); localStorage.removeItem("bingoo-connexion"); } catch { /* stockage indisponible */ }
   // Déjà connecté (compte ou visite précédente) : on ne remplace jamais la session en cours
@@ -137,7 +159,9 @@ export function EspaceInvite() {
       } catch (x) { setErr(x.message || "Erreur"); }
     })();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  return <div className="min-h-screen grid place-items-center bg-paper text-ink-soft text-[15px]">{err ? <p>{err} <button onClick={() => window.location.reload()} className="underline">Réessayer</button></p> : "Bingoo! prépare ton espace…"}</div>;
+  const contexte = parcoursMingoo();
+  const attente = contexte?.idee ? `Je garde ton idée en tête : « ${String(contexte.idee).slice(0, 90)}${String(contexte.idee).length > 90 ? "…" : ""} ». Je prépare ton espace et on continue juste après.` : "Je prépare ton espace. On continue juste après, sans repartir de zéro.";
+  return <div className="min-h-screen grid place-items-center bg-paper px-6 text-ink"><div className="max-w-xl rounded-3xl border border-line bg-white p-7 shadow-sm"><p className="text-[12px] font-bold uppercase tracking-[.14em] text-ink-faint">Mingoo</p><p className="mt-2 text-[18px] font-semibold leading-relaxed">{err ? <>Je n'ai pas réussi à préparer ton espace. <button onClick={() => window.location.reload()} className="underline">Réessayer</button></> : attente}</p></div></div>;
 }
 
 // Idée ou adresse écrite sur l'accueil, puis compte créé : son espace est préparé tout seul et la construction démarre
