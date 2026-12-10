@@ -1183,8 +1183,16 @@ export function Chantier({ ws, nav, init, atelier = false }) {
       if (e.data?.type !== "bingoo-verif" || e.data.slug !== app.slug || robotFait.current.has(robotActif)) return;
       robotFait.current.add(robotActif);
       try {
-        if (robotActif.startsWith("apercu-")) await fn("r/saas-app-verif-brouillon", { workspace_id: ws.id, app_id: app.id, passage: testApercu?.passages ?? 0, resultats: e.data.resultats });
-        else await fn("r/saas-app-verif", { workspace_id: ws.id, app_id: app.id, version: app.version, resultats: e.data.resultats });
+        // En plus des clics/erreurs, le robot transmet des signaux visuels mesurables quand le cadre les fournit.
+        // Le serveur peut ainsi refuser/réparer une version fonctionnelle mais visuellement cassée.
+        const visuel = e.data.visuel ?? {
+          debordements: e.data.resultats?.filter?.((x) => x?.type === "overflow" || x?.type === "debordement") ?? [],
+          collisions: e.data.resultats?.filter?.((x) => x?.type === "collision") ?? [],
+          textesCoupes: e.data.resultats?.filter?.((x) => x?.type === "texte-coupe") ?? [],
+          contrastes: e.data.resultats?.filter?.((x) => x?.type === "contraste") ?? [],
+        };
+        if (robotActif.startsWith("apercu-")) await fn("r/saas-app-verif-brouillon", { workspace_id: ws.id, app_id: app.id, passage: testApercu?.passages ?? 0, resultats: e.data.resultats, visuel });
+        else await fn("r/saas-app-verif", { workspace_id: ws.id, app_id: app.id, version: app.version, resultats: e.data.resultats, visuel });
       } catch { /* le robot du serveur repasse dans les 10 minutes */ }
     };
     window.addEventListener("message", ecoute);
