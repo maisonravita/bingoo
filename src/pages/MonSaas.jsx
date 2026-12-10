@@ -358,8 +358,16 @@ function PasEncore() {
           <label htmlFor="idee-espace" className="sr-only">Ton idée</label>
           <textarea id="idee-espace" value={texte} onChange={(e) => setTexte(e.target.value)} rows={3} maxLength={300} placeholder={type === "site" ? "Un site pour mon salon de coiffure à Lyon" : type === "outil" ? "Un simulateur de prêt immobilier" : type === "blog" ? "Un blog de recettes de saison" : type === "video" ? "Une vidéo pour présenter mon activité" : "Un logiciel de réservation pour les coiffeurs"}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) lancer(e); }} className="w-full resize-none bg-transparent px-1 text-[16px] outline-none placeholder:text-[#9B9B9B]" />
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            {TYPES_IDEE.map(([k, l]) => <button key={k} type="button" aria-pressed={type === k} onClick={() => setChoix(k)} className={cx("rounded-full border px-3 py-1.5 text-[13.5px] font-semibold", type === k ? "border-[#1A1A1A] bg-[#1A1A1A] text-white" : "border-[#E3E3E3] bg-white text-[#303030] hover:bg-[#FAFAFA]")}>{l}</button>)}
+          <div className="mt-2 flex items-center gap-2">
+            <details className="group relative">
+              <summary className="cursor-pointer list-none rounded-full border border-[#E3E3E3] px-3 py-1.5 text-[12.5px] font-medium text-[#616161] hover:bg-[#FAFAFA]">
+                {choix ? `Format : ${TYPES_IDEE.find(([k]) => k === choix)?.[1] ?? choix}` : "Mingoo choisit le format"}
+              </summary>
+              <div className="absolute bottom-full left-0 z-20 mb-2 flex min-w-max flex-wrap gap-1.5 rounded-xl border border-[#E3E3E3] bg-white p-2 shadow-lg">
+                {TYPES_IDEE.map(([k, l]) => <button key={k} type="button" aria-pressed={type === k} onClick={() => setChoix(k)} className={cx("rounded-full border px-3 py-1.5 text-[12.5px] font-semibold", type === k ? "border-[#1A1A1A] bg-[#1A1A1A] text-white" : "border-[#E3E3E3] bg-white text-[#303030] hover:bg-[#FAFAFA]")}>{l}</button>)}
+                {choix && <button type="button" onClick={() => setChoix(null)} className="rounded-full px-3 py-1.5 text-[12.5px] font-medium text-[#616161] hover:bg-[#F4F4F4]">Automatique</button>}
+              </div>
+            </details>
             <button type="submit" disabled={texte.trim().length < 4} className="ml-auto rounded-full bg-[#1765E8] px-4 py-2 text-[14px] font-semibold text-white hover:brightness-110 disabled:opacity-50">Construire avec Mingoo →</button>
           </div>
           {!texte && <div className="mt-3 flex flex-wrap gap-1.5 border-t border-black/[.06] pt-3">{(EXEMPLES_IDEE[type] ?? []).map((x) => <button key={x} type="button" onClick={() => setTexte(x)} className="rounded-full bg-[#F4F4F4] px-3 py-1.5 text-[13px] text-[#303030] hover:bg-[#ECECEC]">{x}</button>)}</div>}
