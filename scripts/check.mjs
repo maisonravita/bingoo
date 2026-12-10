@@ -54,6 +54,9 @@ try { execSync("node scripts/check-studio.mjs", { stdio: "inherit" }); } catch {
 console.log("Studio (sélection réelle dans Chrome)");
 try { execSync("node scripts/banc/selection.mjs", { stdio: "inherit" }); } catch { failed++; }
 
+console.log("Studio ↔ Mingoo (parité du moteur)");
+try { execSync("node scripts/banc/parite.mjs", { stdio: "inherit" }); } catch { failed++; }
+
 console.log("Mingoo (stress-test conversationnel)");
 try { execSync("node scripts/check-mingoo.mjs", { stdio: "inherit" }); } catch { failed++; }
 console.log(failed ? `\n${failed} problème(s) : ne pas mettre en ligne.` : "\nTout est bon : prêt à mettre en ligne.");
