@@ -2172,7 +2172,14 @@ Clés JSON : resume (une phrase), etapes (2 à 6 étapes courtes et concrètes, 
     const base = admin.storage.from("apps").getPublicUrl("images/").data.publicUrl;
     const images = (Array.isArray(b.images) ? b.images : []).map(String).filter((u: string) => u.startsWith(base)).slice(0, 4);
     const element = typeof b.element === "string" ? b.element.slice(0, 400) : null;
-    const travail = saasModifierEcran(app.id, String(b.ecran ?? "nouveau"), demande, b.suggestion ? String(b.suggestion) : null, payer, { images, element }).catch(async (e) => {
+    const cp0 = b.contexte_projet && typeof b.contexte_projet === "object" ? b.contexte_projet as any : null;
+    const contexteProjet = cp0 ? {
+      idee: String(cp0.idee ?? "").slice(0, 600),
+      type: String(cp0.type ?? "").slice(0, 40),
+      nom: String(cp0.nom ?? "").slice(0, 100),
+      reponses: (Array.isArray(cp0.reponses) ? cp0.reponses : []).slice(0, 8).map((x: any) => ({ q: String(x?.q ?? "").slice(0, 120), r: String(x?.r ?? "").slice(0, 240) })).filter((x: any) => x.r),
+    } : null;
+    const travail = saasModifierEcran(app.id, String(b.ecran ?? "nouveau"), demande, b.suggestion ? String(b.suggestion) : null, payer, { images, element, contexteProjet }).catch(async (e) => {
       // Une erreur de Bingoo! ne coûte rien au membre : crédits rendus ET modifications du mois rendues
       if (parCredit || creditsEcrans) await creditsRendre(ws.id, COUT_CREDITS.modification * ((parCredit ? 1 : 0) + creditsEcrans), "Modification échouée : crédits rendus");
       await admin.from("activity").delete().eq("workspace_id", ws.id).eq("kind", "modifier_app").gte("created_at", debutDemande);
