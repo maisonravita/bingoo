@@ -19,12 +19,15 @@ const base = {
   ],
 };
 
+// Contrats conversationnels du Studio : une demande courte doit rester interprétable
+// même si l'interface la met en file pendant une construction ou un contrôle QA.
 const cas = [
   ["critique vague autonome", "ça fait amateur", { intention: "diagnostic-design", manque: true }],
   ["alternative rejetée", "bof", { intention: "alternative", manque: true }],
   ["direction précédente exacte", "reprends la première direction", { intention: "preference-direction", restaurerVersion: 3 }],
   ["fusion direction + conservation", "reprends la deuxième direction mais garde le hero actuel", { intention: "fusion-direction", manque: true }],
   ["design global multi-écrans", "rends tout le site plus premium et cohérent", { intention: "design-multi-ecrans", manque: true }],
+  ["première demande Studio", "rends ça plus premium", { intention: "diagnostic-design", manque: true }],
 ];
 
 for (const [nom, texte, attendu] of cas) {
