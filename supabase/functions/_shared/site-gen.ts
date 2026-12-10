@@ -167,7 +167,13 @@ ${html}` };
   const voulue = e.compo && e.compo in COMPOSITIONS ? COMPOSITIONS[e.compo as keyof typeof COMPOSITIONS] : null;
   const duModele = ref?.compo && ref.compo in COMPOSITIONS ? COMPOSITIONS[ref.compo as keyof typeof COMPOSITIONS] : null;
   // Modèle à premier écran sur mesure (sans composition du kit) : on reproduit son HTML et son style, pas de composition
-  let compo = ref && !ref.compo ? null : duModele && (!duModele.photo || imagesPossibles) ? duModele : voulue && (!voulue.photo || imagesPossibles) ? voulue : choisirComposition({ type: typeP, texte: `${e.brief} ${e.metier ?? ""}`, images: imagesPossibles });
+  // Signature créative stable par projet : deux clients du même métier ne doivent pas mécaniquement recevoir
+  // la même mise en scène. Le brief + nom servent de graine déterministe (même projet = même direction lors d'un rebuild).
+  const signature = `${e.nom}|${e.metier ?? ""}|${e.brief}`;
+  let graine = 2166136261;
+  for (let i = 0; i < signature.length; i++) { graine ^= signature.charCodeAt(i); graine = Math.imul(graine, 16777619); }
+  const hasardSignature = () => ((graine = Math.imul(graine ^ (graine >>> 15), 2246822519)) >>> 0) / 4294967296;
+  let compo = ref && !ref.compo ? null : voulue && (!voulue.photo || imagesPossibles) ? voulue : choisirComposition({ type: typeP, texte: `${e.brief} ${e.metier ?? ""}`, images: imagesPossibles, aleatoire: hasardSignature });
   if ((compo?.nbImages ?? 1) === 3 && nbPhotos > 0 && nbPhotos < 3) compo = choisirComposition({ type: typeP, texte: "nature", images: true });
   // Avec les photos du membre, la composition les utilise (PHOTO_n) à la place des images générées
   const jetonPhoto = (n: number) => (nbPhotos ? `PHOTO_${n}` : `IMG_${n}`);
@@ -284,7 +290,7 @@ Choisis la mise en page de chaque section selon la fiche et les plans Taste, san
   // Le bas de page : une mise en page signature par section du milieu, les photos restantes vont aux récits et aux duos
   const pourHero = new Set(compo?.photo ? ((compo.nbImages ?? 1) === 3 ? [1, 2, 3] : [1]).map((n) => nbPhotos ? `PHOTO_${n}` : `IMG_${n}`) : []);
   const photosLibres = Object.keys(images).filter((k) => /^(IMG_\d+|PHOTO_[1-6])$/.test(k) && !(k === "IMG_6" && compo?.detourage) && !pourHero.has(k)).sort();
-  const misesSections = choisirSections(plan.sections, photosLibres);
+  const misesSections = choisirSections(plan.sections, photosLibres, hasardSignature);
   // Modèle : chaque section reprend la mise en page de la section du modèle au même rang (récit, liste, duo…)
   if (ref) {
     const refMilieu = ref.plan.filter((x) => x !== "hero");
