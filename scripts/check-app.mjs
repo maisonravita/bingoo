@@ -121,7 +121,17 @@ for (const [label, opt] of [["téléphone", devices["iPhone 13"]], ["ordinateur"
     const historique = /Historique/i.test(apresReload);
     if (!partageLive) { failed++; console.log(`  ✗ zéro perte (${label}) : distinction brouillon/live absente après rechargement`); }
     else if (!historique) { failed++; console.log(`  ✗ zéro perte (${label}) : historique inaccessible après rechargement`); }
-    else console.log(`  ✓ zéro perte : projet + live + historique survivent au rechargement (${label})`);
+    else {
+      // Sur téléphone le Studio devient volontairement compact, mais aucune capacité essentielle
+      // ne doit disparaître : édition, sélection, image, style, pages/historique et aperçu téléphone.
+      if (label === "mobile") {
+        const essentiels = ["Modifier un texte", "Sélectionner", "Image", "Style et coordonnées", "Pages", "Historique", "Téléphone"];
+        const absents = essentiels.filter((x) => !apresReload.includes(x));
+        if (absents.length) { failed++; console.log(`  ✗ parité Studio mobile : outils absents — ${absents.join(", ")}`); }
+        else console.log("  ✓ parité Studio mobile : édition, structure et historique accessibles");
+      }
+      console.log(`  ✓ zéro perte : projet + live + historique survivent au rechargement (${label})`);
+    }
   }
   await zero.close();
 
