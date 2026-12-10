@@ -850,7 +850,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     if (coordRef.current.app !== app.id) { coordRef.current = { app: app.id, co: {} }; try { coordRef.current.co = (await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "coordonnees" }))?.coordonnees ?? {}; } catch (_) { /* sans coordonnées */ } }
     const ctx = { spec: sp, site: { nom: sp.nom ?? "", metier: sp.site?.metier ?? "", coordonnees: coordRef.current.co, integrations: sp.site?.integrations ?? {} }, inv, pages, cachees,
       selection: el?.chemin ? { cle: el.chemin } : null, derniere: derniereCible.current, force: opts.force ?? null, confirmeLiens: !!opts.confirmeLiens, jointes: imgs.map((x) => x.url),
-      historique: pileAnnuler.current.slice(-8), attente: opts.sansAttente ? null : attenteRef.current, publie: app?.publie ?? null, faits: await faitsProjet(), sujet: sujetRef.current, videoMemo: videoMemoRef.current };
+      historique: pileAnnuler.current.slice(-8), decisions: (relaisMingoo?.decisions ?? []).slice(-5), attente: opts.sansAttente ? null : attenteRef.current, publie: app?.publie ?? null, faits: await faitsProjet(), sujet: sujetRef.current, videoMemo: videoMemoRef.current };
     // Les vidéos : la couleur et le logo du site entrent dans la vidéo ; un « texte coupé dans le MP4 » se mesure ici, au format d'export
     if (logoEspaceRef.current === undefined) logoEspaceRef.current = (await lireLogoEspace(ws).catch(() => null))?.url ?? null;
     ctx.site = { ...ctx.site, couleur: sp.design?.couleurs?.accent ?? sp.design?.couleurs?.primary ?? sp.couleur ?? null, logo: sp.logo ?? logoEspaceRef.current ?? null };
