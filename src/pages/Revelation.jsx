@@ -412,7 +412,8 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     if (!relaisMingoo?.idee) return null;
     const reponses = Array.isArray(relaisMingoo.reponses) ? relaisMingoo.reponses.slice(0, 8).map((x) => ({ q: String(x?.q ?? "").slice(0, 120), r: String(x?.r ?? "").slice(0, 240) })).filter((x) => x.r) : [];
     const decisions = (Array.isArray(relaisMingoo.decisions) ? relaisMingoo.decisions : []).slice(-5).map((x) => ({ demande: String(x?.demande ?? "").slice(0, 300), resultat: String(x?.resultat ?? "").slice(0, 500), type: String(x?.type ?? "modification"), ecran: String(x?.ecran ?? "").slice(0, 80), version: Number.isInteger(x?.version) ? x.version : null, versionAvant: Number.isInteger(x?.versionAvant) ? x.versionAvant : null, direction: x?.direction === true })).filter((x) => x.demande || x.resultat);
-    return { idee: String(relaisMingoo.idee).slice(0, 600), type: String(relaisMingoo.type ?? "").slice(0, 40), nom: String(relaisMingoo.nom ?? "").slice(0, 100), reponses, decisions };
+    const preferencesVisuelles = (Array.isArray(relaisMingoo.preferencesVisuelles) ? relaisMingoo.preferencesVisuelles : []).map(String).slice(-6);
+    return { idee: String(relaisMingoo.idee).slice(0, 600), type: String(relaisMingoo.type ?? "").slice(0, 40), nom: String(relaisMingoo.nom ?? "").slice(0, 100), reponses, decisions, preferencesVisuelles };
   }, [relaisMingoo]);
   // Demande préparée ailleurs (la mise à jour du mois, page Mon site) : pré-remplie une fois, jamais envoyée sans le membre
   const [demande, setDemande] = useState(() => { try { const t = sessionStorage.getItem("bingoo-demande") ?? ""; sessionStorage.removeItem("bingoo-demande"); return t; } catch { return ""; } });
@@ -870,7 +871,8 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     if ((r.inconnu || r.manque) && r.sujet !== "video" && ctx.faits?.ia_disponible) {
       attenteRef.current = null;
       const designCtx = r.contexteDesign ? `\n\nCONTEXTE À CONSERVER : la demande précédente était « ${r.contexteDesign.demande ?? ""} ». ${r.contexteDesign.faits?.length ? `Le dernier résultat a fait : ${r.contexteDesign.faits.join(" ; ")}.` : ""} L'utilisateur réagit à CE résultat : ne lui demande pas de reformuler et ne repars pas de zéro.` : "";
-      relaisRef.current = { texte: t + designCtx, reponse: r.reponse, choix: r.choix, depuis: r.intention === "alternative" ? r.contexteDesign?.version_avant ?? null : null, alternative: r.intention === "alternative" };
+      const prefs = (relaisMingoo?.preferencesVisuelles ?? []).length ? `\n\nGOÛTS VISUELS DÉJÀ CONFIRMÉS PAR L'UTILISATEUR : ${relaisMingoo.preferencesVisuelles.join(", ")}. Utilise-les comme direction par défaut, sans les imposer si la demande actuelle dit autre chose.` : "";
+      relaisRef.current = { texte: t + designCtx + prefs, reponse: r.reponse, choix: r.choix, depuis: r.intention === "alternative" ? r.contexteDesign?.version_avant ?? null : null, alternative: r.intention === "alternative" };
       return false;
     }
     const n = echanges.length, ajouter = (o) => setEchanges((l) => [...l, { moi: opts.affiche ?? t, element: el?.description, sansIA: true, ...o }]);
