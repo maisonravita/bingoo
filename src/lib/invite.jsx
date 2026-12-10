@@ -51,7 +51,21 @@ export function retenirDecisionMingoo(decision = {}) {
     direction: decision.direction === true,
     at: Date.now(),
   }].filter((x) => x.demande || x.resultat).slice(-5);
-  return memoriserMingoo({ decisions });
+  // Les goûts visuels ne sont retenus qu'après une décision réellement confirmée.
+  // On conserve des signaux simples et explicables plutôt qu'un profil opaque.
+  const texte = `${decision.demande ?? ""} ${decision.resultat ?? ""}`.toLowerCase();
+  const vocabulaire = [
+    ["minimal", /\b(minimal|minimaliste|epure|épuré|sobre)\b/],
+    ["premium", /\b(premium|haut de gamme|luxueux|elegant|élégant)\b/],
+    ["aere", /\b(aere|aéré|respire|espacement|espace)\b/],
+    ["compact", /\b(compact|dense|moins d'espace|moins d’espaces)\b/],
+    ["moins-cartes", /\b(moins de cartes|moins de card|sans cartes|sans cards)\b/],
+    ["plus-visuel", /\b(plus visuel|plus d'images|plus d’image|plus d'illustrations)\b/],
+  ];
+  const anciens = Array.isArray(courant.preferencesVisuelles) ? courant.preferencesVisuelles : [];
+  const trouves = vocabulaire.filter(([, rx]) => rx.test(texte)).map(([nom]) => nom);
+  const preferencesVisuelles = [...anciens.filter((x) => !trouves.includes(x)), ...trouves].slice(-6);
+  return memoriserMingoo({ decisions, preferencesVisuelles });
 }
 
 export async function commencer(nav, chemin = "/explorer/idee") {
