@@ -448,7 +448,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
   const [commentaires, setCommentaires] = useState([]); // remarques épinglées sur l'aperçu
   const [remarque, setRemarque] = useState(""); // mode plan : Bingoo! montre son plan avant de toucher au SaaS
   const sauverRetouche = useRef(0);
-  const cadreRef = useRef(null), fichierRef = useRef(null), saisieRef = useRef(null);
+  const cadreRef = useRef(null), fichierRef = useRef(null), saisieRef = useRef(null), selectionRef = useRef(null);
   // Commandes sans IA : la dernière cible (pour « mets-le aussi en gras »), et l'historique annuler / rétablir de l'atelier
   const derniereCible = useRef(null), pileAnnuler = useRef([]), pileRetablir = useRef([]), coordRef = useRef({}), attenteRef = useRef(null), sujetRef = useRef(null), videoMemoRef = useRef({}), logoEspaceRef = useRef(undefined), saasMemoRef = useRef(null), relaisRef = useRef(null);
   // Ce que le membre a consommé : modifications du mois, crédits, part de son IA du mois
@@ -603,7 +603,12 @@ export function Chantier({ ws, nav, init, atelier = false }) {
   useEffect(() => { pousserOutil(); }, [outil, cle]); // eslint-disable-line react-hooks/exhaustive-deps
   // Sortie de l'outil Police sans garder : l'essai est retiré de l'aperçu
   useEffect(() => { if (outil !== "police" && (polices || couleurEssai)) { setPolices(null); setCouleurEssai(null); setCle((k) => k + 1); } }, [outil]); // eslint-disable-line react-hooks/exhaustive-deps
-  const recharger = async () => { const { data } = await supabase.from("saas_apps").select("id, slug, statut, etape, erreur, spec, brouillon, domaine, domaine_statut, version, verif, publie, publie_at").eq("id", app.id).maybeSingle(); if (data) setApp(data); setCle((k) => k + 1); };
+  const recharger = async () => {
+    // Un refresh de l'aperçu ne doit pas faire perdre le contexte de travail.
+    if (element?.bx) { selectionRef.current = element.bx; aReselectionner.current = element.bx; }
+    const { data } = await supabase.from("saas_apps").select("id, slug, statut, etape, erreur, spec, brouillon, domaine, domaine_statut, version, verif, publie, publie_at").eq("id", app.id).maybeSingle();
+    if (data) setApp(data); setCle((k) => k + 1);
+  };
   // Messages de l'aperçu : un texte modifié sur place, ou un élément pointé
   useEffect(() => {
     // Geste manuel sur un site : les opérations du moteur central, envoyées comme celles du chat (même historique, même
@@ -621,7 +626,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     const ecoute = async (e) => {
       if (e.source !== cadreRef.current?.contentWindow) return;
       const d = e.data ?? {};
-      if (d.type === "bingoo-atelier-pret") { pousserOutil(); if (aReselectionner.current) { const bx = aReselectionner.current; aReselectionner.current = null; setTimeout(() => { try { cadreRef.current?.contentWindow?.postMessage({ type: "bingoo-atelier-choisir", bx }, "*"); } catch (_) { /* aperçu fermé */ } }, 150); } return; }
+      if (d.type === "bingoo-atelier-pret") { pousserOutil(); if (!aReselectionner.current && selectionRef.current) aReselectionner.current = selectionRef.current; if (aReselectionner.current) { const bx = aReselectionner.current; aReselectionner.current = null; setTimeout(() => { try { cadreRef.current?.contentWindow?.postMessage({ type: "bingoo-atelier-choisir", bx }, "*"); } catch (_) { /* aperçu fermé */ } }, 150); } return; }
       if (d.type === "bingoo-atelier-element") {
         // Site construit par Bingoo! et élément identifié : ses réglages viennent des règles du moteur central (et d'une
         // ancienne retouche par chemin s'il en a une, qui sera retirée à la prochaine retouche)
@@ -631,7 +636,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
         const pageSelection = d.page ?? "accueil";
         const sectionsSelection = pageSelection === "accueil" ? spec?.site?.page?.sections ?? [] : (spec?.site?.pages ?? []).find((x) => x.slug === pageSelection)?.sections ?? [];
         const sectionIndex = d.section ? sectionsSelection.findIndex((x) => x.id === d.section) : -1;
-        setElement({ description: String(d.description ?? "").slice(0, 300), ecran: String(d.ecran ?? ""), chemin: String(d.chemin ?? ""), signe: String(d.signe ?? ""), texte: !!d.texte, image: !!d.image, voisins: Number(d.voisins) || 1, couleur: d.couleur, fond: d.fond,
+        selectionRef.current = d.bx ?? selectionRef.current; setElement({ description: String(d.description ?? "").slice(0, 300), ecran: String(d.ecran ?? ""), chemin: String(d.chemin ?? ""), signe: String(d.signe ?? ""), texte: !!d.texte, image: !!d.image, voisins: Number(d.voisins) || 1, couleur: d.couleur, fond: d.fond,
           bx, section: d.section ?? null, sectionIndex, sectionsOrdre: sectionsSelection.map((x) => String(x.id)).slice(0, 40), tag: d.tag ?? null, page: pageSelection, taille: Number(d.taille) || 16, regle: regle ?? {}, voisinAvant: d.voisinAvant ?? null, voisinApres: d.voisinApres ?? null, ancienne: !!(bx && central && ancienne),
           retouche: bx && central ? { ...(ancienne ?? {}), ...depuisRegle } : d.retouche ?? {} });
         return;
@@ -1172,7 +1177,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
       catch (x) { setEchanges((l) => [...l, { moi: "Retouche de l'élément", etat: "ko", erreur: x.message }]); }
     }, 700);
   };
-  const deselectionner = () => { setElement(null); try { cadreRef.current?.contentWindow?.postMessage({ type: "bingoo-atelier-deselect" }, "*"); } catch (_) { /* rien */ } };
+  const deselectionner = () => { selectionRef.current = null; aReselectionner.current = null; setElement(null); try { cadreRef.current?.contentWindow?.postMessage({ type: "bingoo-atelier-deselect" }, "*"); } catch (_) { /* rien */ } };
   // Studio : chaque bouton de la mini-barre posée sur l'élément fait le même geste que le panneau Propriétés
   const allerPage = (slug) => { setPageActive(slug || "accueil"); deselectionner(); try { cadreRef.current?.contentWindow?.postMessage({ type: "bingoo-atelier-page", page: slug || "accueil" }, "*"); } catch (_) { /* aperçu pas prêt */ } };
   const choisirSection = (id) => { try { cadreRef.current?.contentWindow?.postMessage({ type: "bingoo-atelier-choisir", section: id }, "*"); } catch (_) { /* aperçu pas prêt */ } };
