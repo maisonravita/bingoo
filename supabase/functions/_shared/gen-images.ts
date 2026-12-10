@@ -38,7 +38,18 @@ export async function falAutorise(): Promise<boolean> {
 
 const MODELE_BASE = () => Deno.env.get("FAL_MODELE") ?? "fal-ai/flux-2-pro";
 const PRIX_BASE_EUR = () => (Number(Deno.env.get("FAL_PRIX_USD") ?? "0.03") || 0.03) * (Number(Deno.env.get("USD_EUR") ?? "0.92") || 0.92);
-const GARDE_FOU = ", one single continuous photograph taken in one place (never a collage, a split screen, a diptych or two scenes side by side), editorial photograph, natural light, no people, no faces, no text, no letters, no writing anywhere (blank book spines, blank labels, blank signs and screens), no logo, no watermark";
+const GARDE_FOU = ", one single continuous photograph taken in one place (never a collage, a split screen, a diptych or two scenes side by side), high-end editorial photography, believable natural light, tactile material detail, restrained color grading, no generic stock-photo staging, no excessive HDR, no fake lens flare, no people, no faces, no text, no letters, no writing anywhere (blank book spines, blank labels, blank signs and screens), no logo, no watermark";
+const DIRECTION_PAR_USAGE: Record<string, string> = {
+  hero: "Hero art direction: one clear focal subject, intentional negative space for headline, strong foreground/background depth, wide editorial composition, avoid centered catalogue framing.",
+  ambiance: "Atmosphere art direction: observational editorial detail, off-center framing, natural imperfections, material texture, no staged stock-photo symmetry.",
+  detail: "Detail art direction: close material study, shallow depth only when physically plausible, tactile surface and precise light, no decorative clutter.",
+  page: "Website editorial art direction: strong crop, off-center subject when possible, coherent visual hierarchy and enough breathing room for the surrounding layout.",
+  video: "Motion keyframe art direction: simple readable silhouette, clear depth planes, stable lighting and composition suitable for subtle camera movement.",
+};
+export function directionPhoto(pour: string): string {
+  const k = String(pour ?? "").toLowerCase();
+  return DIRECTION_PAR_USAGE[k] ?? DIRECTION_PAR_USAGE.page;
+}
 const GARDE_FOU_APERCU = ", one single continuous realistic photograph (never a collage or split screen), natural light, no text, no letters, no writing on any object, no logo, no watermark";
 
 // Aperçus d'idée : modèle rapide et bon marché (une image par élément montré), prix noté à part
@@ -56,7 +67,7 @@ export async function imagesPage(demandes: { id: string; pour: string; prompt: s
     const id = o.apercu || /^IMG_\w+$/.test(d.id) ? d.id : `IMG_${Object.keys(images).length + 1}`;
     const r = await fetch(`https://fal.run/${MODELE()}`, {
       method: "POST", headers: { authorization: `Key ${cle}`, "content-type": "application/json" },
-      body: JSON.stringify({ prompt: String(d.prompt).slice(0, 900) + (o.apercu ? GARDE_FOU_APERCU : GARDE_FOU), image_size: d.taille ?? o.taille ?? (o.apercu ? "landscape_4_3" : "landscape_16_9"), num_images: 1, enable_safety_checker: true, ...(o.apercu ? { num_inference_steps: 4 } : {}) }),
+      body: JSON.stringify({ prompt: (String(d.prompt).slice(0, 720) + (o.apercu ? "" : ". " + directionPhoto(d.pour)) + (o.apercu ? GARDE_FOU_APERCU : GARDE_FOU)).slice(0, 1200), image_size: d.taille ?? o.taille ?? (o.apercu ? "landscape_4_3" : "landscape_16_9"), num_images: 1, enable_safety_checker: true, ...(o.apercu ? { num_inference_steps: 4 } : {}) }),
       signal: AbortSignal.timeout(60_000),
     });
     if (!r.ok) {
