@@ -97,8 +97,9 @@ function BoutonPartager({ lien, nom, estSite, app, action }) {
   return (
     <div className="relative flex items-center gap-2">
       {brouillon && <button type="button" disabled={!attente || busy} onClick={() => faire({ quoi: "publier" })} className="rounded-lg bg-[#1765E8] px-3 py-1.5 text-[13.5px] font-semibold text-white hover:brightness-110 disabled:opacity-50">{busy ? "Un instant…" : attente ? "Publier mes changements" : "Tout est publié"}</button>}
-      <button type="button" onClick={() => setO(!o)} aria-expanded={o} className="rounded-lg bg-[#2F7A4D] px-3 py-1.5 text-[13.5px] font-semibold text-white hover:brightness-110">{brouillon ? "Partager" : "Publié · Partager"}</button>
+      <button type="button" onClick={() => setO(!o)} aria-expanded={o} title={brouillon && attente ? "Partage la dernière version publiée, pas les changements encore en brouillon" : undefined} className="rounded-lg bg-[#2F7A4D] px-3 py-1.5 text-[13.5px] font-semibold text-white hover:brightness-110">{brouillon ? (attente ? "Partager la version en ligne" : "Publié · Partager") : "Publié · Partager"}</button>
       {o && <div className="absolute right-0 top-full z-30 mt-2 w-[min(380px,calc(100vw-32px))] rounded-xl bg-white p-1 shadow-2xl">
+        {brouillon && attente && <p className="px-3 pt-2 text-[12.5px] text-ink-soft">Tes changements actuels sont encore en brouillon. Le lien ci-dessous ouvre la dernière version publiée.</p>}
         <CartePublie lien={lien} nom={nom} estSite={estSite} compact />
         {action && <div className="border-t border-line p-3 text-ink">
           <label className="flex cursor-pointer items-start gap-2.5">
