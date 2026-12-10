@@ -426,11 +426,13 @@ await test("finitions : surfaces premium sans effet UI kit", () => {
   assert.match(r, /géométrie stable/);
 });
 await test("modèles : une boutique informatique n'est jamais une galerie d'art", () => {
-  const onde = T.MODELES_SITE?.find?.((m) => m.id === "onde");
-  assert.ok(onde, "modèle Onde introuvable");
-  assert.equal(T.modeleConvient(onde, "Je veux un site pour ma boutique informatique"), false);
-  assert.equal(T.modeleConvient(onde, "Boutique de réparation et vente d'ordinateurs"), false);
-  assert.equal(T.modeleConvient(onde, "Galerie et boutique d'œuvres d'art"), true);
+  const source = read("supabase/functions/_shared/site-modeles-liste.ts");
+  const ligne = source.match(/\{ id: "onde"[\s\S]*?mots: \/([^\n]+)\/ \}/)?.[1] ?? "";
+  assert.ok(ligne, "modèle Onde introuvable");
+  const onde = new RegExp(ligne, "i");
+  assert.equal(onde.test("Je veux un site pour ma boutique informatique"), false);
+  assert.equal(onde.test("Boutique de réparation et vente d'ordinateurs"), false);
+  assert.equal(onde.test("Galerie et boutique d'œuvres d'art"), true);
 });
 console.log("Logique des applications et branchements");
 await test("un seul calendrier par logiciel : les autres écrans doivent le retirer", () => {
