@@ -36,6 +36,12 @@ export type Scan = {
   couleurs: { primaire: string | null; fond: string; texte: string; autres: string[] }; mode: "light" | "dark";
   polices: { titres: string | null; texte: string | null };
   rubriques: string[]; titres: string[]; boutons: string[]; css_lus: number;
+  /** Blueprint de composition uniquement : aucune URL d'image, aucun logo, aucun texte de marque. */
+  blueprint: {
+    sections: { role: string; tag: string; classes: string[]; align: "left"|"center"|"right"|"mixed"; colonnes: number; media: boolean; cta: boolean }[];
+    largeur: "contained"|"wide"|"full"; coins: "square"|"soft"|"round"; ombres: boolean;
+    sticky_header: boolean; animations: string[]; responsive: string[];
+  };
 };
 
 export async function scannerSite(entree: string): Promise<Scan> {
@@ -129,6 +135,27 @@ export async function scannerSite(entree: string): Promise<Scan> {
   const titres = uniq([...html.matchAll(/<h[12]\b[^>]*>([\s\S]*?)<\/h[12]>/gi)].map((m) => net(m[1])).filter((t) => t.length > 5 && t.length < 70 && !/\d{1,2}[:h]\d{2}|\b(AM|PM)\b/.test(t))).slice(0, 8);
   const btn = uniq([...html.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/gi), ...html.matchAll(/<a\b[^>]*class=["'][^"']*(?:btn|button|cta)[^"']*["'][^>]*>([\s\S]*?)<\/a>/gi)].map((m) => net(m[1]).replace(/\s*[→›»↗]+$/, "")).filter((t) => t.length > 2 && t.length < 32 && !/cookie|accepter|refuser|personnaliser|continuer sans|accept|reject|decline|fermer|close|menu/i.test(t))).slice(0, 6);
 
+  // 5b. Blueprint de reconstruction : géométrie et comportements, jamais les assets ni l'identité de marque.
+  const blocs = [...html.matchAll(/<(section|main|article|footer)\b([^>]*)>([\s\S]*?)<\/\1>/gi)].slice(0, 14).map((m, i) => {
+    const attrs = m[2] ?? "", body = m[3] ?? "";
+    const cls = (attrs.match(/class=["']([^"']*)["']/i)?.[1] ?? "").split(/\s+/).filter(Boolean).slice(0, 12);
+    const visible = net(body).slice(0, 1200).toLowerCase();
+    const role = i === 0 ? "hero" : /faq|question/.test(visible) ? "faq" : /contact|adresse|téléphone|email/.test(visible) ? "contact" : /prix|tarif|pricing/.test(visible) ? "pricing" : /avis|témoign|testimonial/.test(visible) ? "social-proof" : /service|produit|collection|offre/.test(visible) ? "offer" : m[1].toLowerCase() === "footer" ? "footer" : "content";
+    const gridCols = [...body.matchAll(/grid-template-columns\s*:\s*([^;}]+)/gi)].map(x=>x[1]).join(" ");
+    const utilityCols = cls.join(" ") + " " + [...body.matchAll(/class=["']([^"']*(?:grid-cols|columns)[^"']*)["']/gi)].map(x=>x[1]).join(" ");
+    const nCols = Math.max(1, Math.min(6, Number(utilityCols.match(/(?:grid-cols-|columns-)([2-6])/i)?.[1] ?? (gridCols.match(/repeat\(\s*([2-6])/i)?.[1] ?? 1))));
+    const aligns = (attrs + " " + body.slice(0, 12000)).toLowerCase();
+    const align: "left"|"center"|"right"|"mixed" = /text-align\s*:\s*center|text-center/.test(aligns) ? "center" : /text-align\s*:\s*right|text-right/.test(aligns) ? "right" : /text-align\s*:\s*left|text-left/.test(aligns) ? "left" : "mixed";
+    return { role, tag: m[1].toLowerCase(), classes: cls.filter(x => !/logo|brand|client|customer/i.test(x)), align, colonnes: nCols, media: /<(img|picture|video|svg)\b/i.test(body), cta: /<(button|a)\b[^>]*(btn|button|cta)/i.test(body) };
+  });
+  const largeur: "contained"|"wide"|"full" = /max-width\s*:\s*(?:1[01]\d\d|1200|1280)px|max-w-(?:5xl|6xl|7xl)/i.test(css) ? "contained" : /100vw|w-screen|full-bleed/i.test(css) ? "full" : "wide";
+  const rayons = [...css.matchAll(/border-radius\s*:\s*([0-9.]+)(px|rem)/gi)].map(m => +(m[1]) * (m[2].toLowerCase()==="rem"?16:1));
+  const rMed = rayons.length ? rayons.sort((a,b)=>a-b)[Math.floor(rayons.length/2)] : 0;
+  const coins: "square"|"soft"|"round" = rMed >= 18 ? "round" : rMed >= 5 ? "soft" : "square";
+  const animations = uniq([...css.matchAll(/(?:animation-name\s*:\s*|@keyframes\s+)([a-z0-9_-]+)/gi)].map(m=>m[1]).filter(x=>!/spin|pulse|loader/i.test(x))).slice(0,8);
+  const responsive = uniq([...css.matchAll(/@media\s*\(([^)]+)\)/gi)].map(m=>m[1].replace(/\s+/g," ").trim())).slice(0,8);
+  const blueprint = { sections: blocs, largeur, coins, ombres: /box-shadow\s*:/i.test(css), sticky_header: /(?:header|nav)[^{]*\{[^}]*(?:position\s*:\s*sticky|position\s*:\s*fixed)/i.test(css), animations, responsive };
+
   // 6. Type : logiciel en ligne, site vitrine, ou app mobile (indices visibles, sans IA)
   const tout = (titre + " " + description + " " + net(html.slice(0, 400_000)).slice(0, 60_000)).toLowerCase();
   const n = (re: RegExp) => (tout.match(re) ?? []).length;
@@ -143,7 +170,7 @@ export async function scannerSite(entree: string): Promise<Scan> {
   return {
     domaine, url: base.toString(), nom, titre, description, type, indices,
     couleurs: { primaire: primaire ? rgbHex(primaire) : null, fond: rgbHex(fond), texte: rgbHex(texte), autres }, mode,
-    polices: { titres: polTitres, texte: polTexte }, rubriques, titres, boutons: btn, css_lus: lus,
+    polices: { titres: polTitres, texte: polTexte }, rubriques, titres, boutons: btn, css_lus: lus, blueprint,
   };
 }
 
@@ -184,6 +211,19 @@ export function sourceNette(x: any) {
     couleurs: { primaire: hex(x.style.couleurs?.primaire), fond: hex(x.style.couleurs?.fond), texte: hex(x.style.couleurs?.texte) },
     mode: x.style.mode === "dark" ? "dark" : "light",
     polices: { titres: pol(x.style.polices?.titres), texte: pol(x.style.polices?.texte) },
+    blueprint: x.style.blueprint && typeof x.style.blueprint === "object" ? {
+      sections: (Array.isArray(x.style.blueprint.sections) ? x.style.blueprint.sections : []).slice(0,14).map((s:any)=>({
+        role: String(s?.role??"content").slice(0,30), tag: String(s?.tag??"section").slice(0,12),
+        classes: (Array.isArray(s?.classes)?s.classes:[]).slice(0,12).map((v:any)=>String(v).slice(0,50)),
+        align: ["left","center","right","mixed"].includes(s?.align)?s.align:"mixed",
+        colonnes: Math.max(1,Math.min(6,Number(s?.colonnes)||1)), media: !!s?.media, cta: !!s?.cta
+      })),
+      largeur: ["contained","wide","full"].includes(x.style.blueprint.largeur)?x.style.blueprint.largeur:"wide",
+      coins: ["square","soft","round"].includes(x.style.blueprint.coins)?x.style.blueprint.coins:"soft",
+      ombres: !!x.style.blueprint.ombres, sticky_header: !!x.style.blueprint.sticky_header,
+      animations: (Array.isArray(x.style.blueprint.animations)?x.style.blueprint.animations:[]).slice(0,8).map((v:any)=>String(v).slice(0,50)),
+      responsive: (Array.isArray(x.style.blueprint.responsive)?x.style.blueprint.responsive:[]).slice(0,8).map((v:any)=>String(v).slice(0,80)),
+    } : null,
   } : null;
   return logo || st ? { logo, style: st } : null;
 }
@@ -198,4 +238,24 @@ export function poserSource(spec: any, source: any) {
     if (spec.design?.couleurs?.primary) spec.couleur = spec.design.couleurs.primary;
   }
   return spec;
+}
+
+
+/** Consigne de reconstruction fidèle : copie la composition, jamais les assets ni l'identité du site source. */
+export function consigneReconstruction(source: any): string {
+  const b = source?.style?.blueprint;
+  if (!b?.sections?.length) return "";
+  const sections = b.sections.map((s:any,i:number)=>`${i+1}. ${s.role} · ${s.colonnes} colonne(s) · alignement ${s.align} · média:${s.media?"oui":"non"} · CTA:${s.cta?"oui":"non"}`).join("\n");
+  return `## RECONSTRUCTION FIDÈLE DE COMPOSITION
+Le créateur a fourni un site de référence. Reproduis fidèlement sa SILHOUETTE et son comportement, pas son identité.
+Blueprint relevé :
+- largeur : ${b.largeur}; coins : ${b.coins}; ombres : ${b.ombres?"oui":"non"}; header fixe/sticky : ${b.sticky_header?"oui":"non"}
+- animations observées : ${(b.animations??[]).join(", ")||"aucune détectée"}
+- breakpoints observés : ${(b.responsive??[]).join(" | ")||"non détectés"}
+- sections dans l'ordre :
+${sections}
+
+OBLIGATOIRE : conserve l'ordre, les proportions relatives, le nombre de colonnes, les alignements, la densité, le rythme vertical et les comportements responsive/interactifs lorsque le blueprint les révèle.
+INTERDIT : ne reprends AUCUNE image, AUCUN logo, AUCUN nom de marque, AUCUN texte, AUCUN témoignage ni donnée du site source. Utilise uniquement les contenus du projet et de nouveaux visuels. Une image source n'est qu'un emplacement et un rôle visuel.
+Si une donnée de composition n'a pas été détectée, complète-la intelligemment sans inventer de contenu factuel.`;
 }
