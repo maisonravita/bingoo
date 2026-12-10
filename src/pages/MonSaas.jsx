@@ -631,15 +631,18 @@ function Reglages({ m, charger }) {
   const loc = useLocation();
   const nav = useNavigate();
   const o = new URLSearchParams(loc.search).get("onglet") ?? "encaisser";
-  const sec = SECTIONS.find((x) => x[0] === o) ?? SECTIONS[0];
+  const estSite = m.app?.spec?.type === "site";
+  const SITE_SECTIONS = new Set(["encaisser", "blog", "pages", "photos", "seo", "domaine", "emails", "versions"]);
+  const visibles = SECTIONS.filter(([k]) => (!estSite || SITE_SECTIONS.has(k)));
+  const sec = visibles.find((x) => x[0] === o) ?? visibles[0];
   const connus = new Set(ONGLETS_APP.map(([k]) => k));
   return (
     <>
-      <Tete titre="Réglages du projet" sous={`Les réglages de ${m.nom} : paiements, domaine, e-mails, assistant intégré, versions et code.`} />
+      <Tete titre="Réglages du projet" sous={estSite ? `Les réglages utiles de ${m.nom} : pages, photos, référencement, domaine et e-mails.` : `Les réglages de ${m.nom} : paiements, domaine, e-mails, assistant intégré, versions et code.`} />
       <div className="grid gap-4 md:grid-cols-[220px_1fr]">
         <Carte pad={false} className="h-fit">
           <nav className="p-1.5">
-            {SECTIONS.filter(([k]) => connus.has(k)).map(([k, l]) => (
+            {visibles.filter(([k]) => connus.has(k)).map(([k, l]) => (
               <button key={k} onClick={() => nav(`/explorer/reglages-saas?onglet=${k}`, { replace: true })}
                 className={cx("flex w-full items-center rounded-lg px-2.5 py-2 text-left text-[13.5px] font-medium", o === k ? "bg-[#F1F1F1] font-semibold text-[#1A1A1A]" : "text-[#303030] hover:bg-[#F7F7F7]")}>{l}</button>
             ))}
