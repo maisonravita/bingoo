@@ -400,6 +400,15 @@ await test("motion : sobre, accessible et sans dépendance au scroll", () => {
   assert.match(r, /prefers-reduced-motion: no-preference/);
   assert.match(r, /aucun contenu ne démarre invisible/);
 });
+await test("typographie et responsive : le mobile est recomposé", () => {
+  const r = T.REGLES_PAGE ?? "";
+  assert.match(r, /Typographie et rythme spatial/);
+  assert.match(r, /45 à 72 caractères par ligne/);
+  assert.match(r, /Direction mobile \(composition, pas réduction\)/);
+  assert.match(r, /promesse → preuve\/visuel → action/);
+  assert.match(r, /À 320 px comme à 390 px/);
+  assert.match(r, /object-position/);
+});
 console.log("Logique des applications et branchements");
 await test("un seul calendrier par logiciel : les autres écrans doivent le retirer", () => {
   const c = "function Ecran(){return html`<${ui.Calendrier}/>`}";
