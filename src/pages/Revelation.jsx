@@ -901,7 +901,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
           (r.annuler ? pileRetablir : pileAnnuler).current.push(r.annuler ? { ...x, annulation: res?.operation ?? null } : { ...x, operation: res?.operation ?? x.operation });
           const faitHistorique = r.annuler ? `annulé : ${x?.faits?.join(", ") || "dernière modification"}` : `rétabli : ${x?.faits?.join(", ") || "dernière modification"}`;
           ajouter({ etat: "ok", faits: [faitHistorique], sansIA: true });
-          const mem = retenirDecisionMingoo({ demande: t, resultat: faitHistorique, ecran: pageActive ?? "", version: res?.version });
+          const mem = retenirDecisionMingoo({ demande: t, resultat: faitHistorique, type: r.annuler ? "undo" : "redo", ecran: pageActive ?? "", version: res?.version });
           setRelaisMingoo(mem);
           await recharger();
           return true;
@@ -910,7 +910,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
         if (x) (r.annuler ? pileRetablir : pileAnnuler).current.push(x);
         const faitHistorique = r.annuler ? `annulé : ${x?.faits?.join(", ") || "dernière modification"}` : `rétabli : ${x?.faits?.join(", ") || "dernière modification"}`;
         ajouter({ etat: "ok", faits: [faitHistorique] });
-        const mem = retenirDecisionMingoo({ demande: t, resultat: faitHistorique, ecran: pageActive ?? "", version: Number(v) || null });
+        const mem = retenirDecisionMingoo({ demande: t, resultat: faitHistorique, type: r.annuler ? "undo" : "redo", ecran: pageActive ?? "", version: Number(v) || null });
         setRelaisMingoo(mem);
         await recharger();
       } catch (e) { ajouter({ etat: "ko", erreur: e.message }); } finally { setOccupe(false); }
