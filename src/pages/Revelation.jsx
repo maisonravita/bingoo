@@ -973,7 +973,9 @@ export function Chantier({ ws, nav, init, atelier = false }) {
           if (data.brouillon?._modif) await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "brouillon-valider" });
           const { data: frais } = await supabase.from("saas_apps").select("id, slug, statut, etape, erreur, spec, brouillon, domaine, domaine_statut, version, verif, publie, publie_at").eq("id", app.id).maybeSingle();
           setApp(frais ?? data); setCle((k) => k + 1);
-          maj({ etat: "ok", credit: r?.credit, faits: fait?.faits ?? [], rates: fait?.rates ?? [], versionAvant, publieA: fait ? new Date(Date.now() - 5000).toISOString() : null });
+          // Le brouillon vient seulement d'être confié au robot : ne jamais dire « terminé » avant son verdict.
+          // Le robot teste le rendu, répare jusqu'à 2 fois si nécessaire, puis publie ou refuse sans exposer une version cassée.
+          maj({ etat: frais?.brouillon?._test?.phase === "en_cours" ? "verification" : "ok", credit: r?.credit, faits: fait?.faits ?? [], rates: fait?.rates ?? [], versionAvant, verificationAt: Date.now(), publieA: fait ? new Date(Date.now() - 5000).toISOString() : null });
           return;
         }
       }
@@ -1000,6 +1002,23 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     }, 4000);
     return () => clearInterval(t);
   }, [testEnCours, app?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Mingoo n'annonce « terminé » qu'après le verdict du robot de pré-publication.
+  // Si le robot refuse malgré ses réparations, le membre voit une explication simple ; la version cassée n'a jamais été publiée.
+  useEffect(() => {
+    if (testEnCours) return;
+    const dernier = app?.verif?.dernier_atelier;
+    if (!dernier?.at) return;
+    const at = new Date(dernier.at).getTime();
+    setEchanges((l) => l.map((x) => {
+      if (x.etat !== "verification" || !x.verificationAt || at + 2000 < x.verificationAt) return x;
+      if (dernier.annule) {
+        const erreurs = (dernier.erreurs ?? []).map((e) => String(e?.erreur ?? "")).filter(Boolean);
+        return { ...x, etat: "verification-refusee", erreur: erreurs[0] ? `J'ai détecté un problème après la modification : ${erreurs[0]}` : "J'ai détecté un problème après la modification. Je ne l'ai pas mise en ligne.", faits: [] };
+      }
+      return { ...x, etat: "ok", verificationOk: true };
+    }));
+  }, [testEnCours, app?.verif?.dernier_atelier?.at]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // La file avance toute seule : dès que Bingoo! est libre (construction finie, rien en test), la demande suivante part
   useEffect(() => {
@@ -1280,7 +1299,9 @@ export function Chantier({ ws, nav, init, atelier = false }) {
                       envoyer(c.texte, undefined, undefined, { el: x.el, force: c.cle, ia: !!c.ia, affiche: c.label }); }} className={cx("rounded-full border px-3 py-1 text-[12.5px] font-semibold disabled:opacity-40", c.ia ? "border-ink bg-ink text-white" : "border-line bg-white hover:border-[#1765E8] hover:text-[#1765E8]")}>{c.label}</button>)}<button disabled={occupe} onClick={() => { setEchanges((l) => l.map((y, j) => (j === i ? { ...y, etat: "info", info: "Confié à Bingoo! ↓" } : y))); envoyer(x.moi, undefined, undefined, { ia: true, el: x.el }); }} className="rounded-full bg-ink px-3 py-1 text-[12.5px] font-semibold text-white disabled:opacity-40">Confier à Bingoo! (compte comme une modification)</button><button onClick={() => { setDemande(x.moi); saisieRef.current?.focus(); }} className="rounded-full border border-line bg-white px-3 py-1 text-[12.5px] font-semibold">Reformuler</button></div></div>
                     : x.etat === "ok" && x.sansIA ? <div><p className="flex items-center gap-2.5"><Coche ok />{app?.publie != null && !x.video ? "Fait, dans ton brouillon." : "Fait."}</p>{x.faits?.length > 0 && <ul className="mt-1.5 ml-8 list-disc text-[13.5px] text-ink-soft">{x.faits.map((f) => <li key={f}>{f.charAt(0).toUpperCase() + f.slice(1)}</li>)}</ul>}{x.avertissement && <p className="mt-1.5 ml-8 text-[12.5px] text-amber-700">{x.avertissement}</p>}{x.video && <div className="mt-2 ml-8 flex flex-wrap gap-1.5"><button onClick={() => { try { localStorage.setItem("bingoo-video-choisie", x.video.id); } catch { /* stockage indisponible */ } location.hash = "#/explorer/motion"; }} className="rounded-full border border-line bg-white px-3 py-1 text-[12.5px] font-semibold hover:border-[#1765E8] hover:text-[#1765E8]">Voir la vidéo</button><button disabled={occupe} onClick={() => exporterVideoChat(x.video.id)} className="rounded-full border border-line bg-white px-3 py-1 text-[12.5px] font-semibold hover:border-[#1765E8] hover:text-[#1765E8] disabled:opacity-40">Exporter le MP4</button></div>}{x.annulable && <button onClick={() => envoyer("annule ça")} disabled={occupe} className="mt-1.5 ml-8 text-[12.5px] font-semibold text-ink-soft underline-offset-2 hover:underline disabled:opacity-40">↶ Annuler</button>}</div>
                     : x.etat === "encours" ? <p className="flex items-center gap-2.5 text-ink-soft"><Coche ok={false} />Je modifie {quoiProjet}… (une à deux minutes)</p>
-                    : x.etat === "ok" ? <div><p className="flex items-center gap-2.5"><Coche ok />{x.publieA ? "Modification écrite." : app?.publie != null ? "C'est dans ton brouillon, regarde l'aperçu. Clique sur « Publier mes changements » pour le mettre en ligne." : "C'est en ligne, regarde l'aperçu."}{x.credit ? " (25 crédits utilisés)" : ""}</p><TestAtelier x={x} verif={app?.verif} apercu={app?.brouillon} />{x.faits?.length > 0 && <ul className="mt-1.5 ml-8 list-disc text-[13.5px] text-ink-soft">{x.faits.map((f) => <li key={f}>{f.charAt(0).toUpperCase() + f.slice(1)}</li>)}</ul>}{x.rates?.length > 0 && <p className="mt-1 ml-8 text-[13px] text-[#9A3412]">{x.rates.join(" ; ")}</p>}{x.versionAvant && <button onClick={() => restaurer(x.versionAvant)} disabled={occupe} title="Annuler dans les 48 h : la modification (ou le crédit) t'est rendue" className="mt-1.5 ml-8 text-[12.5px] font-semibold text-ink-soft underline-offset-2 hover:underline disabled:opacity-40">↶ Pas ce que tu voulais ? Annule, elle t'est rendue</button>}</div>
+                    : x.etat === "verification" ? <div><p className="flex items-center gap-2.5 text-ink-soft"><Coche ok={false} />J'ai fini la modification. Je vérifie le rendu et je corrige tout seul si quelque chose ne va pas…</p>{x.faits?.length > 0 && <ul className="mt-1.5 ml-8 list-disc text-[13px] text-ink-faint">{x.faits.map((f) => <li key={f}>{f.charAt(0).toUpperCase() + f.slice(1)}</li>)}</ul>}</div>
+                    : x.etat === "verification-refusee" ? <div><p className="text-[#B42318]">{x.erreur}</p><p className="mt-1 text-[12.5px] text-ink-soft">Je n'ai rien publié de cassé. Tu peux me le demander autrement.</p></div>
+                    : x.etat === "ok" ? <div><p className="flex items-center gap-2.5"><Coche ok />{x.verificationOk ? "C'est fait. J'ai vérifié le résultat avant de le mettre en ligne." : x.publieA ? "Modification écrite." : app?.publie != null ? "C'est dans ton brouillon, regarde l'aperçu. Clique sur « Publier mes changements » pour le mettre en ligne." : "C'est en ligne, regarde l'aperçu."}{x.credit ? " (25 crédits utilisés)" : ""}</p><TestAtelier x={x} verif={app?.verif} apercu={app?.brouillon} />{x.faits?.length > 0 && <ul className="mt-1.5 ml-8 list-disc text-[13.5px] text-ink-soft">{x.faits.map((f) => <li key={f}>{f.charAt(0).toUpperCase() + f.slice(1)}</li>)}</ul>}{x.rates?.length > 0 && <p className="mt-1 ml-8 text-[13px] text-[#9A3412]">{x.rates.join(" ; ")}</p>}{x.versionAvant && <button onClick={() => restaurer(x.versionAvant)} disabled={occupe} title="Annuler dans les 48 h : la modification (ou le crédit) t'est rendue" className="mt-1.5 ml-8 text-[12.5px] font-semibold text-ink-soft underline-offset-2 hover:underline disabled:opacity-40">↶ Pas ce que tu voulais ? Annule, elle t'est rendue</button>}</div>
                       : /modifications (du|de ton) mois|Il te faut [\d  ]+ crédit|offre gratuite/.test(x.erreur ?? "") ? <QuotaAtteint plan={ws?.plan} nav={nav} erreur={x.erreur} />
                       : <p className="text-[#B42318]">{x.erreur}</p>}
                 </Bingoo>
