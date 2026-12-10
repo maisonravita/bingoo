@@ -870,7 +870,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     if ((r.inconnu || r.manque) && r.sujet !== "video" && ctx.faits?.ia_disponible) {
       attenteRef.current = null;
       const designCtx = r.contexteDesign ? `\n\nCONTEXTE À CONSERVER : la demande précédente était « ${r.contexteDesign.demande ?? ""} ». ${r.contexteDesign.faits?.length ? `Le dernier résultat a fait : ${r.contexteDesign.faits.join(" ; ")}.` : ""} L'utilisateur réagit à CE résultat : ne lui demande pas de reformuler et ne repars pas de zéro.` : "";
-      relaisRef.current = { texte: t + designCtx, reponse: r.reponse, choix: r.choix };
+      relaisRef.current = { texte: t + designCtx, reponse: r.reponse, choix: r.choix, depuis: r.intention === "alternative" ? r.contexteDesign?.version_avant ?? null : null, alternative: r.intention === "alternative" };
       return false;
     }
     const n = echanges.length, ajouter = (o) => setEchanges((l) => [...l, { moi: opts.affiche ?? t, element: el?.description, sansIA: true, ...o }]);
@@ -960,6 +960,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     const t = (texte ?? demande).trim();
     if (t.length < 3 && !/^(annule|r[ée]tablis)/i.test(t) || !app) return;
     const imgs = attendue ? attendue.images : jointes, el = attendue ? attendue.element : (opts.el ?? element);
+    const relaisDesign = relaisRef.current?.texte === t ? relaisRef.current : null;
     // D'abord le moteur de commandes, sans IA ; l'IA seulement si le membre la demande (bouton « Confier à l'IA »)
     // (une demande mise en file pendant qu'une autre s'appliquait passe aussi d'abord par le moteur)
     if (!opts.ia && !attendue?.ia && fini && !occupe && !testEnCours) {
@@ -973,7 +974,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
       const n = echanges.length, ecr = ecranForce ?? ecran;
       setEchanges((l) => [...l, { moi: t, images: imgs, element: el?.description, etat: "plan-encours" }]); setDemande(""); setJointes([]); setElement(null); setOutil(null);
       try {
-        const p = await fn("r/saas-app-plan", { workspace_id: ws.id, app_id: app.id, demande: t, ecran: ecr || null, element: el?.description ? [el.description, el.section ? `section=${el.section}` : "", Number.isInteger(el.sectionIndex) && el.sectionIndex >= 0 ? `ordre=${el.sectionIndex + 1}/${el.sectionsOrdre?.length ?? "?"}` : "", el.sectionsOrdre?.length ? `sections=${el.sectionsOrdre.join(">")}` : ""].filter(Boolean).join(" | ") : null, contexte_projet: contexteProjetMingoo });
+        const p = await fn("r/saas-app-plan", { workspace_id: ws.id, app_id: app.id, demande: t, ecran: ecr || null, element: el?.description ? [el.description, el.section ? `section=${el.section}` : "", Number.isInteger(el.sectionIndex) && el.sectionIndex >= 0 ? `ordre=${el.sectionIndex + 1}/${el.sectionsOrdre?.length ?? "?"}` : "", el.sectionsOrdre?.length ? `sections=${el.sectionsOrdre.join(">")}` : ""].filter(Boolean).join(" | ") : null, contexte_projet: contexteProjetMingoo, ...(relaisDesign?.depuis ? { depuis: relaisDesign.depuis } : {}), alternative: !!relaisDesign?.alternative });
         setEchanges((l) => l.map((x, k) => (k === n ? { ...x, etat: "plan", plan: p, attente: { texte: t, ecran: ecr, images: imgs, element: el } } : x)));
       } catch (x) { setEchanges((l) => l.map((y, k) => (k === n ? { ...y, etat: "ko", erreur: x.message } : y))); }
       return;
