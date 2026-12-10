@@ -360,7 +360,7 @@ export default function Idee() {
         prochaine: x.refus ? "reformuler l'idée avec l'utilisateur" : x.questions ? "obtenir seulement les précisions utiles" : "faire valider la direction avant construction"
       });
       // Même idée déjà construite ou nommée sur cet appareil : on garde le nom choisi la première fois
-      if (x.apercu) { const garde = nomGarde(idee.texte); setNom(idee.nom || garde || x.apercu.nom); ecrire("bingoo-idee", { ...idee, ...(garde && !idee.nom ? { nom: garde } : {}), reponses: rep, apercu: x.apercu, proches: x.proches }); }
+      if (x.apercu) { const garde = nomGarde(idee.texte), nomProjet = idee.nom || garde || x.apercu.nom; setNom(nomProjet); ecrire("bingoo-idee", { ...idee, ...(garde && !idee.nom ? { nom: garde } : {}), reponses: rep, apercu: x.apercu, proches: x.proches }); memoriserMingoo({ nom: nomProjet, reponses: rep, etape: "apercu-pret", prochaine: "valider la direction puis construire" }); }
     } catch (e) { setErr(e.message); setEtat("erreur"); }
   };
   useEffect(() => { if (idee?.texte && ws?.id) { if (idee.apercu?.nom) { setR({ apercu: idee.apercu, proches: idee.proches ?? [] }); setNom(idee.nom || idee.apercu.nom); setEtat("apercu"); } else charger(); } }, [ws?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -495,7 +495,7 @@ export default function Idee() {
               <input placeholder="Ou écris ta réponse…" value={q.choix.includes(choix[q.q]) ? "" : choix[q.q] ?? ""} onChange={(e) => setChoix({ ...choix, [q.q]: e.target.value })} className="mt-2 w-full max-w-md rounded-xl border border-line px-3 py-2 text-[14px] outline-none focus:border-ink" />
             </div>
           ))}</div>
-          <button disabled={r.questions.some((q) => !String(choix[q.q] ?? "").trim())} onClick={() => { const rep = r.questions.map((q) => ({ q: q.q, r: choix[q.q] })); setReponses(rep); charger(rep); }} className="mt-6 rounded-full bg-accent px-6 py-3 font-bold text-white disabled:opacity-40">Continuer avec Mingoo</button>
+          <button disabled={r.questions.some((q) => !String(choix[q.q] ?? "").trim())} onClick={() => { const rep = r.questions.map((q) => ({ q: q.q, r: choix[q.q] })); setReponses(rep); memoriserMingoo({ reponses: rep, etape: "precisions-recueillies", prochaine: "préparer la première direction" }); charger(rep); }} className="mt-6 rounded-full bg-accent px-6 py-3 font-bold text-white disabled:opacity-40">Continuer avec Mingoo</button>
         </div>
       )}
 
