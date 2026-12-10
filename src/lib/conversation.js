@@ -211,6 +211,19 @@ const PRECISIONS = /\b(uniquement |seulement |juste |que )?(sur |en )?(mobile|te
 
 function suite(d, brut, ctx) {
   const H = ctx.historique ?? [], der = H[H.length - 1];
+  const decisions = ctx.decisions ?? [], derniereDecision = decisions[decisions.length - 1];
+  // Après un rechargement, l'historique technique en mémoire peut être vide alors que Mingoo a conservé les dernières
+  // décisions confirmées. Pour « pareil sur… », on peut reprendre la dernière demande sans inventer d'opérations.
+  if (!der && derniereDecision && /^(pareil|idem|la meme chose|meme chose|fais (pareil|la meme chose)|pareil pour|et (sur|pour))\b/.test(d)) {
+    const pg = d.match(/\b(?:sur|pour|dans) la page ([a-z0-9' -]{2,30})$/);
+    if (pg) {
+      const p = pageParNom(pagesDuSite(ctx.spec), pg[1]);
+      if (!p) return { reponse: `Je ne trouve pas la page « ${pg[1]} ».` };
+      return { rejouer: { texte: derniereDecision.demande, page: p.slug }, intention: "suite-memoire" };
+    }
+    const autre = d.replace(/^(pareil|idem|la meme chose|meme chose|fais (pareil|la meme chose)|pareil pour|et (sur|pour))\s*(pour|sur|avec)?\s*/, "");
+    if (autre) return { rejouer: { texte: `${derniereDecision.demande} ; même chose pour ${autre}` }, intention: "suite-memoire" };
+  }
   // La question en attente : « Celui du bas, juste sur mobile ». Une nouvelle demande complète (« Ajoute une page Contact,
   // relie-la au bouton du haut… ») n'est pas une réponse : elle remplace la question, rien n'est appliqué à l'ancienne demande
   const nouvelle = /^(ajoute|rajoute|cree|mets|met|remplace|supprime|efface|enleve|retire|change|modifie|fais|relie|branche|deplace|passe|ecris|agrandis|reduis|cache|affiche|duplique|publie|annule|termine)\b/.test(d) && d.split(/\s+/).length > 5 && !/^(mets|met|passe|fais)[- ](le|la|les)\b/.test(d);
