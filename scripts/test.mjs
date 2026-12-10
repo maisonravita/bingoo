@@ -2,7 +2,7 @@
 // Sans base ni réseau : les dépendances serveur sont remplacées par des modules vides.
 // Usage : node scripts/test.mjs   (lancé aussi par la CI avant tout déploiement)
 import { build } from "esbuild";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -426,7 +426,7 @@ await test("finitions : surfaces premium sans effet UI kit", () => {
   assert.match(r, /géométrie stable/);
 });
 await test("direction artistique v3 : aucun modèle n'est copié à l'identique", () => {
-  const gen = await import("node:fs").then((m) => m.readFileSync("supabase/functions/_shared/site-gen.ts", "utf8"));
+  const gen = readFileSync("supabase/functions/_shared/site-gen.ts", "utf8");
   assert.match(gen, /const copie = false/);
   assert.doesNotMatch(gen, /chaque section reprend la mise en page de la section du modèle au même rang/);
   assert.match(gen, /les mises en page sont choisies pour le contenu de CE projet/);
