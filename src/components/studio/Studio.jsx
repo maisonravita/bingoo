@@ -2,7 +2,7 @@
 // de navigation (calques, pages, ajout, réglages, historique) avec Mingoo, canevas zoomable, propriétés contextuelles,
 // historique en bandeau. Les panneaux se redimensionnent et se replient ; leurs tailles sont gardées sur l'appareil.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, Eye, FileText, History, Layers, Maximize2, Minimize2, Monitor, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Plus, Redo2, Settings2, Smartphone, Tablet, Undo2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Eye, FileText, History, Layers, Maximize2, Minimize2, Monitor, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Plus, Redo2, Settings2, Smartphone, Sparkles, Tablet, Undo2 } from "lucide-react";
 import Canevas from "./Canevas.jsx";
 
 const cx = (...c) => c.filter(Boolean).join(" ");
@@ -111,6 +111,7 @@ export default function Studio(p) {
             className={cx("grid h-7 w-10 place-items-center rounded-md transition-colors", p.vue === k ? "bg-[#24262C] text-white shadow-[0_1px_2px_rgba(0,0,0,.5)]" : "text-[#7C808A] hover:text-white")}><I size={15} strokeWidth={1.8} /></button>)}
         </div>
         <div className="ml-auto flex items-center gap-1.5">
+          <button type="button" onClick={p.variantes} disabled={p.occupe || !p.fini} title="Explorer 3 directions de design avant de les appliquer" className="flex h-8 items-center gap-1.5 rounded-md border border-[#343741] bg-[#17191E] px-2.5 text-[12.5px] font-medium text-[#DDE4F5] transition hover:border-[#52617E] hover:bg-[#1D2027] disabled:opacity-35"><Sparkles size={14} strokeWidth={1.8} className="text-[#7FA8FF]" />Variantes</button>
           <IconeBouton titre={droiteOuvert ? "Masquer les propriétés" : "Afficher les propriétés"} onClick={() => setDroiteOuvert((v) => !v)}>{droiteOuvert ? <PanelRightClose size={16} strokeWidth={1.8} /> : <PanelRightOpen size={16} strokeWidth={1.8} />}</IconeBouton>
           <a href={p.lienOuvrir} target="_blank" rel="noreferrer" className="flex h-8 items-center gap-1.5 rounded-md border border-[#232529] px-2.5 text-[12.5px] font-medium text-[#D6D8DC] transition-colors hover:border-[#33363D] hover:text-white"><Eye size={14} strokeWidth={1.8} />Aperçu</a>
           <div className="st-publier">{p.partager}</div>
