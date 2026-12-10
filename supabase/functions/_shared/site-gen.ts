@@ -66,7 +66,7 @@ export async function genererPage(e: EntreePage): Promise<{ page: PageGeneree; m
   const t0 = Date.now(), journal: string[] = [];
   // Modèle de la bibliothèque : sa page sert de patron (structure, classes, effets), le contenu est celui du membre
   const ref = e.ref ?? null;
-  // Modèle fait avec la fabrique : la page du membre est la copie du modèle (textes et photos du membre), pas une réécriture
+  // Le modèle est une bibliothèque de savoir-faire visuel, jamais l'identité ni la silhouette finale du projet.
   if (ref && !e.sansSections?.length) {
     const { decalquable, decalquer } = await import("./site-decalque.ts");
     if (decalquable(ref) && !(e.modeleDuMetier === false && !(await import("./site-blocs.ts")).aBlocs(ref.id))) {
@@ -80,13 +80,10 @@ export async function genererPage(e: EntreePage): Promise<{ page: PageGeneree; m
         let sectionsD: { id: string; html: string }[] | null = null, demandesBlocs: any[] | null = null, navBlocs: any[] | null = null; let pagesBlocs: { slug: string; titre: string; sections: { id: string; html: string }[] }[] = [], vocabBlocs: string[] = [];
         if (aBlocs(ref.id)) {
           try {
-            // Copie à l'identique (Jean, 1er déc. 2026 : « pourquoi tu copies pas juste les modèles ? ») : la suite de blocs
-            // et les photos du modèle, seuls les textes changent ; jamais pour un métier de bouche (aucune image inventée)
-            // (un modèle sans photo, comme les logiciels ou les cabinets d'avocats, se copie aussi : sa structure seule)
-            // 7 déc. 2026 (Jean : « l'IA lit la demande, réfléchit, puis livre ») : la copie à l'identique (mêmes blocs, même ordre) ne vaut que
-            // pour un modèle du BON métier. Sinon (librairie bâtie sur un modèle de vêtements) l'IA compose les blocs que CE commerce
-            // demande, avec le thème du modèle (polices, couleurs) mais pas sa structure.
-            const copie = e.modeleDuMetier !== false; // 3 déc. 2026 (Jean) : aussi pour un métier de bouche, avec les photos du modèle marquées « exemple »
+            // Direction artistique v3 : le modèle fournit des blocs, techniques et références de qualité.
+            // Mingoo choisit et ordonne les blocs selon CE projet. Deux projets du même métier ne doivent donc plus partager
+            // automatiquement la même silhouette, et aucun vocabulaire/contenu du modèle ne doit devenir l'identité du client.
+            const copie = false; // Direction artistique v3 : même dans le bon métier, Mingoo recompose le projet au lieu de cloner le modèle.
             const b = await composerBlocs({ ...e, email: (e.infos as any)?.email ?? null }, ref.id, journal, { copie, imagesModele: e.modeleDuMetier === false ? undefined : ref.images }); sectionsD = [...b.sections, ...b.pages.flatMap((p) => p.sections)]; pagesBlocs = b.pages; vocabBlocs = b.vocab ?? []; demandesBlocs = b.images; navBlocs = b.nav; }
           catch (x) { journal.push(`Blocs impossibles (${String((x as any)?.message ?? x).slice(0, 80)}) : copie du modèle`); }
         }
