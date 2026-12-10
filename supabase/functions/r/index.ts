@@ -1213,11 +1213,23 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
     const ids = new Set(ecrans.map((e) => e.id));
     const resultats = (Array.isArray(b.resultats) ? b.resultats : []).filter((r: any) => ids.has(r?.id)).map((r: any) => ({ id: String(r.id), ok: !!r.ok, erreur: r.erreur ? String(r.erreur).slice(0, 700) : null }));
     if (!resultats.length) return { etat: "rien" };
-    // Les défauts de la page publique sont rattachés au premier écran (« Page publique : … ») : ils comptent toujours
-    const casses = resultats.filter((r: any) => !r.ok && !(t.reste_avant ?? []).includes(r.id) && (!inchange(r.id) || /Page publique/.test(String(r.erreur ?? ''))));
+    // QA visuelle structurée envoyée par le robot du navigateur : elle fait partie du verdict AVANT publication.
+    // Un écran fonctionnel mais avec débordement, collision, texte coupé ou contraste illisible n'est pas publiable.
+    const vv = b.visuel && typeof b.visuel === "object" ? b.visuel : {};
+    const visuels = [
+      ["débordement", vv.debordements], ["collision", vv.collisions],
+      ["texte coupé", vv.textesCoupes], ["contraste insuffisant", vv.contrastes],
+    ].flatMap(([genre, xs]: any[]) => (Array.isArray(xs) ? xs : []).map((x: any) => {
+      const id = ids.has(x?.id) ? String(x.id) : String(resultats[0]?.id ?? ecrans[0]?.id ?? "");
+      const detail = String(x?.erreur ?? x?.message ?? x?.texte ?? x?.description ?? "").slice(0, 500);
+      return id ? { id, ok: false, erreur: `Page publique : ${genre}${detail ? ` — ${detail}` : ""}` } : null;
+    }).filter(Boolean));
+    const verdicts = [...resultats, ...visuels];
+    // Les défauts de la page publique sont rattachés au premier écran (« Page publique : … ») : ils comptent toujours.
+    const casses = verdicts.filter((r: any) => !r.ok && !(t.reste_avant ?? []).includes(r.id) && (!inchange(r.id) || /Page publique/.test(String(r.erreur ?? ''))));
     const { publierBrouillon } = await import("../_shared/app-owner.ts");
     if (!casses.length) {
-      await publierBrouillon(app.id, resultats, `Modification testée avant publication (${t.titre}) : les ${resultats.length} écrans fonctionnent. Elle est en ligne.`);
+      await publierBrouillon(app.id, verdicts, `Modification testée avant publication (${t.titre}) : les ${resultats.length} écrans fonctionnent et le rendu visuel est valide. Elle est en ligne.`);
       await log(ws.id, "app_reglage", "Modification testée puis mise en ligne");
       return { etat: "publie" };
     }
