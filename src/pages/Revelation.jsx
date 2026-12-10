@@ -411,7 +411,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
   const contexteProjetMingoo = useMemo(() => {
     if (!relaisMingoo?.idee) return null;
     const reponses = Array.isArray(relaisMingoo.reponses) ? relaisMingoo.reponses.slice(0, 8).map((x) => ({ q: String(x?.q ?? "").slice(0, 120), r: String(x?.r ?? "").slice(0, 240) })).filter((x) => x.r) : [];
-    const decisions = (Array.isArray(relaisMingoo.decisions) ? relaisMingoo.decisions : []).slice(-5).map((x) => ({ demande: String(x?.demande ?? "").slice(0, 300), resultat: String(x?.resultat ?? "").slice(0, 500), ecran: String(x?.ecran ?? "").slice(0, 80), version: Number.isInteger(x?.version) ? x.version : null })).filter((x) => x.demande || x.resultat);
+    const decisions = (Array.isArray(relaisMingoo.decisions) ? relaisMingoo.decisions : []).slice(-5).map((x) => ({ demande: String(x?.demande ?? "").slice(0, 300), resultat: String(x?.resultat ?? "").slice(0, 500), type: String(x?.type ?? "modification"), ecran: String(x?.ecran ?? "").slice(0, 80), version: Number.isInteger(x?.version) ? x.version : null, versionAvant: Number.isInteger(x?.versionAvant) ? x.versionAvant : null, direction: x?.direction === true })).filter((x) => x.demande || x.resultat);
     return { idee: String(relaisMingoo.idee).slice(0, 600), type: String(relaisMingoo.type ?? "").slice(0, 40), nom: String(relaisMingoo.nom ?? "").slice(0, 100), reponses, decisions };
   }, [relaisMingoo]);
   // Demande préparée ailleurs (la mise à jour du mois, page Mon site) : pré-remplie une fois, jamais envoyée sans le membre
@@ -885,6 +885,18 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     // L'aperçu passe sur l'écran visé (téléphone ou ordinateur) puis la demande est relue avec les mesures de cet écran (une seule fois)
     if (r.apercu && r.remesurer && !opts.apercuFait && (r.apercu === "mobile") !== (vue === "tel")) { setVue(r.apercu === "mobile" ? "tel" : "ordi"); await attendre(1800); return commandeSansIA(t, el, imgs, { ...opts, sansAttente: true, apercuFait: true }); }
     if (r.apercu && !r.remesurer && (r.question || r.choix || r.reponse) && !r.ops?.length) setVue(r.apercu === "mobile" ? "tel" : "ordi");
+    if (Number.isInteger(r.restaurerVersion)) {
+      setOccupe(true);
+      try {
+        await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "restaurer", version: r.restaurerVersion });
+        const faitHistorique = `direction créative de la version ${r.restaurerVersion} restaurée`;
+        ajouter({ etat: "ok", faits: [faitHistorique], sansIA: true });
+        const mem = retenirDecisionMingoo({ demande: t, resultat: faitHistorique, type: "preference", ecran: pageActive ?? "", version: r.restaurerVersion, direction: true });
+        setRelaisMingoo(mem);
+        await recharger(); majConso();
+      } catch (e) { ajouter({ etat: "ko", erreur: e.message }); } finally { setOccupe(false); }
+      return true;
+    }
     if (r.annuler || r.retablir) {
       const pile = r.annuler ? pileAnnuler.current : pileRetablir.current, x = pile.pop();
       const v = x ? (r.annuler ? x.avant : x.apres) : r.annuler ? [...echanges].reverse().find((y) => y.versionAvant)?.versionAvant : null;
@@ -1004,7 +1016,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
           // Le brouillon vient seulement d'être confié au robot : ne jamais dire « terminé » avant son verdict.
           // Le robot teste le rendu, répare jusqu'à 2 fois si nécessaire, puis publie ou refuse sans exposer une version cassée.
           maj({ etat: frais?.brouillon?._test?.phase === "en_cours" ? "verification" : "ok", credit: r?.credit, faits: fait?.faits ?? [], rates: fait?.rates ?? [], versionAvant, verificationAt: Date.now(), publieA: fait ? new Date(Date.now() - 5000).toISOString() : null });
-          if (fait?.faits?.length) maj({ decisionEnAttente: { demande: t, resultat: fait.faits.join(" ; "), ecran: cibleEcran, version: frais?.version ?? data?.version } });
+          if (fait?.faits?.length) maj({ decisionEnAttente: { demande: t, resultat: fait.faits.join(" ; "), ecran: cibleEcran, version: frais?.version ?? data?.version, versionAvant, direction: /design|premium|moderne|elegant|élégant|minimal|sobre|impact|haut de gamme|refais|retravaille|waw|wow|style|direction/i.test(t) } });
           return;
         }
       }
