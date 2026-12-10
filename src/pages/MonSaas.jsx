@@ -407,7 +407,13 @@ function Accueil({ m, charger }) {
     else setLance(false);
   }, [m.app.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const etapes = [
+  const estSite = m.app?.spec?.type === "site";
+  const etapes = estSite ? [
+    { k: "ligne", t: "Mettre ton site en ligne", d: `${m.nom} est construit, vérifié et accessible à tes visiteurs.`, ok: true },
+    { k: "domaine", t: "Ajouter ton nom de domaine", d: "Une adresse à ton nom est plus simple à retenir et plus professionnelle.", ok: m.app.domaine_statut === "ok", to: "/explorer/reglages-saas?onglet=domaine", cta: "Ajouter un domaine" },
+    { k: "infos", t: "Vérifier les informations de ton commerce", d: "Horaires, adresse, téléphone, services et prix : vérifie ce que tes visiteurs doivent trouver immédiatement.", ok: false, to: "/explorer/atelier", cta: "Vérifier mon site" },
+    { k: "partager", t: "Partager ton site", d: "Envoie simplement ton lien à tes clients et ajoute-le à tes réseaux.", ok: false, to: "/explorer/atelier", cta: "Ouvrir le partage" },
+  ] : [
     { k: "ligne", t: "Mettre ton projet en ligne", d: `${m.nom} est construit, vérifié et en ligne, avec les comptes de tes clients.`, ok: true },
     { k: "stripe", t: "Encaisser tes clients", d: "Branche ton compte Stripe : l'argent de tes abonnés arrive directement chez toi, sans commission de Bingoo!.", ok: !!m.app.paiement?.actif, to: "/explorer/reglages-saas?onglet=encaisser", cta: "Brancher Stripe" },
     { k: "domaine", t: "Ajouter ton nom de domaine", d: "monsaas.fr au lieu d'une adresse Bingoo! : plus professionnel, et mieux référencé sur Google.", ok: m.app.domaine_statut === "ok", to: "/explorer/reglages-saas?onglet=domaine", cta: "Ajouter un domaine" },
@@ -466,7 +472,7 @@ function Accueil({ m, charger }) {
       <Carte className="mt-4" pad={false}>
         <div className="px-4 pt-4">
           <h2 className="text-[14px] font-semibold">Guide de lancement</h2>
-          <p className="mt-0.5 text-[13px] text-[#616161]">Les étapes qui transforment ton projet en ligne en un projet qui encaisse.</p>
+          <p className="mt-0.5 text-[13px] text-[#616161]">{estSite ? "Les quelques vérifications utiles pour que ton site soit prêt à être envoyé à tes clients." : "Les étapes qui transforment ton projet en ligne en un projet qui encaisse."}</p>
           <div className="mt-3 flex items-center gap-3"><span className="text-[12.5px] text-[#616161] tnum">{faites} sur {etapes.length} tâches terminées</span><div className="h-1.5 w-24 overflow-hidden rounded-full bg-[#EBEBEB]"><div className="h-full rounded-full bg-[#303030] transition-all duration-700" style={{ width: `${(faites / etapes.length) * 100}%` }} /></div></div>
         </div>
         <ul className="mt-3 p-2">
