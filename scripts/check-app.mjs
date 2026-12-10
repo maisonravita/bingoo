@@ -19,7 +19,9 @@ const PILOTE = { semaine: { lundi: "2026-11-02T00:00:00Z", jour: 4, ouvres: 4 },
   zones: [{ cle: "75009", nom: "Paris 9e", lat: 48.87, lon: 2.33, cibles: 42, contactees: 10, discussion: 2, gagnees: 1, semaine: 3, pct: 24 }],
   points: [], comptes: [{ id: "p1", nom: "Hays Services", taille: 250, choisi: false, etapes: [1, 1, 1, 0, 0, 0].map((f, i) => ({ label: `Étape ${i + 1}`, fait: !!f })), faites: 3, prochaine: { texte: "Attendre sa réponse", lien: "/prospects" } }],
   priorites: [{ type: "reponse", titre: "Serensia a répondu", detail: "Intéressée, demande une démo", valeur: 990, lien: "/reponses" }], places: 120, total: 140 };
-const ROUTES = ["/", "/connexions", "/resultats", "/valider", "/reponses", "/prospects", "/radar", "/espion", "/reglages"];
+// Parcours Bingoo actuel : espace projets → nouveau projet → idée → atelier.
+// Les anciennes routes de prospection ne doivent plus être le cœur du test commercial.
+const ROUTES = ["/", "/explorer/projets", "/explorer/nouveau", "/explorer/idee", "/explorer/atelier", "/reglages", "/abonnement"];
 
 let failed = 0;
 const browser = await chromium.launch();
@@ -33,6 +35,9 @@ for (const [label, opt] of [["téléphone", devices["iPhone 13"]], ["ordinateur"
     const J = (o) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(o), headers: { ...H, "content-range": `0-0/${Array.isArray(o) ? o.length : 1}` } });
     if (m === "HEAD") return route.fulfill({ status: 200, body: "", headers: { ...H, "content-range": "*/1" } });
     if (u.includes("/rest/v1/workspaces")) return J([ws]);
+    if (u.includes("/rest/v1/saas_apps")) return J([]);
+    if (u.includes("/rest/v1/videos_membre")) return J([]);
+    if (u.includes("/rest/v1/saas_projets")) return J([]);
     if (u.includes("/rest/v1/messages")) return J(msgs);
     if (u.includes("/rest/v1/replies")) return J(replies);
     if (u.includes("/rest/v1/prospects")) return J([P]);
@@ -59,6 +64,27 @@ for (const [label, opt] of [["téléphone", devices["iPhone 13"]], ["ordinateur"
     else console.log(`  ✓ ${path} (${label})`);
     await page.close();
   }
+  // Test du premier geste commercial : depuis « Mes projets », un nouveau client sans projet doit pouvoir
+  // arriver à la saisie d'idée sans chercher dans des menus historiques.
+  const journey = await ctx.newPage();
+  const jerrors = []; journey.on("pageerror", (e) => jerrors.push(e.message));
+  await journey.goto(`${SITE_LOCAL.url}/index.html#/explorer/projets`); await journey.waitForTimeout(1800);
+  const creer = journey.getByRole("button", { name: /créer mon premier projet|\+ créer/i }).first();
+  if (!(await creer.count())) { failed++; console.log(`  ✗ nouveau client (${label}) : bouton de création introuvable`); }
+  else {
+    await creer.click(); await journey.waitForTimeout(700);
+    const zone = journey.locator("#idee-espace");
+    if (!(await zone.count())) { failed++; console.log(`  ✗ nouveau client (${label}) : la création n'arrive pas directement à l'idée`); }
+    else {
+      await zone.fill("Un site premium pour un cabinet d'architecture à Paris");
+      const suite = journey.getByRole("button", { name: /voir l'aperçu/i });
+      if (!(await suite.isEnabled())) { failed++; console.log(`  ✗ nouveau client (${label}) : impossible de poursuivre après avoir décrit l'idée`); }
+      else console.log(`  ✓ nouveau client : projet → idée → aperçu (${label})`);
+    }
+  }
+  if (jerrors.length) { failed++; console.log(`  ✗ nouveau client (${label}) : ${jerrors[0]}`); }
+  await journey.close();
+
   await ctx.close();
 }
 await browser.close();
