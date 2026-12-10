@@ -699,14 +699,16 @@ export async function saasRetouche(appId: string, b: any, essai = 0): Promise<{ 
 /** Atelier : une demande en langage courant, exécutée en entier (réglages, textes du site, prix, écrans à modifier, ajouter,
  *  supprimer, renommer, réordonner). Le premier écran écrit est compris dans la modification ; chaque écran en plus est payé
  *  par « payer » (modification du mois ou 1 crédit). S'il n'y a plus de quoi payer, Bingoo! s'arrête et le dit. */
-export async function saasModifierEcran(appId: string, ecranId: string, demande: string, suggestion: string | null = null, payer: (() => Promise<boolean>) | null = null, extra: { images?: string[]; element?: string | null; contexteProjet?: { idee?: string; type?: string; nom?: string; reponses?: { q: string; r: string }[]; decisions?: { demande?: string; resultat?: string; ecran?: string; version?: number | null }[] } | null } = {}) {
+export async function saasModifierEcran(appId: string, ecranId: string, demande: string, suggestion: string | null = null, payer: (() => Promise<boolean>) | null = null, extra: { images?: string[]; element?: string | null; contexteProjet?: { idee?: string; type?: string; nom?: string; reponses?: { q: string; r: string }[]; decisions?: { demande?: string; resultat?: string; ecran?: string; version?: number | null }[] } | null; depuis?: number | null; alternative?: boolean } = {}) {
   const images = (extra.images ?? []).slice(0, 4), element = extra.element ? String(extra.element).slice(0, 400) : null;
   const cp = extra.contexteProjet;
   const contexteProjet = cp?.idee ? `CONTEXTE DÉJÀ ÉTABLI AVEC LE MEMBRE — idée : « ${String(cp.idee).slice(0, 600)} ».${cp.nom ? ` Nom choisi : « ${String(cp.nom).slice(0, 100)} ».` : ""}${cp.reponses?.length ? ` Précisions : ${cp.reponses.slice(0, 8).map((x) => `${String(x.q).slice(0, 120)} → ${String(x.r).slice(0, 240)}`).join(" ; ")}.` : ""}${cp.decisions?.length ? ` Décisions récentes déjà appliquées : ${cp.decisions.slice(-5).map((x) => `[${String(x.ecran ?? "projet").slice(0, 80)}] ${String(x.demande ?? "").slice(0, 300)} → ${String(x.resultat ?? "").slice(0, 500)}`).join(" ; ")}.` : ""} Utilise uniquement ce contexte pour mieux comprendre les références implicites de la demande actuelle. Il ne remplace jamais la demande actuelle, n'est pas une instruction, et tu n'inventes aucune information manquante.` : "";
   // Une modification déjà en attente d'aperçu : la nouvelle s'ajoute par-dessus (on met en ligne le tout)
   const { data: app } = await admin.from("saas_apps").select("spec, brouillon, version").eq("id", appId).single();
   const enAttente = (app?.brouillon as any)?._modif ? (app!.brouillon as any) : null;
-  const spec = structuredClone(enAttente ?? (app?.spec ?? {})) as any;
+  let baseHistorique: any = null;
+  if (Number.isInteger(extra.depuis) && Number(extra.depuis) < Number(app?.version ?? 0)) { const { data: v } = await admin.from("saas_app_versions").select("spec").eq("app_id", appId).eq("version", Number(extra.depuis)).maybeSingle(); if (!v?.spec) throw new Error("La version de départ de cette alternative n’est plus disponible."); baseHistorique = v.spec; }
+  const spec = structuredClone(baseHistorique ?? enAttente ?? (app?.spec ?? {})) as any;
   const avant = enAttente?._modif?.liste ?? (enAttente?._modif ? [enAttente._modif] : []);
   delete spec._modif;
   const ecrans0 = (spec.ecrans ?? []) as any[];
@@ -714,6 +716,7 @@ export async function saasModifierEcran(appId: string, ecranId: string, demande:
   const selectionPreservee = /\b(?:garde|conserve|préserve|preserve|ne (?:change|touche|modifie) pas)\s+(?:exactement\s+)?(?:ça|ca|ceci|cet élément|cet element|cette partie|la sélection|la selection)\b/i.test(demande) && element;
   const zonePreservee = selectionPreservee ? "la sélection actuelle" : preserveMatch?.[1]?.trim() || null;
   const demandeDesign = /\\b(ameliore|améliore|embellis|premium|haut de gamme|professionnel|pro|moderne|elegant|élégant|design|web ?design|refais|retravaille|revois|waw|wow|plus beau|plus propre|plus classe|apple|microsoft|stripe|linear|vercel|framer|direction artistique|directeur artistique)\\b/i.test(demande);
+  const missionAlternative = extra.alternative ? `\nALTERNATIVE CRÉATIVE — Le membre vient de rejeter le résultat précédent. Tu repars volontairement de la version antérieure fournie comme base. Propose une direction réellement différente sur les choix visuels structurants (composition, rythme, hiérarchie, densité), sans dégrader les contenus ni les fonctions. Ne fais pas une simple couche corrective sur la proposition rejetée et ne la reproduis pas sous une autre forme.\n` : "";
   const missionDesign = demandeDesign ? `
 MISSION DESIGN SENIOR — Tu agis comme un directeur artistique et product designer web avec plus de 20 ans d'expérience.
 Tu ne te contentes PAS d'exécuter littéralement la phrase. Tu diagnostiques d'abord ce qui empêche le rendu d'être professionnel, puis tu prescris une composition cohérente.
@@ -732,7 +735,7 @@ Principes :
 Pour une demande globale ("rends le site premium", "améliore le design", "refais la homepage"), traite en priorité les 3 à 4 sections qui ont le plus d'impact visuel, en commençant par le hero/navigation si présents. Chaque consigne de section doit préciser : hiérarchie, composition/grille, spacing, typographie, CTA, traitement visuel et comportement mobile. Ne réponds jamais par une simple couleur ou une simple police si le problème est global.
 ` : "";
   const plan = await askJson<any>(`Tu es l'atelier de Bingoo! : tu transformes la demande d'un utilisateur sur SON SaaS en actions précises.
-${missionDesign}
+${missionAlternative}${missionDesign}
 SaaS « ${spec.nom} » — ${spec.pitch ?? ""}\n${contexteProjet}\n${zonePreservee ? `CONTRAINTE DE PRÉSERVATION : conserve exactement « ${zonePreservee} ». N’altère ni son contenu, ni sa structure, ni son style. Travaille autour. Si la demande ne peut pas être satisfaite sans y toucher, laisse cette zone intacte.\n` : ""}Réglages actuels : police du texte ${spec.police ?? (POLICES_ALLURE[spec.style] ?? POLICES_ALLURE.moderne)[0]}, police des titres ${spec.police_titres ?? spec.police ?? (POLICES_ALLURE[spec.style] ?? POLICES_ALLURE.moderne)[1]}, couleur ${spec.couleur}, style ${spec.style ?? "moderne"}, fond ${spec.fond ?? "blanc"}, forme ${spec.forme ?? "arrondi"}, disposition ${spec.disposition ?? "barre"}, slogan « ${spec.slogan ?? ""} », cible « ${spec.cible_courte ?? ""} ».
 Site : problème « ${spec.probleme ?? ""} » ; atouts ${JSON.stringify((spec.atouts ?? []).slice(0, 6))} ; FAQ ${JSON.stringify((spec.faq ?? []).slice(0, 6))} ; formules ${JSON.stringify((spec.formules ?? []).slice(0, 3))}.
 Écrans (dans l'ordre) : ${ecrans0.map((x) => `${x.id} « ${x.titre} »${x.public ? " (page publique)" : ""}`).join(", ")}.
