@@ -408,6 +408,11 @@ export function Chantier({ ws, nav, init, atelier = false }) {
   const parcours = useMemo(() => parcoursMingoo(), []);
   const [relaisMingoo, setRelaisMingoo] = useState(() => parcours?.idee ? parcours : null);
   const arriveeFraiche = !atelier || (parcours?.etape === "studio-pret" && parcours?.app_id === c.app?.id);
+  const contexteProjetMingoo = useMemo(() => {
+    if (!relaisMingoo?.idee) return null;
+    const reponses = Array.isArray(relaisMingoo.reponses) ? relaisMingoo.reponses.slice(0, 8).map((x) => ({ q: String(x?.q ?? "").slice(0, 120), r: String(x?.r ?? "").slice(0, 240) })).filter((x) => x.r) : [];
+    return { idee: String(relaisMingoo.idee).slice(0, 600), type: String(relaisMingoo.type ?? "").slice(0, 40), nom: String(relaisMingoo.nom ?? "").slice(0, 100), reponses };
+  }, [relaisMingoo]);
   // Demande préparée ailleurs (la mise à jour du mois, page Mon site) : pré-remplie une fois, jamais envoyée sans le membre
   const [demande, setDemande] = useState(() => { try { const t = sessionStorage.getItem("bingoo-demande") ?? ""; sessionStorage.removeItem("bingoo-demande"); return t; } catch { return ""; } });
   const [ecran, setEcran] = useState("");
@@ -952,7 +957,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
       const n = echanges.length, ecr = ecranForce ?? ecran;
       setEchanges((l) => [...l, { moi: t, images: imgs, element: el?.description, etat: "plan-encours" }]); setDemande(""); setJointes([]); setElement(null); setOutil(null);
       try {
-        const p = await fn("r/saas-app-plan", { workspace_id: ws.id, app_id: app.id, demande: t, ecran: ecr || null, element: el?.description ?? null });
+        const p = await fn("r/saas-app-plan", { workspace_id: ws.id, app_id: app.id, demande: t, ecran: ecr || null, element: el?.description ?? null, contexte_projet: contexteProjetMingoo });
         setEchanges((l) => l.map((x, k) => (k === n ? { ...x, etat: "plan", plan: p, attente: { texte: t, ecran: ecr, images: imgs, element: el } } : x)));
       } catch (x) { setEchanges((l) => l.map((y, k) => (k === n ? { ...y, etat: "ko", erreur: x.message } : y))); }
       return;
@@ -1446,7 +1451,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
           setPanneau("chat");
           setEchanges((l) => [...l, { moi: "Propose-moi 3 variantes de design", element: el0?.description, etat: "variantes-encours" }]);
           try {
-            const p = await fn("r/saas-app-plan", { workspace_id: ws.id, app_id: app.id, demande: texte, ecran: pageActive || null, element: el0?.description ?? null, variantes: true });
+            const p = await fn("r/saas-app-plan", { workspace_id: ws.id, app_id: app.id, demande: texte, ecran: pageActive || null, element: el0?.description ?? null, variantes: true, contexte_projet: contexteProjetMingoo });
             setEchanges((l) => l.map((x, k) => k === n ? { ...x, etat: "variantes", plan: p, attente: { texte, ecran: pageActive, images: [], element: el0 } } : x));
           } catch (x) { setEchanges((l) => l.map((y, k) => k === n ? { ...y, etat: "ko", erreur: x.message } : y)); }
         }}
