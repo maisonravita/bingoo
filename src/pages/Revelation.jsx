@@ -626,8 +626,11 @@ export function Chantier({ ws, nav, init, atelier = false }) {
         const bx = central && typeof d.bx === "string" && /^[a-z0-9]{1,20}$/.test(d.bx) ? d.bx : null, ancienne = d.retouche && Object.keys(d.retouche).length ? d.retouche : null;
         const regle = bx && central ? (spec?.site?.styles ?? []).find((x) => x?.bx === bx && (x.media ?? "tout") === "tout")?.css ?? {} : null;
         const depuisRegle = regle ? { ...(regle.couleur ? { couleur: regle.couleur } : {}), ...(regle.fond ? { fond: regle.fond } : {}), ...(Number(regle.poids) >= 700 ? { gras: true } : {}), ...(regle.cache ? { cache: true } : {}), ...(regle.cadrage ? { cadre: regle.cadrage } : {}) } : null;
+        const pageSelection = d.page ?? "accueil";
+        const sectionsSelection = pageSelection === "accueil" ? spec?.site?.page?.sections ?? [] : (spec?.site?.pages ?? []).find((x) => x.slug === pageSelection)?.sections ?? [];
+        const sectionIndex = d.section ? sectionsSelection.findIndex((x) => x.id === d.section) : -1;
         setElement({ description: String(d.description ?? "").slice(0, 300), ecran: String(d.ecran ?? ""), chemin: String(d.chemin ?? ""), signe: String(d.signe ?? ""), texte: !!d.texte, image: !!d.image, voisins: Number(d.voisins) || 1, couleur: d.couleur, fond: d.fond,
-          bx, section: d.section ?? null, tag: d.tag ?? null, page: d.page ?? "accueil", taille: Number(d.taille) || 16, regle: regle ?? {}, voisinAvant: d.voisinAvant ?? null, voisinApres: d.voisinApres ?? null, ancienne: !!(bx && central && ancienne),
+          bx, section: d.section ?? null, sectionIndex, sectionsOrdre: sectionsSelection.map((x) => String(x.id)).slice(0, 40), tag: d.tag ?? null, page: pageSelection, taille: Number(d.taille) || 16, regle: regle ?? {}, voisinAvant: d.voisinAvant ?? null, voisinApres: d.voisinApres ?? null, ancienne: !!(bx && central && ancienne),
           retouche: bx && central ? { ...(ancienne ?? {}), ...depuisRegle } : d.retouche ?? {} });
         return;
       }
