@@ -29,7 +29,7 @@ import { verifierVideo } from "../lib/videoChat";
 import { lireLogoEspace } from "../lib/logo";
 // « aujourd'hui à 10:12 », « hier à 18:04 », « le 27 nov. à 09:30 » : pour revenir à une version sans chercher
 import { choisirProjet, lireProjetChoisi } from "../lib/projetChoisi";
-import { memoriserMingoo, parcoursMingoo } from "../lib/invite";
+import { memoriserMingoo, parcoursMingoo, retenirDecisionMingoo } from "../lib/invite";
 const quandVersion = (at) => {
   const d = new Date(at), j = new Date(); j.setHours(0, 0, 0, 0);
   const h = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
@@ -411,7 +411,8 @@ export function Chantier({ ws, nav, init, atelier = false }) {
   const contexteProjetMingoo = useMemo(() => {
     if (!relaisMingoo?.idee) return null;
     const reponses = Array.isArray(relaisMingoo.reponses) ? relaisMingoo.reponses.slice(0, 8).map((x) => ({ q: String(x?.q ?? "").slice(0, 120), r: String(x?.r ?? "").slice(0, 240) })).filter((x) => x.r) : [];
-    return { idee: String(relaisMingoo.idee).slice(0, 600), type: String(relaisMingoo.type ?? "").slice(0, 40), nom: String(relaisMingoo.nom ?? "").slice(0, 100), reponses };
+    const decisions = (Array.isArray(relaisMingoo.decisions) ? relaisMingoo.decisions : []).slice(-5).map((x) => ({ demande: String(x?.demande ?? "").slice(0, 300), resultat: String(x?.resultat ?? "").slice(0, 500), ecran: String(x?.ecran ?? "").slice(0, 80), version: Number.isInteger(x?.version) ? x.version : null })).filter((x) => x.demande || x.resultat);
+    return { idee: String(relaisMingoo.idee).slice(0, 600), type: String(relaisMingoo.type ?? "").slice(0, 40), nom: String(relaisMingoo.nom ?? "").slice(0, 100), reponses, decisions };
   }, [relaisMingoo]);
   // Demande préparée ailleurs (la mise à jour du mois, page Mon site) : pré-remplie une fois, jamais envoyée sans le membre
   const [demande, setDemande] = useState(() => { try { const t = sessionStorage.getItem("bingoo-demande") ?? ""; sessionStorage.removeItem("bingoo-demande"); return t; } catch { return ""; } });
@@ -987,6 +988,10 @@ export function Chantier({ ws, nav, init, atelier = false }) {
           // Le brouillon vient seulement d'être confié au robot : ne jamais dire « terminé » avant son verdict.
           // Le robot teste le rendu, répare jusqu'à 2 fois si nécessaire, puis publie ou refuse sans exposer une version cassée.
           maj({ etat: frais?.brouillon?._test?.phase === "en_cours" ? "verification" : "ok", credit: r?.credit, faits: fait?.faits ?? [], rates: fait?.rates ?? [], versionAvant, verificationAt: Date.now(), publieA: fait ? new Date(Date.now() - 5000).toISOString() : null });
+          if (fait?.faits?.length) {
+            const mem = retenirDecisionMingoo({ demande: t, resultat: fait.faits.join(" ; "), ecran: cibleEcran, version: frais?.version ?? data?.version });
+            setRelaisMingoo(mem);
+          }
           return;
         }
       }

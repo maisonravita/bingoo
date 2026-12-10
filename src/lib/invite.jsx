@@ -39,6 +39,17 @@ export function parcoursMingoo() {
 export function oublierParcoursMingoo() {
   try { localStorage.removeItem(CLE_MINGOO); } catch { /* stockage indisponible */ }
 }
+export function retenirDecisionMingoo(decision = {}) {
+  const courant = parcoursMingoo() ?? {};
+  const decisions = [...(Array.isArray(courant.decisions) ? courant.decisions : []), {
+    demande: String(decision.demande ?? "").slice(0, 300),
+    resultat: String(decision.resultat ?? "").slice(0, 500),
+    ecran: String(decision.ecran ?? "").slice(0, 80),
+    version: Number.isInteger(decision.version) ? decision.version : null,
+    at: Date.now(),
+  }].filter((x) => x.demande || x.resultat).slice(-5);
+  return memoriserMingoo({ decisions });
+}
 
 export async function commencer(nav, chemin = "/explorer/idee") {
   try { localStorage.setItem("bingoo-guide", "en_cours"); localStorage.removeItem("bingoo-connexion"); } catch { /* stockage indisponible */ }
