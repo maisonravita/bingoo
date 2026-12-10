@@ -1037,7 +1037,9 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       faits.push(...res.faits); rates.push(...res.rates);
     }
     const min = notes.length ? Math.min(...notes.map((x: any) => Number(x.note) || 0)) : 10;
-    const precedent = Array.isArray(avant.historique) && avant.historique.length ? avant.historique[avant.historique.length - 1] : null;\n    const progresse = !precedent || min > Number(precedent.min ?? 0) || faits.length !== Number(precedent.faits ?? -1);\n    const encore = faits.length > 0 && tour < 5 && min < 10 && progresse;
+    const precedent = Array.isArray(avant.historique) && avant.historique.length ? avant.historique[avant.historique.length - 1] : null;
+    const progresse = !precedent || min > Number(precedent.min ?? 0) || faits.length !== Number(precedent.faits ?? -1);
+    const encore = faits.length > 0 && tour < 5 && min < 10 && progresse;
     const nouvelle = (app.version ?? 0) + (faits.length ? 1 : 0);
     spec.site = { ...spec.site, oeil: { version: encore ? -1 : nouvelle, attendue: nouvelle, tours: tour, phase: encore ? "en_cours" : "fini", at: new Date().toISOString(), note: r?.note_globale ?? null,
       notes: notes.map((x: any) => ({ id: x.id, note: x.note, defaut: String(x.defaut ?? "").slice(0, 160), action: x.action })), refaites: faits, historique: [...(avant.attendue === app.version ? avant.historique ?? [] : []), { tour, note: r?.note_globale ?? null, min, faits: faits.length }].slice(-6) } };
