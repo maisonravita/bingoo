@@ -385,7 +385,7 @@ export default function Idee() {
   const choisirCouleur = (c) => { setMarque((m) => ({ ...m, couleur: c })); ecrire("bingoo-idee", { ...(lire("bingoo-idee") ?? idee), marque: { couleur: c } }); };
   const choisirLogo = async (f) => {
     if (!f) return;
-    if (estInvite(session) || !ws) { demanderCompte("Crée ton compte gratuit pour poser ton logo sur ton aperçu."); return; }
+    if (estInvite(session) || !ws) { demanderCompte("Crée ton compte gratuit pour ajouter ton logo à ton projet."); return; }
     setEnvoiLogo(true);
     try { const l = await envoyerLogo(ws, f); await poserLogoEspace(ws, l); setMarque((m) => ({ logo: l.url, couleur: m.couleur ?? l.couleur ?? null })); if (!marque.couleur && l.couleur) choisirCouleur(l.couleur); }
     catch (x) { alert(String(x?.message ?? "Logo refusé")); }
@@ -504,8 +504,8 @@ export default function Idee() {
         <>
           <div className="mt-8 rounded-3xl border border-line bg-white p-5 sm:p-6">
             <p className="text-[11px] font-bold uppercase tracking-[.14em] text-ink-faint">Mingoo</p>
-            <p className="mt-2 text-[17px] font-bold">J'ai préparé une première direction à partir de ton idée.</p>
-            <p className="mt-1 text-[14px] text-ink-soft">Regarde-la comme un point de départ : tu pourras ensuite me dire ce que tu veux changer, ou modifier toi-même chaque détail dans le Studio.</p>
+            <p className="mt-2 text-[17px] font-bold">J'ai compris ton projet et préparé une première direction.</p>
+            <p className="mt-1 text-[14px] text-ink-soft">Je m'en sers comme point de départ pour construire. Ensuite, tu pourras simplement me dire ce que tu veux changer dans l'atelier.</p>
           </div>
           <section className="mt-4 rounded-3xl border-2 border-ink bg-white p-5 sm:p-7">
             <p className="text-[12px] font-bold uppercase tracking-[.14em] text-ink-faint">Ta première version</p>
@@ -643,8 +643,8 @@ function ChoixOffre({ busy, gratuit, payer }) {
   const [periode, setPeriode] = useState("mois");
   const F = [
     ["gratuit", "Gratuit", "0 €", "0 €", ["1 site à partir d'un modèle, à ton nom et à ta couleur", "Tu le modifies toi-même dans l'atelier (textes, images, couleurs)", "Avec le badge « Built by Bingoo! »"]],
-    ["explorer_pro", "Essentiel", "14,99 €", "149,90 €", ["1 site, SaaS, app web ou blog construit par Bingoo!", "1 000 crédits d'usage par mois : 30 modifications et 5 vidéos", "Comptes clients et paiements sur ton Stripe"]],
-    ["lancer_pro", "Pro", "39,99 €", "399,90 €", ["Jusqu'à 3 sites, SaaS, apps web ou blogs", "4 250 crédits d'usage par mois : 100 modifications, 20 vidéos et 750 crédits en plus", "Ton nom de domaine, sans le badge Bingoo!"]],
+    ["explorer_pro", "Essentiel", "14,99 €", "149,90 €", ["1 projet construit par Mingoo", "1 000 crédits d'usage par mois : 30 modifications et 5 vidéos", "Les fonctions utiles sont adaptées à ton projet"]],
+    ["lancer_pro", "Pro", "39,99 €", "399,90 €", ["Jusqu'à 3 projets construits par Mingoo", "4 250 crédits d'usage par mois : 100 modifications, 20 vidéos et 750 crédits en plus", "Ton nom de domaine, sans le badge Bingoo!"]],
   ];
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
@@ -683,8 +683,8 @@ function FenetreAbonnement({ type, busy, payer, fermer }) {
       <div className="w-full max-w-[720px] rounded-[24px] bg-white p-6 sm:p-8 shadow-[0_40px_100px_-30px_rgba(11,27,51,.6)]">
         <div className="flex items-start justify-between gap-4">
           <div><p className="text-[12px] uppercase tracking-[.16em] text-ink-soft" style={{ fontFamily: "'Plus Jakarta Sans', Geist, system-ui, sans-serif" }}>• Dernière étape</p>
-            <h2 className="mt-2 text-[26px] sm:text-[30px] font-medium leading-tight tracking-[-.04em]">Bingoo! construit {quoi} dès que tu choisis ta formule.</h2>
-            <p className="mt-2 text-[14.5px] text-ink-soft">Ton aperçu est gardé. Sans engagement, tu arrêtes quand tu veux.</p></div>
+            <h2 className="mt-2 text-[26px] sm:text-[30px] font-medium leading-tight tracking-[-.04em]">Mingoo construit {quoi} dès que tu choisis ta formule.</h2>
+            <p className="mt-2 text-[14.5px] text-ink-soft">Ton projet est gardé. Sans engagement, tu arrêtes quand tu veux.</p></div>
           <button onClick={fermer} aria-label="Fermer" className="grid h-9 w-9 shrink-0 place-items-center rounded-full hover:bg-paper text-[20px]">×</button>
         </div>
         <div role="radiogroup" aria-label="Période" className="mt-5 inline-flex rounded-full bg-paper p-1 text-[13px] font-semibold">
