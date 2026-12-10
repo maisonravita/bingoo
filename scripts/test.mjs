@@ -440,6 +440,23 @@ await test("direction artistique v3 : aucun modèle n'est copié à l'identique"
   assert.match(T.REGLES_PAGE ?? "", /moins de 3 secondes/);
   assert.match(T.REGLES_PAGE ?? "", /geste signature par projet/);
 });
+await test("reconstruction URL : le blueprint traverse le parcours sans reprendre les assets source", () => {
+  const copie = readFileSync("supabase/functions/_shared/copie-site.ts", "utf8");
+  const page = readFileSync("src/pages/Copie.jsx", "utf8");
+  const site = readFileSync("supabase/functions/_shared/site.ts", "utf8");
+  assert.match(copie, /blueprint:/);
+  assert.match(copie, /RECONSTRUCTION FIDÈLE DE COMPOSITION/);
+  assert.match(copie, /INTERDIT : ne reprends AUCUNE image, AUCUN logo/);
+  assert.match(page, /blueprint: scan\.blueprint/);
+  assert.match(page, /reconstruction fidèle de la composition/);
+  assert.match(site, /consigneReconstruction\(p\.source\)/);
+});
+await test("reconstruction URL : le blueprint décrit structure, responsive et interactions", () => {
+  const copie = readFileSync("supabase/functions/_shared/copie-site.ts", "utf8");
+  for (const mot of ["sections:", "colonnes:", "sticky_header:", "animations:", "responsive:"]) assert.match(copie, new RegExp(mot));
+  assert.doesNotMatch(copie, /blueprint[^\n]*image_url/i);
+});
+
 console.log("Logique des applications et branchements");
 await test("un seul calendrier par logiciel : les autres écrans doivent le retirer", () => {
   const c = "function Ecran(){return html`<${ui.Calendrier}/>`}";
