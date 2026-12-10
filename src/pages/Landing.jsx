@@ -98,6 +98,11 @@ export const typeDe = (t) => {
   if (/\b(jeu|jeux|quiz|morpion|puissance ?4|tetris|snake|serpent|memory|2048|pendu|sudoku|d[ée]mineur|casse[- ]briques|convertisseur|calculatrice|calculateur|simulateur|minuteur|chronom[èe]tre|pomodoro|g[ée]n[ée]rateur|tirage au sort|compteur)\b/.test(x) && !/\b(clients?|[ée]quipe|abonn[ée]s?|abonnement|saas|plateforme|crm|gestion|membres|site)\b/.test(x)) return "outil";
   if (/\bblog\b/.test(x) && !/\b(logiciel|saas|plateforme)\b/.test(x)) return "blog";
   if (/\b(site|sites|page|vitrine|landing|boutique en ligne|e-?shop|portfolio)\b/.test(x) && !/\b(logiciel|saas|plateforme|outil|crm|tableau de bord)\b/.test(x)) return "site";
+  // Une activité locale ou un commerce qui ne demande pas explicitement un logiciel a d'abord besoin d'un site.
+  // L'utilisateur n'a pas à connaître le mot « site » : « pour mon magasin », « ma boulangerie », etc. suffisent.
+  const logiciel = /\b(logiciel|saas|plateforme|crm|tableau de bord|gestion(?:naire)?|g[ée]rer|planning interne|espace client|comptes? clients?|abonnements?)\b/.test(x);
+  const commerce = /\b(magasin|boutique|commerce|restaurant|resto|caf[ée]|bar|boulangerie|p[âa]tisserie|salon|coiffeur|coiffure|barbier|fleuriste|garage|artisan|plombier|[ée]lectricien|photographe|cabinet|agence|h[ôo]tel|spa|institut|coach|studio|atelier|entreprise|activit[ée]|association)\b/.test(x);
+  if (commerce && !logiciel) return "site";
   return "saas";
 };
 /** Ce qui est gardé pour l'aperçu : un blog se construit comme un site web, avec son blog demandé dans la consigne. */
