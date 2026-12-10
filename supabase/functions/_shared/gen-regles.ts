@@ -105,6 +105,23 @@ titres à gauche avec le même retrait ; une succession de rectangles arrondis f
 - Le dernier tiers de la page doit accélérer vers l'action : moins de décor, message plus net, CTA évident. Ne termine pas par une
   nouvelle grille générique juste avant le footer.
 
+## Typographie et rythme spatial (finition studio)
+La typographie donne la personnalité avant les effets. Respecte les polices imposées et construis un contraste clair entre affichage et lecture.
+- Le h1 est une composition, pas juste un texte agrandi : 3 à 8 mots idéalement, largeur maîtrisée, retours de ligne intentionnels.
+  Sur desktop, un hero éditorial peut monter très haut en échelle ; un cabinet/service rationnel reste plus retenu. Ne mets pas tous les métiers en 72 px.
+- Un h2 important peut devenir monumental si la section a peu de contenu ; une section dense garde un titre plus petit. INTERDIT : tous les h2
+  exactement à la même taille, largeur et position visuelle.
+- Corps courant : vise 45 à 72 caractères par ligne. Un texte explicatif ne s'étire jamais sur toute une grille 12 colonnes.
+- Les petits labels sont rares et réellement utiles. N'écris pas chaque surtitre en capitales espacées ; ce tic répété donne un rendu de template.
+- Utilise le contraste de graisse avec parcimonie : deux ou trois niveaux utiles suffisent. Pas de gras sur chaque mot-clé.
+- Le rythme vertical n'est pas uniforme : une section éditoriale respire davantage qu'une liste utile. À l'intérieur d'un même groupe, les écarts
+  proches sont cohérents ; entre deux idées majeures, l'écart est franchement plus grand.
+- Ne remplis pas un écran pour éviter le vide. Le vide est une composante du design quand il renforce un titre, une photo ou une action.
+- Sur mobile, garde le contraste d'échelle sans produire des titres de 7 lignes : clamp(), largeur et retours naturels. Les marges latérales sont
+  constantes, mais les espaces verticaux peuvent se resserrer de 15 à 30 % par rapport au desktop.
+- Une paire serif + sans doit sembler éditoriale ; une paire sans + sans doit avoir un vrai contraste de caractère/poids. N'imite jamais un logo
+  en changeant arbitrairement de police au milieu d'un titre.
+
 ## Mise en page (Taste, layout-v4)
 - Une section par écran (deux au plus), le h2 en premier, mêmes bords partout (.wrap). Un seul élément dominant par écran.
 - Premier écran : un h1 qui dit ce que c'est et pour qui ou où, une phrase avec un fait concret, au plus deux boutons (un seul
