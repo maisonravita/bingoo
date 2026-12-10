@@ -1671,7 +1671,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       if (st === "conflit") throw new HttpError(409, "Ce site vient d'être modifié ailleurs : recharge l'aperçu, puis réessaie.");
       if (st !== "ok" && st !== "deja") throw new HttpError(500, "L'annulation n'a pas pu être enregistrée : rien n'a changé.");
       await log(ws.id, "app_reglage", `Atelier : annulé « ${String(op.resume).slice(0, 120)} »`);
-      return { ok: true, version: Number((enr as any).version), faits: [`annulé : ${op.resume}`] };
+      return { ok: true, version: Number((enr as any).version), operation: (enr as any)?.operation ?? null, faits: [`annulé : ${op.resume}`] };
     }
     if (b.quoi === "commandes") {
       await quota(ws.id, "edition_directe", 300);
@@ -1768,7 +1768,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
         if (!ecrit?.length) { await rendre(); throw new HttpError(409, CONFLIT); }
       }
       await log(ws.id, "app_reglage", `Atelier : ${r.faits.join(" ; ").slice(0, 200)}`);
-      return { ok: true, version_avant: Number(a!.version ?? 0), version, faits: r.faits };
+      return { ok: true, version_avant: Number(a!.version ?? 0), version, faits: r.faits, operation: (enr as any)?.operation ?? null };
     }
     // Logiciel : changements faits sans IA depuis le chat (règles de données, statut, seuil d'alerte, archivage)
     if (b.quoi === "saas-ops") {
