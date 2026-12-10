@@ -279,6 +279,15 @@ function suite(d, brut, ctx) {
   if (/^(la |le )?(premiere|première|version d'avant|precedente|précédente) (etait|était) mieux\b|^(reviens|remets|retourne) (comme |a |à )?(avant|la version d'avant)\b/.test(d)) {
     return { annuler: true, intention: "preference-retour", reponse: "Je remets la version précédente." };
   }
+  // Portée globale : une consigne de direction visuelle peut viser tout le produit en une seule demande.
+  // Mingoo transmet la liste réelle des écrans/pages au Design Director, qui harmonise sans uniformiser.
+  const globalDesign = /\b(tout le site|site entier|toutes? les pages|tous les ecrans|tous les écrans|partout|l'ensemble du site|l’ensemble du site|toute l'app|toute l’app|application entiere|application entière)\b/.test(d)
+    && /\b(design|style|identite|identité|harmonis|coherent|cohérent|premium|pro|professionnel|moderne|minimal|refais|retravaille|ameliore|améliore)\b/.test(d);
+  if (globalDesign) {
+    const pages = pagesDuSite(ctx.spec).map((p) => ({ slug: p.slug, titre: p.titre }));
+    return { manque: true, intention: "design-multi-ecrans", contexteDesign: { demande: brut, pages, mobile: true, conserverFonctions: true }, reponse: `Je m’occupe de l’ensemble : ${pages.map((p) => p.titre).join(", ")} et le responsive. Je garde les fonctions et j’harmonise la direction sans rendre toutes les pages identiques.` };
+  }
+
   // « Finalement sur mobile seulement » : on repart d'avant la dernière opération, avec la nouvelle portée
   if (/^(finalement|en fait|plutot|non,? plutot|non finalement)\b/.test(d) && PRECISIONS.test(d)) {
     const prec = d.match(PRECISIONS)[0]; const base = der.texte.replace(/\s*(uniquement |seulement |juste )?(sur |en )(mobile|telephone|ordinateur|ordi)( seulement| uniquement)?/gi, "");
