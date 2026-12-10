@@ -570,7 +570,9 @@ export function Chantier({ ws, nav, init, atelier = false }) {
   // en bandeau) pour les sites au moteur central, sur grand écran. Ailleurs, l'atelier reste celui d'avant.
   const [grandEcran, setGrandEcran] = useState(() => typeof window !== "undefined" && window.matchMedia?.("(min-width: 1024px)").matches);
   useEffect(() => { const m = window.matchMedia?.("(min-width: 1024px)"); if (!m) return; const f = () => setGrandEcran(m.matches); m.addEventListener?.("change", f); return () => m.removeEventListener?.("change", f); }, []);
-  const studio = atelier && central && fini && grandEcran;
+  // Une seule interface : le Studio reste la coque du site pendant la construction puis l'édition.
+  // Les outils restent verrouillés par « fini », mais l'ancien Atelier ne doit jamais réapparaître entre les deux.
+  const studio = estSite && !!app && grandEcran;
   const [pageActive, setPageActive] = useState("accueil");
   const [arbre, setArbre] = useState(null);
   const actionsStudio = useRef({});
