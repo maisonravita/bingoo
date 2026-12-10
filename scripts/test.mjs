@@ -426,7 +426,7 @@ await test("finitions : surfaces premium sans effet UI kit", () => {
   assert.match(r, /géométrie stable/);
 });
 await test("direction artistique v3 : aucun modèle n'est copié à l'identique", () => {
-  const gen = readFileSync("supabase/functions/_shared/site-gen.ts", "utf8");
+  const gen = await import("node:fs").then((m) => m.readFileSync("supabase/functions/_shared/site-gen.ts", "utf8"));
   assert.match(gen, /const copie = false/);
   assert.match(T.REGLES_PAGE ?? "", /Direction créative avant exécution/);
   assert.match(T.REGLES_PAGE ?? "", /comprendre en moins de 3 secondes/);
