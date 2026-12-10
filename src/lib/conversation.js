@@ -263,6 +263,10 @@ function suite(d, brut, ctx) {
     const i = /derni/.test(prefDirection[1]) ? directions.length - 1 : rang[prefDirection[1]];
     const choix = directions[i];
     if (!choix) return { reponse: `Je n’ai que ${directions.length} direction${directions.length > 1 ? "s" : ""} créative${directions.length > 1 ? "s" : ""} confirmée${directions.length > 1 ? "s" : ""} en mémoire.`, intention: "question" };
+    // Si le membre veut conserver une partie précise, on ne restaure pas brutalement tout le projet :
+    // on confie la fusion au Design Director avec la version choisie comme référence exacte.
+    const garder = /\b(garde|gardes|conserve|conserves|ne touche pas a|ne touche pas à)\b/.test(d);
+    if (garder) return { manque: true, intention: "fusion-direction", contexteDesign: { demande: choix.demande, faits: choix.resultat ? [choix.resultat] : [], version: choix.version, conserver: brut }, reponse: `Je reprends cette direction en conservant exactement ce que tu m’as demandé de garder.` };
     return { restaurerVersion: choix.version, intention: "preference-direction", contexteDesign: { demande: choix.demande, faits: choix.resultat ? [choix.resultat] : [], version: choix.version }, reponse: `Je reviens exactement à cette direction (version ${choix.version}).` };
   }
   // « La première était mieux » / « reviens comme avant » sans historique créatif identifiable : retour sûr d'une étape.
