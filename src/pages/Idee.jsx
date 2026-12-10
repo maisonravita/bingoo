@@ -357,10 +357,10 @@ export default function Idee() {
         idee: idee?.texte,
         type: idee?.type,
         etape: x.refus ? "idee-a-revoir" : x.questions ? "precisions" : "apercu-pret",
-        prochaine: x.refus ? "reformuler l'idée avec l'utilisateur" : x.questions ? "obtenir seulement les précisions utiles" : "faire valider la direction avant construction"
+        prochaine: x.refus ? "reformuler l'idée avec l'utilisateur" : x.questions ? "obtenir seulement les précisions indispensables" : "construire directement et ouvrir l'atelier"
       });
       // Même idée déjà construite ou nommée sur cet appareil : on garde le nom choisi la première fois
-      if (x.apercu) { const garde = nomGarde(idee.texte), nomProjet = idee.nom || garde || x.apercu.nom; setNom(nomProjet); ecrire("bingoo-idee", { ...idee, ...(garde && !idee.nom ? { nom: garde } : {}), reponses: rep, apercu: x.apercu, proches: x.proches }); memoriserMingoo({ nom: nomProjet, reponses: rep, etape: "apercu-pret", prochaine: "valider la direction puis construire" }); }
+      if (x.apercu) { const garde = nomGarde(idee.texte), nomProjet = idee.nom || garde || x.apercu.nom; setNom(nomProjet); ecrire("bingoo-idee", { ...idee, ...(garde && !idee.nom ? { nom: garde } : {}), reponses: rep, apercu: x.apercu, proches: x.proches }); memoriserMingoo({ nom: nomProjet, reponses: rep, etape: "direction-prete", prochaine: "construire directement et ouvrir l'atelier" }); }
     } catch (e) { setErr(e.message); setEtat("erreur"); }
   };
   useEffect(() => { if (idee?.texte && ws?.id) { if (idee.apercu?.nom) { setR({ apercu: idee.apercu, proches: idee.proches ?? [] }); setNom(idee.nom || idee.apercu.nom); setEtat("apercu"); } else charger(); } }, [ws?.id]); // eslint-disable-line react-hooks/exhaustive-deps
