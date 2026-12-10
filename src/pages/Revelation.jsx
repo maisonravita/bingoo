@@ -738,17 +738,23 @@ export function Chantier({ ws, nav, init, atelier = false }) {
 
   // Une modification demandée dans la conversation : écrite, puis mise en ligne, puis l'aperçu se recharge
   // L'inventaire de ce que l'aperçu affiche (éléments, parties, styles calculés), demandé à la page elle-même
-  const inventaireApercu = (page) => new Promise((res) => {
-    const id = Math.random().toString(36).slice(2), fin = setTimeout(() => { removeEventListener("message", ecoute); res(null); }, 2500);
-    function ecoute(e) { if (e.source === cadreRef.current?.contentWindow && e.data?.type === "bingoo-atelier-inventaire" && e.data.id === id) { clearTimeout(fin); removeEventListener("message", ecoute); res(e.data); } }
-    addEventListener("message", ecoute);
-    try { cadreRef.current?.contentWindow?.postMessage({ type: "bingoo-atelier-inventaire", id, page }, "*"); } catch (_) { clearTimeout(fin); res(null); }
-  });
+  const inventaireRef = useRef({ page: null, at: 0, data: null });
+  const inventaireApercu = (page, frais = false) => {
+    const p = page ?? pageActive ?? "accueil", memo = inventaireRef.current;
+    // Mingoo enchaîne souvent plusieurs commandes sur la même vue : l'arbre du canevas est stable entre deux écritures.
+    if (!frais && memo.data && memo.page === p && Date.now() - memo.at < 5000) return Promise.resolve(memo.data);
+    return new Promise((res) => {
+      const id = Math.random().toString(36).slice(2), fin = setTimeout(() => { removeEventListener("message", ecoute); res(null); }, 1200);
+      function ecoute(e) { if (e.source === cadreRef.current?.contentWindow && e.data?.type === "bingoo-atelier-inventaire" && e.data.id === id) { clearTimeout(fin); removeEventListener("message", ecoute); inventaireRef.current = { page: e.data.page ?? p, at: Date.now(), data: e.data }; res(e.data); } }
+      addEventListener("message", ecoute);
+      try { cadreRef.current?.contentWindow?.postMessage({ type: "bingoo-atelier-inventaire", id, page: p }, "*"); } catch (_) { clearTimeout(fin); removeEventListener("message", ecoute); res(null); }
+    });
+  };
   // Atelier sans IA : la demande est comprise et faite par le moteur de commandes (aucun appel d'IA, aucun crédit).
   // Rend true si la demande a été prise en charge (faite, question posée, refus expliqué), false pour la laisser à l'IA.
   // Vérifie dans l'aperçu rechargé que ce qui a été enregistré se voit vraiment (avant d'annoncer « fait »)
   const verifierApercu = async (ops) => {
-    await attendre(900); let inv = null; for (let k = 0; k < 6 && !inv; k++) { inv = await inventaireApercu(); if (!inv) await attendre(1200); }
+    let inv = null; for (let k = 0; k < 3 && !inv; k++) { inv = await inventaireApercu(undefined, true); if (!inv) await attendre(350); }
     if (!inv) return null;
     const tx = (inv.elements ?? []).map((e) => e.texte).join(" \n ");
     for (const o of ops) if (o.op === "texte" && (!o.page || o.page === inv.page) && o.apres && !(o.exclure ?? []).includes(inv.page) && !tx.includes(String(o.apres).trim().slice(0, 40))) return false;
@@ -823,7 +829,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     if (sp?.type !== "site" || !sp?.site?.page?.sections) return false;
     setDemande(""); // la phrase quitte la zone de saisie tout de suite (pas de double envoi pendant la lecture de l'aperçu)
     // L'aperçu peut être en train de se recharger : on réessaie quelques secondes ; jamais de bascule vers l'IA
-    let inv = null; for (let k = 0; k < 5 && !inv; k++) { inv = await inventaireApercu(opts.page); if (!inv) await attendre(1500); }
+    let inv = null; for (let k = 0; k < 3 && !inv; k++) { inv = await inventaireApercu(opts.page); if (!inv) await attendre(400); }
     if (!inv) { setEchanges((l) => [...l, { moi: opts.affiche ?? t, element: el?.description, etat: "inconnu", morceau: "", info: "", images: imgs, el, apercu: true }]); setDemande(""); return true; }
     const pages = (sp.site.pages ?? []).map((p) => ({ slug: p.slug, titre: p.titre, menu: p.menu !== false }));
     const cachees = (sp.site.page.sections ?? []).filter((s) => s.cache).map((s) => ({ id: s.id, titre: s.id }));
@@ -907,10 +913,13 @@ export function Chantier({ ws, nav, init, atelier = false }) {
       if (opts.remplace && pileAnnuler.current.length) pileAnnuler.current.pop();
       pileAnnuler.current.push({ avant: opts.depuis ?? res.version_avant, apres: res.version, version_avant: opts.depuis ?? res.version_avant, faits: r.faits, texte: t, ops: r.ops, cle: elCible?.cle ?? null, candidats: opts.candidats ?? [] , operation: res.operation ?? null}); pileRetablir.current = [];
       if (elCible) derniereCible.current = { el: elCible };
-      maj({ etat: "encours-sansia" }); await recharger();
-      if (r.apercu) { setVue(r.apercu === "mobile" ? "tel" : "ordi"); await attendre(1200); }
-      const vu = await verifierApercu(r.ops);
-      maj({ etat: "ok", faits: r.faits, sansIA: true, annulable: true, ...(vu === false ? { avertissement: "C'est enregistré, mais je ne le vois pas encore dans l'aperçu : recharge-le pour vérifier." } : {}) });
+      inventaireRef.current = { page: null, at: 0, data: null };
+      maj({ etat: "ok", faits: r.faits, sansIA: true, annulable: true });
+      // L'enregistrement est confirmé par le moteur central : on ne bloque plus la réponse utilisateur sur la vérification visuelle.
+      // Le contrôle du canevas continue derrière et ne remonte qu'un écart réel.
+      await recharger();
+      if (r.apercu) setVue(r.apercu === "mobile" ? "tel" : "ordi");
+      verifierApercu(r.ops).then((vu) => { if (vu === false) maj({ avertissement: "C'est enregistré, mais je ne le vois pas encore dans l'aperçu : recharge-le pour vérifier." }); }).catch(() => null);
     } catch (e) { maj({ etat: "ko", erreur: e.message }); } finally { setOccupe(false); }
     return true;
   };
