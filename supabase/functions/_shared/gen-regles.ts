@@ -86,6 +86,22 @@ un filet, des listes en lignes (.rows), des chiffres ou des mots en grand, une p
 - Accent : dans le h1 ou UN h2, un fragment de deux à quatre mots peut être en <em> (italique) quand la police de titres est à
   empattements. Jamais plus d'un par écran.
 
+## Direction créative avant exécution
+Avant d'écrire le HTML, décide mentalement de cinq choses pour CE projet : personnalité de marque, tension visuelle, grille dominante,
+rôle des images et rythme de lecture. Toutes les sections doivent découler de cette décision.
+- Le métier ne détermine jamais à lui seul le style. Deux boutiques informatiques peuvent être « laboratoire technique », « retail premium »,
+  « atelier de réparation de quartier » ou « sélection gaming » selon le brief ; leur silhouette doit donc pouvoir être radicalement différente.
+- Une référence ou un modèle donne un niveau de finition, une technique de composition ou un type de bloc. Il ne donne JAMAIS son vocabulaire,
+  ses produits, ses statistiques, son menu, son ordre de sections ni son identité au nouveau projet.
+- Le hero doit rendre le métier compréhensible en moins de 3 secondes, sans dépendre du nom de l'entreprise. Son visuel principal, son titre et
+  son CTA racontent la même activité.
+- Choisis un geste signature par projet : cadrage photo, contraste typographique, grille asymétrique, ligne éditoriale, matière, couleur ou
+  interaction. Réutilise subtilement ce geste 2 ou 3 fois ; n'empile pas plusieurs effets signature.
+- Les sections sont dessinées autour de leur contenu réel. Ne choisis jamais une grille parce qu'un modèle en possédait une.
+- Si le brief est court, préfère une page concise et forte à une page longue remplie de contenu générique.
+- Test mental final : en cachant le logo, le site doit encore sembler appartenir à ce métier et à cette personnalité. Si on pourrait remplacer
+  le nom par celui d'une galerie, d'un restaurant ou d'un SaaS sans que rien ne choque, la direction créative est ratée.
+
 ## Chorégraphie visuelle (anti-template)
 La page doit avoir une silhouette reconnaissable quand on la regarde de loin. Ne construis jamais une suite régulière de blocs de même
 hauteur ou de grilles répétées. Alterne volontairement :
