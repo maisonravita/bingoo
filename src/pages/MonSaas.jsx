@@ -337,14 +337,14 @@ function PasEncore() {
       <div className="py-4">
         {/atelier=1/.test(window.location.hash) && <p className="mb-4 rounded-xl bg-[#EEF4FF] px-4 py-3 text-center text-[14px] text-[#1E3A8A]">L'atelier s'ouvre dès que ton premier projet est construit. Décris ton idée juste en dessous : ensuite, tu modifies tout dans l'atelier.</p>}
         <h1 className="text-center text-[22px] font-bold">Qu'est-ce qu'on construit ?</h1>
-        <p className="mt-1 text-center text-[14px] text-[#616161]">Décris ton idée en une phrase. Bingoo! te montre l'aperçu, puis le construit, le teste et le met en ligne.</p>
+        <p className="mt-1 text-center text-[14px] text-[#616161]">Décris simplement ce que tu veux. Mingoo comprend le bon type de projet, le construit, le teste et te l'ouvre dans l'atelier.</p>
         <form onSubmit={lancer} className="mt-5 rounded-2xl border border-[#E3E3E3] bg-white p-3">
           <label htmlFor="idee-espace" className="sr-only">Ton idée</label>
           <textarea id="idee-espace" value={texte} onChange={(e) => setTexte(e.target.value)} rows={3} maxLength={300} placeholder={type === "site" ? "Un site pour mon salon de coiffure à Lyon" : type === "outil" ? "Un simulateur de prêt immobilier" : type === "blog" ? "Un blog de recettes de saison" : type === "video" ? "Une vidéo pour présenter mon activité" : "Un logiciel de réservation pour les coiffeurs"}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) lancer(e); }} className="w-full resize-none bg-transparent px-1 text-[16px] outline-none placeholder:text-[#9B9B9B]" />
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {TYPES_IDEE.map(([k, l]) => <button key={k} type="button" aria-pressed={type === k} onClick={() => setChoix(k)} className={cx("rounded-full border px-3 py-1.5 text-[13.5px] font-semibold", type === k ? "border-[#1A1A1A] bg-[#1A1A1A] text-white" : "border-[#E3E3E3] bg-white text-[#303030] hover:bg-[#FAFAFA]")}>{l}</button>)}
-            <button type="submit" disabled={texte.trim().length < 4} className="ml-auto rounded-full bg-[#1765E8] px-4 py-2 text-[14px] font-semibold text-white hover:brightness-110 disabled:opacity-50">Voir l'aperçu →</button>
+            <button type="submit" disabled={texte.trim().length < 4} className="ml-auto rounded-full bg-[#1765E8] px-4 py-2 text-[14px] font-semibold text-white hover:brightness-110 disabled:opacity-50">Construire avec Mingoo →</button>
           </div>
           {!texte && <div className="mt-3 flex flex-wrap gap-1.5 border-t border-black/[.06] pt-3">{(EXEMPLES_IDEE[type] ?? []).map((x) => <button key={x} type="button" onClick={() => setTexte(x)} className="rounded-full bg-[#F4F4F4] px-3 py-1.5 text-[13px] text-[#303030] hover:bg-[#ECECEC]">{x}</button>)}</div>}
         </form>
