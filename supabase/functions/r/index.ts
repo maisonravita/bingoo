@@ -1435,7 +1435,8 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       const { data: a } = await admin.from("saas_apps").select("spec, publie, statut, brouillon, verif").eq("id", app.id).single();
       if (a?.statut !== "pret") throw new HttpError(409, "Attends la fin de la construction");
       if (b.quoi === "brouillon") {
-        const actif = b.actif === true;
+        const actif = b.actif === true, br = a.brouillon as any, vf = a.verif as any;
+        if (!actif && (br?._test?.phase === "en_cours" || vf?.atelier)) throw new HttpError(409, "Mingoo vérifie encore une modification. Attends la fin du contrôle avant de désactiver le mode brouillon.");
         await admin.from("saas_apps").update(actif ? { publie: a.publie ?? a.spec, publie_at: new Date().toISOString() } : { publie: null, publie_at: new Date().toISOString() }).eq("id", app.id);
         await log(ws.id, "app_reglage", actif ? "Mode brouillon activé" : "Mode brouillon désactivé : tout est en ligne");
         return { brouillon: actif };
@@ -1449,8 +1450,10 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
         await log(ws.id, "app_reglage", "Modifications publiées");
         return { publie: true };
       }
-      // Abandonner : l'atelier revient à la version en ligne
-      await admin.from("saas_apps").update({ spec: a.publie, maj: new Date().toISOString() }).eq("id", app.id);
+      // Abandonner : impossible pendant le verdict du robot, sinon un résultat tardif pourrait réappliquer un état obsolète.
+      const br = a.brouillon as any, vf = a.verif as any;
+      if (br?._test?.phase === "en_cours" || vf?.atelier) throw new HttpError(409, "Mingoo vérifie encore cette modification. Attends la fin du contrôle avant d'abandonner les changements.");
+      await admin.from("saas_apps").update({ spec: a.publie, brouillon: null, maj: new Date().toISOString() }).eq("id", app.id);
       await log(ws.id, "app_reglage", "Brouillon abandonné : retour à la version en ligne");
       return { abandonne: true };
     }
