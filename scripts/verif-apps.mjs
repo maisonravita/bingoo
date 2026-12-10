@@ -214,11 +214,11 @@ for (const a of apps) {
     if (!a.spec?.ecrans?.length) continue;
     resultats = { ecrans: a.spec.ecrans.length, resultats: a.spec.ecrans.map((e) => ({ id: e.id, ok: false, erreur: "L'application ne démarre pas : la page reste blanche ou plante à l'ouverture." })) };
   }
-  // Site avec système de design : la page publique à 390 et 320 px (débordements, chevauchements, zones tactiles), et
+  // Site avec système de design : la page publique sur ordinateur, tablette et téléphones étroits (débordements, chevauchements, zones tactiles), et
   // les balises de partage sur la vraie adresse publique. Les problèmes vont sur l'écran d'accueil, comme au robot de la page.
   if (a.spec?.type === "site" && a.spec?.design && !a.apercu && resultats?.resultats?.length) {
     const pbs = [];
-    for (const largeur of [390, 320]) {
+    for (const largeur of [1280, 768, 390, 320]) {
       let pub = null;
       try {
         page = appHtml({ spec: a.spec, slug: a.slug, api: "https://exemple.invalid/api", verif: "public" });
