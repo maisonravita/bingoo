@@ -476,7 +476,7 @@ export default function Idee() {
       <h1 className="mt-2 text-[28px] sm:text-[38px] font-black leading-[1.08] tracking-tight" style={HF}>{idee.titre ?? <>« {idee.texte} »</>}</h1>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <span className="text-[13.5px] text-ink-soft">Bingoo! construit :</span>
-        {[["site", "Un site web"], ["saas", "Un SaaS"], ["outil", "Une app web"]].map(([k, l]) => <button key={k} aria-pressed={(idee.type ?? "saas") === k} disabled={etat === "charge"} onClick={() => { if ((idee.type ?? "saas") === k) return; changerType(idee, k); }} className={cx("rounded-full border px-3 py-1.5 text-[13px] font-semibold transition", (idee.type ?? "saas") === k ? "border-ink bg-ink text-white" : "border-line bg-white hover:border-ink-faint")}>{l}</button>)}
+        <span className="rounded-full border border-line bg-white px-3 py-1.5 text-[12.5px] font-medium text-ink-soft">Mingoo a compris : {idee.type === "site" ? "site web" : idee.type === "outil" ? "outil web" : "logiciel"}</span>
         <button onClick={() => { ecrire("bingoo-idee", null); nav("/accueil"); }} className="ml-1 text-[13.5px] font-semibold text-ink-soft underline-offset-4 hover:underline">Changer d'idée</button>
       </div>
 
@@ -674,8 +674,8 @@ function FenetreAbonnement({ type, busy, payer, fermer }) {
   const [periode, setPeriode] = useState("mois");
   const quoi = type === "site" ? "ton site" : type === "outil" ? "ton outil" : type === "app" ? "ton app" : "ton SaaS";
   const F = [
-    ["explorer_pro", "Essentiel", "14,99 €", "149,90 €", ["1 site ou SaaS en ligne", "Comptes clients et paiements sur ton Stripe", "1 000 crédits d'usage par mois (30 modifications et 5 vidéos)"]],
-    ["lancer_pro", "Pro", "39,99 €", "399,90 €", ["Jusqu'à 3 sites ou SaaS en ligne", "Sur ton nom de domaine, sans le badge Bingoo!", "4 250 crédits d'usage par mois : 100 modifications, 20 vidéos et 750 crédits en plus"]],
+    ["explorer_pro", "Essentiel", "14,99 €", "149,90 €", ["1 projet construit et mis en ligne par Mingoo", "Les fonctions utiles sont adaptées à ton projet", "1 000 crédits d'usage par mois (30 modifications et 5 vidéos)"]],
+    ["lancer_pro", "Pro", "39,99 €", "399,90 €", ["Jusqu'à 3 projets construits et mis en ligne", "Sur ton nom de domaine, sans le badge Bingoo!", "4 250 crédits d'usage par mois : 100 modifications, 20 vidéos et 750 crédits en plus"]],
   ];
   useEffect(() => { const f = (e) => e.key === "Escape" && fermer(); addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, [fermer]);
   return (
