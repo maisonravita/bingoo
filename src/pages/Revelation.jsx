@@ -442,7 +442,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
   const [jointes, setJointes] = useState([]); // [{ url, nom }]
   const [envoiImage, setEnvoiImage] = useState(false);
   const [versions, setVersions] = useState(null);
-  // File de demandes : écrites pendant que Bingoo! travaille, lancées une par une dès qu'il est libre
+  // File de demandes : écrites pendant que Mingoo travaille, lancées une par une dès qu'il est libre
   const [file, setFile] = useState([]);
   const [modePlan, setModePlan] = useState(false);
   const [commentaires, setCommentaires] = useState([]); // remarques épinglées sur l'aperçu
@@ -1598,7 +1598,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
               {[["ordi", "Ordinateur"], ["tel", "Téléphone"]].map(([k, l]) => <button key={k} onClick={() => setVue(k)} className={cx("rounded-md px-2.5 py-1", vue === k ? "bg-ink text-white" : "text-ink-soft")}>{l}</button>)}
             </div>
             <div className={cx("flex rounded-lg border border-line bg-white p-0.5 text-[12.5px] font-semibold", studio && "hidden")}>
-              {[["texte", "✎ Modifier un texte", "Clique sur un texte de l'aperçu pour le réécrire sur place. Astuce : un double-clic sur un texte marche aussi"], ["pointer", "◎ Sélectionner", "Clique sur un élément de l'aperçu : change sa couleur, sa taille, son texte, ou demande à Bingoo!"], ["commenter", "💬 Commenter", "Épingle une remarque sur un élément ; Bingoo! les traite toutes d'un coup"], ...(app?.spec?.site?.page?.sections?.length > 1 ? [["sections", "⠿ Sections", "Fais glisser les sections de la page pour changer leur ordre"]] : []), ["image", "▣ Image", "Clique sur une image de l'aperçu pour la remplacer par la tienne"], ["police", "Aa Style et coordonnées", "Polices, couleur, logo et coordonnées de tout le projet, au même endroit"]].map(([k, l, t]) => <button key={k} title={t} disabled={!fini} onClick={() => { setOutil((o) => (o === k ? null : k)); if (outil === k) deselectionner(); }} className={cx("rounded-md px-2.5 py-1 disabled:opacity-40", outil === k ? "bg-[#1765E8] text-white" : "text-ink-soft hover:text-ink")}>{l}</button>)}
+              {[["texte", "✎ Modifier un texte", "Clique sur un texte de l'aperçu pour le réécrire sur place. Astuce : un double-clic sur un texte marche aussi"], ["pointer", "◎ Sélectionner", "Clique sur un élément de l'aperçu : change sa couleur, sa taille, son texte, ou demande à Mingoo"], ["commenter", "💬 Commenter", "Épingle une remarque sur un élément ; Mingoo les traite toutes d'un coup"], ...(app?.spec?.site?.page?.sections?.length > 1 ? [["sections", "⠿ Sections", "Fais glisser les sections de la page pour changer leur ordre"]] : []), ["image", "▣ Image", "Clique sur une image de l'aperçu pour la remplacer par la tienne"], ["police", "Aa Style et coordonnées", "Polices, couleur, logo et coordonnées de tout le projet, au même endroit"]].map(([k, l, t]) => <button key={k} title={t} disabled={!fini} onClick={() => { setOutil((o) => (o === k ? null : k)); if (outil === k) deselectionner(); }} className={cx("rounded-md px-2.5 py-1 disabled:opacity-40", outil === k ? "bg-[#1765E8] text-white" : "text-ink-soft hover:text-ink")}>{l}</button>)}
             </div>
             <div className="relative">
               <button onClick={ouvrirHistorique} disabled={!fini} className="rounded-lg border border-line bg-white px-2.5 py-1.5 text-[12.5px] font-semibold text-ink-soft hover:text-ink disabled:opacity-40">↺ Versions</button>
@@ -1641,7 +1641,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     </div>
   );
 }
-// Barre de l'outil Sélectionner, au-dessus de l'aperçu : retouches directes ou demande à Bingoo!
+// Barre de l'outil Sélectionner, au-dessus de l'aperçu : retouches directes ou demande à Mingoo
 function BarreSelection({ element, retoucher, fermer, editer, demander, avance, gesteElement, studio }) {
   const r = element.retouche ?? {}, ech = r.echelle ?? 1, g = element.regle ?? {};
   const [lien, setLien] = useState(null);
@@ -1688,7 +1688,7 @@ function BarreSelection({ element, retoucher, fermer, editer, demander, avance, 
       </>}
       {Object.keys(r).length > 0 && <button type="button" onClick={() => retoucher(null)} className={btn} title="Annuler les retouches de cet élément">↺</button>}
       <span className="mx-0.5 h-5 w-px bg-white/15" />
-      <button type="button" onClick={demander} className="shrink-0 whitespace-nowrap rounded-lg bg-[#1765E8] px-3 py-1.5 text-[12.5px] font-semibold text-white hover:brightness-110">Modifier avec Bingoo!</button>
+      <button type="button" onClick={demander} className="shrink-0 whitespace-nowrap rounded-lg bg-[#1765E8] px-3 py-1.5 text-[12.5px] font-semibold text-white hover:brightness-110">Modifier avec Mingoo</button>
       <button type="button" onClick={fermer} aria-label="Fermer la sélection" className={btn}>×</button>
     </div>
   );
