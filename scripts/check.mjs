@@ -57,6 +57,19 @@ try { execSync("node scripts/banc/selection.mjs", { stdio: "inherit" }); } catch
 console.log("Studio ↔ Mingoo (parité du moteur)");
 try { execSync("node scripts/banc/parite.mjs", { stdio: "inherit" }); } catch { failed++; }
 
+console.log("QA brouillon → publication (contrats de sécurité)");
+try {
+  const src = await import("node:fs").then((m) => m.readFileSync("supabase/functions/r/index.ts", "utf8"));
+  const contrats = [
+    ["publication bloquée pendant QA", /brouillon\?\._test\?\.phase === "en_cours" \|\| verif\?\.atelier/],
+    ["publication refusée après annulation QA", /dernier_atelier\?\.annule/],
+    ["abandon bloqué pendant QA", /Attends la fin du contrôle avant d'abandonner les changements/],
+    ["abandon nettoie le brouillon temporaire", /spec: a\.publie, brouillon: null/],
+    ["désactivation brouillon bloquée pendant QA", /avant de désactiver le mode brouillon/],
+  ];
+  for (const [nom, re] of contrats) re.test(src) ? ok(nom) : ko(nom);
+} catch (e) { ko(`contrats QA brouillon : ${e.message}`); }
+
 console.log("Mingoo (stress-test conversationnel)");
 try { execSync("node scripts/check-mingoo.mjs", { stdio: "inherit" }); } catch { failed++; }
 console.log(failed ? `\n${failed} problème(s) : ne pas mettre en ligne.` : "\nTout est bon : prêt à mettre en ligne.");
