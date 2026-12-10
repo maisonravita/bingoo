@@ -1302,7 +1302,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
                     : x.etat === "verification" ? <div><p className="flex items-center gap-2.5 text-ink-soft"><Coche ok={false} />J'ai fini la modification. Je vérifie le rendu et je corrige tout seul si quelque chose ne va pas…</p>{x.faits?.length > 0 && <ul className="mt-1.5 ml-8 list-disc text-[13px] text-ink-faint">{x.faits.map((f) => <li key={f}>{f.charAt(0).toUpperCase() + f.slice(1)}</li>)}</ul>}</div>
                     : x.etat === "verification-refusee" ? <div><p className="text-[#B42318]">{x.erreur}</p><p className="mt-1 text-[12.5px] text-ink-soft">Je n'ai rien publié de cassé. Tu peux me le demander autrement.</p></div>
                     : x.etat === "ok" ? <div><p className="flex items-center gap-2.5"><Coche ok />{x.verificationOk ? "C'est fait. J'ai vérifié le résultat avant de le mettre en ligne." : x.publieA ? "Modification écrite." : app?.publie != null ? "C'est dans ton brouillon, regarde l'aperçu. Clique sur « Publier mes changements » pour le mettre en ligne." : "C'est en ligne, regarde l'aperçu."}{x.credit ? " (25 crédits utilisés)" : ""}</p><TestAtelier x={x} verif={app?.verif} apercu={app?.brouillon} />{x.faits?.length > 0 && <ul className="mt-1.5 ml-8 list-disc text-[13.5px] text-ink-soft">{x.faits.map((f) => <li key={f}>{f.charAt(0).toUpperCase() + f.slice(1)}</li>)}</ul>}{x.rates?.length > 0 && <p className="mt-1 ml-8 text-[13px] text-[#9A3412]">{x.rates.join(" ; ")}</p>}{x.versionAvant && <button onClick={() => restaurer(x.versionAvant)} disabled={occupe} title="Annuler dans les 48 h : la modification (ou le crédit) t'est rendue" className="mt-1.5 ml-8 text-[12.5px] font-semibold text-ink-soft underline-offset-2 hover:underline disabled:opacity-40">↶ Pas ce que tu voulais ? Annule, elle t'est rendue</button>}</div>
-                      : /modifications (du|de ton) mois|Il te faut [\d  ]+ crédit|offre gratuite/.test(x.erreur ?? "") ? <QuotaAtteint plan={ws?.plan} nav={nav} erreur={x.erreur} />
+                      : estErreurQuota(x.erreur) ? <QuotaAtteint plan={ws?.plan} nav={nav} erreur={x.erreur} />
                       : <p className="text-[#B42318]">{x.erreur}</p>}
                 </Bingoo>
               </div>
@@ -1677,6 +1677,7 @@ function QuotaAtteint({ plan, nav, erreur }) {
     </div>
   );
 }
+const estErreurQuota = (e) => /modifications (du|de ton) mois|Il te faut [\d  ]+ crédit|offre gratuite|choisis? (?:la )?formule|formules Essentiel et Pro|construise ou modifie|comprise dans les formules/i.test(String(e ?? ""));
 const Moi = ({ children }) => <div className="ml-10 flex justify-end"><p className="rounded-2xl rounded-br-md bg-[#F1EFEA] px-3.5 py-2.5 text-[14.5px] leading-snug">{children}</p></div>;
 const Bingoo = ({ children }) => (
   <div className="rise flex gap-2.5">
