@@ -139,14 +139,15 @@ export async function genererPage(e: EntreePage): Promise<{ page: PageGeneree; m
   if (ref) {
     if (!journal.some((j) => j.startsWith("Modèle de la bibliothèque"))) journal.push(`Modèle de la bibliothèque : ${ref.nom}`);
     const html = ref.sections.map((x) => `<!--section:${x.id}-->\n${x.html}`).join("\n").slice(0, 16000);
-    e = { ...e, consignes: `${e.consignes ? e.consignes + "\n\n" : ""}## PAGE MODÈLE À REPRODUIRE : « ${ref.nom} » (site de la bibliothèque Bingoo!)
-Cette page est construite SUR CE MODÈLE. Reprends sa structure à l'identique : le même nombre de sections, dans le même ordre, avec le même rôle, les mêmes mises en page (mêmes balises, mêmes classes, mêmes effets, même rythme d'images et de vides).
-Ce qui change, et seulement ça : TOUS les textes (ceux du membre, jamais ceux du modèle), les noms d'ancres, les jetons d'images (IMG_n ou PHOTO_n de CETTE page), les données (prestations, horaires, adresse) et le vocabulaire du métier.
-Jamais un mot, un nom, une ville, un prix ni une adresse du modèle sur la page du membre. Une section du modèle qui n'a pas de sens pour ce métier est remplacée par une section du même gabarit sur un sujet de ce métier.
-Plan du modèle : ${ref.plan.join(" > ")}
-${ref.compo ? "" : "Premier écran : reproduis la section hero du modèle À L'IDENTIQUE (mêmes balises, mêmes classes, même <style> scopé #hero) : seuls les textes et les jetons d'images changent.\n"}Images du modèle (garde le même style, le même cadrage et la même lumière, avec le sujet de CE membre) :
+    e = { ...e, consignes: `${e.consignes ? e.consignes + "\n\n" : ""}## RÉFÉRENCE DE QUALITÉ : « ${ref.nom} » (bibliothèque Bingoo!)
+Cette page est un BENCHMARK DE FINITION, jamais un patron à recopier. Observe ce qui fait sa qualité : hiérarchie, tension de grille, rythme, traitement des images, densité, détails et niveau de finition.
+Conçois ensuite une silhouette ORIGINALE pour CE projet à partir de son brief. Ne reprends ni le même nombre de sections, ni leur ordre, ni leurs mises en page par réflexe.
+Tu peux réutiliser une technique visuelle pertinente, mais jamais l'identité, le vocabulaire, les produits, les statistiques, les noms, la ville, les prix, l'adresse ou la structure complète du modèle.
+Le hero doit être conçu pour le métier et la personnalité de CE client. Si l'on masque le logo, on doit comprendre son activité en moins de 3 secondes.
+Plan de la référence (inspiration seulement) : ${ref.plan.join(" > ")}
+Images de référence (inspiration de cadrage/lumière seulement ; adapte entièrement le sujet au métier du client) :
 ${Object.entries(ref.prompts).map(([k, v]) => `${k} : ${v}`).join("\n").slice(0, 3000)}
-HTML du modèle (référence de mise en page, textes à remplacer) :
+HTML de référence (à analyser pour son niveau de finition, PAS à reproduire) :
 ${html}` };
   }
   const compteur: Compteur = { cout: 0, entree: 0, sortie: 0, appels: 0, modeles: {} };
