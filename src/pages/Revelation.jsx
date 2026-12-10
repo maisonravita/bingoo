@@ -402,6 +402,13 @@ export function Chantier({ ws, nav, init, atelier = false }) {
   const [demande, setDemande] = useState(() => { try { const t = sessionStorage.getItem("bingoo-demande") ?? ""; sessionStorage.removeItem("bingoo-demande"); return t; } catch { return ""; } });
   const [ecran, setEcran] = useState("");
   const [occupe, setOccupe] = useState(false), [modifEtape, setModifEtape] = useState("");
+  // Un seul onglet écrit à la fois : un geste fait pendant qu'une demande à Mingoo s'applique attend qu'elle finisse, puis part
+  // de la version qu'elle a produite (sinon le moteur le refuserait comme s'il venait d'un autre onglet)
+  const occupeRef = useRef(false), versionRef = useRef(null), fileGestes = useRef(Promise.resolve());
+  useEffect(() => { occupeRef.current = occupe; }, [occupe]);
+  useEffect(() => { if (Number.isInteger(app?.version)) versionRef.current = app.version; }, [app?.version]);
+  const attendreLibre = async () => { for (let k = 0; k < 240 && occupeRef.current; k++) await new Promise((r) => setTimeout(r, 250)); };
+  const enFile = (f) => { const p = fileGestes.current.then(async () => { await attendreLibre(); return f(); }); fileGestes.current = p.catch(() => null); return p; };
   const [vue, setVue] = useState("ordi");
   const [panneau, setPanneau] = useState("chat"); // atelier : "chat" | "elements"
   const [chercheEl, setChercheEl] = useState("");
@@ -573,15 +580,16 @@ export function Chantier({ ws, nav, init, atelier = false }) {
   useEffect(() => {
     // Geste manuel sur un site : les opérations du moteur central, envoyées comme celles du chat (même historique, même
     // annulation, même contrôle de version) ; seul le décompte reste celui d'une retouche
-    const gesteManuel = async (ops, libelle, n, versionAvant, cleGeste) => {
+    const gesteManuel = (ops, libelle, n, versionAvant, cleGeste) => enFile(async () => {
       setEchanges((l) => l.map((x, k) => (k === n ? { ...x, etat: "encours-sansia" } : x)));
       try {
-        const res = await fnAtelier({ workspace_id: ws.id, app_id: app.id, quoi: "commandes", ops, source: "manuel", cle_geste: String(cleGeste ?? "").slice(0, 40), version_attendue: app.version ?? 0 }, { attente: (x) => setEchanges((l) => l.map((y, k) => (k === n ? { ...y, etat: "encours-sansia", info: x ? "Connexion perdue : ta modification est gardée et repart dès que le réseau revient." : undefined } : y))) });
+        const res = await fnAtelier({ workspace_id: ws.id, app_id: app.id, quoi: "commandes", ops, source: "manuel", cle_geste: String(cleGeste ?? "").slice(0, 40), version_attendue: versionRef.current ?? app.version ?? 0 }, { attente: (x) => setEchanges((l) => l.map((y, k) => (k === n ? { ...y, etat: "encours-sansia", info: x ? "Connexion perdue : ta modification est gardée et repart dès que le réseau revient." : undefined } : y))) });
         const faits = res.faits?.length ? res.faits : [libelle];
-        pileAnnuler.current.push({ avant: res.version_avant, apres: res.version, version_avant: res.version_avant, faits, texte: libelle, ops, cle: null, candidats: [] }); pileRetablir.current = [];
+        if (Number.isInteger(res.version)) versionRef.current = res.version;
+        pileAnnuler.current.push({ avant: res.version_avant, apres: res.version, version_avant: res.version_avant, faits, texte: libelle, ops, cle: null, candidats: [], operation: res.operation ?? null }); pileRetablir.current = [];
         setEchanges((l) => l.map((x, k) => (k === n ? { ...x, etat: "ok", faits, versionAvant: res.version_avant ?? versionAvant, sansIA: true, annulable: true } : x))); majConso(); await recharger();
       } catch (x) { setEchanges((l) => l.map((y, k) => (k === n ? { ...y, etat: "ko", erreur: x.message } : y))); setCle((k) => k + 1); }
-    };
+    });
     const ecoute = async (e) => {
       if (e.source !== cadreRef.current?.contentWindow) return;
       const d = e.data ?? {};
@@ -836,6 +844,17 @@ export function Chantier({ ws, nav, init, atelier = false }) {
       if (!v) { ajouter({ etat: "info", info: r.annuler ? "Rien à annuler pour l'instant." : "Rien à rétablir." }); return true; }
       setOccupe(true);
       try {
+        // Moteur central : l'annulation passe par l'historique (une opération annulée seule, visible dans l'historique) ;
+        // rétablir = annuler cette annulation
+        const opId = central && x ? (r.annuler ? x.operation : x.annulation) : null;
+        if (opId) {
+          const res = await fnAtelier({ workspace_id: ws.id, app_id: app.id, quoi: "operation-annuler", operation: opId });
+          if (res?.conflit) { if (x) pile.push(x); ajouter({ etat: "info", info: res.message ?? "Une action plus récente touche le même élément : ouvre l'historique pour choisir." }); return true; }
+          if (Number.isInteger(res?.version)) versionRef.current = res.version;
+          (r.annuler ? pileRetablir : pileAnnuler).current.push(r.annuler ? { ...x, annulation: res?.operation ?? null } : { ...x, operation: res?.operation ?? x.operation });
+          ajouter({ etat: "ok", faits: [r.annuler ? `annulé : ${x?.faits?.join(", ") || "dernière modification"}` : `rétabli : ${x?.faits?.join(", ")}`], sansIA: true }); await recharger();
+          return true;
+        }
         await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "restaurer", version: v });
         if (x) (r.annuler ? pileRetablir : pileAnnuler).current.push(x);
         ajouter({ etat: "ok", faits: [r.annuler ? `annulé : ${x?.faits?.join(", ") || "dernière modification"}` : `rétabli : ${x?.faits?.join(", ")}`] }); await recharger();
@@ -866,7 +885,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
       // L'historique de l'atelier : une entrée par demande (même composée), avec ce qu'il faut pour « pourquoi », « annule juste… », « l'autre »
       const cible = r.ops.find((o) => o.cible)?.cible, elCible = cible ? (inv.elements ?? []).find((e) => e.section === cible.section && e.tag === cible.tag && e.index === cible.index) : null;
       if (opts.remplace && pileAnnuler.current.length) pileAnnuler.current.pop();
-      pileAnnuler.current.push({ avant: opts.depuis ?? res.version_avant, apres: res.version, version_avant: opts.depuis ?? res.version_avant, faits: r.faits, texte: t, ops: r.ops, cle: elCible?.cle ?? null, candidats: opts.candidats ?? [] }); pileRetablir.current = [];
+      pileAnnuler.current.push({ avant: opts.depuis ?? res.version_avant, apres: res.version, version_avant: opts.depuis ?? res.version_avant, faits: r.faits, texte: t, ops: r.ops, cle: elCible?.cle ?? null, candidats: opts.candidats ?? [] , operation: res.operation ?? null}); pileRetablir.current = [];
       if (elCible) derniereCible.current = { el: elCible };
       maj({ etat: "encours-sansia" }); await recharger();
       if (r.apercu) { setVue(r.apercu === "mobile" ? "tel" : "ordi"); await attendre(1200); }
@@ -959,15 +978,15 @@ export function Chantier({ ws, nav, init, atelier = false }) {
   // Outil Sélectionner sur un site construit par Bingoo! : même moteur que le chat (règles de style par identifiant, déplacement
   // réel dans le HTML), même historique, même annulation, même contrôle de version. L'aperçu montre la retouche tout de suite.
   const aReselectionner = useRef(null);
-  const geste = async (ops, libelle, cleGeste, { recharge = false } = {}) => {
+  const geste = (ops, libelle, cleGeste, { recharge = false } = {}) => enFile(async () => {
     try {
-      const res = await fnAtelier({ workspace_id: ws.id, app_id: app.id, quoi: "commandes", ops, source: "manuel", cle_geste: String(cleGeste ?? "").slice(0, 40), version_attendue: app.version ?? 0 });
-      if (Number.isInteger(res?.version)) setApp((a) => (a ? { ...a, version: res.version } : a));
-      pileAnnuler.current.push({ avant: res.version_avant, apres: res.version, version_avant: res.version_avant, faits: res.faits?.length ? res.faits : [libelle], texte: libelle, ops, cle: null, candidats: [] }); pileRetablir.current = [];
+      const res = await fnAtelier({ workspace_id: ws.id, app_id: app.id, quoi: "commandes", ops, source: "manuel", cle_geste: String(cleGeste ?? "").slice(0, 40), version_attendue: versionRef.current ?? app.version ?? 0 });
+      if (Number.isInteger(res?.version)) { versionRef.current = res.version; setApp((a) => (a ? { ...a, version: res.version } : a)); }
+      pileAnnuler.current.push({ avant: res.version_avant, apres: res.version, version_avant: res.version_avant, faits: res.faits?.length ? res.faits : [libelle], texte: libelle, ops, cle: null, candidats: [], operation: res.operation ?? null }); pileRetablir.current = [];
       majConso();
       if (recharge) { if (element?.bx) aReselectionner.current = element.bx; await recharger(); }
     } catch (x) { setEchanges((l) => [...l, { moi: libelle, etat: "ko", erreur: x.message }]); if (/modifié ailleurs/.test(x.message)) await recharger(); }
-  };
+  });
   // Les autres gestes de l'outil Sélectionner (italique, majuscules, alignement, coins, bordure, ombre, lien, dupliquer,
   // supprimer) : chacun est l'opération du moteur central que produit la phrase équivalente dans le chat
   const gesteElement = (genre, valeur) => {
