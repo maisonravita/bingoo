@@ -457,6 +457,16 @@ await test("reconstruction URL : le blueprint décrit structure, responsive et i
   assert.doesNotMatch(copie, /blueprint[^\n]*image_url/i);
 });
 
+await test("directeur artistique : seuil réel de livraison 10/10", () => {
+  const r = readFileSync("supabase/functions/r/index.ts", "utf8");
+  assert.match(r, /10 signifie LIVRABLE SANS RETOUCHE/);
+  assert.match(r, /Number\(x\.note\) < 10/);
+  assert.match(r, /tour < 5 && min < 10 && progresse/);
+  assert.match(r, /Il n'y a PAS de modèle à copier/);
+  assert.match(r, /rendu mobile aussi fort que desktop/);
+  assert.doesNotMatch(r, /est à 8\/10 ou qu'un tour/);
+});
+
 console.log("Logique des applications et branchements");
 await test("un seul calendrier par logiciel : les autres écrans doivent le retirer", () => {
   const c = "function Ecran(){return html`<${ui.Calendrier}/>`}";
