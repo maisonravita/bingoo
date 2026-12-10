@@ -212,6 +212,7 @@ const PRECISIONS = /\b(uniquement |seulement |juste |que )?(sur |en )?(mobile|te
 function suite(d, brut, ctx) {
   const H = ctx.historique ?? [], der = H[H.length - 1];
   const decisions = ctx.decisions ?? [], derniereDecision = [...decisions].reverse().find((x) => !x?.type || x.type === "modification" || x.type === "preference");
+  const directions = decisions.filter((x) => Number.isInteger(x?.version) && (x?.direction || x?.type === "modification"));
   // Après un rechargement, l'historique technique en mémoire peut être vide alors que Mingoo a conservé les dernières
   // décisions confirmées. Pour « pareil sur… », on peut reprendre la dernière demande sans inventer d'opérations.
   if (!der && derniereDecision && /^(pareil|idem|la meme chose|meme chose|fais (pareil|la meme chose)|pareil pour|et (sur|pour))\b/.test(d)) {
@@ -254,7 +255,17 @@ function suite(d, brut, ctx) {
     const qualite = d.match(/(premium|moderne|elegant|minimaliste|sobre|impactant|haut de gamme)/)?.[1] ?? "abouti";
     return { manque: true, intention: "affiner-design", contexteDesign: { demande: der.texte, faits: der.faits ?? [], cible: der.cle ?? null }, reponse: `Je pousse la même direction, en plus ${qualite}.` };
   }
-  // « La première était mieux » / « reviens comme avant » : la préférence la plus simple doit rester un retour sûr.
+  // Une direction créative confirmée reste adressable comme dans une conversation avec un designer :
+  // « je préférais la première proposition », « reviens à la deuxième direction ».
+  const prefDirection = d.match(/^(?:je preferais |je prefere |reviens (?:a|sur) |remets |reprends )?(?:la |le )?(premiere|1re|1er|deuxieme|seconde|2e|troisieme|3e|derniere|dernière)(?: proposition| direction| version)?(?: etait mieux| était mieux)?$/);
+  if (prefDirection && directions.length) {
+    const rang = { premiere: 0, "1re": 0, "1er": 0, deuxieme: 1, seconde: 1, "2e": 1, troisieme: 2, "3e": 2 };
+    const i = /derni/.test(prefDirection[1]) ? directions.length - 1 : rang[prefDirection[1]];
+    const choix = directions[i];
+    if (!choix) return { reponse: `Je n’ai que ${directions.length} direction${directions.length > 1 ? "s" : ""} créative${directions.length > 1 ? "s" : ""} confirmée${directions.length > 1 ? "s" : ""} en mémoire.`, intention: "question" };
+    return { restaurerVersion: choix.version, intention: "preference-direction", contexteDesign: { demande: choix.demande, faits: choix.resultat ? [choix.resultat] : [], version: choix.version }, reponse: `Je reviens exactement à cette direction (version ${choix.version}).` };
+  }
+  // « La première était mieux » / « reviens comme avant » sans historique créatif identifiable : retour sûr d'une étape.
   if (/^(la |le )?(premiere|première|version d'avant|precedente|précédente) (etait|était) mieux\b|^(reviens|remets|retourne) (comme |a |à )?(avant|la version d'avant)\b/.test(d)) {
     return { annuler: true, intention: "preference-retour", reponse: "Je remets la version précédente." };
   }
