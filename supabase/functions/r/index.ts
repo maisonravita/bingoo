@@ -1067,6 +1067,17 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
     };
     let resultats = (Array.isArray(b.resultats) ? b.resultats : []).filter((r: any) => ids.has(r?.id)).map((r: any) => sansEmojiModele({ id: String(r.id), ok: !!r.ok, erreur: r.erreur ? String(r.erreur).slice(0, 700) : null }));
     if (!resultats.length) return avant; // aucun écran testé : rien à conclure (jamais « tout est propre » sans test)
+    // Même standard que le Studio : les défauts visuels structurés font partie du verdict de construction.
+    const vv = b.visuel && typeof b.visuel === "object" ? b.visuel : {};
+    const visuels = [
+      ["débordement", vv.debordements], ["collision", vv.collisions],
+      ["texte coupé", vv.textesCoupes], ["contraste insuffisant", vv.contrastes],
+    ].flatMap(([genre, xs]: any[]) => (Array.isArray(xs) ? xs : []).map((x: any) => {
+      const id = ids.has(x?.id) ? String(x.id) : String(resultats[0]?.id ?? ecrans[0]?.id ?? "");
+      const detail = String(x?.erreur ?? x?.message ?? x?.texte ?? x?.description ?? "").slice(0, 500);
+      return id ? { id, ok: false, erreur: `Page publique : ${genre}${detail ? ` — ${detail}` : ""}` } : null;
+    }).filter(Boolean));
+    resultats = [...resultats, ...visuels];
     // Page sur mesure d'un site : ses défauts d'affichage (chevauchement, débordement) ne viennent pas de l'écran testé
     // (souvent un écran fait main) mais de la page écrite par le moteur : c'est elle qui est corrigée, par le moteur de pages
     let defautPage = "";
