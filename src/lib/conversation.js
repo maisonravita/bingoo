@@ -257,12 +257,16 @@ function suite(d, brut, ctx) {
   }
   // Une direction créative confirmée reste adressable comme dans une conversation avec un designer :
   // « je préférais la première proposition », « reviens à la deuxième direction ».
-  const prefDirection = d.match(/^(?:je preferais |je prefere |reviens (?:a|sur) |remets |reprends )?(?:la |le )?(premiere|1re|1er|deuxieme|seconde|2e|troisieme|3e|derniere|dernière)(?: proposition| direction| version)?(?: etait mieux| était mieux)?$/);
+  const prefDirection = d.match(/^(?:je preferais |je prefere |reviens (?:a|sur) |remets |reprends )?(?:la |le )?(premiere|1re|1er|deuxieme|seconde|2e|troisieme|3e|derniere|dernière)(?: proposition| direction| version)?(?: etait mieux| était mieux)?(?:,? (?:mais |et )?(?:garde|gardes|conserve|conserves|ne touche pas a|ne touche pas à) .+)?$/);
   if (prefDirection && directions.length) {
     const rang = { premiere: 0, "1re": 0, "1er": 0, deuxieme: 1, seconde: 1, "2e": 1, troisieme: 2, "3e": 2 };
     const i = /derni/.test(prefDirection[1]) ? directions.length - 1 : rang[prefDirection[1]];
     const choix = directions[i];
     if (!choix) return { reponse: `Je n’ai que ${directions.length} direction${directions.length > 1 ? "s" : ""} créative${directions.length > 1 ? "s" : ""} confirmée${directions.length > 1 ? "s" : ""} en mémoire.`, intention: "question" };
+    // Si le membre veut conserver une partie précise, on ne restaure pas brutalement tout le projet :
+    // on confie la fusion au Design Director avec la version choisie comme référence exacte.
+    const garder = /\b(garde|gardes|conserve|conserves|ne touche pas a|ne touche pas à)\b/.test(d);
+    if (garder) return { manque: true, intention: "fusion-direction", contexteDesign: { demande: choix.demande, faits: choix.resultat ? [choix.resultat] : [], version: choix.version, conserver: brut }, reponse: `Je reprends cette direction en conservant exactement ce que tu m’as demandé de garder.` };
     return { restaurerVersion: choix.version, intention: "preference-direction", contexteDesign: { demande: choix.demande, faits: choix.resultat ? [choix.resultat] : [], version: choix.version }, reponse: `Je reviens exactement à cette direction (version ${choix.version}).` };
   }
   // « La première était mieux » / « reviens comme avant » sans historique créatif identifiable : retour sûr d'une étape.
