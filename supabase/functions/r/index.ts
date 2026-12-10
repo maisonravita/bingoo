@@ -978,9 +978,9 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     return r.lance ? { lance: true, sites: aRegarder } : { attend: r.raison, sites: aRegarder };
   },
   // L'équipe de relecture (1er déc. 2026, plan validé par Jean) : le testeur (robot verif-apps) photographie le site et le
-  // modèle dont il est copié ; le directeur artistique compare section par section AU MODÈLE (jamais « est-ce beau ? ») ;
-  // le designer corrige sans sortir du cadre du modèle (texte, photo, bloc retiré) ; jusqu'à 3 tours, arrêt dès que tout
-  // est à 8/10 ou qu'un tour n'apporte rien
+  // directeur artistique : avec modèle, il vérifie la fidélité ; sans modèle, il juge le rendu comme une agence premium.
+  // Desktop ET mobile sont obligatoires. Objectif de livraison : 10/10 sur chaque section ; corrections automatiques,
+  // jusqu'à 5 tours avec arrêt anti-boucle si aucune amélioration n'est possible.
   async "site-oeil"(req, b) {
     const { ws } = await membreOuCron(req, b.workspace_id);
     const { data: app } = await admin.from("saas_apps").select("id, version, spec, publie, slug").eq("id", String(b.app_id ?? "")).eq("workspace_id", ws.id).maybeSingle();
@@ -1002,19 +1002,22 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     const avecTel = refs.length + caps.length * 2 <= 20;
     const capsVues = caps.slice(0, 20 - refs.length);
     const images = [...refs, ...capsVues.flatMap((c: any) => [String(c.ordi), ...(avecTel && /^https:\/\//.test(String(c.tel ?? "")) ? [String(c.tel)] : [])])];
-    const r = await askJson<any>(`Tu es le directeur artistique d'une agence web exigeante. Le site « ${spec.nom} » (${spec.site?.metier ?? ""}) doit être une copie fidèle d'un modèle de la bibliothèque${b.modele?.nom ? ` (« ${String(b.modele.nom).slice(0, 40)} »)` : ""}, avec les textes, prix et infos du client.
+    const r = await askJson<any>(`Tu es le directeur artistique final d'une agence web premium. Tu as pouvoir de REFUSER un rendu moyen. Le site « ${spec.nom} » (${spec.site?.metier ?? ""}) doit pouvoir être présenté tel quel dans le portfolio d'une excellente agence.
+${refs.length ? `Il existe une référence de bibliothèque${b.modele?.nom ? ` (« ${String(b.modele.nom).slice(0, 40)} »)` : ""} : vérifie sa fidélité de composition ET exige une finition supérieure.` : "Il n'y a PAS de modèle à copier : juge la qualité intrinsèque, l'identité, la composition et la pertinence métier."}
 ${refs.length ? `Les ${refs.length} premières images sont le MODÈLE (la référence de qualité, de haut en bas). Les suivantes sont` : "Les images sont"} le site du client, section par section, dans cet ordre : ${capsVues.map((c: any) => `${c.id} (ordinateur${avecTel && c.tel ? " puis téléphone" : ""})`).join(", ")}.
 Le format affiché dans un champ date (jj/mm/aaaa ou mm/dd/yyyy) dépend du navigateur du visiteur : ce n'est jamais un défaut.
 Si tu ne vois pas la capture d'une section, ne la note pas (ne la mets pas dans "sections") : jamais de note ni de correction à l'aveugle.
-Note CHAQUE section du client de 1 à 10 : 10 = aussi belle que la même section du modèle. Ne juge pas le style (il est imposé par le modèle) : cherche ce qui s'en éloigne ou ce qui casse : photo hors sujet, floue, montrant une marque, un logo ou une personne célèbre ; texte qui déborde, se coupe mal ou se chevauche ; titre trop long qui casse la ligne ; texte creux ou générique ; contraste faible ; bouton invisible ; section plus vide que dans le modèle ; rendu téléphone cassé.
-Pour chaque section notée 8 ou moins, choisis UNE correction qui reste dans le cadre du modèle :
+Note CHAQUE section du client de 1 à 10. 10 signifie LIVRABLE SANS RETOUCHE : hiérarchie immédiatement claire, composition intentionnelle et distinctive, rythme maîtrisé, typographie premium, image utile et parfaitement cadrée, contraste impeccable, CTA évident, contenu concret propre au métier, détails soignés et rendu mobile aussi fort que desktop. 9 signifie encore une amélioration visible possible : ce n'est donc PAS terminé.
+Sanctionne notamment : rendu générique/template, hero interchangeable, empilement monotone de cartes, densité uniforme, grands vides non intentionnels, typographie sans caractère ou sans hiérarchie, image décorative/hors sujet/floue, marque/logo tiers, texte creux, CTA noyé, alignements approximatifs, rayons/ombres/gradients gratuits, répétition de la même composition, section qui pourrait appartenir à trois métiers différents, débordement/chevauchement, et mobile réduit à une colonne monotone.
+${refs.length ? "Avec la référence, conserve sa silhouette, ses proportions et son comportement, mais exige aussi ces critères de finition." : "Sans référence, la personnalité doit venir du projet lui-même : métier, positionnement, contenu et direction artistique doivent produire une silhouette reconnaissable."}
+Pour chaque section notée 9 ou moins, choisis UNE correction prioritaire qui la rapproche réellement de 10/10 :
 - "texte" : réécrire les textes de la section (plus courts, plus concrets, mieux coupés) ; la consigne dit quoi changer ;
 - "photo" : changer la photo ; "sujet" = la nouvelle photo voulue, en anglais, précise, propre à ce métier, sans marque ni logo ni personne célèbre ;
 - "retirer" : retirer la section (seulement si elle n'apporte rien et n'existe pas dans le modèle) ;
 - "reprendre" : retoucher la mise en forme pour retrouver celle du modèle (débordement, contraste, alignement), sans rien inventer.
 JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut": "...", "action": "texte|photo|retirer|reprendre", "consigne": "...", "sujet": "..." }] }`, { fort: true, images, maxImages: 20, maxTokens: 3000 });
     const notes = (Array.isArray(r?.sections) ? r.sections : []).filter((x: any) => capsVues.some((c: any) => c.id === x?.id) && !/capture (n'a|non|manquante|absente)|aucune capture|pas de capture/i.test(String(x?.defaut ?? "")));
-    const faibles = notes.filter((x: any) => Number(x.note) <= 8 && x.id !== "nav").sort((a: any, c: any) => Number(a.note) - Number(c.note)).slice(0, 4);
+    const faibles = notes.filter((x: any) => Number(x.note) < 10 && x.id !== "nav").sort((a: any, c: any) => Number(a.note) - Number(c.note)).slice(0, 4);
     const faits: string[] = [], rates: string[] = [];
     // Photos : nouvelle photo libre de droits sur le sujet demandé (mêmes règles : métier, pas de marque, jamais deux fois la même)
     const photos = faibles.filter((x: any) => x.action === "photo" && String(x.sujet ?? "").length > 8);
@@ -1034,7 +1037,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       faits.push(...res.faits); rates.push(...res.rates);
     }
     const min = notes.length ? Math.min(...notes.map((x: any) => Number(x.note) || 0)) : 10;
-    const encore = faits.length > 0 && tour < 3 && min < 9;
+    const precedent = Array.isArray(avant.historique) && avant.historique.length ? avant.historique[avant.historique.length - 1] : null;\n    const progresse = !precedent || min > Number(precedent.min ?? 0) || faits.length !== Number(precedent.faits ?? -1);\n    const encore = faits.length > 0 && tour < 5 && min < 10 && progresse;
     const nouvelle = (app.version ?? 0) + (faits.length ? 1 : 0);
     spec.site = { ...spec.site, oeil: { version: encore ? -1 : nouvelle, attendue: nouvelle, tours: tour, phase: encore ? "en_cours" : "fini", at: new Date().toISOString(), note: r?.note_globale ?? null,
       notes: notes.map((x: any) => ({ id: x.id, note: x.note, defaut: String(x.defaut ?? "").slice(0, 160), action: x.action })), refaites: faits, historique: [...(avant.attendue === app.version ? avant.historique ?? [] : []), { tour, note: r?.note_globale ?? null, min, faits: faits.length }].slice(-6) } };
