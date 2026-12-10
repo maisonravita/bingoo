@@ -2134,7 +2134,7 @@ Clés JSON : resume (une phrase), etapes (2 à 6 étapes courtes et concrètes, 
     const { ws } = await membreOuCron(req, b.workspace_id);
     const demande = String(b.demande ?? "").trim().slice(0, 1500);
     if (demande.length < 5) throw new HttpError(400, "Décris la modification en une phrase au moins");
-    const { data: app } = await admin.from("saas_apps").select("id, statut, verif").eq("id", String(b.app_id ?? "")).eq("workspace_id", ws.id).maybeSingle();
+    const { data: app } = await admin.from("saas_apps").select("id, statut, verif, version").eq("id", String(b.app_id ?? "")).eq("workspace_id", ws.id).maybeSingle();
     if (!app || app.statut !== "pret") throw new HttpError(404, "Application introuvable ou en cours de construction");
     await quota(ws.id, "modifier_app", 30);
     // Corriger un écran que le robot a livré en échec : c'est une erreur de Bingoo!, gratuite pour le membre
@@ -2184,7 +2184,8 @@ Clés JSON : resume (une phrase), etapes (2 à 6 étapes courtes et concrètes, 
       reponses: (Array.isArray(cp0.reponses) ? cp0.reponses : []).slice(0, 8).map((x: any) => ({ q: String(x?.q ?? "").slice(0, 120), r: String(x?.r ?? "").slice(0, 240) })).filter((x: any) => x.r),
       decisions: (Array.isArray(cp0.decisions) ? cp0.decisions : []).slice(-5).map((x: any) => ({ demande: String(x?.demande ?? "").slice(0, 300), resultat: String(x?.resultat ?? "").slice(0, 500), ecran: String(x?.ecran ?? "").slice(0, 80), version: Number.isInteger(x?.version) ? x.version : null })).filter((x: any) => x.demande || x.resultat),
     } : null;
-    const travail = saasModifierEcran(app.id, String(b.ecran ?? "nouveau"), demande, b.suggestion ? String(b.suggestion) : null, payer, { images, element, contexteProjet }).catch(async (e) => {
+    const depuis = Number.isInteger(b.depuis) && Number(b.depuis) >= 0 && Number(b.depuis) < Number(app.version ?? 0) ? Number(b.depuis) : null;
+    const travail = saasModifierEcran(app.id, String(b.ecran ?? "nouveau"), demande, b.suggestion ? String(b.suggestion) : null, payer, { images, element, contexteProjet, depuis, alternative: !!b.alternative }).catch(async (e) => {
       // Une erreur de Bingoo! ne coûte rien au membre : crédits rendus ET modifications du mois rendues
       if (parCredit || creditsEcrans) await creditsRendre(ws.id, COUT_CREDITS.modification * ((parCredit ? 1 : 0) + creditsEcrans), "Modification échouée : crédits rendus");
       await admin.from("activity").delete().eq("workspace_id", ws.id).eq("kind", "modifier_app").gte("created_at", debutDemande);
