@@ -83,6 +83,21 @@ for (const [label, opt] of [["téléphone", devices["iPhone 13"]], ["ordinateur"
     }
   }
   if (jerrors.length) { failed++; console.log(`  ✗ nouveau client (${label}) : ${jerrors[0]}`); }
+
+  // Contrat UX : Bingoo ne doit pas réintroduire un tunnel de validation entre l'idée et la construction.
+  // Une idée déjà comprise (aperçu interne mémorisé) part automatiquement vers la construction/atelier.
+  await journey.evaluate(() => {
+    localStorage.setItem("bingoo-idee", JSON.stringify({
+      texte: "Un site premium pour un cabinet d'architecture à Paris", type: "site", at: Date.now(),
+      apercu: { nom: "Atelier Horizon", metier: "Cabinet d'architecture", pitch: "Des espaces pensés pour durer", cible: "Particuliers et entreprises", cta: "Parler de mon projet", services: ["Architecture", "Rénovation"], modeles_site: [] }
+    }));
+  });
+  await journey.goto(`${SITE_LOCAL.url}/index.html#/explorer/idee`); await journey.waitForTimeout(1400);
+  const corpsAuto = (await journey.textContent("body")) ?? "";
+  if (/valide(r|z) (l['’])?aperçu|confirme(r|z) (l['’])?aperçu/i.test(corpsAuto)) {
+    failed++; console.log(`  ✗ idée → construction (${label}) : une validation d'aperçu a été réintroduite`);
+  } else console.log(`  ✓ idée → construction sans tunnel de validation (${label})`);
+
   await journey.close();
 
   await ctx.close();
