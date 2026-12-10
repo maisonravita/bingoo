@@ -998,14 +998,14 @@ export function Chantier({ ws, nav, init, atelier = false }) {
   // Outil Sélectionner sur un site construit par Bingoo! : même moteur que le chat (règles de style par identifiant, déplacement
   // réel dans le HTML), même historique, même annulation, même contrôle de version. L'aperçu montre la retouche tout de suite.
   const aReselectionner = useRef(null);
-  const geste = (ops, libelle, cleGeste, { recharge = false } = {}) => enFile(async () => {
+  const geste = (ops, libelle, cleGeste, { recharge = false, optimiste = false } = {}) => enFile(async () => {
     try {
       const res = await fnAtelier({ workspace_id: ws.id, app_id: app.id, quoi: "commandes", ops, source: "manuel", cle_geste: String(cleGeste ?? "").slice(0, 40), version_attendue: versionRef.current ?? app.version ?? 0 });
       if (Number.isInteger(res?.version)) { versionRef.current = res.version; setApp((a) => (a ? { ...a, version: res.version } : a)); }
       pileAnnuler.current.push({ avant: res.version_avant, apres: res.version, version_avant: res.version_avant, faits: res.faits?.length ? res.faits : [libelle], texte: libelle, ops, cle: null, candidats: [], operation: res.operation ?? null }); pileRetablir.current = [];
       majConso();
       if (recharge) { if (element?.bx) aReselectionner.current = element.bx; await recharger(); }
-    } catch (x) { setEchanges((l) => [...l, { moi: libelle, etat: "ko", erreur: x.message }]); if (/modifié ailleurs/.test(x.message)) await recharger(); }
+    } catch (x) { setEchanges((l) => [...l, { moi: libelle, etat: "ko", erreur: x.message }]); if (optimiste || /modifié ailleurs/.test(x.message)) { await recharger(); setCle((k) => k + 1); } }
   });
   // Les autres gestes de l'outil Sélectionner (italique, majuscules, alignement, coins, bordure, ombre, lien, dupliquer,
   // supprimer) : chacun est l'opération du moteur central que produit la phrase équivalente dans le chat
@@ -1013,7 +1013,23 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     if (!central || !element?.bx) return;
     const el = { bx: element.bx, page: element.page, section: element.section, tag: element.tag, texte: "" };
     const L = { italique: "Italique", majuscules: "Majuscules", align: "Alignement", arrondi: "Coins", bordure: "Bordure", ombre: "Ombre", couleur: "Couleur", fond: "Fond", taille: "Taille", poids: "Épaisseur", espacement: "Espacement des lettres", padding: "Espacement intérieur", marge_haut: "Marge", marge_bas: "Marge", largeur: "Largeur", hauteur: "Hauteur", cache: "Affichage" };
-    if (genre === "style") { const k = Object.keys(valeur)[0], op = opStyle(el, valeur, media); if (!op) return; geste([op], `${L[k] ?? "Style"}${media === "mobile" ? " (téléphone)" : ""} : ${element.description?.slice(0, 40) || "élément"}`, element.bx, { recharge: true }); }
+    if (genre === "style") {
+      const k = Object.keys(valeur)[0], op = opStyle(el, valeur, media); if (!op) return;
+      // Réponse immédiate dans le canevas, puis sauvegarde en arrière-plan.
+      // En mobile, l'iframe affiche déjà la vue mobile : l'aperçu optimiste s'applique à cette vue seulement.
+      try { cadreRef.current?.contentWindow?.postMessage({ type: "bingoo-studio-style-apercu", bx: element.bx, media, css: valeur }, "*"); } catch (_) { /* aperçu pas prêt */ }
+      setApp((a) => {
+        if (!a?.spec?.site) return a;
+        const spec2 = structuredClone(a.spec), styles = Array.isArray(spec2.site.styles) ? spec2.site.styles : (spec2.site.styles = []);
+        const m = media ?? "tout", i = styles.findIndex((x) => x?.bx === element.bx && (x.media ?? "tout") === m);
+        const avant = i >= 0 ? styles[i] : { bx: element.bx, media: m, css: {} };
+        const css = { ...(avant.css ?? {}), ...valeur }; for (const c of Object.keys(css)) if (css[c] == null) delete css[c];
+        if (Object.keys(css).length) { const ligne = { ...avant, bx: element.bx, media: m, css }; if (i >= 0) styles[i] = ligne; else styles.push(ligne); }
+        else if (i >= 0) styles.splice(i, 1);
+        return { ...a, spec: spec2 };
+      });
+      geste([op], `${L[k] ?? "Style"}${media === "mobile" ? " (téléphone)" : ""} : ${element.description?.slice(0, 40) || "élément"}`, element.bx, { recharge: false, optimiste: true });
+    }
     else if (genre === "lien") geste([opLien(el, valeur)], `Lien : ${element.description?.slice(0, 40) || "élément"} → ${String(valeur).slice(0, 40)}`, element.bx, { recharge: true });
     else if (genre === "dupliquer") geste([opDupliquer(el)], `Dupliqué : ${element.description?.slice(0, 40) || "élément"}`, element.bx, { recharge: true });
     else if (genre === "supprimer") { const bx = element.bx; deselectionner(); aReselectionner.current = null; geste([opSupprimer({ ...el, bx })], `Supprimé : ${element.description?.slice(0, 40) || "élément"}`, bx, { recharge: true }).then(() => { aReselectionner.current = null; }); }
