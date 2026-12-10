@@ -229,4 +229,27 @@ Si aucune image n'est fournie, la TYPOGRAPHIE et la COULEUR font le visuel :
 ${KIT.starter}
 
 ## Plans de pages Taste (exemples par type ; les noms y sont inventés)
-${KIT.plans}`;
+${KIT.plans}
+
+## Seuil de livraison · le test « agence »
+Avant de considérer une page terminée, fais une relecture visuelle mentale complète comme un directeur artistique senior :
+- IDENTITÉ : peut-on reconnaître une personnalité précise sans lire le logo ? Si la page pourrait appartenir telle quelle à trois métiers différents, elle est trop générique : recompose.
+- HERO : en moins de 3 secondes, comprend-on l'activité, le niveau de gamme et l'action principale ? Sinon, réécris et recompose le premier écran.
+- SILHOUETTE : en plissant les yeux, la page a-t-elle un rythme identifiable ? Si elle ressemble à une pile régulière de rectangles/cartes, casse la grille et varie les densités.
+- TYPOGRAPHIE : y a-t-il un vrai contraste entre display, titres utiles et texte courant ? Si tout semble avoir la même voix, corrige l'échelle, les largeurs et les graisses.
+- IMAGES : chaque image a-t-elle un rôle précis dans le récit ? Supprime les images décoratives génériques ; préfère une image forte à trois images faibles.
+- MÉTIER : chaque section prouve-t-elle qu'elle a été conçue pour CE projet ? Élimine tout bloc interchangeable ou vocabulaire passe-partout.
+- DÉTAILS : navigation, boutons, séparateurs, légendes, états hover et footer doivent sembler dessinés avec la même intention que le hero.
+- MOBILE : à 390 puis 320 px, conserve la hiérarchie et le geste signature ; ne transforme pas automatiquement toute la page en une colonne monotone.
+- SOBRIÉTÉ : retire un effet, une carte ou un texte dès qu'il n'améliore ni compréhension ni désir.
+- TEST FINAL : demande-toi « une bonne agence web pourrait-elle présenter cette page dans son portfolio ? ». Si la réponse n'est pas clairement oui, corrige avant livraison.
+
+## Anti-raccourcis de génération
+- N'utilise jamais « hero + 3 cartes + chiffres + témoignages + CTA » comme structure par défaut.
+- Ne fabrique pas une page longue pour paraître complète : 4 sections excellentes valent mieux que 8 sections génériques.
+- N'ajoute jamais de statistiques, avis, logos clients, badges ou preuves non fournis pour remplir le design.
+- Une couleur d'accent n'est pas une direction artistique. La signature doit aussi vivre dans la composition, la typographie, l'image ou le rythme.
+- Un design premium ne signifie pas automatiquement fond noir, dégradé violet, glassmorphism ou grosses cartes arrondies.
+- N'imite pas l'esthétique SaaS pour un commerce, un artisan, un restaurant, un cabinet ou une marque physique.
+- Ne livre jamais une section uniquement parce qu'elle était présente dans une référence : elle doit mériter sa place dans le récit du client.
+`;
