@@ -409,6 +409,14 @@ await test("typographie et responsive : le mobile est recomposé", () => {
   assert.match(r, /À 320 px comme à 390 px/);
   assert.match(r, /object-position/);
 });
+await test("typographie et responsive : le mobile est recomposé", () => {
+  const r = T.REGLES_PAGE ?? "";
+  assert.match(r, /Typographie et rythme spatial/);
+  assert.match(r, /45 à 72 caractères par ligne/);
+  assert.match(r, /Direction mobile/);
+  assert.match(r, /À 320 px comme à 390 px/);
+  assert.match(r, /object-position/);
+});
 console.log("Logique des applications et branchements");
 await test("un seul calendrier par logiciel : les autres écrans doivent le retirer", () => {
   const c = "function Ecran(){return html`<${ui.Calendrier}/>`}";
