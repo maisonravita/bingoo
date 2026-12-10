@@ -1409,7 +1409,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
     }
     // Mode brouillon : les visiteurs gardent la version publiée pendant que l'atelier modifie ; « publier » met en ligne d'un coup
     if (["brouillon", "publier", "abandonner"].includes(b.quoi)) {
-      const { data: a } = await admin.from("saas_apps").select("spec, publie, statut").eq("id", app.id).single();
+      const { data: a } = await admin.from("saas_apps").select("spec, publie, statut, brouillon, verif").eq("id", app.id).single();
       if (a?.statut !== "pret") throw new HttpError(409, "Attends la fin de la construction");
       if (b.quoi === "brouillon") {
         const actif = b.actif === true;
@@ -1418,7 +1418,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
         return { brouillon: actif };
       }
       if (!a.publie) throw new HttpError(400, "Le mode brouillon n'est pas activé : tes modifications sont déjà en ligne");
-      if (b.quoi === "publier") {
+      if (b.quoi === "publier") {\n        const brouillon = a.brouillon as any, verif = a.verif as any;\n        if (brouillon?._test?.phase === "en_cours" || verif?.atelier) throw new HttpError(409, "Bingoo vérifie encore cette modification. Attends la fin du contrôle avant de publier.");\n        if (verif?.dernier_atelier?.annule) throw new HttpError(409, "Cette modification a été annulée par le contrôle qualité et ne peut pas être publiée.");
         await admin.from("saas_apps").update({ publie: a.spec, publie_at: new Date().toISOString() }).eq("id", app.id);
         await log(ws.id, "app_reglage", "Modifications publiées");
         return { publie: true };
