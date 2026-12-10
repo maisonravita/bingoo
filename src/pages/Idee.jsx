@@ -352,12 +352,20 @@ export default function Idee() {
     memoriserMingoo({ idee: idee?.texte, type: idee?.type, etape: "preparation-apercu", prochaine: "comprendre le projet et préparer une première direction" });
     try {
       const x = await fn("r/saas-idee-apercu", { workspace_id: ws.id, texte: idee.texte, type: idee.type, reponses: rep, modele_site: idee.modele_site ?? null });
+      // Les questions proposées par l'analyse sont des préférences, pas un péage UX :
+      // Mingoo choisit seul la première option raisonnable et poursuit. L'utilisateur corrigera ensuite dans le Studio.
+      const autoRep = !x.refus && x.questions?.length ? x.questions.map((q) => ({ q: q.q, r: q.choix?.[0] || "Laisser Mingoo choisir" })) : rep;
+      if (!x.refus && x.questions?.length && rep.length === 0) {
+        setReponses(autoRep);
+        memoriserMingoo({ reponses: autoRep, etape: "precisions-choisies-par-mingoo", prochaine: "préparer puis construire" });
+        return charger(autoRep);
+      }
       setR(x); setEtat(x.refus ? "refus" : x.questions ? "questions" : "apercu");
       memoriserMingoo({
         idee: idee?.texte,
         type: idee?.type,
         etape: x.refus ? "idee-a-revoir" : x.questions ? "precisions" : "apercu-pret",
-        prochaine: x.refus ? "reformuler l'idée avec l'utilisateur" : x.questions ? "obtenir seulement les précisions indispensables" : "construire directement et ouvrir l'atelier"
+        prochaine: x.refus ? "reformuler l'idée avec l'utilisateur" : x.questions ? "laisser l'utilisateur corriger seulement si nécessaire" : "construire directement et ouvrir l'atelier"
       });
       // Même idée déjà construite ou nommée sur cet appareil : on garde le nom choisi la première fois
       if (x.apercu) { const garde = nomGarde(idee.texte), nomProjet = idee.nom || garde || x.apercu.nom; setNom(nomProjet); ecrire("bingoo-idee", { ...idee, ...(garde && !idee.nom ? { nom: garde } : {}), reponses: rep, apercu: x.apercu, proches: x.proches }); memoriserMingoo({ nom: nomProjet, reponses: rep, etape: "direction-prete", prochaine: "construire directement et ouvrir l'atelier" }); }
@@ -487,7 +495,7 @@ export default function Idee() {
       {etat === "questions" && (
         <div className="mt-8 rounded-3xl border border-line bg-white p-6">
           <p className="text-[11px] font-bold uppercase tracking-[.14em] text-ink-faint">Mingoo</p>
-          <p className="mt-2 text-[18px] font-black" style={HF}>{r.questions.length > 1 ? "J'ai compris l'idée. Il me manque juste deux précisions." : "J'ai compris l'idée. Il me manque juste une précision."}</p>
+          <p className="mt-2 text-[18px] font-black" style={HF}>{r.questions.length > 1 ? "J'ai compris ton projet. Tu peux préciser deux choix si tu veux." : "J'ai compris ton projet. Tu peux préciser ce choix si tu veux."}</p>
           <p className="mt-1 text-[14px] text-ink-soft">Réponds si tu veux préciser. Sinon Mingoo part sur l'option la plus logique et tu pourras tout modifier ensuite dans le Studio.</p>
           <details className="mt-5 rounded-2xl border border-line bg-paper/50 p-4">
             <summary className="cursor-pointer list-none text-[14px] font-semibold text-ink">Préciser certains choix <span className="font-normal text-ink-faint">· facultatif</span></summary>

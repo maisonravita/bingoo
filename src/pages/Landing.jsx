@@ -60,9 +60,9 @@ function useReveal() {
 const FAQ = [
   ["Je ne sais pas coder, ça marche quand même ?", "Oui. Tu décris ton idée en une phrase (ou tu colles l'adresse d'un site qui te plaît), et Bingoo! construit tout. Pour un logiciel : les écrans, les comptes de tes clients, les paiements avec ton Stripe, la page de présentation. Pour un site : tes textes, tes pages, tes photos, ton formulaire ou la prise de rendez-vous. Tu n'écris pas une ligne de code."],
   ["Qu'est-ce que Bingoo! peut construire ?", "Cinq choses. Un site web pour ton activité, avec ses pages et son formulaire. Une vidéo en motion design pour le présenter. Un logiciel en ligne (SaaS) avec ses comptes clients et ses abonnements. Une app web qu'on ouvre et qu'on utilise tout de suite, sans compte (simulateur, calculateur de devis, convertisseur). Un blog, avec ses articles. Tout marche aussi sur téléphone, dans le navigateur. Bingoo! ne crée pas de jeux ni d'applis à publier sur l'App Store ou Google Play. Si une partie de ton idée ne peut pas marcher telle quelle, Bingoo! te le dit avant de construire et propose une autre façon de faire."],
-  ["Je vois quoi avant de payer ?", "Après ton inscription gratuite : l'aperçu de ton idée (son nom, ses écrans, un vrai rendu de l'écran principal) et ce qui sera fait autrement. Un aperçu gratuit par compte, sans carte bancaire. Tu paies seulement quand tu cliques sur « Construire »."],
-  ["Combien ça coûte ?", "Gratuit : un site à partir d'un modèle, que tu modifies toi-même (avec le badge Bingoo!). Pour que Bingoo! construise et modifie pour toi, deux formules sans engagement : Essentiel à 14,99 € par mois (1 site ou SaaS en ligne, 30 modifications et 5 vidéos par mois) et Pro à 39,99 € par mois (jusqu'à 3 sites ou SaaS, ton nom de domaine, sans badge Bingoo!, 100 modifications et 20 vidéos). Tes clients te paient directement sur ton Stripe : Bingoo! ne prend rien sur tes ventes."],
-  ["Ça prend combien de temps ?", "Une à deux minutes pour une app web, quelques minutes pour un site ou un SaaS simple, plus longtemps pour un SaaS de nombreux écrans : tu regardes Bingoo! écrire chaque écran, le tester comme un vrai client et corriger ce qui ne marche pas. Ensuite tu modifies ce que tu veux dans l'atelier, en une phrase ou d'un double-clic sur un texte."],
+  ["Que se passe-t-il après mon idée ?", "Mingoo comprend le bon format, prend les décisions raisonnables et lance la construction. Tu arrives ensuite dans le Studio pour modifier à la main ou simplement lui demander des changements. S'il manque une information réellement indispensable, Mingoo te la demande."],
+  ["Combien ça coûte ?", "Gratuit : un site à partir d'un modèle, que tu modifies toi-même (avec le badge Bingoo!). Pour que Bingoo! construise et modifie pour toi, deux formules sans engagement : Essentiel à 14,99 € par mois (1 projet en ligne, 30 modifications et 5 vidéos par mois) et Pro à 39,99 € par mois (jusqu'à 3 projets, ton nom de domaine, sans badge Bingoo!, 100 modifications et 20 vidéos). Tes clients te paient directement sur ton Stripe : Bingoo! ne prend rien sur tes ventes."],
+  ["Comment savoir où en est la construction ?", "Bingoo! affiche l'étape réellement en cours : construction, vérification ou correction. Dès que le projet est prêt, le Studio s'ouvre et tu peux tout modifier avec Mingoo ou directement dans la page."],
   ["« Un site qui te plaît » : c'est légal ?", "Bingoo! reprend l'ambiance d'un site (ses couleurs, ses polices, l'organisation de ses pages), qui ne se protègent pas. Il ne reprend jamais ses textes, ses images, son nom ni son logo : ta version porte ton nom, ton logo et tes propres textes."],
   ["Mon projet est à moi ?", "Oui. Il est à ton nom (et sur ton propre nom de domaine avec l'abonnement Pro), et l'argent de tes clients arrive sur ton compte Stripe. Tu peux télécharger son code à tout moment, ou l'envoyer sur ton dépôt GitHub."],
   ["Bingoo! garantit que ça va marcher ?", "Non, et personne ne peut le garantir. Bingoo! construit un produit qui fonctionne et t'aide ensuite à trouver tes premiers clients ; le reste dépend du marché et de ce que tu fais chaque jour."],
@@ -575,14 +575,14 @@ export function IdeeHero({ nav, nb, adresse = false }) {
       idee: t.slice(0, 300),
       type: url ? "copie" : type,
       etape: "idee-recue",
-      prochaine: url ? "analyser le site de référence" : "préparer l'aperçu du projet"
+      prochaine: url ? "analyser le site de référence" : "comprendre le projet puis construire"
     });
     try {
       if (url) { localStorage.setItem("bingoo-copie", JSON.stringify({ url: t.slice(0, 200), at: Date.now() })); localStorage.removeItem("bingoo-idee"); }
       else { localStorage.setItem("bingoo-idee", JSON.stringify(ideeAGarder(t.slice(0, 300), type, site && type === "site" ? { modele_site: site.id } : {}))); localStorage.removeItem("bingoo-copie"); }
       localStorage.removeItem("bingoo-parcours2");
     } catch { /* stockage indisponible */ }
-    // L'aperçu d'abord, sans compte (comme Lovable ou Bolt) : le visiteur voit son projet prendre forme tout de suite.
+    // Le visiteur décrit d'abord son projet ; Mingoo infère le format et prépare la construction sans lui demander de connaître notre jargon.
     // Le compte n'est demandé qu'au moment de construire. La vidéo aussi : la première se crée sans compte.
     const { data } = await supabase.auth.getSession();
     setBusy(false);
@@ -645,8 +645,8 @@ function TarifsVerre({ versIdee }) {
   const LUEUR = "border-[#BFE3FF]/60 shadow-[0_0_0_1px_rgba(160,210,255,.25),0_0_42px_rgba(90,170,255,.35),inset_0_0_36px_rgba(140,200,255,.18)]";
   const cartes = [
     ["Gratuit", "0 €", "", "sans carte bancaire", ["1 site à partir d'un modèle, à ton nom et à ta couleur", "Tu le modifies toi-même dans l'atelier", "Avec le badge « Built by Bingoo! »"], "Commencer gratuitement"],
-    ["Essentiel", annee ? "149,90 €" : "14,99 €", annee ? "/an" : "/mois", annee ? "HT, 2 mois offerts" : "HT, sans engagement · 2 mois offerts à l'année", ["1 site ou SaaS en ligne", "Comptes clients et paiements sur ton Stripe", "1 000 crédits d'usage par mois (30 modifications et 5 vidéos)"], "Commencer"],
-    ["Pro", annee ? "399,90 €" : "39,99 €", annee ? "/an" : "/mois", annee ? "HT, 2 mois offerts" : "HT, sans engagement · 2 mois offerts à l'année", ["Jusqu'à 3 sites ou SaaS en ligne", "Sur ton nom de domaine, sans le badge Bingoo!", "4 250 crédits d'usage par mois : 100 modifications, 20 vidéos et 750 crédits en plus"], "Commencer"],
+    ["Essentiel", annee ? "149,90 €" : "14,99 €", annee ? "/an" : "/mois", annee ? "HT, 2 mois offerts" : "HT, sans engagement · 2 mois offerts à l'année", ["1 projet construit et mis en ligne par Mingoo", "Les fonctions utiles sont adaptées à ton projet", "1 000 crédits d'usage par mois (30 modifications et 5 vidéos)"], "Commencer"],
+    ["Pro", annee ? "399,90 €" : "39,99 €", annee ? "/an" : "/mois", annee ? "HT, 2 mois offerts" : "HT, sans engagement · 2 mois offerts à l'année", ["Jusqu'à 3 projets construits et mis en ligne", "Sur ton nom de domaine, sans le badge Bingoo!", "4 250 crédits d'usage par mois : 100 modifications, 20 vidéos et 750 crédits en plus"], "Commencer"],
   ];
   return (
     <div className="relative isolate mt-12 overflow-hidden rounded-[36px] bg-[#030303] px-5 pb-10 pt-24 text-white shadow-[0_50px_100px_-50px_rgba(11,27,51,.8)] sm:px-10 sm:pt-32">
@@ -693,7 +693,7 @@ function VideoMotion({ versVideo }) {
 /** « Comment ça marche » : rail des étapes à gauche (suit le défilement), grand titre, et à droite de vraies captures de
  * Bingoo! dans des cartes posées sur le ciel, avec une carte bleu nuit et un objet 3D par étape */
 const ETAPES = [
-  { h: "Imagine.", court: "Imagine", d: "Décris ton projet en une phrase, comme tu l'expliquerais à quelqu'un. Bingoo! comprend s'il s'agit d'un site, d'une vidéo, d'un SaaS, d'une app web ou d'un blog, et te montre son nom, ses écrans et un vrai rendu avant de construire.", btn: "Décrire mon idée" },
+  { h: "Imagine.", court: "Imagine", d: "Décris ton projet en une phrase, comme tu l'expliquerais à quelqu'un. Bingoo! comprend s'il s'agit d'un site, d'une vidéo, d'un SaaS, d'une app web ou d'un blog, puis prépare directement sa construction.", btn: "Décrire mon idée" },
   { h: "Crée.", court: "Crée", d: "Bingoo! construit sous tes yeux, écran par écran : il écrit, teste comme un vrai client et corrige ce qui ne marche pas. Ensuite, tu changes ce que tu veux en discutant, ou d'un double-clic sur un texte." },
   { h: "Lance.", court: "Lance", d: "Ton projet est en ligne, à ton nom, avec son adresse à partager. Un site arrive avec ses pages et ses photos, un logiciel avec les comptes de tes clients et l'abonnement sur ton Stripe. Puis Bingoo! t'aide à trouver tes premiers clients.", btn: "Voir des réalisations" },
 ];
@@ -834,7 +834,7 @@ export default function Landing() {
                 <span className="block text-white">Donne ton idée.</span>
                 <span className="block text-[#D6ECFF]">Bingoo! la construit.</span>
               </h1>
-              <p className="hero-in mx-auto mt-6 max-w-[600px] text-[16px] sm:text-[18px] leading-[1.5] text-white/90" style={{ animationDelay: ".1s" }}>Ton site, ton SaaS, ton blog ou ta vidéo, prêts pour ton métier et à ton nom. Écris ton idée : Bingoo! part d'un modèle fait pour toi, le construit, le teste et le met en ligne.</p>
+              <p className="hero-in mx-auto mt-6 max-w-[600px] text-[16px] sm:text-[18px] leading-[1.5] text-white/90" style={{ animationDelay: ".1s" }}>Ton projet, prêt pour ton besoin et à ton nom. Écris ton idée : Bingoo! part d'un modèle fait pour toi, le construit, le teste et le met en ligne.</p>
               <IdeeHero nav={nav} nb={nb} />
             </div>
           </div>
