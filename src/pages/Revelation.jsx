@@ -1044,7 +1044,8 @@ export function Chantier({ ws, nav, init, atelier = false }) {
         const erreurs = (dernier.erreurs ?? []).map((e) => String(e?.erreur ?? "")).filter(Boolean);
         return { ...x, etat: "verification-refusee", erreur: erreurs[0] ? `J'ai détecté un problème après la modification : ${erreurs[0]}` : "J'ai détecté un problème après la modification. Je ne l'ai pas mise en ligne.", faits: [], decisionEnAttente: null };
       }
-      if (x.decisionEnAttente?.demande || x.decisionEnAttente?.resultat) { const mem = retenirDecisionMingoo(x.decisionEnAttente); setRelaisMingoo(mem); }\n      return { ...x, etat: "ok", verificationOk: true, decisionEnAttente: null };
+      if (x.decisionEnAttente?.demande || x.decisionEnAttente?.resultat) { const mem = retenirDecisionMingoo(x.decisionEnAttente); setRelaisMingoo(mem); }
+      return { ...x, etat: "ok", verificationOk: true, decisionEnAttente: null };
     }));
   }, [testEnCours, app?.verif?.dernier_atelier?.at]); // eslint-disable-line react-hooks/exhaustive-deps
 
