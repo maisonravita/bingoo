@@ -396,7 +396,7 @@ await test("typographie : hiérarchie et rythme de studio", () => {
   const r = T.REGLES_PAGE ?? "";
   assert.match(r, /Typographie et rythme spatial/);
   assert.match(r, /45 à 72 caractères par ligne/);
-  assert.match(r, /tous les h2 exactement à la même taille/);
+  assert.match(r, /tous les h2\s+exactement à la même taille/);
   assert.match(r, /Ne remplis pas un écran pour éviter le vide/);
   assert.match(r, /15 à 30 %/);
 });
