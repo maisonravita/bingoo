@@ -99,7 +99,7 @@ export default function MesProjets() {
           <div className="border-b border-white/10 px-5 pb-7 pt-7 sm:px-8">
             <p className="text-[13.5px] text-[#77777F]">Mes projets</p>
             <h1 className="mt-4 max-w-[640px] text-[34px] font-semibold leading-[1.05] tracking-[-.03em] sm:text-[46px]">{TITRES[cat]}</h1>
-            <p className="mt-4 max-w-[620px] text-[14.5px] leading-relaxed text-[#8E8E96]">Tes sites, SaaS, apps web, blogs et vidéos. Clique sur un projet pour le modifier dans l'atelier.</p>
+            <p className="mt-4 max-w-[620px] text-[14.5px] leading-relaxed text-[#8E8E96]">Tout ce que tu crées avec Mingoo, au même endroit. Clique sur un projet pour le modifier dans l'atelier.</p>
             <div className="mt-6 flex flex-wrap items-center gap-2">
               {cat !== "video" && (
                 <select value={etat} onChange={(e) => setEtat(e.target.value)} aria-label="Filtrer par état" className="rounded-xl border border-white/15 bg-[#1C1C20] px-4 py-2.5 text-[14px] text-white outline-none focus:border-white/40">
@@ -114,7 +114,7 @@ export default function MesProjets() {
             {projets === null ? <p className="text-[#77777F]">Chargement…</p> : !visibles.length && !vids.length ? (
               <div className="rounded-2xl border border-dashed border-white/15 p-10 text-center">
                 <p className="text-[18px] font-semibold">{liste.length || videos.length ? "Rien ici pour l'instant" : "Pas encore de projet"}</p>
-                <p className="mx-auto mt-1 max-w-md text-[14.5px] text-[#8E8E96]">Décris ton idée en une phrase : un site, un SaaS, une app web, un blog ou une vidéo. Bingoo! le construit pour toi.</p>
+                <p className="mx-auto mt-1 max-w-md text-[14.5px] text-[#8E8E96]">Décris simplement ce que tu veux créer. Mingoo comprend le bon format et le construit pour toi.</p>
                 <button type="button" onClick={() => nav(cat === "video" ? "/explorer/motion" : "/explorer/nouveau")} className="mt-5 rounded-xl bg-white px-5 py-3 text-[15px] font-semibold text-[#141417] hover:bg-[#E9E9EC]">{cat === "video" ? "Créer ma première vidéo" : "Créer mon premier projet"}</button>
               </div>
             ) : (
