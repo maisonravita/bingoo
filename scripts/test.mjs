@@ -392,6 +392,14 @@ await test("photos : la direction artistique dépend du rôle dans la page", () 
   assert.match(video, /camera movement/);
   assert.notEqual(hero, detail);
 });
+await test("motion : sobre, accessible et sans dépendance au scroll", () => {
+  const r = T.REGLES_PAGE ?? "";
+  assert.match(r, /Mouvement et interaction/);
+  assert.match(r, /Au plus UN geste d'entrée dominant/);
+  assert.match(r, /inférieur à 4 px/);
+  assert.match(r, /prefers-reduced-motion: no-preference/);
+  assert.match(r, /aucun contenu ne démarre invisible/);
+});
 console.log("Logique des applications et branchements");
 await test("un seul calendrier par logiciel : les autres écrans doivent le retirer", () => {
   const c = "function Ecran(){return html`<${ui.Calendrier}/>`}";

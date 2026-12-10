@@ -105,6 +105,19 @@ titres à gauche avec le même retrait ; une succession de rectangles arrondis f
 - Le dernier tiers de la page doit accélérer vers l'action : moins de décor, message plus net, CTA évident. Ne termine pas par une
   nouvelle grille générique juste avant le footer.
 
+## Mouvement et interaction (premium, jamais gadget)
+Le mouvement sert la hiérarchie, pas la démonstration technique. La page doit rester complète, lisible et utilisable sans animation.
+- Au plus UN geste d'entrée dominant sur le premier écran et UN principe de mouvement récurrent sur le reste de la page.
+- Préfère des mouvements courts et physiques : opacité + translation de 8 à 24 px, léger changement d'échelle d'une image dans son
+  masque, filet qui se révèle. Pas de rebond, pas de rotation décorative gratuite, pas d'éléments qui flottent en boucle.
+- Les cartes et boutons ne sautent pas au survol. Un hover premium modifie légèrement fond, bordure, image ou soulignement ; le
+  déplacement éventuel reste inférieur à 4 px. Aucun effet ne doit déplacer la mise en page.
+- Pas de parallaxe forte, pas de scroll-jacking, pas de curseur personnalisé, pas d'animation lettre par lettre sur les paragraphes.
+- Une image peut respirer très lentement dans son masque (scale maximal 1.03) seulement si elle est un visuel majeur. Jamais toutes.
+- Toute animation écrite par la page est placée dans @media (prefers-reduced-motion: no-preference). L'état sans animation est l'état
+  final visible : aucun contenu ne démarre invisible si JavaScript ou IntersectionObserver est nécessaire pour le révéler.
+- Sur téléphone, réduis l'amplitude et la durée ; supprime les mouvements purement décoratifs plutôt que de les empiler au scroll.
+
 ## Mise en page (Taste, layout-v4)
 - Une section par écran (deux au plus), le h2 en premier, mêmes bords partout (.wrap). Un seul élément dominant par écran.
 - Premier écran : un h1 qui dit ce que c'est et pour qui ou où, une phrase avec un fait concret, au plus deux boutons (un seul
