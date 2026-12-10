@@ -25,7 +25,9 @@ jobs:
           cache: npm
       - name: Installer
         run: npm ci
-      - name: Installer Chromium
-        run: npx playwright install --with-deps chromium
+      - name: Installer Playwright + Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
       - name: Vérifier Bingoo
         run: npm run check
