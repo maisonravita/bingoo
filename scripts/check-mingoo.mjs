@@ -39,3 +39,14 @@ for (const [nom, texte, attendu] of cas) {
 }
 
 if (failed) process.exit(1);
+
+// Le langage métier simple ne doit pas obliger l'utilisateur à connaître le mot « site ».
+const { typeDe } = await import("../src/pages/Landing.jsx");
+for (const [phrase, attendu] of [
+  ["fais quelque chose pour mon magasin de vêtements", "site"],
+  ["je veux une présence en ligne pour ma boulangerie", "site"],
+  ["un logiciel de gestion pour mon magasin", "saas"],
+]) {
+  const obtenu = typeDe(phrase);
+  if (obtenu !== attendu) throw new Error(`Détection projet: "${phrase}" => ${obtenu}, attendu ${attendu}`);
+}
