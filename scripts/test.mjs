@@ -425,6 +425,13 @@ await test("finitions : surfaces premium sans effet UI kit", () => {
   assert.match(r, /Pas de cercle coloré derrière chaque icône/);
   assert.match(r, /géométrie stable/);
 });
+await test("direction artistique v3 : aucun modèle n'est copié à l'identique", () => {
+  const gen = readFileSync("supabase/functions/_shared/site-gen.ts", "utf8");
+  assert.match(gen, /const copie = false/);
+  assert.match(T.REGLES_PAGE ?? "", /Direction créative avant exécution/);
+  assert.match(T.REGLES_PAGE ?? "", /comprendre en moins de 3 secondes/);
+  assert.match(T.REGLES_PAGE ?? "", /geste signature par projet/);
+});
 console.log("Logique des applications et branchements");
 await test("un seul calendrier par logiciel : les autres écrans doivent le retirer", () => {
   const c = "function Ecran(){return html`<${ui.Calendrier}/>`}";
