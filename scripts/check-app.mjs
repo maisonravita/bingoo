@@ -9,6 +9,11 @@ const { chromium, devices } = createRequire(import.meta.url)("playwright");
 const ago = (m) => new Date(Date.now() - m * 60000).toISOString();
 const ws = { id: "w1", name: "Essai", plan: "solo", onboarded: true, targets: [{ id: "t1", label: "Agences", actif: true }], domain_status: "", integrations: {}, sender_name: "Jean Test", autonomy: "manuel", created_at: ago(9000), zone: ["75"], profile: { nom: "Essai" } };
 const P = { id: "p1", name: "Snapdesk", city: "Paris", contact_name: "Marc Dupont", contact_role: "Directeur", email: "marc@snapdesk.co", signals: [{ label: "Levée de fonds", type: "levee" }], status: "pret", created_at: ago(500) };
+const SITE_SPEC = { type:"site", nom:"Atelier Horizon", _moteur:"central", couleur:"#1765E8", ecrans:[{ slug:"accueil", titre:"Accueil", html:"<main><section data-bx='hero1'><h1>Atelier Horizon</h1><p>Architecture durable</p></section></main>" }] };
+const SITE_LIVE = { ...SITE_SPEC, ecrans:[{ slug:"accueil", titre:"Accueil", html:"<main><section data-bx='hero1'><h1>Atelier Horizon</h1><p>Version publiée</p></section></main>" }] };
+const APP = { id:"a1", projet_id:"sp1", slug:"atelier-horizon", statut:"pret", etape:"Prêt", spec:SITE_SPEC, brouillon:null, domaine:"atelier-horizon.bingoo.fr", domaine_statut:"actif", version:7, verif:{ phase:"ok" }, publie:SITE_LIVE, publie_at:new Date().toISOString() };
+const PROJET_SITE = { id:"sp1", workspace_id:"w1", statut:"pret", data:{ nom:"Atelier Horizon", pitch:"Architecture durable", cible:"Particuliers", type:"site" } };
+const OPS = [{ id:12, app_id:"a1", resume:"Titre rendu plus premium", auteur:"membre", at:new Date().toISOString(), annule:false }];
 const msgs = [{ id: "m1", step: 0, subject: "Votre levée", body: "Bonjour Marc,\n\nTexte.", prospect_id: "p1", prospects: P, status: "brouillon", created_at: ago(100) }];
 const replies = [{ id: "r1", prospect_id: "p1", from_email: "marc@snapdesk.co", from_name: "Marc", subject: "Re", body: "Oui", class: "interesse", summary: "Intéressé", reply_body: "Bonjour", handled: false, created_at: ago(200), prospects: P }];
 // Une salle de pilotage réaliste (sans carte : la carte se charge depuis Internet)
@@ -35,9 +40,9 @@ for (const [label, opt] of [["téléphone", devices["iPhone 13"]], ["ordinateur"
     const J = (o) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(o), headers: { ...H, "content-range": `0-0/${Array.isArray(o) ? o.length : 1}` } });
     if (m === "HEAD") return route.fulfill({ status: 200, body: "", headers: { ...H, "content-range": "*/1" } });
     if (u.includes("/rest/v1/workspaces")) return J([ws]);
-    if (u.includes("/rest/v1/saas_apps")) return J([]);
+    if (u.includes("/rest/v1/saas_app_operations")) return J(OPS);\n    if (u.includes("/rest/v1/saas_apps")) return J(u.includes("id=eq.a1") || u.includes("projet_id=eq.sp1") ? APP : []);
     if (u.includes("/rest/v1/videos_membre")) return J([]);
-    if (u.includes("/rest/v1/saas_projets")) return J([]);
+    if (u.includes("/rest/v1/saas_projets")) return J(u.includes("id=eq.sp1") ? PROJET_SITE : []);
     if (u.includes("/rest/v1/messages")) return J(msgs);
     if (u.includes("/rest/v1/replies")) return J(replies);
     if (u.includes("/rest/v1/prospects")) return J([P]);
@@ -99,6 +104,26 @@ for (const [label, opt] of [["téléphone", devices["iPhone 13"]], ["ordinateur"
   } else console.log(`  ✓ idée → construction sans tunnel de validation (${label})`);
 
   await journey.close();
+
+  // Contrat « zéro perte » : un projet existant doit rouvrir son Studio avec sa version de travail,
+  // sa version publiée distincte et son historique, même après rechargement.
+  const zero = await ctx.newPage();
+  const zerrors = []; zero.on("pageerror", (e) => zerrors.push(e.message));
+  await zero.evaluateOnNewDocument(() => localStorage.setItem("bingoo-projet-choisi", JSON.stringify({ ws:"w1", id:"a1" })));
+  await zero.goto(`${SITE_LOCAL.url}/index.html#/explorer/atelier`); await zero.waitForTimeout(2200);
+  const zbody = (await zero.textContent("body")) ?? "";
+  if (zerrors.length) { failed++; console.log(`  ✗ zéro perte (${label}) : ${zerrors[0]}`); }
+  else if (!/Atelier Horizon/i.test(zbody)) { failed++; console.log(`  ✗ zéro perte (${label}) : projet existant non rouvert`); }
+  else {
+    await zero.reload(); await zero.waitForTimeout(1800);
+    const apresReload = (await zero.textContent("body")) ?? "";
+    const partageLive = /Partager la version en ligne|Publié · Partager/i.test(apresReload);
+    const historique = /Historique/i.test(apresReload);
+    if (!partageLive) { failed++; console.log(`  ✗ zéro perte (${label}) : distinction brouillon/live absente après rechargement`); }
+    else if (!historique) { failed++; console.log(`  ✗ zéro perte (${label}) : historique inaccessible après rechargement`); }
+    else console.log(`  ✓ zéro perte : projet + live + historique survivent au rechargement (${label})`);
+  }
+  await zero.close();
 
   await ctx.close();
 }
