@@ -392,11 +392,15 @@ const Coche = ({ ok }) => ok
 
 export function Chantier({ ws, nav, init, atelier = false }) {
   const c = init ?? chantierDe(ws) ?? {};
-  // Atelier : le SaaS existe déjà, on l'ouvre directement (jamais de nouvelle construction)
-  const pretDeja = atelier && c.app?.statut === "pret" && c.app?.spec?.ecrans?.length > 0;
+  // En mode Atelier, l'état transmis par Mon SaaS est la source de vérité.
+  // Ne jamais réutiliser un ancien chantier stocké localement : il provoquait un flash
+  // de l'ancien projet (ex. immobilier) avant l'ouverture du nouveau site.
+  const appInitiale = atelier ? (init?.app ?? c.app) : c.app;
+  const projetInitial = atelier ? (init?.projet ?? c.projet) : c.projet;
+  const pretDeja = atelier && appInitiale?.statut === "pret" && appInitiale?.spec?.ecrans?.length > 0;
   const [etape, setEtape] = useState(pretDeja ? 5 : 0);
-  const [projet, setProjet] = useState(c.projet ?? null);
-  const [app, setApp] = useState(pretDeja ? c.app : null);
+  const [projet, setProjet] = useState(projetInitial ?? null);
+  const [app, setApp] = useState(pretDeja ? appInitiale : null);
   // Atelier : l'état complet de l'app (dont la modification en attente de test) est relu à l'ouverture ;
   // sans ça, une modification validée restait « en test » pour toujours (le robot de vérification ne démarrait pas)
   useEffect(() => {
