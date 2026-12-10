@@ -47,6 +47,8 @@ export function retenirDecisionMingoo(decision = {}) {
     type: ["modification", "undo", "redo", "preference"].includes(decision.type) ? decision.type : "modification",
     ecran: String(decision.ecran ?? "").slice(0, 80),
     version: Number.isInteger(decision.version) ? decision.version : null,
+    versionAvant: Number.isInteger(decision.versionAvant) ? decision.versionAvant : null,
+    direction: decision.direction === true,
     at: Date.now(),
   }].filter((x) => x.demande || x.resultat).slice(-5);
   return memoriserMingoo({ decisions });
