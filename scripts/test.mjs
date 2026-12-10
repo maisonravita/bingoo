@@ -60,7 +60,7 @@ async function test(name, fn) {
 console.log("Écriture des e-mails");
 await test("studio : la nouvelle interface reste affichée pendant la construction", () => {
   const revelation = readFileSync(new URL("../src/pages/Revelation.jsx", import.meta.url), "utf8");
-  assert.match(revelation, /const studio = estSite && !!app && grandEcran;/);
+  assert.match(revelation, /const studio = atelier && !!app && grandEcran;/);
   assert.doesNotMatch(revelation, /const studio = atelier && central && fini && grandEcran;/);
 });
 
