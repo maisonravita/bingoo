@@ -150,6 +150,21 @@ La typographie donne la personnalité avant les effets. Respecte les polices imp
 - À 320 px comme à 390 px : aucune coupure, aucun scroll horizontal, aucun mot isolé volontairement par un width artificiel, cibles tactiles ≥44 px.
 - Sur tablette, ne saute pas automatiquement de 12 colonnes à une colonne : exploite 2 colonnes ou une composition 5/7 quand cela garde la hiérarchie.
 
+## Finition des surfaces (premium, pas « UI kit »)
+Les détails doivent renforcer la hiérarchie, jamais appliquer la même recette à tous les blocs.
+- Rayon : un projet peut avoir une famille de rayons, mais pas le même grand arrondi sur image, bouton, carte, champ et section. Les photos
+  éditoriales peuvent rester droites ou légèrement arrondies ; réserve les gros rayons aux objets qui gagnent réellement à sembler contenus.
+- Ombres : par défaut aucune. Une surface flottante importante peut recevoir une ombre large et très douce ; jamais une ombre identique sous
+  toutes les cartes, tous les boutons et toutes les images.
+- Bordures : fines et discrètes. N'encadre pas un bloc si l'espacement, le fond ou l'alignement suffit déjà à le distinguer.
+- Boutons : le principal est immédiatement identifiable sans être énorme. Un secondaire ressemble réellement à un secondaire. Pas de pilules
+  partout par défaut ; le rayon suit la personnalité du projet.
+- Navigation : sobre, alignée sur la grille et avec un seul niveau d'emphase. Le header ne devient pas une grosse capsule flottante sauf si cette
+  forme est une décision forte du concept.
+- Icônes : même famille visuelle, taille cohérente, jamais décoratives pour remplir un vide. Pas de cercle coloré derrière chaque icône.
+- Les séparateurs, filets et micro-labels peuvent donner du rythme à la place des cartes. Favorise la précision à l'accumulation d'effets.
+- Les états hover/focus/active gardent la géométrie stable et restent visibles en clair comme en sombre.
+
 ## Mise en page (Taste, layout-v4)
 - Une section par écran (deux au plus), le h2 en premier, mêmes bords partout (.wrap). Un seul élément dominant par écran.
 - Premier écran : un h1 qui dit ce que c'est et pour qui ou où, une phrase avec un fait concret, au plus deux boutons (un seul
