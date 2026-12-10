@@ -94,8 +94,15 @@ export async function utiliseMois(wsId: string, k: Limite) {
 export async function limiteMois(wsId: string, plan: string | null | undefined, k: Limite) {
   const max = limitesDe(plan)[k];
   const utilise = await utiliseMois(wsId, k);
-  if (max <= 0) throw new HttpError(402, plan === "video" ? "Ta formule Vidéo comprend les vidéos. Pour construire un site ou un SaaS, choisis la formule Essentiel dans Abonnement." : "Cette fonction est comprise dans les formules Essentiel et Pro.");
-  if (max === 0) throw new HttpError(402, k === "construire" || k === "modifier" ? "La construction de ton site ou SaaS est comprise dans les formules Essentiel et Pro. Choisis-en une dans Abonnement pour que Bingoo! construise ta version." : `Ça fait partie des formules Essentiel et Pro : choisis-en une dans Abonnement.`);
+  if (max <= 0) {
+    const construction = k === "construire" || k === "modifier";
+    const message = plan === "video"
+      ? "Ta formule Vidéo comprend les vidéos. Pour construire ou faire modifier un site ou un SaaS par Bingoo!, choisis Essentiel ou Pro dans Abonnement."
+      : construction
+        ? "Pour que Bingoo! construise ou modifie ton site ou SaaS, choisis la formule Essentiel ou Pro dans Abonnement."
+        : "Cette fonction est comprise dans les formules Essentiel et Pro.";
+    throw new HttpError(402, message);
+  }
   if (utilise >= max) throw new HttpError(402, `Tu as utilisé tes ${max} ${NOMS_LIMITE[k]} du mois. Ça repart le 1er du mois${k === "modifier" || k === "construire" ? ", ou continue avec tes crédits" : ""}.`);
   return { utilise, max };
 }
