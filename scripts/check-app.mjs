@@ -148,6 +148,28 @@ for (const [label, opt] of [["téléphone", devices["iPhone 13"]], ["ordinateur"
       console.log(`  ✓ zéro perte : projet + live + historique survivent au rechargement (${label})`);
     }
   }
+  // Parcours client brutal : un commerce local doit pouvoir utiliser les outils essentiels sans connaître le jargon interne.
+  if (label === "ordinateur") {
+    const brutal = await ctx.newPage();
+    await brutal.evaluateOnNewDocument(() => localStorage.setItem("bingoo-projet-choisi", JSON.stringify({ ws:"w1", id:"a1" })));
+    await brutal.goto(`${SITE_LOCAL.url}/index.html#/explorer/atelier`); await brutal.waitForTimeout(1800);
+    let okBrutal = /Atelier Horizon/i.test((await brutal.textContent("body")) ?? "");
+    const tel = brutal.getByRole("button", { name: "Téléphone", exact: true }).first();
+    if (await tel.count()) { await tel.click(); await brutal.waitForTimeout(80); okBrutal = okBrutal && (await tel.getAttribute("aria-pressed")) === "true"; } else okBrutal = false;
+    const pages = brutal.getByRole("button", { name: "Pages", exact: true }).first();
+    if (await pages.count()) {
+      await pages.click(); await brutal.waitForTimeout(80);
+      okBrutal = okBrutal && /Ajouter une page/i.test((await brutal.textContent("body")) ?? "");
+    } else okBrutal = false;
+    const hist = brutal.getByRole("button", { name: "Historique", exact: true }).first();
+    if (await hist.count()) { await hist.click(); await brutal.waitForTimeout(80); okBrutal = okBrutal && /Titre rendu plus premium/i.test((await brutal.textContent("body")) ?? ""); } else okBrutal = false;
+    await brutal.reload(); await brutal.waitForTimeout(1400);
+    okBrutal = okBrutal && /Atelier Horizon/i.test((await brutal.textContent("body")) ?? "") && /Historique/i.test((await brutal.textContent("body")) ?? "");
+    if (!okBrutal) { failed++; console.log("  ✗ parcours client complet : Studio/mobile/pages/historique/rechargement"); }
+    else console.log("  ✓ parcours client complet : Studio → mobile → pages → historique → rechargement");
+    await brutal.close();
+  }
+
   await zero.close();
 
   await ctx.close();
