@@ -852,7 +852,12 @@ export function Chantier({ ws, nav, init, atelier = false }) {
       if (change && Array.isArray(r.faits)) r.faits = r.faits.map((f) => `${f} (téléphone seulement)`);
     }
     // Ce que le moteur sans IA ne comprend pas, ou ne sait pas faire, part vers l'IA quand elle est disponible ; sinon il le dit
-    if ((r.inconnu || r.manque) && r.sujet !== "video" && ctx.faits?.ia_disponible) { attenteRef.current = null; relaisRef.current = { texte: t, reponse: r.reponse, choix: r.choix }; return false; }
+    if ((r.inconnu || r.manque) && r.sujet !== "video" && ctx.faits?.ia_disponible) {
+      attenteRef.current = null;
+      const designCtx = r.contexteDesign ? `\n\nCONTEXTE À CONSERVER : la demande précédente était « ${r.contexteDesign.demande ?? ""} ». ${r.contexteDesign.faits?.length ? `Le dernier résultat a fait : ${r.contexteDesign.faits.join(" ; ")}.` : ""} L'utilisateur réagit à CE résultat : ne lui demande pas de reformuler et ne repars pas de zéro.` : "";
+      relaisRef.current = { texte: t + designCtx, reponse: r.reponse, choix: r.choix };
+      return false;
+    }
     const n = echanges.length, ajouter = (o) => setEchanges((l) => [...l, { moi: opts.affiche ?? t, element: el?.description, sansIA: true, ...o }]);
     setDemande(""); setJointes([]);
     // Une suite (« celui du bas », « pareil sur la page Tarifs », « finalement sur mobile seulement ») : la demande est rejouée
