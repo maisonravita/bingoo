@@ -38,6 +38,32 @@ for (const [nom, texte, attendu] of cas) {
   } catch (e) { ko(nom, e.message); }
 }
 
+
+
+// Continuité Studio : Mingoo doit comprendre les suites naturelles sans faire répéter l'utilisateur.
+const hist = [{
+  texte: "mets ce titre en bleu et plus grand",
+  cle: "titre1",
+  version_avant: 10,
+  version: 11,
+  faits: ["titre bleu", "titre agrandi"],
+  ops: [{ op:"style", cible:{ bx:"titre1" }, media:"tout", css:{ couleur:"#1765E8", taille:44 } }],
+  candidats: [{ cle:"titre1" }, { cle:"titre2" }],
+}];
+
+for (const [nom, texte, contexte, verifier] of [
+  ["suite sur mobile", "pareil sur mobile", { ...base, historique:hist }, (r) => r?.intention === "suite" && /mobile/.test(r?.rejouer?.texte ?? "")],
+  ["correction de portée", "finalement sur mobile seulement", { ...base, historique:hist }, (r) => r?.intention === "correction" && r?.rejouer?.depuis === 10 && /mobile/.test(r?.rejouer?.texte ?? "")],
+  ["autre élément sans reformuler", "non, l'autre", { ...base, historique:hist }, (r) => r?.intention === "correction" && r?.rejouer?.force === "titre2" && r?.rejouer?.depuis === 10],
+  ["annulation partielle", "annule juste la couleur", { ...base, historique:hist }, (r) => r?.intention === "restaurer" && r?.ops?.[0]?.op === "style-retirer" && r.ops[0].cles?.includes("couleur")],
+  ["pareil après rechargement", "pareil sur la page Tarifs", { ...base, historique:[] }, (r) => r?.intention === "suite-memoire" && r?.rejouer?.page === "tarifs"],
+]) {
+  try {
+    const r = comprendre(texte, contexte);
+    verifier(r) ? ok(nom) : ko(nom, r);
+  } catch (e) { ko(nom, e.message); }
+}
+
 if (failed) process.exit(1);
 
 // Le langage métier simple ne doit pas obliger l'utilisateur à connaître le mot « site ».
