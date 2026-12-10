@@ -472,9 +472,15 @@ function Accueil({ m, charger }) {
             <Bouton principal className="w-full" onClick={() => nav("/explorer/atelier")}>Ouvrir l'atelier</Bouton>
             {ch?.quota && <p className="mt-2 text-center text-[12px] text-[#8A8A8A] tnum">{ch.quota.modifications} sur {ch.quota.modifier} modifications utilisées ce mois-ci</p>}
           </Carte>
-          <Carte titre="Mon dossier" sous="Le marché, ton plan chiffré sur 12 mois, tes concurrents et les risques à éviter.">
-            <Bouton className="w-full" onClick={() => nav("/explorer/dossier")}>Ouvrir mon dossier</Bouton>
-          </Carte>
+          {estSite ? (
+            <Carte titre="Partager ton site" sous="Ton lien public est prêt à être envoyé à tes clients.">
+              <Bouton className="w-full" onClick={() => navigator.clipboard?.writeText(lien).then(() => { setCopie(true); setTimeout(() => setCopie(false), 1600); })}>{copie ? "Lien copié" : "Copier le lien"}</Bouton>
+            </Carte>
+          ) : (
+            <Carte titre="Mon dossier" sous="Le marché, ton plan chiffré sur 12 mois, tes concurrents et les risques à éviter.">
+              <Bouton className="w-full" onClick={() => nav("/explorer/dossier")}>Ouvrir mon dossier</Bouton>
+            </Carte>
+          )}
         </div>
       </div>
       {ch?.jours && <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
