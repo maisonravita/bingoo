@@ -1647,7 +1647,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
     // change et la liste de ces actions est rendue pour que la personne choisisse.
     if (b.quoi === "operation-annuler") {
       const { data: a } = await admin.from("saas_apps").select("spec, version").eq("id", app.id).single();
-      if ((a?.spec as any)?.site?.moteur !== "central") throw new HttpError(400, "L'historique détaillé n'est pas encore activé sur ce site.");
+      if (!(await import("../../../src/lib/atelierIds.js")).moteurCentral(a?.spec)) throw new HttpError(400, "L'historique détaillé n'est pas encore activé sur ce site.");
       const opId = Number(b.operation); if (!Number.isInteger(opId)) throw new HttpError(400, "Action inconnue");
       const { data: op } = await admin.from("saas_app_operations").select("id, cibles, avant, apres, resume, annule").eq("id", opId).eq("app_id", app.id).maybeSingle();
       if (!op) throw new HttpError(404, "Cette action n'est plus dans l'historique.");
@@ -1686,7 +1686,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       const CONFLIT = "Ce site vient d'être modifié ailleurs (un autre onglet ou un autre appareil). Recharge l'aperçu pour voir la dernière version, puis redemande ta modification : rien n'a été changé ni décompté.";
       // Geste avec clé sur un site au moteur central : la base tranche (version ET clé, sous verrou) ; un renvoi du même geste
       // après une coupure réseau reçoit « déjà fait », jamais « conflit »
-      const avecCle = typeof b.cle === "string" && /^[A-Za-z0-9_-]{8,80}$/.test(b.cle) && (a?.spec as any)?.site?.moteur === "central";
+      const avecCle = typeof b.cle === "string" && /^[A-Za-z0-9_-]{8,80}$/.test(b.cle) && (await import("../../../src/lib/atelierIds.js")).moteurCentral(a?.spec);
       if (avecCle) {
         const { data: deja } = await admin.from("saas_app_operation_cles").select("version_apres").eq("app_id", app.id).eq("cle", b.cle).maybeSingle();
         if (deja) return { ok: true, deja: true, version_avant: Number(deja.version_apres) - 1, version: Number(deja.version_apres), faits: ["déjà enregistré (demande reçue deux fois)"] };

@@ -80,15 +80,15 @@ function marquer(spec: any, c: Cible): string {
   s.html = s.html.slice(0, o.debut) + o.tag.replace(/^(<[a-z0-9]+)/i, `$1 data-bx="${bx}"`) + s.html.slice(o.fin);
   return bx;
 }
-const CLES_CSS = new Set(["couleur", "fond", "taille", "poids", "italique", "majuscules", "align", "padding", "marge_haut", "marge_bas", "arrondi", "bordure", "ombre", "largeur", "hauteur", "cache", "espacement", "egaliser", "ordre", "cadrage"]);
+const CLES_CSS = new Set(["couleur", "fond", "taille", "poids", "italique", "majuscules", "align", "padding", "marge_haut", "marge_bas", "marge_gauche", "marge_droite", "arrondi", "bordure", "ombre", "largeur", "hauteur", "cache", "espacement", "egaliser", "ordre", "cadrage"]);
 function cssPropre(css: any): Record<string, string | number | boolean> {
   const o: Record<string, any> = {};
   for (const [k, v] of Object.entries(css ?? {})) {
     if (!CLES_CSS.has(k)) continue;
     if (v === null || v === "") { o[k] = null; continue; }
     if (["couleur", "fond"].includes(k) && /^#[0-9a-f]{6}$/i.test(String(v))) o[k] = String(v);
-    else if (["taille", "arrondi", "marge_haut", "marge_bas", "espacement"].includes(k) && Number.isFinite(Number(v))) o[k] = Math.max(-20, Math.min(400, Math.round(Number(v) * 10) / 10));
-    else if (k === "padding" && /^\d{1,3}(\.\d)?px( \d{1,3}(\.\d)?px)?$/.test(String(v))) o[k] = String(v);
+    else if (["taille", "arrondi", "marge_haut", "marge_bas", "marge_gauche", "marge_droite", "espacement"].includes(k) && Number.isFinite(Number(v))) o[k] = Math.max(-20, Math.min(400, Math.round(Number(v) * 10) / 10));
+    else if (k === "padding" && /^\d{1,3}(\.\d)?px( \d{1,3}(\.\d)?px){0,3}$/.test(String(v))) o[k] = String(v);
     else if (["largeur", "hauteur"].includes(k) && /^(\d{1,4}(\.\d)?(px|%)|auto)$/.test(String(v))) o[k] = String(v);
     else if (k === "poids" && [300, 400, 500, 600, 700, 800, 900].includes(Number(v))) o[k] = Number(v);
     else if (k === "align" && ["left", "center", "right"].includes(String(v))) o[k] = String(v);

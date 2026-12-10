@@ -45,7 +45,7 @@ export function opStyle(el, reglages, media = "tout") {
   if ("cadrage" in r) css.cadrage = /^\d{1,3}% \d{1,3}%$/.test(String(r.cadrage ?? "")) ? r.cadrage : null;
   // Les autres réglages de l'élément (alignement, coins, bordure, ombre, espacements, largeur…) passent tels quels : le
   // moteur les vérifie et refuse ce qui n'est pas valide
-  for (const k of ["italique", "majuscules", "align", "arrondi", "bordure", "ombre", "padding", "largeur", "hauteur", "marge_haut", "marge_bas", "espacement"]) if (k in r) css[k] = r[k] ?? null;
+  for (const k of ["italique", "majuscules", "align", "arrondi", "bordure", "ombre", "padding", "largeur", "hauteur", "marge_haut", "marge_bas", "marge_gauche", "marge_droite", "espacement"]) if (k in r) css[k] = r[k] ?? null;
   if (!Object.keys(css).length) return null;
   return { op: "style", cible: { page: el.page || "accueil", section: el.section ?? "", tag: el.tag ?? "div", index: 0, texte: el.texte ?? "", bx: el.bx }, media: ["mobile", "ordi"].includes(media) ? media : "tout", css, fait: "élément retouché" };
 }

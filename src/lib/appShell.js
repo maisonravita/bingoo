@@ -1261,7 +1261,7 @@ function cssStyles(L) {
     if (c.couleur) o.push("color:" + c.couleur, "-webkit-text-fill-color:" + c.couleur); if (c.fond) o.push("background:" + c.fond); if (c.taille) o.push("font-size:" + c.taille + "px"); if (c.poids) o.push("font-weight:" + c.poids);
     if (c.italique != null) o.push("font-style:" + (c.italique ? "italic" : "normal")); if (c.majuscules != null) o.push("text-transform:" + (c.majuscules ? "uppercase" : "none"));
     if (c.align) { o.push("text-align:" + c.align); if (c.align === "center") o.push("margin-left:auto", "margin-right:auto"); }
-    if (c.padding) o.push("padding:" + c.padding); if (c.marge_haut != null) o.push("margin-top:" + c.marge_haut + "px"); if (c.marge_bas != null) o.push("margin-bottom:" + c.marge_bas + "px");
+    if (c.padding) o.push("padding:" + c.padding); if (c.marge_haut != null) o.push("margin-top:" + c.marge_haut + "px"); if (c.marge_bas != null) o.push("margin-bottom:" + c.marge_bas + "px"); if (c.marge_gauche != null) o.push("margin-left:" + c.marge_gauche + "px"); if (c.marge_droite != null) o.push("margin-right:" + c.marge_droite + "px");
     if (c.arrondi != null) o.push("border-radius:" + c.arrondi + "px"); if (c.bordure) o.push(c.bordure === "aucune" ? "border:0" : "border:" + String(c.bordure).replace(" ", " solid "));
     if (c.ombre) o.push("box-shadow:" + (c.ombre === "aucune" ? "none" : c.ombre === "forte" ? "0 18px 40px rgba(0,0,0,.28)" : "0 8px 24px rgba(0,0,0,.12)"));
     if (c.largeur) o.push("width:" + c.largeur, "max-width:100%"); if (c.hauteur) o.push("height:" + c.hauteur); if (c.espacement) o.push("letter-spacing:" + c.espacement + "px"); if (c.cache) o.push("display:none");
@@ -1307,7 +1307,7 @@ function SitePageGeneree({ onAuth, saas }) {
   // Sites de plusieurs pages : la page affichée (null = accueil) ; une sous-page garde l'en-tête et le pied de page de l'accueil
   const PAGES = SITE.pages ?? [], [pg, setPg] = useState(() => { const m = String(location.hash || "").match(/^#page:([a-z0-9-]+)/); return m && PAGES.some((x) => x.slug === m[1]) ? m[1] : (SITE.accueil && PAGES.some((x) => x.slug === SITE.accueil) && !String(location.hash || "").startsWith("#") ? SITE.accueil : null); }), versAncre = useRef(null);
   // Atelier (commandes) : la page affichée est connue, et l'atelier peut en afficher une autre
-  window.__bingooPage = pg || "accueil"; window.__bingooAllerPage = (s) => setPg(s && s !== "accueil" && PAGES.some((x) => x.slug === s) ? s : null);
+  window.__bingooPage = pg || "accueil"; if (window.__bingooSignalerPage) window.__bingooSignalerPage(pg || "accueil"); window.__bingooAllerPage = (s) => setPg(s && s !== "accueil" && PAGES.some((x) => x.slug === s) ? s : null);
   const contenu = useMemo(() => { const PG = PAGES.find((x) => x.slug === pg), base = P.sections ?? [], src = PG ? [...base.filter((x) => x.id === "nav"), ...PG.sections, ...base.filter((x) => /<footer\\b/i.test(String(x.html)))] : base; const L = src.filter((s) => !s.cache).map((s) => ({ id: s.id, html: String(s.html).replace(/<\\/?main\\b[^>]*>/gi, "") })); const marque = (s) => s.html.replace(/<(header|footer|nav)\\b/i, (m, t) => "<" + t + ' data-bingoo-section="' + String(s.id).replace(/[^a-z0-9_-]/gi, "") + '"'); const fin = L.filter((s) => /<footer\\b/i.test(s.html)), nav = L.filter((s) => s.id === "nav"); return [...nav.map(marque), '<main id="top" data-bingoo-page="' + (PG ? PG.slug : "accueil") + '">', ...L.filter((s) => s.id !== "nav" && !fin.includes(s)).map((s) => s.html.replace(/<(section|div|article|aside)\\b/i, (m, t) => "<" + t + ' data-bingoo-section="' + String(s.id).replace(/[^a-z0-9_-]/gi, "") + '"')), "</main>", ...fin.map(marque)].join("\\n").replace(/src=("|')(IMG_\\w+|PHOTO_\\d+)\\1/g, (m, q, k) => P.images?.[k]?.url ? \`src=\${q}\${P.images[k].url}\${q}\${P.images[k].exemple && B.apercu ? ' data-bingoo-exemple="1"' : ''}\` : m); }, [pg]);
   useEffect(() => {
     const el = ref.current; if (!el) return;
@@ -2177,6 +2177,54 @@ function Racine() {
   document.body.appendChild(cadreChoisi);
   const placer = (box, el) => { if (!el || !el.isConnected) { box.style.display = "none"; return; } const r = el.getBoundingClientRect(); Object.assign(box.style, { display: "block", left: r.left - 3 + "px", top: r.top - 3 + "px", width: r.width + 6 + "px", height: r.height + 6 + "px" }); };
   cadre.style.borderStyle = "dashed";
+  // Studio (10 déc. 2026) : cadre bleu à poignées, cadre de la partie avec son nom, mini-barre d'actions au-dessus de l'élément
+  let studio = false, echelle = 1;
+  const cadreSection = document.createElement("div");
+  cadreSection.style.cssText = "position:fixed;pointer-events:none;z-index:2147483645;border:1.5px solid rgba(23,101,232,.75);border-radius:4px;display:none";
+  const etiquette = document.createElement("span");
+  etiquette.style.cssText = "position:absolute;left:-1.5px;top:-24px;background:#1765E8;color:#fff;font:600 11.5px/1 system-ui,sans-serif;padding:6px 8px;border-radius:6px 6px 6px 0;white-space:nowrap";
+  cadreSection.appendChild(etiquette); document.body.appendChild(cadreSection);
+  const coinsStudio = ["left:-5px;top:-5px", "right:-5px;top:-5px", "left:-5px;bottom:-5px", "right:-5px;bottom:-5px", "left:calc(50% - 4px);top:-5px", "left:calc(50% - 4px);bottom:-5px"].map((pos) => {
+    const h = document.createElement("i"); h.style.cssText = "position:absolute;width:8px;height:8px;background:#fff;border:1.5px solid #1765E8;border-radius:2px;display:none;" + pos; cadreChoisi.appendChild(h); return h; });
+  const barre = document.createElement("div");
+  barre.setAttribute("data-bingoo-injecte", "1");
+  barre.style.cssText = "position:fixed;z-index:2147483647;display:none;gap:2px;padding:4px;background:#1C1D20;border:1px solid #34373C;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.35);font:600 12.5px/1 system-ui,sans-serif";
+  [["dupliquer", "⧉", "Dupliquer"], ["supprimer", "🗑", "Supprimer"], ["lien", "🔗", "Lien"], ["monter", "↑", "Monter"], ["descendre", "↓", "Descendre"], ["mingoo", "✦ Mingoo", "Demander à Mingoo"]].forEach(([a, t, l]) => {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.title = l; b.setAttribute("aria-label", l);
+    b.style.cssText = "all:unset;cursor:pointer;color:#ECECEC;padding:7px 9px;border-radius:7px;font:600 12.5px/1 system-ui,sans-serif" + (a === "mingoo" ? ";background:#1765E8;color:#fff" : "");
+    b.onmouseenter = () => { if (a !== "mingoo") b.style.background = "rgba(255,255,255,.1)"; }; b.onmouseleave = () => { if (a !== "mingoo") b.style.background = "transparent"; };
+    b.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); envoyer({ type: "bingoo-atelier-action", action: a }); }, true);
+    barre.appendChild(b); });
+  document.body.appendChild(barre);
+  const placerStudio = (el) => {
+    const voir = studio && el && el.isConnected;
+    coinsStudio.forEach((h) => { h.style.display = voir ? "block" : "none"; });
+    if (!voir) { cadreSection.style.display = "none"; barre.style.display = "none"; return; }
+    const sec = el.closest("[data-bingoo-section]"), boite = sec && ([...sec.children].find((c) => !["STYLE", "SCRIPT", "LINK", "TEMPLATE"].includes(c.tagName) && c.getBoundingClientRect().height > 0) || sec);
+    if (boite && boite !== el) { const r = boite.getBoundingClientRect(); Object.assign(cadreSection.style, { display: "block", left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
+      const NS = { reserver: "Réservation", reservation: "Réservation", contact: "Contact", apropos: "À propos", faq: "Questions", avis: "Avis", tarifs: "Tarifs", services: "Services", galerie: "Galerie", equipe: "Équipe", infos: "Infos pratiques", carte: "La carte", menu: "La carte", hero: "Héro", nav: "En-tête" }; const t = ((sec.querySelector("h1,h2") || {}).textContent || NS[sec.dataset.bingooSection] || sec.dataset.bingooSection || "").replace(/ +/g, " ").trim().slice(0, 40); etiquette.style.textTransform = "none"; etiquette.textContent = "Section : " + (t || "partie"); etiquette.style.top = r.top < 26 ? "2px" : "-24px"; }
+    else cadreSection.style.display = "none";
+    const r = el.getBoundingClientRect(); barre.style.display = "flex"; barre.style.transformOrigin = "top left"; barre.style.transform = "scale(" + echelle + ")"; etiquette.style.transformOrigin = "bottom left"; etiquette.style.transform = "scale(" + echelle + ")";
+    coinsStudio.forEach((h) => { h.style.transform = "scale(" + echelle + ")"; }); cadreChoisi.style.borderWidth = Math.max(1, 2 * echelle) + "px";
+    const w = (barre.offsetWidth || 300) * echelle, hb = 46 * echelle, haut = r.top - hb < 4 ? r.bottom + 10 * echelle : r.top - hb;
+    Object.assign(barre.style, { left: Math.max(6, Math.min(innerWidth - w - 6, r.left)) + "px", top: Math.max(4, Math.min(innerHeight - 44, haut)) + "px" });
+  };
+  const placerChoisi = (el) => { placer(cadreChoisi, el); placerStudio(el); };
+  let pageSignalee = null;
+  const NATURE = (el) => el.matches("a,button") ? "bouton" : el.tagName === "IMG" || el.tagName === "PICTURE" ? "image" : /^H[1-6]$/.test(el.tagName) ? "titre" : el.matches("p,span,small,strong,em,blockquote,li,label") ? "texte" : el.matches("ul,ol") ? "liste" : el.matches("form") ? "formulaire" : el.matches("input,textarea,select") ? "champ" : el.matches("nav") ? "menu" : el.matches("section,header,footer") ? "section" : "bloc";
+  const arbreStudio = () => {
+    let n = 0;
+    const nom = (el) => { const t = (el.getAttribute("alt") || el.getAttribute("aria-label") || el.getAttribute("placeholder") || el.textContent || "").replace(/\\s+/g, " ").trim(); return t.slice(0, 48); };
+    const visite = (el, prof) => { const out = []; for (const c of el.children) { if (n > 700 || ["STYLE", "SCRIPT", "LINK", "TEMPLATE", "svg", "SVG", "BR"].includes(c.tagName) || c.closest("[data-bingoo-injecte]")) continue;
+      if (c.dataset && c.dataset.bx) { n++; const nat = NATURE(c), feuille = ["titre", "texte", "bouton", "image", "champ"].includes(nat); out.push({ bx: c.dataset.bx, tag: c.tagName.toLowerCase(), nature: nat, nom: feuille || nat === "image" ? nom(c) : "", cache: getComputedStyle(c).display === "none", enfants: feuille || prof > 7 ? [] : visite(c, prof + 1) }); }
+      else out.push(...visite(c, prof)); } return out; };
+    const NS = { reserver: "Réservation", reservation: "Réservation", contact: "Contact", apropos: "À propos", faq: "Questions", avis: "Avis", tarifs: "Tarifs", services: "Services", galerie: "Galerie", equipe: "Équipe", infos: "Infos pratiques", carte: "La carte", menu: "La carte", hero: "Héro", nav: "En-tête" };
+    return [...document.querySelectorAll("[data-bingoo-section]")].filter((s) => !s.parentElement.closest("[data-bingoo-section]")).map((s) => { const id = s.dataset.bingooSection, h = s.querySelector("h1,h2"), pied = !!s.querySelector(":scope > footer"), tete = id === "nav" || !!s.querySelector(":scope > header");
+      return { id, nom: tete ? "En-tête" : pied ? "Pied de page" : ((h && h.textContent) || NS[id] || id).replace(/\\s+/g, " ").trim().slice(0, 48), tete, pied, enfants: visite(s, 0) }; });
+  };
+  addEventListener("wheel", (e) => { if (!studio || !(e.ctrlKey || e.metaKey)) return; e.preventDefault(); envoyer({ type: "bingoo-atelier-zoom", delta: e.deltaY }); }, { passive: false });
+  addEventListener("keydown", (e) => { if (!studio) return; const k = (e.ctrlKey || e.metaKey) && ["=", "+", "-", "0", "1"].includes(e.key) ? e.key : e.key === "Escape" ? "Escape" : null; if (!k || (document.activeElement && document.activeElement.isContentEditable)) return; e.preventDefault(); envoyer({ type: "bingoo-atelier-touche", touche: k }); });
+  window.__bingooSignalerPage = (pg) => { if (atelier && pg !== pageSignalee) { pageSignalee = pg; envoyer({ type: "bingoo-atelier-page-active", page: pg }); } };
   // Chemin stable d'un élément (balise et rang à chaque niveau) : les retouches s'y réappliquent à chaque affichage
   const chemin = (el) => { const l = []; for (let x = el; x && x !== document.body && l.length < 30; x = x.parentElement) { let n = 1; for (let y = x.previousElementSibling; y; y = y.previousElementSibling) if (y.tagName === x.tagName) n++; l.unshift(x.tagName.toLowerCase() + ":nth-of-type(" + n + ")"); } return "body > " + l.join(" > "); };
   const signe = (el) => (el.innerText || el.getAttribute("alt") || el.tagName).replace(/\\s+/g, " ").trim().slice(0, 40);
@@ -2218,7 +2266,7 @@ function Racine() {
     const typeDe = (el) => { const t = el.tagName; if (t === "IMG") return "image"; if (t === "STRONG" || t === "B" || t === "SPAN") return "texte"; if (/^H[1-4]$/.test(t)) return "titre"; if (t === "A" || t === "BUTTON") return el.matches('.btn,.fb-go,[class*="fb-b"],button,[class*="btn"],[class*="cta"],[class*="bouton"]') ? "bouton" : el.closest("header,nav") ? "lien-menu" : "lien"; if (t === "P") return t && el.previousElementSibling && /^H[1-2]$/.test(el.previousElementSibling.tagName) && el.textContent.length < 160 ? "sous-titre" : "texte"; return "carte"; };
     // Le contexte d'un élément : le titre de la carte ou du bloc où il se trouve (« Formule du soir » pour un prix)
     const contexte = (el, root) => { for (let x = el.parentElement, k = 0; x && x !== root && k < 5; x = x.parentElement, k++) { const H = x.querySelectorAll("h3,h4"); if (H.length > 1) break; const h = H[0]; if (h && h !== el && !h.contains(el)) return (h.innerText || "").replace(/\\s+/g, " ").trim().slice(0, 60); } return ""; };
-    const styles = (el) => { const c = getComputedStyle(el); return { taille: parseFloat(c.fontSize) || 16, poids: Number(c.fontWeight) || 400, align: c.textAlign, couleur: hx(c.color), fond: hx(c.backgroundColor), padding: [parseFloat(c.paddingTop) || 0, parseFloat(c.paddingRight) || 0], arrondi: parseFloat(c.borderTopLeftRadius) || 0, marge_haut: parseFloat(c.marginTop) || 0, marge_bas: parseFloat(c.marginBottom) || 0, largeur: el.offsetWidth, hauteur: el.offsetHeight }; };
+    const styles = (el) => { const c = getComputedStyle(el); return { taille: parseFloat(c.fontSize) || 16, poids: Number(c.fontWeight) || 400, align: c.textAlign, couleur: hx(c.color), fond: hx(c.backgroundColor), padding: [parseFloat(c.paddingTop) || 0, parseFloat(c.paddingRight) || 0, parseFloat(c.paddingBottom) || 0, parseFloat(c.paddingLeft) || 0], arrondi: parseFloat(c.borderTopLeftRadius) || 0, marge_haut: parseFloat(c.marginTop) || 0, marge_bas: parseFloat(c.marginBottom) || 0, largeur: el.offsetWidth, hauteur: el.offsetHeight }; };
     for (const root of document.querySelectorAll("[data-bingoo-section]")) {
       const id = root.dataset.bingooSection, titre = ((root.querySelector("h1,h2") || {}).innerText || "").replace(/\\s+/g, " ").trim().slice(0, 60);
       const menu = root.tagName === "HEADER" || root.tagName === "NAV", pied = root.tagName === "FOOTER";
@@ -2294,36 +2342,41 @@ function Racine() {
       const i = retouches.findIndex((r) => r.chemin === d.chemin && (r.ecran || "_site") === (d.ecran || "_site"));
       if (d.css && Object.keys(d.css).length) { const r = { chemin: d.chemin, ecran: d.ecran || "_site", signe: d.signe, css: d.css }; if (i >= 0) retouches[i] = r; else retouches.push(r); }
       else if (i >= 0) { let el = null; try { el = document.querySelector(d.chemin); } catch (x) {} if (el) { el.style.color = el.style.backgroundColor = el.style.fontSize = el.style.fontWeight = el.style.display = el.style.objectPosition = el.style.order = ""; delete el.dataset.bingooDeplace; } retouches.splice(i, 1); }
-      appliquer(); placer(cadreChoisi, choisi); return;
+      appliquer(); placerChoisi(choisi); return;
     }
     if (d.type === "bingoo-atelier-epingles") { epingles = Array.isArray(d.liste) ? d.liste : []; dessinerEpingles(); return; }
     if (d.type === "bingoo-atelier-editer") { if (choisi) { apresEdition = mode; mode = "texte"; temporaire = false; choisi.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); } return; }
-    if (d.type === "bingoo-atelier-deselect") { choisi = null; placer(cadreChoisi, null); return; }
+    if (d.type === "bingoo-atelier-deselect") { choisi = null; placerChoisi(null); return; }
     // Re-sélection après un rechargement (moteur central) : l'élément est retrouvé par son identifiant stable
-    if (d.type === "bingoo-atelier-choisir") { const el = /^[a-z0-9]{1,20}$/.test(String(d.bx || "")) ? document.querySelector('[data-bx="' + d.bx + '"]') : null; if (el) { choisi = el; placer(cadreChoisi, el); envoyer(decrireChoisi(el)); } return; }
+    if (d.type === "bingoo-atelier-choisir") { const sx = /^[a-z0-9_-]{1,40}$/i.test(String(d.section || "")) ? document.querySelector('[data-bingoo-section="' + d.section + '"]') : null; const el = sx ? (sx.querySelector("[data-bx]") || null) : /^[a-z0-9]{1,20}$/.test(String(d.bx || "")) ? document.querySelector('[data-bx="' + d.bx + '"]') : null; if (sx && el) el.scrollIntoView({ block: "start", behavior: "smooth" }); if (el) { choisi = el; placerChoisi(el); envoyer(decrireChoisi(el)); } return; }
+    // Studio : arborescence des calques (éléments identifiés), survol depuis les calques
+    if (d.type === "bingoo-atelier-arbre") { envoyer({ type: "bingoo-atelier-arbre", page: window.__bingooPage || "accueil", sections: arbreStudio() }); return; }
+    if (d.type === "bingoo-atelier-survol") { const el = /^[a-z0-9]{1,20}$/.test(String(d.bx || "")) ? document.querySelector('[data-bx="' + d.bx + '"]') : null; if (el && d.voir) { el.scrollIntoView({ block: "nearest", behavior: "smooth" }); } montrer(el); return; }
+    if (d.type === "bingoo-atelier-echelle") { const z = Number(d.z); echelle = z > 0.05 && z < 5 ? 1 / z : 1; placerChoisi(choisi); return; }
+    if (d.type === "bingoo-atelier-page") { if (window.__bingooAllerPage) window.__bingooAllerPage(/^[a-z0-9-]{1,60}$/.test(String(d.page || "")) ? d.page : "accueil"); choisi = null; placerChoisi(null); scrollTo(0, 0); return; }
     if (d.type !== "bingoo-atelier-mode") return;
-    parent = e.origin; atelier = true; mode = d.mode || null; cible = null; montrer(null); setTimeout(() => window.__bingooPoignees?.dessiner(), 0); if (!mode) { choisi = null; placer(cadreChoisi, null); } document.body.style.cursor = mode ? (mode === "texte" ? "text" : mode === "commenter" ? "cell" : "crosshair") : "";
+    parent = e.origin; atelier = true; mode = d.mode || null; studio = !!d.studio; cadreChoisi.style.borderColor = studio ? "#1765E8" : "#E8571C"; cadreChoisi.style.boxShadow = studio ? "0 0 0 3px rgba(23,101,232,.18)" : "0 0 0 4px rgba(232,87,28,.18)"; cadreChoisi.style.borderRadius = studio ? "2px" : "6px"; cadre.style.borderColor = studio ? "rgba(23,101,232,.8)" : "#E8571C"; cadre.style.background = studio ? "rgba(23,101,232,.05)" : "rgba(232,87,28,.07)"; cadre.style.borderRadius = studio ? "2px" : "6px"; cadre.style.borderWidth = studio ? "1.5px" : "2px"; pageSignalee = null; window.__bingooSignalerPage(window.__bingooPage || "accueil"); cible = null; montrer(null); setTimeout(() => window.__bingooPoignees?.dessiner(), 0); if (!mode) { choisi = null; placerChoisi(null); } document.body.style.cursor = mode ? (mode === "texte" ? "text" : mode === "commenter" ? "cell" : "crosshair") : "";
   });
   addEventListener("mousemove", (e) => { if (!mode) return; const el = mode === "texte" ? cibleTexte(e.target) : mode === "image" ? window.__bingooImageSous(e.clientX, e.clientY) : mode === "sections" ? e.target.closest?.("main > [data-bingoo-section]") : e.target; cible = el; montrer(el === choisi ? null : el); }, true);
-  addEventListener("scroll", () => { if (mode && cible) montrer(cible); placer(cadreChoisi, choisi); }, true);
-  addEventListener("resize", () => placer(cadreChoisi, choisi));
+  addEventListener("scroll", () => { if (mode && cible) montrer(cible); placerChoisi(choisi); }, true);
+  addEventListener("resize", () => placerChoisi(choisi));
   const bloquer = (e) => { if (!mode || window.__bingooPoignees?.contient(e.target)) return false; e.preventDefault(); e.stopPropagation(); return true; };
   addEventListener("mousedown", bloquer, true);
   // Dans l'atelier, un double-clic sur un texte le rend modifiable, même sans choisir l'outil
   addEventListener("dblclick", (e) => { if (!atelier || mode) return; const el = cibleTexte(e.target);
     // Double-clic sur une image : elle est choisie, l'atelier propose « Choisir ma photo »
-    if (!el) { const img = window.__bingooImageSous?.(e.clientX, e.clientY); if (!img) return; e.preventDefault(); e.stopPropagation(); choisi = img; placer(cadreChoisi, img); envoyer({ type: "bingoo-atelier-image", double: true, src: img.getAttribute("src") || "", description: decrire(img), largeur: img.naturalWidth || 0, hauteur: img.naturalHeight || 0 }); return; } e.preventDefault(); e.stopPropagation(); mode = "texte"; temporaire = true; el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); }, true);
+    if (!el) { const img = window.__bingooImageSous?.(e.clientX, e.clientY); if (!img) return; e.preventDefault(); e.stopPropagation(); choisi = img; placerChoisi(img); envoyer({ type: "bingoo-atelier-image", double: true, src: img.getAttribute("src") || "", description: decrire(img), largeur: img.naturalWidth || 0, hauteur: img.naturalHeight || 0 }); return; } e.preventDefault(); e.stopPropagation(); mode = "texte"; temporaire = true; el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); }, true);
   addEventListener("click", (e) => {
     if (!bloquer(e)) return;
     if (mode === "sections") return;
-    if (mode === "image") { const img = window.__bingooImageSous(e.clientX, e.clientY); if (!img) return; choisi = img; montrer(null); placer(cadreChoisi, img); envoyer({ type: "bingoo-atelier-image", src: img.getAttribute("src") || "", description: decrire(img), largeur: img.naturalWidth || 0, hauteur: img.naturalHeight || 0 }); return; }
+    if (mode === "image") { const img = window.__bingooImageSous(e.clientX, e.clientY); if (!img) return; choisi = img; montrer(null); placerChoisi(img); envoyer({ type: "bingoo-atelier-image", src: img.getAttribute("src") || "", description: decrire(img), largeur: img.naturalWidth || 0, hauteur: img.naturalHeight || 0 }); return; }
     if (mode === "pointer" || mode === "commenter") {
       // Un voile ou un cadre vide posé sur une photo : c'est la photo qu'on choisit (pour la cadrer, l'échanger…)
       let el = e.target; if (el.tagName !== "IMG" && ![...el.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim()) && !el.closest("a,button,input,textarea,select,label")) { const img = window.__bingooImageSous(e.clientX, e.clientY); if (img) el = img; }
-      choisi = el; montrer(null); placer(cadreChoisi, choisi); envoyer(decrireChoisi(choisi)); return;
+      choisi = el; montrer(null); placerChoisi(choisi); envoyer(decrireChoisi(choisi)); return;
     }
     const el = cibleTexte(e.target); if (!el) return;
-    const avant = texteDirect(el); const m0 = temporaire ? null : (apresEdition || mode); apresEdition = null; placer(cadreChoisi, null); temporaire = false; mode = null; montrer(null); document.body.style.cursor = "";
+    const avant = texteDirect(el); const m0 = temporaire ? null : (apresEdition || mode); apresEdition = null; placerChoisi(null); temporaire = false; mode = null; montrer(null); document.body.style.cursor = "";
     const fin = (garder) => { el.contentEditable = "false"; el.removeEventListener("keydown", touche); el.removeEventListener("blur", sortie); mode = m0; const apres = texteDirect(el); if (garder && apres && apres !== avant) envoyer({ type: "bingoo-atelier-texte", avant, apres, ecran: window.__bingooEcran || "_site", ...identite(el) }); else if (!garder) el.innerText = avant; };
     const touche = (k) => { if (k.key === "Enter" && !k.shiftKey) { k.preventDefault(); el.blur(); } if (k.key === "Escape") { k.preventDefault(); fin(false); } };
     const sortie = () => fin(true);

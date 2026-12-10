@@ -789,6 +789,52 @@ if (CONSTRUIRE === "sauvegarde-dgfip") {
   console.log(`${bon ? "✓" : "✗"} dgfip_sci : ${relu.length} lignes relues sur ${attendu}, ${paquets.length} paquets, ${ecarts} en écart, JSON ${json ? "valide" : "invalide"}`);
   process.exit(bon ? 0 : 1);
 }
+// CONSTRUIRE=studio-captures (10 déc. 2026) : vraies captures du studio sur une COPIE ISOLÉE de Crousty One (espace de test,
+// moteur central), SANS aucune modification : ouverture, élément sélectionné, bouton, vue téléphone, historique.
+if (CONSTRUIRE === "studio-captures") {
+  const wsT = await creerEspace("Robot studio " + new Date().toISOString().slice(0, 16));
+  await q(`update workspaces set plan = 'lancer_pro', plan_status = 'active', onboarded = true where id = ${lit(wsT)}`);
+  const slugT = "crousty-studio-" + crypto.randomBytes(2).toString("hex");
+  const [src] = await q(`select id, slug from saas_apps where slug like 'crousty-one-%' and spec->>'type' = 'site' and statut not in ('erreur','retire') and (spec->'site'->'page'->'sections') is not null and (spec->'site'->>'moteur') is null order by maj desc limit 1`);
+  if (!src) { console.log("✗ aucune construction de Crousty One à copier"); process.exit(1); }
+  await q(`with s as (select * from saas_apps where id = ${lit(src.id)}),
+    p as (insert into saas_projets select (jsonb_populate_record(null::saas_projets, to_jsonb(x) || jsonb_build_object('id', gen_random_uuid(), 'workspace_id', ${lit(wsT)}))).* from saas_projets x where x.id = (select projet_id from s) returning id)
+    insert into saas_apps select (jsonb_populate_record(null::saas_apps, to_jsonb(a) || jsonb_build_object('id', gen_random_uuid(), 'workspace_id', ${lit(wsT)}, 'projet_id', (select id from p), 'slug', ${lit(slugT)}, 'domaine', null, 'domaine_statut', null, 'publie', null, 'version', 1,
+      'spec', jsonb_set(a.spec, '{site,moteur}', '"central"')))).* from s a`);
+  const [appT] = await q(`select id from saas_apps where slug = ${lit(slugT)}`);
+  console.log(`copie isolée : ${slugT} (depuis ${src.slug}), espace ${wsT}`);
+  const { ctx } = await ouvrir(wsT, { "bingoo-guide": "fini", "bingoo-projet-choisi": { ws: wsT, id: appT.id } }, { deviceScaleFactor: 2 });
+  const cap = async (page, n) => { await page.waitForTimeout(800); await page.screenshot({ path: `${DOSSIER}/studio-${n}.png` }); console.log("  capture", n); };
+  const cadre = async (page) => { let f = await page.locator("iframe").first().elementHandle().then((h) => h?.contentFrame()).catch(() => null); while (f && f.childFrames().length) f = f.childFrames()[0]; return f; };
+  try {
+    const A = await ctx.newPage(); A.on("pageerror", (e) => console.log("   erreur JS :", e.message.slice(0, 160))); const t0 = Date.now();
+    await A.goto(`${SITE}/?c=${Date.now()}#/explorer/atelier`, { waitUntil: "domcontentloaded", timeout: 60000 }).catch(() => null);
+    for (let k = 0; k < 160; k++) { const g = await cadre(A); if (g && (await g.locator("h1").count().catch(() => 0))) break; await A.waitForTimeout(250); }
+    console.log(`  studio prêt en ${((Date.now() - t0) / 1000).toFixed(1)} s`); await A.waitForTimeout(3500);
+    console.log(await A.locator('aside[aria-label="Propriétés"]').count() ? "✓ panneau Propriétés présent" : "✗ pas de panneau Propriétés");
+    console.log(`  calques : ${await A.locator('[role="tree"] [role="treeitem"], [role="tree"] > div').count()} lignes`);
+    await cap(A, "01-ouverture");
+    let f = await cadre(A); await f?.locator("h1").first().click({ force: true }).catch(() => null); await A.waitForTimeout(1800); await cap(A, "02-titre-selectionne");
+    f = await cadre(A); await f?.locator("main a[data-bx], main button[data-bx]").first().click({ force: true }).catch(() => null); await A.waitForTimeout(1800); await cap(A, "03-bouton-selectionne");
+    await A.getByRole("tab", { name: "Contenu" }).click().catch(() => null); await A.waitForTimeout(600); await cap(A, "04-onglet-contenu");
+    await A.getByRole("tab", { name: "Avancé" }).click().catch(() => null); await A.waitForTimeout(600); await cap(A, "05-onglet-avance");
+    await A.getByRole("tab", { name: "Design" }).click().catch(() => null);
+    await A.getByRole("button", { name: "Agrandir la conversation" }).first().click().catch(() => null); await A.waitForTimeout(900); await cap(A, "06-mingoo-plein");
+    await A.getByRole("button", { name: "Réduire la conversation" }).first().click().catch(() => null); await A.waitForTimeout(600);
+    await A.getByRole("button", { name: "Téléphone" }).first().click().catch(() => null); await A.waitForTimeout(2500);
+    f = await cadre(A); await f?.locator("h1").first().click({ force: true }).catch(() => null); await A.waitForTimeout(1800); await cap(A, "07-vue-telephone");
+    await A.getByRole("button", { name: "Ordinateur" }).first().click().catch(() => null); await A.waitForTimeout(1800);
+    await A.getByTitle("Taille réelle (⌘ 0)").click().catch(() => null); await A.waitForTimeout(1200); await cap(A, "08-zoom-100");
+    await A.getByTitle("Ajuster à l'écran (⌘ 1)").click().catch(() => null); await A.waitForTimeout(800);
+    await A.locator('nav[aria-label="Studio"] button', { hasText: "Pages" }).click().catch(() => null); await A.waitForTimeout(900); await cap(A, "09-pages");
+    await A.locator('nav[aria-label="Studio"] button', { hasText: "Réglages" }).click().catch(() => null); await A.waitForTimeout(900);
+    await A.evaluate(() => window.parent.postMessage && null); await cap(A, "10-reglages");
+    await A.getByRole("button", { name: /Masquer le panneau de gauche/ }).click().catch(() => null); await A.getByRole("button", { name: /Masquer les propriétés/ }).click().catch(() => null); await A.waitForTimeout(900); await cap(A, "11-canevas-seul");
+    const debord = await A.evaluate(() => [...document.querySelectorAll("aside *, header *, nav *")].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow === "visible" && e.children.length === 0).length);
+    console.log(`  textes qui débordent : ${debord}`);
+  } catch (e) { console.log("✗ arrêt :", e.message); }
+  await ctx.close(); process.exit(0);
+}
 // CONSTRUIRE=moteur-central (9 déc. 2026) : le moteur central de l'atelier sur une COPIE ISOLÉE de Crousty One (espace de
 // test, marque spec.site.moteur = "central"). Chat et gestes manuels, deux onglets, coupure réseau, rechargement, annulation,
 // site publié sur ordinateur et téléphone. Chaque étape vérifie la base, pas seulement l'écran. Sans IA.
@@ -809,7 +855,11 @@ if (CONSTRUIRE === "moteur-central") {
   const h1 = async () => { const e = await etat(); const html = JSON.stringify(e.sections); const bx = (html.match(/<h1[^>]*data-bx=\\"([a-z0-9]+)\\"/) ?? [])[1]; const r = (e.styles ?? []).find((x) => x.bx === bx && x.media === "tout"); return { version: e.version, bx, css: r?.css ?? {} }; };
   const ok = (c, m) => console.log(`${c ? "✓" : "✗"} ${m}`);
   let nbOnglets = 0;
-  const atelier = async (ctx) => { const page = await ctx.newPage(); const nomOnglet = `onglet ${++nbOnglets}`; const debuts = new Map(); page.on("request", (rq) => { if (/saas-app-reglages/.test(rq.url())) debuts.set(rq, Date.now()); }); page.on("requestfinished", async (rq) => { if (!debuts.has(rq)) return; const rs = await rq.response().catch(() => null); let quoi = ""; try { quoi = JSON.parse(rq.postData() ?? "{}").quoi ?? ""; } catch { /* corps illisible */ } console.log(`   [${nomOnglet}] ${quoi} → ${rs?.status() ?? "?"} en ${((Date.now() - debuts.get(rq)) / 1000).toFixed(1)} s`); }); page.on("requestfailed", (rq) => { if (debuts.has(rq)) console.log(`   [${nomOnglet}] requête échouée : ${rq.failure()?.errorText}`); }); page.on("pageerror", (e) => console.log("   erreur JS :", e.message.slice(0, 160))); await page.goto(`${SITE}/?c=${Date.now()}#/explorer/atelier`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await page.waitForTimeout(9000); return page; };
+  let chargement = null;
+  const atelier = async (ctx) => { const page = await ctx.newPage(); const nomOnglet = `onglet ${++nbOnglets}`; const debuts = new Map(); page.on("request", (rq) => { if (/saas-app-reglages/.test(rq.url())) debuts.set(rq, Date.now()); }); page.on("requestfinished", async (rq) => { if (!debuts.has(rq)) return; const rs = await rq.response().catch(() => null); let quoi = ""; try { quoi = JSON.parse(rq.postData() ?? "{}").quoi ?? ""; } catch { /* corps illisible */ } console.log(`   [${nomOnglet}] ${quoi} → ${rs?.status() ?? "?"} en ${((Date.now() - debuts.get(rq)) / 1000).toFixed(1)} s`); }); page.on("requestfailed", (rq) => { if (debuts.has(rq)) console.log(`   [${nomOnglet}] requête échouée : ${rq.failure()?.errorText}`); }); page.on("pageerror", (e) => console.log("   erreur JS :", e.message.slice(0, 160))); const t0 = Date.now();
+    await page.goto(`${SITE}/?c=${Date.now()}#/explorer/atelier`, { waitUntil: "domcontentloaded", timeout: 60000 }).catch(() => null);
+    for (let k = 0; k < 120; k++) { const f = await page.locator("iframe").first().elementHandle().then((h) => h?.contentFrame()).catch(() => null); let g = f; while (g && g.childFrames().length) g = g.childFrames()[0]; if (g && (await g.locator("h1").count().catch(() => 0))) break; await page.waitForTimeout(250); }
+    chargement = Date.now() - t0; console.log(`  atelier prêt en ${(chargement / 1000).toFixed(1)} s (site affiché dans le canevas)`); await page.waitForTimeout(4000); return page; };
   const fil = async (page) => (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, " ");
   const fini = async (page) => { await page.waitForTimeout(2500); for (let k = 0; k < 40 && /J'applique…|applique ta demande/.test(await fil(page)); k++) await page.waitForTimeout(1000); await page.waitForTimeout(2500); };
   const dire = async (page, t) => { const z = page.locator("textarea").last(); await z.fill(t); await z.press("Enter"); };
@@ -854,7 +904,7 @@ if (CONSTRUIRE === "moteur-central") {
     // 7. Historique : annuler UNE action ancienne, la plus récente reste
     await dire(A, "mets le grand titre en vert"); await fini(A);
     await dire(A, "Mets tous les boutons en noir"); await fini(A);
-    await A.getByRole("tab", { name: "Historique" }).click().catch(() => null); await A.waitForTimeout(2500); await cap(A, "10-historique");
+    if (await A.getByRole("tab", { name: "Historique" }).count()) await A.getByRole("tab", { name: "Historique" }).click().catch(() => null); else await A.locator('nav[aria-label="Studio"] button', { hasText: "Historique" }).click().catch(() => null); await A.waitForTimeout(2500); await cap(A, "10-historique");
     av = await h1(); const eAv = await etat();
     const ligne = A.locator("li").filter({ hasText: /vert/i }).first();
     await ligne.getByRole("button", { name: /^Annuler$/ }).first().click().catch(() => null); await A.waitForTimeout(6000);
@@ -867,9 +917,15 @@ if (CONSTRUIRE === "moteur-central") {
       await A.getByRole("tab", { name: "Discuter" }).click().catch(() => null);
       const choisirH1 = async () => { await A.getByRole("button", { name: /Sélectionner/ }).first().click().catch(() => null); await A.waitForTimeout(800); const fr = await cadre(A); await fr?.locator("h1").first().click({ force: true }).catch(() => null); await A.waitForTimeout(1500); };
       const taille = async (v) => { const z = A.locator('aside[aria-label="Propriétés"] input[aria-label="Taille"]'); await z.fill(String(v)); await z.press("Enter"); await A.waitForTimeout(5000); };
+      await A.locator('nav[aria-label="Studio"] button', { hasText: "Pages" }).click().catch(() => null);
       await choisirH1(); await cap(A, "12-studio-proprietes");
-      av = await h1(); await taille(58); ap = await h1();
+      { const fr = await cadre(A); const b = fr?.locator("main a[data-bx], main button[data-bx]").first(); await b?.click({ force: true }).catch(() => null); await A.waitForTimeout(1500); await cap(A, "12b-studio-bouton"); }
+      await choisirH1(); av = await h1(); const tT = Date.now(); await (async () => { const z = A.locator('aside[aria-label="Propriétés"] input[aria-label="Taille"]'); await z.fill("58"); await z.press("Enter"); })();
+      let vuT = null; for (let k = 0; k < 60 && !vuT; k++) { const px = await (await cadre(A))?.evaluate(() => getComputedStyle(document.querySelector("h1")).fontSize).catch(() => null); if (px === "58px") vuT = Date.now() - tT; else await A.waitForTimeout(100); }
+      console.log(`  studio : taille visible dans le canevas en ${vuT === null ? "plus de 6 s" : (vuT / 1000).toFixed(2) + " s"} après Entrée`); await A.waitForTimeout(3000); ap = await h1();
       ok(ap.version === av.version + 1 && Number(ap.css.taille) === 58, `studio : taille 58 px pour tous les écrans (${JSON.stringify(ap.css)})`);
+      await dire(A, "mets-le en italique"); await fini(A); { const g = await h1(); ok(g.bx === ap.bx && g.css.italique === true && Number(g.css.taille) === 58, `continuité : Mingoo agit sur l'élément sélectionné et garde la taille réglée à la main (${JSON.stringify(g.css)})`); ap = g; }
+      await cap(A, "12c-studio-mingoo");
       await A.getByRole("button", { name: "Téléphone" }).first().click().catch(() => null); await A.waitForTimeout(2500); await choisirH1();
       await taille(34); const e3 = await etat(); const regles = (e3.styles ?? []).filter((x) => x.bx === ap.bx);
       const mob = regles.find((x) => x.media === "mobile")?.css ?? {}, tout = regles.find((x) => x.media === "tout")?.css ?? {};
