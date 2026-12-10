@@ -480,29 +480,35 @@ export default function Idee() {
         <button onClick={() => { ecrire("bingoo-idee", null); nav("/accueil"); }} className="ml-1 text-[13.5px] font-semibold text-ink-soft underline-offset-4 hover:underline">Changer d'idée</button>
       </div>
 
-      {etat === "charge" && <div className="mt-10 flex items-center gap-3 rounded-2xl border border-line bg-white p-6"><span className="h-5 w-5 animate-spin rounded-full border-2 border-line border-t-accent" /><span className="text-[15px] text-ink-soft">{idee.type === "outil" ? "Bingoo! étudie ton idée et prépare ce qu'on verra dans la page…" : idee.type === "site" ? "Bingoo! étudie ton idée et prépare l'aperçu de ton site…" : "Bingoo! étudie ton idée et cherche ce qui marche déjà sur ce créneau…"}</span></div>}
+      {etat === "charge" && <div className="mt-10 rounded-3xl border border-line bg-white p-6"><p className="text-[11px] font-bold uppercase tracking-[.14em] text-ink-faint">Mingoo</p><div className="mt-2 flex items-center gap-3"><span className="h-5 w-5 animate-spin rounded-full border-2 border-line border-t-accent" /><span className="text-[15px] text-ink-soft">{idee.type === "outil" ? "J'étudie ton idée et je prépare ce qu'on verra dans la page…" : idee.type === "site" ? "J'ai ton idée. Je regarde maintenant comment en faire un site clair, crédible et adapté à ton activité…" : "J'ai ton idée. Je vérifie ce qu'il faut construire et ce qui existe déjà sur ce créneau…"}</span></div></div>}
       {etat === "erreur" && <div className="mt-10 rounded-2xl border border-bad/30 bg-bad/5 p-6"><p className="font-semibold">{err}</p>{/aperçu gratuit|offres payantes|Essentiel ou Pro/.test(String(err)) ? <button onClick={() => nav("/abonnement")} className="mt-3 rounded-xl bg-ink px-4 py-2 font-bold text-white">Voir Essentiel et Pro</button> : <button onClick={() => charger(reponses)} className="mt-3 rounded-xl bg-ink px-4 py-2 font-bold text-white">Réessayer</button>}</div>}
       {etat === "refus" && <div className="mt-10 rounded-2xl border border-bad/30 bg-bad/5 p-6"><p className="text-[17px] font-bold">Bingoo! ne peut pas construire cette idée.</p><p className="mt-1 text-ink-soft">{r.refus}</p><button onClick={() => { ecrire("bingoo-idee", null); nav("/accueil"); }} className="mt-4 rounded-xl bg-ink px-4 py-2 font-bold text-white">Écrire une autre idée</button></div>}
 
       {etat === "questions" && (
         <div className="mt-8 rounded-3xl border border-line bg-white p-6">
-          <p className="text-[18px] font-black" style={HF}>{r.questions.length > 1 ? "Deux précisions pour viser juste" : "Une précision pour viser juste"}</p>
-          <p className="text-[14px] text-ink-soft">Ton idée peut partir dans plusieurs directions : dis-moi laquelle.</p>
+          <p className="text-[11px] font-bold uppercase tracking-[.14em] text-ink-faint">Mingoo</p>
+          <p className="mt-2 text-[18px] font-black" style={HF}>{r.questions.length > 1 ? "J'ai compris l'idée. Il me manque juste deux précisions." : "J'ai compris l'idée. Il me manque juste une précision."}</p>
+          <p className="mt-1 text-[14px] text-ink-soft">Je te demande seulement ce qui change vraiment le résultat. Ensuite je prépare ta première direction.</p>
           <div className="mt-5 space-y-5">{r.questions.map((q) => (
             <div key={q.q}><p className="font-semibold">{q.q}</p>
               <div className="mt-2 flex flex-wrap gap-2">{q.choix.map((c) => <button key={c} aria-pressed={choix[q.q] === c} onClick={() => setChoix({ ...choix, [q.q]: c })} className={cx("rounded-full border px-4 py-2 text-[14px] font-medium transition", choix[q.q] === c ? "border-ink bg-ink text-white" : "border-line bg-white hover:border-ink-faint")}>{c}</button>)}</div>
               <input placeholder="Ou écris ta réponse…" value={q.choix.includes(choix[q.q]) ? "" : choix[q.q] ?? ""} onChange={(e) => setChoix({ ...choix, [q.q]: e.target.value })} className="mt-2 w-full max-w-md rounded-xl border border-line px-3 py-2 text-[14px] outline-none focus:border-ink" />
             </div>
           ))}</div>
-          <button disabled={r.questions.some((q) => !String(choix[q.q] ?? "").trim())} onClick={() => { const rep = r.questions.map((q) => ({ q: q.q, r: choix[q.q] })); setReponses(rep); charger(rep); }} className="mt-6 rounded-full bg-accent px-6 py-3 font-bold text-white disabled:opacity-40">Voir mon aperçu</button>
+          <button disabled={r.questions.some((q) => !String(choix[q.q] ?? "").trim())} onClick={() => { const rep = r.questions.map((q) => ({ q: q.q, r: choix[q.q] })); setReponses(rep); charger(rep); }} className="mt-6 rounded-full bg-accent px-6 py-3 font-bold text-white disabled:opacity-40">Continuer avec Mingoo</button>
         </div>
       )}
 
       {etat === "apercu" && r?.apercu && auto && !montrer && <div className="mt-10 flex items-center gap-3 rounded-2xl border border-line bg-white p-6"><span className="h-5 w-5 animate-spin rounded-full border-2 border-line border-t-accent" /><span className="text-[15px] text-ink-soft">{NOM_MASCOTTE} prépare ton atelier…</span></div>}
       {etat === "apercu" && r?.apercu && (!auto || montrer) && (() => { const ap = avecMarque(r.apercu, marque), site = idee.type === "site", outil = idee.type === "outil"; return (
         <>
-          <section className="mt-8 rounded-3xl border-2 border-ink bg-white p-5 sm:p-7">
-            <p className="text-[12px] font-bold uppercase tracking-[.14em] text-ink-faint">L'aperçu de ta première version</p>
+          <div className="mt-8 rounded-3xl border border-line bg-white p-5 sm:p-6">
+            <p className="text-[11px] font-bold uppercase tracking-[.14em] text-ink-faint">Mingoo</p>
+            <p className="mt-2 text-[17px] font-bold">J'ai préparé une première direction à partir de ton idée.</p>
+            <p className="mt-1 text-[14px] text-ink-soft">Regarde-la comme un point de départ : tu pourras ensuite me dire ce que tu veux changer, ou modifier toi-même chaque détail dans le Studio.</p>
+          </div>
+          <section className="mt-4 rounded-3xl border-2 border-ink bg-white p-5 sm:p-7">
+            <p className="text-[12px] font-bold uppercase tracking-[.14em] text-ink-faint">Ta première version</p>
             <div className={cx("mt-4 grid grid-cols-1 gap-6 [&>*]:min-w-0", idee.type === "app" && "lg:grid-cols-[400px_minmax(0,1fr)] lg:items-start")}>
               <div>
                 <label className="text-[12.5px] font-semibold text-ink-soft" htmlFor="nom-idee">{site ? "Le nom affiché sur ton site" : "Son nom"}</label>
