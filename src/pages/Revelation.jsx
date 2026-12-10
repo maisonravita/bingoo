@@ -1108,7 +1108,9 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     return () => window.removeEventListener("message", ecoute);
   }, []);
   useEffect(() => { if (studio) { if (!outil) setOutil("pointer"); if (["chat", "structure"].includes(panneau)) setPanneau("calques"); } else if (["nav", "reglages", "calques"].includes(panneau)) setPanneau("chat"); }, [studio]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { pousserOutil(); }, [studio]); // eslint-disable-line react-hooks/exhaustive-deps // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { pousserOutil(); }, [studio]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Studio : la sélection reste toujours active (l'ancien atelier quittait l'outil après chaque modification)
+  useEffect(() => { if (studio && !outil) setOutil("pointer"); }, [studio, outil]); // eslint-disable-line react-hooks/exhaustive-deps
   // Dans l'atelier, le SaaS existe déjà : pas besoin du SaaS d'origine (un SaaS lancé depuis une idée n'en a pas)
   if (!c.domaine && !(atelier && c.app)) return <Navigate to="/explorer/projets" replace />;
   // Lignes de préparation : jamais « analyse des pages de… » pour une idée (il n'y a pas de SaaS d'origine)
