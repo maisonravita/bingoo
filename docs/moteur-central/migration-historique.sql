@@ -1,4 +1,4 @@
--- Moteur central de l'atelier : historique des opérations (version finale proposée, 9 déc. 2026) — NON APPLIQUÉE EN PRODUCTION.
+-- Moteur central de l'atelier : historique des opérations (version finale proposée, 9 déc. 2026) — appliquée en production le 10 déc. 2026 (accord de Jean).
 -- Testée sur une base isolée (scripts/migration-historique.test.mjs) : application, fonctionnement, retour en arrière.
 --
 -- Ce qui change :
