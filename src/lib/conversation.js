@@ -248,6 +248,12 @@ function suite(d, brut, ctx) {
   // Réaction naturelle au dernier résultat : Mingoo garde le contexte au lieu de demander de tout reformuler.
   // Une préférence esthétique vague doit être résolue par le Design Director/IA ; le moteur conversationnel transmet donc
   // la demande précédente, la cible et la version d'avant comme contexte de correction.
+  // Critique visuelle vague : Mingoo agit comme un directeur artistique au lieu de demander à l'utilisateur de designer.
+  const critiqueVague = /^(fais mieux|ameliore|améliore|rends (?:ca|ça|le|la|les) (?:mieux|plus pro|professionnel|professionnelle)|ca fait amateur|ça fait amateur|ca fait cheap|ça fait cheap|ca fait vieux|ça fait vieux|pas assez pro|pas assez professionnel|c'est pas pro|c’est pas pro|donne lui plus d'impact|donne-lui plus d'impact|fais (?:ca|ça) plus propre)\b/;
+  if (critiqueVague.test(d)) {
+    return { manque: true, intention: "diagnostic-design", contexteDesign: { demande: der.texte, faits: der.faits ?? [], cible: der.cle ?? null, version_avant: der.version_avant ?? null, diagnosticAutonome: true }, reponse: "Je m’en occupe : je garde le fond et les fonctions, puis je corrige moi-même ce qui affaiblit le rendu." };
+  }
+
   if (/^(j'?aime pas|je n'aime pas|j'aime pas|ca me plait pas|ça me plait pas|pas fan|bof|essaie autre chose|essaye autre chose|fais autrement|autre chose)/.test(d)) {
     return { manque: true, intention: "alternative", contexteDesign: { demande: der.texte, faits: der.faits ?? [], cible: der.cle ?? null, version_avant: der.version_avant ?? null }, reponse: "Je garde ce qui fonctionne et j'essaie une autre direction." };
   }
