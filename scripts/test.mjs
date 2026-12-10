@@ -31,6 +31,7 @@ export { agendaDe } from "./${S}/app-runtime.ts";
 export { controlerSection, doublonsServices, sujetDejaTraite } from "./${S}/gen-nettoyage.ts";
 export { choisirComposition, choisirSections } from "./${S}/gen-compositions.ts";
 export { REGLES_PAGE } from "./${S}/gen-regles.ts";
+export { directionPhoto } from "./${S}/gen-images.ts";
 export { modeleDe, specReservation, specDevis, specEcriture, specCrm, specProjets, specSupport, specBoutique, specFormation, specRecrutement, specReseaux, specFormulaires, specNotes, specEstimation, specStock, specAdherents, specFidelite, specInterventions, specEmporter, specLocatif, specEspace, specAnnuaire, specEvenements, specLocation, specChantiers, specEquipe } from "./${S}/modeles.ts";
 `;
 const stubs = {
@@ -383,6 +384,13 @@ await test("direction artistique : les règles interdisent les rythmes de templa
   assert.match(regles, /franchement asymétrique/);
   assert.match(regles, /Sur mobile, ne réduis pas seulement/);
   assert.match(regles, /dernier tiers de la page doit accélérer/);
+});
+await test("photos : la direction artistique dépend du rôle dans la page", () => {
+  const hero = T.directionPhoto("hero"), detail = T.directionPhoto("detail"), video = T.directionPhoto("video");
+  assert.match(hero, /negative space for headline/);
+  assert.match(detail, /material study/);
+  assert.match(video, /camera movement/);
+  assert.notEqual(hero, detail);
 });
 console.log("Logique des applications et branchements");
 await test("un seul calendrier par logiciel : les autres écrans doivent le retirer", () => {
