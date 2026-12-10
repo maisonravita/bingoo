@@ -77,9 +77,9 @@ for (const [label, opt] of [["téléphone", devices["iPhone 13"]], ["ordinateur"
     if (!(await zone.count())) { failed++; console.log(`  ✗ nouveau client (${label}) : la création n'arrive pas directement à l'idée`); }
     else {
       await zone.fill("Un site premium pour un cabinet d'architecture à Paris");
-      const suite = journey.getByRole("button", { name: /voir l'aperçu/i });
+      const suite = journey.getByRole("button", { name: /construire avec mingoo/i });
       if (!(await suite.isEnabled())) { failed++; console.log(`  ✗ nouveau client (${label}) : impossible de poursuivre après avoir décrit l'idée`); }
-      else console.log(`  ✓ nouveau client : projet → idée → aperçu (${label})`);
+      else console.log(`  ✓ nouveau client : projet → idée → construction Mingoo (${label})`);
     }
   }
   if (jerrors.length) { failed++; console.log(`  ✗ nouveau client (${label}) : ${jerrors[0]}`); }
