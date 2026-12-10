@@ -1230,7 +1230,21 @@ export function Chantier({ ws, nav, init, atelier = false }) {
               <div key={i} className="space-y-5">
                 <Moi>{x.element && <span className="mb-1 block text-[12px] text-ink-soft">◎ {x.element}</span>}{x.moi.split("\n\nPlan validé")[0]}{x.moi.includes("\n\nPlan validé") && <span className="mt-1 block text-[12px] text-ink-soft">selon le plan validé</span>}{x.images?.length > 0 && <span className="mt-1.5 flex gap-1.5">{x.images.map((m) => <img key={m.url} src={m.url} alt="" className="h-12 w-12 rounded-lg object-cover" />)}</span>}</Moi>
                 <Bingoo>
-                  {x.etat === "plan-encours" ? <p className="flex items-center gap-2.5 text-ink-soft"><Coche ok={false} />J'écris mon plan, sans rien toucher…</p>
+                  {x.etat === "variantes-encours" ? <p className="flex items-center gap-2.5 text-ink-soft"><Coche ok={false} />J'explore trois directions, sans toucher à ton site…</p>
+                    : x.etat === "variantes" ? <div>
+                      <div className="mb-3"><p className="text-[11.5px] font-semibold uppercase tracking-wider text-ink-faint">Design Director · 3 directions</p><p className="mt-1 text-[13.5px] text-ink-soft">{x.plan?.resume}</p></div>
+                      <div className="grid gap-2.5">
+                        {(x.plan?.variantes ?? []).map((v, vk) => <div key={v.id ?? vk} className="rounded-xl border border-line bg-[#FCFBF9] p-3.5 transition hover:border-[#9DB7EA]">
+                          <div className="flex items-start justify-between gap-3"><div><p className="font-semibold">{v.nom}</p><p className="mt-0.5 text-[12.5px] leading-relaxed text-ink-soft">{v.promesse}</p></div><span className="rounded-full bg-white px-2 py-1 text-[10.5px] font-semibold uppercase tracking-wide text-ink-faint">{vk + 1}/3</span></div>
+                          <ul className="mt-2.5 space-y-1 text-[12.5px] text-ink-soft">{(v.etapes ?? []).map((e, k) => <li key={k} className="flex gap-2"><span className="text-[#1765E8]">•</span><span>{e}</span></li>)}</ul>
+                          {v.mobile && <p className="mt-2 border-t border-line pt-2 text-[11.5px] text-ink-faint"><b className="text-ink-soft">Téléphone :</b> {v.mobile}</p>}
+                          <button disabled={occupe} onClick={() => { const a = x.attente; setEchanges((l) => l.map((y, j) => j === i ? { ...y, etat: "variantes-lance", varianteChoisie: v.nom } : y)); envoyer(`Applique la direction « ${v.nom} » choisie dans l'exploration de design. ${v.consigne}\n\nExigence : conserve tous les faits, liens et fonctionnalités. Le résultat doit être cohérent sur ordinateur et téléphone.`, a?.ecran || "", { texte: v.consigne, ecran: a?.ecran, images: [], element: a?.element, ia: true }); }} className="mt-3 rounded-lg bg-ink px-3.5 py-1.5 text-[12.5px] font-semibold text-white disabled:opacity-40">Construire cette direction</button>
+                        </div>)}
+                      </div>
+                      <p className="mt-2.5 text-[11.5px] text-ink-faint">Aucune proposition n'a encore modifié le projet.</p>
+                    </div>
+                    : x.etat === "variantes-lance" ? <p className="text-[13px] text-ink-soft">Direction <b>{x.varianteChoisie}</b> choisie · construction lancée ↓</p>
+                    : x.etat === "plan-encours" ? <p className="flex items-center gap-2.5 text-ink-soft"><Coche ok={false} />J'écris mon plan, sans rien toucher…</p>
                     : x.etat === "plan" || x.etat === "plan-lance" ? <div className="rounded-xl border border-line bg-[#FCFBF9] p-3.5">
                       <p className="text-[11.5px] font-semibold uppercase tracking-wider text-ink-faint">Mon plan</p>
                       <p className="mt-1 font-medium">{x.plan.resume}</p>
@@ -1393,11 +1407,16 @@ export function Chantier({ ws, nav, init, atelier = false }) {
         vue={vue} setVue={setVue} annuler={() => envoyer("annule")} retablir={() => envoyer("rétablis")} lienOuvrir={lien}
         partager={<BoutonPartager lien={lien} nom={nom} estSite={estSite} app={app} action={async (corps) => { try { await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, ...corps }); await recharger(); if (corps.quoi === "abandonner") setCle((k) => k + 1); } catch (x) { setEchanges((l) => [...l, { moi: corps.quoi === "publier" ? "Publier mes changements" : "Mode brouillon", etat: "ko", erreur: x.message }]); } }} />}
         quitter={() => nav("/explorer/projets")}
-        variantes={() => {
+        variantes={async () => {
+          if (occupe || !fini) return;
           const texte = briefVariantes({ page: pageActive, element: element?.description ?? null, nombre: 3 });
-          setModePlan(true);
-          setDemande(texte);
-          setTimeout(() => { saisieRef.current?.focus(); saisieRef.current?.setSelectionRange?.(texte.length, texte.length); }, 30);
+          const n = echanges.length, el0 = element;
+          setPanneau("chat");
+          setEchanges((l) => [...l, { moi: "Propose-moi 3 variantes de design", element: el0?.description, etat: "variantes-encours" }]);
+          try {
+            const p = await fn("r/saas-app-plan", { workspace_id: ws.id, app_id: app.id, demande: texte, ecran: pageActive || null, element: el0?.description ?? null, variantes: true });
+            setEchanges((l) => l.map((x, k) => k === n ? { ...x, etat: "variantes", plan: p, attente: { texte, ecran: pageActive, images: [], element: el0 } } : x));
+          } catch (x) { setEchanges((l) => l.map((y, k) => k === n ? { ...y, etat: "ko", erreur: x.message } : y)); }
         }}
         panneau={panneau} setPanneau={setPanneau} focusMingoo={demande}
         contexte={`${contexteMingoo}${vue === "tel" ? " · vue téléphone" : vue === "tab" ? " · vue tablette" : ""}`}
