@@ -407,6 +407,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
   const [echanges, setEchanges] = useState([]); // modifications demandées après la mise en ligne
   const parcours = useMemo(() => parcoursMingoo(), []);
   const [relaisMingoo, setRelaisMingoo] = useState(() => parcours?.idee ? parcours : null);
+  const arriveeFraiche = !atelier || (parcours?.etape === "studio-pret" && parcours?.app_id === c.app?.id);
   // Demande préparée ailleurs (la mise à jour du mois, page Mon site) : pré-remplie une fois, jamais envoyée sans le membre
   const [demande, setDemande] = useState(() => { try { const t = sessionStorage.getItem("bingoo-demande") ?? ""; sessionStorage.removeItem("bingoo-demande"); return t; } catch { return ""; } });
   const [ecran, setEcran] = useState("");
@@ -1184,7 +1185,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
           <div ref={fil} hidden={atelier && !studio && panneau !== "chat"} className="st-fil min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-5">
             {atelier ? (
               <Bingoo>
-                <p>{studio ? <>{relaisMingoo?.idee ? <>On continue sur <b>{relaisMingoo.nom || nom || quoiProjet}</b>. J'ai gardé ton idée en tête. </> : null}J'ai terminé la construction et mes vérifications. Sélectionne un élément ou dis-moi simplement ce que tu veux améliorer, je m'en occupe.</> : <>Bienvenue dans l'atelier de <b>{nom || quoiProjet}</b>. {fini ? "Essaie-le à droite, puis dis-moi ce que tu veux changer, en une phrase." : "J'ouvre ton SaaS…"}</>}</p>
+                <p>{studio ? <>{relaisMingoo?.idee ? <>On continue sur <b>{relaisMingoo.nom || nom || quoiProjet}</b>. J'ai gardé ton idée en tête. </> : null}{arriveeFraiche ? "J'ai terminé la construction et mes vérifications. " : "Ton projet est prêt. "}Sélectionne un élément ou dis-moi simplement ce que tu veux améliorer, je m'en occupe.</> : <>Bienvenue dans l'atelier de <b>{nom || quoiProjet}</b>. {fini ? "Essaie-le à droite, puis dis-moi ce que tu veux changer, en une phrase." : "J'ouvre ton SaaS…"}</>}</p>
                 {fini && estSite && Array.isArray(spec?.site?.a_renseigner) && spec.site.a_renseigner.length > 0 && <div className="mt-3 space-y-1.5">{spec.site.a_renseigner.map((x) => <button key={x.id} type="button" onClick={() => { setDemande(x.phrase); setPanneau("chat"); setTimeout(() => { saisieRef.current?.focus(); const n = x.phrase.length; saisieRef.current?.setSelectionRange?.(n, n); }, 30); }} className="flex w-full items-center justify-between gap-3 rounded-lg border border-[#E7C98B] bg-[#FFF8E8] px-3 py-2 text-left text-[13px] font-medium text-[#7A5600] hover:border-[#C9A24D]"><span>À faire : {x.texte}</span><span className="shrink-0 underline">Renseigner</span></button>)}</div>}
                 {fini && <div className="mt-3 flex flex-wrap gap-1.5">{(estSite ? IDEES_SITE : IDEES_SAAS).slice(0, studio ? 3 : 99).map((x) => <button key={x} onClick={() => { setEcran(""); envoyer(x); }} disabled={occupe} className="rounded-full border border-line bg-white px-3 py-1.5 text-[12.5px] font-medium hover:border-ink-faint disabled:opacity-50">{x}</button>)}</div>}
               </Bingoo>
