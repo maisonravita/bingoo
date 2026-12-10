@@ -71,6 +71,8 @@ const { typeDe } = await import("../src/pages/Landing.jsx");
 for (const [phrase, attendu] of [
   ["fais quelque chose pour mon magasin de vêtements", "site"],
   ["je veux une présence en ligne pour ma boulangerie", "site"],
+  ["je veux un site pour mon restaurant", "site"],
+  ["fais-moi quelque chose pour mon restaurant avec la carte et les horaires", "site"],
   ["un logiciel de gestion pour mon magasin", "saas"],
 ]) {
   const obtenu = typeDe(phrase);
