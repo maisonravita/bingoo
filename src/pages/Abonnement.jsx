@@ -299,7 +299,9 @@ export default function Abonnement() {
     setBusy(periode ?? plan ?? pack ?? route);
     try {
       let retour = ""; try { retour = route === "billing-checkout" ? (sessionStorage.getItem("bingoo-page-avant-paiement") ?? "") : ""; } catch { /* rien */ }
-      if (/^\/(explorer\/(idee|revelation|nouveau)|$)/.test(retour)) retour = "";
+      // Après paiement, reprendre exactement là où le client travaillait (Studio, création, projet…).
+      // Ne jamais renvoyer vers Tarifs simplement parce que la page d'origine était Revelation.
+      if (!/^\/[A-Za-z0-9/_-]{1,120}$/.test(retour) || retour.startsWith("/abonnement")) retour = "";
       const r = await fn(route, { workspace_id: ws.id, plan, yearly, pack, periode, retour });
       // Changement de formule sur place (Lancer → Lancer Pro) : pas de page de paiement, la différence est facturée au prorata
       if (r?.change) { toast("C'est fait : ta formule est changée."); setTimeout(() => window.location.reload(), 900); return; }

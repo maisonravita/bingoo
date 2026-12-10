@@ -279,8 +279,16 @@ export default function Layout({ children }) {
   useEffect(() => {
     if (!loc.pathname.startsWith("/abonnement")) { try { sessionStorage.setItem(PAGE_AVANT_PAIEMENT, loc.pathname); } catch { /* navigation privée */ } }
     const q = new URLSearchParams(loc.search);
-    if (["/abonnement", "/explorer/idee", "/explorer/revelation"].some((p) => loc.pathname.startsWith(p))) return;
-    if (q.get("paiement") === "ok") { toastRetour("Paiement confirmé, merci ! Ton abonnement s'active dans quelques secondes.", "good"); setTimeout(() => reload?.(), 4000); setTimeout(() => reload?.(), 10000); navRetour(loc.pathname, { replace: true }); }
+    if (q.get("paiement") !== "ok") return;
+    // Retour Stripe : même dans le Studio, confirmer tout de suite puis resynchroniser abonnement + compteurs.
+    // Le webhook peut mettre quelques secondes : plusieurs lectures courtes évitent le faux « paiement fait mais quota toujours bloqué ».
+    toastRetour("Paiement confirmé, merci ! Je réactive ton espace…", "good");
+    [800, 2500, 5000, 9000].forEach((ms) => setTimeout(() => {
+      reload?.();
+      try { window.dispatchEvent(new Event("bingoo-credits")); } catch { /* ancien navigateur */ }
+    }, ms));
+    const propre = new URLSearchParams(loc.search); propre.delete("paiement");
+    navRetour({ pathname: loc.pathname, search: propre.toString() ? `?${propre.toString()}` : "" }, { replace: true });
   }, [loc.pathname, loc.search]); // eslint-disable-line react-hooks/exhaustive-deps
   const [more, setMore] = useState(false);
   const [fb, setFb] = useState(false);

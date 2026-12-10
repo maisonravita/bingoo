@@ -1,0 +1,34 @@
+name: Bingoo PR Check
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bingoo-pr-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  FUNCTIONS: "a i k m n o r t x"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - name: Installer
+        run: npm ci
+      - name: Tests automatiques
+        run: node scripts/test.mjs
+      - name: Noms non définis
+        run: bash scripts/check-names.sh
+      - name: Construction des fonctions
+        run: for f in $FUNCTIONS; do node scripts/build-fn.mjs $f; node --check bundles/$f.js; done
+      - name: Construction du site
+        run: npm run build:site

@@ -708,7 +708,26 @@ export async function saasModifierEcran(appId: string, ecranId: string, demande:
   const avant = enAttente?._modif?.liste ?? (enAttente?._modif ? [enAttente._modif] : []);
   delete spec._modif;
   const ecrans0 = (spec.ecrans ?? []) as any[];
+  const demandeDesign = /\\b(ameliore|améliore|embellis|premium|haut de gamme|professionnel|pro|moderne|elegant|élégant|design|web ?design|refais|retravaille|revois|waw|wow|plus beau|plus propre|plus classe|apple|microsoft|stripe|linear|vercel|framer|direction artistique|directeur artistique)\\b/i.test(demande);
+  const missionDesign = demandeDesign ? `
+MISSION DESIGN SENIOR — Tu agis comme un directeur artistique et product designer web avec plus de 20 ans d'expérience.
+Tu ne te contentes PAS d'exécuter littéralement la phrase. Tu diagnostiques d'abord ce qui empêche le rendu d'être professionnel, puis tu prescris une composition cohérente.
+Standard attendu : niveau de finition d'une excellente équipe produit (hiérarchie évidente, grille rigoureuse, rythme vertical, espaces généreux mais utiles, typographie maîtrisée, contraste accessible, CTA priorisés, composants cohérents, iconographie sobre, images pertinentes, détails soignés, responsive réellement recomposé).
+Principes :
+- une intention visuelle claire par écran/section ; pas d'effets décoratifs gratuits ;
+- 1 action principale évidente ; secondaires visuellement subordonnées ;
+- titres courts et puissants, largeur de lecture maîtrisée, corps lisible ;
+- espacements fondés sur une échelle cohérente et alignements nets ;
+- palette contenue : neutres + accent ; contraste suffisant ; pas de dégradés/ombres systématiques ;
+- cartes, rayons, bordures et boutons cohérents entre eux ;
+- desktop ET téléphone : sur mobile, simplifier/recomposer plutôt que seulement réduire ;
+- préserver tous les faits métier, prix, liens, formulaires et fonctions existants sauf demande contraire ;
+- ne jamais inventer avis, clients, chiffres, récompenses ou ancienneté ;
+- si l'utilisateur cite Apple, Microsoft, Stripe, Linear, Vercel ou Framer : reprendre des PRINCIPES de qualité (clarté, précision, rythme), jamais copier leur marque, leurs textes ou leur identité.
+Pour une demande globale ("rends le site premium", "améliore le design", "refais la homepage"), traite en priorité les 3 à 4 sections qui ont le plus d'impact visuel, en commençant par le hero/navigation si présents. Chaque consigne de section doit préciser : hiérarchie, composition/grille, spacing, typographie, CTA, traitement visuel et comportement mobile. Ne réponds jamais par une simple couleur ou une simple police si le problème est global.
+` : "";
   const plan = await askJson<any>(`Tu es l'atelier de Bingoo! : tu transformes la demande d'un utilisateur sur SON SaaS en actions précises.
+${missionDesign}
 SaaS « ${spec.nom} » — ${spec.pitch ?? ""}
 Réglages actuels : police du texte ${spec.police ?? (POLICES_ALLURE[spec.style] ?? POLICES_ALLURE.moderne)[0]}, police des titres ${spec.police_titres ?? spec.police ?? (POLICES_ALLURE[spec.style] ?? POLICES_ALLURE.moderne)[1]}, couleur ${spec.couleur}, style ${spec.style ?? "moderne"}, fond ${spec.fond ?? "blanc"}, forme ${spec.forme ?? "arrondi"}, disposition ${spec.disposition ?? "barre"}, slogan « ${spec.slogan ?? ""} », cible « ${spec.cible_courte ?? ""} ».
 Site : problème « ${spec.probleme ?? ""} » ; atouts ${JSON.stringify((spec.atouts ?? []).slice(0, 6))} ; FAQ ${JSON.stringify((spec.faq ?? []).slice(0, 6))} ; formules ${JSON.stringify((spec.formules ?? []).slice(0, 3))}.
@@ -731,6 +750,16 @@ AJOUTER, RETIRER OU CHANGER UN ÉLÉMENT D'UNE LISTE (un plat ou un taco de la c
 LIMITES : les SaaS de Bingoo! envoient de vrais e-mails (tout de suite ou programmés), font des PDF, utilisent l'IA, stockent des fichiers et des images, ont des pages publiques et l'abonnement au SaaS par Stripe. Ils ne savent PAS : envoyer des SMS ou passer des appels, envoyer des notifications sur téléphone, encaisser un paiement par carte dans un écran (paiement des clients de l'utilisateur), faire de la visioconférence, se connecter à un autre service (Google Agenda, réseaux sociaux, logiciel comptable, WhatsApp…), publier automatiquement sur les réseaux, lire un code-barres. Si la demande en touche une, ne fais jamais semblant : mets-la dans impossible et fais l'alternative la plus proche (ex. rappel par SMS → rappel par e-mail programmé ; paiement en ligne → lien de paiement saisi par l'utilisateur et statut « payé »).
 Un changement de couleur, de police, d'allure, de nom, de textes du site ou de prix ne demande AUCUN écran. Rends {} pour ce qui ne change pas.`, { fast: true, maxTokens: 2500, images }).catch((x) => { console.error("atelier plan", x?.message ?? x); if (/pause|plafond|crédit/i.test(String(x?.message ?? x))) throw x; return { ecrans: [{ id: ecranId, consigne: demande }] }; });
   const faits: string[] = [], rates: string[] = [];
+  // Direction artistique : une demande créative globale sur un site sur mesure doit réellement toucher la page.
+  // Si le planificateur n'a proposé aucune section, on sélectionne les sections à plus fort impact plutôt que de laisser
+  // la demande tomber dans un simple réglage de couleur/police.
+  if (demandeDesign && spec.type === "site" && spec.site?.page?.sections?.length && plan && typeof plan === "object" && !(Array.isArray(plan.page) && plan.page.length)) {
+    const sectionsDesign = (spec.site.page.sections ?? []).filter((x: any) => x?.id && !/footer|legal|mentions/i.test(String(x.id))).slice(0, 4);
+    plan.page = sectionsDesign.map((x: any) => ({ action: "modifier", id: x.id, consigne: `${demande}
+Direction artistique senior : recompose cette section si nécessaire. Corrige hiérarchie, grille, alignements, rythme vertical, densité, typographie, CTA et détails visuels. Préserve les faits, liens et fonctionnalités. Le téléphone doit être pensé séparément : empilement logique, marges adaptées, textes lisibles, aucun débordement.` }));
+    // Une refonte globale ne doit pas se réduire à un changement de preset.
+    delete plan.site_web;
+  }
   // Test du 3 déc. 2026 : le planificateur range parfois les actions de page sous « actions », « sections » ou
   // « modifications » au lieu de « page » ; elles étaient ignorées (« n'a pas pu être écrite »)
   if (plan && typeof plan === "object" && !(Array.isArray(plan.page) && plan.page.length)) {

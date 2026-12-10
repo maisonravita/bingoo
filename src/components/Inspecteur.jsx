@@ -167,7 +167,7 @@ export default function Inspecteur({ element, regle, regleMobile, regleOrdi, mob
             {bouton && <Ligne libelle="Gabarit"><Segments valeur={tailleBouton} changer={(k) => set(TAILLES_BOUTON[k])} options={[["S", "S", "Petit bouton"], ["M", "M", "Bouton moyen"], ["L", "L", "Grand bouton"]]} /></Ligne>}
             {bouton && <Ligne libelle="Largeur"><Segments valeur={r.largeur === "100%" ? "pleine" : "auto"} changer={(v) => set({ largeur: v === "pleine" ? "100%" : null })} options={[["auto", "Auto"], ["pleine", "Pleine"]]} /></Ligne>}
           </Groupe>}
-          {!element.texte && !bouton && <Groupe titre="Style"><Ligne libelle="Fond"><Couleur libelle="Fond" valeur={r.fond} actuel={element.fond} changer={(c) => set({ fond: c })} retirer /></Ligne></Groupe>}
+          {!element.texte && !bouton && !element.image && <Groupe titre="Style"><Ligne libelle="Fond"><Couleur libelle="Fond" valeur={r.fond} actuel={element.fond} changer={(c) => set({ fond: c })} retirer /></Ligne></Groupe>}
           <Groupe titre="Bordure et ombre">
             <Ligne libelle="Arrondi"><Nombre libelle="Arrondi des coins" valeur={num(r.arrondi)} min={0} max={200} changer={(n) => set({ arrondi: n })} /></Ligne>
             <Ligne libelle="Bordure"><Segments valeur={bordOn ? "oui" : "non"} changer={(v) => (v === "oui" ? !bordOn && set({ bordure: `2px ${hex(element.couleur) ?? "#111111"}` }) : bordOn && set({ bordure: "aucune" }))} options={[["non", "Aucune"], ["oui", "Pleine"]]} /></Ligne>

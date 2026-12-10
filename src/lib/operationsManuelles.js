@@ -47,7 +47,11 @@ export function opStyle(el, reglages, media = "tout") {
   // moteur les vérifie et refuse ce qui n'est pas valide
   for (const k of ["italique", "majuscules", "align", "arrondi", "bordure", "ombre", "padding", "largeur", "hauteur", "marge_haut", "marge_bas", "marge_gauche", "marge_droite", "espacement"]) if (k in r) css[k] = r[k] ?? null;
   if (!Object.keys(css).length) return null;
-  return { op: "style", cible: { page: el.page || "accueil", section: el.section ?? "", tag: el.tag ?? "div", index: 0, texte: el.texte ?? "", bx: el.bx }, media: ["mobile", "ordi"].includes(media) ? media : "tout", css, fait: "élément retouché" };
+  const noms = { couleur: "couleur", fond: "fond", taille: "taille", poids: "épaisseur", cache: "affichage", cadrage: "cadrage", italique: "italique", majuscules: "majuscules", align: "alignement", arrondi: "coins", bordure: "bordure", ombre: "ombre", padding: "espacement intérieur", largeur: "largeur", hauteur: "hauteur", marge_haut: "marge haute", marge_bas: "marge basse", marge_gauche: "marge gauche", marge_droite: "marge droite", espacement: "espacement des lettres" };
+  const k = Object.keys(css)[0], v = css[k], cible = court(el.texte || el.description || (el.tag === "img" ? "Image" : el.tag || "élément"), 34);
+  const valeur = k === "taille" && Number.isFinite(v) ? `${v} px` : k === "poids" && Number.isFinite(v) ? String(v) : typeof v === "boolean" ? (v ? "activé" : "désactivé") : v == null ? "réinitialisé" : String(v);
+  const suffixe = media === "mobile" ? " · téléphone" : media === "ordi" ? " · ordinateur" : "";
+  return { op: "style", cible: { page: el.page || "accueil", section: el.section ?? "", tag: el.tag ?? "div", index: 0, texte: el.texte ?? "", bx: el.bx }, media: ["mobile", "ordi"].includes(media) ? media : "tout", css, fait: `${cible} : ${noms[k] ?? k} ${valeur}${suffixe}` };
 }
 
 // ───── Les autres gestes de l'atelier, chacun traduit dans l'opération du moteur que produit la phrase équivalente

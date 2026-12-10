@@ -5,6 +5,7 @@ import { PanneauStructure, PanneauHistorique, PanneauNavigation, BandeauHistoriq
 import Inspecteur, { ReglagesSite } from "../components/Inspecteur.jsx";
 import { moteurCentral } from "../lib/atelierIds.js";
 import Studio from "../components/studio/Studio.jsx";
+import { briefVariantes } from "../lib/designDirector.js";
 import Calques from "../components/studio/Calques.jsx";
 import * as OpsM from "../lib/operationsManuelles.js";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -738,17 +739,23 @@ export function Chantier({ ws, nav, init, atelier = false }) {
 
   // Une modification demandée dans la conversation : écrite, puis mise en ligne, puis l'aperçu se recharge
   // L'inventaire de ce que l'aperçu affiche (éléments, parties, styles calculés), demandé à la page elle-même
-  const inventaireApercu = (page) => new Promise((res) => {
-    const id = Math.random().toString(36).slice(2), fin = setTimeout(() => { removeEventListener("message", ecoute); res(null); }, 2500);
-    function ecoute(e) { if (e.source === cadreRef.current?.contentWindow && e.data?.type === "bingoo-atelier-inventaire" && e.data.id === id) { clearTimeout(fin); removeEventListener("message", ecoute); res(e.data); } }
-    addEventListener("message", ecoute);
-    try { cadreRef.current?.contentWindow?.postMessage({ type: "bingoo-atelier-inventaire", id, page }, "*"); } catch (_) { clearTimeout(fin); res(null); }
-  });
+  const inventaireRef = useRef({ page: null, at: 0, data: null });
+  const inventaireApercu = (page, frais = false) => {
+    const p = page ?? pageActive ?? "accueil", memo = inventaireRef.current;
+    // Mingoo enchaîne souvent plusieurs commandes sur la même vue : l'arbre du canevas est stable entre deux écritures.
+    if (!frais && memo.data && memo.page === p && Date.now() - memo.at < 5000) return Promise.resolve(memo.data);
+    return new Promise((res) => {
+      const id = Math.random().toString(36).slice(2), fin = setTimeout(() => { removeEventListener("message", ecoute); res(null); }, 1200);
+      function ecoute(e) { if (e.source === cadreRef.current?.contentWindow && e.data?.type === "bingoo-atelier-inventaire" && e.data.id === id) { clearTimeout(fin); removeEventListener("message", ecoute); inventaireRef.current = { page: e.data.page ?? p, at: Date.now(), data: e.data }; res(e.data); } }
+      addEventListener("message", ecoute);
+      try { cadreRef.current?.contentWindow?.postMessage({ type: "bingoo-atelier-inventaire", id, page: p }, "*"); } catch (_) { clearTimeout(fin); removeEventListener("message", ecoute); res(null); }
+    });
+  };
   // Atelier sans IA : la demande est comprise et faite par le moteur de commandes (aucun appel d'IA, aucun crédit).
   // Rend true si la demande a été prise en charge (faite, question posée, refus expliqué), false pour la laisser à l'IA.
   // Vérifie dans l'aperçu rechargé que ce qui a été enregistré se voit vraiment (avant d'annoncer « fait »)
   const verifierApercu = async (ops) => {
-    await attendre(900); let inv = null; for (let k = 0; k < 6 && !inv; k++) { inv = await inventaireApercu(); if (!inv) await attendre(1200); }
+    let inv = null; for (let k = 0; k < 3 && !inv; k++) { inv = await inventaireApercu(undefined, true); if (!inv) await attendre(350); }
     if (!inv) return null;
     const tx = (inv.elements ?? []).map((e) => e.texte).join(" \n ");
     for (const o of ops) if (o.op === "texte" && (!o.page || o.page === inv.page) && o.apres && !(o.exclure ?? []).includes(inv.page) && !tx.includes(String(o.apres).trim().slice(0, 40))) return false;
@@ -823,7 +830,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     if (sp?.type !== "site" || !sp?.site?.page?.sections) return false;
     setDemande(""); // la phrase quitte la zone de saisie tout de suite (pas de double envoi pendant la lecture de l'aperçu)
     // L'aperçu peut être en train de se recharger : on réessaie quelques secondes ; jamais de bascule vers l'IA
-    let inv = null; for (let k = 0; k < 5 && !inv; k++) { inv = await inventaireApercu(opts.page); if (!inv) await attendre(1500); }
+    let inv = null; for (let k = 0; k < 3 && !inv; k++) { inv = await inventaireApercu(opts.page); if (!inv) await attendre(400); }
     if (!inv) { setEchanges((l) => [...l, { moi: opts.affiche ?? t, element: el?.description, etat: "inconnu", morceau: "", info: "", images: imgs, el, apercu: true }]); setDemande(""); return true; }
     const pages = (sp.site.pages ?? []).map((p) => ({ slug: p.slug, titre: p.titre, menu: p.menu !== false }));
     const cachees = (sp.site.page.sections ?? []).filter((s) => s.cache).map((s) => ({ id: s.id, titre: s.id }));
@@ -845,7 +852,12 @@ export function Chantier({ ws, nav, init, atelier = false }) {
       if (change && Array.isArray(r.faits)) r.faits = r.faits.map((f) => `${f} (téléphone seulement)`);
     }
     // Ce que le moteur sans IA ne comprend pas, ou ne sait pas faire, part vers l'IA quand elle est disponible ; sinon il le dit
-    if ((r.inconnu || r.manque) && r.sujet !== "video" && ctx.faits?.ia_disponible) { attenteRef.current = null; relaisRef.current = { texte: t, reponse: r.reponse, choix: r.choix }; return false; }
+    if ((r.inconnu || r.manque) && r.sujet !== "video" && ctx.faits?.ia_disponible) {
+      attenteRef.current = null;
+      const designCtx = r.contexteDesign ? `\n\nCONTEXTE À CONSERVER : la demande précédente était « ${r.contexteDesign.demande ?? ""} ». ${r.contexteDesign.faits?.length ? `Le dernier résultat a fait : ${r.contexteDesign.faits.join(" ; ")}.` : ""} L'utilisateur réagit à CE résultat : ne lui demande pas de reformuler et ne repars pas de zéro.` : "";
+      relaisRef.current = { texte: t + designCtx, reponse: r.reponse, choix: r.choix };
+      return false;
+    }
     const n = echanges.length, ajouter = (o) => setEchanges((l) => [...l, { moi: opts.affiche ?? t, element: el?.description, sansIA: true, ...o }]);
     setDemande(""); setJointes([]);
     // Une suite (« celui du bas », « pareil sur la page Tarifs », « finalement sur mobile seulement ») : la demande est rejouée
@@ -907,10 +919,13 @@ export function Chantier({ ws, nav, init, atelier = false }) {
       if (opts.remplace && pileAnnuler.current.length) pileAnnuler.current.pop();
       pileAnnuler.current.push({ avant: opts.depuis ?? res.version_avant, apres: res.version, version_avant: opts.depuis ?? res.version_avant, faits: r.faits, texte: t, ops: r.ops, cle: elCible?.cle ?? null, candidats: opts.candidats ?? [] , operation: res.operation ?? null}); pileRetablir.current = [];
       if (elCible) derniereCible.current = { el: elCible };
-      maj({ etat: "encours-sansia" }); await recharger();
-      if (r.apercu) { setVue(r.apercu === "mobile" ? "tel" : "ordi"); await attendre(1200); }
-      const vu = await verifierApercu(r.ops);
-      maj({ etat: "ok", faits: r.faits, sansIA: true, annulable: true, ...(vu === false ? { avertissement: "C'est enregistré, mais je ne le vois pas encore dans l'aperçu : recharge-le pour vérifier." } : {}) });
+      inventaireRef.current = { page: null, at: 0, data: null };
+      maj({ etat: "ok", faits: r.faits, sansIA: true, annulable: true });
+      // L'enregistrement est confirmé par le moteur central : on ne bloque plus la réponse utilisateur sur la vérification visuelle.
+      // Le contrôle du canevas continue derrière et ne remonte qu'un écart réel.
+      await recharger();
+      if (r.apercu) setVue(r.apercu === "mobile" ? "tel" : "ordi");
+      verifierApercu(r.ops).then((vu) => { if (vu === false) maj({ avertissement: "C'est enregistré, mais je ne le vois pas encore dans l'aperçu : recharge-le pour vérifier." }); }).catch(() => null);
     } catch (e) { maj({ etat: "ko", erreur: e.message }); } finally { setOccupe(false); }
     return true;
   };
@@ -958,7 +973,9 @@ export function Chantier({ ws, nav, init, atelier = false }) {
           if (data.brouillon?._modif) await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "brouillon-valider" });
           const { data: frais } = await supabase.from("saas_apps").select("id, slug, statut, etape, erreur, spec, brouillon, domaine, domaine_statut, version, verif, publie, publie_at").eq("id", app.id).maybeSingle();
           setApp(frais ?? data); setCle((k) => k + 1);
-          maj({ etat: "ok", credit: r?.credit, faits: fait?.faits ?? [], rates: fait?.rates ?? [], versionAvant, publieA: fait ? new Date(Date.now() - 5000).toISOString() : null });
+          // Le brouillon vient seulement d'être confié au robot : ne jamais dire « terminé » avant son verdict.
+          // Le robot teste le rendu, répare jusqu'à 2 fois si nécessaire, puis publie ou refuse sans exposer une version cassée.
+          maj({ etat: frais?.brouillon?._test?.phase === "en_cours" ? "verification" : "ok", credit: r?.credit, faits: fait?.faits ?? [], rates: fait?.rates ?? [], versionAvant, verificationAt: Date.now(), publieA: fait ? new Date(Date.now() - 5000).toISOString() : null });
           return;
         }
       }
@@ -986,6 +1003,23 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     return () => clearInterval(t);
   }, [testEnCours, app?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Mingoo n'annonce « terminé » qu'après le verdict du robot de pré-publication.
+  // Si le robot refuse malgré ses réparations, le membre voit une explication simple ; la version cassée n'a jamais été publiée.
+  useEffect(() => {
+    if (testEnCours) return;
+    const dernier = app?.verif?.dernier_atelier;
+    if (!dernier?.at) return;
+    const at = new Date(dernier.at).getTime();
+    setEchanges((l) => l.map((x) => {
+      if (x.etat !== "verification" || !x.verificationAt || at + 2000 < x.verificationAt) return x;
+      if (dernier.annule) {
+        const erreurs = (dernier.erreurs ?? []).map((e) => String(e?.erreur ?? "")).filter(Boolean);
+        return { ...x, etat: "verification-refusee", erreur: erreurs[0] ? `J'ai détecté un problème après la modification : ${erreurs[0]}` : "J'ai détecté un problème après la modification. Je ne l'ai pas mise en ligne.", faits: [] };
+      }
+      return { ...x, etat: "ok", verificationOk: true };
+    }));
+  }, [testEnCours, app?.verif?.dernier_atelier?.at]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // La file avance toute seule : dès que Bingoo! est libre (construction finie, rien en test), la demande suivante part
   useEffect(() => {
     if (!file.length || occupe || !fini || testEnCours || !app) return;
@@ -998,14 +1032,14 @@ export function Chantier({ ws, nav, init, atelier = false }) {
   // Outil Sélectionner sur un site construit par Bingoo! : même moteur que le chat (règles de style par identifiant, déplacement
   // réel dans le HTML), même historique, même annulation, même contrôle de version. L'aperçu montre la retouche tout de suite.
   const aReselectionner = useRef(null);
-  const geste = (ops, libelle, cleGeste, { recharge = false } = {}) => enFile(async () => {
+  const geste = (ops, libelle, cleGeste, { recharge = false, optimiste = false } = {}) => enFile(async () => {
     try {
       const res = await fnAtelier({ workspace_id: ws.id, app_id: app.id, quoi: "commandes", ops, source: "manuel", cle_geste: String(cleGeste ?? "").slice(0, 40), version_attendue: versionRef.current ?? app.version ?? 0 });
       if (Number.isInteger(res?.version)) { versionRef.current = res.version; setApp((a) => (a ? { ...a, version: res.version } : a)); }
       pileAnnuler.current.push({ avant: res.version_avant, apres: res.version, version_avant: res.version_avant, faits: res.faits?.length ? res.faits : [libelle], texte: libelle, ops, cle: null, candidats: [], operation: res.operation ?? null }); pileRetablir.current = [];
       majConso();
       if (recharge) { if (element?.bx) aReselectionner.current = element.bx; await recharger(); }
-    } catch (x) { setEchanges((l) => [...l, { moi: libelle, etat: "ko", erreur: x.message }]); if (/modifié ailleurs/.test(x.message)) await recharger(); }
+    } catch (x) { setEchanges((l) => [...l, { moi: libelle, etat: "ko", erreur: x.message }]); if (optimiste || /modifié ailleurs/.test(x.message)) { await recharger(); setCle((k) => k + 1); } }
   });
   // Les autres gestes de l'outil Sélectionner (italique, majuscules, alignement, coins, bordure, ombre, lien, dupliquer,
   // supprimer) : chacun est l'opération du moteur central que produit la phrase équivalente dans le chat
@@ -1013,7 +1047,23 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     if (!central || !element?.bx) return;
     const el = { bx: element.bx, page: element.page, section: element.section, tag: element.tag, texte: "" };
     const L = { italique: "Italique", majuscules: "Majuscules", align: "Alignement", arrondi: "Coins", bordure: "Bordure", ombre: "Ombre", couleur: "Couleur", fond: "Fond", taille: "Taille", poids: "Épaisseur", espacement: "Espacement des lettres", padding: "Espacement intérieur", marge_haut: "Marge", marge_bas: "Marge", largeur: "Largeur", hauteur: "Hauteur", cache: "Affichage" };
-    if (genre === "style") { const k = Object.keys(valeur)[0], op = opStyle(el, valeur, media); if (!op) return; geste([op], `${L[k] ?? "Style"}${media === "mobile" ? " (téléphone)" : ""} : ${element.description?.slice(0, 40) || "élément"}`, element.bx, { recharge: true }); }
+    if (genre === "style") {
+      const k = Object.keys(valeur)[0], op = opStyle(el, valeur, media); if (!op) return;
+      // Réponse immédiate dans le canevas, puis sauvegarde en arrière-plan.
+      // En mobile, l'iframe affiche déjà la vue mobile : l'aperçu optimiste s'applique à cette vue seulement.
+      try { cadreRef.current?.contentWindow?.postMessage({ type: "bingoo-studio-style-apercu", bx: element.bx, media, css: valeur }, "*"); } catch (_) { /* aperçu pas prêt */ }
+      setApp((a) => {
+        if (!a?.spec?.site) return a;
+        const spec2 = structuredClone(a.spec), styles = Array.isArray(spec2.site.styles) ? spec2.site.styles : (spec2.site.styles = []);
+        const m = media ?? "tout", i = styles.findIndex((x) => x?.bx === element.bx && (x.media ?? "tout") === m);
+        const avant = i >= 0 ? styles[i] : { bx: element.bx, media: m, css: {} };
+        const css = { ...(avant.css ?? {}), ...valeur }; for (const c of Object.keys(css)) if (css[c] == null) delete css[c];
+        if (Object.keys(css).length) { const ligne = { ...avant, bx: element.bx, media: m, css }; if (i >= 0) styles[i] = ligne; else styles.push(ligne); }
+        else if (i >= 0) styles.splice(i, 1);
+        return { ...a, spec: spec2 };
+      });
+      geste([op], `${L[k] ?? "Style"}${media === "mobile" ? " (téléphone)" : ""} : ${element.description?.slice(0, 40) || "élément"}`, element.bx, { recharge: false, optimiste: true });
+    }
     else if (genre === "lien") geste([opLien(el, valeur)], `Lien : ${element.description?.slice(0, 40) || "élément"} → ${String(valeur).slice(0, 40)}`, element.bx, { recharge: true });
     else if (genre === "dupliquer") geste([opDupliquer(el)], `Dupliqué : ${element.description?.slice(0, 40) || "élément"}`, element.bx, { recharge: true });
     else if (genre === "supprimer") { const bx = element.bx; deselectionner(); aReselectionner.current = null; geste([opSupprimer({ ...el, bx })], `Supprimé : ${element.description?.slice(0, 40) || "élément"}`, bx, { recharge: true }).then(() => { aReselectionner.current = null; }); }
@@ -1204,7 +1254,21 @@ export function Chantier({ ws, nav, init, atelier = false }) {
               <div key={i} className="space-y-5">
                 <Moi>{x.element && <span className="mb-1 block text-[12px] text-ink-soft">◎ {x.element}</span>}{x.moi.split("\n\nPlan validé")[0]}{x.moi.includes("\n\nPlan validé") && <span className="mt-1 block text-[12px] text-ink-soft">selon le plan validé</span>}{x.images?.length > 0 && <span className="mt-1.5 flex gap-1.5">{x.images.map((m) => <img key={m.url} src={m.url} alt="" className="h-12 w-12 rounded-lg object-cover" />)}</span>}</Moi>
                 <Bingoo>
-                  {x.etat === "plan-encours" ? <p className="flex items-center gap-2.5 text-ink-soft"><Coche ok={false} />J'écris mon plan, sans rien toucher…</p>
+                  {x.etat === "variantes-encours" ? <p className="flex items-center gap-2.5 text-ink-soft"><Coche ok={false} />J'explore trois directions, sans toucher à ton site…</p>
+                    : x.etat === "variantes" ? <div>
+                      <div className="mb-3"><p className="text-[11.5px] font-semibold uppercase tracking-wider text-ink-faint">Design Director · 3 directions</p><p className="mt-1 text-[13.5px] text-ink-soft">{x.plan?.resume}</p></div>
+                      <div className="grid gap-2.5">
+                        {(x.plan?.variantes ?? []).map((v, vk) => <div key={v.id ?? vk} className="rounded-xl border border-line bg-[#FCFBF9] p-3.5 transition hover:border-[#9DB7EA]">
+                          <div className="flex items-start justify-between gap-3"><div><p className="font-semibold">{v.nom}</p><p className="mt-0.5 text-[12.5px] leading-relaxed text-ink-soft">{v.promesse}</p></div><span className="rounded-full bg-white px-2 py-1 text-[10.5px] font-semibold uppercase tracking-wide text-ink-faint">{vk + 1}/3</span></div>
+                          <ul className="mt-2.5 space-y-1 text-[12.5px] text-ink-soft">{(v.etapes ?? []).map((e, k) => <li key={k} className="flex gap-2"><span className="text-[#1765E8]">•</span><span>{e}</span></li>)}</ul>
+                          {v.mobile && <p className="mt-2 border-t border-line pt-2 text-[11.5px] text-ink-faint"><b className="text-ink-soft">Téléphone :</b> {v.mobile}</p>}
+                          <button disabled={occupe} onClick={() => { const a = x.attente; setEchanges((l) => l.map((y, j) => j === i ? { ...y, etat: "variantes-lance", varianteChoisie: v.nom } : y)); envoyer(`Applique la direction « ${v.nom} » choisie dans l'exploration de design. ${v.consigne}\n\nExigence : conserve tous les faits, liens et fonctionnalités. Le résultat doit être cohérent sur ordinateur et téléphone.`, a?.ecran || "", { texte: v.consigne, ecran: a?.ecran, images: [], element: a?.element, ia: true }); }} className="mt-3 rounded-lg bg-ink px-3.5 py-1.5 text-[12.5px] font-semibold text-white disabled:opacity-40">Construire cette direction</button>
+                        </div>)}
+                      </div>
+                      <p className="mt-2.5 text-[11.5px] text-ink-faint">Aucune proposition n'a encore modifié le projet.</p>
+                    </div>
+                    : x.etat === "variantes-lance" ? <p className="text-[13px] text-ink-soft">Direction <b>{x.varianteChoisie}</b> choisie · construction lancée ↓</p>
+                    : x.etat === "plan-encours" ? <p className="flex items-center gap-2.5 text-ink-soft"><Coche ok={false} />J'écris mon plan, sans rien toucher…</p>
                     : x.etat === "plan" || x.etat === "plan-lance" ? <div className="rounded-xl border border-line bg-[#FCFBF9] p-3.5">
                       <p className="text-[11.5px] font-semibold uppercase tracking-wider text-ink-faint">Mon plan</p>
                       <p className="mt-1 font-medium">{x.plan.resume}</p>
@@ -1235,7 +1299,9 @@ export function Chantier({ ws, nav, init, atelier = false }) {
                       envoyer(c.texte, undefined, undefined, { el: x.el, force: c.cle, ia: !!c.ia, affiche: c.label }); }} className={cx("rounded-full border px-3 py-1 text-[12.5px] font-semibold disabled:opacity-40", c.ia ? "border-ink bg-ink text-white" : "border-line bg-white hover:border-[#1765E8] hover:text-[#1765E8]")}>{c.label}</button>)}<button disabled={occupe} onClick={() => { setEchanges((l) => l.map((y, j) => (j === i ? { ...y, etat: "info", info: "Confié à Bingoo! ↓" } : y))); envoyer(x.moi, undefined, undefined, { ia: true, el: x.el }); }} className="rounded-full bg-ink px-3 py-1 text-[12.5px] font-semibold text-white disabled:opacity-40">Confier à Bingoo! (compte comme une modification)</button><button onClick={() => { setDemande(x.moi); saisieRef.current?.focus(); }} className="rounded-full border border-line bg-white px-3 py-1 text-[12.5px] font-semibold">Reformuler</button></div></div>
                     : x.etat === "ok" && x.sansIA ? <div><p className="flex items-center gap-2.5"><Coche ok />{app?.publie != null && !x.video ? "Fait, dans ton brouillon." : "Fait."}</p>{x.faits?.length > 0 && <ul className="mt-1.5 ml-8 list-disc text-[13.5px] text-ink-soft">{x.faits.map((f) => <li key={f}>{f.charAt(0).toUpperCase() + f.slice(1)}</li>)}</ul>}{x.avertissement && <p className="mt-1.5 ml-8 text-[12.5px] text-amber-700">{x.avertissement}</p>}{x.video && <div className="mt-2 ml-8 flex flex-wrap gap-1.5"><button onClick={() => { try { localStorage.setItem("bingoo-video-choisie", x.video.id); } catch { /* stockage indisponible */ } location.hash = "#/explorer/motion"; }} className="rounded-full border border-line bg-white px-3 py-1 text-[12.5px] font-semibold hover:border-[#1765E8] hover:text-[#1765E8]">Voir la vidéo</button><button disabled={occupe} onClick={() => exporterVideoChat(x.video.id)} className="rounded-full border border-line bg-white px-3 py-1 text-[12.5px] font-semibold hover:border-[#1765E8] hover:text-[#1765E8] disabled:opacity-40">Exporter le MP4</button></div>}{x.annulable && <button onClick={() => envoyer("annule ça")} disabled={occupe} className="mt-1.5 ml-8 text-[12.5px] font-semibold text-ink-soft underline-offset-2 hover:underline disabled:opacity-40">↶ Annuler</button>}</div>
                     : x.etat === "encours" ? <p className="flex items-center gap-2.5 text-ink-soft"><Coche ok={false} />Je modifie {quoiProjet}… (une à deux minutes)</p>
-                    : x.etat === "ok" ? <div><p className="flex items-center gap-2.5"><Coche ok />{x.publieA ? "Modification écrite." : app?.publie != null ? "C'est dans ton brouillon, regarde l'aperçu. Clique sur « Publier mes changements » pour le mettre en ligne." : "C'est en ligne, regarde l'aperçu."}{x.credit ? " (25 crédits utilisés)" : ""}</p><TestAtelier x={x} verif={app?.verif} apercu={app?.brouillon} />{x.faits?.length > 0 && <ul className="mt-1.5 ml-8 list-disc text-[13.5px] text-ink-soft">{x.faits.map((f) => <li key={f}>{f.charAt(0).toUpperCase() + f.slice(1)}</li>)}</ul>}{x.rates?.length > 0 && <p className="mt-1 ml-8 text-[13px] text-[#9A3412]">{x.rates.join(" ; ")}</p>}{x.versionAvant && <button onClick={() => restaurer(x.versionAvant)} disabled={occupe} title="Annuler dans les 48 h : la modification (ou le crédit) t'est rendue" className="mt-1.5 ml-8 text-[12.5px] font-semibold text-ink-soft underline-offset-2 hover:underline disabled:opacity-40">↶ Pas ce que tu voulais ? Annule, elle t'est rendue</button>}</div>
+                    : x.etat === "verification" ? <div><p className="flex items-center gap-2.5 text-ink-soft"><Coche ok={false} />J'ai fini la modification. Je vérifie le rendu et je corrige tout seul si quelque chose ne va pas…</p>{x.faits?.length > 0 && <ul className="mt-1.5 ml-8 list-disc text-[13px] text-ink-faint">{x.faits.map((f) => <li key={f}>{f.charAt(0).toUpperCase() + f.slice(1)}</li>)}</ul>}</div>
+                    : x.etat === "verification-refusee" ? <div><p className="text-[#B42318]">{x.erreur}</p><p className="mt-1 text-[12.5px] text-ink-soft">Je n'ai rien publié de cassé. Tu peux me le demander autrement.</p></div>
+                    : x.etat === "ok" ? <div><p className="flex items-center gap-2.5"><Coche ok />{x.verificationOk ? "C'est fait. J'ai vérifié le résultat avant de le mettre en ligne." : x.publieA ? "Modification écrite." : app?.publie != null ? "C'est dans ton brouillon, regarde l'aperçu. Clique sur « Publier mes changements » pour le mettre en ligne." : "C'est en ligne, regarde l'aperçu."}{x.credit ? " (25 crédits utilisés)" : ""}</p><TestAtelier x={x} verif={app?.verif} apercu={app?.brouillon} />{x.faits?.length > 0 && <ul className="mt-1.5 ml-8 list-disc text-[13.5px] text-ink-soft">{x.faits.map((f) => <li key={f}>{f.charAt(0).toUpperCase() + f.slice(1)}</li>)}</ul>}{x.rates?.length > 0 && <p className="mt-1 ml-8 text-[13px] text-[#9A3412]">{x.rates.join(" ; ")}</p>}{x.versionAvant && <button onClick={() => restaurer(x.versionAvant)} disabled={occupe} title="Annuler dans les 48 h : la modification (ou le crédit) t'est rendue" className="mt-1.5 ml-8 text-[12.5px] font-semibold text-ink-soft underline-offset-2 hover:underline disabled:opacity-40">↶ Pas ce que tu voulais ? Annule, elle t'est rendue</button>}</div>
                       : /modifications (du|de ton) mois|Il te faut [\d  ]+ crédit|offre gratuite/.test(x.erreur ?? "") ? <QuotaAtteint plan={ws?.plan} nav={nav} erreur={x.erreur} />
                       : <p className="text-[#B42318]">{x.erreur}</p>}
                 </Bingoo>
@@ -1367,6 +1433,17 @@ export function Chantier({ ws, nav, init, atelier = false }) {
         vue={vue} setVue={setVue} annuler={() => envoyer("annule")} retablir={() => envoyer("rétablis")} lienOuvrir={lien}
         partager={<BoutonPartager lien={lien} nom={nom} estSite={estSite} app={app} action={async (corps) => { try { await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, ...corps }); await recharger(); if (corps.quoi === "abandonner") setCle((k) => k + 1); } catch (x) { setEchanges((l) => [...l, { moi: corps.quoi === "publier" ? "Publier mes changements" : "Mode brouillon", etat: "ko", erreur: x.message }]); } }} />}
         quitter={() => nav("/explorer/projets")}
+        variantes={async () => {
+          if (occupe || !fini) return;
+          const texte = briefVariantes({ page: pageActive, element: element?.description ?? null, nombre: 3 });
+          const n = echanges.length, el0 = element;
+          setPanneau("chat");
+          setEchanges((l) => [...l, { moi: "Propose-moi 3 variantes de design", element: el0?.description, etat: "variantes-encours" }]);
+          try {
+            const p = await fn("r/saas-app-plan", { workspace_id: ws.id, app_id: app.id, demande: texte, ecran: pageActive || null, element: el0?.description ?? null, variantes: true });
+            setEchanges((l) => l.map((x, k) => k === n ? { ...x, etat: "variantes", plan: p, attente: { texte, ecran: pageActive, images: [], element: el0 } } : x));
+          } catch (x) { setEchanges((l) => l.map((y, k) => k === n ? { ...y, etat: "ko", erreur: x.message } : y)); }
+        }}
         panneau={panneau} setPanneau={setPanneau} focusMingoo={demande}
         contexte={`${contexteMingoo}${vue === "tel" ? " · vue téléphone" : vue === "tab" ? " · vue tablette" : ""}`}
         calques={<Calques arbre={arbre} selection={element?.bx ?? null} occupe={occupe} pages={spec?.site?.pages ?? []} pageActive={pageActive} allerPage={allerPage}

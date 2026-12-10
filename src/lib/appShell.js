@@ -2337,6 +2337,32 @@ function Racine() {
   addEventListener("message", (e) => {
     if (e.source !== window.parent || !permis(e.origin)) return;
     const d = e.data || {};
+    if (d.type === "bingoo-studio-style-apercu") {
+      // Studio : retour visuel optimiste. La base reste la source de vérité ; le parent recharge si l'enregistrement échoue.
+      const bx = /^[a-z0-9]{1,20}$/i.test(String(d.bx || "")) ? String(d.bx) : "";
+      const el = bx ? document.querySelector('[data-bx="' + bx + '"]') : null;
+      const css = d.css || {};
+      if (el) {
+        const px = (v) => v == null || v === "" ? "" : (typeof v === "number" ? v + "px" : String(v));
+        const map = {
+          couleur: ["color", (v) => v || ""], fond: ["backgroundColor", (v) => v || ""],
+          taille: ["fontSize", px], poids: ["fontWeight", (v) => v == null ? "" : String(v)],
+          italique: ["fontStyle", (v) => v ? "italic" : ""], majuscules: ["textTransform", (v) => v ? "uppercase" : ""],
+          align: ["textAlign", (v) => v || ""], arrondi: ["borderRadius", px],
+          largeur: ["width", (v) => v || ""], hauteur: ["height", (v) => v || ""],
+          espacement: ["letterSpacing", px], marge_haut: ["marginTop", px], marge_droite: ["marginRight", px],
+          marge_bas: ["marginBottom", px], marge_gauche: ["marginLeft", px], padding: ["padding", (v) => v || ""],
+          cache: ["display", (v) => v ? "none" : ""]
+        };
+        for (const [k, v] of Object.entries(css)) {
+          if (map[k]) el.style[map[k][0]] = map[k][1](v);
+          else if (k === "bordure") el.style.border = !v || v === "aucune" ? "" : String(v).replace(/^([0-9.]+px)\\s+/, "$1 solid ");
+          else if (k === "ombre") el.style.boxShadow = !v || v === "aucune" ? "" : v === "forte" ? "0 16px 38px rgba(0,0,0,.24)" : "0 8px 22px rgba(0,0,0,.14)";
+        }
+        placerChoisi(choisi);
+      }
+      return;
+    }
     if (d.type === "bingoo-atelier-retouche") {
       // Aperçu immédiat d'une retouche (le parent l'enregistre de son côté)
       const i = retouches.findIndex((r) => r.chemin === d.chemin && (r.ecran || "_site") === (d.ecran || "_site"));
