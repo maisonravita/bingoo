@@ -905,7 +905,24 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     if (r.annuler || r.retablir) {
       const pile = r.annuler ? pileAnnuler.current : pileRetablir.current, x = pile.pop();
       const v = x ? (r.annuler ? x.avant : x.apres) : r.annuler ? [...echanges].reverse().find((y) => y.versionAvant)?.versionAvant : null;
-      if (!v) { ajouter({ etat: "info", info: r.annuler ? "Rien à annuler pour l'instant." : "Rien à rétablir." }); return true; }
+      if (!v) {
+        // Après un rechargement les piles rapides sont vides, mais l'historique central est persistant.
+        // « annule » / « rétablis » doivent donc continuer à fonctionner sans obliger le membre à ouvrir le panneau Historique.
+        if (central && app?.id) {
+          const { data: ops } = await supabase.from("saas_app_operations").select("id, resume, annule").eq("app_id", app.id).order("id", { ascending: false }).limit(30);
+          const annulees = new Set((ops ?? []).filter((o) => o.annule).map((o) => o.annule));
+          const cible = r.annuler
+            ? (ops ?? []).find((o) => !o.annule && !annulees.has(o.id))
+            : (ops ?? []).find((o) => !!o.annule && !annulees.has(o.id));
+          if (cible) {
+            const res = await annulerOperation(cible.id);
+            if (res?.conflit) ajouter({ etat: "info", info: res.message ?? "Une action plus récente touche le même élément : ouvre l'historique pour choisir." });
+            else ajouter({ etat: "ok", faits: [r.annuler ? `annulé : ${cible.resume ?? "dernière modification"}` : `rétabli : ${cible.resume ?? "dernière annulation"}`], sansIA: true });
+            return true;
+          }
+        }
+        ajouter({ etat: "info", info: r.annuler ? "Rien à annuler pour l'instant." : "Rien à rétablir." }); return true;
+      }
       setOccupe(true);
       try {
         // Moteur central : l'annulation passe par l'historique (une opération annulée seule, visible dans l'historique) ;
