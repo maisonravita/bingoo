@@ -147,8 +147,8 @@ test("identifiants stables : déplacement, suppression, duplication, annulation,
   assert.ok(v6.site.styles.some((r) => r.bx === p.bx && r.css.couleur === "#00AA00"));
 });
 
-test("site non activé : le moteur se comporte exactement comme avant (aucun identifiant ajouté)", () => {
-  const spec = RESTO(); delete spec.site.moteur;
+test("site repassé à l'ancien moteur (moteur « ancien ») : comportement d'avant (aucun identifiant ajouté)", () => {
+  const spec = RESTO(); spec.site.moteur = "ancien";
   assert.ok(!JSON.stringify(spec).includes("data-bx"));
   const sec = sectionsDuSite(spec).find((x) => /<h2/i.test(x.section.html)).section;
   const r = executer(spec, [{ op: "style", cible: { section: sec.id, tag: "h2", index: 0 }, media: "tout", css: { couleur: "#AA0000" } }, { op: "section-dupliquer", id: sec.id }]);

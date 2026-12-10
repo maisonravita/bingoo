@@ -3,6 +3,7 @@
 import { opTexte, opsOrdre, opStyle, opLien, opDupliquer, opSupprimer } from "../lib/operationsManuelles.js";
 import { PanneauStructure, PanneauHistorique, PanneauNavigation, BandeauHistorique } from "../components/AtelierPanneaux.jsx";
 import Inspecteur, { ReglagesSite } from "../components/Inspecteur.jsx";
+import { moteurCentral } from "../lib/atelierIds.js";
 import Studio from "../components/studio/Studio.jsx";
 import Calques from "../components/studio/Calques.jsx";
 import * as OpsM from "../lib/operationsManuelles.js";
@@ -529,7 +530,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
   const spec = app?.spec?.ecrans?.length ? app.spec : app?.brouillon;
   const estSite = spec?.type === "site" || c.type === "site";
   // Moteur central : actif seulement sur les sites marqués (activation par projet avant la mise en production)
-  const central = estSite && spec?.site?.moteur === "central";
+  const central = estSite && moteurCentral(spec);
   // 3 déc. 2026 : l'atelier disait « Je modifie ton SaaS » pour un site ; chaque texte suit le type du projet
   const quoiProjet = estSite ? "ton site" : ({ outil: "ton outil", app: "ton app", blog: "ton blog" })[spec?.type ?? c.type] ?? "ton SaaS";
   // 29 nov. 2026 : le temps de construction réel (construction + tests), médiane des 30 derniers jours, par type

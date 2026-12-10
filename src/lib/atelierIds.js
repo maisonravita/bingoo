@@ -15,7 +15,9 @@
  * moteur, historique) n'est actif que sur les sites marqués spec.site.moteur = "central". Les autres gardent exactement
  * leur fonctionnement actuel. Retirer la marque désactive le moteur central pour ce site.
  */
-export const moteurCentral = (spec) => spec?.site?.moteur === "central";
+// 10 déc. 2026 : le moteur central est actif sur tous les sites (décision de Jean). Retour à l'ancien moteur pour un site :
+// spec.site.moteur = "ancien" ; pour tous : remettre `spec?.site?.moteur === "central"`.
+export const moteurCentral = (spec) => !!spec?.site && spec.site.moteur !== "ancien";
 
 // Balises qui ne reçoivent pas d'identifiant (techniques, ou internes à un dessin SVG)
 const SANS_ID = new Set(["style", "script", "br", "wbr", "meta", "link", "source", "track", "template", "noscript", "base", "col", "param"]);
