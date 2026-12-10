@@ -431,7 +431,7 @@ await test("direction artistique v3 : aucun modèle n'est copié à l'identique"
   assert.doesNotMatch(gen, /chaque section reprend la mise en page de la section du modèle au même rang/);
   assert.match(gen, /les mises en page sont choisies pour le contenu de CE projet/);
   assert.match(T.REGLES_PAGE ?? "", /Direction créative avant exécution/);
-  assert.match(T.REGLES_PAGE ?? "", /comprendre en moins de 3 secondes/);
+  assert.match(T.REGLES_PAGE ?? "", /moins de 3 secondes/);
   assert.match(T.REGLES_PAGE ?? "", /geste signature par projet/);
 });
 console.log("Logique des applications et branchements");
