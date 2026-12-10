@@ -60,7 +60,7 @@ export default function Copie() {
     } catch (x) { alert(x.message ?? "Logo non envoyé"); } finally { setEnvoi(false); }
   };
 
-  const source = scan ? { logo, style: { domaine: scan.domaine, couleurs: scan.couleurs, mode: scan.mode, polices: scan.polices } } : null;
+  const source = scan ? { logo, style: { domaine: scan.domaine, couleurs: scan.couleurs, mode: scan.mode, polices: scan.polices, blueprint: scan.blueprint } } : null;
   const construire = async () => {
     const n = nom.trim();
     if (n.length < 2) { setErreurNom("Donne un nom à ta version."); return; }
@@ -69,7 +69,7 @@ export default function Copie() {
     setErreurNom("");
     // Site ou app : le parcours « idée » (aperçu gratuit, puis construction écran par écran), avec ce style et ce logo
     if (type !== "saas") {
-      const texte = [`${type === "site" ? "Mon site" : "Mon app"} dans le même esprit que ${scan.domaine}${scan.description ? ` : ${scan.description}` : ""}`, scan.rubriques.length ? `Rubriques : ${scan.rubriques.slice(0, 6).join(", ")}` : "", mieux.trim() ? `Ce que je veux en plus : ${mieux.trim()}` : ""].filter(Boolean).join(". ").slice(0, 300);
+      const texte = [`${type === "site" ? "Mon site" : "Mon app"} avec une reconstruction fidèle de la composition de ${scan.domaine}, mais avec mon identité, mes textes, mon logo et de nouveaux visuels${scan.description ? ` : ${scan.description}` : ""}`, scan.rubriques.length ? `Rubriques : ${scan.rubriques.slice(0, 6).join(", ")}` : "", mieux.trim() ? `Ce que je veux en plus : ${mieux.trim()}` : ""].filter(Boolean).join(". ").slice(0, 300);
       ecrire("bingoo-idee", { texte, titre: `Ta version de ${scan.domaine}`, type, nom: n, source, at: Date.now() });
       nav("/explorer/idee");
       return;
