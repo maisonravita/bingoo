@@ -306,7 +306,18 @@ for (const a of apps) {
   }
   // Envoi à Bingoo! (clé interne lue dans la base, jamais affichée) : enregistre le résultat et lance la réparation
   if (BLANC) continue;
-  const corps = JSON.stringify(a.apercu ? { workspace_id: a.workspace_id, app_id: a.id, passage: a.passage, resultats: resultats.resultats } : { workspace_id: a.workspace_id, app_id: a.id, version: a.version, resultats: resultats.resultats });
+  // Même contrat que le robot ouvert dans l'Atelier : le serveur transmet aussi les défauts visuels structurés.
+  // Ainsi fermer la page ne peut jamais contourner le verrou visuel avant publication.
+  const tous = resultats.resultats ?? [];
+  const visuel = {
+    debordements: tous.filter((x) => /débord|overflow/i.test(String(x.erreur ?? ""))),
+    collisions: tous.filter((x) => /collision|chevauch/i.test(String(x.erreur ?? ""))),
+    textesCoupes: tous.filter((x) => /texte coup|tronqu/i.test(String(x.erreur ?? ""))),
+    contrastes: tous.filter((x) => /contraste|illisible/i.test(String(x.erreur ?? ""))),
+  };
+  const corps = JSON.stringify(a.apercu
+    ? { workspace_id: a.workspace_id, app_id: a.id, passage: a.passage, resultats: tous, visuel }
+    : { workspace_id: a.workspace_id, app_id: a.id, version: a.version, resultats: tous, visuel });
   if (a.apercu) console.log("    (version d'aperçu d'une modification de l'atelier)");
   await q(`select net.http_post(url := 'https://${REF}.supabase.co/functions/v1/r/${a.apercu ? "saas-app-verif-brouillon" : "saas-app-verif"}', body := ${lit(corps)}::jsonb,
     headers := jsonb_build_object('content-type', 'application/json', 'x-cron-key', (select value from app_secrets where name = 'cron_key')), timeout_milliseconds := 60000)`);
