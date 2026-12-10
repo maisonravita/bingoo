@@ -973,7 +973,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
       const n = echanges.length, ecr = ecranForce ?? ecran;
       setEchanges((l) => [...l, { moi: t, images: imgs, element: el?.description, etat: "plan-encours" }]); setDemande(""); setJointes([]); setElement(null); setOutil(null);
       try {
-        const p = await fn("r/saas-app-plan", { workspace_id: ws.id, app_id: app.id, demande: t, ecran: ecr || null, element: el?.description ?? null, contexte_projet: contexteProjetMingoo });
+        const p = await fn("r/saas-app-plan", { workspace_id: ws.id, app_id: app.id, demande: t, ecran: ecr || null, element: el?.description ? [el.description, el.section ? `section=${el.section}` : "", Number.isInteger(el.sectionIndex) && el.sectionIndex >= 0 ? `ordre=${el.sectionIndex + 1}/${el.sectionsOrdre?.length ?? "?"}` : "", el.sectionsOrdre?.length ? `sections=${el.sectionsOrdre.join(">")}` : ""].filter(Boolean).join(" | ") : null, contexte_projet: contexteProjetMingoo });
         setEchanges((l) => l.map((x, k) => (k === n ? { ...x, etat: "plan", plan: p, attente: { texte: t, ecran: ecr, images: imgs, element: el } } : x)));
       } catch (x) { setEchanges((l) => l.map((y, k) => (k === n ? { ...y, etat: "ko", erreur: x.message } : y))); }
       return;
@@ -989,7 +989,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     const maj = (o) => setEchanges((l) => l.map((x, k) => (k === n ? { ...x, ...o } : x)));
     try {
       const cibleEcran = ecranForce ?? (el?.ecran && el.ecran !== "_site" && !el.ecran.startsWith("_") ? el.ecran : ecran) ?? "";
-      const r = await fn("r/saas-app-modifier", { workspace_id: ws.id, app_id: app.id, ecran: cibleEcran || "nouveau", demande: t, images: imgs.map((x) => x.url), element: el?.description ?? null, contexte_projet: contexteProjetMingoo });
+      const r = await fn("r/saas-app-modifier", { workspace_id: ws.id, app_id: app.id, ecran: cibleEcran || "nouveau", demande: t, images: imgs.map((x) => x.url), element: el?.description ? [el.description, el.section ? `section=${el.section}` : "", Number.isInteger(el.sectionIndex) && el.sectionIndex >= 0 ? `ordre=${el.sectionIndex + 1}/${el.sectionsOrdre?.length ?? "?"}` : "", el.sectionsOrdre?.length ? `sections=${el.sectionsOrdre.join(">")}` : ""].filter(Boolean).join(" | ") : null, contexte_projet: contexteProjetMingoo });
       for (let i = 0; i < 80; i++) {
         await attendre(3000);
         const { data } = await supabase.from("saas_apps").select("id, slug, statut, etape, erreur, spec, brouillon, domaine, domaine_statut, version, verif, publie, publie_at").eq("id", app.id).maybeSingle();
@@ -1468,10 +1468,11 @@ export function Chantier({ ws, nav, init, atelier = false }) {
           if (occupe || !fini) return;
           const texte = briefVariantes({ page: pageActive, element: element?.description ?? null, nombre: 3 });
           const n = echanges.length, el0 = element;
+          const elementContexte = el0?.description ? [el0.description, el0.section ? `section=${el0.section}` : "", Number.isInteger(el0.sectionIndex) && el0.sectionIndex >= 0 ? `ordre=${el0.sectionIndex + 1}/${el0.sectionsOrdre?.length ?? "?"}` : "", el0.sectionsOrdre?.length ? `sections=${el0.sectionsOrdre.join(">")}` : ""].filter(Boolean).join(" | ") : null;
           setPanneau("chat");
           setEchanges((l) => [...l, { moi: "Propose-moi 3 variantes de design", element: el0?.description, etat: "variantes-encours" }]);
           try {
-            const p = await fn("r/saas-app-plan", { workspace_id: ws.id, app_id: app.id, demande: texte, ecran: pageActive || null, element: el0?.description ?? null, variantes: true, contexte_projet: contexteProjetMingoo });
+            const p = await fn("r/saas-app-plan", { workspace_id: ws.id, app_id: app.id, demande: texte, ecran: pageActive || null, element: elementContexte, variantes: true, contexte_projet: contexteProjetMingoo });
             setEchanges((l) => l.map((x, k) => k === n ? { ...x, etat: "variantes", plan: p, attente: { texte, ecran: pageActive, images: [], element: el0 } } : x));
           } catch (x) { setEchanges((l) => l.map((y, k) => k === n ? { ...y, etat: "ko", erreur: x.message } : y)); }
         }}
