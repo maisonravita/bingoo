@@ -32,6 +32,7 @@ export { controlerSection, doublonsServices, sujetDejaTraite } from "./${S}/gen-
 export { choisirComposition, choisirSections } from "./${S}/gen-compositions.ts";
 export { REGLES_PAGE } from "./${S}/gen-regles.ts";
 export { directionPhoto } from "./${S}/gen-images.ts";
+export { MODELES_SITE, modeleConvient } from "./${S}/site-modeles-liste.ts";
 export { modeleDe, specReservation, specDevis, specEcriture, specCrm, specProjets, specSupport, specBoutique, specFormation, specRecrutement, specReseaux, specFormulaires, specNotes, specEstimation, specStock, specAdherents, specFidelite, specInterventions, specEmporter, specLocatif, specEspace, specAnnuaire, specEvenements, specLocation, specChantiers, specEquipe } from "./${S}/modeles.ts";
 `;
 const stubs = {
@@ -426,13 +427,11 @@ await test("finitions : surfaces premium sans effet UI kit", () => {
   assert.match(r, /géométrie stable/);
 });
 await test("modèles : une boutique informatique n'est jamais une galerie d'art", () => {
-  const source = read("supabase/functions/_shared/site-modeles-liste.ts");
-  const ligne = source.match(/\{ id: "onde"[\s\S]*?mots: \/([^\n]+)\/ \}/)?.[1] ?? "";
-  assert.ok(ligne, "modèle Onde introuvable");
-  const onde = new RegExp(ligne, "i");
-  assert.equal(onde.test("Je veux un site pour ma boutique informatique"), false);
-  assert.equal(onde.test("Boutique de réparation et vente d'ordinateurs"), false);
-  assert.equal(onde.test("Galerie et boutique d'œuvres d'art"), true);
+  const onde = T.MODELES_SITE.find((m) => m.id === "onde");
+  assert.ok(onde, "modèle Onde introuvable");
+  assert.equal(T.modeleConvient(onde, "Je veux un site pour ma boutique informatique"), false);
+  assert.equal(T.modeleConvient(onde, "Boutique de réparation et vente d'ordinateurs"), false);
+  assert.equal(T.modeleConvient(onde, "Galerie et boutique d'œuvres d'art"), true);
 });
 console.log("Logique des applications et branchements");
 await test("un seul calendrier par logiciel : les autres écrans doivent le retirer", () => {
