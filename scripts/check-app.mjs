@@ -119,8 +119,23 @@ for (const [label, opt] of [["téléphone", devices["iPhone 13"]], ["ordinateur"
     const apresReload = (await zero.textContent("body")) ?? "";
     const partageLive = /Partager la version en ligne|Publié · Partager/i.test(apresReload);
     const historique = /Historique/i.test(apresReload);
+    // Le Studio professionnel doit exposer réellement sa structure, pas seulement posséder les opérations dans le moteur.
+    let structureUI = true;
+    if (label === "desktop") {
+      const pagesBtn = zero.getByRole("button", { name: "Pages", exact: true }).first();
+      if (!(await pagesBtn.count())) structureUI = false;
+      else {
+        await pagesBtn.click(); await zero.waitForTimeout(120);
+        const panneauPages = (await zero.textContent("body")) ?? "";
+        structureUI = /Pages du site/i.test(panneauPages) && /Sections de la page/i.test(panneauPages) && /Ajouter une page/i.test(panneauPages) && /Ajouter une section/i.test(panneauPages);
+        const histBtn = zero.getByRole("button", { name: "Historique", exact: true }).first();
+        if (await histBtn.count()) { await histBtn.click(); await zero.waitForTimeout(100); structureUI = structureUI && /Titre rendu plus premium/i.test((await zero.textContent("body")) ?? ""); }
+        else structureUI = false;
+      }
+    }
     if (!partageLive) { failed++; console.log(`  ✗ zéro perte (${label}) : distinction brouillon/live absente après rechargement`); }
     else if (!historique) { failed++; console.log(`  ✗ zéro perte (${label}) : historique inaccessible après rechargement`); }
+    else if (!structureUI) { failed++; console.log(`  ✗ Studio (${label}) : Pages/Sections/Historique ne sont pas réellement accessibles dans l'interface`); }
     else {
       // Sur téléphone le Studio devient volontairement compact, mais aucune capacité essentielle
       // ne doit disparaître : édition, sélection, image, style, pages/historique et aperçu téléphone.
