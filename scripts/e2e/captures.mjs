@@ -812,22 +812,24 @@ if (CONSTRUIRE === "moteur-central") {
   const fil = async (page) => (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, " ");
   const fini = async (page) => { await page.waitForTimeout(2500); for (let k = 0; k < 40 && /J'applique…|applique ta demande/.test(await fil(page)); k++) await page.waitForTimeout(1000); await page.waitForTimeout(2500); };
   const dire = async (page, t) => { const z = page.locator("textarea").last(); await z.fill(t); await z.press("Enter"); };
+  // Attend que la base passe à la version voulue (au plus 40 s) et rend le délai en secondes : on mesure, on ne devine pas
+  const attendreVersion = async (v, t0 = Date.now()) => { for (let k = 0; k < 80; k++) { const [x] = await q(`select version from saas_apps where id = ${lit(appT.id)}`); if (Number(x?.version) >= v) return ((Date.now() - t0) / 1000).toFixed(1); await new Promise((r) => setTimeout(r, 500)); } return null; };
   const cadre = async (page) => { let f = await page.locator("iframe").first().elementHandle().then((h) => h?.contentFrame()).catch(() => null); while (f && f.childFrames().length) f = f.childFrames()[0]; return f; };
   const cap = async (page, n) => { await page.screenshot({ path: `${DOSSIER}/moteur-${n}.jpg`, type: "jpeg", quality: 86 }); console.log("  capture", n); };
   const { ctx } = await ouvrir(wsT, { "bingoo-guide": "fini", "bingoo-projet-choisi": { ws: wsT, id: appT.id } });
   try {
     const A = await atelier(ctx); await cap(A, "1-atelier");
     // 1. Chat (Mingoo, sans IA)
-    let av = await h1(); await dire(A, "mets le grand titre en rouge"); await fini(A);
+    let av = await h1(); { const t0 = Date.now(); await dire(A, "mets le grand titre en rouge"); console.log(`  délai chat → base : ${await attendreVersion(av.version + 1, t0) ?? "plus de 40"} s`); } await fini(A);
     let ap = await h1(); ok(ap.version === av.version + 1 && /^#/.test(ap.css.couleur ?? ""), `chat : titre en rouge, version ${av.version} → ${ap.version}, règle ${JSON.stringify(ap.css)}`); await cap(A, "2-chat");
     // 2. Geste manuel : Sélectionner, gras
     await A.getByRole("button", { name: /Sélectionner/ }).first().click().catch(() => null); await A.waitForTimeout(800);
     const f = await cadre(A); await f?.locator("h1").first().click({ force: true }).catch(() => null); await A.waitForTimeout(1200);
-    await A.getByRole("button", { name: /^G$/ }).first().click().catch(() => null); await A.waitForTimeout(3500);
+    { const t0 = Date.now(); await A.getByRole("button", { name: /^G$/ }).first().click().catch(() => null); console.log(`  délai geste → base : ${await attendreVersion(ap.version + 1, t0) ?? "plus de 40"} s`); await A.waitForTimeout(1500); }
     av = ap; ap = await h1(); ok(ap.version === av.version + 1 && Number(ap.css.poids) >= 700 && ap.css.couleur === av.css.couleur, `Sélectionner : gras par le moteur, la couleur du chat est gardée (${JSON.stringify(ap.css)})`); await cap(A, "3-selection");
     // 3. Deux onglets : B part d'une version périmée
     const B = await atelier(ctx);
-    av = await h1(); await dire(A, "mets le grand titre en bleu"); await fini(A);
+    av = await h1(); await dire(A, "mets le grand titre en bleu"); await attendreVersion(av.version + 1); await fini(A);
     await dire(B, "mets le grand titre en vert"); await fini(B);
     ap = await h1(); const filB = await fil(B);
     ok(/modifié ailleurs/.test(filB) && ap.version === av.version + 1, `deux onglets : le 2e est refusé proprement, une seule modification enregistrée (version ${av.version} → ${ap.version})`); await cap(B, "4-deux-onglets");
@@ -847,7 +849,7 @@ if (CONSTRUIRE === "moteur-central") {
     av = await h1(); const f2 = await cadre(A); const p = f2?.locator("main p").first();
     await p?.dblclick({ force: true }).catch(() => null); await A.waitForTimeout(600); await A.keyboard.press("Control+A"); await A.keyboard.type("Texte modifié par le robot du moteur central"); await A.keyboard.press("Enter"); await A.waitForTimeout(5000);
     const e1 = await etat(); ok(JSON.stringify(e1.sections).includes("Texte modifié par le robot du moteur central") && e1.version === av.version + 1, "texte modifié à la main, enregistré par le moteur");
-    await dire(A, "annule"); await fini(A); const e2 = await etat(); ok(!JSON.stringify(e2.sections).includes("Texte modifié par le robot du moteur central"), "annulation : le texte d'avant revient"); await cap(A, "7-annule");
+    { const t0 = Date.now(); await dire(A, "annule"); console.log(`  délai « annule » → base : ${await attendreVersion(e1.version + 1, t0) ?? "plus de 40"} s`); } await fini(A); const e2 = await etat(); ok(!JSON.stringify(e2.sections).includes("Texte modifié par le robot du moteur central"), "annulation : le texte d'avant revient"); await cap(A, "7-annule");
     // 7. Historique : annuler UNE action ancienne, la plus récente reste
     await dire(A, "mets le grand titre en vert"); await fini(A);
     await dire(A, "Mets tous les boutons en noir"); await fini(A);
