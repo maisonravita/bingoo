@@ -72,14 +72,14 @@ export async function ouvrirBanc() {
   }), pageSlug ?? null);
   /** Exporte une vidéo comme le chat de l'atelier (src/lib/videoExport.js) dans le vrai Chrome, puis relit le fichier :
    *  durée, dimensions, piste son, et l'image du milieu de chaque scène (pour vérifier ce qui est dessiné). */
-  let bundleVideo = null;
+  let bundleVideo = null, exportsNonMesures = 0;
   const exporterVideo = async (video, { images = false, mesure = false, sansExport = false } = {}) => {
     if (!bundleVideo) { const { buildSync } = req("esbuild"); bundleVideo = buildSync({ entryPoints: [RACINE_BANC + "/src/lib/videoExport.js"], bundle: true, format: "iife", globalName: "BV", platform: "browser", write: false, logLevel: "error", loader: { ".js": "jsx" } }).outputFiles[0].text; }
     const ctx = await navigateur.newContext({ viewport: { width: 800, height: 600 } }); await preparer(ctx);
     ctx.__page = `<!doctype html><html><head><meta charset="utf-8"></head><body><script>${bundleVideo.replace(/<\/script/g, "<\\/script")}</script></body></html>`;
     const page = await ctx.newPage(); const erreurs = []; page.on("pageerror", (e) => erreurs.push(e.message.slice(0, 200)));
     await page.goto("https://www.bingoo.fr/__banc");
-    const r = await page.evaluate(async ({ video, images, mesure, sansExport }) => {
+    const r = page.evaluate(async ({ video, images, mesure, sansExport }) => {
       const m = mesure ? await window.BV.mesurerVideo(video) : null;
       if (sansExport) return { mesure: m };
       const x = await window.BV.exporterScript(video, { filigrane: false });
@@ -89,7 +89,9 @@ export async function ouvrirBanc() {
       const out = { ext: x.ext, octets: buf.length, duree: v.duration, largeur: v.videoWidth, hauteur: v.videoHeight, son: /soun/.test(txt) || /OpusHead|A_OPUS/.test(txt), attendu: x.duree, mesure: m };
       return out;
     }, { video, images, mesure, sansExport }).catch((e) => ({ erreur: String(e.message).slice(0, 300) }));
-    await ctx.close(); return { ...r, erreurs };
+    // Un export qui ne se termine pas (navigateur sans accélération vidéo) est arrêté : résultat « non mesuré », jamais « réussi »
+    let minuteur; const r2 = await Promise.race([r, new Promise((ok) => { minuteur = setTimeout(() => ok({ erreur: "export vidéo trop long (plus de 150 s) : non mesuré" }), 150000); })]); clearTimeout(minuteur); if (/non mesuré/.test(String(r2?.erreur ?? ""))) exportsNonMesures++;
+    await Promise.race([ctx.close().catch(() => null), new Promise((ok) => setTimeout(ok, 10000))]); return { ...r2, erreurs };
   };
-  return { navigateur, afficher, inventaire, appels, exporterVideo, fermer: () => navigateur.close() };
+  return { navigateur, afficher, inventaire, appels, exporterVideo, exportsNonMesures: () => exportsNonMesures, fermer: () => navigateur.close() };
 }

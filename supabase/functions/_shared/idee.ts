@@ -225,7 +225,7 @@ export function servicesDuTexte(texte: string, metier = "") {
     if (!out.some((o) => o.titre.toLowerCase() === x.toLowerCase())) out.push({ titre: cap(x), prix: "", description: "" });
   return out.slice(0, 8);
 }
-export const sansPrix = (t: string) => /\b(pas (encore )?(choisi|fix[ée]|d[ée]fini|d[ée]cid[ée])\s+(mes|les|de)\s+prix|sans (les |mes )?prix|pas de prix|pas (les|mes) prix|juste (mes|les) prestations)\b/i.test(String(t ?? ""));
+export const sansPrix = (t: string) => /\b(pas (encore )?(choisi|fix[ée]|d[ée]fini|d[ée]cid[ée])\s+(mes|les|de)\s+prix|sans (les |mes )?prix|pas de prix|pas (les|mes) prix|(juste|seulement|uniquement) (mes|les) prestations|les prix (viendront|arriveront|plus tard|apr[èe]s|ensuite|seront (fix[ée]s|donn[ée]s|ajout[ée]s) plus tard)|prix [àa] venir)\b/i.test(String(t ?? ""));
 export async function brouillonSiteSansIA(idee: string, precisions: string[] = [], modeleSite: string | null = null) {
   // La réponse à « Qu'est-ce que tu loues ? » complète la phrase : « des voitures à Lyon » → « location de voitures à Lyon »
   const prec = precisions.map((p) => { const [q, r] = p.split(" → "); const pre = /tu loues/i.test(q) ? "location de" : /tu vends/i.test(q) ? "vente de" : /cours donnes/i.test(q) ? "cours de" : /transportes/i.test(q) ? "transport de" : null; return pre && r ? `${pre} ${r.replace(/^(des|du|de la|de l'|les|un|une)\s+/i, "")}` : p; });

@@ -35,6 +35,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: captures, path: captures, retention-days: 7 }
+      # Sauvegarde des projets hors de la base (mode « sauvegarde ») : artefact privé du dépôt, jamais poussé sur une branche
+      - uses: actions/upload-artifact@v4
+        if: ${{ github.event.inputs.construire == 'sauvegarde' }}
+        with: { name: sauvegarde-projets, path: sauvegarde, retention-days: 90, if-no-files-found: error }
+      - uses: actions/upload-artifact@v4
+        if: ${{ github.event.inputs.construire == 'sauvegarde-base' || github.event.inputs.construire == 'sauvegarde-dgfip' }}
+        with: { name: "${{ github.event.inputs.construire }}", path: sauvegarde, retention-days: 90, if-no-files-found: error }
       # Les images sont aussi poussées sur la branche « captures-robot » (lisible sans télécharger d'artefact)
       - name: Publier sur la branche captures-robot
         if: always()

@@ -1,4 +1,5 @@
 import { lintFr, controlesDesign } from "./controlesDesign.js";
+import { poserIdsSpec, moteurCentral } from "./atelierIds.js";
 // Gabarit des SaaS construits par Bingoo! : une page complète (site public, connexion, application) assemblée
 // à partir de la spec générée. Elle tourne dans un cadre isolé (sandbox sans same-origin) : le code généré
 // n'a accès ni à la session Bingoo!, ni au stockage du site. Les écrans sont écrits par l'IA avec Preact + htm ;
@@ -128,6 +129,8 @@ export function surBlanc(hex) {
 }
 
 export function appHtml({ spec, slug, api, token = null, apercu = false, paiement = null, retour = null, retourPaiement = false, session = null, encaisse = false, ab = null, variante = "A", invite = null, tour = false, articles = [], blog = null, source = null, ecran = null, validation = null, precommande = null, verif = false, page = null, capture = null, essai = false, ancre = null, enLigne = false }) {
+  // Identifiants stables des éléments (atelier) : les mêmes que ceux que le serveur posera à la première modification
+  if (moteurCentral(spec) && spec?.site?.page?.sections) spec = poserIdsSpec(spec);
   // Capture (vidéo pub) : mêmes données d'exemple que la vérification, aucune requête au serveur
   if (capture) verif = true;
   const boot = { style: styleDe(spec), spec, slug, api, token, apercu, paiement: paiement ?? { actif: false, essai_jours: 14 }, retour, retourPaiement, session, encaisse: !!encaisse, ab: ab ?? { actif: false }, variante, invite, tour, articles, blog, source, ecran, validation, precommande, verif, page, capture, essai, ancre: typeof ancre === "string" && /^[a-z0-9-]{1,40}$/.test(ancre) ? ancre : null, enLigne: !!enLigne };
@@ -243,7 +246,9 @@ const hexDe = (r) => "#" + r.map((x) => Math.max(0, Math.min(255, x)).toString(1
 function aplatSansPhoto(img) {
   const tmp = document.createElement("span"); tmp.style.color = "var(--c, #4F46E5)"; document.body.appendChild(tmp);
   const base = rgbDe(getComputedStyle(tmp).color); tmp.remove();
-  const k = N_SANS_PHOTO++, noir = [12, 12, 14], blanc = [255, 255, 255];
+  // 9 déc. 2026 : le motif dépend de la place de l'image dans la page (ordre du document), plus de l'ordre d'arrivée des
+  // erreurs de chargement, qui variait d'un affichage à l'autre (le même site ne se dessinait pas deux fois pareil)
+  const rang = Array.prototype.indexOf.call(document.images, img), k = rang >= 0 ? rang : N_SANS_PHOTO++, noir = [12, 12, 14], blanc = [255, 255, 255];
   // 7 déc. 2026 (Jean : « pourquoi ça met le fond noir ») : l'aplat n'était jamais plus clair que 55 % de noir, donc noir dès que la
   // couleur de marque est sombre. Maintenant on n'assombrit que le nécessaire pour que le texte blanc posé dessus reste lisible.
   const lum = (r) => { const f = (v) => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(r[0]) + .7152 * f(r[1]) + .0722 * f(r[2]); };
@@ -2278,7 +2283,9 @@ function Racine() {
   let attente = 0;
   new MutationObserver((ms) => { if (ms.every((m) => calque.contains(m.target) || m.target === calque)) return; clearTimeout(attente); attente = setTimeout(() => { appliquer(); dessinerEpingles(); }, 60); }).observe(document.body, { childList: true, subtree: true });
   setTimeout(appliquer, 300);
-  const decrireChoisi = (el) => { const cs = getComputedStyle(el); return { type: "bingoo-atelier-element", description: decrire(el), ecran: ecranCourant(), chemin: chemin(el), signe: signe(el), texte: !!cibleTexte(el), image: el.tagName === "IMG", voisins: el.parentElement ? el.parentElement.children.length : 1, couleur: hex(cs.color) || "#111111", fond: hex(cs.backgroundColor) || "#ffffff", retouche: (retouches.find((r) => r.chemin === chemin(el) && (r.ecran || "_site") === ecranCourant()) || {}).css || {} }; };
+  // Identité stable de l'élément (moteur central) : son identifiant data-bx, sa partie, sa page
+  const identite = (el) => { const sec = el.closest("[data-bingoo-section]"); return { bx: el.dataset.bx || null, section: sec ? sec.dataset.bingooSection : null, tag: el.tagName.toLowerCase(), page: window.__bingooPage || "accueil" }; };
+  const decrireChoisi = (el) => { const cs = getComputedStyle(el); const voisin = (x) => (x && x.dataset && x.dataset.bx ? x.dataset.bx : null); return { type: "bingoo-atelier-element", ...identite(el), taille: parseFloat(cs.fontSize) || 16, poids: Number(cs.fontWeight) || 400, voisinAvant: voisin(el.previousElementSibling), voisinApres: voisin(el.nextElementSibling), description: decrire(el), ecran: ecranCourant(), chemin: chemin(el), signe: signe(el), texte: !!cibleTexte(el), image: el.tagName === "IMG", voisins: el.parentElement ? el.parentElement.children.length : 1, couleur: hex(cs.color) || "#111111", fond: hex(cs.backgroundColor) || "#ffffff", retouche: (retouches.find((r) => r.chemin === chemin(el) && (r.ecran || "_site") === ecranCourant()) || {}).css || {} }; };
   addEventListener("message", (e) => {
     if (e.source !== window.parent || !permis(e.origin)) return;
     const d = e.data || {};
@@ -2292,6 +2299,8 @@ function Racine() {
     if (d.type === "bingoo-atelier-epingles") { epingles = Array.isArray(d.liste) ? d.liste : []; dessinerEpingles(); return; }
     if (d.type === "bingoo-atelier-editer") { if (choisi) { apresEdition = mode; mode = "texte"; temporaire = false; choisi.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); } return; }
     if (d.type === "bingoo-atelier-deselect") { choisi = null; placer(cadreChoisi, null); return; }
+    // Re-sélection après un rechargement (moteur central) : l'élément est retrouvé par son identifiant stable
+    if (d.type === "bingoo-atelier-choisir") { const el = /^[a-z0-9]{1,20}$/.test(String(d.bx || "")) ? document.querySelector('[data-bx="' + d.bx + '"]') : null; if (el) { choisi = el; placer(cadreChoisi, el); envoyer(decrireChoisi(el)); } return; }
     if (d.type !== "bingoo-atelier-mode") return;
     parent = e.origin; atelier = true; mode = d.mode || null; cible = null; montrer(null); setTimeout(() => window.__bingooPoignees?.dessiner(), 0); if (!mode) { choisi = null; placer(cadreChoisi, null); } document.body.style.cursor = mode ? (mode === "texte" ? "text" : mode === "commenter" ? "cell" : "crosshair") : "";
   });
@@ -2315,10 +2324,10 @@ function Racine() {
     }
     const el = cibleTexte(e.target); if (!el) return;
     const avant = texteDirect(el); const m0 = temporaire ? null : (apresEdition || mode); apresEdition = null; placer(cadreChoisi, null); temporaire = false; mode = null; montrer(null); document.body.style.cursor = "";
-    const fin = (garder) => { el.contentEditable = "false"; el.removeEventListener("keydown", touche); el.removeEventListener("blur", sortie); mode = m0; const apres = texteDirect(el); if (garder && apres && apres !== avant) envoyer({ type: "bingoo-atelier-texte", avant, apres, ecran: window.__bingooEcran || "_site" }); else if (!garder) el.innerText = avant; };
+    const fin = (garder) => { el.contentEditable = "false"; el.removeEventListener("keydown", touche); el.removeEventListener("blur", sortie); mode = m0; const apres = texteDirect(el); if (garder && apres && apres !== avant) envoyer({ type: "bingoo-atelier-texte", avant, apres, ecran: window.__bingooEcran || "_site", ...identite(el) }); else if (!garder) el.innerText = avant; };
     const touche = (k) => { if (k.key === "Enter" && !k.shiftKey) { k.preventDefault(); el.blur(); } if (k.key === "Escape") { k.preventDefault(); fin(false); } };
     const sortie = () => fin(true);
-    if (el.children.length) { const apres = window.prompt("Nouveau texte :", avant); mode = m0; if (apres != null && apres.trim() && apres.trim() !== avant) envoyer({ type: "bingoo-atelier-texte", avant, apres: apres.trim(), ecran: window.__bingooEcran || "_site" }); return; }
+    if (el.children.length) { const apres = window.prompt("Nouveau texte :", avant); mode = m0; if (apres != null && apres.trim() && apres.trim() !== avant) envoyer({ type: "bingoo-atelier-texte", avant, apres: apres.trim(), ecran: window.__bingooEcran || "_site", ...identite(el) }); return; }
     el.contentEditable = "true"; el.focus(); const sel = getSelection(); const rg = document.createRange(); rg.selectNodeContents(el); sel.removeAllRanges(); sel.addRange(rg);
     el.addEventListener("keydown", touche); el.addEventListener("blur", sortie);
   }, true);

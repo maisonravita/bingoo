@@ -718,6 +718,174 @@ if (CONSTRUIRE === "conversation") {
   } catch (e) { console.log("✗ arrêt :", e.message); await photo("erreur"); }
   await ctx.close(); process.exit(0);
 }
+// CONSTRUIRE=sauvegarde (9 déc. 2026) : copie de tous les projets (contenu, version publiée, brouillon, version) HORS de la base,
+// dans un artefact privé du dépôt (90 jours), avec l'empreinte de chaque projet calculée par la base pour vérifier la copie.
+if (CONSTRUIRE === "sauvegarde") {
+  fs.mkdirSync("sauvegarde", { recursive: true });
+  const ids = (await q(`select id from saas_apps order by id`)).map((x) => x.id), lignes = [];
+  for (let k = 0; k < ids.length; k += 25) {
+    const lot = ids.slice(k, k + 25).map(lit).join(",");
+    lignes.push(...await q(`select id, workspace_id, slug, version, maj, spec, publie, brouillon, md5(spec::text) empreinte_spec, md5(coalesce(publie::text, '')) empreinte_publie from saas_apps where id in (${lot}) order by id`));
+  }
+  const zlib = await import("node:zlib");
+  const corps = JSON.stringify({ date: new Date().toISOString(), projets: lignes });
+  fs.writeFileSync("sauvegarde/projets.json.gz", zlib.gzipSync(corps));
+  const resume = { date: new Date().toISOString(), projets: lignes.length, octets: corps.length, empreintes: lignes.map((x) => [x.id, x.version, x.empreinte_spec, x.empreinte_publie]) };
+  fs.writeFileSync("sauvegarde/resume.json", JSON.stringify(resume));
+  console.log(`✓ sauvegarde : ${lignes.length} projets sur ${ids.length}, ${Math.round(corps.length / 1024)} Ko (non compressé)`);
+  process.exit(lignes.length === ids.length ? 0 : 1);
+}
+// CONSTRUIRE=sauvegarde-base (9 déc. 2026) : copie HORS de la base des séries de l'Explorer (notoriété, visibilité) avant de
+// les ranger par mois. Chaque jour est vérifié : nombre de lignes et empreinte calculée par la base = empreinte recalculée ici.
+if (CONSTRUIRE === "sauvegarde-base") {
+  fs.mkdirSync("sauvegarde", { recursive: true });
+  const zlib = await import("node:zlib"), crypto2 = await import("node:crypto");
+  const txt = (v) => (v === null || v === undefined ? "" : String(v));
+  const tables = { saas_notoriete: ["rang", "sous_reseaux"], saas_visibilite: ["visiteurs", "autorite", "pubs_actives", "rang_web"] };
+  const resume = { date: new Date().toISOString(), tables: {} }; let bon = true;
+  for (const [t, cols] of Object.entries(tables)) {
+    const jours = (await q(`select jour::text j, count(*)::int n from public.${t} group by jour order by jour`));
+    const csv = ["saas_id,jour," + cols.join(",")]; let total = 0, ecarts = 0;
+    for (const { j, n } of jours) {
+      const expr = cols.map((c) => `coalesce(${c}::text, '')`).join(" || ',' || ");
+      const rangs = await q(`select saas_id, ${cols.map((c) => c + "::text " + c).join(", ")} from public.${t} where jour = '${j}' order by saas_id`);
+      const [{ e }] = await q(`select md5(string_agg(saas_id::text || ',' || ${expr}, ';' order by saas_id)) e from public.${t} where jour = '${j}'`);
+      const local = crypto2.createHash("md5").update(rangs.map((x) => x.saas_id + "," + cols.map((c) => txt(x[c])).join(",")).join(";")).digest("hex");
+      if (rangs.length !== n || local !== e) ecarts++;
+      for (const x of rangs) csv.push(x.saas_id + "," + j + "," + cols.map((c) => txt(x[c])).join(","));
+      total += rangs.length;
+    }
+    fs.writeFileSync(`sauvegarde/${t}.csv.gz`, zlib.gzipSync(csv.join("\n") + "\n"));
+    const attendu = jours.reduce((a, x) => a + x.n, 0);
+    resume.tables[t] = { lignes: total, attendu, jours: jours.length, jours_en_ecart: ecarts };
+    console.log(`${total === attendu && !ecarts ? "✓" : "✗"} ${t} : ${total} lignes sur ${attendu}, ${jours.length} jours, ${ecarts} jour(s) en écart`);
+    if (total !== attendu || ecarts) bon = false;
+  }
+  fs.writeFileSync("sauvegarde/resume.json", JSON.stringify(resume, null, 1));
+  process.exit(bon ? 0 : 1);
+}
+// CONSTRUIRE=sauvegarde-dgfip (9 déc. 2026) : copie HORS de la base de dgfip_sci avant sa suppression (une ligne JSON par
+// SCI). Vérifiée en relisant le fichier écrit : chaque paquet relu a la même empreinte que celle calculée par la base.
+// Restauration : insert into dgfip_sci select * from json_populate_record(null::dgfip_sci, <ligne>::json).
+if (CONSTRUIRE === "sauvegarde-dgfip") {
+  fs.mkdirSync("sauvegarde", { recursive: true });
+  const zlib = await import("node:zlib"), crypto2 = await import("node:crypto");
+  const [{ n: attendu }] = await q(`select count(*)::int n from public.dgfip_sci`);
+  const paquets = []; let dernier = "", lignes = [];
+  for (;;) {
+    const r = await q(`select siren, row_to_json(d)::text j from public.dgfip_sci d where siren > ${lit(dernier)} order by siren limit 20000`);
+    if (!r.length) break;
+    const [{ e }] = await q(`select md5(string_agg(row_to_json(d)::text, E'\\n' order by siren)) e from public.dgfip_sci d where siren > ${lit(dernier)} and siren <= ${lit(r[r.length - 1].siren)}`);
+    paquets.push({ n: r.length, e }); lignes.push(...r.map((x) => x.j)); dernier = r[r.length - 1].siren;
+  }
+  fs.writeFileSync("sauvegarde/dgfip_sci.jsonl.gz", zlib.gzipSync(lignes.join("\n") + "\n"));
+  // Relecture du fichier écrit
+  const relu = zlib.gunzipSync(fs.readFileSync("sauvegarde/dgfip_sci.jsonl.gz")).toString("utf8").split("\n").filter(Boolean);
+  let k = 0, ecarts = 0;
+  for (const p of paquets) { const part = relu.slice(k, k + p.n); k += p.n; if (crypto2.createHash("md5").update(part.join("\n")).digest("hex") !== p.e) ecarts++; }
+  const json = relu.every((l) => { try { return !!JSON.parse(l).siren; } catch { return false; } });
+  fs.writeFileSync("sauvegarde/resume.json", JSON.stringify({ date: new Date().toISOString(), attendu, relu: relu.length, paquets: paquets.length, paquets_en_ecart: ecarts, json_valide: json }, null, 1));
+  const bon = relu.length === attendu && !ecarts && json;
+  console.log(`${bon ? "✓" : "✗"} dgfip_sci : ${relu.length} lignes relues sur ${attendu}, ${paquets.length} paquets, ${ecarts} en écart, JSON ${json ? "valide" : "invalide"}`);
+  process.exit(bon ? 0 : 1);
+}
+// CONSTRUIRE=moteur-central (9 déc. 2026) : le moteur central de l'atelier sur une COPIE ISOLÉE de Crousty One (espace de
+// test, marque spec.site.moteur = "central"). Chat et gestes manuels, deux onglets, coupure réseau, rechargement, annulation,
+// site publié sur ordinateur et téléphone. Chaque étape vérifie la base, pas seulement l'écran. Sans IA.
+if (CONSTRUIRE === "moteur-central") {
+  const wsT = await creerEspace("Robot moteur central " + new Date().toISOString().slice(0, 16));
+  await q(`update workspaces set plan = 'lancer_pro', plan_status = 'active', onboarded = true where id = ${lit(wsT)}`);
+  const slugT = "crousty-moteur-" + crypto.randomBytes(2).toString("hex");
+  const [src] = await q(`select id, slug from saas_apps where slug like 'crousty-one-%' and spec->>'type' = 'site' and statut not in ('erreur','retire') and (spec->'site'->'page'->'sections') is not null order by maj desc limit 1`);
+  if (!src) { console.log("✗ aucune construction de Crousty One à copier"); process.exit(1); }
+  await q(`with s as (select * from saas_apps where id = ${lit(src.id)}),
+    p as (insert into saas_projets select (jsonb_populate_record(null::saas_projets, to_jsonb(x) || jsonb_build_object('id', gen_random_uuid(), 'workspace_id', ${lit(wsT)}))).* from saas_projets x where x.id = (select projet_id from s) returning id)
+    insert into saas_apps select (jsonb_populate_record(null::saas_apps, to_jsonb(a) || jsonb_build_object('id', gen_random_uuid(), 'workspace_id', ${lit(wsT)}, 'projet_id', (select id from p), 'slug', ${lit(slugT)}, 'domaine', null, 'domaine_statut', null, 'publie', null, 'version', 1,
+      'spec', jsonb_set(a.spec, '{site,moteur}', '"central"')))).* from s a`);
+  const [appT] = await q(`select id from saas_apps where slug = ${lit(slugT)}`);
+  console.log(`copie isolée : ${slugT} (depuis ${src.slug}), espace ${wsT}`);
+  const etat = async () => (await q(`select version, spec->'site'->'styles' styles, spec->'site'->'page'->'sections' sections from saas_apps where id = ${lit(appT.id)}`))[0];
+  const nbOps = async () => { try { return Number((await q(`select count(*)::int n from saas_app_operations where app_id = ${lit(appT.id)}`))[0].n); } catch { return null; } };
+  const h1 = async () => { const e = await etat(); const html = JSON.stringify(e.sections); const bx = (html.match(/<h1[^>]*data-bx=\\"([a-z0-9]+)\\"/) ?? [])[1]; const r = (e.styles ?? []).find((x) => x.bx === bx && x.media === "tout"); return { version: e.version, bx, css: r?.css ?? {} }; };
+  const ok = (c, m) => console.log(`${c ? "✓" : "✗"} ${m}`);
+  const atelier = async (ctx) => { const page = await ctx.newPage(); page.on("pageerror", (e) => console.log("   erreur JS :", e.message.slice(0, 160))); await page.goto(`${SITE}/?c=${Date.now()}#/explorer/atelier`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await page.waitForTimeout(9000); return page; };
+  const fil = async (page) => (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, " ");
+  const fini = async (page) => { await page.waitForTimeout(2500); for (let k = 0; k < 40 && /J'applique…|applique ta demande/.test(await fil(page)); k++) await page.waitForTimeout(1000); await page.waitForTimeout(2500); };
+  const dire = async (page, t) => { const z = page.locator("textarea").last(); await z.fill(t); await z.press("Enter"); };
+  const cadre = async (page) => { let f = await page.locator("iframe").first().elementHandle().then((h) => h?.contentFrame()).catch(() => null); while (f && f.childFrames().length) f = f.childFrames()[0]; return f; };
+  const cap = async (page, n) => { await page.screenshot({ path: `${DOSSIER}/moteur-${n}.jpg`, type: "jpeg", quality: 86 }); console.log("  capture", n); };
+  const { ctx } = await ouvrir(wsT, { "bingoo-guide": "fini", "bingoo-projet-choisi": { ws: wsT, id: appT.id } });
+  try {
+    const A = await atelier(ctx); await cap(A, "1-atelier");
+    // 1. Chat (Mingoo, sans IA)
+    let av = await h1(); await dire(A, "mets le grand titre en rouge"); await fini(A);
+    let ap = await h1(); ok(ap.version === av.version + 1 && /^#/.test(ap.css.couleur ?? ""), `chat : titre en rouge, version ${av.version} → ${ap.version}, règle ${JSON.stringify(ap.css)}`); await cap(A, "2-chat");
+    // 2. Geste manuel : Sélectionner, gras
+    await A.getByRole("button", { name: /Sélectionner/ }).first().click().catch(() => null); await A.waitForTimeout(800);
+    const f = await cadre(A); await f?.locator("h1").first().click({ force: true }).catch(() => null); await A.waitForTimeout(1200);
+    await A.getByRole("button", { name: /^G$/ }).first().click().catch(() => null); await A.waitForTimeout(3500);
+    av = ap; ap = await h1(); ok(ap.version === av.version + 1 && Number(ap.css.poids) >= 700 && ap.css.couleur === av.css.couleur, `Sélectionner : gras par le moteur, la couleur du chat est gardée (${JSON.stringify(ap.css)})`); await cap(A, "3-selection");
+    // 3. Deux onglets : B part d'une version périmée
+    const B = await atelier(ctx);
+    av = await h1(); await dire(A, "mets le grand titre en bleu"); await fini(A);
+    await dire(B, "mets le grand titre en vert"); await fini(B);
+    ap = await h1(); const filB = await fil(B);
+    ok(/modifié ailleurs/.test(filB) && ap.version === av.version + 1, `deux onglets : le 2e est refusé proprement, une seule modification enregistrée (version ${av.version} → ${ap.version})`); await cap(B, "4-deux-onglets");
+    await B.close();
+    // 4. Coupure réseau pendant une demande : elle repart seule et n'est appliquée qu'une fois
+    await A.reload({ waitUntil: "networkidle" }).catch(() => null); await A.waitForTimeout(9000);
+    av = await h1(); const ops0 = await nbOps();
+    await ctx.setOffline(true); await dire(A, "mets le grand titre en noir"); await A.waitForTimeout(6000); await cap(A, "5-coupure");
+    const message = /Connexion perdue/.test(await fil(A)); await ctx.setOffline(false); await fini(A); await A.waitForTimeout(8000);
+    ap = await h1(); const ops1 = await nbOps();
+    ok(message && ap.version === av.version + 1 && (ops0 === null || ops1 === ops0 + 1), `coupure réseau : message affiché ${message}, appliquée une seule fois (version ${av.version} → ${ap.version}${ops0 === null ? ", historique non installé" : `, historique +${ops1 - ops0}`})`);
+    // 5. Rechargement : la modification est là, l'élément est le même
+    await A.reload({ waitUntil: "networkidle" }).catch(() => null); await A.waitForTimeout(9000);
+    const coul = await (await cadre(A))?.evaluate((bx) => { const e = document.querySelector(`[data-bx="${bx}"]`); return e ? getComputedStyle(e).color : null; }, ap.bx);
+    ok(coul && /\b0, 0, 0\b|17, 17, 17/.test(coul), `rechargement : titre toujours noir dans l'aperçu (${coul}), même identifiant ${ap.bx}`); await cap(A, "6-rechargement");
+    // 6. Texte modifié à la main (double-clic) puis annulation
+    av = await h1(); const f2 = await cadre(A); const p = f2?.locator("main p").first();
+    await p?.dblclick({ force: true }).catch(() => null); await A.waitForTimeout(600); await A.keyboard.press("Control+A"); await A.keyboard.type("Texte modifié par le robot du moteur central"); await A.keyboard.press("Enter"); await A.waitForTimeout(5000);
+    const e1 = await etat(); ok(JSON.stringify(e1.sections).includes("Texte modifié par le robot du moteur central") && e1.version === av.version + 1, "texte modifié à la main, enregistré par le moteur");
+    await dire(A, "annule"); await fini(A); const e2 = await etat(); ok(!JSON.stringify(e2.sections).includes("Texte modifié par le robot du moteur central"), "annulation : le texte d'avant revient"); await cap(A, "7-annule");
+    // 7. Historique : annuler UNE action ancienne, la plus récente reste
+    await dire(A, "mets le grand titre en vert"); await fini(A);
+    await dire(A, "Mets tous les boutons en noir"); await fini(A);
+    await A.getByRole("tab", { name: "Historique" }).click().catch(() => null); await A.waitForTimeout(2500); await cap(A, "10-historique");
+    av = await h1(); const eAv = await etat();
+    const ligne = A.locator("li").filter({ hasText: /vert/i }).first();
+    await ligne.getByRole("button", { name: /^Annuler$/ }).first().click().catch(() => null); await A.waitForTimeout(6000);
+    ap = await h1(); const eAp = await etat();
+    ok(ap.version === av.version + 1 && (ap.css.couleur ?? "") !== av.css.couleur, `historique : couleur verte du titre annulée seule (${av.css.couleur ?? "—"} → ${ap.css.couleur ?? "thème"}), version ${av.version} → ${ap.version}`);
+    { const autres = (x) => JSON.stringify((x.styles ?? []).filter((r) => r.bx !== ap.bx)); ok(autres(eAv) === autres(eAp) && JSON.stringify(eAv.sections) === JSON.stringify(eAp.sections), "historique : les boutons noirs (action plus récente) et le reste du site sont inchangés"); }
+    await cap(A, "11-historique-annule");
+    // 8. Studio (si le panneau Propriétés est présent) : taille du titre réglée pour toutes les tailles d'écran, puis pour le téléphone seulement
+    if (await A.locator('aside[aria-label="Propriétés"]').count()) {
+      await A.getByRole("tab", { name: "Discuter" }).click().catch(() => null);
+      const choisirH1 = async () => { await A.getByRole("button", { name: /Sélectionner/ }).first().click().catch(() => null); await A.waitForTimeout(800); const fr = await cadre(A); await fr?.locator("h1").first().click({ force: true }).catch(() => null); await A.waitForTimeout(1500); };
+      const taille = async (v) => { const z = A.locator('aside[aria-label="Propriétés"] input[aria-label="Taille"]'); await z.fill(String(v)); await z.press("Enter"); await A.waitForTimeout(5000); };
+      await choisirH1(); await cap(A, "12-studio-proprietes");
+      av = await h1(); await taille(58); ap = await h1();
+      ok(ap.version === av.version + 1 && Number(ap.css.taille) === 58, `studio : taille 58 px pour tous les écrans (${JSON.stringify(ap.css)})`);
+      await A.getByRole("button", { name: "Téléphone" }).first().click().catch(() => null); await A.waitForTimeout(2500); await choisirH1();
+      await taille(34); const e3 = await etat(); const regles = (e3.styles ?? []).filter((x) => x.bx === ap.bx);
+      const mob = regles.find((x) => x.media === "mobile")?.css ?? {}, tout = regles.find((x) => x.media === "tout")?.css ?? {};
+      const vu = await (await cadre(A))?.evaluate((bx) => { const e = document.querySelector(`[data-bx="${bx}"]`); return e ? getComputedStyle(e).fontSize : null; }, ap.bx);
+      ok(Number(mob.taille) === 34 && Number(tout.taille) === 58, `studio : 34 px sur téléphone seulement, 58 px ailleurs (aperçu téléphone : ${vu})`);
+      await cap(A, "13-studio-telephone");
+      await A.getByRole("button", { name: "Ordinateur" }).first().click().catch(() => null); await A.waitForTimeout(1500);
+    } else console.log("  (pas de panneau Propriétés sur cette version : étape studio ignorée)");
+    // 9. Le site publié, sur ordinateur et téléphone
+    for (const [l, h, n] of [[1440, 900, "8-site-ordinateur"], [390, 844, "9-site-telephone"]]) {
+      const c2 = await browser.newContext({ viewport: { width: l, height: h }, locale: "fr-FR" }); const v = await c2.newPage();
+      await v.goto(`${SITE}/?c=${Date.now()}#/app/${slugT}`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null); await v.waitForTimeout(5000);
+      let fr = v.mainFrame(); for (const x of v.frames()) if (x !== v.mainFrame()) fr = x;
+      const c = await fr.evaluate(() => { const e = document.querySelector("h1"); return e ? getComputedStyle(e).color + " / " + getComputedStyle(e).fontWeight : null; }).catch(() => null);
+      ok(!!c, `site publié ${l}px : titre ${c}`); await v.screenshot({ path: `${DOSSIER}/moteur-${n}.jpg`, type: "jpeg", quality: 86 }); await c2.close();
+    }
+  } catch (e) { console.log("✗ arrêt :", e.message); }
+  await ctx.close(); process.exit(0);
+}
 // CONSTRUIRE=mingoo (IDEE = « espace:app ») : Mingoo au travail dans l'atelier, pour l'accueil. Trois vraies captures :
 // la demande qu'il applique, son résultat sur le site, puis une seconde demande. La couleur est remise à la fin.
 if (CONSTRUIRE === "mingoo") {

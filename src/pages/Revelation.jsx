@@ -1,9 +1,11 @@
 // Après le paiement : le flou disparaît, le SaaS choisi apparaît en grand, puis Bingoo! construit sa version en plein écran.
 // Une fois en ligne, le créateur entre dans l'interface complète de Bingoo!.
+import { opTexte, opsOrdre, opStyle, opLien, opDupliquer, opSupprimer } from "../lib/operationsManuelles.js";
+import { PanneauStructure, PanneauHistorique } from "../components/AtelierPanneaux.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import ChantierVivant from "../components/ChantierVivant";
 import { Navigate, useNavigate } from "react-router-dom";
-import { fn, supabase } from "../lib/supabase";
+import { fn, supabase, fnAtelier } from "../lib/supabase";
 import { useWs } from "../lib/ws";
 import { cx } from "../lib/utils";
 import { useToast } from "../components/ui";
@@ -515,6 +517,8 @@ export function Chantier({ ws, nav, init, atelier = false }) {
 
   const spec = app?.spec?.ecrans?.length ? app.spec : app?.brouillon;
   const estSite = spec?.type === "site" || c.type === "site";
+  // Moteur central : actif seulement sur les sites marqués (activation par projet avant la mise en production)
+  const central = estSite && spec?.site?.moteur === "central";
   // 3 déc. 2026 : l'atelier disait « Je modifie ton SaaS » pour un site ; chaque texte suit le type du projet
   const quoiProjet = estSite ? "ton site" : ({ outil: "ton outil", app: "ton app", blog: "ton blog" })[spec?.type ?? c.type] ?? "ton SaaS";
   // 29 nov. 2026 : le temps de construction réel (construction + tests), médiane des 30 derniers jours, par type
@@ -567,14 +571,37 @@ export function Chantier({ ws, nav, init, atelier = false }) {
   const recharger = async () => { const { data } = await supabase.from("saas_apps").select("id, slug, statut, etape, erreur, spec, brouillon, domaine, domaine_statut, version, verif, publie, publie_at").eq("id", app.id).maybeSingle(); if (data) setApp(data); setCle((k) => k + 1); };
   // Messages de l'aperçu : un texte modifié sur place, ou un élément pointé
   useEffect(() => {
+    // Geste manuel sur un site : les opérations du moteur central, envoyées comme celles du chat (même historique, même
+    // annulation, même contrôle de version) ; seul le décompte reste celui d'une retouche
+    const gesteManuel = async (ops, libelle, n, versionAvant, cleGeste) => {
+      setEchanges((l) => l.map((x, k) => (k === n ? { ...x, etat: "encours-sansia" } : x)));
+      try {
+        const res = await fnAtelier({ workspace_id: ws.id, app_id: app.id, quoi: "commandes", ops, source: "manuel", cle_geste: String(cleGeste ?? "").slice(0, 40), version_attendue: app.version ?? 0 }, { attente: (x) => setEchanges((l) => l.map((y, k) => (k === n ? { ...y, etat: "encours-sansia", info: x ? "Connexion perdue : ta modification est gardée et repart dès que le réseau revient." : undefined } : y))) });
+        const faits = res.faits?.length ? res.faits : [libelle];
+        pileAnnuler.current.push({ avant: res.version_avant, apres: res.version, version_avant: res.version_avant, faits, texte: libelle, ops, cle: null, candidats: [] }); pileRetablir.current = [];
+        setEchanges((l) => l.map((x, k) => (k === n ? { ...x, etat: "ok", faits, versionAvant: res.version_avant ?? versionAvant, sansIA: true, annulable: true } : x))); majConso(); await recharger();
+      } catch (x) { setEchanges((l) => l.map((y, k) => (k === n ? { ...y, etat: "ko", erreur: x.message } : y))); setCle((k) => k + 1); }
+    };
     const ecoute = async (e) => {
       if (e.source !== cadreRef.current?.contentWindow) return;
       const d = e.data ?? {};
-      if (d.type === "bingoo-atelier-pret") { pousserOutil(); return; }
-      if (d.type === "bingoo-atelier-element") { setElement({ description: String(d.description ?? "").slice(0, 300), ecran: String(d.ecran ?? ""), chemin: String(d.chemin ?? ""), signe: String(d.signe ?? ""), texte: !!d.texte, image: !!d.image, voisins: Number(d.voisins) || 1, couleur: d.couleur, fond: d.fond, retouche: d.retouche ?? {} }); return; }
+      if (d.type === "bingoo-atelier-pret") { pousserOutil(); if (aReselectionner.current) { const bx = aReselectionner.current; aReselectionner.current = null; setTimeout(() => { try { cadreRef.current?.contentWindow?.postMessage({ type: "bingoo-atelier-choisir", bx }, "*"); } catch (_) { /* aperçu fermé */ } }, 150); } return; }
+      if (d.type === "bingoo-atelier-element") {
+        // Site construit par Bingoo! et élément identifié : ses réglages viennent des règles du moteur central (et d'une
+        // ancienne retouche par chemin s'il en a une, qui sera retirée à la prochaine retouche)
+        const bx = central && typeof d.bx === "string" && /^[a-z0-9]{1,20}$/.test(d.bx) ? d.bx : null, ancienne = d.retouche && Object.keys(d.retouche).length ? d.retouche : null;
+        const regle = bx && central ? (spec?.site?.styles ?? []).find((x) => x?.bx === bx && (x.media ?? "tout") === "tout")?.css ?? {} : null;
+        const depuisRegle = regle ? { ...(regle.couleur ? { couleur: regle.couleur } : {}), ...(regle.fond ? { fond: regle.fond } : {}), ...(Number(regle.poids) >= 700 ? { gras: true } : {}), ...(regle.cache ? { cache: true } : {}), ...(regle.cadrage ? { cadre: regle.cadrage } : {}) } : null;
+        setElement({ description: String(d.description ?? "").slice(0, 300), ecran: String(d.ecran ?? ""), chemin: String(d.chemin ?? ""), signe: String(d.signe ?? ""), texte: !!d.texte, image: !!d.image, voisins: Number(d.voisins) || 1, couleur: d.couleur, fond: d.fond,
+          bx, section: d.section ?? null, tag: d.tag ?? null, page: d.page ?? "accueil", taille: Number(d.taille) || 16, regle: regle ?? {}, voisinAvant: d.voisinAvant ?? null, voisinApres: d.voisinApres ?? null, ancienne: !!(bx && central && ancienne),
+          retouche: bx && central ? { ...(ancienne ?? {}), ...depuisRegle } : d.retouche ?? {} });
+        return;
+      }
       if (d.type === "bingoo-atelier-ordre" && app && Array.isArray(d.ordre)) {
         const n = echanges.length;
         setEchanges((l) => [...l, { moi: "Sections réordonnées", etat: "encours" }]);
+        const avantOrdre = (spec?.site?.page?.sections ?? []).map((x) => x.id), opsO = central && avantOrdre.length ? opsOrdre(avantOrdre, d.ordre.map(String), "accueil", Object.fromEntries((spec?.site?.page?.sections ?? []).map((x) => [x.id, x.id]))) : null;
+        if (opsO?.length) { await gesteManuel(opsO, "Sections réordonnées", n, app.version, "ordre"); return; }
         try { await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "sections-ordre", ordre: d.ordre.map(String).slice(0, 40) }); setEchanges((l) => l.map((x, k) => (k === n ? { ...x, etat: "ok", faits: ["ordre des sections enregistré"] } : x))); }
         catch (x) { setEchanges((l) => l.map((y, k) => (k === n ? { ...y, etat: "ko", erreur: x.message } : y))); setCle((k) => k + 1); }
         return;
@@ -586,6 +613,9 @@ export function Chantier({ ws, nav, init, atelier = false }) {
         const avant = String(d.avant ?? ""), apres = String(d.apres ?? "");
         const n = echanges.length, versionAvant = app.version;
         setEchanges((l) => [...l, { moi: `Texte : « ${avant.slice(0, 60)} » → « ${apres.slice(0, 60)} »`, etat: "encours" }]);
+        // Site construit par Bingoo! : le texte modifié passe par le moteur central (même opération que « remplace … par … »)
+        const opT = central && d.bx ? opTexte({ page: d.page, section: d.section, tag: d.tag, bx: d.bx, avant, apres }) : null;
+        if (opT) { await gesteManuel([opT], `Texte : « ${avant.slice(0, 60)} » → « ${apres.slice(0, 60)} »`, n, versionAvant, d.bx); return; }
         try {
           const r = await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "texte", avant, apres, ecran: d.ecran });
           if (r?.ok && r.n) { setEchanges((l) => l.map((x, k) => (k === n ? { ...x, etat: "ok", faits: ["texte modifié"], versionAvant } : x))); majConso(); await recharger(); }
@@ -829,7 +859,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     ajouter({ etat: "encours-sansia" }); setOccupe(true);
     const maj = (o) => setEchanges((l) => l.map((x, k) => (k === n ? { ...x, ...o } : x)));
     try {
-      const res = await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "commandes", ops: r.ops, ...(opts.depuis ? { depuis: opts.depuis } : {}) }); majConso();
+      const res = await fnAtelier({ workspace_id: ws.id, app_id: app.id, quoi: "commandes", ops: r.ops, version_attendue: app.version ?? 0, ...(opts.depuis ? { depuis: opts.depuis } : {}) }, { attente: (x) => maj(x ? { etat: "encours-sansia", info: "Connexion perdue : ta modification est gardée et repart dès que le réseau revient." } : { info: undefined }) }); majConso();
       if (res.publie && !res.version) { maj({ etat: "ok", faits: r.faits, sansIA: true }); await recharger(); faitsRef.current = {}; return true; }
       faitsRef.current = {};
       if (res.liens) { attenteRef.current = { texte: t, candidats: [], liens: true, choix: [{ label: "Supprimer quand même", texte: t, confirmeLiens: true }, { label: "Plutôt la retirer du menu", texte: t.replace(/\b(supprime|efface|enl[eè]ve|vire)\b/i, "retire") + " du menu" }] }; maj({ etat: "choix", question: `Cette page est reliée depuis ${res.liens.length} endroit${res.liens.length > 1 ? "s" : ""} du site (${res.liens.slice(0, 3).join(", ")}). Si je la supprime, ces liens mèneront à l'accueil.`, choix: [{ label: "Supprimer quand même", texte: t, confirmeLiens: true }, { label: "Plutôt la retirer du menu", texte: t.replace(/\b(supprime|efface|enl[eè]ve|vire)\b/i, "retire") + " du menu" }] }); return true; }
@@ -926,8 +956,47 @@ export function Chantier({ ws, nav, init, atelier = false }) {
   }, [file, occupe, fini, testEnCours, app?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Outil Sélectionner : retouche directe de l'élément choisi, visible tout de suite, enregistrée sans IA
+  // Outil Sélectionner sur un site construit par Bingoo! : même moteur que le chat (règles de style par identifiant, déplacement
+  // réel dans le HTML), même historique, même annulation, même contrôle de version. L'aperçu montre la retouche tout de suite.
+  const aReselectionner = useRef(null);
+  const geste = async (ops, libelle, cleGeste, { recharge = false } = {}) => {
+    try {
+      const res = await fnAtelier({ workspace_id: ws.id, app_id: app.id, quoi: "commandes", ops, source: "manuel", cle_geste: String(cleGeste ?? "").slice(0, 40), version_attendue: app.version ?? 0 });
+      if (Number.isInteger(res?.version)) setApp((a) => (a ? { ...a, version: res.version } : a));
+      pileAnnuler.current.push({ avant: res.version_avant, apres: res.version, version_avant: res.version_avant, faits: res.faits?.length ? res.faits : [libelle], texte: libelle, ops, cle: null, candidats: [] }); pileRetablir.current = [];
+      majConso();
+      if (recharge) { if (element?.bx) aReselectionner.current = element.bx; await recharger(); }
+    } catch (x) { setEchanges((l) => [...l, { moi: libelle, etat: "ko", erreur: x.message }]); if (/modifié ailleurs/.test(x.message)) await recharger(); }
+  };
+  // Les autres gestes de l'outil Sélectionner (italique, majuscules, alignement, coins, bordure, ombre, lien, dupliquer,
+  // supprimer) : chacun est l'opération du moteur central que produit la phrase équivalente dans le chat
+  const gesteElement = (genre, valeur) => {
+    if (!central || !element?.bx) return;
+    const el = { bx: element.bx, page: element.page, section: element.section, tag: element.tag, texte: "" };
+    const L = { italique: "Italique", majuscules: "Majuscules", align: "Alignement", arrondi: "Coins", bordure: "Bordure", ombre: "Ombre" };
+    if (genre === "style") { const k = Object.keys(valeur)[0]; geste([opStyle(el, valeur)], `${L[k] ?? "Style"} : ${element.description?.slice(0, 40) || "élément"}`, element.bx, { recharge: true }); }
+    else if (genre === "lien") geste([opLien(el, valeur)], `Lien : ${element.description?.slice(0, 40) || "élément"} → ${String(valeur).slice(0, 40)}`, element.bx, { recharge: true });
+    else if (genre === "dupliquer") geste([opDupliquer(el)], `Dupliqué : ${element.description?.slice(0, 40) || "élément"}`, element.bx, { recharge: true });
+    else if (genre === "supprimer") { const bx = element.bx; deselectionner(); aReselectionner.current = null; geste([opSupprimer({ ...el, bx })], `Supprimé : ${element.description?.slice(0, 40) || "élément"}`, bx, { recharge: true }).then(() => { aReselectionner.current = null; }); }
+  };
+  // Annuler UNE action de l'historique (ou rétablir une annulation) : gratuit, le reste est gardé
+  const annulerOperation = async (operation) => {
+    try {
+      const r = await fnAtelier({ workspace_id: ws.id, app_id: app.id, quoi: "operation-annuler", operation });
+      if (r?.conflit) return r;
+      if (Number.isInteger(r?.version)) setApp((a) => (a ? { ...a, version: r.version } : a));
+      setEchanges((l) => [...l, { moi: "Annuler depuis l'historique", etat: "ok", faits: r?.faits ?? ["annulé"], sansIA: true }]); await recharger(); return r;
+    } catch (x) { setEchanges((l) => [...l, { moi: "Annuler depuis l'historique", etat: "ko", erreur: x.message }]); return null; }
+  };
   const retoucher = (patch) => {
     if (!element?.chemin || !app) return;
+    if (central && element.bx && patch && "deplace" in patch) {
+      // Monter / descendre : l'élément change vraiment de place dans la page, à côté de son voisin
+      const monte = (patch.deplace ?? 0) < (element.retouche?.deplace ?? 0), voisin = monte ? element.voisinAvant : element.voisinApres;
+      if (!voisin) { setEchanges((l) => [...l, { moi: "Déplacer l'élément", etat: "ko", erreur: monte ? "Cet élément est déjà le premier de son bloc." : "Cet élément est déjà le dernier de son bloc." }]); return; }
+      geste([{ op: "element-deplacer", cible: { page: element.page, section: element.section ?? "", tag: element.tag ?? "div", index: 0, bx: element.bx }, vers: { cible: { page: element.page, section: element.section ?? "", tag: "div", index: 0, bx: voisin }, ou: monte ? "avant" : "apres" }, fait: monte ? "élément monté" : "élément descendu" }], monte ? "Élément monté" : "Élément descendu", element.bx, { recharge: true });
+      return;
+    }
     const css = { ...(element.retouche ?? {}), ...patch };
     for (const k of Object.keys(css)) if (css[k] == null || css[k] === false || (k === "echelle" && Math.abs(css[k] - 1) < 0.01)) delete css[k];
     const el = { ...element, retouche: patch === null ? {} : css };
@@ -935,8 +1004,18 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     const msg = { type: "bingoo-atelier-retouche", chemin: el.chemin, ecran: el.ecran || "_site", signe: el.signe, css: el.retouche };
     try { cadreRef.current?.contentWindow?.postMessage(msg, "*"); } catch (_) { /* aperçu pas prêt */ }
     clearTimeout(sauverRetouche.current);
+    if (central && el.bx) {
+      sauverRetouche.current = setTimeout(() => {
+        const r = el.retouche ?? {}, ech = r.echelle ?? 1;
+        const op = opStyle({ bx: el.bx, page: el.page, section: el.section, tag: el.tag }, { couleur: r.couleur ?? null, fond: r.fond ?? null, taille: Math.abs(ech - 1) < 0.01 ? null : Math.round((el.taille || 16) * ech * 10) / 10, gras: r.gras === true ? true : null, cache: r.cache === true ? true : null, cadrage: r.cadre ?? null });
+        const ops = [op, ...(el.ancienne ? [{ op: "retouche-retirer", chemin: el.chemin, ecran: el.ecran || "_site" }] : [])].filter(Boolean);
+        if (el.ancienne) setElement((x) => (x && x.bx === el.bx ? { ...x, ancienne: false } : x));
+        geste(ops, `Retouche : ${el.description?.slice(0, 50) || "élément"}`, el.bx);
+      }, 700);
+      return;
+    }
     sauverRetouche.current = setTimeout(async () => {
-      try { await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "retouche", chemin: msg.chemin, ecran: msg.ecran, signe: msg.signe, css: msg.css }); }
+      try { const rr = await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: "retouche", chemin: msg.chemin, ecran: msg.ecran, signe: msg.signe, css: msg.css }); if (Number.isInteger(rr?.version)) setApp((a) => (a ? { ...a, version: rr.version } : a)); }
       catch (x) { setEchanges((l) => [...l, { moi: "Retouche de l'élément", etat: "ko", erreur: x.message }]); }
     }, 700);
   };
@@ -1006,7 +1085,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
         {/* La conversation */}
         <section className="at-panneau flex min-h-0 flex-col border-line bg-white lg:w-[440px] lg:shrink-0 lg:border-r max-lg:h-[46vh] max-lg:border-b">
           {atelier && <div className="flex shrink-0 border-b border-line text-[13px] font-semibold" role="tablist">
-            {[["chat", "Discuter"], ["elements", "Éléments"]].map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={panneau === k} onClick={() => setPanneau(k)} className={cx("flex-1 border-b-2 py-3 transition", panneau === k ? "border-[#ECECEC] text-ink" : "border-transparent text-ink-faint hover:text-ink-soft")}>{l}</button>)}
+            {[["chat", "Discuter"], ["elements", "Éléments"], ...(central ? [["structure", "Pages"], ["historique", "Historique"]] : [])].map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={panneau === k} onClick={() => setPanneau(k)} className={cx("flex-1 border-b-2 py-3 transition", panneau === k ? "border-[#ECECEC] text-ink" : "border-transparent text-ink-faint hover:text-ink-soft")}>{l}</button>)}
           </div>}
           {atelier && panneau === "elements" && <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
             <input value={chercheEl} onChange={(e) => setChercheEl(e.target.value)} placeholder="Chercher un élément…" className="w-full rounded-md border border-line bg-white px-3 py-2 text-[13px] outline-none" />
@@ -1019,7 +1098,9 @@ export function Chantier({ ws, nav, init, atelier = false }) {
             </div>
             <p className="mt-4 text-[12px] leading-relaxed text-ink-faint">Un clic prépare la demande dans « Discuter » : précise-la si tu veux, puis envoie. Rien n'est utilisé avant l'envoi.</p>
           </div>}
-          <div ref={fil} hidden={atelier && panneau === "elements"} className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-5">
+          {atelier && central && panneau === "structure" && <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4"><PanneauStructure spec={spec} geste={geste} inventaire={inventaireApercu} occupe={occupe} contexteSite={() => ({ nom: spec?.nom ?? "", metier: spec?.site?.metier ?? "", coordonnees: coordRef.current?.co ?? {} })} /></div>}
+          {atelier && central && panneau === "historique" && <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4"><PanneauHistorique supabase={supabase} appId={app?.id} version={app?.version} occupe={occupe} annulerOperation={annulerOperation} /></div>}
+          <div ref={fil} hidden={atelier && panneau !== "chat"} className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-5">
             {atelier ? (
               <Bingoo>
                 <p>Bienvenue dans l'atelier de <b>{nom || quoiProjet}</b>. {fini ? "Essaie-le à droite, puis dis-moi ce que tu veux changer, en une phrase." : "J'ouvre ton SaaS…"}</p>
@@ -1109,7 +1190,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
                         <button onClick={() => { setEchanges((l) => l.filter((_, k) => k !== i)); setDemande(x.attente.texte); saisieRef.current?.focus(); }} className="rounded-lg border border-line bg-white px-3.5 py-1.5 text-[13px] font-semibold">Changer ma demande</button>
                       </div> : <p className="mt-2 text-[12.5px] text-ink-faint">Plan lancé ↓</p>}
                     </div>
-                    : x.etat === "encours-sansia" ? <p className="flex items-center gap-2.5 text-ink-soft"><Coche ok={false} />J'applique…</p>
+                    : x.etat === "encours-sansia" ? <p className="flex items-center gap-2.5 text-ink-soft"><Coche ok={false} />{x.info || "J'applique…"}</p>
                     : x.etat === "reponse" ? <div className="text-[13.5px]"><p className="whitespace-pre-line">{x.reponse}</p>{x.choix?.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{x.choix.map((c, k) => <button key={k} disabled={occupe} onClick={async () => { if (c.remplir) { setDemande(c.remplir); saisieRef.current?.focus(); return; }
                       if (c.action === "ouvrir") { window.open(lien, "_blank", "noopener"); return; }
                       if (c.action === "videos") { location.hash = "#/explorer/motion"; return; }
@@ -1260,7 +1341,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
               <button type="button" onClick={epingler} disabled={remarque.trim().length < 2} className="shrink-0 rounded-lg bg-[#1765E8] px-3 py-1.5 text-[12.5px] font-semibold text-white disabled:opacity-40">Épingler</button>
               <button type="button" onClick={deselectionner} aria-label="Annuler" className="shrink-0 px-2 text-white/70 hover:text-white">×</button>
             </div>}
-            {fini && element?.chemin && outil !== "commenter" && <BarreSelection element={element} retoucher={retoucher} fermer={deselectionner}
+            {fini && element?.chemin && outil !== "commenter" && <BarreSelection element={element} retoucher={retoucher} fermer={deselectionner} avance={central && !!element?.bx} gesteElement={gesteElement}
               editer={() => { try { cadreRef.current?.contentWindow?.postMessage({ type: "bingoo-atelier-editer" }, "*"); } catch (_) { /* rien */ } }}
               demander={() => saisieRef.current?.focus()} />}
             {occupe && <div className="absolute inset-x-0 top-0 h-1 overflow-hidden bg-[#ECEAE4]"><div className="h-full w-1/3 animate-[barre_1.2s_ease-in-out_infinite] bg-[#1765E8]" /></div>}
@@ -1277,8 +1358,9 @@ export function Chantier({ ws, nav, init, atelier = false }) {
   );
 }
 // Barre de l'outil Sélectionner, au-dessus de l'aperçu : retouches directes ou demande à Bingoo!
-function BarreSelection({ element, retoucher, fermer, editer, demander }) {
-  const r = element.retouche ?? {}, ech = r.echelle ?? 1;
+function BarreSelection({ element, retoucher, fermer, editer, demander, avance, gesteElement }) {
+  const r = element.retouche ?? {}, ech = r.echelle ?? 1, g = element.regle ?? {};
+  const [lien, setLien] = useState(null);
   const btn = "grid h-8 min-w-8 shrink-0 place-items-center whitespace-nowrap rounded-lg px-2 text-[12.5px] font-semibold text-white/85 hover:bg-white/10 hover:text-white";
   return (
     <div className="absolute left-1/2 top-3 z-20 flex max-w-[calc(100%-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-0.5 whitespace-nowrap rounded-xl bg-ink/95 p-1 text-white shadow-2xl ring-1 ring-black/10 [scrollbar-width:none]">
@@ -1294,7 +1376,7 @@ function BarreSelection({ element, retoucher, fermer, editer, demander }) {
       </label>
       <span className="mx-0.5 h-5 w-px bg-white/15" />
       <button type="button" onClick={() => retoucher({ echelle: Math.max(0.5, Math.round((ech - 0.1) * 100) / 100) })} className={btn} title="Plus petit">A−</button>
-      <span className="w-11 shrink-0 text-center text-[11.5px] tabular-nums text-white/60">{Math.round(ech * 100)} %</span>
+      <span className="w-11 shrink-0 text-center text-[11.5px] tabular-nums text-white/60">{element.bx ? `${Math.round((element.taille || 16) * ech)} px` : `${Math.round(ech * 100)} %`}</span>
       <button type="button" onClick={() => retoucher({ echelle: Math.min(3, Math.round((ech + 0.1) * 100) / 100) })} className={btn} title="Plus grand">A+</button>
       <button type="button" onClick={() => retoucher({ gras: !r.gras })} className={cx(btn, r.gras && "bg-white/15")} title="Gras"><b>G</b></button>
       <button type="button" onClick={() => retoucher({ cache: !r.cache })} className={cx(btn, r.cache && "bg-white/15")} title="Masquer cet élément">{r.cache ? "Afficher" : "Masquer"}</button>
@@ -1304,6 +1386,22 @@ function BarreSelection({ element, retoucher, fermer, editer, demander }) {
         <button type="button" onClick={() => retoucher({ deplace: (r.deplace ?? 0) + 1 || undefined })} className={btn} title="Descendre cet élément (après son voisin)">↓ Descendre</button>
       </>}
       {element.image && <Cadrage valeur={r.cadre} changer={(cadre) => retoucher({ cadre })} btn={btn} />}
+      {avance && <>
+        <span className="mx-0.5 h-5 w-px bg-white/15" />
+        <button type="button" onClick={() => gesteElement("style", { italique: g.italique ? null : true })} className={cx(btn, g.italique && "bg-white/15")} title="Italique"><i>I</i></button>
+        <button type="button" onClick={() => gesteElement("style", { majuscules: g.majuscules ? null : true })} className={cx(btn, g.majuscules && "bg-white/15")} title="Majuscules">Aa</button>
+        {[["left", "⇤", "Aligner à gauche"], ["center", "≡", "Centrer"], ["right", "⇥", "Aligner à droite"]].map(([v, t, ti]) => <button key={v} type="button" onClick={() => gesteElement("style", { align: g.align === v ? null : v })} className={cx(btn, g.align === v && "bg-white/15")} title={ti}>{t}</button>)}
+        <button type="button" onClick={() => gesteElement("style", { arrondi: Math.max(0, Math.round((Number(g.arrondi) || 0) - 4)) })} className={btn} title="Coins moins arrondis">◻</button>
+        <button type="button" onClick={() => gesteElement("style", { arrondi: Math.round((Number(g.arrondi) || 0) + 6) })} className={btn} title="Coins plus arrondis">◯</button>
+        <button type="button" onClick={() => gesteElement("style", { bordure: g.bordure && g.bordure !== "aucune" ? "aucune" : `2px ${element.couleur || "#111111"}` })} className={cx(btn, g.bordure && g.bordure !== "aucune" && "bg-white/15")} title="Bordure">▭</button>
+        <button type="button" onClick={() => gesteElement("style", { ombre: g.ombre && g.ombre !== "aucune" ? "aucune" : "douce" })} className={cx(btn, g.ombre && g.ombre !== "aucune" && "bg-white/15")} title="Ombre">◪</button>
+        {lien === null ? <button type="button" onClick={() => setLien("")} className={btn} title="Relier à une page, un numéro, une adresse e-mail ou un lien">🔗 Lien</button>
+          : <form onSubmit={(e) => { e.preventDefault(); const v = lien.trim(); if (!v) return; const href = /^(https?:|mailto:|tel:|#)/.test(v) ? v : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? `mailto:${v}` : /^\+?[\d .-]{9,}$/.test(v) ? `tel:${v.replace(/[^\d+]/g, "")}` : `https://${v.replace(/^\/+/, "")}`; gesteElement("lien", href); setLien(null); }} className="flex items-center gap-1">
+              <input autoFocus value={lien} onChange={(e) => setLien(e.target.value)} placeholder="lien, téléphone ou e-mail" aria-label="Destination du lien" className="h-8 w-44 rounded-lg bg-white/10 px-2 text-[12.5px] text-white outline-none placeholder:text-white/40" />
+              <button type="submit" className={btn}>OK</button><button type="button" onClick={() => setLien(null)} className={btn} aria-label="Annuler">×</button></form>}
+        <button type="button" onClick={() => gesteElement("dupliquer")} className={btn} title="Dupliquer cet élément">⧉</button>
+        <button type="button" onClick={() => { if (window.confirm("Supprimer cet élément ? Tu pourras l'annuler depuis l'historique.")) gesteElement("supprimer"); }} className={btn} title="Supprimer cet élément">🗑</button>
+      </>}
       {Object.keys(r).length > 0 && <button type="button" onClick={() => retoucher(null)} className={btn} title="Annuler les retouches de cet élément">↺</button>}
       <span className="mx-0.5 h-5 w-px bg-white/15" />
       <button type="button" onClick={demander} className="shrink-0 whitespace-nowrap rounded-lg bg-[#1765E8] px-3 py-1.5 text-[12.5px] font-semibold text-white hover:brightness-110">Modifier avec Bingoo!</button>

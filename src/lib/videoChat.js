@@ -109,7 +109,7 @@ export function comprendreVideo(d, brut, ctx = {}) {
     const L = MODELES_MOTION.filter((m) => m.genre !== "site");
     return garde({ question: "Laquelle ? Seules Atelio et Trame ont leur montage complet (mêmes scènes, durées, police et transitions) ; pour les autres, je reprends l'allure et j'écris les scènes pour ton activité.", choix: [...L.filter((m) => m.genre === "script"), ...L.filter((m) => m.genre === "style").slice(0, 6)].map((m) => ({ label: `${m.nom}${m.genre === "script" ? " (montage complet)" : " (allure)"}`, texte: m.nom })), attente: { quoi: "galerie" }, intention: "action" });
   }
-  if (g && /\b(meme|pareil|reproduis|refais|comme|facon|style)\b/.test(d)) return creerDepuis(g, site, memo, brut);
+  if (g && (/\b(meme|pareil|reproduis|refais|comme|facon|style)\b/.test(d) || /\b(le|son|ce) (montage|modele|allure|style) (d'|de |du )/.test(d))) return creerDepuis(g, site, memo, brut);
   const creation = (CREER.test(d) || CREER2.test(d)) && !/\b(pareil|plus court|termine|accroche|scene)\b/.test(dq);
   // « Je veux dix secondes pile pour une story » avec une vidéo déjà là : c'est une retouche, pas une nouvelle vidéo
   if (creation && !(v0 && !/\b(une|nouvelle|autre|un) (nouvelle |autre )?(video|pub|montage|clip|reel)\b/.test(d))) return creerSimple(d, brut, ctx, memo);

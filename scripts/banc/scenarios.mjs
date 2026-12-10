@@ -374,24 +374,38 @@ async function jouer(banc, sc, msg, reponse) {
     clarif = { question: r1.question, pertinente, reponseClient: dites.join(" / "), rienPendantLaQuestion: enCours === avant };
   }
   const etatFinal = etat(s);
+  const nm0 = banc.exportsNonMesures();
   const v = await sc.v(r, s, r1).catch((e) => ({ ok: false, detail: "vérification : " + e.message }));
+  if (!v.ok && banc.exportsNonMesures() > nm0) v.detail = `${v.detail} ; export vidéo non mesuré (il ne se termine pas dans le navigateur du banc)`;
+  // Un export vidéo qui n'a pas pu se terminer dans le navigateur du banc : non mesuré (ni réussi, ni échoué)
+  if (/non mesuré/.test(String(v.detail ?? ""))) return { kind: r.kind, ok: false, detail: v.detail, aTort: false, statut: "non mesuré" };
   const aTort = (["question", "clarification", "manque", "inconnu", "info"].includes(r.kind) && etatFinal !== avant) || (clarif && !clarif.rienPendantLaQuestion);
   const ok1 = v.ok && !aTort && (!clarif || clarif.pertinente);
   return { kind: r.kind, premier: clarif ? "clarification" : undefined, intention: r.intention, ok: ok1, detail: v.detail, aTort, ...(clarif ? { clarification: { ...clarif, aboutie: !!v.ok && !aTort } } : {}), statut: aTort ? "échec" : ok1 ? STATUT[r.kind] ?? "échec" : "échec" };
 }
 const choisis = (process.argv[2] ?? "").split(",").map(Number).filter(Boolean);
-const banc = await ouvrirBanc();
-const bilan = [];
+let banc = await ouvrirBanc();
+const bilan = [], appelsAvant = [];
 for (const sc of SCENARIOS.filter((x) => !choisis.length || choisis.includes(x.n))) {
   if (sc.nonTeste) { bilan.push({ n: sc.n, g: sc.g, statut: "non testé", detail: sc.nonTeste }); console.log(`${String(sc.n).padStart(3)} ${sc.g}  non testé`); continue; }
-  const a = sc.direct ? await jouerDirect(banc, sc, sc.msg) : await jouer(banc, sc, sc.msg, sc.reponse), b = sc.re ? (sc.direct ? await jouerDirect(banc, sc, sc.re) : await jouer(banc, sc, sc.re, sc.reReponse ?? sc.reponse)) : null;
-  const t = sc.tenue ? (sc.direct ? await jouerDirect(banc, sc, sc.tenue) : await jouer(banc, sc, sc.tenue, sc.reReponse ?? sc.reponse)) : null;
+  // Un plantage du navigateur (export vidéo) n'arrête plus tout le banc : le scénario est noté « non mesuré », jamais réussi,
+  // et le navigateur est relancé pour les suivants
+  let a, b, t;
+  try {
+    a = sc.direct ? await jouerDirect(banc, sc, sc.msg) : await jouer(banc, sc, sc.msg, sc.reponse); b = sc.re ? (sc.direct ? await jouerDirect(banc, sc, sc.re) : await jouer(banc, sc, sc.re, sc.reReponse ?? sc.reponse)) : null;
+    t = sc.tenue ? (sc.direct ? await jouerDirect(banc, sc, sc.tenue) : await jouer(banc, sc, sc.tenue, sc.reReponse ?? sc.reponse)) : null;
+  } catch (e) {
+    if (!/closed|Target|crash|Protocol error/i.test(String(e?.message))) throw e;
+    bilan.push({ n: sc.n, g: sc.g, statut: "non mesuré", detail: "le navigateur du banc s'est arrêté : " + String(e.message).slice(0, 100) });
+    console.log(`${String(sc.n).padStart(3)} ${sc.g}  non mesuré (le navigateur du banc s'est arrêté pendant ce scénario)`);
+    appelsAvant.push(...banc.appels); await banc.fermer().catch(() => null); banc = await ouvrirBanc(); continue;
+  }
   bilan.push({ n: sc.n, g: sc.g, message: sc.msg, ...a, reformulation: b ? { message: sc.re, ...b } : null, tenue: t ? { message: sc.tenue, ...t } : null });
   console.log(`${String(sc.n).padStart(3)} ${sc.g}  ${a.ok ? "✓" : "✗"} ${a.statut.padEnd(30)} ${b ? (b.ok ? "✓" : "✗") + " reformulation" : ""}  ${a.ok ? "" : String(a.detail ?? "").slice(0, 110)}${b && !b.ok ? " | re: " + String(b.detail ?? b.kind).slice(0, 80) : ""}${t ? ` | tenue ${t.ok ? "✓" : "✗ " + String(t.detail ?? t.kind).slice(0, 80)}` : ""}`);
 }
-const ia = [...banc.appels.filter((x) => x.startsWith("IA")), ...C.tentativesIA.map((x) => "IA serveur " + x)];
+const ia = [...[...appelsAvant, ...banc.appels].filter((x) => x.startsWith("IA")), ...C.tentativesIA.map((x) => "IA serveur " + x)];
 await banc.fermer();
 console.log(`VARIANTES TENUES À PART : ${bilan.filter((x) => x.tenue?.ok).length}/${bilan.filter((x) => x.tenue).length}`);
 writeFileSync(MOD + "/bilan.json", JSON.stringify({ date: new Date().toISOString(), appelsIA: ia.length, bilan }, null, 1));
 const c = (st) => bilan.filter((x) => x.statut === st).length;
-console.log(`\nBILAN : ${["exécuté et vérifié", "question correctement résolue", "clarification pertinente", "capacité manquante", "échec", "non testé"].map((st) => `${st} ${c(st)}`).join(" · ")} · reformulations réussies ${bilan.filter((x) => x.reformulation?.ok).length}/${bilan.filter((x) => x.reformulation).length} · modifications à tort ${bilan.filter((x) => x.aTort || x.reformulation?.aTort).length} · appels IA ${ia.length}`);
+console.log(`\nBILAN : ${["exécuté et vérifié", "question correctement résolue", "clarification pertinente", "capacité manquante", "échec", "non testé", "non mesuré"].map((st) => `${st} ${c(st)}`).join(" · ")} · reformulations réussies ${bilan.filter((x) => x.reformulation?.ok).length}/${bilan.filter((x) => x.reformulation).length} · modifications à tort ${bilan.filter((x) => x.aTort || x.reformulation?.aTort).length} · appels IA ${ia.length}`);

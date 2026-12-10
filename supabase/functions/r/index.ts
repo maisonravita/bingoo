@@ -1642,6 +1642,37 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
         ia_disponible: !estGratuit(ws.plan) && !(await (await import("../_shared/core.ts")).iaEnPanne(ws.id)),
       } };
     }
+    // Moteur central : annuler UNE action de l'historique (ou rétablir une action annulée, en annulant son annulation).
+    // Gratuit. Les actions plus récentes qui touchent d'autres éléments sont gardées ; si l'une touche les mêmes, rien ne
+    // change et la liste de ces actions est rendue pour que la personne choisisse.
+    if (b.quoi === "operation-annuler") {
+      const { data: a } = await admin.from("saas_apps").select("spec, version").eq("id", app.id).single();
+      if ((a?.spec as any)?.site?.moteur !== "central") throw new HttpError(400, "L'historique détaillé n'est pas encore activé sur ce site.");
+      const opId = Number(b.operation); if (!Number.isInteger(opId)) throw new HttpError(400, "Action inconnue");
+      const { data: op } = await admin.from("saas_app_operations").select("id, cibles, avant, apres, resume, annule").eq("id", opId).eq("app_id", app.id).maybeSingle();
+      if (!op) throw new HttpError(404, "Cette action n'est plus dans l'historique.");
+      const { data: dejaAnnulee } = await admin.from("saas_app_operations").select("id").eq("app_id", app.id).eq("annule", opId).limit(1);
+      if (dejaAnnulee?.length) return { ok: true, deja: true, faits: ["déjà annulée"] };
+      const H = await import("../_shared/atelier-historique.ts");
+      let spec: any;
+      try { spec = H.annuler(a!.spec, op as any); }
+      catch (e) {
+        if (!(e instanceof H.ConflitAnnulation)) throw e;
+        const { data: suiv } = await admin.from("saas_app_operations").select("id, resume, at, cibles").eq("app_id", app.id).gt("id", opId).order("id", { ascending: false }).limit(100);
+        const touchees = (suiv ?? []).filter((x: any) => (x.cibles ?? []).some((c: string) => e.cibles.includes(c))).map((x: any) => ({ id: x.id, resume: x.resume, at: x.at }));
+        return { conflit: true, cibles: e.cibles, suivantes: touchees, message: e.cibles.includes("trop_grand") || e.cibles.includes("donnees_retirees") ? "Cette action ne peut pas être annulée seule : reviens à une version précédente depuis l'historique des versions." : `Des actions plus récentes ont modifié les mêmes éléments (${touchees.length}). Annule-les d'abord, ou garde tout tel quel.` };
+      }
+      const h = H.historiqueDe(a!.spec, spec, []);
+      const { data: enr, error } = await admin.rpc("atelier_enregistrer", { p_app: app.id, p_workspace: ws.id, p_version_attendue: Number(a!.version ?? 0), p_spec: spec, p_auteur: "client", p_user: userId ?? null,
+        p_resume: `Annulé : ${String(op.resume).slice(0, 280)}`, p_ops: [{ op: "annuler", operation: opId }], p_cibles: h.cibles, p_avant: h.avant, p_apres: h.apres,
+        p_cle: typeof b.cle === "string" && /^[A-Za-z0-9_-]{8,80}$/.test(b.cle) ? b.cle : null, p_paiement_modif: null, p_annule: opId });
+      if (error) throw new HttpError(500, "L'annulation n'a pas pu être enregistrée : rien n'a changé.");
+      const st = (enr as any)?.statut;
+      if (st === "conflit") throw new HttpError(409, "Ce site vient d'être modifié ailleurs : recharge l'aperçu, puis réessaie.");
+      if (st !== "ok" && st !== "deja") throw new HttpError(500, "L'annulation n'a pas pu être enregistrée : rien n'a changé.");
+      await log(ws.id, "app_reglage", `Atelier : annulé « ${String(op.resume).slice(0, 120)} »`);
+      return { ok: true, version: Number((enr as any).version), faits: [`annulé : ${op.resume}`] };
+    }
     if (b.quoi === "commandes") {
       await quota(ws.id, "edition_directe", 300);
       const { executer, ErreurCommande } = await import("../_shared/atelier-commandes.ts");
@@ -1650,6 +1681,17 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       if ((a?.spec as any)?.type !== "site" || !(a?.spec as any)?.site?.page) throw new HttpError(400, "Ces commandes servent aux sites construits par Bingoo!");
       const ops0 = Array.isArray(b.ops) ? b.ops.slice(0, 40) : [];
       if (!ops0.length) throw new HttpError(400, "Aucune modification à faire");
+      // 9 déc. 2026 (moteur central) : la modification est faite sur la version que la personne a sous les yeux. Si le site a
+      // changé entre-temps (autre onglet, autre appareil, double clic), elle est refusée : rien n'est écrasé en silence.
+      const CONFLIT = "Ce site vient d'être modifié ailleurs (un autre onglet ou un autre appareil). Recharge l'aperçu pour voir la dernière version, puis redemande ta modification : rien n'a été changé ni décompté.";
+      // Geste avec clé sur un site au moteur central : la base tranche (version ET clé, sous verrou) ; un renvoi du même geste
+      // après une coupure réseau reçoit « déjà fait », jamais « conflit »
+      const avecCle = typeof b.cle === "string" && /^[A-Za-z0-9_-]{8,80}$/.test(b.cle) && (a?.spec as any)?.site?.moteur === "central";
+      if (avecCle) {
+        const { data: deja } = await admin.from("saas_app_operation_cles").select("version_apres").eq("app_id", app.id).eq("cle", b.cle).maybeSingle();
+        if (deja) return { ok: true, deja: true, version_avant: Number(deja.version_apres) - 1, version: Number(deja.version_apres), faits: ["déjà enregistré (demande reçue deux fois)"] };
+      }
+      if (b.version_attendue != null && Number(b.version_attendue) !== Number(a!.version ?? 0)) throw new HttpError(409, CONFLIT);
       // Publier seulement un prix : la même opération appliquée à la version publiée, le brouillon ne bouge pas
       const pub = ops0.filter((o: any) => o?.op === "publier-texte"), ops = ops0.filter((o: any) => o?.op !== "publier-texte");
       if (pub.length) {
@@ -1667,9 +1709,15 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       if (Number.isInteger(b.depuis) && Number(b.depuis) < Number(a!.version ?? 0)) { const { data: v } = await admin.from("saas_app_versions").select("spec").eq("app_id", app.id).eq("version", Number(b.depuis)).maybeSingle(); if (!v?.spec) throw new HttpError(409, "Cette version n'est plus dans l'historique : je ne peux pas repartir d'avant."); base = v.spec; }
       let r: { spec: any; faits: string[] };
       // Le décompte d'abord (refusé s'il ne reste ni modification ni crédit) ; rendu si rien n'est changé
-      const fact = await facturerModification(ws, ops.map((o: any) => o?.fait ?? o?.op).join(" ; "));
+      // Geste manuel (outil Sélectionner, texte modifié dans l'aperçu, parties glissées) : même moteur que le chat, même
+      // décompte qu'avant le moteur central (une retouche, comptée une fois par élément en 10 min). Le chat : une modification.
+      const manuel = b.source === "manuel", cleRetouche = `élément ${String(b.cle_geste ?? ops.map((o: any) => o?.cible?.bx ?? o?.id ?? o?.op).join(",")).slice(0, 60)}`;
+      let fact: any = null, rt: any = null;
+      if (manuel) { const { count: deja } = await admin.from("activity").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).eq("kind", "retouche").eq("summary", cleRetouche).gte("created_at", new Date(Date.now() - 10 * 60e3).toISOString()); rt = deja ? null : await retoucheDirecte(ws.id, ws.plan, cleRetouche); }
+      else fact = await facturerModification(ws, ops.map((o: any) => o?.fait ?? o?.op).join(" ; "));
+      const rendre = async () => { if (manuel) await retoucheAnnulee(ws.id, rt).catch(() => null); else await rendre(); };
       try { r = executer(base, ops); } catch (e) {
-        await rendreModification(ws, fact);
+        await rendre();
         const m = String((e as Error)?.message ?? e);
         if (m.startsWith("LIENS:")) return { liens: JSON.parse(m.slice(6)) };
         if (e instanceof ErreurCommande) throw new HttpError(400, m);
@@ -1693,7 +1741,32 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       } catch (e3) { console.error("remplissage de page", (e3 as Error)?.message); }
       const version = Number(a!.version ?? 0) + 1;
       // « Tu ne paies jamais nos erreurs » : annulée dans les 48 h, cette modification est rendue (route restaurer)
-      await admin.from("saas_apps").update({ spec: r.spec, version, maj: new Date().toISOString(), paiement_modif: { version_avant: Number(a!.version ?? 0), at: fact.at } }).eq("id", app.id);
+      // Écriture : la modification du site ET son historique dans UNE transaction (fonction atelier_enregistrer), avec la
+      // version attendue et la clé anti-rejeu du geste. Tant que la migration n'est pas appliquée, écriture conditionnelle seule.
+      const cle = typeof b.cle === "string" && /^[A-Za-z0-9_-]{8,80}$/.test(b.cle) ? b.cle : null;
+      const { historiqueDe } = await import("../_shared/atelier-historique.ts");
+      const h = historiqueDe(a!.spec, r.spec, ops);
+      const paiementModif = fact ? { version_avant: Number(a!.version ?? 0), at: fact.at } : null;
+      // Moteur central activé sur ce site seulement (spec.site.moteur = "central") ; les autres gardent l'écriture conditionnelle
+      const { moteurCentral } = await import("../../../src/lib/atelierIds.js");
+      const central = moteurCentral(a!.spec);
+      const { data: enr, error: errRpc } = !central ? { data: null, error: { code: "NON_ACTIF", message: "moteur central non actif sur ce site" } as any } : await admin.rpc("atelier_enregistrer", {
+        p_app: app.id, p_workspace: ws.id, p_version_attendue: Number(a!.version ?? 0), p_spec: r.spec, p_auteur: manuel ? "client" : "mingoo", p_user: userId ?? null,
+        p_resume: (r.faits.join(" ; ") || ops.map((o: any) => o?.op).join(", ") || "modification").slice(0, 300), p_ops: h.ops, p_cibles: h.cibles, p_avant: h.avant, p_apres: h.apres,
+        p_cle: cle, p_paiement_modif: paiementModif, p_annule: Number.isInteger(b.annule) ? b.annule : null });
+      const sansFonction = errRpc && /PGRST202|42883|NON_ACTIF|atelier_enregistrer/.test(`${(errRpc as any).code ?? ""} ${errRpc.message ?? ""}`);
+      if (errRpc && !sansFonction) { await rendre(); console.error("atelier_enregistrer", errRpc.message); throw new HttpError(500, "La modification n'a pas pu être enregistrée : rien n'a été changé ni décompté. Réessaie."); }
+      if (!errRpc) {
+        const st = (enr as any)?.statut;
+        if (st === "deja") { await rendre(); return { ok: true, deja: true, version_avant: Number((enr as any).version) - 1, version: Number((enr as any).version), faits: ["déjà enregistré (demande reçue deux fois)"] }; }
+        if (st === "conflit") { await rendre(); throw new HttpError(409, CONFLIT); }
+        if (st === "espace" || st === "introuvable") { await rendre(); throw new HttpError(403, "Ce projet n'appartient pas à cet espace."); }
+        if (st !== "ok") { await rendre(); throw new HttpError(500, "La modification n'a pas pu être enregistrée : rien n'a été changé ni décompté."); }
+      } else {
+        const { data: ecrit, error: errEcrit } = await admin.from("saas_apps").update({ spec: r.spec, version, maj: new Date().toISOString(), ...(paiementModif ? { paiement_modif: paiementModif } : {}) }).eq("id", app.id).eq("version", Number(a!.version ?? 0)).select("id");
+        if (errEcrit) { await rendre(); throw new HttpError(500, "La modification n'a pas pu être enregistrée : rien n'a été changé ni décompté. Réessaie."); }
+        if (!ecrit?.length) { await rendre(); throw new HttpError(409, CONFLIT); }
+      }
       await log(ws.id, "app_reglage", `Atelier : ${r.faits.join(" ; ").slice(0, 200)}`);
       return { ok: true, version_avant: Number(a!.version ?? 0), version, faits: r.faits };
     }

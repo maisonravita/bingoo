@@ -11,7 +11,7 @@ export function projetSite(modele, brief = {}) {
   const f = fabrique(c);
   return {
     type: "site", nom: brief.nom ?? c.nom, couleur: f.design?.couleurs?.primary, design: f.design, ecrans: [{ id: "site", titre: "Site" }],
-    site: { metier: c.metier, modele: "vitrine", modele_site: modele, page: { nav: f.nav, images: f.images, sections: f.sections } },
+    site: { moteur: "central", metier: c.metier, modele: "vitrine", modele_site: modele, page: { nav: f.nav, images: f.images, sections: f.sections } },
   };
 }
 export const RESTO = () => projetSite("smash", { nom: "Crousty One", marque: "Crousty One", metier: "Restaurant de riz croustillant" });
