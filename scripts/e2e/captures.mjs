@@ -789,6 +789,75 @@ if (CONSTRUIRE === "sauvegarde-dgfip") {
   console.log(`${bon ? "✓" : "✗"} dgfip_sci : ${relu.length} lignes relues sur ${attendu}, ${paquets.length} paquets, ${ecarts} en écart, JSON ${json ? "valide" : "invalide"}`);
   process.exit(bon ? 0 : 1);
 }
+// CONSTRUIRE=studio-reel (10 déc. 2026) : le studio en vrai, sur une copie isolée de Crousty One. Chaque geste et chaque phrase
+// sont vérifiés DANS LA BASE, avec le délai mesuré entre l'action et l'enregistrement.
+if (CONSTRUIRE === "studio-reel") {
+  const wsT = await creerEspace("Robot studio réel " + new Date().toISOString().slice(0, 16));
+  await q(`update workspaces set plan = 'lancer_pro', plan_status = 'active', onboarded = true where id = ${lit(wsT)}`);
+  const slugT = "crousty-reel-" + crypto.randomBytes(2).toString("hex");
+  const [src] = await q(`select id, slug from saas_apps where slug like 'crousty-one-%' and spec->>'type' = 'site' and statut not in ('erreur','retire') and (spec->'site'->'page'->'sections') is not null and (spec->'site'->>'moteur') is null order by maj desc limit 1`);
+  if (!src) { console.log("✗ aucune construction de Crousty One à copier"); process.exit(1); }
+  await q(`with s as (select * from saas_apps where id = ${lit(src.id)}),
+    p as (insert into saas_projets select (jsonb_populate_record(null::saas_projets, to_jsonb(x) || jsonb_build_object('id', gen_random_uuid(), 'workspace_id', ${lit(wsT)}))).* from saas_projets x where x.id = (select projet_id from s) returning id)
+    insert into saas_apps select (jsonb_populate_record(null::saas_apps, to_jsonb(a) || jsonb_build_object('id', gen_random_uuid(), 'workspace_id', ${lit(wsT)}, 'projet_id', (select id from p), 'slug', ${lit(slugT)}, 'domaine', null, 'domaine_statut', null, 'publie', null, 'version', 1,
+      'spec', jsonb_set(a.spec, '{site,moteur}', '"central"')))).* from s a`);
+  const [appT] = await q(`select id from saas_apps where slug = ${lit(slugT)}`);
+  console.log(`copie isolée : ${slugT} (depuis ${src.slug}), espace ${wsT}`);
+  const { ctx } = await ouvrir(wsT, { "bingoo-guide": "fini", "bingoo-projet-choisi": { ws: wsT, id: appT.id } }, { deviceScaleFactor: 2 });
+  const cap = async (page, n) => { await page.waitForTimeout(600); await page.screenshot({ path: `${DOSSIER}/reel-${n}.png` }); console.log("  capture", n); };
+  const cadre = async (page) => { let f = await page.locator("iframe").first().elementHandle().then((h) => h?.contentFrame()).catch(() => null); while (f && f.childFrames().length) f = f.childFrames()[0]; return f; };
+  const ok = (c, m) => console.log(`${c ? "✓" : "✗"} ${m}`);
+  const etat = async () => (await q(`select version, spec->'site'->'styles' styles, spec->'site'->'page'->'sections' sections from saas_apps where id = ${lit(appT.id)}`))[0];
+  const regle = async (bx, media = "tout") => ((await etat()).styles ?? []).find((x) => x.bx === bx && (x.media ?? "tout") === media)?.css ?? {};
+  const attendre = async (v, t0) => { for (let k = 0; k < 100; k++) { const e = await etat(); if (Number(e.version) >= v) return ((Date.now() - t0) / 1000).toFixed(1); await new Promise((r) => setTimeout(r, 300)); } return null; };
+  const delais = [];
+  const mesure = async (nom, v, t0) => { const d = await attendre(v, t0); delais.push([nom, d]); console.log(`  ${nom} → enregistré en ${d ?? "plus de 30"} s`); return d; };
+  try {
+    const A = await ctx.newPage(); A.on("pageerror", (e) => console.log("   erreur JS :", e.message.slice(0, 160)));
+    await A.goto(`${SITE}/?c=${Date.now()}#/explorer/atelier`, { waitUntil: "domcontentloaded", timeout: 60000 }).catch(() => null);
+    for (let k = 0; k < 160; k++) { const g = await cadre(A); if (g && (await g.locator("h1").count().catch(() => 0))) break; await A.waitForTimeout(250); }
+    await A.waitForTimeout(3000);
+    const champTaille = A.locator('aside[aria-label="Propriétés"] input[aria-label="Taille du texte"]');
+    const choisirH1 = async () => { const f = await cadre(A); await f?.locator("h1").first().click({ force: true }).catch(() => null); await A.waitForTimeout(1200); return (await champTaille.count()) > 0; };
+    ok(await choisirH1(), "clic sur le titre dans le canevas : ses propriétés s'affichent");
+    const bx = await (await cadre(A))?.evaluate(() => document.querySelector("h1")?.dataset.bx);
+    let e = await etat(), t0 = Date.now();
+    await champTaille.fill("58"); await champTaille.press("Enter"); await mesure("taille 58 px (panneau)", e.version + 1, t0);
+    ok(Number((await regle(bx)).taille) === 58, `taille 58 px enregistrée pour tous les écrans (${JSON.stringify(await regle(bx))})`);
+    await cap(A, "1-taille");
+    e = await etat(); t0 = Date.now();
+    await A.locator('aside[aria-label="Propriétés"] select[aria-label="Épaisseur"]').selectOption("700"); await mesure("épaisseur grasse (panneau)", e.version + 1, t0);
+    let r = await regle(bx); ok(Number(r.poids) === 700 && Number(r.taille) === 58, `gras ajouté, taille gardée (${JSON.stringify(r)})`);
+    e = await etat(); t0 = Date.now();
+    const z = A.locator("textarea").last(); await z.fill("mets-le en italique"); await z.press("Enter"); await mesure("« mets-le en italique » (Mingoo)", e.version + 1, t0);
+    r = await regle(bx); ok(r.italique === true && Number(r.poids) === 700 && Number(r.taille) === 58, `Mingoo agit sur l'élément sélectionné et garde les réglages faits à la main (${JSON.stringify(r)})`);
+    await A.waitForTimeout(1500); await cap(A, "2-mingoo");
+    ok((await champTaille.count()) > 0 || await choisirH1(), "après la demande à Mingoo, la sélection est toujours active");
+    await A.getByRole("button", { name: "Téléphone" }).first().click(); await A.waitForTimeout(2500); await choisirH1();
+    e = await etat(); t0 = Date.now(); await champTaille.fill("34"); await champTaille.press("Enter"); await mesure("taille 34 px sur téléphone (panneau)", e.version + 1, t0);
+    ok(Number((await regle(bx, "mobile")).taille) === 34 && Number((await regle(bx)).taille) === 58, "34 px sur téléphone seulement, 58 px ailleurs");
+    e = await etat(); t0 = Date.now(); await z.fill("mets-le en 30 px"); await z.press("Enter"); await mesure("« mets-le en 30 px » en vue téléphone (Mingoo)", e.version + 1, t0);
+    ok(Number((await regle(bx, "mobile")).taille) === 30 && Number((await regle(bx)).taille) === 58, `Mingoo suit la vue téléphone (téléphone ${(await regle(bx, "mobile")).taille} px, ailleurs ${(await regle(bx)).taille} px)`);
+    await cap(A, "3-telephone");
+    await A.getByRole("button", { name: "Ordinateur" }).first().click(); await A.waitForTimeout(2000);
+    // Calques : un clic sur une section puis sur un élément le sélectionne
+    await A.locator('nav[aria-label="Studio"] button', { hasText: "Calques" }).click().catch(() => null); await A.waitForTimeout(1500);
+    const lignes = await A.locator('[role="tree"] > div').count(); ok(lignes >= 3, `calques : ${lignes} sections listées`);
+    await A.locator('[role="tree"] > div').nth(2).click().catch(() => null); await A.waitForTimeout(500);
+    await A.locator('[role="treeitem"]').first().click().catch(() => null); await A.waitForTimeout(1500);
+    ok(await A.locator('aside[aria-label="Propriétés"] [role="tablist"]').count() > 0, "clic sur un calque : l'élément est sélectionné");
+    await cap(A, "4-calques");
+    // Historique : annuler la taille 58 seule depuis le bandeau
+    e = await etat(); t0 = Date.now();
+    const carte = A.locator("div.group", { hasText: /58|Taille/ }).filter({ has: A.getByRole("button", { name: "Annuler" }) }).last();
+    await carte.hover().catch(() => null); await carte.getByRole("button", { name: "Annuler" }).click().catch(() => null);
+    await mesure("annulation depuis l'historique", e.version + 1, t0);
+    await cap(A, "5-historique");
+    console.log(`  délais : ${delais.map(([n, d]) => `${n} ${d ?? ">30"} s`).join(" · ")}`);
+  } catch (x) { console.log("✗ arrêt :", x.message.split("\n")[0]); }
+  await ctx.close(); process.exit(0);
+}
+
 // CONSTRUIRE=studio-captures (10 déc. 2026) : vraies captures du studio sur une COPIE ISOLÉE de Crousty One (espace de test,
 // moteur central), SANS aucune modification : ouverture, élément sélectionné, bouton, vue téléphone, historique.
 if (CONSTRUIRE === "studio-captures") {
