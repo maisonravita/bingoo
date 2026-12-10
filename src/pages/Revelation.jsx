@@ -872,7 +872,8 @@ export function Chantier({ ws, nav, init, atelier = false }) {
       attenteRef.current = null;
       const designCtx = r.contexteDesign ? `\n\nCONTEXTE À CONSERVER : la demande précédente était « ${r.contexteDesign.demande ?? ""} ». ${r.contexteDesign.faits?.length ? `Le dernier résultat a fait : ${r.contexteDesign.faits.join(" ; ")}.` : ""} L'utilisateur réagit à CE résultat : ne lui demande pas de reformuler et ne repars pas de zéro.` : "";
       const prefs = (relaisMingoo?.preferencesVisuelles ?? []).length ? `\n\nGOÛTS VISUELS DÉJÀ CONFIRMÉS PAR L'UTILISATEUR : ${relaisMingoo.preferencesVisuelles.join(", ")}. Utilise-les comme direction par défaut, sans les imposer si la demande actuelle dit autre chose.` : "";
-      relaisRef.current = { texte: t + designCtx + prefs, reponse: r.reponse, choix: r.choix, depuis: r.intention === "alternative" ? r.contexteDesign?.version_avant ?? null : null, alternative: r.intention === "alternative" };
+      const diagnostic = r.intention === "diagnostic-design" ? `\n\nMODE DIRECTEUR ARTISTIQUE : la critique est volontairement vague. Ne demande pas à l'utilisateur de choisir des détails de design. Inspecte la hiérarchie, la lisibilité, les espacements, la densité, la cohérence, la typographie, les contrastes, les composants et la finition. Conserve le contenu, les fonctions et les éléments protégés ; corrige toi-même les faiblesses les plus visibles et produis une direction nettement plus professionnelle.` : "";
+      relaisRef.current = { texte: t + designCtx + prefs + diagnostic, reponse: r.reponse, choix: r.choix, depuis: r.intention === "alternative" ? r.contexteDesign?.version_avant ?? null : null, alternative: r.intention === "alternative" };
       return false;
     }
     const n = echanges.length, ajouter = (o) => setEchanges((l) => [...l, { moi: opts.affiche ?? t, element: el?.description, sansIA: true, ...o }]);
