@@ -257,7 +257,7 @@ function suite(d, brut, ctx) {
   }
   // Une direction créative confirmée reste adressable comme dans une conversation avec un designer :
   // « je préférais la première proposition », « reviens à la deuxième direction ».
-  const prefDirection = d.match(/^(?:je preferais |je prefere |reviens (?:a|sur) |remets |reprends )?(?:la |le )?(premiere|1re|1er|deuxieme|seconde|2e|troisieme|3e|derniere|dernière)(?: proposition| direction| version)?(?: etait mieux| était mieux)?$/);
+  const prefDirection = d.match(/^(?:je preferais |je prefere |reviens (?:a|sur) |remets |reprends )?(?:la |le )?(premiere|1re|1er|deuxieme|seconde|2e|troisieme|3e|derniere|dernière)(?: proposition| direction| version)?(?: etait mieux| était mieux)?(?:,? (?:mais |et )?(?:garde|gardes|conserve|conserves|ne touche pas a|ne touche pas à) .+)?$/);
   if (prefDirection && directions.length) {
     const rang = { premiere: 0, "1re": 0, "1er": 0, deuxieme: 1, seconde: 1, "2e": 1, troisieme: 2, "3e": 2 };
     const i = /derni/.test(prefDirection[1]) ? directions.length - 1 : rang[prefDirection[1]];
