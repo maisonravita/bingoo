@@ -1,3 +1,4 @@
+import { discover, registryReport, registryTarget } from "./mingoo-registry.ts";
 import { admin, type Workspace } from "./core.ts";
 import { blocked, salesDraft } from "./mingoo-sales.ts";
 import { demoContent } from "./mingoo-demo.ts";
@@ -25,7 +26,15 @@ async function download(w:string,u:string,html:string){
   return "[Télécharger la démo HTML]("+link.data.signedUrl+") · lien privé valable 10 minutes. Ouvre le fichier dans ton navigateur.";
 }
 
-export async function commercialFlow(ws:Workspace,input:string,user?:string){
+export async function commercialFlow(ws:Workspace,input:string,user?:string,allowRegistry=true){
+  const search=input.trim().match(/^(?:trouve(?:-moi)? (?:des |les )?|cherche (?:des )?|nouveaux prospects pour )(.+ à .+?)[.!?]?$/iu);
+  if(search&&user){
+    const target=search[1].replace(/^prospects? (?:pour |dans |en )?/iu,"");
+    if(!registryTarget(target)) return null;
+    if(!allowRegistry) return {reply:"Relance la recherche directement pour confirmer l’utilisation du quota.",creations:[]};
+    const found=await discover(ws.id,target);
+    return {reply:found.error??(registryReport(found.leads)+"\n\nPour préparer une démo et un chiffrage interne, écris « Démo et offre pour "+target+" #"+found.leads[0].siret+" | OFFRE | 1 ». Remplace OFFRE par une prestation de ton catalogue. Une nouvelle consultation du registre sera décomptée."),creations:[]};
+  }
   const cmd=parseDemo(input);
   if(!cmd) return null;
   const stop=(reply:string)=>({reply,creations:[]});
@@ -41,6 +50,25 @@ export async function commercialFlow(ws:Workspace,input:string,user?:string){
     if(!result.data?.length&&zone){
       result=await query().ilike("activity","%"+zone[1]+"%").ilike("city",zone[2]).order("score",{ascending:false,nullsFirst:false}).order("id").limit(6);
       if(result.error) throw result.error;
+    }
+    if(!result.data?.length&&zone&&user&&registryTarget(target)){
+      if(!allowRegistry) return stop("Relance la commande directement pour confirmer la recherche publique.");
+      const check=salesDraft("prospect",ws.catalog??[],ws.vat_rate,label,qty,true);
+      if(!check.startsWith("Proposition pour ")) return stop(check);
+      const found=await discover(ws.id,target);
+      if(found.error||!found.leads.length) return stop(found.error||"Aucune nouvelle piste.");
+      const lead=found.leads[0];
+      const {html,creation}=demoContent({name:lead.name,city:lead.city,activity:lead.activity});
+      const resume="Démo et offre pour "+target.replace(/ #\d{14}$/,"")+" #"+lead.siret+" | "+label+" | "+qty;
+      let link;
+      try{link=await download(ws.id,user,html);}
+      catch{link="Aperçu indisponible. Le brief Studio et le chiffrage restent disponibles.";}
+      return {creations:[creation],reply:[registryReport(found.leads),
+        "Démo non officielle pour "+lead.name+" · "+link,
+        salesDraft(lead.name,ws.catalog??[],ws.vat_rate,label,qty,true),
+        "Usage interne. Vérifie le besoin, le contact et les oppositions avant toute démarche. Aucun import, envoi ni publication.",
+        "Pour reprendre ou changer le SIRET · « "+resume+" ». Chaque consultation du registre utilise le quota de recherche."
+      ].join("\n\n")};
     }
     const candidates=[];
     for(const p of result.data??[]) {
