@@ -1,3 +1,4 @@
+import { withMissionCost } from "./ai-ctx.ts";
 // Bingoo! Mission : un objectif commercial suivi dans le temps.
 // Règles : clients signés et RDV obtenus sont toujours comptés séparément ; les projections sont des fourchettes
 // présentées comme des hypothèses, remplacées par les vrais taux dès qu'il y a assez de données. Rien n'est garanti.
@@ -307,8 +308,9 @@ export function errorState(errors: number) { return errors >= 3 ? "erreur" : "re
 
 /** Une étape de mission, avec état enregistré et erreurs visibles dans le journal. */
 export async function missionStep(ws: Workspace, m: Mission) {
+  if(m.workspace_id!==ws.id) throw new HttpError(403,"Mission hors espace");
   try {
-    const r = await stepOnce(ws, m);
+    const r = await withMissionCost(ws.id,m.id,()=>stepOnce(ws,m));
     await admin.from("missions").update({ state: stateOf(r.phase), state_text: String(r.text ?? "").slice(0, 300), errors: 0, last_error: "", last_step_at: new Date().toISOString() }).eq("id", m.id);
     return r;
   } catch (e) {
