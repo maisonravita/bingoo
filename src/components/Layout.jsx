@@ -1,6 +1,6 @@
 import { LANGUES, langueActuelle, choisirLangue, chargerTraducteur } from "../lib/langue";
 import { CompteModal, MotDePasseManquant, demanderCompte, estInvite, deconnecter } from "../lib/invite";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { fn, supabase } from "../lib/supabase";
 import { useWs } from "../lib/ws";
@@ -165,6 +165,52 @@ function MenuCompte({ ws, list, select, credits, invite, isAdmin, onAvis, onClos
   );
 }
 
+// Historique des conversations avec Mingoo : recherche, reprise, renommage, archivage et suppression.
+// Lu directement en base (RLS : seulement les conversations du membre dans cet espace).
+function Historique({ ws }) {
+  const loc = useLocation(), nav = useNavigate();
+  const [liste, setListe] = useState(null), [q, setQ] = useState(""), [trouve, setTrouve] = useState(null), [archives, setArchives] = useState(false), [menu, setMenu] = useState(null);
+  const actuelle = new URLSearchParams(loc.search).get("c");
+  const charger = useCallback(() => {
+    supabase.from("mingoo_conversations_v1").select("id, title, updated_at, archived").eq("workspace_id", ws.id).eq("archived", archives).order("updated_at", { ascending: false }).limit(50)
+      .then(({ data, error }) => setListe(error ? [] : data ?? []));
+  }, [ws.id, archives]);
+  useEffect(() => { charger(); const f = () => charger(); window.addEventListener("bingoo-conversations", f); return () => window.removeEventListener("bingoo-conversations", f); }, [charger]);
+  useEffect(() => {
+    const t = q.trim(); if (t.length < 2) { setTrouve(null); return; }
+    const h = setTimeout(() => supabase.rpc("mingoo_search_v1", { ws: ws.id, q: t }).then(({ data }) => setTrouve(data ?? [])), 250);
+    return () => clearTimeout(h);
+  }, [q, ws.id]);
+  const action = async (c, quoi) => {
+    setMenu(null);
+    if (quoi === "renommer") { const t = window.prompt("Nouveau nom de la conversation", c.title)?.trim(); if (!t) return; await supabase.from("mingoo_conversations_v1").update({ title: t.slice(0, 120) }).eq("id", c.id); }
+    if (quoi === "archiver") await supabase.from("mingoo_conversations_v1").update({ archived: !c.archived }).eq("id", c.id);
+    if (quoi === "supprimer") { if (!window.confirm("Supprimer définitivement cette conversation ?")) return; await supabase.from("mingoo_conversations_v1").delete().eq("id", c.id); }
+    if (quoi !== "renommer" && actuelle === c.id) nav("/explorer/mingoo");
+    charger();
+  };
+  const items = trouve ?? liste ?? [];
+  return (
+    <div className="mt-4">
+      <div className="mb-1 flex items-center justify-between px-2"><p className="text-[12px] font-semibold text-[#616161]">{archives ? "Archives" : "Historique"}</p>
+        <button onClick={() => setArchives(!archives)} className="text-[11.5px] text-[#616161] hover:text-[#1A1A1A]">{archives ? "Récentes" : "Archives"}</button></div>
+      <label className="mx-1 mb-1.5 flex items-center gap-1.5 rounded-lg bg-white/70 px-2 py-1.5 focus-within:bg-white"><Icon name="search" className="h-4 w-4 text-[#616161]" />
+        <input id="recherche-conversations" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher" aria-label="Rechercher dans les conversations" className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-[#8A8A8A]" /></label>
+      {liste === null ? <p className="px-2 py-1 text-[12.5px] text-[#8A8A8A]">…</p>
+        : !items.length ? <p className="px-2 py-1 text-[12.5px] text-[#8A8A8A]">{trouve ? "Aucun résultat" : archives ? "Aucune archive" : "Tes conversations apparaîtront ici"}</p>
+        : <div className="flex flex-col gap-px">{items.map((c) => (
+          <div key={c.id} className={cx("group relative flex items-center rounded-lg", actuelle === c.id ? "bg-white shadow-[0_1px_0_rgba(0,0,0,.08)]" : "hover:bg-[#E3E3E3]")}>
+            <NavLink to={`/explorer/mingoo?c=${c.id}`} title={c.title} className="min-w-0 flex-1 truncate px-2 py-1.5 text-[13px] text-[#303030]">{c.title}{c.extrait ? <span className="block truncate text-[11.5px] text-[#8A8A8A]">{c.extrait}</span> : null}</NavLink>
+            <button onClick={() => setMenu(menu === c.id ? null : c.id)} aria-label={`Options de ${c.title}`} className="mr-1 grid h-6 w-6 shrink-0 place-items-center rounded text-[#616161] opacity-0 hover:bg-white focus:opacity-100 group-hover:opacity-100"><Icon name="more" className="h-4 w-4" /></button>
+            {menu === c.id && <div className="absolute right-0 top-8 z-50 w-40 rounded-lg border border-[#E3E3E3] bg-white p-1 text-[13px] shadow-lg">
+              {[["renommer", "Renommer"], ["archiver", c.archived ? "Désarchiver" : "Archiver"], ["supprimer", "Supprimer"]].map(([k, l]) => <button key={k} onClick={() => action(c, k)} className={cx("block w-full rounded px-2 py-1.5 text-left hover:bg-[#F2F2F2]", k === "supprimer" && "text-[#B42318]")}>{l}</button>)}
+            </div>}
+          </div>
+        ))}</div>}
+    </div>
+  );
+}
+
 // L'interface après paiement, dans l'esprit de l'administration Shopify : barre noire en haut, menu gris clair, fond gris doux, cartes blanches.
 function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, menuMobile, onAvis, children , isAdmin }) {
   const loc = useLocation();
@@ -177,7 +223,7 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, men
   useEffect(() => setCompte(false), [loc.pathname]);
   // Le SaaS du créateur : son nom et sa couleur en haut à droite, comme la boutique sur Shopify
   useEffect(() => { if (!invite) supabase.from("saas_apps").select("spec->nom, spec->couleur").eq("workspace_id", ws.id).not("statut", "in", "(remplace,retire)").order("at", { ascending: false }).limit(1).then(({ data }) => setSaas(data?.[0] ?? null)); }, [ws.id, invite]);
-  const actif = (n) => (n.to.includes("#") ? loc.pathname === n.to.split("#")[0] && loc.hash.includes(n.to.split("#")[1]) : loc.pathname === n.to && !(n.to === "/abonnement" && loc.hash.includes("credits"))) || (n.also ?? []).includes(loc.pathname);
+  const actif = (n) => n.nouvelle ? loc.pathname === n.to && !loc.search.includes("c=") : (n.to.includes("#") ? loc.pathname === n.to.split("#")[0] && loc.hash.includes(n.to.split("#")[1]) : loc.pathname === n.to && !(n.to === "/abonnement" && loc.hash.includes("credits"))) || (n.also ?? []).includes(loc.pathname);
   const nomSaas = saas?.nom ?? ws.profile?.nom ?? ws.name ?? "Mon espace";
   const couleur = saas?.couleur ?? "#1765E8";
   const lien = (n) => (
@@ -193,7 +239,7 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, men
       <header className="fixed inset-x-0 top-0 z-40 hidden h-14 items-center gap-3 bg-[#0B1B33] px-3 text-white md:flex">
         <div className={cx("flex items-center gap-2", replie ? "w-[52px]" : "w-[228px]")}>
           <button onClick={() => setReplie(!replie)} aria-label={replie ? "Déplier le menu" : "Replier le menu"} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white"><Icon name="side" className="h-[18px] w-[18px]" /></button>
-          {!replie && <NavLink to="/explorer/mon-saas" className="flex items-center"><Logo inverse height={24} /></NavLink>}
+          {!replie && <NavLink to="/explorer/mingoo" className="flex items-center"><Logo inverse height={24} /></NavLink>}
         </div>
         <div className="flex-1" />
         <div className="flex items-center gap-2">
@@ -222,6 +268,7 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, men
               <div className="flex flex-col gap-px">{sec.items.map(lien)}</div>
             </div>
           ))}
+          {!invite && !replie && <Historique ws={ws} />}
         </nav>
         {invite && !replie && (
           <div className="mb-2 rounded-xl bg-white p-3 shadow-[0_1px_0_rgba(0,0,0,.08)]">
@@ -248,23 +295,24 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, men
 // n'ont rien à montrer sans projet ; un outil ou un jeu n'a pas de clients à démarcher.
 function rubriques(ws, invite, projet) { // eslint-disable-line no-unused-vars
   if (invite) return { sections: [{ items: [{ to: "/explorer/idee", label: "Créer", icon: "plus" }, { to: "/explorer/modeles", label: "Partir d'un modèle", icon: "spark" }] }], bas: [] };
-  // 30 nov. 2026, le plan de Jean : mes projets, l'atelier, créer, la vidéo, le profil, l'abonnement (7 déc. 2026 (Jean) : plus de moteur de recherche ni de bibliothèque de SaaS ; seule la construction reste)
+  // 12 déc. 2026 (prompt master) : Mingoo est le produit. La conversation d'abord, les outils spécialisés ensuite.
   return {
     sections: [
       { items: [
+        { to: "/explorer/mingoo", label: "Nouvelle conversation", icon: "plus", nouvelle: true },
         { to: "/explorer/projets", label: "Mes projets", icon: "side", also: ["/explorer/mon-saas", "/explorer/reglages-saas", "/explorer/clients", "/explorer/methodes", "/explorer/video", "/explorer/tiktok", "/explorer/dossier", "/explorer/lancer", "/explorer/espace"] },
-        { to: "/explorer/atelier", label: "Atelier", icon: "chat" },
-        { to: "/explorer/nouveau", label: "Créer", icon: "plus", also: ["/explorer/idee", "/explorer/copie", "/explorer/connecteur"] },
-        // 3 déc. 2026 (Jean) : tous les modèles de la bibliothèque, en un endroit
+      ] },
+      { titre: "Outils", items: [
+        { to: "/explorer/atelier", label: "Studio", icon: "chat" },
+        { to: "/explorer/nouveau", label: "Créer", icon: "spark", also: ["/explorer/idee", "/explorer/copie", "/explorer/connecteur"] },
         { to: "/explorer/modeles", label: "Modèles", icon: "eye" },
         { to: "/explorer/motion", label: "Vidéo motion design", icon: "video" },
       ] },
-      { titre: "Mon compte", items: [
-        { to: "/reglages", label: "Profil", icon: "user", also: ["/equipe"] },
-        { to: "/abonnement", label: "Abonnement et crédits", icon: "card" },
-      ] },
     ],
-    bas: [],
+    bas: [
+      { to: "/reglages", label: "Paramètres", icon: "cog", also: ["/equipe"] },
+      { to: "/abonnement", label: "Mon abonnement", icon: "card" },
+    ],
   };
 }
 
@@ -386,8 +434,8 @@ export default function Layout({ children }) {
   const basMobile = (
     <nav aria-label="Navigation mobile" hidden={invite} className="md:hidden fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
       <div className="grid grid-cols-4">
-        {[["/explorer/mon-saas", "Mon projet", "today"], ["/explorer/connecteur", "Mon assistant", "spark"], projet && !["outil", "site"].includes(projet.type) ? ["/explorer/clients", "Clients", "users"] : ["/explorer/modeles", "Modèles", "spark"], ["/explorer", "Idées", "list"]].map(([to, l, ic]) => (
-          <NavLink key={to} to={to} end={to === "/explorer"} className={({ isActive }) => cx("relative flex flex-col items-center gap-0.5 py-2.5 text-[11.5px] font-semibold", isActive ? "text-[#1765E8]" : "text-ink-soft")}><Icon name={ic} />{l}</NavLink>
+        {[["/explorer/mingoo", "Mingoo", "chat"], ["/explorer/projets", "Projets", "side"], ["/explorer/atelier", "Studio", "spark"], ["/abonnement", "Abonnement", "card"]].map(([to, l, ic]) => (
+          <NavLink key={to} to={to} end className={({ isActive }) => cx("relative flex flex-col items-center gap-0.5 py-2.5 text-[11.5px] font-semibold", isActive ? "text-[#1765E8]" : "text-ink-soft")}><Icon name={ic} />{l}</NavLink>
         ))}
       </div>
     </nav>
