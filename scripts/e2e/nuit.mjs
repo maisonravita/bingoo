@@ -9,17 +9,35 @@ const ANON = process.env.ANON || (await import("node:fs")).readFileSync(".env.pr
 // Le SaaS livré le plus récent (lu dans le plan du site) : le test suit les SaaS réellement en ligne
 const APP = process.env.APP || ((await (await fetch(`${SITE}/sitemap-apps.xml`)).text()).match(/\/p\/([a-z0-9-]+)</) || [])[1] || "kineflux-5o1k";
 const ko = [], avert = [];
-const etape = async (nom, f) => { const t = Date.now(); try { await f(); console.log(`✓ ${nom} (${Date.now() - t} ms)`); } catch (e) { ko.push(nom); console.log(`✗ ${nom} : ${e.message.split("\n")[0]}`); } };
+// En cas d'échec d'une étape dans le navigateur : capture d'écran (dossier e2e-echecs, joint à l'exécution) et début du texte affiché
+let pageCourante = null;
+const DIAG = "e2e-echecs";
+const diagnostic = async (nom) => {
+  if (!pageCourante) return;
+  const fs = await import("node:fs"); fs.mkdirSync(DIAG, { recursive: true });
+  const f = `${DIAG}/${nom.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.png`;
+  await pageCourante.screenshot({ path: f, fullPage: false }).catch(() => null);
+  const txt = await pageCourante.evaluate(() => document.body.innerText).catch(() => "");
+  console.log(`   · adresse : ${pageCourante.url()}\n   · texte affiché : ${txt.replace(/\s+/g, " ").slice(0, 300) || "(vide)"}\n   · capture : ${f}`);
+};
+const etape = async (nom, f) => { const t = Date.now(); try { await f(); console.log(`✓ ${nom} (${Date.now() - t} ms)`); } catch (e) { ko.push(nom); console.log(`✗ ${nom} : ${e.message.split("\n")[0]}`); await diagnostic(nom); } };
 const verif = (c, m) => { if (!c) throw new Error(m); };
 
 // 1) Bilan de santé côté base
 await etape("Bilan de santé de la base", async () => {
   // Un second essai 30 s plus tard : une requête peut dépasser son temps limite quand les tâches de fond chargent la base
-  const appel = () => fetch(`${SB}/rest/v1/rpc/bingoo_sante`, { method: "POST", headers: { apikey: ANON, authorization: `Bearer ${ANON}`, "content-type": "application/json" }, body: "{}" });
+  // bingoo_sante n'est plus ouverte aux visiteurs sans compte (elle détaille l'état interne) : le test la lit
+  // avec la clé d'administration de GitHub (API de gestion Supabase), sinon par l'API publique.
+  const TOKEN = process.env.SUPABASE_ACCESS_TOKEN;
+  const appel = () => TOKEN
+    ? fetch("https://api.supabase.com/v1/projects/fbsjbnnmzazylmquzryo/database/query", { method: "POST", headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" }, body: JSON.stringify({ query: "select public.bingoo_sante() as r" }) })
+    : fetch(`${SB}/rest/v1/rpc/bingoo_sante`, { method: "POST", headers: { apikey: ANON, authorization: `Bearer ${ANON}`, "content-type": "application/json" }, body: "{}" });
   let r = await appel();
   if (!r.ok) { console.log(`   · HTTP ${r.status}, nouvel essai dans 30 s`); await new Promise((ok) => setTimeout(ok, 30000)); r = await appel(); }
-  verif(r.ok, `HTTP ${r.status}`);
-  const { checks } = await r.json();
+  verif(r.ok, `HTTP ${r.status}${r.status === 401 && !TOKEN ? " (clé SUPABASE_ACCESS_TOKEN absente)" : ""}`);
+  const j = await r.json();
+  const sante = TOKEN ? (typeof j[0].r === "string" ? JSON.parse(j[0].r) : j[0].r) : j;
+  const { checks } = sante;
   for (const c of checks) {
     const l = `${c.nom}${c.valeur != null ? ` (${c.valeur})` : ""}`;
     if (c.ok) console.log(`   · ok  ${l}`); else if (c.grave) throw new Error(`KO ${l}`); else { avert.push(l); console.log(`   · ⚠   ${l}`); }
@@ -38,7 +56,7 @@ await etape("Page Google d'un SaaS livré + plan du site", async () => {
 const browser = await chromium.launch();
 for (const [label, opt] of [["téléphone", devices["iPhone 13"]], ["ordinateur", { viewport: { width: 1280, height: 860 } }]]) {
   const ctx = await browser.newContext(opt);
-  const page = await ctx.newPage();
+  const page = await ctx.newPage(); pageCourante = page;
   const erreurs = [];
   page.on("pageerror", (e) => erreurs.push(e.message));
   const sansErreur = () => { const e = erreurs.splice(0); verif(!e.length, `erreur JavaScript : ${e[0]}`); };
@@ -63,7 +81,7 @@ for (const [label, opt] of [["téléphone", devices["iPhone 13"]], ["ordinateur"
     verif(txt.length > 150 && !/Chargement…?\s*$/.test(txt.trim()), "l'écran de démo reste vide");
     sansErreur();
   });
-  await ctx.close();
+  await ctx.close(); pageCourante = null;
 }
 // Ouvre la démo d'un SaaS : par le bouton de sa page d'accueil s'il en a un, sinon par le lien direct (?tour=1),
 // car les SaaS à page vitrine (site) ou de type outil n'affichent pas ce bouton
@@ -79,7 +97,7 @@ const TOUTES = [...(await (await fetch(`${SITE}/sitemap-apps.xml`)).text()).matc
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
   for (const slug of TOUTES) {
     await etape(`[SaaS ${slug}] tous les écrans de la démo`, async () => {
-      const page = await ctx.newPage(); const erreurs = [];
+      const page = await ctx.newPage(); pageCourante = page; const erreurs = [];
       page.on("pageerror", (e) => erreurs.push(e.message));
       await page.goto(`${SITE}/?e2e=${Date.now()}#/app/${slug}`, { waitUntil: "networkidle", timeout: 45000 });
       const cadre = await ouvrirDemo(page, slug);
