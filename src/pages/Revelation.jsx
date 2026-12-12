@@ -515,11 +515,18 @@ export function Chantier({ ws, nav, init, atelier = false, reportKey }) {
             while (Date.now() < finPreparation && vivant) {
               await attendre(intervalle);
               if (!vivant) return;
-              const { data } = await supabase.from("saas_projets").select("data, statut, erreur").eq("workspace_id",ws.id).eq("id", id).maybeSingle();
-              if (data?.statut === "pret") { p = { id, ...data.data }; break; }
+              const { data, error: lectureProjet } = await supabase.from("saas_projets").select("data, statut, erreur").eq("workspace_id",ws.id).eq("id", id).maybeSingle();
+              if(!vivant)return;
+              if(lectureProjet)throw new Error("Suivi momentanément indisponible. Relance le suivi pour retrouver le même projet.");
+              if (data?.statut === "pret") { p = { ...data.data, id }; break; }
               if (data?.statut === "en_cours") setEtape(1);
               intervalle = data?.statut === "attente_analyse" ? 12_000 : 3500;
-              if (data?.statut === "erreur") throw new Error(data.erreur || "La préparation a échoué.");
+              if (data?.statut === "erreur") {
+                // Une erreur confirmée est terminale. Une absence de réponse ne l'est pas.
+                const current=lire(chantierSlot);
+                if(reportKey&&current?.preparationId===id&&!current.projet?.id)ecrire(chantierSlot,{...current,preparationId:null});
+                throw new Error(data.erreur || "La préparation a échoué.");
+              }
             }
             if (!p) throw new Error("La préparation prend plus de temps que prévu. Tu peux revenir la consulter.");
           }
