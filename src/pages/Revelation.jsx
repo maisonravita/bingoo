@@ -1,3 +1,4 @@
+import { ownsKey, slot } from "../lib/repriseStudio";
 import VoixStudio from "../components/studio/VoixStudio.jsx";
 import { intentionMemoire, fileMemoire } from "../lib/studioMemoire.js";
 // Après le paiement : le flou disparaît, le SaaS choisi apparaît en grand, puis Bingoo! construit sa version en plein écran.
@@ -12,7 +13,7 @@ import Calques from "../components/studio/Calques.jsx";
 import * as OpsM from "../lib/operationsManuelles.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import ChantierVivant from "../components/ChantierVivant";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Navigate, useNavigate, useLocation } from "react-router-dom";
 import { fn, supabase, fnAtelier } from "../lib/supabase";
 import { useWs } from "../lib/ws";
 import { cx } from "../lib/utils";
@@ -51,7 +52,7 @@ const lire = (k) => { try { return JSON.parse(localStorage.getItem(k) ?? "null")
 const ecrire = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* stockage indisponible */ } };
 const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
 // Le chantier en cours appartient à un espace : celui d'un autre compte (même navigateur) est ignoré
-const chantierDe = (ws) => { const c = lire(CLE_CHANTIER); return c && (!c.ws || c.ws === ws?.id) && !(c.projet && !c.ws) ? c : null; };
+const chantierDe = (ws,key) => { const c = lire(slot(CLE_CHANTIER,key)); return c && (!c.ws || c.ws === ws?.id) && !(c.projet && !c.ws) ? c : null; };
 
 
 /** Sous une modification mise en ligne : le résultat du robot de l'atelier (en cours, testée, ou annulée et rendue). */
@@ -194,9 +195,18 @@ function PanneauPolices({ polices, essayer, enregistrer, annuler, couleur, coule
 // Limite du jour OU du mois (constructions) : « Relancer » ne servirait à rien, on montre les formules
 const LIMITE_JOUR = /prévues par ta formule aujourd'hui|constructions du mois/;
 export default function Revelation({ paramsDe }) {
+  const { ws, session }=useWs();
+  const reportKey=useLocation().state?.auditKey;
+  if(reportKey){
+    if(!ws||!session)return null;
+    if(!ownsKey(reportKey,ws.id,session.user?.id)||!chantierDe(ws,reportKey))return <Navigate to="/explorer/projets" replace />;
+  }
+  return <RevelationCourante key={reportKey} paramsDe={paramsDe} reportKey={reportKey} />;
+}
+function RevelationCourante({paramsDe,reportKey}) {
   const { ws, reload } = useWs();
   const nav = useNavigate();
-  const chantier0 = chantierDe(ws);
+  const chantier0 = chantierDe(ws,reportKey);
   const [phase, setPhase] = useState(chantier0 ? "construction" : "attente");
   const [liste, setListe] = useState(null);
   const [choix, setChoix] = useState(0);
@@ -234,7 +244,7 @@ export default function Revelation({ paramsDe }) {
   };
 
   if (!ws) return null;
-  if (phase === "construction") return <Chantier ws={ws} nav={nav} />;
+  if (phase === "construction") return <Chantier ws={ws} nav={nav} reportKey={reportKey} />;
 
   return (
     <div className="relative min-h-screen overflow-hidden">
@@ -392,8 +402,9 @@ const Coche = ({ ok }) => ok
   ? <span className="grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full bg-good/15 text-good"><svg viewBox="0 0 24 24" className="h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 5 5 9-10" /></svg></span>
   : <span className="h-[18px] w-[18px] shrink-0 animate-spin rounded-full border-2 border-line border-t-[#1765E8]" />;
 
-export function Chantier({ ws, nav, init, atelier = false }) {
-  const c = init ?? chantierDe(ws) ?? {};
+export function Chantier({ ws, nav, init, atelier = false, reportKey }) {
+  const chantierSlot=slot(CLE_CHANTIER,reportKey);
+  const c = init ?? chantierDe(ws,reportKey) ?? {};
   // En mode Atelier, l'état transmis par Mon SaaS est la source de vérité.
   // Ne jamais réutiliser un ancien chantier stocké localement : il provoquait un flash
   // de l'ancien projet (ex. immobilier) avant l'ouverture du nouveau site.
@@ -468,9 +479,9 @@ export function Chantier({ ws, nav, init, atelier = false }) {
   // Idée libre : le nom et la cible viennent déjà de l'aperçu validé, pas de questions en plus
   const [questions, setQuestions] = useState(() => !(atelier || pretDeja || c.projet?.id || c.idee));
   // Réponses gardées dans le navigateur : elles survivent à un rechargement ou à un retour de paiement
-  const cleRep = "bingoo-reponses-" + (c.domaine ?? "");
+  const cleRep = slot("bingoo-reponses-" + (c.domaine ?? ""),reportKey);
   // L'idée écrite sur la page d'accueil devient « ce que je veux faire mieux » (modifiable)
-  const [rep, setRepEtat] = useState(() => ({ nom: "", clients: "", mieux: (lire("bingoo-idee")?.texte ?? "").slice(0, 300), ...(lire(cleRep) ?? {}) }));
+  const [rep, setRepEtat] = useState(() => ({ nom: "", clients: "", mieux: (lire(slot("bingoo-idee",reportKey))?.texte ?? "").slice(0, 300), ...(lire(cleRep) ?? {}) }));
   const setRep = (x) => { setRepEtat(x); ecrire(cleRep, x); };
   const angle = useRef((() => { const r0 = lire("bingoo-reponses-" + (c.domaine ?? "")); return r0?.angle ?? null; })());
   const fil = useRef(null);
@@ -495,7 +506,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
               ? await fn("r/saas-lancer-idee", { workspace_id: ws.id, texte: c.ideeTexte, type: c.type ?? "saas", reponses: c.reponses ?? [], apercu: c.apercu, nom: (rep.nom ?? "").trim() || c.apercu?.nom || null, source: c.source ?? null })
               : await fn("r/saas-lancer", { workspace_id: ws.id, domaine: c.domaine, angle: angle.current, nom: (rep.nom ?? "").trim() || null, modele: c.modele ?? null, couleur: c.couleur ?? null, allure: c.allure ?? null, source: c.source ?? null });
             // Mode secours (IA en panne) : le site est déjà construit à partir de son modèle, on ouvre l'atelier
-            if (lance0?.direct && lance0.app_id) { localStorage.removeItem(CLE_CHANTIER); try { localStorage.setItem("bingoo-rejouer-" + lance0.slug, String(Date.now())); } catch { /* stockage indisponible */ } choisirProjet(ws.id, lance0.app_id); nav("/explorer/atelier"); return; }
+            if (lance0?.direct && lance0.app_id) { localStorage.removeItem(chantierSlot); try { localStorage.setItem("bingoo-rejouer-" + lance0.slug, String(Date.now())); } catch { /* stockage indisponible */ } choisirProjet(ws.id, lance0.app_id); nav("/explorer/atelier"); return; }
             const { id } = lance0;
             setEtape(0);
             const finPreparation = Date.now() + 38 * 60_000;
@@ -513,7 +524,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
           }
           if (!vivant) return;
           const garde = { id: p.id, nom: p.nom, pitch: p.pitch, cible: p.cible, pense: penseDe(p) };
-          setProjet(garde); if (!atelier) ecrire(CLE_CHANTIER, { ...c, ws: ws.id, projet: garde });
+          setProjet(garde); if (!atelier) ecrire(chantierSlot, { ...c, ws: ws.id, projet: garde });
         }
         setEtape(2);
         const { data: ex } = await supabase.from("saas_apps").select("statut").eq("projet_id", p.id).maybeSingle();
@@ -542,7 +553,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
         if (vivant) throw new Error("C'est plus long que prévu.");
       } catch (e) {
         // Projet d'un autre espace (ancien chantier resté dans le navigateur) : on le prépare de nouveau pour ce compte
-        if (vivant && !atelier && /Projet introuvable/i.test(e.message ?? "") && projet?.id) { ecrire(CLE_CHANTIER, { ...c, ws: ws.id, projet: null }); setProjet(null); lance.current = false; setEssai((x) => x + 1); return; }
+        if (vivant && !atelier && /Projet introuvable/i.test(e.message ?? "") && projet?.id) { ecrire(chantierSlot, { ...c, ws: ws.id, projet: null }); setProjet(null); lance.current = false; setEssai((x) => x + 1); return; }
         if (vivant) setErreur(e.message);
       }
     })();
@@ -1603,7 +1614,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
         {atelier && fini && <div className="flex-1 hidden md:block" />}
         {fini && <a href={lien} target="_blank" rel="noreferrer" className="hidden sm:inline-flex rounded-full border border-white/25 px-3 py-1.5 text-[13.5px] font-semibold hover:bg-white/10">Ouvrir ↗</a>}
         {fini && <BoutonPartager lien={lien} nom={nom} estSite={estSite} app={app} action={async (corps) => { try { await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, ...corps }); await recharger(); if (corps.quoi === "abandonner") setCle((k) => k + 1); } catch (x) { setEchanges((l) => [...l, { moi: corps.quoi === "publier" ? "Publier mes changements" : "Mode brouillon", etat: "ko", erreur: x.message }]); } }} />}
-        <button onClick={() => { if (!atelier) ecrire(CLE_CHANTIER, null); nav("/explorer/projets"); }} disabled={!fini && !atelier}
+        <button onClick={() => { if (!atelier) ecrire(chantierSlot, null); nav("/explorer/projets"); }} disabled={!fini && !atelier}
           className="shrink-0 rounded-full bg-[#D9F96B] px-3.5 py-1.5 text-[13.5px] font-semibold text-[#0B1B33] hover:bg-[#E6FB92] disabled:opacity-40">{atelier ? <>Quitter<span className="hidden sm:inline"> l'atelier</span></> : "Aller à mes projets"}</button>
       </header>
 
