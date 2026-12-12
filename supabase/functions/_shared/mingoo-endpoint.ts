@@ -61,7 +61,7 @@ export async function mingooStream(req: Request, ws: Workspace, userId: string, 
         const days=!piecesDernier.length && !b.page ? impactDays(latest) : null;
         const opp=!piecesDernier.length && !b.page && wantsOpportunities(latest);
         const agent=!piecesDernier.length && !b.page && latest===text ? await agentReply(ws.id,userId,latest,regenerate) : regenerate ? await agentReply(ws.id,userId,latest,true) : null;
-        const sales=!piecesDernier.length && !b.page ? await salesReply(ws,latest) : null;
+        const sales=!piecesDernier.length && !b.page ? await salesReply(ws,latest,{user:userId,replay:regenerate||latest!==text}) : null;
         const memo = sales ?? agent ?? (opp ? await readOpportunities(ws.id) : days ? await readImpact(ws.id,days) : await projectMemory(userId, ws.id, undefined, latest));
         if (memo !== null) {
           emit({ type: "delta", text: memo });

@@ -33,7 +33,7 @@ Deno.serve(wrap(async (req) => {
     throw new HttpError(400,"Un projet et une seule commande sont requis.");
   const last=history.at(-1);
   if (last?.role==="user" && last.text.trim()) {
-    const sales=!b.memory_only && !b.page && !b.attachments?.length ? await salesReply(ws,last.text) : null;
+    const sales=!b.memory_only && !b.page && !b.attachments?.length ? await salesReply(ws,last.text,{user:userId,replay:!!b.regenerate}) : null;
     if(sales!==null) return json({reply:sales,steps:[],links:[],creations:[]});
     const agent=!b.memory_only && !b.page && !b.attachments?.length ? await agentReply(ws.id,userId,last.text,!!b.regenerate) : null;
     if(agent!==null) return json({reply:agent,steps:[],links:[],creations:[]});
