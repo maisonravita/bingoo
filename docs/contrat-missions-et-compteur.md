@@ -1,0 +1,65 @@
+# Contrat : missions Mingoo v2 et compteur IA (pour les écrans D4, D5 et D9)
+
+Toutes les routes : `POST https://fbsjbnnmzazylmquzryo.supabase.co/functions/v1/v/<route>`,
+en-tête `Authorization: Bearer <jeton de session Supabase>`, corps JSON. Erreur : statut HTTP + `{ "error": "message à afficher" }`.
+
+## Lire les missions (écran D4)
+
+Lecture directe, sans fonction : la table est protégée, un membre ne voit que les missions de ses espaces.
+
+```js
+const { data } = await supabase.from("mingoo_missions_v2")
+  .select("id, kind, objective, state, steps_done, spent_eur, max_eur, max_steps, ends_at, journal, results, simulated, created_at, updated_at")
+  .eq("workspace_id", ws.id).neq("state", "proposee").order("created_at", { ascending: false });
+```
+
+| Champ | Sens |
+| --- | --- |
+| `kind` | `fournisseurs`, `opportunites` ou `publicites` |
+| `state` | `active` (en cours), `pause`, `terminee`, `arretee`, `echec` |
+| `journal` | `[{ at, step, ok, text }]`, le plus récent en dernier : afficher `text` tel quel |
+| `results.fournisseurs` | `[{ nom, pays, site, source, moq, prix_unitaire, delai_jours, contact, score }]` — `source` toujours affichée en lien |
+| `results.opportunites` | `[{ titre, pourquoi, source, investissement, delai_semaines, score }]` |
+| `results.pubs` | `[{ accroche, texte, visuel, audience, appel }]` |
+| `results.demandes` | demandes de devis, voir D5 |
+| `simulated` | `true` : afficher un bandeau « Simulation — données fictives » ; ne jamais le cacher |
+
+Boutons pause, reprendre, arrêter : `POST /v/commande` avec `{ workspace_id, text: "Pause mission" }`
+(ou `"Reprendre mission"`, `"Arrêter mission"`). Réponse `{ reply }` à afficher. Ces commandes agissent sur la mission la plus récente.
+
+Lancer une mission depuis un écran : `POST /v/commande` avec `{ workspace_id, text: "Mission fournisseurs : …" }`,
+afficher `reply` (il contient le code), puis `{ text: "Confirmer mission CODE" }` quand le membre confirme.
+
+## Valider les demandes de devis (écran D5)
+
+`POST /v/demande` avec `{ workspace_id, mission_id, index, action, objet?, message? }`
+
+| `action` | Effet |
+| --- | --- |
+| `modifier` | remplace `objet` et/ou `message` ; la demande repasse « à valider » |
+| `valider` | statut `validee` (l'envoi par la boîte mail connectée arrive avec le lot C6) |
+| `refuser` | statut `refusee` |
+
+Réponse : `{ demandes: [{ fournisseur, contact, langue, objet, message, statut }] }`, `statut` ∈ `a_valider`, `validee`, `refusee`, `envoyee`.
+Une demande `envoyee` ne peut plus changer (erreur 400). **Rien n'est envoyé par cette route.**
+
+## Compteur du mois (écran D9)
+
+`POST /v/compteur` avec `{ workspace_id }` →
+
+```json
+{
+  "offre": "biz", "enveloppe_eur": 11.6, "depense_eur": 3.42, "recharges_eur": 0, "utilise_pct": 29, "repart_le": "2027-01-01",
+  "missions": { "comprises": true, "plafond_par_mission_eur": 2.32, "duree_max_heures": 168, "actives_max": 5,
+                "actives": 1, "en_pause": 0, "terminees_ce_mois": 2, "cout_ce_mois_eur": 0.81 }
+}
+```
+
+`missions.comprises = false` (offre gratuite) : afficher « Les missions font partie des offres payantes » et un lien vers Abonnement.
+À 80 % puis 100 % de `utilise_pct`, le serveur ralentit puis met les tâches en pause : le compteur doit le montrer avant que le membre ne le découvre.
+
+## Plafonds (un seul barème)
+
+Tout découle de l'enveloppe IA du mois de l'espace (`PLANS[offre].ai` ou réglage propre à l'espace), déjà appliquée à chaque appel IA.
+Une mission : au plus 1/5 de l'enveloppe (entre 0,50 € et 5 €), 48 h à 7 jours, 1 à 10 missions en même temps selon l'offre.
+Une étape qui ferait dépasser le plafond n'est jamais commencée. Enveloppe du mois atteinte : la mission passe en pause, sans échec.

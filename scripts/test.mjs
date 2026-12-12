@@ -61,7 +61,11 @@ export { controlerSection, doublonsServices, sujetDejaTraite } from "./${S}/gen-
 export { choisirComposition, choisirSections } from "./${S}/gen-compositions.ts";
 export { REGLES_PAGE } from "./${S}/gen-regles.ts";
 export { directionPhoto } from "./${S}/gen-images.ts";
-export { missionCommand, limitsFor, stopReason, nextStep, runStep, briefing, simulatedAi, garderSources, scoreFournisseur, plafondsDe, parseJson as missionJson, KINDS as MISSION_KINDS } from "./${S}/mingoo-missions-v2.ts";
+export { avancer as missionAvancer } from "./${S}/mingoo-missions-v2-run.ts";
+export { HttpError as HttpErr } from "./${S}/http.ts";
+export { coutEtape, MESSAGES as PLAFOND_MESSAGES } from "./${S}/plafonds-ia.ts";
+export { deciderDemande } from "./${S}/mingoo-missions-v2.ts";
+export { missionCommand, limitsFor, stopReason, nextStep, runStep, briefing, simulatedAi, garderSources, scoreFournisseur, plafondsMission, parseJson as missionJson, KINDS as MISSION_KINDS } from "./${S}/mingoo-missions-v2.ts";
 export { modeleDe, specReservation, specDevis, specEcriture, specCrm, specProjets, specSupport, specBoutique, specFormation, specRecrutement, specReseaux, specFormulaires, specNotes, specEstimation, specStock, specAdherents, specFidelite, specInterventions, specEmporter, specLocatif, specEspace, specAnnuaire, specEvenements, specLocation, specChantiers, specEquipe } from "./${S}/modeles.ts";
 `;
 const stubs = {
@@ -1190,12 +1194,55 @@ await test("missions v2 : commandes comprises, budget et durée lus", () => {
   for (const [t, op] of [["Mes missions", "list"], ["Pause mission", "pause"], ["Reprendre la mission", "reprendre"], ["Arrêter mission.", "arreter"]]) assert.equal(T.missionCommand(t).op, op, t);
   for (const t of ["Mission impossible : courte", "mission : sans type", "Bonjour Mingoo", "mission voyage : partir à Rome cet été"]) assert.equal(T.missionCommand(t), null, t);
 });
-await test("missions v2 : plafonds de l'offre jamais dépassés, offre inconnue = la plus prudente", () => {
+await test("plafonds IA : un seul barème, déduit de l'enveloppe du mois de chaque offre", () => {
   const now = new Date("2026-12-12T20:00:00Z");
-  const g = T.limitsFor("essai", 500, now), p = T.limitsFor("biz", 48, now), x = T.limitsFor("offre-inconnue", null, now);
-  assert.deepEqual([g.heures, g.max_eur], [24, 0.3]);
-  assert.deepEqual([p.heures, p.max_eur, p.ends_at], [48, 4, "2026-12-14T20:00:00.000Z"]);
-  assert.deepEqual([x.heures, x.max_eur], [24, 0.3]);
+  // Offre gratuite : pas de mission (elle n'a droit qu'à l'aperçu d'idée côté serveur)
+  assert.equal(T.limitsFor("essai", T.PLANS.essai.ai, 24, now), null);
+  assert.equal(T.limitsFor("student", 0.5, 24, now), null);
+  const attendu = { student: [0.57, 48, 1], entrepreneur: [1.16, 72, 3], biz: [2.32, 168, 5], max: [5, 168, 10] };
+  for (const [k, [eur, h, actives]] of Object.entries(attendu)) {
+    const l = T.limitsFor(k, T.LIMITES[k].ia, null, now);
+    assert.deepEqual([l.max_eur, l.heures, l.actives], [eur, h, actives], k);
+    // Une mission ne peut jamais coûter plus d'un cinquième (au plus) de l'enveloppe du mois de l'offre
+    assert.ok(l.max_eur <= Math.max(0.5, T.LIMITES[k].ia * 0.2) + 1e-9, k);
+  }
+  // Le membre peut demander moins de temps, jamais plus que son offre
+  const court = T.limitsFor("biz", 11.6, 6, now), long = T.limitsFor("student", 2.85, 500, now);
+  assert.deepEqual([court.heures, court.ends_at, long.heures], [6, "2026-12-13T02:00:00.000Z", 48]);
+  // Réglage propre à un espace (ai_budget_eur) : les plafonds suivent l'enveloppe réelle
+  assert.equal(T.plafondsMission("entrepreneur", 40).eur, 5);
+});
+await test("plafonds IA : une étape trop chère pour le reste du plafond n'est jamais commencée", () => {
+  const now = new Date("2026-12-12T20:00:00Z");
+  const m = { kind: "fournisseurs", steps_done: 1, max_steps: 8, spent_eur: 0.45, max_eur: 0.57, ends_at: "2026-12-13T00:00:00Z", journal: [] };
+  assert.equal(T.stopReason(m, now, T.coutEtape("comparer")), null);
+  assert.equal(T.stopReason(m, now, T.coutEtape("rechercher")), "budget");
+  assert.ok(T.coutEtape("étape-inconnue") > 0);
+  assert.match(T.PLAFOND_MESSAGES.enveloppe, /pause/);
+});
+await test("plafonds IA : enveloppe du mois atteinte pendant une mission → pause, pas d'échec ni de boucle", async () => {
+  let ecrit = null;
+  globalThis.salesFixture = (table) => ({ update: (row) => ({ eq: async () => { ecrit = { table, ...row }; return {}; } }) });
+  try {
+    const m = { id: "m3", workspace_id: "w", kind: "fournisseurs", objective: "200 t-shirts brodés", state: "active", params: {}, steps_done: 0, spent_eur: 0,
+      max_steps: 8, max_eur: 1, ends_at: "2099-01-01T00:00:00Z", journal: [], results: {}, simulated: true };
+    const r = await T.missionAvancer(m, new Date("2026-12-12T20:00:00Z"), async () => { throw new T.HttpErr(402, "Enveloppe du mois utilisée"); });
+    assert.equal(r.state, "pause");
+    assert.deepEqual([ecrit.table, ecrit.state, ecrit.next_at, ecrit.journal.at(-1).ok], ["mingoo_missions_v2", "pause", null, false]);
+    assert.match(ecrit.journal.at(-1).text, /Enveloppe IA du mois atteinte/);
+    // Sans plafond atteint, la même mission simulée avance normalement d'une étape
+    const ok = await T.missionAvancer(m, new Date("2026-12-12T20:00:00Z"));
+    assert.deepEqual([ok.step, ok.ok, ecrit.steps_done, ecrit.state], ["cadrer", true, 1, "active"]);
+  } finally { delete globalThis.salesFixture; }
+});
+await test("missions v2 : décisions sur les demandes de devis, jamais d'envoi ni de retour en arrière", () => {
+  const d = [{ fournisseur: "A", contact: "a@a.fr", objet: "Devis", message: "Bonjour, un devis svp.", statut: "a_valider" }, { fournisseur: "B", contact: null, objet: "Devis", message: "Hello, quote please.", statut: "envoyee" }];
+  assert.equal(T.deciderDemande(d, 0, "valider")[0].statut, "validee");
+  assert.equal(T.deciderDemande(d, 0, "refuser")[0].statut, "refusee");
+  const m = T.deciderDemande(T.deciderDemande(d, 0, "valider"), 0, "modifier", { message: "Bonjour, nouveau texte plus précis." });
+  assert.deepEqual([m[0].statut, m[0].message], ["a_valider", "Bonjour, nouveau texte plus précis."]);
+  assert.equal(d[0].statut, "a_valider");
+  for (const [i, a, t] of [[1, "valider"], [5, "valider"], [0, "envoyer"], [0, "modifier", { message: "court" }]]) assert.throws(() => T.deciderDemande(d, i, a, t), RangeError);
 });
 await test("missions v2 : arrêt avant l'étape si durée, étapes ou coût dépassés", () => {
   const now = new Date("2026-12-12T20:00:00Z");

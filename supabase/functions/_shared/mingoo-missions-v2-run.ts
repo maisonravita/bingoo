@@ -1,8 +1,10 @@
 // Missions Mingoo v2 : accès base, vraie IA, commandes de conversation et passage programmé.
 // Le moteur pur est dans mingoo-missions-v2.ts. Toute écriture passe par le rôle service ; le membre ne lit que ses missions.
-import { admin, ask, estPanneIA } from "./core.ts";
+import { admin, aiBudget, ask, estPanneIA } from "./core.ts";
+import { HttpError } from "./http.ts";
+import { coutEtape, MESSAGES } from "./plafonds-ia.ts";
 import { withMissionCost, setAi } from "./ai-ctx.ts";
-import { briefing, KINDS, limitsFor, missionCommand, nextStep, plafondsDe, runStep, simulatedAi, stopReason, STOP_TEXT, type Ai, type Mission } from "./mingoo-missions-v2.ts";
+import { briefing, KINDS, limitsFor, missionCommand, nextStep, runStep, simulatedAi, stopReason, STOP_TEXT, type Ai, type Mission } from "./mingoo-missions-v2.ts";
 
 const WEB = (n: number) => [{ type: "web_search_20250305", name: "web_search", max_uses: n, user_location: { type: "approximate", country: "FR", timezone: "Europe/Paris" } }];
 
@@ -24,8 +26,9 @@ async function coutMission(m: Mission): Promise<number> {
 export async function avancer(m: Mission, now = new Date(), ai?: Ai) {
   if (m.state !== "active") return { id: m.id, skipped: m.state };
   if (!m.simulated) m.spent_eur = await coutMission(m);
-  const stop = stopReason(m, now);
   const step = nextStep(m);
+  // Coût estimé de l'étape à venir : une étape qui ferait dépasser le plafond n'est jamais commencée
+  const stop = stopReason(m, now, m.simulated ? 0 : coutEtape(step));
   if (stop || !step) {
     const state = step ? "arretee" : "terminee";
     const text = step ? `Mission arrêtée : ${STOP_TEXT[stop!]}.` : "Mission terminée.";
@@ -37,6 +40,12 @@ export async function avancer(m: Mission, now = new Date(), ai?: Ai) {
   try { res = await runStep(m, step, ai ?? (m.simulated ? simulatedAi : realAi(m))); }
   catch (e) {
     // IA indisponible (crédit, panne) : la mission attend et reprend seule, sans compter l'étape
+    // Enveloppe IA du mois de l'espace atteinte (aiGuard, 402) : la mission se met en pause, le membre est prévenu par le bilan
+    if (e instanceof HttpError && e.status === 402) {
+      const journal = [...m.journal, { at: now.toISOString(), step, ok: false, text: MESSAGES.enveloppe }].slice(-40);
+      await admin.from("mingoo_missions_v2").update({ state: "pause", journal, next_at: null, updated_at: now.toISOString() }).eq("id", m.id);
+      return { id: m.id, step, ok: false, state: "pause", text: MESSAGES.enveloppe };
+    }
     const panne = estPanneIA(e);
     const text = panne ? "IA indisponible : reprise automatique dans 1 h." : `Erreur : ${(e as Error).message.slice(0, 200)}`;
     const journal = [...m.journal, { at: now.toISOString(), step, ok: false, text }].slice(-40);
@@ -73,10 +82,11 @@ export async function missionReply(ws: { id: string; plan?: string | null }, use
   if (replay && cmd.op !== "list") return "Commande ignorée lors de la régénération. Écris « Mes missions » pour vérifier.";
   const now = new Date();
   if (cmd.op === "propose") {
-    const lim = limitsFor(ws.plan, cmd.heures, now);
+    const lim = limitsFor(ws.plan, await aiBudget(ws.id), cmd.heures, now);
+    if (!lim) return MESSAGES.gratuit;
     const { data, error } = await admin.rpc("mingoo_missions_v2_proposer", { w: ws.id, u: userId, k: cmd.kind, obj: cmd.objective,
-      p: { budget: cmd.budget, heures: lim.heures }, eur: lim.max_eur, etapes: lim.max_steps, fin: lim.ends_at, actives: plafondsDe(ws.plan).actives });
-    if (error) return /limite/.test(error.message) ? `Tu as déjà ${plafondsDe(ws.plan).actives} mission(s) en cours, le maximum de ton offre. Arrête-en une ou attends qu'elle se termine.` : "Mission non enregistrée. Réessaie dans un instant.";
+      p: { budget: cmd.budget, heures: lim.heures }, eur: lim.max_eur, etapes: lim.max_steps, fin: lim.ends_at, actives: lim.actives });
+    if (error) return /limite/.test(error.message) ? MESSAGES.actives(lim.actives) : "Mission non enregistrée. Réessaie dans un instant.";
     return `${KINDS[cmd.kind].label} : « ${cmd.objective} »
 Je travaille dessus pendant ton absence, au plus ${lim.heures} h, ${lim.max_steps} étapes et ${lim.max_eur.toFixed(2).replace(".", ",")} € de calcul. Je cherche, je compare et je prépare ; je n'envoie rien, je n'achète rien et je ne m'engage pour toi sur rien sans ton accord.
 Pour lancer, écris dans les 15 minutes « Confirmer mission ${data} ».`;

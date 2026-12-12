@@ -1,3 +1,4 @@
+import { plafondsMission } from "./plafonds-ia.ts";
 // Missions Mingoo v2 : un objectif confié à Mingoo, mené par étapes pendant l'absence du membre.
 // Ce module est pur (aucun accès base ni réseau) : l'IA est injectée, ce qui permet des tests déterministes
 // et un mode simulé clairement étiqueté. Les accès base et la vraie IA sont dans mingoo-missions-v2-run.ts.
@@ -23,20 +24,8 @@ export const KINDS: Record<Kind, { label: string; steps: string[] }> = {
   publicites: { label: "Publicités", steps: ["cadrer", "analyser", "creer", "bilan"] },
 };
 
-// Plafonds par offre (en euros de coût IA par mission, durée en heures, missions actives en même temps).
-// Les offres inconnues tombent sur la plus prudente.
-export const PLAFONDS: Record<string, { eur: number; heures: number; actives: number }> = {
-  gratuit: { eur: 0.3, heures: 24, actives: 1 },
-  essentiel: { eur: 1.5, heures: 72, actives: 3 },
-  pro: { eur: 4, heures: 168, actives: 10 },
-};
-const OFFRE_DE: Record<string, string> = {
-  essai: "gratuit", free: "gratuit", gratuit: "gratuit", solo: "essentiel", site: "essentiel", essentiel: "essentiel", student: "essentiel",
-  entrepreneur: "essentiel", lancer_pro: "pro", pro: "pro", biz: "pro", business: "pro", max: "pro", fondateur: "pro", explorer_pro: "pro",
-};
-export function plafondsDe(plan: string | null | undefined) {
-  return PLAFONDS[OFFRE_DE[String(plan ?? "").toLowerCase()] ?? "gratuit"];
-}
+// Plafonds : déduits de l'enveloppe IA du mois de l'espace (lot C3, plafonds-ia.ts), un seul barème pour toute la plateforme.
+export { plafondsMission } from "./plafonds-ia.ts";
 
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 const KIND_WORDS: [RegExp, Kind][] = [[/^fournisseurs?$/, "fournisseurs"], [/^opportunites?$/, "opportunites"], [/^(pubs?|publicites?)$/, "publicites"]];
@@ -68,11 +57,12 @@ export function missionCommand(text: string):
   return { op: "propose", kind, objective, budget, heures };
 }
 
-/** Plafonds effectifs : la demande du membre, jamais au-delà de son offre. */
-export function limitsFor(plan: string | null | undefined, heures: number | null, now: Date) {
-  const p = plafondsDe(plan);
+/** Plafonds effectifs : la demande du membre, jamais au-delà de son offre. null = missions non comprises dans l'offre. */
+export function limitsFor(plan: string | null | undefined, budgetMois: number, heures: number | null, now: Date) {
+  const p = plafondsMission(plan, budgetMois);
+  if (!p) return null;
   const h = Math.max(1, Math.min(heures ?? p.heures, p.heures));
-  return { max_eur: p.eur, max_steps: 8, ends_at: new Date(now.getTime() + h * 3600e3).toISOString(), heures: h };
+  return { max_eur: p.eur, max_steps: 8, ends_at: new Date(now.getTime() + h * 3600e3).toISOString(), heures: h, actives: p.actives };
 }
 
 /** Raison d'arrêt avant la prochaine étape, ou null si la mission peut avancer. */
@@ -243,3 +233,20 @@ export const simulatedAi: Ai = async (step, prompt) => {
   if (step === "demandes") return JSON.stringify({ langue: "français", objet: "Demande de devis (simulation)", message: "Bonjour, message de test simulé." });
   return "{}";
 };
+
+export type Demande = { fournisseur: string; contact: string | null; langue?: string; objet: string; message: string; statut: "a_valider" | "validee" | "refusee" | "envoyee" };
+/** Décision du membre sur une demande de devis préparée. Une demande envoyée ne change plus ; rien n'est envoyé ici. */
+export function deciderDemande(demandes: Demande[], index: number, action: string, texte?: { objet?: string; message?: string }): Demande[] {
+  const d = demandes[index];
+  if (!d) throw new RangeError("Demande introuvable");
+  if (d.statut === "envoyee") throw new RangeError("Demande déjà envoyée");
+  const copie = demandes.map((x) => ({ ...x }));
+  if (action === "modifier") {
+    const objet = String(texte?.objet ?? d.objet).trim().slice(0, 200), message = String(texte?.message ?? d.message).trim().slice(0, 5000);
+    if (!objet || message.length < 10) throw new RangeError("Objet ou message vide");
+    copie[index] = { ...d, objet, message, statut: "a_valider" };
+  } else if (action === "valider") copie[index] = { ...d, statut: "validee" };
+  else if (action === "refuser") copie[index] = { ...d, statut: "refusee" };
+  else throw new RangeError("Action inconnue");
+  return copie;
+}
