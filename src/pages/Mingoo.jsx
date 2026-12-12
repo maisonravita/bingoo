@@ -178,17 +178,23 @@ export default function Mingoo() {
     </form>
   );
 
+  // L'accueil dans le ciel de Bingoo! (mêmes nuages que la page d'accueil publique)
   if (vide) return (
-    <div className="mx-auto flex w-full max-w-[760px] flex-1 flex-col justify-center px-1 py-8">
-      <div className="mb-5 flex justify-center"><Logo height={56} /></div>
-      <h1 className="text-center text-[34px] font-black leading-[1.08] tracking-tight text-[#1A1A1A] sm:text-[46px]" style={{ fontFamily: "var(--font-titre)" }}>Donnez vie à vos ambitions.</h1>
-      <p className="mx-auto mt-3 max-w-[560px] text-center text-[16.5px] text-[#616161]">Mingoo, votre partenaire IA pour créer, lancer et développer votre business.</p>
-      <div className="mt-8">{barre}</div>
-      <div className="mt-4 flex flex-wrap justify-center gap-2">
-        {SUGGESTIONS.map(([label, debut]) => (
-          <button key={label} onClick={() => { setSaisie(debut); setTimeout(() => { const z = zone.current; if (z) { z.focus(); z.setSelectionRange(debut.length, debut.length); } }, 0); }}
-            className="rounded-full border border-[#E0E0E0] bg-white/70 px-3.5 py-1.5 text-[13.5px] font-medium text-[#4A4A4A] transition hover:border-[#1A1A1A]/30 hover:bg-white hover:text-[#1A1A1A]">{label}</button>
-        ))}
+    <div className="flex flex-1 flex-col py-3">
+      <div className="relative flex flex-1 flex-col justify-center overflow-hidden rounded-[22px] px-4 py-14 text-white sm:px-8" style={{ background: "url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/1c733c20-b282-410b-b2f3-73868a74d9ce.jpg) center 40% / cover, #1E7FD6" }}>
+        <div className="mx-auto w-full max-w-[760px]">
+          <h1 className="hero-in text-center text-[38px] font-medium leading-[1.04] tracking-[-.045em] sm:text-[60px]" style={{ fontFamily: "\"Plus Jakarta Sans\", Geist, system-ui, sans-serif" }}>
+            <span className="block text-white">Donnez vie</span><span className="block text-[#D6ECFF]">à vos ambitions.</span>
+          </h1>
+          <p className="hero-in mx-auto mt-5 max-w-[560px] text-center text-[16px] leading-[1.5] text-white/90 sm:text-[18px]" style={{ animationDelay: ".1s" }}>Mingoo, votre partenaire IA pour créer, lancer et développer votre business.</p>
+          <div className="mt-8 text-left text-[#1A1A1A]">{barre}</div>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            {SUGGESTIONS.map(([label, debut]) => (
+              <button key={label} onClick={() => { setSaisie(debut); setTimeout(() => { const z = zone.current; if (z) { z.focus(); z.setSelectionRange(debut.length, debut.length); } }, 0); }}
+                className="rounded-full bg-white/15 px-3.5 py-1.5 text-[13.5px] font-medium text-white backdrop-blur-sm transition hover:bg-white/25">{label}</button>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -234,7 +240,7 @@ export default function Mingoo() {
         ))}
         <div ref={bas} />
       </div>
-      <div className="sticky bottom-0 -mx-1 bg-gradient-to-t from-white via-white to-transparent px-1 pb-3 pt-4">
+      <div className="sticky bottom-0 -mx-1 bg-gradient-to-t from-[#EEF5FC] via-[#EEF5FC]/90 to-transparent px-1 pb-3 pt-4">
         {barre}
         <p className="mt-1.5 text-center text-[11.5px] text-[#8A8A8A]">Mingoo peut se tromper : vérifie les informations importantes. Pour qu'il retienne une décision : « Je confirme le budget : 500 € ».</p>
       </div>

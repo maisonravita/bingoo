@@ -191,7 +191,7 @@ function Recents({ ws, onNav }) {
         <button onClick={() => setArchives(!archives)} className="text-[12px] text-[#8F8F8F] hover:text-[#0D0D0D]">{archives ? "Récents" : "Archives"}</button></div>
       {liste === null ? null : !liste.length ? <p className="px-2.5 py-1 text-[13px] text-[#8F8F8F]">{archives ? "Aucune archive" : "Tes conversations apparaîtront ici"}</p>
         : <div className="flex flex-col">{liste.map((c) => (
-          <div key={c.id} className={cx("group relative flex items-center rounded-lg", actuelle === c.id ? "bg-[#ECECEC]" : "hover:bg-[#ECECEC]")}>
+          <div key={c.id} className={cx("group relative flex items-center rounded-lg", actuelle === c.id ? "bg-[#E3ECF8]" : "hover:bg-[#E6EEF8]")}>
             {renomme === c.id
               ? <input autoFocus defaultValue={c.title} aria-label="Nom de la conversation" onBlur={(e) => renommer(c, e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setRenomme(null); }} className="m-1 min-w-0 flex-1 rounded-md border border-[#D0D0D0] bg-white px-2 py-1 text-[14px] outline-none" />
               : <NavLink to={`/explorer/mingoo?c=${c.id}`} onClick={onNav} title={c.title} className="min-w-0 flex-1 truncate px-2.5 py-2 text-[14px] text-[#0D0D0D]">{c.title}</NavLink>}
@@ -252,17 +252,17 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, onA
   const estMingoo = loc.pathname === "/explorer/mingoo";
   const lien = (n) => (
     <NavLink key={n.label} to={n.to} end title={replie ? n.label : undefined}
-      className={cx("flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[14px] text-[#0D0D0D] transition", replie && "justify-center px-0", actif(n) ? "bg-[#ECECEC]" : "hover:bg-[#ECECEC]")}>
+      className={cx("flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[14px] text-[#0D0D0D] transition", replie && "justify-center px-0", actif(n) ? "bg-[#E3ECF8]" : "hover:bg-[#E6EEF8]")}>
       <Icon name={n.icon} className="h-[18px] w-[18px] text-[#3D3D3D]" />{!replie && <span className="flex-1 truncate">{n.label}</span>}
     </NavLink>
   );
   const barre = (etroite) => (
     <div className="flex h-full flex-col">
       <div className={cx("flex h-14 shrink-0 items-center gap-1 px-2", etroite && "flex-col justify-center gap-2 h-auto py-3")}>
-        <NavLink to="/explorer/mingoo" aria-label="Bingoo!, nouvelle conversation" className="flex items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-[#ECECEC]"><Logo height={28} />{!etroite && <span className="text-[17px] font-bold tracking-tight text-[#0D0D0D]">Bingoo!</span>}</NavLink>
+        <NavLink to="/explorer/mingoo" aria-label="Bingoo!, nouvelle conversation" className="flex items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-[#E6EEF8]"><Logo height={28} />{!etroite && <span className="text-[17px] font-bold tracking-tight text-[#0D0D0D]">Bingoo!</span>}</NavLink>
         {!etroite && <div className="flex-1" />}
-        <button onClick={() => setCherche(true)} aria-label="Rechercher dans les conversations (Ctrl K)" title="Rechercher" className="grid h-9 w-9 place-items-center rounded-lg text-[#5D5D5D] hover:bg-[#ECECEC]"><Icon name="search" className="h-[19px] w-[19px]" /></button>
-        <button onClick={() => (window.matchMedia("(min-width: 768px)").matches ? setReplie(!replie) : setMobile(false))} aria-label={replie ? "Déplier la barre latérale" : "Replier la barre latérale"} title={replie ? "Déplier" : "Replier"} className="grid h-9 w-9 place-items-center rounded-lg text-[#5D5D5D] hover:bg-[#ECECEC]"><Icon name="side" className="h-[19px] w-[19px]" /></button>
+        <button onClick={() => setCherche(true)} aria-label="Rechercher dans les conversations (Ctrl K)" title="Rechercher" className="grid h-9 w-9 place-items-center rounded-lg text-[#5D5D5D] hover:bg-[#E6EEF8]"><Icon name="search" className="h-[19px] w-[19px]" /></button>
+        <button onClick={() => (window.matchMedia("(min-width: 768px)").matches ? setReplie(!replie) : setMobile(false))} aria-label={replie ? "Déplier la barre latérale" : "Replier la barre latérale"} title={replie ? "Déplier" : "Replier"} className="grid h-9 w-9 place-items-center rounded-lg text-[#5D5D5D] hover:bg-[#E6EEF8]"><Icon name="side" className="h-[19px] w-[19px]" /></button>
       </div>
       <nav aria-label="Navigation principale" className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
         {sections.map((sec, i) => (
@@ -276,7 +276,7 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, onA
       {!invite && (
         <div className="relative shrink-0 border-t border-[#E5E5E5] p-2">
           {!etroite && bas.length > 0 && <div className="mb-1 flex flex-col gap-px">{bas.map(lien)}</div>}
-          <button onClick={() => setCompte(!compte)} aria-label="Mon compte et mes crédits" aria-expanded={compte} className={cx("flex w-full items-center gap-2.5 rounded-lg p-2 text-left hover:bg-[#ECECEC]", etroite && "justify-center")}>
+          <button onClick={() => setCompte(!compte)} aria-label="Mon compte et mes crédits" aria-expanded={compte} className={cx("flex w-full items-center gap-2.5 rounded-lg p-2 text-left hover:bg-[#E6EEF8]", etroite && "justify-center")}>
             <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#1765E8] text-[13px] font-bold text-white">{nom.trim().charAt(0).toUpperCase()}</span>
             {!etroite && <span className="min-w-0 flex-1"><span className="block truncate text-[14px] font-medium text-[#0D0D0D]">{nom}</span><span className="block truncate text-[12.5px] text-[#8F8F8F]">{NOM_OFFRE[ws.plan ?? "essai"] ?? "Offre"}{credits ? ` · ${credits.solde} crédits` : ""}</span></span>}
           </button>
@@ -288,8 +288,8 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, onA
   return (
     <div className="min-h-screen bg-white">
       {extra}
-      <aside className={cx("fixed inset-y-0 left-0 z-30 hidden border-r border-[#EDEDED] bg-[#F9F9F9] transition-[width] duration-200 md:block", replie ? "w-[64px]" : "w-[260px]")}>{barre(replie)}</aside>
-      {mobile && <div className="fixed inset-0 z-50 bg-black/30 md:hidden" onClick={() => setMobile(false)}><aside className="h-full w-[290px] max-w-[85vw] bg-[#F9F9F9] shadow-2xl" onClick={(e) => e.stopPropagation()}>{barre(false)}</aside></div>}
+      <aside className={cx("fixed inset-y-0 left-0 z-30 hidden border-r border-[#E3ECF7] bg-[#F5F9FE] transition-[width] duration-200 md:block", replie ? "w-[64px]" : "w-[260px]")}>{barre(replie)}</aside>
+      {mobile && <div className="fixed inset-0 z-50 bg-black/30 md:hidden" onClick={() => setMobile(false)}><aside className="h-full w-[290px] max-w-[85vw] bg-[#F5F9FE] shadow-2xl" onClick={(e) => e.stopPropagation()}>{barre(false)}</aside></div>}
       <div className={cx("flex min-h-screen flex-col transition-[padding] duration-200", replie ? "md:pl-[64px]" : "md:pl-[260px]")}>
         <div className="sticky top-0 z-20 flex h-14 items-center gap-2 bg-white/90 px-2 backdrop-blur md:hidden">
           <button onClick={() => setMobile(true)} aria-label="Ouvrir le menu" className="grid h-10 w-10 place-items-center rounded-lg text-[#3D3D3D] hover:bg-[#F3F3F3]"><Icon name="side" className="h-5 w-5" /></button>
@@ -298,7 +298,7 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, onA
         </div>
         {bandeau}
         {estMingoo
-          ? <main className="flex min-w-0 flex-1 flex-col px-4 md:px-6">{children}</main>
+          ? <main className="flex min-w-0 flex-1 flex-col px-3 md:px-4" style={{ background: "linear-gradient(rgba(246,250,255,.5), rgba(246,250,255,.5)), url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/d180de3f-3a4f-42c4-8aaf-733e5a253045.jpg) center / cover no-repeat fixed, #EEF5FC" }}>{children}</main>
           : <main className="shopi mx-auto w-full min-w-0 max-w-[1080px] px-4 pb-16 pt-4 md:px-8 md:pt-8">{children}</main>}
       </div>
       {cherche && !invite && <Recherche ws={ws} onClose={() => setCherche(false)} />}
