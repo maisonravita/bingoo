@@ -45,10 +45,41 @@ async function send(text){
   await sleep();
 }
 async function run(){
+  let mic, spoken, cancelled=0;
+  Object.defineProperty(window,"SpeechRecognition",{configurable:true,value:class {
+    start(){mic=this;}
+    stop(){this.onend();}
+    abort(){this.onend();}
+  }});
+  Object.defineProperty(window,"speechSynthesis",{configurable:true,value:{speak:s=>{spoken=s},cancel:()=>{cancelled++}}});
+  Object.defineProperty(window,"SpeechSynthesisUtterance",{configurable:true,value:class {constructor(t){this.text=t}}});
+  const press=async label=>{
+    const locate=()=>Array.from(document.querySelectorAll("button")).find(el=>el.textContent.trim()===label);
+    await until(locate,label);
+    locate().click();
+    await sleep();
+  };
   createRoot(document.querySelector("#root")).render(<MemoryRouter><Chantier ws={{id:"demo",name:"Test"}} nav={()=>{}} init={{app,projet:{id:"project",nom:"Café test"}}} atelier /></MemoryRouter>);
   await until(()=>document.querySelector("textarea[placeholder*='Mingoo']"),"mount");
-  await send("Je confirme la couleur : #225588");
+  await press("Dicter");
+  check(!mic,"premature microphone");
+  await press("Démarrer le micro");
+  mic.onerror({error:"not-allowed"});
+  await until(()=>document.body.innerText.includes("Micro refusé"),"denied microphone");
+  await press("Dicter");
+  await press("Démarrer le micro");
+  const sentence="Je confirme la couleur : #225588";
+  mic.onresult({results:[Object.assign([{transcript:sentence}],{isFinal:true})]});
+  await press("Arrêter le micro");
+  await press("Ajouter au message");
+  const input=document.querySelector("textarea[placeholder*='Mingoo']");
+  check(!notes.size && input.value===sentence,"voice must wait for review");
+  input.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));
   await until(()=>notes.size===1,"confirmation");
+  await press("Lire la réponse");
+  check(spoken?.text.includes("Décision enregistrée"),"speech content");
+  await press("Arrêter la lecture");
+  check(cancelled===1,"speech cancelled");
   await send("Applique mes décisions");
   await until(button,"preview");
   check(!attempts,"early execution");
