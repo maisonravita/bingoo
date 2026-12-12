@@ -20,6 +20,7 @@ try{
    await page.evaluate(async i=>{
      const h=window.h=await import("/reprise.js");
      window.key=h.auditKey("00000000-0000-4000-a000-00000000000"+i,"ws","u");
+     h.rememberReturn(sessionStorage,key);
      window.draft=h.storeIdea(localStorage,{texte:"Projet "+i,type:"site"},key);
      localStorage.setItem(h.slot("bingoo-chantier",key),"chantier "+i);
    },i);
@@ -31,6 +32,7 @@ try{
    });
  },i)));
  for(const [i,page] of pages.entries()){
+   assert.equal(await page.evaluate(()=>h.returnReport({search:"?paiement=ok"},sessionStorage)===key&&h.returnReport({search:"?paiement=annule"},sessionStorage)===key&&!h.returnReport({search:""},sessionStorage)),true);
    assert.deepEqual(await page.evaluate(()=>[JSON.parse(localStorage.getItem(h.slot("bingoo-idee",key))).apercu.nom,
      localStorage.getItem(h.slot("bingoo-chantier",key)),h.ownsKey(key,"ws","autre"),localStorage.getItem("bingoo-idee")]),["Aperçu "+i,"chantier "+i,false,null]);
  }
