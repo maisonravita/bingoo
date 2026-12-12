@@ -907,6 +907,40 @@ await test("Parcours commercial : CRM, offre, reprise, opposition et ambiguïté
     assert.equal(fallback.creations.length,1);
   }finally{delete globalThis.salesFixture;delete globalThis.quoteStorage}
 });
+await test("Sales → Studio : lot privé, oppositions, reprise et plafonds",async()=>{
+  const ws={id:"ws",vat_rate:20,catalog:[{label:"Site",price:500}]};
+  const rows=Array.from({length:8},(_,i)=>({id:"id"+i,name:"Fiche "+i,activity:"Restaurant",city:"Lyon",email:i+"@example.invalid",status:"pret"}));
+  rows[2].email=" 1@EXAMPLE.INVALID ";
+  let uploads=0,reads=0,fail=false;
+  globalThis.salesFixture=table=>{
+    const f={};
+    const q={select:()=>q,in:()=>q,order:()=>q,or:()=>q,eq:(k,v)=>{f[k]=v;return q},ilike:(k,v)=>{f[k]=v;return q},
+      limit:n=>{
+        if(table==="suppressions")return {data:f.email===rows[0].email?[{}]:[]};
+        assert.equal(f.workspace_id,"ws");
+        if(table==="replies"&&fail&&f.prospect_id==="id3")return {error:true};
+        if(table!=="prospects"||f.status)return {data:[]};
+        assert.equal(n,15);assert.equal(f.city,"Lyon");assert.equal(f.activity,"%restaurant%");
+        reads++;return {data:rows};
+      }};
+    return q;
+  };
+  globalThis.quoteStorage={from:()=>({upload:path=>{assert.match(path,/^ws\/u\/demos\//);uploads++;return {}},createSignedUrl:()=>({data:{signedUrl:"https://example.invalid/demo"}})})};
+  const run=(n=3,offer="Site",direct=true)=>T.commercialFlow(ws,"Prépare "+n+" démos et offres pour restaurant à Lyon | "+offer+" | 1","u",direct);
+  try{
+    for(const result of [await run(6),await run(0),await run(3,"Absent"),await run(3,"Site",false)])assert.equal(result.creations.length,0);
+    assert.equal(reads,0);
+    fail=true;assert.equal((await run()).creations.length,0);assert.equal(uploads,0);fail=false;
+    const r=await run(5);
+    assert.deepEqual(r.creations.map(c=>c.nom),[1,3,4,5,6].map(i=>"Démo · Fiche "+i));
+    assert.equal(uploads,5);assert.equal(r.reply.match(/600,00/g).length,5);
+    assert.doesNotMatch(JSON.stringify(r),/@example|Fiche [02]/i);
+    rows.length=3;delete globalThis.quoteStorage;
+    const limited=await run();
+    assert.equal(limited.creations.length,1);assert.match(limited.reply,/1 sur 3/);
+    assert.match(limited.reply,/indisponible/);assert.match(limited.reply,/Enregistrer devis pour id1/);
+  }finally{delete globalThis.salesFixture;delete globalThis.quoteStorage}
+});
 await test("Démo : échappement, aucune donnée privée et aucune action externe",()=>{
   const {html}=T.demoContent({name:"<script>alert(1)</script>",city:"Lyon",activity:"Informatique",email:"secret@example.invalid"});
   assert.doesNotMatch(html,/<script|<form|secret@|https?:/);
