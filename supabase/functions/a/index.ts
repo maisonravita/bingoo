@@ -1,3 +1,4 @@
+import { impactDays, readImpact } from "../_shared/mingoo-impact.ts";
 // Fonction « a » : Mingoo en conversation (conseil et actions business).
 import { HttpError, json, readJson, wrap } from "../_shared/http.ts";
 import { projectMemory } from "../_shared/mingoo-chat-store.ts";
@@ -29,6 +30,12 @@ Deno.serve(wrap(async (req) => {
     throw new HttpError(400,"Un projet et une seule commande sont requis.");
   const last=history.at(-1);
   if (last?.role==="user" && last.text.trim()) {
+    const days=impactDays(last.text);
+    if(days && !b.memory_only){
+      const reply=await readImpact(ws.id,days);
+      await log(ws.id,"assistant","Bilan Impact");
+      return json({reply,steps:[{tool:"bilan_impact",label:"Résultats enregistrés"}],links:[],creations:[]});
+    }
     const reply=await projectMemory(userId,ws.id,b.project_key,last.text);
     if (reply!==null) {
       await log(ws.id,"assistant","Assistant : mémoire personnelle");
