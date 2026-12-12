@@ -53,6 +53,20 @@ export const lecteurs: Lecteurs = {
     }
     return `${(cs ?? []).length} site(s) de concurrents contrôlé(s), ${changes} changement(s).`;
   },
+  catalogue: async (ws) => {
+    const { data: w } = await admin.from("workspaces").select("catalog, vat_rate").eq("id", ws).single();
+    const items = Array.isArray(w?.catalog) ? (w!.catalog as { label: string; price: number; unit?: string | null }[]) : [];
+    return { items, tva: Number.isFinite(Number(w?.vat_rate)) ? Number(w!.vat_rate) : null };
+  },
+  oppositions: async (ws, emails) => {
+    // Mêmes sources que le parcours commercial (mingoo-sales : blocked) : désinscriptions et prospects marqués « refus »
+    const [{ data: sup, error: e1 }, { data: ref, error: e2 }] = await Promise.all([
+      admin.from("suppressions").select("email").in("email", emails),
+      admin.from("prospects").select("email").eq("workspace_id", ws).eq("status", "refus").not("email", "is", null).limit(5000), // comparé sans tenir compte des majuscules
+    ]);
+    if (e1 || e2) throw new Error("oppositions illisibles");
+    return new Set([...(sup ?? []), ...(ref ?? [])].map((x: { email: string | null }) => String(x.email ?? "").trim().toLowerCase()).filter(Boolean));
+  },
   radar: async (ws) => {
     const depuis = new Date(Date.now() - 30 * 864e5).toISOString();
     const { data } = await admin.from("radar_opps").select("id, title, company, why, url, score, deadline, created_at").eq("workspace_id", ws).eq("status", "nouveau")
