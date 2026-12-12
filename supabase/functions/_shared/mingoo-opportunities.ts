@@ -74,6 +74,7 @@ export async function readOpportunities(wsId:string,ids?:string[]) {
     .or("expires_at.is.null,expires_at.gt."+iso).or("deadline.is.null,deadline.gt."+iso)
     .order("score",{ascending:false,nullsFirst:false}).order("created_at",{ascending:false}).order("id").limit(200);
   const {data,error}=await (ids ? query.in("id",ids) : query);
+  if (error?.code==="42501" || error?.code==="PGRST301") throw new HttpError(403,"Accès refusé à ce bilan.");
   if(error) throw new HttpError(503,"Lecture du Radar indisponible. Réessaie dans un instant.");
   return opportunityBrief(data??[],now);
 }

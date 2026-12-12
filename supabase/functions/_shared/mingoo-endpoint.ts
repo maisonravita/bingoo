@@ -1,3 +1,4 @@
+import { combinedBrief } from "./mingoo-brief.ts";
 import { commercialFlow } from "./mingoo-commercial.ts";
 import { salesReply } from "./mingoo-sales.ts";
 import { agentReply } from "./mingoo-agents.ts";
@@ -58,6 +59,23 @@ export async function mingooStream(req: Request, ws: Workspace, userId: string, 
       emit({ type: "start", conversation_id: conversation.id, title: conversation.title, user_message_id: userMessageId });
       let partial = "";
       try {
+        if (!piecesDernier.length && !b.page) {
+          const brief=await combinedBrief(ws.id,latest,step=>{
+            stop.signal.throwIfAborted();
+            emit({type:"step",...step});
+          });
+          if (brief) {
+            stop.signal.throwIfAborted();
+            const meta={
+              impact:brief.steps.some(s=>s.tool==="bilan_impact"),
+              opportunities:brief.steps.some(s=>s.tool==="bilan_opportunites"),
+            };
+            const id=await saveMessage(conversation.id,"assistant",brief.reply,"done",meta);
+            emit({type:"delta",text:brief.reply});
+            emit({type:"done",message_id:id,meta});
+            return;
+          }
+        }
         // Les commandes de mémoire (« Je confirme … : … ») sont traitées sans IA
         const days=!piecesDernier.length && !b.page ? impactDays(latest) : null;
         const opp=!piecesDernier.length && !b.page && wantsOpportunities(latest);
