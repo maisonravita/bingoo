@@ -84,9 +84,11 @@ const LCP_INIT = () => { try { new PerformanceObserver(() => {}).observe({ type:
 async function passage(navigateur, url, options) {
   const ctx = await navigateur.newContext({ ...options, locale: "fr-FR", userAgent: (options.userAgent || "") + " BingooAudit/1.0 (+https://bingoo.fr)", serviceWorkers: "block", acceptDownloads: false });
   const page = await ctx.newPage();
-  let erreurs = 0;
-  page.on("pageerror", () => erreurs++);
-  page.on("console", (m) => { if (m.type() === "error") erreurs++; });
+  let erreurs = 0; const details = [];
+  // Le message des 3 premières erreurs est gardé (sans lui, impossible de savoir quoi corriger) ; l'adresse d'origine dit si l'erreur vient de la création ou de la page Bingoo! autour
+  const noter = (texte, ou) => { erreurs++; if (details.length < 3) details.push(`${String(texte).slice(0, 200)}${ou ? ` @ ${String(ou).slice(0, 120)}` : ""}`); };
+  page.on("pageerror", (e) => noter(e.message, ""));
+  page.on("console", (m) => { if (m.type() === "error") noter(m.text(), m.location()?.url); });
   page.on("dialog", (d) => d.dismiss().catch(() => {}));
   await page.addInitScript(LCP_INIT);
   // Chaque requête de la page est vérifiée : rien vers le réseau interne
@@ -115,7 +117,7 @@ async function passage(navigateur, url, options) {
       break;
     }
     const capture = await page.screenshot({ type: "jpeg", quality: 62, fullPage: false });
-    return { statut: rep?.status() ?? 0, url_finale: page.url(), mesures: { ...mesures, erreurs_console: erreurs }, capture };
+    return { statut: rep?.status() ?? 0, url_finale: page.url(), mesures: { ...mesures, erreurs_console: erreurs, erreurs_detail: details }, capture };
   } finally { await ctx.close(); }
 }
 
