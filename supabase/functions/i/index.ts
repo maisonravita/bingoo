@@ -1,3 +1,4 @@
+import { forecastV1 } from "../_shared/mingoo-finance.ts";
 // Fonction « i » : Bingoo! Intelligence (et bientôt Bingoo! Visibilité), séparée de « k » pour des mises à jour légères.
 import { HttpError, json, readJson, wrap } from "../_shared/http.ts";
 import { admin, planOk, quota, requireMember, setAi } from "../_shared/core.ts";
@@ -14,6 +15,19 @@ async function secret(name: string) {
 
 // deno-lint-ignore no-explicit-any
 const routes: Record<string, (req: Request, b: any) => Promise<unknown>> = {
+  async "finance-v1"(req, b) {
+    await requireMember(req, b?.workspace_id);
+    try {
+      return {
+        pessimistic: forecastV1(b.scenarios?.pessimistic),
+        baseline: forecastV1(b.scenarios?.baseline),
+        optimistic: forecastV1(b.scenarios?.optimistic),
+      };
+    } catch (error) {
+      if (error instanceof RangeError) throw new HttpError(400, error.message);
+      throw error;
+    }
+  },
   async intelligence(req, b) {
     const { ws } = await requireMember(req, b.workspace_id);
     await quota(ws.id, "intelligence", 6);
