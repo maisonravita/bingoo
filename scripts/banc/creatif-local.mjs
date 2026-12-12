@@ -1,0 +1,60 @@
+// Banc créatif local (lot D10) : rend les créations du banc (« Banc C9 · … ») avec la coque de main ET avec celle de la branche,
+// dans le même cadre isolé qu'en ligne, sur téléphone, et compare les mesures du robot d'audit (texte < 12 px, petites cibles,
+// erreurs, bouton d'action, titre). Permet de prouver une correction de la coque AVANT sa mise en ligne. Aucune IA, aucune écriture.
+// Variables : SUPABASE_ACCESS_TOKEN (lecture des specs), MAIN_SHELL (chemin de la coque de main, facultatif), CAPTURES (dossier).
+import { createRequire } from "node:module";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import { LIRE } from "../mesures-lire.mjs";
+const { chromium, devices } = createRequire(import.meta.url)("playwright");
+
+const TOK = process.env.SUPABASE_ACCESS_TOKEN, REF = "fbsjbnnmzazylmquzryo", CAPT = process.env.CAPTURES || "banc-captures";
+const q = async (sql) => { const r = await fetch(`https://api.supabase.com/v1/projects/${REF}/database/query`, { method: "POST", headers: { Authorization: `Bearer ${TOK}`, "Content-Type": "application/json" }, body: JSON.stringify({ query: sql }) }); if (!r.ok) throw new Error(`SQL ${r.status}`); return r.json(); };
+const coque = (entree, sortie) => { execFileSync("npx", ["esbuild", entree, "--bundle", "--format=esm", "--platform=node", `--outfile=${sortie}`, "--log-level=warning"], { stdio: "inherit" }); return import(sortie); };
+
+const versions = [["après", (await coque("src/lib/appShell.js", "/tmp/coque-branche.mjs")).appHtml]];
+if (process.env.MAIN_SHELL && fs.existsSync(process.env.MAIN_SHELL)) versions.unshift(["avant", (await coque(process.env.MAIN_SHELL, "/tmp/coque-main.mjs")).appHtml]);
+
+const banc = await q(`select distinct on (s.slug) a.nom, s.slug, s.spec from mingoo_audits_v1 a join saas_apps s on a.url like '%/s/' || s.slug
+  where a.nom like 'Banc C9%' order by s.slug`);
+console.log(banc.length, "créations,", versions.map((v) => v[0]).join(" / "));
+fs.mkdirSync(CAPT, { recursive: true });
+
+const navigateur = await chromium.launch();
+const lignes = [];
+for (const c of banc) {
+  const res = {};
+  for (const [nom, appHtml] of versions) {
+    const ctx = await navigateur.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
+    const page = await ctx.newPage();
+    const erreurs = [];
+    page.on("pageerror", (e) => erreurs.push(e.message.slice(0, 160)));
+    page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) erreurs.push(m.text().slice(0, 160)); });
+    try {
+      const html = appHtml({ spec: c.spec, slug: c.slug, api: "https://exemple.invalid/functions/v1/t/app", verif: true });
+      await page.setContent(`<!doctype html><html><body style="margin:0"><iframe id="c" sandbox="allow-scripts allow-forms" style="position:fixed;inset:0;width:100%;height:100%;border:0"></iframe></body></html>`);
+      await page.evaluate((h) => { document.getElementById("c").srcdoc = h; }, html);
+      let f = null;
+      for (let t = Date.now(); Date.now() - t < 20000; await page.waitForTimeout(500)) {
+        f = page.frames().find((x) => x !== page.mainFrame());
+        if (f && (await f.evaluate(() => (document.body?.innerText || "").trim().length).catch(() => 0)) > 80) break;
+      }
+      await page.waitForTimeout(2000);
+      const m = await f.evaluate(LIRE);
+      res[nom] = { petits: m.petits_textes_pct, cibles: m.petites_cibles, cta: m.cta_visible, h1: m.h1, erreurs: erreurs.length, detail: erreurs[0] ?? "" };
+      if (nom === "après") await page.screenshot({ path: `${CAPT}/${c.slug}-telephone.jpg`, type: "jpeg", quality: 70 });
+    } catch (e) { res[nom] = { echec: String(e.message).slice(0, 120) }; }
+    await ctx.close();
+  }
+  lignes.push({ nom: c.nom.replace("Banc C9 · ", ""), slug: c.slug, ...res });
+  console.log(c.slug, JSON.stringify(res));
+}
+await navigateur.close();
+
+const fl = (a, b, k) => (a?.echec || b?.echec) ? "échec" : a ? `${a[k]} → ${b[k]}` : String(b[k]);
+const md = ["# Banc créatif local — coque " + versions.map((v) => v[0]).join(" → "), "", "Téléphone (iPhone 13), données d'exemple, même cadre isolé qu'en ligne.", "",
+  "| Création | Texte < 12 px (%) | Petites cibles | Erreurs | Bouton d'action | Titre h1 |", "| --- | --- | --- | --- | --- | --- |",
+  ...lignes.map((l) => `| ${l.nom} | ${fl(l.avant, l.après, "petits")} | ${fl(l.avant, l.après, "cibles")} | ${fl(l.avant, l.après, "erreurs")} | ${fl(l.avant, l.après, "cta")} | ${fl(l.avant, l.après, "h1")} |`),
+  "", "Première erreur restante : " + ([...new Set(lignes.map((l) => l.après?.detail).filter(Boolean))].join(" · ") || "aucune")];
+fs.writeFileSync("banc-local.md", md.join("\n"));
+console.log(md.join("\n"));
