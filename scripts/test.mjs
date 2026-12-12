@@ -1,3 +1,4 @@
+import {businessBench} from "./bench-entrepreneurs.mjs";
 // Tests automatiques des règles qui protègent les envois et la qualité des messages.
 // Sans base ni réseau : les dépendances serveur sont remplacées par des modules vides.
 // Usage : node scripts/test.mjs   (lancé aussi par la CI avant tout déploiement)
@@ -725,6 +726,7 @@ await test("le moteur comprend les suggestions du chat et ne laisse jamais sans 
   assert.ok(analyser("Rends l'accroche plus chaleureuse", ctx).choix.every((c) => !/Chez Chez/.test(c.label)));
 });
 
+await businessBench(T,test);
 console.log(`\n${ok} réussi${ok > 1 ? "s" : ""}, ${ko} échec${ko > 1 ? "s" : ""}`);
 writeFileSync(join(dir, "done"), "");
 process.exit(ko ? 1 : 0);
