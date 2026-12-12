@@ -13,7 +13,7 @@ const CLE_CHANTIER = "bingoo-chantier";
 const lire = (k) => { try { return JSON.parse(localStorage.getItem(k) ?? "null"); } catch { return null; } };
 const ecrire = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* stockage indisponible */ } };
 const actif = (ws) => ["active", "trialing", "past_due"].includes(ws?.plan_status);
-const paye = (ws, type) => ws?.plan === "fondateur" || (actif(ws) && (["explorer_pro", "lancer_pro", "business", "solo", "pro"].includes(ws?.plan) || (type === "site" && ws?.plan === "site")));
+const paye = (ws, type) => ws?.plan === "fondateur" || (actif(ws) && (["explorer_pro", "lancer_pro", "business", "solo", "pro", "student", "entrepreneur", "biz", "max"].includes(ws?.plan) || (type === "site" && ws?.plan === "site")));
 const simple = (s) => String(s ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/g, "");
 const TYPES = [["saas", "Un logiciel (SaaS)"], ["site", "Un site web"]];
 const LECTURE = ["J'ouvre la page d'accueil", "Je relève le nom et la description", "Je lis les feuilles de style", "Je repère les couleurs", "Je reconnais les polices", "Je liste les rubriques et les boutons", "Je regarde ce que c'est : logiciel, site ou app"];
@@ -79,8 +79,8 @@ export default function Copie() {
     ecrire(CLE_CHANTIER, { domaine: scan.domaine, nom: n, categorie: "", ws: ws.id, source });
     if (paye(ws, "saas")) { nav("/explorer/revelation"); return; }
     setBusy(true);
-    try { const { url } = await fn("billing-checkout", { workspace_id: ws.id, plan: "explorer_pro", periode: "mois", retour: "revelation" }); if (url) { window.location.href = url; return; } nav("/explorer/revelation"); }
-    catch { nav("/abonnement?formule=explorer_pro&periode=mois"); }
+    try { const { url } = await fn("billing-checkout", { workspace_id: ws.id, plan: "entrepreneur", periode: "mois", retour: "revelation" }); if (url) { window.location.href = url; return; } nav("/explorer/revelation"); }
+    catch { nav("/abonnement?formule=entrepreneur&periode=mois"); }
     finally { setBusy(false); }
   };
 

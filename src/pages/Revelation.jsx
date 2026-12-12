@@ -46,7 +46,7 @@ const HF = { fontFamily: "var(--font-titre)" };
 const CLE_CHOIX = "bingoo-choix";
 const CLE_CHANTIER = "bingoo-chantier";
 const dollar = (n) => n == null ? "—" : n >= 1e4 ? `${Math.round(n / 1e3)} k$` : `${Math.round(n).toLocaleString("fr-FR")} $`;
-const paye = (ws) => ws?.plan === "fondateur" || (["explorer", "explorer_pro", "lancer_pro", "business", "solo", "pro", "site"].includes(ws?.plan) && ["active", "trialing", "past_due"].includes(ws?.plan_status));
+const paye = (ws) => ws?.plan === "fondateur" || (["explorer", "explorer_pro", "lancer_pro", "business", "solo", "pro", "site", "student", "entrepreneur", "biz", "max"].includes(ws?.plan) && ["active", "trialing", "past_due"].includes(ws?.plan_status));
 const lire = (k) => { try { return JSON.parse(localStorage.getItem(k) ?? "null"); } catch { return null; } };
 const ecrire = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* stockage indisponible */ } };
 const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -831,7 +831,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     const n = echanges.length; setEchanges((l) => [...l, { moi: "Exporter le MP4", etat: "info", info: "Export en cours dans ton navigateur… 0 %" }]); setOccupe(true);
     const maj = (o) => setEchanges((l) => l.map((x, k) => (k === n ? { ...x, ...o } : x)));
     try {
-      const sansFiligrane = ["lancer_pro", "business", "fondateur"].includes(ws?.plan) && ["active", "trialing", "past_due"].includes(ws?.plan_status);
+      const sansFiligrane = ["lancer_pro", "business", "fondateur", "entrepreneur", "biz", "max"].includes(ws?.plan) && ["active", "trialing", "past_due"].includes(ws?.plan_status);
       const { exporterScript } = await import("../lib/videoExport");
       const x = await exporterScript(v, { filigrane: !sansFiligrane, onProgres: (p) => maj({ info: `Export en cours dans ton navigateur… ${Math.round(p * 100)} %` }) });
       const a = document.createElement("a"); a.href = URL.createObjectURL(x.blob); a.download = `${String(v.script?.nom ?? "video").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-")}-${v.format}.${x.ext}`; a.click();
@@ -1762,7 +1762,7 @@ function Cadrage({ valeur, changer, btn }) {
 // 4 déc. 2026 (Jean) : un compte gratuit est envoyé vers un abonnement, pas vers des crédits
 const GRATUITS = ["essai", "explorer", "", null, undefined];
 function QuotaAtteint({ plan, nav, erreur }) {
-  const pro = plan === "lancer_pro" || plan === "business" || plan === "fondateur";
+  const pro = ["lancer_pro", "business", "fondateur", "entrepreneur", "biz", "max"].includes(plan);
   if (GRATUITS.includes(plan)) return (
     <div className="rounded-xl border border-[#1765E8]/30 bg-[#F1F6FF] p-3">
       <p className="font-semibold">Les modifications gratuites sont terminées.</p>

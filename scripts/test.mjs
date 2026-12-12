@@ -21,7 +21,8 @@ export { studioDecisions } from "./${S}/mingoo-studio-plan.ts";
 export { memoryTurn } from "./${S}/mingoo-chat-memory.ts";
 export { runToolsV1 } from "./${S}/mingoo-tools.ts";
 export { forecastV1 } from "./${S}/mingoo-finance.ts";
-export { quota, checkedCost } from "./${S}/core.ts";
+export { quota, checkedCost, PLANS, VENTE, LIMITES, MARQUE_BLANCHE, EMAIL_ETUDIANT, periodesDe } from "./${S}/core.ts";
+export { OFFRES, SANS_BADGE, PROJETS_COMPRIS } from "./src/lib/formules.js";
 export { humanize } from "./${S}/playbooks.ts";
 export { siteSignals } from "./${S}/sitesignals.ts";
 export { stripQuoted, OPT_OUT } from "./${S}/pro.ts";
@@ -791,6 +792,26 @@ await test("Mingoo : outils déclarés valides et consignes d'honnêteté prése
   assert.match(s, /N'invente aucun chiffre/); assert.match(s, /pas encore disponible/); assert.match(s, /projection_financiere/);
 });
 
+console.log("Offres (prompt master)");
+await test("offres : mêmes prix et volumes au serveur et à l'écran, marge visée tenue", () => {
+  const eur = (n) => n.toFixed(2).replace(".", ",") + " €";
+  assert.deepEqual(T.VENTE, ["student", "entrepreneur", "biz", "max"]);
+  for (const k of T.VENTE) {
+    const o = T.OFFRES.find((x) => x.key === k); assert.ok(o, k);
+    assert.equal(o.prix, eur(T.PLANS[k].price), k);
+    assert.equal(T.periodesDe(k).mois.parMois, T.PLANS[k].price, k);
+    assert.equal(T.PROJETS_COMPRIS[k], T.LIMITES[k].projets, k);
+    assert.ok(o.points.some((p) => p.includes(String(T.LIMITES[k].modifier))), k + " modifications");
+    // Plafond IA ≤ 30 % du prix net des frais Stripe (1,5 % + 0,25 €) : objectif de marge brute de 70 %
+    const net = T.PLANS[k].price * 0.985 - 0.25;
+    assert.ok(T.PLANS[k].ai <= net * 0.3 + 0.01, `${k} : ${T.PLANS[k].ai} € > ${(net * 0.3).toFixed(2)} €`);
+  }
+  for (const k of T.SANS_BADGE) assert.ok(T.MARQUE_BLANCHE.includes(k), k);
+});
+await test("offre étudiante : adresses d'écoles acceptées, adresses grand public refusées", () => {
+  for (const e of ["jean@etu.univ-paris1.fr", "a.b@isg.fr", "x@student.hec.edu", "y@ox.ac.uk", "z@etudiant.univ-lyon2.fr", "m@stanford.edu"]) assert.ok(T.EMAIL_ETUDIANT.test(e), e);
+  for (const e of ["jean@gmail.com", "x@outlook.fr", "y@orange.fr", "z@maisonravita.fr"]) assert.ok(!T.EMAIL_ETUDIANT.test(e), e);
+});
 await businessBench(T,test);
 console.log(`\n${ok} réussi${ok > 1 ? "s" : ""}, ${ko} échec${ko > 1 ? "s" : ""}`);
 writeFileSync(join(dir, "done"), "");

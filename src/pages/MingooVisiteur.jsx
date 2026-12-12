@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import Logo from "../components/Logo";
+import GrilleOffres from "../components/GrilleOffres";
 
 // bingoo.fr sans compte : comme ChatGPT déconnecté, dans le ciel de Bingoo!.
 // Aucun appel IA avant inscription (29 nov. 2026, Jean : format gratuit à 0 €) : le premier message est gardé,
@@ -21,7 +22,7 @@ const I = {
 export default function MingooVisiteur() {
   const nav = useNavigate();
   const [saisie, setSaisie] = useState("");
-  const [replie, setReplie] = useState(false), [mobile, setMobile] = useState(false), [offres, setOffres] = useState(false);
+  const [replie, setReplie] = useState(false), [mobile, setMobile] = useState(false), [offres, setOffres] = useState(() => location.search.includes("offres=1"));
   const zone = useRef(null);
   useEffect(() => { const z = zone.current; if (z) { z.style.height = "auto"; z.style.height = Math.min(z.scrollHeight, 200) + "px"; } }, [saisie]);
   // Vers l'inscription (ou la connexion) : une éventuelle session de visite anonyme est fermée d'abord
@@ -98,32 +99,17 @@ export default function MingooVisiteur() {
   );
 }
 
-// Les offres réellement en vente aujourd'hui (mêmes contenus que la page Abonnement), en fenêtre comme sur ChatGPT
-const OFFRES = [
-  { nom: "Démarrage", prix: "0 €", sous: "Sans carte bancaire", points: ["1 site à partir d'un modèle, à ton nom et à ta couleur", "Tu le modifies toi-même dans le Studio", "Avec le badge « Built by Bingoo! »"] },
-  { nom: "Essentiel", prix: "14,99 €", sous: "par mois", points: ["1 site ou SaaS en ligne, à ton nom", "Comptes clients et paiements sur ton Stripe", "1 000 crédits d'usage par mois : 30 modifications et 5 vidéos", "L'assistant intégré de ton site ou SaaS"] },
-  { nom: "Pro", prix: "39,99 €", sous: "par mois", vedette: true, points: ["Jusqu'à 3 sites ou SaaS en ligne", "Sur ton nom de domaine", "Sans le badge « Built by Bingoo! »", "4 250 crédits d'usage par mois : 100 modifications et 20 vidéos"] },
-];
+// Les offres (Free, Student Entrepreneur, Entrepreneur, Business, Max), en fenêtre comme sur ChatGPT
 function Offres({ onClose, onInscription }) {
   useEffect(() => { const k = (e) => e.key === "Escape" && onClose(); document.addEventListener("keydown", k); return () => document.removeEventListener("keydown", k); }, [onClose]);
   return (
     <div className="fixed inset-0 z-[60] overflow-y-auto bg-[#0B1B33]/40 p-3 backdrop-blur-sm sm:p-6" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-label="Offres et tarifs" className="mx-auto mt-[4vh] w-full max-w-[1040px] rounded-[26px] bg-white p-5 shadow-[0_30px_80px_-20px_rgba(0,20,60,.5)] sm:p-8">
-        <div className="flex items-start justify-between gap-4">
-          <div><h2 className="text-[28px] font-medium tracking-[-.03em] text-[#0D0D0D] sm:text-[34px]">Choisissez votre offre</h2><p className="mt-1 text-[14.5px] text-[#5D5D5D]">Prix HT. Sans engagement, vous changez d'offre quand vous voulez.</p></div>
+      <div role="dialog" aria-label="Offres et tarifs" className="mx-auto mt-[3vh] w-full max-w-[1280px] rounded-[26px] bg-white p-5 shadow-[0_30px_80px_-20px_rgba(0,20,60,.5)] sm:p-8">
+        <div className="mb-6 flex items-start justify-between gap-4">
+          <div><h2 className="text-[28px] font-medium tracking-[-.03em] text-[#0D0D0D] sm:text-[34px]">Choisissez votre offre</h2><p className="mt-1 text-[14.5px] text-[#5D5D5D]">La même intelligence dans toutes les offres : seule la capacité de travail change.</p></div>
           <button onClick={onClose} aria-label="Fermer" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-[#3D3D3D] hover:bg-[#F1F4F8]">✕</button>
         </div>
-        <div className="mt-6 grid gap-4 md:grid-cols-3">
-          {OFFRES.map((o) => (
-            <div key={o.nom} className={`flex flex-col rounded-[20px] border p-6 ${o.vedette ? "border-[#1765E8] bg-[#F3F8FF] shadow-[0_0_0_3px_rgba(23,101,232,.12)]" : "border-[#E3ECF7]"}`}>
-              <div className="flex items-center justify-between"><p className="text-[20px] font-semibold text-[#0D0D0D]">{o.nom}</p>{o.vedette && <span className="rounded-full bg-[#1765E8] px-2.5 py-1 text-[11.5px] font-semibold text-white">Le plus complet</span>}</div>
-              <p className="mt-3"><span className="text-[38px] font-medium tracking-[-.04em] text-[#0D0D0D]">{o.prix}</span> <span className="text-[14px] text-[#5D5D5D]">{o.sous}</span></p>
-              <ul className="mt-5 flex-1 space-y-2.5">{o.points.map((p) => <li key={p} className="flex gap-2.5 text-[14px] leading-snug text-[#303030]"><svg viewBox="0 0 24 24" className="mt-0.5 h-4 w-4 shrink-0 text-[#1765E8]" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M20 6 9 17l-5-5" /></svg>{p}</li>)}</ul>
-              <button onClick={onInscription} className={`mt-6 w-full rounded-full py-3 text-[14.5px] font-semibold ${o.vedette ? "bg-[#1765E8] text-white hover:brightness-110" : "bg-[#0B1B33] text-white hover:bg-[#13294a]"}`}>{o.prix === "0 €" ? "Commencer gratuitement" : `Choisir ${o.nom}`}</button>
-            </div>
-          ))}
-        </div>
-        <p className="mt-5 text-center text-[13px] text-[#5D5D5D]">Besoin de plus ? Les crédits se rechargent à tout moment depuis votre compte.</p>
+        <GrilleOffres onChoisir={() => onInscription()} />
       </div>
     </div>
   );

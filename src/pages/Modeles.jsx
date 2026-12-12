@@ -39,7 +39,7 @@ const GENRES = { site: "Site web", outil: "App web", saas: "Logiciel" };
 const HF = { fontFamily: "var(--font-titre)" };
 const CLE_CHANTIER = "bingoo-chantier";
 const ecrire = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* stockage indisponible */ } };
-const paye = (ws) => ws?.plan === "fondateur" || (["explorer", "explorer_pro", "lancer_pro", "business", "solo", "pro"].includes(ws?.plan) && ["active", "trialing", "past_due"].includes(ws?.plan_status));
+const paye = (ws) => ws?.plan === "fondateur" || (["explorer", "explorer_pro", "lancer_pro", "business", "solo", "pro", "student", "entrepreneur", "biz", "max"].includes(ws?.plan) && ["active", "trialing", "past_due"].includes(ws?.plan_status));
 
 export const MODELES = [
   {
@@ -248,8 +248,8 @@ export default function Modeles() {
     ecrire(CLE_CHANTIER, { ...m.ref, ws: ws.id, modele: m.modele ?? m.id, allure: m.allure ?? null, metier: f.metier.trim(), couleur: f.couleur });
     if (paye(ws)) { nav("/explorer/revelation"); return; }
     setBusy(true);
-    try { const { url } = await fn("billing-checkout", { workspace_id: ws.id, plan: "explorer_pro", periode: "mois", retour: "revelation" }); if (url) { window.location.href = url; return; } nav("/explorer/revelation"); }
-    catch (_) { nav("/abonnement?formule=explorer_pro&periode=mois"); }
+    try { const { url } = await fn("billing-checkout", { workspace_id: ws.id, plan: "entrepreneur", periode: "mois", retour: "revelation" }); if (url) { window.location.href = url; return; } nav("/explorer/revelation"); }
+    catch (_) { nav("/abonnement?formule=entrepreneur&periode=mois"); }
     finally { setBusy(false); }
   };
 

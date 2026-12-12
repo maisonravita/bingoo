@@ -11,6 +11,8 @@ import { demanderCompte, estInvite, memoriserMingoo } from "../lib/invite";
 import CompanyLogo from "../components/CompanyLogo";
 import { typeVoulu } from "./Landing";
 import { choisirProjet } from "../lib/projetChoisi";
+import GrilleOffres from "../components/GrilleOffres";
+import { OFFRE_DEFAUT, PROJETS_COMPRIS } from "../lib/formules";
 
 // Le nom donné à une idée est retenu (par texte d'idée) : refaire la même idée ne change pas le nom du projet
 const cleNom = (t) => "bingoo-nom:" + String(t ?? "").trim().toLowerCase().replace(/\s+/g, " ").slice(0, 200);
@@ -28,7 +30,7 @@ const lire = (k) => { try { return JSON.parse(localStorage.getItem(k) ?? "null")
 const ecrire = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* stockage indisponible */ } };
 const actif = (ws) => ["active", "trialing", "past_due"].includes(ws?.plan_status);
 // Un SaaS demande Lancer (ou plus) ; un site, la formule Site ou n'importe quelle formule qui construit
-const paye = (ws, type) => ws?.plan === "fondateur" || (actif(ws) && (["explorer_pro", "lancer_pro", "business", "solo", "pro"].includes(ws?.plan) || (type === "site" && ws?.plan === "site")));
+const paye = (ws, type) => ws?.plan === "fondateur" || (actif(ws) && (["explorer_pro", "lancer_pro", "business", "solo", "pro", "student", "entrepreneur", "biz", "max"].includes(ws?.plan) || (type === "site" && ws?.plan === "site")));
 const changerType = (idee, type) => { ecrire("bingoo-idee", { texte: idee.texte, titre: idee.titre, nom: idee.nom, source: idee.source, type, at: Date.now() }); window.location.reload(); };
 const dollars = (n) => Number(n).toLocaleString("fr-FR", { maximumFractionDigits: 0 }) + " $";
 
@@ -301,7 +303,7 @@ const euros = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace("."
 function useOutilOffert() { return false; }
 // Projets compris dans chaque formule (même règle que le serveur, LIMITES.projets dans core.ts) : avant, le message
 // « celui-ci coûte 60 crédits » s'affichait dès le 2e projet, même en Business (3 compris) — 3 déc. 2026, test de Jean
-const PROJETS_COMPRIS = { explorer_pro: 1, site: 1, business: 3, lancer_pro: 3, fondateur: 10 };
+
 function Prix({ ws, type }) {
   const offert = useOutilOffert(ws, type);
   const [t, setT] = useState(null), [deja, setDeja] = useState(null);
@@ -313,12 +315,12 @@ function Prix({ ws, type }) {
   const outil = type === "outil", site = type === "site" || outil;
   const mois = (k, per = "mois") => (t.plans ?? []).find((p) => p.key === k)?.periodes?.find((x) => x.key === per)?.parMois;
   const fondateur = t.fondateur?.left > 0 ? t.fondateur.price : null;
-  const lancer = fondateur ?? mois("explorer_pro") ?? 14.99;
+  const lancer = fondateur ?? mois(OFFRE_DEFAUT) ?? 19.99;
   let txt;
   if (offert) txt = <><b>Offert</b> : ta première app web est construite et mis en ligne gratuitement, sans carte bancaire. Pour le modifier en discutant ensuite : formule Essentiel, {euros(mois("explorer_pro") ?? 9.99)} par mois.</>;
   else if (paye(ws, site ? "site" : type)) txt = deja ? <>Tu as déjà un {site ? "projet" : "SaaS"} en ligne : celui-ci coûte <b>{site ? "750" : "1 500"} crédits</b>, le premier reste en ligne.</> : <><b>Compris dans ta formule</b> : c'est {outil ? "le projet" : site ? "ton site" : "ton SaaS"} de l'abonnement, sans rien payer de plus.</>;
   else if (!site && ws?.plan === "site" && actif(ws)) txt = <>Ta formule Site construit des sites. Pour {type === "app" ? "une app" : "un SaaS"}, passe à la formule Essentiel : <b>{euros(lancer)} par mois</b>.</>;
-  else txt = <>Formule Essentiel : <b>{euros(lancer)} par mois</b>, sans engagement, hébergement inclus. {outil ? "Ton outil" : site ? "Ton site" : type === "app" ? "Ton app" : "Ton SaaS"} est compris dans l'abonnement.</>;
+  else txt = <>Offre Entrepreneur : <b>{euros(lancer)} par mois</b>, sans engagement, hébergement inclus. {outil ? "Ton outil" : site ? "Ton site" : type === "app" ? "Ton app" : "Ton SaaS"} est compris dans l'abonnement.</>;
   return <p className="w-full rounded-xl bg-[#F7F7F5] px-3 py-2 text-[13.5px]">{txt}</p>;
 }
 
@@ -649,69 +651,32 @@ function IdeeVide() {
   );
 }
 
-/** Juste après la création du compte : le choix de l'offre (Gratuit, Essentiel ou Pro). On revient ensuite sur l'idée. */
+/** Juste après la création du compte : le choix de l'offre. On revient ensuite sur l'idée. */
 function ChoixOffre({ busy, gratuit, payer }) {
-  const [periode, setPeriode] = useState("mois");
-  const F = [
-    ["gratuit", "Gratuit", "0 €", "0 €", ["1 site à partir d'un modèle, à ton nom et à ta couleur", "Tu le modifies toi-même dans l'atelier (textes, images, couleurs)", "Avec le badge « Built by Bingoo! »"]],
-    ["explorer_pro", "Essentiel", "14,99 €", "149,90 €", ["1 projet construit par Mingoo", "1 000 crédits d'usage par mois : 30 modifications et 5 vidéos", "Les fonctions utiles sont adaptées à ton projet"]],
-    ["lancer_pro", "Pro", "39,99 €", "399,90 €", ["Jusqu'à 3 projets construits par Mingoo", "4 250 crédits d'usage par mois : 100 modifications, 20 vidéos et 750 crédits en plus", "Ton nom de domaine, sans le badge Bingoo!"]],
-  ];
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
+    <div className="mx-auto max-w-[1280px] px-4 py-10 sm:px-6 sm:py-14">
       <p className="text-center text-[13px] font-bold uppercase tracking-[.16em] text-[#1765E8]">Bienvenue sur Bingoo!</p>
       <h1 className="mt-2 text-center text-[32px] sm:text-[42px] font-semibold leading-[1.08] tracking-[-.03em]">Choisis ton offre</h1>
-      <p className="mx-auto mt-2 max-w-xl text-center text-[15.5px] text-ink-soft">Ton idée est gardée : tu y reviens juste après. Sans engagement, tu changes d'offre quand tu veux.</p>
-      <div role="radiogroup" aria-label="Période" className="mx-auto mt-6 flex w-fit rounded-full bg-paper p-1 text-[13px] font-semibold">
-        {[["mois", "Au mois"], ["an", "À l'année · 2 mois offerts"]].map(([k, l]) => <button key={k} role="radio" aria-checked={periode === k} onClick={() => setPeriode(k)} className={cx("rounded-full px-4 py-1.5 transition", periode === k ? "bg-white shadow-sm" : "text-ink-soft")}>{l}</button>)}
-      </div>
-      <div className="mt-7 grid gap-4 md:grid-cols-3">
-        {F.map(([k, nom, m, an, l], i) => (
-          <div key={k} className={cx("flex flex-col rounded-[22px] p-6", i === 2 ? "bg-[#0B1B33] text-white" : i === 1 ? "border-2 border-[#1765E8] bg-white" : "border border-line bg-white")}>
-            <p className="text-[15px] font-semibold">{nom}{i === 1 && <span className="ml-2 rounded-full bg-[#1765E8] px-2 py-0.5 text-[11px] font-semibold text-white">Le plus choisi</span>}</p>
-            <p className="mt-3 text-[38px] font-semibold leading-none tracking-[-.04em]">{periode === "an" ? an : m}<span className={cx("ml-1 text-[14px] font-normal tracking-normal", i === 2 ? "text-white/60" : "text-ink-soft")}>{k === "gratuit" ? "" : periode === "an" ? "HT / an" : "HT / mois"}</span></p>
-            <ul className="mt-5 flex-1 space-y-2.5 text-[14px]">{l.map((x) => <li key={x} className="flex gap-2"><span className={i === 2 ? "text-[#D9F96B]" : "text-[#1765E8]"}>✓</span>{x}</li>)}</ul>
-            <button disabled={busy} onClick={() => (k === "gratuit" ? gratuit() : payer(k, periode))} className={cx("mt-6 rounded-full py-3 text-[15px] font-semibold transition disabled:opacity-60", i === 2 ? "bg-[#D9F96B] text-[#0B1B33] hover:bg-[#E6FB92]" : i === 1 ? "bg-[#1765E8] text-white hover:brightness-110" : "border border-line hover:bg-paper")}>{busy ? "…" : k === "gratuit" ? "Continuer gratuitement" : `Choisir ${nom}`}</button>
-          </div>
-        ))}
-      </div>
-      <p className="mt-5 text-center text-[12.5px] text-ink-faint">Paiement sécurisé par Stripe. Tu as un code promo ? Tu le mettras dans Abonnement.</p>
+      <p className="mx-auto mb-7 mt-2 max-w-xl text-center text-[15.5px] text-ink-soft">Ton idée est gardée : tu y reviens juste après.</p>
+      <GrilleOffres busy={busy} onChoisir={(k) => (k === "essai" ? gratuit() : payer(k, "mois"))} />
     </div>
   );
 }
 
 /** La fenêtre d'abonnement, par-dessus l'aperçu (qui reste visible, flouté, derrière). */
 function FenetreAbonnement({ type, busy, payer, fermer }) {
-  const [periode, setPeriode] = useState("mois");
   const quoi = type === "site" ? "ton site" : type === "outil" ? "ton outil" : type === "app" ? "ton app" : "ton SaaS";
-  const F = [
-    ["explorer_pro", "Essentiel", "14,99 €", "149,90 €", ["1 projet construit et mis en ligne par Mingoo", "Les fonctions utiles sont adaptées à ton projet", "1 000 crédits d'usage par mois (30 modifications et 5 vidéos)"]],
-    ["lancer_pro", "Pro", "39,99 €", "399,90 €", ["Jusqu'à 3 projets construits et mis en ligne", "Sur ton nom de domaine, sans le badge Bingoo!", "4 250 crédits d'usage par mois : 100 modifications, 20 vidéos et 750 crédits en plus"]],
-  ];
   useEffect(() => { const f = (e) => e.key === "Escape" && fermer(); addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, [fermer]);
   return (
-    <div role="dialog" aria-modal="true" aria-label="Choisir une formule" className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-[#0B1B33]/45 p-4 backdrop-blur-[3px]" onClick={(e) => e.target === e.currentTarget && fermer()}>
-      <div className="w-full max-w-[720px] rounded-[24px] bg-white p-6 sm:p-8 shadow-[0_40px_100px_-30px_rgba(11,27,51,.6)]">
-        <div className="flex items-start justify-between gap-4">
-          <div><p className="text-[12px] uppercase tracking-[.16em] text-ink-soft" style={{ fontFamily: "'Plus Jakarta Sans', Geist, system-ui, sans-serif" }}>• Dernière étape</p>
-            <h2 className="mt-2 text-[26px] sm:text-[30px] font-medium leading-tight tracking-[-.04em]">Mingoo construit {quoi} dès que tu choisis ta formule.</h2>
+    <div role="dialog" aria-modal="true" aria-label="Choisir une offre" className="fixed inset-0 z-[80] overflow-y-auto bg-[#0B1B33]/45 p-4 backdrop-blur-[3px]" onClick={(e) => e.target === e.currentTarget && fermer()}>
+      <div className="mx-auto mt-[3vh] w-full max-w-[1100px] rounded-[24px] bg-white p-6 sm:p-8 shadow-[0_40px_100px_-30px_rgba(11,27,51,.6)]">
+        <div className="mb-6 flex items-start justify-between gap-4">
+          <div><p className="text-[12px] uppercase tracking-[.16em] text-ink-soft">Dernière étape</p>
+            <h2 className="mt-2 text-[26px] sm:text-[30px] font-medium leading-tight tracking-[-.04em]">Mingoo construit {quoi} dès que tu choisis ton offre.</h2>
             <p className="mt-2 text-[14.5px] text-ink-soft">Ton projet est gardé. Sans engagement, tu arrêtes quand tu veux.</p></div>
           <button onClick={fermer} aria-label="Fermer" className="grid h-9 w-9 shrink-0 place-items-center rounded-full hover:bg-paper text-[20px]">×</button>
         </div>
-        <div role="radiogroup" aria-label="Période" className="mt-5 inline-flex rounded-full bg-paper p-1 text-[13px] font-semibold">
-          {[["mois", "Au mois"], ["an", "À l'année · 2 mois offerts"]].map(([k, l]) => <button key={k} role="radio" aria-checked={periode === k} onClick={() => setPeriode(k)} className={cx("rounded-full px-4 py-1.5 transition", periode === k ? "bg-[#0B1B33] text-white" : "text-ink-soft")}>{l}</button>)}
-        </div>
-        <div className="mt-5 grid gap-3 sm:grid-cols-2">
-          {F.map(([k, nom, m, an, l], i) => (
-            <div key={k} className={cx("flex flex-col rounded-[18px] p-5", i === 1 ? "bg-[#0B1B33] text-white" : "bg-[#F3F7FC]")}>
-              <p className={cx("inline-block self-start rounded-full px-3 py-1 text-[11px] uppercase tracking-[.14em]", i === 1 ? "bg-[#D9F96B] text-[#0B1B33]" : "bg-white text-[#0B1B33]")} style={{ fontFamily: "'Plus Jakarta Sans', Geist, system-ui, sans-serif" }}>{nom}</p>
-              <p className="mt-4 text-[36px] font-medium leading-none tracking-[-.05em]">{periode === "an" ? an : m}<span className={cx("ml-1 text-[14px] tracking-normal", i === 1 ? "text-white/60" : "text-ink-soft")}>HT / {periode === "an" ? "an" : "mois"}</span></p>
-              <ul className="mt-4 flex-1 space-y-2 text-[14px]">{l.map((x) => <li key={x} className="flex gap-2"><span className={i === 1 ? "text-[#D9F96B]" : "text-[#1765E8]"}>✓</span>{x}</li>)}</ul>
-              <button disabled={busy} onClick={() => payer(k, periode)} className={cx("mt-5 rounded-full py-3 text-[15px] font-semibold transition disabled:opacity-60", i === 1 ? "bg-[#D9F96B] text-[#0B1B33] hover:bg-[#E6FB92]" : "bg-[#0B1B33] text-white hover:bg-[#1765E8]")}>{busy ? "Un instant…" : `Choisir ${nom}`}</button>
-            </div>
-          ))}
-        </div>
-        <p className="mt-4 text-center text-[12.5px] text-ink-faint">Paiement sécurisé par Stripe. Tes clients te paient directement sur ton propre Stripe.</p>
+        <GrilleOffres avecFree={false} busy={busy} onChoisir={(k) => payer(k, "mois")} />
       </div>
     </div>
   );

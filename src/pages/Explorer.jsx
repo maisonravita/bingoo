@@ -2734,7 +2734,7 @@ function OutilNatif({ app, site, faire, busy, setListe, appel }) {
   );
 }
 // Marque blanche (nom de domaine, retrait du badge « Built by Bingoo! ») : l'abonnement Pro
-const MARQUE_BLANCHE = ["lancer_pro", "business", "fondateur"];
+const MARQUE_BLANCHE = ["lancer_pro", "business", "fondateur", "entrepreneur", "biz", "max"];
 const aMarqueBlanche = (ws) => MARQUE_BLANCHE.includes(ws?.plan) && ["active", "trialing", "past_due"].includes(ws?.plan_status);
 function BadgeBingoo({ app, appel, agir, busy, mb }) {
   const [sans, setSans] = useState(!!app.spec?.sans_badge);
@@ -2744,7 +2744,7 @@ function BadgeBingoo({ app, appel, agir, busy, mb }) {
       {mb ? (
         <label className="mt-2 flex items-center gap-2 text-[13.5px]"><input type="checkbox" checked={sans} disabled={!!busy} onChange={(e) => { const v = e.target.checked; agir("badge", async () => { await appel("badge", { sans: v }); setSans(v); }, v ? "Badge retiré" : "Badge remis"); }} />Retirer le badge de mes pages en ligne</label>
       ) : (
-        <p className="mt-1 text-[13px] text-white/60">Il s'affiche en bas de tes pages en ligne. Pour le retirer et mettre ton {app.spec?.type === "site" ? "site" : "SaaS"} sur ton propre nom de domaine, passe à l'offre <b className="text-white">Lancer Pro</b>. <a href="#/abonnement?formule=lancer_pro" className="font-semibold text-[#D9F96B] underline underline-offset-2">Voir l'offre</a></p>
+        <p className="mt-1 text-[13px] text-white/60">Il s'affiche en bas de tes pages en ligne. Pour le retirer et mettre ton {app.spec?.type === "site" ? "site" : "SaaS"} sur ton propre nom de domaine, passe à l'offre <b className="text-white">Lancer Pro</b>. <a href="#/abonnement?formule=entrepreneur" className="font-semibold text-[#D9F96B] underline underline-offset-2">Voir l'offre</a></p>
       )}
     </div>
   );
@@ -2754,7 +2754,7 @@ function OngletDomaine({ app, appel, agir, busy }) {
   const mb = aMarqueBlanche(ws);
   return <><BadgeBingoo app={app} appel={appel} agir={agir} busy={busy} mb={mb} />{mb || app.domaine ? <OngletDomaineInterne app={app} appel={appel} agir={agir} busy={busy} /> : (
     <div className="max-w-xl"><Explication>Ton {app.spec?.type === "site" ? "site" : "SaaS"} sur ton adresse, par exemple monsite.fr : c'est compris dans l'abonnement Pro, avec le retrait du badge.</Explication>
-      <a href="#/abonnement?formule=lancer_pro" className="mt-3 inline-block rounded-lg bg-accent px-3.5 py-2 text-[13px] font-bold hover:bg-accent-dark">Passer à Pro</a></div>
+      <a href="#/abonnement?formule=entrepreneur" className="mt-3 inline-block rounded-lg bg-accent px-3.5 py-2 text-[13px] font-bold hover:bg-accent-dark">Passer à Entrepreneur</a></div>
   )}</>;
 }
 function OngletDomaineInterne({ app, appel, agir, busy }) {
@@ -3547,7 +3547,7 @@ function PreuveDirecte({ ap }) {
     </div>
   );
 }
-export const estPaye = (ws) => ws?.plan === "fondateur" || (["explorer", "explorer_pro", "lancer_pro", "business", "solo", "pro"].includes(ws?.plan) && ["active", "trialing", "past_due"].includes(ws?.plan_status));
+export const estPaye = (ws) => ws?.plan === "fondateur" || (["explorer", "explorer_pro", "lancer_pro", "business", "solo", "pro", "student", "entrepreneur", "biz", "max"].includes(ws?.plan) && ["active", "trialing", "past_due"].includes(ws?.plan_status));
 // Avant paiement : le premier SaaS en clair (la preuve), les deux autres, le plan et le prompt une fois l'abonnement réglé.
 // Le serveur n'envoie que le premier tant que rien n'est payé : les cartes floutées sont factices.
 // La jauge du revenu espéré : glisser, voir le chiffre et ce qu'il représente en clients
@@ -3621,8 +3621,8 @@ const CLE_CHOIX = "bingoo-choix";
 // « Lancer celui-ci » avant paiement : on garde le SaaS choisi (son rang) et on file au paiement de la formule Essentiel
 async function lancerApresPaiement({ periode, invite, ws, nav }) {
   if (invite) return demanderCompte("Crée ton compte : tu arrives ensuite directement au paiement, et ton SaaS s'ouvre dès qu'il est reçu.");
-  try { const { url } = await fn("billing-checkout", { workspace_id: ws.id, plan: "explorer_pro", periode, retour: "revelation" }); if (url) { window.location.href = url; return; } } catch { /* paiement pas encore ouvert : on passe par la page Abonnement */ }
-  nav(`/abonnement?formule=explorer_pro&periode=${periode}`);
+  try { const { url } = await fn("billing-checkout", { workspace_id: ws.id, plan: "entrepreneur", periode: "mois", retour: "revelation" }); if (url) { window.location.href = url; return; } } catch { /* paiement pas encore ouvert : on passe par la page Abonnement */ }
+  nav(`/abonnement?formule=entrepreneur&periode=mois`);
 }
 const Cadenas = ({ className = "h-3.5 w-3.5" }) => <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>;
 // Avant paiement : les SaaS à succès qui collent aux réponses, avec leurs vrais chiffres, mais sans leur nom ni ce qui permet de les reproduire.

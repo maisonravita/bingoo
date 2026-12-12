@@ -43,7 +43,8 @@ async function stream(req: Request) {
   const text = typeof b.text === "string" ? b.text.trim().slice(0, 8000) : "";
   const regenerate = b.regenerate === true;
   if (!regenerate && !text) throw new HttpError(400, "Écris ta demande");
-  await quota(ws.id, "assistant", 60);
+  // Offre Free comprise : la conversation reste ouverte, le coût est plafonné dans aiGuard
+  await quota(ws.id, "assistant", 60, 1, true);
   setAi({ ws: ws.id, feature: "mingoo/chat" });
 
   let c = b.conversation_id ? await ownConversation(b.conversation_id, ws.id, userId) : null;

@@ -1,3 +1,4 @@
+import GrilleOffres from "../components/GrilleOffres";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { fn, supabase } from "../lib/supabase";
@@ -16,7 +17,7 @@ const FEATURES = {
   lancer_pro: ["Tout Lancer", "Ton nom de domaine, sans le badge « Built by Bingoo! » ni le « Fait avec Bingoo! » des vidéos", "100 modifications par mois dans l'atelier (au lieu de 30)", "1 000 réponses de l'assistant intégré de ton SaaS par mois", "Tes 10 premiers clients en 7 jours compris"],
   business: ["Tout Lancer", "10 SaaS construits par mois (100 modifications)", "3 000 réponses de l'assistant intégré de tes SaaS par mois", "3 utilisateurs", "Export CSV des listes", "Support prioritaire"],
 };
-const VEILLE = ["explorer", "explorer_pro", "lancer_pro", "business"];
+const VEILLE = ["explorer", "explorer_pro", "lancer_pro", "business", "student", "entrepreneur", "biz", "max"];
 const CONTACT = "bingoo@maisonravita.fr";
 // Page Tarifs (30 nov. 2026, référence choisie par Jean) : noir profond, ruban de lumière bleue, cartes en verre
 const VERRE = "relative overflow-hidden rounded-[34px] border border-white/15 bg-[linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.015))] backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,.12)]";
@@ -25,7 +26,7 @@ const BOUTON = "mt-6 w-full rounded-full bg-white px-5 py-3 text-[15px] font-med
 // Affichées tout de suite au chargement, remplacées par celles du serveur dès qu'elles arrivent (mêmes prix, mêmes clés)
 // Formules qui ne sont plus vendues mais qu'un code promo ou un ancien abonnement peut donner (3 déc. 2026 : un compte
 // « Lancer à plusieurs » obtenu par code promo voyait « Ta formule : Aucune »)
-const NOMS_FORMULE = { business: "Lancer à plusieurs", site: "Site", video: "Vidéo", explorer: "Trouver", explorer_pro: "Essentiel", lancer_pro: "Pro" };
+const NOMS_FORMULE = { business: "Lancer à plusieurs", site: "Site", video: "Vidéo", explorer: "Trouver", explorer_pro: "Essentiel", lancer_pro: "Pro", student: "Student Entrepreneur", entrepreneur: "Entrepreneur", biz: "Business", max: "Max", essai: "Free" };
 const PLANS_DEFAUT = [
   { key: "explorer_pro", label: "Essentiel", price: 14.99, periodes: [{ key: "mois", parMois: 14.99, inclus: ["1 site ou SaaS en ligne, à ton nom", "Comptes clients et paiements sur ton Stripe", "1 000 crédits d'usage par mois : 30 modifications et 5 vidéos", "Ton plan pour tes 10 premiers clients", "L'assistant intégré de ton site ou SaaS"] }, { key: "an", total: 99.9 }] },
   { key: "lancer_pro", label: "Pro", price: 39.99, periodes: [{ key: "mois", parMois: 39.99, inclus: ["Jusqu'à 3 sites ou SaaS en ligne", "Sur ton nom de domaine", "Sans le badge « Built by Bingoo! » ni le « Fait avec Bingoo! » des vidéos", "4 250 crédits d'usage par mois : 100 modifications, 20 vidéos et 750 crédits en plus", "1 000 réponses de l'assistant intégré par mois"] }, { key: "an", total: 249.9 }] },
@@ -367,33 +368,13 @@ export default function Abonnement() {
         {!payments && <div className={VERRE + " mt-8 p-5"}><p className="font-medium">Les abonnements ouvrent très bientôt</p><p className="mt-1 text-sm text-white/55">Tu seras prévenu par e-mail dès l'ouverture : tes projets se débloqueront dès ton paiement.</p></div>}
         {arret && (arret.arret_prevu || arret.en_pause) && <div className="mt-8 rounded-[24px] bg-white text-ink p-1"><Arret ws={ws} etat={arret} onChange={() => { chargerArret(); reload(); }} /></div>}
 
-        {/* Les formules */}
-        <div className={cx("mt-16 grid gap-5 sm:mt-24", avecPack ? "lg:grid-cols-3" : "mx-auto max-w-[860px] sm:grid-cols-2")}>
-          {!actifSub && <DemarrageGratuit actuel={ws.plan === "essai"} />}
-          {formules.map((p) => {
-            const per = p.periodes?.find((x) => x.key === "mois") ?? p.periodes?.[0], an = p.periodes?.find((x) => x.key === "an");
-            const actif = ws.plan === p.key && actifSub;
-            const pro = p.key === "lancer_pro", annuel = yearly && an;
-            return (
-              <div key={p.key} id={pro ? "lancer-pro" : undefined} className={cx(VERRE, "flex flex-col p-7 sm:p-8", pro && LUEUR)}>
-                <div className="flex items-start justify-between gap-2"><p className="text-[26px] font-normal leading-none tracking-[-.02em]">{p.label}</p>{pro && <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11.5px] font-semibold text-[#9FD3FF]">3 projets : 13,33 € chacun</span>}</div>
-                <p className="mt-3 flex flex-wrap items-baseline gap-x-1.5 whitespace-nowrap"><span className="text-[42px] font-medium leading-none tracking-[-.05em] tnum 2xl:text-[54px]">{eur(annuel ? an.total : per?.parMois ?? p.price)} €</span><span className="text-[20px] text-white/55">{annuel ? "/an" : "/mois"}</span></p>
-                <p className="mt-2 text-[13px] text-white/50">{annuel ? <>HT, soit <b className="text-white/80">2 mois offerts</b></> : an ? <>HT · ou {eur(an.total)} € par an, 2 mois offerts</> : "HT"}</p>
-                <p className="mt-4 text-[13.5px] leading-snug text-white/70">{sous[p.key]}.</p>
-                <ul className="mt-6 flex-1 space-y-3.5">{(per?.inclus ?? []).map((x) => <li key={x} className="flex items-center gap-3 text-[13.5px] text-white/85"><Coche />{x}</li>)}</ul>
-                {actif ? <span className="mt-6 rounded-full border border-emerald-300/40 bg-emerald-400/10 px-5 py-3 text-center text-[14px] font-medium text-emerald-200">Ta formule actuelle</span>
-                  : <button disabled={!!busy || !payments || !charge} onClick={() => go("billing-checkout", p.key, undefined, annuel ? "an" : "mois")} className={BOUTON}>{busy === p.key || busy === (annuel ? "an" : "mois") ? "…" : `Choisir ${p.label}`}</button>}
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Mensuel / annuel */}
-        <div className="mt-8 flex flex-wrap items-center gap-4">
-          <button role="switch" aria-checked={yearly} onClick={() => setYearly(!yearly)} className={cx("relative h-[34px] w-[62px] rounded-full border transition", yearly ? "border-white bg-white" : "border-white/30 bg-white/10")}>
-            <span className={cx("absolute top-1/2 h-[26px] w-[26px] -translate-y-1/2 rounded-full transition-all", yearly ? "left-[31px] bg-black" : "left-[3px] bg-white")} />
-          </button>
-          <span className="text-[18px] text-white/85">{yearly ? "À l'année : 2 mois offerts" : "Au mois"}</span>
+        {/* 12 déc. 2026 : les 5 offres (Free, Student Entrepreneur, Entrepreneur, Business, Max) */}
+        <div id="offres" className="mt-14 rounded-[26px] bg-white p-4 text-[#0D0D0D] sm:mt-20 sm:p-7">
+          <GrilleOffres
+            actuel={actifSub || ws.plan === "fondateur" ? ws.plan : ws.plan === "essai" ? "essai" : null}
+            busy={busy} ctaFree="Rester sur Free"
+            onChoisir={(k) => { if (k === "essai") { toast("Tu es déjà sur Free. Pour arrêter un abonnement, utilise « Factures et carte »."); return; } if (!payments) { toast("Les paiements ouvrent très bientôt.", "bad"); return; } go("billing-checkout", k, undefined, "mois"); }} />
+          {actifSub && !["student", "entrepreneur", "biz", "max"].includes(ws.plan) && <p className="mt-3 text-center text-[13px] text-[#5D5D5D]">Ton offre actuelle ({NOMS_FORMULE[ws.plan] ?? ws.plan}) reste à son prix tant que tu la gardes.</p>}
         </div>
         <p className="mt-6 max-w-[860px] text-[12.5px] text-white/40">En payant, tu acceptes les <a href="#/conditions" className="underline hover:text-white">conditions générales</a> et tu demandes l'accès immédiat. Particulier : tu peux te rétracter sous 14 jours, seul le temps déjà utilisé est retenu.</p>
 
@@ -406,7 +387,7 @@ export default function Abonnement() {
         </div>
         {arret && !arret.arret_prevu && !arret.en_pause && <div className="mt-8"><Arret ws={ws} etat={arret} onChange={() => { chargerArret(); reload(); }} /></div>}
         <CodePromo ws={ws} onOk={reload} />
-        <p className="mt-6 text-[12px] text-white/35">Paiement sécurisé par Stripe. Facture avec TVA envoyée chaque mois. Code promo accepté à l'étape de paiement.</p>
+        <p className="mt-6 text-[12px] text-white/35">Paiement sécurisé par Stripe. Facture envoyée chaque mois. Code promo accepté à l'étape de paiement.</p>
       </div>
     </div>
   );
