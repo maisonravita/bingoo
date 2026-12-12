@@ -88,6 +88,64 @@ async function demander(body, onEvent, signal) {
   }
 }
 
+// Conversation vocale : Mingoo écoute, répond à voix haute, puis réécoute, jusqu'à « Terminer ».
+// Voix du navigateur (sans clé) ; la transcription peut passer par le service du navigateur, d'où l'accord demandé.
+const sansMarkdown = (t) => String(t).replace(/\*\*|#{1,4}\s|\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/^\s*[-•*]\s+/gm, "").replace(/\n{2,}/g, ". ").replace(/\s+/g, " ").trim();
+function ConversationVocale({ envoyer, occupe }) {
+  const Recognition = typeof window !== "undefined" && (window.SpeechRecognition || window.webkitSpeechRecognition);
+  const synth = typeof window !== "undefined" ? window.speechSynthesis : null;
+  const [mode, setMode] = useState(null); // null | accord | ecoute | reflexion | parle
+  const [entendu, setEntendu] = useState(""), [note, setNote] = useState("");
+  const actif = useRef(false), micro = useRef(null);
+  const arreter = () => { actif.current = false; try { micro.current?.abort(); } catch { /* déjà arrêté */ } synth?.cancel(); setMode(null); setEntendu(""); };
+  useEffect(() => () => arreter(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const f = () => document.hidden && arreter(); document.addEventListener("visibilitychange", f); return () => document.removeEventListener("visibilitychange", f); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const ecouter = () => {
+    if (!actif.current) return;
+    setMode("ecoute"); setEntendu(""); setNote("");
+    let final = "";
+    try {
+      const m = new Recognition(); micro.current = m;
+      m.lang = "fr-FR"; m.continuous = false; m.interimResults = true;
+      m.onresult = (e) => { let t = ""; for (const r of e.results) { t += r[0].transcript; if (r.isFinal) final = t; } setEntendu(t); };
+      m.onerror = (e) => { if (e.error === "not-allowed" || e.error === "service-not-allowed") { setNote("Micro refusé : autorise-le dans ton navigateur."); arreter(); } };
+      m.onend = async () => {
+        if (!actif.current) return;
+        const t = final.trim();
+        if (!t) { ecouter(); return; }
+        setMode("reflexion");
+        const reponse = await envoyer(t);
+        if (!actif.current) return;
+        if (!reponse || !synth) { ecouter(); return; }
+        setMode("parle");
+        const texte = sansMarkdown(reponse);
+        const u = new window.SpeechSynthesisUtterance(texte.length > 1200 ? texte.slice(0, 1200).replace(/[^.!?]*$/, "") + " Le détail est à l'écran." : texte);
+        u.lang = "fr-FR"; u.onend = u.onerror = () => { if (actif.current) ecouter(); };
+        synth.speak(u);
+      };
+      m.start();
+    } catch { setNote("Micro indisponible sur ce navigateur."); arreter(); }
+  };
+  const demarrer = () => { let ok = false; try { ok = localStorage.getItem("bingoo-voix-accord") === "1"; } catch { /* rien */ } if (!ok) { setMode("accord"); return; } actif.current = true; ecouter(); };
+  if (!Recognition) return null;
+  const libelle = { ecoute: "Je t'écoute…", reflexion: "Mingoo réfléchit…", parle: "Mingoo parle…" }[mode];
+  return <>
+    {!mode && <button type="button" disabled={occupe} onClick={demarrer} title="Parler avec Mingoo : il écoute, répond à voix haute, puis réécoute" className="mb-1 shrink-0 rounded-full border border-[#E0E0E0] px-3 py-1.5 text-[12.5px] font-medium text-[#4A4A4A] hover:bg-[#F3F3F3] disabled:opacity-50">Parler</button>}
+    {mode && <div className="fixed inset-x-3 bottom-28 z-40 mx-auto max-w-[620px] rounded-2xl border border-[#D6E4F5] bg-white/95 p-4 shadow-[0_18px_50px_-20px_rgba(0,20,60,.45)] backdrop-blur md:left-[280px]" role="status" aria-live="polite">
+      {mode === "accord" ? <>
+        <p className="text-[14px] text-[#303030]">En mode conversation, ton navigateur transcrit ta voix (il peut utiliser son propre service). Chaque phrase est envoyée à Mingoo, qui répond à voix haute. Mingoo demande toujours ton accord avant une action importante.</p>
+        <div className="mt-3 flex gap-2"><button type="button" onClick={() => { try { localStorage.setItem("bingoo-voix-accord", "1"); } catch { /* rien */ } actif.current = true; ecouter(); }} className="rounded-full bg-[#1765E8] px-4 py-2 text-[13.5px] font-semibold text-white">Commencer à parler</button><button type="button" onClick={arreter} className="rounded-full px-4 py-2 text-[13.5px] font-semibold text-[#4A4A4A] hover:bg-[#F3F3F3]">Annuler</button></div>
+      </> : <>
+        <div className="flex items-center gap-3"><span className={`h-3 w-3 shrink-0 rounded-full ${mode === "ecoute" ? "animate-pulse bg-[#D92D20]" : mode === "parle" ? "animate-pulse bg-[#1765E8]" : "bg-[#8F8F8F]"}`} /><p className="flex-1 text-[14.5px] font-semibold text-[#0D0D0D]">{libelle}</p>
+          {mode === "parle" && <button type="button" onClick={() => { synth?.cancel(); ecouter(); }} className="rounded-full border border-[#E0E0E0] px-3 py-1.5 text-[12.5px] font-semibold hover:bg-[#F3F3F3]">Interrompre</button>}
+          <button type="button" onClick={arreter} className="rounded-full bg-[#0B1B33] px-3 py-1.5 text-[12.5px] font-semibold text-white">Terminer</button></div>
+        {entendu && <p className="mt-2 text-[14px] italic text-[#5D5D5D]">« {entendu} »</p>}
+      </>}
+      {note && <p className="mt-2 text-[13px] text-[#B42318]">{note}</p>}
+    </div>}
+  </>;
+}
+
 export default function Mingoo() {
   const { ws } = useWs();
   const nav = useNavigate();
@@ -129,15 +187,15 @@ export default function Mingoo() {
     const tmp = { id: "encours", role: "assistant", text: "", steps: [], encours: true };
     setFil([...filAvant, tmp]);
     const maj = (f) => setFil((x) => x.map((m) => (m.id === "encours" ? { ...m, ...f(m) } : m)));
-    let nouvelle = null;
+    let nouvelle = null, reponse = "", ok = false;
     try {
       await demander({ workspace_id: ws.id, ...body }, (e) => {
         if (e.type === "start") {
           if (!body.conversation_id) { nouvelle = e.conversation_id; dejaCharge.current = e.conversation_id; setParams({ c: e.conversation_id }, { replace: true }); majConversations(); }
           if (e.user_message_id) setFil((x) => x.map((m) => (m.id === "moi-encours" ? { ...m, id: e.user_message_id } : m)));
         } else if (e.type === "step") maj((m) => ({ steps: [...(m.steps ?? []), { tool: e.tool, label: e.label }] }));
-        else if (e.type === "delta") maj((m) => ({ text: m.text + e.text }));
-        else if (e.type === "done") maj(() => ({ id: e.message_id, encours: false, statut: e.status ?? "done", ...(e.meta ?? {}) }));
+        else if (e.type === "delta") { reponse += e.text; maj((m) => ({ text: m.text + e.text })); }
+        else if (e.type === "done") { ok = true; reponse = reponse || ""; } if (e.type === "done") maj(() => ({ id: e.message_id, encours: false, statut: e.status ?? "done", ...(e.meta ?? {}) }));
         else if (e.type === "error") maj((m) => ({ id: e.message_id ?? "erreur-" + Date.now(), encours: false, statut: "error", text: (m.text ? m.text + "\n\n" : "") + e.message }));
       }, ctrl.signal);
     } catch (e) {
@@ -148,6 +206,7 @@ export default function Mingoo() {
       if (!nouvelle) majConversations();
       setTimeout(() => zone.current?.focus(), 0);
     }
+    return ok ? reponse : null;
   }, [ws.id, setParams]);
 
   const ajouterFichiers = async (files) => {
@@ -169,12 +228,12 @@ export default function Mingoo() {
   const envoyer = (texte = saisie) => {
     const t = String(texte).trim();
     const prets = pj.filter((p) => p.statut === "ok");
-    if ((!t && !prets.length) || busy || pj.some((p) => p.statut === "envoi")) return;
+    if ((!t && !prets.length) || busy || pj.some((p) => p.statut === "envoi")) return Promise.resolve(null);
     setSaisie(""); setPj([]);
     const attachments = prets.map(({ path, name, type, size }) => ({ path, name, type, size }));
     const avant = [...fil.filter((m) => !String(m.id).startsWith("erreur-")), { id: "moi-encours", role: "user", text: t, attachments }];
-    lancerTour({ conversation_id: convId ?? undefined, text: t, attachments, profonde }, avant);
     setProfonde(false);
+    return lancerTour({ conversation_id: convId ?? undefined, text: t, attachments, profonde }, avant);
   };
   const modifier = (m) => {
     const t = edition?.texte?.trim();
@@ -220,6 +279,7 @@ export default function Mingoo() {
         <input ref={fichier} type="file" multiple accept={ACCEPT} className="hidden" onChange={(e) => { if (e.target.files?.length) ajouterFichiers(e.target.files); e.target.value = ""; }} />
         <button type="button" onClick={() => fichier.current?.click()} aria-label="Joindre des fichiers (images, PDF, Word, Excel, texte)" title="Joindre des fichiers" className="mb-1 grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[#E0E0E0] text-[20px] leading-none text-[#3D3D3D] hover:bg-[#F3F3F3]">+</button>
         <button type="button" onClick={() => setProfonde(!profonde)} aria-pressed={profonde} title="Plusieurs sources croisées, chiffres datés, rapport structuré" className={`mb-1 shrink-0 rounded-full border px-3 py-1.5 text-[12.5px] font-medium transition ${profonde ? "border-[#1765E8] bg-[#EEF4FF] text-[#1765E8]" : "border-[#E0E0E0] text-[#4A4A4A] hover:bg-[#F3F3F3]"}`}>Recherche approfondie</button>
+        <ConversationVocale envoyer={(t) => envoyerRef.current(t)} occupe={busy} />
         <div className="min-w-0 flex-1"><VoixStudio dernier={aLire ? { reponse: aLire.text } : null} ajouter={(t) => setSaisie((s) => (s ? s + " " : "") + t)} /></div>
         {busy
           ? <button type="button" onClick={() => arret.current?.abort()} aria-label="Arrêter la génération" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#1A1A1A] text-white hover:bg-[#333]"><span className="h-3 w-3 rounded-[2px] bg-white" /></button>
