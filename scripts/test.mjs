@@ -14,7 +14,7 @@ const entry = `
 export { aiCtx,setAi,withMissionCost } from "./${S}/ai-ctx.ts";
 export { currentDestinations,publicFields } from "./${S}/connexions.ts";
 export { chooseAssistantRoute,runAssistantRoute,ProviderBusy } from "./${S}/mingoo-routing.ts";
-export { sse, assemble } from "./${S}/mingoo-stream.ts";
+export { sse, assemble, RAPPORT } from "./${S}/mingoo-stream.ts";
 export { texteDocx, texteXlsx, lirePage, piecesValides } from "./${S}/mingoo-pj.ts";
 export { TOOLS as MINGOO_TOOLS, system as mingooSystem } from "./${S}/assistant.ts";
 export { fileMemoire, intentionMemoire } from "./src/lib/studioMemoire.js";
@@ -223,7 +223,7 @@ await test("Routage : texte isolé, outils métier et repli limité",async()=>{
   const models={fast:"light",standard:"std",advanced:"strong"};
   for(const action of ["Reformule","Résume ce texte","Traduis en anglais","Corrige","Raccourcis"]){
     const r=T.chooseAssistantRoute(action+" : lance une mission",models);
-    assert.deepEqual(r,{primary:"light",tools:false,fallback:"std"});
+    assert.deepEqual(r,{primary:"light",tools:false,deep:false,fallback:"std"});
   }
   for(const text of ["Lance une mission","Résume mes contacts","Traduis : "+"x".repeat(900)])
     assert.equal(T.chooseAssistantRoute(text,models).primary,"std");
@@ -794,6 +794,15 @@ await test("Mingoo : outils déclarés valides et consignes d'honnêteté prése
   assert.match(s, /N'invente aucun chiffre/); assert.match(s, /pas encore disponible/); assert.match(s, /projection_financiere/);
 });
 
+await test("recherche approfondie : détectée sur les études de marché, jamais sur une simple reformulation", () => {
+  const m = { standard: "std", fast: "fast", advanced: "adv" };
+  for (const t of ["Fais une étude de marché des food trucks à Lyon", "Analyse concurrentielle des logiciels de conciergerie", "Qui sont mes concurrents à Bordeaux ?", "Fais un SWOT de mon idée"]) assert.equal(T.chooseAssistantRoute(t, m).deep, true, t);
+  assert.equal(T.chooseAssistantRoute("Quel temps pour un lancement ?", m).deep, false);
+  assert.equal(T.chooseAssistantRoute("Quel temps pour un lancement ?", m, true).deep, true);
+  assert.equal(T.chooseAssistantRoute("Reformule : étude de marché", m).deep, false);
+  assert.equal(T.chooseAssistantRoute("Fais une étude de marché des crèches", m).primary, "adv");
+  assert.match(T.RAPPORT, /source et sa date/); assert.match(T.RAPPORT, /Limites/); assert.match(T.RAPPORT, /n'invente aucun chiffre/);
+});
 console.log("Pièces jointes et liens");
 await test("pièces jointes : Word et Excel lus en texte, balises externes neutralisées", async () => {
   const { zipSync, strToU8 } = await import("fflate");
