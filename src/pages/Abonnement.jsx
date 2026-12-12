@@ -340,45 +340,37 @@ export default function Abonnement() {
     {saas ? <CreditsBingoo c={credits} packs={cPacks} payments={payments} busy={busy} gratuit={["essai", "explorer", "", null, undefined].includes(ws.plan)} onBuy={(k) => go("billing-recharge", undefined, k)} />
       : <Credits saas={saas} ai={ai} packs={packs.filter((p) => !p.prospects)} busy={busy} onBuy={(k) => go("billing-recharge", undefined, k)} />}
   </>);
+  const nomFormule = ws.plan === "fondateur" ? "Fondateur (offerte)" : plans.find((p) => p.key === ws.plan)?.label ?? NOMS_FORMULE[ws.plan] ?? "Free";
   return (
-    <div>
-      <SubNav section="reglages" />
-      <div className="relative isolate -mx-4 overflow-hidden rounded-none bg-[#030303] px-5 pb-16 pt-10 text-white sm:mx-0 sm:rounded-[36px] sm:px-10 lg:px-14">
-        {/* Le ruban de lumière (rendu 3D) et le grand mot derrière les cartes */}
-        <img src="/accueil/tarifs-ruban.jpg" alt="" aria-hidden="true" className="pointer-events-none absolute -right-[18%] top-[6%] -z-10 w-[120%] max-w-none select-none opacity-90 sm:-right-[8%] sm:w-[95%]" style={{ maskImage: "radial-gradient(75% 70% at 55% 45%, #000 55%, transparent 100%)", WebkitMaskImage: "radial-gradient(75% 70% at 55% 45%, #000 55%, transparent 100%)" }} />
-        <p aria-hidden="true" className="pointer-events-none absolute left-1/2 top-[70px] -z-10 -translate-x-1/2 select-none whitespace-nowrap text-[120px] font-bold leading-none tracking-[-.06em] text-transparent sm:top-[40px] sm:text-[230px]" style={{ backgroundImage: "linear-gradient(180deg,rgba(60,120,255,.55),rgba(40,90,200,.08))", WebkitBackgroundClip: "text", backgroundClip: "text" }}>Tarifs</p>
-
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p className="text-[13px] text-white/50">Abonnement</p>
-            <h1 className="mt-2"><img src={mascotte} alt="Bingoo!" className="h-[64px] w-auto sm:h-[80px]" draggable={false} /></h1>
-            <p className="mt-3 max-w-[420px] text-[14.5px] text-white/60">Sans engagement : tu changes de formule ou tu arrêtes quand tu veux.</p>
-          </div>
-          {/* Ta formule, en une pilule */}
-          <div className="flex flex-wrap items-center gap-2 rounded-full border border-white/15 bg-white/[.05] p-1.5 pl-5 backdrop-blur-xl">
-            <span className="text-[13px] text-white/55">Ta formule</span>
-            <b className="text-[14px] font-medium">{ws.plan === "fondateur" ? "Fondateur (offerte)" : plans.find((p) => p.key === ws.plan)?.label ?? NOMS_FORMULE[ws.plan] ?? "Aucune"}{finPack && ws.plan !== "essai" ? " · offerte" : ""}</b>
-            <span className={cx("rounded-full px-2.5 py-1 text-[11.5px] font-semibold", tone === "bad" ? "bg-red-500/15 text-red-300" : tone === "good" ? "bg-emerald-400/15 text-emerald-300" : "bg-[#6FB6FF]/15 text-[#A9D6FF]")}>{label}</span>
-            {ws.period_end && ws.plan !== "essai" && !finPack && <span className="text-[12.5px] text-white/45">échéance le {new Date(ws.period_end).toLocaleDateString("fr-FR")}</span>}
-            {finPack && ws.plan !== "essai" && <span className="text-[12.5px] text-white/45">jusqu'au {finPack.toLocaleDateString("fr-FR")}</span>}
-            {ws.stripe_customer && <button onClick={() => go("billing-portal")} className="rounded-full bg-white px-3.5 py-1.5 text-[12.5px] font-medium text-black hover:bg-white/85">{busy === "billing-portal" ? "…" : "Factures et carte"}</button>}
-          </div>
+    <div className="pb-10">
+      {/* 12 déc. 2026 : page au design de Mingoo (clair, aéré) ; le suivi du mois reste dans son panneau sombre plus bas */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="!text-[32px] !font-medium !tracking-[-.03em] text-[#0D0D0D] sm:!text-[40px]" style={{ fontFamily: "\"Plus Jakarta Sans\", Geist, system-ui, sans-serif" }}>Mon abonnement</h1>
+          <p className="!mt-1 !text-[15px] text-[#5D5D5D]">La même intelligence dans toutes les offres : seule la capacité de travail change.</p>
         </div>
-
-        {!payments && <div className={VERRE + " mt-8 p-5"}><p className="font-medium">Les abonnements ouvrent très bientôt</p><p className="mt-1 text-sm text-white/55">Tu seras prévenu par e-mail dès l'ouverture : tes projets se débloqueront dès ton paiement.</p></div>}
-        {arret && (arret.arret_prevu || arret.en_pause) && <div className="mt-8 rounded-[24px] bg-white text-ink p-1"><Arret ws={ws} etat={arret} onChange={() => { chargerArret(); reload(); }} /></div>}
-
-        {/* 12 déc. 2026 : les 5 offres (Free, Student Entrepreneur, Entrepreneur, Business, Max) */}
-        <div id="offres" className="mt-14 rounded-[26px] bg-white p-4 text-[#0D0D0D] sm:mt-20 sm:p-7">
-          <GrilleOffres
-            actuel={actifSub || ws.plan === "fondateur" ? ws.plan : ws.plan === "essai" ? "essai" : null}
-            busy={busy} ctaFree="Rester sur Free"
-            onChoisir={(k) => { if (k === "essai") { toast("Tu es déjà sur Free. Pour arrêter un abonnement, utilise « Factures et carte »."); return; } if (!payments) { toast("Les paiements ouvrent très bientôt.", "bad"); return; } go("billing-checkout", k, undefined, "mois"); }} />
-          {actifSub && !["student", "entrepreneur", "biz", "max"].includes(ws.plan) && <p className="mt-3 text-center text-[13px] text-[#5D5D5D]">Ton offre actuelle ({NOMS_FORMULE[ws.plan] ?? ws.plan}) reste à son prix tant que tu la gardes.</p>}
+        <div className="flex flex-wrap items-center gap-2 rounded-full border border-[#E3ECF7] bg-white p-1.5 pl-4 shadow-[0_1px_0_rgba(0,0,0,.04)]">
+          <span className="text-[13px] text-[#5D5D5D]">Ton offre</span>
+          <b className="text-[14px] font-semibold text-[#0D0D0D]">{nomFormule}{finPack && ws.plan !== "essai" ? " · offerte" : ""}</b>
+          {ws.period_end && ws.plan !== "essai" && !finPack && <span className="text-[12.5px] text-[#8F8F8F]">échéance le {new Date(ws.period_end).toLocaleDateString("fr-FR")}</span>}
+          {ws.stripe_customer && <button onClick={() => go("billing-portal")} className="rounded-full bg-[#0B1B33] px-3.5 py-1.5 text-[12.5px] font-semibold text-white hover:bg-[#13294a]">{busy === "billing-portal" ? "…" : "Factures et carte"}</button>}
         </div>
-        <p className="mt-6 max-w-[860px] text-[12.5px] text-white/40">En payant, tu acceptes les <a href="#/conditions" className="underline hover:text-white">conditions générales</a> et tu demandes l'accès immédiat. Particulier : tu peux te rétracter sous 14 jours, seul le temps déjà utilisé est retenu.</p>
+      </div>
+      {!payments && <p className="mt-6 rounded-2xl border border-[#E3ECF7] bg-[#F5F9FE] p-4 text-[14px] text-[#303030]">Les paiements ouvrent très bientôt : tu seras prévenu par e-mail.</p>}
+      {arret && (arret.arret_prevu || arret.en_pause) && <div className="mt-6 rounded-[24px] border border-[#E3ECF7] bg-white p-1"><Arret ws={ws} etat={arret} onChange={() => { chargerArret(); reload(); }} /></div>}
+      <div id="offres" className="mt-8">
+        <GrilleOffres
+          actuel={actifSub || ws.plan === "fondateur" ? ws.plan : ws.plan === "essai" ? "essai" : null}
+          busy={busy} ctaFree="Rester sur Free" quatre="min-[1600px]:grid-cols-4"
+          onChoisir={(k) => { if (k === "essai") { toast("Tu es déjà sur Free. Pour arrêter un abonnement, utilise « Factures et carte »."); return; } if (!payments) { toast("Les paiements ouvrent très bientôt.", "bad"); return; } go("billing-checkout", k, undefined, "mois"); }} />
+        {actifSub && !["student", "entrepreneur", "biz", "max"].includes(ws.plan) && <p className="mt-3 text-center text-[13px] text-[#5D5D5D]">Ton offre actuelle ({NOMS_FORMULE[ws.plan] ?? ws.plan}) reste à son prix tant que tu la gardes.</p>}
+      </div>
+      <p className="mt-4 text-[12.5px] text-[#8F8F8F]">En payant, tu acceptes les <a href="#/conditions" className="underline">conditions générales</a> et tu demandes l'accès immédiat. Particulier : tu peux te rétracter sous 14 jours, seul le temps déjà utilisé est retenu.</p>
 
-        <div className="mt-16">{blocsSuivi}</div>
+      <div className="relative isolate mt-12 overflow-hidden rounded-[28px] bg-[#0B1B33] px-5 pb-10 pt-8 text-white sm:px-10">
+        <h2 className="text-[22px] font-medium tracking-[-.02em]">Ton mois et tes crédits</h2>
+
+        <div className="mt-6">{blocsSuivi}</div>
 
         {/* Sur devis */}
         <div className={VERRE + " mt-16 flex flex-wrap items-center justify-between gap-5 p-7 sm:p-8"}>
