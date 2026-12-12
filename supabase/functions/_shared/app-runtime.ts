@@ -672,7 +672,7 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       const sess = await stripe(key, `checkout/sessions/${id}`, {}, "GET");
       if (sess?.metadata?.app !== slug) throw new Err(400, "Paiement introuvable");
       const paye = sess.payment_status === "paid";
-      if (paye) await admin.from("saas_app_liste").update({ precommande: true, montant: (sess.amount_total ?? 0) / 100, paye_at: new Date().toISOString() }).eq("app_id", app.id).eq("session", id);
+      if (paye) await admin.from("saas_app_liste").update({ precommande: true, montant: (sess.amount_total ?? 0) / 100, paye_at: new Date().toISOString() }).eq("app_id", app.id).eq("session", id).is("paye_at", null);
       return { status: 200, body: { paye } };
     }
     if (enValidation) throw new Err(400, "L'application ouvre bientôt : laissez votre e-mail pour être prévenu");
