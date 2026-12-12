@@ -80,12 +80,6 @@ const out = join(dir, "t.mjs");
 await build({ stdin: { contents: entry, resolveDir: process.cwd(), loader: "ts" }, bundle: true, format: "esm", platform: "node", outfile: out, plugins: [stubs], logLevel: "error",
   banner: { js: "globalThis.Deno={env:{get:()=>undefined}};" } });
 const T = await import(pathToFileURL(out).href);
-if(process.env.GITHUB_HEAD_REF==="mingoo-presence-v1"){
- try{
- const res=await fetch("https://bingoo.fr/",{signal:AbortSignal.timeout(9000)});
- console.log("BINGOO_PAGE_CHECK",res.status,T.pageReview(await res.text()).slice(0,135));
- }catch(e){console.log("BINGOO_PAGE_CHECK",e.message)}
-}
 
 let ok = 0, ko = 0;
 async function test(name, fn) {
@@ -801,12 +795,16 @@ await test("Présence : isolation CRM, quota, page bloquée et redirection",asyn
   globalThis.Deno.resolveDns=async(h,t)=>t==="A"?["93.184.216.34"]:[];
   globalThis.fetch=async url=>{
     reads++;
+    if(mode==="discover"){
+      if(String(url).startsWith("https://dns.google/"))return Response.json({Answer:[{}]});
+      return new Response("<body>Exemple à Lyon 69002 SIREN 123456789 "+"Contenu ".repeat(18)+"</body>",{headers:{"content-type":"text/html"}});
+    }
     if(mode==="redirect"&&url.hostname==="example.org")return new Response("",{status:302,headers:{location:"https://example.net"}});
     return new Response("<body>"+"Contenu ".repeat(16)+"</body>",{status:mode==="blocked"?403:200,headers:{"content-type":"text/html"}});
   };
   globalThis.salesFixture=table=>{
     const f={};const chain={select:()=>chain,eq:(k,v)=>{f[k]=v;return chain},ilike:()=>chain,in:()=>chain,order:()=>chain,or:()=>chain,
-      limit:()=>({data:f.workspace_id==="ws"?[{id:"id",name:"Exemple",city:"Lyon",website:mode==="empty"?"":"https://example.org"}]:[]}),
+      limit:()=>({data:f.workspace_id==="ws"?[{id:"id",name:"Exemple",city:"Lyon",siret:mode==="discover"?"12345678900011":null,website:["empty","discover"].includes(mode)?"":"https://example.org"}]:[]}),
       single:()=>({data:{plan:"essai"}}),gte:()=>({count:used}),
       insert:r=>{assert.equal(table,"activity");assert.equal(r.kind,"site_scan");used++;return {};}};
     return chain;
@@ -820,6 +818,7 @@ await test("Présence : isolation CRM, quota, page bloquée et redirection",asyn
     mode="ok";assert.match(await run(),/Titre introuvable/);assert.equal(used,3);
     await T.presenceReply("ws","Analyse le site de Exemple",false);assert.equal(used,3);
     used=1000;assert.match(await run(),/Quota atteint/);assert.equal(reads,4);
+    used=0;mode="discover";assert.match(await run(),/Correspondance possible à confirmer/);
   }finally{globalThis.fetch=old;globalThis.Deno.resolveDns=dns;delete globalThis.salesFixture;}
 });
 await test("Registre : commune exacte, codes NAF, établissements actifs et sociétés",async()=>{
