@@ -1,0 +1,245 @@
+// Missions Mingoo v2 : un objectif confié à Mingoo, mené par étapes pendant l'absence du membre.
+// Ce module est pur (aucun accès base ni réseau) : l'IA est injectée, ce qui permet des tests déterministes
+// et un mode simulé clairement étiqueté. Les accès base et la vraie IA sont dans mingoo-missions-v2-run.ts.
+// Règles : plafonds de durée, de coût et d'étapes vérifiés AVANT chaque étape ; aucun envoi, achat ni engagement :
+// les messages préparés attendent la validation du membre ; une adresse qui ne vient pas de la recherche est écartée.
+
+export type Kind = "fournisseurs" | "opportunites" | "publicites";
+export type State = "proposee" | "active" | "pause" | "terminee" | "arretee" | "echec";
+export type Entry = { at: string; step: string; ok: boolean; text: string };
+export type Mission = {
+  id: string; workspace_id: string; kind: Kind; objective: string; state: State;
+  params: { budget?: number | null; heures?: number | null };
+  steps_done: number; spent_eur: number; max_steps: number; max_eur: number; ends_at: string;
+  journal: Entry[]; results: Record<string, unknown>; simulated: boolean;
+};
+export type AskOpts = { web?: boolean; sources?: string[] };
+/** L'IA injectée : la vraie (avec recherche web) ou la simulation. Doit renvoyer du texte (JSON attendu). */
+export type Ai = (step: string, prompt: string, opts?: AskOpts) => Promise<string>;
+
+export const KINDS: Record<Kind, { label: string; steps: string[] }> = {
+  fournisseurs: { label: "Recherche de fournisseurs", steps: ["cadrer", "rechercher", "comparer", "demandes", "bilan"] },
+  opportunites: { label: "Recherche d'opportunités", steps: ["cadrer", "rechercher", "evaluer", "bilan"] },
+  publicites: { label: "Publicités", steps: ["cadrer", "analyser", "creer", "bilan"] },
+};
+
+// Plafonds par offre (en euros de coût IA par mission, durée en heures, missions actives en même temps).
+// Les offres inconnues tombent sur la plus prudente.
+export const PLAFONDS: Record<string, { eur: number; heures: number; actives: number }> = {
+  gratuit: { eur: 0.3, heures: 24, actives: 1 },
+  essentiel: { eur: 1.5, heures: 72, actives: 3 },
+  pro: { eur: 4, heures: 168, actives: 10 },
+};
+const OFFRE_DE: Record<string, string> = {
+  essai: "gratuit", free: "gratuit", gratuit: "gratuit", solo: "essentiel", site: "essentiel", essentiel: "essentiel", student: "essentiel",
+  entrepreneur: "essentiel", lancer_pro: "pro", pro: "pro", biz: "pro", business: "pro", max: "pro", fondateur: "pro", explorer_pro: "pro",
+};
+export function plafondsDe(plan: string | null | undefined) {
+  return PLAFONDS[OFFRE_DE[String(plan ?? "").toLowerCase()] ?? "gratuit"];
+}
+
+const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+const KIND_WORDS: [RegExp, Kind][] = [[/^fournisseurs?$/, "fournisseurs"], [/^opportunites?$/, "opportunites"], [/^(pubs?|publicites?)$/, "publicites"]];
+
+/** Commandes écrites dans la conversation. null = pas une commande de mission. */
+export function missionCommand(text: string):
+  | { op: "propose"; kind: Kind; objective: string; budget: number | null; heures: number | null }
+  | { op: "confirm"; code: string } | { op: "list" } | { op: "pause" | "reprendre" | "arreter" } | null {
+  const raw = text.trim().replace(/[.!]+$/u, "").trim();
+  const t = norm(raw);
+  const c = t.match(/^confirmer mission ([a-f0-9]{8})$/);
+  if (c) return { op: "confirm", code: c[1] };
+  if (/^(mes missions|missions en cours|bilan des missions)$/.test(t)) return { op: "list" };
+  if (/^(pause|mettre en pause) (la )?mission$/.test(t)) return { op: "pause" };
+  if (/^reprendre (la )?mission$/.test(t)) return { op: "reprendre" };
+  if (/^(arreter|stopper) (la )?mission$/.test(t)) return { op: "arreter" };
+  const m = raw.match(/^mission\s+([^\s:]+)\s*:\s*(.+)$/iu);
+  if (!m) return null;
+  const kind = KIND_WORDS.find(([r]) => r.test(norm(m[1])))?.[1];
+  if (!kind) return null;
+  const objective = m[2].trim().slice(0, 600);
+  if (objective.length < 8) return null;
+  const b = norm(objective).match(/budget\s*(?:de\s*)?(\d[\d\s.]*)\s*(k|000)?\s*(?:€|eur|euros)?/);
+  let budget: number | null = b ? Number(b[1].replace(/[\s.]/g, "")) : null;
+  if (budget !== null && b?.[2] === "k") budget *= 1000;
+  if (budget !== null && !(budget > 0 && budget < 1e8)) budget = null;
+  const h = norm(objective).match(/(?:en|sous|dans)\s*(\d{1,3})\s*(h|heures?|j|jours?)\b/);
+  const heures = h ? Number(h[1]) * (h[2].startsWith("j") ? 24 : 1) : null;
+  return { op: "propose", kind, objective, budget, heures };
+}
+
+/** Plafonds effectifs : la demande du membre, jamais au-delà de son offre. */
+export function limitsFor(plan: string | null | undefined, heures: number | null, now: Date) {
+  const p = plafondsDe(plan);
+  const h = Math.max(1, Math.min(heures ?? p.heures, p.heures));
+  return { max_eur: p.eur, max_steps: 8, ends_at: new Date(now.getTime() + h * 3600e3).toISOString(), heures: h };
+}
+
+/** Raison d'arrêt avant la prochaine étape, ou null si la mission peut avancer. */
+export function stopReason(m: Mission, now: Date, coutProchaineEtape = 0): null | "duree" | "budget" | "etapes" {
+  if (now.getTime() >= new Date(m.ends_at).getTime()) return "duree";
+  if (m.steps_done >= m.max_steps) return "etapes";
+  if (m.spent_eur + coutProchaineEtape > m.max_eur) return "budget";
+  return null;
+}
+export const STOP_TEXT = { duree: "durée maximale atteinte", budget: "plafond de coût atteint", etapes: "nombre maximal d'étapes atteint" };
+
+export function nextStep(m: Mission): string | null {
+  const steps = KINDS[m.kind].steps;
+  const done = new Set(m.journal.filter((e) => e.ok).map((e) => e.step));
+  return steps.find((s) => !done.has(s)) ?? null;
+}
+
+/** Lit le premier objet ou tableau JSON d'une réponse ; null si illisible. */
+export function parseJson<T>(text: string): T | null {
+  const s = String(text ?? "");
+  // Le premier délimiteur rencontré décide : « [{…}] » est un tableau, pas l'objet qu'il contient
+  const ordre = s.indexOf("[") >= 0 && (s.indexOf("{") < 0 || s.indexOf("[") < s.indexOf("{")) ? [["[", "]"], ["{", "}"]] : [["{", "}"], ["[", "]"]];
+  for (const [o, c] of ordre) {
+    const a = s.indexOf(o), b = s.lastIndexOf(c);
+    if (a >= 0 && b > a) { try { return JSON.parse(s.slice(a, b + 1)) as T; } catch { /* essai suivant */ } }
+  }
+  return null;
+}
+
+export type Fournisseur = { nom: string; pays?: string; site?: string; source: string; moq?: number | null; prix_unitaire?: number | null; delai_jours?: number | null; contact?: string | null; score?: number };
+const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
+
+/** Ne garde que les fournisseurs dont la source vient vraiment de la recherche (adresse renvoyée par l'outil). */
+export function garderSources<T extends { source: string }>(items: T[], sources: string[] | null): T[] {
+  if (!sources) return items;
+  const ok = new Set(sources.map(host).filter(Boolean));
+  return items.filter((x) => ok.has(host(x.source)));
+}
+
+/** Classement sans IA : prix sous le budget, petite quantité minimale, délai court, contact public. Sur 100. */
+export function scoreFournisseur(f: Fournisseur, budgetUnitaire: number | null, quantite: number | null): number {
+  let s = 40;
+  if (f.prix_unitaire != null && budgetUnitaire) s += f.prix_unitaire <= budgetUnitaire ? 25 : -20;
+  if (f.moq != null && quantite) s += f.moq <= quantite ? 15 : -15;
+  if (f.delai_jours != null) s += f.delai_jours <= 21 ? 10 : f.delai_jours <= 45 ? 4 : -5;
+  if (f.contact) s += 10;
+  return Math.max(0, Math.min(100, s));
+}
+
+type Cadre = { produit?: string; quantite?: number | null; budget_unitaire?: number | null; zones?: string[]; cible?: string; offre?: string };
+const prompts = {
+  cadrer: (m: Mission) => `Objectif du membre : « ${m.objective} »${m.params.budget ? ` (budget total ${m.params.budget} €)` : ""}.
+Réponds uniquement en JSON : {"produit": "...", "quantite": nombre ou null, "budget_unitaire": nombre en euros ou null, "zones": ["pays ou régions"], "cible": "clientèle visée", "offre": "ce que le membre vend"}.`,
+  rechercherFournisseurs: (c: Cadre) => `Cherche sur le web de vrais fabricants ou grossistes pour : ${c.produit ?? "le produit"}${c.zones?.length ? `, zones : ${c.zones.join(", ")}` : ""}${c.quantite ? `, quantité ${c.quantite}` : ""}.
+Ne retiens que des entreprises trouvées dans tes résultats, avec l'adresse exacte de la page lue. N'invente aucun prix : null si inconnu.
+Réponds uniquement en JSON : [{"nom": "...", "pays": "...", "site": "https://...", "source": "adresse de la page lue", "moq": nombre ou null, "prix_unitaire": nombre en euros ou null, "delai_jours": nombre ou null, "contact": "e-mail ou formulaire public ou null"}] (8 au plus).`,
+  rechercherOpportunites: (m: Mission, c: Cadre) => `Profil et objectif : « ${m.objective} »${m.params.budget ? `, budget ${m.params.budget} €` : ""}.
+Cherche sur le web des opportunités concrètes et récentes adaptées (marchés, demandes publiques, tendances). Chaque piste cite la page lue.
+Réponds uniquement en JSON : [{"titre": "...", "pourquoi": "une phrase", "source": "adresse de la page lue", "investissement": nombre en euros ou null, "delai_semaines": nombre ou null}] (6 au plus).${c.cible ? ` Clientèle : ${c.cible}.` : ""}`,
+  analyserPubs: (c: Cadre) => `Cherche sur le web des publicités récentes de concurrents pour : ${c.offre ?? c.produit ?? "l'offre"} (bibliothèques publicitaires publiques, pages des marques).
+Réponds uniquement en JSON : [{"marque": "...", "accroche": "...", "format": "vidéo, image ou carrousel", "source": "adresse de la page lue"}] (6 au plus).`,
+  creerPubs: (m: Mission, c: Cadre, vues: unknown[]) => `Crée 3 publicités ORIGINALES (ne recopie aucune accroche existante) pour : ${c.offre ?? m.objective}. Clientèle : ${c.cible ?? "à préciser"}.
+Tendances observées : ${JSON.stringify(vues).slice(0, 2500)}.
+Réponds uniquement en JSON : [{"accroche": "...", "texte": "2 phrases", "visuel": "description du visuel ou de la vidéo", "audience": "âge, centres d'intérêt, zone", "appel": "bouton"}].`,
+  demandes: (c: Cadre, f: Fournisseur) => `Rédige une demande de devis courte et polie au fournisseur « ${f.nom} » (${f.pays ?? "pays inconnu"}), dans la langue de son pays (anglais si inconnu), pour ${c.quantite ?? "une petite série de"} ${c.produit ?? "produits"}. Demande prix unitaire, quantité minimale, délai, échantillons et frais de livraison.
+Réponds uniquement en JSON : {"langue": "...", "objet": "...", "message": "..."}.`,
+};
+
+export type StepResult = { ok: boolean; text: string; results?: Record<string, unknown>; attente?: boolean };
+
+/** Exécute UNE étape. Ne lance jamais d'envoi : les demandes de devis sont préparées « à valider ». */
+export async function runStep(m: Mission, step: string, ai: Ai): Promise<StepResult> {
+  const r = m.results as Record<string, any>;
+  const cadre: Cadre = r.cadre ?? {};
+  if (step === "cadrer") {
+    const c = parseJson<Cadre>(await ai("cadrer", prompts.cadrer(m)));
+    if (!c) return { ok: false, text: "Objectif non compris : reformule la mission." };
+    if (m.params.budget && c.quantite && !c.budget_unitaire) c.budget_unitaire = Math.round((m.params.budget * 0.45 / c.quantite) * 100) / 100;
+    return { ok: true, text: `Objectif cadré : ${c.produit ?? c.offre ?? "à préciser"}${c.quantite ? `, ${c.quantite} unités` : ""}.`, results: { cadre: c } };
+  }
+  if (step === "rechercher" && m.kind === "fournisseurs") {
+    const sources: string[] = [];
+    const liste = parseJson<Fournisseur[]>(await ai("rechercher", prompts.rechercherFournisseurs(cadre), { web: true, sources })) ?? [];
+    const gardes = garderSources(liste.filter((f) => f?.nom && f?.source), m.simulated ? null : sources).slice(0, 8);
+    if (!gardes.length) return { ok: false, text: "Aucun fournisseur vérifiable trouvé : nouvelle recherche au prochain passage." };
+    return { ok: true, text: `${gardes.length} fournisseurs trouvés, chacun avec sa source.`, results: { fournisseurs: gardes } };
+  }
+  if (step === "comparer") {
+    const liste: Fournisseur[] = (r.fournisseurs ?? []).map((f: Fournisseur) => ({ ...f, score: scoreFournisseur(f, cadre.budget_unitaire ?? null, cadre.quantite ?? null) }));
+    liste.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+    return { ok: true, text: `Comparatif fait : meilleur score ${liste[0]?.score ?? 0}/100 (${liste[0]?.nom ?? "aucun"}).`, results: { fournisseurs: liste } };
+  }
+  if (step === "demandes") {
+    const top: Fournisseur[] = (r.fournisseurs ?? []).slice(0, 3);
+    const demandes = [];
+    for (const f of top) {
+      const d = parseJson<{ langue: string; objet: string; message: string }>(await ai("demandes", prompts.demandes(cadre, f)));
+      if (d?.message) demandes.push({ fournisseur: f.nom, contact: f.contact ?? null, ...d, statut: "a_valider" });
+    }
+    if (!demandes.length) return { ok: false, text: "Demandes de devis non rédigées : nouvel essai au prochain passage." };
+    return { ok: true, attente: true, text: `${demandes.length} demandes de devis prêtes, en attente de ta validation (rien n'est envoyé).`, results: { demandes } };
+  }
+  if (step === "rechercher" && m.kind === "opportunites") {
+    const sources: string[] = [];
+    const liste = (parseJson<{ titre: string; pourquoi: string; source: string; investissement?: number | null; delai_semaines?: number | null }[]>(
+      await ai("rechercher", prompts.rechercherOpportunites(m, cadre), { web: true, sources })) ?? []).filter((x) => x?.titre && x?.source);
+    const gardes = garderSources(liste, m.simulated ? null : sources).slice(0, 6);
+    if (!gardes.length) return { ok: false, text: "Aucune opportunité vérifiable trouvée : nouvelle recherche au prochain passage." };
+    return { ok: true, text: `${gardes.length} pistes trouvées, chacune avec sa source.`, results: { opportunites: gardes } };
+  }
+  if (step === "evaluer") {
+    const budget = m.params.budget ?? null;
+    const liste = (r.opportunites ?? []).map((o: { investissement?: number | null; delai_semaines?: number | null }) => {
+      let s = 50;
+      if (budget && o.investissement != null) s += o.investissement <= budget ? 25 : -30;
+      if (o.delai_semaines != null) s += o.delai_semaines <= 8 ? 15 : -5;
+      return { ...o, score: Math.max(0, Math.min(100, s)) };
+    }).sort((a: { score: number }, b: { score: number }) => b.score - a.score);
+    return { ok: true, text: `Pistes classées selon ton budget${budget ? ` de ${budget} €` : ""}.`, results: { opportunites: liste } };
+  }
+  if (step === "analyser") {
+    const sources: string[] = [];
+    const vues = (parseJson<{ marque: string; accroche: string; format: string; source: string }[]>(await ai("analyser", prompts.analyserPubs(cadre), { web: true, sources })) ?? []).filter((x) => x?.source);
+    const gardees = garderSources(vues, m.simulated ? null : sources).slice(0, 6);
+    return { ok: true, text: gardees.length ? `${gardees.length} publicités concurrentes analysées.` : "Peu de publicités publiques trouvées : création à partir de ton offre seule.", results: { pubs_vues: gardees } };
+  }
+  if (step === "creer") {
+    const pubs = (parseJson<{ accroche: string; texte: string; visuel: string; audience: string; appel: string }[]>(await ai("creer", prompts.creerPubs(m, cadre, r.pubs_vues ?? []))) ?? []).filter((p) => p?.accroche).slice(0, 3);
+    if (!pubs.length) return { ok: false, text: "Publicités non créées : nouvel essai au prochain passage." };
+    return { ok: true, text: `${pubs.length} publicités prêtes à exporter dans ton gestionnaire de publicités (rien n'est diffusé).`, results: { pubs } };
+  }
+  if (step === "bilan") return { ok: true, text: "Bilan prêt.", results: { bilan_at: new Date().toISOString() } };
+  return { ok: false, text: `Étape inconnue : ${step}` };
+}
+
+const euros = (n: number) => `${n.toFixed(2).replace(".", ",")} €`;
+/** Briefing lisible au retour du membre. Une mission simulée le dit en tête, sans ambiguïté. */
+export function briefing(m: Mission): string {
+  const r = m.results as Record<string, any>;
+  const lignes: string[] = [];
+  if (m.simulated) lignes.push("SIMULATION — données fictives de test, aucun fournisseur ni chiffre réel.");
+  lignes.push(`${KINDS[m.kind].label} : « ${m.objective} »`);
+  lignes.push(`État : ${({ proposee: "en attente de confirmation", active: "en cours", pause: "en pause", terminee: "terminée", arretee: "arrêtée", echec: "en échec" } as const)[m.state]} · ${m.steps_done} étape(s) · coût ${euros(m.spent_eur)} sur ${euros(m.max_eur)} maximum`);
+  for (const f of (r.fournisseurs ?? []).slice(0, 5)) lignes.push(`• ${f.nom}${f.pays ? ` (${f.pays})` : ""}${f.score != null ? ` — ${f.score}/100` : ""}${f.prix_unitaire != null ? ` — ${euros(Number(f.prix_unitaire))}/unité` : ""}${f.moq != null ? ` — minimum ${f.moq}` : ""} — ${f.source}`);
+  for (const o of (r.opportunites ?? []).slice(0, 5)) lignes.push(`• ${o.titre}${o.score != null ? ` — ${o.score}/100` : ""} — ${o.source}`);
+  for (const p of (r.pubs ?? []).slice(0, 3)) lignes.push(`• Pub : « ${p.accroche} » — ${p.audience}`);
+  const attente = (r.demandes ?? []).filter((d: { statut: string }) => d.statut === "a_valider");
+  if (attente.length) lignes.push(`À valider : ${attente.length} demande(s) de devis rédigée(s). Rien n'est envoyé sans ton accord.`);
+  const dernier = m.journal.at(-1);
+  if (dernier) lignes.push(`Dernier passage : ${dernier.text}`);
+  return lignes.join("\n");
+}
+
+/** IA simulée, déterministe : sert aux tests et aux missions marquées « simulation ». Jamais aux missions réelles. */
+export const simulatedAi: Ai = async (step, prompt) => {
+  if (step === "cadrer") return JSON.stringify({ produit: /parfum/i.test(prompt) ? "flacons de parfum 50 ml" : "t-shirts coton bio brodés", quantite: 200, budget_unitaire: null, zones: ["Portugal", "Turquie"], cible: "18-35 ans, France", offre: "marque premium" });
+  if (step === "rechercher" && /fabricants/.test(prompt)) return JSON.stringify([
+    { nom: "Fournisseur simulé A", pays: "Portugal", site: "https://exemple-a.test", source: "https://exemple-a.test/catalogue", moq: 100, prix_unitaire: 4.2, delai_jours: 20, contact: "contact@exemple-a.test" },
+    { nom: "Fournisseur simulé B", pays: "Turquie", site: "https://exemple-b.test", source: "https://exemple-b.test/produits", moq: 500, prix_unitaire: 2.9, delai_jours: 35, contact: null },
+    { nom: "Fournisseur simulé C", pays: "France", site: "https://exemple-c.test", source: "https://exemple-c.test", moq: 50, prix_unitaire: 7.5, delai_jours: 10, contact: "devis@exemple-c.test" },
+  ]);
+  if (step === "rechercher") return JSON.stringify([
+    { titre: "Piste simulée 1", pourquoi: "Demande en hausse (fictif).", source: "https://exemple-d.test", investissement: 1500, delai_semaines: 4 },
+    { titre: "Piste simulée 2", pourquoi: "Concurrence faible (fictif).", source: "https://exemple-e.test", investissement: 9000, delai_semaines: 12 },
+  ]);
+  if (step === "analyser") return JSON.stringify([{ marque: "Marque simulée", accroche: "Accroche fictive", format: "vidéo", source: "https://exemple-f.test" }]);
+  if (step === "creer") return JSON.stringify([1, 2, 3].map((i) => ({ accroche: `Accroche simulée ${i}`, texte: "Texte de test.", visuel: "Visuel de test.", audience: "25-40 ans, France", appel: "Découvrir" })));
+  if (step === "demandes") return JSON.stringify({ langue: "français", objet: "Demande de devis (simulation)", message: "Bonjour, message de test simulé." });
+  return "{}";
+};

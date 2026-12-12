@@ -2,6 +2,7 @@ import { combinedBrief } from "../_shared/mingoo-brief.ts";
 import { commercialFlow } from "../_shared/mingoo-commercial.ts";
 import { salesReply } from "../_shared/mingoo-sales.ts";
 import { agentReply } from "../_shared/mingoo-agents.ts";
+import { missionReply } from "../_shared/mingoo-missions-v2-run.ts";
 import { wantsOpportunities, readOpportunities } from "../_shared/mingoo-opportunities.ts";
 import { impactDays, readImpact } from "../_shared/mingoo-impact.ts";
 // Fonction « a » : Mingoo en conversation (conseil et actions business).
@@ -48,6 +49,8 @@ Deno.serve(wrap(async (req) => {
     if(sales!==null) return json({reply:sales,steps:[],links:[],creations:[]});
     const agent=!b.memory_only && !b.page && !b.attachments?.length ? await agentReply(ws.id,userId,last.text,!!b.regenerate) : null;
     if(agent!==null) return json({reply:agent,steps:[],links:[],creations:[]});
+    const mission=!b.memory_only && !b.page && !b.attachments?.length ? await missionReply(ws,userId,last.text,!!b.regenerate) : null;
+    if(mission!==null) return json({reply:mission,steps:[],links:[],creations:[]});
     if(!b.memory_only && wantsOpportunities(last.text)){
       const reply=await readOpportunities(ws.id);
       await log(ws.id,"assistant","Bilan opportunités");
