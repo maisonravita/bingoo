@@ -21,6 +21,7 @@ const prive = (ip) => net.isIP(ip) && (/^(10\.|127\.|0\.|169\.254\.|192\.168\.|1
 const cacheDns = new Map();
 // Essai local du robot (jamais en production) : AUDIT_ESSAI=http://localhost:… audite une page de test et affiche le résultat
 const ESSAI = process.env.AUDIT_ESSAI || "";
+const LECTURES_BINGOO = [`${BASE}/rest/v1/rpc/saas_app_public`];
 async function autorise(u) {
   let url; try { url = new URL(u); } catch { return false; }
   if (ESSAI && url.origin === new URL(ESSAI).origin) return true;
@@ -92,7 +93,10 @@ async function passage(navigateur, url, options) {
   page.on("dialog", (d) => d.dismiss().catch(() => {}));
   await page.addInitScript(LCP_INIT);
   // Chaque requête de la page est vérifiée : rien vers le réseau interne
-  await ctx.route("**/*", async (route) => (["GET","HEAD"].includes(route.request().method()) && await autorise(route.request().url())) ? route.continue() : route.abort("blockedbyclient"));
+  // GET et HEAD seulement (le robot ne soumet rien chez personne), sauf la lecture publique d'une création Bingoo! :
+  // elle passe par un POST en lecture seule vers la base de Bingoo! (sans elle, la création reste vide — 12 déc., #137)
+  const lectureBingoo = (r) => r.method() === "POST" && LECTURES_BINGOO.includes(r.url().split("?")[0]);
+  await ctx.route("**/*", async (route) => ((["GET","HEAD"].includes(route.request().method()) || lectureBingoo(route.request())) && await autorise(route.request().url())) ? route.continue() : route.abort("blockedbyclient"));
   try {
     const rep = await page.goto(url, { waitUntil: "load", timeout: 35000 });
     await page.waitForTimeout(2500);
