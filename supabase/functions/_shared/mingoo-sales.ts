@@ -1,3 +1,4 @@
+import { reviewCommand, reviewQuote, saveQuote } from "./mingoo-quote-review.ts";
 import { admin, type Workspace } from "./core.ts";
 
 const help="Écris « Mes relances », « Suivi de NOM », « Mon catalogue » ou « Devis pour NOM | OFFRE | QUANTITÉ ».";
@@ -56,7 +57,15 @@ async function blocked(w:string,p:Prospect,follow:boolean) {
   return checks.some(x=>x.data?.length);
 }
 
-export async function salesReply(ws:Workspace,input:string) {
+export async function salesReply(ws:Workspace,input:string,direct?:{user:string;replay:boolean}) {
+  const review=reviewCommand(input),save=/^enregistrer (?:un )?devis pour /iu.test(input.trim());
+  if(review||save){
+    if(!direct||direct.replay) return "Écris directement la commande dans le chat pour gérer un devis.";
+    if(review){
+      try{return await reviewQuote(ws,direct.user,review,blocked);}catch{return "Impossible de vérifier le PDF ou sa validation. Consulte le suivi avant de réessayer.";}
+    }
+    input=input.trim().replace(/^enregistrer (?:un )?/iu,"");
+  }
   const cmd=salesCommand(input);
   if(!cmd) return null;
   const catalog=ws.catalog??[];
@@ -90,11 +99,14 @@ export async function salesReply(ws:Workspace,input:string) {
     if(p.id!==cmd.name && key(p.name)!==key(cmd.name)) return "Vérifie le nom exact du prospect.";
     if(cmd.op==="quote"){
       if(await blocked(ws.id,p,false)) return "Brouillon bloqué. Vérifie le statut, l’adresse et les oppositions sur la fiche.";
-      return salesDraft(p.name,catalog,ws.vat_rate,cmd.label!,cmd.qty!);
+      const draft=salesDraft(p.name,catalog,ws.vat_rate,cmd.label!,cmd.qty!);
+      if(!draft.startsWith("Proposition pour ")) return draft;
+      if(save) return await saveQuote(ws,p.id,catalog.find(i=>key(i.label)===key(cmd.label!))!,cmd.qty!);
+      return draft+"\nPour enregistrer ce brouillon, écris « Enregistrer devis pour "+p.id+" | "+cmd.label+" | "+cmd.qty+" ».";
     }
     const result=await admin.from("quotes").select("number,status,total_ht,created_at").eq("workspace_id",ws.id).eq("prospect_id",p.id).order("created_at",{ascending:false}).limit(3);
     if(result.error) throw result.error;
     return [clean(p.name)+" · "+p.status, [p.next_action_at,clean(p.next_action)].filter(Boolean).join(" · ")||"Aucune prochaine action renseignée.",
       ...(result.data?.length?result.data.map((d:{number:string;status:string;total_ht:number})=>clean(d.number)+" · "+d.status+" · "+(valid(d.total_ht)?money(Math.round(d.total_ht*100))+" HT":"montant à vérifier")):["Aucun devis enregistré."])].join("\n");
-  } catch {return "Lecture commerciale incomplète. Aucun brouillon préparé. Réessaie dans un instant.";}
+  } catch {if(save) return "Enregistrement non confirmé. Consulte le suivi du prospect avant de réessayer.";return "Lecture commerciale incomplète. Aucun brouillon préparé. Réessaie dans un instant.";}
 }
