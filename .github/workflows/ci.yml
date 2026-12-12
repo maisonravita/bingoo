@@ -26,6 +26,8 @@ jobs:
         run: npm ci
       - name: Tests automatiques
         run: node scripts/test.mjs
+      - name: Studio mémoire dans Chrome
+        run: node scripts/check-studio-browser.mjs
       - name: Noms non définis
         run: bash scripts/check-names.sh
       - name: Construction des fonctions
