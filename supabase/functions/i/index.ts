@@ -1,4 +1,4 @@
-import { forecastV1 } from "../_shared/mingoo-finance.ts";
+import { scenariosV1, runToolsV1 } from "../_shared/mingoo-tools.ts";
 // Fonction « i » : Bingoo! Intelligence (et bientôt Bingoo! Visibilité), séparée de « k » pour des mises à jour légères.
 import { HttpError, json, readJson, wrap } from "../_shared/http.ts";
 import { admin, planOk, quota, requireMember, setAi } from "../_shared/core.ts";
@@ -17,16 +17,24 @@ async function secret(name: string) {
 const routes: Record<string, (req: Request, b: any) => Promise<unknown>> = {
   async "finance-v1"(req, b) {
     await requireMember(req, b?.workspace_id);
-    try {
-      return {
-        pessimistic: forecastV1(b.scenarios?.pessimistic),
-        baseline: forecastV1(b.scenarios?.baseline),
-        optimistic: forecastV1(b.scenarios?.optimistic),
-      };
-    } catch (error) {
-      if (error instanceof RangeError) throw new HttpError(400, error.message);
-      throw error;
-    }
+    return scenariosV1(b.scenarios);
+  },
+  async "mingoo-v1"(req,b) {
+    const {userId,ws}=await requireMember(req,b?.workspace_id);
+    if (!ws?.id) throw new HttpError(503,"Espace indisponible");
+    const requestId=crypto.randomUUID();
+    return runToolsV1(b.steps,{
+      async decisions(project) {
+        const {data,error}=await admin.from("mingoo_memory_v1")
+          .select("topic,content,revision,updated_at")
+          .eq("user_id",userId).eq("workspace_id",ws.id).eq("project_key",project)
+          .eq("kind","decision").eq("obsolete",false)
+          .order("updated_at",{ascending:false}).order("topic").limit(21);
+        if (error || !data) throw new HttpError(503,"Mémoire indisponible");
+        return data;
+      },
+      trace(event) { console.info("mingoo-v1",requestId,event); },
+    });
   },
   async intelligence(req, b) {
     const { ws } = await requireMember(req, b.workspace_id);

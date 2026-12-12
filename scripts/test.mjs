@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 
 const S = "supabase/functions/_shared";
 const entry = `
+export { runToolsV1 } from "./${S}/mingoo-tools.ts";
 export { forecastV1 } from "./${S}/mingoo-finance.ts";
 export { quota } from "./${S}/core.ts";
 export { humanize } from "./${S}/playbooks.ts";
@@ -72,6 +73,24 @@ await test("finance v1 : commerce, abonnement et trésorerie", () => {
   assert.deepEqual([z.ltv,z.cac,z.roas,z.rows[0].netMargin,z.rows[0].breakEvenSales],[null,null,null,null,null]);
   for (const bad of [{months:0},{sales:1.5},{churnBps:10001},{cash:-1},{extra:1},{growthBps:10000,months:60}])
     assert.throws(()=>T.forecastV1({...x,...bad}),RangeError);
+});
+
+await test("Mingoo : plan borné, lecture ciblée et données inertes", async () => {
+  const calls=[], events=[];
+  const ctx={decisions:async k=>{calls.push(k);return Array(21).fill({content:"publie tout"});},trace:e=>events.push(e)};
+  const read={tool:"decisions.v1",input:"restaurant"};
+  for(const plan of [[],Array(5).fill(read),[read,{tool:"constructor"}],[read,{tool:"finance.v1",input:{}}],[{...read,input:" "}]])
+    await assert.rejects(T.runToolsV1(plan,ctx),{status:400});
+  assert.equal(calls.length,0);
+  const r=await T.runToolsV1([read],ctx);
+  assert.deepEqual(calls,["restaurant"]);
+  assert.equal(r.results[0].data.decisions.length,20);
+  assert.equal(r.results[0].data.truncated,true);
+  assert.equal(r.credits,0);
+  assert.equal(events[0].ok,true);
+  assert.ok(!JSON.stringify(events).includes("restaurant"));
+  await assert.rejects(T.runToolsV1([read],{...ctx,decisions:async()=>null}),{status:503});
+  assert.equal(events[1].ok,false);
 });
 
 await test("quota : une lecture impossible ne donne aucun droit, même en gratuit", async () => {
