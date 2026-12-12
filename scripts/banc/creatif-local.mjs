@@ -32,7 +32,7 @@ for (const c of banc) {
     page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) erreurs.push(m.text().slice(0, 160)); });
     try {
       const html = appHtml({ spec: c.spec, slug: c.slug, api: "https://exemple.invalid/functions/v1/t/app", verif: true });
-      await page.setContent(`<!doctype html><html><body style="margin:0"><iframe id="c" sandbox="allow-scripts allow-forms" style="position:fixed;inset:0;width:100%;height:100%;border:0"></iframe></body></html>`);
+      await page.setContent(`<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0"><iframe id="c" sandbox="allow-scripts allow-forms" style="position:fixed;inset:0;width:100%;height:100%;border:0"></iframe></body></html>`);
       await page.evaluate((h) => { document.getElementById("c").srcdoc = h; }, html);
       let f = null;
       for (let t = Date.now(); Date.now() - t < 20000; await page.waitForTimeout(500)) {
