@@ -103,3 +103,14 @@ Limite : 30 recherches par jour et par espace (ajustée selon l'offre), une rech
 
 Missions radar et espion : une première étape `collecter` met à jour les données de l'espace (Radar : sources publiques, aucune IA payante ;
 Espion : contrôle des 5 sites suivis). Elle peut durer près d'une minute : afficher « Collecte en cours » tant que `journal` n'a pas d'étape `collecter`.
+
+## Mingoo Ads (écran D7, lot C7)
+
+- Analyse : la mission `publicites` lit d'abord la bibliothèque publicitaire officielle de Meta (si la clé `META_ADS_TOKEN` est posée) :
+  `results.pubs_vues` contient alors `depuis`, `fin`, `portee` réels. La recherche web ne complète que s'il y a moins de 3 pubs officielles.
+- Création : `results.pubs` = `[{ accroche, texte, visuel, audience, appel }]`, 3 pubs originales.
+- Export : `POST /v/export-pubs` avec `{ workspace_id, mission_id, lien? }` → `{ fichier, csv, avertissements }`.
+  Proposer `csv` en téléchargement sous le nom `fichier` et afficher `avertissements` AVANT (titre trop long, lien manquant, simulation).
+  Colonnes : `Campaign Name, Ad Set Name, Ad Name, Body, Title, Link Description, Link, Call to Action` — à importer via
+  Gestionnaire de publicités → Importer/Exporter → Importer des publicités en masse. Objectif, budget, audience et visuels se règlent
+  dans le Gestionnaire : rien n'est diffusé par Bingoo!. Les noms de colonnes sont à vérifier une fois avec le modèle officiel de Meta.

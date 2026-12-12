@@ -68,6 +68,7 @@ export { lireDemande as explorerDemande, cleCache as explorerCle, nettoyer as ex
 export { classerSignaux, bilanMatin } from "./${S}/mingoo-missions-v2.ts";
 export { etatConnecteurs, boitePrete, messageDemande, CONNECTEURS } from "./${S}/connecteurs-registre.ts";
 export { envoyerDemande } from "./${S}/mingoo-missions-v2-run.ts";
+export { exportMeta, appelMeta, COLONNES_META } from "./${S}/mingoo-missions-v2.ts";
 export { deciderDemande } from "./${S}/mingoo-missions-v2.ts";
 export { missionCommand, limitsFor, stopReason, nextStep, runStep, briefing, simulatedAi, garderSources, scoreFournisseur, plafondsMission, parseJson as missionJson, KINDS as MISSION_KINDS } from "./${S}/mingoo-missions-v2.ts";
 export { modeleDe, specReservation, specDevis, specEcriture, specCrm, specProjets, specSupport, specBoutique, specFormation, specRecrutement, specReseaux, specFormulaires, specNotes, specEstimation, specStock, specAdherents, specFidelite, specInterventions, specEmporter, specLocatif, specEspace, specAnnuaire, specEvenements, specLocation, specChantiers, specEquipe } from "./${S}/modeles.ts";
@@ -1309,6 +1310,33 @@ await test("radar et espion : collecte pour l'espace, un échec de collecte n'ar
   assert.deepEqual([ok.ok, ok.text], [true, "radar w collecté"]);
   const ko = await T.runStep(m, "collecter", async () => "", { radar: async () => [], espion: async () => ({}), collecter: async () => { throw new Error("site lent"); } });
   assert.equal(ko.ok, true); assert.match(ko.text, /site lent/);
+});
+console.log("Mingoo Ads (C7)");
+await test("ads : la bibliothèque officielle Meta passe avant la recherche web (et évite son coût)", async () => {
+  const m = { kind: "publicites", workspace_id: "w", objective: "bougies parfumées", results: { cadre: { offre: "bougies parfumées" } }, simulated: false };
+  const officielles = [1, 2, 3].map((i) => ({ marque: "x", accroche: `Pub ${i}`, format: "meta", source: "https://www.facebook.com/ads/library/?id=" + i, depuis: "2026-11-01", fin: null, portee: 1000 }));
+  let web = 0;
+  const ia = async () => { web++; return "[]"; };
+  const r = await T.runStep(m, "analyser", ia, { radar: async () => [], espion: async () => ({}), pubsMeta: async () => officielles });
+  assert.deepEqual([r.results.pubs_vues.length, web], [3, 0]);
+  const peu = await T.runStep(m, "analyser", ia, { radar: async () => [], espion: async () => ({}), pubsMeta: async () => officielles.slice(0, 1) });
+  assert.deepEqual([peu.results.pubs_vues.length, web], [1, 1]);
+});
+await test("ads : export CSV pour le Gestionnaire de publicités, texte protégé, avertissements honnêtes", () => {
+  const pubs = [{ accroche: "Des bougies qui sentent bon, vraiment", texte: "Coulées à la main, à Lyon. Livrées en 48 h, avec \"amour\".", audience: "25-45 ans, France", appel: "Acheter" },
+    { accroche: "Une accroche bien trop longue pour un titre Meta qui sera coupé", texte: "Texte, avec virgule", audience: "Lyon", appel: "Découvrir" }];
+  const m = { id: "abcdef12-0000", objective: "boutique de bougies", results: { pubs }, simulated: false };
+  const { csv, avertissements } = T.exportMeta(m, "https://bougies.fr");
+  const [entete, l1] = csv.replace(/^\ufeff/, "").split("\r\n");
+  assert.equal(entete, T.COLONNES_META.join(","));
+  assert.match(l1, /"Coulées à la main, à Lyon. Livrées en 48 h, avec ""amour""."/);
+  assert.match(l1, /https:\/\/bougies.fr,SHOP_NOW$/);
+  assert.equal(csv.split("\r\n").length, 3);
+  assert.ok(avertissements.some((a) => /Pub 2 : titre de \d+ caractères/.test(a)));
+  assert.ok(avertissements.some((a) => /modèle officiel/.test(a)));
+  assert.ok(T.exportMeta({ ...m, simulated: true }, null).avertissements[0].startsWith("SIMULATION"));
+  assert.throws(() => T.exportMeta({ ...m, results: {} }, null), /Aucune publicité/);
+  assert.deepEqual(["Commander", "Essai gratuit", "Demander un devis", "Découvrir"].map(T.appelMeta), ["SHOP_NOW", "SIGN_UP", "CONTACT_US", "LEARN_MORE"]);
 });
 console.log("Explorer v2");
 await test("explorer v2 : demandes validées, même recherche = même clé de cache", () => {

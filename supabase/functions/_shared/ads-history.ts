@@ -9,7 +9,7 @@ const norm = (s: string) => String(s ?? "").toLowerCase().normalize("NFD").repla
 const day = (v?: string | null) => (v && !isNaN(new Date(v).getTime()) ? new Date(v).toISOString().slice(0, 10) : null);
 
 /** Publicités de la bibliothèque officielle Meta (diffusées en France), si une clé est configurée. */
-async function metaAds(name: string): Promise<AdIn[]> {
+export async function metaAds(name: string): Promise<AdIn[]> {
   const token = env("META_ADS_TOKEN");
   if (!token || !name) return [];
   const u = new URL("https://graph.facebook.com/v21.0/ads_archive");

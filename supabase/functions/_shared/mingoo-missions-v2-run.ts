@@ -24,6 +24,11 @@ async function coutMission(m: Mission): Promise<number> {
 
 /** Données déjà collectées par Radar (radar_opps) et Espion (competitors, competitor_ads), lues sans IA. */
 export const lecteurs: Lecteurs = {
+  pubsMeta: async (recherche) => {
+    const { metaAds } = await import("./ads-history.ts");
+    return (await metaAds(recherche)).map((a) => ({ marque: recherche, accroche: a.title || a.body.slice(0, 140), format: a.platform, source: a.snapshot || "https://www.facebook.com/ads/library/",
+      depuis: a.started ?? null, fin: a.stopped ?? null, portee: a.reach ?? null }));
+  },
   // Collecte à la demande, pour l'espace de la mission seulement (décision du 12 déc. : pas de collecte générale de nuit)
   collecter: async (ws, kind) => {
     const { data: w } = await admin.from("workspaces").select("*").eq("id", ws).single();

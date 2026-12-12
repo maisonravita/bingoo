@@ -140,7 +140,10 @@ export type StepResult = { ok: boolean; text: string; results?: Record<string, u
 export type Signal = { id: string; title: string; company: string | null; why: string | null; url: string | null; score: number | null; deadline: string | null; created_at: string };
 export type Veille = { changements: { nom: string; url: string | null; quand: string; resume: string | null }[]; pubs: { marque: string; accroche: string; plateforme: string; depuis: string | null; lien: string | null }[] };
 /** Lecteurs des données déjà collectées par Radar et Espion (injectés : base réelle ou données de test). */
-export type Lecteurs = { radar: (ws: string) => Promise<Signal[]>; espion: (ws: string) => Promise<Veille>; collecter?: (ws: string, kind: "radar" | "espion") => Promise<string> };
+export type PubMeta = { marque: string; accroche: string; format: string; source: string; depuis: string | null; fin: string | null; portee: number | null };
+export type Lecteurs = { radar: (ws: string) => Promise<Signal[]>; espion: (ws: string) => Promise<Veille>; collecter?: (ws: string, kind: "radar" | "espion") => Promise<string>;
+  /** Bibliothèque publicitaire officielle de Meta (vide si la clé n'est pas posée). */
+  pubsMeta?: (recherche: string) => Promise<PubMeta[]> };
 
 /** Classement sans IA des signaux Radar : score de base, échéance proche, mots de l'objectif retrouvés. */
 export function classerSignaux(signaux: Signal[], objectif: string, now: Date): (Signal & { note: number })[] {
@@ -229,9 +232,12 @@ export async function runStep(m: Mission, step: string, ai: Ai, lire?: Lecteurs)
     return { ok: true, text: `Pistes classées selon ton budget${budget ? ` de ${budget} €` : ""}.`, results: { opportunites: liste } };
   }
   if (step === "analyser") {
+    // D'abord la bibliothèque publicitaire officielle de Meta (dates réelles, sans IA) ; la recherche web ne complète que si elle ne suffit pas
+    const officielles = lire?.pubsMeta ? (await lire.pubsMeta(String(cadre.offre ?? cadre.produit ?? m.objective).slice(0, 80)).catch(() => [])).slice(0, 6) : [];
+    if (officielles.length >= 3) return { ok: true, text: `${officielles.length} publicités relevées dans la bibliothèque publicitaire de Meta.`, results: { pubs_vues: officielles } };
     const sources: string[] = [];
     const vues = (parseJson<{ marque: string; accroche: string; format: string; source: string }[]>(await ai("analyser", prompts.analyserPubs(cadre), { web: true, sources })) ?? []).filter((x) => x?.source);
-    const gardees = garderSources(vues, m.simulated ? null : sources).slice(0, 6);
+    const gardees = [...officielles, ...garderSources(vues, m.simulated ? null : sources)].slice(0, 6);
     return { ok: true, text: gardees.length ? `${gardees.length} publicités concurrentes analysées.` : "Peu de publicités publiques trouvées : création à partir de ton offre seule.", results: { pubs_vues: gardees } };
   }
   if (step === "creer") {
@@ -308,4 +314,27 @@ export function bilanMatin(missions: Mission[], depuis: Date): { sujet: string; 
   const texte = ["Bonjour,", "", "Voici ce que Mingoo a fait pendant ton absence.", "", ...recentes.map(briefing).flatMap((b) => [b, ""]),
     "Rien n'est envoyé, acheté ni signé sans ton accord.", "Pour ne plus recevoir ce bilan, écris à Mingoo « Bilan du matin : non »."].join("\n");
   return { sujet, texte };
+}
+
+// ---------------------------------------------------------------- Export Mingoo Ads (lot C7)
+// Fichier à importer dans le Gestionnaire de publicités de Meta (Importer des publicités en masse). Seules les colonnes du texte
+// publicitaire sont remplies ; objectif, budget, audience et visuels se règlent dans le Gestionnaire, où rien n'est diffusé sans le membre.
+export const COLONNES_META = ["Campaign Name", "Ad Set Name", "Ad Name", "Body", "Title", "Link Description", "Link", "Call to Action"];
+const APPELS: [RegExp, string][] = [[/achet|commander|boutique|shop/i, "SHOP_NOW"], [/inscri|essai|commencer/i, "SIGN_UP"], [/contact|devis|appel/i, "CONTACT_US"]];
+export const appelMeta = (appel: string | null | undefined) => APPELS.find(([r]) => r.test(String(appel ?? "")))?.[1] ?? "LEARN_MORE";
+const cellule = (v: unknown) => { const t = String(v ?? "").replace(/\r?\n/g, " ").trim(); return /[",;]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+
+/** CSV (UTF-8 avec BOM, lisible par Excel) + avertissements à montrer avant l'import. */
+export function exportMeta(m: Mission, lien: string | null): { csv: string; avertissements: string[] } {
+  const pubs = ((m.results as any)?.pubs ?? []) as { accroche: string; texte: string; audience?: string; appel?: string }[];
+  if (!pubs.length) throw new RangeError("Aucune publicité à exporter : la mission n'a pas encore créé ses publicités.");
+  const nomCampagne = `Bingoo! - ${m.objective}`.slice(0, 100), avertissements: string[] = [];
+  if (!lien) avertissements.push("Ajoute l'adresse de ton site dans la colonne Link avant l'import (ou dans le Gestionnaire).");
+  const lignes = pubs.map((p, i) => {
+    if (p.accroche.length > 40) avertissements.push(`Pub ${i + 1} : titre de ${p.accroche.length} caractères, il risque d'être coupé à l'affichage.`);
+    return [nomCampagne, `${nomCampagne} - ${String(p.audience ?? "audience").slice(0, 60)}`, `Pub ${i + 1} - ${p.accroche.slice(0, 40)}`, p.texte, p.accroche, "", lien ?? "", appelMeta(p.appel)].map(cellule).join(",");
+  });
+  if (m.simulated) avertissements.unshift("SIMULATION : publicités de test, ne pas importer.");
+  avertissements.push("Vérifie les noms de colonnes avec le modèle officiel téléchargé depuis ton Gestionnaire de publicités avant l'import.");
+  return { csv: "\ufeff" + [COLONNES_META.join(","), ...lignes].join("\r\n"), avertissements };
 }
