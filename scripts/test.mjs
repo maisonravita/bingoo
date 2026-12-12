@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 
 const S = "supabase/functions/_shared";
 const entry = `
+export { currentDestinations,publicFields } from "./${S}/connexions.ts";
 export { chooseAssistantRoute,runAssistantRoute,ProviderBusy } from "./${S}/mingoo-routing.ts";
 export { fileMemoire, intentionMemoire } from "./src/lib/studioMemoire.js";
 export { studioDecisions } from "./${S}/mingoo-studio-plan.ts";
@@ -229,6 +230,17 @@ await test("Routage : texte isolé, outils métier et repli limité",async()=>{
     await assert.rejects(T.runAssistantRoute(route,async()=>{count++;throw error}));
     assert.equal(count,error instanceof T.ProviderBusy?2:1);
   }
+});
+
+await test("Connecteurs : révocation, collection et champs sensibles imbriqués",()=>{
+  const base={id:"a",url:"https://example.org",evenements:["demande"],collection:"leads"};
+  const allowed=(current,col)=>T.currentDestinations([base],current,"demande",col);
+  assert.deepEqual(allowed([base],"leads"),[base]);
+  for(const rows of [[],null,[{...base,id:"b"}],[{...base,url:"https://example.com"}],[{...base,evenements:[]}],[{...base,collection:null}]])
+    assert.deepEqual(allowed(rows,"leads"),[]);
+  assert.deepEqual(allowed([base]),[]);
+  const fields={nom:"Alice",contacts:[{ville:"Paris",access_token:"x",apiKey:"x",_id:"x",mot_de_passe:"x",deep:{cookie:"x",authorization:"x"}}]};
+  assert.deepEqual(T.publicFields(fields),{nom:"Alice",contacts:[{ville:"Paris",deep:{}}]});
 });
 
 await test("quota : une lecture impossible ne donne aucun droit, même en gratuit", async () => {
