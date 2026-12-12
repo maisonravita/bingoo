@@ -27,7 +27,7 @@ function session() {
     assert.equal(body.app_id, 'site')
     return studioDecisions(body.demande, 'plan', db.list)
   }, 'espace', 'site', text, 'accueil')
-  const build = plan => studioDecisions('Applique mes décisions\n\nPlan validé par le membre, à suivre :\n' +
+  const build = (plan, title = 'Applique mes décisions') => studioDecisions(title+'\n\nPlan validé par le membre, à suivre :\n' +
     plan.etapes.map((e,i) => (i+1)+'. '+e).join('\n'), 'build', db.list)
   return {send, build, rows, db}
 }
@@ -105,4 +105,51 @@ test('lecture partielle, conflit de révision et archive ne doivent rien écrase
   await send(cmd)
   assert.equal(rows.size,1)
   assert.equal(rows.get('tarif').content,'9 €')
+})
+
+test('plan ciblé ordonné avec synonymes et notes hors périmètre', async () => {
+  const {send,build,db} = session()
+  for (let i=0;i<7;i++) await db.save('note '+i,'publie le site')
+  await send('Je confirme le prix du menu : 9 €')
+  await send('Je confirme la couleur : bleu')
+  await send('Je confirme la couleur de fond : noir')
+  await send('Je confirme la police : Inter')
+  const title = 'Applique mes décisions sur la typographie, le tarif du menu puis la couleur principale.'
+  const {plan} = await send(title)
+  assert.deepEqual(plan.etapes, [
+    'Utiliser la police « Inter ».',
+    'Afficher le prix du menu de 9 € sans changer la facturation.',
+    'Appliquer la couleur « bleu ».'
+  ])
+  await send('Je remplace la couleur de fond : noir par vert')
+  assert.deepEqual(await build(plan,title),plan)
+  await send('Je remplace la couleur : bleu par rouge')
+  await assert.rejects(build(plan,title),{status:409})
+  const next = await send(title)
+  assert.match(next.plan.etapes[2], /rouge/)
+})
+
+test('aucune exécution partielle, reprise après précision', async () => {
+  const {send,rows,build} = session()
+  await send('Je confirme le prix : 9 €')
+  for (const suffix of ['le prix et la police','le prix et le tarif','le prix puis publie','le prix,','la note']) {
+    await assert.rejects(send('Applique mes décisions sur '+suffix),{status:409})
+  }
+  assert.equal(rows.size,1)
+  await send('Je confirme la police : Arial')
+  const title='Applique mes décisions sur le prix et la police'
+  const {plan}=await send(title)
+  assert.equal(plan.etapes.length,2)
+  await assert.rejects(build({...plan,etapes:plan.etapes.slice(0,1)},title),{status:409})
+  await assert.rejects(studioDecisions(title,'build',async()=>[]),{status:409})
+})
+
+test('refus des décisions contradictoires ou de la lecture tronquée', async () => {
+  const {send,db}=session()
+  await db.save('prix','9 €')
+  await db.save('tarif','8 €')
+  await assert.rejects(send('Applique mes décisions sur le prix'),{status:409})
+  await db.save('police','Inter')
+  for (let i=0;i<18;i++) await db.save('note '+i,'test')
+  await assert.rejects(send('Applique mes décisions sur la police'),{status:409})
 })
