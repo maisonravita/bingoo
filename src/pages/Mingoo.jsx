@@ -1,29 +1,33 @@
-import { Fragment, useEffect, useRef, useState } from "react";
-import { useNavigate, NavLink } from "react-router-dom";
-import { fn } from "../lib/supabase";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { NavLink, useNavigate, useSearchParams } from "react-router-dom";
+import { supabase } from "../lib/supabase";
 import { useWs } from "../lib/ws";
+import { useToast } from "../components/ui";
 import { ideeAGarder } from "./Landing";
 import VoixStudio from "../components/studio/VoixStudio";
+import Logo from "../components/Logo";
 
-// Mingoo : le partenaire business du membre, en une seule conversation.
-// Il conseille (stratégie, marché, finances) et agit avec les outils de Bingoo! (création, prospection, missions).
-// La conversation est gardée sur cet appareil ; ce qui doit être retenu partout passe par « Je confirme … : … ».
-const GARDER = 40, ENVOYER = 12;
-const cle = (id) => "bingoo-mingoo-" + id;
-const lireFil = (id) => { try { const x = JSON.parse(localStorage.getItem(cle(id)) ?? "[]"); return Array.isArray(x) ? x.slice(-GARDER) : []; } catch { return []; } };
-const garderFil = (id, f) => { try { localStorage.setItem(cle(id), JSON.stringify(f.slice(-GARDER))); } catch { /* stockage indisponible */ } };
-
-const EXEMPLES = [
-  ["Lancer un business", "J'ai 500 € de côté, je ne sais pas coder et j'aimerais lancer un business. Par où je commence ?"],
-  ["Plus de clients", "Mon restaurant ne fait pas assez de chiffre d'affaires. Aide-moi à attirer plus de clients."],
-  ["Trouver des prospects", "Trouve-moi des commerces qui n'ont pas de site internet pour que je puisse leur en vendre un."],
-  ["Ma rentabilité", "Je vends un service à 900 € avec 300 € de coûts par vente et 5 000 € de charges fixes par mois. À partir de combien de ventes je suis rentable ?"],
+// Mingoo : la page d'accueil après connexion. Une seule conversation pour tout demander.
+// Les conversations sont enregistrées côté serveur (reprise sur un autre appareil) ; la réponse arrive en streaming.
+const SUGGESTIONS = [
+  ["Lancer mon business", "J'aimerais lancer mon business. "],
+  ["Créer un site", "Crée-moi un site pour "],
+  ["Créer une application web", "Crée-moi une application web pour "],
+  ["Trouver des clients", "Trouve-moi des clients pour "],
+  ["Analyser un marché", "Analyse le marché de "],
+  ["Créer une publicité", "Crée-moi une publicité pour "],
 ];
 const TYPE = { site: "le site", saas: "le SaaS", outil: "l'app web", blog: "le blog", video: "la vidéo" };
+export const majConversations = () => { try { window.dispatchEvent(new Event("bingoo-conversations")); } catch { /* ancien navigateur */ } };
 
-// Mise en forme légère des réponses (gras, titres ###, listes), sans HTML injecté
+// Mise en forme légère des réponses (gras, titres, listes, liens), sans HTML injecté
 function enLigne(t) {
-  return String(t).split(/(\*\*[^*]+\*\*)/g).map((p, i) => /^\*\*[^*]+\*\*$/.test(p) ? <strong key={i} className="font-semibold text-[#1A1A1A]">{p.slice(2, -2)}</strong> : <Fragment key={i}>{p}</Fragment>);
+  return String(t).split(/(\*\*[^*]+\*\*|\[[^\]]+\]\(https?:\/\/[^)\s]+\))/g).map((p, i) => {
+    if (/^\*\*[^*]+\*\*$/.test(p)) return <strong key={i} className="font-semibold text-[#1A1A1A]">{p.slice(2, -2)}</strong>;
+    const l = p.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/);
+    if (l) return <a key={i} href={l[2]} target="_blank" rel="noopener noreferrer" className="font-medium text-[#1765E8] underline underline-offset-2">{l[1]}</a>;
+    return <Fragment key={i}>{p}</Fragment>;
+  });
 }
 export function Texte({ texte }) {
   const blocs = []; let liste = null;
@@ -43,87 +47,195 @@ export function Texte({ texte }) {
       : <p key={i}>{enLigne(b.p)}</p>)}</div>;
 }
 
+/** Appelle Mingoo en streaming et transmet chaque événement (start, step, delta, done, error). */
+async function demander(body, onEvent, signal) {
+  const { data: { session } } = await supabase.auth.getSession();
+  const r = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/a/stream`, {
+    method: "POST", signal,
+    headers: { Authorization: `Bearer ${session?.access_token ?? ""}`, apikey: import.meta.env.VITE_SUPABASE_ANON_KEY, "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok || !r.body) {
+    const j = await r.json().catch(() => ({}));
+    throw new Error(/^Limite du jour/.test(j.error ?? "") ? "Tu as utilisé toutes les conversations prévues par ta formule aujourd'hui. Tu peux continuer demain, ou passer à une formule plus grande dans Abonnement." : j.error || "Mingoo n'a pas pu répondre. Réessaie dans un instant.");
+  }
+  const lecteur = r.body.pipeThrough(new TextDecoderStream()).getReader();
+  let tampon = "";
+  for (;;) {
+    const { value, done } = await lecteur.read();
+    if (done) break;
+    tampon += value;
+    let i;
+    while ((i = tampon.indexOf("\n\n")) >= 0) {
+      const brut = tampon.slice(0, i); tampon = tampon.slice(i + 2);
+      const ligne = brut.split("\n").find((x) => x.startsWith("data:"));
+      if (ligne) { try { onEvent(JSON.parse(ligne.slice(5))); } catch { /* événement illisible */ } }
+    }
+  }
+}
+
 export default function Mingoo() {
   const { ws } = useWs();
   const nav = useNavigate();
-  const [fil, setFil] = useState(() => lireFil(ws.id));
+  const toast = useToast();
+  const [params, setParams] = useSearchParams();
+  const convId = params.get("c");
+  const [fil, setFil] = useState([]);
+  const [chargement, setChargement] = useState(false);
   const [saisie, setSaisie] = useState("");
   const [busy, setBusy] = useState(false);
-  const bas = useRef(null), zone = useRef(null);
-  useEffect(() => { garderFil(ws.id, fil); bas.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [fil, ws.id]);
+  const [edition, setEdition] = useState(null); // { id, texte }
+  const arret = useRef(null), bas = useRef(null), zone = useRef(null), dejaCharge = useRef(null);
 
-  const envoyer = async (texte) => {
-    const t = String(texte ?? saisie).trim();
-    if (!t || busy) return;
-    const avant = [...fil, { role: "user", text: t }];
-    setFil(avant); setSaisie(""); setBusy(true);
+  // Charger une conversation (sauf celle qu'on vient de créer en direct)
+  useEffect(() => {
+    if (!convId) { setFil([]); dejaCharge.current = null; return; }
+    if (dejaCharge.current === convId) return;
+    let vivant = true; setChargement(true);
+    supabase.from("mingoo_messages_v1").select("id, role, content, status, meta, created_at").eq("conversation_id", convId).order("created_at").limit(400)
+      .then(({ data, error }) => {
+        if (!vivant) return;
+        setChargement(false);
+        if (error) { toast("Conversation indisponible, réessaie dans un instant", "bad"); return; }
+        dejaCharge.current = convId;
+        setFil((data ?? []).map((m) => ({ id: m.id, role: m.role, text: m.content, statut: m.status, ...(m.meta ?? {}) })));
+      });
+    return () => { vivant = false; };
+  }, [convId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { bas.current?.scrollIntoView({ block: "end" }); }, [fil.length, busy]);
+  // Taille de la zone de saisie qui suit le texte
+  useEffect(() => { const z = zone.current; if (z) { z.style.height = "auto"; z.style.height = Math.min(z.scrollHeight, 200) + "px"; } }, [saisie]);
+
+  const lancerTour = useCallback(async (body, filAvant) => {
+    const ctrl = new AbortController(); arret.current = ctrl;
+    setBusy(true);
+    const tmp = { id: "encours", role: "assistant", text: "", steps: [], encours: true };
+    setFil([...filAvant, tmp]);
+    const maj = (f) => setFil((x) => x.map((m) => (m.id === "encours" ? { ...m, ...f(m) } : m)));
+    let nouvelle = null;
     try {
-      const r = await fn("a/chat", { workspace_id: ws.id, messages: avant.filter((m) => !m.erreur).slice(-ENVOYER).map(({ role, text }) => ({ role, text })) });
-      setFil([...avant, { role: "assistant", text: r.reply, steps: r.steps ?? [], links: r.links ?? [], creations: r.creations ?? [] }]);
+      await demander({ workspace_id: ws.id, ...body }, (e) => {
+        if (e.type === "start") {
+          if (!body.conversation_id) { nouvelle = e.conversation_id; dejaCharge.current = e.conversation_id; setParams({ c: e.conversation_id }, { replace: true }); majConversations(); }
+          if (e.user_message_id) setFil((x) => x.map((m) => (m.id === "moi-encours" ? { ...m, id: e.user_message_id } : m)));
+        } else if (e.type === "step") maj((m) => ({ steps: [...(m.steps ?? []), { tool: e.tool, label: e.label }] }));
+        else if (e.type === "delta") maj((m) => ({ text: m.text + e.text }));
+        else if (e.type === "done") maj(() => ({ id: e.message_id, encours: false, statut: e.status ?? "done", ...(e.meta ?? {}) }));
+        else if (e.type === "error") maj((m) => ({ id: e.message_id ?? "erreur-" + Date.now(), encours: false, statut: "error", text: (m.text ? m.text + "\n\n" : "") + e.message }));
+      }, ctrl.signal);
     } catch (e) {
-      setFil([...avant, { role: "assistant", text: e.message, erreur: true }]);
-    } finally { setBusy(false); setTimeout(() => zone.current?.focus(), 0); }
+      if (ctrl.signal.aborted) maj(() => ({ id: "arrete-" + Date.now(), encours: false, statut: "stopped" }));
+      else maj((m) => ({ id: "erreur-" + Date.now(), encours: false, statut: "error", text: (m.text ? m.text + "\n\n" : "") + e.message }));
+    } finally {
+      setBusy(false); arret.current = null;
+      if (!nouvelle) majConversations();
+      setTimeout(() => zone.current?.focus(), 0);
+    }
+  }, [ws.id, setParams]);
+
+  const envoyer = (texte = saisie) => {
+    const t = String(texte).trim();
+    if (!t || busy) return;
+    setSaisie("");
+    const avant = [...fil.filter((m) => !String(m.id).startsWith("erreur-")), { id: "moi-encours", role: "user", text: t }];
+    lancerTour({ conversation_id: convId ?? undefined, text: t }, avant);
   };
-  const lancer = (c) => {
+  const modifier = (m) => {
+    const t = edition?.texte?.trim();
+    if (!t || busy || !convId) return;
+    const i = fil.findIndex((x) => x.id === m.id);
+    setEdition(null);
+    lancerTour({ conversation_id: convId, text: t, edit_from: m.id }, [...fil.slice(0, i), { id: "moi-encours", role: "user", text: t }]);
+  };
+  const regenerer = () => {
+    if (busy || !convId) return;
+    const i = fil.map((m) => m.role).lastIndexOf("assistant");
+    lancerTour({ conversation_id: convId, regenerate: true }, i >= 0 ? fil.slice(0, i) : fil);
+  };
+  const construire = (c) => {
     try {
       if (c.type === "video") { localStorage.setItem("bingoo-video-idee", c.idee); nav("/explorer/motion"); return; }
       localStorage.setItem("bingoo-idee", JSON.stringify(ideeAGarder(c.idee, c.type, c.nom ? { nom: c.nom } : {})));
-    } catch { /* stockage indisponible : la page Créer reprendra sans l'idée */ }
+    } catch { /* stockage indisponible */ }
     nav("/explorer/idee");
   };
-  const dernier = [...fil].reverse().find((m) => m.role === "assistant" && !m.erreur);
+  const copier = (t) => navigator.clipboard?.writeText(t).then(() => toast("Réponse copiée", "good"), () => toast("Copie impossible", "bad"));
+  const dernierAssistant = [...fil].reverse().find((m) => m.role === "assistant" && !m.encours);
+  const vide = !convId && !fil.length;
+
+  const barre = (
+    <form onSubmit={(e) => { e.preventDefault(); envoyer(); }} className="rounded-[22px] border border-[#D9D9D9] bg-white p-2 shadow-[0_2px_14px_rgba(15,23,42,.06)] focus-within:border-[#1A1A1A]/40">
+      <textarea ref={zone} value={saisie} onChange={(e) => setSaisie(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); envoyer(); } }}
+        rows={1} maxLength={8000} placeholder="Demandez n'importe quoi à Mingoo..." aria-label="Message à Mingoo" autoFocus
+        className="block max-h-[200px] min-h-[48px] w-full resize-none bg-transparent px-3 py-3 text-[16px] leading-snug outline-none placeholder:text-[#9A9A9A]" />
+      <div className="flex items-end justify-between gap-2 px-1">
+        <div className="min-w-0 flex-1"><VoixStudio dernier={dernierAssistant ? { reponse: dernierAssistant.text } : null} ajouter={(t) => setSaisie((s) => (s ? s + " " : "") + t)} /></div>
+        {busy
+          ? <button type="button" onClick={() => arret.current?.abort()} aria-label="Arrêter la génération" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#1A1A1A] text-white hover:bg-[#333]"><span className="h-3 w-3 rounded-[2px] bg-white" /></button>
+          : <button type="submit" disabled={!saisie.trim()} aria-label="Envoyer" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#1A1A1A] text-white transition disabled:bg-[#D6D6D6]"><svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 19V5M5 12l7-7 7 7" /></svg></button>}
+      </div>
+    </form>
+  );
+
+  if (vide) return (
+    <div className="mx-auto flex min-h-[calc(100vh-140px)] w-full max-w-[760px] flex-col justify-center px-1 py-8">
+      <div className="mb-5 flex justify-center"><Logo height={56} /></div>
+      <h1 className="text-center text-[34px] font-black leading-[1.08] tracking-tight text-[#1A1A1A] sm:text-[46px]" style={{ fontFamily: "var(--font-titre)" }}>Donnez vie à vos ambitions.</h1>
+      <p className="mx-auto mt-3 max-w-[560px] text-center text-[16.5px] text-[#616161]">Mingoo, votre partenaire IA pour créer, lancer et développer votre business.</p>
+      <div className="mt-8">{barre}</div>
+      <div className="mt-4 flex flex-wrap justify-center gap-2">
+        {SUGGESTIONS.map(([label, debut]) => (
+          <button key={label} onClick={() => { setSaisie(debut); setTimeout(() => { const z = zone.current; if (z) { z.focus(); z.setSelectionRange(debut.length, debut.length); } }, 0); }}
+            className="rounded-full border border-[#E0E0E0] bg-white/70 px-3.5 py-1.5 text-[13.5px] font-medium text-[#4A4A4A] transition hover:border-[#1A1A1A]/30 hover:bg-white hover:text-[#1A1A1A]">{label}</button>
+        ))}
+      </div>
+    </div>
+  );
 
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-64px)] w-full max-w-3xl flex-col px-4 pb-4 pt-6 sm:px-6">
-      {!fil.length ? (
-        <div className="flex flex-1 flex-col justify-center py-10">
-          <img src="/mingoo.png" alt="" className="mb-4 h-14 w-14 rounded-2xl object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }} />
-          <h1 className="text-[30px] font-black leading-tight tracking-tight text-[#1A1A1A] sm:text-[38px]" style={{ fontFamily: "var(--font-titre)" }}>Qu'est-ce qu'on construit aujourd'hui ?</h1>
-          <p className="mt-2 max-w-xl text-[16px] text-[#616161]">Explique à Mingoo ce que tu veux accomplir. Il trouve l'idée, fait les calculs, crée ton site ou ton logiciel et cherche tes clients.</p>
-          <div className="mt-7 grid gap-2.5 sm:grid-cols-2">
-            {EXEMPLES.map(([titre, texte]) => (
-              <button key={titre} onClick={() => envoyer(texte)} className="rounded-xl border border-[#E3E3E3] bg-white p-3.5 text-left transition hover:border-[#1A1A1A]/40 hover:shadow-sm">
-                <span className="block text-[14px] font-semibold text-[#1A1A1A]">{titre}</span>
-                <span className="mt-1 block text-[13px] leading-snug text-[#6B6B6B]">{texte}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : (
-        <div className="flex-1 space-y-5 pb-4" aria-live="polite">
-          <div className="flex justify-end"><button onClick={() => { if (confirm("Effacer cette conversation sur cet appareil ? Les décisions confirmées restent en mémoire.")) setFil([]); }} className="text-[12.5px] text-[#6B6B6B] hover:text-[#1A1A1A] hover:underline">Nouvelle conversation</button></div>
-          {fil.map((m, i) => m.role === "user" ? (
-            <div key={i} className="flex justify-end"><p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-[#1A1A1A] px-4 py-2.5 text-[15px] leading-relaxed text-white">{m.text}</p></div>
-          ) : (
-            <div key={i} className="flex gap-3">
-              <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#D9F96B] text-[13px] font-black text-[#0B1B33]">M</span>
-              <div className="min-w-0 flex-1">
-                {!!m.steps?.length && <p className="mb-1.5 text-[12.5px] text-[#8A8A8A]">{[...new Set(m.steps.map((s) => s.label))].join(" · ")}</p>}
-                {m.erreur ? <p className="rounded-xl border border-[#F3C9C5] bg-[#FDF3F2] px-3.5 py-2.5 text-[14.5px] text-[#B42318]">{m.text}</p> : <Texte texte={m.text} />}
-                {!!m.creations?.length && m.creations.map((c, j) => (
-                  <div key={j} className="mt-3 rounded-xl border border-[#E3E3E3] bg-white p-3.5">
-                    <p className="text-[13px] font-semibold uppercase tracking-wide text-[#8A8A8A]">Prêt à construire {TYPE[c.type]}</p>
-                    <p className="mt-1 text-[14.5px] text-[#303030]">{c.nom ? <strong>{c.nom} — </strong> : null}{c.idee}</p>
-                    <button onClick={() => lancer(c)} className="mt-3 rounded-lg bg-[#1765E8] px-3.5 py-2 text-[14px] font-semibold text-white hover:brightness-110">Lancer la construction</button>
-                  </div>
-                ))}
-                {!!m.links?.length && <div className="mt-2.5 flex flex-wrap gap-2">{m.links.map((l) => <NavLink key={l.to} to={l.to} className="rounded-lg border border-[#E3E3E3] bg-white px-3 py-1.5 text-[13px] font-semibold text-[#1A1A1A] hover:border-[#1A1A1A]/40">{l.label} →</NavLink>)}</div>}
+    <div className="mx-auto flex min-h-[calc(100vh-110px)] w-full max-w-[760px] flex-col">
+      <div className="flex-1 space-y-6 pb-6 pt-2" aria-live="polite" aria-busy={busy}>
+        {chargement && <p className="py-10 text-center text-[14px] text-[#8A8A8A]">Chargement de la conversation…</p>}
+        {fil.map((m) => m.role === "user" ? (
+          <div key={m.id} className="group flex flex-col items-end">
+            {edition?.id === m.id ? (
+              <div className="w-full max-w-[85%] rounded-2xl border border-[#D6D6D6] bg-white p-2">
+                <textarea value={edition.texte} onChange={(e) => setEdition({ ...edition, texte: e.target.value })} rows={3} aria-label="Modifier le message" className="w-full resize-y bg-transparent px-2 py-1.5 text-[15px] outline-none" autoFocus />
+                <div className="flex justify-end gap-2"><button onClick={() => setEdition(null)} className="rounded-lg px-3 py-1.5 text-[13px] font-semibold text-[#616161] hover:bg-[#F2F2F2]">Annuler</button><button onClick={() => modifier(m)} className="rounded-lg bg-[#1A1A1A] px-3 py-1.5 text-[13px] font-semibold text-white">Envoyer</button></div>
               </div>
+            ) : <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-[#ECEEF2] px-4 py-2.5 text-[15px] leading-relaxed text-[#1A1A1A]">{m.text}</p>}
+            {!busy && edition?.id !== m.id && /^[0-9a-f-]{36}$/.test(m.id) && <button onClick={() => setEdition({ id: m.id, texte: m.text })} className="mt-1 text-[12px] text-[#8A8A8A] opacity-0 transition hover:text-[#1A1A1A] focus:opacity-100 group-hover:opacity-100">Modifier</button>}
+          </div>
+        ) : (
+          <div key={m.id} className="flex gap-3">
+            <Logo height={32} className="mt-0.5" />
+            <div className="min-w-0 flex-1">
+              {!!m.steps?.length && <p className="mb-1.5 text-[12.5px] text-[#8A8A8A]">{[...new Set(m.steps.map((s) => s.label))].join(" · ")}{m.encours ? "…" : ""}</p>}
+              {m.encours && !m.text ? <p className="flex items-center gap-1.5 py-1 text-[14px] text-[#6B6B6B]" role="status"><span className="inline-block h-2 w-2 animate-pulse rounded-full bg-[#1A1A1A]" />Mingoo réfléchit</p>
+                : m.statut === "error" ? <div className="rounded-xl border border-[#F3C9C5] bg-[#FDF3F2] px-3.5 py-2.5 text-[14.5px] text-[#B42318]"><Texte texte={m.text} /></div>
+                  : <Texte texte={m.text} />}
+              {m.statut === "stopped" && <p className="mt-1.5 text-[12.5px] italic text-[#8A8A8A]">Génération arrêtée.</p>}
+              {!!m.sources?.length && <div className="mt-3"><p className="mb-1 text-[12px] font-semibold uppercase tracking-wide text-[#8A8A8A]">Sources</p><div className="flex flex-wrap gap-1.5">{m.sources.map((s) => <a key={s.url} href={s.url} target="_blank" rel="noopener noreferrer" title={s.url} className="max-w-[260px] truncate rounded-md border border-[#E3E3E3] bg-white px-2 py-1 text-[12.5px] text-[#303030] hover:border-[#1A1A1A]/30">{s.title || new URL(s.url).hostname}</a>)}</div></div>}
+              {!!m.creations?.length && m.creations.map((c, j) => (
+                <div key={j} className="mt-3 rounded-xl border border-[#E3E3E3] bg-white p-3.5">
+                  <p className="text-[12px] font-semibold uppercase tracking-wide text-[#8A8A8A]">Prêt à construire {TYPE[c.type]}</p>
+                  <p className="mt-1 text-[14.5px] text-[#303030]">{c.nom ? <strong>{c.nom} — </strong> : null}{c.idee}</p>
+                  <button onClick={() => construire(c)} className="mt-3 rounded-lg bg-[#1765E8] px-3.5 py-2 text-[14px] font-semibold text-white hover:brightness-110">Lancer la construction</button>
+                </div>
+              ))}
+              {!!m.links?.length && <div className="mt-2.5 flex flex-wrap gap-2">{m.links.map((l) => <NavLink key={l.to} to={l.to} className="rounded-lg border border-[#E3E3E3] bg-white px-3 py-1.5 text-[13px] font-semibold text-[#1A1A1A] hover:border-[#1A1A1A]/40">{l.label} →</NavLink>)}</div>}
+              {!m.encours && m.text && <div className="mt-2 flex gap-3 text-[12.5px] text-[#8A8A8A]">
+                <button onClick={() => copier(m.text)} className="hover:text-[#1A1A1A]">Copier</button>
+                {m === dernierAssistant && !busy && convId && <button onClick={regenerer} className="hover:text-[#1A1A1A]">Régénérer</button>}
+              </div>}
             </div>
-          ))}
-          {busy && <div className="flex items-center gap-3"><span className="grid h-8 w-8 place-items-center rounded-full bg-[#D9F96B] text-[13px] font-black text-[#0B1B33]">M</span><span className="text-[14px] text-[#6B6B6B]">Mingoo travaille…</span></div>}
-          <div ref={bas} />
-        </div>
-      )}
-      <div className="sticky bottom-0 bg-gradient-to-t from-[var(--paper,#F7F7F5)] via-[var(--paper,#F7F7F5)] to-transparent pt-3">
-        <VoixStudio dernier={dernier ? { reponse: dernier.text } : null} ajouter={(t) => setSaisie((s) => (s ? s + " " : "") + t)} />
-        <form onSubmit={(e) => { e.preventDefault(); envoyer(); }} className="flex items-end gap-2 rounded-2xl border border-[#D6D6D6] bg-white p-2 shadow-sm focus-within:border-[#1A1A1A]/50">
-          <textarea ref={zone} value={saisie} onChange={(e) => setSaisie(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); envoyer(); } }}
-            rows={1} maxLength={4000} placeholder="Demande ce que tu veux à Mingoo…" aria-label="Message à Mingoo"
-            className="max-h-40 min-h-[44px] flex-1 resize-none bg-transparent px-2 py-2.5 text-[15px] outline-none placeholder:text-[#9A9A9A]" />
-          <button type="submit" disabled={busy || !saisie.trim()} className="h-11 rounded-xl bg-[#1A1A1A] px-4 text-[14px] font-semibold text-white disabled:opacity-35">Envoyer</button>
-        </form>
-        <p className="mt-1.5 text-center text-[11.5px] text-[#8A8A8A]">Pour que Mingoo retienne une décision partout : « Je confirme le budget : 500 € ».</p>
+          </div>
+        ))}
+        <div ref={bas} />
+      </div>
+      <div className="sticky bottom-0 -mx-1 bg-gradient-to-t from-[#F3F7FC] via-[#F3F7FC] to-transparent px-1 pb-3 pt-4">
+        {barre}
+        <p className="mt-1.5 text-center text-[11.5px] text-[#8A8A8A]">Mingoo peut se tromper : vérifie les informations importantes. Pour qu'il retienne une décision : « Je confirme le budget : 500 € ».</p>
       </div>
     </div>
   );

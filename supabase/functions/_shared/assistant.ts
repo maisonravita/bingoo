@@ -8,7 +8,7 @@ import { admin, aiGuard, aiRecord, env, log, type Workspace } from "./core.ts";
 
 type Msg = { role: "user" | "assistant"; content: unknown };
 export type Creation = { type: "site" | "saas" | "outil" | "blog" | "video"; idee: string; nom?: string };
-type Ctx = { ws: Workspace; auth: string; userId: string | null; steps: { tool: string; label: string }[]; links: { label: string; to: string }[]; creations: Creation[] };
+export type Ctx = { ws: Workspace; auth: string; userId: string | null; steps: { tool: string; label: string }[]; links: { label: string; to: string }[]; creations: Creation[] };
 
 const FN = (path: string) => `${env("SUPABASE_URL")}/functions/v1/${path}`;
 
@@ -36,7 +36,7 @@ const HYP = { type: "object", description: "Hypothèses d'un scénario. Montants
   ["months","durée simulée, 1 à 60"],["taxBps","impôt simplifié sur résultat positif"],["arrMultipleBps","multiple de l'ARR pour la valeur indicative (30000 = ×3)"],
 ].map(([k,d])=>[k,{type:"integer",description:d}])), required: ["sales","price","variable","fixed","advertising","attributedRevenue","acquired","subscribers","subscription","subscriberCost","churnBps","growthBps","cash","startup","apiCalls","apiMicros","months","taxBps","arrMultipleBps"] };
 
-const TOOLS = [
+export const TOOLS = [
   { name: "mon_entreprise", description: "Ce que Mingoo sait de l'entreprise du membre : nom, offre, zone, formule, et les décisions qu'il a confirmées dans ses projets. À appeler dès que la réponse dépend de son entreprise, de ses objectifs ou de ses choix passés.", input_schema: { type: "object", properties: {} } },
   { name: "mes_projets", description: "Liste les sites, SaaS, apps web, blogs et vidéos déjà créés par le membre dans Bingoo!, avec leur statut.", input_schema: { type: "object", properties: {} } },
   { name: "projection_financiere", description: "Calcule exactement trois scénarios (pessimiste, central, optimiste) mois par mois : chiffre d'affaires, marges, résultat, trésorerie, besoin de financement, seuil de rentabilité, CAC, ROAS, LTV, MRR, ARR. Mets 0 pour ce qui ne s'applique pas. Les hypothèses viennent du membre ou sont annoncées comme des hypothèses à valider.", input_schema: { type: "object", properties: { pessimistic: HYP, baseline: HYP, optimistic: HYP }, required: ["pessimistic","baseline","optimistic"] } },
@@ -59,7 +59,7 @@ const TOOLS = [
 const STATUS = ["nouveau", "pret", "sans_email", "a_valider", "envoye", "repondu", "rdv", "client", "refus"];
 
 // deno-lint-ignore no-explicit-any
-async function runTool(ctx: Ctx, name: string, i: any): Promise<unknown> {
+export async function runTool(ctx: Ctx, name: string, i: any): Promise<unknown> {
   const ws = ctx.ws;
   switch (name) {
     case "mon_entreprise": {
@@ -179,7 +179,7 @@ async function runTool(ctx: Ctx, name: string, i: any): Promise<unknown> {
 }
 
 // Ce que le membre voit pendant que Mingoo travaille
-const LABELS: Record<string, string> = {
+export const LABELS: Record<string, string> = {
   mon_entreprise: "Mingoo relit ce qu'il sait de ton entreprise", mes_projets: "Mingoo regarde tes projets", projection_financiere: "Mingoo calcule tes projections",
   preparer_creation: "Mingoo prépare la création", web_search: "Mingoo cherche sur le web",
   etat_espace: "Mingoo regarde ton espace", radar_opportunites: "Mingoo regarde le Radar", radar_scanner: "Mingoo relance le Radar",

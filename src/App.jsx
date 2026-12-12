@@ -68,12 +68,12 @@ function Gate() {
   // Compte créé juste après avoir écrit une idée ou une adresse sur l'accueil : on file droit à la construction
   if ((!ws || !ws.onboarded) && departEnAttente()) return <EspaceDepart vers={departEnAttente()} />;
   // Compte tout neuf sans idée en attente : son espace est préparé et il arrive sur « Mon espace » (plus l'ancien « Quel est ton SaaS ? »)
-  if (!ws || !ws.onboarded) return <EspaceDepart vers="/explorer/projets" />;
+  if (!ws || !ws.onboarded) return <EspaceDepart vers="/explorer/mingoo" />;
   return (
     <Layout>
       <ErrorBoundary resetKey={loc.pathname}>
       <Routes>
-        <Route path="/" element={<Navigate to="/explorer/projets" replace />} />
+        <Route path="/" element={<Navigate to="/explorer/mingoo" replace />} />
         <Route path="/reglages" element={<Parametres />} />
         <Route path="/equipe" element={<Equipe />} />
         <Route path="/explorer" element={<Explorer />} />
@@ -82,7 +82,7 @@ function Gate() {
         <Route path="/aide" element={<Aide />} />
         <Route path="/abonnement" element={<Abonnement />} />
         {/* Les pages de l'ancien Bingoo (prospection) ont été retirées : tout le reste renvoie vers son SaaS */}
-        <Route path="*" element={<Navigate to="/explorer/projets" replace />} />
+        <Route path="*" element={<Navigate to="/explorer/mingoo" replace />} />
       </Routes>
       </ErrorBoundary>
     </Layout>

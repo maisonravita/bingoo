@@ -21,6 +21,7 @@ const VideoPub = lazy(() => charger(() => import("../components/VideoPub")));
 const Revelation = lazy(() => charger(() => import("./Revelation")));
 const Modeles = lazy(() => charger(() => import("./Modeles")));
 const MesProjets = lazy(() => charger(() => import("./MesProjets")));
+const MingooPage = lazy(() => charger(() => import("./Mingoo")));
 const MonSaas = lazy(() => charger(() => import("./MonSaas")));
 const ApplisMobiles = lazy(() => charger(() => import("../components/ApplisMobiles")));
 const IdeePage = lazy(() => charger(() => import("./Idee")));
@@ -85,6 +86,8 @@ export default function Explorer({ domaine: fixe }) {
   if (d === "revelation") return <Suspense fallback={null}><Revelation paramsDe={paramsDe} /></Suspense>;
   // L'espace de son SaaS : accueil, atelier (plein écran), premiers clients, vidéo pub, réglages, dossier
   // Mes projets : tous les projets du membre (gratuit ou payant), l'atelier s'ouvre sur celui qu'il choisit
+  // 12 déc. 2026 : Mingoo, la conversation au centre de Bingoo!
+  if (d === "mingoo" && ws) return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><MingooPage /></Suspense>;
   if (d === "projets" && ws) return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><MesProjets /></Suspense>;
   // L'espace d'un projet (gratuit ou payant : les limites de l'offre sont vérifiées par le serveur à chaque action)
   if (["mon-saas", "nouveau", "atelier", "clients", "methodes", "tiktok", "video", "reglages-saas", "dossier"].includes(d) && ws) return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><MonSaas page={d} /></Suspense>;

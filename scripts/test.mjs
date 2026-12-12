@@ -14,6 +14,8 @@ const entry = `
 export { aiCtx,setAi,withMissionCost } from "./${S}/ai-ctx.ts";
 export { currentDestinations,publicFields } from "./${S}/connexions.ts";
 export { chooseAssistantRoute,runAssistantRoute,ProviderBusy } from "./${S}/mingoo-routing.ts";
+export { sse, assemble } from "./${S}/mingoo-stream.ts";
+export { TOOLS as MINGOO_TOOLS, system as mingooSystem } from "./${S}/assistant.ts";
 export { fileMemoire, intentionMemoire } from "./src/lib/studioMemoire.js";
 export { studioDecisions } from "./${S}/mingoo-studio-plan.ts";
 export { memoryTurn } from "./${S}/mingoo-chat-memory.ts";
@@ -746,6 +748,47 @@ await test("le moteur comprend les suggestions du chat et ne laisse jamais sans 
     assert.ok(r.ops?.length || r.question || r.erreur || (r.inconnu && r.idees?.length), `${p} → ${JSON.stringify(r).slice(0, 120)}`);
   }
   assert.ok(analyser("Rends l'accroche plus chaleureuse", ctx).choix.every((c) => !/Chez Chez/.test(c.label)));
+});
+
+console.log("Mingoo en streaming");
+const flux = (events) => new ReadableStream({ start(c) { const e = new TextEncoder(); for (const x of events) c.enqueue(e.encode(x)); c.close(); } });
+const ev = (o) => `event: ${o.type}\ndata: ${JSON.stringify(o)}\n\n`;
+await test("streaming : texte, outil et citations reconstitués, même découpés au milieu d'un événement", async () => {
+  const raw = [
+    ev({ type: "message_start", message: { usage: { input_tokens: 10, cache_read_input_tokens: 5 } } }),
+    ev({ type: "content_block_start", index: 0, content_block: { type: "text", text: "" } }),
+    ev({ type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "Bon" } }),
+    ev({ type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "jour" } }),
+    ev({ type: "content_block_delta", index: 0, delta: { type: "citations_delta", citation: { url: "https://insee.fr/x", title: "INSEE" } } }),
+    ev({ type: "content_block_stop", index: 0 }),
+    ev({ type: "content_block_start", index: 1, content_block: { type: "tool_use", id: "t1", name: "mes_projets", input: {} } }),
+    ev({ type: "content_block_delta", index: 1, delta: { type: "input_json_delta", partial_json: '{"a":' } }),
+    ev({ type: "content_block_delta", index: 1, delta: { type: "input_json_delta", partial_json: "1}" } }),
+    ev({ type: "content_block_stop", index: 1 }),
+    ev({ type: "message_delta", delta: { stop_reason: "tool_use" }, usage: { output_tokens: 7 } }),
+  ].join("");
+  const morceaux = []; for (let i = 0; i < raw.length; i += 37) morceaux.push(raw.slice(i, i + 37));
+  let vu = ""; const blocs = [];
+  const r = await T.assemble(T.sse(flux(morceaux)), (t) => { vu += t; }, (b) => blocs.push(b.type));
+  assert.equal(vu, "Bonjour");
+  assert.equal(r.content[0].text, "Bonjour");
+  assert.equal(r.content[0].citations[0].url, "https://insee.fr/x");
+  assert.deepEqual(r.content[1].input, { a: 1 });
+  assert.equal(r.content[1]._json, undefined);
+  assert.equal(r.stop_reason, "tool_use");
+  assert.equal(r.usage.output_tokens, 7); assert.equal(r.usage.input_tokens, 10);
+  assert.deepEqual(blocs, ["text", "tool_use"]);
+});
+await test("streaming : une erreur du fournisseur n'est jamais présentée comme une réponse", async () => {
+  await assert.rejects(T.assemble(T.sse(flux([ev({ type: "error", error: { message: "overloaded" } })])), () => {}, () => {}), /overloaded/);
+});
+await test("Mingoo : outils déclarés valides et consignes d'honnêteté présentes", () => {
+  const noms = T.MINGOO_TOOLS.map((t) => t.name);
+  assert.equal(new Set(noms).size, noms.length);
+  for (const n of ["mon_entreprise", "mes_projets", "projection_financiere", "preparer_creation", "web_search"]) assert.ok(noms.includes(n), n);
+  for (const t of T.MINGOO_TOOLS) if (!t.type) assert.equal(t.input_schema?.type, "object", t.name);
+  const s = T.mingooSystem({ name: "Test", profile: {} });
+  assert.match(s, /N'invente aucun chiffre/); assert.match(s, /pas encore disponible/); assert.match(s, /projection_financiere/);
 });
 
 await businessBench(T,test);
