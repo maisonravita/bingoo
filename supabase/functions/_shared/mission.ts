@@ -412,6 +412,24 @@ async function stepOnce(ws: Workspace, m: Mission) {
   return { phase: "fini", done: true, text: s.a_valider ? `${s.a_valider} e-mail${s.a_valider > 1 ? "s" : ""} prêt${s.a_valider > 1 ? "s" : ""} à valider.` : "Rien de plus à préparer pour l'instant." };
 }
 
+// A scheduled pass lasts at most 70 s between steps. Keep a margin for clock skew.
+// Compare the previous timestamp in the UPDATE, never in a separate read.
+export const pilotCooldownMs = 120000;
+export async function pilotSnapshot(db:typeof admin, candidate:Mission, claim:boolean, now=Date.now()) {
+  const prior=candidate.run_at;
+  if (claim && prior!=null && !(Date.parse(prior)<=now-pilotCooldownMs)) return null;
+  if (!claim && !prior) return null;
+  const table=db.from("missions");
+  const scope=(q:any)=>{
+    const active=q.eq("id",candidate.id).eq("workspace_id",candidate.workspace_id)
+      .eq("status","active").eq("auto",true).or("state.is.null,state.neq.erreur");
+    return prior==null ? active.is("run_at",null) : active.eq("run_at",prior);
+  };
+  const {data,error}=await scope(claim ? table.update({run_at:new Date(now).toISOString()}).select("*") : table.select("*")).maybeSingle();
+  if (error) throw new HttpError(503,"Impossible de vérifier la mission automatique");
+  return data as Mission|null;
+}
+
 /** Tâche planifiée : jours ouvrés, 8 h – 18 h, quelques missions par passage, budget de temps limité. */
 export async function missionPilotCron() {
   if (await (await import("./core.ts")).backgroundPaused()) return { pause: "Automatisations en pause" };
@@ -419,15 +437,26 @@ export async function missionPilotCron() {
   const h = Number(new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "numeric", hourCycle: "h23" }).format(new Date()));
   const dow = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", weekday: "short" }).format(new Date());
   if (["Sat", "Sun"].includes(dow) || h < 8 || h >= 18) return { skipped: "hors horaires" };
-  const { data } = await admin.from("missions").select("*").eq("status", "active").eq("auto", true).order("run_at", { ascending: true, nullsFirst: true }).limit(2);
+  const { data,error } = await admin.from("missions").select("*").eq("status", "active").eq("auto", true)
+    .or("state.is.null,state.neq.erreur")
+    .or("run_at.is.null,run_at.lte."+new Date(Date.now()-pilotCooldownMs).toISOString()).order("run_at", { ascending: true, nullsFirst: true }).limit(2);
+  if (error) throw new HttpError(503,"Lecture des missions indisponible");
   const t0 = Date.now(), out: unknown[] = [];
-  for (const m of (data ?? []) as Mission[]) {
-    await admin.from("missions").update({ run_at: new Date().toISOString() }).eq("id", m.id);
+  for (const candidate of (data ?? []) as Mission[]) {
+    if (Date.now()-t0>=70e3) break;
+    const m=await pilotSnapshot(admin,candidate,true);
+    if (!m) continue;
     const { data: ws } = await admin.from("workspaces").select("*").eq("id", m.workspace_id).single();
     if (!ws?.onboarded || !prospectionOk(ws) || (bgm === "clients" && ws.plan === "fondateur")) continue;
     setAi({ ws: ws.id });
     for (let i = 0; i < 3 && Date.now() - t0 < 70e3; i++) {
-      try { const r = await missionStep(ws as Workspace, m); out.push({ m: m.id, ...r }); if (r.done) break; }
+      try {
+        const fresh=await pilotSnapshot(admin,m,false);
+        if (!fresh || Date.now()-t0>=70e3) break;
+        const r = await missionStep(ws as Workspace, fresh);
+        out.push({ m: m.id, ...r });
+        if (r.done) break;
+      }
       catch (e) { console.error("mission pilot", m.id, e); break; }
     }
   }
