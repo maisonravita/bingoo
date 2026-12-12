@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 
 const S = "supabase/functions/_shared";
 const entry = `
+export { memoryTurn } from "./${S}/mingoo-chat-memory.ts";
 export { runToolsV1 } from "./${S}/mingoo-tools.ts";
 export { forecastV1 } from "./${S}/mingoo-finance.ts";
 export { quota } from "./${S}/core.ts";
@@ -91,6 +92,41 @@ await test("Mingoo : plan borné, lecture ciblée et données inertes", async ()
   assert.ok(!JSON.stringify(events).includes("restaurant"));
   await assert.rejects(T.runToolsV1([read],{...ctx,decisions:async()=>null}),{status:503});
   assert.equal(events[1].ok,false);
+});
+
+await test("Mémoire conversationnelle : confirmation, changement, conflit et relecture", async () => {
+  const rows=new Map();
+  let writes=0;
+  const store={
+    list:async()=>[...rows.values()].filter(r=>!r.obsolete),
+    find:async k=>rows.get(k),
+    save:async (topic,content,revision)=>{
+      if(rows.get(topic)?.revision!==revision) return false;
+      rows.set(topic,{topic,content,revision:String(++writes),obsolete:false});
+      return true;
+    }
+  };
+  const ask=text=>T.memoryTurn(text,store);
+  for(const s of ["Et si on passait à 12 € ?","Ne confirme pas le prix : 12 €","On hésite entre deux tarifs"])
+    assert.equal(await ask(s),null);
+  await ask("Je confirme le prix : 12 € ?");
+  assert.equal(writes,0);
+  await ask("Je confirme le prix : 9 €");
+  await ask("Je confirme Prix : 9 €");
+  await ask("Je confirme le prix : 12 €");
+  await ask("Je remplace le prix : 7 € par 12 €");
+  assert.equal(writes,1);
+  await ask("Je remplace le prix : 9 € par 10 €");
+  for(let i=0;i<60;i++) await ask("Parlons du logo "+i);
+  const reply=await ask("Qu’a-t-on décidé ?");
+  assert.match(reply,/prix — 10 €/);
+  assert.doesNotMatch(reply,/9 €|12 €/);
+  assert.equal(writes,2);
+  await assert.rejects(T.memoryTurn("Je confirme le logo : bleu",{...store,save:async()=>false}),{status:409});
+  rows.get("prix").obsolete=true;
+  await ask("Je confirme le prix : 12 €");
+  assert.equal(writes,2);
+  assert.match(await ask("Mes décisions"),/Aucune décision/);
 });
 
 await test("quota : une lecture impossible ne donne aucun droit, même en gratuit", async () => {
