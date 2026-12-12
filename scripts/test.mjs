@@ -68,7 +68,7 @@ const stubs = {
     b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({
       loader: "js",
       contents: a.path.includes("supabase")
-        ? "export function createClient(){const p=new Proxy(function(){},{get:(_,key)=>key==='storage'&&globalThis.quoteStorage?globalThis.quoteStorage:key==='from'?(table)=>{if(globalThis.salesFixture)return globalThis.salesFixture(table);if(!globalThis.quotaFixture)return p;const chain={select:()=>chain,eq:()=>chain,single:()=>globalThis.quotaFixture[table],gte:()=>globalThis.quotaFixture[table]};return chain}:p,apply:()=>p});return p}"
+        ? "export function createClient(){const p=new Proxy(function(){},{get:(_,key)=>key==='rpc'&&globalThis.registryRpc?globalThis.registryRpc:key==='storage'&&globalThis.quoteStorage?globalThis.quoteStorage:key==='from'?(table)=>{if(globalThis.salesFixture)return globalThis.salesFixture(table);if(!globalThis.quotaFixture)return p;const chain={select:()=>chain,eq:()=>chain,single:()=>globalThis.quotaFixture[table],gte:()=>globalThis.quotaFixture[table]};return chain}:p,apply:()=>p});return p}"
         : "export default { createTransport(){ return {} } }",
     }));
   },
@@ -78,17 +78,6 @@ const out = join(dir, "t.mjs");
 await build({ stdin: { contents: entry, resolveDir: process.cwd(), loader: "ts" }, bundle: true, format: "esm", platform: "node", outfile: out, plugins: [stubs], logLevel: "error",
   banner: { js: "globalThis.Deno={env:{get:()=>undefined}};" } });
 const T = await import(pathToFileURL(out).href);
-if(process.env.GITHUB_HEAD_REF==="mingoo-registre-v1"){
- try{
- const result=await T.lookupRegistry(T.registryTarget("restaurant à Lyon"),async url=>{
-   const res=await fetch(url,{headers:{accept:"application/json"},signal:AbortSignal.timeout(10000)});
-   const body=await res.json();
-   console.log("REGTEST",url.hostname,res.status,body.results?.length??body.length,JSON.stringify(Object.keys(body.results?.[0]?.matching_etablissements?.[0]??{})));
-   return body;
- });
- console.log("REGTEST leads",result.leads.length,result.error);
- }catch(e){console.log("REGTEST",e.message)}
-}
 
 let ok = 0, ko = 0;
 async function test(name, fn) {
@@ -786,6 +775,52 @@ await test("Mingoo v1 : création libre, impact, permissions et contexte cloison
   assert.equal(T.memoryScope("u","A").project_key,"@assistant");
   const duplicate=await T.mingooRun({ws:{id:"A"},missionRequested:true},"mission_creer",{});
   assert.match(duplicate.erreur,/déjà tentée/);
+});
+await test("Registre : commune exacte, codes NAF, établissements actifs et sociétés",async()=>{
+  const target=T.registryTarget("restaurant à Lyon");
+  assert.ok(target.job.naf.includes("56.10A"));
+  assert.equal(T.registryTarget("métier inconnu à Lyon"),null);
+  const place={siret:"12345678900011",libelle_commune:"LYON 2EME",code_postal:"69002",etat_administratif:"A",activite_principale:"56.10A"};
+  const row={siren:"123456789",nom_raison_sociale:"Exemple",nature_juridique:"5499",etat_administratif:"A",activite_principale:"56.10A",siege:place};
+  const town={nom:"Lyon",codesPostaux:["69002"]};
+  const result=await T.lookupRegistry(target,async url=>url.hostname==="geo.api.gouv.fr"?[town]:{results:[
+    row,{...row,etat_administratif:"C"},{...row,nature_juridique:"1000"},{...row,statut_diffusion:"P"},
+    ...[{etat_administratif:"F"},{libelle_commune:"Paris"},{code_postal:"75001"},{activite_principale:"00.00Z"}].map(x=>({...row,siege:{...place,...x}}))
+  ]});
+  assert.equal(result.leads.length,1);
+  assert.equal(result.leads[0].siret,place.siret);
+  assert.equal(T.localCompanies([row],town,target.job.naf,"Restauration","12345678900022").length,0);
+});
+await test("Registre : accès, quota, CRM vide, doublons, aucun démarchage ni rejeu",async()=>{
+  const ws={id:"ws",vat_rate:20,catalog:[{label:"Site",price:500,unit:"forfait"}]};
+  const old=globalThis.fetch;
+  let paid=false,used=0,known=false,calls=0;
+  globalThis.registryRpc=async()=>({data:paid});
+  globalThis.salesFixture=table=>{
+    const f={};const chain={select:()=>chain,eq:(k,v)=>{f[k]=v;return chain},ilike:()=>chain,in:()=>chain,order:()=>chain,
+      limit:()=>({data:[]}),or:()=>({data:known?[{siren:"123456789"}]:[]}),
+      single:()=>({data:{plan:"essai"}}),gte:()=>({count:used}),
+      insert:()=>{assert.equal(table,"activity");used++;return {};}};
+    return chain;
+  };
+  globalThis.fetch=async url=>{
+    calls++;
+    return {ok:true,json:async()=>url.hostname==="geo.api.gouv.fr"?[{nom:"Lyon",codesPostaux:["69002"]}]:{results:[{
+      siren:"123456789",nom_raison_sociale:"Test",nature_juridique:"5499",etat_administratif:"A",activite_principale:"56.10A",
+      siege:{siret:"12345678900011",libelle_commune:"LYON",code_postal:"69002",etat_administratif:"A"}
+    }]}};
+  };
+  globalThis.quoteStorage={from:()=>({upload:()=>({}),createSignedUrl:()=>({data:{signedUrl:"https://example.invalid/demo"}})})};
+  try{
+    const run=(allow=true)=>T.commercialFlow(ws,"Démo et offre pour restaurant à Lyon | Site | 1","u",allow);
+    assert.match((await run()).reply,/éligible/);paid=true;
+    await run(false);assert.equal(calls,0);
+    used=1000;assert.match((await run()).reply,/Quota/);assert.equal(calls,0);
+    used=0;const response=await run();
+    assert.equal(response.creations.length,1);assert.match(response.reply,/600,00/);assert.doesNotMatch(response.reply,/Bonjour|Enregistrer devis/);
+    assert.equal(calls,2);assert.equal(used,1);
+    known=true;assert.match((await T.commercialFlow(ws,"Trouve des restaurants à Lyon","u")).reply,/doublons/);
+  }finally{globalThis.fetch=old;delete globalThis.registryRpc;delete globalThis.salesFixture;delete globalThis.quoteStorage;}
 });
 await test("Parcours commercial : CRM, offre, reprise, opposition et ambiguïté",async()=>{
   const ws={id:"ws",vat_rate:20,catalog:[{label:"Site",price:500,unit:"forfait"}]};
