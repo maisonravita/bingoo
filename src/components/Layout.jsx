@@ -146,7 +146,7 @@ function MenuCompte({ ws, list, select, credits, invite, isAdmin, onAvis, onClos
       </div>
       <div className="mt-1.5 py-1">
         {!invite && <><L to="/explorer/reglages-saas">Réglages du projet</L><L to="/reglages">Paramètres</L><L to="/abonnement">Abonnement</L><L to="/abonnement#credits">Acheter des crédits</L>
-          {["business", "fondateur"].includes(ws.plan) && <L to="/equipe">Équipe</L>}{isAdmin && <L to="/admin">Administration</L>}</>}
+          {["business", "fondateur", "biz", "max"].includes(ws.plan) && <L to="/equipe">Équipe</L>}{isAdmin && <L to="/admin">Administration</L>}</>}
         <label className="flex items-center justify-between gap-3 rounded-lg px-3 py-1.5 text-[14.5px] hover:bg-paper">Langue
           <select aria-label="Langue du site" value={langueActuelle()} onChange={(e) => choisirLangue(e.target.value)} className="rounded-md border border-line bg-white px-2 py-1 text-[13px]">{LANGUES.map(([code, nom]) => <option key={code} value={code}>{nom}</option>)}</select>
         </label>
