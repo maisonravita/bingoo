@@ -18,7 +18,7 @@ export { studioDecisions } from "./${S}/mingoo-studio-plan.ts";
 export { memoryTurn } from "./${S}/mingoo-chat-memory.ts";
 export { runToolsV1 } from "./${S}/mingoo-tools.ts";
 export { forecastV1 } from "./${S}/mingoo-finance.ts";
-export { quota } from "./${S}/core.ts";
+export { quota, checkedCost } from "./${S}/core.ts";
 export { humanize } from "./${S}/playbooks.ts";
 export { siteSignals } from "./${S}/sitesignals.ts";
 export { stripQuoted, OPT_OUT } from "./${S}/pro.ts";
@@ -242,6 +242,14 @@ await test("Connecteurs : révocation, collection et champs sensibles imbriqués
   assert.deepEqual(allowed([base]),[]);
   const fields={nom:"Alice",contacts:[{ville:"Paris",access_token:"x",apiKey:"x",_id:"x",mot_de_passe:"x",deep:{cookie:"x",authorization:"x"}}]};
   assert.deepEqual(T.publicFields(fields),{nom:"Alice",contacts:[{ville:"Paris",deep:{}}]});
+});
+
+await test("Budget IA : distinguer zéro, absence et erreur de calcul",()=>{
+  assert.equal(T.checkedCost(0,null),0);
+  assert.equal(T.checkedCost("0.013",null),0.013);
+  for(const x of [null,undefined,NaN,Infinity,-1,""," ",false,{},[]])
+    assert.throws(()=>T.checkedCost(x,null),{status:503});
+  assert.throws(()=>T.checkedCost(0,{}),{status:503});
 });
 
 await test("quota : une lecture impossible ne donne aucun droit, même en gratuit", async () => {
