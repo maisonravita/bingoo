@@ -11,6 +11,8 @@ import assert from "node:assert/strict";
 
 const S = "supabase/functions/_shared";
 const entry = `
+export { commercialFlow } from "./${S}/mingoo-commercial.ts";
+export { demoContent } from "./${S}/mingoo-demo.ts";
 export { quoteRow,reviewQuote,reviewCommand } from "./${S}/mingoo-quote-review.ts";
 export { quotePDF } from "./${S}/mingoo-quote-pdf.ts";
 export { salesCommand,salesDraft,salesReply } from "./${S}/mingoo-sales.ts";
@@ -772,6 +774,41 @@ await test("Mingoo v1 : création libre, impact, permissions et contexte cloison
   assert.equal(T.memoryScope("u","A").project_key,"@assistant");
   const duplicate=await T.mingooRun({ws:{id:"A"},missionRequested:true},"mission_creer",{});
   assert.match(duplicate.erreur,/déjà tentée/);
+});
+await test("Parcours commercial : CRM, offre, reprise, opposition et ambiguïté",async()=>{
+  const ws={id:"ws",vat_rate:20,catalog:[{label:"Site",price:500,unit:"forfait"}]};
+  const item={id:"00000000-0000-4000-a000-000000000001",name:"Test",activity:"Restauration",city:"Lyon",email:"test@example.invalid",status:"pret"};
+  let rows=[item],block=false,zone=false,uploads=0;
+  globalThis.salesFixture=table=>{
+    const f={};
+    const chain={select:()=>chain,eq:(k,v)=>{f[k]=v;return chain},ilike:(k,v)=>{f[k]=v;return chain},or:()=>chain,in:()=>chain,order:()=>chain,
+      limit:()=>{
+        if(table!=="suppressions"&&f.workspace_id!=="ws")throw Error("isolation");
+        if(table==="suppressions"&&block)return {data:[{}]};
+        if(table!=="prospects"||f.status)return {data:[]};
+        if(f.activity)zone=f.city==="Lyon";
+        return {data:f.name?[]:rows};
+      }};
+    return chain;
+  };
+  globalThis.quoteStorage={from:()=>({upload:()=>{uploads++;return {}},createSignedUrl:()=>({data:{signedUrl:"https://example.invalid/demo"}})})};
+  const run=()=>T.commercialFlow(ws,"Démo et offre pour restauration à Lyon | Site | 1","u");
+  try{
+    const f=await run();
+    assert.ok(zone);assert.equal(f.creations.length,1);assert.match(f.reply,/600,00/);
+    assert.match(f.reply,/Télécharger/);assert.doesNotMatch(f.creations[0].idee,/@/);
+    rows=[item,item];assert.match((await run()).reply,/Plusieurs/);
+    rows=[item];block=true;assert.equal((await run()).creations.length,0);assert.equal(uploads,1);
+    block=false;delete globalThis.quoteStorage;
+    const fallback=await run();assert.match(fallback.reply,/indisponible/);assert.match(fallback.reply,/600,00/);
+    assert.equal(fallback.creations.length,1);
+  }finally{delete globalThis.salesFixture;delete globalThis.quoteStorage}
+});
+await test("Démo : échappement, aucune donnée privée et aucune action externe",()=>{
+  const {html}=T.demoContent({name:"<script>alert(1)</script>",city:"Lyon",activity:"Informatique",email:"secret@example.invalid"});
+  assert.doesNotMatch(html,/<script|<form|secret@|https?:/);
+  assert.match(html,/Comparer les options/);
+  assert.ok(T.MINGOO_TOOLS.some(t=>t.name==="demo_et_offre"));
 });
 await test("Sales V2 : identité stable, commandes directes et PDF valide",async()=>{
   const ws={id:"ws",vat_rate:20},item={label:"Création",price:19.99,unit:"forfait"};
