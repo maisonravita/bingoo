@@ -107,13 +107,16 @@ function sourcesOf(content: Block[]): { url: string; title: string }[] {
 }
 
 /** Un tour de Mingoo en streaming. history : messages texte, le dernier est celui du membre. */
-export async function assistantStream(ws: Workspace, auth: string, userId: string, history: { role: string; text: string }[], emit: Emit, signal: AbortSignal) {
+// deno-lint-ignore no-explicit-any
+export async function assistantStream(ws: Workspace, auth: string, userId: string, history: { role: string; text: string }[], emit: Emit, signal: AbortSignal, pieces: any[] = []) {
   const ctx: Ctx = { ws, auth, userId, steps: [], links: [], creations: [] };
   // deno-lint-ignore no-explicit-any
   const msgs: { role: string; content: any }[] = history.filter((m) => m.text?.trim()).slice(-12).map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.text).slice(0, 8000) }));
   while (msgs.length && msgs[0].role !== "user") msgs.shift();
   if (!msgs.length || msgs[msgs.length - 1].role !== "user") throw new HttpError(400, "Écris ta demande");
   const latest = String(msgs[msgs.length - 1].content);
+  // Pièces jointes du dernier message : lues par le modèle avec le texte du membre
+  if (pieces.length) msgs[msgs.length - 1].content = [...pieces, { type: "text", text: latest || "Analyse ces fichiers." }];
   const route = chooseAssistantRoute(latest, { standard: env("ANTHROPIC_MODEL", "claude-sonnet-5-5"), fast: env("ANTHROPIC_FAST_MODEL", "claude-haiku-5-5"), advanced: env("MINGOO_ADVANCED_MODEL") });
   // Mise en cache des consignes et des outils : les tours suivants coûtent beaucoup moins cher
   const sys = [{ type: "text", text: system(ws), cache_control: { type: "ephemeral" } }];
@@ -178,9 +181,9 @@ export async function newConversation(ws: string, userId: string, firstText: str
 
 /** Derniers messages utiles pour le modèle (jamais toute la conversation). */
 export async function recentHistory(convId: string, limit = 12) {
-  const { data, error } = await msg().select("id, role, content, status").eq("conversation_id", convId).order("created_at", { ascending: false }).limit(limit);
+  const { data, error } = await msg().select("id, role, content, status, meta").eq("conversation_id", convId).order("created_at", { ascending: false }).limit(limit);
   if (error) throw new HttpError(503, "Conversation indisponible, réessaie");
-  return (data ?? []).reverse().filter((m) => m.status !== "error" && m.content.trim()).map((m) => ({ role: m.role, text: m.content }));
+  return (data ?? []).reverse().filter((m) => m.status !== "error" && (m.content.trim() || m.meta?.attachments?.length)).map((m) => ({ role: m.role, text: m.content || (m.meta?.attachments?.length ? "Voici mes fichiers." : ""), attachments: m.meta?.attachments ?? [] }));
 }
 
 /** Modifier un message ou régénérer : on retire ce message et tout ce qui suit, dans cette conversation seulement. */

@@ -15,6 +15,7 @@ export { aiCtx,setAi,withMissionCost } from "./${S}/ai-ctx.ts";
 export { currentDestinations,publicFields } from "./${S}/connexions.ts";
 export { chooseAssistantRoute,runAssistantRoute,ProviderBusy } from "./${S}/mingoo-routing.ts";
 export { sse, assemble } from "./${S}/mingoo-stream.ts";
+export { texteDocx, texteXlsx, lirePage, piecesValides } from "./${S}/mingoo-pj.ts";
 export { TOOLS as MINGOO_TOOLS, system as mingooSystem } from "./${S}/assistant.ts";
 export { fileMemoire, intentionMemoire } from "./src/lib/studioMemoire.js";
 export { studioDecisions } from "./${S}/mingoo-studio-plan.ts";
@@ -50,6 +51,7 @@ export { modeleDe, specReservation, specDevis, specEcriture, specCrm, specProjet
 const stubs = {
   name: "stubs",
   setup(b) {
+    b.onResolve({ filter: /^npm:fflate/ }, () => ({ path: join(process.cwd(), "node_modules/fflate/esm/index.mjs") }));
     b.onResolve({ filter: /^npm:/ }, (a) => ({ path: a.path, namespace: "stub" }));
     b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({
       loader: "js",
@@ -790,6 +792,28 @@ await test("Mingoo : outils déclarés valides et consignes d'honnêteté prése
   for (const t of T.MINGOO_TOOLS) if (!t.type) assert.equal(t.input_schema?.type, "object", t.name);
   const s = T.mingooSystem({ name: "Test", profile: {} });
   assert.match(s, /N'invente aucun chiffre/); assert.match(s, /pas encore disponible/); assert.match(s, /projection_financiere/);
+});
+
+console.log("Pièces jointes et liens");
+await test("pièces jointes : Word et Excel lus en texte, balises externes neutralisées", async () => {
+  const { zipSync, strToU8 } = await import("fflate");
+  const docx = zipSync({ "word/document.xml": strToU8('<w:document><w:body><w:p><w:r><w:t>Chiffre 2026 : 12 000 &amp; plus</w:t></w:r></w:p><w:p><w:r><w:t>Objectif</w:t></w:r></w:p></w:body></w:document>') });
+  assert.equal(T.texteDocx(docx), "Chiffre 2026 : 12 000 & plus\nObjectif");
+  const xlsx = zipSync({ "xl/sharedStrings.xml": strToU8("<sst><si><t>Produit</t></si><si><t>Prix</t></si></sst>"), "xl/worksheets/sheet1.xml": strToU8('<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row><row r="2"><c r="A2"><v>3</v></c><c r="B2"><v>19.99</v></c></row></sheetData></worksheet>') });
+  assert.equal(T.texteXlsx(xlsx), "Feuille 1\nProduit ; Prix\n3 ; 19.99");
+});
+await test("pièces jointes : seuls les fichiers de ce membre dans cet espace sont acceptés", () => {
+  const ok = T.piecesValides([{ path: "ws1/u1/abc-devis.pdf", name: "devis.pdf", type: "application/pdf", size: 10 }], "ws1", "u1");
+  assert.equal(ok.length, 1);
+  assert.throws(() => T.piecesValides([{ path: "ws2/u1/x.pdf", type: "application/pdf" }], "ws1", "u1"), /non autorisé/);
+  assert.throws(() => T.piecesValides([{ path: "ws1/u2/x.pdf", type: "application/pdf" }], "ws1", "u1"), /non autorisé/);
+  assert.throws(() => T.piecesValides([{ path: "ws1/u1/../u2/x.pdf", type: "application/pdf" }], "ws1", "u1"), /non autorisé/);
+  assert.throws(() => T.piecesValides([{ path: "ws1/u1/x.exe", type: "application/x-msdownload" }], "ws1", "u1"), /pris en charge/);
+  assert.throws(() => T.piecesValides(new Array(5).fill({ path: "ws1/u1/a.pdf", type: "application/pdf" }), "ws1", "u1"), /4 fichiers/);
+});
+await test("liens : aucune adresse interne ni locale n'est lue", async () => {
+  for (const u of ["http://localhost:54321", "http://127.0.0.1/admin", "http://10.0.0.5", "http://192.168.1.1", "http://169.254.169.254/latest/meta-data", "ftp://exemple.fr", "http://intranet"])
+    assert.ok((await T.lirePage(u)).erreur, u);
 });
 
 console.log("Offres (prompt master)");

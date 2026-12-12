@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { NavLink, useNavigate, useSearchParams } from "react-router-dom";
-import { supabase } from "../lib/supabase";
+import { fn, supabase } from "../lib/supabase";
 import { useWs } from "../lib/ws";
 import { useToast } from "../components/ui";
 import { ideeAGarder } from "./Landing";
@@ -18,6 +18,20 @@ const SUGGESTIONS = [
   ["Créer une publicité", "Crée-moi une publicité pour "],
 ];
 const TYPE = { site: "le site", saas: "le SaaS", outil: "l'app web", blog: "le blog", video: "la vidéo" };
+// Pièces jointes : images, PDF, Word, Excel, texte (10 Mo, 4 par message). Envoyées dans un espace privé avant le message.
+const PAR_EXTENSION = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", txt: "text/plain", csv: "text/csv", md: "text/markdown", json: "application/json", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" };
+const typeDe = (f) => (Object.values(PAR_EXTENSION).includes(f.type) ? f.type : PAR_EXTENSION[String(f.name).split(".").pop().toLowerCase()] ?? f.type);
+const ACCEPT = ".pdf,.png,.jpg,.jpeg,.gif,.webp,.txt,.csv,.md,.json,.docx,.xlsx";
+const icone = (t) => (String(t).startsWith("image/") ? "🖼" : t === "application/pdf" ? "PDF" : /word/.test(t) ? "W" : /sheet|csv/.test(t) ? "X" : "TXT");
+function Pieces({ liste, retirer }) {
+  if (!liste?.length) return null;
+  return <div className="flex flex-wrap gap-1.5">{liste.map((p, i) => (
+    <span key={p.path ?? p.name + i} className={`inline-flex max-w-[240px] items-center gap-1.5 rounded-lg border px-2 py-1 text-[12.5px] ${p.statut === "erreur" ? "border-[#F3C9C5] bg-[#FDF3F2] text-[#B42318]" : "border-[#E3E3E3] bg-white text-[#303030]"}`} title={p.erreur ?? p.name}>
+      <span className="grid h-5 min-w-5 place-items-center rounded bg-[#EEF3FA] px-1 text-[9.5px] font-bold text-[#1765E8]">{icone(p.type)}</span>
+      <span className="truncate">{p.name}</span>{p.statut === "envoi" && <span className="text-[#8A8A8A]">…</span>}
+      {retirer && <button type="button" onClick={() => retirer(i)} aria-label={`Retirer ${p.name}`} className="ml-0.5 text-[#8A8A8A] hover:text-[#1A1A1A]">×</button>}
+    </span>))}</div>;
+}
 export const majConversations = () => { try { window.dispatchEvent(new Event("bingoo-conversations")); } catch { /* ancien navigateur */ } };
 
 // Mise en forme légère des réponses (gras, titres, listes, liens), sans HTML injecté
@@ -85,6 +99,8 @@ export default function Mingoo() {
   const [saisie, setSaisie] = useState("");
   const [busy, setBusy] = useState(false);
   const [edition, setEdition] = useState(null); // { id, texte }
+  const [pj, setPj] = useState([]); // pièces jointes en préparation
+  const fichier = useRef(null);
   const arret = useRef(null), bas = useRef(null), zone = useRef(null), dejaCharge = useRef(null);
 
   // Charger une conversation (sauf celle qu'on vient de créer en direct)
@@ -133,12 +149,30 @@ export default function Mingoo() {
     }
   }, [ws.id, setParams]);
 
+  const ajouterFichiers = async (files) => {
+    const liste = [...files].slice(0, Math.max(0, 4 - pj.length));
+    if (files.length > liste.length) toast("4 fichiers au maximum par message", "bad");
+    for (const f of liste) {
+      const type = typeDe(f), cle = Math.random().toString(36).slice(2);
+      setPj((x) => [...x, { cle, name: f.name, type, size: f.size, statut: "envoi" }]);
+      const maj = (o) => setPj((x) => x.map((p) => (p.cle === cle ? { ...p, ...o } : p)));
+      try {
+        if (f.size > 10 * 1024 * 1024) throw new Error("Fichier trop lourd : 10 Mo au maximum.");
+        const a = await fn("a/pj", { workspace_id: ws.id, name: f.name, type, size: f.size });
+        const { error } = await supabase.storage.from("mingoo-pj").uploadToSignedUrl(a.path, a.token, f, { contentType: type });
+        if (error) throw new Error("Envoi du fichier impossible, réessaie.");
+        maj({ statut: "ok", path: a.path });
+      } catch (e) { maj({ statut: "erreur", erreur: e.message }); toast(`${f.name} : ${e.message}`, "bad"); }
+    }
+  };
   const envoyer = (texte = saisie) => {
     const t = String(texte).trim();
-    if (!t || busy) return;
-    setSaisie("");
-    const avant = [...fil.filter((m) => !String(m.id).startsWith("erreur-")), { id: "moi-encours", role: "user", text: t }];
-    lancerTour({ conversation_id: convId ?? undefined, text: t }, avant);
+    const prets = pj.filter((p) => p.statut === "ok");
+    if ((!t && !prets.length) || busy || pj.some((p) => p.statut === "envoi")) return;
+    setSaisie(""); setPj([]);
+    const attachments = prets.map(({ path, name, type, size }) => ({ path, name, type, size }));
+    const avant = [...fil.filter((m) => !String(m.id).startsWith("erreur-")), { id: "moi-encours", role: "user", text: t, attachments }];
+    lancerTour({ conversation_id: convId ?? undefined, text: t, attachments }, avant);
   };
   const modifier = (m) => {
     const t = edition?.texte?.trim();
@@ -175,15 +209,18 @@ export default function Mingoo() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const barre = (
-    <form onSubmit={(e) => { e.preventDefault(); envoyer(); }} className="rounded-[22px] border border-[#D9D9D9] bg-white p-2 shadow-[0_2px_14px_rgba(15,23,42,.06)] focus-within:border-[#1765E8] focus-within:shadow-[0_0_0_3px_rgba(23,101,232,.12)]">
+    <form onSubmit={(e) => { e.preventDefault(); envoyer(); }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (e.dataTransfer.files?.length) ajouterFichiers(e.dataTransfer.files); }} onPaste={(e) => { const f = [...(e.clipboardData?.files ?? [])]; if (f.length) { e.preventDefault(); ajouterFichiers(f); } }} className="rounded-[22px] border border-[#D9D9D9] bg-white p-2 shadow-[0_2px_14px_rgba(15,23,42,.06)] focus-within:border-[#1765E8] focus-within:shadow-[0_0_0_3px_rgba(23,101,232,.12)]">
+      {pj.length > 0 && <div className="px-2 pt-1"><Pieces liste={pj} retirer={(i) => setPj((x) => x.filter((_, j) => j !== i))} /></div>}
       <textarea ref={zone} value={saisie} onChange={(e) => setSaisie(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); envoyer(); } }}
         rows={1} maxLength={8000} placeholder="Demandez n'importe quoi à Mingoo..." aria-label="Message à Mingoo" autoFocus
         className="block max-h-[200px] min-h-[48px] w-full resize-none border-0 bg-transparent px-3 py-3 text-[16px] leading-snug shadow-none outline-none ring-0 placeholder:text-[#9A9A9A] focus:border-0 focus:outline-none focus:ring-0 focus-visible:outline-none" />
       <div className="flex items-end justify-between gap-2 px-1">
+        <input ref={fichier} type="file" multiple accept={ACCEPT} className="hidden" onChange={(e) => { if (e.target.files?.length) ajouterFichiers(e.target.files); e.target.value = ""; }} />
+        <button type="button" onClick={() => fichier.current?.click()} aria-label="Joindre des fichiers (images, PDF, Word, Excel, texte)" title="Joindre des fichiers" className="mb-1 grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[#E0E0E0] text-[20px] leading-none text-[#3D3D3D] hover:bg-[#F3F3F3]">+</button>
         <div className="min-w-0 flex-1"><VoixStudio dernier={aLire ? { reponse: aLire.text } : null} ajouter={(t) => setSaisie((s) => (s ? s + " " : "") + t)} /></div>
         {busy
           ? <button type="button" onClick={() => arret.current?.abort()} aria-label="Arrêter la génération" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#1A1A1A] text-white hover:bg-[#333]"><span className="h-3 w-3 rounded-[2px] bg-white" /></button>
-          : <button type="submit" disabled={!saisie.trim()} aria-label="Envoyer" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#1A1A1A] text-white transition disabled:bg-[#D6D6D6]"><svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 19V5M5 12l7-7 7 7" /></svg></button>}
+          : <button type="submit" disabled={(!saisie.trim() && !pj.some((p) => p.statut === "ok")) || pj.some((p) => p.statut === "envoi")} aria-label="Envoyer" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#1A1A1A] text-white transition disabled:bg-[#D6D6D6]"><svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 19V5M5 12l7-7 7 7" /></svg></button>}
       </div>
     </form>
   );
@@ -220,7 +257,7 @@ export default function Mingoo() {
                 <textarea value={edition.texte} onChange={(e) => setEdition({ ...edition, texte: e.target.value })} rows={3} aria-label="Modifier le message" className="w-full resize-y bg-transparent px-2 py-1.5 text-[15px] outline-none" autoFocus />
                 <div className="flex justify-end gap-2"><button onClick={() => setEdition(null)} className="rounded-lg px-3 py-1.5 text-[13px] font-semibold text-[#616161] hover:bg-[#F2F2F2]">Annuler</button><button onClick={() => modifier(m)} className="rounded-lg bg-[#1A1A1A] px-3 py-1.5 text-[13px] font-semibold text-white">Envoyer</button></div>
               </div>
-            ) : <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-[#F3F3F3] px-4 py-2.5 text-[15px] leading-relaxed text-[#1A1A1A]">{m.text}</p>}
+            ) : <>{!!m.attachments?.length && <div className="mb-1.5 flex max-w-[85%] justify-end"><Pieces liste={m.attachments} /></div>}{m.text && <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-[#F3F3F3] px-4 py-2.5 text-[15px] leading-relaxed text-[#1A1A1A]">{m.text}</p>}</>}
             {!busy && edition?.id !== m.id && /^[0-9a-f-]{36}$/.test(m.id) && <button onClick={() => setEdition({ id: m.id, texte: m.text })} className="mt-1 text-[12px] text-[#8A8A8A] opacity-0 transition hover:text-[#1A1A1A] focus:opacity-100 group-hover:opacity-100">Modifier</button>}
           </div>
         ) : (
