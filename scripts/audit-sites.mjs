@@ -96,6 +96,13 @@ async function passage(navigateur, url, options) {
   try {
     const rep = await page.goto(url, { waitUntil: "load", timeout: 35000 });
     await page.waitForTimeout(2500);
+    // Création Bingoo! (cadre chargé après le gabarit, parfois plus de 2,5 s) : on attend que son contenu soit là, 15 s au plus,
+    // sinon on mesurerait la page vide qui l'entoure (12 déc. : h1 0 et contacts absents notés à tort)
+    if (/bingoo\.fr\/(s|app|#\/app)\/|#\/app\//.test(page.url())) {
+      await page.waitForFunction(() => { const f = [...document.querySelectorAll("iframe")].find((x) => x.getBoundingClientRect().width * x.getBoundingClientRect().height > innerWidth * innerHeight * 0.6);
+        try { return !!f && (f.contentDocument?.body?.innerText || "").trim().length > 80; } catch { return !!f; } }, null, { timeout: 15000 }).catch(() => null);
+      await page.waitForTimeout(1500); // formulaires et widgets ajoutés juste après le premier affichage
+    }
     const mesures = await page.evaluate(LIRE);
     mesures.parcours = await page.evaluate(mesuresParcours);
     // Site affiché dans un cadre qui occupe l'écran (c'est le cas des sites construits par Bingoo!, rendus en iframe srcdoc) :
@@ -148,8 +155,8 @@ async function auditer(navigateur, a) {
   const o = ordi.mesures, m = mob.mesures;
   return {
     url_finale: ordi.url_finale, https: ordi.url_finale.startsWith("https://"), statut_http: ordi.statut, fait_at: new Date().toISOString(),
-    ordinateur: { parcours: o.parcours, lcp_ms: o.lcp_ms, load_ms: o.load_ms, poids_ko: o.poids_ko, requetes: o.requetes, erreurs_console: o.erreurs_console },
-    mobile: { parcours: m.parcours, lcp_ms: m.lcp_ms, load_ms: m.load_ms, debordement: m.largeur_contenu > m.largeur_ecran + 2, largeur_contenu: m.largeur_contenu, largeur_ecran: m.largeur_ecran, viewport: m.viewport, petits_textes_pct: m.petits_textes_pct, petites_cibles: m.petites_cibles, cta_visible: m.cta_visible },
+    ordinateur: { parcours: o.parcours, lcp_ms: o.lcp_ms, load_ms: o.load_ms, poids_ko: o.poids_ko, requetes: o.requetes, erreurs_console: o.erreurs_console, erreurs_detail: o.erreurs_detail, cadre: !!o.cadre },
+    mobile: { parcours: m.parcours, lcp_ms: m.lcp_ms, load_ms: m.load_ms, debordement: m.largeur_contenu > m.largeur_ecran + 2, largeur_contenu: m.largeur_contenu, largeur_ecran: m.largeur_ecran, viewport: m.viewport, petits_textes_pct: m.petits_textes_pct, erreurs_detail: m.erreurs_detail, petites_cibles: m.petites_cibles, cta_visible: m.cta_visible },
     contenu: { titre: o.titre, description: o.description, h1: o.h1, lang: o.lang, images_sans_alt: o.images_sans_alt, images_lourdes: o.images_lourdes, contacts: o.contacts, cta_visible: o.cta_visible || m.cta_visible, annee_copyright: o.annee_copyright },
     liens, captures,
   };
