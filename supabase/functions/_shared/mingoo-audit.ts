@@ -49,6 +49,10 @@ export function constats(r: R): Constat[] {
   if (Number(x.images_sans_alt) > 0) c.push({ niveau: "conseil", axe: "Accessibilité", texte: "Des images n'ont pas de description pour les lecteurs d'écran et Google.", preuve: `${x.images_sans_alt} image(s) sans texte alternatif` });
   const an = Number(x.annee_copyright), cette = new Date().getFullYear();
   if (an && an <= cette - 2) c.push({ niveau: "conseil", axe: "Confiance", texte: "Le site semble ne plus être mis à jour.", preuve: `mention « © ${an} » en bas de page` });
+  for (const [vue, mesure] of [["Mobile",m.parcours],["Ordinateur",d.parcours]] as const) {
+    if (mesure?.sans_nom>0) c.push({niveau:"important",axe:"Accessibilité",texte:"Champ sans libellé détecté. Vérifier son nom accessible.",preuve:vue+" · "+mesure.sans_nom+" sur "+mesure.champs+" champ(s)"});
+    if (mesure?.absentes>0) c.push({niveau:"important",axe:"Fonctionnement",texte:"Destination de lien interne absente du rendu. Vérifier la navigation.",preuve:vue+" · "+mesure.absentes+" sur "+mesure.ancres+" ancre(s)"});
+  }
   const rang = { bloquant: 0, important: 1, conseil: 2 };
   return c.sort((a, b) => rang[a.niveau] - rang[b.niveau]);
 }
@@ -67,7 +71,8 @@ export function refonte(c: Constat[]) {
   if (axes.has("Fonctionnement")) p.push("Liens réparés et pages vérifiées une à une avant mise en ligne.");
   if (axes.has("Référencement")) p.push("Titre et description pour Google avec l'activité et la ville, un titre principal clair.");
   if (axes.has("Confiance")) p.push("HTTPS, informations à jour, avis et preuves visibles.");
-  if (axes.has("Accessibilité")) p.push("Images décrites et contrastes vérifiés.");
+  if (axes.has("Accessibilité") && c.some(k=>k.axe==="Accessibilité"&&!k.texte.startsWith("Champ"))) p.push("Images décrites et contrastes vérifiés.");
+  if(c.some(k=>k.texte.startsWith("Champ"))) p.push("Relier les champs à leurs libellés et vérifier le parcours au clavier.");
   return p.length ? p : ["Le site tient la route sur les points mesurés : proposer plutôt un rafraîchissement du design ou de nouvelles pages (réservation, avis, offres)."];
 }
 
@@ -99,7 +104,31 @@ async function lancerRobot(): Promise<boolean> {
   return r?.status === 204;
 }
 
-export async function auditReply(ws: Workspace, user: string, input: string, direct = true): Promise<string | null> {
+export type StudioFix={type:"site";nom:string;idee:string;auditId?:string};
+export function studioFix(url:string,r:R):StudioFix|null {
+  if(!r?.ordinateur||!r?.mobile||!r?.contenu||r.statut_http!==200)return null;
+  const issues=constats(r);
+  if(!issues.length)return null;
+  const axes=new Set(issues.map(x=>x.axe));
+  // Le moteur d’aperçu conserve 400 caractères. Garder les contrôles et les garde-fous en entier.
+  const steps:string[]=[];
+  if(axes.has("Mobile"))steps.push("Grille fluide à 390 et 1366 px, sans débordement");
+  if([r.mobile,r.ordinateur].some(v=>v.parcours?.absentes>0))steps.push("Relier les ancres");
+  if([r.mobile,r.ordinateur].some(v=>v.parcours?.sans_nom>0))steps.push("Un libellé par champ");
+  if(axes.has("Fonctionnement"))steps.push("Tester les liens");
+  if(axes.has("Vitesse"))steps.push("Alléger les médias");
+  if(axes.has("Conversion"))steps.push("Contact visible");
+  if(axes.has("Référencement"))steps.push("Titre, H1 et description");
+  if(axes.has("Confiance"))steps.push("Vérifier HTTPS et dates");
+  if(axes.has("Accessibilité"))steps.push("Vérifier alt et clavier");
+  const domain=new URL(url).hostname;
+  const rules="Brouillon de site non officiel. Conserver les fonctions. Sans copie, invention ni publication.";
+  const base=rules+" "+steps.join(". ")+".";
+  const suffix=" Pour "+domain+".";
+  return {type:"site",nom:"Refonte · "+domain,idee:base.length+suffix.length<=400?base+suffix:base};
+}
+
+export async function auditReply(ws: Workspace, user: string, input: string, direct = true, creations:StudioFix[]=[]): Promise<string | null> {
   const cmd = auditCommand(input);
   if (!cmd) return null;
   if (!direct) return "Écris directement la commande dans le chat pour lancer ou consulter un audit.";
@@ -107,7 +136,14 @@ export async function auditReply(ws: Workspace, user: string, input: string, dir
   try {
     if (cmd.op === "voir") {
       let q = table().select("id, nom, url, statut, resultat, erreur, demande_at").match({ workspace_id: ws.id, user_id: user }).order("demande_at", { ascending: false }).limit(1);
-      if (cmd.cible) q = UUID.test(cmd.cible) ? q.eq("prospect_id", cmd.cible) : q.ilike("nom", cmd.cible);
+      if (cmd.cible) {
+        if (/^https?:\/\//i.test(cmd.cible)) {
+          const site=publicPage(cmd.cible);
+          if(!site)return "Vérifie le lien public.";
+          q=q.eq("url",site.href);
+        } else if(UUID.test(cmd.cible))q=q.eq("prospect_id",cmd.cible);
+        else q=q.eq("nom",cmd.cible);
+      }
       const { data, error } = await q;
       if (error) throw error;
       const a = data?.[0];
@@ -119,7 +155,11 @@ export async function auditReply(ws: Workspace, user: string, input: string, dir
       if (a.statut === "erreur") return `L'audit de ${display(a.nom) || new URL(a.url).hostname} n'a pas abouti : ${display(a.erreur) || "site injoignable"}.`;
       const signe = async (p?: string) => p ? (await admin.storage.from("mingoo-audits").createSignedUrl(p, 3600)).data?.signedUrl : undefined;
       const caps = a.resultat?.captures ?? {};
-      return rapport(a, { ordinateur: await signe(caps.ordinateur), mobile: await signe(caps.mobile) });
+      if(a.statut!=="fait"||!a.resultat) return "Résultat incomplet. Aucune refonte préparée.";
+      const fix=studioFix(a.url,a.resultat);
+      if(fix) creations.push({...fix,auditId:a.id});
+      return rapport(a, { ordinateur: await signe(caps.ordinateur), mobile: await signe(caps.mobile) })+
+        (fix?"\n\nLe Studio peut créer un brouillon à partir des corrections mesurées. Le site d’origine reste inchangé.":"");
     }
     // Lancer : lien donné, ou fiche CRM avec un site
     let url = publicPage(cmd.cible)?.href ?? null, nom = "", prospect: string | null = null;
@@ -137,14 +177,14 @@ export async function auditReply(ws: Workspace, user: string, input: string, dir
     }
     // Un audit récent du même site est réutilisé (pas de double coût)
     const { data: recent } = await table().select("id, statut").match({ workspace_id: ws.id, user_id: user, url }).gte("demande_at", new Date(Date.now() - 864e5).toISOString()).in("statut", ["attente", "en_cours", "fait"]).limit(1);
-    if (recent?.length) return `Un audit de ce site a déjà été demandé dans les dernières 24 h (${recent[0].statut === "fait" ? "terminé" : "en cours"}). Écris « Résultat de l'audit » pour le voir.`;
+    if (recent?.length) return `Un audit de ce site a déjà été demandé dans les dernières 24 h (${recent[0].statut === "fait" ? "terminé" : "en cours"}). Écris « Résultat de l'audit de ${url} » pour le voir.`;
     await quota(ws.id, "site_audit", 10);
     const ev = await admin.from("activity").insert({ workspace_id: ws.id, kind: "site_audit", summary: "Mingoo · audit visuel" });
     if (ev.error) return "Décompte indisponible. Audit non lancé, réessaie dans un instant.";
     const { error } = await table().insert({ workspace_id: ws.id, user_id: user, prospect_id: prospect, nom: String(nom).slice(0, 120), url });
     if (error) throw error;
     const immediat = await lancerRobot();
-    return `Audit lancé pour ${display(nom) || new URL(url).hostname}. Un navigateur ouvre le site sur ordinateur et sur téléphone : vitesse, affichage mobile, liens, contacts, référencement, avec captures. ${immediat ? "Résultat dans 2 à 5 minutes" : "Résultat dans 10 à 15 minutes"} : écris « Résultat de l'audit ». Aucun formulaire n'est envoyé, aucune vérification anti-robot n'est contournée.`;
+    return `Audit lancé pour ${display(nom) || new URL(url).hostname}. Un navigateur ouvre le site sur ordinateur et sur téléphone : vitesse, affichage mobile, liens, contacts, référencement, avec captures. ${immediat ? "Résultat dans 2 à 5 minutes" : "Résultat dans 10 à 15 minutes"} : écris « Résultat de l'audit de ${url} ». Aucun formulaire n'est envoyé, aucune vérification anti-robot n'est contournée.`;
   } catch (e) {
     const m = e instanceof Error ? e.message : "";
     return /Limite du jour|abonnement|formule/i.test(m) ? m : "Audit indisponible pour le moment. Rien n'a été lancé, réessaie dans un instant.";

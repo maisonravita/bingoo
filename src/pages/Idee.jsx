@@ -1,8 +1,9 @@
+import { matchesIdea, ownsKey, slot, launchOnce, sharedPreview, rememberReturn, returnReport } from "../lib/repriseStudio";
 import { NOM_MASCOTTE } from "../lib/mascotte";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 const AppCadre = lazy(() => import("../components/AppCadre"));
 import { specApercuSaas } from "../lib/apercuSaas";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate, useLocation } from "react-router-dom";
 import { fn, supabase } from "../lib/supabase";
 import { useWs } from "../lib/ws";
 import { cx } from "../lib/utils";
@@ -31,7 +32,7 @@ const ecrire = (k, v) => { try { v == null ? localStorage.removeItem(k) : localS
 const actif = (ws) => ["active", "trialing", "past_due"].includes(ws?.plan_status);
 // Un SaaS demande Lancer (ou plus) ; un site, la formule Site ou n'importe quelle formule qui construit
 const paye = (ws, type) => ws?.plan === "fondateur" || (actif(ws) && (["explorer_pro", "lancer_pro", "business", "solo", "pro", "student", "entrepreneur", "biz", "max"].includes(ws?.plan) || (type === "site" && ws?.plan === "site")));
-const changerType = (idee, type) => { ecrire("bingoo-idee", { texte: idee.texte, titre: idee.titre, nom: idee.nom, source: idee.source, type, at: Date.now() }); window.location.reload(); };
+const changerType = (idee, type) => { ecrire(slot("bingoo-idee",idee.auditKey), { auditKey:idee.auditKey, texte: idee.texte, titre: idee.titre, nom: idee.nom, source: idee.source, type, at: Date.now() }); window.location.reload(); };
 const dollars = (n) => Number(n).toLocaleString("fr-FR", { maximumFractionDigits: 0 }) + " $";
 
 // Maquette de la page d'accueil d'un site : en-tête, accroche, bouton, services et prix (tirés de l'aperçu)
@@ -325,10 +326,22 @@ function Prix({ ws, type }) {
 }
 
 export default function Idee() {
+  const { ws, session }=useWs();
+  const location=useLocation();
+  const expected=returnReport(location,sessionStorage);
+  if(!ownsKey(expected,ws?.id,session?.user?.id)) return ws&&session?<Navigate to="/explorer/projets" replace />:null;
+  return <IdeeCourante key={JSON.stringify([expected,ws?.id,session?.user?.id])} expected={expected} />;
+}
+function IdeeCourante({expected}) {
   const { ws, session } = useWs();
   const nav = useNavigate();
   // La phrase décide du genre quand elle dit clairement « site » (voir typeVoulu)
-  const [idee] = useState(() => { const x = lire("bingoo-idee"); if (!x?.texte) return x; const t = typeVoulu(x.texte, x.type); if (t === x.type) return x; const y = { ...x, type: t, apercu: undefined, proches: undefined }; ecrire("bingoo-idee", y); return y; });
+  const ideaSlot=slot("bingoo-idee",expected);
+  const chantierSlot=slot(CLE_CHANTIER,expected);
+  const continuation={state:{auditKey:expected}};
+  const nomSource=t=>expected||t;
+  const [storedIdea] = useState(() => { const x = lire(ideaSlot); if (!x?.texte) return x; const t = typeVoulu(x.texte, x.type); if (t === x.type) return x; const y = { ...x, type: t, apercu: undefined, proches: undefined }; ecrire(ideaSlot, y); return y; });
+  const idee=matchesIdea(storedIdea,expected,ws?.id,session?.user?.id)?storedIdea:null;
   useEffect(() => { if (idee?.type === "video") nav("/explorer/motion", { replace: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [etat, setEtat] = useState("charge"), [r, setR] = useState(null), [err, setErr] = useState(null);
   const [reponses, setReponses] = useState([]), [choix, setChoix] = useState({}), [nom, setNom] = useState(""), [busy, setBusy] = useState(false);
@@ -353,7 +366,8 @@ export default function Idee() {
     setEtat("charge"); setErr(null);
     memoriserMingoo({ idee: idee?.texte, type: idee?.type, etape: "preparation-apercu", prochaine: "comprendre le projet et préparer une première direction" });
     try {
-      const x = await fn("r/saas-idee-apercu", { workspace_id: ws.id, texte: idee.texte, type: idee.type, reponses: rep, modele_site: idee.modele_site ?? null });
+      const x = await sharedPreview(localStorage,idee,rep,()=>fn("r/saas-idee-apercu", { workspace_id: ws.id, texte: idee.texte, type: idee.type, reponses: rep, modele_site: idee.modele_site ?? null }));
+      if(idee.auditKey && lire(ideaSlot)?.auditKey!==idee.auditKey){setEtat("erreur");setErr("Un autre projet a été ouvert. Reviens dans Mingoo pour reprendre ce rapport.");return;}
       // Les questions proposées par l'analyse sont des préférences, pas un péage UX :
       // Mingoo choisit seul la première option raisonnable et poursuit. L'utilisateur corrigera ensuite dans le Studio.
       const autoRep = !x.refus && x.questions?.length ? x.questions.map((q) => ({ q: q.q, r: q.choix?.[0] || "Laisser Mingoo choisir" })) : rep;
@@ -370,10 +384,10 @@ export default function Idee() {
         prochaine: x.refus ? "reformuler l'idée avec l'utilisateur" : x.questions ? "laisser l'utilisateur corriger seulement si nécessaire" : "construire directement et ouvrir l'atelier"
       });
       // Même idée déjà construite ou nommée sur cet appareil : on garde le nom choisi la première fois
-      if (x.apercu) { const garde = nomGarde(idee.texte), nomProjet = idee.nom || garde || x.apercu.nom; setNom(nomProjet); ecrire("bingoo-idee", { ...idee, ...(garde && !idee.nom ? { nom: garde } : {}), reponses: rep, apercu: x.apercu, proches: x.proches }); memoriserMingoo({ nom: nomProjet, reponses: rep, etape: "direction-prete", prochaine: "construire directement et ouvrir l'atelier" }); }
+      if (x.apercu) { const garde = nomGarde(nomSource(idee.texte)), nomProjet = idee.nom || garde || x.apercu.nom; setNom(nomProjet); ecrire(ideaSlot, { ...idee, ...(garde && !idee.nom ? { nom: garde } : {}), reponses: rep, apercu: x.apercu, proches: x.proches }); memoriserMingoo({ nom: nomProjet, reponses: rep, etape: "direction-prete", prochaine: "construire directement et ouvrir l'atelier" }); }
     } catch (e) { setErr(e.message); setEtat("erreur"); }
   };
-  useEffect(() => { if (idee?.texte && ws?.id) { if (idee.apercu?.nom) { setR({ apercu: idee.apercu, proches: idee.proches ?? [] }); setNom(idee.nom || idee.apercu.nom); setEtat("apercu"); } else charger(); } }, [ws?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (idee?.texte && ws?.id) { if (idee.apercu?.nom) { setR({ apercu: idee.apercu, proches: idee.proches ?? [] }); setNom((expected && nomGarde(expected)) || idee.nom || idee.apercu.nom); setEtat("apercu"); } else charger(); } }, [ws?.id, idee?.auditKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // Pas encore d'idée : on l'écrit ici même (avant, cette page était une impasse)
   const [fenetre, setFenetre] = useState(false);
   // Site : la page du modèle affiché est réécrite pour le client (une fois par modèle, gardée avec l'idée)
@@ -385,14 +399,14 @@ export default function Idee() {
     setEcritTextes(modeleVu);
     const resume = { nom: a0.nom, metier: a0.metier, pitch: a0.pitch, cible: a0.cible, cta: a0.cta, services: a0.services, points_forts: a0.points_forts, etapes: a0.etapes, modele_inspire: a0.modele_inspire === true };
     fn("r/saas-idee-textes-modele", { workspace_id: ws.id, modele_id: modeleVu, idee: idee.texte, apercu: resume })
-      .then((x) => { setR((y) => { const na = { ...y.apercu, textes_modeles: { ...(y.apercu.textes_modeles ?? {}), [modeleVu]: x?.textes ?? [] } }; ecrire("bingoo-idee", { ...(lire("bingoo-idee") ?? idee), apercu: na }); return { ...y, apercu: na }; }); }, () => {})
+      .then((x) => { setR((y) => { const na = { ...y.apercu, textes_modeles: { ...(y.apercu.textes_modeles ?? {}), [modeleVu]: x?.textes ?? [] } }; ecrire(ideaSlot, { ...(lire(ideaSlot) ?? idee), apercu: na }); return { ...y, apercu: na }; }); }, () => {})
       .finally(() => setEcritTextes((v) => (v === modeleVu ? null : v)));
   }, [etat, modeleVu, ws?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // Ta marque : couleur choisie (gardée avec l'idée) et logo de l'espace (envoyé une fois, repris partout)
   const [marque, setMarque] = useState(() => ({ couleur: idee?.marque?.couleur ?? null, logo: null }));
   const [envoiLogo, setEnvoiLogo] = useState(false);
   useEffect(() => { if (ws?.id && !estInvite(session)) lireLogoEspace(ws).then((l) => l?.url && setMarque((m) => (m.logo ? m : { ...m, logo: l.url, couleur: m.couleur ?? l.couleur ?? null }))); }, [ws?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const choisirCouleur = (c) => { setMarque((m) => ({ ...m, couleur: c })); ecrire("bingoo-idee", { ...(lire("bingoo-idee") ?? idee), marque: { couleur: c } }); };
+  const choisirCouleur = (c) => { setMarque((m) => ({ ...m, couleur: c })); ecrire(ideaSlot, { ...(lire(ideaSlot) ?? idee), marque: { couleur: c } }); };
   const choisirLogo = async (f) => {
     if (!f) return;
     if (estInvite(session) || !ws) { demanderCompte("Crée ton compte gratuit pour ajouter ton logo à ton projet."); return; }
@@ -405,7 +419,7 @@ export default function Idee() {
   // commerce de bouche, où Bingoo! n'invente jamais de photo). Gardées avec l'idée, envoyées à la construction.
   const [photos, setPhotos] = useState(() => (Array.isArray(idee?.photos) ? idee.photos : []));
   const [envoiPhotos, setEnvoiPhotos] = useState(false);
-  const garderPhotos = (l) => { setPhotos(l); ecrire("bingoo-idee", { ...(lire("bingoo-idee") ?? idee), photos: l }); };
+  const garderPhotos = (l) => { setPhotos(l); ecrire(ideaSlot, { ...(lire(ideaSlot) ?? idee), photos: l }); };
   const ajouterPhotos = async (fichiers) => {
     if (estInvite(session) || !ws) { demanderCompte("Crée ton compte gratuit pour ajouter tes photos."); return; }
     const place = 6 - photos.length; if (place <= 0) return;
@@ -432,27 +446,33 @@ export default function Idee() {
     if (!auto || etat !== "apercu" || !r?.apercu || lanceAuto.current || !idee?.texte) return;
     lanceAuto.current = true;
     // Un retour en arrière depuis l'atelier ne relance pas la construction : l'aperçu s'affiche
+    if(idee.auditKey){
+      if(lire(ideaSlot)?.auditKey!==idee.auditKey){setMontrer(true);return;}
+      launchOnce(localStorage,idee.auditKey,()=>lancer("idee")).catch(()=>setErr("Impossible de lancer la construction.")).finally(()=>setMontrer(true));
+      return;
+    }
     const cleAuto = `bingoo-auto-${idee.at ?? idee.texte}`;
     try { if (sessionStorage.getItem(cleAuto)) { setMontrer(true); return; } sessionStorage.setItem(cleAuto, "1"); } catch { /* stockage indisponible */ }
     Promise.resolve(lancer("idee")).catch(() => null).finally(() => setMontrer(true));
   }, [auto, etat, r]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!idee?.texte) return <IdeeVide />;
+  if (!idee?.texte) return expected?<Navigate to="/explorer/projets" replace />:<IdeeVide />;
 
   // Lancer : un compte, l'abonnement, puis la construction habituelle (questions, paiement, construction, vérification)
   const lancer = async (quoi, proche) => {
     if (estInvite(session) || !ws) { demanderCompte("Crée ton compte gratuit pour construire ton idée."); return; }
     const ap = avecMarque(r?.apercu, marque);
     if (quoi === "idee") {
-      garderNom(idee.texte, nom.trim() || ap.nom);
-      ecrire(`bingoo-reponses-${DOMAINE_IDEE}`, { nom: nom.trim() || ap.nom, clients: ap.cible, mieux: "", angle: null });
-      ecrire(CLE_CHANTIER, { idee: true, domaine: DOMAINE_IDEE, nom: nom.trim() || ap.nom, categorie: "", ws: ws.id, ideeTexte: idee.texte, type: idee.type, reponses: [...(idee.reponses ?? []), ...reponsesPlus(), ...(idee.type !== "site" ? reponsesPlan() : reponsesSite())], apercu: { ...ap, photos_membre: photos, nom: nom.trim() || ap.nom, ...(idee.type === "site" && planSite.demande ? { demande: planSite.demande } : {}), ...(idee.type !== "site" && retires.length ? { ecrans: ap.ecrans.filter((e) => !retires.includes(e.titre)) } : {}) }, source: idee.source ?? null });
+      garderNom(nomSource(idee.texte), nom.trim() || ap.nom);
+      ecrire(slot(`bingoo-reponses-${DOMAINE_IDEE}`,expected), { nom: nom.trim() || ap.nom, clients: ap.cible, mieux: "", angle: null });
+      ecrire(chantierSlot, { idee: true, domaine: DOMAINE_IDEE, nom: nom.trim() || ap.nom, categorie: "", ws: ws.id, ideeTexte: idee.texte, type: idee.type, reponses: [...(idee.reponses ?? []), ...reponsesPlus(), ...(idee.type !== "site" ? reponsesPlan() : reponsesSite())], apercu: { ...ap, photos_membre: photos, nom: nom.trim() || ap.nom, ...(idee.type === "site" && planSite.demande ? { demande: planSite.demande } : {}), ...(idee.type !== "site" && retires.length ? { ecrans: ap.ecrans.filter((e) => !retires.includes(e.titre)) } : {}) }, source: idee.source ?? null });
     } else {
-      ecrire(`bingoo-reponses-${proche.domaine}`, { nom: "", clients: ap?.cible ?? "", mieux: idee.texte, angle: `Ce que je veux faire mieux : ${idee.texte}` });
-      ecrire(CLE_CHANTIER, { domaine: proche.domaine, nom: proche.nom, categorie: "", ws: ws.id });
+      ecrire(slot(`bingoo-reponses-${proche.domaine}`,expected), { nom: "", clients: ap?.cible ?? "", mieux: idee.texte, angle: `Ce que je veux faire mieux : ${idee.texte}` });
+      ecrire(chantierSlot, { domaine: proche.domaine, nom: proche.nom, categorie: "", ws: ws.id });
     }
+    if(expected&&lire(chantierSlot)?.ws!==ws.id){setEtat("erreur");setErr("Construction non enregistrée. Vérifie le stockage du navigateur.");return;}
     // Un outil ou un jeu se construit avec la formule Site (la moins chère) comme avec Lancer
     const site = quoi === "idee" && (idee.type === "site" || idee.type === "outil"); // un site payé avec l'ancienne formule « Site » reste accepté
-    if (paye(ws, site ? "site" : "saas") || (quoi === "idee" && offert)) { nav("/explorer/revelation"); return; }
+    if (paye(ws, site ? "site" : "saas") || (quoi === "idee" && offert)) { nav("/explorer/revelation",continuation); return; }
     // Offre gratuite : un site construit à partir du modèle choisi, avec ses textes, son nom et sa couleur (aucune IA en plus)
     if (quoi === "idee" && idee.type === "site" && ap?.modeles_site?.length) {
       const m = ap.modele_site ?? ap.modeles_site[0].id;
@@ -461,7 +481,7 @@ export default function Idee() {
         const x = await fn("r/projet-gratuit", { workspace_id: ws.id, modele: m, nom: nom.trim() || ap.nom, couleur: marque.couleur ?? ap.design?.couleurs?.primary ?? null, textes: ap.textes_modeles?.[m] ?? [], texte: idee.texte, apercu: { nom: nom.trim() || ap.nom, metier: ap.metier, pitch: ap.pitch, cible: ap.cible, cta: ap.cta, services: ap.services, points_forts: ap.points_forts, etapes: ap.etapes } });
         // Le site gratuit est prêt d'un coup : il se construit quand même sous ses yeux à la première ouverture de l'atelier
         try { localStorage.setItem("bingoo-rejouer-" + x.slug, String(Date.now())); } catch { /* stockage indisponible */ }
-        choisirProjet(ws.id, x.app_id); ecrire("bingoo-idee", null); nav("/explorer/atelier"); return;
+        choisirProjet(ws.id, x.app_id); ecrire(ideaSlot, null); nav("/explorer/atelier"); return;
       } catch (x) { if (!/402/.test(String(x?.status ?? "")) && !/offre gratuite/i.test(String(x?.message ?? ""))) { alert(String(x?.message ?? "Erreur, réessaie")); return; } }
       finally { setBusy(false); }
     }
@@ -473,7 +493,7 @@ export default function Idee() {
   // Paiement depuis la fenêtre : Essentiel ou Pro, au mois ou à l'année
   const payer = async (plan, periode, retour = "idee") => {
     setBusy(true);
-    try { const { url } = await fn("billing-checkout", { workspace_id: ws.id, plan, periode, retour }); if (url) { window.location.href = url; return; } nav("/explorer/revelation"); }
+    try { const { url } = await fn("billing-checkout", { workspace_id: ws.id, plan, periode, retour }); if (url) { rememberReturn(sessionStorage,expected); window.location.href = url; return; } nav("/explorer/revelation",continuation); }
     catch { nav(`/abonnement?formule=${plan}&periode=${periode}`); }
     finally { setBusy(false); }
   };
@@ -487,12 +507,12 @@ export default function Idee() {
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <span className="text-[13.5px] text-ink-soft">Bingoo! construit :</span>
         <span className="rounded-full border border-line bg-white px-3 py-1.5 text-[12.5px] font-medium text-ink-soft">Mingoo a compris : {idee.type === "site" ? "site web" : idee.type === "outil" ? "outil web" : "logiciel"}</span>
-        <button onClick={() => { ecrire("bingoo-idee", null); nav("/accueil"); }} className="ml-1 text-[13.5px] font-semibold text-ink-soft underline-offset-4 hover:underline">Changer d'idée</button>
+        <button onClick={() => { ecrire(ideaSlot, null); nav("/accueil"); }} className="ml-1 text-[13.5px] font-semibold text-ink-soft underline-offset-4 hover:underline">Changer d'idée</button>
       </div>
 
       {etat === "charge" && <div className="mt-10 rounded-3xl border border-line bg-white p-6"><p className="text-[11px] font-bold uppercase tracking-[.14em] text-ink-faint">Mingoo</p><div className="mt-2 flex items-center gap-3"><span className="h-5 w-5 animate-spin rounded-full border-2 border-line border-t-accent" /><span className="text-[15px] text-ink-soft">{idee.type === "outil" ? "J'étudie ton idée et je prépare ce qu'on verra dans la page…" : idee.type === "site" ? "J'ai ton idée. Je regarde maintenant comment en faire un site clair, crédible et adapté à ton activité…" : "J'ai ton idée. Je vérifie ce qu'il faut construire et ce qui existe déjà sur ce créneau…"}</span></div></div>}
       {etat === "erreur" && <div className="mt-10 rounded-2xl border border-bad/30 bg-bad/5 p-6"><p className="font-semibold">{err}</p>{/aperçu gratuit|offres payantes|Essentiel ou Pro/.test(String(err)) ? <button onClick={() => nav("/abonnement")} className="mt-3 rounded-xl bg-ink px-4 py-2 font-bold text-white">Voir Essentiel et Pro</button> : <button onClick={() => charger(reponses)} className="mt-3 rounded-xl bg-ink px-4 py-2 font-bold text-white">Réessayer</button>}</div>}
-      {etat === "refus" && <div className="mt-10 rounded-2xl border border-bad/30 bg-bad/5 p-6"><p className="text-[17px] font-bold">Bingoo! ne peut pas construire cette idée.</p><p className="mt-1 text-ink-soft">{r.refus}</p><button onClick={() => { ecrire("bingoo-idee", null); nav("/accueil"); }} className="mt-4 rounded-xl bg-ink px-4 py-2 font-bold text-white">Écrire une autre idée</button></div>}
+      {etat === "refus" && <div className="mt-10 rounded-2xl border border-bad/30 bg-bad/5 p-6"><p className="text-[17px] font-bold">Bingoo! ne peut pas construire cette idée.</p><p className="mt-1 text-ink-soft">{r.refus}</p><button onClick={() => { ecrire(ideaSlot, null); nav("/accueil"); }} className="mt-4 rounded-xl bg-ink px-4 py-2 font-bold text-white">Écrire une autre idée</button></div>}
 
       {etat === "questions" && (
         <div className="mt-8 rounded-3xl border border-line bg-white p-6">
@@ -525,7 +545,7 @@ export default function Idee() {
             <div className={cx("mt-4 grid grid-cols-1 gap-6 [&>*]:min-w-0", idee.type === "app" && "lg:grid-cols-[400px_minmax(0,1fr)] lg:items-start")}>
               <div>
                 <label className="text-[12.5px] font-semibold text-ink-soft" htmlFor="nom-idee">{site ? "Le nom affiché sur ton site" : "Son nom"}</label>
-                <input id="nom-idee" value={nom} onChange={(e) => { setNom(e.target.value.slice(0, 40)); garderNom(idee.texte, e.target.value); }} className="mt-1 w-full rounded-xl border border-line px-3 py-2 text-[22px] font-black outline-none focus:border-ink" style={HF} />
+                <input id="nom-idee" value={nom} onChange={(e) => { setNom(e.target.value.slice(0, 40)); garderNom(nomSource(idee.texte), e.target.value); }} className="mt-1 w-full rounded-xl border border-line px-3 py-2 text-[22px] font-black outline-none focus:border-ink" style={HF} />
                 {!outil && <div className="mt-3 flex flex-wrap items-center gap-2.5 text-[13px]">
                   <label className={cx("inline-flex cursor-pointer items-center gap-2 rounded-full border border-line bg-white px-3 py-1.5 font-semibold hover:border-ink/40", envoiLogo && "opacity-60")}>
                     {marque.logo ? <img src={marque.logo} alt="" className="h-5 w-5 rounded object-contain" /> : <span aria-hidden className="grid h-5 w-5 place-items-center rounded bg-paper text-[12px]">+</span>}
@@ -596,12 +616,12 @@ export default function Idee() {
                 {site && ap.plutot_logiciel && <div className="mt-5 rounded-xl border border-[#1765E8]/30 bg-[#FFF7F0] p-3.5">
                   <p className="text-[14px] font-bold text-ink">Ton idée ressemble plutôt à un logiciel</p>
                   <p className="mt-1 text-[13.5px] text-ink-soft">Des personnes doivent s'y connecter et agir (publier, s'inscrire, réserver avec un compte) : un site vitrine pourra seulement le présenter. Un logiciel le fera vraiment.</p>
-                  <button type="button" onClick={() => { ecrire("bingoo-idee", { texte: idee.texte, titre: idee.titre, nom: idee.nom, source: idee.source, type: "saas", at: Date.now() }); window.location.reload(); }} className="mt-2.5 rounded-full bg-[#1765E8] px-4 py-2 text-[13px] font-semibold text-white">Construire un logiciel à la place</button>
+                  <button type="button" onClick={() => { ecrire(ideaSlot, { auditKey:expected, texte: idee.texte, titre: idee.titre, nom: idee.nom, source: idee.source, type: "saas", at: Date.now() }); window.location.reload(); }} className="mt-2.5 rounded-full bg-[#1765E8] px-4 py-2 text-[13px] font-semibold text-white">Construire un logiciel à la place</button>
                 </div>}
                 {ap.sans_ia && <div className="mt-5 rounded-xl bg-[#EEF5FF] p-3 text-[13.5px] text-ink"><b>Bingoo! est en pause quelques instants.</b> Ton site part du modèle le plus proche de ton métier, avec ton nom : tu changes ensuite chaque texte et chaque photo à la main dans l'atelier.</div>}
                 {ap.limites?.length > 0 && <div className="mt-5 rounded-xl bg-[#FFF7F0] p-3"><p className="text-[13px] font-bold text-[var(--p)]">Fait autrement</p><ul className="mt-1 space-y-1">{ap.limites.map((l) => <li key={l.demande} className="text-[13.5px]"><span className="line-through decoration-[#0F4FC0]/50">{l.demande}</span> → {l.alternative}</li>)}</ul></div>}
               </div>
-              {!outil && <div className="order-first">{site ? (ap.modeles_site?.length ? <ModeleReel ap={ap} nom={nom || ap.nom} logo={marque.logo} textes={ap.textes_modeles?.[ap.modele_site ?? ap.modeles_site?.[0]?.id]} ecrit={!!ecritTextes} choisir={(id) => { const na = { ...ap, modele_site: id }; setR((x) => ({ ...x, apercu: na })); ecrire("bingoo-idee", { ...idee, apercu: na }); }} /> : <SiteReel nom={nom || ap.nom} ap={ap} logo={marque.logo} />) : idee.type === "app" ? <TelReel nom={nom || ap.nom} ap={ap} logo={marque.logo} /> : <><SaasReel nom={nom || ap.nom} ap={ap} logo={marque.logo} /><AutresModelesSaas ap={ap} choisir={(d) => { const na = { ...r.apercu, design: d }; setR((x) => ({ ...x, apercu: na })); ecrire("bingoo-idee", { ...idee, apercu: na }); }} /></>}<p className="mt-2 text-center text-[12px] text-ink-faint">{site ? "Ta future page d'accueil : Bingoo! a choisi la mise en scène, les couleurs et les polices qui vont à ton projet. Fais-la défiler. Tu ajouteras ta photo, tes horaires et ton adresse ensuite." : "Ton écran principal dans la vraie coque de ton SaaS, avec des données d'exemple : la construction écrit chaque écran pour de vrai, avec ces couleurs et ces polices."}</p>{!site && (ap.principal?.blocs ?? []).some((b) => (b.images ?? []).some(Boolean)) && <p className="mt-1 text-center text-[11px] text-ink-faint">Images d'exemple créées par Bingoo! pour cet aperçu : tu mettras les tiennes.</p>}</div>}
+              {!outil && <div className="order-first">{site ? (ap.modeles_site?.length ? <ModeleReel ap={ap} nom={nom || ap.nom} logo={marque.logo} textes={ap.textes_modeles?.[ap.modele_site ?? ap.modeles_site?.[0]?.id]} ecrit={!!ecritTextes} choisir={(id) => { const na = { ...ap, modele_site: id }; setR((x) => ({ ...x, apercu: na })); ecrire(ideaSlot, { ...idee, apercu: na }); }} /> : <SiteReel nom={nom || ap.nom} ap={ap} logo={marque.logo} />) : idee.type === "app" ? <TelReel nom={nom || ap.nom} ap={ap} logo={marque.logo} /> : <><SaasReel nom={nom || ap.nom} ap={ap} logo={marque.logo} /><AutresModelesSaas ap={ap} choisir={(d) => { const na = { ...r.apercu, design: d }; setR((x) => ({ ...x, apercu: na })); ecrire(ideaSlot, { ...idee, apercu: na }); }} /></>}<p className="mt-2 text-center text-[12px] text-ink-faint">{site ? "Ta future page d'accueil : Bingoo! a choisi la mise en scène, les couleurs et les polices qui vont à ton projet. Fais-la défiler. Tu ajouteras ta photo, tes horaires et ton adresse ensuite." : "Ton écran principal dans la vraie coque de ton SaaS, avec des données d'exemple : la construction écrit chaque écran pour de vrai, avec ces couleurs et ces polices."}</p>{!site && (ap.principal?.blocs ?? []).some((b) => (b.images ?? []).some(Boolean)) && <p className="mt-1 text-center text-[11px] text-ink-faint">Images d'exemple créées par Bingoo! pour cet aperçu : tu mettras les tiennes.</p>}</div>}
             </div>
             <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-line pt-5">
               <Prix ws={ws} type={idee.type} />

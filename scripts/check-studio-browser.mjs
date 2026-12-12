@@ -37,3 +37,43 @@ if(!demo.includes("script") && demo.includes("default-src 'none'")){
     console.log("Demo Chrome OK",width);
   }
 }else throw Error("Démo autonome attendue");
+
+const {mesuresParcours}=await import("./mesures-parcours.mjs");
+const avant='<div style="width:700px"><input><a href="#offre">Offre</a></div>';
+const apres='<div id="offre" style="max-width:100%"><label>Nom<input></label><a href="#offre">Offre</a></div>';
+for(const width of [390,1366]){
+  const frame='<iframe style="border:0;width:'+width+'px;height:720px"></iframe>';
+  const probe='<script>const doc=document.querySelector("iframe").contentDocument;const lire=()=>{const document=doc,getComputedStyle=doc.defaultView.getComputedStyle.bind(doc.defaultView);return ('+mesuresParcours.toString()+')()};doc.body.innerHTML='+JSON.stringify(avant)+';const a=lire();doc.body.innerHTML='+JSON.stringify(apres)+';const b=lire();document.body.textContent=JSON.stringify([a,b]);</script>';
+  writeFileSync(join(dir,"corrections.html"),"<!doctype html><meta charset=utf-8>"+frame+probe);
+  const dom=execFileSync("google-chrome",["--headless","--disable-gpu","--disable-background-networking","--window-size=1440,900","--user-data-dir="+join(dir,"profile"),"--dump-dom","file://"+join(dir,"corrections.html")],{encoding:"utf8",timeout:30000});
+  const [a,b]=JSON.parse(dom.match(/<body>(.+)<\/body>/)[1]);
+  if(a.sans_nom!==1||a.absentes!==1||(a.debordement_px>0)!==(width===390)||b.sans_nom||b.absentes||b.debordement_px||b.champs!==1||b.ancres!==1)throw Error(JSON.stringify([a,b]));
+  console.log("Studio corrections OK",width,JSON.stringify([a,b]));
+}
+
+const handoff=await build({entryPoints:["src/lib/repriseStudio.js"],bundle:true,format:"iife",globalName:"Handoff",write:false});
+writeFileSync(join(dir,"reprise.js"),handoff.outputFiles[0].contents);
+writeFileSync(join(dir,"reprise.html"),`<!doctype html><body><script src="reprise.js"></script><script>
+(async()=>{
+ const {auditKey,slot,storeIdea,matchesIdea,firstLaunch,previewOnce}=Handoff;
+ const key=auditKey("00000000-0000-4000-a000-000000000001","w","u");
+ const other=auditKey("00000000-0000-4000-a000-000000000002","w","u");
+ const idea={type:"site",texte:"ancre et libellé",at:1};
+ storeIdea(localStorage,idea,key);
+ const saved=JSON.parse(localStorage.getItem(slot("bingoo-idee",key)));
+ saved.apercu={nom:"Brouillon modifié"};
+ localStorage.setItem(slot("bingoo-idee",key),JSON.stringify(saved));
+ const again=storeIdea(localStorage,{...idea,at:2},key);
+ let calls=0;
+ const request=async()=>++calls;
+ const pair=await Promise.all([previewOnce(key,request),previewOnce(key,request)]);
+ if(calls!==1||pair[1]!==1||again.at!==1||again.apercu.nom!=="Brouillon modifié")throw Error("reprise");
+ if(!matchesIdea(again,key,"w","u")||matchesIdea(again,other,"w","u")||matchesIdea(again,key,"w","autre")||matchesIdea(again,key,"autre","u"))throw Error("scope");
+ if(!firstLaunch(localStorage,key)||firstLaunch(localStorage,key)||!firstLaunch(localStorage,other))throw Error("doublon");
+ if(storeIdea(localStorage,idea,other).apercu)throw Error("ancien aperçu");
+ document.body.textContent="REPRISE_OK";
+})().catch(e=>document.body.textContent=e.message);
+</script></body>`);
+const resumed=execFileSync("google-chrome",["--headless","--disable-gpu","--disable-background-networking","--user-data-dir="+join(dir,"profile"),"--dump-dom","file://"+join(dir,"reprise.html")],{encoding:"utf8",timeout:30000});
+if(!resumed.includes("<body>REPRISE_OK</body>"))throw Error(resumed.slice(-300));
+console.log("Reprise Chrome OK : aperçu conservé, double clic mutualisé, accès isolé");

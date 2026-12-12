@@ -10,6 +10,7 @@ type Period={du:string;au_exclu:string;prospects_crees:number;fiches_client_gagn
 export async function readImpact(space:string,days:number){
   if(![7,30,90].includes(days))throw new HttpError(400,"Choisis 7, 30 ou 90 jours.");
   const {data,error}=await admin.rpc("mingoo_impact_v1",{space_id:space,days_count:days});
+  if (error?.code==="42501" || error?.code==="PGRST301") throw new HttpError(403,"Accès refusé à ce bilan.");
   if(error||!Array.isArray(data)||data.length!==2)throw new HttpError(503,"Données Impact indisponibles. Réessaie dans un instant.");
   return formatImpact(days,data[0],data[1]);
 }

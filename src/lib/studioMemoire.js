@@ -1,6 +1,7 @@
 // Deliberately narrow. Ordinary edits must stay in the local Studio engine.
 export function intentionMemoire(text) {
   const t = text.trim();
+  if (/^(?:maintenant[ ,]+)?(?:construis|construis-moi|applique|réalise) (?:les|mes|nos) décisions(?: confirmées)? sur\b/iu.test(t)) return "plan";
   if (/^(?:maintenant[ ,]+)?(?:construis|construis-moi|applique|réalise) (?:tout ce qu['’]on (?:vient de décider|a décidé)|(?:toutes )?(?:les|mes|nos) décisions(?: confirmées)?)[. !]*$/iu.test(t)) return "plan";
   if (/^je (?:confirme|remplace) [^:\n]*:/iu.test(t) ||
       /^(?:aide mémoire|comment mémoriser une décision|qu['’]a-t-on décidé|qu['’]est-ce qu['’]on a décidé|rappelle[- ]moi (?:nos|mes|les) décisions|mes décisions)\s*[?!.]?$/iu.test(t)) return "memoire";
