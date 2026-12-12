@@ -92,7 +92,7 @@ async function claudeStream(body: Record<string, unknown>, onText: (t: string) =
     // Selon le modèle, « disabled » est refusé avec des outils : on essaie « between_tools », puis sans réglage
     if (r.status === 400 && /thinking/i.test(msg) && next !== undefined) { thinking = next; continue; }
     if ([503, 529].includes(r.status)) throw new HttpError(503, "Mingoo est très demandé en ce moment. Réessaie dans un instant.");
-    if (/credit balance/i.test(msg)) throw new HttpError(402, "Service momentanément indisponible, réessaie plus tard");
+    if (/credit balance/i.test(msg)) throw new HttpError(402, "Mingoo est en pause quelques instants. Ta conversation est enregistrée : clique sur « Régénérer » un peu plus tard.");
     throw new HttpError(502, "Service indisponible : " + msg);
   }
   throw new HttpError(502, "Service indisponible");
