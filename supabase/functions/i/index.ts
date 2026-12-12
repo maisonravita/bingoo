@@ -46,6 +46,16 @@ const routes: Record<string, (req: Request, b: any) => Promise<unknown>> = {
     return { segments: await segmentStats(ws) };
   },
   // ---- Bingoo! Mission
+  async "mission-cost-v1"(req,b) {
+    const {ws}=await requireMember(req,b.workspace_id);
+    const {data:mission,error}=await admin.from("missions").select("id")
+      .eq("workspace_id",ws.id).eq("id",String(b.mission_id??"")).maybeSingle();
+    if(error || !mission) throw new HttpError(404,"Mission introuvable");
+    const result=await admin.rpc("mingoo_mission_cost_v1",{space_id:ws.id,mission_key:mission.id});
+    if(result.error || !result.data) throw new HttpError(503,"Mesure temporairement indisponible");
+    return {version:1,scope:"tracked_ai_calls_only",models:result.data,
+      recorded_eur:result.data.length ? result.data.reduce((total:number,row:{recorded_eur:number})=>total+Number(row.recorded_eur),0) : null};
+  },
   async "mission-plan"(req, b) {
     const { ws } = await requireMember(req, b.workspace_id);
     await quota(ws.id, "mission", 20);
