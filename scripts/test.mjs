@@ -11,6 +11,7 @@ import assert from "node:assert/strict";
 
 const S = "supabase/functions/_shared";
 const entry = `
+export { impactDays,formatImpact } from "./${S}/mingoo-impact.ts";
 export { memoryScope,workspacePayload } from "./${S}/mingoo-v1.ts";
 export { runTool as mingooRun } from "./${S}/assistant.ts";
 export { aiCtx,setAi,withMissionCost } from "./${S}/ai-ctx.ts";
@@ -767,6 +768,20 @@ await test("Mingoo v1 : création libre, impact, permissions et contexte cloison
   const duplicate=await T.mingooRun({ws:{id:"A"},missionRequested:true},"mission_creer",{});
   assert.match(duplicate.erreur,/déjà tentée/);
 });
+await test("Impact : période, origine et limites des encaissements",()=>{
+  assert.equal(T.impactDays("Bilan Impact"),30);
+  assert.equal(T.impactDays("Montre-moi mon bilan Impact des 90 derniers jours"),90);
+  assert.equal(T.impactDays("Bilan impact sur 7 jours"),7);
+  assert.equal(T.impactDays("Bilan impact sur 365 jours"),null);
+  const x={du:"2026-10-01T00:00:00Z",au_exclu:"2026-11-01T00:00:00Z",prospects_crees:7,rdv_tenus:2,fiches_client_gagnees:1,devis_signes:1,precommandes_payees:1,brut_precommandes_eur:123.45};
+  const text=T.formatImpact(30,x,{...x,prospects_crees:2});
+  assert.match(text,/7 .avant 2/);
+  assert.match(text,/123,45/);
+  assert.match(text,/ne permettent pas d’attribuer/);
+  assert.match(T.formatImpact(30,{...x,brut_precommandes_eur:null},x),/Montant brut indisponible/);
+  assert.ok(T.MINGOO_TOOLS.some(t=>t.name==="bilan_impact"));
+});
+
 console.log("Mingoo en streaming");
 const flux = (events) => new ReadableStream({ start(c) { const e = new TextEncoder(); for (const x of events) c.enqueue(e.encode(x)); c.close(); } });
 const ev = (o) => `event: ${o.type}\ndata: ${JSON.stringify(o)}\n\n`;
