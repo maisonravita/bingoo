@@ -34,7 +34,7 @@ Deno.serve(wrap(async (req) => {
     throw new HttpError(400,"Un projet et une seule commande sont requis.");
   const last=history.at(-1);
   if (last?.role==="user" && last.text.trim()) {
-    const flow=!b.memory_only && !b.page && !b.attachments?.length ? await commercialFlow(ws,last.text,userId) : null;
+    const flow=!b.memory_only && !b.page && !b.attachments?.length ? await commercialFlow(ws,last.text,userId,!b.regenerate) : null;
     if(flow) return json({...flow,steps:[],links:[]});
     const sales=!b.memory_only && !b.page && !b.attachments?.length ? await salesReply(ws,last.text,{user:userId,replay:!!b.regenerate}) : null;
     if(sales!==null) return json({reply:sales,steps:[],links:[],creations:[]});
