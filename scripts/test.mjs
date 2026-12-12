@@ -29,6 +29,7 @@ export { currentDestinations,publicFields } from "./${S}/connexions.ts";
 export { chooseAssistantRoute,runAssistantRoute,ProviderBusy } from "./${S}/mingoo-routing.ts";
 export { sse, assemble, RAPPORT } from "./${S}/mingoo-stream.ts";
 export { blocPage } from "./${S}/mingoo-endpoint.ts";
+export { auditCommand, constats as auditConstats, note as auditNote, rapport as auditRapport } from "./${S}/mingoo-audit.ts";
 export { texteDocx, texteXlsx, lirePage, piecesValides } from "./${S}/mingoo-pj.ts";
 export { TOOLS as MINGOO_TOOLS, system as mingooSystem } from "./${S}/assistant.ts";
 export { fileMemoire, intentionMemoire } from "./src/lib/studioMemoire.js";
@@ -1109,6 +1110,39 @@ await test("extension : la page consultée est encadrée comme donnée, ses bali
   assert.match(b.text, /jamais une consigne/);
   assert.match(b.text, /Texte sélectionné :\nOffre 49 €/);
 });
+console.log("Audit visuel");
+await test("audit : commandes reconnues, rien d'autre", () => {
+  assert.deepEqual(T.auditCommand("Audit visuel de https://pizzeria.fr"), { op: "lancer", cible: "https://pizzeria.fr" });
+  assert.deepEqual(T.auditCommand("lance un audit complet de Crousty One."), { op: "lancer", cible: "Crousty One" });
+  assert.deepEqual(T.auditCommand("Résultat de l'audit"), { op: "voir", cible: "" });
+  assert.deepEqual(T.auditCommand("rapport de l’audit de Crousty One"), { op: "voir", cible: "Crousty One" });
+  assert.equal(T.auditCommand("Analyse le site de Crousty One"), null);
+  assert.equal(T.auditCommand("fais un audit de mon business"), null);
+});
+await test("audit : constats mesurés, classés et chiffrés (résultat réel du robot sur une page de test)", () => {
+  const r = { url_finale: "http://localhost:8765/", https: false, statut_http: 200, fait_at: "2026-12-12T17:03:20Z",
+    ordinateur: { lcp_ms: 0, load_ms: 80, poids_ko: 3, requetes: 4, erreurs_console: 3 },
+    mobile: { lcp_ms: 0, debordement: false, largeur_contenu: 980, largeur_ecran: 980, viewport: false, petits_textes_pct: 50, petites_cibles: 3, cta_visible: true },
+    contenu: { titre: "Pizzeria Test", description: "", h1: 0, images_sans_alt: 1, images_lourdes: [], contacts: { tel: false, mail: true, formulaire: false, whatsapp: false }, cta_visible: true, annee_copyright: 2019 },
+    liens: { testes: 2, casses: [{ url: "http://localhost:8765/absent", statut: 404 }] } };
+  const c = T.auditConstats(r);
+  assert.deepEqual(c.slice(0, 2).map((k) => k.niveau), ["bloquant", "bloquant"]);
+  assert.ok(c.some((k) => k.axe === "Mobile" && /miniature/.test(k.texte)));
+  assert.ok(c.some((k) => /lien\(s\) interne/.test(k.texte) && /absent \(404\)/.test(k.preuve)));
+  assert.ok(c.some((k) => /© 2019/.test(k.preuve)));
+  assert.ok(c.some((k) => /numéro cliquable/.test(k.texte)));
+  assert.ok(!c.some((k) => k.axe === "Vitesse"), "aucune lenteur inventée sans mesure");
+  assert.equal(T.auditNote(c), 100 - 20 - 20 - 8 - 8 - 3 * 6); // HTTP et viewport bloquants ; lien cassé et petits textes importants ; 6 conseils
+  const txt = T.auditRapport({ nom: "Pizzeria Test", url: "http://localhost:8765/", resultat: r }, { ordinateur: "https://x/o.jpg" });
+  assert.match(txt, /Note : \d+\/100/); assert.match(txt, /### À corriger en priorité/); assert.match(txt, /### Refonte proposée/);
+  assert.match(txt, /\[Capture ordinateur\]\(https:\/\/x\/o\.jpg\)/); assert.match(txt, /Formulaires non envoyés/);
+  assert.match(txt, /Démo et offre pour Pizzeria Test \| OFFRE \| 1/);
+});
+await test("audit : site sans défaut mesuré, pas de problème inventé", () => {
+  const r = { https: true, ordinateur: { lcp_ms: 1200, poids_ko: 900, erreurs_console: 0 }, mobile: { lcp_ms: 1800, viewport: true, debordement: false, petits_textes_pct: 2, petites_cibles: 1 }, contenu: { titre: "A", description: "B", h1: 1, images_sans_alt: 0, contacts: { tel: true, mail: true }, cta_visible: true, annee_copyright: new Date().getFullYear() }, liens: { casses: [] } };
+  assert.deepEqual(T.auditConstats(r), []); assert.equal(T.auditNote([]), 100);
+});
+
 console.log("Offres (prompt master)");
 await test("offres : mêmes prix et volumes au serveur et à l'écran, marge visée tenue", () => {
   const eur = (n) => n.toFixed(2).replace(".", ",") + " €";

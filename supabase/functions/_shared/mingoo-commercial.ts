@@ -1,4 +1,5 @@
 import { presenceReply } from "./mingoo-presence.ts";
+import { auditReply } from "./mingoo-audit.ts";
 import { discover, registryReport, registryTarget } from "./mingoo-registry.ts";
 import { admin, type Workspace } from "./core.ts";
 import { blocked, salesDraft } from "./mingoo-sales.ts";
@@ -29,6 +30,8 @@ async function download(w:string,u:string,html:string){
 
 export async function commercialFlow(ws:Workspace,input:string,user?:string,allowRegistry=true){
   if(user){
+    const audit=await auditReply(ws,user,input,allowRegistry);
+    if(audit!==null) return {reply:audit,creations:[]};
     const presence=await presenceReply(ws.id,input,allowRegistry);
     if(presence!==null) return {reply:presence,creations:[]};
   }
