@@ -11,6 +11,8 @@ import assert from "node:assert/strict";
 
 const S = "supabase/functions/_shared";
 const entry = `
+export { quoteRow,reviewQuote,reviewCommand } from "./${S}/mingoo-quote-review.ts";
+export { quotePDF } from "./${S}/mingoo-quote-pdf.ts";
 export { salesCommand,salesDraft,salesReply } from "./${S}/mingoo-sales.ts";
 export { agentCommand,agentReply } from "./${S}/mingoo-agents.ts";
 export { wantsOpportunities,prepareOpportunity,opportunityBrief } from "./${S}/mingoo-opportunities.ts";
@@ -63,7 +65,7 @@ const stubs = {
     b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({
       loader: "js",
       contents: a.path.includes("supabase")
-        ? "export function createClient(){const p=new Proxy(function(){},{get:(_,key)=>key==='from'?(table)=>{if(globalThis.salesFixture)return globalThis.salesFixture(table);if(!globalThis.quotaFixture)return p;const chain={select:()=>chain,eq:()=>chain,single:()=>globalThis.quotaFixture[table],gte:()=>globalThis.quotaFixture[table]};return chain}:p,apply:()=>p});return p}"
+        ? "export function createClient(){const p=new Proxy(function(){},{get:(_,key)=>key==='storage'&&globalThis.quoteStorage?globalThis.quoteStorage:key==='from'?(table)=>{if(globalThis.salesFixture)return globalThis.salesFixture(table);if(!globalThis.quotaFixture)return p;const chain={select:()=>chain,eq:()=>chain,single:()=>globalThis.quotaFixture[table],gte:()=>globalThis.quotaFixture[table]};return chain}:p,apply:()=>p});return p}"
         : "export default { createTransport(){ return {} } }",
     }));
   },
@@ -770,6 +772,46 @@ await test("Mingoo v1 : création libre, impact, permissions et contexte cloison
   assert.equal(T.memoryScope("u","A").project_key,"@assistant");
   const duplicate=await T.mingooRun({ws:{id:"A"},missionRequested:true},"mission_creer",{});
   assert.match(duplicate.erreur,/déjà tentée/);
+});
+await test("Sales V2 : identité stable, commandes directes et PDF valide",async()=>{
+  const ws={id:"ws",vat_rate:20},item={label:"Création",price:19.99,unit:"forfait"};
+  const row=await T.quoteRow(ws,"p",item,3,"2026-12-12");
+  assert.equal(row.total_ht,59.97);
+  assert.deepEqual(row,await T.quoteRow(ws,"p",item,3,"2026-12-12"));
+  assert.notEqual(row.id,(await T.quoteRow(ws,"p",item,2,"2026-12-12")).id);
+  assert.equal(T.reviewCommand("Valider devis "+row.number),null);
+  assert.match(await T.salesReply(ws,"Enregistrer devis pour Test | Création | 3"),/directement/);
+  assert.match(await T.salesReply(ws,"PDF devis "+row.number,{user:"u",replay:true}),/directement/);
+  const bytes=T.quotePDF({...item,number:row.number,date:"12/12/2026",rate:20,qty:3,seller:["Équipe"],buyer:["Démo"]});
+  const pdf=new TextDecoder().decode(bytes);
+  assert.ok(pdf.startsWith("%PDF-1.4"));
+  assert.ok(pdf.slice(Number(pdf.split("startxref\n")[1].split("\n")[0])).startsWith("xref"));
+});
+await test("Sales V2 : validation liée au PDF, à l’adresse et au membre, sans rejeu",async()=>{
+  const ws={id:"ws",name:"Démo",vat_rate:20};
+  const q={...await T.quoteRow(ws,"p",{label:"Service",unit:"jour",price:10},1,"2026-12-12"),created_at:"2026-12-12"};
+  const buyer={id:"p",name:"Test",email:"test@example.invalid",status:"envoye"};
+  let saved;
+  globalThis.quoteStorage={from:()=>({upload:()=>({}),createSignedUrl:()=>({data:{signedUrl:"https://example.invalid"}})})};
+  globalThis.salesFixture=table=>{
+    let ok=true,update;
+    const eq=(k,v)=>{if(table==="mingoo_quote_reviews_v2")ok=ok&&saved[k]===v;return chain};
+    const chain={select:()=>chain,eq,is:eq,gt:(k,v)=>{ok=ok&&saved[k]>v;return chain},single:()=>({data:table==="quotes"?q:buyer}),
+      upsert:r=>{saved=r;return {}},update:r=>{update=r;return chain},maybeSingle:()=>({data:ok?Object.assign(saved,update):null})};
+    return chain;
+  };
+  try{
+    const run=(cmd,user="u")=>T.reviewQuote(ws,user,cmd,async()=>false);
+    const preview=await run({number:q.number});
+    const cmd=T.reviewCommand(preview.match(/Valider devis [^ ]+ [a-f0-9]+/)[0]);
+    assert.match(await run(cmd,"other"),/expiré/);
+    buyer.email="autre@example.invalid";assert.match(await run(cmd),/expiré/);
+    buyer.email="test@example.invalid";q.total_ht=q.lines[0].price=11;
+    assert.match(await run(cmd),/expiré/);
+    q.total_ht=q.lines[0].price=10;
+    assert.match(await run(cmd),/Validation enregistrée/);
+    assert.match(await run(cmd),/expiré/);
+  }finally{delete globalThis.salesFixture;delete globalThis.quoteStorage}
 });
 await test("Sales : offre exacte, quantité explicite et arrondi au centime",()=>{
   const item={label:"Site",price:19.99,unit:"forfait"};
