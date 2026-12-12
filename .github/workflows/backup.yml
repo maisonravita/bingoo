@@ -29,8 +29,9 @@ jobs:
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
         run: |
-          if [ -z "$DB_URL" ] || [ -z "$PASS" ]; then echo "Secrets absents : sauvegarde ignorée" >> $GITHUB_STEP_SUMMARY; exit 0; fi
-          if [ -z "$R2_ACCOUNT_ID" ] || [ -z "$R2_ACCESS_KEY_ID" ] || [ -z "$R2_SECRET_ACCESS_KEY" ] || [ -z "$R2_BUCKET" ]; then echo "Pas de lieu de stockage hors GitHub (accès Cloudflare R2 absents) : sauvegarde ignorée" >> $GITHUB_STEP_SUMMARY; exit 0; fi
+          # Une sauvegarde qui ne se fait pas doit apparaître en échec (rouge), jamais en succès : sinon on croit avoir une copie qui n'existe pas.
+          if [ -z "$DB_URL" ] || [ -z "$PASS" ]; then echo "Secrets absents : AUCUNE sauvegarde faite" >> $GITHUB_STEP_SUMMARY; exit 1; fi
+          if [ -z "$R2_ACCOUNT_ID" ] || [ -z "$R2_ACCESS_KEY_ID" ] || [ -z "$R2_SECRET_ACCESS_KEY" ] || [ -z "$R2_BUCKET" ]; then echo "Accès Cloudflare R2 absents : AUCUNE sauvegarde faite" >> $GITHUB_STEP_SUMMARY; exit 1; fi
           sudo install -d /usr/share/postgresql-common/pgdg
           sudo curl -fsSo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
           echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
