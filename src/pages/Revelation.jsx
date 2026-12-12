@@ -1,3 +1,4 @@
+import { intentionMemoire, fileMemoire } from "../lib/studioMemoire.js";
 // Après le paiement : le flou disparaît, le SaaS choisi apparaît en grand, puis Bingoo! construit sa version en plein écran.
 // Une fois en ligne, le créateur entre dans l'interface complète de Bingoo!.
 import { opTexte, opsOrdre, opStyle, opLien, opDupliquer, opSupprimer } from "../lib/operationsManuelles.js";
@@ -409,6 +410,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
   }, [atelier, c.app?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [erreur, setErreur] = useState(null);
   const [essai, setEssai] = useState(0);
+  const [envoyerMemoire] = useState(fileMemoire);
   const [echanges, setEchanges] = useState([]); // modifications demandées après la mise en ligne
   const parcours = useMemo(() => parcoursMingoo(), []);
   const [relaisMingoo, setRelaisMingoo] = useState(() => parcours?.idee ? parcours : null);
@@ -1005,6 +1007,25 @@ export function Chantier({ ws, nav, init, atelier = false }) {
     const t = (texte ?? demande).trim();
     if (t.length < 3 && !/^(annule|r[ée]tablis)/i.test(t) || !app) return;
     const imgs = attendue ? attendue.images : jointes, el = attendue ? attendue.element : (opts.el ?? element);
+    if (attendue?.projetMemoire && (attendue.projetMemoire !== app.id || attendue.espaceMemoire !== ws.id)) {
+      setEchanges(l => [...l, { moi: t, etat: "ko", erreur: "Projet différent. Redemande le plan." }]);
+      return;
+    }
+    const intention = !attendue && intentionMemoire(t);
+    if (intention) {
+      if (imgs.length || !fini || (intention === "plan" && (occupe || testEnCours))) {
+        const reponse = imgs.length ? "Retire les pièces jointes pour utiliser la mémoire." : "Attends la fin de la construction avant de réessayer.";
+        setEchanges(l => [...l, { moi: t, etat: "reponse", reponse }]);
+        return;
+      }
+      const idMemoire = crypto.randomUUID();
+      setDemande("");
+      setEchanges(l => [...l, { moi: t, idMemoire, etat: "reponse", reponse: intention === "plan" ? "Je prépare le plan…" : "Je consulte la mémoire…" }]);
+      const terminer = resultat => setEchanges(l => l.map(x => x.idMemoire === idMemoire ? { moi: t, ...resultat } : x));
+      try { terminer(await envoyerMemoire(fn, ws.id, app.id, t, ecranForce ?? ecran)); }
+      catch (err) { terminer({ etat: "reponse", reponse: err.message || "Mémoire indisponible." }); }
+      return;
+    }
     const relaisDesign = relaisRef.current?.texte === t ? relaisRef.current : null;
     // D'abord le moteur de commandes, sans IA ; l'IA seulement si le membre la demande (bouton « Confier à l'IA »)
     // (une demande mise en file pendant qu'une autre s'appliquait passe aussi d'abord par le moteur)
@@ -1359,7 +1380,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
                       {x.plan.ecrans?.length > 0 && <p className="mt-2 text-[12.5px] text-ink-faint">Touché : {x.plan.ecrans.join(", ")}</p>}
                       {x.plan.question && <p className="mt-2 text-[13.5px] text-[#9A3412]">{x.plan.question}</p>}
                       {x.etat === "plan" ? <div className="mt-3 flex flex-wrap gap-2">
-                        <button onClick={() => { setEchanges((l) => l.map((y, k) => (k === i ? { ...y, etat: "plan-lance" } : y))); const a = x.attente; envoyer(`${a.texte}\n\nPlan validé par le membre, à suivre :\n${x.plan.etapes.map((e, k) => `${k + 1}. ${e}`).join("\n")}`, a.ecran || "", { ...a, ia: true }); }} className="rounded-lg bg-ink px-3.5 py-1.5 text-[13px] font-semibold text-white">Construire ce plan</button>
+                        <button disabled={!!x.attente?.projetMemoire && (occupe || testEnCours || !fini || echanges.some(y => y.idMemoire))} onClick={() => { setEchanges((l) => l.map((y, k) => (k === i ? { ...y, etat: "plan-lance" } : y))); const a = x.attente; envoyer(`${a.texte}\n\nPlan validé par le membre, à suivre :\n${x.plan.etapes.map((e, k) => `${k + 1}. ${e}`).join("\n")}`, a.ecran || "", { ...a, ia: true }); }} className="rounded-lg bg-ink px-3.5 py-1.5 text-[13px] font-semibold text-white">Construire ce plan</button>
                         <button onClick={() => { setEchanges((l) => l.filter((_, k) => k !== i)); setDemande(x.attente.texte); saisieRef.current?.focus(); }} className="rounded-lg border border-line bg-white px-3.5 py-1.5 text-[13px] font-semibold">Changer ma demande</button>
                       </div> : <p className="mt-2 text-[12.5px] text-ink-faint">Plan lancé ↓</p>}
                     </div>
