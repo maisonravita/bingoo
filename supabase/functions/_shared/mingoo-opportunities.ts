@@ -64,15 +64,16 @@ export function opportunityBrief(rows:Signal[],now=Date.now()) {
   return "Tes priorités Radar · Besoins à confirmer\n\n"+top.map((x,i)=>(i+1)+". "+x.text).join("\n\n")+"\n\nAucun message envoyé par ce bilan.";
 }
 
-export async function readOpportunities(wsId:string) {
+export async function readOpportunities(wsId:string,ids?:string[]) {
   const now=Date.now(),iso=new Date(now).toISOString();
-  const {data,error}=await admin.from("radar_opps")
+  const query=admin.from("radar_opps")
     .select("id,kind,company,city,title,summary,source,url,published,created_at,deadline,expires_at,score,group_key,feedback,raw->watch,raw->mingoo_v1")
     .eq("workspace_id",wsId).eq("status","nouveau").neq("kind","difficulte")
     .gte("created_at",new Date(now-60*day).toISOString())
     .or("feedback.is.null,feedback.neq.pas_pertinent")
     .or("expires_at.is.null,expires_at.gt."+iso).or("deadline.is.null,deadline.gt."+iso)
     .order("score",{ascending:false,nullsFirst:false}).order("created_at",{ascending:false}).order("id").limit(200);
+  const {data,error}=await (ids ? query.in("id",ids) : query);
   if(error) throw new HttpError(503,"Lecture du Radar indisponible. Réessaie dans un instant.");
   return opportunityBrief(data??[],now);
 }
