@@ -39,7 +39,7 @@ Deno.serve(wrap(async (req) => {
   // Do not feed previous memory exports or explicit writes back to tool selection.
   const safeHistory=history.filter((m,i)=>i===history.length-1 ||
     !/^(?:Décisions confirmées de ce projet|je (?:confirme|remplace) [^:\n]*:)/iu.test(m.text.trim()));
-  return json(await assistantTurn(ws, req.headers.get("Authorization") ?? "", safeHistory, userId));
+  return json(await assistantTurn(ws, req.headers.get("Authorization") ?? "", safeHistory, userId, typeof b.project_key==="string" ? b.project_key : undefined));
 }));
 
 // Conversation enregistrée, réponse en streaming : le même service sert l'application et l'extension
