@@ -222,14 +222,18 @@ export async function log(workspaceId: string, kind: string, summary: string) {
 
 /** Limite quotidienne d'actions IA par espace (protège le budget). */
 export async function quota(workspaceId: string, kind: string, max: number, wanted = 1, offert = false): Promise<number> {
-  const { data: w } = await admin.from("workspaces").select("plan, plan_status, trial_ends, pack_ends, stripe_subscription").eq("id", workspaceId).single();
+  const { data: w, error: planError } = await admin.from("workspaces").select("plan, plan_status, trial_ends, pack_ends, stripe_subscription").eq("id", workspaceId).single();
+  if (planError || !w) throw new HttpError(503, "Abonnement indisponible, réessaie dans un instant");
   // offert : action de l'offre gratuite (aperçu d'une idée), ouverte même après la fin de l'essai
   if (!(offert && (w?.plan ?? "essai") === "essai")) assertPlan(w ?? {});
   max = Math.max(1, Math.round(max * (PLANS[w?.plan ?? "essai"]?.factor ?? 1)));
   const since = new Date(); since.setUTCHours(0, 0, 0, 0);
-  const { count } = await admin.from("activity").select("id", { count: "exact", head: true })
+  const { count, error: countError } = await admin.from("activity").select("id", { count: "exact", head: true })
     .eq("workspace_id", workspaceId).eq("kind", kind).gte("created_at", since.toISOString());
-  const left = Math.max(0, max - (count ?? 0));
+  if (countError || count == null || !Number.isSafeInteger(count) || count < 0) {
+    throw new HttpError(503, "Quota indisponible, réessaie dans un instant");
+  }
+  const left = Math.max(0, max - count);
   if (left <= 0) throw new HttpError(429, "Limite du jour atteinte pour cette action, elle se réinitialise demain");
   return Math.min(left, wanted);
 }
