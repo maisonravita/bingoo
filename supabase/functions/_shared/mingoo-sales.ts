@@ -40,7 +40,7 @@ export function salesDraft(name:string,catalog:Workspace["catalog"],rate:number,
   ].join("\n\n");
 }
 
-async function blocked(w:string,p:Prospect,follow:boolean) {
+export async function blocked(w:string,p:Prospect,follow:boolean) {
   const mail=p.email?.trim().toLowerCase();
   if(!mail||!/^\S+@\S+\.\S+$/.test(mail)||!(follow?stages:[...stages,"client","nouveau","pret","a_valider"]).includes(p.status)) return true;
   const literal=mail.replace(/[\\%_]/g,"\\$&");
