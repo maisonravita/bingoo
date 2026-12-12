@@ -22,7 +22,7 @@ export function salesCommand(input:string) {
   return {op:"quote",name,label,qty:Number(q)};
 }
 
-export function salesDraft(name:string,catalog:Workspace["catalog"],rate:number,label:string,qty:number) {
+export function salesDraft(name:string,catalog:Workspace["catalog"],rate:number,label:string,qty:number,internal=false) {
   const matches=catalog.filter(i=>i?.label&&key(i.label)===key(label));
   if(matches.length!==1) return "Offre absente ou ambiguë. Vérifie « Mon catalogue ».";
   const item=matches[0];
@@ -30,14 +30,15 @@ export function salesDraft(name:string,catalog:Workspace["catalog"],rate:number,
     return "Vérifie le prix HT, le taux de TVA et la quantité avant de chiffrer.";
   const price=Math.round(item.price*100),ht=price*qty;
   const tax=Number((BigInt(ht)*BigInt(Math.round(rate*100))+BigInt(5000))/BigInt(10000));
-  return [
+  const lines=[
     "Proposition pour "+clean(name)+" · Brouillon à valider",
     "Besoin à confirmer avec le prospect. Offre proposée — "+clean(item.label)+".",
     "Devis indicatif · "+qty+" × "+money(price)+" HT"+(item.unit?" (unité catalogue : "+clean(item.unit)+")":""),
     "Total HT "+money(ht)+" · TVA "+rate+" % "+money(tax)+" · TTC "+money(ht+tax),
     "Bonjour, je vous propose "+clean(item.label)+" pour "+money(ht)+" HT. Est-ce que cette offre correspond à vos priorités ? Je peux préciser le périmètre et le calendrier avec vous.",
     "Avant envoi, vérifie le destinataire, les prestations incluses, la durée et les conditions de paiement. Aucun devis enregistré ni message envoyé."
-  ].join("\n\n");
+  ];
+  return (internal?lines.slice(0,4):lines).join("\n\n");
 }
 
 export async function blocked(w:string,p:Prospect,follow:boolean) {
