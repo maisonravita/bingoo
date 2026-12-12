@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "active": false,
+  "currency": "EUR",
+  "taxIncluded": true,
+  "monthly": {
+    "free": {
+      "cents": 0,
+      "credits": 10
+    },
+    "student_entrepreneur": {
+      "cents": 999,
+      "credits": 100
+    },
+    "entrepreneur": {
+      "cents": 1999,
+      "credits": 250
+    },
+    "business": {
+      "cents": 3999,
+      "credits": 550
+    },
+    "max": {
+      "cents": 9999,
+      "credits": 1500
+    }
+  },
+  "topups": [
+    {
+      "cents": 499,
+      "credits": 100
+    },
+    {
+      "cents": 999,
+      "credits": 250
+    },
+    {
+      "cents": 1999,
+      "credits": 600
+    }
+  ]
+}
