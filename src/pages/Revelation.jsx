@@ -1,3 +1,4 @@
+import VoixStudio from "../components/studio/VoixStudio.jsx";
 import { intentionMemoire, fileMemoire } from "../lib/studioMemoire.js";
 // Après le paiement : le flou disparaît, le SaaS choisi apparaît en grand, puis Bingoo! construit sa version en plein écran.
 // Une fois en ligne, le créateur entre dans l'interface complète de Bingoo!.
@@ -1458,6 +1459,7 @@ export function Chantier({ ws, nav, init, atelier = false }) {
                 {envoiImage && <span className="text-[12px] text-ink-faint">Image en cours d'envoi…</span>}
               </div>}
               {fini && !occupe && !demande && echanges.length > 0 && <div className="mb-1.5 flex gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]">{(estSite ? IDEES_SITE : IDEES_SAAS).map((x) => <button key={x} type="button" onClick={() => { setDemande(x); saisieRef.current?.focus(); }} className="shrink-0 rounded-full border border-line bg-white px-3 py-1 text-[12px] font-medium text-ink-soft hover:border-ink/30 hover:text-ink">{x}</button>)}</div>}
+              {app && <VoixStudio key={ws.id + ":" + app.id} dernier={echanges.at(-1)} ajouter={texte => { setDemande(val => val.trim() ? val.trimEnd() + " " + texte : texte); saisieRef.current?.focus(); }} />}
               <textarea ref={saisieRef} value={demande} onChange={(e) => setDemande(e.target.value)} disabled={!app} rows={2}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); envoyer(); } }}
                 placeholder={!fini ? `Écris déjà ta première demande : ${NOM_MASCOTTE} la lance dès que la construction est finie` : occupe ? "Écris la suivante : elle attend son tour" : element ? "Que veux-tu changer sur cet élément ?" : `Demande un changement à ${NOM_MASCOTTE}…`}
