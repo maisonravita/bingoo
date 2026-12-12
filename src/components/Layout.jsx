@@ -248,7 +248,7 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, onA
   useEffect(() => { setCompte(false); setMobile(false); }, [loc.pathname, loc.search]);
   useEffect(() => { const k = (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setCherche(true); } }; document.addEventListener("keydown", k); return () => document.removeEventListener("keydown", k); }, []);
   const actif = (n) => n.nouvelle ? loc.pathname === n.to && !loc.search.includes("c=") : (loc.pathname === n.to.split("#")[0]) || (n.also ?? []).includes(loc.pathname);
-  const nom = ws.profile?.nom ?? ws.name ?? "Mon espace";
+  const nom = (ws.profile?.nom || ws.name || "").trim() || "Mon espace";
   const estMingoo = loc.pathname === "/explorer/mingoo";
   const lien = (n) => (
     <NavLink key={n.label} to={n.to} end title={replie ? n.label : undefined}
