@@ -1,7 +1,7 @@
-// Fonction « a » : assistant Bingoo en conversation.
+// Fonction « a » : Mingoo en conversation (conseil et actions business).
 import { HttpError, json, readJson, wrap } from "../_shared/http.ts";
 import { projectMemory } from "../_shared/mingoo-chat-store.ts";
-import { log, quota, requireMember } from "../_shared/core.ts";
+import { log, quota, requireMember, setAi } from "../_shared/core.ts";
 import { assistantTurn } from "../_shared/assistant.ts";
 
 Deno.serve(wrap(async (req) => {
@@ -13,6 +13,7 @@ Deno.serve(wrap(async (req) => {
   const b = await readJson<any>(req);
   const { ws, userId } = await requireMember(req, b.workspace_id);
   await quota(ws.id, "assistant", 60);
+  setAi({ ws: ws.id, feature: "mingoo/chat" });
   const history: {role:string; text:string}[] = (Array.isArray(b.messages) ? b.messages : []).map((m: { role: string; text: string }) => ({ role: String(m.role), text: String(m.text ?? "") }));
   if (b.memory_only === true && (!b.project_key || history.length !== 1))
     throw new HttpError(400,"Un projet et une seule commande sont requis.");
@@ -28,5 +29,5 @@ Deno.serve(wrap(async (req) => {
   // Do not feed previous memory exports or explicit writes back to tool selection.
   const safeHistory=history.filter((m,i)=>i===history.length-1 ||
     !/^(?:Décisions confirmées de ce projet|je (?:confirme|remplace) [^:\n]*:)/iu.test(m.text.trim()));
-  return json(await assistantTurn(ws, req.headers.get("Authorization") ?? "", safeHistory));
+  return json(await assistantTurn(ws, req.headers.get("Authorization") ?? "", safeHistory, userId));
 }));
