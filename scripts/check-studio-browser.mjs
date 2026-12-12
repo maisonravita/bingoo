@@ -37,3 +37,16 @@ if(!demo.includes("script") && demo.includes("default-src 'none'")){
     console.log("Demo Chrome OK",width);
   }
 }else throw Error("Démo autonome attendue");
+
+const {mesuresParcours}=await import("./mesures-parcours.mjs");
+const avant='<div style="width:700px"><input><a href="#offre">Offre</a></div>';
+const apres='<div id="offre" style="max-width:100%"><label>Nom<input></label><a href="#offre">Offre</a></div>';
+for(const width of [390,1366]){
+  const frame='<iframe style="border:0;width:'+width+'px;height:720px"></iframe>';
+  const probe='<script>const doc=document.querySelector("iframe").contentDocument;const lire=()=>{const document=doc,getComputedStyle=doc.defaultView.getComputedStyle.bind(doc.defaultView);return ('+mesuresParcours.toString()+')()};doc.body.innerHTML='+JSON.stringify(avant)+';const a=lire();doc.body.innerHTML='+JSON.stringify(apres)+';const b=lire();document.body.textContent=JSON.stringify([a,b]);</script>';
+  writeFileSync(join(dir,"corrections.html"),"<!doctype html><meta charset=utf-8>"+frame+probe);
+  const dom=execFileSync("google-chrome",["--headless","--disable-gpu","--disable-background-networking","--window-size=1440,900","--user-data-dir="+join(dir,"profile"),"--dump-dom","file://"+join(dir,"corrections.html")],{encoding:"utf8",timeout:30000});
+  const [a,b]=JSON.parse(dom.match(/<body>(.+)<\/body>/)[1]);
+  if(a.sans_nom!==1||a.absentes!==1||(a.debordement_px>0)!==(width===390)||b.sans_nom||b.absentes||b.debordement_px||b.champs!==1||b.ancres!==1)throw Error(JSON.stringify([a,b]));
+  console.log("Studio corrections OK",width,JSON.stringify([a,b]));
+}
