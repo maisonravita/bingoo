@@ -191,7 +191,7 @@ export default function Mingoo() {
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             {SUGGESTIONS.map(([label, debut]) => (
               <button key={label} onClick={() => { setSaisie(debut); setTimeout(() => { const z = zone.current; if (z) { z.focus(); z.setSelectionRange(debut.length, debut.length); } }, 0); }}
-                className="rounded-full bg-white/15 px-3.5 py-1.5 text-[13.5px] font-medium text-white backdrop-blur-sm transition hover:bg-white/25">{label}</button>
+                className="rounded-full bg-[#0B3F8F]/45 px-3.5 py-1.5 text-[13.5px] font-medium text-white shadow-[0_6px_18px_-10px_rgba(0,20,60,.6)] backdrop-blur-md transition hover:bg-[#0B3F8F]/65">{label}</button>
             ))}
           </div>
         </div>
@@ -240,9 +240,9 @@ export default function Mingoo() {
         ))}
         <div ref={bas} />
       </div>
-      <div className="sticky bottom-0 -mx-1 bg-gradient-to-t from-[#EEF5FC] via-[#EEF5FC]/90 to-transparent px-1 pb-3 pt-4">
+      <div className="sticky bottom-0 -mx-1 px-1 pb-3 pt-4">
         {barre}
-        <p className="mt-1.5 text-center text-[11.5px] text-[#8A8A8A]">Mingoo peut se tromper : vérifie les informations importantes. Pour qu'il retienne une décision : « Je confirme le budget : 500 € ».</p>
+        <p className="mt-1.5 text-center text-[11.5px] text-[#5B6B80]">Mingoo peut se tromper : vérifie les informations importantes. Pour qu'il retienne une décision : « Je confirme le budget : 500 € ».</p>
       </div>
     </div>
   );
