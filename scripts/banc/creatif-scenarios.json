@@ -1,0 +1,20 @@
+{
+  "_note": "Volet B du banc créatif (lot C9) : à construire avec l'IA après recharge, puis auditer comme le volet A. 'disponible' = Bingoo! sait le construire aujourd'hui.",
+  "scenarios": [
+    { "type": "site", "disponible": true, "idee": "Site d'un restaurant libanais à Lyon, réservation en ligne" },
+    { "type": "site", "disponible": true, "idee": "Site d'un plombier à Nantes, devis et urgences" },
+    { "type": "site", "disponible": true, "idee": "Site d'une coiffeuse à domicile à Marseille, prise de rendez-vous" },
+    { "type": "site", "disponible": true, "idee": "Boutique en ligne de bougies parfumées faites main" },
+    { "type": "site", "disponible": true, "idee": "Portfolio d'un photographe de mariage" },
+    { "type": "saas", "disponible": true, "idee": "Logiciel de réservation pour salles de sport" },
+    { "type": "saas", "disponible": true, "idee": "CRM simple pour agents immobiliers" },
+    { "type": "outil", "disponible": true, "idee": "Simulateur de coût de revient pour une marque de vêtements" },
+    { "type": "blog", "disponible": true, "idee": "Blog d'une diététicienne : recettes et conseils" },
+    { "type": "video", "disponible": true, "idee": "Vidéo de 20 s pour lancer une boulangerie" },
+    { "type": "video", "disponible": true, "idee": "Vidéo de présentation d'un SaaS de facturation" },
+    { "type": "logo", "disponible": true, "idee": "Logo d'une marque de vêtements premium" },
+    { "type": "identite", "disponible": false, "idee": "Identité visuelle complète (couleurs, typographies, usages)", "manque": "pas de livrable d'identité autonome : seulement les couleurs et polices d'un projet" },
+    { "type": "presentation", "disponible": false, "idee": "Pitch deck de 10 diapositives pour une levée de fonds", "manque": "aucun constructeur de présentations dans Bingoo!" },
+    { "type": "document", "disponible": false, "idee": "Business plan d'un restaurant (prévisionnel 3 ans)", "manque": "aucun export de document : le calcul existe (finance v1), pas le document" }
+  ]
+}
