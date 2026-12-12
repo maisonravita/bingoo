@@ -2,6 +2,10 @@ name: Test du parcours Studio
 on:
   pull_request:
     paths:
+      - src/lib/repriseStudio.js
+      - src/pages/Idee.jsx
+      - src/pages/Revelation.jsx
+      - scripts/test-onglets-studio.mjs
       - scripts/audit-sites.mjs
       - scripts/mesures-parcours.mjs
       - scripts/test-parcours-audit.mjs
@@ -21,3 +25,4 @@ jobs:
           node-version: 22
       - run: npm install --prefix scripts --ignore-scripts --no-save --no-audit --no-fund playwright@1.48.2
       - run: CHROME=$(which google-chrome) node scripts/test-parcours-audit.mjs
+      - run: CHROME=$(which google-chrome) node scripts/test-onglets-studio.mjs

@@ -55,14 +55,14 @@ const handoff=await build({entryPoints:["src/lib/repriseStudio.js"],bundle:true,
 writeFileSync(join(dir,"reprise.js"),handoff.outputFiles[0].contents);
 writeFileSync(join(dir,"reprise.html"),`<!doctype html><body><script src="reprise.js"></script><script>
 (async()=>{
- const {auditKey,storeIdea,matchesIdea,firstLaunch,previewOnce}=Handoff;
+ const {auditKey,slot,storeIdea,matchesIdea,firstLaunch,previewOnce}=Handoff;
  const key=auditKey("00000000-0000-4000-a000-000000000001","w","u");
  const other=auditKey("00000000-0000-4000-a000-000000000002","w","u");
  const idea={type:"site",texte:"ancre et libellé",at:1};
  storeIdea(localStorage,idea,key);
- const saved=JSON.parse(localStorage.getItem("bingoo-idee"));
+ const saved=JSON.parse(localStorage.getItem(slot("bingoo-idee",key)));
  saved.apercu={nom:"Brouillon modifié"};
- localStorage.setItem("bingoo-idee",JSON.stringify(saved));
+ localStorage.setItem(slot("bingoo-idee",key),JSON.stringify(saved));
  const again=storeIdea(localStorage,{...idea,at:2},key);
  let calls=0;
  const request=async()=>++calls;
