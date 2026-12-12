@@ -1,9 +1,9 @@
-import { matchesIdea, ownsKey, slot, launchOnce, sharedPreview } from "../lib/repriseStudio";
+import { matchesIdea, ownsKey, slot, launchOnce, sharedPreview, rememberReturn, returnReport } from "../lib/repriseStudio";
 import { NOM_MASCOTTE } from "../lib/mascotte";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 const AppCadre = lazy(() => import("../components/AppCadre"));
 import { specApercuSaas } from "../lib/apercuSaas";
-import { useNavigate, useLocation } from "react-router-dom";
+import { Navigate, useNavigate, useLocation } from "react-router-dom";
 import { fn, supabase } from "../lib/supabase";
 import { useWs } from "../lib/ws";
 import { cx } from "../lib/utils";
@@ -327,8 +327,9 @@ function Prix({ ws, type }) {
 
 export default function Idee() {
   const { ws, session }=useWs();
-  const expected=useLocation().state?.auditKey;
-  if(!ownsKey(expected,ws?.id,session?.user?.id)) return ws&&session?<IdeeVide />:null;
+  const location=useLocation();
+  const expected=returnReport(location,sessionStorage);
+  if(!ownsKey(expected,ws?.id,session?.user?.id)) return ws&&session?<Navigate to="/explorer/projets" replace />:null;
   return <IdeeCourante key={JSON.stringify([expected,ws?.id,session?.user?.id])} expected={expected} />;
 }
 function IdeeCourante({expected}) {
@@ -454,7 +455,7 @@ function IdeeCourante({expected}) {
     try { if (sessionStorage.getItem(cleAuto)) { setMontrer(true); return; } sessionStorage.setItem(cleAuto, "1"); } catch { /* stockage indisponible */ }
     Promise.resolve(lancer("idee")).catch(() => null).finally(() => setMontrer(true));
   }, [auto, etat, r]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!idee?.texte) return <IdeeVide />;
+  if (!idee?.texte) return expected?<Navigate to="/explorer/projets" replace />:<IdeeVide />;
 
   // Lancer : un compte, l'abonnement, puis la construction habituelle (questions, paiement, construction, vérification)
   const lancer = async (quoi, proche) => {
@@ -492,7 +493,7 @@ function IdeeCourante({expected}) {
   // Paiement depuis la fenêtre : Essentiel ou Pro, au mois ou à l'année
   const payer = async (plan, periode, retour = "idee") => {
     setBusy(true);
-    try { const { url } = await fn("billing-checkout", { workspace_id: ws.id, plan, periode, retour }); if (url) { window.location.href = url; return; } nav("/explorer/revelation",continuation); }
+    try { const { url } = await fn("billing-checkout", { workspace_id: ws.id, plan, periode, retour }); if (url) { rememberReturn(sessionStorage,expected); window.location.href = url; return; } nav("/explorer/revelation",continuation); }
     catch { nav(`/abonnement?formule=${plan}&periode=${periode}`); }
     finally { setBusy(false); }
   };
