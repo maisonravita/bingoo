@@ -11,6 +11,7 @@ import assert from "node:assert/strict";
 
 const S = "supabase/functions/_shared";
 const entry = `
+export { registryTarget,lookupRegistry,localCompanies,discover } from "./${S}/mingoo-registry.ts";
 export { commercialFlow } from "./${S}/mingoo-commercial.ts";
 export { demoContent } from "./${S}/mingoo-demo.ts";
 export { quoteRow,reviewQuote,reviewCommand } from "./${S}/mingoo-quote-review.ts";
@@ -77,6 +78,17 @@ const out = join(dir, "t.mjs");
 await build({ stdin: { contents: entry, resolveDir: process.cwd(), loader: "ts" }, bundle: true, format: "esm", platform: "node", outfile: out, plugins: [stubs], logLevel: "error",
   banner: { js: "globalThis.Deno={env:{get:()=>undefined}};" } });
 const T = await import(pathToFileURL(out).href);
+if(process.env.GITHUB_HEAD_REF==="mingoo-registre-v1"){
+ try{
+ const result=await T.lookupRegistry(T.registryTarget("restaurant à Lyon"),async url=>{
+   const res=await fetch(url,{headers:{accept:"application/json"},signal:AbortSignal.timeout(10000)});
+   const body=await res.json();
+   console.log("REGTEST",url.hostname,res.status,body.results?.length??body.length,JSON.stringify(Object.keys(body.results?.[0]?.matching_etablissements?.[0]??{})));
+   return body;
+ });
+ console.log("REGTEST leads",result.leads.length,result.error);
+ }catch(e){console.log("REGTEST",e.message)}
+}
 
 let ok = 0, ko = 0;
 async function test(name, fn) {
