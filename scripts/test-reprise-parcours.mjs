@@ -10,7 +10,7 @@ const bundle=await build({entryPoints:["scripts/reprise-parcours.jsx"],bundle:tr
  b.onLoad({filter:/\/lib\/ws\.jsx$/},a=>({loader:"jsx",contents:readFileSync(a.path,"utf8").replace("export const useWs = () => useContext(Ctx);","export const useWs = () => window.testWs;")}));
  b.onLoad({filter:/\/ai-ctx\.ts$/},()=>({contents:"export const aiCtx={};"}));
  b.onLoad({filter:/\/lib\/supabase\.js$/},()=>({contents:`
- export const supabase={from(table){
+ export const supabase={rpc:async()=>({data:null,error:null}),from(table){
    const filters={};
    const chain=new Proxy({}, {get:(_,key)=>key==="then"?resolve=>resolve(window.queryFixture(table,filters)):(k,v)=>{if(key==="eq")filters[k]=v;return chain}});
    return chain;
@@ -27,7 +27,8 @@ const page=await browser.newPage();
 const origin="http://127.0.0.1:"+server.address().port;
 await page.route("**/*",route=>route.request().url().startsWith(origin+"/")?route.continue():route.abort());
 page.setDefaultTimeout(15000);
-page.on("pageerror",err=>console.error(err.message,err.stack?.slice(0,320)));
+const errors=[];
+page.on("pageerror",err=>{errors.push(err.message);console.error(err.message,err.stack?.slice(0,320));});
 try{
  await page.goto(origin+"/#/chat?c=test");
  await page.getByRole("button",{name:"Lancer la construction"}).click();
@@ -41,6 +42,7 @@ try{
  await page.waitForFunction(()=>localStorage["r/saas-construire"]==="1");
  const counts=await page.evaluate(()=>["r/saas-idee-apercu","r/saas-lancer-idee","r/saas-construire"].map(k=>Number(localStorage[k])));
  assert.deepEqual(counts,[1,1,1]);
+ assert.deepEqual(errors,[]);
  console.log("Mingoo > Idee > Revelation OK",counts,"deux rechargements, panne simulée");
 }catch(e){console.error(page.url(),(await page.locator("body").innerText()).slice(0,450));throw e;}
 finally{await browser.close();server.close();}
