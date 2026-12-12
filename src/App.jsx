@@ -15,6 +15,7 @@ import Join, { JOIN_KEY } from "./pages/Join";
 import Explorer from "./pages/Explorer";
 const PublicRetrait = lazy(() => charger(() => import("./pages/PublicRetrait")));
 import Landing from "./pages/Landing";
+import MingooVisiteur from "./pages/MingooVisiteur";
 const Realisations = lazy(() => import("./pages/Realisations"));
 const DesignSystem = lazy(() => charger(() => import("./pages/DesignSystem")));
 const RocketFerme = lazy(() => charger(() => import("./pages/RocketFerme")));
@@ -57,7 +58,8 @@ function Gate() {
   }
   // Visiteur : la page d'accueil ; la connexion et l'inscription sont sur /connexion
   // Un visiteur déjà passé (session invité) qui revient sur bingoo.fr voit l'accueil, pas le questionnaire
-  if ((!session || estInvite(session)) && loc.pathname === "/" && !pendingJoin) return <Landing />;
+  // 12 déc. 2026 (Jean) : sans compte, bingoo.fr s'ouvre sur Mingoo (comme ChatGPT déconnecté) ; la présentation reste sur /accueil
+  if ((!session || estInvite(session)) && loc.pathname === "/" && !pendingJoin) return <MingooVisiteur />;
   // « Se connecter » depuis une visite sans compte : la page de connexion, sans recréer de session invité
   let veutConnexion = false; try { veutConnexion = localStorage.getItem("bingoo-connexion") === "1"; if (session && !estInvite(session)) localStorage.removeItem("bingoo-connexion"); } catch { /* stockage indisponible */ }
   if (!session && !pendingJoin && loc.pathname.startsWith("/explorer") && !veutConnexion) return <EntreeInvite repli={<Auth />} />;

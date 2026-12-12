@@ -163,6 +163,16 @@ export default function Mingoo() {
   const dernierAssistant = [...fil].reverse().find((m) => m.role === "assistant" && !m.encours);
   const aLire = dernierAssistant && dernierAssistant.statut !== "error" ? dernierAssistant : null;
   const vide = !convId && !fil.length;
+  // Message écrit avant l'inscription (page visiteur) : envoyé une seule fois, dès l'arrivée dans l'espace
+  const envoyerRef = useRef(envoyer); envoyerRef.current = envoyer;
+  useEffect(() => {
+    if (convId) return;
+    try {
+      const x = JSON.parse(localStorage.getItem("bingoo-mingoo-attente") ?? "null");
+      localStorage.removeItem("bingoo-mingoo-attente");
+      if (x?.texte && Date.now() - Number(x.at ?? 0) < 2 * 864e5) envoyerRef.current(x.texte);
+    } catch { /* stockage indisponible */ }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const barre = (
     <form onSubmit={(e) => { e.preventDefault(); envoyer(); }} className="rounded-[22px] border border-[#D9D9D9] bg-white p-2 shadow-[0_2px_14px_rgba(15,23,42,.06)] focus-within:border-[#1765E8] focus-within:shadow-[0_0_0_3px_rgba(23,101,232,.12)]">
