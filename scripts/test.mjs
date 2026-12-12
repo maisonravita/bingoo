@@ -11,6 +11,7 @@ import assert from "node:assert/strict";
 
 const S = "supabase/functions/_shared";
 const entry = `
+export { agentCommand,agentReply } from "./${S}/mingoo-agents.ts";
 export { wantsOpportunities,prepareOpportunity,opportunityBrief } from "./${S}/mingoo-opportunities.ts";
 export { impactDays,formatImpact } from "./${S}/mingoo-impact.ts";
 export { memoryScope,workspacePayload } from "./${S}/mingoo-v1.ts";
@@ -768,6 +769,19 @@ await test("Mingoo v1 : création libre, impact, permissions et contexte cloison
   assert.equal(T.memoryScope("u","A").project_key,"@assistant");
   const duplicate=await T.mingooRun({ws:{id:"A"},missionRequested:true},"mission_creer",{});
   assert.match(duplicate.erreur,/déjà tentée/);
+});
+await test("Agents : programmation distincte de la confirmation et de l’arrêt",()=>{
+  assert.equal(T.agentCommand("Chaque lundi, prépare mes opportunités").op,"weekly");
+  assert.equal(T.agentCommand("Agent Radar quotidien").op,"daily");
+  assert.equal(T.agentCommand("Pause Radar").op,"pause");
+  assert.equal(T.agentCommand("Arrêter Radar").op,"stop");
+  assert.equal(T.agentCommand("Mes agents").op,"show");
+  assert.deepEqual(T.agentCommand("Confirmer Radar abcD1234"),{op:"confirm",token:"abcd1234"});
+});
+await test("Agents : rejet des validations ambiguës et des régénérations",async()=>{
+  for(const cmd of ["oui","Confirmer Radar","Confirmer Radar 123","Ne pas confirmer Radar abcd1234","Confirmer Radar abcd1234 et envoie"])
+    assert.equal(T.agentCommand(cmd),null);
+  assert.match(await T.agentReply("w","u","Confirmer Radar abcd1234",true),/ignorée/);
 });
 await test("Opportunités : commande explicite et outil disponible",()=>{
   assert.ok(T.wantsOpportunities("Montre-moi mes opportunités du jour!"));
