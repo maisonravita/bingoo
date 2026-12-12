@@ -1,3 +1,4 @@
+import { prepareOpportunity } from "./mingoo-opportunities.ts";
 // Bingoo! Radar : opportunités commerciales réelles et sourcées.
 // - Appels d'offres : API officielle du BOAMP (DILA), filtrés par la zone puis par l'IA (pertinence pour l'offre).
 // - Croissance / recrutements : recherche web sourcée (une URL par signal) + signaux du registre déjà connus.
@@ -163,7 +164,7 @@ async function save(ws: Workspace, opps: Opp[]) {
   const rows = opps.map((o) => ({
     workspace_id: ws.id, key: o.key, kind: o.kind, title: o.title ?? "", company: o.company ?? "", summary: o.summary ?? "", why: o.why ?? "",
     city: o.city ?? "", dept: o.dept ?? "", url: o.url ?? "", source: o.source ?? "", published: o.published ?? null, deadline: o.deadline ?? null,
-    prospect_id: o.prospect_id ?? null, status: o.prospect_id && o.key.startsWith("reg:") ? "ajoute" : "nouveau", raw: o.raw ?? {},
+    prospect_id: o.prospect_id ?? null, status: o.prospect_id && o.key.startsWith("reg:") ? "ajoute" : "nouveau", raw: { ...o.raw, mingoo_v1: prepareOpportunity(o.kind) },
     siren: o.siren ?? null, expires_at: o.expires_at ?? null,
   }));
   const { data, error } = await admin.from("radar_opps").upsert(rows, { onConflict: "workspace_id,key", ignoreDuplicates: true }).select("id");
