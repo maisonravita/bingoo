@@ -3,6 +3,7 @@
 // Règles : aucune adresse interne, aucun formulaire envoyé, aucun clic sur un bouton, aucune vérification anti-robot contournée,
 // seuls des liens internes sont relus (simple lecture). Le contenu des pages n'est jamais exécuté côté Bingoo! ni journalisé.
 import { chromium, devices } from "playwright";
+import { mesuresParcours } from "./mesures-parcours.mjs";
 import dns from "node:dns/promises";
 import net from "node:net";
 
@@ -69,7 +70,7 @@ const LIRE = () => {
   const an = (pied.match(/(?:©|copyright)\s*(?:\d{4}\s*[-–]\s*)?(20\d\d)/i) || [])[1];
   return {
     titre: document.title.trim().slice(0, 160), description: meta("description").slice(0, 300), h1: document.querySelectorAll("h1").length, lang: document.documentElement.lang || "",
-    viewport: !!meta("viewport"), largeur_contenu: document.documentElement.scrollWidth, largeur_ecran: innerWidth,
+    viewport: !!meta("viewport"), largeur_contenu: document.documentElement.scrollWidth, largeur_ecran: document.documentElement.clientWidth,
     cta_visible: cta, petits_textes_pct: textes.length ? Math.round(petits / textes.length * 100) : 0, petites_cibles: cibles,
     images_sans_alt: imgs.filter((i) => !i.hasAttribute("alt")).length, images_lourdes: lourdes,
     contacts: { tel: liens.some((a) => /^tel:/i.test(href(a))), mail: liens.some((a) => /^mailto:/i.test(href(a))), formulaire: !!document.querySelector("form input, form textarea"), whatsapp: liens.some((a) => /wa\.me|whatsapp/i.test(href(a))) },
@@ -89,11 +90,12 @@ async function passage(navigateur, url, options) {
   page.on("dialog", (d) => d.dismiss().catch(() => {}));
   await page.addInitScript(LCP_INIT);
   // Chaque requête de la page est vérifiée : rien vers le réseau interne
-  await page.route("**/*", async (route) => (await autorise(route.request().url())) ? route.continue() : route.abort("blockedbyclient"));
+  await ctx.route("**/*", async (route) => (["GET","HEAD"].includes(route.request().method()) && await autorise(route.request().url())) ? route.continue() : route.abort("blockedbyclient"));
   try {
     const rep = await page.goto(url, { waitUntil: "load", timeout: 35000 });
     await page.waitForTimeout(2500);
     const mesures = await page.evaluate(LIRE);
+    mesures.parcours = await page.evaluate(mesuresParcours);
     // Site affiché dans un cadre qui occupe l'écran (c'est le cas des sites construits par Bingoo!, rendus en iframe srcdoc) :
     // le contenu se mesure DANS le cadre, sinon on note la page vide qui l'entoure. Vitesse et poids restent ceux de la page.
     const ecran = page.viewportSize() ?? { width: 1366, height: 900 };
@@ -106,6 +108,9 @@ async function passage(navigateur, url, options) {
       for (const k of ["h1", "cta_visible", "contacts", "petits_textes_pct", "petites_cibles", "images_sans_alt", "images_lourdes", "annee_copyright"]) mesures[k] = dedans[k];
       if (!mesures.description && dedans.description) mesures.description = dedans.description;
       mesures.largeur_contenu = Math.max(mesures.largeur_contenu, Math.round(boite.x) + dedans.largeur_contenu);
+      // Parcours (boutons, liens, formulaires) : mesuré lui aussi dans la création, pas dans la page qui l'entoure
+      const parcoursDedans = await f.evaluate(mesuresParcours).catch(() => null);
+      if (parcoursDedans) mesures.parcours = parcoursDedans;
       mesures.cadre = true;
       break;
     }
@@ -116,13 +121,16 @@ async function passage(navigateur, url, options) {
 
 async function liensCasses(liste) {
   const casses = [];
+  let testes=0;
   for (const u of liste.slice(0, 15)) {
-    if (!(await autorise(u))) continue;
-    const r = await fetch(u, { method: "GET", redirect: "follow", signal: AbortSignal.timeout(12000), headers: { "user-agent": "BingooAudit/1.0 (+https://bingoo.fr)" } }).catch(() => null);
+    if (!(await autorise(u)) || /\/(logout|deconnexion|unsubscribe|delete|remove|signout)(?:\/|$)/i.test(new URL(u).pathname)) continue;
+    testes++;
+    const r = await fetch(u, { method: "GET", redirect: "manual", signal: AbortSignal.timeout(12000), headers: { "user-agent": "BingooAudit/1.0 (+https://bingoo.fr)" } }).catch(() => null);
+    if (r && r.status >= 300 && r.status < 400) testes--;
     if (!r || r.status >= 400) casses.push({ url: u.slice(0, 160), statut: r?.status ?? "injoignable" });
     try { await r?.body?.cancel(); } catch { /* rien */ }
   }
-  return { testes: Math.min(15, liste.length), casses };
+  return { testes, casses };
 }
 
 async function auditer(navigateur, a) {
@@ -131,14 +139,15 @@ async function auditer(navigateur, a) {
   if (ordi.mesures.bloque || ordi.statut === 403 || ordi.statut === 429) throw new Error("le site bloque les visites automatiques (vérification anti-robot) : audit impossible sans contournement, ce que Bingoo! ne fait pas");
   if (ordi.statut >= 400 || !ordi.statut) throw new Error(`le site répond ${ordi.statut || "sans réponse"}`);
   const mob = await passage(navigateur, ordi.url_finale, { ...devices["iPhone 13"] });
+  if (mob.mesures.bloque || !mob.statut || mob.statut >= 400) throw new Error("Page mobile indisponible. Aucune note attribuée.");
   const liens = await liensCasses(ordi.mesures.internes);
   const dossier = `${a.workspace_id}/${a.user_id}/${a.id}`;
   const captures = { ordinateur: await deposer(`${dossier}/ordinateur.jpg`, ordi.capture), mobile: await deposer(`${dossier}/mobile.jpg`, mob.capture) };
   const o = ordi.mesures, m = mob.mesures;
   return {
     url_finale: ordi.url_finale, https: ordi.url_finale.startsWith("https://"), statut_http: ordi.statut, fait_at: new Date().toISOString(),
-    ordinateur: { lcp_ms: o.lcp_ms, load_ms: o.load_ms, poids_ko: o.poids_ko, requetes: o.requetes, erreurs_console: o.erreurs_console },
-    mobile: { lcp_ms: m.lcp_ms, load_ms: m.load_ms, debordement: m.largeur_contenu > m.largeur_ecran + 2, largeur_contenu: m.largeur_contenu, largeur_ecran: m.largeur_ecran, viewport: m.viewport, petits_textes_pct: m.petits_textes_pct, petites_cibles: m.petites_cibles, cta_visible: m.cta_visible },
+    ordinateur: { parcours: o.parcours, lcp_ms: o.lcp_ms, load_ms: o.load_ms, poids_ko: o.poids_ko, requetes: o.requetes, erreurs_console: o.erreurs_console },
+    mobile: { parcours: m.parcours, lcp_ms: m.lcp_ms, load_ms: m.load_ms, debordement: m.largeur_contenu > m.largeur_ecran + 2, largeur_contenu: m.largeur_contenu, largeur_ecran: m.largeur_ecran, viewport: m.viewport, petits_textes_pct: m.petits_textes_pct, petites_cibles: m.petites_cibles, cta_visible: m.cta_visible },
     contenu: { titre: o.titre, description: o.description, h1: o.h1, lang: o.lang, images_sans_alt: o.images_sans_alt, images_lourdes: o.images_lourdes, contacts: o.contacts, cta_visible: o.cta_visible || m.cta_visible, annee_copyright: o.annee_copyright },
     liens, captures,
   };

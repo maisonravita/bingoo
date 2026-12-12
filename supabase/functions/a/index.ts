@@ -1,3 +1,4 @@
+import { combinedBrief } from "../_shared/mingoo-brief.ts";
 import { commercialFlow } from "../_shared/mingoo-commercial.ts";
 import { salesReply } from "../_shared/mingoo-sales.ts";
 import { agentReply } from "../_shared/mingoo-agents.ts";
@@ -35,6 +36,13 @@ Deno.serve(wrap(async (req) => {
     throw new HttpError(400,"Un projet et une seule commande sont requis.");
   const last=history.at(-1);
   if (last?.role==="user" && last.text.trim()) {
+    if (!b.memory_only && !b.page && !b.attachments?.length) {
+      const brief=await combinedBrief(ws.id,last.text);
+      if (brief) {
+        await log(ws.id,"assistant","Bilan Impact et Radar");
+        return json(brief);
+      }
+    }
     const flow=!b.memory_only && !b.page && !b.attachments?.length ? await commercialFlow(ws,last.text,userId,!b.regenerate) : null;
     if(flow) return json({...flow,steps:[],links:[]});
     const sales=!b.memory_only && !b.page && !b.attachments?.length ? await salesReply(ws,last.text,{user:userId,replay:!!b.regenerate}) : null;
