@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 
 const S = "supabase/functions/_shared";
 const entry = `
+export { chooseAssistantRoute,runAssistantRoute,ProviderBusy } from "./${S}/mingoo-routing.ts";
 export { fileMemoire, intentionMemoire } from "./src/lib/studioMemoire.js";
 export { studioDecisions } from "./${S}/mingoo-studio-plan.ts";
 export { memoryTurn } from "./${S}/mingoo-chat-memory.ts";
@@ -208,6 +209,26 @@ await test("Missions : une seule prise, pause, erreur, reprise et budget relu", 
   }
   assert.ok(await T.pilotSnapshot(db,owner,true,now+120001));
   assert.equal(await T.pilotSnapshot(db,owner,false),null);
+});
+
+await test("Routage : texte isolé, outils métier et repli limité",async()=>{
+  const models={fast:"light",standard:"std",advanced:"strong"};
+  for(const action of ["Reformule","Résume ce texte","Traduis en anglais","Corrige","Raccourcis"]){
+    const r=T.chooseAssistantRoute(action+" : lance une mission",models);
+    assert.deepEqual(r,{primary:"light",tools:false,fallback:"std"});
+  }
+  for(const text of ["Lance une mission","Résume mes contacts","Traduis : "+"x".repeat(900)])
+    assert.equal(T.chooseAssistantRoute(text,models).primary,"std");
+  assert.equal(T.chooseAssistantRoute("Fais un audit complet",models).primary,"strong");
+  assert.equal(T.chooseAssistantRoute("Fais un audit complet",{...models,advanced:""}).primary,"std");
+  const route=T.chooseAssistantRoute("Résume : bonjour",models), calls=[];
+  assert.equal(await T.runAssistantRoute(route,async m=>{calls.push(m);if(m==="light")throw new T.ProviderBusy();return m}),"std");
+  assert.deepEqual(calls,["light","std"]);
+  for(const error of [Error("timeout"),Error("quota"),new T.ProviderBusy()]){
+    let count=0;
+    await assert.rejects(T.runAssistantRoute(route,async()=>{count++;throw error}));
+    assert.equal(count,error instanceof T.ProviderBusy?2:1);
+  }
 });
 
 await test("quota : une lecture impossible ne donne aucun droit, même en gratuit", async () => {
