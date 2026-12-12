@@ -209,7 +209,8 @@ export async function assistantTurn(ws: Workspace, auth: string, history: { role
     const uses = content.filter((c) => c.type === "tool_use");
     reply = content.filter((c) => c.type === "text").map((c) => c.text).join("\n").trim();
     if (!uses.length || res.stop_reason !== "tool_use") break;
-    if (Date.now() - started > 120000) { reply ||= "Iris : On s'arrête là pour cette fois, ça prenait trop de temps. Redemande-nous la suite ?"; break; }
+    if (Date.now() - started > 120000) { reply = "Iris : On s'arrête là pour cette fois, ça prenait trop de temps. Redemande-nous la suite ?"; break; }
+    reply = "";
     const results = [];
     for (const u of uses) {
       ctx.steps.push({ tool: u.name!, label: LABELS[u.name!] ?? u.name! });
@@ -220,5 +221,5 @@ export async function assistantTurn(ws: Workspace, auth: string, history: { role
     msgs.push({ role: "user", content: results });
   }
   await log(ws.id, "assistant", `Assistant : ${cut(history[history.length - 1]?.text, 80)}`);
-  return { reply: reply || "Iris : C'est fait.", steps: ctx.steps, links: ctx.links };
+  return { reply: reply || "Je n’ai pas pu confirmer le résultat. Vérifie les étapes avant de relancer la demande.", steps: ctx.steps, links: ctx.links };
 }
