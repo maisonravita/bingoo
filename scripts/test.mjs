@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 
 const S = "supabase/functions/_shared";
 const entry = `
+export { quota } from "./${S}/core.ts";
 export { humanize } from "./${S}/playbooks.ts";
 export { siteSignals } from "./${S}/sitesignals.ts";
 export { stripQuoted, OPT_OUT } from "./${S}/pro.ts";
@@ -41,7 +42,7 @@ const stubs = {
     b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({
       loader: "js",
       contents: a.path.includes("supabase")
-        ? "export function createClient(){const p=new Proxy(function(){},{get:()=>p,apply:()=>p});return p}"
+        ? "export function createClient(){const p=new Proxy(function(){},{get:(_,key)=>key==='from'?(table)=>{if(!globalThis.quotaFixture)return p;const chain={select:()=>chain,eq:()=>chain,single:()=>globalThis.quotaFixture[table],gte:()=>globalThis.quotaFixture[table]};return chain}:p,apply:()=>p});return p}"
         : "export default { createTransport(){ return {} } }",
     }));
   },
@@ -58,6 +59,23 @@ async function test(name, fn) {
 }
 
 console.log("Écriture des e-mails");
+await test("quota : une lecture impossible ne donne aucun droit, même en gratuit", async () => {
+  const ws = { data: { plan: "essai" } };
+  const run = (plan, activity) => {
+    globalThis.quotaFixture = { workspaces: plan, activity };
+    return T.quota("test", "mission", 10, 4, true);
+  };
+  try {
+    for (const plan of [{ data: null }, { ...ws, error: {} }])
+      await assert.rejects(run(plan, { count: 0 }), { status: 503 });
+    for (const activity of [{}, { count: null }, { count: -1 }, { count: 0, error: {} }, { count: 1.5 }])
+      await assert.rejects(run(ws, activity), { status: 503 });
+    assert.equal(await run(ws, { count: 0 }), 4);
+    assert.equal(await run(ws, { count: 4 }), 1);
+    await assert.rejects(run(ws, { count: 5 }), { status: 429 });
+  } finally { delete globalThis.quotaFixture; }
+});
+
 await test("studio : la nouvelle interface reste affichée pendant la construction", () => {
   const revelation = readFileSync(new URL("../src/pages/Revelation.jsx", import.meta.url), "utf8");
   assert.match(revelation, /const studio = atelier && !!app && grandEcran;/);
