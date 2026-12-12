@@ -7,6 +7,7 @@
 //   POST /v/explorer    recherche Explorer { workspace_id, type, q, budget?, lieu? } (session du membre)
 //   POST /v/connecteurs registre et état des connecteurs de l'espace { workspace_id } (session du membre)
 //   POST /v/envoyer     envoie une demande de devis VALIDÉE depuis la boîte du membre { workspace_id, mission_id, index }
+//   POST /v/export-pubs fichier CSV des pubs d'une mission pour le Gestionnaire de publicités Meta { workspace_id, mission_id, lien? }
 //   POST /v/simulation  mission de test en IA simulée, menée de bout en bout tout de suite (clé cron, jamais pour un membre)
 import { HttpError, json, readJson, wrap } from "../_shared/http.ts";
 import { admin, aiBalance, aiBudget, aiSpent, ask, log, quota, requireMember, setAi } from "../_shared/core.ts";
@@ -14,7 +15,7 @@ import { explorerSimule, lireDemande, rechercher, type Demande } from "../_share
 import { plafondsMission } from "../_shared/plafonds-ia.ts";
 import { avancer, bilanMatinCron, envoyerDemande, missionReply, passage } from "../_shared/mingoo-missions-v2-run.ts";
 import { sendSystem, teamAddress } from "../_shared/mail.ts";
-import { briefing, deciderDemande, limitsFor, type Kind, type Mission } from "../_shared/mingoo-missions-v2.ts";
+import { briefing, deciderDemande, exportMeta, limitsFor, type Kind, type Mission } from "../_shared/mingoo-missions-v2.ts";
 
 async function cleCron(req: Request) {
   const { data } = await admin.from("app_secrets").select("value").eq("name", "cron_key").single();
@@ -97,6 +98,14 @@ Deno.serve(wrap(async (req) => {
   if (name === "envoyer") {
     const { ws } = await requireMember(req, b.workspace_id);
     return json(await envoyerDemande(ws, String(b.mission_id ?? ""), Number(b.index)));
+  }
+  if (name === "export-pubs") {
+    const { ws } = await requireMember(req, b.workspace_id);
+    const { data: m } = await admin.from("mingoo_missions_v2").select("*").eq("id", String(b.mission_id ?? "")).eq("workspace_id", ws.id).maybeSingle();
+    if (!m) throw new HttpError(404, "Mission introuvable");
+    const lien = /^https:\/\/[^\s]+$/.test(String(b.lien ?? "")) ? String(b.lien) : ((ws as any).profile?.site ?? null);
+    let ex; try { ex = exportMeta(m as Mission, lien); } catch (e) { throw new HttpError(400, (e as Error).message); }
+    return json({ fichier: `bingoo-pubs-${String(m.id).slice(0, 8)}.csv`, csv: ex.csv, avertissements: ex.avertissements });
   }
   if (name === "demande") {
     const { ws } = await requireMember(req, b.workspace_id);
