@@ -1,3 +1,4 @@
+import { auditKey, storeIdea } from "../lib/repriseStudio";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { NavLink, useNavigate, useSearchParams } from "react-router-dom";
 import { fn, supabase } from "../lib/supabase";
@@ -147,7 +148,7 @@ function ConversationVocale({ envoyer, occupe }) {
 }
 
 export default function Mingoo() {
-  const { ws } = useWs();
+  const { ws, session } = useWs();
   const nav = useNavigate();
   const toast = useToast();
   const [params, setParams] = useSearchParams();
@@ -250,9 +251,10 @@ export default function Mingoo() {
   const construire = (c) => {
     try {
       if (c.type === "video") { localStorage.setItem("bingoo-video-idee", c.idee); nav("/explorer/motion"); return; }
-      localStorage.setItem("bingoo-idee", JSON.stringify(ideeAGarder(c.idee, c.type, c.nom ? { nom: c.nom } : {})));
-    } catch { /* stockage indisponible */ }
-    nav("/explorer/idee");
+      const key = auditKey(c.auditId, ws?.id, session?.user?.id);
+      storeIdea(localStorage, ideeAGarder(c.idee, c.type, c.nom ? { nom: c.nom } : {}), key);
+      nav("/explorer/idee", { state: { auditKey: key } });
+    } catch { toast("Impossible de préparer le Studio. Vérifie ton espace et le stockage du navigateur.", "bad"); }
   };
   const copier = (t) => navigator.clipboard?.writeText(t).then(() => toast("Réponse copiée", "good"), () => toast("Copie impossible", "bad"));
   const dernierAssistant = [...fil].reverse().find((m) => m.role === "assistant" && !m.encours);
