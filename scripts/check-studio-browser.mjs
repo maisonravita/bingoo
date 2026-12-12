@@ -50,3 +50,30 @@ for(const width of [390,1366]){
   if(a.sans_nom!==1||a.absentes!==1||(a.debordement_px>0)!==(width===390)||b.sans_nom||b.absentes||b.debordement_px||b.champs!==1||b.ancres!==1)throw Error(JSON.stringify([a,b]));
   console.log("Studio corrections OK",width,JSON.stringify([a,b]));
 }
+
+const handoff=await build({entryPoints:["src/lib/repriseStudio.js"],bundle:true,format:"iife",globalName:"Handoff",write:false});
+writeFileSync(join(dir,"reprise.js"),handoff.outputFiles[0].contents);
+writeFileSync(join(dir,"reprise.html"),`<!doctype html><body><script src="reprise.js"></script><script>
+(async()=>{
+ const {auditKey,storeIdea,matchesIdea,firstLaunch,previewOnce}=Handoff;
+ const key=auditKey("00000000-0000-4000-a000-000000000001","w","u");
+ const other=auditKey("00000000-0000-4000-a000-000000000002","w","u");
+ const idea={type:"site",texte:"ancre et libellé",at:1};
+ storeIdea(localStorage,idea,key);
+ const saved=JSON.parse(localStorage.getItem("bingoo-idee"));
+ saved.apercu={nom:"Brouillon modifié"};
+ localStorage.setItem("bingoo-idee",JSON.stringify(saved));
+ const again=storeIdea(localStorage,{...idea,at:2},key);
+ let calls=0;
+ const request=async()=>++calls;
+ const pair=await Promise.all([previewOnce(key,request),previewOnce(key,request)]);
+ if(calls!==1||pair[1]!==1||again.at!==1||again.apercu.nom!=="Brouillon modifié")throw Error("reprise");
+ if(!matchesIdea(again,key,"w","u")||matchesIdea(again,other,"w","u")||matchesIdea(again,key,"w","autre")||matchesIdea(again,key,"autre","u"))throw Error("scope");
+ if(!firstLaunch(localStorage,key)||firstLaunch(localStorage,key)||!firstLaunch(localStorage,other))throw Error("doublon");
+ if(storeIdea(localStorage,idea,other).apercu)throw Error("ancien aperçu");
+ document.body.textContent="REPRISE_OK";
+})().catch(e=>document.body.textContent=e.message);
+</script></body>`);
+const resumed=execFileSync("google-chrome",["--headless","--disable-gpu","--disable-background-networking","--user-data-dir="+join(dir,"profile"),"--dump-dom","file://"+join(dir,"reprise.html")],{encoding:"utf8",timeout:30000});
+if(!resumed.includes("<body>REPRISE_OK</body>"))throw Error(resumed.slice(-300));
+console.log("Reprise Chrome OK : aperçu conservé, double clic mutualisé, accès isolé");

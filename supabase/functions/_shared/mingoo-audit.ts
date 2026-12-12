@@ -104,20 +104,28 @@ async function lancerRobot(): Promise<boolean> {
   return r?.status === 204;
 }
 
-export type StudioFix={type:"site";nom:string;idee:string};
+export type StudioFix={type:"site";nom:string;idee:string;auditId?:string};
 export function studioFix(url:string,r:R):StudioFix|null {
   if(!r?.ordinateur||!r?.mobile||!r?.contenu||r.statut_http!==200)return null;
   const issues=constats(r);
   if(!issues.length)return null;
-  const steps=new Set<string>();
-  if(r.mobile.debordement||r.mobile.viewport===false) steps.add("Rendre la grille fluide. Vérifier à 390 et 1366 px que la largeur du contenu ne dépasse pas celle de la fenêtre, sans masquer le débordement.");
-  for(const view of [r.mobile,r.ordinateur]){
-    if(view.parcours?.absentes>0)steps.add("Relier chaque ancre à une section existante. Vérifier chaque destination après rendu.");
-    if(view.parcours?.sans_nom>0)steps.add("Associer chaque champ à un libellé visible et tester la navigation au clavier sans envoyer le formulaire.");
-  }
-  for(const action of refonte(issues))steps.add(action);
+  const axes=new Set(issues.map(x=>x.axe));
+  // Le moteur d’aperçu conserve 400 caractères. Garder les contrôles et les garde-fous en entier.
+  const steps:string[]=[];
+  if(axes.has("Mobile"))steps.push("Grille fluide à 390 et 1366 px, sans débordement");
+  if([r.mobile,r.ordinateur].some(v=>v.parcours?.absentes>0))steps.push("Relier les ancres");
+  if([r.mobile,r.ordinateur].some(v=>v.parcours?.sans_nom>0))steps.push("Un libellé par champ");
+  if(axes.has("Fonctionnement"))steps.push("Tester les liens");
+  if(axes.has("Vitesse"))steps.push("Alléger les médias");
+  if(axes.has("Conversion"))steps.push("Contact visible");
+  if(axes.has("Référencement"))steps.push("Titre, H1 et description");
+  if(axes.has("Confiance"))steps.push("Vérifier HTTPS et dates");
+  if(axes.has("Accessibilité"))steps.push("Vérifier alt et clavier");
   const domain=new URL(url).hostname;
-  return {type:"site",nom:"Refonte · "+domain,idee:"Créer un brouillon non officiel pour "+domain+". Conserver les fonctions existantes et les données confirmées. Ne reprendre aucune ressource propriétaire ni inventer de contenu. Priorités mesurées : "+[...steps].join(" ")+" Aucune publication."};
+  const rules="Brouillon de site non officiel. Conserver les fonctions. Sans copie, invention ni publication.";
+  const base=rules+" "+steps.join(". ")+".";
+  const suffix=" Pour "+domain+".";
+  return {type:"site",nom:"Refonte · "+domain,idee:base.length+suffix.length<=400?base+suffix:base};
 }
 
 export async function auditReply(ws: Workspace, user: string, input: string, direct = true, creations:StudioFix[]=[]): Promise<string | null> {
@@ -149,7 +157,7 @@ export async function auditReply(ws: Workspace, user: string, input: string, dir
       const caps = a.resultat?.captures ?? {};
       if(a.statut!=="fait"||!a.resultat) return "Résultat incomplet. Aucune refonte préparée.";
       const fix=studioFix(a.url,a.resultat);
-      if(fix) creations.push(fix);
+      if(fix) creations.push({...fix,auditId:a.id});
       return rapport(a, { ordinateur: await signe(caps.ordinateur), mobile: await signe(caps.mobile) })+
         (fix?"\n\nLe Studio peut créer un brouillon à partir des corrections mesurées. Le site d’origine reste inchangé.":"");
     }
