@@ -1,0 +1,23 @@
+name: Test du parcours Studio
+on:
+  pull_request:
+    paths:
+      - scripts/audit-sites.mjs
+      - scripts/mesures-parcours.mjs
+      - scripts/test-parcours-audit.mjs
+      - .github/workflows/test-parcours-audit.yml
+permissions:
+  contents: read
+jobs:
+  chrome:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --prefix scripts --ignore-scripts --no-save --no-audit --no-fund playwright@1.48.2
+      - run: CHROME=$(which google-chrome) node scripts/test-parcours-audit.mjs
