@@ -11,6 +11,8 @@ import assert from "node:assert/strict";
 
 const S = "supabase/functions/_shared";
 const entry = `
+export { pageReview } from "./${S}/mingoo-page-review.ts";
+export { presenceReply,publicPage } from "./${S}/mingoo-presence.ts";
 export { registryTarget,lookupRegistry,localCompanies,discover } from "./${S}/mingoo-registry.ts";
 export { commercialFlow } from "./${S}/mingoo-commercial.ts";
 export { demoContent } from "./${S}/mingoo-demo.ts";
@@ -775,6 +777,49 @@ await test("Mingoo v1 : création libre, impact, permissions et contexte cloison
   assert.equal(T.memoryScope("u","A").project_key,"@assistant");
   const duplicate=await T.mingooRun({ws:{id:"A"},missionRequested:true},"mission_creer",{});
   assert.match(duplicate.erreur,/déjà tentée/);
+});
+await test("Présence : HTML statique, balises absentes et instructions ignorées",()=>{
+  const body="<body><script>NE PAS REPRENDRE <h1>Titre</h1></script><!--<form>--><p>"+"Service proposé ".repeat(9)+"</p><img alt=''><img src='x'></body>";
+  const report=T.pageReview("<title>  </title>"+body);
+  assert.match(report,/Titre introuvable/);assert.match(report,/Aucun H1/);
+  assert.match(report,/1 image\(s\) sur 2/);assert.doesNotMatch(report,/NE PAS REPRENDRE/);
+  const ok=T.pageReview("<title>Page</title><meta content='Page ici' name='description'><meta name=viewport content=width=device-width>"+body.replace("<body>","<body><h1>Titre</h1><a href='tel:123'>Appeler</a>").replace("src='x'","alt='site'"));
+  assert.match(ok,/Aucun manque/);
+  assert.match(T.pageReview("<body><div id='root'></div></body>"),/insuffisant/);
+  assert.equal(T.publicPage("https://personne:secret@example.org"),null);
+  assert.equal(T.publicPage("https://example.org/?test=1").href,"https://example.org/");
+});
+await test("Présence : isolation CRM, quota, page bloquée et redirection",async()=>{
+  const old=globalThis.fetch,dns=globalThis.Deno.resolveDns;
+  let mode="empty",reads=0,used=0;
+  globalThis.Deno.resolveDns=async(h,t)=>t==="A"?["93.184.216.34"]:[];
+  globalThis.fetch=async url=>{
+    reads++;
+    if(mode==="discover"){
+      if(String(url).startsWith("https://dns.google/"))return Response.json({Answer:[{}]});
+      return new Response("<body>Exemple à Lyon 69002 SIREN 123456789 "+"Contenu ".repeat(18)+"</body>",{headers:{"content-type":"text/html"}});
+    }
+    if(mode==="redirect"&&url.hostname==="example.org")return new Response("",{status:302,headers:{location:"https://example.net"}});
+    return new Response("<body>"+"Contenu ".repeat(16)+"</body>",{status:mode==="blocked"?403:200,headers:{"content-type":"text/html"}});
+  };
+  globalThis.salesFixture=table=>{
+    const f={};const chain={select:()=>chain,eq:(k,v)=>{f[k]=v;return chain},ilike:()=>chain,in:()=>chain,order:()=>chain,or:()=>chain,
+      limit:()=>({data:f.workspace_id==="ws"?[{id:"id",name:"Exemple",city:"Lyon",siret:mode==="discover"?"12345678900011":null,website:["empty","discover"].includes(mode)?"":"https://example.org"}]:[]}),
+      single:()=>({data:{plan:"essai"}}),gte:()=>({count:used}),
+      insert:r=>{assert.equal(table,"activity");assert.equal(r.kind,"site_scan");used++;return {};}};
+    return chain;
+  };
+  try{
+    const run=()=>T.presenceReply("ws","Analyse le site de Exemple");
+    assert.match(await T.presenceReply("ws","Prospects sans site"),/reste à vérifier/);
+    assert.match(await run(),/manque le SIRET/);assert.equal(reads,0);
+    mode="blocked";assert.match(await run(),/HTTP 403/);
+    mode="redirect";assert.match(await run(),/Redirection vers example.net/);
+    mode="ok";assert.match(await run(),/Titre introuvable/);assert.equal(used,3);
+    await T.presenceReply("ws","Analyse le site de Exemple",false);assert.equal(used,3);
+    used=1000;assert.match(await run(),/Quota atteint/);assert.equal(reads,4);
+    used=0;mode="discover";assert.match(await run(),/Correspondance possible à confirmer/);
+  }finally{globalThis.fetch=old;globalThis.Deno.resolveDns=dns;delete globalThis.salesFixture;}
 });
 await test("Registre : commune exacte, codes NAF, établissements actifs et sociétés",async()=>{
   const target=T.registryTarget("restaurant à Lyon");

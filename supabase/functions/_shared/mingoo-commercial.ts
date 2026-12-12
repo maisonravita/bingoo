@@ -1,3 +1,4 @@
+import { presenceReply } from "./mingoo-presence.ts";
 import { discover, registryReport, registryTarget } from "./mingoo-registry.ts";
 import { admin, type Workspace } from "./core.ts";
 import { blocked, salesDraft } from "./mingoo-sales.ts";
@@ -27,13 +28,17 @@ async function download(w:string,u:string,html:string){
 }
 
 export async function commercialFlow(ws:Workspace,input:string,user?:string,allowRegistry=true){
+  if(user){
+    const presence=await presenceReply(ws.id,input,allowRegistry);
+    if(presence!==null) return {reply:presence,creations:[]};
+  }
   const search=input.trim().match(/^(?:trouve(?:-moi)? (?:des |les )?|cherche (?:des )?|nouveaux prospects pour )(.+ à .+?)[.!?]?$/iu);
   if(search&&user){
     const target=search[1].replace(/^prospects? (?:pour |dans |en )?/iu,"");
     if(!registryTarget(target)) return null;
     if(!allowRegistry) return {reply:"Relance la recherche directement pour confirmer l’utilisation du quota.",creations:[]};
     const found=await discover(ws.id,target);
-    return {reply:found.error??(registryReport(found.leads)+"\n\nPour préparer une démo et un chiffrage interne, écris « Démo et offre pour "+target+" #"+found.leads[0].siret+" | OFFRE | 1 ». Remplace OFFRE par une prestation de ton catalogue. Une nouvelle consultation du registre sera décomptée."),creations:[]};
+    return {reply:found.error??(registryReport(found.leads)+"\n\nPour préparer une démo et un chiffrage interne, écris « Démo et offre pour "+target+" #"+found.leads[0].siret+" | OFFRE | 1 ». Remplace OFFRE par une prestation de ton catalogue. Pour vérifier une présence numérique, écris « Présence de "+target+" #"+found.leads[0].siret+" ». Chaque vérification publique utilise une recherche et peut décompter une lecture de site."),creations:[]};
   }
   const cmd=parseDemo(input);
   if(!cmd) return null;
