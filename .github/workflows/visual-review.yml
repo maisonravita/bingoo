@@ -1,0 +1,40 @@
+name: Mingoo visual review
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "7,37 * * * *"
+  push:
+    branches: [main]
+    paths: [".github/workflows/visual-review.yml", "scripts/visual-review/**"]
+permissions:
+  contents: read
+concurrency:
+  group: mingoo-visual-review
+  cancel-in-progress: false
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Reserve requested audits
+        id: queue
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN2 || secrets.SUPABASE_ACCESS_TOKEN }}
+        run: node scripts/visual-review/queue.mjs claim
+      - name: Install browser driver
+        if: steps.queue.outputs.work == 'yes' || github.event_name == 'push'
+        run: npm install --prefix scripts/visual-review --ignore-scripts --no-save --no-audit --no-fund playwright-core@1.56.1
+      - name: Measure public pages without credentials
+        if: steps.queue.outputs.work == 'yes' || github.event_name == 'push'
+        run: node scripts/visual-review/run.mjs
+      - name: Save measurements
+        if: steps.queue.outputs.work == 'yes'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN2 || secrets.SUPABASE_ACCESS_TOKEN }}
+        run: node scripts/visual-review/queue.mjs finish
