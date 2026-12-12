@@ -28,7 +28,72 @@ async function download(w:string,u:string,html:string){
   return "[Télécharger la démo HTML]("+link.data.signedUrl+") · lien privé valable 10 minutes. Ouvre le fichier dans ton navigateur.";
 }
 
+
+const crm=(ws:Workspace)=>admin.from("prospects").select("id,name,activity,city,status,email,next_action_at,next_action").eq("workspace_id",ws.id)
+      .in("status",["nouveau","pret","a_valider","envoye","repondu","rdv","client"]);
+
+type DemoLead={id:string;name:string;activity:string;city:string|null};
+async function prepareDemo(ws:Workspace,p:DemoLead,label:string,qty:number,user?:string){
+  const draft=salesDraft(p.name,ws.catalog??[],ws.vat_rate,label,qty);
+  if(!draft.startsWith("Proposition pour ")) return {reply:draft,creations:[]};
+  const identity={name:display(p.name),activity:display(p.activity),city:display(p.city??"")};
+  const {html,creation}=demoContent(identity);
+  const resume="Démo et offre pour "+p.id+" | "+label+" | "+qty;
+  let preview="Pour télécharger l’aperçu, écris « "+resume+" ».";
+  if(user){
+    try{preview=await download(ws.id,user,html);}
+    catch{preview="Téléchargement indisponible. Le brief et le chiffrage sont conservés. Réessaie avec « "+resume+" ».";}
+  }
+  const reply=["Fiche CRM · "+[identity.name,identity.activity,identity.city].filter(Boolean).join(" · "),
+    "Démo non officielle · "+preview,"Le bouton Studio lance une construction distincte. Rien n’est publié.",draft,
+    "Pour enregistrer le brouillon, écris « Enregistrer devis pour "+p.id+" | "+label+" | "+qty+" »."].join("\n\n");
+  return {reply,creations:[creation]};
+}
+
+const batchHelp="Écris « Prépare 3 démos et offres pour restaurant à Lyon | Site vitrine | 1 ». Choisis de 1 à 5 fiches CRM et une offre de ton catalogue.";
+async function batch(ws:Workspace,input:string,user?:string,replay=false){
+  const stop=(reply:string)=>({reply,creations:[]});
+  if(!user||replay) return stop("Relance la commande directement pour préparer les démos privées.");
+  const match=input.match(/^(?:prépare(?:-moi)? )?([1-5]) démos? et offres? pour (.+)$/iu);
+  if(!match) return stop(batchHelp);
+  const count=Number(match[1]);
+  const cmd=parseDemo("Démo et offre pour "+match[2]);
+  if(!cmd?.target||!cmd.label||!cmd.qty) return stop(batchHelp);
+  const zone=cmd.target.match(/^(.+?) à (.+)$/iu);
+  if(!zone||!zone[1].trim()||!zone[2].trim()) return stop(batchHelp);
+  const check=salesDraft("prospect",ws.catalog??[],ws.vat_rate,cmd.label,cmd.qty);
+  if(!check.startsWith("Proposition pour ")) return stop(check);
+
+  const selected:DemoLead[]=[];
+  const seen=new Set<string>();
+  try {
+    const {data,error}=await crm(ws).ilike("activity","%"+zone[1].trim()+"%").ilike("city",zone[2].trim())
+      .order("score",{ascending:false,nullsFirst:false}).order("id").limit(15);
+    if(error||!data) throw Error("CRM");
+    // Finish eligibility checks before creating any private file.
+    for(const p of data){
+      const mail=p.email?.trim().toLowerCase();
+      if(!p.id||!mail||!p.name?.trim()||!p.activity?.trim()||seen.has(mail)||seen.has(p.id)) continue;
+      if(await blocked(ws.id,p,false)) continue;
+      selected.push(p);
+      seen.add(mail);
+      seen.add(p.id);
+      if(selected.length===count) break;
+    }
+  } catch {return stop("Vérification CRM indisponible. Aucune démo préparée.");}
+  if(!selected.length) return stop("Aucune fiche éligible parmi les 15 premières correspondances du CRM.");
+  const creations=[];
+  const sections=[selected.length+" sur "+count+" · Fiches CRM retenues parmi les 15 premières correspondances. Aucun envoi ni publication."];
+  for(const p of selected){
+    const demo=await prepareDemo(ws,p,cmd.label,cmd.qty,user);
+    creations.push(...demo.creations);
+    sections.push(demo.reply);
+  }
+  return {reply:sections.join("\n\n---\n\n"),creations};
+}
+
 export async function commercialFlow(ws:Workspace,input:string,user?:string,allowRegistry=true){
+  if(/^(?:prépare(?:-moi)? )?\d+ démos? et offres?\b/iu.test(input.trim())) return batch(ws,input.trim(),user,!allowRegistry);
   if(user){
     const creations:StudioFix[]=[];
     const audit=await auditReply(ws,user,input,allowRegistry,creations);
@@ -50,8 +115,7 @@ export async function commercialFlow(ws:Workspace,input:string,user?:string,allo
   if(!cmd.target||!cmd.label||!cmd.qty) return stop(help);
   const {target,label,qty}=cmd;
   try {
-    const query=()=>admin.from("prospects").select("id,name,activity,city,status,email,next_action_at,next_action").eq("workspace_id",ws.id)
-      .in("status",["nouveau","pret","a_valider","envoye","repondu","rdv","client"]);
+    const query=()=>crm(ws);
     const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(target);
     let result=await (uuid?query().eq("id",target):query().ilike("name",target)).order("id").limit(6);
     if(result.error) throw result.error;
@@ -87,19 +151,6 @@ export async function commercialFlow(ws:Workspace,input:string,user?:string,allo
     if(!candidates.length) return stop("Aucun prospect exploitable dans les six premières fiches du CRM. Vérifie le nom, l’activité, l’adresse et les oppositions.");
     if(candidates.length>1) return stop("Plusieurs fiches correspondent. Reprends la commande avec l’identifiant choisi à la place du nom.\n"+candidates.map(p=>[display(p.name),display(p.city),p.id].join(" · ")).join("\n"));
     const p=candidates[0];
-    const draft=salesDraft(p.name,ws.catalog??[],ws.vat_rate,label,qty);
-    if(!draft.startsWith("Proposition pour ")) return stop(draft);
-    const identity={name:display(p.name),activity:display(p.activity),city:display(p.city)};
-    const {html,creation}=demoContent(identity);
-    const resume="Démo et offre pour "+p.id+" | "+label+" | "+qty;
-    let preview="Pour télécharger l’aperçu, écris « "+resume+" ».";
-    if(user){
-      try{preview=await download(ws.id,user,html);}
-      catch{preview="Téléchargement indisponible. Le brief et le chiffrage sont conservés. Réessaie avec « "+resume+" ».";}
-    }
-    const reply=["Fiche CRM · "+[identity.name,identity.activity,identity.city].filter(Boolean).join(" · "),
-      "Démo non officielle · "+preview,"Le bouton Studio lance une construction distincte. Rien n’est publié.",draft,
-      "Pour enregistrer le brouillon, écris « Enregistrer devis pour "+p.id+" | "+label+" | "+qty+" »."].join("\n\n");
-    return {reply,creations:[creation]};
+    return prepareDemo(ws,p,label,qty,user);
   } catch{return stop("Lecture CRM incomplète. Aucun envoi ni publication. Réessaie dans un instant.");}
 }
