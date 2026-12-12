@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 
 const S = "supabase/functions/_shared";
 const entry = `
+export { forecastV1 } from "./${S}/mingoo-finance.ts";
 export { quota } from "./${S}/core.ts";
 export { humanize } from "./${S}/playbooks.ts";
 export { siteSignals } from "./${S}/sitesignals.ts";
@@ -59,6 +60,20 @@ async function test(name, fn) {
 }
 
 console.log("Écriture des e-mails");
+await test("finance v1 : commerce, abonnement et trésorerie", () => {
+  const x = { sales:100,price:900,variable:300,fixed:50000,advertising:10000,
+    attributedRevenue:30000,acquired:2,subscribers:10,subscription:2000,subscriberCost:500,
+    churnBps:1000,growthBps:-1000,cash:5000,startup:10000,apiCalls:100,apiMicros:10000,
+    months:3,taxBps:2000,arrMultipleBps:30000 };
+  const f=T.forecastV1(x), [a,b]=f.rows;
+  assert.deepEqual([a.revenue,a.gross,a.net,a.cash,b.sales,b.subscribers],[110000,75000,11920,6920,90,11]);
+  assert.deepEqual([a.arr,a.indicativeValue,a.breakEvenSales,f.financingGap,f.ltv,f.cac,f.roas],[240000,720000,76,5000,15000,5000,3]);
+  const z=T.forecastV1({...x,price:0,subscription:0,churnBps:0,advertising:0,acquired:0});
+  assert.deepEqual([z.ltv,z.cac,z.roas,z.rows[0].netMargin,z.rows[0].breakEvenSales],[null,null,null,null,null]);
+  for (const bad of [{months:0},{sales:1.5},{churnBps:10001},{cash:-1},{extra:1},{growthBps:10000,months:60}])
+    assert.throws(()=>T.forecastV1({...x,...bad}),RangeError);
+});
+
 await test("quota : une lecture impossible ne donne aucun droit, même en gratuit", async () => {
   const ws = { data: { plan: "essai" } };
   const run = (plan, activity) => {
