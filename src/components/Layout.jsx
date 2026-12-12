@@ -116,7 +116,7 @@ function Anneau({ pct, lettre, size = 42 }) {
     </span>
   );
 }
-function MenuCompte({ ws, list, select, credits, invite, isAdmin, onAvis, onClose }) {
+function MenuCompte({ ws, list, select, credits, invite, isAdmin, onAvis, onClose, place = "haut" }) {
   const ref = useRef(null);
   useEffect(() => {
     const h = (e) => { if (ref.current && !ref.current.contains(e.target)) onClose(); };
@@ -126,7 +126,7 @@ function MenuCompte({ ws, list, select, credits, invite, isAdmin, onAvis, onClos
   }, [onClose]);
   const L = ({ to, children }) => <NavLink to={to} onClick={onClose} className="block rounded-lg px-3 py-2 text-[14.5px] hover:bg-paper">{children}</NavLink>;
   return (
-    <div ref={ref} className="absolute right-0 top-[calc(100%+10px)] z-50 w-[330px] rounded-2xl border border-line bg-white p-2 shadow-[0_24px_60px_-20px_rgba(15,23,42,.35)] rise">
+    <div ref={ref} className={cx("absolute z-50 w-[330px] max-w-[calc(100vw-24px)]", place === "bas" ? "bottom-[calc(100%+8px)] left-0" : "right-0 top-[calc(100%+10px)]")} data-menu-compte><div className="rounded-2xl border border-line bg-white p-2 shadow-[0_24px_60px_-20px_rgba(15,23,42,.35)] rise">
       {!invite && (
         <div className="rounded-xl border border-line p-3.5">
           <div className="flex items-center justify-between gap-2">
@@ -161,49 +161,45 @@ function MenuCompte({ ws, list, select, credits, invite, isAdmin, onAvis, onClos
           ? <button onClick={() => { onClose(); demanderCompte("Garde tes résultats et reviens quand tu veux."); }} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[14.5px] font-semibold text-accent-dark hover:bg-paper">Créer mon compte</button>
           : <button onClick={deconnecter} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[14.5px] hover:bg-paper"><Icon name="logout" className="w-[18px] h-[18px]" />Se déconnecter</button>}
       </div>
-    </div>
+    </div></div>
   );
 }
 
-// Historique des conversations avec Mingoo : recherche, reprise, renommage, archivage et suppression.
+// Conversations récentes avec Mingoo, dans la barre latérale (comme « Récents » dans ChatGPT).
 // Lu directement en base (RLS : seulement les conversations du membre dans cet espace).
-function Historique({ ws }) {
+function Recents({ ws, onNav }) {
   const loc = useLocation(), nav = useNavigate();
-  const [liste, setListe] = useState(null), [q, setQ] = useState(""), [trouve, setTrouve] = useState(null), [archives, setArchives] = useState(false), [menu, setMenu] = useState(null);
+  const [liste, setListe] = useState(null), [archives, setArchives] = useState(false), [menu, setMenu] = useState(null), [renomme, setRenomme] = useState(null);
   const actuelle = new URLSearchParams(loc.search).get("c");
   const charger = useCallback(() => {
-    supabase.from("mingoo_conversations_v1").select("id, title, updated_at, archived").eq("workspace_id", ws.id).eq("archived", archives).order("updated_at", { ascending: false }).limit(50)
+    supabase.from("mingoo_conversations_v1").select("id, title, updated_at, archived").eq("workspace_id", ws.id).eq("archived", archives).order("updated_at", { ascending: false }).limit(60)
       .then(({ data, error }) => setListe(error ? [] : data ?? []));
   }, [ws.id, archives]);
   useEffect(() => { charger(); const f = () => charger(); window.addEventListener("bingoo-conversations", f); return () => window.removeEventListener("bingoo-conversations", f); }, [charger]);
-  useEffect(() => {
-    const t = q.trim(); if (t.length < 2) { setTrouve(null); return; }
-    const h = setTimeout(() => supabase.rpc("mingoo_search_v1", { ws: ws.id, q: t }).then(({ data }) => setTrouve(data ?? [])), 250);
-    return () => clearTimeout(h);
-  }, [q, ws.id]);
+  useEffect(() => { if (!menu) return; const f = (e) => { if (!e.target.closest?.("[data-menu-conv]")) setMenu(null); }; document.addEventListener("pointerdown", f); return () => document.removeEventListener("pointerdown", f); }, [menu]);
   const action = async (c, quoi) => {
     setMenu(null);
-    if (quoi === "renommer") { const t = window.prompt("Nouveau nom de la conversation", c.title)?.trim(); if (!t) return; await supabase.from("mingoo_conversations_v1").update({ title: t.slice(0, 120) }).eq("id", c.id); }
     if (quoi === "archiver") await supabase.from("mingoo_conversations_v1").update({ archived: !c.archived }).eq("id", c.id);
-    if (quoi === "supprimer") { if (!window.confirm("Supprimer définitivement cette conversation ?")) return; await supabase.from("mingoo_conversations_v1").delete().eq("id", c.id); }
-    if (quoi !== "renommer" && actuelle === c.id) nav("/explorer/mingoo");
+    if (quoi === "supprimer") await supabase.from("mingoo_conversations_v1").delete().eq("id", c.id);
+    if (actuelle === c.id) nav("/explorer/mingoo");
     charger();
   };
-  const items = trouve ?? liste ?? [];
+  const renommer = async (c, t) => { setRenomme(null); const v = t.trim().slice(0, 120); if (v && v !== c.title) { await supabase.from("mingoo_conversations_v1").update({ title: v }).eq("id", c.id); charger(); } };
   return (
-    <div className="mt-4">
-      <div className="mb-1 flex items-center justify-between px-2"><p className="text-[12px] font-semibold text-[#616161]">{archives ? "Archives" : "Historique"}</p>
-        <button onClick={() => setArchives(!archives)} className="text-[11.5px] text-[#616161] hover:text-[#1A1A1A]">{archives ? "Récentes" : "Archives"}</button></div>
-      <label className="mx-1 mb-1.5 flex items-center gap-1.5 rounded-lg bg-white/70 px-2 py-1.5 focus-within:bg-white"><Icon name="search" className="h-4 w-4 text-[#616161]" />
-        <input id="recherche-conversations" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher" aria-label="Rechercher dans les conversations" className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-[#8A8A8A]" /></label>
-      {liste === null ? <p className="px-2 py-1 text-[12.5px] text-[#8A8A8A]">…</p>
-        : !items.length ? <p className="px-2 py-1 text-[12.5px] text-[#8A8A8A]">{trouve ? "Aucun résultat" : archives ? "Aucune archive" : "Tes conversations apparaîtront ici"}</p>
-        : <div className="flex flex-col gap-px">{items.map((c) => (
-          <div key={c.id} className={cx("group relative flex items-center rounded-lg", actuelle === c.id ? "bg-white shadow-[0_1px_0_rgba(0,0,0,.08)]" : "hover:bg-[#E3E3E3]")}>
-            <NavLink to={`/explorer/mingoo?c=${c.id}`} title={c.title} className="min-w-0 flex-1 truncate px-2 py-1.5 text-[13px] text-[#303030]">{c.title}{c.extrait ? <span className="block truncate text-[11.5px] text-[#8A8A8A]">{c.extrait}</span> : null}</NavLink>
-            <button onClick={() => setMenu(menu === c.id ? null : c.id)} aria-label={`Options de ${c.title}`} className="mr-1 grid h-6 w-6 shrink-0 place-items-center rounded text-[#616161] opacity-0 hover:bg-white focus:opacity-100 group-hover:opacity-100"><Icon name="more" className="h-4 w-4" /></button>
-            {menu === c.id && <div className="absolute right-0 top-8 z-50 w-40 rounded-lg border border-[#E3E3E3] bg-white p-1 text-[13px] shadow-lg">
-              {[["renommer", "Renommer"], ["archiver", c.archived ? "Désarchiver" : "Archiver"], ["supprimer", "Supprimer"]].map(([k, l]) => <button key={k} onClick={() => action(c, k)} className={cx("block w-full rounded px-2 py-1.5 text-left hover:bg-[#F2F2F2]", k === "supprimer" && "text-[#B42318]")}>{l}</button>)}
+    <div className="mt-5">
+      <div className="mb-1 flex items-center justify-between px-2.5"><p className="text-[13px] font-medium text-[#8F8F8F]">{archives ? "Archives" : "Récents"}</p>
+        <button onClick={() => setArchives(!archives)} className="text-[12px] text-[#8F8F8F] hover:text-[#0D0D0D]">{archives ? "Récents" : "Archives"}</button></div>
+      {liste === null ? null : !liste.length ? <p className="px-2.5 py-1 text-[13px] text-[#8F8F8F]">{archives ? "Aucune archive" : "Tes conversations apparaîtront ici"}</p>
+        : <div className="flex flex-col">{liste.map((c) => (
+          <div key={c.id} className={cx("group relative flex items-center rounded-lg", actuelle === c.id ? "bg-[#ECECEC]" : "hover:bg-[#ECECEC]")}>
+            {renomme === c.id
+              ? <input autoFocus defaultValue={c.title} aria-label="Nom de la conversation" onBlur={(e) => renommer(c, e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setRenomme(null); }} className="m-1 min-w-0 flex-1 rounded-md border border-[#D0D0D0] bg-white px-2 py-1 text-[14px] outline-none" />
+              : <NavLink to={`/explorer/mingoo?c=${c.id}`} onClick={onNav} title={c.title} className="min-w-0 flex-1 truncate px-2.5 py-2 text-[14px] text-[#0D0D0D]">{c.title}</NavLink>}
+            {renomme !== c.id && <button data-menu-conv onClick={() => setMenu(menu === c.id ? null : c.id)} aria-label={`Options de ${c.title}`} className={cx("mr-1 grid h-7 w-7 shrink-0 place-items-center rounded-md text-[#5D5D5D] hover:bg-[#DDDDDD] focus:opacity-100", menu === c.id ? "opacity-100" : "opacity-0 group-hover:opacity-100")}><Icon name="more" className="h-4 w-4" /></button>}
+            {menu === c.id && <div data-menu-conv className="absolute right-0 top-9 z-50 w-44 rounded-xl border border-[#E5E5E5] bg-white p-1.5 text-[14px] shadow-[0_12px_32px_-8px_rgba(0,0,0,.18)]">
+              <button onClick={() => { setMenu(null); setRenomme(c.id); }} className="block w-full rounded-lg px-2.5 py-2 text-left hover:bg-[#F3F3F3]">Renommer</button>
+              <button onClick={() => action(c, "archiver")} className="block w-full rounded-lg px-2.5 py-2 text-left hover:bg-[#F3F3F3]">{c.archived ? "Désarchiver" : "Archiver"}</button>
+              <button onClick={() => action(c, "supprimer")} className="block w-full rounded-lg px-2.5 py-2 text-left text-[#D92D20] hover:bg-[#FEF3F2]">Supprimer</button>
             </div>}
           </div>
         ))}</div>}
@@ -211,81 +207,101 @@ function Historique({ ws }) {
   );
 }
 
-// L'interface après paiement, dans l'esprit de l'administration Shopify : barre noire en haut, menu gris clair, fond gris doux, cartes blanches.
-function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, menuMobile, onAvis, children , isAdmin }) {
-  const loc = useLocation();
+// Recherche dans toutes les conversations (titres et messages), en fenêtre comme dans ChatGPT
+function Recherche({ ws, onClose }) {
   const nav = useNavigate();
+  const [q, setQ] = useState(""), [res, setRes] = useState(null);
+  useEffect(() => { const k = (e) => e.key === "Escape" && onClose(); document.addEventListener("keydown", k); return () => document.removeEventListener("keydown", k); }, [onClose]);
+  useEffect(() => {
+    const t = q.trim(); if (t.length < 2) { setRes(null); return; }
+    const h = setTimeout(() => supabase.rpc("mingoo_search_v1", { ws: ws.id, q: t }).then(({ data }) => setRes(data ?? [])), 220);
+    return () => clearTimeout(h);
+  }, [q, ws.id]);
+  const ouvrir = (to) => { onClose(); nav(to); };
+  return (
+    <div className="fixed inset-0 z-[60] grid place-items-start justify-center bg-black/20 px-3 pt-[12vh]" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-label="Rechercher dans les conversations" className="w-full max-w-[640px] overflow-hidden rounded-2xl border border-[#E5E5E5] bg-white shadow-[0_24px_64px_-12px_rgba(0,0,0,.25)]">
+        <div className="flex items-center gap-2 border-b border-[#EDEDED] px-4"><Icon name="search" className="h-5 w-5 text-[#8F8F8F]" />
+          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher dans les conversations…" className="h-14 flex-1 bg-transparent text-[16px] outline-none focus-visible:outline-none" />
+          <button onClick={onClose} aria-label="Fermer" className="grid h-8 w-8 place-items-center rounded-lg text-[#5D5D5D] hover:bg-[#F3F3F3]">✕</button></div>
+        <div className="max-h-[50vh] overflow-y-auto p-2">
+          <button onClick={() => ouvrir("/explorer/mingoo")} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[14.5px] hover:bg-[#F3F3F3]"><Icon name="plus" className="h-[18px] w-[18px]" />Nouvelle conversation</button>
+          {res && !res.length && <p className="px-3 py-4 text-[14px] text-[#8F8F8F]">Aucun résultat pour « {q.trim()} »</p>}
+          {(res ?? []).map((c) => (
+            <button key={c.id} onClick={() => ouvrir(`/explorer/mingoo?c=${c.id}`)} className="flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-[#F3F3F3]"><Icon name="chat" className="mt-0.5 h-[18px] w-[18px] text-[#5D5D5D]" />
+              <span className="min-w-0 flex-1"><span className="block truncate text-[14.5px] text-[#0D0D0D]">{c.title}</span>{c.extrait && <span className="block truncate text-[13px] text-[#8F8F8F]">{c.extrait}</span>}</span></button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// 12 déc. 2026 (Jean) : l'espace membre ressemble à ChatGPT. Une seule barre latérale à gauche (Mingoo, Studio et outils,
+// conversations récentes, compte en bas), la conversation au centre. Plus de barre du haut ni de cadre façon Shopify.
+function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, onAvis, children, isAdmin }) {
+  const loc = useLocation();
   const credits = useCredits(ws, invite);
   const [replie, setReplie] = useState(() => { try { return localStorage.getItem("bingoo-menu") === "1"; } catch { return false; } });
-  const [compte, setCompte] = useState(false);
-  const [saas, setSaas] = useState(null);
+  const [mobile, setMobile] = useState(false), [compte, setCompte] = useState(false), [cherche, setCherche] = useState(false);
   useEffect(() => { try { localStorage.setItem("bingoo-menu", replie ? "1" : "0"); } catch { /* sans effet */ } }, [replie]);
-  useEffect(() => setCompte(false), [loc.pathname]);
-  // Le SaaS du créateur : son nom et sa couleur en haut à droite, comme la boutique sur Shopify
-  useEffect(() => { if (!invite) supabase.from("saas_apps").select("spec->nom, spec->couleur").eq("workspace_id", ws.id).not("statut", "in", "(remplace,retire)").order("at", { ascending: false }).limit(1).then(({ data }) => setSaas(data?.[0] ?? null)); }, [ws.id, invite]);
-  const actif = (n) => n.nouvelle ? loc.pathname === n.to && !loc.search.includes("c=") : (n.to.includes("#") ? loc.pathname === n.to.split("#")[0] && loc.hash.includes(n.to.split("#")[1]) : loc.pathname === n.to && !(n.to === "/abonnement" && loc.hash.includes("credits"))) || (n.also ?? []).includes(loc.pathname);
-  const nomSaas = saas?.nom ?? ws.profile?.nom ?? ws.name ?? "Mon espace";
-  const couleur = saas?.couleur ?? "#1765E8";
+  useEffect(() => { setCompte(false); setMobile(false); }, [loc.pathname, loc.search]);
+  useEffect(() => { const k = (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setCherche(true); } }; document.addEventListener("keydown", k); return () => document.removeEventListener("keydown", k); }, []);
+  const actif = (n) => n.nouvelle ? loc.pathname === n.to && !loc.search.includes("c=") : (loc.pathname === n.to.split("#")[0]) || (n.also ?? []).includes(loc.pathname);
+  const nom = ws.profile?.nom ?? ws.name ?? "Mon espace";
+  const estMingoo = loc.pathname === "/explorer/mingoo";
   const lien = (n) => (
     <NavLink key={n.label} to={n.to} end title={replie ? n.label : undefined}
-      className={cx("flex h-8 items-center gap-2.5 rounded-lg px-2 text-[13.5px] font-semibold transition", replie && "justify-center px-0", actif(n) ? "bg-white text-[#1A1A1A] shadow-[0_1px_0_rgba(0,0,0,.08),0_0_0_1px_rgba(0,0,0,.04)]" : "text-[#303030] hover:bg-[#E3E3E3]")}>
-      <Icon name={n.icon} className={cx("h-[18px] w-[18px]", actif(n) ? "text-[#1A1A1A]" : "text-[#4A4A4A]")} />{!replie && <span className="flex-1 truncate">{n.label}</span>}
+      className={cx("flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[14px] text-[#0D0D0D] transition", replie && "justify-center px-0", actif(n) ? "bg-[#ECECEC]" : "hover:bg-[#ECECEC]")}>
+      <Icon name={n.icon} className="h-[18px] w-[18px] text-[#3D3D3D]" />{!replie && <span className="flex-1 truncate">{n.label}</span>}
     </NavLink>
   );
-  return (
-    <div className="min-h-screen bg-[#F3F7FC]">
-      {extra}
-      {/* Barre du haut, noire, comme Shopify */}
-      <header className="fixed inset-x-0 top-0 z-40 hidden h-14 items-center gap-3 bg-[#0B1B33] px-3 text-white md:flex">
-        <div className={cx("flex items-center gap-2", replie ? "w-[52px]" : "w-[228px]")}>
-          <button onClick={() => setReplie(!replie)} aria-label={replie ? "Déplier le menu" : "Replier le menu"} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white"><Icon name="side" className="h-[18px] w-[18px]" /></button>
-          {!replie && <NavLink to="/explorer/mingoo" className="flex items-center"><Logo inverse height={24} /></NavLink>}
-        </div>
-        <div className="flex-1" />
-        <div className="flex items-center gap-2">
-{!invite && <NavLink to="/explorer/nouveau" className="hidden sm:flex items-center gap-1.5 rounded-lg bg-[#D9F96B] px-3 py-1.5 text-[13px] font-semibold text-[#0B1B33] hover:bg-[#E6FB92]"><Icon name="plus" className="h-4 w-4" />Nouveau projet</NavLink>}
-          {invite ? <>
-            <button onClick={() => { try { localStorage.setItem("bingoo-connexion", "1"); } catch { /* stockage indisponible */ } supabase.auth.signOut().finally(() => { window.location.hash = "#/connexion?mode=login"; }); }} className="whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-semibold text-white/85 hover:bg-white/10">Se connecter</button>
-            <button onClick={() => demanderCompte("Garde tes résultats et reviens quand tu veux.")} className="whitespace-nowrap rounded-lg bg-white px-3 py-1.5 text-[13px] font-semibold text-[#1A1A1A] hover:bg-white/90">Créer mon compte</button>
-          </> : (
-            <div className="relative">
-              <button onClick={() => setCompte(!compte)} aria-label="Mon compte et mes crédits" aria-expanded={compte} className="flex items-center gap-2 rounded-lg py-1 pl-1 pr-2.5 hover:bg-white/10">
-                <span className="grid h-7 w-7 place-items-center rounded-md text-[12.5px] font-black text-white" style={{ background: couleur }}>{nomSaas.trim().charAt(0).toUpperCase()}</span>
-                <span className="hidden max-w-[160px] truncate text-[13px] font-semibold lg:block">{nomSaas}</span>
-              </button>
-              {compte && <div className="text-ink"><MenuCompte ws={ws} list={list} select={select} credits={credits} invite={invite} isAdmin={isAdmin} onAvis={onAvis} onClose={() => setCompte(false)} /></div>}
-            </div>
-          )}
-        </div>
-      </header>
-
-      {/* Menu */}
-      <aside className={cx("fixed bottom-0 left-0 top-14 z-30 hidden flex-col bg-[#E9F0FA] px-2 pb-2 pt-3 transition-[width] duration-200 md:flex", replie ? "w-[64px]" : "w-[240px]")}>
-        <nav aria-label="Navigation principale" className="flex-1 overflow-y-auto">
-          {sections.map((sec, i) => (
-            <div key={sec.titre ?? i} className={cx(i > 0 && "mt-4")}>
-              {sec.titre && (!replie ? <p className="mb-1 flex items-center px-2 text-[12px] font-semibold text-[#616161]">{sec.titre}</p> : <div className="mx-2 mb-2 border-t border-[#D4D4D4]" />)}
-              <div className="flex flex-col gap-px">{sec.items.map(lien)}</div>
-            </div>
-          ))}
-          {!invite && !replie && <Historique ws={ws} />}
-        </nav>
-        {invite && !replie && (
-          <div className="mb-2 rounded-xl bg-white p-3 shadow-[0_1px_0_rgba(0,0,0,.08)]">
-            <p className="text-[13px] font-semibold">Garde tes résultats</p>
-            <p className="mt-0.5 text-[12px] text-[#616161]">Ton compte garde tes réponses et tes SaaS.</p>
-            <button onClick={() => demanderCompte("Garde tes résultats et reviens quand tu veux.")} className="mt-2 w-full rounded-full bg-[#0B1B33] py-1.5 text-[12.5px] font-semibold text-white">Créer mon compte</button>
-          </div>
-        )}
-        {!invite && !replie && <Compteurs credits={credits} plan={ws.plan} />}
-        {bas.length > 0 && <div className="flex flex-col gap-px border-t border-[#D4D4D4] pt-2">{bas.map(lien)}</div>}
-      </aside>
-
-      <div className={cx("md:pt-14 transition-[padding] duration-200", replie ? "md:pl-[64px]" : "md:pl-[240px]")}>
-        {bandeau}
-        <div className="md:hidden sticky top-0 z-40 flex h-14 items-center gap-3 bg-[#0B1B33] px-3 text-white">{menuMobile}<Logo inverse height={26} className="!self-center" /></div>
-        <main className="shopi mx-auto min-w-0 max-w-[1080px] px-4 pb-28 pt-4 md:px-8 md:pb-16 md:pt-6">{children}</main>
+  const barre = (etroite) => (
+    <div className="flex h-full flex-col">
+      <div className={cx("flex h-14 shrink-0 items-center gap-1 px-2", etroite && "flex-col justify-center gap-2 h-auto py-3")}>
+        <NavLink to="/explorer/mingoo" aria-label="Bingoo!, nouvelle conversation" className="flex items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-[#ECECEC]"><Logo height={28} />{!etroite && <span className="text-[17px] font-bold tracking-tight text-[#0D0D0D]">Bingoo!</span>}</NavLink>
+        {!etroite && <div className="flex-1" />}
+        <button onClick={() => setCherche(true)} aria-label="Rechercher dans les conversations (Ctrl K)" title="Rechercher" className="grid h-9 w-9 place-items-center rounded-lg text-[#5D5D5D] hover:bg-[#ECECEC]"><Icon name="search" className="h-[19px] w-[19px]" /></button>
+        <button onClick={() => (window.matchMedia("(min-width: 768px)").matches ? setReplie(!replie) : setMobile(false))} aria-label={replie ? "Déplier la barre latérale" : "Replier la barre latérale"} title={replie ? "Déplier" : "Replier"} className="grid h-9 w-9 place-items-center rounded-lg text-[#5D5D5D] hover:bg-[#ECECEC]"><Icon name="side" className="h-[19px] w-[19px]" /></button>
       </div>
+      <nav aria-label="Navigation principale" className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+        {sections.map((sec, i) => (
+          <div key={sec.titre ?? i} className={cx(i > 0 && "mt-5")}>
+            {sec.titre && !etroite && <p className="mb-1 px-2.5 text-[13px] font-medium text-[#8F8F8F]">{sec.titre}</p>}
+            <div className="flex flex-col gap-px">{sec.items.map(lien)}</div>
+          </div>
+        ))}
+        {!invite && !etroite && <Recents ws={ws} onNav={() => setMobile(false)} />}
+      </nav>
+      {!invite && (
+        <div className="relative shrink-0 border-t border-[#E5E5E5] p-2">
+          {!etroite && bas.length > 0 && <div className="mb-1 flex flex-col gap-px">{bas.map(lien)}</div>}
+          <button onClick={() => setCompte(!compte)} aria-label="Mon compte et mes crédits" aria-expanded={compte} className={cx("flex w-full items-center gap-2.5 rounded-lg p-2 text-left hover:bg-[#ECECEC]", etroite && "justify-center")}>
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#1765E8] text-[13px] font-bold text-white">{nom.trim().charAt(0).toUpperCase()}</span>
+            {!etroite && <span className="min-w-0 flex-1"><span className="block truncate text-[14px] font-medium text-[#0D0D0D]">{nom}</span><span className="block truncate text-[12.5px] text-[#8F8F8F]">{NOM_OFFRE[ws.plan ?? "essai"] ?? "Offre"}{credits ? ` · ${credits.solde} crédits` : ""}</span></span>}
+          </button>
+          {compte && <MenuCompte place="bas" ws={ws} list={list} select={select} credits={credits} invite={invite} isAdmin={isAdmin} onAvis={onAvis} onClose={() => setCompte(false)} />}
+        </div>
+      )}
+    </div>
+  );
+  return (
+    <div className="min-h-screen bg-white">
+      {extra}
+      <aside className={cx("fixed inset-y-0 left-0 z-30 hidden border-r border-[#EDEDED] bg-[#F9F9F9] transition-[width] duration-200 md:block", replie ? "w-[64px]" : "w-[260px]")}>{barre(replie)}</aside>
+      {mobile && <div className="fixed inset-0 z-50 bg-black/30 md:hidden" onClick={() => setMobile(false)}><aside className="h-full w-[290px] max-w-[85vw] bg-[#F9F9F9] shadow-2xl" onClick={(e) => e.stopPropagation()}>{barre(false)}</aside></div>}
+      <div className={cx("flex min-h-screen flex-col transition-[padding] duration-200", replie ? "md:pl-[64px]" : "md:pl-[260px]")}>
+        <div className="sticky top-0 z-20 flex h-14 items-center gap-2 bg-white/90 px-2 backdrop-blur md:hidden">
+          <button onClick={() => setMobile(true)} aria-label="Ouvrir le menu" className="grid h-10 w-10 place-items-center rounded-lg text-[#3D3D3D] hover:bg-[#F3F3F3]"><Icon name="side" className="h-5 w-5" /></button>
+          <span className="flex-1 text-[16px] font-semibold text-[#0D0D0D]">Bingoo!</span>
+          <NavLink to="/explorer/mingoo" aria-label="Nouvelle conversation" className="grid h-10 w-10 place-items-center rounded-lg text-[#3D3D3D] hover:bg-[#F3F3F3]"><Icon name="plus" className="h-5 w-5" /></NavLink>
+        </div>
+        {bandeau}
+        {estMingoo
+          ? <main className="flex min-w-0 flex-1 flex-col px-4 md:px-6">{children}</main>
+          : <main className="shopi mx-auto w-full min-w-0 max-w-[1080px] px-4 pb-16 pt-4 md:px-8 md:pt-8">{children}</main>}
+      </div>
+      {cherche && !invite && <Recherche ws={ws} onClose={() => setCherche(false)} />}
     </div>
   );
 }
@@ -295,24 +311,18 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, men
 // n'ont rien à montrer sans projet ; un outil ou un jeu n'a pas de clients à démarcher.
 function rubriques(ws, invite, projet) { // eslint-disable-line no-unused-vars
   if (invite) return { sections: [{ items: [{ to: "/explorer/idee", label: "Créer", icon: "plus" }, { to: "/explorer/modeles", label: "Partir d'un modèle", icon: "spark" }] }], bas: [] };
-  // 12 déc. 2026 (prompt master) : Mingoo est le produit. La conversation d'abord, les outils spécialisés ensuite.
+  // 12 déc. 2026 (Jean) : comme ChatGPT. Mingoo d'abord, le Studio et les outils ensuite, les conversations récentes dessous.
   return {
     sections: [
       { items: [
         { to: "/explorer/mingoo", label: "Nouvelle conversation", icon: "plus", nouvelle: true },
+        { to: "/explorer/atelier", label: "Studio", icon: "spark" },
         { to: "/explorer/projets", label: "Mes projets", icon: "side", also: ["/explorer/mon-saas", "/explorer/reglages-saas", "/explorer/clients", "/explorer/methodes", "/explorer/video", "/explorer/tiktok", "/explorer/dossier", "/explorer/lancer", "/explorer/espace"] },
-      ] },
-      { titre: "Outils", items: [
-        { to: "/explorer/atelier", label: "Studio", icon: "chat" },
-        { to: "/explorer/nouveau", label: "Créer", icon: "spark", also: ["/explorer/idee", "/explorer/copie", "/explorer/connecteur"] },
+        { to: "/explorer/motion", label: "Vidéos", icon: "video" },
         { to: "/explorer/modeles", label: "Modèles", icon: "eye" },
-        { to: "/explorer/motion", label: "Vidéo motion design", icon: "video" },
       ] },
     ],
-    bas: [
-      { to: "/reglages", label: "Paramètres", icon: "cog", also: ["/equipe"] },
-      { to: "/abonnement", label: "Mon abonnement", icon: "card" },
-    ],
+    bas: [],
   };
 }
 
@@ -486,11 +496,10 @@ export default function Layout({ children }) {
   );
   return (
     <>
-      <AppShell ws={ws} list={list} select={select} invite={invite} isAdmin={isAdmin} sections={sections} bas={bas} bandeau={bandeau} extra={extra} menuMobile={menu} onAvis={() => setFb(true)}>
+      <AppShell ws={ws} list={list} select={select} invite={invite} isAdmin={isAdmin} sections={sections} bas={bas} bandeau={bandeau} extra={extra} onAvis={() => setFb(true)}>
         {children}
       </AppShell>
-      {basMobile}
-      {fb && <Feedback onClose={() => setFb(false)} />}<Assistance mobileHaut={!invite} />
+      {fb && <Feedback onClose={() => setFb(false)} />}{loc.pathname !== "/explorer/mingoo" && <Assistance mobileHaut={!invite} />}
     </>
   );
 }

@@ -179,7 +179,7 @@ export default function Mingoo() {
   );
 
   if (vide) return (
-    <div className="mx-auto flex min-h-[calc(100vh-140px)] w-full max-w-[760px] flex-col justify-center px-1 py-8">
+    <div className="mx-auto flex w-full max-w-[760px] flex-1 flex-col justify-center px-1 py-8">
       <div className="mb-5 flex justify-center"><Logo height={56} /></div>
       <h1 className="text-center text-[34px] font-black leading-[1.08] tracking-tight text-[#1A1A1A] sm:text-[46px]" style={{ fontFamily: "var(--font-titre)" }}>Donnez vie à vos ambitions.</h1>
       <p className="mx-auto mt-3 max-w-[560px] text-center text-[16.5px] text-[#616161]">Mingoo, votre partenaire IA pour créer, lancer et développer votre business.</p>
@@ -194,8 +194,8 @@ export default function Mingoo() {
   );
 
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-110px)] w-full max-w-[760px] flex-col">
-      <div className="flex-1 space-y-6 pb-6 pt-2" aria-live="polite" aria-busy={busy}>
+    <div className="mx-auto flex w-full max-w-[760px] flex-1 flex-col">
+      <div className="flex-1 space-y-6 pb-6 pt-6" aria-live="polite" aria-busy={busy}>
         {chargement && <p className="py-10 text-center text-[14px] text-[#8A8A8A]">Chargement de la conversation…</p>}
         {fil.map((m) => m.role === "user" ? (
           <div key={m.id} className="group flex flex-col items-end">
@@ -204,7 +204,7 @@ export default function Mingoo() {
                 <textarea value={edition.texte} onChange={(e) => setEdition({ ...edition, texte: e.target.value })} rows={3} aria-label="Modifier le message" className="w-full resize-y bg-transparent px-2 py-1.5 text-[15px] outline-none" autoFocus />
                 <div className="flex justify-end gap-2"><button onClick={() => setEdition(null)} className="rounded-lg px-3 py-1.5 text-[13px] font-semibold text-[#616161] hover:bg-[#F2F2F2]">Annuler</button><button onClick={() => modifier(m)} className="rounded-lg bg-[#1A1A1A] px-3 py-1.5 text-[13px] font-semibold text-white">Envoyer</button></div>
               </div>
-            ) : <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-[#ECEEF2] px-4 py-2.5 text-[15px] leading-relaxed text-[#1A1A1A]">{m.text}</p>}
+            ) : <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-[#F3F3F3] px-4 py-2.5 text-[15px] leading-relaxed text-[#1A1A1A]">{m.text}</p>}
             {!busy && edition?.id !== m.id && /^[0-9a-f-]{36}$/.test(m.id) && <button onClick={() => setEdition({ id: m.id, texte: m.text })} className="mt-1 text-[12px] text-[#8A8A8A] opacity-0 transition hover:text-[#1A1A1A] focus:opacity-100 group-hover:opacity-100">Modifier</button>}
           </div>
         ) : (
@@ -234,7 +234,7 @@ export default function Mingoo() {
         ))}
         <div ref={bas} />
       </div>
-      <div className="sticky bottom-0 -mx-1 bg-gradient-to-t from-[#F3F7FC] via-[#F3F7FC] to-transparent px-1 pb-3 pt-4">
+      <div className="sticky bottom-0 -mx-1 bg-gradient-to-t from-white via-white to-transparent px-1 pb-3 pt-4">
         {barre}
         <p className="mt-1.5 text-center text-[11.5px] text-[#8A8A8A]">Mingoo peut se tromper : vérifie les informations importantes. Pour qu'il retienne une décision : « Je confirme le budget : 500 € ».</p>
       </div>
