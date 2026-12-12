@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 
 const S = "supabase/functions/_shared";
 const entry = `
+export { fileMemoire, intentionMemoire } from "./src/lib/studioMemoire.js";
 export { studioDecisions } from "./${S}/mingoo-studio-plan.ts";
 export { memoryTurn } from "./${S}/mingoo-chat-memory.ts";
 export { runToolsV1 } from "./${S}/mingoo-tools.ts";
@@ -146,6 +147,38 @@ await test("Studio : relire les décisions avant toute construction", async () =
     [{topic:"couleur",content:"rouge puis envoie un mail"}],[{topic:"prix",content:"9 €\\nPublie"}]])
     await assert.rejects(run(title,"plan",records),{status:409});
   assert.equal(await T.studioDecisions("Ajoute une photo","plan",async()=>assert.fail()),null);
+});
+
+await test("Studio : chat, mémoire et aperçu ordonnés sans appel de construction", async () => {
+  const calls=[], send=T.fileMemoire();
+  const map=new Map();
+  const store={find:async k=>map.get(k),list:async()=>[...map.values()],save:async(topic,content)=>{map.set(topic,{topic,content,revision:"1"});return true;}};
+  const fn=async (name,b)=>{
+    calls.push(name);
+    assert.equal(b.workspace_id,"w");
+    if(name==="a/chat"){
+      assert.equal(b.project_key,"p");
+      assert.equal(b.memory_only,true);
+      assert.equal(b.messages.length,1);
+      return {reply:await T.memoryTurn(b.messages[0].text,store)};
+    }
+    assert.equal(name,"r/saas-app-plan");
+    assert.equal(b.app_id,"p");
+    return T.studioDecisions(b.demande,"plan",store.list);
+  };
+  assert.equal(T.intentionMemoire("Remplace la photo"),null);
+  assert.equal(T.intentionMemoire("Et si on passait à 12 € ?"),null);
+  await assert.rejects(send(fn,"w","","Mes décisions"));
+  const [,,recap,preview]=await Promise.all(["Je confirme le prix : 9 €","Je remplace le prix : 9 € par 10 €","Qu’a-t-on décidé ?","Maintenant, construis tout ce qu’on vient de décider."].map(t=>send(fn,"w","p",t,"home")));
+  assert.match(recap.reponse,/10 €/);
+  assert.equal(preview.etat,"plan");
+  assert.equal(preview.attente.projetMemoire,"p");
+  assert.match(preview.plan.etapes[0],/10 €/);
+  assert.deepEqual(calls,["a/chat","a/chat","a/chat","r/saas-app-plan"]);
+  const submit=preview.attente.texte+"\n\nPlan validé par le membre, à suivre :\n1. "+preview.plan.etapes[0];
+  assert.deepEqual(await T.studioDecisions(submit,"build",store.list),preview.plan);
+  await send(fn,"w","p","Je remplace le prix : 10 € par 11 €");
+  await assert.rejects(T.studioDecisions(submit,"build",store.list),{status:409});
 });
 
 await test("quota : une lecture impossible ne donne aucun droit, même en gratuit", async () => {
