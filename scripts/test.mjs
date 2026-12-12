@@ -11,6 +11,7 @@ import assert from "node:assert/strict";
 
 const S = "supabase/functions/_shared";
 const entry = `
+export { salesCommand,salesDraft,salesReply } from "./${S}/mingoo-sales.ts";
 export { agentCommand,agentReply } from "./${S}/mingoo-agents.ts";
 export { wantsOpportunities,prepareOpportunity,opportunityBrief } from "./${S}/mingoo-opportunities.ts";
 export { impactDays,formatImpact } from "./${S}/mingoo-impact.ts";
@@ -62,7 +63,7 @@ const stubs = {
     b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({
       loader: "js",
       contents: a.path.includes("supabase")
-        ? "export function createClient(){const p=new Proxy(function(){},{get:(_,key)=>key==='from'?(table)=>{if(!globalThis.quotaFixture)return p;const chain={select:()=>chain,eq:()=>chain,single:()=>globalThis.quotaFixture[table],gte:()=>globalThis.quotaFixture[table]};return chain}:p,apply:()=>p});return p}"
+        ? "export function createClient(){const p=new Proxy(function(){},{get:(_,key)=>key==='from'?(table)=>{if(globalThis.salesFixture)return globalThis.salesFixture(table);if(!globalThis.quotaFixture)return p;const chain={select:()=>chain,eq:()=>chain,single:()=>globalThis.quotaFixture[table],gte:()=>globalThis.quotaFixture[table]};return chain}:p,apply:()=>p});return p}"
         : "export default { createTransport(){ return {} } }",
     }));
   },
@@ -769,6 +770,41 @@ await test("Mingoo v1 : création libre, impact, permissions et contexte cloison
   assert.equal(T.memoryScope("u","A").project_key,"@assistant");
   const duplicate=await T.mingooRun({ws:{id:"A"},missionRequested:true},"mission_creer",{});
   assert.match(duplicate.erreur,/déjà tentée/);
+});
+await test("Sales : offre exacte, quantité explicite et arrondi au centime",()=>{
+  const item={label:"Site",price:19.99,unit:"forfait"};
+  assert.equal(T.salesCommand("Devis pour Test | Site | 3").qty,3);
+  assert.equal(T.salesCommand("Devis pour Test | Site").op,"help");
+  assert.equal(T.salesCommand("Envoie le devis pour Test"),null);
+  const draft=T.salesDraft("Test",[item],20,"site",3);
+  assert.match(draft,/59,97/); assert.match(draft,/71,96/);
+  assert.match(T.salesDraft("Test",[item,item],20,"Site",1),/ambiguë/);
+  assert.match(T.salesDraft("Test",[item],null,"Site",1),/Vérifie/);
+  assert.match(T.salesDraft("Test",[{...item,price:0.05}],10,"Site",1),/0,06/);
+});
+await test("Sales : opposition, réponses en attente, dédoublonnage et isolation",async()=>{
+  const p={name:"Test",email:"test@example.invalid",status:"envoye",next_action:"Relancer",next_action_at:"2020-01-01"};
+  let block="",rows=[p,p];
+  globalThis.salesFixture=table=>{
+    let filters={};
+    const chain={select:()=>chain,eq:(k,v)=>{filters[k]=v;return chain},ilike:()=>chain,in:()=>chain,lte:()=>chain,or:()=>chain,order:()=>chain,
+      limit:()=>{
+        if(table!=="suppressions")assert.equal(filters.workspace_id,"w");
+        if(block==="error"&&table==="replies")return {error:true};
+        return {data:table==="prospects"&&!filters.status?rows:table===block?[{}]:[]};
+      }};
+    return chain;
+  };
+  const chat=text=>T.salesReply({id:"w",catalog:[{label:"Site",price:200}],vat_rate:20},text);
+  try{
+    assert.equal((await chat("Mes relances")).split("Bonjour").length,2);
+    assert.match(await chat("Suivi de Test"),/identifiant/);
+    rows=[p];
+    assert.match(await chat("Devis pour Test | Site | 1"),/240,00/);
+    for(block of ["suppressions","prospects","replies","error"]) assert.doesNotMatch(await chat("Mes relances"),/Bonjour/);
+    block="suppressions";
+    assert.match(await chat("Devis pour Test | Site | 1"),/bloqué/);
+  }finally{delete globalThis.salesFixture}
 });
 await test("Agents : programmation distincte de la confirmation et de l’arrêt",()=>{
   assert.equal(T.agentCommand("Chaque lundi, prépare mes opportunités").op,"weekly");

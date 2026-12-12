@@ -1,0 +1,5 @@
+# Mingoo Sales v1
+
+Lecture de l’espace validé par requireMember. « Mes relances » examine les 20 premières échéances de prospects contactés, ayant répondu ou en rendez-vous. Trois adresses distinctes maximum. « Suivi de NOM » affiche l’étape, l’échéance et les trois derniers devis. « Mon catalogue » liste les tarifs. « Proposition pour NOM | OFFRE | 2 » ou « Devis pour NOM | OFFRE | 2 » produit une proposition et un chiffrage avec quantité entière explicite. Nom ou identifiant CRM exact, offre unique du catalogue.
+
+Aucune modification CRM ni écriture dans les devis ou la file d’envoi. Les brouillons restent dans la conversation. Le modèle peut consulter le même outil, sans autorité pour approuver ou expédier. Une opposition, une réponse en attente de traitement ou un contrôle indisponible bloque la rédaction d’une relance.
