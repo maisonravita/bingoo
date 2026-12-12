@@ -15,7 +15,7 @@ concurrency:
 
 env:
   PROJECT_REF: fbsjbnnmzazylmquzryo
-  FUNCTIONS: "a i k m n o r t x"
+  FUNCTIONS: "a i k m n o r t v x"
 
 jobs:
   check:

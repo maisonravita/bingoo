@@ -61,6 +61,7 @@ export { controlerSection, doublonsServices, sujetDejaTraite } from "./${S}/gen-
 export { choisirComposition, choisirSections } from "./${S}/gen-compositions.ts";
 export { REGLES_PAGE } from "./${S}/gen-regles.ts";
 export { directionPhoto } from "./${S}/gen-images.ts";
+export { missionCommand, limitsFor, stopReason, nextStep, runStep, briefing, simulatedAi, garderSources, scoreFournisseur, plafondsDe, parseJson as missionJson, KINDS as MISSION_KINDS } from "./${S}/mingoo-missions-v2.ts";
 export { modeleDe, specReservation, specDevis, specEcriture, specCrm, specProjets, specSupport, specBoutique, specFormation, specRecrutement, specReseaux, specFormulaires, specNotes, specEstimation, specStock, specAdherents, specFidelite, specInterventions, specEmporter, specLocatif, specEspace, specAnnuaire, specEvenements, specLocation, specChantiers, specEquipe } from "./${S}/modeles.ts";
 `;
 const stubs = {
@@ -1163,6 +1164,79 @@ await test("offres : mêmes prix et volumes au serveur et à l'écran, marge vis
 await test("offre étudiante : adresses d'écoles acceptées, adresses grand public refusées", () => {
   for (const e of ["jean@etu.univ-paris1.fr", "a.b@isg.fr", "x@student.hec.edu", "y@ox.ac.uk", "z@etudiant.univ-lyon2.fr", "m@stanford.edu"]) assert.ok(T.EMAIL_ETUDIANT.test(e), e);
   for (const e of ["jean@gmail.com", "x@outlook.fr", "y@orange.fr", "z@maisonravita.fr"]) assert.ok(!T.EMAIL_ETUDIANT.test(e), e);
+});
+
+console.log("Missions Mingoo v2");
+await test("missions v2 : commandes comprises, budget et durée lus", () => {
+  const p = T.missionCommand("Mission fournisseurs : 200 t-shirts brodés, budget 2 000 €, en 48 h");
+  assert.deepEqual([p.op, p.kind, p.budget, p.heures], ["propose", "fournisseurs", 2000, 48]);
+  assert.equal(T.missionCommand("mission opportunités : me lancer à Lyon avec budget 3k").budget, 3000);
+  assert.equal(T.missionCommand("Mission pubs : ma boutique de bougies parfumées").kind, "publicites");
+  assert.deepEqual(T.missionCommand("Confirmer mission 1a2b3c4d"), { op: "confirm", code: "1a2b3c4d" });
+  for (const [t, op] of [["Mes missions", "list"], ["Pause mission", "pause"], ["Reprendre la mission", "reprendre"], ["Arrêter mission.", "arreter"]]) assert.equal(T.missionCommand(t).op, op, t);
+  for (const t of ["Mission impossible : courte", "mission : sans type", "Bonjour Mingoo", "mission voyage : partir à Rome cet été"]) assert.equal(T.missionCommand(t), null, t);
+});
+await test("missions v2 : plafonds de l'offre jamais dépassés, offre inconnue = la plus prudente", () => {
+  const now = new Date("2026-12-12T20:00:00Z");
+  const g = T.limitsFor("essai", 500, now), p = T.limitsFor("biz", 48, now), x = T.limitsFor("offre-inconnue", null, now);
+  assert.deepEqual([g.heures, g.max_eur], [24, 0.3]);
+  assert.deepEqual([p.heures, p.max_eur, p.ends_at], [48, 4, "2026-12-14T20:00:00.000Z"]);
+  assert.deepEqual([x.heures, x.max_eur], [24, 0.3]);
+});
+await test("missions v2 : arrêt avant l'étape si durée, étapes ou coût dépassés", () => {
+  const now = new Date("2026-12-12T20:00:00Z");
+  const m = { kind: "fournisseurs", steps_done: 2, max_steps: 8, spent_eur: 0.2, max_eur: 0.3, ends_at: "2026-12-13T00:00:00Z", journal: [] };
+  assert.equal(T.stopReason(m, now), null);
+  assert.equal(T.stopReason({ ...m, ends_at: "2026-12-12T19:59:59Z" }, now), "duree");
+  assert.equal(T.stopReason({ ...m, steps_done: 8 }, now), "etapes");
+  assert.equal(T.stopReason({ ...m, spent_eur: 0.31 }, now), "budget");
+  assert.equal(T.stopReason(m, now, 0.2), "budget");
+});
+await test("missions v2 : une source absente de la recherche est écartée (pas d'adresse inventée)", () => {
+  const items = [{ nom: "A", source: "https://www.vrai.fr/page" }, { nom: "B", source: "https://invente.com/x" }, { nom: "C", source: "pas une adresse" }];
+  assert.deepEqual(T.garderSources(items, ["https://vrai.fr/autre"]).map((x) => x.nom), ["A"]);
+  assert.equal(T.garderSources(items, []).length, 0);
+});
+await test("missions v2 : classement des fournisseurs sans IA", () => {
+  const bon = T.scoreFournisseur({ prix_unitaire: 4, moq: 100, delai_jours: 15, contact: "a@b.fr" }, 5, 200);
+  const cher = T.scoreFournisseur({ prix_unitaire: 9, moq: 1000, delai_jours: 60, contact: null }, 5, 200);
+  assert.ok(bon > cher); assert.equal(bon, 100); assert.ok(cher >= 0 && cher <= 100);
+});
+await test("missions v2 : mission fournisseurs simulée menée de bout en bout, rien n'est envoyé", async () => {
+  let m = { id: "m1", workspace_id: "w", kind: "fournisseurs", objective: "200 t-shirts brodés, budget 2000 €", state: "active", params: { budget: 2000 },
+    steps_done: 0, spent_eur: 0, max_steps: 8, max_eur: 1, ends_at: "2099-01-01T00:00:00Z", journal: [], results: {}, simulated: true };
+  const vus = [];
+  for (let step = T.nextStep(m); step; step = T.nextStep(m)) {
+    const r = await T.runStep(m, step, T.simulatedAi);
+    assert.ok(r.ok, step + " : " + r.text); vus.push(step);
+    m = { ...m, steps_done: m.steps_done + 1, results: { ...m.results, ...(r.results ?? {}) }, journal: [...m.journal, { at: "", step, ok: true, text: r.text }] };
+  }
+  assert.deepEqual(vus, T.MISSION_KINDS.fournisseurs.steps);
+  assert.equal(m.results.fournisseurs[0].nom, "Fournisseur simulé A");
+  assert.ok(m.results.demandes.length === 3 && m.results.demandes.every((d) => d.statut === "a_valider"));
+  const b = T.briefing({ ...m, state: "terminee" });
+  assert.ok(b.startsWith("SIMULATION"));
+  assert.match(b, /Rien n'est envoyé sans ton accord/);
+});
+await test("missions v2 : mission réelle — l'IA qui invente des sources n'est pas crue", async () => {
+  const m = { id: "m2", workspace_id: "w", kind: "fournisseurs", objective: "flacons de parfum", state: "active", params: {}, steps_done: 1, spent_eur: 0, max_steps: 8, max_eur: 1,
+    ends_at: "2099-01-01T00:00:00Z", journal: [{ step: "cadrer", ok: true }], results: { cadre: { produit: "flacons" } }, simulated: false };
+  const ia = async (step, prompt, opts) => { opts.sources.push("https://verre-france.fr/catalogue"); return JSON.stringify([{ nom: "Verre France", source: "https://verre-france.fr/flacons" }, { nom: "Usine fantôme", source: "https://fantome.example" }]); };
+  const r = await T.runStep(m, "rechercher", ia);
+  assert.deepEqual(r.results.fournisseurs.map((f) => f.nom), ["Verre France"]);
+  const vide = await T.runStep(m, "rechercher", async () => "pas du JSON");
+  assert.equal(vide.ok, false);
+});
+await test("missions v2 : publicités et opportunités simulées", async () => {
+  for (const kind of ["publicites", "opportunites"]) {
+    let m = { id: kind, workspace_id: "w", kind, objective: "ma boutique de bougies, budget 3000 €", state: "active", params: { budget: 3000 }, steps_done: 0, spent_eur: 0, max_steps: 8, max_eur: 1, ends_at: "2099-01-01T00:00:00Z", journal: [], results: {}, simulated: true };
+    for (let step = T.nextStep(m); step; step = T.nextStep(m)) {
+      const r = await T.runStep(m, step, T.simulatedAi); assert.ok(r.ok, kind + "/" + step);
+      m = { ...m, results: { ...m.results, ...(r.results ?? {}) }, journal: [...m.journal, { step, ok: true, text: r.text }] };
+    }
+    if (kind === "publicites") assert.equal(m.results.pubs.length, 3);
+    else assert.deepEqual(m.results.opportunites.map((o) => o.titre), ["Piste simulée 1", "Piste simulée 2"]);
+  }
 });
 await businessBench(T,test);
 console.log(`\n${ok} réussi${ok > 1 ? "s" : ""}, ${ko} échec${ko > 1 ? "s" : ""}`);
