@@ -115,18 +115,39 @@ export async function envoyerOutil(type: string, cle: string, cible: Record<stri
 }
 
 /** Prévient les connexions d'un projet qui écoutent cet événement, sans retarder la réponse au visiteur. */
+// Compare by id and destination so delayed events cannot be sent to a replacement.
+export function currentDestinations(previous:any[], current:unknown, event:Evenement, collection?:string) {
+  if (!Array.isArray(current)) return [];
+  return current.filter(w=>w?.id && w.url && Array.isArray(w.evenements) && w.evenements.includes(event)
+    && (!w.collection || w.collection===collection)
+    && previous.some(p=>p?.id===w.id && p.url===w.url && p.type===w.type && p.collection===w.collection
+      && JSON.stringify(p.cible)===JSON.stringify(w.cible)));
+}
+export function publicFields(value:unknown,depth=0):unknown {
+  if (depth>12) return null;
+  if (Array.isArray(value)) return value.map(v=>publicFields(v,depth+1));
+  if (!value || typeof value!=="object") return value;
+  return Object.fromEntries(Object.entries(value).filter(([k])=>!k.startsWith("_") &&
+    !/motdepasse|password|token|secret|apikey|authorization|cookie|privatekey/i.test(k.replace(/[\s_-]/g,"")))
+    .map(([k,v])=>[k,publicFields(v,depth+1)]));
+}
+
 export function prevenir(admin: any, app: { id: string; slug: string; spec?: any; connexions?: any }, evenement: Evenement, donnees: Record<string, unknown>, col?: string) {
-  const liste = (Array.isArray(app.connexions?.liste) ? app.connexions.liste : []).filter((w: any) => w?.url && (w.evenements ?? []).includes(evenement));
-  if (!liste.length) return;
+  const previous = (Array.isArray(app.connexions?.liste) ? app.connexions.liste : []).filter((w: any) => w?.url && (w.evenements ?? []).includes(evenement));
+  if (!previous.length) return;
   // Jamais de champs internes (préfixe _) ni de mots de passe dans l'envoi
-  const propre = Object.fromEntries(Object.entries(donnees ?? {}).filter(([k]) => !/^_/.test(k) && !/mot_?de_?passe|password|token|secret/i.test(k)));
+  const propre = publicFields(donnees ?? {}) as Record<string,unknown>;
   const travail = (async () => {
-    const cles = liste.some((w: any) => w.type) ? (((await admin.from("saas_app_secrets").select("connexions_cles").eq("app_id", app.id).maybeSingle()).data?.connexions_cles ?? {}) as Record<string, string>) : {};
+    const cles = previous.some((w: any) => w.type) ? (((await admin.from("saas_app_secrets").select("connexions_cles").eq("app_id", app.id).maybeSingle()).data?.connexions_cles ?? {}) as Record<string, string>) : {};
+    const current=await admin.from("saas_apps").select("connexions").eq("id",app.id).maybeSingle();
+    if (current.error) throw new Error("Lecture des connexions indisponible");
+    const liste=currentDestinations(previous,current.data?.connexions?.liste,evenement,col);
+    if (!liste.length) return;
     const codes = await Promise.all(liste.map((w: any) => w.type ? (w.collection && col && w.collection !== col ? Promise.resolve(-1) : cles[w.id] ? envoyerOutil(w.type, cles[w.id], w.cible ?? {}, { ...propre, ...(col ? { collection: col } : {}) }) : Promise.resolve(401))
       : envoyer(w, { evenement, projet: app.slug, nom: app.spec?.nom ?? "", ...(col ? { collection: col } : {}), date: new Date().toISOString(), donnees: propre })));
-    const { data } = await admin.from("saas_apps").select("connexions").eq("id", app.id).single();
-    const journal = [...liste.map((w: any, i: number) => ({ id: w.id, evenement, at: new Date().toISOString(), code: codes[i] })).filter((x: any) => x.code !== -1), ...((data?.connexions?.journal ?? []) as any[])].slice(0, 12);
-    await admin.from("saas_apps").update({ connexions: { ...(data?.connexions ?? {}), journal } }).eq("id", app.id);
+    const receipts=liste.map((w:any,i:number)=>({id:w.id,evenement,at:new Date().toISOString(),code:codes[i]}));
+    const result=await admin.rpc("mingoo_receipts_v1",{project_id:app.id,receipts});
+    if (result.error) throw new Error("Journal de livraison indisponible");
     console.log(`connexions ${app.slug} ${evenement} : ${codes.filter((c) => c >= 200 && c < 300).length}/${codes.length} reçus`);
   })().catch((e) => console.error("connexions", String(e?.message ?? e).slice(0, 120)));
   const rt = (globalThis as any).EdgeRuntime;
