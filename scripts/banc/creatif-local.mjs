@@ -50,6 +50,8 @@ for (const c of banc) {
           .slice(0, 3).map((e) => { const r = e.getBoundingClientRect(); return `${e.tagName.toLowerCase()}.${String(e.className).slice(0, 50)} ${Math.round(r.width)}x${Math.round(r.height)} « ${e.textContent.trim().slice(0, 20)} »`; });
         return { petits, cibles };
       }) : null;
+      if (nom === "après") console.log("   contrôle:", JSON.stringify(await f.evaluate(() => ({ script: document.documentElement.innerHTML.includes("Lisibilité sur téléphone"), mm: matchMedia("(max-width:640px)").matches, w: innerWidth,
+        premier: (() => { const e = document.querySelector('[class*="text-[11px]"]'); return e ? [getComputedStyle(e).fontSize, e.getAttribute("style")] : null; })() }))));
       if (diag) console.log("   petits:", diag.petits.join(" | "), "\n   cibles:", diag.cibles.join(" | "));
       res[nom] = { petits: m.petits_textes_pct, cibles: m.petites_cibles, cta: m.cta_visible, h1: m.h1, erreurs: erreurs.length, detail: erreurs[0] ?? "" };
       if (nom === "après") await page.screenshot({ path: `${CAPT}/${c.slug}-telephone.jpg`, type: "jpeg", quality: 70 });
