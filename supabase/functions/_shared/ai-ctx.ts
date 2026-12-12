@@ -5,11 +5,21 @@ import { AsyncLocalStorage } from "node:async_hooks";
 // live : demande faite par un utilisateur connecté (prioritaire sur les tâches de fond quand le plafond approche)
 // compteur : cumul des appels d'une construction (moteur de pages : coût, jetons et modèle notés, plafond 0,50 €)
 export type Compteur = { cout: number; entree: number; sortie: number; appels: number; modeles: Record<string, number> };
-export type AiCtx = { ws?: string | null; feature?: string; essential?: boolean; live?: boolean; compteur?: Compteur };
+export type AiCtx = { missionId?: string; ws?: string | null; feature?: string; essential?: boolean; live?: boolean; compteur?: Compteur };
 export const aiCtx = new AsyncLocalStorage<AiCtx>();
 
 /** Précise l'espace (ou la fonction) pour la suite de la requête. Les boucles des tâches planifiées l'appellent à chaque espace. */
 export function setAi(p: Partial<AiCtx>) {
   const s = aiCtx.getStore();
-  if (s) Object.assign(s, p);
+  if (s) {
+    if (p.ws!==undefined && p.ws!==s.ws) delete s.missionId;
+    Object.assign(s,p);
+  }
+}
+
+// Bind costs to this async branch only. Do not retain mission identity on workspace changes.
+export function withMissionCost<T>(ws:string, missionId:string, action:()=>Promise<T>) {
+  const parent=aiCtx.getStore();
+  if (parent?.ws && parent.ws!==ws) throw new Error("Contexte de mission incohérent");
+  return aiCtx.run({...parent,ws,missionId},action);
 }
