@@ -61,10 +61,11 @@ await etape("Mission Mingoo simulée de bout en bout", async () => {
   const sql = async (query) => { const r = await fetch("https://api.supabase.com/v1/projects/fbsjbnnmzazylmquzryo/database/query", { method: "POST", headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" }, body: JSON.stringify({ query }) }); verif(r.ok, `SQL HTTP ${r.status}`); return r.json(); };
   const [{ v: cle }] = await sql("select value as v from app_secrets where name = 'cron_key'");
   const WS = process.env.E2E_WORKSPACE || "bdc6e3ed-d446-4d8f-8700-97d01aa98159";
-  const r = await fetch(`${SB}/functions/v1/v/simulation`, { method: "POST", headers: { "x-cron-key": cle, "content-type": "application/json" }, body: JSON.stringify({ workspace_id: WS, kind: "fournisseurs" }) });
-  if (r.status === 404 && !/Action inconnue|Espace inconnu/.test(await r.clone().text())) { avert.push("fonction des missions (v) pas encore en ligne"); console.log("   · ⚠   fonction v absente"); return; }
-  verif(r.ok, `HTTP ${r.status} ${(await r.text()).slice(0, 120)}`);
-  const m = await r.json();
+  const r = await fetch(`${SB}/functions/v1/v/simulation`, { method: "POST", headers: { "x-cron-key": cle, "content-type": "application/json" }, body: JSON.stringify({ workspace_id: WS, kind: process.env.E2E_MISSION || "fournisseurs" }) });
+  const corps = await r.text(); // lu une seule fois
+  if (r.status === 404 && !/Action inconnue|Espace inconnu/.test(corps)) { avert.push("fonction des missions (v) pas encore en ligne"); console.log("   · ⚠   fonction v absente"); return; }
+  verif(r.ok, `HTTP ${r.status} ${corps.slice(0, 200)}`);
+  const m = JSON.parse(corps);
   try {
     console.log(`   · ${m.passages.length} passage(s), état ${m.state}`);
     verif(m.state === "terminee", `mission restée à l'état « ${m.state} »`);
