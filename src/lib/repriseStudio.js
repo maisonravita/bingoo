@@ -78,3 +78,31 @@ export function returnReport(location,storage){
   if(!["ok","annule"].includes(new URLSearchParams(location.search).get("paiement")))return null;
   try{return storage.getItem(returnKey);}catch{return null;}
 }
+
+// Garder l’identifiant dès l’accusé de réception, avant le premier sondage.
+export function resumeJob(storage,key,workspace,text){
+  if(!key)return null;
+  const job=JSON.parse(storage.getItem(slot("bingoo-chantier",key))||"null");
+  if(job?.ws!==workspace||job.ideeTexte!==text||!job.idee)return null;
+  return job.projet?.id||job.preparationId?job:null;
+}
+export async function prepareOnce(storage,key,workspace,text,request){
+  if(!key)return request();
+  const run=async()=>{
+    const k=slot("bingoo-chantier",key);
+    const previous=resumeJob(storage,key,workspace,text);
+    if(previous)return {id:previous.projet?.id||previous.preparationId};
+    const read=()=>{
+      const job=JSON.parse(storage.getItem(k)||"null");
+      if(!job?.idee||job.ws!==workspace||job.ideeTexte!==text)throw Error("La demande a changé. Reprends le projet depuis Mingoo.");
+      return job;
+    };
+    read();
+    const result=await request();
+    if(result?.direct&&result.app_id)return result;
+    if(!result?.id)throw Error("Aucun identifiant de projet reçu. Vérifie tes projets avant de relancer.");
+    storage.setItem(k,JSON.stringify({...read(),preparationId:result.id}));
+    return result;
+  };
+  return previewOnce("prepare:"+key,()=>globalThis.navigator?.locks?navigator.locks.request(key+":prepare",run):run());
+}

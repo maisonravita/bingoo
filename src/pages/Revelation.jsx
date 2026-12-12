@@ -1,4 +1,4 @@
-import { ownsKey, slot } from "../lib/repriseStudio";
+import { ownsKey, slot, prepareOnce } from "../lib/repriseStudio";
 import VoixStudio from "../components/studio/VoixStudio.jsx";
 import { intentionMemoire, fileMemoire } from "../lib/studioMemoire.js";
 // Après le paiement : le flou disparaît, le SaaS choisi apparaît en grand, puis Bingoo! construit sa version en plein écran.
@@ -496,15 +496,16 @@ export function Chantier({ ws, nav, init, atelier = false, reportKey }) {
         let p = projet;
         if (atelier && !p?.id) throw new Error("Ton SaaS est introuvable.");
         if (!p?.id) {
-          const { data: deja } = await supabase.from("saas_projets").select("id, data, statut").eq("workspace_id", ws.id).eq("data->inspire->>domaine", c.domaine).eq("statut", "pret").order("at", { ascending: false }).limit(1);
+          const { data: deja } = c.idee ? {data:null} : await supabase.from("saas_projets").select("id, data, statut").eq("workspace_id", ws.id).eq("data->inspire->>domaine", c.domaine).eq("statut", "pret").order("at", { ascending: false }).limit(1);
           // Un projet déjà prêt n'est repris que s'il porte le nom choisi (sinon on prépare celui que le membre vient de nommer)
           const voulu = (rep.nom ?? "").trim();
           if (!c.idee && deja?.[0] && (!voulu || deja[0].data?.nom === voulu)) p = { id: deja[0].id, ...deja[0].data };
           else {
             // Idée libre (page d'accueil) : le projet part de l'idée et de l'aperçu validé, sans SaaS d'origine
             const lance0 = c.idee
-              ? await fn("r/saas-lancer-idee", { workspace_id: ws.id, texte: c.ideeTexte, type: c.type ?? "saas", reponses: c.reponses ?? [], apercu: c.apercu, nom: (rep.nom ?? "").trim() || c.apercu?.nom || null, source: c.source ?? null })
+              ? await prepareOnce(localStorage,reportKey,ws.id,c.ideeTexte,()=>fn("r/saas-lancer-idee", { workspace_id: ws.id, texte: c.ideeTexte, type: c.type ?? "saas", reponses: c.reponses ?? [], apercu: c.apercu, nom: (rep.nom ?? "").trim() || c.apercu?.nom || null, source: c.source ?? null }))
               : await fn("r/saas-lancer", { workspace_id: ws.id, domaine: c.domaine, angle: angle.current, nom: (rep.nom ?? "").trim() || null, modele: c.modele ?? null, couleur: c.couleur ?? null, allure: c.allure ?? null, source: c.source ?? null });
+            if(!vivant)return;
             // Mode secours (IA en panne) : le site est déjà construit à partir de son modèle, on ouvre l'atelier
             if (lance0?.direct && lance0.app_id) { localStorage.removeItem(chantierSlot); try { localStorage.setItem("bingoo-rejouer-" + lance0.slug, String(Date.now())); } catch { /* stockage indisponible */ } choisirProjet(ws.id, lance0.app_id); nav("/explorer/atelier"); return; }
             const { id } = lance0;
@@ -514,11 +515,18 @@ export function Chantier({ ws, nav, init, atelier = false, reportKey }) {
             while (Date.now() < finPreparation && vivant) {
               await attendre(intervalle);
               if (!vivant) return;
-              const { data } = await supabase.from("saas_projets").select("data, statut, erreur").eq("id", id).maybeSingle();
-              if (data?.statut === "pret") { p = { id, ...data.data }; break; }
+              const { data, error: lectureProjet } = await supabase.from("saas_projets").select("data, statut, erreur").eq("workspace_id",ws.id).eq("id", id).maybeSingle();
+              if(!vivant)return;
+              if(lectureProjet)throw new Error("Suivi momentanément indisponible. Relance le suivi pour retrouver le même projet.");
+              if (data?.statut === "pret") { p = { ...data.data, id }; break; }
               if (data?.statut === "en_cours") setEtape(1);
               intervalle = data?.statut === "attente_analyse" ? 12_000 : 3500;
-              if (data?.statut === "erreur") throw new Error(data.erreur || "La préparation a échoué.");
+              if (data?.statut === "erreur") {
+                // Une erreur confirmée est terminale. Une absence de réponse ne l'est pas.
+                const current=lire(chantierSlot);
+                if(reportKey&&current?.preparationId===id&&!current.projet?.id)ecrire(chantierSlot,{...current,preparationId:null});
+                throw new Error(data.erreur || "La préparation a échoué.");
+              }
             }
             if (!p) throw new Error("La préparation prend plus de temps que prévu. Tu peux revenir la consulter.");
           }
@@ -527,7 +535,9 @@ export function Chantier({ ws, nav, init, atelier = false, reportKey }) {
           setProjet(garde); if (!atelier) ecrire(chantierSlot, { ...c, ws: ws.id, projet: garde });
         }
         setEtape(2);
-        const { data: ex } = await supabase.from("saas_apps").select("statut").eq("projet_id", p.id).maybeSingle();
+        const { data: ex, error: lectureApp } = await supabase.from("saas_apps").select("statut").eq("projet_id", p.id).maybeSingle();
+        if(!vivant)return;
+        if(lectureApp)throw new Error("Impossible de vérifier la construction existante. Réessaie dans un instant.");
         if (!atelier && (!ex || ex.statut === "erreur")) await fn("r/saas-construire", { workspace_id: ws.id, projet_id: p.id, ...(parCredits.current ? { credits: true } : {}) });
         // La construction finie, Bingoo! teste et corrige avant de dire « prêt » (boucle de vérification, 20 minutes au plus ici ;
         // au-delà, elle continue côté serveur et le SaaS reste en ligne)
