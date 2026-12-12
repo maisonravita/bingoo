@@ -11,6 +11,7 @@ import assert from "node:assert/strict";
 
 const S = "supabase/functions/_shared";
 const entry = `
+export { aiCtx,setAi,withMissionCost } from "./${S}/ai-ctx.ts";
 export { currentDestinations,publicFields } from "./${S}/connexions.ts";
 export { chooseAssistantRoute,runAssistantRoute,ProviderBusy } from "./${S}/mingoo-routing.ts";
 export { fileMemoire, intentionMemoire } from "./src/lib/studioMemoire.js";
@@ -250,6 +251,19 @@ await test("Budget IA : distinguer zéro, absence et erreur de calcul",()=>{
   for(const x of [null,undefined,NaN,Infinity,-1,""," ",false,{},[]])
     assert.throws(()=>T.checkedCost(x,null),{status:503});
   assert.throws(()=>T.checkedCost(0,{}),{status:503});
+});
+
+await test("Coûts : isoler 100 missions simultanées et sortir du contexte",async()=>{
+  await T.aiCtx.run({ws:"space"},async()=>{
+    await Promise.all(Array.from({length:100},(_,i)=>T.withMissionCost("space",String(i),async()=>{
+      await Promise.resolve();
+      assert.equal(T.aiCtx.getStore().missionId,String(i));
+      T.setAi({ws:"other"});
+      assert.equal(T.aiCtx.getStore().missionId,undefined);
+    })));
+    assert.equal(T.aiCtx.getStore().missionId,undefined);
+    assert.throws(()=>T.withMissionCost("other","m",async()=>{}),/incohérent/);
+  });
 });
 
 await test("quota : une lecture impossible ne donne aucun droit, même en gratuit", async () => {
