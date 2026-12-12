@@ -1,3 +1,5 @@
+import { activeChoices } from "../_shared/mingoo-studio-store.ts";
+import { studioDecisions } from "../_shared/mingoo-studio-plan.ts";
 // Fonction « r » : Bingoo! Radar, Espion et Studio (modules de croissance), séparée pour des mises à jour légères.
 import { HttpError, json, readJson, refuserInvite, wrap } from "../_shared/http.ts";
 import MODELES_VIDEO from "../_shared/modeles-video.json" with { type: "json" };
@@ -2126,7 +2128,7 @@ JSON : { "titre": "ce que le client taperait dans Google, 70 caractères au plus
   },
   // Mode plan de l'atelier : Bingoo! dit ce qu'il va faire, sans rien toucher ; le membre valide avant la vraie modification (gratuit)
   async "saas-app-plan"(req, b) {
-    const { ws } = await requireMember(req, b.workspace_id);
+    const { ws, userId } = await requireMember(req, b.workspace_id);
     const demande = String(b.demande ?? "").trim().slice(0, 1500);
     const preserveMatch = demande.match(/\b(?:garde|conserve|préserve|preserve|ne (?:change|touche|modifie) pas)(?:\s+(?:le|la|les|l'))?\s*([^,.;]{2,80}?)(?=\s+(?:mais|et)\s+(?:change|modifie|refais|retravaille|améliore|ameliore|rends)|[,.;]|$)/i);
     const selectionPreservee = /\b(?:garde|conserve|préserve|preserve|ne (?:change|touche|modifie) pas)\s+(?:exactement\s+)?(?:ça|ca|ceci|cet élément|cet element|cette partie|la sélection|la selection)\b/i.test(demande) && b.element;
@@ -2135,6 +2137,11 @@ JSON : { "titre": "ce que le client taperait dans Google, 70 caractères au plus
     const { data: app } = await admin.from("saas_apps").select("id, spec").eq("id", String(b.app_id ?? "")).eq("workspace_id", ws.id).maybeSingle();
     if (!app) throw new HttpError(404, "Application introuvable");
     await quota(ws.id, "plan_app", 60);
+    const confirmed=await studioDecisions(String(b.demande ?? "").trim(),"plan",()=>activeChoices(userId,ws.id,app.id));
+    if (confirmed) {
+      if (b.variantes) throw new HttpError(409,"Utilise le mode plan pour les décisions confirmées.");
+      return confirmed;
+    }
     const sp = (app.spec ?? {}) as any;
     const cp0 = b.contexte_projet && typeof b.contexte_projet === "object" ? b.contexte_projet as any : null;
     const contexteProjet = cp0 ? {
@@ -2162,11 +2169,14 @@ Clés JSON : resume (une phrase), etapes (2 à 6 étapes courtes et concrètes, 
     return { ...base, variantes: (Array.isArray(r.variantes) ? r.variantes : []).slice(0, 3).map((v: any, i: number) => ({ id: ids.includes(String(v?.id)) ? String(v.id) : ids[i], nom: String(v?.nom ?? ["Éditorial", "Premium", "Conversion"][i]).slice(0, 40), promesse: String(v?.promesse ?? "").slice(0, 180), etapes: (Array.isArray(v?.etapes) ? v.etapes : []).map((x: any) => String(x).slice(0, 180)).slice(0, 6), mobile: String(v?.mobile ?? "").slice(0, 220), consigne: String(v?.consigne ?? "").slice(0, 1200) })) };
   },
   async "saas-app-modifier"(req, b) {
-    const { ws } = await membreOuCron(req, b.workspace_id);
+    const actor = await membreOuCron(req, b.workspace_id);
+    const { ws } = actor;
     const demande = String(b.demande ?? "").trim().slice(0, 1500);
     if (demande.length < 5) throw new HttpError(400, "Décris la modification en une phrase au moins");
     const { data: app } = await admin.from("saas_apps").select("id, statut, verif, version").eq("id", String(b.app_id ?? "")).eq("workspace_id", ws.id).maybeSingle();
     if (!app || app.statut !== "pret") throw new HttpError(404, "Application introuvable ou en cours de construction");
+    const confirmed=await studioDecisions(String(b.demande ?? "").trim(),"build",
+      ()=>activeChoices("userId" in actor ? actor.userId : null,ws.id,app.id));
     await quota(ws.id, "modifier_app", 30);
     // Corriger un écran que le robot a livré en échec : c'est une erreur de Bingoo!, gratuite pour le membre
     // (seulement les écrans que le ROBOT a trouvés en échec, 2 corrections offertes par écran : jamais sur simple déclaration du membre)
@@ -2189,7 +2199,7 @@ Clés JSON : resume (une phrase), etapes (2 à 6 étapes courtes et concrètes, 
     const debutDemande = new Date().toISOString();
     let creditsEcrans = 0;
     // Une correction gratuite n'est pas comptée dans les modifications du mois (activité d'un autre type)
-    await log(ws.id, gratuit ? "corriger_app" : "modifier_app", `${gratuit ? "Correction offerte" : "Modification"} : ${demande.slice(0, 120)}`);
+    await log(ws.id, gratuit ? "corriger_app" : "modifier_app", `${gratuit ? "Correction offerte" : "Modification"} : ${confirmed ? "Décisions confirmées" : demande.slice(0, 120)}`);
     // « Tu ne paies jamais nos erreurs » : si le résultat ne convient pas, l'annuler rend la modification (48 h)
     if (!gratuit && !req.headers.get("x-cron-key")) {
       const { data: av } = await admin.from("saas_apps").select("version").eq("id", app.id).single();
@@ -2207,7 +2217,7 @@ Clés JSON : resume (une phrase), etapes (2 à 6 étapes courtes et concrètes, 
     const base = admin.storage.from("apps").getPublicUrl("images/").data.publicUrl;
     const images = (Array.isArray(b.images) ? b.images : []).map(String).filter((u: string) => u.startsWith(base)).slice(0, 4);
     const element = typeof b.element === "string" ? b.element.slice(0, 400) : null;
-    const cp0 = b.contexte_projet && typeof b.contexte_projet === "object" ? b.contexte_projet as any : null;
+    const cp0 = !confirmed && b.contexte_projet && typeof b.contexte_projet === "object" ? b.contexte_projet as any : null;
     const contexteProjet = cp0 ? {
       idee: String(cp0.idee ?? "").slice(0, 600),
       type: String(cp0.type ?? "").slice(0, 40),
@@ -2216,7 +2226,7 @@ Clés JSON : resume (une phrase), etapes (2 à 6 étapes courtes et concrètes, 
       decisions: (Array.isArray(cp0.decisions) ? cp0.decisions : []).slice(-5).map((x: any) => ({ demande: String(x?.demande ?? "").slice(0, 300), resultat: String(x?.resultat ?? "").slice(0, 500), ecran: String(x?.ecran ?? "").slice(0, 80), version: Number.isInteger(x?.version) ? x.version : null })).filter((x: any) => x.demande || x.resultat),
     } : null;
     const depuis = Number.isInteger(b.depuis) && Number(b.depuis) >= 0 && Number(b.depuis) < Number(app.version ?? 0) ? Number(b.depuis) : null;
-    const travail = saasModifierEcran(app.id, String(b.ecran ?? "nouveau"), demande, b.suggestion ? String(b.suggestion) : null, payer, { images, element, contexteProjet, depuis, alternative: !!b.alternative }).catch(async (e) => {
+    const travail = saasModifierEcran(app.id, String(b.ecran ?? "nouveau"), confirmed ? confirmed.etapes.join("\n") : demande, !confirmed && b.suggestion ? String(b.suggestion) : null, payer, { images, element, contexteProjet, depuis, alternative: !!b.alternative }).catch(async (e) => {
       // Une erreur de Bingoo! ne coûte rien au membre : crédits rendus ET modifications du mois rendues
       if (parCredit || creditsEcrans) await creditsRendre(ws.id, COUT_CREDITS.modification * ((parCredit ? 1 : 0) + creditsEcrans), "Modification échouée : crédits rendus");
       await admin.from("activity").delete().eq("workspace_id", ws.id).eq("kind", "modifier_app").gte("created_at", debutDemande);
