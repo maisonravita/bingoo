@@ -197,6 +197,8 @@ export function departEnAttente() {
   try {
     const i = JSON.parse(localStorage.getItem("bingoo-idee") ?? "null"), c = JSON.parse(localStorage.getItem("bingoo-copie") ?? "null");
     const frais = (x) => x && Date.now() - Number(x.at ?? 0) < 2 * 864e5;
+    // Premier message écrit à Mingoo avant d'avoir un compte : Mingoo y répond dès l'espace prêt
+    if (frais(JSON.parse(localStorage.getItem("bingoo-mingoo-attente") ?? "null"))) return "/explorer/mingoo";
     // Depuis la page publique des SaaS : la fiche (ou l'Explorer) choisie avant l'inscription
     const dep = JSON.parse(localStorage.getItem("bingoo-depart") ?? "null");
     if (frais(dep) && /^\/explorer(\/[a-z0-9.-]+)?$/.test(dep.vers ?? "")) return dep.vers;
