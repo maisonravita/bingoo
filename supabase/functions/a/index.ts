@@ -93,7 +93,7 @@ async function stream(req: Request) {
         } else {
           if (piecesDernier.length) emit({ type: "step", tool: "pieces", label: "Mingoo lit tes fichiers" });
           const blocs = piecesDernier.length ? await blocsPieces(piecesDernier) : [];
-          const r = await assistantStream(ws, req.headers.get("Authorization") ?? "", userId, history, (e) => { if (e.type === "delta") partial += String(e.text ?? ""); emit(e); }, stop.signal, blocs);
+          const r = await assistantStream(ws, req.headers.get("Authorization") ?? "", userId, history, (e) => { if (e.type === "delta") partial += String(e.text ?? ""); emit(e); }, stop.signal, blocs, b.profonde === true);
           const status = stop.signal.aborted ? "stopped" : "done";
           const id = await saveMessage(conversation.id, "assistant", r.text || partial || "Je n’ai pas pu confirmer le résultat. Vérifie les étapes avant de relancer la demande.", status, r.meta);
           emit({ type: "done", message_id: id, meta: r.meta, status });

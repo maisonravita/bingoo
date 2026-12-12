@@ -100,6 +100,7 @@ export default function Mingoo() {
   const [busy, setBusy] = useState(false);
   const [edition, setEdition] = useState(null); // { id, texte }
   const [pj, setPj] = useState([]); // pièces jointes en préparation
+  const [profonde, setProfonde] = useState(false); // recherche approfondie demandée explicitement
   const fichier = useRef(null);
   const arret = useRef(null), bas = useRef(null), zone = useRef(null), dejaCharge = useRef(null);
 
@@ -172,7 +173,8 @@ export default function Mingoo() {
     setSaisie(""); setPj([]);
     const attachments = prets.map(({ path, name, type, size }) => ({ path, name, type, size }));
     const avant = [...fil.filter((m) => !String(m.id).startsWith("erreur-")), { id: "moi-encours", role: "user", text: t, attachments }];
-    lancerTour({ conversation_id: convId ?? undefined, text: t, attachments }, avant);
+    lancerTour({ conversation_id: convId ?? undefined, text: t, attachments, profonde }, avant);
+    setProfonde(false);
   };
   const modifier = (m) => {
     const t = edition?.texte?.trim();
@@ -217,6 +219,7 @@ export default function Mingoo() {
       <div className="flex items-end justify-between gap-2 px-1">
         <input ref={fichier} type="file" multiple accept={ACCEPT} className="hidden" onChange={(e) => { if (e.target.files?.length) ajouterFichiers(e.target.files); e.target.value = ""; }} />
         <button type="button" onClick={() => fichier.current?.click()} aria-label="Joindre des fichiers (images, PDF, Word, Excel, texte)" title="Joindre des fichiers" className="mb-1 grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[#E0E0E0] text-[20px] leading-none text-[#3D3D3D] hover:bg-[#F3F3F3]">+</button>
+        <button type="button" onClick={() => setProfonde(!profonde)} aria-pressed={profonde} title="Plusieurs sources croisées, chiffres datés, rapport structuré" className={`mb-1 shrink-0 rounded-full border px-3 py-1.5 text-[12.5px] font-medium transition ${profonde ? "border-[#1765E8] bg-[#EEF4FF] text-[#1765E8]" : "border-[#E0E0E0] text-[#4A4A4A] hover:bg-[#F3F3F3]"}`}>Recherche approfondie</button>
         <div className="min-w-0 flex-1"><VoixStudio dernier={aLire ? { reponse: aLire.text } : null} ajouter={(t) => setSaisie((s) => (s ? s + " " : "") + t)} /></div>
         {busy
           ? <button type="button" onClick={() => arret.current?.abort()} aria-label="Arrêter la génération" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#1A1A1A] text-white hover:bg-[#333]"><span className="h-3 w-3 rounded-[2px] bg-white" /></button>
