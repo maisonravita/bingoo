@@ -14,6 +14,8 @@ Deno.serve(wrap(async (req) => {
   const { ws, userId } = await requireMember(req, b.workspace_id);
   await quota(ws.id, "assistant", 60);
   const history: {role:string; text:string}[] = (Array.isArray(b.messages) ? b.messages : []).map((m: { role: string; text: string }) => ({ role: String(m.role), text: String(m.text ?? "") }));
+  if (b.memory_only === true && (!b.project_key || history.length !== 1))
+    throw new HttpError(400,"Un projet et une seule commande sont requis.");
   const last=history.at(-1);
   if (last?.role==="user" && last.text.trim()) {
     const reply=await projectMemory(userId,ws.id,b.project_key,last.text);
@@ -22,6 +24,7 @@ Deno.serve(wrap(async (req) => {
       return json({reply,steps:[],links:[]});
     }
   }
+  if (b.memory_only === true) throw new HttpError(400,"Commande inconnue. Écris « Aide mémoire ».");
   // Do not feed previous memory exports or explicit writes back to tool selection.
   const safeHistory=history.filter((m,i)=>i===history.length-1 ||
     !/^(?:Décisions confirmées de ce projet|je (?:confirme|remplace) [^:\n]*:)/iu.test(m.text.trim()));
