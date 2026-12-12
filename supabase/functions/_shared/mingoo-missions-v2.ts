@@ -351,6 +351,8 @@ export function briefing(m: Mission): string {
   for (const p of (r.veille?.pubs ?? []).slice(0, 5)) lignes.push(`• Nouvelle pub ${p.marque} (${p.plateforme}) : « ${p.accroche} »${p.lien ? ` — ${p.lien}` : ""}`);
   const attente = (r.demandes ?? []).filter((d: { statut: string }) => d.statut === "a_valider");
   if (attente.length) lignes.push(`À valider : ${attente.length} ${m.kind === "prospection" ? "message(s) de prospection rédigé(s)" : "demande(s) de devis rédigée(s)"}. Rien n'est envoyé sans ton accord.`);
+  if (m.kind === "prospection" && !m.simulated && ["pause","terminee"].includes(m.state) && r.prospects?.some((p: { tarif?: unknown }) => p.tarif))
+    lignes.push("Pour préparer jusqu’à cinq démos privées et offres indicatives, écris « Démos mission "+m.id+" ».");
   if (m.kind === "prospection" && (r.prospects ?? []).some((p: { tarif?: unknown }) => p.tarif)) lignes.push("Tarifs : repères par défaut, à ajuster avant d'envoyer.");
   const dernier = m.journal.at(-1);
   if (dernier) lignes.push(`Dernier passage : ${dernier.text}`);
