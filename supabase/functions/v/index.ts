@@ -5,12 +5,14 @@
 //   POST /v/compteur    consommation IA du mois et plafonds des missions { workspace_id } (session du membre)
 //   POST /v/demande     modifier, valider ou refuser une demande de devis préparée (session du membre ; aucun envoi ici)
 //   POST /v/explorer    recherche Explorer { workspace_id, type, q, budget?, lieu? } (session du membre)
+//   POST /v/connecteurs registre et état des connecteurs de l'espace { workspace_id } (session du membre)
+//   POST /v/envoyer     envoie une demande de devis VALIDÉE depuis la boîte du membre { workspace_id, mission_id, index }
 //   POST /v/simulation  mission de test en IA simulée, menée de bout en bout tout de suite (clé cron, jamais pour un membre)
 import { HttpError, json, readJson, wrap } from "../_shared/http.ts";
 import { admin, aiBalance, aiBudget, aiSpent, ask, log, quota, requireMember, setAi } from "../_shared/core.ts";
 import { explorerSimule, lireDemande, rechercher, type Demande } from "../_shared/explorer-v2.ts";
 import { plafondsMission } from "../_shared/plafonds-ia.ts";
-import { avancer, bilanMatinCron, missionReply, passage } from "../_shared/mingoo-missions-v2-run.ts";
+import { avancer, bilanMatinCron, envoyerDemande, missionReply, passage } from "../_shared/mingoo-missions-v2-run.ts";
 import { sendSystem, teamAddress } from "../_shared/mail.ts";
 import { briefing, deciderDemande, limitsFor, type Kind, type Mission } from "../_shared/mingoo-missions-v2.ts";
 
@@ -83,6 +85,18 @@ Deno.serve(wrap(async (req) => {
         fait: r.fait, pour_qui: r.pour_qui, revenu_30j: r.revenu_30j, croissance_30j: r.croissance_30j, source: r.source, verifie_at: r.verifie_at })),
       now: () => new Date(), simule,
     }));
+  }
+  if (name === "connecteurs") {
+    const { ws } = await requireMember(req, b.workspace_id);
+    const { etatConnecteurs } = await import("../_shared/connecteurs-registre.ts");
+    // Les connexions sortantes (webhooks) sont rangées par projet, dans saas_apps.connexions
+    const { data: apps } = await admin.from("saas_apps").select("connexions").eq("workspace_id", ws.id).limit(50);
+    const urls = (apps ?? []).flatMap((a: any) => (Array.isArray(a.connexions?.liste) ? a.connexions.liste : []).map((c: any) => ({ url: String(c?.url ?? "") }))).filter((c: { url: string }) => c.url);
+    return json({ connecteurs: etatConnecteurs(ws as any, urls) });
+  }
+  if (name === "envoyer") {
+    const { ws } = await requireMember(req, b.workspace_id);
+    return json(await envoyerDemande(ws, String(b.mission_id ?? ""), Number(b.index)));
   }
   if (name === "demande") {
     const { ws } = await requireMember(req, b.workspace_id);

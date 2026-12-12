@@ -23,8 +23,8 @@ export const KINDS: Record<Kind, { label: string; steps: string[] }> = {
   opportunites: { label: "Recherche d'opportunités", steps: ["cadrer", "rechercher", "evaluer", "bilan"] },
   publicites: { label: "Publicités", steps: ["cadrer", "analyser", "creer", "bilan"] },
   // Radar et Espion : les briques existantes (signaux radar_opps, veille competitors / competitor_ads) lues sans IA
-  radar: { label: "Veille Radar", steps: ["lire", "classer", "bilan"] },
-  espion: { label: "Veille concurrents (Espion)", steps: ["lire", "changements", "bilan"] },
+  radar: { label: "Veille Radar", steps: ["collecter", "lire", "classer", "bilan"] },
+  espion: { label: "Veille concurrents (Espion)", steps: ["collecter", "lire", "changements", "bilan"] },
 };
 
 // Plafonds : déduits de l'enveloppe IA du mois de l'espace (lot C3, plafonds-ia.ts), un seul barème pour toute la plateforme.
@@ -140,7 +140,7 @@ export type StepResult = { ok: boolean; text: string; results?: Record<string, u
 export type Signal = { id: string; title: string; company: string | null; why: string | null; url: string | null; score: number | null; deadline: string | null; created_at: string };
 export type Veille = { changements: { nom: string; url: string | null; quand: string; resume: string | null }[]; pubs: { marque: string; accroche: string; plateforme: string; depuis: string | null; lien: string | null }[] };
 /** Lecteurs des données déjà collectées par Radar et Espion (injectés : base réelle ou données de test). */
-export type Lecteurs = { radar: (ws: string) => Promise<Signal[]>; espion: (ws: string) => Promise<Veille> };
+export type Lecteurs = { radar: (ws: string) => Promise<Signal[]>; espion: (ws: string) => Promise<Veille>; collecter?: (ws: string, kind: "radar" | "espion") => Promise<string> };
 
 /** Classement sans IA des signaux Radar : score de base, échéance proche, mots de l'objectif retrouvés. */
 export function classerSignaux(signaux: Signal[], objectif: string, now: Date): (Signal & { note: number })[] {
@@ -157,6 +157,12 @@ export function classerSignaux(signaux: Signal[], objectif: string, now: Date): 
 export async function runStep(m: Mission, step: string, ai: Ai, lire?: Lecteurs): Promise<StepResult> {
   const r = m.results as Record<string, any>;
   if (m.kind === "radar" || m.kind === "espion") {
+    if (step === "collecter") {
+      // Collecte pour cet espace seulement (sources publiques et contrôle des sites, sans IA). Un échec n'arrête pas la mission.
+      if (!lire?.collecter) return { ok: true, text: "Collecte non disponible : lecture des données existantes." };
+      try { return { ok: true, text: await lire.collecter(m.workspace_id, m.kind) }; }
+      catch (e) { return { ok: true, text: `Collecte impossible (${String((e as Error)?.message ?? e).slice(0, 120)}) : lecture des données existantes.` }; }
+    }
     if (step === "lire") {
       if (!lire) return { ok: false, text: "Données de veille indisponibles : nouvel essai au prochain passage." };
       if (m.kind === "radar") {
@@ -276,12 +282,12 @@ export const simulatedAi: Ai = async (step, prompt) => {
   return "{}";
 };
 
-export type Demande = { fournisseur: string; contact: string | null; langue?: string; objet: string; message: string; statut: "a_valider" | "validee" | "refusee" | "envoyee" };
+export type Demande = { fournisseur: string; contact: string | null; langue?: string; objet: string; message: string; statut: "a_valider" | "validee" | "refusee" | "envoi" | "envoyee"; envoyee_at?: string };
 /** Décision du membre sur une demande de devis préparée. Une demande envoyée ne change plus ; rien n'est envoyé ici. */
 export function deciderDemande(demandes: Demande[], index: number, action: string, texte?: { objet?: string; message?: string }): Demande[] {
   const d = demandes[index];
   if (!d) throw new RangeError("Demande introuvable");
-  if (d.statut === "envoyee") throw new RangeError("Demande déjà envoyée");
+  if (d.statut === "envoyee" || d.statut === "envoi") throw new RangeError("Demande déjà envoyée");
   const copie = demandes.map((x) => ({ ...x }));
   if (action === "modifier") {
     const objet = String(texte?.objet ?? d.objet).trim().slice(0, 200), message = String(texte?.message ?? d.message).trim().slice(0, 5000);
