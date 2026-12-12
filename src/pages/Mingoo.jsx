@@ -161,15 +161,16 @@ export default function Mingoo() {
   };
   const copier = (t) => navigator.clipboard?.writeText(t).then(() => toast("Réponse copiée", "good"), () => toast("Copie impossible", "bad"));
   const dernierAssistant = [...fil].reverse().find((m) => m.role === "assistant" && !m.encours);
+  const aLire = dernierAssistant && dernierAssistant.statut !== "error" ? dernierAssistant : null;
   const vide = !convId && !fil.length;
 
   const barre = (
     <form onSubmit={(e) => { e.preventDefault(); envoyer(); }} className="rounded-[22px] border border-[#D9D9D9] bg-white p-2 shadow-[0_2px_14px_rgba(15,23,42,.06)] focus-within:border-[#1A1A1A]/40">
       <textarea ref={zone} value={saisie} onChange={(e) => setSaisie(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); envoyer(); } }}
         rows={1} maxLength={8000} placeholder="Demandez n'importe quoi à Mingoo..." aria-label="Message à Mingoo" autoFocus
-        className="block max-h-[200px] min-h-[48px] w-full resize-none bg-transparent px-3 py-3 text-[16px] leading-snug outline-none placeholder:text-[#9A9A9A]" />
+        className="block max-h-[200px] min-h-[48px] w-full resize-none border-0 bg-transparent px-3 py-3 text-[16px] leading-snug shadow-none outline-none ring-0 placeholder:text-[#9A9A9A] focus:border-0 focus:outline-none focus:ring-0" />
       <div className="flex items-end justify-between gap-2 px-1">
-        <div className="min-w-0 flex-1"><VoixStudio dernier={dernierAssistant ? { reponse: dernierAssistant.text } : null} ajouter={(t) => setSaisie((s) => (s ? s + " " : "") + t)} /></div>
+        <div className="min-w-0 flex-1"><VoixStudio dernier={aLire ? { reponse: aLire.text } : null} ajouter={(t) => setSaisie((s) => (s ? s + " " : "") + t)} /></div>
         {busy
           ? <button type="button" onClick={() => arret.current?.abort()} aria-label="Arrêter la génération" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#1A1A1A] text-white hover:bg-[#333]"><span className="h-3 w-3 rounded-[2px] bg-white" /></button>
           : <button type="submit" disabled={!saisie.trim()} aria-label="Envoyer" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#1A1A1A] text-white transition disabled:bg-[#D6D6D6]"><svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 19V5M5 12l7-7 7 7" /></svg></button>}
