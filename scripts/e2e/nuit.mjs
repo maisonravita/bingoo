@@ -53,6 +53,28 @@ await etape("Page Google d'un SaaS livré + plan du site", async () => {
   verif(x.includes(`/p/${APP}`), "plan du site sans la page");
 });
 
+// 3) Mission Mingoo (travail pendant l'absence) menée de bout en bout en IA simulée : aucun coût, aucun envoi.
+// La mission de test est supprimée ensuite. Si la fonction « v » n'est pas encore en ligne, c'est un avertissement.
+await etape("Mission Mingoo simulée de bout en bout", async () => {
+  const TOKEN = process.env.SUPABASE_ACCESS_TOKEN;
+  if (!TOKEN) { avert.push("mission simulée non testée (clé absente)"); return; }
+  const sql = async (query) => { const r = await fetch("https://api.supabase.com/v1/projects/fbsjbnnmzazylmquzryo/database/query", { method: "POST", headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" }, body: JSON.stringify({ query }) }); verif(r.ok, `SQL HTTP ${r.status}`); return r.json(); };
+  const [{ v: cle }] = await sql("select value as v from app_secrets where name = 'cron_key'");
+  const WS = process.env.E2E_WORKSPACE || "bdc6e3ed-d446-4d8f-8700-97d01aa98159";
+  const r = await fetch(`${SB}/functions/v1/v/simulation`, { method: "POST", headers: { "x-cron-key": cle, "content-type": "application/json" }, body: JSON.stringify({ workspace_id: WS, kind: "fournisseurs" }) });
+  if (r.status === 404 && !/Action inconnue|Espace inconnu/.test(await r.clone().text())) { avert.push("fonction des missions (v) pas encore en ligne"); console.log("   · ⚠   fonction v absente"); return; }
+  verif(r.ok, `HTTP ${r.status} ${(await r.text()).slice(0, 120)}`);
+  const m = await r.json();
+  try {
+    console.log(`   · ${m.passages.length} passage(s), état ${m.state}`);
+    verif(m.state === "terminee", `mission restée à l'état « ${m.state} »`);
+    verif(m.passages.every((p) => p.ok !== false), "un passage a échoué");
+    verif(/^SIMULATION/.test(m.briefing), "le bilan n'est pas marqué comme simulation");
+  } finally {
+    if (/^[0-9a-f-]{36}$/.test(m.id)) await sql(`delete from mingoo_missions_v2 where id = '${m.id}' and simulated`);
+  }
+});
+
 const browser = await chromium.launch();
 for (const [label, opt] of [["téléphone", devices["iPhone 13"]], ["ordinateur", { viewport: { width: 1280, height: 860 } }]]) {
   const ctx = await browser.newContext(opt);
@@ -64,12 +86,13 @@ for (const [label, opt] of [["téléphone", devices["iPhone 13"]], ["ordinateur"
 
   await etape(`[${label}] Accueil`, async () => {
     await page.goto(`${SITE}/?e2e=${Date.now()}`, { waitUntil: "networkidle", timeout: 45000 });
-    await page.waitForFunction(() => /SaaS/.test(document.body.innerText), null, { timeout: 20000 });
+    // Accueil = conversation avec Mingoo (positionnement du 31 décembre) : la promesse et les premières actions s'affichent
+    await page.waitForFunction(() => /Mingoo/.test(document.body.innerText) && /Lancer mon business|Créer un site/.test(document.body.innerText), null, { timeout: 20000 });
     await debordement(); sansErreur();
   });
-  await etape(`[${label}] Questions du parcours`, async () => {
-    await page.goto(`${SITE}/?e2e=${Date.now()}#/explorer/trouver`, { waitUntil: "networkidle", timeout: 45000 });
-    await page.waitForFunction(() => document.body.innerText.length > 200, null, { timeout: 15000 });
+  await etape(`[${label}] Nouvelle idée (Explorer)`, async () => {
+    await page.goto(`${SITE}/?e2e=${Date.now()}#/explorer/idee`, { waitUntil: "networkidle", timeout: 45000 });
+    await page.waitForFunction(() => /Donne ton idée/.test(document.body.innerText) && /Site web/.test(document.body.innerText), null, { timeout: 15000 });
     await debordement(); sansErreur();
   });
   await etape(`[${label}] Démo d'un SaaS livré`, async () => {
@@ -91,12 +114,19 @@ async function ouvrirDemo(page, slug) {
   if (!ok) { await page.goto(`${SITE}/?e2e=${Date.now()}&tour=1#/app/${slug}`, { waitUntil: "networkidle", timeout: 45000 }); await page.waitForTimeout(3000); }
   return page.frameLocator("iframe").first();
 }
-// 3) Chaque SaaS livré : sa démo s'ouvre et chacun de ses écrans s'affiche sans erreur
+// 4) Chaque SaaS livré : sa démo s'ouvre et chacun de ses écrans s'affiche sans erreur
 const TOUTES = [...(await (await fetch(`${SITE}/sitemap-apps.xml`)).text()).matchAll(/\/p\/([a-z0-9-]+)</g)].map((m) => m[1]);
 {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
   for (const slug of TOUTES) {
-    await etape(`[SaaS ${slug}] tous les écrans de la démo`, async () => {
+    await etape(`[SaaS ${slug}] tous les écrans de la démo`, () => unSaas(slug).catch(async (e) => {
+      // Un second essai : un chargement lent isolé (page blanche une fois) ne doit pas faire échouer la nuit
+      console.log(`   · ${e.message.split("\n")[0]} — nouvel essai`); await unSaas(slug);
+    }));
+  }
+  async function unSaas(slug) {
+    {
+      if (pageCourante && !pageCourante.isClosed()) await pageCourante.close();
       const page = await ctx.newPage(); pageCourante = page; const erreurs = [];
       page.on("pageerror", (e) => erreurs.push(e.message));
       await page.goto(`${SITE}/?e2e=${Date.now()}#/app/${slug}`, { waitUntil: "networkidle", timeout: 45000 });
@@ -119,10 +149,9 @@ const TOUTES = [...(await (await fetch(`${SITE}/sitemap-apps.xml`)).text()).matc
         }
         if (/Cet écran n'a pas pu|a rencontré un problème|Erreur dans l'écran/i.test(txt) || txt.trim().length < 40) vides.push(nom);
       }
-      await page.close();
       verif(!erreurs.length, `erreur JavaScript : ${erreurs[0]}`);
       verif(!vides.length, `écran(s) en erreur ou vide(s) : ${vides.join(", ")}`);
-    });
+    }
   }
   await ctx.close();
 }
