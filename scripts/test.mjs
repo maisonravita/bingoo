@@ -66,6 +66,8 @@ export { HttpError as HttpErr } from "./${S}/http.ts";
 export { coutEtape, MESSAGES as PLAFOND_MESSAGES } from "./${S}/plafonds-ia.ts";
 export { lireDemande as explorerDemande, cleCache as explorerCle, nettoyer as explorerNettoyer, rechercher as explorerRechercher, explorerSimule } from "./${S}/explorer-v2.ts";
 export { classerSignaux, bilanMatin } from "./${S}/mingoo-missions-v2.ts";
+export { etatConnecteurs, boitePrete, messageDemande, CONNECTEURS } from "./${S}/connecteurs-registre.ts";
+export { envoyerDemande } from "./${S}/mingoo-missions-v2-run.ts";
 export { deciderDemande } from "./${S}/mingoo-missions-v2.ts";
 export { missionCommand, limitsFor, stopReason, nextStep, runStep, briefing, simulatedAi, garderSources, scoreFournisseur, plafondsMission, parseJson as missionJson, KINDS as MISSION_KINDS } from "./${S}/mingoo-missions-v2.ts";
 export { modeleDe, specReservation, specDevis, specEcriture, specCrm, specProjets, specSupport, specBoutique, specFormation, specRecrutement, specReseaux, specFormulaires, specNotes, specEstimation, specStock, specAdherents, specFidelite, specInterventions, specEmporter, specLocatif, specEspace, specAnnuaire, specEvenements, specLocation, specChantiers, specEquipe } from "./${S}/modeles.ts";
@@ -1277,6 +1279,7 @@ await test("radar et espion : missions menées de bout en bout sans IA, bilan li
       m = { ...m, results: { ...m.results, ...(r.results ?? {}) }, journal: [...m.journal, { at: "2026-12-12T06:00:00Z", step, ok: true, text: r.text }] };
     }
     const b = T.briefing({ ...m, state: "terminee" });
+    assert.ok(T.MISSION_KINDS[kind].steps[0] === "collecter");
     assert.match(b, kind === "radar" ? /Marché nettoyage bureaux — Mairie — \d+\/100/ : /Concurrent A a changé .*Nouveaux prix/);
   }
   const sansLecteur = await T.runStep({ kind: "radar", results: {}, workspace_id: "w" }, "lire", sansIa);
@@ -1291,6 +1294,35 @@ await test("bilan du matin : seulement les missions qui ont avancé, devis à va
   const b = T.bilanMatin([vieille, recente], depuis);
   assert.equal(b.sujet, "Mingoo : 2 demandes de devis à valider");
   assert.match(b.texte, /Bilan du matin : non/); assert.match(b.texte, /Rien n'est envoyé/);
+});
+console.log("Connecteurs (C6)");
+await test("connecteurs : registre honnête, état réel de l'espace", () => {
+  for (const c of T.CONNECTEURS) { assert.ok(c.mingoo && c.nom, c.id); if (c.statut === "bientot") assert.ok(c.blocage, c.id + " sans raison"); }
+  assert.ok(["whatsapp", "meta_ads", "google_ads", "shopify"].every((id) => T.CONNECTEURS.find((c) => c.id === id).statut === "bientot"));
+  const g = T.etatConnecteurs({ integrations: { mailbox: { ok: true, email: "jean@gmail.com", provider: "google", via: "oauth" } } }, [{ url: "https://hooks.slack.com/x" }, { url: "https://hook.make.com/y" }]);
+  const e = Object.fromEntries(g.map((c) => [c.id, c]));
+  assert.deepEqual([e.gmail.connecte, e.gmail.detail, e.outlook.connecte, e.slack.connecte, e.webhook.connecte], [true, "jean@gmail.com", false, true, true]);
+  const off = Object.fromEntries(T.etatConnecteurs({ integrations: { mailbox: { ok: false, provider: "microsoft", via: "oauth" } } }).map((c) => [c.id, c]));
+  assert.deepEqual([off.outlook.connecte, /Déconnecté/.test(off.outlook.detail)], [false, true]);
+});
+await test("devis : rien ne part sans validation, sans adresse ou sans boîte connectée", () => {
+  const sig = "Jean\nMaison Ravita";
+  const ok = T.messageDemande({ statut: "validee", contact: "devis@atelier.pt", objet: "Pedido de orçamento", message: "Olá, gostaríamos de um orçamento." }, sig);
+  assert.deepEqual([ok.to, ok.subject], ["devis@atelier.pt", "Pedido de orçamento"]); assert.match(ok.text, /Maison Ravita$/);
+  for (const [d, re] of [[{ statut: "a_valider", contact: "a@b.fr" }, /Valide/], [{ statut: "envoyee", contact: "a@b.fr" }, /déjà/], [{ statut: "validee", contact: "https://formulaire.fr" }, /adresse e-mail/], [{ statut: "validee", contact: null }, /adresse e-mail/]])
+    assert.throws(() => T.messageDemande({ objet: "x", message: "y", ...d }, sig), re);
+  assert.match(T.boitePrete({}), /Connecte ta boîte/); assert.match(T.boitePrete({ integrations: { mailbox: { ok: false } } }), /déconnectée/);
+  assert.equal(T.boitePrete({ integrations: { mailbox: { ok: true } } }), true);
+});
+await test("devis : envoi refusé avant tout appel réseau si la boîte n'est pas connectée", async () => {
+  await assert.rejects(T.envoyerDemande({ id: "w", integrations: {} }, "m", 0), (e) => e.status === 400 && /Connecte ta boîte/.test(e.message));
+});
+await test("radar et espion : collecte pour l'espace, un échec de collecte n'arrête pas la mission", async () => {
+  const m = { kind: "radar", workspace_id: "w", results: {}, objective: "nettoyage" };
+  const ok = await T.runStep(m, "collecter", async () => "", { radar: async () => [], espion: async () => ({}), collecter: async (ws, k) => `${k} ${ws} collecté` });
+  assert.deepEqual([ok.ok, ok.text], [true, "radar w collecté"]);
+  const ko = await T.runStep(m, "collecter", async () => "", { radar: async () => [], espion: async () => ({}), collecter: async () => { throw new Error("site lent"); } });
+  assert.equal(ko.ok, true); assert.match(ko.text, /site lent/);
 });
 console.log("Explorer v2");
 await test("explorer v2 : demandes validées, même recherche = même clé de cache", () => {

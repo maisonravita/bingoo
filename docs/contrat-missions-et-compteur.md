@@ -87,3 +87,19 @@ Limite : 30 recherches par jour et par espace (ajustée selon l'offre), une rech
 - `results.veille` (missions `espion`) : `{ changements: [{ nom, url, quand, resume }], pubs: [{ marque, accroche, plateforme, depuis, lien }] }`.
 - Bilan du matin : e-mail à 8 h 05 (Paris) quand une mission a avancé depuis la veille. Désactivation : le membre écrit « Bilan du matin : non »
   (réglage `workspaces.profile.bilan_missions`), ou un interrupteur dans Réglages qui envoie ce même texte à `/v/commande`.
+
+## Connecteurs (écran D8) et envoi des devis validés (lot C6)
+
+`POST /v/connecteurs` avec `{ workspace_id }` → `{ connecteurs: [{ id, nom, categorie, statut, mingoo, blocage?, connecte, detail }] }`.
+- `statut` : `disponible` (code en place et testé) ou `bientot` ; pour `bientot`, afficher `blocage` (la vraie raison, ex. validation Meta).
+- `connecte` : l'espace l'utilise déjà ; `detail` : adresse de la boîte connectée, ou « Déconnecté : reconnecte ta boîte ».
+- Connexion Gmail / Outlook : routes existantes (`oauth.ts`, `googleUrl`, `microsoftUrl`) ; rien de nouveau à appeler.
+
+`POST /v/envoyer` avec `{ workspace_id, mission_id, index }` → `{ envoyee: true, a, at }`.
+- Seulement pour une demande au statut `validee` (sinon 400) ; elle part de la boîte du membre (Gmail, Outlook ou SMTP), jamais de Bingoo!.
+- Pas de boîte connectée : 400 avec le message à afficher et un lien vers Connecteurs. Fournisseur sans e-mail : 400, proposer de copier le message.
+- Deux clics ne font jamais deux e-mails (409 « déjà en cours d'envoi ») ; 10 envois de devis par jour et par espace au plus.
+- Après envoi, la demande passe en `envoyee` avec `envoyee_at`.
+
+Missions radar et espion : une première étape `collecter` met à jour les données de l'espace (Radar : sources publiques, aucune IA payante ;
+Espion : contrôle des 5 sites suivis). Elle peut durer près d'une minute : afficher « Collecte en cours » tant que `journal` n'a pas d'étape `collecter`.

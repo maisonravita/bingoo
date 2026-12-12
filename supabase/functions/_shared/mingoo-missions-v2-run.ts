@@ -24,6 +24,30 @@ async function coutMission(m: Mission): Promise<number> {
 
 /** Données déjà collectées par Radar (radar_opps) et Espion (competitors, competitor_ads), lues sans IA. */
 export const lecteurs: Lecteurs = {
+  // Collecte à la demande, pour l'espace de la mission seulement (décision du 12 déc. : pas de collecte générale de nuit)
+  collecter: async (ws, kind) => {
+    const { data: w } = await admin.from("workspaces").select("*").eq("id", ws).single();
+    if (!w) throw new Error("espace introuvable");
+    if (kind === "radar") {
+      const fait = (w.radar_progress as { done_at?: string } | null)?.done_at;
+      if (fait && Date.now() - new Date(fait).getTime() < 20 * 3600e3) return "Radar déjà mis à jour il y a moins de 20 h.";
+      const { scanRadar } = await import("./radar.ts");
+      await scanRadar(w, { web: false }); // sources publiques seulement (marchés, annonces, emploi, registre) : aucune IA payante
+      return "Radar mis à jour (sources publiques).";
+    }
+    const { siteText, sha } = await import("./pro.ts");
+    const { data: cs } = await admin.from("competitors").select("id, name, url, text_hash").eq("workspace_id", ws).eq("status", "suivi").limit(5);
+    let changes = 0;
+    for (const c of cs ?? []) {
+      try {
+        const texte = await siteText(c.url);
+        const change = texte.length > 200 && !!c.text_hash && (await sha(texte)) !== c.text_hash;
+        await admin.from("competitors").update({ watched_at: new Date().toISOString(), ...(change ? { changed_at: new Date().toISOString(), spy_due: true } : {}) }).eq("id", c.id);
+        if (change) changes++;
+      } catch { /* site illisible : réessayé au prochain passage */ }
+    }
+    return `${(cs ?? []).length} site(s) de concurrents contrôlé(s), ${changes} changement(s).`;
+  },
   radar: async (ws) => {
     const depuis = new Date(Date.now() - 30 * 864e5).toISOString();
     const { data } = await admin.from("radar_opps").select("id, title, company, why, url, score, deadline, created_at").eq("workspace_id", ws).eq("status", "nouveau")
@@ -90,7 +114,12 @@ export async function passage(limit = 5) {
   const { data, error } = await admin.rpc("mingoo_missions_v2_reserver", { lim: limit });
   if (error) throw new Error(error.message);
   const out = [];
-  for (const m of (data ?? []) as Mission[]) out.push(await avancer(m).catch((e) => ({ id: m.id, error: (e as Error).message })));
+  for (const m of (data ?? []) as Mission[]) {
+    const r = await avancer(m).catch((e) => ({ id: m.id, error: (e as Error).message }));
+    out.push(r);
+    // Une collecte peut durer près d'une minute : les autres missions réservées reprennent au passage suivant
+    if ((r as { step?: string }).step === "collecter") break;
+  }
   return { missions: out.length, details: out };
 }
 
@@ -148,4 +177,42 @@ Pour lancer, écris dans les 15 minutes « Confirmer mission ${data} ».`;
   const { data } = await admin.rpc("mingoo_missions_v2_piloter", { w: ws.id, u: userId, op: cmd.op });
   if (!data) return "Aucune mission à " + (cmd.op === "pause" ? "mettre en pause." : cmd.op === "reprendre" ? "reprendre." : "arrêter.");
   return cmd.op === "pause" ? "Mission en pause. Écris « Reprendre mission » pour continuer." : cmd.op === "reprendre" ? "Mission reprise." : "Mission arrêtée. Son bilan reste visible dans « Mes missions ».";
+}
+
+/** Envoie UNE demande de devis validée par le membre, depuis SA boîte (Gmail, Outlook ou SMTP). Jamais par Bingoo!. */
+export async function envoyerDemande(ws: any, missionId: string, index: number) {
+  const { boitePrete, messageDemande } = await import("./connecteurs-registre.ts");
+  const { signature, messageIdFor } = await import("./mail.ts");
+  const prete = boitePrete(ws);
+  if (prete !== true) throw new HttpError(400, prete);
+  const { data: m } = await admin.from("mingoo_missions_v2").select("id, results").eq("id", missionId).eq("workspace_id", ws.id).maybeSingle();
+  if (!m) throw new HttpError(404, "Mission introuvable");
+  const demandes = (((m.results ?? {}) as any).demandes ?? []) as any[];
+  if (!Number.isInteger(index) || !demandes[index]) throw new HttpError(404, "Demande introuvable");
+  let msg;
+  try { msg = messageDemande(demandes[index], signature(ws)); } catch (e) { throw new HttpError(400, (e as Error).message); }
+  const { quota, log } = await import("./core.ts");
+  await quota(ws.id, "devis_envoi", 10);
+  // Verrou : seule une demande encore « validée » passe à « envoi » (deux clics ne font jamais deux e-mails)
+  const avec = (statut: string, extra = {}) => ({ ...(m.results as object), demandes: demandes.map((d, i) => (i === index ? { ...d, statut, ...extra } : d)) });
+  const { data: verrou } = await admin.from("mingoo_missions_v2").update({ results: avec("envoi") }).eq("id", m.id).eq(`results->demandes->${index}->>statut`, "validee").select("id");
+  if (!verrou?.length) throw new HttpError(409, "Cette demande est déjà en cours d'envoi.");
+  const box = ws.integrations.mailbox;
+  const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
+  const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5">${msg.text.split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("")}</div>`;
+  try {
+    const { gmailSend, outlookSend } = await import("./oauth.ts");
+    const { smtpSend } = await import("./growth.ts");
+    const viaOauth = box.via === "oauth";
+    const envoi = viaOauth && box.provider === "google" ? gmailSend : viaOauth && box.provider === "microsoft" ? outlookSend : smtpSend;
+    await envoi(ws, { from: `${ws.sender_name || ws.name} <${box.email}>`, to: msg.to, replyTo: box.email, subject: msg.subject, text: msg.text, html,
+      messageId: messageIdFor(`devis-${m.id}-${index}`, box.email) });
+  } catch (e) {
+    await admin.from("mingoo_missions_v2").update({ results: avec("validee") }).eq("id", m.id);
+    throw new HttpError(502, "Envoi impossible depuis ta boîte : " + String((e as Error).message ?? e).slice(0, 200));
+  }
+  const at = new Date().toISOString();
+  await admin.from("mingoo_missions_v2").update({ results: avec("envoyee", { envoyee_at: at }), updated_at: at }).eq("id", m.id);
+  await log(ws.id, "devis_envoi", `Demande de devis envoyée à ${demandes[index].fournisseur}`);
+  return { envoyee: true, a: msg.to, at };
 }

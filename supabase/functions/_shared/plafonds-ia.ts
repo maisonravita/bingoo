@@ -19,7 +19,7 @@ export function plafondsMission(plan: string | null | undefined, budgetMois: num
 
 // Coût estimé d'une étape, pour ne jamais commencer une étape qui ferait dépasser le plafond de la mission.
 // Les étapes avec recherche web coûtent le plus (modèle rapide, 4 recherches au plus) ; les autres sont du texte court.
-export const COUT_ETAPE: Record<string, number> = { rechercher: 0.15, analyser: 0.15, demandes: 0.06, creer: 0.08, cadrer: 0.02, comparer: 0, evaluer: 0, bilan: 0, lire: 0, classer: 0, changements: 0 };
+export const COUT_ETAPE: Record<string, number> = { rechercher: 0.15, analyser: 0.15, demandes: 0.06, creer: 0.08, cadrer: 0.02, comparer: 0, evaluer: 0, bilan: 0, lire: 0, classer: 0, changements: 0, collecter: 0 };
 export const coutEtape = (step: string | null) => (step ? COUT_ETAPE[step] ?? 0.05 : 0);
 
 /** Message clair quand l'enveloppe ou un plafond bloque (affiché tel quel au membre). */
