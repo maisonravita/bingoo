@@ -41,6 +41,16 @@ for (const c of banc) {
       }
       await page.waitForTimeout(2000);
       const m = await f.evaluate(LIRE);
+      // Diagnostic : d'où viennent les textes trop petits et les petites cibles (classe, taille, extrait)
+      const diag = nom === "après" ? await f.evaluate(() => {
+        const vis = (e) => { const r = e.getBoundingClientRect(), st = getComputedStyle(e); return r.width > 0 && r.height > 0 && st.visibility !== "hidden" && st.display !== "none"; };
+        const petits = [...document.querySelectorAll("p, li, span, a, td, label, small")].filter((e) => vis(e) && (e.textContent || "").trim().length > 3 && e.children.length === 0 && parseFloat(getComputedStyle(e).fontSize) < 12)
+          .slice(0, 4).map((e) => `${e.tagName.toLowerCase()}.${String(e.className).slice(0, 60)} ${getComputedStyle(e).fontSize} « ${e.textContent.trim().slice(0, 25)} »`);
+        const cibles = [...document.querySelectorAll("a[href], button")].filter(vis).filter((e) => { const r = e.getBoundingClientRect(); return (r.height < 32 || r.width < 32) && (e.textContent || "").trim(); })
+          .slice(0, 3).map((e) => { const r = e.getBoundingClientRect(); return `${e.tagName.toLowerCase()}.${String(e.className).slice(0, 50)} ${Math.round(r.width)}x${Math.round(r.height)} « ${e.textContent.trim().slice(0, 20)} »`; });
+        return { petits, cibles };
+      }) : null;
+      if (diag) console.log("   petits:", diag.petits.join(" | "), "\n   cibles:", diag.cibles.join(" | "));
       res[nom] = { petits: m.petits_textes_pct, cibles: m.petites_cibles, cta: m.cta_visible, h1: m.h1, erreurs: erreurs.length, detail: erreurs[0] ?? "" };
       if (nom === "après") await page.screenshot({ path: `${CAPT}/${c.slug}-telephone.jpg`, type: "jpeg", quality: 70 });
     } catch (e) { res[nom] = { echec: String(e.message).slice(0, 120) }; }
