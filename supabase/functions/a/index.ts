@@ -1,3 +1,4 @@
+import { wantsOpportunities, readOpportunities } from "../_shared/mingoo-opportunities.ts";
 import { impactDays, readImpact } from "../_shared/mingoo-impact.ts";
 // Fonction « a » : Mingoo en conversation (conseil et actions business).
 import { HttpError, json, readJson, wrap } from "../_shared/http.ts";
@@ -30,6 +31,11 @@ Deno.serve(wrap(async (req) => {
     throw new HttpError(400,"Un projet et une seule commande sont requis.");
   const last=history.at(-1);
   if (last?.role==="user" && last.text.trim()) {
+    if(!b.memory_only && wantsOpportunities(last.text)){
+      const reply=await readOpportunities(ws.id);
+      await log(ws.id,"assistant","Bilan opportunités");
+      return json({reply,steps:[{tool:"bilan_opportunites",label:"Priorités Radar"}],links:[],creations:[]});
+    }
     const days=impactDays(last.text);
     if(days && !b.memory_only){
       const reply=await readImpact(ws.id,days);

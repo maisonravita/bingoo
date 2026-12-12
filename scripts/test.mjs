@@ -11,6 +11,7 @@ import assert from "node:assert/strict";
 
 const S = "supabase/functions/_shared";
 const entry = `
+export { wantsOpportunities,prepareOpportunity,opportunityBrief } from "./${S}/mingoo-opportunities.ts";
 export { impactDays,formatImpact } from "./${S}/mingoo-impact.ts";
 export { memoryScope,workspacePayload } from "./${S}/mingoo-v1.ts";
 export { runTool as mingooRun } from "./${S}/assistant.ts";
@@ -767,6 +768,30 @@ await test("Mingoo v1 : création libre, impact, permissions et contexte cloison
   assert.equal(T.memoryScope("u","A").project_key,"@assistant");
   const duplicate=await T.mingooRun({ws:{id:"A"},missionRequested:true},"mission_creer",{});
   assert.match(duplicate.erreur,/déjà tentée/);
+});
+await test("Opportunités : commande explicite et outil disponible",()=>{
+  assert.ok(T.wantsOpportunities("Montre-moi mes opportunités du jour!"));
+  assert.ok(T.wantsOpportunities("Mingoo Opportunities"));
+  assert.ok(!T.wantsOpportunities("Supprime mes opportunités"));
+  assert.ok(T.MINGOO_TOOLS.some(t=>t.name==="bilan_opportunites"));
+});
+await test("Opportunités : priorité, dédoublonnage, refus et échéances",()=>{
+  const now=Date.parse("2026-12-10");
+  const x={id:"a",created_at:"2026-12-09",kind:"creation",company:"Alpha",score:60};
+  const text=T.opportunityBrief([x,{...x,company:"Beta",deadline:"2026-12-12",score:52},
+    {...x,company:"Gamma",feedback:"pas_pertinent",score:99},{...x,company:"Delta",expires_at:"2026-12-09"},
+    {...x,company:"Perime",deadline:"2026-12-01"},x],now);
+  assert.match(text,/1\. Beta/);
+  assert.equal(text.split("Alpha").length,2);
+  assert.doesNotMatch(text,/Gamma|Delta|Perime/);
+  assert.match(T.opportunityBrief([],now),/Aucune piste/);
+});
+await test("Opportunités : plan contrôlé et sources à vérifier",()=>{
+  const x={id:"a",created_at:"2026-12-09",kind:"appel_offres",company:"Alpha",url:"javascript:bad",mingoo_v1:{action:"FAUX"}};
+  const text=T.opportunityBrief([x],Date.parse("2026-12-10"));
+  assert.doesNotMatch(text,/FAUX|javascript/);
+  assert.match(text,/confiance limitée/);
+  assert.ok(text.includes(T.prepareOpportunity(x.kind).action));
 });
 await test("Impact : période, origine et limites des encaissements",()=>{
   assert.equal(T.impactDays("Bilan Impact"),30);
