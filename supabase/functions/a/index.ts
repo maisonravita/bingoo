@@ -1,3 +1,4 @@
+import { commercialFlow } from "../_shared/mingoo-commercial.ts";
 import { salesReply } from "../_shared/mingoo-sales.ts";
 import { agentReply } from "../_shared/mingoo-agents.ts";
 import { wantsOpportunities, readOpportunities } from "../_shared/mingoo-opportunities.ts";
@@ -33,6 +34,8 @@ Deno.serve(wrap(async (req) => {
     throw new HttpError(400,"Un projet et une seule commande sont requis.");
   const last=history.at(-1);
   if (last?.role==="user" && last.text.trim()) {
+    const flow=!b.memory_only && !b.page && !b.attachments?.length ? await commercialFlow(ws,last.text,userId) : null;
+    if(flow) return json({...flow,steps:[],links:[]});
     const sales=!b.memory_only && !b.page && !b.attachments?.length ? await salesReply(ws,last.text,{user:userId,replay:!!b.regenerate}) : null;
     if(sales!==null) return json({reply:sales,steps:[],links:[],creations:[]});
     const agent=!b.memory_only && !b.page && !b.attachments?.length ? await agentReply(ws.id,userId,last.text,!!b.regenerate) : null;
