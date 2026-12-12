@@ -11,6 +11,8 @@ import assert from "node:assert/strict";
 
 const S = "supabase/functions/_shared";
 const entry = `
+export { memoryScope,workspacePayload } from "./${S}/mingoo-v1.ts";
+export { runTool as mingooRun } from "./${S}/assistant.ts";
 export { aiCtx,setAi,withMissionCost } from "./${S}/ai-ctx.ts";
 export { currentDestinations,publicFields } from "./${S}/connexions.ts";
 export { chooseAssistantRoute,runAssistantRoute,ProviderBusy } from "./${S}/mingoo-routing.ts";
@@ -754,6 +756,17 @@ await test("le moteur comprend les suggestions du chat et ne laisse jamais sans 
   assert.ok(analyser("Rends l'accroche plus chaleureuse", ctx).choix.every((c) => !/Chez Chez/.test(c.label)));
 });
 
+await test("Mingoo v1 : création libre, impact, permissions et contexte cloisonné",async()=>{
+  const prompt=T.mingooSystem({name:"Test",profile:{offre:"photographie"}});
+  for(const rule of ["associé IA","non commerciaux","ne prouve pas l’attribution","destinataire","sans preuve","jamais une simple idée","photographie"])
+    assert.ok(prompt.includes(rule),rule);
+  assert.doesNotMatch(prompt,/arrive bientôt|Termine par une seule proposition/);
+  assert.equal(T.workspacePayload("A",{workspace_id:"B"}).workspace_id,"A");
+  assert.deepEqual(T.memoryScope("u","A","p"),{workspace_id:"A",user_id:"u",project_key:"p",kind:"decision",obsolete:false});
+  assert.equal(T.memoryScope("u","A").project_key,"@assistant");
+  const duplicate=await T.mingooRun({ws:{id:"A"},missionRequested:true},"mission_creer",{});
+  assert.match(duplicate.erreur,/déjà tentée/);
+});
 console.log("Mingoo en streaming");
 const flux = (events) => new ReadableStream({ start(c) { const e = new TextEncoder(); for (const x of events) c.enqueue(e.encode(x)); c.close(); } });
 const ev = (o) => `event: ${o.type}\ndata: ${JSON.stringify(o)}\n\n`;
