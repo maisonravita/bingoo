@@ -65,3 +65,16 @@ export function sharedPreview(storage,idea,rep,request){
   };
   return previewOnce(id,()=>globalThis.navigator?.locks?navigator.locks.request(idea.auditKey+":preview",run):run());
 }
+
+// La redirection de paiement ne transporte pas l’état React Router.
+// Ne conserver que la référence du rapport dans cet onglet.
+const returnKey="bingoo-retour-refonte";
+export function rememberReturn(storage,key){
+  if(key)storage.setItem(returnKey,key);
+  else storage.removeItem(returnKey);
+}
+export function returnReport(location,storage){
+  if(location.state&&Object.hasOwn(location.state,"auditKey"))return location.state.auditKey;
+  if(!["ok","annule"].includes(new URLSearchParams(location.search).get("paiement")))return null;
+  try{return storage.getItem(returnKey);}catch{return null;}
+}
