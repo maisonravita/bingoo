@@ -850,6 +850,7 @@ await test("offres : mêmes prix et volumes au serveur et à l'écran, marge vis
     assert.ok(T.PLANS[k].ai <= net * 0.3 + 0.01, `${k} : ${T.PLANS[k].ai} € > ${(net * 0.3).toFixed(2)} €`);
   }
   for (const k of T.SANS_BADGE) assert.ok(T.MARQUE_BLANCHE.includes(k), k);
+  assert.equal(T.PLANS.biz.seats, 3); assert.equal(T.PLANS.max.seats, 10);
 });
 await test("offre étudiante : adresses d'écoles acceptées, adresses grand public refusées", () => {
   for (const e of ["jean@etu.univ-paris1.fr", "a.b@isg.fr", "x@student.hec.edu", "y@ox.ac.uk", "z@etudiant.univ-lyon2.fr", "m@stanford.edu"]) assert.ok(T.EMAIL_ETUDIANT.test(e), e);
