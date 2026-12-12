@@ -119,12 +119,12 @@ Deno.serve(wrap(async (req) => {
   }
   if (name === "simulation") {
     await cleCron(req);
-    const kind = (["fournisseurs", "opportunites", "publicites"].includes(b.kind) ? b.kind : "fournisseurs") as Kind;
+    const kind = (["fournisseurs", "opportunites", "publicites", "prospection"].includes(b.kind) ? b.kind : "fournisseurs") as Kind;
     const { data: mb } = await admin.from("members").select("user_id, workspaces(plan)").eq("workspace_id", b.workspace_id).limit(1).single();
     if (!mb) throw new HttpError(404, "Espace inconnu");
     const lim = limitsFor("max", 29, 2, new Date())!; // simulation : barème le plus large, coût nul (IA simulée)
     const { data: code, error } = await admin.rpc("mingoo_missions_v2_proposer", { w: b.workspace_id, u: mb.user_id, k: kind,
-      obj: String(b.objective ?? "Simulation : 200 t-shirts brodés, budget 2000 €"), p: { budget: 2000, heures: 2 }, eur: lim.max_eur, etapes: lim.max_steps, fin: lim.ends_at, actives: 99, simule: true });
+      obj: String(b.objective ?? (kind === "prospection" ? "Simulation : 5 restaurants à Paris qui pourraient avoir besoin d'un site" : "Simulation : 200 t-shirts brodés, budget 2000 €")), p: { budget: 2000, heures: 2 }, eur: lim.max_eur, etapes: lim.max_steps, fin: lim.ends_at, actives: 99, simule: true });
     if (error) throw new HttpError(400, error.message);
     await admin.rpc("mingoo_missions_v2_confirmer", { w: b.workspace_id, u: mb.user_id, code });
     const { data: row } = await admin.from("mingoo_missions_v2").select("*").eq("workspace_id", b.workspace_id).eq("simulated", true).order("created_at", { ascending: false }).limit(1).single();

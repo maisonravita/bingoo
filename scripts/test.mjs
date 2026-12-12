@@ -70,6 +70,7 @@ export { etatConnecteurs, boitePrete, messageDemande, CONNECTEURS } from "./${S}
 export { envoyerDemande } from "./${S}/mingoo-missions-v2-run.ts";
 export { exportMeta, appelMeta, COLONNES_META } from "./${S}/mingoo-missions-v2.ts";
 export { deciderDemande } from "./${S}/mingoo-missions-v2.ts";
+export { besoinProspect, tarifer, TARIFS_REPERES, PIED_PROSPECTION } from "./${S}/mingoo-missions-v2.ts";
 export { missionCommand, limitsFor, stopReason, nextStep, runStep, briefing, simulatedAi, garderSources, scoreFournisseur, plafondsMission, parseJson as missionJson, KINDS as MISSION_KINDS } from "./${S}/mingoo-missions-v2.ts";
 export { modeleDe, specReservation, specDevis, specEcriture, specCrm, specProjets, specSupport, specBoutique, specFormation, specRecrutement, specReseaux, specFormulaires, specNotes, specEstimation, specStock, specAdherents, specFidelite, specInterventions, specEmporter, specLocatif, specEspace, specAnnuaire, specEvenements, specLocation, specChantiers, specEquipe } from "./${S}/modeles.ts";
 `;
@@ -1444,6 +1445,41 @@ await test("missions v2 : publicités et opportunités simulées", async () => {
     if (kind === "publicites") assert.equal(m.results.pubs.length, 3);
     else assert.deepEqual(m.results.opportunites.map((o) => o.titre), ["Piste simulée 1", "Piste simulée 2"]);
   }
+});
+await test("missions v2 : prospection simulée de bout en bout (cible, besoins, tarifs, messages à valider)", async () => {
+  const cmd = T.missionCommand("Mission prospection : trouve-moi 5 restaurants à Paris qui pourraient avoir besoin d'un nouveau site");
+  assert.equal(cmd.kind, "prospection");
+  let m = { id: "p1", workspace_id: "w", kind: "prospection", objective: cmd.objective, state: "active", params: {}, steps_done: 0, spent_eur: 0, max_steps: 8, max_eur: 1, ends_at: "2099-01-01T00:00:00Z", journal: [], results: {}, simulated: true };
+  const vus = [];
+  for (let step = T.nextStep(m); step; step = T.nextStep(m)) {
+    const r = await T.runStep(m, step, T.simulatedAi); assert.ok(r.ok, step + " : " + r.text); vus.push(step);
+    m = { ...m, steps_done: m.steps_done + 1, results: { ...m.results, ...(r.results ?? {}) }, journal: [...m.journal, { at: "", step, ok: true, text: r.text }] };
+  }
+  assert.deepEqual(vus, T.MISSION_KINDS.prospection.steps);
+  // doublon écarté, sans site d'abord, puis réseau social seul, puis site existant
+  assert.deepEqual(m.results.prospects.map((p) => p.nom), ["Restaurant simulé 1", "Restaurant simulé 2", "Restaurant simulé 3"]);
+  assert.deepEqual(m.results.prospects.map((p) => p.prestation), ["site vitrine", "site vitrine", "refonte de site"]);
+  assert.equal(m.results.prospects[2].tarif.prix, T.TARIFS_REPERES["refonte de site"].prix);
+  assert.ok(m.results.demandes.length === 3 && m.results.demandes.every((d) => d.statut === "a_valider" && d.message.endsWith(T.PIED_PROSPECTION)));
+  assert.equal(m.results.demandes.filter((d) => !d.contact).length, 1);
+  const b = T.briefing({ ...m, state: "terminee" });
+  assert.ok(b.startsWith("SIMULATION")); assert.match(b, /message\(s\) de prospection/); assert.match(b, /repères par défaut/);
+});
+await test("missions v2 : prospection — besoin, tarif et marge sans IA", () => {
+  assert.equal(T.besoinProspect({ nom: "a", source: "x" }).priorite, 90);
+  assert.equal(T.besoinProspect({ nom: "a", source: "x", site: "https://fr-fr.facebook.com/resto" }).priorite, 80);
+  assert.equal(T.besoinProspect({ nom: "a", source: "x", site: "https://resto.fr" }).prestation, "refonte de site");
+  const t = T.tarifer("site vitrine", { tauxHoraire: 40 });
+  assert.equal(t.couts, 13 + 3 * 40); assert.equal(t.marge, t.prix - t.couts); assert.ok(t.marge_pct > 0 && t.marge_pct < 100);
+  assert.equal(T.tarifer("une boutique e-commerce").prestation, "boutique en ligne");
+  assert.equal(T.tarifer("refonte de site", { prix: 1200 }).prix, 1200);
+});
+await test("missions v2 : prospection réelle — entreprises inventées écartées", async () => {
+  const m = { id: "p2", workspace_id: "w", kind: "prospection", objective: "restaurants Paris", state: "active", params: {}, steps_done: 1, spent_eur: 0, max_steps: 8, max_eur: 1,
+    ends_at: "2099-01-01T00:00:00Z", journal: [{ step: "cadrer", ok: true }], results: { cadre: { secteur: "restaurants", ville: "Paris", nombre: 5 } }, simulated: false };
+  const ia = async (step, prompt, opts) => { opts.sources.push("https://www.pagesjaunes.fr/annuaire/paris/restaurants"); return JSON.stringify([{ nom: "Chez Lucie", source: "https://www.pagesjaunes.fr/pros/123" }, { nom: "Resto fantôme", source: "https://fantome.example" }]); };
+  const r = await T.runStep(m, "rechercher", ia);
+  assert.deepEqual(r.results.prospects.map((p) => p.nom), ["Chez Lucie"]);
 });
 await businessBench(T,test);
 console.log(`\n${ok} réussi${ok > 1 ? "s" : ""}, ${ko} échec${ko > 1 ? "s" : ""}`);
