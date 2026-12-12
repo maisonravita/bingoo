@@ -275,13 +275,23 @@ export async function aiRecord(model: string, u: Usage) {
 export const monthStart = () => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString(); };
 const dayStart = () => { const d = new Date(); d.setUTCHours(0, 0, 0, 0); return d.toISOString(); };
 /** Dépense IA (euros) d'un espace depuis le début du mois, ou de toute la plateforme depuis minuit. */
+export function checkedCost(data:unknown,error:unknown):number {
+  if (error || !(typeof data==="number" || (typeof data==="string" && /^\d+(?:\.\d+)?$/.test(data))) ||
+      !Number.isFinite(Number(data)) || Number(data)<0)
+    throw new HttpError(503,"Budget IA indisponible. Réessaie dans un instant.");
+  return Number(data);
+}
+async function dailyPool(pool:string) {
+  const {data,error}=await admin.rpc("mingoo_pool_cost_v1",{pool_key:pool,since_at:dayStart()});
+  return checkedCost(data,error);
+}
 export async function aiSpent(wsId: string | null, since = wsId ? monthStart() : dayStart()) {
-  const { data } = await admin.rpc("ai_spent", { p_ws: wsId, p_since: since });
-  return Number(data ?? 0);
+  const { data,error } = await admin.rpc("ai_spent", { p_ws: wsId, p_since: since });
+  return checkedCost(data,error);
 }
 export async function aiSpentUsage(wsId: string) {
-  const { data } = await admin.rpc("ai_spent_usage", { p_ws: wsId, p_since: monthStart() });
-  return Number(data ?? 0);
+  const { data,error } = await admin.rpc("ai_spent_usage", { p_ws: wsId, p_since: monthStart() });
+  return checkedCost(data,error);
 }
 /** Budget IA mensuel d'un espace (réglage propre à l'espace, sinon celui de son offre). */
 export async function aiBudget(wsId: string) {
@@ -445,7 +455,8 @@ export async function aiGuard() {
   await gardeCredit(!!ctx.live);
   if (ctx.essential) return; // réponses de prospects : toujours traitées (plafond par prospect dans pro.ts)
   // Plafonds réglables sans redéploiement (app_secrets « ia_plafond_jour », « ia_plafond_explorer », en euros par jour)
-  const { data: regl } = await admin.from("app_secrets").select("name, value").in("name", ["ia_plafond_jour", "ia_plafond_explorer", "ia_plafond_verif", "catalogue_ia", "ia_plafond_apps"]);
+  const { data: regl, error: settingsError } = await admin.from("app_secrets").select("name, value").in("name", ["ia_plafond_jour", "ia_plafond_explorer", "ia_plafond_verif", "catalogue_ia", "ia_plafond_apps"]);
+  if (settingsError || !regl) throw new HttpError(503,"Plafonds IA indisponibles.");
   const reg = (k: string) => { const v = (regl ?? []).find((x: { name: string }) => x.name === k)?.value; return v != null && v !== "" && !isNaN(Number(v)) ? Number(v) : null; };
   const cap = reg("ia_plafond_jour") ?? Number(env("AI_DAILY_CAP_EUR", "12"));
   const ws = ctx.ws;
@@ -453,15 +464,13 @@ export async function aiGuard() {
     // IA des SaaS construits par Bingoo! (utilisée par leurs clients) : enveloppe à part, plafonnée aussi par application et par compte
     // Réglable sans redéploiement : app_secrets « ia_plafond_apps » (euros par jour, toutes les apps ensemble)
     const capApps = reg("ia_plafond_apps") ?? Number(env("AI_APPS_CAP_EUR", "0.5"));
-    const { data } = await admin.from("ai_usage").select("cost_eur").is("workspace_id", null).like("feature", "app/%").gte("at", dayStart());
-    if ((data ?? []).reduce((a, r) => a + Number(r.cost_eur ?? 0), 0) >= capApps) throw new HttpError(503, "L'assistant est très demandé aujourd'hui, réessaie dans quelques heures.");
+    if ((await dailyPool("apps")) >= capApps) throw new HttpError(503, "L'assistant est très demandé aujourd'hui, réessaie dans quelques heures.");
     return;
   }
   if (!ws && ctx.feature === "explorer/verif") {
     // Vérification « Bingoo! sait-il le construire ? » : prioritaire (c'est ce qui décide ce qu'on montre), enveloppe à part et petite
     const capV = reg("ia_plafond_verif") ?? 0.3;
-    const { data } = await admin.from("ai_usage").select("cost_eur").is("workspace_id", null).eq("feature", "explorer/verif").gte("at", dayStart());
-    if ((data ?? []).reduce((a, r) => a + Number(r.cost_eur ?? 0), 0) >= capV) throw new HttpError(503, "Vérification des SaaS en pause jusqu'à demain (enveloppe du jour atteinte).");
+    if ((await dailyPool("verify")) >= capV) throw new HttpError(503, "Vérification des SaaS en pause jusqu'à demain (enveloppe du jour atteinte).");
     return;
   }
   if (!ws && String(ctx.feature ?? "").startsWith("explorer/") && reg("catalogue_ia") !== 1) {
@@ -472,20 +481,19 @@ export async function aiGuard() {
   if (!ws && String(ctx.feature ?? "").startsWith("explorer/")) {
     // Base Explorer (lecture des SaaS, niches, recherche) : enveloppe à part, pour ne pas épuiser celle des outils gratuits
     const capEx = reg("ia_plafond_explorer") ?? Number(env("AI_EXPLORER_CAP_EUR", "6"));
-    const { data } = await admin.from("ai_usage").select("cost_eur").is("workspace_id", null).like("feature", "explorer/%").neq("feature", "explorer/verif").gte("at", dayStart());
-    if ((data ?? []).reduce((a, r) => a + Number(r.cost_eur ?? 0), 0) >= capEx) throw new HttpError(503, "Lecture de la base Explorer en pause jusqu'à demain (enveloppe du jour atteinte).");
+    if ((await dailyPool("explorer")) >= capEx) throw new HttpError(503, "Lecture de la base Explorer en pause jusqu'à demain (enveloppe du jour atteinte).");
     return;
   }
   if (!ws) {
     // Outils gratuits et travaux de la plateforme : enveloppe à part, qui ne peut pas priver les clients
     const freeCap = Number(env("AI_FREE_CAP_EUR", "2"));
-    const { data } = await admin.from("ai_usage").select("cost_eur").is("workspace_id", null).not("feature", "like", "explorer/%").gte("at", dayStart());
-    if ((data ?? []).reduce((a, r) => a + Number(r.cost_eur ?? 0), 0) >= freeCap) throw new HttpError(503, "L'outil gratuit est très demandé aujourd'hui : crée ton compte Bingoo! pour y accéder tout de suite.");
+    if ((await dailyPool("free")) >= freeCap) throw new HttpError(503, "L'outil gratuit est très demandé aujourd'hui : crée ton compte Bingoo! pour y accéder tout de suite.");
     return;
   }
   // Offre gratuite : seuls les aperçus d'idée appellent l'IA, et jamais plus de 2 centimes par mois (vérifié ici, côté serveur)
   {
-    const { data: wp } = await admin.from("workspaces").select("plan").eq("id", ws).maybeSingle();
+    const { data: wp, error: planError } = await admin.from("workspaces").select("plan").eq("id", ws).maybeSingle();
+    if (planError || !wp) throw new HttpError(503,"Abonnement indisponible.");
     // Premier outil ou jeu offert : sa construction, sa vérification et quelques retouches, dans une enveloppe de 50 centimes
     if (wp?.plan === "essai" && /^construire/.test(String(ctx.feature ?? ""))) {
       const { data: offerts } = await admin.from("saas_apps").select("id, o1:spec->offert, o2:brouillon->offert").eq("workspace_id", ws).limit(3);
@@ -499,8 +507,7 @@ export async function aiGuard() {
     if (wp?.plan === "essai") {
       if (!GRATUIT_IA.test(String(ctx.feature ?? ""))) throw new HttpError(402, "Ça fait partie des offres payantes : choisis une offre dans Abonnement pour que Bingoo! s'en occupe.");
       // Garde-fou contre les visiteurs en série : au-delà de 4 € d'aperçus gratuits dans la journée (toute la plateforme), on demande un compte
-      const { data: jour } = await admin.from("ai_usage").select("cost_eur").eq("feature", "explorer/idee-apercu").gte("at", dayStart()).limit(5000);
-      if ((jour ?? []).reduce((x, r) => x + Number(r.cost_eur ?? 0), 0) >= Number(env("APERCUS_GRATUITS_JOUR_EUR", "4"))) throw new HttpError(403, "Beaucoup de monde aujourd'hui : crée ton compte gratuit pour voir l'aperçu de ton idée.");
+      if ((await dailyPool("previews")) >= Number(env("APERCUS_GRATUITS_JOUR_EUR", "4"))) throw new HttpError(403, "Beaucoup de monde aujourd'hui : crée ton compte gratuit pour voir l'aperçu de ton idée.");
       if ((await aiSpent(ws)) + 0.008 > PLANS.essai.ai) throw new HttpError(402, "Tu as déjà vu l'aperçu gratuit de ton idée. Pour en voir d'autres et construire ton projet, choisis Essentiel ou Pro.");
     }
   }
