@@ -53,6 +53,6 @@ export function messageDemande(d: { statut: string; contact: string | null; obje
   if (d.statut === "envoyee") throw new RangeError("Cette demande est déjà partie.");
   if (d.statut !== "validee") throw new RangeError("Valide d'abord la demande : rien ne part sans ton accord.");
   const to = String(d.contact ?? "").trim();
-  if (!EMAIL.test(to)) throw new RangeError("Ce fournisseur n'a pas d'adresse e-mail publique : contacte-le par son formulaire, le message est prêt à copier.");
+  if (!EMAIL.test(to)) throw new RangeError("Ce contact n'a pas d'adresse e-mail publique : passe par son formulaire ou son téléphone, le message est prêt à copier.");
   return { to, subject: d.objet.trim().slice(0, 200), text: `${d.message.trim()}\n\n${signature.trim()}` };
 }

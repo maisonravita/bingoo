@@ -5,7 +5,7 @@ import { plafondsMission } from "./plafonds-ia.ts";
 // Règles : plafonds de durée, de coût et d'étapes vérifiés AVANT chaque étape ; aucun envoi, achat ni engagement :
 // les messages préparés attendent la validation du membre ; une adresse qui ne vient pas de la recherche est écartée.
 
-export type Kind = "fournisseurs" | "opportunites" | "publicites" | "radar" | "espion";
+export type Kind = "fournisseurs" | "opportunites" | "publicites" | "radar" | "espion" | "prospection";
 export type State = "proposee" | "active" | "pause" | "terminee" | "arretee" | "echec";
 export type Entry = { at: string; step: string; ok: boolean; text: string };
 export type Mission = {
@@ -25,13 +25,16 @@ export const KINDS: Record<Kind, { label: string; steps: string[] }> = {
   // Radar et Espion : les briques existantes (signaux radar_opps, veille competitors / competitor_ads) lues sans IA
   radar: { label: "Veille Radar", steps: ["collecter", "lire", "classer", "bilan"] },
   espion: { label: "Veille concurrents (Espion)", steps: ["collecter", "lire", "changements", "bilan"] },
+  // Prospection (lot C11) : trouver des clients pour ce que le membre vend, estimer leur besoin, chiffrer un tarif rentable,
+  // préparer les messages. Les démos sont créées par le Studio (branchement Sales → Studio) ; rien n'est envoyé sans validation.
+  prospection: { label: "Prospection de clients", steps: ["cadrer", "rechercher", "besoins", "tarifer", "propositions", "bilan"] },
 };
 
 // Plafonds : déduits de l'enveloppe IA du mois de l'espace (lot C3, plafonds-ia.ts), un seul barème pour toute la plateforme.
 export { plafondsMission } from "./plafonds-ia.ts";
 
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
-const KIND_WORDS: [RegExp, Kind][] = [[/^fournisseurs?$/, "fournisseurs"], [/^opportunites?$/, "opportunites"], [/^(pubs?|publicites?)$/, "publicites"], [/^radar$/, "radar"], [/^(espion|concurrents?)$/, "espion"]];
+const KIND_WORDS: [RegExp, Kind][] = [[/^fournisseurs?$/, "fournisseurs"], [/^opportunites?$/, "opportunites"], [/^(pubs?|publicites?)$/, "publicites"], [/^radar$/, "radar"], [/^(espion|concurrents?)$/, "espion"], [/^(prospection|prospects?|clients?)$/, "prospection"]];
 
 /** Commandes écrites dans la conversation. null = pas une commande de mission. */
 export function missionCommand(text: string):
@@ -115,8 +118,19 @@ export function scoreFournisseur(f: Fournisseur, budgetUnitaire: number | null, 
   return Math.max(0, Math.min(100, s));
 }
 
-type Cadre = { produit?: string; quantite?: number | null; budget_unitaire?: number | null; zones?: string[]; cible?: string; offre?: string };
+type Cadre = { produit?: string; quantite?: number | null; budget_unitaire?: number | null; zones?: string[]; cible?: string; offre?: string;
+  // Prospection
+  secteur?: string; ville?: string; nombre?: number | null; prestation?: string };
 const prompts = {
+  cadrerProspection: (m: Mission) => `Objectif de prospection du membre : « ${m.objective} ».
+Réponds uniquement en JSON : {"secteur": "type d'entreprises visées", "ville": "ville ou zone", "nombre": nombre de prospects voulus ou null, "prestation": "site vitrine, refonte de site, boutique en ligne ou application", "offre": "ce que le membre vend, en une phrase"}.`,
+  rechercherProspects: (c: Cadre, n: number) => `Cherche sur le web de vraies entreprises (jamais des particuliers) du secteur « ${c.secteur ?? "à préciser"} » à ${c.ville ?? "l'endroit indiqué"} qui pourraient avoir besoin de : ${c.prestation ?? "un site web"}.
+Ne retiens que des entreprises trouvées dans tes résultats, avec l'adresse exacte de la page lue (annuaire, fiche, site). Coordonnées professionnelles publiques seulement, null si absentes.
+Réponds uniquement en JSON : [{"nom": "...", "ville": "...", "site": "adresse de leur site ou null s'ils n'en ont pas", "source": "adresse de la page lue", "email": "e-mail professionnel public ou null", "telephone": "numéro public ou null", "indice": "ce qui suggère le besoin, une phrase"}] (${Math.min(12, n * 2)} au plus).`,
+  proposition: (c: Cadre, p: Prospect, t: Tarif) => `Rédige un premier e-mail de prospection court, poli et personnalisé à « ${p.nom} » (${p.ville ?? c.ville ?? ""}), en français.
+Ce que je propose : ${t.prestation} à ${t.prix} € HT${t.mensuel ? ` puis ${t.mensuel} € HT par mois pour l'hébergement et la maintenance` : ""}. Besoin repéré : ${p.besoin}.
+Mentionne qu'une démonstration à leur nom peut leur être montrée. Pas de promesse chiffrée de résultats, pas de pression.
+Réponds uniquement en JSON : {"objet": "...", "message": "..."}.`,
   cadrer: (m: Mission) => `Objectif du membre : « ${m.objective} »${m.params.budget ? ` (budget total ${m.params.budget} €)` : ""}.
 Réponds uniquement en JSON : {"produit": "...", "quantite": nombre ou null, "budget_unitaire": nombre en euros ou null, "zones": ["pays ou régions"], "cible": "clientèle visée", "offre": "ce que le membre vend"}.`,
   rechercherFournisseurs: (c: Cadre) => `Cherche sur le web de vrais fabricants ou grossistes pour : ${c.produit ?? "le produit"}${c.zones?.length ? `, zones : ${c.zones.join(", ")}` : ""}${c.quantite ? `, quantité ${c.quantite}` : ""}.
@@ -133,6 +147,39 @@ Réponds uniquement en JSON : [{"accroche": "...", "texte": "2 phrases", "visuel
   demandes: (c: Cadre, f: Fournisseur) => `Rédige une demande de devis courte et polie au fournisseur « ${f.nom} » (${f.pays ?? "pays inconnu"}), dans la langue de son pays (anglais si inconnu), pour ${c.quantite ?? "une petite série de"} ${c.produit ?? "produits"}. Demande prix unitaire, quantité minimale, délai, échantillons et frais de livraison.
 Réponds uniquement en JSON : {"langue": "...", "objet": "...", "message": "..."}.`,
 };
+
+// ---------------------------------------------------------------- Prospection (lot C11)
+export type Prospect = { nom: string; ville?: string | null; site?: string | null; source: string; email?: string | null; telephone?: string | null; indice?: string | null;
+  besoin?: string; priorite?: number; demo_slug?: string | null };
+export type Tarif = { prestation: string; prix: number; mensuel: number; couts: number; marge: number; marge_pct: number; repere: true };
+/** Repères de prix par défaut, à ajuster par le membre (ce ne sont pas des prix de marché vérifiés). Coûts directs : nom de domaine,
+ *  IA de création estimée et temps de finition au taux du membre (0 s'il ne l'a pas donné). */
+export const TARIFS_REPERES: Record<string, { prix: number; mensuel: number; heures: number }> = {
+  "site vitrine": { prix: 690, mensuel: 29, heures: 3 },
+  "refonte de site": { prix: 890, mensuel: 29, heures: 4 },
+  "boutique en ligne": { prix: 1490, mensuel: 49, heures: 8 },
+  "application": { prix: 2490, mensuel: 79, heures: 12 },
+};
+const SOCIAUX = /(^|\.)(facebook|instagram|tiktok|linkedin|pagesjaunes|google|tripadvisor|thefork|lafourchette|ubereats|deliveroo)\./i;
+/** Besoin estimé sans IA : pas de site = besoin fort ; seulement une page sur un réseau ou un annuaire = besoin fort ; site existant = refonte possible. */
+export function besoinProspect(p: Prospect): { besoin: string; priorite: number; prestation: string } {
+  const h = p.site ? host(p.site) : "";
+  if (!h) return { besoin: "pas de site internet trouvé", priorite: 90, prestation: "site vitrine" };
+  if (SOCIAUX.test(h + ".")) return { besoin: `présent seulement sur ${h}, pas de site à son nom`, priorite: 80, prestation: "site vitrine" };
+  return { besoin: "site existant, refonte possible (audit du site à faire avant d'en parler)", priorite: 50, prestation: "refonte de site" };
+}
+/** Tarif et marge, sans IA. prestationVoulue = celle demandée par le membre ; sinon celle déduite du besoin. */
+export function tarifer(prestation: string, opts: { tauxHoraire?: number | null; prix?: number | null } = {}): Tarif {
+  const t = norm(prestation);
+  const cle = /refonte/.test(t) ? "refonte de site" : /boutique|e-?commerce/.test(t) ? "boutique en ligne" : /appli/.test(t) ? "application" : "site vitrine";
+  const r = TARIFS_REPERES[cle];
+  const prix = opts.prix && opts.prix > 0 ? Math.round(opts.prix) : r.prix;
+  const couts = Math.round((12 + 1 + r.heures * Math.max(0, opts.tauxHoraire ?? 0)) * 100) / 100; // domaine ~12 €/an + IA estimée ~1 €
+  const marge = Math.round((prix - couts) * 100) / 100;
+  return { prestation: cle, prix, mensuel: r.mensuel, couts, marge, marge_pct: prix ? Math.round((marge / prix) * 100) : 0, repere: true };
+}
+/** Pied obligatoire des messages de prospection (envoi B2B : identification et moyen simple de refuser). */
+export const PIED_PROSPECTION = "\n\nSi vous ne souhaitez plus recevoir de message de ma part, répondez simplement « STOP ».";
 
 export type StepResult = { ok: boolean; text: string; results?: Record<string, unknown>; attente?: boolean };
 
@@ -185,6 +232,44 @@ export async function runStep(m: Mission, step: string, ai: Ai, lire?: Lecteurs)
     }
   }
   const cadre: Cadre = r.cadre ?? {};
+  if (m.kind === "prospection") {
+    const voulu = Math.max(1, Math.min(10, Number(cadre.nombre ?? 5) || 5));
+    if (step === "cadrer") {
+      const c = parseJson<Cadre>(await ai("cadrer", prompts.cadrerProspection(m)));
+      if (!c?.secteur) return { ok: false, text: "Cible non comprise : précise le type d'entreprises et la ville." };
+      c.nombre = Math.max(1, Math.min(10, Number(c.nombre ?? 5) || 5));
+      return { ok: true, text: `Cible : ${c.secteur}${c.ville ? ` à ${c.ville}` : ""}, ${c.nombre} prospects, pour ${c.prestation ?? "un site web"}.`, results: { cadre: c } };
+    }
+    if (step === "rechercher") {
+      const sources: string[] = [];
+      const liste = (parseJson<Prospect[]>(await ai("rechercher", prompts.rechercherProspects(cadre, voulu), { web: true, sources })) ?? []).filter((x) => x?.nom && x?.source);
+      const vus = new Set<string>();
+      const gardes = garderSources(liste, m.simulated ? null : sources).filter((x) => { const k = norm(x.nom); if (vus.has(k)) return false; vus.add(k); return true; }).slice(0, 12);
+      if (!gardes.length) return { ok: false, text: "Aucune entreprise vérifiable trouvée : nouvelle recherche au prochain passage." };
+      return { ok: true, text: `${gardes.length} entreprises trouvées, chacune avec sa source.`, results: { prospects: gardes } };
+    }
+    if (step === "besoins") {
+      const liste = ((r.prospects ?? []) as Prospect[]).map((p) => { const b = besoinProspect(p); return { ...p, besoin: b.besoin, priorite: b.priorite, prestation: cadre.prestation ?? b.prestation }; })
+        .sort((a, b) => b.priorite - a.priorite).slice(0, voulu);
+      const forts = liste.filter((p) => p.priorite >= 80).length;
+      return { ok: true, text: `${liste.length} prospects retenus, dont ${forts} sans vrai site.`, results: { prospects: liste } };
+    }
+    if (step === "tarifer") {
+      const liste = ((r.prospects ?? []) as (Prospect & { prestation: string })[]).map((p) => ({ ...p, tarif: tarifer(p.prestation, { tauxHoraire: (m.params as any).taux_horaire ?? null, prix: (m.params as any).prix ?? null }) }));
+      const total = liste.reduce((n, p) => n + p.tarif.prix, 0);
+      return { ok: true, text: `Tarifs chiffrés (repères à ajuster) : ${total} € HT si tous signent.`, results: { prospects: liste } };
+    }
+    if (step === "propositions") {
+      const demandes = [];
+      for (const p of ((r.prospects ?? []) as (Prospect & { tarif: Tarif })[]).slice(0, voulu)) {
+        const d = parseJson<{ objet: string; message: string }>(await ai("propositions", prompts.proposition(cadre, p, p.tarif)));
+        if (d?.message) demandes.push({ fournisseur: p.nom, contact: p.email ?? null, langue: "français", objet: d.objet, message: d.message.trim() + PIED_PROSPECTION, statut: "a_valider", type: "prospection" });
+      }
+      if (!demandes.length) return { ok: false, text: "Messages non rédigés : nouvel essai au prochain passage." };
+      const sansMail = demandes.filter((d) => !d.contact).length;
+      return { ok: true, attente: true, text: `${demandes.length} messages de prospection prêts, en attente de ta validation (rien n'est envoyé)${sansMail ? ` ; ${sansMail} sans e-mail public, à contacter autrement` : ""}.`, results: { demandes } };
+    }
+  }
   if (step === "cadrer") {
     const c = parseJson<Cadre>(await ai("cadrer", prompts.cadrer(m)));
     if (!c) return { ok: false, text: "Objectif non compris : reformule la mission." };
@@ -258,13 +343,15 @@ export function briefing(m: Mission): string {
   lignes.push(`${KINDS[m.kind].label} : « ${m.objective} »`);
   lignes.push(`État : ${({ proposee: "en attente de confirmation", active: "en cours", pause: "en pause", terminee: "terminée", arretee: "arrêtée", echec: "en échec" } as const)[m.state]} · ${m.steps_done} étape(s) · coût ${euros(m.spent_eur)} sur ${euros(m.max_eur)} maximum`);
   for (const f of (r.fournisseurs ?? []).slice(0, 5)) lignes.push(`• ${f.nom}${f.pays ? ` (${f.pays})` : ""}${f.score != null ? ` — ${f.score}/100` : ""}${f.prix_unitaire != null ? ` — ${euros(Number(f.prix_unitaire))}/unité` : ""}${f.moq != null ? ` — minimum ${f.moq}` : ""} — ${f.source}`);
+  for (const p of (r.prospects ?? []).slice(0, 10)) lignes.push(`• ${p.nom}${p.ville ? ` (${p.ville})` : ""}${p.besoin ? ` — ${p.besoin}` : ""}${p.tarif ? ` — ${p.tarif.prestation} ${p.tarif.prix} € HT, marge ${p.tarif.marge_pct} %` : ""} — ${p.source}`);
   for (const o of (r.opportunites ?? []).slice(0, 5)) lignes.push(`• ${o.titre}${o.score != null ? ` — ${o.score}/100` : ""} — ${o.source}`);
   for (const p of (r.pubs ?? []).slice(0, 3)) lignes.push(`• Pub : « ${p.accroche} » — ${p.audience}`);
   for (const x of (r.signaux ?? []).slice(0, 5)) lignes.push(`• ${x.title}${x.company ? ` — ${x.company}` : ""}${x.note != null ? ` — ${x.note}/100` : ""}${x.deadline ? ` — avant le ${String(x.deadline).slice(0, 10)}` : ""}${x.url ? ` — ${x.url}` : ""}`);
   for (const c of (r.veille?.changements ?? []).slice(0, 5)) lignes.push(`• ${c.nom} a changé (${String(c.quand).slice(0, 10)})${c.resume ? ` : ${c.resume}` : ""}`);
   for (const p of (r.veille?.pubs ?? []).slice(0, 5)) lignes.push(`• Nouvelle pub ${p.marque} (${p.plateforme}) : « ${p.accroche} »${p.lien ? ` — ${p.lien}` : ""}`);
   const attente = (r.demandes ?? []).filter((d: { statut: string }) => d.statut === "a_valider");
-  if (attente.length) lignes.push(`À valider : ${attente.length} demande(s) de devis rédigée(s). Rien n'est envoyé sans ton accord.`);
+  if (attente.length) lignes.push(`À valider : ${attente.length} ${m.kind === "prospection" ? "message(s) de prospection rédigé(s)" : "demande(s) de devis rédigée(s)"}. Rien n'est envoyé sans ton accord.`);
+  if (m.kind === "prospection" && (r.prospects ?? []).some((p: { tarif?: unknown }) => p.tarif)) lignes.push("Tarifs : repères par défaut, à ajuster avant d'envoyer.");
   const dernier = m.journal.at(-1);
   if (dernier) lignes.push(`Dernier passage : ${dernier.text}`);
   return lignes.join("\n");
@@ -272,6 +359,14 @@ export function briefing(m: Mission): string {
 
 /** IA simulée, déterministe : sert aux tests et aux missions marquées « simulation ». Jamais aux missions réelles. */
 export const simulatedAi: Ai = async (step, prompt) => {
+  if (step === "cadrer" && /prospection/i.test(prompt)) return JSON.stringify({ secteur: "restaurants", ville: "Paris", nombre: 5, prestation: null, offre: "création de sites" });
+  if (step === "rechercher" && /entreprises \(jamais des particuliers\)/.test(prompt)) return JSON.stringify([
+    { nom: "Restaurant simulé 1", ville: "Paris", site: null, source: "https://annuaire-simule.test/r1", email: "contact@r1.test", telephone: null, indice: "aucun site (fictif)" },
+    { nom: "Restaurant simulé 2", ville: "Paris", site: "https://www.instagram.com/r2simule", source: "https://annuaire-simule.test/r2", email: null, telephone: "01 00 00 00 02", indice: "Instagram seul (fictif)" },
+    { nom: "Restaurant simulé 3", ville: "Paris", site: "https://r3-simule.test", source: "https://r3-simule.test", email: "bonjour@r3.test", telephone: null, indice: "site ancien (fictif)" },
+    { nom: "Restaurant simulé 1", ville: "Paris", site: null, source: "https://autre-annuaire.test/r1", email: null, telephone: null, indice: "doublon" },
+  ]);
+  if (step === "propositions") return JSON.stringify({ objet: "Un site pour votre restaurant (simulation)", message: "Bonjour, message de prospection de test simulé." });
   if (step === "cadrer") return JSON.stringify({ produit: /parfum/i.test(prompt) ? "flacons de parfum 50 ml" : "t-shirts coton bio brodés", quantite: 200, budget_unitaire: null, zones: ["Portugal", "Turquie"], cible: "18-35 ans, France", offre: "marque premium" });
   if (step === "rechercher" && /fabricants/.test(prompt)) return JSON.stringify([
     { nom: "Fournisseur simulé A", pays: "Portugal", site: "https://exemple-a.test", source: "https://exemple-a.test/catalogue", moq: 100, prix_unitaire: 4.2, delai_jours: 20, contact: "contact@exemple-a.test" },

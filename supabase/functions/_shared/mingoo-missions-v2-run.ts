@@ -218,6 +218,6 @@ export async function envoyerDemande(ws: any, missionId: string, index: number) 
   }
   const at = new Date().toISOString();
   await admin.from("mingoo_missions_v2").update({ results: avec("envoyee", { envoyee_at: at }), updated_at: at }).eq("id", m.id);
-  await log(ws.id, "devis_envoi", `Demande de devis envoyée à ${demandes[index].fournisseur}`);
+  await log(ws.id, "devis_envoi", `${demandes[index].type === "prospection" ? "Message de prospection" : "Demande de devis"} envoyé à ${demandes[index].fournisseur}`);
   return { envoyee: true, a: msg.to, at };
 }
