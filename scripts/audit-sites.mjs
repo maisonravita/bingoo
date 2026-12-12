@@ -99,8 +99,11 @@ async function passage(navigateur, url, options) {
     // Création Bingoo! (cadre chargé après le gabarit, parfois plus de 2,5 s) : on attend que son contenu soit là, 15 s au plus,
     // sinon on mesurerait la page vide qui l'entoure (12 déc. : h1 0 et contacts absents notés à tort)
     if (/bingoo\.fr\/(s|app|#\/app)\/|#\/app\//.test(page.url())) {
-      await page.waitForFunction(() => { const f = [...document.querySelectorAll("iframe")].find((x) => x.getBoundingClientRect().width * x.getBoundingClientRect().height > innerWidth * innerHeight * 0.6);
-        try { return !!f && (f.contentDocument?.body?.innerText || "").trim().length > 80; } catch { return !!f; } }, null, { timeout: 15000 }).catch(() => null);
+      // Le cadre est isolé (sandbox) : la page ne peut pas lire dedans, Playwright si
+      for (let t = Date.now(); Date.now() - t < 15000; await page.waitForTimeout(500)) {
+        const longueurs = await Promise.all(page.frames().filter((f) => f !== page.mainFrame()).map((f) => f.evaluate(() => (document.body?.innerText || "").trim().length).catch(() => 0)));
+        if (longueurs.some((n) => n > 80)) break;
+      }
       await page.waitForTimeout(1500); // formulaires et widgets ajoutés juste après le premier affichage
     }
     const mesures = await page.evaluate(LIRE);
