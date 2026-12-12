@@ -68,7 +68,7 @@ function WsSwitch({ ws, list, select, className }) {
 }
 
 // ---------------------------------------------------------------- Bingoo! : barre latérale fixe + barre du haut (nouveau projet, compte et crédits)
-const FORMULE = { site: "Site", explorer_pro: "Essentiel", lancer_pro: "Pro", video: "Vidéo", business: "Business", fondateur: "Fondateur", explorer: "Trouver", essai: "Sans formule" };
+const FORMULE = { site: "Site", explorer_pro: "Essentiel", lancer_pro: "Pro", video: "Vidéo", business: "Lancer à plusieurs", fondateur: "Fondateur", explorer: "Trouver", essai: "Free", student: "Student Entrepreneur", entrepreneur: "Entrepreneur", biz: "Business", max: "Max" };
 const DUREE_F = { mois: "1 mois", trimestre: "3 mois", an: "12 mois" };
 function useCredits(ws, invite) {
   const loc = useLocation();
@@ -81,12 +81,12 @@ function useCredits(ws, invite) {
 }
 // Ce mois-ci, toujours sous les yeux : projets, modifications par l'IA, vidéos et crédits. Au bout d'une limite, le bouton
 // pour passer à l'offre du dessus (ou recharger des crédits quand on est déjà sur Pro).
-const NOM_OFFRE = { essai: "Gratuit", explorer_pro: "Essentiel", lancer_pro: "Pro", fondateur: "Fondateur", business: "Lancer à plusieurs", site: "Site", video: "Vidéo", explorer: "Trouver" };
+const NOM_OFFRE = { essai: "Free", explorer_pro: "Essentiel", lancer_pro: "Pro", fondateur: "Fondateur", business: "Lancer à plusieurs", site: "Site", video: "Vidéo", explorer: "Trouver", student: "Student Entrepreneur", entrepreneur: "Entrepreneur", biz: "Business", max: "Max" };
 function Compteurs({ credits, plan }) {
   const li = credits?.limites;
   const lignes = li ? [["Projets", li.projets], ["Modifications par Bingoo!", li.mois?.modifier], ["Vidéos", li.mois?.videos]].filter(([, x]) => x && x.max > 0) : [];
   const plein = lignes.some(([, x]) => x.utilise >= x.max);
-  const haut = ["lancer_pro", "fondateur", "business"].includes(plan ?? "");
+  const haut = ["lancer_pro", "fondateur", "business", "max"].includes(plan ?? "");
   return (
     <div className="mb-2 rounded-xl bg-white px-3 py-2.5 shadow-[0_1px_0_rgba(0,0,0,.08),0_0_0_1px_rgba(0,0,0,.04)]">
       <div className="flex items-center justify-between text-[12px]"><span className="font-semibold text-[#1A1A1A]">Ce mois-ci</span><span className="rounded-full bg-[#F1F1F1] px-1.5 py-px text-[11px] font-semibold text-[#616161]">{NOM_OFFRE[plan ?? "essai"] ?? "Offre"}</span></div>

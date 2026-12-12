@@ -50,7 +50,7 @@ function parleDe(texte, app) {
 export default function Motion() {
   const { ws } = useWs();
   // « Fait avec Bingoo! » sur les vidéos, sauf pour l'offre Lancer Pro (marque blanche)
-  const sansFiligrane = ["lancer_pro", "business", "fondateur"].includes(ws?.plan) && ["active", "trialing", "past_due"].includes(ws?.plan_status);
+  const sansFiligrane = ["lancer_pro", "business", "fondateur", "entrepreneur", "biz", "max"].includes(ws?.plan) && ["active", "trialing", "past_due"].includes(ws?.plan_status);
   const nav = useNavigate();
   const [videos, setVideos] = useState(null);
   const [sel, setSel] = useState(null);

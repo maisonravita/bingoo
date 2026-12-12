@@ -12,7 +12,7 @@ const JK = { fontFamily: "'Plus Jakarta Sans', Geist, system-ui, sans-serif" };
 const CIEL = "https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/1c733c20-b282-410b-b2f3-73868a74d9ce.jpg";
 const NUAGES = "https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/d180de3f-3a4f-42c4-8aaf-733e5a253045.jpg";
 const OUVERTS = 12; // en clair pour tout le monde ; les suivants se débloquent avec un abonnement
-const paye = (ws) => ws?.plan === "fondateur" || (["explorer", "explorer_pro", "lancer_pro", "business", "solo", "pro"].includes(ws?.plan) && ["active", "trialing", "past_due"].includes(ws?.plan_status));
+const paye = (ws) => ws?.plan === "fondateur" || (["explorer", "explorer_pro", "lancer_pro", "business", "solo", "pro", "student", "entrepreneur", "biz", "max"].includes(ws?.plan) && ["active", "trialing", "past_due"].includes(ws?.plan_status));
 const Cadenas = () => <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="4.5" y="10.5" width="15" height="10" rx="2.5" /><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" /></svg>;
 const Arrow = ({ className = "h-4 w-4" }) => <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12h14M13 6l6 6-6 6" /></svg>;
 
@@ -51,7 +51,7 @@ export default function Realisations() {
   const liste = tousLesModeles();
   // 4 déc. 2026 (Jean) : tous les modèles en clair pour tout le monde
   const ws = useWs()?.ws, ouvert = true; void paye; void ws;
-  const debloquer = () => nav("/abonnement?formule=explorer_pro&periode=mois");
+  const debloquer = () => nav("/abonnement?formule=entrepreneur&periode=mois");
   return (
     <div className="min-h-screen text-ink" style={{ ...JK, background: `linear-gradient(rgba(246,250,255,.42), rgba(246,250,255,.42)), url(${NUAGES}) center / cover no-repeat fixed, #EEF5FC` }}>
       <style>{`/* Police mono retirée (29 nov. 2026, Jean la trouvait laide) : les étiquettes et boutons reprennent la police du site */.ciel-mono{font-family:"Plus Jakarta Sans",Geist,system-ui,sans-serif;font-weight:600;text-transform:none!important;letter-spacing:0!important;font-size:max(13.5px,1em)!important}.ciel-mono *{text-transform:none!important;letter-spacing:0!important}`}</style>

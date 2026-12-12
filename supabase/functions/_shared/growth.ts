@@ -1,7 +1,7 @@
 // Croissance : préchauffage, boîte mail, équipe, CRM, agenda, abonnements Stripe.
 import nodemailer from "npm:nodemailer@6.9.16";
 import { HttpError } from "./http.ts";
-import { admin, alerteJean, CREDITS_PRO_MOIS, env, log, PACKS, PERIODES, periodesDe, PLANS, VENTE, type Prospect, type Workspace } from "./core.ts";
+import { admin, alerteJean, CREDITS_PRO_MOIS, env, log, PACKS, PERIODES, periodesDe, PLANS, PRIX_TTC, VENTE, VENTE_AVANT, EMAIL_ETUDIANT, type Prospect, type Workspace } from "./core.ts";
 
 const APP = (ws: Workspace) => (ws.app_url || env("APP_URL", "https://bingoo.fr")).replace(/\/$/, "");
 const today = () => new Date().toISOString().slice(0, 10);
@@ -391,6 +391,10 @@ export async function checkout(ws: Workspace, userId: string, planKey: string, y
   await requireAdmin(ws.id, userId);
   const p = PLANS[planKey];
   if (!p || !p.price || !VENTE.includes(planKey)) throw new HttpError(400, "Formule inconnue");
+  if (planKey === "student") {
+    const { data: u } = await admin.auth.admin.getUserById(userId);
+    if (!EMAIL_ETUDIANT.test(String(u?.user?.email ?? "").trim())) throw new HttpError(403, "L'offre Student Entrepreneur est réservée aux étudiants : crée ton compte avec l'adresse e-mail de ton école ou de ta fac, ou choisis Entrepreneur.");
+  }
   let customer = ws.stripe_customer;
   if (!customer) {
     const { data: u } = await admin.auth.admin.getUserById(userId);
@@ -400,7 +404,10 @@ export async function checkout(ws: Workspace, userId: string, planKey: string, y
   }
   if (ws.stripe_subscription && ["active", "trialing", "past_due"].includes(ws.plan_status)) {
     // Déjà abonné à une autre formule en vente (Lancer → Lancer Pro) : on change l'abonnement en place, au prorata
-    if (planKey !== ws.plan && VENTE.includes(String(ws.plan))) return await changerFormule(ws, planKey, periodeKey);
+    if (planKey !== ws.plan && (VENTE.includes(String(ws.plan)) || VENTE_AVANT.includes(String(ws.plan)))) {
+      if (planKey === "student") throw new HttpError(400, "L'offre Student Entrepreneur se prend depuis un compte sans abonnement en cours.");
+      return await changerFormule(ws, planKey, periodeKey);
+    }
     return await portal(ws, userId);
   }
   // Prix fondateur : 19 € à vie tant qu'il reste des places (vérifié au paiement, pas seulement à l'affichage)
@@ -419,7 +426,7 @@ export async function checkout(ws: Workspace, userId: string, planKey: string, y
     "line_items[0][price_data][recurring][interval]": per.mois === 12 ? "year" : "month",
     "line_items[0][price_data][recurring][interval_count]": per.mois === 3 ? "3" : "1",
     "line_items[0][price_data][product_data][name]": `Bingoo! ${p.label} · ${per.label}${fondateur ? " (prix fondateur, à vie)" : ""}`,
-    "line_items[0][price_data][tax_behavior]": "exclusive",
+    "line_items[0][price_data][tax_behavior]": PRIX_TTC.includes(planKey) ? "inclusive" : "exclusive",
     "metadata[workspace_id]": ws.id, "metadata[plan]": planKey, "metadata[periode]": perKey, "metadata[fondateur]": fondateur ? "1" : "0",
     "subscription_data[metadata][workspace_id]": ws.id, "subscription_data[metadata][plan]": planKey, "subscription_data[metadata][periode]": perKey,
     allow_promotion_codes: "true", billing_address_collection: "required",
@@ -451,7 +458,7 @@ async function changerFormule(ws: Workspace, planKey: string, periodeKey: string
     "items[0][price_data][unit_amount]": String(Math.round(per.parMois * per.mois * 100)),
     "items[0][price_data][recurring][interval]": per.mois === 12 ? "year" : "month",
     "items[0][price_data][recurring][interval_count]": per.mois === 3 ? "3" : "1",
-    "items[0][price_data][tax_behavior]": "exclusive",
+    "items[0][price_data][tax_behavior]": PRIX_TTC.includes(planKey) ? "inclusive" : "exclusive",
     proration_behavior: "always_invoice",
     "metadata[plan]": planKey, "metadata[periode]": perKey, "metadata[workspace_id]": ws.id,
   });

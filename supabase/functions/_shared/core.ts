@@ -60,6 +60,12 @@ export const PLANS: Record<string, { label: string; price: number; factor: numbe
   pro: { label: "Pro (prospection)", price: 69.99, factor: 2, seats: 2, credits: 420, ai: 14, quota: 300 },
   equipe: { label: "Équipe", price: 109, factor: 4, seats: 5, credits: 1000, ai: 24, quota: 700 },
   fondateur: { label: "Fondateur", price: 0, factor: 1, seats: 50, credits: 5000, ai: 15, quota: 5000 },
+  // 12 déc. 2026 (prompt master, Jean) : Free / Student Entrepreneur / Entrepreneur / Business / Max, prix TTC.
+  // ai = plafond IA du mois (≈ 30 % du prix net de frais : objectif de marge brute de 70 %). Réglable par espace (ai_budget_eur).
+  student: { label: "Student Entrepreneur", price: 9.99, factor: 0.5, seats: 1, credits: 0, ai: 2.85, quota: 0 },
+  entrepreneur: { label: "Entrepreneur", price: 19.99, factor: 1, seats: 1, credits: 0, ai: 5.8, quota: 0 },
+  biz: { label: "Business", price: 39.99, factor: 1, seats: 3, credits: 0, ai: 11.6, quota: 0 },
+  max: { label: "Max", price: 99.99, factor: 2, seats: 10, credits: 0, ai: 29, quota: 0 },
 };
 /** Limites de chaque formule, par mois (le 1er du mois remet tout à zéro). Au-delà : les crédits.
  *  Pensées pour que l'IA d'un abonné coûte toujours moins que son abonnement, même au prix annuel (9,99 €/mois).
@@ -67,7 +73,7 @@ export const PLANS: Record<string, { label: string; price: number; factor: numbe
 /** Ce que l'offre gratuite peut demander à l'IA : l'aperçu d'une idée et une vidéo par mois (limitée dans la route), rien d'autre. */
 export const GRATUIT_IA = /^(explorer\/idee-apercu|video|support)$/;
 /** Marque blanche (retirer le badge « Built by Bingoo! », brancher son nom de domaine) : l'offre du dessus seulement. */
-export const MARQUE_BLANCHE = ["lancer_pro", "business", "fondateur"];
+export const MARQUE_BLANCHE = ["lancer_pro", "business", "fondateur", "entrepreneur", "biz", "max"];
 export const marqueBlanche = (ws: { plan?: string | null; plan_status?: string | null } | null | undefined) => !!ws && MARQUE_BLANCHE.includes(ws.plan ?? "") && ["active", "trialing", "past_due"].includes(ws.plan_status ?? "");
 /** 29 nov. 2026 : l'offre gratuite = un seul aperçu d'idée par compte, rien mis en ligne. */
 export const APERCUS_GRATUITS = 1;
@@ -80,6 +86,11 @@ export const LIMITES: Record<string, { construire: number; modifier: number; tik
   site: { construire: 2, modifier: 30, tiktok: 0, pareil: 0, scripts: 0, ia: 2, videos: 5, projets: 1 },
   video: { construire: 0, modifier: 0, tiktok: 0, pareil: 0, scripts: 0, ia: 1, videos: 20, projets: 0 },
   fondateur: { construire: 10, modifier: 100, tiktok: 12, pareil: 60, scripts: 12, ia: 12, videos: 20, projets: 10 },
+  // 12 déc. 2026 : les 5 offres du prompt master (volumes provisoires, à valider sur les coûts réels mesurés)
+  student: { construire: 3, modifier: 30, tiktok: 4, pareil: 20, scripts: 4, ia: 2.85, videos: 5, projets: 1 },
+  entrepreneur: { construire: 6, modifier: 60, tiktok: 8, pareil: 40, scripts: 8, ia: 5.8, videos: 10, projets: 3 },
+  biz: { construire: 10, modifier: 120, tiktok: 12, pareil: 60, scripts: 12, ia: 11.6, videos: 25, projets: 5 },
+  max: { construire: 30, modifier: 300, tiktok: 30, pareil: 150, scripts: 30, ia: 29, videos: 60, projets: 15 },
 };
 export const limitesDe = (plan?: string | null) => LIMITES[plan ?? ""] ?? LIMITES.explorer;
 /** Ce qui compte pour chaque limite (le type d'activité enregistré) */
@@ -116,8 +127,12 @@ export const PERIODES: Record<string, { label: string; mois: number; parMois: nu
   mois: { label: "1 mois", mois: 1, parMois: 14.99, inclus: ["1 site ou SaaS en ligne, à ton nom", "Comptes clients et paiements sur ton Stripe", "1 000 crédits d'usage par mois : 30 modifications et 5 vidéos", "Ton plan pour tes 10 premiers clients", "L'assistant intégré de ton site ou SaaS"] },
   an: { label: "12 mois", mois: 12, parMois: 149.9 / 12, inclus: ["Tout ce qu'il y a dans 1 mois", "149,90 € HT facturés une fois par an : 2 mois offerts"] },
 };
-// 27 nov. 2026 : un modèle gratuit + 2 formules (Essentiel, Pro). Site et Vidéo ne sont plus vendues, gardées pour les abonnés existants
-export const VENTE = ["explorer_pro", "lancer_pro"];
+// 12 déc. 2026 (Jean, prompt master) : Free + 4 offres payantes. Essentiel, Pro, Site et Vidéo ne sont plus vendues, gardées pour leurs abonnés
+export const VENTE = ["student", "entrepreneur", "biz", "max"];
+/** Anciennes formules en vente jusqu'au 12 déc. 2026 : leurs abonnés peuvent passer directement à une nouvelle offre */
+export const VENTE_AVANT = ["explorer_pro", "lancer_pro"];
+/** Prix affichés TTC (le prix payé) pour les offres de 2026-12 ; les anciennes restent HT */
+export const PRIX_TTC = ["student", "entrepreneur", "biz", "max"];
 /** « Trouver » : seulement les chiffres (pas de construction), au mois, sans engagement. Les autres formules suivent PERIODES. */
 export const PERIODES_PAR_PLAN: Record<string, typeof PERIODES> = {
   explorer: { mois: { label: "1 mois", mois: 1, parMois: 9.99, inclus: ["Tous les revenus vérifiés, la croissance et le trafic", "Le classement et les SaaS à vendre", "Valider une idée, les applis, les niches", "Le connecteur Claude / ChatGPT (5 000 questions par mois)", "Sans engagement"] } },
@@ -136,12 +151,19 @@ PERIODES_PAR_PLAN.site = {
   mois: { label: "1 mois", mois: 1, parMois: 9.99, inclus: ["Ton site en ligne, hébergement inclus", "Les demandes de tes clients reçues par e-mail et rangées", "Tes services, tes prix et tes horaires modifiables à tout moment", "Ton plan pour tes premiers clients du quartier", "1 000 crédits d'usage par mois : 30 modifications et 5 vidéos"] },
   an: { label: "12 mois", mois: 12, parMois: 7.99, inclus: ["Tout ce qu'il y a dans 1 mois", "95,88 € facturés une fois par an (2 € de moins chaque mois)", "Réponse prioritaire par e-mail"] },
 };
+const MOIS = (prix: number, inclus: string[]) => ({ mois: { label: "1 mois", mois: 1, parMois: prix, inclus } });
+PERIODES_PAR_PLAN.student = MOIS(9.99, ["Pour les étudiants (adresse e-mail de ton école ou de ta fac)", "1 site, app web ou SaaS en ligne", "30 modifications et 5 vidéos par mois", "Mingoo : stratégie, études de marché, finances"]);
+PERIODES_PAR_PLAN.entrepreneur = MOIS(19.99, ["Jusqu'à 3 sites, apps web ou SaaS en ligne", "Sur ton nom de domaine, sans le badge Bingoo!", "60 modifications et 10 vidéos par mois", "Mingoo : stratégie, études de marché, finances, prospection"]);
+PERIODES_PAR_PLAN.biz = MOIS(39.99, ["Jusqu'à 5 projets en ligne", "3 membres dans l'équipe", "120 modifications et 25 vidéos par mois", "Tout Entrepreneur, avec plus de capacité de travail"]);
+PERIODES_PAR_PLAN.max = MOIS(99.99, ["Jusqu'à 15 projets en ligne", "10 membres dans l'équipe", "300 modifications et 60 vidéos par mois", "La plus grande capacité de travail de Mingoo"]);
 /** Formules qui permettent de construire un SaaS (la formule Site ne construit que des sites) */
-export const CONSTRUIT_SAAS = ["explorer_pro", "lancer_pro", "business", "fondateur"];
+export const CONSTRUIT_SAAS = ["explorer_pro", "lancer_pro", "business", "fondateur", "student", "entrepreneur", "biz", "max"];
 /** Pack de démarrage (paiement unique) : un mois de Site ou de SaaS, ou 10 vidéos, pour essayer avant l'abonnement */
 export const DEMARRAGE = { price: 9.99, jours: 30, choix: { site: "Site", explorer_pro: "SaaS", video: "Vidéos" } as Record<string, string>, creditsVideo: 20 };
 export const periodesDe = (plan: string) => PERIODES_PAR_PLAN[plan] ?? PERIODES;
-export const VEILLE_SEULE = ["explorer", "explorer_pro", "lancer_pro", "business", "site"];
+export const VEILLE_SEULE = ["explorer", "explorer_pro", "lancer_pro", "business", "site", "student", "entrepreneur", "biz", "max"];
+/** Offre étudiante : réservée aux adresses e-mail d'établissements d'enseignement (contrôle simple, à compléter par une vérification) */
+export const EMAIL_ETUDIANT = /(\.edu|\.ac\.[a-z]{2}|\.edu\.[a-z]{2})$|@(etu|etud|etudiant|student|students|edu|ens)[.-]|@[a-z0-9.-]*(univ|universite|ecole|school|isg|essec|hec|escp|edhec|skema|neoma|kedge|grenoble-em|em-lyon|iae|insa|polytechnique|sorbonne|sciencespo|epitech|epita|efrei|esiea|ece|isep|esgi|iscod|psb|inseec|iseg|ipag|eslsca|esce|idrac|iut)[a-z0-9.-]*\.[a-z]{2,}$/i;
 type PlanFields = { plan?: string; plan_status?: string; trial_ends?: string | null; pack_ends?: string | null; stripe_subscription?: string | null };
 /** Bloque les actions payantes quand l'essai est fini ou que l'abonnement n'est plus réglé. */
 export function assertPlan(ws: PlanFields) {
@@ -327,7 +349,7 @@ export const COUT_CREDITS = { modification: 1, video: 2, video_retouche: 1, saas
 export const estGratuit = (plan: string | null | undefined) => ["essai", "explorer", ""].includes(String(plan ?? ""));
 export const SUITE_GRATUIT = "Passe à Essentiel ou Pro dans Abonnement pour continuer.";
 async function planDe(wsId: string) { const { data } = await admin.from("workspaces").select("plan").eq("id", wsId).maybeSingle(); return (data as { plan?: string } | null)?.plan ?? ""; }
-export const RETOUCHES_MOIS: Record<string, number> = { explorer: 30, explorer_pro: 100, site: 100, lancer_pro: 300, business: 300, video: 30, fondateur: 1000 };
+export const RETOUCHES_MOIS: Record<string, number> = { explorer: 30, explorer_pro: 100, site: 100, lancer_pro: 300, business: 300, video: 30, fondateur: 1000, student: 100, entrepreneur: 200, biz: 400, max: 1000 };
 export const RETOUCHES_PAR_CREDIT = 10;
 /** Crédits compris chaque mois dans Pro (30 nov. 2026, Jean : l'offre la plus chère a tout, crédits compris) */
 export const CREDITS_PRO_MOIS = 30;
@@ -503,6 +525,10 @@ export async function aiGuard() {
         if (!(count ?? 0)) throw new HttpError(402, "Ça fait partie des offres payantes : choisis une offre dans Abonnement pour que Bingoo! s'en occupe.");
       }
       if ((await aiSpent(ws)) > Number(env("OUTIL_OFFERT_EUR", "0.5"))) throw new HttpError(402, "Tu as utilisé tout ce qui était offert avec ton premier projet. Pour continuer à le modifier, choisis une offre dans Abonnement : il reste en ligne.");
+    } else
+    if (wp?.plan === "essai" && ctx.feature === "mingoo/chat") {
+      // 12 déc. 2026 (offre Free du prompt master : 10 crédits) : quelques échanges avec Mingoo chaque mois, plafonnés en euros
+      if ((await aiSpent(ws)) >= Number(env("MINGOO_GRATUIT_EUR", "0.2"))) throw new HttpError(402, "Tu as utilisé les échanges offerts ce mois-ci avec Mingoo. Pour continuer, choisis une offre dans Mon abonnement : ta conversation est gardée.");
     } else
     if (wp?.plan === "essai") {
       if (!GRATUIT_IA.test(String(ctx.feature ?? ""))) throw new HttpError(402, "Ça fait partie des offres payantes : choisis une offre dans Abonnement pour que Bingoo! s'en occupe.");
