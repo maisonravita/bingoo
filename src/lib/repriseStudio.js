@@ -4,18 +4,26 @@ export function auditKey(id,workspace,user){
   if(!workspace||!user||!(/^[a-f0-9-]{36}$/i.test(id)))throw Error("Contexte du rapport indisponible");
   return ["bingoo-refonte",workspace,user,id].join(":");
 }
+export function slot(name,key){
+  return key?key+":"+name:name;
+}
+export function ownsKey(key,workspace,user){
+  return !key||!!(workspace&&user&&typeof key==="string"&&key.startsWith("bingoo-refonte:"+workspace+":"+user+":")&&/^[a-f0-9-]{36}$/i.test(key.split(":").at(-1)));
+}
 export function storeIdea(storage,idea,key){
   let next=idea;
   if(key){
-    const old=JSON.parse(storage.getItem("bingoo-idee")||"null");
+    const own=storage.getItem(slot("bingoo-idee",key));
+    let old=null;
+    try{old=JSON.parse(own??storage.getItem("bingoo-idee")??"null");}catch{ /* ancienne entrée illisible */ }
     next=old?.auditKey===key&&old.texte===idea.texte&&old.type===idea.type?old:{...idea,auditKey:key};
   }
-  storage.setItem("bingoo-idee",JSON.stringify(next));
+  storage.setItem(slot("bingoo-idee",key),JSON.stringify(next));
   return next;
 }
 export function matchesIdea(idea,expected,workspace,user){
   if(!idea?.auditKey)return !expected;
-  return !!workspace&&!!user&&(!expected||expected===idea.auditKey)&&idea.auditKey.startsWith("bingoo-refonte:"+workspace+":"+user+":");
+  return ownsKey(idea.auditKey,workspace,user)&&(!expected||expected===idea.auditKey);
 }
 // La construction automatique est facultative. En cas de doute, garder l’aperçu manuel.
 export function firstLaunch(storage,key){
@@ -31,4 +39,29 @@ export function previewOnce(key,request){
   if(!key)return request();
   if(!previews.has(key))previews.set(key,Promise.resolve().then(request).finally(()=>previews.delete(key)));
   return previews.get(key);
+}
+
+export async function launchOnce(storage,key,launch){
+  const run=()=>firstLaunch(storage,key)?launch():false;
+  if(!key)return launch();
+  if(!globalThis.navigator?.locks)return run();
+  return navigator.locks.request(key,run);
+}
+export function sharedPreview(storage,idea,rep,request){
+  if(!idea.auditKey)return request();
+  const id=JSON.stringify([idea.auditKey,idea.texte,rep,idea.modele_site]);
+  const run=async()=>{
+    const k=slot("bingoo-idee",idea.auditKey);
+    const current=JSON.parse(storage.getItem(k)||"null");
+    if(current?.auditKey!==idea.auditKey||current.texte!==idea.texte)throw Error("Rouvre le rapport dans Mingoo.");
+    if(current.apercu?.nom)return {apercu:current.apercu,proches:current.proches??[]};
+    const result=await request();
+    if(result.apercu){
+      const latest=JSON.parse(storage.getItem(k)||"null");
+      if(latest?.auditKey!==idea.auditKey||latest.texte!==idea.texte)throw Error("Le brief a changé. Rouvre le rapport.");
+      storage.setItem(k,JSON.stringify({...latest,apercu:result.apercu,proches:result.proches,reponses:rep}));
+    }
+    return result;
+  };
+  return previewOnce(id,()=>globalThis.navigator?.locks?navigator.locks.request(idea.auditKey+":preview",run):run());
 }
