@@ -1,6 +1,6 @@
 begin;
-do $ begin perform set_config('test.member',user_id::text,true),set_config('test.workspace',workspace_id::text,true)
-from public.members limit 1; end $;
+do $fixture$ begin perform set_config('test.member',user_id::text,true),set_config('test.workspace',workspace_id::text,true)
+from public.members limit 1; end $fixture$;
 set local role authenticated;
 do $test$
 declare
