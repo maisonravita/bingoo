@@ -15,7 +15,7 @@ function setup(fail=[]) {
   admin.from=name=>{
     assert.equal(name,'radar_opps')
     return new Proxy({}, {get(target,key,chain){
-      if(key==='then') return resolve=>resolve({data:[],error:fail.includes('radar')})
+      if(key==='then') return resolve=>resolve({data:[],error:fail.includes('denied')?{code:'42501'}:fail.includes('radar')})
       return (...args)=>{
         if(key==='eq' && args[0]==='workspace_id') calls.push(['radar',args[1]])
         return chain
@@ -65,4 +65,13 @@ test('arrêt immédiat si accès refusé',async()=>{
   admin.rpc=async()=>{throw new HttpError(403,'refus')}
   await assert.rejects(combinedBrief('A',query),{status:403})
   assert.deepEqual(calls,[])
+})
+
+test('refus retourné par la base, même sans exception',async()=>{
+  const calls=setup(['denied'])
+  await assert.rejects(combinedBrief('A','Mes opportunités puis mon bilan Impact'),{status:403})
+  assert.deepEqual(calls,[['radar','A']])
+  admin.rpc=async()=>({data:null,error:{code:'42501'}})
+  await assert.rejects(combinedBrief('A',query),{status:403})
+  assert.equal(calls.length,1)
 })
