@@ -24,7 +24,7 @@ export { warmup, RAMP } from "./${S}/growth.ts";
 export { parisToUtc, parisParts, pickThree } from "./${S}/time.ts";
 export { bingooIds, isBounce, failedRecipients, replyTo, plainText } from "./${S}/inbox.ts";
 export { messageIdFor } from "./${S}/mail.ts";
-export { stateOf, errorState } from "./${S}/mission.ts";
+export { stateOf, errorState, pilotSnapshot } from "./${S}/mission.ts";
 export { toolsIn, toolsNamed, atsIn, careersLink, roleMatch } from "./${S}/tech-fp.ts";
 export { orgOf } from "./${S}/iporg.ts";
 export { slugs } from "./${S}/deep.ts";
@@ -179,6 +179,35 @@ await test("Studio : chat, mémoire et aperçu ordonnés sans appel de construct
   assert.deepEqual(await T.studioDecisions(submit,"build",store.list),preview.plan);
   await send(fn,"w","p","Je remplace le prix : 10 € par 11 €");
   await assert.rejects(T.studioDecisions(submit,"build",store.list),{status:409});
+});
+
+await test("Missions : une seule prise, pause, erreur, reprise et budget relu", async()=>{
+  const row={id:"m",workspace_id:"w",status:"active",auto:true,run_at:null,state:null,spent:0};
+  const db={from:()=>{
+    const match={};let change=null,filter="";
+    const q={select:()=>q,update:v=>{change=v;return q},eq:(k,v)=>{match[k]=v;return q},is:(k,v)=>q.eq(k,v),or:f=>{filter=f;return q},
+      maybeSingle:async()=>{
+        await Promise.resolve();
+        if(filter!=="state.is.null,state.neq.erreur"||row.state==="erreur"||Object.keys(match).some(k=>row[k]!==match[k]))return {data:null};
+        Object.assign(row,change);
+        return {data:{...row}};
+      }};
+    return q;
+  }};
+  const now=Date.now(),first={...row};
+  const runs=await Promise.all(Array.from({length:100},()=>T.pilotSnapshot(db,first,true,now)));
+  assert.equal(runs.filter(Boolean).length,1);
+  const owner=runs.find(Boolean);
+  assert.equal(await T.pilotSnapshot(db,owner,true,now+1),null);
+  row.spent=10;
+  assert.equal((await T.pilotSnapshot(db,owner,false)).spent,10);
+  for(const [key,value] of Object.entries({status:"paused",auto:false,state:"erreur",workspace_id:"other"})){
+    row[key]=value;
+    assert.equal(await T.pilotSnapshot(db,owner,false),null);
+    row[key]=owner[key];
+  }
+  assert.ok(await T.pilotSnapshot(db,owner,true,now+120001));
+  assert.equal(await T.pilotSnapshot(db,owner,false),null);
 });
 
 await test("quota : une lecture impossible ne donne aucun droit, même en gratuit", async () => {
