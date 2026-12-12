@@ -1,6 +1,7 @@
 // Fonction « a » : assistant Bingoo en conversation.
 import { HttpError, json, readJson, wrap } from "../_shared/http.ts";
-import { quota, requireMember } from "../_shared/core.ts";
+import { projectMemory } from "../_shared/mingoo-chat-store.ts";
+import { log, quota, requireMember } from "../_shared/core.ts";
 import { assistantTurn } from "../_shared/assistant.ts";
 
 Deno.serve(wrap(async (req) => {
@@ -10,8 +11,19 @@ Deno.serve(wrap(async (req) => {
   if (name !== "chat") throw new HttpError(404, "Action inconnue");
   // deno-lint-ignore no-explicit-any
   const b = await readJson<any>(req);
-  const { ws } = await requireMember(req, b.workspace_id);
+  const { ws, userId } = await requireMember(req, b.workspace_id);
   await quota(ws.id, "assistant", 60);
-  const history = (Array.isArray(b.messages) ? b.messages : []).map((m: { role: string; text: string }) => ({ role: String(m.role), text: String(m.text ?? "") }));
-  return json(await assistantTurn(ws, req.headers.get("Authorization") ?? "", history));
+  const history: {role:string; text:string}[] = (Array.isArray(b.messages) ? b.messages : []).map((m: { role: string; text: string }) => ({ role: String(m.role), text: String(m.text ?? "") }));
+  const last=history.at(-1);
+  if (last?.role==="user" && last.text.trim()) {
+    const reply=await projectMemory(userId,ws.id,b.project_key,last.text);
+    if (reply!==null) {
+      await log(ws.id,"assistant","Assistant : mémoire personnelle");
+      return json({reply,steps:[],links:[]});
+    }
+  }
+  // Do not feed previous memory exports or explicit writes back to tool selection.
+  const safeHistory=history.filter((m,i)=>i===history.length-1 ||
+    !/^(?:Décisions confirmées de ce projet|je (?:confirme|remplace) [^:\n]*:)/iu.test(m.text.trim()));
+  return json(await assistantTurn(ws, req.headers.get("Authorization") ?? "", safeHistory));
 }));
