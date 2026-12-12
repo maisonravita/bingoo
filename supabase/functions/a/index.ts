@@ -5,12 +5,20 @@ import { admin, log, quota, requireMember, setAi } from "../_shared/core.ts";
 import { assistantTurn } from "../_shared/assistant.ts";
 import { cors } from "../_shared/http.ts";
 import { assistantStream, cutFrom, newConversation, ownConversation, recentHistory, saveMessage } from "../_shared/mingoo-stream.ts";
+import { adresseEnvoi, blocsPieces, piecesValides } from "../_shared/mingoo-pj.ts";
 
 Deno.serve(wrap(async (req) => {
   const parts = new URL(req.url).pathname.split("/").filter(Boolean);
   const name = parts[parts.indexOf("a") + 1] ?? "";
   if (req.method !== "POST") throw new HttpError(405, "POST attendu");
   if (name === "stream") return await stream(req);
+  if (name === "pj") {
+    // deno-lint-ignore no-explicit-any
+    const b = await readJson<any>(req);
+    const { ws, userId } = await requireMember(req, b.workspace_id);
+    await quota(ws.id, "mingoo_pj", 60, 1, true);
+    return json(await adresseEnvoi(ws.id, userId, b.name, b.type, b.size));
+  }
   if (name !== "chat") throw new HttpError(404, "Action inconnue");
   // deno-lint-ignore no-explicit-any
   const b = await readJson<any>(req);
@@ -42,7 +50,8 @@ async function stream(req: Request) {
   const { ws, userId } = await requireMember(req, b.workspace_id);
   const text = typeof b.text === "string" ? b.text.trim().slice(0, 8000) : "";
   const regenerate = b.regenerate === true;
-  if (!regenerate && !text) throw new HttpError(400, "Écris ta demande");
+  const pieces = piecesValides(b.attachments, ws.id, userId);
+  if (!regenerate && !text && !pieces.length) throw new HttpError(400, "Écris ta demande");
   // Offre Free comprise : la conversation reste ouverte, le coût est plafonné dans aiGuard
   await quota(ws.id, "assistant", 60, 1, true);
   setAi({ ws: ws.id, feature: "mingoo/chat" });
@@ -58,10 +67,11 @@ async function stream(req: Request) {
     } else await cutFrom(c.id, b.edit_from);
   }
   if (!c) c = await newConversation(ws.id, userId, text);
-  const userMessageId = text ? await saveMessage(c.id, "user", text) : null;
+  const userMessageId = text || pieces.length ? await saveMessage(c.id, "user", text, "done", pieces.length ? { attachments: pieces } : {}) : null;
   const history = await recentHistory(c.id);
   if (!history.length || history[history.length - 1].role !== "user") throw new HttpError(400, "Rien à régénérer");
   const latest = history[history.length - 1].text;
+  const piecesDernier = history[history.length - 1].attachments ?? [];
   await log(ws.id, "assistant", "Mingoo : conversation");
 
   const stop = new AbortController();
@@ -81,7 +91,9 @@ async function stream(req: Request) {
           const id = await saveMessage(conversation.id, "assistant", memo, "done", { memory: true });
           emit({ type: "done", message_id: id, meta: { memory: true } });
         } else {
-          const r = await assistantStream(ws, req.headers.get("Authorization") ?? "", userId, history, (e) => { if (e.type === "delta") partial += String(e.text ?? ""); emit(e); }, stop.signal);
+          if (piecesDernier.length) emit({ type: "step", tool: "pieces", label: "Mingoo lit tes fichiers" });
+          const blocs = piecesDernier.length ? await blocsPieces(piecesDernier) : [];
+          const r = await assistantStream(ws, req.headers.get("Authorization") ?? "", userId, history, (e) => { if (e.type === "delta") partial += String(e.text ?? ""); emit(e); }, stop.signal, blocs);
           const status = stop.signal.aborted ? "stopped" : "done";
           const id = await saveMessage(conversation.id, "assistant", r.text || partial || "Je n’ai pas pu confirmer le résultat. Vérifie les étapes avant de relancer la demande.", status, r.meta);
           emit({ type: "done", message_id: id, meta: r.meta, status });
