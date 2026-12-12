@@ -1,3 +1,4 @@
+import { wantsOpportunities, readOpportunities } from "./mingoo-opportunities.ts";
 import { impactDays, readImpact } from "./mingoo-impact.ts";
 // Service commun de conversation avec Mingoo (application et extension) : un seul cerveau, une seule mémoire,
 // les mêmes conversations, les mêmes limites et le même budget. Événements SSE : start, step, delta, done, error.
@@ -56,11 +57,12 @@ export async function mingooStream(req: Request, ws: Workspace, userId: string, 
       try {
         // Les commandes de mémoire (« Je confirme … : … ») sont traitées sans IA
         const days=!piecesDernier.length && !b.page ? impactDays(latest) : null;
-        const memo = days ? await readImpact(ws.id,days) : await projectMemory(userId, ws.id, undefined, latest);
+        const opp=!piecesDernier.length && !b.page && wantsOpportunities(latest);
+        const memo = opp ? await readOpportunities(ws.id) : days ? await readImpact(ws.id,days) : await projectMemory(userId, ws.id, undefined, latest);
         if (memo !== null) {
           emit({ type: "delta", text: memo });
-          const id = await saveMessage(conversation.id, "assistant", memo, "done", (days ? {impact:true} : {memory:true}));
-          emit({ type: "done", message_id: id, meta: (days ? {impact:true} : {memory:true}) });
+          const id = await saveMessage(conversation.id, "assistant", memo, "done", (opp ? {opportunities:true} : days ? {impact:true} : {memory:true}));
+          emit({ type: "done", message_id: id, meta: (opp ? {opportunities:true} : days ? {impact:true} : {memory:true}) });
         } else {
           if (piecesDernier.length) emit({ type: "step", tool: "pieces", label: "Mingoo lit tes fichiers" });
           const blocs = [...blocPage(b.page), ...(piecesDernier.length ? await blocsPieces(piecesDernier) : [])];
