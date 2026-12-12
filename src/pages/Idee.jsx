@@ -1,8 +1,9 @@
+import { matchesIdea, firstLaunch, previewOnce } from "../lib/repriseStudio";
 import { NOM_MASCOTTE } from "../lib/mascotte";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 const AppCadre = lazy(() => import("../components/AppCadre"));
 import { specApercuSaas } from "../lib/apercuSaas";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { fn, supabase } from "../lib/supabase";
 import { useWs } from "../lib/ws";
 import { cx } from "../lib/utils";
@@ -328,7 +329,9 @@ export default function Idee() {
   const { ws, session } = useWs();
   const nav = useNavigate();
   // La phrase décide du genre quand elle dit clairement « site » (voir typeVoulu)
-  const [idee] = useState(() => { const x = lire("bingoo-idee"); if (!x?.texte) return x; const t = typeVoulu(x.texte, x.type); if (t === x.type) return x; const y = { ...x, type: t, apercu: undefined, proches: undefined }; ecrire("bingoo-idee", y); return y; });
+  const expected = useLocation().state?.auditKey;
+  const [storedIdea] = useState(() => { const x = lire("bingoo-idee"); if (!x?.texte) return x; const t = typeVoulu(x.texte, x.type); if (t === x.type) return x; const y = { ...x, type: t, apercu: undefined, proches: undefined }; ecrire("bingoo-idee", y); return y; });
+  const idee=matchesIdea(storedIdea,expected,ws?.id,session?.user?.id)?storedIdea:null;
   useEffect(() => { if (idee?.type === "video") nav("/explorer/motion", { replace: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [etat, setEtat] = useState("charge"), [r, setR] = useState(null), [err, setErr] = useState(null);
   const [reponses, setReponses] = useState([]), [choix, setChoix] = useState({}), [nom, setNom] = useState(""), [busy, setBusy] = useState(false);
@@ -353,7 +356,9 @@ export default function Idee() {
     setEtat("charge"); setErr(null);
     memoriserMingoo({ idee: idee?.texte, type: idee?.type, etape: "preparation-apercu", prochaine: "comprendre le projet et préparer une première direction" });
     try {
-      const x = await fn("r/saas-idee-apercu", { workspace_id: ws.id, texte: idee.texte, type: idee.type, reponses: rep, modele_site: idee.modele_site ?? null });
+      const previewKey=idee.auditKey?JSON.stringify([idee.auditKey,idee.texte,rep,idee.modele_site]):null;
+      const x = await previewOnce(previewKey,()=>fn("r/saas-idee-apercu", { workspace_id: ws.id, texte: idee.texte, type: idee.type, reponses: rep, modele_site: idee.modele_site ?? null }));
+      if(idee.auditKey && lire("bingoo-idee")?.auditKey!==idee.auditKey){setEtat("erreur");setErr("Un autre projet a été ouvert. Reviens dans Mingoo pour reprendre ce rapport.");return;}
       // Les questions proposées par l'analyse sont des préférences, pas un péage UX :
       // Mingoo choisit seul la première option raisonnable et poursuit. L'utilisateur corrigera ensuite dans le Studio.
       const autoRep = !x.refus && x.questions?.length ? x.questions.map((q) => ({ q: q.q, r: q.choix?.[0] || "Laisser Mingoo choisir" })) : rep;
@@ -373,7 +378,7 @@ export default function Idee() {
       if (x.apercu) { const garde = nomGarde(idee.texte), nomProjet = idee.nom || garde || x.apercu.nom; setNom(nomProjet); ecrire("bingoo-idee", { ...idee, ...(garde && !idee.nom ? { nom: garde } : {}), reponses: rep, apercu: x.apercu, proches: x.proches }); memoriserMingoo({ nom: nomProjet, reponses: rep, etape: "direction-prete", prochaine: "construire directement et ouvrir l'atelier" }); }
     } catch (e) { setErr(e.message); setEtat("erreur"); }
   };
-  useEffect(() => { if (idee?.texte && ws?.id) { if (idee.apercu?.nom) { setR({ apercu: idee.apercu, proches: idee.proches ?? [] }); setNom(idee.nom || idee.apercu.nom); setEtat("apercu"); } else charger(); } }, [ws?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (idee?.texte && ws?.id) { if (idee.apercu?.nom) { setR({ apercu: idee.apercu, proches: idee.proches ?? [] }); setNom(idee.nom || idee.apercu.nom); setEtat("apercu"); } else charger(); } }, [ws?.id, idee?.auditKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // Pas encore d'idée : on l'écrit ici même (avant, cette page était une impasse)
   const [fenetre, setFenetre] = useState(false);
   // Site : la page du modèle affiché est réécrite pour le client (une fois par modèle, gardée avec l'idée)
@@ -432,6 +437,7 @@ export default function Idee() {
     if (!auto || etat !== "apercu" || !r?.apercu || lanceAuto.current || !idee?.texte) return;
     lanceAuto.current = true;
     // Un retour en arrière depuis l'atelier ne relance pas la construction : l'aperçu s'affiche
+    if(idee.auditKey && (!firstLaunch(localStorage,idee.auditKey)||lire("bingoo-idee")?.auditKey!==idee.auditKey)){setMontrer(true);return;}
     const cleAuto = `bingoo-auto-${idee.at ?? idee.texte}`;
     try { if (sessionStorage.getItem(cleAuto)) { setMontrer(true); return; } sessionStorage.setItem(cleAuto, "1"); } catch { /* stockage indisponible */ }
     Promise.resolve(lancer("idee")).catch(() => null).finally(() => setMontrer(true));
