@@ -1,4 +1,4 @@
-import { auditKey, storeIdea } from "../lib/repriseStudio";
+import { auditKey, storeIdea, resumeJob } from "../lib/repriseStudio";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { NavLink, useNavigate, useSearchParams } from "react-router-dom";
 import { fn, supabase } from "../lib/supabase";
@@ -252,6 +252,7 @@ export default function Mingoo() {
     try {
       if (c.type === "video") { localStorage.setItem("bingoo-video-idee", c.idee); nav("/explorer/motion"); return; }
       const key = auditKey(c.auditId, ws?.id, session?.user?.id);
+      if(resumeJob(localStorage,key,ws.id,c.idee)){nav("/explorer/revelation",{state:{auditKey:key}});return;}
       storeIdea(localStorage, ideeAGarder(c.idee, c.type, c.nom ? { nom: c.nom } : {}), key);
       nav("/explorer/idee", { state: { auditKey: key } });
     } catch { toast("Impossible de préparer le Studio. Vérifie ton espace et le stockage du navigateur.", "bad"); }
