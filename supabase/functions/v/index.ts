@@ -3,9 +3,11 @@
 //   POST /v/commande    commande de mission depuis l'application { workspace_id, text } (session du membre)
 //   POST /v/compteur    consommation IA du mois et plafonds des missions { workspace_id } (session du membre)
 //   POST /v/demande     modifier, valider ou refuser une demande de devis préparée (session du membre ; aucun envoi ici)
+//   POST /v/explorer    recherche Explorer { workspace_id, type, q, budget?, lieu? } (session du membre)
 //   POST /v/simulation  mission de test en IA simulée, menée de bout en bout tout de suite (clé cron, jamais pour un membre)
 import { HttpError, json, readJson, wrap } from "../_shared/http.ts";
-import { admin, aiBalance, aiBudget, aiSpent, requireMember, setAi } from "../_shared/core.ts";
+import { admin, aiBalance, aiBudget, aiSpent, ask, log, quota, requireMember, setAi } from "../_shared/core.ts";
+import { explorerSimule, lireDemande, rechercher, type Demande } from "../_shared/explorer-v2.ts";
 import { plafondsMission } from "../_shared/plafonds-ia.ts";
 import { avancer, missionReply, passage } from "../_shared/mingoo-missions-v2-run.ts";
 import { briefing, deciderDemande, limitsFor, type Kind, type Mission } from "../_shared/mingoo-missions-v2.ts";
@@ -50,6 +52,26 @@ Deno.serve(wrap(async (req) => {
         cout_ce_mois_eur: Math.round(((couts ?? []) as { cost_eur: number }[]).reduce((a, r) => a + Number(r.cost_eur ?? 0), 0) * 100) / 100,
       },
     });
+  }
+  if (name === "explorer") {
+    const { ws } = await requireMember(req, b.workspace_id);
+    let d: Demande;
+    try { d = lireDemande(b); } catch (e) { throw new HttpError(400, (e as Error).message); }
+    await quota(ws.id, "explorer_v2", 30, 1, true);
+    await log(ws.id, "explorer_v2", `${d.type} : ${d.q}`.slice(0, 200));
+    setAi({ ws: ws.id, feature: "explorer/v2", live: true });
+    // Simulation (tests) : seulement avec la clé cron, jamais pour un membre
+    const simule = b.simulation === true && await cleCron(req).then(() => true, () => false);
+    return json(await rechercher(d, {
+      ai: simule ? explorerSimule : (prompt, sources) => ask(prompt, { fast: true, maxTokens: 3000, sources,
+        system: "Tu es Mingoo. Réponds uniquement en JSON valide, en français. N'invente ni entreprise, ni chiffre, ni adresse : tout vient des pages lues.",
+        tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 4, user_location: { type: "approximate", country: "FR", timezone: "Europe/Paris" } }] }),
+      cacheLire: async (cle) => (await admin.from("explorer_cache_v2").select("resultats, created_at, simule").eq("cle", simule ? `sim|${cle}` : cle).maybeSingle()).data,
+      cacheEcrire: async (cle, dd, resultats) => { await admin.from("explorer_cache_v2").upsert({ cle: simule ? `sim|${cle}` : cle, type: dd.type, q: dd.q, resultats, simule, created_at: new Date().toISOString() }); },
+      reussites: async (q) => ((await admin.rpc("explorer_reussites_chercher_v2", { q, lim: 6 })).data ?? []).map((r: any) => ({ nom: r.nom, domaine: r.domaine, categorie: r.categorie, pays: r.pays,
+        fait: r.fait, pour_qui: r.pour_qui, revenu_30j: r.revenu_30j, croissance_30j: r.croissance_30j, source: r.source, verifie_at: r.verifie_at })),
+      now: () => new Date(), simule,
+    }));
   }
   if (name === "demande") {
     const { ws } = await requireMember(req, b.workspace_id);

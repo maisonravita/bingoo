@@ -63,3 +63,20 @@ Une demande `envoyee` ne peut plus changer (erreur 400). **Rien n'est envoyé pa
 Tout découle de l'enveloppe IA du mois de l'espace (`PLANS[offre].ai` ou réglage propre à l'espace), déjà appliquée à chaque appel IA.
 Une mission : au plus 1/5 de l'enveloppe (entre 0,50 € et 5 €), 48 h à 7 jours, 1 à 10 missions en même temps selon l'offre.
 Une étape qui ferait dépasser le plafond n'est jamais commencée. Enveloppe du mois atteinte : la mission passe en pause, sans échec.
+
+## Nouvel Explorer (écran D6)
+
+`POST /v/explorer` avec `{ workspace_id, type, q, budget?, lieu? }`, `type` ∈ `idees`, `marches`, `fournisseurs`, `tendances` →
+
+```json
+{ "type": "idees", "q": "commerce local Lyon",
+  "resultats": [ { "titre": "...", "pourquoi": "...", "investissement_eur": 1500, "delai_semaines": 4, "source": "https://..." } ],
+  "reussites": [ { "nom": "...", "domaine": "...", "categorie": "...", "revenu_30j": 5510, "croissance_30j": "12%", "source": "https://trustmrr.com/..." } ],
+  "actualise_le": "2026-12-12T20:00:00Z", "depuis_cache": false, "simule": false, "message": null }
+```
+
+Champs de `resultats` selon le type : `idees` (titre, pourquoi, investissement_eur, delai_semaines), `marches` (marche, signal, tendance, acteurs),
+`fournisseurs` (nom, pays, site, moq, prix_unitaire, delai_jours, contact), `tendances` (tendance, signal, depuis). Toujours `source` : l'afficher en lien.
+`reussites` : entreprises aux revenus vérifiés (TrustMRR), pour `idees` et `marches` seulement ; `revenu_30j` est en dollars.
+`message` non nul : l'afficher (offre gratuite, IA indisponible avec la date des anciens résultats, aucun résultat vérifiable).
+Limite : 30 recherches par jour et par espace (ajustée selon l'offre), une recherche identique est resservie depuis le cache 7 jours.
