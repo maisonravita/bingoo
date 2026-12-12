@@ -96,6 +96,24 @@ async function passage(navigateur, url, options) {
     await page.waitForTimeout(2500);
     const mesures = await page.evaluate(LIRE);
     mesures.parcours = await page.evaluate(mesuresParcours);
+    // Site affiché dans un cadre qui occupe l'écran (c'est le cas des sites construits par Bingoo!, rendus en iframe srcdoc) :
+    // le contenu se mesure DANS le cadre, sinon on note la page vide qui l'entoure. Vitesse et poids restent ceux de la page.
+    const ecran = page.viewportSize() ?? { width: 1366, height: 900 };
+    for (const f of page.frames()) {
+      if (f === page.mainFrame()) continue;
+      const boite = await (await f.frameElement().catch(() => null))?.boundingBox().catch(() => null);
+      if (!boite || boite.width * boite.height < ecran.width * ecran.height * 0.6) continue;
+      const dedans = await f.evaluate(LIRE).catch(() => null);
+      if (!dedans) continue;
+      for (const k of ["h1", "cta_visible", "contacts", "petits_textes_pct", "petites_cibles", "images_sans_alt", "images_lourdes", "annee_copyright"]) mesures[k] = dedans[k];
+      if (!mesures.description && dedans.description) mesures.description = dedans.description;
+      mesures.largeur_contenu = Math.max(mesures.largeur_contenu, Math.round(boite.x) + dedans.largeur_contenu);
+      // Parcours (boutons, liens, formulaires) : mesuré lui aussi dans la création, pas dans la page qui l'entoure
+      const parcoursDedans = await f.evaluate(mesuresParcours).catch(() => null);
+      if (parcoursDedans) mesures.parcours = parcoursDedans;
+      mesures.cadre = true;
+      break;
+    }
     const capture = await page.screenshot({ type: "jpeg", quality: 62, fullPage: false });
     return { statut: rep?.status() ?? 0, url_finale: page.url(), mesures: { ...mesures, erreurs_console: erreurs }, capture };
   } finally { await ctx.close(); }
