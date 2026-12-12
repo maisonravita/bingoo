@@ -64,6 +64,7 @@ export { directionPhoto } from "./${S}/gen-images.ts";
 export { avancer as missionAvancer } from "./${S}/mingoo-missions-v2-run.ts";
 export { HttpError as HttpErr } from "./${S}/http.ts";
 export { coutEtape, MESSAGES as PLAFOND_MESSAGES } from "./${S}/plafonds-ia.ts";
+export { lireDemande as explorerDemande, cleCache as explorerCle, nettoyer as explorerNettoyer, rechercher as explorerRechercher, explorerSimule } from "./${S}/explorer-v2.ts";
 export { deciderDemande } from "./${S}/mingoo-missions-v2.ts";
 export { missionCommand, limitsFor, stopReason, nextStep, runStep, briefing, simulatedAi, garderSources, scoreFournisseur, plafondsMission, parseJson as missionJson, KINDS as MISSION_KINDS } from "./${S}/mingoo-missions-v2.ts";
 export { modeleDe, specReservation, specDevis, specEcriture, specCrm, specProjets, specSupport, specBoutique, specFormation, specRecrutement, specReseaux, specFormulaires, specNotes, specEstimation, specStock, specAdherents, specFidelite, specInterventions, specEmporter, specLocatif, specEspace, specAnnuaire, specEvenements, specLocation, specChantiers, specEquipe } from "./${S}/modeles.ts";
@@ -1243,6 +1244,44 @@ await test("missions v2 : décisions sur les demandes de devis, jamais d'envoi n
   assert.deepEqual([m[0].statut, m[0].message], ["a_valider", "Bonjour, nouveau texte plus précis."]);
   assert.equal(d[0].statut, "a_valider");
   for (const [i, a, t] of [[1, "valider"], [5, "valider"], [0, "envoyer"], [0, "modifier", { message: "court" }]]) assert.throws(() => T.deciderDemande(d, i, a, t), RangeError);
+});
+console.log("Explorer v2");
+await test("explorer v2 : demandes validées, même recherche = même clé de cache", () => {
+  const d = T.explorerDemande({ type: "fournisseurs", q: "  T-shirts coton BIO  ", budget: "2000", lieu: "Portugal" });
+  assert.deepEqual([d.type, d.q, d.budget, d.lieu], ["fournisseurs", "T-shirts coton BIO", 2000, "Portugal"]);
+  assert.equal(T.explorerCle(d), T.explorerCle({ ...d, q: "bio coton t shirts", budget: 4999 }));
+  assert.notEqual(T.explorerCle(d), T.explorerCle({ ...d, budget: 6000 }));
+  for (const b of [{ type: "voyage", q: "abc" }, { type: "idees", q: "ab" }, { type: "idees", q: "abc", budget: -1 }]) assert.throws(() => T.explorerDemande(b), RangeError);
+});
+await test("explorer v2 : résultat sans source ou hors recherche écarté", () => {
+  const brut = JSON.stringify([{ titre: "A", source: "https://vrai.fr/a" }, { titre: "B", source: "https://invente.io" }, { titre: "C", source: "" }, { source: "https://vrai.fr/x" }]);
+  assert.deepEqual(T.explorerNettoyer("idees", brut, ["https://www.vrai.fr/page"]).map((x) => x.titre), ["A"]);
+  assert.deepEqual(T.explorerNettoyer("idees", "pas du json", null), []);
+});
+const memoire = () => { const m = new Map(); return { m, cacheLire: async (k) => m.get(k) ?? null, cacheEcrire: async (k, d, r) => { m.set(k, { resultats: r, created_at: new Date("2026-12-12T20:00:00Z").toISOString() }); } }; };
+await test("explorer v2 : cache 7 jours, puis recherche à nouveau", async () => {
+  const c = memoire(); let appels = 0;
+  const deps = (now) => ({ ...c, ai: async (p) => { appels++; return T.explorerSimule(p); }, reussites: async () => [{ nom: "Réussite", domaine: "r.fr" }], now: () => new Date(now), simule: true });
+  const d = T.explorerDemande({ type: "idees", q: "commerce local Lyon", budget: 3000 });
+  const a = await T.explorerRechercher(d, deps("2026-12-12T20:00:00Z"));
+  assert.deepEqual([a.resultats.length, a.depuis_cache, a.reussites.length, appels], [1, false, 1, 1]);
+  const b = await T.explorerRechercher(d, deps("2026-12-18T20:00:00Z"));
+  assert.deepEqual([b.depuis_cache, appels], [true, 1]);
+  await T.explorerRechercher(d, deps("2026-12-20T20:00:00Z"));
+  assert.equal(appels, 2);
+});
+await test("explorer v2 : IA en panne → ancien résultat daté ; offre gratuite → revenus vérifiés, jamais d'invention", async () => {
+  const c = memoire();
+  const d = T.explorerDemande({ type: "marches", q: "bougies parfumées" });
+  const panne = async () => { const e = new Error("IA indisponible"); e.status = 503; throw e; };
+  const vide = await T.explorerRechercher(d, { ...c, ai: panne, reussites: async () => [], now: () => new Date("2026-12-12T20:00:00Z") });
+  assert.deepEqual([vide.resultats.length, /indisponible/.test(vide.message)], [0, true]);
+  c.m.set(T.explorerCle(d), { resultats: [{ marche: "Ancien" }], created_at: "2026-11-01T10:00:00Z" });
+  const ancien = await T.explorerRechercher(d, { ...c, ai: panne, reussites: async () => [], now: () => new Date("2026-12-12T20:00:00Z") });
+  assert.deepEqual([ancien.resultats[0].marche, ancien.depuis_cache], ["Ancien", true]); assert.match(ancien.message, /2026-11-01/);
+  const gratuit = async () => { const e = new Error("offre"); e.status = 402; throw e; };
+  const g = await T.explorerRechercher(T.explorerDemande({ type: "idees", q: "restaurant" }), { ...memoire(), ai: gratuit, reussites: async () => [{ nom: "DinnerElite" }], now: () => new Date() });
+  assert.deepEqual([g.resultats.length, g.reussites[0].nom], [0, "DinnerElite"]); assert.match(g.message, /offres payantes/);
 });
 await test("missions v2 : arrêt avant l'étape si durée, étapes ou coût dépassés", () => {
   const now = new Date("2026-12-12T20:00:00Z");
