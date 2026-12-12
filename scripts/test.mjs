@@ -1116,6 +1116,9 @@ await test("Studio : seules les mesures utiles entrent dans le brief de correcti
   const r={statut_http:200,ordinateur:{},mobile:{debordement:true,parcours:{sans_nom:1,champs:2,absentes:1,ancres:3}},contenu:{titre:"texte externe privé",contacts:{tel:true},cta_visible:true}};
   const fix=T.studioFix(url,r);
   assert.equal(fix.type,"site");
+  const maximal=T.studioFix("https://"+("long.".repeat(28))+"example.org",{...r,https:false,ordinateur:{lcp_ms:5300},contenu:{titre:"",h1:0,description:"",contacts:{},images_sans_alt:3}});
+  assert.ok(maximal.idee.length<=400);
+  for(const mot of ["publication","ancres","libellé","390","médias","HTTPS","H1","clavier","Contact"])assert.ok(maximal.idee.includes(mot),mot);
   assert.match(fix.idee,/390 et 1366/);assert.match(fix.idee,/ancre/);assert.match(fix.idee,/libellé/);
   assert.doesNotMatch(fix.idee,/secret|texte externe privé/);
   assert.equal(T.studioFix(url,{...r,statut_http:403}),null);
