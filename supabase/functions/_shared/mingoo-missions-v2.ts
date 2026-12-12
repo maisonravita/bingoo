@@ -5,7 +5,7 @@ import { plafondsMission } from "./plafonds-ia.ts";
 // Règles : plafonds de durée, de coût et d'étapes vérifiés AVANT chaque étape ; aucun envoi, achat ni engagement :
 // les messages préparés attendent la validation du membre ; une adresse qui ne vient pas de la recherche est écartée.
 
-export type Kind = "fournisseurs" | "opportunites" | "publicites";
+export type Kind = "fournisseurs" | "opportunites" | "publicites" | "radar" | "espion";
 export type State = "proposee" | "active" | "pause" | "terminee" | "arretee" | "echec";
 export type Entry = { at: string; step: string; ok: boolean; text: string };
 export type Mission = {
@@ -22,13 +22,16 @@ export const KINDS: Record<Kind, { label: string; steps: string[] }> = {
   fournisseurs: { label: "Recherche de fournisseurs", steps: ["cadrer", "rechercher", "comparer", "demandes", "bilan"] },
   opportunites: { label: "Recherche d'opportunités", steps: ["cadrer", "rechercher", "evaluer", "bilan"] },
   publicites: { label: "Publicités", steps: ["cadrer", "analyser", "creer", "bilan"] },
+  // Radar et Espion : les briques existantes (signaux radar_opps, veille competitors / competitor_ads) lues sans IA
+  radar: { label: "Veille Radar", steps: ["lire", "classer", "bilan"] },
+  espion: { label: "Veille concurrents (Espion)", steps: ["lire", "changements", "bilan"] },
 };
 
 // Plafonds : déduits de l'enveloppe IA du mois de l'espace (lot C3, plafonds-ia.ts), un seul barème pour toute la plateforme.
 export { plafondsMission } from "./plafonds-ia.ts";
 
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
-const KIND_WORDS: [RegExp, Kind][] = [[/^fournisseurs?$/, "fournisseurs"], [/^opportunites?$/, "opportunites"], [/^(pubs?|publicites?)$/, "publicites"]];
+const KIND_WORDS: [RegExp, Kind][] = [[/^fournisseurs?$/, "fournisseurs"], [/^opportunites?$/, "opportunites"], [/^(pubs?|publicites?)$/, "publicites"], [/^radar$/, "radar"], [/^(espion|concurrents?)$/, "espion"]];
 
 /** Commandes écrites dans la conversation. null = pas une commande de mission. */
 export function missionCommand(text: string):
@@ -134,8 +137,44 @@ Réponds uniquement en JSON : {"langue": "...", "objet": "...", "message": "..."
 export type StepResult = { ok: boolean; text: string; results?: Record<string, unknown>; attente?: boolean };
 
 /** Exécute UNE étape. Ne lance jamais d'envoi : les demandes de devis sont préparées « à valider ». */
-export async function runStep(m: Mission, step: string, ai: Ai): Promise<StepResult> {
+export type Signal = { id: string; title: string; company: string | null; why: string | null; url: string | null; score: number | null; deadline: string | null; created_at: string };
+export type Veille = { changements: { nom: string; url: string | null; quand: string; resume: string | null }[]; pubs: { marque: string; accroche: string; plateforme: string; depuis: string | null; lien: string | null }[] };
+/** Lecteurs des données déjà collectées par Radar et Espion (injectés : base réelle ou données de test). */
+export type Lecteurs = { radar: (ws: string) => Promise<Signal[]>; espion: (ws: string) => Promise<Veille> };
+
+/** Classement sans IA des signaux Radar : score de base, échéance proche, mots de l'objectif retrouvés. */
+export function classerSignaux(signaux: Signal[], objectif: string, now: Date): (Signal & { note: number })[] {
+  const mots = objectif.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/).filter((w) => w.length > 3);
+  return signaux.map((x) => {
+    const texte = `${x.title} ${x.company ?? ""} ${x.why ?? ""}`.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    let note = Math.max(0, Math.min(60, Number(x.score ?? 30)));
+    note += Math.min(25, mots.filter((w) => texte.includes(w)).length * 10);
+    if (x.deadline) { const j = (new Date(x.deadline).getTime() - now.getTime()) / 864e5; note += j < 0 ? -40 : j <= 14 ? 15 : 5; }
+    return { ...x, note: Math.max(0, Math.min(100, Math.round(note))) };
+  }).filter((x) => x.note > 0).sort((a, b) => b.note - a.note);
+}
+
+export async function runStep(m: Mission, step: string, ai: Ai, lire?: Lecteurs): Promise<StepResult> {
   const r = m.results as Record<string, any>;
+  if (m.kind === "radar" || m.kind === "espion") {
+    if (step === "lire") {
+      if (!lire) return { ok: false, text: "Données de veille indisponibles : nouvel essai au prochain passage." };
+      if (m.kind === "radar") {
+        const signaux = await lire.radar(m.workspace_id);
+        return { ok: true, text: signaux.length ? `${signaux.length} signaux Radar lus.` : "Aucun nouveau signal Radar pour l'instant.", results: { signaux } };
+      }
+      const veille = await lire.espion(m.workspace_id);
+      return { ok: true, text: `${veille.changements.length} changement(s) chez tes concurrents, ${veille.pubs.length} nouvelle(s) publicité(s).`, results: { veille } };
+    }
+    if (step === "classer") {
+      const top = classerSignaux(r.signaux ?? [], m.objective, new Date()).slice(0, 5);
+      return { ok: true, text: top.length ? `${top.length} opportunités retenues, la meilleure notée ${top[0].note}/100.` : "Aucune opportunité retenue cette fois.", results: { signaux: top } };
+    }
+    if (step === "changements") {
+      const v: Veille = r.veille ?? { changements: [], pubs: [] };
+      return { ok: true, text: v.changements.length + v.pubs.length ? "Veille résumée." : "Rien de nouveau chez tes concurrents cette semaine.", results: { veille: { changements: v.changements.slice(0, 8), pubs: v.pubs.slice(0, 8) } } };
+    }
+  }
   const cadre: Cadre = r.cadre ?? {};
   if (step === "cadrer") {
     const c = parseJson<Cadre>(await ai("cadrer", prompts.cadrer(m)));
@@ -209,6 +248,9 @@ export function briefing(m: Mission): string {
   for (const f of (r.fournisseurs ?? []).slice(0, 5)) lignes.push(`• ${f.nom}${f.pays ? ` (${f.pays})` : ""}${f.score != null ? ` — ${f.score}/100` : ""}${f.prix_unitaire != null ? ` — ${euros(Number(f.prix_unitaire))}/unité` : ""}${f.moq != null ? ` — minimum ${f.moq}` : ""} — ${f.source}`);
   for (const o of (r.opportunites ?? []).slice(0, 5)) lignes.push(`• ${o.titre}${o.score != null ? ` — ${o.score}/100` : ""} — ${o.source}`);
   for (const p of (r.pubs ?? []).slice(0, 3)) lignes.push(`• Pub : « ${p.accroche} » — ${p.audience}`);
+  for (const x of (r.signaux ?? []).slice(0, 5)) lignes.push(`• ${x.title}${x.company ? ` — ${x.company}` : ""}${x.note != null ? ` — ${x.note}/100` : ""}${x.deadline ? ` — avant le ${String(x.deadline).slice(0, 10)}` : ""}${x.url ? ` — ${x.url}` : ""}`);
+  for (const c of (r.veille?.changements ?? []).slice(0, 5)) lignes.push(`• ${c.nom} a changé (${String(c.quand).slice(0, 10)})${c.resume ? ` : ${c.resume}` : ""}`);
+  for (const p of (r.veille?.pubs ?? []).slice(0, 5)) lignes.push(`• Nouvelle pub ${p.marque} (${p.plateforme}) : « ${p.accroche} »${p.lien ? ` — ${p.lien}` : ""}`);
   const attente = (r.demandes ?? []).filter((d: { statut: string }) => d.statut === "a_valider");
   if (attente.length) lignes.push(`À valider : ${attente.length} demande(s) de devis rédigée(s). Rien n'est envoyé sans ton accord.`);
   const dernier = m.journal.at(-1);
@@ -249,4 +291,15 @@ export function deciderDemande(demandes: Demande[], index: number, action: strin
   else if (action === "refuser") copie[index] = { ...d, statut: "refusee" };
   else throw new RangeError("Action inconnue");
   return copie;
+}
+
+/** Bilan du matin : les missions qui ont avancé depuis hier, en texte simple. null = rien à dire (aucun e-mail). */
+export function bilanMatin(missions: Mission[], depuis: Date): { sujet: string; texte: string } | null {
+  const recentes = missions.filter((m) => m.journal.some((e) => e.at && new Date(e.at).getTime() >= depuis.getTime()));
+  if (!recentes.length) return null;
+  const attente = recentes.reduce((n, m) => n + ((m.results as any)?.demandes ?? []).filter((d: { statut: string }) => d.statut === "a_valider").length, 0);
+  const sujet = attente ? `Mingoo : ${attente} demande${attente > 1 ? "s" : ""} de devis à valider` : `Mingoo a avancé sur ${recentes.length} mission${recentes.length > 1 ? "s" : ""} cette nuit`;
+  const texte = ["Bonjour,", "", "Voici ce que Mingoo a fait pendant ton absence.", "", ...recentes.map(briefing).flatMap((b) => [b, ""]),
+    "Rien n'est envoyé, acheté ni signé sans ton accord.", "Pour ne plus recevoir ce bilan, écris à Mingoo « Bilan du matin : non »."].join("\n");
+  return { sujet, texte };
 }
