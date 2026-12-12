@@ -1,5 +1,6 @@
 // Fonction « v » : missions Mingoo v2 (travail pendant l'absence du membre).
 //   POST /v/tick        passage programmé toutes les 10 min (clé cron)
+//   POST /v/matin       bilan du matin des missions par e-mail (clé cron, 8 h Paris)
 //   POST /v/commande    commande de mission depuis l'application { workspace_id, text } (session du membre)
 //   POST /v/compteur    consommation IA du mois et plafonds des missions { workspace_id } (session du membre)
 //   POST /v/demande     modifier, valider ou refuser une demande de devis préparée (session du membre ; aucun envoi ici)
@@ -9,7 +10,8 @@ import { HttpError, json, readJson, wrap } from "../_shared/http.ts";
 import { admin, aiBalance, aiBudget, aiSpent, ask, log, quota, requireMember, setAi } from "../_shared/core.ts";
 import { explorerSimule, lireDemande, rechercher, type Demande } from "../_shared/explorer-v2.ts";
 import { plafondsMission } from "../_shared/plafonds-ia.ts";
-import { avancer, missionReply, passage } from "../_shared/mingoo-missions-v2-run.ts";
+import { avancer, bilanMatinCron, missionReply, passage } from "../_shared/mingoo-missions-v2-run.ts";
+import { sendSystem, teamAddress } from "../_shared/mail.ts";
 import { briefing, deciderDemande, limitsFor, type Kind, type Mission } from "../_shared/mingoo-missions-v2.ts";
 
 async function cleCron(req: Request) {
@@ -25,6 +27,15 @@ Deno.serve(wrap(async (req) => {
   // deno-lint-ignore no-explicit-any
   const b = await readJson<any>(req);
   if (name === "tick") { await cleCron(req); return json(await passage(5)); }
+  if (name === "matin") {
+    await cleCron(req);
+    const jour = new Date().toISOString().slice(0, 10);
+    return json(await bilanMatinCron(async (ws, sujet, texte) => {
+      const to = await teamAddress(ws);
+      if (!to) throw new Error("aucune adresse");
+      return sendSystem({ to, subject: sujet, text: texte, fromName: "Mingoo de Bingoo!", key: `missions-matin-${ws.id}-${jour}` });
+    }));
+  }
   if (name === "commande") {
     const { ws, userId } = await requireMember(req, b.workspace_id);
     setAi({ ws: ws.id, feature: "mission/commande", live: true });

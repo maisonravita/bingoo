@@ -65,6 +65,7 @@ export { avancer as missionAvancer } from "./${S}/mingoo-missions-v2-run.ts";
 export { HttpError as HttpErr } from "./${S}/http.ts";
 export { coutEtape, MESSAGES as PLAFOND_MESSAGES } from "./${S}/plafonds-ia.ts";
 export { lireDemande as explorerDemande, cleCache as explorerCle, nettoyer as explorerNettoyer, rechercher as explorerRechercher, explorerSimule } from "./${S}/explorer-v2.ts";
+export { classerSignaux, bilanMatin } from "./${S}/mingoo-missions-v2.ts";
 export { deciderDemande } from "./${S}/mingoo-missions-v2.ts";
 export { missionCommand, limitsFor, stopReason, nextStep, runStep, briefing, simulatedAi, garderSources, scoreFournisseur, plafondsMission, parseJson as missionJson, KINDS as MISSION_KINDS } from "./${S}/mingoo-missions-v2.ts";
 export { modeleDe, specReservation, specDevis, specEcriture, specCrm, specProjets, specSupport, specBoutique, specFormation, specRecrutement, specReseaux, specFormulaires, specNotes, specEstimation, specStock, specAdherents, specFidelite, specInterventions, specEmporter, specLocatif, specEspace, specAnnuaire, specEvenements, specLocation, specChantiers, specEquipe } from "./${S}/modeles.ts";
@@ -1244,6 +1245,52 @@ await test("missions v2 : décisions sur les demandes de devis, jamais d'envoi n
   assert.deepEqual([m[0].statut, m[0].message], ["a_valider", "Bonjour, nouveau texte plus précis."]);
   assert.equal(d[0].statut, "a_valider");
   for (const [i, a, t] of [[1, "valider"], [5, "valider"], [0, "envoyer"], [0, "modifier", { message: "court" }]]) assert.throws(() => T.deciderDemande(d, i, a, t), RangeError);
+});
+console.log("Radar et Espion dans les missions");
+await test("missions v2 : commandes radar et espion comprises", () => {
+  assert.equal(T.missionCommand("Mission radar : marchés publics de nettoyage à Paris").kind, "radar");
+  assert.equal(T.missionCommand("Mission espion : surveiller mes concurrents").kind, "espion");
+  assert.equal(T.missionCommand("mission concurrents : voir ce qu'ils lancent").kind, "espion");
+});
+await test("radar : classement sans IA (échéance, mots de l'objectif, échéance passée écartée)", () => {
+  const now = new Date("2026-12-12T20:00:00Z");
+  const s = [
+    { id: "1", title: "Marché nettoyage bureaux", company: "Mairie de Paris", why: "appel d'offres", url: "https://a.fr", score: 40, deadline: "2026-12-20", created_at: "" },
+    { id: "2", title: "Recrute agent d'entretien", company: "SAS X", why: null, url: null, score: 55, deadline: null, created_at: "" },
+    { id: "3", title: "Nettoyage gymnase", company: "Ville", why: null, url: null, score: 60, deadline: "2026-12-01", created_at: "" },
+  ];
+  const c = T.classerSignaux(s, "marchés publics de nettoyage", now);
+  assert.deepEqual(c.map((x) => x.id), ["1", "2", "3"]);
+  assert.equal(c[0].note, 65);
+  assert.ok(c.at(-1).note < c[1].note);
+});
+await test("radar et espion : missions menées de bout en bout sans IA, bilan lisible", async () => {
+  const lire = {
+    radar: async () => [{ id: "1", title: "Marché nettoyage bureaux", company: "Mairie", why: "appel d'offres", url: "https://a.fr", score: 40, deadline: "2099-12-20", created_at: "" }],
+    espion: async () => ({ changements: [{ nom: "Concurrent A", url: "https://c.fr", quand: "2026-12-11T08:00:00Z", resume: "Nouveaux prix" }], pubs: [{ marque: "Concurrent A", accroche: "-20 % ce mois", plateforme: "meta", depuis: "2026-12-10", lien: null }] }),
+  };
+  const sansIa = async () => { throw new Error("l'IA ne doit pas être appelée"); };
+  for (const kind of ["radar", "espion"]) {
+    let m = { id: kind, workspace_id: "w", kind, objective: "nettoyage de bureaux", state: "active", params: {}, steps_done: 0, spent_eur: 0, max_steps: 8, max_eur: 1, ends_at: "2099-01-01T00:00:00Z", journal: [], results: {}, simulated: false };
+    for (let step = T.nextStep(m); step; step = T.nextStep(m)) {
+      const r = await T.runStep(m, step, sansIa, lire); assert.ok(r.ok, kind + "/" + step + " " + r.text);
+      m = { ...m, results: { ...m.results, ...(r.results ?? {}) }, journal: [...m.journal, { at: "2026-12-12T06:00:00Z", step, ok: true, text: r.text }] };
+    }
+    const b = T.briefing({ ...m, state: "terminee" });
+    assert.match(b, kind === "radar" ? /Marché nettoyage bureaux — Mairie — \d+\/100/ : /Concurrent A a changé .*Nouveaux prix/);
+  }
+  const sansLecteur = await T.runStep({ kind: "radar", results: {}, workspace_id: "w" }, "lire", sansIa);
+  assert.equal(sansLecteur.ok, false);
+});
+await test("bilan du matin : seulement les missions qui ont avancé, devis à valider en objet", () => {
+  const base = { workspace_id: "w", kind: "fournisseurs", objective: "t-shirts", state: "active", params: {}, steps_done: 3, spent_eur: 0.2, max_steps: 8, max_eur: 1, ends_at: "2099-01-01", simulated: false };
+  const vieille = { ...base, id: "a", journal: [{ at: "2026-12-10T08:00:00Z", step: "cadrer", ok: true, text: "x" }], results: {} };
+  const recente = { ...base, id: "b", journal: [{ at: "2026-12-12T03:00:00Z", step: "demandes", ok: true, text: "2 demandes prêtes" }], results: { demandes: [{ statut: "a_valider" }, { statut: "a_valider" }] } };
+  const depuis = new Date("2026-12-11T08:00:00Z");
+  assert.equal(T.bilanMatin([vieille], depuis), null);
+  const b = T.bilanMatin([vieille, recente], depuis);
+  assert.equal(b.sujet, "Mingoo : 2 demandes de devis à valider");
+  assert.match(b.texte, /Bilan du matin : non/); assert.match(b.texte, /Rien n'est envoyé/);
 });
 console.log("Explorer v2");
 await test("explorer v2 : demandes validées, même recherche = même clé de cache", () => {

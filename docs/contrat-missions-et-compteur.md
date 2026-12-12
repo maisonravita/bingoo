@@ -15,7 +15,7 @@ const { data } = await supabase.from("mingoo_missions_v2")
 
 | Champ | Sens |
 | --- | --- |
-| `kind` | `fournisseurs`, `opportunites` ou `publicites` |
+| `kind` | `fournisseurs`, `opportunites`, `publicites`, `radar` ou `espion` |
 | `state` | `active` (en cours), `pause`, `terminee`, `arretee`, `echec` |
 | `journal` | `[{ at, step, ok, text }]`, le plus récent en dernier : afficher `text` tel quel |
 | `results.fournisseurs` | `[{ nom, pays, site, source, moq, prix_unitaire, delai_jours, contact, score }]` — `source` toujours affichée en lien |
@@ -80,3 +80,10 @@ Champs de `resultats` selon le type : `idees` (titre, pourquoi, investissement_e
 `reussites` : entreprises aux revenus vérifiés (TrustMRR), pour `idees` et `marches` seulement ; `revenu_30j` est en dollars.
 `message` non nul : l'afficher (offre gratuite, IA indisponible avec la date des anciens résultats, aucun résultat vérifiable).
 Limite : 30 recherches par jour et par espace (ajustée selon l'offre), une recherche identique est resservie depuis le cache 7 jours.
+
+## Radar, Espion et bilan du matin (lot C5)
+
+- `results.signaux` (missions `radar`) : `[{ id, title, company, why, url, score, deadline, note }]`, `note` sur 100, déjà triés.
+- `results.veille` (missions `espion`) : `{ changements: [{ nom, url, quand, resume }], pubs: [{ marque, accroche, plateforme, depuis, lien }] }`.
+- Bilan du matin : e-mail à 8 h 05 (Paris) quand une mission a avancé depuis la veille. Désactivation : le membre écrit « Bilan du matin : non »
+  (réglage `workspaces.profile.bilan_missions`), ou un interrupteur dans Réglages qui envoie ce même texte à `/v/commande`.
