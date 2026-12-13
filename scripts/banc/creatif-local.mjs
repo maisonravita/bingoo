@@ -59,6 +59,8 @@ for (const c of banc) {
       if (diag) console.log("   petits:", diag.petits.join(" | "), "\n   cibles:", diag.cibles.join(" | "));
       res[nom] = { petits: m.petits_textes_pct, cibles: m.petites_cibles, cta: m.cta_visible, h1: m.h1, erreurs: erreurs.length, detail: erreurs[0] ?? "" };
       if (nom === "après") await page.screenshot({ path: `${CAPT}/${c.slug}-telephone.jpg`, type: "jpeg", quality: 70 });
+      // Captures avant/après écrites dans le journal (lisibles sans télécharger l'artefact) pour les créations listées
+      if ((process.env.CAPTURES_JOURNAL || "").split(",").includes(c.slug)) console.log(`CAPTURE ${c.slug} ${nom} ` + (await page.screenshot({ type: "jpeg", quality: 55 })).toString("base64"));
     } catch (e) { res[nom] = { echec: String(e.message).slice(0, 120) }; }
     await ctx.close();
   }
