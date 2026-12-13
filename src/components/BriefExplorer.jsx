@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from "react";
 import {useNavigate} from "react-router-dom";
 import {brief,draftKey,projectId} from "../lib/briefExplorer.js";
 import {auditKey,storeIdea,resumeJob} from "../lib/repriseStudio";
-import {ideeAGarder} from "../pages/Landing";
+
 
 export default function BriefExplorer({item,scope,workspace,user,close}){
   const box=useRef(null), lock=useRef(false), nav=useNavigate();
@@ -27,7 +27,7 @@ export default function BriefExplorer({item,scope,workspace,user,close}){
         nav("/explorer/mingoo",{state:{explorer:true}});return;
       }
       const k=auditKey(id,workspace,user);
-      const idea=ideeAGarder(value,kind);
+      const idea={texte:value,type:kind,at:Date.now()};
       const resume=resumeJob(localStorage,k,workspace,idea.texte);
       if(!resume)storeIdea(localStorage,idea,k);
       nav(resume?"/explorer/revelation":"/explorer/idee",{state:{auditKey:k}});
