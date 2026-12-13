@@ -15,7 +15,7 @@ import { explorerSimule, lireDemande, rechercher, type Demande } from "../_share
 import { plafondsMission } from "../_shared/plafonds-ia.ts";
 import { avancer, bilanMatinCron, envoyerDemande, missionReply, passage } from "../_shared/mingoo-missions-v2-run.ts";
 import { sendSystem, teamAddress } from "../_shared/mail.ts";
-import { briefing, deciderDemande, exportMeta, limitsFor, type Kind, type Mission } from "../_shared/mingoo-missions-v2.ts";
+import { KINDS, briefing, deciderDemande, exportMeta, limitsFor, type Kind, type Mission } from "../_shared/mingoo-missions-v2.ts";
 
 async function cleCron(req: Request) {
   const { data } = await admin.from("app_secrets").select("value").eq("name", "cron_key").single();
@@ -38,6 +38,45 @@ Deno.serve(wrap(async (req) => {
       if (!to) throw new Error("aucune adresse");
       return sendSystem({ to, subject: sujet, text: texte, fromName: "Mingoo de Bingoo!", key: `missions-matin-${ws.id}-${jour}` });
     }));
+  }
+  if (name === "suivi") {
+    const { ws,userId } = await requireMember(req,b.workspace_id);
+    const table=()=>admin.from("mingoo_missions_v2");
+    const scope={workspace_id:ws.id,user_id:userId,simulated:false};
+    if (b.action!==undefined) {
+      const {action,mission_id,version}=b;
+      if (!["pause","reprendre","arreter"].includes(action) || typeof mission_id!=="string" ||
+          !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(mission_id) ||
+          typeof version!=="string" || !Number.isFinite(Date.parse(version)))
+        throw new HttpError(400,"Commande invalide.");
+      const {data:row,error}=await table().select("state,next_at,ends_at").match({...scope,id:mission_id,updated_at:version}).maybeSingle();
+      if(error) throw new HttpError(503,"Lecture impossible.");
+      const now=new Date().toISOString();
+      if(!row || !(action==="pause"?row.state==="active":action==="reprendre"?row.state==="pause":["active","pause"].includes(row.state)))
+        throw new HttpError(409,"La mission a changé. Actualise le suivi.");
+      if(action==="reprendre" && Date.parse(row.ends_at)<=Date.now()) throw new HttpError(409,"Le délai de cette mission est dépassé.");
+      const state=action==="pause"?"pause":action==="reprendre"?"active":"arretee";
+      // Preserve an existing reservation so a quick resume cannot launch a second worker.
+      const next_at=state==="arretee"?null:state==="pause"?row.next_at:
+        row.next_at && Date.parse(row.next_at)>Date.now()?row.next_at:now;
+      let q=table().update({state,next_at,updated_at:now}).match({...scope,id:mission_id,state:row.state,updated_at:version});
+      q=row.next_at?q.eq("next_at",row.next_at):q.is("next_at",null);
+      const changed=await q.select("id").maybeSingle();
+      if(changed.error||!changed.data) throw new HttpError(409,"Action non confirmée. Actualise le suivi.");
+      return json({state});
+    }
+    const {data,error}=await table().select("*").match(scope).neq("state","proposee").order("created_at",{ascending:false}).limit(20);
+    if(error) throw new HttpError(503,"Suivi indisponible. Réessaie dans un instant.");
+    return json({missions:(data??[]).map(row=>{
+      const m=row as Mission;
+      const config=KINDS[m.kind];
+      const done=new Set(m.journal.filter(e=>e.ok).map(e=>e.step));
+      return {id:m.id,version:row.updated_at,title:config.label,objective:m.objective,state:m.state,
+        steps:config.steps.map(key=>({key,done:done.has(key)})),spent:m.spent_eur,max:m.max_eur,
+        end:m.ends_at,history:m.journal.slice(-8).reverse(),report:briefing(m),
+        demos:m.kind==="prospection" && ["pause","terminee"].includes(m.state) &&
+          Array.isArray(m.results.prospects)&&m.results.prospects.some(p=>p?.tarif)};
+    })});
   }
   if (name === "commande") {
     const { ws, userId } = await requireMember(req, b.workspace_id);

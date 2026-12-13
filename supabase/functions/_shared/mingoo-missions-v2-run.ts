@@ -83,7 +83,7 @@ export async function avancer(m: Mission, now = new Date(), ai?: Ai) {
     const state = step ? "arretee" : "terminee";
     const text = step ? `Mission arrêtée : ${STOP_TEXT[stop!]}.` : "Mission terminée.";
     const journal = [...m.journal, { at: now.toISOString(), step: "fin", ok: !stop, text }].slice(-40);
-    await admin.from("mingoo_missions_v2").update({ state, journal, spent_eur: m.spent_eur, next_at: null, updated_at: now.toISOString() }).eq("id", m.id);
+    await admin.from("mingoo_missions_v2").update({ state, journal, spent_eur: m.spent_eur, next_at: null, updated_at: now.toISOString() }).eq("id", m.id).eq("state","active");
     return { id: m.id, state, text };
   }
   let res;
@@ -93,13 +93,13 @@ export async function avancer(m: Mission, now = new Date(), ai?: Ai) {
     // Enveloppe IA du mois de l'espace atteinte (aiGuard, 402) : la mission se met en pause, le membre est prévenu par le bilan
     if (e instanceof HttpError && e.status === 402) {
       const journal = [...m.journal, { at: now.toISOString(), step, ok: false, text: MESSAGES.enveloppe }].slice(-40);
-      await admin.from("mingoo_missions_v2").update({ state: "pause", journal, next_at: null, updated_at: now.toISOString() }).eq("id", m.id);
+      await admin.from("mingoo_missions_v2").update({ state: "pause", journal, next_at: null, updated_at: now.toISOString() }).eq("id", m.id).eq("state","active");
       return { id: m.id, step, ok: false, state: "pause", text: MESSAGES.enveloppe };
     }
     const panne = estPanneIA(e);
     const text = panne ? "IA indisponible : reprise automatique dans 1 h." : `Erreur : ${(e as Error).message.slice(0, 200)}`;
     const journal = [...m.journal, { at: now.toISOString(), step, ok: false, text }].slice(-40);
-    await admin.from("mingoo_missions_v2").update({ journal, next_at: new Date(now.getTime() + (panne ? 3600e3 : 1800e3)).toISOString(), updated_at: now.toISOString() }).eq("id", m.id);
+    await admin.from("mingoo_missions_v2").update({ journal, next_at: new Date(now.getTime() + (panne ? 3600e3 : 1800e3)).toISOString(), updated_at: now.toISOString() }).eq("id", m.id).eq("state","active");
     return { id: m.id, step, ok: false, text };
   }
   const results = { ...m.results, ...(res.results ?? {}) };
@@ -107,10 +107,18 @@ export async function avancer(m: Mission, now = new Date(), ai?: Ai) {
   const steps_done = m.steps_done + 1;
   const spent_eur = m.simulated ? 0 : await coutMission(m);
   const fini = res.ok && !nextStep({ ...m, journal });
-  await admin.from("mingoo_missions_v2").update({
+  const saved=await admin.from("mingoo_missions_v2").update({
     results, journal, steps_done, spent_eur, state: fini ? "terminee" : "active",
     next_at: fini ? null : new Date(now.getTime() + (res.ok ? 60e3 : 1800e3)).toISOString(), updated_at: now.toISOString(),
-  }).eq("id", m.id);
+  }).eq("id", m.id).eq("state","active").eq("steps_done",m.steps_done).select("id").maybeSingle();
+  if(saved.error) throw saved.error;
+  if(!saved.data){
+    // A user paused or stopped while this step was running. Keep the work without reactivating.
+    const kept=await admin.from("mingoo_missions_v2").update({results,journal,steps_done,spent_eur,next_at:null,updated_at:new Date().toISOString()})
+      .eq("id",m.id).eq("steps_done",m.steps_done).in("state",["pause","arretee"]).select("state").maybeSingle();
+    if(kept.error) throw kept.error;
+    return {id:m.id,step,state:kept.data?.state,skipped:"état modifié"};
+  }
   return { id: m.id, step, ok: res.ok, text: res.text, state: fini ? "terminee" : "active" };
 }
 
