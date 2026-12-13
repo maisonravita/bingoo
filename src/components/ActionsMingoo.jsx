@@ -11,7 +11,7 @@ const missions = [
 ];
 const field="mt-1.5 block w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base font-normal text-slate-900 focus:border-blue-600";
 const secondary="min-h-11 rounded-xl border border-slate-200 px-3 text-sm font-medium hover:bg-slate-50";
-export default function ActionsMingoo({busy,run,catalog,workspace}) {
+export default function ActionsMingoo({busy,run,catalog,workspace,openStudio}) {
   const [tracking,setTracking]=useState(false);
   const box=useRef(null);
   const [tab,setTab]=useState(0), [kind,setKind]=useState(0), [goal,setGoal]=useState("");
@@ -47,7 +47,7 @@ export default function ActionsMingoo({busy,run,catalog,workspace}) {
         {["Missions","Sales","Impact"].map((x,i)=><button type="button" key={x} aria-pressed={tab===i} onClick={()=>{setTracking(false);setTab(i)}} className={"min-h-10 rounded-lg text-sm font-semibold "+(tab===i?"bg-white text-blue-700 shadow-sm":"text-slate-600")}>{x}</button>)}
       </div>
       <div className="space-y-4 text-sm font-medium">
-        {tab===0 && tracking && <SuiviMissions workspace={workspace} back={()=>setTracking(false)} submit={submit}/>}
+        {tab===0 && tracking && <SuiviMissions openStudio={c=>{if(!busy){box.current.close();openStudio(c);}}} workspace={workspace} back={()=>setTracking(false)} submit={submit}/>}
         {tab===0 && !tracking && <>
           <button type="button" className={secondary+" w-full"} onClick={()=>setTracking(true)}>Suivre mes missions</button>
           <label className="block">Nouvelle mission<select className={field} value={kind} onChange={e=>{setKind(Number(e.target.value));}}>{missions.map(([,name],i)=><option key={name} value={i}>{name}</option>)}</select></label>

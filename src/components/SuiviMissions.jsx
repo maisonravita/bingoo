@@ -1,3 +1,4 @@
+import ProspectsMission from "./ProspectsMission";
 import MessagesMission from "./MessagesMission";
 import {useEffect,useRef,useState} from "react";
 import {fn} from "../lib/supabase";
@@ -8,7 +9,7 @@ const euro=n=>Number(n).toLocaleString("fr-FR",{style:"currency",currency:"EUR",
 const date=t=>new Date(t).toLocaleString("fr-FR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
 const btn="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium hover:bg-slate-50 disabled:opacity-50";
 
-export default function SuiviMissions({workspace,back,submit}) {
+export default function SuiviMissions({workspace,back,submit,openStudio}) {
   const [rows,setRows]=useState(null), [error,setError]=useState(""), [pending,setPending]=useState(false), [choice,setChoice]=useState(null);
   const lock=useRef(false);
   async function refresh(m,action,decision){
@@ -48,6 +49,7 @@ export default function SuiviMissions({workspace,back,submit}) {
           <p className="whitespace-pre-wrap text-sm font-normal leading-6">{m.report}</p>
           <ol className="mt-3 space-y-2 border-l pl-3">{m.history.map((h,i)=><li key={i} className="text-sm font-normal"><span className="block text-xs text-slate-500">{date(h.at)} · {h.ok?"Réussi":"À vérifier"}</span>{h.text}</li>)}</ol>
         </details>
+        <ProspectsMission mission={m} openStudio={openStudio} disabled={disabled}/>
         <MessagesMission mission={m} disabled={disabled} save={refresh}/>
         {m.demos&&<button type="button" disabled={disabled} className={btn+" text-blue-700"} onClick={()=>submit("Démos mission "+m.id)}>Préparer les démos privées</button>}
         {(active||paused)&&<div className="flex flex-wrap gap-2">
