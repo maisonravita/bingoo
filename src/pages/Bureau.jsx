@@ -208,14 +208,18 @@ function DiagnosticSite({ url, workspace, fond, fermer, clients, publicite }) {
   const [reel, setReel] = useState(false);
   const [diagnosticReel, setRapport] = useState(null);
   const [brouillonExemple, setBrouillonExemple] = useState(false);
-  const rapport = reel ? diagnosticReel : {
-    resume: "Découvre comment Mingoo présente un diagnostic.",
-    perimetre: "Scénario fictif. La page de ton site n’a pas été analysée.",
-    priorites: [{ titre: "Rendre la demande de démo plus visible", detail: "Dans cet exemple, le visiteur doit chercher comment demander une démo.", source: url, action: "Ajouter un bouton de démo visible dès l’accueil.", verification: "Sur mobile, vérifier que le bouton ouvre la bonne page." }],
-    pointsForts: [{ titre: "Une offre spécialisée", detail: "Exemple : le site explique clairement à quel métier il s’adresse." }],
-    conversion: [{ titre: "Accès à la démo", detail: "Exemple : vérifier le nombre d’étapes pour accéder au formulaire." }],
-    concurrents: [{ titre: "Comparaison illustrative", detail: "Exemple : repérer où les concurrents présentent leur démo et tester un emplacement adapté à ton site." }],
-    publicite: [{ titre: "Un message à tester", detail: "Exemple : une annonce axée sur le gain de temps." }],
+  // Sans IA : un contrôle réel de la page (v/site-controle), jamais un exemple inventé (simulation du 13 déc.)
+  const [controle, setControle] = useState(null), [erreurControle, setErreurControle] = useState("");
+  useEffect(() => {
+    if (reel || controle) return;
+    let fini = false;
+    fn("v/site-controle", { workspace_id: workspace, url }).then((c) => { if (!fini) setControle(c); }, (x) => { if (!fini) setErreurControle(x?.message ?? "La page n'a pas pu être lue."); });
+    return () => { fini = true; };
+  }, [reel, controle, url, workspace]);
+  const rapport = reel ? diagnosticReel : controle && {
+    resume: controle.resume,
+    perimetre: `Contrôle automatique de la page, sans IA : ${controle.points} points vérifiés sur la vraie page. Les concurrents et les publicités demandent l’analyse complète de Mingoo.`,
+    priorites: controle.aCorriger, pointsForts: controle.ok, conversion: controle.conversion, concurrents: [], publicite: [],
   };
   const [erreur, setErreur] = useState("");
   const [essai, setEssai] = useState(0);
@@ -248,9 +252,9 @@ Consulte d'abord cette URL publique avec lire_lien. Objectif du propriétaire : 
   const [briefOuvert, setBriefOuvert] = useState(false);
   const [copie, setCopie] = useState("");
   const page = new URL(url);
-  const priorite = rapport?.priorites?.find?.((ligne) => typeof ligne?.titre === "string" && publicSite(typeof ligne.source === "string" ? ligne.source : "") && new URL(ligne.source).origin === page.origin);
+  const priorite = rapport?.priorites?.find?.((ligne) => typeof ligne?.titre === "string" && publicSite(typeof ligne.source === "string" ? ligne.source : "") && new URL(ligne.source).hostname.replace(/^www\./, "") === page.hostname.replace(/^www\./, ""));
   const brief = priorite ? [
-    ...(reel ? [] : ["EXEMPLE FICTIF — aucune analyse du site"]),
+    ...(reel ? [] : ["Constat du contrôle automatique Bingoo! (sans IA)"]),
     "Objectif : " + objectifs[objectif],
     "Page : " + priorite.source,
     "Constat : " + (priorite.detail ?? ""),
@@ -269,7 +273,7 @@ Consulte d'abord cette URL publique avec lire_lien. Objectif du propriétaire : 
           <strong>{ligne.titre}</strong><p>{ligne.detail}</p>
           {source && <a className="text-blue-700 underline" href={source} target="_blank" rel="noopener noreferrer">Voir la source</a>}
         </li>;
-      })}</ul> : <p className="mt-2 text-sm text-slate-600">Données insuffisantes.</p>}
+      })}</ul> : <p className="mt-2 text-sm text-slate-600">{reel ? "Données insuffisantes." : ["concurrents", "publicite"].includes(cle) ? "Cette partie demande l’analyse complète par Mingoo." : "Rien à signaler sur ce point."}</p>}
     </article>;
   };
   return <section className="min-h-[75vh] rounded-[28px] p-3 sm:p-8" style={{ background: fond }}>
@@ -292,10 +296,10 @@ Consulte d'abord cette URL publique avec lire_lien. Objectif du propriétaire : 
         </label>
       </header>
       <div className="mb-5 flex flex-wrap items-center gap-3 text-sm">
-        <strong>{reel ? "Analyse de ton site" : "Exemple interactif · sans crédit IA"}</strong>
+        <strong>{reel ? "Analyse complète par Mingoo" : "Contrôle automatique · sans IA"}</strong>
         <button type="button" className="text-blue-700 underline" onClick={() => {
           setReel(!reel); setRapport(null); setErreur(""); setBriefOuvert(false); setCopie(""); setBrouillonExemple(false);
-        }}>{reel ? "Revenir à l’exemple" : "Lancer l’analyse IA"}</button>
+        }}>{reel ? "Revenir au contrôle automatique" : "Analyse complète par Mingoo"}</button>
       </div>
       <div className="grid items-center gap-7 md:grid-cols-2">
         <div>
@@ -304,10 +308,11 @@ Consulte d'abord cette URL publique avec lire_lien. Objectif du propriétaire : 
           {rapport && <p className="mt-3 text-slate-700">{priorite?.detail || rapport.resume}</p>}
           {priorite && <div className="mt-5 flex flex-wrap items-center gap-4">
             <button type="button" onClick={() => { setBriefOuvert(!briefOuvert); setCopie(""); }} aria-expanded={briefOuvert} className="rounded-xl bg-blue-700 px-4 py-3 font-semibold text-white">Préparer la modification</button>
-            <a href={priorite.source} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-blue-700 underline">{reel ? "Voir le constat" : "Ouvrir mon site"}</a>
+            <a href={priorite.source} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-blue-700 underline">{reel ? "Voir le constat" : "Ouvrir la page"}</a>
           </div>}
-          {!rapport && (erreur ? <div className="mt-5"><p role="alert">{erreur}</p><button type="button" className="mt-2 font-semibold text-blue-700" onClick={() => { setErreur(""); setEssai((n) => n + 1); }}>Réessayer</button></div> :
-            <p className="mt-5" role="status">Mingoo examine les pages publiques de ton site.</p>)}
+          {!rapport && !reel && (erreurControle ? <p className="mt-5" role="alert">{erreurControle}</p> : <p className="mt-5" role="status">Bingoo! lit ta page et vérifie les points qui font venir des clients…</p>)}
+          {!rapport && reel && (erreur ? <div className="mt-5"><p role="alert">{erreur}</p><button type="button" className="mt-2 font-semibold text-blue-700" onClick={() => { setErreur(""); setEssai((n) => n + 1); }}>Réessayer</button></div> :
+            <p className="mt-5" role="status">Mingoo examine les pages publiques de ton site (une à deux minutes).</p>)}
         </div>
         <figure className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
           <figcaption className="px-4 py-2 text-sm text-slate-600">Capture de la page publique</figcaption>
@@ -331,18 +336,17 @@ Consulte d'abord cette URL publique avec lire_lien. Objectif du propriétaire : 
         {onglet === "Diagnostic" && <>
           {typeof rapport.perimetre === "string" && <p className="mt-4 text-sm text-slate-600">{rapport.perimetre}</p>}
           {RUBRIQUES_DIAGNOSTIC.slice(0, 3).map(afficherRubrique)}
-          <button type="button" className="mt-4 font-semibold text-blue-700 underline" onClick={() => reel ? clients(url) : setOnglet("Concurrents")}>{reel ? "Trouver des clients" : "Découvrir la comparaison"}</button>
+          <button type="button" className="mt-4 font-semibold text-blue-700 underline" onClick={() => clients(url)}>Trouver des clients</button>
         </>}
         {onglet === "Concurrents" && afficherRubrique(RUBRIQUES_DIAGNOSTIC[3])}
         {onglet === "Publicités" && <>
           {afficherRubrique(RUBRIQUES_DIAGNOSTIC[4])}
-          <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={(event) => { event.preventDefault(); if (reel) publicite(url, budget); else setBrouillonExemple(true); }}>
+          <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={(event) => { event.preventDefault(); publicite(url, budget); }}>
             <label className="flex flex-col gap-1 text-sm">Budget pub mensuel (€)
               <input type="number" min="1" value={budget} onChange={(event) => setBudget(event.target.value)} className="w-36 rounded-lg border border-slate-300 p-2" />
             </label>
             <button className="rounded-xl bg-blue-700 px-4 py-2 font-semibold text-white">Préparer un brouillon publicitaire</button>
           </form>
-          {!reel && brouillonExemple && <p className="mt-4 rounded-lg bg-slate-50 p-3 text-sm" role="status">Exemple d’annonce : « Gagnez du temps sur vos missions. Découvrez la démo. » Budget mensuel : {budget ? budget + " €" : "à définir"}. Aucune diffusion.</p>}
         </>}
       </>}
     </div>
@@ -372,7 +376,7 @@ export default function Bureau() {
       nav(arrival.pathname+arrival.search,{replace:true,state:rest});
     }
   },[arrival,nav]);
-  const [texte, setTexte] = useState(()=>firstText(arrival.state,ws?.id,session?.user?.id)), [raccourci, setRaccourci] = useState(null), [pas, setPas] = useState(2), [envoi, setEnvoi] = useState(false), [pj, setPj] = useState([]);
+  const [texte, setTexte] = useState(()=>firstText(arrival.state,ws?.id,session?.user?.id)), [raccourci, setRaccourci] = useState(null), [modeIdee, setModeIdee] = useState(false), [pas, setPas] = useState(2), [envoi, setEnvoi] = useState(false), [pj, setPj] = useState([]);
   const [onglet, setOnglet] = useState("traiter"), [occupe, setOccupe] = useState(false), [toutes, setToutes] = useState(false), [glisse, setGlisse] = useState(false);
   const [objectif, setObjectif] = useState(ws?.profile?.objectif ?? null);
   const [epingles, setEpingles] = useState(() => { try { return JSON.parse(localStorage.getItem(EPINGLES) ?? "null"); } catch { return null; } });
@@ -504,12 +508,14 @@ export default function Bureau() {
   const creerVersionSite = (url) => {
     versMingoo(`Je possède ou gère cette page publique : ${url}. Je veux créer une nouvelle version originale et modifiable dans Bingoo Studio, en m’appuyant sur cette page comme référence. Commence impérativement par appeler lire_lien sur cette URL exacte. Si elle est inaccessible, explique-le et ne prépare pas de création. À partir du contenu réellement observé, appelle preparer_creation avec type « site » et une description complète de la nouvelle version. Conserve les informations factuelles visibles et la fonction du site ; propose une direction visuelle distincte. N’affirme pas que tu modifies le site externe. Ne lance pas la construction : affiche seulement le bouton du Studio pour que je puisse décider. Le site d’origine reste intact.`);
   };
+  // « J'ai une idée » (simulation du 13 déc.) : l'idée part vers la page Idée, qui construit aussi sans IA,
+  // au lieu du chat (bloqué quand l'IA est en pause). Le clic se voit : la barre change de consigne.
   const preparerIdee = () => {
-    setRaccourci(null);
+    setRaccourci(null); setModeIdee(true);
     setTimeout(() => refZone.current?.focus(), 0);
   };
   const preparerAnalyseSite = () => {
-    setRaccourci(null);
+    setRaccourci(null); setModeIdee(false);
     setTexte("Analyse mon site : ");
     setTimeout(() => {
       const z = refZone.current;
@@ -563,6 +569,15 @@ export default function Bureau() {
     }
     const pieces = pj.filter((p) => p.statut === "ok").map(({ path, name, type, size }) => ({ path, name, type, size }));
     if (!t && !pieces.length) { refZone.current?.focus(); return; }
+    if (modeIdee && !pieces.length && !/^https?:\/\//i.test(t)) {
+      if (t.length < 12) { toast("Décris ton idée en une phrase : ce que tu proposes, à qui, où.", "bad"); refZone.current?.focus(); return; }
+      const s = t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      const type = /\b(video|pub video|clip|spot)\b/.test(s) ? "video" : /\b(logiciel|saas|appli|application|outil|plateforme|crm)\b/.test(s) ? "saas" : "site";
+      try { localStorage.setItem("bingoo-idee", JSON.stringify({ texte: t.slice(0, 1000), type, at: Date.now() })); } catch { /* stockage indisponible */ }
+      setModeIdee(false); setTexte("");
+      nav("/explorer/idee");
+      return;
+    }
     versMingoo(t, pieces);
   };
   const agir = async (route, corps, ok) => {
@@ -629,7 +644,7 @@ export default function Bureau() {
       <textarea id="bureau-texte" ref={refZone} value={texte} onChange={(e) => setTexte(e.target.value)} rows={petit ? 2 : 3} maxLength={8000}
         onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) envoyer(e); }}
         onPaste={(e) => { const f = [...(e.clipboardData?.files ?? [])]; if (f.length) { e.preventDefault(); ajouterFichiers(f); } }}
-        placeholder={choix?.aide ?? (petit ? "Demande à Mingoo…" : "Demande n'importe quoi à Mingoo : créer, chercher, trouver des clients… Glisse aussi des fichiers ou des images.")}
+        placeholder={choix?.aide ?? (modeIdee ? "Ton idée en une phrase : ce que tu proposes, à qui, où. Ex. : un site pour mon salon de coiffure à Nantes avec la prise de rendez-vous" : petit ? "Demande à Mingoo…" : "Demande n'importe quoi à Mingoo : créer, chercher, trouver des clients… Glisse aussi des fichiers ou des images.")}
         className="block max-h-[240px] min-h-[72px] w-full resize-none border-0 bg-transparent px-3 py-2.5 text-[17.5px] leading-snug text-[#0B1B33] outline-none placeholder:text-[#8A96A8]" />
       <ApercuSite texte={texte} analyser={analyserSite} creerVersion={creerVersionSite} projetLie={trouverProjetPourUrl} modifierProjet={modifierProjetSite} trouverClients={trouverClientsSite} preparerPublicite={preparerPubliciteSite} />
       <div className="flex flex-wrap items-center gap-1.5 px-1">

@@ -441,7 +441,10 @@ function IdeeCourante({expected}) {
   // 7 déc. 2026 (Jean : « je veux plus que Bingoo! montre l'aperçu, je veux qu'il arrive direct dans l'atelier et qu'il construise ») :
   // dès que l'aperçu est prêt (il sert au choix du modèle et du nom), la construction part toute seule ; l'aperçu ne s'affiche
   // que si elle ne peut pas partir (abonnement à choisir, erreur) ou pour un visiteur sans compte
-  const auto = !!ws && !estInvite(session), lanceAuto = useRef(false), [montrer, setMontrer] = useState(false);
+  // 13 déc. 2026 (simulation d'un compte neuf) : l'offre gratuite n'a qu'un projet. Construit tout seul, il partait sur un
+  // modèle sans rapport (« Outil créatif » pour un service d'appels manqués) et grillait le seul essai : en gratuit, on montre
+  // d'abord l'aperçu (modèle, nom) et c'est le membre qui lance.
+  const auto = !!ws && !estInvite(session) && (ws.plan ?? "essai") !== "essai", lanceAuto = useRef(false), [montrer, setMontrer] = useState(false);
   useEffect(() => {
     if (!auto || etat !== "apercu" || !r?.apercu || lanceAuto.current || !idee?.texte) return;
     lanceAuto.current = true;

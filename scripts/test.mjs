@@ -67,6 +67,7 @@ export { HttpError as HttpErr } from "./${S}/http.ts";
 export { coutEtape, MESSAGES as PLAFOND_MESSAGES } from "./${S}/plafonds-ia.ts";
 export { rubriques as accueilRubriques, marches as accueilMarches, carte as accueilCarte, pourToi as accueilPourToi, motsProjet as accueilMots, horsExplorer as accueilHors } from "./${S}/explorer-accueil.ts";
 export { videoSansIA as videoSansIARecette } from "./${S}/motion-recettes.ts";
+export { controlerSite } from "./${S}/controle-site.ts";
 export { lireDemande as explorerDemande, cleCache as explorerCle, nettoyer as explorerNettoyer, rechercher as explorerRechercher, explorerSimule } from "./${S}/explorer-v2.ts";
 export { classerSignaux, bilanMatin } from "./${S}/mingoo-missions-v2.ts";
 export { etatConnecteurs, boitePrete, messageDemande, CONNECTEURS } from "./${S}/connecteurs-registre.ts";
@@ -1514,6 +1515,18 @@ await test("Explorer accueil : rubriques vérifiées, ordre selon l'objectif, cr
   assert.equal(T.accueilRubriques([{ domaine: "semaglutidecanada.com", nom: "Semaglutide Canada", revenu_30j: 9000, g: 40 }, ...L], "idee", now).flatMap((r) => r.cartes).some((c) => c.domaine === "semaglutidecanada.com"), false);
   assert.equal(T.accueilMots(null, "Minuta affiche vos vrais créneaux libres sur une page de réservation."), "minuta créneaux libres page réservation");
   assert.deepEqual(T.accueilMarches([{ categorie: "X", n: 10, part_croissance: 90 }, { categorie: "Y", n: 20, part_croissance: 30 }, { categorie: "Z", n: 40, part_croissance: 30 }]).map((c) => c.categorie), ["Z", "Y"]);
+});
+test("contrôle de site sans IA : constats tirés de la vraie page, rien d'inventé", () => {
+  const bonne = `<html><head><title>Boulangerie Martin à Lyon, pain au levain</title><meta name="viewport" content="width=device-width"><meta name="description" content="Boulangerie artisanale à Lyon 3e : pain au levain, viennoiseries, commandes pour vos événements."><meta property="og:image" content="x.jpg"></head><body><h1>Le pain au levain de Lyon</h1><a href="tel:+33478000000">04 78 00 00 00</a><a href="/commande">Commander</a><a href="/mentions-legales">Mentions légales</a>${"<p>texte</p>".repeat(30)}</body></html>`;
+  const c = T.controlerSite(bonne, "https://boulangerie-martin.fr/", 800);
+  assert.equal(c.aCorriger.length, 0, JSON.stringify(c.aCorriger.map((x) => x.titre)));
+  const mauvaise = `<html><head><title>Accueil</title></head><body><p>Appelez le 04 78 00 00 00</p><img src="a.jpg"><img src="b.jpg"></body></html>`;
+  const d = T.controlerSite(mauvaise, "http://exemple.fr/", 5200);
+  const titres = d.aCorriger.map((x) => x.titre);
+  assert.equal(titres[0], "Adresse non sécurisée");
+  for (const t of ["Pas prévu pour le téléphone", "Aucune action claire", "Numéro non cliquable", "Page lente", "Pas de mentions légales visibles", "Images sans description"]) assert.ok(titres.includes(t), t);
+  assert.ok(d.conversion.some((x) => x.titre === "Numéro non cliquable"));
+  assert.equal(/démo/i.test(JSON.stringify(d)), false);
 });
 test("vidéo sans IA : le métier n'est jamais coupé au milieu d'un mot", () => {
   const sc = T.videoSansIARecette("Vidéo pour mon studio de yoga et de méditation, cours débutants le samedi");

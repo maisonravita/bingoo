@@ -39,7 +39,12 @@ export default function BriefExplorer({item,scope,workspace,user,close}){
     <label>Format<select className="mb-3 block w-full rounded-xl border p-3" value={kind} onChange={e=>{choose(e.target.value);notify("")}}><option value="site">Site web</option><option value="saas">Logiciel SaaS</option></select></label>
     <label>Mon projet<textarea rows={7} maxLength={1500} className="block w-full rounded-xl border p-3" value={text} onChange={e=>{edit(e.target.value);notify("")}}/></label>
     <p role="status" className="my-2 text-sm">{text.trim().length<10?"Décris ton projet en dix caractères minimum.":status}</p>
-    <p className="my-3 text-sm">La création peut consommer tes crédits. Aucun site ne sera publié automatiquement.</p>
-    <div className="flex flex-wrap gap-2">{[[false,"Enregistrer"],["chat","En parler à Mingoo"],["studio","Créer ou reprendre dans le Studio"]].map(([mode,label])=><button type="button" className={"rounded-xl border px-3 py-3 disabled:opacity-50 "+(mode==="studio"?"bg-blue-700 text-white":"")} key={label} disabled={text.trim().length<10} onClick={()=>save(mode)}>{label}</button>)}</div>
+    {item.domaine&&<div className="my-3 rounded-2xl bg-[#EEF5FF] p-3 text-sm">
+      <p className="font-semibold">Pour une version fidèle à ce concept : ton IA construit, Bingoo! met en ligne.</p>
+      <p className="mt-1">Claude, ChatGPT ou Le Chat lisent la fiche de {item.nom||item.domaine} dans Bingoo! et construisent ta version écran par écran.</p>
+      <button type="button" className="mt-2 rounded-xl bg-[#0B1B33] px-3 py-2.5 font-semibold text-white" onClick={()=>nav("/explorer/connecteur?saas="+encodeURIComponent(item.domaine)+"&nom="+encodeURIComponent(item.nom||""))}>Construire avec mon IA</button>
+    </div>}
+    <p className="my-3 text-sm">Dans Bingoo!, ta version part du modèle le plus proche : tu vérifies le modèle et le nom, puis elle s’ouvre dans le Studio avec une adresse bingoo.fr. Relis-la avant d’en partager le lien.</p>
+    <div className="flex flex-wrap gap-2">{[[false,"Enregistrer"],["chat","En parler à Mingoo"],["studio","Créer dans Bingoo!"]].map(([mode,label])=><button type="button" className={"rounded-xl border px-3 py-3 disabled:opacity-50 "+(mode==="studio"?"bg-blue-700 text-white":"")} key={label} disabled={text.trim().length<10} onClick={()=>save(mode)}>{label}</button>)}</div>
   </dialog>
 }
