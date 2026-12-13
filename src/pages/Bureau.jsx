@@ -143,7 +143,9 @@ export default function Bureau() {
   const nomProjet = projet?.nom || projet?.metier || null;
   const enLigne = projet?.slug && ["pret", "ouvert"].includes(projet.statut);
 
-  const prenom = String(session?.user?.user_metadata?.first_name ?? session?.user?.user_metadata?.full_name ?? session?.user?.user_metadata?.name ?? "").trim().split(/\s+/)[0] ?? "";
+  const meta = session?.user?.user_metadata ?? {};
+  const prenom = (() => { const n = String(meta.first_name ?? meta.prenom ?? meta.full_name ?? meta.name ?? "").trim().split(/\s+/)[0];
+    if (n) return n; const e = String(session?.user?.email ?? "").split("@")[0].split(/[._-]/)[0]; return /^[a-zà-ÿ]{2,20}$/i.test(e) ? e[0].toUpperCase() + e.slice(1).toLowerCase() : ""; })();
   const resume = (() => { const a = r.absence, bouts = [];
     if (a.prospects) bouts.push(`${a.prospects} prospect${a.prospects > 1 ? "s" : ""} trouvé${a.prospects > 1 ? "s" : ""}`);
     if (a.fournisseurs) bouts.push(`${a.fournisseurs} fournisseur${a.fournisseurs > 1 ? "s" : ""} comparé${a.fournisseurs > 1 ? "s" : ""}`);
@@ -233,9 +235,9 @@ export default function Bureau() {
     <div className="flex w-full flex-col gap-4 py-3">
       <div className="relative overflow-hidden rounded-[28px] border border-white/40 shadow-[0_30px_80px_-50px_rgba(0,30,80,.6)]" style={{ background: CIEL }}>
         <div className="absolute inset-0 bg-gradient-to-b from-[#0B3F8F]/20 via-transparent to-[#0B3F8F]/30" aria-hidden />
-        <div className="relative grid gap-5 p-4 sm:p-6 lg:grid-cols-[1fr_340px] 2xl:grid-cols-[280px_1fr_360px]">
+        <div className="relative grid gap-5 p-4 sm:p-6 lg:grid-cols-[1fr_340px] xl:grid-cols-[250px_1fr_340px]">
           {/* Mon entreprise : le projet en ligne, les intégrations, l'impact */}
-          <div className="order-3 grid content-start gap-3 lg:col-span-2 lg:grid-cols-3 2xl:order-none 2xl:col-span-1 2xl:grid-cols-1">
+          <div className="order-3 grid content-start items-start gap-3 lg:col-span-2 lg:grid-cols-3 xl:order-none xl:col-span-1 xl:grid-cols-1">
             <section className="overflow-hidden rounded-[22px] bg-white/95 shadow-[0_24px_60px_-30px_rgba(0,30,80,.6)] backdrop-blur-md">
               <div className="flex items-center justify-between px-4 pt-3.5"><h2 className="text-[16px] font-semibold text-[#0B1B33]">Mon entreprise</h2>
                 <button onClick={() => nav(projet ? "/explorer/atelier" : "/explorer/idee")} className="text-[13.5px] font-semibold text-[#1765E8]">{projet ? "Studio" : "Créer"}</button></div>
@@ -298,7 +300,7 @@ export default function Bureau() {
                 )}
               </form>
               <div className="mt-4 flex flex-wrap justify-center gap-2">
-                {RACCOURCIS.map((c) => (
+                {RACCOURCIS.filter((c) => ["site", "saas", "prospection", "fournisseurs"].includes(c.id) || c.id === raccourci).map((c) => (
                   <button key={c.id} onClick={() => choisir(c.id)} aria-pressed={raccourci === c.id}
                     className={`rounded-full px-3.5 py-2 text-[14px] font-semibold shadow-[0_8px_20px_-12px_rgba(0,20,60,.7)] backdrop-blur-md transition ${raccourci === c.id ? "bg-white text-[#0B1B33]" : "bg-[#0B1B33]/55 text-white hover:bg-[#0B1B33]/75"}`}>{c.titre}</button>
                 ))}
@@ -356,12 +358,12 @@ export default function Bureau() {
           </aside>
 
           {/* Applications : une seule ligne */}
-          <nav ref={refDock} aria-label="Applications" className="order-2 lg:col-span-2 2xl:order-none 2xl:col-span-3">
+          <nav ref={refDock} aria-label="Applications" className="order-2 lg:col-span-2 xl:order-none xl:col-span-3">
             <div className="mx-auto flex w-fit max-w-full items-end gap-1 overflow-x-auto rounded-[24px] bg-white/55 px-3 pb-2 pt-3 shadow-[0_16px_40px_-20px_rgba(0,30,80,.55)] ring-1 ring-white/60 backdrop-blur-xl">
               {APPS.map((a, i) => a === null ? <span key={i} className="mx-1 mb-6 h-9 w-px shrink-0 self-center bg-[#0B1B33]/15" aria-hidden /> : (
-                <button key={a[0]} onClick={a[4]} className="group relative flex w-[66px] shrink-0 flex-col items-center gap-1.5 rounded-xl px-0.5 py-0.5">
+                <button key={a[0]} onClick={a[4]} className="group relative flex w-[76px] shrink-0 flex-col items-center gap-1.5 rounded-xl px-0.5 py-0.5">
                   <Tuile d={a[1]} de={a[2]} a={a[3]} />
-                  <span className="whitespace-nowrap text-center text-[12.5px] font-semibold text-[#0B1B33]">{a[0]}</span>
+                  <span className="max-w-full truncate text-center text-[12px] font-semibold text-[#0B1B33]">{a[0]}</span>
                   {!!a[5] && <span className="absolute right-1 top-[-4px] grid h-5 min-w-5 place-items-center rounded-full bg-[#E5484D] px-1 text-[11.5px] font-bold text-white ring-2 ring-white">{a[5]}</span>}
                 </button>
               ))}
