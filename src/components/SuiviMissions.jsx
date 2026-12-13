@@ -1,3 +1,4 @@
+import ResultatsMission from "./ResultatsMission";
 import ProspectsMission from "./ProspectsMission";
 import MessagesMission from "./MessagesMission";
 import {useEffect,useRef,useState} from "react";
@@ -49,6 +50,7 @@ export default function SuiviMissions({workspace,back,submit,openStudio}) {
           <p className="whitespace-pre-wrap text-sm font-normal leading-6">{m.report}</p>
           <ol className="mt-3 space-y-2 border-l pl-3">{m.history.map((h,i)=><li key={i} className="text-sm font-normal"><span className="block text-xs text-slate-500">{date(h.at)} · {h.ok?"Réussi":"À vérifier"}</span>{h.text}</li>)}</ol>
         </details>
+        <ResultatsMission cards={m.cards}/>
         <ProspectsMission mission={m} openStudio={openStudio} disabled={disabled}/>
         <MessagesMission mission={m} disabled={disabled} save={refresh}/>
         {m.demos&&<button type="button" disabled={disabled} className={btn+" text-blue-700"} onClick={()=>submit("Démos mission "+m.id)}>Préparer les démos privées</button>}

@@ -1,3 +1,4 @@
+import { missionCards } from "../_shared/mission-cards.ts";
 import { prospectCards } from "../_shared/mingoo-prospect-cards.ts";
 // Fonction « v » : missions Mingoo v2 (travail pendant l'absence du membre).
 //   POST /v/tick        passage programmé toutes les 10 min (clé cron)
@@ -77,7 +78,7 @@ Deno.serve(wrap(async (req) => {
       const config=KINDS[m.kind];
       const done=new Set(m.journal.filter(e=>e.ok).map(e=>e.step));
       const prospects=m.kind==="prospection"?prospectCards(Array.isArray(m.results.prospects)?m.results.prospects:[],(m.results.cadre as {secteur?:string})?.secteur):[];
-      return {prospects,id:m.id,version:row.updated_at,title:config.label,objective:m.objective,state:m.state,
+      return {cards:missionCards(m.kind,m.results),prospects,id:m.id,version:row.updated_at,title:config.label,objective:m.objective,state:m.state,
         steps:config.steps.map(key=>({key,done:done.has(key)})),spent:m.spent_eur,max:m.max_eur,
         messages:Array.isArray(m.results.demandes)?m.results.demandes.map(d=>({
           fournisseur:d.fournisseur,contact:d.contact,objet:d.objet,message:d.message,statut:d.statut,envoyee_at:d.envoyee_at,

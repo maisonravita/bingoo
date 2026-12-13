@@ -1,3 +1,5 @@
+import ResultatsMission from "../components/ResultatsMission";
+import { missionCards } from "../../supabase/functions/_shared/mission-cards.ts";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { fn, supabase } from "../lib/supabase";
@@ -88,6 +90,8 @@ function Demandes({ m, agir, occupe }) {
 
 function Resultats({ m }) {
   const r = m.results ?? {};
+  const cards=missionCards(m.kind,r);
+  if(cards.length)return <ResultatsMission cards={cards} simulated={m.simulated}/>;
   const lignes = [
     ...(r.fournisseurs ?? []).map((f) => [f.nom, [f.pays, f.prix_unitaire ? `${f.prix_unitaire} €/u` : null, f.moq ? `min. ${f.moq}` : null, f.delai_jours ? `${f.delai_jours} j` : null].filter(Boolean).join(" · "), f.source]),
     ...(r.prospects ?? []).map((p) => [p.nom, [p.ville, p.besoin, p.tarif ? `${p.tarif.prix} € HT${p.tarif.repere ? " (prix repère)" : ""}` : null].filter(Boolean).join(" · "), p.source]),
