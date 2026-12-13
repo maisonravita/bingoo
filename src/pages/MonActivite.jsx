@@ -1,4 +1,5 @@
 import ResultatsMission from "../components/ResultatsMission";
+import MingooAds from "../components/MingooAds";
 import { missionCards } from "../../supabase/functions/_shared/mission-cards.ts";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -88,8 +89,9 @@ function Demandes({ m, agir, occupe }) {
   );
 }
 
-function Resultats({ m }) {
+function Resultats({ m, ws, erreur }) {
   const r = m.results ?? {};
+  if (m.kind === "publicites") return <MingooAds m={m} ws={ws} erreur={erreur} />;
   const cards=missionCards(m.kind,r);
   if(cards.length)return <ResultatsMission cards={cards} simulated={m.simulated}/>;
   const lignes = [
@@ -117,13 +119,6 @@ function Mission({ m, agir, occupe, ws }) {
   const [ouvert, setOuvert] = useState(m.state === "active" || (m.results?.demandes ?? []).some((d) => d.statut === "a_valider"));
   const [etat, cls] = ETATS[m.state] ?? [m.state, "bg-white/10"];
   const dernier = (m.journal ?? []).at(-1);
-  const exporter = async () => {
-    try {
-      const r = await fn("v/export-pubs", { workspace_id: ws.id, mission_id: m.id });
-      const url = URL.createObjectURL(new Blob([r.csv], { type: "text/csv;charset=utf-8" }));
-      const a = Object.assign(document.createElement("a"), { href: url, download: r.fichier }); a.click(); URL.revokeObjectURL(url);
-    } catch (e) { agir.erreur(e); }
-  };
   return (
     <article className="rounded-2xl border border-white/10 bg-[#1C1C20] p-5">
       <button className="flex w-full flex-wrap items-start justify-between gap-3 text-left" onClick={() => setOuvert(!ouvert)} aria-expanded={ouvert}>
@@ -140,14 +135,13 @@ function Mission({ m, agir, occupe, ws }) {
       </div>
       {dernier && <p className="mt-2 text-[14px] text-[#C9C9CF]">{dernier.ok === false ? "Dernier passage (à reprendre) : " : "Dernier passage : "}{dernier.text}</p>}
       {ouvert && <>
-        <Resultats m={m} />
+        <Resultats m={m} ws={ws} erreur={agir.erreur} />
         <Demandes m={m} agir={agir} occupe={occupe} />
       </>}
       <div className="mt-4 flex flex-wrap gap-2">
         {m.state === "active" && <button className={sombre} disabled={occupe} onClick={() => agir("piloter", { mission_id: m.id, op: "pause" }, "Mission en pause.")}>Mettre en pause</button>}
         {m.state === "pause" && <button className={clair} disabled={occupe} onClick={() => agir("piloter", { mission_id: m.id, op: "reprendre" }, "Mission reprise.")}>Reprendre</button>}
         {["active", "pause"].includes(m.state) && <button className={sombre} disabled={occupe} onClick={() => confirm("Arrêter définitivement cette mission ?") && agir("piloter", { mission_id: m.id, op: "arreter" }, "Mission arrêtée.")}>Arrêter</button>}
-        {m.kind === "publicites" && (m.results?.pubs ?? []).length > 0 && <button className={sombre} onClick={exporter}>Télécharger pour Meta (CSV)</button>}
         {!ouvert && <button className={sombre} onClick={() => setOuvert(true)}>Voir les résultats</button>}
       </div>
     </article>

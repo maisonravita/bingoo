@@ -1366,8 +1366,8 @@ export function Chantier({ ws, nav, init, atelier = false, reportKey }) {
                     : <p className="mt-1.5 opacity-70">Tout ce que tu as décrit est couvert.</p>}
                 </div>}
                 {ws?.plan === "essai" && <div className="mt-3 rounded-xl border-2 border-[#1765E8]/40 bg-[#FFF4EE] p-3.5 text-[13.5px]">
-                  <p><b>Il est à toi, offert.</b> Pour le faire évoluer en discutant avec moi : <b>Essentiel, 14,99 € par mois</b>. 30 modifications et 5 vidéos motion design par mois pour le faire connaître. Sans engagement.</p>
-                  <button onClick={() => nav("/abonnement")} className="mt-2.5 rounded-lg bg-[#1765E8] px-3.5 py-2 text-[13px] font-bold text-white">Passer à Essentiel</button>
+                  <p><b>Il est à toi, offert.</b> Pour le faire évoluer en discutant avec moi : <b>Student, 9,99 € par mois</b> avec l'e-mail de ton école, ou <b>Entrepreneur, 19,99 € par mois</b> (ton nom de domaine, sans le badge). Sans engagement.</p>
+                  <button onClick={() => nav("/abonnement")} className="mt-2.5 rounded-lg bg-[#1765E8] px-3.5 py-2 text-[13px] font-bold text-white">Voir les offres</button>
                 </div>}
                 <p className="mt-1.5">Dis-moi ce que tu veux changer, en une phrase.</p>
                 <div className="mt-3 flex flex-wrap gap-1.5">{(estSite ? IDEES_SITE : IDEES_SAAS).map((x) => <button key={x} onClick={() => { setEcran(""); envoyer(x); }} disabled={occupe} className="rounded-full border border-line bg-white px-3 py-1.5 text-[12.5px] font-medium hover:border-ink-faint disabled:opacity-50">{x}</button>)}</div>
@@ -1787,7 +1787,7 @@ function QuotaAtteint({ plan, nav, erreur }) {
   if (GRATUITS.includes(plan)) return (
     <div className="rounded-xl border border-[#1765E8]/30 bg-[#F1F6FF] p-3">
       <p className="font-semibold">Les modifications gratuites sont terminées.</p>
-      <p className="mt-1 text-[13.5px] text-ink-soft">Avec <b>Essentiel</b>, tu as <b>1 000 crédits d'usage par mois</b> (30 modifications et 5 vidéos), ton site en ligne à ton nom, pour 14,99 € HT par mois, sans engagement.</p>
+      <p className="mt-1 text-[13.5px] text-ink-soft">Avec une offre payante, Mingoo modifie ton site pour toi chaque mois : <b>30 modifications et 5 vidéos avec Student</b> (9,99 €), <b>60 et 10 avec Entrepreneur</b> (19,99 €). Prix TTC, sans engagement.</p>
       <div className="mt-2.5 flex flex-wrap gap-2">
         <button onClick={() => nav("/abonnement")} className="rounded-lg bg-[#1765E8] px-3.5 py-2 text-[13px] font-semibold text-white">Prendre un abonnement</button>
       </div>
@@ -1797,15 +1797,15 @@ function QuotaAtteint({ plan, nav, erreur }) {
     <div className="rounded-xl border border-[#1765E8]/30 bg-[#FFF6F1] p-3">
       <p className="font-semibold">{/crédit/.test(erreur) && !/modifications/.test(erreur) ? "Plus de modifications ni de crédits ce mois-ci." : "Tu as utilisé toutes tes modifications du mois."}</p>
       {pro ? <p className="mt-1 text-[13.5px] text-ink-soft">Continue tout de suite avec des crédits (25 crédits par modification), ou attends le 1er du mois.</p>
-        : <p className="mt-1 text-[13.5px] text-ink-soft">Passe à <b>Pro</b> : <b>4 250 crédits d'usage par mois</b> au lieu de 1 000, pour 39,99 € HT par mois. Tu gardes ton SaaS et ta durée, la différence est facturée au prorata. Ou continue avec des crédits.</p>}
+        : <p className="mt-1 text-[13.5px] text-ink-soft">Passe à l'offre du dessus : <b>60 modifications par mois avec Entrepreneur</b> (19,99 €), 120 avec Business (39,99 €). Tu gardes ton projet, la différence est facturée au prorata. Ou continue avec des crédits.</p>}
       <div className="mt-2.5 flex flex-wrap gap-2">
-        {!pro && <button onClick={() => nav("/abonnement#lancer-pro")} className="rounded-lg bg-[#1765E8] px-3.5 py-2 text-[13px] font-semibold text-white">Passer à Pro</button>}
+        {!pro && <button onClick={() => nav("/abonnement")} className="rounded-lg bg-[#1765E8] px-3.5 py-2 text-[13px] font-semibold text-white">Voir les offres</button>}
         <button onClick={() => nav("/abonnement")} className="rounded-lg border border-line bg-white px-3.5 py-2 text-[13px] font-semibold">Recharger des crédits</button>
       </div>
     </div>
   );
 }
-const estErreurQuota = (e) => /modifications (du|de ton) mois|Il te faut [\d  ]+ crédit|offre gratuite|choisis? (?:la )?formule|formules Essentiel et Pro|construise ou modifie|comprise dans les formules/i.test(String(e ?? ""));
+const estErreurQuota = (e) => /modifications (du|de ton) mois|Il te faut [\d  ]+ crédit|offre gratuite|choisis? (?:la )?formule|formules Essentiel et Pro|offres payantes|choisis une offre|construise ou modifie|comprise dans les formules/i.test(String(e ?? ""));
 const Moi = ({ children }) => <div className="ml-10 flex justify-end"><p className="rounded-2xl rounded-br-md bg-[#F1EFEA] px-3.5 py-2.5 text-[14.5px] leading-snug">{children}</p></div>;
 const Bingoo = ({ children }) => (
   <div className="rise flex gap-2.5">

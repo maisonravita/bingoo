@@ -8,6 +8,7 @@ import { prospectCards } from "../_shared/mingoo-prospect-cards.ts";
 //   POST /v/demande     modifier, valider ou refuser une demande de devis préparée (session du membre ; aucun envoi ici)
 //   POST /v/explorer-accueil  accueil Explorer calculé sur les revenus vérifiés { workspace_id, categorie?, pays?, anciennete?, revenu_min?, metier?, pitch?, objectif? }
 //   POST /v/explorer-fiche    fiche d'une entreprise vérifiée { workspace_id, domaine }
+//   POST /v/site-controle     contrôle sans IA d'une page publique { workspace_id, url }
 //   POST /v/explorer    recherche Explorer { workspace_id, type, q, budget?, lieu? } (session du membre)
 //   POST /v/connecteurs registre et état des connecteurs de l'espace { workspace_id } (session du membre)
 //   POST /v/envoyer     envoie une demande de devis VALIDÉE depuis la boîte du membre { workspace_id, mission_id, index }
@@ -119,6 +120,21 @@ Deno.serve(wrap(async (req) => {
       },
     });
   }
+  if (name === "site-controle") {
+    const { ws } = await requireMember(req, b.workspace_id);
+    let u: URL;
+    try { u = new URL(String(b.url ?? "")); } catch { throw new HttpError(400, "Adresse invalide."); }
+    if (!/^https?:$/.test(u.protocol)) throw new HttpError(400, "Adresse invalide.");
+    await quota(ws.id, "site_controle", 20, 1, true);
+    const { safeFetchText } = await import("../_shared/safefetch.ts");
+    const { controlerSite } = await import("../_shared/controle-site.ts");
+    const t0 = Date.now();
+    const r = await safeFetchText(u.toString(), { headers: { "user-agent": "Mozilla/5.0 (compatible; Bingoo/1.0; +https://bingoo.fr)", accept: "text/html" } }, 2_000_000, 15000);
+    const ms = Date.now() - t0;
+    if (!r.ok || !/html/i.test(r.type) || r.text.length < 200) throw new HttpError(422, r.status ? `Le site a répondu ${r.status} : la page n'a pas pu être lue.` : "La page n'a pas pu être lue (adresse introuvable ou site trop lent).");
+    await log(ws.id, "site_controle", u.hostname);
+    return json({ url: r.url, ...controlerSite(r.text, r.url, ms, r.text.length) });
+  }
   if (name === "explorer") {
     const { ws } = await requireMember(req, b.workspace_id);
     let d: Demande;
@@ -160,7 +176,8 @@ Deno.serve(wrap(async (req) => {
     if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(d) || d.length > 120) throw new HttpError(400, "Adresse invalide.");
     const { data, error } = await admin.rpc("explorer_fiche_v2", { d });
     if (error) throw new HttpError(500, "Fiche indisponible pour le moment.");
-    if (!data) throw new HttpError(404, "Entreprise introuvable.");
+    const { horsExplorer } = await import("../_shared/explorer-accueil.ts");
+    if (!data || horsExplorer(data)) throw new HttpError(404, "Entreprise introuvable.");
     return json(data);
   }
   if (name === "connecteurs") {

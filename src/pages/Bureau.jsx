@@ -208,14 +208,18 @@ function DiagnosticSite({ url, workspace, fond, fermer, clients, publicite }) {
   const [reel, setReel] = useState(false);
   const [diagnosticReel, setRapport] = useState(null);
   const [brouillonExemple, setBrouillonExemple] = useState(false);
-  const rapport = reel ? diagnosticReel : {
-    resume: "Découvre comment Mingoo présente un diagnostic.",
-    perimetre: "Scénario fictif. La page de ton site n’a pas été analysée.",
-    priorites: [{ titre: "Rendre la demande de démo plus visible", detail: "Dans cet exemple, le visiteur doit chercher comment demander une démo.", source: url, action: "Ajouter un bouton de démo visible dès l’accueil.", verification: "Sur mobile, vérifier que le bouton ouvre la bonne page." }],
-    pointsForts: [{ titre: "Une offre spécialisée", detail: "Exemple : le site explique clairement à quel métier il s’adresse." }],
-    conversion: [{ titre: "Accès à la démo", detail: "Exemple : vérifier le nombre d’étapes pour accéder au formulaire." }],
-    concurrents: [{ titre: "Comparaison illustrative", detail: "Exemple : repérer où les concurrents présentent leur démo et tester un emplacement adapté à ton site." }],
-    publicite: [{ titre: "Un message à tester", detail: "Exemple : une annonce axée sur le gain de temps." }],
+  // Sans IA : un contrôle réel de la page (v/site-controle), jamais un exemple inventé (simulation du 13 déc.)
+  const [controle, setControle] = useState(null), [erreurControle, setErreurControle] = useState("");
+  useEffect(() => {
+    if (reel || controle) return;
+    let fini = false;
+    fn("v/site-controle", { workspace_id: workspace, url }).then((c) => { if (!fini) setControle(c); }, (x) => { if (!fini) setErreurControle(x?.message ?? "La page n'a pas pu être lue."); });
+    return () => { fini = true; };
+  }, [reel, controle, url, workspace]);
+  const rapport = reel ? diagnosticReel : controle && {
+    resume: controle.resume,
+    perimetre: `Contrôle automatique de la page, sans IA : ${controle.points} points vérifiés sur la vraie page. Les concurrents et les publicités demandent l’analyse complète de Mingoo.`,
+    priorites: controle.aCorriger, pointsForts: controle.ok, conversion: controle.conversion, concurrents: [], publicite: [],
   };
   const [erreur, setErreur] = useState("");
   const [essai, setEssai] = useState(0);
@@ -248,9 +252,9 @@ Consulte d'abord cette URL publique avec lire_lien. Objectif du propriétaire : 
   const [briefOuvert, setBriefOuvert] = useState(false);
   const [copie, setCopie] = useState("");
   const page = new URL(url);
-  const priorite = rapport?.priorites?.find?.((ligne) => typeof ligne?.titre === "string" && publicSite(typeof ligne.source === "string" ? ligne.source : "") && new URL(ligne.source).origin === page.origin);
+  const priorite = rapport?.priorites?.find?.((ligne) => typeof ligne?.titre === "string" && publicSite(typeof ligne.source === "string" ? ligne.source : "") && new URL(ligne.source).hostname.replace(/^www\./, "") === page.hostname.replace(/^www\./, ""));
   const brief = priorite ? [
-    ...(reel ? [] : ["EXEMPLE FICTIF — aucune analyse du site"]),
+    ...(reel ? [] : ["Constat du contrôle automatique Bingoo! (sans IA)"]),
     "Objectif : " + objectifs[objectif],
     "Page : " + priorite.source,
     "Constat : " + (priorite.detail ?? ""),
@@ -269,7 +273,7 @@ Consulte d'abord cette URL publique avec lire_lien. Objectif du propriétaire : 
           <strong>{ligne.titre}</strong><p>{ligne.detail}</p>
           {source && <a className="text-blue-700 underline" href={source} target="_blank" rel="noopener noreferrer">Voir la source</a>}
         </li>;
-      })}</ul> : <p className="mt-2 text-sm text-slate-600">Données insuffisantes.</p>}
+      })}</ul> : <p className="mt-2 text-sm text-slate-600">{reel ? "Données insuffisantes." : ["concurrents", "publicite"].includes(cle) ? "Cette partie demande l’analyse complète par Mingoo." : "Rien à signaler sur ce point."}</p>}
     </article>;
   };
   return <section className="min-h-[75vh] rounded-[28px] p-3 sm:p-8" style={{ background: fond }}>
@@ -292,10 +296,10 @@ Consulte d'abord cette URL publique avec lire_lien. Objectif du propriétaire : 
         </label>
       </header>
       <div className="mb-5 flex flex-wrap items-center gap-3 text-sm">
-        <strong>{reel ? "Analyse de ton site" : "Exemple interactif · sans crédit IA"}</strong>
+        <strong>{reel ? "Analyse complète par Mingoo" : "Contrôle automatique · sans IA"}</strong>
         <button type="button" className="text-blue-700 underline" onClick={() => {
           setReel(!reel); setRapport(null); setErreur(""); setBriefOuvert(false); setCopie(""); setBrouillonExemple(false);
-        }}>{reel ? "Revenir à l’exemple" : "Lancer l’analyse IA"}</button>
+        }}>{reel ? "Revenir au contrôle automatique" : "Analyse complète par Mingoo"}</button>
       </div>
       <div className="grid items-center gap-7 md:grid-cols-2">
         <div>
@@ -304,10 +308,11 @@ Consulte d'abord cette URL publique avec lire_lien. Objectif du propriétaire : 
           {rapport && <p className="mt-3 text-slate-700">{priorite?.detail || rapport.resume}</p>}
           {priorite && <div className="mt-5 flex flex-wrap items-center gap-4">
             <button type="button" onClick={() => { setBriefOuvert(!briefOuvert); setCopie(""); }} aria-expanded={briefOuvert} className="rounded-xl bg-blue-700 px-4 py-3 font-semibold text-white">Préparer la modification</button>
-            <a href={priorite.source} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-blue-700 underline">{reel ? "Voir le constat" : "Ouvrir mon site"}</a>
+            <a href={priorite.source} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-blue-700 underline">{reel ? "Voir le constat" : "Ouvrir la page"}</a>
           </div>}
-          {!rapport && (erreur ? <div className="mt-5"><p role="alert">{erreur}</p><button type="button" className="mt-2 font-semibold text-blue-700" onClick={() => { setErreur(""); setEssai((n) => n + 1); }}>Réessayer</button></div> :
-            <p className="mt-5" role="status">Mingoo examine les pages publiques de ton site.</p>)}
+          {!rapport && !reel && (erreurControle ? <p className="mt-5" role="alert">{erreurControle}</p> : <p className="mt-5" role="status">Bingoo! lit ta page et vérifie les points qui font venir des clients…</p>)}
+          {!rapport && reel && (erreur ? <div className="mt-5"><p role="alert">{erreur}</p><button type="button" className="mt-2 font-semibold text-blue-700" onClick={() => { setErreur(""); setEssai((n) => n + 1); }}>Réessayer</button></div> :
+            <p className="mt-5" role="status">Mingoo examine les pages publiques de ton site (une à deux minutes).</p>)}
         </div>
         <figure className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
           <figcaption className="px-4 py-2 text-sm text-slate-600">Capture de la page publique</figcaption>
@@ -331,18 +336,17 @@ Consulte d'abord cette URL publique avec lire_lien. Objectif du propriétaire : 
         {onglet === "Diagnostic" && <>
           {typeof rapport.perimetre === "string" && <p className="mt-4 text-sm text-slate-600">{rapport.perimetre}</p>}
           {RUBRIQUES_DIAGNOSTIC.slice(0, 3).map(afficherRubrique)}
-          <button type="button" className="mt-4 font-semibold text-blue-700 underline" onClick={() => reel ? clients(url) : setOnglet("Concurrents")}>{reel ? "Trouver des clients" : "Découvrir la comparaison"}</button>
+          <button type="button" className="mt-4 font-semibold text-blue-700 underline" onClick={() => clients(url)}>Trouver des clients</button>
         </>}
         {onglet === "Concurrents" && afficherRubrique(RUBRIQUES_DIAGNOSTIC[3])}
         {onglet === "Publicités" && <>
           {afficherRubrique(RUBRIQUES_DIAGNOSTIC[4])}
-          <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={(event) => { event.preventDefault(); if (reel) publicite(url, budget); else setBrouillonExemple(true); }}>
+          <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={(event) => { event.preventDefault(); publicite(url, budget); }}>
             <label className="flex flex-col gap-1 text-sm">Budget pub mensuel (€)
               <input type="number" min="1" value={budget} onChange={(event) => setBudget(event.target.value)} className="w-36 rounded-lg border border-slate-300 p-2" />
             </label>
             <button className="rounded-xl bg-blue-700 px-4 py-2 font-semibold text-white">Préparer un brouillon publicitaire</button>
           </form>
-          {!reel && brouillonExemple && <p className="mt-4 rounded-lg bg-slate-50 p-3 text-sm" role="status">Exemple d’annonce : « Gagnez du temps sur vos missions. Découvrez la démo. » Budget mensuel : {budget ? budget + " €" : "à définir"}. Aucune diffusion.</p>}
         </>}
       </>}
     </div>
@@ -372,7 +376,7 @@ export default function Bureau() {
       nav(arrival.pathname+arrival.search,{replace:true,state:rest});
     }
   },[arrival,nav]);
-  const [texte, setTexte] = useState(()=>firstText(arrival.state,ws?.id,session?.user?.id)), [raccourci, setRaccourci] = useState(null), [pas, setPas] = useState(2), [envoi, setEnvoi] = useState(false), [pj, setPj] = useState([]);
+  const [texte, setTexte] = useState(()=>firstText(arrival.state,ws?.id,session?.user?.id)), [raccourci, setRaccourci] = useState(null), [modeIdee, setModeIdee] = useState(false), [pas, setPas] = useState(2), [envoi, setEnvoi] = useState(false), [pj, setPj] = useState([]);
   const [onglet, setOnglet] = useState("traiter"), [occupe, setOccupe] = useState(false), [toutes, setToutes] = useState(false), [glisse, setGlisse] = useState(false);
   const [objectif, setObjectif] = useState(ws?.profile?.objectif ?? null);
   const [epingles, setEpingles] = useState(() => { try { return JSON.parse(localStorage.getItem(EPINGLES) ?? "null"); } catch { return null; } });
@@ -470,7 +474,6 @@ export default function Bureau() {
     const lignes = [];
     if (faits.length) lignes.push(`J'ai ${faits.length > 1 ? faits.slice(0, -1).join(", ") + " et " + faits.at(-1) : faits[0]} pendant ton absence.`);
     else if (r.enCours.length) lignes.push(stale?"Dernier relevé disponible.":travaille?"Tu peux suivre mes actions dans le journal.":"Tes missions sont en pause.");
-    if (suggestion && a.pistes && new Date(suggestion.m.updated_at).getTime() > depuis) lignes.push(`Une opportunité mérite particulièrement ton attention : « ${visible.titre} ».`);
     return lignes;
   })();
   const aDesResultats = phrases.length > 0 && (r.absence.prospects || r.absence.propositions || r.absence.fournisseurs || r.pistes.length);
@@ -505,12 +508,14 @@ export default function Bureau() {
   const creerVersionSite = (url) => {
     versMingoo(`Je possède ou gère cette page publique : ${url}. Je veux créer une nouvelle version originale et modifiable dans Bingoo Studio, en m’appuyant sur cette page comme référence. Commence impérativement par appeler lire_lien sur cette URL exacte. Si elle est inaccessible, explique-le et ne prépare pas de création. À partir du contenu réellement observé, appelle preparer_creation avec type « site » et une description complète de la nouvelle version. Conserve les informations factuelles visibles et la fonction du site ; propose une direction visuelle distincte. N’affirme pas que tu modifies le site externe. Ne lance pas la construction : affiche seulement le bouton du Studio pour que je puisse décider. Le site d’origine reste intact.`);
   };
+  // « J'ai une idée » (simulation du 13 déc.) : l'idée part vers la page Idée, qui construit aussi sans IA,
+  // au lieu du chat (bloqué quand l'IA est en pause). Le clic se voit : la barre change de consigne.
   const preparerIdee = () => {
-    setRaccourci(null);
+    setRaccourci(null); setModeIdee(true);
     setTimeout(() => refZone.current?.focus(), 0);
   };
   const preparerAnalyseSite = () => {
-    setRaccourci(null);
+    setRaccourci(null); setModeIdee(false);
     setTexte("Analyse mon site : ");
     setTimeout(() => {
       const z = refZone.current;
@@ -564,6 +569,15 @@ export default function Bureau() {
     }
     const pieces = pj.filter((p) => p.statut === "ok").map(({ path, name, type, size }) => ({ path, name, type, size }));
     if (!t && !pieces.length) { refZone.current?.focus(); return; }
+    if (modeIdee && !pieces.length && !/^https?:\/\//i.test(t)) {
+      if (t.length < 12) { toast("Décris ton idée en une phrase : ce que tu proposes, à qui, où.", "bad"); refZone.current?.focus(); return; }
+      const s = t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      const type = /\b(video|pub video|clip|spot)\b/.test(s) ? "video" : /\b(logiciel|saas|appli|application|outil|plateforme|crm)\b/.test(s) ? "saas" : "site";
+      try { localStorage.setItem("bingoo-idee", JSON.stringify({ texte: t.slice(0, 1000), type, at: Date.now() })); } catch { /* stockage indisponible */ }
+      setModeIdee(false); setTexte("");
+      nav("/explorer/idee");
+      return;
+    }
     versMingoo(t, pieces);
   };
   const agir = async (route, corps, ok) => {
@@ -630,7 +644,7 @@ export default function Bureau() {
       <textarea id="bureau-texte" ref={refZone} value={texte} onChange={(e) => setTexte(e.target.value)} rows={petit ? 2 : 3} maxLength={8000}
         onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) envoyer(e); }}
         onPaste={(e) => { const f = [...(e.clipboardData?.files ?? [])]; if (f.length) { e.preventDefault(); ajouterFichiers(f); } }}
-        placeholder={choix?.aide ?? (petit ? "Demande à Mingoo…" : "Demande n'importe quoi à Mingoo : créer, chercher, trouver des clients… Glisse aussi des fichiers ou des images.")}
+        placeholder={choix?.aide ?? (modeIdee ? "Ton idée en une phrase : ce que tu proposes, à qui, où. Ex. : un site pour mon salon de coiffure à Nantes avec la prise de rendez-vous" : petit ? "Demande à Mingoo…" : "Demande n'importe quoi à Mingoo : créer, chercher, trouver des clients… Glisse aussi des fichiers ou des images.")}
         className="block max-h-[240px] min-h-[72px] w-full resize-none border-0 bg-transparent px-3 py-2.5 text-[17.5px] leading-snug text-[#0B1B33] outline-none placeholder:text-[#8A96A8]" />
       <ApercuSite texte={texte} analyser={analyserSite} creerVersion={creerVersionSite} projetLie={trouverProjetPourUrl} modifierProjet={modifierProjetSite} trouverClients={trouverClientsSite} preparerPublicite={preparerPubliciteSite} />
       <div className="flex flex-wrap items-center gap-1.5 px-1">
@@ -639,7 +653,7 @@ export default function Bureau() {
         <button type="button" onClick={() => refFichier.current?.click()} title="Joindre des fichiers (PDF, Word, Excel, texte)" aria-label="Joindre des fichiers" className="grid h-10 w-10 place-items-center rounded-full border border-[#D9E1EC] text-[#3A4A60] hover:bg-[#F2F6FC]"><Picto d={P.trombone} className="h-5 w-5" /></button>
         <button type="button" onClick={() => refImage.current?.click()} title="Image de référence (style, exemple, capture)" aria-label="Ajouter une image de référence" className="flex h-10 items-center gap-1.5 rounded-full border border-[#D9E1EC] px-2.5 text-[14px] font-medium text-[#3A4A60] hover:bg-[#F2F6FC]"><Picto d={P.image} className="h-5 w-5" /><span className="hidden sm:inline">Image</span></button>
         <button type="button" onClick={ajouterLien} title="Lien de référence (site, page, produit)" aria-label="Ajouter un lien de référence" className="flex h-10 items-center gap-1.5 rounded-full border border-[#D9E1EC] px-2.5 text-[14px] font-medium text-[#3A4A60] hover:bg-[#F2F6FC]"><Picto d={P.lien} className="h-5 w-5" /><span className="hidden sm:inline">Lien</span></button>
-        <VoixStudio dernier={null} ajouter={(t) => setTexte((s) => (s ? s + " " : "") + t)} />
+        <VoixStudio rond dernier={null} ajouter={(t) => setTexte((s) => (s ? s + " " : "") + t)} />
         <button type="submit" disabled={envoi} aria-label={choix?.mission ? "Lancer la mission" : "Envoyer à Mingoo"} className="ml-auto grid h-11 min-w-11 place-items-center rounded-full bg-[#0B1B33] px-3.5 text-[15px] font-semibold text-white transition hover:bg-[#1A2B45] active:scale-95 disabled:opacity-50">
           {choix?.mission ? (envoi ? "Lancement…" : comprises ? "Mettre Mingoo au travail" : "Voir les offres") : "↑"}
         </button>
@@ -755,13 +769,13 @@ export default function Bureau() {
     </div>
   );
 
-  const salutation = (classeTitre, classeTexte) => <>
+  const salutation = (classeTitre, classeTexte, boutonResultats = true) => <>
     <h1 className={classeTitre}>{salut}{prenom ? ` ${prenom}` : ""} <span aria-hidden>👋</span></h1>
     {phrases.length ? phrases.map((p, i) => <p key={i} className={classeTexte}>{p}</p>)
       : <p className={classeTexte}>{obj ? { idee: "Cherchons ensemble ce que tu pourrais lancer.", creer: nomProjet ? `On continue ${nomProjet} ?` : "Qu'est-ce qu'on crée aujourd'hui ?", vendre: "On va te trouver des clients.", diriger: "Voyons ce qui fait avancer ton entreprise aujourd'hui." }[objectif] : "Qu'est-ce qu'on fait aujourd'hui ?"}</p>}
     {demandePrenom}
     <TravailMingoo key={owner} missions={[...r.enCours.filter(m=>m.state==="active"),...r.enCours.filter(m=>m.state==="pause"),...r.finies]} refresh={charger} failed={stale} stamp={snapshot?.stamp} activity={()=>nav("/explorer/activite")}/>
-    {aDesResultats && <button onClick={() => { setOnglet("traiter"); refPanneau.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }} className="mt-2 rounded-full bg-white/90 px-4 py-1.5 text-[14px] font-semibold text-[#0B1B33] shadow-sm hover:bg-white">Voir mes résultats →</button>}
+    {boutonResultats && aDesResultats && <button onClick={() => { setOnglet("traiter"); refPanneau.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }} className="mt-2 rounded-full bg-white/90 px-4 py-1.5 text-[14px] font-semibold text-[#0B1B33] shadow-sm hover:bg-white">Voir mes résultats →</button>}
   </>;
   const logo = (taille) => (
     <span className="relative grid place-items-center" title={travaille ? "Mingoo travaille" : "Mingoo"}>
@@ -896,34 +910,13 @@ export default function Bureau() {
                 </div>
               </> : <p className="px-4 pb-4 pt-1.5 text-[14px] text-[#5B6B80]">{projets === null ? "…" : "Pas encore de projet. Décris ton idée à Mingoo : il crée ton site, ton SaaS ou ta vidéo."}</p>}
             </section>
-            <section className="rounded-[22px] bg-white/95 p-4 shadow-[0_24px_60px_-30px_rgba(0,30,80,.6)] backdrop-blur-md">
-              <div className="flex items-center justify-between"><h2 className="text-[16px] font-semibold text-[#0B1B33]">Impact</h2><button onClick={() => versMingoo("Bilan Impact sur 7 jours")} className="text-[14.5px] font-semibold text-[#1765E8]">Bilan</button></div>
-              <dl className="mt-2 grid grid-cols-3 gap-2 text-center">
-                {[["Prospects", r.prospects.length], ["Envoyés", r.envoyes], ["Missions", r.finies.filter((m) => m.state === "terminee").length]].map(([l, v]) => <div key={l} className="rounded-xl bg-[#F2F6FC] py-2"><dd className="text-[20px] font-bold text-[#0B1B33]">{v}</dd><dt className="text-[13px] font-medium text-[#5B6B80]">{l}</dt></div>)}
-              </dl>
-            </section>
-            <section className="rounded-[22px] bg-white/95 p-4 shadow-[0_24px_60px_-30px_rgba(0,30,80,.6)] backdrop-blur-md">
-              <div className="flex items-center justify-between"><h2 className="text-[16px] font-semibold text-[#0B1B33]">Intégrations</h2><button onClick={() => nav("/explorer/integrations")} className="text-[14.5px] font-semibold text-[#1765E8]">Gérer</button></div>
-              <ul className="mt-2 space-y-1.5">{(connecteurs ?? []).filter((c) => c.connecte || ["gmail", "outlook", "slack"].includes(c.id)).slice(0, 4).map((c) => (
-                <li key={c.id} className="flex items-center gap-2 text-[14px] text-[#0B1B33]"><span className="grid h-7 w-7 place-items-center rounded-lg bg-[#F2F6FC] text-[12px] font-bold text-[#3A4A60]">{String(c.nom ?? c.id)[0].toUpperCase()}</span>{c.nom ?? c.id}
-                  <span className={`ml-auto text-[13.5px] font-semibold ${c.connecte ? "text-[#16A34A]" : "text-[#8A96A8]"}`}>{c.connecte ? "Connecté" : "À connecter"}</span></li>))}
-                {connecteurs === null && <li className="text-[14px] text-[#8A96A8]">…</li>}</ul>
-            </section>
           </div>
 
           {/* Mingoo */}
           <div className="flex min-w-0 flex-col">
-            <div className="flex items-center justify-between gap-2">
-              <button onClick={() => setVisite(0)} className="whitespace-nowrap rounded-full bg-[#0B1B33]/55 px-3.5 py-1.5 text-[14px] font-semibold text-white backdrop-blur-md hover:bg-[#0B1B33]/70">Comment ça marche</button>
-              <div className="flex items-center gap-2">
-                {obj && <button onClick={() => setObjectif(null)} title="Changer l'objectif de ton bureau" className="whitespace-nowrap rounded-full bg-[#0B1B33]/55 px-3 py-1.5 text-[14px] font-medium text-white backdrop-blur-md hover:bg-[#0B1B33]/70">{obj.titre} ▾</button>}
-                <span className="hidden whitespace-nowrap rounded-full bg-[#0B1B33]/55 px-3 py-1.5 text-[14px] font-medium text-white backdrop-blur-md 2xl:inline">{new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</span>
-              </div>
-            </div>
             <div className="mx-auto flex w-full max-w-[760px] flex-1 flex-col justify-center py-6">
               <div className="mx-auto">{logo(84)}</div>
-              <div className="mt-5 text-center">{salutation("text-[36px] font-semibold leading-tight tracking-[-.02em] text-white drop-shadow-[0_2px_10px_rgba(0,30,80,.45)]", "mx-auto mt-1.5 max-w-[620px] text-[17px] font-medium leading-snug text-white drop-shadow-[0_1px_6px_rgba(0,30,80,.5)]")}</div>
-              {carteIdee && <div className="mt-6">{carteIdee}</div>}
+              <div className="mt-5 text-center">{salutation("text-[36px] font-semibold leading-tight tracking-[-.02em] text-white drop-shadow-[0_2px_10px_rgba(0,30,80,.45)]", "mx-auto mt-1.5 max-w-[620px] text-[17px] font-medium leading-snug text-white drop-shadow-[0_1px_6px_rgba(0,30,80,.5)]", false)}</div>
               <div className="mt-6">{barre}</div>
               <div className="mt-4 flex flex-wrap justify-center gap-2">{puces("bg-[#0B1B33]/55 hover:bg-[#0B1B33]/75")}</div>
               {choixObjectif && <div className="mx-auto mt-5 w-full max-w-[520px]">{choixObjectif}</div>}
@@ -949,6 +942,10 @@ export default function Bureau() {
               <button onClick={() => { setToutes(false); a[4](); }} className="group flex flex-col items-center gap-1.5"><Tuile d={a[1]} de={a[2]} a={a[3]} grand /><span className="text-[14px] font-semibold text-[#0B1B33]">{a[0]}</span></button>
               <button onClick={() => epingler(k)} className={`rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${dans ? "bg-[#0B1B33] text-white" : "border border-[#D9E1EC] text-[#3A4A60]"}`}>{dans ? "Épinglée" : "Épingler"}</button>
             </div>); })}</div>
+          <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 border-t border-[#EEF2F7] pt-4 text-[14.5px] font-semibold text-[#1765E8]">
+            <button onClick={() => { setToutes(false); setVisite(0); }}>Revoir comment ça marche</button>
+            {obj && <button onClick={() => { setToutes(false); setObjectif(null); }}>Changer mon objectif ({obj.titre})</button>}
+          </div>
           {epingles && <button onClick={() => { setEpingles(null); try { localStorage.removeItem(EPINGLES); } catch { /* rien */ } }} className="mt-5 text-[14.5px] font-semibold text-[#1765E8]">Revenir au dock conseillé pour mon objectif</button>}
         </div>
       </div>}

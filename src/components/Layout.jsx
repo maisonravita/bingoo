@@ -101,7 +101,7 @@ function Compteurs({ credits, plan }) {
       <NavLink to="/abonnement#credits" className="mt-1.5 flex justify-between text-[11.5px] text-[#616161] hover:text-[#1A1A1A]"><span>Crédits</span><span className="tnum font-semibold text-[#1A1A1A]">{credits ? credits.solde : "…"}</span></NavLink>
       {(plein || (plan ?? "essai") === "essai") && (haut
         ? <NavLink to="/abonnement#credits" className="mt-2 block rounded-lg bg-[#1A1A1A] py-1.5 text-center text-[12.5px] font-semibold text-white hover:bg-[#333]">Acheter des crédits</NavLink>
-        : <NavLink to="/abonnement" className="mt-2 block rounded-lg bg-[#1765E8] py-1.5 text-center text-[12.5px] font-semibold text-white hover:brightness-110">{(plan ?? "essai") === "essai" ? "Passer à Essentiel ou Pro" : "Passer à Pro"}</NavLink>)}
+        : <NavLink to="/abonnement" className="mt-2 block rounded-lg bg-[#1765E8] py-1.5 text-center text-[12.5px] font-semibold text-white hover:brightness-110">{(plan ?? "essai") === "essai" ? "Voir les offres" : "Passer à l'offre du dessus"}</NavLink>)}
     </div>
   );
 }
@@ -209,30 +209,56 @@ function Recents({ ws, onNav }) {
   );
 }
 
-// Recherche dans toutes les conversations (titres et messages), en fenêtre comme dans ChatGPT
+// Ctrl/Cmd + K (13 déc. 2026) : ouvrir n'importe quel écran, demander à Mingoo, ou retrouver une conversation (titres et messages).
+// Clavier : flèches pour choisir, Entrée pour ouvrir, Échap pour fermer.
+const ECRANS = [
+  ["Bureau", "/explorer/bureau", "home", "accueil mon entreprise centre de controle"], ["Mingoo", "/explorer/mingoo", "chat", "conversation discuter"],
+  ["Explorer", "/explorer/decouvrir", "search", "idees marches entreprises revenus tendances fournisseurs"], ["Studio", "/explorer/atelier", "plus", "modifier site atelier"],
+  ["Mes projets", "/explorer/projets", "home", "sites saas apps blogs"], ["Vidéo", "/explorer/motion", "plus", "motion design film"],
+  ["Modèles", "/explorer/modeles", "plus", "maquettes themes"], ["Mon activité", "/explorer/activite", "pulse", "missions prospects bilan"],
+  ["Intégrations", "/explorer/integrations", "plus", "gmail outlook boite mail connecteurs zapier slack"], ["Abonnement", "/abonnement", "plus", "offre prix credits"],
+  ["Réglages", "/reglages", "plus", "compte profil mot de passe"],
+];
+const sansAccent = (t) => String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 function Recherche({ ws, onClose }) {
   const nav = useNavigate();
-  const [q, setQ] = useState(""), [res, setRes] = useState(null);
+  const [q, setQ] = useState(""), [res, setRes] = useState(null), [sel, setSel] = useState(0);
   useEffect(() => { const k = (e) => e.key === "Escape" && onClose(); document.addEventListener("keydown", k); return () => document.removeEventListener("keydown", k); }, [onClose]);
   useEffect(() => {
-    const t = q.trim(); if (t.length < 2) { setRes(null); return; }
+    const t = q.trim(); setSel(0); if (t.length < 2) { setRes(null); return; }
     const h = setTimeout(() => supabase.rpc("mingoo_search_v1", { ws: ws.id, q: t }).then(({ data }) => setRes(data ?? [])), 220);
     return () => clearTimeout(h);
   }, [q, ws.id]);
   const ouvrir = (to) => { onClose(); nav(to); };
+  const t = sansAccent(q.trim());
+  const ecrans = ECRANS.filter(([n, , , mots]) => !t || sansAccent(`${n} ${mots}`).includes(t));
+  const items = [
+    ...ecrans.map(([n, to, ic]) => ({ cle: to, icone: ic, titre: n, sous: "Écran", aller: () => ouvrir(to) })),
+    ...(q.trim().length >= 3 ? [{ cle: "mingoo", icone: "chat", titre: `Demander à Mingoo : « ${q.trim().slice(0, 80)} »`, aller: () => { try { localStorage.setItem("bingoo-mingoo-attente", JSON.stringify({ texte: q.trim(), at: Date.now() })); } catch { /* rien */ } ouvrir("/explorer/mingoo"); } }] : []),
+    ...(!t ? [{ cle: "nouvelle", icone: "plus", titre: "Nouvelle conversation", aller: () => ouvrir("/explorer/mingoo") }] : []),
+    ...(res ?? []).map((c) => ({ cle: c.id, icone: "chat", titre: c.title, sous: c.extrait, aller: () => ouvrir(`/explorer/mingoo?c=${c.id}`) })),
+  ];
+  const clavier = (e) => {
+    if (e.key === "ArrowDown") { e.preventDefault(); setSel((x) => Math.min(items.length - 1, x + 1)); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setSel((x) => Math.max(0, x - 1)); }
+    else if (e.key === "Enter" && items[sel]) { e.preventDefault(); items[sel].aller(); }
+  };
   return (
     <div className="fixed inset-0 z-[60] grid place-items-start justify-center bg-black/20 px-3 pt-[12vh]" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-label="Rechercher dans les conversations" className="w-full max-w-[640px] overflow-hidden rounded-2xl border border-[#E5E5E5] bg-white shadow-[0_24px_64px_-12px_rgba(0,0,0,.25)]">
+      <div role="dialog" aria-label="Rechercher et ouvrir" className="w-full max-w-[640px] overflow-hidden rounded-2xl border border-[#E5E5E5] bg-white shadow-[0_24px_64px_-12px_rgba(0,0,0,.25)]">
         <div className="flex items-center gap-2 border-b border-[#EDEDED] px-4"><Icon name="search" className="h-5 w-5 text-[#8F8F8F]" />
-          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher dans les conversations…" className="h-14 flex-1 bg-transparent text-[16px] outline-none focus-visible:outline-none" />
+          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={clavier} placeholder="Ouvrir un écran, demander à Mingoo, retrouver une conversation…" aria-label="Rechercher" className="h-14 flex-1 bg-transparent text-[16px] outline-none focus-visible:outline-none" />
+          <kbd className="hidden rounded-md border border-[#E5E5E5] px-1.5 py-0.5 text-[12px] text-[#8F8F8F] sm:block">Échap</kbd>
           <button onClick={onClose} aria-label="Fermer" className="grid h-8 w-8 place-items-center rounded-lg text-[#5D5D5D] hover:bg-[#F3F3F3]">✕</button></div>
-        <div className="max-h-[50vh] overflow-y-auto p-2">
-          <button onClick={() => ouvrir("/explorer/mingoo")} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[14.5px] hover:bg-[#F3F3F3]"><Icon name="plus" className="h-[18px] w-[18px]" />Nouvelle conversation</button>
-          {res && !res.length && <p className="px-3 py-4 text-[14px] text-[#8F8F8F]">Aucun résultat pour « {q.trim()} »</p>}
-          {(res ?? []).map((c) => (
-            <button key={c.id} onClick={() => ouvrir(`/explorer/mingoo?c=${c.id}`)} className="flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-[#F3F3F3]"><Icon name="chat" className="mt-0.5 h-[18px] w-[18px] text-[#5D5D5D]" />
-              <span className="min-w-0 flex-1"><span className="block truncate text-[14.5px] text-[#0D0D0D]">{c.title}</span>{c.extrait && <span className="block truncate text-[13px] text-[#8F8F8F]">{c.extrait}</span>}</span></button>
+        <div className="max-h-[56vh] overflow-y-auto p-2" role="listbox">
+          {items.map((it, k) => (
+            <button key={it.cle} role="option" aria-selected={k === sel} onMouseEnter={() => setSel(k)} onClick={it.aller} className={`flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left ${k === sel ? "bg-[#F0F4FA]" : "hover:bg-[#F3F3F3]"}`}>
+              <Icon name={it.icone} className="mt-0.5 h-[18px] w-[18px] text-[#5D5D5D]" />
+              <span className="min-w-0 flex-1"><span className="block truncate text-[15px] text-[#0D0D0D]">{it.titre}</span>{it.sous && <span className="block truncate text-[13.5px] text-[#8F8F8F]">{it.sous}</span>}</span>
+              {k === sel && <span className="hidden text-[12px] text-[#8F8F8F] sm:block">Entrée ↵</span>}
+            </button>
           ))}
+          {res && !res.length && !ecrans.length && <p className="px-3 py-4 text-[14px] text-[#8F8F8F]">Aucun résultat pour « {q.trim()} »</p>}
         </div>
       </div>
     </div>
@@ -264,7 +290,7 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, onA
       <div className={cx("flex h-14 shrink-0 items-center gap-1 px-2", etroite && "flex-col justify-center gap-2 h-auto py-3")}>
         <NavLink to="/explorer/mingoo" aria-label="Bingoo!, nouvelle conversation" className="flex items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-[#E6EEF8]"><Logo height={28} />{!etroite && <span className="text-[17px] font-bold tracking-tight text-[#0D0D0D]">Bingoo!</span>}</NavLink>
         {!etroite && <div className="flex-1" />}
-        <button onClick={() => setCherche(true)} aria-label="Rechercher dans les conversations (Ctrl K)" title="Rechercher" className="grid h-9 w-9 place-items-center rounded-lg text-[#5D5D5D] hover:bg-[#E6EEF8]"><Icon name="search" className="h-[19px] w-[19px]" /></button>
+        <button onClick={() => setCherche(true)} aria-label="Rechercher et ouvrir (Ctrl K)" title="Rechercher" className="grid h-9 w-9 place-items-center rounded-lg text-[#5D5D5D] hover:bg-[#E6EEF8]"><Icon name="search" className="h-[19px] w-[19px]" /></button>
         <button onClick={() => (window.matchMedia("(min-width: 768px)").matches ? setReplie(!replie) : setMobile(false))} aria-label={replie ? "Déplier la barre latérale" : "Replier la barre latérale"} title={replie ? "Déplier" : "Replier"} className="grid h-9 w-9 place-items-center rounded-lg text-[#5D5D5D] hover:bg-[#E6EEF8]"><Icon name="side" className="h-[19px] w-[19px]" /></button>
       </div>
       <nav aria-label="Navigation principale" className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">

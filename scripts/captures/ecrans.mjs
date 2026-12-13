@@ -60,7 +60,13 @@ const missions = [
     results: { opportunites: [{ titre: "Les kinésithérapeutes adoptent la réservation en ligne", score: 82, source: "https://exemple-etude.fr/kine-reservation" }, { titre: "Toiletteurs pour animaux : agendas encore papier", score: 64, source: "https://exemple-etude.fr/toilettage" }] } },
   { id: "m3", kind: "publicites", objective: "3 annonces Meta pour Minuta auprès des salons", state: "terminee", steps_done: 6, max_steps: 6, spent_eur: 0.33, max_eur: 1.16, ends_at: null, simulated: true, created_at: ilya(70), updated_at: ilya(48),
     journal: [{ step: "bilan", ok: true, text: "3 annonces prêtes à exporter." }],
-    results: { pubs: [{ accroche: "Vos clientes réservent seules", texte: "…" }, { accroche: "Moins de rendez-vous oubliés", texte: "…" }, { accroche: "Sans commission", texte: "…" }] } },
+    results: {
+      pubs_vues: [{ marque: "Planity", accroche: "Réservez votre coiffeur en ligne, 24h/24", format: "image", plateforme: "Facebook", depuis: "2026-10-02", source: "https://www.facebook.com/ads/library/" }, { marque: "Salonkee", accroche: "Le logiciel qui remplit votre agenda", format: "vidéo", plateforme: "Instagram", depuis: "2026-11-15", source: "https://www.facebook.com/ads/library/" }],
+      pubs: [
+        { accroche: "Vos clientes réservent seules", texte: "Fini les appels pendant une coupe : vos clientes prennent rendez-vous en ligne, même la nuit.", visuel: "Une coiffeuse au travail, un téléphone posé avec l'agenda rempli", audience: "Gérants de salons de coiffure, France, 25-55 ans", appel: "En savoir plus" },
+        { accroche: "Moins de rendez-vous oubliés", texte: "Un rappel par SMS la veille : moins de fauteuils vides, plus de chiffre.", visuel: "Un fauteuil vide qui se remplit, en deux images", audience: "Instituts et barbiers, 30 km autour de Lyon", appel: "S'inscrire" },
+        { accroche: "Sans commission, à 19 € par mois", texte: "Un prix fixe, sans pourcentage sur vos prestations. Essai gratuit 14 jours.", visuel: "Le prix en grand sur fond uni", audience: "Indépendants de la beauté", appel: "Essayer" },
+      ] } },
 ];
 const compteur = { offre: "entrepreneur", enveloppe_eur: 5.8, depense_eur: 2.03, recharges_eur: 0, utilise_pct: 35, repart_le: new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 1, 1)).toISOString().slice(0, 10),
   missions: { comprises: true, plafond_par_mission_eur: 1.16, duree_max_heures: 72, actives_max: 3, actives: 1, en_pause: 1, terminees_ce_mois: 1, cout_ce_mois_eur: 0.97 } };
@@ -80,7 +86,7 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
     if (p.startsWith("/auth/v1/")) return rep({ access_token: "demo", refresh_token: "demo", expires_in: 3600, user });
     if (p === "/rest/v1/workspaces") return rep([ws]);
     if (p === "/rest/v1/mingoo_missions_v2") return rep(vide ? [] : missions);
-    if (p === "/rest/v1/saas_apps") return rep(vide ? [] : [projet]);
+    if (p === "/rest/v1/saas_apps") { const n = vide ? 0 : 1; return r.request().method() === "HEAD" ? r.fulfill({ status: 200, headers: { "content-range": `*/${n}`, "access-control-allow-origin": "*", "access-control-expose-headers": "content-range" }, body: "" }) : r.fulfill({ status: 200, contentType: "application/json", headers: { "content-range": `0-${n - 1}/${n}`, "access-control-allow-origin": "*", "access-control-expose-headers": "content-range" }, body: JSON.stringify(vide ? [] : [projet]) }); }
     if (p === "/functions/v1/v/connecteurs") return rep({ connecteurs: [
       { id: "gmail", nom: "Gmail", statut: "disponible", connecte: false, mingoo: "Envoie depuis ta boîte les messages que tu as validés." },
       { id: "outlook", nom: "Outlook", statut: "disponible", connecte: false, mingoo: "Envoie depuis ta boîte les messages que tu as validés." },
@@ -100,20 +106,25 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
     if (p.startsWith("/rest/v1/rpc/")) return rep(null);
     return rep([]);
   });
-  for (const [ecran, titre] of [["bureau", "Mon entreprise"], ["decouvrir", "Explorer"], ["fiche", "Explorer"], ["integrations", "Ta boîte mail"], ["activite", "Mon activité"], ["premierpas", "Je suis Mingoo"], ["visiteur", "Ton idée"]]) {
-    vide = ecran === "premierpas" || ecran === "visiteur";
+  for (const [ecran, titre] of [["bureau", "Mon entreprise"], ["decouvrir", "Explorer"], ["fiche", "Explorer"], ["integrations", "Ta boîte mail"], ["activite", "Mon activité"], ["premierpas", "Je suis Mingoo"], ["visiteur", "Ton idée"], ["integrationsvide", "Ta boîte mail"], ["recherche", "Mon entreprise"], ["ads", "Mon activité"]]) {
+    vide = ecran === "premierpas" || ecran === "visiteur" || ecran === "integrationsvide";
     const page = await ctx.newPage();
     const erreurs = []; page.on("pageerror", (e) => erreurs.push(e.message)); page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|ERR_/.test(m.text())) erreurs.push(m.text().slice(0, 300)); });
-    if (ecran === "bureau" || vide) await page.addInitScript(() => localStorage.setItem("bingoo-bureau-visite", "1"));
+    if (ecran === "bureau" || ecran === "recherche" || vide) await page.addInitScript(() => localStorage.setItem("bingoo-bureau-visite", "1"));
     if (ecran === "visiteur") await page.addInitScript(() => localStorage.setItem("bingoo-idee", JSON.stringify({ texte: "Un site pour mon salon de coiffure à Nantes, avec la prise de rendez-vous", type: "site", at: Date.now() })));
+    if (ecran === "tarifs") await page.addInitScript((ref) => localStorage.removeItem(`sb-${ref}-auth-token`), REF);
     if (vide) await page.addInitScript(([ref, session]) => localStorage.setItem(`sb-${ref}-auth-token`, JSON.stringify(session)),
       [REF, { access_token: "demo", token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: "demo", user: { ...user, email: "khjiguvyu@gmail.com", user_metadata: {} } }]);
-    await page.goto(`${url}/explorer/${ecran === "fiche" ? "decouvrir" : vide ? "bureau" : ecran}`, { waitUntil: "networkidle" });
+    await page.goto(ecran === "tarifs" ? `${url}/` : `${url}/explorer/${ecran === "fiche" ? "decouvrir" : ecran === "integrationsvide" ? "integrations" : ecran === "recherche" ? "bureau" : ecran === "ads" ? "activite" : vide ? "bureau" : ecran}`, { waitUntil: "networkidle" });
     try { await page.getByText(titre).first().waitFor({ timeout: 25000 }); }
     catch (e) { await page.screenshot({ path: `${SORTIE}/echec-${ecran}-${nom}.png` }); console.log("ÉCHEC", ecran, nom, "URL", page.url(), "texte", (await page.evaluate(() => document.body.innerText)).slice(0, 200), erreurs); process.exitCode = 1; await page.close(); continue; }
     await page.waitForTimeout(1500);
     if (ecran === "fiche") { await page.getByText("Voir la fiche").first().click(); await page.getByText("Analyser cette entreprise").waitFor({ timeout: 15000 }); await page.waitForTimeout(2500); }
-    const plein = ecran !== "fiche";
+    // Palette Ctrl+K : ouverte au clavier, avec une recherche tapée (« inté » doit proposer Intégrations)
+    if (ecran === "recherche") { await page.keyboard.press("Control+k"); await page.keyboard.type("inté"); await page.getByText("Intégrations").last().waitFor({ timeout: 8000 }); await page.waitForTimeout(600); }
+    if (ecran === "ads") { const carte = page.locator("article", { hasText: "3 annonces Meta" }).first(); await carte.getByText("Voir les résultats").click(); await page.getByText("Tes 3 publicités").waitFor({ timeout: 8000 }); await carte.scrollIntoViewIfNeeded(); await page.waitForTimeout(600); }
+    if (ecran === "tarifs") { await page.getByText("Choisir Entrepreneur").first().scrollIntoViewIfNeeded(); await page.waitForTimeout(800); }
+    const plein = ecran !== "fiche" && ecran !== "recherche" && ecran !== "tarifs";
     const f = `${SORTIE}/${ecran}-${nom}.png`;
     await page.screenshot({ path: f, fullPage: plein });
     console.log(ecran, nom, erreurs.length ? `erreurs : ${erreurs.join(" | ")}` : "aucune erreur");

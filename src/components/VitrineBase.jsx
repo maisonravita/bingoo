@@ -204,7 +204,7 @@ export function BingooIA({ go }) {
             <h2 className="mt-6 text-[34px] sm:text-[52px] font-medium leading-[1.04] tracking-[-.045em]">Demande à ton assistant.<br /><span className="text-[#D9F96B]">Elle fouille dans Bingoo!</span></h2>
             <p className="mt-5 max-w-[480px] text-[17px] leading-[1.55] text-white/70">Branche Bingoo! à ton assistant : Claude, ChatGPT, Le Chat, Gemini, Perplexity… Pose ta question comme tu la penses : ton assistant cherche dans les SaaS suivis et te répond avec leurs vrais chiffres.</p>
             <button onClick={go} className="mt-8 inline-flex items-center gap-2 rounded-full bg-[#D9F96B] px-7 py-3.5 text-[15px] font-semibold text-[#0B1B33] hover:bg-[#E6FB92] transition" style={{ fontFamily: "'Plus Jakarta Sans', Geist, system-ui, sans-serif", textTransform: "uppercase", letterSpacing: ".12em", fontSize: 12 }}>Brancher Bingoo! à mon assistant →</button>
-            <p className="mt-3 text-[13px] text-white/50">Essai gratuit, sans carte. Les chiffres complets sont inclus dans la formule Essentiel.</p>
+            <p className="mt-3 text-[13px] text-white/50">Essai gratuit, sans carte. Les chiffres complets sont inclus dans les offres payantes.</p>
           </div>
 
           <div className="min-w-0 rounded-2xl border border-white/10 bg-white/[.04] p-4 sm:p-5">

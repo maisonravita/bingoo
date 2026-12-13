@@ -318,9 +318,9 @@ function Prix({ ws, type }) {
   const fondateur = t.fondateur?.left > 0 ? t.fondateur.price : null;
   const lancer = fondateur ?? mois(OFFRE_DEFAUT) ?? 19.99;
   let txt;
-  if (offert) txt = <><b>Offert</b> : ta première app web est construite et mis en ligne gratuitement, sans carte bancaire. Pour le modifier en discutant ensuite : formule Essentiel, {euros(mois("explorer_pro") ?? 9.99)} par mois.</>;
+  if (offert) txt = <><b>Offert</b> : ta première app web est construite et mis en ligne gratuitement, sans carte bancaire. Pour le modifier en discutant ensuite : offre Student, {euros(mois("student") ?? 9.99)} par mois.</>;
   else if (paye(ws, site ? "site" : type)) txt = deja ? <>Tu as déjà un {site ? "projet" : "SaaS"} en ligne : celui-ci coûte <b>{site ? "750" : "1 500"} crédits</b>, le premier reste en ligne.</> : <><b>Compris dans ta formule</b> : c'est {outil ? "le projet" : site ? "ton site" : "ton SaaS"} de l'abonnement, sans rien payer de plus.</>;
-  else if (!site && ws?.plan === "site" && actif(ws)) txt = <>Ta formule Site construit des sites. Pour {type === "app" ? "une app" : "un SaaS"}, passe à la formule Essentiel : <b>{euros(lancer)} par mois</b>.</>;
+  else if (!site && ws?.plan === "site" && actif(ws)) txt = <>Ta formule Site construit des sites. Pour {type === "app" ? "une app" : "un SaaS"}, passe à l'offre Entrepreneur : <b>{euros(lancer)} par mois</b>.</>;
   else txt = <>Offre Entrepreneur : <b>{euros(lancer)} par mois</b>, sans engagement, hébergement inclus. {outil ? "Ton outil" : site ? "Ton site" : type === "app" ? "Ton app" : "Ton SaaS"} est compris dans l'abonnement.</>;
   return <p className="w-full rounded-xl bg-[#F7F7F5] px-3 py-2 text-[13.5px]">{txt}</p>;
 }
@@ -441,7 +441,10 @@ function IdeeCourante({expected}) {
   // 7 déc. 2026 (Jean : « je veux plus que Bingoo! montre l'aperçu, je veux qu'il arrive direct dans l'atelier et qu'il construise ») :
   // dès que l'aperçu est prêt (il sert au choix du modèle et du nom), la construction part toute seule ; l'aperçu ne s'affiche
   // que si elle ne peut pas partir (abonnement à choisir, erreur) ou pour un visiteur sans compte
-  const auto = !!ws && !estInvite(session), lanceAuto = useRef(false), [montrer, setMontrer] = useState(false);
+  // 13 déc. 2026 (simulation d'un compte neuf) : l'offre gratuite n'a qu'un projet. Construit tout seul, il partait sur un
+  // modèle sans rapport (« Outil créatif » pour un service d'appels manqués) et grillait le seul essai : en gratuit, on montre
+  // d'abord l'aperçu (modèle, nom) et c'est le membre qui lance.
+  const auto = !!ws && !estInvite(session) && (ws.plan ?? "essai") !== "essai", lanceAuto = useRef(false), [montrer, setMontrer] = useState(false);
   useEffect(() => {
     if (!auto || etat !== "apercu" || !r?.apercu || lanceAuto.current || !idee?.texte) return;
     lanceAuto.current = true;
@@ -511,7 +514,7 @@ function IdeeCourante({expected}) {
       </div>
 
       {etat === "charge" && <div className="mt-10 rounded-3xl border border-line bg-white p-6"><p className="text-[11px] font-bold uppercase tracking-[.14em] text-ink-faint">Mingoo</p><div className="mt-2 flex items-center gap-3"><span className="h-5 w-5 animate-spin rounded-full border-2 border-line border-t-accent" /><span className="text-[15px] text-ink-soft">{idee.type === "outil" ? "J'étudie ton idée et je prépare ce qu'on verra dans la page…" : idee.type === "site" ? "J'ai ton idée. Je regarde maintenant comment en faire un site clair, crédible et adapté à ton activité…" : "J'ai ton idée. Je vérifie ce qu'il faut construire et ce qui existe déjà sur ce créneau…"}</span></div></div>}
-      {etat === "erreur" && <div className="mt-10 rounded-2xl border border-bad/30 bg-bad/5 p-6"><p className="font-semibold">{err}</p>{/aperçu gratuit|offres payantes|Essentiel ou Pro/.test(String(err)) ? <button onClick={() => nav("/abonnement")} className="mt-3 rounded-xl bg-ink px-4 py-2 font-bold text-white">Voir Essentiel et Pro</button> : <button onClick={() => charger(reponses)} className="mt-3 rounded-xl bg-ink px-4 py-2 font-bold text-white">Réessayer</button>}</div>}
+      {etat === "erreur" && <div className="mt-10 rounded-2xl border border-bad/30 bg-bad/5 p-6"><p className="font-semibold">{err}</p>{/aperçu gratuit|offres? payantes?|Essentiel ou Pro|choisis une offre/.test(String(err)) ? <button onClick={() => nav("/abonnement")} className="mt-3 rounded-xl bg-ink px-4 py-2 font-bold text-white">Voir Essentiel et Pro</button> : <button onClick={() => charger(reponses)} className="mt-3 rounded-xl bg-ink px-4 py-2 font-bold text-white">Réessayer</button>}</div>}
       {etat === "refus" && <div className="mt-10 rounded-2xl border border-bad/30 bg-bad/5 p-6"><p className="text-[17px] font-bold">Bingoo! ne peut pas construire cette idée.</p><p className="mt-1 text-ink-soft">{r.refus}</p><button onClick={() => { ecrire(ideaSlot, null); nav("/accueil"); }} className="mt-4 rounded-xl bg-ink px-4 py-2 font-bold text-white">Écrire une autre idée</button></div>}
 
       {etat === "questions" && (

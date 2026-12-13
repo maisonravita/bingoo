@@ -146,7 +146,7 @@ const QUESTIONS = [
   } },
   { nom: "sheets", motifs: [/\b(google sheets?|sheets|tableur|excel|airtable|notion|zapier|make|n8n|crm)\b/], si: (d) => /\b(envoyer|envoie|relier|brancher|connecter|exporter|synchro|mettre)\b/.test(d), faire: (d, brut, ctx) => {
     const n = ctx.faits?.connexions?.adresses;
-    return { reponse: `Bingoo! peut prévenir un outil à chaque demande reçue : avec Zapier, Make ou n8n, la demande devient une ligne dans Google Sheets. Dans Zapier : un Zap « Webhooks by Zapier · Catch Hook », puis « Google Sheets · Create row » ; colle l'adresse du webhook dans « Relier tes autres outils » (réglages du projet, formules Essentiel et Pro).${n ? ` Tu as déjà ${n} adresse${n > 1 ? "s" : ""} branchée${n > 1 ? "s" : ""}.` : ""} Je ne peux pas créer le Zap pour toi.` };
+    return { reponse: `Bingoo! peut prévenir un outil à chaque demande reçue : avec Zapier, Make ou n8n, la demande devient une ligne dans Google Sheets. Dans Zapier : un Zap « Webhooks by Zapier · Catch Hook », puis « Google Sheets · Create row » ; colle l'adresse du webhook dans « Relier tes autres outils » (réglages du projet, offres payantes).${n ? ` Tu as déjà ${n} adresse${n > 1 ? "s" : ""} branchée${n > 1 ? "s" : ""}.` : ""} Je ne peux pas créer le Zap pour toi.` };
   } },
   { nom: "personne-reserve", motifs: [/\bpourquoi\b.*\b(personne|aucune?|pas de|peu de|zero)\b.*\b(reserv\w*|command\w*|achat\w*|achete\w*|contact\w*|demande\w*|ecrit|appel\w*|client\w*|vente\w*)/], faire: (d, brut, ctx) => {
     const f = ctx.faits, L = [];

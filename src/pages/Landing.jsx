@@ -1,4 +1,5 @@
 import { LANGUES, langueActuelle, choisirLangue } from "../lib/langue";
+import { OFFRES } from "../lib/formules.js";
 import { commencer, memoriserMingoo } from "../lib/invite";
 import { useEffect, useRef, useState } from "react";
 import { NOM_MASCOTTE } from "../lib/mascotte";
@@ -61,7 +62,7 @@ const FAQ = [
   ["Je ne sais pas coder, ça marche quand même ?", "Oui. Tu décris ton idée en une phrase (ou tu colles l'adresse d'un site qui te plaît), et Bingoo! construit tout. Pour un logiciel : les écrans, les comptes de tes clients, les paiements avec ton Stripe, la page de présentation. Pour un site : tes textes, tes pages, tes photos, ton formulaire ou la prise de rendez-vous. Tu n'écris pas une ligne de code."],
   ["Qu'est-ce que Bingoo! peut construire ?", "Cinq choses. Un site web pour ton activité, avec ses pages et son formulaire. Une vidéo en motion design pour le présenter. Un logiciel en ligne (SaaS) avec ses comptes clients et ses abonnements. Une app web qu'on ouvre et qu'on utilise tout de suite, sans compte (simulateur, calculateur de devis, convertisseur). Un blog, avec ses articles. Tout marche aussi sur téléphone, dans le navigateur. Bingoo! ne crée pas de jeux ni d'applis à publier sur l'App Store ou Google Play. Si une partie de ton idée ne peut pas marcher telle quelle, Bingoo! te le dit avant de construire et propose une autre façon de faire."],
   ["Que se passe-t-il après mon idée ?", "Mingoo comprend le bon format, prend les décisions raisonnables et lance la construction. Tu arrives ensuite dans le Studio pour modifier à la main ou simplement lui demander des changements. S'il manque une information réellement indispensable, Mingoo te la demande."],
-  ["Combien ça coûte ?", "Gratuit : un site à partir d'un modèle, que tu modifies toi-même (avec le badge Bingoo!). Pour que Bingoo! construise et modifie pour toi, deux formules sans engagement : Essentiel à 14,99 € par mois (1 projet en ligne, 30 modifications et 5 vidéos par mois) et Pro à 39,99 € par mois (jusqu'à 3 projets, ton nom de domaine, sans badge Bingoo!, 100 modifications et 20 vidéos). Tes clients te paient directement sur ton Stripe : Bingoo! ne prend rien sur tes ventes."],
+  ["Combien ça coûte ?", "Gratuit : un site à partir d'un modèle, que tu modifies toi-même (avec le badge Bingoo!). Pour que Bingoo! construise et modifie pour toi, quatre offres sans engagement (prix TTC, au mois) : Student Entrepreneur à 9,99 € avec l'e-mail de ton école (1 projet en ligne, 30 modifications et 5 vidéos), Entrepreneur à 19,99 € (jusqu'à 3 projets, ton nom de domaine, sans badge Bingoo!, 60 modifications et 10 vidéos), Business à 39,99 € (5 projets, 3 membres) et Max à 99,99 € (15 projets, 10 membres). Tes clients te paient directement sur ton Stripe : Bingoo! ne prend rien sur tes ventes."],
   ["Comment savoir où en est la construction ?", "Bingoo! affiche l'étape réellement en cours : construction, vérification ou correction. Dès que le projet est prêt, le Studio s'ouvre et tu peux tout modifier avec Mingoo ou directement dans la page."],
   ["« Un site qui te plaît » : c'est légal ?", "Bingoo! reprend l'ambiance d'un site (ses couleurs, ses polices, l'organisation de ses pages), qui ne se protègent pas. Il ne reprend jamais ses textes, ses images, son nom ni son logo : ta version porte ton nom, ton logo et tes propres textes."],
   ["Mon projet est à moi ?", "Oui. Il est à ton nom (et sur ton propre nom de domaine avec l'abonnement Pro), et l'argent de tes clients arrive sur ton compte Stripe. Tu peux télécharger son code à tout moment, ou l'envoyer sur ton dépôt GitHub."],
@@ -641,34 +642,26 @@ function useVisiteComptee() {
 /** Tarifs de l'accueil (30 nov. 2026) : le thème de la page Abonnement (noir profond, ruban de lumière, cartes en verre),
  * posé sur le ciel ; bascule mois / année ; chaque carte mène au champ d'idée */
 function TarifsVerre({ versIdee }) {
-  const [annee, setAnnee] = useState(false);
-  const VERRE = "relative flex flex-col overflow-hidden rounded-[30px] border border-white/15 bg-[linear-gradient(160deg,rgba(255,255,255,.08),rgba(255,255,255,.015))] p-7 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,.12)] sm:p-8";
+  // 13 déc. 2026 : les offres viennent de src/lib/formules.js (Free, Student, Entrepreneur, Business, Max), au mois, TTC.
+  // L'ancienne grille (Essentiel 14,99 € / Pro 39,99 €, HT, à l'année) n'est plus vendue.
+  const VERRE = "relative flex flex-col overflow-hidden rounded-[30px] border border-white/15 bg-[linear-gradient(160deg,rgba(255,255,255,.08),rgba(255,255,255,.015))] p-6 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,.12)]";
   const LUEUR = "border-[#BFE3FF]/60 shadow-[0_0_0_1px_rgba(160,210,255,.25),0_0_42px_rgba(90,170,255,.35),inset_0_0_36px_rgba(140,200,255,.18)]";
-  const cartes = [
-    ["Gratuit", "0 €", "", "sans carte bancaire", ["1 site à partir d'un modèle, à ton nom et à ta couleur", "Tu le modifies toi-même dans l'atelier", "Avec le badge « Built by Bingoo! »"], "Commencer gratuitement"],
-    ["Essentiel", annee ? "149,90 €" : "14,99 €", annee ? "/an" : "/mois", annee ? "HT, 2 mois offerts" : "HT, sans engagement · 2 mois offerts à l'année", ["1 projet construit et mis en ligne par Mingoo", "Les fonctions utiles sont adaptées à ton projet", "1 000 crédits d'usage par mois (30 modifications et 5 vidéos)"], "Commencer"],
-    ["Pro", annee ? "399,90 €" : "39,99 €", annee ? "/an" : "/mois", annee ? "HT, 2 mois offerts" : "HT, sans engagement · 2 mois offerts à l'année", ["Jusqu'à 3 projets construits et mis en ligne", "Sur ton nom de domaine, sans le badge Bingoo!", "4 250 crédits d'usage par mois : 100 modifications, 20 vidéos et 750 crédits en plus"], "Commencer"],
-  ];
   return (
     <div className="relative isolate mt-12 overflow-hidden rounded-[36px] bg-[#030303] px-5 pb-10 pt-24 text-white shadow-[0_50px_100px_-50px_rgba(11,27,51,.8)] sm:px-10 sm:pt-32">
       <img src="/accueil/tarifs-ruban.jpg" alt="" aria-hidden="true" className="pointer-events-none absolute -right-[20%] top-0 -z-10 w-[125%] max-w-none select-none opacity-90 sm:-right-[6%] sm:w-[92%]" style={{ maskImage: "radial-gradient(75% 70% at 55% 45%, #000 55%, transparent 100%)", WebkitMaskImage: "radial-gradient(75% 70% at 55% 45%, #000 55%, transparent 100%)" }} loading="lazy" />
       <p aria-hidden="true" className="pointer-events-none absolute left-1/2 top-[10px] -z-10 -translate-x-1/2 select-none whitespace-nowrap text-[110px] font-bold leading-none tracking-[-.06em] text-transparent sm:top-[-6px] sm:text-[210px]" style={{ backgroundImage: "linear-gradient(180deg,rgba(60,120,255,.55),rgba(40,90,200,.06))", WebkitBackgroundClip: "text", backgroundClip: "text" }}>Tarifs</p>
-      <div className="grid gap-5 md:grid-cols-3">
-        {cartes.map(([t, prix, per, sous, l, btn], k) => (
-          <div key={t} className={cx(VERRE, k === 2 && LUEUR)}>
-            <p className="text-[24px] font-normal leading-none tracking-[-.02em]">{t}</p>
-            <p className="mt-3 flex flex-wrap items-baseline gap-x-1.5 whitespace-nowrap"><span className="text-[44px] font-medium leading-none tracking-[-.05em] tnum lg:text-[52px]">{prix}</span>{per && <span className="text-[19px] text-white/55">{per}</span>}</p>
-            <p className="mt-2 min-h-[38px] text-[13px] text-white/50">{sous}</p>
-            <ul className="mt-5 flex-1 space-y-3.5">{l.map((x) => <li key={x} className="flex items-center gap-3 text-[14px] text-white/85"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white/[.12]"><Check className="h-3.5 w-3.5 text-white" /></span>{x}</li>)}</ul>
-            <button onClick={versIdee} className="mt-7 w-full rounded-full bg-white px-5 py-3 text-[15px] font-medium text-black transition hover:bg-white/85">{btn}</button>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        {OFFRES.map((o) => (
+          <div key={o.key} className={cx(VERRE, o.vedette && LUEUR)}>
+            <p className="text-[22px] font-normal leading-tight tracking-[-.02em]">{o.court ?? o.nom}</p>
+            {o.vedette && <p className="mt-1 text-[12.5px] font-semibold text-[#BFE3FF]">Recommandé</p>}
+            <p className="mt-3 flex flex-wrap items-baseline gap-x-1.5 whitespace-nowrap"><span className="text-[40px] font-medium leading-none tracking-[-.05em] tnum">{o.prix}</span>{o.key !== "essai" && <span className="text-[17px] text-white/55">/mois</span>}</p>
+            <p className="mt-2 min-h-[36px] text-[13px] text-white/50">{o.key === "essai" ? o.sous : o.note ?? "TTC, sans engagement"}</p>
+            <ul className="mt-4 flex-1 space-y-3">{o.points.map((x) => <li key={x} className="flex items-start gap-2.5 text-[14px] leading-snug text-white/85"><span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white/[.12]"><Check className="h-3 w-3 text-white" /></span>{x}</li>)}</ul>
+            <button onClick={versIdee} className="mt-6 w-full rounded-full bg-white px-5 py-3 text-[15px] font-medium text-black transition hover:bg-white/85">{o.key === "essai" ? "Commencer gratuitement" : `Choisir ${o.court ?? o.nom}`}</button>
           </div>))}
       </div>
-      <div className="mt-8 flex flex-wrap items-center gap-4">
-        <button role="switch" aria-checked={annee} aria-label="Payer à l'année" onClick={() => setAnnee(!annee)} className={cx("relative h-[34px] w-[62px] rounded-full border transition", annee ? "border-white bg-white" : "border-white/30 bg-white/10")}>
-          <span className={cx("absolute top-1/2 h-[26px] w-[26px] -translate-y-1/2 rounded-full transition-all", annee ? "left-[31px] bg-black" : "left-[3px] bg-white")} />
-        </button>
-        <span className="text-[17px] text-white/85">{annee ? "À l'année : 2 mois offerts" : "Au mois"}</span>
-      </div>
+      <p className="mt-6 text-[13.5px] text-white/55">Prix TTC, au mois, sans engagement. Tes clients te paient directement sur ton Stripe : Bingoo! ne prend rien sur tes ventes.</p>
     </div>
   );
 }
