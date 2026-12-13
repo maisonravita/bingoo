@@ -304,6 +304,7 @@ Consulte d'abord cette URL publique avec lire_lien. Objectif du propriétaire : 
         }}>Copier le brief</button>
         {copie && <span className="ml-3 text-sm" role="status">{copie}</span>}
       </section>}
+      {(!rapport || onglet === "Diagnostic") && <TestParcours key={objectif} url={url} objectif={objectifs[objectif]} />}
       {rapport && <>
         <nav className="mt-8 flex flex-wrap gap-5 border-b border-slate-200" aria-label="Rubriques du diagnostic">
           {["Diagnostic", "Concurrents", "Publicités"].map((nom) => <button key={nom} type="button" aria-pressed={onglet === nom} onClick={() => setOnglet(nom)} className={onglet === nom ? "border-b-2 border-blue-700 pb-2 font-semibold text-blue-700" : "pb-2 text-slate-700"}>{nom}</button>)}
@@ -311,7 +312,6 @@ Consulte d'abord cette URL publique avec lire_lien. Objectif du propriétaire : 
         {onglet === "Diagnostic" && <>
           {typeof rapport.perimetre === "string" && <p className="mt-4 text-sm text-slate-600">{rapport.perimetre}</p>}
           {RUBRIQUES_DIAGNOSTIC.slice(0, 3).map(afficherRubrique)}
-          <TestParcours key={objectif} url={url} objectif={objectifs[objectif]} />
           <button type="button" className="mt-4 font-semibold text-blue-700 underline" onClick={() => clients(url)}>Trouver des clients</button>
         </>}
         {onglet === "Concurrents" && afficherRubrique(RUBRIQUES_DIAGNOSTIC[3])}
