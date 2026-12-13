@@ -269,7 +269,7 @@ export default function Bureau() {
     opportunites: ["Opportunités", P.opportunites, "#FDE047", "#CA8A04", () => choisir("opportunites")],
     veille: ["Veille", P.veille, "#94A3B8", "#334155", () => choisir("espion")],
     impact: ["Impact", P.impact, "#4ADE80", "#15803D", () => versMingoo("Bilan Impact sur 7 jours")],
-    integrations: ["Intégrations", P.integrations, "#CBD5E1", "#475569", () => nav("/explorer/connecteur")],
+    integrations: ["Intégrations", P.integrations, "#CBD5E1", "#475569", () => nav("/explorer/integrations")],
     projets: ["Projets", P.projets, "#60A5FA", "#1D4ED8", () => nav("/explorer/projets")],
     activite: ["Activité", P.activite, "#D6A15B", "#92400E", () => nav("/explorer/activite"), r.enCours.filter((m) => m.state === "active").length, "#1765E8"],
     valider: ["À valider", P.valider, "#818CF8", "#4338CA", () => setOnglet("traiter"), r.valider.length],
@@ -498,7 +498,7 @@ export default function Bureau() {
               </dl>
             </section>
             <section className="rounded-[22px] bg-white/95 p-4 shadow-[0_24px_60px_-30px_rgba(0,30,80,.6)] backdrop-blur-md">
-              <div className="flex items-center justify-between"><h2 className="text-[16px] font-semibold text-[#0B1B33]">Intégrations</h2><button onClick={() => nav("/explorer/connecteur")} className="text-[14.5px] font-semibold text-[#1765E8]">Gérer</button></div>
+              <div className="flex items-center justify-between"><h2 className="text-[16px] font-semibold text-[#0B1B33]">Intégrations</h2><button onClick={() => nav("/explorer/integrations")} className="text-[14.5px] font-semibold text-[#1765E8]">Gérer</button></div>
               <ul className="mt-2 space-y-1.5">{(connecteurs ?? []).filter((c) => c.connecte || ["gmail", "outlook", "slack"].includes(c.id)).slice(0, 4).map((c) => (
                 <li key={c.id} className="flex items-center gap-2 text-[14px] text-[#0B1B33]"><span className="grid h-7 w-7 place-items-center rounded-lg bg-[#F2F6FC] text-[12px] font-bold text-[#3A4A60]">{String(c.nom ?? c.id)[0].toUpperCase()}</span>{c.nom ?? c.id}
                   <span className={`ml-auto text-[13.5px] font-semibold ${c.connecte ? "text-[#16A34A]" : "text-[#8A96A8]"}`}>{c.connecte ? "Connecté" : "À connecter"}</span></li>))}

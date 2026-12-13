@@ -42,8 +42,8 @@ export function etatConnecteurs(ws: Ws, connexions: { url: string }[] = []) {
 /** Une boîte d'envoi utilisable pour les demandes de devis ? (sinon : le message à afficher) */
 export function boitePrete(ws: Ws): true | string {
   const box = ws.integrations?.mailbox;
-  if (!box) return "Connecte ta boîte Gmail ou Outlook dans Connecteurs : les demandes partent de ton adresse, pas de celle de Bingoo!.";
-  if (!box.ok) return "Ta boîte mail est déconnectée : reconnecte-la dans Connecteurs.";
+  if (!box) return "Connecte ta boîte Gmail ou Outlook dans Intégrations : les demandes partent de ton adresse, pas de celle de Bingoo!.";
+  if (!box.ok) return "Ta boîte mail est déconnectée : reconnecte-la dans Intégrations.";
   return true;
 }
 

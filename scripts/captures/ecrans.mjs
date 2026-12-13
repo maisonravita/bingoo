@@ -79,7 +79,15 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
     if (p === "/rest/v1/workspaces") return rep([ws]);
     if (p === "/rest/v1/mingoo_missions_v2") return rep(missions);
     if (p === "/rest/v1/saas_apps") return rep([projet]);
-    if (p === "/functions/v1/v/connecteurs") return rep({ connecteurs: [{ id: "gmail", nom: "Gmail", connecte: true }] });
+    if (p === "/functions/v1/v/connecteurs") return rep({ connecteurs: [
+      { id: "gmail", nom: "Gmail", statut: "disponible", connecte: false, mingoo: "Envoie depuis ta boîte les messages que tu as validés." },
+      { id: "outlook", nom: "Outlook", statut: "disponible", connecte: false, mingoo: "Envoie depuis ta boîte les messages que tu as validés." },
+      { id: "webhook", nom: "Zapier, Make, n8n ou ton serveur", statut: "disponible", connecte: false, mingoo: "Prévient ton outil à chaque demande reçue ou fiche modifiée dans tes projets." },
+      { id: "slack", nom: "Slack, Google Chat, Teams", statut: "disponible", connecte: true, mingoo: "Poste un message à chaque événement de tes projets." },
+      { id: "airtable", nom: "Airtable", statut: "disponible", connecte: false, mingoo: "Ajoute une ligne à chaque demande reçue." },
+      { id: "meta_ads", nom: "Meta Ads (Facebook, Instagram)", statut: "bientot", connecte: false, mingoo: "Lancer et piloter tes campagnes dans ton budget.", blocage: "revue de l'application et vérification d'entreprise par Meta." },
+      { id: "google_ads", nom: "Google Ads", statut: "bientot", connecte: false, mingoo: "Lancer et piloter tes campagnes.", blocage: "accès de base à l'API Google Ads." }] });
+    if (p === "/functions/v1/o/status") return rep({ google: false, microsoft: true });
     if (p.startsWith("/storage/v1/object/public/")) return r.continue(); // images publiques (le ciel de Bingoo!)
     if (p === "/functions/v1/v/explorer-accueil") return rep(accueilExplorer);
     if (p === "/functions/v1/v/explorer-fiche") return rep(ficheExplorer);
@@ -90,7 +98,7 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
     if (p.startsWith("/rest/v1/rpc/")) return rep(null);
     return rep([]);
   });
-  for (const [ecran, titre] of [["bureau", "Mon entreprise"], ["decouvrir", "Explorer"], ["fiche", "Explorer"], ["activite", "Mon activité"]]) {
+  for (const [ecran, titre] of [["bureau", "Mon entreprise"], ["decouvrir", "Explorer"], ["fiche", "Explorer"], ["integrations", "Ta boîte mail"], ["activite", "Mon activité"]]) {
     const page = await ctx.newPage();
     const erreurs = []; page.on("pageerror", (e) => erreurs.push(e.message)); page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|ERR_/.test(m.text())) erreurs.push(m.text().slice(0, 300)); });
     if (ecran === "bureau") await page.addInitScript(() => localStorage.setItem("bingoo-bureau-visite", "1"));

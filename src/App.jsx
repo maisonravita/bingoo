@@ -76,6 +76,8 @@ function Gate() {
       <ErrorBoundary resetKey={loc.pathname}>
       <Routes>
         <Route path="/" element={<Navigate to="/explorer/bureau" replace />} />
+        {/* Retour de Google ou de Microsoft après connexion de la boîte (adresse fixée côté serveur) */}
+        <Route path="/connexions" element={<RetourConnexion />} />
         <Route path="/reglages" element={<Parametres />} />
         <Route path="/equipe" element={<Equipe />} />
         <Route path="/explorer" element={<Explorer />} />
@@ -94,6 +96,12 @@ function Gate() {
 // Un nom de domaine qui n'est pas celui de Bingoo! : c'est le domaine d'un SaaS construit par Bingoo!, on n'affiche que lui
 const HOTE = window.location.hostname;
 const DOMAINE_APP = /(^|\.)maisonravita\.fr$|(^|\.)bingoo\.fr$|\.vercel\.app$|^localhost$|^127\.0\.0\.1$/.test(HOTE) ? null : HOTE;
+
+// Google et Microsoft renvoient vers #/connexions?gmail=… : on garde le message et on ouvre Intégrations
+function RetourConnexion() {
+  const { search } = useLocation();
+  return <Navigate to={`/explorer/integrations${search}`} replace />;
+}
 
 export default function App() {
   if (DOMAINE_APP) return <Suspense fallback={<Splash />}><PublicApp domaine={DOMAINE_APP} /></Suspense>;
