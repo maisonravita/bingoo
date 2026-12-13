@@ -16,7 +16,10 @@ export function storeIdea(storage,idea,key){
     const own=storage.getItem(slot("bingoo-idee",key));
     let old=null;
     try{old=JSON.parse(own??storage.getItem("bingoo-idee")??"null");}catch{ /* ancienne entrée illisible */ }
-    next=old?.auditKey===key&&old.texte===idea.texte&&old.type===idea.type?old:{...idea,auditKey:key};
+    const same=old?.auditKey===key&&old.texte===idea.texte&&old.type===idea.type;
+    // Un second onglet ne doit pas réécrire un brouillon identique pendant la génération.
+    if(same&&own!==null)return old;
+    next=same?old:{...idea,auditKey:key};
   }
   storage.setItem(slot("bingoo-idee",key),JSON.stringify(next));
   return next;
@@ -41,11 +44,20 @@ export function previewOnce(key,request){
   return previews.get(key);
 }
 
+// Garder le verrou jusqu’au tour suivant pour laisser le navigateur propager
+// les écritures localStorage avant la lecture dans l’autre onglet.
+function underLock(key,run){
+  return navigator.locks.request(key,async()=>{
+    const result=await run();
+    await new Promise(resolve=>setTimeout(resolve,0));
+    return result;
+  });
+}
 export async function launchOnce(storage,key,launch){
   const run=()=>firstLaunch(storage,key)?launch():false;
   if(!key)return launch();
   if(!globalThis.navigator?.locks)return run();
-  return navigator.locks.request(key,run);
+  return underLock(key,run);
 }
 export function sharedPreview(storage,idea,rep,request){
   if(!idea.auditKey)return request();
@@ -63,7 +75,7 @@ export function sharedPreview(storage,idea,rep,request){
     }
     return result;
   };
-  return previewOnce(id,()=>globalThis.navigator?.locks?navigator.locks.request(idea.auditKey+":preview",run):run());
+  return previewOnce(id,()=>globalThis.navigator?.locks?underLock(idea.auditKey+":preview",run):run());
 }
 
 // La redirection de paiement ne transporte pas l’état React Router.
@@ -104,5 +116,5 @@ export async function prepareOnce(storage,key,workspace,text,request){
     storage.setItem(k,JSON.stringify({...read(),preparationId:result.id}));
     return result;
   };
-  return previewOnce("prepare:"+key,()=>globalThis.navigator?.locks?navigator.locks.request(key+":prepare",run):run());
+  return previewOnce("prepare:"+key,()=>globalThis.navigator?.locks?underLock(key+":prepare",run):run());
 }

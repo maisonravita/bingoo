@@ -36,12 +36,15 @@ try{
    assert.deepEqual(await page.evaluate(()=>[JSON.parse(localStorage.getItem(h.slot("bingoo-idee",key))).apercu.nom,
      localStorage.getItem(h.slot("bingoo-chantier",key)),h.ownsKey(key,"ws","autre"),localStorage.getItem("bingoo-idee")]),["Aperçu "+i,"chantier "+i,false,null]);
  }
- await Promise.all(pages.map(page=>page.evaluate(async()=>{
-   const k=h.auditKey("00000000-0000-4000-a000-000000000003","ws","u");
+ for(let round=1;round<=5;round++){
+ await Promise.all(pages.map(page=>page.evaluate(async round=>{
+   const k=h.auditKey("00000000-0000-4000-a000-00000000000"+(round+2),"ws","u");
    const shared=h.storeIdea(localStorage,{texte:"identique",type:"site"},k);
    await h.sharedPreview(localStorage,shared,[],async()=>{await countPreview();await new Promise(ok=>setTimeout(ok,100));return {apercu:{nom:"Unique"}}});
    await h.launchOnce(localStorage,k,()=>countLaunch());
- })));
- assert.equal(previews,1);assert.equal(launches,1);
- console.log("Chrome 2 onglets OK : 2 rapports isolés, même rapport =",previews,"aperçu et",launches,"lancement");
+ },round)));
+ assert.equal(previews,round,"un aperçu par brief au tour "+round);
+ assert.equal(launches,round,"un lancement par brief au tour "+round);
+ }
+ console.log("Chrome 2 onglets OK : 2 rapports isolés, 5 rapports partagés =",previews,"aperçu et",launches,"lancement");
 }finally{await browser.close();server.close();}
