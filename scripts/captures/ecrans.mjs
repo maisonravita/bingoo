@@ -67,6 +67,8 @@ const compteur = { offre: "entrepreneur", enveloppe_eur: 5.8, depense_eur: 2.03,
 
 const { url, fermer } = await servir("dist");
 const navig = await chromium.launch({ executablePath: CHROME });
+// « premierpas » : un compte gratuit tout neuf (ni projet, ni mission, ni prénom), comme la capture de Jean du 13 déc.
+let vide = false;
 for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000 } }], ["telephone", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }]]) {
   const ctx = await navig.newContext({ ...vue, locale: "fr-FR" });
   await ctx.addInitScript(([ref, session]) => localStorage.setItem(`sb-${ref}-auth-token`, JSON.stringify(session)),
@@ -77,8 +79,8 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
     if (p.startsWith("/auth/v1/user")) return rep(user);
     if (p.startsWith("/auth/v1/")) return rep({ access_token: "demo", refresh_token: "demo", expires_in: 3600, user });
     if (p === "/rest/v1/workspaces") return rep([ws]);
-    if (p === "/rest/v1/mingoo_missions_v2") return rep(missions);
-    if (p === "/rest/v1/saas_apps") return rep([projet]);
+    if (p === "/rest/v1/mingoo_missions_v2") return rep(vide ? [] : missions);
+    if (p === "/rest/v1/saas_apps") return rep(vide ? [] : [projet]);
     if (p === "/functions/v1/v/connecteurs") return rep({ connecteurs: [
       { id: "gmail", nom: "Gmail", statut: "disponible", connecte: false, mingoo: "Envoie depuis ta boîte les messages que tu as validés." },
       { id: "outlook", nom: "Outlook", statut: "disponible", connecte: false, mingoo: "Envoie depuis ta boîte les messages que tu as validés." },
@@ -93,16 +95,19 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
     if (p === "/functions/v1/v/explorer-fiche") return rep(ficheExplorer);
     // L'aperçu réel du projet (Minuta, public) : lu sur la vraie base avec la clé publique, sans le faux jeton de la démo
     if (p === "/rest/v1/rpc/saas_app_public") { const h = r.request().headers(); return r.continue({ headers: { ...h, authorization: `Bearer ${h.apikey}` } }); }
-    if (p === "/functions/v1/v/compteur") return rep(compteur);
+    if (p === "/functions/v1/v/compteur") return rep(vide ? { ...compteur, enveloppe_eur: 0.04, depense_eur: 0, utilise_pct: 0, missions: { comprises: false } } : compteur);
     if (p === "/functions/v1/r/credits") return rep({ solde: 120 });
     if (p.startsWith("/rest/v1/rpc/")) return rep(null);
     return rep([]);
   });
-  for (const [ecran, titre] of [["bureau", "Mon entreprise"], ["decouvrir", "Explorer"], ["fiche", "Explorer"], ["integrations", "Ta boîte mail"], ["activite", "Mon activité"]]) {
+  for (const [ecran, titre] of [["bureau", "Mon entreprise"], ["decouvrir", "Explorer"], ["fiche", "Explorer"], ["integrations", "Ta boîte mail"], ["activite", "Mon activité"], ["premierpas", "Je suis Mingoo"]]) {
+    vide = ecran === "premierpas";
     const page = await ctx.newPage();
     const erreurs = []; page.on("pageerror", (e) => erreurs.push(e.message)); page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|ERR_/.test(m.text())) erreurs.push(m.text().slice(0, 300)); });
-    if (ecran === "bureau") await page.addInitScript(() => localStorage.setItem("bingoo-bureau-visite", "1"));
-    await page.goto(`${url}/explorer/${ecran === "fiche" ? "decouvrir" : ecran}`, { waitUntil: "networkidle" });
+    if (ecran === "bureau" || vide) await page.addInitScript(() => localStorage.setItem("bingoo-bureau-visite", "1"));
+    if (vide) await page.addInitScript(([ref, session]) => localStorage.setItem(`sb-${ref}-auth-token`, JSON.stringify(session)),
+      [REF, { access_token: "demo", token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: "demo", user: { ...user, email: "khjiguvyu@gmail.com", user_metadata: {} } }]);
+    await page.goto(`${url}/explorer/${ecran === "fiche" ? "decouvrir" : vide ? "bureau" : ecran}`, { waitUntil: "networkidle" });
     try { await page.getByText(titre).first().waitFor({ timeout: 25000 }); }
     catch (e) { await page.screenshot({ path: `${SORTIE}/echec-${ecran}-${nom}.png` }); console.log("ÉCHEC", ecran, nom, "URL", page.url(), "texte", (await page.evaluate(() => document.body.innerText)).slice(0, 200), erreurs); process.exitCode = 1; await page.close(); continue; }
     await page.waitForTimeout(1500);

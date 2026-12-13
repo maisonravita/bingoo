@@ -166,9 +166,8 @@ export default function Bureau() {
   const meta = session?.user?.user_metadata ?? {};
   const [prenomSaisi, setPrenomSaisi] = useState(null), [nomTape, setNomTape] = useState("");
   // Le prénom vient du compte (Google, ou saisi une fois ici) ; l'adresse e-mail ne sert que si elle ressemble à un prénom
-  const GENERIQUES = /^(contact|info|infos|hello|bonjour|salut|demo|test|admin|support|team|equipe|office|bureau|mail|noreply|direction|compta|commercial|sales|service|accueil|reservation|web|site|shop|boutique)$/i;
-  const prenom = (() => { const x = String(prenomSaisi ?? meta.first_name ?? meta.prenom ?? meta.full_name ?? meta.name ?? "").trim().split(/\s+/)[0];
-    if (x) return x; const e = String(session?.user?.email ?? "").split("@")[0].split(/[._-]/)[0]; return /^[a-zà-ÿ]{2,20}$/i.test(e) && !GENERIQUES.test(e) ? e[0].toUpperCase() + e.slice(1).toLowerCase() : ""; })();
+  // Le prénom vient du compte (Google) ou de ce que le membre a saisi ; jamais deviné depuis l'e-mail (« Bonjour Khjiguvyu », 13 déc.)
+  const prenom = String(prenomSaisi ?? meta.first_name ?? meta.prenom ?? meta.full_name ?? meta.name ?? "").trim().split(/\s+/)[0] || "";
   const enregistrerPrenom = async (e) => {
     e.preventDefault(); const x = nomTape.trim().split(/\s+/)[0]?.slice(0, 30);
     if (!x || x.length < 2) return;
@@ -312,10 +311,15 @@ export default function Bureau() {
         <button type="button" onClick={ajouterLien} title="Lien de référence (site, page, produit)" aria-label="Ajouter un lien de référence" className="flex h-10 items-center gap-1.5 rounded-full border border-[#D9E1EC] px-2.5 text-[14px] font-medium text-[#3A4A60] hover:bg-[#F2F6FC]"><Picto d={P.lien} className="h-5 w-5" /><span className="hidden sm:inline">Lien</span></button>
         <VoixStudio dernier={null} ajouter={(t) => setTexte((s) => (s ? s + " " : "") + t)} />
         <button type="submit" disabled={envoi} aria-label={choix?.mission ? "Lancer la mission" : "Envoyer à Mingoo"} className="ml-auto grid h-11 min-w-11 place-items-center rounded-full bg-[#0B1B33] px-3.5 text-[15px] font-semibold text-white transition hover:bg-[#1A2B45] active:scale-95 disabled:opacity-50">
-          {choix?.mission ? (envoi ? "Lancement…" : comprises ? "Mettre Mingoo au travail" : "Choisir une offre") : "↑"}
+          {choix?.mission ? (envoi ? "Lancement…" : comprises ? "Mettre Mingoo au travail" : "Voir les offres") : "↑"}
         </button>
       </div>
-      {choix?.mission && (
+      {choix?.mission && !comprises && (
+        <div className="mt-2 rounded-2xl bg-[#FFF7E6] px-4 py-3 text-[14.5px] text-[#0B1B33]">
+          <b>{choix.titre}</b> est une mission : Mingoo travaille seul pendant plusieurs heures et te rapporte des résultats sourcés. Les missions font partie des offres payantes.
+        </div>
+      )}
+      {choix?.mission && comprises && (
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-[#F2F6FC] px-4 py-3">
           <span className="text-[14.5px] text-[#0B1B33]">{choix.titre} · Mingoo travaille <strong>{duree(heures)}</strong></span>
           <input type="range" min={0} max={pasPossibles.length - 1} step={1} value={Math.min(pas, pasPossibles.length - 1)} onChange={(e) => setPas(Number(e.target.value))}
@@ -325,7 +329,9 @@ export default function Bureau() {
       )}
     </form>
   );
-  const raccourcisVisibles = [...(obj?.raccourcis ?? ["site", "saas", "prospection", "fournisseurs"]), ...(raccourci && !(obj?.raccourcis ?? ["site", "saas", "prospection", "fournisseurs"]).includes(raccourci) ? [raccourci] : [])];
+  const baseRaccourcis = (obj?.raccourcis ?? ["site", "saas", "prospection", "fournisseurs"]).filter((k) => comprises || !RACCOURCIS[k].mission);
+  const complets = [...baseRaccourcis, ...["site", "saas", "idee", "video", "marche"].filter((k) => !baseRaccourcis.includes(k))].slice(0, 4);
+  const raccourcisVisibles = [...complets, ...(raccourci && !complets.includes(raccourci) ? [raccourci] : [])];
   const puces = (classe) => raccourcisVisibles.map((k) => (
     <button key={k} onClick={() => choisir(k)} aria-pressed={raccourci === k}
       className={`shrink-0 rounded-full px-3.5 py-2 text-[14px] font-semibold shadow-[0_8px_20px_-12px_rgba(0,20,60,.7)] backdrop-blur-md transition active:scale-95 ${raccourci === k ? "bg-white text-[#0B1B33]" : `${classe} text-white`}`}>{RACCOURCIS[k].titre}</button>
@@ -380,7 +386,9 @@ export default function Bureau() {
           {!nbTraiter && <div className="rounded-2xl border border-dashed border-[#D9E1EC] p-4 text-[14.5px] text-[#3A4A60]">
             <p className="font-semibold text-[#0B1B33]">Rien n'attend ta décision.</p>
             <p className="mt-1">Donne-moi un travail et je te rapporte des résultats ici.</p>
-            <div className="mt-3 flex flex-wrap gap-2">{(obj?.raccourcis ?? ["prospection", "fournisseurs"]).filter((k) => RACCOURCIS[k].mission).slice(0, 2).map((k) => <button key={k} onClick={() => choisir(k)} className="rounded-lg bg-[#0B1B33] px-3 py-1.5 text-[14.5px] font-semibold text-white">{RACCOURCIS[k].titre}</button>)}</div>
+            <div className="mt-3 flex flex-wrap gap-2">{comprises
+              ? (obj?.raccourcis ?? ["prospection", "fournisseurs"]).filter((k) => RACCOURCIS[k].mission).slice(0, 2).map((k) => <button key={k} onClick={() => choisir(k)} className="rounded-lg bg-[#0B1B33] px-3 py-1.5 text-[14.5px] font-semibold text-white">{RACCOURCIS[k].titre}</button>)
+              : <button onClick={() => choisir("site")} className="rounded-lg bg-[#0B1B33] px-3 py-1.5 text-[14.5px] font-semibold text-white">Créer un site</button>}</div>
           </div>}
         </>}
         {onglet === "cours" && (r.enCours.length ? r.enCours.map((m) => (
@@ -402,10 +410,10 @@ export default function Bureau() {
             <button onClick={() => nav("/explorer/activite")} className="mt-2 rounded-lg border border-[#D9E1EC] px-3 py-1.5 text-[14.5px] font-semibold text-[#0B1B33]">Voir le bilan</button>
           </Carte>; }) : <div className="rounded-2xl border border-dashed border-[#D9E1EC] p-4 text-[14.5px] text-[#3A4A60]">Les missions terminées et leurs bilans apparaîtront ici.</div>)}
       </div>
-      <div className="mt-3 border-t border-[#EEF2F7] pt-3">
+      {comprises && (compteur?.enveloppe_eur ?? 0) >= 1 && <div className="mt-3 border-t border-[#EEF2F7] pt-3">
         <div className="flex items-baseline justify-between text-[14.5px] text-[#3A4A60]"><span>IA du mois</span><span className="font-semibold text-[#0B1B33]">{compteur ? `${compteur.utilise_pct} % · ${eur(compteur.depense_eur)} sur ${eur(compteur.enveloppe_eur)}` : "…"}</span></div>
         <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#E3E8F0]"><div className={`h-full rounded-full ${(compteur?.utilise_pct ?? 0) >= 90 ? "bg-[#E5484D]" : "bg-[#22C55E]"}`} style={{ width: `${compteur?.utilise_pct ?? 0}%` }} /></div>
-      </div>
+      </div>}
     </div>
   );
 
@@ -442,9 +450,54 @@ export default function Bureau() {
     </form>
   );
 
+  // ----------------------------------------------------------------- Premier pas (13 déc., Jean : « on comprend rien »)
+  // Un compte sans projet ni mission ne voit que l'essentiel : qui est Mingoo, la barre, et trois choix expliqués.
+  // Mon entreprise, Impact, Intégrations et le centre de contrôle apparaissent dès qu'il y a quelque chose à y montrer.
+  const debutant = projets !== null && projets.length === 0 && missions.length === 0;
+  const PREMIERS = [
+    { t: "Créer mon site", d: "Décris ton activité : Mingoo construit ton site et le met en ligne.", f: () => choisir("site") },
+    { t: "Trouver une idée", d: "Des entreprises qui marchent vraiment, revenus vérifiés, pour t'inspirer.", f: () => nav("/explorer/decouvrir") },
+    comprises ? { t: "Trouver des clients", d: "Mingoo cherche des clients pour toi pendant quelques heures.", f: () => choisir("prospection") }
+      : { t: "Créer un logiciel (SaaS)", d: "Une application en ligne pour ton métier, avec abonnements.", f: () => choisir("saas") },
+  ];
+  const premierPas = (petitEcran) => (
+    <div className={`mx-auto w-full ${petitEcran ? "" : "max-w-[760px]"}`}>
+      <div className={`flex ${petitEcran ? "items-start gap-3" : "flex-col items-center text-center"}`}>
+        {logo(petitEcran ? 48 : 84)}
+        <div className={petitEcran ? "min-w-0" : "mt-5"}>
+          <h1 className={petitEcran ? "text-[22px] font-semibold leading-tight text-white drop-shadow-[0_1px_6px_rgba(0,30,80,.5)]" : "text-[36px] font-semibold leading-tight tracking-[-.02em] text-white drop-shadow-[0_2px_10px_rgba(0,30,80,.45)]"}>{salut}{prenom ? ` ${prenom}` : ""} <span aria-hidden>👋</span></h1>
+          <p className={petitEcran ? "text-[15px] font-medium leading-snug text-white/95 drop-shadow-[0_1px_4px_rgba(0,30,80,.5)]" : "mx-auto mt-1.5 max-w-[600px] text-[18px] font-medium leading-snug text-white drop-shadow-[0_1px_6px_rgba(0,30,80,.5)]"}>Je suis Mingoo, ton associé. Dis-moi ce que tu veux faire, ou choisis un point de départ.</p>
+          {demandePrenom}
+        </div>
+      </div>
+      <div className={petitEcran ? "mt-3" : "mt-6"}>{barre}</div>
+      <div className={`mt-4 grid gap-2.5 ${petitEcran ? "" : "sm:grid-cols-3"}`}>
+        {PREMIERS.map((x, i) => (
+          <button key={x.t} onClick={x.f} className="group rounded-2xl bg-white/95 p-4 text-left shadow-[0_18px_40px_-26px_rgba(0,30,80,.7)] transition duration-200 [animation:entree_.35s_ease-out_both] hover:-translate-y-0.5 hover:bg-white" style={{ animationDelay: `${i * 60}ms` }}>
+            <span className="block text-[16.5px] font-semibold text-[#0B1B33] group-hover:text-[#1765E8]">{x.t} →</span>
+            <span className="mt-1 block text-[14.5px] leading-snug text-[#3A4A60]">{x.d}</span>
+          </button>))}
+      </div>
+    </div>
+  );
+
+  const dockRendu = (
+          <nav ref={refDock} aria-label="Applications" className={debutant ? "self-center" : "order-2 self-end lg:col-span-2 xl:order-none xl:col-span-3"}>
+            <div className="mx-auto flex w-fit max-w-full items-end gap-1.5 rounded-[26px] bg-white/55 px-3.5 pb-2 pt-3.5 shadow-[0_16px_40px_-20px_rgba(0,30,80,.55)] ring-1 ring-white/60 backdrop-blur-xl">
+              {dock.map((k) => { const a = APPS[k]; return (
+                <button key={k} onClick={a[4]} title={a[0]} className="group relative flex w-[82px] shrink-0 flex-col items-center gap-1.5 rounded-xl px-0.5 py-0.5 outline-none">
+                  <Tuile d={a[1]} de={a[2]} a={a[3]} />
+                  <span className="text-center text-[12.5px] font-semibold text-[#0B1B33]">{a[0]}</span>
+                  {!!a[5] && <span className="absolute right-3 top-[-6px] grid h-5 min-w-5 place-items-center rounded-full px-1 text-[11.5px] font-bold text-white ring-2 ring-white" style={{ background: a[6] ?? "#E5484D" }}>{a[5]}</span>}
+                </button>); })}
+            </div>
+          </nav>
+  );
+
   // ----------------------------------------------------------------- Téléphone
   if (petit) return (
     <div className="flex w-full flex-col gap-3 pb-4 pt-2">{styles}
+      {debutant ? <section className="relative overflow-hidden rounded-[24px] p-4" style={{ background: CIEL }}><div className="absolute inset-0 bg-gradient-to-b from-[#0B3F8F]/25 to-[#0B3F8F]/35" aria-hidden /><div className="relative">{premierPas(true)}</div></section> : <>
       <section className="relative overflow-hidden rounded-[24px] p-4" style={{ background: CIEL }}>
         <div className="absolute inset-0 bg-gradient-to-b from-[#0B3F8F]/25 to-[#0B3F8F]/35" aria-hidden />
         <div className="relative">
@@ -461,6 +514,7 @@ export default function Bureau() {
         {enLigne ? <a href={`/s/${projet.slug}`} target="_blank" rel="noopener noreferrer" className="shrink-0 rounded-xl border border-[#D9E1EC] px-3.5 py-2.5 text-[14px] font-semibold text-[#0B1B33]">Visiter</a>
           : <button onClick={() => nav(projet ? "/explorer/atelier" : "/explorer/idee")} className="shrink-0 rounded-xl bg-[#0B1B33] px-3.5 py-2.5 text-[14px] font-semibold text-white">{projet ? "Modifier" : "Créer"}</button>}
       </section>
+      </>}
       {visite >= 0 && visite < 2 && <Bulle cible={[refBarre, refPanneau][visite]} texte={["Parle-moi ici, à l'écrit ou à la voix. Les raccourcis préparent une création ou me mettent au travail.", "Ton centre de contrôle : ce qui attend ton accord, ce qui est en cours, ce qui est terminé. En bas : Explorer, Mingoo, ton activité et le menu."][visite]} etape={visite} total={2} suivant={() => (visite + 1 < 2 ? setVisite(visite + 1) : finirVisite())} fermer={finirVisite} />}
     </div>
   );
@@ -470,6 +524,10 @@ export default function Bureau() {
     <div className="flex w-full flex-col py-3">{styles}
       <div className="relative flex min-h-[calc(100vh-24px)] flex-col overflow-hidden rounded-[28px] border border-white/40 shadow-[0_30px_80px_-50px_rgba(0,30,80,.6)]" style={{ background: CIEL }}>
         <div className="absolute inset-0 bg-gradient-to-b from-[#0B3F8F]/20 via-transparent to-[#0B3F8F]/30" aria-hidden />
+        {debutant ? <div className="relative flex flex-1 flex-col gap-5 p-4 sm:p-5">
+          <div className="flex flex-1 items-center py-6">{premierPas(false)}</div>
+          {dockRendu}
+        </div> :
         <div className="relative grid flex-1 gap-5 p-4 sm:p-5 lg:grid-cols-[1fr_350px] xl:grid-cols-[260px_1fr_360px]">
           {/* Mon entreprise */}
           <div className="order-3 grid content-start items-start gap-3 lg:col-span-2 lg:grid-cols-3 xl:order-none xl:col-span-1 xl:grid-cols-1">
@@ -530,18 +588,8 @@ export default function Bureau() {
             {controle}
           </aside>
 
-          {/* Dock */}
-          <nav ref={refDock} aria-label="Applications" className="order-2 self-end lg:col-span-2 xl:order-none xl:col-span-3">
-            <div className="mx-auto flex w-fit max-w-full items-end gap-1.5 rounded-[26px] bg-white/55 px-3.5 pb-2 pt-3.5 shadow-[0_16px_40px_-20px_rgba(0,30,80,.55)] ring-1 ring-white/60 backdrop-blur-xl">
-              {dock.map((k) => { const a = APPS[k]; return (
-                <button key={k} onClick={a[4]} title={a[0]} className="group relative flex w-[82px] shrink-0 flex-col items-center gap-1.5 rounded-xl px-0.5 py-0.5 outline-none">
-                  <Tuile d={a[1]} de={a[2]} a={a[3]} />
-                  <span className="text-center text-[12.5px] font-semibold text-[#0B1B33]">{a[0]}</span>
-                  {!!a[5] && <span className="absolute right-3 top-[-6px] grid h-5 min-w-5 place-items-center rounded-full px-1 text-[11.5px] font-bold text-white ring-2 ring-white" style={{ background: a[6] ?? "#E5484D" }}>{a[5]}</span>}
-                </button>); })}
-            </div>
-          </nav>
-        </div>
+          {dockRendu}
+        </div>}
       </div>
 
       {toutes && <div className="fixed inset-0 z-[70] grid place-items-center bg-[#0B1B33]/40 p-4 backdrop-blur-sm" onClick={() => setToutes(false)}>
