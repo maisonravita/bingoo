@@ -163,6 +163,46 @@ const RUBRIQUES_DIAGNOSTIC = [
 
 const objectifs = { contacts: "Obtenir plus de demandes", demos: "Obtenir plus de démos", ventes: "Augmenter les ventes" };
 
+const ETAPES_PARCOURS = [
+  ["accueil", "La page s’ouvre sur mon téléphone", "Vérifier l’ouverture et le chargement de la page sur mobile."],
+  ["action", "Je trouve le bouton qui correspond à mon objectif", "Rendre le bouton principal plus facile à repérer sur mobile."],
+  ["destination", "Le bouton mène au bon formulaire ou à la bonne page", "Vérifier la destination du bouton et la rendre accessible sur mobile."],
+];
+
+function TestParcours({ url, objectif }) {
+  const [ouvert, setOuvert] = useState(false);
+  const [reponses, setReponses] = useState({});
+  const parcours = ETAPES_PARCOURS.find(([id]) => reponses[id] !== "oui");
+  const resultat = parcours && reponses[parcours[0]] === "non"
+    ? parcours[2]
+    : parcours ? "" : "Tu as confirmé les trois étapes jusqu’à la destination.";
+  return <section className="mt-4 rounded-xl border border-slate-200 p-4">
+    <button type="button" className="font-semibold text-blue-700 underline" aria-expanded={ouvert} onClick={() => setOuvert(!ouvert)}>
+      Tester mon parcours client
+    </button>
+    {ouvert && <div className="mt-3 space-y-3 text-sm">
+      <p>Test guidé sur téléphone · {objectif}. Ouvre ton site et arrête-toi avant d’envoyer un formulaire ou de payer.</p>
+      <a href={url} target="_blank" rel="noopener noreferrer" className="inline-block font-semibold text-blue-700 underline">Ouvrir mon site</a>
+      {ETAPES_PARCOURS.map(([id, libelle], index) => {
+        if (index > 0 && reponses[ETAPES_PARCOURS[index - 1][0]] !== "oui") return null;
+        return <label key={id} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2">
+          {libelle}
+          <select className="rounded-lg border border-slate-300 bg-white p-2" value={reponses[id] ?? ""} onChange={(event) => {
+            const valeur = event.target.value;
+            setReponses((avant) => ({
+              ...Object.fromEntries(ETAPES_PARCOURS.slice(0, index).map(([precedent]) => [precedent, avant[precedent]])),
+              [id]: valeur,
+            }));
+          }}>
+            <option value="">À vérifier</option><option value="oui">Oui</option><option value="non">Non</option>
+          </select>
+        </label>;
+      })}
+      {resultat && <p role="status" className="rounded-lg bg-slate-50 p-3"><strong>{parcours ? "Correction à examiner · " : "Résultat déclaré · "}</strong>{resultat}</p>}
+    </div>}
+  </section>;
+}
+
 function DiagnosticSite({ url, workspace, fond, fermer, clients, publicite }) {
   const [objectif, setObjectif] = useState("contacts");
   const [rapport, setRapport] = useState(null);
@@ -271,6 +311,7 @@ Consulte d'abord cette URL publique avec lire_lien. Objectif du propriétaire : 
         {onglet === "Diagnostic" && <>
           {typeof rapport.perimetre === "string" && <p className="mt-4 text-sm text-slate-600">{rapport.perimetre}</p>}
           {RUBRIQUES_DIAGNOSTIC.slice(0, 3).map(afficherRubrique)}
+          <TestParcours key={objectif} url={url} objectif={objectifs[objectif]} />
           <button type="button" className="mt-4 font-semibold text-blue-700 underline" onClick={() => clients(url)}>Trouver des clients</button>
         </>}
         {onglet === "Concurrents" && afficherRubrique(RUBRIQUES_DIAGNOSTIC[3])}
