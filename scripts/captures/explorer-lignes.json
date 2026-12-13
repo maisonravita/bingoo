@@ -1,0 +1,19 @@
+[
+ {"domaine":"postiz.com","nom":"Postiz","categorie":"Réseaux sociaux et contenu","fait":"Gère tes réseaux sociaux en pilotage automatique grâce à des agents IA.","revenu_30j":548504,"g":42.8,"fonde":"2024-07-24","a_vendre":false},
+ {"domaine":"supliful.com","nom":"Supliful","categorie":"Marketing et SEO","fait":"Lance ta propre marque de compléments et cosmétiques sans stock ni logistique à gérer.","revenu_30j":855942,"g":-3.1,"fonde":"2017-06-11","a_vendre":false},
+ {"domaine":"llmgateway.io","nom":"LLM Gateway","categorie":"Développeurs et no-code","fait":"Route tes requêtes vers plus de 280 modèles IA et suis tes coûts en temps réel.","revenu_30j":259539,"g":22.5,"fonde":"2025-05-22","a_vendre":false},
+ {"domaine":"maidsinblack.com","nom":"MaidsnBlack","categorie":"Agences et freelances","fait":"Planifie et réserve des prestations de nettoyage à domicile ou en entreprise en ligne.","revenu_30j":96763,"g":0,"fonde":"2013-02-21","a_vendre":false},
+ {"domaine":"prosp.ai","nom":"Prosp","categorie":"CRM et ventes","fait":"Crée en quelques secondes des campagnes d'emailing personnalisées et envoyées à grande échelle.","revenu_30j":98483,"g":4.3,"fonde":"2025-08-21","a_vendre":true},
+ {"domaine":"deeplead.io","nom":"Deeplead","categorie":"CRM et ventes","fait":"Trouve tes prospects depuis ton site et automatise des relances personnalisées multicanal.","revenu_30j":48053,"g":89.1,"fonde":"2026-02-04","a_vendre":false},
+ {"domaine":"adspirer.com","nom":"Adspirer","categorie":"Marketing et SEO","fait":"Gère automatiquement tes publicités en connectant une IA à ton compte pub.","revenu_30j":70229,"g":30,"fonde":"2026-01-01","a_vendre":false},
+ {"domaine":"plugkit.co","nom":"PlugKit","categorie":"Marketing et SEO","fait":"Gère et publie tes réseaux sociaux grâce à des agents IA.","revenu_30j":14103,"g":160,"fonde":"2026-08-01","a_vendre":false},
+ {"domaine":"scalereach.ai","nom":"Scalereach","categorie":"Marketing et SEO","fait":"Transforme automatiquement une longue vidéo en shorts prêts à publier, avec sous-titres.","revenu_30j":16257,"g":742.2,"a_vendre":true},
+ {"domaine":"mausbot.com","nom":"MausBot","categorie":"Gestion de projet","fait":"Confie à des bots IA tes tâches sur ordinateur : navigation, recherches, formulaires.","revenu_30j":13698,"g":488.9,"fonde":"2026-08-11","a_vendre":false},
+ {"domaine":"perfectlittlebusiness.com","nom":"Perfect Little Business","categorie":"Gestion de projet","fait":"Aide les experts à passer de leurs vieux outils à une activité portée par l'IA.","revenu_30j":7856,"g":192.9,"fonde":"2025-06-25","a_vendre":false},
+ {"domaine":"storeradar.io","nom":"StoreRadar","categorie":"Marketing et SEO","fait":null,"pour_qui":"Boutiques en ligne","revenu_30j":4672,"g":220.5,"fonde":"2025-05-01","a_vendre":true},
+ {"domaine":"colorcraft.ai","nom":"ColorCraft","categorie":"Réseaux sociaux et contenu","fait":"Transforme une idée en livre prêt à imprimer, avec pages, couverture et maquettes.","revenu_30j":3869,"g":133.7,"fonde":"2025-05-05","a_vendre":true},
+ {"domaine":"learnkori.com","nom":"Kori","categorie":"Éducation et formation","fait":"Apprends le coréen avec de courtes leçons, phrases et exercices d'expression orale.","revenu_30j":23636,"g":28.7,"fonde":"2026-06-27","a_vendre":true},
+ {"domaine":"directroles.net","nom":"DirectRoles","categorie":"Paie et RH","fait":"Postule directement aux offres, sans passer par le recruteur.","revenu_30j":15250,"g":120.4,"fonde":"2026-07-14","a_vendre":true},
+ {"domaine":"stencilai.app","nom":"Stencil AI","categorie":"Éducation et formation","fait":"Transforme n'importe quelle photo ou dessin en pochoir de tatouage prêt à imprimer.","revenu_30j":57793,"g":-0.6,"fonde":"2026-01-08","a_vendre":false},
+ {"domaine":"festejar.cat","nom":"Festejar","categorie":"Événements","fait":"Vendre des billets sur ton site, gérer les entrées et suivre les ventes.","revenu_30j":27297,"g":0,"fonde":"2026-03-12","a_vendre":false}
+]

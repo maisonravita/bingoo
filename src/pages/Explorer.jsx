@@ -21,6 +21,9 @@ const VideoPub = lazy(() => charger(() => import("../components/VideoPub")));
 const Revelation = lazy(() => charger(() => import("./Revelation")));
 const Modeles = lazy(() => charger(() => import("./Modeles")));
 const MesProjets = lazy(() => charger(() => import("./MesProjets")));
+const MonActivite = lazy(() => charger(() => import("./MonActivite")));
+const ExplorerDecouverte = lazy(() => charger(() => import("./ExplorerDecouverte")));
+const Bureau = lazy(() => charger(() => import("./Bureau")));
 const MingooPage = lazy(() => charger(() => import("./Mingoo")));
 const MonSaas = lazy(() => charger(() => import("./MonSaas")));
 const ApplisMobiles = lazy(() => charger(() => import("../components/ApplisMobiles")));
@@ -88,6 +91,10 @@ export default function Explorer({ domaine: fixe }) {
   // Mes projets : tous les projets du membre (gratuit ou payant), l'atelier s'ouvre sur celui qu'il choisit
   // 12 déc. 2026 : Mingoo, la conversation au centre de Bingoo!
   if (d === "mingoo" && ws) return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><MingooPage /></Suspense>;
+  // 13 déc. 2026 (Jean) : le bureau, accueil de l'espace — tout sur un écran (lancer Mingoo, applications, activité)
+  if (d === "decouvrir" && ws) return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><ExplorerDecouverte /></Suspense>;
+  if (d === "bureau" && ws) return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><Bureau /></Suspense>;
+  if (d === "activite" && ws) return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><MonActivite /></Suspense>;
   if (d === "projets" && ws) return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><MesProjets /></Suspense>;
   // L'espace d'un projet (gratuit ou payant : les limites de l'offre sont vérifiées par le serveur à chaque action)
   if (["mon-saas", "nouveau", "atelier", "clients", "methodes", "tiktok", "video", "reglages-saas", "dossier"].includes(d) && ws) return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><MonSaas page={d} /></Suspense>;

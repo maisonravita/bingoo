@@ -5,6 +5,7 @@ import { prospectCards } from "../_shared/mingoo-prospect-cards.ts";
 //   POST /v/commande    commande de mission depuis l'application { workspace_id, text } (session du membre)
 //   POST /v/compteur    consommation IA du mois et plafonds des missions { workspace_id } (session du membre)
 //   POST /v/demande     modifier, valider ou refuser une demande de devis préparée (session du membre ; aucun envoi ici)
+//   POST /v/explorer-accueil  accueil Explorer calculé sur les revenus vérifiés { workspace_id, categorie?, objectif? }
 //   POST /v/explorer    recherche Explorer { workspace_id, type, q, budget?, lieu? } (session du membre)
 //   POST /v/connecteurs registre et état des connecteurs de l'espace { workspace_id } (session du membre)
 //   POST /v/envoyer     envoie une demande de devis VALIDÉE depuis la boîte du membre { workspace_id, mission_id, index }
@@ -13,10 +14,10 @@ import { prospectCards } from "../_shared/mingoo-prospect-cards.ts";
 import { HttpError, json, readJson, wrap } from "../_shared/http.ts";
 import { admin, aiBalance, aiBudget, aiSpent, ask, log, quota, requireMember, setAi } from "../_shared/core.ts";
 import { explorerSimule, lireDemande, rechercher, type Demande } from "../_shared/explorer-v2.ts";
-import { plafondsMission } from "../_shared/plafonds-ia.ts";
+import { MESSAGES, plafondsMission } from "../_shared/plafonds-ia.ts";
 import { avancer, bilanMatinCron, envoyerDemande, missionReply, passage } from "../_shared/mingoo-missions-v2-run.ts";
 import { sendSystem, teamAddress } from "../_shared/mail.ts";
-import { PIED_PROSPECTION, KINDS, briefing, deciderDemande, exportMeta, limitsFor, type Kind, type Mission } from "../_shared/mingoo-missions-v2.ts";
+import { PIED_PROSPECTION, KINDS, missionCommand, briefing, deciderDemande, exportMeta, limitsFor, type Kind, type Mission } from "../_shared/mingoo-missions-v2.ts";
 
 async function cleCron(req: Request) {
   const { data } = await admin.from("app_secrets").select("value").eq("name", "cron_key").single();
@@ -66,7 +67,7 @@ Deno.serve(wrap(async (req) => {
       if(changed.error||!changed.data) throw new HttpError(409,"Action non confirmée. Actualise le suivi.");
       return json({state});
     }
-    const {data,error}=await table().select("*").match(scope).neq("state","proposee").order("created_at",{ascending:false}).limit(20);
+    const {data,error}=await table().select("*").match(b.mission_id?{...scope,id:String(b.mission_id)}:scope).neq("state","proposee").order("created_at",{ascending:false}).limit(20);
     if(error) throw new HttpError(503,"Suivi indisponible. Réessaie dans un instant.");
     const {signature}=await import("../_shared/mail.ts");
     const {boitePrete}=await import("../_shared/connecteurs-registre.ts");
@@ -136,6 +137,16 @@ Deno.serve(wrap(async (req) => {
       now: () => new Date(), simule,
     }));
   }
+  if (name === "explorer-accueil") {
+    // Accueil de l'Explorer : calculé sur les revenus vérifiés, sans IA, à chaque visite
+    const { ws } = await requireMember(req, b.workspace_id);
+    const cat = typeof b.categorie === "string" && b.categorie.length <= 60 ? b.categorie : null;
+    const { data, error } = await admin.rpc("explorer_accueil_v2", { cat });
+    if (error) throw new HttpError(500, "Données de l'Explorer indisponibles pour le moment.");
+    const { rubriques, marches } = await import("../_shared/explorer-accueil.ts");
+    const objectif = typeof b.objectif === "string" ? b.objectif : (ws as any).profile?.objectif ?? null;
+    return json({ rubriques: rubriques(data?.lignes ?? [], objectif, new Date()), marches: marches(data?.categories ?? []), verifie_le: data?.verifie_le ?? null, total: data?.total ?? 0, categorie: cat });
+  }
   if (name === "connecteurs") {
     const { ws } = await requireMember(req, b.workspace_id);
     const { etatConnecteurs } = await import("../_shared/connecteurs-registre.ts");
@@ -177,6 +188,53 @@ Deno.serve(wrap(async (req) => {
       .match({...scope,updated_at:m.updated_at}).select("id").maybeSingle();
     if(saved.error||!saved.data)throw new HttpError(409,"Modification non confirmée. Actualise le suivi.");
     return json({ demandes });
+  }
+  // Bureau : « Travailler pendant X heures » — le clic du membre vaut confirmation (pas de code à recopier).
+  // Même chemin que la commande du chat (missionCommand → proposer → confirmer), mêmes plafonds.
+  if (name === "lancer") {
+    const { ws, userId } = await requireMember(req, b.workspace_id);
+    const kind = String(b.kind ?? "");
+    if (!["fournisseurs", "opportunites", "publicites", "radar", "espion", "prospection"].includes(kind)) throw new HttpError(400, "Type de mission inconnu");
+    const objectif = String(b.objectif ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
+    if (objectif.length < 5) throw new HttpError(400, "Dis à Mingoo ce qu'il doit chercher (une phrase suffit).");
+    const heures = Math.max(1, Math.min(168, Math.round(Number(b.heures) || 1)));
+    const cmd = missionCommand(`Mission ${kind} : ${objectif}`);
+    if (!cmd || cmd.op !== "propose") throw new HttpError(400, "Mission non comprise");
+    const lim = limitsFor(ws.plan, await aiBudget(ws.id), heures, new Date());
+    if (!lim) throw new HttpError(402, MESSAGES.gratuit);
+    const { data: code, error } = await admin.rpc("mingoo_missions_v2_proposer", { w: ws.id, u: userId, k: cmd.kind, obj: cmd.objective,
+      p: { budget: cmd.budget, heures: lim.heures, depuis: "bureau" }, eur: lim.max_eur, etapes: lim.max_steps, fin: lim.ends_at, actives: lim.actives });
+    if (error) throw new HttpError(/limite/.test(error.message) ? 409 : 500, /limite/.test(error.message) ? MESSAGES.actives(lim.actives) : "Mission non enregistrée. Réessaie dans un instant.");
+    const { data: ok } = await admin.rpc("mingoo_missions_v2_confirmer", { w: ws.id, u: userId, code });
+    if (!ok) throw new HttpError(409, "Mission non lancée : réessaie dans un instant.");
+    return json({ lancee: true, heures: lim.heures, max_eur: lim.max_eur });
+  }
+  // Écran « Mon activité » : piloter UNE mission précise (la commande du chat agit sur la plus récente)
+  if (name === "piloter") {
+    const { ws } = await requireMember(req, b.workspace_id);
+    const op = String(b.op ?? "");
+    if (!["pause", "reprendre", "arreter"].includes(op)) throw new HttpError(400, "Action inconnue");
+    const depuis = op === "reprendre" ? ["pause"] : op === "pause" ? ["active"] : ["active", "pause"];
+    const maj: Record<string, unknown> = { state: op === "pause" ? "pause" : op === "reprendre" ? "active" : "arretee", updated_at: new Date().toISOString(), next_at: op === "reprendre" ? new Date().toISOString() : null };
+    if (op === "reprendre") {
+      // Même règle qu'à la création : pas plus de missions actives que l'offre n'en permet
+      const p = plafondsMission(ws.plan, await aiBudget(ws.id));
+      const { count } = await admin.from("mingoo_missions_v2").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).eq("state", "active");
+      if (!p) throw new HttpError(402, MESSAGES.gratuit);
+      if ((count ?? 0) >= p.actives) throw new HttpError(409, MESSAGES.actives(p.actives));
+    }
+    const { data, error } = await admin.from("mingoo_missions_v2").update(maj).eq("id", String(b.mission_id ?? "")).eq("workspace_id", ws.id).in("state", depuis).select("id, state").maybeSingle();
+    if (error) throw new HttpError(500, error.message);
+    if (!data) throw new HttpError(409, "Cette mission a déjà changé d'état : actualise la page.");
+    return json(data);
+  }
+  // Écran « Mon activité » : bilan du matin par e-mail (même réglage que la commande « Bilan du matin : oui/non »)
+  if (name === "bilan-matin") {
+    const { ws } = await requireMember(req, b.workspace_id);
+    const { data: w } = await admin.from("workspaces").select("profile").eq("id", ws.id).single();
+    const actif = b.actif === true;
+    await admin.from("workspaces").update({ profile: { ...((w?.profile ?? {}) as object), bilan_missions: actif } }).eq("id", ws.id);
+    return json({ actif });
   }
   if (name === "simulation") {
     await cleCron(req);

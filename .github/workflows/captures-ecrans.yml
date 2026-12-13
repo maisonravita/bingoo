@@ -1,0 +1,20 @@
+name: Captures des écrans
+# Vraies captures des écrans de l'espace (build de production, réponses Supabase simulées, images publiques réelles).
+on:
+  workflow_dispatch: {}
+  push: { branches: [c15-bureau], paths: ["src/**", "scripts/captures/**", ".github/workflows/captures-ecrans.yml"] }
+permissions: { contents: read }
+jobs:
+  captures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci --no-audit --no-fund && npm i --no-save playwright@1.48.2 && npx playwright install --with-deps chromium
+      - run: npx vite build
+      - run: JOURNAL=1 node scripts/captures/ecrans.mjs "" captures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: captures, path: captures, retention-days: 7 }

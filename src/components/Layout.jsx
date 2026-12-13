@@ -19,6 +19,8 @@ const ICONS = {
   check: <><rect x="3.5" y="5" width="17" height="14" rx="2.5" /><path d="m4 7 8 6 8-6" /></>,
   inbox: <><path d="M3.5 13.5 6 5h12l2.5 8.5V19H3.5z" /><path d="M3.5 13.5H9l1 2h4l1-2h5.5" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
+  home: <path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z" />,
+  pulse: <path d="M3 12h4l2.5-6 5 12 2.5-6H21" />,
   list: <><path d="M8 6h12M8 12h12M8 18h12" /><circle cx="4" cy="6" r="1" /><circle cx="4" cy="12" r="1" /><circle cx="4" cy="18" r="1" /></>,
   phone: <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" />,
   li: <><rect x="3.5" y="3.5" width="17" height="17" rx="3" /><path d="M8 10.5V16M8 7.8v.01M11.5 16v-5.5M11.5 13c0-1.6 1-2.6 2.4-2.6s2.1 1 2.1 2.6V16" /></>,
@@ -249,14 +251,15 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, onA
   useEffect(() => { const k = (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setCherche(true); } }; document.addEventListener("keydown", k); return () => document.removeEventListener("keydown", k); }, []);
   const actif = (n) => n.nouvelle ? loc.pathname === n.to && !loc.search.includes("c=") : (loc.pathname === n.to.split("#")[0]) || (n.also ?? []).includes(loc.pathname);
   const nom = (ws.profile?.nom || ws.name || "").trim() || "Mon espace";
-  const estMingoo = loc.pathname === "/explorer/mingoo";
+  // Pleine largeur : la conversation et le bureau (13 déc. 2026)
+  const estMingoo = loc.pathname === "/explorer/mingoo" || loc.pathname === "/explorer/bureau";
   const lien = (n) => (
     <NavLink key={n.label} to={n.to} end title={replie ? n.label : undefined}
       className={cx("flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[14px] text-[#0D0D0D] transition", replie && "justify-center px-0", actif(n) ? "bg-[#E3ECF8]" : "hover:bg-[#E6EEF8]")}>
       <Icon name={n.icon} className="h-[18px] w-[18px] text-[#3D3D3D]" />{!replie && <span className="flex-1 truncate">{n.label}</span>}
     </NavLink>
   );
-  const barre = (etroite) => (
+  const barre = (etroite, surMobile = false) => (
     <div className="flex h-full flex-col">
       <div className={cx("flex h-14 shrink-0 items-center gap-1 px-2", etroite && "flex-col justify-center gap-2 h-auto py-3")}>
         <NavLink to="/explorer/mingoo" aria-label="Bingoo!, nouvelle conversation" className="flex items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-[#E6EEF8]"><Logo height={28} />{!etroite && <span className="text-[17px] font-bold tracking-tight text-[#0D0D0D]">Bingoo!</span>}</NavLink>
@@ -271,6 +274,15 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, onA
             <div className="flex flex-col gap-px">{sec.items.map(lien)}</div>
           </div>
         ))}
+        {/* Téléphone : le Menu regroupe les applications du bureau et l'aide (la barre du bas garde l'essentiel) */}
+        {surMobile && !invite && <div className="mt-5">
+          <p className="mb-1 px-2.5 text-[13px] font-medium text-[#8F8F8F]">Applications</p>
+          <div className="flex flex-col gap-px">{[
+            { to: "/explorer/atelier", label: "Studio", icon: "spark" }, { to: "/explorer/projets", label: "Mes projets", icon: "side" },
+            { to: "/explorer/motion", label: "Vidéos", icon: "video" }, { to: "/explorer/modeles", label: "Modèles", icon: "eye" },
+            { to: "/explorer/connecteur", label: "Intégrations", icon: "plus" }, { to: "/abonnement", label: "Abonnement", icon: "card" }, { to: "/aide", label: "Aide", icon: "chat" },
+          ].map(lien)}</div>
+        </div>}
         {!invite && !etroite && <Recents ws={ws} onNav={() => setMobile(false)} />}
       </nav>
       {!invite && (
@@ -286,10 +298,10 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, onA
     </div>
   );
   return (
-    <div className="min-h-screen bg-white">
+    <div className={cx("min-h-screen bg-white", !invite && "[--bas-mobile:76px] md:[--bas-mobile:0px]")}>
       {extra}
       <aside className={cx("fixed inset-y-0 left-0 z-30 hidden border-r border-[#E3ECF7] bg-[#F5F9FE] transition-[width] duration-200 md:block", replie ? "w-[64px]" : "w-[260px]")}>{barre(replie)}</aside>
-      {mobile && <div className="fixed inset-0 z-50 bg-black/30 md:hidden" onClick={() => setMobile(false)}><aside className="h-full w-[290px] max-w-[85vw] bg-[#F5F9FE] shadow-2xl" onClick={(e) => e.stopPropagation()}>{barre(false)}</aside></div>}
+      {mobile && <div className="fixed inset-0 z-50 bg-black/30 md:hidden" onClick={() => setMobile(false)}><aside className="h-full w-[290px] max-w-[85vw] bg-[#F5F9FE] shadow-2xl" onClick={(e) => e.stopPropagation()}>{barre(false, true)}</aside></div>}
       <div className={cx("flex min-h-screen flex-col transition-[padding] duration-200", replie ? "md:pl-[64px]" : "md:pl-[260px]")}>
         <div className="sticky top-0 z-20 flex h-14 items-center gap-2 bg-white/90 px-2 backdrop-blur md:hidden">
           <button onClick={() => setMobile(true)} aria-label="Ouvrir le menu" className="grid h-10 w-10 place-items-center rounded-lg text-[#3D3D3D] hover:bg-[#F3F3F3]"><Icon name="side" className="h-5 w-5" /></button>
@@ -298,10 +310,21 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, onA
         </div>
         {bandeau}
         {estMingoo
-          ? <main className="flex min-w-0 flex-1 flex-col px-3 md:px-4" style={{ background: "linear-gradient(rgba(246,250,255,.5), rgba(246,250,255,.5)), url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/d180de3f-3a4f-42c4-8aaf-733e5a253045.jpg) center / cover no-repeat fixed, #EEF5FC" }}>{children}</main>
-          : <main className="shopi mx-auto w-full min-w-0 max-w-[1080px] px-4 pb-16 pt-4 md:px-8 md:pt-8">{children}</main>}
+          ? <main className={cx("flex min-w-0 flex-1 flex-col px-3 md:px-4", loc.pathname === "/explorer/bureau" && "pb-24 md:pb-0")} style={{ background: "linear-gradient(rgba(246,250,255,.5), rgba(246,250,255,.5)), url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/d180de3f-3a4f-42c4-8aaf-733e5a253045.jpg) center / cover no-repeat fixed, #EEF5FC" }}>{children}</main>
+          : <main className="shopi mx-auto w-full min-w-0 max-w-[1080px] px-4 pb-28 pt-4 md:px-8 md:pb-16 md:pt-8">{children}</main>}
       </div>
       {cherche && !invite && <Recherche ws={ws} onClose={() => setCherche(false)} />}
+      {/* Téléphone (13 déc. 2026, Jean) : barre fixe en bas — Accueil · Explorer · Mingoo · Activité · Menu */}
+      {!invite && <nav aria-label="Navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-[#E3E8F0] bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+        <div className="grid grid-cols-5 items-end">
+          {[["/explorer/bureau", "Accueil", "home"], ["/explorer/decouvrir", "Explorer", "search"], ["/explorer/mingoo", "Mingoo", "mingoo"], ["/explorer/activite", "Activité", "pulse"]].map(([to, l, ic]) => (
+            <NavLink key={to} to={to} className={({ isActive }) => cx("flex flex-col items-center gap-0.5 pb-2 pt-2 text-[11.5px] font-semibold", isActive ? "text-[#1765E8]" : "text-[#5B6B80]")}>
+              {ic === "mingoo" ? <span className="-mt-5 grid h-12 w-12 place-items-center rounded-full bg-[#1765E8] text-white shadow-[0_8px_20px_-8px_rgba(23,101,232,.8)] ring-4 ring-white"><Icon name="chat" className="h-6 w-6" /></span> : <Icon name={ic} className="h-6 w-6" />}{l}
+            </NavLink>
+          ))}
+          <button onClick={() => setMobile(true)} className="flex flex-col items-center gap-0.5 pb-2 pt-2 text-[11.5px] font-semibold text-[#5B6B80]"><Icon name="side" className="h-6 w-6" />Menu</button>
+        </div>
+      </nav>}
     </div>
   );
 }
@@ -315,11 +338,10 @@ function rubriques(ws, invite, projet) { // eslint-disable-line no-unused-vars
   return {
     sections: [
       { items: [
+        { to: "/explorer/bureau", label: "Accueil", icon: "home" },
         { to: "/explorer/mingoo", label: "Nouvelle conversation", icon: "plus", nouvelle: true },
-        { to: "/explorer/atelier", label: "Studio", icon: "spark" },
-        { to: "/explorer/projets", label: "Mes projets", icon: "side", also: ["/explorer/mon-saas", "/explorer/reglages-saas", "/explorer/clients", "/explorer/methodes", "/explorer/video", "/explorer/tiktok", "/explorer/dossier", "/explorer/lancer", "/explorer/espace"] },
-        { to: "/explorer/motion", label: "Vidéos", icon: "video" },
-        { to: "/explorer/modeles", label: "Modèles", icon: "eye" },
+        // 13 déc. 2026 (Jean) : Studio, Mon activité, Projets, Vidéos et Modèles sont dans les applications du bureau ;
+        // la barre latérale garde les conversations, l'espace de travail et les réglages
       ] },
     ],
     bas: [],
@@ -499,7 +521,7 @@ export default function Layout({ children }) {
       <AppShell ws={ws} list={list} select={select} invite={invite} isAdmin={isAdmin} sections={sections} bas={bas} bandeau={bandeau} extra={extra} onAvis={() => setFb(true)}>
         {children}
       </AppShell>
-      {fb && <Feedback onClose={() => setFb(false)} />}{loc.pathname !== "/explorer/mingoo" && <Assistance mobileHaut={!invite} />}
+      {fb && <Feedback onClose={() => setFb(false)} />}{loc.pathname !== "/explorer/mingoo" && <div className={invite ? "" : "hidden md:block"}><Assistance mobileHaut={!invite} /></div>}
     </>
   );
 }
