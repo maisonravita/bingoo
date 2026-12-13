@@ -6,3 +6,4 @@ bundles/
 .env.*
 *.log
 !.env.production
+dist-extension/

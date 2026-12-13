@@ -121,6 +121,17 @@ Deno.serve(wrap(async (req) => {
       },
     });
   }
+  if (name === "lens-badge") {
+    // Pastille de Business Lens : le revenu vérifié d'un domaine, s'il est dans l'Explorer. Membre connecté seulement.
+    const jeton = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+    const { data: u } = await admin.auth.getUser(jeton);
+    if (!u?.user) throw new HttpError(401, "Connexion requise");
+    const d = String(b.domaine ?? "").toLowerCase().replace(/^www\./, "").slice(0, 120);
+    if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(d)) return json({ revenu_30j: null });
+    const { data: v } = await admin.from("explorer_reussites_v2").select("revenu_30j, croissance_30j, nom, domaine, fait, pour_qui").eq("domaine", d).maybeSingle();
+    const { horsExplorer } = await import("../_shared/explorer-accueil.ts");
+    return json({ revenu_30j: v && !horsExplorer(v) ? v.revenu_30j : null, croissance_30j: v?.croissance_30j ?? null });
+  }
   if (name === "lens") {
     // L'extension n'a pas l'espace sous la main : on prend celui du membre connecté (le premier, comme le reste de Bingoo!)
     let wsId = String(b.workspace_id ?? "");

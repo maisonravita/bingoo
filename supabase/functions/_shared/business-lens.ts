@@ -4,7 +4,7 @@
 // (revenus vérifiés si l'entreprise y est). L'analyse (modèle économique, forces, faiblesses, budget…) est faite par Mingoo ;
 // sans Mingoo disponible ou en offre gratuite, la fiche le dit au lieu d'inventer.
 
-export type PageLue = { url: string; titre: string; description: string; texte: string; prix: string[]; liens: { texte: string; href: string }[] };
+export type PageLue = { url: string; titre: string; description: string; texte: string; prix: string[]; liens: { texte: string; href: string }[]; techno: string[]; pageTarifs: string | null; pub: boolean };
 export type Analyse = {
   modele_economique: string; produits: { nom: string; prix: string | null }[]; cible: string; forces: string[]; faiblesses: string[];
   avantages: string[]; opportunites: string[]; budget: { min_eur: number | null; max_eur: number | null; detail: string }; faire_mieux: string[];
@@ -23,12 +23,17 @@ export function lirePage(b: Record<string, unknown>): PageLue {
   let url: URL;
   try { url = new URL(String(b.url ?? "")); } catch { throw new RangeError("Adresse de page invalide."); }
   if (!/^https?:$/.test(url.protocol)) throw new RangeError("Seules les pages web publiques s'analysent.");
-  const texte = court(b.texte, 12000);
-  if (texte.length < 80) throw new RangeError("Cette page n'a presque pas de texte : ouvre la page d'accueil ou la page des tarifs.");
+  const pub = b.mode === "pub";
+  const tarifs = court(b.tarifs, 5000);
+  let pageTarifs: string | null = null;
+  try { const t = new URL(String(b.page_tarifs ?? "")); if (t.origin === url.origin && tarifs) pageTarifs = t.origin + t.pathname; } catch { /* pas de page des tarifs */ }
+  const texte = (court(b.texte, 12000) + (pageTarifs ? ` [Page des tarifs ${pageTarifs}] ${tarifs}` : "")).trim();
+  if (texte.length < (pub ? 30 : 80)) throw new RangeError(pub ? "Sélectionne le texte de la publicité, puis clic droit → Analyser cette pub." : "Cette page n'a presque pas de texte : ouvre la page d'accueil ou la page des tarifs.");
   return {
     url: url.origin + url.pathname, titre: court(b.titre, 200), description: court(b.description, 400), texte,
     prix: liste(b.prix, 20).map((x) => x.slice(0, 80)),
     liens: (Array.isArray(b.liens) ? b.liens : []).slice(0, 60).map((l: any) => ({ texte: court(l?.texte, 80), href: court(l?.href, 300) })).filter((l) => l.texte),
+    techno: liste(b.techno, 25).map((x) => x.slice(0, 40)), pageTarifs, pub,
   };
 }
 
@@ -51,7 +56,7 @@ export function constatsSansIA(p: PageLue) {
     /(facebook|fb)\.com/.test(JSON.stringify(p.liens)) && "Facebook", /\/blog\b|\/articles?\b/.test(JSON.stringify(p.liens)) && "Blog (référencement)",
     /affili|parrain|referral/.test(t) && "Affiliation ou parrainage",
   ].filter(Boolean) as string[];
-  return { prix: prixTexte, modele, actions, canaux, essai, abonnement };
+  return { prix: prixTexte, modele, actions, canaux, essai, abonnement, techno: p.techno, page_tarifs: p.pageTarifs };
 }
 
 /** Une seule analyse vraie : la réponse de Mingoo est remise en forme, champ par champ, sans rien ajouter. */
@@ -70,13 +75,14 @@ export function nettoyerAnalyse(x: any): Analyse | null {
 }
 
 export const promptLens = (p: PageLue, c: ReturnType<typeof constatsSansIA>, verifie: { revenu_30j?: number | null; croissance_30j?: string | null } | null) =>
-  `Analyse ce business à partir de sa page web, pour un entrepreneur qui veut lancer une activité similaire et faire mieux. Français, tutoiement, phrases courtes et concrètes. N'invente aucun chiffre : si une information n'est pas dans la page, dis « non affiché » ou estime-la en le disant (« estimation »).
+  `${p.pub ? "Analyse cette PUBLICITÉ (texte ci-dessous, vue sur la page indiquée) et le business qui la diffuse : ce qu'il vend, à qui, avec quel argument, ce qui marche dans la pub et comment faire une meilleure pub.\n" : ""}Analyse ce business à partir de sa page web, pour un entrepreneur qui veut lancer une activité similaire et faire mieux. Français, tutoiement, phrases courtes et concrètes. N'invente aucun chiffre : si une information n'est pas dans la page, dis « non affiché » ou estime-la en le disant (« estimation »).
 Page : ${p.url}
 Titre : ${p.titre}
 Description : ${p.description}
 Prix relevés dans la page : ${c.prix.join(" · ") || "aucun"}
 Boutons d'action : ${c.actions.join(" · ") || "aucun"}
 Canaux visibles : ${c.canaux.join(", ") || "aucun"}
+Outils repérés dans la page : ${p.techno.join(", ") || "aucun"}
 ${verifie?.revenu_30j ? `Revenu vérifié (30 derniers jours, outil de paiement) : ${verifie.revenu_30j} $, croissance ${verifie.croissance_30j ?? "inconnue"}.` : "Revenu : non vérifié."}
 Texte de la page :
 ${p.texte.slice(0, 9000)}

@@ -372,6 +372,10 @@ export default function Bureau() {
       const s0 = idee.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
       try { localStorage.setItem("bingoo-idee", JSON.stringify({ texte: idee.slice(0, 1000), type: /\b(logiciel|saas|appli|application|plateforme|outil)\b/.test(s0) ? "saas" : "site", at: Date.now(), source: "lens" })); } catch { /* stockage indisponible */ }
       nav("/explorer/idee", { replace: true });
+    } else if (["espion", "fournisseurs"].includes(q.get("mission") ?? "") && (q.get("texte") ?? "").trim().length >= 5) {
+      // « Surveiller ce concurrent » / « Demander des devis » : la mission est préparée dans la barre, le membre la lance lui-même
+      setRaccourci(q.get("mission")); setTexte(String(q.get("texte")).trim().slice(0, 300));
+      nav("/explorer/bureau", { replace: true });
     } else if (parler.length >= 5) {
       try { localStorage.setItem("bingoo-mingoo-attente", JSON.stringify({ texte: parler.slice(0, 2000), pieces: [], at: Date.now() })); } catch { /* stockage indisponible */ }
       nav("/explorer/mingoo", { replace: true });

@@ -1535,6 +1535,11 @@ test("Business Lens : lecture de la page, constats sans IA, analyse remise en fo
   assert.equal("pirate" in a, false);
   assert.equal(T.lensNettoyer({ cible: "x" }), null);
   assert.match(T.lensBrief(p, a, "Planity"), /inspirée de Planity \(www\.planity\.com\)/);
+  // Page des tarifs du même site ajoutée au texte ; d'un autre site : ignorée. Outils repérés transmis.
+  const t = T.lensPage({ url: "https://a.fr/", texte: "Accueil ".repeat(20), tarifs: "Pro 29 € / mois", page_tarifs: "https://a.fr/tarifs", techno: ["Stripe", "Webflow"] });
+  assert.equal(t.pageTarifs, "https://a.fr/tarifs"); assert.match(t.texte, /29 € \/ mois/); assert.deepEqual(T.lensConstats(t).techno, ["Stripe", "Webflow"]);
+  assert.equal(T.lensPage({ url: "https://a.fr/", texte: "Accueil ".repeat(20), tarifs: "x", page_tarifs: "https://pirate.fr/tarifs" }).pageTarifs, null);
+  assert.equal(T.lensPage({ url: "https://a.fr/", texte: "Une pub pour un logiciel de caisse", mode: "pub" }).pub, true);
 });
 test("Explorer : un petit budget ne montre pas une entreprise à 223 k$ par mois", () => {
   const now = new Date("2026-12-14T00:00:00Z");
