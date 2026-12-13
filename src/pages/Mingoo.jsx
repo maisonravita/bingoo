@@ -1,3 +1,4 @@
+import {consume} from "../lib/transfertV3.js";
 import {useLocation} from "react-router-dom";
 import {scopeFor} from "../lib/briefExplorer.js";
 import ActionsMingoo from "../components/ActionsMingoo";
@@ -265,7 +266,8 @@ export default function Mingoo() {
   const aLire = dernierAssistant && dernierAssistant.statut !== "error" ? dernierAssistant : null;
   const vide = !convId && !fil.length;
   // Message écrit avant l'inscription (page visiteur) : envoyé une seule fois, dès l'arrivée dans l'espace
-  const explorer=useLocation().state?.explorer===true;
+  const route=useLocation().state;
+  const explorer=route?.explorer===true;
   const envoyerRef = useRef(envoyer); envoyerRef.current = envoyer;
   useEffect(() => {
     if (convId) return;
@@ -274,8 +276,8 @@ export default function Mingoo() {
       if(explorer&&!scope)return;
       const storage=explorer?sessionStorage:localStorage;
       const key=explorer?scope+"chat":"bingoo-mingoo-attente";
-      const x=JSON.parse(storage.getItem(key)??"null");
-      storage.removeItem(key);
+      const x=route?.transferId?consume(sessionStorage,scope,"chat",route.transferId):JSON.parse(storage.getItem(key)??"null");
+      if(!route?.transferId)storage.removeItem(key);
       const pieces = Array.isArray(x?.pieces) ? x.pieces.filter((p) => p?.path).slice(0, 4) : [];
       if ((x?.texte || pieces.length) && Date.now() - Number(x.at ?? 0) < 2 * 864e5) {
         // Bureau (13 déc. 2026) : fichiers et images de référence déjà envoyés, joints au premier message
