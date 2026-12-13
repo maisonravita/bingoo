@@ -1,0 +1,80 @@
+// Capture réelle de l'écran « Mon activité » (build de production servi en local, session et réponses Supabase simulées).
+// Données de démonstration seulement (missions marquées « simulation ») : aucune requête ne part vers la vraie base.
+// Usage : npx vite build && node scripts/captures/mon-activite.mjs [chemin-de-chrome] [dossier-de-sortie]
+import { createRequire } from "node:module";
+import { mkdirSync } from "node:fs";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { extname, join, normalize } from "node:path";
+// Serveur du build avec repli sur index.html (routes de l'application comme /explorer/activite)
+async function servir(dossier) {
+  const T = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".webp": "image/webp", ".json": "application/json", ".woff2": "font/woff2" };
+  const racine = join(process.cwd(), dossier);
+  const srv = createServer(async (rq, rs) => {
+    const ch = normalize(decodeURIComponent(new URL(rq.url, "http://x").pathname)).replace(/^(\.\.[/\\])+/, "");
+    let f = join(racine, ch), corps;
+    try { corps = await readFile(f); } catch { f = join(racine, "index.html"); corps = await readFile(f); }
+    rs.writeHead(200, { "content-type": T[extname(f)] ?? "application/octet-stream" }); rs.end(corps);
+  });
+  await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+  return { url: `http://127.0.0.1:${srv.address().port}`, fermer: () => srv.close() };
+}
+const req = createRequire(import.meta.url);
+let pw; try { pw = req("playwright"); } catch { pw = await import("/tmp/pw/node_modules/playwright-core/index.mjs"); }
+const { chromium } = pw;
+const CHROME = process.argv[2] || undefined, SORTIE = process.argv[3] || "captures";
+mkdirSync(SORTIE, { recursive: true });
+
+const REF = "fbsjbnnmzazylmquzryo", WS = "11111111-1111-4111-8111-111111111111", USER = "22222222-2222-4222-8222-222222222222";
+const ilya = (h) => new Date(Date.now() - h * 3600e3).toISOString(), dans = (h) => new Date(Date.now() + h * 3600e3).toISOString();
+const user = { id: USER, aud: "authenticated", role: "authenticated", email: "demo@bingoo.fr", is_anonymous: false, app_metadata: { provider: "email" }, user_metadata: {}, created_at: ilya(500) };
+const ws = { id: WS, name: "Atelier Démo", plan: "entrepreneur", onboarded: true, profile: { bilan_missions: true, mode: "explorer", type: "saas" }, created_at: ilya(400), stripe_status: "active" };
+const missions = [
+  { id: "m1", kind: "prospection", objective: "5 restaurants à Lyon qui pourraient avoir besoin d'un site", state: "active", steps_done: 5, max_steps: 8, spent_eur: 0.41, max_eur: 1.16, ends_at: dans(60), simulated: true, created_at: ilya(3), updated_at: ilya(0.2),
+    journal: [{ step: "propositions", ok: true, text: "3 messages de prospection prêts, en attente de ta validation (rien n'est envoyé) ; 1 sans e-mail public, à contacter autrement." }],
+    results: { prospects: [
+      { nom: "Le Bouchon des Pentes", ville: "Lyon", besoin: "pas de site internet trouvé", source: "https://annuaire.example/bouchon", tarif: { prix: 990, repere: false } },
+      { nom: "Trattoria Saône", ville: "Lyon", besoin: "présent seulement sur instagram.com", source: "https://annuaire.example/trattoria", tarif: { prix: 990, repere: false } },
+      { nom: "Maison Brioche", ville: "Lyon", besoin: "site existant, refonte possible", source: "https://maison-brioche.example", tarif: { prix: 890, repere: true } }],
+      demandes: [
+        { fournisseur: "Le Bouchon des Pentes", contact: "contact@bouchon.example", objet: "Un site pour Le Bouchon des Pentes", message: "Bonjour,\nje crée des sites pour les restaurants lyonnais. Je peux vous montrer une démonstration à votre nom, sans engagement…", statut: "a_valider" },
+        { fournisseur: "Trattoria Saône", contact: null, objet: "Votre site, au-delà d'Instagram", message: "Bonjour,\nvotre page Instagram donne envie ; un site permettrait aussi de réserver en ligne…", statut: "a_valider" },
+        { fournisseur: "Maison Brioche", contact: "bonjour@brioche.example", objet: "Refonte de votre site", message: "Bonjour,\nune version plus rapide et lisible sur téléphone de votre site est possible…", statut: "validee" }] } },
+  { id: "m2", kind: "radar", objective: "Appels d'offres nettoyage en Île-de-France", state: "pause", steps_done: 2, max_steps: 8, spent_eur: 0.04, max_eur: 1.16, ends_at: dans(30), simulated: true, created_at: ilya(26), updated_at: ilya(5),
+    journal: [{ step: "classer", ok: true, text: "4 signaux classés : 2 à regarder en priorité." }],
+    results: { signaux: [{ title: "Nettoyage des locaux d'une mairie (78)", company: "Ville de Versailles", why: "Échéance dans 12 jours", url: "https://marches.example/1" }] } },
+  { id: "m3", kind: "fournisseurs", objective: "200 t-shirts brodés, budget 2 000 €", state: "terminee", steps_done: 5, max_steps: 8, spent_eur: 0.52, max_eur: 1.16, ends_at: null, simulated: true, created_at: ilya(70), updated_at: ilya(48),
+    journal: [{ step: "bilan", ok: true, text: "Bilan prêt : 3 fournisseurs comparés." }],
+    results: { fournisseurs: [{ nom: "Textil Brod Porto", pays: "Portugal", prix_unitaire: 6.9, moq: 100, delai_jours: 15, source: "https://fournisseur.example/porto" }] } },
+];
+const compteur = { offre: "entrepreneur", enveloppe_eur: 5.8, depense_eur: 2.03, recharges_eur: 0, utilise_pct: 35, repart_le: new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 1, 1)).toISOString().slice(0, 10),
+  missions: { comprises: true, plafond_par_mission_eur: 1.16, duree_max_heures: 72, actives_max: 3, actives: 1, en_pause: 1, terminees_ce_mois: 1, cout_ce_mois_eur: 0.97 } };
+
+const { url, fermer } = await servir("dist");
+const navig = await chromium.launch({ executablePath: CHROME });
+for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000 } }], ["telephone", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }]]) {
+  const ctx = await navig.newContext({ ...vue, locale: "fr-FR" });
+  await ctx.addInitScript(([ref, session]) => localStorage.setItem(`sb-${ref}-auth-token`, JSON.stringify(session)),
+    [REF, { access_token: "demo", token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: "demo", user }]);
+  await ctx.route(`https://${REF}.supabase.co/**`, (r) => {
+    const u = new URL(r.request().url()), p = u.pathname; if (process.env.TRACE) console.log("→", r.request().method(), p);
+    const rep = (body) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+    if (p.startsWith("/auth/v1/user")) return rep(user);
+    if (p.startsWith("/auth/v1/")) return rep({ access_token: "demo", refresh_token: "demo", expires_in: 3600, user });
+    if (p === "/rest/v1/workspaces") return rep([ws]);
+    if (p === "/rest/v1/mingoo_missions_v2") return rep(missions);
+    if (p === "/functions/v1/v/compteur") return rep(compteur);
+    if (p.startsWith("/rest/v1/rpc/")) return rep(null);
+    return rep([]);
+  });
+  const page = await ctx.newPage();
+  const erreurs = []; page.on("pageerror", (e) => erreurs.push(e.message));
+  await page.goto(`${url}/explorer/activite`, { waitUntil: "networkidle" });
+  try { await page.getByRole("heading", { name: "Mon activité" }).waitFor({ timeout: 15000 }); }
+  catch (e) { await page.screenshot({ path: `${SORTIE}/echec-${nom}.png` }); console.log("URL", page.url(), "texte", (await page.evaluate(() => document.body.innerText)).slice(0, 400), erreurs); throw e; }
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: `${SORTIE}/mon-activite-${nom}.png`, fullPage: true });
+  console.log(nom, erreurs.length ? `erreurs : ${erreurs.join(" | ")}` : "aucune erreur");
+  await ctx.close();
+}
+await navig.close(); fermer();

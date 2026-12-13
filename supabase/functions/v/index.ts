@@ -12,7 +12,7 @@
 import { HttpError, json, readJson, wrap } from "../_shared/http.ts";
 import { admin, aiBalance, aiBudget, aiSpent, ask, log, quota, requireMember, setAi } from "../_shared/core.ts";
 import { explorerSimule, lireDemande, rechercher, type Demande } from "../_shared/explorer-v2.ts";
-import { plafondsMission } from "../_shared/plafonds-ia.ts";
+import { MESSAGES, plafondsMission } from "../_shared/plafonds-ia.ts";
 import { avancer, bilanMatinCron, envoyerDemande, missionReply, passage } from "../_shared/mingoo-missions-v2-run.ts";
 import { sendSystem, teamAddress } from "../_shared/mail.ts";
 import { briefing, deciderDemande, exportMeta, limitsFor, type Kind, type Mission } from "../_shared/mingoo-missions-v2.ts";
@@ -116,6 +116,33 @@ Deno.serve(wrap(async (req) => {
     catch (e) { throw new HttpError(400, (e as Error).message); }
     await admin.from("mingoo_missions_v2").update({ results: { ...(m.results as object), demandes }, updated_at: new Date().toISOString() }).eq("id", m.id);
     return json({ demandes });
+  }
+  // Écran « Mon activité » : piloter UNE mission précise (la commande du chat agit sur la plus récente)
+  if (name === "piloter") {
+    const { ws } = await requireMember(req, b.workspace_id);
+    const op = String(b.op ?? "");
+    if (!["pause", "reprendre", "arreter"].includes(op)) throw new HttpError(400, "Action inconnue");
+    const depuis = op === "reprendre" ? ["pause"] : op === "pause" ? ["active"] : ["active", "pause"];
+    const maj: Record<string, unknown> = { state: op === "pause" ? "pause" : op === "reprendre" ? "active" : "arretee", updated_at: new Date().toISOString(), next_at: op === "reprendre" ? new Date().toISOString() : null };
+    if (op === "reprendre") {
+      // Même règle qu'à la création : pas plus de missions actives que l'offre n'en permet
+      const p = plafondsMission(ws.plan, await aiBudget(ws.id));
+      const { count } = await admin.from("mingoo_missions_v2").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).eq("state", "active");
+      if (!p) throw new HttpError(402, MESSAGES.gratuit);
+      if ((count ?? 0) >= p.actives) throw new HttpError(409, MESSAGES.actives(p.actives));
+    }
+    const { data, error } = await admin.from("mingoo_missions_v2").update(maj).eq("id", String(b.mission_id ?? "")).eq("workspace_id", ws.id).in("state", depuis).select("id, state").maybeSingle();
+    if (error) throw new HttpError(500, error.message);
+    if (!data) throw new HttpError(409, "Cette mission a déjà changé d'état : actualise la page.");
+    return json(data);
+  }
+  // Écran « Mon activité » : bilan du matin par e-mail (même réglage que la commande « Bilan du matin : oui/non »)
+  if (name === "bilan-matin") {
+    const { ws } = await requireMember(req, b.workspace_id);
+    const { data: w } = await admin.from("workspaces").select("profile").eq("id", ws.id).single();
+    const actif = b.actif === true;
+    await admin.from("workspaces").update({ profile: { ...((w?.profile ?? {}) as object), bilan_missions: actif } }).eq("id", ws.id);
+    return json({ actif });
   }
   if (name === "simulation") {
     await cleCron(req);

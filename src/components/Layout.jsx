@@ -19,6 +19,7 @@ const ICONS = {
   check: <><rect x="3.5" y="5" width="17" height="14" rx="2.5" /><path d="m4 7 8 6 8-6" /></>,
   inbox: <><path d="M3.5 13.5 6 5h12l2.5 8.5V19H3.5z" /><path d="M3.5 13.5H9l1 2h4l1-2h5.5" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
+  pulse: <path d="M3 12h4l2.5-6 5 12 2.5-6H21" />,
   list: <><path d="M8 6h12M8 12h12M8 18h12" /><circle cx="4" cy="6" r="1" /><circle cx="4" cy="12" r="1" /><circle cx="4" cy="18" r="1" /></>,
   phone: <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" />,
   li: <><rect x="3.5" y="3.5" width="17" height="17" rx="3" /><path d="M8 10.5V16M8 7.8v.01M11.5 16v-5.5M11.5 13c0-1.6 1-2.6 2.4-2.6s2.1 1 2.1 2.6V16" /></>,
@@ -317,6 +318,7 @@ function rubriques(ws, invite, projet) { // eslint-disable-line no-unused-vars
       { items: [
         { to: "/explorer/mingoo", label: "Nouvelle conversation", icon: "plus", nouvelle: true },
         { to: "/explorer/atelier", label: "Studio", icon: "spark" },
+        { to: "/explorer/activite", label: "Mon activité", icon: "pulse" },
         { to: "/explorer/projets", label: "Mes projets", icon: "side", also: ["/explorer/mon-saas", "/explorer/reglages-saas", "/explorer/clients", "/explorer/methodes", "/explorer/video", "/explorer/tiktok", "/explorer/dossier", "/explorer/lancer", "/explorer/espace"] },
         { to: "/explorer/motion", label: "Vidéos", icon: "video" },
         { to: "/explorer/modeles", label: "Modèles", icon: "eye" },
