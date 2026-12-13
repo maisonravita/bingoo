@@ -3,7 +3,7 @@ import {useNavigate} from "react-router-dom";
 import {supabase} from "../lib/supabase";
 import {useWs} from "../lib/ws";
 import Logo from "../components/Logo";
-import {startPlan} from "../lib/premierDepart.js";
+import {publicSite,startPlan} from "../lib/premierDepart.js";
 import "./Bienvenue.css";
 
 const choices=[
@@ -52,7 +52,7 @@ export default function Bienvenue(){
     const profile={...ws?.profile,mode:"explorer",type:ws?.profile?.type||"saas",apparence:theme,...(data.objectif?{objectif:data.objectif}:{})};
     const {error}=await supabase.from("workspaces").update({onboarded:true,profile}).eq("id",id.current).select("id").single();
     if(error)throw error;
-    nav("/explorer/bureau",{replace:true,state:{premier:{user,ws:id.current,text:data.text}}});
+    nav("/explorer/bureau",{replace:true,state:{premier:{user,ws:id.current,text:data.text,site:mode==="site"&&data.objectif==="diriger"?publicSite(site):null}}});
     await reload();
    }catch{lock.current=false;wait(false);warn("Ton espace n’a pas pu être ouvert. Réessaie sans quitter cette page.")}
  }
@@ -70,13 +70,13 @@ export default function Bienvenue(){
    step===2?<><div className="bw-cards bw-pair">{["ciel","uni"].map(k=><button key={k} aria-pressed={theme===k} onClick={()=>paint(k)}>
     <div className="bw-mini" style={{background:k==="ciel"?sky:"#102b53"}}><i/><i/><i/></div>
     <strong>{k==="ciel"?"Ciel Bingoo":"Bleu uni"} {theme===k?"✓":""}</strong></button>)}</div>
-    <p>Ton message sera prêt à relire sur le bureau. Rien ne sera envoyé.</p></>:
+    <p>{mode==="site"?"Mingoo lancera le diagnostic de ton site.":"Ton message sera prêt à relire sur le bureau. Rien ne sera envoyé."}</p></>:
    mode==="idee"?<textarea aria-label="Ton idée" maxLength={1500} rows={5} value={idea} onChange={e=>write(e.target.value)} placeholder="Je veux créer un site pour mon restaurant avec réservation…"/>:
    mode==="site"?<><input aria-label="Adresse publique du site" inputMode="url" maxLength={500} value={site} onChange={e=>address(e.target.value)} placeholder="monsite.fr"/><p>Adresse publique sans paramètres ni identifiants.</p></>:
    <><div className="bw-tabs">{["Tout",...new Set(examples.map(x=>x[0]))].map(k=><button key={k} aria-pressed={category===k} onClick={()=>{filter(k);select(0)}}>{k}</button>)}</div>
    <article aria-live="polite" style={{background:current[3]}}><small>EXEMPLE DE PROJET · {current[0]}</small><h2>{current[1]}</h2><p>{current[2]}</p></article>
    {list.length>1&&<div className="bw-tabs"><button aria-label="Précédent" onClick={()=>select((index+list.length-1)%list.length)}>←</button><button onClick={()=>select((index+1+Math.floor(Math.random()*(list.length-1)))%list.length)}>Surprends-moi</button><button aria-label="Suivant" onClick={()=>select((index+1)%list.length)}>→</button></div>}</>}
-   {step>0&&<button className="bw-next" disabled={!plan} onClick={()=>{if(step===2)finish(plan);else{ring();go(2)}}}>{busy?"Ouverture…":step===2?"Ouvrir mon bureau":"Continuer"}</button>}
+   {step>0&&<button className="bw-next" disabled={!plan} onClick={()=>{if(step===2)finish(plan);else{ring();go(2)}}}>{busy?"Ouverture…":step===2&&mode!=="site"?"Ouvrir mon bureau":"Continuer"}</button>}
    <button className="bw-back" onClick={()=>step?go(step-1):finish(startPlan("skip",""))}>{step?"← Retour":"Passer et découvrir mon bureau"}</button>
    </fieldset>
    {error&&<p role="alert">{error}</p>}

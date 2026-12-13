@@ -66,7 +66,7 @@ export function Texte({ texte }) {
 }
 
 /** Appelle Mingoo en streaming et transmet chaque événement (start, step, delta, done, error). */
-async function demander(body, onEvent, signal) {
+export async function demander(body, onEvent, signal) {
   const { data: { session } } = await supabase.auth.getSession();
   const r = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/a/stream`, {
     method: "POST", signal,
@@ -347,8 +347,8 @@ export default function Mingoo() {
                 <textarea value={edition.texte} onChange={(e) => setEdition({ ...edition, texte: e.target.value })} rows={3} aria-label="Modifier le message" className="w-full resize-y bg-transparent px-2 py-1.5 text-[15px] outline-none" autoFocus />
                 <div className="flex justify-end gap-2"><button onClick={() => setEdition(null)} className="rounded-lg px-3 py-1.5 text-[13px] font-semibold text-[#616161] hover:bg-[#F2F2F2]">Annuler</button><button onClick={() => modifier(m)} className="rounded-lg bg-[#1A1A1A] px-3 py-1.5 text-[13px] font-semibold text-white">Envoyer</button></div>
               </div>
-            ) : <>{!!m.attachments?.length && <div className="mb-1.5 flex max-w-[85%] justify-end"><Pieces liste={m.attachments} /></div>}{m.text && <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-[#F3F3F3] px-4 py-2.5 text-[15px] leading-relaxed text-[#1A1A1A]">{m.text}</p>}</>}
-            {!busy && edition?.id !== m.id && /^[0-9a-f-]{36}$/.test(m.id) && <button onClick={() => setEdition({ id: m.id, texte: m.text })} className="mt-1 text-[12px] text-[#8A8A8A] opacity-0 transition hover:text-[#1A1A1A] focus:opacity-100 group-hover:opacity-100">Modifier</button>}
+            ) : <>{!!m.attachments?.length && <div className="mb-1.5 flex max-w-[85%] justify-end"><Pieces liste={m.attachments} /></div>}{m.text && <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-[#F3F3F3] px-4 py-2.5 text-[15px] leading-relaxed text-[#1A1A1A]">{m.text.includes("\nConsulte d\'abord cette URL publique avec lire_lien") ? m.text.split("\n")[0] : m.text}</p>}</>}
+            {!busy && !m.text?.includes("\nConsulte d\'abord cette URL publique avec lire_lien") && edition?.id !== m.id && /^[0-9a-f-]{36}$/.test(m.id) && <button onClick={() => setEdition({ id: m.id, texte: m.text })} className="mt-1 text-[12px] text-[#8A8A8A] opacity-0 transition hover:text-[#1A1A1A] focus:opacity-100 group-hover:opacity-100">Modifier</button>}
           </div>
         ) : (
           <div key={m.id} className="flex gap-3">
