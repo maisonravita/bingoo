@@ -286,7 +286,7 @@ export default function Mingoo() {
   const barre = (
     <form onSubmit={(e) => { e.preventDefault(); envoyer(); }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (e.dataTransfer.files?.length) ajouterFichiers(e.dataTransfer.files); }} onPaste={(e) => { const f = [...(e.clipboardData?.files ?? [])]; if (f.length) { e.preventDefault(); ajouterFichiers(f); } }} className="rounded-[22px] border border-[#D9D9D9] bg-white p-2 shadow-[0_2px_14px_rgba(15,23,42,.06)] focus-within:border-[#1765E8] focus-within:shadow-[0_0_0_3px_rgba(23,101,232,.12)]">
       {pj.length > 0 && <div className="px-2 pt-1"><Pieces liste={pj} retirer={(i) => setPj((x) => x.filter((_, j) => j !== i))} /></div>}
-      <ActionsMingoo key={ws.id} workspace={ws.id} catalog={ws.catalog} busy={busy||!!edition} run={runAction}/>
+      <ActionsMingoo openStudio={construire} key={ws.id} workspace={ws.id} catalog={ws.catalog} busy={busy||!!edition} run={runAction}/>
       <textarea ref={zone} value={saisie} onChange={(e) => setSaisie(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); envoyer(); } }}
         rows={1} maxLength={8000} placeholder="Demandez n'importe quoi à Mingoo..." aria-label="Message à Mingoo" autoFocus
         className="block max-h-[200px] min-h-[48px] w-full resize-none border-0 bg-transparent px-3 py-3 text-[16px] leading-snug shadow-none outline-none ring-0 placeholder:text-[#9A9A9A] focus:border-0 focus:outline-none focus:ring-0 focus-visible:outline-none" />
