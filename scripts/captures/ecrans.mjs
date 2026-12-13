@@ -68,6 +68,7 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
     if (p === "/rest/v1/saas_apps") return rep([projet]);
     if (p.startsWith("/storage/v1/object/public/")) return r.continue(); // images publiques (le ciel de Bingoo!)
     if (p === "/functions/v1/v/compteur") return rep(compteur);
+    if (p === "/functions/v1/r/credits") return rep({ credits: 120, max: 200 });
     if (p.startsWith("/rest/v1/rpc/")) return rep(null);
     return rep([]);
   });
@@ -76,7 +77,7 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
     const erreurs = []; page.on("pageerror", (e) => erreurs.push(e.message));
     if (ecran === "bureau") await page.addInitScript(() => localStorage.setItem("bingoo-bureau-visite", "1"));
     await page.goto(`${url}/explorer/${ecran}`, { waitUntil: "networkidle" });
-    try { await page.getByText(titre).first().waitFor({ timeout: 15000 }); }
+    try { await page.getByText(titre).first().waitFor({ timeout: 25000 }); }
     catch (e) { await page.screenshot({ path: `${SORTIE}/echec-${ecran}-${nom}.png` }); console.log("URL", page.url(), "texte", (await page.evaluate(() => document.body.innerText)).slice(0, 400), erreurs); throw e; }
     await page.waitForTimeout(1500);
     const f = `${SORTIE}/${ecran}-${nom}.png`;

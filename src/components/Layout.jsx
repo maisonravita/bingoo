@@ -251,7 +251,8 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, onA
   useEffect(() => { const k = (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setCherche(true); } }; document.addEventListener("keydown", k); return () => document.removeEventListener("keydown", k); }, []);
   const actif = (n) => n.nouvelle ? loc.pathname === n.to && !loc.search.includes("c=") : (loc.pathname === n.to.split("#")[0]) || (n.also ?? []).includes(loc.pathname);
   const nom = (ws.profile?.nom || ws.name || "").trim() || "Mon espace";
-  const estMingoo = loc.pathname === "/explorer/mingoo";
+  // Pleine largeur : la conversation et le bureau (13 déc. 2026)
+  const estMingoo = loc.pathname === "/explorer/mingoo" || loc.pathname === "/explorer/bureau";
   const lien = (n) => (
     <NavLink key={n.label} to={n.to} end title={replie ? n.label : undefined}
       className={cx("flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[14px] text-[#0D0D0D] transition", replie && "justify-center px-0", actif(n) ? "bg-[#E3ECF8]" : "hover:bg-[#E6EEF8]")}>

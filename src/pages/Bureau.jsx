@@ -138,7 +138,7 @@ export default function Bureau() {
   ];
 
   return (
-    <div className="flex w-full flex-col gap-4 py-3 xl:flex-row">
+    <div className="flex w-full flex-col gap-4 py-3 lg:flex-row">
       {/* Le bureau */}
       <div className="relative min-w-0 flex-1 overflow-hidden rounded-[26px] border border-white/40 shadow-[0_30px_80px_-50px_rgba(0,30,80,.6)]" style={{ background: CIEL }}>
         <div className="absolute inset-0 bg-gradient-to-b from-[#0B3F8F]/10 via-transparent to-[#0B3F8F]/25" aria-hidden />
@@ -148,7 +148,7 @@ export default function Bureau() {
             <span className="rounded-full bg-white/60 px-3 py-1 text-[13px] text-[#0B1B33] backdrop-blur-md">{new Date().toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })}</span>
           </div>
 
-          <div className="mt-5 grid flex-1 items-start gap-5 lg:grid-cols-[260px_1fr]">
+          <div className="mt-5 grid flex-1 items-start gap-5 xl:grid-cols-[240px_1fr]">
             {/* Le projet */}
             {projet ? (
               <div className="rounded-2xl bg-white/85 p-4 text-[#0B1B33] shadow-[0_12px_40px_-24px_rgba(0,30,80,.5)] backdrop-blur-md">
@@ -193,9 +193,9 @@ export default function Bureau() {
           </div>
 
           {/* Les applications */}
-          <div ref={refDock} className="mx-auto mt-6 flex max-w-full items-end gap-1 overflow-x-auto rounded-[22px] bg-white/60 px-3 py-2.5 shadow-[0_12px_40px_-20px_rgba(0,30,80,.5)] backdrop-blur-xl sm:gap-2">
-            {APPS.map((a, i) => a === null ? <span key={i} className="mx-1 h-10 w-px shrink-0 self-center bg-[#0B1B33]/15" aria-hidden /> : (
-              <button key={a[0]} ref={a[0] === "À valider" ? refValider : undefined} onClick={a[3]} className="group relative flex w-[72px] shrink-0 flex-col items-center gap-1.5 rounded-xl px-1 py-1 hover:bg-white/50">
+          <div ref={refDock} className="mx-auto mt-6 flex max-w-full flex-wrap items-end justify-center gap-x-1 gap-y-2 rounded-[22px] bg-white/60 px-3 py-2.5 shadow-[0_12px_40px_-20px_rgba(0,30,80,.5)] backdrop-blur-xl">
+            {APPS.map((a, i) => a === null ? <span key={i} className="mx-0.5 hidden h-10 w-px shrink-0 self-center bg-[#0B1B33]/15 sm:block" aria-hidden /> : (
+              <button key={a[0]} ref={a[0] === "À valider" ? refValider : undefined} onClick={a[3]} className="group relative flex w-[68px] shrink-0 flex-col items-center gap-1.5 rounded-xl px-1 py-1 hover:bg-white/50">
                 <span className="grid h-12 w-12 place-items-center rounded-[14px] text-white shadow-[inset_0_1px_0_rgba(255,255,255,.35),0_6px_14px_-6px_rgba(0,0,0,.45)] transition group-hover:-translate-y-0.5" style={{ background: `linear-gradient(160deg, ${a[2]}, ${a[2]}CC)` }}><Picto d={a[1]} /></span>
                 <span className="text-center text-[12px] font-medium leading-tight text-[#0B1B33]">{a[0]}</span>
                 {!!a[4] && <span className="absolute right-2 top-0 grid h-5 min-w-5 place-items-center rounded-full bg-[#E5484D] px-1 text-[11px] font-bold text-white">{a[4]}</span>}
@@ -206,7 +206,7 @@ export default function Bureau() {
       </div>
 
       {/* Ce que Mingoo fait */}
-      <aside ref={refPanneau} className="flex w-full shrink-0 flex-col rounded-[26px] border border-[#E3E8F0] bg-white p-5 xl:w-[360px]">
+      <aside ref={refPanneau} className="flex w-full shrink-0 flex-col rounded-[26px] border border-[#E3E8F0] bg-white p-5 lg:w-[340px]">
         <p className="text-[13px] font-semibold uppercase tracking-wide text-[#5B6B80]">Tâches suggérées</p>
         <div className="mt-2 space-y-1">
           {suggestions.map(([titre, kind, texte]) => (
