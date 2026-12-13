@@ -37,7 +37,7 @@ function ApercuCapture({ src, hostname }) {
   );
 }
 
-function ApercuSite({ texte, analyser }) {
+function ApercuSite({ texte, analyser, creerVersion, projetLie, modifierProjet, trouverClients, preparerPublicite }) {
   const brut = texte.match(/https?:\/\/[^\s<>"']+/i)?.[0];
   if (!brut) return null;
   let url;
@@ -51,17 +51,19 @@ function ApercuSite({ texte, analyser }) {
   // Les paramètres et fragments peuvent contenir des jetons privés : ils ne partent pas vers le service de capture.
   const cible = url.origin + url.pathname;
   const capture = "https://image.thum.io/get/width/1200/crop/720/noanimate/" + cible;
+  const projetExistant = projetLie(url);
   return (
     <section className="mx-3 mb-3 overflow-hidden rounded-2xl border border-[#D9E1EC] bg-white shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 p-3">
         <strong className="min-w-0 flex-1 truncate">{url.hostname}</strong>
         <div className="flex shrink-0 items-center gap-3">
-          <button type="button" onClick={() => analyser(url.href)} className="rounded-lg bg-[#1765E8] px-3 py-2 text-sm font-semibold text-white hover:bg-[#1256c9]">Analyser mon site</button>
+          <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={() => analyser(url.href)} className="rounded-lg border border-[#D9E1EC] bg-white px-3 py-2 text-sm font-semibold text-[#0B1B33] hover:bg-slate-50">Analyser cette page</button>{projetExistant === undefined ? <button type="button" disabled className="rounded-lg bg-[#D9E1EC] px-3 py-2 text-sm font-semibold text-[#5B6B80]" aria-live="polite">Vérification du projet…</button> : projetExistant ? <button type="button" onClick={() => modifierProjet(url.href, projetExistant)} className="rounded-lg bg-[#1765E8] px-3 py-2 text-sm font-semibold text-white hover:bg-[#1256c9]">Modifier mon site dans le Studio</button> : <button type="button" onClick={() => creerVersion(url.href)} className="rounded-lg bg-[#1765E8] px-3 py-2 text-sm font-semibold text-white hover:bg-[#1256c9]">Créer ma version dans Bingoo</button>}</div>
           <a href={url.href} target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-blue-700 underline">Ouvrir ↗</a>
         </div>
       </div>
       <ApercuCapture key={capture} src={capture} hostname={url.hostname} />
-      <p className="px-3 py-2 text-xs text-slate-500">Capture d’aperçu d’une page publique. Les paramètres privés de l’URL ne sont pas transmis.</p>
+      <div className="flex flex-wrap items-center gap-2 border-t border-[#E6EBF2] px-3 py-2"><span className="mr-1 text-xs font-medium text-slate-500">Développer l’activité :</span><button type="button" onClick={() => trouverClients(url.href)} className="rounded-full border border-[#D9E1EC] bg-white px-3 py-1.5 text-xs font-semibold text-[#0B1B33] hover:bg-slate-50">Trouver des clients</button><button type="button" onClick={() => preparerPublicite(url.href)} className="rounded-full border border-[#D9E1EC] bg-white px-3 py-1.5 text-xs font-semibold text-[#0B1B33] hover:bg-slate-50">Préparer une publicité</button></div>
+      <p className="px-3 py-2 text-xs text-slate-500">Aperçu d’une page publique. L’analyse porte sur cette page, pas sur tout le site ; les paramètres privés de l’URL ne sont pas transmis. Les campagnes restent en brouillon jusqu’à ton accord.</p>
     </section>
   );
 }
@@ -273,8 +275,36 @@ export default function Bureau() {
   const aDesResultats = phrases.length > 0 && (r.absence.prospects || r.absence.propositions || r.absence.fournisseurs || r.pistes.length);
 
   const versMingoo = (t, pieces = []) => { try { localStorage.setItem("bingoo-mingoo-attente", JSON.stringify({ texte: t, pieces, at: Date.now() })); } catch { /* stockage indisponible */ } nav("/explorer/mingoo"); };
+  const trouverProjetPourUrl = (url) => {
+    if (!Array.isArray(projets)) return undefined;
+    return projets.find((p) => {
+      if (p.domaine && p.domaine_statut === "actif") {
+        try {
+          const domaine = new URL(/^https?:\/\//i.test(p.domaine) ? p.domaine : "https://" + p.domaine);
+          if (domaine.hostname.toLowerCase().replace(/^www\./, "") === url.hostname.toLowerCase().replace(/^www\./, "")) return true;
+        } catch { /* domaine invalide : tester l'adresse Bingoo ci-dessous */ }
+      }
+      return Boolean(p.slug && ["bingoo.fr", "www.bingoo.fr"].includes(url.hostname.toLowerCase()) && url.pathname.replace(/\/$/, "") === "/s/" + p.slug);
+    }) ?? null;
+  };
+  const modifierProjetSite = (url, p) => {
+    try {
+      choisirProjet(ws.id, p.id);
+      sessionStorage.setItem("bingoo-demande", `Je veux améliorer le site ${p.nom || p.slug}, actuellement accessible à ${url}. Inspecte le projet dans le Studio et propose trois changements ciblés qui pourraient améliorer sa clarté, ses demandes de contact ou ses ventes. Ne modifie rien tout de suite : présente les constats et attends que je choisisse précisément ce que tu changes. Ne publie rien.`);
+      nav("/explorer/atelier");
+    } catch { toast("Impossible d’ouvrir ce projet dans le Studio.", "bad"); }
+  };
+  const trouverClientsSite = (url) => {
+    versMingoo(`Je veux développer l'activité présentée sur ${url}. Lis d'abord cette page avec lire_lien et distingue les informations vérifiées de tes hypothèses. Prépare un plan concret pour trouver des clients pertinents : profil client, canal prioritaire, premières actions et, si cela demande une recherche de prospects, un plan de mission à me présenter avant tout lancement. Aucun message ne doit être envoyé sans mon accord.`);
+  };
+  const preparerPubliciteSite = (url) => {
+    versMingoo(`Prépare une campagne publicitaire pour l'activité présentée sur ${url}. Lis d'abord cette page avec lire_lien. Propose la cible, le canal adapté, deux variantes d'annonce, une page de destination et les mesures de suivi. Si tu suggères un budget, indique-le comme estimation avec ses hypothèses. Ne lance aucune campagne, ne dépense rien et ne publie pas sans mon accord explicite.`);
+  };
   const analyserSite = (url) => {
-    versMingoo(`Analyse le site public ${url}. Donne-moi trois améliorations prioritaires, chacune liée à un élément que tu peux réellement observer. Cite la page observée quand c'est possible. Distingue clairement les faits vérifiés des hypothèses et dis-le si une partie du site ne t'est pas accessible. Termine par une première action concrète que tu peux préparer pour moi.`);
+    versMingoo(`Fais un diagnostic vérifiable de cette page publique : ${url}. Commence par appeler l’outil lire_lien sur cette URL exacte. Si la page est inaccessible, dis-le et n’invente aucun constat. Le diagnostic porte uniquement sur le contenu que tu as pu lire sur cette page ; ne prétends pas avoir audité tout le site, son rendu visuel, ses performances ou son accessibilité. Présente trois améliorations prioritaires. Pour chacune : constat observé avec une preuve précise tirée de la page, fait ou hypothèse, correction concrète et difficulté estimée (faible, moyenne ou élevée). N’invente ni métrique ni résultat commercial. Termine par le gain attendu formulé comme une hypothèse et propose de préparer une version modifiable dans le Studio, sans modifier ni publier le site d’origine.`);
+  };
+  const creerVersionSite = (url) => {
+    versMingoo(`Je possède ou gère cette page publique : ${url}. Je veux créer une nouvelle version originale et modifiable dans Bingoo Studio, en m’appuyant sur cette page comme référence. Commence impérativement par appeler lire_lien sur cette URL exacte. Si elle est inaccessible, explique-le et ne prépare pas de création. À partir du contenu réellement observé, appelle preparer_creation avec type « site » et une description complète de la nouvelle version. Conserve les informations factuelles visibles et la fonction du site ; propose une direction visuelle distincte. N’affirme pas que tu modifies le site externe. Ne lance pas la construction : affiche seulement le bouton du Studio pour que je puisse décider. Le site d’origine reste intact.`);
   };
   const preparerIdee = () => {
     setRaccourci(null);
@@ -403,7 +433,7 @@ export default function Bureau() {
         onPaste={(e) => { const f = [...(e.clipboardData?.files ?? [])]; if (f.length) { e.preventDefault(); ajouterFichiers(f); } }}
         placeholder={choix?.aide ?? (petit ? "Demande à Mingoo…" : "Demande n'importe quoi à Mingoo : créer, chercher, trouver des clients… Glisse aussi des fichiers ou des images.")}
         className="block max-h-[240px] min-h-[72px] w-full resize-none border-0 bg-transparent px-3 py-2.5 text-[17.5px] leading-snug text-[#0B1B33] outline-none placeholder:text-[#8A96A8]" />
-      <ApercuSite texte={texte} analyser={analyserSite} />
+      <ApercuSite texte={texte} analyser={analyserSite} creerVersion={creerVersionSite} projetLie={trouverProjetPourUrl} modifierProjet={modifierProjetSite} trouverClients={trouverClientsSite} preparerPublicite={preparerPubliciteSite} />
       <div className="flex flex-wrap items-center gap-1.5 px-1">
         <input ref={refFichier} type="file" multiple accept={ACCEPT} className="hidden" onChange={(e) => { if (e.target.files?.length) ajouterFichiers(e.target.files); e.target.value = ""; }} />
         <input ref={refImage} type="file" multiple accept="image/*" className="hidden" onChange={(e) => { if (e.target.files?.length) ajouterFichiers(e.target.files); e.target.value = ""; }} />
