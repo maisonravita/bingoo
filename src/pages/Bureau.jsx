@@ -19,6 +19,14 @@ const TRAVAUX = [
   { kind: "radar", titre: "Appels d'offres", aide: "Ex. : marchés de nettoyage en Île-de-France" },
   { kind: "publicites", titre: "Préparer des publicités", aide: "Ex. : 3 annonces Meta pour mon salon de coiffure" },
 ];
+// Ce que Bingoo! sait créer aujourd'hui (rien d'autre : pas de logo, de document ni de présentation tant qu'ils n'existent pas)
+const CREATIONS = [
+  { type: "site", titre: "Site web", debut: "Crée-moi un site pour ", aide: "Ex. : mon salon de coiffure à Lyon, avec prise de rendez-vous" },
+  { type: "saas", titre: "SaaS", debut: "Crée-moi un SaaS pour ", aide: "Ex. : gérer les devis des artisans du bâtiment" },
+  { type: "outil", titre: "App web", debut: "Crée-moi une application web pour ", aide: "Ex. : calculer le prix d'un déménagement" },
+  { type: "blog", titre: "Blog", debut: "Crée-moi un blog sur ", aide: "Ex. : la cuisine végétarienne facile" },
+  { type: "video", titre: "Vidéo", debut: "Crée-moi une vidéo pour ", aide: "Ex. : présenter ma boutique en 20 secondes" },
+];
 const PAS = [1, 2, 4, 8, 12, 24, 48, 72, 168];
 const duree = (h) => (h < 24 ? `${h} heure${h > 1 ? "s" : ""}` : h === 168 ? "1 semaine" : `${h / 24} jour${h > 24 ? "s" : ""}`);
 const VISITE = "bingoo-bureau-visite";
@@ -30,7 +38,8 @@ const P = {
   prospection: "M4 6h16v12H4zM4 7l8 6 8-6", fournisseurs: "M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a1.5 1.5 0 1 0 0-.01M17 19a1.5 1.5 0 1 0 0-.01",
   espion: "M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z", radar: "M12 12l6-6M21 12a9 9 0 1 1-9-9M16 12a4 4 0 1 1-4-4",
   publicites: "M4 10v4h3l6 4V6L7 10zM17 9a4 4 0 0 1 0 6", videos: "M3 6h13v12H3zM16 10l5-3v10l-5-3",
-  projets: "M3 6h7l2 2h9v11H3z", activite: "M3 12h4l2.5-6 5 12 2.5-6H21", valider: "M4 4h16v12H4zM8 10l3 3 5-5M8 20h8",
+  projets: "M3 6h7l2 2h9v11H3z", site: "M3 5h18v14H3zM3 9h18M6 7h.01M8.5 7h.01", saas: "M4 4h16v12H4zM8 20h8M12 16v4M8 12V9M12 12V7M16 12v-2",
+  modeles: "M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z", activite: "M3 12h4l2.5-6 5 12 2.5-6H21", valider: "M4 4h16v12H4zM8 10l3 3 5-5M8 20h8",
   reglages: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z",
 };
 const Picto = ({ d, className = "h-6 w-6" }) => <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>;
@@ -62,6 +71,7 @@ export default function Bureau() {
   const [missions, setMissions] = useState([]), [compteur, setCompteur] = useState(null), [projet, setProjet] = useState(undefined);
   const [travail, setTravail] = useState("prospection"), [objectif, setObjectif] = useState(""), [pas, setPas] = useState(0), [envoi, setEnvoi] = useState(false);
   const [onglet, setOnglet] = useState("activite"), [message, setMessage] = useState("");
+  const [mode, setMode] = useState("creer"), [creation, setCreation] = useState("site"), [idee, setIdee] = useState("");
   const [visite, setVisite] = useState(() => { try { return localStorage.getItem(VISITE) ? -1 : 0; } catch { return -1; } });
   const refLanceur = useRef(null), refDock = useRef(null), refPanneau = useRef(null), refValider = useRef(null), refObjectif = useRef(null);
 
@@ -88,7 +98,11 @@ export default function Bureau() {
   const choix = TRAVAUX.find((t) => t.kind === travail) ?? TRAVAUX[0];
   const nomProjet = projet?.nom || projet?.metier || null;
 
-  const choisirTravail = (kind, texte = "") => { setTravail(kind); if (texte) setObjectif(texte); refLanceur.current?.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => refObjectif.current?.focus(), 300); };
+  const versMingoo = (texte) => { try { localStorage.setItem("bingoo-mingoo-attente", JSON.stringify({ texte, at: Date.now() })); } catch { /* stockage indisponible */ } nav("/explorer/mingoo"); };
+  const choixCreation = CREATIONS.find((c) => c.type === creation) ?? CREATIONS[0];
+  const creer = () => { if (idee.trim().length < 5) { toast("Décris ton idée en une phrase.", "bad"); refObjectif.current?.focus(); return; } versMingoo(choixCreation.debut + idee.trim()); };
+  const choisirCreation = (type) => { setMode("creer"); setCreation(type); refLanceur.current?.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => refObjectif.current?.focus(), 300); };
+  const choisirTravail = (kind, texte = "") => { setMode("travail"); setTravail(kind); if (texte) setObjectif(texte); refLanceur.current?.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => refObjectif.current?.focus(), 300); };
   const lancer = async () => {
     if (!comprises) { nav("/abonnement"); return; }
     if (objectif.trim().length < 5) { toast("Dis à Mingoo ce qu'il doit chercher, en une phrase.", "bad"); refObjectif.current?.focus(); return; }
@@ -101,39 +115,39 @@ export default function Bureau() {
     finally { setEnvoi(false); }
   };
   const ecrire = (e) => {
-    e.preventDefault(); const t = message.trim(); if (!t) return;
-    try { localStorage.setItem("bingoo-mingoo-attente", JSON.stringify({ texte: t, at: Date.now() })); } catch { /* stockage indisponible */ }
-    nav("/explorer/mingoo");
+    e.preventDefault(); const t = message.trim(); if (!t) return; versMingoo(t);
   };
   const finirVisite = () => { try { localStorage.setItem(VISITE, "1"); } catch { /* rien */ } setVisite(-1); };
 
+  // Rangée d'applications, rangée comme Bingoo! : Mingoo | Créer | Faire travailler Mingoo | Suivre
   const APPS = [
     ["Mingoo", P.mingoo, "#1765E8", () => nav("/explorer/mingoo")],
-    ["Studio", P.studio, "#7C4DFF", () => nav("/explorer/atelier")],
-    ["Idées", P.idees, "#F5A524", () => nav("/explorer/idee")],
+    null,
+    ["Site web", P.site, "#7C4DFF", () => choisirCreation("site")],
+    ["SaaS", P.saas, "#9333EA", () => choisirCreation("saas")],
+    ["Vidéo", P.videos, "#EF4444", () => choisirCreation("video")],
+    ["Studio", P.studio, "#6D28D9", () => nav("/explorer/atelier")],
+    ["Modèles", P.modeles, "#F59E0B", () => nav("/explorer/modeles")],
     null,
     ["Clients", P.prospection, "#0EA5E9", () => choisirTravail("prospection")],
     ["Fournisseurs", P.fournisseurs, "#14B8A6", () => choisirTravail("fournisseurs")],
     ["Publicités", P.publicites, "#F97316", () => choisirTravail("publicites")],
     ["Veille", P.espion, "#64748B", () => choisirTravail("espion")],
-    ["Marchés", P.radar, "#22C55E", () => choisirTravail("radar")],
     null,
-    ["Vidéos", P.videos, "#EF4444", () => nav("/explorer/motion")],
     ["Projets", P.projets, "#3B82F6", () => nav("/explorer/projets")],
     ["Activité", P.activite, "#A16207", () => nav("/explorer/activite")],
-    null,
-    ["Réglages", P.reglages, "#6B7280", () => nav("/reglages")],
     ["À valider", P.valider, "#6366F1", () => nav("/explorer/activite"), aValider.length],
   ];
   const ETAPES = [
-    [refLanceur, "Voici mon poste de travail. Choisis ce que je dois faire et combien de temps : je travaille pendant ton absence, sans dépasser le budget de ton offre."],
-    [refDock, "Mes applications : Studio pour créer, Clients, Fournisseurs, Publicités, Veille… Chacune lance le bon travail."],
+    [refLanceur, "Voici mon poste de travail. Décris ce que tu veux créer, ou dis-moi quoi faire et combien de temps : je travaille pendant ton absence, sans dépasser le budget de ton offre."],
+    [refDock, "Mes applications : créer (site, SaaS, vidéo, Studio), me faire travailler (clients, fournisseurs, publicités, veille) et suivre (projets, activité, à valider)."],
     [refPanneau, "Ici, tu vois ce que je fais en direct, ce que j'ai terminé et ce que je te propose ensuite."],
     [refValider, "Tout ce qui part en ton nom t'attend ici. Je n'envoie jamais rien sans ton accord."],
   ];
   const suggestions = [
     nomProjet ? [`Trouver 5 clients pour ${nomProjet}`, "prospection", `5 clients pour ${nomProjet}${projet?.metier ? ` (${projet.metier})` : ""}`] : ["Trouver mes 5 premiers clients", "prospection", "5 premiers clients pour mon activité"],
     ["Comparer 3 fournisseurs", "fournisseurs", ""],
+    ...(projet === null ? [] : [["Créer la vidéo de présentation", "video", ""]]),
     ["Surveiller mes concurrents cette semaine", "espion", "ce qui change chez mes concurrents cette semaine"],
   ];
 
@@ -171,7 +185,27 @@ export default function Bureau() {
             {/* Mettre Mingoo au travail */}
             <div ref={refLanceur} className="mx-auto w-full max-w-[520px] rounded-[24px] bg-[#0B1B33]/90 p-5 text-white shadow-[0_30px_70px_-30px_rgba(0,20,60,.8)] backdrop-blur-md sm:p-6">
               <div className="flex justify-center"><Logo height={44} /></div>
-              <p className="mt-3 text-center text-[14px] text-white/75">Que dois-je faire pour toi ?</p>
+              <div className="mx-auto mt-4 grid max-w-[340px] grid-cols-2 rounded-full bg-white/10 p-1" role="tablist" aria-label="Que faire ?">
+                {[["creer", "Créer"], ["travail", "Faire travailler Mingoo"]].map(([k, l]) => (
+                  <button key={k} role="tab" aria-selected={mode === k} onClick={() => setMode(k)} className={`rounded-full px-3 py-2 text-[14px] font-semibold transition ${mode === k ? "bg-white text-[#0B1B33]" : "text-white/80 hover:text-white"}`}>{l}</button>
+                ))}
+              </div>
+              {mode === "creer" ? <>
+                <p className="mt-4 text-center text-[14px] text-white/75">Qu'est-ce qu'on crée ?</p>
+                <div className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:justify-center sm:overflow-visible" role="radiogroup" aria-label="Type de création">
+                  {CREATIONS.map((c) => (
+                    <button key={c.type} role="radio" aria-checked={creation === c.type} onClick={() => setCreation(c.type)}
+                      className={`shrink-0 rounded-full px-3 py-1.5 text-[13.5px] font-medium transition ${creation === c.type ? "bg-white text-[#0B1B33]" : "bg-white/10 text-white hover:bg-white/20"}`}>{c.titre}</button>
+                  ))}
+                </div>
+                <label className="sr-only" htmlFor="bureau-idee">Décris ton idée</label>
+                <textarea id="bureau-idee" ref={refObjectif} value={idee} onChange={(e) => setIdee(e.target.value)} rows={3} maxLength={600} placeholder={choixCreation.aide}
+                  onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); creer(); } }}
+                  className="mt-4 w-full resize-none rounded-xl border border-white/15 bg-white/[.06] px-3.5 py-2.5 text-[15px] text-white placeholder:text-white/45 focus:border-white/40 focus:outline-none" />
+                <button onClick={creer} className="mt-4 w-full rounded-full bg-white py-3.5 text-[16px] font-semibold text-[#0B1B33] transition hover:bg-white/90">Créer avec Mingoo</button>
+                <p className="mt-3 text-center text-[13px] text-white/65">Mingoo te pose les questions utiles, puis construit {choixCreation.type === "video" ? "ta vidéo" : `ton ${choixCreation.titre.toLowerCase()}`} dans le Studio.</p>
+              </> : <>
+              <p className="mt-4 text-center text-[14px] text-white/75">Que dois-je faire pour toi ?</p>
               <div className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:justify-center sm:overflow-visible" role="radiogroup" aria-label="Type de travail">
                 {TRAVAUX.map((t) => (
                   <button key={t.kind} role="radio" aria-checked={travail === t.kind} onClick={() => setTravail(t.kind)}
@@ -179,7 +213,7 @@ export default function Bureau() {
                 ))}
               </div>
               <label className="sr-only" htmlFor="bureau-objectif">Précise en une phrase</label>
-              <textarea id="bureau-objectif" ref={refObjectif} value={objectif} onChange={(e) => setObjectif(e.target.value)} rows={2} maxLength={300} placeholder={choix.aide}
+              <textarea id="bureau-objectif" ref={mode === "travail" ? refObjectif : undefined} value={objectif} onChange={(e) => setObjectif(e.target.value)} rows={2} maxLength={300} placeholder={choix.aide}
                 className="mt-4 w-full resize-none rounded-xl border border-white/15 bg-white/[.06] px-3.5 py-2.5 text-[15px] text-white placeholder:text-white/45 focus:border-white/40 focus:outline-none" />
               <p className="mt-4 text-center text-[14px] text-white/75">Travailler pendant</p>
               <p className="text-center text-[34px] font-bold leading-tight">{duree(heures)}</p>
@@ -189,6 +223,7 @@ export default function Bureau() {
                 {!comprises ? "Choisir une offre pour lancer Mingoo" : envoi ? "Lancement…" : "Mettre Mingoo au travail"}
               </button>
               <p className="mt-3 text-center text-[13px] text-white/65">{comprises && compteur?.missions ? `Au plus ${String(compteur.missions.plafond_par_mission_eur.toFixed(2)).replace(".", ",")} € d'IA pour cette mission · ` : ""}Je te demande toujours avant d'envoyer quoi que ce soit.</p>
+              </>}
             </div>
           </div>
 
@@ -210,8 +245,8 @@ export default function Bureau() {
         <p className="text-[13px] font-semibold uppercase tracking-wide text-[#5B6B80]">Tâches suggérées</p>
         <div className="mt-2 space-y-1">
           {suggestions.map(([titre, kind, texte]) => (
-            <button key={titre} onClick={() => choisirTravail(kind, texte)} className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left text-[14.5px] text-[#0B1B33] hover:bg-[#F2F6FC]">
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-[#E3E8F0] text-[#1765E8]"><Picto d={P[kind]} className="h-4 w-4" /></span>{titre}
+            <button key={titre} onClick={() => (CREATIONS.some((c) => c.type === kind) ? choisirCreation(kind) : choisirTravail(kind, texte))} className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left text-[14.5px] text-[#0B1B33] hover:bg-[#F2F6FC]">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-[#E3E8F0] text-[#1765E8]"><Picto d={P[kind] ?? P.videos} className="h-4 w-4" /></span>{titre}
             </button>
           ))}
         </div>
