@@ -112,6 +112,9 @@ export default function Bureau() {
   const [depuis] = useState(() => { try { return Number(localStorage.getItem("bingoo-bureau-derniere") || 0); } catch { return 0; } });
   useEffect(() => { const t = setTimeout(() => { try { localStorage.setItem("bingoo-bureau-derniere", String(Date.now())); } catch { /* rien */ } }, 5000); return () => clearTimeout(t); }, []);
   const [petit, setPetit] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches);
+  // Écran peu haut (portable 13", fenêtre réduite) : le premier pas se resserre pour que le dock reste visible
+  const [court, setCourt] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-height: 820px)").matches);
+  useEffect(() => { const m = window.matchMedia("(max-height: 820px)"); const f = () => setCourt(m.matches); m.addEventListener("change", f); return () => m.removeEventListener("change", f); }, []);
   useEffect(() => { const m = window.matchMedia("(max-width: 767px)"); const f = () => setPetit(m.matches); m.addEventListener("change", f); return () => m.removeEventListener("change", f); }, []);
   useEffect(() => {
     try {
@@ -488,15 +491,15 @@ export default function Bureau() {
   const premierPas = (petitEcran) => (
     <div className={`mx-auto w-full ${petitEcran ? "" : "max-w-[760px]"}`}>
       <div className={`flex ${petitEcran ? "items-start gap-3" : "flex-col items-center text-center"}`}>
-        {logo(petitEcran ? 48 : 84)}
-        <div className={petitEcran ? "min-w-0" : "mt-5"}>
-          <h1 className={petitEcran ? "text-[22px] font-semibold leading-tight text-white drop-shadow-[0_1px_6px_rgba(0,30,80,.5)]" : "text-[36px] font-semibold leading-tight tracking-[-.02em] text-white drop-shadow-[0_2px_10px_rgba(0,30,80,.45)]"}>{salut}{prenom ? ` ${prenom}` : ""} <span aria-hidden>👋</span></h1>
+        {logo(petitEcran ? 48 : court ? 56 : 84)}
+        <div className={petitEcran ? "min-w-0" : court ? "mt-3" : "mt-5"}>
+          <h1 className={petitEcran ? "text-[22px] font-semibold leading-tight text-white drop-shadow-[0_1px_6px_rgba(0,30,80,.5)]" : `${court ? "text-[30px]" : "text-[36px]"} font-semibold leading-tight tracking-[-.02em] text-white drop-shadow-[0_2px_10px_rgba(0,30,80,.45)]`}>{salut}{prenom ? ` ${prenom}` : ""} <span aria-hidden>👋</span></h1>
           <p className={petitEcran ? "text-[15px] font-medium leading-snug text-white/95 drop-shadow-[0_1px_4px_rgba(0,30,80,.5)]" : "mx-auto mt-1.5 max-w-[600px] text-[18px] font-medium leading-snug text-white drop-shadow-[0_1px_6px_rgba(0,30,80,.5)]"}>Je suis Mingoo, ton associé. Dis-moi ce que tu veux faire, ou choisis un point de départ.</p>
           {demandePrenom}
         </div>
       </div>
-      {carteIdee && <div className={petitEcran ? "mt-3" : "mt-6"}>{carteIdee}</div>}
-      <div className={petitEcran ? "mt-3" : "mt-6"}>{barre}</div>
+      {carteIdee && <div className={petitEcran ? "mt-3" : court ? "mt-4" : "mt-6"}>{carteIdee}</div>}
+      <div className={petitEcran ? "mt-3" : court ? "mt-3" : "mt-6"}>{barre}</div>
       {!carteIdee && <div className={`mt-4 grid gap-2.5 ${petitEcran ? "" : "sm:grid-cols-3"}`}>
         {PREMIERS.map((x, i) => (
           <button key={x.t} onClick={x.f} className="group rounded-2xl bg-white/95 p-4 text-left shadow-[0_18px_40px_-26px_rgba(0,30,80,.7)] transition duration-200 [animation:entree_.35s_ease-out_both] hover:-translate-y-0.5 hover:bg-white" style={{ animationDelay: `${i * 60}ms` }}>
@@ -550,8 +553,8 @@ export default function Bureau() {
     <div className="flex w-full flex-col py-3">{styles}
       <div className="relative flex min-h-[calc(100vh-24px)] flex-col overflow-hidden rounded-[28px] border border-white/40 shadow-[0_30px_80px_-50px_rgba(0,30,80,.6)]" style={{ background: CIEL }}>
         <div className="absolute inset-0 bg-gradient-to-b from-[#0B3F8F]/20 via-transparent to-[#0B3F8F]/30" aria-hidden />
-        {debutant ? <div className="relative flex flex-1 flex-col gap-5 p-4 sm:p-5">
-          <div className="flex flex-1 items-center py-6">{premierPas(false)}</div>
+        {debutant ? <div className={`relative flex flex-1 flex-col p-4 ${court ? "gap-3 sm:p-4" : "gap-5 sm:p-5"}`}>
+          <div className={`flex flex-1 items-center ${court ? "py-1" : "py-6"}`}>{premierPas(false)}</div>
           {dockRendu}
         </div> :
         <div className="relative grid flex-1 gap-5 p-4 sm:p-5 lg:grid-cols-[1fr_350px] xl:grid-cols-[260px_1fr_360px]">
