@@ -182,7 +182,7 @@ N'invente aucun chiffre : si tu ne sais pas, dis-le.`);
           {f === undefined && <div className="space-y-3 p-5">{[200, 90, 160, 120].map((h, i) => <div key={i} className="animate-pulse rounded-2xl bg-[#E9EEF5]" style={{ height: h }} />)}</div>}
           {f === null && <p className="p-5 text-[15px] text-[#5B6B80]">Fiche indisponible pour le moment.</p>}
           {f && <>
-            <Vignette src={f.vignette} nom={f.nom} domaine={f.domaine} fait={f.fait} className="h-[220px] w-full border-b border-[#E3E8F0] sm:h-[260px]" />
+            {f.vignette && <Vignette src={f.vignette} nom={f.nom} domaine={f.domaine} fait={f.fait} className="h-[220px] w-full border-b border-[#E3E8F0] sm:h-[260px]" />}
             <div className="space-y-4 p-5">
               <div className="flex items-start gap-3">
                 <LogoSite domaine={f.domaine} nom={f.nom} />
