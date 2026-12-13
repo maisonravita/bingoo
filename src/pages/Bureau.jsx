@@ -402,7 +402,8 @@ export default function Bureau() {
     <span className="relative grid place-items-center" title={travaille ? "Mingoo travaille" : "Mingoo"}>
       {travaille && <span className="absolute inset-0 animate-ping rounded-[28px] bg-white/40 [animation-duration:2.4s]" aria-hidden />}
       <span className={`relative grid place-items-center rounded-[26px] bg-white/25 shadow-[0_20px_50px_-20px_rgba(0,30,80,.6)] ring-1 ring-white/50 backdrop-blur-md ${travaille ? "animate-[pulse_2.4s_ease-in-out_infinite]" : ""}`} style={{ width: taille, height: taille }}><Logo height={Math.round(taille * 0.72)} /></span>
-      {travaille && <span className="absolute -bottom-1 -right-1 rounded-full bg-[#22C55E] px-1.5 py-0.5 text-[10.5px] font-bold text-white ring-2 ring-white">au travail</span>}
+      {travaille && (taille >= 64 ? <span className="absolute -bottom-1 -right-1 whitespace-nowrap rounded-full bg-[#22C55E] px-1.5 py-0.5 text-[10.5px] font-bold text-white ring-2 ring-white">au travail</span>
+        : <span className="absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full bg-[#22C55E] ring-2 ring-white" aria-label="Mingoo travaille" />)}
     </span>
   );
 
@@ -445,7 +446,7 @@ export default function Bureau() {
               </div>
               {projet ? <>
                 <p className="px-4 text-[15px] font-semibold text-[#0B1B33]">{nomProjet}</p>
-                <p className="flex items-center gap-1.5 px-4 text-[13px] text-[#3A4A60]"><span className={`h-2 w-2 rounded-full ${enLigne ? "bg-[#22C55E]" : "bg-[#F59E0B]"}`} aria-hidden />{enLigne ? "En ligne" : "Brouillon"} · <span className="truncate">{adresse}</span></p>
+                <p className="flex min-w-0 items-center gap-1.5 px-4 text-[13px] text-[#3A4A60]"><span className={`h-2 w-2 shrink-0 rounded-full ${enLigne ? "bg-[#22C55E]" : "bg-[#F59E0B]"}`} aria-hidden /><span className="shrink-0 whitespace-nowrap">{enLigne ? "En ligne" : "Brouillon"} ·</span><span className="min-w-0 truncate">{adresse}</span></p>
                 <a href={enLigne ? `/s/${projet.slug}` : undefined} target="_blank" rel="noopener noreferrer" aria-label={`Visiter ${nomProjet}`} className="relative mx-4 mt-2.5 block aspect-[4/3] overflow-hidden rounded-xl border border-[#E3E8F0] bg-[#F2F6FC]">
                   {projet.slug && <iframe title={`Aperçu de ${nomProjet}`} src={`${window.location.origin}/#/app/${projet.slug}`} loading="lazy" tabIndex={-1} aria-hidden className="pointer-events-none absolute left-0 top-0 h-[400%] w-[400%] origin-top-left scale-[.25] border-0" />}
                 </a>
