@@ -1,3 +1,4 @@
+import DevisProspect from "./DevisProspect";
 import {offer,withOffer} from "../lib/offreMission.js";
 import {useState} from "react";
 import {demoContent,demoReady} from "../../supabase/functions/_shared/mingoo-demo.ts";
@@ -53,6 +54,7 @@ function Prospect({p,canDemo,openStudio,disabled}){
     <div className="text-xs text-slate-600">Estimations internes · Coûts {money(t.couts)} · Marge {money(t.marge)}
       {t.marge<0&&<p className="mt-1 font-semibold text-red-700">Revois le tarif avant toute proposition.</p>}
     </div></>:<p className="text-amber-800">Chiffrage absent ou incohérent.</p>}
+    {t&&<DevisProspect p={p}/>}
     {canDemo&&p.demo&&<button type="button" className={btn+" text-blue-700"} aria-expanded={preview} onClick={()=>setPreview(!preview)}>{preview?"Fermer l’aperçu":"Voir la démo privée"}</button>}
     {preview&&canDemo&&p.demo&&<Preview p={p} openStudio={openStudio} disabled={disabled}/>}
   </article>;
