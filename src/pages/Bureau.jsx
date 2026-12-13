@@ -16,6 +16,34 @@ import VoixStudio from "../components/studio/VoixStudio";
 // Règles : aucun chiffre inventé (tout vient des missions, des projets et des connecteurs réels), rien n'est envoyé sans accord,
 // aucun bouton sans fonction. Le bureau s'adapte à l'objectif du membre (profil.objectif), qui peut le changer à tout moment.
 const CIEL = "url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/1c733c20-b282-410b-b2f3-73868a74d9ce.jpg) center/cover";
+
+function ApercuSite({ texte }) {
+  const [erreur, setErreur] = useState(false);
+  const brut = texte.match(/https?:\/\/[^\s<>"']+/i)?.[0];
+  if (!brut) return null;
+  let url;
+  try {
+    url = new URL(brut.replace(/[),.;!?]+$/, ""));
+    if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) return null;
+    const h = url.hostname.toLowerCase();
+    if (!h.includes(".") || h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || /^[0-9.]+$/.test(h) || h.includes(":")) return null;
+  } catch { return null; }
+
+  // Les paramètres et fragments peuvent contenir des jetons privés : ils ne partent pas vers le service de capture.
+  const cible = url.origin + url.pathname;
+  const capture = "https://image.thum.io/get/width/1200/crop/720/noanimate/" + cible;
+  return (
+    <section className="mx-3 mb-3 overflow-hidden rounded-2xl border border-[#D9E1EC] bg-white shadow-sm">
+      <div className="flex items-center justify-between gap-2 p-3">
+        <strong className="truncate">{url.hostname}</strong>
+        <a href={url.href} target="_blank" rel="noopener noreferrer" className="shrink-0 text-blue-700 underline">Ouvrir ↗</a>
+      </div>
+      {!erreur ? <img src={capture} alt={"Aperçu de la page " + url.hostname} loading="lazy" onError={() => setErreur(true)} className="block max-h-[min(48vh,520px)] min-h-40 w-full border-y border-[#D9E1EC] bg-[#F3F4F6] object-cover object-top" />
+        : <div className="grid min-h-40 place-items-center border-y border-[#D9E1EC] bg-[#F3F4F6] p-6 text-center text-sm text-slate-600">Impossible de générer l’aperçu. Tu peux toujours ouvrir le site dans un nouvel onglet.</div>}
+      <p className="px-3 py-2 text-xs text-slate-500">Capture d’aperçu d’une page publique. Les paramètres privés de l’URL ne sont pas transmis.</p>
+    </section>
+  );
+}
 const RACCOURCIS = {
   site: { titre: "Créer un site", debut: "Crée-moi un site pour " },
   saas: { titre: "Créer un SaaS", debut: "Crée-moi un SaaS pour " },
@@ -339,7 +367,7 @@ export default function Bureau() {
         onPaste={(e) => { const f = [...(e.clipboardData?.files ?? [])]; if (f.length) { e.preventDefault(); ajouterFichiers(f); } }}
         placeholder={choix?.aide ?? (petit ? "Demande à Mingoo…" : "Demande n'importe quoi à Mingoo : créer, chercher, trouver des clients… Glisse aussi des fichiers ou des images.")}
         className="block max-h-[240px] min-h-[72px] w-full resize-none border-0 bg-transparent px-3 py-2.5 text-[17.5px] leading-snug text-[#0B1B33] outline-none placeholder:text-[#8A96A8]" />
-      {(()=>{const raw=texte.match(/https?:\/\/[^\s<>"']+/i)?.[0];if(!raw)return null;try{const u=new URL(raw);if(!["https:","http:"].includes(u.protocol)||u.username||u.password)return null;return <section className="mx-3 mb-3 overflow-hidden rounded-2xl border border-[#D9E1EC] bg-white"><div className="flex items-center justify-between gap-2 p-3"><strong className="truncate">{u.hostname}</strong><a href={u.href} target="_blank" rel="noopener noreferrer" className="shrink-0 text-blue-700 underline">Ouvrir ↗</a></div><iframe title={"Aperçu de "+u.hostname} src={u.href} loading="lazy" referrerPolicy="no-referrer" sandbox="allow-scripts allow-forms allow-popups" className="h-[min(48vh,420px)] w-full border-t bg-white"/><p className="p-2 text-xs text-slate-600">Si le site bloque l’aperçu, ouvre-le dans un nouvel onglet.</p></section>}catch{return null}})()}
+      <ApercuSite texte={texte} />
       <div className="flex flex-wrap items-center gap-1.5 px-1">
         <input ref={refFichier} type="file" multiple accept={ACCEPT} className="hidden" onChange={(e) => { if (e.target.files?.length) ajouterFichiers(e.target.files); e.target.value = ""; }} />
         <input ref={refImage} type="file" multiple accept="image/*" className="hidden" onChange={(e) => { if (e.target.files?.length) ajouterFichiers(e.target.files); e.target.value = ""; }} />
