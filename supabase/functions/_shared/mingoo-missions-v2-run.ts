@@ -148,7 +148,7 @@ export async function bilanMatinCron(envoyer: (ws: any, sujet: string, texte: st
   return out;
 }
 
-export async function missionReply(ws: { id: string; plan?: string | null; profile?: Record<string, unknown> | null }, userId: string, text: string, replay = false): Promise<string | null> {
+export async function missionReply(ws: { id: string; plan?: string | null; profile?: Record<string, unknown> | null }, userId: string, text: string, replay = false, actions: {kind:string;id:string;label:string}[] = []): Promise<string | null> {
   const choix = text.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[.!]+$/, "").match(/^bilan du matin\s*:\s*(oui|non)$/);
   if (choix) {
     if (replay) return "Commande ignorée lors de la régénération.";
@@ -166,6 +166,7 @@ export async function missionReply(ws: { id: string; plan?: string | null; profi
     const { data, error } = await admin.rpc("mingoo_missions_v2_proposer", { w: ws.id, u: userId, k: cmd.kind, obj: cmd.objective,
       p: { budget: cmd.budget, heures: lim.heures }, eur: lim.max_eur, etapes: lim.max_steps, fin: lim.ends_at, actives: lim.actives });
     if (error) return /limite/.test(error.message) ? MESSAGES.actives(lim.actives) : "Mission non enregistrée. Réessaie dans un instant.";
+    if (/^[a-f0-9]{8}$/i.test(String(data))) actions.push({kind:"confirm",id:String(data),label:"Confirmer le lancement"});
     return `${KINDS[cmd.kind].label} : « ${cmd.objective} »
 Je travaille dessus pendant ton absence, au plus ${lim.heures} h, ${lim.max_steps} étapes et ${lim.max_eur.toFixed(2).replace(".", ",")} € de calcul. Je cherche, je compare et je prépare ; je n'envoie rien, je n'achète rien et je ne m'engage pour toi sur rien sans ton accord.
 Pour lancer, écris dans les 15 minutes « Confirmer mission ${data} ».`;
@@ -177,6 +178,11 @@ Pour lancer, écris dans les 15 minutes « Confirmer mission ${data} ».`;
   if (cmd.op === "list") {
     const { data } = await admin.from("mingoo_missions_v2").select("*").eq("workspace_id", ws.id).neq("state", "proposee").order("created_at", { ascending: false }).limit(3);
     if (!data?.length) return "Aucune mission pour l'instant. " + aide;
+    for (const m of data as Mission[]) {
+      if (m.kind==="prospection" && !m.simulated && ["pause","terminee"].includes(m.state) &&
+        Array.isArray(m.results?.prospects) && m.results.prospects.some(p=>p?.tarif))
+        actions.push({kind:"demos",id:m.id,label:"Préparer les démos · "+m.objective.slice(0,65)});
+    }
     return (data as Mission[]).map(briefing).join("\n\n");
   }
   const { data } = await admin.rpc("mingoo_missions_v2_piloter", { w: ws.id, u: userId, op: cmd.op });
