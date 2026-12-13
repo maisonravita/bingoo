@@ -17,7 +17,7 @@ import VoixStudio from "../components/studio/VoixStudio";
 // aucun bouton sans fonction. Le bureau s'adapte à l'objectif du membre (profil.objectif), qui peut le changer à tout moment.
 const CIEL = "url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/1c733c20-b282-410b-b2f3-73868a74d9ce.jpg) center/cover";
 
-function ApercuSite({ texte }) {
+function ApercuSite({ texte, analyser }) {
   const [erreur, setErreur] = useState(false);
   const brut = texte.match(/https?:\/\/[^\s<>"']+/i)?.[0];
   if (!brut) return null;
@@ -34,9 +34,12 @@ function ApercuSite({ texte }) {
   const capture = "https://image.thum.io/get/width/1200/crop/720/noanimate/" + cible;
   return (
     <section className="mx-3 mb-3 overflow-hidden rounded-2xl border border-[#D9E1EC] bg-white shadow-sm">
-      <div className="flex items-center justify-between gap-2 p-3">
-        <strong className="truncate">{url.hostname}</strong>
-        <a href={url.href} target="_blank" rel="noopener noreferrer" className="shrink-0 text-blue-700 underline">Ouvrir ↗</a>
+      <div className="flex flex-wrap items-center justify-between gap-2 p-3">
+        <strong className="min-w-0 flex-1 truncate">{url.hostname}</strong>
+        <div className="flex shrink-0 items-center gap-3">
+          <button type="button" onClick={() => analyser(url.href)} className="rounded-lg bg-[#1765E8] px-3 py-2 text-sm font-semibold text-white hover:bg-[#1256c9]">Analyser mon site</button>
+          <a href={url.href} target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-blue-700 underline">Ouvrir ↗</a>
+        </div>
       </div>
       {!erreur ? <img src={capture} alt={"Aperçu de la page " + url.hostname} loading="lazy" onError={() => setErreur(true)} className="block max-h-[min(48vh,520px)] min-h-40 w-full border-y border-[#D9E1EC] bg-[#F3F4F6] object-cover object-top" />
         : <div className="grid min-h-40 place-items-center border-y border-[#D9E1EC] bg-[#F3F4F6] p-6 text-center text-sm text-slate-600">Impossible de générer l’aperçu. Tu peux toujours ouvrir le site dans un nouvel onglet.</div>}
@@ -252,6 +255,21 @@ export default function Bureau() {
   const aDesResultats = phrases.length > 0 && (r.absence.prospects || r.absence.propositions || r.absence.fournisseurs || r.pistes.length);
 
   const versMingoo = (t, pieces = []) => { try { localStorage.setItem("bingoo-mingoo-attente", JSON.stringify({ texte: t, pieces, at: Date.now() })); } catch { /* stockage indisponible */ } nav("/explorer/mingoo"); };
+  const analyserSite = (url) => {
+    versMingoo(`Analyse le site public ${url}. Donne-moi trois améliorations prioritaires, chacune liée à un élément que tu peux réellement observer. Cite la page observée quand c'est possible. Distingue clairement les faits vérifiés des hypothèses et dis-le si une partie du site ne t'est pas accessible. Termine par une première action concrète que tu peux préparer pour moi.`);
+  };
+  const preparerIdee = () => {
+    setRaccourci(null);
+    setTimeout(() => refZone.current?.focus(), 0);
+  };
+  const preparerAnalyseSite = () => {
+    setRaccourci(null);
+    setTexte("Analyse mon site : ");
+    setTimeout(() => {
+      const z = refZone.current;
+      if (z) { z.focus(); z.setSelectionRange(z.value.length, z.value.length); }
+    }, 0);
+  };
   const choisir = (id) => {
     const c = RACCOURCIS[id];
     setRaccourci(raccourci === id ? null : id);
@@ -367,7 +385,7 @@ export default function Bureau() {
         onPaste={(e) => { const f = [...(e.clipboardData?.files ?? [])]; if (f.length) { e.preventDefault(); ajouterFichiers(f); } }}
         placeholder={choix?.aide ?? (petit ? "Demande à Mingoo…" : "Demande n'importe quoi à Mingoo : créer, chercher, trouver des clients… Glisse aussi des fichiers ou des images.")}
         className="block max-h-[240px] min-h-[72px] w-full resize-none border-0 bg-transparent px-3 py-2.5 text-[17.5px] leading-snug text-[#0B1B33] outline-none placeholder:text-[#8A96A8]" />
-      <ApercuSite texte={texte} />
+      <ApercuSite texte={texte} analyser={analyserSite} />
       <div className="flex flex-wrap items-center gap-1.5 px-1">
         <input ref={refFichier} type="file" multiple accept={ACCEPT} className="hidden" onChange={(e) => { if (e.target.files?.length) ajouterFichiers(e.target.files); e.target.value = ""; }} />
         <input ref={refImage} type="file" multiple accept="image/*" className="hidden" onChange={(e) => { if (e.target.files?.length) ajouterFichiers(e.target.files); e.target.value = ""; }} />
@@ -534,10 +552,9 @@ export default function Bureau() {
   // Mon entreprise, Impact, Intégrations et le centre de contrôle apparaissent dès qu'il y a quelque chose à y montrer.
   const debutant = projets !== null && projets.length === 0 && missions.length === 0;
   const PREMIERS = [
-    { t: "Créer mon site", d: "Décris ton activité : Mingoo construit ton site et le met en ligne.", f: () => choisir("site") },
-    { t: "Trouver une idée", d: "Des entreprises qui marchent vraiment, revenus vérifiés, pour t'inspirer.", f: () => nav("/explorer/decouvrir") },
-    comprises ? { t: "Trouver des clients", d: "Mingoo cherche des clients pour toi pendant quelques heures.", f: () => choisir("prospection") }
-      : { t: "Créer un logiciel (SaaS)", d: "Une application en ligne pour ton métier, avec abonnements.", f: () => choisir("saas") },
+    { t: "J’ai une idée", d: "Décris ton projet. Mingoo t’aide à le transformer en première réalisation.", f: preparerIdee },
+    { t: "J’ai déjà un site", d: "Colle son adresse pour l’afficher et préparer une analyse utile.", f: preparerAnalyseSite },
+    { t: "Je cherche une idée", d: "Explore des entreprises et des revenus vérifiés pour trouver une piste.", f: () => nav("/explorer/decouvrir") },
   ];
   const premierPas = (petitEcran) => (
     <div className={`mx-auto w-full ${petitEcran ? "" : "max-w-[760px]"}`}>
