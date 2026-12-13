@@ -21,23 +21,33 @@ if(!html.includes("<body>STUDIO_MEMORY_OK</body>"))throw Error(html.slice(0,480)
 console.log("Studio memory OK");
 
 const generated=await build({entryPoints:["supabase/functions/_shared/mingoo-demo.ts"],bundle:true,format:"esm",write:false});
-const {demoContent}=await import("data:text/javascript;base64,"+Buffer.from(generated.outputFiles[0].contents).toString("base64"));
-const demo=demoContent({name:"Crousty One",activity:"Restauration",city:"Paris"}).html;
+const {demoContent,demoReady}=await import("data:text/javascript;base64,"+Buffer.from(generated.outputFiles[0].contents).toString("base64"));
+for(const [width,height,name] of [[320,568,"Atelier"+"x".repeat(90)],[390,740,"Crousty One"],[834,900,"Atelier de Lyon"],[1440,900,"Crousty One"]]){
+const demo=demoContent({name,activity:"Restauration",city:"Paris"}).html;
+if(!demoReady(demo)||demoReady(demo.replace('id="parcours"','id="absent"'))||demoReady(demo.replace('</body>','<form></form></body>')))throw Error("Contrôle HTML");
 if(!demo.includes("script") && demo.includes("default-src 'none'")){
   const probe=`<script>
-    document.querySelector("a").click();
+    const button=document.querySelector("a");
+    const box=button.getBoundingClientRect();
+    const readable=[...document.querySelectorAll("header span,small,p,summary,a,footer")].every(e=>parseFloat(getComputedStyle(e).fontSize)>=14);
+    const targets=[...document.querySelectorAll("summary,a")].every(e=>e.getBoundingClientRect().height>=44);
+    const topOK=box.top>=0 && box.bottom<=innerHeight;
+    button.click();
     document.querySelectorAll("summary")[1].click();
     if(location.hash==="#parcours" && document.querySelectorAll("details[open]").length===2 &&
-      document.documentElement.scrollWidth<=innerWidth)document.body.dataset.result="DEMO_OK";
+      document.documentElement.scrollWidth<=innerWidth && readable && targets && topOK){
+      document.querySelector('a[href="#debut"]').click();
+      if(location.hash==="#debut")parent.postMessage("DEMO_OK:"+innerWidth,"*");
+    }
   </script>`;
   writeFileSync(join(dir,"demo.html"),demo.replace("default-src 'none';","default-src 'none'; script-src 'unsafe-inline';").replace("</body>",probe+"</body>"));
-  for(const width of [390,834,1440]){
-    const doc=execFileSync("google-chrome",["--headless","--disable-gpu","--disable-background-networking","--window-size="+width+",900","--user-data-dir="+join(dir,"profile"),"--dump-dom","file://"+join(dir,"demo.html")],{encoding:"utf8",timeout:30000});
-    if(!doc.includes('data-result="DEMO_OK"'))throw Error("Demo "+width);
+  writeFileSync(join(dir,"frame.html"),'<script>onmessage=e=>document.body.dataset.result=e.data</script><iframe width="'+width+'" height="'+height+'" src="demo.html"></iframe>');
+    const doc=execFileSync("google-chrome",["--headless","--disable-gpu","--disable-background-networking","--window-size=1600,1100","--virtual-time-budget=1500","--user-data-dir="+join(dir,"profile"),"--dump-dom","file://"+join(dir,"frame.html")],{encoding:"utf8",timeout:30000});
+    if(!doc.includes('data-result="DEMO_OK:'+width+'"'))throw Error("Demo "+width);
     console.log("Demo Chrome OK",width);
-  }
 }else throw Error("Démo autonome attendue");
 
+}
 const {mesuresParcours}=await import("./mesures-parcours.mjs");
 const avant='<div style="width:700px"><input><a href="#offre">Offre</a></div>';
 const apres='<div id="offre" style="max-width:100%"><label>Nom<input></label><a href="#offre">Offre</a></div>';
