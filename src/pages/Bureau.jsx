@@ -39,7 +39,7 @@ const P = {
   espion: "M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z", radar: "M12 12l6-6M21 12a9 9 0 1 1-9-9M16 12a4 4 0 1 1-4-4",
   publicites: "M4 10v4h3l6 4V6L7 10zM17 9a4 4 0 0 1 0 6", videos: "M3 6h13v12H3zM16 10l5-3v10l-5-3",
   projets: "M3 6h7l2 2h9v11H3z", site: "M3 5h18v14H3zM3 9h18M6 7h.01M8.5 7h.01", saas: "M4 4h16v12H4zM8 20h8M12 16v4M8 12V9M12 12V7M16 12v-2",
-  modeles: "M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z", activite: "M3 12h4l2.5-6 5 12 2.5-6H21", valider: "M4 4h16v12H4zM8 10l3 3 5-5M8 20h8",
+  modeles: "M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v5H4zM13 14h7v5h-7z", activite: "M3 12h4l2.5-6 5 12 2.5-6H21", valider: "M4 4h16v12H4zM8 10l3 3 5-5M8 20h8",
   reglages: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z",
 };
 const Picto = ({ d, className = "h-6 w-6" }) => <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>;
