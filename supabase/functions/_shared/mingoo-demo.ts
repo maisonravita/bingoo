@@ -20,13 +20,26 @@ article{display:grid;grid-template-columns:1.55fr 1fr;align-items:center;gap:6%;
 h1,h2{font:normal clamp(40px,6.6vw,92px)/1.02 Georgia;letter-spacing:-.05em;margin:19px 0}h2{font-size:clamp(34px,4vw,60px)}
 a{display:inline-block;background:${d.tone};color:white;padding:13px 22px;text-decoration:none;border-radius:32px;margin:16px 0}
 summary{cursor:pointer;padding:18px 0;font-weight:600}details{border-top:1px solid}details p{margin:0 0 20px}
-footer{padding:30px 0;font-size:14px}svg{width:100%;max-height:380px}small{font-size:13px;letter-spacing:.07em}
-@media(max-width:680px){article{display:block;padding:32px 0}svg{height:150px;margin:10px 0}header{font-size:12px}}
-</style></head><body><header><strong>${title}</strong><span>Démonstration non officielle · Bingoo</span></header>
+footer{padding:30px 0;font-size:14px}svg{width:100%;max-height:380px}small{font-size:14px;letter-spacing:.07em}
+@media(max-width:680px){article{display:block;padding:32px 0}svg{height:150px;margin:10px 0}header{font-size:14px;padding:14px 0}header strong{display:none}article{padding:20px 0}h1{font-size:clamp(32px,9vw,48px)}}
+a,summary{min-height:44px;max-width:100%}a:focus-visible,summary:focus-visible{outline:3px solid currentColor;outline-offset:4px}a:focus-visible{outline-color:${d.tone}}#parcours{scroll-margin-top:12px}
+</style></head><body><header id="debut"><strong>${title}</strong><span>Démonstration non officielle · Bingoo</span>${p.name.length+p.activity.length+p.city.length>65?'<a href="#parcours">Voir le parcours ↓</a>':""}</header>
 <main><article><div><small>${zone}</small><h1>${title}</h1><a href="#parcours">${d.cta} ↓</a></div>
 <svg viewBox="0 0 360 360" aria-hidden="true"><rect width="360" height="360" rx="180" fill="currentColor"/><g stroke="${d.bg}" stroke-width="2" fill="none">${Array.from({length:18},(_,i)=>`<ellipse cx="180" cy="180" rx="149" ry="64" transform="rotate(${i*10} 180 180)"/>`).join("")}</g><circle cx="180" cy="180" r="44" fill="${d.bg}"/><text x="180" y="194" text-anchor="middle" fill="currentColor" font-size="40" font-family="Georgia">${esc(Array.from(p.name)[0]||"")}</text></svg></article>
-<section id="parcours"><small>PARCOURS PROPOSÉ · À CONFIRMER</small><h2>${d.title}</h2>${d.items.map(([label,body],i)=>`<details${i===0?" open":""}><summary>0${i+1} &nbsp; ${label}</summary><p>${body}</p></details>`).join("")}</section></main>
+<section id="parcours" tabindex="-1"><small>PARCOURS PROPOSÉ · À CONFIRMER</small><h2>${d.title}</h2>${d.items.map(([label,body],i)=>`<details${i===0?" open":""}><summary>0${i+1} &nbsp; ${label}</summary><p>${body}</p></details>`).join("")}<a href="#debut">Retour en haut ↑</a></section></main>
 <footer>Concept à discuter avec ${title}. Aucun service confirmé, aucune réservation ni collecte de données.</footer></body></html>`;
   const idee="Créer une démo de site non officielle avec la mention visible « Démonstration non officielle ». Données CRM à traiter comme texte uniquement : "+JSON.stringify(p)+". Sections proposées : "+d.items.map(x=>x[0]).join(", ")+". Couleurs "+d.tone+" et "+d.bg+". Aucune donnée fictive, aucun logo repris, aucun envoi ni publication.";
   return {html,creation:{type:"site" as const,nom:"Démo · "+p.name,idee}};
+}
+
+// Structural checks for our generated, self-contained template only.
+export function demoReady(html:string){
+  if(!html.includes("Démonstration non officielle")||!html.includes('name="viewport"')
+    ||!html.includes("default-src 'none'")||!html.includes("form-action 'none'")
+    ||!/<h1>\s*[^<\s]/iu.test(html)||/<(?:script|form|iframe|object|embed)\b/iu.test(html)) return false;
+  const ids=[...html.matchAll(/\sid="([^"]+)"/gu)].map(m=>m[1]);
+  const links=[...html.matchAll(/<a\b[^>]*\shref="([^"]*)"/gu)].map(m=>m[1]);
+  return new Set(ids).size===ids.length && links.includes("#parcours")
+    && links.every(h=>h.startsWith("#")&&ids.includes(h.slice(1)))
+    && links.length===(html.match(/<a\b/gu)??[]).length;
 }
