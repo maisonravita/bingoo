@@ -5,7 +5,8 @@ import { prospectCards } from "../_shared/mingoo-prospect-cards.ts";
 //   POST /v/commande    commande de mission depuis l'application { workspace_id, text } (session du membre)
 //   POST /v/compteur    consommation IA du mois et plafonds des missions { workspace_id } (session du membre)
 //   POST /v/demande     modifier, valider ou refuser une demande de devis préparée (session du membre ; aucun envoi ici)
-//   POST /v/explorer-accueil  accueil Explorer calculé sur les revenus vérifiés { workspace_id, categorie?, objectif? }
+//   POST /v/explorer-accueil  accueil Explorer calculé sur les revenus vérifiés { workspace_id, categorie?, pays?, anciennete?, revenu_min?, metier?, pitch?, objectif? }
+//   POST /v/explorer-fiche    fiche d'une entreprise vérifiée { workspace_id, domaine }
 //   POST /v/explorer    recherche Explorer { workspace_id, type, q, budget?, lieu? } (session du membre)
 //   POST /v/connecteurs registre et état des connecteurs de l'espace { workspace_id } (session du membre)
 //   POST /v/envoyer     envoie une demande de devis VALIDÉE depuis la boîte du membre { workspace_id, mission_id, index }
@@ -138,14 +139,28 @@ Deno.serve(wrap(async (req) => {
     }));
   }
   if (name === "explorer-accueil") {
-    // Accueil de l'Explorer : calculé sur les revenus vérifiés, sans IA, à chaque visite
+    // Accueil de l'Explorer : calculé sur les revenus vérifiés, sans IA, à chaque visite (revenus suspects exclus)
     const { ws } = await requireMember(req, b.workspace_id);
-    const cat = typeof b.categorie === "string" && b.categorie.length <= 60 ? b.categorie : null;
-    const { data, error } = await admin.rpc("explorer_accueil_v2", { cat });
+    const court = (v: unknown, n: number) => (typeof v === "string" && v.length <= n ? v : null);
+    const { rubriques, marches, pourToi, motsProjet } = await import("../_shared/explorer-accueil.ts");
+    const params = { categorie: court(b.categorie, 60), pays: court(b.pays, 3), anciennete: ["moins1", "1a3", "plus3"].includes(b.anciennete) ? b.anciennete : null,
+      revenu_min: Number.isFinite(Number(b.revenu_min)) && Number(b.revenu_min) > 0 ? Math.min(1e7, Number(b.revenu_min)) : null,
+      q: motsProjet(court(b.metier, 120), court(b.pitch, 400)) };
+    const { data, error } = await admin.rpc("explorer_accueil_v3", { p: params });
     if (error) throw new HttpError(500, "Données de l'Explorer indisponibles pour le moment.");
-    const { rubriques, marches } = await import("../_shared/explorer-accueil.ts");
     const objectif = typeof b.objectif === "string" ? b.objectif : (ws as any).profile?.objectif ?? null;
-    return json({ rubriques: rubriques(data?.lignes ?? [], objectif, new Date()), marches: marches(data?.categories ?? []), verifie_le: data?.verifie_le ?? null, total: data?.total ?? 0, categorie: cat });
+    const pt = pourToi(data?.pour_toi ?? []);
+    return json({ rubriques: [...(pt ? [pt] : []), ...rubriques(data?.lignes ?? [], objectif, new Date())], marches: marches(data?.categories ?? []),
+      filtres: data?.filtres ?? null, verifie_le: data?.verifie_le ?? null, total: data?.total ?? 0, ...params, q: undefined });
+  }
+  if (name === "explorer-fiche") {
+    await requireMember(req, b.workspace_id);
+    const d = String(b.domaine ?? "").toLowerCase().trim();
+    if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(d) || d.length > 120) throw new HttpError(400, "Adresse invalide.");
+    const { data, error } = await admin.rpc("explorer_fiche_v2", { d });
+    if (error) throw new HttpError(500, "Fiche indisponible pour le moment.");
+    if (!data) throw new HttpError(404, "Entreprise introuvable.");
+    return json(data);
   }
   if (name === "connecteurs") {
     const { ws } = await requireMember(req, b.workspace_id);

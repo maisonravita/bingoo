@@ -13,9 +13,12 @@ const { build: esb } = await import("esbuild");
 const sortieAccueil = join(process.cwd(), "node_modules", ".explorer-accueil.mjs");
 await esb({ entryPoints: ["supabase/functions/_shared/explorer-accueil.ts"], bundle: true, format: "esm", platform: "node", outfile: sortieAccueil, logLevel: "error" });
 const { rubriques: rubriquesExplorer, marches: marchesExplorer } = await import(sortieAccueil);
-const accueilExplorer = { rubriques: rubriquesExplorer(JSON.parse(lireFixture(new URL("./explorer-lignes.json", import.meta.url))), "vendre", new Date("2026-12-13")),
+const { pourToi: pourToiExplorer } = await import(sortieAccueil);
+const accueilExplorer = { rubriques: [pourToiExplorer(JSON.parse(lireFixture(new URL("./explorer-pour-toi.json", import.meta.url)))), ...rubriquesExplorer(JSON.parse(lireFixture(new URL("./explorer-lignes.json", import.meta.url))), "vendre", new Date("2026-12-13"))],
   marches: marchesExplorer([{ categorie: "Immobilier", n: 21, en_croissance: 9, part_croissance: 43 }, { categorie: "Éducation et formation", n: 51, en_croissance: 20, part_croissance: 39 }, { categorie: "CRM et ventes", n: 100, en_croissance: 36, part_croissance: 36 }, { categorie: "Paie et RH", n: 23, en_croissance: 8, part_croissance: 35 }, { categorie: "Gestion de projet", n: 217, en_croissance: 67, part_croissance: 31 }, { categorie: "Réseaux sociaux et contenu", n: 287, en_croissance: 86, part_croissance: 30 }, { categorie: "Marketing et SEO", n: 299, en_croissance: 85, part_croissance: 28 }, { categorie: "Paiement et finance", n: 43, en_croissance: 11, part_croissance: 26 }]),
-  verifie_le: "2026-12-07T06:30:13Z", total: 4528 };
+  filtres: { categories: ["Gestion de projet", "Réseaux sociaux et contenu", "Marketing et SEO", "IA et automatisation", "CRM et ventes"], pays: ["US", "IN", "FR", "GB", "CA", "DE"] },
+  verifie_le: "2026-12-07T06:30:13Z", total: 4515 };
+const ficheExplorer = JSON.parse(lireFixture(new URL("./explorer-fiche.json", import.meta.url)));
 // Serveur du build avec repli sur index.html (routes de l'application comme /explorer/activite)
 async function servir(dossier) {
   const T = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".webp": "image/webp", ".json": "application/json", ".woff2": "font/woff2" };
@@ -37,26 +40,27 @@ mkdirSync(SORTIE, { recursive: true });
 
 const REF = "fbsjbnnmzazylmquzryo", WS = "11111111-1111-4111-8111-111111111111", USER = "22222222-2222-4222-8222-222222222222";
 const ilya = (h) => new Date(Date.now() - h * 3600e3).toISOString(), dans = (h) => new Date(Date.now() + h * 3600e3).toISOString();
-const user = { user_metadata: { first_name: "Jean" }, id: USER, aud: "authenticated", role: "authenticated", email: "demo@bingoo.fr", is_anonymous: false, app_metadata: { provider: "email" }, user_metadata: {}, created_at: ilya(500) };
-const projet = { id: "p1", slug: "atelier-demo", statut: "pret", nom: "Atelier Démo", type: "site", pitch: "Création de sites vitrines pour les restaurants et commerces lyonnais, livrés en une semaine.", metier: "création de sites" };
-const ws = { id: WS, name: "Atelier Démo", plan: "entrepreneur", onboarded: true, profile: { bilan_missions: true, mode: "explorer", type: "saas", objectif: "vendre" }, created_at: ilya(400), stripe_status: "active" };
+const user = { id: USER, aud: "authenticated", role: "authenticated", email: "demo@bingoo.fr", is_anonymous: false, app_metadata: { provider: "email" }, user_metadata: { first_name: "Jean" }, created_at: ilya(500) };
+// Projet réel de test de Bingoo! (Minuta, en ligne) : l'aperçu montre son vrai site
+const projet = { id: "p1", slug: "minuta-4i3p", statut: "pret", nom: "Minuta", type: "saas", pitch: "Minuta affiche vos vrais créneaux libres sur une page de réservation. Vos clients réservent seuls et reçoivent un rappel.", metier: null };
+const ws = { id: WS, name: "Minuta", plan: "entrepreneur", onboarded: true, profile: { bilan_missions: true, mode: "explorer", type: "saas", objectif: "vendre" }, created_at: ilya(400), stripe_status: "active" };
 const missions = [
-  { id: "m1", kind: "prospection", objective: "5 restaurants à Lyon qui pourraient avoir besoin d'un site", state: "pause", steps_done: 5, max_steps: 8, spent_eur: 0.41, max_eur: 1.16, ends_at: dans(60), simulated: true, created_at: ilya(3), updated_at: ilya(0.2),
+  { id: "m1", kind: "prospection", objective: "5 salons de coiffure à Lyon sans réservation en ligne", state: "pause", steps_done: 5, max_steps: 8, spent_eur: 0.41, max_eur: 1.16, ends_at: dans(60), simulated: true, created_at: ilya(3), updated_at: ilya(0.2),
     journal: [{ step: "propositions", ok: true, text: "3 messages de prospection prêts, en attente de ta validation (rien n'est envoyé) ; 1 sans e-mail public, à contacter autrement." }],
     results: { prospects: [
-      { nom: "Le Bouchon des Pentes", ville: "Lyon", besoin: "pas de site internet trouvé", source: "https://annuaire.example/bouchon", tarif: { prix: 990, repere: false } },
-      { nom: "Trattoria Saône", ville: "Lyon", besoin: "présent seulement sur instagram.com", source: "https://annuaire.example/trattoria", tarif: { prix: 990, repere: false } },
-      { nom: "Maison Brioche", ville: "Lyon", besoin: "site existant, refonte possible", source: "https://maison-brioche.example", tarif: { prix: 890, repere: true } }],
+      { nom: "Salon Lumière", ville: "Lyon 6e", besoin: "réservations seulement par téléphone", source: "https://annuaire.example/lumiere" },
+      { nom: "L'Atelier des Pentes", ville: "Lyon 1er", besoin: "agenda papier, pas de rappel SMS", source: "https://annuaire.example/pentes" },
+      { nom: "Coiffure Confluence", ville: "Lyon 2e", besoin: "réservation en ligne payante chez un concurrent", source: "https://coiffure-confluence.example" }],
       demandes: [
-        { fournisseur: "Le Bouchon des Pentes", contact: "contact@bouchon.example", objet: "Un site pour Le Bouchon des Pentes", message: "Bonjour,\nje crée des sites pour les restaurants lyonnais. Je peux vous montrer une démonstration à votre nom, sans engagement…", statut: "a_valider", type: "prospection" },
-        { fournisseur: "Trattoria Saône", contact: null, objet: "Votre site, au-delà d'Instagram", message: "Bonjour,\nvotre page Instagram donne envie ; un site permettrait aussi de réserver en ligne…", statut: "a_valider", type: "prospection" },
-        { fournisseur: "Maison Brioche", contact: "bonjour@brioche.example", objet: "Refonte de votre site", message: "Bonjour,\nune version plus rapide et lisible sur téléphone de votre site est possible…", statut: "validee" }] } },
-  { id: "m2", kind: "radar", objective: "Appels d'offres nettoyage en Île-de-France", state: "pause", steps_done: 2, max_steps: 8, spent_eur: 0.04, max_eur: 1.16, ends_at: dans(30), simulated: true, created_at: ilya(26), updated_at: ilya(5),
-    journal: [{ step: "classer", ok: true, text: "4 signaux classés : 2 à regarder en priorité." }],
-    results: { signaux: [{ title: "Nettoyage des locaux d'une mairie (78)", company: "Ville de Versailles", why: "Échéance dans 12 jours", url: "https://marches.example/1" }] } },
-  { id: "m3", kind: "fournisseurs", objective: "200 t-shirts brodés, budget 2 000 €", state: "terminee", steps_done: 5, max_steps: 8, spent_eur: 0.52, max_eur: 1.16, ends_at: null, simulated: true, created_at: ilya(70), updated_at: ilya(48),
-    journal: [{ step: "bilan", ok: true, text: "Bilan prêt : 3 fournisseurs comparés." }],
-    results: { fournisseurs: [{ nom: "Textil Brod Porto", pays: "Portugal", prix_unitaire: 6.9, moq: 100, delai_jours: 15, source: "https://fournisseur.example/porto" }] } },
+        { fournisseur: "Salon Lumière", contact: "contact@salonlumiere.example", objet: "Vos clientes réservent seules, même la nuit", message: "Bonjour,\nMinuta affiche vos vrais créneaux libres sur une page de réservation…", statut: "a_valider", type: "prospection" },
+        { fournisseur: "L'Atelier des Pentes", contact: null, objet: "Fini les rendez-vous oubliés", message: "Bonjour,\nun rappel envoyé la veille réduit les rendez-vous manqués…", statut: "a_valider", type: "prospection" },
+        { fournisseur: "Coiffure Confluence", contact: "bonjour@confluence.example", objet: "Une réservation en ligne sans commission", message: "Bonjour,\nvous payez une commission sur chaque réservation…", statut: "validee", type: "prospection" }] } },
+  { id: "m2", kind: "opportunites", objective: "Métiers qui passent à la réservation en ligne en 2026", state: "active", steps_done: 3, max_steps: 8, spent_eur: 0.18, max_eur: 1.16, ends_at: dans(300), simulated: true, created_at: ilya(26), updated_at: ilya(5),
+    journal: [{ step: "classer", ok: true, text: "4 pistes classées : 2 à regarder en priorité." }],
+    results: { opportunites: [{ titre: "Les kinésithérapeutes adoptent la réservation en ligne", score: 82, source: "https://exemple-etude.fr/kine-reservation" }, { titre: "Toiletteurs pour animaux : agendas encore papier", score: 64, source: "https://exemple-etude.fr/toilettage" }] } },
+  { id: "m3", kind: "publicites", objective: "3 annonces Meta pour Minuta auprès des salons", state: "terminee", steps_done: 6, max_steps: 6, spent_eur: 0.33, max_eur: 1.16, ends_at: null, simulated: true, created_at: ilya(70), updated_at: ilya(48),
+    journal: [{ step: "bilan", ok: true, text: "3 annonces prêtes à exporter." }],
+    results: { pubs: [{ accroche: "Vos clientes réservent seules", texte: "…" }, { accroche: "Moins de rendez-vous oubliés", texte: "…" }, { accroche: "Sans commission", texte: "…" }] } },
 ];
 const compteur = { offre: "entrepreneur", enveloppe_eur: 5.8, depense_eur: 2.03, recharges_eur: 0, utilise_pct: 35, repart_le: new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 1, 1)).toISOString().slice(0, 10),
   missions: { comprises: true, plafond_par_mission_eur: 1.16, duree_max_heures: 72, actives_max: 3, actives: 1, en_pause: 1, terminees_ce_mois: 1, cout_ce_mois_eur: 0.97 } };
@@ -78,23 +82,27 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
     if (p === "/functions/v1/v/connecteurs") return rep({ connecteurs: [{ id: "gmail", nom: "Gmail", connecte: true }] });
     if (p.startsWith("/storage/v1/object/public/")) return r.continue(); // images publiques (le ciel de Bingoo!)
     if (p === "/functions/v1/v/explorer-accueil") return rep(accueilExplorer);
+    if (p === "/functions/v1/v/explorer-fiche") return rep(ficheExplorer);
+    if (p === "/rest/v1/rpc/saas_app_public") return r.continue(); // l'aperçu réel du projet (Minuta, public)
     if (p === "/functions/v1/v/compteur") return rep(compteur);
     if (p === "/functions/v1/r/credits") return rep({ solde: 120 });
     if (p.startsWith("/rest/v1/rpc/")) return rep(null);
     return rep([]);
   });
-  for (const [ecran, titre] of [["bureau", "Mon entreprise"], ["decouvrir", "Explorer"], ["activite", "Mon activité"]]) {
+  for (const [ecran, titre] of [["bureau", "Mon entreprise"], ["decouvrir", "Explorer"], ["fiche", "Explorer"], ["activite", "Mon activité"]]) {
     const page = await ctx.newPage();
     const erreurs = []; page.on("pageerror", (e) => erreurs.push(e.message)); page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|ERR_/.test(m.text())) erreurs.push(m.text().slice(0, 300)); });
     if (ecran === "bureau") await page.addInitScript(() => localStorage.setItem("bingoo-bureau-visite", "1"));
-    await page.goto(`${url}/explorer/${ecran}`, { waitUntil: "networkidle" });
+    await page.goto(`${url}/explorer/${ecran === "fiche" ? "decouvrir" : ecran}`, { waitUntil: "networkidle" });
     try { await page.getByText(titre).first().waitFor({ timeout: 25000 }); }
     catch (e) { await page.screenshot({ path: `${SORTIE}/echec-${ecran}-${nom}.png` }); console.log("ÉCHEC", ecran, nom, "URL", page.url(), "texte", (await page.evaluate(() => document.body.innerText)).slice(0, 200), erreurs); process.exitCode = 1; await page.close(); continue; }
     await page.waitForTimeout(1500);
+    if (ecran === "fiche") { await page.getByText("Voir la fiche").first().click(); await page.getByText("Analyser cette entreprise").waitFor({ timeout: 15000 }); await page.waitForTimeout(2500); }
+    const plein = ecran !== "fiche";
     const f = `${SORTIE}/${ecran}-${nom}.png`;
-    await page.screenshot({ path: f, fullPage: true });
+    await page.screenshot({ path: f, fullPage: plein });
     console.log(ecran, nom, erreurs.length ? `erreurs : ${erreurs.join(" | ")}` : "aucune erreur");
-    if (process.env.JOURNAL) { const b64 = (await page.screenshot({ type: "jpeg", quality: 60, fullPage: true })).toString("base64"); for (let i = 0, n = 0; i < b64.length; i += 4000, n++) console.log(`CAPTURE ${ecran}-${nom} ${String(n).padStart(3, "0")} ${b64.slice(i, i + 4000)}`); }
+    if (process.env.JOURNAL) { const b64 = (await page.screenshot({ type: "jpeg", quality: 60, fullPage: plein })).toString("base64"); for (let i = 0, n = 0; i < b64.length; i += 4000, n++) console.log(`CAPTURE ${ecran}-${nom} ${String(n).padStart(3, "0")} ${b64.slice(i, i + 4000)}`); }
     await page.close();
   }
   await ctx.close();

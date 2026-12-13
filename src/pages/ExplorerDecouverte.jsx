@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { fn } from "../lib/supabase";
+import { fn, supabase } from "../lib/supabase";
 import { useWs } from "../lib/ws";
 import { useToast } from "../components/ui";
+import { lireProjetChoisi } from "../lib/projetChoisi";
 
 // Explorer (13 déc. 2026, refonte demandée par Jean) : une page de découverte qui s'ouvre pleine, sans IA à chaque visite.
-// Accueil (v/explorer-accueil) : entreprises aux revenus VÉRIFIÉS (TrustMRR), marchés où la part d'entreprises en croissance est la plus forte,
-// rubriques ordonnées selon l'objectif du membre. Recherche (v/explorer) : idées, marchés, fournisseurs, tendances, chaque résultat sourcé,
-// cache 7 jours. Recherches récentes et favoris : sur cet appareil.
+// Accueil (v/explorer-accueil) : entreprises aux revenus VÉRIFIÉS (TrustMRR, revenus suspects exclus), miniatures et courbes 30 j réelles,
+// « Sélectionné pour toi » (métier du projet), filtres, marchés qui montent. Fiche (v/explorer-fiche) avec trois actions :
+// analyser (Mingoo), créer sa version (/explorer/lancer), trouver ses premiers clients (mission de prospection sur le bureau).
+// Recherche (v/explorer) : idées, marchés, fournisseurs, tendances, sourcées, cache 7 jours. Récentes, favoris : sur cet appareil.
 const TYPES = [
   { id: "idees", titre: "Idées", aide: "Ex. : activité à lancer avec 3 000 € à Lyon", champ: "titre", detail: (x) => [x.pourquoi, x.investissement_eur != null ? `~${x.investissement_eur} €` : null, x.delai_semaines != null ? `${x.delai_semaines} sem.` : null] },
   { id: "marches", titre: "Marchés", aide: "Ex. : la livraison de repas aux entreprises en France", champ: "marche", detail: (x) => [x.signal, x.tendance ? `tendance : ${x.tendance}` : null, Array.isArray(x.acteurs) && x.acteurs.length ? `acteurs : ${x.acteurs.slice(0, 4).join(", ")}` : null] },
@@ -21,46 +23,215 @@ const SUGGESTIONS = {
   vendre: [["marches", "Qui achète des sites internet en France"], ["tendances", "Canaux d'acquisition qui marchent en 2026"], ["idees", "Offre récurrente à ajouter à mon activité"]],
   diriger: [["fournisseurs", "Fournitures de bureau en gros"], ["tendances", "Ce qui change pour les TPE en 2027"], ["marches", "Mon marché et ses concurrents"]],
 };
+const PAYS = { US: "États-Unis", FR: "France", GB: "Royaume-Uni", IN: "Inde", CA: "Canada", DE: "Allemagne", ES: "Espagne", AU: "Australie", BR: "Brésil", NL: "Pays-Bas", HK: "Hong Kong", PL: "Pologne", AE: "Émirats", IT: "Italie", RO: "Roumanie", CH: "Suisse", SG: "Singapour", EE: "Estonie", SE: "Suède", BE: "Belgique", PT: "Portugal", TR: "Turquie", BG: "Bulgarie", MX: "Mexique", LT: "Lituanie", CZ: "Tchéquie", VN: "Vietnam", UA: "Ukraine" };
 const RECHERCHES = "bingoo-explorer-recherches", FAVORIS = "bingoo-explorer-favoris";
 const lire = (k, d) => { try { return JSON.parse(localStorage.getItem(k) ?? "null") ?? d; } catch { return d; } };
 const ecrire = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* stockage indisponible */ } };
 const hote = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
 const dollars = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1).replace(".", ",")} M$` : n >= 1e4 ? `${Math.round(n / 1e3)} k$` : `${Math.round(n).toLocaleString("fr-FR")} $`);
+const pct = (g) => `${g > 0 ? "+" : ""}${String(g).replace(".", ",")} %`;
+const champ = "rounded-xl border border-[#D9E1EC] bg-white px-3 py-2.5 text-[15px] text-[#0B1B33] outline-none focus:border-[#1765E8]";
 
-function LogoSite({ domaine, nom }) {
-  const [ko, setKo] = useState(false);
+// Courbe des revenus jour par jour (30 jours, chiffres TrustMRR)
+function Courbe({ v, h = 40, grand = false }) {
+  const pts = (v ?? []).map(Number).filter(Number.isFinite);
+  if (pts.length < 5 || !pts.some((x) => x > 0)) return grand ? <p className="text-[14px] text-[#8A96A8]">Pas de relevé jour par jour pour cette entreprise.</p> : <div style={{ height: h }} />;
+  const max = Math.max(...pts), min = Math.min(...pts), W = 300, H = h, pas = W / (pts.length - 1);
+  const y = (x) => H - 3 - ((x - min) / Math.max(1, max - min)) * (H - 6);
+  const ligne = pts.map((x, i) => `${i ? "L" : "M"}${(i * pas).toFixed(1)},${y(x).toFixed(1)}`).join(" ");
+  const monte = pts.slice(-7).reduce((a, b) => a + b, 0) >= pts.slice(0, 7).reduce((a, b) => a + b, 0);
+  const c = monte ? "#16A34A" : "#DC2626";
   return (
-    <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl border border-[#E3E8F0] bg-white text-[17px] font-bold text-[#3A4A60]">
-      {ko ? String(nom || domaine)[0].toUpperCase()
-        : <img src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domaine)}&sz=64`} alt="" width={28} height={28} loading="lazy" onError={() => setKo(true)} onLoad={(e) => { if (e.currentTarget.naturalWidth <= 16) setKo(true); }} />}
-    </span>
+    <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block w-full" style={{ height: h }} role="img" aria-label={`Revenus des ${pts.length} derniers jours, de ${dollars(min)} à ${dollars(max)} par jour`}>
+      <path d={`${ligne} L${W},${H} L0,${H} Z`} fill={c} opacity=".08" />
+      <path d={ligne} fill="none" stroke={c} strokeWidth={grand ? 2 : 1.6} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+    </svg>
   );
 }
 
-function CarteEntreprise({ c, favori, basculer, lancer }) {
+function LogoSite({ domaine, nom, petit }) {
+  const [ko, setKo] = useState(false);
   return (
-    <article className="flex w-[290px] shrink-0 snap-start flex-col rounded-2xl border border-[#E3E8F0] bg-white p-4 shadow-[0_10px_30px_-24px_rgba(0,30,80,.6)] transition hover:-translate-y-0.5 hover:border-[#C9D4E4] sm:w-[300px]">
-      <div className="flex items-start gap-3">
-        <LogoSite domaine={c.domaine} nom={c.nom} />
-        <div className="min-w-0 flex-1">
-          <h3 className="truncate text-[16px] font-semibold text-[#0B1B33]">{c.nom}</h3>
-          <a href={`https://${c.domaine}`} target="_blank" rel="noopener noreferrer" className="block truncate text-[13px] text-[#5B6B80] hover:text-[#1765E8]">{c.domaine} ↗</a>
+    <span className={`grid shrink-0 place-items-center overflow-hidden rounded-xl border border-[#E3E8F0] bg-white font-bold text-[#3A4A60] ${petit ? "h-9 w-9 text-[14px]" : "h-11 w-11 text-[17px]"}`}>
+      {ko ? String(nom || domaine)[0].toUpperCase()
+        : <img src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domaine)}&sz=64`} alt="" width={petit ? 22 : 28} height={petit ? 22 : 28} loading="lazy" onError={() => setKo(true)} onLoad={(e) => { if (e.currentTarget.naturalWidth <= 16) setKo(true); }} />}
+    </span>
+  );
+}
+function Vignette({ src, nom, className = "" }) {
+  const [ko, setKo] = useState(!src);
+  if (ko) return <div className={`grid place-items-center bg-gradient-to-br from-[#EAF2FF] to-[#F7F9FC] text-[13px] text-[#8A96A8] ${className}`}>Aperçu indisponible</div>;
+  return <img src={src} alt={`Page d'accueil de ${nom}`} loading="lazy" onError={() => setKo(true)} className={`object-cover object-top ${className}`} />;
+}
+
+function CarteEntreprise({ c, favori, basculer, ouvrir, compare, comparer, large }) {
+  return (
+    <article className={`group flex shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-[#E3E8F0] bg-white shadow-[0_10px_30px_-24px_rgba(0,30,80,.6)] transition duration-200 hover:-translate-y-1 hover:border-[#C9D4E4] hover:shadow-[0_18px_40px_-24px_rgba(0,30,80,.6)] ${large ? "w-full" : "w-[280px] sm:w-[300px]"}`}>
+      <button onClick={() => ouvrir(c)} className="relative block overflow-hidden text-left" aria-label={`Ouvrir la fiche de ${c.nom}`}>
+        <Vignette src={c.vignette} nom={c.nom} className="h-[132px] w-full border-b border-[#EEF2F7] transition duration-300 group-hover:scale-[1.03]" />
+        {c.a_vendre && <span className="absolute left-2 top-2 rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[12px] font-semibold text-[#92400E] shadow-sm">À vendre</span>}
+      </button>
+      <div className="flex flex-1 flex-col p-4 pt-3">
+        <div className="flex items-start gap-3">
+          <LogoSite domaine={c.domaine} nom={c.nom} petit />
+          <button onClick={() => ouvrir(c)} className="min-w-0 flex-1 text-left">
+            <h3 className="truncate text-[16px] font-semibold text-[#0B1B33] group-hover:text-[#1765E8]">{c.nom}</h3>
+            <p className="truncate text-[13px] text-[#5B6B80]">{c.domaine}</p>
+          </button>
+          <button onClick={() => basculer(c)} aria-pressed={favori} aria-label={favori ? `Retirer ${c.nom} des favoris` : `Ajouter ${c.nom} aux favoris`} className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-[19px] transition active:scale-90 ${favori ? "text-[#F59E0B]" : "text-[#B8C2D1] hover:text-[#F59E0B]"}`}>{favori ? "★" : "☆"}</button>
         </div>
-        <button onClick={() => basculer(c)} aria-pressed={favori} aria-label={favori ? `Retirer ${c.nom} des favoris` : `Ajouter ${c.nom} aux favoris`} className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-[19px] transition active:scale-90 ${favori ? "text-[#F59E0B]" : "text-[#B8C2D1] hover:text-[#F59E0B]"}`}>{favori ? "★" : "☆"}</button>
+        <div className="mt-3 flex items-end justify-between gap-2">
+          <div><p className="text-[22px] font-bold leading-none text-[#0B1B33]">{dollars(c.revenu_30j)}</p><p className="mt-1 text-[12.5px] font-medium text-[#16A34A]">● vérifié · 30 derniers jours</p></div>
+          {c.croissance != null && <span className={`rounded-full px-2 py-0.5 text-[13px] font-bold ${c.croissance > 0 ? "bg-[#DCFCE7] text-[#15803D]" : c.croissance < 0 ? "bg-[#FEE2E2] text-[#B91C1C]" : "bg-[#F1F5F9] text-[#475569]"}`}>{pct(c.croissance)}</span>}
+        </div>
+        <div className="mt-2"><Courbe v={c.jours} h={34} /></div>
+        {c.fragile && <p className="mt-1 text-[12.5px] text-amber-700">Forte croissance sur un petit revenu : encore fragile.</p>}
+        <p className="mt-2 line-clamp-2 min-h-[40px] text-[14px] leading-snug text-[#3A4A60]">{c.fait || c.pour_qui || c.categorie || "—"}</p>
+        <div className="mt-2 flex gap-1.5 overflow-hidden whitespace-nowrap text-[12.5px] font-medium">
+          {c.categorie && <span className="min-w-0 truncate rounded-full bg-[#F2F6FC] px-2 py-0.5 text-[#3A4A60]">{c.categorie}</span>}
+          {c.fonde && <span className="shrink-0 rounded-full bg-[#F2F6FC] px-2 py-0.5 text-[#3A4A60]">depuis {new Date(c.fonde).getFullYear()}</span>}
+          {c.pays && <span className="shrink-0 rounded-full bg-[#F2F6FC] px-2 py-0.5 text-[#3A4A60]">{c.pays}</span>}
+        </div>
+        <div className="mt-3 flex gap-2">
+          <button onClick={() => ouvrir(c)} className="flex-1 rounded-lg bg-[#0B1B33] px-3 py-2 text-[14px] font-semibold text-white transition hover:bg-[#1A2B45] active:scale-95">Voir la fiche</button>
+          <label className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-[13.5px] font-semibold transition ${compare ? "border-[#1765E8] bg-[#EAF2FF] text-[#1765E8]" : "border-[#D9E1EC] text-[#3A4A60] hover:bg-[#F7F9FC]"}`}>
+            <input type="checkbox" checked={compare} onChange={() => comparer(c)} className="accent-[#1765E8]" />Comparer
+          </label>
+        </div>
       </div>
-      <div className="mt-3 flex items-end justify-between gap-2">
-        <div><p className="text-[22px] font-bold leading-none text-[#0B1B33]">{dollars(c.revenu_30j)}</p><p className="mt-1 text-[12px] font-medium text-[#16A34A]">● vérifié · 30 derniers jours</p></div>
-        {c.croissance != null && <span className={`rounded-full px-2 py-0.5 text-[13px] font-bold ${c.croissance > 0 ? "bg-[#DCFCE7] text-[#15803D]" : c.croissance < 0 ? "bg-[#FEE2E2] text-[#B91C1C]" : "bg-[#F1F5F9] text-[#475569]"}`}>{c.croissance > 0 ? "+" : ""}{String(c.croissance).replace(".", ",")} %</span>}
-      </div>
-      {c.fragile && <p className="mt-1.5 text-[12.5px] text-amber-700">Forte croissance sur un petit revenu : encore fragile.</p>}
-      <p className="mt-2 line-clamp-2 min-h-[40px] text-[13.5px] leading-snug text-[#3A4A60]">{c.fait || c.pour_qui || c.categorie || "—"}</p>
-      <div className="mt-2 flex gap-1.5 overflow-hidden whitespace-nowrap text-[12px] font-medium">
-        {c.categorie && <span className="min-w-0 truncate rounded-full bg-[#F2F6FC] px-2 py-0.5 text-[#3A4A60]">{c.categorie}</span>}
-        {c.a_vendre && <span className="shrink-0 rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[#92400E]">À vendre</span>}
-        {c.fonde && <span className="shrink-0 rounded-full bg-[#F2F6FC] px-2 py-0.5 text-[#3A4A60]">depuis {new Date(c.fonde).getFullYear()}</span>}
-      </div>
-      <button onClick={() => lancer(c)} className="mt-3 rounded-lg bg-[#0B1B33] px-3 py-2 text-[13.5px] font-semibold text-white transition active:scale-95">Lancer ma version avec Mingoo</button>
     </article>
+  );
+}
+
+// Une rangée qui défile, avec flèches sur ordinateur, fondu et « Tout voir »
+function Rangee({ id, titre, aide, cartes, rendu }) {
+  const ref = useRef(null);
+  const [tout, setTout] = useState(false), [bords, setBords] = useState({ g: false, d: true });
+  const maj = () => { const e = ref.current; if (e) setBords({ g: e.scrollLeft > 8, d: e.scrollLeft + e.clientWidth < e.scrollWidth - 8 }); };
+  useEffect(() => { maj(); }, [cartes.length, tout]);
+  const glisser = (s) => ref.current?.scrollBy({ left: s * Math.min(940, ref.current.clientWidth * 0.9), behavior: "smooth" });
+  return (
+    <section id={`rubrique-${id}`} className="mt-8 scroll-mt-4">
+      <div className="flex items-end justify-between gap-3">
+        <div className="min-w-0"><h2 className="text-[20px] font-semibold text-[#0B1B33]">{titre}</h2><p className="text-[14px] text-[#5B6B80]">{aide}</p></div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {!tout && <>
+            <button onClick={() => glisser(-1)} disabled={!bords.g} aria-label="Précédents" className="hidden h-9 w-9 place-items-center rounded-full border border-[#D9E1EC] bg-white text-[18px] text-[#0B1B33] transition hover:bg-[#F2F6FC] disabled:opacity-30 sm:grid">‹</button>
+            <button onClick={() => glisser(1)} disabled={!bords.d} aria-label="Suivants" className="hidden h-9 w-9 place-items-center rounded-full border border-[#D9E1EC] bg-white text-[18px] text-[#0B1B33] transition hover:bg-[#F2F6FC] disabled:opacity-30 sm:grid">›</button>
+          </>}
+          <button onClick={() => setTout(!tout)} className="whitespace-nowrap rounded-full px-3 py-1.5 text-[14px] font-semibold text-[#1765E8] hover:bg-[#EAF2FF]">{tout ? "Réduire" : `Tout voir (${cartes.length})`}</button>
+        </div>
+      </div>
+      {tout ? <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{cartes.map((c) => rendu(c, true))}</div>
+        : <div className="relative">
+          <div ref={ref} onScroll={maj} className="-mx-1 mt-3 flex snap-x gap-3 overflow-x-auto scroll-smooth px-1 pb-2 [scrollbar-width:thin]">{cartes.map((c) => rendu(c, false))}</div>
+          {bords.d && <div className="pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-white/90 to-transparent" aria-hidden />}
+          {bords.d && <p className="mt-1 text-[13px] text-[#8A96A8] sm:hidden">Fais glisser pour voir la suite →</p>}
+        </div>}
+    </section>
+  );
+}
+
+function Fiche({ domaine, fermer, ws, favori, basculer, versMingoo }) {
+  const nav = useNavigate();
+  const [f, setF] = useState(undefined);
+  useEffect(() => { setF(undefined); fn("v/explorer-fiche", { workspace_id: ws.id, domaine }).then(setF, () => setF(null)); }, [domaine, ws.id]);
+  useEffect(() => { const k = (e) => e.key === "Escape" && fermer(); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [fermer]);
+  const analyser = () => versMingoo(`Analyse l'entreprise ${f.nom} (${f.domaine}) pour moi, en t'appuyant sur ses pages publiques et des sources que tu cites.
+Ce que Bingoo! sait déjà (revenus vérifiés TrustMRR) : ${dollars(f.revenu_30j)} encaissés sur 30 jours${f.g != null ? `, ${pct(f.g)} en 30 jours` : ""}. ${f.fait ?? f.description ?? ""}
+Donne-moi :
+1. Son modèle économique (comment elle gagne de l'argent, ses prix).
+2. Ses clients cibles.
+3. Ses principaux concurrents.
+4. Ses points faibles (avis, manques, prix).
+5. Le budget estimé pour lancer une alternative (marque-le clairement comme une estimation).
+6. Mes possibilités de différenciation.
+7. Un plan concret pour obtenir mes 10 premiers clients.
+N'invente aucun chiffre : si tu ne sais pas, dis-le.`);
+  const clients = () => {
+    ecrire("bingoo-bureau-attente", { raccourci: "prospection", texte: `Trouve mes 5 premiers clients pour une alternative à ${f.nom} : ${f.pour_qui || f.persona || "les mêmes clients"}${f.fait ? `, qui ont besoin de : ${f.fait}` : ""}`.slice(0, 400), at: Date.now() });
+    nav("/explorer/bureau");
+  };
+  return (
+    <div className="fixed inset-0 z-[75] flex justify-end bg-[#0B1B33]/35 backdrop-blur-[2px] [animation:apparait_.2s_ease-out]" onClick={fermer}>
+      <aside role="dialog" aria-modal="true" aria-label={f?.nom ? `Fiche de ${f.nom}` : "Fiche entreprise"} onClick={(e) => e.stopPropagation()} className="flex h-full w-full max-w-[640px] flex-col overflow-hidden bg-[#F7F9FC] shadow-2xl [animation:glisse_.25s_ease-out]">
+        <div className="flex items-center justify-between gap-3 border-b border-[#E3E8F0] bg-white px-5 py-3">
+          <p className="truncate text-[15px] font-semibold text-[#0B1B33]">{f?.nom ?? "Fiche entreprise"}</p>
+          <div className="flex items-center gap-1">
+            {f && <button onClick={() => basculer({ ...f, croissance: f.g ?? null, fragile: false, jours: (f.jours ?? []).map((j) => j.v) })} aria-pressed={favori} className={`rounded-full px-3 py-1.5 text-[14px] font-semibold ${favori ? "text-[#B45309]" : "text-[#3A4A60] hover:bg-[#F2F6FC]"}`}>{favori ? "★ Favori" : "☆ Favori"}</button>}
+            <button onClick={fermer} aria-label="Fermer la fiche" className="grid h-9 w-9 place-items-center rounded-full text-[#3A4A60] hover:bg-[#F2F6FC]">✕</button>
+          </div>
+        </div>
+        <div className="flex-1 overflow-y-auto pb-[var(--bas-mobile,0px)]">
+          {f === undefined && <div className="space-y-3 p-5">{[200, 90, 160, 120].map((h, i) => <div key={i} className="animate-pulse rounded-2xl bg-[#E9EEF5]" style={{ height: h }} />)}</div>}
+          {f === null && <p className="p-5 text-[15px] text-[#5B6B80]">Fiche indisponible pour le moment.</p>}
+          {f && <>
+            <Vignette src={f.vignette} nom={f.nom} className="h-[220px] w-full border-b border-[#E3E8F0] sm:h-[260px]" />
+            <div className="space-y-4 p-5">
+              <div className="flex items-start gap-3">
+                <LogoSite domaine={f.domaine} nom={f.nom} />
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-[24px] font-semibold leading-tight text-[#0B1B33]">{f.nom}</h2>
+                  <a href={`https://${f.domaine}`} target="_blank" rel="noopener noreferrer" className="text-[14px] text-[#1765E8] hover:underline">{f.domaine} ↗</a>
+                  <p className="mt-1 text-[14px] text-[#3A4A60]">{[f.categorie, PAYS[f.pays] ?? f.pays, f.fonde ? `fondée en ${new Date(f.fonde).getFullYear()}` : null, f.equipe ? `équipe : ${f.equipe}` : null].filter(Boolean).join(" · ")}</p>
+                </div>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-3">
+                <button onClick={analyser} className="rounded-xl bg-[#0B1B33] px-3 py-3 text-[14.5px] font-semibold text-white transition hover:bg-[#1A2B45] active:scale-95">Analyser cette entreprise</button>
+                <button onClick={() => nav(`/explorer/lancer?d=${encodeURIComponent(f.domaine)}`)} className="rounded-xl bg-[#1765E8] px-3 py-3 text-[14.5px] font-semibold text-white transition hover:brightness-110 active:scale-95">Créer ma version</button>
+                <button onClick={clients} className="rounded-xl border border-[#D9E1EC] bg-white px-3 py-3 text-[14.5px] font-semibold text-[#0B1B33] transition hover:bg-[#F2F6FC] active:scale-95">Trouver mes premiers clients</button>
+              </div>
+              <p className="text-[13px] text-[#5B6B80]">« Analyser » : Mingoo étudie son modèle, ses clients, ses concurrents, ses faiblesses, le budget estimé d'une alternative, ta différenciation et un plan pour tes premiers clients, avec ses sources.</p>
+              <section className="rounded-2xl border border-[#E3E8F0] bg-white p-4">
+                <div className="flex flex-wrap items-end justify-between gap-2">
+                  <div><p className="text-[13.5px] font-medium text-[#5B6B80]">Encaissé sur 30 jours</p><p className="text-[28px] font-bold leading-tight text-[#0B1B33]">{dollars(f.revenu_30j)}</p></div>
+                  {f.g != null && <span className={`rounded-full px-2.5 py-1 text-[14px] font-bold ${f.g > 0 ? "bg-[#DCFCE7] text-[#15803D]" : f.g < 0 ? "bg-[#FEE2E2] text-[#B91C1C]" : "bg-[#F1F5F9] text-[#475569]"}`}>{pct(f.g)} en 30 jours</span>}
+                </div>
+                <div className="mt-3"><Courbe v={(f.jours ?? []).map((j) => j.v)} h={110} grand /></div>
+                {f.jours?.length > 1 && <div className="mt-1 flex justify-between text-[12.5px] text-[#8A96A8]"><span>{new Date(f.jours[0].d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</span><span>revenu par jour</span><span>{new Date(f.jours.at(-1).d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</span></div>}
+                <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {[["Sur 12 mois", f.revenus?.m12 ? dollars(f.revenus.m12) : null], ["Depuis le début", f.revenus?.total ? dollars(f.revenus.total) : null], ["Abonnés", f.abonnements ? Number(f.abonnements).toLocaleString("fr-FR") : null], ["Visiteurs (30 j)", f.visiteurs_30j ? Number(f.visiteurs_30j).toLocaleString("fr-FR") : null], ["Financement", f.financement], ["Paiement", f.paiement]].filter(([, v]) => v).map(([l, v]) => (
+                    <div key={l} className="rounded-xl bg-[#F2F6FC] px-3 py-2"><dt className="text-[12.5px] text-[#5B6B80]">{l}</dt><dd className="truncate text-[15px] font-semibold text-[#0B1B33]">{v}</dd></div>))}
+                </dl>
+                <p className="mt-3 text-[13px] text-[#8A96A8]">Revenus vérifiés chez son outil de paiement via <a href={f.source} target="_blank" rel="noopener noreferrer" className="underline">TrustMRR</a>{f.verifie_at ? `, relevé du ${new Date(f.verifie_at).toLocaleDateString("fr-FR")}` : ""}. En dollars. Un revenu n'est pas un bénéfice.</p>
+              </section>
+              <section className="space-y-3 rounded-2xl border border-[#E3E8F0] bg-white p-4 text-[15px] leading-relaxed text-[#0B1B33]">
+                {(f.fait || f.description) && <div><h3 className="text-[13px] font-semibold uppercase tracking-wide text-[#5B6B80]">Ce qu'elle fait</h3><p>{f.fait || f.description}</p></div>}
+                {(f.persona || f.pour_qui) && <div><h3 className="text-[13px] font-semibold uppercase tracking-wide text-[#5B6B80]">Pour qui</h3><p>{f.pour_qui || f.persona}{f.audience ? ` (${f.audience})` : ""}</p></div>}
+                {f.probleme && <div><h3 className="text-[13px] font-semibold uppercase tracking-wide text-[#5B6B80]">Le problème réglé</h3><p>{f.probleme}</p></div>}
+                {f.prix && <div><h3 className="text-[13px] font-semibold uppercase tracking-wide text-[#5B6B80]">Prix affichés</h3><p>{f.prix}</p></div>}
+                {Array.isArray(f.canaux) && f.canaux.length > 0 && <div><h3 className="text-[13px] font-semibold uppercase tracking-wide text-[#5B6B80]">Comment elle trouve ses clients</h3><p>{f.canaux.map((c) => (typeof c === "string" ? c : c?.nom ?? c?.canal ?? "")).filter(Boolean).join(", ")}</p></div>}
+                <p className="text-[13px] text-[#8A96A8]">Ces descriptions viennent de ses pages publiques et de TrustMRR, parfois résumées en français.</p>
+              </section>
+              {f.captures?.length > 1 && <section><h3 className="mb-2 text-[15px] font-semibold text-[#0B1B33]">Ses écrans</h3><div className="grid grid-cols-2 gap-2">{f.captures.slice(0, 4).map((u) => <a key={u} href={u} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-xl border border-[#E3E8F0]"><img src={u} alt={`Écran de ${f.nom}`} loading="lazy" className="h-[120px] w-full object-cover object-top" /></a>)}</div></section>}
+            </div>
+          </>}
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+function Comparateur({ liste, ws, fermer, ouvrir }) {
+  const [fiches, setFiches] = useState(null);
+  useEffect(() => { Promise.all(liste.map((c) => fn("v/explorer-fiche", { workspace_id: ws.id, domaine: c.domaine }).catch(() => ({ ...c, g: c.croissance })))).then(setFiches); }, [liste, ws.id]);
+  const lignes = [
+    ["Encaissé sur 30 jours", (f) => dollars(f.revenu_30j)], ["Croissance 30 jours", (f) => (f.g != null ? pct(f.g) : "—")], ["Courbe 30 jours", (f) => <Courbe v={(f.jours ?? []).map((j) => (typeof j === "number" ? j : j.v))} h={36} />],
+    ["Sur 12 mois", (f) => (f.revenus?.m12 ? dollars(f.revenus.m12) : "—")], ["Catégorie", (f) => f.categorie ?? "—"], ["Pour qui", (f) => f.pour_qui || f.persona || "—"],
+    ["Prix", (f) => f.prix ?? "—"], ["Pays", (f) => PAYS[f.pays] ?? f.pays ?? "—"], ["Fondée", (f) => (f.fonde ? new Date(f.fonde).getFullYear() : "—")], ["Équipe", (f) => f.equipe ?? "—"], ["À vendre", (f) => (f.a_vendre ? "Oui" : "Non")],
+  ];
+  return (
+    <div className="fixed inset-0 z-[76] grid place-items-center bg-[#0B1B33]/40 p-3 backdrop-blur-sm [animation:apparait_.2s_ease-out]" onClick={fermer}>
+      <div role="dialog" aria-modal="true" aria-label="Comparer des entreprises" onClick={(e) => e.stopPropagation()} className="max-h-[92vh] w-full max-w-[980px] overflow-auto rounded-[24px] bg-white p-5 shadow-2xl">
+        <div className="flex items-center justify-between"><h2 className="text-[20px] font-semibold text-[#0B1B33]">Comparer</h2><button onClick={fermer} aria-label="Fermer" className="grid h-9 w-9 place-items-center rounded-full hover:bg-[#F2F6FC]">✕</button></div>
+        {!fiches ? <div className="mt-4 h-[300px] animate-pulse rounded-2xl bg-[#E9EEF5]" /> : (
+          <table className="mt-4 w-full min-w-[560px] border-separate border-spacing-0 text-left text-[14.5px]">
+            <thead><tr><th className="w-[150px]" />{fiches.map((f) => <th key={f.domaine} className="px-3 pb-3 align-bottom"><button onClick={() => ouvrir(f)} className="flex items-center gap-2 text-left"><LogoSite domaine={f.domaine} nom={f.nom} petit /><span><span className="block text-[15.5px] font-semibold text-[#0B1B33] hover:text-[#1765E8]">{f.nom}</span><span className="block text-[12.5px] font-normal text-[#5B6B80]">{f.domaine}</span></span></button></th>)}</tr></thead>
+            <tbody>{lignes.map(([l, val]) => <tr key={l}><th className="border-t border-[#EEF2F7] py-2.5 pr-3 align-top text-[13.5px] font-medium text-[#5B6B80]">{l}</th>{fiches.map((f) => <td key={f.domaine} className="border-t border-[#EEF2F7] px-3 py-2.5 align-top text-[#0B1B33]">{val(f)}</td>)}</tr>)}</tbody>
+          </table>)}
+        <p className="mt-3 text-[13px] text-[#8A96A8]">Revenus vérifiés via TrustMRR, en dollars. Un revenu n'est pas un bénéfice.</p>
+      </div>
+    </div>
   );
 }
 
@@ -71,25 +242,35 @@ export default function ExplorerDecouverte() {
   const objectif = ws?.profile?.objectif ?? null;
   const [type, setType] = useState("idees"), [q, setQ] = useState(""), [lieu, setLieu] = useState(""), [budget, setBudget] = useState("");
   const [res, setRes] = useState(null), [occupe, setOccupe] = useState(false);
-  const [accueil, setAccueil] = useState(null), [categorie, setCategorie] = useState(null);
+  const [accueil, setAccueil] = useState(null), [filtres, setFiltres] = useState({ categorie: "", pays: "", anciennete: "", revenu_min: "" });
+  const [projet, setProjet] = useState(undefined);
   const [recentes, setRecentes] = useState(() => lire(RECHERCHES, [])), [favoris, setFavoris] = useState(() => lire(FAVORIS, []));
+  const [fiche, setFiche] = useState(null), [aComparer, setAComparer] = useState([]), [comparaison, setComparaison] = useState(false);
   const t = TYPES.find((x) => x.id === type);
+  const actifs = Object.values(filtres).filter(Boolean).length;
 
+  // Le projet choisi du membre sert à « Sélectionné pour toi » (son métier et son pitch, rien d'autre)
   useEffect(() => {
+    supabase.from("saas_apps").select("id, spec->pitch, spec->site->metier").eq("workspace_id", ws.id).not("statut", "in", "(remplace,retire)").order("at", { ascending: false }).limit(12)
+      .then(({ data }) => { const l = data ?? []; setProjet(l.find((p) => p.id === lireProjetChoisi(ws.id)) ?? l[0] ?? null); }, () => setProjet(null));
+  }, [ws.id]);
+  useEffect(() => {
+    if (projet === undefined) return;
     setAccueil((a) => (a ? { ...a, charge: true } : null));
-    fn("v/explorer-accueil", { workspace_id: ws.id, categorie, objectif }).then(setAccueil, () => setAccueil({ rubriques: [], marches: [], erreur: true }));
-  }, [ws.id, categorie, objectif]);
+    fn("v/explorer-accueil", { workspace_id: ws.id, objectif, metier: projet?.metier ?? null, pitch: projet?.pitch ?? null, ...Object.fromEntries(Object.entries(filtres).map(([k, v]) => [k, v || null])) })
+      .then(setAccueil, () => setAccueil({ rubriques: [], marches: [], erreur: true }));
+  }, [ws.id, objectif, projet, filtres]);
 
   const chercher = useCallback(async (d) => {
     if (d.q.trim().length < 3) { toast("Précise ce que tu cherches.", "bad"); return; }
     setType(d.type); setQ(d.q); setLieu(d.lieu ?? ""); setBudget(d.budget ?? "");
     setOccupe(true); setRes(null);
+    setTimeout(() => document.getElementById("explorer-resultats")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
     try {
       const r = await fn("v/explorer", { workspace_id: ws.id, type: d.type, q: d.q, lieu: d.lieu || null, budget: d.budget === "" || d.budget == null ? null : Number(d.budget) });
       setRes(r);
       const suite = [{ type: d.type, q: d.q.trim(), lieu: d.lieu ?? "", budget: d.budget ?? "" }, ...recentes.filter((x) => !(x.type === d.type && x.q === d.q.trim()))].slice(0, 6);
       setRecentes(suite); ecrire(RECHERCHES, suite);
-      setTimeout(() => document.getElementById("explorer-resultats")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
     } catch (x) { toast(x?.message ?? "Recherche impossible pour le moment.", "bad"); }
     finally { setOccupe(false); }
   }, [ws.id, recentes, toast]);
@@ -98,22 +279,23 @@ export default function ExplorerDecouverte() {
     const suite = dans ? favoris.filter((f) => f.domaine !== c.domaine) : [c, ...favoris].slice(0, 30);
     setFavoris(suite); ecrire(FAVORIS, suite); toast(dans ? "Retiré des favoris." : "Ajouté aux favoris.", "good");
   };
+  const comparer = (c) => setAComparer((l) => (l.some((x) => x.domaine === c.domaine) ? l.filter((x) => x.domaine !== c.domaine) : l.length >= 3 ? (toast("3 entreprises au maximum.", "bad"), l) : [...l, c]));
   const versMingoo = (texte) => { ecrire("bingoo-mingoo-attente", { texte, at: Date.now() }); nav("/explorer/mingoo"); };
-  const lancer = (c) => versMingoo(`Je veux lancer ma version de ${c.nom} (${c.domaine}) : ${c.fait ?? ""} Aide-moi à l'adapter à mon marché, avec mon nom, mes mots et mon design.`.replace(/\s+/g, " ").trim());
+  const ouvrir = (c) => { setComparaison(false); setFiche(c.domaine); };
+  const rendu = (c, large) => <CarteEntreprise key={c.domaine} c={c} large={large} favori={favoris.some((f) => f.domaine === c.domaine)} basculer={basculer} ouvrir={ouvrir} compare={aComparer.some((x) => x.domaine === c.domaine)} comparer={comparer} />;
   const tt = res ? TYPES.find((x) => x.id === res.type) ?? t : t;
-  const maxPart = Math.max(1, ...(accueil?.marches ?? []).map((m) => m.part_croissance));
 
   return (
     <div className="mx-auto w-full max-w-[1180px] py-2">
-      {/* En-tête et recherche */}
-      <section className="relative overflow-hidden rounded-[28px] p-5 sm:p-7" style={{ background: "url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/1c733c20-b282-410b-b2f3-73868a74d9ce.jpg) center/cover, #3B82F6" }}>
+      <style>{"@keyframes apparait{from{opacity:0}to{opacity:1}}@keyframes glisse{from{transform:translateX(40px);opacity:.4}to{transform:none;opacity:1}}"}</style>
+      <section className="relative overflow-hidden rounded-[24px] p-4 sm:rounded-[28px] sm:p-7" style={{ background: "url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/1c733c20-b282-410b-b2f3-73868a74d9ce.jpg) center/cover, #3B82F6" }}>
         <div className="absolute inset-0 bg-gradient-to-b from-[#0B3F8F]/30 to-[#0B3F8F]/45" aria-hidden />
         <div className="relative">
-          <h1 className="text-[30px] font-semibold leading-tight text-white drop-shadow-[0_2px_8px_rgba(0,30,80,.5)] sm:text-[36px]">Explorer</h1>
-          <p className="mt-1 max-w-[640px] text-[15.5px] font-medium text-white/95 drop-shadow-[0_1px_4px_rgba(0,30,80,.5)]">Ce qui marche vraiment, chiffres vérifiés à l'appui. Et Mingoo cherche pour toi des idées, des marchés, des fournisseurs et des tendances.</p>
-          <form onSubmit={(e) => { e.preventDefault(); chercher({ type, q, lieu, budget }); }} className="mt-5 rounded-[22px] bg-white p-3 shadow-[0_30px_70px_-28px_rgba(0,30,80,.7)] sm:p-4">
-            <div className="flex gap-2 overflow-x-auto pb-1" role="radiogroup" aria-label="Que cherches-tu ?">
-              {TYPES.map((x) => <button type="button" key={x.id} role="radio" aria-checked={type === x.id} onClick={() => setType(x.id)} className={`shrink-0 rounded-full px-4 py-2 text-[14.5px] font-semibold transition ${type === x.id ? "bg-[#0B1B33] text-white" : "bg-[#F2F6FC] text-[#0B1B33] hover:bg-[#E6EEF9]"}`}>{x.titre}</button>)}
+          <h1 className="text-[26px] font-semibold leading-tight text-white drop-shadow-[0_2px_8px_rgba(0,30,80,.5)] sm:text-[36px]">Explorer</h1>
+          <p className="mt-1 hidden max-w-[640px] text-[16px] font-medium text-white/95 drop-shadow-[0_1px_4px_rgba(0,30,80,.5)] sm:block">Ce qui marche vraiment, chiffres vérifiés à l'appui. Et Mingoo cherche pour toi des idées, des marchés, des fournisseurs et des tendances.</p>
+          <form onSubmit={(e) => { e.preventDefault(); chercher({ type, q, lieu, budget }); }} className="mt-3 rounded-[20px] bg-white p-3 shadow-[0_30px_70px_-28px_rgba(0,30,80,.7)] sm:mt-5 sm:p-4">
+            <div className="grid grid-cols-4 gap-1 rounded-xl bg-[#F2F6FC] p-1 sm:inline-grid sm:gap-1.5" role="radiogroup" aria-label="Que cherches-tu ?">
+              {TYPES.map((x) => <button type="button" key={x.id} role="radio" aria-checked={type === x.id} onClick={() => setType(x.id)} className={`rounded-lg px-1.5 py-2 text-[13.5px] font-semibold transition sm:px-4 sm:text-[14.5px] ${type === x.id ? "bg-[#0B1B33] text-white shadow-sm" : "text-[#0B1B33] hover:bg-white"}`}>{x.titre}</button>)}
             </div>
             <div className="mt-3 flex flex-col gap-2 lg:flex-row">
               <label className="sr-only" htmlFor="explorer-q">Ta recherche</label>
@@ -121,18 +303,17 @@ export default function ExplorerDecouverte() {
               <div className="flex gap-2">
                 <input value={lieu} onChange={(e) => setLieu(e.target.value)} maxLength={80} placeholder="Lieu" aria-label="Lieu (facultatif)" className="w-full rounded-xl border border-[#D9E1EC] px-3 py-3 text-[15px] outline-none focus:border-[#1765E8] lg:w-36" />
                 <input value={budget} onChange={(e) => setBudget(e.target.value.replace(/[^\d]/g, ""))} inputMode="numeric" placeholder="Budget €" aria-label="Budget en euros (facultatif)" className="w-full rounded-xl border border-[#D9E1EC] px-3 py-3 text-[15px] outline-none focus:border-[#1765E8] lg:w-32" />
-                <button disabled={occupe} className="shrink-0 rounded-xl bg-[#1765E8] px-6 py-3 text-[15.5px] font-semibold text-white transition hover:brightness-110 active:scale-95 disabled:opacity-60">{occupe ? "Mingoo cherche…" : "Chercher"}</button>
+                <button disabled={occupe} className="shrink-0 rounded-xl bg-[#1765E8] px-5 py-3 text-[15.5px] font-semibold text-white transition hover:brightness-110 active:scale-95 disabled:opacity-60">{occupe ? "Mingoo cherche…" : "Chercher"}</button>
               </div>
             </div>
           </form>
-          {recentes.length > 0 && <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className="text-[13.5px] font-semibold text-white/90">Récentes :</span>
-            {recentes.map((r) => <button key={`${r.type}|${r.q}`} onClick={() => chercher(r)} className="max-w-[260px] truncate rounded-full bg-[#0B1B33]/55 px-3 py-1.5 text-[13.5px] font-medium text-white backdrop-blur-md hover:bg-[#0B1B33]/75">{r.q}</button>)}
+          {recentes.length > 0 && <div className="mt-3 flex gap-2 overflow-x-auto pb-1 sm:flex-wrap">
+            <span className="shrink-0 py-1.5 text-[13.5px] font-semibold text-white/90">Récentes :</span>
+            {recentes.map((r) => <button key={`${r.type}|${r.q}`} onClick={() => chercher(r)} className="max-w-[260px] shrink-0 truncate rounded-full bg-[#0B1B33]/55 px-3 py-1.5 text-[13.5px] font-medium text-white backdrop-blur-md hover:bg-[#0B1B33]/75">{r.q}</button>)}
           </div>}
         </div>
       </section>
 
-      {/* Résultats de recherche */}
       {(occupe || res) && <section id="explorer-resultats" className="mt-6 scroll-mt-4" aria-live="polite">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-[20px] font-semibold text-[#0B1B33]">{tt.titre} · « {q} »</h2>
@@ -144,78 +325,81 @@ export default function ExplorerDecouverte() {
           {res.actualise_le && <p className="mt-2 text-[13.5px] text-[#5B6B80]">Recherche du {new Date(res.actualise_le).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}{res.depuis_cache ? " (déjà faite récemment, sans coût)" : ""}{res.simule ? " · simulation" : ""}.</p>}
           <div className="mt-3 grid gap-3 md:grid-cols-2">
             {(res.resultats ?? []).map((x, i) => (
-              <article key={i} className="rounded-2xl border border-[#E3E8F0] bg-white p-4">
+              <article key={i} className="rounded-2xl border border-[#E3E8F0] bg-white p-4 [animation:apparait_.3s_ease-out]">
                 <h3 className="text-[16px] font-semibold text-[#0B1B33]">{String(x[tt.champ] ?? "")}</h3>
                 <p className="mt-1 text-[14.5px] leading-relaxed text-[#3A4A60]">{tt.detail(x).filter(Boolean).join(" · ")}</p>
                 <div className="mt-3 flex flex-wrap items-center gap-3">
                   {x.source && <a href={x.source} target="_blank" rel="noopener noreferrer" className="text-[13.5px] font-medium text-[#1765E8] underline underline-offset-2">Source : {hote(x.source)}</a>}
                   {res.type === "idees" && <button onClick={() => versMingoo(`J'aimerais lancer cette idée : ${x.titre}. ${x.pourquoi ?? ""}`)} className="rounded-lg bg-[#0B1B33] px-3 py-1.5 text-[13.5px] font-semibold text-white">Lancer cette idée avec Mingoo</button>}
-                  {res.type === "fournisseurs" && <button onClick={() => nav("/explorer/bureau")} className="rounded-lg border border-[#D9E1EC] px-3 py-1.5 text-[13.5px] font-semibold text-[#0B1B33]">Demander des devis (mission)</button>}
+                  {res.type === "fournisseurs" && <button onClick={() => { ecrire("bingoo-bureau-attente", { raccourci: "fournisseurs", texte: q, at: Date.now() }); nav("/explorer/bureau"); }} className="rounded-lg border border-[#D9E1EC] px-3 py-1.5 text-[13.5px] font-semibold text-[#0B1B33]">Demander des devis (mission)</button>}
                 </div>
               </article>
             ))}
           </div>
           {!res.resultats?.length && !res.reussites?.length && <p className="mt-3 rounded-xl border border-dashed border-[#D9E1EC] p-5 text-[14.5px] text-[#5B6B80]">Aucun résultat vérifiable pour cette recherche. Reformule-la ou élargis le lieu.</p>}
-          {!!res.reussites?.length && <>
-            <h3 className="mt-6 text-[17px] font-semibold text-[#0B1B33]">Ils l'ont déjà fait (revenus vérifiés)</h3>
-            <div className="-mx-1 mt-3 flex snap-x gap-3 overflow-x-auto px-1 pb-2">{res.reussites.map((r) => <CarteEntreprise key={r.domaine} c={{ ...r, croissance: null, fragile: false }} favori={favoris.some((f) => f.domaine === r.domaine)} basculer={basculer} lancer={lancer} />)}</div>
-          </>}
+          {!!res.reussites?.length && <Rangee id="reussites" titre="Ils l'ont déjà fait" aide="Revenus vérifiés chez leur outil de paiement." cartes={res.reussites.map((r) => ({ ...r, croissance: null, fragile: false }))} rendu={rendu} />}
         </>}
       </section>}
 
-      {/* Idées et suggestions */}
       <section className="mt-6 grid gap-3 lg:grid-cols-2">
         <div className="rounded-[22px] border border-[#E3E8F0] bg-white p-4">
           <h2 className="text-[17px] font-semibold text-[#0B1B33]">Des idées selon ton budget</h2>
-          <p className="text-[13.5px] text-[#5B6B80]">Mingoo cherche des activités réalistes pour ce montant, avec les pages qui le montrent.</p>
-          <div className="mt-3 grid grid-cols-4 gap-2 sm:flex sm:flex-wrap">{BUDGETS.map((b) => <button key={b} disabled={occupe} onClick={() => chercher({ type: "idees", q: "Activité rentable à lancer", lieu, budget: String(b) })} className="whitespace-nowrap rounded-xl border border-[#D9E1EC] px-2 py-2.5 text-[14.5px] font-semibold text-[#0B1B33] transition sm:px-4 hover:border-[#1765E8] hover:bg-[#F2F6FC] active:scale-95 disabled:opacity-50">{b.toLocaleString("fr-FR")} €</button>)}</div>
+          <p className="text-[14px] text-[#5B6B80]">Mingoo cherche des activités réalistes pour ce montant, avec les pages qui le montrent.</p>
+          <div className="mt-3 grid grid-cols-4 gap-2 sm:flex sm:flex-wrap">{BUDGETS.map((b) => <button key={b} disabled={occupe} onClick={() => chercher({ type: "idees", q: "Activité rentable à lancer", lieu, budget: String(b) })} className="whitespace-nowrap rounded-xl border border-[#D9E1EC] px-2 py-2.5 text-[14.5px] font-semibold text-[#0B1B33] transition hover:border-[#1765E8] hover:bg-[#F2F6FC] active:scale-95 disabled:opacity-50 sm:px-4">{b.toLocaleString("fr-FR")} €</button>)}</div>
         </div>
         <div className="rounded-[22px] border border-[#E3E8F0] bg-white p-4">
           <h2 className="text-[17px] font-semibold text-[#0B1B33]">Mingoo te suggère</h2>
           <ul className="mt-2 divide-y divide-[#EEF2F7]">{(SUGGESTIONS[objectif] ?? SUGGESTIONS.idee).map(([ty, s]) => (
-            <li key={s}><button disabled={occupe} onClick={() => chercher({ type: ty, q: s, lieu: "", budget: "" })} className="flex w-full items-center justify-between gap-3 py-2.5 text-left text-[15px] text-[#0B1B33] hover:text-[#1765E8] disabled:opacity-50">
-              <span>{s}</span><span className="shrink-0 rounded-full bg-[#F2F6FC] px-2 py-0.5 text-[12px] font-semibold text-[#3A4A60]">{TYPES.find((x) => x.id === ty).titre}</span></button></li>))}</ul>
+            <li key={s}><button disabled={occupe} onClick={() => chercher({ type: ty, q: s, lieu: "", budget: "" })} className="flex w-full items-center justify-between gap-3 py-2.5 text-left text-[15px] text-[#0B1B33] transition hover:text-[#1765E8] disabled:opacity-50">
+              <span>{s}</span><span className="shrink-0 rounded-full bg-[#F2F6FC] px-2 py-0.5 text-[12.5px] font-semibold text-[#3A4A60]">{TYPES.find((x) => x.id === ty).titre}</span></button></li>))}</ul>
         </div>
       </section>
 
-      {/* Marchés qui montent */}
       {accueil?.marches?.length > 0 && <section className="mt-6 rounded-[22px] border border-[#E3E8F0] bg-white p-4 sm:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-[19px] font-semibold text-[#0B1B33]">Les marchés qui montent</h2>
-          <p className="text-[13px] text-[#5B6B80]">Part des entreprises du marché qui grandissent de plus de 10 % sur 30 jours</p>
+          <p className="text-[13.5px] text-[#5B6B80]">Sur 100 entreprises du marché, combien grandissent de plus de 10 % en 30 jours</p>
         </div>
         <ul className="mt-3 grid gap-x-8 gap-y-2 md:grid-cols-2">
           {accueil.marches.map((m) => (
-            <li key={m.categorie}><button onClick={() => setCategorie(categorie === m.categorie ? null : m.categorie)} aria-pressed={categorie === m.categorie} className={`group w-full rounded-xl px-2 py-1.5 text-left transition ${categorie === m.categorie ? "bg-[#EAF2FF]" : "hover:bg-[#F7F9FC]"}`}>
-              <div className="flex items-baseline justify-between gap-2 text-[14.5px]"><span className="font-semibold text-[#0B1B33]">{m.categorie}</span><span className="text-[13px] text-[#5B6B80]">{m.en_croissance} sur {m.n} · <strong className="text-[#0B1B33]">{m.part_croissance} %</strong></span></div>
-              <div className="mt-1 h-2 overflow-hidden rounded-full bg-[#EEF2F7]"><div className="h-full rounded-full bg-gradient-to-r from-[#22C55E] to-[#16A34A] transition-all duration-700" style={{ width: `${(m.part_croissance / maxPart) * 100}%` }} /></div>
+            <li key={m.categorie}><button onClick={() => setFiltres((f) => ({ ...f, categorie: f.categorie === m.categorie ? "" : m.categorie }))} aria-pressed={filtres.categorie === m.categorie} className={`w-full rounded-xl px-2 py-1.5 text-left transition ${filtres.categorie === m.categorie ? "bg-[#EAF2FF]" : "hover:bg-[#F7F9FC]"}`}>
+              <div className="flex items-baseline justify-between gap-2 text-[15px]"><span className="font-semibold text-[#0B1B33]">{m.categorie}</span><span className="text-[13.5px] text-[#5B6B80]">{m.en_croissance} sur {m.n} · <strong className="text-[#0B1B33]">{m.part_croissance} %</strong></span></div>
+              <div className="relative mt-1 h-2 overflow-hidden rounded-full bg-[#EEF2F7]">
+                <div className="h-full rounded-full bg-gradient-to-r from-[#22C55E] to-[#16A34A] transition-all duration-700" style={{ width: `${Math.min(100, m.part_croissance)}%` }} />
+                <span className="absolute inset-y-0 left-1/2 w-px bg-white" aria-hidden />
+              </div>
             </button></li>
           ))}
         </ul>
+        <p className="mt-2 px-2 text-[12.5px] text-[#8A96A8]">Barre entière = 100 % ; le trait blanc marque 50 %. Clique sur un marché pour filtrer la page.</p>
       </section>}
 
-      {/* Filtre actif */}
-      {categorie && <div className="mt-6 flex items-center gap-2"><span className="text-[14.5px] text-[#3A4A60]">Filtré sur</span><button onClick={() => setCategorie(null)} className="rounded-full bg-[#0B1B33] px-3 py-1 text-[14px] font-semibold text-white">{categorie} ✕</button></div>}
+      <section className="mt-6 flex flex-wrap items-center gap-2" aria-label="Filtres">
+        <select value={filtres.categorie} onChange={(e) => setFiltres({ ...filtres, categorie: e.target.value })} aria-label="Secteur" className={champ}><option value="">Tous les secteurs</option>{(accueil?.filtres?.categories ?? []).map((c) => <option key={c} value={c}>{c}</option>)}</select>
+        <select value={filtres.pays} onChange={(e) => setFiltres({ ...filtres, pays: e.target.value })} aria-label="Pays" className={champ}><option value="">Tous les pays</option>{(accueil?.filtres?.pays ?? []).map((p) => <option key={p} value={p}>{PAYS[p] ?? p}</option>)}</select>
+        <select value={filtres.anciennete} onChange={(e) => setFiltres({ ...filtres, anciennete: e.target.value })} aria-label="Ancienneté" className={champ}><option value="">Toute ancienneté</option><option value="moins1">Moins d'un an</option><option value="1a3">1 à 3 ans</option><option value="plus3">Plus de 3 ans</option></select>
+        <select value={filtres.revenu_min} onChange={(e) => setFiltres({ ...filtres, revenu_min: e.target.value })} aria-label="Revenu minimum" className={champ}><option value="">Tous revenus</option><option value="1000">1 000 $/mois et plus</option><option value="10000">10 000 $/mois et plus</option><option value="50000">50 000 $/mois et plus</option></select>
+        {actifs > 0 && <button onClick={() => setFiltres({ categorie: "", pays: "", anciennete: "", revenu_min: "" })} className="rounded-full px-3 py-2 text-[14px] font-semibold text-[#1765E8] hover:bg-[#EAF2FF]">Tout effacer ({actifs})</button>}
+        {accueil?.total != null && <span className="ml-auto text-[13.5px] text-[#5B6B80]">{accueil.total.toLocaleString("fr-FR")} entreprises</span>}
+      </section>
 
-      {/* Favoris */}
-      {favoris.length > 0 && <section className="mt-6">
-        <h2 className="text-[19px] font-semibold text-[#0B1B33]">Mes favoris</h2>
-        <div className="-mx-1 mt-3 flex snap-x gap-3 overflow-x-auto px-1 pb-2">{favoris.map((c) => <CarteEntreprise key={c.domaine} c={c} favori basculer={basculer} lancer={lancer} />)}</div>
-      </section>}
+      {favoris.length > 0 && <Rangee id="favoris" titre="Mes favoris" aide="Sur cet appareil." cartes={favoris} rendu={rendu} />}
 
-      {/* Rubriques calculées */}
-      {accueil === null && <div className="mt-6 space-y-3">{[0, 1].map((i) => <div key={i} className="h-[260px] animate-pulse rounded-[22px] bg-[#E9EEF5]" />)}</div>}
+      {accueil === null && <div className="mt-6 space-y-3">{[0, 1].map((i) => <div key={i} className="h-[320px] animate-pulse rounded-[22px] bg-[#E9EEF5]" />)}</div>}
       {accueil?.erreur && <p className="mt-6 rounded-xl border border-dashed border-[#D9E1EC] p-5 text-[14.5px] text-[#5B6B80]">Les entreprises vérifiées ne sont pas disponibles pour le moment. La recherche reste utilisable.</p>}
+      {accueil && !accueil.erreur && !accueil.charge && !accueil.rubriques?.length && <p className="mt-6 rounded-xl border border-dashed border-[#D9E1EC] p-5 text-[14.5px] text-[#5B6B80]">Aucune entreprise ne correspond à ces filtres. Élargis-les.</p>}
       <div className={accueil?.charge ? "opacity-60 transition" : "transition"}>
-        {(accueil?.rubriques ?? []).map((r) => (
-          <section key={r.id} className="mt-7">
-            <h2 className="text-[19px] font-semibold text-[#0B1B33]">{r.titre}</h2>
-            <p className="text-[13.5px] text-[#5B6B80]">{r.aide}</p>
-            <div className="-mx-1 mt-3 flex snap-x gap-3 overflow-x-auto px-1 pb-2">{r.cartes.map((c) => <CarteEntreprise key={c.domaine} c={c} favori={favoris.some((f) => f.domaine === c.domaine)} basculer={basculer} lancer={lancer} />)}</div>
-          </section>
-        ))}
+        {(accueil?.rubriques ?? []).map((r) => <Rangee key={r.id} id={r.id} titre={r.titre} aide={r.aide} cartes={r.cartes} rendu={rendu} />)}
       </div>
-      {accueil?.verifie_le && <p className="mt-6 text-[12.5px] text-[#8A96A8]">{accueil.total?.toLocaleString("fr-FR")} entreprises aux revenus vérifiés chez leur outil de paiement (via TrustMRR), en dollars. Dernière mise à jour : {new Date(accueil.verifie_le).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}. Un revenu n'est pas un bénéfice.</p>}
+      {accueil?.verifie_le && <p className="mt-6 text-[13px] text-[#8A96A8]">Revenus vérifiés chez leur outil de paiement (via TrustMRR), en dollars ; revenus jugés suspects exclus. Dernière mise à jour : {new Date(accueil.verifie_le).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}. Un revenu n'est pas un bénéfice.</p>}
+
+      {aComparer.length > 0 && <div className="fixed inset-x-3 bottom-[calc(var(--bas-mobile,0px)+12px)] z-[60] mx-auto flex max-w-[620px] items-center gap-2 rounded-2xl bg-[#0B1B33] p-2.5 pl-4 text-white shadow-2xl [animation:apparait_.2s_ease-out]">
+        <span className="flex-1 truncate text-[14.5px]">{aComparer.map((c) => c.nom).join(" · ")}</span>
+        <button onClick={() => setAComparer([])} className="rounded-lg px-2.5 py-2 text-[14px] text-white/80 hover:text-white">Vider</button>
+        <button disabled={aComparer.length < 2} onClick={() => setComparaison(true)} className="rounded-xl bg-white px-4 py-2 text-[14.5px] font-semibold text-[#0B1B33] disabled:opacity-50">{aComparer.length < 2 ? "Choisis-en une autre" : `Comparer (${aComparer.length})`}</button>
+      </div>}
+      {comparaison && <Comparateur liste={aComparer} ws={ws} fermer={() => setComparaison(false)} ouvrir={ouvrir} />}
+      {fiche && <Fiche domaine={fiche} ws={ws} fermer={() => setFiche(null)} favori={favoris.some((f) => f.domaine === fiche)} basculer={basculer} versMingoo={versMingoo} />}
     </div>
   );
 }
