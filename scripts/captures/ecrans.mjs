@@ -41,7 +41,7 @@ const user = { user_metadata: { first_name: "Jean" }, id: USER, aud: "authentica
 const projet = { id: "p1", slug: "atelier-demo", statut: "pret", nom: "Atelier Démo", type: "site", pitch: "Création de sites vitrines pour les restaurants et commerces lyonnais, livrés en une semaine.", metier: "création de sites" };
 const ws = { id: WS, name: "Atelier Démo", plan: "entrepreneur", onboarded: true, profile: { bilan_missions: true, mode: "explorer", type: "saas", objectif: "vendre" }, created_at: ilya(400), stripe_status: "active" };
 const missions = [
-  { id: "m1", kind: "prospection", objective: "5 restaurants à Lyon qui pourraient avoir besoin d'un site", state: "active", steps_done: 5, max_steps: 8, spent_eur: 0.41, max_eur: 1.16, ends_at: dans(60), simulated: true, created_at: ilya(3), updated_at: ilya(0.2),
+  { id: "m1", kind: "prospection", objective: "5 restaurants à Lyon qui pourraient avoir besoin d'un site", state: "pause", steps_done: 5, max_steps: 8, spent_eur: 0.41, max_eur: 1.16, ends_at: dans(60), simulated: true, created_at: ilya(3), updated_at: ilya(0.2),
     journal: [{ step: "propositions", ok: true, text: "3 messages de prospection prêts, en attente de ta validation (rien n'est envoyé) ; 1 sans e-mail public, à contacter autrement." }],
     results: { prospects: [
       { nom: "Le Bouchon des Pentes", ville: "Lyon", besoin: "pas de site internet trouvé", source: "https://annuaire.example/bouchon", tarif: { prix: 990, repere: false } },

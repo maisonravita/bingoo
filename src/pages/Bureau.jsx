@@ -327,11 +327,14 @@ export default function Bureau() {
             <Carte key={`${d.m.id}-${d.i}`} ton="#D97706" etiquette={d.type === "prospection" ? "Proposition à valider" : "Demande de devis à valider"} quand={ilya(d.m.updated_at)}>
               <p className="text-[15px] font-semibold text-[#0B1B33]">{d.fournisseur}{!d.contact && <span className="ml-1.5 text-[13px] font-normal text-amber-700">· pas d'e-mail public</span>}</p>
               <p className="line-clamp-2 text-[13.5px] text-[#3A4A60]">{d.objet}</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                <button disabled={occupe} onClick={() => agir("demande", { mission_id: d.m.id, index: d.i, action: "valider" }, "Validé. Tu peux l'envoyer depuis ta boîte.")} className="rounded-lg bg-[#0B1B33] px-3 py-1.5 text-[13.5px] font-semibold text-white active:scale-95 disabled:opacity-50">Valider</button>
+              {d.m.state === "active" ? <div className="mt-2 flex flex-wrap items-center gap-2">
+                <span className="text-[13px] text-[#5B6B80]">Mingoo travaille encore : tu valideras à la fin ou en pause.</span>
+                <button onClick={() => nav("/explorer/activite")} className="rounded-lg border border-[#D9E1EC] px-3 py-1.5 text-[13.5px] font-semibold text-[#0B1B33]">Lire</button>
+              </div> : <div className="mt-2 flex flex-wrap gap-2">
+                <button disabled={occupe} onClick={() => agir("demande", { mission_id: d.m.id, index: d.i, action: "valider", version: d.m.updated_at }, "Validé. Tu peux l'envoyer depuis ta boîte.")} className="rounded-lg bg-[#0B1B33] px-3 py-1.5 text-[13.5px] font-semibold text-white active:scale-95 disabled:opacity-50">Valider</button>
                 <button onClick={() => nav("/explorer/activite")} className="rounded-lg border border-[#D9E1EC] px-3 py-1.5 text-[13.5px] font-semibold text-[#0B1B33]">Lire et modifier</button>
-                <button disabled={occupe} onClick={() => agir("demande", { mission_id: d.m.id, index: d.i, action: "refuser" }, "Refusé.")} className="rounded-lg px-2 py-1.5 text-[13.5px] font-semibold text-[#8A96A8] hover:text-[#0B1B33] disabled:opacity-50">Refuser</button>
-              </div>
+                <button disabled={occupe} onClick={() => agir("demande", { mission_id: d.m.id, index: d.i, action: "refuser", version: d.m.updated_at }, "Refusé.")} className="rounded-lg px-2 py-1.5 text-[13.5px] font-semibold text-[#8A96A8] hover:text-[#0B1B33] disabled:opacity-50">Refuser</button>
+              </div>}
             </Carte>
           ))}
           {r.pistes[0] && <Carte ton="#2563EB" etiquette="Opportunité à regarder" quand={ilya(r.pistes[0].m.updated_at)}>
