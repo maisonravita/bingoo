@@ -280,7 +280,7 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, onA
           <div className="flex flex-col gap-px">{[
             { to: "/explorer/atelier", label: "Studio", icon: "spark" }, { to: "/explorer/projets", label: "Mes projets", icon: "side" },
             { to: "/explorer/motion", label: "Vidéos", icon: "video" }, { to: "/explorer/modeles", label: "Modèles", icon: "eye" },
-            { to: "/explorer/connecteur", label: "Intégrations", icon: "plus" }, { to: "/abonnement", label: "Abonnement", icon: "card" }, { to: "/aide", label: "Aide", icon: "chat" },
+            { to: "/explorer/integrations", label: "Intégrations", icon: "plus" }, { to: "/abonnement", label: "Abonnement", icon: "card" }, { to: "/aide", label: "Aide", icon: "chat" },
           ].map(lien)}</div>
         </div>}
         {!invite && !etroite && <Recents ws={ws} onNav={() => setMobile(false)} />}

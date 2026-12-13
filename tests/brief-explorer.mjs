@@ -1,0 +1,16 @@
+import assert from "node:assert/strict";
+import {scopeFor,brief,draftKey,projectId} from "../src/lib/briefExplorer.js";
+const a=scopeFor("a","u"),c={titre:"Atelier",lieu:"Lyon",budget:0};
+assert.notEqual(a,scopeFor("a","v"));
+assert.notEqual(a,scopeFor("b","u"));
+assert.throws(()=>draftKey(null,c));
+assert.notEqual(draftKey(a,c),draftKey(a,{...c,budget:1500}));
+assert.match(brief(c),/Lyon/);
+assert.match(brief(c),/0 €/);
+assert.doesNotMatch(brief({...c,budget:""}),/Budget/);
+assert.doesNotMatch(brief({fait:"Rendez-vous",revenu:999}),/999/);
+const old={kind:"site",text:"A",id:"one"},next=()=>"two";
+assert.equal(projectId(old,"site","A",next),"one");
+assert.equal(projectId(old,"saas","A",next),"two");
+assert.equal(projectId(old,"site","B",next),"two");
+console.log("11 OK");
