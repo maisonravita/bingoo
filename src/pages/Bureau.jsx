@@ -1,3 +1,5 @@
+import {useLocation} from "react-router-dom";
+import {firstText} from "../lib/premierDepart.js";
 import {relevantLead} from "../lib/parcoursCommercial.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -104,7 +106,15 @@ export default function Bureau() {
   const { ws, session, reload } = useWs();
   const [missions, setMissions] = useState([]), [compteur, setCompteur] = useState(null), [projets, setProjets] = useState(null), [connecteurs, setConnecteurs] = useState(null);
   const [projetId, setProjetId] = useState(() => lireProjetChoisi(ws.id));
-  const [texte, setTexte] = useState(""), [raccourci, setRaccourci] = useState(null), [pas, setPas] = useState(2), [envoi, setEnvoi] = useState(false), [pj, setPj] = useState([]);
+  const arrival=useLocation();
+  const fond=ws?.profile?.apparence==="uni"?"#102b53":CIEL;
+  useEffect(()=>{
+    if(arrival.state?.premier){
+      const {premier,...rest}=arrival.state;
+      nav(arrival.pathname+arrival.search,{replace:true,state:rest});
+    }
+  },[arrival,nav]);
+  const [texte, setTexte] = useState(()=>firstText(arrival.state,ws?.id,session?.user?.id)), [raccourci, setRaccourci] = useState(null), [pas, setPas] = useState(2), [envoi, setEnvoi] = useState(false), [pj, setPj] = useState([]);
   const [onglet, setOnglet] = useState("traiter"), [occupe, setOccupe] = useState(false), [toutes, setToutes] = useState(false), [glisse, setGlisse] = useState(false);
   const [objectif, setObjectif] = useState(ws?.profile?.objectif ?? null);
   const [epingles, setEpingles] = useState(() => { try { return JSON.parse(localStorage.getItem(EPINGLES) ?? "null"); } catch { return null; } });
@@ -526,8 +536,8 @@ export default function Bureau() {
   // ----------------------------------------------------------------- Téléphone
   if (petit) return (
     <div className="flex w-full flex-col gap-3 pb-4 pt-2">{styles}
-      {debutant ? <section className="relative overflow-hidden rounded-[24px] p-4" style={{ background: CIEL }}><div className="absolute inset-0 bg-gradient-to-b from-[#0B3F8F]/25 to-[#0B3F8F]/35" aria-hidden /><div className="relative">{premierPas(true)}</div></section> : <>
-      <section className="relative overflow-hidden rounded-[24px] p-4" style={{ background: CIEL }}>
+      {debutant ? <section className="relative overflow-hidden rounded-[24px] p-4" style={{ background: fond }}><div className="absolute inset-0 bg-gradient-to-b from-[#0B3F8F]/25 to-[#0B3F8F]/35" aria-hidden /><div className="relative">{premierPas(true)}</div></section> : <>
+      <section className="relative overflow-hidden rounded-[24px] p-4" style={{ background: fond }}>
         <div className="absolute inset-0 bg-gradient-to-b from-[#0B3F8F]/25 to-[#0B3F8F]/35" aria-hidden />
         <div className="relative">
           <div className="flex items-start gap-3">{logo(48)}<div className="min-w-0">{salutation("text-[22px] font-semibold leading-tight text-white drop-shadow-[0_1px_6px_rgba(0,30,80,.5)]", "text-[14px] font-medium leading-snug text-white/95 drop-shadow-[0_1px_4px_rgba(0,30,80,.5)]")}</div></div>
@@ -551,7 +561,7 @@ export default function Bureau() {
   // ----------------------------------------------------------------- Ordinateur
   return (
     <div className="flex w-full flex-col py-3">{styles}
-      <div className="relative flex min-h-[calc(100vh-24px)] flex-col overflow-hidden rounded-[28px] border border-white/40 shadow-[0_30px_80px_-50px_rgba(0,30,80,.6)]" style={{ background: CIEL }}>
+      <div className="relative flex min-h-[calc(100vh-24px)] flex-col overflow-hidden rounded-[28px] border border-white/40 shadow-[0_30px_80px_-50px_rgba(0,30,80,.6)]" style={{ background: fond }}>
         <div className="absolute inset-0 bg-gradient-to-b from-[#0B3F8F]/20 via-transparent to-[#0B3F8F]/30" aria-hidden />
         {debutant ? <div className={`relative flex flex-1 flex-col p-4 ${court ? "gap-3 sm:p-4" : "gap-5 sm:p-5"}`}>
           <div className={`flex flex-1 items-center ${court ? "py-1" : "py-6"}`}>{premierPas(false)}</div>
