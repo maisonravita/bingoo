@@ -1,3 +1,6 @@
+import {useLocation} from "react-router-dom";
+import {scopeFor} from "../lib/briefExplorer.js";
+import {transfer,consume} from "../lib/transfertV3.js";
 import {relevantLead} from "../lib/parcoursCommercial.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -100,6 +103,7 @@ const Carte = ({ ton = "#0B1B33", etiquette, quand, children }) => (
 
 export default function Bureau() {
   const nav = useNavigate();
+  const transferId=useLocation().state?.transferId;
   const toast = useToast();
   const { ws, session, reload } = useWs();
   const [missions, setMissions] = useState([]), [compteur, setCompteur] = useState(null), [projets, setProjets] = useState(null), [connecteurs, setConnecteurs] = useState(null);
@@ -115,8 +119,7 @@ export default function Bureau() {
   useEffect(() => { const m = window.matchMedia("(max-width: 767px)"); const f = () => setPetit(m.matches); m.addEventListener("change", f); return () => m.removeEventListener("change", f); }, []);
   useEffect(() => {
     try {
-      const a = JSON.parse(localStorage.getItem("bingoo-bureau-attente") ?? "null");
-      localStorage.removeItem("bingoo-bureau-attente");
+      const a=consume(sessionStorage,scopeFor(ws?.id,session?.user?.id),"bureau",transferId);
       if (a && Date.now() - a.at < 10 * 60 * 1000 && RACCOURCIS[a.raccourci]) { setRaccourci(a.raccourci); setTexte(String(a.texte ?? "").slice(0, 2000)); setTimeout(() => refZone.current?.focus(), 300); }
     } catch { /* rien */ }
   }, []);
@@ -199,7 +202,7 @@ export default function Bureau() {
   })();
   const aDesResultats = phrases.length > 0 && (r.absence.prospects || r.absence.propositions || r.absence.fournisseurs || r.pistes.length);
 
-  const versMingoo = (t, pieces = []) => { try { localStorage.setItem("bingoo-mingoo-attente", JSON.stringify({ texte: t, pieces, at: Date.now() })); } catch { /* stockage indisponible */ } nav("/explorer/mingoo"); };
+  const versMingoo = (texte,pieces=[]) => transfer(nav,toast,scopeFor(ws?.id,session?.user?.id),"chat",{texte,pieces});
   const choisir = (id) => {
     const c = RACCOURCIS[id];
     setRaccourci(raccourci === id ? null : id);
