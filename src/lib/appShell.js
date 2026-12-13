@@ -63,7 +63,7 @@ function assezContraste(coul, vers, fonds, min = 4.6) {
 // Lisibilité sur téléphone (banc créatif du 12 déc. : jusqu'à 54 % du texte des SaaS sous 12 px, liens trop petits pour un doigt).
 // Plancher de 12 px pour les tailles arbitraires écrites par l'IA, et cibles de 32 px pour les boutons et les liens de navigation.
 // Les liens qui ont déjà leur propre affichage (classes flex, block…) gardent le leur : la règle ne touche que les liens en ligne.
-const CSS_LISIBILITE = `@media (max-width:640px){[class*="text-[9px]"],[class*="text-[9.5px]"],[class*="text-[10px]"],[class*="text-[10.5px]"],[class*="text-[11px]"],[class*="text-[11.5px]"],[style*="font-size:9px"],[style*="font-size:10px"],[style*="font-size:11px"],[style*="font-size: 10px"],[style*="font-size: 11px"]{font-size:12px!important}button,[role="button"],input[type="submit"],input[type="button"]{min-height:32px;min-width:32px}.gab-taste table th{font-size:12px}:where(nav,header,footer,aside) a{display:inline-flex;align-items:center;min-height:32px}}`;
+const CSS_LISIBILITE = `@media (max-width:640px){[class*="text-[9px]"],[class*="text-[9.5px]"],[class*="text-[10px]"],[class*="text-[10.5px]"],[class*="text-[11px]"],[class*="text-[11.5px]"],[style*="font-size:9px"],[style*="font-size:10px"],[style*="font-size:11px"],[style*="font-size: 10px"],[style*="font-size: 11px"]{font-size:12px!important}button,[role="button"],input[type="submit"],input[type="button"]{min-height:32px;min-width:32px}.gab-taste table th{font-size:12px}:where(nav,header,footer,aside) a{display:inline-flex;align-items:center;min-height:32px}}.bingoo-cta-mobile{position:fixed;left:12px;right:12px;bottom:12px;z-index:60;display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:999px;font-weight:600;font-size:15px;text-decoration:none;background:var(--p-accent,#111827);color:var(--p-accent-ink,#fff);box-shadow:0 6px 20px rgba(0,0,0,.18);transition:opacity .2s,transform .2s}.bingoo-cta-mobile[hidden]{display:none}.bingoo-cta-mobile.is-cache{opacity:0;transform:translateY(16px);pointer-events:none}@media (min-width:641px){.bingoo-cta-mobile{display:none!important}}`;
 function cssDesign(spec) {
   const c = spec?.design?.couleurs;
   const ok = (x) => (/^#[0-9a-f]{6}$/i.test(x ?? "") ? x : null);
@@ -1222,6 +1222,23 @@ function brancherContact(el) {
     if (/@|\\d{2}[\\s.]?\\d{2}[\\s.]?\\d{2}/.test(txt)) return; // le lien montre lui-même une adresse ou un numéro : traité par nettoyerCoordonnees
     if ((/^(mailto|tel):/i.test(h) || h === "#" || h === "#contact") && CTA_CONTACT.test(txt)) a.setAttribute("href", "#accueil-contact");
   });
+  // Téléphone : si aucun bouton de contact n'est visible dès l'arrivée, un bouton fixe en bas de l'écran mène au formulaire
+  // (banc créatif du 12 déc. : 3 sites sans action visible). Masqué quand le formulaire est à l'écran, jamais sur ordinateur.
+  if (!el.querySelector(".bingoo-cta-mobile")) {
+    const rdv = SITE.demande === "rdv" || SITE.demande === "reservation";
+    const b = document.createElement("a");
+    b.href = "#accueil-contact"; b.className = "bingoo-cta-mobile"; b.hidden = true;
+    b.textContent = rdv ? "Prendre rendez-vous" : "Nous contacter";
+    el.appendChild(b);
+    setTimeout(() => {
+      if (innerWidth > 640) return;
+      const vu = (x) => { const r = x.getBoundingClientRect(); return r.width > 0 && r.top < innerHeight && r.bottom > 0; };
+      if ([...el.querySelectorAll("a[href], button")].some((x) => x !== b && CTA_CONTACT.test(x.textContent || "") && vu(x))) { b.remove(); return; }
+      b.hidden = false; el.style.paddingBottom = "76px";
+      const zone = el.querySelector('[data-bingoo="contact"], [data-bingoo="inscription"]');
+      if (zone && window.IntersectionObserver) new IntersectionObserver((e) => { b.classList.toggle("is-cache", e[0].isIntersecting); }).observe(zone);
+    }, 400);
+  }
 }
 // Jamais d'e-mail ni de téléphone que le gérant n'a pas donnés : ceux du modèle, ou inventés (« 05 59 00 00 00 »).
 // Seuls restent ceux de ses infos (onglet Infos de son espace).
