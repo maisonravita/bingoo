@@ -1,3 +1,4 @@
+import {relevantLead} from "../lib/parcoursCommercial.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { fn, supabase } from "../lib/supabase";
@@ -139,26 +140,21 @@ export default function Bureau() {
   const enLigne = projet?.slug && ["pret", "ouvert"].includes(projet.statut);
   const adresse = projet ? (projet.domaine && projet.domaine_statut === "actif" ? projet.domaine : `bingoo.fr/s/${projet.slug}`) : null;
   const obj = OBJECTIFS[objectif] ?? null;
-  const projetCourant = projet ?? null;
 
   const r = useMemo(() => {
     const tous = (k) => missions.flatMap((m) => (m.results?.[k] ?? []).map((x, i) => ({ ...x, m, i })));
     const recents = missions.filter((m) => new Date(m.updated_at).getTime() > depuis);
     const n = (liste, k, f = () => true) => liste.reduce((t, m) => t + (m.results?.[k] ?? []).filter(f).length, 0);
-    // Une piste n'est mise en avant que si elle touche l'activité du membre (mots communs avec son projet) ; sinon elle reste listée avec sa mission d'origine
-    const mots = (t) => new Set(String(t ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/).filter((w) => w.length >= 5));
-    const duProjet = mots(`${projetCourant?.nom ?? ""} ${projetCourant?.metier ?? ""} ${projetCourant?.pitch ?? ""}`);
-    const liee = (t) => !duProjet.size || [...mots(t)].some((w) => duProjet.has(w) || [...duProjet].some((d) => d.slice(0, 6) === w.slice(0, 6)));
     const pistes = [...tous("opportunites").map((o) => ({ titre: o.titre, detail: o.score != null ? `${o.score}/100` : "", source: o.source, score: o.score ?? 0, m: o.m })),
       ...tous("signaux").map((s) => ({ titre: s.title, detail: [s.company, s.why].filter(Boolean).join(" · "), source: s.url, score: s.score ?? 0, m: s.m }))]
-      .map((x) => ({ ...x, liee: liee(`${x.titre} ${x.detail} ${x.m.objective}`) })).sort((a, b) => Number(b.liee) - Number(a.liee) || b.score - a.score);
+      .sort((a, b) => b.score - a.score);
     return {
       prospects: tous("prospects"), fournisseurs: tous("fournisseurs"), pistes,
       valider: tous("demandes").filter((d) => d.statut === "a_valider"), envoyes: tous("demandes").filter((d) => d.statut === "envoyee").length,
       enCours: missions.filter((m) => ["active", "pause"].includes(m.state)), finies: missions.filter((m) => ["terminee", "arretee"].includes(m.state)),
       absence: { prospects: n(recents, "prospects"), propositions: n(recents, "demandes", (d) => d.statut === "a_valider"), fournisseurs: n(recents, "fournisseurs"), pistes: n(recents, "opportunites") + n(recents, "signaux") },
     };
-  }, [missions, depuis, projetCourant]);
+  }, [missions, depuis]);
   const max = compteur?.missions?.duree_max_heures || 72;
   const pasPossibles = PAS.filter((h) => h <= max);
   const heures = pasPossibles[Math.min(pas, pasPossibles.length - 1)] ?? 1;
@@ -181,6 +177,8 @@ export default function Bureau() {
     try { await supabase.auth.updateUser({ data: { first_name: joli } }); } catch { /* gardé pour cette visite */ }
   };
   const salut = new Date().getHours() < 18 ? "Bonjour" : "Bonsoir";
+  const suggestion = relevantLead(r.pistes, projet);
+  const visible = suggestion || r.pistes[0];
   const phrases = (() => {
     const a = r.absence, faits = [];
     if (a.prospects) faits.push(`trouvé ${pl(a.prospects, "prospect", "prospects")}${nomProjet ? ` pour ${nomProjet}` : " pour ton activité"}`);
@@ -189,7 +187,7 @@ export default function Bureau() {
     const lignes = [];
     if (faits.length) lignes.push(`J'ai ${faits.length > 1 ? faits.slice(0, -1).join(", ") + " et " + faits.at(-1) : faits[0]} pendant ton absence.`);
     else if (r.enCours.length) lignes.push(`Je travaille sur ${pl(r.enCours.length, "mission", "missions")} : les résultats arrivent à droite au fur et à mesure.`);
-    if (r.pistes[0]?.liee && (a.pistes || faits.length)) lignes.push(`Une opportunité mérite particulièrement ton attention : « ${r.pistes[0].titre} ».`);
+    if (suggestion && a.pistes && new Date(suggestion.m.updated_at).getTime() > depuis) lignes.push(`Une opportunité mérite particulièrement ton attention : « ${visible.titre} ».`);
     return lignes;
   })();
   const aDesResultats = phrases.length > 0 && (r.absence.prospects || r.absence.propositions || r.absence.fournisseurs || r.pistes.length);
@@ -360,11 +358,11 @@ export default function Bureau() {
               </div>}
             </Carte>
           ))}
-          {r.pistes[0] && <Carte ton="#2563EB" etiquette={r.pistes[0].liee ? "Opportunité à regarder" : "Piste hors de ton activité"} quand={ilya(r.pistes[0].m.updated_at)}>
-            <p className="mb-1 text-[14px] text-[#5B6B80]">Trouvée par ta mission « {r.pistes[0].m.objective} »</p>
-            <p className="text-[15px] font-semibold text-[#0B1B33]">{r.pistes[0].titre}</p>
-            <p className="text-[14.5px] text-[#3A4A60]">{r.pistes[0].detail}{r.pistes[0].source && <> · <a href={r.pistes[0].source} target="_blank" rel="noopener noreferrer" className="text-[#1765E8] underline">{hote(r.pistes[0].source)}</a></>}</p>
-            <div className="mt-2 flex gap-2"><button onClick={() => versMingoo(`Analyse cette opportunité pour moi et dis-moi comment la saisir : ${r.pistes[0].titre}`)} className="rounded-lg bg-[#0B1B33] px-3 py-1.5 text-[14.5px] font-semibold text-white">Analyser avec Mingoo</button>
+          {visible && <Carte ton="#2563EB" etiquette={suggestion ? "Piste liée à ton activité" : "Résultat de mission"} quand={ilya(visible.m.updated_at)}>
+            <p className="mb-1 text-[14px] text-[#5B6B80]">Trouvée par ta mission « {visible.m.objective} »</p>
+            <p className="text-[15px] font-semibold text-[#0B1B33]">{visible.titre}</p>
+            <p className="text-[14.5px] text-[#3A4A60]">{visible.detail}{visible.source && <> · <a href={visible.source} target="_blank" rel="noopener noreferrer" className="text-[#1765E8] underline">{hote(visible.source)}</a></>}</p>
+            <div className="mt-2 flex gap-2"><button onClick={() => versMingoo(`Analyse cette opportunité pour moi et dis-moi comment la saisir : ${visible.titre}`)} className="rounded-lg bg-[#0B1B33] px-3 py-1.5 text-[14.5px] font-semibold text-white">Analyser avec Mingoo</button>
               {r.pistes.length > 1 && <button onClick={() => nav("/explorer/activite")} className="rounded-lg border border-[#D9E1EC] px-3 py-1.5 text-[14.5px] font-semibold text-[#0B1B33]">{pl(r.pistes.length - 1, "autre", "autres")}</button>}</div>
           </Carte>}
           {r.prospects.length > 0 && <Carte ton="#16A34A" etiquette={`${pl(r.prospects.length, "prospect identifié", "prospects identifiés")}`} quand={ilya(r.prospects[0].m.updated_at)}>
