@@ -140,14 +140,16 @@ Deno.serve(wrap(async (req) => {
     }));
   }
   if (name === "explorer-accueil") {
-    // Accueil de l'Explorer : calculé sur les revenus vérifiés, sans IA, à chaque visite (revenus suspects exclus)
+    // Accueil de l'Explorer : calculé sur les revenus vérifiés, sans IA, gardé 6 h par jeu de filtres (revenus suspects exclus)
     const { ws } = await requireMember(req, b.workspace_id);
     const court = (v: unknown, n: number) => (typeof v === "string" && v.length <= n ? v : null);
     const { rubriques, marches, pourToi, motsProjet } = await import("../_shared/explorer-accueil.ts");
     const params = { categorie: court(b.categorie, 60), pays: court(b.pays, 3), anciennete: ["moins1", "1a3", "plus3"].includes(b.anciennete) ? b.anciennete : null,
       revenu_min: Number.isFinite(Number(b.revenu_min)) && Number(b.revenu_min) > 0 ? Math.min(1e7, Number(b.revenu_min)) : null,
       q: motsProjet(court(b.metier, 120), court(b.pitch, 400)) };
-    const { data, error } = await admin.rpc("explorer_accueil_v3", { p: params });
+    // Version gardée 6 h en base (explorer_accueil_v3c) ; repli sur le calcul direct si le cache échoue
+    let { data, error } = await admin.rpc("explorer_accueil_v3c", { p: params });
+    if (error) ({ data, error } = await admin.rpc("explorer_accueil_v3", { p: params }));
     if (error) throw new HttpError(500, "Données de l'Explorer indisponibles pour le moment.");
     const objectif = typeof b.objectif === "string" ? b.objectif : (ws as any).profile?.objectif ?? null;
     const pt = pourToi(data?.pour_toi ?? []);
