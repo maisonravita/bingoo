@@ -5,49 +5,63 @@ import { useWs } from "../lib/ws";
 import { useToast } from "../components/ui";
 import { lireProjetChoisi } from "../lib/projetChoisi";
 import Logo from "../components/Logo";
+import VoixStudio from "../components/studio/VoixStudio";
 
-// Le bureau de Bingoo! (13 déc. 2026, demande de Jean) : tout sur un seul écran, dans le ciel de Bingoo!.
-// Au centre, « Travailler pendant… » met Mingoo au travail (mission plafonnée en durée et en budget) ; en bas, les applications ;
-// à droite, ce que Mingoo fait et ce qu'il propose ; dessous, le projet, ce qui attend une validation et l'IA du mois.
-// Rien n'est envoyé sans l'accord du membre : les messages préparés attendent dans « À valider ».
+// Le bureau de Bingoo! (13 déc. 2026, demandes de Jean) : l'accueil de l'espace, dans le ciel de Bingoo!.
+// - Au centre, Mingoo est le point d'entrée : une grande barre (texte, micro, fichiers, images de référence) ; des raccourcis
+//   préparent une création ou mettent Mingoo au travail pour une durée plafonnée.
+// - À droite, ce que Mingoo a trouvé : prospects, fournisseurs, messages à valider, opportunités, consultables tout de suite.
+// - En bas, les applications (une seule ligne) : seulement ce que Bingoo! sait faire.
+// Rien n'est envoyé sans l'accord du membre.
 const CIEL = "url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/1c733c20-b282-410b-b2f3-73868a74d9ce.jpg) center/cover";
-const TRAVAUX = [
-  { kind: "prospection", titre: "Trouver des clients", aide: "Ex. : 5 restaurants à Lyon qui n'ont pas de site" },
-  { kind: "fournisseurs", titre: "Trouver des fournisseurs", aide: "Ex. : 200 t-shirts brodés, budget 2 000 €" },
-  { kind: "opportunites", titre: "Repérer des opportunités", aide: "Ex. : idées de services à lancer avec 3 000 €" },
-  { kind: "espion", titre: "Surveiller mes concurrents", aide: "Ex. : ce qui change chez mes concurrents suivis" },
-  { kind: "radar", titre: "Appels d'offres", aide: "Ex. : marchés de nettoyage en Île-de-France" },
-  { kind: "publicites", titre: "Préparer des publicités", aide: "Ex. : 3 annonces Meta pour mon salon de coiffure" },
-];
-// Ce que Bingoo! sait créer aujourd'hui (rien d'autre : pas de logo, de document ni de présentation tant qu'ils n'existent pas)
-const CREATIONS = [
-  { type: "site", titre: "Site web", debut: "Crée-moi un site pour ", aide: "Ex. : mon salon de coiffure à Lyon, avec prise de rendez-vous" },
-  { type: "saas", titre: "SaaS", debut: "Crée-moi un SaaS pour ", aide: "Ex. : gérer les devis des artisans du bâtiment" },
-  { type: "outil", titre: "App web", debut: "Crée-moi une application web pour ", aide: "Ex. : calculer le prix d'un déménagement" },
-  { type: "blog", titre: "Blog", debut: "Crée-moi un blog sur ", aide: "Ex. : la cuisine végétarienne facile" },
-  { type: "video", titre: "Vidéo", debut: "Crée-moi une vidéo pour ", aide: "Ex. : présenter ma boutique en 20 secondes" },
+const RACCOURCIS = [
+  { id: "site", titre: "Créer un site", debut: "Crée-moi un site pour " },
+  { id: "saas", titre: "Créer un SaaS", debut: "Crée-moi un SaaS pour " },
+  { id: "video", titre: "Créer une vidéo", debut: "Crée-moi une vidéo pour " },
+  { id: "prospection", titre: "Trouver des clients", mission: true, aide: "Ex. : 5 restaurants à Lyon qui n'ont pas de site" },
+  { id: "fournisseurs", titre: "Trouver des fournisseurs", mission: true, aide: "Ex. : 200 t-shirts brodés, budget 2 000 €" },
+  { id: "publicites", titre: "Préparer des publicités", mission: true, aide: "Ex. : 3 annonces Meta pour mon salon de coiffure" },
+  { id: "opportunites", titre: "Repérer des opportunités", mission: true, aide: "Ex. : services à lancer avec 3 000 €" },
+  { id: "espion", titre: "Surveiller mes concurrents", mission: true, aide: "Ex. : ce qui change chez mes concurrents suivis" },
 ];
 const PAS = [1, 2, 4, 8, 12, 24, 48, 72, 168];
 const duree = (h) => (h < 24 ? `${h} heure${h > 1 ? "s" : ""}` : h === 168 ? "1 semaine" : `${h / 24} jour${h > 24 ? "s" : ""}`);
+const eur = (n) => `${Number(n ?? 0).toFixed(2).replace(".", ",")} €`;
+const hote = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
 const VISITE = "bingoo-bureau-visite";
+const ACCEPT = ".pdf,.png,.jpg,.jpeg,.gif,.webp,.txt,.csv,.md,.json,.docx,.xlsx";
+const TYPES_FICHIER = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", txt: "text/plain", csv: "text/csv", md: "text/markdown", json: "application/json",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" };
+const typeDe = (f) => (Object.values(TYPES_FICHIER).includes(f.type) ? f.type : TYPES_FICHIER[String(f.name).split(".").pop().toLowerCase()] ?? f.type);
 
-// Pictogrammes au trait (grille 24), dans le style de la barre de gauche
+// Pictogrammes au trait (grille 24)
 const P = {
-  mingoo: "M5 6h14v9H9l-4 3z", studio: "M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6",
-  idees: "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z",
+  mingoo: "M5 6h14v9H9l-4 3z", explorer: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4",
+  studio: "M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6",
+  video: "M3 6h13v12H3zM16 10l5-3v10l-5-3", modeles: "M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v5H4zM13 14h7v5h-7z",
   prospection: "M4 6h16v12H4zM4 7l8 6 8-6", fournisseurs: "M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a1.5 1.5 0 1 0 0-.01M17 19a1.5 1.5 0 1 0 0-.01",
-  espion: "M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z", radar: "M12 12l6-6M21 12a9 9 0 1 1-9-9M16 12a4 4 0 1 1-4-4",
-  publicites: "M4 10v4h3l6 4V6L7 10zM17 9a4 4 0 0 1 0 6", videos: "M3 6h13v12H3zM16 10l5-3v10l-5-3",
-  projets: "M3 6h7l2 2h9v11H3z", site: "M3 5h18v14H3zM3 9h18M6 7h.01M8.5 7h.01", saas: "M4 4h16v12H4zM8 20h8M12 16v4M8 12V9M12 12V7M16 12v-2",
-  modeles: "M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v5H4zM13 14h7v5h-7z", activite: "M3 12h4l2.5-6 5 12 2.5-6H21", valider: "M4 4h16v12H4zM8 10l3 3 5-5M8 20h8",
-  reglages: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z",
+  publicites: "M4 10v4h3l6 4V6L7 10zM17 9a4 4 0 0 1 0 6", opportunites: "M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z",
+  espion: "M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
+  impact: "M4 20V10M10 20V4M16 20v-7M22 20H2", integrations: "M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0zM12 16v5",
+  projets: "M3 6h7l2 2h9v11H3z", valider: "M4 4h16v12H4zM8 10l3 3 5-5M8 20h8",
+  trombone: "M21 11.5l-8.6 8.6a5 5 0 0 1-7-7l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9", image: "M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.5 9.5h.01",
 };
-const Picto = ({ d, className = "h-6 w-6" }) => <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>;
+const Picto = ({ d, className = "h-6 w-6", w = 1.8 }) => <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>;
+// Icône d'application : dégradé à deux tons, reflet en haut, ombre portée, pictogramme blanc en relief
+function Tuile({ d, de, a }) {
+  return (
+    <span className="relative grid h-[52px] w-[52px] place-items-center overflow-hidden rounded-[15px] text-white shadow-[0_10px_18px_-10px_rgba(10,30,70,.75),0_2px_4px_-1px_rgba(10,30,70,.35)] ring-1 ring-black/5 transition duration-200 group-hover:-translate-y-1 group-hover:shadow-[0_16px_24px_-12px_rgba(10,30,70,.8)]"
+      style={{ background: `linear-gradient(155deg, ${de} 0%, ${a} 100%)` }}>
+      <span className="absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/35 to-white/0" aria-hidden />
+      <span className="relative drop-shadow-[0_1px_1px_rgba(0,0,0,.35)]"><Picto d={d} className="h-[26px] w-[26px]" w={1.9} /></span>
+    </span>
+  );
+}
 
 function Bulle({ cible, texte, etape, total, suivant, fermer }) {
   const [pos, setPos] = useState(null);
   useEffect(() => {
-    const placer = () => { const r = cible?.current?.getBoundingClientRect(); if (r) setPos({ top: Math.max(12, r.top - 12), left: Math.min(Math.max(12, r.left + r.width / 2 - 170), innerWidth - 352) }); };
+    const placer = () => { const r = cible?.current?.getBoundingClientRect(); if (r) setPos({ top: Math.max(170, r.top - 12), left: Math.min(Math.max(12, r.left + r.width / 2 - 170), innerWidth - 352) }); };
     placer(); addEventListener("resize", placer); addEventListener("scroll", placer, true);
     return () => { removeEventListener("resize", placer); removeEventListener("scroll", placer, true); };
   }, [cible, etape]);
@@ -64,16 +78,33 @@ function Bulle({ cible, texte, etape, total, suivant, fermer }) {
   );
 }
 
+// Une ligne de résultats du panneau : pastille, nombre, libellé ; s'ouvre sur les éléments eux-mêmes
+function Ligne({ couleur, n, libelle, ouvert, basculer, children }) {
+  if (!n) return null;
+  return (
+    <li className="rounded-xl border border-[#E3E8F0] bg-white">
+      <button onClick={basculer} aria-expanded={ouvert} className="flex w-full items-center gap-3 px-3.5 py-3 text-left">
+        <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: couleur }} aria-hidden />
+        <span className="text-[15px] text-[#0B1B33]"><strong className="font-semibold">{n}</strong> {libelle}</span>
+        <span className={`ml-auto text-[#8A96A8] transition ${ouvert ? "rotate-180" : ""}`} aria-hidden>⌄</span>
+      </button>
+      {ouvert && <div className="border-t border-[#E3E8F0] px-3.5 py-2">{children}</div>}
+    </li>
+  );
+}
+
 export default function Bureau() {
   const nav = useNavigate();
   const toast = useToast();
-  const { ws } = useWs();
-  const [missions, setMissions] = useState([]), [compteur, setCompteur] = useState(null), [projet, setProjet] = useState(undefined);
-  const [travail, setTravail] = useState("prospection"), [objectif, setObjectif] = useState(""), [pas, setPas] = useState(0), [envoi, setEnvoi] = useState(false);
-  const [onglet, setOnglet] = useState("activite"), [message, setMessage] = useState("");
-  const [mode, setMode] = useState("creer"), [creation, setCreation] = useState("site"), [idee, setIdee] = useState("");
+  const { ws, session } = useWs();
+  const [missions, setMissions] = useState([]), [compteur, setCompteur] = useState(null), [projet, setProjet] = useState(undefined), [connecteurs, setConnecteurs] = useState(null);
+  const [texte, setTexte] = useState(""), [raccourci, setRaccourci] = useState(null), [pas, setPas] = useState(2), [envoi, setEnvoi] = useState(false), [pj, setPj] = useState([]);
+  const [ouvert, setOuvert] = useState("valider"), [occupe, setOccupe] = useState(false);
   const [visite, setVisite] = useState(() => { try { return localStorage.getItem(VISITE) ? -1 : 0; } catch { return -1; } });
-  const refLanceur = useRef(null), refDock = useRef(null), refPanneau = useRef(null), refValider = useRef(null), refObjectif = useRef(null);
+  // « Pendant ton absence » : ce qui a bougé depuis la dernière ouverture du bureau
+  const [depuis] = useState(() => { try { return Number(localStorage.getItem("bingoo-bureau-derniere") || 0); } catch { return 0; } });
+  useEffect(() => { const t = setTimeout(() => { try { localStorage.setItem("bingoo-bureau-derniere", String(Date.now())); } catch { /* rien */ } }, 5000); return () => clearTimeout(t); }, []);
+  const refBarre = useRef(null), refDock = useRef(null), refPanneau = useRef(null), refZone = useRef(null), refFichier = useRef(null), refImage = useRef(null);
 
   const charger = useCallback(() => {
     supabase.from("mingoo_missions_v2").select("id, kind, objective, state, steps_done, max_steps, journal, results, created_at, updated_at")
@@ -87,220 +118,259 @@ export default function Bureau() {
     let q = supabase.from("saas_apps").select("id, slug, statut, spec->nom, spec->type, spec->pitch, spec->site->metier").eq("workspace_id", ws.id).not("statut", "in", "(remplace,retire)");
     q = choisi ? q.eq("id", choisi) : q.order("at", { ascending: false });
     q.limit(1).then(({ data }) => setProjet(data?.[0] ?? null), () => setProjet(null));
+    fn("v/connecteurs", { workspace_id: ws.id }).then((x) => setConnecteurs(x.connecteurs ?? []), () => setConnecteurs([]));
   }, [ws.id]);
 
+  const r = useMemo(() => {
+    const tous = (k) => missions.flatMap((m) => (m.results?.[k] ?? []).map((x, i) => ({ ...x, m, i })));
+    return {
+      prospects: tous("prospects"), fournisseurs: tous("fournisseurs"),
+      valider: tous("demandes").filter((d) => d.statut === "a_valider"),
+      pistes: [...tous("opportunites").map((o) => ({ titre: o.titre, detail: o.score != null ? `${o.score}/100` : "", source: o.source })),
+        ...tous("signaux").map((s) => ({ titre: s.title, detail: [s.company, s.why].filter(Boolean).join(" · "), source: s.url }))],
+      enCours: missions.filter((m) => ["active", "pause"].includes(m.state)),
+      absence: (() => { const recents = missions.filter((m) => new Date(m.updated_at).getTime() > depuis);
+        const n = (k, f = () => true) => recents.reduce((t, m) => t + (m.results?.[k] ?? []).filter(f).length, 0);
+        return { prospects: n("prospects"), fournisseurs: n("fournisseurs"), messages: n("demandes", (d) => d.statut === "a_valider"), pistes: n("opportunites") + n("signaux"), terminees: recents.filter((m) => m.state === "terminee").length }; })(),
+      finies: missions.filter((m) => m.state === "terminee").length,
+    };
+  }, [missions, depuis]);
   const max = compteur?.missions?.duree_max_heures || 72;
   const pasPossibles = PAS.filter((h) => h <= max);
   const heures = pasPossibles[Math.min(pas, pasPossibles.length - 1)] ?? 1;
   const comprises = compteur?.missions?.comprises !== false;
-  const aValider = useMemo(() => missions.flatMap((m) => (m.results?.demandes ?? []).map((d, i) => ({ ...d, m, i })).filter((d) => d.statut === "a_valider")), [missions]);
-  const enCours = missions.filter((m) => ["active", "pause"].includes(m.state)), finies = missions.filter((m) => !["active", "pause"].includes(m.state));
-  const choix = TRAVAUX.find((t) => t.kind === travail) ?? TRAVAUX[0];
+  const choix = RACCOURCIS.find((x) => x.id === raccourci) ?? null;
   const nomProjet = projet?.nom || projet?.metier || null;
+  const enLigne = projet?.slug && ["pret", "ouvert"].includes(projet.statut);
 
-  const versMingoo = (texte) => { try { localStorage.setItem("bingoo-mingoo-attente", JSON.stringify({ texte, at: Date.now() })); } catch { /* stockage indisponible */ } nav("/explorer/mingoo"); };
-  const choixCreation = CREATIONS.find((c) => c.type === creation) ?? CREATIONS[0];
-  const creer = () => { if (idee.trim().length < 5) { toast("Décris ton idée en une phrase.", "bad"); refObjectif.current?.focus(); return; } versMingoo(choixCreation.debut + idee.trim()); };
-  const choisirCreation = (type) => { setMode("creer"); setCreation(type); refLanceur.current?.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => refObjectif.current?.focus(), 300); };
-  const choisirTravail = (kind, texte = "") => { setMode("travail"); setTravail(kind); if (texte) setObjectif(texte); refLanceur.current?.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => refObjectif.current?.focus(), 300); };
-  const lancer = async () => {
-    if (!comprises) { nav("/abonnement"); return; }
-    if (objectif.trim().length < 5) { toast("Dis à Mingoo ce qu'il doit chercher, en une phrase.", "bad"); refObjectif.current?.focus(); return; }
-    setEnvoi(true);
-    try {
-      const r = await fn("v/lancer", { workspace_id: ws.id, kind: travail, objectif, heures });
-      toast(`Mingoo se met au travail pour ${duree(r.heures)}. Tu le suis à droite.`, "good");
-      setObjectif(""); setOnglet("activite"); charger();
-    } catch (e) { toast(e?.message ?? "Mission non lancée.", "bad"); }
-    finally { setEnvoi(false); }
+  const prenom = String(session?.user?.user_metadata?.first_name ?? session?.user?.user_metadata?.full_name ?? session?.user?.user_metadata?.name ?? "").trim().split(/\s+/)[0] ?? "";
+  const resume = (() => { const a = r.absence, bouts = [];
+    if (a.prospects) bouts.push(`${a.prospects} prospect${a.prospects > 1 ? "s" : ""} trouvé${a.prospects > 1 ? "s" : ""}`);
+    if (a.fournisseurs) bouts.push(`${a.fournisseurs} fournisseur${a.fournisseurs > 1 ? "s" : ""} comparé${a.fournisseurs > 1 ? "s" : ""}`);
+    if (a.pistes) bouts.push(`${a.pistes} opportunité${a.pistes > 1 ? "s" : ""}`);
+    if (a.messages) bouts.push(`${a.messages} message${a.messages > 1 ? "s" : ""} à valider`);
+    if (a.terminees) bouts.push(`${a.terminees} mission${a.terminees > 1 ? "s" : ""} terminée${a.terminees > 1 ? "s" : ""}`);
+    return bouts.length ? `Pendant ton absence : ${bouts.join(", ")}.` : r.enCours.length ? `${r.enCours.length} mission${r.enCours.length > 1 ? "s" : ""} en cours : je te montre les résultats dès qu'ils arrivent.` : "Rien de neuf depuis ta dernière visite. Dis-moi ce qu'on fait aujourd'hui."; })();
+  const salut = (() => { const h = new Date().getHours(); return h < 18 ? "Bonjour" : "Bonsoir"; })();
+  const versMingoo = (t, pieces = []) => { try { localStorage.setItem("bingoo-mingoo-attente", JSON.stringify({ texte: t, pieces, at: Date.now() })); } catch { /* stockage indisponible */ } nav("/explorer/mingoo"); };
+  const choisir = (id) => {
+    const c = RACCOURCIS.find((x) => x.id === id);
+    setRaccourci(raccourci === id ? null : id);
+    if (c?.debut && raccourci !== id && !texte.trim()) setTexte(c.debut);
+    setTimeout(() => { const z = refZone.current; if (z) { z.focus(); z.setSelectionRange(z.value.length, z.value.length); } }, 0);
   };
-  const ecrire = (e) => {
-    e.preventDefault(); const t = message.trim(); if (!t) return; versMingoo(t);
+  const ajouterFichiers = async (files) => {
+    const liste = [...files].slice(0, Math.max(0, 4 - pj.length));
+    if (files.length > liste.length) toast("4 fichiers au maximum", "bad");
+    for (const f of liste) {
+      const type = typeDe(f), cle = Math.random().toString(36).slice(2);
+      setPj((x) => [...x, { cle, name: f.name, type, size: f.size, statut: "envoi" }]);
+      const maj = (o) => setPj((x) => x.map((p) => (p.cle === cle ? { ...p, ...o } : p)));
+      try {
+        if (f.size > 10 * 1024 * 1024) throw new Error("10 Mo au maximum.");
+        const a = await fn("a/pj", { workspace_id: ws.id, name: f.name, type, size: f.size });
+        const { error } = await supabase.storage.from("mingoo-pj").uploadToSignedUrl(a.path, a.token, f, { contentType: type });
+        if (error) throw new Error("Envoi du fichier impossible, réessaie.");
+        maj({ statut: "ok", path: a.path });
+      } catch (e) { maj({ statut: "erreur" }); toast(`${f.name} : ${e.message}`, "bad"); }
+    }
+  };
+  const envoyer = async (e) => {
+    e?.preventDefault();
+    const t = texte.trim();
+    if (pj.some((p) => p.statut === "envoi")) { toast("Fichier en cours d'envoi…", "bad"); return; }
+    if (choix?.mission) {
+      if (!comprises) { nav("/abonnement"); return; }
+      if (t.length < 5) { toast("Dis à Mingoo ce qu'il doit chercher, en une phrase.", "bad"); refZone.current?.focus(); return; }
+      setEnvoi(true);
+      try {
+        const x = await fn("v/lancer", { workspace_id: ws.id, kind: choix.id, objectif: t, heures });
+        toast(`Mingoo se met au travail pour ${duree(x.heures)}. Les résultats arrivent à droite.`, "good");
+        setTexte(""); setRaccourci(null); charger();
+      } catch (x) { toast(x?.message ?? "Mission non lancée.", "bad"); }
+      finally { setEnvoi(false); }
+      return;
+    }
+    const pieces = pj.filter((p) => p.statut === "ok").map(({ path, name, type, size }) => ({ path, name, type, size }));
+    if (!t && !pieces.length) { refZone.current?.focus(); return; }
+    versMingoo(t, pieces);
+  };
+  const decider = async (d, action) => {
+    setOccupe(true);
+    try { await fn("v/demande", { workspace_id: ws.id, mission_id: d.m.id, index: d.i, action }); toast(action === "valider" ? "Validé : tu peux l'envoyer depuis Mon activité." : "Refusé.", "good"); charger(); }
+    catch (x) { toast(x?.message ?? "Action impossible.", "bad"); }
+    finally { setOccupe(false); }
   };
   const finirVisite = () => { try { localStorage.setItem(VISITE, "1"); } catch { /* rien */ } setVisite(-1); };
 
-  // Rangée d'applications, rangée comme Bingoo! : Mingoo | Créer | Faire travailler Mingoo | Suivre
+  // Mingoo | Créer | Faire travailler Mingoo | Suivre — seulement ce que Bingoo! sait faire
   const APPS = [
-    ["Mingoo", P.mingoo, "#1765E8", () => nav("/explorer/mingoo")],
+    ["Mingoo", P.mingoo, "#4C8DFF", "#1752D6", () => nav("/explorer/mingoo")],
     null,
-    ["Site web", P.site, "#7C4DFF", () => choisirCreation("site")],
-    ["SaaS", P.saas, "#9333EA", () => choisirCreation("saas")],
-    ["Vidéo", P.videos, "#EF4444", () => choisirCreation("video")],
-    ["Studio", P.studio, "#6D28D9", () => nav("/explorer/atelier")],
-    ["Modèles", P.modeles, "#F59E0B", () => nav("/explorer/modeles")],
+    ["Explorer", P.explorer, "#38BDF8", "#0369A1", () => nav("/explorer/decouvrir")],
+    ["Studio", P.studio, "#A78BFA", "#6D28D9", () => nav("/explorer/atelier")],
+    ["Vidéo", P.video, "#FB7185", "#BE123C", () => nav("/explorer/motion")],
+    ["Modèles", P.modeles, "#FBBF24", "#B45309", () => nav("/explorer/modeles")],
     null,
-    ["Clients", P.prospection, "#0EA5E9", () => choisirTravail("prospection")],
-    ["Fournisseurs", P.fournisseurs, "#14B8A6", () => choisirTravail("fournisseurs")],
-    ["Publicités", P.publicites, "#F97316", () => choisirTravail("publicites")],
-    ["Veille", P.espion, "#64748B", () => choisirTravail("espion")],
+    ["Clients", P.prospection, "#22D3EE", "#0E7490", () => choisir("prospection")],
+    ["Fournisseurs", P.fournisseurs, "#2DD4BF", "#0F766E", () => choisir("fournisseurs")],
+    ["Publicités", P.publicites, "#FDBA74", "#C2410C", () => choisir("publicites")],
+    ["Opportunités", P.opportunites, "#FDE047", "#CA8A04", () => choisir("opportunites")],
+    ["Veille", P.espion, "#94A3B8", "#334155", () => choisir("espion")],
     null,
-    ["Projets", P.projets, "#3B82F6", () => nav("/explorer/projets")],
-    ["Activité", P.activite, "#A16207", () => nav("/explorer/activite")],
-    ["À valider", P.valider, "#6366F1", () => nav("/explorer/activite"), aValider.length],
+    ["Impact", P.impact, "#4ADE80", "#15803D", () => versMingoo("Bilan Impact sur 7 jours")],
+    ["Intégrations", P.integrations, "#CBD5E1", "#475569", () => nav("/explorer/connecteur")],
+    ["Projets", P.projets, "#60A5FA", "#1D4ED8", () => nav("/explorer/projets")],
+    ["À valider", P.valider, "#818CF8", "#4338CA", () => nav("/explorer/activite"), r.valider.length],
   ];
   const ETAPES = [
-    [refLanceur, "Voici mon poste de travail. Décris ce que tu veux créer, ou dis-moi quoi faire et combien de temps : je travaille pendant ton absence, sans dépasser le budget de ton offre."],
-    [refDock, "Mes applications : créer (site, SaaS, vidéo, Studio), me faire travailler (clients, fournisseurs, publicités, veille) et suivre (projets, activité, à valider)."],
-    [refPanneau, "Ici, tu vois ce que je fais en direct, ce que j'ai terminé et ce que je te propose ensuite."],
-    [refValider, "Tout ce qui part en ton nom t'attend ici. Je n'envoie jamais rien sans ton accord."],
-  ];
-  const suggestions = [
-    nomProjet ? [`Trouver 5 clients pour ${nomProjet}`, "prospection", `5 clients pour ${nomProjet}${projet?.metier ? ` (${projet.metier})` : ""}`] : ["Trouver mes 5 premiers clients", "prospection", "5 premiers clients pour mon activité"],
-    ["Comparer 3 fournisseurs", "fournisseurs", ""],
-    ...(projet === null ? [] : [["Créer la vidéo de présentation", "video", ""]]),
-    ["Surveiller mes concurrents cette semaine", "espion", "ce qui change chez mes concurrents cette semaine"],
+    [refBarre, "Parle-moi ici : à l'écrit, à la voix, avec des fichiers ou des images de référence. Les raccourcis préparent une création ou me mettent au travail pour une durée donnée."],
+    [refDock, "Mes applications : Explorer, Studio, Vidéo, Clients, Fournisseurs, Publicités, Veille, Impact… Chacune ouvre le bon outil."],
+    [refPanneau, "Ici, ce que j'ai trouvé pour toi : prospects, fournisseurs, opportunités. Tout ce qui part en ton nom t'attend dans « à valider » : je n'envoie rien sans ton accord."],
   ];
 
   return (
-    <div className="flex w-full flex-col gap-4 py-3 lg:flex-row">
-      {/* Le bureau */}
-      <div className="relative min-w-0 flex-1 overflow-hidden rounded-[26px] border border-white/40 shadow-[0_30px_80px_-50px_rgba(0,30,80,.6)]" style={{ background: CIEL }}>
-        <div className="absolute inset-0 bg-gradient-to-b from-[#0B3F8F]/10 via-transparent to-[#0B3F8F]/25" aria-hidden />
-        <div className="relative flex min-h-[640px] flex-col p-4 sm:p-6">
-          <div className="flex items-center justify-between">
-            <button onClick={() => setVisite(0)} className="rounded-full bg-white/70 px-3.5 py-1.5 text-[13.5px] font-semibold text-[#0B3F8F] backdrop-blur-md hover:bg-white/90">Comment ça marche</button>
-            <span className="rounded-full bg-white/60 px-3 py-1 text-[13px] text-[#0B1B33] backdrop-blur-md">{new Date().toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })}</span>
+    <div className="flex w-full flex-col gap-4 py-3">
+      <div className="relative overflow-hidden rounded-[28px] border border-white/40 shadow-[0_30px_80px_-50px_rgba(0,30,80,.6)]" style={{ background: CIEL }}>
+        <div className="absolute inset-0 bg-gradient-to-b from-[#0B3F8F]/20 via-transparent to-[#0B3F8F]/30" aria-hidden />
+        <div className="relative grid gap-5 p-4 sm:p-6 lg:grid-cols-[1fr_340px] 2xl:grid-cols-[280px_1fr_360px]">
+          {/* Mon entreprise : le projet en ligne, les intégrations, l'impact */}
+          <div className="order-3 grid content-start gap-3 lg:col-span-2 lg:grid-cols-3 2xl:order-none 2xl:col-span-1 2xl:grid-cols-1">
+            <section className="overflow-hidden rounded-[22px] bg-white/95 shadow-[0_24px_60px_-30px_rgba(0,30,80,.6)] backdrop-blur-md">
+              <div className="flex items-center justify-between px-4 pt-3.5"><h2 className="text-[16px] font-semibold text-[#0B1B33]">Mon entreprise</h2>
+                <button onClick={() => nav(projet ? "/explorer/atelier" : "/explorer/idee")} className="text-[13.5px] font-semibold text-[#1765E8]">{projet ? "Studio" : "Créer"}</button></div>
+              <p className="px-4 text-[14px] font-medium text-[#3A4A60]">{nomProjet ?? "Pas encore de projet"}</p>
+              {enLigne ? <a href={`/s/${projet.slug}`} target="_blank" rel="noopener noreferrer" className="relative mx-4 mb-4 mt-2.5 block aspect-[4/3] overflow-hidden rounded-xl border border-[#E3E8F0] bg-[#F2F6FC]">
+                <iframe title={`Aperçu de ${nomProjet}`} src={`${window.location.origin}/#/app/${projet.slug}`} loading="lazy" tabIndex={-1} aria-hidden className="pointer-events-none absolute left-0 top-0 h-[400%] w-[400%] origin-top-left scale-[.25] border-0" />
+                <span className="absolute bottom-2 left-1/2 max-w-[92%] -translate-x-1/2 truncate rounded-full bg-[#0B1B33] px-2.5 py-1 text-[12.5px] font-semibold text-white">● en ligne</span>
+              </a> : <p className="px-4 pb-4 pt-1.5 text-[14px] text-[#5B6B80]">{projet ? "Pas encore en ligne : termine-le dans le Studio." : "Décris ton idée à Mingoo : il crée ton site, ton SaaS ou ta vidéo."}</p>}
+            </section>
+            <section className="rounded-[22px] bg-white/95 p-4 shadow-[0_24px_60px_-30px_rgba(0,30,80,.6)] backdrop-blur-md">
+              <div className="flex items-center justify-between"><h2 className="text-[16px] font-semibold text-[#0B1B33]">Intégrations</h2><button onClick={() => nav("/explorer/connecteur")} className="text-[13.5px] font-semibold text-[#1765E8]">Gérer</button></div>
+              <p className="mt-1.5 text-[14px] text-[#3A4A60]">{connecteurs === null ? "…" : (() => { const c = connecteurs.filter((x) => x.connecte); return c.length ? `Connecté : ${c.map((x) => x.nom ?? x.id).join(", ")}` : "Aucune boîte mail connectée : connecte-la pour envoyer tes messages validés."; })()}</p>
+            </section>
+            <section className="rounded-[22px] bg-white/95 p-4 shadow-[0_24px_60px_-30px_rgba(0,30,80,.6)] backdrop-blur-md">
+              <h2 className="text-[16px] font-semibold text-[#0B1B33]">Impact</h2>
+              <p className="mt-1.5 text-[14px] text-[#3A4A60]">Ce que tes actions ont rapporté cette semaine.</p>
+              <button onClick={() => versMingoo("Bilan Impact sur 7 jours")} className="mt-2.5 rounded-lg bg-[#0B1B33] px-3 py-1.5 text-[13.5px] font-semibold text-white">Voir le bilan</button>
+            </section>
           </div>
 
-          <div className="mt-5 grid flex-1 items-start gap-5 xl:grid-cols-[240px_1fr]">
-            {/* Le projet */}
-            {projet ? (
-              <div className="rounded-2xl bg-white/85 p-4 text-[#0B1B33] shadow-[0_12px_40px_-24px_rgba(0,30,80,.5)] backdrop-blur-md">
-                <p className="text-[12.5px] font-semibold uppercase tracking-wide text-[#5B6B80]">Mon projet</p>
-                <p className="mt-1 text-[17px] font-semibold leading-snug">{nomProjet}</p>
-                {projet.pitch && <p className="mt-2 line-clamp-5 text-[14px] leading-relaxed text-[#3A4A60]">{projet.pitch}</p>}
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <button onClick={() => nav("/explorer/atelier")} className="rounded-lg bg-[#0B1B33] px-3 py-1.5 text-[13px] font-semibold text-white">Ouvrir dans le Studio</button>
-                  {projet.slug && ["pret", "ouvert"].includes(projet.statut) && <a href={`/s/${projet.slug}`} target="_blank" rel="noopener noreferrer" className="rounded-lg border border-[#0B1B33]/15 px-3 py-1.5 text-[13px] font-semibold">Voir en ligne ↗</a>}
+          {/* Mingoo, point d'entrée */}
+          <div className="flex min-w-0 flex-col">
+            <div className="flex items-center justify-between">
+              <button onClick={() => setVisite(0)} className="rounded-full bg-[#0B1B33]/55 px-3.5 py-1.5 text-[14px] font-semibold text-white backdrop-blur-md hover:bg-[#0B1B33]/70">Comment ça marche</button>
+              <span className="rounded-full bg-[#0B1B33]/55 px-3 py-1.5 text-[14px] font-medium text-white backdrop-blur-md">{new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</span>
+            </div>
+            <div className="mx-auto flex w-full max-w-[720px] flex-1 flex-col justify-center py-8">
+              <div className="mx-auto grid h-20 w-20 place-items-center rounded-[26px] bg-white/25 shadow-[0_20px_50px_-20px_rgba(0,30,80,.6)] ring-1 ring-white/50 backdrop-blur-md"><Logo height={60} /></div>
+              <h1 className="mt-5 text-center text-[30px] font-semibold leading-tight tracking-[-.02em] text-white drop-shadow-[0_2px_10px_rgba(0,30,80,.45)] sm:text-[38px]">{salut}{prenom ? ` ${prenom}` : ""}.</h1>
+              <p className="mx-auto mt-2 max-w-[560px] text-center text-[16.5px] font-medium leading-snug text-white drop-shadow-[0_1px_6px_rgba(0,30,80,.5)]">{resume}</p>
+              <form ref={refBarre} onSubmit={envoyer} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (e.dataTransfer.files?.length) ajouterFichiers(e.dataTransfer.files); }}
+                className="mt-6 rounded-[24px] bg-white p-2.5 shadow-[0_24px_60px_-24px_rgba(0,30,80,.65)]">
+                {pj.length > 0 && <div className="flex flex-wrap gap-1.5 px-2 pt-1">{pj.map((p) => (
+                  <span key={p.cle} className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[13px] ${p.statut === "erreur" ? "border-rose-300 text-rose-700" : "border-[#D9E1EC] text-[#0B1B33]"}`}>
+                    {p.type.startsWith("image/") ? "Image" : "Fichier"} · {p.name.slice(0, 24)}{p.statut === "envoi" ? " …" : ""}
+                    <button type="button" onClick={() => setPj((x) => x.filter((y) => y.cle !== p.cle))} aria-label={`Retirer ${p.name}`} className="text-[#8A96A8] hover:text-[#0B1B33]">✕</button>
+                  </span>))}</div>}
+                <label className="sr-only" htmlFor="bureau-texte">Message à Mingoo</label>
+                <textarea id="bureau-texte" ref={refZone} value={texte} onChange={(e) => setTexte(e.target.value)} rows={2} maxLength={8000}
+                  onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) envoyer(e); }}
+                  placeholder={choix?.aide ?? "Demande n'importe quoi à Mingoo : créer, chercher, trouver des clients…"}
+                  className="block max-h-[200px] min-h-[64px] w-full resize-none border-0 bg-transparent px-3 py-2.5 text-[17px] leading-snug text-[#0B1B33] outline-none placeholder:text-[#8A96A8]" />
+                <div className="flex flex-wrap items-center gap-2 px-1">
+                  <input ref={refFichier} type="file" multiple accept={ACCEPT} className="hidden" onChange={(e) => { if (e.target.files?.length) ajouterFichiers(e.target.files); e.target.value = ""; }} />
+                  <input ref={refImage} type="file" multiple accept="image/*" className="hidden" onChange={(e) => { if (e.target.files?.length) ajouterFichiers(e.target.files); e.target.value = ""; }} />
+                  <button type="button" onClick={() => refFichier.current?.click()} title="Joindre des fichiers (PDF, Word, Excel, texte)" aria-label="Joindre des fichiers" className="grid h-10 w-10 place-items-center rounded-full border border-[#D9E1EC] text-[#3A4A60] hover:bg-[#F2F6FC]"><Picto d={P.trombone} className="h-5 w-5" /></button>
+                  <button type="button" onClick={() => refImage.current?.click()} title="Ajouter une image de référence (style, exemple, capture)" className="flex h-10 items-center gap-1.5 rounded-full border border-[#D9E1EC] px-3 text-[14px] font-medium text-[#3A4A60] hover:bg-[#F2F6FC]"><Picto d={P.image} className="h-5 w-5" />Référence visuelle</button>
+                  <VoixStudio dernier={null} ajouter={(t) => setTexte((s) => (s ? s + " " : "") + t)} />
+                  <button type="submit" disabled={envoi} aria-label={choix?.mission ? "Lancer la mission" : "Envoyer à Mingoo"} className="ml-auto grid h-11 min-w-11 place-items-center rounded-full bg-[#0B1B33] px-3 text-[15px] font-semibold text-white hover:bg-[#1A2B45] disabled:opacity-50">
+                    {choix?.mission ? (envoi ? "Lancement…" : comprises ? "Mettre Mingoo au travail" : "Choisir une offre") : "↑"}
+                  </button>
                 </div>
-              </div>
-            ) : projet === null ? (
-              <button onClick={() => nav("/explorer/idee")} className="rounded-2xl bg-white/85 p-4 text-left text-[#0B1B33] backdrop-blur-md hover:bg-white">
-                <p className="text-[12.5px] font-semibold uppercase tracking-wide text-[#5B6B80]">Mon projet</p>
-                <p className="mt-1 text-[16px] font-semibold">Pas encore de projet</p>
-                <p className="mt-1 text-[14px] text-[#3A4A60]">Décris ton idée : Mingoo crée ton site, ton logo et ton plan.</p>
-              </button>
-            ) : <div className="h-40 animate-pulse rounded-2xl bg-white/50" />}
-
-            {/* Mettre Mingoo au travail */}
-            <div ref={refLanceur} className="mx-auto w-full max-w-[520px] rounded-[24px] bg-[#0B1B33]/90 p-5 text-white shadow-[0_30px_70px_-30px_rgba(0,20,60,.8)] backdrop-blur-md sm:p-6">
-              <div className="flex justify-center"><Logo height={44} /></div>
-              <div className="mx-auto mt-4 grid max-w-[340px] grid-cols-2 rounded-full bg-white/10 p-1" role="tablist" aria-label="Que faire ?">
-                {[["creer", "Créer"], ["travail", "Faire travailler Mingoo"]].map(([k, l]) => (
-                  <button key={k} role="tab" aria-selected={mode === k} onClick={() => setMode(k)} className={`rounded-full px-3 py-2 text-[14px] font-semibold transition ${mode === k ? "bg-white text-[#0B1B33]" : "text-white/80 hover:text-white"}`}>{l}</button>
+                {choix?.mission && (
+                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-[#F2F6FC] px-4 py-3">
+                    <span className="text-[14.5px] text-[#0B1B33]">Mingoo travaille pendant <strong>{duree(heures)}</strong></span>
+                    <input type="range" min={0} max={pasPossibles.length - 1} step={1} value={Math.min(pas, pasPossibles.length - 1)} onChange={(e) => setPas(Number(e.target.value))}
+                      aria-label="Durée du travail" aria-valuetext={duree(heures)} className="min-w-[160px] flex-1 accent-[#1765E8]" />
+                    <span className="text-[13.5px] text-[#3A4A60]">{compteur?.missions?.comprises ? `au plus ${eur(compteur.missions.plafond_par_mission_eur)} d'IA · ` : ""}rien n'est envoyé sans ton accord</span>
+                  </div>
+                )}
+              </form>
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                {RACCOURCIS.map((c) => (
+                  <button key={c.id} onClick={() => choisir(c.id)} aria-pressed={raccourci === c.id}
+                    className={`rounded-full px-3.5 py-2 text-[14px] font-semibold shadow-[0_8px_20px_-12px_rgba(0,20,60,.7)] backdrop-blur-md transition ${raccourci === c.id ? "bg-white text-[#0B1B33]" : "bg-[#0B1B33]/55 text-white hover:bg-[#0B1B33]/75"}`}>{c.titre}</button>
                 ))}
               </div>
-              {mode === "creer" ? <>
-                <p className="mt-4 text-center text-[14px] text-white/75">Qu'est-ce qu'on crée ?</p>
-                <div className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:justify-center sm:overflow-visible" role="radiogroup" aria-label="Type de création">
-                  {CREATIONS.map((c) => (
-                    <button key={c.type} role="radio" aria-checked={creation === c.type} onClick={() => setCreation(c.type)}
-                      className={`shrink-0 rounded-full px-3 py-1.5 text-[13.5px] font-medium transition ${creation === c.type ? "bg-white text-[#0B1B33]" : "bg-white/10 text-white hover:bg-white/20"}`}>{c.titre}</button>
-                  ))}
-                </div>
-                <label className="sr-only" htmlFor="bureau-idee">Décris ton idée</label>
-                <textarea id="bureau-idee" ref={refObjectif} value={idee} onChange={(e) => setIdee(e.target.value)} rows={3} maxLength={600} placeholder={choixCreation.aide}
-                  onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); creer(); } }}
-                  className="mt-4 w-full resize-none rounded-xl border border-white/15 bg-white/[.06] px-3.5 py-2.5 text-[15px] text-white placeholder:text-white/45 focus:border-white/40 focus:outline-none" />
-                <button onClick={creer} className="mt-4 w-full rounded-full bg-white py-3.5 text-[16px] font-semibold text-[#0B1B33] transition hover:bg-white/90">Créer avec Mingoo</button>
-                <p className="mt-3 text-center text-[13px] text-white/65">Mingoo te pose les questions utiles, puis construit {choixCreation.type === "video" ? "ta vidéo" : `ton ${choixCreation.titre.toLowerCase()}`} dans le Studio.</p>
-              </> : <>
-              <p className="mt-4 text-center text-[14px] text-white/75">Que dois-je faire pour toi ?</p>
-              <div className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:justify-center sm:overflow-visible" role="radiogroup" aria-label="Type de travail">
-                {TRAVAUX.map((t) => (
-                  <button key={t.kind} role="radio" aria-checked={travail === t.kind} onClick={() => setTravail(t.kind)}
-                    className={`shrink-0 rounded-full px-3 py-1.5 text-[13.5px] font-medium transition ${travail === t.kind ? "bg-white text-[#0B1B33]" : "bg-white/10 text-white hover:bg-white/20"}`}>{t.titre}</button>
-                ))}
-              </div>
-              <label className="sr-only" htmlFor="bureau-objectif">Précise en une phrase</label>
-              <textarea id="bureau-objectif" ref={mode === "travail" ? refObjectif : undefined} value={objectif} onChange={(e) => setObjectif(e.target.value)} rows={2} maxLength={300} placeholder={choix.aide}
-                className="mt-4 w-full resize-none rounded-xl border border-white/15 bg-white/[.06] px-3.5 py-2.5 text-[15px] text-white placeholder:text-white/45 focus:border-white/40 focus:outline-none" />
-              <p className="mt-4 text-center text-[14px] text-white/75">Travailler pendant</p>
-              <p className="text-center text-[34px] font-bold leading-tight">{duree(heures)}</p>
-              <input type="range" min={0} max={pasPossibles.length - 1} step={1} value={Math.min(pas, pasPossibles.length - 1)} onChange={(e) => setPas(Number(e.target.value))}
-                aria-label="Durée du travail" aria-valuetext={duree(heures)} className="mt-3 w-full accent-white" />
-              <button onClick={lancer} disabled={envoi} className="mt-4 w-full rounded-full bg-white py-3.5 text-[16px] font-semibold text-[#0B1B33] transition hover:bg-white/90 disabled:opacity-60">
-                {!comprises ? "Choisir une offre pour lancer Mingoo" : envoi ? "Lancement…" : "Mettre Mingoo au travail"}
-              </button>
-              <p className="mt-3 text-center text-[13px] text-white/65">{comprises && compteur?.missions ? `Au plus ${String(compteur.missions.plafond_par_mission_eur.toFixed(2)).replace(".", ",")} € d'IA pour cette mission · ` : ""}Je te demande toujours avant d'envoyer quoi que ce soit.</p>
-              </>}
             </div>
           </div>
 
-          {/* Les applications */}
-          <div ref={refDock} className="mx-auto mt-6 flex max-w-full flex-wrap items-end justify-center gap-x-1 gap-y-2 rounded-[22px] bg-white/60 px-3 py-2.5 shadow-[0_12px_40px_-20px_rgba(0,30,80,.5)] backdrop-blur-xl">
-            {APPS.map((a, i) => a === null ? <span key={i} className="mx-0.5 hidden h-10 w-px shrink-0 self-center bg-[#0B1B33]/15 sm:block" aria-hidden /> : (
-              <button key={a[0]} ref={a[0] === "À valider" ? refValider : undefined} onClick={a[3]} className="group relative flex w-[68px] shrink-0 flex-col items-center gap-1.5 rounded-xl px-1 py-1 hover:bg-white/50">
-                <span className="grid h-12 w-12 place-items-center rounded-[14px] text-white shadow-[inset_0_1px_0_rgba(255,255,255,.35),0_6px_14px_-6px_rgba(0,0,0,.45)] transition group-hover:-translate-y-0.5" style={{ background: `linear-gradient(160deg, ${a[2]}, ${a[2]}CC)` }}><Picto d={a[1]} /></span>
-                <span className="text-center text-[12px] font-medium leading-tight text-[#0B1B33]">{a[0]}</span>
-                {!!a[4] && <span className="absolute right-2 top-0 grid h-5 min-w-5 place-items-center rounded-full bg-[#E5484D] px-1 text-[11px] font-bold text-white">{a[4]}</span>}
-              </button>
-            ))}
-          </div>
+          {/* Ce que Mingoo a trouvé : le cœur de la valeur */}
+          <aside ref={refPanneau} className="flex min-h-0 flex-col rounded-[22px] bg-white/95 p-4 shadow-[0_24px_60px_-30px_rgba(0,30,80,.6)] backdrop-blur-md">
+            <h2 className="text-[18px] font-semibold text-[#0B1B33]">Ce que Mingoo a trouvé</h2>
+            <p className="text-[13.5px] text-[#5B6B80]">{r.enCours.length ? `${r.enCours.length} mission${r.enCours.length > 1 ? "s" : ""} en cours · ` : ""}{r.finies} terminée{r.finies > 1 ? "s" : ""}</p>
+            <ul className="mt-3 space-y-2 overflow-y-auto">
+              <Ligne couleur="#F59E0B" n={r.valider.length} libelle={`message${r.valider.length > 1 ? "s" : ""} à valider`} ouvert={ouvert === "valider"} basculer={() => setOuvert(ouvert === "valider" ? null : "valider")}>
+                {r.valider.slice(0, 4).map((d) => (
+                  <div key={`${d.m.id}-${d.i}`} className="border-b border-[#EEF2F7] py-2.5 last:border-0">
+                    <p className="text-[14px] font-semibold text-[#0B1B33]">{d.fournisseur}{!d.contact && <span className="ml-1.5 font-normal text-amber-700">· pas d'e-mail public</span>}</p>
+                    <p className="line-clamp-2 text-[13.5px] text-[#3A4A60]">{d.objet}</p>
+                    <div className="mt-1.5 flex gap-2">
+                      <button disabled={occupe} onClick={() => decider(d, "valider")} className="rounded-lg bg-[#0B1B33] px-3 py-1.5 text-[13px] font-semibold text-white disabled:opacity-50">Valider</button>
+                      <button disabled={occupe} onClick={() => decider(d, "refuser")} className="rounded-lg border border-[#D9E1EC] px-3 py-1.5 text-[13px] font-semibold text-[#0B1B33] disabled:opacity-50">Refuser</button>
+                      <button onClick={() => nav("/explorer/activite")} className="ml-auto text-[13px] font-medium text-[#1765E8]">Lire</button>
+                    </div>
+                  </div>
+                ))}
+              </Ligne>
+              <Ligne couleur="#22C55E" n={r.prospects.length} libelle={`prospect${r.prospects.length > 1 ? "s" : ""} identifié${r.prospects.length > 1 ? "s" : ""}`} ouvert={ouvert === "prospects"} basculer={() => setOuvert(ouvert === "prospects" ? null : "prospects")}>
+                {r.prospects.slice(0, 5).map((p) => <div key={`${p.m.id}-${p.i}`} className="flex items-baseline justify-between gap-2 border-b border-[#EEF2F7] py-2 last:border-0">
+                  <div className="min-w-0"><p className="text-[14px] font-semibold text-[#0B1B33]">{p.nom}</p><p className="text-[13px] text-[#5B6B80]">{[p.ville, p.besoin, p.tarif ? `${p.tarif.prix} € HT` : null].filter(Boolean).join(" · ")}</p></div>
+                  {p.source && <a href={p.source} target="_blank" rel="noopener noreferrer" className="shrink-0 text-[12.5px] text-[#1765E8] underline">{hote(p.source)}</a>}
+                </div>)}
+              </Ligne>
+              <Ligne couleur="#14B8A6" n={r.fournisseurs.length} libelle={`fournisseur${r.fournisseurs.length > 1 ? "s" : ""} comparé${r.fournisseurs.length > 1 ? "s" : ""}`} ouvert={ouvert === "fournisseurs"} basculer={() => setOuvert(ouvert === "fournisseurs" ? null : "fournisseurs")}>
+                {r.fournisseurs.slice(0, 5).map((f) => <div key={`${f.m.id}-${f.i}`} className="flex items-baseline justify-between gap-2 border-b border-[#EEF2F7] py-2 last:border-0">
+                  <div className="min-w-0"><p className="text-[14px] font-semibold text-[#0B1B33]">{f.nom}</p><p className="text-[13px] text-[#5B6B80]">{[f.pays, f.prix_unitaire ? `${f.prix_unitaire} €/u` : null, f.moq ? `min. ${f.moq}` : null].filter(Boolean).join(" · ")}</p></div>
+                  {f.source && <a href={f.source} target="_blank" rel="noopener noreferrer" className="shrink-0 text-[12.5px] text-[#1765E8] underline">{hote(f.source)}</a>}
+                </div>)}
+              </Ligne>
+              <Ligne couleur="#3B82F6" n={r.pistes.length} libelle={`opportunité${r.pistes.length > 1 ? "s" : ""} détectée${r.pistes.length > 1 ? "s" : ""}`} ouvert={ouvert === "pistes"} basculer={() => setOuvert(ouvert === "pistes" ? null : "pistes")}>
+                {r.pistes.slice(0, 5).map((o, i) => <div key={i} className="border-b border-[#EEF2F7] py-2 last:border-0">
+                  <p className="text-[14px] font-semibold text-[#0B1B33]">{o.titre}</p><p className="text-[13px] text-[#5B6B80]">{o.detail}{o.source && <> · <a href={o.source} target="_blank" rel="noopener noreferrer" className="text-[#1765E8] underline">{hote(o.source)}</a></>}</p>
+                </div>)}
+              </Ligne>
+              <Ligne couleur="#94A3B8" n={r.enCours.length} libelle={`mission${r.enCours.length > 1 ? "s" : ""} en cours`} ouvert={ouvert === "cours"} basculer={() => setOuvert(ouvert === "cours" ? null : "cours")}>
+                {r.enCours.map((m) => <button key={m.id} onClick={() => nav("/explorer/activite")} className="block w-full border-b border-[#EEF2F7] py-2 text-left last:border-0">
+                  <p className="text-[14px] font-semibold text-[#0B1B33]">{m.objective}</p><p className="line-clamp-2 text-[13px] text-[#5B6B80]">{m.state === "pause" ? "En pause · " : `Étape ${m.steps_done} sur ${m.max_steps} · `}{m.journal?.at(-1)?.text ?? "démarrage au prochain passage"}</p>
+                </button>)}
+              </Ligne>
+              {!r.valider.length && !r.prospects.length && !r.fournisseurs.length && !r.pistes.length && !r.enCours.length &&
+                <li className="rounded-xl border border-dashed border-[#D9E1EC] px-4 py-5 text-[14.5px] text-[#5B6B80]">Rien pour l'instant. Choisis « Trouver des clients » ou « Trouver des fournisseurs » : Mingoo travaille pendant ton absence et ses résultats arrivent ici.</li>}
+            </ul>
+            <div className="mt-auto pt-4">
+              <div className="flex items-baseline justify-between text-[13.5px] text-[#3A4A60]"><span>IA du mois</span><span className="font-semibold text-[#0B1B33]">{compteur ? `${compteur.utilise_pct} % · ${eur(compteur.depense_eur)} sur ${eur(compteur.enveloppe_eur)}` : "…"}</span></div>
+              <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#E3E8F0]"><div className={`h-full rounded-full ${(compteur?.utilise_pct ?? 0) >= 90 ? "bg-[#E5484D]" : "bg-[#22C55E]"}`} style={{ width: `${compteur?.utilise_pct ?? 0}%` }} /></div>
+            </div>
+          </aside>
+
+          {/* Applications : une seule ligne */}
+          <nav ref={refDock} aria-label="Applications" className="order-2 lg:col-span-2 2xl:order-none 2xl:col-span-3">
+            <div className="mx-auto flex w-fit max-w-full items-end gap-1 overflow-x-auto rounded-[24px] bg-white/55 px-3 pb-2 pt-3 shadow-[0_16px_40px_-20px_rgba(0,30,80,.55)] ring-1 ring-white/60 backdrop-blur-xl">
+              {APPS.map((a, i) => a === null ? <span key={i} className="mx-1 mb-6 h-9 w-px shrink-0 self-center bg-[#0B1B33]/15" aria-hidden /> : (
+                <button key={a[0]} onClick={a[4]} className="group relative flex w-[66px] shrink-0 flex-col items-center gap-1.5 rounded-xl px-0.5 py-0.5">
+                  <Tuile d={a[1]} de={a[2]} a={a[3]} />
+                  <span className="whitespace-nowrap text-center text-[12.5px] font-semibold text-[#0B1B33]">{a[0]}</span>
+                  {!!a[5] && <span className="absolute right-1 top-[-4px] grid h-5 min-w-5 place-items-center rounded-full bg-[#E5484D] px-1 text-[11.5px] font-bold text-white ring-2 ring-white">{a[5]}</span>}
+                </button>
+              ))}
+            </div>
+          </nav>
         </div>
       </div>
-
-      {/* Ce que Mingoo fait */}
-      <aside ref={refPanneau} className="flex w-full shrink-0 flex-col rounded-[26px] border border-[#E3E8F0] bg-white p-5 lg:w-[340px]">
-        <p className="text-[13px] font-semibold uppercase tracking-wide text-[#5B6B80]">Tâches suggérées</p>
-        <div className="mt-2 space-y-1">
-          {suggestions.map(([titre, kind, texte]) => (
-            <button key={titre} onClick={() => (CREATIONS.some((c) => c.type === kind) ? choisirCreation(kind) : choisirTravail(kind, texte))} className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left text-[14.5px] text-[#0B1B33] hover:bg-[#F2F6FC]">
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-[#E3E8F0] text-[#1765E8]"><Picto d={P[kind] ?? P.videos} className="h-4 w-4" /></span>{titre}
-            </button>
-          ))}
-        </div>
-        <div className="mt-5 flex gap-5 border-b border-[#E3E8F0]" role="tablist">
-          {[["activite", `Activité${enCours.length ? ` (${enCours.length})` : ""}`], ["termine", "Terminé"]].map(([k, l]) => (
-            <button key={k} role="tab" aria-selected={onglet === k} onClick={() => setOnglet(k)} className={`-mb-px border-b-2 pb-2 text-[15px] font-semibold ${onglet === k ? "border-[#0B1B33] text-[#0B1B33]" : "border-transparent text-[#8A96A8]"}`}>{l}</button>
-          ))}
-        </div>
-        <ul className="mt-3 flex-1 space-y-3 overflow-y-auto">
-          {(onglet === "activite" ? enCours : finies).slice(0, 6).map((m) => (
-            <li key={m.id}>
-              <button onClick={() => nav("/explorer/activite")} className="w-full rounded-xl px-2 py-2 text-left hover:bg-[#F2F6FC]">
-                <p className="text-[14.5px] font-medium leading-snug text-[#0B1B33]">{m.objective}</p>
-                <p className="mt-0.5 line-clamp-2 text-[13px] text-[#5B6B80]">{m.state === "pause" ? "En pause · " : ""}{m.journal?.at(-1)?.text ?? "Démarrage au prochain passage (10 min au plus)."}</p>
-              </button>
-            </li>
-          ))}
-          {!(onglet === "activite" ? enCours : finies).length && <li className="px-2 py-3 text-[14px] text-[#8A96A8]">{onglet === "activite" ? "Rien en cours. Choisis un travail et une durée pour mettre Mingoo au travail." : "Les missions terminées apparaîtront ici."}</li>}
-        </ul>
-        <form onSubmit={ecrire} className="mt-4 rounded-2xl border border-[#E3E8F0] bg-[#F7F9FC] p-2">
-          <label className="sr-only" htmlFor="bureau-message">Écrire à Mingoo</label>
-          <textarea id="bureau-message" value={message} onChange={(e) => setMessage(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) ecrire(e); }} rows={2} placeholder="Écrire à Mingoo…"
-            className="block w-full resize-none border-0 bg-transparent px-2 py-1.5 text-[15px] outline-none placeholder:text-[#8A96A8]" />
-          <div className="flex justify-end"><button type="submit" aria-label="Envoyer à Mingoo" disabled={!message.trim()} className="grid h-9 w-9 place-items-center rounded-full bg-[#0B1B33] text-white disabled:opacity-40">↑</button></div>
-        </form>
-      </aside>
 
       {visite >= 0 && visite < ETAPES.length && <Bulle cible={ETAPES[visite][0]} texte={ETAPES[visite][1]} etape={visite} total={ETAPES.length} suivant={() => (visite + 1 < ETAPES.length ? setVisite(visite + 1) : finirVisite())} fermer={finirVisite} />}
-    </div>
-  );
-}
-
-export function BureauBas() {
-  const nav = useNavigate();
-  const { ws } = useWs();
-  const [c, setC] = useState(null), [n, setN] = useState(0);
-  useEffect(() => {
-    fn("v/compteur", { workspace_id: ws.id }).then(setC, () => setC(null));
-    supabase.from("mingoo_missions_v2").select("results").eq("workspace_id", ws.id).in("state", ["active", "pause", "terminee"]).limit(30)
-      .then(({ data }) => setN((data ?? []).reduce((k, m) => k + (m.results?.demandes ?? []).filter((d) => d.statut === "a_valider").length, 0)), () => {});
-  }, [ws.id]);
-  return (
-    <div className="grid gap-4 pb-6 md:grid-cols-2">
-      <button onClick={() => nav("/explorer/activite")} className="rounded-[22px] border border-[#E3E8F0] bg-white p-5 text-left hover:border-[#C9D4E4]">
-        <p className="text-[17px] font-semibold text-[#0B1B33]">À valider</p>
-        <p className="mt-2 text-[34px] font-bold text-[#0B1B33]">{n}</p>
-        <p className="text-[14px] text-[#5B6B80]">{n ? "message(s) préparé(s) par Mingoo attendent ton accord." : "Rien n'attend ton accord."}</p>
-      </button>
-      <div className="rounded-[22px] border border-[#E3E8F0] bg-white p-5">
-        <p className="text-[17px] font-semibold text-[#0B1B33]">IA du mois</p>
-        <p className="mt-2 text-[34px] font-bold text-[#0B1B33]">{c ? `${c.utilise_pct} %` : "—"}</p>
-        <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#E3E8F0]"><div className={`h-full rounded-full ${(c?.utilise_pct ?? 0) >= 90 ? "bg-[#E5484D]" : "bg-[#22C55E]"}`} style={{ width: `${c?.utilise_pct ?? 0}%` }} /></div>
-        {c && <p className="mt-2 text-[14px] text-[#5B6B80]">{String(c.depense_eur.toFixed(2)).replace(".", ",")} € sur {String(c.enveloppe_eur.toFixed(2)).replace(".", ",")} € · repart le {new Date(c.repart_le).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}</p>}
-      </div>
     </div>
   );
 }

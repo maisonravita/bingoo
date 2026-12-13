@@ -320,11 +320,8 @@ function rubriques(ws, invite, projet) { // eslint-disable-line no-unused-vars
       { items: [
         { to: "/explorer/bureau", label: "Accueil", icon: "home" },
         { to: "/explorer/mingoo", label: "Nouvelle conversation", icon: "plus", nouvelle: true },
-        { to: "/explorer/atelier", label: "Studio", icon: "spark" },
-        { to: "/explorer/activite", label: "Mon activité", icon: "pulse" },
-        { to: "/explorer/projets", label: "Mes projets", icon: "side", also: ["/explorer/mon-saas", "/explorer/reglages-saas", "/explorer/clients", "/explorer/methodes", "/explorer/video", "/explorer/tiktok", "/explorer/dossier", "/explorer/lancer", "/explorer/espace"] },
-        { to: "/explorer/motion", label: "Vidéos", icon: "video" },
-        { to: "/explorer/modeles", label: "Modèles", icon: "eye" },
+        // 13 déc. 2026 (Jean) : Studio, Mon activité, Projets, Vidéos et Modèles sont dans les applications du bureau ;
+        // la barre latérale garde les conversations, l'espace de travail et les réglages
       ] },
     ],
     bas: [],

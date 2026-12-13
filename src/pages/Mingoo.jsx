@@ -268,7 +268,12 @@ export default function Mingoo() {
     try {
       const x = JSON.parse(localStorage.getItem("bingoo-mingoo-attente") ?? "null");
       localStorage.removeItem("bingoo-mingoo-attente");
-      if (x?.texte && Date.now() - Number(x.at ?? 0) < 2 * 864e5) envoyerRef.current(x.texte);
+      const pieces = Array.isArray(x?.pieces) ? x.pieces.filter((p) => p?.path).slice(0, 4) : [];
+      if ((x?.texte || pieces.length) && Date.now() - Number(x.at ?? 0) < 2 * 864e5) {
+        // Bureau (13 déc. 2026) : fichiers et images de référence déjà envoyés, joints au premier message
+        if (pieces.length) { setPj(pieces.map((p) => ({ ...p, cle: p.path, statut: "ok" }))); setTimeout(() => envoyerRef.current(x.texte ?? ""), 60); }
+        else envoyerRef.current(x.texte);
+      }
     } catch { /* stockage indisponible */ }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 

@@ -28,7 +28,7 @@ mkdirSync(SORTIE, { recursive: true });
 
 const REF = "fbsjbnnmzazylmquzryo", WS = "11111111-1111-4111-8111-111111111111", USER = "22222222-2222-4222-8222-222222222222";
 const ilya = (h) => new Date(Date.now() - h * 3600e3).toISOString(), dans = (h) => new Date(Date.now() + h * 3600e3).toISOString();
-const user = { id: USER, aud: "authenticated", role: "authenticated", email: "demo@bingoo.fr", is_anonymous: false, app_metadata: { provider: "email" }, user_metadata: {}, created_at: ilya(500) };
+const user = { user_metadata: { first_name: "Jean" }, id: USER, aud: "authenticated", role: "authenticated", email: "demo@bingoo.fr", is_anonymous: false, app_metadata: { provider: "email" }, user_metadata: {}, created_at: ilya(500) };
 const projet = { id: "p1", slug: "atelier-demo", statut: "pret", nom: "Atelier Démo", type: "site", pitch: "Création de sites vitrines pour les restaurants et commerces lyonnais, livrés en une semaine.", metier: "création de sites" };
 const ws = { id: WS, name: "Atelier Démo", plan: "entrepreneur", onboarded: true, profile: { bilan_missions: true, mode: "explorer", type: "saas" }, created_at: ilya(400), stripe_status: "active" };
 const missions = [
@@ -66,13 +66,14 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
     if (p === "/rest/v1/workspaces") return rep([ws]);
     if (p === "/rest/v1/mingoo_missions_v2") return rep(missions);
     if (p === "/rest/v1/saas_apps") return rep([projet]);
+    if (p === "/functions/v1/v/connecteurs") return rep({ connecteurs: [{ id: "gmail", nom: "Gmail", connecte: true }] });
     if (p.startsWith("/storage/v1/object/public/")) return r.continue(); // images publiques (le ciel de Bingoo!)
     if (p === "/functions/v1/v/compteur") return rep(compteur);
-    if (p === "/functions/v1/r/credits") return rep({ credits: 120, max: 200 });
+    if (p === "/functions/v1/r/credits") return rep({ solde: 120 });
     if (p.startsWith("/rest/v1/rpc/")) return rep(null);
     return rep([]);
   });
-  for (const [ecran, titre] of [["bureau", "Créer avec Mingoo"], ["activite", "Mon activité"]]) {
+  for (const [ecran, titre] of [["bureau", "Ce que Mingoo a trouvé"], ["decouvrir", "Explorer"], ["activite", "Mon activité"]]) {
     const page = await ctx.newPage();
     const erreurs = []; page.on("pageerror", (e) => erreurs.push(e.message));
     if (ecran === "bureau") await page.addInitScript(() => localStorage.setItem("bingoo-bureau-visite", "1"));
