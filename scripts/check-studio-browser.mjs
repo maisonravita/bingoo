@@ -87,3 +87,35 @@ writeFileSync(join(dir,"reprise.html"),`<!doctype html><body><script src="repris
 const resumed=execFileSync("google-chrome",["--headless","--disable-gpu","--disable-background-networking","--user-data-dir="+join(dir,"profile"),"--dump-dom","file://"+join(dir,"reprise.html")],{encoding:"utf8",timeout:30000});
 if(!resumed.includes("<body>REPRISE_OK</body>"))throw Error(resumed.slice(-300));
 console.log("Reprise Chrome OK : aperçu conservé, double clic mutualisé, accès isolé");
+
+// Exercise the same template conversion used by the Studio before saving the site.
+const bundleSite=await build({entryPoints:["supabase/functions/_shared/site-depuis-modele.ts"],bundle:true,format:"esm",write:false});
+const {specDepuisModele}=await import("data:text/javascript;base64,"+Buffer.from(bundleSite.outputFiles[0].contents).toString("base64"));
+const formSection='<section id="message"><div data-bingoo="contact"></div></section>';
+function convertSite(action,contact=formSection){
+  const sections=[{id:"hero",html:'<section id="hero"><h1>Mon projet</h1>'+action+'</section>'},{id:"message",html:contact}];
+  const model={nom:"Exemple",site:{page:{sections}}};
+  return specDepuisModele(model,{id:"fixture"},{nom:"Atelier"},new Map()).site.page.sections.map(s=>s.html).join("");
+}
+const inherited='<a class="cta" href="mailto:test@example.invalid"><span>test@example.invalid</span></a>';
+const phone="<a href='tel:+33000000000'>Appeler</a>";
+const clean=convertSite(inherited+phone);
+if(/example.invalid|33000000000|mailto:|tel:/i.test(clean))throw Error("Coordonnées héritées du modèle");
+if(/href=/i.test(convertSite(inherited+phone,"")))throw Error("Lien sans destination");
+if(convertSite('<a href="#message">Écrire</a>').match(/href="#message"/g)?.length!==1)throw Error("Contact en double");
+if(convertSite("",formSection+formSection).includes('href="#message"'))throw Error("Destination ambiguë");
+for(const [width,html] of [[320,convertSite("")],[390,clean],[834,convertSite(phone)],[1440,convertSite(inherited)]]){
+  const check=`<script>
+    const a=document.querySelector('a[href="#message"]');
+    if(a && a.getBoundingClientRect().height>=44 && parseFloat(getComputedStyle(a).fontSize)>=16 &&
+       document.documentElement.scrollWidth<=innerWidth){
+      a.click();
+      if(document.querySelector(':target [data-bingoo="contact"]'))parent.postMessage('CONTACT:'+innerWidth,'*');
+    }
+  </script>`;
+  writeFileSync(join(dir,"site.html"),'<!doctype html><meta charset="utf-8">'+html+check);
+  writeFileSync(join(dir,"contact.html"),'<script>onmessage=e=>document.body.dataset.result=e.data</script><iframe width="'+width+'" height="700" src="site.html"></iframe>');
+  const doc=execFileSync("google-chrome",["--headless","--disable-gpu","--disable-background-networking","--virtual-time-budget=1200","--window-size=1600,900","--user-data-dir="+join(dir,"profile"),"--dump-dom","file://"+join(dir,"contact.html")],{encoding:"utf8",timeout:30000});
+  if(!doc.includes('data-result="CONTACT:'+width+'"'))throw Error("Contact Studio "+width);
+  console.log("Contact Studio Chrome OK",width);
+}
