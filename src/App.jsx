@@ -1,3 +1,4 @@
+import Bienvenue from "./pages/Bienvenue";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { WsProvider, useWs } from "./lib/ws";
@@ -69,8 +70,7 @@ function Gate() {
   if (estInvite(session) && (!ws || !ws.onboarded)) return <EspaceInvite />;
   // Compte créé juste après avoir écrit une idée ou une adresse sur l'accueil : on file droit à la construction
   if ((!ws || !ws.onboarded) && departEnAttente()) return <EspaceDepart vers={departEnAttente()} />;
-  // Compte tout neuf sans idée en attente : son espace est préparé et il arrive sur « Mon espace » (plus l'ancien « Quel est ton SaaS ? »)
-  if (!ws || !ws.onboarded) return <EspaceDepart vers="/explorer/mingoo" />;
+  if (!ws || !ws.onboarded) return <Bienvenue key={session.user.id} />;
   return (
     <Layout>
       <ErrorBoundary resetKey={loc.pathname}>
