@@ -30,7 +30,7 @@ const REF = "fbsjbnnmzazylmquzryo", WS = "11111111-1111-4111-8111-111111111111",
 const ilya = (h) => new Date(Date.now() - h * 3600e3).toISOString(), dans = (h) => new Date(Date.now() + h * 3600e3).toISOString();
 const user = { user_metadata: { first_name: "Jean" }, id: USER, aud: "authenticated", role: "authenticated", email: "demo@bingoo.fr", is_anonymous: false, app_metadata: { provider: "email" }, user_metadata: {}, created_at: ilya(500) };
 const projet = { id: "p1", slug: "atelier-demo", statut: "pret", nom: "Atelier Démo", type: "site", pitch: "Création de sites vitrines pour les restaurants et commerces lyonnais, livrés en une semaine.", metier: "création de sites" };
-const ws = { id: WS, name: "Atelier Démo", plan: "entrepreneur", onboarded: true, profile: { bilan_missions: true, mode: "explorer", type: "saas" }, created_at: ilya(400), stripe_status: "active" };
+const ws = { id: WS, name: "Atelier Démo", plan: "entrepreneur", onboarded: true, profile: { bilan_missions: true, mode: "explorer", type: "saas", objectif: "vendre" }, created_at: ilya(400), stripe_status: "active" };
 const missions = [
   { id: "m1", kind: "prospection", objective: "5 restaurants à Lyon qui pourraient avoir besoin d'un site", state: "active", steps_done: 5, max_steps: 8, spent_eur: 0.41, max_eur: 1.16, ends_at: dans(60), simulated: true, created_at: ilya(3), updated_at: ilya(0.2),
     journal: [{ step: "propositions", ok: true, text: "3 messages de prospection prêts, en attente de ta validation (rien n'est envoyé) ; 1 sans e-mail public, à contacter autrement." }],
@@ -39,8 +39,8 @@ const missions = [
       { nom: "Trattoria Saône", ville: "Lyon", besoin: "présent seulement sur instagram.com", source: "https://annuaire.example/trattoria", tarif: { prix: 990, repere: false } },
       { nom: "Maison Brioche", ville: "Lyon", besoin: "site existant, refonte possible", source: "https://maison-brioche.example", tarif: { prix: 890, repere: true } }],
       demandes: [
-        { fournisseur: "Le Bouchon des Pentes", contact: "contact@bouchon.example", objet: "Un site pour Le Bouchon des Pentes", message: "Bonjour,\nje crée des sites pour les restaurants lyonnais. Je peux vous montrer une démonstration à votre nom, sans engagement…", statut: "a_valider" },
-        { fournisseur: "Trattoria Saône", contact: null, objet: "Votre site, au-delà d'Instagram", message: "Bonjour,\nvotre page Instagram donne envie ; un site permettrait aussi de réserver en ligne…", statut: "a_valider" },
+        { fournisseur: "Le Bouchon des Pentes", contact: "contact@bouchon.example", objet: "Un site pour Le Bouchon des Pentes", message: "Bonjour,\nje crée des sites pour les restaurants lyonnais. Je peux vous montrer une démonstration à votre nom, sans engagement…", statut: "a_valider", type: "prospection" },
+        { fournisseur: "Trattoria Saône", contact: null, objet: "Votre site, au-delà d'Instagram", message: "Bonjour,\nvotre page Instagram donne envie ; un site permettrait aussi de réserver en ligne…", statut: "a_valider", type: "prospection" },
         { fournisseur: "Maison Brioche", contact: "bonjour@brioche.example", objet: "Refonte de votre site", message: "Bonjour,\nune version plus rapide et lisible sur téléphone de votre site est possible…", statut: "validee" }] } },
   { id: "m2", kind: "radar", objective: "Appels d'offres nettoyage en Île-de-France", state: "pause", steps_done: 2, max_steps: 8, spent_eur: 0.04, max_eur: 1.16, ends_at: dans(30), simulated: true, created_at: ilya(26), updated_at: ilya(5),
     journal: [{ step: "classer", ok: true, text: "4 signaux classés : 2 à regarder en priorité." }],
