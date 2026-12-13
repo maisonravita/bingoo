@@ -17,8 +17,27 @@ import VoixStudio from "../components/studio/VoixStudio";
 // aucun bouton sans fonction. Le bureau s'adapte à l'objectif du membre (profil.objectif), qui peut le changer à tout moment.
 const CIEL = "url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/1c733c20-b282-410b-b2f3-73868a74d9ce.jpg) center/cover";
 
+function ApercuCapture({ src, hostname }) {
+  const [etat, setEtat] = useState("chargement");
+  const [tentative, setTentative] = useState(0);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setEtat((courant) => courant === "chargement" ? "lent" : courant), 12000);
+    return () => window.clearTimeout(timer);
+  }, [src, tentative]);
+  return (
+    <div className="relative min-h-40 border-y border-[#D9E1EC] bg-[#F3F4F6]">
+      <img key={tentative} src={src} alt={"Aperçu de la page " + hostname} loading="eager" fetchPriority="high" referrerPolicy="no-referrer" onLoad={() => setEtat("ok")} onError={() => setEtat("erreur")} className="block max-h-[min(48vh,520px)] min-h-40 w-full object-cover object-top" />
+      {etat !== "ok" && <div className="absolute inset-0 grid place-items-center bg-[#F3F4F6]/95 p-5 text-center" role="status" aria-live="polite">
+        <div className="max-w-sm">
+          <p className="text-sm font-medium text-slate-700">{etat === "chargement" ? "Capture du site en cours…" : etat === "lent" ? "La capture prend plus de temps que prévu." : "L’aperçu n’a pas pu être chargé."}</p>
+          {etat !== "chargement" && <button type="button" onClick={() => { setEtat("chargement"); setTentative((n) => n + 1); }} className="mt-3 rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Réessayer l’aperçu</button>}
+        </div>
+      </div>}
+    </div>
+  );
+}
+
 function ApercuSite({ texte, analyser }) {
-  const [erreur, setErreur] = useState(false);
   const brut = texte.match(/https?:\/\/[^\s<>"']+/i)?.[0];
   if (!brut) return null;
   let url;
@@ -41,8 +60,7 @@ function ApercuSite({ texte, analyser }) {
           <a href={url.href} target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-blue-700 underline">Ouvrir ↗</a>
         </div>
       </div>
-      {!erreur ? <img src={capture} alt={"Aperçu de la page " + url.hostname} loading="lazy" onError={() => setErreur(true)} className="block max-h-[min(48vh,520px)] min-h-40 w-full border-y border-[#D9E1EC] bg-[#F3F4F6] object-cover object-top" />
-        : <div className="grid min-h-40 place-items-center border-y border-[#D9E1EC] bg-[#F3F4F6] p-6 text-center text-sm text-slate-600">Impossible de générer l’aperçu. Tu peux toujours ouvrir le site dans un nouvel onglet.</div>}
+      <ApercuCapture key={capture} src={capture} hostname={url.hostname} />
       <p className="px-3 py-2 text-xs text-slate-500">Capture d’aperçu d’une page publique. Les paramètres privés de l’URL ne sont pas transmis.</p>
     </section>
   );
