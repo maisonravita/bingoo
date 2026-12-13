@@ -1,3 +1,4 @@
+import {relevantLead} from "../lib/parcoursCommercial.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { fn, supabase } from "../lib/supabase";
@@ -158,6 +159,8 @@ export default function Bureau() {
   const prenom = (() => { const x = String(meta.first_name ?? meta.prenom ?? meta.full_name ?? meta.name ?? "").trim().split(/\s+/)[0];
     if (x) return x; const e = String(session?.user?.email ?? "").split("@")[0].split(/[._-]/)[0]; return /^[a-zà-ÿ]{2,20}$/i.test(e) ? e[0].toUpperCase() + e.slice(1).toLowerCase() : ""; })();
   const salut = new Date().getHours() < 18 ? "Bonjour" : "Bonsoir";
+  const suggestion = relevantLead(r.pistes, projet);
+  const visible = suggestion || r.pistes[0];
   const phrases = (() => {
     const a = r.absence, faits = [];
     if (a.prospects) faits.push(`trouvé ${pl(a.prospects, "prospect", "prospects")}${nomProjet ? ` pour ${nomProjet}` : " pour ton activité"}`);
@@ -166,7 +169,7 @@ export default function Bureau() {
     const lignes = [];
     if (faits.length) lignes.push(`J'ai ${faits.length > 1 ? faits.slice(0, -1).join(", ") + " et " + faits.at(-1) : faits[0]} pendant ton absence.`);
     else if (r.enCours.length) lignes.push(`Je travaille sur ${pl(r.enCours.length, "mission", "missions")} : les résultats arrivent à droite au fur et à mesure.`);
-    if (r.pistes[0] && (a.pistes || faits.length)) lignes.push(`Une opportunité mérite particulièrement ton attention : « ${r.pistes[0].titre} ».`);
+    if (suggestion && a.pistes && new Date(suggestion.m.updated_at).getTime() > depuis) lignes.push(`Une opportunité mérite particulièrement ton attention : « ${visible.titre} ».`);
     return lignes;
   })();
   const aDesResultats = phrases.length > 0 && (r.absence.prospects || r.absence.propositions || r.absence.fournisseurs || r.pistes.length);
@@ -334,10 +337,10 @@ export default function Bureau() {
               </div>
             </Carte>
           ))}
-          {r.pistes[0] && <Carte ton="#2563EB" etiquette="Opportunité à regarder" quand={ilya(r.pistes[0].m.updated_at)}>
-            <p className="text-[15px] font-semibold text-[#0B1B33]">{r.pistes[0].titre}</p>
-            <p className="text-[13.5px] text-[#3A4A60]">{r.pistes[0].detail}{r.pistes[0].source && <> · <a href={r.pistes[0].source} target="_blank" rel="noopener noreferrer" className="text-[#1765E8] underline">{hote(r.pistes[0].source)}</a></>}</p>
-            <div className="mt-2 flex gap-2"><button onClick={() => versMingoo(`Analyse cette opportunité pour moi et dis-moi comment la saisir : ${r.pistes[0].titre}`)} className="rounded-lg bg-[#0B1B33] px-3 py-1.5 text-[13.5px] font-semibold text-white">Analyser avec Mingoo</button>
+          {visible && <Carte ton="#2563EB" etiquette={suggestion ? "Piste liée à ton activité" : "Résultat de mission"} quand={ilya(visible.m.updated_at)}>
+            <p className="text-[15px] font-semibold text-[#0B1B33]">{visible.titre}</p>
+            <p className="text-[13.5px] text-[#3A4A60]">{visible.detail}{visible.source && <> · <a href={visible.source} target="_blank" rel="noopener noreferrer" className="text-[#1765E8] underline">{hote(visible.source)}</a></>}</p>
+            <div className="mt-2 flex gap-2"><button onClick={() => versMingoo(`Analyse cette opportunité pour moi et dis-moi comment la saisir : ${visible.titre}`)} className="rounded-lg bg-[#0B1B33] px-3 py-1.5 text-[13.5px] font-semibold text-white">Analyser avec Mingoo</button>
               {r.pistes.length > 1 && <button onClick={() => nav("/explorer/activite")} className="rounded-lg border border-[#D9E1EC] px-3 py-1.5 text-[13.5px] font-semibold text-[#0B1B33]">{pl(r.pistes.length - 1, "autre", "autres")}</button>}</div>
           </Carte>}
           {r.prospects.length > 0 && <Carte ton="#16A34A" etiquette={`${pl(r.prospects.length, "prospect identifié", "prospects identifiés")}`} quand={ilya(r.prospects[0].m.updated_at)}>
