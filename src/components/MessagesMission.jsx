@@ -1,3 +1,4 @@
+import {demoLink} from "../lib/parcoursCommercial.js";
 import {matchingOffer} from "../lib/offreMission.js";
 import {useState} from "react";
 
@@ -16,6 +17,9 @@ function Message({d,disabled,save,version,proposal}){
   const locked=["envoyee","envoi"].includes(d.statut);
   const nextBody=body.trimEnd()+(body.trim()?"\n\n":"")+proposal;
   const tooLong=nextBody.length+d.pied.length>5000;
+  const [link,setLink]=useState("");
+  const href=demoLink(link);
+  const linked=body.trimEnd()+"\n\nDémonstration non officielle à découvrir ici · "+href;
   const editing=mode==="edit";
   return <section className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
     <div className="flex flex-wrap items-center justify-between gap-2"><strong>{d.fournisseur}</strong>
@@ -24,6 +28,14 @@ function Message({d,disabled,save,version,proposal}){
     {editing?<><label className="block">Objet<input className={field} maxLength={200} value={subject} onChange={e=>setSubject(e.target.value)}/></label>
       <label className="block">Message<textarea className={field} rows={7} maxLength={5000-d.pied.length} value={body} onChange={e=>setBody(e.target.value)}/></label>
       {proposal&&!body.includes(proposal)&&<div className="space-y-2 rounded-lg bg-white p-3 text-sm"><p className="whitespace-pre-line">{proposal}</p><button type="button" className={btn} disabled={disabled||tooLong} onClick={()=>setBody(nextBody)}>Insérer cette offre dans le brouillon</button><p>{tooLong?"Raccourcis le message avant insertion.":"Vérifie les tarifs déjà présents. La démo ne sera pas jointe automatiquement."}</p></div>}
+      {d.pied&&<div className="space-y-2 rounded-lg bg-white p-3">
+        <label>Lien HTTPS de la démo déjà hébergée<input type="url" className={field} value={link} onChange={e=>setLink(e.target.value)}/></label>
+        <p className="text-xs">Vérifie que la démo est accessible au destinataire. Aucun fichier ne sera joint.</p>
+        {link&&!href&&<p role="alert">Utilise un lien HTTPS sans identifiants, paramètres ni fragment.</p>}
+        {href&&<a href={href} target="_blank" rel="noopener noreferrer" className="block text-blue-700 underline">Vérifier sur {new URL(href).hostname} ↗</a>}
+        {href&&linked.length+d.pied.length>5000&&<p>Raccourcis le message avant insertion.</p>}
+        <button type="button" className={btn} disabled={disabled||!href||body.includes(href)||linked.length+d.pied.length>5000} onClick={()=>{setBody(linked);setLink("")}}>Insérer le lien dans le message</button>
+      </div>}
       {d.pied&&<p className="text-xs text-slate-600">{d.pied.trim()}</p>}
       <p className="text-xs">Toute modification demande une nouvelle validation.</p></>:
       <><h4 className="font-semibold">{d.objet}</h4>
@@ -32,7 +44,7 @@ function Message({d,disabled,save,version,proposal}){
     {d.statut==="validee"&&!canSend&&<p className="text-xs">Pour envoyer, il faut une boîte connectée et une adresse valide. Tu peux copier le texte.</p>}
     <div className="flex flex-wrap gap-2">
       {mode!=="read"?<>
-        <button type="button" className={btn} disabled={disabled} onClick={()=>{setSubject(d.objet);setBody(initial);setMode("read")}}>Annuler</button>
+        <button type="button" className={btn} disabled={disabled} onClick={()=>{setSubject(d.objet);setLink("");setBody(initial);setMode("read")}}>Annuler</button>
         {editing?<button type="button" className={primary} disabled={disabled||!subject.trim()||body.trim().length<10} onClick={()=>save("modifier",{objet:subject.trim(),message:body.trim()})}>Enregistrer</button>:
         <button type="button" className={primary} disabled={disabled||!canSend} onClick={()=>save("envoyer",{confirmation:{version,from:d.from,to:d.contact.trim(),subject:d.objet.trim().slice(0,200),text}})}>Confirmer et envoyer</button>}
       </>:<>
