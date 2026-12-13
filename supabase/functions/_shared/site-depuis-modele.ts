@@ -26,9 +26,9 @@ export function specDepuisModele(modele: any, m: { id: string; nom?: string }, b
     spec.site.page.nav = (spec.site.page.nav ?? []).map((x: any) => (x?.mot ? { ...x, mot: remplace(String(x.mot)) } : x));
     for (const k of ["slogan", "pitch", "cible_courte"]) if (typeof spec[k] === "string") spec[k] = remplace(spec[k]);
   }
+  repairTemplateContact(spec.site.page.sections);
   spec.site.page.sections = spec.site.page.sections.map((sec: any) => typeof sec?.html !== "string" ? sec : ({ ...sec, html: sec.html
     .replace(/\s*·\s*modèle de la bibliothèque Bingoo!/gi, "")
-    .replace(/<a\b[^>]*href="mailto:[^"]*"[^>]*>[^<]*<\/a>/gi, "")
     .replace(/[\w.+-]+@[\w-]+\.(fr|com|net|io)\b/gi, "") }));
   spec.nom = nom;
   const c = String(b.couleur ?? "");
@@ -97,4 +97,29 @@ export function appliquerPrestations(spec: any, services: { titre?: string; prix
     return { ...sec, html: parts.join("") };
   });
   return { ...spec, site: { ...spec.site, page: { ...spec.site.page, sections } } };
+}
+
+// Only on initial template copy. Never infer a client's phone number or address.
+function repairTemplateContact(sections: {html?:string}[]) {
+  const marker = /\sdata-bingoo\s*=\s*["']contact["']/i;
+  const html = sections.map(s => typeof s.html==="string" ? s.html : "");
+  const contacts = html.filter(h=>marker.test(h));
+  const root = contacts.length===1 && contacts[0].match(/^\s*<(?:section|div|footer|article)\b[^>]*?\sid\s*=\s*["']([a-z][\w-]*)["']/i);
+  const id = root && root[1];
+  const unique = id && html.join("\n").match(new RegExp("\\sid\\s*=\\s*[\"']"+id+"[\"']","gi"))?.length===1;
+  const hero = html.findIndex(h=>/<h1\b/i.test(h));
+  const button = unique ? '<a href="#'+id+'" style="display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:44px;max-width:100%;padding:10px 18px;font-size:16px;line-height:1.4;color:inherit;border:1px solid currentColor;border-radius:8px;overflow-wrap:anywhere">Nous contacter</a>' : "";
+  for (let i=0;i<html.length;i++) {
+    if (!html[i]) continue;
+    let linked = unique && new RegExp("<a\\b[^>]*\\shref\\s*=\\s*[\"']#"+id+"[\"']","i").test(html[i]);
+    let result=html[i].replace(/<a\b[^>]*\shref\s*=\s*(?:"\s*(?:mailto|tel):[^"]*"|'\s*(?:mailto|tel):[^']*'|(?:mailto|tel):[^\s>]+)[^>]*>[\s\S]*?<\/a\s*>/gi,()=>{
+      if(linked || marker.test(html[i])) return "";
+      linked=true;
+      return button;
+    });
+    if (i===hero && button && !linked && !marker.test(result) && !/<(?:a|button)\b/i.test(result)) {
+      result=result.replace(/<\/h1\s*>/i,end=>end+button);
+    }
+    sections[i].html=result;
+  }
 }
