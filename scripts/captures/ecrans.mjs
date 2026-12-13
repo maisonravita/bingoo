@@ -1,6 +1,7 @@
-// Capture réelle de l'écran « Mon activité » (build de production servi en local, session et réponses Supabase simulées).
+// Captures réelles des écrans de l'espace (bureau, Mon activité) (build de production servi en local, session et réponses Supabase simulées).
 // Données de démonstration seulement (missions marquées « simulation ») : aucune requête ne part vers la vraie base.
-// Usage : npx vite build && node scripts/captures/mon-activite.mjs [chemin-de-chrome] [dossier-de-sortie]
+// Usage : npx vite build && node scripts/captures/ecrans.mjs [chemin-de-chrome] [dossier-de-sortie]
+// JOURNAL=1 : écrit aussi les captures dans le journal (morceaux base64), lisibles sans télécharger d'artefact.
 import { createRequire } from "node:module";
 import { mkdirSync } from "node:fs";
 import { createServer } from "node:http";
@@ -28,6 +29,7 @@ mkdirSync(SORTIE, { recursive: true });
 const REF = "fbsjbnnmzazylmquzryo", WS = "11111111-1111-4111-8111-111111111111", USER = "22222222-2222-4222-8222-222222222222";
 const ilya = (h) => new Date(Date.now() - h * 3600e3).toISOString(), dans = (h) => new Date(Date.now() + h * 3600e3).toISOString();
 const user = { id: USER, aud: "authenticated", role: "authenticated", email: "demo@bingoo.fr", is_anonymous: false, app_metadata: { provider: "email" }, user_metadata: {}, created_at: ilya(500) };
+const projet = { id: "p1", slug: "atelier-demo", statut: "pret", nom: "Atelier Démo", type: "site", pitch: "Création de sites vitrines pour les restaurants et commerces lyonnais, livrés en une semaine.", metier: "création de sites" };
 const ws = { id: WS, name: "Atelier Démo", plan: "entrepreneur", onboarded: true, profile: { bilan_missions: true, mode: "explorer", type: "saas" }, created_at: ilya(400), stripe_status: "active" };
 const missions = [
   { id: "m1", kind: "prospection", objective: "5 restaurants à Lyon qui pourraient avoir besoin d'un site", state: "active", steps_done: 5, max_steps: 8, spent_eur: 0.41, max_eur: 1.16, ends_at: dans(60), simulated: true, created_at: ilya(3), updated_at: ilya(0.2),
@@ -63,18 +65,26 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
     if (p.startsWith("/auth/v1/")) return rep({ access_token: "demo", refresh_token: "demo", expires_in: 3600, user });
     if (p === "/rest/v1/workspaces") return rep([ws]);
     if (p === "/rest/v1/mingoo_missions_v2") return rep(missions);
+    if (p === "/rest/v1/saas_apps") return rep([projet]);
+    if (p.startsWith("/storage/v1/object/public/")) return r.continue(); // images publiques (le ciel de Bingoo!)
     if (p === "/functions/v1/v/compteur") return rep(compteur);
     if (p.startsWith("/rest/v1/rpc/")) return rep(null);
     return rep([]);
   });
-  const page = await ctx.newPage();
-  const erreurs = []; page.on("pageerror", (e) => erreurs.push(e.message));
-  await page.goto(`${url}/explorer/activite`, { waitUntil: "networkidle" });
-  try { await page.getByRole("heading", { name: "Mon activité" }).waitFor({ timeout: 15000 }); }
-  catch (e) { await page.screenshot({ path: `${SORTIE}/echec-${nom}.png` }); console.log("URL", page.url(), "texte", (await page.evaluate(() => document.body.innerText)).slice(0, 400), erreurs); throw e; }
-  await page.waitForTimeout(800);
-  await page.screenshot({ path: `${SORTIE}/mon-activite-${nom}.png`, fullPage: true });
-  console.log(nom, erreurs.length ? `erreurs : ${erreurs.join(" | ")}` : "aucune erreur");
+  for (const [ecran, titre] of [["bureau", "Mettre Mingoo au travail"], ["activite", "Mon activité"]]) {
+    const page = await ctx.newPage();
+    const erreurs = []; page.on("pageerror", (e) => erreurs.push(e.message));
+    if (ecran === "bureau") await page.addInitScript(() => localStorage.setItem("bingoo-bureau-visite", "1"));
+    await page.goto(`${url}/explorer/${ecran}`, { waitUntil: "networkidle" });
+    try { await page.getByText(titre).first().waitFor({ timeout: 15000 }); }
+    catch (e) { await page.screenshot({ path: `${SORTIE}/echec-${ecran}-${nom}.png` }); console.log("URL", page.url(), "texte", (await page.evaluate(() => document.body.innerText)).slice(0, 400), erreurs); throw e; }
+    await page.waitForTimeout(1500);
+    const f = `${SORTIE}/${ecran}-${nom}.png`;
+    await page.screenshot({ path: f, fullPage: true });
+    console.log(ecran, nom, erreurs.length ? `erreurs : ${erreurs.join(" | ")}` : "aucune erreur");
+    if (process.env.JOURNAL) { const b64 = (await page.screenshot({ type: "jpeg", quality: 60, fullPage: true })).toString("base64"); for (let i = 0, n = 0; i < b64.length; i += 4000, n++) console.log(`CAPTURE ${ecran}-${nom} ${String(n).padStart(3, "0")} ${b64.slice(i, i + 4000)}`); }
+    await page.close();
+  }
   await ctx.close();
 }
 await navig.close(); fermer();

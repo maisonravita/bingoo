@@ -15,7 +15,7 @@ import { explorerSimule, lireDemande, rechercher, type Demande } from "../_share
 import { MESSAGES, plafondsMission } from "../_shared/plafonds-ia.ts";
 import { avancer, bilanMatinCron, envoyerDemande, missionReply, passage } from "../_shared/mingoo-missions-v2-run.ts";
 import { sendSystem, teamAddress } from "../_shared/mail.ts";
-import { briefing, deciderDemande, exportMeta, limitsFor, type Kind, type Mission } from "../_shared/mingoo-missions-v2.ts";
+import { briefing, deciderDemande, exportMeta, limitsFor, missionCommand, type Kind, type Mission } from "../_shared/mingoo-missions-v2.ts";
 
 async function cleCron(req: Request) {
   const { data } = await admin.from("app_secrets").select("value").eq("name", "cron_key").single();
@@ -116,6 +116,26 @@ Deno.serve(wrap(async (req) => {
     catch (e) { throw new HttpError(400, (e as Error).message); }
     await admin.from("mingoo_missions_v2").update({ results: { ...(m.results as object), demandes }, updated_at: new Date().toISOString() }).eq("id", m.id);
     return json({ demandes });
+  }
+  // Bureau : « Travailler pendant X heures » — le clic du membre vaut confirmation (pas de code à recopier).
+  // Même chemin que la commande du chat (missionCommand → proposer → confirmer), mêmes plafonds.
+  if (name === "lancer") {
+    const { ws, userId } = await requireMember(req, b.workspace_id);
+    const kind = String(b.kind ?? "");
+    if (!["fournisseurs", "opportunites", "publicites", "radar", "espion", "prospection"].includes(kind)) throw new HttpError(400, "Type de mission inconnu");
+    const objectif = String(b.objectif ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
+    if (objectif.length < 5) throw new HttpError(400, "Dis à Mingoo ce qu'il doit chercher (une phrase suffit).");
+    const heures = Math.max(1, Math.min(168, Math.round(Number(b.heures) || 1)));
+    const cmd = missionCommand(`Mission ${kind} : ${objectif}`);
+    if (!cmd || cmd.op !== "propose") throw new HttpError(400, "Mission non comprise");
+    const lim = limitsFor(ws.plan, await aiBudget(ws.id), heures, new Date());
+    if (!lim) throw new HttpError(402, MESSAGES.gratuit);
+    const { data: code, error } = await admin.rpc("mingoo_missions_v2_proposer", { w: ws.id, u: userId, k: cmd.kind, obj: cmd.objective,
+      p: { budget: cmd.budget, heures: lim.heures, depuis: "bureau" }, eur: lim.max_eur, etapes: lim.max_steps, fin: lim.ends_at, actives: lim.actives });
+    if (error) throw new HttpError(/limite/.test(error.message) ? 409 : 500, /limite/.test(error.message) ? MESSAGES.actives(lim.actives) : "Mission non enregistrée. Réessaie dans un instant.");
+    const { data: ok } = await admin.rpc("mingoo_missions_v2_confirmer", { w: ws.id, u: userId, code });
+    if (!ok) throw new HttpError(409, "Mission non lancée : réessaie dans un instant.");
+    return json({ lancee: true, heures: lim.heures, max_eur: lim.max_eur });
   }
   // Écran « Mon activité » : piloter UNE mission précise (la commande du chat agit sur la plus récente)
   if (name === "piloter") {

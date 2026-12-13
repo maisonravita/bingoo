@@ -75,7 +75,7 @@ function Gate() {
     <Layout>
       <ErrorBoundary resetKey={loc.pathname}>
       <Routes>
-        <Route path="/" element={<Navigate to="/explorer/mingoo" replace />} />
+        <Route path="/" element={<Navigate to="/explorer/bureau" replace />} />
         <Route path="/reglages" element={<Parametres />} />
         <Route path="/equipe" element={<Equipe />} />
         <Route path="/explorer" element={<Explorer />} />
@@ -84,7 +84,7 @@ function Gate() {
         <Route path="/aide" element={<Aide />} />
         <Route path="/abonnement" element={<Abonnement />} />
         {/* Les pages de l'ancien Bingoo (prospection) ont été retirées : tout le reste renvoie vers son SaaS */}
-        <Route path="*" element={<Navigate to="/explorer/mingoo" replace />} />
+        <Route path="*" element={<Navigate to="/explorer/bureau" replace />} />
       </Routes>
       </ErrorBoundary>
     </Layout>
