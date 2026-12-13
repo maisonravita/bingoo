@@ -41,6 +41,18 @@ function Jauge({ c }) {
 }
 
 function Demandes({ m, agir, occupe }) {
+  const {ws}=useWs();
+  const [preview,setPreview]=useState(null);
+  async function review(index){
+    try{
+      const data=await fn("v/suivi",{workspace_id:ws.id,mission_id:m.id});
+      const row=data.missions?.find(x=>x.id===m.id);
+      const d=row?.messages?.[index];
+      if(!d?.from)throw Error("Vérifie ta boîte connectée et l’accès à cette mission.");
+      if(row.version!==m.updated_at||d.statut!=="validee"||!d.contact)throw Error("Actualise la mission avant de continuer.");
+      setPreview({index,confirmation:{version:row.version,to:d.contact.trim(),subject:d.objet.trim(),text:d.message.trim()+"\n\n"+d.signature,from:d.from}});
+    }catch(e){agir.erreur(e)}
+  }
   const ds = m.results?.demandes ?? [];
   if (!ds.length) return null;
   return (
@@ -53,13 +65,20 @@ function Demandes({ m, agir, occupe }) {
             <span className="rounded-full bg-white/10 px-2.5 py-1 text-[12.5px]">{DEMANDE[d.statut] ?? d.statut}</span>
           </div>
           {d.objet && <p className="mt-2 text-[14px] font-medium">{d.objet}</p>}
-          <p className="mt-1 whitespace-pre-line text-[14px] leading-relaxed text-[#C9C9CF]">{String(d.message ?? "").slice(0, 600)}</p>
+          <p className="mt-1 whitespace-pre-line text-[14px] leading-relaxed text-[#C9C9CF]">{String(d.message ?? "")}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {d.statut === "a_valider" && <>
-              <button className={clair} disabled={occupe} onClick={() => agir("demande", { mission_id: m.id, index: i, action: "valider" })}>Valider</button>
-              <button className={sombre} disabled={occupe} onClick={() => agir("demande", { mission_id: m.id, index: i, action: "refuser" })}>Refuser</button>
+              <button className={clair} disabled={occupe} onClick={() => agir("demande", { mission_id: m.id, version:m.updated_at, index: i, action: "valider" })}>Valider</button>
+              <button className={sombre} disabled={occupe} onClick={() => agir("demande", { mission_id: m.id, version:m.updated_at, index: i, action: "refuser" })}>Refuser</button>
             </>}
-            {(d.statut === "validee" || d.statut === "echec") && d.contact && <button className={clair} disabled={occupe} onClick={() => agir("envoyer", { mission_id: m.id, index: i }, "Message envoyé depuis ta boîte mail.")}>Envoyer depuis ma boîte</button>}
+            {d.statut==="validee" && d.contact && (preview?.index===i && preview.confirmation.version===m.updated_at ?
+              <div className="w-full space-y-3 break-words">
+                <p>De {preview.confirmation.from} vers {preview.confirmation.to}</p>
+                <strong>{preview.confirmation.subject}</strong>
+                <p className="whitespace-pre-wrap">{preview.confirmation.text}</p>
+                <button className={sombre} disabled={occupe} onClick={()=>setPreview(null)}>Annuler</button>
+                <button className={clair} disabled={occupe} onClick={()=>{setPreview(null);agir("envoyer",{mission_id:m.id,index:i,confirmation:preview.confirmation},"Message envoyé depuis ta boîte mail.")}}>Confirmer et envoyer</button>
+              </div> : <button className={clair} disabled={occupe} onClick={()=>review(i)}>Vérifier l’envoi</button>)}
           </div>
         </div>
       ))}

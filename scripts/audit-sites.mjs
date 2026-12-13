@@ -4,6 +4,7 @@
 // seuls des liens internes sont relus (simple lecture). Le contenu des pages n'est jamais exécuté côté Bingoo! ni journalisé.
 import { chromium, devices } from "playwright";
 import { mesuresParcours } from "./mesures-parcours.mjs";
+import { LIRE } from "./mesures-lire.mjs";
 import dns from "node:dns/promises";
 import net from "node:net";
 
@@ -21,6 +22,10 @@ const prive = (ip) => net.isIP(ip) && (/^(10\.|127\.|0\.|169\.254\.|192\.168\.|1
 const cacheDns = new Map();
 // Essai local du robot (jamais en production) : AUDIT_ESSAI=http://localhost:… audite une page de test et affiche le résultat
 const ESSAI = process.env.AUDIT_ESSAI || "";
+// Lectures seules autorisées en POST : la création elle-même et le contenu vivant d'un site (services, horaires, coordonnées).
+// Le compteur de visites (/vue) reste bloqué : une visite du robot ne doit pas gonfler les statistiques du membre.
+const LECTURES_BINGOO = [`${BASE}/rest/v1/rpc/saas_app_public`];
+const LECTURE_SITE = new RegExp(`^${BASE.replace(/[.]/g, "\\.")}/functions/v1/t/app/[a-z0-9-]+/site-info$`);
 async function autorise(u) {
   let url; try { url = new URL(u); } catch { return false; }
   if (ESSAI && url.origin === new URL(ESSAI).origin) return true;
@@ -48,52 +53,36 @@ async function deposer(path, octets) {
   return path;
 }
 
-// Mesures prises dans la page (aucune action, simple lecture du DOM et des compteurs du navigateur)
-const LIRE = () => {
-  const vis = (e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none" && Number(s.opacity) > 0; };
-  const meta = (n) => document.querySelector(`meta[name="${n}" i]`)?.getAttribute("content")?.trim() || "";
-  const liens = [...document.querySelectorAll("a[href]")];
-  const href = (a) => a.getAttribute("href") || "";
-  const ACTION = /appel|contact|réserv|reserv|devis|command|rendez|rdv|book|order|call|whatsapp|écrire|ecrire/i;
-  const hauteur = innerHeight;
-  const cta = [...liens, ...document.querySelectorAll("button")].some((e) => vis(e) && e.getBoundingClientRect().top < hauteur && (ACTION.test(e.textContent || "") || /^(tel:|mailto:)/i.test(href(e)) || /wa\.me|whatsapp/i.test(href(e))));
-  const textes = [...document.querySelectorAll("p, li, span, a, td, label, small")].filter((e) => vis(e) && (e.textContent || "").trim().length > 3 && e.children.length === 0);
-  const petits = textes.filter((e) => parseFloat(getComputedStyle(e).fontSize) < 12).length;
-  const cibles = [...liens, ...document.querySelectorAll("button")].filter(vis).filter((e) => { const r = e.getBoundingClientRect(); return (r.height < 32 || r.width < 32) && (e.textContent || "").trim().length > 0; }).length;
-  const imgs = [...document.images].filter(vis);
-  const lcp = (performance.getEntriesByType("largest-contentful-paint").at(-1)?.startTime) || (performance.getEntriesByName("first-contentful-paint")[0]?.startTime) || 0;
-  const nav = performance.getEntriesByType("navigation")[0];
-  const res = performance.getEntriesByType("resource");
-  const poids = (nav?.transferSize || 0) + res.reduce((n, r) => n + (r.transferSize || 0), 0);
-  const lourdes = res.filter((r) => r.initiatorType === "img" && r.transferSize > 400000).sort((a, b) => b.transferSize - a.transferSize).slice(0, 3).map((r) => ({ nom: r.name.split("/").pop().slice(0, 80), ko: Math.round(r.transferSize / 1024) }));
-  const pied = (document.querySelector("footer")?.textContent || document.body?.innerText?.slice(-3000) || "");
-  const an = (pied.match(/(?:©|copyright)\s*(?:\d{4}\s*[-–]\s*)?(20\d\d)/i) || [])[1];
-  return {
-    titre: document.title.trim().slice(0, 160), description: meta("description").slice(0, 300), h1: document.querySelectorAll("h1").length, lang: document.documentElement.lang || "",
-    viewport: !!meta("viewport"), largeur_contenu: document.documentElement.scrollWidth, largeur_ecran: document.documentElement.clientWidth,
-    cta_visible: cta, petits_textes_pct: textes.length ? Math.round(petits / textes.length * 100) : 0, petites_cibles: cibles,
-    images_sans_alt: imgs.filter((i) => !i.hasAttribute("alt")).length, images_lourdes: lourdes,
-    contacts: { tel: liens.some((a) => /^tel:/i.test(href(a))), mail: liens.some((a) => /^mailto:/i.test(href(a))), formulaire: !!document.querySelector("form input, form textarea"), whatsapp: liens.some((a) => /wa\.me|whatsapp/i.test(href(a))) },
-    annee_copyright: an ? Number(an) : null, lcp_ms: Math.round(lcp), load_ms: Math.round(nav ? nav.loadEventEnd - nav.startTime : 0), poids_ko: Math.round(poids / 1024), requetes: res.length + 1,
-    internes: [...new Set(liens.map((a) => { try { const u = new URL(href(a), location.href); return u.origin === location.origin && !/\.(pdf|jpe?g|png|zip|docx?)$/i.test(u.pathname) ? u.origin + u.pathname : null; } catch { return null; } }).filter(Boolean))].slice(0, 25),
-    bloque: /just a moment|verify you are human|vérifiez que vous êtes humain|captcha|access denied/i.test((document.title + " " + (document.body?.innerText || "").slice(0, 600))),
-  };
-};
 const LCP_INIT = () => { try { new PerformanceObserver(() => {}).observe({ type: "largest-contentful-paint", buffered: true }); } catch { /* ancien navigateur */ } };
 
 async function passage(navigateur, url, options) {
   const ctx = await navigateur.newContext({ ...options, locale: "fr-FR", userAgent: (options.userAgent || "") + " BingooAudit/1.0 (+https://bingoo.fr)", serviceWorkers: "block", acceptDownloads: false });
   const page = await ctx.newPage();
-  let erreurs = 0;
-  page.on("pageerror", () => erreurs++);
-  page.on("console", (m) => { if (m.type() === "error") erreurs++; });
+  let erreurs = 0; const details = [];
+  // Le message des 3 premières erreurs est gardé (sans lui, impossible de savoir quoi corriger) ; l'adresse d'origine dit si l'erreur vient de la création ou de la page Bingoo! autour
+  const noter = (texte, ou) => { erreurs++; if (details.length < 3) details.push(`${String(texte).slice(0, 200)}${ou ? ` @ ${String(ou).slice(0, 120)}` : ""}`); };
+  page.on("pageerror", (e) => noter(e.message, ""));
+  page.on("console", (m) => { if (m.type() === "error") noter(m.text(), m.location()?.url); });
   page.on("dialog", (d) => d.dismiss().catch(() => {}));
   await page.addInitScript(LCP_INIT);
   // Chaque requête de la page est vérifiée : rien vers le réseau interne
-  await ctx.route("**/*", async (route) => (["GET","HEAD"].includes(route.request().method()) && await autorise(route.request().url())) ? route.continue() : route.abort("blockedbyclient"));
+  // GET et HEAD seulement (le robot ne soumet rien chez personne), sauf la lecture publique d'une création Bingoo! :
+  // elle passe par un POST en lecture seule vers la base de Bingoo! (sans elle, la création reste vide — 12 déc., #137)
+  const lectureBingoo = (r) => r.method() === "POST" && (LECTURES_BINGOO.includes(r.url().split("?")[0]) || LECTURE_SITE.test(r.url().split("?")[0]));
+  await ctx.route("**/*", async (route) => ((["GET","HEAD"].includes(route.request().method()) || lectureBingoo(route.request())) && await autorise(route.request().url())) ? route.continue() : route.abort("blockedbyclient"));
   try {
     const rep = await page.goto(url, { waitUntil: "load", timeout: 35000 });
     await page.waitForTimeout(2500);
+    // Création Bingoo! (cadre chargé après le gabarit, parfois plus de 2,5 s) : on attend que son contenu soit là, 15 s au plus,
+    // sinon on mesurerait la page vide qui l'entoure (12 déc. : h1 0 et contacts absents notés à tort)
+    if (/bingoo\.fr\/(s|app|#\/app)\/|#\/app\//.test(page.url())) {
+      // Le cadre est isolé (sandbox) : la page ne peut pas lire dedans, Playwright si
+      for (let t = Date.now(); Date.now() - t < 15000; await page.waitForTimeout(500)) {
+        const longueurs = await Promise.all(page.frames().filter((f) => f !== page.mainFrame()).map((f) => f.evaluate(() => (document.body?.innerText || "").trim().length).catch(() => 0)));
+        if (longueurs.some((n) => n > 80)) break;
+      }
+      await page.waitForTimeout(1500); // formulaires et widgets ajoutés juste après le premier affichage
+    }
     const mesures = await page.evaluate(LIRE);
     mesures.parcours = await page.evaluate(mesuresParcours);
     // Site affiché dans un cadre qui occupe l'écran (c'est le cas des sites construits par Bingoo!, rendus en iframe srcdoc) :
@@ -111,11 +100,12 @@ async function passage(navigateur, url, options) {
       // Parcours (boutons, liens, formulaires) : mesuré lui aussi dans la création, pas dans la page qui l'entoure
       const parcoursDedans = await f.evaluate(mesuresParcours).catch(() => null);
       if (parcoursDedans) mesures.parcours = parcoursDedans;
+      if (dedans.genre) mesures.genre = dedans.genre;
       mesures.cadre = true;
       break;
     }
     const capture = await page.screenshot({ type: "jpeg", quality: 62, fullPage: false });
-    return { statut: rep?.status() ?? 0, url_finale: page.url(), mesures: { ...mesures, erreurs_console: erreurs }, capture };
+    return { statut: rep?.status() ?? 0, url_finale: page.url(), mesures: { ...mesures, erreurs_console: erreurs, erreurs_detail: details }, capture };
   } finally { await ctx.close(); }
 }
 
@@ -146,9 +136,9 @@ async function auditer(navigateur, a) {
   const o = ordi.mesures, m = mob.mesures;
   return {
     url_finale: ordi.url_finale, https: ordi.url_finale.startsWith("https://"), statut_http: ordi.statut, fait_at: new Date().toISOString(),
-    ordinateur: { parcours: o.parcours, lcp_ms: o.lcp_ms, load_ms: o.load_ms, poids_ko: o.poids_ko, requetes: o.requetes, erreurs_console: o.erreurs_console },
-    mobile: { parcours: m.parcours, lcp_ms: m.lcp_ms, load_ms: m.load_ms, debordement: m.largeur_contenu > m.largeur_ecran + 2, largeur_contenu: m.largeur_contenu, largeur_ecran: m.largeur_ecran, viewport: m.viewport, petits_textes_pct: m.petits_textes_pct, petites_cibles: m.petites_cibles, cta_visible: m.cta_visible },
-    contenu: { titre: o.titre, description: o.description, h1: o.h1, lang: o.lang, images_sans_alt: o.images_sans_alt, images_lourdes: o.images_lourdes, contacts: o.contacts, cta_visible: o.cta_visible || m.cta_visible, annee_copyright: o.annee_copyright },
+    ordinateur: { parcours: o.parcours, lcp_ms: o.lcp_ms, load_ms: o.load_ms, poids_ko: o.poids_ko, requetes: o.requetes, erreurs_console: o.erreurs_console, erreurs_detail: o.erreurs_detail, cadre: !!o.cadre },
+    mobile: { parcours: m.parcours, lcp_ms: m.lcp_ms, load_ms: m.load_ms, debordement: m.largeur_contenu > m.largeur_ecran + 2, largeur_contenu: m.largeur_contenu, largeur_ecran: m.largeur_ecran, viewport: m.viewport, petits_textes_pct: m.petits_textes_pct, erreurs_detail: m.erreurs_detail, petites_cibles: m.petites_cibles, cta_visible: m.cta_visible },
+    contenu: { titre: o.titre, description: o.description, h1: o.h1, lang: o.lang, images_sans_alt: o.images_sans_alt, images_lourdes: o.images_lourdes, contacts: o.contacts, cta_visible: o.cta_visible || m.cta_visible, annee_copyright: o.annee_copyright, genre: o.genre ?? m.genre ?? null },
     liens, captures,
   };
 }

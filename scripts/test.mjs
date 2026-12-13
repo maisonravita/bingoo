@@ -59,6 +59,7 @@ export { cibleOutil } from "./${S}/connexions.ts";
 export { agendaDe } from "./${S}/app-runtime.ts";
 export { controlerSection, doublonsServices, sujetDejaTraite } from "./${S}/gen-nettoyage.ts";
 export { choisirComposition, choisirSections } from "./${S}/gen-compositions.ts";
+export { MODELES_SITE, modeleConvient, modelesSitePour } from "./${S}/site-modeles-liste.ts";
 export { REGLES_PAGE } from "./${S}/gen-regles.ts";
 export { directionPhoto } from "./${S}/gen-images.ts";
 export { avancer as missionAvancer } from "./${S}/mingoo-missions-v2-run.ts";
@@ -71,7 +72,7 @@ export { etatConnecteurs, boitePrete, messageDemande, CONNECTEURS } from "./${S}
 export { envoyerDemande } from "./${S}/mingoo-missions-v2-run.ts";
 export { exportMeta, appelMeta, COLONNES_META } from "./${S}/mingoo-missions-v2.ts";
 export { deciderDemande } from "./${S}/mingoo-missions-v2.ts";
-export { besoinProspect, tarifer, TARIFS_REPERES, PIED_PROSPECTION } from "./${S}/mingoo-missions-v2.ts";
+export { prixCatalogue, besoinProspect, tarifer, TARIFS_REPERES, PIED_PROSPECTION } from "./${S}/mingoo-missions-v2.ts";
 export { missionCommand, limitsFor, stopReason, nextStep, runStep, briefing, simulatedAi, garderSources, scoreFournisseur, plafondsMission, parseJson as missionJson, KINDS as MISSION_KINDS } from "./${S}/mingoo-missions-v2.ts";
 export { modeleDe, specReservation, specDevis, specEcriture, specCrm, specProjets, specSupport, specBoutique, specFormation, specRecrutement, specReseaux, specFormulaires, specNotes, specEstimation, specStock, specAdherents, specFidelite, specInterventions, specEmporter, specLocatif, specEspace, specAnnuaire, specEvenements, specLocation, specChantiers, specEquipe } from "./${S}/modeles.ts";
 `;
@@ -724,6 +725,21 @@ await test("directeur artistique : seuil réel de livraison 10/10", () => {
   assert.doesNotMatch(r, /est à 8\/10 ou qu'un tour/);
 });
 
+await test("modèles de site : aucun métier ne reçoit le modèle d'un autre (95 métiers courants, 13 déc.)", () => {
+  // Modèle retenu par le Studio = le premier qui « convient » ; null = aucun modèle, le site est construit sans gabarit d'un autre métier
+  const choisi = (metier) => { const t = "Je veux un site pour mon activité : " + metier; return T.modelesSitePour(t, "vitrine", 6).find((m) => T.modeleConvient(m, t))?.id ?? null; };
+  const attendus = {
+    "boutique informatique": null, "boutique de bougies": null, "savonnerie artisanale": null, "boutique de jeux vidéo": null, // faux sens corrigés (galerie, chatbot, YouTube)
+    "kinésithérapeute": "lumen", "galerie d'art": "onde", "céramiste": "onde", "antiquaire": "onde", "psychologue": "ecoute",
+    "boulangerie pâtisserie": "levain", "fleuriste": "petale", "plombier chauffagiste": "cuivre", "électricien": "volt", "barbier": "rasoir",
+    "onglerie": "vernis", "tatoueur": "encre", "pizzeria": "braise", "caviste": "grenat", "agence immobilière": "seuil", "dentiste": "nacre",
+    "auto-école": "virage", "crèche": "berceau", "vétérinaire": "museau", "déménageur": "carton", "bijouterie": "perle", "garage automobile": "teinte",
+  };
+  const faux = Object.entries(attendus).filter(([m, id]) => choisi(m) !== id).map(([m, id]) => `${m} : ${choisi(m)} au lieu de ${id}`);
+  assert.deepEqual(faux, []);
+  // Une vraie boutique d'œuvres reste une galerie
+  assert.ok(T.modeleConvient(T.MODELES_SITE.find((m) => m.id === "onde"), "galerie et boutique d'œuvres d'art"));
+});
 console.log("Logique des applications et branchements");
 await test("un seul calendrier par logiciel : les autres écrans doivent le retirer", () => {
   const c = "function Ecran(){return html`<${ui.Calendrier}/>`}";
@@ -976,6 +992,21 @@ await test("Mission prospection → Studio : contrôle, isolation, reprise, aucu
     results=null;assert.equal((await run()).creations.length,0);assert.equal(uploads,5);
   }finally{delete globalThis.salesFixture;delete globalThis.quoteStorage}
 });
+await test("Mission prospection → Studio : prix du catalogue accepté, application écartée (#153 + #154)",async()=>{
+  const id="00000000-0000-4000-a000-000000000002";
+  const base={ville:"Lyon",source:"https://example.invalid/x"};
+  const results={cadre:{secteur:"restaurant"},prospects:[
+    {...base,nom:"Catalogue",tarif:{prestation:"Site vitrine 5 pages",prix:990,couts:13,marge:977,mensuel:29,repere:false,tva:20,ttc:1188}},
+    {...base,nom:"Repère",tarif:{prestation:"refonte de site",prix:890,couts:13,marge:877,mensuel:29,repere:true}},
+    {...base,nom:"Appli",tarif:{prestation:"application",prix:2490,couts:13,marge:2477,mensuel:79,repere:true}}]};
+  globalThis.salesFixture=()=>{const q={select:()=>q,eq:()=>q,in:()=>q,maybeSingle:()=>({data:{results}})};return q;};
+  globalThis.quoteStorage={from:()=>({upload:()=>({}),createSignedUrl:()=>({data:{signedUrl:"https://example.invalid/demo"}})})};
+  try{
+    const r=await T.commercialFlow({id:"ws"},"Démos mission "+id,"u",true);
+    assert.deepEqual(r.creations.map(c=>c.nom),["Démo · Catalogue","Démo · Repère"]);
+    assert.match(r.reply,/990 € HT[^\n]*prix de ton catalogue/);assert.match(r.reply,/890 € HT[^\n]*prix repère/);
+  }finally{delete globalThis.salesFixture;delete globalThis.quoteStorage}
+});
 await test("Démo : échappement, aucune donnée privée et aucune action externe",()=>{
   const {html}=T.demoContent({name:"<script>alert(1)</script>",city:"Lyon",activity:"Informatique",email:"secret@example.invalid"});
   assert.doesNotMatch(html,/<script|<form|secret@|https?:/);
@@ -1212,6 +1243,14 @@ await test("audit : commandes reconnues, rien d'autre", () => {
   assert.equal(T.auditCommand("Analyse le site de Crousty One"), null);
   assert.equal(T.auditCommand("fais un audit de mon business"), null);
 });
+await test("audit : un logiciel créé avec Bingoo! n'est pas noté comme une vitrine (contacts, bouton d'appel)", () => {
+  const r = { https: true, mobile: { viewport: true }, ordinateur: {}, liens: { casses: [] }, contenu: { h1: 1, contacts: { tel: false, mail: false, formulaire: false, whatsapp: false }, cta_visible: false } };
+  assert.ok(T.auditConstats(r).some((c) => c.axe === "Conversion" && c.niveau === "bloquant"));
+  const logiciel = T.auditConstats({ ...r, contenu: { ...r.contenu, genre: "logiciel" } });
+  assert.ok(!logiciel.some((c) => c.axe === "Conversion"));
+  assert.ok(T.auditNote(logiciel) > T.auditNote(T.auditConstats(r)));
+  assert.ok(T.auditConstats({ ...r, contenu: { ...r.contenu, genre: "site" } }).some((c) => c.axe === "Conversion"));
+});
 await test("audit : constats mesurés, classés et chiffrés (résultat réel du robot sur une page de test)", () => {
   const r = { url_finale: "http://localhost:8765/", https: false, statut_http: 200, fait_at: "2026-12-12T17:03:20Z",
     ordinateur: { lcp_ms: 0, load_ms: 80, poids_ko: 3, requetes: 4, erreurs_console: 3 },
@@ -1296,7 +1335,19 @@ await test("plafonds IA : une étape trop chère pour le reste du plafond n'est 
 });
 await test("plafonds IA : enveloppe du mois atteinte pendant une mission → pause, pas d'échec ni de boucle", async () => {
   let ecrit = null;
-  globalThis.salesFixture = (table) => ({ update: (row) => ({ eq: async () => { ecrit = { table, ...row }; return {}; } }) });
+  let current="active";
+  globalThis.salesFixture = (table) => ({ update: (row) => {
+    const filters={};
+    const save=()=>{
+      assert.equal(filters.id,"m3");
+      assert.ok(filters.state);
+      if(![filters.state].flat().includes(current))return {data:null};
+      ecrit={table,...row};
+      return {data:{id:"m3",state:current}};
+    };
+    const q={eq:(k,v)=>{filters[k]=v;return q},in:(k,v)=>{filters[k]=v;return q},select:()=>q,maybeSingle:save,then:resolve=>resolve(save())};
+    return q;
+  }});
   try {
     const m = { id: "m3", workspace_id: "w", kind: "fournisseurs", objective: "200 t-shirts brodés", state: "active", params: {}, steps_done: 0, spent_eur: 0,
       max_steps: 8, max_eur: 1, ends_at: "2099-01-01T00:00:00Z", journal: [], results: {}, simulated: true };
@@ -1307,6 +1358,14 @@ await test("plafonds IA : enveloppe du mois atteinte pendant une mission → pau
     // Sans plafond atteint, la même mission simulée avance normalement d'une étape
     const ok = await T.missionAvancer(m, new Date("2026-12-12T20:00:00Z"));
     assert.deepEqual([ok.step, ok.ok, ecrit.steps_done, ecrit.state], ["cadrer", true, 1, "active"]);
+    for(current of ["pause","arretee"]){
+      ecrit=null;
+      const interrupted=await T.missionAvancer(m,new Date("2026-12-12T20:00:00Z"));
+      assert.equal(interrupted.state,current);
+      assert.equal(ecrit.steps_done,1);
+      assert.equal(ecrit.next_at,null);
+      assert.ok(!("state" in ecrit));
+    }
   } finally { delete globalThis.salesFixture; }
 });
 await test("missions v2 : décisions sur les demandes de devis, jamais d'envoi ni de retour en arrière", () => {
@@ -1570,6 +1629,23 @@ await test("missions v2 : prospection réelle — entreprises inventées écart�
   const ia = async (step, prompt, opts) => { opts.sources.push("https://www.pagesjaunes.fr/annuaire/paris/restaurants"); return JSON.stringify([{ nom: "Chez Lucie", source: "https://www.pagesjaunes.fr/pros/123" }, { nom: "Resto fantôme", source: "https://fantome.example" }]); };
   const r = await T.runStep(m, "rechercher", ia);
   assert.deepEqual(r.results.prospects.map((p) => p.nom), ["Chez Lucie"]);
+});
+await test("missions v2 : prospection — prix du catalogue du membre et oppositions respectées", async () => {
+  assert.equal(T.prixCatalogue("site vitrine", [{ label: "Site vitrine 5 pages", price: 990 }, { label: "Logo", price: 200 }]).price, 990);
+  assert.equal(T.prixCatalogue("site vitrine", [{ label: "Site vitrine", price: 900 }, { label: "Site one-page", price: 500 }]), null); // ambigu
+  assert.equal(T.prixCatalogue("refonte de site", [{ label: "Site vitrine", price: 900 }]), null);
+  let m = { id: "p3", workspace_id: "w", kind: "prospection", objective: "restaurants Paris", state: "active", params: {}, steps_done: 0, spent_eur: 0, max_steps: 8, max_eur: 1, ends_at: "2099-01-01T00:00:00Z", journal: [], results: {}, simulated: true };
+  const lire = { radar: async () => [], espion: async () => ({}), catalogue: async () => ({ items: [{ label: "Site vitrine 5 pages", price: 990 }], tva: 20 }), oppositions: async (ws, mails) => new Set(mails.filter((x) => x === "contact@r1.test")) };
+  for (let step = T.nextStep(m); step; step = T.nextStep(m)) {
+    const r = await T.runStep(m, step, T.simulatedAi, lire); assert.ok(r.ok, step + " : " + r.text);
+    m = { ...m, results: { ...m.results, ...(r.results ?? {}) }, journal: [...m.journal, { step, ok: true, text: r.text }] };
+  }
+  const [a, b, c] = m.results.prospects.map((p) => p.tarif);
+  assert.deepEqual([a.prix, a.repere, a.ttc, a.prestation], [990, false, 1188, "Site vitrine 5 pages"]);
+  assert.equal(b.prix, 990); assert.equal(c.repere, true); // refonte absente du catalogue : repère
+  assert.deepEqual(m.results.demandes.map((d) => d.fournisseur), ["Restaurant simulé 2", "Restaurant simulé 3"]); // r1 opposé : aucun message
+  const panne = await T.runStep({ ...m, journal: m.journal.filter((e) => e.step !== "propositions") }, "propositions", T.simulatedAi, { ...lire, oppositions: async () => { throw new Error("base"); } });
+  assert.equal(panne.ok, false); // oppositions illisibles : on n'écrit à personne
 });
 await businessBench(T,test);
 console.log(`\n${ok} réussi${ok > 1 ? "s" : ""}, ${ko} échec${ko > 1 ? "s" : ""}`);
