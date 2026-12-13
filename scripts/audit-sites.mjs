@@ -100,6 +100,7 @@ async function passage(navigateur, url, options) {
       // Parcours (boutons, liens, formulaires) : mesuré lui aussi dans la création, pas dans la page qui l'entoure
       const parcoursDedans = await f.evaluate(mesuresParcours).catch(() => null);
       if (parcoursDedans) mesures.parcours = parcoursDedans;
+      if (dedans.genre) mesures.genre = dedans.genre;
       mesures.cadre = true;
       break;
     }
@@ -137,7 +138,7 @@ async function auditer(navigateur, a) {
     url_finale: ordi.url_finale, https: ordi.url_finale.startsWith("https://"), statut_http: ordi.statut, fait_at: new Date().toISOString(),
     ordinateur: { parcours: o.parcours, lcp_ms: o.lcp_ms, load_ms: o.load_ms, poids_ko: o.poids_ko, requetes: o.requetes, erreurs_console: o.erreurs_console, erreurs_detail: o.erreurs_detail, cadre: !!o.cadre },
     mobile: { parcours: m.parcours, lcp_ms: m.lcp_ms, load_ms: m.load_ms, debordement: m.largeur_contenu > m.largeur_ecran + 2, largeur_contenu: m.largeur_contenu, largeur_ecran: m.largeur_ecran, viewport: m.viewport, petits_textes_pct: m.petits_textes_pct, erreurs_detail: m.erreurs_detail, petites_cibles: m.petites_cibles, cta_visible: m.cta_visible },
-    contenu: { titre: o.titre, description: o.description, h1: o.h1, lang: o.lang, images_sans_alt: o.images_sans_alt, images_lourdes: o.images_lourdes, contacts: o.contacts, cta_visible: o.cta_visible || m.cta_visible, annee_copyright: o.annee_copyright },
+    contenu: { titre: o.titre, description: o.description, h1: o.h1, lang: o.lang, images_sans_alt: o.images_sans_alt, images_lourdes: o.images_lourdes, contacts: o.contacts, cta_visible: o.cta_visible || m.cta_visible, annee_copyright: o.annee_copyright, genre: o.genre ?? m.genre ?? null },
     liens, captures,
   };
 }

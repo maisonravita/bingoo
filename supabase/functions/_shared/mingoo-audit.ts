@@ -36,9 +36,12 @@ export function constats(r: R): Constat[] {
   if (Number(d.poids_ko) > 4000) c.push({ niveau: "important", axe: "Vitesse", texte: "La page est très lourde à charger, surtout en 4G.", preuve: `${Math.round(d.poids_ko / 1024 * 10) / 10} Mo transférés, ${d.requetes} fichiers` });
   for (const i of (x.images_lourdes ?? []).slice(0, 2)) c.push({ niveau: "conseil", axe: "Vitesse", texte: "Une image est beaucoup trop lourde pour le web.", preuve: `${i.ko} Ko · ${display(i.nom)}` });
   const contacts = x.contacts ?? {};
-  if (!contacts.tel && !contacts.mail && !contacts.formulaire && !contacts.whatsapp) c.push({ niveau: "bloquant", axe: "Conversion", texte: "Aucun moyen de contact cliquable : ni téléphone, ni e-mail, ni formulaire.", preuve: "aucun lien tel:, mailto:, WhatsApp ni formulaire trouvé" });
+  // Logiciel créé avec Bingoo! (CRM, stock, réservation…) : ses écrans sont un outil de travail, pas une vitrine ; les règles
+  // de conversion d'un site (téléphone, bouton « appeler » dès l'arrivée) n'y ont pas de sens et faussaient la note (banc du 12 déc.)
+  if (x.genre === "logiciel") { /* pas de constat de conversion */ }
+  else if (!contacts.tel && !contacts.mail && !contacts.formulaire && !contacts.whatsapp) c.push({ niveau: "bloquant", axe: "Conversion", texte: "Aucun moyen de contact cliquable : ni téléphone, ni e-mail, ni formulaire.", preuve: "aucun lien tel:, mailto:, WhatsApp ni formulaire trouvé" });
   else if (!x.cta_visible) c.push({ niveau: "important", axe: "Conversion", texte: "Aucun bouton d'action visible dès l'arrivée (appeler, réserver, demander un devis).", preuve: "rien de cliquable de ce type dans le premier écran" });
-  if (contacts.tel === false && (contacts.mail || contacts.formulaire)) c.push({ niveau: "conseil", axe: "Conversion", texte: "Pas de numéro cliquable sur mobile : un appel en un geste rapporte souvent des contacts.", preuve: "aucun lien tel:" });
+  if (x.genre !== "logiciel" && contacts.tel === false && (contacts.mail || contacts.formulaire)) c.push({ niveau: "conseil", axe: "Conversion", texte: "Pas de numéro cliquable sur mobile : un appel en un geste rapporte souvent des contacts.", preuve: "aucun lien tel:" });
   if ((l.casses ?? []).length) c.push({ niveau: "important", axe: "Fonctionnement", texte: `${l.casses.length} lien(s) interne(s) mène(nt) à une page en erreur.`, preuve: l.casses.slice(0, 3).map((k: R) => `${display(k.url)} (${k.statut})`).join(" · ") });
   if (Number(d.erreurs_console) > 0) c.push({ niveau: "conseil", axe: "Fonctionnement", texte: "Le site produit des erreurs techniques au chargement (parfois un élément qui ne s'affiche pas).", preuve: `${d.erreurs_console} erreur(s) relevée(s)` });
   if (Number(m.petites_cibles) >= 5) c.push({ niveau: "important", axe: "Mobile", texte: "Plusieurs boutons ou liens sont trop petits pour un doigt.", preuve: `${m.petites_cibles} éléments de moins de 32 px` });

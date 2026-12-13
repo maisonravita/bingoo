@@ -20,7 +20,7 @@ export const LIRE = () => {
   const pied = (document.querySelector("footer")?.textContent || document.body?.innerText?.slice(-3000) || "");
   const an = (pied.match(/(?:©|copyright)\s*(?:\d{4}\s*[-–]\s*)?(20\d\d)/i) || [])[1];
   return {
-    titre: document.title.trim().slice(0, 160), description: meta("description").slice(0, 300), h1: document.querySelectorAll("h1").length, lang: document.documentElement.lang || "",
+    titre: document.title.trim().slice(0, 160), description: meta("description").slice(0, 300), genre: meta("bingoo-genre") || null, h1: document.querySelectorAll("h1").length, lang: document.documentElement.lang || "",
     viewport: !!meta("viewport"), largeur_contenu: document.documentElement.scrollWidth, largeur_ecran: document.documentElement.clientWidth,
     cta_visible: cta, petits_textes_pct: textes.length ? Math.round(petits / textes.length * 100) : 0, petites_cibles: cibles,
     images_sans_alt: imgs.filter((i) => !i.hasAttribute("alt")).length, images_lourdes: lourdes,

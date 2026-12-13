@@ -1178,6 +1178,14 @@ await test("audit : commandes reconnues, rien d'autre", () => {
   assert.equal(T.auditCommand("Analyse le site de Crousty One"), null);
   assert.equal(T.auditCommand("fais un audit de mon business"), null);
 });
+await test("audit : un logiciel créé avec Bingoo! n'est pas noté comme une vitrine (contacts, bouton d'appel)", () => {
+  const r = { https: true, mobile: { viewport: true }, ordinateur: {}, liens: { casses: [] }, contenu: { h1: 1, contacts: { tel: false, mail: false, formulaire: false, whatsapp: false }, cta_visible: false } };
+  assert.ok(T.auditConstats(r).some((c) => c.axe === "Conversion" && c.niveau === "bloquant"));
+  const logiciel = T.auditConstats({ ...r, contenu: { ...r.contenu, genre: "logiciel" } });
+  assert.ok(!logiciel.some((c) => c.axe === "Conversion"));
+  assert.ok(T.auditNote(logiciel) > T.auditNote(T.auditConstats(r)));
+  assert.ok(T.auditConstats({ ...r, contenu: { ...r.contenu, genre: "site" } }).some((c) => c.axe === "Conversion"));
+});
 await test("audit : constats mesurés, classés et chiffrés (résultat réel du robot sur une page de test)", () => {
   const r = { url_finale: "http://localhost:8765/", https: false, statut_http: 200, fait_at: "2026-12-12T17:03:20Z",
     ordinateur: { lcp_ms: 0, load_ms: 80, poids_ko: 3, requetes: 4, erreurs_console: 3 },
