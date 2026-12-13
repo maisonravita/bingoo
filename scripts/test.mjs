@@ -942,6 +942,54 @@ await test("Sales → Studio : lot privé, oppositions, reprise et plafonds",asy
     assert.match(limited.reply,/indisponible/);assert.match(limited.reply,/Enregistrer devis pour id1/);
   }finally{delete globalThis.salesFixture;delete globalThis.quoteStorage}
 });
+await test("Mission prospection → Studio : contrôle, isolation, reprise, aucun envoi",async()=>{
+  const id="00000000-0000-4000-a000-000000000001";
+  const ws={id:"ws"};
+  const lead={nom:"Test",ville:"Lyon",source:"https://example.invalid/x",email:"secret@example.invalid",telephone:"123456789",tarif:{prestation:"site vitrine",prix:500,couts:40,marge:460,mensuel:10,repere:true}};
+  let results={cadre:{secteur:"restaurant"},demandes:[{statut:"validee"}],prospects:[
+    {...lead,source:"javascript:test"},{...lead,tarif:{...lead.tarif,marge:999}},lead,lead,
+    ...Array.from({length:6},(_,i)=>({...lead,nom:"Test "+i}))]};
+  const before=JSON.stringify(results);
+  let reads=0,uploads=0;
+  globalThis.salesFixture=table=>{
+    assert.equal(table,"mingoo_missions_v2");
+    const filters={};
+    const q={select:()=>q,eq:(k,v)=>{filters[k]=v;return q},in:(k,v)=>{filters[k]=v;return q},
+      maybeSingle:()=>{
+        reads++;
+        assert.deepEqual(filters,{workspace_id:"ws",id,kind:"prospection",simulated:false,state:["pause","terminee"]});
+        return {data:{results}};
+      }};
+    return q;
+  };
+  globalThis.quoteStorage={from:()=>({upload:()=>{uploads++;if(uploads===1)throw Error("panne");return {}},createSignedUrl:()=>({data:{signedUrl:"https://example.invalid/demo"}})})};
+  const run=(direct=true)=>T.commercialFlow(ws,"Démos mission "+id,"u",direct);
+  try{
+    assert.equal((await run(false)).creations.length,0);assert.equal(reads,0);
+    const r=await run();
+    assert.equal(r.creations.length,5);assert.equal(uploads,5);
+    assert.deepEqual(r.creations.map(c=>c.nom),["Test","Test 0","Test 1","Test 2","Test 3"].map(n=>"Démo · "+n));
+    assert.match(r.reply,/indisponible/);assert.match(r.reply,/Télécharger/);assert.match(r.reply,/460 €/);
+    assert.doesNotMatch(JSON.stringify(r),/secret@|123456789|999 €/);
+    assert.equal(JSON.stringify(results),before);
+    results=null;assert.equal((await run()).creations.length,0);assert.equal(uploads,5);
+  }finally{delete globalThis.salesFixture;delete globalThis.quoteStorage}
+});
+await test("Mission prospection → Studio : prix du catalogue accepté, application écartée (#153 + #154)",async()=>{
+  const id="00000000-0000-4000-a000-000000000002";
+  const base={ville:"Lyon",source:"https://example.invalid/x"};
+  const results={cadre:{secteur:"restaurant"},prospects:[
+    {...base,nom:"Catalogue",tarif:{prestation:"Site vitrine 5 pages",prix:990,couts:13,marge:977,mensuel:29,repere:false,tva:20,ttc:1188}},
+    {...base,nom:"Repère",tarif:{prestation:"refonte de site",prix:890,couts:13,marge:877,mensuel:29,repere:true}},
+    {...base,nom:"Appli",tarif:{prestation:"application",prix:2490,couts:13,marge:2477,mensuel:79,repere:true}}]};
+  globalThis.salesFixture=()=>{const q={select:()=>q,eq:()=>q,in:()=>q,maybeSingle:()=>({data:{results}})};return q;};
+  globalThis.quoteStorage={from:()=>({upload:()=>({}),createSignedUrl:()=>({data:{signedUrl:"https://example.invalid/demo"}})})};
+  try{
+    const r=await T.commercialFlow({id:"ws"},"Démos mission "+id,"u",true);
+    assert.deepEqual(r.creations.map(c=>c.nom),["Démo · Catalogue","Démo · Repère"]);
+    assert.match(r.reply,/990 € HT[^\n]*prix de ton catalogue/);assert.match(r.reply,/890 € HT[^\n]*prix repère/);
+  }finally{delete globalThis.salesFixture;delete globalThis.quoteStorage}
+});
 await test("Démo : échappement, aucune donnée privée et aucune action externe",()=>{
   const {html}=T.demoContent({name:"<script>alert(1)</script>",city:"Lyon",activity:"Informatique",email:"secret@example.invalid"});
   assert.doesNotMatch(html,/<script|<form|secret@|https?:/);
