@@ -59,6 +59,7 @@ export { cibleOutil } from "./${S}/connexions.ts";
 export { agendaDe } from "./${S}/app-runtime.ts";
 export { controlerSection, doublonsServices, sujetDejaTraite } from "./${S}/gen-nettoyage.ts";
 export { choisirComposition, choisirSections } from "./${S}/gen-compositions.ts";
+export { MODELES_SITE, modeleConvient, modelesSitePour } from "./${S}/site-modeles-liste.ts";
 export { REGLES_PAGE } from "./${S}/gen-regles.ts";
 export { directionPhoto } from "./${S}/gen-images.ts";
 export { avancer as missionAvancer } from "./${S}/mingoo-missions-v2-run.ts";
@@ -723,6 +724,21 @@ await test("directeur artistique : seuil réel de livraison 10/10", () => {
   assert.doesNotMatch(r, /est à 8\/10 ou qu'un tour/);
 });
 
+await test("modèles de site : aucun métier ne reçoit le modèle d'un autre (95 métiers courants, 13 déc.)", () => {
+  // Modèle retenu par le Studio = le premier qui « convient » ; null = aucun modèle, le site est construit sans gabarit d'un autre métier
+  const choisi = (metier) => { const t = "Je veux un site pour mon activité : " + metier; return T.modelesSitePour(t, "vitrine", 6).find((m) => T.modeleConvient(m, t))?.id ?? null; };
+  const attendus = {
+    "boutique informatique": null, "boutique de bougies": null, "savonnerie artisanale": null, "boutique de jeux vidéo": null, // faux sens corrigés (galerie, chatbot, YouTube)
+    "kinésithérapeute": "lumen", "galerie d'art": "onde", "céramiste": "onde", "antiquaire": "onde", "psychologue": "ecoute",
+    "boulangerie pâtisserie": "levain", "fleuriste": "petale", "plombier chauffagiste": "cuivre", "électricien": "volt", "barbier": "rasoir",
+    "onglerie": "vernis", "tatoueur": "encre", "pizzeria": "braise", "caviste": "grenat", "agence immobilière": "seuil", "dentiste": "nacre",
+    "auto-école": "virage", "crèche": "berceau", "vétérinaire": "museau", "déménageur": "carton", "bijouterie": "perle", "garage automobile": "teinte",
+  };
+  const faux = Object.entries(attendus).filter(([m, id]) => choisi(m) !== id).map(([m, id]) => `${m} : ${choisi(m)} au lieu de ${id}`);
+  assert.deepEqual(faux, []);
+  // Une vraie boutique d'œuvres reste une galerie
+  assert.ok(T.modeleConvient(T.MODELES_SITE.find((m) => m.id === "onde"), "galerie et boutique d'œuvres d'art"));
+});
 console.log("Logique des applications et branchements");
 await test("un seul calendrier par logiciel : les autres écrans doivent le retirer", () => {
   const c = "function Ecran(){return html`<${ui.Calendrier}/>`}";
