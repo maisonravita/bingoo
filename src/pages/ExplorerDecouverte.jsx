@@ -4,6 +4,8 @@ import { fn, supabase } from "../lib/supabase";
 import { useWs } from "../lib/ws";
 import { useToast } from "../components/ui";
 import { lireProjetChoisi } from "../lib/projetChoisi";
+import BriefExplorer from "../components/BriefExplorer";
+import { scopeFor } from "../lib/briefExplorer.js";
 
 // Explorer (13 déc. 2026, refonte demandée par Jean) : une page de découverte qui s'ouvre pleine, sans IA à chaque visite.
 // Accueil (v/explorer-accueil) : entreprises aux revenus VÉRIFIÉS (TrustMRR, revenus suspects exclus), miniatures et courbes 30 j réelles,
@@ -24,7 +26,6 @@ const SUGGESTIONS = {
   diriger: [["fournisseurs", "Fournitures de bureau en gros"], ["tendances", "Ce qui change pour les TPE en 2027"], ["marches", "Mon marché et ses concurrents"]],
 };
 const PAYS = { US: "États-Unis", FR: "France", GB: "Royaume-Uni", IN: "Inde", CA: "Canada", DE: "Allemagne", ES: "Espagne", AU: "Australie", BR: "Brésil", NL: "Pays-Bas", HK: "Hong Kong", PL: "Pologne", AE: "Émirats", IT: "Italie", RO: "Roumanie", CH: "Suisse", SG: "Singapour", EE: "Estonie", SE: "Suède", BE: "Belgique", PT: "Portugal", TR: "Turquie", BG: "Bulgarie", MX: "Mexique", LT: "Lituanie", CZ: "Tchéquie", VN: "Vietnam", UA: "Ukraine" };
-const RECHERCHES = "bingoo-explorer-recherches", FAVORIS = "bingoo-explorer-favoris";
 const lire = (k, d) => { try { return JSON.parse(localStorage.getItem(k) ?? "null") ?? d; } catch { return d; } };
 const ecrire = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* stockage indisponible */ } };
 const hote = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
@@ -49,18 +50,33 @@ function Courbe({ v, h = 40, grand = false }) {
   );
 }
 
+// Couleur stable tirée du nom : une entreprise sans logo ni capture garde une identité propre
+const TEINTES = [["#1765E8", "#E8F0FE"], ["#0F766E", "#E6F6F3"], ["#7C3AED", "#F1EBFE"], ["#C2410C", "#FDEFE6"], ["#BE123C", "#FDE9EE"], ["#0369A1", "#E6F3FA"], ["#4D7C0F", "#EEF6E4"], ["#A16207", "#FBF3E0"]];
+const teinte = (t) => TEINTES[[...String(t)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % TEINTES.length];
+const initiale = (nom, domaine) => String(nom || domaine).replace(/^[^a-z0-9à-ÿ]+/i, "").charAt(0).toUpperCase() || "?";
+
 function LogoSite({ domaine, nom, petit }) {
   const [ko, setKo] = useState(false);
+  const [fort, doux] = teinte(domaine);
   return (
-    <span className={`grid shrink-0 place-items-center overflow-hidden rounded-xl border border-[#E3E8F0] bg-white font-bold text-[#3A4A60] ${petit ? "h-9 w-9 text-[14px]" : "h-11 w-11 text-[17px]"}`}>
-      {ko ? String(nom || domaine)[0].toUpperCase()
+    <span className={`grid shrink-0 place-items-center overflow-hidden rounded-xl border border-[#E3E8F0] font-bold ${petit ? "h-9 w-9 text-[15px]" : "h-11 w-11 text-[18px]"}`} style={ko ? { background: doux, color: fort, borderColor: doux } : { background: "#fff" }}>
+      {ko ? initiale(nom, domaine)
         : <img src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domaine)}&sz=64`} alt="" width={petit ? 22 : 28} height={petit ? 22 : 28} loading="lazy" onError={() => setKo(true)} onLoad={(e) => { if (e.currentTarget.naturalWidth <= 16) setKo(true); }} />}
     </span>
   );
 }
-function Vignette({ src, nom, className = "" }) {
+function Vignette({ src, nom, domaine, fait, className = "" }) {
   const [ko, setKo] = useState(!src);
-  if (ko) return <div className={`grid place-items-center bg-gradient-to-br from-[#EAF2FF] to-[#F7F9FC] text-[13px] text-[#8A96A8] ${className}`}>Aperçu indisponible</div>;
+  if (ko) {
+    const [fort, doux] = teinte(domaine ?? nom);
+    return (
+      <div className={`relative flex flex-col justify-end overflow-hidden p-4 ${className}`} style={{ background: `linear-gradient(135deg, ${doux} 0%, #fff 70%)` }}>
+        <span className="absolute -right-4 -top-6 select-none text-[120px] font-black leading-none opacity-[.12]" style={{ color: fort }} aria-hidden>{initiale(nom, domaine)}</span>
+        <p className="relative text-[18px] font-semibold leading-tight" style={{ color: fort }}>{nom}</p>
+        {fait && <p className="relative mt-1 line-clamp-2 text-[14.5px] leading-snug text-[#3A4A60]">{fait}</p>}
+      </div>
+    );
+  }
   return <img src={src} alt={`Page d'accueil de ${nom}`} loading="lazy" onError={() => setKo(true)} className={`object-cover object-top ${className}`} />;
 }
 
@@ -68,7 +84,7 @@ function CarteEntreprise({ c, favori, basculer, ouvrir, compare, comparer, large
   return (
     <article className={`group flex shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-[#E3E8F0] bg-white shadow-[0_10px_30px_-24px_rgba(0,30,80,.6)] transition duration-200 hover:-translate-y-1 hover:border-[#C9D4E4] hover:shadow-[0_18px_40px_-24px_rgba(0,30,80,.6)] ${large ? "w-full" : "w-[280px] sm:w-[300px]"}`}>
       <button onClick={() => ouvrir(c)} className="relative block overflow-hidden text-left" aria-label={`Ouvrir la fiche de ${c.nom}`}>
-        <Vignette src={c.vignette} nom={c.nom} className="h-[132px] w-full border-b border-[#EEF2F7] transition duration-300 group-hover:scale-[1.03]" />
+        <Vignette src={c.vignette} nom={c.nom} domaine={c.domaine} fait={c.fait} className="h-[132px] w-full border-b border-[#EEF2F7] transition duration-300 group-hover:scale-[1.03]" />
         {c.a_vendre && <span className="absolute left-2 top-2 rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[12px] font-semibold text-[#92400E] shadow-sm">À vendre</span>}
       </button>
       <div className="flex flex-1 flex-col p-4 pt-3">
@@ -76,25 +92,25 @@ function CarteEntreprise({ c, favori, basculer, ouvrir, compare, comparer, large
           <LogoSite domaine={c.domaine} nom={c.nom} petit />
           <button onClick={() => ouvrir(c)} className="min-w-0 flex-1 text-left">
             <h3 className="truncate text-[16px] font-semibold text-[#0B1B33] group-hover:text-[#1765E8]">{c.nom}</h3>
-            <p className="truncate text-[13px] text-[#5B6B80]">{c.domaine}</p>
+            <p className="truncate text-[14px] text-[#5B6B80]">{c.domaine}</p>
           </button>
           <button onClick={() => basculer(c)} aria-pressed={favori} aria-label={favori ? `Retirer ${c.nom} des favoris` : `Ajouter ${c.nom} aux favoris`} className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-[19px] transition active:scale-90 ${favori ? "text-[#F59E0B]" : "text-[#B8C2D1] hover:text-[#F59E0B]"}`}>{favori ? "★" : "☆"}</button>
         </div>
         <div className="mt-3 flex items-end justify-between gap-2">
-          <div><p className="text-[22px] font-bold leading-none text-[#0B1B33]">{dollars(c.revenu_30j)}</p><p className="mt-1 text-[12.5px] font-medium text-[#16A34A]">● vérifié · 30 derniers jours</p></div>
-          {c.croissance != null && <span className={`rounded-full px-2 py-0.5 text-[13px] font-bold ${c.croissance > 0 ? "bg-[#DCFCE7] text-[#15803D]" : c.croissance < 0 ? "bg-[#FEE2E2] text-[#B91C1C]" : "bg-[#F1F5F9] text-[#475569]"}`}>{pct(c.croissance)}</span>}
+          <div><p className="text-[22px] font-bold leading-none text-[#0B1B33]">{dollars(c.revenu_30j)}</p><p className="mt-1 text-[14.5px] font-medium text-[#16A34A]">● vérifié · 30 derniers jours</p></div>
+          {c.croissance != null && <span className={`rounded-full px-2 py-0.5 text-[14px] font-bold ${c.croissance > 0 ? "bg-[#DCFCE7] text-[#15803D]" : c.croissance < 0 ? "bg-[#FEE2E2] text-[#B91C1C]" : "bg-[#F1F5F9] text-[#475569]"}`}>{pct(c.croissance)}</span>}
         </div>
         <div className="mt-2"><Courbe v={c.jours} h={34} /></div>
-        {c.fragile && <p className="mt-1 text-[12.5px] text-amber-700">Forte croissance sur un petit revenu : encore fragile.</p>}
+        {c.fragile && <p className="mt-1 text-[14.5px] text-amber-700">Forte croissance sur un petit revenu : encore fragile.</p>}
         <p className="mt-2 line-clamp-2 min-h-[40px] text-[14px] leading-snug text-[#3A4A60]">{c.fait || c.pour_qui || c.categorie || "—"}</p>
-        <div className="mt-2 flex gap-1.5 overflow-hidden whitespace-nowrap text-[12.5px] font-medium">
+        <div className="mt-2 flex gap-1.5 overflow-hidden whitespace-nowrap text-[14.5px] font-medium">
           {c.categorie && <span className="min-w-0 truncate rounded-full bg-[#F2F6FC] px-2 py-0.5 text-[#3A4A60]">{c.categorie}</span>}
           {c.fonde && <span className="shrink-0 rounded-full bg-[#F2F6FC] px-2 py-0.5 text-[#3A4A60]">depuis {new Date(c.fonde).getFullYear()}</span>}
           {c.pays && <span className="shrink-0 rounded-full bg-[#F2F6FC] px-2 py-0.5 text-[#3A4A60]">{c.pays}</span>}
         </div>
         <div className="mt-3 flex gap-2">
           <button onClick={() => ouvrir(c)} className="flex-1 rounded-lg bg-[#0B1B33] px-3 py-2 text-[14px] font-semibold text-white transition hover:bg-[#1A2B45] active:scale-95">Voir la fiche</button>
-          <label className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-[13.5px] font-semibold transition ${compare ? "border-[#1765E8] bg-[#EAF2FF] text-[#1765E8]" : "border-[#D9E1EC] text-[#3A4A60] hover:bg-[#F7F9FC]"}`}>
+          <label className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-[14.5px] font-semibold transition ${compare ? "border-[#1765E8] bg-[#EAF2FF] text-[#1765E8]" : "border-[#D9E1EC] text-[#3A4A60] hover:bg-[#F7F9FC]"}`}>
             <input type="checkbox" checked={compare} onChange={() => comparer(c)} className="accent-[#1765E8]" />Comparer
           </label>
         </div>
@@ -126,13 +142,13 @@ function Rangee({ id, titre, aide, cartes, rendu }) {
         : <div className="relative">
           <div ref={ref} onScroll={maj} className="-mx-1 mt-3 flex snap-x gap-3 overflow-x-auto scroll-smooth px-1 pb-2 [scrollbar-width:thin]">{cartes.map((c) => rendu(c, false))}</div>
           {bords.d && <div className="pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-white/90 to-transparent" aria-hidden />}
-          {bords.d && <p className="mt-1 text-[13px] text-[#8A96A8] sm:hidden">Fais glisser pour voir la suite →</p>}
+          {bords.d && <p className="mt-1 text-[14px] text-[#8A96A8] sm:hidden">Fais glisser pour voir la suite →</p>}
         </div>}
     </section>
   );
 }
 
-function Fiche({ domaine, fermer, ws, favori, basculer, versMingoo }) {
+function Fiche({ domaine, fermer, ws, favori, basculer, versMingoo, preparer }) {
   const nav = useNavigate();
   const [f, setF] = useState(undefined);
   useEffect(() => { setF(undefined); fn("v/explorer-fiche", { workspace_id: ws.id, domaine }).then(setF, () => setF(null)); }, [domaine, ws.id]);
@@ -166,7 +182,7 @@ N'invente aucun chiffre : si tu ne sais pas, dis-le.`);
           {f === undefined && <div className="space-y-3 p-5">{[200, 90, 160, 120].map((h, i) => <div key={i} className="animate-pulse rounded-2xl bg-[#E9EEF5]" style={{ height: h }} />)}</div>}
           {f === null && <p className="p-5 text-[15px] text-[#5B6B80]">Fiche indisponible pour le moment.</p>}
           {f && <>
-            <Vignette src={f.vignette} nom={f.nom} className="h-[220px] w-full border-b border-[#E3E8F0] sm:h-[260px]" />
+            <Vignette src={f.vignette} nom={f.nom} domaine={f.domaine} fait={f.fait} className="h-[220px] w-full border-b border-[#E3E8F0] sm:h-[260px]" />
             <div className="space-y-4 p-5">
               <div className="flex items-start gap-3">
                 <LogoSite domaine={f.domaine} nom={f.nom} />
@@ -178,30 +194,30 @@ N'invente aucun chiffre : si tu ne sais pas, dis-le.`);
               </div>
               <div className="grid gap-2 sm:grid-cols-3">
                 <button onClick={analyser} className="rounded-xl bg-[#0B1B33] px-3 py-3 text-[14.5px] font-semibold text-white transition hover:bg-[#1A2B45] active:scale-95">Analyser cette entreprise</button>
-                <button onClick={() => nav(`/explorer/lancer?d=${encodeURIComponent(f.domaine)}`)} className="rounded-xl bg-[#1765E8] px-3 py-3 text-[14.5px] font-semibold text-white transition hover:brightness-110 active:scale-95">Créer ma version</button>
+                <button onClick={() => preparer(f)} className="rounded-xl bg-[#1765E8] px-3 py-3 text-[14.5px] font-semibold text-white transition hover:brightness-110 active:scale-95">Créer ma version</button>
                 <button onClick={clients} className="rounded-xl border border-[#D9E1EC] bg-white px-3 py-3 text-[14.5px] font-semibold text-[#0B1B33] transition hover:bg-[#F2F6FC] active:scale-95">Trouver mes premiers clients</button>
               </div>
-              <p className="text-[13px] text-[#5B6B80]">« Analyser » : Mingoo étudie son modèle, ses clients, ses concurrents, ses faiblesses, le budget estimé d'une alternative, ta différenciation et un plan pour tes premiers clients, avec ses sources.</p>
+              <p className="text-[14px] text-[#5B6B80]">« Analyser » : Mingoo étudie son modèle, ses clients, ses concurrents, ses faiblesses, le budget estimé d'une alternative, ta différenciation et un plan pour tes premiers clients, avec ses sources.</p>
               <section className="rounded-2xl border border-[#E3E8F0] bg-white p-4">
                 <div className="flex flex-wrap items-end justify-between gap-2">
-                  <div><p className="text-[13.5px] font-medium text-[#5B6B80]">Encaissé sur 30 jours</p><p className="text-[28px] font-bold leading-tight text-[#0B1B33]">{dollars(f.revenu_30j)}</p></div>
+                  <div><p className="text-[14.5px] font-medium text-[#5B6B80]">Encaissé sur 30 jours</p><p className="text-[28px] font-bold leading-tight text-[#0B1B33]">{dollars(f.revenu_30j)}</p></div>
                   {f.g != null && <span className={`rounded-full px-2.5 py-1 text-[14px] font-bold ${f.g > 0 ? "bg-[#DCFCE7] text-[#15803D]" : f.g < 0 ? "bg-[#FEE2E2] text-[#B91C1C]" : "bg-[#F1F5F9] text-[#475569]"}`}>{pct(f.g)} en 30 jours</span>}
                 </div>
                 <div className="mt-3"><Courbe v={(f.jours ?? []).map((j) => j.v)} h={110} grand /></div>
-                {f.jours?.length > 1 && <div className="mt-1 flex justify-between text-[12.5px] text-[#8A96A8]"><span>{new Date(f.jours[0].d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</span><span>revenu par jour</span><span>{new Date(f.jours.at(-1).d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</span></div>}
+                {f.jours?.length > 1 && <div className="mt-1 flex justify-between text-[14.5px] text-[#8A96A8]"><span>{new Date(f.jours[0].d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</span><span>revenu par jour</span><span>{new Date(f.jours.at(-1).d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</span></div>}
                 <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  {[["Sur 12 mois", f.revenus?.m12 ? dollars(f.revenus.m12) : null], ["Depuis le début", f.revenus?.total ? dollars(f.revenus.total) : null], ["Abonnés", f.abonnements ? Number(f.abonnements).toLocaleString("fr-FR") : null], ["Visiteurs (30 j)", f.visiteurs_30j ? Number(f.visiteurs_30j).toLocaleString("fr-FR") : null], ["Financement", f.financement], ["Paiement", f.paiement]].filter(([, v]) => v).map(([l, v]) => (
-                    <div key={l} className="rounded-xl bg-[#F2F6FC] px-3 py-2"><dt className="text-[12.5px] text-[#5B6B80]">{l}</dt><dd className="truncate text-[15px] font-semibold text-[#0B1B33]">{v}</dd></div>))}
+                  {[["Sur 12 mois", f.revenus?.m12 ? dollars(f.revenus.m12) : null], ["Depuis le début", f.revenus?.total ? dollars(f.revenus.total) : null], ["Abonnés", f.abonnements ? Number(f.abonnements).toLocaleString("fr-FR") : null], ["Visiteurs (30 j)", f.visiteurs_30j ? Number(f.visiteurs_30j).toLocaleString("fr-FR") : null], ["Financement", f.financement], ["Paiement", f.paiement ? String(f.paiement).replace(/\s*\(.*?\)\s*/g, " ").trim() : null]].filter(([, v]) => v).map(([l, v]) => (
+                    <div key={l} className="rounded-xl bg-[#F2F6FC] px-3 py-2"><dt className="text-[14.5px] text-[#5B6B80]">{l}</dt><dd className="truncate text-[15px] font-semibold text-[#0B1B33]">{v}</dd></div>))}
                 </dl>
-                <p className="mt-3 text-[13px] text-[#8A96A8]">Revenus vérifiés chez son outil de paiement via <a href={f.source} target="_blank" rel="noopener noreferrer" className="underline">TrustMRR</a>{f.verifie_at ? `, relevé du ${new Date(f.verifie_at).toLocaleDateString("fr-FR")}` : ""}. En dollars. Un revenu n'est pas un bénéfice.</p>
+                <p className="mt-3 text-[14px] text-[#8A96A8]">Revenus vérifiés chez son outil de paiement via <a href={f.source} target="_blank" rel="noopener noreferrer" className="underline">TrustMRR</a>{f.verifie_at ? `, relevé du ${new Date(f.verifie_at).toLocaleDateString("fr-FR")}` : ""}. En dollars. Un revenu n'est pas un bénéfice.</p>
               </section>
               <section className="space-y-3 rounded-2xl border border-[#E3E8F0] bg-white p-4 text-[15px] leading-relaxed text-[#0B1B33]">
-                {(f.fait || f.description) && <div><h3 className="text-[13px] font-semibold uppercase tracking-wide text-[#5B6B80]">Ce qu'elle fait</h3><p>{f.fait || f.description}</p></div>}
-                {(f.persona || f.pour_qui) && <div><h3 className="text-[13px] font-semibold uppercase tracking-wide text-[#5B6B80]">Pour qui</h3><p>{f.pour_qui || f.persona}{f.audience ? ` (${f.audience})` : ""}</p></div>}
-                {f.probleme && <div><h3 className="text-[13px] font-semibold uppercase tracking-wide text-[#5B6B80]">Le problème réglé</h3><p>{f.probleme}</p></div>}
-                {f.prix && <div><h3 className="text-[13px] font-semibold uppercase tracking-wide text-[#5B6B80]">Prix affichés</h3><p>{f.prix}</p></div>}
-                {Array.isArray(f.canaux) && f.canaux.length > 0 && <div><h3 className="text-[13px] font-semibold uppercase tracking-wide text-[#5B6B80]">Comment elle trouve ses clients</h3><p>{f.canaux.map((c) => (typeof c === "string" ? c : c?.nom ?? c?.canal ?? "")).filter(Boolean).join(", ")}</p></div>}
-                <p className="text-[13px] text-[#8A96A8]">Ces descriptions viennent de ses pages publiques et de TrustMRR, parfois résumées en français.</p>
+                {(f.fait || f.description) && <div><h3 className="text-[14px] font-semibold uppercase tracking-wide text-[#5B6B80]">Ce qu'elle fait</h3><p>{f.fait || f.description}</p></div>}
+                {(f.persona || f.pour_qui) && <div><h3 className="text-[14px] font-semibold uppercase tracking-wide text-[#5B6B80]">Pour qui</h3><p>{f.pour_qui || f.persona}{f.audience ? ` (${f.audience})` : ""}</p></div>}
+                {f.probleme && <div><h3 className="text-[14px] font-semibold uppercase tracking-wide text-[#5B6B80]">Le problème réglé</h3><p>{f.probleme}</p></div>}
+                {f.prix && <div><h3 className="text-[14px] font-semibold uppercase tracking-wide text-[#5B6B80]">Prix affichés</h3><p>{f.prix}</p></div>}
+                {Array.isArray(f.canaux) && f.canaux.length > 0 && <div><h3 className="text-[14px] font-semibold uppercase tracking-wide text-[#5B6B80]">Comment elle trouve ses clients</h3><p>{f.canaux.map((c) => (typeof c === "string" ? c : c?.nom ?? c?.canal ?? "")).filter(Boolean).join(", ")}</p></div>}
+                <p className="text-[14px] text-[#8A96A8]">Ces descriptions viennent de ses pages publiques et de TrustMRR, parfois résumées en français.</p>
               </section>
               {f.captures?.length > 1 && <section><h3 className="mb-2 text-[15px] font-semibold text-[#0B1B33]">Ses écrans</h3><div className="grid grid-cols-2 gap-2">{f.captures.slice(0, 4).map((u) => <a key={u} href={u} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-xl border border-[#E3E8F0]"><img src={u} alt={`Écran de ${f.nom}`} loading="lazy" className="h-[120px] w-full object-cover object-top" /></a>)}</div></section>}
             </div>
@@ -226,19 +242,26 @@ function Comparateur({ liste, ws, fermer, ouvrir }) {
         <div className="flex items-center justify-between"><h2 className="text-[20px] font-semibold text-[#0B1B33]">Comparer</h2><button onClick={fermer} aria-label="Fermer" className="grid h-9 w-9 place-items-center rounded-full hover:bg-[#F2F6FC]">✕</button></div>
         {!fiches ? <div className="mt-4 h-[300px] animate-pulse rounded-2xl bg-[#E9EEF5]" /> : (
           <table className="mt-4 w-full min-w-[560px] border-separate border-spacing-0 text-left text-[14.5px]">
-            <thead><tr><th className="w-[150px]" />{fiches.map((f) => <th key={f.domaine} className="px-3 pb-3 align-bottom"><button onClick={() => ouvrir(f)} className="flex items-center gap-2 text-left"><LogoSite domaine={f.domaine} nom={f.nom} petit /><span><span className="block text-[15.5px] font-semibold text-[#0B1B33] hover:text-[#1765E8]">{f.nom}</span><span className="block text-[12.5px] font-normal text-[#5B6B80]">{f.domaine}</span></span></button></th>)}</tr></thead>
-            <tbody>{lignes.map(([l, val]) => <tr key={l}><th className="border-t border-[#EEF2F7] py-2.5 pr-3 align-top text-[13.5px] font-medium text-[#5B6B80]">{l}</th>{fiches.map((f) => <td key={f.domaine} className="border-t border-[#EEF2F7] px-3 py-2.5 align-top text-[#0B1B33]">{val(f)}</td>)}</tr>)}</tbody>
+            <thead><tr><th className="w-[150px]" />{fiches.map((f) => <th key={f.domaine} className="px-3 pb-3 align-bottom"><button onClick={() => ouvrir(f)} className="flex items-center gap-2 text-left"><LogoSite domaine={f.domaine} nom={f.nom} petit /><span><span className="block text-[15.5px] font-semibold text-[#0B1B33] hover:text-[#1765E8]">{f.nom}</span><span className="block text-[14.5px] font-normal text-[#5B6B80]">{f.domaine}</span></span></button></th>)}</tr></thead>
+            <tbody>{lignes.map(([l, val]) => <tr key={l}><th className="border-t border-[#EEF2F7] py-2.5 pr-3 align-top text-[14.5px] font-medium text-[#5B6B80]">{l}</th>{fiches.map((f) => <td key={f.domaine} className="border-t border-[#EEF2F7] px-3 py-2.5 align-top text-[#0B1B33]">{val(f)}</td>)}</tr>)}</tbody>
           </table>)}
-        <p className="mt-3 text-[13px] text-[#8A96A8]">Revenus vérifiés via TrustMRR, en dollars. Un revenu n'est pas un bénéfice.</p>
+        <p className="mt-3 text-[14px] text-[#8A96A8]">Revenus vérifiés via TrustMRR, en dollars. Un revenu n'est pas un bénéfice.</p>
       </div>
     </div>
   );
 }
 
+// Favoris, recherches et brouillons rangés par compte et par espace (#168, dev)
 export default function ExplorerDecouverte() {
+  const { ws, session } = useWs();
+  const scope = scopeFor(ws?.id, session?.user?.id);
+  return scope ? <ExplorerSession key={scope} scope={scope} ws={ws} user={session.user.id} /> : null;
+}
+function ExplorerSession({ scope, ws, user }) {
   const nav = useNavigate();
   const toast = useToast();
-  const { ws } = useWs();
+  const RECHERCHES = scope + "recherches", FAVORIS = scope + "favoris";
+  const [brief, setBrief] = useState(null);
   const objectif = ws?.profile?.objectif ?? null;
   const [type, setType] = useState("idees"), [q, setQ] = useState(""), [lieu, setLieu] = useState(""), [budget, setBudget] = useState("");
   const [res, setRes] = useState(null), [occupe, setOccupe] = useState(false);
@@ -268,7 +291,7 @@ export default function ExplorerDecouverte() {
     setTimeout(() => document.getElementById("explorer-resultats")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
     try {
       const r = await fn("v/explorer", { workspace_id: ws.id, type: d.type, q: d.q, lieu: d.lieu || null, budget: d.budget === "" || d.budget == null ? null : Number(d.budget) });
-      setRes(r);
+      setRes({ ...r, contexte: { q: d.q, lieu: d.lieu, budget: d.budget } });
       const suite = [{ type: d.type, q: d.q.trim(), lieu: d.lieu ?? "", budget: d.budget ?? "" }, ...recentes.filter((x) => !(x.type === d.type && x.q === d.q.trim()))].slice(0, 6);
       setRecentes(suite); ecrire(RECHERCHES, suite);
     } catch (x) { toast(x?.message ?? "Recherche impossible pour le moment.", "bad"); }
@@ -294,8 +317,8 @@ export default function ExplorerDecouverte() {
           <h1 className="text-[26px] font-semibold leading-tight text-white drop-shadow-[0_2px_8px_rgba(0,30,80,.5)] sm:text-[36px]">Explorer</h1>
           <p className="mt-1 hidden max-w-[640px] text-[16px] font-medium text-white/95 drop-shadow-[0_1px_4px_rgba(0,30,80,.5)] sm:block">Ce qui marche vraiment, chiffres vérifiés à l'appui. Et Mingoo cherche pour toi des idées, des marchés, des fournisseurs et des tendances.</p>
           <form onSubmit={(e) => { e.preventDefault(); chercher({ type, q, lieu, budget }); }} className="mt-3 rounded-[20px] bg-white p-3 shadow-[0_30px_70px_-28px_rgba(0,30,80,.7)] sm:mt-5 sm:p-4">
-            <div className="grid grid-cols-4 gap-1 rounded-xl bg-[#F2F6FC] p-1 sm:inline-grid sm:gap-1.5" role="radiogroup" aria-label="Que cherches-tu ?">
-              {TYPES.map((x) => <button type="button" key={x.id} role="radio" aria-checked={type === x.id} onClick={() => setType(x.id)} className={`rounded-lg px-1.5 py-2 text-[13.5px] font-semibold transition sm:px-4 sm:text-[14.5px] ${type === x.id ? "bg-[#0B1B33] text-white shadow-sm" : "text-[#0B1B33] hover:bg-white"}`}>{x.titre}</button>)}
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#F2F6FC] p-1 sm:inline-grid sm:grid-flow-col sm:grid-cols-none sm:gap-1.5" role="radiogroup" aria-label="Que cherches-tu ?">
+              {TYPES.map((x) => <button type="button" key={x.id} role="radio" aria-checked={type === x.id} onClick={() => setType(x.id)} className={`whitespace-nowrap rounded-lg px-3 py-2.5 text-[15px] font-semibold transition sm:px-4 sm:py-2 ${type === x.id ? "bg-[#0B1B33] text-white shadow-sm" : "text-[#0B1B33] hover:bg-white"}`}>{x.titre}</button>)}
             </div>
             <div className="mt-3 flex flex-col gap-2 lg:flex-row">
               <label className="sr-only" htmlFor="explorer-q">Ta recherche</label>
@@ -308,8 +331,8 @@ export default function ExplorerDecouverte() {
             </div>
           </form>
           {recentes.length > 0 && <div className="mt-3 flex gap-2 overflow-x-auto pb-1 sm:flex-wrap">
-            <span className="shrink-0 py-1.5 text-[13.5px] font-semibold text-white/90">Récentes :</span>
-            {recentes.map((r) => <button key={`${r.type}|${r.q}`} onClick={() => chercher(r)} className="max-w-[260px] shrink-0 truncate rounded-full bg-[#0B1B33]/55 px-3 py-1.5 text-[13.5px] font-medium text-white backdrop-blur-md hover:bg-[#0B1B33]/75">{r.q}</button>)}
+            <span className="shrink-0 py-1.5 text-[14.5px] font-semibold text-white/90">Récentes :</span>
+            {recentes.map((r) => <button key={`${r.type}|${r.q}`} onClick={() => chercher(r)} className="max-w-[260px] shrink-0 truncate rounded-full bg-[#0B1B33]/55 px-3 py-1.5 text-[14.5px] font-medium text-white backdrop-blur-md hover:bg-[#0B1B33]/75">{r.q}</button>)}
           </div>}
         </div>
       </section>
@@ -322,16 +345,16 @@ export default function ExplorerDecouverte() {
         {occupe && <div className="mt-3 grid gap-3 md:grid-cols-2">{[0, 1, 2, 3].map((i) => <div key={i} className="h-[120px] animate-pulse rounded-2xl bg-[#E9EEF5]" />)}</div>}
         {res && <>
           {res.message && <p className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-[14.5px] text-amber-900">{res.message}</p>}
-          {res.actualise_le && <p className="mt-2 text-[13.5px] text-[#5B6B80]">Recherche du {new Date(res.actualise_le).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}{res.depuis_cache ? " (déjà faite récemment, sans coût)" : ""}{res.simule ? " · simulation" : ""}.</p>}
+          {res.actualise_le && <p className="mt-2 text-[14.5px] text-[#5B6B80]">Recherche du {new Date(res.actualise_le).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}{res.depuis_cache ? " (déjà faite récemment, sans coût)" : ""}{res.simule ? " · simulation" : ""}.</p>}
           <div className="mt-3 grid gap-3 md:grid-cols-2">
             {(res.resultats ?? []).map((x, i) => (
               <article key={i} className="rounded-2xl border border-[#E3E8F0] bg-white p-4 [animation:apparait_.3s_ease-out]">
                 <h3 className="text-[16px] font-semibold text-[#0B1B33]">{String(x[tt.champ] ?? "")}</h3>
                 <p className="mt-1 text-[14.5px] leading-relaxed text-[#3A4A60]">{tt.detail(x).filter(Boolean).join(" · ")}</p>
                 <div className="mt-3 flex flex-wrap items-center gap-3">
-                  {x.source && <a href={x.source} target="_blank" rel="noopener noreferrer" className="text-[13.5px] font-medium text-[#1765E8] underline underline-offset-2">Source : {hote(x.source)}</a>}
-                  {res.type === "idees" && <button onClick={() => versMingoo(`J'aimerais lancer cette idée : ${x.titre}. ${x.pourquoi ?? ""}`)} className="rounded-lg bg-[#0B1B33] px-3 py-1.5 text-[13.5px] font-semibold text-white">Lancer cette idée avec Mingoo</button>}
-                  {res.type === "fournisseurs" && <button onClick={() => { ecrire("bingoo-bureau-attente", { raccourci: "fournisseurs", texte: q, at: Date.now() }); nav("/explorer/bureau"); }} className="rounded-lg border border-[#D9E1EC] px-3 py-1.5 text-[13.5px] font-semibold text-[#0B1B33]">Demander des devis (mission)</button>}
+                  {x.source && <a href={x.source} target="_blank" rel="noopener noreferrer" className="text-[14.5px] font-medium text-[#1765E8] underline underline-offset-2">Source : {hote(x.source)}</a>}
+                  {res.type === "idees" && <button onClick={() => setBrief({ ...x, ...res.contexte })} className="rounded-lg bg-[#0B1B33] px-3 py-1.5 text-[14.5px] font-semibold text-white">Lancer cette idée</button>}
+                  {res.type === "fournisseurs" && <button onClick={() => { ecrire("bingoo-bureau-attente", { raccourci: "fournisseurs", texte: q, at: Date.now() }); nav("/explorer/bureau"); }} className="rounded-lg border border-[#D9E1EC] px-3 py-1.5 text-[14.5px] font-semibold text-[#0B1B33]">Demander des devis (mission)</button>}
                 </div>
               </article>
             ))}
@@ -351,19 +374,19 @@ export default function ExplorerDecouverte() {
           <h2 className="text-[17px] font-semibold text-[#0B1B33]">Mingoo te suggère</h2>
           <ul className="mt-2 divide-y divide-[#EEF2F7]">{(SUGGESTIONS[objectif] ?? SUGGESTIONS.idee).map(([ty, s]) => (
             <li key={s}><button disabled={occupe} onClick={() => chercher({ type: ty, q: s, lieu: "", budget: "" })} className="flex w-full items-center justify-between gap-3 py-2.5 text-left text-[15px] text-[#0B1B33] transition hover:text-[#1765E8] disabled:opacity-50">
-              <span>{s}</span><span className="shrink-0 rounded-full bg-[#F2F6FC] px-2 py-0.5 text-[12.5px] font-semibold text-[#3A4A60]">{TYPES.find((x) => x.id === ty).titre}</span></button></li>))}</ul>
+              <span>{s}</span><span className="shrink-0 rounded-full bg-[#F2F6FC] px-2 py-0.5 text-[14.5px] font-semibold text-[#3A4A60]">{TYPES.find((x) => x.id === ty).titre}</span></button></li>))}</ul>
         </div>
       </section>
 
       {accueil?.marches?.length > 0 && <section className="mt-6 rounded-[22px] border border-[#E3E8F0] bg-white p-4 sm:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-[19px] font-semibold text-[#0B1B33]">Les marchés qui montent</h2>
-          <p className="text-[13.5px] text-[#5B6B80]">Sur 100 entreprises du marché, combien grandissent de plus de 10 % en 30 jours</p>
+          <p className="text-[14.5px] text-[#5B6B80]">Sur 100 entreprises du marché, combien grandissent de plus de 10 % en 30 jours</p>
         </div>
         <ul className="mt-3 grid gap-x-8 gap-y-2 md:grid-cols-2">
           {accueil.marches.map((m) => (
             <li key={m.categorie}><button onClick={() => setFiltres((f) => ({ ...f, categorie: f.categorie === m.categorie ? "" : m.categorie }))} aria-pressed={filtres.categorie === m.categorie} className={`w-full rounded-xl px-2 py-1.5 text-left transition ${filtres.categorie === m.categorie ? "bg-[#EAF2FF]" : "hover:bg-[#F7F9FC]"}`}>
-              <div className="flex items-baseline justify-between gap-2 text-[15px]"><span className="font-semibold text-[#0B1B33]">{m.categorie}</span><span className="text-[13.5px] text-[#5B6B80]">{m.en_croissance} sur {m.n} · <strong className="text-[#0B1B33]">{m.part_croissance} %</strong></span></div>
+              <div className="flex items-baseline justify-between gap-2 text-[15px]"><span className="min-w-0 truncate font-semibold text-[#0B1B33]">{m.categorie}</span><span className="shrink-0 whitespace-nowrap text-[14px] text-[#5B6B80]">{m.en_croissance} sur {m.n} · <strong className="text-[#0B1B33]">{m.part_croissance} %</strong></span></div>
               <div className="relative mt-1 h-2 overflow-hidden rounded-full bg-[#EEF2F7]">
                 <div className="h-full rounded-full bg-gradient-to-r from-[#22C55E] to-[#16A34A] transition-all duration-700" style={{ width: `${Math.min(100, m.part_croissance)}%` }} />
                 <span className="absolute inset-y-0 left-1/2 w-px bg-white" aria-hidden />
@@ -371,7 +394,7 @@ export default function ExplorerDecouverte() {
             </button></li>
           ))}
         </ul>
-        <p className="mt-2 px-2 text-[12.5px] text-[#8A96A8]">Barre entière = 100 % ; le trait blanc marque 50 %. Clique sur un marché pour filtrer la page.</p>
+        <p className="mt-2 px-2 text-[14.5px] text-[#8A96A8]">Barre entière = 100 % ; le trait blanc marque 50 %. Clique sur un marché pour filtrer la page.</p>
       </section>}
 
       <section className="mt-6 flex flex-wrap items-center gap-2" aria-label="Filtres">
@@ -380,7 +403,7 @@ export default function ExplorerDecouverte() {
         <select value={filtres.anciennete} onChange={(e) => setFiltres({ ...filtres, anciennete: e.target.value })} aria-label="Ancienneté" className={champ}><option value="">Toute ancienneté</option><option value="moins1">Moins d'un an</option><option value="1a3">1 à 3 ans</option><option value="plus3">Plus de 3 ans</option></select>
         <select value={filtres.revenu_min} onChange={(e) => setFiltres({ ...filtres, revenu_min: e.target.value })} aria-label="Revenu minimum" className={champ}><option value="">Tous revenus</option><option value="1000">1 000 $/mois et plus</option><option value="10000">10 000 $/mois et plus</option><option value="50000">50 000 $/mois et plus</option></select>
         {actifs > 0 && <button onClick={() => setFiltres({ categorie: "", pays: "", anciennete: "", revenu_min: "" })} className="rounded-full px-3 py-2 text-[14px] font-semibold text-[#1765E8] hover:bg-[#EAF2FF]">Tout effacer ({actifs})</button>}
-        {accueil?.total != null && <span className="ml-auto text-[13.5px] text-[#5B6B80]">{accueil.total.toLocaleString("fr-FR")} entreprises</span>}
+        {accueil?.total != null && <span className="ml-auto text-[14.5px] text-[#5B6B80]">{accueil.total.toLocaleString("fr-FR")} entreprises</span>}
       </section>
 
       {favoris.length > 0 && <Rangee id="favoris" titre="Mes favoris" aide="Sur cet appareil." cartes={favoris} rendu={rendu} />}
@@ -391,7 +414,7 @@ export default function ExplorerDecouverte() {
       <div className={accueil?.charge ? "opacity-60 transition" : "transition"}>
         {(accueil?.rubriques ?? []).map((r) => <Rangee key={r.id} id={r.id} titre={r.titre} aide={r.aide} cartes={r.cartes} rendu={rendu} />)}
       </div>
-      {accueil?.verifie_le && <p className="mt-6 text-[13px] text-[#8A96A8]">Revenus vérifiés chez leur outil de paiement (via TrustMRR), en dollars ; revenus jugés suspects exclus. Dernière mise à jour : {new Date(accueil.verifie_le).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}. Un revenu n'est pas un bénéfice.</p>}
+      {accueil?.verifie_le && <p className="mt-6 text-[14px] text-[#8A96A8]">Revenus vérifiés chez leur outil de paiement (via TrustMRR), en dollars ; revenus jugés suspects exclus. Dernière mise à jour : {new Date(accueil.verifie_le).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}. Un revenu n'est pas un bénéfice.</p>}
 
       {aComparer.length > 0 && <div className="fixed inset-x-3 bottom-[calc(var(--bas-mobile,0px)+12px)] z-[60] mx-auto flex max-w-[620px] items-center gap-2 rounded-2xl bg-[#0B1B33] p-2.5 pl-4 text-white shadow-2xl [animation:apparait_.2s_ease-out]">
         <span className="flex-1 truncate text-[14.5px]">{aComparer.map((c) => c.nom).join(" · ")}</span>
@@ -399,7 +422,8 @@ export default function ExplorerDecouverte() {
         <button disabled={aComparer.length < 2} onClick={() => setComparaison(true)} className="rounded-xl bg-white px-4 py-2 text-[14.5px] font-semibold text-[#0B1B33] disabled:opacity-50">{aComparer.length < 2 ? "Choisis-en une autre" : `Comparer (${aComparer.length})`}</button>
       </div>}
       {comparaison && <Comparateur liste={aComparer} ws={ws} fermer={() => setComparaison(false)} ouvrir={ouvrir} />}
-      {fiche && <Fiche domaine={fiche} ws={ws} fermer={() => setFiche(null)} favori={favoris.some((f) => f.domaine === fiche)} basculer={basculer} versMingoo={versMingoo} />}
+      {fiche && <Fiche domaine={fiche} ws={ws} fermer={() => setFiche(null)} favori={favoris.some((f) => f.domaine === fiche)} basculer={basculer} versMingoo={versMingoo} preparer={(f) => { setFiche(null); setBrief(f); }} />}
+      {brief && <BriefExplorer item={brief} scope={scope} user={user} workspace={ws.id} close={() => setBrief(null)} />}
     </div>
   );
 }

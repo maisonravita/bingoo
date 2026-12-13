@@ -19,7 +19,7 @@ const ORDRE: Record<string, (keyof typeof TITRES)[]> = {
 const TITRES: Record<Exclude<Rubrique["id"], "pour_toi">, [string, string]> = {
   montent: ["Ça décolle en ce moment", "La plus forte croissance sur 30 jours, parmi ceux qui encaissent au moins 500 $ par mois."],
   gros: ["Ceux qui encaissent le plus", "Revenus des 30 derniers jours, vérifiés chez leur outil de paiement."],
-  a_vendre: ["À vendre", "Entreprises rentables que leurs fondateurs proposent à la vente."],
+  a_vendre: ["À vendre", "Entreprises que leurs fondateurs proposent à la vente, avec leurs revenus vérifiés (pas leurs bénéfices)."],
   jeunes: ["Jeunes et déjà performantes", "Lancées il y a moins d'un an, au moins 1 000 $ encaissés sur 30 jours (un revenu n'est pas un bénéfice)."],
 };
 export const FRAGILE_SOUS = 2000; // une forte croissance sur un petit revenu est fragile
