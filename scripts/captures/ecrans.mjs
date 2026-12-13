@@ -72,13 +72,13 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
     if (p.startsWith("/rest/v1/rpc/")) return rep(null);
     return rep([]);
   });
-  for (const [ecran, titre] of [["bureau", "Mettre Mingoo au travail"], ["activite", "Mon activité"]]) {
+  for (const [ecran, titre] of [["bureau", "Créer avec Mingoo"], ["activite", "Mon activité"]]) {
     const page = await ctx.newPage();
     const erreurs = []; page.on("pageerror", (e) => erreurs.push(e.message));
     if (ecran === "bureau") await page.addInitScript(() => localStorage.setItem("bingoo-bureau-visite", "1"));
     await page.goto(`${url}/explorer/${ecran}`, { waitUntil: "networkidle" });
     try { await page.getByText(titre).first().waitFor({ timeout: 25000 }); }
-    catch (e) { await page.screenshot({ path: `${SORTIE}/echec-${ecran}-${nom}.png` }); console.log("URL", page.url(), "texte", (await page.evaluate(() => document.body.innerText)).slice(0, 400), erreurs); throw e; }
+    catch (e) { await page.screenshot({ path: `${SORTIE}/echec-${ecran}-${nom}.png` }); console.log("ÉCHEC", ecran, nom, "URL", page.url(), "texte", (await page.evaluate(() => document.body.innerText)).slice(0, 200), erreurs); process.exitCode = 1; await page.close(); continue; }
     await page.waitForTimeout(1500);
     const f = `${SORTIE}/${ecran}-${nom}.png`;
     await page.screenshot({ path: f, fullPage: true });
