@@ -50,7 +50,7 @@ function ApercuSite({ texte, analyser, creerVersion, projetLie, modifierProjet, 
 
   // Les paramètres et fragments peuvent contenir des jetons privés : ils ne partent pas vers le service de capture.
   const cible = url.origin + url.pathname;
-  const capture = "https://image.thum.io/get/width/1200/crop/720/noanimate/" + cible;
+  const capture = "https://image.thum.io/get/width/1200/crop/720/" + cible;
   const projetExistant = projetLie(url);
   return (
     <section className="mx-3 mb-3 overflow-hidden rounded-2xl border border-[#D9E1EC] bg-white shadow-sm">
