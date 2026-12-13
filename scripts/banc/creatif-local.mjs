@@ -60,7 +60,10 @@ for (const c of banc) {
       res[nom] = { petits: m.petits_textes_pct, cibles: m.petites_cibles, cta: m.cta_visible, h1: m.h1, erreurs: erreurs.length, detail: erreurs[0] ?? "" };
       if (nom === "après") await page.screenshot({ path: `${CAPT}/${c.slug}-telephone.jpg`, type: "jpeg", quality: 70 });
       // Captures avant/après écrites dans le journal (lisibles sans télécharger l'artefact) pour les créations listées
-      if ((process.env.CAPTURES_JOURNAL || "").split(",").includes(c.slug)) console.log(`CAPTURE ${c.slug} ${nom} ` + (await page.screenshot({ type: "jpeg", quality: 55 })).toString("base64"));
+      if ((process.env.CAPTURES_JOURNAL || "").split(",").includes(c.slug)) {
+        const b64 = (await page.screenshot({ type: "jpeg", quality: 50, scale: "css" })).toString("base64");
+        for (let i = 0, n = 0; i < b64.length; i += 4000, n++) console.log(`CAPTURE ${c.slug} ${nom} ${String(n).padStart(3, "0")} ${b64.slice(i, i + 4000)}`);
+      }
     } catch (e) { res[nom] = { echec: String(e.message).slice(0, 120) }; }
     await ctx.close();
   }
