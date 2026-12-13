@@ -205,10 +205,8 @@ export default function Bureau() {
   };
   const finirVisite = () => { try { localStorage.setItem(VISITE, "1"); } catch { /* rien */ } setVisite(-1); };
 
-  // Mingoo | Créer | Faire travailler Mingoo | Suivre — seulement ce que Bingoo! sait faire
+  // Créer | Faire travailler Mingoo | Suivre (Mingoo, c'est la grande barre au centre) — seulement ce que Bingoo! sait faire
   const APPS = [
-    ["Mingoo", P.mingoo, "#4C8DFF", "#1752D6", () => nav("/explorer/mingoo")],
-    null,
     ["Explorer", P.explorer, "#38BDF8", "#0369A1", () => nav("/explorer/decouvrir")],
     ["Studio", P.studio, "#A78BFA", "#6D28D9", () => nav("/explorer/atelier")],
     ["Vidéo", P.video, "#FB7185", "#BE123C", () => nav("/explorer/motion")],
@@ -361,9 +359,9 @@ export default function Bureau() {
           <nav ref={refDock} aria-label="Applications" className="order-2 lg:col-span-2 xl:order-none xl:col-span-3">
             <div className="mx-auto flex w-fit max-w-full items-end gap-1 overflow-x-auto rounded-[24px] bg-white/55 px-3 pb-2 pt-3 shadow-[0_16px_40px_-20px_rgba(0,30,80,.55)] ring-1 ring-white/60 backdrop-blur-xl">
               {APPS.map((a, i) => a === null ? <span key={i} className="mx-1 mb-6 h-9 w-px shrink-0 self-center bg-[#0B1B33]/15" aria-hidden /> : (
-                <button key={a[0]} onClick={a[4]} className="group relative flex w-[76px] shrink-0 flex-col items-center gap-1.5 rounded-xl px-0.5 py-0.5">
+                <button key={a[0]} onClick={a[4]} className="group relative flex w-[70px] shrink-0 flex-col items-center gap-1.5 rounded-xl px-0.5 py-0.5">
                   <Tuile d={a[1]} de={a[2]} a={a[3]} />
-                  <span className="max-w-full truncate text-center text-[12px] font-semibold text-[#0B1B33]">{a[0]}</span>
+                  <span className="max-w-full truncate text-center text-[11.5px] font-semibold text-[#0B1B33]">{a[0]}</span>
                   {!!a[5] && <span className="absolute right-1 top-[-4px] grid h-5 min-w-5 place-items-center rounded-full bg-[#E5484D] px-1 text-[11.5px] font-bold text-white ring-2 ring-white">{a[5]}</span>}
                 </button>
               ))}
