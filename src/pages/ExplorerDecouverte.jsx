@@ -279,10 +279,18 @@ function ExplorerSession({ scope, ws, user }) {
   }, [ws.id]);
   useEffect(() => {
     if (projet === undefined) return;
-    setAccueil((a) => (a ? { ...a, charge: true } : null));
-    fn("v/explorer-accueil", { workspace_id: ws.id, objectif, metier: projet?.metier ?? null, pitch: projet?.pitch ?? null, ...Object.fromEntries(Object.entries(filtres).map(([k, v]) => [k, v || null])) })
-      .then(setAccueil, () => setAccueil({ rubriques: [], marches: [], erreur: true }));
-  }, [ws.id, objectif, projet, filtres]);
+    // Gardé 6 h sur l'appareil (les revenus ne bougent qu'une fois par jour) : affichage immédiat, puis mise à jour discrète
+    const corps = { workspace_id: ws.id, objectif, metier: projet?.metier ?? null, pitch: projet?.pitch ?? null, ...Object.fromEntries(Object.entries(filtres).map(([k, v]) => [k, v || null])) };
+    const cle = scope + "accueil:" + JSON.stringify(corps);
+    let garde = null; try { const x = JSON.parse(localStorage.getItem(cle) ?? "null"); if (x && Date.now() - x.at < 6 * 3600e3) garde = x.data; } catch { /* rien */ }
+    if (garde) setAccueil(garde); else setAccueil((a) => (a ? { ...a, charge: true } : null));
+    let vivant = true;
+    fn("v/explorer-accueil", corps).then((d) => {
+      if (!vivant) return; setAccueil(d);
+      try { for (const k of Object.keys(localStorage)) if (k.startsWith(scope + "accueil:") && k !== cle) localStorage.removeItem(k); localStorage.setItem(cle, JSON.stringify({ at: Date.now(), data: d })); } catch { /* stockage plein */ }
+    }, () => { if (vivant && !garde) setAccueil({ rubriques: [], marches: [], erreur: true }); });
+    return () => { vivant = false; };
+  }, [ws.id, objectif, projet, filtres, scope]);
 
   const chercher = useCallback(async (d) => {
     if (d.q.trim().length < 3) { toast("Précise ce que tu cherches.", "bad"); return; }
