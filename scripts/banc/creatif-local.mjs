@@ -31,7 +31,11 @@ for (const c of banc) {
     page.on("pageerror", (e) => erreurs.push(e.message.slice(0, 160)));
     page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) erreurs.push(m.text().slice(0, 160)); });
     try {
-      const html = appHtml({ spec: c.spec, slug: c.slug, api: "https://exemple.invalid/functions/v1/t/app", verif: true });
+      // Site : rendu comme pour un visiteur (page publique, formulaire), avec ses vraies données en lecture seule ;
+      // tout envoi est bloqué (compteur de visites, formulaire). Logiciel : données d'exemple, aucune requête.
+      const site = c.spec?.type === "site";
+      if (site) await ctx.route("**/*", (r) => (r.request().method() === "POST" && !/\/site-info$/.test(r.request().url().split("?")[0])) ? r.abort() : r.continue());
+      const html = appHtml({ spec: c.spec, slug: c.slug, api: site ? "https://fbsjbnnmzazylmquzryo.supabase.co/functions/v1/t/app" : "https://exemple.invalid/functions/v1/t/app", verif: !site });
       await page.setContent(`<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0"><iframe id="c" sandbox="allow-scripts allow-forms" style="position:fixed;inset:0;width:100%;height:100%;border:0"></iframe></body></html>`);
       await page.evaluate((h) => { document.getElementById("c").srcdoc = h; }, html);
       let f = null;
