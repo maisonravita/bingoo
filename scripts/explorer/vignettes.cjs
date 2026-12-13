@@ -39,7 +39,22 @@ async function controler(url) {
   return mesurer(data);
 }
 
-if (require.main === module) (async () => {
+// Planche de contrôle (PLANCHE=1) : les captures marquées, en grille, imprimées dans le journal pour vérification humaine
+async function planche() {
+  const sharp = require("sharp");
+  const rows = await q(`select s.domaine, s.trustmrr->'captures'->0->>'url' u from public.saas s where s.vignette_sombre order by s.domaine limit 80`);
+  const L = 200, H = 125, C = 8, tuiles = [];
+  for (const [k, r] of rows.entries()) {
+    try { const b = Buffer.from(await (await fetch(r.u, { signal: AbortSignal.timeout(15000) })).arrayBuffer()); tuiles.push({ input: await sharp(b).resize(L, H, { fit: "cover", position: "top" }).jpeg().toBuffer(), left: (k % C) * L, top: Math.floor(k / C) * H }); } catch { /* ignorée */ }
+  }
+  const img = await sharp({ create: { width: C * L, height: Math.ceil(rows.length / C) * H, channels: 3, background: "#fff" } }).composite(tuiles).jpeg({ quality: 70 }).toBuffer();
+  const b64 = img.toString("base64");
+  console.log("PLANCHE-NOMS " + rows.map((r) => r.domaine).join(","));
+  for (let i = 0, n = 0; i < b64.length; i += 4000, n++) console.log(`PLANCHE ${String(n).padStart(3, "0")} ${b64.slice(i, i + 4000)}`);
+}
+
+if (require.main === module && process.env.PLANCHE) planche().catch((e) => { console.error("arrêt :", court(e)); process.exit(1); });
+else if (require.main === module) (async () => {
   const rows = await q(`select s.id, s.domaine, s.trustmrr->'captures'->0->>'url' u from public.saas s join public.explorer_reussites_v2 r using (domaine)
     where r.revenu_30j > 0 and s.trustmrr->'captures'->0->>'url' is not null and (s.vignette_lue_at is null or s.vignette_lue_at < now() - interval '30 days') limit 20000`);
   console.log("captures à contrôler :", rows.length);
