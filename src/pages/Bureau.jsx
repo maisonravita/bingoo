@@ -37,7 +37,7 @@ function ApercuCapture({ src, hostname }) {
   );
 }
 
-function ApercuSite({ texte, analyser }) {
+function ApercuSite({ texte, analyser, creerVersion }) {
   const brut = texte.match(/https?:\/\/[^\s<>"']+/i)?.[0];
   if (!brut) return null;
   let url;
@@ -56,12 +56,12 @@ function ApercuSite({ texte, analyser }) {
       <div className="flex flex-wrap items-center justify-between gap-2 p-3">
         <strong className="min-w-0 flex-1 truncate">{url.hostname}</strong>
         <div className="flex shrink-0 items-center gap-3">
-          <button type="button" onClick={() => analyser(url.href)} className="rounded-lg bg-[#1765E8] px-3 py-2 text-sm font-semibold text-white hover:bg-[#1256c9]">Analyser mon site</button>
+          <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={() => analyser(url.href)} className="rounded-lg border border-[#D9E1EC] bg-white px-3 py-2 text-sm font-semibold text-[#0B1B33] hover:bg-slate-50">Analyser cette page</button><button type="button" onClick={() => creerVersion(url.href)} className="rounded-lg bg-[#1765E8] px-3 py-2 text-sm font-semibold text-white hover:bg-[#1256c9]">Créer ma version dans Bingoo</button></div>
           <a href={url.href} target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-blue-700 underline">Ouvrir ↗</a>
         </div>
       </div>
       <ApercuCapture key={capture} src={capture} hostname={url.hostname} />
-      <p className="px-3 py-2 text-xs text-slate-500">Capture d’aperçu d’une page publique. Les paramètres privés de l’URL ne sont pas transmis.</p>
+      <p className="px-3 py-2 text-xs text-slate-500">Aperçu d’une page publique. L’analyse porte sur cette page, pas sur tout le site ; les paramètres privés de l’URL ne sont pas transmis.</p>
     </section>
   );
 }
@@ -274,7 +274,10 @@ export default function Bureau() {
 
   const versMingoo = (t, pieces = []) => { try { localStorage.setItem("bingoo-mingoo-attente", JSON.stringify({ texte: t, pieces, at: Date.now() })); } catch { /* stockage indisponible */ } nav("/explorer/mingoo"); };
   const analyserSite = (url) => {
-    versMingoo(`Analyse le site public ${url}. Donne-moi trois améliorations prioritaires, chacune liée à un élément que tu peux réellement observer. Cite la page observée quand c'est possible. Distingue clairement les faits vérifiés des hypothèses et dis-le si une partie du site ne t'est pas accessible. Termine par une première action concrète que tu peux préparer pour moi.`);
+    versMingoo(`Fais un diagnostic vérifiable de cette page publique : ${url}. Commence par appeler l’outil lire_lien sur cette URL exacte. Si la page est inaccessible, dis-le et n’invente aucun constat. Le diagnostic porte uniquement sur le contenu que tu as pu lire sur cette page ; ne prétends pas avoir audité tout le site, son rendu visuel, ses performances ou son accessibilité. Présente trois améliorations prioritaires. Pour chacune : constat observé avec une preuve précise tirée de la page, fait ou hypothèse, correction concrète et difficulté estimée (faible, moyenne ou élevée). N’invente ni métrique ni résultat commercial. Termine par le gain attendu formulé comme une hypothèse et propose de préparer une version modifiable dans le Studio, sans modifier ni publier le site d’origine.`);
+  };
+  const creerVersionSite = (url) => {
+    versMingoo(`Je possède ou gère cette page publique : ${url}. Je veux créer une nouvelle version originale et modifiable dans Bingoo Studio, en m’appuyant sur cette page comme référence. Commence impérativement par appeler lire_lien sur cette URL exacte. Si elle est inaccessible, explique-le et ne prépare pas de création. À partir du contenu réellement observé, appelle preparer_creation avec type « site » et une description complète de la nouvelle version. Conserve les informations factuelles visibles et la fonction du site ; propose une direction visuelle distincte. N’affirme pas que tu modifies le site externe. Ne lance pas la construction : affiche seulement le bouton du Studio pour que je puisse décider. Le site d’origine reste intact.`);
   };
   const preparerIdee = () => {
     setRaccourci(null);
@@ -403,7 +406,7 @@ export default function Bureau() {
         onPaste={(e) => { const f = [...(e.clipboardData?.files ?? [])]; if (f.length) { e.preventDefault(); ajouterFichiers(f); } }}
         placeholder={choix?.aide ?? (petit ? "Demande à Mingoo…" : "Demande n'importe quoi à Mingoo : créer, chercher, trouver des clients… Glisse aussi des fichiers ou des images.")}
         className="block max-h-[240px] min-h-[72px] w-full resize-none border-0 bg-transparent px-3 py-2.5 text-[17.5px] leading-snug text-[#0B1B33] outline-none placeholder:text-[#8A96A8]" />
-      <ApercuSite texte={texte} analyser={analyserSite} />
+      <ApercuSite texte={texte} analyser={analyserSite} creerVersion={creerVersionSite} />
       <div className="flex flex-wrap items-center gap-1.5 px-1">
         <input ref={refFichier} type="file" multiple accept={ACCEPT} className="hidden" onChange={(e) => { if (e.target.files?.length) ajouterFichiers(e.target.files); e.target.value = ""; }} />
         <input ref={refImage} type="file" multiple accept="image/*" className="hidden" onChange={(e) => { if (e.target.files?.length) ajouterFichiers(e.target.files); e.target.value = ""; }} />
