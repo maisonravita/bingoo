@@ -104,6 +104,8 @@ export default function Bureau() {
   // « Pendant ton absence » : ce qui a bougé depuis la dernière ouverture du bureau
   const [depuis] = useState(() => { try { return Number(localStorage.getItem("bingoo-bureau-derniere") || 0); } catch { return 0; } });
   useEffect(() => { const t = setTimeout(() => { try { localStorage.setItem("bingoo-bureau-derniere", String(Date.now())); } catch { /* rien */ } }, 5000); return () => clearTimeout(t); }, []);
+  const [petit, setPetit] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches);
+  useEffect(() => { const m = window.matchMedia("(max-width: 767px)"); const f = () => setPetit(m.matches); m.addEventListener("change", f); return () => m.removeEventListener("change", f); }, []);
   const refBarre = useRef(null), refDock = useRef(null), refPanneau = useRef(null), refZone = useRef(null), refFichier = useRef(null), refImage = useRef(null);
 
   const charger = useCallback(() => {
@@ -223,11 +225,127 @@ export default function Bureau() {
     ["Projets", P.projets, "#60A5FA", "#1D4ED8", () => nav("/explorer/projets")],
     ["À valider", P.valider, "#818CF8", "#4338CA", () => nav("/explorer/activite"), r.valider.length],
   ];
+  const ETAPES_MOBILE = [
+    [refBarre, "Parle-moi ici, à l'écrit ou à la voix. Les raccourcis préparent une création ou me mettent au travail."],
+    [refPanneau, "Ce que j'ai trouvé et ce qui attend ton accord. Je n'envoie rien sans toi. En bas : Explorer, Mingoo, ton activité et le menu."],
+  ];
   const ETAPES = [
     [refBarre, "Parle-moi ici : à l'écrit, à la voix, avec des fichiers ou des images de référence. Les raccourcis préparent une création ou me mettent au travail pour une durée donnée."],
     [refDock, "Mes applications : Explorer, Studio, Vidéo, Clients, Fournisseurs, Publicités, Veille, Impact… Chacune ouvre le bon outil."],
     [refPanneau, "Ici, ce que j'ai trouvé pour toi : prospects, fournisseurs, opportunités. Tout ce qui part en ton nom t'attend dans « à valider » : je n'envoie rien sans ton accord."],
   ];
+
+  const barre = (
+  <form ref={refBarre} onSubmit={envoyer} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (e.dataTransfer.files?.length) ajouterFichiers(e.dataTransfer.files); }}
+    className="mt-6 rounded-[24px] bg-white p-2.5 shadow-[0_24px_60px_-24px_rgba(0,30,80,.65)]">
+    {pj.length > 0 && <div className="flex flex-wrap gap-1.5 px-2 pt-1">{pj.map((p) => (
+      <span key={p.cle} className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[13px] ${p.statut === "erreur" ? "border-rose-300 text-rose-700" : "border-[#D9E1EC] text-[#0B1B33]"}`}>
+        {p.type.startsWith("image/") ? "Image" : "Fichier"} · {p.name.slice(0, 24)}{p.statut === "envoi" ? " …" : ""}
+        <button type="button" onClick={() => setPj((x) => x.filter((y) => y.cle !== p.cle))} aria-label={`Retirer ${p.name}`} className="text-[#8A96A8] hover:text-[#0B1B33]">✕</button>
+      </span>))}</div>}
+    <label className="sr-only" htmlFor="bureau-texte">Message à Mingoo</label>
+    <textarea id="bureau-texte" ref={refZone} value={texte} onChange={(e) => setTexte(e.target.value)} rows={2} maxLength={8000}
+      onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) envoyer(e); }}
+      placeholder={choix?.aide ?? (petit ? "Demande à Mingoo…" : "Demande n'importe quoi à Mingoo : créer, chercher, trouver des clients…")}
+      className="block max-h-[200px] min-h-[64px] w-full resize-none border-0 bg-transparent px-3 py-2.5 text-[17px] leading-snug text-[#0B1B33] outline-none placeholder:text-[#8A96A8]" />
+    <div className="flex flex-wrap items-center gap-2 px-1">
+      <input ref={refFichier} type="file" multiple accept={ACCEPT} className="hidden" onChange={(e) => { if (e.target.files?.length) ajouterFichiers(e.target.files); e.target.value = ""; }} />
+      <input ref={refImage} type="file" multiple accept="image/*" className="hidden" onChange={(e) => { if (e.target.files?.length) ajouterFichiers(e.target.files); e.target.value = ""; }} />
+      <button type="button" onClick={() => refFichier.current?.click()} title="Joindre des fichiers (PDF, Word, Excel, texte)" aria-label="Joindre des fichiers" className="grid h-10 w-10 place-items-center rounded-full border border-[#D9E1EC] text-[#3A4A60] hover:bg-[#F2F6FC]"><Picto d={P.trombone} className="h-5 w-5" /></button>
+      <button type="button" onClick={() => refImage.current?.click()} title="Ajouter une image de référence (style, exemple, capture)" className="flex h-10 items-center gap-1.5 rounded-full border border-[#D9E1EC] px-3 text-[14px] font-medium text-[#3A4A60] hover:bg-[#F2F6FC]"><Picto d={P.image} className="h-5 w-5" /><span className="hidden sm:inline">Référence visuelle</span></button>
+      <VoixStudio dernier={null} ajouter={(t) => setTexte((s) => (s ? s + " " : "") + t)} />
+      <button type="submit" disabled={envoi} aria-label={choix?.mission ? "Lancer la mission" : "Envoyer à Mingoo"} className="ml-auto grid h-11 min-w-11 place-items-center rounded-full bg-[#0B1B33] px-3 text-[15px] font-semibold text-white hover:bg-[#1A2B45] disabled:opacity-50">
+        {choix?.mission ? (envoi ? "Lancement…" : comprises ? "Mettre Mingoo au travail" : "Choisir une offre") : "↑"}
+      </button>
+    </div>
+    {choix?.mission && (
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-[#F2F6FC] px-4 py-3">
+        <span className="text-[14.5px] text-[#0B1B33]">Mingoo travaille pendant <strong>{duree(heures)}</strong></span>
+        <input type="range" min={0} max={pasPossibles.length - 1} step={1} value={Math.min(pas, pasPossibles.length - 1)} onChange={(e) => setPas(Number(e.target.value))}
+          aria-label="Durée du travail" aria-valuetext={duree(heures)} className="min-w-[160px] flex-1 accent-[#1765E8]" />
+        <span className="text-[13.5px] text-[#3A4A60]">{compteur?.missions?.comprises ? `au plus ${eur(compteur.missions.plafond_par_mission_eur)} d'IA · ` : ""}rien n'est envoyé sans ton accord</span>
+      </div>
+    )}
+  </form>
+  );
+  const resultats = (
+  <ul className="mt-3 space-y-2 overflow-y-auto">
+    <Ligne couleur="#F59E0B" n={r.valider.length} libelle={`message${r.valider.length > 1 ? "s" : ""} à valider`} ouvert={ouvert === "valider"} basculer={() => setOuvert(ouvert === "valider" ? null : "valider")}>
+      {r.valider.slice(0, 4).map((d) => (
+        <div key={`${d.m.id}-${d.i}`} className="border-b border-[#EEF2F7] py-2.5 last:border-0">
+          <p className="text-[14px] font-semibold text-[#0B1B33]">{d.fournisseur}{!d.contact && <span className="ml-1.5 font-normal text-amber-700">· pas d'e-mail public</span>}</p>
+          <p className="line-clamp-2 text-[13.5px] text-[#3A4A60]">{d.objet}</p>
+          <div className="mt-1.5 flex gap-2">
+            <button disabled={occupe} onClick={() => decider(d, "valider")} className="rounded-lg bg-[#0B1B33] px-3 py-1.5 text-[13px] font-semibold text-white disabled:opacity-50">Valider</button>
+            <button disabled={occupe} onClick={() => decider(d, "refuser")} className="rounded-lg border border-[#D9E1EC] px-3 py-1.5 text-[13px] font-semibold text-[#0B1B33] disabled:opacity-50">Refuser</button>
+            <button onClick={() => nav("/explorer/activite")} className="ml-auto text-[13px] font-medium text-[#1765E8]">Lire</button>
+          </div>
+        </div>
+      ))}
+    </Ligne>
+    <Ligne couleur="#22C55E" n={r.prospects.length} libelle={`prospect${r.prospects.length > 1 ? "s" : ""} identifié${r.prospects.length > 1 ? "s" : ""}`} ouvert={ouvert === "prospects"} basculer={() => setOuvert(ouvert === "prospects" ? null : "prospects")}>
+      {r.prospects.slice(0, 5).map((p) => <div key={`${p.m.id}-${p.i}`} className="flex items-baseline justify-between gap-2 border-b border-[#EEF2F7] py-2 last:border-0">
+        <div className="min-w-0"><p className="text-[14px] font-semibold text-[#0B1B33]">{p.nom}</p><p className="text-[13px] text-[#5B6B80]">{[p.ville, p.besoin, p.tarif ? `${p.tarif.prix} € HT` : null].filter(Boolean).join(" · ")}</p></div>
+        {p.source && <a href={p.source} target="_blank" rel="noopener noreferrer" className="shrink-0 text-[12.5px] text-[#1765E8] underline">{hote(p.source)}</a>}
+      </div>)}
+    </Ligne>
+    <Ligne couleur="#14B8A6" n={r.fournisseurs.length} libelle={`fournisseur${r.fournisseurs.length > 1 ? "s" : ""} comparé${r.fournisseurs.length > 1 ? "s" : ""}`} ouvert={ouvert === "fournisseurs"} basculer={() => setOuvert(ouvert === "fournisseurs" ? null : "fournisseurs")}>
+      {r.fournisseurs.slice(0, 5).map((f) => <div key={`${f.m.id}-${f.i}`} className="flex items-baseline justify-between gap-2 border-b border-[#EEF2F7] py-2 last:border-0">
+        <div className="min-w-0"><p className="text-[14px] font-semibold text-[#0B1B33]">{f.nom}</p><p className="text-[13px] text-[#5B6B80]">{[f.pays, f.prix_unitaire ? `${f.prix_unitaire} €/u` : null, f.moq ? `min. ${f.moq}` : null].filter(Boolean).join(" · ")}</p></div>
+        {f.source && <a href={f.source} target="_blank" rel="noopener noreferrer" className="shrink-0 text-[12.5px] text-[#1765E8] underline">{hote(f.source)}</a>}
+      </div>)}
+    </Ligne>
+    <Ligne couleur="#3B82F6" n={r.pistes.length} libelle={`opportunité${r.pistes.length > 1 ? "s" : ""} détectée${r.pistes.length > 1 ? "s" : ""}`} ouvert={ouvert === "pistes"} basculer={() => setOuvert(ouvert === "pistes" ? null : "pistes")}>
+      {r.pistes.slice(0, 5).map((o, i) => <div key={i} className="border-b border-[#EEF2F7] py-2 last:border-0">
+        <p className="text-[14px] font-semibold text-[#0B1B33]">{o.titre}</p><p className="text-[13px] text-[#5B6B80]">{o.detail}{o.source && <> · <a href={o.source} target="_blank" rel="noopener noreferrer" className="text-[#1765E8] underline">{hote(o.source)}</a></>}</p>
+      </div>)}
+    </Ligne>
+    <Ligne couleur="#94A3B8" n={r.enCours.length} libelle={`mission${r.enCours.length > 1 ? "s" : ""} en cours`} ouvert={ouvert === "cours"} basculer={() => setOuvert(ouvert === "cours" ? null : "cours")}>
+      {r.enCours.map((m) => <button key={m.id} onClick={() => nav("/explorer/activite")} className="block w-full border-b border-[#EEF2F7] py-2 text-left last:border-0">
+        <p className="text-[14px] font-semibold text-[#0B1B33]">{m.objective}</p><p className="line-clamp-2 text-[13px] text-[#5B6B80]">{m.state === "pause" ? "En pause · " : `Étape ${m.steps_done} sur ${m.max_steps} · `}{m.journal?.at(-1)?.text ?? "démarrage au prochain passage"}</p>
+      </button>)}
+    </Ligne>
+    {!r.valider.length && !r.prospects.length && !r.fournisseurs.length && !r.pistes.length && !r.enCours.length &&
+      <li className="rounded-xl border border-dashed border-[#D9E1EC] px-4 py-5 text-[14.5px] text-[#5B6B80]">Rien pour l'instant. Choisis « Trouver des clients » ou « Trouver des fournisseurs » : Mingoo travaille pendant ton absence et ses résultats arrivent ici.</li>}
+  </ul>
+  );
+
+  // Téléphone (13 déc. 2026, Jean : « une expérience spécifiquement mobile ») : Mingoo d'abord, le résumé des résultats,
+  // les validations prioritaires ; la navigation est dans la barre fixe du bas (Accueil · Explorer · Mingoo · Activité · Menu).
+  if (petit) return (
+    <div className="flex w-full flex-col gap-3 pb-4 pt-2">
+      <section className="relative overflow-hidden rounded-[24px] p-4" style={{ background: CIEL }}>
+        <div className="absolute inset-0 bg-gradient-to-b from-[#0B3F8F]/25 to-[#0B3F8F]/35" aria-hidden />
+        <div className="relative">
+          <div className="flex items-center gap-3">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/25 ring-1 ring-white/50 backdrop-blur-md"><Logo height={36} /></span>
+            <div className="min-w-0"><h1 className="text-[22px] font-semibold leading-tight text-white drop-shadow-[0_1px_6px_rgba(0,30,80,.5)]">{salut}{prenom ? ` ${prenom}` : ""}.</h1>
+              <p className="text-[14px] font-medium leading-snug text-white/95 drop-shadow-[0_1px_4px_rgba(0,30,80,.5)]">{resume}</p></div>
+          </div>
+          <div className="mt-3">{barre}</div>
+          <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1">
+            {RACCOURCIS.filter((c) => ["site", "saas", "prospection", "fournisseurs"].includes(c.id) || c.id === raccourci).map((c) => (
+              <button key={c.id} onClick={() => choisir(c.id)} aria-pressed={raccourci === c.id}
+                className={`shrink-0 rounded-full px-3.5 py-2 text-[14px] font-semibold backdrop-blur-md ${raccourci === c.id ? "bg-white text-[#0B1B33]" : "bg-[#0B1B33]/60 text-white"}`}>{c.titre}</button>
+            ))}
+          </div>
+        </div>
+      </section>
+      <section ref={refPanneau} className="rounded-[22px] border border-[#E3E8F0] bg-white p-4">
+        <h2 className="text-[17px] font-semibold text-[#0B1B33]">À traiter</h2>
+        {resultats}
+        <div className="mt-3 flex items-baseline justify-between text-[13.5px] text-[#3A4A60]"><span>IA du mois</span><span className="font-semibold text-[#0B1B33]">{compteur ? `${compteur.utilise_pct} %` : "…"}</span></div>
+        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#E3E8F0]"><div className={`h-full rounded-full ${(compteur?.utilise_pct ?? 0) >= 90 ? "bg-[#E5484D]" : "bg-[#22C55E]"}`} style={{ width: `${compteur?.utilise_pct ?? 0}%` }} /></div>
+      </section>
+      <section className="flex items-center gap-3 rounded-[22px] border border-[#E3E8F0] bg-white p-4">
+        <div className="min-w-0 flex-1"><p className="text-[13px] font-medium text-[#5B6B80]">Mon entreprise</p><p className="truncate text-[16px] font-semibold text-[#0B1B33]">{nomProjet ?? "Pas encore de projet"}</p>
+          <p className="text-[13.5px] text-[#3A4A60]">{enLigne ? "● En ligne" : projet ? "Pas encore en ligne" : "Décris ton idée à Mingoo pour commencer"}</p></div>
+        {enLigne ? <a href={`/s/${projet.slug}`} target="_blank" rel="noopener noreferrer" className="shrink-0 rounded-xl border border-[#D9E1EC] px-3.5 py-2.5 text-[14px] font-semibold text-[#0B1B33]">Voir</a>
+          : <button onClick={() => nav(projet ? "/explorer/atelier" : "/explorer/idee")} className="shrink-0 rounded-xl bg-[#0B1B33] px-3.5 py-2.5 text-[14px] font-semibold text-white">{projet ? "Studio" : "Créer"}</button>}
+      </section>
+      {visite >= 0 && visite < ETAPES_MOBILE.length && <Bulle cible={ETAPES_MOBILE[visite][0]} texte={ETAPES_MOBILE[visite][1]} etape={visite} total={ETAPES_MOBILE.length} suivant={() => (visite + 1 < ETAPES_MOBILE.length ? setVisite(visite + 1) : finirVisite())} fermer={finirVisite} />}
+    </div>
+  );
 
   return (
     <div className="flex w-full flex-col gap-4 py-3">
@@ -266,37 +384,7 @@ export default function Bureau() {
               <div className="mx-auto grid h-20 w-20 place-items-center rounded-[26px] bg-white/25 shadow-[0_20px_50px_-20px_rgba(0,30,80,.6)] ring-1 ring-white/50 backdrop-blur-md"><Logo height={60} /></div>
               <h1 className="mt-5 text-center text-[30px] font-semibold leading-tight tracking-[-.02em] text-white drop-shadow-[0_2px_10px_rgba(0,30,80,.45)] sm:text-[38px]">{salut}{prenom ? ` ${prenom}` : ""}.</h1>
               <p className="mx-auto mt-2 max-w-[560px] text-center text-[16.5px] font-medium leading-snug text-white drop-shadow-[0_1px_6px_rgba(0,30,80,.5)]">{resume}</p>
-              <form ref={refBarre} onSubmit={envoyer} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (e.dataTransfer.files?.length) ajouterFichiers(e.dataTransfer.files); }}
-                className="mt-6 rounded-[24px] bg-white p-2.5 shadow-[0_24px_60px_-24px_rgba(0,30,80,.65)]">
-                {pj.length > 0 && <div className="flex flex-wrap gap-1.5 px-2 pt-1">{pj.map((p) => (
-                  <span key={p.cle} className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[13px] ${p.statut === "erreur" ? "border-rose-300 text-rose-700" : "border-[#D9E1EC] text-[#0B1B33]"}`}>
-                    {p.type.startsWith("image/") ? "Image" : "Fichier"} · {p.name.slice(0, 24)}{p.statut === "envoi" ? " …" : ""}
-                    <button type="button" onClick={() => setPj((x) => x.filter((y) => y.cle !== p.cle))} aria-label={`Retirer ${p.name}`} className="text-[#8A96A8] hover:text-[#0B1B33]">✕</button>
-                  </span>))}</div>}
-                <label className="sr-only" htmlFor="bureau-texte">Message à Mingoo</label>
-                <textarea id="bureau-texte" ref={refZone} value={texte} onChange={(e) => setTexte(e.target.value)} rows={2} maxLength={8000}
-                  onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) envoyer(e); }}
-                  placeholder={choix?.aide ?? "Demande n'importe quoi à Mingoo : créer, chercher, trouver des clients…"}
-                  className="block max-h-[200px] min-h-[64px] w-full resize-none border-0 bg-transparent px-3 py-2.5 text-[17px] leading-snug text-[#0B1B33] outline-none placeholder:text-[#8A96A8]" />
-                <div className="flex flex-wrap items-center gap-2 px-1">
-                  <input ref={refFichier} type="file" multiple accept={ACCEPT} className="hidden" onChange={(e) => { if (e.target.files?.length) ajouterFichiers(e.target.files); e.target.value = ""; }} />
-                  <input ref={refImage} type="file" multiple accept="image/*" className="hidden" onChange={(e) => { if (e.target.files?.length) ajouterFichiers(e.target.files); e.target.value = ""; }} />
-                  <button type="button" onClick={() => refFichier.current?.click()} title="Joindre des fichiers (PDF, Word, Excel, texte)" aria-label="Joindre des fichiers" className="grid h-10 w-10 place-items-center rounded-full border border-[#D9E1EC] text-[#3A4A60] hover:bg-[#F2F6FC]"><Picto d={P.trombone} className="h-5 w-5" /></button>
-                  <button type="button" onClick={() => refImage.current?.click()} title="Ajouter une image de référence (style, exemple, capture)" className="flex h-10 items-center gap-1.5 rounded-full border border-[#D9E1EC] px-3 text-[14px] font-medium text-[#3A4A60] hover:bg-[#F2F6FC]"><Picto d={P.image} className="h-5 w-5" />Référence visuelle</button>
-                  <VoixStudio dernier={null} ajouter={(t) => setTexte((s) => (s ? s + " " : "") + t)} />
-                  <button type="submit" disabled={envoi} aria-label={choix?.mission ? "Lancer la mission" : "Envoyer à Mingoo"} className="ml-auto grid h-11 min-w-11 place-items-center rounded-full bg-[#0B1B33] px-3 text-[15px] font-semibold text-white hover:bg-[#1A2B45] disabled:opacity-50">
-                    {choix?.mission ? (envoi ? "Lancement…" : comprises ? "Mettre Mingoo au travail" : "Choisir une offre") : "↑"}
-                  </button>
-                </div>
-                {choix?.mission && (
-                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-[#F2F6FC] px-4 py-3">
-                    <span className="text-[14.5px] text-[#0B1B33]">Mingoo travaille pendant <strong>{duree(heures)}</strong></span>
-                    <input type="range" min={0} max={pasPossibles.length - 1} step={1} value={Math.min(pas, pasPossibles.length - 1)} onChange={(e) => setPas(Number(e.target.value))}
-                      aria-label="Durée du travail" aria-valuetext={duree(heures)} className="min-w-[160px] flex-1 accent-[#1765E8]" />
-                    <span className="text-[13.5px] text-[#3A4A60]">{compteur?.missions?.comprises ? `au plus ${eur(compteur.missions.plafond_par_mission_eur)} d'IA · ` : ""}rien n'est envoyé sans ton accord</span>
-                  </div>
-                )}
-              </form>
+              {barre}
               <div className="mt-4 flex flex-wrap justify-center gap-2">
                 {RACCOURCIS.filter((c) => ["site", "saas", "prospection", "fournisseurs"].includes(c.id) || c.id === raccourci).map((c) => (
                   <button key={c.id} onClick={() => choisir(c.id)} aria-pressed={raccourci === c.id}
@@ -310,45 +398,7 @@ export default function Bureau() {
           <aside ref={refPanneau} className="flex min-h-0 flex-col rounded-[22px] bg-white/95 p-4 shadow-[0_24px_60px_-30px_rgba(0,30,80,.6)] backdrop-blur-md">
             <h2 className="text-[18px] font-semibold text-[#0B1B33]">Ce que Mingoo a trouvé</h2>
             <p className="text-[13.5px] text-[#5B6B80]">{r.enCours.length ? `${r.enCours.length} mission${r.enCours.length > 1 ? "s" : ""} en cours · ` : ""}{r.finies} terminée{r.finies > 1 ? "s" : ""}</p>
-            <ul className="mt-3 space-y-2 overflow-y-auto">
-              <Ligne couleur="#F59E0B" n={r.valider.length} libelle={`message${r.valider.length > 1 ? "s" : ""} à valider`} ouvert={ouvert === "valider"} basculer={() => setOuvert(ouvert === "valider" ? null : "valider")}>
-                {r.valider.slice(0, 4).map((d) => (
-                  <div key={`${d.m.id}-${d.i}`} className="border-b border-[#EEF2F7] py-2.5 last:border-0">
-                    <p className="text-[14px] font-semibold text-[#0B1B33]">{d.fournisseur}{!d.contact && <span className="ml-1.5 font-normal text-amber-700">· pas d'e-mail public</span>}</p>
-                    <p className="line-clamp-2 text-[13.5px] text-[#3A4A60]">{d.objet}</p>
-                    <div className="mt-1.5 flex gap-2">
-                      <button disabled={occupe} onClick={() => decider(d, "valider")} className="rounded-lg bg-[#0B1B33] px-3 py-1.5 text-[13px] font-semibold text-white disabled:opacity-50">Valider</button>
-                      <button disabled={occupe} onClick={() => decider(d, "refuser")} className="rounded-lg border border-[#D9E1EC] px-3 py-1.5 text-[13px] font-semibold text-[#0B1B33] disabled:opacity-50">Refuser</button>
-                      <button onClick={() => nav("/explorer/activite")} className="ml-auto text-[13px] font-medium text-[#1765E8]">Lire</button>
-                    </div>
-                  </div>
-                ))}
-              </Ligne>
-              <Ligne couleur="#22C55E" n={r.prospects.length} libelle={`prospect${r.prospects.length > 1 ? "s" : ""} identifié${r.prospects.length > 1 ? "s" : ""}`} ouvert={ouvert === "prospects"} basculer={() => setOuvert(ouvert === "prospects" ? null : "prospects")}>
-                {r.prospects.slice(0, 5).map((p) => <div key={`${p.m.id}-${p.i}`} className="flex items-baseline justify-between gap-2 border-b border-[#EEF2F7] py-2 last:border-0">
-                  <div className="min-w-0"><p className="text-[14px] font-semibold text-[#0B1B33]">{p.nom}</p><p className="text-[13px] text-[#5B6B80]">{[p.ville, p.besoin, p.tarif ? `${p.tarif.prix} € HT` : null].filter(Boolean).join(" · ")}</p></div>
-                  {p.source && <a href={p.source} target="_blank" rel="noopener noreferrer" className="shrink-0 text-[12.5px] text-[#1765E8] underline">{hote(p.source)}</a>}
-                </div>)}
-              </Ligne>
-              <Ligne couleur="#14B8A6" n={r.fournisseurs.length} libelle={`fournisseur${r.fournisseurs.length > 1 ? "s" : ""} comparé${r.fournisseurs.length > 1 ? "s" : ""}`} ouvert={ouvert === "fournisseurs"} basculer={() => setOuvert(ouvert === "fournisseurs" ? null : "fournisseurs")}>
-                {r.fournisseurs.slice(0, 5).map((f) => <div key={`${f.m.id}-${f.i}`} className="flex items-baseline justify-between gap-2 border-b border-[#EEF2F7] py-2 last:border-0">
-                  <div className="min-w-0"><p className="text-[14px] font-semibold text-[#0B1B33]">{f.nom}</p><p className="text-[13px] text-[#5B6B80]">{[f.pays, f.prix_unitaire ? `${f.prix_unitaire} €/u` : null, f.moq ? `min. ${f.moq}` : null].filter(Boolean).join(" · ")}</p></div>
-                  {f.source && <a href={f.source} target="_blank" rel="noopener noreferrer" className="shrink-0 text-[12.5px] text-[#1765E8] underline">{hote(f.source)}</a>}
-                </div>)}
-              </Ligne>
-              <Ligne couleur="#3B82F6" n={r.pistes.length} libelle={`opportunité${r.pistes.length > 1 ? "s" : ""} détectée${r.pistes.length > 1 ? "s" : ""}`} ouvert={ouvert === "pistes"} basculer={() => setOuvert(ouvert === "pistes" ? null : "pistes")}>
-                {r.pistes.slice(0, 5).map((o, i) => <div key={i} className="border-b border-[#EEF2F7] py-2 last:border-0">
-                  <p className="text-[14px] font-semibold text-[#0B1B33]">{o.titre}</p><p className="text-[13px] text-[#5B6B80]">{o.detail}{o.source && <> · <a href={o.source} target="_blank" rel="noopener noreferrer" className="text-[#1765E8] underline">{hote(o.source)}</a></>}</p>
-                </div>)}
-              </Ligne>
-              <Ligne couleur="#94A3B8" n={r.enCours.length} libelle={`mission${r.enCours.length > 1 ? "s" : ""} en cours`} ouvert={ouvert === "cours"} basculer={() => setOuvert(ouvert === "cours" ? null : "cours")}>
-                {r.enCours.map((m) => <button key={m.id} onClick={() => nav("/explorer/activite")} className="block w-full border-b border-[#EEF2F7] py-2 text-left last:border-0">
-                  <p className="text-[14px] font-semibold text-[#0B1B33]">{m.objective}</p><p className="line-clamp-2 text-[13px] text-[#5B6B80]">{m.state === "pause" ? "En pause · " : `Étape ${m.steps_done} sur ${m.max_steps} · `}{m.journal?.at(-1)?.text ?? "démarrage au prochain passage"}</p>
-                </button>)}
-              </Ligne>
-              {!r.valider.length && !r.prospects.length && !r.fournisseurs.length && !r.pistes.length && !r.enCours.length &&
-                <li className="rounded-xl border border-dashed border-[#D9E1EC] px-4 py-5 text-[14.5px] text-[#5B6B80]">Rien pour l'instant. Choisis « Trouver des clients » ou « Trouver des fournisseurs » : Mingoo travaille pendant ton absence et ses résultats arrivent ici.</li>}
-            </ul>
+            {resultats}
             <div className="mt-auto pt-4">
               <div className="flex items-baseline justify-between text-[13.5px] text-[#3A4A60]"><span>IA du mois</span><span className="font-semibold text-[#0B1B33]">{compteur ? `${compteur.utilise_pct} % · ${eur(compteur.depense_eur)} sur ${eur(compteur.enveloppe_eur)}` : "…"}</span></div>
               <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#E3E8F0]"><div className={`h-full rounded-full ${(compteur?.utilise_pct ?? 0) >= 90 ? "bg-[#E5484D]" : "bg-[#22C55E]"}`} style={{ width: `${compteur?.utilise_pct ?? 0}%` }} /></div>

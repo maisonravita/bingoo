@@ -358,7 +358,7 @@ export default function Mingoo() {
         ))}
         <div ref={bas} />
       </div>
-      <div className="sticky bottom-0 -mx-1 px-1 pb-3 pt-4">
+      <div className="sticky bottom-[var(--bas-mobile,0px)] -mx-1 px-1 pb-3 pt-4">
         {barre}
         <p className="mt-1.5 text-center text-[11.5px] text-[#5B6B80]">Mingoo peut se tromper : vérifie les informations importantes. Pour qu'il retienne une décision : « Je confirme le budget : 500 € ».</p>
       </div>
