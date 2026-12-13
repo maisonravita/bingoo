@@ -233,8 +233,8 @@ function Recherche({ ws, onClose }) {
   const t = sansAccent(q.trim());
   const ecrans = ECRANS.filter(([n, , , mots]) => !t || sansAccent(`${n} ${mots}`).includes(t));
   const items = [
-    ...(q.trim().length >= 3 ? [{ cle: "mingoo", icone: "chat", titre: `Demander à Mingoo : « ${q.trim().slice(0, 80)} »`, aller: () => { try { localStorage.setItem("bingoo-mingoo-attente", JSON.stringify({ texte: q.trim(), at: Date.now() })); } catch { /* rien */ } ouvrir("/explorer/mingoo"); } }] : []),
     ...ecrans.map(([n, to, ic]) => ({ cle: to, icone: ic, titre: n, sous: "Écran", aller: () => ouvrir(to) })),
+    ...(q.trim().length >= 3 ? [{ cle: "mingoo", icone: "chat", titre: `Demander à Mingoo : « ${q.trim().slice(0, 80)} »`, aller: () => { try { localStorage.setItem("bingoo-mingoo-attente", JSON.stringify({ texte: q.trim(), at: Date.now() })); } catch { /* rien */ } ouvrir("/explorer/mingoo"); } }] : []),
     ...(!t ? [{ cle: "nouvelle", icone: "plus", titre: "Nouvelle conversation", aller: () => ouvrir("/explorer/mingoo") }] : []),
     ...(res ?? []).map((c) => ({ cle: c.id, icone: "chat", titre: c.title, sous: c.extrait, aller: () => ouvrir(`/explorer/mingoo?c=${c.id}`) })),
   ];

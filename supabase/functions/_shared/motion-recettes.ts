@@ -198,7 +198,12 @@ export function videoSansIA(texte: string, look?: string, nomImpose?: string) {
   })();
   const nomEcrit = (t.match(/[«"“]\s*([^»"”]{2,30}?)\s*[»"”]/) ?? t.match(/(?:appel[ée]e?s?|nomm[ée]e?s?|s'appelle)\s+([A-ZÉÈ0-9][\wÀ-ÿ&' -]{1,28}?)(?=[,.;!?]|\s+(?:à|a|au|en|pour|qui|avec)(?=\s|$)|$)/) ?? [])[1];
   const quoi0 = (t.match(/pour (?:mon|ma|mes|notre|nos|un|une|le|la|l')\s*([^,.;!?]{3,40}?)(?:\s+(?:à|a|au|en|dans|avec|qui|pour|sur)(?=\s|$)|[,.;!?]|$)/i) ?? [])[1] ?? "";
-  const quoi = (quoi0 || "votre projet").trim().toLowerCase().slice(0, 30), Quoi = quoi.charAt(0).toUpperCase() + quoi.slice(1);
+  // Coupé au dernier mot entier (le banc simulé du 13 déc. a trouvé « studio de yoga et de méditatio »)
+  const brut = (quoi0 || "votre projet").trim().toLowerCase();
+  let quoi = brut;
+  if (quoi.length > 30) { quoi = ""; for (const m of brut.split(" ")) { if ((quoi + " " + m).trim().length > 30) break; quoi = (quoi + " " + m).trim(); } }
+  while (/\s(de|du|des|d'|la|le|les|et|en|à|pour|avec)$/i.test(quoi)) quoi = quoi.replace(/\s+\S+$/, "");
+  const Quoi = quoi.charAt(0).toUpperCase() + quoi.slice(1);
   const nom = String(nomImpose || nomEcrit || (quoi0 ? Quoi.split(" ").slice(0, 3).join(" ").replace(/\s+(de|du|des|d'|la|le|les|et|en|à)$/i, "") : "Votre marque")).trim().slice(0, 28);
   const scenes = (SANS_IA[allure] ?? SANS_IA.bonbon)({ nom, quoi, Quoi }).map((x, i) => ({ type: RECETTES[allure].scenes[i]?.[0] ?? "mots", ...x }));
   return { genre: "libre" as const, look: allure, nom, fond: "noir" as const, lien: "", scenes: appliquerRecette(allure, scenes, nom), sans_ia: true };

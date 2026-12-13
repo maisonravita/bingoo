@@ -103,7 +103,8 @@ export default function Integrations() {
   const { ws } = useWs();
   const [liste, setListe] = useState(null), [nbProjets, setNbProjets] = useState(null);
   // Les connecteurs de projet se règlent dans un projet : sans projet, on le dit au lieu d'ouvrir une page vide (13 déc., Jean)
-  useEffect(() => { supabase.from("saas_apps").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).not("statut", "in", "(remplace,retire)").then(({ count }) => setNbProjets(count ?? 0), () => setNbProjets(0)); }, [ws.id]);
+  // -1 = nombre inconnu (erreur) : on garde « Régler »
+  useEffect(() => { supabase.from("saas_apps").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).not("statut", "in", "(remplace,retire)").then(({ count, error }) => setNbProjets(error ? -1 : (count ?? -1)), () => setNbProjets(-1)); }, [ws.id]);
   useEffect(() => { fn("v/connecteurs", { workspace_id: ws.id }).then((x) => setListe(x.connecteurs ?? []), () => setListe([])); }, [ws.id, ws.integrations?.mailbox?.ok]);
   const projet = (liste ?? []).filter((c) => ["webhook", "slack", "airtable"].includes(c.id));
   const bientot = (liste ?? []).filter((c) => c.statut === "bientot");

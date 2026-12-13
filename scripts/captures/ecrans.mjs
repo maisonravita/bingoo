@@ -80,7 +80,7 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
     if (p.startsWith("/auth/v1/")) return rep({ access_token: "demo", refresh_token: "demo", expires_in: 3600, user });
     if (p === "/rest/v1/workspaces") return rep([ws]);
     if (p === "/rest/v1/mingoo_missions_v2") return rep(vide ? [] : missions);
-    if (p === "/rest/v1/saas_apps") { const n = vide ? 0 : 1; return r.request().method() === "HEAD" ? r.fulfill({ status: 200, headers: { "content-range": `*/${n}` }, body: "" }) : r.fulfill({ status: 200, contentType: "application/json", headers: { "content-range": `0-${n - 1}/${n}` }, body: JSON.stringify(vide ? [] : [projet]) }); }
+    if (p === "/rest/v1/saas_apps") { const n = vide ? 0 : 1; return r.request().method() === "HEAD" ? r.fulfill({ status: 200, headers: { "content-range": `*/${n}`, "access-control-allow-origin": "*", "access-control-expose-headers": "content-range" }, body: "" }) : r.fulfill({ status: 200, contentType: "application/json", headers: { "content-range": `0-${n - 1}/${n}`, "access-control-allow-origin": "*", "access-control-expose-headers": "content-range" }, body: JSON.stringify(vide ? [] : [projet]) }); }
     if (p === "/functions/v1/v/connecteurs") return rep({ connecteurs: [
       { id: "gmail", nom: "Gmail", statut: "disponible", connecte: false, mingoo: "Envoie depuis ta boîte les messages que tu as validés." },
       { id: "outlook", nom: "Outlook", statut: "disponible", connecte: false, mingoo: "Envoie depuis ta boîte les messages que tu as validés." },

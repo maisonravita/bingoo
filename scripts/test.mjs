@@ -66,6 +66,7 @@ export { avancer as missionAvancer } from "./${S}/mingoo-missions-v2-run.ts";
 export { HttpError as HttpErr } from "./${S}/http.ts";
 export { coutEtape, MESSAGES as PLAFOND_MESSAGES } from "./${S}/plafonds-ia.ts";
 export { rubriques as accueilRubriques, marches as accueilMarches, carte as accueilCarte, pourToi as accueilPourToi, motsProjet as accueilMots, horsExplorer as accueilHors } from "./${S}/explorer-accueil.ts";
+export { videoSansIA as videoSansIARecette } from "./${S}/motion-recettes.ts";
 export { lireDemande as explorerDemande, cleCache as explorerCle, nettoyer as explorerNettoyer, rechercher as explorerRechercher, explorerSimule } from "./${S}/explorer-v2.ts";
 export { classerSignaux, bilanMatin } from "./${S}/mingoo-missions-v2.ts";
 export { etatConnecteurs, boitePrete, messageDemande, CONNECTEURS } from "./${S}/connecteurs-registre.ts";
@@ -1513,6 +1514,13 @@ await test("Explorer accueil : rubriques vérifiées, ordre selon l'objectif, cr
   assert.equal(T.accueilRubriques([{ domaine: "semaglutidecanada.com", nom: "Semaglutide Canada", revenu_30j: 9000, g: 40 }, ...L], "idee", now).flatMap((r) => r.cartes).some((c) => c.domaine === "semaglutidecanada.com"), false);
   assert.equal(T.accueilMots(null, "Minuta affiche vos vrais créneaux libres sur une page de réservation."), "minuta créneaux libres page réservation");
   assert.deepEqual(T.accueilMarches([{ categorie: "X", n: 10, part_croissance: 90 }, { categorie: "Y", n: 20, part_croissance: 30 }, { categorie: "Z", n: 40, part_croissance: 30 }]).map((c) => c.categorie), ["Z", "Y"]);
+});
+test("vidéo sans IA : le métier n'est jamais coupé au milieu d'un mot", () => {
+  const sc = T.videoSansIARecette("Vidéo pour mon studio de yoga et de méditation, cours débutants le samedi");
+  const textes = JSON.stringify(sc.scenes);
+  assert.equal(/méditatio(?!n)/.test(textes), false);
+  assert.match(textes, /Studio de yoga/);
+  assert.equal(sc.sans_ia, true);
 });
 
 await test("explorer v2 : demandes validées, même recherche = même clé de cache", () => {
