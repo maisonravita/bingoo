@@ -39,8 +39,8 @@ function Courbe({ v, h = 40, grand = false }) {
   const max = Math.max(...pts), min = Math.min(...pts), W = 300, H = h, pas = W / (pts.length - 1);
   const y = (x) => H - 3 - ((x - min) / Math.max(1, max - min)) * (H - 6);
   const ligne = pts.map((x, i) => `${i ? "L" : "M"}${(i * pas).toFixed(1)},${y(x).toFixed(1)}`).join(" ");
-  const monte = pts.slice(-7).reduce((a, b) => a + b, 0) >= pts.slice(0, 7).reduce((a, b) => a + b, 0);
-  const c = monte ? "#16A34A" : "#DC2626";
+  // Couleur neutre : la tendance est donnée par le badge (TrustMRR), pas déduite d'un dernier jour souvent incomplet
+  const c = "#1765E8";
   return (
     <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block w-full" style={{ height: h }} role="img" aria-label={`Revenus des ${pts.length} derniers jours, de ${dollars(min)} à ${dollars(max)} par jour`}>
       <path d={`${ligne} L${W},${H} L0,${H} Z`} fill={c} opacity=".08" />

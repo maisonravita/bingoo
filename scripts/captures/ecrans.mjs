@@ -83,7 +83,8 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
     if (p.startsWith("/storage/v1/object/public/")) return r.continue(); // images publiques (le ciel de Bingoo!)
     if (p === "/functions/v1/v/explorer-accueil") return rep(accueilExplorer);
     if (p === "/functions/v1/v/explorer-fiche") return rep(ficheExplorer);
-    if (p === "/rest/v1/rpc/saas_app_public") return r.continue(); // l'aperçu réel du projet (Minuta, public)
+    // L'aperçu réel du projet (Minuta, public) : lu sur la vraie base avec la clé publique, sans le faux jeton de la démo
+    if (p === "/rest/v1/rpc/saas_app_public") { const h = r.request().headers(); return r.continue({ headers: { ...h, authorization: `Bearer ${h.apikey}` } }); }
     if (p === "/functions/v1/v/compteur") return rep(compteur);
     if (p === "/functions/v1/r/credits") return rep({ solde: 120 });
     if (p.startsWith("/rest/v1/rpc/")) return rep(null);
