@@ -15,7 +15,7 @@ import { explorerSimule, lireDemande, rechercher, type Demande } from "../_share
 import { plafondsMission } from "../_shared/plafonds-ia.ts";
 import { avancer, bilanMatinCron, envoyerDemande, missionReply, passage } from "../_shared/mingoo-missions-v2-run.ts";
 import { sendSystem, teamAddress } from "../_shared/mail.ts";
-import { KINDS, briefing, deciderDemande, exportMeta, limitsFor, type Kind, type Mission } from "../_shared/mingoo-missions-v2.ts";
+import { PIED_PROSPECTION, KINDS, briefing, deciderDemande, exportMeta, limitsFor, type Kind, type Mission } from "../_shared/mingoo-missions-v2.ts";
 
 async function cleCron(req: Request) {
   const { data } = await admin.from("app_secrets").select("value").eq("name", "cron_key").single();
@@ -67,12 +67,20 @@ Deno.serve(wrap(async (req) => {
     }
     const {data,error}=await table().select("*").match(scope).neq("state","proposee").order("created_at",{ascending:false}).limit(20);
     if(error) throw new HttpError(503,"Suivi indisponible. Réessaie dans un instant.");
+    const {signature}=await import("../_shared/mail.ts");
+    const {boitePrete}=await import("../_shared/connecteurs-registre.ts");
+    const ready=boitePrete(ws);
     return json({missions:(data??[]).map(row=>{
       const m=row as Mission;
       const config=KINDS[m.kind];
       const done=new Set(m.journal.filter(e=>e.ok).map(e=>e.step));
       return {id:m.id,version:row.updated_at,title:config.label,objective:m.objective,state:m.state,
         steps:config.steps.map(key=>({key,done:done.has(key)})),spent:m.spent_eur,max:m.max_eur,
+        messages:Array.isArray(m.results.demandes)?m.results.demandes.map(d=>({
+          fournisseur:d.fournisseur,contact:d.contact,objet:d.objet,message:d.message,statut:d.statut,envoyee_at:d.envoyee_at,
+          pied:d.type==="prospection"?PIED_PROSPECTION:"",
+          signature:signature(ws).trim(),from:ready===true?ws.integrations?.mailbox?.email:null,
+        })):[],
         end:m.ends_at,history:m.journal.slice(-8).reverse(),report:briefing(m),
         demos:m.kind==="prospection" && ["pause","terminee"].includes(m.state) &&
           Array.isArray(m.results.prospects)&&m.results.prospects.some(p=>p?.tarif)};
@@ -135,8 +143,8 @@ Deno.serve(wrap(async (req) => {
     return json({ connecteurs: etatConnecteurs(ws as any, urls) });
   }
   if (name === "envoyer") {
-    const { ws } = await requireMember(req, b.workspace_id);
-    return json(await envoyerDemande(ws, String(b.mission_id ?? ""), Number(b.index)));
+    const { ws,userId } = await requireMember(req, b.workspace_id);
+    return json(await envoyerDemande(ws, String(b.mission_id ?? ""), Number(b.index),userId,b.confirmation));
   }
   if (name === "export-pubs") {
     const { ws } = await requireMember(req, b.workspace_id);
@@ -147,13 +155,25 @@ Deno.serve(wrap(async (req) => {
     return json({ fichier: `bingoo-pubs-${String(m.id).slice(0, 8)}.csv`, csv: ex.csv, avertissements: ex.avertissements });
   }
   if (name === "demande") {
-    const { ws } = await requireMember(req, b.workspace_id);
-    const { data: m } = await admin.from("mingoo_missions_v2").select("id, results").eq("id", String(b.mission_id ?? "")).eq("workspace_id", ws.id).maybeSingle();
-    if (!m) throw new HttpError(404, "Mission introuvable");
+    const {ws,userId}=await requireMember(req,b.workspace_id);
+    const scope={id:String(b.mission_id??""),workspace_id:ws.id,user_id:userId,simulated:false};
+    const {data:m}=await admin.from("mingoo_missions_v2").select("results,updated_at,state").match(scope).maybeSingle();
+    if(!m) throw new HttpError(404,"Mission introuvable");
+    const list=m.results?.demandes;
+    if(!Array.isArray(list)||!Number.isInteger(b.index)||!list[b.index])throw new HttpError(400,"Message introuvable.");
+    if(!["pause","terminee","arretee"].includes(m.state)||list.some(d=>d.statut==="envoi")||
+       (b.version!==undefined&&b.version!==m.updated_at))throw new HttpError(409,"Mission modifiée ou occupée. Actualise le suivi.");
+    const d=list[b.index];
+    let message=String(b.message??d.message).trim();
+    if(b.action==="modifier"&&d.type==="prospection"&&!message.endsWith(PIED_PROSPECTION))message+=PIED_PROSPECTION;
+    if(b.action==="modifier"&&(message.length>5000||String(b.objet??"").length>200||/[\r\n]/.test(String(b.objet??""))))
+      throw new HttpError(400,"Vérifie la longueur du message et de l’objet.");
     let demandes;
-    try { demandes = deciderDemande(((m.results as any)?.demandes ?? []), Number(b.index), String(b.action ?? ""), { objet: b.objet, message: b.message }); }
-    catch (e) { throw new HttpError(400, (e as Error).message); }
-    await admin.from("mingoo_missions_v2").update({ results: { ...(m.results as object), demandes }, updated_at: new Date().toISOString() }).eq("id", m.id);
+    try{demandes=deciderDemande(list,b.index,String(b.action??""),{objet:b.objet,message});}
+    catch(e){throw new HttpError(400,(e as Error).message);}
+    const saved=await admin.from("mingoo_missions_v2").update({results:{...m.results,demandes},updated_at:new Date().toISOString()})
+      .match({...scope,updated_at:m.updated_at}).select("id").maybeSingle();
+    if(saved.error||!saved.data)throw new HttpError(409,"Modification non confirmée. Actualise le suivi.");
     return json({ demandes });
   }
   if (name === "simulation") {
