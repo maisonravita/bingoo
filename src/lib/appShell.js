@@ -1232,6 +1232,18 @@ function brancherContact(el) {
     el.appendChild(b);
     setTimeout(() => {
       if (innerWidth > 640) return;
+      // Lisibilité des sites sur téléphone : les modèles ont leurs propres tailles (étiquettes à 10-11 px, boutons à 31 px).
+      // Une passe après l'affichage : texte sous 12 px porté à 12 px, boutons et liens-blocs sous 32 px agrandis.
+      el.querySelectorAll("p, li, span, a, small, label, td, th, dt, dd, figcaption, button").forEach((x) => {
+        if (!(x.textContent || "").trim()) return;
+        const cs = getComputedStyle(x);
+        if (parseFloat(cs.fontSize) < 12) x.style.setProperty("font-size", "12px", "important");
+        if ((x.tagName === "A" || x.tagName === "BUTTON") && cs.display !== "inline") {
+          const r = x.getBoundingClientRect();
+          if (r.height > 0 && r.height < 32) x.style.setProperty("min-height", "32px", "important");
+          if (r.width > 0 && r.width < 32) x.style.setProperty("min-width", "32px", "important");
+        }
+      });
       const vu = (x) => { const r = x.getBoundingClientRect(); return r.width > 0 && r.top < innerHeight && r.bottom > 0; };
       if ([...el.querySelectorAll("a[href], button")].some((x) => x !== b && CTA_CONTACT.test(x.textContent || "") && vu(x))) { b.remove(); return; }
       b.hidden = false; el.style.paddingBottom = "76px";
