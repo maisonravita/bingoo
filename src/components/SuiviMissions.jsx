@@ -1,3 +1,4 @@
+import MessagesMission from "./MessagesMission";
 import {useEffect,useRef,useState} from "react";
 import {fn} from "../lib/supabase";
 
@@ -10,11 +11,11 @@ const btn="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm fon
 export default function SuiviMissions({workspace,back,submit}) {
   const [rows,setRows]=useState(null), [error,setError]=useState(""), [pending,setPending]=useState(false), [choice,setChoice]=useState(null);
   const lock=useRef(false);
-  async function refresh(m,action){
+  async function refresh(m,action,decision){
     if(lock.current)return;
     lock.current=true;setPending(true);setError("");setChoice(null);
     try{
-      if(action)await fn("v/suivi",{workspace_id:workspace,mission_id:m.id,version:m.version,action});
+      if(action)await fn(decision?(action==="envoyer"?"v/envoyer":"v/demande"):"v/suivi",{workspace_id:workspace,mission_id:m.id,version:m.version,action,...decision});
       const data=await fn("v/suivi",{workspace_id:workspace});
       if(!Array.isArray(data.missions))throw Error("Suivi indisponible.");
       setRows(data.missions);
@@ -47,6 +48,7 @@ export default function SuiviMissions({workspace,back,submit}) {
           <p className="whitespace-pre-wrap text-sm font-normal leading-6">{m.report}</p>
           <ol className="mt-3 space-y-2 border-l pl-3">{m.history.map((h,i)=><li key={i} className="text-sm font-normal"><span className="block text-xs text-slate-500">{date(h.at)} · {h.ok?"Réussi":"À vérifier"}</span>{h.text}</li>)}</ol>
         </details>
+        <MessagesMission mission={m} disabled={disabled} save={refresh}/>
         {m.demos&&<button type="button" disabled={disabled} className={btn+" text-blue-700"} onClick={()=>submit("Démos mission "+m.id)}>Préparer les démos privées</button>}
         {(active||paused)&&<div className="flex flex-wrap gap-2">
           {choice?.id===m.id?<><p className="w-full font-normal">{choice.op==="arreter"?"Arrêter définitivement cette mission ? Les résultats restent disponibles.":"Reprendre dans les limites prévues ? Les prochaines étapes peuvent consommer le budget restant."}</p>
