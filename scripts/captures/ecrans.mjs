@@ -69,7 +69,7 @@ const { url, fermer } = await servir("dist");
 const navig = await chromium.launch({ executablePath: CHROME });
 // « premierpas » : un compte gratuit tout neuf (ni projet, ni mission, ni prénom), comme la capture de Jean du 13 déc.
 let vide = false;
-for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000 } }], ["telephone", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }]]) {
+for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000 } }], ["portable", { viewport: { width: 1440, height: 722 } }], ["telephone", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }]]) {
   const ctx = await navig.newContext({ ...vue, locale: "fr-FR" });
   await ctx.addInitScript(([ref, session]) => localStorage.setItem(`sb-${ref}-auth-token`, JSON.stringify(session)),
     [REF, { access_token: "demo", token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: "demo", user }]);
