@@ -199,22 +199,37 @@ Pour lancer, écris dans les 15 minutes « Confirmer mission ${data} ».`;
 }
 
 /** Envoie UNE demande de devis validée par le membre, depuis SA boîte (Gmail, Outlook ou SMTP). Jamais par Bingoo!. */
-export async function envoyerDemande(ws: any, missionId: string, index: number) {
+export async function envoyerDemande(ws: any, missionId: string, index: number, userId:string, confirmation?:{version:string;to:string;subject:string;text:string;from:string}) {
   const { boitePrete, messageDemande } = await import("./connecteurs-registre.ts");
   const { signature, messageIdFor } = await import("./mail.ts");
   const prete = boitePrete(ws);
   if (prete !== true) throw new HttpError(400, prete);
-  const { data: m } = await admin.from("mingoo_missions_v2").select("id, results").eq("id", missionId).eq("workspace_id", ws.id).maybeSingle();
+  const { data: m } = await admin.from("mingoo_missions_v2").select("id, results, updated_at, state").eq("user_id",userId).eq("simulated",false).eq("id", missionId).eq("workspace_id", ws.id).maybeSingle();
   if (!m) throw new HttpError(404, "Mission introuvable");
   const demandes = (((m.results ?? {}) as any).demandes ?? []) as any[];
   if (!Number.isInteger(index) || !demandes[index]) throw new HttpError(404, "Demande introuvable");
   let msg;
   try { msg = messageDemande(demandes[index], signature(ws)); } catch (e) { throw new HttpError(400, (e as Error).message); }
+  if(/[\r\n]/.test(msg.subject)||demandes[index].objet.trim().length>200)throw new HttpError(400,"Modifie l’objet avant validation.");
+  if(!confirmation||confirmation.version!==m.updated_at||confirmation.to!==msg.to||confirmation.subject!==msg.subject||
+    confirmation.text!==msg.text||confirmation.from!==ws.integrations.mailbox.email||
+    !["pause","arretee","terminee"].includes(m.state)||demandes.some(d=>d.statut==="envoi"))
+    throw new HttpError(409,"Relis le message et confirme le destinataire avant l’envoi.");
+  if(demandes[index].type==="prospection"){
+    const address=msg.to.toLowerCase();
+    const literal=address.replace(/[\\%_]/g,"\\  const { quota, log }");
+    const checks=await Promise.all([
+      admin.from("suppressions").select("email").eq("email",address).limit(1),
+      admin.from("prospects").select("id").eq("workspace_id",ws.id).eq("status","refus").ilike("email",literal).limit(1),
+      admin.from("replies").select("id").eq("workspace_id",ws.id).ilike("from_email",literal).in("class",["stop","pas_interesse"]).limit(1)
+    ]);
+    if(checks.some(x=>x.error||!x.data||x.data.length)) throw new HttpError(409,"Opposition ou vérification indisponible. Aucun envoi.");
+  }
   const { quota, log } = await import("./core.ts");
   await quota(ws.id, "devis_envoi", 10);
   // Verrou : seule une demande encore « validée » passe à « envoi » (deux clics ne font jamais deux e-mails)
   const avec = (statut: string, extra = {}) => ({ ...(m.results as object), demandes: demandes.map((d, i) => (i === index ? { ...d, statut, ...extra } : d)) });
-  const { data: verrou } = await admin.from("mingoo_missions_v2").update({ results: avec("envoi") }).eq("id", m.id).eq(`results->demandes->${index}->>statut`, "validee").select("id");
+  const { data: verrou } = await admin.from("mingoo_missions_v2").update({ results: avec("envoi"),updated_at:new Date().toISOString() }).eq("id", m.id).eq("updated_at",m.updated_at).eq(`results->demandes->${index}->>statut`, "validee").select("id");
   if (!verrou?.length) throw new HttpError(409, "Cette demande est déjà en cours d'envoi.");
   const box = ws.integrations.mailbox;
   const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
@@ -231,7 +246,8 @@ export async function envoyerDemande(ws: any, missionId: string, index: number) 
     throw new HttpError(502, "Envoi impossible depuis ta boîte : " + String((e as Error).message ?? e).slice(0, 200));
   }
   const at = new Date().toISOString();
-  await admin.from("mingoo_missions_v2").update({ results: avec("envoyee", { envoyee_at: at }), updated_at: at }).eq("id", m.id);
+  const saved=await admin.from("mingoo_missions_v2").update({ results: avec("envoyee", { envoyee_at: at }), updated_at: at }).eq("id", m.id).select("id").maybeSingle();
+  if(!saved.data||saved.error)throw new HttpError(502,"Envoi effectué, statut non enregistré. Ne renvoie pas le message.");
   await log(ws.id, "devis_envoi", `${demandes[index].type === "prospection" ? "Message de prospection" : "Demande de devis"} envoyé à ${demandes[index].fournisseur}`);
   return { envoyee: true, a: msg.to, at };
 }
