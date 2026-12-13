@@ -1527,6 +1527,13 @@ test("contrôle de site sans IA : constats tirés de la vraie page, rien d'inven
   for (const t of ["Pas prévu pour le téléphone", "Aucune action claire", "Numéro non cliquable", "Page lente", "Pas de mentions légales visibles", "Images sans description"]) assert.ok(titres.includes(t), t);
   assert.ok(d.conversion.some((x) => x.titre === "Numéro non cliquable"));
   assert.equal(/démo/i.test(JSON.stringify(d)), false);
+  // Page affichée par JavaScript : le contenu n'est pas jugé (pas de faux « aucun bouton », « pas de titre »)
+  const spa = `<html><head><title>Boulangerie Martin à Lyon, pain au levain</title><meta name="viewport" content="width=device-width"></head><body><div id="root"></div><script src="/app.js"></script></body></html>`;
+  const e = T.controlerSite(spa, "https://exemple.fr/", 500);
+  const te = e.aCorriger.map((x) => x.titre);
+  for (const t of ["Aucune action claire", "Aucun moyen de contact sur la page", "Pas de titre principal dans le code", "Pas de mentions légales visibles"]) assert.equal(te.includes(t), false, t);
+  assert.ok(e.nonVerifies.includes("le bouton d'action"));
+  assert.match(e.resume, /JavaScript/);
 });
 test("vidéo sans IA : le métier n'est jamais coupé au milieu d'un mot", () => {
   const sc = T.videoSansIARecette("Vidéo pour mon studio de yoga et de méditation, cours débutants le samedi");

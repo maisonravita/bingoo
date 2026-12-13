@@ -218,7 +218,7 @@ function DiagnosticSite({ url, workspace, fond, fermer, clients, publicite }) {
   }, [reel, controle, url, workspace]);
   const rapport = reel ? diagnosticReel : controle && {
     resume: controle.resume,
-    perimetre: `Contrôle automatique de la page, sans IA : ${controle.points} points vérifiés sur la vraie page. Les concurrents et les publicités demandent l’analyse complète de Mingoo.`,
+    perimetre: `Contrôle automatique de la page, sans IA : ${controle.points} points vérifiés sur la vraie page.${controle.nonVerifies?.length ? ` Cette page s’affiche par JavaScript : ${controle.nonVerifies.join(", ")} n’ont pas pu être vérifiés.` : ""} Les concurrents et les publicités demandent l’analyse complète de Mingoo.`,
     priorites: controle.aCorriger, pointsForts: controle.ok, conversion: controle.conversion, concurrents: [], publicite: [],
   };
   const [erreur, setErreur] = useState("");
