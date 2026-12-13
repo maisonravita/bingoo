@@ -296,7 +296,7 @@ export default function Motion() {
           {sel && <button onClick={() => { setSel(null); setFil([]); }} disabled={busy} className="rounded-lg border border-line px-2.5 py-1.5 text-[12.5px] font-semibold text-ink-soft hover:text-ink">Nouvelle vidéo</button>}
         </div>
         <div ref={bas} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-[14px]">
-          {(!ws?.plan || ws.plan === "essai") && <div className="rounded-xl border border-[#1765E8]/30 bg-[#FFF4EE] p-3 text-[13px]"><b>Les vidéos sont dans les formules.</b> Essentiel : 5 vidéos par mois. Pro : 20 par mois. <button onClick={() => nav("/abonnement")} className="font-semibold text-[#1765E8] underline">Voir les formules</button></div>}
+          {(!ws?.plan || ws.plan === "essai") && <div className="rounded-xl border border-[#1765E8]/30 bg-[#FFF4EE] p-3 text-[13px]"><b>Les vidéos sont dans les offres payantes.</b> Student : 5 vidéos par mois. Entrepreneur : 10. Business : 25. Max : 60. <button onClick={() => nav("/abonnement")} className="font-semibold text-[#1765E8] underline">Voir les offres</button></div>}
           {!sel && !fil.length && <div>
             <p className="font-semibold">Choisis un modèle à droite et clique « Reproduire »</p>
             <p className="mt-0.5 text-[12.5px] text-ink-soft">Bingoo! refait la même vidéo avec ton nom et ton activité.</p>

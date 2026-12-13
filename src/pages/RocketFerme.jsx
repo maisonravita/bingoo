@@ -14,7 +14,7 @@ export default function RocketFerme() {
   const ETAPES = [
     ["Colle l'adresse de ton site Rocket", "Il reste en ligne jusqu'au 31 décembre : c'est le moment de t'en servir."],
     ["Bingoo! refait ton site à ton nom", "Il reprend son style et son organisation, puis tu remets tes textes et tes photos, ou Bingoo! les écrit pour ton activité."],
-    ["Mets-le en ligne", "Hébergement compris. Avec l'offre Pro, tu branches ton propre nom de domaine."],
+    ["Mets-le en ligne", "Hébergement compris. Avec l'offre Entrepreneur, tu branches ton propre nom de domaine."],
   ];
   const AVANT = [
     "Télécharge le code et les données de tes projets depuis Rocket.",

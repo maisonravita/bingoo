@@ -168,7 +168,7 @@ function CreditsBingoo({ c, packs, busy, onBuy, payments, gratuit }) {
   if (gratuit) return (
     <section id="credits" className="mt-20 scroll-mt-6">
       <p className="text-[13px] text-white/50">Au-delà de ton mois</p><h2 className="mt-1 text-[34px] sm:text-[44px] font-medium leading-none tracking-[-.04em]">Les crédits</h2>
-      <p className="mt-4 max-w-[640px] text-[14px] text-white/60">Chaque formule donne des crédits d'usage chaque mois (1 000 avec Essentiel, 4 250 avec Pro). Quand tu as tout utilisé, tu recharges : 500 crédits pour 9,99 €, 1 500 pour 24,99 €, 3 750 pour 49,99 €. Les recharges sont réservées aux abonnés : choisis d'abord ta formule.</p>
+      <p className="mt-4 max-w-[640px] text-[14px] text-white/60">Chaque offre payante donne des modifications, des vidéos et des crédits d'usage chaque mois (le détail est dans « Ton mois »). Quand tu as tout utilisé, tu recharges : 500 crédits pour 9,99 €, 1 500 pour 24,99 €, 3 750 pour 49,99 €. Les recharges sont réservées aux abonnés : choisis d'abord ton offre.</p>
     </section>
   );
   return (
@@ -393,7 +393,7 @@ function DemarrageGratuit({ actuel }) {
       <p className="text-[26px] font-normal leading-none tracking-[-.02em]">Démarrage</p>
       <p className="mt-3 flex flex-wrap items-baseline gap-x-1.5 whitespace-nowrap"><span className="text-[42px] font-medium leading-none tracking-[-.05em] tnum 2xl:text-[54px]">0 €</span><span className="text-[20px] text-white/55">gratuit</span></p>
       <p className="mt-2 text-[13px] text-white/50">Sans carte bancaire</p>
-      <p className="mt-4 text-[13.5px] leading-snug text-white/70">Ton projet de base, pour démarrer. Tu passes à Essentiel ou Pro quand tu veux aller plus loin.</p>
+      <p className="mt-4 text-[13.5px] leading-snug text-white/70">Ton projet de base, pour démarrer. Tu passes à une offre payante quand tu veux que Mingoo construise et modifie pour toi.</p>
       <ul className="mt-5 flex-1 space-y-3.5">{["1 site à partir d'un modèle, à ton nom et à ta couleur", "Tu le modifies toi-même dans l'atelier", "Avec le badge « Built by Bingoo! »"].map((x) => <li key={x} className="flex items-center gap-3 text-[13.5px] text-white/85"><Coche />{x}</li>)}</ul>
       <button disabled={actuel} onClick={() => nav("/explorer/idee")} className={BOUTON}>{actuel ? "Ta formule actuelle" : "Commencer gratuitement"}</button>
     </div>

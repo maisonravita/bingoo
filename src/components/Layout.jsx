@@ -101,7 +101,7 @@ function Compteurs({ credits, plan }) {
       <NavLink to="/abonnement#credits" className="mt-1.5 flex justify-between text-[11.5px] text-[#616161] hover:text-[#1A1A1A]"><span>Crédits</span><span className="tnum font-semibold text-[#1A1A1A]">{credits ? credits.solde : "…"}</span></NavLink>
       {(plein || (plan ?? "essai") === "essai") && (haut
         ? <NavLink to="/abonnement#credits" className="mt-2 block rounded-lg bg-[#1A1A1A] py-1.5 text-center text-[12.5px] font-semibold text-white hover:bg-[#333]">Acheter des crédits</NavLink>
-        : <NavLink to="/abonnement" className="mt-2 block rounded-lg bg-[#1765E8] py-1.5 text-center text-[12.5px] font-semibold text-white hover:brightness-110">{(plan ?? "essai") === "essai" ? "Passer à Essentiel ou Pro" : "Passer à Pro"}</NavLink>)}
+        : <NavLink to="/abonnement" className="mt-2 block rounded-lg bg-[#1765E8] py-1.5 text-center text-[12.5px] font-semibold text-white hover:brightness-110">{(plan ?? "essai") === "essai" ? "Voir les offres" : "Passer à l'offre du dessus"}</NavLink>)}
     </div>
   );
 }

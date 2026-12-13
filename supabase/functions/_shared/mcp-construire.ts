@@ -135,7 +135,7 @@ export async function appelerConstruire(wsId: string, nom: string, a: any) {
 
   if (nom === "creer_saas") {
     const ws = await espace(wsId);
-    if (!(limitesDe(ws?.plan).construire > 0) && ws?.plan !== "fondateur") throw new Error(`Construire un SaaS demande un abonnement Bingoo! « Lancer » : ${SITE}/#/abonnement`);
+    if (!(limitesDe(ws?.plan).construire > 0) && ws?.plan !== "fondateur") throw new Error(`Construire un SaaS demande une offre Bingoo! payante (dès 9,99 € par mois) : ${SITE}/#/abonnement`);
     const famille = FAMILLES[a?.famille] ? a.famille : familleParDefaut(`${a?.pitch ?? ""} ${a?.cible ?? ""}`);
     const F = FAMILLES[famille];
     const collections = (Array.isArray(a?.collections) ? a.collections : []).slice(0, 10).map(colDe);
