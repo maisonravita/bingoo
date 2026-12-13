@@ -138,6 +138,7 @@ export async function assistantStream(ws: Workspace, auth: string, userId: strin
   });
   const started = Date.now();
   let text = "", allContent: Block[] = [];
+  const usage = { input_tokens: 0, output_tokens: 0, web_search_requests: 0 };
   const step = (tool: string) => { const label = LABELS[tool] ?? tool; ctx.steps.push({ tool, label }); emit({ type: "step", tool, label }); };
   for (let turn = 0; turn < 8; turn++) {
     if (signal.aborted) break;
@@ -156,6 +157,9 @@ export async function assistantStream(ws: Workspace, auth: string, userId: strin
       else throw e;
     }
     allContent = allContent.concat(res.content);
+    usage.input_tokens += (res.usage.input_tokens ?? 0) + (res.usage.cache_creation_input_tokens ?? 0) + (res.usage.cache_read_input_tokens ?? 0);
+    usage.output_tokens += res.usage.output_tokens ?? 0;
+    usage.web_search_requests += res.usage.server_tool_use?.web_search_requests ?? 0;
     msgs.push({ role: "assistant", content: res.content.map(({ citations: _c, ...b }) => b) });
     if (route.tools && res.stop_reason === "pause_turn" && Date.now() - started < (route.deep ? 240000 : 150000)) continue;
     const uses = res.content.filter((c) => c.type === "tool_use");
@@ -171,7 +175,7 @@ export async function assistantStream(ws: Workspace, auth: string, userId: strin
     }
     msgs.push({ role: "user", content: results });
   }
-  return { text: text.trim(), meta: { steps: ctx.steps, links: ctx.links, creations: ctx.creations, sources: sourcesOf(allContent) } };
+  return { text: text.trim(), meta: { steps: ctx.steps, links: ctx.links, creations: ctx.creations, sources: sourcesOf(allContent), usage } };
 }
 
 // ------------------------------------------------------------------ Conversations enregistrées
