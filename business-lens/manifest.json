@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Business Lens par Bingoo!",
+  "version": "1.0.0",
+  "description": "Analyse n'importe quel business en un clic avec Mingoo, puis transforme l'analyse en projet sur Bingoo!.",
+  "action": { "default_popup": "popup.html", "default_title": "Analyser ce business" },
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["https://fbsjbnnmzazylmquzryo.supabase.co/*"],
+  "icons": { "16": "icon16.png", "48": "icon48.png", "128": "icon128.png" },
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [{ "matches": ["https://www.bingoo.fr/*", "https://bingoo.fr/*"], "js": ["session.js"], "run_at": "document_idle" }]
+}

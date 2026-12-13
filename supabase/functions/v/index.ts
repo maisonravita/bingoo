@@ -9,6 +9,7 @@ import { prospectCards } from "../_shared/mingoo-prospect-cards.ts";
 //   POST /v/explorer-accueil  accueil Explorer calculé sur les revenus vérifiés { workspace_id, categorie?, pays?, anciennete?, revenu_min?, metier?, pitch?, objectif? }
 //   POST /v/explorer-fiche    fiche d'une entreprise vérifiée { workspace_id, domaine }
 //   POST /v/site-controle     contrôle sans IA d'une page publique { workspace_id, url }
+//   POST /v/lens              Business Lens : analyse d'un business depuis l'extension { workspace_id?, url, titre, description, texte, prix[], liens[] }
 //   POST /v/explorer    recherche Explorer { workspace_id, type, q, budget?, lieu? } (session du membre)
 //   POST /v/connecteurs registre et état des connecteurs de l'espace { workspace_id } (session du membre)
 //   POST /v/envoyer     envoie une demande de devis VALIDÉE depuis la boîte du membre { workspace_id, mission_id, index }
@@ -119,6 +120,38 @@ Deno.serve(wrap(async (req) => {
         cout_ce_mois_eur: Math.round(((couts ?? []) as { cost_eur: number }[]).reduce((a, r) => a + Number(r.cost_eur ?? 0), 0) * 100) / 100,
       },
     });
+  }
+  if (name === "lens") {
+    // L'extension n'a pas l'espace sous la main : on prend celui du membre connecté (le premier, comme le reste de Bingoo!)
+    let wsId = String(b.workspace_id ?? "");
+    if (!wsId) {
+      const jeton = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+      const { data: u } = await admin.auth.getUser(jeton);
+      if (!u?.user) throw new HttpError(401, "Connecte-toi sur bingoo.fr, puis rouvre Business Lens.");
+      const { data: m } = await admin.from("members").select("workspace_id").eq("user_id", u.user.id).limit(1).maybeSingle();
+      wsId = String(m?.workspace_id ?? "");
+    }
+    const { ws } = await requireMember(req, wsId);
+    const L = await import("../_shared/business-lens.ts");
+    let page; try { page = L.lirePage(b); } catch (e) { throw new HttpError(400, (e as Error).message); }
+    await quota(ws.id, "business_lens", 40, 1, true);
+    const domaine = new URL(page.url).hostname.replace(/^www\./, "");
+    const { data: v } = await admin.from("explorer_reussites_v2").select("nom, revenu_30j, croissance_30j, fonde, categorie").eq("domaine", domaine).maybeSingle();
+    const constats = L.constatsSansIA(page);
+    const nom = String(v?.nom || page.titre.split(/[|–—:-]/)[0] || domaine).trim().slice(0, 60);
+    let analyse = null, message: string | null = null;
+    const { avecSecours, askJson } = await import("../_shared/core.ts");
+    setAi({ ws: ws.id, feature: "lens", live: true });
+    try {
+      analyse = await avecSecours(async () => L.nettoyerAnalyse(await askJson<any>(L.promptLens(page, constats, v), { maxTokens: 2500 })), () => null, "business lens");
+      if (!analyse) message = "Mingoo n'a pas pu terminer l'analyse détaillée de cette page pour le moment. Voici ce que la page montre.";
+    } catch (e) {
+      if ((e as { status?: number })?.status !== 402) throw e;
+      message = "L'analyse détaillée par Mingoo (modèle économique, forces, budget…) fait partie des offres payantes, dès 9,99 € par mois. Voici ce que la page montre.";
+    }
+    await log(ws.id, "business_lens", domaine);
+    return json({ url: page.url, domaine, nom, verifie: v ? { revenu_30j: v.revenu_30j, croissance_30j: v.croissance_30j, fonde: v.fonde, categorie: v.categorie } : null,
+      constats, analyse, message, sections: L.SECTIONS, brief: L.briefProjet(page, analyse, nom) });
   }
   if (name === "site-controle") {
     const { ws } = await requireMember(req, b.workspace_id);

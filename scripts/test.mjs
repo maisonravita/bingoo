@@ -68,6 +68,7 @@ export { coutEtape, MESSAGES as PLAFOND_MESSAGES } from "./${S}/plafonds-ia.ts";
 export { rubriques as accueilRubriques, marches as accueilMarches, carte as accueilCarte, pourToi as accueilPourToi, motsProjet as accueilMots, horsExplorer as accueilHors } from "./${S}/explorer-accueil.ts";
 export { videoSansIA as videoSansIARecette } from "./${S}/motion-recettes.ts";
 export { controlerSite } from "./${S}/controle-site.ts";
+export { lirePage as lensPage, constatsSansIA as lensConstats, nettoyerAnalyse as lensNettoyer, briefProjet as lensBrief } from "./${S}/business-lens.ts";
 export { lireDemande as explorerDemande, cleCache as explorerCle, nettoyer as explorerNettoyer, rechercher as explorerRechercher, explorerSimule, adapteAuBudget as explorerBudget } from "./${S}/explorer-v2.ts";
 export { classerSignaux, bilanMatin } from "./${S}/mingoo-missions-v2.ts";
 export { etatConnecteurs, boitePrete, messageDemande, CONNECTEURS } from "./${S}/connecteurs-registre.ts";
@@ -1515,6 +1516,25 @@ await test("Explorer accueil : rubriques vérifiées, ordre selon l'objectif, cr
   assert.equal(T.accueilRubriques([{ domaine: "semaglutidecanada.com", nom: "Semaglutide Canada", revenu_30j: 9000, g: 40 }, ...L], "idee", now).flatMap((r) => r.cartes).some((c) => c.domaine === "semaglutidecanada.com"), false);
   assert.equal(T.accueilMots(null, "Minuta affiche vos vrais créneaux libres sur une page de réservation."), "minuta créneaux libres page réservation");
   assert.deepEqual(T.accueilMarches([{ categorie: "X", n: 10, part_croissance: 90 }, { categorie: "Y", n: 20, part_croissance: 30 }, { categorie: "Z", n: 40, part_croissance: 30 }]).map((c) => c.categorie), ["Z", "Y"]);
+});
+test("Business Lens : lecture de la page, constats sans IA, analyse remise en forme", () => {
+  assert.throws(() => T.lensPage({ url: "file:///etc/passwd", texte: "x".repeat(200) }));
+  assert.throws(() => T.lensPage({ url: "https://a.fr", texte: "court" }));
+  const p = T.lensPage({ url: "https://www.planity.com/pro?x=1", titre: "Planity Pro | Logiciel de réservation", texte: "Logiciel de réservation pour salons. Essai gratuit 30 jours. Formule Solo 49 € / mois, Formule Équipe 99 € HT / mois. Vos clients réservent en ligne 24h/24. " + "Texte. ".repeat(20),
+    liens: [{ texte: "Essai gratuit", href: "https://www.planity.com/pro/essai" }, { texte: "LinkedIn", href: "https://linkedin.com/company/planity" }, { texte: "Blog", href: "https://www.planity.com/blog" }] });
+  assert.equal(p.url, "https://www.planity.com/pro");
+  const c = T.lensConstats(p);
+  assert.equal(c.modele, "Abonnement, avec essai gratuit");
+  assert.ok(c.prix.some((x) => /49 ?€/.test(x)) && c.prix.some((x) => /99 ?€/.test(x)), JSON.stringify(c.prix));
+  assert.deepEqual(c.actions, ["Essai gratuit"]);
+  assert.ok(c.canaux.includes("LinkedIn") && c.canaux.includes("Blog (référencement)"));
+  const a = T.lensNettoyer({ modele_economique: "Abonnement mensuel par salon", forces: ["Marque connue", 3, ""], budget: { min_eur: 9000, max_eur: 2000, detail: "x" }, produits: [{ nom: "Solo", prix: "49 €" }, { prix: "1 €" }], pirate: "<script>" });
+  assert.deepEqual([a.budget.min_eur, a.budget.max_eur], [2000, 9000]);
+  assert.deepEqual(a.forces, ["Marque connue", "3"]);
+  assert.equal(a.produits.length, 1);
+  assert.equal("pirate" in a, false);
+  assert.equal(T.lensNettoyer({ cible: "x" }), null);
+  assert.match(T.lensBrief(p, a, "Planity"), /inspirée de Planity \(www\.planity\.com\)/);
 });
 test("Explorer : un petit budget ne montre pas une entreprise à 223 k$ par mois", () => {
   const now = new Date("2026-12-14T00:00:00Z");

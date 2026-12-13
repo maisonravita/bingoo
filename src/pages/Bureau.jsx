@@ -365,6 +365,18 @@ export default function Bureau() {
   const [compteur, setCompteur] = useState(null), [projets, setProjets] = useState(null), [connecteurs, setConnecteurs] = useState(null);
   const [projetId, setProjetId] = useState(() => lireProjetChoisi(ws.id));
   const arrival=useLocation();
+  // Business Lens (extension Chrome) : « En faire mon projet » arrive avec ?idee=…, « En parler avec Mingoo » avec ?mingoo=…
+  useEffect(() => {
+    const q = new URLSearchParams(arrival.search), idee = (q.get("idee") ?? "").trim(), parler = (q.get("mingoo") ?? "").trim();
+    if (idee.length >= 12) {
+      const s0 = idee.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      try { localStorage.setItem("bingoo-idee", JSON.stringify({ texte: idee.slice(0, 1000), type: /\b(logiciel|saas|appli|application|plateforme|outil)\b/.test(s0) ? "saas" : "site", at: Date.now(), source: "lens" })); } catch { /* stockage indisponible */ }
+      nav("/explorer/idee", { replace: true });
+    } else if (parler.length >= 5) {
+      try { localStorage.setItem("bingoo-mingoo-attente", JSON.stringify({ texte: parler.slice(0, 2000), pieces: [], at: Date.now() })); } catch { /* stockage indisponible */ }
+      nav("/explorer/mingoo", { replace: true });
+    }
+  }, [arrival.search]); // eslint-disable-line react-hooks/exhaustive-deps
   const [diagnostic, setDiagnostic] = useState(() => {
     const premier = arrival.state?.premier;
     return premier?.ws === ws?.id && premier?.user === session?.user?.id ? publicSite(premier.site ?? "") : "";
