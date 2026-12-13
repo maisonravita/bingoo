@@ -470,7 +470,6 @@ export default function Bureau() {
     const lignes = [];
     if (faits.length) lignes.push(`J'ai ${faits.length > 1 ? faits.slice(0, -1).join(", ") + " et " + faits.at(-1) : faits[0]} pendant ton absence.`);
     else if (r.enCours.length) lignes.push(stale?"Dernier relevé disponible.":travaille?"Tu peux suivre mes actions dans le journal.":"Tes missions sont en pause.");
-    if (suggestion && a.pistes && new Date(suggestion.m.updated_at).getTime() > depuis) lignes.push(`Une opportunité mérite particulièrement ton attention : « ${visible.titre} ».`);
     return lignes;
   })();
   const aDesResultats = phrases.length > 0 && (r.absence.prospects || r.absence.propositions || r.absence.fournisseurs || r.pistes.length);
@@ -755,13 +754,13 @@ export default function Bureau() {
     </div>
   );
 
-  const salutation = (classeTitre, classeTexte) => <>
+  const salutation = (classeTitre, classeTexte, boutonResultats = true) => <>
     <h1 className={classeTitre}>{salut}{prenom ? ` ${prenom}` : ""} <span aria-hidden>👋</span></h1>
     {phrases.length ? phrases.map((p, i) => <p key={i} className={classeTexte}>{p}</p>)
       : <p className={classeTexte}>{obj ? { idee: "Cherchons ensemble ce que tu pourrais lancer.", creer: nomProjet ? `On continue ${nomProjet} ?` : "Qu'est-ce qu'on crée aujourd'hui ?", vendre: "On va te trouver des clients.", diriger: "Voyons ce qui fait avancer ton entreprise aujourd'hui." }[objectif] : "Qu'est-ce qu'on fait aujourd'hui ?"}</p>}
     {demandePrenom}
     <TravailMingoo key={owner} missions={[...r.enCours.filter(m=>m.state==="active"),...r.enCours.filter(m=>m.state==="pause"),...r.finies]} refresh={charger} failed={stale} stamp={snapshot?.stamp} activity={()=>nav("/explorer/activite")}/>
-    {aDesResultats && <button onClick={() => { setOnglet("traiter"); refPanneau.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }} className="mt-2 rounded-full bg-white/90 px-4 py-1.5 text-[14px] font-semibold text-[#0B1B33] shadow-sm hover:bg-white">Voir mes résultats →</button>}
+    {boutonResultats && aDesResultats && <button onClick={() => { setOnglet("traiter"); refPanneau.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }} className="mt-2 rounded-full bg-white/90 px-4 py-1.5 text-[14px] font-semibold text-[#0B1B33] shadow-sm hover:bg-white">Voir mes résultats →</button>}
   </>;
   const logo = (taille) => (
     <span className="relative grid place-items-center" title={travaille ? "Mingoo travaille" : "Mingoo"}>
@@ -896,34 +895,13 @@ export default function Bureau() {
                 </div>
               </> : <p className="px-4 pb-4 pt-1.5 text-[14px] text-[#5B6B80]">{projets === null ? "…" : "Pas encore de projet. Décris ton idée à Mingoo : il crée ton site, ton SaaS ou ta vidéo."}</p>}
             </section>
-            <section className="rounded-[22px] bg-white/95 p-4 shadow-[0_24px_60px_-30px_rgba(0,30,80,.6)] backdrop-blur-md">
-              <div className="flex items-center justify-between"><h2 className="text-[16px] font-semibold text-[#0B1B33]">Impact</h2><button onClick={() => versMingoo("Bilan Impact sur 7 jours")} className="text-[14.5px] font-semibold text-[#1765E8]">Bilan</button></div>
-              <dl className="mt-2 grid grid-cols-3 gap-2 text-center">
-                {[["Prospects", r.prospects.length], ["Envoyés", r.envoyes], ["Missions", r.finies.filter((m) => m.state === "terminee").length]].map(([l, v]) => <div key={l} className="rounded-xl bg-[#F2F6FC] py-2"><dd className="text-[20px] font-bold text-[#0B1B33]">{v}</dd><dt className="text-[13px] font-medium text-[#5B6B80]">{l}</dt></div>)}
-              </dl>
-            </section>
-            <section className="rounded-[22px] bg-white/95 p-4 shadow-[0_24px_60px_-30px_rgba(0,30,80,.6)] backdrop-blur-md">
-              <div className="flex items-center justify-between"><h2 className="text-[16px] font-semibold text-[#0B1B33]">Intégrations</h2><button onClick={() => nav("/explorer/integrations")} className="text-[14.5px] font-semibold text-[#1765E8]">Gérer</button></div>
-              <ul className="mt-2 space-y-1.5">{(connecteurs ?? []).filter((c) => c.connecte || ["gmail", "outlook", "slack"].includes(c.id)).slice(0, 4).map((c) => (
-                <li key={c.id} className="flex items-center gap-2 text-[14px] text-[#0B1B33]"><span className="grid h-7 w-7 place-items-center rounded-lg bg-[#F2F6FC] text-[12px] font-bold text-[#3A4A60]">{String(c.nom ?? c.id)[0].toUpperCase()}</span>{c.nom ?? c.id}
-                  <span className={`ml-auto text-[13.5px] font-semibold ${c.connecte ? "text-[#16A34A]" : "text-[#8A96A8]"}`}>{c.connecte ? "Connecté" : "À connecter"}</span></li>))}
-                {connecteurs === null && <li className="text-[14px] text-[#8A96A8]">…</li>}</ul>
-            </section>
           </div>
 
           {/* Mingoo */}
           <div className="flex min-w-0 flex-col">
-            <div className="flex items-center justify-between gap-2">
-              <button onClick={() => setVisite(0)} className="whitespace-nowrap rounded-full bg-[#0B1B33]/55 px-3.5 py-1.5 text-[14px] font-semibold text-white backdrop-blur-md hover:bg-[#0B1B33]/70">Comment ça marche</button>
-              <div className="flex items-center gap-2">
-                {obj && <button onClick={() => setObjectif(null)} title="Changer l'objectif de ton bureau" className="whitespace-nowrap rounded-full bg-[#0B1B33]/55 px-3 py-1.5 text-[14px] font-medium text-white backdrop-blur-md hover:bg-[#0B1B33]/70">{obj.titre} ▾</button>}
-                <span className="hidden whitespace-nowrap rounded-full bg-[#0B1B33]/55 px-3 py-1.5 text-[14px] font-medium text-white backdrop-blur-md 2xl:inline">{new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</span>
-              </div>
-            </div>
             <div className="mx-auto flex w-full max-w-[760px] flex-1 flex-col justify-center py-6">
               <div className="mx-auto">{logo(84)}</div>
-              <div className="mt-5 text-center">{salutation("text-[36px] font-semibold leading-tight tracking-[-.02em] text-white drop-shadow-[0_2px_10px_rgba(0,30,80,.45)]", "mx-auto mt-1.5 max-w-[620px] text-[17px] font-medium leading-snug text-white drop-shadow-[0_1px_6px_rgba(0,30,80,.5)]")}</div>
-              {carteIdee && <div className="mt-6">{carteIdee}</div>}
+              <div className="mt-5 text-center">{salutation("text-[36px] font-semibold leading-tight tracking-[-.02em] text-white drop-shadow-[0_2px_10px_rgba(0,30,80,.45)]", "mx-auto mt-1.5 max-w-[620px] text-[17px] font-medium leading-snug text-white drop-shadow-[0_1px_6px_rgba(0,30,80,.5)]", false)}</div>
               <div className="mt-6">{barre}</div>
               <div className="mt-4 flex flex-wrap justify-center gap-2">{puces("bg-[#0B1B33]/55 hover:bg-[#0B1B33]/75")}</div>
               {choixObjectif && <div className="mx-auto mt-5 w-full max-w-[520px]">{choixObjectif}</div>}
@@ -949,6 +927,10 @@ export default function Bureau() {
               <button onClick={() => { setToutes(false); a[4](); }} className="group flex flex-col items-center gap-1.5"><Tuile d={a[1]} de={a[2]} a={a[3]} grand /><span className="text-[14px] font-semibold text-[#0B1B33]">{a[0]}</span></button>
               <button onClick={() => epingler(k)} className={`rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${dans ? "bg-[#0B1B33] text-white" : "border border-[#D9E1EC] text-[#3A4A60]"}`}>{dans ? "Épinglée" : "Épingler"}</button>
             </div>); })}</div>
+          <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 border-t border-[#EEF2F7] pt-4 text-[14.5px] font-semibold text-[#1765E8]">
+            <button onClick={() => { setToutes(false); setVisite(0); }}>Revoir comment ça marche</button>
+            {obj && <button onClick={() => { setToutes(false); setObjectif(null); }}>Changer mon objectif ({obj.titre})</button>}
+          </div>
           {epingles && <button onClick={() => { setEpingles(null); try { localStorage.removeItem(EPINGLES); } catch { /* rien */ } }} className="mt-5 text-[14.5px] font-semibold text-[#1765E8]">Revenir au dock conseillé pour mon objectif</button>}
         </div>
       </div>}
