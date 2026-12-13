@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { fn } from "../lib/supabase";
+import { fn, supabase } from "../lib/supabase";
 import { useWs } from "../lib/ws";
 import { useToast } from "../components/ui";
 
@@ -101,7 +101,9 @@ function BoiteMail() {
 export default function Integrations() {
   const nav = useNavigate();
   const { ws } = useWs();
-  const [liste, setListe] = useState(null);
+  const [liste, setListe] = useState(null), [nbProjets, setNbProjets] = useState(null);
+  // Les connecteurs de projet se règlent dans un projet : sans projet, on le dit au lieu d'ouvrir une page vide (13 déc., Jean)
+  useEffect(() => { supabase.from("saas_apps").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).not("statut", "in", "(remplace,retire)").then(({ count }) => setNbProjets(count ?? 0), () => setNbProjets(0)); }, [ws.id]);
   useEffect(() => { fn("v/connecteurs", { workspace_id: ws.id }).then((x) => setListe(x.connecteurs ?? []), () => setListe([])); }, [ws.id, ws.integrations?.mailbox?.ok]);
   const projet = (liste ?? []).filter((c) => ["webhook", "slack", "airtable"].includes(c.id));
   const bientot = (liste ?? []).filter((c) => c.statut === "bientot");
@@ -117,9 +119,13 @@ export default function Integrations() {
           <li key={c.id} className="flex flex-wrap items-center gap-3 py-3">
             <div className="min-w-0 flex-1"><p className="text-[15.5px] font-semibold text-[#0B1B33]">{c.nom}</p><p className="text-[14px] text-[#5B6B80]">{c.mingoo}</p></div>
             <Pastille ok={c.connecte} texte={c.connecte ? "Branché" : "À brancher"} />
-            <button onClick={() => nav("/explorer/reglages-saas?onglet=connecteurs")} className="rounded-xl border border-[#D9E1EC] px-3.5 py-2 text-[14.5px] font-semibold text-[#0B1B33] hover:bg-[#F2F6FC]">Régler</button>
+            {nbProjets !== 0 && <button disabled={nbProjets === null} onClick={() => nav("/explorer/reglages-saas?onglet=connecteurs")} className="rounded-xl border border-[#D9E1EC] px-3.5 py-2 text-[14.5px] font-semibold text-[#0B1B33] hover:bg-[#F2F6FC] disabled:opacity-50">Régler</button>}
           </li>))}
           {liste === null && <li className="py-3 text-[14.5px] text-[#8A96A8]">…</li>}</ul>
+        {nbProjets === 0 && <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl bg-[#F7F9FC] p-4">
+          <p className="min-w-0 flex-1 text-[15px] text-[#3A4A60]">Ces branchements se règlent dans un projet. Crée d'abord ton site ou ton logiciel : tu pourras ensuite y brancher tes outils.</p>
+          <button onClick={() => nav("/explorer/bureau")} className="rounded-xl bg-[#0B1B33] px-4 py-2.5 text-[15px] font-semibold text-white hover:bg-[#1A2B45]">Créer mon projet</button>
+        </div>}
       </section>
       {bientot.length > 0 && <section className={carte}>
         <h2 className="text-[19px] font-semibold text-[#0B1B33]">Bientôt</h2>

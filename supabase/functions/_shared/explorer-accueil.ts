@@ -22,7 +22,14 @@ const TITRES: Record<Exclude<Rubrique["id"], "pour_toi">, [string, string]> = {
   a_vendre: ["À vendre", "Entreprises que leurs fondateurs proposent à la vente, avec leurs revenus vérifiés (pas leurs bénéfices)."],
   jeunes: ["Jeunes et déjà performantes", "Lancées il y a moins d'un an, au moins 1 000 $ encaissés sur 30 jours (un revenu n'est pas un bénéfice)."],
 };
-export const FRAGILE_SOUS = 2000; // une forte croissance sur un petit revenu est fragile
+export const FRAGILE_SOUS = 2000;
+
+// Médicaments sur ordonnance et produits apparentés (13 déc. 2026, décision de Jean) : hors de l'Explorer, comme les contenus
+// adultes et les jeux d'argent. Mots entiers seulement (« spécialistes » ne doit pas tomber sur « cialis »).
+const MEDICAMENTS = /(?<!\p{L})(semaglutid\p{L}*|tirzepatid\p{L}*|ozempic|wegovy|mounjaro|zepbound|viagra|cialis|sildenafil|tadalafil|finasterid\p{L}*|modafinil|peptides?|online pharmacy|pharmacie en ligne)(?!\p{L})/iu;
+export function horsExplorer(l: { nom?: string | null; domaine?: string | null; fait?: string | null; pour_qui?: string | null }): boolean {
+  return MEDICAMENTS.test([l.nom, l.domaine, l.fait, l.pour_qui].filter(Boolean).join(" "));
+} // une forte croissance sur un petit revenu est fragile
 
 export function carte(l: Ligne): Carte {
   const { g, ...reste } = l as Ligne & { recherche?: unknown };
@@ -35,14 +42,14 @@ export function carte(l: Ligne): Carte {
 // sans métier connu, la rubrique n'existe pas.
 export function pourToi(lignes: Ligne[], max = 12): Rubrique | null {
   const vues = new Map<string, Carte>();
-  for (const l of lignes ?? []) if (l?.domaine && Number(l.revenu_30j) > 0 && !vues.has(l.domaine)) vues.set(l.domaine, carte(l));
+  for (const l of lignes ?? []) if (l?.domaine && Number(l.revenu_30j) > 0 && !vues.has(l.domaine) && !horsExplorer(l)) vues.set(l.domaine, carte(l));
   const cartes = [...vues.values()].slice(0, max);
   return cartes.length >= 3 ? { id: "pour_toi", titre: "Sélectionné pour toi", aide: "Des entreprises proches de ton activité, aux revenus vérifiés.", cartes } : null;
 }
 
 export function rubriques(lignes: Ligne[], objectif: string | null | undefined, now: Date, parRubrique = 12): Rubrique[] {
   const vues = new Map<string, Carte>();
-  for (const l of lignes ?? []) if (l?.domaine && Number(l.revenu_30j) > 0 && !vues.has(l.domaine)) vues.set(l.domaine, carte(l));
+  for (const l of lignes ?? []) if (l?.domaine && Number(l.revenu_30j) > 0 && !vues.has(l.domaine) && !horsExplorer(l)) vues.set(l.domaine, carte(l));
   const tout = [...vues.values()];
   const unAn = now.getTime() - 365 * 864e5;
   const listes: Record<keyof typeof TITRES, Carte[]> = {

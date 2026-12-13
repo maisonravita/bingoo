@@ -160,7 +160,8 @@ Deno.serve(wrap(async (req) => {
     if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(d) || d.length > 120) throw new HttpError(400, "Adresse invalide.");
     const { data, error } = await admin.rpc("explorer_fiche_v2", { d });
     if (error) throw new HttpError(500, "Fiche indisponible pour le moment.");
-    if (!data) throw new HttpError(404, "Entreprise introuvable.");
+    const { horsExplorer } = await import("../_shared/explorer-accueil.ts");
+    if (!data || horsExplorer(data)) throw new HttpError(404, "Entreprise introuvable.");
     return json(data);
   }
   if (name === "connecteurs") {
