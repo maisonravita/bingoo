@@ -205,11 +205,23 @@ function TestParcours({ url, objectif }) {
 
 function DiagnosticSite({ url, workspace, fond, fermer, clients, publicite }) {
   const [objectif, setObjectif] = useState("contacts");
-  const [rapport, setRapport] = useState(null);
+  const [reel, setReel] = useState(false);
+  const [diagnosticReel, setRapport] = useState(null);
+  const [brouillonExemple, setBrouillonExemple] = useState(false);
+  const rapport = reel ? diagnosticReel : {
+    resume: "Découvre comment Mingoo présente un diagnostic.",
+    perimetre: "Scénario fictif. La page de ton site n’a pas été analysée.",
+    priorites: [{ titre: "Rendre la demande de démo plus visible", detail: "Dans cet exemple, le visiteur doit chercher comment demander une démo.", source: url, action: "Ajouter un bouton de démo visible dès l’accueil.", verification: "Sur mobile, vérifier que le bouton ouvre la bonne page." }],
+    pointsForts: [{ titre: "Une offre spécialisée", detail: "Exemple : le site explique clairement à quel métier il s’adresse." }],
+    conversion: [{ titre: "Accès à la démo", detail: "Exemple : vérifier le nombre d’étapes pour accéder au formulaire." }],
+    concurrents: [{ titre: "Comparaison illustrative", detail: "Exemple : repérer où les concurrents présentent leur démo et tester un emplacement adapté à ton site." }],
+    publicite: [{ titre: "Un message à tester", detail: "Exemple : une annonce axée sur le gain de temps." }],
+  };
   const [erreur, setErreur] = useState("");
   const [essai, setEssai] = useState(0);
   const [budget, setBudget] = useState("");
   useEffect(() => {
+    if (!reel) return;
     const controle = new AbortController();
     const texte = `Analyse mon site ${url}
 Consulte d'abord cette URL publique avec lire_lien. Objectif du propriétaire : ${objectifs[objectif]}. Classe les priorités selon cet objectif. Pour chaque priorité indique aussi action (changement précis) et verification (critère de validation), avec l'URL de la page consultée comme source. Pour chaque concurrent indique un test original à mener et cite la page publique observée. Puis consulte les pages publiques pertinentes accessibles depuis celle-ci. Recherche des concurrents et tendances uniquement si des sources sont accessibles. Réponds uniquement en JSON avec les clés resume, perimetre, pointsForts, priorites, conversion, concurrents, publicite. resume et perimetre sont des chaînes courtes. Chaque autre clé est un tableau de zéro à trois objets {titre, detail, source}, source étant une URL publique pertinente ou null. Indique les pages réellement consultées dans perimetre. Si le site est inaccessible, explique-le et laisse vides les rubriques non vérifiées. Donne des corrections concrètes. Distingue les risques de conversion des pertes mesurées, qui exigent des données analytics. N'invente ni concurrence, ni tendance, ni performances, ni dépenses. Pour la publicité, propose des idées et indique que le budget reste à préciser. Ne lance aucune action externe.`;
@@ -231,13 +243,14 @@ Consulte d'abord cette URL publique avec lire_lien. Objectif du propriétaire : 
       }
     }, 0);
     return () => { clearTimeout(minuterie); controle.abort(); };
-  }, [url, workspace, essai, objectif]);
+  }, [url, workspace, essai, objectif, reel]);
   const [onglet, setOnglet] = useState("Diagnostic");
   const [briefOuvert, setBriefOuvert] = useState(false);
   const [copie, setCopie] = useState("");
   const page = new URL(url);
   const priorite = rapport?.priorites?.find?.((ligne) => typeof ligne?.titre === "string" && publicSite(typeof ligne.source === "string" ? ligne.source : "") && new URL(ligne.source).origin === page.origin);
   const brief = priorite ? [
+    ...(reel ? [] : ["EXEMPLE FICTIF — aucune analyse du site"]),
     "Objectif : " + objectifs[objectif],
     "Page : " + priorite.source,
     "Constat : " + (priorite.detail ?? ""),
@@ -278,6 +291,12 @@ Consulte d'abord cette URL publique avec lire_lien. Objectif du propriétaire : 
           </select>
         </label>
       </header>
+      <div className="mb-5 flex flex-wrap items-center gap-3 text-sm">
+        <strong>{reel ? "Analyse de ton site" : "Exemple interactif · sans crédit IA"}</strong>
+        <button type="button" className="text-blue-700 underline" onClick={() => {
+          setReel(!reel); setRapport(null); setErreur(""); setBriefOuvert(false); setCopie(""); setBrouillonExemple(false);
+        }}>{reel ? "Revenir à l’exemple" : "Lancer l’analyse IA"}</button>
+      </div>
       <div className="grid items-center gap-7 md:grid-cols-2">
         <div>
           <p className="mb-2 text-sm font-semibold text-blue-700">Mingoo · Diagnostic</p>
@@ -285,7 +304,7 @@ Consulte d'abord cette URL publique avec lire_lien. Objectif du propriétaire : 
           {rapport && <p className="mt-3 text-slate-700">{priorite?.detail || rapport.resume}</p>}
           {priorite && <div className="mt-5 flex flex-wrap items-center gap-4">
             <button type="button" onClick={() => { setBriefOuvert(!briefOuvert); setCopie(""); }} aria-expanded={briefOuvert} className="rounded-xl bg-blue-700 px-4 py-3 font-semibold text-white">Préparer la modification</button>
-            <a href={priorite.source} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-blue-700 underline">Voir le constat</a>
+            <a href={priorite.source} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-blue-700 underline">{reel ? "Voir le constat" : "Ouvrir mon site"}</a>
           </div>}
           {!rapport && (erreur ? <div className="mt-5"><p role="alert">{erreur}</p><button type="button" className="mt-2 font-semibold text-blue-700" onClick={() => { setErreur(""); setEssai((n) => n + 1); }}>Réessayer</button></div> :
             <p className="mt-5" role="status">Mingoo examine les pages publiques de ton site.</p>)}
@@ -312,17 +331,18 @@ Consulte d'abord cette URL publique avec lire_lien. Objectif du propriétaire : 
         {onglet === "Diagnostic" && <>
           {typeof rapport.perimetre === "string" && <p className="mt-4 text-sm text-slate-600">{rapport.perimetre}</p>}
           {RUBRIQUES_DIAGNOSTIC.slice(0, 3).map(afficherRubrique)}
-          <button type="button" className="mt-4 font-semibold text-blue-700 underline" onClick={() => clients(url)}>Trouver des clients</button>
+          <button type="button" className="mt-4 font-semibold text-blue-700 underline" onClick={() => reel ? clients(url) : setOnglet("Concurrents")}>{reel ? "Trouver des clients" : "Découvrir la comparaison"}</button>
         </>}
         {onglet === "Concurrents" && afficherRubrique(RUBRIQUES_DIAGNOSTIC[3])}
         {onglet === "Publicités" && <>
           {afficherRubrique(RUBRIQUES_DIAGNOSTIC[4])}
-          <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={(event) => { event.preventDefault(); publicite(url, budget); }}>
+          <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={(event) => { event.preventDefault(); if (reel) publicite(url, budget); else setBrouillonExemple(true); }}>
             <label className="flex flex-col gap-1 text-sm">Budget pub mensuel (€)
               <input type="number" min="1" value={budget} onChange={(event) => setBudget(event.target.value)} className="w-36 rounded-lg border border-slate-300 p-2" />
             </label>
             <button className="rounded-xl bg-blue-700 px-4 py-2 font-semibold text-white">Préparer un brouillon publicitaire</button>
           </form>
+          {!reel && brouillonExemple && <p className="mt-4 rounded-lg bg-slate-50 p-3 text-sm" role="status">Exemple d’annonce : « Gagnez du temps sur vos missions. Découvrez la démo. » Budget mensuel : {budget ? budget + " €" : "à définir"}. Aucune diffusion.</p>}
         </>}
       </>}
     </div>
