@@ -298,12 +298,12 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, onA
     </div>
   );
   return (
-    <div className={cx("min-h-screen bg-white", !invite && "[--bas-mobile:76px] md:[--bas-mobile:0px]")}>
+    <div className={cx("min-h-screen", loc.pathname === "/explorer/bureau" ? "bg-[#EEF5FC]" : "bg-white", !invite && "[--bas-mobile:76px] md:[--bas-mobile:0px]")} style={loc.pathname === "/explorer/bureau" ? { background: "linear-gradient(rgba(246,250,255,.48), rgba(246,250,255,.48)), url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/d180de3f-3a4f-42c4-8aaf-733e5a253045.jpg) center / cover no-repeat fixed, #EEF5FC" } : undefined}>
       {extra}
-      <aside className={cx("fixed inset-y-0 left-0 z-30 hidden border-r border-[#E3ECF7] bg-[#F5F9FE] transition-[width] duration-200 md:block", replie ? "w-[64px]" : "w-[260px]")}>{barre(replie)}</aside>
+      <aside className={cx("fixed inset-y-0 left-0 z-30 hidden border-r border-[#E3ECF7] bg-[#F5F9FE]/80 backdrop-blur-md transition-[width] duration-200 md:block", replie ? "w-[64px]" : "w-[260px]")}>{barre(replie)}</aside>
       {mobile && <div className="fixed inset-0 z-50 bg-black/30 md:hidden" onClick={() => setMobile(false)}><aside className="h-full w-[290px] max-w-[85vw] bg-[#F5F9FE] shadow-2xl" onClick={(e) => e.stopPropagation()}>{barre(false, true)}</aside></div>}
       <div className={cx("flex min-h-screen flex-col transition-[padding] duration-200", replie ? "md:pl-[64px]" : "md:pl-[260px]")}>
-        <div className="sticky top-0 z-20 flex h-14 items-center gap-2 bg-white/90 px-2 backdrop-blur md:hidden">
+        <div className="sticky top-0 z-20 flex h-14 items-center gap-2 bg-white/75 px-2 backdrop-blur md:hidden">
           <button onClick={() => setMobile(true)} aria-label="Ouvrir le menu" className="grid h-10 w-10 place-items-center rounded-lg text-[#3D3D3D] hover:bg-[#F3F3F3]"><Icon name="side" className="h-5 w-5" /></button>
           <span className="flex-1 text-[16px] font-semibold text-[#0D0D0D]">Bingoo!</span>
           <NavLink to="/explorer/mingoo" aria-label="Nouvelle conversation" className="grid h-10 w-10 place-items-center rounded-lg text-[#3D3D3D] hover:bg-[#F3F3F3]"><Icon name="plus" className="h-5 w-5" /></NavLink>
