@@ -70,7 +70,7 @@ export { etatConnecteurs, boitePrete, messageDemande, CONNECTEURS } from "./${S}
 export { envoyerDemande } from "./${S}/mingoo-missions-v2-run.ts";
 export { exportMeta, appelMeta, COLONNES_META } from "./${S}/mingoo-missions-v2.ts";
 export { deciderDemande } from "./${S}/mingoo-missions-v2.ts";
-export { besoinProspect, tarifer, TARIFS_REPERES, PIED_PROSPECTION } from "./${S}/mingoo-missions-v2.ts";
+export { prixCatalogue, besoinProspect, tarifer, TARIFS_REPERES, PIED_PROSPECTION } from "./${S}/mingoo-missions-v2.ts";
 export { missionCommand, limitsFor, stopReason, nextStep, runStep, briefing, simulatedAi, garderSources, scoreFournisseur, plafondsMission, parseJson as missionJson, KINDS as MISSION_KINDS } from "./${S}/mingoo-missions-v2.ts";
 export { modeleDe, specReservation, specDevis, specEcriture, specCrm, specProjets, specSupport, specBoutique, specFormation, specRecrutement, specReseaux, specFormulaires, specNotes, specEstimation, specStock, specAdherents, specFidelite, specInterventions, specEmporter, specLocatif, specEspace, specAnnuaire, specEvenements, specLocation, specChantiers, specEquipe } from "./${S}/modeles.ts";
 `;
@@ -975,6 +975,21 @@ await test("Mission prospection → Studio : contrôle, isolation, reprise, aucu
     results=null;assert.equal((await run()).creations.length,0);assert.equal(uploads,5);
   }finally{delete globalThis.salesFixture;delete globalThis.quoteStorage}
 });
+await test("Mission prospection → Studio : prix du catalogue accepté, application écartée (#153 + #154)",async()=>{
+  const id="00000000-0000-4000-a000-000000000002";
+  const base={ville:"Lyon",source:"https://example.invalid/x"};
+  const results={cadre:{secteur:"restaurant"},prospects:[
+    {...base,nom:"Catalogue",tarif:{prestation:"Site vitrine 5 pages",prix:990,couts:13,marge:977,mensuel:29,repere:false,tva:20,ttc:1188}},
+    {...base,nom:"Repère",tarif:{prestation:"refonte de site",prix:890,couts:13,marge:877,mensuel:29,repere:true}},
+    {...base,nom:"Appli",tarif:{prestation:"application",prix:2490,couts:13,marge:2477,mensuel:79,repere:true}}]};
+  globalThis.salesFixture=()=>{const q={select:()=>q,eq:()=>q,in:()=>q,maybeSingle:()=>({data:{results}})};return q;};
+  globalThis.quoteStorage={from:()=>({upload:()=>({}),createSignedUrl:()=>({data:{signedUrl:"https://example.invalid/demo"}})})};
+  try{
+    const r=await T.commercialFlow({id:"ws"},"Démos mission "+id,"u",true);
+    assert.deepEqual(r.creations.map(c=>c.nom),["Démo · Catalogue","Démo · Repère"]);
+    assert.match(r.reply,/990 € HT[^\n]*prix de ton catalogue/);assert.match(r.reply,/890 € HT[^\n]*prix repère/);
+  }finally{delete globalThis.salesFixture;delete globalThis.quoteStorage}
+});
 await test("Démo : échappement, aucune donnée privée et aucune action externe",()=>{
   const {html}=T.demoContent({name:"<script>alert(1)</script>",city:"Lyon",activity:"Informatique",email:"secret@example.invalid"});
   assert.doesNotMatch(html,/<script|<form|secret@|https?:/);
@@ -1567,6 +1582,23 @@ await test("missions v2 : prospection réelle — entreprises inventées écart�
   const ia = async (step, prompt, opts) => { opts.sources.push("https://www.pagesjaunes.fr/annuaire/paris/restaurants"); return JSON.stringify([{ nom: "Chez Lucie", source: "https://www.pagesjaunes.fr/pros/123" }, { nom: "Resto fantôme", source: "https://fantome.example" }]); };
   const r = await T.runStep(m, "rechercher", ia);
   assert.deepEqual(r.results.prospects.map((p) => p.nom), ["Chez Lucie"]);
+});
+await test("missions v2 : prospection — prix du catalogue du membre et oppositions respectées", async () => {
+  assert.equal(T.prixCatalogue("site vitrine", [{ label: "Site vitrine 5 pages", price: 990 }, { label: "Logo", price: 200 }]).price, 990);
+  assert.equal(T.prixCatalogue("site vitrine", [{ label: "Site vitrine", price: 900 }, { label: "Site one-page", price: 500 }]), null); // ambigu
+  assert.equal(T.prixCatalogue("refonte de site", [{ label: "Site vitrine", price: 900 }]), null);
+  let m = { id: "p3", workspace_id: "w", kind: "prospection", objective: "restaurants Paris", state: "active", params: {}, steps_done: 0, spent_eur: 0, max_steps: 8, max_eur: 1, ends_at: "2099-01-01T00:00:00Z", journal: [], results: {}, simulated: true };
+  const lire = { radar: async () => [], espion: async () => ({}), catalogue: async () => ({ items: [{ label: "Site vitrine 5 pages", price: 990 }], tva: 20 }), oppositions: async (ws, mails) => new Set(mails.filter((x) => x === "contact@r1.test")) };
+  for (let step = T.nextStep(m); step; step = T.nextStep(m)) {
+    const r = await T.runStep(m, step, T.simulatedAi, lire); assert.ok(r.ok, step + " : " + r.text);
+    m = { ...m, results: { ...m.results, ...(r.results ?? {}) }, journal: [...m.journal, { step, ok: true, text: r.text }] };
+  }
+  const [a, b, c] = m.results.prospects.map((p) => p.tarif);
+  assert.deepEqual([a.prix, a.repere, a.ttc, a.prestation], [990, false, 1188, "Site vitrine 5 pages"]);
+  assert.equal(b.prix, 990); assert.equal(c.repere, true); // refonte absente du catalogue : repère
+  assert.deepEqual(m.results.demandes.map((d) => d.fournisseur), ["Restaurant simulé 2", "Restaurant simulé 3"]); // r1 opposé : aucun message
+  const panne = await T.runStep({ ...m, journal: m.journal.filter((e) => e.step !== "propositions") }, "propositions", T.simulatedAi, { ...lire, oppositions: async () => { throw new Error("base"); } });
+  assert.equal(panne.ok, false); // oppositions illisibles : on n'écrit à personne
 });
 await businessBench(T,test);
 console.log(`\n${ok} réussi${ok > 1 ? "s" : ""}, ${ko} échec${ko > 1 ? "s" : ""}`);

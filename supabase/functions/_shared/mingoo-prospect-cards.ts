@@ -21,12 +21,13 @@ export function prospectCards(rows:MissionLead[],sector:unknown){
       if(["https:","http:"].includes(source.protocol)&&!source.username&&!source.password)url=source.href;
     }catch{ /* Aucune source navigable. */ }
     const t=p.tarif;
-    const price=t?.repere===true && [t.prix,t.couts,t.marge,t.mensuel].every(Number.isFinite)
+    const web=!!t&&/site|vitrine|refonte|boutique|e-?commerce/iu.test(t.prestation)&&!/appli/iu.test(t.prestation);
+    const price=t&&typeof t.repere==="boolean" && [t.prix,t.couts,t.marge,t.mensuel].every(Number.isFinite)
       && t.prix>0&&t.couts>=0&&t.mensuel>=0&&Math.abs(t.prix-t.couts-t.marge)<=0.01
-      && ["site vitrine","refonte de site","boutique en ligne","application"].includes(t.prestation)
-      ? {prestation:t.prestation,prix:t.prix,mensuel:t.mensuel,couts:t.couts,marge:t.marge}:null;
+      && (web||/appli/iu.test(t.prestation))
+      ? {repere:t.repere,prestation:t.prestation,prix:t.prix,mensuel:t.mensuel,couts:t.couts,marge:t.marge}:null;
     const card={name,city,activity,url,price,need:typeof p.besoin==="string"?display(p.besoin):"",
-      demo:!!(url&&activity&&price&&price.prestation!=="application")};
+      demo:!!(url&&activity&&price&&web)};
     // Keep an eligible duplicate if an earlier row was incomplete.
     if(card.demo)seen.add(key);
     const i=cards.findIndex(c=>c.name.toLocaleLowerCase("fr")===key);

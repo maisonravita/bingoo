@@ -97,7 +97,7 @@ async function batch(ws:Workspace,input:string,user?:string,replay=false){
 
 type MissionLead = {
   nom?:string; ville?:string; source?:string;
-  tarif?:{prestation:string;prix:number;couts:number;marge:number;mensuel:number;repere:boolean};
+  tarif?:{prestation:string;prix:number;couts:number;marge:number;mensuel:number;repere:boolean;tva?:number|null;ttc?:number|null};
 };
 
 // Read-only handoff. Never replace mission.results: approvals and deliveries share that JSON.
@@ -127,7 +127,7 @@ async function missionDemos(ws:Workspace,input:string,user?:string,direct=true){
     sections.push([
       name+" · "+display(source.hostname)+" · Besoin à confirmer",
       "Démo non officielle · "+link,
-      "Proposition indicative à valider · "+t.prestation+" · "+t.prix+" € HT"+(t.mensuel?" + "+t.mensuel+" €/mois":""),
+      "Proposition indicative à valider · "+display(t.prestation)+" · "+t.prix+" € HT"+(t.mensuel?" + "+t.mensuel+" €/mois":"")+(t.repere?" · prix repère à ajuster":" · prix de ton catalogue"),
       "Interne · Coûts directs estimés "+t.couts+" € · Marge estimée "+t.marge+" €"+(t.marge<0?" · Tarif à revoir avant toute proposition.":"")
     ].join("\n\n"));
     if(creations.length===5) break;
