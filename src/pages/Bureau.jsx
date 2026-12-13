@@ -116,7 +116,7 @@ export default function Bureau() {
     ["Fournisseurs", P.fournisseurs, "#14B8A6", () => choisirTravail("fournisseurs")],
     ["Publicités", P.publicites, "#F97316", () => choisirTravail("publicites")],
     ["Veille", P.espion, "#64748B", () => choisirTravail("espion")],
-    ["Appels d'offres", P.radar, "#22C55E", () => choisirTravail("radar")],
+    ["Marchés", P.radar, "#22C55E", () => choisirTravail("radar")],
     null,
     ["Vidéos", P.videos, "#EF4444", () => nav("/explorer/motion")],
     ["Projets", P.projets, "#3B82F6", () => nav("/explorer/projets")],
@@ -172,10 +172,10 @@ export default function Bureau() {
             <div ref={refLanceur} className="mx-auto w-full max-w-[520px] rounded-[24px] bg-[#0B1B33]/90 p-5 text-white shadow-[0_30px_70px_-30px_rgba(0,20,60,.8)] backdrop-blur-md sm:p-6">
               <div className="flex justify-center"><Logo height={44} /></div>
               <p className="mt-3 text-center text-[14px] text-white/75">Que dois-je faire pour toi ?</p>
-              <div className="mt-3 flex flex-wrap justify-center gap-2" role="radiogroup" aria-label="Type de travail">
+              <div className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:justify-center sm:overflow-visible" role="radiogroup" aria-label="Type de travail">
                 {TRAVAUX.map((t) => (
                   <button key={t.kind} role="radio" aria-checked={travail === t.kind} onClick={() => setTravail(t.kind)}
-                    className={`rounded-full px-3 py-1.5 text-[13.5px] font-medium transition ${travail === t.kind ? "bg-white text-[#0B1B33]" : "bg-white/10 text-white hover:bg-white/20"}`}>{t.titre}</button>
+                    className={`shrink-0 rounded-full px-3 py-1.5 text-[13.5px] font-medium transition ${travail === t.kind ? "bg-white text-[#0B1B33]" : "bg-white/10 text-white hover:bg-white/20"}`}>{t.titre}</button>
                 ))}
               </div>
               <label className="sr-only" htmlFor="bureau-objectif">Précise en une phrase</label>
