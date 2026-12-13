@@ -1,3 +1,5 @@
+import BriefExplorer from "../components/BriefExplorer";
+import {scopeFor} from "../lib/briefExplorer.js";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { fn } from "../lib/supabase";
@@ -21,7 +23,7 @@ const SUGGESTIONS = {
   vendre: [["marches", "Qui achète des sites internet en France"], ["tendances", "Canaux d'acquisition qui marchent en 2026"], ["idees", "Offre récurrente à ajouter à mon activité"]],
   diriger: [["fournisseurs", "Fournitures de bureau en gros"], ["tendances", "Ce qui change pour les TPE en 2027"], ["marches", "Mon marché et ses concurrents"]],
 };
-const RECHERCHES = "bingoo-explorer-recherches", FAVORIS = "bingoo-explorer-favoris";
+
 const lire = (k, d) => { try { return JSON.parse(localStorage.getItem(k) ?? "null") ?? d; } catch { return d; } };
 const ecrire = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* stockage indisponible */ } };
 const hote = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
@@ -65,9 +67,15 @@ function CarteEntreprise({ c, favori, basculer, lancer }) {
 }
 
 export default function ExplorerDecouverte() {
+  const { ws,session } = useWs();
+  const scope=scopeFor(ws?.id,session?.user?.id);
+  return scope?<ExplorerSession key={scope} scope={scope} ws={ws} user={session.user.id}/>:null;
+}
+function ExplorerSession({scope,ws,user}){
   const nav = useNavigate();
   const toast = useToast();
-  const { ws } = useWs();
+  const RECHERCHES=scope+"recherches", FAVORIS=scope+"favoris";
+  const [item,lancer]=useState(null);
   const objectif = ws?.profile?.objectif ?? null;
   const [type, setType] = useState("idees"), [q, setQ] = useState(""), [lieu, setLieu] = useState(""), [budget, setBudget] = useState("");
   const [res, setRes] = useState(null), [occupe, setOccupe] = useState(false);
@@ -86,7 +94,7 @@ export default function ExplorerDecouverte() {
     setOccupe(true); setRes(null);
     try {
       const r = await fn("v/explorer", { workspace_id: ws.id, type: d.type, q: d.q, lieu: d.lieu || null, budget: d.budget === "" || d.budget == null ? null : Number(d.budget) });
-      setRes(r);
+      setRes({...r,contexte:{q:d.q,lieu:d.lieu,budget:d.budget}});
       const suite = [{ type: d.type, q: d.q.trim(), lieu: d.lieu ?? "", budget: d.budget ?? "" }, ...recentes.filter((x) => !(x.type === d.type && x.q === d.q.trim()))].slice(0, 6);
       setRecentes(suite); ecrire(RECHERCHES, suite);
       setTimeout(() => document.getElementById("explorer-resultats")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
@@ -98,13 +106,12 @@ export default function ExplorerDecouverte() {
     const suite = dans ? favoris.filter((f) => f.domaine !== c.domaine) : [c, ...favoris].slice(0, 30);
     setFavoris(suite); ecrire(FAVORIS, suite); toast(dans ? "Retiré des favoris." : "Ajouté aux favoris.", "good");
   };
-  const versMingoo = (texte) => { ecrire("bingoo-mingoo-attente", { texte, at: Date.now() }); nav("/explorer/mingoo"); };
-  const lancer = (c) => versMingoo(`Je veux lancer ma version de ${c.nom} (${c.domaine}) : ${c.fait ?? ""} Aide-moi à l'adapter à mon marché, avec mon nom, mes mots et mon design.`.replace(/\s+/g, " ").trim());
   const tt = res ? TYPES.find((x) => x.id === res.type) ?? t : t;
   const maxPart = Math.max(1, ...(accueil?.marches ?? []).map((m) => m.part_croissance));
 
   return (
     <div className="mx-auto w-full max-w-[1180px] py-2">
+      {item&&<BriefExplorer item={item} scope={scope} user={user} workspace={ws.id} close={()=>lancer(null)}/>}
       {/* En-tête et recherche */}
       <section className="relative overflow-hidden rounded-[28px] p-5 sm:p-7" style={{ background: "url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/1c733c20-b282-410b-b2f3-73868a74d9ce.jpg) center/cover, #3B82F6" }}>
         <div className="absolute inset-0 bg-gradient-to-b from-[#0B3F8F]/30 to-[#0B3F8F]/45" aria-hidden />
@@ -149,7 +156,7 @@ export default function ExplorerDecouverte() {
                 <p className="mt-1 text-[14.5px] leading-relaxed text-[#3A4A60]">{tt.detail(x).filter(Boolean).join(" · ")}</p>
                 <div className="mt-3 flex flex-wrap items-center gap-3">
                   {x.source && <a href={x.source} target="_blank" rel="noopener noreferrer" className="text-[13.5px] font-medium text-[#1765E8] underline underline-offset-2">Source : {hote(x.source)}</a>}
-                  {res.type === "idees" && <button onClick={() => versMingoo(`J'aimerais lancer cette idée : ${x.titre}. ${x.pourquoi ?? ""}`)} className="rounded-lg bg-[#0B1B33] px-3 py-1.5 text-[13.5px] font-semibold text-white">Lancer cette idée avec Mingoo</button>}
+                  {res.type === "idees" && <button onClick={() => lancer({...x,...res.contexte})} className="rounded-lg bg-[#0B1B33] px-3 py-1.5 text-[13.5px] font-semibold text-white">Lancer cette idée avec Mingoo</button>}
                   {res.type === "fournisseurs" && <button onClick={() => nav("/explorer/bureau")} className="rounded-lg border border-[#D9E1EC] px-3 py-1.5 text-[13.5px] font-semibold text-[#0B1B33]">Demander des devis (mission)</button>}
                 </div>
               </article>
