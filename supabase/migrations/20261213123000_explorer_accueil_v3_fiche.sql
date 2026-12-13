@@ -1,5 +1,7 @@
 -- Explorer v3 (appliquée le 13 déc. 2026) : miniatures et courbes 30 j (table saas / TrustMRR), revenus suspects exclus,
 -- filtres (catégorie, pays, ancienneté, revenu), « Sélectionné pour toi » (mots du projet), et fiche d'une entreprise.
+-- Captures voilées (saas.vignette_sombre, robot explorer-vignettes) : remplacées par l'image de partage si différente, sinon carte de remplacement.
+alter table public.saas add column if not exists vignette_sombre boolean, add column if not exists vignette_lue_at timestamptz;
 create or replace function public.explorer_accueil_v3(p jsonb default '{}'::jsonb) returns jsonb
 language sql stable security definer set search_path = public as $$
   with prm as (
@@ -12,7 +14,7 @@ language sql stable security definer set search_path = public as $$
   ), base as (
     select r.domaine, r.nom, r.categorie, r.pays, r.fait, r.pour_qui, r.revenu_30j, r.croissance_30j, explorer_croissance_num(r.croissance_30j) g,
            r.fonde, r.a_vendre, r.recherche,
-           coalesce(s.trustmrr->'captures'->0->>'url', s.image) vignette,
+           case when s.vignette_sombre then nullif(s.image, s.trustmrr->'captures'->0->>'url') else coalesce(s.trustmrr->'captures'->0->>'url', s.image) end vignette,
            (select jsonb_agg(round((e->>'v')::numeric) order by e->>'d') from jsonb_array_elements(case when jsonb_typeof(s.trustmrr->'jours')='array' then s.trustmrr->'jours' else '[]'::jsonb end) e) jours
     from explorer_reussites_v2 r left join saas s using (domaine), prm
     where r.revenu_30j > 0 and coalesce(s.revenu_suspect, false) = false
@@ -56,8 +58,8 @@ language sql stable security definer set search_path = public as $$
     'domaine', r.domaine, 'nom', r.nom, 'categorie', r.categorie, 'pays', r.pays, 'fait', r.fait, 'pour_qui', r.pour_qui, 'probleme', r.probleme,
     'revenu_30j', r.revenu_30j, 'croissance_30j', r.croissance_30j, 'g', explorer_croissance_num(r.croissance_30j), 'prix', coalesce(s.prix_affiche, r.prix),
     'fonde', r.fonde, 'a_vendre', r.a_vendre, 'source', r.source, 'verifie_at', r.verifie_at,
-    'vignette', coalesce(s.trustmrr->'captures'->0->>'url', s.image),
-    'captures', coalesce((select jsonb_agg(c->>'url') from jsonb_array_elements(case when jsonb_typeof(s.trustmrr->'captures')='array' then s.trustmrr->'captures' else '[]'::jsonb end) c), '[]'::jsonb),
+    'vignette', case when s.vignette_sombre then nullif(s.image, s.trustmrr->'captures'->0->>'url') else coalesce(s.trustmrr->'captures'->0->>'url', s.image) end,
+    'captures', coalesce((select jsonb_agg(x.v->>'url' order by x.n) from jsonb_array_elements(case when jsonb_typeof(s.trustmrr->'captures')='array' then s.trustmrr->'captures' else '[]'::jsonb end) with ordinality x(v, n) where not (n = 1 and coalesce(s.vignette_sombre, false))), '[]'::jsonb),
     'jours', (select jsonb_agg(jsonb_build_object('d', e->>'d', 'v', round((e->>'v')::numeric)) order by e->>'d') from jsonb_array_elements(case when jsonb_typeof(s.trustmrr->'jours')='array' then s.trustmrr->'jours' else '[]'::jsonb end) e),
     'revenus', s.trustmrr->'revenus', 'proposition', s.trustmrr->>'proposition', 'persona', coalesce(s.trustmrr->>'persona', s.cible), 'audience', s.trustmrr->>'audience',
     'canaux', s.trustmrr->'canaux', 'equipe', s.trustmrr->>'equipe', 'financement', s.trustmrr->>'financement', 'paiement', s.trustmrr->>'paiement',
