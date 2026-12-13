@@ -1,3 +1,4 @@
+import SuiviMissions from "./SuiviMissions";
 import { useRef, useState } from "react";
 
 const missions = [
@@ -10,7 +11,8 @@ const missions = [
 ];
 const field="mt-1.5 block w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base font-normal text-slate-900 focus:border-blue-600";
 const secondary="min-h-11 rounded-xl border border-slate-200 px-3 text-sm font-medium hover:bg-slate-50";
-export default function ActionsMingoo({busy,run,catalog}) {
+export default function ActionsMingoo({busy,run,catalog,workspace}) {
+  const [tracking,setTracking]=useState(false);
   const box=useRef(null);
   const [tab,setTab]=useState(0), [kind,setKind]=useState(0), [goal,setGoal]=useState("");
   const [sector,setSector]=useState(""), [city,setCity]=useState(""), [offer,setOffer]=useState("");
@@ -35,18 +37,19 @@ export default function ActionsMingoo({busy,run,catalog}) {
       <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="1" y="1" width="5" height="5" rx="1"/><rect x="10" y="1" width="5" height="5" rx="1"/><rect x="1" y="10" width="5" height="5" rx="1"/><path d="M12.5 9v7M9 12.5h7"/></svg>
       Actions
     </button>
-    <dialog ref={box} aria-labelledby="titre-actions" className="m-auto max-h-[90dvh] w-[min(94vw,480px)] overflow-y-auto rounded-3xl bg-white p-5 text-left text-slate-900 shadow-2xl backdrop:bg-slate-950/40 sm:p-6"
+    <dialog onClose={()=>setTracking(false)} ref={box} aria-labelledby="titre-actions" className="m-auto max-h-[90dvh] w-[min(94vw,480px)] overflow-y-auto rounded-3xl bg-white p-5 text-left text-slate-900 shadow-2xl backdrop:bg-slate-950/40 sm:p-6"
       onPaste={e=>e.stopPropagation()} onDrop={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==="Enter"&&e.target.tagName==="INPUT")e.preventDefault();}}>
       <div className="flex items-center justify-between">
         <h2 id="titre-actions" className="text-xl font-semibold">Actions Mingoo</h2>
         <button type="button" aria-label="Fermer" onClick={()=>box.current.close()} className="h-10 w-10 rounded-full text-2xl hover:bg-slate-100">×</button>
       </div>
       <div className="my-4 grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
-        {["Missions","Sales","Impact"].map((x,i)=><button type="button" key={x} aria-pressed={tab===i} onClick={()=>setTab(i)} className={"min-h-10 rounded-lg text-sm font-semibold "+(tab===i?"bg-white text-blue-700 shadow-sm":"text-slate-600")}>{x}</button>)}
+        {["Missions","Sales","Impact"].map((x,i)=><button type="button" key={x} aria-pressed={tab===i} onClick={()=>{setTracking(false);setTab(i)}} className={"min-h-10 rounded-lg text-sm font-semibold "+(tab===i?"bg-white text-blue-700 shadow-sm":"text-slate-600")}>{x}</button>)}
       </div>
       <div className="space-y-4 text-sm font-medium">
-        {tab===0 && <>
-          <button type="button" className={secondary+" w-full"} onClick={()=>submit("Mes missions")}>Voir mes dernières missions</button>
+        {tab===0 && tracking && <SuiviMissions workspace={workspace} back={()=>setTracking(false)} submit={submit}/>}
+        {tab===0 && !tracking && <>
+          <button type="button" className={secondary+" w-full"} onClick={()=>setTracking(true)}>Suivre mes missions</button>
           <label className="block">Nouvelle mission<select className={field} value={kind} onChange={e=>{setKind(Number(e.target.value));}}>{missions.map(([,name],i)=><option key={name} value={i}>{name}</option>)}</select></label>
           <label className="block">Objectif<textarea className={field} rows={3} maxLength={600} value={goal} onChange={e=>setGoal(e.target.value)} placeholder={missions[kind][2]}/></label>
           <p className="font-normal text-slate-600">{clean(goal).length<8?"Décris ton objectif en 8 caractères minimum. ":""}Tu pourras vérifier les limites avant de confirmer le lancement.</p>
