@@ -100,11 +100,12 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
     if (p.startsWith("/rest/v1/rpc/")) return rep(null);
     return rep([]);
   });
-  for (const [ecran, titre] of [["bureau", "Mon entreprise"], ["decouvrir", "Explorer"], ["fiche", "Explorer"], ["integrations", "Ta boîte mail"], ["activite", "Mon activité"], ["premierpas", "Je suis Mingoo"]]) {
-    vide = ecran === "premierpas";
+  for (const [ecran, titre] of [["bureau", "Mon entreprise"], ["decouvrir", "Explorer"], ["fiche", "Explorer"], ["integrations", "Ta boîte mail"], ["activite", "Mon activité"], ["premierpas", "Je suis Mingoo"], ["visiteur", "Ton idée"]]) {
+    vide = ecran === "premierpas" || ecran === "visiteur";
     const page = await ctx.newPage();
     const erreurs = []; page.on("pageerror", (e) => erreurs.push(e.message)); page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|ERR_/.test(m.text())) erreurs.push(m.text().slice(0, 300)); });
     if (ecran === "bureau" || vide) await page.addInitScript(() => localStorage.setItem("bingoo-bureau-visite", "1"));
+    if (ecran === "visiteur") await page.addInitScript(() => localStorage.setItem("bingoo-idee", JSON.stringify({ texte: "Un site pour mon salon de coiffure à Nantes, avec la prise de rendez-vous", type: "site", at: Date.now() })));
     if (vide) await page.addInitScript(([ref, session]) => localStorage.setItem(`sb-${ref}-auth-token`, JSON.stringify(session)),
       [REF, { access_token: "demo", token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: "demo", user: { ...user, email: "khjiguvyu@gmail.com", user_metadata: {} } }]);
     await page.goto(`${url}/explorer/${ecran === "fiche" ? "decouvrir" : vide ? "bureau" : ecran}`, { waitUntil: "networkidle" });

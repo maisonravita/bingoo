@@ -120,6 +120,14 @@ export default function Bureau() {
       if (a && Date.now() - a.at < 10 * 60 * 1000 && RACCOURCIS[a.raccourci]) { setRaccourci(a.raccourci); setTexte(String(a.texte ?? "").slice(0, 2000)); setTimeout(() => refZone.current?.focus(), 300); }
     } catch { /* rien */ }
   }, []);
+  // L'idée tapée sur la page d'accueil (« Donne vie à tes ambitions ») : affichée en tête du bureau, avec deux suites claires
+  const [ideeAccueil, setIdeeAccueil] = useState(() => {
+    try {
+      const x = JSON.parse(localStorage.getItem("bingoo-idee") ?? "null");
+      const vue = Number(localStorage.getItem("bingoo-idee-vue") ?? 0);
+      return x?.texte && Date.now() - (x.at ?? 0) < 7 * 864e5 && vue !== x.at ? x : null;
+    } catch { return null; }
+  });
   const refBarre = useRef(null), refDock = useRef(null), refPanneau = useRef(null), refZone = useRef(null), refFichier = useRef(null), refImage = useRef(null);
 
   const charger = useCallback(() => {
@@ -454,6 +462,19 @@ export default function Bureau() {
     </form>
   );
 
+  const GENRES = { site: "ton site", saas: "ton logiciel", app: "ton application", outil: "ton outil", blog: "ton blog" };
+  const carteIdee = ideeAccueil && (
+    <div className="rounded-[22px] bg-white p-4 text-left shadow-[0_24px_60px_-26px_rgba(0,30,80,.7)] ring-2 ring-[#1765E8]/30 [animation:entree_.35s_ease-out]">
+      <p className="text-[13.5px] font-semibold uppercase tracking-wide text-[#1765E8]">Ton idée</p>
+      <p className="mt-1 text-[17px] font-semibold leading-snug text-[#0B1B33]">« {String(ideeAccueil.texte).slice(0, 220)} »</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button onClick={() => nav("/explorer/idee")} className="rounded-xl bg-[#1765E8] px-4 py-2.5 text-[15px] font-semibold text-white transition hover:brightness-110 active:scale-95">Construire {GENRES[ideeAccueil.type] ?? "mon projet"} →</button>
+        <button onClick={() => versMingoo(`Voici mon idée : ${ideeAccueil.texte}. Aide-moi à la préciser avant de la construire.`)} className="rounded-xl border border-[#D9E1EC] px-4 py-2.5 text-[15px] font-semibold text-[#0B1B33] transition hover:bg-[#F2F6FC] active:scale-95">En parler avec Mingoo</button>
+        <button onClick={() => { try { localStorage.setItem("bingoo-idee-vue", String(ideeAccueil.at)); } catch { /* rien */ } setIdeeAccueil(null); }} className="ml-auto rounded-xl px-3 py-2.5 text-[14.5px] font-medium text-[#5B6B80] hover:text-[#0B1B33]">Plus tard</button>
+      </div>
+    </div>
+  );
+
   // ----------------------------------------------------------------- Premier pas (13 déc., Jean : « on comprend rien »)
   // Un compte sans projet ni mission ne voit que l'essentiel : qui est Mingoo, la barre, et trois choix expliqués.
   // Mon entreprise, Impact, Intégrations et le centre de contrôle apparaissent dès qu'il y a quelque chose à y montrer.
@@ -474,14 +495,15 @@ export default function Bureau() {
           {demandePrenom}
         </div>
       </div>
+      {carteIdee && <div className={petitEcran ? "mt-3" : "mt-6"}>{carteIdee}</div>}
       <div className={petitEcran ? "mt-3" : "mt-6"}>{barre}</div>
-      <div className={`mt-4 grid gap-2.5 ${petitEcran ? "" : "sm:grid-cols-3"}`}>
+      {!carteIdee && <div className={`mt-4 grid gap-2.5 ${petitEcran ? "" : "sm:grid-cols-3"}`}>
         {PREMIERS.map((x, i) => (
           <button key={x.t} onClick={x.f} className="group rounded-2xl bg-white/95 p-4 text-left shadow-[0_18px_40px_-26px_rgba(0,30,80,.7)] transition duration-200 [animation:entree_.35s_ease-out_both] hover:-translate-y-0.5 hover:bg-white" style={{ animationDelay: `${i * 60}ms` }}>
             <span className="block text-[16.5px] font-semibold text-[#0B1B33] group-hover:text-[#1765E8]">{x.t} →</span>
             <span className="mt-1 block text-[14.5px] leading-snug text-[#3A4A60]">{x.d}</span>
           </button>))}
-      </div>
+      </div>}
     </div>
   );
 
@@ -580,6 +602,7 @@ export default function Bureau() {
             <div className="mx-auto flex w-full max-w-[760px] flex-1 flex-col justify-center py-6">
               <div className="mx-auto">{logo(84)}</div>
               <div className="mt-5 text-center">{salutation("text-[36px] font-semibold leading-tight tracking-[-.02em] text-white drop-shadow-[0_2px_10px_rgba(0,30,80,.45)]", "mx-auto mt-1.5 max-w-[620px] text-[17px] font-medium leading-snug text-white drop-shadow-[0_1px_6px_rgba(0,30,80,.5)]")}</div>
+              {carteIdee && <div className="mt-6">{carteIdee}</div>}
               <div className="mt-6">{barre}</div>
               <div className="mt-4 flex flex-wrap justify-center gap-2">{puces("bg-[#0B1B33]/55 hover:bg-[#0B1B33]/75")}</div>
               {choixObjectif && <div className="mx-auto mt-5 w-full max-w-[520px]">{choixObjectif}</div>}

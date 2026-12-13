@@ -570,7 +570,8 @@ export function IdeeHero({ nav, nb, adresse = false }) {
     if (t.length < 4) { zone.current?.focus(); return; }
     if (!/headless/i.test(navigator.userAgent)) compter("idee");
     setBusy(true);
-    const vers = url ? "/explorer/copie" : type === "video" ? "/explorer/motion" : "/explorer/idee";
+    // 13 déc. 2026 (Jean) : le visiteur arrive sur son bureau, son idée affichée (la construire ou en parler avec Mingoo)
+    const vers = url ? "/explorer/copie" : type === "video" ? "/explorer/motion" : "/explorer/bureau";
     memoriserMingoo({
       idee: t.slice(0, 300),
       type: url ? "copie" : type,
