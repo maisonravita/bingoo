@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import {progress} from "../src/lib/progressionMission.js";
+const m={kind:"prospection",state:"active",journal:[],results:{demandes:[{statut:"a_valider"},{statut:"envoyee"}]}};
+assert.equal(progress(m).count,0);
+assert.equal(progress(m).steps.length,6);
+assert.equal(progress(m).pending,1);
+m.journal.push({step:"cadrer",ok:false});
+assert.equal(progress(m).next,"cadrer");
+m.journal.push({step:"cadrer",ok:true},{step:"cadrer",ok:true});
+assert.equal(progress(m).count,1);
+assert.equal(progress(m).next,"rechercher");
+for(const state of ["pause","echec","terminee","arretee"])assert.equal(progress({...m,state}).next,null);
+assert.equal(progress({...m,kind:"inconnu"}).steps.length,0);
+assert.equal(progress({...m,journal:null}).count,0);
+const journal=progress(m).steps.map(({id})=>({step:id,ok:true}));
+assert.equal(progress({...m,journal}).next,null);
+assert.equal(progress({...m,journal}).count,6);
+console.log("14 contrôles OK");
