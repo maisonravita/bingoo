@@ -1310,7 +1310,19 @@ await test("plafonds IA : une étape trop chère pour le reste du plafond n'est 
 });
 await test("plafonds IA : enveloppe du mois atteinte pendant une mission → pause, pas d'échec ni de boucle", async () => {
   let ecrit = null;
-  globalThis.salesFixture = (table) => ({ update: (row) => ({ eq: async () => { ecrit = { table, ...row }; return {}; } }) });
+  let current="active";
+  globalThis.salesFixture = (table) => ({ update: (row) => {
+    const filters={};
+    const save=()=>{
+      assert.equal(filters.id,"m3");
+      assert.ok(filters.state);
+      if(![filters.state].flat().includes(current))return {data:null};
+      ecrit={table,...row};
+      return {data:{id:"m3",state:current}};
+    };
+    const q={eq:(k,v)=>{filters[k]=v;return q},in:(k,v)=>{filters[k]=v;return q},select:()=>q,maybeSingle:save,then:resolve=>resolve(save())};
+    return q;
+  }});
   try {
     const m = { id: "m3", workspace_id: "w", kind: "fournisseurs", objective: "200 t-shirts brodés", state: "active", params: {}, steps_done: 0, spent_eur: 0,
       max_steps: 8, max_eur: 1, ends_at: "2099-01-01T00:00:00Z", journal: [], results: {}, simulated: true };
@@ -1321,6 +1333,14 @@ await test("plafonds IA : enveloppe du mois atteinte pendant une mission → pau
     // Sans plafond atteint, la même mission simulée avance normalement d'une étape
     const ok = await T.missionAvancer(m, new Date("2026-12-12T20:00:00Z"));
     assert.deepEqual([ok.step, ok.ok, ecrit.steps_done, ecrit.state], ["cadrer", true, 1, "active"]);
+    for(current of ["pause","arretee"]){
+      ecrit=null;
+      const interrupted=await T.missionAvancer(m,new Date("2026-12-12T20:00:00Z"));
+      assert.equal(interrupted.state,current);
+      assert.equal(ecrit.steps_done,1);
+      assert.equal(ecrit.next_at,null);
+      assert.ok(!("state" in ecrit));
+    }
   } finally { delete globalThis.salesFixture; }
 });
 await test("missions v2 : décisions sur les demandes de devis, jamais d'envoi ni de retour en arrière", () => {

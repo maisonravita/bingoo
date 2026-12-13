@@ -1,3 +1,4 @@
+import ActionsMingoo from "../components/ActionsMingoo";
 import { auditKey, storeIdea, resumeJob } from "../lib/repriseStudio";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { NavLink, useNavigate, useSearchParams } from "react-router-dom";
@@ -272,9 +273,20 @@ export default function Mingoo() {
     } catch { /* stockage indisponible */ }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const actionLock=useRef(false);
+  async function runAction(text) {
+    if (busy || actionLock.current || edition) return;
+    actionLock.current=true;
+    try {
+      const previous=fil.filter(m=>!String(m.id).startsWith("erreur-"));
+      await lancerTour({conversation_id:convId??undefined,text,attachments:[],profonde:false},
+        [...previous,{id:"moi-encours",role:"user",text,attachments:[]}]);
+    } finally { actionLock.current=false; }
+  }
   const barre = (
     <form onSubmit={(e) => { e.preventDefault(); envoyer(); }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (e.dataTransfer.files?.length) ajouterFichiers(e.dataTransfer.files); }} onPaste={(e) => { const f = [...(e.clipboardData?.files ?? [])]; if (f.length) { e.preventDefault(); ajouterFichiers(f); } }} className="rounded-[22px] border border-[#D9D9D9] bg-white p-2 shadow-[0_2px_14px_rgba(15,23,42,.06)] focus-within:border-[#1765E8] focus-within:shadow-[0_0_0_3px_rgba(23,101,232,.12)]">
       {pj.length > 0 && <div className="px-2 pt-1"><Pieces liste={pj} retirer={(i) => setPj((x) => x.filter((_, j) => j !== i))} /></div>}
+      <ActionsMingoo openStudio={construire} key={ws.id} workspace={ws.id} catalog={ws.catalog} busy={busy||!!edition} run={runAction}/>
       <textarea ref={zone} value={saisie} onChange={(e) => setSaisie(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); envoyer(); } }}
         rows={1} maxLength={8000} placeholder="Demandez n'importe quoi à Mingoo..." aria-label="Message à Mingoo" autoFocus
         className="block max-h-[200px] min-h-[48px] w-full resize-none border-0 bg-transparent px-3 py-3 text-[16px] leading-snug shadow-none outline-none ring-0 placeholder:text-[#9A9A9A] focus:border-0 focus:outline-none focus:ring-0 focus-visible:outline-none" />
@@ -336,6 +348,13 @@ export default function Mingoo() {
                   : <Texte texte={m.text} />}
               {m.statut === "stopped" && <p className="mt-1.5 text-[12.5px] italic text-[#8A8A8A]">Génération arrêtée.</p>}
               {!!m.sources?.length && <div className="mt-3"><p className="mb-1 text-[12px] font-semibold uppercase tracking-wide text-[#8A8A8A]">Sources</p><div className="flex flex-wrap gap-1.5">{m.sources.map((s) => <a key={s.url} href={s.url} target="_blank" rel="noopener noreferrer" title={s.url} className="max-w-[260px] truncate rounded-md border border-[#E3E3E3] bg-white px-2 py-1 text-[12.5px] text-[#303030] hover:border-[#1A1A1A]/30">{s.title || new URL(s.url).hostname}</a>)}</div></div>}
+              {m.missions && !m.encours && Array.isArray(m.missionActions) && m.missionActions.map((a,i)=>{
+                const confirm=a.kind==="confirm" && /^[a-f0-9]{8}$/i.test(a.id);
+                const demo=a.kind==="demos" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(a.id);
+                if(!demo && !(confirm && dernierAssistant?.id===m.id))return null;
+                return <button key={i} type="button" disabled={busy||!!edition} onClick={()=>runAction((confirm?"Confirmer mission ":"Démos mission ")+a.id)}
+                  className="mt-3 mr-2 min-h-11 max-w-full break-words rounded-xl bg-[#1765E8] px-4 py-2 text-left text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">{a.label}</button>;
+              })}
               {!!m.creations?.length && m.creations.map((c, j) => (
                 <div key={j} className="mt-3 rounded-xl border border-[#E3E3E3] bg-white p-3.5">
                   <p className="text-[12px] font-semibold uppercase tracking-wide text-[#8A8A8A]">Prêt à construire {TYPE[c.type]}</p>

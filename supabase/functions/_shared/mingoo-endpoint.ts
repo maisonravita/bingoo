@@ -81,14 +81,15 @@ export async function mingooStream(req: Request, ws: Workspace, userId: string, 
         const days=!piecesDernier.length && !b.page ? impactDays(latest) : null;
         const opp=!piecesDernier.length && !b.page && wantsOpportunities(latest);
         const agent=!piecesDernier.length && !b.page && latest===text ? await agentReply(ws.id,userId,latest,regenerate) : regenerate ? await agentReply(ws.id,userId,latest,true) : null;
-        const mission=!piecesDernier.length && !b.page && !agent ? await missionReply(ws,userId,latest,regenerate||latest!==text) : null;
+        const missionActions:{kind:string;id:string;label:string}[]=[];
+        const mission=!piecesDernier.length && !b.page && !agent ? await missionReply(ws,userId,latest,regenerate||latest!==text,missionActions) : null;
         const flow=!piecesDernier.length && !b.page ? await commercialFlow(ws,latest,userId,!regenerate&&latest===text) : null;
         const sales=!piecesDernier.length && !b.page ? await salesReply(ws,latest,{user:userId,replay:regenerate||latest!==text}) : null;
         const memo = flow?.reply ?? sales ?? agent ?? mission ?? (opp ? await readOpportunities(ws.id) : days ? await readImpact(ws.id,days) : await projectMemory(userId, ws.id, undefined, latest));
         if (memo !== null) {
           emit({ type: "delta", text: memo });
-          const id = await saveMessage(conversation.id, "assistant", memo, "done", (flow ? {sales:true,creations:flow.creations} : sales ? {sales:true} : agent ? {agents:true} : mission ? {missions:true} : opp ? {opportunities:true} : days ? {impact:true} : {memory:true}));
-          emit({ type: "done", message_id: id, meta: (flow ? {sales:true,creations:flow.creations} : sales ? {sales:true} : agent ? {agents:true} : mission ? {missions:true} : opp ? {opportunities:true} : days ? {impact:true} : {memory:true}) });
+          const id = await saveMessage(conversation.id, "assistant", memo, "done", (flow ? {sales:true,creations:flow.creations} : sales ? {sales:true} : agent ? {agents:true} : mission ? {missions:true,missionActions} : opp ? {opportunities:true} : days ? {impact:true} : {memory:true}));
+          emit({ type: "done", message_id: id, meta: (flow ? {sales:true,creations:flow.creations} : sales ? {sales:true} : agent ? {agents:true} : mission ? {missions:true,missionActions} : opp ? {opportunities:true} : days ? {impact:true} : {memory:true}) });
         } else {
           if (piecesDernier.length) emit({ type: "step", tool: "pieces", label: "Mingoo lit tes fichiers" });
           const blocs = [...blocPage(b.page), ...(piecesDernier.length ? await blocsPieces(piecesDernier) : [])];

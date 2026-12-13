@@ -97,7 +97,7 @@ export async function avancer(m: Mission, now = new Date(), ai?: Ai) {
     const state = step ? "arretee" : "terminee";
     const text = step ? `Mission arrêtée : ${STOP_TEXT[stop!]}.` : "Mission terminée.";
     const journal = [...m.journal, { at: now.toISOString(), step: "fin", ok: !stop, text }].slice(-40);
-    await admin.from("mingoo_missions_v2").update({ state, journal, spent_eur: m.spent_eur, next_at: null, updated_at: now.toISOString() }).eq("id", m.id);
+    await admin.from("mingoo_missions_v2").update({ state, journal, spent_eur: m.spent_eur, next_at: null, updated_at: now.toISOString() }).eq("id", m.id).eq("state","active");
     return { id: m.id, state, text };
   }
   let res;
@@ -107,13 +107,13 @@ export async function avancer(m: Mission, now = new Date(), ai?: Ai) {
     // Enveloppe IA du mois de l'espace atteinte (aiGuard, 402) : la mission se met en pause, le membre est prévenu par le bilan
     if (e instanceof HttpError && e.status === 402) {
       const journal = [...m.journal, { at: now.toISOString(), step, ok: false, text: MESSAGES.enveloppe }].slice(-40);
-      await admin.from("mingoo_missions_v2").update({ state: "pause", journal, next_at: null, updated_at: now.toISOString() }).eq("id", m.id);
+      await admin.from("mingoo_missions_v2").update({ state: "pause", journal, next_at: null, updated_at: now.toISOString() }).eq("id", m.id).eq("state","active");
       return { id: m.id, step, ok: false, state: "pause", text: MESSAGES.enveloppe };
     }
     const panne = estPanneIA(e);
     const text = panne ? "IA indisponible : reprise automatique dans 1 h." : `Erreur : ${(e as Error).message.slice(0, 200)}`;
     const journal = [...m.journal, { at: now.toISOString(), step, ok: false, text }].slice(-40);
-    await admin.from("mingoo_missions_v2").update({ journal, next_at: new Date(now.getTime() + (panne ? 3600e3 : 1800e3)).toISOString(), updated_at: now.toISOString() }).eq("id", m.id);
+    await admin.from("mingoo_missions_v2").update({ journal, next_at: new Date(now.getTime() + (panne ? 3600e3 : 1800e3)).toISOString(), updated_at: now.toISOString() }).eq("id", m.id).eq("state","active");
     return { id: m.id, step, ok: false, text };
   }
   const results = { ...m.results, ...(res.results ?? {}) };
@@ -121,10 +121,18 @@ export async function avancer(m: Mission, now = new Date(), ai?: Ai) {
   const steps_done = m.steps_done + 1;
   const spent_eur = m.simulated ? 0 : await coutMission(m);
   const fini = res.ok && !nextStep({ ...m, journal });
-  await admin.from("mingoo_missions_v2").update({
+  const saved=await admin.from("mingoo_missions_v2").update({
     results, journal, steps_done, spent_eur, state: fini ? "terminee" : "active",
     next_at: fini ? null : new Date(now.getTime() + (res.ok ? 60e3 : 1800e3)).toISOString(), updated_at: now.toISOString(),
-  }).eq("id", m.id);
+  }).eq("id", m.id).eq("state","active").eq("steps_done",m.steps_done).select("id").maybeSingle();
+  if(saved.error) throw saved.error;
+  if(!saved.data){
+    // A user paused or stopped while this step was running. Keep the work without reactivating.
+    const kept=await admin.from("mingoo_missions_v2").update({results,journal,steps_done,spent_eur,next_at:null,updated_at:new Date().toISOString()})
+      .eq("id",m.id).eq("steps_done",m.steps_done).in("state",["pause","arretee"]).select("state").maybeSingle();
+    if(kept.error) throw kept.error;
+    return {id:m.id,step,state:kept.data?.state,skipped:"état modifié"};
+  }
   return { id: m.id, step, ok: res.ok, text: res.text, state: fini ? "terminee" : "active" };
 }
 
@@ -162,7 +170,7 @@ export async function bilanMatinCron(envoyer: (ws: any, sujet: string, texte: st
   return out;
 }
 
-export async function missionReply(ws: { id: string; plan?: string | null; profile?: Record<string, unknown> | null }, userId: string, text: string, replay = false): Promise<string | null> {
+export async function missionReply(ws: { id: string; plan?: string | null; profile?: Record<string, unknown> | null }, userId: string, text: string, replay = false, actions: {kind:string;id:string;label:string}[] = []): Promise<string | null> {
   const choix = text.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[.!]+$/, "").match(/^bilan du matin\s*:\s*(oui|non)$/);
   if (choix) {
     if (replay) return "Commande ignorée lors de la régénération.";
@@ -180,6 +188,7 @@ export async function missionReply(ws: { id: string; plan?: string | null; profi
     const { data, error } = await admin.rpc("mingoo_missions_v2_proposer", { w: ws.id, u: userId, k: cmd.kind, obj: cmd.objective,
       p: { budget: cmd.budget, heures: lim.heures }, eur: lim.max_eur, etapes: lim.max_steps, fin: lim.ends_at, actives: lim.actives });
     if (error) return /limite/.test(error.message) ? MESSAGES.actives(lim.actives) : "Mission non enregistrée. Réessaie dans un instant.";
+    if (/^[a-f0-9]{8}$/i.test(String(data))) actions.push({kind:"confirm",id:String(data),label:"Confirmer le lancement"});
     return `${KINDS[cmd.kind].label} : « ${cmd.objective} »
 Je travaille dessus pendant ton absence, au plus ${lim.heures} h, ${lim.max_steps} étapes et ${lim.max_eur.toFixed(2).replace(".", ",")} € de calcul. Je cherche, je compare et je prépare ; je n'envoie rien, je n'achète rien et je ne m'engage pour toi sur rien sans ton accord.
 Pour lancer, écris dans les 15 minutes « Confirmer mission ${data} ».`;
@@ -191,6 +200,11 @@ Pour lancer, écris dans les 15 minutes « Confirmer mission ${data} ».`;
   if (cmd.op === "list") {
     const { data } = await admin.from("mingoo_missions_v2").select("*").eq("workspace_id", ws.id).neq("state", "proposee").order("created_at", { ascending: false }).limit(3);
     if (!data?.length) return "Aucune mission pour l'instant. " + aide;
+    for (const m of data as Mission[]) {
+      if (m.kind==="prospection" && !m.simulated && ["pause","terminee"].includes(m.state) &&
+        Array.isArray(m.results?.prospects) && m.results.prospects.some(p=>p?.tarif))
+        actions.push({kind:"demos",id:m.id,label:"Préparer les démos · "+m.objective.slice(0,65)});
+    }
     return (data as Mission[]).map(briefing).join("\n\n");
   }
   const { data } = await admin.rpc("mingoo_missions_v2_piloter", { w: ws.id, u: userId, op: cmd.op });
@@ -199,22 +213,37 @@ Pour lancer, écris dans les 15 minutes « Confirmer mission ${data} ».`;
 }
 
 /** Envoie UNE demande de devis validée par le membre, depuis SA boîte (Gmail, Outlook ou SMTP). Jamais par Bingoo!. */
-export async function envoyerDemande(ws: any, missionId: string, index: number) {
+export async function envoyerDemande(ws: any, missionId: string, index: number, userId:string, confirmation?:{version:string;to:string;subject:string;text:string;from:string}) {
   const { boitePrete, messageDemande } = await import("./connecteurs-registre.ts");
   const { signature, messageIdFor } = await import("./mail.ts");
   const prete = boitePrete(ws);
   if (prete !== true) throw new HttpError(400, prete);
-  const { data: m } = await admin.from("mingoo_missions_v2").select("id, results").eq("id", missionId).eq("workspace_id", ws.id).maybeSingle();
+  const { data: m } = await admin.from("mingoo_missions_v2").select("id, results, updated_at, state").eq("user_id",userId).eq("simulated",false).eq("id", missionId).eq("workspace_id", ws.id).maybeSingle();
   if (!m) throw new HttpError(404, "Mission introuvable");
   const demandes = (((m.results ?? {}) as any).demandes ?? []) as any[];
   if (!Number.isInteger(index) || !demandes[index]) throw new HttpError(404, "Demande introuvable");
   let msg;
   try { msg = messageDemande(demandes[index], signature(ws)); } catch (e) { throw new HttpError(400, (e as Error).message); }
+  if(/[\r\n]/.test(msg.subject)||demandes[index].objet.trim().length>200)throw new HttpError(400,"Modifie l’objet avant validation.");
+  if(!confirmation||confirmation.version!==m.updated_at||confirmation.to!==msg.to||confirmation.subject!==msg.subject||
+    confirmation.text!==msg.text||confirmation.from!==ws.integrations.mailbox.email||
+    !["pause","arretee","terminee"].includes(m.state)||demandes.some(d=>d.statut==="envoi"))
+    throw new HttpError(409,"Relis le message et confirme le destinataire avant l’envoi.");
+  if(demandes[index].type==="prospection"){
+    const address=msg.to.toLowerCase();
+    const literal=address.replace(/[\\%_]/g,"\\  const { quota, log }");
+    const checks=await Promise.all([
+      admin.from("suppressions").select("email").eq("email",address).limit(1),
+      admin.from("prospects").select("id").eq("workspace_id",ws.id).eq("status","refus").ilike("email",literal).limit(1),
+      admin.from("replies").select("id").eq("workspace_id",ws.id).ilike("from_email",literal).in("class",["stop","pas_interesse"]).limit(1)
+    ]);
+    if(checks.some(x=>x.error||!x.data||x.data.length)) throw new HttpError(409,"Opposition ou vérification indisponible. Aucun envoi.");
+  }
   const { quota, log } = await import("./core.ts");
   await quota(ws.id, "devis_envoi", 10);
   // Verrou : seule une demande encore « validée » passe à « envoi » (deux clics ne font jamais deux e-mails)
   const avec = (statut: string, extra = {}) => ({ ...(m.results as object), demandes: demandes.map((d, i) => (i === index ? { ...d, statut, ...extra } : d)) });
-  const { data: verrou } = await admin.from("mingoo_missions_v2").update({ results: avec("envoi") }).eq("id", m.id).eq(`results->demandes->${index}->>statut`, "validee").select("id");
+  const { data: verrou } = await admin.from("mingoo_missions_v2").update({ results: avec("envoi"),updated_at:new Date().toISOString() }).eq("id", m.id).eq("updated_at",m.updated_at).eq(`results->demandes->${index}->>statut`, "validee").select("id");
   if (!verrou?.length) throw new HttpError(409, "Cette demande est déjà en cours d'envoi.");
   const box = ws.integrations.mailbox;
   const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
@@ -231,7 +260,8 @@ export async function envoyerDemande(ws: any, missionId: string, index: number) 
     throw new HttpError(502, "Envoi impossible depuis ta boîte : " + String((e as Error).message ?? e).slice(0, 200));
   }
   const at = new Date().toISOString();
-  await admin.from("mingoo_missions_v2").update({ results: avec("envoyee", { envoyee_at: at }), updated_at: at }).eq("id", m.id);
+  const saved=await admin.from("mingoo_missions_v2").update({ results: avec("envoyee", { envoyee_at: at }), updated_at: at }).eq("id", m.id).select("id").maybeSingle();
+  if(!saved.data||saved.error)throw new HttpError(502,"Envoi effectué, statut non enregistré. Ne renvoie pas le message.");
   await log(ws.id, "devis_envoi", `${demandes[index].type === "prospection" ? "Message de prospection" : "Demande de devis"} envoyé à ${demandes[index].fournisseur}`);
   return { envoyee: true, a: msg.to, at };
 }
