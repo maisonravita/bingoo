@@ -68,7 +68,7 @@ export { coutEtape, MESSAGES as PLAFOND_MESSAGES } from "./${S}/plafonds-ia.ts";
 export { rubriques as accueilRubriques, marches as accueilMarches, carte as accueilCarte, pourToi as accueilPourToi, motsProjet as accueilMots, horsExplorer as accueilHors } from "./${S}/explorer-accueil.ts";
 export { videoSansIA as videoSansIARecette } from "./${S}/motion-recettes.ts";
 export { controlerSite } from "./${S}/controle-site.ts";
-export { lireDemande as explorerDemande, cleCache as explorerCle, nettoyer as explorerNettoyer, rechercher as explorerRechercher, explorerSimule } from "./${S}/explorer-v2.ts";
+export { lireDemande as explorerDemande, cleCache as explorerCle, nettoyer as explorerNettoyer, rechercher as explorerRechercher, explorerSimule, adapteAuBudget as explorerBudget } from "./${S}/explorer-v2.ts";
 export { classerSignaux, bilanMatin } from "./${S}/mingoo-missions-v2.ts";
 export { etatConnecteurs, boitePrete, messageDemande, CONNECTEURS } from "./${S}/connecteurs-registre.ts";
 export { envoyerDemande } from "./${S}/mingoo-missions-v2-run.ts";
@@ -1516,6 +1516,19 @@ await test("Explorer accueil : rubriques vérifiées, ordre selon l'objectif, cr
   assert.equal(T.accueilMots(null, "Minuta affiche vos vrais créneaux libres sur une page de réservation."), "minuta créneaux libres page réservation");
   assert.deepEqual(T.accueilMarches([{ categorie: "X", n: 10, part_croissance: 90 }, { categorie: "Y", n: 20, part_croissance: 30 }, { categorie: "Z", n: 40, part_croissance: 30 }]).map((c) => c.categorie), ["Z", "Y"]);
 });
+test("Explorer : un petit budget ne montre pas une entreprise à 223 k$ par mois", () => {
+  const now = new Date("2026-12-14T00:00:00Z");
+  const L = [
+    { nom: "Kitze", domaine: "kitze.io", revenu_30j: 223000, croissance_30j: "+2%", fonde: "2019-01-01" },
+    { nom: "Petit", domaine: "petit.fr", revenu_30j: 4000, croissance_30j: "+40%", fonde: "2025-03-01" },
+    { nom: "Moyen", domaine: "moyen.fr", revenu_30j: 25000, croissance_30j: "+5%", fonde: "2024-06-01" },
+    { nom: "Vieux", domaine: "vieux.fr", revenu_30j: 9000, croissance_30j: "+60%", fonde: "2012-01-01" },
+    { nom: "Futur", domaine: "futur.fr", revenu_30j: 9000, croissance_30j: "+90%", fonde: "2027-06-01" },
+  ];
+  assert.deepEqual(T.explorerBudget(L, 2000, now).map((r) => r.nom), ["Petit", "Moyen"]);
+  assert.equal(T.explorerBudget(L, null, now).length, 5);
+  assert.ok(T.explorerBudget(L, 500000, now).some((r) => r.nom === "Kitze"));
+});
 test("contrôle de site sans IA : constats tirés de la vraie page, rien d'inventé", () => {
   const bonne = `<html><head><title>Boulangerie Martin à Lyon, pain au levain</title><meta name="viewport" content="width=device-width"><meta name="description" content="Boulangerie artisanale à Lyon 3e : pain au levain, viennoiseries, commandes pour vos événements."><meta property="og:image" content="x.jpg"></head><body><h1>Le pain au levain de Lyon</h1><a href="tel:+33478000000">04 78 00 00 00</a><a href="/commande">Commander</a><a href="/mentions-legales">Mentions légales</a>${"<p>texte</p>".repeat(30)}</body></html>`;
   const c = T.controlerSite(bonne, "https://boulangerie-martin.fr/", 800);
@@ -1558,7 +1571,7 @@ await test("explorer v2 : résultat sans source ou hors recherche écarté", () 
 const memoire = () => { const m = new Map(); return { m, cacheLire: async (k) => m.get(k) ?? null, cacheEcrire: async (k, d, r) => { m.set(k, { resultats: r, created_at: new Date("2026-12-12T20:00:00Z").toISOString() }); } }; };
 await test("explorer v2 : cache 7 jours, puis recherche à nouveau", async () => {
   const c = memoire(); let appels = 0;
-  const deps = (now) => ({ ...c, ai: async (p) => { appels++; return T.explorerSimule(p); }, reussites: async () => [{ nom: "Réussite", domaine: "r.fr" }], now: () => new Date(now), simule: true });
+  const deps = (now) => ({ ...c, ai: async (p) => { appels++; return T.explorerSimule(p); }, reussites: async () => [{ nom: "Réussite", domaine: "r.fr", revenu_30j: 3000, croissance_30j: "+10%", fonde: "2025-01-01" }], now: () => new Date(now), simule: true });
   const d = T.explorerDemande({ type: "idees", q: "commerce local Lyon", budget: 3000 });
   const a = await T.explorerRechercher(d, deps("2026-12-12T20:00:00Z"));
   assert.deepEqual([a.resultats.length, a.depuis_cache, a.reussites.length, appels], [1, false, 1, 1]);

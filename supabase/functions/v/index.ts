@@ -150,8 +150,20 @@ Deno.serve(wrap(async (req) => {
         tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 4, user_location: { type: "approximate", country: "FR", timezone: "Europe/Paris" } }] }),
       cacheLire: async (cle) => (await admin.from("explorer_cache_v2").select("resultats, created_at, simule").eq("cle", simule ? `sim|${cle}` : cle).maybeSingle()).data,
       cacheEcrire: async (cle, dd, resultats) => { await admin.from("explorer_cache_v2").upsert({ cle: simule ? `sim|${cle}` : cle, type: dd.type, q: dd.q, resultats, simule, created_at: new Date().toISOString() }); },
-      reussites: async (q) => ((await admin.rpc("explorer_reussites_chercher_v2", { q, lim: 6 })).data ?? []).map((r: any) => ({ nom: r.nom, domaine: r.domaine, categorie: r.categorie, pays: r.pays,
-        fait: r.fait, pour_qui: r.pour_qui, revenu_30j: r.revenu_30j, croissance_30j: r.croissance_30j, source: r.source, verifie_at: r.verifie_at })),
+      reussites: async (q, budget) => {
+        const { horsExplorer } = await import("../_shared/explorer-accueil.ts");
+        const map = (r: any) => ({ nom: r.nom, domaine: r.domaine, categorie: r.categorie, pays: r.pays, fait: r.fait, pour_qui: r.pour_qui,
+          revenu_30j: r.revenu_30j, croissance_30j: r.croissance_30j, source: r.source, verifie_at: r.verifie_at, fonde: r.fonde ?? null });
+        const parMots = ((await admin.rpc("explorer_reussites_chercher_v2", { q, lim: budget == null ? 6 : 40 })).data ?? []).filter((r: any) => !horsExplorer(r)).map(map);
+        if (budget == null) return parMots;
+        // Avec un budget : les entreprises trouvées par les mots, complétées par celles qui ont démarré petit (filtrées ensuite par adapteAuBudget)
+        const plafond = budget <= 5000 ? 30000 : budget <= 20000 ? 100000 : budget <= 100000 ? 400000 : 1e12;
+        const { data } = await admin.from("explorer_reussites_v2").select("nom, domaine, categorie, pays, fait, pour_qui, revenu_30j, croissance_30j, source, verifie_at, fonde")
+          .not("fait", "is", null).gte("revenu_30j", 500).lte("revenu_30j", plafond).gte("fonde", new Date(Date.now() - 4 * 365.25 * 864e5).toISOString().slice(0, 10))
+          .order("revenu_30j", { ascending: false }).limit(60);
+        const vus = new Set(parMots.map((r: any) => r.domaine));
+        return [...parMots, ...(data ?? []).filter((r: any) => !horsExplorer(r) && !vus.has(r.domaine)).map(map)];
+      },
       now: () => new Date(), simule,
     }));
   }
