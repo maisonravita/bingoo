@@ -7,6 +7,15 @@ import { mkdirSync } from "node:fs";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
+import { readFileSync as lireFixture } from "node:fs";
+// Accueil Explorer : extrait réel de explorer_reussites_v2 (13 déc. 2026), passé par la même logique que le serveur
+const { build: esb } = await import("esbuild");
+const sortieAccueil = join(process.cwd(), "node_modules", ".explorer-accueil.mjs");
+await esb({ entryPoints: ["supabase/functions/_shared/explorer-accueil.ts"], bundle: true, format: "esm", platform: "node", outfile: sortieAccueil, logLevel: "error" });
+const { rubriques: rubriquesExplorer, marches: marchesExplorer } = await import(sortieAccueil);
+const accueilExplorer = { rubriques: rubriquesExplorer(JSON.parse(lireFixture(new URL("./explorer-lignes.json", import.meta.url))), "vendre", new Date("2026-12-13")),
+  marches: marchesExplorer([{ categorie: "Immobilier", n: 21, en_croissance: 9, part_croissance: 43 }, { categorie: "Éducation et formation", n: 51, en_croissance: 20, part_croissance: 39 }, { categorie: "CRM et ventes", n: 100, en_croissance: 36, part_croissance: 36 }, { categorie: "Paie et RH", n: 23, en_croissance: 8, part_croissance: 35 }, { categorie: "Gestion de projet", n: 217, en_croissance: 67, part_croissance: 31 }, { categorie: "Réseaux sociaux et contenu", n: 287, en_croissance: 86, part_croissance: 30 }, { categorie: "Marketing et SEO", n: 299, en_croissance: 85, part_croissance: 28 }, { categorie: "Paiement et finance", n: 43, en_croissance: 11, part_croissance: 26 }]),
+  verifie_le: "2026-12-07T06:30:13Z", total: 4528 };
 // Serveur du build avec repli sur index.html (routes de l'application comme /explorer/activite)
 async function servir(dossier) {
   const T = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".webp": "image/webp", ".json": "application/json", ".woff2": "font/woff2" };
@@ -68,6 +77,7 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
     if (p === "/rest/v1/saas_apps") return rep([projet]);
     if (p === "/functions/v1/v/connecteurs") return rep({ connecteurs: [{ id: "gmail", nom: "Gmail", connecte: true }] });
     if (p.startsWith("/storage/v1/object/public/")) return r.continue(); // images publiques (le ciel de Bingoo!)
+    if (p === "/functions/v1/v/explorer-accueil") return rep(accueilExplorer);
     if (p === "/functions/v1/v/compteur") return rep(compteur);
     if (p === "/functions/v1/r/credits") return rep({ solde: 120 });
     if (p.startsWith("/rest/v1/rpc/")) return rep(null);

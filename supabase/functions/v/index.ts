@@ -4,6 +4,7 @@
 //   POST /v/commande    commande de mission depuis l'application { workspace_id, text } (session du membre)
 //   POST /v/compteur    consommation IA du mois et plafonds des missions { workspace_id } (session du membre)
 //   POST /v/demande     modifier, valider ou refuser une demande de devis préparée (session du membre ; aucun envoi ici)
+//   POST /v/explorer-accueil  accueil Explorer calculé sur les revenus vérifiés { workspace_id, categorie?, objectif? }
 //   POST /v/explorer    recherche Explorer { workspace_id, type, q, budget?, lieu? } (session du membre)
 //   POST /v/connecteurs registre et état des connecteurs de l'espace { workspace_id } (session du membre)
 //   POST /v/envoyer     envoie une demande de devis VALIDÉE depuis la boîte du membre { workspace_id, mission_id, index }
@@ -86,6 +87,16 @@ Deno.serve(wrap(async (req) => {
         fait: r.fait, pour_qui: r.pour_qui, revenu_30j: r.revenu_30j, croissance_30j: r.croissance_30j, source: r.source, verifie_at: r.verifie_at })),
       now: () => new Date(), simule,
     }));
+  }
+  if (name === "explorer-accueil") {
+    // Accueil de l'Explorer : calculé sur les revenus vérifiés, sans IA, à chaque visite
+    const { ws } = await requireMember(req, b.workspace_id);
+    const cat = typeof b.categorie === "string" && b.categorie.length <= 60 ? b.categorie : null;
+    const { data, error } = await admin.rpc("explorer_accueil_v2", { cat });
+    if (error) throw new HttpError(500, "Données de l'Explorer indisponibles pour le moment.");
+    const { rubriques, marches } = await import("../_shared/explorer-accueil.ts");
+    const objectif = typeof b.objectif === "string" ? b.objectif : (ws as any).profile?.objectif ?? null;
+    return json({ rubriques: rubriques(data?.lignes ?? [], objectif, new Date()), marches: marches(data?.categories ?? []), verifie_le: data?.verifie_le ?? null, total: data?.total ?? 0, categorie: cat });
   }
   if (name === "connecteurs") {
     const { ws } = await requireMember(req, b.workspace_id);

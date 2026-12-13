@@ -64,6 +64,7 @@ export { directionPhoto } from "./${S}/gen-images.ts";
 export { avancer as missionAvancer } from "./${S}/mingoo-missions-v2-run.ts";
 export { HttpError as HttpErr } from "./${S}/http.ts";
 export { coutEtape, MESSAGES as PLAFOND_MESSAGES } from "./${S}/plafonds-ia.ts";
+export { rubriques as accueilRubriques, marches as accueilMarches, carte as accueilCarte } from "./${S}/explorer-accueil.ts";
 export { lireDemande as explorerDemande, cleCache as explorerCle, nettoyer as explorerNettoyer, rechercher as explorerRechercher, explorerSimule } from "./${S}/explorer-v2.ts";
 export { classerSignaux, bilanMatin } from "./${S}/mingoo-missions-v2.ts";
 export { etatConnecteurs, boitePrete, messageDemande, CONNECTEURS } from "./${S}/connecteurs-registre.ts";
@@ -1421,6 +1422,28 @@ await test("ads : export CSV pour le Gestionnaire de publicités, texte protég�
   assert.deepEqual(["Commander", "Essai gratuit", "Demander un devis", "Découvrir"].map(T.appelMeta), ["SHOP_NOW", "SIGN_UP", "CONTACT_US", "LEARN_MORE"]);
 });
 console.log("Explorer v2");
+
+await test("Explorer accueil : rubriques vérifiées, ordre selon l'objectif, croissance fragile signalée", () => {
+  const now = new Date("2026-12-13T10:00:00Z");
+  const L = [
+    { domaine: "a.com", nom: "A", revenu_30j: 900, g: 300, croissance_30j: "+300%", fonde: "2026-06-01" },
+    { domaine: "b.com", nom: "B", revenu_30j: 50000, g: 12, croissance_30j: "+12%", a_vendre: true, fonde: "2020-01-01" },
+    { domaine: "c.com", nom: "C", revenu_30j: 3000, g: 4571, croissance_30j: "+4571%", fonde: "2026-10-01" },
+    { domaine: "b.com", nom: "B doublon", revenu_30j: 50000, g: 12 },
+    { domaine: "d.com", nom: "D", revenu_30j: 0, g: 80 },
+  ];
+  const r = T.accueilRubriques(L, "idee", now);
+  assert.deepEqual(r.map((x) => x.id), ["montent", "jeunes", "a_vendre", "gros"]);
+  assert.deepEqual(r[0].cartes.map((c) => c.nom), ["A", "B"]); // +4571 % écarté (aberrant), D sans revenu écarté
+  assert.equal(r[0].cartes[0].fragile, true); assert.equal(r[0].cartes[1].fragile, false);
+  assert.deepEqual(r.find((x) => x.id === "jeunes").cartes.map((c) => c.nom), ["C"]); // A < 1 000 $
+  assert.equal(r.find((x) => x.id === "gros").cartes.length, 3); // dédoublonné par domaine
+  assert.deepEqual(T.accueilRubriques(L, "diriger", now).map((x) => x.id)[0], "a_vendre");
+  assert.deepEqual(T.accueilRubriques([], "vendre", now), []); // pas de donnée → pas de rubrique
+  assert.equal("g" in T.accueilCarte(L[0]), false);
+  assert.deepEqual(T.accueilMarches([{ categorie: "X", n: 10, part_croissance: 90 }, { categorie: "Y", n: 20, part_croissance: 30 }, { categorie: "Z", n: 40, part_croissance: 30 }]).map((c) => c.categorie), ["Z", "Y"]);
+});
+
 await test("explorer v2 : demandes validées, même recherche = même clé de cache", () => {
   const d = T.explorerDemande({ type: "fournisseurs", q: "  T-shirts coton BIO  ", budget: "2000", lieu: "Portugal" });
   assert.deepEqual([d.type, d.q, d.budget, d.lieu], ["fournisseurs", "T-shirts coton BIO", 2000, "Portugal"]);
