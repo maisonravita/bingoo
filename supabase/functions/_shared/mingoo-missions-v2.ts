@@ -151,7 +151,7 @@ Réponds uniquement en JSON : {"langue": "...", "objet": "...", "message": "..."
 // ---------------------------------------------------------------- Prospection (lot C11)
 export type Prospect = { nom: string; ville?: string | null; site?: string | null; source: string; email?: string | null; telephone?: string | null; indice?: string | null;
   besoin?: string; priorite?: number; demo_slug?: string | null };
-export type Tarif = { prestation: string; prix: number; mensuel: number; couts: number; marge: number; marge_pct: number; repere: true };
+export type Tarif = { prestation: string; prix: number; mensuel: number; couts: number; marge: number; marge_pct: number; repere: boolean; tva?: number | null; ttc?: number | null };
 /** Repères de prix par défaut, à ajuster par le membre (ce ne sont pas des prix de marché vérifiés). Coûts directs : nom de domaine,
  *  IA de création estimée et temps de finition au taux du membre (0 s'il ne l'a pas donné). */
 export const TARIFS_REPERES: Record<string, { prix: number; mensuel: number; heures: number }> = {
@@ -178,6 +178,13 @@ export function tarifer(prestation: string, opts: { tauxHoraire?: number | null;
   const marge = Math.round((prix - couts) * 100) / 100;
   return { prestation: cle, prix, mensuel: r.mensuel, couts, marge, marge_pct: prix ? Math.round((marge / prix) * 100) : 0, repere: true };
 }
+/** Prix du catalogue du membre pour une prestation (mêmes familles que les repères). null = rien d'assez proche : repère par défaut. */
+export function prixCatalogue(prestation: string, items: { label: string; price: number }[]): { label: string; price: number } | null {
+  const fam = (t: string) => { const n = norm(t); return /refonte/.test(n) ? "refonte" : /boutique|e-?commerce/.test(n) ? "boutique" : /appli/.test(n) ? "appli" : /site|vitrine/.test(n) ? "site" : null; };
+  const f = fam(prestation);
+  const ok = items.filter((i) => i?.label && Number(i.price) > 0 && fam(i.label) === f);
+  return ok.length === 1 ? ok[0] : null; // plusieurs offres de la même famille : ambigu, le membre choisira
+}
 /** Pied obligatoire des messages de prospection (envoi B2B : identification et moyen simple de refuser). */
 export const PIED_PROSPECTION = "\n\nSi vous ne souhaitez plus recevoir de message de ma part, répondez simplement « STOP ».";
 
@@ -190,7 +197,11 @@ export type Veille = { changements: { nom: string; url: string | null; quand: st
 export type PubMeta = { marque: string; accroche: string; format: string; source: string; depuis: string | null; fin: string | null; portee: number | null };
 export type Lecteurs = { radar: (ws: string) => Promise<Signal[]>; espion: (ws: string) => Promise<Veille>; collecter?: (ws: string, kind: "radar" | "espion") => Promise<string>;
   /** Bibliothèque publicitaire officielle de Meta (vide si la clé n'est pas posée). */
-  pubsMeta?: (recherche: string) => Promise<PubMeta[]> };
+  pubsMeta?: (recherche: string) => Promise<PubMeta[]>;
+  /** Catalogue de prix du membre (« Mon catalogue ») et son taux de TVA. */
+  catalogue?: (ws: string) => Promise<{ items: { label: string; price: number; unit?: string | null }[]; tva: number | null }>;
+  /** Adresses qui ont refusé d'être contactées (désinscriptions, prospects « refus ») : jamais de message préparé pour elles. */
+  oppositions?: (ws: string, emails: string[]) => Promise<Set<string>> };
 
 /** Classement sans IA des signaux Radar : score de base, échéance proche, mots de l'objectif retrouvés. */
 export function classerSignaux(signaux: Signal[], objectif: string, now: Date): (Signal & { note: number })[] {
@@ -255,19 +266,31 @@ export async function runStep(m: Mission, step: string, ai: Ai, lire?: Lecteurs)
       return { ok: true, text: `${liste.length} prospects retenus, dont ${forts} sans vrai site.`, results: { prospects: liste } };
     }
     if (step === "tarifer") {
-      const liste = ((r.prospects ?? []) as (Prospect & { prestation: string })[]).map((p) => ({ ...p, tarif: tarifer(p.prestation, { tauxHoraire: (m.params as any).taux_horaire ?? null, prix: (m.params as any).prix ?? null }) }));
-      const total = liste.reduce((n, p) => n + p.tarif.prix, 0);
-      return { ok: true, text: `Tarifs chiffrés (repères à ajuster) : ${total} € HT si tous signent.`, results: { prospects: liste } };
+      // Le catalogue du membre d'abord (ses vrais prix et sa TVA) ; les repères seulement pour ce qu'il n'a pas chiffré
+      const cat = lire?.catalogue ? await lire.catalogue(m.workspace_id).catch(() => null) : null;
+      const liste = ((r.prospects ?? []) as (Prospect & { prestation: string })[]).map((p) => {
+        const item = cat ? prixCatalogue(p.prestation, cat.items) : null;
+        const t = tarifer(p.prestation, { tauxHoraire: (m.params as any).taux_horaire ?? null, prix: item?.price ?? (m.params as any).prix ?? null });
+        const tva = cat?.tva ?? null;
+        return { ...p, tarif: { ...t, prestation: item?.label ?? t.prestation, repere: !item, tva, ttc: tva != null ? Math.round(t.prix * (1 + tva / 100) * 100) / 100 : null } };
+      });
+      const total = liste.reduce((n, p) => n + p.tarif.prix, 0), reperes = liste.filter((p) => p.tarif.repere).length;
+      return { ok: true, text: `Tarifs chiffrés : ${total} € HT si tous signent${reperes ? ` (${reperes} au prix repère, à ajuster : ajoute l'offre dans « Mon catalogue »)` : " (prix de ton catalogue)"}.`, results: { prospects: liste } };
     }
     if (step === "propositions") {
       const demandes = [];
-      for (const p of ((r.prospects ?? []) as (Prospect & { tarif: Tarif })[]).slice(0, voulu)) {
+      const tous = ((r.prospects ?? []) as (Prospect & { tarif: Tarif })[]).slice(0, voulu);
+      const mails = tous.map((p) => String(p.email ?? "").trim().toLowerCase()).filter(Boolean);
+      const refus = lire?.oppositions && mails.length ? await lire.oppositions(m.workspace_id, mails).catch(() => null) : new Set<string>();
+      if (!refus) return { ok: false, text: "Liste des oppositions illisible : aucun message préparé, nouvel essai au prochain passage." };
+      const ecartes = tous.filter((p) => refus.has(String(p.email ?? "").trim().toLowerCase())).length;
+      for (const p of tous.filter((x) => !refus.has(String(x.email ?? "").trim().toLowerCase()))) {
         const d = parseJson<{ objet: string; message: string }>(await ai("propositions", prompts.proposition(cadre, p, p.tarif)));
         if (d?.message) demandes.push({ fournisseur: p.nom, contact: p.email ?? null, langue: "français", objet: d.objet, message: d.message.trim() + PIED_PROSPECTION, statut: "a_valider", type: "prospection" });
       }
-      if (!demandes.length) return { ok: false, text: "Messages non rédigés : nouvel essai au prochain passage." };
+      if (!demandes.length) return ecartes && ecartes === tous.length ? { ok: true, text: "Tous les prospects retenus ont refusé d'être contactés : aucun message préparé." } : { ok: false, text: "Messages non rédigés : nouvel essai au prochain passage." };
       const sansMail = demandes.filter((d) => !d.contact).length;
-      return { ok: true, attente: true, text: `${demandes.length} messages de prospection prêts, en attente de ta validation (rien n'est envoyé)${sansMail ? ` ; ${sansMail} sans e-mail public, à contacter autrement` : ""}.`, results: { demandes } };
+      return { ok: true, attente: true, text: `${demandes.length} messages de prospection prêts, en attente de ta validation (rien n'est envoyé)${sansMail ? ` ; ${sansMail} sans e-mail public, à contacter autrement` : ""}${ecartes ? ` ; ${ecartes} écarté(s) car opposé(s) à la prospection` : ""}.`, results: { demandes } };
     }
   }
   if (step === "cadrer") {
@@ -353,7 +376,7 @@ export function briefing(m: Mission): string {
   if (attente.length) lignes.push(`À valider : ${attente.length} ${m.kind === "prospection" ? "message(s) de prospection rédigé(s)" : "demande(s) de devis rédigée(s)"}. Rien n'est envoyé sans ton accord.`);
   if (m.kind === "prospection" && !m.simulated && ["pause","terminee"].includes(m.state) && r.prospects?.some((p: { tarif?: unknown }) => p.tarif))
     lignes.push("Pour préparer jusqu’à cinq démos privées et offres indicatives, écris « Démos mission "+m.id+" ».");
-  if (m.kind === "prospection" && (r.prospects ?? []).some((p: { tarif?: unknown }) => p.tarif)) lignes.push("Tarifs : repères par défaut, à ajuster avant d'envoyer.");
+  if (m.kind === "prospection" && (r.prospects ?? []).some((p: { tarif?: { repere?: boolean } }) => p.tarif?.repere)) lignes.push("Tarifs : certains sont des repères par défaut, à ajuster avant d'envoyer (ajoute tes offres dans « Mon catalogue »).");
   const dernier = m.journal.at(-1);
   if (dernier) lignes.push(`Dernier passage : ${dernier.text}`);
   return lignes.join("\n");

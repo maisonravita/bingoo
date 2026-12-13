@@ -1,3 +1,4 @@
+import { prospectCards } from "./mingoo-prospect-cards.ts";
 import { presenceReply } from "./mingoo-presence.ts";
 import { auditReply, type StudioFix } from "./mingoo-audit.ts";
 import { discover, registryReport, registryTarget } from "./mingoo-registry.ts";
@@ -96,7 +97,7 @@ async function batch(ws:Workspace,input:string,user?:string,replay=false){
 
 type MissionLead = {
   nom?:string; ville?:string; source?:string;
-  tarif?:{prestation:string;prix:number;couts:number;marge:number;mensuel:number;repere:boolean};
+  tarif?:{prestation:string;prix:number;couts:number;marge:number;mensuel:number;repere:boolean;tva?:number|null;ttc?:number|null};
 };
 
 // Read-only handoff. Never replace mission.results: approvals and deliveries share that JSON.
@@ -112,24 +113,13 @@ async function missionDemos(ws:Workspace,input:string,user?:string,direct=true){
   const leads:MissionLead[]=m.results.prospects.slice(0,12);
   const sector=m.results.cadre?.secteur;
   if(typeof sector!=="string"||!display(sector)) return stop("Secteur de la mission à préciser.");
-  const seen=new Set<string>();
   const creations=[];
   const sections=[];
-  for(const p of leads){
-    const t=p?.tarif;
-    if(!t?.repere||![t.prix,t.couts,t.marge,t.mensuel].every(Number.isFinite)
-      || t.prix<=0||t.couts<0||t.mensuel<0||Math.abs(t.prix-t.couts-t.marge)>0.01
-      ||!["site vitrine","refonte de site","boutique en ligne"].includes(t.prestation)) continue;
-    if(typeof p.nom!=="string"||typeof p.source!=="string") continue;
-    let source;
-    try{source=new URL(p.source);}catch{continue;}
-    if(!["https:","http:"].includes(source.protocol)||source.username||source.password) continue;
-    const name=display(p.nom),city=display(typeof p.ville==="string"?p.ville:""),activity=display(sector);
-    const key=name.toLocaleLowerCase("fr");
-    if(!name||seen.has(key)||/@|https?:|www\./iu.test(name+" "+city+" "+activity)) continue;
+  for(const {name,city,activity,price:t,url,demo} of prospectCards(leads,sector)){
+    if(!demo||!url||!t)continue;
+    const source=new URL(url);
     const {html,creation}=demoContent({name,city,activity});
     if(!demoReady(html)) continue;
-    seen.add(key);
     let link;
     try{link=await download(ws.id,user,html);}
     catch{link="Téléchargement indisponible. Le brief Studio reste disponible.";}
@@ -137,7 +127,7 @@ async function missionDemos(ws:Workspace,input:string,user?:string,direct=true){
     sections.push([
       name+" · "+display(source.hostname)+" · Besoin à confirmer",
       "Démo non officielle · "+link,
-      "Proposition indicative à valider · "+t.prestation+" · "+t.prix+" € HT"+(t.mensuel?" + "+t.mensuel+" €/mois":""),
+      "Proposition indicative à valider · "+display(t.prestation)+" · "+t.prix+" € HT"+(t.mensuel?" + "+t.mensuel+" €/mois":"")+(t.repere?" · prix repère à ajuster":" · prix de ton catalogue"),
       "Interne · Coûts directs estimés "+t.couts+" € · Marge estimée "+t.marge+" €"+(t.marge<0?" · Tarif à revoir avant toute proposition.":"")
     ].join("\n\n"));
     if(creations.length===5) break;

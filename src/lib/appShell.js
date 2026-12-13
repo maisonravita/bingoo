@@ -60,6 +60,10 @@ function assezContraste(coul, vers, fonds, min = 4.6) {
   for (let k = 1; k <= 10 && fonds.some((f) => contraste(c, f) < min); k++) { const a = rgbHex(coul), b = rgbHex(vers); c = "#" + a.map((v, i) => Math.round(v + (b[i] - v) * k / 10).toString(16).padStart(2, "0")).join(""); }
   return c;
 }
+// Lisibilité sur téléphone (banc créatif du 12 déc. : jusqu'à 54 % du texte des SaaS sous 12 px, liens trop petits pour un doigt).
+// Plancher de 12 px pour les tailles arbitraires écrites par l'IA, et cibles de 32 px pour les boutons et les liens de navigation.
+// Les liens qui ont déjà leur propre affichage (classes flex, block…) gardent le leur : la règle ne touche que les liens en ligne.
+const CSS_LISIBILITE = `@media (max-width:640px){[class*="text-[9px]"],[class*="text-[9.5px]"],[class*="text-[10px]"],[class*="text-[10.5px]"],[class*="text-[11px]"],[class*="text-[11.5px]"],[style*="font-size:9px"],[style*="font-size:10px"],[style*="font-size:11px"],[style*="font-size: 10px"],[style*="font-size: 11px"]{font-size:12px!important}button,[role="button"],input[type="submit"],input[type="button"]{min-height:32px;min-width:32px}.gab-taste table th{font-size:12px}:where(nav,header,footer,aside) a{display:inline-flex;align-items:center;min-height:32px}}.bingoo-cta-mobile{position:fixed;left:12px;right:12px;bottom:12px;z-index:60;display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:999px;font-weight:600;font-size:15px;text-decoration:none;background:var(--p-accent,#111827);color:var(--p-accent-ink,#fff);box-shadow:0 6px 20px rgba(0,0,0,.18);transition:opacity .2s,transform .2s}.bingoo-cta-mobile[hidden]{display:none}body:has(.bingoo-cta-mobile:not([hidden]):not(.is-cache)) .bg-badge{bottom:72px!important}.bingoo-cta-mobile.is-cache{opacity:0;transform:translateY(16px);pointer-events:none}@media (min-width:641px){.bingoo-cta-mobile{display:none!important}}`;
 function cssDesign(spec) {
   const c = spec?.design?.couleurs;
   const ok = (x) => (/^#[0-9a-f]{6}$/i.test(x ?? "") ? x : null);
@@ -134,8 +138,9 @@ export function appHtml({ spec, slug, api, token = null, apercu = false, paiemen
   // Capture (vidéo pub) : mêmes données d'exemple que la vérification, aucune requête au serveur
   if (capture) verif = true;
   const boot = { style: styleDe(spec), spec, slug, api, token, apercu, paiement: paiement ?? { actif: false, essai_jours: 14 }, retour, retourPaiement, session, encaisse: !!encaisse, ab: ab ?? { actif: false }, variante, invite, tour, articles, blog, source, ecran, validation, precommande, verif, page, capture, essai, ancre: typeof ancre === "string" && /^[a-z0-9-]{1,40}$/.test(ancre) ? ancre : null, enLigne: !!enLigne };
-  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="bingoo-genre" content="${spec.type === "site" ? "site" : "logiciel"}">
 <title>${String(spec.nom ?? "Mon SaaS").replace(/[<&]/g, "")}</title>
+<script>/* Cadre isolé (sandbox sans same-origin) : lire navigator.serviceWorker lève une erreur dans toutes les créations (banc du 12 déc.). Remplacé par un objet inerte. */try{navigator.serviceWorker}catch(e){try{Object.defineProperty(navigator,"serviceWorker",{configurable:true,value:{controller:null,ready:new Promise(function(){}),register:function(){return Promise.reject(new Error("indisponible"))},getRegistration:function(){return Promise.resolve(undefined)},getRegistrations:function(){return Promise.resolve([])},addEventListener:function(){},removeEventListener:function(){}}})}catch(_){}}</script>
 <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.13/dist/index.global.js"></script>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="${policeUrl(policesDe(spec))}">
 <style>:root{--c:${surBlanc(/^#[0-9a-f]{6}$/i.test(spec.design?.couleurs?.primary ?? "") ? spec.design.couleurs.primary : /^#[0-9a-f]{6}$/i.test(spec.couleur ?? "") ? spec.couleur : "#4F46E5")};--ch:var(--c);--fh:"${policesDe(spec).titres}",ui-sans-serif,system-ui,sans-serif}body{font-family:"${policesDe(spec).police}",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;background:#F8FAFC;color:#0F172A}h1,h2,h3,.fh{font-family:var(--fh)}.menu-fonce [class~="text-slate-600"],.menu-fonce [class~="text-slate-500"]{color:rgba(255,255,255,.72)}.menu-fonce [class~="text-slate-400"]{color:rgba(255,255,255,.55)}.menu-fonce [class~="bg-slate-50"]{background:rgba(255,255,255,.08)}.menu-fonce [class~="border-slate-100"]{border-color:rgba(255,255,255,.12)}.menu-fonce [class~="hover:bg-slate-50"]:hover,.menu-fonce [class~="hover:bg-slate-100"]:hover{background:rgba(255,255,255,.1)}.menu-fonce a{color:inherit}
@@ -149,7 +154,7 @@ export function appHtml({ spec, slug, api, token = null, apercu = false, paiemen
 .fond-sombre input,.fond-sombre select,.fond-sombre textarea{background:#0E1116;color:#F1F5F9;border-color:#2B3240}.fond-sombre [class~="hover:bg-slate-50"]:hover,.fond-sombre [class~="hover:bg-slate-100"]:hover{background:#222836}
 main section{max-width:100%;overflow-x:auto}
 @media (max-width:640px){main table,main thead,main tbody,main tr,main td{display:block;width:100%}main thead{display:none}main tr{border:1px solid rgba(100,116,139,.22)!important;border-radius:14px;margin:0 0 10px;padding:4px 14px}main td{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:7px 0!important;border:0!important;text-align:right;min-height:0}main td:empty{display:none}main table{min-width:0!important;width:100%!important;table-layout:auto!important}main td,main td *{white-space:normal!important}main td>*{min-width:0;max-width:62%;margin-left:auto;text-align:right}main td:first-child>*{max-width:100%;margin-left:0;text-align:left}main td>div,main td>span{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:6px}main td:first-child>div,main td:first-child>span{justify-content:flex-start}main td[data-label]::before{content:attr(data-label);font-size:12px;font-weight:600;color:#64748B;text-align:left;flex-shrink:0;max-width:45%}main td:first-child{font-weight:600;text-align:left}main td:first-child::before{display:none}main .overflow-x-auto{margin-left:0!important;margin-right:0!important;overflow:visible}main section{overflow-x:visible}}@media (max-width:480px){button:not(label button),[role=button]:not(label [role=button]){min-height:44px;min-width:44px}input:not([type=checkbox]):not([type=radio]):not(label input),select{min-height:44px}}.anim{animation:a .18s ease-out}@keyframes barre{from{width:0}to{width:100%}}@keyframes a{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}</style>
-<style>${cssDesign(spec)}${cssTaste(spec)}</style>${(apercu || essai) && !capture ? '<style id="bg-voile">#root{visibility:hidden}</style><script>setTimeout(function(){var v=document.getElementById("bg-voile");if(v)v.remove()},6000)</script>' : ""}</head><body><div id="root"><div style="min-height:100vh;display:grid;place-items:center;color:#94A3B8;font-size:14px">Chargement…</div></div>
+<style>${cssDesign(spec)}${cssTaste(spec)}${CSS_LISIBILITE}</style>${(apercu || essai) && !capture ? '<style id="bg-voile">#root{visibility:hidden}</style><script>setTimeout(function(){var v=document.getElementById("bg-voile");if(v)v.remove()},6000)</script>' : ""}</head><body><div id="root"><div style="min-height:100vh;display:grid;place-items:center;color:#94A3B8;font-size:14px">Chargement…</div></div>
 <script>window.__BOOT=${safe(boot)};</script>
 <script type="module">
 import { h, render, Fragment, Component } from "${PREACT}";
@@ -1217,6 +1222,35 @@ function brancherContact(el) {
     if (/@|\\d{2}[\\s.]?\\d{2}[\\s.]?\\d{2}/.test(txt)) return; // le lien montre lui-même une adresse ou un numéro : traité par nettoyerCoordonnees
     if ((/^(mailto|tel):/i.test(h) || h === "#" || h === "#contact") && CTA_CONTACT.test(txt)) a.setAttribute("href", "#accueil-contact");
   });
+  // Téléphone : si aucun bouton de contact n'est visible dès l'arrivée, un bouton fixe en bas de l'écran mène au formulaire
+  // (banc créatif du 12 déc. : 3 sites sans action visible). Masqué quand le formulaire est à l'écran, jamais sur ordinateur.
+  if (!el.querySelector(".bingoo-cta-mobile")) {
+    const rdv = SITE.demande === "rdv" || SITE.demande === "reservation";
+    const b = document.createElement("a");
+    b.href = "#accueil-contact"; b.className = "bingoo-cta-mobile"; b.hidden = true;
+    b.textContent = rdv ? "Prendre rendez-vous" : "Nous contacter";
+    el.appendChild(b);
+    setTimeout(() => {
+      if (innerWidth > 640) return;
+      // Lisibilité des sites sur téléphone : les modèles ont leurs propres tailles (étiquettes à 10-11 px, boutons à 31 px).
+      // Une passe après l'affichage : texte sous 12 px porté à 12 px, boutons et liens-blocs sous 32 px agrandis.
+      el.querySelectorAll("p, li, span, a, small, label, td, th, dt, dd, figcaption, button").forEach((x) => {
+        if (!(x.textContent || "").trim()) return;
+        const cs = getComputedStyle(x);
+        if (parseFloat(cs.fontSize) < 12) x.style.setProperty("font-size", "12px", "important");
+        if ((x.tagName === "A" || x.tagName === "BUTTON") && cs.display !== "inline") {
+          const r = x.getBoundingClientRect();
+          if (r.height > 0 && r.height < 32) x.style.setProperty("min-height", "32px", "important");
+          if (r.width > 0 && r.width < 32) x.style.setProperty("min-width", "32px", "important");
+        }
+      });
+      const vu = (x) => { const r = x.getBoundingClientRect(); return r.width > 0 && r.top < innerHeight && r.bottom > 0; };
+      if ([...el.querySelectorAll("a[href], button")].some((x) => x !== b && CTA_CONTACT.test(x.textContent || "") && vu(x))) { b.remove(); return; }
+      b.hidden = false; el.style.paddingBottom = "76px";
+      const zone = el.querySelector('[data-bingoo="contact"], [data-bingoo="inscription"]');
+      if (zone && window.IntersectionObserver) new IntersectionObserver((e) => { b.classList.toggle("is-cache", e[0].isIntersecting); }).observe(zone);
+    }, 400);
+  }
 }
 // Jamais d'e-mail ni de téléphone que le gérant n'a pas donnés : ceux du modèle, ou inventés (« 05 59 00 00 00 »).
 // Seuls restent ceux de ses infos (onglet Infos de son espace).

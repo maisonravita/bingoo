@@ -1,3 +1,4 @@
+import { prospectCards } from "../_shared/mingoo-prospect-cards.ts";
 // Fonction « v » : missions Mingoo v2 (travail pendant l'absence du membre).
 //   POST /v/tick        passage programmé toutes les 10 min (clé cron)
 //   POST /v/matin       bilan du matin des missions par e-mail (clé cron, 8 h Paris)
@@ -16,7 +17,7 @@ import { explorerSimule, lireDemande, rechercher, type Demande } from "../_share
 import { MESSAGES, plafondsMission } from "../_shared/plafonds-ia.ts";
 import { avancer, bilanMatinCron, envoyerDemande, missionReply, passage } from "../_shared/mingoo-missions-v2-run.ts";
 import { sendSystem, teamAddress } from "../_shared/mail.ts";
-import { briefing, deciderDemande, exportMeta, limitsFor, missionCommand, type Kind, type Mission } from "../_shared/mingoo-missions-v2.ts";
+import { PIED_PROSPECTION, KINDS, missionCommand, briefing, deciderDemande, exportMeta, limitsFor, type Kind, type Mission } from "../_shared/mingoo-missions-v2.ts";
 
 async function cleCron(req: Request) {
   const { data } = await admin.from("app_secrets").select("value").eq("name", "cron_key").single();
@@ -39,6 +40,54 @@ Deno.serve(wrap(async (req) => {
       if (!to) throw new Error("aucune adresse");
       return sendSystem({ to, subject: sujet, text: texte, fromName: "Mingoo de Bingoo!", key: `missions-matin-${ws.id}-${jour}` });
     }));
+  }
+  if (name === "suivi") {
+    const { ws,userId } = await requireMember(req,b.workspace_id);
+    const table=()=>admin.from("mingoo_missions_v2");
+    const scope={workspace_id:ws.id,user_id:userId,simulated:false};
+    if (b.action!==undefined) {
+      const {action,mission_id,version}=b;
+      if (!["pause","reprendre","arreter"].includes(action) || typeof mission_id!=="string" ||
+          !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(mission_id) ||
+          typeof version!=="string" || !Number.isFinite(Date.parse(version)))
+        throw new HttpError(400,"Commande invalide.");
+      const {data:row,error}=await table().select("state,next_at,ends_at").match({...scope,id:mission_id,updated_at:version}).maybeSingle();
+      if(error) throw new HttpError(503,"Lecture impossible.");
+      const now=new Date().toISOString();
+      if(!row || !(action==="pause"?row.state==="active":action==="reprendre"?row.state==="pause":["active","pause"].includes(row.state)))
+        throw new HttpError(409,"La mission a changé. Actualise le suivi.");
+      if(action==="reprendre" && Date.parse(row.ends_at)<=Date.now()) throw new HttpError(409,"Le délai de cette mission est dépassé.");
+      const state=action==="pause"?"pause":action==="reprendre"?"active":"arretee";
+      // Preserve an existing reservation so a quick resume cannot launch a second worker.
+      const next_at=state==="arretee"?null:state==="pause"?row.next_at:
+        row.next_at && Date.parse(row.next_at)>Date.now()?row.next_at:now;
+      let q=table().update({state,next_at,updated_at:now}).match({...scope,id:mission_id,state:row.state,updated_at:version});
+      q=row.next_at?q.eq("next_at",row.next_at):q.is("next_at",null);
+      const changed=await q.select("id").maybeSingle();
+      if(changed.error||!changed.data) throw new HttpError(409,"Action non confirmée. Actualise le suivi.");
+      return json({state});
+    }
+    const {data,error}=await table().select("*").match(b.mission_id?{...scope,id:String(b.mission_id)}:scope).neq("state","proposee").order("created_at",{ascending:false}).limit(20);
+    if(error) throw new HttpError(503,"Suivi indisponible. Réessaie dans un instant.");
+    const {signature}=await import("../_shared/mail.ts");
+    const {boitePrete}=await import("../_shared/connecteurs-registre.ts");
+    const ready=boitePrete(ws);
+    return json({missions:(data??[]).map(row=>{
+      const m=row as Mission;
+      const config=KINDS[m.kind];
+      const done=new Set(m.journal.filter(e=>e.ok).map(e=>e.step));
+      const prospects=m.kind==="prospection"?prospectCards(Array.isArray(m.results.prospects)?m.results.prospects:[],(m.results.cadre as {secteur?:string})?.secteur):[];
+      return {prospects,id:m.id,version:row.updated_at,title:config.label,objective:m.objective,state:m.state,
+        steps:config.steps.map(key=>({key,done:done.has(key)})),spent:m.spent_eur,max:m.max_eur,
+        messages:Array.isArray(m.results.demandes)?m.results.demandes.map(d=>({
+          fournisseur:d.fournisseur,contact:d.contact,objet:d.objet,message:d.message,statut:d.statut,envoyee_at:d.envoyee_at,
+          pied:d.type==="prospection"?PIED_PROSPECTION:"",
+          signature:signature(ws).trim(),from:ready===true?ws.integrations?.mailbox?.email:null,
+        })):[],
+        end:m.ends_at,history:m.journal.slice(-8).reverse(),report:briefing(m),
+        demos:m.kind==="prospection" && ["pause","terminee"].includes(m.state) &&
+          prospects.some(p=>p.demo)};
+    })});
   }
   if (name === "commande") {
     const { ws, userId } = await requireMember(req, b.workspace_id);
@@ -107,8 +156,8 @@ Deno.serve(wrap(async (req) => {
     return json({ connecteurs: etatConnecteurs(ws as any, urls) });
   }
   if (name === "envoyer") {
-    const { ws } = await requireMember(req, b.workspace_id);
-    return json(await envoyerDemande(ws, String(b.mission_id ?? ""), Number(b.index)));
+    const { ws,userId } = await requireMember(req, b.workspace_id);
+    return json(await envoyerDemande(ws, String(b.mission_id ?? ""), Number(b.index),userId,b.confirmation));
   }
   if (name === "export-pubs") {
     const { ws } = await requireMember(req, b.workspace_id);
@@ -119,13 +168,25 @@ Deno.serve(wrap(async (req) => {
     return json({ fichier: `bingoo-pubs-${String(m.id).slice(0, 8)}.csv`, csv: ex.csv, avertissements: ex.avertissements });
   }
   if (name === "demande") {
-    const { ws } = await requireMember(req, b.workspace_id);
-    const { data: m } = await admin.from("mingoo_missions_v2").select("id, results").eq("id", String(b.mission_id ?? "")).eq("workspace_id", ws.id).maybeSingle();
-    if (!m) throw new HttpError(404, "Mission introuvable");
+    const {ws,userId}=await requireMember(req,b.workspace_id);
+    const scope={id:String(b.mission_id??""),workspace_id:ws.id,user_id:userId,simulated:false};
+    const {data:m}=await admin.from("mingoo_missions_v2").select("results,updated_at,state").match(scope).maybeSingle();
+    if(!m) throw new HttpError(404,"Mission introuvable");
+    const list=m.results?.demandes;
+    if(!Array.isArray(list)||!Number.isInteger(b.index)||!list[b.index])throw new HttpError(400,"Message introuvable.");
+    if(!["pause","terminee","arretee"].includes(m.state)||list.some(d=>d.statut==="envoi")||
+       (b.version!==undefined&&b.version!==m.updated_at))throw new HttpError(409,"Mission modifiée ou occupée. Actualise le suivi.");
+    const d=list[b.index];
+    let message=String(b.message??d.message).trim();
+    if(b.action==="modifier"&&d.type==="prospection"&&!message.endsWith(PIED_PROSPECTION))message+=PIED_PROSPECTION;
+    if(b.action==="modifier"&&(message.length>5000||String(b.objet??"").length>200||/[\r\n]/.test(String(b.objet??""))))
+      throw new HttpError(400,"Vérifie la longueur du message et de l’objet.");
     let demandes;
-    try { demandes = deciderDemande(((m.results as any)?.demandes ?? []), Number(b.index), String(b.action ?? ""), { objet: b.objet, message: b.message }); }
-    catch (e) { throw new HttpError(400, (e as Error).message); }
-    await admin.from("mingoo_missions_v2").update({ results: { ...(m.results as object), demandes }, updated_at: new Date().toISOString() }).eq("id", m.id);
+    try{demandes=deciderDemande(list,b.index,String(b.action??""),{objet:b.objet,message});}
+    catch(e){throw new HttpError(400,(e as Error).message);}
+    const saved=await admin.from("mingoo_missions_v2").update({results:{...m.results,demandes},updated_at:new Date().toISOString()})
+      .match({...scope,updated_at:m.updated_at}).select("id").maybeSingle();
+    if(saved.error||!saved.data)throw new HttpError(409,"Modification non confirmée. Actualise le suivi.");
     return json({ demandes });
   }
   // Bureau : « Travailler pendant X heures » — le clic du membre vaut confirmation (pas de code à recopier).
