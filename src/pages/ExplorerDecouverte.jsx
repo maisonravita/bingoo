@@ -54,12 +54,12 @@ function CarteEntreprise({ c, favori, basculer, lancer }) {
       </div>
       {c.fragile && <p className="mt-1.5 text-[12.5px] text-amber-700">Forte croissance sur un petit revenu : encore fragile.</p>}
       <p className="mt-2 line-clamp-2 min-h-[40px] text-[13.5px] leading-snug text-[#3A4A60]">{c.fait || c.pour_qui || c.categorie || "—"}</p>
-      <div className="mt-2 flex flex-wrap gap-1.5 text-[12px] font-medium">
-        {c.categorie && <span className="rounded-full bg-[#F2F6FC] px-2 py-0.5 text-[#3A4A60]">{c.categorie}</span>}
-        {c.a_vendre && <span className="rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[#92400E]">À vendre</span>}
-        {c.fonde && <span className="rounded-full bg-[#F2F6FC] px-2 py-0.5 text-[#3A4A60]">depuis {new Date(c.fonde).getFullYear()}</span>}
+      <div className="mt-2 flex gap-1.5 overflow-hidden whitespace-nowrap text-[12px] font-medium">
+        {c.categorie && <span className="min-w-0 truncate rounded-full bg-[#F2F6FC] px-2 py-0.5 text-[#3A4A60]">{c.categorie}</span>}
+        {c.a_vendre && <span className="shrink-0 rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[#92400E]">À vendre</span>}
+        {c.fonde && <span className="shrink-0 rounded-full bg-[#F2F6FC] px-2 py-0.5 text-[#3A4A60]">depuis {new Date(c.fonde).getFullYear()}</span>}
       </div>
-      <button onClick={() => lancer(c)} className="mt-auto rounded-lg bg-[#0B1B33] px-3 py-2 text-[13.5px] font-semibold text-white transition active:scale-95 [margin-top:12px]">Lancer ma version avec Mingoo</button>
+      <button onClick={() => lancer(c)} className="mt-3 rounded-lg bg-[#0B1B33] px-3 py-2 text-[13.5px] font-semibold text-white transition active:scale-95">Lancer ma version avec Mingoo</button>
     </article>
   );
 }
@@ -168,7 +168,7 @@ export default function ExplorerDecouverte() {
         <div className="rounded-[22px] border border-[#E3E8F0] bg-white p-4">
           <h2 className="text-[17px] font-semibold text-[#0B1B33]">Des idées selon ton budget</h2>
           <p className="text-[13.5px] text-[#5B6B80]">Mingoo cherche des activités réalistes pour ce montant, avec les pages qui le montrent.</p>
-          <div className="mt-3 flex flex-wrap gap-2">{BUDGETS.map((b) => <button key={b} disabled={occupe} onClick={() => chercher({ type: "idees", q: "Activité rentable à lancer", lieu, budget: String(b) })} className="rounded-xl border border-[#D9E1EC] px-4 py-2.5 text-[15px] font-semibold text-[#0B1B33] transition hover:border-[#1765E8] hover:bg-[#F2F6FC] active:scale-95 disabled:opacity-50">{b.toLocaleString("fr-FR")} €</button>)}</div>
+          <div className="mt-3 grid grid-cols-4 gap-2 sm:flex sm:flex-wrap">{BUDGETS.map((b) => <button key={b} disabled={occupe} onClick={() => chercher({ type: "idees", q: "Activité rentable à lancer", lieu, budget: String(b) })} className="whitespace-nowrap rounded-xl border border-[#D9E1EC] px-2 py-2.5 text-[14.5px] font-semibold text-[#0B1B33] transition sm:px-4 hover:border-[#1765E8] hover:bg-[#F2F6FC] active:scale-95 disabled:opacity-50">{b.toLocaleString("fr-FR")} €</button>)}</div>
         </div>
         <div className="rounded-[22px] border border-[#E3E8F0] bg-white p-4">
           <h2 className="text-[17px] font-semibold text-[#0B1B33]">Mingoo te suggère</h2>
