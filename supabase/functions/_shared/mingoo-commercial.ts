@@ -3,7 +3,7 @@ import { auditReply, type StudioFix } from "./mingoo-audit.ts";
 import { discover, registryReport, registryTarget } from "./mingoo-registry.ts";
 import { admin, type Workspace } from "./core.ts";
 import { blocked, salesDraft } from "./mingoo-sales.ts";
-import { demoContent } from "./mingoo-demo.ts";
+import { demoContent, demoReady } from "./mingoo-demo.ts";
 
 const help="Écris « Démo et offre pour NOM | OFFRE | 1 » ou remplace NOM par une activité et une ville, par exemple « restaurant à Lyon ». Utilise « Mon catalogue » pour retrouver tes tarifs.";
 export function parseDemo(input:string){
@@ -15,6 +15,7 @@ export function parseDemo(input:string){
 }
 const display=(s:string)=>String(s||"").replace(/[<>\[\]*_\x60\\#\u202a-\u202e]/gu," ").replace(/\s+/gu," ").trim().slice(0,100);
 async function download(w:string,u:string,html:string){
+  if(!demoReady(html)) throw Error("Démo non conforme");
   const bytes=new TextEncoder().encode(html);
   const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),x=>x.toString(16).padStart(2,"0")).join("");
   const storage=admin.storage.from("mingoo-pj"),path=w+"/"+u+"/demos/"+hash+".txt";
@@ -129,9 +130,7 @@ async function missionDemos(ws:Workspace,input:string,user?:string,direct=true){
     const key=name.toLocaleLowerCase("fr");
     if(!name||seen.has(key)||/@|https?:|www\./iu.test(name+" "+city+" "+activity)) continue;
     const {html,creation}=demoContent({name,city,activity});
-    if(!html.includes("Démonstration non officielle")||!html.includes('name="viewport"')
-      ||!html.includes('href="#parcours"')||!html.includes('id="parcours"')
-      ||/<(?:script|form|iframe)\b/iu.test(html)) continue;
+    if(!demoReady(html)) continue;
     seen.add(key);
     let link;
     try{link=await download(ws.id,user,html);}

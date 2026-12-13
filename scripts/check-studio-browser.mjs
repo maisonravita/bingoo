@@ -21,23 +21,33 @@ if(!html.includes("<body>STUDIO_MEMORY_OK</body>"))throw Error(html.slice(0,480)
 console.log("Studio memory OK");
 
 const generated=await build({entryPoints:["supabase/functions/_shared/mingoo-demo.ts"],bundle:true,format:"esm",write:false});
-const {demoContent}=await import("data:text/javascript;base64,"+Buffer.from(generated.outputFiles[0].contents).toString("base64"));
-const demo=demoContent({name:"Crousty One",activity:"Restauration",city:"Paris"}).html;
+const {demoContent,demoReady}=await import("data:text/javascript;base64,"+Buffer.from(generated.outputFiles[0].contents).toString("base64"));
+for(const [width,height,name] of [[320,568,"Atelier"+"x".repeat(90)],[390,740,"Crousty One"],[834,900,"Atelier de Lyon"],[1440,900,"Crousty One"]]){
+const demo=demoContent({name,activity:"Restauration",city:"Paris"}).html;
+if(!demoReady(demo)||demoReady(demo.replace('id="parcours"','id="absent"'))||demoReady(demo.replace('</body>','<form></form></body>')))throw Error("Contrôle HTML");
 if(!demo.includes("script") && demo.includes("default-src 'none'")){
   const probe=`<script>
-    document.querySelector("a").click();
+    const button=document.querySelector("a");
+    const box=button.getBoundingClientRect();
+    const readable=[...document.querySelectorAll("header span,small,p,summary,a,footer")].every(e=>parseFloat(getComputedStyle(e).fontSize)>=14);
+    const targets=[...document.querySelectorAll("summary,a")].every(e=>e.getBoundingClientRect().height>=44);
+    const topOK=box.top>=0 && box.bottom<=innerHeight;
+    button.click();
     document.querySelectorAll("summary")[1].click();
     if(location.hash==="#parcours" && document.querySelectorAll("details[open]").length===2 &&
-      document.documentElement.scrollWidth<=innerWidth)document.body.dataset.result="DEMO_OK";
+      document.documentElement.scrollWidth<=innerWidth && readable && targets && topOK){
+      document.querySelector('a[href="#debut"]').click();
+      if(location.hash==="#debut")parent.postMessage("DEMO_OK:"+innerWidth,"*");
+    }
   </script>`;
   writeFileSync(join(dir,"demo.html"),demo.replace("default-src 'none';","default-src 'none'; script-src 'unsafe-inline';").replace("</body>",probe+"</body>"));
-  for(const width of [390,834,1440]){
-    const doc=execFileSync("google-chrome",["--headless","--disable-gpu","--disable-background-networking","--window-size="+width+",900","--user-data-dir="+join(dir,"profile"),"--dump-dom","file://"+join(dir,"demo.html")],{encoding:"utf8",timeout:30000});
-    if(!doc.includes('data-result="DEMO_OK"'))throw Error("Demo "+width);
+  writeFileSync(join(dir,"frame.html"),'<script>onmessage=e=>document.body.dataset.result=e.data</script><iframe width="'+width+'" height="'+height+'" src="demo.html"></iframe>');
+    const doc=execFileSync("google-chrome",["--headless","--disable-gpu","--disable-background-networking","--window-size=1600,1100","--virtual-time-budget=1500","--user-data-dir="+join(dir,"profile"),"--dump-dom","file://"+join(dir,"frame.html")],{encoding:"utf8",timeout:30000});
+    if(!doc.includes('data-result="DEMO_OK:'+width+'"'))throw Error("Demo "+width);
     console.log("Demo Chrome OK",width);
-  }
 }else throw Error("Démo autonome attendue");
 
+}
 const {mesuresParcours}=await import("./mesures-parcours.mjs");
 const avant='<div style="width:700px"><input><a href="#offre">Offre</a></div>';
 const apres='<div id="offre" style="max-width:100%"><label>Nom<input></label><a href="#offre">Offre</a></div>';
@@ -77,3 +87,35 @@ writeFileSync(join(dir,"reprise.html"),`<!doctype html><body><script src="repris
 const resumed=execFileSync("google-chrome",["--headless","--disable-gpu","--disable-background-networking","--user-data-dir="+join(dir,"profile"),"--dump-dom","file://"+join(dir,"reprise.html")],{encoding:"utf8",timeout:30000});
 if(!resumed.includes("<body>REPRISE_OK</body>"))throw Error(resumed.slice(-300));
 console.log("Reprise Chrome OK : aperçu conservé, double clic mutualisé, accès isolé");
+
+// Exercise the same template conversion used by the Studio before saving the site.
+const bundleSite=await build({entryPoints:["supabase/functions/_shared/site-depuis-modele.ts"],bundle:true,format:"esm",write:false});
+const {specDepuisModele}=await import("data:text/javascript;base64,"+Buffer.from(bundleSite.outputFiles[0].contents).toString("base64"));
+const formSection='<section id="message"><div data-bingoo="contact"></div></section>';
+function convertSite(action,contact=formSection){
+  const sections=[{id:"hero",html:'<section id="hero"><h1>Mon projet</h1>'+action+'</section>'},{id:"message",html:contact}];
+  const model={nom:"Exemple",site:{page:{sections}}};
+  return specDepuisModele(model,{id:"fixture"},{nom:"Atelier"},new Map()).site.page.sections.map(s=>s.html).join("");
+}
+const inherited='<a class="cta" href="mailto:test@example.invalid"><span>test@example.invalid</span></a>';
+const phone="<a href='tel:+33000000000'>Appeler</a>";
+const clean=convertSite(inherited+phone);
+if(/example.invalid|33000000000|mailto:|tel:/i.test(clean))throw Error("Coordonnées héritées du modèle");
+if(/href=/i.test(convertSite(inherited+phone,"")))throw Error("Lien sans destination");
+if(convertSite('<a href="#message">Écrire</a>').match(/href="#message"/g)?.length!==1)throw Error("Contact en double");
+if(convertSite("",formSection+formSection).includes('href="#message"'))throw Error("Destination ambiguë");
+for(const [width,html] of [[320,convertSite("")],[390,clean],[834,convertSite(phone)],[1440,convertSite(inherited)]]){
+  const check=`<script>
+    const a=document.querySelector('a[href="#message"]');
+    if(a && a.getBoundingClientRect().height>=44 && parseFloat(getComputedStyle(a).fontSize)>=16 &&
+       document.documentElement.scrollWidth<=innerWidth){
+      a.click();
+      if(document.querySelector(':target [data-bingoo="contact"]'))parent.postMessage('CONTACT:'+innerWidth,'*');
+    }
+  </script>`;
+  writeFileSync(join(dir,"site.html"),'<!doctype html><meta charset="utf-8">'+html+check);
+  writeFileSync(join(dir,"contact.html"),'<script>onmessage=e=>document.body.dataset.result=e.data</script><iframe width="'+width+'" height="700" src="site.html"></iframe>');
+  const doc=execFileSync("google-chrome",["--headless","--disable-gpu","--disable-background-networking","--virtual-time-budget=1200","--window-size=1600,900","--user-data-dir="+join(dir,"profile"),"--dump-dom","file://"+join(dir,"contact.html")],{encoding:"utf8",timeout:30000});
+  if(!doc.includes('data-result="CONTACT:'+width+'"'))throw Error("Contact Studio "+width);
+  console.log("Contact Studio Chrome OK",width);
+}
