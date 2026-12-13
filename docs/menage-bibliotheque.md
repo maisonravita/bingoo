@@ -20,7 +20,15 @@ les sauvegardes du dimanche étaient ignorées depuis au moins le 22 nov. (accè
 | `saas_visibilite`, `saas_releves`, `saas_pages`, `saas_evenements`, `saas_emails`, `saas_pubs`, `saas_histoires`, `saas_vitrine`, `saas_vues`, `saas_suivis`, `saas_favoris` | ≈ 22 Mo | clés étrangères vers `saas` |
 | vue matérialisée `saas_choix` | 18 Mo | parcours « Trouver mon SaaS » |
 | `saas_niches_cache`, vues `saas_liste`, `saas_public` | < 1 Mo | `Explorer.jsx`, `MonSaas.jsx` |
-| `saas` : garder seulement les lignes liées à `saas_projets` | ≈ 165 Mo libérés | `saas_projets.saas_id` (projets des membres) |
+| `saas` : garder les lignes liées à `saas_projets` **et** celles des entreprises de `explorer_reussites_v2` (≈ 4 500, voir plus bas) | ≈ 150 Mo libérés | `saas_projets.saas_id` (projets des membres), Explorer v3 |
+
+## Mise à jour du 13 déc. 2026 (Explorer v3)
+
+L'Explorer v3 lit la table `saas` pour les entreprises aux revenus vérifiés : `trustmrr` (captures, revenus jour par jour, équipe,
+paiement), `image`, `revenu_suspect`, `vignette_sombre` / `vignette_lue_at` (robot `explorer-vignettes`), `description`, `cible`, `prix_affiche`.
+Fonctions concernées : `explorer_accueil_v3`, `explorer_accueil_v3c` (cache), `explorer_fiche_v2`. Garder aussi `saas_decortique` (fiche)
+et `explorer_accueil_cache`. Les robots `explorer-vignettes` (mercredi) et ceux qui alimentent `explorer_reussites_v2` / `saas.trustmrr`
+ne font pas partie des robots à arrêter. Avant toute suppression, vérifier : `select count(*) from explorer_reussites_v2 r join saas s using (domaine)`.
 
 ## À garder
 

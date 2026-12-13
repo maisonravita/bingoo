@@ -38,9 +38,20 @@ await etape("Bilan de santé de la base", async () => {
   const j = await r.json();
   const sante = TOKEN ? (typeof j[0].r === "string" ? JSON.parse(j[0].r) : j[0].r) : j;
   const { checks } = sante;
+  // Crédit Anthropic épuisé (marqueur posé par core.ts quand l'API répond « credit balance ») : cause connue, pas une panne du code.
+  // Le contrôle « L'IA répond » passe alors en avertissement, daté ; une autre panne de l'IA reste un échec.
+  let epuise = null;
+  if (TOKEN && checks.some((c) => !c.ok && /IA répond/.test(c.nom))) {
+    const q = await fetch("https://api.supabase.com/v1/projects/fbsjbnnmzazylmquzryo/database/query", { method: "POST", headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" },
+      body: JSON.stringify({ query: "select value from public.app_secrets where name = 'ia_credit_epuise_at'" }) }).catch(() => null);
+    const v = q?.ok ? (await q.json())?.[0]?.value : null;
+    if (v && !Number.isNaN(Date.parse(v))) epuise = new Date(v);
+  }
   for (const c of checks) {
     const l = `${c.nom}${c.valeur != null ? ` (${c.valeur})` : ""}`;
-    if (c.ok) console.log(`   · ok  ${l}`); else if (c.grave) throw new Error(`KO ${l}`); else { avert.push(l); console.log(`   · ⚠   ${l}`); }
+    if (c.ok) console.log(`   · ok  ${l}`);
+    else if (epuise && /IA répond/.test(c.nom)) { const m = `${l} : crédit Anthropic épuisé depuis le ${epuise.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}, à recharger`; avert.push(m); console.log(`   · ⚠   ${m}`); }
+    else if (c.grave) throw new Error(`KO ${l}`); else { avert.push(l); console.log(`   · ⚠   ${l}`); }
   }
 });
 
