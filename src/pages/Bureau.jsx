@@ -339,6 +339,7 @@ export default function Bureau() {
         onPaste={(e) => { const f = [...(e.clipboardData?.files ?? [])]; if (f.length) { e.preventDefault(); ajouterFichiers(f); } }}
         placeholder={choix?.aide ?? (petit ? "Demande à Mingoo…" : "Demande n'importe quoi à Mingoo : créer, chercher, trouver des clients… Glisse aussi des fichiers ou des images.")}
         className="block max-h-[240px] min-h-[72px] w-full resize-none border-0 bg-transparent px-3 py-2.5 text-[17.5px] leading-snug text-[#0B1B33] outline-none placeholder:text-[#8A96A8]" />
+      {(()=>{const raw=texte.match(/https?:\/\/[^\s<>"']+/i)?.[0];if(!raw)return null;try{const u=new URL(raw);if(!["https:","http:"].includes(u.protocol)||u.username||u.password)return null;return <section className="mx-3 mb-3 overflow-hidden rounded-2xl border border-[#D9E1EC] bg-white"><div className="flex items-center justify-between gap-2 p-3"><strong className="truncate">{u.hostname}</strong><a href={u.href} target="_blank" rel="noopener noreferrer" className="shrink-0 text-blue-700 underline">Ouvrir ↗</a></div><iframe title={"Aperçu de "+u.hostname} src={u.href} loading="lazy" referrerPolicy="no-referrer" sandbox="" className="h-[min(48vh,420px)] w-full border-t bg-white"/><p className="p-2 text-xs text-slate-600">Si le site bloque l’aperçu, ouvre-le dans un nouvel onglet.</p></section>}catch{return null}})()}
       <div className="flex flex-wrap items-center gap-1.5 px-1">
         <input ref={refFichier} type="file" multiple accept={ACCEPT} className="hidden" onChange={(e) => { if (e.target.files?.length) ajouterFichiers(e.target.files); e.target.value = ""; }} />
         <input ref={refImage} type="file" multiple accept="image/*" className="hidden" onChange={(e) => { if (e.target.files?.length) ajouterFichiers(e.target.files); e.target.value = ""; }} />
@@ -547,7 +548,7 @@ export default function Bureau() {
 
   // ----------------------------------------------------------------- Téléphone
   if (petit) return (
-    <div className="flex w-full flex-col gap-3 pb-4 pt-2">{styles}
+    <div className="relative z-0 flex w-full flex-col gap-3 pb-4 pt-2">{styles}<div aria-hidden className="pointer-events-none fixed inset-0 -z-10" style={{background:fond}}/>
       {debutant ? <section className="relative overflow-hidden rounded-[24px] p-4" style={{ background: fond }}><div className="absolute inset-0 bg-gradient-to-b from-[#0B3F8F]/25 to-[#0B3F8F]/35" aria-hidden /><div className="relative">{premierPas(true)}</div></section> : <>
       <section className="relative overflow-hidden rounded-[24px] p-4" style={{ background: fond }}>
         <div className="absolute inset-0 bg-gradient-to-b from-[#0B3F8F]/25 to-[#0B3F8F]/35" aria-hidden />
@@ -573,7 +574,7 @@ export default function Bureau() {
   // ----------------------------------------------------------------- Ordinateur
   return (
     <div className="flex w-full flex-col py-3">{styles}
-      <div className="relative flex min-h-[calc(100vh-24px)] flex-col overflow-hidden rounded-[28px] border border-white/40 shadow-[0_30px_80px_-50px_rgba(0,30,80,.6)]" style={{ background: fond }}>
+      <div className="relative z-0 flex min-h-[calc(100vh-24px)] flex-col overflow-hidden rounded-[28px] border border-white/40 shadow-[0_30px_80px_-50px_rgba(0,30,80,.6)]" style={{ background: fond }}>
         <div className="absolute inset-0 bg-gradient-to-b from-[#0B3F8F]/20 via-transparent to-[#0B3F8F]/30" aria-hidden />
         {debutant ? <div className={`relative flex flex-1 flex-col p-4 ${court ? "gap-3 sm:p-4" : "gap-5 sm:p-5"}`}>
           <div className={`flex flex-1 items-center ${court ? "py-1" : "py-6"}`}>{premierPas(false)}</div>
