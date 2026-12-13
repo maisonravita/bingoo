@@ -57,7 +57,7 @@ function ApercuSite({ texte, analyser, creerVersion, projetLie, modifierProjet, 
       <div className="flex flex-wrap items-center justify-between gap-2 p-3">
         <strong className="min-w-0 flex-1 truncate">{url.hostname}</strong>
         <div className="flex shrink-0 items-center gap-3">
-          <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={() => analyser(url.href)} className="rounded-lg border border-[#D9E1EC] bg-white px-3 py-2 text-sm font-semibold text-[#0B1B33] hover:bg-slate-50">Analyser cette page</button>{projetExistant ? <button type="button" onClick={() => modifierProjet(url.href, projetExistant)} className="rounded-lg bg-[#1765E8] px-3 py-2 text-sm font-semibold text-white hover:bg-[#1256c9]">Modifier mon site dans le Studio</button> : <button type="button" onClick={() => creerVersion(url.href)} className="rounded-lg bg-[#1765E8] px-3 py-2 text-sm font-semibold text-white hover:bg-[#1256c9]">Créer ma version dans Bingoo</button>}</div>
+          <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={() => analyser(url.href)} className="rounded-lg border border-[#D9E1EC] bg-white px-3 py-2 text-sm font-semibold text-[#0B1B33] hover:bg-slate-50">Analyser cette page</button>{projetExistant === undefined ? <button type="button" disabled className="rounded-lg bg-[#D9E1EC] px-3 py-2 text-sm font-semibold text-[#5B6B80]" aria-live="polite">Vérification du projet…</button> : projetExistant ? <button type="button" onClick={() => modifierProjet(url.href, projetExistant)} className="rounded-lg bg-[#1765E8] px-3 py-2 text-sm font-semibold text-white hover:bg-[#1256c9]">Modifier mon site dans le Studio</button> : <button type="button" onClick={() => creerVersion(url.href)} className="rounded-lg bg-[#1765E8] px-3 py-2 text-sm font-semibold text-white hover:bg-[#1256c9]">Créer ma version dans Bingoo</button>}</div>
           <a href={url.href} target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-blue-700 underline">Ouvrir ↗</a>
         </div>
       </div>
@@ -276,7 +276,7 @@ export default function Bureau() {
 
   const versMingoo = (t, pieces = []) => { try { localStorage.setItem("bingoo-mingoo-attente", JSON.stringify({ texte: t, pieces, at: Date.now() })); } catch { /* stockage indisponible */ } nav("/explorer/mingoo"); };
   const trouverProjetPourUrl = (url) => {
-    if (!Array.isArray(projets)) return null;
+    if (!Array.isArray(projets)) return undefined;
     return projets.find((p) => {
       if (p.domaine && p.domaine_statut === "actif") {
         try {
