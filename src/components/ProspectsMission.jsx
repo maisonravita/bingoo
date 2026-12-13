@@ -1,3 +1,4 @@
+import {offer,withOffer} from "../lib/offreMission.js";
 import {useState} from "react";
 import {demoContent,demoReady} from "../../supabase/functions/_shared/mingoo-demo.ts";
 
@@ -7,11 +8,13 @@ const btn="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm fon
 function Preview({p,openStudio,disabled}){
   const {html,creation}=demoContent({name:p.name,city:p.city,activity:p.activity});
   if(!demoReady(html))return <p role="alert">Aperçu indisponible. Le chiffrage reste consultable.</p>;
-  function download(){
+  function download(combined){
+    const documentHtml=combined?withOffer(html,p):html;
+    if(!demoReady(documentHtml))return;
     const a=document.createElement("a");
-    const url=URL.createObjectURL(new Blob([html],{type:"text/html;charset=utf-8"}));
+    const url=URL.createObjectURL(new Blob([documentHtml],{type:"text/html;charset=utf-8"}));
     a.href=url;
-    a.download="demo-"+p.name.replace(/[^a-z0-9-]+/ig,"-")+".html";
+    a.download=(combined?"offre-demo-":"demo-")+p.name.replace(/[^a-z0-9-]+/ig,"-")+".html";
     a.click();
     setTimeout(()=>URL.revokeObjectURL(url),30000);
   }
@@ -20,7 +23,8 @@ function Preview({p,openStudio,disabled}){
       className="h-[45dvh] w-full rounded-xl border border-slate-200 bg-white"/>
     <p className="text-xs text-slate-600">Démo non officielle. Le Studio reprend le brief pour une création distincte.</p>
     <div className="flex flex-wrap gap-2">
-      <button type="button" className={btn} onClick={download}>Télécharger le HTML</button>
+      <button type="button" className={btn} onClick={()=>download(false)}>Télécharger le HTML</button>
+      {p.price&&<button type="button" className={btn} onClick={()=>download(true)}>Télécharger l’offre avec la démo</button>}
       <button type="button" disabled={disabled} onClick={()=>openStudio(creation)} className="min-h-11 rounded-xl bg-blue-700 px-3 text-sm font-semibold text-white disabled:opacity-50">Ouvrir le brief dans le Studio</button>
     </div>
   </div>;
@@ -30,9 +34,7 @@ function Prospect({p,canDemo,openStudio,disabled}){
   const [preview,setPreview]=useState(false);
   const [feedback,setFeedback]=useState("");
   const t=p.price;
-  const proposal=t&&["Proposition pour "+p.name,"Prestation proposée · "+t.prestation,
-    "Tarif indicatif · "+money(t.prix)+" HT"+(t.mensuel?" + "+money(t.mensuel)+" par mois":""),
-    "Périmètre, délais et conditions à convenir ensemble."].join("\n");
+  const proposal=offer(p);
   async function copy(){
     try{await navigator.clipboard.writeText(proposal);setFeedback("Proposition copiée sans les chiffres internes.");}
     catch{setFeedback("Copie indisponible. Sélectionne le texte de la proposition.");}
