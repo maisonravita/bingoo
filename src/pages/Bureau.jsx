@@ -1,3 +1,4 @@
+import TravailMingoo,{CompteurMission} from "../components/TravailMingoo";
 import {useLocation} from "react-router-dom";
 import {firstText} from "../lib/premierDepart.js";
 import {relevantLead} from "../lib/parcoursCommercial.js";
@@ -104,7 +105,12 @@ export default function Bureau() {
   const nav = useNavigate();
   const toast = useToast();
   const { ws, session, reload } = useWs();
-  const [missions, setMissions] = useState([]), [compteur, setCompteur] = useState(null), [projets, setProjets] = useState(null), [connecteurs, setConnecteurs] = useState(null);
+  const owner=JSON.stringify([ws.id,session.user.id]);
+  const seq=useRef(0);
+  const [snapshot,record]=useState(null);
+  const missions=useMemo(()=>snapshot?.owner===owner?snapshot.rows:[],[snapshot,owner]);
+  const stale=snapshot?.owner===owner&&snapshot.failed;
+  const [compteur, setCompteur] = useState(null), [projets, setProjets] = useState(null), [connecteurs, setConnecteurs] = useState(null);
   const [projetId, setProjetId] = useState(() => lireProjetChoisi(ws.id));
   const arrival=useLocation();
   const fond=ws?.profile?.apparence==="uni"?"#102b53":CIEL;
@@ -144,11 +150,16 @@ export default function Bureau() {
   const refBarre = useRef(null), refDock = useRef(null), refPanneau = useRef(null), refZone = useRef(null), refFichier = useRef(null), refImage = useRef(null);
 
   const charger = useCallback(() => {
-    supabase.from("mingoo_missions_v2").select("id, kind, objective, state, steps_done, max_steps, spent_eur, max_eur, journal, results, created_at, updated_at")
-      .eq("workspace_id", ws.id).neq("state", "attente").order("updated_at", { ascending: false }).limit(30)
-      .then(({ data }) => setMissions(data ?? []), () => {});
+    const n=++seq.current;
+    const failure=()=>{if(n===seq.current)record(old=>({...old,owner,rows:old?.owner===owner?old.rows:[],failed:true}))};
+    supabase.from("mingoo_missions_v2").select("id, kind, objective, state, steps_done, max_steps, spent_eur, max_eur, next_at, journal, results, created_at, updated_at")
+      .eq("workspace_id", ws.id).eq("user_id",session.user.id).eq("simulated",false).neq("state", "attente").order("updated_at", { ascending: false }).limit(30)
+      .then(({data,error})=>{
+        if(error||!Array.isArray(data))return failure();
+        if(n===seq.current)record({owner,rows:data,failed:false,stamp:new Date().toISOString()});
+      },failure);
     fn("v/compteur", { workspace_id: ws.id }).then(setCompteur, () => setCompteur(null));
-  }, [ws.id]);
+  }, [ws.id,owner,session.user.id]);
   useEffect(() => { charger(); const t = setInterval(charger, 30000); return () => clearInterval(t); }, [charger]);
   useEffect(() => {
     supabase.from("saas_apps").select("id, slug, statut, at, domaine, domaine_statut, spec->nom, spec->type, spec->pitch, spec->site->metier").eq("workspace_id", ws.id).not("statut", "in", "(remplace,retire)")
@@ -172,7 +183,7 @@ export default function Bureau() {
     return {
       prospects: tous("prospects"), fournisseurs: tous("fournisseurs"), pistes,
       valider: tous("demandes").filter((d) => d.statut === "a_valider"), envoyes: tous("demandes").filter((d) => d.statut === "envoyee").length,
-      enCours: missions.filter((m) => ["active", "pause"].includes(m.state)), finies: missions.filter((m) => ["terminee", "arretee"].includes(m.state)),
+      enCours: missions.filter((m) => ["active", "pause"].includes(m.state)), finies: missions.filter((m) => ["terminee", "arretee", "echec"].includes(m.state)),
       absence: { prospects: n(recents, "prospects"), propositions: n(recents, "demandes", (d) => d.statut === "a_valider"), fournisseurs: n(recents, "fournisseurs"), pistes: n(recents, "opportunites") + n(recents, "signaux") },
     };
   }, [missions, depuis]);
@@ -181,7 +192,7 @@ export default function Bureau() {
   const heures = pasPossibles[Math.min(pas, pasPossibles.length - 1)] ?? 1;
   const comprises = compteur?.missions?.comprises !== false;
   const choix = raccourci ? { id: raccourci, ...RACCOURCIS[raccourci] } : null;
-  const travaille = r.enCours.some((m) => m.state === "active");
+  const travaille = !stale && r.enCours.some((m) => m.state === "active");
 
   // Le bonjour : des phrases humaines, et seulement avec des faits réels
   const meta = session?.user?.user_metadata ?? {};
@@ -206,7 +217,7 @@ export default function Bureau() {
     if (a.propositions) faits.push(`préparé ${pl(a.propositions, "proposition", "propositions")}`);
     const lignes = [];
     if (faits.length) lignes.push(`J'ai ${faits.length > 1 ? faits.slice(0, -1).join(", ") + " et " + faits.at(-1) : faits[0]} pendant ton absence.`);
-    else if (r.enCours.length) lignes.push(`Je travaille sur ${pl(r.enCours.length, "mission", "missions")} : les résultats arrivent à droite au fur et à mesure.`);
+    else if (r.enCours.length) lignes.push(stale?"Dernier relevé disponible.":travaille?"Tu peux suivre mes actions dans le journal.":"Tes missions sont en pause.");
     if (suggestion && a.pistes && new Date(suggestion.m.updated_at).getTime() > depuis) lignes.push(`Une opportunité mérite particulièrement ton attention : « ${visible.titre} ».`);
     return lignes;
   })();
@@ -419,8 +430,8 @@ export default function Bureau() {
         {onglet === "cours" && (r.enCours.length ? r.enCours.map((m) => (
           <Carte key={m.id} ton={m.state === "pause" ? "#64748B" : "#1765E8"} etiquette={m.state === "pause" ? "En pause" : "En cours"} quand={ilya(m.updated_at)}>
             <p className="text-[15px] font-semibold leading-snug text-[#0B1B33]">{m.objective}</p>
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#E3E8F0]" role="progressbar" aria-valuenow={m.steps_done} aria-valuemax={m.max_steps} aria-label="Progression"><div className={`h-full rounded-full transition-all duration-700 ${m.state === "pause" ? "bg-[#94A3B8]" : "bg-[#1765E8]"}`} style={{ width: `${Math.min(100, Math.round((m.steps_done / Math.max(1, m.max_steps)) * 100))}%` }} /></div>
-            <p className="mt-1.5 line-clamp-2 text-[14px] text-[#5B6B80]">Étape {m.steps_done}/{m.max_steps} · {eur(m.spent_eur)} sur {eur(m.max_eur)} · {m.journal?.at(-1)?.text ?? "démarrage au prochain passage (10 min au plus)"}</p>
+            <CompteurMission mission={m}/>
+            <p className="mt-1.5 line-clamp-2 text-[14px] text-[#5B6B80]">{eur(m.spent_eur)} sur {eur(m.max_eur)} · {m.journal?.at(-1)?.text ?? "démarrage au prochain passage (10 min au plus)"}</p>
             <div className="mt-2 flex gap-2">
               {m.state === "active" ? <button disabled={occupe} onClick={() => agir("piloter", { mission_id: m.id, op: "pause" }, "Mission en pause.")} className="rounded-lg border border-[#D9E1EC] px-3 py-1.5 text-[14.5px] font-semibold text-[#0B1B33] disabled:opacity-50">Pause</button>
                 : <button disabled={occupe} onClick={() => agir("piloter", { mission_id: m.id, op: "reprendre" }, "Mission reprise.")} className="rounded-lg bg-[#0B1B33] px-3 py-1.5 text-[14.5px] font-semibold text-white disabled:opacity-50">Reprendre</button>}
@@ -429,7 +440,7 @@ export default function Bureau() {
           </Carte>)) : <div className="rounded-2xl border border-dashed border-[#D9E1EC] p-4 text-[14.5px] text-[#3A4A60]">Aucune mission en cours. Choisis « Trouver des clients » ou « Trouver des fournisseurs » sous la barre de Mingoo.</div>)}
         {onglet === "termine" && (r.finies.length ? r.finies.slice(0, 8).map((m) => {
           const res = m.results ?? {}, bilan = [res.prospects?.length && pl(res.prospects.length, "prospect", "prospects"), res.fournisseurs?.length && pl(res.fournisseurs.length, "fournisseur", "fournisseurs"), res.demandes?.length && pl(res.demandes.length, "message", "messages"), res.pubs?.length && pl(res.pubs.length, "publicité", "publicités")].filter(Boolean).join(" · ");
-          return <Carte key={m.id} ton={m.state === "arretee" ? "#64748B" : "#0F766E"} etiquette={m.state === "arretee" ? "Arrêtée" : "Terminée"} quand={ilya(m.updated_at)}>
+          return <Carte key={m.id} ton={m.state==="echec"?"#B45309":m.state === "arretee" ? "#64748B" : "#0F766E"} etiquette={m.state==="echec"?"En échec":m.state === "arretee" ? "Arrêtée" : "Terminée"} quand={ilya(m.updated_at)}>
             <p className="text-[15px] font-semibold leading-snug text-[#0B1B33]">{m.objective}</p>
             {bilan && <p className="text-[14.5px] text-[#3A4A60]">{bilan}</p>}
             <button onClick={() => nav("/explorer/activite")} className="mt-2 rounded-lg border border-[#D9E1EC] px-3 py-1.5 text-[14.5px] font-semibold text-[#0B1B33]">Voir le bilan</button>
@@ -455,6 +466,7 @@ export default function Bureau() {
     {phrases.length ? phrases.map((p, i) => <p key={i} className={classeTexte}>{p}</p>)
       : <p className={classeTexte}>{obj ? { idee: "Cherchons ensemble ce que tu pourrais lancer.", creer: nomProjet ? `On continue ${nomProjet} ?` : "Qu'est-ce qu'on crée aujourd'hui ?", vendre: "On va te trouver des clients.", diriger: "Voyons ce qui fait avancer ton entreprise aujourd'hui." }[objectif] : "Qu'est-ce qu'on fait aujourd'hui ?"}</p>}
     {demandePrenom}
+    <TravailMingoo key={owner} missions={[...r.enCours.filter(m=>m.state==="active"),...r.enCours.filter(m=>m.state==="pause"),...r.finies]} refresh={charger} failed={stale} stamp={snapshot?.stamp} activity={()=>nav("/explorer/activite")}/>
     {aDesResultats && <button onClick={() => { setOnglet("traiter"); refPanneau.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }} className="mt-2 rounded-full bg-white/90 px-4 py-1.5 text-[14px] font-semibold text-[#0B1B33] shadow-sm hover:bg-white">Voir mes résultats →</button>}
   </>;
   const logo = (taille) => (
