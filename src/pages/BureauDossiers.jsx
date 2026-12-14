@@ -8,7 +8,7 @@ const action = "inline-flex items-center justify-center rounded-xl bg-[#0B1B33] 
 const panneau = "rounded-[22px] bg-white/95 p-5 text-[#0B1B33] shadow-[0_24px_60px_-30px_rgba(0,30,80,.6)] sm:p-7";
 const rubriques = { clientele: "Clientèle", fonctionnalites: "Fonctionnalités", ecrans: "Écrans", tarifs: "Tarifs", differenciation: "Différenciation" };
 
-export default function BureauDossiers({ workspace, fond, projets, projet, changerProjet, outils, ouvrirStudio }) {
+export default function BureauDossiers({ workspace, fond, debutant, projets, projet, changerProjet, outils, ouvrirStudio }) {
   const [rows, setRows] = useState(null);
   const [erreur, setErreur] = useState(false);
   const [essai, setEssai] = useState(0);
@@ -23,6 +23,8 @@ export default function BureauDossiers({ workspace, fond, projets, projet, chang
           .select("id,origine,reference,concept,clientele,fonctionnalites,ecrans,tarifs,differenciation,created_at")
           .eq("workspace_id", workspace).order("created_at", { ascending: false }).limit(50);
         if (error) throw error;
+        // Compte tout neuf sans dossier : les premiers pas de Mingoo (Bureau habituel) restent l'accueil
+        if (actif && !(data ?? []).length && debutant) return outils();
         if (actif) setRows(data ?? []);
       } catch { if (actif) setErreur(true); }
     })();

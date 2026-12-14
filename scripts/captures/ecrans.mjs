@@ -85,6 +85,7 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
     if (p.startsWith("/auth/v1/user")) return rep(user);
     if (p.startsWith("/auth/v1/")) return rep({ access_token: "demo", refresh_token: "demo", expires_in: 3600, user });
     if (p === "/rest/v1/workspaces") return rep([ws]);
+    if (p === "/rest/v1/dossiers_projet") return rep(vide ? [] : [{ id: "6e8de17c-6f5b-478b-ab46-3bb59cbf76e0", origine: "explorer", reference: "redak.io", concept: "Une équipe qui écrit, illustre et anime le LinkedIn des indépendants français.", clientele: "Consultants et coachs indépendants", fonctionnalites: "", ecrans: "", tarifs: "29 € par mois, sans engagement", differenciation: "Pensé pour les indépendants français", created_at: "2026-12-14T22:25:08Z" }]);
     if (p === "/rest/v1/mingoo_missions_v2") return rep(vide ? [] : missions);
     if (p === "/rest/v1/saas_apps") { const n = vide ? 0 : 1; return r.request().method() === "HEAD" ? r.fulfill({ status: 200, headers: { "content-range": `*/${n}`, "access-control-allow-origin": "*", "access-control-expose-headers": "content-range" }, body: "" }) : r.fulfill({ status: 200, contentType: "application/json", headers: { "content-range": `0-${n - 1}/${n}`, "access-control-allow-origin": "*", "access-control-expose-headers": "content-range" }, body: JSON.stringify(vide ? [] : [projet]) }); }
     if (p === "/functions/v1/v/connecteurs") return rep({ connecteurs: [
@@ -106,7 +107,7 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
     if (p.startsWith("/rest/v1/rpc/")) return rep(null);
     return rep([]);
   });
-  for (const [ecran, titre] of [["bureau", "Mon entreprise"], ["decouvrir", "Explorer"], ["fiche", "Explorer"], ["integrations", "Ta boîte mail"], ["activite", "Mon activité"], ["premierpas", "Je suis Mingoo"], ["visiteur", "Ton idée"], ["integrationsvide", "Ta boîte mail"], ["recherche", "Mon entreprise"], ["ads", "Mon activité"]]) {
+  for (const [ecran, titre] of [["bureau", "Bureau Mingoo"], ["decouvrir", "Explorer"], ["fiche", "Explorer"], ["integrations", "Ta boîte mail"], ["activite", "Mon activité"], ["premierpas", "Je suis Mingoo"], ["visiteur", "Ton idée"], ["integrationsvide", "Ta boîte mail"], ["recherche", "Bureau Mingoo"], ["ads", "Mon activité"]]) {
     vide = ecran === "premierpas" || ecran === "visiteur" || ecran === "integrationsvide";
     const page = await ctx.newPage();
     const erreurs = []; page.on("pageerror", (e) => erreurs.push(e.message)); page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|ERR_/.test(m.text())) erreurs.push(m.text().slice(0, 300)); });
