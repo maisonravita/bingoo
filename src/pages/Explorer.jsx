@@ -114,6 +114,8 @@ export default function Explorer({ domaine: fixe }) {
     if (d === "applis") return <><Onglets actif="applis" /><Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><ApplisMobiles /></Suspense></>;
     if (["niches", "classement", "marche", "chiffres"].includes(d)) return <><Onglets actif={d} />{d === "niches" ? <Niches /> : d === "classement" ? <Classement /> : d === "marche" ? <Marche /> : <ChiffresSaas />}</>;
     if (d === "lancer") return <Navigate to="/abonnement" replace />;
+    // 15 déc. 2026 : le dossier commun (V7) ouvre le connecteur, y compris en gratuit (la page dit elle-même ce qui demande une offre payante)
+    if (d === "connecteur") return <><Onglets actif="connecteur" /><Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><Connecteur /></Suspense></>;
     if (d.includes(".")) return <FicheApercu domaine={d} />;
     // Compte sans abonnement : son espace (« Mon espace ») (plus l'ancien questionnaire « Tu viens sur Bingoo! pour quoi ? »)
     if (d !== "trouver") return <Navigate to="/explorer/projets" replace />;
