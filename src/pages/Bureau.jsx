@@ -1,4 +1,5 @@
 import { demander } from "./Mingoo";
+import DossierProjet from "../components/DossierProjet";
 import TravailMingoo,{CompteurMission} from "../components/TravailMingoo";
 import {useLocation} from "react-router-dom";
 import {firstText, publicSite} from "../lib/premierDepart.js";
@@ -365,13 +366,16 @@ export default function Bureau() {
   const [compteur, setCompteur] = useState(null), [projets, setProjets] = useState(null), [connecteurs, setConnecteurs] = useState(null);
   const [projetId, setProjetId] = useState(() => lireProjetChoisi(ws.id));
   const arrival=useLocation();
+  const [conceptLens, setConceptLens] = useState("");
   // Business Lens (extension Chrome) : « En faire mon projet » arrive avec ?idee=…, « En parler avec Mingoo » avec ?mingoo=…
   useEffect(() => {
     const q = new URLSearchParams(arrival.search), idee = (q.get("idee") ?? "").trim(), parler = (q.get("mingoo") ?? "").trim();
     if (idee.length >= 12) {
       const s0 = idee.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
       try { localStorage.setItem("bingoo-idee", JSON.stringify({ texte: idee.slice(0, 1000), type: /\b(logiciel|saas|appli|application|plateforme|outil)\b/.test(s0) ? "saas" : "site", at: Date.now(), source: "lens" })); } catch { /* stockage indisponible */ }
-      nav("/explorer/idee", { replace: true });
+      // V7 : le projet Business Lens passe d'abord par le dossier commun (repris par Claude ou ChatGPT) ; « Continuer dans le Studio » mène à la page Idée
+      setConceptLens(idee.slice(0, 8000));
+      nav("/explorer/bureau", { replace: true });
     } else if (["espion", "fournisseurs"].includes(q.get("mission") ?? "") && (q.get("texte") ?? "").trim().length >= 5) {
       // « Surveiller ce concurrent » / « Demander des devis » : la mission est préparée dans la barre, le membre la lance lui-même
       setRaccourci(q.get("mission")); setTexte(String(q.get("texte")).trim().slice(0, 300));
@@ -868,6 +872,12 @@ export default function Bureau() {
           </nav>
   );
 
+  if (conceptLens) return <div className="min-h-full overflow-y-auto px-4 py-8" style={{ background: fond }}><section className="mx-auto max-w-xl rounded-[22px] bg-white/95 p-6 text-[#0B1B33] shadow-[0_24px_60px_-30px_rgba(0,30,80,.6)]">
+    <h1 className="text-xl font-semibold">Mon projet Business Lens</h1>
+    <label className="mt-3 block text-sm font-medium">Concept<textarea rows={5} maxLength={8000} className="mt-1 block w-full rounded-lg border p-2 font-normal" value={conceptLens} onChange={e => setConceptLens(e.target.value)} /></label>
+    <DossierProjet workspace={ws.id} origine="lens" reference="Business Lens" concept={conceptLens} onSaved={id => { setConceptLens(""); nav("/explorer/connecteur?dossier=" + id); }} />
+    <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-[#1765E8]"><button onClick={() => { setConceptLens(""); nav("/explorer/idee"); }}>Continuer dans le Studio</button><button onClick={() => setConceptLens("")}>Retour au Bureau</button></div>
+  </section></div>;
   if (diagnostic) return <DiagnosticSite key={diagnostic} url={diagnostic} workspace={ws.id} fond={fond}
     fermer={() => setDiagnostic("")} clients={trouverClientsSite} publicite={preparerPubliciteSite} />;
 
