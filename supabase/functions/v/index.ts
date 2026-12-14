@@ -9,6 +9,7 @@ import { prospectCards } from "../_shared/mingoo-prospect-cards.ts";
 //   POST /v/explorer-accueil  accueil Explorer calculé sur les revenus vérifiés { workspace_id, categorie?, pays?, anciennete?, revenu_min?, metier?, pitch?, objectif? }
 //   POST /v/explorer-fiche    fiche d'une entreprise vérifiée { workspace_id, domaine }
 //   POST /v/site-controle     contrôle sans IA d'une page publique { workspace_id, url }
+//   POST /v/lens              Business Lens : analyse d'un business depuis l'extension { workspace_id?, url, titre, description, texte, prix[], liens[] }
 //   POST /v/explorer    recherche Explorer { workspace_id, type, q, budget?, lieu? } (session du membre)
 //   POST /v/connecteurs registre et état des connecteurs de l'espace { workspace_id } (session du membre)
 //   POST /v/envoyer     envoie une demande de devis VALIDÉE depuis la boîte du membre { workspace_id, mission_id, index }
@@ -120,6 +121,49 @@ Deno.serve(wrap(async (req) => {
       },
     });
   }
+  if (name === "lens-badge") {
+    // Pastille de Business Lens : le revenu vérifié d'un domaine, s'il est dans l'Explorer. Membre connecté seulement.
+    const jeton = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+    const { data: u } = await admin.auth.getUser(jeton);
+    if (!u?.user) throw new HttpError(401, "Connexion requise");
+    const d = String(b.domaine ?? "").toLowerCase().replace(/^www\./, "").slice(0, 120);
+    if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(d)) return json({ revenu_30j: null });
+    const { data: v } = await admin.from("explorer_reussites_v2").select("revenu_30j, croissance_30j, nom, domaine, fait, pour_qui").eq("domaine", d).maybeSingle();
+    const { horsExplorer } = await import("../_shared/explorer-accueil.ts");
+    return json({ revenu_30j: v && !horsExplorer(v) ? v.revenu_30j : null, croissance_30j: v?.croissance_30j ?? null });
+  }
+  if (name === "lens") {
+    // L'extension n'a pas l'espace sous la main : on prend celui du membre connecté (le premier, comme le reste de Bingoo!)
+    let wsId = String(b.workspace_id ?? "");
+    if (!wsId) {
+      const jeton = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+      const { data: u } = await admin.auth.getUser(jeton);
+      if (!u?.user) throw new HttpError(401, "Connecte-toi sur bingoo.fr, puis rouvre Business Lens.");
+      const { data: m } = await admin.from("members").select("workspace_id").eq("user_id", u.user.id).limit(1).maybeSingle();
+      wsId = String(m?.workspace_id ?? "");
+    }
+    const { ws } = await requireMember(req, wsId);
+    const L = await import("../_shared/business-lens.ts");
+    let page; try { page = L.lirePage(b); } catch (e) { throw new HttpError(400, (e as Error).message); }
+    await quota(ws.id, "business_lens", 40, 1, true);
+    const domaine = new URL(page.url).hostname.replace(/^www\./, "");
+    const { data: v } = await admin.from("explorer_reussites_v2").select("nom, revenu_30j, croissance_30j, fonde, categorie").eq("domaine", domaine).maybeSingle();
+    const constats = L.constatsSansIA(page);
+    const nom = String(v?.nom || page.titre.split(/[|–—:-]/)[0] || domaine).trim().slice(0, 60);
+    let analyse = null, message: string | null = null;
+    const { avecSecours, askJson } = await import("../_shared/core.ts");
+    setAi({ ws: ws.id, feature: "lens", live: true });
+    try {
+      analyse = await avecSecours(async () => L.nettoyerAnalyse(await askJson<any>(L.promptLens(page, constats, v), { maxTokens: 2500 })), () => null, "business lens");
+      if (!analyse) message = "Mingoo n'a pas pu terminer l'analyse détaillée de cette page pour le moment. Voici ce que la page montre.";
+    } catch (e) {
+      if ((e as { status?: number })?.status !== 402) throw e;
+      message = "L'analyse détaillée par Mingoo (modèle économique, forces, budget…) fait partie des offres payantes, dès 9,99 € par mois. Voici ce que la page montre.";
+    }
+    await log(ws.id, "business_lens", domaine);
+    return json({ url: page.url, domaine, nom, verifie: v ? { revenu_30j: v.revenu_30j, croissance_30j: v.croissance_30j, fonde: v.fonde, categorie: v.categorie } : null,
+      constats, analyse, message, sections: L.SECTIONS, brief: L.briefProjet(page, analyse, nom) });
+  }
   if (name === "site-controle") {
     const { ws } = await requireMember(req, b.workspace_id);
     let u: URL;
@@ -150,8 +194,20 @@ Deno.serve(wrap(async (req) => {
         tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 4, user_location: { type: "approximate", country: "FR", timezone: "Europe/Paris" } }] }),
       cacheLire: async (cle) => (await admin.from("explorer_cache_v2").select("resultats, created_at, simule").eq("cle", simule ? `sim|${cle}` : cle).maybeSingle()).data,
       cacheEcrire: async (cle, dd, resultats) => { await admin.from("explorer_cache_v2").upsert({ cle: simule ? `sim|${cle}` : cle, type: dd.type, q: dd.q, resultats, simule, created_at: new Date().toISOString() }); },
-      reussites: async (q) => ((await admin.rpc("explorer_reussites_chercher_v2", { q, lim: 6 })).data ?? []).map((r: any) => ({ nom: r.nom, domaine: r.domaine, categorie: r.categorie, pays: r.pays,
-        fait: r.fait, pour_qui: r.pour_qui, revenu_30j: r.revenu_30j, croissance_30j: r.croissance_30j, source: r.source, verifie_at: r.verifie_at })),
+      reussites: async (q, budget) => {
+        const { horsExplorer } = await import("../_shared/explorer-accueil.ts");
+        const map = (r: any) => ({ nom: r.nom, domaine: r.domaine, categorie: r.categorie, pays: r.pays, fait: r.fait, pour_qui: r.pour_qui,
+          revenu_30j: r.revenu_30j, croissance_30j: r.croissance_30j, source: r.source, verifie_at: r.verifie_at, fonde: r.fonde ?? null });
+        const parMots = ((await admin.rpc("explorer_reussites_chercher_v2", { q, lim: budget == null ? 6 : 40 })).data ?? []).filter((r: any) => !horsExplorer(r)).map(map);
+        if (budget == null) return parMots;
+        // Avec un budget : les entreprises trouvées par les mots, complétées par celles qui ont démarré petit (filtrées ensuite par adapteAuBudget)
+        const plafond = budget <= 5000 ? 30000 : budget <= 20000 ? 100000 : budget <= 100000 ? 400000 : 1e12;
+        const { data } = await admin.from("explorer_reussites_v2").select("nom, domaine, categorie, pays, fait, pour_qui, revenu_30j, croissance_30j, source, verifie_at, fonde")
+          .not("fait", "is", null).gte("revenu_30j", 500).lte("revenu_30j", plafond).gte("fonde", new Date(Date.now() - 4 * 365.25 * 864e5).toISOString().slice(0, 10))
+          .order("revenu_30j", { ascending: false }).limit(60);
+        const vus = new Set(parMots.map((r: any) => r.domaine));
+        return [...parMots, ...(data ?? []).filter((r: any) => !horsExplorer(r) && !vus.has(r.domaine)).map(map)];
+      },
       now: () => new Date(), simule,
     }));
   }

@@ -218,7 +218,7 @@ function DiagnosticSite({ url, workspace, fond, fermer, clients, publicite }) {
   }, [reel, controle, url, workspace]);
   const rapport = reel ? diagnosticReel : controle && {
     resume: controle.resume,
-    perimetre: `Contrôle automatique de la page, sans IA : ${controle.points} points vérifiés sur la vraie page. Les concurrents et les publicités demandent l’analyse complète de Mingoo.`,
+    perimetre: `Contrôle automatique de la page, sans IA : ${controle.points} points vérifiés sur la vraie page.${controle.nonVerifies?.length ? ` Cette page s’affiche par JavaScript : ${controle.nonVerifies.join(", ")} n’ont pas pu être vérifiés.` : ""} Les concurrents et les publicités demandent l’analyse complète de Mingoo.`,
     priorites: controle.aCorriger, pointsForts: controle.ok, conversion: controle.conversion, concurrents: [], publicite: [],
   };
   const [erreur, setErreur] = useState("");
@@ -365,6 +365,22 @@ export default function Bureau() {
   const [compteur, setCompteur] = useState(null), [projets, setProjets] = useState(null), [connecteurs, setConnecteurs] = useState(null);
   const [projetId, setProjetId] = useState(() => lireProjetChoisi(ws.id));
   const arrival=useLocation();
+  // Business Lens (extension Chrome) : « En faire mon projet » arrive avec ?idee=…, « En parler avec Mingoo » avec ?mingoo=…
+  useEffect(() => {
+    const q = new URLSearchParams(arrival.search), idee = (q.get("idee") ?? "").trim(), parler = (q.get("mingoo") ?? "").trim();
+    if (idee.length >= 12) {
+      const s0 = idee.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      try { localStorage.setItem("bingoo-idee", JSON.stringify({ texte: idee.slice(0, 1000), type: /\b(logiciel|saas|appli|application|plateforme|outil)\b/.test(s0) ? "saas" : "site", at: Date.now(), source: "lens" })); } catch { /* stockage indisponible */ }
+      nav("/explorer/idee", { replace: true });
+    } else if (["espion", "fournisseurs"].includes(q.get("mission") ?? "") && (q.get("texte") ?? "").trim().length >= 5) {
+      // « Surveiller ce concurrent » / « Demander des devis » : la mission est préparée dans la barre, le membre la lance lui-même
+      setRaccourci(q.get("mission")); setTexte(String(q.get("texte")).trim().slice(0, 300));
+      nav("/explorer/bureau", { replace: true });
+    } else if (parler.length >= 5) {
+      try { localStorage.setItem("bingoo-mingoo-attente", JSON.stringify({ texte: parler.slice(0, 2000), pieces: [], at: Date.now() })); } catch { /* stockage indisponible */ }
+      nav("/explorer/mingoo", { replace: true });
+    }
+  }, [arrival.search]); // eslint-disable-line react-hooks/exhaustive-deps
   const [diagnostic, setDiagnostic] = useState(() => {
     const premier = arrival.state?.premier;
     return premier?.ws === ws?.id && premier?.user === session?.user?.id ? publicSite(premier.site ?? "") : "";

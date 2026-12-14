@@ -68,7 +68,8 @@ export { coutEtape, MESSAGES as PLAFOND_MESSAGES } from "./${S}/plafonds-ia.ts";
 export { rubriques as accueilRubriques, marches as accueilMarches, carte as accueilCarte, pourToi as accueilPourToi, motsProjet as accueilMots, horsExplorer as accueilHors } from "./${S}/explorer-accueil.ts";
 export { videoSansIA as videoSansIARecette } from "./${S}/motion-recettes.ts";
 export { controlerSite } from "./${S}/controle-site.ts";
-export { lireDemande as explorerDemande, cleCache as explorerCle, nettoyer as explorerNettoyer, rechercher as explorerRechercher, explorerSimule } from "./${S}/explorer-v2.ts";
+export { lirePage as lensPage, constatsSansIA as lensConstats, nettoyerAnalyse as lensNettoyer, briefProjet as lensBrief } from "./${S}/business-lens.ts";
+export { lireDemande as explorerDemande, cleCache as explorerCle, nettoyer as explorerNettoyer, rechercher as explorerRechercher, explorerSimule, adapteAuBudget as explorerBudget } from "./${S}/explorer-v2.ts";
 export { classerSignaux, bilanMatin } from "./${S}/mingoo-missions-v2.ts";
 export { etatConnecteurs, boitePrete, messageDemande, CONNECTEURS } from "./${S}/connecteurs-registre.ts";
 export { envoyerDemande } from "./${S}/mingoo-missions-v2-run.ts";
@@ -1516,6 +1517,43 @@ await test("Explorer accueil : rubriques vérifiées, ordre selon l'objectif, cr
   assert.equal(T.accueilMots(null, "Minuta affiche vos vrais créneaux libres sur une page de réservation."), "minuta créneaux libres page réservation");
   assert.deepEqual(T.accueilMarches([{ categorie: "X", n: 10, part_croissance: 90 }, { categorie: "Y", n: 20, part_croissance: 30 }, { categorie: "Z", n: 40, part_croissance: 30 }]).map((c) => c.categorie), ["Z", "Y"]);
 });
+test("Business Lens : lecture de la page, constats sans IA, analyse remise en forme", () => {
+  assert.throws(() => T.lensPage({ url: "file:///etc/passwd", texte: "x".repeat(200) }));
+  assert.throws(() => T.lensPage({ url: "https://a.fr", texte: "court" }));
+  const p = T.lensPage({ url: "https://www.planity.com/pro?x=1", titre: "Planity Pro | Logiciel de réservation", texte: "Logiciel de réservation pour salons. Essai gratuit 30 jours. Formule Solo 49 € / mois, Formule Équipe 99 € HT / mois. Vos clients réservent en ligne 24h/24. " + "Texte. ".repeat(20),
+    liens: [{ texte: "Essai gratuit", href: "https://www.planity.com/pro/essai" }, { texte: "LinkedIn", href: "https://linkedin.com/company/planity" }, { texte: "Blog", href: "https://www.planity.com/blog" }] });
+  assert.equal(p.url, "https://www.planity.com/pro");
+  const c = T.lensConstats(p);
+  assert.equal(c.modele, "Abonnement, avec essai gratuit");
+  assert.ok(c.prix.some((x) => /49 ?€/.test(x)) && c.prix.some((x) => /99 ?€/.test(x)), JSON.stringify(c.prix));
+  assert.deepEqual(c.actions, ["Essai gratuit"]);
+  assert.ok(c.canaux.includes("LinkedIn") && c.canaux.includes("Blog (référencement)"));
+  const a = T.lensNettoyer({ modele_economique: "Abonnement mensuel par salon", forces: ["Marque connue", 3, ""], budget: { min_eur: 9000, max_eur: 2000, detail: "x" }, produits: [{ nom: "Solo", prix: "49 €" }, { prix: "1 €" }], pirate: "<script>" });
+  assert.deepEqual([a.budget.min_eur, a.budget.max_eur], [2000, 9000]);
+  assert.deepEqual(a.forces, ["Marque connue", "3"]);
+  assert.equal(a.produits.length, 1);
+  assert.equal("pirate" in a, false);
+  assert.equal(T.lensNettoyer({ cible: "x" }), null);
+  assert.match(T.lensBrief(p, a, "Planity"), /inspirée de Planity \(www\.planity\.com\)/);
+  // Page des tarifs du même site ajoutée au texte ; d'un autre site : ignorée. Outils repérés transmis.
+  const t = T.lensPage({ url: "https://a.fr/", texte: "Accueil ".repeat(20), tarifs: "Pro 29 € / mois", page_tarifs: "https://a.fr/tarifs", techno: ["Stripe", "Webflow"] });
+  assert.equal(t.pageTarifs, "https://a.fr/tarifs"); assert.match(t.texte, /29 € \/ mois/); assert.deepEqual(T.lensConstats(t).techno, ["Stripe", "Webflow"]);
+  assert.equal(T.lensPage({ url: "https://a.fr/", texte: "Accueil ".repeat(20), tarifs: "x", page_tarifs: "https://pirate.fr/tarifs" }).pageTarifs, null);
+  assert.equal(T.lensPage({ url: "https://a.fr/", texte: "Une pub pour un logiciel de caisse", mode: "pub" }).pub, true);
+});
+test("Explorer : un petit budget ne montre pas une entreprise à 223 k$ par mois", () => {
+  const now = new Date("2026-12-14T00:00:00Z");
+  const L = [
+    { nom: "Kitze", domaine: "kitze.io", revenu_30j: 223000, croissance_30j: "+2%", fonde: "2019-01-01" },
+    { nom: "Petit", domaine: "petit.fr", revenu_30j: 4000, croissance_30j: "+40%", fonde: "2025-03-01" },
+    { nom: "Moyen", domaine: "moyen.fr", revenu_30j: 25000, croissance_30j: "+5%", fonde: "2024-06-01" },
+    { nom: "Vieux", domaine: "vieux.fr", revenu_30j: 9000, croissance_30j: "+60%", fonde: "2012-01-01" },
+    { nom: "Futur", domaine: "futur.fr", revenu_30j: 9000, croissance_30j: "+90%", fonde: "2027-06-01" },
+  ];
+  assert.deepEqual(T.explorerBudget(L, 2000, now).map((r) => r.nom), ["Petit", "Moyen"]);
+  assert.equal(T.explorerBudget(L, null, now).length, 5);
+  assert.ok(T.explorerBudget(L, 500000, now).some((r) => r.nom === "Kitze"));
+});
 test("contrôle de site sans IA : constats tirés de la vraie page, rien d'inventé", () => {
   const bonne = `<html><head><title>Boulangerie Martin à Lyon, pain au levain</title><meta name="viewport" content="width=device-width"><meta name="description" content="Boulangerie artisanale à Lyon 3e : pain au levain, viennoiseries, commandes pour vos événements."><meta property="og:image" content="x.jpg"></head><body><h1>Le pain au levain de Lyon</h1><a href="tel:+33478000000">04 78 00 00 00</a><a href="/commande">Commander</a><a href="/mentions-legales">Mentions légales</a>${"<p>texte</p>".repeat(30)}</body></html>`;
   const c = T.controlerSite(bonne, "https://boulangerie-martin.fr/", 800);
@@ -1527,6 +1565,13 @@ test("contrôle de site sans IA : constats tirés de la vraie page, rien d'inven
   for (const t of ["Pas prévu pour le téléphone", "Aucune action claire", "Numéro non cliquable", "Page lente", "Pas de mentions légales visibles", "Images sans description"]) assert.ok(titres.includes(t), t);
   assert.ok(d.conversion.some((x) => x.titre === "Numéro non cliquable"));
   assert.equal(/démo/i.test(JSON.stringify(d)), false);
+  // Page affichée par JavaScript : le contenu n'est pas jugé (pas de faux « aucun bouton », « pas de titre »)
+  const spa = `<html><head><title>Boulangerie Martin à Lyon, pain au levain</title><meta name="viewport" content="width=device-width"></head><body><div id="root"></div><script src="/app.js"></script></body></html>`;
+  const e = T.controlerSite(spa, "https://exemple.fr/", 500);
+  const te = e.aCorriger.map((x) => x.titre);
+  for (const t of ["Aucune action claire", "Aucun moyen de contact sur la page", "Pas de titre principal dans le code", "Pas de mentions légales visibles"]) assert.equal(te.includes(t), false, t);
+  assert.ok(e.nonVerifies.includes("le bouton d'action"));
+  assert.match(e.resume, /JavaScript/);
 });
 test("vidéo sans IA : le métier n'est jamais coupé au milieu d'un mot", () => {
   const sc = T.videoSansIARecette("Vidéo pour mon studio de yoga et de méditation, cours débutants le samedi");
@@ -1551,7 +1596,7 @@ await test("explorer v2 : résultat sans source ou hors recherche écarté", () 
 const memoire = () => { const m = new Map(); return { m, cacheLire: async (k) => m.get(k) ?? null, cacheEcrire: async (k, d, r) => { m.set(k, { resultats: r, created_at: new Date("2026-12-12T20:00:00Z").toISOString() }); } }; };
 await test("explorer v2 : cache 7 jours, puis recherche à nouveau", async () => {
   const c = memoire(); let appels = 0;
-  const deps = (now) => ({ ...c, ai: async (p) => { appels++; return T.explorerSimule(p); }, reussites: async () => [{ nom: "Réussite", domaine: "r.fr" }], now: () => new Date(now), simule: true });
+  const deps = (now) => ({ ...c, ai: async (p) => { appels++; return T.explorerSimule(p); }, reussites: async () => [{ nom: "Réussite", domaine: "r.fr", revenu_30j: 3000, croissance_30j: "+10%", fonde: "2025-01-01" }], now: () => new Date(now), simule: true });
   const d = T.explorerDemande({ type: "idees", q: "commerce local Lyon", budget: 3000 });
   const a = await T.explorerRechercher(d, deps("2026-12-12T20:00:00Z"));
   assert.deepEqual([a.resultats.length, a.depuis_cache, a.reussites.length, appels], [1, false, 1, 1]);

@@ -1,0 +1,16 @@
+*{box-sizing:border-box}body{margin:0;width:400px;max-height:600px;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#0B1B33;background:#F5F8FC}
+header{display:flex;align-items:center;gap:10px;padding:12px 14px;background:linear-gradient(135deg,#1765E8,#4F9BFF);color:#fff}header img{width:30px;height:30px;border-radius:8px;background:#fff}
+header b{display:block;font-size:15px}header span{font-size:12px;opacity:.85}
+main{padding:14px}.doux{color:#5B6B80;font-size:13px}.carte{background:#fff;border:1px solid #E3E8F0;border-radius:14px;padding:12px;margin-top:10px}
+h1{font-size:17px;margin:0}h2{font-size:13.5px;margin:0 0 6px}ul{margin:0;padding-left:18px}li{margin:3px 0}
+.bouton{display:block;width:100%;border:0;border-radius:12px;padding:11px 12px;font-weight:600;font-size:14px;cursor:pointer;margin-top:8px}
+.plein{background:#0B1B33;color:#fff}.bleu{background:#1765E8;color:#fff}.clair{background:#fff;color:#0B1B33;border:1px solid #D9E1EC}
+.pastille{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600;background:#EAF7EE;color:#15803D;margin-top:6px}
+.note{background:#FFF7E6;border:1px solid #FDE2B3;border-radius:12px;padding:10px;font-size:13px;margin-top:10px}.erreur{color:#B42318}
+.prix{display:flex;flex-wrap:wrap;gap:6px}.prix span{background:#F2F6FC;border-radius:8px;padding:2px 8px;font-size:12.5px}
+.chargement{display:flex;align-items:center;gap:10px}.rond{width:18px;height:18px;border-radius:50%;border:2px solid #D9E1EC;border-top-color:#1765E8;animation:t 1s linear infinite}@keyframes t{to{transform:rotate(360deg)}}
+body{width:auto;max-height:none;min-height:100vh}
+.ligne{display:flex;gap:8px}.ligne .bouton{flex:1}
+.histo button{display:block;width:100%;text-align:left;background:#fff;border:1px solid #E3E8F0;border-radius:10px;padding:8px 10px;margin-top:6px;cursor:pointer;font:inherit}
+.histo small{color:#5B6B80}.techno span{display:inline-block;background:#EEF2FF;color:#3730A3;border-radius:8px;padding:2px 8px;font-size:12.5px;margin:3px 4px 0 0}
+a.lien{color:#1765E8;cursor:pointer;text-decoration:underline;font-size:13px}

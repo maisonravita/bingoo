@@ -11,15 +11,33 @@ export type TypeExplorer = "idees" | "marches" | "fournisseurs" | "tendances";
 export const TYPES: TypeExplorer[] = ["idees", "marches", "fournisseurs", "tendances"];
 export const CACHE_JOURS = 7;
 export type Demande = { type: TypeExplorer; q: string; budget: number | null; lieu: string | null };
-export type Reussite = { nom: string; domaine: string; categorie: string | null; pays: string | null; fait: string | null; pour_qui: string | null; revenu_30j: number | null; croissance_30j: string | null; source: string | null; verifie_at: string | null };
+export type Reussite = { nom: string; domaine: string; categorie: string | null; pays: string | null; fait: string | null; pour_qui: string | null; revenu_30j: number | null; croissance_30j: string | null; source: string | null; verifie_at: string | null; fonde?: string | null };
 export type Deps = {
   ai: (prompt: string, sources: string[]) => Promise<string>;
   cacheLire: (cle: string) => Promise<{ resultats: unknown[]; created_at: string; simule?: boolean } | null>;
   cacheEcrire: (cle: string, d: Demande, resultats: unknown[]) => Promise<void>;
-  reussites: (q: string) => Promise<Reussite[]>;
+  reussites: (q: string, budget?: number | null) => Promise<Reussite[]>;
   now: () => Date;
   simule?: boolean;
 };
+
+/** Entreprises vérifiées qu'on peut raisonnablement viser avec ce budget (13 déc. 2026 : « 2 000 € » montrait une entreprise
+ *  à 223 k$ par mois). Petit budget : des entreprises jeunes au revenu modeste mais réel, qui ont démarré petit ; les plus
+ *  rapides d'abord. Sans budget : la liste reste telle quelle. */
+export function adapteAuBudget(liste: Reussite[], budget: number | null | undefined, now = new Date()): Reussite[] {
+  if (budget == null || !Number.isFinite(budget)) return liste;
+  const plafond = budget <= 5000 ? 30000 : budget <= 20000 ? 100000 : budget <= 100000 ? 400000 : Infinity;
+  const ans = budget <= 20000 ? 4 : budget <= 100000 ? 8 : Infinity;
+  const depuis = now.getTime() - ans * 365.25 * 864e5;
+  const pct = (x: string | null) => { const n = parseFloat(String(x ?? "").replace(",", ".")); return Number.isFinite(n) ? n : -Infinity; };
+  return liste.filter((r) => {
+    const rev = Number(r.revenu_30j);
+    if (!Number.isFinite(rev) || rev < 500 || rev > plafond) return false;
+    if (ans === Infinity) return true;
+    const f = Date.parse(String(r.fonde ?? ""));
+    return Number.isFinite(f) && f >= depuis && f <= now.getTime();
+  }).sort((a, b) => pct(b.croissance_30j) - pct(a.croissance_30j));
+}
 
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
 
@@ -69,7 +87,7 @@ const estPanne = (e: unknown) => { const s = (e as { status?: number })?.status;
 /** Recherche Explorer. Ne lève jamais pour une IA indisponible : renvoie ce qui est vrai et le dit. */
 export async function rechercher(d: Demande, deps: Deps) {
   const cle = cleCache(d), now = deps.now();
-  const reussites = d.type === "idees" || d.type === "marches" ? (await deps.reussites(d.q).catch(() => [])).slice(0, 6) : [];
+  const reussites = d.type === "idees" || d.type === "marches" ? adapteAuBudget(await deps.reussites(d.q, d.budget).catch(() => []), d.budget, now).slice(0, 6) : [];
   const enCache = await deps.cacheLire(cle).catch(() => null);
   const frais = enCache && now.getTime() - new Date(enCache.created_at).getTime() < CACHE_JOURS * 864e5;
   const base = { type: d.type, q: d.q, reussites };
@@ -83,7 +101,7 @@ export async function rechercher(d: Demande, deps: Deps) {
   } catch (e) {
     const status = (e as { status?: number })?.status;
     const ancien = enCache ? { resultats: enCache.resultats, actualise_le: enCache.created_at, depuis_cache: true, simule: !!enCache.simule } : { resultats: [], actualise_le: null, depuis_cache: false, simule: false };
-    if (status === 402) return { ...base, ...ancien, message: "La recherche actualisée fait partie des offres payantes. Voici les entreprises aux revenus vérifiés liées à ta recherche." };
+    if (status === 402) return { ...base, ...ancien, message: d.budget != null ? "La recherche actualisée fait partie des offres payantes. Voici des entreprises aux revenus vérifiés, récentes et au revenu modeste : plus proches de ce qu'on lance avec ton budget." : "La recherche actualisée fait partie des offres payantes. Voici les entreprises aux revenus vérifiés liées à ta recherche." };
     if (estPanne(e)) return { ...base, ...ancien, message: enCache ? `Recherche actualisée indisponible pour le moment : résultats du ${enCache.created_at.slice(0, 10)}.` : "Recherche actualisée indisponible pour le moment : réessaie dans quelques minutes." };
     throw e;
   }
