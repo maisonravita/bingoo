@@ -14,6 +14,8 @@ const TYPES = ["texte", "nombre", "montant", "date", "choix", "booleen", "email"
 const snake = (x: unknown, d: string) => String(x ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 30) || d;
 
 export const OUTILS_CONSTRUIRE = [
+  { name: "mes_dossiers", description: "Liste les dossiers de projet du membre (créés depuis l'Explorer ou Business Lens) pour reprendre un projet. Sans argument.", inputSchema: { type: "object", properties: {} } },
+  { name: "ouvrir_dossier", description: "Ouvre un dossier de projet (concept, clientèle, fonctionnalités, écrans, tarifs, différenciation) avant de préparer ou reprendre la construction.", inputSchema: { type: "object", properties: { dossier_id: { type: "string" } }, required: ["dossier_id"] } },
   { name: "guide_construction", description: "À lire EN PREMIER avant de construire un SaaS avec Bingoo! : la marche à suivre, le format du SaaS, les 12 familles de logiciels et leurs règles d'interface, le kit de composants (ui.*, useCollection, email, pdf, ia…) et les règles de qualité. Sans argument.", inputSchema: { type: "object", properties: {} } },
   { name: "preparer_saas", description: "Le dossier pour lancer sa propre version d'un SaaS du catalogue Bingoo! : ce que fait le produit d'origine, ses fonctions relevées sur ses pages publiques, ses prix, sa famille probable et le guide de cette famille. À appeler après avoir choisi un SaaS (chercher_saas, fiche_saas).", inputSchema: { type: "object", properties: { saas_id: { type: "string", description: "Identifiant du SaaS d'origine (champ id de chercher_saas) ou adresse de son site (ex. notion.so)" } }, required: ["saas_id"] } },
   { name: "creer_saas", description: "Crée le SaaS du membre dans Bingoo! (brouillon hébergé) : nom ORIGINAL, accroche, famille, couleur, collections de données, écrans et pages publiques. Compte comme une construction de l'abonnement. Ensuite, écrire chaque écran avec ecrire_ecran : le SaaS se met en ligne tout seul quand le dernier écran est écrit.", inputSchema: { type: "object", properties: {
@@ -104,6 +106,15 @@ const colDe = (c: any, i: number) => ({
 });
 
 export async function appelerConstruire(wsId: string, nom: string, a: any) {
+  if (nom === "mes_dossiers" || nom === "ouvrir_dossier") {
+    const liste = nom === "mes_dossiers";
+    if (!liste && !/^[0-9a-f-]{36}$/i.test(String(a?.dossier_id ?? ""))) throw new Error("Identifiant de dossier invalide.");
+    const requete = admin.from("dossiers_projet").select(liste ? "id, origine, reference, concept, created_at" : "*").eq("workspace_id", wsId);
+    const { data, error } = liste ? await requete.order("created_at", { ascending: false }).limit(50) : await requete.eq("id", a.dossier_id).maybeSingle();
+    if (error) throw new Error("Impossible de lire les dossiers de cet espace.");
+    if (!liste && !data) throw new Error("Ce dossier n'existe pas dans ton espace.");
+    return liste ? { dossiers: data ?? [] } : data;
+  }
   if (nom === "guide_construction") return { guide: GUIDE() };
 
   if (nom === "mes_saas") {

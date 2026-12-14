@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from "react";
 import {useNavigate} from "react-router-dom";
+import DossierProjet from "./DossierProjet";
 import {brief,draftKey,projectId} from "../lib/briefExplorer.js";
 import {auditKey,storeIdea,resumeJob} from "../lib/repriseStudio";
 
@@ -39,6 +40,7 @@ export default function BriefExplorer({item,scope,workspace,user,close}){
     <label>Format<select className="mb-3 block w-full rounded-xl border p-3" value={kind} onChange={e=>{choose(e.target.value);notify("")}}><option value="site">Site web</option><option value="saas">Logiciel SaaS</option></select></label>
     <label>Mon projet<textarea rows={7} maxLength={1500} className="block w-full rounded-xl border p-3" value={text} onChange={e=>{edit(e.target.value);notify("")}}/></label>
     <p role="status" className="my-2 text-sm">{text.trim().length<10?"Décris ton projet en dix caractères minimum.":status}</p>
+    <DossierProjet workspace={workspace} origine="explorer" reference={item.domaine || item.titre || item.nom || ""} concept={text} onSaved={id => nav("/explorer/connecteur?dossier=" + id)} />
     {item.domaine&&<div className="my-3 rounded-2xl bg-[#EEF5FF] p-3 text-sm">
       <p className="font-semibold">Pour une version fidèle à ce concept : ton IA construit, Bingoo! met en ligne.</p>
       <p className="mt-1">Claude, ChatGPT ou Le Chat lisent la fiche de {item.nom||item.domaine} dans Bingoo! et construisent ta version écran par écran.</p>
