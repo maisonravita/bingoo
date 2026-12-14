@@ -23,13 +23,13 @@ export default function BureauDossiers({ workspace, fond, debutant, projets, pro
           .select("id,origine,reference,concept,clientele,fonctionnalites,ecrans,tarifs,differenciation,created_at")
           .eq("workspace_id", workspace).order("created_at", { ascending: false }).limit(50);
         if (error) throw error;
-        // Compte tout neuf sans dossier : les premiers pas de Mingoo (Bureau habituel) restent l'accueil
-        if (actif && !(data ?? []).length && debutant) return outils();
         if (actif) setRows(data ?? []);
       } catch { if (actif) setErreur(true); }
     })();
     return () => { actif = false; };
   }, [workspace, essai]);
+  // Compte tout neuf sans dossier : les premiers pas de Mingoo (Bureau habituel) restent l'accueil
+  useEffect(() => { if (debutant && rows?.length === 0) outils(); }, [debutant, rows]); // eslint-disable-line react-hooks/exhaustive-deps
   const dossier = rows?.find(d => d.id === id) || rows?.[0];
   const titre = d => d.reference || d.concept.slice(0, 60);
   return <div className="min-h-full overflow-y-auto px-4 py-6 sm:py-8" style={{ background: fond }}>
