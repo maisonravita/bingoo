@@ -1,3 +1,4 @@
+import BureauDossiers from "./BureauDossiers";
 import { demander } from "./Mingoo";
 import DossierProjet from "../components/DossierProjet";
 import TravailMingoo,{CompteurMission} from "../components/TravailMingoo";
@@ -366,6 +367,7 @@ export default function Bureau() {
   const [compteur, setCompteur] = useState(null), [projets, setProjets] = useState(null), [connecteurs, setConnecteurs] = useState(null);
   const [projetId, setProjetId] = useState(() => lireProjetChoisi(ws.id));
   const arrival=useLocation();
+  const [outilsOuverts, setOutilsOuverts] = useState(false);
   const [conceptLens, setConceptLens] = useState("");
   // Business Lens (extension Chrome) : « En faire mon projet » arrive avec ?idee=…, « En parler avec Mingoo » avec ?mingoo=…
   useEffect(() => {
@@ -881,6 +883,10 @@ export default function Bureau() {
   if (diagnostic) return <DiagnosticSite key={diagnostic} url={diagnostic} workspace={ws.id} fond={fond}
     fermer={() => setDiagnostic("")} clients={trouverClientsSite} publicite={preparerPubliciteSite} />;
 
+  // 15 déc. 2026 (V7) : accueil sur le dossier actif ; « Parler à Mingoo · mes outils » ouvre le Bureau habituel
+  if (!outilsOuverts && !raccourci && !texte.trim() && !arrival.state?.premier) return <BureauDossiers
+    key={ws.id + ":" + session?.user?.id} workspace={ws.id} fond={fond} projets={projets} projet={projet} changerProjet={changerProjet}
+    outils={() => setOutilsOuverts(true)} ouvrirStudio={() => { choisirProjet(ws.id, projet.id); nav("/explorer/atelier"); }} />;
   // ----------------------------------------------------------------- Téléphone
   if (petit) return (
     <div className="relative z-0 flex w-full flex-col gap-3 pb-4 pt-2">{styles}<div aria-hidden className="pointer-events-none fixed inset-0 -z-10" style={{background:fond}}/>
