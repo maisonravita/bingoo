@@ -12,7 +12,7 @@ const minus = (t) => { const s = String(t ?? "").trim(); return s ? s[0].toLower
 // Chaque angle : une manière éprouvée de présenter un logiciel. Les textes ne reprennent que ce que le membre a écrit.
 const ANGLES = [
   { id: "probleme", nom: "Le problème", cta: "En savoir plus", f: (s) => ({ accroche: `Encore ${minus(s.cible) ? "à tout gérer à la main ?" : "des heures perdues ?"}`, texte: `${s.pitch} Essaie ${s.nom} dès aujourd'hui.` }) },
-  { id: "benefice", nom: "Le bénéfice", cta: "Essayer", f: (s) => ({ accroche: coupe(s.slogan || s.pitch, 40), texte: `${s.pitch}${s.cible ? ` Pensé pour ${minus(s.cible)}.` : ""}` }) },
+  { id: "benefice", nom: "Le bénéfice", cta: "Essayer", f: (s) => ({ accroche: coupe(s.slogan || s.pitch, 60), texte: `${s.pitch}${s.cible ? ` Pensé pour ${minus(s.cible)}.` : ""}` }) },
   { id: "atout", nom: "L'atout", cta: "Découvrir", f: (s) => s.atouts[0] ? ({ accroche: coupe(s.atouts[0].titre, 40), texte: `${s.atouts[0].texte} ${s.nom}, c'est ${minus(s.slogan || s.pitch)}` }) : null },
   { id: "liste", nom: "Trois raisons", cta: "Essayer", f: (s) => s.atouts.length >= 3 ? ({ accroche: `3 raisons de passer à ${s.nom}`, texte: s.atouts.slice(0, 3).map((a) => `✓ ${a.titre}`).join("\n") }) : null },
   { id: "prix", nom: "L'offre", cta: "S'inscrire", f: (s) => s.prix ? ({ accroche: `${s.nom} dès ${s.prix}`, texte: `${s.pitch} Sans engagement : tu arrêtes quand tu veux.` }) : null },
@@ -45,7 +45,7 @@ export function kitDuMois(spec, date = new Date()) {
   return {
     titre: `Kit pubs de ${MOIS[date.getMonth()]} ${date.getFullYear()}`,
     couleur: s.couleur, nom: s.nom,
-    pubs: choisis.map(({ a, p }, i) => ({ id: `${a.id}-${graine}`, angle: a.nom, cta: a.cta, format: FORMATS[(graine + i) % 2], accroche: coupe(p.accroche, 40), texte: coupe(p.texte, 280),
+    pubs: choisis.map(({ a, p }, i) => ({ id: `${a.id}-${graine}`, angle: a.nom, cta: a.cta, format: FORMATS[(graine + i) % 2], accroche: coupe(p.accroche, 60), texte: coupe(p.texte, 280),
       video: [p.accroche, coupe(s.pitch, 90), `${s.nom} · ${a.cta}`] })),
   };
 }
