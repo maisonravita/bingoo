@@ -1,100 +1,172 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
+import CompanyLogo from "../components/CompanyLogo";
+import { resumeFr } from "../lib/angle";
 import Logo from "../components/Logo";
 import GrilleOffres from "../components/GrilleOffres";
 
-// bingoo.fr sans compte : comme ChatGPT déconnecté, dans le ciel de Bingoo!.
-// Aucun appel IA avant inscription (29 nov. 2026, Jean : format gratuit à 0 €) : le premier message est gardé,
-// le compte est créé, puis Mingoo y répond tout de suite dans l'espace du membre.
+// Accueil public V7. Le message reste en attente jusqu'à la création du compte :
+// aucune génération ni analyse payante depuis cette page.
 export const CLE_ATTENTE = "bingoo-mingoo-attente";
-const CIEL = "url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/1c733c20-b282-410b-b2f3-73868a74d9ce.jpg) center 40% / cover, #1E7FD6";
-const NUAGES = "linear-gradient(rgba(246,250,255,.5), rgba(246,250,255,.5)), url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/d180de3f-3a4f-42c4-8aaf-733e5a253045.jpg) center / cover no-repeat fixed, #EEF5FC";
-const SUGGESTIONS = ["Qu'est-ce que tu sais faire ?", "Lancer mon business", "Créer un site", "Trouver des clients"];
+// Les deux fonds historiques de Bingoo!, enregistrés localement pour un premier affichage fiable.
+const CIEL = "linear-gradient(180deg,rgba(11,27,51,.34) 0%,rgba(11,27,51,.38) 65%,rgba(11,27,51,.12) 100%), url(/accueil/ciel-v7.webp) center 40% / cover, #1765A9";
+const NUAGES = "linear-gradient(rgba(246,250,255,.5), rgba(246,250,255,.5)), url(/accueil/nuages-v7.webp) center / cover no-repeat fixed, #EEF5FC";
+const SUGGESTIONS = ["Un logiciel de réservation pour les coiffeurs", "Un CRM pour les indépendants", "Un outil de gestion de stock"];
+const CTA = "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#0B1B33] px-5 py-3 text-[14px] font-semibold text-white transition hover:bg-[#243D5E] disabled:opacity-60";
+const TEXTE = "text-[15px] leading-relaxed text-[#43546C]";
+const revenuVerifie = (s) => {
+  if (s.succes?.type !== "revenu_verifie") return null;
+  // MRR et revenu sur 30 jours sont des indicateurs distincts, pas une estimation annuelle divisée par 12.
+  const mrr = Number(s.succes.mrr), trente = Number(s.succes.revenu_30j);
+  const m = Number.isFinite(mrr) && mrr > 0 ? [mrr, "MRR"] : Number.isFinite(trente) && trente > 0 ? [trente, "sur 30 jours"] : null;
+  return m ? `${m[0].toLocaleString("fr-FR", { maximumFractionDigits: 0 })} $ · ${m[1]}` : null;
+};
 
-const Ico = ({ d, className = "h-[19px] w-[19px]" }) => <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>;
+const Ico = ({ d, className = "h-5 w-5" }) => <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>;
 const I = {
-  plus: "M12 5v14M5 12h14", side: "M3 5h18v14H3zM9 5v14", ciel: "M7 18a4 4 0 0 1 0-8 5 5 0 0 1 9.6-1.5A4 4 0 1 1 17 18z",
-  offre: "M12 3l2.5 5 5.5.8-4 3.9.9 5.5L12 15.6 7.1 18.2l.9-5.5-4-3.9 5.5-.8z", galerie: "M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v5H4zM13 14h7v5h-7z",
-  aide: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01", ext: "M14 4h6v6M20 4l-9 9M18 14v5H5V6h5",
+  fleche: "M5 12h14m-6-6 6 6-6 6", recherche: "M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0z",
+  idee: "M9 18h6m-5 3h4M8 15c0-2-3-3-3-7a7 7 0 0 1 14 0c0 4-3 5-3 7",
+  outils: "M4 5h16v14H4zM4 10h16M8 7.5h.01M11 7.5h.01M9 14l-2 2 2 2m6-4 2 2-2 2",
+  pub: "M3 11v4l5 1 10 5V5L8 10l-5 1zM8 16l2 5m10-11 2-2m-2 8 2 2",
 };
 
 export default function MingooVisiteur() {
   const nav = useNavigate();
+  const { search } = useLocation();
   const [saisie, setSaisie] = useState("");
-  const [replie, setReplie] = useState(false), [mobile, setMobile] = useState(false), [offres, setOffres] = useState(() => location.search.includes("offres=1"));
+  const [offres, setOffres] = useState(() => new URLSearchParams(search).get("offres") === "1");
+  const [occupe, setOccupe] = useState(false);
+  const [erreur, setErreur] = useState("");
+  const [nb, setNb] = useState(null);
+  const [vitrine, setVitrine] = useState([]);
   const zone = useRef(null);
+  const enCours = useRef(false);
   useEffect(() => { const z = zone.current; if (z) { z.style.height = "auto"; z.style.height = Math.min(z.scrollHeight, 200) + "px"; } }, [saisie]);
-  // Vers l'inscription (ou la connexion) : une éventuelle session de visite anonyme est fermée d'abord
-  const compte = (mode) => {
-    try { if (mode === "login") localStorage.setItem("bingoo-connexion", "1"); } catch { /* stockage indisponible */ }
-    supabase.auth.signOut().finally(() => nav(mode === "login" ? "/connexion?mode=login" : "/connexion"));
+  // Même RPC publique que Landing : ce nombre compte les références du catalogue,
+  // pas les entreprises dont le chiffre d'affaires est vérifié.
+  useEffect(() => {
+    let actif = true;
+    supabase.rpc("saas_compte_public").then(({ data, error }) => {
+      const nombre = Number(data);
+      if (actif && !error && Number.isSafeInteger(nombre) && nombre > 0) setNb(nombre);
+    }, () => {});
+    // Seules les références mises en clair par le serveur peuvent apparaître ici.
+    supabase.rpc("saas_decouvrir").then(({ data, error }) => {
+      if (actif && !error && Array.isArray(data?.clairs)) setVitrine(data.clairs.filter(s => /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(s?.domaine ?? "") && s.nom).slice(0, 3));
+    }, () => {});
+    return () => { actif = false; };
+  }, []);
+  const connexion = async (mode, vers) => {
+    // Explorer et le connecteur demandent un vrai compte (l'invité serait renvoyé vers le Studio).
+    try {
+      if (mode === "login" || vers) localStorage.setItem("bingoo-connexion", "1");
+      if (vers && vers !== "/explorer/mingoo") localStorage.setItem("bingoo-depart", JSON.stringify({ vers, at: Date.now() }));
+    } catch { /* stockage indisponible */ }
+    const { error } = await supabase.auth.signOut();
+    if (error && error.name !== "AuthSessionMissingError") throw error;
+    nav(vers ?? (mode === "login" ? "/connexion?mode=login" : "/connexion"));
   };
-  const envoyer = (texte = saisie) => {
-    const t = String(texte).trim();
+  const lancer = async (action) => {
+    if (enCours.current) return;
+    enCours.current = true; setOccupe(true); setErreur("");
+    try { await action(); } catch { setErreur("Impossible d'ouvrir Bingoo! pour le moment. Réessaie dans un instant."); }
+    finally { enCours.current = false; setOccupe(false); }
+  };
+  const envoyer = () => {
+    const t = saisie.trim();
     if (!t) return;
-    try { localStorage.setItem(CLE_ATTENTE, JSON.stringify({ texte: t.slice(0, 8000), at: Date.now() })); } catch { /* stockage indisponible */ }
-    compte("signup");
+    lancer(async () => {
+      try { localStorage.setItem(CLE_ATTENTE, JSON.stringify({ texte: t.slice(0, 8000), at: Date.now() })); }
+      catch { setErreur("Ton navigateur empêche de garder ton idée. Autorise le stockage local avant de continuer."); return; }
+      await connexion("signup", "/explorer/mingoo");
+    });
   };
-  const lien = (icone, label, onClick, externe) => (
-    <button onClick={onClick} title={replie ? label : undefined} className={`flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[14px] text-[#0D0D0D] hover:bg-[#E6EEF8] ${replie ? "justify-center px-0" : ""}`}>
-      <Ico d={I[icone]} className="h-[18px] w-[18px] text-[#3D3D3D]" />{!replie && <span className="flex-1 truncate">{label}</span>}{!replie && externe && <Ico d={I.ext} className="h-4 w-4 text-[#8F8F8F]" />}
-    </button>
-  );
-  const barre = (etroite) => (
-    <div className="flex h-full flex-col">
-      <div className={`flex shrink-0 items-center gap-1 px-2 ${etroite ? "flex-col py-3" : "h-14"}`}>
-        <button onClick={() => window.scrollTo(0, 0)} className="flex items-center gap-2 rounded-lg px-1.5 py-1"><Logo height={28} />{!etroite && <span className="text-[17px] font-bold tracking-tight text-[#0D0D0D]">Bingoo!</span>}</button>
-        {!etroite && <div className="flex-1" />}
-        <button onClick={() => (window.matchMedia("(min-width: 768px)").matches ? setReplie(!replie) : setMobile(false))} aria-label={replie ? "Déplier la barre latérale" : "Replier la barre latérale"} className="grid h-9 w-9 place-items-center rounded-lg text-[#5D5D5D] hover:bg-[#E6EEF8]"><Ico d={I.side} /></button>
-      </div>
-      <nav aria-label="Navigation" className="flex-1 space-y-px overflow-y-auto px-2">
-        {lien("plus", "Nouvelle conversation", () => { setSaisie(""); setMobile(false); zone.current?.focus(); })}
-        {lien("offre", "Voir les offres et les tarifs", () => { setMobile(false); setOffres(true); })}
-        {lien("aide", "Aide", () => window.open("mailto:bingoo@maisonravita.fr"), true)}
-      </nav>
-      {!etroite && (
-        <div className="shrink-0 border-t border-[#E3ECF7] p-4">
-          <p className="text-[16px] font-bold leading-snug text-[#0D0D0D]">Obtenez des réponses personnalisées</p>
-          <p className="mt-1.5 text-[13.5px] leading-relaxed text-[#5D5D5D]">Connectez-vous pour que Mingoo retienne votre entreprise, garde vos conversations et construise vos sites et logiciels.</p>
-          <button onClick={() => compte("login")} className="mt-3 w-full rounded-full bg-[#0B1B33] py-2.5 text-[14.5px] font-semibold text-white hover:bg-[#13294a]">Se connecter</button>
-        </div>
-      )}
-    </div>
-  );
+  const explorer = () => lancer(() => connexion("signup", "/explorer/decouvrir"));
+  const amorcer = (texte) => { setSaisie(texte); zone.current?.focus(); zone.current?.scrollIntoView({ block: "center" }); };
   return (
-    <div className="min-h-screen" style={{ background: NUAGES }}>
-      <aside className={`fixed inset-y-0 left-0 z-30 hidden border-r border-[#E3ECF7] bg-[#F5F9FE] transition-[width] duration-200 md:block ${replie ? "w-[64px]" : "w-[260px]"}`}>{barre(replie)}</aside>
-      {mobile && <div className="fixed inset-0 z-50 bg-black/30 md:hidden" onClick={() => setMobile(false)}><aside className="h-full w-[290px] max-w-[85vw] bg-[#F5F9FE] shadow-2xl" onClick={(e) => e.stopPropagation()}>{barre(false)}</aside></div>}
-      <div className={`flex min-h-screen flex-col transition-[padding] duration-200 ${replie ? "md:pl-[64px]" : "md:pl-[260px]"}`}>
-        <div className="flex flex-1 flex-col p-3">
-          <div className="relative flex flex-1 flex-col overflow-hidden rounded-[22px] text-white" style={{ background: CIEL }}>
-            <header className="flex items-center gap-2 p-3 sm:p-4">
-              <button onClick={() => setMobile(true)} aria-label="Ouvrir le menu" className="grid h-10 w-10 place-items-center rounded-full text-white hover:bg-white/15 md:hidden"><Ico d={I.side} /></button>
-              <div className="flex-1" />
-              <button onClick={() => compte("login")} className="rounded-full bg-white px-4 py-2.5 text-[14px] font-semibold text-[#0B1B33] hover:bg-white/90">Se connecter</button>
-              <button onClick={() => compte("signup")} className="rounded-full border border-white/50 bg-white/10 px-4 py-2.5 text-[14px] font-semibold text-white backdrop-blur-sm hover:bg-white/20">Inscription gratuite</button>
-            </header>
-            <div className="mx-auto flex w-full max-w-[760px] flex-1 flex-col justify-center px-4 pb-16 sm:px-6">
-              <h1 className="hero-in text-center text-[38px] font-medium leading-[1.04] tracking-[-.045em] sm:text-[60px]" style={{ fontFamily: "\"Plus Jakarta Sans\", Geist, system-ui, sans-serif" }}>
-                <span className="block text-white">Donnez vie</span><span className="block text-[#D6ECFF]">à vos ambitions.</span>
-              </h1>
-              <p className="hero-in mx-auto mt-5 max-w-[560px] text-center text-[16px] leading-[1.5] text-white/90 sm:text-[18px]" style={{ animationDelay: ".1s" }}>Mingoo, votre partenaire IA pour créer, lancer et développer votre business.</p>
-              <form onSubmit={(e) => { e.preventDefault(); envoyer(); }} className="mt-8 rounded-[22px] border border-white/70 bg-white p-2 text-[#1A1A1A] shadow-[0_18px_50px_-20px_rgba(0,20,60,.55)] focus-within:shadow-[0_0_0_3px_rgba(255,255,255,.45),0_18px_50px_-20px_rgba(0,20,60,.55)]">
-                <textarea ref={zone} value={saisie} onChange={(e) => setSaisie(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); envoyer(); } }}
-                  rows={1} maxLength={8000} placeholder="Demandez n'importe quoi à Mingoo..." aria-label="Message à Mingoo" autoFocus
-                  className="block max-h-[200px] min-h-[48px] w-full resize-none border-0 bg-transparent px-3 py-3 text-[16px] leading-snug outline-none ring-0 placeholder:text-[#9A9A9A] focus:ring-0 focus-visible:outline-none" />
-                <div className="flex justify-end px-1"><button type="submit" disabled={!saisie.trim()} aria-label="Envoyer" className="grid h-10 w-10 place-items-center rounded-full bg-[#1A1A1A] text-white transition disabled:bg-[#D6D6D6]"><Ico d="M12 19V5M5 12l7-7 7 7" className="h-5 w-5" /></button></div>
-              </form>
-              <div className="mt-4 flex flex-wrap justify-center gap-2">
-                {SUGGESTIONS.map((s) => <button key={s} onClick={() => envoyer(s)} className="rounded-full bg-[#0B3F8F]/45 px-3.5 py-1.5 text-[13.5px] font-medium text-white shadow-[0_6px_18px_-10px_rgba(0,20,60,.6)] backdrop-blur-md transition hover:bg-[#0B3F8F]/65">{s}</button>)}
-              </div>
+    <div className="min-h-screen text-[#0B1B33]" style={{ background: NUAGES }}>
+      <main className="mx-auto max-w-[1440px] px-3 pt-3 sm:px-5 sm:pt-5">
+        <section className="relative overflow-hidden rounded-[26px] text-white shadow-[0_24px_70px_-48px_rgba(11,27,51,.7)]" style={{ background: CIEL }}>
+          <header className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-x-3 gap-y-3 px-4 py-4 sm:px-8 sm:py-5">
+            <Link to="/" aria-label="Bingoo!, accueil" className="flex shrink-0 items-center gap-2"><Logo height={36} /><span className="text-[21px] font-bold tracking-tight">Bingoo!</span></Link>
+            <nav aria-label="Navigation principale" className="order-3 flex w-full items-center justify-center gap-4 text-[14px] font-medium sm:order-none sm:w-auto sm:gap-6">
+              <button type="button" disabled={occupe} onClick={explorer} className="py-2 hover:underline underline-offset-4">Explorer</button>
+              <button type="button" onClick={() => document.getElementById("parcours-v7")?.scrollIntoView({ block: "start" })} className="py-2 hover:underline underline-offset-4">Comment ça marche</button>
+              <button type="button" onClick={() => setOffres(true)} className="py-2 hover:underline underline-offset-4">Tarifs</button>
+            </nav>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button type="button" disabled={occupe} onClick={() => lancer(() => connexion("login"))} className="rounded-full border border-white/55 bg-[#0B1B33]/20 px-3 py-2.5 text-[13px] font-semibold hover:bg-[#0B1B33]/45 sm:px-4">Se connecter</button>
+              <button type="button" disabled={occupe} onClick={() => lancer(() => connexion("signup"))} className="hidden rounded-full bg-white px-4 py-2.5 text-[13px] font-semibold text-[#0B1B33] hover:bg-[#E9F4FF] lg:inline-flex">Inscription gratuite</button>
             </div>
+          </header>
+          <div className="mx-auto flex w-full max-w-[1040px] flex-col items-center px-4 pb-9 pt-6 text-center sm:px-8 sm:pb-14 sm:pt-12 lg:pt-16">
+            <p className="mb-4 text-[15px] font-medium text-[#E4F3FF] sm:text-[17px]">{nb ? `${nb.toLocaleString("fr-FR")} SaaS et applications à explorer` : "Des idées de business à explorer"}</p>
+            <h1 className="max-w-[910px] text-[clamp(35px,5.1vw,68px)] font-semibold leading-[1.07] tracking-[-.05em] text-white">
+              Crée ta version d’un <span className="text-[#D6ECFF]">business qui marche déjà.</span>
+            </h1>
+            <p className="mx-auto mt-5 max-w-[720px] text-[16px] leading-[1.6] text-white sm:mt-6 sm:text-[19px]">Trouve ton idée, construis ta version avec ChatGPT ou Claude — ou bientôt avec Bingoo! — puis prépare tes publicités pour la faire connaître.</p>
+            <form onSubmit={(e) => { e.preventDefault(); envoyer(); }} className="mt-6 w-full max-w-[740px] rounded-[23px] border border-white/70 bg-white p-3 text-left text-[#0B1B33] shadow-[0_22px_60px_-24px_rgba(0,20,60,.75)] focus-within:ring-4 focus-within:ring-white/40 sm:mt-8 sm:p-4">
+              <label htmlFor="idee-v7" className="sr-only">Ton idée ou le lien d’un SaaS</label>
+              <textarea id="idee-v7" ref={zone} value={saisie} onChange={(e) => setSaisie(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); envoyer(); } }} rows={2} maxLength={8000} placeholder="Décris ton idée ou colle le lien d’un SaaS…" className="block min-h-[72px] max-h-[200px] w-full resize-none border-0 bg-transparent px-2 py-2 text-[16px] leading-relaxed outline-none ring-0 placeholder:text-[#627389] focus:ring-0 focus-visible:outline-none sm:text-[18px]" />
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5EDF5] pt-3">
+                <button type="button" onClick={() => amorcer(SUGGESTIONS[0])} className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 py-2 text-[14px] font-semibold text-[#43546C] hover:bg-[#EEF5FC]"><Ico d={I.idee} /> Inspire-moi</button>
+                <button type="submit" disabled={occupe || !saisie.trim()} className={CTA}>Commencer <Ico d={I.fleche} /></button>
+              </div>
+            </form>
+            {erreur && <p role="alert" className="mt-3 rounded-xl bg-white px-4 py-2 text-[14px] text-red-800">{erreur}</p>}
+            <button type="button" disabled={occupe} onClick={explorer} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-5 py-3 text-[14px] font-semibold text-[#0B1B33] hover:bg-[#E9F4FF]"><Ico d={I.recherche} /> Explorer les business <Ico d={I.fleche} /></button>
+            <div className="mt-4 hidden flex-wrap items-center justify-center gap-2 sm:flex" aria-label="Exemples d’idées">
+              {SUGGESTIONS.map((s) => <button key={s} type="button" onClick={() => amorcer(s)} className="rounded-full border border-white/35 bg-[#0B1B33]/30 px-3 py-2 text-[12.5px] font-medium text-white hover:bg-[#0B1B33]/55 sm:text-[13px]">{s}</button>)}
+            </div>
+            <p className="mt-3 rounded-xl bg-[#0B1B33]/35 px-3 py-1.5 text-[13px] text-white">Ton idée est gardée avant l’inscription. Explorer demande un compte gratuit.</p>
+
           </div>
-          {offres && <Offres onClose={() => setOffres(false)} onInscription={() => compte("signup")} />}
-          <p className="px-4 pt-3 text-center text-[12px] text-[#4A5B70]">Mingoo est une IA et peut se tromper. En l'utilisant, vous acceptez nos <a href="#/conditions" className="underline underline-offset-2">Conditions</a> et notre <a href="#/confidentialite" className="underline underline-offset-2">Politique de confidentialité</a>.</p>
-        </div>
-      </div>
+        </section>
+        {vitrine.length > 0 && <section aria-labelledby="vitrine-titre" className="mx-auto max-w-[1180px] px-1 pt-9 sm:px-5 sm:pt-14">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div><h2 id="vitrine-titre" className="text-[26px] font-semibold tracking-tight sm:text-[34px]">Des business à découvrir</h2><p className={"mt-1 " + TEXTE}>Un aperçu du catalogue Explorer.</p></div>
+            <button type="button" disabled={occupe} onClick={explorer} className="inline-flex items-center gap-2 font-semibold text-[#0B579B] hover:underline">Tout explorer <Ico d={I.fleche} /></button>
+          </div>
+          <div className="mt-5 grid gap-4 md:grid-cols-3">
+            {vitrine.map(s => <article key={s.domaine} className="flex min-w-0 flex-col overflow-hidden rounded-[23px] bg-white/95 p-4 shadow-[0_18px_48px_-30px_rgba(11,27,51,.45)]">
+              <div className="flex items-center gap-3"><CompanyLogo name={s.nom} url={`https://${s.domaine}`} className="h-11 w-11" /><div className="min-w-0"><h3 className="truncate text-[17px] font-semibold">{s.nom}</h3><p className="truncate text-[13px] text-[#627389]">{s.categorie || s.domaine}</p></div></div>
+              {typeof s.image === "string" && /^https:\/\//i.test(s.image) && <img src={s.image} alt={`Aperçu de ${s.nom}`} loading="lazy" onError={e => { e.currentTarget.hidden = true; }} className="mt-3 aspect-[16/9] w-full rounded-xl border border-[#E5EDF5] object-cover object-top" />}
+              <p className={"mt-3 line-clamp-3 " + TEXTE}>{resumeFr(s) || s.description || "Description en cours de lecture"}</p>
+              {revenuVerifie(s) && <p className="mt-3 text-sm font-semibold text-[#166534]">{revenuVerifie(s)} <span className="block text-xs font-medium">Revenu vérifié dans le catalogue</span></p>}
+              <div className="mt-auto pt-4"><button type="button" disabled={occupe} onClick={() => amorcer(s.domaine)} className="flex w-full items-center justify-between gap-2 rounded-xl bg-[#EEF5FC] px-4 py-3 text-[14px] font-semibold hover:bg-[#DEEEFF]">Créer ma version <Ico d={I.fleche} /></button></div>
+            </article>)}
+          </div>
+        </section>}
+        <section id="parcours-v7" aria-labelledby="parcours-titre" className="mx-auto max-w-[1180px] scroll-mt-5 px-1 pb-12 pt-9 sm:px-5 sm:pb-16 sm:pt-14">
+          <h2 id="parcours-titre" className="text-center text-[28px] font-semibold leading-tight tracking-tight sm:text-[38px]">De l’idée au lancement</h2>
+          <div className="mt-7 grid gap-4 md:grid-cols-3">
+            <article className="flex flex-col rounded-[23px] bg-white/95 p-6 shadow-[0_18px_48px_-30px_rgba(11,27,51,.45)]">
+              <span className="grid h-11 w-11 place-items-center rounded-xl bg-[#E8F3FF] text-[#1765A9]"><Ico d={I.recherche} /></span>
+              <h3 className="mt-4 text-xl font-semibold">Trouve ce qui marche</h3>
+              <p className={"mt-2 " + TEXTE}>Explore les SaaS, leurs marchés et les chiffres disponibles. Tu peux aussi partir de ta propre idée.</p>
+              <button type="button" disabled={occupe} onClick={explorer} className="mt-5 self-start font-semibold text-[#0B579B] underline underline-offset-4">Découvrir les business</button>
+            </article>
+            <article className="flex flex-col rounded-[23px] bg-white/95 p-6 shadow-[0_18px_48px_-30px_rgba(11,27,51,.45)]">
+              <span className="grid h-11 w-11 place-items-center rounded-xl bg-[#E8F3FF] text-[#1765A9]"><Ico d={I.outils} /></span>
+              <h3 className="mt-4 text-xl font-semibold">Construis à ta façon</h3>
+              <p className={"mt-2 " + TEXTE}>Connecte ChatGPT ou Claude pour concevoir et construire ta version. Le parcours de construction directement avec Bingoo! est en préparation.</p>
+              <button type="button" disabled={occupe} onClick={() => lancer(() => connexion("signup", "/explorer/connecteur"))} className="mt-5 self-start font-semibold text-[#0B579B] underline underline-offset-4">Découvrir le connecteur</button>
+            </article>
+            <article className="flex flex-col rounded-[23px] bg-white/95 p-6 shadow-[0_18px_48px_-30px_rgba(11,27,51,.45)]">
+              <span className="grid h-11 w-11 place-items-center rounded-xl bg-[#E8F3FF] text-[#1765A9]"><Ico d={I.pub} /></span>
+              <h3 className="mt-4 text-xl font-semibold">Fais-toi connaître</h3>
+              <p className={"mt-2 " + TEXTE}>Ton objectif : un SaaS hébergé et des publicités à préparer avec Mingoo Ads, pour lancer ton activité. La diffusion automatique reste à venir.</p>
+              <Link to="/realisations" className="mt-5 self-start font-semibold text-[#0B579B] underline underline-offset-4">Voir les réalisations</Link>
+            </article>
+          </div>
+        </section>
+      </main>
+      <footer className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-center gap-x-5 gap-y-3 border-t border-[#C7D9EC] px-5 py-6 text-[13px] text-[#43546C]">
+        <Link to="/conditions" className="hover:underline">Conditions</Link><Link to="/confidentialite" className="hover:underline">Confidentialité</Link><Link to="/mentions-legales" className="hover:underline">Mentions légales</Link><a href="mailto:bingoo@maisonravita.fr" className="hover:underline">Aide</a>
+        <button type="button" onClick={() => setOffres(true)} className="hover:underline">Offres et tarifs</button>
+      </footer>
+      {offres && <Offres onClose={() => setOffres(false)} onInscription={() => lancer(() => connexion("signup"))} />}
     </div>
   );
 }
