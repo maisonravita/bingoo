@@ -1,9 +1,11 @@
 // Fonction « x » : accès externe à Bingoo! avec une clé personnelle (Réglages → Extension et assistants IA).
 // - /x/lookup, /x/add : extension Chrome (fiche de l'entreprise du site visité, ajout aux prospects) ;
+// - /x/mingoo/stream, /conversations, /messages, /inspiration(s) : Mingoo dans l'extension (12 déc. 2026) ;
 // - /x/mcp : serveur MCP (lecture seule) pour brancher Claude, ChatGPT ou tout assistant compatible sur les données Bingoo!.
 import { cors, HttpError, json, readJson, wrap } from "../_shared/http.ts";
 import { admin, setAi, type Workspace } from "../_shared/core.ts";
-import { requireKey } from "../_shared/apikeys.ts";
+import { requireKey, requireKeyMember } from "../_shared/apikeys.ts";
+import { mingooStream } from "../_shared/mingoo-endpoint.ts";
 import { extAdd, extLookup } from "../_shared/ext.ts";
 
 const LABEL: Record<string, string> = { appel_offres: "appel d'offres", renouvellement: "contrat public à renouveler", dirigeant: "nouveau dirigeant", demenagement: "déménagement", creation: "création", etablissement: "nouvel établissement", recrutement: "recrutement", croissance: "croissance", levee: "levée de fonds", client_concurrent: "cliente d'un concurrent", abonnement: "abonnement concurrent à renouveler", outil: "changement d'outils", obligation: "obligation réglementaire", visite: "visite de ton site", essai: "équipe à l'essai", demande: "demande de recommandation", avis: "mécontente d'un concurrent", champion: "ancien utilisateur" };
@@ -87,7 +89,36 @@ Deno.serve(wrap(async (req) => {
     return await mcp(req, body);
   }
   if (req.method !== "POST") throw new HttpError(405, "POST attendu");
-  const b = await readJson(req);
+  // deno-lint-ignore no-explicit-any
+  const b = await readJson<any>(req);
+  // Mingoo dans l'extension : même compte, mêmes conversations, même mémoire, même budget que l'application
+  if (name === "mingoo") {
+    const { ws, userId } = await requireKeyMember(req);
+    const quoi = parts[parts.indexOf("x") + 2] ?? "";
+    if (quoi === "stream") return await mingooStream(req, ws, userId, b, "", "extension/mingoo");
+    if (quoi === "conversations") {
+      const { data } = await admin.from("mingoo_conversations_v1").select("id, title, updated_at").match({ workspace_id: ws.id, user_id: userId, archived: false }).order("updated_at", { ascending: false }).limit(30);
+      return json({ conversations: data ?? [] });
+    }
+    if (quoi === "messages") {
+      const { data: c } = await admin.from("mingoo_conversations_v1").select("id").match({ id: String(b.conversation_id ?? ""), workspace_id: ws.id, user_id: userId }).maybeSingle();
+      if (!c) throw new HttpError(404, "Conversation introuvable");
+      const { data } = await admin.from("mingoo_messages_v1").select("id, role, content, status, created_at").eq("conversation_id", c.id).order("created_at").limit(200);
+      return json({ messages: data ?? [] });
+    }
+    if (quoi === "inspiration") {
+      const url = String(b.url ?? "").trim();
+      if (!/^https?:\/\/[^\s]{3,490}$/i.test(url)) throw new HttpError(400, "Adresse de page invalide");
+      const { data, error } = await admin.from("mingoo_inspirations_v1").insert({ workspace_id: ws.id, user_id: userId, url, titre: String(b.titre ?? "").slice(0, 200), note: String(b.note ?? "").slice(0, 2000), extrait: String(b.extrait ?? "").slice(0, 4000) }).select("id").single();
+      if (error || !data) throw new HttpError(503, "Inspiration non enregistrée, réessaie");
+      return json({ ok: true, id: data.id });
+    }
+    if (quoi === "inspirations") {
+      const { data } = await admin.from("mingoo_inspirations_v1").select("id, url, titre, note, created_at").match({ workspace_id: ws.id, user_id: userId }).order("created_at", { ascending: false }).limit(50);
+      return json({ inspirations: data ?? [] });
+    }
+    throw new HttpError(404, "Action inconnue");
+  }
   const ws = await requireKey(req);
   if (name === "lookup") return json(await extLookup(ws, String(b.url ?? "")));
   if (name === "add") return json(await extAdd(ws, String(b.url ?? "")));

@@ -1,0 +1,45 @@
+name: Test du parcours Studio
+on:
+  pull_request:
+    paths:
+      - supabase/functions/_shared/mingoo-brief.ts
+      - supabase/functions/_shared/mingoo-impact.ts
+      - supabase/functions/_shared/mingoo-opportunities.ts
+      - supabase/functions/_shared/mingoo-endpoint.ts
+      - supabase/functions/a/index.ts
+      - scripts/test-mingoo-brief.mjs
+      - supabase/functions/_shared/mingoo-chat-memory.ts
+      - supabase/functions/_shared/mingoo-studio-plan.ts
+      - src/lib/studioMemoire.js
+      - scripts/test-decisions-studio.mjs
+      - src/lib/repriseStudio.js
+      - src/pages/Mingoo.jsx
+      - scripts/reprise-parcours.jsx
+      - scripts/test-reprise-parcours.mjs
+      - src/pages/Idee.jsx
+      - src/pages/Revelation.jsx
+      - scripts/test-onglets-studio.mjs
+      - scripts/audit-sites.mjs
+      - scripts/mesures-parcours.mjs
+      - scripts/test-parcours-audit.mjs
+      - .github/workflows/test-parcours-audit.yml
+permissions:
+  contents: read
+jobs:
+  chrome:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --experimental-strip-types --experimental-test-module-mocks --test scripts/test-mingoo-brief.mjs
+      - run: node --experimental-strip-types --test scripts/test-decisions-studio.mjs
+      - run: npm install --prefix scripts --ignore-scripts --no-save --no-audit --no-fund playwright@1.48.2
+      - run: CHROME=$(which google-chrome) node scripts/test-parcours-audit.mjs
+      - run: CHROME=$(which google-chrome) node scripts/test-onglets-studio.mjs
+      - run: npm install --no-audit --no-fund --ignore-scripts
+      - run: CHROME=$(which google-chrome) node scripts/test-reprise-parcours.mjs

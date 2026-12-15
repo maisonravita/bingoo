@@ -486,7 +486,7 @@ const routes: Record<string, (req: Request, b: Body) => Promise<unknown>> = {
   },
   async plans() {
     const { founderSlots } = await import("../_shared/growth.ts");
-    return { fondateur: await founderSlots().catch(() => null), plans: plans(), packs: Object.entries(PACKS).filter(([, p]) => !p.prospects && !p.credits).map(([key, p]) => ({ key, label: p.label, price: p.price, work: p.work })), credit_packs: Object.entries(PACKS).filter(([, p]) => p.credits).map(([key, p]) => ({ key, label: p.label, price: p.price, work: p.work, credits: p.credits })), prospect_pack: { key: "p100", ...PACKS.p100 }, payments: !!Deno.env.get("STRIPE_SECRET_KEY") };
+    return { fondateur: await founderSlots().catch(() => null), plans: plans(), packs: Object.entries(PACKS).filter(([, p]) => !p.prospects && !p.credits).map(([key, p]) => ({ key, label: p.label, price: p.price, work: p.work })), credit_packs: Object.entries(PACKS).filter(([, p]) => p.credits).map(([key, p]) => ({ key, label: p.label, price: p.price, work: p.work, credits: p.credits })), prospect_pack: { key: "p100", ...PACKS.p100 }, demarrage: (await import("../_shared/core.ts")).DEMARRAGE, couts: (await import("../_shared/core.ts")).COUT_CREDITS, payments: !!Deno.env.get("STRIPE_SECRET_KEY") };
   },
   async quota(req, b) {
     const { ws } = await requireMember(req, b.workspace_id);
@@ -504,9 +504,38 @@ const routes: Record<string, (req: Request, b: Body) => Promise<unknown>> = {
     const { ws, userId } = await requireMember(req, b.workspace_id);
     return await checkout(ws, userId, String(b.plan ?? ""), b.yearly === true, String(b.periode ?? "mois"), String(b.retour ?? ""));
   },
+  async "billing-demarrage"(req, b) {
+    const { ws, userId } = await requireMember(req, b.workspace_id);
+    const { demarrage } = await import("../_shared/growth.ts");
+    return await demarrage(ws as never, userId, String(b.choix ?? ""));
+  },
   async "billing-recharge"(req, b) {
     const { ws, userId } = await requireMember(req, b.workspace_id);
+    // 4 déc. 2026 (Jean) : les crédits sont réservés aux abonnés (comme Lovable et Bolt) : un compte gratuit prend d'abord une formule
+    if (/^c\d+$/.test(String(b.pack ?? "")) && ["essai", "explorer", "", null, undefined].includes((ws as any).plan)) throw new HttpError(402, "Les crédits servent à aller au-delà de ton mois : ils sont réservés aux abonnés. Choisis d'abord une offre (dès 9,99 € par mois).");
     return await recharge(ws, userId, String(b.pack ?? ""));
+  },
+  async "abonnement-arret"(req, b) {
+    const { ws, userId } = await requireMember(req, b.workspace_id);
+    const { arretAbonnement } = await import("../_shared/growth.ts");
+    return await arretAbonnement(ws as never, userId, b as Record<string, unknown>);
+  },
+  // Code promo Bingoo! : ouvre une offre complète quelques jours (réservé au propriétaire de l'espace)
+  async "code-promo"(req, b) {
+    const { ws, userId, role } = await requireMember(req, b.workspace_id);
+    if (role !== "owner") throw new HttpError(403, "Seul le propriétaire de l'espace peut utiliser un code promo.");
+    const code = String(b.code ?? "").trim().toUpperCase();
+    if (!/^[A-Z0-9-]{4,32}$/.test(code)) throw new HttpError(400, "Ce code n'existe pas ou n'est plus valable.");
+    // 10 essais par heure au plus (même quand l'abonnement est arrêté : le code sert justement à repartir)
+    const { count: essais } = await admin.from("activity").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).eq("kind", "code_promo_essai").gte("created_at", new Date(Date.now() - 3600e3).toISOString());
+    if ((essais ?? 0) >= 10) throw new HttpError(429, "Trop d'essais : réessaie dans une heure.");
+    await log(ws.id, "code_promo_essai", "Essai d'un code promo");
+    const { data, error } = await admin.rpc("code_promo_utiliser", { p_code: code, p_ws: ws.id });
+    if (error) throw new HttpError(500, "Code promo : réessaie dans un instant.");
+    const r = data as { ok: boolean; erreur?: string; plan?: string; jusqu_au?: string };
+    if (!r?.ok) throw new HttpError(400, r?.erreur ?? "Ce code n'existe pas ou n'est plus valable.");
+    await log(ws.id, "abonnement", `Code promo utilisé : offre ${r.plan} jusqu'au ${r.jusqu_au}`);
+    return r;
   },
   async "billing-portal"(req, b) {
     const { ws, userId } = await requireMember(req, b.workspace_id);

@@ -8,7 +8,8 @@ const SITE = "https://bingoo.fr";
 const CANAUX = ["seo", "reseaux", "prospection", "pub", "bouche"];
 const TRIS = ["croissance", "revenu", "encaisse", "copiable", "recent"];
 
-const INSTRUCTIONS = `Bingoo! est une base de SaaS avec leurs revenus VÉRIFIÉS chez leur outil de paiement (Stripe, Dodo, Lemon Squeezy… via TrustMRR) : MRR, argent encaissé, croissance, abonnés, visiteurs, comment ils trouvent leurs clients, à qui ils vendent, taille de l'équipe, niches précises, SaaS à vendre.
+const INSTRUCTIONS = `Bingoo! sert aussi à CONSTRUIRE et mettre en ligne un SaaS avec l'utilisateur : quand il veut lancer sa version d'un SaaS ou créer un logiciel, appelle guide_construction, puis preparer_saas, propose ta conception, puis creer_saas et ecrire_ecran pour chaque écran ; termine en donnant l'adresse du SaaS en ligne, et corrige avec voir_saas ce que le robot de vérification signale.
+Bingoo! est une base de SaaS avec leurs revenus VÉRIFIÉS chez leur outil de paiement (Stripe, Dodo, Lemon Squeezy… via TrustMRR) : MRR, argent encaissé, croissance, abonnés, visiteurs, comment ils trouvent leurs clients, à qui ils vendent, taille de l'équipe, niches précises, SaaS à vendre.
 Pour « trouve-moi des SaaS qui scalent dans X » : appelle lister_niches si tu ne connais pas le slug de la niche, puis chercher_saas (tri « croissance », verifie=true). Donne toujours le revenu vérifié et la croissance, et le lien Bingoo! de chaque SaaS.
 « mrr » est en dollars par mois. Une croissance très forte sur un petit revenu est fragile : dis-le. Un revenu vérifié n'est pas un bénéfice : il ne dit rien des marges.
 Pour suivre un SaaS (alerte chaque lundi quand ses prix, son recrutement ou ses nouveautés bougent) : suivre_saas.
@@ -111,7 +112,7 @@ async function appeler(admin: SupabaseClient, ws: string, nom: string, a: any) {
     const { data: s } = await admin.from("saas").select("id, nom").eq("domaine", d).eq("statut", "ok").maybeSingle();
     if (!s) return { ok: false, message: `${d} n'est pas (encore) dans Bingoo!.` };
     const { data: deja } = await admin.from("saas_suivis").select("id").eq("workspace_id", ws).eq("saas_id", s.id).maybeSingle();
-    if (!deja) await admin.from("saas_suivis").insert({ workspace_id: ws, saas_id: s.id });
+    if (!deja) { const { error } = await admin.from("saas_suivis").insert({ workspace_id: ws, saas_id: s.id }); if (error) return { ok: false, message: /offre/i.test(error.message) ? error.message : "Suivi impossible pour l'instant, réessaie." }; }
     return { ok: true, message: `${s.nom} est suivi : alerte chaque lundi s'il bouge.`, lien_bingoo: lien(d) };
   }
   if (nom === "chercher_applis") {
@@ -157,7 +158,7 @@ export async function mcpBingoo(req: Request, admin: SupabaseClient, cleChemin: 
     try {
       if (m.method === "initialize") return { jsonrpc: "2.0", id: m.id, result: { protocolVersion: m.params?.protocolVersion ?? "2025-03-26", capabilities: { tools: { listChanged: false } }, serverInfo: { name: "Bingoo!", version: "1.0.0" }, instructions: INSTRUCTIONS } };
       if (m.method === "ping") return { jsonrpc: "2.0", id: m.id, result: {} };
-      if (m.method === "tools/list") return { jsonrpc: "2.0", id: m.id, result: { tools: outils(niches) } };
+      if (m.method === "tools/list") { const { OUTILS_CONSTRUIRE } = await import("./mcp-construire.ts"); return { jsonrpc: "2.0", id: m.id, result: { tools: [...outils(niches), ...OUTILS_CONSTRUIRE] } }; }
       if (m.method === "tools/call") {
         // L'abonnement est vérifié à chaque question : un abonnement terminé repasse aussitôt en offre gratuite.
         const { data: paye } = await admin.rpc("saas_cle_payante", { p_ws: k.workspace_id });
@@ -176,6 +177,12 @@ export async function mcpBingoo(req: Request, admin: SupabaseClient, cleChemin: 
         let a = m.params?.arguments ?? {};
         // sans abonnement, pas de filtre ni de tri par revenu (ils révéleraient les chiffres masqués)
         if (!paye && m.params?.name === "chercher_saas") { const { mrr_min: _a, mrr_max: _b, croissance_min: _c, ...reste } = a; a = { ...reste, tri: ["copiable", "recent"].includes(reste.tri) ? reste.tri : undefined }; }
+        // Outils de construction (mode « Construire avec mon IA ») : réservés aux abonnés qui peuvent construire, contrôlé dans l'outil
+        const { OUTILS_CONSTRUIRE_NOMS, appelerConstruire } = await import("./mcp-construire.ts");
+        if (OUTILS_CONSTRUIRE_NOMS.has(m.params?.name)) {
+          const rc = await appelerConstruire(k.workspace_id, m.params.name, a);
+          return { jsonrpc: "2.0", id: m.id, result: { content: [{ type: "text", text: JSON.stringify(rc) }], structuredContent: rc } };
+        }
         let r = await appeler(admin, k.workspace_id, m.params?.name, a);
         if (!paye) r = { offre: "gratuite", a_savoir: `Offre gratuite : ${QUOTA_GRATUIT} questions par mois, revenus, croissance et trafic masqués (« ${MASQUE} »). Dis-le à l'utilisateur et donne-lui ce lien pour tout voir : ${ABONNEMENT}`, ...masquer(r) };
         return { jsonrpc: "2.0", id: m.id, result: { content: [{ type: "text", text: JSON.stringify(r) }], structuredContent: r } };

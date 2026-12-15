@@ -1,0 +1,31 @@
+name: Vérification des SaaS livrés
+on:
+  workflow_dispatch:
+    inputs:
+      max: { description: "Nombre de SaaS au plus", required: false, default: "15" }
+      slug: { description: "Un seul SaaS (facultatif)", required: false, default: "" }
+      blanc: { description: "1 = mesurer sans rien modifier", required: false, default: "0" }
+      debug: { description: "Diagnostic de lisibilité d'un mot affiché (facultatif)", required: false, default: "" }
+  schedule: [{ cron: "*/10 * * * *" }]
+concurrency: { group: verif-apps, cancel-in-progress: false }
+jobs:
+  verif:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm i --no-save --ignore-scripts esbuild@0.24.0 playwright@1.48.2 && npx playwright install --with-deps chromium
+      - name: Vérifier
+        run: node scripts/verif-apps.mjs
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN2 || secrets.SUPABASE_ACCESS_TOKEN }}
+          MAX: ${{ github.event.inputs.max || '15' }}
+          SLUG: ${{ github.event.inputs.slug || '' }}
+          BLANC: ${{ github.event.inputs.blanc || '0' }}
+          DEBUG_TEXTE: ${{ github.event.inputs.debug || '' }}
+      - name: Captures du diagnostic des zones vides
+        if: ${{ github.event.inputs.debug == 'vide' }}
+        uses: actions/upload-artifact@v4
+        with: { name: zones-vides, path: /tmp/vide, retention-days: 1, if-no-files-found: ignore }

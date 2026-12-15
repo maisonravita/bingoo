@@ -1,0 +1,15 @@
+// Modèle « Vertu » : boutique de compléments et bien-être, d'après la maquette « Wellina » (photo en deux tons, produits en cartes).
+import { fabrique } from "./_fabrique.mjs";
+export const { nom, slugBase, metier, design, images, nav, sections, journal } = fabrique({
+  nom: "Vertu", slug: "vertu", metier: "Compléments alimentaires, bien-être", style: "Sauge profonde", marque: "vertu", bouton: "La boutique", email: "bonjour@vertu-sante.fr",
+  photo: "clean wellness product photography, sage green tones, soft light, high detail, no text, no logo, no brand, no watermark",
+  theme: { rayon: 22, polices: { titres: "Fraunces", serif: true, texte: "Inter", import: "family=Fraunces:opsz,wght@9..144,400;9..144,500&family=Inter:wght@400;500;600", graisseTitre: 400 }, couleurs: { fond: "#FFFFFF", texte: "#14271C", doux: "#5C6B61", accent: "#14271C", carte: "#F3F4F1", doux2: "#EEF1EA", ligne: "#E1E6DE", sombre: "#14271C" } },
+  nav: [["Boutique", "produits"], ["Nos formules", "formules"], ["Questions", "faq"]],
+  hero: { type: "carte", sur: "Formulations", titre: "La santé commence <em>dans le ventre</em>.", texte: "Des compléments simples, dosés avec soin, pour se sentir bien au quotidien.", bouton: "Trouver mon complément", ancre: "produits", photo: "A hand holding a single green softgel capsule against a sage green background next to a large tropical leaf", alt: "Une gélule verte tenue entre deux doigts" },
+  sections: [
+    { id: "produits", type: "cartes", sous: "Les plus vendus", titre: "Trouvez votre complément", cartes: [{ tag: "Promo", titre: "Équilibre digestif", texte: "Complément", prix: "29 €", photo: "A plain green glass supplement jar with capsules on a light grey background, no label text" }, { titre: "Multivitamines", texte: "Vitamines", prix: "24 €", photo: "A plain white supplement bottle on a light grey background, no label text" }, { titre: "Hydratation", texte: "Vitamines", prix: "19 €", photo: "A pale green bottle on a light grey background, no label text" }, { titre: "Sommeil", texte: "Plantes", prix: "22 €", photo: "A light blue supplement tin on a light grey background, no label text" }] },
+    { id: "formules", type: "duo", fond: "doux", sous: "Nos formules", titre: "Des formules appuyées sur la science", texte: "Chaque complément est formulé avec des ingrédients étudiés, aux doses utiles, sans arômes artificiels ni sucres ajoutés.", points: [["Ingrédients tracés", "Origine indiquée pour chaque actif."], ["Doses utiles", "Ni trop, ni trop peu."]], photo: "Green tea leaves, capsules and a wooden spoon on a linen cloth, top view", alt: "Feuilles et gélules" },
+    { id: "faq", type: "faq", sous: "Questions", titre: "Avant de commander", questions: [["Puis-je les prendre ensemble ?", "Oui, nos formules sont pensées pour se compléter. Demandez conseil à votre médecin en cas de traitement."], ["Livraison ?", "En 48 h, offerte dès 40 €."]] },
+  ],
+  fin: { titre: "Un doute sur le bon complément ?", texte: "Écrivez-nous : nous vous répondons sous 24 h." },
+});

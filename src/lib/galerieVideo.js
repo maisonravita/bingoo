@@ -1,0 +1,35 @@
+// La galerie des modèles de vidéos (les vidéos de l'accueil et de l'onglet Vidéos).
+// genre : "site" (filme son site construit par Bingoo!), "script" (montage complet gardé : mêmes scènes, ordre, durées,
+// police et transitions ; seuls les champs de marque changent), "style" (seule l'allure est reprise, les scènes sont écrites
+// pour l'activité du membre).
+export const MODELES_MOTION = [
+  // Les 16 styles tirés des vidéos de référence de Jean (4 déc. 2026) : « Reproduire » refait la même construction pour son activité
+  { f: "ref-menthe", nom: "Menthe", quoi: "Appli, finance · vert lumineux", genre: "style", look: "menthe" },
+  { f: "ref-affiche", nom: "Affiche", quoi: "Événement · capitales géantes", genre: "style", look: "affiche" },
+  { f: "ref-horizon", nom: "Horizon", quoi: "Marque audacieuse · ciel et citron", genre: "style", look: "horizon" },
+  { f: "ref-ile", nom: "Île", quoi: "Bien-être · cercles doux", genre: "style", look: "ile" },
+  { f: "ref-reflet", nom: "Reflet", quoi: "Studio, agence · écran dans le noir", genre: "style", look: "reflet" },
+  { f: "ref-manchette", nom: "Manchette", quoi: "Plateforme · noir, blanc, rouge", genre: "style", look: "manchette" },
+  { f: "ref-orbite", nom: "Orbite", quoi: "Appli · icônes néon", genre: "style", look: "orbite" },
+  { f: "ref-corail", nom: "Corail", quoi: "Studio, marque · rose et bordeaux", genre: "style", look: "corail" },
+  { f: "ref-onde", nom: "Onde", quoi: "Conseil, B2B · rouge et gris", genre: "style", look: "onde" },
+  { f: "ref-braise", nom: "Braise", quoi: "Coaching · orange chaud", genre: "style", look: "braise" },
+  { f: "ref-emeraude", nom: "Émeraude", quoi: "Logiciel B2B · or puis vert", genre: "style", look: "emeraude" },
+  { f: "ref-chapitres", nom: "Chapitres", quoi: "Appli, tutoriel · cadre néon", genre: "style", look: "chapitres" },
+  { f: "ref-bandes", nom: "Bandes", quoi: "Appli grand public · violet", genre: "style", look: "bandes" },
+  { f: "ref-fenetres", nom: "Fenêtres", quoi: "Jeune, fun · recherche et éclats", genre: "style", look: "fenetres" },
+  { f: "ref-bonbon", nom: "Bonbon", quoi: "Assurance, service · rose vif", genre: "style", look: "bonbon" },
+  { f: "ref-rebus", nom: "Rébus", quoi: "Conseil premium · bleu roi", genre: "style", look: "rebus" },
+  { f: "atelio", nom: "Atelio", quoi: "Assistant pour salons · style Lueur", genre: "script", look: "lueur" },
+  { f: "trame-film", nom: "Trame", quoi: "Logiciel d'artisans · style Film", genre: "script", look: "film" },
+  { f: "lancement-bingoo", nom: "Lancement", quoi: "Ton site qui se construit · 30 s", genre: "site", k: "lancement" },
+  { f: "showreel-bingoo", nom: "Showreel", quoi: "Tes pages en bande démo · 18 s", genre: "site", k: "showreel" },
+  { f: "typo-bingoo", nom: "Typo cinétique", quoi: "Ton nom en géant · 20 s", genre: "site", k: "typo" },
+  { f: "vitrine3d-comptoir", nom: "Vitrine 3D", quoi: "Ton site survolé en 3D", genre: "site", k: "vitrine3d", paysage: true },
+  { f: "promo-comptoir", nom: "Promo", quoi: "La pub de ton jeu concours · 25 s", genre: "site", k: "promo" },
+  { f: "atelier-meche", nom: "Atelier Mèche", quoi: "Salon de coiffure · style Nuit", genre: "style", look: "nuit" },
+  { f: "kalia", nom: "Kalia", quoi: "Assistant pour restaurants · style Nuit", genre: "style", look: "nuit" },
+  { f: "bingoo-prisme", nom: "Prisme", quoi: "Doux et irisé", genre: "style", look: "prisme" },
+  { f: "bingoo-declic", nom: "Déclic", quoi: "Du chaos à l'ordre", genre: "style", look: "declic" },
+  { f: "bingoo-ere", nom: "Film produit", quoi: "Une nouvelle ère · style Clair", genre: "style", look: "clair" },
+];

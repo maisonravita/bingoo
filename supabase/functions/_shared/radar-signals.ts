@@ -289,6 +289,8 @@ export async function newCompanies(ws: Workspace, activites: string[], zone: str
  *  Pour un espace qui gère des logements (conciergerie) : chaque nuit, quelques SCI encore jamais proposées, vérifiées au registre
  *  (société en activité, gérant). Réglage : radar_cfg.patrimoine = { communes: ["VERSAILLES", "PARIS 07", …], par_nuit, max_locaux }. */
 export async function sciProprietaires(ws: Workspace): Promise<Opp[]> {
+  // 9 déc. 2026 : table dgfip_sci supprimée (ancien Bingoo, accord de Jean ; copie hors base : artefact « sauvegarde-dgfip »)
+  if (ws) return [];
   const cfg = (ws.radar_cfg as { patrimoine?: { communes?: string[]; par_nuit?: number; max_locaux?: number } } | null)?.patrimoine;
   if (!cfg?.communes?.length) return [];
   // Expression régulière sur le début du nom de commune : « SAINT-GERMAIN » ou « SAINT GERMAIN » ; « PARIS 0 » = Paris 1er à 9e

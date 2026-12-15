@@ -9,7 +9,7 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2.45.4";
 
 const LIM = { inscriptionsParHeure: 15, rows: 20000, taille: 20000, mailsJourEspace: 100, mailsJourApp: 1000, fichiersEspace: 500, octetsFichier: 4_500_000 };
 // Appels à l'IA intégrée inclus chaque mois par application, selon la formule du créateur (au-delà : sa propre clé)
-const IA_INCLUSE: Record<string, number> = { explorer_pro: 300, business: 3000, fondateur: 3000 };
+const IA_INCLUSE: Record<string, number> = { explorer_pro: 300, lancer_pro: 1000, business: 3000, fondateur: 3000, site: 100, student: 300, entrepreneur: 600, biz: 1500, max: 3000 };
 const emailOk = (e: unknown) => /^[^@\s<>"]+@[^@\s<>"]+\.[a-z]{2,}$/i.test(String(e ?? "").trim());
 const hex32 = () => hex(crypto.getRandomValues(new Uint8Array(16)));
 
@@ -64,9 +64,14 @@ const propre = (d: unknown) => {
   if (JSON.stringify(o).length > LIM.taille) throw new Err(413, "Élément trop volumineux");
   return o;
 };
-const ligne = (r: any) => ({ ...(r.data ?? {}), id: r.id, created_at: r.at, updated_at: r.maj });
+// _exemple : ligne semée à la création du compte (donnée d'exemple), jamais montrée telle quelle à l'application
+const ligne = (r: any) => { const { _exemple, _pour, ...d } = r.data ?? {}; return { ...d, id: r.id, created_at: r.at, updated_at: r.maj }; };
 // Champs calculés par le serveur (auteur d'un élément partagé) : jamais enregistrés tels quels
-const sansCalcul = (d: any) => { const { _auteur, _auteur_id, _moi, ...x } = d ?? {}; return x; };
+// (et _exemple : une donnée d'exemple modifiée par le membre devient la sienne)
+const sansCalcul = (d: any) => { const { _auteur, _auteur_id, _moi, _exemple, _pour, _recu, _paye, _paye_le, _paye_montant, _stripe, ...x } = d ?? {}; return x; };
+// Une fiche réglée en ligne : la preuve du paiement et le montant restent tels quels (seul le serveur les écrit)
+const MONTANTS = ["montant", "total", "prix_total", "prix", "tarif"];
+const gardePaye = (cur: any, nouv: any) => { if (!cur?._paye) return { garde: {}, nouv }; const n = { ...(nouv ?? {}) }; for (const k of MONTANTS) delete n[k]; return { garde: { _paye: cur._paye, _paye_le: cur._paye_le, _paye_montant: cur._paye_montant, _stripe: cur._stripe }, nouv: n }; };
 
 async function session(admin: SupabaseClient, user: any) {
   const jeton = hex(crypto.getRandomValues(new Uint8Array(32)));
@@ -86,6 +91,14 @@ async function stripe(key: string, path: string, params?: Record<string, string>
   if (!r.ok) throw new Err(502, `Paiement indisponible : ${d?.error?.message ?? r.status}`);
   return d;
 }
+// API v2 de Stripe (comptes connectés) : JSON, version fixée
+async function stripe2(key: string, path: string, corps?: unknown, method = "POST") {
+  const r = await fetch(`https://api.stripe.com/v2/${path}`, { method, headers: { authorization: `Bearer ${key}`, "content-type": "application/json", "stripe-version": "2026-01-28.clover" }, body: corps === undefined ? undefined : JSON.stringify(corps) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Err(502, `Paiement indisponible : ${d?.error?.message ?? r.status}`);
+  return d;
+}
+const regleColApp = (app: any, col: string) => ((app?.spec as any)?.collections ?? []).find((c: any) => c?.nom === col);
 const cleStripe = async (admin: SupabaseClient, appId: string) => (await admin.from("saas_app_secrets").select("stripe_key").eq("app_id", appId).maybeSingle()).data?.stripe_key ?? null;
 const ACTIF = ["active", "trialing", "past_due"];
 const COLS = "id, email, nom, at, stripe_customer, abonnement, verifie_at, espace_id, role, variante, vu_at";
@@ -158,26 +171,64 @@ export function recalerDemo(demo: Record<string, unknown[]>, ancre?: string | nu
   const dec = Math.round((auj - (isNaN(a) ? jours[Math.floor(jours.length / 2)] : a)) / 864e5) * 864e5;
   if (!dec) return demo;
   const decaler = (v: unknown) => { if (typeof v !== "string") return v; const m = RE_JOUR.exec(v); if (!m) return v; const t = Date.parse(m[1] + "T12:00:00Z"); if (isNaN(t)) return v; return new Date(t + dec).toISOString().slice(0, 10) + (m[2] ?? ""); };
-  return Object.fromEntries(Object.entries(demo).map(([k, xs]) => [k, Array.isArray(xs) ? xs.map((x) => x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x as object).map(([c, v]) => [c, decaler(v)])) : x) : xs]));
+  // Jusque dans les champs json (cartes d'un tableau, blocs d'un document…) : leurs dates restent centrées sur aujourd'hui
+  const profond = (v: unknown, n = 0): unknown => n > 6 ? v : Array.isArray(v) ? v.map((y) => profond(y, n + 1)) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v as object).map(([c, y]) => [c, profond(y, n + 1)])) : decaler(v);
+  return Object.fromEntries(Object.entries(demo).map(([k, xs]) => [k, Array.isArray(xs) ? xs.map((x) => x && typeof x === "object" && !Array.isArray(x) ? profond(x) : x) : xs]));
 }
 
 // Données d'exemple : chaque nouvel espace démarre avec une application vivante
+// Espace fictif d'un voisin d'exemple : il « reçoit » les transactions d'exemple envoyées par le membre (personne ne s'y connecte)
+const VOISIN_EXEMPLE = "00000000-0000-4000-8000-00000000b1e0";
 async function semer(admin: SupabaseClient, app: any, userId: string) {
-  // Collections « communauté » : jamais d'exemples (ils apparaîtraient chez tous les membres comme de faux membres)
-  const partage = new Set(((app.spec?.collections ?? []) as any[]).filter((c) => c?.partage === true).map((c) => c.nom));
-  const demo = Object.fromEntries(Object.entries(recalerDemo((app.spec?.demo ?? {}) as Record<string, unknown[]>, app.spec?.demo_ancre)).filter(([k]) => !partage.has(k)));
+  // Collections « communauté » : leurs exemples ne sont vus QUE par le membre qui les reçoit (filtrés à la lecture),
+  // sinon une place de marché neuve serait vide ; sur un site, jamais d'exemple partagé
+  const partage = new Set(((app.spec?.collections ?? []) as any[]).filter((c) => c?.partage === true && Array.isArray(app.spec?.semer)).map((c) => c.nom));
+  const parties = new Set(((app.spec?.collections ?? []) as any[]).filter((c) => c?.partage === "parties").map((c) => c.nom));
+  // Site : seulement son vrai contenu de départ (services, horaires, coordonnées), jamais de fausses demandes de clients
+  const semees = Array.isArray(app.spec?.semer) ? new Set(app.spec.semer as string[]) : null;
+  const demo = Object.fromEntries(Object.entries(recalerDemo((app.spec?.demo ?? {}) as Record<string, unknown[]>, app.spec?.demo_ancre)).filter(([k]) => !partage.has(k) && (!semees || semees.has(k))));
   // Les liens entre exemples (client_id: "c1") pointent vers le champ ref : on les remplace par les vrais identifiants
   const refs = new Map<string, string>();
   const items = Object.entries(demo).flatMap(([col, xs]) => /^[a-z][a-z0-9_]{0,39}$/.test(col) && Array.isArray(xs)
     ? xs.slice(0, 60).filter((x) => x && typeof x === "object" && !Array.isArray(x)).map((x: any) => { const id = crypto.randomUUID(); if (x.ref != null) refs.set(String(x.ref), id); return { id, col, x }; }) : []);
+  const rangCol = new Map<string, number>();
   const rows = items.map(({ id, col, x }, i) => {
     const data: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(x)) if (k !== "ref" && k !== "id" && k !== "cree_le") data[k] = typeof v === "string" && refs.has(v) && /_id$/.test(k) ? refs.get(v) : v;
+    // Marquée comme exemple (SaaS seulement : le contenu de départ d'un site est le vrai contenu du gérant) ; une modification par le membre la rend réelle
+    if (!semees) data._exemple = true;
+    // Transaction d'exemple (réservation, commande…) : elle vise un élément d'exemple du membre, il la voit comme reçue
+    // Une sur deux est « envoyée » à un voisin d'exemple (côté locataire, acheteur…), sinon « Mes locations » ou « Mes commandes » paraîtraient vides
+    if (parties.has(col)) data._pour = (rangCol.set(col, (rangCol.get(col) ?? -1) + 1).get(col)! % 2 === 1) ? VOISIN_EXEMPLE : userId;
     // cree_le (date d'exemple) : la ligne paraît créée ce jour-là (historique crédible dans les graphiques)
     const cree = typeof x.cree_le === "string" && !isNaN(Date.parse(x.cree_le)) ? new Date(Date.parse(x.cree_le.length === 10 ? x.cree_le + "T10:00:00Z" : x.cree_le) + (i % 9) * 3600e3).toISOString() : null;
     return { id, app_id: app.id, user_id: userId, espace_id: userId, col, data, at: cree ?? new Date(Date.now() - i * 3600e3 * 7).toISOString() };
   });
   if (rows.length) await admin.from("saas_app_rows").insert(rows);
+}
+
+/** Site : nombre de lignes d'une collection (chez le gérant et en attente de son accès), avec un filtre sur les données. */
+async function compterSite(admin: SupabaseClient, appId: string, col: string, filtre: Record<string, string>, depuis?: string) {
+  let a = admin.from("saas_app_rows").select("id", { count: "exact", head: true }).eq("app_id", appId).eq("col", col);
+  let b = admin.from("saas_app_attente").select("id", { count: "exact", head: true }).eq("app_id", appId).eq("col", col);
+  for (const [k, v] of Object.entries(filtre)) { a = a.eq(`data->>${k}`, v); b = b.eq(`data->>${k}`, v); }
+  if (depuis) { a = a.gte("at", depuis); b = b.gte("at", depuis); }
+  const [x, y] = await Promise.all([a, b]);
+  return (x.count ?? 0) + (y.count ?? 0);
+}
+/** Site : range une demande ou une inscription chez le gérant, ou en attente de son accès. Une erreur n'est jamais tue. */
+async function rangerSite(admin: SupabaseClient, appId: string, proprio: any, col: string, data: Record<string, unknown>) {
+  const r = proprio
+    ? await admin.from("saas_app_rows").insert({ app_id: appId, user_id: proprio.id, espace_id: proprio.id, col, data }).select("id, data").single()
+    : await admin.from("saas_app_attente").insert({ app_id: appId, col, data }).select("id, data").single();
+  if (r.error || !r.data) { console.error("site ranger", r.error?.message); throw new Err(500, "L'envoi n'a pas abouti, réessayez dans un instant"); }
+  return r.data as { id: string; data: Record<string, unknown> };
+}
+
+/** Gérant d'un site : le premier compte titulaire (hors comptes de démonstration). */
+async function proprioSite(admin: SupabaseClient, appId: string) {
+  const { data } = await admin.from("saas_app_users").select("id, email, nom, espace_id").eq("app_id", appId).eq("role", "admin").not("email", "like", "%@demo.local").order("at").limit(5);
+  return ((data ?? []) as any[]).find((u) => !u.espace_id || u.espace_id === u.id) ?? null;
 }
 
 // ---------------------------------------------------------------- Équipes : places selon la formule
@@ -281,7 +332,7 @@ export async function appFichier(admin: SupabaseClient, slug: string, quoi: stri
 export async function appApi(admin: SupabaseClient, req: Request, slug: string, action: string): Promise<{ status: number; body: unknown }> {
   try {
     if (!/^[a-z0-9-]{3,60}$/.test(slug)) throw new Err(404, "Application introuvable");
-    const { data: app } = await admin.from("saas_apps").select("id, slug, workspace_id, spec, statut, paiement, domaine, domaine_statut, ab, email_dom, emails, validation").eq("slug", slug).maybeSingle();
+    const { data: app } = await admin.from("saas_apps").select("id, slug, workspace_id, spec, statut, paiement, domaine, domaine_statut, ab, email_dom, emails, validation, connexions").eq("slug", slug).maybeSingle();
     // Page de précommande (avant la construction) : seulement la liste d'attente et la précommande
     const enValidation = !!(app as any)?.validation?.actif && !(app?.spec as any)?.ecrans?.length;
     if (!app || (!(app.spec as any)?.ecrans?.length && !enValidation) || ["remplace", "retire"].includes(String(app.statut))) throw new Err(404, "Application introuvable");
@@ -310,7 +361,7 @@ export async function appApi(admin: SupabaseClient, req: Request, slug: string, 
       if (action === "public-info") return { status: 200, body: { nom: t.nom ?? "" } };
       // Outil IA public (générateur, correcteur, coach…) : seulement si la page le déclare, plafonné par visiteur et par application chaque jour
       if (action === "public-ia") {
-        if (page.ia !== true) throw new Err(403, "IA non disponible sur cette page");
+        if (page.ia !== true) throw new Err(403, "Assistant non disponible sur cette page");
         const consigne = String(b.consigne ?? "").trim().slice(0, 1500);
         const texte = String(b.texte ?? "").slice(0, 6000);
         if (!consigne) throw new Err(400, "Consigne vide");
@@ -354,7 +405,12 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       const { count: parIp } = await admin.from("saas_app_rows").select("id", { count: "exact", head: true }).eq("app_id", app.id).eq("data->>_ip", ip).gte("at", depuis);
       if ((parIp ?? 0) >= 10) throw new Err(429, "Trop d'envois depuis cette connexion, réessaie dans une heure");
       await verifierQuota(admin, app, t, espace, col, true);
+      // Règle d'unicité (un créneau = une réservation) : vérifiée avant, puis après l'enregistrement (deux visiteurs au même instant)
+      const RGp = await import("./regles-donnees.ts"), rgp = RGp.reglesDe(app.spec), ru = (rgp.uniques ?? []).find((x) => x.col === col);
+      const memes = async () => { if (!ru) return []; let q = admin.from("saas_app_rows").select("id, data, at").eq("app_id", app.id).eq("espace_id", espace).eq("col", col); for (const c of ru.champs.slice(0, 4)) q = q.eq(`data->>${c}`, String((b.data as any)?.[c] ?? "")); return ((await q.limit(20)).data ?? []) as any[]; };
+      if (ru && RGp.conflitUnique(rgp, col, propre(b.data), await memes())) throw new Err(409, "Ce créneau vient d'être pris, choisissez-en un autre.");
       const { data: r } = await admin.from("saas_app_rows").insert({ app_id: app.id, user_id: espace, espace_id: espace, col, data: { ...propre(b.data), _public: true, _ip: ip } }).select("id, data, at, maj").single();
+      if (ru && r && RGp.perdantSimultane(rgp, col, r as any, await memes())) { await admin.from("saas_app_rows").delete().eq("id", (r as any).id); throw new Err(409, "Ce créneau vient d'être pris, choisissez-en un autre."); }
       const { mailRecu } = await import("./app-mails.ts");
       await mailRecu(app, slug, t, page, r!.id, (r!.data ?? {}) as Record<string, unknown>).catch((e) => console.error("recu", e));
       // Confirmation et rappels au visiteur : seulement à l'adresse qu'il vient de saisir
@@ -369,6 +425,209 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       return { status: 200, body: ligne(r) };
     }
 
+    // ---- Site web : payer un service en ligne (le prix vient de la base, jamais du navigateur ; l'argent va sur le Stripe du commerçant)
+    if (action === "site-payer") {
+      const sp = (app.spec ?? {}) as any;
+      if (sp.type !== "site") throw new Err(404, "Page introuvable");
+      const key = await cleStripe(admin, app.id);
+      if (!key) throw new Err(400, "Le paiement en ligne n'est pas activé sur ce site");
+      const retour = retourOk(String(b.retour ?? ""));
+      if (!retour) throw new Err(400, "Adresse de retour invalide");
+      const proprio = await proprioSite(admin, app.id);
+      // Un service seul, ou un panier (20 lignes au plus). Les prix sont toujours relus ici, jamais pris de la page.
+      const demande: { service: string; quantite: number }[] = Array.isArray(b.panier) && b.panier.length
+        ? b.panier.slice(0, 20).map((x: any) => ({ service: String(x?.service ?? ""), quantite: Math.max(1, Math.min(20, Math.round(Number(x?.quantite) || 1))) }))
+        : [{ service: String(b.service ?? ""), quantite: 1 }];
+      const lignes: { titre: string; prix: number; quantite: number }[] = [];
+      for (const l of demande) {
+        let svc: any = null;
+        if (proprio && /^[0-9a-f-]{36}$/.test(l.service)) svc = (await admin.from("saas_app_rows").select("data").eq("app_id", app.id).eq("espace_id", proprio.id).eq("col", "services").eq("id", l.service).maybeSingle()).data?.data;
+        else if (/^d\d+$/.test(l.service)) svc = ((sp.demo?.services ?? []) as any[])[Number(l.service.slice(1))];
+        const prix = Number(svc?.prix);
+        if (!svc || svc.visible === false || !(prix > 0) || prix > 10000 || svc.mois) throw new Err(400, demande.length > 1 ? "Un article du panier ne se paie plus en ligne : retirez-le et réessayez" : "Ce service ne se paie pas en ligne");
+        lignes.push({ titre: String(svc.titre ?? "Service").slice(0, 80), prix, quantite: l.quantite });
+      }
+      const total = lignes.reduce((x, l) => x + l.prix * l.quantite, 0);
+      if (!lignes.length || total > 20000) throw new Err(400, "Ce panier ne se paie pas en ligne : contactez-nous directement");
+      const sep = retour.includes("?") ? "&" : "?";
+      const articles: Record<string, string> = {};
+      lignes.forEach((l, i) => {
+        articles[`line_items[${i}][quantity]`] = String(l.quantite);
+        articles[`line_items[${i}][price_data][currency]`] = "eur";
+        articles[`line_items[${i}][price_data][unit_amount]`] = String(Math.round(l.prix * 100));
+        articles[`line_items[${i}][price_data][product_data][name]`] = `${l.titre} · ${String(sp.nom ?? "").slice(0, 40)}`;
+      });
+      const detail = lignes.map((l) => `${l.quantite} × ${l.titre}`).join(", ").slice(0, 480);
+      const sess = await stripe(key, "checkout/sessions", {
+        mode: "payment", locale: "fr", ...articles,
+        "metadata[app]": slug, "metadata[service]": detail,
+        "payment_intent_data[metadata][app]": slug, "payment_intent_data[metadata][service]": detail,
+        "invoice_creation[enabled]": "true", "phone_number_collection[enabled]": "true",
+        success_url: `${retour}${sep}paiement=ok&session={CHECKOUT_SESSION_ID}`, cancel_url: retour,
+      });
+      return { status: 200, body: { url: sess.url } };
+    }
+
+    // ---- Site web : retour d'un paiement. Relu chez Stripe (jamais cru sur parole), rangé UNE fois chez le commerçant :
+    // une commande payée devient une demande « payée » ; un acompte passe la demande liée à « acompte réglé ». E-mail au gérant.
+    if (action === "site-paye") {
+      const sp = (app.spec ?? {}) as any;
+      if (sp.type !== "site") throw new Err(404, "Page introuvable");
+      const key = await cleStripe(admin, app.id);
+      const id = String(b.session ?? "");
+      if (!key || !/^cs_(live|test)_[A-Za-z0-9]{10,200}$/.test(id)) throw new Err(400, "Paiement introuvable");
+      const ss: any = await stripe(key, `checkout/sessions/${id}`, undefined, "GET");
+      if (ss?.metadata?.app !== slug) throw new Err(404, "Paiement introuvable");
+      if (ss.payment_status !== "paid") return { status: 200, body: { ok: false, statut: ss.payment_status } };
+      const montant = Math.round(Number(ss.amount_total ?? 0)) / 100, cd = ss.customer_details ?? {};
+      if ((await compterSite(admin, app.id, "demandes", { _stripe: id })) > 0) return { status: 200, body: { ok: true, montant, deja: true } };
+      const proprio = await proprioSite(admin, app.id);
+      let lignes = "", nom = String(cd.name ?? "Un client").slice(0, 80);
+      const dem = String(ss.metadata?.demande ?? "");
+      if (/^[0-9a-f-]{36}$/.test(dem)) {
+        for (const t of ["saas_app_rows", "saas_app_attente"]) {
+          const { data: r } = await admin.from(t).select("id, data").eq("app_id", app.id).eq("col", "demandes").eq("id", dem).maybeSingle();
+          if (r) { await admin.from(t).update({ data: { ...(r.data as object), statut: "acompte réglé", acompte_paye: montant, _stripe: id } }).eq("id", r.id); nom = String((r.data as any)?.nom ?? nom); break; }
+        }
+        lignes = `Acompte réglé en ligne : ${montant.toFixed(2).replace(".", ",")} €${ss.metadata?.service ? `\nPour : ${ss.metadata.service}` : ""}`;
+      } else {
+        await rangerSite(admin, app.id, proprio, "demandes", { nom, email: String(cd.email ?? "").toLowerCase().slice(0, 160), telephone: String(cd.phone ?? "").slice(0, 30), service: String(ss.metadata?.service ?? "").slice(0, 300), montant, statut: "payée", message: "Commande payée en ligne", _public: true, _stripe: id });
+        lignes = `Commande payée en ligne : ${montant.toFixed(2).replace(".", ",")} €\nArticles : ${ss.metadata?.service ?? "—"}\nDe : ${nom}${cd.email ? `\nE-mail : ${cd.email}` : ""}${cd.phone ? `\nTéléphone : ${cd.phone}` : ""}`;
+      }
+      try { if (proprio) { const { mailDemandeSite } = await import("./app-mails.ts"); await mailDemandeSite(app, slug, proprio, dem || id, lignes, nom); } } catch (e) { console.error("site paye mail", e); }
+      { const { prevenir } = await import("./connexions.ts"); prevenir(admin, app as any, "demande", { paiement: montant, client: nom, detail: String(ss.metadata?.service ?? "") }); }
+      return { status: 200, body: { ok: true, montant, acompte: !!dem } };
+    }
+
+    // ---- Site web (spec.type « site ») : son contenu vivant (services, horaires, coordonnées) et son formulaire de demande
+    if (action === "site-info" || action === "site-contact") {
+      const sp = (app.spec ?? {}) as any;
+      if (sp.type !== "site") throw new Err(404, "Page introuvable");
+      const proprio = await proprioSite(admin, app.id);
+      if (action === "site-info") {
+        const COLS_SITE = ["services", "horaires", "infos", "realisations"];
+        let par: Record<string, any[]> = {};
+        let inscrits: number | null = null;
+        if (proprio) {
+          const { data } = await admin.from("saas_app_rows").select("id, col, data, at").eq("app_id", app.id).eq("espace_id", proprio.id).in("col", COLS_SITE).limit(300);
+          for (const r of (data ?? []) as any[]) (par[r.col] ??= []).push({ ...(r.data ?? {}), id: r.id });
+        } else {
+          // Avant l'accès du gérant : seulement le vrai contenu de départ (jamais de projets ni d'inscrits d'exemple)
+          const semees = new Set(Array.isArray(sp.semer) ? sp.semer : ["services", "horaires", "infos"]);
+          par = Object.fromEntries(COLS_SITE.filter((c) => semees.has(c)).map((c) => [c, ((sp.demo ?? {})[c] ?? []).map((x: any, i: number) => ({ ...x, id: `d${i}` }))]));
+          // Audit du 3 déc. 2026 : avant que le gérant ait saisi ses infos, jamais d'e-mail ni de téléphone de départ :
+          // ils venaient du modèle ou étaient inventés (« 05 59 00 00 00 »), et les clients écrivaient à une adresse inconnue
+          par.infos = (par.infos ?? []).map((x: any) => ({ ...x, email: "", telephone: /(?:00){3}$/.test(String(x?.telephone ?? "").replace(/\D/g, "")) ? "" : x?.telephone ?? "" }));
+        }
+        // Page de lancement : le vrai nombre d'inscrits (affiché seulement à partir de 10)
+        if (sp.site?.modele === "lancement") { const n = await compterSite(admin, app.id, "inscrits", {}); inscrits = n >= 10 ? n : null; }
+        // Rendez-vous : les créneaux déjà demandés (jour et heure seulement, jamais qui), pour ne pas les proposer deux fois
+        let pris: { date: string; heure: string }[] = [];
+        if (sp.site?.demande === "rdv") {
+          const auj = new Date().toISOString().slice(0, 10);
+          const lus = await Promise.all(["saas_app_rows", "saas_app_attente"].map((t) => admin.from(t).select("data").eq("app_id", app.id).eq("col", "demandes").gte("data->>date_souhaitee", auj).limit(400)));
+          pris = lus.flatMap((r) => (r.data ?? []) as any[]).map((r) => r.data ?? {}).filter((x) => x.heure && !/annul|refus/i.test(String(x.statut ?? ""))).map((x) => ({ date: String(x.date_souhaitee), heure: String(x.heure) }));
+        }
+        const nettoie = (x: any) => Object.fromEntries(Object.entries(x).filter(([k]) => !/^_|^ref$|^cree_le$/.test(k)));
+        return { status: 200, body: {
+          services: (par.services ?? []).filter((x) => x.visible !== false).sort((a, b) => (Number(a.ordre) || 0) - (Number(b.ordre) || 0)).slice(0, 30).map(nettoie),
+          horaires: (par.horaires ?? []).sort((a, b) => (Number(a.jour) || 0) - (Number(b.jour) || 0)).slice(0, 7).map(nettoie),
+          // Un numéro « … 00 00 00 » est un numéro d'exemple (modèle ou données de départ), jamais celui du gérant
+          infos: ((x: any) => (/(?:00){3}$/.test(String(x.telephone ?? "").replace(/\D/g, "")) ? { ...x, telephone: "" } : x))(nettoie((par.infos ?? [])[0] ?? {})),
+          realisations: (par.realisations ?? []).filter((x) => x.visible !== false && x.titre).sort((a, b) => (Number(a.ordre) || 0) - (Number(b.ordre) || 0)).slice(0, 40).map(nettoie),
+          inscrits, pris,
+          // Paiement en ligne possible : le commerçant a branché sa clé Stripe
+          paiement_en_ligne: !!(await cleStripe(admin, app.id)),
+        } };
+      }
+      // Demande envoyée depuis le site : rangée chez le gérant (ou mise de côté jusqu'à ce qu'il crée son accès), e-mail au gérant
+      const d = (b.data && typeof b.data === "object" ? b.data : {}) as any;
+      if (String(d.site_web ?? "").trim()) return { status: 200, body: { ok: true } }; // piège à robots
+      // Page de lancement : une inscription à la liste d'attente (une seule fois par adresse)
+      if (sp.site?.modele === "lancement") {
+        const email = String(d.email ?? "").trim().toLowerCase().slice(0, 160), prenom = String(d.prenom ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
+        if (!emailOk(email)) throw new Err(400, "Adresse e-mail invalide");
+        const ipL = await sha(`${app.id}:site:${(req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim()}`);
+        if ((await compterSite(admin, app.id, "inscrits", { _ip: ipL }, new Date(Date.now() - 3600e3).toISOString())) >= 5) throw new Err(429, "Trop d'inscriptions depuis cette connexion, réessayez dans une heure");
+        if (!(await compterSite(admin, app.id, "inscrits", { email }))) await rangerSite(admin, app.id, proprio, "inscrits", { email, ...(prenom ? { prenom } : {}), source, _public: true, _ip: ipL });
+        return { status: 200, body: { ok: true } };
+      }
+      const t = (x: unknown, n: number) => String(x ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+      const demande = { nom: t(d.nom, 80), email: t(d.email, 160).toLowerCase(), telephone: t(d.telephone, 30), service: t(d.service, 80), date_souhaitee: /^\d{4}-\d{2}-\d{2}$/.test(String(d.date_souhaitee ?? "")) ? String(d.date_souhaitee) : "", heure: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(d.heure ?? "")) ? String(d.heure) : "", message: String(d.message ?? "").trim().slice(0, 2000), statut: "nouvelle" };
+      if (!demande.nom) throw new Err(400, "Indiquez votre nom");
+      if (!emailOk(demande.email) && demande.telephone.replace(/\D/g, "").length < 9) throw new Err(400, "Indiquez votre e-mail ou votre téléphone pour qu'on puisse vous répondre");
+      if (demande.email && !emailOk(demande.email)) throw new Err(400, "Adresse e-mail invalide");
+      // Rendez-vous : un créneau (jour + heure) n'est donné qu'une fois ; l'heure sans jour n'a pas de sens
+      if (demande.heure && !demande.date_souhaitee) demande.heure = "";
+      if (demande.heure && (await compterSite(admin, app.id, "demandes", { date_souhaitee: demande.date_souhaitee, heure: demande.heure })) > 0) throw new Err(409, "Ce créneau vient d'être pris, choisissez une autre heure");
+      const depuis = new Date(Date.now() - 3600e3).toISOString();
+      const ip = await sha(`${app.id}:site:${(req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim()}`);
+      if ((await compterSite(admin, app.id, "demandes", { _ip: ip }, depuis)) >= 5) throw new Err(429, "Trop d'envois depuis cette connexion, réessayez dans une heure");
+      if ((await compterSite(admin, app.id, "demandes", {}, depuis)) >= 60) throw new Err(429, "Trop d'envois en ce moment, réessayez dans une heure");
+      // Pas encore de gérant : la demande attend, elle sera rattachée à son espace à la création de son accès
+      { const { prevenir } = await import("./connexions.ts"); prevenir(admin, app as any, "demande", Object.fromEntries(Object.entries(demande).filter(([, v]) => v !== ""))); }
+      // Acompte : demandé par le client sur un rendez-vous ou une réservation, si le commerçant a fixé un pourcentage
+      // (Infos › acompte) et branché son Stripe ; le prix vient de la base, jamais de la page
+      let acompte: { montant: number; service: string } | null = null;
+      if (b.acompte === true && ["rdv", "reservation"].includes(String(sp.site?.demande ?? "")) && demande.service) {
+        const key = await cleStripe(admin, app.id);
+        if (key) {
+          const lu = async (col: string) => proprio ? ((await admin.from("saas_app_rows").select("data").eq("app_id", app.id).eq("espace_id", proprio.id).eq("col", col).limit(60)).data ?? []).map((x: any) => x.data ?? {}) : ((sp.demo ?? {})[col] ?? []);
+          const pct = Number(((await lu("infos"))[0] ?? {}).acompte);
+          const svc = (await lu("services")).find((x: any) => String(x?.titre ?? "").slice(0, 80) === demande.service && x?.visible !== false);
+          const prix = Number(svc?.prix);
+          if (pct > 0 && pct <= 100 && prix > 0 && prix <= 10000) acompte = { montant: Math.max(1, Math.round(prix * pct) / 100), service: demande.service };
+        }
+      }
+      const r = await rangerSite(admin, app.id, proprio, "demandes", { ...Object.fromEntries(Object.entries(demande).filter(([, v]) => v !== "")), statut: acompte ? "acompte en attente" : "nouvelle", ...(acompte ? { acompte: acompte.montant } : {}), _public: true, _ip: ip });
+      const lignes = [`De : ${demande.nom}`, demande.email && `E-mail : ${demande.email}`, demande.telephone && `Téléphone : ${demande.telephone}`, demande.service && `Pour : ${demande.service}`, demande.date_souhaitee && `Date souhaitée : ${demande.date_souhaitee.split("-").reverse().join("/")}${demande.heure ? ` à ${demande.heure.replace(":", " h ")}` : ""}`, demande.message && `\n${demande.message}`].filter(Boolean).join("\n");
+      // Ce que le site a apporté : le numéro de cette demande depuis la mise en ligne (« c'est la 12e »)
+      const total = (await Promise.all(["saas_app_rows", "saas_app_attente"].map(async (t) => (await admin.from(t).select("id", { count: "exact", head: true }).eq("app_id", app.id).eq("col", "demandes")).count ?? 0))).reduce((x, y) => x + y, 0);
+      const rang = total > 1 ? `\n\nC'est la ${total}e demande reçue par ce site depuis sa mise en ligne.` : "\n\nC'est la toute première demande reçue par ce site. Bravo !";
+      try {
+        // Destinataire choisi dans l'atelier (« envoie les demandes à mon adresse pro ») : il reçoit les demandes à la place
+        const dest = String(sp.site?.formulaire?.destinataire ?? "").trim();
+        if (dest && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(dest)) { const { mailDemandeSite } = await import("./app-mails.ts"); await mailDemandeSite(app, slug, { email: dest }, r.id, lignes + rang, demande.nom); }
+        else if (proprio) { const { mailDemandeSite } = await import("./app-mails.ts"); await mailDemandeSite(app, slug, proprio, r.id, lignes + rang, demande.nom); }
+        else {
+          const { sendSystem, teamAddress } = await import("./mail.ts");
+          const { data: w } = await admin.from("workspaces").select("*").eq("id", app.workspace_id).single();
+          const to = w ? await teamAddress(w as any) : "";
+          if (to) await sendSystem({ to, subject: `Nouvelle demande sur ${sp.nom ?? "ton site"} : ${demande.nom}`, text: `Ton site vient de recevoir une demande.\n\n${lignes}${rang}\n\n${demande.email ? "Réponds directement à cette personne par e-mail. " : ""}Pour retrouver toutes tes demandes au même endroit, crée ton accès gérant : bouton « Espace gérant » en bas de ton site, avec cette adresse e-mail.\n\nBingoo!`, replyTo: emailOk(demande.email) ? demande.email : undefined, key: `site-${r.id}` });
+        }
+      } catch (e) { console.error("site demande mail", e); }
+      if (acompte) {
+        const retour = retourOk(String(b.retour ?? ""));
+        if (retour) {
+          const key = (await cleStripe(admin, app.id))!, sep = retour.includes("?") ? "&" : "?";
+          const sess = await stripe(key, "checkout/sessions", {
+            mode: "payment", locale: "fr",
+            "line_items[0][quantity]": "1", "line_items[0][price_data][currency]": "eur",
+            "line_items[0][price_data][unit_amount]": String(Math.round(acompte.montant * 100)),
+            "line_items[0][price_data][product_data][name]": `Acompte · ${acompte.service} · ${String(sp.nom ?? "").slice(0, 40)}`,
+            "metadata[app]": slug, "metadata[demande]": r.id, "metadata[service]": `Acompte · ${acompte.service}`,
+            "payment_intent_data[metadata][app]": slug, "payment_intent_data[metadata][demande]": r.id,
+            ...(demande.email ? { customer_email: demande.email } : {}),
+            "invoice_creation[enabled]": "true",
+            success_url: `${retour}${sep}paiement=ok&session={CHECKOUT_SESSION_ID}`, cancel_url: `${retour}${sep}paiement=annule`,
+          });
+          return { status: 200, body: { ok: true, url: sess.url, acompte: acompte.montant } };
+        }
+      }
+      return { status: 200, body: { ok: true } };
+    }
+
+    // ---- Site : un bouton de paiement à montant fixe (acompte, arrhes, bon cadeau), créé dans l'atelier
+    if (action === "paiement-site") {
+      const key = await cleStripe(admin, app.id);
+      if (!key || !(app.paiement as any)?.actif) throw new Err(400, "Le paiement en ligne n'est pas encore ouvert sur ce site : contactez-nous.");
+      const retour = retourOk(String(b.retour ?? ""));
+      if (!retour) throw new Err(400, "Adresse de retour invalide");
+      const { parametresPaiementSite } = await import("./paiement-site.ts");
+      let p: Record<string, string>; try { p = parametresPaiementSite(app.spec, String(b.id ?? ""), slug, retour); } catch (e) { throw new Err(400, (e as Error).message); }
+      const sess = await stripe(key, "checkout/sessions", p);
+      return { status: 200, body: { url: sess.url } };
+    }
     // ---- Validation avant construction : liste d'attente et précommandes (sans compte)
     if (action === "liste" || action === "precommande") {
       if (!(app as any).validation?.actif) throw new Err(400, "Les inscriptions sont fermées");
@@ -413,7 +672,7 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       const sess = await stripe(key, `checkout/sessions/${id}`, {}, "GET");
       if (sess?.metadata?.app !== slug) throw new Err(400, "Paiement introuvable");
       const paye = sess.payment_status === "paid";
-      if (paye) await admin.from("saas_app_liste").update({ precommande: true, montant: (sess.amount_total ?? 0) / 100, paye_at: new Date().toISOString() }).eq("app_id", app.id).eq("session", id);
+      if (paye) await admin.from("saas_app_liste").update({ precommande: true, montant: (sess.amount_total ?? 0) / 100, paye_at: new Date().toISOString() }).eq("app_id", app.id).eq("session", id).is("paye_at", null);
       return { status: 200, body: { paye } };
     }
     if (enValidation) throw new Err(400, "L'application ouvre bientôt : laissez votre e-mail pour être prévenu");
@@ -429,6 +688,16 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
         const [salt, h] = String(u?.pass ?? ":").split(":");
         if (!u || !egal(await pbkdf2(pass, salt), h)) throw new Err(401, "E-mail ou mot de passe incorrect");
         return { status: 200, body: await session(admin, u) };
+      }
+      // Site web : un seul espace, celui du gérant (le membre Bingoo!, avec l'une des adresses de son compte) ; ensuite seulement sur invitation
+      const estSite = (app.spec as any)?.type === "site";
+      if (estSite && action === "signup" && !b.invite) {
+        if (await proprioSite(admin, app.id)) throw new Err(403, "L'espace gérant de ce site existe déjà : connectez-vous, ou demandez une invitation au gérant.");
+        const { data: ms } = await admin.from("members").select("email").eq("workspace_id", app.workspace_id);
+        const { data: w } = await admin.from("workspaces").select("*").eq("id", app.workspace_id).single();
+        const { teamAddress } = await import("./mail.ts");
+        const permis = new Set([...(ms ?? []).map((m: any) => String(m.email ?? "").toLowerCase()), String(w ? await teamAddress(w as any) : "").toLowerCase()].filter(Boolean));
+        if (!permis.has(email)) throw new Err(403, "L'espace gérant se crée avec l'adresse e-mail de ton compte Bingoo!.");
       }
       // Anti-abus : nombre d'inscriptions par adresse IP et par heure (l'adresse est gardée hachée)
       const ip = await sha(`${app.id}:${(req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim()}`);
@@ -453,7 +722,18 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       }).select("id, email, nom").single();
       if (error) throw new Err(409, "Un compte existe déjà avec cette adresse");
       if (invite) await admin.from("saas_app_invites").update({ utilise_at: new Date().toISOString() }).eq("code", invite.code);
-      else await semer(admin, app, u.id);
+      else {
+        await semer(admin, app, u.id);
+        // Site : les demandes reçues avant la création de l'accès gérant lui reviennent
+        if ((app.spec as any)?.type === "site") {
+          const { data: att } = await admin.from("saas_app_attente").select("id, col, data, at").eq("app_id", app.id).limit(2000);
+          if (att?.length) {
+            const { error: ea } = await admin.from("saas_app_rows").insert(att.map((x: any) => ({ app_id: app.id, user_id: u.id, espace_id: u.id, col: x.col, data: x.data, at: x.at })));
+            if (!ea) await admin.from("saas_app_attente").delete().in("id", att.map((x: any) => x.id));
+            else console.error("site rattachement", ea.message);
+          }
+        }
+      }
       // Précommande payée avant l'ouverture : l'accès est activé (un mois, ou à vie en paiement unique)
       if (action === "signup") {
         const { data: pc } = await admin.from("saas_app_liste").select("formule, montant, paye_at").eq("app_id", app.id).eq("email", email).eq("precommande", true).maybeSingle();
@@ -491,11 +771,25 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       const ids = [...new Set(xs.map((r) => r.user_id).filter(Boolean))];
       const { data } = ids.length ? await admin.from("saas_app_users").select("id, nom, email").eq("app_id", app.id).in("id", ids.slice(0, 1000)) : { data: [] };
       const noms = new Map((data ?? []).map((u: any) => [u.id, (String(u.nom ?? "").trim().split(/\s+/)[0] || String(u.email ?? "").split("@")[0].replace(/[._-]+/g, " ").split(" ")[0] || "Membre").slice(0, 30)]));
-      return xs.map((r) => ({ ...ligne(r), _auteur: noms.get(r.user_id) ?? "Membre", _auteur_id: r.user_id, _moi: r.espace_id === espace }));
+      // Exemples d'une place de marché : une sur deux paraît publiée par un voisin, pour que « Rechercher » et « Réserver » aient de quoi montrer
+      const VOISINS = ["Léa", "Hugo", "Nora", "Malik", "Inès", "Paul"];
+      return xs.map((r, i) => { const ex = (r.data as any)?._exemple === true && r.espace_id === espace && i % 2 === 1;
+        return { ...ligne(r), _auteur: ex ? VOISINS[i % VOISINS.length] : noms.get(r.user_id) ?? "Membre", _auteur_id: ex ? `exemple-${i % VOISINS.length}` : r.user_id, _moi: r.espace_id === espace && !ex }; });
     };
     if (!u0.vu_at || Date.now() - new Date(u0.vu_at).getTime() > 3600e3) await admin.from("saas_app_users").update({ vu_at: new Date().toISOString() }).eq("id", u0.id);
 
-    if (action === "me") return { status: 200, body: { user, ...et, espace, variante: titulaire.variante ?? "A" } };
+    if (action === "me") {
+      // Données d'exemple encore présentes dans l'espace : l'application l'affiche (et propose de les vider) à l'administrateur
+      const { count: exemples } = user.role === "admin" ? await admin.from("saas_app_rows").select("id", { count: "exact", head: true }).eq("app_id", app.id).eq("espace_id", espace).eq("data->>_exemple", "true") : { count: 0 };
+      const membres = !!(app.paiement as any)?.membres && !!(await cleStripe(admin, app.id));
+      return { status: 200, body: { user, ...et, espace, variante: titulaire.variante ?? "A", exemples: exemples ?? 0, paiements_membres: membres } };
+    }
+    if (action === "vider-exemples") {
+      if (user.role !== "admin") throw new Err(403, "Seul l'administrateur de l'espace peut vider les exemples");
+      const { error } = await admin.from("saas_app_rows").delete().eq("app_id", app.id).eq("espace_id", espace).eq("data->>_exemple", "true");
+      if (error) throw new Err(500, "Les exemples n'ont pas pu être vidés, réessayez");
+      return { status: 200, body: { ok: true } };
+    }
 
     if (action === "checkout" || action === "portail") {
       if (!et.payant) throw new Err(400, "Cette application est gratuite");
@@ -541,6 +835,103 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
     // Essai terminé sans abonnement : seuls la lecture du compte et le paiement restent possibles
     if (!et.acces) throw new Err(402, "Votre essai est terminé : choisissez une formule pour continuer");
 
+    // ---- Paiements entre membres (place de marché) : Stripe Connect sur le compte Stripe du créateur.
+    // Le membre qui reçoit ouvre son compte Express (Stripe vérifie son identité) ; celui qui paie règle par carte,
+    // l'argent va directement au membre, le créateur garde sa commission. Le montant est celui de la fiche que les deux voient.
+    if (action === "encaisser" || action === "encaisser-etat" || action === "payer-membre" || action === "paye-membre") {
+      const pay = (app.paiement ?? {}) as any;
+      const key = await cleStripe(admin, app.id);
+      if (!key || !pay.membres) throw new Err(400, "Les paiements entre membres ne sont pas activés sur cette application");
+      if (estDemo(user.email)) throw new Err(403, "Créez un vrai compte pour payer ou recevoir des paiements");
+      const compteDe = async (esp: string) => (await admin.from("saas_app_comptes").select("acct, pret").eq("app_id", app.id).eq("espace_id", esp).maybeSingle()).data as any;
+      const pret = async (c: any, esp: string) => {
+        if (!c?.acct) return false;
+        if (c.pret) return true;
+        const a = await stripe2(key, `core/accounts/${c.acct}?include=configuration.recipient`, undefined, "GET");
+        const ok = a?.configuration?.recipient?.capabilities?.stripe_balance?.stripe_transfers?.status === "active";
+        if (ok) await admin.from("saas_app_comptes").update({ pret: true, maj: new Date().toISOString() }).eq("app_id", app.id).eq("espace_id", esp);
+        return ok;
+      };
+      if (action === "encaisser-etat") { const c = await compteDe(espace); const pk = /^(sk|rk)_test_/.test(key) ? null : (await admin.from("saas_app_secrets").select("stripe_pk").eq("app_id", app.id).maybeSingle()).data?.stripe_pk ?? null; return { status: 200, body: { branche: !!c?.acct, pret: await pret(c, espace), commission: Number(pay.commission ?? 10) || 0, pk } }; }
+      // Retour de Stripe (paye-membre) : pas d'adresse de retour à donner
+      const retour = action === "paye-membre" ? "" : retourOk(String(b.retour ?? ""));
+      if (action !== "paye-membre" && !retour) throw new Err(400, "Adresse de retour invalide");
+      const sep = retour.includes("?") ? "&" : "?";
+      if (action === "encaisser") {
+        let c = await compteDe(espace);
+        if (!c?.acct) {
+          let a: any;
+          try {
+            // Plateforme française : l'identité du membre passe par un jeton de compte (fait dans son navigateur avec la clé
+            // publique en réel ; en mode test, Stripe accepte qu'il soit fait par le serveur)
+            let jeton = /^(accttok|acct_tok|ct)_[A-Za-z0-9_]{8,200}$/.test(String(b.jeton ?? "")) ? String(b.jeton) : "";
+            if (!jeton && /^(sk|rk)_test_/.test(key)) jeton = (await stripe2(key, "core/account_tokens", { contact_email: user.email, display_name: String(user.nom || user.email).slice(0, 80) })).id;
+            if (!jeton) throw new Err(400, "Jeton de compte manquant");
+            a = await stripe2(key, "core/accounts", {
+              account_token: jeton, identity: { country: "fr" }, dashboard: "full",
+              defaults: { responsibilities: { fees_collector: "stripe", losses_collector: "stripe" } },
+              configuration: { merchant: { capabilities: { card_payments: { requested: true } } }, recipient: { capabilities: { stripe_balance: { stripe_transfers: { requested: true } } } } },
+              metadata: { app: slug, espace },
+            });
+          } catch (e) {
+            if (e instanceof Err && e.status === 400) throw e;
+            console.error("connect", app.id, String((e as Error).message).slice(0, 400));
+            throw new Err(400, "Le créateur de l'application doit d'abord activer Stripe Connect sur son compte Stripe pour que les membres puissent recevoir des paiements.");
+          }
+          await admin.from("saas_app_comptes").upsert({ app_id: app.id, espace_id: espace, acct: a.id, pret: false });
+          c = { acct: a.id, pret: false };
+        }
+        if (await pret(c, espace)) { try { return { status: 200, body: { url: (await stripe(key, `accounts/${c.acct}/login_links`, {})).url, pret: true } }; } catch { /* sinon, le formulaire de mise à jour */ } }
+        const l = await stripe2(key, "core/account_links", { account: c.acct, use_case: { type: "account_onboarding", account_onboarding: { configurations: ["merchant", "recipient"], refresh_url: retour, return_url: `${retour}${sep}encaisser=ok` } } });
+        return { status: 200, body: { url: l.url, pret: false } };
+      }
+      const montantDe = (d: any) => { for (const k of MONTANTS) { const n = Number(d?.[k]); if (n > 0) return Math.round(n * 100) / 100; } return 0; };
+      if (action === "payer-membre") {
+        const col = String(b.col ?? ""), id = String(b.id ?? "");
+        if (regleColApp(app, col)?.partage !== "parties" || !/^[0-9a-f-]{36}$/.test(id)) throw new Err(400, "Cette fiche ne se paie pas en ligne");
+        const { data: r } = await admin.from("saas_app_rows").select("id, espace_id, data").eq("app_id", app.id).eq("col", col).eq("id", id).maybeSingle();
+        const d = ((r as any)?.data ?? {}) as any;
+        if (!r) throw new Err(404, "Fiche introuvable");
+        if (d._exemple) throw new Err(400, "C'est une fiche d'exemple : elle ne se paie pas. Les vraies réservations, elles, se règlent ici.");
+        // L'autre partie de la fiche reçoit l'argent ; celui qui paie est forcément l'une des deux
+        const receveur = r.espace_id === espace ? String(d._pour ?? "") : d._pour === espace ? r.espace_id : "";
+        if (!receveur || receveur === espace) throw new Err(403, "Vous ne pouvez pas régler cette fiche");
+        if (d._paye) throw new Err(409, "Cette fiche est déjà réglée");
+        const montant = montantDe(d);
+        if (!(montant >= 1)) throw new Err(400, "Aucun montant à régler sur cette fiche");
+        const c = await compteDe(receveur);
+        if (!(await pret(c, receveur))) throw new Err(409, "Ce membre n'a pas encore activé la réception des paiements");
+        const pct = Math.max(0, Math.min(50, Number(pay.commission ?? 10) || 0)), frais = Math.round(montant * pct);
+        // Le libellé du paiement : la fiche, sinon l'élément qu'elle vise (l'outil loué, le logement réservé…)
+        const vers = regleColApp(app, col)?.vers, visee = vers && d[`${vers}_id`] ? (await admin.from("saas_app_rows").select("data").eq("app_id", app.id).eq("col", vers).eq("id", String(d[`${vers}_id`])).maybeSingle()).data?.data as any : null;
+        const nom = String(d.titre ?? d.nom ?? d.objet ?? visee?.titre ?? visee?.nom ?? regleColApp(app, col)?.label ?? col).slice(0, 100);
+        const sess = await stripe(key, "checkout/sessions", {
+          mode: "payment", locale: "fr", customer_email: user.email,
+          // Toujours en euros : le montant payé est celui que les deux membres voient
+          "adaptive_pricing[enabled]": "false",
+          "line_items[0][quantity]": "1", "line_items[0][price_data][currency]": "eur",
+          "line_items[0][price_data][unit_amount]": String(Math.round(montant * 100)),
+          "line_items[0][price_data][product_data][name]": nom || "Règlement",
+          ...(frais > 0 ? { "payment_intent_data[application_fee_amount]": String(frais) } : {}),
+          "payment_intent_data[transfer_data][destination]": c.acct,
+          "metadata[app]": slug, "metadata[col]": col, "metadata[fiche]": id, "metadata[payeur]": espace,
+          success_url: `${retour}${sep}paiement=ok&session={CHECKOUT_SESSION_ID}`, cancel_url: retour,
+        });
+        return { status: 200, body: { url: sess.url } };
+      }
+      // paye-membre : retour de Stripe, relu chez Stripe avant de marquer la fiche réglée (une seule fois)
+      const sid = String(b.session ?? "");
+      if (!/^cs_(live|test)_[A-Za-z0-9]{10,200}$/.test(sid)) throw new Err(400, "Session de paiement invalide");
+      const ss = await stripe(key, `checkout/sessions/${sid}`, undefined, "GET");
+      const m = ss.metadata ?? {};
+      // Relu chez Stripe : payé et pour cette application (qui revient de Stripe importe peu, le fait est vrai pour les deux membres)
+      if (m.app !== slug || !m.fiche || ss.payment_status !== "paid") throw new Err(400, "Paiement non reconnu");
+      const { data: r } = await admin.from("saas_app_rows").select("id, data").eq("app_id", app.id).eq("col", m.col).eq("id", m.fiche).maybeSingle();
+      if (!r) throw new Err(404, "Fiche introuvable");
+      const montant = (Number(ss.amount_total) || 0) / 100;
+      if (!(r.data as any)?._paye) await admin.from("saas_app_rows").update({ data: { ...(r.data as any), _paye: true, _paye_le: new Date().toISOString(), _paye_montant: montant, _stripe: sid }, maj: new Date().toISOString() }).eq("id", r.id);
+      return { status: 200, body: { ok: true, montant, col: m.col, id: m.fiche } };
+    }
     // ---- Mon compte
     if (action === "compte") {
       const nom = String(b.nom ?? "").trim().slice(0, 80);
@@ -647,11 +1038,15 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       return { status: 200, body: { id, nom, type, taille: bin.length, url: `${Deno.env.get("SUPABASE_URL")}/functions/v1/t/app/${slug}/f/${id}` } };
     }
     // ---- Agenda : un lien d'abonnement (Google Agenda, Outlook, Apple) pour l'espace
-    if (action === "agenda") {
-      if (!(app.spec as any)?.agenda?.collection) throw new Err(400, "Cette application n'a pas d'agenda");
-      let { data: a } = await admin.from("saas_app_agendas").select("jeton").eq("espace_id", espace).maybeSingle();
+    // ---- Agenda et tableur : des liens d'abonnement (Google Agenda, Outlook, Apple ; Google Sheets, Excel) pour l'espace, mis à jour tout seuls
+    if (action === "agenda" || action === "tableur") {
+      if (action === "agenda" && !agendaDe(app.spec)) throw new Err(400, "Cette application n'a pas de dates à mettre dans un agenda");
+      let { data: a } = await admin.from("saas_app_agendas").select("jeton").eq("espace_id", espace).eq("app_id", app.id).maybeSingle();
       if (!a) ({ data: a } = await admin.from("saas_app_agendas").insert({ espace_id: espace, app_id: app.id, jeton: hex32() }).select("jeton").single());
-      return { status: 200, body: { url: `${Deno.env.get("SUPABASE_URL")}/functions/v1/t/app/${slug}/agenda/${a!.jeton}.ics` } };
+      const base = `${Deno.env.get("SUPABASE_URL")}/functions/v1/t/app/${slug}`;
+      if (action === "agenda") return { status: 200, body: { url: `${base}/agenda/${a!.jeton}.ics` } };
+      const col = colOk(b.col);
+      return { status: 200, body: { url: `${base}/tableur/${a!.jeton}/${col}.csv` } };
     }
 
     // ---- IA de l'application (rédiger, résumer, analyser…) : plafonnée par compte et par application chaque jour
@@ -667,10 +1062,10 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
         const { data: w } = await admin.from("workspaces").select("plan").eq("id", app.workspace_id).maybeSingle();
         const inclus = IA_INCLUSE[w?.plan ?? ""] ?? 300;
         const mois = (await admin.rpc("saas_app_ia_mois", { p_app: app.id })).data ?? 0;
-        if (mois >= inclus) throw new Err(429, "L'assistant IA a atteint son quota du mois. L'éditeur de l'application peut le prolonger.");
+        if (mois >= inclus) throw new Err(429, "L'assistant a atteint son quota du mois. L'éditeur de l'application peut le prolonger.");
       }
       const ok = (await admin.rpc("saas_app_ia_compter", { p_app: app.id, p_user: u0.id, p_max_user: estDemo(u0.email) ? 5 : cle ? 500 : 40, p_max_app: cle ? 20000 : 400 })).data;
-      if (!ok) throw new Err(429, "Limite d'utilisation de l'IA atteinte pour aujourd'hui, réessaie demain");
+      if (!ok) throw new Err(429, "Limite d'utilisation de l'assistant atteinte pour aujourd'hui, réessaie demain");
       const { ask, askJson } = await import("./core.ts");
       const { aiCtx } = await import("./ai-ctx.ts");
       const prompt = `Tu es l'assistant intégré de l'application « ${String(app.spec?.nom ?? "").slice(0, 60)} » (${String(app.spec?.pitch ?? "").slice(0, 200)}).
@@ -681,10 +1076,10 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
         const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": cle, "anthropic-version": "2023-06-01", "content-type": "application/json" },
           body: JSON.stringify({ model: Deno.env.get("ANTHROPIC_FAST_MODEL") ?? "claude-haiku-5-5", max_tokens: 2500, messages: [{ role: "user", content: prompt + (b.json ? "\nRéponds uniquement en JSON valide." : "") }] }) });
         const j = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Err(502, r.status === 401 ? "La clé d'IA de l'application n'est plus valable : préviens l'éditeur" : "L'assistant IA ne répond pas, réessaie dans un instant");
+        if (!r.ok) throw new Err(502, r.status === 401 ? "La clé de l'assistant de l'application n'est plus valable : préviens l'éditeur" : "L'assistant ne répond pas, réessaie dans un instant");
         const t = String(j.content?.[0]?.text ?? "").trim();
         if (!b.json) return { status: 200, body: { resultat: t } };
-        try { return { status: 200, body: { resultat: JSON.parse(t.replace(/^```(?:json)?\s*|\s*```$/g, "")) } }; } catch { throw new Err(502, "Réponse de l'IA illisible, réessaie"); }
+        try { return { status: 200, body: { resultat: JSON.parse(t.replace(/^```(?:json)?\s*|\s*```$/g, "")) } }; } catch { throw new Err(502, "Réponse illisible, réessaie"); }
       }
       const ctxIa = { ws: null, feature: `app/ia/${slug}`.slice(0, 60), live: true };
       if (b.json) return { status: 200, body: { resultat: await aiCtx.run(ctxIa, () => askJson<unknown>(prompt + "\nRéponds uniquement en JSON valide.", { fast: true, maxTokens: 2500 })) } };
@@ -692,8 +1087,26 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
     }
 
     // ---- Données de l'espace
+    // Transactions entre deux membres (partage: "parties") : réservation, commande, demande, message ou avis qui vise un élément
+    // d'une collection partagée. Visible par son auteur ET par le propriétaire de l'élément visé (champ serveur _pour), par personne d'autre.
+    const regleCol = (col: string) => ((app.spec as any)?.collections ?? []).find((c: any) => c.nom === col);
+    const parties = (col: string) => regleCol(col)?.partage === "parties";
+    const lesParties = (q: any) => q.or(`espace_id.eq.${espace},data->>_pour.eq.${espace}`);
+    const avecRecu = async (xs: any[]) => (await auteurs(xs)).map((x: any, i: number) => ({ ...x, _recu: (xs[i]?.data as any)?._pour === espace && (xs[i]?.espace_id !== espace || (xs[i]?.data as any)?._exemple === true) }));
+    if (action === "list" && parties(colOk(b.col))) {
+      let q = lesParties(rowsPartage().eq("col", colOk(b.col)));
+      for (const [k, v] of Object.entries(b.where ?? {}).slice(0, 5)) if (/^[a-z][a-z0-9_]{0,39}$/.test(k) && ["string", "number", "boolean"].includes(typeof v)) q = q.eq(`data->>${k}`, String(v));
+      const { data } = await q.order("at", { ascending: false }).limit(Math.min(1000, Number(b.limit) || 500));
+      return { status: 200, body: await avecRecu(data ?? []) };
+    }
+    if (action === "get" && parties(colOk(b.col))) {
+      const { data } = await lesParties(rowsPartage().eq("col", colOk(b.col)).eq("id", String(b.id))).maybeSingle();
+      if (!data) throw new Err(404, "Élément introuvable");
+      return { status: 200, body: (await avecRecu([data]))[0] };
+    }
     if (action === "list" && partagee(colOk(b.col))) {
-      let q = rowsPartage().eq("col", colOk(b.col));
+      // Les exemples d'une collection partagée ne sont vus que par le membre qui les a reçus
+      let q = rowsPartage().eq("col", colOk(b.col)).or(`espace_id.eq.${espace},data->>_exemple.is.null`);
       for (const [k, v] of Object.entries(b.where ?? {}).slice(0, 5)) if (/^[a-z][a-z0-9_]{0,39}$/.test(k) && ["string", "number", "boolean"].includes(typeof v)) q = q.eq(`data->>${k}`, String(v));
       const { data } = await q.order("at", { ascending: false }).limit(Math.min(1000, Number(b.limit) || 500));
       return { status: 200, body: await auteurs(data ?? []) };
@@ -703,33 +1116,74 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       if (!data) throw new Err(404, "Élément introuvable");
       return { status: 200, body: (await auteurs([data]))[0] };
     }
+    // Règles de données déclarées dans le projet (droits par membre, archives, unicité) : appliquées ici, pas par l'écran
+    const RG = await import("./regles-donnees.ts"), regles = RG.reglesDe(app.spec);
+    const droitsDe = (col: string) => RG.filtreDroits(regles, col, user as any);
+    const unique = async (col: string, data: Record<string, unknown>, sauf?: string) => {
+      const r = (regles.uniques ?? []).find((x) => x.col === col); if (!r) return null;
+      let q = rows().eq("col", col); for (const c of r.champs.slice(0, 4)) q = q.eq(`data->>${c}`, String(data[c] ?? ""));
+      const { data: L } = await q.limit(20); return RG.conflitUnique(regles, col, data, (L ?? []) as any, sauf);
+    };
     if (action === "list") {
       let q = rows().eq("col", colOk(b.col));
+      { const f = droitsDe(colOk(b.col)); if (f) q = q.eq(`data->>${f.champ}`, f.valeur); }
+      if (RG.archivable(regles, colOk(b.col)) && !b.archives) q = q.or("data->>_archive.is.null,data->>_archive.neq.true");
       for (const [k, v] of Object.entries(b.where ?? {}).slice(0, 5)) if (/^[a-z][a-z0-9_]{0,39}$/.test(k) && ["string", "number", "boolean"].includes(typeof v)) q = q.eq(`data->>${k}`, String(v));
       const { data } = await q.order("at", { ascending: false }).limit(Math.min(1000, Number(b.limit) || 500));
       return { status: 200, body: (data ?? []).map(ligne) };
     }
     if (action === "get") {
       const { data } = await rows().eq("col", colOk(b.col)).eq("id", String(b.id)).maybeSingle();
-      if (!data) throw new Err(404, "Élément introuvable");
+      if (!data || !RG.peutVoir(droitsDe(colOk(b.col)), (data as any).data)) throw new Err(404, "Élément introuvable");
       return { status: 200, body: ligne(data) };
     }
+    // Automatisations du logiciel (déclaratives) : jouées côté serveur, dans l'espace de l'utilisateur
+    const autos = async (evenement: "fiche_creee" | "fiche_modifiee", col: string, row: { id: string; data: Record<string, unknown> }, avant?: Record<string, unknown>) => {
+      const { lancerAutos } = await import("./automatisations.ts");
+      return await lancerAutos({ admin, app, evenement, col, row, avant, espace, userId: user.id, limite: LIM.rows,
+        email: async (sujet, texte, cle) => { const { mailAutomatisation } = await import("./app-mails.ts"); await mailAutomatisation(app, slug, titulaire as any, sujet, texte, cle); } });
+    };
     if (action === "add") {
       const col = colOk(b.col);
       const { count } = await admin.from("saas_app_rows").select("id", { count: "exact", head: true }).eq("app_id", app.id).eq("espace_id", espace);
       if ((count ?? 0) >= LIM.rows) throw new Err(403, "Limite de données atteinte pour cet espace");
       await verifierQuota(admin, app, titulaire, espace, col);
-      const { data } = await admin.from("saas_app_rows").insert({ app_id: app.id, user_id: user.id, espace_id: espace, col, data: sansCalcul(propre(b.data)) }).select("id, data, at, maj, espace_id, user_id").single();
-      return { status: 200, body: partagee(col) ? (await auteurs([data]))[0] : ligne(data) };
+      let donnees: Record<string, unknown> = sansCalcul(propre(b.data));
+      if (parties(col)) {
+        // L'élément visé doit exister dans la collection partagée : son propriétaire devient l'autre partie
+        const vers = String(regleCol(col)?.vers ?? ""), ref = String((donnees as any)[`${vers}_id`] ?? "");
+        if (!vers || !ref) throw new Err(400, "Il manque l'élément concerné");
+        const { data: cible } = await rowsPartage().eq("col", vers).eq("id", ref).maybeSingle();
+        if (!cible) throw new Err(404, "L'élément concerné n'existe plus");
+        // Règle de toute place de marché : on ne réserve pas, n'achète pas et ne note pas son propre élément
+        // (un exemple de l'espace reste permis, pour essayer l'application)
+        if ((cible as any).espace_id === espace && (cible as any).data?._exemple !== true) throw new Err(400, `C'est votre propre ${String(regleCol(vers)?.label ?? "élément").toLowerCase().replace(/s$/, "")} : choisissez celui d'un autre membre.`);
+        donnees = { ...donnees, _pour: (cible as any).espace_id };
+      }
+      { const c = await unique(col, donnees); if (c) throw new Err(409, `Déjà pris : une autre fiche a les mêmes ${c.regle.champs.join(" et ")}.`); }
+      const { data } = await admin.from("saas_app_rows").insert({ app_id: app.id, user_id: user.id, espace_id: espace, col, data: donnees }).select("id, data, at, maj, espace_id, user_id").single();
+      // Deux enregistrements au même instant : la fiche la plus ancienne reste, l'autre est retirée et refusée
+      if (data && (regles.uniques ?? []).some((x) => x.col === col)) { const r = (regles.uniques ?? []).find((x) => x.col === col)!; let q = rows().eq("col", col); for (const c of r.champs.slice(0, 4)) q = q.eq(`data->>${c}`, String((donnees as any)[c] ?? "")); const { data: L } = await q.limit(20);
+        if (RG.perdantSimultane(regles, col, data as any, (L ?? []) as any)) { await admin.from("saas_app_rows").delete().eq("id", (data as any).id); throw new Err(409, `Déjà pris : une autre fiche vient d'être enregistrée avec les mêmes ${r.champs.join(" et ")}.`); } }
+      if (data && ((app.spec as any)?.automatisations ?? []).length) (data as any).data = await autos("fiche_creee", col, data as any);
+      if ((app as any).connexions?.liste?.length) { const { prevenir } = await import("./connexions.ts"); prevenir(admin, app as any, "fiche_creee", { id: data?.id, ...((data?.data as object) ?? {}) }, col); }
+      return { status: 200, body: partagee(col) ? (await auteurs([data]))[0] : parties(col) ? (await avecRecu([data]))[0] : ligne(data) };
     }
     if (action === "update") {
       const col = colOk(b.col);
-      const { data: cur } = await rows().eq("col", col).eq("id", String(b.id)).maybeSingle();
-      if (!cur) throw new Err(404, "Élément introuvable");
-      const { data } = await admin.from("saas_app_rows").update({ data: sansCalcul(propre({ ...(cur.data as object), ...propre(b.data) })), maj: new Date().toISOString() }).eq("id", cur.id).select("id, data, at, maj").single();
+      // Transaction : son auteur ET le propriétaire de l'élément visé peuvent la faire avancer (accepter, refuser, terminer…)
+      const { data: cur } = parties(col) ? await lesParties(rowsPartage().eq("col", col).eq("id", String(b.id))).maybeSingle() : await rows().eq("col", col).eq("id", String(b.id)).maybeSingle();
+      if (!cur || !RG.peutVoir(droitsDe(col), cur.data as any)) throw new Err(404, "Élément introuvable");
+      { const c = await unique(col, { ...(cur.data as object), ...propre(b.data) }, cur.id); if (c) throw new Err(409, `Déjà pris : une autre fiche a les mêmes ${c.regle.champs.join(" et ")}.`); }
+      const gp = gardePaye(cur.data, propre(b.data));
+      const garde = { ...(parties(col) ? { _pour: (cur.data as any)?._pour } : {}), ...gp.garde };
+      const { data } = await admin.from("saas_app_rows").update({ data: { ...sansCalcul(propre({ ...(cur.data as object), ...gp.nouv })), ...garde }, maj: new Date().toISOString() }).eq("id", cur.id).select("id, data, at, maj").single();
+      if (data && ((app.spec as any)?.automatisations ?? []).length) (data as any).data = await autos("fiche_modifiee", col, data as any, cur.data as any);
+      if ((app as any).connexions?.liste?.length) { const { prevenir } = await import("./connexions.ts"); prevenir(admin, app as any, "fiche_modifiee", { id: data?.id, ...((data?.data as object) ?? {}) }, col); }
       return { status: 200, body: ligne(data) };
     }
     if (action === "remove") {
+      { const f = droitsDe(colOk(b.col)); if (f) { const { data: cur } = await rows().eq("col", colOk(b.col)).eq("id", String(b.id)).maybeSingle(); if (!cur || !RG.peutVoir(f, (cur as any).data)) throw new Err(404, "Élément introuvable"); } }
       await admin.from("saas_app_rows").delete().eq("app_id", app.id).eq("espace_id", espace).eq("col", colOk(b.col)).eq("id", String(b.id));
       return { status: 200, body: { ok: true } };
     }
@@ -754,32 +1208,82 @@ export async function appFichierUtilisateur(admin: SupabaseClient, slug: string,
   return data ? { blob: data, type: f.type ?? "application/octet-stream", nom: f.nom ?? "fichier" } : null;
 }
 
-/** Flux iCalendar d'un espace (abonnement depuis Google Agenda, Outlook, Apple). */
-export async function appAgendaIcs(admin: SupabaseClient, slug: string, jeton: string) {
+/** L'agenda d'une application : celui que le créateur a décrit, sinon la première collection qui porte une date
+ *  (demandes d'un site : date souhaitée et heure ; réservations : date de début et de fin…). */
+export function agendaDe(spec: any): { collection: string; champ_date: string; champ_heure?: string; champ_fin?: string; champs_titre: string[]; duree?: any } | null {
+  if (spec?.agenda?.collection) return { ...spec.agenda, champs_titre: Array.isArray(spec.agenda.champs_titre) ? spec.agenda.champs_titre : [spec.agenda.champ_titre].filter(Boolean) };
+  const cols = (spec?.collections ?? []) as any[];
+  const ordre = ["date_souhaitee", "date_debut", "date", "debut", "date_rdv", "jour", "date_reservation", "echeance", "date_limite"];
+  for (const c of [...cols].sort((a, b) => Number(!(a.champs ?? []).some((x: any) => ordre.includes(x.nom))) - Number(!(b.champs ?? []).some((x: any) => ordre.includes(x.nom))))) {
+    const ch = (c.champs ?? []) as any[], dates = ch.filter((x) => x.type === "date" || ordre.includes(x.nom));
+    if (!dates.length) continue;
+    const date = dates.find((x) => ordre.includes(x.nom)) ?? dates[0];
+    const fin = ch.find((x) => x.nom !== date.nom && /^(date_)?(fin|retour|depart|sortie)/.test(x.nom));
+    const heure = ch.find((x) => /^heure(_debut)?$/.test(x.nom));
+    const titres = ["titre", "nom", "service", "objet", "client", "prenom", "sujet"].filter((k) => ch.some((x) => x.nom === k)).slice(0, 2);
+    return { collection: c.nom, champ_date: date.nom, champ_heure: heure?.nom ?? "heure", ...(fin ? { champ_fin: fin.nom } : {}), champs_titre: titres.length ? titres : [ch.find((x) => x.type === "texte")?.nom].filter(Boolean) as string[], ...(ch.some((x) => x.nom === "duree") ? { duree: "duree" } : {}) };
+  }
+  return null;
+}
+/** Les fiches d'un espace dans une collection : les siennes, et pour une transaction les reçues ; jamais les exemples. */
+async function fichesEspace(admin: SupabaseClient, app: any, espace: string, col: string) {
+  const parties = ((app.spec as any)?.collections ?? []).find((c: any) => c.nom === col)?.partage === "parties";
+  const q = admin.from("saas_app_rows").select("id, data, at").eq("app_id", app.id).eq("col", col);
+  const { data } = await (parties ? q.or(`espace_id.eq.${espace},data->>_pour.eq.${espace}`) : q.eq("espace_id", espace)).order("at", { ascending: false }).limit(3000);
+  return ((data ?? []) as any[]).filter((r) => r.data?._exemple !== true);
+}
+async function espaceDuJeton(admin: SupabaseClient, slug: string, jeton: string) {
   if (!/^[0-9a-f]{32}$/.test(jeton)) return null;
   const { data: app } = await admin.from("saas_apps").select("id, spec").eq("slug", slug).maybeSingle();
-  const ag = (app?.spec as any)?.agenda;
-  if (!app || !ag?.collection) return null;
+  if (!app) return null;
   const { data: a } = await admin.from("saas_app_agendas").select("espace_id").eq("jeton", jeton).eq("app_id", app.id).maybeSingle();
-  if (!a) return null;
-  const { data: rows } = await admin.from("saas_app_rows").select("id, data").eq("app_id", app.id).eq("espace_id", a.espace_id).eq("col", ag.collection).limit(2000);
-  const esc = (t: unknown) => String(t ?? "").replace(/\\/g, "\\\\").replace(/[,;]/g, (c) => "\\" + c).replace(/\r?\n/g, "\\n").slice(0, 900);
+  return a ? { app, espace: a.espace_id as string } : null;
+}
+
+/** Flux iCalendar d'un espace (abonnement depuis Google Agenda, Outlook, Apple). */
+export async function appAgendaIcs(admin: SupabaseClient, slug: string, jeton: string) {
+  const t = await espaceDuJeton(admin, slug, jeton);
+  const ag = t && agendaDe(t.app.spec);
+  if (!t || !ag) return null;
+  const { app } = t;
+  const rows = await fichesEspace(admin, app, t.espace, ag.collection);
+  const esc = (x: unknown) => String(x ?? "").replace(/\\/g, "\\\\").replace(/[,;]/g, (c) => "\\" + c).replace(/\r?\n/g, "\\n").slice(0, 900);
   const fmt = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const jourPlus = (j: string, n: number) => { const d = new Date(`${j}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10).replace(/-/g, ""); };
   const evts: string[] = [];
-  for (const r of (rows ?? []) as any[]) {
+  for (const r of rows) {
     const d = r.data ?? {};
+    if (/annul|refus/i.test(String(d.statut ?? ""))) continue;
     const jour = String(d[ag.champ_date] ?? "").slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(jour)) continue;
     const heure = ag.champ_heure && /^\d{1,2}[:h]\d{2}/.test(String(d[ag.champ_heure] ?? "")) ? String(d[ag.champ_heure]).replace("h", ":").slice(0, 5).padStart(5, "0") : null;
-    const titre = (Array.isArray(ag.champs_titre) ? ag.champs_titre : [ag.champ_titre]).map((k: string) => d[k]).filter(Boolean).join(" · ") || (app.spec as any)?.nom;
+    const titre = ag.champs_titre.map((k: string) => d[k]).filter(Boolean).join(" · ") || (app.spec as any)?.nom;
+    const desc = Object.entries(d).filter(([k, v]) => !/^_/.test(k) && v !== null && v !== "" && typeof v !== "object" && !ag.champs_titre.includes(k)).slice(0, 10).map(([k, v]) => `${k.replace(/_/g, " ")} : ${v}`).join("\n");
+    const tete = `BEGIN:VEVENT\r\nUID:${r.id}@${slug}\r\nDTSTAMP:${fmt(new Date())}\r\n`, pied = `SUMMARY:${esc(titre)}\r\nDESCRIPTION:${esc(desc)}\r\nEND:VEVENT`;
     if (heure) {
       const off = (new Date(`${jour}T12:00:00Z`).toLocaleString("en-US", { timeZone: "Europe/Paris", timeZoneName: "shortOffset" }).match(/GMT([+-]\d+)/)?.[1] ?? "+1").padStart(2, "+");
       const debut = new Date(`${jour}T${heure}:00${off[0]}${off.slice(1).padStart(2, "0")}:00`);
-      const duree = Number(typeof ag.duree === "string" ? d[ag.duree] : ag.duree) || 60;
-      evts.push(`BEGIN:VEVENT\r\nUID:${r.id}@${slug}\r\nDTSTAMP:${fmt(new Date())}\r\nDTSTART:${fmt(debut)}\r\nDTEND:${fmt(new Date(debut.getTime() + duree * 60e3))}\r\nSUMMARY:${esc(titre)}\r\nEND:VEVENT`);
+      const mn = Number(typeof ag.duree === "string" ? String(d[ag.duree] ?? "").match(/\d+/)?.[0] : ag.duree) || 60;
+      evts.push(`${tete}DTSTART:${fmt(debut)}\r\nDTEND:${fmt(new Date(debut.getTime() + mn * 60e3))}\r\n${pied}`);
     } else {
-      evts.push(`BEGIN:VEVENT\r\nUID:${r.id}@${slug}\r\nDTSTAMP:${fmt(new Date())}\r\nDTSTART;VALUE=DATE:${jour.replace(/-/g, "")}\r\nSUMMARY:${esc(titre)}\r\nEND:VEVENT`);
+      const fin = ag.champ_fin ? String(d[ag.champ_fin] ?? "").slice(0, 10) : "";
+      const fin2 = /^\d{4}-\d{2}-\d{2}$/.test(fin) && fin >= jour ? jourPlus(fin, 1) : jourPlus(jour, 1);
+      evts.push(`${tete}DTSTART;VALUE=DATE:${jour.replace(/-/g, "")}\r\nDTEND;VALUE=DATE:${fin2}\r\n${pied}`);
     }
   }
-  return `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Bingoo//${slug}//FR\r\nX-WR-CALNAME:${esc((app.spec as any)?.nom)}\r\n${evts.join("\r\n")}${evts.length ? "\r\n" : ""}END:VCALENDAR\r\n`;
+  return `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Bingoo//${slug}//FR\r\nX-WR-CALNAME:${esc((app.spec as any)?.nom)}\r\nX-PUBLISHED-TTL:PT15M\r\n${evts.join("\r\n")}${evts.length ? "\r\n" : ""}END:VCALENDAR\r\n`;
+}
+
+/** Une collection en CSV (virgules, UTF-8) pour Google Sheets : =IMPORTDATA("lien"), mis à jour tout seul. */
+export async function appTableurCsv(admin: SupabaseClient, slug: string, jeton: string, col: string) {
+  const t = await espaceDuJeton(admin, slug, jeton);
+  const c = t && ((t.app.spec as any)?.collections ?? []).find((x: any) => x.nom === col);
+  if (!t || !c) return null;
+  const rows = await fichesEspace(admin, t.app, t.espace, col);
+  // Les champs déclarés, puis ceux que les fiches portent en plus (l'heure d'un rendez-vous, par exemple)
+  const decl = ((c.champs ?? []) as any[]).map((x) => x.nom);
+  const plus = [...new Set(rows.flatMap((r) => Object.keys(r.data ?? {})))].filter((k) => !/^_/.test(k) && !decl.includes(k) && !["id", "ref", "cree_le"].includes(k)).slice(0, 12);
+  const ch = [...decl, ...plus];
+  const cel = (v: unknown) => { let s = v === null || v === undefined ? "" : typeof v === "object" ? JSON.stringify(v) : String(v); if (/^[=+\-@]/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  return [[...ch, "cree_le"].map(cel).join(","), ...rows.map((r) => [...ch.map((k) => r.data?.[k]), String(r.at ?? "").slice(0, 16).replace("T", " ")].map(cel).join(","))].join("\r\n") + "\r\n";
 }

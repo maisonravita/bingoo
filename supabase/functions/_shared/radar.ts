@@ -1,3 +1,4 @@
+import { prepareOpportunity } from "./mingoo-opportunities.ts";
 // Bingoo! Radar : opportunités commerciales réelles et sourcées.
 // - Appels d'offres : API officielle du BOAMP (DILA), filtrés par la zone puis par l'IA (pertinence pour l'offre).
 // - Croissance / recrutements : recherche web sourcée (une URL par signal) + signaux du registre déjà connus.
@@ -163,7 +164,7 @@ async function save(ws: Workspace, opps: Opp[]) {
   const rows = opps.map((o) => ({
     workspace_id: ws.id, key: o.key, kind: o.kind, title: o.title ?? "", company: o.company ?? "", summary: o.summary ?? "", why: o.why ?? "",
     city: o.city ?? "", dept: o.dept ?? "", url: o.url ?? "", source: o.source ?? "", published: o.published ?? null, deadline: o.deadline ?? null,
-    prospect_id: o.prospect_id ?? null, status: o.prospect_id && o.key.startsWith("reg:") ? "ajoute" : "nouveau", raw: o.raw ?? {},
+    prospect_id: o.prospect_id ?? null, status: o.prospect_id && o.key.startsWith("reg:") ? "ajoute" : "nouveau", raw: { ...o.raw, mingoo_v1: prepareOpportunity(o.kind) },
     siren: o.siren ?? null, expires_at: o.expires_at ?? null,
   }));
   const { data, error } = await admin.from("radar_opps").upsert(rows, { onConflict: "workspace_id,key", ignoreDuplicates: true }).select("id");
@@ -385,7 +386,7 @@ export async function radarAuto(ws: Workspace, max = 20) {
 }
 
 export async function radarCron() {
-  if (await (await import("./core.ts")).backgroundPaused()) return { pause: "IA automatique en pause" };
+  if (await (await import("./core.ts")).backgroundPaused()) return { pause: "Automatisations en pause" };
   // Quelques espaces par passage (le plus anciennement analysé d'abord) pour rester dans le temps d'exécution
   const since = new Date(Date.now() - 20 * 36e5).toISOString();
   let { data } = await admin.from("workspaces").select("*").eq("onboarded", true).or(`radar_at.is.null,radar_at.lt.${since}`).order("radar_at", { ascending: true, nullsFirst: true }).limit(30);

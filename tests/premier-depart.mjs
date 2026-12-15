@@ -1,0 +1,16 @@
+import assert from "node:assert/strict";
+import {publicSite,startPlan,firstText} from "../src/lib/premierDepart.js";
+assert.equal(publicSite(" exemple.fr "),"https://exemple.fr/");
+for(const bad of ["javascript:alert(1)","https://user:pass@exemple.fr","localhost","http://127.0.0.1","https://exemple.fr/?token=privé",""])assert.equal(publicSite(bad),"");
+assert.equal(startPlan("site","???"),null);
+assert.equal(startPlan("idee","  "),null);
+assert.equal(startPlan("skip","").text,"");
+assert.equal(startPlan("inspiration","Un atelier").objectif,"idee");
+assert.equal(startPlan("idee","Mon site").objectif,"creer");
+assert.match(startPlan("site","exemple.fr").text,/https:\/\/exemple.fr/);
+const state={premier:{user:"u",ws:"a",text:"Mon projet"}};
+assert.equal(firstText(state,"a","u"),"Mon projet");
+assert.equal(firstText(state,"a","v"),"");
+assert.equal(firstText(state,"b","u"),"");
+assert.equal(firstText(null,"a","u"),"");
+console.log("17 contrôles réussis");

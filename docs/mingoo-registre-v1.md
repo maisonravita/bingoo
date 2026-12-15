@@ -1,0 +1,5 @@
+# Recherche Mingoo v1 • France
+
+« Trouve des prospects à Lyon » doit préciser le métier. Exemple complet « Trouve des restaurants à Lyon ». « Démo et offre pour restaurant à Lyon | Site | 1 » consulte d’abord le CRM. Si aucune fiche ne correspond, le chat direct peut chercher dans le registre. « Démo et offre pour restaurant à Lyon #SIRET | Site | 1 » cible un établissement de la liste. Une relance du registre consomme une recherche. Le modèle seul ne déclenche aucune requête publique.
+
+Même éligibilité et quota que saas-prospects. Seuls une commune ou son code postal, les codes NAF et éventuellement un SIRET sont utilisés pour les appels externes. Trois sociétés actives maximum, une par SIREN, vérification des doublons CRM dans l’espace. Ne pas déduire un besoin de la présence au registre. Sans coordonnées contrôlées, aucun import, message, devis CRM ni inscription à une séquence. La démo autonome et le chiffrage restent internes.

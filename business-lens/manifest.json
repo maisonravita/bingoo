@@ -1,0 +1,44 @@
+{
+  "manifest_version": 3,
+  "name": "Business Lens par Bingoo!",
+  "version": "1.0.0",
+  "description": "Repère les tarifs et les outils d’un site public, étudie son modèle avec Mingoo et prépare ton projet dans Bingoo!",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "sidePanel",
+    "tabs",
+    "contextMenus"
+  ],
+  "host_permissions": [
+    "https://fbsjbnnmzazylmquzryo.supabase.co/*"
+  ],
+  "icons": {
+    "16": "icon16.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.bingoo.fr/*",
+        "https://bingoo.fr/*"
+      ],
+      "js": [
+        "session.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "Analyser ce business avec Business Lens"
+  },
+  "side_panel": {
+    "default_path": "panel.html"
+  },
+  "minimum_chrome_version": "116"
+}

@@ -43,10 +43,10 @@ function Courbe({ valeurs, hauteur = 220, id = "c", etiquettes = true }) {
   return (
     <div>
     <svg viewBox={`0 0 ${w} ${h}`} className="block w-full" preserveAspectRatio="none" style={{ height: hauteur - pb + 4 }} aria-hidden>
-      <defs><linearGradient id={`g-${id}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#E0531F" stopOpacity=".28" /><stop offset="1" stopColor="#E0531F" stopOpacity="0" /></linearGradient></defs>
+      <defs><linearGradient id={`g-${id}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#1765E8" stopOpacity=".28" /><stop offset="1" stopColor="#1765E8" stopOpacity="0" /></linearGradient></defs>
       {[0.25, 0.5, 0.75].map((y) => <line key={y} x1="0" x2={w} y1={pt + y * (h - pb - pt)} y2={pt + y * (h - pb - pt)} stroke="#000" strokeOpacity=".06" strokeDasharray="4 6" />)}
       <path d={`${ligne} L${w},${h - pb} L0,${h - pb} Z`} fill={`url(#g-${id})`} />
-      <path d={ligne} fill="none" stroke="#E0531F" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      <path d={ligne} fill="none" stroke="#1765E8" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
     </svg>
     {etiquettes && <div className="mt-1.5 flex justify-between text-[12px] text-ink-faint" aria-hidden>{mois.map((m, i) => (i % Math.ceil(mois.length / 6) === 0 || i === mois.length - 1) && <span key={i}>{m}</span>)}</div>}
     </div>
@@ -62,7 +62,7 @@ const Mini = ({ valeurs }) => {
 };
 
 /* ---------- La base : 5 vrais SaaS en croissance ---------- */
-export function BaseSaaS({ go, nb }) {
+export function BaseSaaS({ go, nb, nu = false }) {
   const data = useVitrine();
   const liste = useMemo(() => (data?.saas ?? []).filter((s) => Array.isArray(s.courbe) && s.courbe.length >= 2), [data]);
   const [i, setI] = useState(0);
@@ -78,11 +78,13 @@ export function BaseSaaS({ go, nb }) {
   const dif = Math.min(10, Math.max(1, Number(s?.difficulte) || 5));
 
   return (
-    <section id="base" className="reveal scroll-mt-28 px-5 sm:px-10 lg:px-20 py-16 sm:py-24 border-t border-black/[.07] bg-[#F4F3F0]">
+    <section id="base" className={cx("reveal scroll-mt-28", !nu && "px-5 sm:px-10 lg:px-20 py-16 sm:py-24 border-t border-black/[.07] bg-[#F4F3F0]")}>
       <div className="mx-auto max-w-[1180px]" style={JK}>
+        {!nu && <>
         <Badge>La base de SaaS</Badge>
         <h2 className="mx-auto mt-6 max-w-[900px] text-center text-[36px] sm:text-[56px] lg:text-[64px] leading-[1.02] tracking-[-.035em] text-ink" style={{ fontWeight: 800 }}>Ne pars plus d'une idée.<br /><span className="text-ink/45">Pars de ce qui encaisse déjà.</span></h2>
         <p className="mx-auto mt-5 max-w-[640px] text-center text-[17px] leading-[1.5] text-ink-soft">{nb ? <><b className="text-ink">{nb.toLocaleString("fr-FR")}</b> SaaS et applis suivis</> : "Des dizaines de milliers de SaaS et d'applis suivis"}. Revenus vérifiés chez leur outil de paiement, mois par mois. Voici 5 d'entre eux qui grandissent en ce moment.</p>
+        </>}
 
         {/* Les onglets : 5 vrais SaaS */}
         <div className="mt-10 -mx-5 sm:mx-0 overflow-x-auto px-5 sm:px-0 [scrollbar-width:none]">
@@ -194,20 +196,18 @@ export function BingooIA({ go }) {
   const q = qs[qi % (qs.length || 1)];
 
   return (
-    <section id="ia" ref={ref} className="reveal scroll-mt-28 px-3 sm:px-8 py-10 sm:py-14">
-      <div className="relative mx-auto max-w-[1280px] overflow-hidden rounded-[36px] bg-[#15171F] px-5 sm:px-12 lg:px-16 py-14 sm:py-20 text-white" style={JK}>
-        <span className="fx-aurore h-[340px] w-[340px] bg-[#E0531F] -left-20 -top-24 opacity-40" aria-hidden />
-        <span className="fx-aurore h-[300px] w-[300px] bg-[#9B6BFF] -right-16 bottom-0 opacity-30" style={{ animationDelay: "-5s" }} aria-hidden />
-        <div className="relative z-[1] grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+    <section id="ia" ref={ref} className="reveal relative mx-2 sm:mx-3 overflow-hidden rounded-[22px] scroll-mt-24 bg-[#0B1B33] px-5 sm:px-10 py-20 sm:py-28 text-white" style={{ ...JK, backgroundImage: "radial-gradient(ellipse 55% 60% at 80% 40%, rgba(30,95,208,.55) 0, transparent 70%), radial-gradient(ellipse 40% 50% at 5% 95%, rgba(47,123,234,.35) 0, transparent 70%)" }}>
+      <div className="relative z-[1] mx-auto max-w-[1200px]">
+        <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-16">
           <div>
-            <div className="flex lg:justify-start"><Badge sombre>Bingoo! dans ton IA</Badge></div>
-            <h2 className="mt-6 text-[36px] sm:text-[52px] leading-[1.03] tracking-[-.035em]" style={{ fontWeight: 800 }}>Demande à ton IA.<br /><span className="fx-texte">Elle fouille dans Bingoo!</span></h2>
-            <p className="mt-5 max-w-[480px] text-[17px] leading-[1.55] text-white/70">Branche Bingoo! à Claude ou ChatGPT. Pose ta question comme tu la penses : ton IA cherche dans les SaaS suivis et te répond avec leurs vrais chiffres.</p>
-            <button onClick={go} className="fx-brille mt-8 inline-flex items-center gap-2 rounded-full bg-white px-7 py-3.5 text-[16px] font-bold text-[#15171F] hover:bg-white/90 transition">Brancher Bingoo! à mon IA</button>
-            <p className="mt-3 text-[13px] text-white/50">Essai gratuit, sans carte. Les chiffres complets sont inclus dans les offres Trouver et Lancer.</p>
+            <div className="flex lg:justify-start"><Badge sombre>Bingoo! dans ton assistant</Badge></div>
+            <h2 className="mt-6 text-[34px] sm:text-[52px] font-medium leading-[1.04] tracking-[-.045em]">Demande à ton assistant.<br /><span className="text-[#D9F96B]">Elle fouille dans Bingoo!</span></h2>
+            <p className="mt-5 max-w-[480px] text-[17px] leading-[1.55] text-white/70">Branche Bingoo! à ton assistant : Claude, ChatGPT, Le Chat, Gemini, Perplexity… Pose ta question comme tu la penses : ton assistant cherche dans les SaaS suivis et te répond avec leurs vrais chiffres.</p>
+            <button onClick={go} className="mt-8 inline-flex items-center gap-2 rounded-full bg-[#D9F96B] px-7 py-3.5 text-[15px] font-semibold text-[#0B1B33] hover:bg-[#E6FB92] transition" style={{ fontFamily: "'Plus Jakarta Sans', Geist, system-ui, sans-serif", textTransform: "uppercase", letterSpacing: ".12em", fontSize: 12 }}>Brancher Bingoo! à mon assistant →</button>
+            <p className="mt-3 text-[13px] text-white/50">Essai gratuit, sans carte. Les chiffres complets sont inclus dans les offres payantes.</p>
           </div>
 
-          <div className="min-w-0 rounded-[26px] border border-white/10 bg-white/[.05] p-4 sm:p-5 backdrop-blur">
+          <div className="min-w-0 rounded-2xl border border-white/10 bg-white/[.04] p-4 sm:p-5">
             <div className="flex items-start gap-3 rounded-2xl bg-white px-4 py-3.5 text-[#15171F]">
               <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#15171F] text-[12px] font-bold text-white">Toi</span>
               <p className="min-h-[48px] text-[16px] sm:text-[17px] font-semibold leading-snug">{tape}<span className="ml-0.5 inline-block h-[1.1em] w-[2px] translate-y-[3px] bg-accent animate-pulse" aria-hidden /></p>
@@ -220,7 +220,7 @@ export function BingooIA({ go }) {
                   <Mini valeurs={x.courbe} />
                 </div>
               ))}
-              {!fini && <p className="px-1 pt-2 text-[13.5px] text-white/45">{tape ? "Ton IA cherche dans Bingoo!…" : ""}</p>}
+              {!fini && <p className="px-1 pt-2 text-[13.5px] text-white/45">{tape ? "Ton assistant cherche dans Bingoo!…" : ""}</p>}
             </div>
             <div className="mt-3 flex flex-wrap gap-1.5">{qs.map((x, k) => <button key={x.q} onClick={() => setQi(k)} className={cx("rounded-full px-3 py-1.5 text-[12.5px] transition", k === qi % qs.length ? "bg-white text-[#15171F] font-semibold" : "bg-white/[.08] text-white/70 hover:bg-white/15")}>{x.q}</button>)}</div>
           </div>

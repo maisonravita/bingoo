@@ -1,7 +1,7 @@
 // Croissance : préchauffage, boîte mail, équipe, CRM, agenda, abonnements Stripe.
 import nodemailer from "npm:nodemailer@6.9.16";
 import { HttpError } from "./http.ts";
-import { admin, alerteJean, env, log, PACKS, PERIODES, periodesDe, PLANS, VENTE, type Prospect, type Workspace } from "./core.ts";
+import { admin, alerteJean, CREDITS_PRO_MOIS, env, log, PACKS, PERIODES, periodesDe, PLANS, PRIX_TTC, VENTE, VENTE_AVANT, EMAIL_ETUDIANT, type Prospect, type Workspace } from "./core.ts";
 
 const APP = (ws: Workspace) => (ws.app_url || env("APP_URL", "https://bingoo.fr")).replace(/\/$/, "");
 const today = () => new Date().toISOString().slice(0, 10);
@@ -391,6 +391,10 @@ export async function checkout(ws: Workspace, userId: string, planKey: string, y
   await requireAdmin(ws.id, userId);
   const p = PLANS[planKey];
   if (!p || !p.price || !VENTE.includes(planKey)) throw new HttpError(400, "Formule inconnue");
+  if (planKey === "student") {
+    const { data: u } = await admin.auth.admin.getUserById(userId);
+    if (!EMAIL_ETUDIANT.test(String(u?.user?.email ?? "").trim())) throw new HttpError(403, "L'offre Student Entrepreneur est réservée aux étudiants : crée ton compte avec l'adresse e-mail de ton école ou de ta fac, ou choisis Entrepreneur.");
+  }
   let customer = ws.stripe_customer;
   if (!customer) {
     const { data: u } = await admin.auth.admin.getUserById(userId);
@@ -398,14 +402,21 @@ export async function checkout(ws: Workspace, userId: string, planKey: string, y
     customer = c.id;
     await admin.from("workspaces").update({ stripe_customer: customer }).eq("id", ws.id);
   }
-  if (ws.stripe_subscription && ["active", "trialing", "past_due"].includes(ws.plan_status)) return await portal(ws, userId);
+  if (ws.stripe_subscription && ["active", "trialing", "past_due"].includes(ws.plan_status)) {
+    // Déjà abonné à une autre formule en vente (Lancer → Lancer Pro) : on change l'abonnement en place, au prorata
+    if (planKey !== ws.plan && (VENTE.includes(String(ws.plan)) || VENTE_AVANT.includes(String(ws.plan)))) {
+      if (planKey === "student") throw new HttpError(400, "L'offre Student Entrepreneur se prend depuis un compte sans abonnement en cours.");
+      return await changerFormule(ws, planKey, periodeKey);
+    }
+    return await portal(ws, userId);
+  }
   // Prix fondateur : 19 € à vie tant qu'il reste des places (vérifié au paiement, pas seulement à l'affichage)
   const { FOUNDER } = await import("./core.ts");
   // Durée choisie (1, 3 ou 12 mois) ; les anciennes demandes « annuel » valent 12 mois
   const grille = periodesDe(planKey);
   const per = grille[yearly ? "an" : periodeKey] ?? grille.mois;
   const perKey = Object.keys(grille).find((k) => grille[k] === per) ?? "mois";
-  const fondateur = planKey === FOUNDER.plan && per.mois === 1 && ((ws as { founder_price?: boolean }).founder_price || (await founderSlots()).left > 0);
+  const fondateur = planKey === FOUNDER.plan && per.mois === 1 && FOUNDER.price < per.parMois && ((ws as { founder_price?: boolean }).founder_price || (await founderSlots()).left > 0);
   const total = fondateur ? FOUNDER.price : Math.round(per.parMois * per.mois * 100) / 100;
   const s = await stripe("/checkout/sessions", {
     mode: "subscription", customer, locale: "fr",
@@ -415,14 +426,71 @@ export async function checkout(ws: Workspace, userId: string, planKey: string, y
     "line_items[0][price_data][recurring][interval]": per.mois === 12 ? "year" : "month",
     "line_items[0][price_data][recurring][interval_count]": per.mois === 3 ? "3" : "1",
     "line_items[0][price_data][product_data][name]": `Bingoo! ${p.label} · ${per.label}${fondateur ? " (prix fondateur, à vie)" : ""}`,
-    "line_items[0][price_data][tax_behavior]": "exclusive",
+    "line_items[0][price_data][tax_behavior]": PRIX_TTC.includes(planKey) ? "inclusive" : "exclusive",
     "metadata[workspace_id]": ws.id, "metadata[plan]": planKey, "metadata[periode]": perKey, "metadata[fondateur]": fondateur ? "1" : "0",
     "subscription_data[metadata][workspace_id]": ws.id, "subscription_data[metadata][plan]": planKey, "subscription_data[metadata][periode]": perKey,
     allow_promotion_codes: "true", billing_address_collection: "required",
     "tax_id_collection[enabled]": "true", "customer_update[name]": "auto", "customer_update[address]": "auto",
     // Depuis « Trouver mon SaaS » : retour sur la révélation (le flou disparaît, la construction démarre)
-    success_url: retour === "revelation" ? `${APP(ws)}/#/explorer/revelation?paiement=ok` : `${APP(ws)}/#/abonnement?paiement=ok`,
-    cancel_url: retour === "revelation" ? `${APP(ws)}/#/explorer/trouver?paiement=annule` : `${APP(ws)}/#/abonnement?paiement=annule`,
+    // retour « idee » : l'offre choisie juste après le compte, on revient sur l'idée pour répondre aux questions puis construire
+    // 4 déc. 2026 (Jean) : retour « /chemin » = la page où était le client quand il a choisi de payer (atelier, projets…)
+    success_url: /^\/[A-Za-z0-9/_-]{1,120}$/.test(retour) ? `${APP(ws)}/#${retour}?paiement=ok` : retour === "revelation" ? `${APP(ws)}/#/explorer/revelation?paiement=ok` : retour === "idee" ? `${APP(ws)}/#/explorer/idee?paiement=ok` : `${APP(ws)}/#/abonnement?paiement=ok`,
+    cancel_url: /^\/[A-Za-z0-9/_-]{1,120}$/.test(retour) ? `${APP(ws)}/#/abonnement?paiement=annule` : retour === "revelation" ? `${APP(ws)}/#/explorer/trouver?paiement=annule` : retour === "idee" ? `${APP(ws)}/#/explorer/idee?paiement=annule` : `${APP(ws)}/#/abonnement?paiement=annule`,
+  });
+  return { url: s.url };
+}
+
+/** Passage d'une formule à l'autre sans repasser par le paiement : même durée, prix de la nouvelle formule,
+ *  différence facturée tout de suite au prorata. Le webhook (metadata plan) confirme ensuite. */
+async function changerFormule(ws: Workspace, planKey: string, periodeKey: string) {
+  const p = PLANS[planKey];
+  const sub = await stripe(`/subscriptions/${ws.stripe_subscription}`, undefined, "GET");
+  const item = sub?.items?.data?.[0];
+  if (!item?.id) throw new HttpError(400, "Abonnement introuvable chez Stripe");
+  const grille = periodesDe(planKey);
+  const perKey = (ws as { periode?: string }).periode && grille[(ws as { periode?: string }).periode!] ? (ws as { periode?: string }).periode! : (grille[periodeKey] ? periodeKey : "mois");
+  const per = grille[perKey];
+  const prod = await stripe("/products", { name: `Bingoo! ${p.label} · ${per.label}` });
+  await stripe(`/subscriptions/${ws.stripe_subscription}`, {
+    "items[0][id]": item.id,
+    "items[0][price_data][currency]": "eur",
+    "items[0][price_data][product]": prod.id,
+    "items[0][price_data][unit_amount]": String(Math.round(per.parMois * per.mois * 100)),
+    "items[0][price_data][recurring][interval]": per.mois === 12 ? "year" : "month",
+    "items[0][price_data][recurring][interval_count]": per.mois === 3 ? "3" : "1",
+    "items[0][price_data][tax_behavior]": PRIX_TTC.includes(planKey) ? "inclusive" : "exclusive",
+    proration_behavior: "always_invoice",
+    "metadata[plan]": planKey, "metadata[periode]": perKey, "metadata[workspace_id]": ws.id,
+  });
+  await admin.from("workspaces").update({ plan: planKey, periode: perKey }).eq("id", ws.id);
+  await log(ws.id, "abonnement", `Passage à ${p.label}`);
+  return { ok: true, change: planKey };
+}
+
+/** Pack de démarrage (paiement unique, 9,99 €) : un mois de Site ou de SaaS, ou 10 vidéos. Activé à la confirmation du paiement. */
+export async function demarrage(ws: Workspace, userId: string, choix: string) {
+  const { DEMARRAGE } = await import("./core.ts");
+  if (!DEMARRAGE.choix[choix]) throw new HttpError(400, "Choisis ce que tu veux créer : un site, un SaaS ou des vidéos");
+  if (ws.stripe_subscription && ["active", "trialing", "past_due"].includes(ws.plan_status)) throw new HttpError(400, "Tu as déjà un abonnement : le pack de démarrage sert à commencer.");
+  let customer = ws.stripe_customer;
+  if (!customer) {
+    const { data: u } = await admin.auth.admin.getUserById(userId);
+    const c = await stripe("/customers", { email: u?.user?.email ?? "", name: ws.legal_name || ws.profile?.nom || ws.name, "metadata[workspace_id]": ws.id, "preferred_locales[0]": "fr" });
+    customer = c.id;
+    await admin.from("workspaces").update({ stripe_customer: customer }).eq("id", ws.id);
+  }
+  const quoi = choix === "video" ? "10 vidéos motion design" : `ton ${choix === "site" ? "site" : "SaaS"} en ligne pendant 1 mois, 30 modifications et 5 vidéos`;
+  const s = await stripe("/checkout/sessions", {
+    mode: "payment", customer, locale: "fr",
+    "line_items[0][quantity]": "1",
+    "line_items[0][price_data][currency]": "eur",
+    "line_items[0][price_data][unit_amount]": String(Math.round(DEMARRAGE.price * 100)),
+    "line_items[0][price_data][product_data][name]": `Bingoo! Pack de démarrage : ${quoi}`,
+    "line_items[0][price_data][tax_behavior]": "exclusive",
+    "metadata[workspace_id]": ws.id, "metadata[kind]": "demarrage", "metadata[choix]": choix,
+    "invoice_creation[enabled]": "true", billing_address_collection: "required", "tax_id_collection[enabled]": "true",
+    "customer_update[name]": "auto", "customer_update[address]": "auto",
+    success_url: `${APP(ws)}/#/abonnement?paiement=ok`, cancel_url: `${APP(ws)}/#/abonnement?paiement=annule`,
   });
   return { url: s.url };
 }
@@ -456,7 +524,8 @@ export async function recharge(ws: Workspace, userId: string, packKey: string) {
 export async function portal(ws: Workspace, userId: string) {
   await requireAdmin(ws.id, userId);
   if (!ws.stripe_customer) throw new HttpError(400, "Aucun abonnement pour l'instant");
-  const s = await stripe("/billing_portal/sessions", { customer: ws.stripe_customer, return_url: `${APP(ws)}/#/abonnement`, locale: "fr" });
+  const configuration = await configurationPortail().catch((e) => { console.error("portail", e); return ""; });
+  const s = await stripe("/billing_portal/sessions", { customer: ws.stripe_customer, return_url: `${APP(ws)}/#/abonnement`, locale: "fr", ...(configuration ? { configuration } : {}) });
   return { url: s.url };
 }
 
@@ -482,6 +551,23 @@ export async function stripeWebhook(req: Request) {
   const byCustomer = async () => (await admin.from("workspaces").select("id").eq("stripe_customer", String(o.customer ?? "")).maybeSingle()).data?.id ?? "";
   const id = wsId || await byCustomer();
   if (!id) return { skipped: "espace inconnu" };
+  if (ev.type === "checkout.session.completed" && o.metadata?.kind === "demarrage") {
+    // Pack de démarrage : une seule fois par paiement réglé (ref unique = session Stripe)
+    if (o.payment_status !== "paid") return { skipped: "pack non réglé" };
+    const { DEMARRAGE } = await import("./core.ts");
+    const choix = String(o.metadata?.choix ?? "");
+    if (!DEMARRAGE.choix[choix]) return { skipped: "choix inconnu" };
+    const { data: deja } = await admin.from("activity").select("id").eq("workspace_id", id).eq("kind", "demarrage").ilike("summary", `%${String(o.id)}%`).maybeSingle();
+    if (deja) return { ok: true, deja: true };
+    if (choix === "video") await admin.from("credits").insert({ workspace_id: id, delta: DEMARRAGE.creditsVideo, motif: "Pack de démarrage : 10 vidéos", ref: String(o.id) });
+    else {
+      const fin = new Date(Date.now() + DEMARRAGE.jours * 864e5).toISOString().slice(0, 10);
+      await admin.from("workspaces").update({ plan: choix, plan_status: "active", pack_ends: fin, trial_ends: null, stripe_customer: String(o.customer ?? "") }).eq("id", id).neq("plan", "fondateur");
+    }
+    await log(id, "demarrage", `Pack de démarrage ${DEMARRAGE.choix[choix]} payé (${String(o.id)})`);
+    await alerteJean(`Bingoo! : pack de démarrage ${DEMARRAGE.choix[choix]} (9,99 €)`, `Un membre vient d'acheter le pack de démarrage ${DEMARRAGE.choix[choix]}.`).catch(() => {});
+    return { ok: true };
+  }
   if (ev.type === "checkout.session.completed" && o.metadata?.kind === "recharge") {
     // Recharge IA : créditée une seule fois par paiement, seulement s'il est réglé
     const p = PACKS[String(o.metadata?.pack ?? "")];
@@ -502,21 +588,21 @@ export async function stripeWebhook(req: Request) {
   if (ev.type === "checkout.session.completed") {
     // Paiement différé (prélèvement SEPA…) : l'abonnement n'est activé qu'une fois réglé (invoice.paid ou async_payment_succeeded)
     const paid = o.payment_status === "paid" || o.payment_status === "no_payment_required";
-    const plan = PLANS[String(o.metadata?.plan ?? "")] && !["essai", "fondateur"].includes(String(o.metadata?.plan)) ? String(o.metadata.plan) : "solo";
+    const plan = PLANS[String(o.metadata?.plan ?? "")] && !["essai", "fondateur"].includes(String(o.metadata?.plan)) ? String(o.metadata.plan) : "explorer_pro";
     if (!paid) {
       await admin.from("workspaces").update({ plan, plan_status: "incomplete", stripe_subscription: String(o.subscription ?? ""), stripe_customer: String(o.customer ?? ""), ...(o.metadata?.fondateur === "1" ? { founder_price: true } : {}) }).eq("id", id).neq("plan", "fondateur");
       await log(id, "abonnement", "Paiement en cours de validation : l'abonnement démarre dès qu'il est confirmé");
       return { ok: true, pending: true };
     }
-    await admin.from("workspaces").update({ plan, plan_status: "active", stripe_subscription: String(o.subscription ?? ""), stripe_customer: String(o.customer ?? ""), trial_ends: null, ...(PERIODES[String(o.metadata?.periode ?? "")] ? { periode: String(o.metadata.periode) } : {}), ...(o.metadata?.fondateur === "1" ? { founder_price: true } : {}) }).eq("id", id);
+    await admin.from("workspaces").update({ plan, plan_status: "active", stripe_subscription: String(o.subscription ?? ""), stripe_customer: String(o.customer ?? ""), trial_ends: null, pack_ends: null, ...(["mois", "trimestre", "an"].includes(String(o.metadata?.periode ?? "")) ? { periode: String(o.metadata.periode) } : {}), ...(o.metadata?.fondateur === "1" ? { founder_price: true } : {}) }).eq("id", id);
     await log(id, "abonnement", `Abonnement ${PLANS[o.metadata?.plan]?.label ?? ""} activé`);
     { const montant = Number(o.amount_total ?? 0) / 100; const { data: w } = await admin.from("workspaces").select("name").eq("id", id).maybeSingle();
       await alerteJean(`Bingoo! : nouvel abonnement ${PLANS[o.metadata?.plan]?.label ?? ""} (${montant.toLocaleString("fr-FR")} €)`,
-        `${w?.name ?? "Un client"} vient de s'abonner à ${PLANS[o.metadata?.plan]?.label ?? "Bingoo!"} (${PERIODES[String(o.metadata?.periode ?? "")]?.label ?? "1 mois"}, ${montant.toLocaleString("fr-FR")} € encaissés).\n\nPense à recharger le crédit IA avec une partie de ce paiement pour que sa version puisse être construite, puis dis-le à Claude pour mettre le compteur à jour.`); }
+        `${w?.name ?? "Un client"} vient de s'abonner à ${PLANS[o.metadata?.plan]?.label ?? "Bingoo!"} (${periodesDe(String(o.metadata?.plan ?? ""))[String(o.metadata?.periode ?? "")]?.label ?? "1 mois"}, ${montant.toLocaleString("fr-FR")} € encaissés).\n\nPense à recharger le crédit IA avec une partie de ce paiement pour que sa version puisse être construite, puis dis-le à Claude pour mettre le compteur à jour.`); }
   } else if (ev.type.startsWith("customer.subscription.")) {
     const status = ev.type === "customer.subscription.deleted" ? "canceled" : String(o.status ?? "active");
     const end = o.current_period_end ?? o.items?.data?.[0]?.current_period_end;
-    await admin.from("workspaces").update({ plan_status: status, ...(o.metadata?.plan && status !== "canceled" ? { plan: o.metadata.plan } : {}), ...(PERIODES[String(o.metadata?.periode ?? "")] ? { periode: String(o.metadata.periode) } : {}), stripe_subscription: String(o.id ?? ""), period_end: end ? new Date(end * 1000).toISOString() : null }).eq("id", id);
+    await admin.from("workspaces").update({ plan_status: status, ...(o.metadata?.plan && status !== "canceled" ? { plan: o.metadata.plan } : {}), ...(["mois", "trimestre", "an"].includes(String(o.metadata?.periode ?? "")) ? { periode: String(o.metadata.periode) } : {}), stripe_subscription: String(o.id ?? ""), period_end: end ? new Date(end * 1000).toISOString() : null }).eq("id", id);
     if (status === "canceled") await log(id, "abonnement", "Abonnement arrêté");
   } else if (ev.type === "checkout.session.async_payment_succeeded") {
     await admin.from("workspaces").update({ plan_status: "active", trial_ends: null }).eq("id", id).neq("plan", "fondateur");
@@ -528,8 +614,15 @@ export async function stripeWebhook(req: Request) {
   } else if (ev.type === "invoice.payment_failed" && o.subscription) {
     await admin.from("workspaces").update({ plan_status: "past_due" }).eq("id", id);
     await log(id, "abonnement", "Paiement refusé : carte à mettre à jour");
+    await relancesImpayes(id).catch((e) => console.error("relance impayé", e));
   } else if (ev.type === "invoice.paid" && o.subscription) {
     await admin.from("workspaces").update({ plan_status: "active" }).eq("id", id).neq("plan", "fondateur");
+    // 30 nov. 2026 (Jean) : Pro comprend 30 crédits chaque mois (360 d'un coup pour un an payé), une seule fois par facture
+    const { data: w } = await admin.from("workspaces").select("plan, periode").eq("id", id).maybeSingle();
+    if (w?.plan === "lancer_pro" && Number(o.amount_paid ?? 0) > 0) {
+      // ref unique = la facture : jamais deux fois les crédits pour le même paiement (Stripe peut renvoyer l'événement)
+      await admin.from("credits").upsert({ workspace_id: id, delta: w.periode === "an" ? CREDITS_PRO_MOIS * 12 : CREDITS_PRO_MOIS, motif: "Crédits compris dans Pro", ref: `pro-${String(o.id ?? "")}` }, { onConflict: "ref", ignoreDuplicates: true });
+    }
   }
   return { ok: true };
 }
@@ -552,4 +645,117 @@ export async function supprimerCompte(userId: string) {
   const { error } = await admin.auth.admin.deleteUser(userId);
   if (error) throw new HttpError(500, "La suppression du compte a échoué, réessaie ou écris au support.");
   return { ok: true };
+}
+
+/** Paiements refusés (tâche quotidienne) : trois e-mails au membre, le jour même, à J+3 (pause dans 2 jours) et à J+5 (pause,
+ *  rien n'est effacé). Chacun n'est envoyé qu'une fois par incident (repéré par la date de début de l'impayé). */
+export async function relancesImpayes(seulement?: string, apercu = false) {
+  const { teamAddress, sendSystem } = await import("./mail.ts");
+  const lien = "https://bingoo.fr/#/abonnement";
+  let q = admin.from("workspaces").select("*").in("plan_status", ["past_due", "unpaid"]).not("impaye_depuis", "is", null).neq("plan", "fondateur");
+  if (seulement) q = q.eq("id", seulement);
+  const { data: wss } = await q.limit(500);
+  const ETAPES = [
+    { jour: 0, sujet: "Ton paiement Bingoo! n'est pas passé", corps: "Ton dernier paiement a été refusé par ta banque. Ça arrive souvent : carte expirée, plafond atteint ou nouvelle carte. Mets à jour ta carte en une minute pour que tout continue normalement." },
+    { jour: 3, sujet: "Plus que 2 jours pour mettre à jour ta carte", corps: "Ton paiement n'est toujours pas passé. Dans 2 jours, Bingoo! et tes sites seront mis en pause. Une minute suffit pour l'éviter." },
+    { jour: 5, sujet: "Bingoo! et tes sites sont en pause", corps: "Ton paiement n'est pas passé : Bingoo! et tes sites sont en pause. Rien n'est effacé. Mets à jour ta carte et tout revient tout de suite, tel que tu l'as laissé." },
+  ];
+  let envoyes = 0;
+  for (const w of (wss ?? []) as any[]) {
+    const jours = Math.floor((Date.now() - new Date(w.impaye_depuis).getTime()) / 864e5);
+    const etape = [...ETAPES].reverse().find((e) => jours >= e.jour);
+    if (!etape) continue;
+    const type = `impaye-${etape.jour}-${String(w.impaye_depuis).slice(0, 10)}`;
+    const { data: deja } = await admin.from("saas_relances").select("workspace_id").eq("workspace_id", w.id).eq("type", type).maybeSingle();
+    if (deja && !apercu) continue;
+    const to = await teamAddress(w as Workspace);
+    if (!to) continue;
+    const text = [etape.sujet, "", etape.corps, "", `Mettre à jour ma carte : ${lien}`, "(bouton « Factures, carte, résiliation »)", "", "Une question ? Réponds simplement à cet e-mail."].join("\n");
+    const html = `<div style="font-family:Arial,sans-serif;color:#15161A;max-width:520px"><h2 style="margin:0 0 10px">${etape.sujet}</h2><p style="margin:0 0 18px;font-size:15px;line-height:1.55;color:#3F3F46">${etape.corps}</p><p style="margin:0 0 18px"><a href="${lien}" style="background:#E0531F;color:#fff;padding:11px 18px;border-radius:10px;text-decoration:none;font-weight:bold;font-size:15px">Mettre à jour ma carte</a></p><p style="margin:0;font-size:13px;color:#71717A">Sur la page Abonnement, bouton « Factures, carte, résiliation ». Une question ? Réponds simplement à cet e-mail.</p></div>`;
+    if (apercu) return { apercus: ETAPES.map((e) => ({ sujet: e.sujet, html: html.replace(etape.sujet, e.sujet).replace(etape.corps, e.corps) })) };
+    try {
+      await sendSystem({ to, subject: etape.sujet, text, html, key: `${type}-${w.id}` });
+      await admin.from("saas_relances").upsert({ workspace_id: w.id, type, at: new Date().toISOString() });
+      envoyes++;
+    } catch (e) { console.error("relance impayé", w.id, e); }
+  }
+  return { impayes: (wss ?? []).length, envoyes };
+}
+
+/** Arrêt de l'abonnement, avec des solutions avant de partir : pause d'un ou deux mois (une fois par an), passage de Pro à
+ *  Essentiel (si un seul projet), un mois à moitié prix (une fois), puis l'arrêt en fin de période (et son annulation). */
+const RAISONS_ARRET: Record<string, string> = { prix: "Trop cher pour moi", besoin: "Je n'en ai plus besoin", resultat: "Je ne suis pas content du résultat", temps: "Je n'ai pas le temps en ce moment", autre: "Autre raison" };
+export async function arretAbonnement(ws: Workspace, userId: string, b: Record<string, unknown>) {
+  await requireAdmin(ws.id, userId);
+  const subId = ws.stripe_subscription;
+  if (!subId || !["active", "trialing", "past_due"].includes(String(ws.plan_status))) throw new HttpError(400, "Aucun abonnement en cours");
+  const sub = await stripe(`/subscriptions/${subId}`, undefined, "GET");
+  const an = new Date().getUTCFullYear();
+  const deja = async (type: string) => !!(await admin.from("saas_relances").select("workspace_id").eq("workspace_id", ws.id).eq("type", type).maybeSingle()).data;
+  const marque = (type: string) => admin.from("saas_relances").upsert({ workspace_id: ws.id, type, at: new Date().toISOString() });
+  const { count: projets } = await admin.from("saas_apps").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).in("statut", ["pret", "en_cours"]).not("slug", "like", "%-modele");
+  const fin = Number(sub.current_period_end ?? sub.items?.data?.[0]?.current_period_end ?? 0) * 1000;
+  const etat = {
+    plan: ws.plan, fin: fin ? new Date(fin).toISOString() : null,
+    arret_prevu: !!sub.cancel_at_period_end, en_pause: !!sub.pause_collection, reprise: sub.pause_collection?.resumes_at ? new Date(sub.pause_collection.resumes_at * 1000).toISOString() : null,
+    pause_possible: !(await deja(`pause-${an}`)) && !sub.pause_collection, remise_possible: !(await deja("remise-50")) && !sub.discount && !(sub.discounts ?? []).length,
+    reduire_possible: ws.plan === "lancer_pro" && (projets ?? 0) <= 1, raisons: RAISONS_ARRET,
+  };
+  const action = String(b.action ?? "infos");
+  const raison = RAISONS_ARRET[String(b.raison ?? "")] ? String(b.raison) : "autre";
+  const precision = String(b.precision ?? "").slice(0, 500);
+  const { data: w } = await admin.from("workspaces").select("name").eq("id", ws.id).maybeSingle();
+  if (action === "infos") return etat;
+  if (action === "pause") {
+    if (!etat.pause_possible) throw new HttpError(400, "La pause n'est possible qu'une fois par an.");
+    const mois = Number(b.mois) === 2 ? 2 : 1;
+    const reprise = Math.floor((Math.max(Date.now(), fin) + mois * 30 * 864e5) / 1000);
+    await stripe(`/subscriptions/${subId}`, { "pause_collection[behavior]": "void", "pause_collection[resumes_at]": String(reprise) });
+    await marque(`pause-${an}`);
+    await log(ws.id, "abonnement", `Abonnement en pause ${mois} mois (raison : ${RAISONS_ARRET[raison]})`);
+    await alerteJean(`Bingoo! : pause de ${mois} mois au lieu d'un arrêt`, `${w?.name ?? "Un client"} voulait arrêter (${RAISONS_ARRET[raison]}${precision ? ` : ${precision}` : ""}) et a choisi une pause de ${mois} mois.`);
+    return { ok: true, message: `C'est en pause : rien ne sera prélevé pendant ${mois} mois. Tes sites restent en ligne.`, reprise: new Date(reprise * 1000).toISOString() };
+  }
+  if (action === "reduire") {
+    if (!etat.reduire_possible) throw new HttpError(400, "Passer à Essentiel n'est possible qu'avec un seul site ou logiciel.");
+    const it = sub.items?.data?.[0];
+    const per = periodesDe("explorer_pro")[String(ws.periode ?? "mois")] ?? periodesDe("explorer_pro").mois;
+    const prix = Math.round(per.parMois * per.mois * 100);
+    const price = await stripe("/prices", { currency: "eur", unit_amount: String(prix), "recurring[interval]": per.mois === 12 ? "year" : "month", "recurring[interval_count]": per.mois === 3 ? "3" : "1", "product_data[name]": `Bingoo! ${PLANS.explorer_pro.label} · ${per.label}`, tax_behavior: "exclusive" });
+    await stripe(`/subscriptions/${subId}`, { "items[0][id]": it.id, "items[0][price]": price.id, proration_behavior: "none", "metadata[plan]": "explorer_pro" });
+    await admin.from("workspaces").update({ plan: "explorer_pro" }).eq("id", ws.id);
+    await log(ws.id, "abonnement", `Passage de Pro à Essentiel au lieu d'un arrêt (raison : ${RAISONS_ARRET[raison]})`);
+    await alerteJean("Bingoo! : passage à Essentiel au lieu d'un arrêt", `${w?.name ?? "Un client"} voulait arrêter (${RAISONS_ARRET[raison]}${precision ? ` : ${precision}` : ""}) et est passé à Essentiel.`);
+    return { ok: true, message: "Tu es passé à Essentiel. Le nouveau prix s'applique dès la prochaine échéance." };
+  }
+  if (action === "remise") {
+    if (!etat.remise_possible) throw new HttpError(400, "Cette offre a déjà été utilisée.");
+    const c = await stripe("/coupons", { percent_off: "50", duration: "once", name: "Un mois à moitié prix" });
+    await stripe(`/subscriptions/${subId}`, { "discounts[0][coupon]": c.id });
+    await marque("remise-50");
+    await log(ws.id, "abonnement", `Prochain mois à moitié prix au lieu d'un arrêt (raison : ${RAISONS_ARRET[raison]})`);
+    await alerteJean("Bingoo! : mois à moitié prix au lieu d'un arrêt", `${w?.name ?? "Un client"} voulait arrêter (${RAISONS_ARRET[raison]}${precision ? ` : ${precision}` : ""}) et a pris le mois à -50 %.`);
+    return { ok: true, message: "C'est fait : ta prochaine échéance est à moitié prix." };
+  }
+  if (action === "arreter") {
+    await stripe(`/subscriptions/${subId}`, { cancel_at_period_end: "true", "cancellation_details[comment]": `${RAISONS_ARRET[raison]}${precision ? ` : ${precision}` : ""}`.slice(0, 500) });
+    await log(ws.id, "abonnement", `Arrêt prévu en fin de période (raison : ${RAISONS_ARRET[raison]}${precision ? ` : ${precision}` : ""})`);
+    await alerteJean("Bingoo! : un client arrête son abonnement", `${w?.name ?? "Un client"} arrête ${PLANS[ws.plan ?? ""]?.label ?? ""} à la fin de sa période (${fin ? new Date(fin).toLocaleDateString("fr-FR") : "?"}).\nRaison : ${RAISONS_ARRET[raison]}${precision ? `\nPrécision : ${precision}` : ""}`);
+    return { ok: true, message: `C'est noté : ton abonnement s'arrêtera le ${fin ? new Date(fin).toLocaleDateString("fr-FR") : "jour de ta prochaine échéance"}. D'ici là, tout reste ouvert.` };
+  }
+  if (action === "reprendre") {
+    await stripe(`/subscriptions/${subId}`, { cancel_at_period_end: "false", ...(sub.pause_collection ? { pause_collection: "" } : {}) });
+    await log(ws.id, "abonnement", "Abonnement repris");
+    return { ok: true, message: "Ton abonnement continue normalement." };
+  }
+  throw new HttpError(400, "Action inconnue");
+}
+
+/** Portail Stripe sans bouton de résiliation (l'arrêt passe par Bingoo!, qui propose d'abord une pause ou une formule moins chère). */
+async function configurationPortail() {
+  const l = await stripe("/billing_portal/configurations?active=true&limit=100", undefined, "GET");
+  const ok = (l.data ?? []).find((c: any) => c.metadata?.bingoo === "sans-resiliation");
+  if (ok) return ok.id;
+  const c = await stripe("/billing_portal/configurations", { "metadata[bingoo]": "sans-resiliation", "features[payment_method_update][enabled]": "true", "features[invoice_history][enabled]": "true", "features[customer_update][enabled]": "true", "features[customer_update][allowed_updates][0]": "email", "features[customer_update][allowed_updates][1]": "address", "features[customer_update][allowed_updates][2]": "tax_id", "features[subscription_cancel][enabled]": "false", "business_profile[headline]": "Bingoo! : factures et moyen de paiement" });
+  return c.id;
 }

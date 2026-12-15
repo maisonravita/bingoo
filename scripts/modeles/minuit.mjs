@@ -1,0 +1,15 @@
+// Modèle « Minuit » : photographe de mariage et d'émotions, d'après la maquette « Nyx » (photo sombre plein cadre, titre en capitales serif).
+import { fabrique } from "./_fabrique.mjs";
+export const { nom, slugBase, metier, design, images, nav, sections, journal } = fabrique({
+  nom: "Minuit", slug: "minuit", metier: "Photographe de mariage et de couples", style: "Nuit et ivoire", marque: "Minuit ✦", bouton: "Me contacter", email: "bonjour@minuit-photo.fr",
+  photo: "romantic film photography, muted tones, natural light, emotional, high detail, no text, no logo, no watermark",
+  theme: { rayon: 4, polices: { titres: "Playfair Display", serif: true, texte: "Lato", import: "family=Playfair+Display:wght@400;500&family=Lato:wght@400;700", graisseTitre: 400 }, couleurs: { fond: "#F4EFEC", texte: "#1E1B1A", doux: "#6B625D", accent: "#1E1B1A", carte: "#FFFFFF", doux2: "#ECE5E0", ligne: "#E0D7D1", sombre: "#1E1B1A" } },
+  nav: [["Accueil", "hero"], ["Bonjour", "apropos"], ["Séances", "seances"], ["Questions", "faq"]],
+  hero: { type: "photo", centre: true, sur: "Faire durer l'instant", titre: "NOUS CAPTURONS LES MOMENTS ET LES ÉMOTIONS", texte: "Mariages, couples et familles, photographiés avec douceur et sans poses forcées.", bouton: "Découvrir", ancre: "apropos", photo: "A bride seen from behind with a long veil in soft grey light, film look", alt: "Une mariée vue de dos" },
+  sections: [
+    { id: "apropos", type: "duo", sous: "Bonjour", titre: "Ravie que vous soyez ici", texte: "Je photographie les gens comme ils sont : un fou rire, une main qui se serre, un regard. Pas de poses figées, juste votre histoire, racontée avec tendresse.", points: [["Une journée à vos côtés", "Discrète, du matin jusqu'à la soirée."], ["Des images qui vous ressemblent", "Lumière naturelle et couleurs douces."]], photo: "Two women hugging and laughing in a field at sunset, film photography", alt: "Deux amies qui rient" },
+    { id: "seances", type: "cartes", sous: "Séances", titre: "Mariage, éditorial, portrait", colonnes: 3, cartes: [{ titre: "Mariage", texte: "La journée entière, racontée en images.", prix: "dès 1 800 €", photo: "A couple dancing at night under string lights, black and white" }, { titre: "Couple", texte: "Une balade à deux, au coucher du soleil.", prix: "dès 280 €", photo: "A couple walking hand in hand on a beach at dusk, film look" }, { titre: "Portrait", texte: "Une séance pour vous, en extérieur ou chez vous.", prix: "dès 220 €", photo: "A young woman with a disco ball in her hands, soft light" }] },
+    { id: "faq", type: "faq", sous: "Questions", titre: "Ce que l'on me demande souvent", questions: [["Combien de temps pour recevoir les photos ?", "Quatre à six semaines pour un mariage, deux semaines pour une séance."], ["Vous déplacez-vous ?", "Partout en France, les frais de route sont indiqués dans le devis."], ["Comment réserver ?", "Écrivez-moi : nous fixons un appel, puis je vous envoie un devis."]] },
+  ],
+  fin: { titre: "Racontez-moi votre histoire", texte: "Date, lieu et ce qui compte pour vous : je vous réponds sous 48 h." },
+});

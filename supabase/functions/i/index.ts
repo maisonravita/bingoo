@@ -1,3 +1,4 @@
+import { scenariosV1, runToolsV1 } from "../_shared/mingoo-tools.ts";
 // Fonction « i » : Bingoo! Intelligence (et bientôt Bingoo! Visibilité), séparée de « k » pour des mises à jour légères.
 import { HttpError, json, readJson, wrap } from "../_shared/http.ts";
 import { admin, planOk, quota, requireMember, setAi } from "../_shared/core.ts";
@@ -14,6 +15,27 @@ async function secret(name: string) {
 
 // deno-lint-ignore no-explicit-any
 const routes: Record<string, (req: Request, b: any) => Promise<unknown>> = {
+  async "finance-v1"(req, b) {
+    await requireMember(req, b?.workspace_id);
+    return scenariosV1(b.scenarios);
+  },
+  async "mingoo-v1"(req,b) {
+    const {userId,ws}=await requireMember(req,b?.workspace_id);
+    if (!ws?.id) throw new HttpError(503,"Espace indisponible");
+    const requestId=crypto.randomUUID();
+    return runToolsV1(b.steps,{
+      async decisions(project) {
+        const {data,error}=await admin.from("mingoo_memory_v1")
+          .select("topic,content,revision,updated_at")
+          .eq("user_id",userId).eq("workspace_id",ws.id).eq("project_key",project)
+          .eq("kind","decision").eq("obsolete",false)
+          .order("updated_at",{ascending:false}).order("topic").limit(21);
+        if (error || !data) throw new HttpError(503,"Mémoire indisponible");
+        return data;
+      },
+      trace(event) { console.info("mingoo-v1",requestId,event); },
+    });
+  },
   async intelligence(req, b) {
     const { ws } = await requireMember(req, b.workspace_id);
     await quota(ws.id, "intelligence", 6);
@@ -24,6 +46,16 @@ const routes: Record<string, (req: Request, b: any) => Promise<unknown>> = {
     return { segments: await segmentStats(ws) };
   },
   // ---- Bingoo! Mission
+  async "mission-cost-v1"(req,b) {
+    const {ws}=await requireMember(req,b.workspace_id);
+    const {data:mission,error}=await admin.from("missions").select("id")
+      .eq("workspace_id",ws.id).eq("id",String(b.mission_id??"")).maybeSingle();
+    if(error || !mission) throw new HttpError(404,"Mission introuvable");
+    const result=await admin.rpc("mingoo_mission_cost_v1",{space_id:ws.id,mission_key:mission.id});
+    if(result.error || !result.data) throw new HttpError(503,"Mesure temporairement indisponible");
+    return {version:1,scope:"tracked_ai_calls_only",models:result.data,
+      recorded_eur:result.data.length ? result.data.reduce((total:number,row:{recorded_eur:number})=>total+Number(row.recorded_eur),0) : null};
+  },
   async "mission-plan"(req, b) {
     const { ws } = await requireMember(req, b.workspace_id);
     await quota(ws.id, "mission", 20);

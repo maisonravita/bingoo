@@ -1,8 +1,9 @@
-// Vidéo pub en motion design du SaaS : scénario écrit par l'IA (10 crédits), animation et export dans le navigateur.
+// Vidéo pub en motion design du SaaS : scénario écrit par l'IA, animation et export dans le navigateur.
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { fn } from "../lib/supabase";
 import { useWs } from "../lib/ws";
+import { garderVideo } from "../lib/garderVideo";
 import { useToast } from "./ui";
 import { cx } from "../lib/utils";
 import { DUREE, FORMATS, STYLES, dessiner, exporterVideo, graineDe, preparerPolice } from "../lib/videoPub";
@@ -84,7 +85,7 @@ export default function VideoPub({ app, lien, nu = false, angleInitial = "" }) {
     try {
       const v = await fn("r/saas-video", { workspace_id: ws.id, app_id: app.id, format, angle: angle.trim() || undefined });
       setVideos((l) => [v, ...(l ?? [])]); setSel(v); setSolde((s) => (s ?? cout) - cout); setLecture(true); window.dispatchEvent(new Event("bingoo-credits"));
-      toast("Ta vidéo est prête : 10 crédits utilisés");
+      toast("Ta vidéo est prête");
     } catch (e) { toast(e.message, "bad"); } finally { setBusy(false); }
   };
   const coutRetouche = 3;
@@ -103,6 +104,7 @@ export default function VideoPub({ app, lien, nu = false, angleInitial = "" }) {
     try {
       const { blob, ext } = await exporterVideo(canvas.current, dessinerA, setExport, musique === "aucune" ? null : musique, graine);
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${app.slug}-pub-${format}.${ext}`; a.click();
+      garderVideo(ws, blob, `${app.spec?.nom ?? "Mon projet"} · vidéo pub`, format);
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       toast("Vidéo téléchargée");
     } catch (e) { toast(e.message, "bad"); } finally { setExport(null); }
@@ -112,7 +114,7 @@ export default function VideoPub({ app, lien, nu = false, angleInitial = "" }) {
     <div className={nu ? "p-4 sm:p-5" : "mt-6 rounded-2xl bg-white/5 border border-white/10 p-5 sm:p-6"}>
       <div className={cx("flex flex-wrap items-start justify-between gap-3", nu && "hidden")}>
         <div className="max-w-xl">
-          <p className="text-[13px] font-bold uppercase tracking-wide text-[#F6A06B]">Vidéo pub</p>
+          <p className="text-[13px] font-bold uppercase tracking-wide text-[#D9F96B]">Vidéo pub</p>
           <h3 className="mt-1 text-[22px] font-black leading-tight">Une pub animée de {opts.nom}, prête à publier</h3>
           <p className="mt-1.5 text-[14px] text-white/65">20 secondes en motion design, aux couleurs de ton SaaS : l'accroche, tes vrais écrans en action, tes bénéfices et ton lien, en musique. Pour TikTok, Reels, Shorts, le fil Instagram ou ta page.</p>
         </div>
@@ -147,7 +149,7 @@ export default function VideoPub({ app, lien, nu = false, angleInitial = "" }) {
                 <div className="mt-1.5 flex flex-wrap gap-1.5">{Object.entries(STYLES).map(([k, l]) => <button key={k} disabled={export_ != null} onClick={() => garder("style", k, setStyleV)} className={cx("rounded-lg px-3 py-1.5 font-semibold", style === k ? "bg-white text-ink" : "bg-white/10 text-white/70 hover:bg-white/20")}>{l}</button>)}</div></div>
               <div><p className="text-white/45 text-[12px] font-semibold uppercase tracking-wide">Musique libre de droits</p>
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">{[...Object.entries(AMBIANCES), ["aucune", "Sans musique"]].map(([k, l]) => <button key={k} disabled={export_ != null} onClick={() => { ecoute?.(); setEcoute(null); garder("musique", k, setMusiqueV); }} className={cx("rounded-lg px-3 py-1.5 font-semibold", musique === k ? "bg-white text-ink" : "bg-white/10 text-white/70 hover:bg-white/20")}>{l}</button>)}
-                  {musique !== "aucune" && <button onClick={ecouter} disabled={export_ != null} className="rounded-lg px-3 py-1.5 font-semibold text-[#F6A06B] hover:underline">{ecoute ? "■ Arrêter" : "▶ Écouter"}</button>}</div>
+                  {musique !== "aucune" && <button onClick={ecouter} disabled={export_ != null} className="rounded-lg px-3 py-1.5 font-semibold text-[#D9F96B] hover:underline">{ecoute ? "■ Arrêter" : "▶ Écouter"}</button>}</div>
                 <p className="mt-1 text-[11.5px] text-white/40">Composée par Bingoo! pour ta vidéo : tu peux la publier partout sans problème de droits.</p></div>
               <p className="text-[11.5px] text-white/45">{aCapturer.length ? "Bingoo! photographie les vrais écrans de ton SaaS…" : images.some(Boolean) ? "Les vrais écrans de ton SaaS sont dans la vidéo." : "Écrans stylisés (les captures n'ont pas pu être faites)."}</p>
             </div>
@@ -166,7 +168,7 @@ export default function VideoPub({ app, lien, nu = false, angleInitial = "" }) {
               <p className="text-white/70">{sel.script.presentation}</p>
               <p className="text-white/55">{sel.script.ecrans.map((e) => e.titre).join(" · ")}</p>
               <p className="text-white/55">{sel.script.benefices.join(" · ")}</p>
-              <p className="text-[#F6A06B] font-semibold">{sel.script.appel}</p>
+              <p className="text-[#D9F96B] font-semibold">{sel.script.appel}</p>
               {sel.script.note && <p className="pt-1 text-[12.5px] text-white/60">Remarque : {sel.script.note}</p>}
             </div>
           )}

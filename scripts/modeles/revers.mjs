@@ -1,0 +1,17 @@
+// Modèle « Revers » : club de padel, d'après une maquette de Jean (fond sombre, trois mots géants, coachs, courts).
+import { fabrique } from "./_fabrique.mjs";
+export const { nom, slugBase, metier, design, images, nav, sections, journal } = fabrique({
+  nom: "Revers", slug: "revers", metier: "Club de padel", style: "Nuit et balle jaune", marque: "REVERS padel club", bouton: "Réserver un court", email: "contact@revers-padel.fr",
+  photo: "padel photography, blue sky, glass courts, sporty, high detail, no text, no logo, no brand, no watermark",
+  theme: { rayon: 18, polices: { titres: "Inter Tight", texte: "Inter", import: "family=Inter+Tight:wght@600;700&family=Inter:wght@400;500", graisseTitre: 700 }, couleurs: { fond: "#0B0D0F", texte: "#F3F4EF", doux: "#A3A89F", accent: "#D6F23C", surAccent: "#0B0D0F", carte: "#15181B", doux2: "#111417", ligne: "#262B30", sombre: "#050605" } },
+  nav: [["Le club", "club"], ["Coachs", "coachs"], ["Tarifs", "tarifs"], ["Questions", "faq"]],
+  hero: { type: "geant", titre: "Geste. Rigueur. Victoire.", couleurTitre: "#F3F4EF", mots: ["Courts couverts", "Coachs pros", "Tournois"], texte: "Rapide, tactique et tellement fun : progressez avec nos coachs ou jouez entre amis le week-end.", bouton: "Réserver un court", ancre: "tarifs", bouton2: "Voir les coachs", photo: "A padel player in white holding a racket under a bright blue sky next to a glass court", alt: "Un joueur de padel" },
+  sections: [
+    { id: "bandeau", type: "bandeau", fond: "accent", mots: ["Padel club", "Réservez", "Jouez", "Progressez"] },
+    { id: "club", type: "duo", sous: "Le club", titre: "Vivez toute l'énergie du padel", texte: "Six courts couverts, un bar, des vestiaires et du matériel à prêter : venez seul, on vous trouve des partenaires.", points: [["Matchs organisés", "Le club trouve vos partenaires de niveau."], ["Matériel prêté", "Raquettes et balles à l'accueil."]], photo: "Many yellow padel balls in a pile, close-up, shallow depth of field", alt: "Des balles de padel" },
+    { id: "coachs", type: "cartes", fond: "doux", sous: "Coachs", titre: "Entraînez-vous comme un pro", colonnes: 3, cartes: [{ titre: "Cours débutants", texte: "Les bases en 4 séances.", photo: "A padel coach explaining a shot to a beginner, glass court" }, { titre: "Perfectionnement", texte: "Tactique et coups spéciaux.", photo: "A padel player hitting a smash near the glass wall" }, { titre: "Stages", texte: "Pendant les vacances.", photo: "A group of padel players on an outdoor court with blue sky" }] },
+    { id: "tarifs", type: "prix", sous: "Tarifs", titre: "Réservez votre court", offres: [{ nom: "Court 1 h 30", prix: "48 €", unite: " / court", points: ["Pour 4 joueurs", "Lumière comprise", "Réservation en ligne"] }, { nom: "Membre", prix: "35 €", unite: " / mois", points: ["-30 % sur les courts", "Réservation 10 jours avant", "Tournois du club"] }, { nom: "Cours collectif", prix: "25 €", unite: " / séance", points: ["4 joueurs maximum", "1 h 30 avec un coach", "Matériel prêté"] }] },
+    { id: "faq", type: "faq", sous: "Questions", titre: "Questions fréquentes", questions: [["Je n'ai jamais joué, c'est grave ?", "Pas du tout : les cours débutants sont faits pour ça."], ["Je viens seul, je joue avec qui ?", "Inscrivez-vous à un match organisé, le club complète l'équipe."]] },
+  ],
+  fin: { titre: "Élevez votre jeu", texte: "Réservez un court ou un cours d'essai en ligne." },
+});

@@ -42,25 +42,55 @@ export function knowledgeOf(ws: { knowledge?: string }) {
 // Grille par quota (business plan du 6 nov. 2026) : quota = prospects contactés par mois (premier e-mail parti, contact trouvé et vérifié).
 // Relances, Radar et Espion restent compris dans la limite IA. credits = recherches vérifiées d'e-mails (comptées seulement si trouvé).
 export const PLANS: Record<string, { label: string; price: number; factor: number; seats: number; credits: number; ai: number; quota: number }> = {
-  essai: { label: "Aperçu gratuit", price: 0, factor: 0.5, seats: 1, credits: 15, ai: 2, quota: 20 },
+  // Gratuit : presque aucune IA (2 centimes par mois au plus) ; tout ce qui ne demande pas d'IA reste ouvert
+  essai: { label: "Aperçu gratuit", price: 0, factor: 0.5, seats: 1, credits: 0, ai: 0.04, quota: 0 }, // 29 nov. 2026 : 0,04 € = l'aperçu + la page des 3 modèles réécrite pour le client
   // Veille du marché SaaS, sans prospection (pas d'envoi, pas de tâches de prospection de nuit)
   explorer: { label: "Trouver", price: 9.99, factor: 0.5, seats: 1, credits: 0, ai: 1, quota: 0 },
-  explorer_pro: { label: "Lancer", price: 24.99, factor: 0.5, seats: 1, credits: 0, ai: 4, quota: 0 },
+  // 30 nov. 2026 (Jean) : Gratuit + Essentiel 14,99 € + Pro 39,99 €
+  explorer_pro: { label: "Essentiel", price: 14.99, factor: 0.5, seats: 1, credits: 0, ai: 4, quota: 0 },
   business: { label: "Lancer à plusieurs", price: 69.99, factor: 1, seats: 3, credits: 0, ai: 12, quota: 0 },
+  // 20 nov. 2026 : formule supérieure de Lancer, toujours un seul SaaS, pour ceux qui modifient beaucoup
+  lancer_pro: { label: "Pro", price: 39.99, factor: 1, seats: 1, credits: 0, ai: 10, quota: 0 },
+  // Vidéos motion design seulement (20 par mois), sans site ni SaaS
+  video: { label: "Vidéo", price: 9.99, factor: 0.5, seats: 1, credits: 0, ai: 1, quota: 0 },
+  // 20 nov. 2026 : un site web (vitrine d'un commerce, d'un artisan, d'un indépendant), sans les données ni les outils SaaS
+  site: { label: "Site", price: 9.99, factor: 0.5, seats: 1, credits: 0, ai: 2, quota: 0 },
   // Anciennes formules (prospection), plus vendues
   solo: { label: "Solo", price: 39.99, factor: 1, seats: 1, credits: 140, ai: 6, quota: 100 },
   pro: { label: "Pro (prospection)", price: 69.99, factor: 2, seats: 2, credits: 420, ai: 14, quota: 300 },
   equipe: { label: "Équipe", price: 109, factor: 4, seats: 5, credits: 1000, ai: 24, quota: 700 },
   fondateur: { label: "Fondateur", price: 0, factor: 1, seats: 50, credits: 5000, ai: 15, quota: 5000 },
+  // 12 déc. 2026 (prompt master, Jean) : Free / Student Entrepreneur / Entrepreneur / Business / Max, prix TTC.
+  // ai = plafond IA du mois (≈ 30 % du prix net de frais : objectif de marge brute de 70 %). Réglable par espace (ai_budget_eur).
+  student: { label: "Student Entrepreneur", price: 9.99, factor: 0.5, seats: 1, credits: 0, ai: 2.85, quota: 0 },
+  entrepreneur: { label: "Entrepreneur", price: 19.99, factor: 1, seats: 1, credits: 0, ai: 5.8, quota: 0 },
+  biz: { label: "Business", price: 39.99, factor: 1, seats: 3, credits: 0, ai: 11.6, quota: 0 },
+  max: { label: "Max", price: 99.99, factor: 2, seats: 10, credits: 0, ai: 29, quota: 0 },
 };
 /** Limites de chaque formule, par mois (le 1er du mois remet tout à zéro). Au-delà : les crédits.
  *  Pensées pour que l'IA d'un abonné coûte toujours moins que son abonnement, même au prix annuel (9,99 €/mois).
  *  ia = plafond de dépense IA du mois pour l'espace, en euros (constructions comprises). */
-export const LIMITES: Record<string, { construire: number; modifier: number; tiktok: number; pareil: number; scripts: number; ia: number }> = {
-  explorer: { construire: 0, modifier: 0, tiktok: 0, pareil: 0, scripts: 0, ia: 1 },
-  explorer_pro: { construire: 3, modifier: 30, tiktok: 4, pareil: 20, scripts: 4, ia: 4 },
-  business: { construire: 10, modifier: 100, tiktok: 12, pareil: 60, scripts: 12, ia: 12 },
-  fondateur: { construire: 10, modifier: 100, tiktok: 12, pareil: 60, scripts: 12, ia: 12 },
+/** Ce que l'offre gratuite peut demander à l'IA : l'aperçu d'une idée et une vidéo par mois (limitée dans la route), rien d'autre. */
+export const GRATUIT_IA = /^(explorer\/idee-apercu|video|support)$/;
+/** Marque blanche (retirer le badge « Built by Bingoo! », brancher son nom de domaine) : l'offre du dessus seulement. */
+export const MARQUE_BLANCHE = ["lancer_pro", "business", "fondateur", "entrepreneur", "biz", "max"];
+export const marqueBlanche = (ws: { plan?: string | null; plan_status?: string | null } | null | undefined) => !!ws && MARQUE_BLANCHE.includes(ws.plan ?? "") && ["active", "trialing", "past_due"].includes(ws.plan_status ?? "");
+/** 29 nov. 2026 : l'offre gratuite = un seul aperçu d'idée par compte, rien mis en ligne. */
+export const APERCUS_GRATUITS = 1;
+// videos : vidéos motion design comprises chaque mois (au-delà : COUT_CREDITS.video la vidéo)
+export const LIMITES: Record<string, { construire: number; modifier: number; tiktok: number; pareil: number; scripts: number; ia: number; videos: number; projets: number }> = {
+  explorer: { construire: 0, modifier: 0, tiktok: 0, pareil: 0, scripts: 0, ia: 1, videos: 0, projets: 0 },
+  explorer_pro: { construire: 3, modifier: 30, tiktok: 4, pareil: 20, scripts: 4, ia: 4, videos: 5, projets: 1 },
+  business: { construire: 10, modifier: 100, tiktok: 12, pareil: 60, scripts: 12, ia: 12, videos: 20, projets: 3 },
+  lancer_pro: { construire: 3, modifier: 100, tiktok: 8, pareil: 40, scripts: 8, ia: 10, videos: 20, projets: 3 },
+  site: { construire: 2, modifier: 30, tiktok: 0, pareil: 0, scripts: 0, ia: 2, videos: 5, projets: 1 },
+  video: { construire: 0, modifier: 0, tiktok: 0, pareil: 0, scripts: 0, ia: 1, videos: 20, projets: 0 },
+  fondateur: { construire: 10, modifier: 100, tiktok: 12, pareil: 60, scripts: 12, ia: 12, videos: 20, projets: 10 },
+  // 12 déc. 2026 : les 5 offres du prompt master (volumes provisoires, à valider sur les coûts réels mesurés)
+  student: { construire: 3, modifier: 30, tiktok: 4, pareil: 20, scripts: 4, ia: 2.85, videos: 5, projets: 1 },
+  entrepreneur: { construire: 6, modifier: 60, tiktok: 8, pareil: 40, scripts: 8, ia: 5.8, videos: 10, projets: 3 },
+  biz: { construire: 10, modifier: 120, tiktok: 12, pareil: 60, scripts: 12, ia: 11.6, videos: 25, projets: 5 },
+  max: { construire: 30, modifier: 300, tiktok: 30, pareil: 150, scripts: 30, ia: 29, videos: 60, projets: 15 },
 };
 export const limitesDe = (plan?: string | null) => LIMITES[plan ?? ""] ?? LIMITES.explorer;
 /** Ce qui compte pour chaque limite (le type d'activité enregistré) */
@@ -75,29 +105,66 @@ export async function utiliseMois(wsId: string, k: Limite) {
 export async function limiteMois(wsId: string, plan: string | null | undefined, k: Limite) {
   const max = limitesDe(plan)[k];
   const utilise = await utiliseMois(wsId, k);
-  if (max <= 0) throw new HttpError(402, "Cette fonction est comprise dans la formule Lancer.");
-  if (max === 0) throw new HttpError(402, k === "construire" || k === "modifier" ? "La construction de ton SaaS est incluse dans l'offre Lancer. Passe à Lancer depuis Abonnement pour que Bingoo! construise ta version." : `Ça fait partie de l'offre Lancer : passe à Lancer depuis Abonnement.`);
+  if (max <= 0) {
+    const construction = k === "construire" || k === "modifier";
+    const message = plan === "video"
+      ? "Ta formule Vidéo comprend les vidéos. Pour construire ou faire modifier un site ou un SaaS par Bingoo!, choisis une offre dans Abonnement (dès 9,99 € par mois)."
+      : construction
+        ? "Pour que Bingoo! construise ou modifie ton site ou SaaS, choisis une offre dans Abonnement (dès 9,99 € par mois)."
+        : "Cette fonction est comprise dans les offres payantes (dès 9,99 € par mois).";
+    throw new HttpError(402, message);
+  }
   if (utilise >= max) throw new HttpError(402, `Tu as utilisé tes ${max} ${NOMS_LIMITE[k]} du mois. Ça repart le 1er du mois${k === "modifier" || k === "construire" ? ", ou continue avec tes crédits" : ""}.`);
   return { utilise, max };
 }
 
 /** Prix fondateur : les 50 premiers abonnés au mois paient 19 € par mois à vie. */
-export const FOUNDER = { plan: "explorer_pro", price: 19, places: 50 };
+// 27 nov. 2026 : Essentiel passe à 9,99 € ; le prix fondateur (19 €) n'a plus de sens et n'est plus proposé (places 0)
+export const FOUNDER = { plan: "explorer_pro", price: 19, places: 0 };
 /** Formule en vente : « Lancer », un seul SaaS par abonnement, payé au mois, au trimestre ou à l'année (prix affichés par mois).
  *  Plus la durée est longue, plus elle comprend de choses. Les anciennes formules (Trouver, Lancer à plusieurs) restent pour leurs abonnés. */
 export const PERIODES: Record<string, { label: string; mois: number; parMois: number; inclus: string[] }> = {
-  mois: { label: "1 mois", mois: 1, parMois: 24.99, inclus: ["Ton SaaS construit et en ligne, à ton nom", "Tes SaaS à succès, avec leur nom et leurs chiffres", "Ton plan sur 30 jours, avec l'étape du jour chaque matin par e-mail", "Tes 10 premiers clients : des établissements à contacter, trouvés pour toi", "40 scripts de vidéos par mois, prêts à tourner", "L'assistant IA de ton SaaS"] },
-  trimestre: { label: "3 mois", mois: 3, parMois: 16.99, inclus: ["Tout ce qu'il y a dans 1 mois", "Moins cher chaque mois", "Facturé tous les 3 mois"] },
-  an: { label: "12 mois", mois: 12, parMois: 9.99, inclus: ["Tout ce qu'il y a dans 1 mois", "Le prix le plus bas par mois", "Changer de SaaS une fois dans l'année", "Réponse prioritaire par e-mail"] },
+  mois: { label: "1 mois", mois: 1, parMois: 14.99, inclus: ["1 site ou SaaS en ligne, à ton nom", "Comptes clients et paiements sur ton Stripe", "1 000 crédits d'usage par mois : 30 modifications et 5 vidéos", "Ton plan pour tes 10 premiers clients", "L'assistant intégré de ton site ou SaaS"] },
+  an: { label: "12 mois", mois: 12, parMois: 149.9 / 12, inclus: ["Tout ce qu'il y a dans 1 mois", "149,90 € HT facturés une fois par an : 2 mois offerts"] },
 };
-export const VENTE = ["explorer_pro", "explorer"];
+// 12 déc. 2026 (Jean, prompt master) : Free + 4 offres payantes. Essentiel, Pro, Site et Vidéo ne sont plus vendues, gardées pour leurs abonnés
+export const VENTE = ["student", "entrepreneur", "biz", "max"];
+/** Anciennes formules en vente jusqu'au 12 déc. 2026 : leurs abonnés peuvent passer directement à une nouvelle offre */
+export const VENTE_AVANT = ["explorer_pro", "lancer_pro"];
+/** Prix affichés TTC (le prix payé) pour les offres de 2026-12 ; les anciennes restent HT */
+export const PRIX_TTC = ["student", "entrepreneur", "biz", "max"];
 /** « Trouver » : seulement les chiffres (pas de construction), au mois, sans engagement. Les autres formules suivent PERIODES. */
 export const PERIODES_PAR_PLAN: Record<string, typeof PERIODES> = {
   explorer: { mois: { label: "1 mois", mois: 1, parMois: 9.99, inclus: ["Tous les revenus vérifiés, la croissance et le trafic", "Le classement et les SaaS à vendre", "Valider une idée, les applis, les niches", "Le connecteur Claude / ChatGPT (5 000 questions par mois)", "Sans engagement"] } },
 };
+// Pro : site ou SaaS en marque blanche, 100 modifications et 20 vidéos par mois
+PERIODES_PAR_PLAN.lancer_pro = {
+  mois: { label: "1 mois", mois: 1, parMois: 39.99, inclus: ["Jusqu'à 3 sites ou SaaS en ligne", "Sur ton nom de domaine", "Sans le badge « Built by Bingoo! » ni le « Fait avec Bingoo! » des vidéos", "4 250 crédits d'usage par mois : 100 modifications, 20 vidéos et 750 crédits en plus", "1 000 réponses de l'assistant intégré par mois"] },
+  an: { label: "12 mois", mois: 12, parMois: 399.9 / 12, inclus: ["Tout ce qu'il y a dans 1 mois", "399,90 € HT facturés une fois par an : 2 mois offerts"] },
+};
+// Vidéo : seulement des vidéos motion design
+PERIODES_PAR_PLAN.video = {
+  mois: { label: "1 mois", mois: 1, parMois: 9.99, inclus: ["20 vidéos motion design par mois, à tes couleurs", "Retouches en discutant", "Vertical, carré ou paysage", "Toute la bibliothèque de styles"] },
+};
+// Site : moins cher qu'un SaaS (pas de données de marché, pas de comptes clients ni d'abonnements à gérer)
+PERIODES_PAR_PLAN.site = {
+  mois: { label: "1 mois", mois: 1, parMois: 9.99, inclus: ["Ton site en ligne, hébergement inclus", "Les demandes de tes clients reçues par e-mail et rangées", "Tes services, tes prix et tes horaires modifiables à tout moment", "Ton plan pour tes premiers clients du quartier", "1 000 crédits d'usage par mois : 30 modifications et 5 vidéos"] },
+  an: { label: "12 mois", mois: 12, parMois: 7.99, inclus: ["Tout ce qu'il y a dans 1 mois", "95,88 € facturés une fois par an (2 € de moins chaque mois)", "Réponse prioritaire par e-mail"] },
+};
+const MOIS = (prix: number, inclus: string[]) => ({ mois: { label: "1 mois", mois: 1, parMois: prix, inclus } });
+PERIODES_PAR_PLAN.student = MOIS(9.99, ["Pour les étudiants (adresse e-mail de ton école ou de ta fac)", "1 site, app web ou SaaS en ligne", "30 modifications et 5 vidéos par mois", "Mingoo : stratégie, études de marché, finances"]);
+PERIODES_PAR_PLAN.entrepreneur = MOIS(19.99, ["Jusqu'à 3 sites, apps web ou SaaS en ligne", "Sur ton nom de domaine, sans le badge Bingoo!", "60 modifications et 10 vidéos par mois", "Mingoo : stratégie, études de marché, finances, prospection"]);
+PERIODES_PAR_PLAN.biz = MOIS(39.99, ["Jusqu'à 5 projets en ligne", "3 membres dans l'équipe", "120 modifications et 25 vidéos par mois", "Tout Entrepreneur, avec plus de capacité de travail"]);
+PERIODES_PAR_PLAN.max = MOIS(99.99, ["Jusqu'à 15 projets en ligne", "10 membres dans l'équipe", "300 modifications et 60 vidéos par mois", "La plus grande capacité de travail de Mingoo"]);
+/** Formules qui permettent de construire un SaaS (la formule Site ne construit que des sites) */
+export const CONSTRUIT_SAAS = ["explorer_pro", "lancer_pro", "business", "fondateur", "student", "entrepreneur", "biz", "max"];
+/** Pack de démarrage (paiement unique) : un mois de Site ou de SaaS, ou 10 vidéos, pour essayer avant l'abonnement */
+export const DEMARRAGE = { price: 9.99, jours: 30, choix: { site: "Site", explorer_pro: "SaaS", video: "Vidéos" } as Record<string, string>, creditsVideo: 20 };
 export const periodesDe = (plan: string) => PERIODES_PAR_PLAN[plan] ?? PERIODES;
-export const VEILLE_SEULE = ["explorer", "explorer_pro", "business"];
-type PlanFields = { plan?: string; plan_status?: string; trial_ends?: string | null };
+export const VEILLE_SEULE = ["explorer", "explorer_pro", "lancer_pro", "business", "site", "student", "entrepreneur", "biz", "max"];
+/** Offre étudiante : réservée aux adresses e-mail d'établissements d'enseignement (contrôle simple, à compléter par une vérification) */
+export const EMAIL_ETUDIANT = /(\.edu|\.ac\.[a-z]{2}|\.edu\.[a-z]{2})$|@(etu|etud|etudiant|student|students|edu|ens)[.-]|@[a-z0-9.-]*(univ|universite|ecole|school|isg|essec|hec|escp|edhec|skema|neoma|kedge|grenoble-em|em-lyon|iae|insa|polytechnique|sorbonne|sciencespo|epitech|epita|efrei|esiea|ece|isep|esgi|iscod|psb|inseec|iseg|ipag|eslsca|esce|idrac|iut)[a-z0-9.-]*\.[a-z]{2,}$/i;
+type PlanFields = { plan?: string; plan_status?: string; trial_ends?: string | null; pack_ends?: string | null; stripe_subscription?: string | null };
 /** Bloque les actions payantes quand l'essai est fini ou que l'abonnement n'est plus réglé. */
 export function assertPlan(ws: PlanFields) {
   const plan = ws.plan ?? "essai";
@@ -108,6 +175,9 @@ export function assertPlan(ws: PlanFields) {
     return;
   }
   if (!(plan in PLANS)) throw new HttpError(402, "Formule inconnue : choisis une formule dans Réglages → Abonnement.");
+  // Pack de démarrage : un mois, puis l'abonnement prend le relais
+  const fin = (ws as { pack_ends?: string | null }).pack_ends;
+  if (fin && !(ws as { stripe_subscription?: string | null }).stripe_subscription && fin < new Date().toISOString().slice(0, 10)) throw new HttpError(402, "Ta période offerte (mois de démarrage ou code promo) est finie : choisis ton abonnement dans Abonnement pour continuer (ton projet est gardé).");
   // Liste blanche : seuls un abonnement réglé ou une période d'essai Stripe donnent accès aux actions payantes
   const st = ws.plan_status ?? "";
   if (st === "active" || st === "trialing") return;
@@ -173,14 +243,19 @@ export async function log(workspaceId: string, kind: string, summary: string) {
 }
 
 /** Limite quotidienne d'actions IA par espace (protège le budget). */
-export async function quota(workspaceId: string, kind: string, max: number, wanted = 1): Promise<number> {
-  const { data: w } = await admin.from("workspaces").select("plan, plan_status, trial_ends").eq("id", workspaceId).single();
-  assertPlan(w ?? {});
+export async function quota(workspaceId: string, kind: string, max: number, wanted = 1, offert = false): Promise<number> {
+  const { data: w, error: planError } = await admin.from("workspaces").select("plan, plan_status, trial_ends, pack_ends, stripe_subscription").eq("id", workspaceId).single();
+  if (planError || !w) throw new HttpError(503, "Abonnement indisponible, réessaie dans un instant");
+  // offert : action de l'offre gratuite (aperçu d'une idée), ouverte même après la fin de l'essai
+  if (!(offert && (w?.plan ?? "essai") === "essai")) assertPlan(w ?? {});
   max = Math.max(1, Math.round(max * (PLANS[w?.plan ?? "essai"]?.factor ?? 1)));
   const since = new Date(); since.setUTCHours(0, 0, 0, 0);
-  const { count } = await admin.from("activity").select("id", { count: "exact", head: true })
+  const { count, error: countError } = await admin.from("activity").select("id", { count: "exact", head: true })
     .eq("workspace_id", workspaceId).eq("kind", kind).gte("created_at", since.toISOString());
-  const left = Math.max(0, max - (count ?? 0));
+  if (countError || count == null || !Number.isSafeInteger(count) || count < 0) {
+    throw new HttpError(503, "Quota indisponible, réessaie dans un instant");
+  }
+  const left = Math.max(0, max - count);
   if (left <= 0) throw new HttpError(429, "Limite du jour atteinte pour cette action, elle se réinitialise demain");
   return Math.min(left, wanted);
 }
@@ -188,8 +263,9 @@ export async function quota(workspaceId: string, kind: string, max: number, want
 // ---------------------------------------------------------------- Claude
 const WRITE_MODEL = () => env("ANTHROPIC_MODEL", "claude-sonnet-5-5");
 const FAST_MODEL = () => env("ANTHROPIC_FAST_MODEL", "claude-haiku-5-5");
+const DESIGN_MODEL = () => env("ANTHROPIC_DESIGN_MODEL", "claude-opus-5-5");
 type Block = { type: string; text?: string };
-export type AskOpts = { fast?: boolean; maxTokens?: number; system?: string; tools?: unknown[]; sources?: string[] };
+export type AskOpts = { fast?: boolean; fort?: boolean; maxTokens?: number; system?: string; cacheSystem?: boolean; tools?: unknown[]; sources?: string[]; images?: string[]; maxImages?: number };
 
 // ---------------------------------------------------------------- Coût IA : mesure, budgets, garde-fous
 // Prix en dollars par million de jetons (entrée, sortie), modifiables via le secret AI_PRICES (JSON). Recherche web : par requête.
@@ -207,22 +283,37 @@ export function aiCost(model: string, u: Usage) {
 }
 export async function aiRecord(model: string, u: Usage) {
   const ctx = aiCtx.getStore() ?? {};
+  if (ctx.compteur) {
+    const k = ctx.compteur; k.cout += aiCost(model, u); k.appels++;
+    k.entree += (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0); k.sortie += u.output_tokens ?? 0;
+    k.modeles[model] = (k.modeles[model] ?? 0) + 1;
+  }
   await admin.from("ai_usage").insert({
-    workspace_id: ctx.ws ?? null, feature: (ctx.feature ?? "autre").slice(0, 80), model,
+    workspace_id: ctx.ws ?? null, ...(ctx.missionId ? {mission_id:ctx.missionId} : {}), feature: (ctx.feature ?? "autre").slice(0, 80), model,
     input_tokens: (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0), output_tokens: u.output_tokens ?? 0,
     searches: u.server_tool_use?.web_search_requests ?? 0, cost_eur: aiCost(model, u),
-  }).then(() => null, (e: unknown) => console.error("ai_usage", e));
+  }).then(({error})=>{ if(error) console.error("ai_usage",error.code); }, (e: unknown) => console.error("ai_usage", e));
 }
-const monthStart = () => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString(); };
+export const monthStart = () => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString(); };
 const dayStart = () => { const d = new Date(); d.setUTCHours(0, 0, 0, 0); return d.toISOString(); };
 /** Dépense IA (euros) d'un espace depuis le début du mois, ou de toute la plateforme depuis minuit. */
+export function checkedCost(data:unknown,error:unknown):number {
+  if (error || !(typeof data==="number" || (typeof data==="string" && /^\d+(?:\.\d+)?$/.test(data))) ||
+      !Number.isFinite(Number(data)) || Number(data)<0)
+    throw new HttpError(503,"Budget IA indisponible. Réessaie dans un instant.");
+  return Number(data);
+}
+async function dailyPool(pool:string) {
+  const {data,error}=await admin.rpc("mingoo_pool_cost_v1",{pool_key:pool,since_at:dayStart()});
+  return checkedCost(data,error);
+}
 export async function aiSpent(wsId: string | null, since = wsId ? monthStart() : dayStart()) {
-  const { data } = await admin.rpc("ai_spent", { p_ws: wsId, p_since: since });
-  return Number(data ?? 0);
+  const { data,error } = await admin.rpc("ai_spent", { p_ws: wsId, p_since: since });
+  return checkedCost(data,error);
 }
 export async function aiSpentUsage(wsId: string) {
-  const { data } = await admin.rpc("ai_spent_usage", { p_ws: wsId, p_since: monthStart() });
-  return Number(data ?? 0);
+  const { data,error } = await admin.rpc("ai_spent_usage", { p_ws: wsId, p_since: monthStart() });
+  return checkedCost(data,error);
 }
 /** Budget IA mensuel d'un espace (réglage propre à l'espace, sinon celui de son offre). */
 export async function aiBudget(wsId: string) {
@@ -240,13 +331,52 @@ export const PACKS: Record<string, { label: string; price: number; credit: numbe
   m: { label: "Recharge M", price: 17, credit: 9, work: "environ 1 300 e-mails rédigés de plus" },
   l: { label: "Recharge L", price: 35, credit: 19, work: "environ 2 800 e-mails rédigés de plus" },
   p100: { label: "Recharge 100 prospects", price: 19, credit: 0, work: "100 prospects contactés de plus ce mois-ci", prospects: 100 },
-  // Crédits Bingoo! (formule Lancer) : modification en plus 1, vidéo pub 10, autre SaaS 60
-  c20: { label: "20 crédits", price: 9.99, credit: 0, work: "20 modifications, ou 2 vidéos pub", credits: 20 },
-  c60: { label: "60 crédits", price: 24.99, credit: 0, work: "1 autre SaaS, ou 6 vidéos pub", credits: 60 },
-  c150: { label: "150 crédits", price: 49.99, credit: 0, work: "2 autres SaaS et 3 vidéos pub", credits: 150 },
+  // Crédits Bingoo! : modification en plus 1, vidéo en plus 2, autre site 30, autre SaaS 60
+  c20: { label: "500 crédits", price: 9.99, credit: 0, work: "20 modifications ou 10 vidéos en plus", credits: 20 },
+  c60: { label: "1 500 crédits", price: 24.99, credit: 0, work: "60 modifications ou 30 vidéos en plus", credits: 60 },
+  c150: { label: "3 750 crédits", price: 49.99, credit: 0, work: "150 modifications ou 75 vidéos en plus", credits: 150 },
 };
+/** Affichage (4 déc. 2026, Jean : « parler en 1 000 crédits » comme Lovable et Bolt) : 1 crédit interne = 25 crédits
+ *  montrés au membre. Les calculs restent en crédits internes ; tout ce qui s'affiche passe par cr(). Essentiel = 1 000 */
+export const CREDITS_AFFICHES = 25;
+export const cr = (n: number) => Math.round(Number(n ?? 0) * CREDITS_AFFICHES);
+export const crTxt = (n: number) => `${cr(n).toLocaleString("fr-FR").replace(/\u202f/g, " ")} crédit${Math.abs(cr(n)) > 1 ? "s" : ""}`;
 /** Ce que coûte chaque action en crédits Bingoo! */
-export const COUT_CREDITS = { modification: 1, video: 10, video_retouche: 3, saas: 60 };
+export const COUT_CREDITS = { modification: 1, video: 2, video_retouche: 1, saas: 60, site: 30, retouches: 1 };
+/** Retouches directes dans l'atelier (texte, image, couleur, police, ordre des sections) : sans IA, comprises chaque mois ;
+ *  au-delà, 1 crédit (COUT_CREDITS.retouches) les RETOUCHES_PAR_CREDIT suivantes. */
+/** 4 déc. 2026 (Jean) : recharges réservées aux abonnés ; un compte gratuit est envoyé vers Essentiel ou Pro. */
+export const estGratuit = (plan: string | null | undefined) => ["essai", "explorer", ""].includes(String(plan ?? ""));
+export const SUITE_GRATUIT = "Choisis une offre dans Abonnement pour continuer (dès 9,99 € par mois).";
+async function planDe(wsId: string) { const { data } = await admin.from("workspaces").select("plan").eq("id", wsId).maybeSingle(); return (data as { plan?: string } | null)?.plan ?? ""; }
+export const RETOUCHES_MOIS: Record<string, number> = { explorer: 30, explorer_pro: 100, site: 100, lancer_pro: 300, business: 300, video: 30, fondateur: 1000, student: 100, entrepreneur: 200, biz: 400, max: 1000 };
+export const RETOUCHES_PAR_CREDIT = 10;
+/** Crédits compris chaque mois dans Pro (30 nov. 2026, Jean : l'offre la plus chère a tout, crédits compris) */
+export const CREDITS_PRO_MOIS = 30;
+export async function retoucheDirecte(wsId: string, plan: string | null | undefined, quoi: string) {
+  const max = RETOUCHES_MOIS[plan ?? ""] ?? 30;
+  const { count } = await admin.from("activity").select("id", { count: "exact", head: true }).eq("workspace_id", wsId).eq("kind", "retouche").gte("created_at", monthStart());
+  const utilise = count ?? 0;
+  // Au-delà des retouches comprises : 1 crédit au début de chaque tranche de 10
+  if (utilise >= max && (utilise - max) % RETOUCHES_PAR_CREDIT === 0) {
+    const { data } = await admin.rpc("credits_depenser", { p_ws: wsId, p_n: COUT_CREDITS.retouches, p_motif: `${RETOUCHES_PAR_CREDIT} retouches en plus` });
+    if (!data) throw new HttpError(402, estGratuit(plan) ? `Tu as fait tes ${max} retouches comprises ce mois-ci. ${SUITE_GRATUIT}` : `Tu as fait tes ${max} retouches comprises ce mois-ci. ${crTxt(1)} = ${RETOUCHES_PAR_CREDIT} retouches de plus : recharge tes crédits dans Abonnement, ou attends le 1er du mois.`);
+  }
+  const debite = utilise >= max && (utilise - max) % RETOUCHES_PAR_CREDIT === 0;
+  const { data: ligne } = await admin.from("activity").insert({ workspace_id: wsId, kind: "retouche", summary: quoi.slice(0, 80) }).select("id").single();
+  return { utilise: utilise + 1, max, id: (ligne as { id?: string } | null)?.id ?? null, debite };
+}
+/** Une retouche qui n'a pas pu se faire n'est pas comptée (et le crédit éventuel est rendu). */
+export async function retoucheAnnulee(wsId: string, r: { id: string | null; debite: boolean } | null | undefined) {
+  if (!r) return;
+  if (r.id) await admin.from("activity").delete().eq("id", r.id).eq("workspace_id", wsId).eq("kind", "retouche");
+  if (r.debite) await creditsRendre(wsId, COUT_CREDITS.retouches, "Retouche non faite : crédit rendu");
+}
+/** Compte une retouche, la fait, et la décompte si elle échoue. */
+export async function avecRetouche<T>(wsId: string, plan: string | null | undefined, quoi: string, faire: () => Promise<T>, compter = true): Promise<T> {
+  const r = compter ? await retoucheDirecte(wsId, plan, quoi) : null;
+  try { return await faire(); } catch (e) { await retoucheAnnulee(wsId, r).catch(() => null); throw e; }
+}
 export async function creditsSolde(wsId: string): Promise<number> {
   const { data } = await admin.rpc("credits_solde", { p_ws: wsId });
   return Number(data ?? 0);
@@ -257,7 +387,7 @@ export async function creditsDepenser(wsId: string, n: number, motif: string) {
   if (error) throw new HttpError(500, "Crédits : " + error.message);
   if (!data) {
     const solde = await creditsSolde(wsId);
-    throw new HttpError(402, `Il te faut ${n} crédit${n > 1 ? "s" : ""} (tu en as ${solde}). Recharge tes crédits dans Abonnement.`);
+    throw new HttpError(402, `Il te faut ${crTxt(n)} (tu en as ${cr(solde)}). ${estGratuit(await planDe(wsId)) ? SUITE_GRATUIT : "Recharge tes crédits dans Abonnement."}`);
   }
 }
 /** Rend des crédits (travail qui a échoué). */
@@ -282,17 +412,19 @@ export const isTestSpace = (w: { plan?: string | null }) => w.plan === "fondateu
 
 // ---------------------------------------------------------------- Garde-fou du crédit IA (le compte Anthropic rechargé)
 // app_secrets : « ia_credit_eur » = ce qui a été mis sur le compte, « ia_credit_depuis » = date de la recharge,
-// « ia_reserve_eur » = ce qu'on garde pour les clients. Dépense comptée avec 15 % de marge (arrondis, recherches web).
+// « ia_reserve_eur » = ce qu'on garde pour les clients. Dépense comptée avec 30 % de marge (le compteur sous-estimait : compte vide le 20/11 alors qu'il annonçait 3 €).
 // Sous la réserve : seules les demandes des personnes connectées passent (construire, Atelier…), plus aucune tâche de fond.
 // Sous 0,50 € : tout s'arrête proprement, avant que le compte Anthropic ne soit à zéro.
 let soldeCache: { at: number; restant: number | null } = { at: 0, restant: null };
 export async function iaSolde(): Promise<{ credit: number; depense: number; restant: number; reserve: number } | null> {
-  const { data } = await admin.from("app_secrets").select("name, value").in("name", ["ia_credit_eur", "ia_credit_depuis", "ia_reserve_eur"]);
+  const { data } = await admin.from("app_secrets").select("name, value").in("name", ["ia_credit_eur", "ia_credit_depuis", "ia_reserve_eur", "ia_credit_epuise_at"]);
   const v = (k: string) => (data ?? []).find((x: { name: string }) => x.name === k)?.value ?? null;
   const credit = Number(v("ia_credit_eur")), depuis = v("ia_credit_depuis");
   if (!credit || !depuis) return null;
   const { data: u } = await admin.from("ai_usage").select("cost_eur").gte("at", depuis).limit(100000);
-  const depense = (u ?? []).reduce((a: number, r: { cost_eur: number | null }) => a + Number(r.cost_eur ?? 0), 0) * 1.15;
+  const depense = (u ?? []).reduce((a: number, r: { cost_eur: number | null }) => a + Number(r.cost_eur ?? 0), 0) * 1.3;
+  const epuise = v("ia_credit_epuise_at");
+  if (epuise && new Date(epuise).getTime() > new Date(depuis).getTime()) return { credit, depense: credit, restant: 0, reserve: Number(v("ia_reserve_eur") ?? 3) };
   return { credit, depense: Math.round(depense * 100) / 100, restant: Math.round((credit - depense) * 100) / 100, reserve: Number(v("ia_reserve_eur") ?? 3) };
 }
 /** Prévient Jean par e-mail (adresse dans app_secrets « ia_alerte_email »). Ne bloque jamais l'appelant. */
@@ -327,10 +459,17 @@ async function gardeCredit(live: boolean) {
   const r = soldeCache.restant;
   if (r == null) return;
   if (r <= 1 && r > 0.5) await alerteSolde("bas", r);
-  if (r <= 0.5) { await alerteSolde("stop", r); throw new HttpError(503, "Bingoo! fait une courte pause de maintenance sur l'IA. Réessaie un peu plus tard."); }
+  if (r <= 0.5) {
+    await alerteSolde("stop", r);
+    // Décision de Jean (20 nov.) : la pause automatique ne bloque plus les clients (interrupteur « ia_sans_limite » = 1 dans app_secrets).
+    // Les demandes des utilisateurs passent jusqu'au vrai solde Anthropic ; seules les tâches de fond restent en pause.
+    const { data: sl } = await admin.from("app_secrets").select("value").eq("name", "ia_sans_limite").maybeSingle();
+    if (!(sl?.value === "1" && live)) throw new HttpError(503, MSG_PAUSE_IA);
+    return;
+  }
   const { data } = await admin.from("app_secrets").select("value").eq("name", "ia_reserve_eur").maybeSingle();
   const reserve = Number(data?.value ?? 3);
-  if (r <= reserve && !live) { await alerteSolde("reserve", r); throw new HttpError(503, "Tâches IA de fond en pause : crédit réservé aux utilisateurs."); }
+  if (r <= reserve && !live) { await alerteSolde("reserve", r); throw new HttpError(503, "Tâches de fond en pause : capacité réservée aux utilisateurs."); }
 }
 
 export async function aiGuard() {
@@ -338,7 +477,8 @@ export async function aiGuard() {
   await gardeCredit(!!ctx.live);
   if (ctx.essential) return; // réponses de prospects : toujours traitées (plafond par prospect dans pro.ts)
   // Plafonds réglables sans redéploiement (app_secrets « ia_plafond_jour », « ia_plafond_explorer », en euros par jour)
-  const { data: regl } = await admin.from("app_secrets").select("name, value").in("name", ["ia_plafond_jour", "ia_plafond_explorer", "ia_plafond_verif", "catalogue_ia", "ia_plafond_apps"]);
+  const { data: regl, error: settingsError } = await admin.from("app_secrets").select("name, value").in("name", ["ia_plafond_jour", "ia_plafond_explorer", "ia_plafond_verif", "catalogue_ia", "ia_plafond_apps"]);
+  if (settingsError || !regl) throw new HttpError(503,"Plafonds IA indisponibles.");
   const reg = (k: string) => { const v = (regl ?? []).find((x: { name: string }) => x.name === k)?.value; return v != null && v !== "" && !isNaN(Number(v)) ? Number(v) : null; };
   const cap = reg("ia_plafond_jour") ?? Number(env("AI_DAILY_CAP_EUR", "12"));
   const ws = ctx.ws;
@@ -346,50 +486,75 @@ export async function aiGuard() {
     // IA des SaaS construits par Bingoo! (utilisée par leurs clients) : enveloppe à part, plafonnée aussi par application et par compte
     // Réglable sans redéploiement : app_secrets « ia_plafond_apps » (euros par jour, toutes les apps ensemble)
     const capApps = reg("ia_plafond_apps") ?? Number(env("AI_APPS_CAP_EUR", "0.5"));
-    const { data } = await admin.from("ai_usage").select("cost_eur").is("workspace_id", null).like("feature", "app/%").gte("at", dayStart());
-    if ((data ?? []).reduce((a, r) => a + Number(r.cost_eur ?? 0), 0) >= capApps) throw new HttpError(503, "L'assistant IA est très demandé aujourd'hui, réessaie dans quelques heures.");
+    if ((await dailyPool("apps")) >= capApps) throw new HttpError(503, "L'assistant est très demandé aujourd'hui, réessaie dans quelques heures.");
     return;
   }
   if (!ws && ctx.feature === "explorer/verif") {
     // Vérification « Bingoo! sait-il le construire ? » : prioritaire (c'est ce qui décide ce qu'on montre), enveloppe à part et petite
     const capV = reg("ia_plafond_verif") ?? 0.3;
-    const { data } = await admin.from("ai_usage").select("cost_eur").is("workspace_id", null).eq("feature", "explorer/verif").gte("at", dayStart());
-    if ((data ?? []).reduce((a, r) => a + Number(r.cost_eur ?? 0), 0) >= capV) throw new HttpError(503, "Vérification des SaaS en pause jusqu'à demain (enveloppe du jour atteinte).");
+    if ((await dailyPool("verify")) >= capV) throw new HttpError(503, "Vérification des SaaS en pause jusqu'à demain (enveloppe du jour atteinte).");
     return;
   }
   if (!ws && String(ctx.feature ?? "").startsWith("explorer/") && reg("catalogue_ia") !== 1) {
     // Ajout de nouveaux SaaS au catalogue (lecture des sites, amorçage, niches, sous-niches, enrichissements) : SANS IA.
     // Chaque étape bascule sur sa version sans IA (mots-clés, prix affichés, signes d'un SaaS). Rallumer : app_secrets catalogue_ia = 1.
-    throw new HttpError(503, "Catalogue : lecture sans IA");
+    throw new HttpError(503, "Catalogue : lecture simplifiée");
   }
   if (!ws && String(ctx.feature ?? "").startsWith("explorer/")) {
     // Base Explorer (lecture des SaaS, niches, recherche) : enveloppe à part, pour ne pas épuiser celle des outils gratuits
     const capEx = reg("ia_plafond_explorer") ?? Number(env("AI_EXPLORER_CAP_EUR", "6"));
-    const { data } = await admin.from("ai_usage").select("cost_eur").is("workspace_id", null).like("feature", "explorer/%").neq("feature", "explorer/verif").gte("at", dayStart());
-    if ((data ?? []).reduce((a, r) => a + Number(r.cost_eur ?? 0), 0) >= capEx) throw new HttpError(503, "Lecture de la base Explorer en pause jusqu'à demain (enveloppe du jour atteinte).");
+    if ((await dailyPool("explorer")) >= capEx) throw new HttpError(503, "Lecture de la base Explorer en pause jusqu'à demain (enveloppe du jour atteinte).");
     return;
   }
   if (!ws) {
     // Outils gratuits et travaux de la plateforme : enveloppe à part, qui ne peut pas priver les clients
     const freeCap = Number(env("AI_FREE_CAP_EUR", "2"));
-    const { data } = await admin.from("ai_usage").select("cost_eur").is("workspace_id", null).not("feature", "like", "explorer/%").gte("at", dayStart());
-    if ((data ?? []).reduce((a, r) => a + Number(r.cost_eur ?? 0), 0) >= freeCap) throw new HttpError(503, "L'outil gratuit est très demandé aujourd'hui : crée ton compte Bingoo! pour y accéder tout de suite.");
+    if ((await dailyPool("free")) >= freeCap) throw new HttpError(503, "L'outil gratuit est très demandé aujourd'hui : crée ton compte Bingoo! pour y accéder tout de suite.");
     return;
+  }
+  // Offre gratuite : seuls les aperçus d'idée appellent l'IA, et jamais plus de 2 centimes par mois (vérifié ici, côté serveur)
+  {
+    const { data: wp, error: planError } = await admin.from("workspaces").select("plan").eq("id", ws).maybeSingle();
+    if (planError || !wp) throw new HttpError(503,"Abonnement indisponible.");
+    // Premier outil ou jeu offert : sa construction, sa vérification et quelques retouches, dans une enveloppe de 50 centimes
+    if (wp?.plan === "essai" && /^construire/.test(String(ctx.feature ?? ""))) {
+      const { data: offerts } = await admin.from("saas_apps").select("id, o1:spec->offert, o2:brouillon->offert").eq("workspace_id", ws).limit(3);
+      if (!(offerts ?? []).some((a: any) => a.o1 === true || a.o2 === true)) {
+        // Pas encore d'application : la construction du projet offert démarre juste après (vérifiée par la route)
+        const { count } = await admin.from("saas_projets").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("data->>offert", "true");
+        if (!(count ?? 0)) throw new HttpError(402, "Ça fait partie des offres payantes : choisis une offre dans Abonnement pour que Bingoo! s'en occupe.");
+      }
+      if ((await aiSpent(ws)) > Number(env("OUTIL_OFFERT_EUR", "0.5"))) throw new HttpError(402, "Tu as utilisé tout ce qui était offert avec ton premier projet. Pour continuer à le modifier, choisis une offre dans Abonnement : il reste en ligne.");
+    } else
+    if (wp?.plan === "essai" && ctx.feature === "mingoo/chat") {
+      // 12 déc. 2026 (offre Free du prompt master : 10 crédits) : quelques échanges avec Mingoo chaque mois, plafonnés en euros
+      if ((await aiSpent(ws)) >= Number(env("MINGOO_GRATUIT_EUR", "0.2"))) throw new HttpError(402, "Tu as utilisé les échanges offerts ce mois-ci avec Mingoo. Pour continuer, choisis une offre dans Mon abonnement : ta conversation est gardée.");
+    } else
+    if (wp?.plan === "essai") {
+      if (!GRATUIT_IA.test(String(ctx.feature ?? ""))) throw new HttpError(402, "Ça fait partie des offres payantes : choisis une offre dans Abonnement pour que Bingoo! s'en occupe.");
+      // Garde-fou contre les visiteurs en série : au-delà de 4 € d'aperçus gratuits dans la journée (toute la plateforme), on demande un compte
+      if ((await dailyPool("previews")) >= Number(env("APERCUS_GRATUITS_JOUR_EUR", "4"))) throw new HttpError(403, "Beaucoup de monde aujourd'hui : crée ton compte gratuit pour voir l'aperçu de ton idée.");
+      if ((await aiSpent(ws)) + 0.008 > PLANS.essai.ai) throw new HttpError(402, "Tu as déjà vu l'aperçu gratuit de ton idée. Pour en voir d'autres et construire ton projet, choisis une offre payante (dès 9,99 € par mois).");
+    }
   }
   if (!ctx.live) {
     // Interrupteur général de l'IA automatique (nuit, tâches de fond) : app_secrets « background_ai » = « off ».
     // Ce que l'utilisateur lance lui-même et les réponses des prospects continuent.
     const mode = await bgMode();
-    if (mode === "off") throw new HttpError(503, "IA automatique en pause sur la plateforme.");
+    if (mode === "off") throw new HttpError(503, "Automatisations en pause sur la plateforme.");
     if (mode === "clients" && ws) {
       const { data: w } = await admin.from("workspaces").select("plan").eq("id", ws).maybeSingle();
-      if (w && isTestSpace(w)) throw new HttpError(503, "IA automatique en pause sur les espaces de test.");
+      if (w && isTestSpace(w)) throw new HttpError(503, "Automatisations en pause sur les espaces de test.");
     }
   }
   if (cap > 0) {
     // Les tâches de fond s'arrêtent à 70 % du plafond pour laisser la place aux demandes des utilisateurs connectés
     const spent = await aiSpent(null);
-    if (spent >= cap || (!ctx.live && spent >= cap * 0.7)) throw new HttpError(503, "Pause de sécurité : le plafond quotidien d'IA de la plateforme est atteint. Reprise automatique demain.");
+    // « ia_sans_limite » = 1 : les demandes des utilisateurs ne sont plus arrêtées par le plafond de la plateforme
+    // (leur seule limite est la leur : modifications du mois, crédits, budget IA de leur formule). Les tâches de fond, si.
+    let sansLimite = false;
+    if (ctx.live && spent >= cap) { const { data: sl } = await admin.from("app_secrets").select("value").eq("name", "ia_sans_limite").maybeSingle(); sansLimite = sl?.value === "1"; }
+    if ((spent >= cap && !sansLimite) || (!ctx.live && spent >= cap * 0.7)) throw new HttpError(503, "Pause de sécurité : le plafond quotidien de la plateforme est atteint. Reprise automatique dans la nuit (à minuit UTC).");
   }
   // Construire, réparer, modifier un SaaS : déjà limités par les quotas mensuels de la formule
   // (3 ou 10 constructions, 30 ou 100 modifications) ; ils ne doivent pas s'arrêter à mi-chemin faute d'enveloppe.
@@ -397,7 +562,7 @@ export async function aiGuard() {
     // Une construction ne doit pas s'arrêter à mi-chemin : seulement un plafond dur, très au-dessus de l'usage normal
     // (les constructions et modifications en plus sont payées en crédits).
     const [spent, budget, extra] = await Promise.all([aiSpent(ws), aiBudget(ws), aiBalance(ws)]);
-    if (spent >= budget * 2.5 + extra) throw new HttpError(402, "Tu as atteint la limite d'utilisation de l'IA de ce mois. Elle repart le 1er du mois.");
+    if (spent >= budget * 2.5 + extra) throw new HttpError(402, "Tu as atteint la limite d'utilisation de ce mois. Elle repart le 1er du mois.");
     return;
   }
   // Les constructions ont leur propre quota : elles ne comptent pas dans l'enveloppe des autres usages
@@ -406,28 +571,89 @@ export async function aiGuard() {
     // Au-delà de l'enveloppe : on puise dans les recharges achetées, s'il en reste
     const extra = await aiBalance(ws);
     if (extra > 0) return;
-    const { count } = await admin.from("activity").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("kind", "budget_ia").ilike("summary", "Enveloppe IA du mois utilisée%").gte("created_at", monthStart());
-    if (!count) await admin.from("activity").insert({ workspace_id: ws, kind: "budget_ia", summary: "Enveloppe IA du mois utilisée : ton équipe IA est en pause. Recharge pour continuer tout de suite (réponses des prospects toujours traitées)." });
-    throw new HttpError(402, "L'enveloppe IA du mois est utilisée : ton équipe IA est en pause. Ajoute une recharge dans Abonnement pour continuer tout de suite, ou attends le 1er du mois.");
+    const { count } = await admin.from("activity").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("kind", "budget_ia").ilike("summary", "Enveloppe du mois utilisée%").gte("created_at", monthStart());
+    if (!count) await admin.from("activity").insert({ workspace_id: ws, kind: "budget_ia", summary: "Enveloppe du mois utilisée : ton équipe Bingoo! est en pause. Recharge pour continuer tout de suite (réponses des prospects toujours traitées)." });
+    throw new HttpError(402, estGratuit(await planDe(ws)) ? "Tu as utilisé ce que comprend l'offre gratuite. " + SUITE_GRATUIT : "L'enveloppe du mois est utilisée : ton équipe Bingoo! est en pause. Ajoute une recharge dans Abonnement pour continuer tout de suite, ou attends le 1er du mois.");
   }
   if (spent >= budget * 0.8) {
     const { count } = await admin.from("activity").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("kind", "budget_ia").ilike("summary", "80 %%").gte("created_at", monthStart());
-    if (!count) await admin.from("activity").insert({ workspace_id: ws, kind: "budget_ia", summary: "80 % de l'enveloppe IA du mois utilisée : la veille de nuit passe en mode économe. Une recharge permet de garder le plein régime." });
+    if (!count) await admin.from("activity").insert({ workspace_id: ws, kind: "budget_ia", summary: "80 % de l'enveloppe du mois utilisée : la veille de nuit passe en mode économe. Une recharge permet de garder le plein régime." });
   }
 }
 
 async function call(body: Record<string, unknown>, key: string) {
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (res.ok && data?.usage) await aiRecord(String(body.model), data.usage);
-  return { ok: res.ok, status: res.status, data };
+  // L'IA surchargée ou une coupure réseau ne fait pas échouer l'action : jusqu'à 3 nouveaux essais, espacés (2 s, 5 s, 10 s)
+  let res: Response | null = null;
+  for (let essai = 0; ; essai++) {
+    try {
+      res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (![429, 500, 502, 503, 504, 529].includes(res.status) || essai >= 3) break;
+    } catch (e) { if (essai >= 3) throw e; }
+    const pause = [2000, 5000, 10000][essai] ?? 10000;
+    console.warn(`IA ${res?.status ?? "réseau"} : nouvel essai dans ${pause / 1000} s`);
+    await res?.body?.cancel().catch(() => null);
+    await new Promise((r) => setTimeout(r, pause));
+  }
+  const data = await res!.json().catch(() => ({}));
+  if (res!.ok && data?.usage) await aiRecord(String(body.model), data.usage);
+  return { ok: res!.ok, status: res!.status, data };
+}
+
+// ── Mode secours (5 déc. 2026, Jean : « Bingoo! doit marcher aussi sans IA, quand il y a une panne tout est impacté »)
+// Une panne de l'IA (crédit épuisé, clé refusée, service surchargé ou en erreur) est notée ; pendant 5 minutes, les parcours
+// qui ont une version sans IA (aperçu et construction d'un site, vidéo) la prennent directement, puis l'IA est réessayée.
+export const MSG_PAUSE_IA = "Bingoo! est en pause quelques instants. En attendant, tout ce qui se fait à la main marche : clique sur un texte pour le changer, et utilise Sélectionner, les couleurs, les polices et les sections.";
+let panneCache = { at: 0, val: false };
+// Interrupteur « IA coupée » (5 déc. 2026, Jean : « quand l'IA sera coupée faut que ça marche quand même ») :
+// app_secrets « ia_coupee » = "1" coupe l'IA pour tous ; une liste d'identifiants d'espaces (séparés par des virgules)
+// la coupe pour ces espaces seulement (tests du robot). Coupée, toute demande à l'IA est refusée tout de suite ET notée
+// (ai_usage, modèle « coupee », coût 0) : un parcours qui tente encore l'IA se voit, même rattrapé par son mode secours.
+let coupeCache = { at: 0, val: "" };
+async function valeurCoupee(): Promise<string> {
+  if (Date.now() - coupeCache.at < 15e3) return coupeCache.val;
+  const { data } = await admin.from("app_secrets").select("value").eq("name", "ia_coupee").maybeSingle();
+  coupeCache = { at: Date.now(), val: String(data?.value ?? "").trim() }; return coupeCache.val;
+}
+export async function iaCoupee(wsId?: string | null): Promise<boolean> {
+  const v = await valeurCoupee(); if (!v) return false;
+  if (v === "1") return true;
+  const ws = wsId ?? (aiCtx.getStore() ?? {}).ws;
+  return !!ws && v.split(",").map((x) => x.trim()).includes(String(ws));
+}
+export async function iaEnPanne(wsId?: string | null): Promise<boolean> {
+  if (await iaCoupee(wsId)) return true;
+  if (Date.now() - panneCache.at < 30e3) return panneCache.val;
+  const { data } = await admin.from("app_secrets").select("value").eq("name", "ia_panne_at").maybeSingle();
+  const val = !!data?.value && Date.now() - new Date(String(data.value)).getTime() < 5 * 60e3;
+  panneCache = { at: Date.now(), val }; return val;
+}
+async function noterPanne(panne: boolean) {
+  panneCache = { at: Date.now(), val: panne };
+  if (panne) await admin.from("app_secrets").upsert({ name: "ia_panne_at", value: new Date().toISOString() }).then(() => null, () => null);
+  else await admin.from("app_secrets").delete().eq("name", "ia_panne_at").then(() => null, () => null);
+}
+/** L'erreur vient-elle d'une IA indisponible (et pas d'une demande refusée) ? */
+// deno-lint-ignore no-explicit-any
+export function estPanneIA(e: any): boolean {
+  return (e instanceof HttpError && (e.status === 503 || (e.status === 502 && /^IA :|^Service indisponible :|aucun texte|aucune réponse reçue|n'a pas pu/i.test(e.message)))) || /timeout|timed out|aborted|fetch failed/i.test(String(e?.message ?? e?.name ?? ""));
+}
+/** Tente la version avec IA ; en panne (ou déjà notée en panne), la version sans IA prend le relais. */
+export async function avecSecours<T>(ia: () => Promise<T>, secours: () => Promise<T> | T, quoi = ""): Promise<T> {
+  if (await iaEnPanne()) { console.log("mode secours (IA en panne) :", quoi); return await secours(); }
+  try { return await ia(); } catch (e) { if (!estPanneIA(e)) throw e; console.warn("IA indisponible, mode secours :", quoi, (e as Error)?.message); return await secours(); }
 }
 
 export async function ask(prompt: string, opts: AskOpts = {}): Promise<string> {
+  if (await iaCoupee()) {
+    const c = aiCtx.getStore() ?? {};
+    console.warn("IA coupée : appel refusé", c.feature ?? "autre");
+    await admin.from("ai_usage").insert({ workspace_id: c.ws ?? null, feature: `coupee/${String(c.feature ?? "autre")}`.slice(0, 80), model: "coupee", input_tokens: 0, output_tokens: 0, searches: 0, cost_eur: 0 }).then(() => null, () => null);
+    throw new HttpError(503, MSG_PAUSE_IA);
+  }
   const key = env("ANTHROPIC_API_KEY");
   if (!key) throw new HttpError(500, "Clé ANTHROPIC_API_KEY manquante dans les secrets Supabase");
   await aiGuard();
@@ -439,10 +665,13 @@ export async function ask(prompt: string, opts: AskOpts = {}): Promise<string> {
   const eco = web && !ctx.live && !ctx.essential && env("AI_ECO_BACKGROUND", "1") !== "0";
   if (eco) opts = { ...opts, fast: true, tools: (opts.tools ?? []).map((t) => (t as { name?: string }).name === "web_search" ? { ...(t as object), max_uses: Math.min(Number((t as { max_uses?: number }).max_uses ?? 4), 4) } : t) };
   const base: Record<string, unknown> = {
-    model: opts.fast ? FAST_MODEL() : WRITE_MODEL(),
+    // fort : la passe de design des sites (1er déc. 2026, choix de Jean : 2 à 3 € par site, le meilleur modèle pour le design)
+    model: opts.fort ? DESIGN_MODEL() : opts.fast ? FAST_MODEL() : WRITE_MODEL(),
     max_tokens: Math.max(opts.maxTokens ?? 1500, 1500),
-    system: opts.system ?? "Tu es un expert en développement commercial B2B en France. Réponds en français.",
-    messages: [{ role: "user", content: prompt }],
+    // cacheSystem : consigne longue et identique d'un appel à l'autre (moteur de pages), relue à 10 % du prix
+    system: opts.system && opts.cacheSystem ? [{ type: "text", text: opts.system, cache_control: { type: "ephemeral" } }] : opts.system ?? "Tu es un expert en développement commercial B2B en France. Réponds en français.",
+    // Images jointes (adresses publiques) : l'IA les voit avant de lire la demande
+    messages: [{ role: "user", content: opts.images?.length ? [...opts.images.slice(0, Math.min(20, opts.maxImages ?? 4)).map((url) => ({ type: "image", source: { type: "url", url } })), { type: "text", text: prompt }] : prompt }],
   };
   if (opts.tools?.length) base.tools = opts.tools;
   const text = (d: { content?: Block[] }) => (d.content ?? []).filter((b) => b.type === "text").map((b) => b.text ?? "").join("").trim();
@@ -457,9 +686,12 @@ export async function ask(prompt: string, opts: AskOpts = {}): Promise<string> {
   const run = async () => {
     let r = await call(base, key);
     if (r.ok) garder(r.data);
+    // Selon le modèle, « disabled » est refusé : Sonnet 5.5 coupe la réflexion préalable avec « between_tools »
+    // (sinon elle mange le budget de sortie et le temps de la fonction) ; en dernier recours, le réglage par défaut
     if (!r.ok && r.status === 400 && /thinking/i.test(r.data?.error?.message ?? "")) {
-      delete base.thinking;
+      base.thinking = { type: "between_tools" };
       r = await call(base, key);
+      if (!r.ok && r.status === 400 && /thinking/i.test(r.data?.error?.message ?? "")) { delete base.thinking; r = await call(base, key); }
     }
     for (let i = 0; i < 3 && r.ok && r.data?.stop_reason === "pause_turn"; i++) {
       base.messages = [{ role: "user", content: prompt }, { role: "assistant", content: r.data.content }];
@@ -476,13 +708,30 @@ export async function ask(prompt: string, opts: AskOpts = {}): Promise<string> {
     base.messages = [{ role: "user", content: prompt }];
     r = await run();
   }
+  if (r.ok && panneCache.val) await noterPanne(false); // l'IA répond de nouveau : fin du mode secours
   if (!r.ok) {
     const msg = r.data?.error?.message ?? `erreur ${r.status}`;
-    if (/credit balance/i.test(msg)) throw new HttpError(402, "Crédit IA épuisé : recharge le compte Anthropic pour continuer");
-    throw new HttpError(502, "IA : " + msg);
+    if (/credit balance/i.test(msg) || r.status === 401 || r.status === 402 || r.status === 429 || r.status >= 500 || /overloaded|x-api-key|authentication/i.test(msg)) await noterPanne(true);
+    if (/credit balance/i.test(msg)) {
+      // Le vrai solde Anthropic fait foi : on note l'épuisement (compteur à zéro jusqu'à la prochaine recharge) et on prévient Jean une fois
+      await admin.from("app_secrets").upsert({ name: "ia_credit_epuise_at", value: new Date().toISOString() }).then(() => null, () => null);
+      soldeCache = { at: Date.now(), restant: 0 };
+      await alerteSolde("stop", 0).catch(() => null);
+      throw new HttpError(503, MSG_PAUSE_IA); // Jean est prévenu par e-mail
+    }
+    if (r.status === 401 || /x-api-key|authentication/i.test(msg)) {
+      // Clé de l'IA refusée : Jean est prévenu par e-mail (au plus une fois par heure), le visiteur voit un message propre
+      const { data: d } = await admin.from("app_secrets").select("value").eq("name", "ia_cle_refusee_at").maybeSingle();
+      if (!d?.value || Date.now() - new Date(String(d.value)).getTime() > 3600e3) {
+        await admin.from("app_secrets").upsert({ name: "ia_cle_refusee_at", value: new Date().toISOString() }).then(() => null, () => null);
+        await alerteJean("Bingoo! : la clé de l'IA est refusée", "Anthropic refuse la clé ANTHROPIC_API_KEY : plus aucun aperçu, construction ni vidéo ne marche. Crée une nouvelle clé sur console.anthropic.com et remplace-la dans Supabase → Edge Functions → Secrets.").catch(() => null);
+      }
+      throw new HttpError(503, MSG_PAUSE_IA);
+    }
+    throw new HttpError(502, "Service indisponible : " + msg);
   }
   const out = text(r.data);
-  if (!out) throw new HttpError(502, `L'IA n'a renvoyé aucun texte (${r.data?.stop_reason ?? "?"})`);
+  if (!out) throw new HttpError(502, `Aucune réponse reçue (${r.data?.stop_reason ?? "?"})`);
   return out;
 }
 
@@ -514,8 +763,19 @@ export function repairJson(t: string): unknown {
   return null;
 }
 
+// Bingoo! doit toujours répondre à la demande d'un client : jamais de refus ni de demande de précisions à la place du JSON
+const TOUJOURS_JSON = "\n\nRéponds uniquement avec un objet JSON valide, sans texte autour. Si la demande est courte ou qu'une information manque, complète avec ce qui est habituel pour ce genre de projet, avec des textes prudents et généraux : ne refuse jamais et ne demande jamais de précisions.";
 export async function askJson<T>(prompt: string, opts: AskOpts = {}): Promise<T> {
-  const text = await ask(prompt + "\n\nRéponds uniquement avec un objet JSON valide, sans texte autour.", opts);
+  try { return await askJsonUneFois<T>(prompt, opts); }
+  catch (e) {
+    // Une seconde chance si l'IA a répondu par du texte (refus, question) au lieu du JSON
+    if (!(e instanceof HttpError) || e.status !== 502) throw e;
+    console.warn("askJson : seconde tentative");
+    return await askJsonUneFois<T>(prompt + "\n\nIMPORTANT : ta réponse précédente n'était pas du JSON. Rends maintenant le JSON complet demandé, rien d'autre.", opts);
+  }
+}
+async function askJsonUneFois<T>(prompt: string, opts: AskOpts = {}): Promise<T> {
+  const text = await ask(prompt + TOUJOURS_JSON, opts);
   const fenced = [...text.matchAll(/```(?:json)?\s*([\s\S]*?)```/g)].at(-1);
   if (fenced) { try { return JSON.parse(fenced[1]) as T; } catch { /* suite */ } }
   const first = text.indexOf("{"), end = text.lastIndexOf("}");
@@ -530,5 +790,5 @@ export async function askJson<T>(prompt: string, opts: AskOpts = {}): Promise<T>
     try { return JSON.parse(text.slice(start, end + 1)) as T; } catch { /* on avance */ }
   }
   console.error("JSON illisible", text.length, text.slice(0, 300), "…", text.slice(-300));
-  throw new HttpError(502, "Réponse de l'IA illisible, réessaie");
+  throw new HttpError(502, "Réponse illisible, réessaie");
 }

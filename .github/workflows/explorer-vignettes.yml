@@ -1,0 +1,21 @@
+name: Explorer – vignettes
+on:
+  workflow_dispatch:
+  schedule: [{ cron: "50 5 * * 3" }]
+  push: { branches: [c17-explorer-fiche], paths: ["scripts/explorer/vignettes.cjs", ".github/workflows/explorer-vignettes.yml"] }
+concurrency: { group: explorer-vignettes, cancel-in-progress: false }
+jobs:
+  vignettes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm i --prefix /tmp/outils sharp@0.33  # à part : ne touche pas aux dépendances du site
+      - name: Captures voilées par une bannière de cookies
+        env: { SUPABASE_ACCESS_TOKEN: "${{ secrets.SUPABASE_ACCESS_TOKEN2 || secrets.SUPABASE_ACCESS_TOKEN }}", MINUTES: "80", NODE_PATH: /tmp/outils/node_modules }
+        run: node scripts/explorer/vignettes.cjs
+      - name: Planche de contrôle des captures marquées
+        env: { SUPABASE_ACCESS_TOKEN: "${{ secrets.SUPABASE_ACCESS_TOKEN2 || secrets.SUPABASE_ACCESS_TOKEN }}", NODE_PATH: /tmp/outils/node_modules, PLANCHE: "1" }
+        run: node scripts/explorer/vignettes.cjs

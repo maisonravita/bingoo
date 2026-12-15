@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { demander } from "../lib/demander";
 import { charger } from "../lib/charger";
 import { indexChoisi } from "../lib/choix";
@@ -14,18 +14,30 @@ import { Spinner, useToast } from "../components/ui";
 import CompanyLogo from "../components/CompanyLogo";
 import { LineChart } from "../components/Charts";
 import { lazy, Suspense } from "react";
+const Connecteur = lazy(() => import("./Connecteur"));
 const IsoMonde = lazy(() => charger(() => import("../components/IsoMonde")));
 import AppCadre, { API, blogApp, lienApp } from "../components/AppCadre";
+import { evTexte } from "../lib/evenements";
 const VideoPub = lazy(() => charger(() => import("../components/VideoPub")));
 const Revelation = lazy(() => charger(() => import("./Revelation")));
+const Modeles = lazy(() => charger(() => import("./Modeles")));
+const MesProjets = lazy(() => charger(() => import("./MesProjets")));
+const MonActivite = lazy(() => charger(() => import("./MonActivite")));
+const ExplorerDecouverte = lazy(() => charger(() => import("./ExplorerDecouverte")));
+const Bureau = lazy(() => charger(() => import("./Bureau")));
+const Integrations = lazy(() => charger(() => import("./Integrations")));
+const MingooPage = lazy(() => charger(() => import("./Mingoo")));
 const MonSaas = lazy(() => charger(() => import("./MonSaas")));
 const ApplisMobiles = lazy(() => charger(() => import("../components/ApplisMobiles")));
+const IdeePage = lazy(() => charger(() => import("./Idee")));
+const CopiePage = lazy(() => charger(() => import("./Copie")));
+const MotionPage = lazy(() => charger(() => import("./Motion")));
 const ValiderIdee = lazy(() => charger(() => import("../components/ValiderIdee")));
 const MesFavoris = lazy(() => charger(() => import("../components/MesFavoris")));
 import Favori from "../components/Favori";
 import { CarteSaas } from "../components/Cartes";
 import { cleIcone, iconePng } from "../lib/appIcone";
-import qrcode from "qrcode-generator";
+import AppTelephone from "../components/AppTelephone";
 import { cx } from "../lib/utils";
 import { lireQuestion } from "../lib/question";
 
@@ -48,13 +60,14 @@ const preuveFaible = (su) => (su?.type === "revenu_verifie" && Number(su.montant
 const TRIS = [["copiable", "Les plus faciles à lancer"], ["succes_montant", "Plus gros revenu prouvé"], ["score_croissance", "En croissance"], ["postes", "Qui recrutent le plus"], ["nouveaute", "Nouveautés récentes"], ["rang_web", "Les plus connus"], ["prix_entree_eur", "Prix d'entrée"], ["created_at", "Ajoutés récemment"]];
 const PAGE = 48;
 // Niveau de formule pour Explorer : 1 = Starter, 2 = Pro, 3 = Business (et anciennes formules, aperçu, fondateur)
-const niv = (ws) => (ws?.plan === "explorer" ? 1 : ws?.plan === "explorer_pro" ? 2 : 3);
-function Verrou({ titre, texte, formule = "Pro", sombre = false }) {
+// Pro (l'offre la plus haute en vente) a tout, export compris
+const niv = (ws) => (ws?.plan === "explorer" || ws?.plan === "site" ? 1 : ws?.plan === "explorer_pro" ? 2 : 3);
+function Verrou({ titre, texte, sombre = false }) {
   const nav = useNavigate();
   return (
     <section className={cx("rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3", sombre ? "bg-ink text-white" : "bg-white border border-line")}>
       <div><p className="font-bold">{titre}</p><p className={cx("text-[13.5px]", sombre ? "text-white/70" : "text-ink-soft")}>{texte}</p></div>
-      <button onClick={() => nav("/abonnement")} className="shrink-0 rounded-xl bg-accent text-white px-5 py-2.5 font-bold hover:bg-accent-dark">Passer à {formule}</button>
+      <button onClick={() => nav("/abonnement")} className="shrink-0 rounded-xl bg-accent text-white px-5 py-2.5 font-bold hover:bg-accent-dark">Voir les offres</button>
     </section>
   );
 }
@@ -67,11 +80,32 @@ export default function Explorer({ domaine: fixe }) {
   const d = fixe ?? domaine;
   const { session, ws } = useWs();
   // Sans compte, on ne peut pas explorer Bingoo! : seul le parcours « Trouver mon SaaS » est ouvert
-  if (estInvite(session) && d !== "trouver") return <Navigate to="/explorer/trouver" replace />;
+  // Galerie de modèles : ouverte à tous (l'invité crée son compte au moment de lancer)
+  // « Construire mon idée » (page d'accueil) : l'aperçu gratuit est ouvert à tous, le compte est demandé au moment de construire
+  if (d === "motion") return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><MotionPage /></Suspense>;
+  if (d === "idee") return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><IdeePage /></Suspense>;
+  if (d === "copie") return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><CopiePage /></Suspense>;
+  if (d === "modeles") return <><Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><Modeles /></Suspense></>;
+  if (estInvite(session)) return <Navigate to="/explorer/idee" replace />;
   // Après le paiement : le flou disparaît, puis Bingoo! construit le SaaS choisi
   if (d === "revelation") return <Suspense fallback={null}><Revelation paramsDe={paramsDe} /></Suspense>;
   // L'espace de son SaaS : accueil, atelier (plein écran), premiers clients, vidéo pub, réglages, dossier
-  if (["mon-saas", "atelier", "clients", "methodes", "tiktok", "video", "reglages-saas", "dossier"].includes(d) && ws && estPaye(ws)) return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><MonSaas page={d} /></Suspense>;
+  // Mes projets : tous les projets du membre (gratuit ou payant), l'atelier s'ouvre sur celui qu'il choisit
+  // 12 déc. 2026 : Mingoo, la conversation au centre de Bingoo!
+  if (d === "mingoo" && ws) return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><MingooPage /></Suspense>;
+  // 13 déc. 2026 (Jean) : le bureau, accueil de l'espace — tout sur un écran (lancer Mingoo, applications, activité)
+  if (d === "decouvrir" && ws) return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><ExplorerDecouverte /></Suspense>;
+  if (d === "bureau" && ws) return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><Bureau /></Suspense>;
+  if (d === "activite" && ws) return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><MonActivite /></Suspense>;
+  // 13 déc. 2026 (Jean) : la boîte mail et les connecteurs, ouverts à tout compte (gratuit compris)
+  if (d === "integrations" && ws) return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><Integrations /></Suspense>;
+  if (d === "projets" && ws) return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><MesProjets /></Suspense>;
+  // L'espace d'un projet (gratuit ou payant : les limites de l'offre sont vérifiées par le serveur à chaque action)
+  if (["mon-saas", "nouveau", "atelier", "clients", "methodes", "tiktok", "video", "reglages-saas", "dossier"].includes(d) && ws) return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><MonSaas page={d} /></Suspense>;
+  // « Mon espace » d'un compte sans abonnement (un compte payé a son accueil de projet)
+  if (d === "espace") return <Navigate to="/explorer/projets" replace />;
+  // 7 déc. 2026 (Jean) : plus de moteur de recherche ni de bibliothèque de SaaS ; seule la construction reste
+  if (!["lancer", "demande", "connecteur"].includes(d ?? "")) return <Navigate to="/explorer/projets" replace />;
   // Avant le paiement, avec un compte gratuit : explorer est ouvert (liste, niches, classement, ce qui monte, chiffres),
   // la fiche complète, les pubs, la veille et la construction sont réservées à l'abonnement
   if (ws && !estPaye(ws)) {
@@ -81,8 +115,11 @@ export default function Explorer({ domaine: fixe }) {
     if (d === "applis") return <><Onglets actif="applis" /><Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><ApplisMobiles /></Suspense></>;
     if (["niches", "classement", "marche", "chiffres"].includes(d)) return <><Onglets actif={d} />{d === "niches" ? <Niches /> : d === "classement" ? <Classement /> : d === "marche" ? <Marche /> : <ChiffresSaas />}</>;
     if (d === "lancer") return <Navigate to="/abonnement" replace />;
+    // 15 déc. 2026 : le dossier commun (V7) ouvre le connecteur, y compris en gratuit (la page dit elle-même ce qui demande une offre payante)
+    if (d === "connecteur") return <><Onglets actif="connecteur" /><Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><Connecteur /></Suspense></>;
     if (d.includes(".")) return <FicheApercu domaine={d} />;
-    if (d !== "trouver") return <Navigate to="/explorer/trouver" replace />;
+    // Compte sans abonnement : son espace (« Mon espace ») (plus l'ancien questionnaire « Tu viens sur Bingoo! pour quoi ? »)
+    if (d !== "trouver") return <Navigate to="/explorer/projets" replace />;
   }
   if (d === "favoris") return <><Onglets actif="favoris" /><Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><MesFavoris /></Suspense></>;
   if (d === "valider") return <><Onglets actif="valider" /><Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><ValiderIdee /></Suspense></>;
@@ -103,7 +140,7 @@ export default function Explorer({ domaine: fixe }) {
   if (d === "trouver") return <><Onglets actif="trouver" trouver /><TrouveTonSaas /></>;
   if (d === "vendre") return <><Onglets actif="vendre" /><AchatVente /></>;
   if (d === "demande") return <><Onglets actif="demande" /><DemandeBingoo /></>;
-  if (d === "connecteur") return <><Onglets actif="connecteur" /><Connecteur /></>;
+  if (d === "connecteur") return <><Onglets actif="connecteur" /><Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><Connecteur /></Suspense></>;
   if (d === "chiffres") return <><Onglets actif="chiffres" /><ChiffresSaas /></>;
   if (d === "comparer") return <Comparer />;
   return d ? <Fiche domaine={d} /> : <><Onglets actif="liste" /><Liste /></>;
@@ -111,12 +148,11 @@ export default function Explorer({ domaine: fixe }) {
 
 // 6 entrées. Les pages marquées « cachée » restent ouvertes par lien mais ne s'affichent pas dans les sous-onglets
 const RUBRIQUES = [
-  ["Explorer les SaaS", [["liste", "Tous les SaaS", "/explorer"], ["trouver", "Trouver mon SaaS", "/explorer/trouver"], ["copier", "À lancer", "/explorer/copier"], ["niches", "Par niche", "/explorer/niches"], ["classement", "Classement", "/explorer/classement"], ["marche", "Ce qui monte", "/explorer/marche"],
+  ["Idées qui rapportent", [["liste", "Tous les SaaS", "/explorer"], ["trouver", "Trouver mon idée", "/explorer/trouver"], ["modeles", "Partir d'un modèle", "/explorer/modeles"], ["copier", "À lancer", "/explorer/copier"], ["niches", "Par niche", "/explorer/niches"], ["classement", "Classement", "/explorer/classement"], ["marche", "Ce qui monte", "/explorer/marche"], ["applis", "Applis mobiles", "/explorer/applis"],
     ["chiffres", "Chiffres d'un SaaS", "/explorer/chiffres", true], ["carte", "L'archipel", "/explorer/carte", true], ["idees", "Idées et réussites", "/explorer/idees", true], ["pubs", "Pubs et e-mails", "/explorer/pubs", true], ["suivis", "Mes suivis", "/explorer/suivis", true], ["bouge", "Ce qui a bougé", "/explorer/bouge", true], ["createurs", "Mes SaaS", "/explorer/createurs", true]]],
-  ["Applis mobiles", [["applis", "Applis mobiles", "/explorer/applis"]]],
   ["Valider une idée", [["valider", "Valider une idée", "/explorer/valider"]]],
   ["Mes favoris", [["favoris", "Mes favoris", "/explorer/favoris"]]],
-  ["Demande à Bingoo!", [["demande", "Demande à Bingoo!", "/explorer/demande"], ["connecteur", "Dans Claude ou ChatGPT", "/explorer/connecteur"]]],
+  ["Chercher avec Bingoo!", [["demande", "Chercher avec Bingoo!", "/explorer/demande"], ["connecteur", "Dans mon assistant (Claude, ChatGPT…)", "/explorer/connecteur"]]],
   ["Acheter / vendre", [["vendre", "À vendre", "/explorer/vendre"], ["bourse", "Construits sur Bingoo!", "/explorer/bourse", true], ["racheter", "SaaS qui s'endorment", "/explorer/racheter", true]]],
 ];
 // Pages qui dépendent de contenus encore rares : cachées tant qu'elles sont vides (sauf si on y est)
@@ -128,7 +164,7 @@ function Onglets({ actif, trouver }) {
   useEffect(() => { chargerVides().then(setVides); }, []);
   const { session: sess0, ws: ws0 } = useWs();
   const libre = !estInvite(sess0) && !estPaye(ws0);
-  const RUBS = libre ? RUBRIQUES.filter(([l]) => ["Explorer les SaaS", "Applis mobiles", "Valider une idée", "Mes favoris"].includes(l)).map(([l, pages]) => [l, l === "Explorer les SaaS" ? pages.filter(([k]) => ["liste", "trouver", "niches", "classement", "marche"].includes(k)) : pages]) : RUBRIQUES;
+  const RUBS = libre ? RUBRIQUES.filter(([l]) => ["Idées qui rapportent", "Valider une idée", "Mes favoris"].includes(l)).map(([l, pages]) => [l, l === "Idées qui rapportent" ? pages.filter(([k]) => ["liste", "trouver", "niches", "classement", "marche"].includes(k)) : pages]) : RUBRIQUES;
   const rub = RUBS.find(([, pages]) => pages.some(([k]) => k === actif)) ?? RUBS[0];
   const [guide, setGuide] = useState(guideActif);
   const [etape, setEtape] = useState(1);
@@ -161,17 +197,8 @@ function Onglets({ actif, trouver }) {
   );
 }
 
-const EV = {
-  trafic_hausse: ["Gagne du trafic", "#15803D"], trafic_baisse: ["Perd du trafic", "#B91C1C"],
-  prix_hausse: ["Hausse de prix", "#B91C1C"], prix_baisse: ["Baisse de prix", "#15803D"], gratuit_ajoute: ["Lance une version gratuite", "#15803D"], gratuit_retire: ["Retire sa version gratuite", "#B91C1C"],
-  essai_change: ["Change son essai gratuit", "#92400E"], recrutement_hausse: ["Recrute davantage", "#15803D"], recrutement_baisse: ["Recrute moins", "#92400E"], recrute_debut: ["Commence à recruter", "#15803D"],
-  recrute_fin: ["N'a plus d'offre d'emploi", "#92400E"], nouveaute: ["Publie une nouveauté", "#E0531F"], nouveau_saas: ["Entre dans la base", "#5B5D66"],
-};
-export function evTexte(e) {
-  const [l, c] = EV[e.type] ?? [e.type, "#5B5D66"];
-  const det = e.type === "nouveaute" ? "" : e.avant && e.apres ? ` : ${e.avant} → ${e.apres}` : e.apres ? ` : ${e.apres} poste${Number(e.apres) > 1 ? "s" : ""}` : e.avant ? ` (${e.avant} avant)` : "";
-  return <span><span className="font-semibold" style={{ color: c }}>{l}</span>{det}</span>;
-}
+// Libellés des changements relevés chez les SaaS suivis : partagés avec le Bureau (src/lib/evenements.jsx)
+export { evTexte };
 
 function Chip({ on, children, onClick }) {
   return <button type="button" onClick={onClick} className={cx("rounded-full border px-3 py-1.5 text-[13px] font-medium transition", on ? "bg-ink text-white border-ink" : "bg-white border-line hover:border-ink-faint")}>{children}</button>;
@@ -181,7 +208,8 @@ function Liste({ copier: copierPage = false }) {
   const navDem = useNavigate();
   const [parcours] = useState(() => lirePar());
   // Première visite : on commence par les 3 questions (une seule fois)
-  useEffect(() => { try { if (guideActif()) { localStorage.setItem("bingoo-guide", "en_cours"); localStorage.setItem("bingoo-parcours-vu", "1"); navDem("/explorer/trouver"); } } catch { /* stockage indisponible */ } }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // 30 nov. 2026 (Jean) : « SaaS à succès » montre directement les SaaS qui marchent, plus de questionnaire au premier passage
+  void guideActif; void navDem;
   const nav = useNavigate();
   const { ws } = useWs();
   // Affichage en cartes (par défaut) ou en tableau, gardé d'une visite à l'autre
@@ -190,11 +218,11 @@ function Liste({ copier: copierPage = false }) {
   const toast = useToast();
   const loc = useLocation();
   const [toutesNiches, setToutesNiches] = useState(false);
-  const [f, setF] = useState(() => { const p = new URLSearchParams(loc.search); return { q: "", categorie: p.get("categorie") ?? "", pays: p.get("pays") ?? "", prixMax: "", gratuit: false, recrute: false, actif: false, succes: p.get("succes") === "1", copier: copierPage || p.get("copier") === "1", genre: p.get("genre") ?? "", tri: copierPage || p.get("copier") === "1" ? "copiable" : p.get("succes") === "1" ? "succes_montant" : "score_croissance", tag: p.get("tag") ?? "" }; });
+  const [f, setF] = useState(() => { const p = new URLSearchParams(loc.search); return { q: "", categorie: p.get("categorie") ?? "", pays: p.get("pays") ?? "", prixMax: "", gratuit: false, recrute: false, actif: false, succes: p.get("succes") !== "0", copier: copierPage || p.get("copier") === "1", genre: p.get("genre") ?? "", tri: copierPage || p.get("copier") === "1" ? "copiable" : p.get("succes") === "1" ? "succes_montant" : "score_croissance", tag: p.get("tag") ?? "" }; });
   const [ia, setIa] = useState(null); // recherche par le sens : { q, termes, resultats }
   // Export CSV de la liste affichée (formule Business)
   const exporter = (liste) => {
-    if (niv(ws) < 3) { toast("L'export est dans la formule Business", "bad"); nav("/abonnement"); return; }
+    if (niv(ws) < 3) { toast("L'export est dans les offres Entrepreneur, Business et Max", "bad"); nav("/abonnement"); return; }
     const col = ["nom", "domaine", "categorie", "pays", "prix_entree_eur", "gratuit", "recrute", "postes", "nouveaute", "rang_web", "tags", "description"];
     const cel = (v) => { const t = Array.isArray(v) ? v.join(" | ") : v == null ? "" : String(v); return /[;"\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
     const csv = "\ufeff" + [col.join(";"), ...liste.map((r) => col.map((c) => cel(r[c])).join(";"))].join("\n");
@@ -209,7 +237,7 @@ function Liste({ copier: copierPage = false }) {
     try { const r = await fn("r/saas-recherche", { workspace_id: ws.id, q, categorie: f.categorie || null }); setIa({ q, ...r }); }
     catch (x) { toast(x.message, "bad"); } finally { setIaBusy(false); }
   };
-  const [rows, setRows] = useState(null);
+  const [rows, setRows] = useState(null), [erreurListe, setErreurListe] = useState(false), [relire, setRelire] = useState(0);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
   const [stats, setStats] = useState(null);
@@ -218,10 +246,10 @@ function Liste({ copier: copierPage = false }) {
   const [sel, setSel] = useState([]);
   const basculer = (d) => setSel((x) => x.includes(d) ? x.filter((y) => y !== d) : x.length >= 4 ? x : [...x, d]);
   const set = (k, v) => { setPage(0); setF((x) => ({ ...x, [k]: v })); };
-  const vitrine = !!rows?.[0]?.vitrine;
+  const vitrine = !!rows?.some((x) => x.vitrine || x.libre);
 
   useEffect(() => {
-    let q = supabase.from("saas_liste").select("id, domaine, nom, categorie, description, pays, prix_entree_eur, prix_usage, gratuit, essai, sur_devis, recrute, postes, nouveaute, score_croissance, lu_at, tags, rang_web, succes, estimation, genre, copiable, copiable_raisons, preuve_ancienne, created_at, constructible, en_decollage, vitrine, image, cible, difficulte", { count: "estimated" });
+    let q = supabase.from("saas_liste").select("id, domaine, nom, categorie, description, pays, prix_entree_eur, prix_usage, gratuit, essai, sur_devis, recrute, postes, nouveaute, score_croissance, lu_at, tags, rang_web, succes, estimation, genre, copiable, copiable_raisons, preuve_ancienne, created_at, constructible, en_decollage, vitrine, image, cible, difficulte, libre", { count: "estimated" });
     if (f.tag) q = q.contains("tags", [f.tag]);
     if (f.q.trim()) q = q.or(`nom.ilike.%${f.q.trim().replace(/[%,()]/g, "")}%,domaine.ilike.%${f.q.trim().replace(/[%,()]/g, "")}%,description.ilike.%${f.q.trim().replace(/[%,()]/g, "")}%`);
     if (f.categorie) q = q.eq("categorie", f.categorie);
@@ -232,15 +260,27 @@ function Liste({ copier: copierPage = false }) {
     if (f.succes) q = q.eq("a_succes", true);
     if (f.decollage) q = q.eq("en_decollage", true);
     if (f.copier) q = q.gte("copiable", 60);
+    // Filtres pour débutants (plan partie 5), lus dans les raisons calculées chaque nuit par la base
+    if (f.seul) q = q.contains("copiable_raisons", ["Petite équipe"]).not("copiable_raisons", "cs", '{"Technologie que Bingoo! ne construit pas encore (vidéo, image, 3D, appli mobile, infrastructure…)"}').not("copiable_raisons", "cs", '{"Vente sur devis (cycle long)"}');
+    if (f.sansPub) q = q.contains("copiable_raisons", ["Clients trouvés sans pub payante"]);
+    if (f.franceVide) q = q.contains("copiable_raisons", ["Pas d'équivalent français repéré"]);
     if (f.genre) q = q.eq("genre", f.genre);
     if (f.actif) q = q.gte("nouveaute", new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10));
     if (f.copier || copierPage) q = q.order("constructible", { ascending: false, nullsFirst: false });
     if (f.tri === "copiable") q = q.order("copiable", { ascending: false, nullsFirst: false }).order("revenu_tri", { ascending: false, nullsFirst: false });
     else { const tri = !estPaye(ws) && ["score_croissance", "succes_montant", "rang_web"].includes(f.tri) ? "revenu_tri" : f.tri; q = q.order(tri, { ascending: tri === "prix_entree_eur" || tri === "rang_web", nullsFirst: false }).order("nom").range(page * PAGE, page * PAGE + PAGE - 1); }
     let vivant = true;
-    q.then(({ data, count }) => { if (vivant) { setRows(data ?? []); setTotal(count ?? 0); } });
+    // Base froide (premier passage de la journée) : la liste peut dépasser le délai ; on réessaie avant de dire qu'il n'y a rien
+    // (2 déc. 2026 : « Aucun SaaS ne correspond » s'affichait avec « 27 067 résultats » au-dessus)
+    const lire = (essai) => q.then(({ data, count, error }) => {
+      if (!vivant) return;
+      if (error && essai < 2) { setTimeout(() => vivant && lire(essai + 1), 800); return; }
+      if (error) { setErreurListe(true); setRows([]); return; }
+      setErreurListe(false); setRows(data ?? []); setTotal(count ?? 0);
+    });
+    lire(0);
     return () => { vivant = false; };
-  }, [f, page]);
+  }, [f, page, relire]);
 
   useEffect(() => {
     // Compté côté base : l'API ne renvoie jamais plus de 1 000 lignes, donc compter ici donnait un faux total
@@ -257,9 +297,9 @@ function Liste({ copier: copierPage = false }) {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-[30px] sm:text-[36px] font-black leading-tight tracking-tight" style={HF}>{copierPage ? "Ils gagnent déjà de l'argent. À toi de faire pareil." : "Tous les SaaS et applis web, au même endroit."}</h1>
+          <h1 className="text-[30px] sm:text-[36px] font-black leading-tight tracking-tight" style={HF}>{copierPage ? "Ils gagnent déjà de l'argent. À toi de faire pareil." : f.succes ? "Les SaaS qui gagnent déjà de l'argent." : "Tous les SaaS et applis web, au même endroit."}</h1>
           {copierPage && <button onClick={() => navDem("/explorer/trouver")} className="mt-2 mb-1 inline-flex items-center gap-2 rounded-full bg-accent-soft text-accent-dark px-3.5 py-1.5 text-[13.5px] font-semibold hover:bg-accent-soft/70">{parcours?.etape === 3 ? "Mes SaaS sur mesure" : "Trouve le tien en quelques questions"} →</button>}
-          {copierPage ? <p className="text-ink-soft text-[15px] max-w-3xl">Des SaaS au revenu prouvé, tenus par de petites équipes, avec un prix simple, et souvent sans équivalent en France. Choisis-en un, puis « Lancer ma version » : Bingoo! le construit à ton nom.</p> : <p className="text-ink-soft text-[15px]">{stats ? `${stats.total.toLocaleString("fr-FR")} logiciels suivis, dans ${stats.cats.length} catégories et ${stats.pays.length} pays` : "…"}</p>}
+          {copierPage ? <p className="text-ink-soft text-[15px] max-w-3xl">Des SaaS au revenu prouvé, tenus par de petites équipes, avec un prix simple, et souvent sans équivalent en France. Choisis-en un, puis « Lancer ma version » : Bingoo! le construit à ton nom.</p> : <p className="text-ink-soft text-[15px]">{f.succes ? <>Revenus publiés par les SaaS eux-mêmes, souvent vérifiés chez leur outil de paiement. <button type="button" onClick={() => set("succes", false)} className="font-semibold text-ink underline">Voir tous les logiciels{stats ? ` (${stats.total.toLocaleString("fr-FR")})` : ""}</button></> : stats ? `${stats.total.toLocaleString("fr-FR")} logiciels suivis, dans ${stats.cats.length} catégories et ${stats.pays.length} pays` : "…"}</p>}
         </div>
         <form onSubmit={(e) => { e.preventDefault(); if (ajout.trim().length > 3) nav(`/explorer/chiffres?u=${encodeURIComponent(ajout.trim())}`); }} className="flex w-full sm:w-auto gap-2">
           <input value={ajout} onChange={(e) => setAjout(e.target.value)} placeholder="Combien gagne… (colle une adresse)" className="min-w-0 flex-1 sm:flex-none sm:w-64 rounded-xl border border-line bg-white px-3 py-2.5 text-[14px] outline-none focus:border-ink" />
@@ -270,20 +310,20 @@ function Liste({ copier: copierPage = false }) {
 
       <div className="mt-5 rounded-2xl bg-white border border-line p-4 space-y-3">
         <div className="flex flex-wrap gap-2">
-          <form onSubmit={(e) => { e.preventDefault(); chercherIA(); }} className="flex-1 min-w-[260px] flex rounded-xl border border-line focus-within:border-ink overflow-hidden">
+          <form onSubmit={(e) => { e.preventDefault(); chercherIA(); }} className="flex-1 min-w-full sm:min-w-[260px] flex rounded-xl border border-line focus-within:border-ink overflow-hidden">
             <input value={f.q} onChange={(e) => { set("q", e.target.value); setIa(null); }} placeholder="Un nom, ou ce que tu cherches : « relancer mes factures impayées »" className="flex-1 min-w-0 px-3 py-2.5 text-[14px] outline-none" />
             <button disabled={iaBusy || f.q.trim().length < 3} title="Recherche par le sens (français ou anglais)" className="shrink-0 px-3 text-[13px] font-semibold text-accent-dark hover:bg-accent-soft/40 disabled:opacity-40">{iaBusy ? "…" : "Recherche intelligente ↵"}</button>
           </form>
-          <select value={f.categorie} onChange={(e) => set("categorie", e.target.value)} className="rounded-xl border border-line bg-white px-3 py-2.5 text-[14px]">
+          <select value={f.categorie} onChange={(e) => set("categorie", e.target.value)} className="rounded-xl border border-line bg-white px-3 py-2.5 text-[14px] max-sm:w-full">
             <option value="">Toutes les catégories</option>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}
           </select>
-          <select value={f.pays} onChange={(e) => set("pays", e.target.value)} className="rounded-xl border border-line bg-white px-3 py-2.5 text-[14px]">
+          <select value={f.pays} onChange={(e) => set("pays", e.target.value)} className="rounded-xl border border-line bg-white px-3 py-2.5 text-[14px] max-sm:w-full">
             <option value="">Tous les pays</option>{(stats?.pays ?? []).map(([c, n]) => <option key={c} value={c}>{drapeau(c)} {PAYS[c] ?? c} ({n})</option>)}
           </select>
-          <select value={f.prixMax} onChange={(e) => set("prixMax", e.target.value)} className="rounded-xl border border-line bg-white px-3 py-2.5 text-[14px]">
+          <select value={f.prixMax} onChange={(e) => set("prixMax", e.target.value)} className="rounded-xl border border-line bg-white px-3 py-2.5 text-[14px] max-sm:w-full">
             <option value="">Tous les prix</option>{[10, 20, 50, 100, 200].map((p) => <option key={p} value={p}>Jusqu'à {p} €/mois</option>)}
           </select>
-          <select value={f.tri} onChange={(e) => set("tri", e.target.value)} className="rounded-xl border border-line bg-white px-3 py-2.5 text-[14px]">
+          <select value={f.tri} onChange={(e) => set("tri", e.target.value)} className="rounded-xl border border-line bg-white px-3 py-2.5 text-[14px] max-sm:w-full">
             {TRIS.map(([k, l]) => <option key={k} value={k}>Trier : {l}</option>)}
           </select>
         </div>
@@ -292,6 +332,9 @@ function Liste({ copier: copierPage = false }) {
           <Chip on={f.copier} onClick={() => setF((x) => ({ ...x, copier: !x.copier, tri: !x.copier ? "copiable" : (x.tri === "copiable" ? "score_croissance" : x.tri) }))}>Faciles à lancer</Chip>
           <Chip on={f.succes} onClick={() => setF((x) => ({ ...x, succes: !x.succes, decollage: false, tri: !x.succes ? "succes_montant" : (x.tri === "succes_montant" ? "score_croissance" : x.tri) }))}>SaaS à succès</Chip>
           <Chip on={f.decollage} onClick={() => setF((x) => ({ ...x, decollage: !x.decollage, succes: false, tri: !x.decollage ? "succes_montant" : x.tri }))}>En décollage</Chip>
+          <Chip on={f.seul} onClick={() => set("seul", !f.seul)}>Lançable seul</Chip>
+          <Chip on={f.sansPub} onClick={() => set("sansPub", !f.sansPub)}>Sans pub payante</Chip>
+          <Chip on={f.franceVide} onClick={() => set("franceVide", !f.franceVide)}>Marché français vide</Chip>
           <Chip on={f.gratuit} onClick={() => set("gratuit", !f.gratuit)}>Version gratuite</Chip>
           <Chip on={f.recrute} onClick={() => set("recrute", !f.recrute)}>Recrutent</Chip>
           <Chip on={f.actif} onClick={() => set("actif", !f.actif)}>Nouveauté ce mois-ci</Chip>
@@ -327,7 +370,8 @@ function Liste({ copier: copierPage = false }) {
           {rows?.length > 0 && !vitrine && <button onClick={() => exporter(rows)} className="text-[13px] font-semibold underline">Exporter (CSV)</button>}
         </div></div>}
       {(() => { const liste = ia ? ia.resultats : rows; return !liste ? <div className="py-20 grid place-items-center"><Spinner /></div> : !liste.length ? (
-        <p className="py-16 text-center text-ink-soft">Aucun SaaS ne correspond. Élargis les filtres, ou ajoute le logiciel que tu cherches.</p>
+        erreurListe ? <p className="py-16 text-center text-ink-soft">La liste met plus de temps que prévu à charger. <button onClick={() => { setRows(null); setRelire((x) => x + 1); }} className="font-semibold text-ink underline">Réessayer</button></p>
+        : <p className="py-16 text-center text-ink-soft">Aucun SaaS ne correspond. Élargis les filtres, ou ajoute le logiciel que tu cherches.</p>
       ) : vue === "cartes" ? (
         <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
           {(vitrine ? liste.slice(0, 20) : liste).map((s) => <CarteSaas key={s.id ?? s.domaine} s={s} ouvrir={() => nav(`/explorer/${s.domaine}`)} debloquer={() => nav("/abonnement")} />)}
@@ -340,6 +384,10 @@ function Liste({ copier: copierPage = false }) {
           {(vitrine ? liste.slice(0, 20) : liste).map((s, i) => {
             const faible = s.succes && (s.preuve_ancienne || preuveFaible(s.succes));
             return (
+              s.vitrine ? <button key={s.id} onClick={() => nav("/abonnement")} className="relative block w-full border-b border-line last:border-0 px-4 sm:px-5 py-3.5 text-left hover:bg-paper/50">
+                <span className="flex select-none items-center gap-3 blur-[6px]" aria-hidden><span className="h-10 w-10 shrink-0 rounded-xl bg-gradient-to-br from-accent-soft to-[#E9E1FF]" /><span className="min-w-0 flex-1"><span className="block font-bold">{["Saasify Pro", "Bookeasy", "Flowmate", "Clientio", "Postwise", "Invoicely"][i % 6]}</span><span className="block text-[13.5px] text-ink-soft">Un logiciel qui encaisse déjà chaque mois, avec un prix simple.</span></span><span className="font-bold">12 400 $/mois</span></span>
+                <span className="absolute inset-0 grid place-items-center"><span className="rounded-full bg-white px-4 py-1.5 text-[13px] font-bold shadow-sm">🔒 Débloquer · {s.categorie}</span></span>
+              </button> :
               <div key={s.id} role="button" tabIndex={0} onClick={() => nav(`/explorer/${s.domaine}`)} onKeyDown={(e) => e.key === "Enter" && nav(`/explorer/${s.domaine}`)}
                 className={cx("cursor-pointer grid grid-cols-[28px_1fr] lg:grid-cols-[28px_1fr_190px_110px_120px] gap-x-4 gap-y-2 px-4 sm:px-5 py-3.5 border-b border-line last:border-0 items-center hover:bg-paper/50", sel.includes(s.domaine) && "bg-accent-soft/30")}>
                 <label onClick={(e) => e.stopPropagation()} title="Comparer" className="self-start pt-3 flex justify-center cursor-pointer"><input type="checkbox" checked={sel.includes(s.domaine)} onChange={() => basculer(s.domaine)} className="h-4 w-4 accent-[#15161A]" /></label>
@@ -352,7 +400,7 @@ function Liste({ copier: copierPage = false }) {
                       {s.copiable >= 60 && <span title={(s.copiable_raisons ?? []).join(" · ")} className="rounded-md bg-[#DCFCE7] text-[#166534] px-1.5 py-0.5 font-semibold">Facile à lancer {s.copiable}</span>}
                       {s.en_decollage && <span className="rounded-md bg-accent-soft text-accent-dark px-1.5 py-0.5 font-semibold">En décollage</span>}
                       {s.genre === "app_web" && <span className="rounded-md bg-[#E0E7FF] text-[#3730A3] px-1.5 py-0.5">Appli web</span>}
-                      {s.constructible === false && <span className="text-ink-faint">construit en partie</span>}
+                      {s.constructible === false && <span className="text-ink-faint">version adaptée</span>}
                       {etiquettes(s).slice(0, 2).map((t) => <button key={t} type="button" onClick={(e) => { e.stopPropagation(); setIa(null); set("tag", t); }} className="text-ink-faint hover:text-accent-dark">#{t.replace(/\s+/g, "-")}</button>)}
                     </div>
                   </div>
@@ -383,7 +431,7 @@ function Liste({ copier: copierPage = false }) {
       {sel.length > 0 && (
         <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-30 rounded-2xl bg-ink text-white shadow-xl px-4 py-3 flex items-center gap-3">
           <span className="text-[14px]">{sel.length} SaaS sélectionné{sel.length > 1 ? "s" : ""} (4 au plus)</span>
-          <button disabled={sel.length < 2} onClick={() => niv(ws) < 2 ? (toast("Comparer est dans la formule Lancer", "bad"), nav("/abonnement")) : nav(`/explorer/comparer?d=${sel.join(",")}`)} className="rounded-lg bg-accent px-4 py-2 text-[14px] font-bold disabled:opacity-50">Comparer</button>
+          <button disabled={sel.length < 2} onClick={() => niv(ws) < 2 ? (toast("Comparer est dans les offres payantes", "bad"), nav("/abonnement")) : nav(`/explorer/comparer?d=${sel.join(",")}`)} className="rounded-lg bg-accent px-4 py-2 text-[14px] font-bold disabled:opacity-50">Comparer</button>
           <button onClick={() => setSel([])} className="text-[13px] text-white/70 hover:text-white">Effacer</button>
         </div>
       )}
@@ -463,6 +511,35 @@ function FicheApercu({ domaine }) {
 }
 
 // Fiche au format « rapport » : à droite, l'image du produit, les chiffres clés et les actions
+// Dossier de lancement (plan partie 5) : une page pour décider, écrite à partir des données de la fiche (2 crédits)
+function DossierLancement({ s }) {
+  const { ws } = useWs(); const toast = useToast();
+  const cle = `bingoo-dossier:${s.id}`;
+  const [d, setD] = useState(() => { try { return JSON.parse(localStorage.getItem(cle) || "null"); } catch { return null; } });
+  const [ouvert, setOuvert] = useState(false), [busy, setBusy] = useState(false);
+  const faire = async () => {
+    if (!window.confirm("Préparer le dossier de lancement de " + s.nom + " ? Il coûte 50 crédits (rendus si ça échoue).")) return;
+    setBusy(true);
+    try { const r = await fn("r/dossier-saas", { workspace_id: ws.id, saas_id: s.id }); setD(r.dossier); setOuvert(true); try { localStorage.setItem(cle, JSON.stringify(r.dossier)); } catch { /* stockage plein */ } }
+    catch (x) { toast(x.message, "bad"); } finally { setBusy(false); }
+  };
+  const bloc = (t, contenu) => contenu && (Array.isArray(contenu) ? contenu.length > 0 : true) && <section className="mt-5"><h3 className="text-[15px] font-bold">{t}</h3>{Array.isArray(contenu) ? <ul className="mt-1.5 list-disc space-y-1 pl-5 text-[14.5px]">{contenu.map((x, i) => <li key={i}>{typeof x === "string" ? x : <><b>{x.nom}</b> : {x.note}</>}</li>)}</ul> : <p className="mt-1.5 text-[14.5px] leading-relaxed">{contenu}</p>}</section>;
+  return (
+    <>
+      <button onClick={() => (d ? setOuvert(true) : faire())} disabled={busy} className="mt-2 w-full rounded-xl border border-ink/15 bg-white px-4 py-2.5 text-[14px] font-bold hover:border-ink/40 disabled:opacity-50">{busy ? "Préparation du dossier… (30 s)" : d ? "Voir mon dossier de lancement" : "Dossier de lancement · 50 crédits"}</button>
+      {ouvert && d && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4" onClick={() => setOuvert(false)}>
+          <div className="max-h-[88vh] w-full max-w-2xl overflow-auto rounded-2xl bg-white p-6 text-ink" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-3"><div><p className="text-[12px] font-bold uppercase tracking-wider text-accent-dark">Dossier de lancement</p><h2 className="text-[24px] font-black">Ta version de {d.saas?.nom}</h2><p className="text-[12px] text-ink-faint">Préparé le {new Date(d.at).toLocaleDateString("fr-FR")} à partir des données de la fiche. Un revenu vérifié n'est pas un bénéfice, et rien ne garantit le succès.</p></div><button onClick={() => setOuvert(false)} className="text-[22px] leading-none text-ink-faint" aria-label="Fermer">×</button></div>
+            {bloc("En bref", d.verdict)}{bloc("Le marché", d.marche)}{bloc("Les concurrents", d.concurrents)}{bloc("Le prix à viser", d.prix)}{bloc("Ce que ta première version doit faire", d.fonctions)}{bloc("Tes 10 premiers clients", d.premiers_clients)}{bloc("Les risques", d.risques)}
+            <div className="mt-6 flex flex-wrap gap-2"><button onClick={() => { const t = [`Dossier de lancement : ta version de ${d.saas?.nom}`, d.verdict, d.marche, ...(d.concurrents ?? []).map((c) => `- ${c.nom} : ${c.note}`), d.prix, ...(d.fonctions ?? []).map((x) => `- ${x}`), ...(d.premiers_clients ?? []).map((x) => `- ${x}`), ...(d.risques ?? []).map((x) => `- ${x}`)].filter(Boolean).join("\n\n"); navigator.clipboard?.writeText(t).then(() => toast("Dossier copié"), () => null); }} className="rounded-xl border border-line px-4 py-2 text-[14px] font-semibold">Copier le texte</button><button onClick={() => { localStorage.removeItem(cle); setD(null); setOuvert(false); }} className="rounded-xl px-4 py-2 text-[14px] font-semibold text-ink-faint">Effacer ce dossier</button></div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 function RapportCote({ s, lancer }) {
   const [bad, setBad] = useState(false);
   const mrr = Number(s.succes?.mrr ?? 0) || Number(s.succes?.revenu_30j ?? 0) || (s.succes?.montant ? Number(s.succes.montant) / 12 : 0);
@@ -480,7 +557,13 @@ function RapportCote({ s, lancer }) {
         <div className="rounded-xl bg-paper py-2.5" title="Estimation : 1 = un week-end en solo, 10 = plusieurs mois"><p className="text-[10.5px] font-bold uppercase tracking-wider text-ink-faint">Difficulté</p><p className="mt-0.5 font-black tnum text-[15px]">{s.difficulte != null ? `${s.difficulte}/10` : "—"}</p><p className="text-[10.5px] text-ink-faint">estimée</p></div>
       </div>
       {(s.categorie || cible) && <div className="mt-2.5 flex flex-wrap gap-1.5">{s.categorie && <span className="rounded-full bg-accent/10 text-accent-dark px-2.5 py-1 text-[12px] font-semibold">{s.categorie}</span>}{cible && <span className="rounded-full bg-ink text-white px-2.5 py-1 text-[12px] font-semibold">{cible}</span>}</div>}
+      {/* Ce que le chiffre veut dire, et la fraîcheur de la fiche (plan partie 5) */}
+      {mrr > 0 && <p className="mt-2.5 rounded-lg bg-paper px-2.5 py-2 text-[12px] leading-snug text-ink-soft">{verifie ? "Revenu vérifié : ce que ce SaaS encaisse chaque mois, lu chez son outil de paiement." : "Revenu annoncé ou estimé, non vérifié."} Ce n'est pas son bénéfice, et ça ne garantit pas que ta version gagnera autant.</p>}
+      {(s.trustmrr?.lu_at || s.lu_at) && <p className="mt-1.5 text-[11.5px] text-ink-faint">Fiche mise à jour le {new Date(s.trustmrr?.lu_at || s.lu_at).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}</p>}
       <button onClick={lancer} className="mt-3 w-full rounded-xl bg-accent text-white px-4 py-3 text-[15px] font-bold hover:bg-accent-dark">Lancer ma version</button>
+      <p className="mt-1.5 text-[11.5px] leading-snug text-ink-faint">Bingoo! part du logiciel déjà testé le plus proche, ajoute ce qui manque, et te dit franchement ce qui n'est pas couvert.</p>
+      <DossierLancement s={s} />
+      <button onClick={() => { window.location.hash = `#/explorer/connecteur?saas=${s.id}&nom=${encodeURIComponent(s.nom ?? "")}`; }} className="mt-2 w-full rounded-xl border border-ink/15 bg-white px-4 py-2.5 text-[14px] font-bold hover:border-ink/40">Le faire avec ChatGPT ou Claude</button>
       <div className="mt-2 grid grid-cols-2 gap-2"><Favori grand id={s.id} nom={s.nom} className="w-full px-2" /><BoutonSuivre saasId={s.id} /></div>
       <a href={`https://www.facebook.com/ads/library/?active_status=all&ad_type=all&country=ALL&q=${encodeURIComponent(s.nom || s.domaine)}`} target="_blank" rel="noopener noreferrer" className="mt-2 block rounded-xl border border-line bg-white px-3 py-2.5 text-center text-[13.5px] font-semibold hover:border-ink">Voir ses pubs Facebook et Instagram ↗</a>
     </div>
@@ -616,7 +699,7 @@ function Fiche({ domaine }) {
           ) : <p className="mt-1 text-[13.5px] text-ink-faint">Pas dans le million de sites les plus cités sur le web (ou pas encore relevé).</p>}
           <h2 className="mt-6 font-bold">Outils de son site</h2>
           <div className="mt-2 flex flex-wrap gap-1.5">{(s.outils ?? []).filter((o) => o.toLowerCase() !== (s.nom ?? "").toLowerCase()).map((o) => <span key={o} className="rounded-md bg-paper px-2 py-1 text-[12.5px]">{o}</span>)}{!(s.outils ?? []).length && <span className="text-[13.5px] text-ink-faint">Aucun repéré</span>}</div>
-          <p className="mt-6 text-[12px] text-ink-faint">Relevé du {date(s.lu_at)}. Informations lues sur le site du logiciel{s.lecture === "sans_ia" ? " sans IA : prix, version gratuite et essai détectés automatiquement, à vérifier sur son site. La description en français et les formules arriveront à la prochaine lecture par l'IA." : "."}</p>
+          <p className="mt-6 text-[12px] text-ink-faint">Relevé du {date(s.lu_at)}. Informations lues sur le site du logiciel{s.lecture === "sans_ia" ? " : prix, version gratuite et essai détectés automatiquement, à vérifier sur son site. La description en français et les formules arriveront à la prochaine lecture." : "."}</p>
         </section>
       </div>
       </>)}
@@ -636,7 +719,7 @@ function Fiche({ domaine }) {
           <div className="mt-3 space-y-2">{mails.slice(0, 10).map((m) => <CarteMail key={m.id} m={m} />)}</div>
         </section>
       )}
-      {niv(ws) < 2 ? <div className="mt-4"><Verrou sombre titre={`Ses pubs, ses e-mails et ses clients`} texte={`Avec la formule Lancer : les publicités et les e-mails de ${s.nom}, et les types d'entreprises qui achètent ce genre de logiciel.`} /></div>
+      {niv(ws) < 2 ? <div className="mt-4"><Verrou sombre titre={`Ses pubs, ses e-mails et ses clients`} texte={`Avec une offre payante : les publicités et les e-mails de ${s.nom}, et les types d'entreprises qui achètent ce genre de logiciel.`} /></div>
         : <div className="mt-4"><Clients domaine={s.domaine} titre={`Les clients de ${s.nom}, tes prospects`} /></div>}
       {(pubs.length > 0 || s.pubs_at) && (
         <section className="mt-4 rounded-2xl bg-white border border-line p-5">
@@ -726,7 +809,7 @@ function Sparkline({ pts, h = 44 }) {
   const max = Math.max(...pts.map((p) => p.n)), min = Math.min(...pts.map((p) => p.n));
   const W = 200, xy = pts.map((p, i) => [(i / (pts.length - 1)) * W, h - 4 - ((p.n - min) / Math.max(1, max - min)) * (h - 8)]);
   const d = xy.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
-  return <svg viewBox={`0 0 ${W} ${h}`} className="w-full" style={{ height: h }} preserveAspectRatio="none"><path d={`${d} L${W},${h} L0,${h} Z`} fill="#E0531F" fillOpacity=".1" /><path d={d} fill="none" stroke="#E0531F" strokeWidth="2" vectorEffect="non-scaling-stroke" /></svg>;
+  return <svg viewBox={`0 0 ${W} ${h}`} className="w-full" style={{ height: h }} preserveAspectRatio="none"><path d={`${d} L${W},${h} L0,${h} Z`} fill="#1765E8" fillOpacity=".1" /><path d={d} fill="none" stroke="#1765E8" strokeWidth="2" vectorEffect="non-scaling-stroke" /></svg>;
 }
 
 function Marche() {
@@ -871,7 +954,7 @@ function Clients({ domaine, categorie, tag, titre = "Qui démarcher dans cette n
   return (
     <section className="rounded-2xl bg-ink text-white p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><h2 className="font-bold text-[17px]">{titre}</h2><p className="text-[13px] text-white/70">Les entreprises qui achètent ce genre de logiciel, comptées dans le registre officiel.{["explorer", "explorer_pro", "business"].includes(ws.plan) ? " Leurs codes d'activité te servent à les trouver dans ton outil de prospection." : " Ajoute-les à tes cibles : Bingoo! trouve le décideur et prépare les messages."}</p></div>
+        <div><h2 className="font-bold text-[17px]">{titre}</h2><p className="text-[13px] text-white/70">Les entreprises qui achètent ce genre de logiciel, comptées dans le registre officiel.{["explorer", "explorer_pro", "lancer_pro", "business"].includes(ws.plan) ? " Leurs codes d'activité te servent à les trouver dans ton outil de prospection." : " Ajoute-les à tes cibles : Bingoo! trouve le décideur et prépare les messages."}</p></div>
         {!r && <button onClick={voir} disabled={busy} className="shrink-0 rounded-xl bg-accent px-5 py-3 font-bold hover:bg-accent-dark disabled:opacity-60">{busy ? "Recherche…" : "Voir qui démarcher"}</button>}
       </div>
       {r && (r.segments?.length ? (
@@ -883,7 +966,7 @@ function Clients({ domaine, categorie, tag, titre = "Qui démarcher dans cette n
               <p className="mt-2 text-[12.5px] text-white/60">À qui écrire : {sg.interlocuteur || "dirigeant"} · NAF {sg.naf.join(", ")}</p>
             </div>
           ))}
-          <p className="md:col-span-2 text-[11.5px] text-white/50">Segments proposés par une IA à partir de ce que ces logiciels vendent et à qui ; nombres : {r.source}.</p>
+          <p className="md:col-span-2 text-[11.5px] text-white/50">Segments proposés par Bingoo! à partir de ce que ces logiciels vendent et à qui ; nombres : {r.source}.</p>
         </div>
       ) : <p className="mt-3 text-white/70 text-[14px]">Pas assez d'informations sur ces logiciels pour proposer des clients.</p>)}
     </section>
@@ -891,7 +974,7 @@ function Clients({ domaine, categorie, tag, titre = "Qui démarcher dans cette n
 }
 
 // ---------------------------------------------------------------- E-mails (bibliothèque)
-const TYPE_MAIL = { promotion: ["Promotion", "#B91C1C"], lancement: ["Lancement", "#E0531F"], contenu: ["Contenu", "#1D4ED8"], evenement: ["Événement", "#7C3AED"], temoignage: ["Témoignage", "#15803D"], relance: ["Relance", "#92400E"], bienvenue: ["Bienvenue", "#0E7490"], autre: ["Autre", "#5B5D66"] };
+const TYPE_MAIL = { promotion: ["Promotion", "#B91C1C"], lancement: ["Lancement", "#1765E8"], contenu: ["Contenu", "#1D4ED8"], evenement: ["Événement", "#7C3AED"], temoignage: ["Témoignage", "#15803D"], relance: ["Relance", "#92400E"], bienvenue: ["Bienvenue", "#0E7490"], autre: ["Autre", "#5B5D66"] };
 function CarteMail({ m, saas }) {
   const { ws } = useWs();
   const [corps, setCorps] = useState(null);
@@ -937,7 +1020,7 @@ function CartePub({ p, saas }) {
 
 function Pubs() {
   const { ws } = useWs();
-  if (niv(ws) < 2) return <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6"><h1 className="text-[30px] font-black tracking-tight" style={HF}>Pubs et e-mails</h1><div className="mt-4"><Verrou titre="Comment ils vont chercher leurs clients" texte="Les publicités Facebook et Instagram et les e-mails des SaaS de ta niche, dans la formule Lancer." /></div></div>;
+  if (niv(ws) < 2) return <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6"><h1 className="text-[30px] font-black tracking-tight" style={HF}>Pubs et e-mails</h1><div className="mt-4"><Verrou titre="Comment ils vont chercher leurs clients" texte="Les publicités Facebook et Instagram et les e-mails des SaaS de ta niche, dans les offres payantes." /></div></div>;
   return <PubsContenu />;
 }
 function PubsContenu() {
@@ -1036,7 +1119,7 @@ function Histoire({ h, saas, onOuvrir }) {
 const IDEE = {
   importer: ["À lancer en France", "#1D4ED8"],
   gratuit: ["Place pour une offre gratuite", "#15803D"],
-  chauffe: ["Marché qui accélère", "#E0531F"],
+  chauffe: ["Marché qui accélère", "#1765E8"],
 };
 function idees(d) {
   const out = [];
@@ -1125,7 +1208,7 @@ function Idees() {
 const VERDICT = {
   rentable: ["Petite niche rentable", "#15803D", "#DCFCE7", "Peu de concurrents, et de petits SaaS y gagnent déjà de l'argent. La meilleure place pour démarrer."],
   ouverte: ["Niche ouverte", "#1D4ED8", "#DBEAFE", "Des SaaS de taille modeste y gagnent de l'argent et la concurrence reste raisonnable."],
-  disputee: ["Très disputée", "#C2410C", "#FFEDD5", "Beaucoup de concurrents : il faudra viser un public précis pour te distinguer."],
+  disputee: ["Très disputée", "#0F4FC0", "#FFEDD5", "Beaucoup de concurrents : il faudra viser un public précis pour te distinguer."],
   geants: ["Tenue par des géants", "#6B7280", "#F3F4F6", "Les seuls revenus connus sont ceux de très grandes entreprises. Difficile d'y entrer seul."],
   a_prouver: ["Pas encore de preuve", "#6B7280", "#F3F4F6", "Aucun revenu connu pour l'instant dans la base. À valider avant d'y aller."],
 };
@@ -1274,13 +1357,13 @@ function Parcours({ etape }) {
 }
 
 // Ce que la version construite par Bingoo! fera, et ce qu'elle ne fera pas encore
-const FERA = ["Site, comptes de tes clients, essai gratuit et abonnements (ton Stripe)", "Écrans de gestion avec leurs données, recherche et filtres", "Pages publiques sans compte : réservation, formulaire, avis, commande", "Vrais e-mails : confirmations, rappels planifiés, relances", "Documents PDF (devis, factures, contrats), photos et fichiers", "Assistant IA qui rédige, résume et analyse", "Agenda à ajouter dans Google Agenda ou Outlook"];
-const FERA_PAS = ["Vidéo, image ou son générés", "Appli mobile native ou extension de navigateur", "SMS", "Synchronisation avec Google, Outlook ou un autre logiciel"];
+const FERA = ["Site, comptes de tes clients, essai gratuit et abonnements (ton Stripe)", "Les écrans propres à son type de logiciel : éditeur de documents, tableau de projets, formulaires, toile de création, vitrine, assistant intégré, agenda…", "Pages publiques sans compte : réservation, formulaire, avis, commande", "Vrais e-mails : confirmations, rappels planifiés, relances", "Documents PDF (devis, factures, contrats), photos et fichiers", "Assistant intégré qui rédige, résume et analyse", "Agenda à ajouter dans Google Agenda ou Outlook"];
+const FERA_PAS = ["Vidéo, image ou son générés", "Appli mobile native ou extension de navigateur", "SMS", "Synchronisation dans les deux sens avec Google, Outlook ou un autre logiciel"];
 function CeQueTaCopieFera({ saas, compact = false }) {
   return (
     <div className={cx("rounded-2xl border p-4", saas?.constructible === false ? "border-[#FED7AA] bg-[#FFF7ED]" : "border-line bg-white")}>
       <p className="font-bold text-[15px]">Ce que ta version fera dès le premier jour</p>
-      {saas?.constructible === false && <p className="mt-1 text-[13.5px] text-[#9A3412]">Attention : le cœur de {saas.nom} repose sur une technologie que Bingoo! ne construit pas encore. Ta version en reprendra la gestion et les pages, pas ce cœur-là.</p>}
+      {saas?.constructible === false && <p className="mt-1 text-[13.5px] text-[#9A3412]">Certaines fonctions de {saas.nom} (connexion à d'autres services, publication automatique, données achetées…) seront adaptées : Bingoo! construit la version la plus proche possible, et tu l'ajustes ensuite.</p>}
       <div className={cx("mt-2 grid gap-x-6 gap-y-1 text-[13.5px]", compact ? "" : "sm:grid-cols-2")}>
         <ul className="space-y-1">{FERA.map((t) => <li key={t} className="flex gap-1.5"><span className="text-[#15803D]">✓</span>{t}</li>)}</ul>
         <ul className="space-y-1 text-ink-soft"><li className="font-semibold text-ink">Pas encore :</li>{FERA_PAS.map((t) => <li key={t} className="flex gap-1.5"><span>–</span>{t}</li>)}</ul>
@@ -1359,8 +1442,9 @@ function Lancer() {
             <b className="text-ink">Ton abonnement comprend un SaaS, et le tien est déjà construit.</b> Un autre SaaS coûte {COUT_AUTRE} crédits, et ton premier reste en ligne.{bloque ? ` Il te manque ${COUT_AUTRE - autre.solde} crédits.` : ` Tu as ${autre.solde} crédits.`}
           </div>}
           <div className="mt-6 flex flex-wrap items-center gap-3">
-            <button onClick={generer} disabled={busy || autre === null} className={cx("rounded-xl px-7 py-3.5 font-bold disabled:opacity-60", bloque ? "bg-line text-ink-faint cursor-pointer hover:bg-line" : "bg-accent text-white hover:bg-accent-dark")}>{busy ? "Préparation de ton projet… (une à deux minutes)" : niv(ws) < 2 ? "Disponible avec la formule Lancer" : bloque ? "Préparer mon projet" : autre?.deja ? `Préparer mon projet · ${COUT_AUTRE} crédits` : "Préparer mon projet"}</button>
+            <button onClick={generer} disabled={busy || autre === null} className={cx("rounded-xl px-7 py-3.5 font-bold disabled:opacity-60", bloque ? "bg-line text-ink-faint cursor-pointer hover:bg-line" : "bg-accent text-white hover:bg-accent-dark")}>{busy ? "Préparation de ton projet… (une à deux minutes)" : niv(ws) < 2 ? "Disponible avec une offre payante" : bloque ? "Préparer mon projet" : autre?.deja ? `Préparer mon projet · ${COUT_AUTRE} crédits` : "Préparer mon projet"}</button>
             {bloque && <a href="#/abonnement#credits" className="rounded-xl bg-ink px-5 py-3.5 font-bold text-white hover:opacity-90">Recharger des crédits</a>}
+            {d && <a href={`#/explorer/connecteur?domaine=${encodeURIComponent(d)}&nom=${encodeURIComponent(nomInspi || d)}`} className="rounded-xl border border-ink/15 bg-white px-5 py-3.5 font-bold hover:border-ink/40">Le faire avec ChatGPT ou Claude</a>}
           </div>
         </div>
       ) : null}
@@ -1438,7 +1522,7 @@ function Lancer() {
               <button onClick={() => { navigator.clipboard?.writeText(p.construction).then(() => toast("Texte copié"), () => toast("Copie impossible : sélectionne le texte", "bad")); }} className="mt-2 rounded-xl bg-ink text-white px-4 py-2.5 text-[14px] font-bold hover:bg-black print:hidden">Copier le texte</button>
             </Bloc>
           )}
-          <p className="mt-4 text-[12px] text-ink-faint">Projet préparé par une IA à partir des données de la base Explorer. Ta version de {nomInspi}, sans en reprendre le nom, les textes mot pour mot ni le design. Vérifie la disponibilité du nom (INPI, nom de domaine) avant de le déposer.</p>
+          <p className="mt-4 text-[12px] text-ink-faint">Projet préparé par Bingoo! à partir des données de la base Explorer. Ta version de {nomInspi}, sans en reprendre le nom, les textes mot pour mot ni le design. Vérifie la disponibilité du nom (INPI, nom de domaine) avant de le déposer.</p>
         </>
       )}
     </div>
@@ -1511,7 +1595,7 @@ function OuvertureListe({ app, projet }) {
     catch (x) { toast(x.message, "bad"); } finally { setBusy(false); }
   };
   return (
-    <div className="mt-5 rounded-2xl bg-[#F6A06B]/15 border border-[#F6A06B]/30 p-4 flex flex-wrap items-center justify-between gap-3">
+    <div className="mt-5 rounded-2xl bg-[#D9F96B]/15 border border-[#D9F96B]/30 p-4 flex flex-wrap items-center justify-between gap-3">
       {attente.length ? (
         <>
           <p className="text-[14px]"><b>{attente.length} personne{attente.length > 1 ? "s" : ""} attend{attente.length > 1 ? "ent" : ""} l'ouverture</b>{pre ? `, dont ${pre} qui ont déjà payé leur précommande` : ""}. Préviens-les : celles qui ont précommandé retrouvent leur accès en créant leur compte avec la même adresse.</p>
@@ -1556,11 +1640,11 @@ function Validation({ projet, app, recharger }) {
       <div className="mt-4 grid grid-cols-3 gap-2 text-center">
         {[[liste.length, "inscrits"], [pre.length, `précommandes sur ${v.objectif ?? 10}`], [`${Math.round(total).toLocaleString("fr-FR")} €`, "encaissés"]].map(([n, l]) => <div key={l} className="rounded-xl bg-white/5 p-3"><p className="text-[22px] font-black tnum" style={HF}>{n}</p><p className="text-[12px] text-white/55">{l}</p></div>)}
       </div>
-      <div className="mt-3 h-2 rounded-full bg-white/10 overflow-hidden"><div className="h-full bg-[#F6A06B]" style={{ width: `${pct}%` }} /></div>
+      <div className="mt-3 h-2 rounded-full bg-white/10 overflow-hidden"><div className="h-full bg-[#D9F96B]" style={{ width: `${pct}%` }} /></div>
       <p className="mt-2 text-[13px] text-white/70">{pre.length >= (v.objectif ?? 10) ? "Objectif atteint : le marché a dit oui. Construis ton SaaS, tes clients t'attendent." : `Encore ${(v.objectif ?? 10) - pre.length} précommande${(v.objectif ?? 10) - pre.length > 1 ? "s" : ""} pour valider. Partage le lien là où sont tes clients.`}</p>
       {!app.paiement?.actif && (
         <div className="mt-3 rounded-xl bg-white/5 p-3">
-          <p className="text-[13px] text-[#F6A06B]">Pour encaisser les précommandes, branche ton compte Stripe. En attendant, la page récolte les e-mails.</p>
+          <p className="text-[13px] text-[#D9F96B]">Pour encaisser les précommandes, branche ton compte Stripe. En attendant, la page récolte les e-mails.</p>
           <div className="mt-2 flex flex-wrap gap-2"><input type="password" value={cle} onChange={(e) => setCle(e.target.value)} placeholder="Clé secrète Stripe (sk_live_… ou rk_live_…)" autoComplete="off" className="flex-1 min-w-[220px] rounded-lg bg-white/10 border border-white/15 px-3 py-2 text-[13.5px]" />
             <button disabled={busy || cle.trim().length < 20} onClick={brancher} className="rounded-lg bg-white text-ink px-4 py-2 text-[13.5px] font-bold disabled:opacity-50">Brancher Stripe</button></div>
           <p className="mt-1.5 text-[12px] text-white/45">Dans Stripe : Développeurs → Clés API. La clé reste côté serveur : elle n'apparaît jamais dans ta page.</p>
@@ -1570,7 +1654,7 @@ function Validation({ projet, app, recharger }) {
         <label className="flex items-center gap-2">Objectif <input type="number" min={1} defaultValue={v.objectif ?? 10} onBlur={(e) => Number(e.target.value) !== v.objectif && regler({ objectif: e.target.value })} className="w-16 rounded-lg bg-white/10 border border-white/15 px-2 py-1" /> précommandes</label>
         <label className="flex items-center gap-2">Remise des premiers <input type="number" min={0} max={90} defaultValue={v.remise ?? 30} onBlur={(e) => Number(e.target.value) !== v.remise && regler({ remise: e.target.value })} className="w-16 rounded-lg bg-white/10 border border-white/15 px-2 py-1" /> %</label>
       </div>
-      {liste.length > 0 && <details className="mt-3"><summary className="cursor-pointer text-[13px] text-white/70">Voir les {liste.length} inscrits</summary><ul className="mt-2 max-h-48 overflow-y-auto text-[13px] divide-y divide-white/10">{liste.map((x) => <li key={x.email} className="py-1.5 flex justify-between gap-3"><span className="truncate">{x.email}</span><span className={x.precommande ? "text-[#F6A06B] font-semibold" : "text-white/45"}>{x.precommande ? `précommande ${x.formule ?? ""} · ${x.montant} €` : "liste d'attente"}</span></li>)}</ul></details>}
+      {liste.length > 0 && <details className="mt-3"><summary className="cursor-pointer text-[13px] text-white/70">Voir les {liste.length} inscrits</summary><ul className="mt-2 max-h-48 overflow-y-auto text-[13px] divide-y divide-white/10">{liste.map((x) => <li key={x.email} className="py-1.5 flex justify-between gap-3"><span className="truncate">{x.email}</span><span className={x.precommande ? "text-[#D9F96B] font-semibold" : "text-white/45"}>{x.precommande ? `précommande ${x.formule ?? ""} · ${x.montant} €` : "liste d'attente"}</span></li>)}</ul></details>}
       <p className="mt-3 text-[12.5px] text-white/50">Quand tu construis, Bingoo! garde la même adresse : ta page de précommande devient ton SaaS, et ta liste reste ici.</p>
     </div>
   );
@@ -1578,7 +1662,7 @@ function Validation({ projet, app, recharger }) {
 
 // ---------------------------------------------------------------- Ton budget : ce que coûte le lancement, et ce que rapporte chaque euro de pub
 // Coûts certains (abonnement Bingoo!, domaine, frais Stripe) + simulation sur 12 mois à partir de TES hypothèses (modifiables).
-const BINGOO_PRO = 24.99; // €/mois (formule 1 mois), construction, hébergement, e-mails et paiements inclus
+const BINGOO_PRO = 39.99; // €/mois (formule 1 mois), construction, hébergement, e-mails et paiements inclus
 const DOMAINE_AN = 12; // ≈ €/an pour un .com ou un .fr
 const STRIPE = (prix) => prix * 0.015 + 0.25; // carte européenne standard
 function Budget({ projet, inspire }) {
@@ -1670,8 +1754,8 @@ function Verification({ app, recharger }) {
   const ko = (app.verif?.resultats ?? []).filter((r) => !r.ok).length;
   return (
     <div className="mt-4 flex items-center gap-2 text-[13.5px]">
-      {aFaire ? <><span className="h-4 w-4 rounded-full border-2 border-white/20 border-t-[#F6A06B] animate-spin" /><span className="text-white/80">Bingoo! teste chaque écran de ton SaaS…</span></>
-        : enReparation ? <><span className="h-4 w-4 rounded-full border-2 border-white/20 border-t-[#F6A06B] animate-spin" /><span className="text-white/80">Bingoo! répare {app.verif.repare.length} écran{app.verif.repare.length > 1 ? "s" : ""} qui ne s'ouvrai{app.verif.repare.length > 1 ? "ent" : "t"} pas bien…</span></>
+      {aFaire ? <><span className="h-4 w-4 rounded-full border-2 border-white/20 border-t-[#D9F96B] animate-spin" /><span className="text-white/80">Bingoo! teste chaque écran de ton SaaS…</span></>
+        : enReparation ? <><span className="h-4 w-4 rounded-full border-2 border-white/20 border-t-[#D9F96B] animate-spin" /><span className="text-white/80">Bingoo! répare {app.verif.repare.length} écran{app.verif.repare.length > 1 ? "s" : ""} qui ne s'ouvrai{app.verif.repare.length > 1 ? "ent" : "t"} pas bien…</span></>
         : ko ? <span className="text-[#FCA5A5]">{ko} écran{ko > 1 ? "s" : ""} sur {n} ne s'ouvre{ko > 1 ? "nt" : ""} toujours pas bien. Demande sa correction ci-dessous en une phrase.</span>
         : <span className="text-[#86EFAC]">✓ Testé par Bingoo! : les {n} écrans s'ouvrent et affichent leurs données.</span>}
       {aFaire && <AppCadre slug={app.slug} spec={app.spec} version={app.version} verif className="absolute -left-[9999px] top-0 w-[1200px] h-[800px]" />}
@@ -1688,7 +1772,7 @@ function Construire({ projet }) {
   const [demande, setDemande] = useState("");
   const [envoi, setEnvoi] = useState(false);
   const [voirLigne, setVoirLigne] = useState(false);
-  const charger = () => supabase.from("saas_apps").select("id, slug, statut, etape, erreur, spec, brouillon, version, maj, verif, paiement, domaine, domaine_statut, public, jumeau_at, lancement, ab, email_dom, icones, validation").eq("projet_id", projet.id).maybeSingle().then(({ data }) => { setApp(data ?? null); return data; });
+  const charger = () => supabase.from("saas_apps").select("id, slug, statut, etape, erreur, spec, brouillon, version, maj, verif, paiement, domaine, domaine_statut, public, jumeau_at, lancement, ab, email_dom, icones, validation, connexions, github").eq("projet_id", projet.id).maybeSingle().then(({ data }) => { setApp(data ?? null); return data; });
   useEffect(() => { charger(); }, [projet.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // Construction ou modification en tâche de fond : on interroge la base toutes les 5 secondes
   useEffect(() => {
@@ -1706,15 +1790,15 @@ function Construire({ projet }) {
     catch (x) {
       // Un autre SaaS que celui de l'abonnement : il s'ajoute pour 60 crédits, après confirmation
       if (!/crédits/.test(x.message ?? "")) { toast(x.message, "bad"); return; }
-      if (!await demander(`${x.message}\n\nLancer ce SaaS pour 60 crédits ?`, { ok: "Lancer pour 60 crédits" })) return;
-      try { await fn("r/saas-construire", { workspace_id: ws.id, projet_id: projet.id, credits: true }); await charger(); toast("60 crédits utilisés : Bingoo! construit ton nouveau SaaS"); }
+      if (!await demander(`${x.message}\n\nLancer ce SaaS pour 1 500 crédits ?`, { ok: "Lancer pour 1 500 crédits" })) return;
+      try { await fn("r/saas-construire", { workspace_id: ws.id, projet_id: projet.id, credits: true }); await charger(); toast("1 500 crédits utilisés : Bingoo! construit ton nouveau SaaS"); }
       catch (y) { toast(y.message, "bad"); if (/Recharge/.test(y.message ?? "")) nav("/abonnement#credits"); }
     }
   };
   const modifier = async (e) => {
     e.preventDefault();
     setEnvoi(true);
-    try { const r = await fn("r/saas-app-modifier", { workspace_id: ws.id, app_id: app.id, ecran: ecran || "nouveau", demande }); setDemande(""); await charger(); toast(`Bingoo! code ta modification : l'aperçu arrive dans une minute${r?.credit ? " (1 crédit utilisé)" : ""}`); }
+    try { const r = await fn("r/saas-app-modifier", { workspace_id: ws.id, app_id: app.id, ecran: ecran || "nouveau", demande }); setDemande(""); await charger(); toast(`Bingoo! code ta modification : l'aperçu arrive dans une minute${r?.credit ? " (25 crédits utilisés)" : ""}`); }
     catch (x) { toast(x.message, "bad"); if (/Recharge/.test(x.message ?? "")) nav("/abonnement#credits"); } finally { setEnvoi(false); }
   };
   if (app === undefined) return null;
@@ -1723,14 +1807,14 @@ function Construire({ projet }) {
   // Modification en attente : l'aperçu montre la nouvelle version, à mettre en ligne ou à abandonner
   const attente = app?.statut !== "en_cours" && app?.brouillon?._modif ? app.brouillon : null;
   const decider = async (valider) => {
-    try { await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: valider ? "brouillon-valider" : "brouillon-annuler" }); await charger(); toast(valider ? "C'est en ligne" : "Modification abandonnée"); setVoirLigne(false); }
+    try { await fn("r/saas-app-reglages", { workspace_id: ws.id, app_id: app.id, quoi: valider ? "brouillon-valider" : "brouillon-annuler" }); await charger(); toast(valider ? "Je la teste sur une version d'aperçu : elle sera en ligne dans une minute si tout fonctionne" : "Modification abandonnée"); setVoirLigne(false); }
     catch (x) { toast(x.message, "bad"); }
   };
   return (
     <section className="mt-5 rounded-3xl bg-ink text-white p-6 sm:p-8 print:hidden">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-2xl">
-          <p className="text-[13px] font-bold uppercase tracking-wide text-[#F6A06B]">Ton SaaS en ligne</p>
+          <p className="text-[13px] font-bold uppercase tracking-wide text-[#D9F96B]">Ton SaaS en ligne</p>
           <h2 className="mt-1 text-[26px] sm:text-[32px] font-black leading-[1.08]" style={HF}>{pret ? `${projet.nom} tourne déjà.` : `Bingoo! construit ${projet.nom} pour toi.`}</h2>
           <p className="mt-2 text-white/70 text-[15px]">{pret ? "Ton site, les comptes de tes clients et chaque écran de l'application, avec des données d'exemple. Partage le lien, essaie-le, et demande des changements en une phrase." : "Bingoo! écrit et met en ligne la première version : le site avec tes prix, la création de compte, et les écrans du produit qui marchent pour de vrai. Trois à cinq minutes."}</p>
         </div>
@@ -1747,11 +1831,11 @@ function Construire({ projet }) {
       {pret && app.validation && app.statut !== "en_cours" && <OuvertureListe app={app} projet={projet} />}
       {app?.statut === "en_cours" ? (
         <div className="mt-6 rounded-2xl bg-white/5 border border-white/10 p-5">
-          <div className="flex items-center gap-3"><span className="h-5 w-5 rounded-full border-2 border-white/20 border-t-[#F6A06B] animate-spin" /><p className="font-semibold">{app.etape ?? "Construction en cours"}…</p></div>
+          <div className="flex items-center gap-3"><span className="h-5 w-5 rounded-full border-2 border-white/20 border-t-[#D9F96B] animate-spin" /><p className="font-semibold">{app.etape ?? "Construction en cours"}…</p></div>
           <ol className="mt-4 grid sm:grid-cols-3 gap-2 text-[13px]">
             {["Conception des données et des écrans", "Écriture et vérification du code", "Mise en ligne"].map((t, i) => {
               const ou = /Écriture|Modification/.test(app.etape ?? "") ? 1 : 0;
-              return <li key={t} className={cx("rounded-xl px-3 py-2", i < ou ? "bg-[#F6A06B]/20" : i === ou ? "bg-white/10" : "bg-white/5 text-white/45")}>{i < ou ? "✓ " : ""}{t}</li>;
+              return <li key={t} className={cx("rounded-xl px-3 py-2", i < ou ? "bg-[#D9F96B]/20" : i === ou ? "bg-white/10" : "bg-white/5 text-white/45")}>{i < ou ? "✓ " : ""}{t}</li>;
             })}
           </ol>
           <p className="mt-3 text-[12.5px] text-white/50">Tu peux quitter cette page : la construction continue et ton SaaS t'attendra ici.</p>
@@ -1760,12 +1844,12 @@ function Construire({ projet }) {
         <>
           {app?.statut === "erreur" && <p className="mt-4 rounded-xl bg-[#7F1D1D]/40 px-4 py-3 text-[14px]">{app.erreur || "La construction a échoué."} Relance-la.</p>}
           <Validation projet={projet} app={app} recharger={charger} />
-          <button onClick={construire} className="mt-6 rounded-xl bg-accent px-7 py-3.5 font-bold hover:bg-accent-dark">{niv(ws) < 2 ? "Disponible avec la formule Lancer" : "Construire mon SaaS"}</button>
+          <button onClick={construire} className="mt-6 rounded-xl bg-accent px-7 py-3.5 font-bold hover:bg-accent-dark">{niv(ws) < 2 ? "Disponible avec une offre payante" : "Construire mon SaaS"}</button>
         </>
       ) : null}
 
       {pret && attente && (
-        <div className="mt-6 rounded-2xl bg-[#F6A06B]/15 border border-[#F6A06B]/40 p-4 flex flex-wrap items-center gap-3">
+        <div className="mt-6 rounded-2xl bg-[#D9F96B]/15 border border-[#D9F96B]/40 p-4 flex flex-wrap items-center gap-3">
           <div className="flex-1 min-w-[260px]">
             <p className="font-bold">Aperçu : {(attente._modif.liste ?? [attente._modif]).length > 1 ? `${(attente._modif.liste ?? []).length} modifications en attente` : attente._modif.nouveau ? `nouvel écran « ${attente._modif.titre} »` : `« ${attente._modif.titre} » modifié`}</p>
             <ul className="mt-1 text-[13px] text-white/70 space-y-0.5">{(attente._modif.liste ?? [attente._modif]).map((m, i) => <li key={i}>· {m.nouveau ? "Nouvel écran" : m.titre} : {m.demande.slice(0, 140)}</li>)}</ul>
@@ -1806,7 +1890,7 @@ function Construire({ projet }) {
 }
 
 // Réglages d'un SaaS construit, par onglets : jumeau, lancement, encaissement, prix testés, e-mails, domaine, monde et bourse, code
-export const ONGLETS_APP = [["croissance", "Croissance"], ["versions", "Versions"], ["ia", "Assistant IA"], ["jumeau", "Jumeau"], ["lancement", "Lancement"], ["encaisser", "Encaisser"], ["prix", "Prix testés"], ["emails", "E-mails"], ["domaine", "Domaine"], ["monde", "Monde et bourse"], ["mobile", "Mobile"], ["code", "Code"]];
+export const ONGLETS_APP = [["croissance", "Croissance"], ["versions", "Versions"], ["ia", "Assistant intégré"], ["jumeau", "Jumeau"], ["lancement", "Lancement"], ["blog", "Blog"], ["pages", "Pages"], ["seo", "Référencement"], ["photos", "Photos"], ["automatisations", "Automatisations"], ["encaisser", "Encaisser"], ["prix", "Prix testés"], ["emails", "E-mails"], ["domaine", "Domaine"], ["connecteurs", "Connecteurs"], ["monde", "Monde et bourse"], ["mobile", "Mobile"], ["code", "Code"]];
 // ---------------------------------------------------------------- Plan de croissance : tes vrais chiffres, les paliers, et ce qui fait grandir le SaaS copié
 const PALIERS = [1000, 10000, 100000];
 const CANAL_ACTION = {
@@ -1846,9 +1930,9 @@ function OngletCroissance({ app, appel, projet, allerA }) {
             const mois = reste != null && d.abonnes_30j > 0 ? Math.ceil(reste / d.abonnes_30j) : null;
             const pct = Math.min(100, Math.round((d.mrr / p) * 100));
             return (
-              <div key={p} className={cx("rounded-xl p-3", d.mrr >= p ? "bg-[#F6A06B]/20" : "bg-white/5")}>
+              <div key={p} className={cx("rounded-xl p-3", d.mrr >= p ? "bg-[#D9F96B]/20" : "bg-white/5")}>
                 <p className="text-[20px] font-black tnum" style={HF}>{e(p)} <span className="text-[12px] font-medium text-white/50">par mois</span></p>
-                <div className="mt-2 h-1.5 rounded-full bg-white/10 overflow-hidden"><div className="h-full bg-[#F6A06B]" style={{ width: `${pct}%` }} /></div>
+                <div className="mt-2 h-1.5 rounded-full bg-white/10 overflow-hidden"><div className="h-full bg-[#D9F96B]" style={{ width: `${pct}%` }} /></div>
                 <p className="mt-2 text-[12.5px] text-white/70">{d.mrr >= p ? "✓ Atteint" : clients == null ? "Fixe tes prix pour calculer ce palier" : `${clients.toLocaleString("fr-FR")} clients au total, encore ${reste.toLocaleString("fr-FR")}`}</p>
                 {d.mrr < p && clients != null && <p className="text-[12px] text-white/45">{mois == null ? "La date s'affiche dès tes premiers abonnés" : mois <= 24 ? `≈ ${mois} mois au rythme actuel` : `Plus de 2 ans au rythme actuel : vise ${Math.ceil(reste / 12).toLocaleString("fr-FR")} nouveaux abonnés par mois pour y être dans un an`}</p>}
               </div>
@@ -1857,7 +1941,7 @@ function OngletCroissance({ app, appel, projet, allerA }) {
         </div>
       </div>
       <div className="rounded-xl bg-white/5 border border-white/10 p-4">
-        <p className="text-[12px] font-bold uppercase tracking-wide text-[#F6A06B]">Ta priorité maintenant</p>
+        <p className="text-[12px] font-bold uppercase tracking-wide text-[#D9F96B]">Ta priorité maintenant</p>
         <p className="mt-1 font-bold">{etape[1]}</p>
         <p className="mt-1 text-[13.5px] text-white/70">{etape[2]}</p>
       </div>
@@ -1873,11 +1957,11 @@ function OngletCroissance({ app, appel, projet, allerA }) {
                 <div key={c.k} className="rounded-xl bg-white/5 p-3">
                   <p className="font-semibold text-[14px]">{titre}</p>
                   <p className="mt-0.5 text-[13px] text-white/65">{texte}</p>
-                  <div className="mt-1.5 flex gap-3 text-[12.5px]"><a href={c.url} target="_blank" rel="noopener noreferrer" className="underline text-white/60">Voir le sien</a>{onglet && <button onClick={() => allerA(onglet)} className="underline text-[#F6A06B]">Faire ma version</button>}</div>
+                  <div className="mt-1.5 flex gap-3 text-[12.5px]"><a href={c.url} target="_blank" rel="noopener noreferrer" className="underline text-white/60">Voir le sien</a>{onglet && <button onClick={() => allerA(onglet)} className="underline text-[#D9F96B]">Faire ma version</button>}</div>
                 </div>
               );
             })}
-            {m.emails > 0 && <div className="rounded-xl bg-white/5 p-3"><p className="font-semibold text-[14px]">Ses e-mails ({m.emails} reçus)</p><p className="mt-0.5 text-[13px] text-white/65">{m.nom} relance ses inscrits par e-mail. Lis-les dans Tendances → Pubs et e-mails, puis active tes propres relances.</p><button onClick={() => allerA("emails")} className="mt-1.5 underline text-[12.5px] text-[#F6A06B]">Mes e-mails</button></div>}
+            {m.emails > 0 && <div className="rounded-xl bg-white/5 p-3"><p className="font-semibold text-[14px]">Ses e-mails ({m.emails} reçus)</p><p className="mt-0.5 text-[13px] text-white/65">{m.nom} relance ses inscrits par e-mail. Lis-les dans Tendances → Pubs et e-mails, puis active tes propres relances.</p><button onClick={() => allerA("emails")} className="mt-1.5 underline text-[12.5px] text-[#D9F96B]">Mes e-mails</button></div>}
             {m.canaux.length === 0 && m.emails === 0 && <p className="text-[13px] text-white/50">Aucun canal visible sur son site pour l'instant : Bingoo! le relit chaque semaine.</p>}
           </div>
           {m.lecons.length > 0 && (
@@ -1915,14 +1999,20 @@ export function ReglagesApp({ app, onChange, projet, initial, nu = false, onglet
   if (nu) return (
     <div>
       {o === "croissance" && <OngletCroissance {...props} allerA={() => {}} />}
+      {o === "seo" && <OngletSeo {...props} />}
+      {o === "photos" && <OngletPhotos {...props} />}
+      {o === "automatisations" && <OngletAutomatisations {...props} />}
       {o === "versions" && <OngletVersions {...props} />}
       {o === "ia" && <OngletIA {...props} />}
       {o === "jumeau" && <OngletJumeau {...props} />}
       {o === "lancement" && <OngletLancement {...props} />}
+      {o === "blog" && <OngletBlog {...props} />}
+      {o === "pages" && <OngletPages {...props} />}
       {o === "encaisser" && <OngletEncaisser {...props} />}
       {o === "prix" && <OngletPrix {...props} />}
       {o === "emails" && <OngletEmails {...props} />}
       {o === "domaine" && <OngletDomaine {...props} />}
+      {o === "connecteurs" && <OngletConnecteurs {...props} />}
       {o === "monde" && <OngletMonde {...props} />}
       {o === "mobile" && <OngletMobile {...props} />}
       {o === "code" && <OngletCode {...props} />}
@@ -1943,10 +2033,16 @@ export function ReglagesApp({ app, onChange, projet, initial, nu = false, onglet
         {onglet === "ia" && <OngletIA {...props} />}
         {onglet === "jumeau" && <OngletJumeau {...props} />}
         {onglet === "lancement" && <OngletLancement {...props} />}
+        {onglet === "blog" && <OngletBlog {...props} />}
+        {onglet === "pages" && <OngletPages {...props} />}
+        {onglet === "seo" && <OngletSeo {...props} />}
+        {onglet === "photos" && <OngletPhotos {...props} />}
+        {onglet === "automatisations" && <OngletAutomatisations {...props} />}
         {onglet === "encaisser" && <OngletEncaisser {...props} />}
         {onglet === "prix" && <OngletPrix {...props} />}
         {onglet === "emails" && <OngletEmails {...props} />}
         {onglet === "domaine" && <OngletDomaine {...props} />}
+        {onglet === "connecteurs" && <OngletConnecteurs {...props} />}
         {onglet === "monde" && <OngletMonde {...props} />}
         {onglet === "mobile" && <OngletMobile {...props} />}
         {onglet === "code" && <OngletCode {...props} />}
@@ -1958,7 +2054,7 @@ const champSombre = "w-full rounded-xl bg-white/10 border border-white/15 px-3 p
 const btnSombre = "rounded-xl bg-white/10 px-4 py-2 text-[13.5px] font-semibold hover:bg-white/20 disabled:opacity-50";
 const btnAccent = "rounded-xl bg-accent px-4 py-2 text-[13.5px] font-bold hover:bg-accent-dark disabled:opacity-50";
 const Explication = ({ children }) => <p className="text-[13.5px] text-white/65 max-w-3xl">{children}</p>;
-const TableDns = ({ dns }) => <table className="mt-2 w-full font-mono text-[11.5px]"><thead><tr className="text-left text-white/45"><th className="py-1 font-medium">Type</th><th className="font-medium">Nom</th><th className="font-medium">Valeur</th></tr></thead><tbody>{dns.map((r, i) => <tr key={i} className="border-t border-white/10 align-top"><td className="py-1 pr-2">{r.type}{r.ok ? " ✓" : ""}</td><td className="pr-2 break-all"><button type="button" title="Copier" onClick={() => navigator.clipboard?.writeText(r.nom)} className="text-left hover:text-[#F6A06B]">{r.nom} ⧉</button></td><td className="break-all"><button type="button" title="Copier" onClick={() => navigator.clipboard?.writeText(r.valeur)} className="text-left hover:text-[#F6A06B]">{r.valeur} ⧉</button>{r.priorite != null ? ` (priorité ${r.priorite})` : ""}</td></tr>)}</tbody></table>;
+const TableDns = ({ dns }) => <table className="mt-2 w-full font-mono text-[11.5px]"><thead><tr className="text-left text-white/45"><th className="py-1 font-medium">Type</th><th className="font-medium">Nom</th><th className="font-medium">Valeur</th></tr></thead><tbody>{dns.map((r, i) => <tr key={i} className="border-t border-white/10 align-top"><td className="py-1 pr-2">{r.type}{r.ok ? " ✓" : ""}</td><td className="pr-2 break-all"><button type="button" title="Copier" onClick={() => navigator.clipboard?.writeText(r.nom)} className="text-left hover:text-[#D9F96B]">{r.nom} ⧉</button></td><td className="break-all"><button type="button" title="Copier" onClick={() => navigator.clipboard?.writeText(r.valeur)} className="text-left hover:text-[#D9F96B]">{r.valeur} ⧉</button>{r.priorite != null ? ` (priorité ${r.priorite})` : ""}</td></tr>)}</tbody></table>;
 
 // 1. Le jumeau : ce que sort le SaaS d'inspiration, à ajouter en un clic
 function OngletJumeau({ app, appel, agir, busy, projet, onChange }) {
@@ -1994,7 +2090,7 @@ function OngletJumeau({ app, appel, agir, busy, projet, onChange }) {
               <p className="mt-1 text-[12px] text-white/40">{new Date(x.at).toLocaleDateString("fr-FR")}{x.source && <> · <a href={x.source} target="_blank" rel="noreferrer" className="underline">source</a></>}</p>
             </div>
             {x.statut === "ajoutee" ? <span className="rounded-lg bg-[#15803D]/30 px-2.5 py-1 text-[12px] font-bold text-[#86EFAC]">{x.type === "prix" ? "PRIX APPLIQUÉS" : "EN LIGNE"}</span>
-              : enApercu.has(x.id) ? <span className="rounded-lg bg-[#F6A06B]/25 px-2.5 py-1 text-[12px] font-bold text-[#F6A06B]">EN APERÇU · À VALIDER EN HAUT</span>
+              : enApercu.has(x.id) ? <span className="rounded-lg bg-[#D9F96B]/25 px-2.5 py-1 text-[12px] font-bold text-[#D9F96B]">EN APERÇU · À VALIDER EN HAUT</span>
               : enCours[x.id] || (app.statut === "en_cours" && Object.keys(enCours).length) ? <span className="rounded-lg bg-white/10 px-2.5 py-1 text-[12px] font-bold">CODAGE EN COURS…</span>
               : x.type === "prix" && x.donnees?.formules ? (
                 <div className="flex gap-2"><button onClick={() => prix(x)} disabled={!!busy} className={btnAccent}>Appliquer ces prix</button><button onClick={() => ignorer(x)} className={btnSombre}>Garder les miens</button></div>
@@ -2045,6 +2141,265 @@ function kitBase(app, projet) {
   };
 }
 
+// Blog : le membre écrit ses articles (l'IA rédige à partir d'un sujet, sans rien inventer sur lui), il les relit,
+// les corrige et les supprime ; chaque article est une page lue par Google (/a/<app>/<article>, /blog sur son domaine)
+function OngletBlog({ app, appel, onChange }) {
+  const toast = useToast();
+  const dom = app.domaine_statut === "ok" ? app.domaine : null;
+  const blog = blogApp(app.slug, dom);
+  const [arts, setArts] = useState(app.lancement?.articles ?? []);
+  const [sujet, setSujet] = useState(""), [busy, setBusy] = useState(""), [edit, setEdit] = useState(null);
+  // Écrire soi-même (sans IA, sans crédit) ; l'aide à l'écriture (plan, relecture, titres) coûte 1 crédit et ne publie rien
+  const vide = { titre: "", categorie: "", contenu: "" };
+  const [neuf, setNeuf] = useState(null), [aide, setAide] = useState(null);
+  const cats = [...new Set(arts.map((a) => a.categorie).filter(Boolean))];
+  const ecrire = async () => { if (sujet.trim().length < 4) return; setBusy("ecrire"); try { const r = await appel("article-ecrire", { sujet: sujet.trim() }); setArts(r.articles); setSujet(""); toast("Article écrit et en ligne"); onChange?.(); } catch (x) { toast(x.message, "bad"); } finally { setBusy(""); } };
+  const publier = async () => { setBusy("publier"); try { const r = await appel("article-creer", neuf); setArts(r.articles); setNeuf(null); setAide(null); toast("Article publié"); onChange?.(); } catch (x) { toast(x.message, "bad"); } finally { setBusy(""); } };
+  const demanderAide = async (mode, cible, poser) => { setBusy("aide-" + mode); try { const r = await appel("article-aide", { mode, titre: cible.titre, contenu: cible.contenu }); setAide({ ...r.aide, poser }); } catch (x) { toast(x.message, "bad"); } finally { setBusy(""); } };
+  const garder = async () => { setBusy("garder"); try { const r = await appel("article-modifier", edit); setArts(r.articles); setEdit(null); setAide(null); toast("Article enregistré"); } catch (x) { toast(x.message, "bad"); } finally { setBusy(""); } };
+  const retirer = async (slug) => { if (!window.confirm("Supprimer cet article ? Il ne sera plus en ligne.")) return; try { const r = await appel("article-supprimer", { slug }); setArts(r.articles); } catch (x) { toast(x.message, "bad"); } };
+  const champ = "w-full rounded-lg border border-black/10 px-2.5 py-2";
+  const boutonsAide = (cible, poser) => (
+    <div className="flex flex-wrap items-center gap-1.5 text-[12.5px]">
+      <span className="opacity-60">Aide à l'écriture, 25 crédits :</span>
+      {[["plan", "Un plan"], ["relecture", "Relire mon texte"], ["titres", "Des titres"]].map(([m, l]) => <button key={m} type="button" onClick={() => demanderAide(m, cible, poser)} disabled={!!busy} className="rounded-full border border-black/15 px-2.5 py-1 font-semibold hover:bg-black/5 disabled:opacity-40">{busy === "aide-" + m ? "…" : l}</button>)}
+    </div>
+  );
+  const blocAide = aide && (
+    <div className="space-y-2 rounded-lg bg-[#F4F6FB] p-3 text-[13.5px]">
+      {aide.mode === "titres" ? <>{aide.titres.map((t) => <button key={t} type="button" onClick={() => { aide.poser({ titre: t }); setAide(null); }} className="block w-full rounded-lg bg-white px-2.5 py-2 text-left font-semibold hover:bg-black/5">{t}</button>)}</>
+        : <><pre className="max-h-64 overflow-auto whitespace-pre-wrap font-sans">{aide.contenu}</pre>{aide.remarques?.length > 0 && <ul className="list-disc pl-5 opacity-70">{aide.remarques.map((r) => <li key={r}>{r}</li>)}</ul>}
+          <button type="button" onClick={() => { aide.poser({ contenu: aide.contenu }); setAide(null); }} className="rounded-lg bg-[#1A1A1A] px-3 py-1.5 text-[13px] font-semibold text-white">{aide.mode === "plan" ? "Partir de ce plan" : "Garder la version relue"}</button></>}
+      <button type="button" onClick={() => setAide(null)} className="ml-2 text-[13px] font-semibold opacity-60">Fermer</button>
+    </div>
+  );
+  return (
+    <div className="space-y-5">
+      <Explication>Des articles qui répondent aux questions que tes clients tapent dans Google, et qui les amènent vers toi. Écris-les toi-même (gratuit), ou donne un sujet et Bingoo! écrit l'article sans rien inventer sur toi. Chaque article est en ligne tout de suite, avec son adresse, ses balises pour Google et des boutons de partage.</Explication>
+      {neuf ? (
+        <div className="space-y-2 rounded-xl border border-black/10 bg-white p-3 text-[#1A1A1A]">
+          <input value={neuf.titre} onChange={(e) => setNeuf({ ...neuf, titre: e.target.value })} placeholder="Titre : la question que ton client taperait dans Google" aria-label="Titre" className={`${champ} text-[15px] font-semibold`} />
+          <input value={neuf.categorie} onChange={(e) => setNeuf({ ...neuf, categorie: e.target.value })} list="blog-cats" placeholder="Catégorie (facultatif) : Conseils, Actualités…" aria-label="Catégorie" className={`${champ} text-[13.5px]`} />
+          <datalist id="blog-cats">{cats.map((c) => <option key={c} value={c} />)}</datalist>
+          <textarea value={neuf.contenu} onChange={(e) => setNeuf({ ...neuf, contenu: e.target.value })} rows={14} placeholder={"Ton texte. Pour un intertitre, commence la ligne par ## ; pour une liste, par - ; pour du gras, **entre deux étoiles**."} aria-label="Texte" className={`${champ} text-[14px]`} />
+          {boutonsAide(neuf, (x) => setNeuf((n) => ({ ...n, ...x })))}
+          {blocAide}
+          <div className="flex gap-2"><button onClick={publier} disabled={busy === "publier" || neuf.titre.trim().length < 4 || neuf.contenu.trim().length < 80} className="rounded-lg bg-[#1765E8] px-3.5 py-2 text-[13.5px] font-semibold text-white disabled:opacity-40">{busy === "publier" ? "Publication…" : "Publier l'article"}</button><button onClick={() => { setNeuf(null); setAide(null); }} className="rounded-lg px-3 py-2 text-[13.5px] font-semibold">Annuler</button></div>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          <button onClick={() => setNeuf(vide)} className="rounded-xl bg-[#1A1A1A] px-4 py-2.5 text-[14px] font-semibold text-white">Écrire un article moi-même</button>
+          <div className="flex flex-wrap gap-2">
+            <input value={sujet} onChange={(e) => setSujet(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") ecrire(); }} placeholder="Ou un sujet, et Bingoo! l'écrit : « comment choisir un bouquet de mariage »…" aria-label="Sujet de l'article" className="min-w-[260px] flex-1 rounded-xl border border-black/10 bg-white px-3 py-2.5 text-[14px] text-[#1A1A1A]" />
+            <button onClick={ecrire} disabled={busy === "ecrire" || sujet.trim().length < 4} className="rounded-xl bg-[#1765E8] px-4 py-2.5 text-[14px] font-semibold text-white disabled:opacity-40">{busy === "ecrire" ? "Écriture… (30 s environ)" : "Écrire l'article"}</button>
+          </div>
+        </div>
+      )}
+      {arts.length > 0 && <p className="flex flex-wrap gap-x-4 gap-y-1 text-[13.5px] font-semibold"><a href={blog} target="_blank" rel="noreferrer" className="underline">Voir le blog en ligne ↗</a><a href={`${blog}rss.xml`} target="_blank" rel="noreferrer" className="underline">Flux RSS</a><a href={`${blog}sitemap.xml`} target="_blank" rel="noreferrer" className="underline" title="À donner à Google dans la Search Console">Plan du blog pour Google</a></p>}
+      <div className="space-y-2">
+        {!arts.length && <p className="text-[14px] opacity-70">Pas encore d'article. Commence par la question qu'on te pose le plus souvent.</p>}
+        {arts.map((a) => edit?.slug === a.slug ? (
+          <div key={a.slug} className="space-y-2 rounded-xl border border-black/10 bg-white p-3 text-[#1A1A1A]">
+            <input value={edit.titre} onChange={(e) => setEdit({ ...edit, titre: e.target.value })} aria-label="Titre" className={`${champ} text-[15px] font-semibold`} />
+            <input value={edit.categorie} onChange={(e) => setEdit({ ...edit, categorie: e.target.value })} list="blog-cats" placeholder="Catégorie" aria-label="Catégorie" className={`${champ} text-[13.5px]`} />
+            <datalist id="blog-cats">{cats.map((c) => <option key={c} value={c} />)}</datalist>
+            <input value={edit.resume} onChange={(e) => setEdit({ ...edit, resume: e.target.value })} aria-label="Résumé" className={`${champ} text-[13.5px]`} />
+            <textarea value={edit.contenu} onChange={(e) => setEdit({ ...edit, contenu: e.target.value })} rows={14} aria-label="Contenu" className={`${champ} text-[14px]`} />
+            {boutonsAide(edit, (x) => setEdit((n) => ({ ...n, ...x })))}
+            {blocAide}
+            <div className="flex gap-2"><button onClick={garder} disabled={busy === "garder"} className="rounded-lg bg-[#1A1A1A] px-3 py-1.5 text-[13px] font-semibold text-white disabled:opacity-40">Enregistrer</button><button onClick={() => { setEdit(null); setAide(null); }} className="rounded-lg px-3 py-1.5 text-[13px] font-semibold">Annuler</button></div>
+          </div>
+        ) : (
+          <div key={a.slug} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-black/10 bg-white px-3 py-2.5 text-[#1A1A1A]">
+            <div className="min-w-0 flex-1"><p className="truncate text-[14.5px] font-semibold">{a.categorie && <span className="mr-2 rounded-full bg-black/5 px-2 py-0.5 text-[11.5px] font-semibold uppercase tracking-wide opacity-70">{a.categorie}</span>}{a.titre}</p><p className="truncate text-[12.5px] opacity-60">{a.resume}</p></div>
+            <div className="flex gap-1.5 text-[13px] font-semibold"><a href={`${blog}${a.slug}`} target="_blank" rel="noreferrer" className="rounded-lg px-2.5 py-1.5 hover:bg-black/5">Voir</a><button onClick={() => { setAide(null); setEdit({ slug: a.slug, titre: a.titre, categorie: a.categorie ?? "", resume: a.resume ?? "", contenu: a.contenu ?? "" }); }} className="rounded-lg px-2.5 py-1.5 hover:bg-black/5">Modifier</button><button onClick={() => retirer(a.slug)} className="rounded-lg px-2.5 py-1.5 text-[#B42318] hover:bg-black/5">Supprimer</button></div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// Pages : un site de plusieurs pages. Le membre donne un titre et ce qu'il veut y mettre ; Bingoo! écrit la page dans le
+// style du site et l'ajoute au menu. L'accueil garde l'en-tête et le pied de page, partagés par toutes les pages.
+// ---------------------------------------------------------------- Référencement : ce que Google lira, et ce qui manque
+// Tout est calculé à partir du projet réel (aucune note inventée, aucun chiffre de trafic) : chaque ligne dit quoi faire.
+// Les photos du membre dans sa page de site : la première en fond du haut de page, les autres en bande d'images.
+// Posées sans IA et sans crédit ; les retirer remet la page comme avant. Bingoo! n'ajoute jamais d'image à lui.
+function OngletPhotos({ app, appel, onChange }) {
+  const toast = useToast();
+  const s = app.spec ?? {};
+  const [photos, setPhotos] = useState(Array.isArray(s.site?.photos) ? s.site.photos : []), [busy, setBusy] = useState(false);
+  if (s.type !== "site" || !s.site?.page) return <Explication>Les photos se posent sur la page d'un site construit par Bingoo!. Pour un logiciel ou un outil, joins une image à ta demande dans l'atelier.</Explication>;
+  const garder = async (liste) => { const r = await appel("photos", { photos: liste }); setPhotos(r.photos ?? []); onChange?.(); };
+  const ajouter = async (fichiers) => {
+    const place = 6 - photos.length; if (place <= 0) return;
+    setBusy(true);
+    try {
+      const liste = [...photos];
+      for (const f of [...(fichiers ?? [])].slice(0, place)) {
+        if (!/^image\/(png|jpeg|webp)$/.test(f.type)) { toast("Image PNG, JPG ou WebP seulement.", "bad"); continue; }
+        const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = URL.createObjectURL(f); });
+        const k = Math.min(1, 2000 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        const r = await appel("image", { image: c.toDataURL("image/jpeg", 0.86) });
+        liste.push(r.url);
+      }
+      await garder(liste); toast("Photos posées sur ta page");
+    } catch (x) { toast(x.message ?? "Photo non envoyée", "bad"); } finally { setBusy(false); }
+  };
+  const retirer = async (u) => { setBusy(true); try { await garder(photos.filter((x) => x !== u)); toast("Photo retirée"); } catch (x) { toast(x.message, "bad"); } finally { setBusy(false); } };
+  const premiere = async (u) => { setBusy(true); try { await garder([u, ...photos.filter((x) => x !== u)]); } catch (x) { toast(x.message, "bad"); } finally { setBusy(false); } };
+  return (
+    <div className="space-y-5">
+      <Explication>Dépose tes vraies photos (6 au plus). La première devient le fond du haut de ta page, les suivantes forment une bande d'images avant la fin. C'est immédiat et sans crédit. Si tu les retires, ta page revient comme avant. Bingoo! n'ajoute jamais d'image à ta place.</Explication>
+      <div className="rounded-xl border border-black/10 bg-white p-4">
+        {photos.length > 0 && <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {photos.map((u, i) => <div key={u} className="overflow-hidden rounded-lg border border-black/10">
+            <img src={u} alt={`Photo ${i + 1}`} className="aspect-[4/3] w-full object-cover" />
+            <div className="flex items-center justify-between gap-2 px-3 py-2 text-[13px]">
+              {i === 0 ? <span className="font-semibold text-[#1A1A1A]">Haut de page</span> : <button type="button" disabled={busy} onClick={() => premiere(u)} className="font-semibold text-[#6B6B6B] underline disabled:opacity-50">Mettre en haut</button>}
+              <button type="button" disabled={busy} onClick={() => retirer(u)} className="font-semibold text-[#B42318] disabled:opacity-50">Retirer</button>
+            </div>
+          </div>)}
+        </div>}
+        <label className={`mt-3 inline-flex cursor-pointer items-center rounded-full bg-[#1765E8] px-4 py-2 text-[14px] font-semibold text-white ${busy || photos.length >= 6 ? "pointer-events-none opacity-50" : ""}`}>
+          {busy ? "Un instant…" : photos.length ? "Ajouter des photos" : "Déposer mes photos"}
+          <input type="file" accept="image/png,image/jpeg,image/webp" multiple className="hidden" disabled={busy} onChange={(e) => { ajouter(e.target.files); e.target.value = ""; }} />
+        </label>
+        <p className="mt-2 text-[13px] text-[#6B6B6B]">{photos.length}/6 photo{photos.length > 1 ? "s" : ""}. Des photos larges et nettes rendent mieux en haut de page.</p>
+      </div>
+    </div>
+  );
+}
+
+// Automatisations d'un logiciel : « quand une fiche est créée ou modifiée dans telle liste, alors… ». Jouées par le serveur.
+const OPS_AUTO = [["=", "est égal à"], ["!=", "est différent de"], ["contient", "contient"], [">", "est supérieur à"], ["<", "est inférieur à"], ["rempli", "est rempli"]];
+function OngletAutomatisations({ app, appel, onChange }) {
+  const toast = useToast();
+  const s = app.spec ?? {}, cols = (s.collections ?? []).filter((c) => c?.nom && (c.champs ?? []).length);
+  const [liste, setListe] = useState(Array.isArray(s.automatisations) ? s.automatisations : []), [busy, setBusy] = useState(false);
+  const vide = { nom: "", evenement: "fiche_creee", collection: cols[0]?.nom ?? "", avecSi: false, champ: "", op: "=", valeur: "", type: "modifier", aChamp: "", aValeur: "", aCol: cols[1]?.nom ?? cols[0]?.nom ?? "", sujet: "", texte: "" };
+  const [f, setF] = useState(vide), [ouvert, setOuvert] = useState(false);
+  if (s.type === "site" || s.type === "outil" || !cols.length) return <Explication>Les automatisations concernent les logiciels qui ont des listes (clients, commandes, rendez-vous…). Un site ou un outil n'en a pas besoin.</Explication>;
+  const lib = (c) => c?.label || c?.nom, champs = (nom) => (cols.find((c) => c.nom === nom)?.champs ?? []), nomChamp = (col, ch) => { const x = champs(col).find((y) => y.nom === ch); return x?.label || String(ch).replace(/_/g, " "); };
+  const garder = async (l, msg) => { setBusy(true); try { const r = await appel("automatisations", { liste: l }); setListe(r.automatisations ?? []); onChange?.(); if (msg) toast(msg); return r.automatisations ?? []; } catch (x) { toast(x.message, "bad"); return null; } finally { setBusy(false); } };
+  const ajouter = async () => {
+    const action = f.type === "modifier" ? { type: "modifier", champ: f.aChamp || champs(f.collection)[0]?.nom, valeur: f.aValeur }
+      : f.type === "creer" ? { type: "creer", collection: f.aCol, data: Object.fromEntries(champs(f.aCol).filter((c) => champs(f.collection).some((x) => x.nom === c.nom)).map((c) => [c.nom, `{{${c.nom}}}`])) }
+      : { type: "email", sujet: f.sujet, texte: f.texte };
+    const nouvelle = { nom: f.nom.trim() || "Automatisation", evenement: f.evenement, collection: f.collection, ...(f.avecSi ? { si: { champ: f.champ || champs(f.collection)[0]?.nom, op: f.op, valeur: f.valeur } } : {}), alors: [action] };
+    const r = await garder([...liste, nouvelle]);
+    if (r && r.length > liste.length) { toast("Automatisation ajoutée"); setF(vide); setOuvert(false); } else if (r) toast("Cette automatisation n'a pas pu être gardée : vérifie les champs choisis.", "bad");
+  };
+  const phrase = (a) => `Quand une fiche est ${a.evenement === "fiche_creee" ? "créée" : "modifiée"} dans « ${lib(cols.find((c) => c.nom === a.collection)) ?? a.collection} »${a.si ? ` et que « ${nomChamp(a.collection, a.si.champ)} » ${OPS_AUTO.find((o) => o[0] === a.si.op)?.[1] ?? a.si.op}${a.si.op === "rempli" ? "" : ` « ${a.si.valeur} »`}` : ""} : ${(a.alors ?? []).map((x) => x.type === "modifier" ? `mettre « ${nomChamp(a.collection, x.champ)} » à « ${x.valeur} »` : x.type === "creer" ? `créer une fiche dans « ${lib(cols.find((c) => c.nom === x.collection)) ?? x.collection} »` : `m'envoyer l'e-mail « ${x.sujet} »`).join(", puis ")}.`;
+  const sel = "mt-1 w-full rounded-lg border border-black/15 bg-white px-3 py-2 text-[15px]", et = "block text-[13px] font-semibold text-[#1A1A1A]";
+  return (
+    <div className="space-y-5">
+      <Explication>Ce que ton logiciel fait tout seul. Une automatisation part quand une fiche est créée ou modifiée dans une de tes listes : elle peut changer un champ, créer une fiche ailleurs ou t'envoyer un e-mail. Elle tourne sur le serveur, pour chaque utilisateur de ton logiciel, dans son propre espace. Dans un texte, {"{{champ}}"} reprend la valeur de la fiche.</Explication>
+      <div className="rounded-xl border border-black/10 bg-white p-4">
+        {liste.length === 0 && <p className="text-[15px] text-[#6B6B6B]">Aucune automatisation pour l'instant.</p>}
+        <ul className="divide-y divide-black/10">
+          {liste.map((a) => <li key={a.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
+            <div className="min-w-0 flex-1"><p className="text-[15px] font-semibold text-[#1A1A1A]">{a.nom}</p><p className="mt-0.5 text-[14px] text-[#4A4A4A]">{phrase(a)}</p></div>
+            <div className="flex items-center gap-3 text-[13px] font-semibold">
+              <button type="button" disabled={busy} onClick={() => garder(liste.map((x) => x.id === a.id ? { ...x, actif: a.actif === false } : x), a.actif === false ? "Automatisation remise en marche" : "Automatisation mise en pause")} className="underline disabled:opacity-50">{a.actif === false ? "En pause · relancer" : "Active · mettre en pause"}</button>
+              <button type="button" disabled={busy} onClick={() => garder(liste.filter((x) => x.id !== a.id), "Automatisation supprimée")} className="text-[#B42318] disabled:opacity-50">Supprimer</button>
+            </div>
+          </li>)}
+        </ul>
+        {!ouvert && liste.length < 12 && <button type="button" onClick={() => setOuvert(true)} className="mt-3 rounded-full bg-[#1765E8] px-4 py-2 text-[14px] font-semibold text-white">Ajouter une automatisation</button>}
+        {ouvert && <div className="mt-4 grid gap-3 border-t border-black/10 pt-4 sm:grid-cols-2">
+          <label className={`${et} sm:col-span-2`}>Nom<input value={f.nom} maxLength={80} onChange={(e) => setF({ ...f, nom: e.target.value })} placeholder="Facture quand la commande est payée" className={sel} /></label>
+          <label className={et}>Quand une fiche est<select value={f.evenement} onChange={(e) => setF({ ...f, evenement: e.target.value })} className={sel}><option value="fiche_creee">créée</option><option value="fiche_modifiee">modifiée</option></select></label>
+          <label className={et}>Dans la liste<select value={f.collection} onChange={(e) => setF({ ...f, collection: e.target.value, champ: "", aChamp: "" })} className={sel}>{cols.map((c) => <option key={c.nom} value={c.nom}>{lib(c)}</option>)}</select></label>
+          <label className={`${et} flex items-center gap-2 sm:col-span-2`}><input type="checkbox" checked={f.avecSi} onChange={(e) => setF({ ...f, avecSi: e.target.checked })} /> Seulement si une condition est vraie</label>
+          {f.avecSi && <>
+            <label className={et}>Le champ<select value={f.champ} onChange={(e) => setF({ ...f, champ: e.target.value })} className={sel}>{champs(f.collection).map((c) => <option key={c.nom} value={c.nom}>{nomChamp(f.collection, c.nom)}</option>)}</select></label>
+            <div className="grid grid-cols-2 gap-2"><label className={et}>&nbsp;<select value={f.op} onChange={(e) => setF({ ...f, op: e.target.value })} className={sel}>{OPS_AUTO.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>{f.op !== "rempli" && <label className={et}>Valeur<input value={f.valeur} maxLength={120} onChange={(e) => setF({ ...f, valeur: e.target.value })} className={sel} /></label>}</div>
+          </>}
+          <label className={`${et} sm:col-span-2`}>Alors<select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })} className={sel}><option value="modifier">changer un champ de cette fiche</option>{cols.length > 1 && <option value="creer">créer une fiche dans une autre liste</option>}<option value="email">m'envoyer un e-mail</option></select></label>
+          {f.type === "modifier" && <><label className={et}>Le champ<select value={f.aChamp} onChange={(e) => setF({ ...f, aChamp: e.target.value })} className={sel}>{champs(f.collection).map((c) => <option key={c.nom} value={c.nom}>{nomChamp(f.collection, c.nom)}</option>)}</select></label><label className={et}>Nouvelle valeur<input value={f.aValeur} maxLength={300} onChange={(e) => setF({ ...f, aValeur: e.target.value })} className={sel} /></label></>}
+          {f.type === "creer" && <label className={`${et} sm:col-span-2`}>Dans la liste<select value={f.aCol} onChange={(e) => setF({ ...f, aCol: e.target.value })} className={sel}>{cols.filter((c) => c.nom !== f.collection).map((c) => <option key={c.nom} value={c.nom}>{lib(c)}</option>)}</select><span className="mt-1 block font-normal text-[#6B6B6B]">Les champs qui portent le même nom dans les deux listes sont recopiés.</span></label>}
+          {f.type === "email" && <><label className={`${et} sm:col-span-2`}>Objet<input value={f.sujet} maxLength={120} onChange={(e) => setF({ ...f, sujet: e.target.value })} placeholder="Nouvelle commande de {{client}}" className={sel} /></label><label className={`${et} sm:col-span-2`}>Message<textarea rows={3} value={f.texte} maxLength={1200} onChange={(e) => setF({ ...f, texte: e.target.value })} className={sel} /></label></>}
+          <div className="flex gap-3 sm:col-span-2"><button type="button" disabled={busy || (f.type === "email" && !f.sujet.trim())} onClick={ajouter} className="rounded-full bg-[#1765E8] px-4 py-2 text-[14px] font-semibold text-white disabled:opacity-50">{busy ? "Un instant…" : "Enregistrer"}</button><button type="button" onClick={() => setOuvert(false)} className="text-[13px] font-semibold text-[#6B6B6B] underline">Annuler</button></div>
+        </div>}
+      </div>
+    </div>
+  );
+}
+
+function OngletSeo({ app, appel, onChange }) {
+  const toast = useToast();
+  const s = app.spec ?? {}, site = s.type === "site", st = s.site ?? {};
+  const auto = { titre: (site ? `${s.nom} · ${st.metier || ""}${st.ville ? ` à ${st.ville}` : ""}` : `${s.nom} · ${s.slogan || s.cible_courte || "logiciel en ligne"}`).replace(/\s+·\s*$/, "").slice(0, 70), description: String(s.pitch || s.slogan || "").replace(/\s+/g, " ").slice(0, 158) };
+  const [titre, setTitre] = useState(s.seo?.titre || auto.titre), [description, setDescription] = useState(s.seo?.description || auto.description), [busy, setBusy] = useState(false);
+  const accueil = (st.page?.sections ?? []).map((x) => x.html ?? "").join("\n");
+  const html = [accueil, ...(st.pages ?? []).flatMap((p) => p.sections ?? []).map((x) => x.html ?? "")].join("\n");
+  // Un grand titre par page : on compte celui de l'accueil (chaque page en plus a le sien, c'est normal)
+  const h1 = (accueil.match(/<h1[\s>]/gi) ?? []).length, imgs = html.match(/<img\b[^>]*>/gi) ?? [], sansAlt = imgs.filter((x) => !/\balt="[^"]{3,}"/i.test(x)).length;
+  const articles = (app.lancement?.articles ?? []).length, pages = (st.pages ?? []).length;
+  const points = [
+    [titre.length >= 30 && titre.length <= 65, "Le titre fait entre 30 et 65 caractères", `Il en fait ${titre.length}. Trop court, il dit peu ; trop long, Google le coupe.`],
+    [description.length >= 70, "La description fait au moins 70 caractères", `Elle en fait ${description.length}. Dis en une ou deux phrases ce que tu proposes et pour qui.`],
+    ...(site ? [
+      [!!st.ville && titre.toLowerCase().includes(String(st.ville).toLowerCase()), "Ta ville est dans le titre", st.ville ? `Ajoute « ${st.ville} » au titre : on te cherche avec le nom de la ville.` : "Ta ville n'est pas renseignée : donne-la à l'atelier, on te cherche avec le nom de la ville."],
+      ...(html ? [[h1 === 1, "L'accueil a un seul grand titre", h1 === 0 ? "Aucun grand titre trouvé : demande à l'atelier « mets un grand titre en haut de la page »." : `${h1} grands titres trouvés : demande à l'atelier de n'en garder qu'un.`],
+        [sansAlt === 0, "Chaque image a un texte de remplacement", `${sansAlt} image${sansAlt > 1 ? "s" : ""} sur ${imgs.length} sans texte : demande à l'atelier « décris chaque image pour Google ».`]] : []),
+      [pages >= 1, "Au moins une page en plus de l'accueil", "Ajoute une page « À propos » ou « Tarifs » dans l'onglet Pages : plus de pages, plus de recherches où apparaître."],
+    ] : []),
+    [articles >= 3, "Au moins 3 articles de blog", `Tu en as ${articles}. Chaque article répond à une question que tes clients tapent dans Google : onglet Blog.`],
+    [app.domaine_statut === "ok", "Ton propre nom de domaine", "Un nom de domaine à toi inspire confiance et garde ton référencement si tu changes d'outil : rubrique Nom de domaine."],
+  ];
+  const ok = points.filter((p) => p[0]).length;
+  const garder = async () => { setBusy(true); try { await appel("seo", { titre: titre.trim(), description: description.trim() }); toast("Enregistré : Google le lira à son prochain passage"); onChange?.(); } catch (x) { toast(x.message, "bad"); } finally { setBusy(false); } };
+  if (s.type === "outil") return <Explication>Une app web tient en une page : son titre et sa description sont déjà lus par Google. Le suivi détaillé du référencement concerne les sites et les logiciels.</Explication>;
+  return (
+    <div className="space-y-5">
+      <Explication>Ce que Google et les réseaux lisent de ton projet, et ce qui lui manque pour mieux apparaître. Les points sont vérifiés sur ton projet réel. Bingoo! ne connaît pas ton trafic : pour le mesurer, branche Google Analytics dans Connecteurs.</Explication>
+      <div className="rounded-xl border border-black/10 bg-white p-4">
+        <label className="block text-[13px] font-semibold text-[#1A1A1A]" htmlFor="seo-titre">Titre dans Google <span className="font-normal text-[#6B6B6B]">· {titre.length}/70</span></label>
+        <input id="seo-titre" value={titre} maxLength={70} onChange={(e) => setTitre(e.target.value)} className="mt-1 w-full rounded-lg border border-black/15 px-3 py-2 text-[15px]" />
+        <label className="mt-3 block text-[13px] font-semibold text-[#1A1A1A]" htmlFor="seo-desc">Description sous le titre <span className="font-normal text-[#6B6B6B]">· {description.length}/158</span></label>
+        <textarea id="seo-desc" value={description} maxLength={158} rows={3} onChange={(e) => setDescription(e.target.value)} className="mt-1 w-full rounded-lg border border-black/15 px-3 py-2 text-[15px]" />
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <button type="button" onClick={garder} disabled={busy || titre.trim().length < 5} className="rounded-full bg-[#1765E8] px-4 py-2 text-[14px] font-semibold text-white disabled:opacity-50">{busy ? "Un instant…" : "Enregistrer"}</button>
+          <button type="button" onClick={() => { setTitre(auto.titre); setDescription(auto.description); }} className="text-[13px] font-semibold text-[#6B6B6B] underline">Remettre ceux proposés par Bingoo!</button>
+        </div>
+      </div>
+      <div className="rounded-xl border border-black/10 bg-white p-4">
+        <p className="text-[15px] font-bold text-[#1A1A1A]">{ok} point{ok > 1 ? "s" : ""} sur {points.length} en place</p>
+        <ul className="mt-3 space-y-2.5">{points.map(([bon, quoi, aide]) => <li key={quoi} className="flex items-start gap-2.5 text-[14px]"><span aria-hidden className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-[12px] font-bold text-white ${bon ? "bg-[#2F7A4D]" : "bg-[#B45309]"}`}>{bon ? "✓" : "!"}</span><span><span className="font-semibold text-[#1A1A1A]">{quoi}</span>{!bon && <span className="block text-[13.5px] text-[#6B6B6B]">{aide}</span>}</span></li>)}</ul>
+      </div>
+    </div>
+  );
+}
+function OngletPages({ app, appel, onChange }) {
+  const toast = useToast();
+  const moteur = app.spec?.site?.page?.sections?.length > 0;
+  const [pages, setPages] = useState((app.spec?.site?.pages ?? []).map((x) => ({ slug: x.slug, titre: x.titre })));
+  const [titre, setTitre] = useState(""), [consigne, setConsigne] = useState(""), [busy, setBusy] = useState(false);
+  const IDEES = [["À propos", "Qui je suis, mon parcours et ma façon de travailler"], ["Tarifs", "Mes tarifs et ce qui est compris"], ["Réalisations", "Mes derniers travaux, avec quelques mots sur chacun"], ["Mariages", "Ce que je propose pour les mariages et comment ça se passe"]];
+  const ajouter = async () => { setBusy(true); try { const r = await appel("page-ajouter", { titre: titre.trim(), consigne: consigne.trim() }); setPages(r.pages); setTitre(""); setConsigne(""); toast("Page écrite et ajoutée au menu"); onChange?.(); } catch (x) { toast(x.message, "bad"); } finally { setBusy(false); } };
+  const retirer = async (slug) => { if (!window.confirm("Supprimer cette page ? Elle disparaît du menu.")) return; try { const r = await appel("page-supprimer", { slug }); setPages(r.pages); onChange?.(); } catch (x) { toast(x.message, "bad"); } };
+  if (!moteur) return <Explication>Les pages supplémentaires sont disponibles sur les sites récents. Demande à l'atelier d'ajouter une section à ta page en attendant.</Explication>;
+  return (
+    <div className="space-y-5">
+      <Explication>Ajoute des pages à ton site : « À propos », « Tarifs », « Réalisations »… Donne un titre et dis ce que tu veux y mettre : Bingoo! écrit la page dans le style de ton site (sans rien inventer sur toi) et l'ajoute au menu. 8 pages au plus.</Explication>
+      <div className="flex flex-wrap gap-1.5">{IDEES.map(([t, c]) => <button key={t} type="button" onClick={() => { setTitre(t); setConsigne(c); }} className="rounded-full border border-black/10 bg-white px-3 py-1.5 text-[13px] font-semibold text-[#1A1A1A]">{t}</button>)}</div>
+      <div className="space-y-2">
+        <input value={titre} onChange={(e) => setTitre(e.target.value)} maxLength={40} placeholder="Titre de la page (ex. À propos)" aria-label="Titre de la page" className="w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-[14px] text-[#1A1A1A] outline-none" />
+        <textarea value={consigne} onChange={(e) => setConsigne(e.target.value)} rows={4} maxLength={1000} placeholder="Ce que la page doit contenir. Donne les vrais faits : ton parcours, tes prix, tes diplômes… Bingoo! n'invente rien." aria-label="Contenu voulu" className="w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-[14px] text-[#1A1A1A] outline-none" />
+        <button onClick={ajouter} disabled={busy || titre.trim().length < 2 || consigne.trim().length < 10} className="rounded-xl bg-[#1765E8] px-4 py-2.5 text-[14px] font-semibold text-white disabled:opacity-40">{busy ? "Écriture de la page… (1 minute environ)" : "Écrire la page"}</button>
+      </div>
+      <div className="space-y-2">
+        <div className="flex items-center justify-between rounded-xl border border-black/10 bg-white px-3 py-2.5 text-[#1A1A1A]"><p className="text-[14.5px] font-semibold">Accueil</p><span className="text-[12.5px] opacity-60">page principale</span></div>
+        {pages.map((x) => <div key={x.slug} className="flex items-center justify-between gap-2 rounded-xl border border-black/10 bg-white px-3 py-2.5 text-[#1A1A1A]"><p className="truncate text-[14.5px] font-semibold">{x.titre}</p><button onClick={() => retirer(x.slug)} className="rounded-lg px-2.5 py-1.5 text-[13px] font-semibold text-[#B42318] hover:bg-black/5">Supprimer</button></div>)}
+      </div>
+    </div>
+  );
+}
+
 function OngletLancement({ app, appel, agir, busy, projet, onChange }) {
   const toast = useToast();
   const l = app.lancement ?? {};
@@ -2086,7 +2441,7 @@ function OngletLancement({ app, appel, agir, busy, projet, onChange }) {
         </div>
         <div className="rounded-xl bg-white/[.06] p-4">
           <p className="font-bold">Les 30 premiers jours</p>
-          <ul className="mt-2 space-y-1.5">{base.plan.map(([k, q, t]) => <li key={k}><label className="flex gap-2.5 text-[13.5px] cursor-pointer"><input type="checkbox" checked={!!fait[k]} onChange={() => cocher(k)} className="mt-1" /><span className={cx(fait[k] && "line-through text-white/40")}><b className="text-[#F6A06B]">{q}</b> · {t}</span></label></li>)}</ul>
+          <ul className="mt-2 space-y-1.5">{base.plan.map(([k, q, t]) => <li key={k}><label className="flex gap-2.5 text-[13.5px] cursor-pointer"><input type="checkbox" checked={!!fait[k]} onChange={() => cocher(k)} className="mt-1" /><span className={cx(fait[k] && "line-through text-white/40")}><b className="text-[#D9F96B]">{q}</b> · {t}</span></label></li>)}</ul>
         </div>
       </div>
 
@@ -2097,12 +2452,12 @@ function OngletLancement({ app, appel, agir, busy, projet, onChange }) {
 
       <div>
         <p className="font-bold">Les e-mails de lancement <span className="font-normal text-white/50 text-[13px]">· à envoyer toi-même, remplace {"{prenom}"} et {"{entreprise}"}</span></p>
-        <div className="mt-2 grid md:grid-cols-3 gap-2">{emails.map((m, i) => <div key={i} className="rounded-xl bg-white/[.06] p-3 flex flex-col"><p className="text-[12px] font-bold uppercase tracking-wide text-[#F6A06B]">{m.but}</p><p className="mt-1 font-semibold text-[14px]">{m.sujet}</p><p className="mt-1 text-[12.5px] text-white/65 whitespace-pre-line flex-1">{String(m.corps).replace("{lien de la démo}", demo)}</p><button onClick={() => copier(`${m.sujet}\n\n${String(m.corps).replace("{lien de la démo}", demo)}`)} className={cx(btnSombre, "mt-2 self-start")}>Copier</button></div>)}</div>
+        <div className="mt-2 grid md:grid-cols-3 gap-2">{emails.map((m, i) => <div key={i} className="rounded-xl bg-white/[.06] p-3 flex flex-col"><p className="text-[12px] font-bold uppercase tracking-wide text-[#D9F96B]">{m.but}</p><p className="mt-1 font-semibold text-[14px]">{m.sujet}</p><p className="mt-1 text-[12.5px] text-white/65 whitespace-pre-line flex-1">{String(m.corps).replace("{lien de la démo}", demo)}</p><button onClick={() => copier(`${m.sujet}\n\n${String(m.corps).replace("{lien de la démo}", demo)}`)} className={cx(btnSombre, "mt-2 self-start")}>Copier</button></div>)}</div>
       </div>
 
       <div className="rounded-xl bg-white/[.06] p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div><p className="font-bold">Les articles <span className="font-normal text-white/50 text-[13px]">· pages publiques lisibles par Google, liées depuis ton site</span></p><p className="text-[13px] text-white/60">Trois articles sur ce que tape ta cible dans Google (« alternative à {projet?.inspire?.nom ?? "…"} », « comment … »), écrits par l'IA.</p></div>
+          <div><p className="font-bold">Les articles <span className="font-normal text-white/50 text-[13px]">· pages publiques lisibles par Google, liées depuis ton site</span></p><p className="text-[13px] text-white/60">Trois articles sur ce que tape ta cible dans Google (« alternative à {projet?.inspire?.nom ?? "…"} », « comment … »), écrits par Bingoo!.</p></div>
           <button disabled={!!busy} onClick={() => agir("lancement", () => appel("lancement"), "Articles en ligne")} className={l.articles?.length ? btnSombre : btnAccent}>{busy === "lancement" ? "Écriture… (une minute)" : l.articles?.length ? "Réécrire les articles" : "Écrire les articles"}</button>
         </div>
         {l.articles?.length > 0 && <div className="mt-2 grid md:grid-cols-3 gap-2">{l.articles.map((x) => <a key={x.slug} href={`${blog}${x.slug}`} target="_blank" rel="noreferrer" className="rounded-xl bg-white/5 p-3 hover:bg-white/10"><p className="font-semibold text-[14px]">{x.titre}</p><p className="mt-1 text-[12.5px] text-white/55">{x.resume}</p></a>)}</div>}
@@ -2118,7 +2473,9 @@ function OngletEncaisser({ app, appel, agir, busy }) {
   const toast = useToast();
   const [cle, setCle] = useState(""), [cleVisible, setCleVisible] = useState(false), [part, setPart] = useState(false);
   const pay = app.paiement ?? {};
-  const [essai, setEssai] = useState(pay.essai_jours ?? 14);
+  const [essai, setEssai] = useState(pay.essai_jours ?? 14), [com, setCom] = useState(pay.commission ?? 10), [pk, setPk] = useState("");
+  // Place de marché : une collection de transactions entre deux membres (réservations, commandes…)
+  const marche = (app.spec?.collections ?? []).some((c) => c?.partage === "parties");
   // Retour de Stripe (?stripe=ok|annule|erreur|expire) : on le dit clairement, puis on nettoie l'adresse
   useEffect(() => {
     const m = /[?&]stripe=(ok|annule|erreur|expire)/.exec(window.location.href)?.[1];
@@ -2129,10 +2486,16 @@ function OngletEncaisser({ app, appel, agir, busy }) {
   const connecter = async () => { setPart(true); try { const r = await appel("stripe-connect"); window.location.href = r.url; } catch (e) { setPart(false); setCleVisible(true); toast(e.message, "bad"); } };
   return pay.compte ? (
     <div className="space-y-2.5 max-w-xl">
-      <p className="text-[14px] text-white/75">Stripe branché : <b className="text-white">{pay.compte}</b>{pay.test && <span className="ml-1.5 rounded bg-[#F6A06B]/25 px-1.5 py-0.5 text-[11px] font-bold text-[#F6A06B]">MODE TEST</span>}</p>
+      <p className="text-[14px] text-white/75">Stripe branché : <b className="text-white">{pay.compte}</b>{pay.test && <span className="ml-1.5 rounded bg-[#D9F96B]/25 px-1.5 py-0.5 text-[11px] font-bold text-[#D9F96B]">MODE TEST</span>}</p>
       <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" checked={!!pay.actif} disabled={!!busy} onChange={(e) => agir("actif", () => appel("paiement", { actif: e.target.checked }), e.target.checked ? "Abonnements activés" : "Application gratuite")} />Abonnement obligatoire après l'essai</label>
       <label className="flex items-center gap-2 text-[14px]">Modèle <select value={pay.modele ?? "abonnement"} onChange={(e) => agir("modele", () => appel("paiement", { modele: e.target.value }), e.target.value === "unique" ? "Paiement unique : tes clients paient une fois, accès à vie" : "Abonnement mensuel enregistré")} className="rounded-lg bg-white/10 border border-white/15 px-2 py-1"><option value="abonnement" className="text-ink">Abonnement mensuel (SaaS)</option><option value="unique" className="text-ink">Paiement unique, accès à vie (appli web)</option></select></label>
       <label className="flex items-center gap-2 text-[14px]">Essai gratuit <input type="number" min={0} max={60} value={essai} onChange={(e) => setEssai(e.target.value)} onBlur={() => Number(essai) !== Number(pay.essai_jours ?? 14) && agir("essai", () => appel("paiement", { essai_jours: Number(essai) }), "Durée d'essai enregistrée")} className="w-16 rounded-lg bg-white/10 border border-white/15 px-2 py-1" /> jours</label>
+      {marche && <div className="mt-3 space-y-2 rounded-xl border border-white/10 bg-white/[0.04] p-3.5">
+        <label className="flex items-center gap-2 text-[14px] font-medium"><input type="checkbox" checked={!!pay.membres} disabled={!!busy} onChange={(e) => agir("membres", () => appel("paiement", { membres: e.target.checked }), e.target.checked ? "Les membres peuvent se payer entre eux" : "Paiements entre membres coupés")} />Les membres se paient entre eux dans l'application</label>
+        <p className="text-[12.5px] text-white/55">Chaque membre qui reçoit de l'argent active son compte en 3 minutes (Stripe vérifie son identité). Celui qui paie règle par carte, l'argent va directement au membre, et ta commission arrive sur ton Stripe. Il faut avoir activé Stripe Connect dans ton tableau de bord Stripe (Connect → Commencer).</p>
+        {pay.membres && !pay.test && !pay.pk && <div className="space-y-1.5 pt-1"><p className="text-[12.5px] text-white/65">Dernière étape : ta clé publique Stripe (Développeurs → Clés API, elle commence par pk_live_). Elle n'est pas secrète : elle permet à chaque membre d'envoyer son identité directement à Stripe.</p><div className="flex gap-2"><input value={pk} onChange={(e) => setPk(e.target.value)} placeholder="pk_live_…" className={champSombre} autoComplete="off" /><button disabled={!!busy || pk.trim().length < 20} onClick={() => agir("pk", async () => { await appel("paiement", { pk: pk.trim() }); setPk(""); }, "Clé publique enregistrée")} className={btnAccent}>Enregistrer</button></div></div>}
+        {pay.membres && <label className="flex items-center gap-2 text-[14px]">Ta commission <input type="number" min={0} max={50} step={0.5} value={com} onChange={(e) => setCom(e.target.value)} onBlur={() => Number(com) !== Number(pay.commission ?? 0) && agir("commission", () => appel("paiement", { commission: Number(com) }), "Commission enregistrée")} className="w-20 rounded-lg bg-white/10 border border-white/15 px-2 py-1" /> % de chaque paiement</label>}
+      </div>}
       <button disabled={!!busy} onClick={async () => { if (await demander("Débrancher Stripe ? L'application redevient gratuite.")) agir("cle", () => appel("paiement", { cle: "" }), "Stripe débranché"); }} className="text-[12.5px] text-white/50 underline">Débrancher Stripe</button>
     </div>
   ) : (
@@ -2174,7 +2537,7 @@ function OngletPrix({ app, appel, agir, busy }) {
           <div className="flex gap-1.5">{[["prix", "Tester les prix"], ["essai", "Tester la durée d'essai"]].map(([k, l]) => <button key={k} onClick={() => setType(k)} className={cx("rounded-lg px-3 py-1.5 text-[13.5px] font-semibold", type === k ? "bg-white text-ink" : "bg-white/10")}>{l}</button>)}</div>
           {type === "prix" ? <label className="block text-[13.5px]">Prix B : tes prix <input type="number" step={5} min={-50} max={100} value={ecart} onChange={(e) => setEcart(e.target.value)} className="mx-1 w-20 rounded-lg bg-white/10 border border-white/15 px-2 py-1" /> % <span className="text-white/50">({decrire("B")})</span></label>
             : <label className="block text-[13.5px]">Essai B : <input type="number" min={0} max={60} value={essaiB} onChange={(e) => setEssaiB(e.target.value)} className="mx-1 w-20 rounded-lg bg-white/10 border border-white/15 px-2 py-1" /> jours <span className="text-white/50">(A : {app.paiement?.essai_jours ?? 14} jours)</span></label>}
-          {type === "essai" && !app.paiement?.actif && <p className="text-[12.5px] text-[#F6A06B]">Branche Stripe (onglet « Encaisser ») pour que la durée d'essai compte.</p>}
+          {type === "essai" && !app.paiement?.actif && <p className="text-[12.5px] text-[#D9F96B]">Branche Stripe (onglet « Encaisser ») pour que la durée d'essai compte.</p>}
           <button disabled={!!busy} onClick={lancer} className={btnAccent}>Lancer le test</button>
         </div>
       )}
@@ -2202,7 +2565,7 @@ function OngletPrix({ app, appel, agir, busy }) {
           {p != null && (
             <div>
               <div className="flex justify-between text-[12.5px] text-white/60"><span>Probabilité que B fasse mieux ({r.mesure})</span><b className="text-white">{Math.round(p * 100)} %</b></div>
-              <div className="mt-1 h-2 rounded-full bg-white/10 overflow-hidden relative"><div className="h-full rounded-full" style={{ width: `${p * 100}%`, background: p >= 0.95 ? "#22C55E" : p <= 0.05 ? "#F87171" : "#F6A06B" }} /><span className="absolute top-0 h-full w-px bg-white/50" style={{ left: "95%" }} /><span className="absolute top-0 h-full w-px bg-white/50" style={{ left: "5%" }} /></div>
+              <div className="mt-1 h-2 rounded-full bg-white/10 overflow-hidden relative"><div className="h-full rounded-full" style={{ width: `${p * 100}%`, background: p >= 0.95 ? "#22C55E" : p <= 0.05 ? "#F87171" : "#D9F96B" }} /><span className="absolute top-0 h-full w-px bg-white/50" style={{ left: "95%" }} /><span className="absolute top-0 h-full w-px bg-white/50" style={{ left: "5%" }} /></div>
               <p className="mt-1 text-[12px] text-white/45">{r.gagnant ? `Gagnant sûr : la version ${r.gagnant}.` : !r.assez ? `Encore ${Math.max(0, 50 - Math.min(r.resultats.A.vues, r.resultats.B.vues))} visites par côté au moins.` : "Pas encore assez net : on continue."} {r.mesure === "taux d'inscription" ? "Dès 5 abonnés, la mesure passe au revenu par visite." : ""}</p>
             </div>
           )}
@@ -2268,7 +2631,7 @@ function OngletEmails({ app, appel, agir, busy }) {
 
       {e ? (
         <div className="rounded-xl bg-white/[.06] p-4">
-          <p className="text-[14px]">Domaine d'envoi : <b>{e.domaine}</b> <span className={cx("ml-1 rounded px-1.5 py-0.5 text-[11px] font-bold", e.statut === "ok" ? "bg-[#15803D]/30 text-[#86EFAC]" : "bg-[#F6A06B]/25 text-[#F6A06B]")}>{e.statut === "ok" ? "VÉRIFIÉ" : "EN ATTENTE DU DNS"}</span></p>
+          <p className="text-[14px]">Domaine d'envoi : <b>{e.domaine}</b> <span className={cx("ml-1 rounded px-1.5 py-0.5 text-[11px] font-bold", e.statut === "ok" ? "bg-[#15803D]/30 text-[#86EFAC]" : "bg-[#D9F96B]/25 text-[#D9F96B]")}>{e.statut === "ok" ? "VÉRIFIÉ" : "EN ATTENTE DU DNS"}</span></p>
           {e.statut !== "ok" && <><p className="mt-2 text-[12.5px] text-white/60">Ajoute ces enregistrements chez ton registraire :</p><TableDns dns={e.dns ?? []} /></>}
           <div className="mt-3 flex gap-2">{e.statut !== "ok" && <button disabled={!!busy} onClick={() => agir("ev", () => appel("email-verifier"), null)} className={btnSombre}>{busy === "ev" ? "Vérification…" : "Vérifier"}</button>}<button disabled={!!busy} onClick={() => agir("ed", () => appel("email-domaine", { domaine: "" }), "Domaine d'envoi retiré")} className={btnSombre}>Retirer</button></div>
         </div>
@@ -2280,14 +2643,133 @@ function OngletEmails({ app, appel, agir, busy }) {
 }
 
 // Nom de domaine de l'app
+// Connecteurs en un clic : on colle un identifiant, Bingoo! branche le service sur la page en ligne
+const CONNECTEURS = [
+  ["ga", "Google Analytics", "Combien de visiteurs, d'où ils viennent, ce qu'ils regardent.", "G-ABC123XYZ", "Google Analytics → Administration → Flux de données → ID de mesure"],
+  ["pixel", "Meta Pixel", "Mesure tes pubs Facebook et Instagram, et recible tes visiteurs.", "123456789012345", "Meta Business → Gestionnaire d'événements → Sources de données → ID du pixel"],
+  ["gtm", "Google Tag Manager", "Pour brancher d'autres outils de mesure toi-même.", "GTM-AB12CD", "Tag Manager → en haut de l'espace de travail, l'ID GTM-…"],
+  ["calendly", "Calendly", "Un bouton « Prendre rendez-vous » qui ouvre ton agenda Calendly.", "https://calendly.com/ton-nom", "Calendly → ta page de réservation → copier le lien"],
+  ["mailchimp", "Mailchimp", "Un bouton « Recevoir nos nouvelles » qui inscrit tes visiteurs à ta liste.", "https://xxx.us21.list-manage.com/subscribe/post?u=…&id=…", "Mailchimp → Audience → Formulaires d'inscription → Formulaires intégrés → l'adresse dans action=\"…\""],
+];
+function OngletConnecteurs({ app, appel, agir, busy }) {
+  const [v, setV] = useState(() => ({ ...(app.spec?.connecteurs ?? {}) }));
+  const actifs = Object.keys(app.spec?.connecteurs ?? {}).length;
+  return (
+    <div className="max-w-2xl">
+      <p className="text-[13.5px] text-white/65">Colle un identifiant, Bingoo! branche le service sur ta page en ligne. Pour la mesure et la publicité, tes visiteurs voient un bandeau cookies : rien n'est mesuré sans leur accord.</p>
+      <div className="mt-4 space-y-3">
+        {CONNECTEURS.map(([k, nom, quoi, ex, ou]) => (
+          <div key={k} className="rounded-xl border border-white/10 bg-white/[.04] p-3.5">
+            <div className="flex items-center gap-2"><b className="text-[14px]">{nom}</b>{app.spec?.connecteurs?.[k] && <span className="rounded bg-[#15803D] px-1.5 py-0.5 text-[11px] font-bold !text-white">branché</span>}</div>
+            <p className="mt-0.5 text-[12.5px] text-white/55">{quoi}</p>
+            <input value={v[k] ?? ""} onChange={(e) => setV((x) => ({ ...x, [k]: e.target.value }))} placeholder={ex} className={cx(champSombre, "mt-2")} />
+            <p className="mt-1 text-[11.5px] text-white/40">Où le trouver : {ou}</p>
+          </div>
+        ))}
+      </div>
+      <div className="mt-4 flex items-center gap-3">
+        <button disabled={!!busy} onClick={() => agir("connecteurs", () => appel("connecteurs", { connecteurs: v }), "Connecteurs enregistrés : ils sont actifs sur ta page en ligne")} className="rounded-xl bg-[#1765E8] px-4 py-2 text-[13.5px] font-semibold !text-white hover:brightness-110 disabled:opacity-50">Enregistrer</button>
+        <span className="text-[12.5px] text-white/45">{actifs ? `${actifs} branché${actifs > 1 ? "s" : ""}` : "Aucun branché pour l'instant"}</span>
+      </div>
+      <ConnexionsSortantes app={app} appel={appel} />
+    </div>
+  );
+}
+// Connexions sortantes : à chaque demande ou fiche, Bingoo! prévient l'adresse donnée par Zapier, Make, n8n, ou un salon Slack, Discord, Google Chat ou Teams (message lisible)
+const EVENEMENTS_CX = [["demande", "Une demande arrive depuis le site"], ["fiche_creee", "Une fiche est créée dans le logiciel"], ["fiche_modifiee", "Une fiche est modifiée dans le logiciel"]];
+function ConnexionsSortantes({ app, appel }) {
+  const toast = useToast();
+  const site = app.spec?.type === "site";
+  const [liste, setListe] = useState(() => (app.connexions?.liste ?? []).map((w) => ({ id: w.id, url: w.url, evenements: w.evenements, secret: w.secret })));
+  const [url, setUrl] = useState(""), [ev, setEv] = useState(site ? ["demande"] : ["fiche_creee"]), [busy, setBusy] = useState("");
+  const journal = app.connexions?.journal ?? [];
+  const faire = async (k, f) => { setBusy(k); try { return await f(); } catch (x) { toast(x.message, "bad"); } finally { setBusy(""); } };
+  if (app.spec?.type === "outil") return null;
+  return (
+    <div className="mt-8 border-t border-white/10 pt-6">
+      <p className="text-[15px] font-bold">Relier tes autres outils</p>
+      <p className="mt-1 text-[13.5px] text-white/65">À chaque {site ? "demande reçue sur ton site" : "fiche créée ou modifiée"}, Bingoo! prévient l'outil de ton choix. Avec Zapier, Make ou n8n, tu ajoutes alors un rendez-vous dans Google Agenda, tu envoies un message WhatsApp ou tu crées une ligne dans ta comptabilité, sans donner aucune clé à Bingoo!.</p>
+      <p className="mt-2 text-[12.5px] text-white/45">Dans Zapier : crée un Zap qui commence par « Webhooks by Zapier · Catch Hook », et colle ici l'adresse qu'il te donne. Dans Make : module « Webhooks · Custom webhook ». Pour être prévenu dans Slack, Discord, Google Chat ou Teams, colle l'adresse « webhook entrant » du salon : Bingoo! y écrit un message lisible.</p>
+      {liste.length > 0 && <ul className="mt-4 space-y-2">{liste.map((w) => (
+        <li key={w.id} className="rounded-xl border border-white/10 bg-white/[.04] p-3.5">
+          <p className="break-all text-[13.5px] font-semibold">{w.url}</p>
+          <p className="mt-0.5 text-[12.5px] text-white/55">{w.evenements.map((e) => EVENEMENTS_CX.find(([k]) => k === e)?.[1] ?? e).join(" · ")}</p>
+          {w.type ? <p className="mt-1 text-[11.5px] text-white/40">{w.collection ? `Fiches de « ${w.collection} » · ` : ""}Colonnes reliées par leur nom{w.colonnes?.length ? ` (${w.colonnes.slice(0, 8).join(", ")}${w.colonnes.length > 8 ? "…" : ""})` : ""}. La clé reste sur le serveur.</p>
+            : <p className="mt-1 break-all text-[11.5px] text-white/40">Signature : chaque envoi porte l'en-tête X-Bingoo-Signature, calculé avec ce secret : {w.secret}</p>}
+          <div className="mt-2 flex gap-2 text-[13px] font-semibold">
+            <button disabled={!!busy} onClick={() => faire("t" + w.id, async () => { const r = await appel("connexion-tester", { id: w.id }); toast(r.recu ? "Envoi d'essai bien reçu par ton outil" : r.code ? `Ton outil a répondu ${r.code} : vérifie l'adresse` : "Adresse injoignable : vérifie-la", r.recu ? undefined : "bad"); })} className="rounded-lg bg-white/10 px-3 py-1.5 !text-white hover:bg-white/15 disabled:opacity-50">{busy === "t" + w.id ? "Envoi…" : "Envoyer un essai"}</button>
+            <button disabled={!!busy} onClick={() => faire("s" + w.id, async () => { const r = await appel("connexion-supprimer", { id: w.id }); setListe(r.liste); })} className="rounded-lg px-3 py-1.5 text-white/60 hover:text-white">Retirer</button>
+          </div>
+        </li>))}</ul>}
+      <div className="mt-4 rounded-xl border border-white/10 bg-white/[.04] p-3.5">
+        <label className="text-[13px] font-semibold" htmlFor="cx-url">Adresse à prévenir</label>
+        <input id="cx-url" type="url" name="cx-url" autoComplete="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://hooks.zapier.com/hooks/catch/…" className={cx(champSombre, "mt-1.5")} />
+        <div className="mt-2.5 space-y-1.5">{EVENEMENTS_CX.filter(([k]) => site ? k === "demande" : k !== "demande").map(([k, l]) => <label key={k} className="flex items-center gap-2 text-[13.5px]"><input type="checkbox" checked={ev.includes(k)} onChange={(e) => setEv((x) => e.target.checked ? [...x, k] : x.filter((y) => y !== k))} />{l}</label>)}</div>
+        <button disabled={!!busy || !url.trim() || !ev.length} onClick={() => faire("a", async () => { const r = await appel("connexion-ajouter", { url: url.trim(), evenements: ev }); setListe(r.liste); setUrl(""); toast("Connexion ajoutée : envoie un essai pour vérifier"); })} className="mt-3 rounded-xl bg-[#1765E8] px-4 py-2 text-[13.5px] font-semibold !text-white hover:brightness-110 disabled:opacity-50">{busy === "a" ? "Un instant…" : "Ajouter la connexion"}</button>
+      </div>
+      <OutilNatif app={app} site={site} ev={ev} setEv={setEv} faire={faire} busy={busy} setListe={setListe} appel={appel} />
+      {journal.length > 0 && <div className="mt-4"><p className="text-[12.5px] font-semibold text-white/60">Derniers envois</p><ul className="mt-1.5 space-y-1 text-[12.5px] text-white/55">{journal.slice(0, 6).map((j, i) => <li key={i}>{new Date(j.at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · {j.evenement === "essai" ? "essai" : EVENEMENTS_CX.find(([k]) => k === j.evenement)?.[1] ?? j.evenement} · {j.code >= 200 && j.code < 300 ? "reçu" : j.code ? `réponse ${j.code}` : "injoignable"}</li>)}</ul></div>}
+    </div>
+  );
+}
+// Notion et Airtable en direct : une ligne ajoutée dans ta base à chaque demande ou fiche, sans Zapier
+function OutilNatif({ app, site, faire, busy, setListe, appel }) {
+  const toast = useToast();
+  const [type, setType] = useState(""), [cle, setCle] = useState(""), [lien, setLien] = useState(""), [col, setCol] = useState(""), [evs, setEvs] = useState(site ? ["demande"] : ["fiche_creee"]);
+  const cols = app.spec?.collections ?? [];
+  const AIDE = {
+    notion: ["Notion", "1. notion.so/profile/integrations → Nouvelle intégration → copie la « clé secrète » (ntn_…). 2. Ouvre ta base Notion en pleine page → ••• → Connexions → ajoute ton intégration. 3. Copier le lien de la base.", "ntn_…", "https://www.notion.so/…"],
+    airtable: ["Airtable", "1. airtable.com/create/tokens → Créer un jeton avec data.records:write et schema.bases:read, et ta base dans « Accès ». 2. Ouvre la table, copie l'adresse de la page (elle contient app… et tbl…).", "pat…", "https://airtable.com/app…/tbl…"],
+  };
+  return (
+    <div className="mt-4 rounded-xl border border-white/10 bg-white/[.04] p-3.5">
+      <p className="text-[13.5px] font-semibold">Ajouter une ligne dans Notion ou Airtable</p>
+      <p className="mt-0.5 text-[12.5px] text-white/55">Sans Zapier : chaque {site ? "demande" : "fiche"} devient une ligne de ta base. Les colonnes qui portent le même nom que tes champs ({site ? "nom, email, telephone, service, date_souhaitee, message…" : "les noms de tes champs"}) sont remplies.</p>
+      <div className="mt-2.5 flex gap-2">{["notion", "airtable"].map((t) => <button key={t} onClick={() => setType(type === t ? "" : t)} className={cx("rounded-lg border px-3 py-1.5 text-[13px] font-semibold", type === t ? "border-[#1765E8] bg-[#1765E8]/15" : "border-white/15 hover:border-white/30")}>{AIDE[t][0]}</button>)}</div>
+      {type && <div className="mt-3 space-y-2">
+        <p className="text-[12px] text-white/50">{AIDE[type][1]}</p>
+        <input type="password" name="cle-outil" autoComplete="new-password" data-1p-ignore="true" data-lpignore="true" value={cle} onChange={(e) => setCle(e.target.value)} placeholder={AIDE[type][2]} aria-label={`Clé ${AIDE[type][0]}`} className={champSombre} />
+        <input type="url" name="lien-outil" autoComplete="url" value={lien} onChange={(e) => setLien(e.target.value)} placeholder={AIDE[type][3]} aria-label={`Lien de la base ${AIDE[type][0]}`} className={champSombre} />
+        {!site && cols.length > 1 && <select value={col} onChange={(e) => setCol(e.target.value)} className={champSombre} aria-label="Collection envoyée"><option value="">Toutes les fiches</option>{cols.map((c) => <option key={c.nom} value={c.nom}>{c.label ?? c.nom}</option>)}</select>}
+        {!site && <div className="flex flex-wrap gap-3">{[["fiche_creee", "Fiche créée"], ["fiche_modifiee", "Fiche modifiée"]].map(([k, l]) => <label key={k} className="flex items-center gap-1.5 text-[13px]"><input type="checkbox" checked={evs.includes(k)} onChange={(e) => setEvs(e.target.checked ? [...evs, k] : evs.filter((x) => x !== k))} />{l}</label>)}</div>}
+        <button disabled={!!busy || cle.trim().length < 10 || lien.trim().length < 10 || !evs.length} onClick={() => faire("o", async () => { const r = await appel("connexion-ajouter", { type, cle: cle.trim(), lien: lien.trim(), collection: col || undefined, evenements: evs }); setListe(r.liste); setCle(""); setLien(""); setType(""); toast(`${AIDE[type][0]} branché : clique sur « Envoyer un essai » pour voir la ligne arriver`); })} className="rounded-xl bg-[#1765E8] px-4 py-2 text-[13.5px] font-semibold !text-white disabled:opacity-50">{busy === "o" ? "Vérification…" : `Brancher ${AIDE[type][0]}`}</button>
+      </div>}
+    </div>
+  );
+}
+// Marque blanche (nom de domaine, retrait du badge « Built by Bingoo! ») : l'abonnement Pro
+const MARQUE_BLANCHE = ["lancer_pro", "business", "fondateur", "entrepreneur", "biz", "max"];
+const aMarqueBlanche = (ws) => MARQUE_BLANCHE.includes(ws?.plan) && ["active", "trialing", "past_due"].includes(ws?.plan_status);
+function BadgeBingoo({ app, appel, agir, busy, mb }) {
+  const [sans, setSans] = useState(!!app.spec?.sans_badge);
+  return (
+    <div className="mb-5 rounded-xl border border-white/10 p-3.5 max-w-2xl">
+      <p className="text-[14px] font-semibold">Badge « Built by Bingoo! »</p>
+      {mb ? (
+        <label className="mt-2 flex items-center gap-2 text-[13.5px]"><input type="checkbox" checked={sans} disabled={!!busy} onChange={(e) => { const v = e.target.checked; agir("badge", async () => { await appel("badge", { sans: v }); setSans(v); }, v ? "Badge retiré" : "Badge remis"); }} />Retirer le badge de mes pages en ligne</label>
+      ) : (
+        <p className="mt-1 text-[13px] text-white/60">Il s'affiche en bas de tes pages en ligne. Pour le retirer et mettre ton {app.spec?.type === "site" ? "site" : "SaaS"} sur ton propre nom de domaine, passe à l'offre <b className="text-white">Lancer Pro</b>. <a href="#/abonnement?formule=entrepreneur" className="font-semibold text-[#D9F96B] underline underline-offset-2">Voir l'offre</a></p>
+      )}
+    </div>
+  );
+}
 function OngletDomaine({ app, appel, agir, busy }) {
+  const { ws } = useWs();
+  const mb = aMarqueBlanche(ws);
+  return <><BadgeBingoo app={app} appel={appel} agir={agir} busy={busy} mb={mb} />{mb || app.domaine ? <OngletDomaineInterne app={app} appel={appel} agir={agir} busy={busy} /> : (
+    <div className="max-w-xl"><Explication>Ton {app.spec?.type === "site" ? "site" : "SaaS"} sur ton adresse, par exemple monsite.fr : c'est compris dans l'abonnement Pro, avec le retrait du badge.</Explication>
+      <a href="#/abonnement?formule=entrepreneur" className="mt-3 inline-block rounded-lg bg-accent px-3.5 py-2 text-[13px] font-bold hover:bg-accent-dark">Passer à Entrepreneur</a></div>
+  )}</>;
+}
+function OngletDomaineInterne({ app, appel, agir, busy }) {
   const [dom, setDom] = useState("");
   const [dns, setDns] = useState(null);
   const [reg, setReg] = useState(null);
   useEffect(() => { if (app.domaine && app.domaine_statut !== "ok") appel("domaine-verifier").then((r) => { setDns(r.dns); setReg(r.registraire); }, () => {}); }, [app.domaine]); // eslint-disable-line react-hooks/exhaustive-deps
   return app.domaine ? (
     <div className="max-w-2xl">
-      <p className="text-[14px]"><b>{app.domaine}</b> <span className={cx("ml-1 rounded px-1.5 py-0.5 text-[11px] font-bold", app.domaine_statut === "ok" ? "bg-[#15803D]/30 text-[#86EFAC]" : "bg-[#F6A06B]/25 text-[#F6A06B]")}>{app.domaine_statut === "ok" ? "EN LIGNE" : "EN ATTENTE DU DNS"}</span></p>
+      <EtapesDomaine etape={app.domaine_statut === "ok" ? 4 : 3} />
+      <p className="text-[14px]"><b>{app.domaine}</b> <span className={cx("ml-1 rounded px-1.5 py-0.5 text-[11px] font-bold", app.domaine_statut === "ok" ? "bg-[#15803D]/30 text-[#86EFAC]" : "bg-[#D9F96B]/25 text-[#D9F96B]")}>{app.domaine_statut === "ok" ? "EN LIGNE" : "EN ATTENTE DU DNS"}</span></p>
       {app.domaine_statut !== "ok" && dns && <>
         <p className="mt-2 text-[12.5px] text-white/60">{reg?.nom ? <>Ton domaine est chez <b className="text-white">{reg.nom}</b>. Ouvre ses réglages DNS et ajoute ces lignes :</> : "Chez ton registraire (OVH, Gandi, IONOS…), ajoute ces lignes :"}</p>
         {reg?.lien && <a href={reg.lien} target="_blank" rel="noreferrer" className="mt-2 inline-block rounded-lg bg-accent px-3.5 py-2 text-[13px] font-bold hover:bg-accent-dark">Ouvrir les DNS chez {reg.nom} ↗</a>}
@@ -2300,9 +2782,33 @@ function OngletDomaine({ app, appel, agir, busy }) {
     </div>
   ) : (
     <div className="space-y-2.5 max-w-xl">
+      <EtapesDomaine etape={1} />
       <Explication>Ton SaaS sur ton adresse, par exemple monsaas.fr ou app.monsaas.fr. Achète le domaine chez un registraire, puis indique-le ici. Tes articles seront aussi sur monsaas.fr/blog.</Explication>
       <div className="flex gap-2"><input value={dom} onChange={(e) => setDom(e.target.value)} placeholder="monsaas.fr" className={champSombre} /><button disabled={!!busy || !/\./.test(dom)} onClick={() => agir("dom", async () => { const r = await appel("domaine", { domaine: dom.trim() }); setDns(r.dns); setReg(r.registraire); }, "Domaine ajouté : il reste à régler le DNS")} className={btnAccent}>{busy === "dom" ? "Ajout…" : "Utiliser ce domaine"}</button></div>
     </div>
+  );
+}
+
+// Le nom de domaine pas à pas (clients Pro) : où en est le membre, et quoi faire maintenant
+function EtapesDomaine({ etape }) {
+  const E = [
+    ["Achète ton nom", <>Chez OVH, Gandi ou IONOS, environ 10 € par an : <a href="https://www.ovhcloud.com/fr/domains/" target="_blank" rel="noreferrer" className="underline">OVH</a> · <a href="https://www.gandi.net/fr/domain" target="_blank" rel="noreferrer" className="underline">Gandi</a> · <a href="https://www.ionos.fr/domaine/noms-de-domaine" target="_blank" rel="noreferrer" className="underline">IONOS</a></>],
+    ["Écris-le ici", "Par exemple monsite.fr. Bingoo! te donne alors les lignes à ajouter."],
+    ["Ajoute les lignes chez ton registraire", "Un copier-coller dans ses réglages DNS. Bingoo! vérifie toutes les heures et t'écrit quand c'est prêt."],
+    ["En ligne sur ton nom", "Ton site répond sur ton adresse, avec le cadenas https."],
+  ];
+  return (
+    <ol className="mb-4 space-y-2">
+      {E.map(([t, d], i) => {
+        const n = i + 1, fait = n < etape || etape === 4, encours = n === etape && etape !== 4;
+        return (
+          <li key={t} className={cx("flex gap-3 rounded-xl border p-3", encours ? "border-[#D9F96B]/60 bg-[#D9F96B]/10" : "border-white/10 bg-white/[.03]")}>
+            <span className={cx("grid h-6 w-6 shrink-0 place-items-center rounded-full text-[12px] font-bold", fait ? "bg-[#15803D] text-white" : encours ? "bg-[#D9F96B] text-[#0B1B33]" : "bg-white/10 text-white/60")}>{fait ? "✓" : n}</span>
+            <div><p className={cx("text-[13.5px] font-semibold", !fait && !encours && "text-white/60")}>{t}</p>{(encours || (n === 1 && etape <= 2)) && <p className="mt-0.5 text-[12.5px] text-white/65">{d}</p>}</div>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -2340,17 +2846,17 @@ function OngletIA({ app, appel, agir, busy }) {
   const pct = Math.min(100, Math.round((e.mois / Math.max(1, e.inclus)) * 100));
   return (
     <div className="space-y-3 max-w-xl">
-      <Explication>Ton SaaS a un assistant IA intégré (rédiger, résumer, analyser). Ta formule inclut {e.inclus.toLocaleString("fr-FR")} réponses par mois, pour toutes tes applications. Au-delà, branche ta propre clé Anthropic : les réponses te sont alors facturées directement par Anthropic, sans limite de Bingoo!.</Explication>
+      <Explication>Ton SaaS a un assistant intégré (rédiger, résumer, analyser). Ta formule inclut {e.inclus.toLocaleString("fr-FR")} réponses par mois, pour toutes tes applications. Au-delà, branche ta propre clé Anthropic : les réponses te sont alors facturées directement par Anthropic, sans limite de Bingoo!.</Explication>
       {!e.cle && (
         <div>
           <p className="text-[13.5px]">Ce mois-ci : <b>{e.mois.toLocaleString("fr-FR")}</b> / {e.inclus.toLocaleString("fr-FR")} réponses</p>
-          <div className="mt-1.5 h-2 rounded-full bg-white/10 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${pct}%`, background: pct >= 90 ? "#F87171" : "#F6A06B" }} /></div>
+          <div className="mt-1.5 h-2 rounded-full bg-white/10 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${pct}%`, background: pct >= 90 ? "#F87171" : "#D9F96B" }} /></div>
         </div>
       )}
       {e.cle ? (
         <div className="flex flex-wrap items-center gap-2 text-[13.5px]"><span>Clé branchée : <b className="font-mono">{e.cle}</b> · {e.mois.toLocaleString("fr-FR")} réponses ce mois-ci</span><button disabled={!!busy} onClick={() => agir("ia", async () => { await appel("ia-cle", { cle: "" }); await charger(); }, "Clé retirée : retour au quota inclus")} className={btnSombre}>Retirer</button></div>
       ) : (
-        <div className="flex gap-2"><input type="password" autoComplete="off" value={cle} onChange={(x) => setCle(x.target.value)} placeholder="sk-ant-…" className={champSombre} /><button disabled={!!busy || cle.length < 20} onClick={() => agir("ia", async () => { await appel("ia-cle", { cle }); setCle(""); await charger(); }, "Clé branchée")} className={btnAccent}>{busy === "ia" ? "Vérification…" : "Brancher"}</button></div>
+        <div className="flex gap-2"><input type="password" name="cle-outil" autoComplete="new-password" data-1p-ignore="true" data-lpignore="true" value={cle} onChange={(x) => setCle(x.target.value)} placeholder="sk-ant-…" className={champSombre} /><button disabled={!!busy || cle.length < 20} onClick={() => agir("ia", async () => { await appel("ia-cle", { cle }); setCle(""); await charger(); }, "Clé branchée")} className={btnAccent}>{busy === "ia" ? "Vérification…" : "Brancher"}</button></div>
       )}
       <p className="text-[12px] text-white/45">Crée une clé sur console.anthropic.com (rubrique API Keys). Elle est gardée côté serveur et n'est jamais affichée en entier.</p>
     </div>
@@ -2400,20 +2906,12 @@ function OngletMonde({ app, appel, agir, busy }) {
 }
 
 // 10. L'app sur téléphone : QR code pour l'ouvrir, icône, raccourcis, installation sur Android, iPhone et ordinateur
-function QR({ texte, taille = 168 }) {
-  const svg = useMemo(() => { const q = qrcode(0, "M"); q.addData(texte); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); }, [texte]);
-  return <div className="rounded-xl bg-white p-2" style={{ width: taille, height: taille }} dangerouslySetInnerHTML={{ __html: svg }} />;
-}
 function OngletMobile({ app }) {
-  const dom = app.domaine_statut === "ok" ? app.domaine : null;
-  const lien = lienApp(app.slug, dom);
   const ecrans = (app.spec.ecrans ?? []).filter((e) => e.code).slice(0, 4);
+  const { ws } = useWs();
   return (
-    <div className="grid lg:grid-cols-[auto_1fr] gap-5 items-start">
-      <div className="flex flex-col items-center gap-2">
-        <QR texte={lien} />
-        <p className="text-[12px] text-white/55 text-center">Scanne avec ton téléphone<br />pour ouvrir {app.spec.nom}</p>
-      </div>
+    <div className="space-y-5">
+      <AppTelephone app={app} wsId={ws?.id} sombre />
       <div className="space-y-4">
         <Explication>{app.spec.nom} s'installe comme une vraie application, sur téléphone et sur ordinateur : son icône sur l'écran d'accueil, en plein écran, sans passer par l'App Store ni le Play Store. Tes clients n'ont rien à télécharger.</Explication>
         <div className="flex items-center gap-4">
@@ -2431,13 +2929,43 @@ function OngletMobile({ app }) {
 }
 
 // Le code
-function OngletCode({ app }) {
+function OngletCode({ app, appel, onChange }) {
+  const toast = useToast();
   const pay = app.paiement ?? {};
   const dom = app.domaine_statut === "ok" ? app.domaine : null;
+  const args = { spec: app.spec, slug: app.slug, api: API, lien: lienApp(app.slug, dom), paiement: { actif: !!pay.actif, essai_jours: pay.essai_jours ?? 14 } };
+  const [gh, setGh] = useState(app.github ?? null), [depot, setDepot] = useState(""), [jeton, setJeton] = useState(""), [busy, setBusy] = useState("");
+  const faire = async (k, f) => { setBusy(k); try { await f(); } catch (x) { toast(x.message, "bad"); } finally { setBusy(""); } };
+  const envoyer = () => faire("e", async () => { const { fichiersCode } = await import("../lib/appExport"); const r = await appel("github-envoyer", { fichiers: fichiersCode(args) }); setGh(r.github); toast(r.inchange ? "Rien de nouveau : ton dépôt est déjà à jour" : "Code envoyé sur GitHub"); onChange?.(); });
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4">
-      <Explication>Tout ton SaaS dans un dossier : l'application prête à héberger, le code de chaque écran, tes données et leur schéma PostgreSQL, et un mode d'emploi. Il est à toi.</Explication>
-      <button onClick={async () => { const { telechargerCode } = await import("../lib/appExport"); telechargerCode({ spec: app.spec, slug: app.slug, api: API, lien: lienApp(app.slug, dom), paiement: { actif: !!pay.actif, essai_jours: pay.essai_jours ?? 14 } }); }} className="rounded-xl bg-white text-ink px-5 py-2.5 text-[14px] font-bold hover:bg-white/90">Télécharger le code (.zip)</button>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <Explication>Tout ton projet dans un dossier : l'application prête à héberger, le code de chaque écran, tes données et leur schéma PostgreSQL, et un mode d'emploi. Il est à toi.</Explication>
+        <button onClick={async () => { const { telechargerCode } = await import("../lib/appExport"); telechargerCode(args); }} className="rounded-xl bg-white px-4 py-2 text-[13.5px] font-semibold !text-[#1A1A1A] hover:bg-white/90">Télécharger le code</button>
+      </div>
+      <div className="border-t border-white/10 pt-5">
+        <p className="text-[15px] font-bold">Ton code sur GitHub</p>
+        <p className="mt-1 text-[13.5px] text-white/65">Bingoo! envoie le code de ton projet sur ton dépôt GitHub, un commit à chaque envoi : tu gardes l'historique et tu peux y faire travailler un développeur. L'envoi va de Bingoo! vers GitHub ; ce qui est modifié sur GitHub ne revient pas dans Bingoo!.</p>
+        {gh?.depot ? (
+          <div className="mt-3 rounded-xl border border-white/10 bg-white/[.04] p-3.5">
+            <p className="text-[14px] font-semibold">github.com/{gh.depot} <span className="font-normal text-white/50">· branche {gh.branche}</span></p>
+            {gh.dernier ? <p className="mt-0.5 text-[12.5px] text-white/55">Dernier envoi le {new Date(gh.dernier.at).toLocaleString("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })} · <a href={gh.dernier.url} target="_blank" rel="noreferrer" className="underline">voir le commit</a></p> : <p className="mt-0.5 text-[12.5px] text-white/55">Rien d'envoyé pour l'instant.</p>}
+            <div className="mt-2.5 flex gap-2 text-[13px] font-semibold">
+              <button disabled={!!busy} onClick={envoyer} className="rounded-lg bg-[#1765E8] px-3.5 py-1.5 !text-white hover:brightness-110 disabled:opacity-50">{busy === "e" ? "Envoi…" : "Envoyer la version actuelle"}</button>
+              <button disabled={!!busy} onClick={() => faire("d", async () => { await appel("github-debrancher"); setGh(null); })} className="rounded-lg px-3 py-1.5 text-white/60 hover:text-white">Débrancher</button>
+            </div>
+          </div>
+        ) : (
+          <div className="mt-3 max-w-xl rounded-xl border border-white/10 bg-white/[.04] p-3.5">
+            <label className="text-[13px] font-semibold" htmlFor="gh-depot">Ton dépôt</label>
+            <input id="gh-depot" name="gh-depot" autoComplete="off" value={depot} onChange={(e) => setDepot(e.target.value)} placeholder="ton-compte/mon-projet" className={cx(champSombre, "mt-1.5")} />
+            <label className="mt-3 block text-[13px] font-semibold" htmlFor="gh-jeton">Jeton d'accès à ce dépôt</label>
+            <input id="gh-jeton" name="gh-jeton" type="text" autoComplete="off" spellCheck={false} data-1p-ignore data-lpignore="true" style={{ WebkitTextSecurity: "disc" }} value={jeton} onChange={(e) => setJeton(e.target.value)} placeholder="github_pat_…" className={cx(champSombre, "mt-1.5")} />
+            <p className="mt-1.5 text-[12px] text-white/45">Jamais ton mot de passe. Sur GitHub : Settings › Developer settings › Fine-grained tokens › Generate new token, limité à ce seul dépôt, avec le droit « Contents : Read and write ». Bingoo! le range côté serveur et ne l'affiche plus.</p>
+            <button disabled={!!busy || !depot.trim() || !jeton.trim()} onClick={() => faire("b", async () => { const r = await appel("github-brancher", { depot: depot.trim(), jeton: jeton.trim() }); setGh(r.github); setJeton(""); toast("Dépôt branché : tu peux envoyer ton code"); })} className="mt-3 rounded-xl bg-[#1765E8] px-4 py-2 text-[13.5px] font-semibold !text-white hover:brightness-110 disabled:opacity-50">{busy === "b" ? "Vérification…" : "Brancher mon dépôt"}</button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -2784,13 +3312,18 @@ const lirePar = () => { try { return JSON.parse(localStorage.getItem("bingoo-par
 // Les personnes déjà venues avant ce mode ne le voient pas
 export const guideActif = () => { try { return localStorage.getItem("bingoo-guide") !== "fini" && !lirePar()?.fini && (localStorage.getItem("bingoo-guide") === "en_cours" || !localStorage.getItem("bingoo-parcours-vu")); } catch { return false; } };
 const finirGuide = () => { try { localStorage.setItem("bingoo-guide", "fini"); } catch { /* stockage indisponible */ } };
-const paramsDe = (r) => ({ continent: r.continent || null, langue: r.langue || null, categories: r.secteurs, canaux: r.canaux, refus: [...new Set([...(r.refus ?? []).filter((v) => !(r.canaux ?? []).includes(REFUS_CONTRAIRE[v])), ...(r.budget === "zero" ? ["pub"] : [])])], audience: r.audience || null, profil: r.profil ?? "aucun", ambition: ambitionDe(r), temps: r.temps ?? "moyen", metier: null, objectif: r.objectif != null ? Math.round(r.objectif * 1.08) : null });
+const paramsDe = (r) => ({ continent: r.continent || null, langue: r.langue || null, categories: r.secteurs, canaux: r.canaux, refus: [...new Set([...(r.refus ?? []).filter((v) => !(r.canaux ?? []).includes(REFUS_CONTRAIRE[v])), ...(r.budget === "zero" ? ["pub"] : [])])], audience: r.audience || null, profil: r.profil ?? "aucun", ambition: ambitionDe(r), temps: r.temps ?? "moyen", metier: r.idee || null, objectif: r.objectif != null ? Math.round(r.objectif * 1.08) : null });
 export function TrouveTonSaas() {
   const { ws, session, reload } = useWs();
   const avant = lirePar();
   // Retour de la page de paiement sans payer : on revient directement sur ses SaaS, pas à la première question
   const annule = /paiement=annule/.test(window.location.href) && !!avant?.fini;
-  const [r, setR] = useState(() => ({ canaux: [], refus: [], secteurs: [], audience: null, ambition: null, profil: null, temps: null, ...(avant ?? {}), metier: "", etape: annule ? QUESTIONS.length : 0 }));
+  // Arrivé depuis « Écris ton idée » (page d'accueil) : l'idée oriente la recherche, et on passe directement aux questions
+  const [idee] = useState(() => { try { const x = JSON.parse(localStorage.getItem("bingoo-idee") ?? "null"); return x?.texte && Date.now() - (x.at ?? 0) < 7 * 86400e3 ? x : null; } catch { return null; } });
+  const [r, setR] = useState(() => ({ canaux: [], refus: [], secteurs: [], audience: null, ambition: null, profil: null, temps: null, ...(avant ?? {}), ...(idee ? { idee: idee.texte, ...(!avant?.fini ? { but: "lancer" } : {}) } : {}), metier: "", etape: annule ? QUESTIONS.length : 0 }));
+  // Chaque nouvelle question s'affiche depuis le haut (sinon la page reste défilée, surtout sur mobile)
+  const etapeVue = useRef(null);
+  useEffect(() => { if (etapeVue.current !== null && etapeVue.current !== r.etape) { try { window.scrollTo({ top: 0, behavior: "smooth" }); document.querySelector("main")?.scrollTo?.({ top: 0, behavior: "smooth" }); } catch (_) { /* rien */ } } etapeVue.current = r.etape; }, [r.etape]);
   const [res, setRes] = useState(null);
   const [ap, setAp] = useState(null);
   const [planVu, setPlanVu] = useState(annule);
@@ -2840,6 +3373,7 @@ export function TrouveTonSaas() {
   ].filter(Boolean);
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
+      {idee && <div className="relative z-[2] mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-accent/25 bg-accent-soft/40 px-4 py-3 text-[14.5px]"><span className="font-bold text-accent-dark">Ton idée{idee.type === "app" ? " d'app" : idee.type === "site" ? " de site" : " de SaaS"}</span><span className="min-w-0 flex-1 italic">« {idee.texte} »</span><span className="text-[13px] text-ink-soft">Bingoo! cherche ce qui encaisse déjà sur ce créneau, puis construit ta version.</span></div>}
       {!fini && r.etape === 0 && !r.but && !avant?.fini ? (
         <div className="mx-auto max-w-4xl pt-6 pb-16">
           <p className="text-[13px] font-bold uppercase tracking-[.18em] text-accent-dark">30 secondes chrono</p>
@@ -2856,7 +3390,7 @@ export function TrouveTonSaas() {
               if (invite) return demanderCompte("Crée ton compte gratuit pour explorer les SaaS qui marchent.");
               navT(k === "verifier" ? "/explorer/chiffres" : "/explorer");
             }} className="group flex flex-col overflow-hidden rounded-3xl border border-line bg-white text-left shadow-[0_1px_2px_rgba(16,24,40,.04)] transition hover:-translate-y-0.5 hover:shadow-[0_20px_40px_-28px_rgba(21,23,42,.45)]">
-              <span className="block h-36 border-b border-line bg-paper/70 p-4"><ApercuBut k={k} stats={statsSect} /></span>
+              <span className="flex h-36 w-full self-stretch items-center justify-center border-b border-line bg-paper/70 p-4"><ApercuBut k={k} stats={statsSect} /></span>
               <span className="flex items-start gap-4 p-5">
               <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-accent to-[#F08A4B] text-white shadow-[0_10px_24px_-12px_rgba(224,83,31,.8)] [&_svg]:h-6 [&_svg]:w-6">{IC[ic]}</span>
               <span className="min-w-0 flex-1"><span className="block font-bold text-[18px] leading-tight">{l}</span><span className="mt-1 block text-[14.5px] leading-snug text-ink-soft">{d}</span></span>
@@ -2869,7 +3403,7 @@ export function TrouveTonSaas() {
         <div className="relative -mx-4 sm:-mx-6 -mt-8 px-4 sm:px-6 pt-10 pb-16 overflow-hidden">
           <div className="pointer-events-none absolute inset-0" style={{ WebkitMaskImage: "linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent)", maskImage: "linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent)" }} aria-hidden>
             <div className="fx-grille" />
-            <span className="fx-aurore h-[260px] w-[260px] bg-[#F6A06B] left-[8%] top-10" />
+            <span className="fx-aurore h-[260px] w-[260px] bg-[#D9F96B] left-[8%] top-10" />
             <span className="fx-aurore h-[240px] w-[240px] bg-[#9B6BFF] right-[8%] top-40" style={{ animationDelay: "-6s" }} />
           </div>
           <div className="relative z-[1] mx-auto max-w-6xl lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10 lg:items-start">
@@ -2880,7 +3414,7 @@ export function TrouveTonSaas() {
               {avant?.fini && r.etape === 0 ? <button onClick={() => aller({ ...r, etape: QUESTIONS.length })} className="font-semibold text-accent-dark hover:underline">Mes derniers résultats</button> : <span />}
             </div>
             <div className="mt-3 h-1.5 rounded-full bg-black/[.06] overflow-hidden"><div className="h-full rounded-full bg-gradient-to-r from-accent via-[#F08A4B] to-[#9B6BFF] transition-all duration-500" style={{ width: `${((r.etape + 1) / QUESTIONS.length) * 100}%` }} /></div>
-            {ap && <div className="lg:hidden mt-4 flex items-center gap-3 rounded-2xl border border-line bg-white px-4 py-2.5" aria-live="polite"><span className="text-[22px] font-black tnum" style={HF}>{Number(ap.n ?? 0).toLocaleString("fr-FR")}</span><span className="text-[13px] leading-tight text-ink-soft">SaaS au revenu vérifié pour toi{ap.mediane ? <> · médiane <b className="text-ink">{dollar(ap.mediane)}</b>/mois</> : ""}</span><span className="ml-auto h-2 w-2 shrink-0 rounded-full bg-good" /></div>}
+            {ap && <div className="lg:hidden mt-4 flex items-center gap-3 rounded-2xl border border-line bg-white px-4 py-2.5" aria-live="polite"><span className="text-[13px] leading-tight text-ink-soft">Tes SaaS au revenu vérifié, triés par revenu{ap.mediane ? <> · médiane <b className="text-ink">{dollar(ap.mediane)}</b>/mois</> : ""}</span><span className="ml-auto h-2 w-2 shrink-0 rounded-full bg-good" /></div>}
             <div key={r.etape} className="land-in">
               <p className="mt-10 lg:mt-12 text-[13px] font-bold uppercase tracking-[.18em] text-accent-dark">{SURTITRES[Q.k] ?? "Ton projet"}</p>
               <h1 className="mt-2 leading-[1.04] tracking-[-.02em]" style={{ ...HF, fontWeight: 900, fontSize: "clamp(34px, 4.2vw, 54px)" }}>{Q.q}</h1>
@@ -2968,12 +3502,8 @@ function ApercuBut({ k, stats }) {
   const nomDe = (d) => String(d ?? "").replace(/^www\./, "").split(".")[0].replace(/^./, (x) => x.toUpperCase());
   const logo = (d, cl = "h-9 w-9") => <span key={d} className={cx("grid shrink-0 place-items-center overflow-hidden rounded-xl border-2 border-white bg-white shadow-sm", cl)}><CompanyLogo name={d} url={`https://${d}`} className="h-full w-full" pad="p-1" /></span>;
   if (!c1) return null;
-  if (k === "lancer") return (
-    <span className="mx-auto block max-w-[260px] overflow-hidden rounded-xl border border-line bg-white shadow-sm">
-      <span className="flex items-center gap-1 border-b border-line px-2.5 py-1.5"><span className="h-2 w-2 rounded-full bg-[#FF5F57]" /><span className="h-2 w-2 rounded-full bg-[#FEBC2E]" /><span className="h-2 w-2 rounded-full bg-[#28C840]" /><span className="ml-2 rounded bg-paper px-2 text-[10px] text-ink-faint">tonsaas.fr</span></span>
-      <span className="block p-3"><span className="block h-2.5 w-2/3 rounded bg-ink/80" /><span className="mt-1.5 block h-2 w-5/6 rounded bg-line" /><span className="mt-2.5 inline-flex items-center gap-1 rounded-full bg-good/10 px-2 py-0.5 text-[10.5px] font-bold text-good"><span className="h-1.5 w-1.5 rounded-full bg-good" />En ligne · prêt à encaisser</span></span>
-    </span>
-  );
+  // Une vraie capture d'un SaaS construit par Bingoo! (pas de fenêtre dessinée)
+  if (k === "lancer") return <img src="/accueil/construit-fini.jpg" alt="Un SaaS construit par Bingoo!, en ligne" loading="lazy" className="mx-auto block h-full max-h-[112px] w-auto rounded-lg border border-line object-cover object-left-top shadow-sm" />;
   if (k === "idee") return (
     <span className="mx-auto flex max-w-[260px] items-center gap-3 rounded-2xl border border-line bg-white p-3 shadow-sm">{logo(c1[1].logos[0], "h-11 w-11")}<span className="min-w-0"><span className="block truncate text-[14px] font-bold">{nomDe(c1[1].logos[0])}</span><span className="block truncate text-[11px] text-ink-faint">{c1[0]}</span><span className="mt-0.5 inline-flex items-center gap-1 rounded-md bg-good/10 px-1.5 py-0.5 text-[12px] font-bold text-good"><span className="blur-[4px] select-none" aria-hidden>{dollar(c1[1].top)}</span>/mois 🔒</span></span></span>
   );
@@ -2990,15 +3520,17 @@ function PanneauDirect({ ap, r, stats }) {
   const [lead, setLead] = useState([]);
   const cats = (r.secteurs ?? []).join("|");
   useEffect(() => { supabase.rpc("saas_leaders", { p_cats: r.secteurs ?? [] }).then(({ data }) => setLead(data ?? [])); }, [cats]); // eslint-disable-line react-hooks/exhaustive-deps
-  const filtres = [r.continent && CONTINENTS[r.continent], r.objectif && `${Number(r.objectif).toLocaleString("fr-FR")} €`, r.audience === "B2B" ? "pros" : r.audience === "B2C" ? "particuliers" : null, ...(r.secteurs ?? []).map((s) => s.split(" ")[0].toLowerCase()), "rentables"].filter(Boolean);
+  // Taille de la base entière : Bingoo! passe tout au crible (plus de petit chiffre filtré qui faisait croire à une base vide)
+  const [base, setBase] = useState(null);
+  useEffect(() => { supabase.rpc("saas_stats_entete").then(({ data }) => { if (data?.total) setBase(Number(data.total) + Number(data.applis ?? 0)); }); }, []);
+  const filtres = [r.objectif && `${Number(r.objectif).toLocaleString("fr-FR")} €`, r.audience === "B2B" ? "pros" : r.audience === "B2C" ? "particuliers" : null, ...(r.secteurs ?? []).map((s) => s.split(" ")[0].toLowerCase()), "rentables"].filter(Boolean);
   const pts = (x) => (Array.isArray(x.courbe) ? x.courbe : []).filter((p) => p.m !== new Date().toISOString().slice(0, 7)).slice(-8).map((p) => ({ n: Number(p.v) || 0 }));
   const flou = <span className="select-none rounded-md bg-good/10 px-2 py-0.5 text-[12px] font-bold text-good blur-[4px]" aria-hidden>12,4 k$/mois</span>;
   const [premier, ...autres] = lead;
   return (
     <aside className="hidden lg:block sticky top-20 mt-24 overflow-hidden rounded-[28px] border border-line bg-white shadow-[0_40px_80px_-50px_rgba(21,23,42,.55)]" aria-live="polite">
       <div className="flex flex-wrap items-center gap-1.5 border-b border-line px-5 py-4"><svg viewBox="0 0 24 24" className="h-4.5 w-4.5 text-ink-faint" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>{filtres.map((f) => <span key={f} className="rounded-lg bg-accent-soft px-2 py-1 text-[13px] font-semibold text-accent-dark">{f}</span>)}<span className="h-4 w-px animate-pulse bg-ink-faint" /></div>
-      <div className="px-5 pt-4">{ap && !ap.n && marche ? <><p className="flex items-baseline gap-2"><span className="text-[34px] font-black leading-none tnum" style={HF}>{marche.toLocaleString("fr-FR")}</span><span className="text-[14px] text-ink-soft">SaaS rentables dans ton domaine</span></p><p className="mt-1 text-[12.5px] text-ink-faint">Aucun ne colle encore à toutes tes réponses : élargis un critère pour en voir.</p></>
-        : <p className="flex items-baseline gap-2"><span className="text-[34px] font-black leading-none tnum" style={HF}>{ap ? Number(ap.n ?? 0).toLocaleString("fr-FR") : "…"}</span><span className="text-[14px] text-ink-soft">SaaS pour toi, triés par revenu</span></p>}</div>
+      <div className="px-5 pt-4"><p className="flex items-baseline gap-2"><span className="text-[34px] font-black leading-none tnum" style={HF}>{base ? base.toLocaleString("fr-FR") : "…"}</span><span className="text-[14px] text-ink-soft">SaaS passés au crible pour toi</span></p><p className="mt-1 text-[12.5px] text-ink-faint">Tes résultats sont triés par revenu. Bingoo! construit ta version de celui que tu choisis.</p></div>
       {premier && <div className="mx-4 mt-3 rounded-2xl bg-paper p-4"><p className="text-[11px] font-bold uppercase tracking-[.16em] text-ink-faint">{(r.secteurs ?? []).length ? "Meilleur de ton domaine" : "Meilleur résultat"}</p>
         <div className="mt-2 flex items-center gap-2.5"><CompanyLogo name={premier.nom} url={`https://${premier.domaine}`} className="h-9 w-9 shrink-0" pad="p-1" /><p className="min-w-0 flex-1 truncate font-bold text-[15.5px]">{premier.nom}</p></div>
         <div className="mt-2 flex items-end justify-between gap-3">{flou}<div className="w-32">{pts(premier).length > 2 && <Sparkline pts={pts(premier)} h={40} />}</div></div></div>}
@@ -3013,13 +3545,13 @@ function PreuveDirecte({ ap }) {
   const e = ap.exemple;
   return (
     <div className="mt-8 rounded-2xl border border-line bg-white px-5 py-4" aria-live="polite">
-      <p className="text-[15px]"><b className="tnum text-[18px]" style={HF}>{Number(ap.n).toLocaleString("fr-FR")}</b> SaaS au revenu vérifié collent déjà à tes réponses{ap.mediane ? <>, avec un revenu médian de <b className="tnum">{dollar(ap.mediane)}</b> par mois</> : null}.{ap.tendance ? <> Dont <b className="tnum">{Number(ap.tendance).toLocaleString("fr-FR")}</b> en tendance : leur revenu monte ce mois-ci.</> : null}</p>
+      <p className="text-[15px]">Des SaaS au revenu vérifié collent déjà à tes réponses{ap.mediane ? <>, avec un revenu médian de <b className="tnum">{dollar(ap.mediane)}</b> par mois</> : null}.{ap.tendance ? <> Plusieurs sont en tendance : leur revenu monte ce mois-ci.</> : null}</p>
       {e && <p className="mt-1.5 text-[13.5px] text-ink-soft">Le plus gros d'entre eux encaisse <b className="text-ink">{dollar(e.mrr)}</b> par mois{e.croissance ? `, ${pct30(e.croissance)} en 30 jours` : ""}.</p>}
       {ap.tests >= 50 && <p className="mt-1 text-[12.5px] text-ink-faint">{Number(ap.tests).toLocaleString("fr-FR")} personnes ont déjà fait ce parcours.</p>}
     </div>
   );
 }
-export const estPaye = (ws) => ws?.plan === "fondateur" || (["explorer", "explorer_pro", "business", "solo", "pro"].includes(ws?.plan) && ["active", "trialing", "past_due"].includes(ws?.plan_status));
+export const estPaye = (ws) => ws?.plan === "fondateur" || (["explorer", "explorer_pro", "lancer_pro", "business", "solo", "pro", "student", "entrepreneur", "biz", "max"].includes(ws?.plan) && ["active", "trialing", "past_due"].includes(ws?.plan_status));
 // Avant paiement : le premier SaaS en clair (la preuve), les deux autres, le plan et le prompt une fois l'abonnement réglé.
 // Le serveur n'envoie que le premier tant que rien n'est payé : les cartes floutées sont factices.
 // La jauge du revenu espéré : glisser, voir le chiffre et ce qu'il représente en clients
@@ -3034,7 +3566,7 @@ function Jauge({ valeur, onChange }) {
       <p className="mt-2 text-[52px] sm:text-[64px] font-black leading-none tracking-tight tnum fx-texte" style={HF}>{valeur.toLocaleString("fr-FR")} €</p>
       <p className="mt-1 text-[14px] text-ink-soft">par mois</p>
       <input type="range" min={OBJ_MIN} max={OBJ_MAX} step={500} value={valeur} onChange={(e) => onChange(Number(e.target.value))} aria-label="Revenu espéré par mois"
-        className="jauge mt-8 w-full" style={{ background: `linear-gradient(90deg, #E0531F, #9B6BFF ${pct}%, #ECEAE4 ${pct}%)` }} />
+        className="jauge mt-8 w-full" style={{ background: `linear-gradient(90deg, #1765E8, #9B6BFF ${pct}%, #ECEAE4 ${pct}%)` }} />
       <div className="mt-2 flex justify-between text-[12px] text-ink-faint tnum"><span>{OBJ_MIN.toLocaleString("fr-FR")} €</span><span>{OBJ_MAX.toLocaleString("fr-FR")} € et plus</span></div>
       <p className="mt-6 rounded-2xl bg-paper px-4 py-3 text-[14.5px]">Au prix d'entrée médian d'un SaaS (17 € par mois), c'est environ <b className="tnum">{clients.toLocaleString("fr-FR")} clients</b>. Un repère, pas une promesse.</p>
     </div>
@@ -3090,11 +3622,11 @@ function PlanChiffre({ r, ap, onSuite }) {
   );
 }
 const CLE_CHOIX = "bingoo-choix";
-// « Lancer celui-ci » avant paiement : on garde le SaaS choisi (son rang) et on file au paiement de la formule Lancer
+// « Lancer celui-ci » avant paiement : on garde le SaaS choisi (son rang) et on file au paiement de la formule Essentiel
 async function lancerApresPaiement({ periode, invite, ws, nav }) {
   if (invite) return demanderCompte("Crée ton compte : tu arrives ensuite directement au paiement, et ton SaaS s'ouvre dès qu'il est reçu.");
-  try { const { url } = await fn("billing-checkout", { workspace_id: ws.id, plan: "explorer_pro", periode, retour: "revelation" }); if (url) { window.location.href = url; return; } } catch { /* paiement pas encore ouvert : on passe par la page Abonnement */ }
-  nav(`/abonnement?formule=explorer_pro&periode=${periode}`);
+  try { const { url } = await fn("billing-checkout", { workspace_id: ws.id, plan: "entrepreneur", periode: "mois", retour: "revelation" }); if (url) { window.location.href = url; return; } } catch { /* paiement pas encore ouvert : on passe par la page Abonnement */ }
+  nav(`/abonnement?formule=entrepreneur&periode=mois`);
 }
 const Cadenas = ({ className = "h-3.5 w-3.5" }) => <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>;
 // Avant paiement : les SaaS à succès qui collent aux réponses, avec leurs vrais chiffres, mais sans leur nom ni ce qui permet de les reproduire.
@@ -3190,7 +3722,7 @@ function Debloquer({ total, tendance, mediane, invite, r }) {
   const bandeau = (
     <div className="mt-8 fx-halo rounded-3xl"><div className="rounded-3xl bg-white p-5 sm:p-7 flex flex-wrap items-center gap-5">
       <div className="flex-1 min-w-[260px]">
-        <h2 className="text-[22px] sm:text-[26px] font-black leading-tight" style={HF}>{`${Number(total || liste?.length || 0).toLocaleString("fr-FR")} SaaS à succès pour toi`}</h2>
+        <h2 className="text-[22px] sm:text-[26px] font-black leading-tight" style={HF}>Tes SaaS à succès, prêts à être lancés</h2>
         <p className="mt-1.5 text-[14.5px] text-ink-soft">{total ? <>Bingoo! a trouvé <b className="text-ink">{Number(total).toLocaleString("fr-FR")}</b> SaaS au revenu vérifié qui collent à tes réponses{tendance ? <>, dont <b className="text-ink">{Number(tendance).toLocaleString("fr-FR")}</b> en tendance</> : null}{mediane ? <>, revenu médian {dollar(mediane)} par mois</> : null}. </> : null}Leur nom, leur fiche, ta version, ton plan et tes premiers clients s'affichent dès ton paiement reçu.</p>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -3274,7 +3806,10 @@ function Paquet({ res, r }) {
           {ANGLES.map(([k, l]) => <button key={k} onClick={() => setForces({ ...forces, [s.domaine]: k })} className={cx("rounded-full border px-3 py-1.5 text-[13px] font-medium", a.type === k ? "bg-ink text-white border-ink" : "bg-white border-line hover:border-ink-faint")}>{l}</button>)}
           {a.type === "metier" && <input value={metierLibre} onChange={(e) => setMetierLibre(e.target.value.slice(0, 60))} placeholder="Quel métier ?" className="rounded-full border border-line bg-white px-3 py-1.5 text-[13px] outline-none focus:border-ink w-44" />}
         </div>
-        <button onClick={() => nav(lienLancer(s, a))} className="mt-5 rounded-xl bg-accent text-white px-6 py-3.5 font-bold hover:bg-accent-dark">Bingoo! construit ma version</button>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <button onClick={() => nav(lienLancer(s, a))} className="rounded-xl bg-accent text-white px-6 py-3.5 font-bold hover:bg-accent-dark">Bingoo! construit ma version</button>
+          <button onClick={() => nav(`/explorer/connecteur?domaine=${encodeURIComponent(s.domaine)}&nom=${encodeURIComponent(s.nom ?? s.domaine)}`)} className="rounded-xl border border-ink/15 bg-white px-6 py-3.5 font-bold hover:border-ink/40">Le faire avec ChatGPT ou Claude</button>
+        </div>
       </section>
       <CommentIlSeFaitConnaitre s={s} />
       <section className="mt-6 rounded-3xl border border-line bg-white overflow-hidden">
@@ -3374,7 +3909,8 @@ export function PremiersClients({ s, a, r, app }) {
   const chargerCibles = async (refaire = false) => {
     setCbBusy(true);
     try { setCb(await fn("r/saas-cibles", { workspace_id: ws.id, domaine: s.domaine, angle: a.brief, ...(refaire ? { refaire: true } : {}) })); }
-    catch (err) { toast(err.message, "bad"); } finally { setCbBusy(false); }
+    // Préparation automatique à l'affichage : un échec (IA en pause) ne s'affiche pas en erreur, la section reste simplement à préparer
+    catch (err) { if (refaire) toast(err.message, "bad"); } finally { setCbBusy(false); }
   };
   useEffect(() => { setCb(null); chargerCibles(); }, [s.domaine, ws.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const semaine = semaineClients(s, a, r, cb);
@@ -3426,7 +3962,8 @@ export function PremiersClients({ s, a, r, app }) {
   const contactes = (pros ?? []).filter((x) => x.etat && x.etat !== "").length;
   const cibleTxt = a.type === "metier" ? a.les : "tes clients";
   // Les prospects trouvés pour toi : formules 3 mois et 12 mois (les messages, les groupes et le plan restent ouverts à tous)
-  const verrou = ws?.plan === "explorer_pro" && (ws.periode ?? "mois") === "mois";
+  // 30 nov. 2026 : compris dans Essentiel et Pro, au mois comme à l'année (la durée « 3 mois » n'existe plus)
+  const verrou = false;
   return (
     <section className="mt-6 rounded-3xl border border-line bg-white overflow-hidden">
       <div className="px-5 sm:px-7 pt-6 pb-4 border-b border-line flex flex-wrap items-end gap-4">
@@ -3709,7 +4246,7 @@ function DemandeBingoo() {
     const { data: s } = await supabase.from("saas").select("id").eq("domaine", domaine).maybeSingle();
     if (!s) return;
     const { error } = await supabase.from("saas_suivis").insert({ workspace_id: ws.id, saas_id: s.id });
-    toast(error ? "Déjà suivi" : "Suivi : alerte chaque lundi s'il bouge", error ? undefined : "good");
+    toast(error ? (/offre/i.test(error.message) ? error.message : "Déjà suivi") : "Suivi : alerte chaque lundi s'il bouge", error ? (/offre/i.test(error.message) ? "bad" : undefined) : "good");
   };
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
@@ -3737,8 +4274,8 @@ function DemandeBingoo() {
             ))}
           </div>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[13.5px] text-ink-soft">
-            <span>Tu préfères demander dans Claude ou ChatGPT ?</span>
-            <button onClick={() => nav("/explorer/connecteur")} className="font-semibold text-accent-dark hover:underline">Connecte Bingoo! à ton IA</button>
+            <span>Tu préfères demander dans ton assistant (Claude, ChatGPT, Le Chat, Gemini…) ?</span>
+            <button onClick={() => nav("/explorer/connecteur")} className="font-semibold text-accent-dark hover:underline">Connecte Bingoo! à ton assistant</button>
           </div>
         </div>
       )}
@@ -3779,88 +4316,9 @@ function DemandeBingoo() {
               </div>
             ))}</div>
           )}
-          <p className="mt-6 rounded-xl bg-paper border border-line px-4 py-3 text-[13.5px]">Tu préfères demander directement à Claude ou ChatGPT ? <button onClick={() => nav("/explorer/connecteur")} className="font-semibold underline">Connecte Bingoo! à ton IA</button> : elle répondra avec ces mêmes chiffres.</p>
+          <p className="mt-6 rounded-xl bg-paper border border-line px-4 py-3 text-[13.5px]">Tu préfères demander directement à ton assistant (Claude, ChatGPT, Le Chat, Gemini…) ? <button onClick={() => nav("/explorer/connecteur")} className="font-semibold underline">Connecte Bingoo! à ton assistant</button> : elle répondra avec ces mêmes chiffres.</p>
         </div>
       )}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------- Connecteur : Bingoo! dans Claude, ChatGPT et tout client MCP
-function Connecteur() {
-  const { ws } = useWs();
-  const toast = useToast();
-  const [cles, setCles] = useState(null);
-  const [nouvelle, setNouvelle] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const base = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/t/mcp`;
-  const charger = () => supabase.from("saas_api_cles").select("id, nom, debut, created_at, dernier_usage, appels, revoquee").eq("workspace_id", ws.id).order("created_at", { ascending: false }).then(({ data }) => setCles(data ?? []));
-  useEffect(() => { charger(); }, [ws.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [paye, setPaye] = useState(null);
-  useEffect(() => { supabase.rpc("saas_acces").then(({ data }) => setPaye(!!data)); }, [ws.id]);
-  const nav = useNavigate();
-  const { session } = useWs();
-  const creer = async () => {
-    if (estInvite(session)) return demanderCompte("Ton adresse de connecteur est rattachée à ton compte.");
-    setBusy(true);
-    const { data, error } = await supabase.rpc("saas_api_cle_creer", { ws: ws.id, p_nom: "Claude" });
-    setBusy(false);
-    if (error) return toast(error.message, "bad");
-    setNouvelle(`${base}/${data}`); charger();
-  };
-  const copier = async (t) => { try { await navigator.clipboard.writeText(t); toast("Copié", "good"); } catch { toast("Sélectionne le texte pour le copier"); } };
-  const revoquer = async (id) => { await supabase.from("saas_api_cles").update({ revoquee: true }).eq("id", id); toast("Clé révoquée : l'IA qui l'utilisait n'a plus accès", "good"); charger(); };
-  const etapes = [
-    ["Claude (site ou application)", ["Ouvre Paramètres, puis Connecteurs.", "Choisis « Ajouter un connecteur personnalisé ».", "Nomme-le Bingoo! et colle ton adresse ci-dessus.", "Dans une conversation, active Bingoo! dans le menu des outils."]],
-    ["ChatGPT", ["Ouvre Paramètres, puis Applications et connecteurs.", "Active le mode développeur dans les paramètres avancés.", "Crée un connecteur, colle ton adresse, sans authentification.", "Choisis Bingoo! dans les outils d'une conversation."]],
-    ["Claude Code ou un autre client MCP", ["Ajoute un serveur MCP en HTTP avec ton adresse.", "Avec Claude Code : claude mcp add --transport http bingoo <ton adresse>"]],
-  ];
-  return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
-      <h1 className="text-[32px] sm:text-[44px] font-black leading-[1.02] tracking-tight" style={HF}>Bingoo! dans ton Claude ou ton ChatGPT</h1>
-      <p className="mt-2 text-[15.5px] text-ink-soft max-w-2xl">Connecte Bingoo! à ton IA, puis demande-lui en une phrase : « trouve-moi 3 SaaS de facturation qui scalent en ce moment ». Elle répond avec les revenus vérifiés, la croissance, comment ils trouvent leurs clients, et peut les ajouter à tes suivis.</p>
-
-      <div className="mt-6 rounded-3xl bg-ink text-white p-6">
-        <p className="text-[18px] font-bold">1. Crée ton adresse personnelle</p>
-        <p className="text-[13.5px] text-white/65">Elle donne accès à Bingoo! en ton nom : ne la partage pas. Tu peux la révoquer à tout moment.</p>
-        {paye === false && (
-          <div className="mt-4 rounded-2xl bg-white/10 p-4 flex flex-col sm:flex-row sm:items-center gap-3">
-            <div className="flex-1 min-w-0">
-              <p className="font-bold">Offre gratuite : 20 questions par mois pour essayer</p>
-              <p className="text-[13px] text-white/70">Ton IA voit les SaaS, les niches, les applis et peut valider une idée, mais les revenus, la croissance et le trafic restent masqués. Le classement et les SaaS à vendre sont réservés aux abonnés.</p>
-            </div>
-            <button onClick={() => nav("/abonnement")} className="shrink-0 rounded-xl bg-white text-ink px-4 py-2.5 font-bold">Tout débloquer</button>
-          </div>
-        )}
-        {paye && <p className="mt-3 text-[13px] text-white/70">Ton abonnement inclut 5 000 questions par mois, avec tous les chiffres.</p>}
-        {nouvelle ? (
-          <div className="mt-4">
-            <div className="flex gap-2"><input readOnly value={nouvelle} onFocus={(e) => e.target.select()} className="flex-1 min-w-0 rounded-xl bg-white text-ink px-3 py-2.5 text-[13.5px] font-mono" /><button onClick={() => copier(nouvelle)} className="rounded-xl bg-accent px-4 py-2.5 font-semibold">Copier</button></div>
-            <p className="mt-2 text-[12.5px] text-[#FDE68A]">Copie-la maintenant : Bingoo! ne la réaffichera pas.</p>
-          </div>
-        ) : <button onClick={creer} disabled={busy} className="mt-4 rounded-xl bg-accent px-5 py-3 font-bold disabled:opacity-60">{busy ? "Création…" : paye === false ? "Créer mon adresse (essai gratuit)" : "Créer mon adresse de connecteur"}</button>}
-      </div>
-
-      <h2 className="mt-8 text-[18px] font-bold">2. Ajoute-la à ton IA</h2>
-      <div className="mt-3 grid md:grid-cols-3 gap-3">{etapes.map(([t, l]) => (
-        <div key={t} className="rounded-2xl border border-line bg-white p-5"><p className="font-bold">{t}</p><ol className="mt-2 space-y-1.5 text-[13.5px] text-ink-soft list-decimal pl-4">{l.map((x) => <li key={x}>{x}</li>)}</ol></div>
-      ))}</div>
-
-      <h2 className="mt-8 text-[18px] font-bold">3. Demande-lui</h2>
-      <div className="mt-3 flex flex-wrap gap-2">{["Trouve-moi 3 SaaS de facturation qui scalent en ce moment, avec leur revenu vérifié", "Quelles niches de SaaS grandissent le plus ce mois-ci ?", "Donne-moi la fiche complète de url2pin.com et dis-moi si je peux lancer ma version", "Quels SaaS sont à vendre pour moins de 50 000 $ ?", "Suis les 5 SaaS TikTok qui encaissent le plus"].map((x) => <button key={x} onClick={() => copier(x)} title="Copier la question" className="rounded-full border border-line bg-white px-3.5 py-1.5 text-[13.5px] text-left hover:border-ink">« {x} »</button>)}</div>
-      <p className="mt-3 text-[12.5px] text-ink-faint">Tes questions passent par ton IA : Bingoo! ne fait que lui donner les chiffres, sans coût pour toi.</p>
-
-      {cles?.length > 0 && <>
-        <h2 className="mt-8 text-[18px] font-bold">Tes adresses</h2>
-        <div className="mt-3 rounded-2xl border border-line bg-white overflow-hidden">{cles.map((k) => (
-          <div key={k.id} className="px-5 py-3 border-b border-line last:border-0 flex flex-wrap items-center gap-3 text-[14px]">
-            <span className="font-mono text-[13px]">{k.debut}…</span>
-            <span className="text-ink-faint">créée le {new Date(k.created_at).toLocaleDateString("fr-FR")}</span>
-            <span className="text-ink-faint">{k.appels} appel{k.appels > 1 ? "s" : ""}{k.dernier_usage ? `, dernier le ${new Date(k.dernier_usage).toLocaleDateString("fr-FR")}` : ""}</span>
-            {k.revoquee ? <span className="ml-auto text-bad font-semibold">Révoquée</span> : <button onClick={() => revoquer(k.id)} className="ml-auto rounded-lg border border-line px-3 py-1 text-[13px] font-semibold hover:border-bad hover:text-bad">Révoquer</button>}
-          </div>
-        ))}</div>
-      </>}
     </div>
   );
 }
@@ -3950,7 +4408,7 @@ function LigneCopier({ x }) {
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12px]">
           {canaux.map((c) => <span key={c} className="rounded-md bg-accent-soft/70 text-accent-dark px-2 py-0.5 font-medium">{c}</span>)}
           {infos.map((t) => <span key={t} className="text-ink-faint">{t}</span>)}
-          {x.constructible === false && <span className="text-ink-faint">construit en partie</span>}
+          {x.constructible === false && <span className="text-ink-faint">version adaptée</span>}
         </div>
       </div>
       <div className="hidden md:block">{pts.length > 2 && <Sparkline pts={pts} h={34} />}</div>
@@ -4369,7 +4827,7 @@ function Classement() {
   const [rows, setRows] = useState(undefined);
   useEffect(() => { setRows(undefined); supabase.rpc("saas_classement", { p_tri: tri }).then(({ data }) => setRows(data ?? [])); }, [tri]);
   const info = ONGLETS_CLASSEMENT.find((o) => o[0] === tri);
-  const vitrine = !!rows?.[0]?.vitrine;
+  const vitrine = !!rows?.some((x) => x.vitrine || x.libre);
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6">
       <p className="text-[12.5px] font-bold tracking-wider text-accent-dark">CLASSEMENT</p>
@@ -4413,7 +4871,7 @@ function Classement() {
 }
 
 // ---------------------------------------------------------------- SaaS qui s'endorment : à racheter, ou leurs clients à récupérer
-const couleurScore = (n) => n >= 60 ? "#B91C1C" : n >= 45 ? "#E0531F" : "#D97706";
+const couleurScore = (n) => n >= 60 ? "#B91C1C" : n >= 45 ? "#1765E8" : "#D97706";
 const ScoreSommeil = ({ n }) => (
   <div className="w-24 shrink-0"><div className="flex items-baseline justify-between"><span className="text-[18px] font-black tnum" style={{ color: couleurScore(n), ...HF }}>{n}</span><span className="text-[10.5px] text-ink-faint">/ 100</span></div><div className="h-1.5 rounded-full bg-paper overflow-hidden"><div className="h-full rounded-full" style={{ width: `${n}%`, background: couleurScore(n) }} /></div></div>
 );
@@ -4544,7 +5002,7 @@ function Carte() {
         <div className="absolute left-3 top-3 z-20 flex max-w-[min(420px,calc(100%-24px))] items-start gap-3 rounded-2xl bg-[#1A1340]/90 p-3 text-white shadow-lg">
           <svg viewBox="0 0 64 64" className="h-12 w-12 shrink-0" aria-hidden>
             <rect width="64" height="64" rx="14" fill="#2B1F6B" />
-            <path d="M22 50c-2-14 4-28 16-30 9-1 14 6 12 14-1 5-5 8-10 8l4 8z" fill="#E0531F" />
+            <path d="M22 50c-2-14 4-28 16-30 9-1 14 6 12 14-1 5-5 8-10 8l4 8z" fill="#1765E8" />
             <path d="M38 20c6-1 11 3 12 9l-8-2z" fill="#F6C343" />
             <path d="M50 29l7 3-7 3z" fill="#F6C343" /><circle cx="44" cy="27" r="2.6" fill="#16213A" /><circle cx="45" cy="26" r="0.9" fill="#fff" />
             <path d="M24 44c-6 2-9 8-8 13 5-2 9-6 10-11z" fill="#2F9E92" /><path d="M30 18c-1-5 2-9 6-10-1 4 0 7 2 9z" fill="#D8433A" />
@@ -4622,7 +5080,7 @@ function Comparer() {
   const lignes = [
     ["Revenu prouvé", (s) => s.succes?.preuve ? <span className={preuveFaible(s.succes) ? "text-ink-soft" : "text-[#78350F]"}>{preuveFaible(s.succes) ? "" : ""}{s.succes.preuve}</span> : "—"],
     ["Facile à lancer", (s) => s.copiable != null ? <div><b>{s.copiable}/100</b>{(s.copiable_raisons ?? []).slice(0, 3).map((r) => <div key={r} className="text-[12.5px] text-ink-soft">{r}</div>)}</div> : "—"],
-    ["Bingoo! sait le construire", (s) => s.constructible === false ? <span className="text-[#9A3412]">En partie seulement</span> : s.constructible ? <span className="text-[#15803D]">Oui</span> : "—"],
+    ["Bingoo! sait le construire", (s) => s.constructible === false ? <span className="text-[#9A3412]">Oui, version adaptée</span> : s.constructible ? <span className="text-[#15803D]">Oui</span> : "—"],
     ["Niche", (s) => s.niche ?? "—"],
     ["Catégorie", (s) => s.categorie], ["Pays", (s) => s.pays ? `${drapeau(s.pays)} ${PAYS[s.pays] ?? s.pays}` : "—"],
     ["Prix d'entrée", (s) => s.prix_entree_eur != null ? `${s.prix_entree_eur} €/mois` : usage(s) ? `À l'usage : ${usage(s)}` : s.sur_devis ? "Sur devis" : "Non affiché"],
@@ -4670,7 +5128,7 @@ function BoutonSuivre({ saasId, categorie, petit }) {
   const basculer = async () => {
     if (on) { await supabase.from("saas_suivis").delete().eq("id", on); setOn(false); toast(categorie ? `Tu ne suis plus « ${categorie} »` : "Tu ne suis plus ce SaaS"); return; }
     const { data, error } = await supabase.from("saas_suivis").insert({ workspace_id: ws.id, ...(saasId ? { saas_id: saasId } : { categorie }) }).select("id").single();
-    if (error) { toast(/Starter/.test(error.message) ? error.message : "Impossible pour l'instant, réessaie", "bad"); return; }
+    if (error) { toast(/Starter|offre/i.test(error.message) ? error.message : "Impossible pour l'instant, réessaie", "bad"); return; }
     setOn(data.id); toast(categorie ? `Tu suis « ${categorie} » : chaque lundi, ce qui a bougé` : "Suivi : chaque lundi, ce qui a bougé");
   };
   if (on === null) return null;

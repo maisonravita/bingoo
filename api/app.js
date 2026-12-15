@@ -62,12 +62,23 @@ export default async function handler(req, res) {
       res.setHeader("Content-Type", "application/xml; charset=utf-8");
       res.setHeader("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=86400");
       const url = (loc, d) => `<url><loc>${esc(loc)}</loc>${d ? `<lastmod>${String(d).slice(0, 10)}</lastmod>` : ""}</url>`;
-      return res.end(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${apps.map((a) => url(`${SITE}/p/${a.slug}`, a.maj) + (a.articles || []).map((x) => url(`${SITE}/a/${a.slug}/${x}`)).join("")).join("")}</urlset>`);
+      // Audit du 3 déc. 2026 : un SITE n'a pas de page /p/ (page de vente d'un logiciel) ; Google reçoit son vrai site
+      // (/s/<app> ou son domaine), et seulement une fois que le membre l'a publié
+      const loc = (a) => (a.site ? (a.domaine ? `https://${a.domaine}/` : `${SITE}/s/${a.slug}`) : `${SITE}/p/${a.slug}`);
+      const liste = apps.filter((a) => !a.site || a.publie);
+      return res.end(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${liste.map((a) => url(loc(a), a.maj) + (a.articles || []).map((x) => url(`${SITE}/a/${a.slug}/${x}`)).join("")).join("")}</urlset>`);
     }
     const slug = String(u.searchParams.get("app") || "").replace(/[^a-z0-9-]/g, "");
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     const pub = slug ? await rpc("saas_app_public", { p_slug: slug }) : null;
     if (!pub || pub.suspendu || !(pub.spec?.ecrans || []).length) { res.statusCode = 404; return res.end("Introuvable"); }
+    // Un site n'a pas de page de vente : /p/<app> renvoie vers le vrai site (avant, Google y lisait les textes du modèle)
+    if (pub.spec?.type === "site") {
+      res.statusCode = 301;
+      res.setHeader("Location", pub.domaine ? `https://${pub.domaine}/` : `${SITE}/s/${slug}`);
+      res.setHeader("Cache-Control", "public, s-maxage=3600");
+      return res.end();
+    }
     res.setHeader("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=86400");
     return res.end(rendu(pub));
   } catch (e) {

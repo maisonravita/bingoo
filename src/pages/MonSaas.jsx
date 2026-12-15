@@ -1,18 +1,22 @@
 // L'espace de son SaaS, une fois construit : l'accueil (chiffres et prochaine étape), l'atelier, les premiers clients,
 // la vidéo pub, les réglages et le dossier du projet.
 import { lazy, Suspense, useEffect, useState } from "react";
+import { miseAJourDuMois } from "../lib/miseAJour";
 import { Navigate, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { fn, supabase } from "../lib/supabase";
 import { useWs } from "../lib/ws";
 import { cx } from "../lib/utils";
+import { envoyerLogo, lireLogoEspace, poserLogoEspace } from "../lib/logo";
 import { Spinner, useToast } from "../components/ui";
 import { lienApp } from "../components/AppCadre";
 import { nomCanal as nomBrut } from "../lib/plan30";
 const nomCanal = (c) => { const n = nomBrut(c) ?? ""; return n.charAt(0).toUpperCase() + n.slice(1); };
 import { angleDe } from "../lib/angle";
 import { ONGLETS_APP, PremiersClients, ReglagesApp } from "./Explorer";
+import { EXEMPLES_IDEE, TYPES_IDEE, ideeAGarder, typeDe } from "./Landing";
 import { Chantier } from "./Revelation";
 import { charger } from "../lib/charger";
+import { lireProjetChoisi } from "../lib/projetChoisi";
 
 const VideoPub = lazy(() => charger(() => import("../components/VideoPub")));
 const HF = { fontFamily: "var(--font-titre)" };
@@ -24,15 +28,19 @@ function useMonSaas() {
   const { ws } = useWs();
   const [m, setM] = useState(undefined);
   const charger = async () => {
-    const { data } = await supabase.from("saas_apps").select("id, slug, spec, statut, version, domaine, domaine_statut, paiement, icones, public, projet_id, saas_projets(id, data)")
-      .eq("workspace_id", ws.id).not("statut", "in", "(remplace,retire)").order("at", { ascending: false }).limit(1);
+    // Le projet choisi dans « Mes projets », sinon le plus récent
+    const champs = "id, slug, spec, brouillon, statut, version, verif, domaine, domaine_statut, paiement, icones, public, projet_id, saas_projets(id, data)";
+    const choisi = lireProjetChoisi(ws.id);
+    let data = null;
+    if (choisi) ({ data } = await supabase.from("saas_apps").select(champs).eq("workspace_id", ws.id).eq("id", choisi).not("statut", "in", "(remplace,retire)").limit(1));
+    if (!data?.length) ({ data } = await supabase.from("saas_apps").select(champs).eq("workspace_id", ws.id).not("statut", "in", "(remplace,retire)").order("at", { ascending: false }).limit(1));
     const a = data?.[0];
     if (!a) { setM(null); return null; }
     const projet = a.saas_projets ? { id: a.saas_projets.id, ...a.saas_projets.data } : null;
-    const r = { app: a, projet, domaine: projet?.inspire?.domaine ?? null, nom: a.spec?.nom ?? projet?.nom ?? "Mon SaaS", couleur: a.spec?.couleur ?? "#E8571C" };
+    const r = { app: a, projet, domaine: projet?.inspire?.domaine ?? null, nom: a.spec?.nom ?? projet?.nom ?? "Mon projet", couleur: a.spec?.couleur ?? "#1765E8" };
     setM(r); return r;
   };
-  useEffect(() => { charger(); }, [ws.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { charger(); const f = () => charger(); window.addEventListener("bingoo-projet", f); return () => window.removeEventListener("bingoo-projet", f); }, [ws.id]); // eslint-disable-line react-hooks/exhaustive-deps
   return [m, charger];
 }
 
@@ -41,7 +49,9 @@ export default function MonSaas({ page }) {
   const { ws } = useWs();
   const nav = useNavigate();
   if (m === undefined) return <div className="py-24 grid place-items-center"><Spinner /></div>;
-  if (!m) return <PasEncore />;
+  // Pas encore de projet : l'atelier (et les autres pages du projet) affichent d'abord « Qu'est-ce qu'on construit ? »
+  if (!m) return page === "atelier" ? <Navigate to="/explorer/mon-saas?atelier=1" replace /> : <PasEncore />;
+  if (page === "nouveau") return <PasEncore />;
   if (page === "atelier") return <Chantier ws={ws} nav={nav} init={{ domaine: m.domaine, nom: m.projet?.inspire?.nom ?? m.domaine ?? m.nom, projet: m.projet ? { id: m.projet.id, nom: m.projet.nom, pitch: m.projet.pitch, cible: m.projet.cible } : null, app: m.app }} atelier />;
   if (page === "dossier") return m.domaine ? <Navigate to={`/explorer/lancer?d=${encodeURIComponent(m.domaine)}`} replace /> : <PasEncore />;
   return (
@@ -88,7 +98,7 @@ export function Tete({ titre, sous, actions, icone }) {
         <h1 className="text-[20px] font-bold leading-tight text-[#1A1A1A]">{titre}</h1>
         {sous && <div className="mt-0.5 text-[13px] text-[#616161]">{sous}</div>}
       </div>
-      {actions && <div className="flex gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
   );
 }
@@ -104,7 +114,7 @@ const POLICE_SAAS = { editorial: "Fraunces, serif", elegant: "'Playfair Display'
 const DISPOS_SAAS = [["barre", "Menu à gauche", "Outil de travail sur ordinateur"], ["haut", "Menu en haut", "Appli simple, peu d'écrans"], ["onglets", "Onglets en bas", "Appli surtout sur téléphone"]];
 const FORMES_SAAS = [["carre", "Carré"], ["arrondi", "Arrondi"], ["pilule", "Pilule"]];
 const FONDS_SAAS = [["blanc", "Blanc", "#FFFFFF"], ["creme", "Crème", "#FAF7F2"], ["gris", "Gris", "#EEF1F5"], ["sombre", "Sombre", "#0E1116"]];
-const NUANCES = ["#E8571C", "#DC2626", "#DB2777", "#7C3AED", "#4F46E5", "#2563EB", "#0891B2", "#0F766E", "#16A34A", "#CA8A04", "#1F2937"];
+const NUANCES = ["#1765E8", "#DC2626", "#DB2777", "#7C3AED", "#4F46E5", "#2563EB", "#0891B2", "#0F766E", "#16A34A", "#CA8A04", "#1F2937"];
 // Logo redimensionné dans le navigateur (512 px au plus, PNG) avant l'envoi
 const reduireLogo = (fichier) => new Promise((ok, ko) => {
   const img = new Image(); const url = URL.createObjectURL(fichier);
@@ -114,6 +124,22 @@ const reduireLogo = (fichier) => new Promise((ok, ko) => {
 // ---------------------------------------------------------------- Ton SaaS en 30 secondes : ce qu'il fait, pour qui, comment il gagne de l'argent, ce qui est inclus
 function EnBref({ m }) {
   const sp = m.app.spec ?? {};
+  if (sp.type === "site") {
+    const site = sp.site ?? {};
+    const services = (sp.services ?? site.services ?? []).slice(0, 4);
+    return (
+      <Carte className="mt-4" titre={`${m.nom} en 30 secondes`} sous="L'essentiel de ton site, comme tes visiteurs le comprennent.">
+        <div className="grid gap-4 lg:grid-cols-3">
+          <div><p className="text-[12px] font-semibold uppercase tracking-wide text-[#8A8A8A]">Ton activité</p><p className="mt-1 text-[13.5px]">{sp.pitch || site.metier || "Ton activité et ce que tu proposes."}</p></div>
+          <div><p className="text-[12px] font-semibold uppercase tracking-wide text-[#8A8A8A]">Ce que les visiteurs trouvent</p>
+            <p className="mt-1 text-[13.5px]">{services.length ? services.map((x) => typeof x === "string" ? x : x?.nom || x?.titre).filter(Boolean).join(" · ") : "Tes services, tes informations utiles et la façon de te contacter."}</p></div>
+          <div><p className="text-[12px] font-semibold uppercase tracking-wide text-[#8A8A8A]">Action principale</p>
+            <p className="mt-1 text-[13.5px]">{site.cta || sp.cta || "Te contacter"}</p>
+            <p className="mt-2 text-[12px] text-[#8A8A8A]">Tu peux tout changer dans l'atelier en parlant à Mingoo.</p></div>
+        </div>
+      </Carte>
+    );
+  }
   const ecrans = (sp.ecrans ?? []).filter((e) => !e.public);
   const publiques = (sp.ecrans ?? []).filter((e) => e.public);
   const plusTard = [...new Set([...(m.projet?.equivalences ?? []).filter((x) => x.v1 === false).map((x) => x.chez_toi), ...(m.projet?.plus_tard ?? [])])].filter(Boolean).slice(0, 5);
@@ -159,7 +185,7 @@ function Textes({ m, charger }) {
         : <input maxLength={max} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} className={champCls} />}</label>
   );
   return (
-    <Carte className="mt-4" titre="Textes et prix" sous="Change les phrases de ton site et tes formules toi-même, en direct : sans IA et sans utiliser de modification."
+    <Carte className="mt-4" titre="Textes et prix" sous="Change les phrases de ton site et tes formules toi-même, en direct : sans utiliser de modification."
       actions={<Bouton onClick={() => { setOuvert(!ouvert); if (!ouvert) setF(init()); }}>{ouvert ? "Fermer" : "Modifier"}</Bouton>}>
       {!ouvert ? (
         <div className="grid gap-2 text-[13px] text-[#616161] sm:grid-cols-2">
@@ -213,7 +239,7 @@ function Legal({ m, charger }) {
     catch (x) { setEtat(x.message); }
   };
   return (
-    <Carte className="mt-4" titre="Tes informations légales" sous="Elles remplissent automatiquement les mentions légales, les conditions générales de vente et la politique de confidentialité de ton SaaS, obligatoires pour encaisser."
+    <Carte className="mt-4" titre="Tes informations légales" sous={m.app.spec?.type === "site" ? "Elles servent à compléter les mentions légales et les informations de ton activité." : "Elles remplissent automatiquement les mentions légales, les conditions générales de vente et la politique de confidentialité de ton projet, obligatoires pour encaisser."}
       actions={<span className={cx("rounded-full px-2 py-0.5 text-[12px] font-semibold", manque ? "bg-[#FFF1D6] text-[#8A5A00]" : "bg-[#CDFEE1] text-[#0C5132]")}>{manque ? `${manque} à compléter` : "Complet"}</span>}>
       <form onSubmit={enregistrer} className="grid gap-3 sm:grid-cols-2">
         {CHAMPS_LEGAUX.map(([k, l, ph, oblig]) => (
@@ -227,7 +253,7 @@ function Legal({ m, charger }) {
           {etat === "ok" ? <span className="text-[12.5px] text-[#0C5132]">Enregistré : tes documents sont à jour.</span> : etat && etat !== "…" ? <span className="text-[12.5px] text-[#B42318]">{etat}</span> : null}
         </div>
       </form>
-      <p className="mt-3 text-[12px] text-[#8A8A8A]">Modèles fournis pour démarrer, adaptés à un abonnement en ligne : fais-les relire par un professionnel si ton activité a des règles particulières (santé, finance, enfants…).</p>
+      <p className="mt-3 text-[12px] text-[#8A8A8A]">{m.app.spec?.type === "site" ? "Vérifie ces informations avant de publier, surtout si ton activité a des obligations particulières." : "Modèles fournis pour démarrer, adaptés à un abonnement en ligne : fais-les relire par un professionnel si ton activité a des règles particulières (santé, finance, enfants…)."}</p>
     </Carte>
   );
 }
@@ -248,7 +274,7 @@ function Identite({ m, charger }) {
     try { await envoyer("logo", { logo: await reduireLogo(f) }); } catch (x) { setErr(x.message); }
   };
   return (
-    <Carte className="mt-4" titre="Ton identité" sous="Ton logo, ta couleur et le style de ton SaaS. Tes clients le voient tout de suite, sans reconstruire.">
+    <Carte className="mt-4" titre="Ton identité" sous="Ton logo, ta couleur et le style de ton projet. Tes clients le voient tout de suite, sans reconstruire.">
       <div className="grid gap-5 lg:grid-cols-[220px_1fr]">
         <div>
           <p className="text-[12.5px] font-semibold text-[#616161]">Logo</p>
@@ -309,13 +335,47 @@ function Identite({ m, charger }) {
   );
 }
 
+// Espace sans projet : on part d'une idée, comme sur la page d'accueil (site, vidéo, SaaS, app web, blog).
+// Partir d'un SaaS qui marche déjà et construire avec sa propre IA restent proposés, en second.
 function PasEncore() {
+  const nav = useNavigate();
+  const [texte, setTexte] = useState(""), [choix, setChoix] = useState(null);
+  const type = ((t) => (t === "app" ? "saas" : t))(choix ?? (texte.trim() ? typeDe(texte) : "site"));
+  const lancer = (e) => {
+    e?.preventDefault();
+    const t = texte.trim();
+    if (t.length < 4) return;
+    try { localStorage.setItem("bingoo-idee", JSON.stringify(ideeAGarder(t.slice(0, 300), type))); localStorage.removeItem("bingoo-copie"); localStorage.removeItem("bingoo-parcours2"); } catch { /* stockage indisponible */ }
+    nav(type === "video" ? "/explorer/motion" : "/explorer/idee");
+  };
   return (
-    <Carte className="mx-auto mt-10 max-w-lg text-center">
-      <div className="py-6">
-        <h1 className="text-[20px] font-bold">Ton SaaS n'est pas encore construit</h1>
-        <p className="mt-1 text-[13.5px] text-[#616161]">Choisis un SaaS qui marche déjà : Bingoo! construit ta version et la met en ligne.</p>
-        <NavLink to="/explorer/trouver" className="mt-4 inline-block rounded-lg bg-[#303030] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[#1A1A1A]">Trouver mon SaaS</NavLink>
+    <Carte className="mx-auto mt-10 max-w-2xl">
+      <div className="py-4">
+        {/atelier=1/.test(window.location.hash) && <p className="mb-4 rounded-xl bg-[#EEF4FF] px-4 py-3 text-center text-[14px] text-[#1E3A8A]">L'atelier s'ouvre dès que ton premier projet est construit. Décris ton idée juste en dessous : ensuite, tu modifies tout dans l'atelier.</p>}
+        <h1 className="text-center text-[22px] font-bold">Qu'est-ce qu'on construit ?</h1>
+        <p className="mt-1 text-center text-[14px] text-[#616161]">Décris simplement ce que tu veux. Mingoo comprend le bon type de projet, le construit, le teste et te l'ouvre dans l'atelier.</p>
+        <form onSubmit={lancer} className="mt-5 rounded-2xl border border-[#E3E3E3] bg-white p-3">
+          <label htmlFor="idee-espace" className="sr-only">Ton idée</label>
+          <textarea id="idee-espace" value={texte} onChange={(e) => setTexte(e.target.value)} rows={3} maxLength={300} placeholder={type === "site" ? "Un site pour mon salon de coiffure à Lyon" : type === "outil" ? "Un simulateur de prêt immobilier" : type === "blog" ? "Un blog de recettes de saison" : type === "video" ? "Une vidéo pour présenter mon activité" : "Un logiciel de réservation pour les coiffeurs"}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) lancer(e); }} className="w-full resize-none bg-transparent px-1 text-[16px] outline-none placeholder:text-[#9B9B9B]" />
+          <div className="mt-2 flex items-center gap-2">
+            <details className="group relative">
+              <summary className="cursor-pointer list-none rounded-full border border-[#E3E3E3] px-3 py-1.5 text-[12.5px] font-medium text-[#616161] hover:bg-[#FAFAFA]">
+                {choix ? `Format : ${TYPES_IDEE.find(([k]) => k === choix)?.[1] ?? choix}` : "Mingoo choisit le format"}
+              </summary>
+              <div className="absolute bottom-full left-0 z-20 mb-2 flex min-w-max flex-wrap gap-1.5 rounded-xl border border-[#E3E3E3] bg-white p-2 shadow-lg">
+                {TYPES_IDEE.map(([k, l]) => <button key={k} type="button" aria-pressed={type === k} onClick={() => setChoix(k)} className={cx("rounded-full border px-3 py-1.5 text-[12.5px] font-semibold", type === k ? "border-[#1A1A1A] bg-[#1A1A1A] text-white" : "border-[#E3E3E3] bg-white text-[#303030] hover:bg-[#FAFAFA]")}>{l}</button>)}
+                {choix && <button type="button" onClick={() => setChoix(null)} className="rounded-full px-3 py-1.5 text-[12.5px] font-medium text-[#616161] hover:bg-[#F4F4F4]">Automatique</button>}
+              </div>
+            </details>
+            <button type="submit" disabled={texte.trim().length < 4} className="ml-auto rounded-full bg-[#1765E8] px-4 py-2 text-[14px] font-semibold text-white hover:brightness-110 disabled:opacity-50">Construire avec Mingoo →</button>
+          </div>
+          {!texte && <div className="mt-3 flex flex-wrap gap-1.5 border-t border-black/[.06] pt-3">{(EXEMPLES_IDEE[type] ?? []).map((x) => <button key={x} type="button" onClick={() => setTexte(x)} className="rounded-full bg-[#F4F4F4] px-3 py-1.5 text-[13px] text-[#303030] hover:bg-[#ECECEC]">{x}</button>)}</div>}
+        </form>
+        <p className="mt-5 text-[12.5px] font-semibold uppercase tracking-wider text-[#8A8A8A]">Ou autrement</p>
+        <div className="mt-2 grid gap-2 text-left sm:grid-cols-2">
+          <NavLink to="/explorer/connecteur" className="rounded-xl border border-[#E3E3E3] px-4 py-3 hover:bg-[#FAFAFA]"><span className="block text-[14px] font-semibold">Le faire avec ChatGPT ou Claude</span><span className="block text-[12.5px] text-[#616161]">Ton Claude ou ton ChatGPT construit avec Bingoo!, écran par écran.</span></NavLink>
+        </div>
       </div>
     </Carte>
   );
@@ -329,6 +389,30 @@ const ICONES = {
   clients: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><circle cx="17" cy="9" r="2.5" /><path d="M16 14.2a5 5 0 0 1 5.5 5" /></>,
 };
 const Ic = ({ k, className = "h-5 w-5" }) => <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{ICONES[k]}</svg>;
+
+/** La mise à jour proposée ce mois-ci (site vitrine) : le membre la relit et l'envoie lui-même depuis l'atelier. */
+function MiseAJourDuMois({ m }) {
+  const nav = useNavigate();
+  const d = new Date(), cle = `bingoo-maj-${m.app.id}-${d.getFullYear()}-${d.getMonth()}`;
+  const [masque, setMasque] = useState(() => { try { return localStorage.getItem(cle) === "1"; } catch { return false; } });
+  if (masque) return null;
+  const p = miseAJourDuMois(d), mois = d.toLocaleDateString("fr-FR", { month: "long" });
+  return (
+    <Carte className="mt-4">
+      <div className="flex flex-wrap items-center gap-4">
+        <div className="min-w-[220px] flex-1">
+          <p className="text-[12.5px] font-medium text-[#616161]">La mise à jour {/^[aeiou]/.test(mois) ? "d'" : "de "}{mois}</p>
+          <p className="mt-1 text-[15px] font-semibold text-[#1A1A1A]">{p.titre}</p>
+          <p className="mt-1 text-[13px] text-[#616161]">Un site qui bouge donne confiance. Tu relis la demande, tu l'ajustes si besoin, et Bingoo! s'en occupe (une modification).</p>
+        </div>
+        <div className="flex gap-2">
+          <Bouton onClick={() => { try { localStorage.setItem(cle, "1"); } catch { /* navigation privée */ } setMasque(true); }}>Pas ce mois-ci</Bouton>
+          <Bouton principal onClick={() => { try { sessionStorage.setItem("bingoo-demande", p.demande); } catch { /* navigation privée */ } nav("/explorer/atelier"); }}>Préparer cette mise à jour</Bouton>
+        </div>
+      </div>
+    </Carte>
+  );
+}
 
 // ---------------------------------------------------------------- Accueil : ses chiffres, le guide de lancement, son SaaS
 function Accueil({ m, charger }) {
@@ -347,8 +431,14 @@ function Accueil({ m, charger }) {
     else setLance(false);
   }, [m.app.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const etapes = [
-    { k: "ligne", t: "Mettre ton SaaS en ligne", d: `${m.nom} est construit, vérifié et en ligne, avec les comptes de tes clients.`, ok: true },
+  const estSite = m.app?.spec?.type === "site";
+  const etapes = estSite ? [
+    { k: "ligne", t: "Mettre ton site en ligne", d: `${m.nom} est construit, vérifié et accessible à tes visiteurs.`, ok: true },
+    { k: "domaine", t: "Ajouter ton nom de domaine", d: "Une adresse à ton nom est plus simple à retenir et plus professionnelle.", ok: m.app.domaine_statut === "ok", to: "/explorer/reglages-saas?onglet=domaine", cta: "Ajouter un domaine" },
+    { k: "infos", t: "Vérifier les informations de ton commerce", d: "Horaires, adresse, téléphone, services et prix : vérifie ce que tes visiteurs doivent trouver immédiatement.", ok: false, to: "/explorer/atelier", cta: "Vérifier mon site" },
+    { k: "partager", t: "Partager ton site", d: "Envoie simplement ton lien à tes clients et ajoute-le à tes réseaux.", ok: false, to: "/explorer/atelier", cta: "Ouvrir le partage" },
+  ] : [
+    { k: "ligne", t: "Mettre ton projet en ligne", d: `${m.nom} est construit, vérifié et en ligne, avec les comptes de tes clients.`, ok: true },
     { k: "stripe", t: "Encaisser tes clients", d: "Branche ton compte Stripe : l'argent de tes abonnés arrive directement chez toi, sans commission de Bingoo!.", ok: !!m.app.paiement?.actif, to: "/explorer/reglages-saas?onglet=encaisser", cta: "Brancher Stripe" },
     { k: "domaine", t: "Ajouter ton nom de domaine", d: "monsaas.fr au lieu d'une adresse Bingoo! : plus professionnel, et mieux référencé sur Google.", ok: m.app.domaine_statut === "ok", to: "/explorer/reglages-saas?onglet=domaine", cta: "Ajouter un domaine" },
     { k: "video", t: "Créer ta vidéo pub", d: "20 secondes animées à tes couleurs, prêtes pour TikTok, Reels et ta page d'accueil.", ok: videos > 0, to: "/explorer/video", cta: "Créer ma vidéo" },
@@ -357,14 +447,15 @@ function Accueil({ m, charger }) {
   const faites = etapes.filter((e) => e.ok).length;
   const premier = etapes.find((e) => !e.ok)?.k ?? null;
   const vu = ouvert === undefined ? null : (ouvert ?? premier);
-  const kpi = [["Visiteurs", ch?.visites_30j ?? null, "30 derniers jours"], ["Comptes créés", ch?.comptes ?? null, ch?.nouveaux_7j ? `+${ch.nouveaux_7j} cette semaine` : "au total"], ["Clients payants", ch?.abonnes ?? null, ch?.essais ? `${ch.essais} en essai` : "abonnés actifs"], ["Revenu mensuel", ch ? eur(ch.mrr) : null, "abonnements en cours"]];
+  const kpi = ch?.site ? [["Visiteurs", ch?.visites_30j ?? null, "30 derniers jours"], ["Demandes ce mois-ci", ch?.demandes?.mois ?? null, "contacts reçus par ton site"], ["Demandes au total", ch?.demandes?.total ?? null, "ce que ton site t'a apporté"], ["Formulaire", ch?.demandes?.total ? "Actif" : "En attente", ch?.demandes?.total ? "les demandes arrivent par e-mail" : "la 1re demande arrivera par e-mail"]]
+    : [["Visiteurs", ch?.visites_30j ?? null, "30 derniers jours"], ["Comptes créés", ch?.comptes ?? null, ch?.nouveaux_7j ? `+${ch.nouveaux_7j} cette semaine` : "au total"], ["Clients payants", ch?.abonnes ?? null, ch?.essais ? `${ch.essais} en essai` : "abonnés actifs"], ["Revenu mensuel", ch ? eur(ch.mrr) : null, "abonnements en cours"]];
 
   return (
     <>
       <Tete icone={<Tuile m={m} />} titre={m.nom}
         sous={<span className="inline-flex flex-wrap items-center gap-x-2"><span className="inline-flex items-center gap-1.5 rounded-full bg-[#CDFEE1] px-2 py-0.5 text-[12px] font-semibold text-[#0C5132]"><span className="h-1.5 w-1.5 rounded-full bg-[#29845A]" />En ligne</span>
           <button onClick={() => navigator.clipboard?.writeText(lien).then(() => { setCopie(true); setTimeout(() => setCopie(false), 1600); })} className="truncate hover:text-[#1A1A1A] hover:underline">{copie ? "Lien copié" : lien.replace(/^https?:\/\//, "")}</button></span>}
-        actions={<><Bouton onClick={() => window.open(lien, "_blank", "noopener")}>Voir mon SaaS</Bouton><Bouton principal onClick={() => nav("/explorer/atelier")}>Ouvrir l'atelier</Bouton></>} />
+        actions={<><Bouton onClick={() => window.open(lien, "_blank", "noopener")}>Voir en ligne</Bouton><Bouton principal onClick={() => nav("/explorer/atelier")}>Ouvrir l'atelier</Bouton></>} />
 
       <Carte pad={false}>
         <div className="grid grid-cols-2 divide-[#EBEBEB] lg:grid-cols-4 lg:divide-x">
@@ -378,12 +469,40 @@ function Accueil({ m, charger }) {
         </div>
       </Carte>
 
+      <div className="mt-4 grid gap-4 lg:grid-cols-[1.5fr_1fr]">
+        <Carte titre="Ton projet" sous="Ce que voient tes clients" actions={<Bouton onClick={() => window.open(lien, "_blank", "noopener")}>Ouvrir</Bouton>}>
+          <div className="relative aspect-[16/10] overflow-hidden rounded-lg ring-1 ring-[#EBEBEB]">
+            <iframe key={m.app.version} title={`Aperçu de ${m.nom}`} src={lien} tabIndex={-1} className="pointer-events-none absolute left-0 top-0 h-[300%] w-[300%] origin-top-left scale-[.3333] border-0" />
+          </div>
+        </Carte>
+        <div className="space-y-4">
+          <Carte titre="Atelier" sous="Demande un changement en une phrase et regarde-le arriver en direct.">
+            <Bouton principal className="w-full" onClick={() => nav("/explorer/atelier")}>Ouvrir l'atelier</Bouton>
+            {ch?.quota && <p className="mt-2 text-center text-[12px] text-[#8A8A8A] tnum">{ch.quota.modifications} sur {ch.quota.modifier} modifications utilisées ce mois-ci</p>}
+          </Carte>
+          {estSite ? (
+            <Carte titre="Partager ton site" sous="Ton lien public est prêt à être envoyé à tes clients.">
+              <Bouton className="w-full" onClick={() => navigator.clipboard?.writeText(lien).then(() => { setCopie(true); setTimeout(() => setCopie(false), 1600); })}>{copie ? "Lien copié" : "Copier le lien"}</Bouton>
+            </Carte>
+          ) : (
+            <Carte titre="Mon dossier" sous="Le marché, ton plan chiffré sur 12 mois, tes concurrents et les risques à éviter.">
+              <Bouton className="w-full" onClick={() => nav("/explorer/dossier")}>Ouvrir mon dossier</Bouton>
+            </Carte>
+          )}
+        </div>
+      </div>
+      {ch?.jours && <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <Visites ch={ch} />
+        <div className="space-y-4"><LogoEspace ws={ws} m={m} /><Securite s={ch.securite} nav={nav} /></div>
+      </div>}
+
+      {ch?.site && <MiseAJourDuMois m={m} />}
       <EnBref m={m} />
 
       <Carte className="mt-4" pad={false}>
         <div className="px-4 pt-4">
           <h2 className="text-[14px] font-semibold">Guide de lancement</h2>
-          <p className="mt-0.5 text-[13px] text-[#616161]">Les étapes qui transforment ton SaaS en ligne en un SaaS qui encaisse.</p>
+          <p className="mt-0.5 text-[13px] text-[#616161]">{estSite ? "Les quelques vérifications utiles pour que ton site soit prêt à être envoyé à tes clients." : "Les étapes qui transforment ton projet en ligne en un projet qui encaisse."}</p>
           <div className="mt-3 flex items-center gap-3"><span className="text-[12.5px] text-[#616161] tnum">{faites} sur {etapes.length} tâches terminées</span><div className="h-1.5 w-24 overflow-hidden rounded-full bg-[#EBEBEB]"><div className="h-full rounded-full bg-[#303030] transition-all duration-700" style={{ width: `${(faites / etapes.length) * 100}%` }} /></div></div>
         </div>
         <ul className="mt-3 p-2">
@@ -411,32 +530,90 @@ function Accueil({ m, charger }) {
         </ul>
       </Carte>
 
+      {/* Les réglages du projet, regroupés en bas : apparence, textes et prix, informations légales */}
+      <h2 className="mt-10 mb-1 text-[18px] font-semibold text-[#1A1A1A]">Réglages de {m.nom}</h2>
       <Identite m={m} charger={charger} />
-      <Textes m={m} charger={charger} />
+      {!estSite && <Textes m={m} charger={charger} />}
       <Legal m={m} charger={charger} />
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-[1.5fr_1fr]">
-        <Carte titre="Ton SaaS" sous="Ce que voient tes clients" actions={<Bouton onClick={() => window.open(lien, "_blank", "noopener")}>Ouvrir</Bouton>}>
-          <div className="relative aspect-[16/10] overflow-hidden rounded-lg ring-1 ring-[#EBEBEB]">
-            <iframe key={m.app.version} title={`Aperçu de ${m.nom}`} src={lien} tabIndex={-1} className="pointer-events-none absolute left-0 top-0 h-[300%] w-[300%] origin-top-left scale-[.3333] border-0" />
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- Premiers clients d'un SITE : le plan du commerce de proximité
+// 10 étapes concrètes, chacune avec le texte prêt à copier (fiche Google, message à l'entourage, groupes du quartier, flyer, avis)
+// Gardé pour plus tard : le plan des sites n'est plus affiché (29 nov. 2026, plan clients réservé aux SaaS)
+// eslint-disable-next-line no-unused-vars
+function PlanSite({ m }) {
+  const toast = useToast();
+  const sp = m.app.spec ?? {}, st = sp.site ?? {};
+  // Le lien à partager : son domaine, sinon la page du site sur Bingoo! (avec son titre et son aperçu de partage)
+  const lien = m.app.domaine_statut === "ok" && m.app.domaine ? `https://${m.app.domaine}/` : `https://www.bingoo.fr/s/${m.app.slug}`;
+  const cle = "bingoo-plan-site-" + m.app.id;
+  const [faits, setFaits] = useState(() => lire(cle) ?? []);
+  const cocher = (k) => { const n = faits.includes(k) ? faits.filter((x) => x !== k) : [...faits, k]; setFaits(n); try { localStorage.setItem(cle, JSON.stringify(n)); } catch { /* stockage indisponible */ } };
+  const copier = (t) => { navigator.clipboard?.writeText(t).then(() => toast("Copié"), () => toast("Sélectionne le texte pour le copier", "bad")); };
+  const metier = (st.metier || "").toLowerCase(), ville = st.ville || "", ou = ville ? ` à ${ville}` : "";
+  const services = (sp.demo?.services ?? []).slice(0, 4).map((x) => x.titre).join(", ").toLowerCase();
+  const lancement = st.modele === "lancement";
+  // « Je suis coiffeuse » marche pour un métier, pas pour un produit : on parle alors du projet
+  const qui = metier ? (lancement ? `je lance ${sp.nom}, ${metier}` : `je suis ${metier}${ou}`) : `je lance ${sp.nom}`;
+  const lienSrc = (src) => lien + (lien.includes("?") ? "&" : "?") + "src=" + src;
+  const etapes = lancement ? [
+    ["verifier", "Vérifie ta page", "Ta promesse, ta date de lancement et ton offre de bienvenue : relis-les comme un inconnu. Pour changer un texte, demande-le à l'atelier.", null, { l: "Ouvrir ma page", href: lien }],
+    ["domaine", "Branche ton nom de domaine", "Une adresse en ton nom (ex. " + (sp.nom || "monprojet").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "") + ".fr) inspire confiance. Le nom s'achète chez le fournisseur de ton choix (quelques euros par an) ; le branchement est compris dans ta formule.", null, { l: "Réglages", to: "/explorer/reglages-saas" }],
+    ["entourage", "Préviens 20 personnes de ton entourage", "Tes premiers inscrits viennent de tes proches. Envoie ce message un par un (pas en groupe), par SMS ou WhatsApp.", `Coucou ! Je lance ${sp.nom}${metier ? ", " + metier : ""} 🎉 ${sp.pitch ?? ""}\nTu peux t'inscrire ici pour être prévenu(e) le jour J : ${lienSrc("proches")}\nEt si tu connais quelqu'un que ça peut intéresser, transfère-lui. Merci !`],
+    ["communautes", "Parle de ton projet là où sont tes futurs clients", "Groupes Facebook, forums, Reddit, LinkedIn, Discord : présente le problème que tu règles et demande leur avis avant de donner ton lien.", `Bonjour à tous ! Je prépare ${sp.nom} : ${(sp.pitch ?? "").replace(/\s*Inscrivez-vous[^.]*\.?/i, "")}\nAvant de lancer, j'aimerais votre avis : qu'est-ce qui vous manque aujourd'hui ? Pour être prévenu du lancement : ${lienSrc("groupes")}`],
+    ["sources", "Un lien différent pour chaque endroit", "Ajoute ?src=… à ton lien (instagram, linkedin, newsletter…) : ton espace gérant te dira d'où viennent tes inscrits, et tu sauras où insister.", `${lienSrc("instagram")}\n${lienSrc("linkedin")}\n${lienSrc("newsletter")}`],
+    ["reseaux", "Mets ton lien partout", "Bio Instagram, page LinkedIn, signature d'e-mail : chaque endroit où l'on te croise doit mener à ta page."],
+    ["objectif", "Vise 100 inscrits avant de lancer", "C'est le signe que l'idée intéresse. En dessous de 30 après deux semaines, change ta promesse (atelier) plutôt que d'insister."],
+    ["ecrire", "Écris à tes inscrits", "Un message court quand tu avances, puis le jour J avec l'offre de bienvenue. Depuis « Inscrits », bouton « Écrire à tous ».", null, { l: "Mes inscrits", href: lien }],
+  ] : [
+    ["verifier", "Vérifie ton site", "Tes prix, tes horaires, ton téléphone et ta zone : c'est la première chose que regardent tes futurs clients. Ouvre ton site, clique sur « Espace gérant » en bas de page.", null, { l: "Ouvrir mon site", href: lien }],
+    ["domaine", "Branche ton nom de domaine", "Un site en ton nom (ex. " + (sp.nom || "monsite").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "") + ".fr) inspire confiance et se retient. Le nom s'achète chez le fournisseur de ton choix (quelques euros par an) ; le branchement est compris dans ta formule.", null, { l: "Réglages", to: "/explorer/reglages-saas" }],
+    ["encaisser", "Encaisse en ligne (facultatif)", "Branche ta clé Stripe dans Réglages › Paiements : un bouton « Payer en ligne » apparaît sur chaque service qui a un prix. L'argent arrive directement chez toi, sans commission de Bingoo!.", null, { l: "Brancher Stripe", href: "#/explorer/reglages-saas?onglet=encaisser" }],
+    ["blog", "Écris ton premier article", "Une question que tes clients te posent souvent ? Donne-la comme sujet : Bingoo! écrit un article utile, lu par Google, qui mène vers ton site. Tu le relis avant tout.", null, { l: "Ouvrir le blog", href: "#/explorer/reglages-saas?onglet=blog" }],
+    ["google", "Crée ta fiche Google", "Une grande partie de tes futurs clients te cherchent sur Google Maps. Gratuit, 15 minutes : mets ton site, tes horaires et cette description.", `${sp.nom} : ${metier}${ou}. ${sp.pitch ?? ""} ${services ? "Services : " + services + "." : ""} Demande en ligne : ${lien}`, { l: "Google Business Profile", href: "https://www.google.com/business/" }],
+    ["entourage", "Préviens 20 personnes de ton entourage", "Famille, amis, anciens clients, voisins : les premiers clients viennent presque toujours de là. Envoie-leur ce message un par un (pas en groupe), par SMS ou WhatsApp.", `Coucou ! Je lance mon activité${metier ? " de " + metier : ""}${ou} 🎉 Mon site est en ligne : ${lien}\nSi tu connais quelqu'un que ça peut intéresser, tu peux lui transférer ? Ça m'aiderait beaucoup. Merci !`],
+    ["quartier", "Publie dans les groupes de ton quartier", "Groupes Facebook de ta ville (« Tu es de " + (ville || "ta ville") + " si… », entraide, bons plans), Nextdoor, le panneau de ta boulangerie. Une publication simple, avec une photo de toi au travail.", `Bonjour à tous ! ${qui.charAt(0).toUpperCase() + qui.slice(1)} et je viens de lancer mon activité. ${sp.pitch ?? ""} Toutes les infos et les prix sont sur mon site : ${lien} N'hésitez pas si vous avez des questions !`],
+    ["reseaux", "Mets ton lien partout", "Dans ta bio Instagram, ta page Facebook, ton statut WhatsApp, ta signature d'e-mail. Chaque endroit où l'on te croise doit mener à ton site."],
+    ["flyers", "Imprime 50 flyers ou cartes", "Dépose-les chez les commerçants voisins qui touchent les mêmes clients (et propose-leur de faire pareil chez toi). Texte prêt pour le flyer :", `${sp.nom}\n${st.metier || ""}${ou}\n${sp.slogan ?? ""}\n${st.cta || "Contact"} : ${lien}`],
+    ["local", "Soigne ton référencement local", "Google classe mieux un professionnel dont le nom, l'adresse (ou la zone) et le téléphone sont écrits exactement pareil partout : ton site, ta fiche Google, tes réseaux, les annuaires. Garde aussi " + (ville ? "« " + ville + " »" : "ta ville") + " dans ton accroche et tes services (atelier : « ajoute " + (ville || "ma ville") + " dans l'accroche »).", `${sp.nom}\n${st.metier || ""}${ou}\nTéléphone : à recopier à l'identique partout\n${lien}`],
+    ["annuaires", "Inscris-toi dans les annuaires gratuits", "PagesJaunes, l'annuaire de ta mairie, les sites de ton métier. Chaque inscription avec le lien de ton site t'aide aussi à monter sur Google.", null, { l: "PagesJaunes pro", href: "https://www.solocal.com/" }],
+    ["avis", "Demande un avis Google à chaque client content", "Les vrais avis sont ce qui fait choisir quelqu'un plutôt qu'un autre près de chez soi. Demande-le le jour même, avec ce message.", `Merci encore pour votre confiance ! Si vous avez été satisfait, un petit avis sur Google m'aiderait énormément à me faire connaître : il suffit de chercher « ${sp.nom} » sur Google Maps. Merci 🙏`],
+    ["reponse", "Réponds à chaque demande en moins d'une heure", "Tu reçois chaque demande de ton site par e-mail. Une réponse rapide, c'est souvent le client gagné : celui qui répond le premier l'emporte.", null, { l: "Mes demandes", href: lien }],
+  ];
+  const n = faits.length;
+  return (
+    <>
+      <Tete titre="Premiers clients" sous={lancement ? `Ton plan pour réunir tes premiers inscrits avant le lancement de ${m.nom} : ${etapes.length} étapes.` : `Ton plan pour remplir l'agenda de ${m.nom} : ${etapes.length} étapes, la plupart prennent moins de 15 minutes.`} />
+      <Carte className="mb-4" titre={`${n} / ${etapes.length} étapes faites`}>
+        <div className="h-2 overflow-hidden rounded-full bg-[#EDEDED]"><div className="h-full rounded-full bg-accent transition-all" style={{ width: `${(n / etapes.length) * 100}%` }} /></div>
+      </Carte>
+      <div className="space-y-3">{etapes.map(([k, titre, texte, modele, lienEt], i) => { const fait = faits.includes(k); return (
+        <Carte key={k} className={fait ? "opacity-70" : ""}>
+          <div className="flex items-start gap-3">
+            <button onClick={() => cocher(k)} aria-pressed={fait} aria-label={fait ? "Marquer à faire" : "Marquer fait"} className={cx("mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 text-[12px] font-bold", fait ? "border-accent bg-accent text-white" : "border-[#CFCFCF] text-[#8A8A8A]")}>{fait ? "✓" : i + 1}</button>
+            <div className="min-w-0 flex-1">
+              <p className={cx("font-semibold text-[15px]", fait && "line-through")}>{titre}</p>
+              <p className="mt-0.5 text-[13.5px] text-[#616161]">{texte}</p>
+              {modele && <div className="mt-2 rounded-xl bg-[#F7F7F5] p-3"><p className="whitespace-pre-line text-[13.5px]">{modele}</p><button onClick={() => copier(modele)} className="mt-2 rounded-lg border border-[#DADADA] bg-white px-3 py-1 text-[12.5px] font-semibold hover:border-[#303030]">Copier le texte</button></div>}
+              {lienEt && (lienEt.href ? <a href={lienEt.href} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-[13px] font-semibold text-accent-dark hover:underline">{lienEt.l} →</a> : <NavLink to={lienEt.to} className="mt-2 inline-block text-[13px] font-semibold text-accent-dark hover:underline">{lienEt.l} →</NavLink>)}
+            </div>
           </div>
         </Carte>
-        <div className="space-y-4">
-          <Carte titre="Atelier" sous="Demande un changement en une phrase et regarde-le arriver en direct.">
-            <Bouton principal className="w-full" onClick={() => nav("/explorer/atelier")}>Ouvrir l'atelier</Bouton>
-            {ch?.quota && <p className="mt-2 text-center text-[12px] text-[#8A8A8A] tnum">{ch.quota.modifications} sur {ch.quota.modifier} modifications utilisées ce mois-ci</p>}
-          </Carte>
-          <Carte titre="Mon dossier" sous="Le marché, ton plan chiffré sur 12 mois, tes concurrents et les risques à éviter.">
-            <Bouton className="w-full" onClick={() => nav("/explorer/dossier")}>Ouvrir mon dossier</Bouton>
-          </Carte>
-        </div>
-      </div>
+      ); })}</div>
     </>
   );
 }
 
 // ---------------------------------------------------------------- Premiers clients : le plan jour par jour, à partir du SaaS modèle
 function Clients({ m }) {
+  // 29 nov. 2026 : le plan des premiers clients est réservé aux SaaS (un site ou un outil se partage par son lien)
+  if (m.app?.spec?.type === "site" || m.app?.spec?.type === "outil") return <><Tete titre="Faire connaître ton projet" sous={`${m.nom} s'ouvre directement : il suffit d'envoyer son lien.`} /><Carte><p className="text-[14.5px] text-[#303030]">Une app web n'a pas de clients à démarcher. Partage son lien à tes proches, sur tes réseaux ou dans les groupes où se trouvent ceux qui en ont besoin. Le bouton « Publié · Partager » de l'atelier te donne le lien, WhatsApp et l'e-mail.</p></Carte></>;
+  return <ClientsSaas m={m} />;
+}
+function ClientsSaas({ m }) {
   const [s, setS] = useState(undefined);
   useEffect(() => {
     if (!m.domaine) { setS(null); return; }
@@ -458,7 +635,7 @@ function Clients({ m }) {
       </Carte>
       {s === undefined ? <div className="py-16 grid place-items-center"><Spinner /></div>
         : s ? <PremiersClients s={s} a={angleDe(s, r)} r={r} app={m.app} />
-          : <Carte><p className="text-[13.5px] text-[#616161]">Le plan se prépare à partir du SaaS modèle : il n'est pas encore disponible pour ton SaaS.</p></Carte>}
+          : <Carte><p className="text-[13.5px] text-[#616161]">Le plan se prépare à partir du SaaS modèle : il n'est pas encore disponible pour ton projet.</p></Carte>}
     </>
   );
 }
@@ -479,20 +656,53 @@ function Video({ m }) {
 }
 
 // ---------------------------------------------------------------- Réglages du SaaS, rangés comme les paramètres de Shopify
-const SECTIONS = [["encaisser", "Paiements", "stripe"], ["domaine", "Nom de domaine", "domaine"], ["emails", "E-mails", null], ["ia", "Assistant IA", null], ["prix", "Prix testés", null], ["lancement", "Kit de lancement", null], ["croissance", "Croissance", null], ["jumeau", "Nouveautés du modèle", null], ["monde", "Visibilité et revente", null], ["mobile", "Application mobile", null], ["versions", "Versions", null], ["code", "Code source", null]];
+const SECTIONS = [["encaisser", "Paiements", "stripe"], ["blog", "Blog", null], ["pages", "Pages", null], ["photos", "Photos", null], ["automatisations", "Automatisations", null], ["seo", "Référencement", null], ["domaine", "Nom de domaine", "domaine"], ["connecteurs", "Connecteurs", null], ["emails", "E-mails", null], ["ia", "Assistant intégré", null], ["prix", "Prix testés", null], ["lancement", "Kit de lancement", null], ["croissance", "Croissance", null], ["jumeau", "Nouveautés du modèle", null], ["monde", "Visibilité et revente", null], ["mobile", "Application mobile", null], ["versions", "Versions", null], ["code", "Code source", null]];
+function ExportProjet({ app, nom }) {
+  const { ws } = useWs();
+  const [occupe, attendre] = useState(false);
+  const [message, informer] = useState("");
+  async function exporter() {
+    attendre(true);
+    informer("");
+    try {
+      const fichier = await fn("v/export", { workspace_id: ws.id, app_id: app.id });
+      if (!(fichier instanceof Blob) || !fichier.size) throw new Error("Archive indisponible. Réessaie.");
+      const lien = document.createElement("a");
+      lien.href = URL.createObjectURL(fichier);
+      lien.download = `bingoo-${app.id}.zip`;
+      document.body.append(lien);
+      lien.click();
+      lien.remove();
+      setTimeout(() => URL.revokeObjectURL(lien.href), 60000);
+      informer("Téléchargement lancé. Consulte projet.json pour vérifier les données incluses.");
+    } catch (e) { informer(e.message); }
+    finally { attendre(false); }
+  }
+  return <section className="mb-5 rounded-2xl border border-[#D9E1EC] bg-white p-5">
+    <h2 className="font-semibold text-[#0B1B33]">Exporter {nom}</h2>
+    <p className="mt-1 mb-3 max-w-2xl text-sm text-slate-600">Le ZIP contient les écrans, les dossiers et les décisions. Il inclut les données de ton espace SaaS si tu utilises la même adresse vérifiée. Les espaces privés de tes clients et les pièces jointes restent exclus.</p>
+    <button className="rounded-xl bg-[#0B1B33] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60" disabled={occupe} onClick={exporter}>{occupe ? "Préparation…" : "Télécharger le ZIP"}</button>
+    <p className="mt-2 text-xs text-slate-600" role="status">{message || "Réservé au propriétaire de l’espace. 8 Mio maximum avant compression."}</p>
+  </section>;
+}
+
 function Reglages({ m, charger }) {
   const loc = useLocation();
   const nav = useNavigate();
   const o = new URLSearchParams(loc.search).get("onglet") ?? "encaisser";
-  const sec = SECTIONS.find((x) => x[0] === o) ?? SECTIONS[0];
+  const estSite = m.app?.spec?.type === "site";
+  const SITE_SECTIONS = new Set(["encaisser", "blog", "pages", "photos", "seo", "domaine", "emails", "versions"]);
+  const visibles = SECTIONS.filter(([k]) => (!estSite || SITE_SECTIONS.has(k)));
+  const sec = visibles.find((x) => x[0] === o) ?? visibles[0];
   const connus = new Set(ONGLETS_APP.map(([k]) => k));
   return (
     <>
-      <Tete titre="Réglages du SaaS" sous={`Les réglages de ${m.nom} : paiements, domaine, e-mails, assistant IA, versions et code.`} />
+      <Tete titre="Réglages du projet" sous={estSite ? `Les réglages utiles de ${m.nom} : pages, photos, référencement, domaine et e-mails.` : `Les réglages de ${m.nom} : paiements, domaine, e-mails, assistant intégré, versions et code.`} />
+      {!estSite && <ExportProjet key={m.app.id} app={m.app} nom={m.nom} />}
       <div className="grid gap-4 md:grid-cols-[220px_1fr]">
         <Carte pad={false} className="h-fit">
           <nav className="p-1.5">
-            {SECTIONS.filter(([k]) => connus.has(k)).map(([k, l]) => (
+            {visibles.filter(([k]) => connus.has(k)).map(([k, l]) => (
               <button key={k} onClick={() => nav(`/explorer/reglages-saas?onglet=${k}`, { replace: true })}
                 className={cx("flex w-full items-center rounded-lg px-2.5 py-2 text-left text-[13.5px] font-medium", o === k ? "bg-[#F1F1F1] font-semibold text-[#1A1A1A]" : "text-[#303030] hover:bg-[#F7F7F7]")}>{l}</button>
             ))}
@@ -633,11 +843,11 @@ function CeQuiMarche({ m }) {
 
 // Une analyse IA refusée : on dit clairement pourquoi, et ce qui reste disponible
 function ErreurIA({ err, garde }) {
-  const limite = /enveloppe IA|limite d'utilisation|Pause de sécurité/.test(err);
+  const limite = /enveloppe IA|enveloppe du mois|limite d'utilisation|Pause de sécurité/.test(err);
   return (
     <div className={cx("mt-3 rounded-xl px-4 py-3 text-left text-[13px]", limite ? "bg-[#FFF4E5] text-[#5E4200]" : "bg-[#FEE9E7] text-[#8E1F0B]")}>
-      <p className="font-semibold">{limite ? "L'IA de ton mois est épuisée" : "L'analyse n'a pas abouti"}</p>
-      <p className="mt-0.5">{limite ? "Tu as utilisé toute l'IA comprise dans ta formule ce mois-ci. Elle repart le 1er du mois, ou tout de suite avec une recharge." : err}{garde ? " Ta dernière analyse reste affichée ci-dessous." : ""}</p>
+      <p className="font-semibold">{limite ? "Ton mois Bingoo! est épuisé" : "L'analyse n'a pas abouti"}</p>
+      <p className="mt-0.5">{limite ? "Tu as utilisé tout ce que comprend ta formule ce mois-ci. Ça repart le 1er du mois, ou tout de suite avec une recharge." : err}{garde ? " Ta dernière analyse reste affichée ci-dessous." : ""}</p>
       {limite && <a href="#/abonnement" className="mt-2 inline-block font-semibold underline">Ajouter une recharge</a>}
     </div>
   );
@@ -687,7 +897,7 @@ function TikTok({ m }) {
               <li>4. 6 idées de vidéos pour {m.nom}, prêtes à filmer</li>
             </ul>
             <Bouton principal className="mt-4" disabled={busy} onClick={() => lancer(false)}>{busy ? "Analyse en cours…" : "Lancer l'analyse TikTok"}</Bouton>
-            <p className="mt-2 text-[12px] text-[#8A8A8A]">Utilise l'IA comprise dans ta formule ce mois-ci. Le résultat reste enregistré ici, tu le retrouves à chaque visite.</p>
+            <p className="mt-2 text-[12px] text-[#8A8A8A]">Compris dans ta formule ce mois-ci. Le résultat reste enregistré ici, tu le retrouves à chaque visite.</p>
             {err && <ErreurIA err={err} />}
           </div>
         ) : (
@@ -720,7 +930,7 @@ function TikTok({ m }) {
 
       <ScriptsVideo m={m} />
 
-      <Carte className="mt-4" titre="Vidéos qui marchent dans ta niche" sous={t?.niche ? `Ta niche : ${t.niche}. Trouvées sur TikTok et vérifiées une par une : regarde-les, puis fais pareil pour ton SaaS.` : "Trouvées sur TikTok et vérifiées une par une. Regarde-les, puis fais pareil pour ton SaaS."}>
+      <Carte className="mt-4" titre="Vidéos qui marchent dans ta niche" sous={t?.niche ? `Ta niche : ${t.niche}. Trouvées sur TikTok et vérifiées une par une : regarde-les, puis fais pareil pour ton projet.` : "Trouvées sur TikTok et vérifiées une par une. Regarde-les, puis fais pareil pour ton projet."}>
         {!t ? <p className="text-[13.5px] text-[#616161]">Lance l'analyse TikTok pour les voir.</p>
           : !t.videos?.length ? <p className="text-[13.5px] text-[#616161]">Bingoo! n'a pas trouvé de vidéo TikTok qui parle vraiment à tes clients en tant que professionnels (il préfère ne rien te montrer que des vidéos hors sujet). Pars des idées de vidéos ci-dessus et inspire-toi des SaaS qui trouvent leurs clients sur TikTok, plus bas.</p>
             : <VideosTikTok videos={t.videos} m={m} deja={t.pareil} />}
@@ -905,5 +1115,69 @@ function VideosTikTok({ videos, m, deja }) {
         );
       })}
     </div>
+  );
+}
+
+// Visites des 30 derniers jours, jour par jour, et leur provenance (vraies données de saas_app_visites)
+const NOMS_SOURCE = { direct: "Accès direct", tiktok: "TikTok", instagram: "Instagram", facebook: "Facebook", google: "Google", linkedin: "LinkedIn", x: "X", youtube: "YouTube" };
+function Visites({ ch }) {
+  const max = Math.max(1, ...ch.jours.map((j) => j.vues)), total = ch.visites_30j ?? 0;
+  const [survol, setSurvol] = useState(null);
+  const j = survol != null ? ch.jours[survol] : null;
+  return (
+    <Carte>
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-[14px] font-semibold">Visites</h2>
+        <p className="text-[12.5px] text-[#616161] tnum">{j ? `${new Date(j.jour).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} · ${j.vues} visite${j.vues > 1 ? "s" : ""}` : `${total} sur 30 jours`}</p>
+      </div>
+      <div className="mt-4 flex h-28 items-end gap-[3px]" onMouseLeave={() => setSurvol(null)}>
+        {ch.jours.map((x, i) => <div key={x.jour} onMouseEnter={() => setSurvol(i)} className="flex h-full flex-1 items-end"><div className={cx("w-full rounded-t-[3px] transition-colors", survol === i ? "bg-[#1765E8]" : x.vues ? "bg-[#303030]" : "bg-[#EBEBEB]")} style={{ height: `${x.vues ? Math.max(6, (x.vues / max) * 100) : 4}%` }} /></div>)}
+      </div>
+      <div className="mt-1.5 flex justify-between text-[11.5px] text-[#8A8A8A]"><span>il y a 30 jours</span><span>aujourd'hui</span></div>
+      {total > 0 ? <ul className="mt-4 space-y-1.5 border-t border-[#EBEBEB] pt-3">
+        {ch.sources.map((x) => <li key={x.source} className="flex items-center gap-3 text-[13px]"><span className="w-28 truncate text-[#616161]">{NOMS_SOURCE[x.source] ?? x.source}</span><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#F1F1F1]"><div className="h-full rounded-full bg-[#303030]" style={{ width: `${(x.vues / total) * 100}%` }} /></div><span className="w-8 text-right tnum">{x.vues}</span></li>)}
+      </ul> : <p className="mt-4 border-t border-[#EBEBEB] pt-3 text-[13px] text-[#616161]">Pas encore de visite. Partage ton lien avec ?src=tiktok (ou instagram, google…) à la fin pour savoir d'où viennent tes visiteurs.</p>}
+    </Carte>
+  );
+}
+// Contrôle de sécurité du code livré (clés secrètes, scripts extérieurs, code dangereux, liens non sécurisés)
+function Securite({ s, nav }) {
+  if (!s) return null;
+  return (
+    <Carte>
+      <div className="flex items-center gap-2">
+        <span className={cx("grid h-6 w-6 place-items-center rounded-full text-white", s.ok ? "bg-[#29845A]" : "bg-[#0F4FC0]")}>{s.ok ? "✓" : "!"}</span>
+        <h2 className="text-[14px] font-semibold">Contrôle de sécurité</h2>
+      </div>
+      <p className="mt-1 text-[12.5px] text-[#616161]">{s.ok ? `Tout est propre : ${s.ecrans} écrans et sections relus.` : "Bingoo! a trouvé un point à corriger."}</p>
+      <ul className="mt-3 space-y-2">
+        {s.points.map((p) => <li key={p.k} className="flex gap-2.5 text-[13px]"><span className={cx("mt-0.5 font-bold", p.ok ? "text-[#29845A]" : "text-[#0F4FC0]")}>{p.ok ? "✓" : "✗"}</span><span>{p.t}{!p.ok && <span className="block text-[12px] text-[#8A8A8A]">Dans : {p.ou.join(", ")}</span>}</span></li>)}
+      </ul>
+      {!s.ok && <button onClick={() => nav("/explorer/atelier")} className="mt-3 rounded-lg bg-[#303030] px-3 py-1.5 text-[12.5px] font-semibold text-white">Corriger dans l'atelier</button>}
+    </Carte>
+  );
+}
+
+// Le logo de l'espace : un seul envoi, repris par son SaaS ou son site, ses vidéos et ses prochaines constructions
+function LogoEspace({ ws, m }) {
+  const [logo, setLogo] = useState(undefined), [envoi, setEnvoi] = useState(false), [msg, setMsg] = useState("");
+  useEffect(() => { lireLogoEspace(ws).then((l) => setLogo(l ?? (m.app?.spec?.logo ? { url: m.app.spec.logo } : null))); }, [ws.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const choisir = async (f) => {
+    setEnvoi(true); setMsg("");
+    try { const l = await envoyerLogo(ws, f); await poserLogoEspace(ws, l, { forcer: true }); setLogo(l); setMsg("Posé sur ton projet, tes vidéos et tes prochaines constructions."); }
+    catch (e) { setMsg(e.message); } finally { setEnvoi(false); }
+  };
+  return (
+    <Carte>
+      <div className="flex items-center gap-3">
+        <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl border border-[#EBEBEB] bg-white">{logo?.url ? <img src={logo.url} alt="Ton logo" className="max-h-12 max-w-12 object-contain" /> : <span className="text-[11px] text-[#8A8A8A]">aucun</span>}</div>
+        <div className="min-w-0 flex-1"><h2 className="text-[14px] font-semibold">Ton logo</h2><p className="text-[12.5px] text-[#616161]">Un seul logo pour tout ton espace : SaaS, site et vidéos.</p></div>
+        <label className={cx("cursor-pointer rounded-lg border border-[#DCDCDC] bg-white px-3 py-1.5 text-[12.5px] font-semibold hover:bg-[#F7F7F7]", envoi && "pointer-events-none opacity-50")}>
+          {envoi ? "Envoi…" : logo?.url ? "Changer" : "Ajouter"}
+          <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) choisir(f); }} />
+        </label>
+      </div>
+      {msg && <p className="mt-2 text-[12.5px] text-[#616161]">{msg}</p>}
+    </Carte>
   );
 }

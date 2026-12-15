@@ -1,0 +1,16 @@
+// Modèle « Pelouse » : club de football amateur, d'après une maquette de Jean (terrain vu du ciel, carte « cours avec des pros »).
+import { fabrique } from "./_fabrique.mjs";
+export const { nom, slugBase, metier, design, images, nav, sections, journal } = fabrique({
+  nom: "Pelouse", slug: "pelouse", metier: "Club de football amateur", style: "Vert terrain", marque: "FC Pelouse", bouton: "S'inscrire", email: "contact@fc-pelouse.fr",
+  photo: "amateur football club photography, green grass, daylight, high detail, no text, no logo, no watermark",
+  theme: { rayon: 24, polices: { titres: "Manrope", texte: "Manrope", import: "family=Manrope:wght@500;600;700", graisseTitre: 600 }, couleurs: { fond: "#F3F6EE", texte: "#14240F", doux: "#5B6A55", accent: "#22451A", carte: "#FFFFFF", doux2: "#E6ECDD", ligne: "#D8E0CD", sombre: "#14240F" } },
+  nav: [["Le club", "club"], ["Planning", "planning"], ["Tarifs", "tarifs"], ["Entraîneurs", "entraineurs"]],
+  hero: { type: "carte", titre: "Joue, apprends et progresse avec nous", texte: "Une section foot pour tous les âges : équipes enfants, ados et adultes.", bouton: "Voir le planning", ancre: "planning", bouton2: "Nous appeler", pastille: ["Cours avec des pros", "Inscriptions ouvertes toute l'année"], photo: "An aerial top-down view of a green football pitch with white lines and the center circle", alt: "Le terrain vu du ciel" },
+  sections: [
+    { id: "club", type: "duo", sous: "Le club", titre: "Un club de quartier, une vraie famille", texte: "Depuis 30 ans, nous accueillons les joueurs de 5 à 50 ans, quel que soit leur niveau. Ici, on joue pour progresser et pour le plaisir d'être ensemble.", points: [["12 équipes", "Des U7 aux vétérans."], ["Terrain synthétique", "Éclairé le soir."]], photo: "Two amateur football players fighting for the ball, close-up of legs and ball", alt: "Un duel pour le ballon" },
+    { id: "planning", type: "liste", fond: "doux", sous: "Planning", titre: "Les entraînements", lignes: [["U7 - U9", "Mercredi", "14 h - 15 h 30"], ["U11 - U13", "Mercredi et vendredi", "17 h - 18 h 30"], ["U15 - U17", "Mardi et jeudi", "18 h - 19 h 30"], ["Seniors", "Mardi et jeudi", "20 h - 21 h 30"]] },
+    { id: "tarifs", type: "prix", sous: "Tarifs", titre: "La licence pour la saison", offres: [{ nom: "Enfants", prix: "160 €", unite: " / saison", points: ["Licence et assurance", "Maillot et short", "2 entraînements par semaine"] }, { nom: "Ados", prix: "190 €", unite: " / saison", points: ["Licence et assurance", "Tenue complète", "Matchs le week-end"] }, { nom: "Adultes", prix: "220 €", unite: " / saison", points: ["Licence et assurance", "Tenue complète", "Championnat"] }] },
+    { id: "entraineurs", type: "cartes", sous: "Entraîneurs", titre: "Une équipe diplômée", colonnes: 3, cartes: [{ titre: "École de foot", texte: "Éducateurs diplômés d'État.", photo: "A football coach with a whistle giving instructions to kids, daylight" }, { titre: "Préparation physique", texte: "Un préparateur pour les seniors.", photo: "Football players doing speed ladder drills on grass" }, { titre: "Gardiens", texte: "Un entraînement spécifique chaque semaine.", photo: "A goalkeeper diving to catch the ball, daylight" }] },
+  ],
+  fin: { titre: "Rejoignez le club", texte: "Venez à un entraînement, les deux premières séances sont gratuites." },
+});

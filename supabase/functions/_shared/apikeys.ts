@@ -39,3 +39,17 @@ export async function requireKey(req: Request): Promise<Workspace> {
   setAi({ ws: ws.id, feature: "acces-externe" });
   return ws as Workspace;
 }
+
+/** Clé + membre qui l'a créée (toujours membre de l'espace) : pour parler à Mingoo depuis l'extension. */
+export async function requireKeyMember(req: Request): Promise<{ ws: Workspace; userId: string }> {
+  const raw = (req.headers.get("x-bingoo-key") ?? (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "")).trim();
+  if (!/^bgo_[a-f0-9]{40}$/.test(raw)) throw new HttpError(401, "Clé d'accès Bingoo! manquante ou invalide");
+  const { data: k } = await admin.from("api_keys").select("id, workspace_id, user_id").eq("key_hash", await sha(raw)).is("revoked_at", null).maybeSingle();
+  if (!k?.user_id) throw new HttpError(401, "Clé d'accès inconnue ou supprimée");
+  const { data: m } = await admin.from("members").select("role").eq("workspace_id", k.workspace_id).eq("user_id", k.user_id).maybeSingle();
+  if (!m) throw new HttpError(403, "Tu ne fais plus partie de cet espace");
+  const { data: ws } = await admin.from("workspaces").select("*").eq("id", k.workspace_id).single();
+  if (!ws) throw new HttpError(401, "Espace introuvable");
+  setAi({ ws: ws.id, feature: "extension/mingoo", live: true });
+  return { ws: ws as Workspace, userId: k.user_id as string };
+}

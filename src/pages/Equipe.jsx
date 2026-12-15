@@ -10,7 +10,8 @@ import { modeExplorer } from "../lib/mode";
 
 const ROLE = { owner: "Propriétaire", admin: "Administrateur", member: "Commercial" };
 const ROLE_SAAS = { owner: "Propriétaire", admin: "Administrateur", member: "Membre" };
-const SEATS = { essai: 1, solo: 1, pro: 3, equipe: 10, fondateur: 50 };
+// Même nombre de membres que le serveur (PLANS.seats dans core.ts)
+const SEATS = { essai: 1, solo: 1, pro: 3, equipe: 10, fondateur: 50, business: 3, biz: 3, max: 10 };
 
 export default function Equipe() {
   const { ws, session } = useWs();
@@ -37,7 +38,7 @@ export default function Equipe() {
   const canManage = ["owner", "admin"].includes(me?.role);
   const saas = modeExplorer(ws) || ws.plan === "fondateur";
   // « Lancer à plusieurs » : 3 utilisateurs
-  const seats = saas ? (["business", "fondateur"].includes(ws.plan) ? 3 : 1) : SEATS[ws.plan] ?? 1;
+  const seats = ws.plan === "fondateur" && saas ? 3 : SEATS[ws.plan] ?? 1;
   const used = (d?.members.length ?? 0) + (d?.invites.length ?? 0);
 
   const invite = async () => {

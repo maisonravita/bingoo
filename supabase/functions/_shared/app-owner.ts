@@ -1,5 +1,6 @@
 // Réglages d'un SaaS construit par Bingoo!, côté créateur : encaissement (Stripe), nom de domaine (Vercel), chiffres.
 // deno-lint-ignore-file no-explicit-any
+import { garderApparence, revenirApparence, resumeApparences } from "./apparence.ts";
 import { admin, ask, askJson } from "./core.ts";
 import { HttpError } from "./http.ts";
 
@@ -22,12 +23,23 @@ export async function appPaiement(appId: string, b: any) {
       Object.assign(pay, { actif: true, test: cle.includes("_test_"), compte: acc?.settings?.dashboard?.display_name ?? acc?.business_profile?.name ?? acc?.email ?? acc?.id ?? null });
     }
   }
+  // Clé publique (pk_…) : sert dans le navigateur du membre à transmettre son identité à Stripe (paiements entre membres)
+  if (b.pk !== undefined) {
+    const pk = String(b.pk ?? "").trim();
+    if (pk && !/^pk_(live|test)_[A-Za-z0-9]{20,}$/.test(pk)) throw new HttpError(400, "Clé publique invalide : elle commence par pk_live_ ou pk_test_");
+    if (!(await admin.from("saas_app_secrets").select("app_id").eq("app_id", appId).maybeSingle()).data) throw new HttpError(400, "Branche d'abord ton compte Stripe");
+    await admin.from("saas_app_secrets").update({ stripe_pk: pk || null }).eq("app_id", appId);
+    pay.pk = !!pk;
+  }
   if (b.actif !== undefined) {
     if (b.actif && !(await admin.from("saas_app_secrets").select("app_id").eq("app_id", appId).maybeSingle()).data) throw new HttpError(400, "Branche d'abord ton compte Stripe");
     pay.actif = !!b.actif;
   }
   // Modèle : abonnement mensuel (SaaS) ou paiement unique (appli web, accès à vie)
   if (b.modele !== undefined) pay.modele = b.modele === "unique" ? "unique" : "abonnement";
+  // Place de marché : les membres se paient entre eux (Stripe Connect), le créateur garde une commission (0 à 50 %)
+  if (b.membres !== undefined) pay.membres = !!b.membres;
+  if (b.commission !== undefined) pay.commission = Math.max(0, Math.min(50, Math.round((Number(b.commission) || 0) * 10) / 10));
   if (b.essai_jours !== undefined) pay.essai_jours = Math.max(0, Math.min(60, Math.round(Number(b.essai_jours) || 0)));
   await admin.from("saas_apps").update({ paiement: pay }).eq("id", appId);
   return pay;
@@ -71,6 +83,7 @@ export async function stripeConnectRetour(url: URL): Promise<Response> {
   const d = await r.json().catch(() => ({}));
   if (!r.ok || !d?.access_token) { console.error("stripe connect", r.status, d?.error, d?.error_description); return retour("erreur"); }
   await appPaiement(app.id, { cle: d.access_token, actif: true });
+  if (d.stripe_publishable_key) await appPaiement(app.id, { pk: d.stripe_publishable_key });
   const { data: a2 } = await admin.from("saas_apps").select("paiement").eq("id", app.id).single();
   await admin.from("saas_apps").update({ paiement: { ...(a2?.paiement ?? {}), connect: d.stripe_user_id ?? null } }).eq("id", app.id);
   return retour("ok");
@@ -170,6 +183,22 @@ export async function appDomaineVerifier(appId: string) {
   return { domaine: d, statut: ok ? "ok" : "attente", dns: consignes(d, p.d?.verification), registraire: ok ? null : await registraire(d) };
 }
 
+// ---------------------------------------------------------------- Contrôle de sécurité (sans IA) : ce qui se vérifie dans le code livré
+export function auditSecurite(spec: any) {
+  const ecrans = ((spec?.ecrans ?? []) as any[]).filter((e) => typeof e.code === "string");
+  const sections = ((spec?.site?.page?.sections ?? []) as any[]).map((x) => String(x.html ?? ""));
+  const tout = [...ecrans.map((e) => ({ ou: e.titre ?? e.id, code: e.code as string })), ...sections.map((c, i) => ({ ou: `section ${i + 1} de la page`, code: c }))];
+  const trouve = (re: RegExp) => tout.filter((x) => re.test(x.code)).map((x) => x.ou).slice(0, 4);
+  const regles: [string, string, RegExp][] = [
+    ["cles", "Aucune clé secrète dans le code", /(sk_(live|test)_[A-Za-z0-9]{8,}|AKIA[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]{30,}\.[A-Za-z0-9_-]{20,}|(api[_-]?key|secret|password|mot_de_passe)\s*[:=]\s*["'][^"']{8,}["'])/i],
+    ["scripts", "Aucun script extérieur chargé", /<script[^>]+src\s*=|<iframe[^>]+src\s*=\s*["']https?:/i],
+    ["code", "Aucun code dangereux (eval, HTML injecté)", /\beval\s*\(|new\s+Function\s*\(|dangerouslySetInnerHTML|\.innerHTML\s*=|document\.write\s*\(/],
+    ["https", "Tous les liens sont sécurisés (https)", /["'(]http:\/\/(?!localhost|127\.0\.0\.1|www\.w3\.org)[^"')\s]+/],
+  ];
+  const points = regles.map(([k, t, re]) => { const ou = trouve(re); return { k, t, ok: ou.length === 0, ou }; });
+  return { ok: points.every((p) => p.ok), points, ecrans: tout.length };
+}
+
 // ---------------------------------------------------------------- Chiffres
 export async function appChiffres(appId: string) {
   const { data: app } = await admin.from("saas_apps").select("spec, paiement").eq("id", appId).single();
@@ -178,8 +207,14 @@ export async function appChiffres(appId: string) {
   const abonnes = (us ?? []).filter((u: any) => ["active", "past_due"].includes(u.abonnement?.statut));
   const essaiJours = Number((app?.paiement as any)?.essai_jours ?? 14);
   const essais = (us ?? []).filter((u: any) => !["active", "past_due"].includes(u.abonnement?.statut) && Date.now() - new Date(u.at).getTime() < essaiJours * 864e5).length;
-  const { data: vis } = await admin.from("saas_app_visites").select("vues").eq("app_id", appId).gte("jour", new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10));
+  const { data: vis } = await admin.from("saas_app_visites").select("jour, source, vues").eq("app_id", appId).gte("jour", new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10));
+  // Visites jour par jour (30 jours, jours sans visite compris) et d'où viennent les visiteurs
+  const parJour: Record<string, number> = {}, parSource: Record<string, number> = {};
+  for (const v of vis ?? []) { parJour[v.jour] = (parJour[v.jour] ?? 0) + Number(v.vues ?? 0); parSource[v.source ?? "direct"] = (parSource[v.source ?? "direct"] ?? 0) + Number(v.vues ?? 0); }
+  const jours = Array.from({ length: 30 }, (_, i) => { const j = new Date(Date.now() - (29 - i) * 864e5).toISOString().slice(0, 10); return { jour: j, vues: parJour[j] ?? 0 }; });
   return {
+    jours, sources: Object.entries(parSource).map(([source, vues]) => ({ source, vues })).sort((a, b) => b.vues - a.vues).slice(0, 6),
+    securite: auditSecurite(app?.spec),
     visites_30j: (vis ?? []).reduce((a: number, v: any) => a + Number(v.vues ?? 0), 0),
     essais,
     comptes: (us ?? []).length,
@@ -278,17 +313,37 @@ export async function appPrixSuggeres(appId: string, suggestionId: string) {
 }
 
 /** Aperçu d'une modification : la mettre en ligne, ou l'abandonner. */
+/** Atelier : « Mettre en ligne » ne publie plus directement. La modification part sur une version d'aperçu (le brouillon),
+ *  le robot la teste écran par écran (dans la page, sinon le robot du serveur), et elle n'est publiée que si tout passe
+ *  (r/saas-app-verif-brouillon → publierBrouillon). Les clients du membre ne voient jamais une version cassée. */
 export async function appBrouillon(appId: string, valider: boolean) {
-  const { data: app } = await admin.from("saas_apps").select("spec, brouillon, version, statut").eq("id", appId).single();
+  const { data: app } = await admin.from("saas_apps").select("brouillon, verif").eq("id", appId).single();
   const b = app?.brouillon as any;
   if (!b?._modif) throw new HttpError(404, "Aucune modification en attente");
-  if (valider) {
-    const { _modif, ...spec } = b;
-    await admin.from("saas_apps").update({ spec, brouillon: null, version: (app!.version ?? 1) + 1, maj: new Date().toISOString() }).eq("id", appId);
-    const ids = (_modif.liste ?? [_modif]).map((x: any) => x.suggestion).filter(Boolean);
-    if (ids.length) await admin.from("saas_app_suggestions").update({ statut: "ajoutee" }).in("id", ids).eq("app_id", appId);
-  } else await admin.from("saas_apps").update({ brouillon: null }).eq("id", appId);
-  return { ok: true };
+  if (!valider) { await admin.from("saas_apps").update({ brouillon: null }).eq("id", appId); return { ok: true }; }
+  if (b._test?.phase === "en_cours") return { ok: true, test: true };
+  const liste = (b._modif.liste ?? [b._modif]) as any[];
+  b._test = { phase: "en_cours", debut: new Date().toISOString(), essais: {}, en_reparation: [], passages: 0, reste_avant: (app?.verif as any)?.reste ?? [],
+    titre: liste.map((x) => x.titre).filter(Boolean).join(" · ").slice(0, 200) || "ta modification", depuis: liste[0]?.at ?? new Date().toISOString() };
+  await admin.from("saas_apps").update({ brouillon: b, maj: new Date().toISOString() }).eq("id", appId);
+  return { ok: true, test: true };
+}
+
+/** Publication d'une modification testée : la version d'aperçu devient la version en ligne, avec ses résultats de test. */
+export async function publierBrouillon(appId: string, resultats: any[], noteJournal: string) {
+  const { data: app } = await admin.from("saas_apps").select("spec, brouillon, version, verif").eq("id", appId).single();
+  const b = app?.brouillon as any;
+  if (!b?._modif) return false;
+  const { _modif, _test, ...spec } = b;
+  const vf = (app!.verif ?? {}) as any, version = (app!.version ?? 1) + 1, maintenant = new Date().toISOString();
+  const reste = resultats.filter((r) => !r.ok).map((r) => r.id);
+  const verif = { ...vf, phase: "fini", version, at: maintenant, resultats, reste, ok: !reste.length, en_reparation: [], atelier: null,
+    dernier_atelier: { titre: _test?.titre, annule: false, avant_publication: true, at: maintenant },
+    journal: [...(vf.journal ?? []), { at: maintenant, t: noteJournal, type: "ok" }].slice(-40) };
+  await admin.from("saas_apps").update({ spec, brouillon: null, version, verif, maj: maintenant }).eq("id", appId);
+  const ids = ((_modif.liste ?? [_modif]) as any[]).map((x: any) => x.suggestion).filter(Boolean);
+  if (ids.length) await admin.from("saas_app_suggestions").update({ statut: "ajoutee" }).in("id", ids).eq("app_id", appId);
+  return true;
 }
 
 // ---------------------------------------------------------------- Kit de lancement : articles (pages indexables), e-mails
@@ -536,7 +591,13 @@ export async function appIdentite(appId: string, b: any) {
     patch.logo = admin.storage.from("apps").getPublicUrl(chemin).data.publicUrl;
   }
   if (!Object.keys(patch).length) return { ok: true };
-  const appliquer = (sp: any) => { const n = { ...(sp ?? {}), ...patch }; if (n.logo === null) delete n.logo; return n; };
+  const appliquer = (sp: any) => {
+    const n = { ...(sp ?? {}), ...patch }; if (n.logo === null) delete n.logo;
+    // Système de design : la couleur choisie remplace la principale ; un autre fond ou une autre allure rend les réglages d'origine
+    if (patch.couleur && n.design?.couleurs) n.design = { ...n.design, couleurs: { ...n.design.couleurs, primary: patch.couleur, on_primary: "#FFFFFF", ring: patch.couleur } };
+    if ((patch.style || patch.fond) && n.design) { n.design_avant = n.design; delete n.design; }
+    return garderApparence(sp ?? {}, n, "Logo, couleur ou style modifiés");
+  };
   // Aussi dans le brouillon en cours (sinon sa mise en ligne effacerait le logo)
   await admin.from("saas_apps").update({ spec: appliquer(app!.spec), ...(app!.brouillon ? { brouillon: appliquer(app!.brouillon) } : {}), version: (app!.version ?? 0) + 1, maj: new Date().toISOString() }).eq("id", appId);
   return { ok: true, ...patch };
@@ -626,4 +687,19 @@ export async function appCroissance(appId: string) {
     }
   }
   return { ...ch, abonnes_30j: abonnes30, prix_moyen: Math.round(prixMoyen * 100) / 100, sources: (src ?? []).slice(0, 5), modele };
+}
+
+// Retour au design précédent en un clic (apparence seule : textes, prix et écrans restent tels quels)
+export async function appDesignRevenir(appId: string) {
+  const { data: app } = await admin.from("saas_apps").select("spec, brouillon, version").eq("id", appId).single();
+  const n = revenirApparence(app!.spec ?? {});
+  if (!n) throw new HttpError(400, "Aucun design précédent à rétablir");
+  const brouillon = app!.brouillon ? { ...app!.brouillon, ...Object.fromEntries(["design", "design_avant", "couleur", "style", "fond", "forme", "police", "police_titres", "disposition", "designs_precedents"].map((k) => [k, n[k]])), site: { ...(app!.brouillon.site ?? {}), ...(n.site?.gabarit ? { gabarit: n.site.gabarit } : {}) } } : null;
+  if (brouillon && !n.site?.gabarit) delete brouillon.site.gabarit;
+  await admin.from("saas_apps").update({ spec: n, ...(brouillon ? { brouillon } : {}), version: (app!.version ?? 0) + 1, maj: new Date().toISOString() }).eq("id", appId);
+  return { ok: true, designs: resumeApparences(n) };
+}
+export async function appDesigns(appId: string) {
+  const { data: app } = await admin.from("saas_apps").select("spec").eq("id", appId).single();
+  return { designs: resumeApparences(app!.spec ?? {}) };
 }

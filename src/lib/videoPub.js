@@ -145,6 +145,15 @@ function probleme(ctx, s) {
   ctx.globalAlpha = alpha;
   // Pastille « ✕ »
   const p = ressort(prog(t, 0, 0.9)), r = 54 * u * p, cy = H / 2 - 170 * u;
+  // Vidéo libre : souvent une envie plutôt qu'un problème → une étincelle à la couleur de la marque, pas une croix rouge
+  if (script.genre === "libre") {
+    ctx.fillStyle = rgba(s.cv, 0.18); ctx.beginPath(); ctx.arc(W / 2, cy, r * 1.5, 0, 7); ctx.fill();
+    ctx.fillStyle = rgba(s.cv, 1); ctx.beginPath(); ctx.arc(W / 2, cy, r, 0, 7); ctx.fill();
+    ctx.strokeStyle = CLAIR ? "#fff" : "#07070C"; ctx.lineWidth = 9 * u; ctx.lineCap = "round"; const k = 22 * u * p;
+    ctx.beginPath(); ctx.moveTo(W / 2, cy - k); ctx.lineTo(W / 2, cy + k); ctx.moveTo(W / 2 - k, cy); ctx.lineTo(W / 2 + k, cy); ctx.stroke();
+    texteAnime(ctx, script.probleme || script.accroche, W / 2, H / 2 + 40 * u, { taille: 72 * u, poids: 700, largeur: W * 0.8, t: t - 0.2, couleur: TX2(0.92) });
+    return;
+  }
   ctx.fillStyle = "rgba(239,68,68,0.18)"; ctx.beginPath(); ctx.arc(W / 2, cy, r * 1.5, 0, 7); ctx.fill();
   ctx.fillStyle = "#EF4444"; ctx.beginPath(); ctx.arc(W / 2, cy, r, 0, 7); ctx.fill();
   ctx.strokeStyle = "#fff"; ctx.lineWidth = 10 * u; ctx.lineCap = "round"; const k = 20 * u * p;
@@ -250,6 +259,19 @@ function ecrans(ctx, s) {
   if (!e) return;
   const img = s.images?.[i] && s.images[i].width ? s.images[i] : null;
   const entree = easeOut(prog(lt, 0, 0.6)), sortie = i < liste.length - 1 ? easeInOut(prog(lt, par - 0.35, par)) : 0;
+  // Vidéo libre (pas un logiciel) : pas de fausse fenêtre d'application, un temps fort en grand autour d'un numéro
+  if (script.genre === "libre") {
+    const a = alpha * Math.min(entree, 1 - sortie), cx = W / 2, cy = H * (s.vertical ? 0.34 : 0.3), R = (s.vertical ? 150 : 120) * u;
+    ctx.save(); ctx.globalAlpha = a; ctx.translate((1 - entree) * 180 * u - sortie * 180 * u, 0);
+    ctx.strokeStyle = rgba(cv, 0.28); ctx.lineWidth = 3 * u; ctx.beginPath(); ctx.arc(cx, cy, R * 1.35, 0, 7); ctx.stroke();
+    ctx.strokeStyle = rgba(cv, 1); ctx.lineWidth = 10 * u; ctx.lineCap = "round"; ctx.beginPath(); ctx.arc(cx, cy, R * 1.35, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * easeOut(prog(lt, 0.1, par * 0.8))); ctx.stroke();
+    ctx.fillStyle = rgba(cv, 1); ctx.beginPath(); ctx.arc(cx, cy, R * ressort(prog(lt, 0, 0.7)), 0, 7); ctx.fill();
+    ctx.fillStyle = CLAIR ? "#fff" : "#07070C"; ctx.font = `800 ${R * 1.05}px ${POLICE}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(String(i + 1), cx, cy + 4 * u);
+    const ty = H * (s.vertical ? 0.58 : 0.62), larg = W * (s.vertical ? 0.84 : 0.7);
+    texteAnime(ctx, e.titre, cx, ty, { taille: (s.vertical ? 96 : s.carre ? 78 : 84) * u, largeur: larg, t: lt, decale: 0.05 });
+    if (e.detail) texteAnime(ctx, e.detail, cx, ty + (s.vertical ? 150 : 120) * u, { taille: (s.vertical ? 50 : 44) * u, poids: 600, largeur: larg, t: lt - 0.25, couleur: TX2(0.72), decale: 0.03 });
+    ctx.restore(); return;
+  }
   ctx.globalAlpha = alpha;
   // Une vraie capture garde ses proportions (16:10) : la fenêtre s'y adapte
   const empile = s.vertical || s.carre;
@@ -308,14 +330,94 @@ export async function preparerPolice(police = "Plus Jakarta Sans") {
   // La police du SaaS (celle de son application), chargée depuis Google Fonts si besoin
   try {
     const id = `police-video-${police.replace(/\W/g, "")}`;
-    if (police !== "Plus Jakarta Sans" && !document.getElementById(id)) { const l = document.createElement("link"); l.id = id; l.rel = "stylesheet"; l.href = `https://fonts.googleapis.com/css2?family=${police.replace(/ /g, "+")}:wght@600;700;800&display=swap`; document.head.appendChild(l); }
-    await Promise.all(["800", "700", "600"].map((p) => document.fonts.load(`${p} 60px "${police}"`)));
+    if (police !== "Plus Jakarta Sans" && !document.getElementById(id)) { const l = document.createElement("link"); l.id = id; l.rel = "stylesheet"; l.href = `https://fonts.googleapis.com/css2?family=${police.replace(/ /g, "+")}:wght@500;600;700;800;900&display=swap`; document.head.appendChild(l); }
+    await Promise.all(["900", "800", "700", "600"].map((p) => document.fonts.load(`${p} 60px "${police}"`)));
   } catch { /* police de secours */ }
 }
 
-/** Enregistre la vidéo complète (temps réel), avec la musique choisie ; renvoie { blob, ext }. */
-export async function exporterVideo(canvas, dessinerA, onProgres, musique = null, graine = 0) {
-  const avecSon = !!musique;
+/** Export image par image (WebCodecs) : chaque image est dessinée à son instant exact, puis encodée en H.264.
+ * Rien ne dépend de la vitesse de l'ordinateur : la vidéo est toujours fluide (30 images par seconde pile).
+ * La musique est rendue hors temps réel (OfflineAudioContext) puis encodée en AAC (ou Opus). */
+async function exporterImageParImage(canvas, dessinerA, onProgres, musique, graine, duree, { instants = null, coupes = [], avant = null, voix = null } = {}) {
+  const { Muxer, ArrayBufferTarget } = await import("mp4-muxer");
+  const W = canvas.width, H = canvas.height, FPS = 30, N = Math.round(duree * FPS);
+  // H.264 d'abord (lu partout, iPhone compris) ; VP9 si le navigateur n'a pas d'encodeur H.264
+  let codec = null, vmux = "avc";
+  for (const [c, m] of [["avc1.640034", "avc"], ["avc1.640028", "avc"], ["avc1.4d0034", "avc"], ["avc1.42003e", "avc"], ["vp09.00.40.08", "vp9"]]) {
+    const r = await VideoEncoder.isConfigSupported({ codec: c, width: W, height: H, bitrate: 10_000_000, framerate: FPS }).catch(() => null);
+    if (r?.supported) { codec = c; vmux = m; break; }
+  }
+  if (!codec) throw new Error("Aucun encodeur vidéo");
+  // La musique, rendue d'un coup, à la même durée que l'image
+  // La voix off (ElevenLabs) : posée par-dessus la musique, qui baisse un peu pendant qu'elle parle
+  let son = null;
+  if (musique || voix) {
+    const RATE = 48000, oac = new OfflineAudioContext(2, Math.ceil((duree + 0.2) * RATE), RATE);
+    const fond = oac.createGain(); fond.gain.value = voix ? 0.45 : 1; fond.connect(oac.destination);
+    if (musique) { const { jouerMusique } = await import("./musiqueVideo.js"); jouerMusique(oac, fond, musique, duree + 0.2, 0.02, graine, coupes); }
+    if (voix) { const vb = await oac.decodeAudioData(voix.slice(0)); const src = oac.createBufferSource(); src.buffer = vb; src.connect(oac.destination); src.start(0.4); }
+    const buf = await oac.startRendering();
+    for (const [c, m] of [["mp4a.40.2", "aac"], ["opus", "opus"]]) {
+      const r = await AudioEncoder.isConfigSupported({ codec: c, sampleRate: RATE, numberOfChannels: 2, bitrate: 160_000 }).catch(() => null);
+      if (r?.supported) { son = { buf, codec: c, mux: m, RATE }; break; }
+    }
+  }
+  const cible = new ArrayBufferTarget();
+  const muxer = new Muxer({ target: cible, fastStart: "in-memory", firstTimestampBehavior: "offset",
+    video: { codec: vmux, width: W, height: H, frameRate: FPS },
+    ...(son ? { audio: { codec: son.mux, sampleRate: son.RATE, numberOfChannels: 2 } } : {}) });
+  let erreur = null;
+  const venc = new VideoEncoder({ output: (ch, meta) => muxer.addVideoChunk(ch, meta), error: (e) => { erreur = e; } });
+  venc.configure({ codec, width: W, height: H, bitrate: 10_000_000, framerate: FPS, latencyMode: "quality" });
+  let acc = null;
+  for (let i = 0; i < N; i++) {
+    if (avant) await avant(i / FPS); // les clips de la vidéo sont calés sur cet instant avant le dessin
+    if (erreur) throw erreur;
+    // Flou de mouvement : pendant les mouvements rapides, plusieurs sous-images moyennées (obturateur à 180°)
+    const ts = instants ? instants(i / FPS) : [i / FPS];
+    let src = canvas;
+    if (ts.length > 1) {
+      acc = acc ?? Object.assign(document.createElement("canvas"), { width: W, height: H }); const ac2 = acc.getContext("2d");
+      ts.forEach((tj, j) => { dessinerA(tj); ac2.globalAlpha = 1 / (j + 1); ac2.drawImage(canvas, 0, 0); });
+      ac2.globalAlpha = 1; src = acc;
+    } else dessinerA(ts[0]);
+    const f = new VideoFrame(src, { timestamp: Math.round((i * 1e6) / FPS), duration: Math.round(1e6 / FPS) });
+    venc.encode(f, { keyFrame: i % (FPS * 2) === 0 }); f.close();
+    onProgres?.(((i + 1) / N) * (son ? 0.95 : 1));
+    // On laisse respirer la page (barre de progression, encodeur) sans jamais sauter d'image
+    if (venc.encodeQueueSize > 6 || i % 8 === 0) await new Promise((ok) => setTimeout(ok, 0));
+  }
+  await venc.flush(); venc.close();
+  if (son) {
+    const aenc = new AudioEncoder({ output: (ch, meta) => muxer.addAudioChunk(ch, meta), error: (e) => { erreur = e; } });
+    aenc.configure({ codec: son.codec, sampleRate: son.RATE, numberOfChannels: 2, bitrate: 160_000 });
+    const total = Math.min(son.buf.length, Math.round(duree * son.RATE)), PAS = 4800;
+    const g = son.buf.getChannelData(0), d = son.buf.getChannelData(1);
+    for (let k = 0; k < total; k += PAS) {
+      const n = Math.min(PAS, total - k), plan = new Float32Array(n * 2); plan.set(g.subarray(k, k + n), 0); plan.set(d.subarray(k, k + n), n);
+      const ad = new AudioData({ format: "f32-planar", sampleRate: son.RATE, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round((k * 1e6) / son.RATE), data: plan });
+      aenc.encode(ad); ad.close();
+    }
+    await aenc.flush(); aenc.close(); onProgres?.(1);
+  }
+  if (erreur) throw erreur;
+  muxer.finalize();
+  return { blob: new Blob([cible.buffer], { type: "video/mp4" }), ext: "mp4" };
+}
+
+/** Enregistre la vidéo complète avec la musique choisie ; renvoie { blob, ext }.
+ * Image par image quand le navigateur le permet (fluide sur toutes les machines), sinon en temps réel. */
+export async function exporterVideo(canvas, dessinerA, onProgres, musique = null, graine = 0, duree = DUREE, opts = {}) {
+  if (typeof window !== "undefined" && window.VideoEncoder && window.VideoFrame && (!(musique || opts.voix) || (window.AudioEncoder && window.OfflineAudioContext))) {
+    try { return await exporterImageParImage(canvas, dessinerA, onProgres, musique, graine, duree, opts); }
+    catch (e) { console.warn("Export image par image impossible, enregistrement en temps réel", e); }
+  }
+  return exporterTempsReel(canvas, dessinerA, onProgres, musique, graine, duree, opts.voix);
+}
+
+async function exporterTempsReel(canvas, dessinerA, onProgres, musique = null, graine = 0, duree = DUREE, voix = null) {
+  const DUREE_V = duree;
+  const avecSon = !!musique || !!voix;
   const types = avecSon
     ? ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=avc1,mp4a.40.2", "video/mp4;codecs=avc1,opus", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"]
     : ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"];
@@ -325,10 +427,11 @@ export async function exporterVideo(canvas, dessinerA, onProgres, musique = null
   let ac = null, flux = image;
   if (avecSon) {
     // La musique est composée en direct et enregistrée avec l'image (rien ne sort des haut-parleurs)
-    const { jouerMusique } = await import("./musiqueVideo.js");
     ac = new (window.AudioContext || window.webkitAudioContext)();
     const dest = ac.createMediaStreamDestination();
-    jouerMusique(ac, dest, musique, DUREE + 0.2, ac.currentTime + 0.02, graine);
+    const fond = ac.createGain(); fond.gain.value = voix ? 0.45 : 1; fond.connect(dest);
+    if (musique) { const { jouerMusique } = await import("./musiqueVideo.js"); jouerMusique(ac, fond, musique, DUREE_V + 0.2, ac.currentTime + 0.02, graine); }
+    if (voix) { const vb = await ac.decodeAudioData(voix.slice(0)); const src = ac.createBufferSource(); src.buffer = vb; src.connect(dest); src.start(ac.currentTime + 0.4); }
     flux = new MediaStream([...image.getVideoTracks(), ...dest.stream.getAudioTracks()]);
   }
   const rec = new MediaRecorder(flux, { mimeType: type, videoBitsPerSecond: 8_000_000, ...(avecSon ? { audioBitsPerSecond: 160_000 } : {}) });
@@ -339,8 +442,8 @@ export async function exporterVideo(canvas, dessinerA, onProgres, musique = null
   await new Promise((ok) => {
     const image = () => {
       const t = (performance.now() - t0) / 1000;
-      dessinerA(Math.min(t, DUREE)); onProgres?.(Math.min(1, t / DUREE));
-      if (t < DUREE + 0.2) requestAnimationFrame(image); else ok();
+      dessinerA(Math.min(t, DUREE_V)); onProgres?.(Math.min(1, t / DUREE_V));
+      if (t < DUREE_V + 0.2) requestAnimationFrame(image); else ok();
     };
     requestAnimationFrame(image);
   });

@@ -1,0 +1,16 @@
+import assert from "node:assert/strict";
+import {totals,relevantLead,demoLink} from "../src/lib/parcoursCommercial.js";
+assert.deepEqual(totals(123.45,20),[123.45,24.69,148.14]);
+assert.deepEqual(totals(10.01,0),[10.01,0,10.01]);
+assert.deepEqual(totals(25,5.5),[25,1.38,26.38]);
+assert.throws(()=>totals(-1,20));
+assert.throws(()=>totals(1,101));
+const clean={titre:"Nettoyage des locaux"},web={titre:"Refonte du site internet"};
+const profile={metier:"Création de sites vitrines pour restaurants"};
+assert.equal(relevantLead([clean,web],profile),web);
+assert.equal(relevantLead([clean],profile),null);
+assert.equal(relevantLead([web],null),null);
+assert.equal(relevantLead([web,clean],{metier:"Nettoyage"}),clean);
+assert.equal(demoLink("https://example.org/demo"),"https://example.org/demo");
+for(const url of ["http://example.org","https://user@example.org","javascript:alert(1)","https://example.org/?token=a"])assert.equal(demoLink(url),"");
+console.log("14 contrôles réussis");

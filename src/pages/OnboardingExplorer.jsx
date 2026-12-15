@@ -1,3 +1,4 @@
+import { deconnecter } from "../lib/invite";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Logo from "../components/Logo";
@@ -42,7 +43,7 @@ export default function OnboardingExplorer() {
 
   return (
     <div className="min-h-full bg-paper text-ink">
-      <header className="max-w-3xl mx-auto px-5 pt-6 flex items-center justify-between"><Logo /><button onClick={() => supabase.auth.signOut()} className="text-[14px] text-ink-soft hover:text-ink">Se déconnecter</button></header>
+      <header className="max-w-3xl mx-auto px-5 pt-6 flex items-center justify-between"><Logo /><button onClick={deconnecter} className="text-[14px] text-ink-soft hover:text-ink">Se déconnecter</button></header>
       <main className="max-w-3xl mx-auto px-5 py-12">
         {!r ? (
           <>

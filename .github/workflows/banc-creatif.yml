@@ -1,0 +1,19 @@
+name: Banc créatif
+# Lot C9 : note les créations de Bingoo! auditées (mingoo_audits_v1, noms « Banc C9 · type · nom ») avec le calcul de l'audit Mingoo,
+# et publie les défauts par type dans le résumé de l'exécution (pour les finitions du Studio, lot D10). Aucune IA.
+on:
+  workflow_dispatch: {}
+  push: { branches: [c9-banc-creatif], paths: [".github/workflows/banc-creatif.yml", "scripts/banc/creatif.mjs"] }
+permissions: { contents: read }
+jobs:
+  banc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm i --no-save --no-audit --no-fund esbuild@0.24.0
+      - name: Rapport
+        env: { SUPABASE_ACCESS_TOKEN: "${{ secrets.SUPABASE_ACCESS_TOKEN2 || secrets.SUPABASE_ACCESS_TOKEN }}" }
+        run: node scripts/banc/creatif.mjs | tee rapport.md && cat rapport.md >> "$GITHUB_STEP_SUMMARY"

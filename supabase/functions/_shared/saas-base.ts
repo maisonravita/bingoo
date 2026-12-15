@@ -838,8 +838,17 @@ Rends un objet JSON :
  "formules": "ce qui change d'une formule à l'autre (limites, options, nombre d'utilisateurs), une à trois phrases ; chaîne vide si inconnu",
  "objections": 4 à 6 objets { "q": "une question qu'un futur client se pose avant d'acheter ce type de logiciel", "r": "une réponse honnête, générique, 1 à 2 phrases" },
  "vocabulaire": ["8 à 15 mots du métier des clients"],
- "style": { "theme": "clair|sombre", "densite": "aere|dense", "ton": "3 mots" }
-}`, { fast: true, maxTokens: 7000 }).catch(() => null);
+ "style": { "theme": "clair|sombre", "densite": "aere|dense", "ton": "3 mots" },
+ "nature": {
+   "famille": "UNE parmi : gestion, reservation, crm, projets, edition, ia, communaute, apprentissage, perso, automatisation, analyse, contenu (la catégorie de logiciel à laquelle ce produit appartient VRAIMENT : un outil de prise de notes = edition, un tableau de tâches = projets, un outil d'écriture IA = ia, une boutique de créateur = contenu ; gestion seulement pour un logiciel de suivi de dossiers)",
+   "espace_principal": "l'endroit où l'utilisateur passe son temps et ce qu'il y fait (ex. « un éditeur de pages en blocs », « un tableau de colonnes et de cartes déplaçables », « une conversation avec l'IA », « un constructeur de formulaires puis un lecteur une question à la fois », « un calendrier de réservations »), une phrase",
+   "interactions": ["3 à 6 interactions caractéristiques de ce type de produit attestées par les sources (ex. glisser une carte, taper / pour insérer un bloc, réserver un créneau libre)"],
+   "navigation": ["les 4 à 7 grandes parties du produit dans l'ordre du menu, avec nos mots"],
+   "public": ["ce que voient les visiteurs sans compte, s'il y en a (page de réservation, formulaire partagé, vitrine…)"],
+   "inconnu": ["ce que les sources publiques ne permettent pas de connaître (écrans internes, réglages…)"]
+ }
+}
+Pour « nature », ne décris que ce que les sources attestent ou ce qui découle évidemment de la catégorie : n'invente pas d'écrans internes que tu n'as pas vus, mets-les dans « inconnu ».`, { fast: true, maxTokens: 7000 }).catch(() => null);
   if (lancementPlanifie && (!Array.isArray(scan?.modules) || !scan.modules.some((m: any) => m?.nom && m?.fait))) {
     throw new Error("La fiche produit n’a pas pu être préparée à partir des sources publiques. Tu peux relancer la préparation.");
   }
@@ -897,7 +906,12 @@ Rends {"formules": [2 ou 3 objets nom + prix (euros par mois, nombre) + pour + i
   // Garde-fou : un nom qui ressemble à l'original ou à un concurrent est remplacé
   const { ressemble } = await import("./identite.ts");
   const prisDeja = [s.nom, s.domaine, ...(conc ?? []).map((c) => c.nom)].filter(Boolean) as string[];
-  for (let essai = 0; essai < 2 && (!p.nom || prisDeja.some((x) => ressemble(p.nom, x))); essai++) {
+  // Nom choisi par le membre (« Comment veux-tu l'appeler ? ») : utilisé tel quel, jamais remplacé par un nom de l'IA,
+  // sauf s'il reprend le nom du SaaS d'origine (risque juridique pour le membre)
+  const { data: avant } = projetId ? await admin.from("saas_projets").select("data").eq("id", projetId).maybeSingle() : { data: null };
+  const voulu = String((avant?.data as any)?.nom_choisi ?? "").trim().slice(0, 40) || /Nom souhaité, à utiliser tel quel : (.{1,40}?)(?:\. (?:Clients visés|Ce que je veux faire mieux)|$)/.exec(String(angle ?? ""))?.[1]?.trim();
+  if (voulu && !ressemble(voulu, s.nom ?? "") && !ressemble(voulu, s.domaine ?? "")) p.nom = voulu;
+  for (let essai = 0; essai < 2 && !(voulu && p.nom === voulu) && (!p.nom || prisDeja.some((x) => ressemble(p.nom, x))); essai++) {
     const r = await askJson<{ nom: string }>(`Propose un nom de marque original, court et facile à retenir, pour ce SaaS : ${p.pitch}. Il ne doit ressembler à aucun de ces noms : ${prisDeja.join(", ")}${p.nom ? `, ni à ${p.nom}` : ""}. Clé : nom.`, { fast: true }).catch(() => ({ nom: "" }));
     if (r.nom) p.nom = String(r.nom).trim().slice(0, 40);
   }
@@ -912,7 +926,8 @@ Rends {"formules": [2 ou 3 objets nom + prix (euros par mois, nombre) + pour + i
     `Comptes utilisateurs avec e-mail et mot de passe, abonnement mensuel avec les formules : ${(p.formules ?? []).map((f) => `${f.nom} à ${f.prix} € par mois (${(f.inclus ?? []).join(", ")})`).join(" ; ")}. Essai gratuit de 14 jours.`,
     `Ajoute une page d'accueil publique qui présente le produit et les prix, des mentions légales et une politique de confidentialité conformes au RGPD.`,
   ].join("\n");
-  const data = { ...p, construction, ...(lancementPlanifie ? { analyse_sources: analyseRea != null ? "rea" : "pages_publiques" } : {}), ...(scan?.modules?.length ? { scan: { modules: scan.modules.slice(0, 10), parcours: (scan.parcours ?? []).slice(0, 6), formules: String(scan.formules ?? "").slice(0, 400), objections: (scan.objections ?? []).slice(0, 6), vocabulaire: (scan.vocabulaire ?? []).slice(0, 15), style: scan.style ?? null, pages: choisies.length + 2 } } : {}), inspire: { nom: s.nom, domaine: s.domaine, categorie: s.categorie, prix: s.prix_entree_eur, usage: ["usage", "commission"].includes(s.modele_prix ?? "") ? s.prix_affiche : null }, marche: { mediane, prix: prixMarche, concurrents: (conc ?? []).length },
+  const force = String((avant?.data as any)?.modele_force ?? ""), teinte = String((avant?.data as any)?.couleur_choisie ?? ""), allure = String((avant?.data as any)?.allure_choisie ?? "");
+  const data = { ...p, ...((avant?.data as any)?.source ? { source: (avant?.data as any).source } : {}), ...(voulu ? { nom_choisi: voulu } : {}), ...(force ? { modele_force: force } : {}), ...(teinte ? { couleur_choisie: teinte } : {}), ...(allure ? { allure_choisie: allure } : {}), construction, ...(lancementPlanifie ? { analyse_sources: analyseRea != null ? "rea" : "pages_publiques" } : {}), ...(scan?.modules?.length ? { scan: { modules: scan.modules.slice(0, 10), parcours: (scan.parcours ?? []).slice(0, 6), formules: String(scan.formules ?? "").slice(0, 400), objections: (scan.objections ?? []).slice(0, 6), vocabulaire: (scan.vocabulaire ?? []).slice(0, 15), style: scan.style ?? null, nature: scan.nature && typeof scan.nature === "object" ? scan.nature : null, pages: choisies.length + 2 } } : {}), inspire: { nom: s.nom, domaine: s.domaine, categorie: s.categorie, prix: s.prix_entree_eur, usage: ["usage", "commission"].includes(s.modele_prix ?? "") ? s.prix_affiche : null }, marche: { mediane, prix: prixMarche, concurrents: (conc ?? []).length },
     plan: { prix_moyen: prixMoyen, couts_fixes: couts, mois, equilibre: mois.find((x) => x.resultat > 0)?.mois ?? null } };
   if (projetId) {
     let miseAJour = admin.from("saas_projets").update({ data, statut: "pret" }).eq("id", projetId);
@@ -929,7 +944,7 @@ Rends {"formules": [2 ou 3 objets nom + prix (euros par mois, nombre) + pour + i
 export async function saasRelanceJ3(seulement?: string) {
   const { teamAddress, sendSystem } = await import("./mail.ts");
   const site = "https://bingoo.fr";
-  let q = admin.from("workspaces").select("*").or("profile->>mode.eq.explorer,plan.in.(explorer,explorer_pro,business)");
+  let q = admin.from("workspaces").select("*").or("profile->>mode.eq.explorer,plan.in.(explorer,explorer_pro,lancer_pro,business,site,student,entrepreneur,biz,max)");
   q = seulement ? q.eq("id", seulement) : q.gte("created_at", new Date(Date.now() - 4 * 864e5).toISOString()).lt("created_at", new Date(Date.now() - 3 * 864e5).toISOString());
   const { data: wss } = await q.limit(500);
   let envoyes = 0;
@@ -957,7 +972,37 @@ ${top.map((x, i) => `<div style="border:1px solid #E7E5E4;border-radius:14px;pad
       envoyes++;
     } catch (e) { console.error("relance j3", w.id, e); }
   }
-  return { comptes: (wss ?? []).length, envoyes };
+  const photos = await saasRelancePhotos(seulement).catch((e) => { console.error("relance photos", e); return 0; });
+  return { comptes: (wss ?? []).length, envoyes, photos };
+}
+
+/** 3 déc. 2026 : un site sorti avec les photos d'exemple du modèle (commerce de bouche, entre autres) les garde encore
+ *  3 jours après : un e-mail rappelle au membre de mettre les siennes (une seule fois par site, sans IA). */
+async function saasRelancePhotos(seulement?: string): Promise<number> {
+  const { teamAddress, sendSystem } = await import("./mail.ts");
+  let q = admin.from("saas_apps").select("id, slug, workspace_id, spec").eq("statut", "pret").not("slug", "like", "%-modele");
+  q = seulement ? q.eq("workspace_id", seulement) : q.gte("at", new Date(Date.now() - 4 * 864e5).toISOString()).lt("at", new Date(Date.now() - 3 * 864e5).toISOString());
+  const { data: apps } = await q.limit(300);
+  let n = 0;
+  for (const a of (apps ?? []) as any[]) {
+    const exemples = Object.values(a.spec?.site?.page?.images ?? {}).filter((x: any) => x?.exemple).length;
+    if (a.spec?.type !== "site" || !exemples) continue;
+    const { data: deja } = await admin.from("saas_relances").select("workspace_id").eq("workspace_id", a.workspace_id).eq("type", `photos-${a.id}`).maybeSingle();
+    if (deja && !seulement) continue;
+    const { data: w } = await admin.from("workspaces").select("*").eq("id", a.workspace_id).maybeSingle();
+    if (!w || /^Robot /.test(String((w as any).name ?? ""))) continue;
+    const to = await teamAddress(w as Workspace); if (!to) continue;
+    const nom = String(a.spec?.nom ?? "ton site"), lien = `https://bingoo.fr/#/explorer/projets`;
+    const phrase = `${exemples} photo${exemples > 1 ? "s" : ""} de ${nom} ${exemples > 1 ? "sont" : "est"} encore celle${exemples > 1 ? "s" : ""} du modèle : tes visiteurs y voient des exemples, pas ton travail. Remplace-${exemples > 1 ? "les" : "la"} par les tiennes en un clic dans l'atelier (clique sur la photo).`;
+    const text = [`Mets tes photos sur ${nom}`, "", phrase, "", `Ouvrir l'atelier : ${lien}`].join("\n");
+    const html = `<div style="font-family:Arial,sans-serif;color:#15161A;max-width:560px"><h2 style="margin:0 0 8px">Mets tes photos sur ${escH(nom)}</h2><p style="color:#5B5D66;margin:0 0 16px">${escH(phrase)}</p><p><a href="${lien}" style="display:inline-block;background:#C2410C;color:#fff;text-decoration:none;font-weight:bold;border-radius:10px;padding:10px 16px">Ouvrir l'atelier</a></p></div>`;
+    try {
+      await sendSystem({ to, subject: `${nom} : remplace les photos d'exemple par les tiennes`, text, html, key: `relance-photos-${a.id}${seulement ? `-${Date.now()}` : ""}` });
+      if (!seulement) await admin.from("saas_relances").upsert({ workspace_id: a.workspace_id, type: `photos-${a.id}`, at: new Date().toISOString() });
+      n++;
+    } catch (e) { console.error("relance photos", a.id, e); }
+  }
+  return n;
 }
 
 
@@ -981,7 +1026,24 @@ export async function saasRecapMensuel(seulement?: string, apercu = false) {
     const { data: w } = await admin.from("workspaces").select("*").eq("id", wsId).single();
     if (!w || (w.profile as any)?.qa && !seulement) continue;
     const blocs: { titre: string; lignes: string[]; action: string; lien: string }[] = [];
-    for (const a of liste.slice(0, 5)) {
+    let aUnSite = false;
+    for (const a of liste.filter((x) => !String(x.slug).endsWith("-modele")).slice(0, 5)) {
+      const lienApp = a.domaine_statut === "ok" && a.domaine ? `https://${a.domaine}/` : `${site}/#/app/${a.slug}`;
+      // Site vitrine : visites et demandes reçues, et une action adaptée à un site (pas de revenu ni d'abonnés)
+      if (a.spec?.site?.page) {
+        const [{ data: vis }, ...dem] = await Promise.all([
+          admin.from("saas_app_visites").select("vues").eq("app_id", a.id).gte("jour", debut.toISOString().slice(0, 10)).lt("jour", fin.toISOString().slice(0, 10)),
+          ...["saas_app_rows", "saas_app_attente"].map((t) => admin.from(t).select("id", { count: "exact", head: true }).eq("app_id", a.id).eq("col", "demandes").gte("at", debut.toISOString()).lt("at", fin.toISOString())),
+        ]);
+        const visites = (vis ?? []).reduce((t: number, v: any) => t + Number(v.vues ?? 0), 0);
+        const demandes = dem.reduce((t: number, r: any) => t + Number(r.count ?? 0), 0);
+        const action = visites < 50 ? "Peu de visites : ajoute le lien de ton site sur ta fiche Google, ton Instagram et ta signature d'e-mail."
+          : demandes === 0 ? "Des visites mais aucune demande : demande à Bingoo! un bouton de contact plus visible en haut de la page (une seule modification)."
+          : "Ça marche : réponds à chaque demande dans la journée et demande un avis Google à tes clients contents.";
+        aUnSite = true;
+        blocs.push({ titre: String(a.spec?.nom ?? a.slug), lignes: [`${visites.toLocaleString("fr-FR")} visite${visites > 1 ? "s" : ""} · ${demandes} demande${demandes > 1 ? "s" : ""} reçue${demandes > 1 ? "s" : ""}`], action, lien: lienApp });
+        continue;
+      }
       const ch: any = await appChiffres(a.id).catch(() => null);
       if (!ch) continue;
       const [{ count: nouveaux }, { data: vis }] = await Promise.all([
@@ -1008,10 +1070,31 @@ export async function saasRecapMensuel(seulement?: string, apercu = false) {
       blocs.push({ titre: String(a.spec?.nom ?? a.slug), lignes, action, lien });
     }
     if (!blocs.length) continue;
-    const titre = `Ton récap de ${mois}`;
-    const text = [titre, "", ...blocs.flatMap((b) => [b.titre, ...b.lignes.map((l) => `- ${l}`), `À faire ce mois-ci : ${b.action}`, b.lien, ""]), `Ouvrir Bingoo! : ${site}/#/explorer/createurs`].join("\n");
-    const html = `<div style="font-family:Arial,sans-serif;color:#15161A;max-width:560px"><h2 style="margin:0 0 4px">${escH(titre)}</h2><p style="color:#5B5D66;margin:0 0 16px">Ce qu'ont fait tes SaaS le mois dernier, et la prochaine marche.</p>
+    // Ce que l'abonnement a apporté le mois dernier, et ce qui repart à zéro ce mois-ci (abonnés seulement)
+    const { VENTE, limitesDe } = await import("./core.ts");
+    let compte: string[] = [];
+    if (VENTE.includes(w.plan) && ["active", "trialing", "past_due"].includes(w.plan_status ?? "")) {
+      const lim = limitesDe(w.plan);
+      const [{ count: modifs }, { count: vids }] = await Promise.all([
+        admin.from("activity").select("id", { count: "exact", head: true }).eq("workspace_id", wsId).eq("kind", "modifier_app").gte("created_at", debut.toISOString()).lt("created_at", fin.toISOString()),
+        admin.from("activity").select("id", { count: "exact", head: true }).eq("workspace_id", wsId).in("kind", ["video_libre", "video"]).gte("created_at", debut.toISOString()).lt("created_at", fin.toISOString()),
+      ]);
+      compte = [
+        `En ${debut.toLocaleDateString("fr-FR", { month: "long", timeZone: "UTC" })} : ${modifs ?? 0} modification${(modifs ?? 0) > 1 ? "s" : ""} sur ${lim.modifier} et ${vids ?? 0} vidéo${(vids ?? 0) > 1 ? "s" : ""} sur ${lim.videos}.`,
+        `Ce mois-ci, tes ${lim.modifier} modifications et tes ${lim.videos} vidéos sont de nouveau disponibles.`,
+        (vids ?? 0) < lim.videos ? `Idée : une vidéo de 20 secondes qui présente ${blocs[0].titre}, à publier sur tes réseaux.` : "",
+        `Tes sites et logiciels restent en ligne tant que ton abonnement est actif.`,
+      ].filter(Boolean);
+    }
+    // La mise à jour proposée ce mois-ci (sites vitrines) : le membre la prépare lui-même depuis Mon site
+    const { miseAJourDuMois } = await import("./mise-a-jour.ts");
+    const maj = aUnSite ? miseAJourDuMois(new Date()) : null;
+    const titre = `Ton récap ${/^[aeiouâéèêîôû]/i.test(mois) ? "d'" : "de "}${mois}`;
+    const text = [titre, "", ...blocs.flatMap((b) => [b.titre, ...b.lignes.map((l) => `- ${l}`), `À faire ce mois-ci : ${b.action}`, b.lien, ""]), ...(compte.length ? ["Ton abonnement", ...compte.map((l) => `- ${l}`), ""] : []), ...(maj ? ["La mise à jour du mois", `${maj.titre} : ${maj.demande}`, `Préparer cette mise à jour : ${site}/#/explorer/mon-saas`, ""] : []), `Ouvrir Bingoo! : ${site}/#/explorer/createurs`].join("\n");
+    const html = `<div style="font-family:Arial,sans-serif;color:#15161A;max-width:560px"><h2 style="margin:0 0 4px">${escH(titre)}</h2><p style="color:#5B5D66;margin:0 0 16px">Ce qu'ont fait tes sites et tes logiciels le mois dernier, et la prochaine marche.</p>
 ${blocs.map((b) => `<div style="border:1px solid #E7E5E4;border-radius:14px;padding:14px 16px;margin:0 0 12px"><p style="margin:0 0 6px;font-weight:bold;font-size:17px">${escH(b.titre)}</p>${b.lignes.map((l) => `<p style="margin:3px 0;font-size:14px;color:#3F3F46">${escH(l)}</p>`).join("")}<p style="margin:10px 0 0;font-size:14px;background:#FFF7ED;color:#9A3412;padding:8px 10px;border-radius:9px"><b>À faire ce mois-ci :</b> ${escH(b.action)}</p><p style="margin:10px 0 0"><a href="${b.lien}" style="color:#C2410C;font-weight:bold;font-size:13.5px">Ouvrir ${escH(b.titre)} →</a></p></div>`).join("")}
+${maj ? `<div style="border:1px solid #E7E5E4;border-radius:14px;padding:14px 16px;margin:0 0 12px"><p style="margin:0 0 4px;font-size:12.5px;color:#71717A">La mise à jour du mois</p><p style="margin:0 0 6px;font-weight:bold;font-size:16px">${escH(maj.titre)}</p><p style="margin:0 0 10px;font-size:14px;color:#3F3F46">${escH(maj.demande)} Tu relis, tu ajustes si besoin, et Bingoo! s'en occupe.</p><a href="${site}/#/explorer/mon-saas" style="color:#C2410C;font-weight:bold;font-size:13.5px">Préparer cette mise à jour →</a></div>` : ""}
+${compte.length ? `<div style="border-radius:14px;padding:14px 16px;margin:0 0 12px;background:#F5F5F4"><p style="margin:0 0 6px;font-weight:bold;font-size:15px">Ton abonnement</p>${compte.map((l) => `<p style="margin:3px 0;font-size:14px;color:#3F3F46">${escH(l)}</p>`).join("")}</div>` : ""}
 <p style="margin-top:6px"><a href="${site}/#/explorer/createurs" style="background:#E0531F;color:#fff;padding:10px 16px;border-radius:10px;text-decoration:none;font-weight:bold;font-size:14px">Ouvrir Bingoo!</a></p></div>`;
     if (apercu) { apercus.push({ workspace: wsId, sujet: titre, html }); continue; }
     const to = await teamAddress(w as Workspace);

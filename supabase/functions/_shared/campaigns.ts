@@ -40,7 +40,7 @@ Pour chacune : nom court, angle (2 phrases qui guideront la rédaction de chaque
 Format : {"variants": [{"key": "A", "nom": "", "angle": "", "objet": ""}, {"key": "B", "nom": "", "angle": "", "objet": ""}], "conseil": "une phrase sur ce que ce test va t'apprendre"}`,
     { fast: true, maxTokens: 2000 });
   const variants = (r.variants ?? []).slice(0, 3).map((v, i) => ({ key: "ABC"[i], nom: String(v.nom ?? "").slice(0, 60), angle: String(v.angle ?? "").slice(0, 500), objet: String(v.objet ?? "").slice(0, 120) })).filter((v) => v.angle);
-  if (!variants.length) throw new HttpError(502, "L'IA n'a pas proposé de versions, réessaie");
+  if (!variants.length) throw new HttpError(502, "Aucune version proposée, réessaie");
   return { variants, conseil: String(r.conseil ?? "") };
 }
 

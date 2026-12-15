@@ -1,0 +1,16 @@
+// Modèle « Gamelle » : alimentation fraîche pour chiens, boutique en ligne, d'après une maquette de Jean (vert, nom géant, chien qui dépasse).
+import { fabrique } from "./_fabrique.mjs";
+export const { nom, slugBase, metier, design, images, nav, sections, journal } = fabrique({
+  nom: "Gamelle", slug: "gamelle", metier: "Alimentation pour animaux, croquettes, boutique en ligne", style: "Vert prairie et rose", marque: "gamelle", bouton: "Premier menu à -50 %", email: "bonjour@gamelle-chien.fr",
+  photo: "cheerful pet photography, happy dogs, green and pink backgrounds, studio light, high detail, no text, no logo, no brand, no watermark",
+  theme: { rayon: 26, polices: { titres: "Bricolage Grotesque", texte: "Inter", import: "family=Bricolage+Grotesque:wght@600;800&family=Inter:wght@400;500;600", graisseTitre: 800 }, couleurs: { fond: "#FFFFFF", texte: "#13261A", doux: "#5B6B60", accent: "#1E8E57", surAccent: "#fff", carte: "#FFFFFF", doux2: "#F8EDF0", ligne: "#E9E3E5", sombre: "#14653D" } },
+  nav: [["Recettes", "recettes"], ["Ingrédients", "ingredients"], ["Avis", "avis"], ["Questions", "faq"]],
+  hero: { type: "geant", titre: "gamelle", couleurTitre: "#13261A", mots: ["Vraie viande", "Zéro conservateur", "Livré en 48 h"], texte: "Une vraie cuisine pour votre chien : viande fraîche, légumes de saison, portions calculées pour lui.", bouton: "Composer son menu", ancre: "recettes", photo: "A happy brown and white dog with tongue out sitting on a green background", alt: "Un chien heureux" },
+  sections: [
+    { id: "avis", type: "chiffres", sous: "Pourquoi gamelle", titre: "Plus d'années, plus d'envie", chiffres: [["70 %", "de viande fraîche"], ["12 000", "chiens nourris"], ["4,9/5", "note des familles"]] },
+    { id: "recettes", type: "cartes", fond: "doux", sous: "Nos recettes", titre: "Cinq menus cuits à basse température", cartes: [{ tag: "Le plus vendu", titre: "Poulet fermier", texte: "Tous âges", prix: "dès 1,90 €/jour", photo: "A dog bowl with fresh chicken and vegetable food, top view" }, { titre: "Bœuf et patate douce", texte: "Chiens actifs", prix: "dès 2,10 €/jour", photo: "Fresh beef dog food with sweet potato in a bowl" }, { titre: "Saumon et riz", texte: "Peau sensible", prix: "dès 2,30 €/jour", photo: "Salmon and rice dog food in a bowl" }, { titre: "Dinde légère", texte: "Chiens âgés", prix: "dès 1,95 €/jour", photo: "Light turkey dog food in a ceramic bowl" }] },
+    { id: "ingredients", type: "duo", sous: "Ingrédients", titre: "Rien que vous ne puissiez prononcer", texte: "De la viande de ferme, des légumes et des fruits de saison, des huiles riches en oméga 3. Pas de farines animales, pas de sucres ajoutés.", points: [["Cuisiné en France", "Dans notre atelier, chaque semaine."], ["Portions sur mesure", "Selon la race, l'âge et le poids."]], photo: "A brown dog looking at a red bowl full of food on a green background", alt: "Un chien devant sa gamelle" },
+    { id: "faq", type: "faq", sous: "Questions", titre: "Questions fréquentes", questions: [["Puis-je arrêter quand je veux ?", "Oui, sans engagement ni frais."], ["Comment est calculée la portion ?", "D'après la race, l'âge, le poids et l'activité de votre chien."]] },
+  ],
+  fin: { titre: "Son premier menu à moitié prix", texte: "Dites-nous qui est votre chien, on calcule sa ration." },
+});

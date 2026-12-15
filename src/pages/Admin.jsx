@@ -7,8 +7,124 @@ const eur = (x) => `${Number(x ?? 0).toLocaleString("fr-FR", { minimumFractionDi
 const when = (d) => (d ? new Date(d).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "jamais");
 const PLAN = { essai: "Essai", demarrage: "Démarrage", solo: "Solo", pro: "Pro", equipe: "Équipe", fondateur: "Fondateur" };
 
-const BUDGET = { essai: 4, solo: 6, pro: 14, equipe: 24, fondateur: 15 };
+const BUDGET = { essai: 0.02, solo: 6, pro: 14, equipe: 24, fondateur: 15 };
 const PRICE = { essai: 0, solo: 39, pro: 69, equipe: 109, fondateur: 0 };
+/** Crédit IA du compte Anthropic : ce qui reste, ce qui a été consommé, par jour / fonction / client, et la saisie d'une recharge. */
+// Qualité des constructions : réussite au premier test, essais de correction et coût, par modèle ou par famille.
+// C'est ce tableau qui dit quelles familles méritent un modèle fait main.
+// Écrans faits main livrés en échec : à corriger à la main sous 24 h (promis au membre)
+function AlertesAdmin() {
+  const [d, setD] = useState(null);
+  const charger = () => supabase.rpc("admin_alertes_liste").then(({ data }) => setD(data ?? []));
+  useEffect(() => { charger(); }, []);
+  if (!d?.length) return null;
+  return (
+    <Card className="p-5 border-[#F5C9A8] bg-[#FFF7F0]">
+      <h2 className="font-bold text-[16px]">À corriger sous 24 h ({d.length})</h2>
+      <div className="mt-3 divide-y divide-line">{d.map((a) => (
+        <div key={a.id} className="flex flex-wrap items-start gap-3 py-2.5 text-[13.5px]">
+          <div className="min-w-0 flex-1"><p className="font-semibold">{a.nom ?? a.app} · {a.client ?? "?"}</p><p className="text-ink-soft">{a.texte}</p><p className="text-[12px] text-ink-faint">{new Date(a.at).toLocaleString("fr-FR")} · {a.app}</p></div>
+          <Button variant="secondary" onClick={async () => { await supabase.rpc("admin_alerte_traitee", { p_id: a.id }); charger(); }}>Traité</Button>
+        </div>
+      ))}</div>
+    </Card>
+  );
+}
+
+// Entonnoir : de la visite de l'accueil à l'abonné payant (aucune donnée personnelle, robots et tests exclus)
+function Entonnoir() {
+  const [d, setD] = useState(null), [jours, setJours] = useState(30);
+  useEffect(() => { setD(null); supabase.rpc("admin_entonnoir", { p_jours: jours }).then(({ data }) => setD(data ?? [])); }, [jours]);
+  const max = Math.max(1, ...(d ?? []).map((x) => x.n));
+  return (
+    <Card className="p-5">
+      <div className="flex flex-wrap items-center gap-3"><h2 className="font-bold text-[16px]">Entonnoir</h2><span className="text-[13px] text-ink-soft">De la visite à l'abonné payant · robots et tests exclus</span>
+        <select value={jours} onChange={(e) => setJours(Number(e.target.value))} className="ml-auto rounded-lg border border-line px-2 py-1 text-[13px]">{[7, 30, 90].map((j) => <option key={j} value={j}>{j} jours</option>)}</select></div>
+      {!d ? <p className="mt-3 text-[13px] text-ink-soft">Chargement…</p> : (
+        <ul className="mt-3 space-y-1.5">{d.map((x, i) => (
+          <li key={x.etape} className="grid grid-cols-[200px_1fr_90px] items-center gap-3 text-[13.5px]">
+            <span>{x.etape}</span>
+            <span className="h-3 rounded-full bg-black/[.05]"><span className="block h-3 rounded-full bg-accent" style={{ width: `${Math.max(2, (x.n / max) * 100)}%` }} /></span>
+            <span className="text-right tabular-nums"><b>{x.n}</b>{i > 0 && d[i - 1].n > 0 ? <span className="ml-1 text-ink-soft">{Math.round((x.n / d[i - 1].n) * 100)} %</span> : null}</span>
+          </li>))}</ul>
+      )}
+      <p className="mt-3 text-[12px] text-ink-soft">Les visites et les idées sont comptées depuis le 24 novembre 2026. Les abonnés payants sont ceux dont l'abonnement est actif aujourd'hui : vérifie dans Stripe lesquels paient vraiment.</p>
+    </Card>
+  );
+}
+function MesuresConstruction() {
+  const [d, setD] = useState(null), [jours, setJours] = useState(30), [ent, setEnt] = useState(null), [pages, setPages] = useState(null);
+  useEffect(() => { setD(null); supabase.rpc("admin_mesures_construction", { p_jours: jours }).then(({ data }) => setD(data ?? [])); supabase.rpc("admin_mesures_entrees", { p_jours: jours }).then(({ data }) => setEnt(data ?? [])); supabase.rpc("admin_mesures_pages", { p_jours: jours }).then(({ data }) => setPages(data ?? [])); }, [jours]);
+  const NOM_ENTREE = { site: "Idée de site web (page d'accueil)", idee: "Idée libre (page d'accueil)", modele: "Galerie de modèles", explorer: "Explorer les SaaS" };
+  return (
+    <Card className="p-5">
+      <div className="flex flex-wrap items-center gap-3"><h2 className="font-bold text-[16px]">Qualité des constructions</h2><span className="text-[13px] text-ink-soft">Robot de Bingoo! : test → correction → livraison</span>
+        <select value={jours} onChange={(e) => setJours(Number(e.target.value))} className="ml-auto rounded-lg border border-line bg-white px-2 py-1 text-[13px]"><option value={7}>7 jours</option><option value={30}>30 jours</option><option value={90}>90 jours</option></select></div>
+      {!d ? <div className="py-6 grid place-items-center"><Spinner /></div> : !d.length ? <p className="mt-3 text-[13.5px] text-ink-soft">Pas encore de construction mesurée : la mesure commence avec les prochaines constructions.</p> : (
+        <div className="mt-3 overflow-x-auto"><table className="w-full text-[13.5px]"><thead><tr className="text-left text-[12px] text-ink-faint border-b border-line"><th className="py-2 pr-3 font-medium">Modèle ou famille</th><th className="py-2 pr-3 font-medium text-right">Constructions</th><th className="py-2 pr-3 font-medium text-right">Bon au 1er test</th><th className="py-2 pr-3 font-medium text-right">Écrans ratés au 1er test</th><th className="py-2 pr-3 font-medium text-right">Essais de correction</th><th className="py-2 pr-3 font-medium text-right">Coût des corrections</th><th className="py-2 font-medium text-right">Livré sans défaut</th></tr></thead>
+          <tbody>{d.map((x) => { const n = Number(x.constructions) || 0, fin = n - (Number(x.en_cours) || 0); return (
+            <tr key={x.famille} className="border-b border-line/60 last:border-0"><td className="py-2 pr-3 font-semibold">{x.famille}</td><td className="py-2 pr-3 text-right tnum">{n}</td><td className={cx("py-2 pr-3 text-right tnum font-semibold", n && x.premier_ok / n >= 0.8 ? "text-good" : "text-bad")}>{n ? Math.round((x.premier_ok / n) * 100) : 0} %</td><td className="py-2 pr-3 text-right tnum">{x.ecrans_ko_premier ?? "—"}</td><td className="py-2 pr-3 text-right tnum">{x.essais}</td><td className="py-2 pr-3 text-right tnum">{Number(x.cout ?? 0).toLocaleString("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 3 })}</td><td className="py-2 text-right tnum">{fin ? Math.round((x.final_ok / fin) * 100) + " %" : "—"}{x.en_cours ? <span className="ml-1 text-ink-faint">({x.en_cours} en cours)</span> : null}</td></tr>
+          ); })}</tbody></table></div>
+      )}
+      {pages?.length > 0 && <div className="mt-5 overflow-x-auto"><p className="mb-1 text-[13px] font-semibold">Pages écrites sur mesure (moteur « façon Lovable », plafond 0,50 €)</p><table className="w-full text-[13.5px]"><thead><tr className="text-left text-[12px] text-ink-faint border-b border-line"><th className="py-2 pr-3 font-medium">Gabarit</th><th className="py-2 pr-3 font-medium text-right">Pages</th><th className="py-2 pr-3 font-medium text-right">Réussies</th><th className="py-2 pr-3 font-medium text-right">Secours</th><th className="py-2 pr-3 font-medium text-right">Coût moyen</th><th className="py-2 pr-3 font-medium text-right">Coût max</th><th className="py-2 pr-3 font-medium text-right">Durée</th><th className="py-2 pr-3 font-medium text-right">Corrections</th><th className="py-2 pr-3 font-medium">Modèle IA</th></tr></thead>
+        <tbody>{pages.map((x) => <tr key={x.modele} className="border-b border-line/60 last:border-0" title={x.derniere_raison ?? ""}><td className="py-2 pr-3 font-semibold">{x.modele}</td><td className="py-2 pr-3 text-right tnum">{x.constructions}</td><td className="py-2 pr-3 text-right tnum">{x.reussies}</td><td className={cx("py-2 pr-3 text-right tnum", x.secours > 0 && "text-bad font-semibold")}>{x.secours}</td><td className="py-2 pr-3 text-right tnum">{x.cout_moyen != null ? Number(x.cout_moyen).toFixed(2) + " €" : "—"}</td><td className="py-2 pr-3 text-right tnum">{x.cout_max != null ? Number(x.cout_max).toFixed(2) + " €" : "—"}</td><td className="py-2 pr-3 text-right tnum">{x.duree_moyenne != null ? x.duree_moyenne + " s" : "—"}</td><td className="py-2 pr-3 text-right tnum">{x.corrections ?? "—"}</td><td className="py-2 pr-3 text-ink-soft">{x.modeles_ia ?? "—"}</td></tr>)}</tbody></table></div>}
+      {ent?.length > 0 && <div className="mt-5 overflow-x-auto"><p className="mb-1 text-[13px] font-semibold">Par porte d'entrée : quel parcours pousser</p><table className="w-full text-[13.5px]"><thead><tr className="text-left text-[12px] text-ink-faint border-b border-line"><th className="py-2 pr-3 font-medium">Entrée</th><th className="py-2 pr-3 font-medium text-right">Aperçus</th><th className="py-2 pr-3 font-medium text-right">Refusées</th><th className="py-2 pr-3 font-medium text-right">Projets</th><th className="py-2 pr-3 font-medium text-right">Constructions</th><th className="py-2 font-medium text-right">Livrées sans défaut</th></tr></thead>
+        <tbody>{ent.map((x) => <tr key={x.entree} className="border-b border-line/60 last:border-0"><td className="py-2 pr-3 font-semibold">{NOM_ENTREE[x.entree] ?? x.entree}</td><td className="py-2 pr-3 text-right tnum">{x.apercus ?? "—"}</td><td className="py-2 pr-3 text-right tnum">{x.refus ?? "—"}</td><td className="py-2 pr-3 text-right tnum">{x.projets}</td><td className="py-2 pr-3 text-right tnum">{x.constructions}{x.projets ? <span className="ml-1 text-ink-faint">({Math.round((x.constructions / x.projets) * 100)} %)</span> : null}</td><td className="py-2 text-right tnum">{x.livrees_ok}</td></tr>)}</tbody></table></div>}
+    </Card>
+  );
+}
+
+function CreditIa() {
+  const [d, setD] = useState(null), [montant, setMontant] = useState(""), [occupe, setOccupe] = useState(false), [err, setErr] = useState(null);
+  const charger = () => supabase.rpc("admin_ia_credit").then(({ data, error }) => { if (error) setErr(error.message); else setD(data); });
+  useEffect(() => { charger(); const t = setInterval(charger, 60000); return () => clearInterval(t); }, []);
+  const appel = async (rpc, args) => { setOccupe(true); const { data, error } = await supabase.rpc(rpc, args); setOccupe(false); if (error) setErr(error.message); else { setErr(null); setD(data); } };
+  if (err && !d) return <Card className="p-5"><p className="text-sm text-bad">Crédit IA : {err}</p></Card>;
+  if (!d) return null;
+  const restant = Number(d.restant_reel ?? 0), credit = Number(d.credit ?? 0), pct = credit > 0 ? Math.max(0, Math.min(100, Math.round((restant / credit) * 100))) : 0;
+  const maxJour = Math.max(0.01, ...(d.par_jour ?? []).map((x) => Number(x.eur)));
+  const couleur = restant <= 1 ? "bg-bad" : restant <= credit * 0.3 ? "bg-[#E8A13A]" : "bg-good";
+  return (
+    <Card className="p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-semibold text-lg">Crédit IA (compte Anthropic)</h2>
+        <p className="text-xs text-ink-soft">Mis à jour chaque minute · recharge du {when(d.depuis)}</p>
+      </div>
+      <div className="mt-4 grid gap-4 sm:grid-cols-4">
+        <div><p className="text-xs text-ink-soft">Reste (estimé)</p><p className={cx("text-2xl font-bold tabular-nums", restant <= 1 && "text-bad")}>{d.epuise ? "0,00 €" : eur(restant)}</p></div>
+        <div><p className="text-xs text-ink-soft">Consommé depuis la recharge</p><p className="text-2xl font-bold tabular-nums">{eur(d.depense_reelle)}</p><p className="text-xs text-ink-faint">sur {eur(credit)}</p></div>
+        <div><p className="text-xs text-ink-soft">Aujourd'hui</p><p className="text-2xl font-bold tabular-nums">{eur(d.aujourdhui)}</p>{d.plafond_jour != null && <p className="text-xs text-ink-faint">plafond plateforme {eur(d.plafond_jour)}{d.sans_limite ? " (ne bloque pas les clients)" : ""}</p>}</div>
+        <div><p className="text-xs text-ink-soft">Compteur prudent (+30 %)</p><p className="text-2xl font-bold tabular-nums text-ink-soft">{eur(d.restant_compteur)}</p><p className="text-xs text-ink-faint">sous 0,50 € : tâches de fond en pause</p></div>
+      </div>
+      <div className="mt-3 h-2.5 rounded-full bg-paper overflow-hidden"><div className={cx("h-full rounded-full", couleur)} style={{ width: `${d.epuise ? 0 : pct}%` }} /></div>
+      {(d.epuise || restant <= 1) && <p className="mt-2 text-sm text-bad font-medium">Crédit presque vide : recharge le compte Anthropic, puis saisis le montant disponible ci-dessous.</p>}
+
+      <div className="mt-5 grid gap-5 lg:grid-cols-3">
+        <div>
+          <p className="text-sm font-semibold mb-2">14 derniers jours</p>
+          <div className="flex h-24 items-end gap-1">{(d.par_jour ?? []).map((x) => <div key={x.jour} title={`${new Date(x.jour).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} : ${eur(x.eur)}`} className="flex-1 rounded-t bg-ink/70 hover:bg-ink" style={{ height: `${Math.max(3, (Number(x.eur) / maxJour) * 100)}%` }} />)}</div>
+        </div>
+        <div>
+          <p className="text-sm font-semibold mb-2">Par fonction (depuis la recharge)</p>
+          <ul className="space-y-1 text-sm">{(d.par_fonction ?? []).map((x) => <li key={x.fonction} className="flex justify-between gap-3"><span className="truncate text-ink-soft">{x.fonction} <span className="text-ink-faint">· {x.appels} appels</span></span><span className="tabular-nums">{eur(x.eur)}</span></li>)}</ul>
+        </div>
+        <div>
+          <p className="text-sm font-semibold mb-2">Par client (depuis la recharge)</p>
+          <ul className="space-y-1 text-sm">{(d.par_client ?? []).map((x, i) => <li key={i} className="flex justify-between gap-3"><span className="truncate text-ink-soft">{x.nom || "Espace sans nom"}</span><span className="tabular-nums">{eur(x.eur)}</span></li>)}</ul>
+        </div>
+      </div>
+
+      <div className="mt-5 flex flex-wrap items-end gap-3 border-t border-line pt-4">
+        <label className="text-sm"><span className="block text-xs text-ink-soft mb-1">J'ai rechargé : montant disponible maintenant sur Anthropic (€)</span>
+          <input type="number" min="1" step="0.01" value={montant} onChange={(e) => setMontant(e.target.value)} placeholder="Ex. 10" className="w-40 rounded-lg border border-line px-3 py-1.5" /></label>
+        <Button disabled={occupe || !(Number(montant) > 0)} onClick={() => appel("admin_ia_recharge", { p_montant: Number(montant) }).then(() => setMontant(""))}>Enregistrer la recharge</Button>
+        <label className="ml-auto flex items-center gap-2 text-sm"><input type="checkbox" checked={!!d.sans_limite} disabled={occupe} onChange={(e) => appel("admin_ia_sans_limite", { p_actif: e.target.checked })} />Ne jamais bloquer les clients (seules leurs propres limites comptent)</label>
+      </div>
+      {err && <p className="mt-2 text-sm text-bad">{err}</p>}
+    </Card>
+  );
+}
+
 /** Coût IA réel (mesuré à chaque appel) : par espace, budget, marge, fonctions les plus coûteuses. */
 function AiCosts({ rows }) {
   if (!rows) return null;
@@ -41,11 +157,12 @@ function AiCosts({ rows }) {
 /** Tableau de bord de l'administrateur de la plateforme (accès vérifié côté serveur). */
 /** Phase 1 du plan : 10 clients payants, dont 6 avec au moins 2 rendez-vous dans leurs 30 premiers jours. */
 function Pilotes() {
-  const [rows, setRows] = useState(null);
-  const load = () => supabase.rpc("admin_pilotes").then(({ data }) => setRows(data ?? []));
+  const [rows, setRows] = useState(null), [reels, setReels] = useState(new Set());
+  // Audit 6 déc. 2026 : un payant = un vrai abonnement Stripe actif (pas une formule offerte ou posée à la main)
+  const load = () => Promise.all([supabase.rpc("admin_pilotes"), supabase.rpc("admin_payants_reels")]).then(([{ data }, { data: p }]) => { setReels(new Set((p ?? []).map((x) => (typeof x === "string" ? x : Object.values(x)[0])))); setRows(data ?? []); });
   useEffect(() => { load(); }, []);
   if (!rows) return null;
-  const payants = rows.filter((r) => !["essai"].includes(r.plan) && r.plan_status === "active");
+  const payants = rows.filter((r) => reels.has(r.workspace_id));
   const reussis = rows.filter((r) => Number(r.rdv_30j) >= 2);
   const aAppliquer = rows.flatMap((r) => (r.mois_offerts ?? []).map((p) => ({ ...p, ws: r.workspace_id, name: r.name })));
   return (
@@ -185,6 +302,10 @@ export default function Admin() {
       <Pilotes />
       <Usage />
 
+      <AlertesAdmin />
+      <CreditIa />
+      <Entonnoir />
+      <MesuresConstruction />
       <AiCosts rows={ai} plans={ws} />
 
       <Card className={cx("p-5", inc?.length ? "border-bad/40" : "")}>

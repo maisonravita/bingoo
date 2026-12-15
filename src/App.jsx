@@ -1,3 +1,4 @@
+import Bienvenue from "./pages/Bienvenue";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { WsProvider, useWs } from "./lib/ws";
@@ -15,12 +16,15 @@ import Join, { JOIN_KEY } from "./pages/Join";
 import Explorer from "./pages/Explorer";
 const PublicRetrait = lazy(() => charger(() => import("./pages/PublicRetrait")));
 import Landing from "./pages/Landing";
+import MingooVisiteur from "./pages/MingooVisiteur";
+const Realisations = lazy(() => import("./pages/Realisations"));
+const DesignSystem = lazy(() => charger(() => import("./pages/DesignSystem")));
+const RocketFerme = lazy(() => charger(() => import("./pages/RocketFerme")));
 const PublicApp = lazy(() => charger(() => import("./pages/PublicApp")));
-import OnboardingExplorer from "./pages/OnboardingExplorer";
 import { Conditions, Confidentialite, legalReady, MentionsLegales, Opposition } from "./pages/Legal";
 import { supabase } from "./lib/supabase";
 import { charger } from "./lib/charger";
-import { EntreeInvite, EspaceInvite, estInvite } from "./lib/invite";
+import { EntreeInvite, EspaceInvite, EspaceDepart, departEnAttente, estInvite } from "./lib/invite";
 
 function Gate() {
   const { session, list, ws } = useWs();
@@ -32,6 +36,14 @@ function Gate() {
   }, [ws?.id, ws?.app_url]);
   if (loc.pathname === "/retrait") return <PublicRetrait />;
   if (loc.pathname === "/accueil") return <Landing />;
+  // Toutes les réalisations (« Afficher plus » de l'accueil), dans l'allure de l'accueil
+  if (loc.pathname === "/realisations") return <Suspense fallback={<Splash />}><Realisations /></Suspense>;
+  // Le design system de Bingoo! : tous les composants communs, en vrai, en clair et en sombre
+  if (loc.pathname === "/design-system") return <Suspense fallback={<Splash />}><DesignSystem /></Suspense>;
+  // « Pas d'idée ? » : les SaaS qui marchent, en public (quelques-uns en clair, le reste flouté)
+  // 7 déc. 2026 (Jean) : plus de moteur de recherche ni de bibliothèque de SaaS ; seule la construction reste
+  if (loc.pathname === "/decouvrir") return <Navigate to="/" replace />;
+  if (loc.pathname === "/rocket-ferme") return <Suspense fallback={<Splash />}><RocketFerme /></Suspense>;
   if (loc.pathname.startsWith("/app/")) return <PublicApp slug={loc.pathname.split("/")[2] ?? ""} />;
   if (loc.pathname === "/desabonne") return <div className="min-h-screen grid place-items-center bg-paper p-6 text-center"><div><p className="text-[22px] font-black">{new URLSearchParams(loc.search).get("ok") === "1" ? "C'est noté." : "Lien expiré."}</p><p className="mt-2 text-ink-soft">{new URLSearchParams(loc.search).get("ok") === "1" ? "Tu ne recevras plus les relances ni les annonces de cette application. Les e-mails liés à ton compte et à ton paiement restent envoyés." : "Ce lien de désinscription n'est plus valable."}</p></div></div>;
   if (loc.pathname === "/opposition") return <Opposition />;
@@ -46,7 +58,9 @@ function Gate() {
     return <Splash />;
   }
   // Visiteur : la page d'accueil ; la connexion et l'inscription sont sur /connexion
-  if (!session && loc.pathname === "/" && !pendingJoin) return <Landing />;
+  // Un visiteur déjà passé (session invité) qui revient sur bingoo.fr voit l'accueil, pas le questionnaire
+  // 12 déc. 2026 (Jean) : sans compte, bingoo.fr s'ouvre sur Mingoo (comme ChatGPT déconnecté) ; la présentation reste sur /accueil
+  if ((!session || estInvite(session)) && loc.pathname === "/" && !pendingJoin) return <MingooVisiteur />;
   // « Se connecter » depuis une visite sans compte : la page de connexion, sans recréer de session invité
   let veutConnexion = false; try { veutConnexion = localStorage.getItem("bingoo-connexion") === "1"; if (session && !estInvite(session)) localStorage.removeItem("bingoo-connexion"); } catch { /* stockage indisponible */ }
   if (!session && !pendingJoin && loc.pathname.startsWith("/explorer") && !veutConnexion) return <EntreeInvite repli={<Auth />} />;
@@ -54,12 +68,16 @@ function Gate() {
   if (pendingJoin) return <Join token={pendingJoin} />;
   // Nouvelle inscription : le TrendTrack des SaaS (une question, l'adresse du SaaS)
   if (estInvite(session) && (!ws || !ws.onboarded)) return <EspaceInvite />;
-  if (!ws || !ws.onboarded) return <OnboardingExplorer />;
+  // Compte créé juste après avoir écrit une idée ou une adresse sur l'accueil : on file droit à la construction
+  if ((!ws || !ws.onboarded) && departEnAttente()) return <EspaceDepart vers={departEnAttente()} />;
+  if (!ws || !ws.onboarded) return <Bienvenue key={session.user.id} />;
   return (
     <Layout>
       <ErrorBoundary resetKey={loc.pathname}>
       <Routes>
-        <Route path="/" element={<Navigate to="/explorer/mon-saas" replace />} />
+        <Route path="/" element={<Navigate to="/explorer/bureau" replace />} />
+        {/* Retour de Google ou de Microsoft après connexion de la boîte (adresse fixée côté serveur) */}
+        <Route path="/connexions" element={<RetourConnexion />} />
         <Route path="/reglages" element={<Parametres />} />
         <Route path="/equipe" element={<Equipe />} />
         <Route path="/explorer" element={<Explorer />} />
@@ -68,7 +86,7 @@ function Gate() {
         <Route path="/aide" element={<Aide />} />
         <Route path="/abonnement" element={<Abonnement />} />
         {/* Les pages de l'ancien Bingoo (prospection) ont été retirées : tout le reste renvoie vers son SaaS */}
-        <Route path="*" element={<Navigate to="/explorer/mon-saas" replace />} />
+        <Route path="*" element={<Navigate to="/explorer/bureau" replace />} />
       </Routes>
       </ErrorBoundary>
     </Layout>
@@ -78,6 +96,12 @@ function Gate() {
 // Un nom de domaine qui n'est pas celui de Bingoo! : c'est le domaine d'un SaaS construit par Bingoo!, on n'affiche que lui
 const HOTE = window.location.hostname;
 const DOMAINE_APP = /(^|\.)maisonravita\.fr$|(^|\.)bingoo\.fr$|\.vercel\.app$|^localhost$|^127\.0\.0\.1$/.test(HOTE) ? null : HOTE;
+
+// Google et Microsoft renvoient vers #/connexions?gmail=… : on garde le message et on ouvre Intégrations
+function RetourConnexion() {
+  const { search } = useLocation();
+  return <Navigate to={`/explorer/integrations${search}`} replace />;
+}
 
 export default function App() {
   if (DOMAINE_APP) return <Suspense fallback={<Splash />}><PublicApp domaine={DOMAINE_APP} /></Suspense>;
