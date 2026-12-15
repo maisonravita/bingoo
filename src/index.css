@@ -215,3 +215,13 @@ body { top: 0 !important; }
 /* La barre des rubriques fait doublon avec le menu de gauche : masquée (les sous-onglets restent) */
 .shopi .inline-flex.max-w-full.rounded-xl.bg-white.border.border-line.p-1 { display: none; }
 .shopi .inline-flex.max-w-full.rounded-xl.bg-white.border.border-line.p-1 + div { margin-top: 0; margin-bottom: 16px; }
+
+/* Accueil V7 — deux mouvements lents sur les seuls calques de ciel, sans animer textes ni cartes. */
+.bingoo-sky-page { overflow: clip; }
+.bingoo-sky-page-bg { background-attachment: scroll; background-position: center center; animation: bingoo-clouds-back 94s ease-in-out infinite alternate; will-change: background-position; }
+.bingoo-sky-hero-bg { background-position: center 40%; animation: bingoo-clouds-front 68s ease-in-out infinite alternate; will-change: background-position; }
+@keyframes bingoo-clouds-back { from { background-position: 45% center; } to { background-position: 55% center; } }
+@keyframes bingoo-clouds-front { from { background-position: 44% 40%; } to { background-position: 56% 40%; } }
+@media (prefers-reduced-motion: reduce) {
+  .bingoo-sky-page-bg, .bingoo-sky-hero-bg { animation: none; will-change: auto; }
+}
