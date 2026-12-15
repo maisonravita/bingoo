@@ -1,3 +1,4 @@
+import brand from "../../brand.json";
 import GrilleOffres from "../components/GrilleOffres";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -18,7 +19,7 @@ const FEATURES = {
   business: ["Tout Lancer", "10 SaaS construits par mois (100 modifications)", "3 000 réponses de l'assistant intégré de tes SaaS par mois", "3 utilisateurs", "Export CSV des listes", "Support prioritaire"],
 };
 const VEILLE = ["explorer", "explorer_pro", "lancer_pro", "business", "student", "entrepreneur", "biz", "max"];
-const CONTACT = "bingoo@maisonravita.fr";
+const CONTACT = brand.legal.contact_email;
 // Page Tarifs (30 nov. 2026, référence choisie par Jean) : noir profond, ruban de lumière bleue, cartes en verre
 const VERRE = "relative overflow-hidden rounded-[34px] border border-white/15 bg-[linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.015))] backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,.12)]";
 const LUEUR = "border-[#BFE3FF]/60 shadow-[0_0_0_1px_rgba(160,210,255,.25),0_0_42px_rgba(90,170,255,.35),inset_0_0_36px_rgba(140,200,255,.18)]";
@@ -347,6 +348,7 @@ export default function Abonnement() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="!text-[32px] !font-medium !tracking-[-.03em] text-[#0D0D0D] sm:!text-[40px]" style={{ fontFamily: "\"Plus Jakarta Sans\", Geist, system-ui, sans-serif" }}>Mon abonnement</h1>
+          <p className="text-sm text-[#0B1B33]">Besoin d’aide ? <a className="underline break-all" href={`mailto:${CONTACT}`}>{CONTACT}</a></p>
           <p className="!mt-1 !text-[15px] text-[#5D5D5D]">La même intelligence dans toutes les offres : seule la capacité de travail change.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 rounded-full border border-[#E3ECF7] bg-white p-1.5 pl-4 shadow-[0_1px_0_rgba(0,0,0,.04)]">
