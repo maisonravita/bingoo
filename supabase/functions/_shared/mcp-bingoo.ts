@@ -112,7 +112,7 @@ async function appeler(admin: SupabaseClient, ws: string, nom: string, a: any) {
     const { data: s } = await admin.from("saas").select("id, nom").eq("domaine", d).eq("statut", "ok").maybeSingle();
     if (!s) return { ok: false, message: `${d} n'est pas (encore) dans Bingoo!.` };
     const { data: deja } = await admin.from("saas_suivis").select("id").eq("workspace_id", ws).eq("saas_id", s.id).maybeSingle();
-    if (!deja) await admin.from("saas_suivis").insert({ workspace_id: ws, saas_id: s.id });
+    if (!deja) { const { error } = await admin.from("saas_suivis").insert({ workspace_id: ws, saas_id: s.id }); if (error) return { ok: false, message: /offre/i.test(error.message) ? error.message : "Suivi impossible pour l'instant, réessaie." }; }
     return { ok: true, message: `${s.nom} est suivi : alerte chaque lundi s'il bouge.`, lien_bingoo: lien(d) };
   }
   if (nom === "chercher_applis") {

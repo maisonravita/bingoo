@@ -4254,7 +4254,7 @@ function DemandeBingoo() {
     const { data: s } = await supabase.from("saas").select("id").eq("domaine", domaine).maybeSingle();
     if (!s) return;
     const { error } = await supabase.from("saas_suivis").insert({ workspace_id: ws.id, saas_id: s.id });
-    toast(error ? "Déjà suivi" : "Suivi : alerte chaque lundi s'il bouge", error ? undefined : "good");
+    toast(error ? (/offre/i.test(error.message) ? error.message : "Déjà suivi") : "Suivi : alerte chaque lundi s'il bouge", error ? (/offre/i.test(error.message) ? "bad" : undefined) : "good");
   };
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
@@ -5136,7 +5136,7 @@ function BoutonSuivre({ saasId, categorie, petit }) {
   const basculer = async () => {
     if (on) { await supabase.from("saas_suivis").delete().eq("id", on); setOn(false); toast(categorie ? `Tu ne suis plus « ${categorie} »` : "Tu ne suis plus ce SaaS"); return; }
     const { data, error } = await supabase.from("saas_suivis").insert({ workspace_id: ws.id, ...(saasId ? { saas_id: saasId } : { categorie }) }).select("id").single();
-    if (error) { toast(/Starter/.test(error.message) ? error.message : "Impossible pour l'instant, réessaie", "bad"); return; }
+    if (error) { toast(/Starter|offre/i.test(error.message) ? error.message : "Impossible pour l'instant, réessaie", "bad"); return; }
     setOn(data.id); toast(categorie ? `Tu suis « ${categorie} » : chaque lundi, ce qui a bougé` : "Suivi : chaque lundi, ce qui a bougé");
   };
   if (on === null) return null;

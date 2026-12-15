@@ -127,6 +127,8 @@ async function logoEspace(wsId: string): Promise<{ url: string; couleur: string 
  *  jamais s'il a déjà eu un projet, et dans la limite d'un nombre d'outils offerts par jour sur toute la plateforme. */
 async function outilOffert(wsId: string, type: unknown): Promise<boolean> {
   // 29 nov. 2026 : plus rien n'est construit ni mis en ligne gratuitement (le gratuit = un aperçu par compte)
+  // 15 déc. 2026 (vision V7) : l'offre Free sert à explorer, rien n'est mis en ligne gratuitement (les projets déjà en ligne le restent)
+  if (true as boolean) return false;
   if (Deno.env.get("OUTIL_OFFERT") !== "oui" || String(type ?? "") !== "outil") return false;
   const { count } = await admin.from("saas_apps").select("id", { count: "exact", head: true }).eq("workspace_id", wsId);
   if ((count ?? 0) > 0) return false;
@@ -826,6 +828,9 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
   // déjà écrits pour le client, son nom et sa couleur. Il le modifie ensuite à la main dans l'atelier (retouches directes, sans IA).
   async "projet-gratuit"(req, b) {
     const { ws } = await requireMember(req, b.workspace_id);
+    // 15 déc. 2026 (vision V7) : l'offre gratuite sert à explorer ; un projet en ligne demande une offre payante.
+    // Les projets gratuits déjà en ligne restent en ligne (aucune donnée touchée).
+    throw new HttpError(402, "L'offre gratuite sert à explorer les business qui marchent. Pour mettre ton projet en ligne, choisis une offre dès 9,99 € par mois.");
     await quota(ws.id, "projet_gratuit", 3, 1, true);
     const { count } = await admin.from("saas_apps").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).not("statut", "in", "(remplace,erreur,validation,retire)");
     if ((count ?? 0) >= 1) throw new HttpError(402, "L'offre gratuite comprend 1 projet, et tu l'as déjà. Pour en créer d'autres : Entrepreneur (3 projets), Business ou Max dans Abonnement.");
@@ -2280,7 +2285,7 @@ Si tu ne sais pas, si c'est un bug que tu ne peux pas régler, un remboursement,
     const { count: retouches } = await admin.from("activity").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).eq("kind", "retouche").gte("created_at", monthStart());
     // Projets : ceux qui existent (pas ce mois-ci) ; offre gratuite = 1 projet à partir d'un modèle
     const { count: nProjets } = await admin.from("saas_apps").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).not("statut", "in", "(remplace,erreur,validation,retire)");
-    const maxProjets = (ws.plan ?? "essai") === "essai" ? 1 : Math.max(1, lim.projets ?? 1);
+    const maxProjets = ["essai", "explorer"].includes(ws.plan ?? "essai") ? 0 : Math.max(1, lim.projets ?? 1);
     return { projets: { utilise: nProjets ?? 0, max: maxProjets }, plan: ws.plan, pack_ends: (ws as any).pack_ends ?? null, repart: fin.toISOString(), mois: { ...Object.fromEntries(ks.map((k, i) => [k, { utilise: utilises[i], max: lim[k] }])), videos: { utilise: vids ?? 0, max: lim.videos ?? 0 }, retouches: { utilise: retouches ?? 0, max: RETOUCHES_MOIS[ws.plan ?? ""] ?? 30 } }, ia: { pct: budget > 0 ? Math.min(100, Math.round((depense / budget) * 100)) : 0 } };
   },
   // Crédits Bingoo! : solde, derniers mouvements, ce que coûte chaque action
