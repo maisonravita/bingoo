@@ -95,6 +95,8 @@ export default function Explorer({ domaine: fixe }) {
   if (d === "mingoo" && ws) return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><MingooPage /></Suspense>;
   // 13 déc. 2026 (Jean) : le bureau, accueil de l'espace — tout sur un écran (lancer Mingoo, applications, activité)
   if (d === "decouvrir" && ws) return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><ExplorerDecouverte /></Suspense>;
+  // V7 : validation du marché avant le choix de la version, accessible aussi en Free.
+  if (d === "valider" && ws) return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><ValiderIdee /></Suspense>;
   if (d === "bureau" && ws) return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><Bureau /></Suspense>;
   if (d === "activite" && ws) return <Suspense fallback={<div className="py-24 grid place-items-center"><Spinner /></div>}><MonActivite /></Suspense>;
   // 13 déc. 2026 (Jean) : la boîte mail et les connecteurs, ouverts à tout compte (gratuit compris)

@@ -2,7 +2,8 @@
 // La destination reste dans le stockage local (pas de texte ni de jeton dans l'URL de navigation).
 export const CLE_DEPART_V7 = "bingoo-depart";
 export const CLE_CHAT_VISITEUR = "bingoo-mingoo-attente";
-export const VERS_IDEE = "/explorer/mingoo";
+export const VERS_IDEE = "/explorer/mingoo"; // ancienne entrée, conservée pour les inscriptions déjà commencées
+export const VERS_ANALYSE = "/explorer/valider";
 export const VERS_EXPLORER = "/explorer/decouvrir";
 const DUREE = 2 * 864e5;
 
@@ -42,7 +43,7 @@ export function preparerEntreeV7(valeur, choix = intentionV7(valeur)) {
     return { vers: VERS_EXPLORER, entree: { type: choix, texte: t } };
   }
   if (choix !== "idee" || !t || t.length > 8000) return { erreur: "Décris ton idée pour continuer." };
-  return { vers: VERS_IDEE, entree: { type: "idee", texte: t } };
+  return { vers: VERS_ANALYSE, entree: { type: "idee", texte: t } };
 }
 
 export function lireDepartV7(storage, maintenant = Date.now()) {
@@ -50,8 +51,8 @@ export function lireDepartV7(storage, maintenant = Date.now()) {
     const x = JSON.parse(storage.getItem(CLE_DEPART_V7) ?? "null");
     if (!x || !Number.isFinite(x.at) || x.at > maintenant || maintenant - x.at >= DUREE || !x.entree || !["idee", "adresse", "inspiration"].includes(x.entree.type) || typeof x.entree.texte !== "string") return null;
     const p = preparerEntreeV7(x.entree.texte, x.entree.type);
-    if (p.erreur || p.vers !== x.vers || p.entree.texte !== x.entree.texte) return null;
-    return { ...p, at: x.at };
+    if (p.erreur || (p.vers !== x.vers && !(p.entree.type === "idee" && x.vers === VERS_IDEE)) || p.entree.texte !== x.entree.texte) return null;
+    return { ...p, vers: x.vers, at: x.at };
   } catch { return null; }
 }
 

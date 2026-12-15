@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import Logo from "../components/Logo";
 import { cx } from "../lib/utils";
-import { lireDepartV7 } from "../lib/entreeV7";
+import { lireDepartV7, VERS_ANALYSE } from "../lib/entreeV7";
 
 // Écran de connexion / inscription classique : carte centrée, onglets, e-mail + mot de passe, mot de passe oublié.
 const field = "w-full rounded-xl border border-line bg-white px-3.5 py-3 text-[15px] outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15";
@@ -60,7 +60,7 @@ export default function Auth({ invited = false }) {
 
   const title = invited ? "Rejoins ton équipe" : mode === "signup" ? "Crée ton compte" : mode === "reset" ? "Mot de passe oublié" : "Connecte-toi";
   let depart = null; try { depart = lireDepartV7(localStorage); } catch { /* stockage indisponible */ }
-  const reprise = depart?.entree.type === "idee" ? "Reprends ton idée dans Mingoo." : depart?.entree.type === "adresse" ? "Retrouve la fiche du SaaS dans Explorer." : depart ? "Retrouve ta recherche dans Explorer." : null;
+  const reprise = depart?.entree.type === "idee" ? (depart.vers === VERS_ANALYSE ? "Retrouve ton idée pour étudier son marché." : "Reprends ton idée dans Mingoo.") : depart?.entree.type === "adresse" ? "Retrouve la fiche du SaaS dans Explorer." : depart ? "Retrouve ta recherche dans Explorer." : null;
   const sub = invited ? "Crée ton compte ou connecte-toi pour rejoindre l'espace auquel tu as été invité."
     : mode === "signup" ? (reprise ? reprise + " Crée ton compte gratuit, sans carte bancaire." : "Vois l'aperçu de ton idée, gratuitement. Sans carte bancaire.") : mode === "reset" ? "Indique ton e-mail : on t'envoie un lien pour en choisir un nouveau." : (reprise ?? "Content de te revoir.");
 

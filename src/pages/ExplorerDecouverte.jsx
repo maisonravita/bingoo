@@ -1,7 +1,7 @@
-import { consommerEntreeV7, VERS_EXPLORER } from "../lib/entreeV7";
+import { consommerEntreeV7, domaineV7, VERS_EXPLORER } from "../lib/entreeV7";
 import {transfer} from "../lib/transfertV3.js";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { fn, supabase } from "../lib/supabase";
 import { useWs } from "../lib/ws";
 import { useToast } from "../components/ui";
@@ -273,6 +273,7 @@ export default function ExplorerDecouverte() {
 }
 function ExplorerSession({ scope, ws, user }) {
   const nav = useNavigate();
+  const ficheV7 = useLocation().state?.ficheV7;
   const toast = useToast();
   const RECHERCHES = scope + "recherches", FAVORIS = scope + "favoris";
   const [brief, setBrief] = useState(null);
@@ -292,9 +293,10 @@ function ExplorerSession({ scope, ws, user }) {
     try {
       const entree = consommerEntreeV7(localStorage, VERS_EXPLORER);
       if (entree?.type === "adresse") setFiche(entree.texte);
+      else if (domaineV7(ficheV7)) setFiche(domaineV7(ficheV7));
       if (entree?.type === "inspiration") { setType("idees"); setQ(entree.texte); }
     } catch { /* stockage indisponible */ }
-  }, [scope]);
+  }, [scope, ficheV7]);
 
   // Le projet choisi du membre sert à « Sélectionné pour toi » (son métier et son pitch, rien d'autre)
   useEffect(() => {
@@ -346,8 +348,11 @@ function ExplorerSession({ scope, ws, user }) {
       <style>{"@keyframes apparait{from{opacity:0}to{opacity:1}}@keyframes glisse{from{transform:translateX(40px);opacity:.4}to{transform:none;opacity:1}}"}</style>
       <section className="relative overflow-hidden rounded-[24px] border border-blue-100 bg-gradient-to-br from-blue-100 via-sky-50 to-blue-50 p-3 sm:rounded-[28px] sm:p-7">
         <div className="relative">
-          <h1 className="text-[26px] font-semibold leading-tight tracking-tight text-[#0B1B33] sm:text-[36px]">Explorer</h1>
-          <p className="mt-1 text-sm text-slate-600 sm:text-base">Trouve une piste à explorer avec Mingoo.</p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div><h1 className="text-[26px] font-semibold leading-tight tracking-tight text-[#0B1B33] sm:text-[36px]">Explorer</h1>
+              <p className="mt-1 text-sm text-slate-600 sm:text-base">Trouve une piste à explorer avec Mingoo.</p></div>
+            <button type="button" onClick={() => nav("/explorer/valider")} className="min-h-11 rounded-xl border border-[#CAD9EB] bg-white px-4 py-2.5 text-[14px] font-semibold text-[#0B1B33] hover:bg-[#EEF5FC]">Analyser mon idée</button>
+          </div>
           <form onSubmit={(e) => { e.preventDefault(); chercher({ type, q, lieu, budget }); }} className="mt-3 rounded-[20px] bg-white p-3 shadow-[0_8px_24px_rgba(23,65,123,.09)] sm:mt-5 sm:p-4">
             <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#F2F6FC] p-1 sm:inline-grid sm:grid-flow-col sm:grid-cols-none sm:gap-1.5" role="radiogroup" aria-label="Que cherches-tu ?">
               {TYPES.map((x) => <button type="button" key={x.id} role="radio" aria-checked={type === x.id} onClick={() => setType(x.id)} className={`whitespace-nowrap rounded-lg px-3 py-2.5 text-[15px] font-semibold transition sm:px-4 sm:py-2 ${type === x.id ? "bg-[#0B1B33] text-white shadow-sm" : "text-[#0B1B33] hover:bg-white"}`}>{x.titre}</button>)}
