@@ -127,10 +127,11 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
     if (p.startsWith("/rest/v1/rpc/")) return rep(null);
     return rep([]);
   });
-  for (const [ecran, titre] of [["transfert", "Explorer"], ["confidentialite", "Business Lens pour Chrome"], ["resultats", "Revenu mensuel récurrent"], ["sans-source", "Source non connectée"], ["reglages-saas", "Télécharger le ZIP"], ["bureau", "Bureau Mingoo"], ["decouvrir", "Explorer"], ["fiche", "Explorer"], ["integrations", "Ta boîte mail"], ["activite", "Mon activité"], ["premierpas", "Je suis Mingoo"], ["visiteur", "Ton idée"], ["integrationsvide", "Ta boîte mail"], ["recherche", "Bureau Mingoo"], ["ads", "Mon activité"]]) {
+  for (const [ecran, titre] of [["assistance", "Mon abonnement"], ["transfert", "Explorer"], ["confidentialite", "Business Lens pour Chrome"], ["resultats", "Revenu mensuel récurrent"], ["sans-source", "Source non connectée"], ["reglages-saas", "Télécharger le ZIP"], ["bureau", "Bureau Mingoo"], ["decouvrir", "Explorer"], ["fiche", "Explorer"], ["integrations", "Ta boîte mail"], ["activite", "Mon activité"], ["premierpas", "Je suis Mingoo"], ["visiteur", "Ton idée"], ["integrationsvide", "Ta boîte mail"], ["recherche", "Bureau Mingoo"], ["ads", "Mon activité"]]) {
     const bilan = ["resultats", "sans-source"].includes(ecran);
     if (process.env.BILAN && !bilan) continue;
     if (process.env.ECRAN && ecran !== process.env.ECRAN) continue;
+    if (process.env.ASSISTANCE_SEULE && ecran !== "assistance") continue;
     scenario = ecran;
     vide = ecran === "premierpas" || ecran === "visiteur" || ecran === "integrationsvide";
     const page = await ctx.newPage();
@@ -140,7 +141,7 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
     if (ecran === "tarifs") await page.addInitScript((ref) => localStorage.removeItem(`sb-${ref}-auth-token`), REF);
     if (vide) await page.addInitScript(([ref, session]) => localStorage.setItem(`sb-${ref}-auth-token`, JSON.stringify(session)),
       [REF, { access_token: "demo", token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: "demo", user: { ...user, email: "khjiguvyu@gmail.com", user_metadata: {} } }]);
-    await page.goto(ecran === "confidentialite" ? `${url}/#/confidentialite` : ecran === "tarifs" ? `${url}/` : `${url}/explorer/${["fiche", "transfert"].includes(ecran) ? "decouvrir" : ecran === "integrationsvide" ? "integrations" : bilan || ecran === "recherche" ? "bureau" : ecran === "ads" ? "activite" : vide ? "bureau" : ecran}`, { waitUntil: "networkidle" });
+    await page.goto(ecran === "assistance" ? `${url}/abonnement` : ecran === "confidentialite" ? `${url}/#/confidentialite` : ecran === "tarifs" ? `${url}/` : `${url}/explorer/${["fiche", "transfert"].includes(ecran) ? "decouvrir" : ecran === "integrationsvide" ? "integrations" : bilan || ecran === "recherche" ? "bureau" : ecran === "ads" ? "activite" : vide ? "bureau" : ecran}`, { waitUntil: "networkidle" });
     try { await page.getByText(titre).first().waitFor({ timeout: 25000 }); }
     catch (e) { await page.screenshot({ path: `${SORTIE}/echec-${ecran}-${nom}.png` }); console.log("ÉCHEC", ecran, nom, "URL", page.url(), "texte", (await page.evaluate(() => document.body.innerText)).slice(0, 200), erreurs); process.exitCode = 1; await page.close(); continue; }
     await page.waitForTimeout(1500);

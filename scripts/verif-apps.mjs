@@ -40,6 +40,7 @@ const apercus = BLANC ? [] : (await q(`select id, workspace_id, slug, version, b
 const apps = [...apercus, ...enLigne];
 console.log(apps.length, "SaaS à vérifier");
 async function verifierBlogs() {
+  if (BLANC) return;
 // Blogs des membres, une fois par jour : la liste, le flux RSS et le dernier article doivent répondre
 // (une alerte dans l'administration sinon ; aucune donnée de la base dans les journaux, seulement des compteurs)
 try {
@@ -149,17 +150,24 @@ async function oeil(a) {
 /** Un vrai client sur l'adresse publique : s'inscrire, entrer dans l'app (ordinateur et téléphone). → { compte?, telephone? } */
 async function parcoursClient(a) {
   const out = {};
+  let indisponibles = 0;
   const prefixe = `demo-verif${Date.now().toString(16)}`;
   for (const [largeur, haut, tel] of [[1280, 900, false], [390, 844, true]]) {
     const ctx = await browser.newContext({ viewport: { width: largeur, height: haut }, locale: "fr-FR", ...(tel ? { isMobile: true, hasTouch: true } : {}) });
     const p = await ctx.newPage();
     try {
-      await p.goto(`https://www.bingoo.fr/#/app/${a.slug}`, { waitUntil: "domcontentloaded", timeout: 45000 });
+      const reponse = await p.goto(`https://www.bingoo.fr/#/app/${a.slug}`, { waitUntil: "domcontentloaded", timeout: 45000 }).catch(() => null);
+      if (!reponse?.ok()) { indisponibles++; continue; }
       await p.waitForTimeout(3500);
       // L'app publique vit dans un cadre (AppCadre) : on cherche les boutons et le formulaire à l'intérieur
       await p.locator("iframe").first().waitFor({ timeout: 15000 }).catch(() => {});
       const r = (await p.locator("iframe").count()) ? p.frameLocator("iframe").first() : p;
       await r.locator("a, button").first().waitFor({ timeout: 15000 }).catch(() => {});
+      const contenu = await r.locator("body").innerText({ timeout: 5000 }).catch(() => "");
+      if (!contenu.trim() && !(await r.locator("input, button, canvas").count())) {
+        indisponibles++;
+        continue;
+      }
       // Le bouton d'inscription de la page de vente, ou le lien « Pas encore de compte ? » de la connexion
       const inscription = r.getByRole("button", { name: /cr[ée]er (un|mon|votre) compte|commencer|essayer|s'inscrire|d[ée]marrer|je m'inscris/i }).or(r.getByRole("link", { name: /cr[ée]er (un|mon|votre) compte|commencer|essayer|s'inscrire|d[ée]marrer/i }));
       let clique = "";
@@ -184,8 +192,9 @@ async function parcoursClient(a) {
         if (deborde > 4) out.telephone = `Au téléphone (390 px), l'écran ouvert après l'inscription déborde de ${deborde} px sur le côté : rien ne doit dépasser de la largeur de l'écran.`;
       }
     } catch (e) { out.compte ??= `Le parcours client s'interrompt (${String(e?.message ?? e).split("\n")[0].slice(0, 120)}).`; }
-    await ctx.close();
+    finally { await ctx.close(); }
   }
+  out.indisponible = indisponibles === 2;
   // Les comptes d'essai et leurs données d'exemple sont retirés
   await q(`with u as (select id from saas_app_users where app_id = ${lit(a.id)} and email like ${lit(prefixe + "%@demo.local")})
     , r as (delete from saas_app_rows where user_id in (select id from u) returning 1)
@@ -275,10 +284,17 @@ for (const a of apps) {
   // 29 nov. 2026 : le parcours d'un vrai client, sur l'adresse publique du SaaS, à l'ordinateur puis au téléphone :
   // il crée un compte (adresse de démonstration, jamais comptée dans les inscriptions du membre ni écrite), arrive dans
   // l'application, et au téléphone rien ne déborde de l'écran. Le compte d'essai est supprimé juste après.
-  if (!a.apercu && !["site", "outil"].includes(a.spec?.type) && resultats?.resultats?.length) {
+  if (!BLANC && !a.apercu && !["site", "outil"].includes(a.spec?.type) && resultats?.resultats?.length) {
     const echecs = await parcoursClient(a);
+    if (echecs.indisponible) {
+      console.error("::error::Page publique indisponible sur ordinateur et téléphone");
+      process.exitCode = 1;
+      await q(`insert into admin_alertes (workspace_id, app_id, ecran, texte)
+        values (${lit(a.workspace_id)}, ${lit(a.id)}, 'disponibilite', 'Page publique indisponible ou vide sur ordinateur et téléphone. Vérifier le SaaS publié.')
+        on conflict (app_id, ecran) where traitee_at is null do nothing`);
+    }
     if (echecs.compte) await q(`insert into admin_alertes (workspace_id, app_id, ecran, texte) values (${lit(a.workspace_id)}, ${lit(a.id)}, 'inscription', ${lit("Parcours client : " + echecs.compte)})`).catch(() => {});
-    if (echecs.telephone) { const r0 = resultats.resultats[0]; r0.ok = false; r0.erreur = String((r0.erreur ? r0.erreur + " " : "") + echecs.telephone).slice(0, 700); }
+    if (echecs.telephone && resultats.resultats?.length) { const r0 = resultats.resultats[0]; r0.ok = false; r0.erreur = String((r0.erreur ? r0.erreur + " " : "") + echecs.telephone).slice(0, 700); }
     console.log(`  parcours client : compte ${echecs.compte ? "✗" : "✓"} · téléphone ${echecs.telephone ? "✗" : "✓"}`);
     if (echecs.compte) console.log(`    ${echecs.compte}`);
   }
