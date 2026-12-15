@@ -1,3 +1,4 @@
+import {transfer} from "../lib/transfertV3.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { fn, supabase } from "../lib/supabase";
@@ -148,8 +149,8 @@ function Rangee({ id, titre, aide, cartes, rendu }) {
   );
 }
 
-function Fiche({ domaine, fermer, ws, favori, basculer, versMingoo, preparer }) {
-  const nav = useNavigate();
+function Fiche({ versBureau,domaine, fermer, ws, favori, basculer, versMingoo, preparer }) {
+
   const [f, setF] = useState(undefined);
   useEffect(() => { setF(undefined); fn("v/explorer-fiche", { workspace_id: ws.id, domaine }).then(setF, () => setF(null)); }, [domaine, ws.id]);
   useEffect(() => { const k = (e) => e.key === "Escape" && fermer(); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [fermer]);
@@ -165,8 +166,8 @@ Donne-moi :
 7. Un plan concret pour obtenir mes 10 premiers clients.
 N'invente aucun chiffre : si tu ne sais pas, dis-le.`);
   const clients = () => {
-    ecrire("bingoo-bureau-attente", { raccourci: "prospection", texte: `Trouve mes 5 premiers clients pour une alternative à ${f.nom} : ${f.pour_qui || f.persona || "les mêmes clients"}${f.fait ? `, qui ont besoin de : ${f.fait}` : ""}`.slice(0, 400), at: Date.now() });
-    nav("/explorer/bureau");
+    versBureau({ raccourci: "prospection", texte: `Trouve mes 5 premiers clients pour une alternative à ${f.nom} : ${f.pour_qui || f.persona || "les mêmes clients"}${f.fait ? `, qui ont besoin de : ${f.fait}` : ""}`.slice(0, 400), at: Date.now() });
+
   };
   return (
     <div className="fixed inset-0 z-[75] flex justify-end bg-[#0B1B33]/35 backdrop-blur-[2px] [animation:apparait_.2s_ease-out]" onClick={fermer}>
@@ -311,7 +312,8 @@ function ExplorerSession({ scope, ws, user }) {
     setFavoris(suite); ecrire(FAVORIS, suite); toast(dans ? "Retiré des favoris." : "Ajouté aux favoris.", "good");
   };
   const comparer = (c) => setAComparer((l) => (l.some((x) => x.domaine === c.domaine) ? l.filter((x) => x.domaine !== c.domaine) : l.length >= 3 ? (toast("3 entreprises au maximum.", "bad"), l) : [...l, c]));
-  const versMingoo = (texte) => { ecrire("bingoo-mingoo-attente", { texte, at: Date.now() }); nav("/explorer/mingoo"); };
+  const versMingoo = texte => transfer(nav,toast,scope,"chat",{texte});
+  const versBureau = data => transfer(nav,toast,scope,"bureau",data);
   const ouvrir = (c) => { setComparaison(false); setFiche(c.domaine); };
   const rendu = (c, large) => <CarteEntreprise key={c.domaine} c={c} large={large} favori={favoris.some((f) => f.domaine === c.domaine)} basculer={basculer} ouvrir={ouvrir} compare={aComparer.some((x) => x.domaine === c.domaine)} comparer={comparer} />;
   const tt = res ? TYPES.find((x) => x.id === res.type) ?? t : t;
@@ -362,7 +364,7 @@ function ExplorerSession({ scope, ws, user }) {
                 <div className="mt-3 flex flex-wrap items-center gap-3">
                   {x.source && <a href={x.source} target="_blank" rel="noopener noreferrer" className="text-[14.5px] font-medium text-[#1765E8] underline underline-offset-2">Source : {hote(x.source)}</a>}
                   {res.type === "idees" && <button onClick={() => setBrief({ ...x, ...res.contexte })} className="rounded-lg bg-[#0B1B33] px-3 py-1.5 text-[14.5px] font-semibold text-white">Lancer cette idée</button>}
-                  {res.type === "fournisseurs" && <button onClick={() => { ecrire("bingoo-bureau-attente", { raccourci: "fournisseurs", texte: q, at: Date.now() }); nav("/explorer/bureau"); }} className="rounded-lg border border-[#D9E1EC] px-3 py-1.5 text-[14.5px] font-semibold text-[#0B1B33]">Demander des devis (mission)</button>}
+                  {res.type === "fournisseurs" && <button onClick={() => { versBureau({ raccourci: "fournisseurs", texte: q, at: Date.now() });  }} className="rounded-lg border border-[#D9E1EC] px-3 py-1.5 text-[14.5px] font-semibold text-[#0B1B33]">Demander des devis (mission)</button>}
                 </div>
               </article>
             ))}
@@ -430,7 +432,7 @@ function ExplorerSession({ scope, ws, user }) {
         <button disabled={aComparer.length < 2} onClick={() => setComparaison(true)} className="rounded-xl bg-white px-4 py-2 text-[14.5px] font-semibold text-[#0B1B33] disabled:opacity-50">{aComparer.length < 2 ? "Choisis-en une autre" : `Comparer (${aComparer.length})`}</button>
       </div>}
       {comparaison && <Comparateur liste={aComparer} ws={ws} fermer={() => setComparaison(false)} ouvrir={ouvrir} />}
-      {fiche && <Fiche domaine={fiche} ws={ws} fermer={() => setFiche(null)} favori={favoris.some((f) => f.domaine === fiche)} basculer={basculer} versMingoo={versMingoo} preparer={(f) => { setFiche(null); setBrief(f); }} />}
+      {fiche && <Fiche versBureau={versBureau} domaine={fiche} ws={ws} fermer={() => setFiche(null)} favori={favoris.some((f) => f.domaine === fiche)} basculer={basculer} versMingoo={versMingoo} preparer={(f) => { setFiche(null); setBrief(f); }} />}
       {brief && <BriefExplorer item={brief} scope={scope} user={user} workspace={ws.id} close={() => setBrief(null)} />}
     </div>
   );
