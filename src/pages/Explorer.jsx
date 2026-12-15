@@ -17,6 +17,7 @@ import { lazy, Suspense } from "react";
 const Connecteur = lazy(() => import("./Connecteur"));
 const IsoMonde = lazy(() => charger(() => import("../components/IsoMonde")));
 import AppCadre, { API, blogApp, lienApp } from "../components/AppCadre";
+import { evTexte } from "../lib/evenements";
 const VideoPub = lazy(() => charger(() => import("../components/VideoPub")));
 const Revelation = lazy(() => charger(() => import("./Revelation")));
 const Modeles = lazy(() => charger(() => import("./Modeles")));
@@ -196,17 +197,8 @@ function Onglets({ actif, trouver }) {
   );
 }
 
-const EV = {
-  trafic_hausse: ["Gagne du trafic", "#15803D"], trafic_baisse: ["Perd du trafic", "#B91C1C"],
-  prix_hausse: ["Hausse de prix", "#B91C1C"], prix_baisse: ["Baisse de prix", "#15803D"], gratuit_ajoute: ["Lance une version gratuite", "#15803D"], gratuit_retire: ["Retire sa version gratuite", "#B91C1C"],
-  essai_change: ["Change son essai gratuit", "#92400E"], recrutement_hausse: ["Recrute davantage", "#15803D"], recrutement_baisse: ["Recrute moins", "#92400E"], recrute_debut: ["Commence à recruter", "#15803D"],
-  recrute_fin: ["N'a plus d'offre d'emploi", "#92400E"], nouveaute: ["Publie une nouveauté", "#1765E8"], nouveau_saas: ["Entre dans la base", "#5B5D66"],
-};
-export function evTexte(e) {
-  const [l, c] = EV[e.type] ?? [e.type, "#5B5D66"];
-  const det = e.type === "nouveaute" ? "" : e.avant && e.apres ? ` : ${e.avant} → ${e.apres}` : e.apres ? ` : ${e.apres} poste${Number(e.apres) > 1 ? "s" : ""}` : e.avant ? ` (${e.avant} avant)` : "";
-  return <span><span className="font-semibold" style={{ color: c }}>{l}</span>{det}</span>;
-}
+// Libellés des changements relevés chez les SaaS suivis : partagés avec le Bureau (src/lib/evenements.jsx)
+export { evTexte };
 
 function Chip({ on, children, onClick }) {
   return <button type="button" onClick={onClick} className={cx("rounded-full border px-3 py-1.5 text-[13px] font-medium transition", on ? "bg-ink text-white border-ink" : "bg-white border-line hover:border-ink-faint")}>{children}</button>;

@@ -88,6 +88,10 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
     if (p === "/rest/v1/dossiers_projet") return rep(vide ? [] : [{ id: "6e8de17c-6f5b-478b-ab46-3bb59cbf76e0", origine: "explorer", reference: "redak.io", concept: "Une équipe qui écrit, illustre et anime le LinkedIn des indépendants français.", clientele: "Consultants et coachs indépendants", fonctionnalites: "", ecrans: "", tarifs: "29 € par mois, sans engagement", differenciation: "Pensé pour les indépendants français", app_id: "a1", created_at: "2026-12-14T22:25:08Z" }]);
     if (p === "/rest/v1/mingoo_missions_v2") return rep(vide ? [] : missions);
     if (p === "/rest/v1/saas_apps" && u.searchParams.get("id")) return rep({ ...projet, statut: "pret", spec: { nom: "Plume" } });
+    if (p === "/rest/v1/rpc/saas_mes_suivis") return rep(vide ? { saas: [], categories: [], fil: [] } : { saas: [{ id: "s1", nom: "Taplio", domaine: "taplio.com" }, { id: "s2", nom: "Supergrow", domaine: "supergrow.ai" }], categories: [], fil: [
+      { at: "2026-12-14T09:00:00Z", type: "prix_hausse", avant: "39 €", apres: "49 €", nom: "Taplio", domaine: "taplio.com" },
+      { at: "2026-12-11T09:00:00Z", type: "gratuit_ajoute", nom: "Supergrow", domaine: "supergrow.ai" },
+      { at: "2026-12-08T09:00:00Z", type: "recrute_debut", apres: "2", nom: "Taplio", domaine: "taplio.com" }] });
     if (p === "/rest/v1/dossier_decisions") return rep(vide ? [] : [
       { id: "d2", texte: "Nom retenu : Plume, pour éviter toute confusion avec la référence.", auteur: "ia", created_at: "2026-12-15T07:40:00Z" },
       { id: "d1", texte: "Prix de lancement à 29 € par mois, sans engagement.", auteur: "membre", created_at: "2026-12-14T22:30:00Z" }]);

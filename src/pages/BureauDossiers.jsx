@@ -3,12 +3,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabase";
+import { evTexte } from "../lib/evenements";
 
 const action = "inline-flex items-center justify-center rounded-xl bg-[#0B1B33] px-5 py-3 text-[15px] font-semibold text-white";
 const panneau = "rounded-[22px] bg-white/95 p-5 text-[#0B1B33] shadow-[0_24px_60px_-30px_rgba(0,30,80,.6)] sm:p-7";
 const rubriques = { clientele: "Clientèle", fonctionnalites: "Fonctionnalités", ecrans: "Écrans", tarifs: "Tarifs", differenciation: "Différenciation" };
 
-export default function BureauDossiers({ workspace, fond, debutant, projets, projet, changerProjet, outils, ouvrirStudio }) {
+export default function BureauDossiers({ workspace, plan, fond, debutant, projets, projet, changerProjet, outils, ouvrirStudio }) {
   const [rows, setRows] = useState(null);
   const [erreur, setErreur] = useState(false);
   const [essai, setEssai] = useState(0);
@@ -31,6 +32,14 @@ export default function BureauDossiers({ workspace, fond, debutant, projets, pro
   // Compte tout neuf sans dossier : les premiers pas de Mingoo (Bureau habituel) restent l'accueil
   useEffect(() => { if (debutant && rows?.length === 0) outils(); }, [debutant, rows]); // eslint-disable-line react-hooks/exhaustive-deps
   const dossier = rows?.find(d => d.id === id) || rows?.[0];
+  // Veille : ce qui a changé ces 30 derniers jours chez les concurrents suivis (relevés de la semaine, table saas_evenements)
+  const [veille, setVeille] = useState(null);
+  useEffect(() => {
+    let actif = true;
+    supabase.rpc("saas_mes_suivis", { ws: workspace, jours: 30 }).then(({ data, error }) => { if (actif) setVeille(error ? { erreur: true } : data ?? { saas: [], fil: [] }); });
+    return () => { actif = false; };
+  }, [workspace]);
+  const gratuit = ["essai", undefined, null, ""].includes(plan);
   // Mémoire du projet (décisions notées par l'IA du membre ou par lui) et SaaS rattaché au dossier
   const [memoire, setMemoire] = useState({ pour: null, decisions: [], saas: null });
   const [note, setNote] = useState(""), [envoi, setEnvoi] = useState(false), [noteErreur, setNoteErreur] = useState(false);
@@ -93,8 +102,27 @@ export default function BureauDossiers({ workspace, fond, debutant, projets, pro
             </form>
             {noteErreur && <p role="alert" className="mt-2 text-sm text-red-700">Décision non enregistrée. Réessaie.</p>}
           </div>
-          <p className="mt-4 text-sm text-slate-600">Le suivi des revenus, clients, publicités et concurrents de ton SaaS arrive bientôt.</p>
+          <p className="mt-4 text-sm text-slate-600">Le suivi des revenus, clients et publicités de ton SaaS arrive bientôt.</p>
         </section>}
+      <section className={panneau} aria-labelledby="veille-titre">
+        <h2 id="veille-titre" className="text-xl font-semibold">Ce qui a changé chez tes concurrents</h2>
+        {gratuit ? <><p className="mt-2 text-[15px] text-slate-700">Suivre des concurrents fait partie des offres payantes : chaque semaine, leurs prix, leurs offres gratuites, leurs recrutements et leurs nouveautés sont relevés pour toi.</p>
+          <Link to="/abonnement" className={action + " mt-4"}>Voir les offres (dès 9,99 €)</Link></>
+        : !veille ? <p role="status" className="mt-2 text-[15px] text-slate-500">Chargement de la veille…</p>
+        : veille.erreur ? <p role="alert" className="mt-2 text-[15px]">Veille indisponible pour l'instant.</p>
+        : !(veille.saas ?? []).length ? <><p className="mt-2 text-[15px] text-slate-700">Tu ne suis encore aucun concurrent. Choisis-les dans l'Explorer : leurs changements s'afficheront ici, avec leur date et leur source.</p>
+          <Link to="/explorer/decouvrir" className={action + " mt-4"}>Choisir mes concurrents</Link></>
+        : <>
+          <p className="mt-1 text-sm text-slate-600">{veille.saas.length} concurrent{veille.saas.length > 1 ? "s" : ""} suivi{veille.saas.length > 1 ? "s" : ""} · relevés chaque semaine sur leurs pages publiques</p>
+          {(veille.fil ?? []).length ? <ul className="mt-3 divide-y divide-slate-100">{veille.fil.slice(0, 8).map((e, i) => <li key={i} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2.5 text-[15px]">
+            <span className="w-24 shrink-0 text-sm text-slate-500">{new Date(e.at).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</span>
+            <span className="min-w-0 flex-1"><b>{e.nom}</b> · {evTexte(e)}</span>
+            <a className="text-sm font-semibold text-[#1765E8] underline" href={`https://${e.domaine}`} target="_blank" rel="noopener noreferrer">Source : {e.domaine}</a>
+          </li>)}</ul>
+            : <p className="mt-3 text-[15px] text-slate-500">Aucun changement ces 30 derniers jours. Chaque concurrent est relu une fois par semaine.</p>}
+          <Link to="/explorer/suivis" className="mt-3 inline-block text-[15px] font-semibold text-[#1765E8] underline">Toute ma veille</Link>
+        </>}
+      </section>
       <section className={panneau}>
         <h2 className="mb-4 text-xl font-semibold">{rows?.length === 0 ? "Trouve ton premier business" : "Découvrir un autre business"}</h2>
         <Link to="/explorer/decouvrir" className={action}>Explorer les business</Link>
