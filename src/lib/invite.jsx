@@ -197,11 +197,13 @@ export function departEnAttente() {
   try {
     const i = JSON.parse(localStorage.getItem("bingoo-idee") ?? "null"), c = JSON.parse(localStorage.getItem("bingoo-copie") ?? "null");
     const frais = (x) => x && Date.now() - Number(x.at ?? 0) < 2 * 864e5;
-    // Premier message écrit à Mingoo avant d'avoir un compte : Mingoo y répond dès l'espace prêt
-    if (frais(JSON.parse(localStorage.getItem("bingoo-mingoo-attente") ?? "null"))) return "/explorer/mingoo";
-    // Depuis la page publique des SaaS : la fiche (ou l'Explorer) choisie avant l'inscription
+    // Le dernier choix explicite prime : un visiteur qui revient à l'accueil et choisit
+    // Explorer ne doit pas voir une ancienne conversation démarrer à sa place.
+    const chat = JSON.parse(localStorage.getItem("bingoo-mingoo-attente") ?? "null");
     const dep = JSON.parse(localStorage.getItem("bingoo-depart") ?? "null");
-    if (frais(dep) && /^\/explorer(\/[a-z0-9.-]+)?$/.test(dep.vers ?? "")) return dep.vers;
+    const depValide = frais(dep) && /^\/explorer(\/[a-z0-9.-]+)?$/.test(dep.vers ?? "");
+    if (depValide && (!frais(chat) || Number(dep.at) >= Number(chat.at))) return dep.vers;
+    if (frais(chat)) return "/explorer/mingoo";
     if (frais(c) && (!frais(i) || c.at >= i.at)) return "/explorer/copie";
     if (frais(i) && i.texte) return i.type === "video" ? "/explorer/motion" : "/explorer/idee";
   } catch { /* stockage indisponible */ }

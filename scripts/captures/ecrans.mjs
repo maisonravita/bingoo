@@ -19,6 +19,8 @@ const accueilExplorer = { rubriques: [pourToiExplorer(JSON.parse(lireFixture(new
   marches: marchesExplorer([{ categorie: "Immobilier", n: 21, en_croissance: 9, part_croissance: 43 }, { categorie: "Éducation et formation", n: 51, en_croissance: 20, part_croissance: 39 }, { categorie: "CRM et ventes", n: 100, en_croissance: 36, part_croissance: 36 }, { categorie: "Paie et RH", n: 23, en_croissance: 8, part_croissance: 35 }, { categorie: "Gestion de projet", n: 217, en_croissance: 67, part_croissance: 31 }, { categorie: "Réseaux sociaux et contenu", n: 287, en_croissance: 86, part_croissance: 30 }, { categorie: "Marketing et SEO", n: 299, en_croissance: 85, part_croissance: 28 }, { categorie: "Paiement et finance", n: 43, en_croissance: 11, part_croissance: 26 }]),
   filtres: { categories: ["Gestion de projet", "Réseaux sociaux et contenu", "Marketing et SEO", "IA et automatisation", "CRM et ventes"], pays: ["US", "IN", "FR", "GB", "CA", "DE"] },
   verifie_le: "2026-12-07T06:30:13Z", total: 4515 };
+// Réponses publiques simulées à partir de références de la fixture Explorer.
+const vitrineAccueil = JSON.parse(lireFixture(new URL("./explorer-lignes.json", import.meta.url))).slice(0, 3).map(s => ({ nom: s.nom, domaine: s.domaine, categorie: s.categorie, pitch_fr: { fait: s.fait }, description: s.fait, image: s.vignette, succes: { type: "revenu_verifie", revenu_30j: s.revenu_30j } }));
 const ficheExplorer = JSON.parse(lireFixture(new URL("./explorer-fiche.json", import.meta.url)));
 // Serveur du build avec repli sur index.html (routes de l'application comme /explorer/activite)
 async function servir(dossier) {
@@ -78,9 +80,19 @@ const navig = await chromium.launch({ executablePath: CHROME });
 let vide = false;
 for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000 } }], ["portable", { viewport: { width: 1440, height: 722 } }], ["telephone", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }]]) {
   const ctx = await navig.newContext({ ...vue, locale: "fr-FR" });
-  await ctx.addInitScript(([ref, session]) => localStorage.setItem(`sb-${ref}-auth-token`, JSON.stringify(session)),
+  await ctx.addInitScript(([ref, session]) => {
+    if (location.pathname === "/" && (!location.hash || location.hash === "#/")) localStorage.removeItem(`sb-${ref}-auth-token`);
+    else localStorage.setItem(`sb-${ref}-auth-token`, JSON.stringify(session));
+  },
     [REF, { access_token: "demo", token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: "demo", user }]);
   let scenario;
+  // Facultatif en local : copies des images publiques du catalogue, téléchargées
+  // avant la capture si Chromium n'a pas d'accès réseau. Aucune image de remplacement.
+  if (process.env.CAPTURES_CATALOGUE_DIR) {
+    for (const [i, s] of vitrineAccueil.entries()) if (s.image) {
+      await ctx.route(s.image, r => r.fulfill({ path: join(process.env.CAPTURES_CATALOGUE_DIR, `${i}.webp`), contentType: "image/webp" }));
+    }
+  }
   await ctx.route(`https://${REF}.supabase.co/**`, (r) => {
     const u = new URL(r.request().url()), p = u.pathname; if (process.env.TRACE) console.log("→", r.request().method(), p);
     const rep = (body) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
@@ -124,10 +136,12 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
         return rep(scenario === "resultats" ? { etat: "ok", euros: 87, clients: 3, date: "2026-12-15T08:30:00Z" } : { etat: "absente" });
     }
     if (p === "/functions/v1/r/credits") return rep({ solde: 120 });
+    if (p === "/rest/v1/rpc/saas_compte_public") return rep(4515);
+    if (p === "/rest/v1/rpc/saas_decouvrir") return rep({ clairs: vitrineAccueil, total: 4515 });
     if (p.startsWith("/rest/v1/rpc/")) return rep(null);
     return rep([]);
   });
-  for (const [ecran, titre] of [["assistance", "Mon abonnement"], ["transfert", "Explorer"], ["confidentialite", "Business Lens pour Chrome"], ["resultats", "Revenu mensuel récurrent"], ["sans-source", "Source non connectée"], ["reglages-saas", "Télécharger le ZIP"], ["bureau", "Bureau Mingoo"], ["decouvrir", "Explorer"], ["fiche", "Explorer"], ["integrations", "Ta boîte mail"], ["activite", "Mon activité"], ["premierpas", "Je suis Mingoo"], ["visiteur", "Ton idée"], ["integrationsvide", "Ta boîte mail"], ["recherche", "Bureau Mingoo"], ["ads", "Mon activité"]]) {
+  for (const [ecran, titre] of [["accueil-v7", "Crée ta version d’un business qui marche déjà."], ["assistance", "Mon abonnement"], ["transfert", "Explorer"], ["confidentialite", "Business Lens pour Chrome"], ["resultats", "Revenu mensuel récurrent"], ["sans-source", "Source non connectée"], ["reglages-saas", "Télécharger le ZIP"], ["bureau", "Bureau Mingoo"], ["decouvrir", "Explorer"], ["fiche", "Explorer"], ["integrations", "Ta boîte mail"], ["activite", "Mon activité"], ["premierpas", "Je suis Mingoo"], ["visiteur", "Ton idée"], ["integrationsvide", "Ta boîte mail"], ["recherche", "Bureau Mingoo"], ["ads", "Mon activité"]]) {
     const bilan = ["resultats", "sans-source"].includes(ecran);
     if (process.env.BILAN && !bilan) continue;
     if (process.env.ECRAN && !process.env.ECRAN.split(",").includes(ecran)) continue;
@@ -141,7 +155,7 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
     if (ecran === "tarifs") await page.addInitScript((ref) => localStorage.removeItem(`sb-${ref}-auth-token`), REF);
     if (vide) await page.addInitScript(([ref, session]) => localStorage.setItem(`sb-${ref}-auth-token`, JSON.stringify(session)),
       [REF, { access_token: "demo", token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: "demo", user: { ...user, email: "khjiguvyu@gmail.com", user_metadata: {} } }]);
-    await page.goto(ecran === "assistance" ? `${url}/abonnement` : ecran === "confidentialite" ? `${url}/#/confidentialite` : ecran === "tarifs" ? `${url}/` : `${url}/explorer/${["fiche", "transfert"].includes(ecran) ? "decouvrir" : ecran === "integrationsvide" ? "integrations" : bilan || ecran === "recherche" ? "bureau" : ecran === "ads" ? "activite" : vide ? "bureau" : ecran}`, { waitUntil: "networkidle" });
+    await page.goto(ecran === "assistance" ? `${url}/abonnement` : ecran === "confidentialite" ? `${url}/#/confidentialite` : ["tarifs", "accueil-v7"].includes(ecran) ? `${url}/` : `${url}/explorer/${["fiche", "transfert"].includes(ecran) ? "decouvrir" : ecran === "integrationsvide" ? "integrations" : bilan || ecran === "recherche" ? "bureau" : ecran === "ads" ? "activite" : vide ? "bureau" : ecran}`, { waitUntil: "networkidle" });
     try { await page.getByText(titre).first().waitFor({ timeout: 25000 }); }
     catch (e) { await page.screenshot({ path: `${SORTIE}/echec-${ecran}-${nom}.png` }); console.log("ÉCHEC", ecran, nom, "URL", page.url(), "texte", (await page.evaluate(() => document.body.innerText)).slice(0, 200), erreurs); process.exitCode = 1; await page.close(); continue; }
     await page.waitForTimeout(1500);
@@ -165,7 +179,7 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
     if (ecran === "confidentialite") await page.getByText(titre).first().evaluate(el => el.scrollIntoView());
     const plein = !bilan && ecran !== "confidentialite" && ecran !== "fiche" && ecran !== "recherche" && ecran !== "tarifs";
     const f = `${SORTIE}/${ecran}-${nom}.png`;
-    if (["premierpas", "bureau", "activite", "ads", "decouvrir", "fiche", "transfert"].includes(ecran)) {
+    if (["accueil-v7", "premierpas", "bureau", "activite", "ads", "decouvrir", "fiche", "transfert"].includes(ecran)) {
       const excedent = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       if (excedent > 1) {
         console.error(ecran, nom, "débordement horizontal", excedent);
@@ -175,6 +189,31 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
     await page.screenshot({ path: f, fullPage: plein });
     console.log(ecran, nom, erreurs.length ? `erreurs : ${erreurs.join(" | ")}` : "aucune erreur");
     if (process.env.JOURNAL) { const b64 = (await page.screenshot({ type: "jpeg", quality: 60, fullPage: plein })).toString("base64"); for (let i = 0, n = 0; i < b64.length; i += 4000, n++) console.log(`CAPTURE ${ecran}-${nom} ${String(n).padStart(3, "0")} ${b64.slice(i, i + 4000)}`); }
+    if (ecran === "accueil-v7") {
+      if (erreurs.length) throw new Error("Erreur JS sur l’accueil : " + erreurs.join(" | "));
+      await page.getByText(/4[\s\u202f]515 SaaS et applications à explorer/).waitFor();
+      const champ = page.getByRole("textbox", { name: "Ton idée ou le lien d’un SaaS" });
+      await page.getByRole("button", { name: "Créer ma version" }).first().click();
+      if (await champ.inputValue() !== vitrineAccueil[0].domaine) throw new Error("Le domaine choisi n’est pas repris");
+      await page.getByRole("button", { name: "Inspire-moi" }).click();
+      if (!(await champ.inputValue()).includes("réservation")) throw new Error("L’exemple n’est pas repris dans la barre");
+      await champ.fill("Un outil de réservation pour les coiffeurs");
+      await page.getByRole("button", { name: "Commencer", exact: true }).click();
+      await page.getByRole("heading", { name: "Crée ton compte" }).waitFor();
+      const attente = await page.evaluate(() => JSON.parse(localStorage.getItem("bingoo-mingoo-attente")));
+      if (attente?.texte !== "Un outil de réservation pour les coiffeurs" || !page.url().includes("/explorer/mingoo")) throw new Error("L'idée ou sa destination est perdue avant inscription");
+      await page.getByRole("link", { name: "Retour au site" }).click();
+      await page.getByRole("heading", { name: titre }).waitFor();
+      await page.getByRole("button", { name: "Explorer les business", exact: true }).click();
+      await page.getByRole("heading", { name: "Crée ton compte" }).waitFor();
+      if (!page.url().includes("/explorer/decouvrir")) throw new Error("La destination Explorer est perdue");
+      await page.getByRole("link", { name: "Retour au site" }).click();
+      await page.getByRole("heading", { name: titre }).waitFor();
+      await page.getByRole("button", { name: "Découvrir le connecteur" }).click();
+      await page.getByRole("heading", { name: "Crée ton compte" }).waitFor();
+      if (!page.url().includes("/explorer/connecteur")) throw new Error("La destination Connecteur est perdue");
+      console.log("Accueil V7 : saisie, exemple, inscription, retour et destination Explorer OK");
+    }
     if (ecran === "reglages-saas") {
       const [zip] = await Promise.all([page.waitForEvent("download", { timeout: 8000 }), page.getByText("Télécharger le ZIP").click()]);
       if (zip.suggestedFilename() !== `bingoo-${projet.id}.zip` || await zip.failure()) throw new Error("Échec du téléchargement");
