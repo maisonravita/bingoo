@@ -1880,6 +1880,33 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       await log(ws.id, "app_reglage", cle ? "Clé de l'assistant branchée" : "Clé de l'assistant retirée");
       return { ok: true };
     }
+    if (b.quoi === "resultats-bureau") {
+      const { data: source, error } = await admin.from("saas_apps").select("paiement,stripe_sync_at")
+        .eq("workspace_id", ws.id).eq("id", app.id).single();
+      if (error || !source) throw new HttpError(503, "Source indisponible");
+      const p = source.paiement as any;
+      if (!p?.actif) return { etat: "absente" };
+      const secret = await admin.from("saas_app_secrets").select("stripe_key,maj").eq("app_id", app.id).maybeSingle();
+      if (secret.error) throw new HttpError(503, "Source indisponible");
+      const cle = secret.data?.stripe_key;
+      if (!cle) return { etat: "absente" };
+      if (p.test || !/^(sk|rk)_live_/.test(cle)) return { etat: "test" };
+      const { bilanStripe } = await import("../_shared/resultats-bureau.ts");
+      const lignes = [];
+      let curseur = "";
+      for (;;) {
+        let q = admin.from("saas_app_users").select("id,stripe_customer,verifie_at,abonnement")
+          .eq("app_id", app.id).eq("abonnement->>statut", "active").not("email", "like", "%@demo.local")
+          .order("id").limit(500);
+        if (curseur) q = q.gt("id", curseur);
+        const page = await q;
+        if (page.error || !page.data) throw new HttpError(503, "Résultats indisponibles");
+        if (!page.data.length) break;
+        lignes.push(...page.data);
+        curseur = page.data[page.data.length - 1].id;
+      }
+      return bilanStripe(lignes, secret.data!.maj, source.stripe_sync_at, p.modele === "unique");
+    }
     if (b.quoi === "chiffres") {
       const c = await o.appChiffres(app.id);
       const debut = new Date(); debut.setUTCDate(1); debut.setUTCHours(0, 0, 0, 0);

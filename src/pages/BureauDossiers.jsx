@@ -2,7 +2,7 @@
 // puis la prochaine action. Correctif proposé par ChatGPT, repris au style Bingoo! (ciel, cartes blanches).
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { supabase } from "../lib/supabase";
+import { fn, supabase } from "../lib/supabase";
 import { evTexte } from "../lib/evenements";
 import KitPubs from "../components/KitPubs";
 
@@ -50,7 +50,7 @@ export default function BureauDossiers({ workspace, plan, fond, debutant, projet
     (async () => {
       const [{ data: decisions }, { data: saas }] = await Promise.all([
         supabase.from("dossier_decisions").select("id,texte,auteur,created_at").eq("dossier_id", dossier.id).order("created_at", { ascending: false }).limit(30),
-        dossier.app_id ? supabase.from("saas_apps").select("id,slug,statut,etape,spec,brouillon,domaine,domaine_statut").eq("id", dossier.app_id).maybeSingle() : Promise.resolve({ data: null }),
+        dossier.app_id ? supabase.from("saas_apps").select("id,slug,statut,etape,spec,brouillon,domaine,domaine_statut").eq("workspace_id", workspace).eq("id", dossier.app_id).maybeSingle() : Promise.resolve({ data: null }),
       ]);
       if (actif) setMemoire({ pour: dossier.id, decisions: decisions ?? [], saas: saas ?? null });
     })();
@@ -90,6 +90,7 @@ export default function BureauDossiers({ workspace, plan, fond, debutant, projet
               <p className="mt-1 text-[17px] font-semibold">{nomSaas} · {saas.statut === "pret" ? "en ligne" : "en construction"}</p>
               {saas.statut === "pret" ? <a className="text-[15px] font-semibold text-[#1765E8] underline" href={lienSaas} target="_blank" rel="noopener noreferrer">Ouvrir mon SaaS</a> : <p className="text-[15px] text-slate-600">{saas.etape || "Écriture des écrans en cours"}</p>}
             </> : <p className="mt-1 text-[15px] text-slate-700">Pas encore construit. Ton IA le crée à partir de ce dossier et il s'affichera ici.</p>}
+            {saas && saas.id === dossier.app_id && <Resultats key={workspace + saas.id} workspace={workspace} id={saas.id} />}
           </div>
           <Link className={action} to={"/explorer/connecteur?dossier=" + encodeURIComponent(dossier.id)}>{saas ? "Continuer avec mon IA" : "Reprendre ce dossier avec mon IA"}</Link>
           {saas && <KitPubs spec={saas.spec ?? saas.brouillon} lien={saas.statut === "pret" ? lienSaas : null} />}
@@ -104,7 +105,7 @@ export default function BureauDossiers({ workspace, plan, fond, debutant, projet
             </form>
             {noteErreur && <p role="alert" className="mt-2 text-sm text-red-700">Décision non enregistrée. Réessaie.</p>}
           </div>
-          <p className="mt-4 text-sm text-slate-600">Le suivi des revenus et des clients de ton SaaS arrive bientôt.</p>
+
         </section>}
       <section className={panneau} aria-labelledby="veille-titre">
         <h2 id="veille-titre" className="text-xl font-semibold">Ce qui a changé chez tes concurrents</h2>
@@ -138,5 +139,35 @@ export default function BureauDossiers({ workspace, plan, fond, debutant, projet
       </section>}
       <Link className="inline-block text-[14.5px] font-semibold text-white underline drop-shadow" to="/explorer/activite">Missions et résultats de mon espace</Link>
     </main>
+  </div>;
+}
+
+function Resultats({ workspace, id }) {
+  const [bilan, setBilan] = useState(null);
+  const [essai, relire] = useState(0);
+  useEffect(() => {
+    let actif = true;
+    setBilan(null);
+    fn("r/saas-app-reglages", { workspace_id: workspace, app_id: id, quoi: "resultats-bureau" })
+      .then(b => { if (actif) setBilan(b ?? { etat: "erreur" }); },
+        () => { if (actif) setBilan({ etat: "erreur" }); });
+    return () => { actif = false; };
+  }, [workspace, id, essai]);
+  const messages = {
+    absente: "Source non connectée. Connecte Stripe dans les réglages du SaaS pour suivre tes résultats.",
+    test: "Stripe est en mode test. Les paiements simulés sont exclus.",
+    attente: "En attente de synchronisation avec Stripe.",
+    incomplet: "Données Stripe incomplètes. Les résultats restent indisponibles."
+  };
+  return <div className="mt-4 border-t border-blue-200 pt-4" aria-live="polite">
+    {!bilan ? <p>Lecture des résultats…</p> : bilan.etat === "ok" ? <>
+      <dl className="grid gap-3 sm:grid-cols-2">
+        <div><dt className="text-sm">{bilan.unique ? "Achats uniques des clients actifs" : "Revenu mensuel récurrent"}</dt>
+          <dd className="text-xl font-semibold">{Number.isFinite(bilan.euros) ? bilan.euros.toLocaleString("fr-FR", { style: "currency", currency: "EUR" }) : "Indisponible"}</dd></div>
+        <div><dt className="text-sm">Clients actifs</dt><dd className="text-xl font-semibold">{bilan.clients}</dd></div>
+      </dl>
+      <p className="mt-2 text-sm text-slate-600">Stripe · Dernière synchronisation le {new Date(bilan.date).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}</p>
+    </> : <p className="text-sm">{messages[bilan.etat] ?? "Résultats indisponibles."}
+      {bilan.etat !== "absente" && bilan.etat !== "test" && <button className="ml-2 font-semibold underline" onClick={() => relire(n => n + 1)}>Réessayer</button>}</p>}
   </div>;
 }
