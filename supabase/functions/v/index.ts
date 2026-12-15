@@ -15,6 +15,7 @@ import { prospectCards } from "../_shared/mingoo-prospect-cards.ts";
 //   POST /v/envoyer     envoie une demande de devis VALIDÉE depuis la boîte du membre { workspace_id, mission_id, index }
 //   POST /v/export-pubs fichier CSV des pubs d'une mission pour le Gestionnaire de publicités Meta { workspace_id, mission_id, lien? }
 //   POST /v/simulation  mission de test en IA simulée, menée de bout en bout tout de suite (clé cron, jamais pour un membre)
+import { exporterProjet } from "../_shared/export-projet.ts";
 import { HttpError, json, readJson, wrap } from "../_shared/http.ts";
 import { admin, aiBalance, aiBudget, aiSpent, ask, log, quota, requireMember, setAi } from "../_shared/core.ts";
 import { explorerSimule, lireDemande, rechercher, type Demande } from "../_shared/explorer-v2.ts";
@@ -250,6 +251,7 @@ Deno.serve(wrap(async (req) => {
     const { ws,userId } = await requireMember(req, b.workspace_id);
     return json(await envoyerDemande(ws, String(b.mission_id ?? ""), Number(b.index),userId,b.confirmation));
   }
+  if (name === "export") return exporterProjet(admin, await requireMember(req, b.workspace_id), b.app_id);
   if (name === "export-pubs") {
     const { ws } = await requireMember(req, b.workspace_id);
     const { data: m } = await admin.from("mingoo_missions_v2").select("*").eq("id", String(b.mission_id ?? "")).eq("workspace_id", ws.id).maybeSingle();

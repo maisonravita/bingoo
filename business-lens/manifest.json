@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Business Lens par Bingoo!",
   "version": "1.0.0",
-  "description": "Analyse n'importe quel business en un clic avec Mingoo, puis transforme l'analyse en projet sur Bingoo!.",
+  "description": "Repère les tarifs et les outils d’un site public, étudie son modèle avec Mingoo et prépare ton projet dans Bingoo!",
   "permissions": [
     "activeTab",
     "scripting",
