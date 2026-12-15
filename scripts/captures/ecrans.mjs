@@ -86,13 +86,6 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
   },
     [REF, { access_token: "demo", token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: "demo", user }]);
   let scenario, wsPrepare = true, appelsIA = 0, appelsCatalogue = 0, domainesDemandes = [];
-  // Facultatif en local : copies des images publiques du catalogue, téléchargées
-  // avant la capture si Chromium n'a pas d'accès réseau. Aucune image de remplacement.
-  if (process.env.CAPTURES_CATALOGUE_DIR) {
-    for (const [i, s] of vitrineAccueil.entries()) if (s.image) {
-      await ctx.route(s.image, r => r.fulfill({ path: join(process.env.CAPTURES_CATALOGUE_DIR, `${i}.webp`), contentType: "image/webp" }));
-    }
-  }
   await ctx.route(`https://${REF}.supabase.co/**`, (r) => {
     const u = new URL(r.request().url()), p = u.pathname; if (process.env.TRACE) console.log("→", r.request().method(), p);
     const rep = (body) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
@@ -155,7 +148,7 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
       return rep({ concurrents: 12, avec_revenu: 4, mrr_1000: 3, mrr_median: 3500, prix_median: 25, croissance_mediane: 7, facile_median: 70, applis: 0, applis_recettes: 0, verrouille: true, mots: ["réservation", "coiffeurs"], top: [{ id: "calendesk", nom: ficheExplorer.nom, domaine: ficheExplorer.domaine, description: ficheExplorer.fait, mrr: 9999999 }], top_applis: [] });
     }
     if (p === "/rest/v1/rpc/saas_compte_public") return rep(4515);
-    if (p === "/rest/v1/rpc/saas_decouvrir") return rep({ clairs: vitrineAccueil, total: 4515 });
+    if (p === "/rest/v1/rpc/saas_decouvrir") return rep({ clairs: nom === "portable" ? [] : vitrineAccueil, total: 4515 });
     if (p.startsWith("/rest/v1/rpc/")) return rep(null);
     return rep([]);
   });
@@ -222,8 +215,26 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
       if (erreurs.length) throw new Error("Erreur JS sur l’accueil : " + erreurs.join(" | "));
       await page.getByText(/4[\s\u202f]515 SaaS et applications à explorer/).waitFor();
       const champ = page.getByRole("textbox", { name: "Ton idée ou le lien d’un SaaS" });
-      await page.getByRole("button", { name: "Créer ma version" }).first().click();
-      if (await champ.inputValue() !== vitrineAccueil[0].domaine) throw new Error("Le domaine choisi n’est pas repris");
+      await page.getByRole("button", { name: "Exemples", exact: true }).click();
+      const section = page.locator("#parcours-v7");
+      const piste = section.locator("article").first().locator("..");
+      await section.locator("img").evaluateAll(images => Promise.all(images.map(i => i.decode())));
+      if (nom === "portable" && await section.getByText("Revenu vérifié").count()) throw new Error("Revenu affiché sans source");
+      await section.getByRole("button", { name: "Suspendre le défilement" }).click();
+      await section.screenshot({ path: `${SORTIE}/affiches-v7-${nom}.jpg`, quality: 87 });
+      if (nom === "ordinateur") {
+        await page.mouse.move(0, 0);
+        await section.getByRole("button", { name: "Démarrer le défilement" }).click();
+        await page.waitForFunction(el => el.scrollLeft > 100, await piste.elementHandle(), { timeout: 9500 });
+        await section.getByRole("button", { name: "Suspendre le défilement" }).click();
+      } else await section.getByRole("button", { name: "SaaS suivant" }).click();
+      await page.waitForFunction(el => el.scrollLeft > 100, await piste.elementHandle());
+      await section.getByRole("button", { name: "Lancer ma version de LLM Gateway" }).click();
+      await page.getByRole("heading", { name: "Crée ton compte" }).waitFor();
+      const choix = await page.evaluate(() => JSON.parse(localStorage.getItem("bingoo-depart")));
+      if (choix?.entree?.texte !== "llmgateway.io" || choix.entree.type !== "adresse" || !page.url().includes("/explorer/decouvrir")) throw new Error("SaaS choisi perdu");
+      await page.getByRole("link", { name: "Retour au site" }).click();
+      await champ.fill("Un CRM pour artisans");
       await page.getByRole("button", { name: "Inspire-moi" }).click();
       await page.getByRole("button", { name: "Trouver des idées", exact: true }).waitFor();
       await page.getByRole("button", { name: "Mon idée", exact: true }).click();
@@ -239,6 +250,7 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
       if (!page.url().includes("/explorer/decouvrir")) throw new Error("La destination Explorer est perdue");
       await page.getByRole("link", { name: "Retour au site" }).click();
       await page.getByRole("heading", { name: titre }).waitFor();
+      await page.locator("summary").filter({ hasText: "Comment ça marche" }).click();
       await page.getByRole("button", { name: "Découvrir le connecteur" }).click();
       await page.getByRole("heading", { name: "Crée ton compte" }).waitFor();
       if (!page.url().includes("/explorer/connecteur")) throw new Error("La destination Connecteur est perdue");

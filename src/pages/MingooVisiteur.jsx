@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
-import CompanyLogo from "../components/CompanyLogo";
-import { resumeFr } from "../lib/angle";
+import AffichesSaas from "../components/AffichesSaas";
 import Logo from "../components/Logo";
 import GrilleOffres from "../components/GrilleOffres";
 import { CLE_DEPART_V7, CLE_CHAT_VISITEUR, intentionV7, preparerEntreeV7, enregistrerEntreeV7, VERS_EXPLORER } from "../lib/entreeV7";
@@ -13,7 +12,6 @@ const CIEL = "linear-gradient(180deg,rgba(11,27,51,.34) 0%,rgba(11,27,51,.38) 65
 const NUAGES = "linear-gradient(rgba(246,250,255,.5), rgba(246,250,255,.5)), url(/accueil/nuages-v7.webp) center / cover no-repeat fixed, #EEF5FC";
 const SUGGESTIONS = ["Un logiciel de réservation pour les coiffeurs", "Un CRM pour les indépendants", "Un outil de gestion de stock"];
 const CTA = "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#0B1B33] px-5 py-3 text-[14px] font-semibold text-white transition hover:bg-[#243D5E] disabled:opacity-60";
-const TEXTE = "text-[15px] leading-relaxed text-[#43546C]";
 const revenuVerifie = (s) => {
   if (s.succes?.type !== "revenu_verifie") return null;
   // MRR et revenu sur 30 jours sont des indicateurs distincts, pas une estimation annuelle divisée par 12.
@@ -25,9 +23,6 @@ const revenuVerifie = (s) => {
 const Ico = ({ d, className = "h-5 w-5" }) => <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>;
 const I = {
   fleche: "M5 12h14m-6-6 6 6-6 6", recherche: "M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0z",
-  idee: "M9 18h6m-5 3h4M8 15c0-2-3-3-3-7a7 7 0 0 1 14 0c0 4-3 5-3 7",
-  outils: "M4 5h16v14H4zM4 10h16M8 7.5h.01M11 7.5h.01M9 14l-2 2 2 2m6-4 2 2-2 2",
-  pub: "M3 11v4l5 1 10 5V5L8 10l-5 1zM8 16l2 5m10-11 2-2m-2 8 2 2",
 };
 
 export default function MingooVisiteur() {
@@ -40,7 +35,7 @@ export default function MingooVisiteur() {
   const [occupe, setOccupe] = useState(false);
   const [erreur, setErreur] = useState("");
   const [nb, setNb] = useState(null);
-  const [vitrine, setVitrine] = useState([]);
+  const [revenus, setRevenus] = useState(new Map());
   const zone = useRef(null);
   const enCours = useRef(false);
   useEffect(() => { const z = zone.current; if (z) { z.style.height = "auto"; z.style.height = Math.min(z.scrollHeight, 200) + "px"; } }, [saisie]);
@@ -54,7 +49,7 @@ export default function MingooVisiteur() {
     }, () => {});
     // Seules les références mises en clair par le serveur peuvent apparaître ici.
     supabase.rpc("saas_decouvrir").then(({ data, error }) => {
-      if (actif && !error && Array.isArray(data?.clairs)) setVitrine(data.clairs.filter(s => /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(s?.domaine ?? "") && s.nom).slice(0, 3));
+      if (actif && !error && Array.isArray(data?.clairs)) setRevenus(new Map(data.clairs.filter(s => s?.domaine).map(s => [s.domaine, revenuVerifie(s)])));
     }, () => {});
     return () => { actif = false; };
   }, []);
@@ -97,7 +92,7 @@ export default function MingooVisiteur() {
             <Link to="/" aria-label="Bingoo!, accueil" className="flex shrink-0 items-center gap-2"><Logo height={36} /><span className="text-[21px] font-bold tracking-tight">Bingoo!</span></Link>
             <nav aria-label="Navigation principale" className="order-3 flex w-full items-center justify-center gap-4 text-[14px] font-medium sm:order-none sm:w-auto sm:gap-6">
               <button type="button" disabled={occupe} onClick={explorer} className="py-2 hover:underline underline-offset-4">Explorer</button>
-              <button type="button" onClick={() => document.getElementById("parcours-v7")?.scrollIntoView({ block: "start" })} className="py-2 hover:underline underline-offset-4">Comment ça marche</button>
+              <button type="button" onClick={() => document.getElementById("parcours-v7")?.scrollIntoView({ block: "start" })} className="py-2 hover:underline underline-offset-4">Exemples</button>
               <button type="button" onClick={() => setOffres(true)} className="py-2 hover:underline underline-offset-4">Tarifs</button>
             </nav>
             <div className="flex flex-wrap items-center justify-end gap-2">
@@ -130,44 +125,16 @@ export default function MingooVisiteur() {
 
           </div>
         </section>
-        {vitrine.length > 0 && <section aria-labelledby="vitrine-titre" className="mx-auto max-w-[1180px] px-1 pt-9 sm:px-5 sm:pt-14">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div><h2 id="vitrine-titre" className="text-[26px] font-semibold tracking-tight sm:text-[34px]">Des business à découvrir</h2><p className={"mt-1 " + TEXTE}>Un aperçu du catalogue Explorer.</p></div>
-            <button type="button" disabled={occupe} onClick={explorer} className="inline-flex items-center gap-2 font-semibold text-[#0B579B] hover:underline">Tout explorer <Ico d={I.fleche} /></button>
+        <AffichesSaas revenus={revenus} occupe={occupe} explorer={explorer}
+          lancer={domaine => lancer(() => connexion("signup", VERS_EXPLORER, preparerEntreeV7(domaine, "adresse")))} />
+        <details className="mx-auto mb-10 max-w-2xl rounded-2xl bg-white/90 px-5 py-4">
+          <summary className="cursor-pointer font-semibold">Comment ça marche ?</summary>
+          <p className="mt-3 text-sm leading-relaxed">Choisis un SaaS pour étudier son marché dans Explorer. Avec ChatGPT ou Claude, adapte le concept à ta clientèle et construis ta version. Tu pourras ensuite préparer tes publicités avec Mingoo Ads. La diffusion automatique reste à venir.</p>
+          <div className="mt-3 flex flex-wrap gap-4 text-sm font-semibold text-[#0B579B]">
+            <button type="button" disabled={occupe} onClick={() => lancer(() => connexion("signup", "/explorer/connecteur"))}>Découvrir le connecteur</button>
+            <Link to="/realisations">Voir les réalisations</Link>
           </div>
-          <div className="mt-5 grid gap-4 md:grid-cols-3">
-            {vitrine.map(s => <article key={s.domaine} className="flex min-w-0 flex-col overflow-hidden rounded-[23px] bg-white/95 p-4 shadow-[0_18px_48px_-30px_rgba(11,27,51,.45)]">
-              <div className="flex items-center gap-3"><CompanyLogo name={s.nom} url={`https://${s.domaine}`} className="h-11 w-11" /><div className="min-w-0"><h3 className="truncate text-[17px] font-semibold">{s.nom}</h3><p className="truncate text-[13px] text-[#627389]">{s.categorie || s.domaine}</p></div></div>
-              {typeof s.image === "string" && /^https:\/\//i.test(s.image) && <img src={s.image} alt={`Aperçu de ${s.nom}`} loading="lazy" onError={e => { e.currentTarget.hidden = true; }} className="mt-3 aspect-[16/9] w-full rounded-xl border border-[#E5EDF5] object-cover object-top" />}
-              <p className={"mt-3 line-clamp-3 " + TEXTE}>{resumeFr(s) || s.description || "Description en cours de lecture"}</p>
-              {revenuVerifie(s) && <p className="mt-3 text-sm font-semibold text-[#166534]">{revenuVerifie(s)} <span className="block text-xs font-medium">Revenu vérifié dans le catalogue</span></p>}
-              <div className="mt-auto pt-4"><button type="button" disabled={occupe} onClick={() => amorcer(s.domaine)} className="flex w-full items-center justify-between gap-2 rounded-xl bg-[#EEF5FC] px-4 py-3 text-[14px] font-semibold hover:bg-[#DEEEFF]">Créer ma version <Ico d={I.fleche} /></button></div>
-            </article>)}
-          </div>
-        </section>}
-        <section id="parcours-v7" aria-labelledby="parcours-titre" className="mx-auto max-w-[1180px] scroll-mt-5 px-1 pb-12 pt-9 sm:px-5 sm:pb-16 sm:pt-14">
-          <h2 id="parcours-titre" className="text-center text-[28px] font-semibold leading-tight tracking-tight sm:text-[38px]">De l’idée au lancement</h2>
-          <div className="mt-7 grid gap-4 md:grid-cols-3">
-            <article className="flex flex-col rounded-[23px] bg-white/95 p-6 shadow-[0_18px_48px_-30px_rgba(11,27,51,.45)]">
-              <span className="grid h-11 w-11 place-items-center rounded-xl bg-[#E8F3FF] text-[#1765A9]"><Ico d={I.recherche} /></span>
-              <h3 className="mt-4 text-xl font-semibold">Trouve ce qui marche</h3>
-              <p className={"mt-2 " + TEXTE}>Explore les SaaS, leurs marchés et les chiffres disponibles. Tu peux aussi partir de ta propre idée.</p>
-              <button type="button" disabled={occupe} onClick={explorer} className="mt-5 self-start font-semibold text-[#0B579B] underline underline-offset-4">Découvrir les business</button>
-            </article>
-            <article className="flex flex-col rounded-[23px] bg-white/95 p-6 shadow-[0_18px_48px_-30px_rgba(11,27,51,.45)]">
-              <span className="grid h-11 w-11 place-items-center rounded-xl bg-[#E8F3FF] text-[#1765A9]"><Ico d={I.outils} /></span>
-              <h3 className="mt-4 text-xl font-semibold">Construis à ta façon</h3>
-              <p className={"mt-2 " + TEXTE}>Connecte ChatGPT ou Claude pour concevoir et construire ta version. Le parcours de construction directement avec Bingoo! est en préparation.</p>
-              <button type="button" disabled={occupe} onClick={() => lancer(() => connexion("signup", "/explorer/connecteur"))} className="mt-5 self-start font-semibold text-[#0B579B] underline underline-offset-4">Découvrir le connecteur</button>
-            </article>
-            <article className="flex flex-col rounded-[23px] bg-white/95 p-6 shadow-[0_18px_48px_-30px_rgba(11,27,51,.45)]">
-              <span className="grid h-11 w-11 place-items-center rounded-xl bg-[#E8F3FF] text-[#1765A9]"><Ico d={I.pub} /></span>
-              <h3 className="mt-4 text-xl font-semibold">Fais-toi connaître</h3>
-              <p className={"mt-2 " + TEXTE}>Ton objectif : un SaaS hébergé et des publicités à préparer avec Mingoo Ads, pour lancer ton activité. La diffusion automatique reste à venir.</p>
-              <Link to="/realisations" className="mt-5 self-start font-semibold text-[#0B579B] underline underline-offset-4">Voir les réalisations</Link>
-            </article>
-          </div>
-        </section>
+        </details>
       </main>
       <footer className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-center gap-x-5 gap-y-3 border-t border-[#C7D9EC] px-5 py-6 text-[13px] text-[#43546C]">
         <Link to="/conditions" className="hover:underline">Conditions</Link><Link to="/confidentialite" className="hover:underline">Confidentialité</Link><Link to="/mentions-legales" className="hover:underline">Mentions légales</Link><a href="mailto:bingoo@maisonravita.fr" className="hover:underline">Aide</a>
