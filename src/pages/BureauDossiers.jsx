@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { evTexte } from "../lib/evenements";
+import KitPubs from "../components/KitPubs";
 
 const action = "inline-flex items-center justify-center rounded-xl bg-[#0B1B33] px-5 py-3 text-[15px] font-semibold text-white";
 const panneau = "rounded-[22px] bg-white/95 p-5 text-[#0B1B33] shadow-[0_24px_60px_-30px_rgba(0,30,80,.6)] sm:p-7";
@@ -91,6 +92,7 @@ export default function BureauDossiers({ workspace, plan, fond, debutant, projet
             </> : <p className="mt-1 text-[15px] text-slate-700">Pas encore construit. Ton IA le crée à partir de ce dossier et il s'affichera ici.</p>}
           </div>
           <Link className={action} to={"/explorer/connecteur?dossier=" + encodeURIComponent(dossier.id)}>{saas ? "Continuer avec mon IA" : "Reprendre ce dossier avec mon IA"}</Link>
+          {saas && <KitPubs spec={saas.spec ?? saas.brouillon} lien={saas.statut === "pret" ? lienSaas : null} />}
           <div className="mt-6 border-t border-slate-200 pt-5">
             <h3 className="text-lg font-semibold">Décisions du projet</h3>
             <p className="text-sm text-slate-600">Ta mémoire de projet : Claude, ChatGPT ou toute autre IA la relit avant de continuer.</p>
@@ -102,7 +104,7 @@ export default function BureauDossiers({ workspace, plan, fond, debutant, projet
             </form>
             {noteErreur && <p role="alert" className="mt-2 text-sm text-red-700">Décision non enregistrée. Réessaie.</p>}
           </div>
-          <p className="mt-4 text-sm text-slate-600">Le suivi des revenus, clients et publicités de ton SaaS arrive bientôt.</p>
+          <p className="mt-4 text-sm text-slate-600">Le suivi des revenus et des clients de ton SaaS arrive bientôt.</p>
         </section>}
       <section className={panneau} aria-labelledby="veille-titre">
         <h2 id="veille-titre" className="text-xl font-semibold">Ce qui a changé chez tes concurrents</h2>
