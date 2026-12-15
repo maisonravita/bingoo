@@ -26,7 +26,7 @@ jobs:
         with: { node-version: 22, cache: npm }   # dépendances gardées en cache entre deux passages
       - run: npm install --no-audit --no-fund
       - name: Tests automatiques
-        run: node scripts/test.mjs
+        run: node scripts/test.mjs && for f in tests/*.mjs; do node "$f" || exit 1; done
       - name: Noms non définis (fonction utilisée sans import)
         run: bash scripts/check-names.sh
       - name: Construction des fonctions
