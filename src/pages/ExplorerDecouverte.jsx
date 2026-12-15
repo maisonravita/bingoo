@@ -14,10 +14,10 @@ import { scopeFor } from "../lib/briefExplorer.js";
 // analyser (Mingoo), créer sa version (/explorer/lancer), trouver ses premiers clients (mission de prospection sur le bureau).
 // Recherche (v/explorer) : idées, marchés, fournisseurs, tendances, sourcées, cache 7 jours. Récentes, favoris : sur cet appareil.
 const TYPES = [
-  { id: "idees", titre: "Idées", aide: "Ex. : activité à lancer avec 3 000 € à Lyon", champ: "titre", detail: (x) => [x.pourquoi, x.investissement_eur != null ? `~${x.investissement_eur} €` : null, x.delai_semaines != null ? `${x.delai_semaines} sem.` : null] },
-  { id: "marches", titre: "Marchés", aide: "Ex. : la livraison de repas aux entreprises en France", champ: "marche", detail: (x) => [x.signal, x.tendance ? `tendance : ${x.tendance}` : null, Array.isArray(x.acteurs) && x.acteurs.length ? `acteurs : ${x.acteurs.slice(0, 4).join(", ")}` : null] },
-  { id: "fournisseurs", titre: "Fournisseurs", aide: "Ex. : gobelets compostables personnalisés", champ: "nom", detail: (x) => [x.pays, x.prix_unitaire != null ? `${x.prix_unitaire} €/u` : null, x.moq != null ? `min. ${x.moq}` : null, x.delai_jours != null ? `${x.delai_jours} j` : null] },
-  { id: "tendances", titre: "Tendances", aide: "Ex. : ce qui monte dans la cosmétique naturelle", champ: "tendance", detail: (x) => [x.signal, x.depuis ? `depuis ${x.depuis}` : null] },
+  { id: "idees", titre: "Idées", aide: "Ex. Une idée de service local", champ: "titre", detail: (x) => [x.pourquoi, x.investissement_eur != null ? `~${x.investissement_eur} €` : null, x.delai_semaines != null ? `${x.delai_semaines} sem.` : null] },
+  { id: "marches", titre: "Marchés", aide: "Ex. Livraison de repas", champ: "marche", detail: (x) => [x.signal, x.tendance ? `tendance : ${x.tendance}` : null, Array.isArray(x.acteurs) && x.acteurs.length ? `acteurs : ${x.acteurs.slice(0, 4).join(", ")}` : null] },
+  { id: "fournisseurs", titre: "Fournisseurs", aide: "Ex. Emballages sur mesure", champ: "nom", detail: (x) => [x.pays, x.prix_unitaire != null ? `${x.prix_unitaire} €/u` : null, x.moq != null ? `min. ${x.moq}` : null, x.delai_jours != null ? `${x.delai_jours} j` : null] },
+  { id: "tendances", titre: "Tendances", aide: "Ex. Cosmétique naturelle", champ: "tendance", detail: (x) => [x.signal, x.depuis ? `depuis ${x.depuis}` : null] },
 ];
 const BUDGETS = [500, 2000, 5000, 15000];
 const SUGGESTIONS = {
@@ -37,7 +37,7 @@ const champ = "rounded-xl border border-[#D9E1EC] bg-white px-3 py-2.5 text-[15p
 // Courbe des revenus jour par jour (30 jours, chiffres TrustMRR)
 function Courbe({ v, h = 40, grand = false }) {
   const pts = (v ?? []).map(Number).filter(Number.isFinite);
-  if (pts.length < 5 || !pts.some((x) => x > 0)) return grand ? <p className="text-[14px] text-[#8A96A8]">Pas de relevé jour par jour pour cette entreprise.</p> : <div style={{ height: h }} />;
+  if (pts.length < 5 || !pts.some((x) => x > 0)) return grand ? <p className="text-[14px] text-[#52647B]">Pas de relevé jour par jour pour cette entreprise.</p> : <div style={{ height: h }} />;
   const max = Math.max(...pts), min = Math.min(...pts), W = 300, H = h, pas = W / (pts.length - 1);
   const y = (x) => H - 3 - ((x - min) / Math.max(1, max - min)) * (H - 6);
   const ligne = pts.map((x, i) => `${i ? "L" : "M"}${(i * pas).toFixed(1)},${y(x).toFixed(1)}`).join(" ");
@@ -143,7 +143,7 @@ function Rangee({ id, titre, aide, cartes, rendu }) {
         : <div className="relative">
           <div ref={ref} onScroll={maj} className="-mx-1 mt-3 flex snap-x gap-3 overflow-x-auto scroll-smooth px-1 pb-2 [scrollbar-width:thin]">{cartes.map((c) => rendu(c, false))}</div>
           {bords.d && <div className="pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-white/90 to-transparent" aria-hidden />}
-          {bords.d && <p className="mt-1 text-[14px] text-[#8A96A8] sm:hidden">Fais glisser pour voir la suite →</p>}
+          {bords.d && <p className="mt-1 text-[14px] text-[#52647B] sm:hidden">Fais glisser pour voir la suite →</p>}
         </div>}
     </section>
   );
@@ -205,12 +205,12 @@ N'invente aucun chiffre : si tu ne sais pas, dis-le.`);
                   {f.g != null && <span className={`rounded-full px-2.5 py-1 text-[14px] font-bold ${f.g > 0 ? "bg-[#DCFCE7] text-[#15803D]" : f.g < 0 ? "bg-[#FEE2E2] text-[#B91C1C]" : "bg-[#F1F5F9] text-[#475569]"}`}>{pct(f.g)} en 30 jours</span>}
                 </div>
                 <div className="mt-3"><Courbe v={(f.jours ?? []).map((j) => j.v)} h={110} grand /></div>
-                {f.jours?.length > 1 && <div className="mt-1 flex justify-between text-[14.5px] text-[#8A96A8]"><span>{new Date(f.jours[0].d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</span><span>revenu par jour</span><span>{new Date(f.jours.at(-1).d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</span></div>}
+                {f.jours?.length > 1 && <div className="mt-1 flex justify-between text-[14.5px] text-[#52647B]"><span>{new Date(f.jours[0].d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</span><span>revenu par jour</span><span>{new Date(f.jours.at(-1).d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</span></div>}
                 <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {[["Sur 12 mois", f.revenus?.m12 ? dollars(f.revenus.m12) : null], ["Depuis le début", f.revenus?.total ? dollars(f.revenus.total) : null], ["Abonnés", f.abonnements ? Number(f.abonnements).toLocaleString("fr-FR") : null], ["Visiteurs (30 j)", f.visiteurs_30j ? Number(f.visiteurs_30j).toLocaleString("fr-FR") : null], ["Financement", f.financement], ["Paiement", f.paiement ? String(f.paiement).replace(/\s*\(.*?\)\s*/g, " ").trim() : null]].filter(([, v]) => v).map(([l, v]) => (
                     <div key={l} className="rounded-xl bg-[#F2F6FC] px-3 py-2"><dt className="text-[14.5px] text-[#5B6B80]">{l}</dt><dd className="truncate text-[15px] font-semibold text-[#0B1B33]">{v}</dd></div>))}
                 </dl>
-                <p className="mt-3 text-[14px] text-[#8A96A8]">Revenus vérifiés chez son outil de paiement via <a href={f.source} target="_blank" rel="noopener noreferrer" className="underline">TrustMRR</a>{f.verifie_at ? `, relevé du ${new Date(f.verifie_at).toLocaleDateString("fr-FR")}` : ""}. En dollars. Un revenu n'est pas un bénéfice.</p>
+                <p className="mt-3 text-[14px] text-[#52647B]">Revenus vérifiés chez son outil de paiement via <a href={f.source} target="_blank" rel="noopener noreferrer" className="underline">TrustMRR</a>{f.verifie_at ? `, relevé du ${new Date(f.verifie_at).toLocaleDateString("fr-FR")}` : ""}. En dollars. Un revenu n'est pas un bénéfice.</p>
               </section>
               <section className="space-y-3 rounded-2xl border border-[#E3E8F0] bg-white p-4 text-[15px] leading-relaxed text-[#0B1B33]">
                 {(f.fait || f.description) && <div><h3 className="text-[14px] font-semibold uppercase tracking-wide text-[#5B6B80]">Ce qu'elle fait</h3><p>{f.fait || f.description}</p></div>}
@@ -218,7 +218,7 @@ N'invente aucun chiffre : si tu ne sais pas, dis-le.`);
                 {f.probleme && <div><h3 className="text-[14px] font-semibold uppercase tracking-wide text-[#5B6B80]">Le problème réglé</h3><p>{f.probleme}</p></div>}
                 {f.prix && <div><h3 className="text-[14px] font-semibold uppercase tracking-wide text-[#5B6B80]">Prix affichés</h3><p>{f.prix}</p></div>}
                 {Array.isArray(f.canaux) && f.canaux.length > 0 && <div><h3 className="text-[14px] font-semibold uppercase tracking-wide text-[#5B6B80]">Comment elle trouve ses clients</h3><p>{f.canaux.map((c) => (typeof c === "string" ? c : c?.nom ?? c?.canal ?? "")).filter(Boolean).join(", ")}</p></div>}
-                <p className="text-[14px] text-[#8A96A8]">Ces descriptions viennent de ses pages publiques et de TrustMRR, parfois résumées en français.</p>
+                <p className="text-[14px] text-[#52647B]">Ces descriptions viennent de ses pages publiques et de TrustMRR, parfois résumées en français.</p>
               </section>
               {f.captures?.length > 1 && <section><h3 className="mb-2 text-[15px] font-semibold text-[#0B1B33]">Ses écrans</h3><div className="grid grid-cols-2 gap-2">{f.captures.slice(0, 4).map((u) => <a key={u} href={u} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-xl border border-[#E3E8F0]"><img src={u} alt={`Écran de ${f.nom}`} loading="lazy" className="h-[120px] w-full object-cover object-top" /></a>)}</div></section>}
             </div>
@@ -246,7 +246,7 @@ function Comparateur({ liste, ws, fermer, ouvrir }) {
             <thead><tr><th className="w-[150px]" />{fiches.map((f) => <th key={f.domaine} className="px-3 pb-3 align-bottom"><button onClick={() => ouvrir(f)} className="flex items-center gap-2 text-left"><LogoSite domaine={f.domaine} nom={f.nom} petit /><span><span className="block text-[15.5px] font-semibold text-[#0B1B33] hover:text-[#1765E8]">{f.nom}</span><span className="block text-[14.5px] font-normal text-[#5B6B80]">{f.domaine}</span></span></button></th>)}</tr></thead>
             <tbody>{lignes.map(([l, val]) => <tr key={l}><th className="border-t border-[#EEF2F7] py-2.5 pr-3 align-top text-[14.5px] font-medium text-[#5B6B80]">{l}</th>{fiches.map((f) => <td key={f.domaine} className="border-t border-[#EEF2F7] px-3 py-2.5 align-top text-[#0B1B33]">{val(f)}</td>)}</tr>)}</tbody>
           </table>)}
-        <p className="mt-3 text-[14px] text-[#8A96A8]">Revenus vérifiés via TrustMRR, en dollars. Un revenu n'est pas un bénéfice.</p>
+        <p className="mt-3 text-[14px] text-[#52647B]">Revenus vérifiés via TrustMRR, en dollars. Un revenu n'est pas un bénéfice.</p>
       </div>
     </div>
   );
@@ -321,28 +321,27 @@ function ExplorerSession({ scope, ws, user }) {
   return (
     <div className="mx-auto w-full max-w-[1180px] py-2">
       <style>{"@keyframes apparait{from{opacity:0}to{opacity:1}}@keyframes glisse{from{transform:translateX(40px);opacity:.4}to{transform:none;opacity:1}}"}</style>
-      <section className="relative overflow-hidden rounded-[24px] p-4 sm:rounded-[28px] sm:p-7" style={{ background: "url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/1c733c20-b282-410b-b2f3-73868a74d9ce.jpg) center/cover, #3B82F6" }}>
-        <div className="absolute inset-0 bg-gradient-to-b from-[#0B3F8F]/30 to-[#0B3F8F]/45" aria-hidden />
+      <section className="relative overflow-hidden rounded-[24px] border border-blue-100 bg-gradient-to-br from-blue-100 via-sky-50 to-blue-50 p-3 sm:rounded-[28px] sm:p-7">
         <div className="relative">
-          <h1 className="text-[26px] font-semibold leading-tight text-white drop-shadow-[0_2px_8px_rgba(0,30,80,.5)] sm:text-[36px]">Explorer</h1>
-          <p className="mt-1 hidden max-w-[640px] text-[16px] font-medium text-white/95 drop-shadow-[0_1px_4px_rgba(0,30,80,.5)] sm:block">Ce qui marche vraiment, chiffres vérifiés à l'appui. Et Mingoo cherche pour toi des idées, des marchés, des fournisseurs et des tendances.</p>
-          <form onSubmit={(e) => { e.preventDefault(); chercher({ type, q, lieu, budget }); }} className="mt-3 rounded-[20px] bg-white p-3 shadow-[0_30px_70px_-28px_rgba(0,30,80,.7)] sm:mt-5 sm:p-4">
+          <h1 className="text-[26px] font-semibold leading-tight tracking-tight text-[#0B1B33] sm:text-[36px]">Explorer</h1>
+          <p className="mt-1 text-sm text-slate-600 sm:text-base">Trouve une piste à explorer avec Mingoo.</p>
+          <form onSubmit={(e) => { e.preventDefault(); chercher({ type, q, lieu, budget }); }} className="mt-3 rounded-[20px] bg-white p-3 shadow-[0_8px_24px_rgba(23,65,123,.09)] sm:mt-5 sm:p-4">
             <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#F2F6FC] p-1 sm:inline-grid sm:grid-flow-col sm:grid-cols-none sm:gap-1.5" role="radiogroup" aria-label="Que cherches-tu ?">
               {TYPES.map((x) => <button type="button" key={x.id} role="radio" aria-checked={type === x.id} onClick={() => setType(x.id)} className={`whitespace-nowrap rounded-lg px-3 py-2.5 text-[15px] font-semibold transition sm:px-4 sm:py-2 ${type === x.id ? "bg-[#0B1B33] text-white shadow-sm" : "text-[#0B1B33] hover:bg-white"}`}>{x.titre}</button>)}
             </div>
             <div className="mt-3 flex flex-col gap-2 lg:flex-row">
               <label className="sr-only" htmlFor="explorer-q">Ta recherche</label>
-              <input id="explorer-q" value={q} onChange={(e) => setQ(e.target.value)} maxLength={300} placeholder={t.aide} className="min-w-0 flex-1 rounded-xl border border-[#D9E1EC] px-4 py-3 text-[16px] outline-none focus:border-[#1765E8]" />
+              <input id="explorer-q" value={q} onChange={(e) => setQ(e.target.value)} maxLength={300} placeholder={t.aide} className="placeholder:text-slate-500 min-w-0 flex-1 rounded-xl border border-[#D9E1EC] px-4 py-3 text-[16px] outline-none focus:border-[#1765E8]" />
               <div className="flex gap-2">
-                <input value={lieu} onChange={(e) => setLieu(e.target.value)} maxLength={80} placeholder="Lieu" aria-label="Lieu (facultatif)" className="w-full rounded-xl border border-[#D9E1EC] px-3 py-3 text-[15px] outline-none focus:border-[#1765E8] lg:w-36" />
-                <input value={budget} onChange={(e) => setBudget(e.target.value.replace(/[^\d]/g, ""))} inputMode="numeric" placeholder="Budget €" aria-label="Budget en euros (facultatif)" className="w-full rounded-xl border border-[#D9E1EC] px-3 py-3 text-[15px] outline-none focus:border-[#1765E8] lg:w-32" />
-                <button disabled={occupe} className="shrink-0 rounded-xl bg-[#1765E8] px-5 py-3 text-[15.5px] font-semibold text-white transition hover:brightness-110 active:scale-95 disabled:opacity-60">{occupe ? "Mingoo cherche…" : "Chercher"}</button>
+                <input value={lieu} onChange={(e) => setLieu(e.target.value)} maxLength={80} placeholder="Lieu" aria-label="Lieu (facultatif)" className="min-w-0 w-full rounded-xl border border-[#D9E1EC] px-2 py-3 text-base placeholder:text-slate-500 sm:px-3 outline-none focus:border-[#1765E8] lg:w-36" />
+                <input value={budget} onChange={(e) => setBudget(e.target.value.replace(/[^\d]/g, ""))} inputMode="numeric" placeholder="Budget €" aria-label="Budget en euros (facultatif)" className="min-w-0 w-full rounded-xl border border-[#D9E1EC] px-2 py-3 text-base placeholder:text-slate-500 sm:px-3 outline-none focus:border-[#1765E8] lg:w-32" />
+                <button disabled={occupe} className="shrink-0 rounded-xl bg-[#0B1B33] px-3 sm:px-5 py-3 text-[15.5px] font-semibold text-white transition hover:brightness-110 active:scale-95 disabled:opacity-60">{occupe ? "Mingoo cherche…" : "Chercher"}</button>
               </div>
             </div>
           </form>
           {recentes.length > 0 && <div className="mt-3 flex gap-2 overflow-x-auto pb-1 sm:flex-wrap">
-            <span className="shrink-0 py-1.5 text-[14.5px] font-semibold text-white/90">Récentes :</span>
-            {recentes.map((r) => <button key={`${r.type}|${r.q}`} onClick={() => chercher(r)} className="max-w-[260px] shrink-0 truncate rounded-full bg-[#0B1B33]/55 px-3 py-1.5 text-[14.5px] font-medium text-white backdrop-blur-md hover:bg-[#0B1B33]/75">{r.q}</button>)}
+            <span className="shrink-0 py-1.5 text-[14.5px] font-semibold text-slate-700">Récentes :</span>
+            {recentes.map((r) => <button key={`${r.type}|${r.q}`} onClick={() => chercher(r)} className="max-w-[260px] shrink-0 truncate rounded-full bg-[#0B1B33]/85 px-3 py-1.5 text-[14.5px] font-medium text-white backdrop-blur-md hover:bg-[#0B1B33]/75">{r.q}</button>)}
           </div>}
         </div>
       </section>
@@ -377,8 +376,8 @@ function ExplorerSession({ scope, ws, user }) {
       <section className="mt-6 grid gap-3 lg:grid-cols-2">
         <div className="rounded-[22px] border border-[#E3E8F0] bg-white p-4">
           <h2 className="text-[17px] font-semibold text-[#0B1B33]">Des idées selon ton budget</h2>
-          <p className="text-[14px] text-[#5B6B80]">Mingoo cherche des activités réalistes pour ce montant, avec les pages qui le montrent.</p>
-          <div className="mt-3 grid grid-cols-4 gap-2 sm:flex sm:flex-wrap">{BUDGETS.map((b) => <button key={b} disabled={occupe} onClick={() => chercher({ type: "idees", q: "Activité rentable à lancer", lieu, budget: String(b) })} className="whitespace-nowrap rounded-xl border border-[#D9E1EC] px-2 py-2.5 text-[14.5px] font-semibold text-[#0B1B33] transition hover:border-[#1765E8] hover:bg-[#F2F6FC] active:scale-95 disabled:opacity-50 sm:px-4">{b.toLocaleString("fr-FR")} €</button>)}</div>
+          <p className="text-[14px] text-[#5B6B80]">Choisis un montant pour voir les idées et leurs sources.</p>
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">{BUDGETS.map((b) => <button key={b} disabled={occupe} onClick={() => chercher({ type: "idees", q: "Activité rentable à lancer", lieu, budget: String(b) })} className="whitespace-nowrap rounded-xl border border-[#D9E1EC] px-2 py-2.5 text-[14.5px] font-semibold text-[#0B1B33] transition hover:border-[#1765E8] hover:bg-[#F2F6FC] active:scale-95 disabled:opacity-50 sm:px-4">{b.toLocaleString("fr-FR")} €</button>)}</div>
         </div>
         <div className="rounded-[22px] border border-[#E3E8F0] bg-white p-4">
           <h2 className="text-[17px] font-semibold text-[#0B1B33]">Mingoo te suggère</h2>
@@ -391,12 +390,12 @@ function ExplorerSession({ scope, ws, user }) {
       {accueil?.marches?.length > 0 && <section className="mt-6 rounded-[22px] border border-[#E3E8F0] bg-white p-4 sm:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-[19px] font-semibold text-[#0B1B33]">Les marchés qui montent</h2>
-          <p className="text-[14.5px] text-[#5B6B80]">Sur 100 entreprises du marché, combien grandissent de plus de 10 % en 30 jours</p>
+          <p className="text-[14.5px] text-[#5B6B80]">Part des entreprises en croissance de plus de 10 % sur 30 jours</p>
         </div>
         <ul className="mt-3 grid gap-x-8 gap-y-2 md:grid-cols-2">
           {accueil.marches.map((m) => (
             <li key={m.categorie}><button onClick={() => setFiltres((f) => ({ ...f, categorie: f.categorie === m.categorie ? "" : m.categorie }))} aria-pressed={filtres.categorie === m.categorie} className={`w-full rounded-xl px-2 py-1.5 text-left transition ${filtres.categorie === m.categorie ? "bg-[#EAF2FF]" : "hover:bg-[#F7F9FC]"}`}>
-              <div className="flex items-baseline justify-between gap-2 text-[15px]"><span className="min-w-0 truncate font-semibold text-[#0B1B33]">{m.categorie}</span><span className="shrink-0 whitespace-nowrap text-[14px] text-[#5B6B80]">{m.en_croissance} sur {m.n} · <strong className="text-[#0B1B33]">{m.part_croissance} %</strong></span></div>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-[15px]"><span className="min-w-0 break-words font-semibold text-[#0B1B33]">{m.categorie}</span><span className="shrink-0 whitespace-nowrap text-[14px] text-[#5B6B80]">{m.en_croissance} sur {m.n} · <strong className="text-[#0B1B33]">{m.part_croissance} %</strong></span></div>
               <div className="relative mt-1 h-2 overflow-hidden rounded-full bg-[#EEF2F7]">
                 <div className="h-full rounded-full bg-gradient-to-r from-[#22C55E] to-[#16A34A] transition-all duration-700" style={{ width: `${Math.min(100, m.part_croissance)}%` }} />
                 <span className="absolute inset-y-0 left-1/2 w-px bg-white" aria-hidden />
@@ -404,7 +403,7 @@ function ExplorerSession({ scope, ws, user }) {
             </button></li>
           ))}
         </ul>
-        <p className="mt-2 px-2 text-[14.5px] text-[#8A96A8]">Barre entière = 100 % ; le trait blanc marque 50 %. Clique sur un marché pour filtrer la page.</p>
+        <p className="mt-2 px-2 text-[14.5px] text-[#52647B]">Barre entière = 100 % ; le trait blanc marque 50 %. Clique sur un marché pour filtrer la page.</p>
       </section>}
 
       <section className="mt-6 flex flex-wrap items-center gap-2" aria-label="Filtres">
@@ -424,7 +423,7 @@ function ExplorerSession({ scope, ws, user }) {
       <div className={accueil?.charge ? "opacity-60 transition" : "transition"}>
         {(accueil?.rubriques ?? []).map((r) => <Rangee key={r.id} id={r.id} titre={r.titre} aide={r.aide} cartes={r.cartes} rendu={rendu} />)}
       </div>
-      {accueil?.verifie_le && <p className="mt-6 text-[14px] text-[#8A96A8]">Revenus vérifiés chez leur outil de paiement (via TrustMRR), en dollars ; revenus jugés suspects exclus. Dernière mise à jour : {new Date(accueil.verifie_le).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}. Un revenu n'est pas un bénéfice.</p>}
+      {accueil?.verifie_le && <p className="mt-6 text-[14px] text-[#52647B]">Revenus vérifiés chez leur outil de paiement (via TrustMRR), en dollars ; revenus jugés suspects exclus. Dernière mise à jour : {new Date(accueil.verifie_le).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}. Un revenu n'est pas un bénéfice.</p>}
 
       {aComparer.length > 0 && <div className="fixed inset-x-3 bottom-[calc(var(--bas-mobile,0px)+12px)] z-[60] mx-auto flex max-w-[620px] items-center gap-2 rounded-2xl bg-[#0B1B33] p-2.5 pl-4 text-white shadow-2xl [animation:apparait_.2s_ease-out]">
         <span className="flex-1 truncate text-[14.5px]">{aComparer.map((c) => c.nom).join(" · ")}</span>

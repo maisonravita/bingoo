@@ -18,9 +18,9 @@ export default function KitPubs({ spec, lien }) {
       <h3 className="text-lg font-semibold">{kit.titre}</h3>
       <span className="text-sm text-slate-600">{kit.pubs.length} publicités · nouvelles chaque mois</span>
     </div>
-    <ul className="mt-3 grid gap-4 sm:grid-cols-3">{visibles.map((p) => <li key={p.id} className="flex flex-col rounded-2xl bg-slate-50 p-3">
-      <div className={"flex flex-col justify-between rounded-xl p-4 text-white " + (p.format.id === "story" ? "aspect-[9/16] max-h-80" : "aspect-square")} style={{ background: `linear-gradient(160deg, ${kit.couleur}, #0B1B33)` }} aria-label={`Aperçu de la publicité ${p.angle}`}>
-        <span className="text-xs font-semibold uppercase tracking-wide opacity-80">{kit.nom}</span>
+    <ul className="mt-3 grid gap-4 md:grid-cols-3">{visibles.map((p) => <li key={p.id} className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+      <div className={"flex w-full flex-col justify-between gap-4 rounded-xl p-4 text-white " + (p.format.id === "story" ? "aspect-[9/16] max-h-80" : "aspect-square")} style={{ background: `linear-gradient(rgba(11,27,51,.42),rgba(11,27,51,.08)), linear-gradient(160deg, ${kit.couleur}, #0B1B33)` }} aria-label={`Aperçu de la publicité ${p.angle}`}>
+        <span className="text-xs font-semibold uppercase tracking-wide">{kit.nom}</span>
         <p className="text-[19px] font-semibold leading-snug">{p.accroche}</p>
         <span className="self-start rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-[#0B1B33]">{p.cta}</span>
       </div>
