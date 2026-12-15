@@ -109,7 +109,7 @@ await test("Entrée V7 : distinguer idée, SaaS et inspiration sans IA", () => {
   for (const texte of ["redak.io", "https://www.redak.io/tarifs?secret=1#detail", "CALENDESK.COM"]) assert.equal(E.intentionV7(texte), "adresse");
   for (const texte of ["Inspire-moi", "Je cherche des idées de business", "Trouve-moi des SaaS pour les artisans", "Des idées de SaaS pour les coachs"]) assert.equal(E.intentionV7(texte), "inspiration");
   assert.deepEqual(E.preparerEntreeV7("https://www.redak.io/tarifs?secret=1#detail"), { vers: E.VERS_EXPLORER, entree: {type:"adresse",texte:"redak.io"} });
-  assert.equal(E.preparerEntreeV7("Un CRM").vers, E.VERS_IDEE);
+  assert.equal(E.preparerEntreeV7("Un CRM").vers, E.VERS_ANALYSE);
   assert.equal(E.preparerEntreeV7("", "inspiration").vers, E.VERS_EXPLORER);
   assert.equal(E.preparerEntreeV7("Je cherche un CRM", "idee").entree.type, "idee");
   assert.ok(E.preparerEntreeV7("x".repeat(301), "inspiration").erreur);
@@ -139,6 +139,45 @@ await test("Entrée V7 : conserver après inscription, ne consommer qu'une fois 
   assert.equal(E.lireDepartV7(storage, at), null);
   storage.setItem(E.CLE_DEPART_V7, "malformé");
   assert.equal(E.lireDepartV7(storage, at), null);
+});
+
+await test("Entrée V7 : l'inscription déjà commencée vers Mingoo reste compatible", () => {
+  const at = Date.now(), p = E.preparerEntreeV7("Un logiciel de réservation");
+  assert.equal(p.vers, E.VERS_ANALYSE);
+  let raw = JSON.stringify({...p, vers:E.VERS_IDEE,at});
+  const storage = {getItem:()=>raw,removeItem:()=>{raw=null}};
+  assert.equal(E.lireDepartV7(storage, at).vers, E.VERS_IDEE);
+  assert.equal(E.consommerEntreeV7(storage, E.VERS_ANALYSE, at), null);
+  assert.deepEqual(E.consommerEntreeV7(storage, E.VERS_IDEE, at), p.entree);
+});
+const V = await import("../src/lib/analyseIdee.js");
+await test("Analyse idée V7 : absence et données invalides ne deviennent ni chiffres ni score", () => {
+  for (const x of [null, [], {}, {erreur:"hors ligne"}, {concurrents:""}, {concurrents:true}]) assert.equal(V.normaliserMarche(x),null);
+  const vide = V.normaliserMarche({concurrents:0,avec_revenu:0,applis:0,prix_median:null,croissance_mediane:"",facile_median:999});
+  assert.equal(vide.concurrents,0); assert.equal(vide.prix_median,null); assert.equal(vide.croissance_mediane,null); assert.equal(vide.facile_median,null);
+  assert.equal(V.noter(vide).score,null); assert.equal(V.noter(vide).etat,"inconnu");
+  assert.equal(V.normaliserMarche({concurrents:4,prix_median:false}).prix_median,null);
+  assert.equal(V.formatsMarche.dollar(null),"Non renseigné");
+});
+await test("Analyse idée V7 : indice ancien conservé si complet, masquage par défaut", () => {
+  const r = V.normaliserMarche({concurrents:12,avec_revenu:4,mrr_1000:3,mrr_median:3500,prix_median:25,croissance_mediane:7,facile_median:70,applis:0,applis_recettes:0});
+  assert.equal(V.noter(r).score,88); assert.equal(V.noter(r).couverture,100); assert.equal(V.noter(r).etat,"revenus");
+  assert.equal(r.verrouille,true);
+  assert.equal(V.normaliserMarche({...r,verrouille:false}).verrouille,false);
+  const partiel=V.normaliserMarche({...r,croissance_mediane:null});
+  assert.equal(V.noter(partiel).score,null); assert.equal(V.noter(partiel).couverture,90);
+});
+await test("Analyse idée V7 : les pistes s'adaptent sans inventer de tarif et préservent l'original", () => {
+  const r=V.normaliserMarche({concurrents:45,avec_revenu:0,prix_median:null});
+  const idee="Un logiciel de réservation pour les coiffeurs à domicile";
+  const p=V.pistesIdee(idee,r);
+  assert.match(p.essentiel,/créneaux/); assert.match(p.niche,/métier/); assert.match(p.prix,/Aucun prix/);
+  const version=V.versionResserree(idee,p);
+  assert.ok(version.startsWith(idee)); assert.match(version,/non validée/); assert.doesNotMatch(version,/\d+ €/);
+  assert.equal(V.versionResserree("x".repeat(8000),p),"x".repeat(8000));
+  const res=V.normaliserMarche({concurrents:4,avec_revenu:1,prix_median:19});
+  assert.match(V.pistesIdee("Gestion de stock des libraires",res).essentiel,/entrées, sorties/);
+  assert.match(V.demandeApprofondie(idee,"réservation",res),/19 €/);
 });
 
 console.log("Écriture des e-mails");

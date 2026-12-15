@@ -85,7 +85,7 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
     else localStorage.setItem(`sb-${ref}-auth-token`, JSON.stringify(session));
   },
     [REF, { access_token: "demo", token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: "demo", user }]);
-  let scenario, wsPrepare = true, appelsIA = 0, domainesDemandes = [];
+  let scenario, wsPrepare = true, appelsIA = 0, appelsCatalogue = 0, domainesDemandes = [];
   // Facultatif en local : copies des images publiques du catalogue, téléchargées
   // avant la capture si Chromium n'a pas d'accès réseau. Aucune image de remplacement.
   if (process.env.CAPTURES_CATALOGUE_DIR) {
@@ -147,12 +147,19 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
         return rep(scenario === "resultats" ? { etat: "ok", euros: 87, clients: 3, date: "2026-12-15T08:30:00Z" } : { etat: "absente" });
     }
     if (p === "/functions/v1/r/credits") return rep({ solde: 120 });
+    if (p === "/rest/v1/rpc/saas_valider_idee") {
+      appelsCatalogue++;
+      const q = r.request().postDataJSON()?.p_texte;
+      if (q === "échec de simulation") return r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ message: "Catalogue indisponible" }) });
+      if (q === "marché inconnu") return rep({ concurrents: 0, avec_revenu: 0, applis: 0, top: [], top_applis: [] });
+      return rep({ concurrents: 12, avec_revenu: 4, mrr_1000: 3, mrr_median: 3500, prix_median: 25, croissance_mediane: 7, facile_median: 70, applis: 0, applis_recettes: 0, verrouille: true, mots: ["réservation", "coiffeurs"], top: [{ id: "calendesk", nom: ficheExplorer.nom, domaine: ficheExplorer.domaine, description: ficheExplorer.fait, mrr: 9999999 }], top_applis: [] });
+    }
     if (p === "/rest/v1/rpc/saas_compte_public") return rep(4515);
     if (p === "/rest/v1/rpc/saas_decouvrir") return rep({ clairs: vitrineAccueil, total: 4515 });
     if (p.startsWith("/rest/v1/rpc/")) return rep(null);
     return rep([]);
   });
-  for (const [ecran, titre] of [["entree-v7", "Crée ta version d’un business qui marche déjà."], ["accueil-v7", "Crée ta version d’un business qui marche déjà."], ["assistance", "Mon abonnement"], ["transfert", "Explorer"], ["confidentialite", "Business Lens pour Chrome"], ["resultats", "Revenu mensuel récurrent"], ["sans-source", "Source non connectée"], ["reglages-saas", "Télécharger le ZIP"], ["bureau", "Bureau Mingoo"], ["decouvrir", "Explorer"], ["fiche", "Explorer"], ["integrations", "Ta boîte mail"], ["activite", "Mon activité"], ["premierpas", "Je suis Mingoo"], ["visiteur", "Ton idée"], ["integrationsvide", "Ta boîte mail"], ["recherche", "Bureau Mingoo"], ["ads", "Mon activité"]]) {
+  for (const [ecran, titre] of [["analyse-v7", "Ton idée, face au marché."], ["entree-v7", "Crée ta version d’un business qui marche déjà."], ["accueil-v7", "Crée ta version d’un business qui marche déjà."], ["assistance", "Mon abonnement"], ["transfert", "Explorer"], ["confidentialite", "Business Lens pour Chrome"], ["resultats", "Revenu mensuel récurrent"], ["sans-source", "Source non connectée"], ["reglages-saas", "Télécharger le ZIP"], ["bureau", "Bureau Mingoo"], ["decouvrir", "Explorer"], ["fiche", "Explorer"], ["integrations", "Ta boîte mail"], ["activite", "Mon activité"], ["premierpas", "Je suis Mingoo"], ["visiteur", "Ton idée"], ["integrationsvide", "Ta boîte mail"], ["recherche", "Bureau Mingoo"], ["ads", "Mon activité"]]) {
     const bilan = ["resultats", "sans-source"].includes(ecran);
     if (process.env.BILAN && !bilan) continue;
     if (process.env.ECRAN && !process.env.ECRAN.split(",").includes(ecran)) continue;
@@ -166,7 +173,7 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
     if (ecran === "tarifs") await page.addInitScript((ref) => localStorage.removeItem(`sb-${ref}-auth-token`), REF);
     if (vide) await page.addInitScript(([ref, session]) => localStorage.setItem(`sb-${ref}-auth-token`, JSON.stringify(session)),
       [REF, { access_token: "demo", token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: "demo", user: { ...user, email: "khjiguvyu@gmail.com", user_metadata: {} } }]);
-    await page.goto(ecran === "assistance" ? `${url}/abonnement` : ecran === "confidentialite" ? `${url}/#/confidentialite` : ["tarifs", "accueil-v7", "entree-v7"].includes(ecran) ? `${url}/` : `${url}/explorer/${["fiche", "transfert"].includes(ecran) ? "decouvrir" : ecran === "integrationsvide" ? "integrations" : bilan || ecran === "recherche" ? "bureau" : ecran === "ads" ? "activite" : vide ? "bureau" : ecran}`, { waitUntil: "networkidle" });
+    await page.goto(ecran === "assistance" ? `${url}/abonnement` : ecran === "confidentialite" ? `${url}/#/confidentialite` : ["tarifs", "accueil-v7", "entree-v7"].includes(ecran) ? `${url}/` : `${url}/explorer/${["fiche", "transfert"].includes(ecran) ? "decouvrir" : ecran === "analyse-v7" ? "valider" : ecran === "integrationsvide" ? "integrations" : bilan || ecran === "recherche" ? "bureau" : ecran === "ads" ? "activite" : vide ? "bureau" : ecran}`, { waitUntil: "networkidle" });
     try { await page.getByText(titre).first().waitFor({ timeout: 25000 }); }
     catch (e) { await page.screenshot({ path: `${SORTIE}/echec-${ecran}-${nom}.png` }); console.log("ÉCHEC", ecran, nom, "URL", page.url(), "texte", (await page.evaluate(() => document.body.innerText)).slice(0, 200), erreurs); process.exitCode = 1; await page.close(); continue; }
     await page.waitForTimeout(1500);
@@ -188,14 +195,20 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
       if (ecran === "resultats") await page.getByText(/87,00.€/).first().waitFor();
     }
     if (ecran === "confidentialite") await page.getByText(titre).first().evaluate(el => el.scrollIntoView());
+    if (ecran === "analyse-v7") {
+      appelsIA = 0; appelsCatalogue = 0;
+      await page.getByLabel("Ton idée originale").fill("Un logiciel de réservation pour les coiffeurs à domicile");
+      if (appelsCatalogue) throw new Error("Recherche lancée sans clic");
+      await page.waitForTimeout(300);
+    }
     if (ecran === "entree-v7") {
       await page.getByRole("textbox", { name: "Ton idée ou le lien d’un SaaS" }).fill("https://www.calendesk.com/tarifs");
       if (await page.getByRole("button", { name: "Un SaaS", exact: true }).getAttribute("aria-pressed") !== "true") throw new Error("Adresse non reconnue");
       await page.waitForTimeout(300);
     }
-    const plein = ecran !== "entree-v7" && !bilan && ecran !== "confidentialite" && ecran !== "fiche" && ecran !== "recherche" && ecran !== "tarifs";
+    const plein = !["entree-v7", "analyse-v7"].includes(ecran) && !bilan && ecran !== "confidentialite" && ecran !== "fiche" && ecran !== "recherche" && ecran !== "tarifs";
     const f = `${SORTIE}/${ecran}-${nom}.png`;
-    if (["accueil-v7", "entree-v7", "premierpas", "bureau", "activite", "ads", "decouvrir", "fiche", "transfert"].includes(ecran)) {
+    if (["accueil-v7", "entree-v7", "analyse-v7", "premierpas", "bureau", "activite", "ads", "decouvrir", "fiche", "transfert"].includes(ecran)) {
       const excedent = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       if (excedent > 1) {
         console.error(ecran, nom, "débordement horizontal", excedent);
@@ -218,7 +231,7 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
       await page.getByRole("button", { name: "Commencer", exact: true }).click();
       await page.getByRole("heading", { name: "Crée ton compte" }).waitFor();
       const attente = await page.evaluate(() => JSON.parse(localStorage.getItem("bingoo-depart")));
-      if (attente?.entree?.texte !== "Un outil de réservation pour les coiffeurs" || !page.url().includes("/explorer/mingoo")) throw new Error("L'idée ou sa destination est perdue avant inscription");
+      if (attente?.entree?.texte !== "Un outil de réservation pour les coiffeurs" || !page.url().includes("/explorer/valider")) throw new Error("L'idée ou sa destination est perdue avant inscription");
       await page.getByRole("link", { name: "Retour au site" }).click();
       await page.getByRole("heading", { name: titre }).waitFor();
       await page.getByRole("button", { name: "Explorer les business", exact: true }).click();
@@ -264,6 +277,8 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
       await champ.fill(idee);
       await page.getByRole("button", { name: "Commencer", exact: true }).click();
       await inscrire();
+      await page.waitForFunction(t => document.getElementById("validation-idee")?.value === t, idee, { timeout: 15000 });
+      await page.getByRole("button", { name: "Continuer sans analyser" }).click();
       await page.waitForFunction(t => document.querySelector('textarea[aria-label="Message à Mingoo"]')?.value === t, idee, { timeout: 15000 });
       await page.getByRole("heading", { name: "Reprenons ton projet." }).waitFor();
       const envoi = await page.getByRole("button", { name: "Envoyer", exact: true }).boundingBox();
@@ -300,6 +315,57 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
       if (appelsIA) throw new Error("Un appel IA a été déclenché sans validation");
       if (erreurs.length) throw new Error("Erreur JS : " + erreurs.join(" | "));
       console.log("Entrée V7 : adresse connue/inconnue, idée, nouveau compte, retour e-mail, inspiration et aucun appel IA OK");
+    }
+    if (ecran === "analyse-v7") {
+      const idee = "Un logiciel de réservation pour les coiffeurs à domicile";
+      const saisir = page.getByLabel("Ton idée originale");
+      const q = page.getByLabel(/Recherche dans le catalogue/);
+      const lancer = () => page.getByRole("button", { name: "Analyser mon idée", exact: true }).click();
+      const resultat = page.getByRole("heading", { name: "Les indices de marché" });
+      await lancer();
+      await resultat.waitFor({ timeout: 15000 });
+      if (appelsCatalogue !== 1) throw new Error("Le validateur doit faire une seule lecture du catalogue");
+      await page.getByText("88/100", { exact: true }).waitFor();
+      if (await page.getByText(/9[\s\u202f]?999[\s\u202f]?999/).count()) throw new Error("Revenu individuel masqué exposé");
+      await page.getByText("Revenu individuel réservé aux abonnés").waitFor();
+      await resultat.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(500);
+      await page.screenshot({ path: `${SORTIE}/analyse-indices-${nom}.png` });
+      const versions = page.getByRole("heading", { name: "Comment renforcer ton idée" });
+      await versions.evaluate(el => el.scrollIntoView({block:"start"}));
+      await page.waitForTimeout(500);
+      await page.screenshot({ path: `${SORTIE}/analyse-versions-${nom}.png` });
+      await page.getByRole("button", { name: "Voir la fiche", exact: true }).click();
+      await page.getByRole("dialog", { name: "Fiche de Calendesk" }).waitFor({ timeout: 15000 });
+      await page.goBack({ waitUntil: "networkidle" });
+      await page.waitForFunction(t => document.getElementById("validation-idee")?.value === t, idee, { timeout: 15000 });
+      await lancer();
+      await resultat.waitFor({ timeout: 15000 });
+      const optimiser = page.getByLabel("Version resserrée, modifiable");
+      const v = await optimiser.inputValue();
+      if (!v.startsWith(idee) || !v.includes("créneaux")) throw new Error("L'original ou la piste de réservation manque");
+      const choix = v + "\nPriorité : éviter les créneaux doublons.";
+      await optimiser.fill(choix);
+      await page.getByRole("button", { name: "Retenir cette version" }).click();
+      await page.waitForFunction(t => document.querySelector('textarea[aria-label="Message à Mingoo"]')?.value === t, choix, { timeout: 15000 });
+      // Vérifier le retour vers une idée sans résultat et l'erreur catalogue, sans faux score.
+      await page.goto(url + "/explorer/valider", { waitUntil: "networkidle" });
+      await saisir.fill(idee);
+      const affiner = page.getByRole("button", { name: "Affiner les mots-clés du catalogue" });
+      if (await affiner.isVisible()) await affiner.click();
+      await q.fill("marché inconnu");
+      await lancer();
+      await page.getByText("Marché non confirmé", { exact: true }).waitFor();
+      if (await page.getByText(/\d+\/100/, { exact: true }).count()) throw new Error("Faux score malgré absence de preuves");
+      await q.fill("échec de simulation");
+      await lancer();
+      await page.getByRole("alert").filter({hasText:"Le catalogue n’a pas pu être interrogé"}).waitFor();
+      if (await saisir.inputValue() !== idee) throw new Error("L'idée a été perdue en cas d'erreur");
+      await page.getByRole("button", { name: "Continuer sans analyser" }).click();
+      await page.waitForFunction(t => document.querySelector('textarea[aria-label="Message à Mingoo"]')?.value === t, idee, { timeout: 15000 });
+      if (appelsIA) throw new Error("Appel IA déclenché sans envoi explicite");
+      if (erreurs.length) throw new Error("Erreur JS : " + erreurs.join(" | "));
+      console.log("Analyse V7 : lecture explicite, chiffres masqués, choix modifiable, résultat vide, erreur et aucun appel IA OK");
     }
     if (ecran === "reglages-saas") {
       const [zip] = await Promise.all([page.waitForEvent("download", { timeout: 8000 }), page.getByText("Télécharger le ZIP").click()]);
