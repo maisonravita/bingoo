@@ -2,6 +2,7 @@
 // Données de démonstration seulement (missions marquées « simulation ») : aucune requête ne part vers la vraie base.
 // Usage : npx vite build && node scripts/captures/ecrans.mjs [chemin-de-chrome] [dossier-de-sortie]
 // JOURNAL=1 : écrit aussi les captures dans le journal (morceaux base64), lisibles sans télécharger d'artefact.
+import { zipSync, strToU8 } from "fflate";
 import { createRequire } from "node:module";
 import { mkdirSync } from "node:fs";
 import { createServer } from "node:http";
@@ -42,7 +43,7 @@ const REF = "fbsjbnnmzazylmquzryo", WS = "11111111-1111-4111-8111-111111111111",
 const ilya = (h) => new Date(Date.now() - h * 3600e3).toISOString(), dans = (h) => new Date(Date.now() + h * 3600e3).toISOString();
 const user = { id: USER, aud: "authenticated", role: "authenticated", email: "demo@bingoo.fr", is_anonymous: false, app_metadata: { provider: "email" }, user_metadata: { first_name: "Jean" }, created_at: ilya(500) };
 // Projet réel de test de Bingoo! (Minuta, en ligne) : l'aperçu montre son vrai site
-const projet = { id: "p1", slug: "minuta-4i3p", statut: "pret", nom: "Minuta", type: "saas", pitch: "Minuta affiche vos vrais créneaux libres sur une page de réservation. Vos clients réservent seuls et reçoivent un rappel.", metier: null };
+const projet = { spec: { nom: "Minuta", ecrans: [], collections: [] }, id: "p1", slug: "minuta-4i3p", statut: "pret", nom: "Minuta", type: "saas", pitch: "Minuta affiche vos vrais créneaux libres sur une page de réservation. Vos clients réservent seuls et reçoivent un rappel.", metier: null };
 const ws = { id: WS, name: "Minuta", plan: "entrepreneur", onboarded: true, profile: { bilan_missions: true, mode: "explorer", type: "saas", objectif: "vendre" }, created_at: ilya(400), stripe_status: "active" };
 const missions = [
   { id: "m1", kind: "prospection", objective: "5 salons de coiffure à Lyon sans réservation en ligne", state: "pause", steps_done: 5, max_steps: 8, spent_eur: 0.41, max_eur: 1.16, ends_at: dans(60), simulated: true, created_at: ilya(3), updated_at: ilya(0.2),
@@ -83,6 +84,11 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
   await ctx.route(`https://${REF}.supabase.co/**`, (r) => {
     const u = new URL(r.request().url()), p = u.pathname; if (process.env.TRACE) console.log("→", r.request().method(), p);
     const rep = (body) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+    if (p === "/functions/v1/v/export" && r.request().method() === "POST") {
+      const b = r.request().postDataJSON();
+      if (b.app_id !== projet.id || b.workspace_id !== WS) return r.fulfill({ status: 400 });
+      return r.fulfill({ contentType: "application/octet-stream", body: Buffer.from(zipSync({ "projet.json": strToU8(JSON.stringify(projet)) })) });
+    }
     if (p.startsWith("/auth/v1/user")) return rep(user);
     if (p.startsWith("/auth/v1/")) return rep({ access_token: "demo", refresh_token: "demo", expires_in: 3600, user });
     if (p === "/rest/v1/workspaces") return rep([ws]);
@@ -121,9 +127,10 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
     if (p.startsWith("/rest/v1/rpc/")) return rep(null);
     return rep([]);
   });
-  for (const [ecran, titre] of [["resultats", "Revenu mensuel récurrent"], ["sans-source", "Source non connectée"], ["bureau", "Bureau Mingoo"], ["decouvrir", "Explorer"], ["fiche", "Explorer"], ["integrations", "Ta boîte mail"], ["activite", "Mon activité"], ["premierpas", "Je suis Mingoo"], ["visiteur", "Ton idée"], ["integrationsvide", "Ta boîte mail"], ["recherche", "Bureau Mingoo"], ["ads", "Mon activité"]]) {
+  for (const [ecran, titre] of [["resultats", "Revenu mensuel récurrent"], ["sans-source", "Source non connectée"], ["reglages-saas", "Télécharger le ZIP"], ["bureau", "Bureau Mingoo"], ["decouvrir", "Explorer"], ["fiche", "Explorer"], ["integrations", "Ta boîte mail"], ["activite", "Mon activité"], ["premierpas", "Je suis Mingoo"], ["visiteur", "Ton idée"], ["integrationsvide", "Ta boîte mail"], ["recherche", "Bureau Mingoo"], ["ads", "Mon activité"]]) {
     const bilan = ["resultats", "sans-source"].includes(ecran);
     if (process.env.BILAN && !bilan) continue;
+    if (process.env.ECRAN && ecran !== process.env.ECRAN) continue;
     scenario = ecran;
     vide = ecran === "premierpas" || ecran === "visiteur" || ecran === "integrationsvide";
     const page = await ctx.newPage();
@@ -153,6 +160,10 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
     await page.screenshot({ path: f, fullPage: plein });
     console.log(ecran, nom, erreurs.length ? `erreurs : ${erreurs.join(" | ")}` : "aucune erreur");
     if (process.env.JOURNAL) { const b64 = (await page.screenshot({ type: "jpeg", quality: 60, fullPage: plein })).toString("base64"); for (let i = 0, n = 0; i < b64.length; i += 4000, n++) console.log(`CAPTURE ${ecran}-${nom} ${String(n).padStart(3, "0")} ${b64.slice(i, i + 4000)}`); }
+    if (ecran === "reglages-saas") {
+      const [zip] = await Promise.all([page.waitForEvent("download", { timeout: 8000 }), page.getByText("Télécharger le ZIP").click()]);
+      if (zip.suggestedFilename() !== `bingoo-${projet.id}.zip` || await zip.failure()) throw new Error("Échec du téléchargement");
+    }
     await page.close();
   }
   await ctx.close();

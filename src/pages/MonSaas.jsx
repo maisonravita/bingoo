@@ -657,6 +657,35 @@ function Video({ m }) {
 
 // ---------------------------------------------------------------- Réglages du SaaS, rangés comme les paramètres de Shopify
 const SECTIONS = [["encaisser", "Paiements", "stripe"], ["blog", "Blog", null], ["pages", "Pages", null], ["photos", "Photos", null], ["automatisations", "Automatisations", null], ["seo", "Référencement", null], ["domaine", "Nom de domaine", "domaine"], ["connecteurs", "Connecteurs", null], ["emails", "E-mails", null], ["ia", "Assistant intégré", null], ["prix", "Prix testés", null], ["lancement", "Kit de lancement", null], ["croissance", "Croissance", null], ["jumeau", "Nouveautés du modèle", null], ["monde", "Visibilité et revente", null], ["mobile", "Application mobile", null], ["versions", "Versions", null], ["code", "Code source", null]];
+function ExportProjet({ app, nom }) {
+  const { ws } = useWs();
+  const [occupe, attendre] = useState(false);
+  const [message, informer] = useState("");
+  async function exporter() {
+    attendre(true);
+    informer("");
+    try {
+      const fichier = await fn("v/export", { workspace_id: ws.id, app_id: app.id });
+      if (!(fichier instanceof Blob) || !fichier.size) throw new Error("Archive indisponible. Réessaie.");
+      const lien = document.createElement("a");
+      lien.href = URL.createObjectURL(fichier);
+      lien.download = `bingoo-${app.id}.zip`;
+      document.body.append(lien);
+      lien.click();
+      lien.remove();
+      setTimeout(() => URL.revokeObjectURL(lien.href), 60000);
+      informer("Téléchargement lancé. Consulte projet.json pour vérifier les données incluses.");
+    } catch (e) { informer(e.message); }
+    finally { attendre(false); }
+  }
+  return <section className="mb-5 rounded-2xl border border-[#D9E1EC] bg-white p-5">
+    <h2 className="font-semibold text-[#0B1B33]">Exporter {nom}</h2>
+    <p className="mt-1 mb-3 max-w-2xl text-sm text-slate-600">Le ZIP contient les écrans, les dossiers et les décisions. Il inclut les données de ton espace SaaS si tu utilises la même adresse vérifiée. Les espaces privés de tes clients et les pièces jointes restent exclus.</p>
+    <button className="rounded-xl bg-[#0B1B33] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60" disabled={occupe} onClick={exporter}>{occupe ? "Préparation…" : "Télécharger le ZIP"}</button>
+    <p className="mt-2 text-xs text-slate-600" role="status">{message || "Réservé au propriétaire de l’espace. 8 Mio maximum avant compression."}</p>
+  </section>;
+}
+
 function Reglages({ m, charger }) {
   const loc = useLocation();
   const nav = useNavigate();
@@ -669,6 +698,7 @@ function Reglages({ m, charger }) {
   return (
     <>
       <Tete titre="Réglages du projet" sous={estSite ? `Les réglages utiles de ${m.nom} : pages, photos, référencement, domaine et e-mails.` : `Les réglages de ${m.nom} : paiements, domaine, e-mails, assistant intégré, versions et code.`} />
+      {!estSite && <ExportProjet key={m.app.id} app={m.app} nom={m.nom} />}
       <div className="grid gap-4 md:grid-cols-[220px_1fr]">
         <Carte pad={false} className="h-fit">
           <nav className="p-1.5">
