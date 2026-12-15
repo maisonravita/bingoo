@@ -2,7 +2,7 @@ name: Captures des écrans
 # Vraies captures des écrans de l'espace (build de production, réponses Supabase simulées, images publiques réelles).
 on:
   workflow_dispatch: {}
-  push: { branches: [c15-bureau, c17-explorer-fiche, c18-ecran-court, c21-sans-credit, c22-finitions, c25-bureau-dossiers, c26-dossier-memoire, c27-offres-quotas, c28-veille-bureau, c29-kit-pubs], paths: ["src/**", "business-lens/**", "scripts/captures/**", ".github/workflows/captures-ecrans.yml"] }
+  push: { branches: [c15-bureau, c17-explorer-fiche, c18-ecran-court, c21-sans-credit, c22-finitions, c25-bureau-dossiers, c26-dossier-memoire, c27-offres-quotas, c28-veille-bureau, c29-kit-pubs, codex/anciennes-pr-v7], paths: ["src/**", "business-lens/**", "scripts/captures/**", ".github/workflows/captures-ecrans.yml"] }
 permissions: { contents: read }
 jobs:
   captures:

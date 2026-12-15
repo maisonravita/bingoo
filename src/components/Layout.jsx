@@ -1,3 +1,5 @@
+import { scopeFor } from "../lib/briefExplorer.js";
+import { transfer } from "../lib/transfertV3.js";
 import { LANGUES, langueActuelle, choisirLangue, chargerTraducteur } from "../lib/langue";
 import { CompteModal, MotDePasseManquant, demanderCompte, estInvite, deconnecter } from "../lib/invite";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -221,6 +223,8 @@ const ECRANS = [
 ];
 const sansAccent = (t) => String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 function Recherche({ ws, onClose }) {
+  const { session } = useWs();
+  const toast = useToast();
   const nav = useNavigate();
   const [q, setQ] = useState(""), [res, setRes] = useState(null), [sel, setSel] = useState(0);
   useEffect(() => { const k = (e) => e.key === "Escape" && onClose(); document.addEventListener("keydown", k); return () => document.removeEventListener("keydown", k); }, [onClose]);
@@ -234,7 +238,7 @@ function Recherche({ ws, onClose }) {
   const ecrans = ECRANS.filter(([n, , , mots]) => !t || sansAccent(`${n} ${mots}`).includes(t));
   const items = [
     ...ecrans.map(([n, to, ic]) => ({ cle: to, icone: ic, titre: n, sous: "Écran", aller: () => ouvrir(to) })),
-    ...(q.trim().length >= 3 ? [{ cle: "mingoo", icone: "chat", titre: `Demander à Mingoo : « ${q.trim().slice(0, 80)} »`, aller: () => { try { localStorage.setItem("bingoo-mingoo-attente", JSON.stringify({ texte: q.trim(), at: Date.now() })); } catch { /* rien */ } ouvrir("/explorer/mingoo"); } }] : []),
+    ...(q.trim().length >= 3 ? [{ cle: "mingoo", icone: "chat", titre: `Demander à Mingoo : « ${q.trim().slice(0, 80)} »`, aller: () => { if (transfer(nav, toast, scopeFor(ws.id, session?.user?.id), "chat", { texte: q.trim() })) onClose(); } }] : []),
     ...(!t ? [{ cle: "nouvelle", icone: "plus", titre: "Nouvelle conversation", aller: () => ouvrir("/explorer/mingoo") }] : []),
     ...(res ?? []).map((c) => ({ cle: c.id, icone: "chat", titre: c.title, sous: c.extrait, aller: () => ouvrir(`/explorer/mingoo?c=${c.id}`) })),
   ];
