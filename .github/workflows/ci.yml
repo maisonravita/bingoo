@@ -25,7 +25,7 @@ jobs:
       - name: Installer
         run: npm ci
       - name: Tests automatiques
-        run: node scripts/test.mjs
+        run: node scripts/test.mjs && for f in tests/*.mjs; do node "$f" || exit 1; done
       - name: Studio mémoire dans Chrome
         run: node scripts/check-studio-browser.mjs
       - name: Noms non définis

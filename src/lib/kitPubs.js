@@ -5,19 +5,20 @@
 
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 const coupe = (t, n) => { const s = String(t ?? "").replace(/\s+/g, " ").trim(); return s.length <= n ? s : s.slice(0, n - 1).replace(/\s+\S*$/, "") + "…"; };
+// Le pitch commence souvent par le nom du SaaS (« Plume écrit… ») : on le retire quand la phrase le redit déjà
+const sansNom = (t, nom) => String(t ?? "").replace(new RegExp("^" + String(nom).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s+", "i"), "");
 const minus = (t) => { const s = String(t ?? "").trim(); return s ? s[0].toLowerCase() + s.slice(1) : s; };
 
 // Chaque angle : une manière éprouvée de présenter un logiciel. Les textes ne reprennent que ce que le membre a écrit.
 const ANGLES = [
-  { id: "probleme", nom: "Le problème", cta: "En savoir plus", f: (s) => ({ accroche: `Encore ${minus(s.cible) ? "à tout gérer à la main ?" : "des heures perdues ?"}`, texte: `${s.pitch} ${s.nom} s'en occupe pour toi.` }) },
-  { id: "benefice", nom: "Le bénéfice", cta: "Essayer", f: (s) => ({ accroche: coupe(s.slogan || s.pitch, 40), texte: `${s.nom} : ${minus(s.pitch)}${s.cible ? ` Pensé pour ${minus(s.cible)}.` : ""}` }) },
+  { id: "probleme", nom: "Le problème", cta: "En savoir plus", f: (s) => ({ accroche: `Encore ${minus(s.cible) ? "à tout gérer à la main ?" : "des heures perdues ?"}`, texte: `${s.pitch} Essaie ${s.nom} dès aujourd'hui.` }) },
+  { id: "benefice", nom: "Le bénéfice", cta: "Essayer", f: (s) => ({ accroche: coupe(s.slogan || s.pitch, 40), texte: `${s.pitch}${s.cible ? ` Pensé pour ${minus(s.cible)}.` : ""}` }) },
   { id: "atout", nom: "L'atout", cta: "Découvrir", f: (s) => s.atouts[0] ? ({ accroche: coupe(s.atouts[0].titre, 40), texte: `${s.atouts[0].texte} ${s.nom}, c'est ${minus(s.slogan || s.pitch)}` }) : null },
   { id: "liste", nom: "Trois raisons", cta: "Essayer", f: (s) => s.atouts.length >= 3 ? ({ accroche: `3 raisons de passer à ${s.nom}`, texte: s.atouts.slice(0, 3).map((a) => `✓ ${a.titre}`).join("\n") }) : null },
   { id: "prix", nom: "L'offre", cta: "S'inscrire", f: (s) => s.prix ? ({ accroche: `${s.nom} dès ${s.prix}`, texte: `${s.pitch} Sans engagement : tu arrêtes quand tu veux.` }) : null },
   { id: "cible", nom: "Pour qui", cta: "En savoir plus", f: (s) => s.cible ? ({ accroche: coupe(`Pour ${minus(s.cible)}`, 40), texte: `Tu te reconnais ? ${s.nom} a été conçu pour toi : ${minus(s.pitch)}` }) : null },
   { id: "avant_apres", nom: "Avant / après", cta: "Essayer", f: (s) => ({ accroche: `Avant ${s.nom}… et après`, texte: `Avant : des tableaux, des relances, des oublis.\nAprès : ${minus(s.pitch)}` }) },
-  { id: "question", nom: "La question", cta: "Découvrir", f: (s) => s.faq[0] ? ({ accroche: coupe(s.faq[0].q, 40), texte: s.faq[0].r }) : null },
-  { id: "demo", nom: "La démonstration", cta: "Voir la démo", f: (s) => ({ accroche: `${s.nom} en 30 secondes`, texte: `Regarde comment ${s.nom} ${minus(s.pitch).replace(/\.$/, "")}. Essaie-le aujourd'hui.` }) },
+  { id: "demo", nom: "La démonstration", cta: "Voir la démo", f: (s) => ({ accroche: `${s.nom} en 30 secondes`, texte: `Regarde comment ${s.nom} ${minus(sansNom(s.pitch, s.nom)).replace(/\.$/, "")}. Essaie-le aujourd'hui.` }) },
 ];
 const FORMATS = [{ id: "carre", nom: "Carré 1:1 · fil d'actualité" }, { id: "story", nom: "Story 9:16 · Stories et Reels" }];
 
