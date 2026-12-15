@@ -13,10 +13,16 @@ const ouvrir = (chemin) => chrome.tabs.create({ url: `${SITE}/#/explorer/bureau?
 
 // Exécutée DANS la page visitée (même origine) : texte visible, prix, liens, outils repérés, et la page des tarifs si elle existe.
 async function lireLaPage(selection) {
+  const publique = (href) => {
+    try {
+      const u = new URL(href);
+      return /^https?:$/.test(u.protocol) ? u.origin + u.pathname : "";
+    } catch { return ""; }
+  };
   const vis = (e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none"; };
   const meta = (n) => document.querySelector(`meta[name="${n}" i], meta[property="${n}" i]`)?.getAttribute("content") ?? "";
   const prix = [...document.querySelectorAll("[class*=price i], [class*=prix i], [class*=tarif i], [class*=amount i]")].filter(vis).map((e) => e.innerText.trim()).filter((t) => /\d/.test(t) && t.length < 60).slice(0, 20);
-  const liens = [...document.querySelectorAll("a[href], button")].filter(vis).map((a) => ({ texte: (a.innerText || a.getAttribute("aria-label") || "").trim().slice(0, 80), href: a.href || "" })).filter((l) => l.texte).slice(0, 60);
+  const liens = [...document.querySelectorAll("a[href], button")].filter(vis).map((a) => ({ texte: (a.innerText || a.getAttribute("aria-label") || "").trim().slice(0, 80), href: publique(a.href) })).filter((l) => l.texte).slice(0, 60);
   const html = document.documentElement.outerHTML.slice(0, 400000);
   const OUTILS = [["Stripe", /js\.stripe\.com|stripe\.network/], ["Shopify", /cdn\.shopify\.com|Shopify\.theme/], ["WordPress", /wp-content|wp-includes/], ["WooCommerce", /woocommerce/i],
     ["Webflow", /webflow\.(com|io)|data-wf-page/], ["Wix", /static\.wixstatic\.com|wix\.com/], ["Framer", /framerusercontent|framer\.com\/m\//], ["Squarespace", /squarespace\.com|static1\.squarespace/],
@@ -28,7 +34,7 @@ async function lireLaPage(selection) {
   const lienTarifs = [...document.querySelectorAll("a[href]")].map((a) => a.href).find((h) => { try { const u = new URL(h); return u.origin === location.origin && /\/(pricing|tarifs?|prix|plans?|abonnements?|offres?)(\/|$|\?|#)/i.test(u.pathname); } catch { return false; } });
   if (lienTarifs && lienTarifs.split("#")[0] !== location.href.split("#")[0]) {
     try {
-      const r = await fetch(lienTarifs, { credentials: "omit" });
+      const r = await fetch(publique(lienTarifs), { credentials: "omit", referrerPolicy: "no-referrer", redirect: "error" });
       const d = new DOMParser().parseFromString(await r.text(), "text/html");
       d.querySelectorAll("script, style, noscript, svg").forEach((e) => e.remove());
       tarifs = (d.body?.textContent || "").replace(/\s+/g, " ").trim().slice(0, 5000);
@@ -36,8 +42,8 @@ async function lireLaPage(selection) {
     } catch { /* page des tarifs illisible : on garde la page ouverte */ }
   }
   const texte = (document.body?.innerText || "").replace(/\s+/g, " ").slice(0, 12000);
-  return { url: location.href, titre: document.title, description: meta("description") || meta("og:description"), texte: selection ? String(selection).slice(0, 6000) : texte,
-    prix, liens, techno, tarifs, page_tarifs: pageTarifs, mode: selection ? "pub" : undefined };
+  return { url: publique(location.href), titre: document.title, description: meta("description") || meta("og:description"), texte: selection ? String(selection).slice(0, 6000) : texte,
+    prix, liens, techno, tarifs, page_tarifs: publique(pageTarifs), mode: selection ? "pub" : undefined };
 }
 
 async function jeton() { return await chrome.runtime.sendMessage({ type: "jeton" }); }
@@ -55,7 +61,7 @@ async function accueil() {
   const site = tab?.url && /^https?:/.test(tab.url) && !/^https:\/\/(www\.)?bingoo\.fr/.test(tab.url) ? tab : null;
   const deja = site && l.find((x) => x.domaine === hote(site.url) && !x.mode);
   let h = site ? `<h1>Analyser ce business</h1><p class="doux">${esc(hote(site.url))}</p>
-    <p class="doux">Mingoo lit la page ouverte et sa page de tarifs, puis te dit comment ce business gagne de l'argent, ce qu'il fait bien, ce qu'il rate, et ce qu'il faudrait pour lancer mieux.</p>
+    <p class="doux">Bingoo! reçoit le texte visible, les liens, les prix et les outils repérés sur cette page et ses tarifs. Mingoo peut les analyser avec une IA. Utilise uniquement des pages publiques sans données sensibles.</p>
     <button class="bouton bleu" id="go">${deja ? "Analyser à nouveau" : "Analyser avec Mingoo"}</button>${deja ? `<button class="bouton clair" id="voir">Revoir l'analyse du ${new Date(deja.at).toLocaleDateString("fr-FR")}</button>` : ""}`
     : tab && !tab.url ? `<h1>Clique sur l'icône depuis la page</h1><p class="doux">Pour analyser ce site, clique sur l'icône Business Lens pendant que la page est ouverte : Chrome ne laisse lire que la page sur laquelle tu as cliqué.</p>`
     : `<h1>Ouvre un site à analyser</h1><p class="doux">Va sur le site d'une entreprise, d'un SaaS, d'une boutique ou d'un fournisseur, puis clique sur l'icône Business Lens.</p>`;

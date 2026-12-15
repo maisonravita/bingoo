@@ -115,7 +115,8 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
     if (p.startsWith("/rest/v1/rpc/")) return rep(null);
     return rep([]);
   });
-  for (const [ecran, titre] of [["bureau", "Bureau Mingoo"], ["decouvrir", "Explorer"], ["fiche", "Explorer"], ["integrations", "Ta boîte mail"], ["activite", "Mon activité"], ["premierpas", "Je suis Mingoo"], ["visiteur", "Ton idée"], ["integrationsvide", "Ta boîte mail"], ["recherche", "Bureau Mingoo"], ["ads", "Mon activité"]]) {
+  for (const [ecran, titre] of [["confidentialite", "Business Lens pour Chrome"], ["bureau", "Bureau Mingoo"], ["decouvrir", "Explorer"], ["fiche", "Explorer"], ["integrations", "Ta boîte mail"], ["activite", "Mon activité"], ["premierpas", "Je suis Mingoo"], ["visiteur", "Ton idée"], ["integrationsvide", "Ta boîte mail"], ["recherche", "Bureau Mingoo"], ["ads", "Mon activité"]]) {
+    if (process.env.ECRAN && ecran !== process.env.ECRAN) continue;
     vide = ecran === "premierpas" || ecran === "visiteur" || ecran === "integrationsvide";
     const page = await ctx.newPage();
     const erreurs = []; page.on("pageerror", (e) => erreurs.push(e.message)); page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|ERR_/.test(m.text())) erreurs.push(m.text().slice(0, 300)); });
@@ -124,7 +125,7 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
     if (ecran === "tarifs") await page.addInitScript((ref) => localStorage.removeItem(`sb-${ref}-auth-token`), REF);
     if (vide) await page.addInitScript(([ref, session]) => localStorage.setItem(`sb-${ref}-auth-token`, JSON.stringify(session)),
       [REF, { access_token: "demo", token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: "demo", user: { ...user, email: "khjiguvyu@gmail.com", user_metadata: {} } }]);
-    await page.goto(ecran === "tarifs" ? `${url}/` : `${url}/explorer/${ecran === "fiche" ? "decouvrir" : ecran === "integrationsvide" ? "integrations" : ecran === "recherche" ? "bureau" : ecran === "ads" ? "activite" : vide ? "bureau" : ecran}`, { waitUntil: "networkidle" });
+    await page.goto(ecran === "confidentialite" ? `${url}/#/confidentialite` : ecran === "tarifs" ? `${url}/` : `${url}/explorer/${ecran === "fiche" ? "decouvrir" : ecran === "integrationsvide" ? "integrations" : ecran === "recherche" ? "bureau" : ecran === "ads" ? "activite" : vide ? "bureau" : ecran}`, { waitUntil: "networkidle" });
     try { await page.getByText(titre).first().waitFor({ timeout: 25000 }); }
     catch (e) { await page.screenshot({ path: `${SORTIE}/echec-${ecran}-${nom}.png` }); console.log("ÉCHEC", ecran, nom, "URL", page.url(), "texte", (await page.evaluate(() => document.body.innerText)).slice(0, 200), erreurs); process.exitCode = 1; await page.close(); continue; }
     await page.waitForTimeout(1500);
@@ -133,7 +134,8 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
     if (ecran === "recherche") { await page.keyboard.press("Control+k"); await page.keyboard.type("inté"); await page.getByText("Intégrations").last().waitFor({ timeout: 8000 }); await page.waitForTimeout(600); }
     if (ecran === "ads") { const carte = page.locator("article", { hasText: "3 annonces Meta" }).first(); await carte.getByText("Voir les résultats").click(); await page.getByText("Tes 3 publicités").waitFor({ timeout: 8000 }); await carte.scrollIntoViewIfNeeded(); await page.waitForTimeout(600); }
     if (ecran === "tarifs") { await page.getByText("Choisir Entrepreneur").first().scrollIntoViewIfNeeded(); await page.waitForTimeout(800); }
-    const plein = ecran !== "fiche" && ecran !== "recherche" && ecran !== "tarifs";
+    if (ecran === "confidentialite") await page.getByText(titre).first().evaluate(el => el.scrollIntoView());
+    const plein = ecran !== "confidentialite" && ecran !== "fiche" && ecran !== "recherche" && ecran !== "tarifs";
     const f = `${SORTIE}/${ecran}-${nom}.png`;
     await page.screenshot({ path: f, fullPage: plein });
     console.log(ecran, nom, erreurs.length ? `erreurs : ${erreurs.join(" | ")}` : "aucune erreur");

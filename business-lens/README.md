@@ -34,3 +34,11 @@ La 1.1 demande `tabs` : Chrome affiche à l'installation « Lire votre historiqu
    `sidePanel` (panneau), accès à bingoo.fr (session du membre connecté), à Supabase (serveur de Bingoo!) ; 1.1 : `tabs` (pastille du site ouvert),
    `contextMenus` (clic droit sur une pub).
 3. Politique de confidentialité : https://www.bingoo.fr/#/confidentialite (doit mentionner l'extension et les données lues).
+
+### Dossier de soumission V7
+
+Voir [la fiche et les précautions de publication](../docs/lens-store/fiche.md).
+Après génération des ZIP, avec Playwright installé, lancer
+`node scripts/captures/lens-store.mjs /chemin/vers/chrome docs/lens-store`
+avec Google Chrome for Testing. Le test charge les deux extensions dans des profils
+temporaires et utilise une analyse fictive locale sans solliciter l’IA.
