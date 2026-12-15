@@ -85,8 +85,12 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
     if (p.startsWith("/auth/v1/user")) return rep(user);
     if (p.startsWith("/auth/v1/")) return rep({ access_token: "demo", refresh_token: "demo", expires_in: 3600, user });
     if (p === "/rest/v1/workspaces") return rep([ws]);
-    if (p === "/rest/v1/dossiers_projet") return rep(vide ? [] : [{ id: "6e8de17c-6f5b-478b-ab46-3bb59cbf76e0", origine: "explorer", reference: "redak.io", concept: "Une équipe qui écrit, illustre et anime le LinkedIn des indépendants français.", clientele: "Consultants et coachs indépendants", fonctionnalites: "", ecrans: "", tarifs: "29 € par mois, sans engagement", differenciation: "Pensé pour les indépendants français", created_at: "2026-12-14T22:25:08Z" }]);
+    if (p === "/rest/v1/dossiers_projet") return rep(vide ? [] : [{ id: "6e8de17c-6f5b-478b-ab46-3bb59cbf76e0", origine: "explorer", reference: "redak.io", concept: "Une équipe qui écrit, illustre et anime le LinkedIn des indépendants français.", clientele: "Consultants et coachs indépendants", fonctionnalites: "", ecrans: "", tarifs: "29 € par mois, sans engagement", differenciation: "Pensé pour les indépendants français", app_id: "a1", created_at: "2026-12-14T22:25:08Z" }]);
     if (p === "/rest/v1/mingoo_missions_v2") return rep(vide ? [] : missions);
+    if (p === "/rest/v1/saas_apps" && u.searchParams.get("id")) return rep({ ...projet, statut: "pret", spec: { nom: "Plume" } });
+    if (p === "/rest/v1/dossier_decisions") return rep(vide ? [] : [
+      { id: "d2", texte: "Nom retenu : Plume, pour éviter toute confusion avec la référence.", auteur: "ia", created_at: "2026-12-15T07:40:00Z" },
+      { id: "d1", texte: "Prix de lancement à 29 € par mois, sans engagement.", auteur: "membre", created_at: "2026-12-14T22:30:00Z" }]);
     if (p === "/rest/v1/saas_apps") { const n = vide ? 0 : 1; return r.request().method() === "HEAD" ? r.fulfill({ status: 200, headers: { "content-range": `*/${n}`, "access-control-allow-origin": "*", "access-control-expose-headers": "content-range" }, body: "" }) : r.fulfill({ status: 200, contentType: "application/json", headers: { "content-range": `0-${n - 1}/${n}`, "access-control-allow-origin": "*", "access-control-expose-headers": "content-range" }, body: JSON.stringify(vide ? [] : [projet]) }); }
     if (p === "/functions/v1/v/connecteurs") return rep({ connecteurs: [
       { id: "gmail", nom: "Gmail", statut: "disponible", connecte: false, mingoo: "Envoie depuis ta boîte les messages que tu as validés." },
