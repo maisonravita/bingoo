@@ -1,3 +1,4 @@
+import { consommerEntreeV7, VERS_EXPLORER } from "../lib/entreeV7";
 import {transfer} from "../lib/transfertV3.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -152,7 +153,15 @@ function Rangee({ id, titre, aide, cartes, rendu }) {
 function Fiche({ versBureau,domaine, fermer, ws, favori, basculer, versMingoo, preparer }) {
 
   const [f, setF] = useState(undefined);
-  useEffect(() => { setF(undefined); fn("v/explorer-fiche", { workspace_id: ws.id, domaine }).then(setF, () => setF(null)); }, [domaine, ws.id]);
+  const [introuvable, setIntrouvable] = useState(false);
+  useEffect(() => {
+    let vivant = true;
+    setF(undefined); setIntrouvable(false);
+    fn("v/explorer-fiche", { workspace_id: ws.id, domaine }).then(d => { if (vivant) setF(d); }, e => {
+      if (vivant) { setIntrouvable(e?.statut === 404); setF(null); }
+    });
+    return () => { vivant = false; };
+  }, [domaine, ws.id]);
   useEffect(() => { const k = (e) => e.key === "Escape" && fermer(); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [fermer]);
   const analyser = () => versMingoo(`Analyse l'entreprise ${f.nom} (${f.domaine}) pour moi, en t'appuyant sur ses pages publiques et des sources que tu cites.
 Ce que Bingoo! sait déjà (revenus vérifiés TrustMRR) : ${dollars(f.revenu_30j)} encaissés sur 30 jours${f.g != null ? `, ${pct(f.g)} en 30 jours` : ""}. ${f.fait ?? f.description ?? ""}
@@ -181,7 +190,11 @@ N'invente aucun chiffre : si tu ne sais pas, dis-le.`);
         </div>
         <div className="flex-1 overflow-y-auto pb-[var(--bas-mobile,0px)]">
           {f === undefined && <div className="space-y-3 p-5">{[200, 90, 160, 120].map((h, i) => <div key={i} className="animate-pulse rounded-2xl bg-[#E9EEF5]" style={{ height: h }} />)}</div>}
-          {f === null && <p className="p-5 text-[15px] text-[#5B6B80]">Fiche indisponible pour le moment.</p>}
+          {f === null && <div className="m-5 rounded-2xl border border-[#E3E8F0] bg-white p-5">
+            <h2 className="break-all text-lg font-semibold text-[#0B1B33]">{domaine}</h2>
+            <p className="mt-2 text-[15px] text-[#52647B]">{introuvable ? "Ce SaaS n’est pas dans le catalogue des entreprises vérifiées. Aucun revenu vérifié n’est disponible ici." : "Fiche indisponible pour le moment. Tu peux réessayer plus tard."}</p>
+            <button type="button" onClick={() => versMingoo(`Je souhaite étudier le concept de ${domaine} pour lancer ma propre version, avec une identité originale. Analyse les informations publiques disponibles, sans inventer de chiffres.`, true)} className="mt-4 rounded-xl bg-[#0B1B33] px-4 py-3 text-[15px] font-semibold text-white">Préparer l’analyse avec Mingoo</button>
+          </div>}
           {f && <>
             {f.vignette && <Vignette src={f.vignette} nom={f.nom} domaine={f.domaine} fait={f.fait} className="h-[220px] w-full border-b border-[#E3E8F0] sm:h-[260px]" />}
             <div className="space-y-4 p-5">
@@ -273,6 +286,16 @@ function ExplorerSession({ scope, ws, user }) {
   const t = TYPES.find((x) => x.id === type);
   const actifs = Object.values(filtres).filter(Boolean).length;
 
+  // Reprendre une adresse ou une recherche choisie sur l'accueil. La fiche est une
+  // lecture du catalogue ; la recherche ne démarre qu'au clic explicite sur Chercher.
+  useEffect(() => {
+    try {
+      const entree = consommerEntreeV7(localStorage, VERS_EXPLORER);
+      if (entree?.type === "adresse") setFiche(entree.texte);
+      if (entree?.type === "inspiration") { setType("idees"); setQ(entree.texte); }
+    } catch { /* stockage indisponible */ }
+  }, [scope]);
+
   // Le projet choisi du membre sert à « Sélectionné pour toi » (son métier et son pitch, rien d'autre)
   useEffect(() => {
     supabase.from("saas_apps").select("id, spec->pitch, spec->site->metier").eq("workspace_id", ws.id).not("statut", "in", "(remplace,retire)").order("at", { ascending: false }).limit(12)
@@ -312,7 +335,7 @@ function ExplorerSession({ scope, ws, user }) {
     setFavoris(suite); ecrire(FAVORIS, suite); toast(dans ? "Retiré des favoris." : "Ajouté aux favoris.", "good");
   };
   const comparer = (c) => setAComparer((l) => (l.some((x) => x.domaine === c.domaine) ? l.filter((x) => x.domaine !== c.domaine) : l.length >= 3 ? (toast("3 entreprises au maximum.", "bad"), l) : [...l, c]));
-  const versMingoo = texte => transfer(nav,toast,scope,"chat",{texte});
+  const versMingoo = (texte, brouillon = false) => transfer(nav,toast,scope,"chat",{texte,brouillon});
   const versBureau = data => transfer(nav,toast,scope,"bureau",data);
   const ouvrir = (c) => { setComparaison(false); setFiche(c.domaine); };
   const rendu = (c, large) => <CarteEntreprise key={c.domaine} c={c} large={large} favori={favoris.some((f) => f.domaine === c.domaine)} basculer={basculer} ouvrir={ouvrir} compare={aComparer.some((x) => x.domaine === c.domaine)} comparer={comparer} />;

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import Logo from "../components/Logo";
 import { cx } from "../lib/utils";
+import { lireDepartV7 } from "../lib/entreeV7";
 
 // Écran de connexion / inscription classique : carte centrée, onglets, e-mail + mot de passe, mot de passe oublié.
 const field = "w-full rounded-xl border border-line bg-white px-3.5 py-3 text-[15px] outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15";
@@ -58,11 +59,13 @@ export default function Auth({ invited = false }) {
   };
 
   const title = invited ? "Rejoins ton équipe" : mode === "signup" ? "Crée ton compte" : mode === "reset" ? "Mot de passe oublié" : "Connecte-toi";
+  let depart = null; try { depart = lireDepartV7(localStorage); } catch { /* stockage indisponible */ }
+  const reprise = depart?.entree.type === "idee" ? "Reprends ton idée dans Mingoo." : depart?.entree.type === "adresse" ? "Retrouve la fiche du SaaS dans Explorer." : depart ? "Retrouve ta recherche dans Explorer." : null;
   const sub = invited ? "Crée ton compte ou connecte-toi pour rejoindre l'espace auquel tu as été invité."
-    : mode === "signup" ? "Vois l'aperçu de ton idée, gratuitement. Sans carte bancaire." : mode === "reset" ? "Indique ton e-mail : on t'envoie un lien pour en choisir un nouveau." : "Content de te revoir.";
+    : mode === "signup" ? (reprise ? reprise + " Crée ton compte gratuit, sans carte bancaire." : "Vois l'aperçu de ton idée, gratuitement. Sans carte bancaire.") : mode === "reset" ? "Indique ton e-mail : on t'envoie un lien pour en choisir un nouveau." : (reprise ?? "Content de te revoir.");
 
   return (
-    <div className="min-h-full flex flex-col" style={{ background: "linear-gradient(180deg, rgba(10,40,90,.08), rgba(246,250,255,.25) 60%), url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/1c733c20-b282-410b-b2f3-73868a74d9ce.jpg) center 40% / cover fixed, #1E7FD6" }}>
+    <div className="min-h-full flex flex-col" style={{ background: "linear-gradient(180deg, rgba(10,40,90,.08), rgba(246,250,255,.25) 60%), url(/accueil/ciel-v7.webp) center 40% / cover fixed, #1E7FD6" }}>
       <header className="px-5 sm:px-8 py-5 flex items-center justify-between">
         <Link to="/" aria-label="Accueil Bingoo!"><Logo inverse height={32} /></Link>
         <Link to="/" className="rounded-full px-4 py-2 text-[12px] font-medium uppercase tracking-[.12em] text-white/90 hover:bg-white/15 hover:text-white" style={{ fontFamily: "'Plus Jakarta Sans', Geist, system-ui, sans-serif" }}>← Retour au site</Link>

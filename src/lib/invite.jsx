@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "./supabase";
 import { useWs } from "./ws";
 import { cx } from "./utils";
+import { lireDepartV7 } from "./entreeV7";
 
 // « Commencer » sans compte : connexion anonyme Supabase. Le visiteur explore tout Bingoo! ;
 // ce qui coûte de l'IA, envoie un message ou touche au paiement lui demande de créer son compte (le serveur refuse aussi).
@@ -201,7 +202,7 @@ export function departEnAttente() {
     // Explorer ne doit pas voir une ancienne conversation démarrer à sa place.
     const chat = JSON.parse(localStorage.getItem("bingoo-mingoo-attente") ?? "null");
     const dep = JSON.parse(localStorage.getItem("bingoo-depart") ?? "null");
-    const depValide = frais(dep) && /^\/explorer(\/[a-z0-9.-]+)?$/.test(dep.vers ?? "");
+    const depValide = dep?.entree ? !!lireDepartV7(localStorage) : frais(dep) && /^\/explorer(\/[a-z0-9.-]+)?$/.test(dep.vers ?? "");
     if (depValide && (!frais(chat) || Number(dep.at) >= Number(chat.at))) return dep.vers;
     if (frais(chat)) return "/explorer/mingoo";
     if (frais(c) && (!frais(i) || c.at >= i.at)) return "/explorer/copie";

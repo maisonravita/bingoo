@@ -103,6 +103,44 @@ async function test(name, fn) {
   try { await fn(); ok++; console.log("  ✓", name); } catch (e) { ko++; console.log("  ✗", name, "\n     ", e.message); }
 }
 
+const E = await import("../src/lib/entreeV7.js");
+await test("Entrée V7 : distinguer idée, SaaS et inspiration sans IA", () => {
+  for (const texte of ["Un CRM pour artisans", "Je veux créer un agenda", "Une solution pour mon salon"]) assert.equal(E.intentionV7(texte), "idee");
+  for (const texte of ["redak.io", "https://www.redak.io/tarifs?secret=1#detail", "CALENDESK.COM"]) assert.equal(E.intentionV7(texte), "adresse");
+  for (const texte of ["Inspire-moi", "Je cherche des idées de business", "Trouve-moi des SaaS pour les artisans", "Des idées de SaaS pour les coachs"]) assert.equal(E.intentionV7(texte), "inspiration");
+  assert.deepEqual(E.preparerEntreeV7("https://www.redak.io/tarifs?secret=1#detail"), { vers: E.VERS_EXPLORER, entree: {type:"adresse",texte:"redak.io"} });
+  assert.equal(E.preparerEntreeV7("Un CRM").vers, E.VERS_IDEE);
+  assert.equal(E.preparerEntreeV7("", "inspiration").vers, E.VERS_EXPLORER);
+  assert.equal(E.preparerEntreeV7("Je cherche un CRM", "idee").entree.type, "idee");
+  assert.ok(E.preparerEntreeV7("x".repeat(301), "inspiration").erreur);
+});
+await test("Entrée V7 : refuser les adresses incorrectes, privées ou avec identifiants", () => {
+  for (const texte of ["ftp://redak.io", "https://user:pass@redak.io", "https://127.0.0.1", "localhost", "foo.local", "https://[::1]", "https://redak.io:8888", "https://-redak.io", "www..com", "https://redak.io autre", "https://redak.io\\evil.com"]) {
+    assert.equal(E.domaineV7(texte), null, texte);
+    assert.ok(E.preparerEntreeV7(texte, "adresse").erreur, texte);
+  }
+});
+await test("Entrée V7 : conserver après inscription, ne consommer qu'une fois à destination", () => {
+  const valeurs = new Map(), storage = { getItem: k => valeurs.get(k) ?? null, setItem: (k,v) => valeurs.set(k,v), removeItem: k => valeurs.delete(k) };
+  const at = Date.now(), p = E.preparerEntreeV7("Je cherche des idées pour les indépendants");
+  storage.setItem(E.CLE_CHAT_VISITEUR, "ancien message");
+  E.enregistrerEntreeV7(storage, p, at);
+  assert.equal(storage.getItem(E.CLE_CHAT_VISITEUR), null);
+  assert.deepEqual(E.lireDepartV7(storage, at+1), {...p,at});
+  assert.equal(E.consommerEntreeV7(storage, E.VERS_IDEE, at+2), null);
+  assert.deepEqual(E.consommerEntreeV7(storage, E.VERS_EXPLORER, at+3), p.entree);
+  assert.equal(E.consommerEntreeV7(storage, E.VERS_EXPLORER, at+4), null);
+  E.enregistrerEntreeV7(storage, p, at);
+  assert.equal(E.lireDepartV7(storage, at+2*864e5), null);
+  assert.equal(E.lireDepartV7(storage, at-1), null);
+  storage.setItem(E.CLE_DEPART_V7, JSON.stringify({...p, vers:"https://evil.com", at}));
+  assert.equal(E.lireDepartV7(storage, at), null);
+  storage.setItem(E.CLE_DEPART_V7, JSON.stringify({...p, entree:{texte:"Une idée"}, at}));
+  assert.equal(E.lireDepartV7(storage, at), null);
+  storage.setItem(E.CLE_DEPART_V7, "malformé");
+  assert.equal(E.lireDepartV7(storage, at), null);
+});
+
 console.log("Écriture des e-mails");
 await test("finance v1 : commerce, abonnement et trésorerie", () => {
   const x = { sales:100,price:900,variable:300,fixed:50000,advertising:10000,
