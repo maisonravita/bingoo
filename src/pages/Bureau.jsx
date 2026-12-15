@@ -885,7 +885,7 @@ export default function Bureau() {
 
   // 15 déc. 2026 (V7) : accueil sur le dossier actif ; « Parler à Mingoo · mes outils » ouvre le Bureau habituel
   if (!outilsOuverts && !raccourci && !texte.trim() && !arrival.state?.premier) return <BureauDossiers
-    key={ws.id + ":" + session?.user?.id} workspace={ws.id} fond={fond} debutant={debutant} projets={projets} projet={projet} changerProjet={changerProjet}
+    key={ws.id + ":" + session?.user?.id} workspace={ws.id} plan={ws.plan} fond={fond} debutant={debutant} projets={projets} projet={projet} changerProjet={changerProjet}
     outils={() => setOutilsOuverts(true)} ouvrirStudio={() => { choisirProjet(ws.id, projet.id); nav("/explorer/atelier"); }} />;
   // ----------------------------------------------------------------- Téléphone
   if (petit) return (
