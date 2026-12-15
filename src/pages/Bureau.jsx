@@ -20,7 +20,7 @@ import VoixStudio from "../components/studio/VoixStudio";
 // Trois colonnes : Mon entreprise | Mingoo (point d'entrée) | Centre de contrôle (À traiter · En cours · Terminé), et le dock.
 // Règles : aucun chiffre inventé (tout vient des missions, des projets et des connecteurs réels), rien n'est envoyé sans accord,
 // aucun bouton sans fonction. Le bureau s'adapte à l'objectif du membre (profil.objectif), qui peut le changer à tout moment.
-const CIEL = "url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/1c733c20-b282-410b-b2f3-73868a74d9ce.jpg) center/cover";
+const CIEL = "linear-gradient(160deg,rgba(230,242,255,.82),rgba(245,249,255,.95) 53%,rgba(196,221,255,.82)),url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/1c733c20-b282-410b-b2f3-73868a74d9ce.jpg) center/cover, #E5F0FF";
 
 function ApercuCapture({ src, hostname }) {
   const [etat, setEtat] = useState("chargement");
@@ -393,7 +393,9 @@ export default function Bureau() {
     const premier = arrival.state?.premier;
     return premier?.ws === ws?.id && premier?.user === session?.user?.id ? publicSite(premier.site ?? "") : "";
   });
-  const fond=ws?.profile?.apparence==="uni"?"#102b53":CIEL;
+  const uni = ws?.profile?.apparence === "uni";
+  const fond = uni ? "#102b53" : CIEL;
+  const styleBureau = { background: fond, "--salut": uni ? "white" : "#0B1B33" };
   useEffect(()=>{
     if(arrival.state?.premier){
       const {premier,...rest}=arrival.state;
@@ -415,7 +417,7 @@ export default function Bureau() {
   useEffect(() => {
     try {
       const a=consume(sessionStorage,scopeFor(ws?.id,session?.user?.id),"bureau",transferId);
-      if (a && Date.now() - a.at < 10 * 60 * 1000 && RACCOURCIS[a.raccourci]) { setRaccourci(a.raccourci); setTexte(String(a.texte ?? "").slice(0, 2000)); setTimeout(() => refZone.current?.focus(), 300); }
+      if (a && Date.now() - a.at < 10 * 60 * 1000 && RACCOURCIS[a.raccourci]) { setVisite(-1); setRaccourci(a.raccourci); setTexte(String(a.texte ?? "").slice(0, 2000)); setTimeout(() => refZone.current?.focus(), 300); }
     } catch { /* rien */ }
   }, [transferId, ws?.id, session?.user?.id]);
   // L'idée tapée sur la page d'accueil (« Donne vie à tes ambitions ») : affichée en tête du bureau, avec deux suites claires
@@ -664,11 +666,11 @@ export default function Bureau() {
         {liens.map((h) => <span key={h} className="inline-flex items-center gap-1.5 rounded-lg border border-[#D9E1EC] px-2 py-1 text-[14px] text-[#0B1B33]"><Picto d={P.lien} className="h-4 w-4" />{h}</span>)}
       </div>}
       <label className="sr-only" htmlFor="bureau-texte">Message à Mingoo</label>
-      <textarea id="bureau-texte" ref={refZone} value={texte} onChange={(e) => setTexte(e.target.value)} rows={petit ? 2 : 3} maxLength={8000}
+      <textarea id="bureau-texte" ref={refZone} value={texte} onChange={(e) => setTexte(e.target.value)} rows={texte.length > 100 ? (petit ? 6 : 5) : petit ? 2 : 3} maxLength={8000}
         onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) envoyer(e); }}
         onPaste={(e) => { const f = [...(e.clipboardData?.files ?? [])]; if (f.length) { e.preventDefault(); ajouterFichiers(f); } }}
         placeholder={choix?.aide ?? (modeIdee ? "Ton idée en une phrase : ce que tu proposes, à qui, où. Ex. : un site pour mon salon de coiffure à Nantes avec la prise de rendez-vous" : petit ? "Demande à Mingoo…" : "Demande n'importe quoi à Mingoo : créer, chercher, trouver des clients… Glisse aussi des fichiers ou des images.")}
-        className="block max-h-[240px] min-h-[72px] w-full resize-none border-0 bg-transparent px-3 py-2.5 text-[17.5px] leading-snug text-[#0B1B33] outline-none placeholder:text-[#8A96A8]" />
+        className="block max-h-[240px] min-h-[72px] w-full resize-none border-0 bg-transparent px-3 py-2.5 text-[17.5px] leading-snug text-[#0B1B33] outline-none placeholder:text-slate-500" />
       <ApercuSite texte={texte} analyser={analyserSite} creerVersion={creerVersionSite} projetLie={trouverProjetPourUrl} modifierProjet={modifierProjetSite} trouverClients={trouverClientsSite} preparerPublicite={preparerPubliciteSite} />
       <div className="flex flex-wrap items-center gap-1.5 px-1">
         <input ref={refFichier} type="file" multiple accept={ACCEPT} className="hidden" onChange={(e) => { if (e.target.files?.length) ajouterFichiers(e.target.files); e.target.value = ""; }} />
@@ -811,10 +813,10 @@ export default function Bureau() {
 
   const styles = <style>{"@keyframes entree{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}"}</style>;
   const demandePrenom = !prenom && (
-    <form onSubmit={enregistrerPrenom} className="mt-2 inline-flex items-center gap-2 rounded-full bg-white/90 p-1 pl-3 shadow-sm [animation:entree_.3s_ease-out]">
-      <label htmlFor="bureau-prenom" className="text-[14px] font-medium text-[#0B1B33]">Comment je t'appelle ?</label>
-      <input id="bureau-prenom" value={nomTape} onChange={(e) => setNomTape(e.target.value)} maxLength={30} placeholder="Ton prénom" className="w-28 rounded-full border border-[#D9E1EC] px-3 py-1 text-[14px] outline-none focus:border-[#1765E8]" />
-      <button className="rounded-full bg-[#0B1B33] px-3 py-1 text-[14px] font-semibold text-white">OK</button>
+    <form onSubmit={enregistrerPrenom} className="mt-3 inline-flex max-w-full flex-wrap items-center gap-2 rounded-2xl bg-white/95 p-2 sm:rounded-full sm:pl-4 shadow-sm [animation:entree_.3s_ease-out]">
+      <label htmlFor="bureau-prenom" className="w-full pl-1 sm:w-auto text-[14px] font-medium text-[#0B1B33]">Comment je t'appelle ?</label>
+      <input id="bureau-prenom" value={nomTape} onChange={(e) => setNomTape(e.target.value)} maxLength={30} placeholder="Ton prénom" className="min-w-0 flex-1 w-24 sm:w-32 text-base py-2 placeholder:text-slate-500 rounded-full border border-[#D9E1EC] px-3 outline-none focus:border-[#1765E8]" />
+      <button className="rounded-full bg-[#0B1B33] px-4 py-2 text-[14px] font-semibold text-white">OK</button>
     </form>
   );
 
@@ -845,8 +847,8 @@ export default function Bureau() {
       <div className={`flex ${petitEcran ? "items-start gap-3" : "flex-col items-center text-center"}`}>
         {logo(petitEcran ? 48 : court ? 56 : 84)}
         <div className={petitEcran ? "min-w-0" : court ? "mt-3" : "mt-5"}>
-          <h1 className={petitEcran ? "text-[22px] font-semibold leading-tight text-white drop-shadow-[0_1px_6px_rgba(0,30,80,.5)]" : `${court ? "text-[30px]" : "text-[36px]"} font-semibold leading-tight tracking-[-.02em] text-white drop-shadow-[0_2px_10px_rgba(0,30,80,.45)]`}>{salut}{prenom ? ` ${prenom}` : ""} <span aria-hidden>👋</span></h1>
-          <p className={petitEcran ? "text-[15px] font-medium leading-snug text-white/95 drop-shadow-[0_1px_4px_rgba(0,30,80,.5)]" : "mx-auto mt-1.5 max-w-[600px] text-[18px] font-medium leading-snug text-white drop-shadow-[0_1px_6px_rgba(0,30,80,.5)]"}>Je suis Mingoo, ton associé. Dis-moi ce que tu veux faire, ou choisis un point de départ.</p>
+          <h1 className={petitEcran ? "text-[22px] font-semibold leading-tight text-[color:var(--salut)]" : `${court ? "text-[30px]" : "text-[36px]"} font-semibold leading-tight tracking-[-.02em] text-[color:var(--salut)]`}>{salut}{prenom ? ` ${prenom}` : ""} <span aria-hidden>👋</span></h1>
+          <p className={petitEcran ? "text-[15px] font-medium leading-snug text-[color:var(--salut)]" : "mx-auto mt-1.5 max-w-[600px] text-[18px] font-medium leading-snug text-[color:var(--salut)]"}>Je suis Mingoo, ton associé. Dis-moi ce que tu veux faire, ou choisis un point de départ.</p>
           {demandePrenom}
         </div>
       </div>
@@ -854,8 +856,8 @@ export default function Bureau() {
       <div className={petitEcran ? "mt-3" : court ? "mt-3" : "mt-6"}>{barre}</div>
       {!carteIdee && <div className={`mt-4 grid gap-2.5 ${petitEcran ? "" : "sm:grid-cols-3"}`}>
         {PREMIERS.map((x, i) => (
-          <button key={x.t} onClick={x.f} className="group rounded-2xl bg-white/95 p-4 text-left shadow-[0_18px_40px_-26px_rgba(0,30,80,.7)] transition duration-200 [animation:entree_.35s_ease-out_both] hover:-translate-y-0.5 hover:bg-white" style={{ animationDelay: `${i * 60}ms` }}>
-            <span className="block text-[16.5px] font-semibold text-[#0B1B33] group-hover:text-[#1765E8]">{x.t} →</span>
+          <button key={x.t} onClick={x.f} className="group rounded-2xl border border-blue-100 bg-white p-4 text-left hover:border-blue-400 shadow-[0_18px_40px_-26px_rgba(0,30,80,.7)] transition duration-200 [animation:entree_.35s_ease-out_both] hover:-translate-y-0.5 hover:bg-white" style={{ animationDelay: `${i * 60}ms` }}>
+            <span className="block text-[16.5px] font-semibold text-[#0B1B33] group-hover:text-[#1765E8]">{x.t}<span aria-hidden="true" className="ml-2 inline-block text-blue-600 transition-transform group-hover:translate-x-1">→</span></span>
             <span className="mt-1 block text-[14.5px] leading-snug text-[#3A4A60]">{x.d}</span>
           </button>))}
       </div>}
@@ -891,13 +893,13 @@ export default function Bureau() {
   // ----------------------------------------------------------------- Téléphone
   if (petit) return (
     <div className="relative z-0 flex w-full flex-col gap-3 pb-4 pt-2">{styles}<div aria-hidden className="pointer-events-none fixed inset-0 -z-10" style={{background:fond}}/>
-      {debutant ? <section className="relative overflow-hidden rounded-[24px] p-4" style={{ background: fond }}><div className="absolute inset-0 bg-gradient-to-b from-[#0B3F8F]/25 to-[#0B3F8F]/35" aria-hidden /><div className="relative">{premierPas(true)}</div></section> : <>
-      <section className="relative overflow-hidden rounded-[24px] p-4" style={{ background: fond }}>
-        <div className="absolute inset-0 bg-gradient-to-b from-[#0B3F8F]/25 to-[#0B3F8F]/35" aria-hidden />
+      {debutant ? <section className="relative overflow-hidden rounded-[24px] p-4" style={styleBureau}><div className="absolute inset-0 bg-gradient-to-b from-transparent to-blue-500/5" aria-hidden /><div className="relative">{premierPas(true)}</div></section> : <>
+      <section className="relative overflow-hidden rounded-[24px] p-4" style={styleBureau}>
+        <div className="absolute inset-0 bg-gradient-to-b from-transparent to-blue-500/5" aria-hidden />
         <div className="relative">
-          <div className="flex items-start gap-3">{logo(48)}<div className="min-w-0">{salutation("text-[22px] font-semibold leading-tight text-white drop-shadow-[0_1px_6px_rgba(0,30,80,.5)]", "text-[14px] font-medium leading-snug text-white/95 drop-shadow-[0_1px_4px_rgba(0,30,80,.5)]")}</div></div>
+          <div className="flex items-start gap-3">{logo(48)}<div className="min-w-0">{salutation("text-[22px] font-semibold leading-tight text-[color:var(--salut)]", "text-[14px] font-medium leading-snug text-[color:var(--salut)]")}</div></div>
           <div className="mt-3">{barre}</div>
-          <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1">{puces("bg-[#0B1B33]/60")}</div>
+          <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1">{puces("bg-[#0B1B33]/85")}</div>
         </div>
       </section>
       {choixObjectif}
@@ -916,8 +918,8 @@ export default function Bureau() {
   // ----------------------------------------------------------------- Ordinateur
   return (
     <div className="flex w-full flex-col py-3">{styles}
-      <div className="relative z-0 flex min-h-[calc(100vh-24px)] flex-col overflow-hidden rounded-[28px] border border-white/40 shadow-[0_30px_80px_-50px_rgba(0,30,80,.6)]" style={{ background: fond }}>
-        <div className="absolute inset-0 bg-gradient-to-b from-[#0B3F8F]/20 via-transparent to-[#0B3F8F]/30" aria-hidden />
+      <div className="relative z-0 flex min-h-[calc(100vh-24px)] flex-col overflow-hidden rounded-[28px] border border-white/40 shadow-[0_30px_80px_-50px_rgba(0,30,80,.6)]" style={styleBureau}>
+        <div className="absolute inset-0 bg-gradient-to-b from-transparent to-blue-500/5" aria-hidden />
         {debutant ? <div className={`relative flex flex-1 flex-col p-4 ${court ? "gap-3 sm:p-4" : "gap-5 sm:p-5"}`}>
           <div className={`flex flex-1 items-center ${court ? "py-1" : "py-6"}`}>{premierPas(false)}</div>
           {dockRendu}
@@ -949,9 +951,9 @@ export default function Bureau() {
           <div className="flex min-w-0 flex-col">
             <div className="mx-auto flex w-full max-w-[760px] flex-1 flex-col justify-center py-6">
               <div className="mx-auto">{logo(84)}</div>
-              <div className="mt-5 text-center">{salutation("text-[36px] font-semibold leading-tight tracking-[-.02em] text-white drop-shadow-[0_2px_10px_rgba(0,30,80,.45)]", "mx-auto mt-1.5 max-w-[620px] text-[17px] font-medium leading-snug text-white drop-shadow-[0_1px_6px_rgba(0,30,80,.5)]", false)}</div>
+              <div className="mt-5 text-center">{salutation("text-[36px] font-semibold leading-tight tracking-[-.02em] text-[color:var(--salut)]", "mx-auto mt-1.5 max-w-[620px] text-[17px] font-medium leading-snug text-[color:var(--salut)]", false)}</div>
               <div className="mt-6">{barre}</div>
-              <div className="mt-4 flex flex-wrap justify-center gap-2">{puces("bg-[#0B1B33]/55 hover:bg-[#0B1B33]/75")}</div>
+              <div className="mt-4 flex flex-wrap justify-center gap-2">{puces("bg-[#0B1B33]/85 hover:bg-[#0B1B33]")}</div>
               {choixObjectif && <div className="mx-auto mt-5 w-full max-w-[520px]">{choixObjectif}</div>}
             </div>
           </div>

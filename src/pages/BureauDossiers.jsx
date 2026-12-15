@@ -7,7 +7,7 @@ import { evTexte } from "../lib/evenements";
 import KitPubs from "../components/KitPubs";
 
 const action = "inline-flex items-center justify-center rounded-xl bg-[#0B1B33] px-5 py-3 text-[15px] font-semibold text-white";
-const panneau = "rounded-[22px] bg-white/95 p-5 text-[#0B1B33] shadow-[0_24px_60px_-30px_rgba(0,30,80,.6)] sm:p-7";
+const panneau = "rounded-[22px] bg-white p-4 text-[#0B1B33] border border-blue-100 shadow-sm [overflow-wrap:anywhere] sm:p-7";
 const rubriques = { clientele: "Clientèle", fonctionnalites: "Fonctionnalités", ecrans: "Écrans", tarifs: "Tarifs", differenciation: "Différenciation" };
 
 export default function BureauDossiers({ workspace, plan, fond, debutant, projets, projet, changerProjet, outils, ouvrirStudio }) {
@@ -70,9 +70,9 @@ export default function BureauDossiers({ workspace, plan, fond, debutant, projet
   const titre = d => d.reference || d.concept.slice(0, 60);
   return <div className="min-h-full overflow-y-auto px-4 py-6 sm:py-8" style={{ background: fond }}>
     <main className="mx-auto max-w-3xl space-y-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[26px] font-semibold text-white drop-shadow">Bureau Mingoo</h1>
-        <button onClick={outils} className="rounded-xl bg-white/90 px-4 py-2 text-[14.5px] font-semibold text-[#0B1B33]">Parler à Mingoo · mes outils</button>
+      <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white/95 px-5 py-4 shadow-sm">
+        <h1 className="text-[26px] font-semibold tracking-tight text-[#0B1B33]">Bureau Mingoo</h1>
+        <button onClick={outils} className="rounded-xl bg-blue-50 hover:bg-blue-100 px-4 py-2 text-[14.5px] font-semibold text-[#0B1B33]">Parler à Mingoo · mes outils</button>
       </header>
       {erreur ? <div role="alert" className={panneau}>Lecture des dossiers impossible. <button className="font-semibold underline" onClick={() => setEssai(essai + 1)}>Réessayer</button></div>
         : !rows ? <p role="status" className={panneau}>Chargement des dossiers…</p>
@@ -83,8 +83,8 @@ export default function BureauDossiers({ workspace, plan, fond, debutant, projet
           <h2 className="mt-3 text-[22px] font-semibold">{titre(dossier)}</h2>
           <p className="text-sm text-slate-600">{dossier.origine === "lens" ? "Business Lens" : "Explorer"} · enregistré le {new Date(dossier.created_at).toLocaleDateString("fr-FR")}</p>
           <p className="my-4 whitespace-pre-wrap">{dossier.concept}</p>
-          <dl className="mb-5 grid gap-3 sm:grid-cols-2">{Object.entries(rubriques).map(([k, label]) => <div key={k}><dt className="font-semibold">{label}</dt><dd className={"whitespace-pre-wrap " + (dossier[k] ? "" : "text-slate-400")}>{dossier[k] || "À préciser"}</dd></div>)}</dl>
-          <div className="mb-5 rounded-2xl bg-[#EEF4FF] p-4">
+          <dl className="mb-5 grid gap-4 rounded-2xl bg-slate-50 p-4 sm:grid-cols-2">{Object.entries(rubriques).map(([k, label]) => <div key={k}><dt className="mb-1 text-sm font-medium text-slate-600">{label}</dt><dd className={"whitespace-pre-wrap " + (dossier[k] ? "" : "text-slate-500")}>{dossier[k] || "À préciser"}</dd></div>)}</dl>
+          <div className="mb-5 rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50 to-white p-4 sm:p-5">
             <p className="text-sm font-semibold uppercase tracking-wide text-[#1765E8]">Mon SaaS</p>
             {saas ? <>
               <p className="mt-1 text-[17px] font-semibold">{nomSaas} · {saas.statut === "pret" ? "en ligne" : "en construction"}</p>
@@ -137,7 +137,7 @@ export default function BureauDossiers({ workspace, plan, fond, debutant, projet
         {projets.length === 1 && <p className="my-3">{projet.nom || projet.metier || projet.slug || "Projet"}</p>}
         <button onClick={ouvrirStudio} className={action}>Ouvrir dans le Studio</button>
       </section>}
-      <Link className="inline-block text-[14.5px] font-semibold text-white underline drop-shadow" to="/explorer/activite">Missions et résultats de mon espace</Link>
+      <Link className="inline-block text-[14.5px] font-semibold rounded-xl bg-white px-4 py-3 text-blue-800 underline underline-offset-4" to="/explorer/activite">Missions et résultats de mon espace</Link>
     </main>
   </div>;
 }

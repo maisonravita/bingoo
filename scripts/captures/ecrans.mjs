@@ -130,7 +130,7 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
   for (const [ecran, titre] of [["assistance", "Mon abonnement"], ["transfert", "Explorer"], ["confidentialite", "Business Lens pour Chrome"], ["resultats", "Revenu mensuel récurrent"], ["sans-source", "Source non connectée"], ["reglages-saas", "Télécharger le ZIP"], ["bureau", "Bureau Mingoo"], ["decouvrir", "Explorer"], ["fiche", "Explorer"], ["integrations", "Ta boîte mail"], ["activite", "Mon activité"], ["premierpas", "Je suis Mingoo"], ["visiteur", "Ton idée"], ["integrationsvide", "Ta boîte mail"], ["recherche", "Bureau Mingoo"], ["ads", "Mon activité"]]) {
     const bilan = ["resultats", "sans-source"].includes(ecran);
     if (process.env.BILAN && !bilan) continue;
-    if (process.env.ECRAN && ecran !== process.env.ECRAN) continue;
+    if (process.env.ECRAN && !process.env.ECRAN.split(",").includes(ecran)) continue;
     if (process.env.ASSISTANCE_SEULE && ecran !== "assistance") continue;
     scenario = ecran;
     vide = ecran === "premierpas" || ecran === "visiteur" || ecran === "integrationsvide";
@@ -150,6 +150,7 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
       await page.getByText("Trouver mes premiers clients", { exact: true }).click();
       await page.waitForFunction(() => [...document.querySelectorAll("textarea")].some(t => t.value.startsWith("Trouve mes 5 premiers clients")), null, { timeout: 10000 });
       await page.waitForTimeout(600);
+      if (await page.getByRole("dialog", { name: "Visite du bureau" }).isVisible()) throw new Error("Visite superposée au transfert");
     }
     // Palette Ctrl+K : ouverte au clavier, avec une recherche tapée (« inté » doit proposer Intégrations)
     if (ecran === "recherche") { await page.keyboard.press("Control+k"); await page.keyboard.type("inté"); await page.getByText("Intégrations").last().waitFor({ timeout: 8000 }); await page.waitForTimeout(600); }
@@ -164,6 +165,13 @@ for (const [nom, vue] of [["ordinateur", { viewport: { width: 1440, height: 1000
     if (ecran === "confidentialite") await page.getByText(titre).first().evaluate(el => el.scrollIntoView());
     const plein = !bilan && ecran !== "confidentialite" && ecran !== "fiche" && ecran !== "recherche" && ecran !== "tarifs";
     const f = `${SORTIE}/${ecran}-${nom}.png`;
+    if (["premierpas", "bureau", "activite", "ads", "decouvrir", "fiche", "transfert"].includes(ecran)) {
+      const excedent = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      if (excedent > 1) {
+        console.error(ecran, nom, "débordement horizontal", excedent);
+        process.exitCode = 1;
+      }
+    }
     await page.screenshot({ path: f, fullPage: plein });
     console.log(ecran, nom, erreurs.length ? `erreurs : ${erreurs.join(" | ")}` : "aucune erreur");
     if (process.env.JOURNAL) { const b64 = (await page.screenshot({ type: "jpeg", quality: 60, fullPage: plein })).toString("base64"); for (let i = 0, n = 0; i < b64.length; i += 4000, n++) console.log(`CAPTURE ${ecran}-${nom} ${String(n).padStart(3, "0")} ${b64.slice(i, i + 4000)}`); }
