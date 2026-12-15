@@ -394,7 +394,7 @@ function DemarrageGratuit({ actuel }) {
       <p className="mt-3 flex flex-wrap items-baseline gap-x-1.5 whitespace-nowrap"><span className="text-[42px] font-medium leading-none tracking-[-.05em] tnum 2xl:text-[54px]">0 €</span><span className="text-[20px] text-white/55">gratuit</span></p>
       <p className="mt-2 text-[13px] text-white/50">Sans carte bancaire</p>
       <p className="mt-4 text-[13.5px] leading-snug text-white/70">Ton projet de base, pour démarrer. Tu passes à une offre payante quand tu veux que Mingoo construise et modifie pour toi.</p>
-      <ul className="mt-5 flex-1 space-y-3.5">{["1 site à partir d'un modèle, à ton nom et à ta couleur", "Tu le modifies toi-même dans l'atelier", "Avec le badge « Built by Bingoo! »"].map((x) => <li key={x} className="flex items-center gap-3 text-[13.5px] text-white/85"><Coche />{x}</li>)}</ul>
+      <ul className="mt-5 flex-1 space-y-3.5">{["Explore les business qui marchent, avec leurs revenus", "L'aperçu de ton idée par Mingoo", "Pour mettre ton SaaS en ligne : dès 9,99 €"].map((x) => <li key={x} className="flex items-center gap-3 text-[13.5px] text-white/85"><Coche />{x}</li>)}</ul>
       <button disabled={actuel} onClick={() => nav("/explorer/idee")} className={BOUTON}>{actuel ? "Ta formule actuelle" : "Commencer gratuitement"}</button>
     </div>
   );

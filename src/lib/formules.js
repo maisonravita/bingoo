@@ -2,11 +2,11 @@
 // Mêmes prix et volumes que le serveur (PLANS, LIMITES et PERIODES_PAR_PLAN dans supabase/functions/_shared/core.ts).
 // Prix TTC, au mois, sans engagement. Volumes provisoires, à valider sur les coûts réels.
 export const OFFRES = [
-  { key: "essai", nom: "Free", prix: "0 €", sous: "Gratuit, sans carte bancaire", points: ["Quelques échanges avec Mingoo chaque mois", "1 site à partir d'un modèle, à ton nom", "Tu le modifies toi-même dans le Studio", "Avec le badge « Built by Bingoo! »"] },
-  { key: "student", nom: "Student Entrepreneur", court: "Student", prix: "9,99 €", sous: "par mois", note: "Avec l'e-mail de ton école ou de ta fac", points: ["1 site, app web ou SaaS en ligne", "30 modifications et 5 vidéos par mois", "Mingoo : stratégie, études de marché, finances", "N'attends pas ton diplôme pour entreprendre"] },
-  { key: "entrepreneur", nom: "Entrepreneur", prix: "19,99 €", sous: "par mois", vedette: true, points: ["Jusqu'à 3 sites, apps web ou SaaS en ligne", "Sur ton nom de domaine, sans le badge", "60 modifications et 10 vidéos par mois", "Mingoo : stratégie, marché, finances, prospection"] },
-  { key: "biz", nom: "Business", prix: "39,99 €", sous: "par mois", points: ["Jusqu'à 5 projets en ligne", "3 membres dans l'équipe", "120 modifications et 25 vidéos par mois", "Plus de capacité de travail pour Mingoo"] },
-  { key: "max", nom: "Max", prix: "99,99 €", sous: "par mois", points: ["Jusqu'à 15 projets en ligne", "10 membres dans l'équipe", "300 modifications et 60 vidéos par mois", "La plus grande capacité de travail"] },
+  { key: "essai", nom: "Free", prix: "0 €", sous: "Gratuit, sans carte bancaire", points: ["Explore les business qui marchent, avec leurs revenus", "L'aperçu de ton idée par Mingoo", "Un aperçu du kit Mingoo Ads", "Pour mettre ton SaaS en ligne : dès 9,99 €"] },
+  { key: "student", nom: "Student Entrepreneur", court: "Student", prix: "9,99 €", sous: "par mois", note: "Avec l'e-mail de ton école ou de ta fac", points: ["1 site, app web ou SaaS en ligne", "30 modifications et 5 vidéos par mois", "1 concurrent suivi, kit pubs sur 1 niche", "Mingoo : stratégie, études de marché, finances"] },
+  { key: "entrepreneur", nom: "Entrepreneur", prix: "19,99 €", sous: "par mois", vedette: true, points: ["Jusqu'à 3 sites, apps web ou SaaS en ligne", "Sur ton nom de domaine, sans le badge", "60 modifications et 10 vidéos par mois", "5 concurrents suivis, kit pubs sur 3 niches"] },
+  { key: "biz", nom: "Business", prix: "39,99 €", sous: "par mois", points: ["Jusqu'à 5 projets en ligne", "3 membres dans l'équipe", "120 modifications et 25 vidéos par mois", "15 concurrents suivis, kit pubs sur toutes tes niches"] },
+  { key: "max", nom: "Max", prix: "99,99 €", sous: "par mois", points: ["Jusqu'à 15 projets en ligne", "10 membres dans l'équipe", "300 modifications et 60 vidéos par mois", "Concurrents suivis sans limite, kit pubs sur toutes tes niches"] },
 ];
 export const OFFRES_PAYANTES = OFFRES.filter((o) => o.key !== "essai");
 /** Formules payantes (anciennes comprises, gardées pour leurs abonnés) */
