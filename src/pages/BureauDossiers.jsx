@@ -20,7 +20,7 @@ export default function BureauDossiers({ workspace, fond, debutant, projets, pro
       setErreur(false);
       try {
         const { data, error } = await supabase.from("dossiers_projet")
-          .select("id,origine,reference,concept,clientele,fonctionnalites,ecrans,tarifs,differenciation,created_at")
+          .select("id,origine,reference,concept,clientele,fonctionnalites,ecrans,tarifs,differenciation,app_id,created_at,maj")
           .eq("workspace_id", workspace).order("created_at", { ascending: false }).limit(50);
         if (error) throw error;
         if (actif) setRows(data ?? []);
@@ -31,6 +31,32 @@ export default function BureauDossiers({ workspace, fond, debutant, projets, pro
   // Compte tout neuf sans dossier : les premiers pas de Mingoo (Bureau habituel) restent l'accueil
   useEffect(() => { if (debutant && rows?.length === 0) outils(); }, [debutant, rows]); // eslint-disable-line react-hooks/exhaustive-deps
   const dossier = rows?.find(d => d.id === id) || rows?.[0];
+  // Mémoire du projet (décisions notées par l'IA du membre ou par lui) et SaaS rattaché au dossier
+  const [memoire, setMemoire] = useState({ pour: null, decisions: [], saas: null });
+  const [note, setNote] = useState(""), [envoi, setEnvoi] = useState(false), [noteErreur, setNoteErreur] = useState(false);
+  useEffect(() => {
+    if (!dossier) return;
+    let actif = true;
+    (async () => {
+      const [{ data: decisions }, { data: saas }] = await Promise.all([
+        supabase.from("dossier_decisions").select("id,texte,auteur,created_at").eq("dossier_id", dossier.id).order("created_at", { ascending: false }).limit(30),
+        dossier.app_id ? supabase.from("saas_apps").select("id,slug,statut,etape,spec,brouillon,domaine,domaine_statut").eq("id", dossier.app_id).maybeSingle() : Promise.resolve({ data: null }),
+      ]);
+      if (actif) setMemoire({ pour: dossier.id, decisions: decisions ?? [], saas: saas ?? null });
+    })();
+    return () => { actif = false; };
+  }, [dossier?.id, dossier?.app_id, essai]); // eslint-disable-line react-hooks/exhaustive-deps
+  const noter = async () => {
+    const texte = note.trim(); if (texte.length < 3 || !dossier) return;
+    setEnvoi(true); setNoteErreur(false);
+    const { error } = await supabase.from("dossier_decisions").insert({ dossier_id: dossier.id, workspace_id: workspace, texte: texte.slice(0, 1000), auteur: "membre" });
+    setEnvoi(false);
+    if (error) return setNoteErreur(true);
+    setNote(""); setEssai(e => e + 1);
+  };
+  const saas = memoire.pour === dossier?.id ? memoire.saas : null;
+  const nomSaas = saas ? (saas.spec ?? saas.brouillon)?.nom || "Mon SaaS" : null;
+  const lienSaas = saas ? (saas.domaine && saas.domaine_statut === "ok" ? `https://${saas.domaine}/` : `${window.location.origin}${window.location.pathname}#/app/${saas.slug}`) : null;
   const titre = d => d.reference || d.concept.slice(0, 60);
   return <div className="min-h-full overflow-y-auto px-4 py-6 sm:py-8" style={{ background: fond }}>
     <main className="mx-auto max-w-3xl space-y-4">
@@ -48,8 +74,26 @@ export default function BureauDossiers({ workspace, fond, debutant, projets, pro
           <p className="text-sm text-slate-600">{dossier.origine === "lens" ? "Business Lens" : "Explorer"} · enregistré le {new Date(dossier.created_at).toLocaleDateString("fr-FR")}</p>
           <p className="my-4 whitespace-pre-wrap">{dossier.concept}</p>
           <dl className="mb-5 grid gap-3 sm:grid-cols-2">{Object.entries(rubriques).map(([k, label]) => <div key={k}><dt className="font-semibold">{label}</dt><dd className={"whitespace-pre-wrap " + (dossier[k] ? "" : "text-slate-400")}>{dossier[k] || "À préciser"}</dd></div>)}</dl>
-          <Link className={action} to={"/explorer/connecteur?dossier=" + encodeURIComponent(dossier.id)}>Reprendre ce dossier avec mon IA</Link>
-          <p className="mt-3 text-sm text-slate-600">Le rattachement à un SaaS et le suivi de ses revenus, clients, publicités et concurrents arrivent bientôt.</p>
+          <div className="mb-5 rounded-2xl bg-[#EEF4FF] p-4">
+            <p className="text-sm font-semibold uppercase tracking-wide text-[#1765E8]">Mon SaaS</p>
+            {saas ? <>
+              <p className="mt-1 text-[17px] font-semibold">{nomSaas} · {saas.statut === "pret" ? "en ligne" : "en construction"}</p>
+              {saas.statut === "pret" ? <a className="text-[15px] font-semibold text-[#1765E8] underline" href={lienSaas} target="_blank" rel="noopener noreferrer">Ouvrir mon SaaS</a> : <p className="text-[15px] text-slate-600">{saas.etape || "Écriture des écrans en cours"}</p>}
+            </> : <p className="mt-1 text-[15px] text-slate-700">Pas encore construit. Ton IA le crée à partir de ce dossier et il s'affichera ici.</p>}
+          </div>
+          <Link className={action} to={"/explorer/connecteur?dossier=" + encodeURIComponent(dossier.id)}>{saas ? "Continuer avec mon IA" : "Reprendre ce dossier avec mon IA"}</Link>
+          <div className="mt-6 border-t border-slate-200 pt-5">
+            <h3 className="text-lg font-semibold">Décisions du projet</h3>
+            <p className="text-sm text-slate-600">Ta mémoire de projet : Claude, ChatGPT ou toute autre IA la relit avant de continuer.</p>
+            {memoire.pour === dossier.id && memoire.decisions.length > 0 ? <ul className="mt-3 space-y-2">{memoire.decisions.map(x => <li key={x.id} className="rounded-xl bg-slate-50 px-3 py-2 text-[15px]"><span className="whitespace-pre-wrap">{x.texte}</span><span className="block text-xs text-slate-500">{x.auteur === "ia" ? "Notée par ton IA" : "Notée par toi"} · {new Date(x.created_at).toLocaleDateString("fr-FR")}</span></li>)}</ul>
+              : <p className="mt-3 text-[15px] text-slate-500">Aucune décision notée pour l'instant.</p>}
+            <form className="mt-3 flex flex-col gap-2 sm:flex-row" onSubmit={e => { e.preventDefault(); noter(); }}>
+              <input value={note} onChange={e => setNote(e.target.value)} maxLength={1000} placeholder="Ex. : prix de lancement à 29 € par mois" aria-label="Nouvelle décision" className="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2" />
+              <button disabled={envoi || note.trim().length < 3} className="rounded-xl bg-white px-4 py-2 font-semibold text-[#0B1B33] ring-1 ring-slate-300 disabled:opacity-50">{envoi ? "Enregistrement…" : "Noter"}</button>
+            </form>
+            {noteErreur && <p role="alert" className="mt-2 text-sm text-red-700">Décision non enregistrée. Réessaie.</p>}
+          </div>
+          <p className="mt-4 text-sm text-slate-600">Le suivi des revenus, clients, publicités et concurrents de ton SaaS arrive bientôt.</p>
         </section>}
       <section className={panneau}>
         <h2 className="mb-4 text-xl font-semibold">{rows?.length === 0 ? "Trouve ton premier business" : "Découvrir un autre business"}</h2>

@@ -16,10 +16,12 @@ const snake = (x: unknown, d: string) => String(x ?? "").normalize("NFD").replac
 export const OUTILS_CONSTRUIRE = [
   { name: "mes_dossiers", description: "Liste les dossiers de projet du membre (créés depuis l'Explorer ou Business Lens) pour reprendre un projet. Sans argument.", inputSchema: { type: "object", properties: {} } },
   { name: "ouvrir_dossier", description: "Ouvre un dossier de projet (concept, clientèle, fonctionnalités, écrans, tarifs, différenciation) avant de préparer ou reprendre la construction.", inputSchema: { type: "object", properties: { dossier_id: { type: "string" } }, required: ["dossier_id"] } },
+  { name: "mettre_a_jour_dossier", description: "Complète ou corrige un dossier de projet du membre (clientèle, fonctionnalités, écrans, tarifs, différenciation) au fil de la conversation, pour que toute autre IA reprenne exactement où vous en êtes. N'envoie que les champs qui changent.", inputSchema: { type: "object", properties: { dossier_id: { type: "string" }, clientele: { type: "string" }, fonctionnalites: { type: "string" }, ecrans: { type: "string" }, tarifs: { type: "string" }, differenciation: { type: "string" } }, required: ["dossier_id"] } },
+  { name: "noter_decision", description: "Enregistre dans le dossier une décision prise avec le membre (choix de nom, d'écran, de prix, de cible…), en une phrase claire. À appeler à chaque décision : c'est la mémoire du projet, relue par ouvrir_dossier même si le membre change d'IA.", inputSchema: { type: "object", properties: { dossier_id: { type: "string" }, decision: { type: "string" } }, required: ["dossier_id", "decision"] } },
   { name: "guide_construction", description: "À lire EN PREMIER avant de construire un SaaS avec Bingoo! : la marche à suivre, le format du SaaS, les 12 familles de logiciels et leurs règles d'interface, le kit de composants (ui.*, useCollection, email, pdf, ia…) et les règles de qualité. Sans argument.", inputSchema: { type: "object", properties: {} } },
   { name: "preparer_saas", description: "Le dossier pour lancer sa propre version d'un SaaS du catalogue Bingoo! : ce que fait le produit d'origine, ses fonctions relevées sur ses pages publiques, ses prix, sa famille probable et le guide de cette famille. À appeler après avoir choisi un SaaS (chercher_saas, fiche_saas).", inputSchema: { type: "object", properties: { saas_id: { type: "string", description: "Identifiant du SaaS d'origine (champ id de chercher_saas) ou adresse de son site (ex. notion.so)" } }, required: ["saas_id"] } },
   { name: "creer_saas", description: "Crée le SaaS du membre dans Bingoo! (brouillon hébergé) : nom ORIGINAL, accroche, famille, couleur, collections de données, écrans et pages publiques. Compte comme une construction de l'abonnement. Ensuite, écrire chaque écran avec ecrire_ecran : le SaaS se met en ligne tout seul quand le dernier écran est écrit.", inputSchema: { type: "object", properties: {
-    saas_id: { type: "string", description: "SaaS d'origine (facultatif)" }, nom: { type: "string", description: "Nom original, jamais celui du produit d'origine" }, pitch: { type: "string" }, cible: { type: "string" }, slogan: { type: "string" },
+    saas_id: { type: "string", description: "SaaS d'origine (facultatif)" }, dossier_id: { type: "string", description: "Dossier de projet d'où vient ce SaaS (facultatif, voir ouvrir_dossier) : le SaaS y sera rattaché" }, nom: { type: "string", description: "Nom original, jamais celui du produit d'origine" }, pitch: { type: "string" }, cible: { type: "string" }, slogan: { type: "string" },
     famille: { type: "string", enum: Object.keys(FAMILLES) }, couleur: { type: "string", description: "#xxxxxx, assez foncée pour du texte blanc" },
     style: { type: "string", enum: ["moderne", "doux", "sombre", "editorial", "vif", "rond", "tech", "elegant", "sport", "geometrique"] },
     formules: { type: "array", items: { type: "object", properties: { nom: { type: "string" }, prix: { type: "number" }, pour: { type: "string" }, inclus: { type: "array", items: { type: "string" } } } } },
@@ -106,14 +108,39 @@ const colDe = (c: any, i: number) => ({
 });
 
 export async function appelerConstruire(wsId: string, nom: string, a: any) {
-  if (nom === "mes_dossiers" || nom === "ouvrir_dossier") {
+  if (nom === "mes_dossiers" || nom === "ouvrir_dossier" || nom === "mettre_a_jour_dossier" || nom === "noter_decision") {
     const liste = nom === "mes_dossiers";
     if (!liste && !/^[0-9a-f-]{36}$/i.test(String(a?.dossier_id ?? ""))) throw new Error("Identifiant de dossier invalide.");
-    const requete = admin.from("dossiers_projet").select(liste ? "id, origine, reference, concept, created_at" : "*").eq("workspace_id", wsId);
-    const { data, error } = liste ? await requete.order("created_at", { ascending: false }).limit(50) : await requete.eq("id", a.dossier_id).maybeSingle();
+    if (liste) {
+      const { data, error } = await admin.from("dossiers_projet").select("id, origine, reference, concept, app_id, created_at, maj").eq("workspace_id", wsId).order("created_at", { ascending: false }).limit(50);
+      if (error) throw new Error("Impossible de lire les dossiers de cet espace.");
+      return { dossiers: data ?? [] };
+    }
+    const { data: d, error } = await admin.from("dossiers_projet").select("*").eq("workspace_id", wsId).eq("id", a.dossier_id).maybeSingle();
     if (error) throw new Error("Impossible de lire les dossiers de cet espace.");
-    if (!liste && !data) throw new Error("Ce dossier n'existe pas dans ton espace.");
-    return liste ? { dossiers: data ?? [] } : data;
+    if (!d) throw new Error("Ce dossier n'existe pas dans ton espace.");
+    if (nom === "mettre_a_jour_dossier") {
+      const champs = Object.fromEntries(["clientele", "fonctionnalites", "ecrans", "tarifs", "differenciation"].filter((k) => typeof a?.[k] === "string").map((k) => [k, String(a[k]).trim().slice(0, 4000)]));
+      if (!Object.keys(champs).length) throw new Error("Rien à mettre à jour : envoie au moins un champ (clientele, fonctionnalites, ecrans, tarifs, differenciation).");
+      const { error: e } = await admin.from("dossiers_projet").update({ ...champs, maj: new Date().toISOString() }).eq("id", d.id).eq("workspace_id", wsId);
+      if (e) throw new Error("Mise à jour impossible.");
+      return { ok: true, mis_a_jour: Object.keys(champs) };
+    }
+    if (nom === "noter_decision") {
+      const texte = String(a?.decision ?? "").trim().slice(0, 1000);
+      if (texte.length < 3) throw new Error("Décris la décision en une phrase.");
+      const { error: e } = await admin.from("dossier_decisions").insert({ dossier_id: d.id, workspace_id: wsId, texte, auteur: "ia" });
+      if (e) throw new Error("Décision non enregistrée.");
+      await admin.from("dossiers_projet").update({ maj: new Date().toISOString() }).eq("id", d.id);
+      return { ok: true, decision: texte };
+    }
+    // ouvrir_dossier : le dossier, ses décisions (plus récentes d'abord) et le SaaS qui y est rattaché
+    const [{ data: dec }, { data: app }] = await Promise.all([
+      admin.from("dossier_decisions").select("texte, auteur, created_at").eq("dossier_id", d.id).order("created_at", { ascending: false }).limit(50),
+      d.app_id ? admin.from("saas_apps").select("id, slug, statut, etape, spec, brouillon").eq("id", d.app_id).eq("workspace_id", wsId).maybeSingle() : Promise.resolve({ data: null }),
+    ]);
+    const saas = app ? { app_id: (app as any).id, nom: ((app as any).spec ?? (app as any).brouillon)?.nom ?? null, statut: (app as any).statut, etape: (app as any).etape, adresse: (app as any).statut === "pret" ? adresse((app as any).slug) : null } : null;
+    return { ...d, decisions: dec ?? [], saas, a_faire: saas ? "Reprends ce SaaS avec voir_saas et modifier_saas ; note chaque nouvelle décision avec noter_decision." : "Propose la conception, puis creer_saas avec ce dossier_id ; note chaque décision avec noter_decision et complète le dossier avec mettre_a_jour_dossier." };
   }
   if (nom === "guide_construction") return { guide: GUIDE() };
 
@@ -181,7 +208,12 @@ export async function appelerConstruire(wsId: string, nom: string, a: any) {
     if (e1) throw new Error("Création impossible : " + e1.message);
     const { data: app, error: e2 } = await admin.from("saas_apps").insert({ projet_id: pr!.id, workspace_id: wsId, slug: nouveauSlug(nomSaas), statut: "en_cours", brouillon: spec, etape: `Écriture des écrans (0/${ecrans.length})` }).select("id, slug").single();
     if (e2) throw new Error("Création impossible : " + e2.message);
-    return { app_id: app!.id, adresse_future: adresse(app!.slug), famille, a_ecrire: ecrans.map((e) => ({ ecran_id: e.id, titre: e.titre, public: !!e.public, ...(e.public ? { lecture: e.lecture, ecriture: e.ecriture } : {}) })), suite: "Écris chaque écran avec ecrire_ecran (une fonction Ecran, voir guide_construction). Le SaaS se met en ligne quand le dernier est écrit." };
+    let dossierLie = false;
+    if (/^[0-9a-f-]{36}$/i.test(String(a?.dossier_id ?? ""))) {
+      const { data: lie } = await admin.from("dossiers_projet").update({ app_id: app!.id, maj: new Date().toISOString() }).eq("id", a.dossier_id).eq("workspace_id", wsId).select("id");
+      dossierLie = !!lie?.length;
+    }
+    return { ...(a?.dossier_id ? { dossier_rattache: dossierLie } : {}), app_id: app!.id, adresse_future: adresse(app!.slug), famille, a_ecrire: ecrans.map((e) => ({ ecran_id: e.id, titre: e.titre, public: !!e.public, ...(e.public ? { lecture: e.lecture, ecriture: e.ecriture } : {}) })), suite: "Écris chaque écran avec ecrire_ecran (une fonction Ecran, voir guide_construction). Le SaaS se met en ligne quand le dernier est écrit." };
   }
 
   if (nom === "ecrire_ecran") {

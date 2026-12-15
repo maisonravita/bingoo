@@ -68,7 +68,7 @@ const base = "https://www.bingoo.fr/mcp"; // www : bingoo.fr redirige, et une re
   const id = cible.trim().length >= 3 ? cible.trim() : idDepuis;
   const nom = cible.trim().length >= 3 ? cible.trim() : depuis?.get("nom") || idDepuis;
   const dossier = depuis?.get("dossier") || new URLSearchParams(window.location.hash.split("?")[1] || "").get("dossier");
-  const demande = dossier ? `Ouvre mon dossier Bingoo! ${dossier} avec ouvrir_dossier. Reprends son concept, ses écrans et mes décisions, puis propose la prochaine étape.` : id ? `Avec Bingoo!, prépare le SaaS ${id}${nom && nom !== id ? ` (${nom})` : ""} avec preparer_saas, lis guide_construction, puis construis MA propre version : un nom et une identité originaux, mais la même logique, les mêmes parcours et les mêmes interactions que ${nom}. Propose-moi d'abord ta conception (nom, écrans, données), puis crée-la et écris chaque écran jusqu'à la mise en ligne.` : "";
+  const demande = dossier ? `Ouvre mon dossier Bingoo! ${dossier} avec ouvrir_dossier. Reprends son concept, ses écrans, mes décisions et le SaaS déjà construit, puis propose la prochaine étape. Note chaque décision avec noter_decision.` : id ? `Avec Bingoo!, prépare le SaaS ${id}${nom && nom !== id ? ` (${nom})` : ""} avec preparer_saas, lis guide_construction, puis construis MA propre version : un nom et une identité originaux, mais la même logique, les mêmes parcours et les mêmes interactions que ${nom}. Propose-moi d'abord ta conception (nom, écrans, données), puis crée-la et écris chaque écran jusqu'à la mise en ligne.` : "";
 
   const actives = (cles ?? []).filter((k) => !k.revoquee);
   const aCle = !!nouvelle || actives.length > 0;
