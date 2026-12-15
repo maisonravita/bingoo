@@ -25,6 +25,7 @@ import { Conditions, Confidentialite, legalReady, MentionsLegales, Opposition } 
 import { supabase } from "./lib/supabase";
 import { charger } from "./lib/charger";
 import { EntreeInvite, EspaceInvite, EspaceDepart, departEnAttente, estInvite } from "./lib/invite";
+import { lireDepartV7 } from "./lib/entreeV7";
 
 function Gate() {
   const { session, list, ws } = useWs();
@@ -71,6 +72,11 @@ function Gate() {
   // Compte créé juste après avoir écrit une idée ou une adresse sur l'accueil : on file droit à la construction
   if ((!ws || !ws.onboarded) && departEnAttente()) return <EspaceDepart vers={departEnAttente()} />;
   if (!ws || !ws.onboarded) return <Bienvenue key={session.user.id} />;
+  // Le lien de confirmation par e-mail peut revenir sur l'accueil même pour un compte
+  // déjà préparé. Reprendre uniquement une entrée V7 valide et encore en attente.
+  if (!estInvite(session) && ["/", "/connexion"].includes(loc.pathname)) {
+    try { const depart = lireDepartV7(localStorage); if (depart) return <Navigate to={depart.vers} replace />; } catch { /* stockage indisponible */ }
+  }
   return (
     <Layout>
       <ErrorBoundary resetKey={loc.pathname}>

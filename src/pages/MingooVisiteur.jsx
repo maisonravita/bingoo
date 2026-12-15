@@ -5,10 +5,9 @@ import CompanyLogo from "../components/CompanyLogo";
 import { resumeFr } from "../lib/angle";
 import Logo from "../components/Logo";
 import GrilleOffres from "../components/GrilleOffres";
+import { CLE_DEPART_V7, CLE_CHAT_VISITEUR, intentionV7, preparerEntreeV7, enregistrerEntreeV7, VERS_EXPLORER } from "../lib/entreeV7";
 
-// Accueil public V7. Le message reste en attente jusqu'à la création du compte :
-// aucune génération ni analyse payante depuis cette page.
-export const CLE_ATTENTE = "bingoo-mingoo-attente";
+// Accueil public V7 : la saisie est conservée jusqu’au compte, sans analyse automatique.
 // Les deux fonds historiques de Bingoo!, enregistrés localement pour un premier affichage fiable.
 const CIEL = "linear-gradient(180deg,rgba(11,27,51,.34) 0%,rgba(11,27,51,.38) 65%,rgba(11,27,51,.12) 100%), url(/accueil/ciel-v7.webp) center 40% / cover, #1765A9";
 const NUAGES = "linear-gradient(rgba(246,250,255,.5), rgba(246,250,255,.5)), url(/accueil/nuages-v7.webp) center / cover no-repeat fixed, #EEF5FC";
@@ -35,6 +34,8 @@ export default function MingooVisiteur() {
   const nav = useNavigate();
   const { search } = useLocation();
   const [saisie, setSaisie] = useState("");
+  const [choix, setChoix] = useState(null);
+  const modeEntree = choix ?? intentionV7(saisie);
   const [offres, setOffres] = useState(() => new URLSearchParams(search).get("offres") === "1");
   const [occupe, setOccupe] = useState(false);
   const [erreur, setErreur] = useState("");
@@ -57,12 +58,17 @@ export default function MingooVisiteur() {
     }, () => {});
     return () => { actif = false; };
   }, []);
-  const connexion = async (mode, vers) => {
+  const connexion = async (mode, vers, entree = null) => {
     // Explorer et le connecteur demandent un vrai compte (l'invité serait renvoyé vers le Studio).
     try {
       if (mode === "login" || vers) localStorage.setItem("bingoo-connexion", "1");
-      if (vers && vers !== "/explorer/mingoo") localStorage.setItem("bingoo-depart", JSON.stringify({ vers, at: Date.now() }));
-    } catch { /* stockage indisponible */ }
+      if (entree) enregistrerEntreeV7(localStorage, entree);
+      else {
+        if (vers) localStorage.setItem(CLE_DEPART_V7, JSON.stringify({ vers, at: Date.now() }));
+        else localStorage.removeItem(CLE_DEPART_V7);
+        localStorage.removeItem(CLE_CHAT_VISITEUR);
+      }
+    } catch { if (entree) { setErreur("Ton navigateur empêche de garder ta saisie. Autorise le stockage local avant de continuer."); return; } }
     const { error } = await supabase.auth.signOut();
     if (error && error.name !== "AuthSessionMissingError") throw error;
     nav(vers ?? (mode === "login" ? "/connexion?mode=login" : "/connexion"));
@@ -74,16 +80,15 @@ export default function MingooVisiteur() {
     finally { enCours.current = false; setOccupe(false); }
   };
   const envoyer = () => {
-    const t = saisie.trim();
-    if (!t) return;
-    lancer(async () => {
-      try { localStorage.setItem(CLE_ATTENTE, JSON.stringify({ texte: t.slice(0, 8000), at: Date.now() })); }
-      catch { setErreur("Ton navigateur empêche de garder ton idée. Autorise le stockage local avant de continuer."); return; }
-      await connexion("signup", "/explorer/mingoo");
-    });
+    const p = preparerEntreeV7(saisie, modeEntree);
+    if (p.erreur) { setErreur(p.erreur); return; }
+    lancer(() => connexion("signup", p.vers, p));
   };
-  const explorer = () => lancer(() => connexion("signup", "/explorer/decouvrir"));
-  const amorcer = (texte) => { setSaisie(texte); zone.current?.focus(); zone.current?.scrollIntoView({ block: "center" }); };
+  const explorer = () => lancer(() => connexion("signup", VERS_EXPLORER, preparerEntreeV7("", "inspiration")));
+  const amorcer = (texte) => { setChoix(null); setSaisie(texte); setErreur(""); zone.current?.focus(); zone.current?.scrollIntoView({ block: "center" }); };
+  const modes = [["idee", "Mon idée"], ["adresse", "Un SaaS"], ["inspiration", "Inspire-moi"]];
+  const placeholder = choix === "adresse" ? "Ex. redak.io" : choix === "inspiration" ? "Ex. Des idées pour les indépendants…" : "Décris ton idée ou colle le lien d’un SaaS…";
+  const action = modeEntree === "adresse" ? "Voir la fiche" : modeEntree === "inspiration" ? (saisie.trim() ? "Trouver des idées" : "Découvrir les idées") : "Commencer";
   return (
     <div className="min-h-screen text-[#0B1B33]" style={{ background: NUAGES }}>
       <main className="mx-auto max-w-[1440px] px-3 pt-3 sm:px-5 sm:pt-5">
@@ -108,10 +113,12 @@ export default function MingooVisiteur() {
             <p className="mx-auto mt-5 max-w-[720px] text-[16px] leading-[1.6] text-white sm:mt-6 sm:text-[19px]">Trouve ton idée, construis ta version avec ChatGPT ou Claude — ou bientôt avec Bingoo! — puis prépare tes publicités pour la faire connaître.</p>
             <form onSubmit={(e) => { e.preventDefault(); envoyer(); }} className="mt-6 w-full max-w-[740px] rounded-[23px] border border-white/70 bg-white p-3 text-left text-[#0B1B33] shadow-[0_22px_60px_-24px_rgba(0,20,60,.75)] focus-within:ring-4 focus-within:ring-white/40 sm:mt-8 sm:p-4">
               <label htmlFor="idee-v7" className="sr-only">Ton idée ou le lien d’un SaaS</label>
-              <textarea id="idee-v7" ref={zone} value={saisie} onChange={(e) => setSaisie(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); envoyer(); } }} rows={2} maxLength={8000} placeholder="Décris ton idée ou colle le lien d’un SaaS…" className="block min-h-[72px] max-h-[200px] w-full resize-none border-0 bg-transparent px-2 py-2 text-[16px] leading-relaxed outline-none ring-0 placeholder:text-[#627389] focus:ring-0 focus-visible:outline-none sm:text-[18px]" />
+              <textarea id="idee-v7" ref={zone} value={saisie} onChange={(e) => { setSaisie(e.target.value); setErreur(""); }} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); envoyer(); } }} rows={2} maxLength={8000} placeholder={placeholder} className="block min-h-[72px] max-h-[200px] w-full resize-none border-0 bg-transparent px-2 py-2 text-[16px] leading-relaxed outline-none ring-0 placeholder:text-[#627389] focus:ring-0 focus-visible:outline-none sm:text-[18px]" />
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5EDF5] pt-3">
-                <button type="button" onClick={() => amorcer(SUGGESTIONS[0])} className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 py-2 text-[14px] font-semibold text-[#43546C] hover:bg-[#EEF5FC]"><Ico d={I.idee} /> Inspire-moi</button>
-                <button type="submit" disabled={occupe || !saisie.trim()} className={CTA}>Commencer <Ico d={I.fleche} /></button>
+                <div role="group" aria-label="Ton point de départ" className="flex w-full flex-wrap justify-between gap-1 sm:w-auto sm:justify-start">
+                  {modes.map(([id, label]) => <button key={id} type="button" aria-pressed={modeEntree === id} onClick={() => { setChoix(id); setErreur(""); zone.current?.focus(); }} className={`min-h-11 rounded-full px-2.5 py-2 text-[13px] font-semibold transition sm:px-3 sm:text-[14px] ${modeEntree === id ? "bg-[#E8F3FF] text-[#0B579B] ring-1 ring-inset ring-[#1765A9]/30" : "text-[#43546C] hover:bg-[#EEF5FC]"}`}>{label}</button>)}
+                </div>
+                <button type="submit" disabled={occupe || (!saisie.trim() && modeEntree !== "inspiration")} className={CTA + " w-full sm:w-auto"}>{action} <Ico d={I.fleche} /></button>
               </div>
             </form>
             {erreur && <p role="alert" className="mt-3 rounded-xl bg-white px-4 py-2 text-[14px] text-red-800">{erreur}</p>}
@@ -119,7 +126,7 @@ export default function MingooVisiteur() {
             <div className="mt-4 hidden flex-wrap items-center justify-center gap-2 sm:flex" aria-label="Exemples d’idées">
               {SUGGESTIONS.map((s) => <button key={s} type="button" onClick={() => amorcer(s)} className="rounded-full border border-white/35 bg-[#0B1B33]/30 px-3 py-2 text-[12.5px] font-medium text-white hover:bg-[#0B1B33]/55 sm:text-[13px]">{s}</button>)}
             </div>
-            <p className="mt-3 rounded-xl bg-[#0B1B33]/35 px-3 py-1.5 text-[13px] text-white">Ton idée est gardée avant l’inscription. Explorer demande un compte gratuit.</p>
+            <p className="mt-3 rounded-xl bg-[#0B1B33]/35 px-3 py-1.5 text-[13px] text-white">Ton point de départ est gardé avant l’inscription. Explorer demande un compte gratuit.</p>
 
           </div>
         </section>

@@ -1,3 +1,4 @@
+import { consommerEntreeV7, VERS_IDEE } from "../lib/entreeV7";
 import {consume} from "../lib/transfertV3.js";
 import {useLocation} from "react-router-dom";
 import {scopeFor} from "../lib/briefExplorer.js";
@@ -160,6 +161,7 @@ export default function Mingoo() {
   const [fil, setFil] = useState([]);
   const [chargement, setChargement] = useState(false);
   const [saisie, setSaisie] = useState("");
+  const [repriseV7, setRepriseV7] = useState(false);
   const [busy, setBusy] = useState(false);
   const [edition, setEdition] = useState(null); // { id, texte }
   const [pj, setPj] = useState([]); // pièces jointes en préparation
@@ -265,7 +267,7 @@ export default function Mingoo() {
   const dernierAssistant = [...fil].reverse().find((m) => m.role === "assistant" && !m.encours);
   const aLire = dernierAssistant && dernierAssistant.statut !== "error" ? dernierAssistant : null;
   const vide = !convId && !fil.length;
-  // Message écrit avant l'inscription (page visiteur) : envoyé une seule fois, dès l'arrivée dans l'espace
+  // Entrée V7 : brouillon modifiable après inscription. Les anciens transferts explicites restent inchangés.
   const route=useLocation().state;
   const explorer=route?.explorer===true;
   const envoyerRef = useRef(envoyer); envoyerRef.current = envoyer;
@@ -273,7 +275,11 @@ export default function Mingoo() {
     if (convId) return;
     try {
       const scope=scopeFor(ws?.id,session?.user?.id);
-      if ((explorer || route?.transferId) && !scope) return;
+      if (!scope) return;
+      if (!explorer && !route?.transferId) {
+        const entree = consommerEntreeV7(localStorage, VERS_IDEE);
+        if (entree) { setSaisie(entree.texte); setRepriseV7(true); return; }
+      }
       const storage=explorer?sessionStorage:localStorage;
       const key=explorer?scope+"chat":"bingoo-mingoo-attente";
       const x=route?.transferId?consume(sessionStorage,scope,"chat",route.transferId):JSON.parse(storage.getItem(key)??"null");
@@ -281,7 +287,8 @@ export default function Mingoo() {
       const pieces = Array.isArray(x?.pieces) ? x.pieces.filter((p) => p?.path).slice(0, 4) : [];
       if ((x?.texte || pieces.length) && Date.now() - Number(x.at ?? 0) < 2 * 864e5) {
         // Bureau (13 déc. 2026) : fichiers et images de référence déjà envoyés, joints au premier message
-        if (pieces.length) { setPj(pieces.map((p) => ({ ...p, cle: p.path, statut: "ok" }))); setTimeout(() => envoyerRef.current(x.texte ?? ""), 60); }
+        if (x.brouillon === true && !pieces.length) { setSaisie(x.texte); setRepriseV7(true); }
+        else if (pieces.length) { setPj(pieces.map((p) => ({ ...p, cle: p.path, statut: "ok" }))); setTimeout(() => envoyerRef.current(x.texte ?? ""), 60); }
         else envoyerRef.current(x.texte);
       }
     } catch { /* stockage indisponible */ }
@@ -304,15 +311,15 @@ export default function Mingoo() {
       <textarea ref={zone} value={saisie} onChange={(e) => setSaisie(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); envoyer(); } }}
         rows={1} maxLength={8000} placeholder="Demandez n'importe quoi à Mingoo..." aria-label="Message à Mingoo" autoFocus
         className="block max-h-[200px] min-h-[48px] w-full resize-none border-0 bg-transparent px-3 py-3 text-[16px] leading-snug shadow-none outline-none ring-0 placeholder:text-[#9A9A9A] focus:border-0 focus:outline-none focus:ring-0 focus-visible:outline-none" />
-      <div className="flex items-end justify-between gap-2 px-1">
+      <div className="flex flex-wrap items-end gap-2 px-1">
         <input ref={fichier} type="file" multiple accept={ACCEPT} className="hidden" onChange={(e) => { if (e.target.files?.length) ajouterFichiers(e.target.files); e.target.value = ""; }} />
         <button type="button" onClick={() => fichier.current?.click()} aria-label="Joindre des fichiers (images, PDF, Word, Excel, texte)" title="Joindre des fichiers" className="mb-1 grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[#E0E0E0] text-[20px] leading-none text-[#3D3D3D] hover:bg-[#F3F3F3]">+</button>
-        <button type="button" onClick={() => setProfonde(!profonde)} aria-pressed={profonde} title="Plusieurs sources croisées, chiffres datés, rapport structuré" className={`mb-1 shrink-0 rounded-full border px-3 py-1.5 text-[12.5px] font-medium transition ${profonde ? "border-[#1765E8] bg-[#EEF4FF] text-[#1765E8]" : "border-[#E0E0E0] text-[#4A4A4A] hover:bg-[#F3F3F3]"}`}>Recherche approfondie</button>
+        <button type="button" onClick={() => setProfonde(!profonde)} aria-pressed={profonde} aria-label="Recherche approfondie" title="Plusieurs sources croisées, chiffres datés, rapport structuré" className={`mb-1 shrink-0 rounded-full border px-3 py-1.5 text-[12.5px] font-medium transition ${profonde ? "border-[#1765E8] bg-[#EEF4FF] text-[#1765E8]" : "border-[#E0E0E0] text-[#4A4A4A] hover:bg-[#F3F3F3]"}`}><span className="sm:hidden">Approfondir</span><span className="hidden sm:inline">Recherche approfondie</span></button>
         <ConversationVocale envoyer={(t) => envoyerRef.current(t)} occupe={busy} />
-        <div className="min-w-0 flex-1"><VoixStudio dernier={aLire ? { reponse: aLire.text } : null} ajouter={(t) => setSaisie((s) => (s ? s + " " : "") + t)} /></div>
+        <div className="min-w-[48px] flex-1"><VoixStudio dernier={aLire ? { reponse: aLire.text } : null} ajouter={(t) => setSaisie((s) => (s ? s + " " : "") + t)} /></div>
         {busy
-          ? <button type="button" onClick={() => arret.current?.abort()} aria-label="Arrêter la génération" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#1A1A1A] text-white hover:bg-[#333]"><span className="h-3 w-3 rounded-[2px] bg-white" /></button>
-          : <button type="submit" disabled={(!saisie.trim() && !pj.some((p) => p.statut === "ok")) || pj.some((p) => p.statut === "envoi")} aria-label="Envoyer" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#1A1A1A] text-white transition disabled:bg-[#D6D6D6]"><svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 19V5M5 12l7-7 7 7" /></svg></button>}
+          ? <button type="button" onClick={() => arret.current?.abort()} aria-label="Arrêter la génération" className="ml-auto grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#1A1A1A] text-white hover:bg-[#333]"><span className="h-3 w-3 rounded-[2px] bg-white" /></button>
+          : <button type="submit" disabled={(!saisie.trim() && !pj.some((p) => p.statut === "ok")) || pj.some((p) => p.statut === "envoi")} aria-label="Envoyer" className="ml-auto grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#1A1A1A] text-white transition disabled:bg-[#D6D6D6]"><svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 19V5M5 12l7-7 7 7" /></svg></button>}
       </div>
     </form>
   );
@@ -320,12 +327,12 @@ export default function Mingoo() {
   // L'accueil dans le ciel de Bingoo! (mêmes nuages que la page d'accueil publique)
   if (vide) return (
     <div className="flex flex-1 flex-col py-3">
-      <div className="relative flex flex-1 flex-col justify-center overflow-hidden rounded-[22px] px-4 py-14 text-white sm:px-8" style={{ background: "url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/1c733c20-b282-410b-b2f3-73868a74d9ce.jpg) center 40% / cover, #1E7FD6" }}>
+      <div className="relative flex flex-1 flex-col justify-center overflow-hidden rounded-[22px] px-4 py-14 text-white sm:px-8" style={{ background: "linear-gradient(rgba(11,27,51,.34), rgba(11,27,51,.38)), url(/accueil/ciel-v7.webp) center 40% / cover, #1765A9" }}>
         <div className="mx-auto w-full max-w-[760px]">
           <h1 className="hero-in text-center text-[38px] font-medium leading-[1.04] tracking-[-.045em] sm:text-[60px]" style={{ fontFamily: "\"Plus Jakarta Sans\", Geist, system-ui, sans-serif" }}>
-            <span className="block text-white">Donnez vie</span><span className="block text-[#D6ECFF]">à vos ambitions.</span>
+            <span className="block text-white">{repriseV7 ? "Reprenons" : "Donnez vie"}</span><span className="block text-[#D6ECFF]">{repriseV7 ? "ton projet." : "à vos ambitions."}</span>
           </h1>
-          <p className="hero-in mx-auto mt-5 max-w-[560px] text-center text-[16px] leading-[1.5] text-white/90 sm:text-[18px]" style={{ animationDelay: ".1s" }}>Mingoo, votre partenaire IA pour créer, lancer et développer votre business.</p>
+          <p className="hero-in mx-auto mt-5 max-w-[560px] text-center text-[16px] leading-[1.5] text-white/90 sm:text-[18px]" style={{ animationDelay: ".1s" }}>{repriseV7 ? "Relis ou complète ton idée, puis envoie-la à Mingoo quand tu es prêt." : "Mingoo, votre partenaire IA pour créer, lancer et développer votre business."}</p>
           <div className="mt-8 text-left text-[#1A1A1A]">{barre}</div>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             {SUGGESTIONS.map(([label, debut]) => (
