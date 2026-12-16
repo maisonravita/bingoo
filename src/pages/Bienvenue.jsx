@@ -4,6 +4,7 @@ import {fn,supabase} from "../lib/supabase";
 import {useWs} from "../lib/ws";
 import Logo from "../components/Logo";
 import CompanyLogo from "../components/CompanyLogo";
+import CatalogueSaas from "../components/CatalogueSaas";
 import {ArrowRight, ArrowUpRight, BarChart3, Bookmark, Check, Compass, Globe2, Megaphone, Monitor, Search, ShieldCheck, Volume2, VolumeX} from "lucide-react";
 import {scopeFor} from "../lib/briefExplorer";
 import {readSeries,selectCompanies,verifiedValue} from "../lib/onboardingV7";
@@ -209,6 +210,7 @@ function ParcoursV7({onClose,onExplore,onLaunch,workspaceId,userId}) {
       </div>
       {i===0&&<div className="v7-result-media">{safeLink(s.vignette)?<CaptureSite key={s.vignette} src={s.vignette} alt={`Site de ${name(s)}`} fallback={featuredMedia(s)}/>:featuredMedia(s)}</div>}
      </article>)}</div>
+     <CatalogueSaas workspaceId={workspaceId} categorie={category} revenuMin={minUSD} anciennete={ambition==="Un petit SaaS qui monte"?"moins1":""} compact onOpen={openReport} onLaunch={s=>onLaunch({categorie:category,revenu_min:minUSD,item:{domaine:s.domaine,nom:name(s),fait:s.fait,q:[idea,query].filter(Boolean).join(" · ")}})}/>
      <p className="v7-source-note">Les chiffres du catalogue sont exprimés en dollars. Un revenu n’est pas un bénéfice.{selection?.verifiedAt? ` Relevés au ${formatDate(selection.verifiedAt)}.`:""}</p>
      <div className="v7-actions v7-results-actions"><button className="v7-secondary" onClick={onClose}>Ouvrir mon bureau</button>
       {comparison.length>0&&<button className="v7-secondary" disabled={comparison.length<2} onClick={()=>onExplore({categorie:category,revenu_min:minUSD,comparaison:comparison.map(s=>({domaine:s.domaine,nom:name(s)}))})}>Comparer ({comparison.length}/3)</button>}
@@ -295,3 +297,4 @@ export default function Bienvenue(){
  }
  return <><ParcoursV7 workspaceId={workspaceId} userId={session?.user?.id} onClose={()=>finish()} onExplore={finish} onLaunch={finish}/>{error&&<div role="alert" className="fixed bottom-4 left-4 z-[70] rounded-xl bg-white p-4 text-red-700">{error}{!workspaceId&&<button className="ml-3 underline" onClick={()=>{setError("");setRetryWorkspace(n=>n+1)}}>Réessayer</button>}</div>}</>;
 }
+
