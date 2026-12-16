@@ -96,7 +96,7 @@ function ParcoursV7({onClose,onExplore,onLaunch,workspaceId,userId}) {
  },[report,tab,workspaceId,paid]);
  const ring=(enabled=sound)=>{if(!enabled)return;try{const ctx=audio.current??=new AudioContext();ctx.resume().catch(()=>{});const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;o.frequency.value=660;o.connect(g);g.connect(ctx.destination);g.gain.setValueAtTime(.025,t);g.gain.exponentialRampToValueAtTime(.0001,t+.18);o.start(t);o.stop(t+.2)}catch{}};
  useEffect(()=>()=>{audio.current?.close().catch(()=>{})},[]);
- useEffect(()=>{if(!workspaceId)return;let active=true;setMarketError(false);setMarket(null);fn("v/explorer-accueil",{workspace_id:workspaceId,categorie:category||null,revenu_min:goals[goal]||null,objectif:objective(intent),pitch:submittedIdea||null}).then(d=>{if(active)setMarket(d)},()=>{if(active)setMarketError(true)});return()=>{active=false}},[workspaceId,category,goal,intent,submittedIdea]);
+ useEffect(()=>{if(!workspaceId||step>=5)return;let active=true;setMarketError(false);const timer=setTimeout(()=>{fn("v/explorer-accueil",{workspace_id:workspaceId,categorie:category||null,revenu_min:goals[goal]||null,objectif:objective(intent),pitch:submittedIdea||null}).then(d=>{if(active)setMarket(d)},()=>{if(active)setMarketError(true)})},step===1?250:0);return()=>{active=false;clearTimeout(timer)}},[workspaceId,category,goal,intent,submittedIdea,step]);
  const marketCards=selectCompanies(market,{idea:submittedIdea,goal:goals[goal]});
  useEffect(()=>{
   if(step!==5||!workspaceId)return;
