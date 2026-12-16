@@ -244,7 +244,14 @@ N'invente aucun chiffre : si tu ne sais pas, dis-le.`);
 
 function Comparateur({ liste, ws, fermer, ouvrir }) {
   const [fiches, setFiches] = useState(null);
-  useEffect(() => { Promise.all(liste.map((c) => fn("v/explorer-fiche", { workspace_id: ws.id, domaine: c.domaine }).catch(() => ({ ...c, g: c.croissance })))).then(setFiches); }, [liste, ws.id]);
+  useEffect(() => {
+    let vivant = true;
+    setFiches(null);
+    Promise.all(liste.map(c => fn("v/explorer-fiche", { workspace_id: ws.id, domaine: c.domaine })
+      .then(f => f || { ...c, g: c.croissance }, () => ({ ...c, g: c.croissance }))))
+      .then(fiches => { if (vivant) setFiches(fiches); });
+    return () => { vivant = false; };
+  }, [liste, ws.id]);
   const lignes = [
     ["Encaissé sur 30 jours", (f) => dollars(f.revenu_30j)], ["Croissance 30 jours", (f) => (f.g != null ? pct(f.g) : "—")], ["Courbe 30 jours", (f) => <Courbe v={(f.jours ?? []).map((j) => (typeof j === "number" ? j : j.v))} h={36} />],
     ["Sur 12 mois", (f) => (f.revenus?.m12 ? dollars(f.revenus.m12) : "—")], ["Catégorie", (f) => f.categorie ?? "—"], ["Pour qui", (f) => f.pour_qui || f.persona || "—"],
@@ -292,7 +299,17 @@ function ExplorerSession({ scope, ws, user }) {
   const [accueil, setAccueil] = useState(null), [filtres, setFiltres] = useState(() => ({ categorie: decouverte?.categorie || "", pays: "", anciennete: "", revenu_min: decouverte?.revenu_min ? String(decouverte.revenu_min) : "" }));
   const [projet, setProjet] = useState(undefined);
   const [recentes, setRecentes] = useState(() => lire(RECHERCHES, [])), [favoris, setFavoris] = useState(() => lire(FAVORIS, []));
-  const [fiche, setFiche] = useState(null), [aComparer, setAComparer] = useState([]), [comparaison, setComparaison] = useState(false);
+  const [fiche, setFiche] = useState(null);
+  const [aComparer, setAComparer] = useState(() => {
+    const liste = Array.isArray(decouverte?.comparaison) ? decouverte.comparaison : [];
+    const uniques = new Map();
+    for (const carte of liste.slice(0, 3)) {
+      const domaine = domaineV7(carte?.domaine);
+      if (domaine) uniques.set(domaine, { domaine, nom: typeof carte.nom === "string" ? carte.nom.slice(0, 120) : domaine });
+    }
+    return [...uniques.values()];
+  });
+  const [comparaison, setComparaison] = useState(aComparer.length >= 2);
   const t = TYPES.find((x) => x.id === type);
   const actifs = Object.values(filtres).filter(Boolean).length;
 
