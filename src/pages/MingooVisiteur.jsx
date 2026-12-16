@@ -47,8 +47,8 @@ export default function MingooVisiteur() {
       if (actif && !error && Number.isSafeInteger(nombre) && nombre > 0) setNb(nombre);
     }, () => {});
     // Seules les références mises en clair par le serveur peuvent apparaître ici.
-    supabase.rpc("saas_decouvrir").then(({ data, error }) => {
-      if (actif && !error && Array.isArray(data?.clairs)) setRevenus(new Map(data.clairs.filter(s => s?.domaine).map(s => [s.domaine, { label: revenuVerifie(s), courbe: s.succes?.type === "revenu_verifie" ? s.succes.courbe : null }])));
+    supabase.rpc("saas_carrousel_public").then(({ data, error }) => {
+      if (actif && !error && Array.isArray(data)) setRevenus(new Map(data.filter(s => s?.domaine).map(s => [s.domaine, { label: revenuVerifie(s), courbe: s.succes?.type === "revenu_verifie" ? s.succes.courbe : null, croissance: s.succes?.croissance_30j, date: s.succes?.verifie_at }])));
     }, () => {});
     return () => { actif = false; };
   }, []);
