@@ -4,12 +4,14 @@ import assert from 'node:assert/strict';
 const db=new PGlite();
 await db.exec(`
 create role anon; create role authenticated; create role service_role;
-create table saas(domaine text primary key, nom text, categorie text, pays text, tags text[], pitch_fr jsonb, description text, succes jsonb, trustmrr jsonb, statut text, prix_affiche text, revenu_suspect boolean, vignette_sombre boolean, image text, prix_entree_eur numeric, gratuit boolean);
+create table saas(id uuid default gen_random_uuid(),domaine text primary key, nom text, categorie text, pays text, tags text[], pitch_fr jsonb, description text, succes jsonb, trustmrr jsonb, statut text, prix_affiche text, revenu_suspect boolean, vignette_sombre boolean, image text, prix_entree_eur numeric, gratuit boolean);
 create table explorer_reussites_v2(domaine text primary key,nom text,categorie text,pays text,tags text[],fait text,pour_qui text,probleme text,revenu_30j numeric,croissance_30j text,prix text,fonde date,source text,verifie_at timestamptz,a_vendre boolean,recherche tsvector);
 create table explorer_accueil_cache(at timestamptz);
 create function is_member(ws uuid) returns boolean language sql as $$select ws='11111111-1111-1111-1111-111111111111'::uuid$$;
 create function saas_acces() returns boolean language sql as $$select coalesce(current_setting('app.paid',true),'off')='on'$$;
-create view saas_liste as select *,not saas_acces() as vitrine from saas where statut='ok' and (saas_acces() or domaine='free.example');
+create function saas_liste_ok() returns boolean language sql as $$select true$$;
+create table saas_vitrine(id uuid primary key,en_clair boolean not null default false);
+create view saas_liste as select s.*,not (saas_acces() or coalesce(v.en_clair,false)) as vitrine from saas s left join saas_vitrine v on v.id=s.id where s.statut='ok' and (saas_acces() or v.id is not null) and saas_liste_ok();
 insert into saas(domaine,nom,categorie,statut,succes,description,revenu_suspect) values
  ('alpha.example','Alpha','CRM','ok','{"type":"revenu_verifie","source":"https://trustmrr.com/startup/alpha","revenu_30j":5000,"verifie_at":"2026-12-15T12:00:00Z","fonde":"2026-10-01"}','Software',false),
  ('www.alpha.example','Alpha duplicate','CRM','ok',null,'Duplicate',false),
@@ -18,8 +20,10 @@ insert into saas(domaine,nom,categorie,statut,succes,description,revenu_suspect)
  ('suspect.example','Suspect','CRM','ok','{"type":"revenu_verifie","source":"https://trustmrr.com/startup/suspect","revenu_30j":7000,"verifie_at":"2026-12-15T12:00:00Z"}','Suspect',true),
  ('casino.example','Casino','CRM','ok',null,'Gambling',false),
  ('mrr.example','MRR only','CRM','ok','{"type":"revenu_verifie","source":"https://trustmrr.com/startup/mrr","mrr":500000,"verifie_at":"2026-12-15T12:00:00Z"}','Software',false);
+insert into saas_vitrine(id) select id from saas where domaine='free.example';
 `);
 await db.exec(readFileSync(new URL('../../supabase/migrations/20261216150000_explorer_catalogue_v7.sql',import.meta.url),'utf8'));
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261216160000_explorer_catalogue_v7_rapide.sql',import.meta.url),'utf8'));
 const get=async (p={},ws='11111111-1111-1111-1111-111111111111')=>(await db.query('select explorer_catalogue_v7($1::uuid,$2::jsonb) d',[ws,JSON.stringify(p)])).rows[0].d;
 let d=await get();assert.equal(d.total,2);assert.equal(d.trustmrr,1);assert.equal(d.bingoo,1);assert.equal(d.cartes[0].revenu_30j,5000);assert.equal(d.cartes[1].verrouille,true);
 await db.exec("set app.paid='on'");d=await get();assert.equal(d.total,4);assert.equal(d.cartes.filter(c=>c.domaine==='alpha.example').length,1);assert.equal(d.cartes.find(c=>c.domaine==='mrr.example').revenu_30j,null);assert.equal((await get({source:'trustmrr'})).total,2);assert.equal((await get({q:'paid'})).total,1);assert.equal((await get({revenu_min:1000})).total,1);assert.equal((await get({categorie:'absent'})).total,0);
@@ -32,5 +36,14 @@ await db.exec(`insert into saas(domaine,nom,categorie,statut,succes) values ('ne
 assert.equal((await get({source:'trustmrr'})).total,3);
 await db.exec(`update saas set succes=succes||'{"revenu_30j":null,"verifie_at":"2026-12-17T12:00:00Z"}' where domaine='new.example';`);
 assert.equal((await get({source:'trustmrr'})).total,3);assert.equal((await get({source:'trustmrr'})).cartes.find(c=>c.domaine==='new.example').revenu_30j,null);
+await db.exec(`update saas set statut='retire' where domaine='paid.example'`);assert.equal((await get({q:'paid'})).total,0);
+await db.exec(`update saas set statut='ok', description='A unique search term pineapple' where domaine='paid.example'`);assert.equal((await get({q:'pineapple'})).total,1);
+await db.exec(`update saas set description='casino' where domaine='paid.example'`);assert.equal((await get({q:'paid'})).total,0);
+await db.exec(`set app.paid='off'; update saas_vitrine set en_clair=true`);assert.equal((await get({q:'free'})).cartes[0].verrouille,false);
+await db.exec(`delete from saas_vitrine`);assert.equal((await get({q:'free'})).total,0);
+assert.equal((await db.query("select has_table_privilege('authenticated','public.explorer_catalogue_v7_index','select') as ok")).rows[0].ok,false);
+await db.exec(`set app.paid='on'; create or replace view saas_liste as select s.*,not (saas_acces() or coalesce(v.en_clair,false)) as vitrine from saas s left join saas_vitrine v on v.id=s.id where s.statut='ok' and s.domaine<>'mrr.example' and (saas_acces() or v.id is not null) and saas_liste_ok()`);
+assert.equal((await get({q:'mrr only'})).total,0); // Les droits changent : retour à la vraie vue.
 console.log('SQL : fusion, dédoublonnage, droits, filtres, vrais revenus, mises à jour et historique OK');
 await db.close();
+
