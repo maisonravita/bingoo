@@ -110,6 +110,14 @@ function ParcoursV7({onClose,onExplore,onLaunch,workspaceId}) {
  const example=marketCards.find(s=>safeLink(s.vignette));
  const resultCards=selection?.cards||[];
  const shown=detail||report;
+ const related=report&&shown?.categorie?[...new Map([...resultCards,...marketCards]
+  .filter(s=>s.domaine!==report.domaine&&s.categorie===shown.categorie)
+  .map(s=>[s.domaine,s])).values()].slice(0,6):[];
+ const compare=()=>onExplore({
+  categorie:category,
+  revenu_min:minUSD,
+  comparaison:[report,...related.slice(0,2)].map(s=>({domaine:s.domaine,nom:name(s)})),
+ });
  const choose=(setter,value)=>{ring();setter(value);S(step+1)};
  return <div className="v7-onboarding" ref={page}>
   <div aria-hidden="true" className="v7-sky"/>
@@ -215,10 +223,10 @@ function ParcoursV7({onClose,onExplore,onLaunch,workspaceId}) {
       <CaptureSite key={shown.vignette} className="v7-report-image" src={shown.vignette} alt={`Aperçu du site ${name(shown)}`}/>
       {safeLink(shown.source)&&<a className="text-blue-700 underline" href={shown.source} target="_blank" rel="noreferrer">Source du relevé ↗</a>}
      </>}
-     {tab==="Entreprises du secteur"&&(()=>{
-      const related=[...new Map([...resultCards,...marketCards].filter(s=>s.domaine!==report.domaine&&s.categorie===shown.categorie).map(s=>[s.domaine,s])).values()];
-      return related.length?related.slice(0,6).map(s=><button className="w-full text-left" key={s.domaine} onClick={()=>openReport(s)}>{preview(s)}</button>):<p>Aucune autre entreprise de ce secteur dans la sélection actuelle.</p>;
-     })()}
+     {tab==="Entreprises du secteur"&&(related.length?<>
+      <button className="v7-secondary justify-self-start" onClick={compare}>Comparer dans Explorer <ArrowRight size={16}/></button>
+      {related.map(s=><button className="w-full text-left" key={s.domaine} onClick={()=>openReport(s)}>{preview(s)}</button>)}
+     </>:<p>Aucune autre entreprise de ce secteur dans la sélection actuelle.</p>)}
      {tab==="Publicités"&&<Pubs items={reportAds}/>}
     </div>
     <footer className="v7-actions"><button className="v7-primary" onClick={()=>onLaunch({categorie:category,revenu_min:minUSD,item:{domaine:report.domaine,nom:name(shown),fait:shown.fait||shown.description,q:[idea,query].filter(Boolean).join(" · ")}})}>Préparer mon lancement <ArrowRight size={17}/></button></footer>
