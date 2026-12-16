@@ -64,7 +64,7 @@ export default function ApplisMobiles() {
             </div>
             <div className="mt-5 flex justify-center gap-2">
               {page > 0 && <button onClick={() => setPage(page - 1)} className="rounded-xl border border-line bg-white px-4 py-2 font-semibold">Précédentes</button>}
-              {(page + 1) * 30 < total && page < 160 && <button onClick={() => setPage(page + 1)} className="rounded-xl bg-ink text-white px-4 py-2 font-semibold">Suivantes</button>}
+              {(page + 1) * 30 < total && <button onClick={() => setPage(page + 1)} className="rounded-xl bg-ink text-white px-4 py-2 font-semibold">Suivantes</button>}
             </div>
           </>
         )}

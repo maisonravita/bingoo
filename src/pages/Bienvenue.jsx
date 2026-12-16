@@ -5,6 +5,7 @@ import {useWs} from "../lib/ws";
 import Logo from "../components/Logo";
 import CompanyLogo from "../components/CompanyLogo";
 import CatalogueSaas from "../components/CatalogueSaas";
+import ApplisMobiles from "../components/ApplisMobiles";
 import {ArrowRight, ArrowUpRight, BarChart3, Bookmark, Check, Compass, Globe2, Megaphone, Search, ShieldCheck, Volume2, VolumeX} from "lucide-react";
 import {scopeFor} from "../lib/briefExplorer";
 import {readSeries,selectCompanies,verifiedValue} from "../lib/onboardingV7";
@@ -64,7 +65,8 @@ function ParcoursV7({onClose,onExplore,onLaunch,workspaceId,userId}) {
  const names={"postiz.com":"Postiz","llmgateway.io":"LLM Gateway","scalereach.ai":"Scalereach","deeplead.io":"Deeplead","adspirer.com":"Adspirer","plugkit.co":"PlugKit"};
  const [market,setMarket]=useState(null),[marketError,setMarketError]=useState(false),[sound,setSound]=useState(false),[selection,setSelection]=useState(null),[selectionError,setSelectionError]=useState(false),[retry,setRetry]=useState(0),[detail,setDetail]=useState(null);
  const [sectors,setSectors]=useState({}),[nicheAds,setNicheAds]=useState(undefined),[reportAds,setReportAds]=useState(undefined),[tab,setTab]=useState("Aperçu");
- const [paid,setPaid]=useState(undefined);
+ const [paid,setPaid]=useState(undefined),[catalogueMode,setCatalogueMode]=useState("saas"),[globalCount,setGlobalCount]=useState(null);
+ useEffect(()=>{let active=true;supabase.rpc("saas_compte_public").then(({data,error})=>{if(active&&!error&&Number.isFinite(Number(data)))setGlobalCount(Number(data))});return()=>{active=false}},[]);
  const scope=scopeFor(workspaceId,userId),[favorites,setFavorites]=useState([]);
  useEffect(()=>{try{const stored=JSON.parse(localStorage.getItem(scope+"favoris")||"[]");setFavorites(scope&&Array.isArray(stored)?stored:[])}catch{setFavorites([])}},[scope]);
  const toggleFavorite=company=>{if(!scope)return;const next=favorites.some(f=>f.domaine===company.domaine)?favorites.filter(f=>f.domaine!==company.domaine):[company,...favorites].slice(0,30);setFavorites(next);try{localStorage.setItem(scope+"favoris",JSON.stringify(next))}catch{}};
@@ -96,7 +98,7 @@ function ParcoursV7({onClose,onExplore,onLaunch,workspaceId,userId}) {
  },[report,tab,workspaceId,paid]);
  const ring=(enabled=sound)=>{if(!enabled)return;try{const ctx=audio.current??=new AudioContext();ctx.resume().catch(()=>{});const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;o.frequency.value=660;o.connect(g);g.connect(ctx.destination);g.gain.setValueAtTime(.025,t);g.gain.exponentialRampToValueAtTime(.0001,t+.18);o.start(t);o.stop(t+.2)}catch{}};
  useEffect(()=>()=>{audio.current?.close().catch(()=>{})},[]);
- useEffect(()=>{if(!workspaceId||step>=5)return;let active=true;setMarketError(false);const timer=setTimeout(()=>{fn("v/explorer-accueil",{workspace_id:workspaceId,categorie:category||null,revenu_min:goals[goal]||null,objectif:objective(intent),pitch:submittedIdea||null}).then(d=>{if(active)setMarket(d)},()=>{if(active)setMarketError(true)})},step===1?250:0);return()=>{active=false;clearTimeout(timer)}},[workspaceId,category,goal,intent,submittedIdea,step]);
+ useEffect(()=>{if(!workspaceId||step>=5)return;let active=true;setMarketError(false);if(step!==1)setMarket(null);const timer=setTimeout(()=>{fn("v/explorer-accueil",{workspace_id:workspaceId,categorie:category||null,revenu_min:goals[goal]||null,objectif:objective(intent),pitch:submittedIdea||null}).then(d=>{if(active)setMarket(d)},()=>{if(active)setMarketError(true)})},step===1?250:0);return()=>{active=false;clearTimeout(timer)}},[workspaceId,category,goal,intent,submittedIdea,step]);
  const marketCards=selectCompanies(market,{idea:submittedIdea,goal:goals[goal]});
  useEffect(()=>{
   if(step!==5||!workspaceId)return;
@@ -196,7 +198,7 @@ function ParcoursV7({onClose,onExplore,onLaunch,workspaceId,userId}) {
     {step===5&&<div role="status" className="v7-goal">{selectionError?<><p>La recherche est momentanément indisponible.</p><button className="v7-primary" onClick={()=>setRetry(x=>x+1)}>Réessayer</button></>:<><div className="v7-spinner"/><strong>Recherche des entreprises vérifiées…</strong><p>Nous parcourons Explorer selon tes critères.</p></>}</div>}
     {step===6&&<>
      {intent==="Trouver des pubs"&&<section className="v7-ads"><h2>Publicités du marché</h2><Pubs items={nicheAds}/></section>}
-     <div className="v7-selection-summary"><div><strong>{number(resultCards.length)} entreprises sélectionnées</strong><span>{[category,ambition].filter(Boolean).join(" · ")}</span></div><span className="v7-verified"><ShieldCheck size={16}/> Revenus vérifiés</span></div>
+     <div className="v7-selection-summary"><div><strong>{number(resultCards.length)} pistes sélectionnées pour ta jauge</strong><span>{[category,ambition].filter(Boolean).join(" · ")}{globalCount?` · ${number(globalCount)} fiches dans le catalogue global (SaaS + applis)`:""}</span></div><span className="v7-verified"><ShieldCheck size={16}/> Revenus vérifiés</span></div>
      {resultCards.length===0&&<div className="v7-no-chart">Aucun résultat pour ces critères. Reviens en arrière pour élargir ta recherche.</div>}
      <div className="v7-results">{resultCards.map((s,i)=>{const locked=paid!==true&&(selection?.freeDomain?s.domaine!==selection.freeDomain:i>0);return <article key={s.domaine} className={`v7-result ${i===0?"v7-featured":""} ${locked?"v7-locked":""}`}>
       <div className="v7-result-body">
@@ -209,9 +211,9 @@ function ParcoursV7({onClose,onExplore,onLaunch,workspaceId,userId}) {
       </div>
       {i===0&&!locked&&<div className="v7-result-media">{safeLink(s.vignette)?<CaptureSite key={s.vignette} src={s.vignette} alt={`Site de ${name(s)}`} fallback={featuredMedia(s)}/>:featuredMedia(s)}</div>}
      </article>})}</div>
-     {paid===true&&<CatalogueSaas workspaceId={workspaceId} categorie={category} revenuMin={goals[goal]} anciennete={ambition==="Un petit SaaS qui monte"?"moins1":""} compact onOpen={openReport} onLaunch={s=>onLaunch({categorie:category,revenu_min:goals[goal],item:{domaine:s.domaine,nom:name(s),fait:s.fait,q:[idea,query].filter(Boolean).join(" · ")}})}/>}
+     {paid===true&&<div className="v7-global-catalogue"><div className="v7-catalogue-tabs" role="tablist" aria-label="Explorer le catalogue"><button role="tab" aria-selected={catalogueMode==="saas"} onClick={()=>setCatalogueMode("saas")}>SaaS web</button><button role="tab" aria-selected={catalogueMode==="mobiles"} onClick={()=>setCatalogueMode("mobiles")}>Applications mobiles</button></div>{catalogueMode==="saas"?<CatalogueSaas workspaceId={workspaceId} compact onOpen={openReport} onLaunch={s=>onLaunch({categorie:category,revenu_min:goals[goal],item:{domaine:s.domaine,nom:name(s),fait:s.fait,q:[idea,query].filter(Boolean).join(" · ")}})}/>:<ApplisMobiles/>}</div>}
      {paid!==true&&resultCards.length>1&&<div className="v7-paywall"><strong>{selection?.freeDomain&&!resultCards.some(s=>s.domaine===selection.freeDomain)?"Ton rapport gratuit a déjà été ouvert dans un autre marché.":"Une piste et son rapport sont offerts."}</strong><p>Débloque les autres fiches et leurs rapports pour comparer ce marché.</p><a className="v7-primary" href="/abonnement">Voir les offres <ArrowRight size={17}/></a></div>}
-     <p className="v7-source-note">Les revenus vérifiés affichés sont en dollars sur 30 jours ; ton objectif est en euros par mois et sert de repère approximatif. Un revenu n’est pas un bénéfice.{selection?.verifiedAt? ` Relevés au ${formatDate(selection.verifiedAt)}.`:""}</p>
+     <p className="v7-source-note">{globalCount?`${number(globalCount)} fiches SaaS et applications mobiles dans le catalogue global. `:""}La jauge présente ici les SaaS aux revenus vérifiés proches de ton objectif ; les autres fiches restent explorables dans le catalogue, sans revenu attribué si celui-ci est inconnu. Les revenus vérifiés affichés sont en dollars sur 30 jours ; ton objectif est en euros par mois et sert de repère approximatif. Un revenu n’est pas un bénéfice.{selection?.verifiedAt? ` Relevés au ${formatDate(selection.verifiedAt)}.`:""}</p>
      <div className="v7-actions v7-results-actions"><button className="v7-secondary" onClick={onClose}>Ouvrir mon bureau</button>
       {paid===true&&comparison.length>0&&<button className="v7-secondary" disabled={comparison.length<2} onClick={()=>onExplore({categorie:category,revenu_min:goals[goal],comparaison:comparison.map(s=>({domaine:s.domaine,nom:name(s)}))})}>Comparer ({comparison.length}/3)</button>}
       <button className="v7-primary" onClick={()=>onExplore({categorie:category,revenu_min:goals[goal]})}>Explorer le catalogue <ArrowRight size={17}/></button></div>
@@ -220,7 +222,7 @@ function ParcoursV7({onClose,onExplore,onLaunch,workspaceId,userId}) {
    {step!==6&&<aside className="v7-panel" aria-label="Aperçu Explorer">
     <div className="v7-panel-top"><span className="v7-panel-icon"><Search size={21}/></span><div><h2>Aperçu Explorer</h2><small>Ton marché en direct</small></div><span className="v7-panel-signal"><i/> Catalogue</span></div>
     <div className="v7-panel-body"><div className="v7-tags">{[step>0?intent:null,step>=1?`Objectif : ${number(goals[goal])} €`:null,step>2?category:null,step>4?ambition:null].filter(Boolean).map(t=><span className="v7-tag" key={t}>{t}</span>)}</div>
-     {market?.total!=null&&<div className="v7-count"><strong>{number(market.total)}</strong><span>SaaS aux revenus vérifiés dans ce filtre</span></div>}
+     {market?.total!=null&&<div className="v7-count"><strong>{number(market.total)}</strong><span>SaaS aux revenus vérifiés correspondant aux critères</span></div>}
      {!sideCards.length&&<div className="v7-no-chart" role="status">{marketError?"Catalogue indisponible":market?"Aucune entreprise pour ces filtres.":status==="error"?"Aperçu indisponible.":"Chargement du catalogue…"}</div>}
      {leadCompany&&<div className="v7-panel-feature"><div className="v7-panel-feature-head"><span>À découvrir</span><ArrowUpRight size={16}/></div><div className="v7-panel-company">{logo(leadCompany)}<div><strong>{name(leadCompany)}</strong><small>{leadCompany.categorie||leadCompany.domaine}</small></div></div><div className="v7-panel-number"><div><strong>{money(leadCompany)}</strong>{growth(leadCompany)}</div><MiniCourbe company={leadCompany}/></div></div>}
      {sideCards.length>1&&<div className="v7-panel-list"><h3>Autres entreprises</h3>{sideCards.slice(1,6).map(s=><div key={s.domaine}>{preview(s)}</div>)}</div>}
