@@ -64,6 +64,43 @@ await db.exec("reset role; set role anon;");
 await assert.rejects(db.query("select snapshot from public.onboarding_saas_previews"),/permission denied/i);
 await db.exec("reset role;");
 console.log("SQL : accès service-role, RLS, limite deux fiches, réservation immuable OK");
+// Régression de production : un objectif 3 000 doit interroger toutes les
+// lignes et privilégier les valeurs proches, pas les plus grosses.
+await db.exec(String.raw`create function public.explorer_croissance_num(t text) returns numeric language sql immutable as $$ select case when t ~ '^[+-]?[0-9]+(\.[0-9]+)?%$' then replace(t,'%','')::numeric end $$;`);
+await db.exec(`insert into public.explorer_reussites_v2(domaine,nom,categorie,revenu_30j,croissance_30j,fonde,verifie_at) values
+ ('1lookup.io','1Lookup','Analytics',486785,'-12.2%',current_date-100,now()),
+ ('proche-a.test','A','Analytics',3010,'10%',current_date-100,now()),
+ ('www.proche-a.test','A duplicate','Analytics',3010,'10%',current_date-100,now()),
+ ('proche-b.test','B','Analytics',2950,'10%',current_date-100,now()),
+ ('autre.test','Autre','Analytics',4400,'10%',current_date-100,now()),
+ ('trop-petit.test','Petit','Analytics',1499,'10%',current_date-100,now()),
+ ('trop-grand.test','Grand','Analytics',4501,'10%',current_date-100,now()),
+ ('non-verifie.test','Non vérifié','Analytics',3000,'10%',current_date-100,null),
+ ('ancien.test','Ancien','Analytics',3100,'10%',current_date-900,now()),
+ ('recul.test','Recul','Analytics',3020,'-1%',current_date-100,now()),
+ ('autre-cat.test','Autre catégorie','CRM',3000,'10%',current_date-100,now());`);
+const migCible=readFileSync(new URL('../../supabase/migrations/20261216233500_onboarding_objectif.sql',import.meta.url),'utf8');
+await db.exec(migCible);await db.exec(migCible);
+const cibler=async(p)=>(await db.query("select public.onboarding_saas_cibles_v2($1::jsonb) d",[JSON.stringify(p)])).rows[0].d;
+const paramsCible={objectif:3000,categorie:"Analytics",jeune:true};
+let cible=await cibler({...paramsCible,cartes:true});
+assert.equal(cible.total,3);
+assert.deepEqual(cible.lignes.map(c=>c.revenu_30j),[3010,2950,4400]);
+assert.deepEqual((await cibler(paramsCible)).lignes,[]);
+assert.equal((await cibler(paramsCible)).total,3);
+assert.equal((await cibler({objectif:3000,categorie:"inexistante",cartes:true})).total,0);
+assert.equal((await cibler({...paramsCible,jeune:false,cartes:true})).total,5);
+// La première réservation trop haute est réparée, mais pas une réservation valide/V2.
+await db.exec("delete from onboarding_saas_previews;");
+await db.query("insert into onboarding_saas_previews values ($1,$2::jsonb,now()),($3,$4::jsonb,now())",[premier,JSON.stringify({cartes:[{revenu_30j:486785}],filtres:{revenu_min:3000}}),second,JSON.stringify({cartes:[{revenu_30j:3100}],filtres:{revenu_min:3000}})]);
+await db.exec("set role service_role;");
+assert.equal((await db.query("select public.onboarding_saas_reservation_v2($1) d",[premier])).rows[0].d,null);
+assert.equal((await db.query("select public.onboarding_saas_reservation_v2($1) d",[second])).rows[0].d.cartes[0].revenu_30j,3100);
+await db.exec("reset role; set role authenticated;");
+await assert.rejects(cibler({...paramsCible,cartes:true}),/permission denied/i);
+await assert.rejects(db.query("select public.onboarding_saas_reservation_v2($1)",[second]),/permission denied/i);
+await db.exec("reset role;");
+console.log("SQL : cible 3 000, fourchette, classement, dédoublonnage, critères et réparation ancienne réservation OK");
 await db.close();
 
 

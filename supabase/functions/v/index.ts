@@ -216,37 +216,32 @@ Deno.serve(wrap(async (req) => {
     // Aperçu agrégé jusqu’au résultat final, puis deux cartes réelles réservées par espace.
     const { ws } = await requireMember(req, b.workspace_id);
     const categorie = typeof b.categorie === "string" && b.categorie.length <= 60 ? b.categorie : null;
-    const revenu = b.revenu_min == null ? null : Number(b.revenu_min);
+    const valeur = b.objectif ?? b.revenu_min; // Compatibilité pendant le déploiement du frontend.
+    const montant = valeur == null ? null : Number(valeur);
+    const objectif = montant !== null && Number.isFinite(montant) && montant >= 500 ? Math.min(1e6,montant) : null;
     const jeune = b.jeune === true;
-    const params = { categorie, revenu_min: revenu !== null && Number.isFinite(revenu) && revenu >= 500 ? Math.min(1e6, revenu) : null,
-      anciennete: jeune ? "moins1" : null, pays: null, q: null };
     const final = name === "explorer-selection";
     const table = () => admin.from("onboarding_saas_previews");
     if (final) {
-      const existing = await table().select("snapshot").eq("workspace_id", ws.id).maybeSingle();
+      if (objectif === null) throw new HttpError(400,"Objectif mensuel manquant.");
+      const existing = await admin.rpc("onboarding_saas_reservation_v2",{ws:ws.id});
       if (existing.error) throw new HttpError(503, "Sélection indisponible.");
-      if (existing.data) return json(existing.data.snapshot);
+      if (existing.data) return json(existing.data);
     }
-    // Pour la première réservation, contourne le cache afin d'associer chaque montant à son relevé exact.
-    let { data, error } = await admin.rpc(final ? "explorer_accueil_v3" : "explorer_accueil_v3c", { p: params });
-    if (error && !final) ({ data, error } = await admin.rpc("explorer_accueil_v3", { p: params }));
-    if (error) throw new HttpError(503, "Aperçu de l'Explorer indisponible.");
-    const { apercuOnboarding, selectionOnboarding } = await import("../_shared/onboarding-apercu.ts");
-    if (!final) return json(apercuOnboarding(data, jeune));
-    // Le RPC historique fournit la date globale seulement. Récupère les dates individuelles
-    // en base, jamais la date globale pour une carte. Ignore un montant modifié entre les lectures.
-    const lignes = Array.isArray(data?.lignes) ? data.lignes : [];
-    const domaines = [...new Set<string>(lignes.map((l: any) => l?.domaine).filter((d: unknown): d is string => typeof d === "string" && d.length <= 120))];
-    if (domaines.length) {
-      const verification = await admin.from("explorer_reussites_v2").select("domaine,revenu_30j,verifie_at").in("domaine", domaines);
-      if (verification.error) throw new HttpError(503, "Vérification des encaissements indisponible.");
-      const parDomaine = new Map((verification.data ?? []).map(r => [r.domaine, r]));
-      data = { ...data, lignes: lignes.map((l: any) => {
-        const verif = parDomaine.get(l?.domaine);
-        return { ...l, verifie_at: verif && Number(verif.revenu_30j) === Number(l.revenu_30j) ? verif.verifie_at : null };
-      }) };
+    const { apercuOnboarding, apercuCible, selectionOnboarding } = await import("../_shared/onboarding-apercu.ts");
+    if (objectif === null) {
+      const params = { categorie, revenu_min:null, anciennete:jeune?"moins1":null,pays:null,q:null };
+      let {data,error}=await admin.rpc("explorer_accueil_v3c",{p:params});
+      if(error)({data,error}=await admin.rpc("explorer_accueil_v3",{p:params}));
+      if(error)throw new HttpError(503,"Aperçu de l'Explorer indisponible.");
+      return json(apercuOnboarding(data,jeune));
     }
-    const snapshot = selectionOnboarding(data, { categorie, jeune, revenu_min: params.revenu_min });
+    // Le SQL applique la fourchette sur l'ensemble du catalogue vérifié et ordonne
+    // les revenus par proximité de l'objectif. Pas de repli sur le top des gros SaaS.
+    const {data,error}=await admin.rpc("onboarding_saas_cibles_v2",{p:{categorie,jeune,objectif,cartes:final}});
+    if(error)throw new HttpError(503,"Sélection proche de ton objectif indisponible.");
+    if (!final) return json(apercuCible(data));
+    const snapshot = selectionOnboarding(data, { categorie, jeune, objectif });
     // Aucun résultat : laisse le membre ajuster ses critères sans réserver une sélection vide.
     if (!snapshot.cartes.length) return json(snapshot);
     const reservation = await table().upsert({ workspace_id: ws.id, snapshot }, { onConflict: "workspace_id", ignoreDuplicates: true });

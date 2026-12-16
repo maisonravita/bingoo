@@ -142,7 +142,8 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
   const currentSelection = selection.key===previewKey?selection:null;
   const resultSelection=currentSelection?.data;
   const source=draft.inspiration;
-  const total = creation&&page==="opportunites" ? resultSelection?.total??null : currentPreview?.data?.total ?? null;
+  const correspond=!!resultSelection && resultSelection.filtres.categorie===(draft.category||null) && resultSelection.filtres.jeune===(draft.strategy==="jeune") && resultSelection.filtres.objectif===draft.goal;
+  const total = creation&&page==="opportunites" ? (correspond?resultSelection.total:null) : currentPreview?.data?.total ?? null;
   const options = categories.length ? categories : SECTEURS_DEFAUT;
   const choose = async key => {
     if (choosing.current) return;
@@ -200,15 +201,16 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
           </div>
           {creation ? <>
             {currentSelection?.error ? <p role="status" className="v1-status">La sélection est indisponible. <button className="v7-secondary" onClick={()=>setRetry(x=>x+1)}>Réessayer</button></p> : !resultSelection ? <p role="status" className="v1-status">Recherche de deux SaaS vérifiés…</p> : <>
-              {resultSelection.filtres.categorie!==(draft.category||null)||resultSelection.filtres.jeune!==(draft.strategy==="jeune")||resultSelection.filtres.revenu_min!==draft.goal ? <p className="v7-source-note">Tes deux aperçus gratuits restent ceux de ta première sélection.</p>:null}
+              {!correspond ? <div className="v1-status"><strong>Tu as déjà réservé tes aperçus gratuits pour un autre objectif.</strong><p>Retrouve ta sélection initiale à {format(resultSelection.filtres.objectif??draft.goal)} € par mois, ou débloque le catalogue.</p><button className="v7-secondary" onClick={()=>setDraft(p=>({...p,goal:resultSelection.filtres.objectif??p.goal,category:resultSelection.filtres.categorie||"",strategy:resultSelection.filtres.jeune?"jeune":"prouve"}))}>Reprendre ma sélection</button><button className="v7-secondary" onClick={()=>aller("offres")}>Débloquer le catalogue</button></div> : <>
+              <p className="v7-source-note">Revenus les plus proches de ton objectif : de {format(draft.goal*0.5)} à {format(draft.goal*1.5)} $ sur 30 jours (ordre de grandeur, sans conversion de devises).</p>
               <div className="v1-real-list">{resultSelection.cartes.map(c=><CarteSaas key={c.domaine} c={c} onAction={ouvrirProjet}/>)}</div>
-              {resultSelection.cartes.length===0&&<p className="v1-status">Aucun SaaS vérifié pour ces critères. <button className="v7-secondary" onClick={()=>aller("marche")}>Modifier mes critères</button></p>}
+              {resultSelection.cartes.length===0&&<p className="v1-status">Aucun SaaS vérifié proche de ton objectif. <button className="v7-secondary" onClick={()=>aller("marche")}>Modifier mes critères</button> <button className="v7-secondary" onClick={()=>setRetry(x=>x+1)}>Réessayer</button></p>}
               {resultSelection.cartes.length===1&&<p className="v7-source-note">Un seul SaaS vérifié est disponible pour cet aperçu.</p>}
               {resultSelection.total!==null&&resultSelection.total>resultSelection.cartes.length&&<div className="v1-remaining">
                 <Verrou label={format(resultSelection.total-resultSelection.cartes.length)+" autres pistes à débloquer"} detail="Fiches, rapports détaillés et publicités réservés aux abonnés"/>
                 <button className="v7-secondary" onClick={()=>aller("offres")}>Débloquer la sélection <ArrowRight size={17}/></button>
               </div>}
-              <p className="v7-source-note">Seules deux fiches maximum sont offertes. Les montants sont des encaissements historiques, pas des bénéfices ni des prévisions.</p>
+              <p className="v7-source-note">Seules deux fiches maximum sont offertes. Les montants sont des encaissements historiques, pas des bénéfices ni des prévisions.</p></>}
             </>}
           </> : <>
             {currentPreview?.error?<p role="status" className="v1-status">La sélection en direct est momentanément indisponible. <button className="v7-secondary" onClick={()=>setRetry(x=>x+1)}>Réessayer</button></p>:total===null&&<p role="status" className="v1-status">Recherche dans Explorer…</p>}

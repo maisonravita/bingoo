@@ -46,6 +46,28 @@ const [selectionSource]=await sql(`with src as materialized (select public.explo
  where r.verifie_at is not null and r.verifie_at<=now() and r.revenu_30j>0 and r.revenu_30j=(c.x->>'revenu_30j')::numeric;`);
 if(Number(selectionSource?.verifiees)<2||!Number.isFinite(Number(selectionSource?.verifiees)))throw Error("Au moins deux vrais SaaS vérifiés requis dans la source d'onboarding.");
 console.log("Source onboarding : " + selectionSource.verifiees + " candidats vérifiés dans l'échantillon global.");
+// Installer l'algorithme de proximité avant la nouvelle version de v.
+const [cible]=await sql("select to_regprocedure('public.onboarding_saas_cibles_v2(jsonb)') is not null and to_regprocedure('public.onboarding_saas_reservation_v2(uuid)') is not null as installee;");
+if(!cible?.installee){
+ const migration=await readFile(new URL("../../supabase/migrations/20261216233500_onboarding_objectif.sql",import.meta.url),"utf8");
+ await sql(migration);
+ console.log("Sélection par proximité d'objectif installée.");
+}
+const [cibleDroits]=await sql(`select
+ not has_function_privilege('authenticated','public.onboarding_saas_cibles_v2(jsonb)','execute') membre_refuse,
+ not has_function_privilege('anon','public.onboarding_saas_cibles_v2(jsonb)','execute') anon_refuse,
+ not has_function_privilege('authenticated','public.onboarding_saas_reservation_v2(uuid)','execute') reservation_privee,
+ has_function_privilege('service_role','public.onboarding_saas_cibles_v2(jsonb)','execute') serveur_autorise;`);
+if(!cibleDroits?.membre_refuse||!cibleDroits?.anon_refuse||!cibleDroits?.reservation_privee||!cibleDroits?.serveur_autorise)throw Error("Droits de la sélection ciblée incorrects.");
+const [controleCible]=await sql(`with d as materialized (select public.onboarding_saas_cibles_v2('{"objectif":3000,"cartes":true}'::jsonb) d),
+ c as (select (x->>'revenu_30j')::numeric revenu,n from d cross join lateral jsonb_array_elements(d.d->'lignes') with ordinality t(x,n))
+ select (d->>'total')::int total,(select count(*) from c) candidats,
+   (select min(revenu) from c) min,(select max(revenu) from c) max,
+   (select bool_and(revenu between 1500 and 4500) from c) fourchette_ok,
+   (select count(*) from c a join c b on b.n=a.n+1 where abs(a.revenu-3000)>abs(b.revenu-3000)) ordre_erreurs
+ from d;`);
+if(Number(controleCible?.total)<2||Number(controleCible?.candidats)<2||!controleCible?.fourchette_ok||Number(controleCible?.ordre_erreurs)!==0)throw Error("Sélection cible 3 000 : contrôle réel en échec.");
+console.log("Sélection cible 3 000 : ",JSON.stringify(controleCible));
 // Vérifier l'ancienne vue avant de reproduire son seul prédicat d'accès dans l'index privé.
 const [rapide]=await sql("select to_regclass('public.explorer_catalogue_v7_index') is not null as installee,pg_get_viewdef('public.saas_liste'::regclass,true) as definition;");
 if(!rapide.installee){
