@@ -48,7 +48,7 @@ function Pubs({items}){
  </article>)}</div>;
 }
 
-function ParcoursV7({onClose,onExplore,workspaceId}) {
+function ParcoursV7({onClose,onExplore,onLaunch,workspaceId}) {
  const [step,S]=useState(0),[intent,I]=useState(""),[goal,G]=useState(4),[category,C]=useState(""),[platform,P]=useState(""),[ambition,A]=useState(""),[idea,T]=useState("");
  
  const [catalog,setCatalog]=useState([]),[status,setStatus]=useState("loading"),[report,setReport]=useState(null);
@@ -181,7 +181,7 @@ function ParcoursV7({onClose,onExplore,workspaceId}) {
       </div>
      </article>)}</div>
      <div className="v7-actions"><button className="v7-secondary" onClick={onClose}>Ouvrir mon bureau</button>
-      <button className="v7-primary" onClick={()=>onExplore(`${intent}. ${query}${idea? ` · ${idea}`:""}`)}>Continuer avec Mingoo <ArrowRight size={17}/></button></div>
+      <button className="v7-primary" onClick={()=>onExplore({categorie:category,revenu_min:minUSD})}>Explorer le catalogue <ArrowRight size={17}/></button></div>
     </>}
    </section>
    {step!==6&&<aside className="v7-panel">
@@ -221,7 +221,7 @@ function ParcoursV7({onClose,onExplore,workspaceId}) {
      })()}
      {tab==="Publicités"&&<Pubs items={reportAds}/>}
     </div>
-    <footer className="v7-actions"><button className="v7-primary" onClick={()=>onExplore(`Prépare une version originale inspirée de ${report.domaine}, avec sa propre identité. ${query}`)}>Lancer ma version avec Mingoo <ArrowRight size={17}/></button></footer>
+    <footer className="v7-actions"><button className="v7-primary" onClick={()=>onLaunch({categorie:category,revenu_min:minUSD,item:{domaine:report.domaine,nom:name(shown),fait:shown.fait||shown.description,q:[idea,query].filter(Boolean).join(" · ")}})}>Préparer mon lancement <ArrowRight size={17}/></button></footer>
    </>}
   </dialog>
  </div>;
@@ -242,6 +242,24 @@ export default function Bienvenue(){
   });
   return()=>{active=false};
  },[ws?.id,session?.user?.id,retryWorkspace]);
- async function finish(text){if(lock.current)return;lock.current=true;setError("");try{id.current=await (id.current??ws?.id??create("",""));const {error}=await supabase.from("workspaces").update({onboarded:true,profile:{...ws?.profile,mode:"explorer",type:ws?.profile?.type||"saas",apparence:"ciel"}}).eq("id",id.current).select("id").single();if(error)throw error;nav("/explorer/bureau",{replace:true,state:{premier:{user:session.user.id,ws:id.current,text,site:null}}});await reload();}catch{lock.current=false;setError("Impossible d’ouvrir ton espace. Réessaie.");}}
- return <><ParcoursV7 workspaceId={workspaceId} onClose={()=>finish("")} onExplore={finish}/>{error&&<div role="alert" className="fixed bottom-4 left-4 z-[70] rounded-xl bg-white p-4 text-red-700">{error}{!workspaceId&&<button className="ml-3 underline" onClick={()=>{setError("");setRetryWorkspace(n=>n+1)}}>Réessayer</button>}</div>}</>;
+ async function finish(discovery=null){
+  if(lock.current)return;
+  lock.current=true;
+  setError("");
+  try{
+   id.current=await (id.current??ws?.id??create("",""));
+   const profile={...ws?.profile,mode:"explorer",type:ws?.profile?.type||"saas",apparence:"ciel"};
+   const {error}=await supabase.from("workspaces").update({onboarded:true,profile}).eq("id",id.current).select("id").single();
+   if(error)throw error;
+   nav(discovery?"/explorer/decouvrir":"/explorer/bureau",{
+    replace:true,
+    state:discovery?{decouverteV7:{...discovery,workspace:id.current,user:session.user.id}}:null,
+   });
+   await reload();
+  }catch{
+   lock.current=false;
+   setError("Impossible d’ouvrir ton espace. Réessaie.");
+  }
+ }
+ return <><ParcoursV7 workspaceId={workspaceId} onClose={()=>finish()} onExplore={finish} onLaunch={finish}/>{error&&<div role="alert" className="fixed bottom-4 left-4 z-[70] rounded-xl bg-white p-4 text-red-700">{error}{!workspaceId&&<button className="ml-3 underline" onClick={()=>{setError("");setRetryWorkspace(n=>n+1)}}>Réessayer</button>}</div>}</>;
 }
