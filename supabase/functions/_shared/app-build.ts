@@ -10,6 +10,7 @@ import { choisirDesign } from "./site.ts";
 import { couvrirDemo } from "./gen-demo.ts";
 import { alignerCode, alignerCollectionsDemo, couvrirDemo as couvrirStatutsDemo, laisserAFaire } from "./contrat-donnees.ts";
 import { admin, ask, askJson } from "./core.ts";
+import { tracerCouverture } from "./audit-couverture.ts";
 import { sansIdentite } from "./identite.ts";
 
 export const ICONES = ["accueil", "liste", "contacts", "agenda", "graphique", "reglages", "fichier", "boite", "mail", "carte", "tag", "etoile", "horloge", "panier", "message"];
@@ -398,6 +399,7 @@ JSON : { "ajouter": [ids des écrans conçus qui apportent une fonction importan
   // Promis sur le site = construit : un écran qui fait vraiment ce que le site promet (IA, relances, PDF) s'il manque
   await ajouterEcransPromis(spec, p).catch((x) => console.error("écrans promis", x));
   // Garde-fou : rien du SaaS d'origine (nom, domaine) dans ce que verront les clients
+  tracerCouverture(spec, p);
   const { ecrans: _e, ...visible } = spec;
   Object.assign(spec, sansIdentite(visible, p.inspire ?? {}, p.nom).valeur);
   if (!spec.ecrans.length) throw new Error("La conception de l'application a échoué, réessaie");

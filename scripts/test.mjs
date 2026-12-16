@@ -11,6 +11,7 @@ import assert from "node:assert/strict";
 
 const S = "supabase/functions/_shared";
 const entry = `
+export { tracerCouverture } from "./${S}/audit-couverture.ts";
 export { pageReview } from "./${S}/mingoo-page-review.ts";
 export { presenceReply,publicPage } from "./${S}/mingoo-presence.ts";
 export { registryTarget,lookupRegistry,localCompanies,discover } from "./${S}/mingoo-registry.ts";
@@ -181,6 +182,19 @@ await test("Analyse idée V7 : les pistes s'adaptent sans inventer de tarif et p
 });
 
 console.log("Écriture des e-mails");
+await test("Révélation conserve les manques du modèle après audit", () => {
+  const spec = { couverture: { base: "agenda", ajoutes: ["Facturation"], non_couvert: ["Stocks"] }, ecrans: [{ id: "f", titre: "Facturation" }] };
+  T.tracerCouverture(spec, { scan: { modules: [{ nom: "Facturation" }, { nom: "Stocks" }] } });
+  assert.deepEqual(spec.couverture, { base: "agenda", ajoutes: ["Facturation"], non_couvert: ["Stocks"] });
+  assert.deepEqual(spec.audit_couverture.modules.map(m => m.statut), ["a_tester", "non_couvert"]);
+});
+await test("Un audit sans modèle ne déclenche pas la carte de Révélation", () => {
+  const spec = {};
+  T.tracerCouverture(spec, { equivalences: [null, { chez_toi: "Stocks" }] });
+  assert.equal(spec.couverture, undefined);
+  assert.equal(spec.audit_couverture.non_couverts, 1);
+});
+
 await test("finance v1 : commerce, abonnement et trésorerie", () => {
   const x = { sales:100,price:900,variable:300,fixed:50000,advertising:10000,
     attributedRevenue:30000,acquired:2,subscribers:10,subscription:2000,subscriberCost:500,
