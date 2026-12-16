@@ -229,6 +229,14 @@ export async function trustmrrLire(n = 40, maxMs = 100_000, seul?: string) {
   // Ordre aléatoire (tiré à l'import) : le classement est représentatif dès les premières heures, pas seulement les noms en A
   const { data } = seul ? { data: [{ slug: seul }] } : await admin.from("saas_trustmrr").select("slug").eq("statut", "a_lire").order("ordre").limit(n);
   const slugs = (data ?? []).map((x) => x.slug);
+  // Les nouveaux SaaS passent en premier ; quand la file est calme, actualiser les
+  // relevés anciens sans accélérer le robot ni multiplier les appels à TrustMRR.
+  if (!seul && slugs.length < n) {
+    const { data: anciens } = await admin.from("saas_trustmrr").select("slug")
+      .in("statut", ["succes", "petit", "erreur"]).lt("at", new Date(Date.now() - 7 * 864e5).toISOString())
+      .order("at", { ascending: true }).limit(n - slugs.length);
+    for (const x of anciens ?? []) if (!slugs.includes(x.slug)) slugs.push(x.slug);
+  }
   if (!slugs.length) return { lus: 0 };
   await admin.from("saas_trustmrr").update({ statut: "en_cours", at: new Date().toISOString() }).in("slug", slugs);
   const res: { slug: string; statut: string; mrr: number | null; domaine: string | null; at: string }[] = [];
@@ -380,3 +388,4 @@ export async function traficMaj() {
   }
   return { liste: meta.list_id, lus, maj, evenements: evts };
 }
+

@@ -1,0 +1,36 @@
+import {PGlite} from '@electric-sql/pglite';
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+const db=new PGlite();
+await db.exec(`
+create role anon; create role authenticated; create role service_role;
+create table saas(domaine text primary key, nom text, categorie text, pays text, tags text[], pitch_fr jsonb, description text, succes jsonb, trustmrr jsonb, statut text, prix_affiche text, revenu_suspect boolean, vignette_sombre boolean, image text, prix_entree_eur numeric, gratuit boolean);
+create table explorer_reussites_v2(domaine text primary key,nom text,categorie text,pays text,tags text[],fait text,pour_qui text,probleme text,revenu_30j numeric,croissance_30j text,prix text,fonde date,source text,verifie_at timestamptz,a_vendre boolean,recherche tsvector);
+create table explorer_accueil_cache(at timestamptz);
+create function is_member(ws uuid) returns boolean language sql as $$select ws='11111111-1111-1111-1111-111111111111'::uuid$$;
+create function saas_acces() returns boolean language sql as $$select coalesce(current_setting('app.paid',true),'off')='on'$$;
+create view saas_liste as select *,not saas_acces() as vitrine from saas where statut='ok' and (saas_acces() or domaine='free.example');
+insert into saas(domaine,nom,categorie,statut,succes,description,revenu_suspect) values
+ ('alpha.example','Alpha','CRM','ok','{"type":"revenu_verifie","source":"https://trustmrr.com/startup/alpha","revenu_30j":5000,"verifie_at":"2026-12-15T12:00:00Z","fonde":"2026-10-01"}','Software',false),
+ ('www.alpha.example','Alpha duplicate','CRM','ok',null,'Duplicate',false),
+ ('free.example','Free','CRM','ok',null,'Software',false),
+ ('paid.example','Paid','CRM','ok',null,'Software',false),
+ ('suspect.example','Suspect','CRM','ok','{"type":"revenu_verifie","source":"https://trustmrr.com/startup/suspect","revenu_30j":7000,"verifie_at":"2026-12-15T12:00:00Z"}','Suspect',true),
+ ('casino.example','Casino','CRM','ok',null,'Gambling',false),
+ ('mrr.example','MRR only','CRM','ok','{"type":"revenu_verifie","source":"https://trustmrr.com/startup/mrr","mrr":500000,"verifie_at":"2026-12-15T12:00:00Z"}','Software',false);
+`);
+await db.exec(readFileSync(new URL('../../supabase/migrations/20261216150000_explorer_catalogue_v7.sql',import.meta.url),'utf8'));
+const get=async (p={},ws='11111111-1111-1111-1111-111111111111')=>(await db.query('select explorer_catalogue_v7($1::uuid,$2::jsonb) d',[ws,JSON.stringify(p)])).rows[0].d;
+let d=await get();assert.equal(d.total,2);assert.equal(d.trustmrr,1);assert.equal(d.bingoo,1);assert.equal(d.cartes[0].revenu_30j,5000);assert.equal(d.cartes[1].verrouille,true);
+await db.exec("set app.paid='on'");d=await get();assert.equal(d.total,4);assert.equal(d.cartes.filter(c=>c.domaine==='alpha.example').length,1);assert.equal(d.cartes.find(c=>c.domaine==='mrr.example').revenu_30j,null);assert.equal((await get({source:'trustmrr'})).total,2);assert.equal((await get({q:'paid'})).total,1);assert.equal((await get({revenu_min:1000})).total,1);assert.equal((await get({categorie:'absent'})).total,0);
+await assert.rejects(get({},'22222222-2222-2222-2222-222222222222'),/Accès refusé/);
+await db.exec(`update saas set succes=succes||'{"revenu_30j":8000,"verifie_at":"2026-12-16T12:00:00Z"}' where domaine='alpha.example';`);
+assert.equal((await get({source:'trustmrr'})).cartes[0].revenu_30j,8000);
+await db.exec(`update saas set succes=succes||'{"revenu_30j":10,"verifie_at":"2026-12-14T12:00:00Z"}' where domaine='alpha.example';`);
+assert.equal((await get({source:'trustmrr'})).cartes[0].revenu_30j,8000);
+await db.exec(`insert into saas(domaine,nom,categorie,statut,succes) values ('new.example','New','CRM','ok','{"type":"revenu_verifie","source":"https://trustmrr.com/startup/new","revenu_30j":3000,"verifie_at":"2026-12-16T12:00:00Z"}')`);
+assert.equal((await get({source:'trustmrr'})).total,3);
+await db.exec(`update saas set succes=succes||'{"revenu_30j":null,"verifie_at":"2026-12-17T12:00:00Z"}' where domaine='new.example';`);
+assert.equal((await get({source:'trustmrr'})).total,3);assert.equal((await get({source:'trustmrr'})).cartes.find(c=>c.domaine==='new.example').revenu_30j,null);
+console.log('SQL : fusion, dédoublonnage, droits, filtres, vrais revenus, mises à jour et historique OK');
+await db.close();

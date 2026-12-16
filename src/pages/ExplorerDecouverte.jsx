@@ -1,3 +1,4 @@
+import CatalogueSaas from "../components/CatalogueSaas";
 import { consommerEntreeV7, domaineV7, VERS_EXPLORER } from "../lib/entreeV7";
 import {transfer} from "../lib/transfertV3.js";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -469,6 +470,7 @@ function ExplorerSession({ scope, ws, user }) {
         {accueil?.total != null && <span className="ml-auto text-[14.5px] text-[#5B6B80]">{accueil.total.toLocaleString("fr-FR")} entreprises</span>}
       </section>
 
+      <CatalogueSaas workspaceId={ws.id} categorie={filtres.categorie} pays={filtres.pays} anciennete={filtres.anciennete} revenuMin={filtres.revenu_min} compact onOpen={ouvrir} onLaunch={c=>setBrief({domaine:c.domaine,nom:c.nom,fait:c.fait})}/>
       {favoris.length > 0 && <Rangee id="favoris" titre="Mes favoris" aide="Sur cet appareil." cartes={favoris} rendu={rendu} />}
 
       {accueil === null && <div className="mt-6 space-y-3">{[0, 1].map((i) => <div key={i} className="h-[320px] animate-pulse rounded-[22px] bg-[#E9EEF5]" />)}</div>}
@@ -490,3 +492,4 @@ function ExplorerSession({ scope, ws, user }) {
     </div>
   );
 }
+
