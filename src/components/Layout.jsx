@@ -215,7 +215,7 @@ function Recents({ ws, onNav }) {
 // Clavier : flèches pour choisir, Entrée pour ouvrir, Échap pour fermer.
 const ECRANS = [
   ["Bureau", "/explorer/bureau", "home", "accueil mon entreprise centre de controle"], ["Mingoo", "/explorer/mingoo", "chat", "conversation discuter"],
-  ["Explorer", "/explorer/decouvrir", "search", "idees marches entreprises revenus tendances fournisseurs"], ["Studio", "/explorer/atelier", "plus", "modifier site atelier"],
+  ["Explorer", "/explorer/decouvrir", "search", "idees marches entreprises revenus tendances fournisseurs"],
   ["Mes projets", "/explorer/projets", "home", "sites saas apps blogs"], ["Vidéo", "/explorer/motion", "plus", "motion design film"],
   ["Modèles", "/explorer/modeles", "plus", "maquettes themes"], ["Mon activité", "/explorer/activite", "pulse", "missions prospects bilan"],
   ["Intégrations", "/explorer/integrations", "plus", "gmail outlook boite mail connecteurs zapier slack"], ["Abonnement", "/abonnement", "plus", "offre prix credits"],
@@ -308,7 +308,7 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, onA
         {surMobile && !invite && <div className="mt-5">
           <p className="mb-1 px-2.5 text-[13px] font-medium text-[#8F8F8F]">Applications</p>
           <div className="flex flex-col gap-px">{[
-            { to: "/explorer/atelier", label: "Studio", icon: "spark" }, { to: "/explorer/projets", label: "Mes projets", icon: "side" },
+            { to: "/explorer/projets", label: "Mes projets", icon: "side" },
             { to: "/explorer/motion", label: "Vidéos", icon: "video" }, { to: "/explorer/modeles", label: "Modèles", icon: "eye" },
             { to: "/explorer/integrations", label: "Intégrations", icon: "plus" }, { to: "/abonnement", label: "Abonnement", icon: "card" }, { to: "/aide", label: "Aide", icon: "chat" },
           ].map(lien)}</div>
@@ -368,7 +368,8 @@ function rubriques(ws, invite, projet) { // eslint-disable-line no-unused-vars
   return {
     sections: [
       { items: [
-        { to: "/explorer/bureau", label: "Accueil", icon: "home" },
+        { to: "/explorer/bureau", label: "Bureau", icon: "home" },
+        { to: "/explorer/decouvrir", label: "Explorer", icon: "search" },
         { to: "/explorer/mingoo", label: "Nouvelle conversation", icon: "plus", nouvelle: true },
         // 13 déc. 2026 (Jean) : Studio, Mon activité, Projets, Vidéos et Modèles sont dans les applications du bureau ;
         // la barre latérale garde les conversations, l'espace de travail et les réglages
@@ -496,7 +497,7 @@ export default function Layout({ children }) {
   const basMobile = (
     <nav aria-label="Navigation mobile" hidden={invite} className="md:hidden fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
       <div className="grid grid-cols-4">
-        {[["/explorer/mingoo", "Mingoo", "chat"], ["/explorer/projets", "Projets", "side"], ["/explorer/atelier", "Studio", "spark"], ["/abonnement", "Abonnement", "card"]].map(([to, l, ic]) => (
+        {[["/explorer/mingoo", "Mingoo", "chat"], ["/explorer/projets", "Projets", "side"], ["/explorer/decouvrir", "Explorer", "search"], ["/abonnement", "Abonnement", "card"]].map(([to, l, ic]) => (
           <NavLink key={to} to={to} end className={({ isActive }) => cx("relative flex flex-col items-center gap-0.5 py-2.5 text-[11.5px] font-semibold", isActive ? "text-[#1765E8]" : "text-ink-soft")}><Icon name={ic} />{l}</NavLink>
         ))}
       </div>

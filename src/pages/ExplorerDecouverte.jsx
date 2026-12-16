@@ -208,7 +208,7 @@ N'invente aucun chiffre : si tu ne sais pas, dis-le.`);
               </div>
               <div className="grid gap-2 sm:grid-cols-3">
                 <button onClick={analyser} className="rounded-xl bg-[#0B1B33] px-3 py-3 text-[14.5px] font-semibold text-white transition hover:bg-[#1A2B45] active:scale-95">Analyser cette entreprise</button>
-                <button onClick={() => preparer(f)} className="rounded-xl bg-[#1765E8] px-3 py-3 text-[14.5px] font-semibold text-white transition hover:brightness-110 active:scale-95">Créer ma version</button>
+                <button onClick={() => preparer(f)} className="rounded-xl bg-[#1765E8] px-3 py-3 text-[14.5px] font-semibold text-white transition hover:brightness-110 active:scale-95">Préparer mon lancement</button>
                 <button onClick={clients} className="rounded-xl border border-[#D9E1EC] bg-white px-3 py-3 text-[14.5px] font-semibold text-[#0B1B33] transition hover:bg-[#F2F6FC] active:scale-95">Trouver mes premiers clients</button>
               </div>
               <p className="text-[14px] text-[#5B6B80]">« Analyser » : Mingoo étudie son modèle, ses clients, ses concurrents, ses faiblesses, le budget estimé d'une alternative, ta différenciation et un plan pour tes premiers clients, avec ses sources.</p>
@@ -273,14 +273,23 @@ export default function ExplorerDecouverte() {
 }
 function ExplorerSession({ scope, ws, user }) {
   const nav = useNavigate();
-  const ficheV7 = useLocation().state?.ficheV7;
+  const location = useLocation();
+  const ficheV7 = location.state?.ficheV7;
+  const entree = location.state?.decouverteV7;
+  const decouverte = entree?.workspace === ws.id && entree?.user === user ? entree : null;
   const toast = useToast();
   const RECHERCHES = scope + "recherches", FAVORIS = scope + "favoris";
-  const [brief, setBrief] = useState(null);
+  const [brief, setBrief] = useState(() => domaineV7(decouverte?.item?.domaine) ? decouverte.item : null);
+  const closeBrief = () => {
+    setBrief(null);
+    if (!decouverte?.item) return;
+    const { decouverteV7, ...state } = location.state;
+    nav(location.pathname + location.search, { replace: true, state });
+  };
   const objectif = ws?.profile?.objectif ?? null;
   const [type, setType] = useState("idees"), [q, setQ] = useState(""), [lieu, setLieu] = useState(""), [budget, setBudget] = useState("");
   const [res, setRes] = useState(null), [occupe, setOccupe] = useState(false);
-  const [accueil, setAccueil] = useState(null), [filtres, setFiltres] = useState({ categorie: "", pays: "", anciennete: "", revenu_min: "" });
+  const [accueil, setAccueil] = useState(null), [filtres, setFiltres] = useState(() => ({ categorie: decouverte?.categorie || "", pays: "", anciennete: "", revenu_min: decouverte?.revenu_min ? String(decouverte.revenu_min) : "" }));
   const [projet, setProjet] = useState(undefined);
   const [recentes, setRecentes] = useState(() => lire(RECHERCHES, [])), [favoris, setFavoris] = useState(() => lire(FAVORIS, []));
   const [fiche, setFiche] = useState(null), [aComparer, setAComparer] = useState([]), [comparaison, setComparaison] = useState(false);
@@ -460,7 +469,7 @@ function ExplorerSession({ scope, ws, user }) {
       </div>}
       {comparaison && <Comparateur liste={aComparer} ws={ws} fermer={() => setComparaison(false)} ouvrir={ouvrir} />}
       {fiche && <Fiche versBureau={versBureau} domaine={fiche} ws={ws} fermer={() => setFiche(null)} favori={favoris.some((f) => f.domaine === fiche)} basculer={basculer} versMingoo={versMingoo} preparer={(f) => { setFiche(null); setBrief(f); }} />}
-      {brief && <BriefExplorer item={brief} scope={scope} user={user} workspace={ws.id} close={() => setBrief(null)} />}
+      {brief && <BriefExplorer item={brief} scope={scope} workspace={ws.id} close={closeBrief} />}
     </div>
   );
 }

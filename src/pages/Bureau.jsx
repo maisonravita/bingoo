@@ -87,9 +87,9 @@ const RACCOURCIS = {
 };
 // Le bureau selon l'objectif du membre : raccourcis sous la barre et applications du dock (9 au plus, le reste dans « Toutes »)
 const OBJECTIFS = {
-  idee: { titre: "Je cherche une idée", raccourcis: ["idee", "opportunites", "marche", "site"], dock: ["explorer", "opportunites", "modeles", "studio", "video", "mingoo", "activite", "valider", "toutes"] },
-  creer: { titre: "Je crée", raccourcis: ["site", "saas", "video", "ameliorer"], dock: ["studio", "projets", "video", "modeles", "explorer", "publicites", "activite", "valider", "toutes"] },
-  vendre: { titre: "Je vends", raccourcis: ["prospection", "publicites", "site", "espion"], dock: ["clients", "valider", "publicites", "veille", "projets", "studio", "impact", "activite", "toutes"] },
+  idee: { titre: "Je cherche une idée", raccourcis: ["idee", "opportunites", "marche", "site"], dock: ["explorer", "opportunites", "modeles", "video", "mingoo", "activite", "valider", "toutes"] },
+  creer: { titre: "Je crée", raccourcis: ["site", "saas", "video", "ameliorer"], dock: ["explorer", "projets", "video", "modeles", "publicites", "activite", "valider", "toutes"] },
+  vendre: { titre: "Je vends", raccourcis: ["prospection", "publicites", "site", "espion"], dock: ["clients", "valider", "publicites", "veille", "projets", "impact", "activite", "toutes"] },
   diriger: { titre: "Je dirige une entreprise", raccourcis: ["fournisseurs", "prospection", "opportunites", "espion"], dock: ["activite", "valider", "fournisseurs", "clients", "opportunites", "veille", "impact", "integrations", "toutes"] },
 };
 const PAS = [1, 2, 4, 8, 12, 24, 48, 72, 168];
@@ -640,8 +640,8 @@ export default function Bureau() {
   };
   // Sans offre qui comprend les missions (ou compte encore vide), le dock montre ce qui s'utilise tout de suite
   const MISSIONS_DOCK = ["clients", "fournisseurs", "publicites", "opportunites", "veille", "valider", "activite", "impact"];
-  const dockConseille = (comprises && !(projets?.length === 0 && missions.length === 0)) ? (obj?.dock ?? ["explorer", "studio", "video", "clients", "fournisseurs", "publicites", "activite", "valider"])
-    : ["mingoo", "explorer", "studio", "video", "modeles", "projets", "integrations"];
+  const dockConseille = (comprises && !(projets?.length === 0 && missions.length === 0)) ? (obj?.dock ?? ["explorer", "video", "clients", "fournisseurs", "publicites", "activite", "valider"])
+    : ["mingoo", "explorer", "video", "modeles", "projets", "integrations"];
   const dock = [...(epingles ?? dockConseille.filter((k) => comprises || !MISSIONS_DOCK.includes(k))).filter((k) => APPS[k] && k !== "toutes").slice(0, 8), "toutes"];
   const epingler = (k) => { const base = dock.filter((x) => x !== "toutes"); const suite = base.includes(k) ? base.filter((x) => x !== k) : [...base, k].slice(-8); setEpingles(suite); try { localStorage.setItem(EPINGLES, JSON.stringify(suite)); } catch { /* rien */ } };
   useEffect(() => { const f = (e) => { if (e.key === "Escape") setToutes(false); if ((e.metaKey || e.ctrlKey) && e.key === "/") { e.preventDefault(); refZone.current?.focus(); } }; addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, []);
