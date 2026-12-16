@@ -6,7 +6,7 @@ import { estPayant } from "../lib/formules";
 import Logo from "../components/Logo";
 import {
   ArrowRight, ArrowUpRight, BarChart3, Check, Compass, FileText,
-  Globe2, Lock, Megaphone, Monitor, Search, ShieldCheck,
+  Globe2, Lock, Megaphone, Monitor, PencilLine, Search, ShieldCheck,
   TrendingUp, Volume2, VolumeX, Rocket, Code, Users, Briefcase
 } from "lucide-react";
 import {
@@ -23,9 +23,9 @@ const TITRES = {
   intention: ["Ton point de départ", "Et si ton prochain business existait déjà ?", "Dis-nous ce que tu souhaites accomplir."],
   ambition: ["Ton ambition", "Combien aimerais-tu générer chaque mois ?", "Définis ton objectif de chiffre d'affaires."],
   marche: ["Ton marché", "Dans quel domaine veux-tu te lancer ?", "Choisis ton secteur et le type d'opportunité que tu recherches."],
-  opportunites: ["Tes opportunités", "Ton prochain business est peut-être ici.", "Découvre un exemple et débloque la sélection correspondant à ton marché."],
-  projet: ["Ton futur business", "Même inspiration. Ton propre business.", "Imagine une version originale, adaptée à ta clientèle."],
-  offres: ["Ton lancement", "Comment veux-tu construire ton business ?", "Choisis la méthode qui te correspond."],
+  opportunites: ["Ta sélection", "Ta sélection d’entreprises", "Découvre un exemple de business existant et imagine ta propre version."],
+  projet: ["Ton futur business", "Ton futur business", "Imagine ta propre version, adaptée à ta clientèle."],
+  offres: ["Ton lancement", "Choisis comment construire ton business", "Choisis la méthode qui te correspond."],
 };
 function DemoApercu({ future = false, nom }) {
   return <div className={"v1-demo-visual " + (future ? "v1-demo-futur" : "v1-demo-existant")} aria-label="Illustration de démonstration">
@@ -44,7 +44,7 @@ function DemoCarte({ onAction }) {
       <div className="v1-revenue"><small>Encaissements historiques sur 30 jours</small><strong>{format(DEMO_V1.revenu)} {DEMO_V1.devise}</strong></div>
       <p>{DEMO_V1.concept}.</p>
       <p className="v7-source-note">{DEMO_V1.source} Ce n'est pas un relevé en temps réel.</p>
-      {onAction && <button className="v7-primary" onClick={onAction}>Imaginer ma propre version <ArrowRight size={17}/></button>}
+      {onAction && <button className="v7-primary" onClick={onAction}>Créer ma version <ArrowRight size={17}/></button>}
     </div>
     <DemoApercu/>
   </article>;
@@ -95,6 +95,10 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
   };
   useEffect(() => () => { audio.current?.close().catch(() => {}); }, []);
   const aller = next => { ring(); setStatus(""); setPage(next); };
+  const ouvrirProjet = () => {
+    setDraft(prev => ({ ...prev, projectName: prev.projectName.trim() || "MyDock" }));
+    aller("projet");
+  };
   const retour = () => index > 0 ? aller(stages[index - 1]) : onFinish(draft);
   useEffect(() => { scroll.current?.scrollTo(0,0); heading.current?.focus({preventScroll:true}); }, [page]);
   const params = requeteApercu(draft, workspaceId);
@@ -144,7 +148,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
       <section key={page} className="min-w-0 v7-enter v7-main-section">
         <button className="v7-back" onClick={retour} disabled={busy !== null}>{index ? "← Retour" : "Passer au bureau"}</button>
         <h1 tabIndex={-1} ref={heading}>{question}</h1>
-        <p className="v7-lead">{!creation && page === "offres" ? "Accède aux données correspondant à ton marché avec l’offre adaptée." : !creation && page === "opportunites" ? "Les résultats détaillés et les créations publicitaires sont réservés aux abonnés." : info[2]}</p>
+        <p className="v7-lead">{!creation && page === "offres" ? "Accède aux données correspondant à ton marché avec l’offre adaptée." : !creation && page === "opportunites" ? "Les résultats détaillés et les créations publicitaires sont réservés aux abonnés." : creation && page === "offres" && draft.projectName.trim() ? "Choisis ta méthode de lancement pour " + draft.projectName.trim() + "." : info[2]}</p>
         {page === "intention" && <div className="v7-grid v1-intentions">{INTENTIONS.map((it,i) => {const Icon=icons[i];return <button className="v7-tile v1-intention" key={it.id} onClick={() => {setDraft(p => ({...p, intent:it.id})); aller(parcoursPour(it.id)[1]);}}>
           <Icon className="v1-intention-icon" size={27}/><strong>{it.titre}</strong><p>{it.description}</p><ArrowUpRight size={17} className="v1-intention-arrow"/>
         </button>;})}</div>}
@@ -172,7 +176,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
             {creation&&<div><small>Ton objectif</small><strong>{format(draft.goal)} € <span>/ mois</span></strong></div>}
           </div>
           {currentPreview?.error?<p role="status" className="v1-status">La sélection en direct est momentanément indisponible. <button className="v7-secondary" onClick={()=>setRetry(x=>x+1)}>Réessayer</button></p>:total===null&&<p role="status" className="v1-status">Recherche dans Explorer…</p>}
-          {creation&&<DemoCarte onAction={()=>aller("projet")}/>}
+          {creation&&<DemoCarte onAction={ouvrirProjet}/>}
           <div className="v1-locked-grid">
             {draft.intent==="publicites"?["Annonces et créations","Publicités vidéo","Historique publicitaire"].map(t=><Verrou key={t} label={t} detail="Réservé aux abonnés"/>):
               ["Fiches des SaaS", "Revenus et rapports", "Publicités des concurrents"].map(t=><Verrou key={t} label={t} detail="Données premium verrouillées"/>)}
@@ -182,11 +186,11 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
         </>}
         {page === "projet" && <>
           <div className="v1-comparison">
-            <article className="v1-compare-card"><small className="v1-demo-label">Business existant · démonstration</small><h2>Cooldock</h2><DemoApercu/><div className="v1-revenue"><small>Encaissements historiques sur 30 jours</small><strong>{format(DEMO_V1.revenu)} $</strong></div><dl><dt>Clientèle</dt><dd>{DEMO_V1.clientele}</dd><dt>Concept</dt><dd>{DEMO_V1.concept}</dd></dl><p className="v7-source-note">{DEMO_V1.source}</p></article>
-            <article className="v1-compare-card v1-own"><small className="v1-demo-label">Mon futur business</small><label className="v1-name">Nom du projet<input maxLength={100} value={draft.projectName} onChange={e=>set("projectName",e.target.value)} placeholder="MyDock"/></label><DemoApercu future nom={draft.projectName}/><div className="v1-revenue"><small>Mon objectif mensuel</small><strong>{format(draft.goal)} €</strong></div><dl><dt>Exemple de clientèle</dt><dd>Freelances et entrepreneurs</dd><dt>Exemple de différenciation</dt><dd>Espace de travail personnalisé</dd></dl><p className="v7-source-note">Illustration d’un concept original, pas un produit déjà généré ni une promesse de revenus.</p></article>
+            <article className="v1-compare-card"><small className="v1-demo-label">Business existant · démonstration</small><h2 className="v1-compare-name">Cooldock</h2><DemoApercu/><div className="v1-revenue"><small>Encaissements historiques sur 30 jours</small><strong>{format(DEMO_V1.revenu)} $</strong></div><dl><dt>Clientèle</dt><dd>{DEMO_V1.clientele}</dd><dt>Concept</dt><dd>{DEMO_V1.concept}</dd></dl><p className="v7-source-note">{DEMO_V1.source}</p></article>
+            <article className="v1-compare-card v1-own"><small className="v1-demo-label">Mon futur business</small><label className="v1-name"><input aria-label="Nom du projet" maxLength={100} value={draft.projectName} onChange={e=>set("projectName",e.target.value)} placeholder="MyDock"/><PencilLine size={17} aria-hidden="true"/></label><DemoApercu future nom={draft.projectName}/><div className="v1-revenue"><small>Mon objectif mensuel</small><strong>{format(draft.goal)} €</strong></div><dl><dt>Ma clientèle · exemple</dt><dd>Freelances et entrepreneurs</dd><dt>Ma différence · exemple</dt><dd>Espace de travail personnalisé</dd></dl><p className="v7-source-note">Illustration d’un concept original, pas un produit déjà généré ni une promesse de revenus.</p></article>
           </div>
-          <div className="v1-dossier"><span className="v7-badge"><FileText size={22}/></span><div><strong>Ton dossier de lancement</strong><small>Fonctionnalités, design, stratégie et cahier des charges.</small></div><Lock size={18}/></div>
-          <button className="v7-primary w-full v1-next" onClick={()=>aller("offres")}>Donner vie à mon business <ArrowRight size={17}/></button>
+          <div className="v1-dossier"><span className="v7-badge"><FileText size={22}/></span><div><strong>Ton dossier de lancement</strong><small>Fonctionnalités, design, clientèle, stratégie et cahier des charges.</small></div><Lock size={18}/></div>
+          <div className="v1-project-actions"><button className="v7-primary w-full" onClick={()=>{set("projectName",draft.projectName.trim()||"MyDock");aller("offres");}}>Construire mon business <ArrowRight size={17}/></button></div>
         </>}
         {page === "offres" && <>
           <PlanCards onChoose={choose} selected={draft.selectedPlan} busy={busy} status={status} paid={paid}/>

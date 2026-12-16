@@ -279,9 +279,16 @@
 .v1-compare-card dl{display:grid;gap:5px;padding-top:12px;border-top:1px solid var(--line)}
 .v1-compare-card dt{font-size:15px;font-weight:720}
 .v1-compare-card dd{color:var(--muted);font-size:14px;margin-bottom:8px}
-.v1-name{display:grid;gap:5px;font-size:13px;font-weight:650;color:var(--muted)}
-.v1-name input{padding:8px 11px;font-size:20px;font-weight:750}
+.v1-compare-name,.v1-name{min-width:0;min-height:44px;display:flex;align-items:center}
+.v1-name{position:relative;color:var(--blue)}
+.v1-name input{padding:8px 36px 8px 10px;font-size:23px;font-weight:780;letter-spacing:-.035em;color:var(--ink);background:#f6f9ff}
+.v1-name input::placeholder{color:#6482a5}
+.v1-name svg{position:absolute;right:11px;pointer-events:none}
+.v1-demo-content .v7-primary{justify-self:start}
+.v1-compare-card .v1-demo-visual{min-height:195px}
 .v1-dossier{display:flex;gap:12px;align-items:center;margin-top:16px;padding:16px 20px;background:white;border:1px solid var(--line);border-radius:16px}
+.v1-project-actions{position:sticky;bottom:0;z-index:5;margin-top:16px;padding:10px 12px;background:#f8fbffed;backdrop-filter:blur(10px);border:1px solid #d5e3f2;border-radius:16px;box-shadow:0 -4px 24px #204a811a}
+.v1-project-actions .v7-primary{width:100%;min-height:50px}
 .v1-plan{display:flex;flex-direction:column;gap:11px;padding:25px;min-width:0}
 .v1-plan-build{background:#10243e;border-color:#10243e;color:#fff}
 .v1-plan-icons{display:flex;gap:9px;align-items:center;color:var(--blue);height:34px}

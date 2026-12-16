@@ -4,6 +4,7 @@ Ce lot est prévu pour une branche de développement, non pour une fusion ou un 
 
 ## Expérience
 - Six étapes : intention, objectif + tarif, marché + stratégie, opportunités, comparaison original / projet, choix de l'abonnement.
+- Transition validée : « Ta sélection d’entreprises » → « Créer ma version » → comparaison côte à côte (nom du projet modifiable) → « Construire mon business » → sélection Pro ou Build. Le projet reste un exemple/brouillon avant activation.
 - Chemins directs en quatre étapes pour l'analyse concurrentielle et les publicités.
 - Aperçu Explorer agrégé côté serveur, états de chargement, erreur, sélection vide et retour.
 - Démo Cooldock unique (montant historique issu de la maquette, pas de variation selon les filtres). Aucune autre fiche, image, courbe ou donnée individuelle dans les réponses de l'endpoint de prévisualisation.

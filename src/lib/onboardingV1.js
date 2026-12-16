@@ -12,9 +12,9 @@ export const STRATEGIES = [
   { id: "jeune", titre: "Un jeune SaaS en croissance", description: "Des SaaS de moins d’un an, en croissance positive." }
 ];
 export const OFFRES_V1 = [
-  { key: "bingoo_pro", label: "Bingoo Pro", price: 19.99, methode: "Je construis avec mon IA", cta: "Choisir Pro",
-    points: ["Accès aux SaaS et revenus", "50 fiches détaillées / mois", "30 publicités / mois (5 par SaaS)", "3 projets actifs", "Dossier de lancement", "Connexion ChatGPT et Claude", "Publication de mon produit"] },
-  { key: "bingoo_build", label: "Bingoo Build", price: 39.99, methode: "Bingoo construit pour moi", cta: "Construire mon business",
+  { key: "bingoo_pro", label: "Bingoo Pro", price: 19.99, methode: "Je construis avec mon IA connectée", cta: "Choisir Pro",
+    points: ["Accès aux SaaS et revenus", "50 fiches détaillées / mois", "10 rapports / mois", "30 publicités / mois (5 par SaaS)", "3 projets actifs", "Dossier de lancement", "Connexion ChatGPT et Claude", "Publication de mon produit"] },
+  { key: "bingoo_build", label: "Bingoo Build", price: 39.99, methode: "Bingoo construit pour moi", cta: "Choisir Build",
     points: ["Tous les avantages Pro", "Catalogue et rapports complets", "Bibliothèque publicitaire complète", "10 projets actifs", "Construction par Bingoo", "Modifications avec crédits IA", "Publication et hébergement intégré avec limites"] }
 ];
 export const DEMO_V1 = Object.freeze({
