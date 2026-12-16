@@ -15,15 +15,35 @@ if(!etat.installee){
  await sql(migration);
  console.log("Migration catalogue V7 appliquée.");
 }
+// Vérifier l'ancienne vue avant de reproduire son seul prédicat d'accès dans l'index privé.
+const [rapide]=await sql("select to_regclass('public.explorer_catalogue_v7_index') is not null as installee,pg_get_viewdef('public.saas_liste'::regclass,true) as definition;");
+if(!rapide.installee){
+  const vue=String(rapide.definition).toLowerCase().replace(/\bpublic\./g,"").replace(/\s+/g," ").trim();
+  const fin=vue.slice(vue.lastIndexOf("from saas s")).replace(/[()]/g,"").replace(/\s+/g," ").trim().replace(/;$/,"");
+  const attendu="from saas s left join saas_vitrine v on v.id = s.id where s.statut = 'ok'::text and select saas_acces as saas_acces or v.id is not null and select saas_liste_ok as saas_liste_ok";
+  if(fin!==attendu || !vue.includes("s.domaine, s.nom, s.categorie, s.description, s.pays,")) throw Error("La définition des droits de saas_liste a changé : index non installé, droits préservés.");
+  const migration=await readFile(new URL("../../supabase/migrations/20261216160000_explorer_catalogue_v7_rapide.sql",import.meta.url),"utf8");
+  await sql(migration);
+  console.log("Migration catalogue rapide appliquée.");
+}
 const [stat]=await sql(`select
- (select count(distinct regexp_replace(lower(domaine),'^www[.]','')) from public.saas where statut='ok' and domaine is not null) as bibliotheque_recensee,
- (select count(distinct regexp_replace(lower(r.domaine),'^www[.]','')) from public.explorer_reussites_v2 r left join public.saas s using(domaine) where r.revenu_30j>0 and r.source ~ '^https://(www[.])?trustmrr[.]com/startup/' and not coalesce(s.revenu_suspect,false) and (s.domaine is null or s.statut='ok') and public.explorer_catalogue_visible_v7(concat_ws(' ',r.nom,r.domaine,r.fait,r.pour_qui,array_to_string(r.tags,' '),s.description))) as trustmrr_verifies,
- (select max(verifie_at) from public.explorer_reussites_v2 where source ~ '^https://(www[.])?trustmrr[.]com/startup/') as dernier_releve,
  (select count(*) from pg_trigger where tgname='explorer_sync_trustmrr_v7' and not tgisinternal and tgenabled<>'D') as synchronisation_active,
+ (select count(*) from pg_trigger where tgname in ('zz_explorer_catalogue_v7_saas','zz_explorer_catalogue_v7_reussites') and not tgisinternal and tgenabled<>'D') as index_actualise,
  has_function_privilege('authenticated','public.explorer_catalogue_v7(uuid,jsonb)','execute') as membre_autorise,
- not has_function_privilege('anon','public.explorer_catalogue_v7(uuid,jsonb)','execute') as visiteur_refuse`);
-if(!stat?.synchronisation_active||!stat?.membre_autorise||!stat?.visiteur_refuse)throw Error("Contrôle des accès ou synchronisation V7 en échec");
-console.log("Catalogue V7 (sources pouvant se recouper) :",JSON.stringify(stat));
+ not has_function_privilege('anon','public.explorer_catalogue_v7(uuid,jsonb)','execute') as visiteur_refuse,
+ not has_table_privilege('authenticated','public.explorer_catalogue_v7_index','select') as index_prive,
+ pg_size_pretty(pg_total_relation_size('public.explorer_catalogue_v7_index')) as taille_index,
+ pg_size_pretty(pg_database_size(current_database())) as taille_base`);
+if(!stat?.synchronisation_active||Number(stat?.index_actualise)!==2||!stat?.membre_autorise||!stat?.visiteur_refuse||!stat?.index_prive)throw Error("Contrôle des accès ou synchronisation V7 en échec");
+console.log("Catalogue V7 (index et droits) :",JSON.stringify(stat));
+// Test non-mutant de la RPC réelle : les identifiants restent à l'intérieur de PostgreSQL.
+// Parité avec la session de contrôle fondateur, résultat agrégé uniquement.
+const auth=`with membre as materialized (select m.workspace_id,m.user_id from public.members m join public.admins a using(user_id) limit 1), session_test as materialized (select workspace_id,set_config('request.jwt.claims',jsonb_build_object('sub',user_id,'role','authenticated')::text,true) claims from membre)`;
+const t=Date.now();
+const [resultat]=await sql(auth+`, resultats as materialized (select public.explorer_catalogue_v7(case when claims<>'' then workspace_id end,'{}'::jsonb) d from session_test) select d->>'total' total,d->>'trustmrr' trustmrr,d->>'bingoo' bingoo,jsonb_array_length(d->'cartes') cartes from resultats;`);
+const temps=Date.now()-t;
+if(!resultat||Number(resultat.total)!==Number(resultat.trustmrr)+Number(resultat.bingoo)||Number(resultat.cartes)!==Math.min(12,Number(resultat.total)))throw Error("Test du catalogue en production en échec (totaux/pagination).");
+console.log("Catalogue V7 (RPC en production, API de gestion incluse) :",JSON.stringify({...resultat,duree_ms:temps}));
 const [file]=await sql("select count(*) as fiches, count(*) filter(where statut='a_lire') as a_lire, max(at) as dernier_passage from public.saas_trustmrr");
 console.log("File TrustMRR :",JSON.stringify(file));
 const [cron]=await sql("select to_regclass('cron.job') is not null as presente");
@@ -31,3 +51,4 @@ if(cron?.presente){
  const jobs=await sql("select jobname,active,schedule from cron.job where jobname ilike '%trustmrr%'");
  console.log("Tâches TrustMRR :",JSON.stringify(jobs));
 }
+
