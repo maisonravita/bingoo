@@ -109,22 +109,9 @@ export default function MingooVisiteur() {
               Crée ta version d’un <span className="text-[#D6ECFF]">business qui marche déjà.</span>
             </h1>
             <p className="mx-auto mt-5 max-w-[720px] text-[16px] leading-[1.6] text-white sm:mt-6 sm:text-[19px]">Trouve ton idée, construis ta version avec ChatGPT ou Claude — ou bientôt avec Bingoo! — puis prépare tes publicités pour la faire connaître.</p>
-            <form onSubmit={(e) => { e.preventDefault(); envoyer(); }} className="mt-6 w-full max-w-[740px] rounded-[23px] border border-white/70 bg-white p-3 text-left text-[#0B1B33] shadow-[0_22px_60px_-24px_rgba(0,20,60,.75)] focus-within:ring-4 focus-within:ring-white/40 sm:mt-8 sm:p-4">
-              <label htmlFor="idee-v7" className="sr-only">Ton idée ou le lien d’un SaaS</label>
-              <textarea id="idee-v7" ref={zone} value={saisie} onChange={(e) => { setSaisie(e.target.value); setErreur(""); }} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); envoyer(); } }} rows={2} maxLength={8000} placeholder={placeholder} className="block min-h-[72px] max-h-[200px] w-full resize-none border-0 bg-transparent px-2 py-2 text-[16px] leading-relaxed outline-none ring-0 placeholder:text-[#627389] focus:ring-0 focus-visible:outline-none sm:text-[18px]" />
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5EDF5] pt-3">
-                <div role="group" aria-label="Ton point de départ" className="flex w-full flex-wrap justify-between gap-1 sm:w-auto sm:justify-start">
-                  {modes.map(([id, label]) => <button key={id} type="button" aria-pressed={modeEntree === id} onClick={() => { setChoix(id); setErreur(""); zone.current?.focus(); }} className={`min-h-11 rounded-full px-2.5 py-2 text-[13px] font-semibold transition sm:px-3 sm:text-[14px] ${modeEntree === id ? "bg-[#E8F3FF] text-[#0B579B] ring-1 ring-inset ring-[#1765A9]/30" : "text-[#43546C] hover:bg-[#EEF5FC]"}`}>{label}</button>)}
-                </div>
-                <button type="submit" disabled={occupe || (!saisie.trim() && modeEntree !== "inspiration")} className={CTA + " w-full sm:w-auto"}>{action} <Ico d={I.fleche} /></button>
-              </div>
-            </form>
+            <button type="button" disabled={occupe} onClick={() => lancer(() => connexion("signup"))} className="mt-8 inline-flex min-h-14 items-center justify-center gap-3 rounded-full bg-[#0B1B33] px-8 py-4 text-lg font-semibold text-white shadow-xl transition hover:bg-[#243D5E] disabled:opacity-60">Commencer gratuitement <Ico d={I.fleche} /></button>
             {erreur && <p role="alert" className="mt-3 rounded-xl bg-white px-4 py-2 text-[14px] text-red-800">{erreur}</p>}
-            <button type="button" disabled={occupe} onClick={explorer} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-5 py-3 text-[14px] font-semibold text-[#0B1B33] hover:bg-[#E9F4FF]"><Ico d={I.recherche} /> Explorer les business <Ico d={I.fleche} /></button>
-            <div className="mt-4 hidden flex-wrap items-center justify-center gap-2 sm:flex" aria-label="Exemples d’idées">
-              {SUGGESTIONS.map((s) => <button key={s} type="button" onClick={() => amorcer(s)} className="rounded-full border border-white/35 bg-[#0B1B33]/30 px-3 py-2 text-[12.5px] font-medium text-white hover:bg-[#0B1B33]/55 sm:text-[13px]">{s}</button>)}
-            </div>
-            <p className="mt-3 rounded-xl bg-[#0B1B33]/35 px-3 py-1.5 text-[13px] text-white">Ton point de départ est gardé avant l’inscription. Explorer demande un compte gratuit.</p>
+            <p className="mt-3 rounded-xl bg-[#0B1B33]/35 px-3 py-1.5 text-[13px] text-white">Découvre les business avec un compte gratuit.</p>
 
           </div>
         </section>
