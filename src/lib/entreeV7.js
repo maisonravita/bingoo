@@ -2,10 +2,28 @@
 // La destination reste dans le stockage local (pas de texte ni de jeton dans l'URL de navigation).
 export const CLE_DEPART_V7 = "bingoo-depart";
 export const CLE_CHAT_VISITEUR = "bingoo-mingoo-attente";
+export const CLE_INSCRIPTION_V1 = "bingoo-inscription-v1";
+export const VERS_INSCRIPTION_V1 = "/connexion?mode=signup&parcours=v1";
 export const VERS_IDEE = "/explorer/mingoo"; // ancienne entrée, conservée pour les inscriptions déjà commencées
 export const VERS_ANALYSE = "/explorer/valider";
 export const VERS_EXPLORER = "/explorer/decouvrir";
 const DUREE = 2 * 864e5;
+
+// Une inscription générique est un nouveau départ, pas une reprise du vieux Studio.
+// Ne supprimer que les intentions de lancement temporaires, jamais les projets.
+export function preparerInscriptionV1(storage, maintenant = Date.now()) {
+  for (const cle of [CLE_DEPART_V7, CLE_CHAT_VISITEUR, "bingoo-idee", "bingoo-copie"]) storage.removeItem(cle);
+  storage.setItem("bingoo-connexion", "1");
+  storage.setItem(CLE_INSCRIPTION_V1, String(maintenant));
+  return VERS_INSCRIPTION_V1;
+}
+export function inscriptionV1Demandee(storage, pathname, search, maintenant = Date.now()) {
+  if (pathname === "/connexion" && new URLSearchParams(search).get("parcours") === "v1") return true;
+  try {
+    const at = Number(storage.getItem(CLE_INSCRIPTION_V1));
+    return Number.isFinite(at) && at > 0 && at <= maintenant && maintenant - at < DUREE;
+  } catch { return false; }
+}
 
 // Seul le nom de domaine public est transmis à la fiche du catalogue.
 // On exclut les adresses locales, identifiants, ports non standard et schémas non web.
@@ -65,7 +83,9 @@ export function consommerEntreeV7(storage, vers, maintenant = Date.now()) {
 }
 
 export function enregistrerEntreeV7(storage, p, maintenant = Date.now()) {
+  storage.removeItem(CLE_INSCRIPTION_V1);
   storage.setItem(CLE_DEPART_V7, JSON.stringify({ ...p, at: maintenant }));
   // Le nouveau choix remplace l'ancien message public en attente, jamais une conversation enregistrée.
   storage.removeItem(CLE_CHAT_VISITEUR);
 }
+

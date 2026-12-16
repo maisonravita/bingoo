@@ -4,7 +4,7 @@ import { supabase } from "../lib/supabase";
 import AffichesSaas from "../components/AffichesSaas";
 import Logo from "../components/Logo";
 import GrilleOffres from "../components/GrilleOffres";
-import { CLE_DEPART_V7, CLE_CHAT_VISITEUR, intentionV7, preparerEntreeV7, enregistrerEntreeV7, VERS_EXPLORER } from "../lib/entreeV7";
+import { CLE_DEPART_V7, CLE_CHAT_VISITEUR, intentionV7, preparerEntreeV7, enregistrerEntreeV7, VERS_EXPLORER, CLE_INSCRIPTION_V1, VERS_INSCRIPTION_V1, preparerInscriptionV1 } from "../lib/entreeV7";
 
 // Accueil public V7 : la saisie est conservée jusqu’au compte, sans analyse automatique.
 // Les deux fonds historiques de Bingoo!, enregistrés localement pour un premier affichage fiable.
@@ -54,7 +54,10 @@ export default function MingooVisiteur() {
   }, []);
   const connexion = async (mode, vers, entree = null) => {
     // Explorer et le connecteur demandent un vrai compte (l'invité serait renvoyé vers le Studio).
+    const nouveau = mode === "signup" && !vers && !entree;
     try {
+      if (nouveau) preparerInscriptionV1(localStorage);
+      else localStorage.removeItem(CLE_INSCRIPTION_V1);
       if (mode === "login" || vers) localStorage.setItem("bingoo-connexion", "1");
       if (entree) enregistrerEntreeV7(localStorage, entree);
       else {
@@ -65,7 +68,7 @@ export default function MingooVisiteur() {
     } catch { if (entree) { setErreur("Ton navigateur empêche de garder ta saisie. Autorise le stockage local avant de continuer."); return; } }
     const { error } = await supabase.auth.signOut();
     if (error && error.name !== "AuthSessionMissingError") throw error;
-    nav(vers ?? (mode === "login" ? "/connexion?mode=login" : "/connexion"));
+    nav(nouveau ? VERS_INSCRIPTION_V1 : vers ?? (mode === "login" ? "/connexion?mode=login" : "/connexion"));
   };
   const lancer = async (action) => {
     if (enCours.current) return;
@@ -151,3 +154,4 @@ function Offres({ onClose, onInscription }) {
     </div>
   );
 }
+
