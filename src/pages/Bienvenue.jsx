@@ -53,7 +53,7 @@ function Pubs({items}){
   {ad.body&&<p className="my-2 line-clamp-4 text-sm">{ad.body}</p>}
   {ad.plateformes?.length>0&&<p className="text-sm">{ad.plateformes.join(" · ")}</p>}
   {safeLink(ad.snapshot_url)&&<a className="mt-2 inline-block font-semibold text-blue-700" href={ad.snapshot_url} target="_blank" rel="noreferrer">Voir la création ↗</a>}
- </article>})}</div>;
+ </article>)}</div>;
 }
 
 function ParcoursV7({onClose,onExplore,onLaunch,workspaceId,userId}) {
@@ -121,7 +121,7 @@ function ParcoursV7({onClose,onExplore,onLaunch,workspaceId,userId}) {
  const openReport=s=>{if(paid!==true&&selection?.cards?.length&&s.domaine!==selection.cards[0].domaine){window.location.assign("/abonnement");return;}setTab("Aperçu");setDetail(null);setReportAds(undefined);setReport(s)};
  const choices=[...new Set([...(market?.filtres?.categories||[]),...Object.keys(sectors)])].filter(Boolean);
  const sideCards=market?(step===5?selectCompanies(market,{ambition,idea:submittedIdea,goal:goals[goal]}):marketCards):category?[]:catalog;
-  const leadCompany=sideCards[0];
+ const leadCompany=sideCards[0];
  const resultCards=selection?.cards||[];
  const shown=detail||report;
  const related=report&&shown?.categorie?[...new Map([...resultCards,...marketCards]
