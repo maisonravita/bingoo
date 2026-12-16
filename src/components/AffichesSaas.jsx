@@ -12,7 +12,7 @@ const affiches = [
 ];
 
 function CourbeRevenu({ valeurs }) {
- const v=Array.isArray(valeurs)?valeurs.slice(-6):[];
+ const v=Array.isArray(valeurs)?valeurs.filter(x=>x && typeof x.m==="string" && /^\d{4}-\d{2}$/.test(x.m) && x.m < new Date().toISOString().slice(0,7)).sort((a,b)=>a.m.localeCompare(b.m)).slice(-6).map(x=>x.v):[];
  if(v.length<2||v.some(x=>typeof x!=="number"||!Number.isFinite(x)||x<0))return <p className="mt-2 text-xs text-slate-500">Historique non disponible</p>;
  const max=Math.max(...v,1), pts=v.map((x,i)=>[5+i*290/(v.length-1),65-x/max*58]);
  const line=pts.map(p=>p.join(",")).join(" ");
@@ -38,7 +38,7 @@ export default function AffichesSaas({ revenus, lancer, occupe, explorer }) {
  {[...affiches,...affiches].map(([domaine,nom,description],i)=><article key={domaine+i} className="flex w-[85%] shrink-0 flex-col overflow-hidden rounded-[26px] border border-white/80 bg-white shadow-xl transition-transform hover:-translate-y-1 sm:w-[calc((100%-1.25rem)/2)] lg:w-[calc((100%-2.5rem)/3)]">
  <img src={`/accueil/affiches/${domaine}.jpg`} alt={`Page d’accueil de ${nom}`} width="720" height="405" className="aspect-video w-full object-cover"/>
  <div className="flex flex-1 flex-col p-5"><h3 className="text-xl font-bold tracking-tight">{nom}</h3><p className="text-xs text-slate-500">{domaine}</p>
- <div className="my-4 rounded-2xl bg-slate-50 p-4"><p className="text-xs font-medium text-slate-500">Revenu vérifié</p><p className="mt-1 text-lg font-bold text-emerald-800">{revenus.get(domaine)?.label||"Non disponible"}</p><CourbeRevenu valeurs={revenus.get(domaine)?.courbe}/></div>
+ <div className="my-4 rounded-2xl bg-slate-50 p-4"><p className="text-xs font-medium text-slate-500">Revenu vérifié</p><p className="mt-1 text-lg font-bold text-emerald-800">{revenus.get(domaine)?.label||"Non disponible"}</p>{revenus.get(domaine)?.croissance && <p className="text-sm font-semibold text-slate-700">{revenus.get(domaine).croissance} sur 30 jours</p>}<CourbeRevenu valeurs={revenus.get(domaine)?.courbe}/>{revenus.get(domaine)?.date && <p className="mt-1 text-xs text-slate-500">TrustMRR · {revenus.get(domaine).date.slice(0,10)}</p>}</div>
  <p className="mb-4 text-sm leading-relaxed text-slate-600">{description}</p><button disabled={occupe} onClick={()=>lancer(domaine)} className="mt-auto rounded-xl bg-[#0B1B33] px-4 py-3 text-sm font-semibold text-white">Lancer ma version →</button></div></article>)}
  </div><div className="flex items-center justify-center gap-5 text-white"><button className="rounded-full bg-[#0B1B33]/70 px-4 py-2 text-sm" disabled={occupe} onClick={explorer}>Découvrir toutes les opportunités →</button><button className="text-xs underline underline-offset-4" onClick={()=>setPause(!pause)}>{pause?"Reprendre":"Pause"}</button></div></section>;
 }
