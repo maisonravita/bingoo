@@ -18,10 +18,12 @@ export function readSeries(company,now=new Date()) {
  }
  return parse(daySeries,true)||parse(monthSeries,false);
 }
-export function selectCompanies(market,{ambition="",idea=""}={},now=Date.now()) {
+export function selectCompanies(market,{ambition="",idea="",goal=0}={},now=Date.now()) {
  const cards=[...new Map((market?.rubriques||[]).flatMap(r=>r?.cartes||[]).filter(s=>s?.domaine&&verifiedValue(s)>0).map(s=>[s.domaine,s])).values()];
  const young=ambition==="Un petit SaaS qui monte";
- const result=young?cards.filter(s=>finite(s.croissance)&&Number(s.croissance)>0&&s.fonde&&Date.parse(s.fonde)>=now-365*864e5&&Date.parse(s.fonde)<=now):cards;
+ const target=Number(goal)||0;
+ const matching=cards.filter(s=>verifiedValue(s)>=target);
+ const result=young?matching.filter(s=>finite(s.croissance)&&Number(s.croissance)>0&&s.fonde&&Date.parse(s.fonde)>=now-365*864e5&&Date.parse(s.fonde)<=now):matching;
  const relevant=new Set((market?.rubriques||[]).find(r=>r.id==="pour_toi")?.cartes?.map(c=>c.domaine)||[]);
- return result.sort((a,b)=>(idea.trim()?Number(relevant.has(b.domaine))-Number(relevant.has(a.domaine)):0)||(young?verifiedValue(a)-verifiedValue(b)||Number(b.croissance)-Number(a.croissance):verifiedValue(b)-verifiedValue(a)));
+ return result.sort((a,b)=>(idea.trim()?Number(relevant.has(b.domaine))-Number(relevant.has(a.domaine)):0)||(young?Math.abs(verifiedValue(a)-target)-Math.abs(verifiedValue(b)-target)||Number(b.croissance)-Number(a.croissance):Math.abs(verifiedValue(a)-target)-Math.abs(verifiedValue(b)-target)));
 }
