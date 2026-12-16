@@ -26,7 +26,7 @@ jobs:
         with: { node-version: 22, cache: npm }   # dépendances gardées en cache entre deux passages
       - run: npm install --no-audit --no-fund
       - name: Tests automatiques
-        run: node scripts/test.mjs && for f in tests/*.mjs; do node "$f" || exit 1; done
+        run: node scripts/test.mjs && node scripts/test-onboarding-v7.mjs && for f in tests/*.mjs; do node "$f" || exit 1; done
       - name: Test du catalogue PostgreSQL isolé
         run: |
           npm install --prefix "$RUNNER_TEMP/catalogue-pg" --no-audit --no-fund @electric-sql/pglite@0.3.15

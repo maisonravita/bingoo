@@ -226,17 +226,34 @@ Deno.serve(wrap(async (req) => {
     if (error) throw new HttpError(500, "Données de l'Explorer indisponibles pour le moment.");
     const objectif = typeof b.objectif === "string" ? b.objectif : (ws as any).profile?.objectif ?? null;
     const pt = pourToi(data?.pour_toi ?? []);
-    return json({ rubriques: [...(pt ? [pt] : []), ...rubriques(data?.lignes ?? [], objectif, new Date())], marches: marches(data?.categories ?? []),
+    const { data: freeReport, error: freeError } = await admin.from("explorer_free_reports")
+      .select("domaine").eq("workspace_id", ws.id).maybeSingle();
+    if (freeError) throw new HttpError(503, "Accès au catalogue indisponible pour le moment.");
+    return json({ rapport_gratuit: freeReport?.domaine ?? null, rubriques: [...(pt ? [pt] : []), ...rubriques(data?.lignes ?? [], objectif, new Date())], marches: marches(data?.categories ?? []),
       filtres: data?.filtres ?? null, verifie_le: data?.verifie_le ?? null, total: data?.total ?? 0, ...params, q: undefined });
   }
   if (name === "explorer-fiche") {
-    await requireMember(req, b.workspace_id);
+    const { ws, userId } = await requireMember(req, b.workspace_id);
     const d = String(b.domaine ?? "").toLowerCase().trim();
     if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(d) || d.length > 120) throw new HttpError(400, "Adresse invalide.");
     const { data, error } = await admin.rpc("explorer_fiche_v2", { d });
     if (error) throw new HttpError(500, "Fiche indisponible pour le moment.");
     const { horsExplorer } = await import("../_shared/explorer-accueil.ts");
     if (!data || horsExplorer(data)) throw new HttpError(404, "Entreprise introuvable.");
+    const plan = String(ws.plan ?? "");
+    const entitled = plan === "fondateur" || (["explorer", "explorer_pro", "lancer_pro", "business", "solo", "pro"].includes(plan)
+      && ["active", "trialing", "past_due"].includes(String(ws.plan_status ?? "")));
+    const { data: administrator, error: adminError } = await admin.from("admins").select("user_id").eq("user_id", userId).maybeSingle();
+    if (adminError) throw new HttpError(503, "Droits indisponibles pour le moment.");
+    if (!entitled && !administrator) {
+      const { error: insertError } = await admin.from("explorer_free_reports")
+        .upsert({ workspace_id: ws.id, domaine: d }, { onConflict: "workspace_id", ignoreDuplicates: true });
+      if (insertError) throw new HttpError(503, "Accès au rapport indisponible pour le moment.");
+      const { data: free, error: readError } = await admin.from("explorer_free_reports")
+        .select("domaine").eq("workspace_id", ws.id).single();
+      if (readError) throw new HttpError(503, "Accès au rapport indisponible pour le moment.");
+      if (free?.domaine !== d) throw new HttpError(402, "Ce rapport est réservé aux abonnés.");
+    }
     return json(data);
   }
   if (name === "connecteurs") {

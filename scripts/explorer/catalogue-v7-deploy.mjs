@@ -15,6 +15,12 @@ if(!etat.installee){
  await sql(migration);
  console.log("Migration catalogue V7 appliquée.");
 }
+const [freeReport]=await sql("select to_regclass('public.explorer_free_reports') is not null as installee;");
+if(!freeReport?.installee){
+ const migration=await readFile(new URL("../../supabase/migrations/20261216190000_explorer_one_free_report.sql",import.meta.url),"utf8");
+ await sql(migration);
+ console.log("Limite du rapport gratuit appliquée.");
+}
 // Vérifier l'ancienne vue avant de reproduire son seul prédicat d'accès dans l'index privé.
 const [rapide]=await sql("select to_regclass('public.explorer_catalogue_v7_index') is not null as installee,pg_get_viewdef('public.saas_liste'::regclass,true) as definition;");
 if(!rapide.installee){

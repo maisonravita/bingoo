@@ -18,7 +18,9 @@ test("sélection dédupliquée, pertinente, sans revenus absents",()=>{
  const b={domaine:"b.com",revenu_30j:1000,croissance:8,fonde:"2026-03-01"};
  const c={domaine:"c.com",revenu_30j:20000,croissance:-2,fonde:"2020-03-01"};
  const data={rubriques:[{id:"pour_toi",cartes:[a]},{id:"gros",cartes:[a,b,c,{domaine:"missing.com"}]}]};
- assert.deepEqual(selectCompanies(data,{},Date.parse("2026-10-01")).map(s=>s.domaine),["c.com","a.com","b.com"]);
+ assert.deepEqual(selectCompanies(data,{},Date.parse("2026-10-01")).map(s=>s.domaine),["b.com","a.com","c.com"]);
  assert.deepEqual(selectCompanies(data,{ambition:"Un petit SaaS qui monte"},Date.parse("2026-10-01")).map(s=>s.domaine),["b.com","a.com"]);
  assert.equal(selectCompanies(data,{idea:"mon idée"})[0].domaine,"a.com");
+ assert.deepEqual(selectCompanies(data,{goal:5000}).map(s=>s.domaine),["c.com"]);
+ assert.deepEqual(selectCompanies(data,{goal:5000,ambition:"Un petit SaaS qui monte"},Date.parse("2026-10-01")),[]);
 });
