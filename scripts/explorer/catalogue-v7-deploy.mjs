@@ -21,6 +21,31 @@ if(!freeReport?.installee){
  await sql(migration);
  console.log("Limite du rapport gratuit appliquée.");
 }
+// Installer la réservation de deux SaaS AVANT de publier le nouvel endpoint.
+const [selection]=await sql("select to_regclass('public.onboarding_saas_previews') is not null as installee;");
+if(!selection?.installee){
+ const migration=await readFile(new URL("../../supabase/migrations/20261216230000_onboarding_two_saas.sql",import.meta.url),"utf8");
+ await sql(migration);
+ console.log("Réservation des deux fiches d'onboarding installée.");
+}
+const [selectionDroits]=await sql(`select
+ c.relrowsecurity rls,
+ not has_table_privilege('anon', c.oid, 'select,insert,update,delete') anon_refuse,
+ not has_table_privilege('authenticated', c.oid, 'select,insert,update,delete') membre_refuse,
+ has_table_privilege('service_role', c.oid, 'select') serveur_lit,
+ has_table_privilege('service_role', c.oid, 'insert') serveur_insere
+ from pg_class c where c.oid='public.onboarding_saas_previews'::regclass;`);
+if(!selectionDroits?.rls||!selectionDroits.anon_refuse||!selectionDroits.membre_refuse||!selectionDroits.serveur_lit||!selectionDroits.serveur_insere)
+ throw Error("Contrôle des accès à l'aperçu onboarding en échec.");
+console.log("Réservation onboarding : table privée et droits service-role vérifiés.");
+// Vérifie le contrat réel sans créer de compte ni réserver de fiches, sans journaliser de noms.
+const [selectionSource]=await sql(`with src as materialized (select public.explorer_accueil_v3('{}'::jsonb) d),
+ candidates as (select x from src cross join lateral jsonb_array_elements(d->'lignes') x)
+ select count(distinct lower(regexp_replace(r.domaine,'^www[.]',''))) as verifiees
+ from candidates c join public.explorer_reussites_v2 r on r.domaine=c.x->>'domaine'
+ where r.verifie_at is not null and r.verifie_at<=now() and r.revenu_30j>0 and r.revenu_30j=(c.x->>'revenu_30j')::numeric;`);
+if(Number(selectionSource?.verifiees)<2||!Number.isFinite(Number(selectionSource?.verifiees)))throw Error("Au moins deux vrais SaaS vérifiés requis dans la source d'onboarding.");
+console.log("Source onboarding : " + selectionSource.verifiees + " candidats vérifiés dans l'échantillon global.");
 // Vérifier l'ancienne vue avant de reproduire son seul prédicat d'accès dans l'index privé.
 const [rapide]=await sql("select to_regclass('public.explorer_catalogue_v7_index') is not null as installee,pg_get_viewdef('public.saas_liste'::regclass,true) as definition;");
 if(!rapide.installee){
@@ -57,4 +82,5 @@ if(cron?.presente){
  const jobs=await sql("select jobname,active,schedule from cron.job where jobname ilike '%trustmrr%'");
  console.log("Tâches TrustMRR :",JSON.stringify(jobs));
 }
+
 

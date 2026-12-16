@@ -26,6 +26,12 @@ jobs:
         run: npm ci
       - name: Tests automatiques
         run: node scripts/test.mjs && for f in tests/*.mjs; do node "$f" || exit 1; done
+      - name: Contrôler le catalogue et la limite des deux fiches en PostgreSQL isolé
+        run: |
+          npm install --prefix "$RUNNER_TEMP/catalogue-pg" --no-audit --no-fund @electric-sql/pglite@0.3.15
+          mkdir -p node_modules/@electric-sql
+          ln -s "$RUNNER_TEMP/catalogue-pg/node_modules/@electric-sql/pglite" node_modules/@electric-sql/pglite
+          node scripts/explorer/catalogue-v7-test.mjs
       - name: Studio mémoire dans Chrome
         run: node scripts/check-studio-browser.mjs
       - name: Noms non définis

@@ -1,6 +1,6 @@
 # Bingoo V1 — Lot 1 : parcours et mode aperçu
 
-Ce lot est prévu pour une branche de développement, non pour une fusion ou un déploiement immédiat.
+Le 16/12/2026, le responsable produit a validé le remplacement du parcours actuel pour les nouveaux clients, en mode aperçu : les tarifs Pro/Build sont affichés, mais les paiements des nouvelles offres restent fermés jusqu'à l'activation réelle.
 
 ## Expérience
 - Six étapes : intention, objectif + tarif, marché + stratégie, opportunités, comparaison original / projet, choix de l'abonnement.
@@ -25,13 +25,16 @@ Ce lot est prévu pour une branche de développement, non pour une fusion ou un 
 
 Le paywall n'enclenche pas de paiement tant que le serveur ne renvoie pas explicitement le plan et son prix mensuel exact. Les identifiants proposés `bingoo_pro` et `bingoo_build` évitent de modifier les abonnements Entrepreneur/Business existants, qui ont des droits différents. En attendant, le choix est conservé comme préférence et le mode aperçu reste accessible. Il ne faut pas présenter ce lot comme une offre déjà commercialisable.
 
-### Bloquants avant déploiement
+### Bloquants avant activation commerciale des nouvelles offres
 - Créer et activer les nouveaux contrats Stripe, définir les crédits et l'hébergement, mettre à jour les écrans de facturation et le traitement des webhooks, sans modifier les contrats historiques.
 - Mettre en place les droits et quotas **côté serveur**, notamment sur les RPC publiques et les routes Explorer/rapports/publicités/Studio/export déjà existantes. L'endpoint `v/explorer-apercu` ne renvoie aucun détail premium ; `v/explorer-selection` réserve uniquement les deux cartes autorisées, mais le verrouillage visuel du bureau n'est pas à lui seul un contrôle de sécurité global.
 - Vérifier les quotas de consultations uniques par mois et par SaaS ; protéger les accès directs et les utilisateurs qui changent de formule.
 - Valider les coûts et le périmètre de la construction Build, et le mode d'import/déploiement Pro.
 - Tester l'encaissement, le renouvellement, l'annulation, le retour de paiement et la reprise du dossier avec des comptes de test.
 - Appliquer et tester la migration de réservation en environnement de test : concurrence, RLS, zéro/un/deux résultats, cohérence des champs du RPC vérifié.
-- Valider et lancer la suite CI complète avant fusion.
+- Valider et lancer la suite CI complète avant fusion et vérifier la mise en ligne du parcours.
 
 Les futurs modules de veille avancée, score, agent, growth, dropshipping et e-commerce ne font pas partie de ce lot.
+
+## Infrastructure de mise en ligne
+Le workflow existant applique la migration additive avant de déployer les fonctions, contrôle les droits de la table privée et vérifie au moins deux candidats réels dans le catalogue (en ne journalisant que le nombre). Le contrôle PR exécute aussi un PostgreSQL isolé : migration idempotente, restriction aux deux cartes, réservation immuable et refus des rôles publics.
