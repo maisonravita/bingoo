@@ -38,3 +38,7 @@ Les futurs modules de veille avancée, score, agent, growth, dropshipping et e-c
 
 ## Infrastructure de mise en ligne
 Le workflow existant applique la migration additive avant de déployer les fonctions, contrôle les droits de la table privée et vérifie au moins deux candidats réels dans le catalogue (en ne journalisant que le nombre). Le contrôle PR exécute aussi un PostgreSQL isolé : migration idempotente, restriction aux deux cartes, réservation immuable et refus des rôles publics.
+
+
+## Correction de la sélection par objectif
+Le montant mensuel souhaité n’est plus un minimum. La recherche parcourt l’ensemble des revenus vérifiés dans la bande [50 %, 150 %] de l’objectif numérique et trie par distance absolue ; l'interface indique les dollars et l'absence de conversion. Pour 3 000 €, la fourchette est 1 500–4 500 $, priorité aux plus proches de 3 000. Aucun géant hors bande ni élargissement silencieux si le secteur contient trop peu de SaaS. Le total est calculé dans la même bande. Les réservations V1 incorrectes sont réparées à la prochaine lecture ; les réservations valides et les dossiers sont préservés.

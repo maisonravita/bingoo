@@ -36,28 +36,39 @@ const https = (v: unknown) => {
 };
 // Aucun rapport, historique, contact ni données d'autres lignes ne sort de ce contrat.
 // Les lignes proviennent du RPC vérifié, et sont revalidées avant la réservation.
-export function selectionOnboarding(data: Data | null | undefined, filtres: { categorie: string | null; jeune: boolean; revenu_min: number | null }, now = Date.now()) {
-  const aggregate = apercuOnboarding(data, filtres.jeune, now);
+// Fourchette stricte : l’objectif n’est plus un seuil minimum. Montants USD
+// utilisés comme ordre de grandeur numérique, sans prétendre convertir les euros.
+export const fourchetteObjectif = (objectif: number) => ({ min: objectif * 0.5, max: objectif * 1.5 });
+type FiltresCible = { categorie: string | null; jeune: boolean; objectif: number };
+export function apercuCible(data: Data | null | undefined) {
+  // Le nouveau RPC calcule le total exact sur toute la bande, croissance incluse.
+  return apercuOnboarding(data, false);
+}
+export function selectionOnboarding(data: Data | null | undefined, filtres: FiltresCible, now = Date.now()) {
+  const aggregate = apercuCible(data);
+  const {min,max}=fourchetteObjectif(filtres.objectif);
   const cartes = [];
   const vus = new Set<string>();
-  for (const l of Array.isArray(data?.lignes) ? data.lignes : []) {
+  const lignes=Array.isArray(data?.lignes)?[...data.lignes].sort((a,b)=>
+    Math.abs(Number(a?.revenu_30j)-filtres.objectif)-Math.abs(Number(b?.revenu_30j)-filtres.objectif) ||
+    String(a?.domaine??"").localeCompare(String(b?.domaine??""))):[];
+  for (const l of lignes) {
     if (!l || typeof l !== "object") continue;
     const domaine = court(l.domaine, 120).toLowerCase().replace(/^www\./, "");
     const nom = court(l.nom, 100);
     const revenu = Number(l.revenu_30j);
     const date = Date.parse(l.verifie_at);
     if (!nom || !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domaine) || vus.has(domaine) ||
-        !Number.isFinite(revenu) || revenu <= 0 || !Number.isFinite(date) || date > now ||
-        horsExplorer(l) || (filtres.categorie && l.categorie !== filtres.categorie) ||
-        (filtres.revenu_min !== null && revenu < filtres.revenu_min)) continue;
+        !Number.isFinite(revenu) || revenu < min || revenu > max || !Number.isFinite(date) || date > now ||
+        horsExplorer(l) || (filtres.categorie && l.categorie !== filtres.categorie)) continue;
     const g = typeof l.g === "number" && Number.isFinite(l.g) ? l.g : null;
     const fondation = Date.parse(l.fonde);
-    if (filtres.jeune && (g === null || g <= 0 || !Number.isFinite(fondation) || fondation > now || fondation < now - 365 * 864e5)) continue;
+    if (filtres.jeune && (g === null || g <= 0 || !Number.isFinite(fondation) || fondation > now || fondation < now - 366 * 864e5)) continue;
     vus.add(domaine);
     cartes.push({ domaine, nom, categorie: court(l.categorie, 60), pays: court(l.pays, 3),
       fait: court(l.fait, 280), pour_qui: court(l.pour_qui, 180), revenu_30j: revenu, g,
       vignette: https(l.vignette), verifie_at: new Date(date).toISOString() });
     if (cartes.length === 2) break;
   }
-  return { cartes, total: aggregate.total, filtres };
+  return { version:2, cartes, total: aggregate.total, filtres:{...filtres,revenu_min:filtres.objectif} };
 }

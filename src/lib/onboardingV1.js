@@ -37,15 +37,16 @@ export function lireCarteSaas(raw) {
 }
 export function lireSelection(raw) {
   const vues = new Set(), cartes = [];
+  const objectif=Number.isFinite(raw?.filtres?.objectif)?raw.filtres.objectif:Number.isFinite(raw?.filtres?.revenu_min)?raw.filtres.revenu_min:null;
   for(const item of Array.isArray(raw?.cartes)?raw.cartes:[]){
     const c=lireCarteSaas(item);
-    if(!c||vues.has(c.domaine))continue;
+    if(!c||vues.has(c.domaine)||(objectif!==null&&(c.revenu_30j<objectif*0.5||c.revenu_30j>objectif*1.5)))continue;
     vues.add(c.domaine);cartes.push(c);
     if(cartes.length===2)break;
   }
   return {cartes,total:Number.isSafeInteger(raw?.total)&&raw.total>=cartes.length?raw.total:null,
     filtres:{categorie:text(raw?.filtres?.categorie,60)||null,jeune:raw?.filtres?.jeune===true,
-      revenu_min:Number.isFinite(raw?.filtres?.revenu_min)?raw.filtres.revenu_min:null}};
+      objectif}};
 }
 export function parcoursPour(intent) {
   return ["concurrents", "publicites"].includes(intent)
@@ -88,7 +89,8 @@ export function requeteApercu(raw, workspaceId) {
     jeune: draft.strategy === "jeune",
     // Objectif EUR utilisé uniquement comme repère de sélection numérique en USD ;
     // l'interface l'annonce explicitement, aucune conversion de devises implicite.
-    revenu_min: ["idee", "validation"].includes(draft.intent) ? draft.goal : null,
+    objectif: ["idee", "validation"].includes(draft.intent) ? draft.goal : null,
+    revenu_min: ["idee", "validation"].includes(draft.intent) ? draft.goal : null, // compatibilité déploiement
   };
 }
 export function offreDisponible(raw, key) {

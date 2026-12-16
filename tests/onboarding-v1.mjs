@@ -49,12 +49,22 @@ test("seuls agrégats autorisés, même lorsque l'API interne renvoie des fiches
 
 test("deux véritables SaaS au maximum, mêmes critères, aucun rapport privé", () => {
   const ligne = (domaine,nom) => ({domaine,nom,categorie:"Productivité",pays:"FR",fait:"Outil",pour_qui:"PME",revenu_30j:8000,g:12,fonde:"2026-03-01",verifie_at:"2026-12-15T00:00:00Z",vignette:"https://example.com/image.jpg",source:"private",jours:[1,2],rapport:"secret"});
-  const data={total:12,lignes:[{...ligne("wrong.test","Hors filtre"),categorie:"Autre"}, {...ligne("not-verified.test","Non vérifié"),verifie_at:null},ligne("one.test","Premier"),ligne("www.one.test","Doublon"),ligne("two.test","Second"),ligne("three.test","Troisième")]};
-  const result=selectionOnboarding(data,{categorie:"Productivité",jeune:true,revenu_min:5000},Date.parse("2026-12-16"));
+  const data={total:12,lignes:[{...ligne("wrong.test","Hors filtre"),categorie:"Autre"}, {...ligne("not-verified.test","Non vérifié"),verifie_at:null},ligne("one.test","Premier"),ligne("www.one.test","Doublon"),ligne("two.test","Second"),{...ligne("three.test","Troisième"),revenu_30j:8500}]};
+  const result=selectionOnboarding(data,{categorie:"Productivité",jeune:true,objectif:8000},Date.parse("2026-12-16"));
   assert.deepEqual(result.cartes.map(c=>c.domaine),["one.test","two.test"]);
   assert.ok(result.cartes.every(c=>!("rapport" in c)&&!("jours" in c)&&!("source" in c)));
   assert.equal(lireSelection({...result,cartes:[...result.cartes,ligne("three.test","Troisième")]}).cartes.length,2);
   assert.equal(normaliserBrouillon({inspiration:result.cartes[1]}).inspiration.nom,"Second");
   assert.match(resumeProjet({inspiration:result.cartes[1],clientele:"PME",difference:"Accessible"}),/Second \(two.test\)/);
   assert.match(resumeProjet({difference:"Accessible"}),/Accessible/);
+});
+
+test("régression 3 000 : exclut 486 785 dollars et classe par proximité", () => {
+  const ligne=(domaine,revenu_30j)=>({domaine,nom:domaine,revenu_30j,verifie_at:"2026-12-15T00:00:00Z",categorie:"Données et analytics",g:10,fonde:"2026-06-01"});
+  const data={total:5,lignes:[ligne("1lookup.io",486785),ligne("trop-petit.test",100),ligne("proche1.test",3150),ligne("loin.test",4499),ligne("proche2.test",2990),ligne("trop-grand.test",4501)]};
+  const result=selectionOnboarding(data,{categorie:"Données et analytics",jeune:false,objectif:3000},Date.parse("2026-12-16"));
+  assert.deepEqual(result.cartes.map(c=>c.revenu_30j),[2990,3150]);
+  assert.equal(result.filtres.objectif,3000);
+  assert.deepEqual(lireSelection({cartes:[data.lignes[0],...result.cartes],filtres:{revenu_min:3000},total:5}).cartes.map(c=>c.revenu_30j),[2990,3150]);
+  assert.equal(requeteApercu({intent:"idee",goal:3000},"ws").objectif,3000);
 });
