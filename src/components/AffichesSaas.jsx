@@ -11,59 +11,34 @@ const affiches = [
   ["plugkit.co", "PlugKit", "Automatiser la création et la publication de contenus."],
 ];
 
-export default function AffichesSaas({ revenus, lancer, occupe, explorer }) {
-  const piste = useRef(null);
-  const [pause, setPause] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const [survol, setSurvol] = useState(false);
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    const obs = new IntersectionObserver(([e]) => setVisible(e.isIntersecting), { threshold: 0.4 });
-    obs.observe(piste.current);
-    return () => obs.disconnect();
-  }, []);
-  function avancer(sens) {
-    const el = piste.current;
-    const pas = el.children[1].offsetLeft - el.children[0].offsetLeft;
-    const fin = el.scrollWidth - el.clientWidth;
-    const cible = (Math.round(el.scrollLeft / pas) + sens) * pas;
-    const retour = sens > 0 ? el.scrollLeft >= fin - 2 : el.scrollLeft <= 2;
-    el.scrollTo({ left: retour ? (sens > 0 ? 0 : fin) : cible,
-      behavior: retour || window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
-  }
-  useEffect(() => {
-    if (pause || survol || !visible) return;
-    const id = setInterval(() => { if (!document.hidden) avancer(1); }, 5500);
-    return () => clearInterval(id);
-  }, [pause, survol, visible]);
+function CourbeRevenu({ valeurs }) {
+ const v=Array.isArray(valeurs)?valeurs.slice(-6):[];
+ if(v.length<2||v.some(x=>typeof x!=="number"||!Number.isFinite(x)||x<0))return <p className="mt-2 text-xs text-slate-500">Historique non disponible</p>;
+ const max=Math.max(...v,1), pts=v.map((x,i)=>[5+i*290/(v.length-1),65-x/max*58]);
+ const line=pts.map(p=>p.join(",")).join(" ");
+ const color=v.at(-1)>=v[0]?"#059669":"#dc2626";
+ return <div className="mt-3"><svg viewBox="0 0 300 72" className="w-full" role="img" aria-label={"Historique mensuel en dollars : "+v.join(", ")}><polygon points={"5,70 "+line+" 295,70"} fill={color} opacity=".10"/><polyline points={line} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round"/>{pts.map(([x,y],i)=><circle key={i} cx={x} cy={y} r="2.5" fill={color}/>)}</svg><p className="text-xs text-slate-500">Revenus mensuels · {v.length} mois</p></div>;
+}
 
-  const rond = "grid h-11 w-11 place-items-center rounded-full bg-white text-xl shadow-sm hover:bg-blue-50";
-  return <section id="parcours-v7" aria-labelledby="titre-affiches" aria-roledescription="carrousel"
-    className="mx-auto max-w-[1180px] scroll-mt-5 px-1 pb-8 pt-10 sm:px-5 sm:pt-14">
-    <h2 id="titre-affiches" className="text-center text-[28px] font-semibold leading-tight tracking-tight sm:text-[38px]">Quel SaaS t’inspire ?</h2>
-    <div ref={piste} onMouseEnter={() => setSurvol(true)} onMouseLeave={() => setSurvol(false)}
-      onFocus={() => setPause(true)} onPointerDown={() => setPause(true)}
-      className="relative flex snap-x snap-mandatory gap-4 overflow-x-auto pb-5 pt-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      {affiches.map(([domaine, nom, description]) => <article key={domaine}
-        className="flex w-[88%] shrink-0 snap-start flex-col overflow-hidden rounded-[23px] bg-white shadow-[0_8px_16px_-10px_rgba(11,27,51,.35)] sm:w-[calc((100%-1rem)/2)] lg:w-[calc((100%-2rem)/3)]">
-        <img src={`/accueil/affiches/${domaine}.jpg`} alt={`Page d’accueil de ${nom}`} width="720" height="405" className="aspect-video w-full border-b border-slate-100 object-cover" />
-        <div className="flex flex-1 flex-col p-5">
-          <h3 className="text-xl font-semibold tracking-tight">{nom}</h3>
-          <p className="mb-4 mt-1 text-[15px] leading-relaxed text-[#43546C]">{description}</p>
-          <div className="mt-auto flex flex-wrap items-center justify-between gap-3">
-            <button type="button" disabled={occupe} onClick={() => lancer(domaine)} aria-label={`Lancer ma version de ${nom}`}
-              className="min-h-11 rounded-full bg-[#0B1B33] px-4 text-sm font-semibold text-white hover:bg-[#243D5E]">Lancer ma version <span aria-hidden>→</span></button>
-            {revenus.get(domaine) && <p className="text-xs font-semibold text-[#166534]">{revenus.get(domaine)}<span className="block font-normal">Revenu vérifié</span></p>}
-          </div>
-        </div>
-      </article>)}
-    </div>
-    <div className="flex flex-wrap items-center justify-center gap-2">
-      <button type="button" className={rond} aria-label="SaaS précédent" onClick={() => { setPause(true); avancer(-1); }}>←</button>
-      <button type="button" className={rond} aria-label={pause ? "Démarrer le défilement" : "Suspendre le défilement"} onClick={() => setPause(!pause)}>
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden><path d={pause ? "M4 2L14 8 4 14Z" : "M3 2h3v12H3zM10 2h3v12h-3z"}/></svg>
-      </button>
-      <button type="button" className={rond} aria-label="SaaS suivant" onClick={() => { setPause(true); avancer(1); }}>→</button>
-      <button type="button" disabled={occupe} onClick={explorer} className="ml-3 text-sm font-semibold text-[#0B579B] hover:underline">Tout explorer</button>
-    </div>
-  </section>;
+export default function AffichesSaas({ revenus, lancer, occupe, explorer }) {
+ const piste=useRef(null);
+ const [pause,setPause]=useState(()=>window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+ const [survol,setSurvol]=useState(false);
+ useEffect(()=>{
+   if(pause||survol)return;
+   let frame,last=0,pos=piste.current.scrollLeft;
+   const tick=t=>{const el=piste.current;if(!el)return;
+     if(last&&!document.hidden){const limite=el.children[6].offsetLeft-el.children[0].offsetLeft;pos+=Math.min(t-last,50)*.035;if(pos>=limite)pos-=limite;el.scrollLeft=pos;}
+     last=t;frame=requestAnimationFrame(tick);
+   };frame=requestAnimationFrame(tick);return()=>cancelAnimationFrame(frame);
+ },[pause,survol]);
+ return <section id="parcours-v7" aria-labelledby="titre-affiches" className="mx-auto max-w-[1320px] px-3 py-12 sm:py-16">
+ <div className="mx-auto mb-6 max-w-3xl text-center text-white drop-shadow-md"><p className="text-xs font-semibold tracking-[.22em]">L’INSPIRATION COMMENCE ICI</p><h2 id="titre-affiches" className="mt-3 text-3xl font-semibold tracking-tight sm:text-5xl">Et si c’était ton prochain business ?</h2><p className="mt-3 text-white">Des entreprises réelles. Des opportunités à explorer.</p></div>
+ <div ref={piste} onMouseEnter={()=>setSurvol(true)} onMouseLeave={()=>setSurvol(false)} onFocus={()=>setPause(true)} onPointerDown={()=>setPause(true)} className="relative flex gap-5 overflow-x-auto py-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+ {[...affiches,...affiches].map(([domaine,nom,description],i)=><article key={domaine+i} className="flex w-[85%] shrink-0 flex-col overflow-hidden rounded-[26px] border border-white/80 bg-white shadow-xl transition-transform hover:-translate-y-1 sm:w-[calc((100%-1.25rem)/2)] lg:w-[calc((100%-2.5rem)/3)]">
+ <img src={`/accueil/affiches/${domaine}.jpg`} alt={`Page d’accueil de ${nom}`} width="720" height="405" className="aspect-video w-full object-cover"/>
+ <div className="flex flex-1 flex-col p-5"><h3 className="text-xl font-bold tracking-tight">{nom}</h3><p className="text-xs text-slate-500">{domaine}</p>
+ <div className="my-4 rounded-2xl bg-slate-50 p-4"><p className="text-xs font-medium text-slate-500">Revenu vérifié</p><p className="mt-1 text-lg font-bold text-emerald-800">{revenus.get(domaine)?.label||"Non disponible"}</p><CourbeRevenu valeurs={revenus.get(domaine)?.courbe}/></div>
+ <p className="mb-4 text-sm leading-relaxed text-slate-600">{description}</p><button disabled={occupe} onClick={()=>lancer(domaine)} className="mt-auto rounded-xl bg-[#0B1B33] px-4 py-3 text-sm font-semibold text-white">Lancer ma version →</button></div></article>)}
+ </div><div className="flex items-center justify-center gap-5 text-white"><button className="rounded-full bg-[#0B1B33]/70 px-4 py-2 text-sm" disabled={occupe} onClick={explorer}>Découvrir toutes les opportunités →</button><button className="text-xs underline underline-offset-4" onClick={()=>setPause(!pause)}>{pause?"Reprendre":"Pause"}</button></div></section>;
 }

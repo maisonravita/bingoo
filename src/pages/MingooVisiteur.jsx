@@ -48,7 +48,7 @@ export default function MingooVisiteur() {
     }, () => {});
     // Seules les références mises en clair par le serveur peuvent apparaître ici.
     supabase.rpc("saas_decouvrir").then(({ data, error }) => {
-      if (actif && !error && Array.isArray(data?.clairs)) setRevenus(new Map(data.clairs.filter(s => s?.domaine).map(s => [s.domaine, revenuVerifie(s)])));
+      if (actif && !error && Array.isArray(data?.clairs)) setRevenus(new Map(data.clairs.filter(s => s?.domaine).map(s => [s.domaine, { label: revenuVerifie(s), courbe: s.succes?.type === "revenu_verifie" ? s.succes.courbe : null }])));
     }, () => {});
     return () => { actif = false; };
   }, []);
