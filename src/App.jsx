@@ -26,11 +26,18 @@ import { Conditions, Confidentialite, legalReady, MentionsLegales, Opposition } 
 import { supabase } from "./lib/supabase";
 import { charger } from "./lib/charger";
 import { EntreeInvite, EspaceInvite, EspaceDepart, departEnAttente, estInvite } from "./lib/invite";
-import { lireDepartV7 } from "./lib/entreeV7";
+import { CLE_INSCRIPTION_V1, inscriptionV1Demandee, lireDepartV7 } from "./lib/entreeV7";
 
 function Gate() {
   const { session, list, ws } = useWs();
   const loc = useLocation();
+  let inscriptionV1 = inscriptionV1Demandee(null, loc.pathname, loc.search);
+  try { inscriptionV1 ||= inscriptionV1Demandee(localStorage, loc.pathname, loc.search); } catch { /* stockage indisponible */ }
+  useEffect(() => {
+    if (session && !estInvite(session) && ws?.onboarded) {
+      try { localStorage.removeItem(CLE_INSCRIPTION_V1); } catch { /* stockage indisponible */ }
+    }
+  }, [session?.user?.id, ws?.id, ws?.onboarded]);
   useEffect(() => {
     if (!ws) return;
     const url = (window.location.origin + window.location.pathname).replace(/\/$/, "");
@@ -71,7 +78,9 @@ function Gate() {
   // Nouvelle inscription : le TrendTrack des SaaS (une question, l'adresse du SaaS)
   if (estInvite(session) && (!ws || !ws.onboarded)) return <EspaceInvite />;
   // Compte créé juste après avoir écrit une idée ou une adresse sur l'accueil : on file droit à la construction
-  if ((!ws || !ws.onboarded) && departEnAttente()) return <EspaceDepart vers={departEnAttente()} />;
+  // L’inscription générique ouvre le parcours V1, même après confirmation par e-mail.
+  const vers = !inscriptionV1 && (!ws || !ws.onboarded) ? departEnAttente() : null;
+  if (vers) return <EspaceDepart vers={vers} />;
   if (!ws || !ws.onboarded) return <Bienvenue key={session.user.id} />;
   // Le nouveau mode gratuit est une vitrine. Les comptes existants non migrés gardent leur accès.
   const paidV1 = ["bingoo_pro", "bingoo_build"].includes(ws.plan) && ["active", "trialing", "past_due"].includes(ws.plan_status);
@@ -80,7 +89,7 @@ function Gate() {
     return <BureauApercuV1 key={ws.id + ":" + session.user.id} />;
   // Le lien de confirmation par e-mail peut revenir sur l'accueil même pour un compte
   // déjà préparé. Reprendre uniquement une entrée V7 valide et encore en attente.
-  if (!estInvite(session) && ["/", "/connexion"].includes(loc.pathname)) {
+  if (!inscriptionV1 && !estInvite(session) && ["/", "/connexion"].includes(loc.pathname)) {
     try { const depart = lireDepartV7(localStorage); if (depart) return <Navigate to={depart.vers} replace />; } catch { /* stockage indisponible */ }
   }
   return (
@@ -128,4 +137,5 @@ function AppBingoo() {
   }, []);
   return <ToastProvider><WsProvider><Suspense fallback={<Splash />}><Gate /></Suspense>{recovery && <PasswordRecovery onDone={() => setRecovery(false)} />}</WsProvider></ToastProvider>;
 }
+
 
