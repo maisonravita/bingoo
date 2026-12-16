@@ -81,6 +81,18 @@ const [vitrineControle]=await sql(`select public.saas_compte_public() as catalog
 if(!Number.isFinite(Number(vitrineControle?.catalogue_global))||Number(vitrineControle?.catalogue_global)<1||Number(vitrineControle?.exemples)<1||!vitrineControle.anon_refuse||!vitrineControle.membre_autorise)
  throw Error("Compteur global ou vitrine onboarding indisponible.");
 console.log("Vitrine onboarding : ",JSON.stringify(vitrineControle));
+// Le choix explicite crée la réservation V3 ; une simple lecture est non mutante.
+const [selectionClick]=await sql("select to_regprocedure('public.onboarding_selection_v3(uuid,jsonb,text)') is not null as installee;");
+if(!selectionClick?.installee){
+ const migration=await readFile(new URL("../../supabase/migrations/20261217010000_onboarding_selection_click.sql",import.meta.url),"utf8");
+ await sql(migration);
+}
+const [selectionClickDroits]=await sql(`select
+ not has_function_privilege('anon','public.onboarding_selection_v3(uuid,jsonb,text)','execute') as anon_refuse,
+ has_function_privilege('authenticated','public.onboarding_selection_v3(uuid,jsonb,text)','execute') as membre_autorise,
+ not has_table_privilege('authenticated','public.onboarding_saas_previews','select,insert,update,delete') as table_privee;`);
+if(!selectionClickDroits?.anon_refuse||!selectionClickDroits?.membre_autorise||!selectionClickDroits?.table_privee)throw Error("Droits de la sélection au clic incorrects.");
+console.log("Sélection au clic : droits vérifiés.");
 // Vérifier l'ancienne vue avant de reproduire son seul prédicat d'accès dans l'index privé.
 const [rapide]=await sql("select to_regclass('public.explorer_catalogue_v7_index') is not null as installee,pg_get_viewdef('public.saas_liste'::regclass,true) as definition;");
 if(!rapide.installee){
@@ -111,6 +123,15 @@ const [vitrineLive]=await sql(auth+`, apercu as materialized (select public.onbo
  (select count(*) from jsonb_array_elements(d->'cartes') x where jsonb_array_length(x->'mini')>=5) courbes from apercu;`);
 if(!vitrineLive||Number(vitrineLive.cartes)<1||Number(vitrineLive.cartes)>5||Number(vitrineLive.champs_inattendus)!==0)throw Error("Vitrine réelle : contrôle des champs ou des droits en échec.");
 console.log("Vitrine réelle : ",JSON.stringify(vitrineLive));
+const [clickLive]=await sql(auth+`, lecture as materialized (select
+ public.onboarding_selection_v3(case when claims<>'' then workspace_id end,'{"objectif":1000}'::jsonb,null) a,
+ public.onboarding_selection_v3(case when claims<>'' then workspace_id end,'{"objectif":3000}'::jsonb,null) b
+ from session_test)
+ select jsonb_array_length(a->'cartes') cartes_1000,jsonb_array_length(b->'cartes') cartes_3000,
+ (a->>'verrouille')::boolean verrouille,
+ (a->'filtres'->>'objectif')::numeric objectif_a,(b->'filtres'->>'objectif')::numeric objectif_b from lecture;`);
+if(!clickLive||Number(clickLive.cartes_1000)>2||Number(clickLive.cartes_3000)>2||(!clickLive.verrouille&&(Number(clickLive.objectif_a)!==1000||Number(clickLive.objectif_b)!==3000)))throw Error("Sélection au clic : contrôle réel en échec.");
+console.log("Sélection au clic réelle : ",JSON.stringify(clickLive));
 const t=Date.now();
 const [resultat]=await sql(auth+`, resultats as materialized (select public.explorer_catalogue_v7(case when claims<>'' then workspace_id end,'{}'::jsonb) d from session_test) select d->>'total' total,d->>'trustmrr' trustmrr,d->>'bingoo' bingoo,jsonb_array_length(d->'cartes') cartes from resultats;`);
 const temps=Date.now()-t;

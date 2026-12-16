@@ -118,6 +118,40 @@ await db.exec("reset role; set role anon");
 await assert.rejects(db.query("select public.onboarding_vitrine_v1($1)",[premier]),/permission denied/i);
 await db.exec("reset role");
 console.log("SQL : vitrine commune limitée, champs autorisés, courbes réelles et droits OK");
+// Changer de critères avant validation n'écrit aucune réservation ; le premier
+// clic valide la paire. Les anciennes réservations automatiques sont ignorées.
+await db.exec(`insert into public.explorer_reussites_v2(domaine,nom,categorie,revenu_30j,croissance_30j,fonde,verifie_at) values
+ ('petit-a.test','Petit A','Analytics',990,'10%',current_date-100,now()),
+ ('petit-b.test','Petit B','Analytics',1020,'10%',current_date-100,now());`);
+const migClick=readFileSync(new URL('../../supabase/migrations/20261217010000_onboarding_selection_click.sql',import.meta.url),'utf8');
+await db.exec(migClick);await db.exec(migClick);
+const selectionClick=async (objectif,choix=null,ws=premier,categorie='Analytics')=>(await db.query("select public.onboarding_selection_v3($1,$2::jsonb,$3) d",[ws,JSON.stringify({objectif,categorie,jeune:false}),choix])).rows[0].d;
+await db.exec("set role authenticated");
+const avant=await selectionClick(3000);assert.equal(avant.verrouille,false);
+assert.deepEqual(avant.cartes.map(c=>c.revenu_30j),[3010,3020]);
+const petit=await selectionClick(1000);assert.equal(petit.verrouille,false);
+assert.deepEqual(petit.cartes.map(c=>c.revenu_30j),[990,1020]);
+assert.equal((await selectionClick(1000,"autre.test")).verrouille,false);
+await db.exec("reset role");
+assert.equal((await db.query("select count(*)::int n from onboarding_saas_previews where workspace_id=$1",[premier])).rows[0].n,0);
+await db.query("insert into onboarding_saas_previews(workspace_id,snapshot) values ($1,$2::jsonb)",[premier,JSON.stringify({...avant,version:2})]);
+await db.exec("set role authenticated");
+assert.deepEqual((await selectionClick(1000)).cartes,petit.cartes);
+assert.equal((await selectionClick(3000,null,premier,'CRM')).cartes[0].domaine,'autre-cat.test');
+const confirme=await selectionClick(1000,"petit-a.test");assert.equal(confirme.verrouille,true);
+assert.deepEqual(confirme.cartes,petit.cartes);
+assert.deepEqual(await selectionClick(3000),confirme);
+assert.deepEqual(await selectionClick(3000,"proche-a.test"),confirme);
+assert.deepEqual(await selectionClick(1000,"petit-b.test"),confirme);
+assert.ok(confirme.cartes.every(c=>Object.keys(c).sort().join(',')==='categorie,domaine,fait,g,nom,pays,pour_qui,revenu_30j,verifie_at,vignette'));
+await assert.rejects(selectionClick(3000,null,second),/Accès refusé/);
+await assert.rejects(db.query("select snapshot from public.onboarding_saas_previews"),/permission denied/i);
+await db.exec("reset role; set role anon");
+await assert.rejects(selectionClick(3000),/permission denied/i);
+await db.exec("reset role; set role service_role");
+assert.deepEqual((await db.query("select public.onboarding_saas_reservation_v2($1) d",[premier])).rows[0].d,confirme);
+await db.exec("reset role");
+console.log("SQL : recherche libre, anciennes réservations ignorées, validation au clic, choix invalide et droits OK");
 await db.close();
 
 

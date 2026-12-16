@@ -60,7 +60,7 @@ export function lireSelection(raw) {
     vues.add(c.domaine);cartes.push(c);
     if(cartes.length===2)break;
   }
-  return {cartes,total:Number.isSafeInteger(raw?.total)&&raw.total>=cartes.length?raw.total:null,
+  return {cartes,verrouille:raw?.verrouille===true,total:Number.isSafeInteger(raw?.total)&&raw.total>=cartes.length?raw.total:null,
     filtres:{categorie:text(raw?.filtres?.categorie,60)||null,jeune:raw?.filtres?.jeune===true,
       objectif}};
 }
