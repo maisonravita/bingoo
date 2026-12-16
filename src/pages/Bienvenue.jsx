@@ -125,7 +125,7 @@ function ParcoursV7({onClose,onExplore,onLaunch,workspaceId,userId}) {
  const sideCards=market?(step===5?selectCompanies(market,{ambition,idea:submittedIdea,goal:goals[goal]}):marketCards):category?[]:catalog;
  const leadCompany=sideCards[0];
  const resultCards=selection?.cards||[];
- const shown=detail||report;
+ const shown=detail&&typeof detail==="object"?detail:report;
  const related=report&&shown?.categorie?[...new Map([...resultCards,...marketCards]
   .filter(s=>s.domaine!==report.domaine&&s.categorie===shown.categorie)
   .map(s=>[s.domaine,s])).values()].slice(0,6):[];
