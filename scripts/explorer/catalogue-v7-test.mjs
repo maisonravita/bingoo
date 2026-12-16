@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const db=new PGlite();
 await db.exec(`
-create role anon; create role authenticated; create role service_role;
+create role anon; create role authenticated; create role service_role bypassrls;
 create table saas(id uuid default gen_random_uuid(),domaine text primary key, nom text, categorie text, pays text, tags text[], pitch_fr jsonb, description text, succes jsonb, trustmrr jsonb, statut text, prix_affiche text, revenu_suspect boolean, vignette_sombre boolean, image text, prix_entree_eur numeric, gratuit boolean);
 create table explorer_reussites_v2(domaine text primary key,nom text,categorie text,pays text,tags text[],fait text,pour_qui text,probleme text,revenu_30j numeric,croissance_30j text,prix text,fonde date,source text,verifie_at timestamptz,a_vendre boolean,recherche tsvector);
 create table explorer_accueil_cache(at timestamptz);
@@ -45,5 +45,25 @@ assert.equal((await db.query("select has_table_privilege('authenticated','public
 await db.exec(`set app.paid='on'; create or replace view saas_liste as select s.*,not (saas_acces() or coalesce(v.en_clair,false)) as vitrine from saas s left join saas_vitrine v on v.id=s.id where s.statut='ok' and s.domaine<>'mrr.example' and (saas_acces() or v.id is not null) and saas_liste_ok()`);
 assert.equal((await get({q:'mrr only'})).total,0); // Les droits changent : retour à la vraie vue.
 console.log('SQL : fusion, dédoublonnage, droits, filtres, vrais revenus, mises à jour et historique OK');
+// Le nouvel aperçu est réservé une seule fois en base et invisible depuis les rôles publics.
+await db.exec("create table public.workspaces(id uuid primary key); insert into public.workspaces values ('11111111-1111-1111-1111-111111111111'),('22222222-2222-2222-2222-222222222222');");
+const migrationPreview=readFileSync(new URL('../../supabase/migrations/20261216230000_onboarding_two_saas.sql',import.meta.url),'utf8');
+await db.exec(migrationPreview);await db.exec(migrationPreview);
+await db.exec("set role service_role;");
+const reserver=(ws,cartes)=>db.query("insert into public.onboarding_saas_previews(workspace_id,snapshot) values ($1,$2::jsonb) on conflict(workspace_id) do nothing", [ws,JSON.stringify({cartes})]);
+const premier='11111111-1111-1111-1111-111111111111',second='22222222-2222-2222-2222-222222222222';
+await reserver(premier,[{domaine:"a.example"},{domaine:"b.example"}]);
+await reserver(premier,[{domaine:"c.example"},{domaine:"d.example"}]);
+assert.deepEqual((await db.query("select snapshot from public.onboarding_saas_previews")).rows[0].snapshot.cartes,[{domaine:"a.example"},{domaine:"b.example"}]);
+await assert.rejects(reserver(second,[1,2,3]),/check constraint/i);
+await assert.rejects(reserver(second,[]),/check constraint/i);
+await db.exec("reset role; set role authenticated;");
+await assert.rejects(db.query("select snapshot from public.onboarding_saas_previews"),/permission denied/i);
+await assert.rejects(reserver(second,[{domaine:"x.example"}]),/permission denied/i);
+await db.exec("reset role; set role anon;");
+await assert.rejects(db.query("select snapshot from public.onboarding_saas_previews"),/permission denied/i);
+await db.exec("reset role;");
+console.log("SQL : accès service-role, RLS, limite deux fiches, réservation immuable OK");
 await db.close();
+
 
