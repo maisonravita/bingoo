@@ -45,14 +45,14 @@ function RevenuSaas({c}) {
     <small>Relevé du {new Date(c.verifie_at).toLocaleDateString("fr-FR")}</small>
   </div>;
 }
-function CarteSaas({ c, onAction }) {
+function CarteSaas({ c, onAction, busy }) {
   return <article className="v1-demo-card v1-real-card">
     <div className="v1-demo-content">
       <div className="v1-demo-heading"><span className="v1-demo-icon">{c.nom.slice(0,1).toUpperCase()}</span><div><h2>{c.nom}</h2><a href={"https://"+c.domaine} target="_blank" rel="noopener noreferrer">{c.domaine} ↗</a></div></div>
       <div className="v7-tags">{[c.categorie,c.pays].filter(Boolean).map(t=><span className="v7-tag" key={t}>{t}</span>)}</div>
       {c.fait&&<p>{c.fait}</p>}
       <RevenuSaas c={c}/>
-      <button className="v7-primary" onClick={()=>onAction(c)}>Créer le mien <ArrowRight size={17}/></button>
+      <button className="v7-primary" disabled={busy!==null} onClick={()=>onAction(c)}>{busy===c.domaine?"Préparation…":"Créer le mien"} <ArrowRight size={17}/></button>
     </div>
     <ApercuSaas key={c.domaine} c={c}/>
   </article>;
@@ -140,9 +140,24 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
   };
   useEffect(() => () => { audio.current?.close().catch(() => {}); }, []);
   const aller = next => { ring(); setStatus(""); setPage(next); };
-  const ouvrirProjet = c => {
-    setDraft(prev => ({ ...prev, inspiration:c, ...(prev.inspiration?.domaine===c.domaine?{}:{projectName:"",clientele:"",difference:""}) }));
-    aller("projet");
+  const ouvrirProjet = async c => {
+    if(choosing.current||busy!==null||!workspaceId)return;
+    choosing.current=true;setBusy(c.domaine);setStatus("");
+    try{
+      const {data,error}=await supabase.rpc("onboarding_selection_v3",{ws:workspaceId,p:params,choix:c.domaine});
+      if(error)throw error;
+      const saved=lireSelection(data);
+      setSelection({key:previewKey,data:saved,error:false});
+      const selected=saved.cartes.find(card=>card.domaine===c.domaine);
+      const memesCriteres=saved.filtres.categorie===(draft.category||null)&&saved.filtres.jeune===(draft.strategy==="jeune")&&saved.filtres.objectif===draft.goal;
+      if(!saved.verrouille||!selected||!memesCriteres){
+        setStatus("La sélection a changé. Vérifie les entreprises avant de choisir de nouveau.");
+        return;
+      }
+      setDraft(prev => ({ ...prev, inspiration:selected, ...(prev.inspiration?.domaine===selected.domaine?{}:{projectName:"",clientele:"",difference:""}) }));
+      aller("projet");
+    }catch{setStatus("Impossible de confirmer ton choix. Réessaie.");}
+    finally{choosing.current=false;setBusy(null);}
   };
   const retour = () => index > 0 ? aller(page==="offres"&&creation&&!draft.inspiration?"opportunites":stages[index - 1]) : onFinish(draft);
   useEffect(() => { scroll.current?.scrollTo(0,0); heading.current?.focus({preventScroll:true}); }, [page]);
@@ -179,7 +194,9 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
     let active=true;
     (async()=>{
       try{
-        const data=lireSelection(await fn("v/explorer-selection",JSON.parse(previewKey)));
+        const response=await supabase.rpc("onboarding_selection_v3",{ws:workspaceId,p:JSON.parse(previewKey),choix:null});
+        if(response.error)throw response.error;
+        const data=lireSelection(response.data);
         if(active)setSelection({key:previewKey,data,error:false});
       }catch{if(active)setSelection({key:previewKey,data:null,error:true});}
     })();
@@ -190,7 +207,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
   const resultSelection=currentSelection?.data;
   const source=draft.inspiration;
   const correspond=!!resultSelection && resultSelection.filtres.categorie===(draft.category||null) && resultSelection.filtres.jeune===(draft.strategy==="jeune") && resultSelection.filtres.objectif===draft.goal;
-  const total = creation&&page==="opportunites" ? (correspond?resultSelection.total:null) : currentPreview?.data?.total ?? null;
+  const total = creation&&page==="opportunites" ? (correspond?resultSelection.total:currentPreview?.data?.total??null) : currentPreview?.data?.total ?? null;
   const options = categories.length ? categories : SECTEURS_DEFAUT;
   const choose = async key => {
     if (choosing.current) return;
@@ -250,16 +267,17 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
           </div>
           {creation ? <>
             {currentSelection?.error ? <p role="status" className="v1-status">La sélection est indisponible. <button className="v7-secondary" onClick={()=>setRetry(x=>x+1)}>Réessayer</button></p> : !resultSelection ? <p role="status" className="v1-status">Recherche de deux SaaS vérifiés…</p> : <>
-              {!correspond ? <div className="v1-status"><strong>Tu as déjà réservé tes aperçus gratuits pour un autre objectif.</strong><p>Retrouve ta sélection initiale à {format(resultSelection.filtres.objectif??draft.goal)} € par mois, ou débloque le catalogue.</p><button className="v7-secondary" onClick={()=>setDraft(p=>({...p,goal:resultSelection.filtres.objectif??p.goal,category:resultSelection.filtres.categorie||"",strategy:resultSelection.filtres.jeune?"jeune":"prouve"}))}>Reprendre ma sélection</button><button className="v7-secondary" onClick={()=>aller("offres")}>Débloquer le catalogue</button></div> : <>
+              {!correspond ? <div className="v1-status"><strong>Tu as déjà validé une sélection pour ton projet.</strong><p>Retrouve les deux entreprises de ta sélection à {format(resultSelection.filtres.objectif??draft.goal)} € par mois, ou débloque le catalogue.</p><button className="v7-secondary" onClick={()=>setDraft(p=>({...p,goal:resultSelection.filtres.objectif??p.goal,category:resultSelection.filtres.categorie||"",strategy:resultSelection.filtres.jeune?"jeune":"prouve"}))}>Reprendre ma sélection</button><button className="v7-secondary" onClick={()=>aller("offres")}>Débloquer le catalogue</button></div> : <>
               <p className="v7-source-note">Revenus les plus proches de ton objectif : de {format(draft.goal*0.5)} à {format(draft.goal*1.5)} $ sur 30 jours (ordre de grandeur, sans conversion de devises).</p>
-              <div className="v1-real-list">{resultSelection.cartes.map(c=><CarteSaas key={c.domaine} c={c} onAction={ouvrirProjet}/>)}</div>
+              {status&&<p role="status" className="v1-status">{status}</p>}
+              <div className="v1-real-list">{resultSelection.cartes.map(c=><CarteSaas key={c.domaine} c={c} onAction={ouvrirProjet} busy={busy}/>)}</div>
               {resultSelection.cartes.length===0&&<p className="v1-status">Aucun SaaS vérifié proche de ton objectif. <button className="v7-secondary" onClick={()=>aller("marche")}>Modifier mes critères</button> <button className="v7-secondary" onClick={()=>setRetry(x=>x+1)}>Réessayer</button></p>}
               {resultSelection.cartes.length===1&&<p className="v7-source-note">Un seul SaaS vérifié est disponible pour cet aperçu.</p>}
               {resultSelection.total!==null&&resultSelection.total>resultSelection.cartes.length&&<div className="v1-remaining">
                 <Verrou label={format(resultSelection.total-resultSelection.cartes.length)+" autres pistes à débloquer"} detail="Fiches, rapports détaillés et publicités réservés aux abonnés"/>
-                <button className="v7-secondary" onClick={()=>aller("offres")}>Débloquer la sélection <ArrowRight size={17}/></button>
+                <button className="v7-secondary" disabled={busy!==null} onClick={()=>aller("offres")}>Débloquer la sélection <ArrowRight size={17}/></button>
               </div>}
-              <p className="v7-source-note">Seules deux fiches maximum sont offertes. Les montants sont des encaissements historiques, pas des bénéfices ni des prévisions.</p></>}
+              <p className="v7-source-note">Deux aperçus maximum par recherche. Ta sélection est enregistrée quand tu choisis de créer ton business. Les montants sont des encaissements historiques, pas des bénéfices ni des prévisions.</p></>}
             </>}
           </> : <>
             {currentPreview?.error?<p role="status" className="v1-status">La sélection en direct est momentanément indisponible. <button className="v7-secondary" onClick={()=>setRetry(x=>x+1)}>Réessayer</button></p>:total===null&&<p role="status" className="v1-status">Recherche dans Explorer…</p>}
