@@ -3,53 +3,240 @@ import {useNavigate} from "react-router-dom";
 import {fn,supabase} from "../lib/supabase";
 import {useWs} from "../lib/ws";
 import Logo from "../components/Logo";
+import {ArrowRight, BarChart3, Compass, Globe2, Megaphone, Monitor, Search, ShieldCheck, Volume2, VolumeX} from "lucide-react";
 
 import "./Bienvenue.css";
 
-const categories=["Fitness & Santé","Finance & Budget","Éducation","Intelligence artificielle","Marketing","E-commerce","Productivité","Immobilier","Voyage","Créateurs de contenu"];
 const intents=[["Trouver une idée","Des SaaS qui gagnent déjà de l’argent dans ta niche."],["Vérifier mon idée","Est-ce que le marché existe et rapporte vraiment ?"],["Voir mes concurrents","Qui fait la même chose ?"],["Trouver des pubs","Les pubs et vidéos disponibles dans ton marché."]];
 const goals=[500,1000,2000,3000,5000,10000,25000,50000,100000,1000000];
+const intentIcons=[Compass,ShieldCheck,BarChart3,Megaphone];
+const platforms=[["Site vitrine","Présenter et vendre un service",Globe2],["SaaS web","Lancer un logiciel accessible en ligne",Monitor]];
+const number=value=>Number(value).toLocaleString("fr-FR");
+const icon=domain=>"https://www.google.com/s2/favicons?sz=64&domain="+encodeURIComponent(domain);
+const safeLink=value=>typeof value==="string"&&/^https:\/\//i.test(value)?value:undefined;
+const cardsOf=market=>[...new Map((market?.rubriques||[]).flatMap(r=>r.cartes||[]).filter(s=>s.domaine).map(s=>[s.domaine,s])).values()];
+const young=cards=>cards.filter(s=>s.croissance>0&&s.fonde&&Date.parse(s.fonde)>=Date.now()-365*864e5).sort((a,b)=>a.revenu_30j-b.revenu_30j||b.croissance-a.croissance);
 const card="group transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg rounded-2xl border border-slate-200 bg-white/95 p-5 text-left shadow-sm hover:border-blue-400 focus-visible:ring-2 focus-visible:ring-blue-500";
-function MiniCourbe({points,large=false}){const p=(Array.isArray(points)?points:[]).filter(x=>Number.isFinite(x.v)&&x.m<new Date().toISOString().slice(0,7));if(p.length<2)return null;const max=Math.max(1,...p.map(x=>x.v));const line=p.map((x,i)=>[i*120/(p.length-1),38-x.v/max*34].join(",")).join(" ");return <svg role="img" aria-label="Historique mensuel des revenus" viewBox="0 0 120 40" className={large?"w-full":"w-20"}><polyline points={line} fill="none" stroke="#16a34a" strokeWidth="2" vectorEffect="non-scaling-stroke"/></svg>}
-function ParcoursV7({onClose,onExplore,onIdea,workspaceId,initial=""}) {
- const [step,S]=useState(0),[intent,I]=useState(""),[goal,G]=useState(4),[category,C]=useState(""),[platform,P]=useState(""),[ambition,A]=useState(""),[idea,T]=useState(initial);
+function MiniCourbe({company,large=false}){
+ const days=Array.isArray(company.jours)&&company.jours.length>1;
+ const points=(days?company.jours:company.succes?.courbe||[]).flatMap((point,index)=>{
+  const raw=typeof point==="object"?point?.v:point;
+  if(raw==null||!Number.isFinite(Number(raw)))return [];
+  if(!days&&point.m>=new Date().toISOString().slice(0,7))return [];
+  return [{x:index,v:Number(raw)}];
+ });
+ if(points.length<2)return null;
+ const max=Math.max(1,...points.map(p=>p.v)), width=points.at(-1).x-points[0].x;
+ const line=points.map(p=>[2+(p.x-points[0].x)*116/width,38-p.v/max*34].join(",")).join(" ");
+ return <svg role="img" aria-label={days?"Historique journalier des revenus":"Historique mensuel des revenus"} viewBox="0 0 120 40" className={large?"v7-chart":"w-16 shrink-0"}><polygon points={`2,40 ${line} 118,40`} fill="#dbeafe"/><polyline points={line} fill="none" stroke="#1765E8" strokeWidth="2" vectorEffect="non-scaling-stroke"/></svg>;
+}
+function Pubs({items}){
+ if(items===undefined)return <p role="status">Recherche des publicités…</p>;
+ if(items===false)return <p>La bibliothèque publicitaire est momentanément indisponible.</p>;
+ if(items===null)return <p>Les créations publicitaires sont accessibles avec une offre payante.</p>;
+ if(!items.length)return <p>Aucune publicité disponible pour cette sélection.</p>;
+ return <div className="grid gap-3 sm:grid-cols-2">{items.slice(0,6).map((ad,i)=><article className="v7-metric" key={ad.ext_id||i}>
+  <strong>{ad.titre||ad.nom||"Publicité Meta"}</strong>
+  {ad.body&&<p className="my-2 line-clamp-4 text-sm">{ad.body}</p>}
+  {ad.plateformes?.length>0&&<p className="text-sm">{ad.plateformes.join(" · ")}</p>}
+  {safeLink(ad.snapshot_url)&&<a className="mt-2 inline-block font-semibold text-blue-700" href={ad.snapshot_url} target="_blank" rel="noreferrer">Voir la création ↗</a>}
+ </article>)}</div>;
+}
+
+function ParcoursV7({onClose,onExplore,workspaceId}) {
+ const [step,S]=useState(0),[intent,I]=useState(""),[goal,G]=useState(4),[category,C]=useState(""),[platform,P]=useState(""),[ambition,A]=useState(""),[idea,T]=useState("");
  
  const [catalog,setCatalog]=useState([]),[status,setStatus]=useState("loading"),[report,setReport]=useState(null);
  useEffect(()=>{let active=true;supabase.rpc("saas_carrousel_public").then(({data,error})=>{if(active){setCatalog(Array.isArray(data)?data:[]);setStatus(error?"error":"ready")}},()=>{if(active)setStatus("error")});return()=>{active=false}},[]);
  const names={"postiz.com":"Postiz","llmgateway.io":"LLM Gateway","scalereach.ai":"Scalereach","deeplead.io":"Deeplead","adspirer.com":"Adspirer","plugkit.co":"PlugKit"};
  const [market,setMarket]=useState(null),[marketError,setMarketError]=useState(false),[minUSD,setMinUSD]=useState(0),[sound,setSound]=useState(false),[selection,setSelection]=useState(null),[selectionError,setSelectionError]=useState(false),[retry,setRetry]=useState(0),[detail,setDetail]=useState(null);
- const audio=useRef(null);
+ const [sectors,setSectors]=useState({}),[nicheAds,setNicheAds]=useState(undefined),[reportAds,setReportAds]=useState(undefined),[tab,setTab]=useState("Aperçu");
+ const [paid,setPaid]=useState(undefined);
+ useEffect(()=>{
+  if(!workspaceId)return;
+  let active=true;
+  supabase.rpc("saas_acces").then(({data,error})=>{if(active)setPaid(error?null:data===true)});
+  return()=>{active=false};
+ },[workspaceId]);
+ const audio=useRef(null),dialog=useRef(null),heading=useRef(null),page=useRef(null);
+ useEffect(()=>{let active=true;supabase.rpc("saas_secteurs_stats").then(({data})=>{if(active&&data)setSectors(data)});return()=>{active=false}},[]);
+ useEffect(()=>{page.current?.scrollTo(0,0);heading.current?.focus({preventScroll:true})},[step]);
+ useEffect(()=>{if(report&&!dialog.current.open)dialog.current.showModal();if(!report&&dialog.current.open)dialog.current.close()},[report]);
+ useEffect(()=>{
+  if(step!==6||intent!=="Trouver des pubs")return;
+  if(paid!==true){setNicheAds(paid===undefined?undefined:paid===null?false:null);return;}
+  let active=true;setNicheAds(undefined);
+  supabase.rpc("saas_pubs_niche",{ws:workspaceId,cat:category||null,tag:null}).then(({data,error})=>{if(active)setNicheAds(error?false:data?.pubs??[])});
+  return()=>{active=false};
+ },[step,intent,category,workspaceId,paid]);
+ useEffect(()=>{
+  if(!report||tab!=="Publicités")return;
+  if(paid!==true){setReportAds(paid===undefined?undefined:paid===null?false:null);return;}
+  let active=true;setReportAds(undefined);
+  supabase.rpc("saas_pubs_de",{ws:workspaceId,d:report.domaine}).then(({data,error})=>{if(active)setReportAds(error?false:data??[])});
+  return()=>{active=false};
+ },[report,tab,workspaceId,paid]);
  const ring=(enabled=sound)=>{if(!enabled)return;try{const ctx=audio.current??=new AudioContext();ctx.resume().catch(()=>{});const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;o.frequency.value=660;o.connect(g);g.connect(ctx.destination);g.gain.setValueAtTime(.025,t);g.gain.exponentialRampToValueAtTime(.0001,t+.18);o.start(t);o.stop(t+.2)}catch{}};
  useEffect(()=>()=>{audio.current?.close().catch(()=>{})},[]);
- useEffect(()=>{if(!workspaceId||step>=5)return;let active=true;setMarketError(false);setMarket(null);fn("v/explorer-accueil",{workspace_id:workspaceId,categorie:category||null,revenu_min:minUSD||null,objectif:"idee"}).then(d=>{if(active)setMarket(d)},()=>{if(active)setMarketError(true)});return()=>{active=false}},[workspaceId,category,minUSD,step]);
- const marketCards=[...new Map((market?.rubriques||[]).flatMap(r=>r.cartes||[]).filter(s=>s.domaine).map(s=>[s.domaine,s])).values()].sort((a,b)=>(b.revenu_30j??0)-(a.revenu_30j??0));
- useEffect(()=>{if(step!==5)return;let active=true;setSelectionError(false);setSelection(null);if(!workspaceId){setSelectionError(true);return;}fn("v/explorer-accueil",{workspace_id:workspaceId,categorie:category||null,objectif:"idee",pays:null,anciennete:null,revenu_min:minUSD||null}).then(d=>{if(!active)return;const cards=[...new Map((d.rubriques||[]).flatMap(r=>r.cartes||[]).filter(s=>s.domaine).map(s=>[s.domaine,s])).values()];setSelection({total:d.total,cards:cards.sort((a,b)=>(ambition==="Un petit SaaS qui monte"?(b.croissance??-Infinity)-(a.croissance??-Infinity):(b.revenu_30j??0)-(a.revenu_30j??0)))});S(6)},()=>{if(active)setSelectionError(true)});return()=>{active=false}},[step,workspaceId,category,ambition,retry,minUSD]);
+ useEffect(()=>{if(!workspaceId)return;let active=true;setMarketError(false);setMarket(null);fn("v/explorer-accueil",{workspace_id:workspaceId,categorie:category||null,revenu_min:minUSD||null,objectif:"idee"}).then(d=>{if(active)setMarket(d)},()=>{if(active)setMarketError(true)});return()=>{active=false}},[workspaceId,category,minUSD]);
+ const marketCards=cardsOf(market).sort((a,b)=>b.revenu_30j-a.revenu_30j);
+ useEffect(()=>{
+  if(step!==5||!workspaceId)return;
+  let active=true;
+  setSelectionError(false);setSelection(null);
+  fn("v/explorer-accueil",{workspace_id:workspaceId,categorie:category||null,objectif:"idee",revenu_min:minUSD||null,pitch:idea||null}).then(data=>{
+   if(!active)return;
+   const cards=cardsOf(data),growth=ambition==="Un petit SaaS qui monte";
+   const ranked=growth?young(cards):cards.sort((a,b)=>b.revenu_30j-a.revenu_30j);
+   const relevant=new Set(data.rubriques?.find(r=>r.id==="pour_toi")?.cartes?.map(c=>c.domaine));
+   if(idea.trim())ranked.sort((a,b)=>Number(relevant.has(b.domaine))-Number(relevant.has(a.domaine)));
+   setSelection({cards:ranked.slice(0,9),total:data.total});S(6);
+  },()=>{if(active)setSelectionError(true)});
+  return()=>{active=false};
+ },[step,workspaceId,category,ambition,retry,minUSD,idea]);
  useEffect(()=>{setDetail(null);if(!report?.domaine||!workspaceId)return;let active=true;fn("v/explorer-fiche",{workspace_id:workspaceId,domaine:report.domaine}).then(d=>{if(active)setDetail(d)},()=>{if(active)setDetail(false)});return()=>{active=false}},[report,workspaceId]);
- const money=s=>s.revenu_30j!=null?Number(s.revenu_30j).toLocaleString("fr-FR")+" $ / 30 j":s.succes?.mrr!=null?Number(s.succes.mrr).toLocaleString("fr-FR")+" $ MRR":"Revenu indisponible";
- const curve=s=>s.succes?.courbe??(s.jours||[]).map((v,i)=>({m:"2000-"+String(i+1).padStart(2,"0"),v:Number(v?.v??v)}));
-
- const preview=(s)=><div className="flex items-center gap-2 rounded-xl border bg-white p-3"><img alt="" className="h-8 w-8 rounded" src={"https://www.google.com/s2/favicons?sz=64&domain="+encodeURIComponent(s.domaine)}/><span className="flex-1 text-sm font-semibold">{s.nom||names[s.domaine]||s.domaine}</span><MiniCourbe points={curve(s)}/></div>;
- const query=[category,platform,ambition].filter(Boolean).join(" ");
+ const money=s=>s.revenu_30j!=null?Number(s.revenu_30j).toLocaleString("fr-FR")+" $ / 30 j":s.succes?.revenu_30j!=null?number(s.succes.revenu_30j)+" $ / 30 j":s.succes?.mrr!=null?Number(s.succes.mrr).toLocaleString("fr-FR")+" $ MRR":"Revenu indisponible";
+ const name=s=>s.nom||names[s.domaine]||s.domaine;
+ const preview=s=><div className="v7-company"><img alt="" src={icon(s.domaine)}/><span><strong>{name(s)}</strong><small>{money(s)}</small></span><MiniCourbe company={s}/></div>;
+ const query=[category,platform,ambition,`Objectif mensuel : ${number(goals[goal])} €`].filter(Boolean).join(" · ");
+ const openReport=s=>{setTab("Aperçu");setDetail(null);setReportAds(undefined);setReport(s)};
+ const choices=market?.filtres?.categories||Object.keys(sectors);
+ const sideCards=market?marketCards:category||minUSD?[]:catalog;
+ const example=marketCards.find(s=>safeLink(s.vignette));
+ const resultCards=selection?.cards||[];
+ const shown=detail||report;
  const choose=(setter,value)=>{ring();setter(value);S(step+1)};
- return <div className="fixed inset-0 z-50 isolate overflow-y-auto text-[#0B1B33]">
- <div aria-hidden className="fixed -inset-[8%] -z-10" style={{background:"linear-gradient(#f6faffdf,#f6faffcf),url(/accueil/ciel-v7.webp) center / cover, #EEF5FC",animation:"v7Cloud 32s ease-in-out infinite alternate"}}/>
- <style>{`@keyframes v7Cloud{from{transform:translateX(-4%)}to{transform:translateX(4%)}} @keyframes v7Enter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}} @media(prefers-reduced-motion:reduce){.v7-enter{animation:none!important}}`}</style><header className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-white/80 bg-white/90 px-5 py-4 backdrop-blur"><div className="flex items-center gap-2 font-bold"><Logo height={32}/>Bingoo!</div><div role="progressbar" aria-label="Progression" aria-valuenow={step+1} aria-valuemin={0} aria-valuemax={7} className="h-1.5 w-1/3 overflow-hidden rounded-full bg-[#E4EBF5]"><div className="h-full rounded-full bg-[#1765E8] transition-all duration-500" style={{width:`${(step+1)/7*100}%`}}/></div><button onClick={()=>{setSound(!sound);ring(!sound)}} aria-pressed={sound} aria-label="Son">{sound?"Son activé":"Son coupé"}</button></header>
- <main className={"mx-auto grid max-w-[1200px] gap-8 px-5 py-16 "+(step===6?"":"lg:grid-cols-[1.8fr_1fr]")}>
- <section key={step} className="min-w-0 v7-enter" style={{animation:"v7Enter .35s ease both"}}><button className="mb-8 text-sm" onClick={()=>step?S(step-1):onClose()}>← Retour</button>
- <p className="mb-3 text-xs font-bold uppercase tracking-[.18em] text-[#1765E8]">{["30 secondes chrono","Ton objectif","Idée · Domaine","Plateforme","Ton ambition","Recherche","Ta sélection"][step]}</p><h1 className="mb-6 text-3xl font-bold tracking-tight sm:text-4xl">{["Tu viens sur Bingoo pour quoi ?","Tu veux gagner combien par mois ?","Dans quel domaine veux-tu ton idée ?","Tu veux un site web ou une appli ?","Tu vises quoi exactement ?","Préparation de ta recherche","Ta sélection"][step]}</h1>
- {step===0&&<div className="grid gap-3 sm:grid-cols-2">{intents.map(([n,d],i)=><button key={n} className={card} onClick={()=>choose(I,n)}><div className="mb-4 flex min-h-28 flex-col justify-center gap-2 rounded-xl bg-slate-50 p-3">{i===3?<div className="grid min-h-28 place-items-center rounded-xl bg-[#EAF2FF] text-center text-[#1765E8]"><div><span className="text-3xl">▷</span><p className="text-xs">Explorer les créatives disponibles</p></div></div>:i===1?<div className="rounded-xl border bg-white p-4"><div className="rounded-lg bg-slate-100 p-3 text-sm">⌕ Ton idée de business</div><p className="mt-3 text-xs text-slate-500">Comparer les entreprises du marché</p></div>:catalog.length?catalog.slice(i===2?1:0,i===2?4:1).map(s=><div key={s.domaine}>{preview(s)}</div>):<span className="text-sm text-slate-500">{status==="loading"?"Chargement…":"Aperçu indisponible"}</span>}</div><div className="flex items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#1765E8] text-xl text-white">{["✦","⌕","▥","▷"][i]}</span><div className="flex-1"><strong>{n}</strong><p className="mt-1 text-sm text-slate-600">{d}</p></div><span className="h-5 w-5 rounded-full border-2 border-slate-200 group-hover:border-blue-500"/></div></button>)}</div>}
- {step===1&&<div className="rounded-2xl bg-white/90 p-6 text-center"><div className="text-5xl font-bold">{goals[goal].toLocaleString("fr-FR")} €<small className="text-base"> /mois</small></div><input aria-label="Objectif mensuel" type="range" min="0" max="9" value={goal} onChange={e=>G(Number(e.target.value))} className="my-8 w-full accent-[#0B1B33]"/><p>Environ {Math.ceil(goals[goal]/39).toLocaleString("fr-FR")} clients à 39 €/mois, avant charges.</p><label className="mt-4 block text-left text-sm">Revenu vérifié minimum des entreprises comparées (USD sur 30 jours)<select className="mt-2 w-full rounded-xl border p-3" value={minUSD} onChange={e=>setMinUSD(Number(e.target.value))}><option value={0}>Tous les revenus</option>{goals.map(v=><option key={v} value={v}>{v.toLocaleString("fr-FR")} $</option>)}</select></label><button className="mt-6 w-full rounded-xl bg-[#0B1B33] p-4 text-white" onClick={()=>S(2)}>Continuer →</button></div>}
- {step===2&&<div className="grid gap-3 sm:grid-cols-2">{(market?.filtres?.categories?.length?market.filtres.categories:categories).map(n=><button key={n} className={card} onClick={()=>choose(C,n)}><strong>{n}</strong> →</button>)}</div>}
- {step===3&&<div className="grid gap-3 sm:grid-cols-2">{["Site web / SaaS"].map(n=><button key={n} className={card} onClick={()=>choose(P,n)}><div className="mb-4 overflow-hidden rounded-xl border bg-[#EAF2FF]"><div className="flex gap-1 border-b bg-white p-3"><i className="h-2 w-2 rounded-full bg-slate-300"/><i className="h-2 w-2 rounded-full bg-slate-300"/><i className="h-2 w-2 rounded-full bg-slate-300"/></div>{marketCards.find(s=>s.vignette)?<img alt="Aperçu réel du site" src={marketCards.find(s=>s.vignette).vignette} className="h-40 w-full object-cover object-top"/>:<div className="grid h-40 place-items-center text-sm text-slate-500">Aperçu de site indisponible</div>}</div>{n} →</button>)}</div>}
- {step===4&&<div className="grid gap-3 sm:grid-cols-2">{[["Un marché déjà prouvé","Des leaders établis."],["Un petit SaaS qui monte","Récent, plus petit."]].map(([n,d])=><button key={n} className={card} onClick={()=>choose(A,n)}><strong>{n}</strong><p className="mb-4 text-sm text-slate-500">{d}</p><div className="space-y-2">{(n==="Un petit SaaS qui monte"?[...marketCards].filter(s=>s.croissance>0).sort((a,b)=>b.croissance-a.croissance):marketCards).slice(0,3).map(s=><div key={s.domaine}>{preview(s)}</div>)}</div></button>)}</div>}
- {step===5&&<div role="status" className="rounded-2xl bg-white p-8">{selectionError?<><p>La recherche est momentanément indisponible.</p><button onClick={()=>setRetry(x=>x+1)}>Réessayer</button></>:<p>Recherche des entreprises vérifiées…</p>}</div>}
- {step===6&&<div className="rounded-2xl bg-white p-6"><h2 className="mb-4 text-center text-2xl font-bold">Entreprises à découvrir</h2><p className="mb-5 text-center text-sm">{selection?.total!=null?`${selection.total} résultats dans le catalogue filtré`:"Résultats du catalogue"} · classés selon ton ambition.</p>{!selection?.cards?.length&&<p className="my-6 text-center">Aucun résultat pour ces critères. Reviens en arrière pour élargir ta recherche.</p>}<div className="mb-6 grid gap-4 md:grid-cols-3">{(selection?.cards||[]).map(s=><article key={s.domaine} className="rounded-2xl border p-5 shadow-sm">{s.vignette&&<img src={s.vignette} alt="" loading="lazy" className="mb-3 h-28 w-full rounded-xl object-cover object-top"/>}{preview(s)}<p className="my-4 text-xl font-bold">{money(s)}</p><MiniCourbe points={curve(s)} large/><button className="mt-4 w-full rounded-xl bg-[#0B1B33] p-3 text-white" onClick={()=>setReport(s)}>Ouvrir le rapport ↗</button></article>)}</div>{intent==="Vérifier mon idée"&&<><textarea aria-label="Ton idée" value={idea} onChange={e=>T(e.target.value)} className="my-4 w-full rounded-xl border p-3"/><button disabled={!idea.trim()} onClick={()=>onIdea(idea)} className="mb-3 block rounded-xl bg-[#0B1B33] p-3 text-white disabled:opacity-50">Vérifier mon idée</button></>}<button onClick={()=>onExplore(`${intent}. Objectif : ${goals[goal]} €/mois. ${query}`)} className="rounded-xl bg-[#1765E8] p-3 text-white">Continuer avec Mingoo →</button></div>}
- </section>{step!==6&&<aside className="self-start rounded-2xl border border-slate-200 bg-white/95 p-5 shadow-lg lg:sticky lg:top-28"><h2 className="font-semibold">Mingoo prépare ta recherche</h2><div className="my-4 flex flex-wrap gap-2">{[intent,category,platform,ambition].filter(Boolean).map(t=><span key={t} className="rounded-lg bg-blue-50 px-3 py-2 text-sm">{t}</span>)}</div><p className="text-sm text-slate-600">Objectif : {goals[goal].toLocaleString("fr-FR")} €/mois</p><p className="mt-4 text-sm text-slate-600">{status==="loading"?"Chargement des relevés…":status==="error"?"Relevés indisponibles":marketError?"Recherche indisponible":market?`${market.total??marketCards.length} entreprises correspondant aux filtres`:"Chargement du catalogue…"}</p><div className="mt-3 divide-y">{marketCards.slice(0,6).map(s=><button key={s.domaine} onClick={()=>setReport(s)} className="flex w-full items-center gap-3 py-3 text-left"><img alt="" className="h-8 w-8 rounded-lg" src={"https://www.google.com/s2/favicons?sz=64&domain="+encodeURIComponent(s.domaine)}/><span className="flex-1"><strong className="block text-sm">{s.nom||names[s.domaine]||s.domaine}</strong><small>{money(s)}</small></span><MiniCourbe points={curve(s)}/></button>)}</div></aside>}</main>{report&&<div className="fixed inset-0 z-[60] grid place-items-center bg-slate-900/50 p-5"><section role="dialog" aria-modal="true" aria-label="Relevés de revenus" className="max-h-[90vh] w-full max-w-3xl overflow-auto rounded-2xl bg-white p-6"><button className="float-right" onClick={()=>setReport(null)}>Fermer ✕</button><h2 className="text-2xl font-bold">{report.nom||names[report.domaine]||report.domaine}</h2><p className="my-4 text-xl">{money(detail||report)} · TrustMRR</p><MiniCourbe points={curve(detail||report)} large/>{detail===null&&<p role="status">Chargement du rapport…</p>}{detail===false&&<p>Rapport détaillé indisponible.</p>}{detail&&<div className="my-4 space-y-2"><p>{detail.fait||detail.description}</p><p>{detail.categorie} · {detail.pays}</p><p>{detail.pour_qui}</p>{detail.vignette&&<img src={detail.vignette} alt="Aperçu du site" className="max-h-56 w-full rounded-xl object-cover object-top"/>}{detail.visiteurs_30j!=null&&<p>{detail.visiteurs_30j.toLocaleString("fr-FR")} visiteurs sur 30 jours</p>}{detail.source&&<a href={detail.source} target="_blank" rel="noreferrer">Source des revenus ↗</a>}</div>}<button className="mt-6 rounded-xl bg-blue-700 p-3 text-white" onClick={()=>onExplore("Créer une version originale de "+report.domaine+" ; "+query)}>Lancer ma version avec Mingoo</button></section></div>}</div>
+ return <div className="v7-onboarding" ref={page}>
+  <div aria-hidden="true" className="v7-sky"/>
+  <header className="v7-header"><div className="v7-header-inner">
+   <div className="v7-brand"><Logo height={36}/> Bingoo!</div>
+   <div className="v7-progress">
+    <span>Étape {report?8:step+1} sur 8</span>
+    <div role="progressbar" aria-label="Progression" aria-valuenow={report?8:step+1} aria-valuemin={0} aria-valuemax={8}><i style={{width:`${(report?8:step+1)/8*100}%`}}/></div>
+   </div>
+   <button className="v7-icon-button" onClick={()=>{setSound(!sound);ring(!sound)}} aria-pressed={sound} aria-label="Son">{sound?<Volume2 size={19}/>:<VolumeX size={19}/>}</button>
+  </div></header>
+  <main className={`v7-layout ${step===6?"v7-layout-results":""}`}>
+   <section key={step} className="min-w-0 v7-enter">
+    <button className="v7-back" onClick={()=>step?S(step===6?4:step-1):onClose()}>{step?"← Retour":"Passer au bureau"}</button>
+    <h1 tabIndex={-1} ref={heading}>{["Que veux-tu faire avec Bingoo ?","Quel revenu mensuel vises-tu ?","Quel domaine t’intéresse ?","Quel produit veux-tu lancer ?","Quel marché veux-tu explorer ?","Bingoo explore ton marché","Les entreprises à explorer"][step]}</h1>
+    <p className="v7-lead">{["Choisis ce que tu veux explorer en premier.","Estime le nombre de clients à atteindre.","Découvre les secteurs à partir de données du catalogue.","Ce choix guidera le brief que tu pourras envoyer à Mingoo.","Compare des leaders ou découvre de jeunes SaaS en croissance.","Nous cherchons dans le catalogue Explorer.","Ouvre un rapport pour étudier une entreprise ou préparer ta propre version."][step]}</p>
+    {step===0&&<div className="v7-grid">{intents.map(([title,description],i)=>{
+     const Icon=intentIcons[i];
+     return <button key={title} className="v7-tile" onClick={()=>choose(I,title)}>
+      <div className={`v7-art v7-art-${i}`}>
+       {i===0&&(catalog[0]?preview(catalog[0]):<Compass size={48}/>)}
+       {i===1&&<div className="v7-query"><Search size={18}/> Ton idée de business <ShieldCheck size={18}/></div>}
+       {i===2&&(catalog.length>1?catalog.slice(1,3).map(s=><div key={s.domaine}>{preview(s)}</div>):<BarChart3 size={48}/>)}
+       {i===3&&<div className="v7-ad-illustration"><Megaphone size={34}/><span>Bibliothèque Meta</span></div>}
+      </div>
+      <div className="v7-tile-label"><span className="v7-badge"><Icon size={20}/></span><span><strong>{title}</strong><small>{description}</small></span><ArrowRight size={17}/></div>
+     </button>;
+    })}</div>}
+    {step===1&&<div className="v7-goal">
+     {(intent==="Vérifier mon idée"||intent==="Voir mes concurrents")&&<label className="v7-field">{intent==="Vérifier mon idée"?"Ton idée":"Ton activité ou un concurrent à comparer"}<textarea maxLength={400} rows={2} value={idea} onChange={e=>T(e.target.value)}/></label>}
+     <output htmlFor="v7-goal-range">{number(goals[goal])} <small>€ / mois</small></output>
+     <input id="v7-goal-range" aria-label="Objectif mensuel" aria-valuetext={`${number(goals[goal])} euros par mois`} type="range" min="0" max={goals.length-1} value={goal} onChange={e=>G(Number(e.target.value))} style={{"--v7-fill":`${goal/(goals.length-1)*100}%`}}/>
+     <div className="v7-range-labels"><span>500 €</span><span>1 000 000 €</span></div>
+     <p>Environ {number(Math.ceil(goals[goal]/39))} clients à 39 € par mois, avant charges.</p>
+     <label className="v7-field">Revenu vérifié minimum des entreprises comparées<select value={minUSD} onChange={e=>setMinUSD(Number(e.target.value))}><option value={0}>Tous les revenus</option>{goals.map(v=><option key={v} value={v}>{number(v)} $ sur 30 jours</option>)}</select></label>
+     <button className="v7-primary w-full" onClick={()=>{ring();S(2)}}>Continuer <ArrowRight size={17}/></button>
+    </div>}
+    {step===2&&<div className="v7-grid">
+     {choices.map(n=>{
+      const stats=sectors[n],verified=market?.marches?.find(m=>m.categorie===n);
+      const domains=stats?.logos?.length?stats.logos:marketCards.filter(s=>s.categorie===n).slice(0,3).map(s=>s.domaine);
+      return <button key={n} className="v7-sector" onClick={()=>choose(C,n)}>
+       <span className="v7-logos">{domains.length?domains.map(domain=><img key={domain} src={icon(domain)} alt=""/>):<span className="v7-badge"><Compass size={18}/></span>}</span>
+       <span><strong>{n}</strong>{stats?.n!=null&&<small>{number(stats.n)} SaaS recensés dans les relevés sectoriels</small>}{stats?.top!=null?<small className="v7-positive">Plus haut revenu mensuel vérifié · {number(stats.top)} $</small>:verified&&<small className="v7-positive">{number(verified.en_croissance)} en croissance dans l’échantillon vérifié</small>}</span><ArrowRight size={16}/>
+      </button>;
+     })}
+     <button className="v7-sector" onClick={()=>choose(C,"")}><span className="v7-badge"><Globe2 size={18}/></span><strong>Tous les domaines</strong><ArrowRight size={16}/></button>
+    </div>}
+    {step===3&&<div className="v7-grid">{platforms.map(([n,d,Icon],index)=><button key={n} className="v7-tile" onClick={()=>choose(P,n)}>
+     <div className={`v7-art v7-art-${index}`}>{index===1&&example?<img className="v7-site" src={example.vignette} alt={`Site de ${name(example)}`}/>:<Icon size={54}/>}</div>
+     <div className="v7-tile-label"><span><strong>{n}</strong><small>{d}</small></span><ArrowRight size={17}/></div>
+    </button>)}</div>}
+    {step===4&&<div className="v7-grid">{[["Un marché déjà prouvé","Les entreprises qui encaissent le plus.",marketCards],["Un petit SaaS qui monte","Les SaaS lancés depuis moins d’un an, avec une croissance positive.",young(marketCards)]].map(([n,d,list])=><button key={n} className={card} onClick={()=>choose(A,n)}>
+     <strong className="text-lg">{n}</strong><p className="mb-4 text-sm text-slate-600">{d}</p>
+     <div className="space-y-2">{list.slice(0,2).map(s=><div key={s.domaine}>{preview(s)}</div>)}</div>
+    </button>)}</div>}
+    {step===5&&<div role="status" className="v7-goal">{selectionError?<><p>La recherche est momentanément indisponible.</p><button className="v7-primary" onClick={()=>setRetry(x=>x+1)}>Réessayer</button></>:<><div className="v7-spinner"/><p>Recherche des entreprises vérifiées…</p></>}</div>}
+    {step===6&&<>
+     {intent==="Trouver des pubs"&&<section className="v7-ads"><h2>Publicités du marché</h2><Pubs items={nicheAds}/></section>}
+     <p className="v7-result-note">{number(resultCards.length)} entreprises dans ta sélection{category? ` · ${category}`:""}</p>
+     {resultCards.length===0&&<p>Aucun résultat pour ces critères. Reviens en arrière pour élargir ta recherche.</p>}
+     <div className="v7-results">{resultCards.map((s,i)=><article key={s.domaine} className="v7-result">
+      <div className="v7-result-media">{safeLink(s.vignette)?<img src={s.vignette} alt={`Site de ${name(s)}`} loading="lazy"/>:<MiniCourbe company={s} large/>}</div>
+      <div className="v7-result-body">{i===0&&<span className="v7-tag">Première piste</span>}
+       <h2>{name(s)}</h2><p className="text-sm text-slate-600">{s.domaine}</p>
+       {s.fait&&<p className="line-clamp-3">{s.fait}</p>}
+       <div className="v7-metric"><strong>{money(s)}</strong>{s.croissance!=null&&<small className={s.croissance>0?"v7-positive":""}>{s.croissance>0?"+":""}{number(s.croissance)} % sur 30 j</small>}</div>
+       <button className="v7-secondary" onClick={()=>openReport(s)}>Ouvrir le rapport <ArrowRight size={16}/></button>
+      </div>
+     </article>)}</div>
+     <div className="v7-actions"><button className="v7-secondary" onClick={onClose}>Ouvrir mon bureau</button>
+      <button className="v7-primary" onClick={()=>onExplore(`${intent}. ${query}${idea? ` · ${idea}`:""}`)}>Continuer avec Mingoo <ArrowRight size={17}/></button></div>
+    </>}
+   </section>
+   {step!==6&&<aside className="v7-panel">
+    <div className="v7-panel-top"><Search size={19}/><h2>Aperçu Explorer</h2></div>
+    <div className="v7-panel-body"><div className="v7-tags">{[step>0?intent:null,step>1?`${number(goals[goal])} € / mois`:null,step>2?category:null,step>3?platform:null,step>4?ambition:null].filter(Boolean).map(t=><span className="v7-tag" key={t}>{t}</span>)}</div>
+     {market?.total!=null&&<p className="v7-count"><strong>{number(market.total)}</strong> entreprises dans le catalogue filtré</p>}
+     {!sideCards.length&&<p role="status">{marketError?"Catalogue indisponible":market?"Aucune entreprise pour ces filtres.":status==="error"?"Aperçu indisponible.":"Chargement du catalogue…"}</p>}
+     <div className="v7-preview-list">{sideCards.slice(0,5).map(s=><div key={s.domaine}>{preview(s)}</div>)}</div>
+    </div>
+    <footer><span/> Revenus vérifiés, selon les relevés disponibles</footer>
+   </aside>}
+  </main>
+
+  <dialog ref={dialog} className="v7-dialog" aria-label={report?`Rapport de ${name(report)}`:"Rapport entreprise"} onClose={()=>setReport(null)} onCancel={()=>setReport(null)}>
+   {report&&<>
+    <header className="v7-dialog-header"><img src={icon(report.domaine)} alt=""/><div><h2>{name(shown)}</h2><a href={safeLink(`https://${report.domaine}`)} target="_blank" rel="noreferrer">{report.domaine} ↗</a></div><button autoFocus className="v7-icon-button" aria-label="Fermer le rapport" onClick={()=>setReport(null)}>✕</button></header>
+    <nav className="v7-tabs" aria-label="Sections du rapport">{["Aperçu","Entreprises du secteur","Publicités"].map(t=><button key={t} aria-pressed={t===tab} onClick={()=>setTab(t)}>{t}</button>)}</nav>
+    <div className="v7-dialog-body">
+     {tab==="Aperçu"&&<>
+      {detail===null&&<p role="status">Chargement du rapport…</p>}
+      {detail===false&&<p>Le rapport détaillé est momentanément indisponible. Voici les données de la sélection.</p>}
+      <div className="v7-grid">
+       <div className="v7-metric"><small>Revenu sur 30 jours</small><strong>{money(shown)}</strong></div>
+       {(shown.g??shown.croissance)!=null&&<div className="v7-metric"><small>Croissance sur 30 jours</small><strong>{number(shown.g??shown.croissance)} %</strong></div>}
+       {shown.visiteurs_30j!=null&&<div className="v7-metric"><small>Visiteurs sur 30 jours</small><strong>{number(shown.visiteurs_30j)}</strong></div>}
+       {shown.revenus?.m12!=null&&<div className="v7-metric"><small>Revenu sur 12 mois</small><strong>{number(shown.revenus.m12)} $</strong></div>}
+      </div>
+      <MiniCourbe company={shown} large/>
+      <p>{shown.fait||shown.description}</p>
+      <dl className="v7-grid">{[["Clients",shown.pour_qui||shown.persona],["Secteur",shown.categorie],["Pays",shown.pays],["Problème résolu",shown.probleme],["Proposition",shown.proposition],["Prix",shown.prix],["Équipe",shown.equipe],["Financement",shown.financement]].filter(([,v])=>typeof v==="string"&&v).map(([label,value])=><div className="v7-metric" key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+      {safeLink(shown.vignette)&&<img className="v7-report-image" src={shown.vignette} alt={`Aperçu du site ${name(shown)}`}/>}
+      {safeLink(shown.source)&&<a className="text-blue-700 underline" href={shown.source} target="_blank" rel="noreferrer">Source du relevé ↗</a>}
+     </>}
+     {tab==="Entreprises du secteur"&&(()=>{
+      const related=[...new Map([...resultCards,...marketCards].filter(s=>s.domaine!==report.domaine&&s.categorie===shown.categorie).map(s=>[s.domaine,s])).values()];
+      return related.length?related.slice(0,6).map(s=><button className="w-full text-left" key={s.domaine} onClick={()=>openReport(s)}>{preview(s)}</button>):<p>Aucune autre entreprise de ce secteur dans la sélection actuelle.</p>;
+     })()}
+     {tab==="Publicités"&&<Pubs items={reportAds}/>}
+    </div>
+    <footer className="v7-actions"><button className="v7-primary" onClick={()=>onExplore(`Prépare une version originale inspirée de ${report.domaine}, avec sa propre identité. ${query}`)}>Lancer ma version avec Mingoo <ArrowRight size={17}/></button></footer>
+   </>}
+  </dialog>
+ </div>;
+
 }
 
 export default function Bienvenue(){
  const {session,ws,create,reload}=useWs(),nav=useNavigate();
- const lock=useRef(false),id=useRef(null);const [error,setError]=useState(""),[workspaceId,setWorkspaceId]=useState(ws?.id);useEffect(()=>{if(ws?.id){setWorkspaceId(ws.id);return;}if(!session?.user?.id||id.current)return;let active=true;const pending=create("","");id.current=pending;Promise.resolve(pending).then(v=>{id.current=v;if(active)setWorkspaceId(v)},()=>{id.current=null;if(active)setError("Impossible de préparer ton espace.")});return()=>{active=false}},[ws?.id,session?.user?.id]);
+ const lock=useRef(false),id=useRef(null);
+ const [error,setError]=useState(""),[workspaceId,setWorkspaceId]=useState(ws?.id),[retryWorkspace,setRetryWorkspace]=useState(0);
+ useEffect(()=>{
+  if(ws?.id){setWorkspaceId(ws.id);return;}
+  if(!session?.user?.id)return;
+  let active=true;
+  const pending=id.current??=create("","");
+  Promise.resolve(pending).then(value=>{if(active)setWorkspaceId(value)},()=>{
+   if(active){id.current=null;setError("Impossible de préparer ton espace.")}
+  });
+  return()=>{active=false};
+ },[ws?.id,session?.user?.id,retryWorkspace]);
  async function finish(text){if(lock.current)return;lock.current=true;setError("");try{id.current=await (id.current??ws?.id??create("",""));const {error}=await supabase.from("workspaces").update({onboarded:true,profile:{...ws?.profile,mode:"explorer",type:ws?.profile?.type||"saas",apparence:"ciel"}}).eq("id",id.current).select("id").single();if(error)throw error;nav("/explorer/bureau",{replace:true,state:{premier:{user:session.user.id,ws:id.current,text,site:null}}});await reload();}catch{lock.current=false;setError("Impossible d’ouvrir ton espace. Réessaie.");}}
- return <><ParcoursV7 workspaceId={workspaceId} onClose={()=>finish("")} onExplore={text=>finish("Aide-moi à trouver des opportunités : "+text)} onIdea={text=>finish("Analyse mon idée : "+text)}/>{error&&<div role="alert" className="fixed bottom-4 left-4 z-[70] rounded-xl bg-white p-4 text-red-700">{error}</div>}</>;
+ return <><ParcoursV7 workspaceId={workspaceId} onClose={()=>finish("")} onExplore={finish}/>{error&&<div role="alert" className="fixed bottom-4 left-4 z-[70] rounded-xl bg-white p-4 text-red-700">{error}{!workspaceId&&<button className="ml-3 underline" onClick={()=>{setError("");setRetryWorkspace(n=>n+1)}}>Réessayer</button>}</div>}</>;
 }
