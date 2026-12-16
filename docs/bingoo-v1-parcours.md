@@ -42,3 +42,7 @@ Le workflow existant applique la migration additive avant de déployer les fonct
 
 ## Correction de la sélection par objectif
 Le montant mensuel souhaité n’est plus un minimum. La recherche parcourt l’ensemble des revenus vérifiés dans la bande [50 %, 150 %] de l’objectif numérique et trie par distance absolue ; l'interface indique les dollars et l'absence de conversion. Pour 3 000 €, la fourchette est 1 500–4 500 $, priorité aux plus proches de 3 000. Aucun géant hors bande ni élargissement silencieux si le secteur contient trop peu de SaaS. Le total est calculé dans la même bande. Les réservations V1 incorrectes sont réparées à la prochaine lecture ; les réservations valides et les dossiers sont préservés.
+
+
+## Compteur global et vitrine d'introduction
+Le compteur principal provient de la RPC publique existante `saas_compte_public` (SaaS actifs + applications mobiles), distinct du nombre de pistes vérifiées correspondant aux critères. Les quatre cartes illustrées et le panneau Explorer sont rétablis avec cinq mini-exemples communs, issus d'une requête fixe autour de 5 000 $ et sans filtres paramétrables. La RPC dédiée `onboarding_vitrine_v1`, réservée aux membres, ne renvoie que le nom, le domaine utilisé pour le logo, la catégorie, le chiffre vérifié, la date, la croissance et, si disponible, une miniature normalisée de vrais relevés. Aucun lien de rapport, détail, capture ou publicité supplémentaire ; les deux fiches personnalisées à l'étape de sélection restent inchangées.

@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import {
   INTENTIONS, OBJECTIFS, OFFRES_V1, SECTEURS_DEFAUT, STRATEGIES,
-  lireApercu, lireSelection, nombreClients, normaliserBrouillon, offreDisponible, parcoursPour, requeteApercu
+  lireApercu, lireSelection, lireVitrine, lireCompteurCatalogue, nombreClients, normaliserBrouillon, offreDisponible, parcoursPour, requeteApercu
 } from "../lib/onboardingV1";
 import "./Bienvenue.css";
 
@@ -20,7 +20,7 @@ const eur = value => new Intl.NumberFormat("fr-FR", { style: "currency", currenc
 const icons = [Compass, ShieldCheck, BarChart3, Megaphone];
 const isCreation = intent => !["concurrents", "publicites"].includes(intent);
 const TITRES = {
-  intention: ["Ton point de départ", "Et si ton prochain business existait déjà ?", "Dis-nous ce que tu souhaites accomplir."],
+  intention: ["Ton point de départ", "Que veux-tu faire avec Bingoo ?", "Choisis ce que tu veux explorer en premier."],
   ambition: ["Ton ambition", "Combien aimerais-tu générer chaque mois ?", "Définis ton objectif de chiffre d'affaires."],
   marche: ["Ton marché", "Dans quel domaine veux-tu te lancer ?", "Choisis ton secteur et le type d'opportunité que tu recherches."],
   opportunites: ["Ta sélection", "Ta sélection d’entreprises", "Deux entreprises à découvrir. Choisis celle qui t’inspire pour créer la tienne."],
@@ -60,6 +60,40 @@ function CarteSaas({ c, onAction }) {
 function Verrou({ label, detail }) {
   return <div className="v1-locked"><span className="v7-badge"><Lock size={19}/></span><div><strong>{label}</strong><small>{detail}</small></div></div>;
 }
+function VitrineLogo({c}){
+  const [failed,setFailed]=useState(false);
+  return failed?<span className="v7-company-logo v1-vitrine-letter" aria-hidden>{c.nom.charAt(0).toUpperCase()}</span>:<img className="v7-company-logo v1-vitrine-logo" alt="" src={"https://www.google.com/s2/favicons?domain="+encodeURIComponent(c.domaine)+"&sz=64"} loading="lazy" referrerPolicy="no-referrer" onError={()=>setFailed(true)} onLoad={e=>{if(e.currentTarget.naturalWidth<=16)setFailed(true)}}/>;
+}
+function VitrineSpark({c}){
+  if(c.mini.length<5)return null;
+  const line=c.mini.map((v,i)=>[2+i*116/(c.mini.length-1),37-v*.34].join(",")).join(" ");
+  return <div className="v7-spark"><svg viewBox="0 0 120 40" className="v7-chart-mini" role="img" aria-label="Mini-tendance de vrais encaissements observés"><polyline points={line} fill="none" stroke="#1765e8" strokeWidth="1.8" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round"/></svg></div>;
+}
+function MiniSaas({c}){
+  return <div className="v7-company v1-vitrine-mini"><VitrineLogo key={c.domaine} c={c}/><span><strong>{c.nom}</strong><small>{format(c.revenu_30j)} $ / 30 j</small></span><VitrineSpark c={c}/></div>;
+}
+function IntentionArt({i,cartes}){
+  const lead=cartes[0];
+  return <div className={"v7-art v7-art-"+i}>
+    {i===0&&(lead?<div className="v7-art-example"><MiniSaas c={lead}/><div className="v7-art-caption"><Check size={14}/> Revenus du catalogue</div></div>:<Compass size={48}/>)}
+    {i===1&&<div className="v7-validation-art"><div className="v7-query"><Search size={16}/> Une idée de business</div><div className="v7-match-logos">{cartes.slice(0,3).map(c=><VitrineLogo key={c.domaine} c={c}/>)}<span><ShieldCheck size={16}/> Étudier la demande</span></div></div>}
+    {i===2&&(cartes.length>1?<div className="v7-art-rank">{cartes.slice(0,3).map((c,r)=><div className="v7-ranked" key={c.domaine}><b>{r+1}</b><MiniSaas c={c}/></div>)}</div>:<BarChart3 size={48}/>)}
+    {i===3&&<div className="v7-ad-illustration"><div className="v7-ad-icon"><Megaphone size={34}/></div><div><strong>Créations Meta</strong><small>Rechercher par marché</small></div><ArrowUpRight size={18}/></div>}
+  </div>;
+}
+function VitrinePanel({cartes}){
+  const c=cartes[0];
+  if(!c)return <div className="v1-fixed-note"><strong>La vitrine du catalogue</strong><small>Les exemples seront affichés dès que disponibles.</small></div>;
+  return <>
+    <div className="v7-panel-feature">
+      <div className="v7-panel-feature-head"><span>À découvrir · Vitrine</span></div>
+      <div className="v7-panel-company"><VitrineLogo key={c.domaine} c={c}/><div><strong>{c.nom}</strong><small>{c.categorie||"SaaS"}</small></div></div>
+      <div className="v7-panel-number"><div><strong>{format(c.revenu_30j)} $ / 30 j</strong>{c.g!==null&&<small className={c.g>=0?"v7-positive":"v7-negative"}>{c.g>0?"+":""}{format(c.g)} % sur 30 j</small>}</div><VitrineSpark c={c}/></div>
+      <span className="v1-vitrine-date">Relevé du {new Date(c.verifie_at).toLocaleDateString("fr-FR")}</span>
+    </div>
+    {cartes.length>1&&<div className="v7-panel-list"><h3>Autres entreprises de la vitrine</h3>{cartes.slice(1).map(c=><MiniSaas key={c.domaine} c={c}/>)}</div>}
+  </>;
+}
 function PlanCards({ onChoose, busy, selected, status, paid }) {
   return <>
     <div className="v1-plans">
@@ -81,6 +115,8 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
   const [page, setPage] = useState(initialPage || "intention");
   const [sound, setSound] = useState(false);
   const [categories, setCategories] = useState([]);
+  const [globalCount,setGlobalCount] = useState(null);
+  const [vitrine,setVitrine] = useState([]);
   const [preview, setPreview] = useState({ key: "", data: null, error: false });
   const [retry, setRetry] = useState(0);
   const [selection,setSelection] = useState({key:"",data:null,error:false});
@@ -110,6 +146,17 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
   };
   const retour = () => index > 0 ? aller(page==="offres"&&creation&&!draft.inspiration?"opportunites":stages[index - 1]) : onFinish(draft);
   useEffect(() => { scroll.current?.scrollTo(0,0); heading.current?.focus({preventScroll:true}); }, [page]);
+  useEffect(()=>{
+    let active=true;
+    supabase.rpc("saas_compte_public").then(({data,error})=>{if(active&&!error)setGlobalCount(lireCompteurCatalogue(data));}).catch(()=>{});
+    return()=>{active=false;};
+  },[]);
+  useEffect(()=>{
+    if(!workspaceId)return;
+    let active=true;
+    supabase.rpc("onboarding_vitrine_v1",{ws:workspaceId}).then(({data,error})=>{if(active&&!error)setVitrine(lireVitrine(data));}).catch(()=>{});
+    return()=>{active=false;};
+  },[workspaceId]);
   const params = requeteApercu(draft, workspaceId);
   const previewKey = JSON.stringify(params);
   useEffect(() => {
@@ -173,8 +220,9 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
         <button className="v7-back" onClick={retour} disabled={busy !== null}>{index ? "← Retour" : "Passer au bureau"}</button>
         <h1 tabIndex={-1} ref={heading}>{question}</h1>
         <p className="v7-lead">{!creation && page === "offres" ? "Accède aux données correspondant à ton marché avec l’offre adaptée." : !creation && page === "opportunites" ? "Les résultats détaillés et les créations publicitaires sont réservés aux abonnés." : creation && page === "offres" && draft.projectName.trim() ? "Choisis ta méthode de lancement pour " + draft.projectName.trim() + "." : info[2]}</p>
-        {page === "intention" && <div className="v7-grid v1-intentions">{INTENTIONS.map((it,i) => {const Icon=icons[i];return <button className="v7-tile v1-intention" key={it.id} onClick={() => {setDraft(p => ({...p, intent:it.id})); aller(parcoursPour(it.id)[1]);}}>
-          <Icon className="v1-intention-icon" size={27}/><strong>{it.titre}</strong><p>{it.description}</p><ArrowUpRight size={17} className="v1-intention-arrow"/>
+        {page === "intention" && <div className="v7-grid v7-intents">{INTENTIONS.map((it,i) => {const Icon=icons[i];return <button className="v7-tile" key={it.id} onClick={() => {setDraft(p => ({...p, intent:it.id})); aller(parcoursPour(it.id)[1]);}}>
+          <div className="v7-tile-label"><span className="v7-badge"><Icon size={22}/></span><span><strong>{it.titre}</strong><small>{it.description}</small></span><ArrowUpRight size={19}/></div>
+          <IntentionArt i={i} cartes={vitrine}/>
         </button>;})}</div>}
         {page === "ambition" && <div className="v7-goal v1-goal">
           {draft.intent === "validation" && <label className="v7-field">Ton idée<textarea rows={2} maxLength={400} value={draft.idea} onChange={e=>set("idea",e.target.value)} placeholder="Décris ton concept…"/></label>}
@@ -195,6 +243,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
           <button className="v7-primary w-full v1-next" onClick={()=>aller("opportunites")}>Découvrir mes opportunités <ArrowRight size={17}/></button>
         </>}
         {page === "opportunites" && <>
+          {globalCount!==null&&<p className="v1-global-summary">{format(globalCount)} fiches SaaS et applications dans le catalogue global</p>}
           <div className="v1-results-summary">
             <div><small>{!creation?"SaaS recensés dans ce marché":"Opportunités identifiées"}</small><strong>{total===null?"—":format(total)}</strong>{total===0&&<p>Aucun résultat pour ces critères. Tu peux modifier ta recherche.</p>}</div>
             {creation&&<div><small>Ton objectif</small><strong>{format(draft.goal)} € <span>/ mois</span></strong></div>}
@@ -235,12 +284,12 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
         </>}
       </section>
       {["intention","ambition","marche"].includes(page)&&<aside className="v7-panel v1-panel" aria-label="Aperçu Explorer">
-        <div className="v7-panel-top"><span className="v7-panel-icon"><Search size={21}/></span><div><h2>Aperçu Explorer</h2><small>Ton marché en direct</small></div></div>
+        <div className="v7-panel-top"><span className="v7-panel-icon"><Search size={21}/></span><div><h2>Aperçu Explorer</h2><small>Ton marché en direct</small></div><span className="v7-panel-signal"><i/> Catalogue</span></div>
         <div className="v7-panel-body"><div className="v7-tags">{[INTENTIONS.find(x=>x.id===draft.intent)?.titre,creation&&draft.intent?"Objectif : "+format(draft.goal)+" €":null,draft.category,page==="marche"?STRATEGIES.find(s=>s.id===draft.strategy)?.titre:null].filter(Boolean).map(t=><span className="v7-tag" key={t}>{t}</span>)}</div>
-          <div className="v7-count"><strong>{total===null?"—":format(total)}</strong><span>{currentPreview?.error?"Aperçu indisponible pour le moment":total===null?"Recherche en cours…":"Pistes identifiées dans la sélection"}</span></div>
-          <Verrou label="Entreprises de ton marché" detail="Noms et revenus réservés aux abonnés"/>
-          <Verrou label="Rapports et publicités" detail="Débloque tes analyses avec Pro ou Build"/>
-          <div className="v1-fixed-note"><strong>Deux vraies fiches à découvrir</strong><small>Ta sélection est réservée à l’étape suivante.</small></div>
+          <div className="v7-count v1-global-count"><strong>{globalCount===null?"—":format(globalCount)}</strong><span>Fiches dans le catalogue global (SaaS + applications)</span></div>
+          {page!=="intention"&&<div className="v1-filtered-count"><strong>{total===null?"—":format(total)}</strong><span>{currentPreview?.error?"Aperçu indisponible pour le moment":"Pistes correspondant à tes critères"}</span></div>}
+          <VitrinePanel cartes={vitrine}/>
+          <Verrou label="Rapports et publicités" detail="Réservés aux abonnés. Deux fiches personnalisées à l’étape de sélection."/>
         </div>
       </aside>}
     </main>

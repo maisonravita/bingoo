@@ -101,6 +101,23 @@ await assert.rejects(cibler({...paramsCible,cartes:true}),/permission denied/i);
 await assert.rejects(db.query("select public.onboarding_saas_reservation_v2($1)",[second]),/permission denied/i);
 await db.exec("reset role;");
 console.log("SQL : cible 3 000, fourchette, classement, dédoublonnage, critères et réparation ancienne réservation OK");
+// Vitrine distincte : cinq extraits, membre seulement, aucun historique brut.
+await db.exec(`insert into public.explorer_reussites_v2(domaine,nom,categorie,revenu_30j,croissance_30j,verifie_at) values
+ ('vitrine-a.test','Vitrine A','CRM',5000,'+10%',now()),('vitrine-b.test','Vitrine B','CRM',5001,'+10%',now());
+ insert into public.saas(domaine,nom,statut,trustmrr) values ('vitrine-a.test','Vitrine A','ok','{"jours":[{"v":4},{"v":5},{"v":"malforme"},{"v":6},{"v":7},{"v":8}]}');`);
+const migVitrine=readFileSync(new URL('../../supabase/migrations/20261217000000_onboarding_vitrine.sql',import.meta.url),'utf8');
+await db.exec(migVitrine);await db.exec(migVitrine);
+await db.exec("set role authenticated");
+const vitrineResult=(await db.query("select public.onboarding_vitrine_v1($1) d",[premier])).rows[0].d;
+assert.equal(vitrineResult.cartes.length,5);
+assert.ok(vitrineResult.cartes.every(c=>Object.keys(c).sort().join(',')==='categorie,domaine,g,mini,nom,revenu_30j,verifie_at'));
+assert.deepEqual(vitrineResult.cartes.find(c=>c.domaine==='vitrine-a.test').mini,[0,25,50,75,100]);
+assert.deepEqual(vitrineResult.cartes.find(c=>c.domaine==='vitrine-b.test').mini,[]);
+await assert.rejects(db.query("select public.onboarding_vitrine_v1($1)",[second]),/Accès refusé/);
+await db.exec("reset role; set role anon");
+await assert.rejects(db.query("select public.onboarding_vitrine_v1($1)",[premier]),/permission denied/i);
+await db.exec("reset role");
+console.log("SQL : vitrine commune limitée, champs autorisés, courbes réelles et droits OK");
 await db.close();
 
 
