@@ -25,6 +25,6 @@ jobs:
           }
           await sql("Schéma",`select pg_size_pretty(pg_database_size(current_database())) as taille, to_regprocedure('public.explorer_catalogue_v7(uuid,jsonb)') is not null as rpc, (select count(*) from public.admins a join public.members m using(user_id))>0 as test_admin_disponible;`);
           const auth = `with membre as materialized (select m.workspace_id,m.user_id from public.members m join public.admins a using(user_id) limit 1), session_test as materialized (select workspace_id,set_config('request.jwt.claims',jsonb_build_object('sub',user_id,'role','authenticated')::text,true) claims from membre)`;
-          await sql("RPC actuel",auth+`, resultats as materialized (select public.explorer_catalogue_v7(case when claims<>'' then workspace_id end,'{}'::jsonb) d from session_test) select d->>'total' total,d->>'trustmrr' trustmrr,d->>'bingoo' bingoo,jsonb_array_length(d->'cartes') cartes from resultats;`);
-          await sql("Plan de la bibliothèque",`explain (format json) select domaine,nom,categorie,pays,description,tags,vitrine from public.saas_liste;`);
+          await sql("Taille des champs de recherche",`select count(*) fiches, round(avg(octet_length(coalesce(description,'')))::numeric,0) description_octets,pg_size_pretty(sum(octet_length(concat_ws(' ',domaine,nom,categorie,description)))::bigint) texte_total,pg_size_pretty(pg_total_relation_size('public.saas')) taille_saas from public.saas where statut='ok';`);
+          await sql("Vue et accès",`select pg_get_viewdef('public.saas_liste'::regclass,true) definition, to_regprocedure('public.saas_liste_ok()') is not null as fonction_liste, to_regclass('public.saas_vitrine') is not null as vitrine;`);
           JS
