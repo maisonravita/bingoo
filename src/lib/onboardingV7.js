@@ -18,10 +18,15 @@ export function readSeries(company,now=new Date()) {
  }
  return parse(daySeries,true)||parse(monthSeries,false);
 }
-export function selectCompanies(market,{ambition="",idea=""}={},now=Date.now()) {
+export function selectCompanies(market,{ambition="",idea="",goal=null}={},now=Date.now()) {
  const cards=[...new Map((market?.rubriques||[]).flatMap(r=>r?.cartes||[]).filter(s=>s?.domaine&&verifiedValue(s)>0).map(s=>[s.domaine,s])).values()];
  const young=ambition==="Un petit SaaS qui monte";
  const result=young?cards.filter(s=>finite(s.croissance)&&Number(s.croissance)>0&&s.fonde&&Date.parse(s.fonde)>=now-365*864e5&&Date.parse(s.fonde)<=now):cards;
  const relevant=new Set((market?.rubriques||[]).find(r=>r.id==="pour_toi")?.cartes?.map(c=>c.domaine)||[]);
- return result.sort((a,b)=>(idea.trim()?Number(relevant.has(b.domaine))-Number(relevant.has(a.domaine)):0)||(young?verifiedValue(a)-verifiedValue(b)||Number(b.croissance)-Number(a.croissance):verifiedValue(b)-verifiedValue(a)));
+ // L'objectif est un repère de classement, jamais un seuil : une entreprise
+ // légèrement au-dessous reste visible. Les revenus source sont en dollars.
+ const distance=s=>finite(goal)&&Number(goal)>0?Math.abs(Math.log(verifiedValue(s)/Number(goal))):0;
+ return result.sort((a,b)=>(idea.trim()?Number(relevant.has(b.domaine))-Number(relevant.has(a.domaine)):0)||
+  (finite(goal)&&Number(goal)>0?distance(a)-distance(b):0)||
+  (young?Number(b.croissance)-Number(a.croissance)||verifiedValue(a)-verifiedValue(b):verifiedValue(b)-verifiedValue(a)));
 }

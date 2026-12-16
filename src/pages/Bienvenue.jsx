@@ -63,7 +63,7 @@ function ParcoursV7({onClose,onExplore,onLaunch,workspaceId,userId}) {
  const [catalog,setCatalog]=useState([]),[status,setStatus]=useState("loading"),[report,setReport]=useState(null);
  useEffect(()=>{let active=true;supabase.rpc("saas_carrousel_public").then(({data,error})=>{if(active){setCatalog(Array.isArray(data)?data:[]);setStatus(error?"error":"ready")}},()=>{if(active)setStatus("error")});return()=>{active=false}},[]);
  const names={"postiz.com":"Postiz","llmgateway.io":"LLM Gateway","scalereach.ai":"Scalereach","deeplead.io":"Deeplead","adspirer.com":"Adspirer","plugkit.co":"PlugKit"};
- const [market,setMarket]=useState(null),[marketError,setMarketError]=useState(false),[minUSD,setMinUSD]=useState(0),[sound,setSound]=useState(false),[selection,setSelection]=useState(null),[selectionError,setSelectionError]=useState(false),[retry,setRetry]=useState(0),[detail,setDetail]=useState(null);
+ const [market,setMarket]=useState(null),[marketError,setMarketError]=useState(false),[sound,setSound]=useState(false),[selection,setSelection]=useState(null),[selectionError,setSelectionError]=useState(false),[retry,setRetry]=useState(0),[detail,setDetail]=useState(null);
  const [sectors,setSectors]=useState({}),[nicheAds,setNicheAds]=useState(undefined),[reportAds,setReportAds]=useState(undefined),[tab,setTab]=useState("Aperçu");
  const [paid,setPaid]=useState(undefined);
  const scope=scopeFor(workspaceId,userId),[favorites,setFavorites]=useState([]);
@@ -97,19 +97,19 @@ function ParcoursV7({onClose,onExplore,onLaunch,workspaceId,userId}) {
  },[report,tab,workspaceId,paid]);
  const ring=(enabled=sound)=>{if(!enabled)return;try{const ctx=audio.current??=new AudioContext();ctx.resume().catch(()=>{});const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;o.frequency.value=660;o.connect(g);g.connect(ctx.destination);g.gain.setValueAtTime(.025,t);g.gain.exponentialRampToValueAtTime(.0001,t+.18);o.start(t);o.stop(t+.2)}catch{}};
  useEffect(()=>()=>{audio.current?.close().catch(()=>{})},[]);
- useEffect(()=>{if(!workspaceId)return;let active=true;setMarketError(false);setMarket(null);fn("v/explorer-accueil",{workspace_id:workspaceId,categorie:category||null,revenu_min:minUSD||null,objectif:objective(intent),pitch:submittedIdea||null}).then(d=>{if(active)setMarket(d)},()=>{if(active)setMarketError(true)});return()=>{active=false}},[workspaceId,category,minUSD,intent,submittedIdea]);
+ useEffect(()=>{if(!workspaceId)return;let active=true;setMarketError(false);setMarket(null);fn("v/explorer-accueil",{workspace_id:workspaceId,categorie:category||null,objectif:objective(intent),pitch:submittedIdea||null}).then(d=>{if(active)setMarket(d)},()=>{if(active)setMarketError(true)});return()=>{active=false}},[workspaceId,category,intent,submittedIdea]);
  const marketCards=selectCompanies(market,{idea:submittedIdea});
  useEffect(()=>{
   if(step!==5||!workspaceId)return;
   let active=true;
   setSelectionError(false);setSelection(null);
-  fn("v/explorer-accueil",{workspace_id:workspaceId,categorie:category||null,objectif:objective(intent),revenu_min:minUSD||null,pitch:submittedIdea||null,anciennete:ambition==="Un petit SaaS qui monte"?"moins1":null}).then(data=>{
+  fn("v/explorer-accueil",{workspace_id:workspaceId,categorie:category||null,objectif:objective(intent),pitch:submittedIdea||null,anciennete:ambition==="Un petit SaaS qui monte"?"moins1":null}).then(data=>{
    if(!active)return;
-   const ranked=selectCompanies(data,{ambition,idea:submittedIdea});
+   const ranked=selectCompanies(data,{ambition,idea:submittedIdea,goal:goals[goal]});
    setComparison([]);setSelection({cards:ranked.slice(0,9),total:data.total,verifiedAt:data.verifie_le});S(6);
   },()=>{if(active)setSelectionError(true)});
   return()=>{active=false};
- },[step,workspaceId,category,ambition,retry,minUSD,submittedIdea,intent]);
+ },[step,workspaceId,category,ambition,retry,goal,submittedIdea,intent]);
  useEffect(()=>{setDetail(null);if(!report?.domaine||!workspaceId)return;let active=true;fn("v/explorer-fiche",{workspace_id:workspaceId,domaine:report.domaine}).then(d=>{if(active)setDetail(d)},()=>{if(active)setDetail(false)});return()=>{active=false}},[report,workspaceId]);
  const money=s=>verifiedValue(s)!=null?number(verifiedValue(s))+" $ / 30 j":s.succes?.mrr!=null?number(s.succes.mrr)+" $ MRR":"Revenu indisponible";
  const name=s=>s.nom||names[s.domaine]||s.domaine;
@@ -121,7 +121,7 @@ function ParcoursV7({onClose,onExplore,onLaunch,workspaceId,userId}) {
  const query=[category,platform,ambition,`Objectif mensuel : ${number(goals[goal])} €`].filter(Boolean).join(" · ");
  const openReport=s=>{setTab("Aperçu");setDetail(null);setReportAds(undefined);setReport(s)};
  const choices=[...new Set([...(market?.filtres?.categories||[]),...Object.keys(sectors)])].filter(Boolean);
- const sideCards=market?(step===5?selectCompanies(market,{ambition,idea:submittedIdea}):marketCards):category||minUSD?[]:catalog;
+ const sideCards=market?(step===5?selectCompanies(market,{ambition,idea:submittedIdea,goal:goals[goal]}):marketCards):category?[]:catalog;
  const examples=marketCards.filter(s=>safeLink(s.vignette));
  const leadCompany=sideCards[0];
  const resultCards=selection?.cards||[];
@@ -131,7 +131,7 @@ function ParcoursV7({onClose,onExplore,onLaunch,workspaceId,userId}) {
   .map(s=>[s.domaine,s])).values()].slice(0,6):[];
  const compare=()=>onExplore({
   categorie:category,
-  revenu_min:minUSD,
+  revenu_min:0,
   comparaison:[report,...related.slice(0,2)].map(s=>({domaine:s.domaine,nom:name(s)})),
  });
  const choose=(setter,value)=>{ring();setter(value);S(step+1)};
@@ -170,7 +170,7 @@ function ParcoursV7({onClose,onExplore,onLaunch,workspaceId,userId}) {
      <input id="v7-goal-range" aria-label="Objectif mensuel" aria-valuetext={`${number(goals[goal])} euros par mois`} type="range" min="0" max={goals.length-1} value={goal} onChange={e=>G(Number(e.target.value))} style={{"--v7-fill":`${goal/(goals.length-1)*100}%`}}/>
      <div className="v7-range-labels"><span>500 €</span><span>1 000 000 €</span></div>
      <div className="v7-goal-insight"><span className="v7-badge"><BarChart3 size={23}/></span><div><strong>{number(Math.ceil(goals[goal]/39))} clients</strong><p>À titre indicatif, avec un abonnement à 39 €/mois, avant charges.</p></div></div>
-     <label className="v7-field">Revenu vérifié minimum des entreprises comparées<select value={minUSD} onChange={e=>setMinUSD(Number(e.target.value))}><option value={0}>Tous les revenus</option>{goals.map(v=><option key={v} value={v}>{number(v)} $ sur 30 jours</option>)}</select></label>
+     <p className="v7-source-note">Ton objectif sert à trouver des exemples à étudier. Le revenu actuel d’une entreprise ne prédit pas celui de ton projet.</p>
      <button className="v7-primary w-full" onClick={()=>{ring();setSubmittedIdea(idea.trim());S(2)}}>Continuer <ArrowRight size={17}/></button>
     </div>}
     {step===2&&<div className="v7-grid v7-sectors">
@@ -197,7 +197,7 @@ function ParcoursV7({onClose,onExplore,onLaunch,workspaceId,userId}) {
     {step===5&&<div role="status" className="v7-goal">{selectionError?<><p>La recherche est momentanément indisponible.</p><button className="v7-primary" onClick={()=>setRetry(x=>x+1)}>Réessayer</button></>:<><div className="v7-spinner"/><strong>Recherche des entreprises vérifiées…</strong><p>Nous parcourons Explorer selon tes critères.</p></>}</div>}
     {step===6&&<>
      {intent==="Trouver des pubs"&&<section className="v7-ads"><h2>Publicités du marché</h2><Pubs items={nicheAds}/></section>}
-     <div className="v7-selection-summary"><div><strong>{number(resultCards.length)} entreprises sélectionnées</strong><span>{[category,ambition].filter(Boolean).join(" · ")}</span></div><span className="v7-verified"><ShieldCheck size={16}/> Revenus vérifiés</span></div>
+     <div className="v7-selection-summary"><div><strong>{number(resultCards.length)} entreprises sélectionnées</strong><span>{[category,ambition,`Objectif : ${number(goals[goal])} € / mois`].filter(Boolean).join(" · ")}</span></div><span className="v7-verified"><ShieldCheck size={16}/> Revenus vérifiés</span></div>
      {resultCards.length===0&&<div className="v7-no-chart">Aucun résultat pour ces critères. Reviens en arrière pour élargir ta recherche.</div>}
      <div className="v7-results">{resultCards.map((s,i)=><article key={s.domaine} className={`v7-result ${i===0?"v7-featured":""}`}>
       <div className="v7-result-body">
@@ -210,16 +210,16 @@ function ParcoursV7({onClose,onExplore,onLaunch,workspaceId,userId}) {
       </div>
       {i===0&&<div className="v7-result-media">{safeLink(s.vignette)?<CaptureSite key={s.vignette} src={s.vignette} alt={`Site de ${name(s)}`} fallback={featuredMedia(s)}/>:featuredMedia(s)}</div>}
      </article>)}</div>
-     <CatalogueSaas workspaceId={workspaceId} categorie={category} revenuMin={minUSD} anciennete={ambition==="Un petit SaaS qui monte"?"moins1":""} compact onOpen={openReport} onLaunch={s=>onLaunch({categorie:category,revenu_min:minUSD,item:{domaine:s.domaine,nom:name(s),fait:s.fait,q:[idea,query].filter(Boolean).join(" · ")}})}/>
+     <CatalogueSaas workspaceId={workspaceId} categorie={category} anciennete={ambition==="Un petit SaaS qui monte"?"moins1":""} compact onOpen={openReport} onLaunch={s=>onLaunch({categorie:category,item:{domaine:s.domaine,nom:name(s),fait:s.fait,q:[idea,query].filter(Boolean).join(" · ")}})}/>
      <p className="v7-source-note">Les chiffres du catalogue sont exprimés en dollars. Un revenu n’est pas un bénéfice.{selection?.verifiedAt? ` Relevés au ${formatDate(selection.verifiedAt)}.`:""}</p>
      <div className="v7-actions v7-results-actions"><button className="v7-secondary" onClick={onClose}>Ouvrir mon bureau</button>
-      {comparison.length>0&&<button className="v7-secondary" disabled={comparison.length<2} onClick={()=>onExplore({categorie:category,revenu_min:minUSD,comparaison:comparison.map(s=>({domaine:s.domaine,nom:name(s)}))})}>Comparer ({comparison.length}/3)</button>}
-      <button className="v7-primary" onClick={()=>onExplore({categorie:category,revenu_min:minUSD})}>Explorer le catalogue <ArrowRight size={17}/></button></div>
+      {comparison.length>0&&<button className="v7-secondary" disabled={comparison.length<2} onClick={()=>onExplore({categorie:category,comparaison:comparison.map(s=>({domaine:s.domaine,nom:name(s)}))})}>Comparer ({comparison.length}/3)</button>}
+      <button className="v7-primary" onClick={()=>onExplore({categorie:category})}>Explorer le catalogue <ArrowRight size={17}/></button></div>
     </>}
    </section>
    {step!==6&&<aside className="v7-panel" aria-label="Aperçu Explorer">
     <div className="v7-panel-top"><span className="v7-panel-icon"><Search size={21}/></span><div><h2>Aperçu Explorer</h2><small>Ton marché en direct</small></div><span className="v7-panel-signal"><i/> Catalogue</span></div>
-    <div className="v7-panel-body"><div className="v7-tags">{[step>0?intent:null,step>=1?`Objectif : ${number(goals[goal])} €`:null,minUSD?`≥ ${number(minUSD)} $`:null,step>2?category:null,step>3?platform:null,step>4?ambition:null].filter(Boolean).map(t=><span className="v7-tag" key={t}>{t}</span>)}</div>
+    <div className="v7-panel-body"><div className="v7-tags">{[step>0?intent:null,step>=1?`Objectif : ${number(goals[goal])} €`:null,step>2?category:null,step>3?platform:null,step>4?ambition:null].filter(Boolean).map(t=><span className="v7-tag" key={t}>{t}</span>)}</div>
      {market?.total!=null&&<div className="v7-count"><strong>{number(market.total)}</strong><span>entreprises du catalogue filtré</span></div>}
      {!sideCards.length&&<div className="v7-no-chart" role="status">{marketError?"Catalogue indisponible":market?"Aucune entreprise pour ces filtres.":status==="error"?"Aperçu indisponible.":"Chargement du catalogue…"}</div>}
      {leadCompany&&<div className="v7-panel-feature"><div className="v7-panel-feature-head"><span>À découvrir</span><ArrowUpRight size={16}/></div><div className="v7-panel-company">{logo(leadCompany)}<div><strong>{name(leadCompany)}</strong><small>{leadCompany.categorie||leadCompany.domaine}</small></div></div><div className="v7-panel-number"><div><strong>{money(leadCompany)}</strong>{growth(leadCompany)}</div><MiniCourbe company={leadCompany}/></div></div>}
@@ -255,7 +255,7 @@ function ParcoursV7({onClose,onExplore,onLaunch,workspaceId,userId}) {
      </>:<p>Aucune autre entreprise de ce secteur dans la sélection actuelle.</p>)}
      {tab==="Publicités"&&<Pubs items={reportAds}/>}
     </div>
-    <footer className="v7-actions"><button className="v7-primary" onClick={()=>onLaunch({categorie:category,revenu_min:minUSD,item:{domaine:report.domaine,nom:name(shown),fait:shown.fait||shown.description,q:[idea,query].filter(Boolean).join(" · ")}})}>Préparer mon lancement <ArrowRight size={17}/></button></footer>
+    <footer className="v7-actions"><button className="v7-primary" onClick={()=>onLaunch({categorie:category,item:{domaine:report.domaine,nom:name(shown),fait:shown.fait||shown.description,q:[idea,query].filter(Boolean).join(" · ")}})}>Préparer mon lancement <ArrowRight size={17}/></button></footer>
    </>}
   </dialog>
  </div>;
