@@ -1,10 +1,10 @@
 // Contrat de la nouvelle offre — clés distinctes des abonnements historiques.
 // Ces clés ne déclenchent un paiement que si le serveur renvoie le contrat correspondant.
 export const INTENTIONS = [
-  { id: "idee", titre: "Trouver mon business", description: "Découvrir des concepts qui génèrent déjà des revenus." },
-  { id: "validation", titre: "Vérifier mon idée", description: "Découvrir si mon marché existe." },
-  { id: "concurrents", titre: "Analyser mes concurrents", description: "Comprendre les entreprises de mon marché." },
-  { id: "publicites", titre: "Trouver des publicités", description: "Découvrir comment les SaaS trouvent leurs clients." }
+  { id: "idee", titre: "Trouver une idée", description: "Des SaaS qui gagnent déjà de l’argent dans ta niche." },
+  { id: "validation", titre: "Vérifier mon idée", description: "Est-ce que le marché existe et rapporte vraiment ?" },
+  { id: "concurrents", titre: "Voir mes concurrents", description: "Qui fait la même chose ?" },
+  { id: "publicites", titre: "Trouver des pubs", description: "Les pubs et vidéos disponibles dans ton marché." }
 ];
 export const OBJECTIFS = [500, 1000, 2000, 3000, 5000, 10000, 25000, 50000, 100000, 1000000];
 export const STRATEGIES = [
@@ -34,6 +34,22 @@ export function lireCarteSaas(raw) {
   return {domaine,nom,revenu_30j:revenu,verifie_at:raw.verifie_at,vignette,
     categorie:text(raw.categorie,60),pays:text(raw.pays,3),fait:text(raw.fait,280),
     pour_qui:text(raw.pour_qui,180),g:Number.isFinite(raw.g)?raw.g:null};
+}
+export function lireVitrine(raw) {
+  const cartes=[],vus=new Set();
+  for(const item of Array.isArray(raw?.cartes)?raw.cartes:[]){
+    const c=lireCarteSaas(item);
+    if(!c||vus.has(c.domaine))continue;
+    vus.add(c.domaine);
+    const mini=Array.isArray(item.mini)&&item.mini.length>=5&&item.mini.length<=12&&item.mini.every(v=>Number.isFinite(v)&&v>=0&&v<=100)?item.mini:[];
+    cartes.push({domaine:c.domaine,nom:c.nom,categorie:c.categorie,revenu_30j:c.revenu_30j,verifie_at:c.verifie_at,g:c.g,mini});
+    if(cartes.length===5)break;
+  }
+  return cartes;
+}
+export function lireCompteurCatalogue(raw) {
+  const n=typeof raw==="number"?raw:typeof raw==="string"&&/^\d+$/.test(raw)?Number(raw):null;
+  return Number.isSafeInteger(n)&&n>=0?n:null;
 }
 export function lireSelection(raw) {
   const vues = new Set(), cartes = [];

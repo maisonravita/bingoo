@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { lireApercu, nombreClients, parcoursPour, normaliserBrouillon, requeteApercu, OFFRES_V1, offreDisponible, resumeProjet, lireSelection } from "../src/lib/onboardingV1.js";
+import { lireApercu, nombreClients, parcoursPour, normaliserBrouillon, requeteApercu, OFFRES_V1, offreDisponible, resumeProjet, lireSelection, lireVitrine, lireCompteurCatalogue } from "../src/lib/onboardingV1.js";
 import { apercuOnboarding, selectionOnboarding } from "../supabase/functions/_shared/onboarding-apercu.ts";
 
 test("six étapes pour créer, parcours direct pour ads/concurrents", () => {
@@ -67,4 +67,17 @@ test("régression 3 000 : exclut 486 785 dollars et classe par proximité", () =
   assert.equal(result.filtres.objectif,3000);
   assert.deepEqual(lireSelection({cartes:[data.lignes[0],...result.cartes],filtres:{revenu_min:3000},total:5}).cartes.map(c=>c.revenu_30j),[2990,3150]);
   assert.equal(requeteApercu({intent:"idee",goal:3000},"ws").objectif,3000);
+});
+
+test("vitrine limitée et compteur global distinct du total filtré", () => {
+  const data={total:394,lignes:Array.from({length:8},(_,i)=>({nom:"Test "+i,domaine:"test"+i+".example",categorie:"SEO",revenu_30j:5000+i,verifie_at:"2026-12-15T00:00:00Z",g:10,fait:"secret",jours:[1,2],rapport:"secret"}))};
+  const cards=lireVitrine({cartes:data.lignes});
+  assert.equal(cards.length,5);
+  assert.ok(cards.every(c=>!("rapport" in c)&&!("jours" in c)&&!("fait" in c)));
+  assert.equal(lireVitrine({cartes:[...cards,...cards]}).length,5);
+  assert.equal(lireVitrine({cartes:[{...cards[0],mini:[0,20,50,80,100],rapport:"secret"}]})[0].mini.length,5);
+  assert.equal(lireCompteurCatalogue("69389"),69389);
+  assert.equal(lireCompteurCatalogue(null),null);
+  assert.equal(lireCompteurCatalogue("inconnu"),null);
+  assert.equal(lireApercu(data).total,394);
 });
