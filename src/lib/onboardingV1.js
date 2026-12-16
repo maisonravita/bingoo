@@ -1,0 +1,88 @@
+// Contrat de la nouvelle offre — clés distinctes des abonnements historiques.
+// Ces clés ne déclenchent un paiement que si le serveur renvoie le contrat correspondant.
+export const INTENTIONS = [
+  { id: "idee", titre: "Trouver mon business", description: "Découvrir des concepts qui génèrent déjà des revenus." },
+  { id: "validation", titre: "Vérifier mon idée", description: "Découvrir si mon marché existe." },
+  { id: "concurrents", titre: "Analyser mes concurrents", description: "Comprendre les entreprises de mon marché." },
+  { id: "publicites", titre: "Trouver des publicités", description: "Découvrir comment les SaaS trouvent leurs clients." }
+];
+export const OBJECTIFS = [500, 1000, 2000, 3000, 5000, 10000, 25000, 50000, 100000, 1000000];
+export const STRATEGIES = [
+  { id: "prouve", titre: "Un marché déjà prouvé", description: "Des entreprises avec des revenus vérifiés." },
+  { id: "jeune", titre: "Un jeune SaaS en croissance", description: "Des SaaS de moins d’un an, en croissance positive." }
+];
+export const OFFRES_V1 = [
+  { key: "bingoo_pro", label: "Bingoo Pro", price: 19.99, methode: "Je construis avec mon IA", cta: "Choisir Pro",
+    points: ["Accès aux SaaS et revenus", "50 fiches détaillées / mois", "30 publicités / mois (5 par SaaS)", "3 projets actifs", "Dossier de lancement", "Connexion ChatGPT et Claude", "Publication de mon produit"] },
+  { key: "bingoo_build", label: "Bingoo Build", price: 39.99, methode: "Bingoo construit pour moi", cta: "Construire mon business",
+    points: ["Tous les avantages Pro", "Catalogue et rapports complets", "Bibliothèque publicitaire complète", "10 projets actifs", "Construction par Bingoo", "Modifications avec crédits IA", "Publication et hébergement intégré avec limites"] }
+];
+export const DEMO_V1 = Object.freeze({
+  name: "Cooldock", concept: "Widgets de productivité pour Mac", clientele: "Utilisateurs Mac",
+  revenu: 10817, devise: "$", source: "Exemple historique fourni dans les maquettes du parcours (16/12/2026)."
+});
+export const SECTEURS_DEFAUT = ["Gestion de projet", "Réseaux sociaux", "Marketing et SEO", "Développeurs et no-code", "IA et automatisation", "CRM et ventes", "Éducation", "Santé"];
+const text = (value, max) => typeof value === "string" ? value.trim().slice(0, max) : "";
+const finite = (v, fallback, min, max) => {
+  const num = Number(v);
+  return v !== "" && v != null && Number.isFinite(num) ? Math.min(max, Math.max(min, num)) : fallback;
+};
+export function parcoursPour(intent) {
+  return ["concurrents", "publicites"].includes(intent)
+    ? ["intention", "marche", "opportunites", "offres"]
+    : ["intention", "ambition", "marche", "opportunites", "projet", "offres"];
+}
+export function nombreClients(goal, price) {
+  return Number.isFinite(Number(goal)) && Number(price) > 0 && Number.isFinite(Number(price))
+    ? Math.ceil(Number(goal) / Number(price)) : null;
+}
+export function normaliserBrouillon(raw = {}) {
+  raw = raw && typeof raw === "object" ? raw : {};
+  return {
+    version: 1,
+    intent: INTENTIONS.some(x => x.id === raw.intent) ? raw.intent : "",
+    goal: finite(raw.goal, 10000, 500, 1000000),
+    price: finite(raw.price, 39, 0.01, 100000),
+    category: text(raw.category, 60),
+    strategy: STRATEGIES.some(x => x.id === raw.strategy) ? raw.strategy : "prouve",
+    idea: text(raw.idea, 400),
+    projectName: text(raw.projectName, 100),
+    selectedPlan: OFFRES_V1.some(x => x.key === raw.selectedPlan) ? raw.selectedPlan : null,
+  };
+}
+// Le retour JSON de l'aperçu ne contient que des agrégats. Aucun domaine ou revenu individuel.
+export function lireApercu(raw) {
+  const categories = Array.isArray(raw?.categories) ? raw.categories
+    .filter(x => typeof x === "string" && x.trim().length > 0 && x.length <= 60).slice(0, 100) : [];
+  const total = raw?.total;
+  return { categories: [...new Set(categories)], total: Number.isSafeInteger(total) && total >= 0 ? total : null };
+}
+export function requeteApercu(raw, workspaceId) {
+  const draft = normaliserBrouillon(raw);
+  return {
+    workspace_id: workspaceId,
+    categorie: draft.category || null,
+    jeune: draft.strategy === "jeune",
+    // Objectif EUR utilisé uniquement comme repère de sélection numérique en USD ;
+    // l'interface l'annonce explicitement, aucune conversion de devises implicite.
+    revenu_min: ["idee", "validation"].includes(draft.intent) ? draft.goal : null,
+  };
+}
+export function offreDisponible(raw, key) {
+  const offer = OFFRES_V1.find(o => o.key === key);
+  if (!offer || raw?.payments !== true || !Array.isArray(raw.plans)) return false;
+  return raw.plans.some(p => p.key === key && p.label === offer.label && Number(p.price) === offer.price &&
+    Array.isArray(p.periodes) && p.periodes.some(period => period.key === "mois" && Number(period.parMois) === offer.price));
+}
+export function resumeProjet(raw) {
+  const d = normaliserBrouillon(raw);
+  const ligne = [
+    d.projectName && "Nom du projet : " + d.projectName,
+    d.idea && "Mon idée : " + d.idea,
+    d.category && "Marché : " + d.category,
+    "Objectif de chiffre d’affaires mensuel : " + d.goal + " € (objectif, non garanti).",
+    "Prix mensuel envisagé : " + d.price + " €.",
+    "Créer un produit original, sans reprendre la marque, le code ni les contenus protégés d'une entreprise existante.",
+  ].filter(Boolean);
+  return ligne.join("\n");
+}

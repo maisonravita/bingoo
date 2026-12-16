@@ -212,6 +212,20 @@ Deno.serve(wrap(async (req) => {
       now: () => new Date(), simule,
     }));
   }
+  if (name === "explorer-apercu") {
+    // Le nouveau parcours n'envoie jamais une fiche du catalogue au navigateur.
+    await requireMember(req, b.workspace_id);
+    const categorie = typeof b.categorie === "string" && b.categorie.length <= 60 ? b.categorie : null;
+    const revenu = b.revenu_min == null ? null : Number(b.revenu_min);
+    const jeune = b.jeune === true;
+    const params = { categorie, revenu_min: revenu !== null && Number.isFinite(revenu) && revenu >= 500 ? Math.min(1e6, revenu) : null,
+      anciennete: jeune ? "moins1" : null, pays: null, q: null };
+    let { data, error } = await admin.rpc("explorer_accueil_v3c", { p: params });
+    if (error) ({ data, error } = await admin.rpc("explorer_accueil_v3", { p: params }));
+    if (error) throw new HttpError(503, "Aperçu de l'Explorer indisponible.");
+    const { apercuOnboarding } = await import("../_shared/onboarding-apercu.ts");
+    return json(apercuOnboarding(data, jeune));
+  }
   if (name === "explorer-accueil") {
     // Accueil de l'Explorer : calculé sur les revenus vérifiés, sans IA, gardé 6 h par jeu de filtres (revenus suspects exclus)
     const { ws } = await requireMember(req, b.workspace_id);
@@ -366,3 +380,4 @@ Deno.serve(wrap(async (req) => {
   }
   throw new HttpError(404, "Action inconnue");
 }));
+

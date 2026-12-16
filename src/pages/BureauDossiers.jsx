@@ -1,7 +1,11 @@
 // 15 déc. 2026 (vision V7) : le Bureau s'ouvre sur le dossier actif (enregistré depuis Explorer ou Business Lens),
 // puis la prochaine action. Correctif proposé par ChatGPT, repris au style Bingoo! (ciel, cartes blanches).
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { useWs } from "../lib/ws";
+import { estPayant } from "../lib/formules";
+import { normaliserBrouillon, resumeProjet } from "../lib/onboardingV1";
+import DossierProjet from "../components/DossierProjet";
 import { fn, supabase } from "../lib/supabase";
 import { evTexte } from "../lib/evenements";
 import KitPubs from "../components/KitPubs";
@@ -11,6 +15,11 @@ const panneau = "rounded-[22px] bg-white p-4 text-[#0B1B33] border border-blue-1
 const rubriques = { clientele: "Clientèle", fonctionnalites: "Fonctionnalités", ecrans: "Écrans", tarifs: "Tarifs", differenciation: "Différenciation" };
 
 export default function BureauDossiers({ workspace, plan, fond, debutant, projets, projet, changerProjet, outils, ouvrirStudio }) {
+  const nav = useNavigate();
+  const { ws } = useWs();
+  const draft = ws?.profile?.onboarding_v1?.version === 1 ? normaliserBrouillon(ws.profile.onboarding_v1) : null;
+  const paid = estPayant(ws) || (["bingoo_pro", "bingoo_build"].includes(ws?.plan) && ["active", "trialing", "past_due"].includes(ws?.plan_status));
+  const reprendre = paid && draft && ["idee", "validation"].includes(draft.intent);
   const [rows, setRows] = useState(null);
   const [erreur, setErreur] = useState(false);
   const [essai, setEssai] = useState(0);
@@ -31,7 +40,7 @@ export default function BureauDossiers({ workspace, plan, fond, debutant, projet
     return () => { actif = false; };
   }, [workspace, essai]);
   // Compte tout neuf sans dossier : les premiers pas de Mingoo (Bureau habituel) restent l'accueil
-  useEffect(() => { if (debutant && rows?.length === 0) outils(); }, [debutant, rows]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (debutant && rows?.length === 0 && !reprendre) outils(); }, [debutant, rows, reprendre]); // eslint-disable-line react-hooks/exhaustive-deps
   const dossier = rows?.find(d => d.id === id) || rows?.[0];
   // Veille : ce qui a changé ces 30 derniers jours chez les concurrents suivis (relevés de la semaine, table saas_evenements)
   const [veille, setVeille] = useState(null);
@@ -74,6 +83,13 @@ export default function BureauDossiers({ workspace, plan, fond, debutant, projet
         <h1 className="text-[26px] font-semibold tracking-tight text-[#0B1B33]">Bureau Mingoo</h1>
         <button onClick={outils} className="rounded-xl bg-blue-50 hover:bg-blue-100 px-4 py-2 text-[14.5px] font-semibold text-[#0B1B33]">Parler à Mingoo · mes outils</button>
       </header>
+      {reprendre && rows?.length === 0 && <section className={panneau}>
+        <p className="text-sm font-semibold text-[#1765E8]">Ton projet préparé dans l'onboarding</p>
+        <h2 className="mt-2 text-[23px] font-semibold">{draft.projectName || "Mon futur business"}</h2>
+        <p className="mt-1 text-[15px] text-slate-600">Objectif : {draft.goal.toLocaleString("fr-FR")} €/mois · {draft.category || "Tous les domaines"}</p>
+        <DossierProjet workspace={workspace} origine="explorer" reference={draft.projectName || "Mon projet"} concept={resumeProjet(draft)}
+          onSaved={dossierId => { try { sessionStorage.setItem(cle, dossierId); } catch { /* sélection facultative */ } nav("/explorer/connecteur?dossier=" + encodeURIComponent(dossierId)); }} />
+      </section>}
       {erreur ? <div role="alert" className={panneau}>Lecture des dossiers impossible. <button className="font-semibold underline" onClick={() => setEssai(essai + 1)}>Réessayer</button></div>
         : !rows ? <p role="status" className={panneau}>Chargement des dossiers…</p>
         : dossier && <section className={panneau}>
@@ -171,3 +187,4 @@ function Resultats({ workspace, id }) {
       {bilan.etat !== "absente" && bilan.etat !== "test" && <button className="ml-2 font-semibold underline" onClick={() => relire(n => n + 1)}>Réessayer</button>}</p>}
   </div>;
 }
+

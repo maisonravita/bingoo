@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FUNCTIONS: "a i k m n o r t x"
+  FUNCTIONS: "a i k m n o r t v x"
 
 jobs:
   check:
@@ -34,3 +34,4 @@ jobs:
         run: for f in $FUNCTIONS; do node scripts/build-fn.mjs $f; node --check bundles/$f.js; done
       - name: Construction du site
         run: npm run build:site
+
