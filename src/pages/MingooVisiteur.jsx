@@ -8,9 +8,7 @@ import { CLE_DEPART_V7, CLE_CHAT_VISITEUR, intentionV7, preparerEntreeV7, enregi
 
 // Accueil public V7 : la saisie est conservée jusqu’au compte, sans analyse automatique.
 // Les deux fonds historiques de Bingoo!, enregistrés localement pour un premier affichage fiable.
-const CIEL = "linear-gradient(180deg,rgba(11,27,51,.34) 0%,rgba(11,27,51,.38) 65%,rgba(11,27,51,.12) 100%), url(/accueil/ciel-v7.webp) center 40% / cover, #1765A9";
 // Les fonds sont peints sur des calques dédiés : on anime le décor, jamais le contenu.
-const NUAGES = "linear-gradient(rgba(246,250,255,.5), rgba(246,250,255,.5)), url(/accueil/nuages-v7.webp) center / cover, #EEF5FC";
 const SUGGESTIONS = ["Un logiciel de réservation pour les coiffeurs", "Un CRM pour les indépendants", "Un outil de gestion de stock"];
 const CTA = "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#0B1B33] px-5 py-3 text-[14px] font-semibold text-white transition hover:bg-[#243D5E] disabled:opacity-60";
 const revenuVerifie = (s) => {
@@ -87,10 +85,13 @@ export default function MingooVisiteur() {
   const action = modeEntree === "adresse" ? "Voir la fiche" : modeEntree === "inspiration" ? (saisie.trim() ? "Trouver des idées" : "Découvrir les idées") : "Commencer";
   return (
     <div className="bingoo-sky-page relative isolate min-h-screen text-[#0B1B33]">
-      <div aria-hidden="true" className="bingoo-sky-page-bg pointer-events-none absolute inset-0 -z-10" style={{ background: NUAGES }} />
+      <style>{`@keyframes bingooContinuousSky { from { transform: translate3d(-4%, -2%, 0) scale(1.13); } to { transform: translate3d(4%, 2%, 0) scale(1.13); } } .bingoo-continuous-sky { animation: bingooContinuousSky 32s ease-in-out infinite alternate; } @media (prefers-reduced-motion: reduce) { .bingoo-continuous-sky { animation: none; } }`}</style>
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[#1765A9]">
+        <div className="bingoo-continuous-sky absolute inset-0" style={{background:"url(/accueil/ciel-v7.webp) center / cover no-repeat"}} />
+        <div className="absolute inset-0" style={{background:"linear-gradient(180deg,rgba(11,27,51,.42),rgba(11,27,51,.25) 45%,rgba(246,250,255,.55))"}} />
+      </div>
       <main className="mx-auto max-w-[1440px] px-3 pt-3 sm:px-5 sm:pt-5">
-        <section className="relative isolate overflow-hidden rounded-[26px] text-white shadow-[0_24px_70px_-48px_rgba(11,27,51,.7)]">
-          <div aria-hidden="true" className="bingoo-sky-hero-bg pointer-events-none absolute inset-0 -z-10" style={{ background: CIEL }} />
+        <section className="relative text-white">
           <header className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-x-3 gap-y-3 px-4 py-4 sm:px-8 sm:py-5">
             <Link to="/" aria-label="Bingoo!, accueil" className="flex shrink-0 items-center gap-2"><Logo height={36} /><span className="text-[21px] font-bold tracking-tight">Bingoo!</span></Link>
             <nav aria-label="Navigation principale" className="order-3 flex w-full items-center justify-center gap-4 text-[14px] font-medium sm:order-none sm:w-auto sm:gap-6">
