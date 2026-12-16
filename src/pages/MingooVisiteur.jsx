@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
+import ParcoursV7 from "../components/ParcoursV7";
 import AffichesSaas from "../components/AffichesSaas";
 import Logo from "../components/Logo";
 import GrilleOffres from "../components/GrilleOffres";
@@ -29,6 +30,7 @@ const I = {
 export default function MingooVisiteur() {
   const nav = useNavigate();
   const { search } = useLocation();
+  const [parcours, setParcours] = useState(false);
   const [saisie, setSaisie] = useState("");
   const [choix, setChoix] = useState(null);
   const modeEntree = choix ?? intentionV7(saisie);
@@ -76,11 +78,13 @@ export default function MingooVisiteur() {
     finally { enCours.current = false; setOccupe(false); }
   };
   const envoyer = () => {
+    if (modeEntree === "inspiration") { setParcours(true); return; }
     const p = preparerEntreeV7(saisie, modeEntree);
     if (p.erreur) { setErreur(p.erreur); return; }
     lancer(() => connexion("signup", p.vers, p));
   };
-  const explorer = () => lancer(() => connexion("signup", VERS_EXPLORER, preparerEntreeV7("", "inspiration")));
+  const explorer = () => setParcours(true);
+  const poursuivre = (texte, type) => { const p = preparerEntreeV7(texte, type); if (p.erreur) { setErreur(p.erreur); return; } setParcours(false); lancer(() => connexion("signup", p.vers, p)); };
   const amorcer = (texte) => { setChoix(null); setSaisie(texte); setErreur(""); zone.current?.focus(); zone.current?.scrollIntoView({ block: "center" }); };
   const modes = [["idee", "Mon idée"], ["adresse", "Un SaaS"], ["inspiration", "Inspire-moi"]];
   const placeholder = choix === "adresse" ? "Ex. redak.io" : choix === "inspiration" ? "Ex. Des idées pour les indépendants…" : "Décris ton idée ou colle le lien d’un SaaS…";
@@ -143,6 +147,7 @@ export default function MingooVisiteur() {
         <Link to="/conditions" className="hover:underline">Conditions</Link><Link to="/confidentialite" className="hover:underline">Confidentialité</Link><Link to="/mentions-legales" className="hover:underline">Mentions légales</Link><a href="mailto:bingoo@maisonravita.fr" className="hover:underline">Aide</a>
         <button type="button" onClick={() => setOffres(true)} className="hover:underline">Offres et tarifs</button>
       </footer>
+      {parcours && <ParcoursV7 initial={saisie} onClose={() => setParcours(false)} onExplore={texte => poursuivre(texte, "inspiration")} onIdea={texte => poursuivre(texte, "idee")} />}
       {offres && <Offres onClose={() => setOffres(false)} onInscription={() => lancer(() => connexion("signup"))} />}
     </div>
   );
