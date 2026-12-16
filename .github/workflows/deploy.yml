@@ -27,6 +27,8 @@ jobs:
       - run: npm install --no-audit --no-fund
       - name: Tests automatiques
         run: node scripts/test.mjs && for f in tests/*.mjs; do node "$f" || exit 1; done
+      - name: Test du catalogue PostgreSQL isolé
+        run: npm install --no-save --package-lock=false @electric-sql/pglite@0.3.15 && node scripts/explorer/catalogue-v7-test.mjs
       - name: Noms non définis (fonction utilisée sans import)
         run: bash scripts/check-names.sh
       - name: Construction des fonctions
@@ -53,6 +55,8 @@ jobs:
         with: { name: bundles, path: bundles/ }
       - uses: supabase/setup-cli@v1
         with: { version: 3.1.0 }  # version fixée : « latest » interroge l'API GitHub et échoue parfois (limite de requêtes)
+      - name: Catalogue Explorer V7 (migration additive et contrôle)
+        run: node scripts/explorer/catalogue-v7-deploy.mjs
       - name: Déploiement des fonctions
         run: |
           if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then echo "Secret SUPABASE_ACCESS_TOKEN absent : déploiement ignoré" >> $GITHUB_STEP_SUMMARY; exit 0; fi
@@ -115,3 +119,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: k-live, path: k-live.ts, if-no-files-found: ignore }
+
