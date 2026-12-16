@@ -198,7 +198,7 @@ function ParcoursV7({onClose,onExplore,onLaunch,workspaceId,userId}) {
     {step===5&&<div role="status" className="v7-goal">{selectionError?<><p>La recherche est momentanément indisponible.</p><button className="v7-primary" onClick={()=>setRetry(x=>x+1)}>Réessayer</button></>:<><div className="v7-spinner"/><strong>Recherche des entreprises vérifiées…</strong><p>Nous parcourons Explorer selon tes critères.</p></>}</div>}
     {step===6&&<>
      {intent==="Trouver des pubs"&&<section className="v7-ads"><h2>Publicités du marché</h2><Pubs items={nicheAds}/></section>}
-     <div className="v7-selection-summary"><div><strong>{number(resultCards.length)} entreprises sélectionnées</strong><span>{[category,ambition].filter(Boolean).join(" · ")}</span></div><span className="v7-verified"><ShieldCheck size={16}/> Revenus vérifiés</span></div>
+     <div className="v7-selection-summary"><div><strong>{number(resultCards.length)} SaaS correspondant à ta jauge</strong><span>{[category,ambition].filter(Boolean).join(" · ")}{globalCount?` · ${number(globalCount)} fiches dans le catalogue global (SaaS + applis)`:""}</span></div><span className="v7-verified"><ShieldCheck size={16}/> Revenus vérifiés</span></div>
      {resultCards.length===0&&<div className="v7-no-chart">Aucun résultat pour ces critères. Reviens en arrière pour élargir ta recherche.</div>}
      <div className="v7-results">{resultCards.map((s,i)=>{const locked=paid!==true&&(selection?.freeDomain?s.domaine!==selection.freeDomain:i>0);return <article key={s.domaine} className={`v7-result ${i===0?"v7-featured":""} ${locked?"v7-locked":""}`}>
       <div className="v7-result-body">
