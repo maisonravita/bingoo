@@ -186,7 +186,7 @@ function ParcoursV7({onClose,onExplore,workspaceId}) {
    </section>
    {step!==6&&<aside className="v7-panel">
     <div className="v7-panel-top"><Search size={19}/><h2>Aperçu Explorer</h2></div>
-    <div className="v7-panel-body"><div className="v7-tags">{[step>0?intent:null,step>1?`${number(goals[goal])} € / mois`:null,step>2?category:null,step>3?platform:null,step>4?ambition:null].filter(Boolean).map(t=><span className="v7-tag" key={t}>{t}</span>)}</div>
+    <div className="v7-panel-body"><div className="v7-tags">{[step>0?intent:null,step>=1?`${number(goals[goal])} € / mois`:null,step>2?category:null,step>3?platform:null,step>4?ambition:null].filter(Boolean).map(t=><span className="v7-tag" key={t}>{t}</span>)}</div>
      {market?.total!=null&&<p className="v7-count"><strong>{number(market.total)}</strong> entreprises dans le catalogue filtré</p>}
      {!sideCards.length&&<p role="status">{marketError?"Catalogue indisponible":market?"Aucune entreprise pour ces filtres.":status==="error"?"Aperçu indisponible.":"Chargement du catalogue…"}</p>}
      <div className="v7-preview-list">{sideCards.slice(0,5).map(s=><div key={s.domaine}>{preview(s)}</div>)}</div>
