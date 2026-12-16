@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { lireApercu, nombreClients, parcoursPour, normaliserBrouillon, requeteApercu, OFFRES_V1, offreDisponible, resumeProjet, DEMO_V1 } from "../src/lib/onboardingV1.js";
-import { apercuOnboarding } from "../supabase/functions/_shared/onboarding-apercu.ts";
+import { lireApercu, nombreClients, parcoursPour, normaliserBrouillon, requeteApercu, OFFRES_V1, offreDisponible, resumeProjet, lireSelection } from "../src/lib/onboardingV1.js";
+import { apercuOnboarding, selectionOnboarding } from "../supabase/functions/_shared/onboarding-apercu.ts";
 
 test("six étapes pour créer, parcours direct pour ads/concurrents", () => {
   assert.deepEqual(parcoursPour("idee"), ["intention","ambition","marche","opportunites","projet","offres"]);
@@ -44,5 +44,17 @@ test("seuls agrégats autorisés, même lorsque l'API interne renvoie des fiches
   assert.deepEqual(lireApercu({...data,categories:["Productivité"]}),{categories:["Productivité"],total:9});
   assert.equal(lireApercu({total:null}).total,null);
   assert.equal(apercuOnboarding({total:null},false).total,null);
-  assert.equal(DEMO_V1.revenu,10817);
+
+});
+
+test("deux véritables SaaS au maximum, mêmes critères, aucun rapport privé", () => {
+  const ligne = (domaine,nom) => ({domaine,nom,categorie:"Productivité",pays:"FR",fait:"Outil",pour_qui:"PME",revenu_30j:8000,g:12,fonde:"2026-03-01",verifie_at:"2026-12-15T00:00:00Z",vignette:"https://example.com/image.jpg",source:"private",jours:[1,2],rapport:"secret"});
+  const data={total:12,lignes:[{...ligne("wrong.test","Hors filtre"),categorie:"Autre"}, {...ligne("not-verified.test","Non vérifié"),verifie_at:null},ligne("one.test","Premier"),ligne("www.one.test","Doublon"),ligne("two.test","Second"),ligne("three.test","Troisième")]};
+  const result=selectionOnboarding(data,{categorie:"Productivité",jeune:true,revenu_min:5000},Date.parse("2026-12-16"));
+  assert.deepEqual(result.cartes.map(c=>c.domaine),["one.test","two.test"]);
+  assert.ok(result.cartes.every(c=>!("rapport" in c)&&!("jours" in c)&&!("source" in c)));
+  assert.equal(lireSelection({...result,cartes:[...result.cartes,ligne("three.test","Troisième")]}).cartes.length,2);
+  assert.equal(normaliserBrouillon({inspiration:result.cartes[1]}).inspiration.nom,"Second");
+  assert.match(resumeProjet({inspiration:result.cartes[1],clientele:"PME",difference:"Accessible"}),/Second \(two.test\)/);
+  assert.match(resumeProjet({difference:"Accessible"}),/Accessible/);
 });

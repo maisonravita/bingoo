@@ -10,8 +10,8 @@ import {
   TrendingUp, Volume2, VolumeX, Rocket, Code, Users, Briefcase
 } from "lucide-react";
 import {
-  DEMO_V1, INTENTIONS, OBJECTIFS, OFFRES_V1, SECTEURS_DEFAUT, STRATEGIES,
-  lireApercu, nombreClients, normaliserBrouillon, offreDisponible, parcoursPour, requeteApercu
+  INTENTIONS, OBJECTIFS, OFFRES_V1, SECTEURS_DEFAUT, STRATEGIES,
+  lireApercu, lireSelection, nombreClients, normaliserBrouillon, offreDisponible, parcoursPour, requeteApercu
 } from "../lib/onboardingV1";
 import "./Bienvenue.css";
 
@@ -23,30 +23,38 @@ const TITRES = {
   intention: ["Ton point de départ", "Et si ton prochain business existait déjà ?", "Dis-nous ce que tu souhaites accomplir."],
   ambition: ["Ton ambition", "Combien aimerais-tu générer chaque mois ?", "Définis ton objectif de chiffre d'affaires."],
   marche: ["Ton marché", "Dans quel domaine veux-tu te lancer ?", "Choisis ton secteur et le type d'opportunité que tu recherches."],
-  opportunites: ["Ta sélection", "Ta sélection d’entreprises", "Découvre un exemple de business existant et imagine ta propre version."],
+  opportunites: ["Ta sélection", "Ta sélection d’entreprises", "Deux entreprises à découvrir. Choisis celle qui t’inspire pour créer la tienne."],
   projet: ["Ton futur business", "Ton futur business", "Imagine ta propre version, adaptée à ta clientèle."],
   offres: ["Ton lancement", "Choisis comment construire ton business", "Choisis la méthode qui te correspond."],
 };
-function DemoApercu({ future = false, nom }) {
-  return <div className={"v1-demo-visual " + (future ? "v1-demo-futur" : "v1-demo-existant")} aria-label="Illustration de démonstration">
-    <strong>{future ? nom || "MyDock" : "Cooldock"}</strong>
-    <p>{future ? "Ton espace de travail intelligent." : "Widgets de productivité pour Mac."}</p>
-    <div className={future ? "v1-dashboard-demo" : "v1-dock-demo"} aria-hidden="true">
-      {future ? <><span/><div><i/><span/><span/><span/></div></> : [0,1,2,3,4].map(i => <span key={i}/>)}
-    </div>
+function ApercuSaas({ c }) {
+  const [ko,setKo]=useState(false);
+  return c.vignette && !ko ? <img className="v1-saas-image" src={c.vignette} alt={"Aperçu de "+c.nom} loading="lazy" referrerPolicy="no-referrer" onError={()=>setKo(true)}/> :
+    <div className="v1-demo-visual v1-saas-fallback"><strong>{c.nom}</strong><p>{c.fait||c.categorie||c.domaine}</p><small>Aucune capture disponible</small></div>;
+}
+function NouveauApercu({nom,difference}) {
+  return <div className="v1-demo-visual v1-demo-futur" aria-label="Maquette indicative">
+    <strong>{nom || "Mon nouveau SaaS"}</strong>
+    <p>{difference || "Ton propre produit, à personnaliser."}</p>
+    <div className="v1-dashboard-demo" aria-hidden="true"><span/><div><i/><span/><span/><span/></div></div>
   </div>;
 }
-function DemoCarte({ onAction }) {
-  return <article className="v1-demo-card">
+function RevenuSaas({c}) {
+  return <div className="v1-revenue"><small>Encaissements vérifiés · 30 jours</small><strong>{format(c.revenu_30j)} $</strong>
+    {c.g!==null&&<span className={c.g>=0?"v1-growth-positive":"v1-growth-negative"}>{c.g>0?"+":""}{format(c.g)} % sur 30 jours</span>}
+    <small>Relevé du {new Date(c.verifie_at).toLocaleDateString("fr-FR")}</small>
+  </div>;
+}
+function CarteSaas({ c, onAction }) {
+  return <article className="v1-demo-card v1-real-card">
     <div className="v1-demo-content">
-      <small className="v1-demo-label">Exemple fixe de démonstration</small>
-      <div className="v1-demo-heading"><span className="v1-demo-icon"><Monitor size={25}/></span><div><h2>{DEMO_V1.name}</h2><p>Productivité</p></div></div>
-      <div className="v1-revenue"><small>Encaissements historiques sur 30 jours</small><strong>{format(DEMO_V1.revenu)} {DEMO_V1.devise}</strong></div>
-      <p>{DEMO_V1.concept}.</p>
-      <p className="v7-source-note">{DEMO_V1.source} Ce n'est pas un relevé en temps réel.</p>
-      {onAction && <button className="v7-primary" onClick={onAction}>Créer ma version <ArrowRight size={17}/></button>}
+      <div className="v1-demo-heading"><span className="v1-demo-icon">{c.nom.slice(0,1).toUpperCase()}</span><div><h2>{c.nom}</h2><a href={"https://"+c.domaine} target="_blank" rel="noopener noreferrer">{c.domaine} ↗</a></div></div>
+      <div className="v7-tags">{[c.categorie,c.pays].filter(Boolean).map(t=><span className="v7-tag" key={t}>{t}</span>)}</div>
+      {c.fait&&<p>{c.fait}</p>}
+      <RevenuSaas c={c}/>
+      <button className="v7-primary" onClick={()=>onAction(c)}>Créer le mien <ArrowRight size={17}/></button>
     </div>
-    <DemoApercu/>
+    <ApercuSaas key={c.domaine} c={c}/>
   </article>;
 }
 function Verrou({ label, detail }) {
@@ -75,6 +83,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
   const [categories, setCategories] = useState([]);
   const [preview, setPreview] = useState({ key: "", data: null, error: false });
   const [retry, setRetry] = useState(0);
+  const [selection,setSelection] = useState({key:"",data:null,error:false});
   const [busy, setBusy] = useState(null);
   const [status, setStatus] = useState("");
   const heading = useRef(null), scroll = useRef(null), audio = useRef(null), choosing = useRef(false);
@@ -95,11 +104,11 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
   };
   useEffect(() => () => { audio.current?.close().catch(() => {}); }, []);
   const aller = next => { ring(); setStatus(""); setPage(next); };
-  const ouvrirProjet = () => {
-    setDraft(prev => ({ ...prev, projectName: prev.projectName.trim() || "MyDock" }));
+  const ouvrirProjet = c => {
+    setDraft(prev => ({ ...prev, inspiration:c, ...(prev.inspiration?.domaine===c.domaine?{}:{projectName:"",clientele:"",difference:""}) }));
     aller("projet");
   };
-  const retour = () => index > 0 ? aller(stages[index - 1]) : onFinish(draft);
+  const retour = () => index > 0 ? aller(page==="offres"&&creation&&!draft.inspiration?"opportunites":stages[index - 1]) : onFinish(draft);
   useEffect(() => { scroll.current?.scrollTo(0,0); heading.current?.focus({preventScroll:true}); }, [page]);
   const params = requeteApercu(draft, workspaceId);
   const previewKey = JSON.stringify(params);
@@ -118,8 +127,22 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
     }, 250);
     return () => { active = false; clearTimeout(timer); };
   }, [workspaceId, previewKey, retry]);
+  useEffect(()=>{
+    if(!workspaceId||!creation||page!=="opportunites")return;
+    let active=true;
+    (async()=>{
+      try{
+        const data=lireSelection(await fn("v/explorer-selection",JSON.parse(previewKey)));
+        if(active)setSelection({key:previewKey,data,error:false});
+      }catch{if(active)setSelection({key:previewKey,data:null,error:true});}
+    })();
+    return()=>{active=false;};
+  },[workspaceId,creation,page,previewKey,retry]);
   const currentPreview = preview.key === previewKey ? preview : null;
-  const total = currentPreview?.data?.total ?? null;
+  const currentSelection = selection.key===previewKey?selection:null;
+  const resultSelection=currentSelection?.data;
+  const source=draft.inspiration;
+  const total = creation&&page==="opportunites" ? resultSelection?.total??null : currentPreview?.data?.total ?? null;
   const options = categories.length ? categories : SECTEURS_DEFAUT;
   const choose = async key => {
     if (choosing.current) return;
@@ -175,22 +198,34 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
             <div><small>{!creation?"SaaS recensés dans ce marché":"Opportunités identifiées"}</small><strong>{total===null?"—":format(total)}</strong>{total===0&&<p>Aucun résultat pour ces critères. Tu peux modifier ta recherche.</p>}</div>
             {creation&&<div><small>Ton objectif</small><strong>{format(draft.goal)} € <span>/ mois</span></strong></div>}
           </div>
-          {currentPreview?.error?<p role="status" className="v1-status">La sélection en direct est momentanément indisponible. <button className="v7-secondary" onClick={()=>setRetry(x=>x+1)}>Réessayer</button></p>:total===null&&<p role="status" className="v1-status">Recherche dans Explorer…</p>}
-          {creation&&<DemoCarte onAction={ouvrirProjet}/>}
-          <div className="v1-locked-grid">
-            {draft.intent==="publicites"?["Annonces et créations","Publicités vidéo","Historique publicitaire"].map(t=><Verrou key={t} label={t} detail="Réservé aux abonnés"/>):
-              ["Fiches des SaaS", "Revenus et rapports", "Publicités des concurrents"].map(t=><Verrou key={t} label={t} detail="Données premium verrouillées"/>)}
-          </div>
-          <p className="v7-source-note">{creation?"La démonstration est identique pour tous et ne fait pas partie du résultat personnalisé. Ton objectif en euros sert de repère numérique pour la sélection en dollars, sans conversion de devises. ":""}{draft.strategy==="jeune"?"La sélection jeune SaaS se limite aux entreprises de moins d’un an ayant une croissance positive dans l’échantillon vérifié.":""}</p>
+          {creation ? <>
+            {currentSelection?.error ? <p role="status" className="v1-status">La sélection est indisponible. <button className="v7-secondary" onClick={()=>setRetry(x=>x+1)}>Réessayer</button></p> : !resultSelection ? <p role="status" className="v1-status">Recherche de deux SaaS vérifiés…</p> : <>
+              {resultSelection.filtres.categorie!==(draft.category||null)||resultSelection.filtres.jeune!==(draft.strategy==="jeune")||resultSelection.filtres.revenu_min!==draft.goal ? <p className="v7-source-note">Tes deux aperçus gratuits restent ceux de ta première sélection.</p>:null}
+              <div className="v1-real-list">{resultSelection.cartes.map(c=><CarteSaas key={c.domaine} c={c} onAction={ouvrirProjet}/>)}</div>
+              {resultSelection.cartes.length===0&&<p className="v1-status">Aucun SaaS vérifié pour ces critères. <button className="v7-secondary" onClick={()=>aller("marche")}>Modifier mes critères</button></p>}
+              {resultSelection.cartes.length===1&&<p className="v7-source-note">Un seul SaaS vérifié est disponible pour cet aperçu.</p>}
+              {resultSelection.total!==null&&resultSelection.total>resultSelection.cartes.length&&<div className="v1-remaining">
+                <Verrou label={format(resultSelection.total-resultSelection.cartes.length)+" autres pistes à débloquer"} detail="Fiches, rapports détaillés et publicités réservés aux abonnés"/>
+                <button className="v7-secondary" onClick={()=>aller("offres")}>Débloquer la sélection <ArrowRight size={17}/></button>
+              </div>}
+              <p className="v7-source-note">Seules deux fiches maximum sont offertes. Les montants sont des encaissements historiques, pas des bénéfices ni des prévisions.</p>
+            </>}
+          </> : <>
+            {currentPreview?.error?<p role="status" className="v1-status">La sélection en direct est momentanément indisponible. <button className="v7-secondary" onClick={()=>setRetry(x=>x+1)}>Réessayer</button></p>:total===null&&<p role="status" className="v1-status">Recherche dans Explorer…</p>}
+            <div className="v1-locked-grid">
+              {(draft.intent==="publicites"?["Annonces et créations","Publicités vidéo","Historique publicitaire"]:["Fiches des SaaS","Revenus et rapports","Publicités des concurrents"]).map(t=><Verrou key={t} label={t} detail="Réservé aux abonnés"/>)}
+            </div>
+          </>}
+          {draft.strategy==="jeune"&&<p className="v7-source-note">La sélection jeune SaaS se limite aux entreprises de moins d’un an ayant une croissance positive dans l’échantillon vérifié.</p>}
           {!creation&&<button className="v7-primary w-full v1-next" onClick={()=>aller("offres")}>{draft.intent==="publicites"?"Débloquer les publicités":"Débloquer mes données"} <ArrowRight size={17}/></button>}
         </>}
         {page === "projet" && <>
           <div className="v1-comparison">
-            <article className="v1-compare-card"><small className="v1-demo-label">Business existant · démonstration</small><h2 className="v1-compare-name">Cooldock</h2><DemoApercu/><div className="v1-revenue"><small>Encaissements historiques sur 30 jours</small><strong>{format(DEMO_V1.revenu)} $</strong></div><dl><dt>Clientèle</dt><dd>{DEMO_V1.clientele}</dd><dt>Concept</dt><dd>{DEMO_V1.concept}</dd></dl><p className="v7-source-note">{DEMO_V1.source}</p></article>
-            <article className="v1-compare-card v1-own"><small className="v1-demo-label">Mon futur business</small><label className="v1-name"><input aria-label="Nom du projet" maxLength={100} value={draft.projectName} onChange={e=>set("projectName",e.target.value)} placeholder="MyDock"/><PencilLine size={17} aria-hidden="true"/></label><DemoApercu future nom={draft.projectName}/><div className="v1-revenue"><small>Mon objectif mensuel</small><strong>{format(draft.goal)} €</strong></div><dl><dt>Ma clientèle · exemple</dt><dd>Freelances et entrepreneurs</dd><dt>Ma différence · exemple</dt><dd>Espace de travail personnalisé</dd></dl><p className="v7-source-note">Illustration d’un concept original, pas un produit déjà généré ni une promesse de revenus.</p></article>
+            {source ? <article className="v1-compare-card"><small className="v1-demo-label">Business existant</small><h2 className="v1-compare-name">{source.nom}</h2><ApercuSaas key={source.domaine} c={source}/><RevenuSaas c={source}/><dl><dt>Clientèle</dt><dd>{source.pour_qui||"Non renseignée"}</dd><dt>Concept</dt><dd>{source.fait||"Non renseigné"}</dd></dl></article> : <article className="v1-compare-card"><small>Aucune entreprise choisie</small><button className="v7-secondary" onClick={()=>aller("opportunites")}>Revenir à ma sélection</button></article>}
+            <article className="v1-compare-card v1-own"><small className="v1-demo-label">Mon futur business</small><label className="v1-name"><input aria-label="Nom du projet" maxLength={100} value={draft.projectName} onChange={e=>set("projectName",e.target.value)} placeholder="Mon nouveau SaaS"/><PencilLine size={17} aria-hidden="true"/></label><NouveauApercu nom={draft.projectName} difference={draft.difference}/><div className="v1-revenue"><small>Mon objectif mensuel</small><strong>{format(draft.goal)} €</strong></div><label className="v7-field v1-project-field">Ma clientèle<input maxLength={180} value={draft.clientele} onChange={e=>set("clientele",e.target.value)} placeholder="À qui s’adresse ton produit ?"/></label><label className="v7-field v1-project-field">Ma différence<textarea rows={2} maxLength={280} value={draft.difference} onChange={e=>set("difference",e.target.value)} placeholder="Qu’apportes-tu de différent ?"/></label><p className="v7-source-note">Maquette indicative d'un produit original, pas une application déjà générée ni une promesse de revenus.</p></article>
           </div>
           <div className="v1-dossier"><span className="v7-badge"><FileText size={22}/></span><div><strong>Ton dossier de lancement</strong><small>Fonctionnalités, design, clientèle, stratégie et cahier des charges.</small></div><Lock size={18}/></div>
-          <div className="v1-project-actions"><button className="v7-primary w-full" onClick={()=>{set("projectName",draft.projectName.trim()||"MyDock");aller("offres");}}>Construire mon business <ArrowRight size={17}/></button></div>
+          <div className="v1-project-actions"><button className="v7-primary w-full" onClick={()=>{set("projectName",draft.projectName.trim()||"Mon nouveau SaaS");aller("offres");}}>Construire mon business <ArrowRight size={17}/></button></div>
         </>}
         {page === "offres" && <>
           <PlanCards onChoose={choose} selected={draft.selectedPlan} busy={busy} status={status} paid={paid}/>
@@ -203,7 +238,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
           <div className="v7-count"><strong>{total===null?"—":format(total)}</strong><span>{currentPreview?.error?"Aperçu indisponible pour le moment":total===null?"Recherche en cours…":"Pistes identifiées dans la sélection"}</span></div>
           <Verrou label="Entreprises de ton marché" detail="Noms et revenus réservés aux abonnés"/>
           <Verrou label="Rapports et publicités" detail="Débloque tes analyses avec Pro ou Build"/>
-          <div className="v1-fixed-note"><span>Exemple de démonstration fixe</span><strong>Cooldock</strong><small>Un aperçu avant de découvrir ta sélection.</small></div>
+          <div className="v1-fixed-note"><strong>Deux vraies fiches à découvrir</strong><small>Ta sélection est réservée à l’étape suivante.</small></div>
         </div>
       </aside>}
     </main>

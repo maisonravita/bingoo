@@ -212,19 +212,49 @@ Deno.serve(wrap(async (req) => {
       now: () => new Date(), simule,
     }));
   }
-  if (name === "explorer-apercu") {
-    // Le nouveau parcours n'envoie jamais une fiche du catalogue au navigateur.
-    await requireMember(req, b.workspace_id);
+  if (name === "explorer-apercu" || name === "explorer-selection") {
+    // Aperçu agrégé jusqu’au résultat final, puis deux cartes réelles réservées par espace.
+    const { ws } = await requireMember(req, b.workspace_id);
     const categorie = typeof b.categorie === "string" && b.categorie.length <= 60 ? b.categorie : null;
     const revenu = b.revenu_min == null ? null : Number(b.revenu_min);
     const jeune = b.jeune === true;
     const params = { categorie, revenu_min: revenu !== null && Number.isFinite(revenu) && revenu >= 500 ? Math.min(1e6, revenu) : null,
       anciennete: jeune ? "moins1" : null, pays: null, q: null };
-    let { data, error } = await admin.rpc("explorer_accueil_v3c", { p: params });
-    if (error) ({ data, error } = await admin.rpc("explorer_accueil_v3", { p: params }));
+    const final = name === "explorer-selection";
+    const table = () => admin.from("onboarding_saas_previews");
+    if (final) {
+      const existing = await table().select("snapshot").eq("workspace_id", ws.id).maybeSingle();
+      if (existing.error) throw new HttpError(503, "Sélection indisponible.");
+      if (existing.data) return json(existing.data.snapshot);
+    }
+    // Pour la première réservation, contourne le cache afin d'associer chaque montant à son relevé exact.
+    let { data, error } = await admin.rpc(final ? "explorer_accueil_v3" : "explorer_accueil_v3c", { p: params });
+    if (error && !final) ({ data, error } = await admin.rpc("explorer_accueil_v3", { p: params }));
     if (error) throw new HttpError(503, "Aperçu de l'Explorer indisponible.");
-    const { apercuOnboarding } = await import("../_shared/onboarding-apercu.ts");
-    return json(apercuOnboarding(data, jeune));
+    const { apercuOnboarding, selectionOnboarding } = await import("../_shared/onboarding-apercu.ts");
+    if (!final) return json(apercuOnboarding(data, jeune));
+    // Le RPC historique fournit la date globale seulement. Récupère les dates individuelles
+    // en base, jamais la date globale pour une carte. Ignore un montant modifié entre les lectures.
+    const lignes = Array.isArray(data?.lignes) ? data.lignes : [];
+    const domaines = [...new Set<string>(lignes.map((l: any) => l?.domaine).filter((d: unknown): d is string => typeof d === "string" && d.length <= 120))];
+    if (domaines.length) {
+      const verification = await admin.from("explorer_reussites_v2").select("domaine,revenu_30j,verifie_at").in("domaine", domaines);
+      if (verification.error) throw new HttpError(503, "Vérification des encaissements indisponible.");
+      const parDomaine = new Map((verification.data ?? []).map(r => [r.domaine, r]));
+      data = { ...data, lignes: lignes.map((l: any) => {
+        const verif = parDomaine.get(l?.domaine);
+        return { ...l, verifie_at: verif && Number(verif.revenu_30j) === Number(l.revenu_30j) ? verif.verifie_at : null };
+      }) };
+    }
+    const snapshot = selectionOnboarding(data, { categorie, jeune, revenu_min: params.revenu_min });
+    // Aucun résultat : laisse le membre ajuster ses critères sans réserver une sélection vide.
+    if (!snapshot.cartes.length) return json(snapshot);
+    const reservation = await table().upsert({ workspace_id: ws.id, snapshot }, { onConflict: "workspace_id", ignoreDuplicates: true });
+    if (reservation.error) throw new HttpError(503, "Impossible de réserver la sélection.");
+    // Si deux requêtes arrivent en parallèle, seule la réservation gagnante est renvoyée.
+    const saved = await table().select("snapshot").eq("workspace_id", ws.id).single();
+    if (saved.error || !saved.data) throw new HttpError(503, "Sélection indisponible.");
+    return json(saved.data.snapshot);
   }
   if (name === "explorer-accueil") {
     // Accueil de l'Explorer : calculé sur les revenus vérifiés, sans IA, gardé 6 h par jeu de filtres (revenus suspects exclus)

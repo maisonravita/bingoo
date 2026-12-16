@@ -348,3 +348,23 @@
 @media(prefers-reduced-motion:reduce){.v1-onboarding .v7-sky,.v1-onboarding .v7-enter{animation:none}.v1-onboarding button{transition:none}}
 .v1-account-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:7px}
 .v1-account-actions button{min-height:36px;font-size:12px;padding:7px 10px}
+
+/* Deux vraies cartes d'aperçu, le reste reste verrouillé. */
+.v1-real-list{display:grid;gap:18px;margin:16px 0}
+.v1-real-card .v1-demo-heading>div{min-width:0}
+.v1-real-card a{color:var(--blue);font-size:14px;overflow-wrap:anywhere}
+.v1-real-card .v1-demo-content .v7-primary{justify-self:end}
+.v1-real-card .v7-tags{margin:0}
+.v1-real-card .v1-demo-icon{font-size:23px;font-weight:800}
+.v1-real-card .v1-revenue span{font-size:13px;font-weight:700}
+.v1-growth-positive{color:#087356}
+.v1-growth-negative{color:#b42318}
+.v1-saas-image,.v1-saas-fallback{width:100%;height:230px;min-width:0;border-radius:15px;object-fit:cover;object-position:top;background:#e8f1ff}
+.v1-saas-fallback{color:#173b71;background:linear-gradient(140deg,#d9e8ff,#f9fbff)}
+.v1-saas-fallback small{color:#506783}
+.v1-compare-card .v1-saas-image,.v1-compare-card .v1-saas-fallback,.v1-compare-card .v1-demo-futur{height:195px}
+.v1-project-field{margin:0;gap:5px}
+.v1-project-field input,.v1-project-field textarea{width:100%;padding:10px 12px;border:1px solid #d5e3f2;border-radius:10px;background:#fff;color:var(--ink);font:inherit}
+.v1-remaining{display:flex;align-items:center;gap:12px;padding:8px 14px;background:#f8fbff;border:1px solid var(--line);border-radius:16px}
+.v1-remaining .v1-locked{flex:1;background:transparent;border:0;padding:8px 0}
+@media(max-width:700px){.v1-remaining{align-items:stretch;flex-direction:column}.v1-real-card .v1-demo-content .v7-primary{justify-self:stretch}.v1-saas-image,.v1-saas-fallback{height:180px}}

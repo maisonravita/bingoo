@@ -17,16 +17,36 @@ export const OFFRES_V1 = [
   { key: "bingoo_build", label: "Bingoo Build", price: 39.99, methode: "Bingoo construit pour moi", cta: "Choisir Build",
     points: ["Tous les avantages Pro", "Catalogue et rapports complets", "Bibliothèque publicitaire complète", "10 projets actifs", "Construction par Bingoo", "Modifications avec crédits IA", "Publication et hébergement intégré avec limites"] }
 ];
-export const DEMO_V1 = Object.freeze({
-  name: "Cooldock", concept: "Widgets de productivité pour Mac", clientele: "Utilisateurs Mac",
-  revenu: 10817, devise: "$", source: "Exemple historique fourni dans les maquettes du parcours (16/12/2026)."
-});
 export const SECTEURS_DEFAUT = ["Gestion de projet", "Réseaux sociaux", "Marketing et SEO", "Développeurs et no-code", "IA et automatisation", "CRM et ventes", "Éducation", "Santé"];
 const text = (value, max) => typeof value === "string" ? value.trim().slice(0, max) : "";
 const finite = (v, fallback, min, max) => {
   const num = Number(v);
   return v !== "" && v != null && Number.isFinite(num) ? Math.min(max, Math.max(min, num)) : fallback;
 };
+// Seuls les champs de l’aperçu public peuvent aussi être conservés dans le brouillon.
+export function lireCarteSaas(raw) {
+  const domaine = text(raw?.domaine,120).toLowerCase().replace(/^www\./,"");
+  const nom = text(raw?.nom,100), revenu = raw?.revenu_30j;
+  if (!nom || !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domaine) || !Number.isFinite(revenu) || revenu <= 0 ||
+      !Number.isFinite(Date.parse(raw?.verifie_at))) return null;
+  let vignette = null;
+  try { const u = new URL(raw.vignette); if(u.protocol==="https:"&&!u.username&&!u.password&&u.href.length<=2000)vignette=u.href; } catch {}
+  return {domaine,nom,revenu_30j:revenu,verifie_at:raw.verifie_at,vignette,
+    categorie:text(raw.categorie,60),pays:text(raw.pays,3),fait:text(raw.fait,280),
+    pour_qui:text(raw.pour_qui,180),g:Number.isFinite(raw.g)?raw.g:null};
+}
+export function lireSelection(raw) {
+  const vues = new Set(), cartes = [];
+  for(const item of Array.isArray(raw?.cartes)?raw.cartes:[]){
+    const c=lireCarteSaas(item);
+    if(!c||vues.has(c.domaine))continue;
+    vues.add(c.domaine);cartes.push(c);
+    if(cartes.length===2)break;
+  }
+  return {cartes,total:Number.isSafeInteger(raw?.total)&&raw.total>=cartes.length?raw.total:null,
+    filtres:{categorie:text(raw?.filtres?.categorie,60)||null,jeune:raw?.filtres?.jeune===true,
+      revenu_min:Number.isFinite(raw?.filtres?.revenu_min)?raw.filtres.revenu_min:null}};
+}
 export function parcoursPour(intent) {
   return ["concurrents", "publicites"].includes(intent)
     ? ["intention", "marche", "opportunites", "offres"]
@@ -47,6 +67,9 @@ export function normaliserBrouillon(raw = {}) {
     strategy: STRATEGIES.some(x => x.id === raw.strategy) ? raw.strategy : "prouve",
     idea: text(raw.idea, 400),
     projectName: text(raw.projectName, 100),
+    inspiration: lireCarteSaas(raw.inspiration),
+    clientele: text(raw.clientele,180),
+    difference: text(raw.difference,280),
     selectedPlan: OFFRES_V1.some(x => x.key === raw.selectedPlan) ? raw.selectedPlan : null,
   };
 }
@@ -78,6 +101,9 @@ export function resumeProjet(raw) {
   const d = normaliserBrouillon(raw);
   const ligne = [
     d.projectName && "Nom du projet : " + d.projectName,
+    d.inspiration && "Entreprise d’inspiration : " + d.inspiration.nom + " (" + d.inspiration.domaine + "). Concept public : " + d.inspiration.fait,
+    d.clientele && "Ma clientèle : " + d.clientele,
+    d.difference && "Ma différenciation : " + d.difference,
     d.idea && "Mon idée : " + d.idea,
     d.category && "Marché : " + d.category,
     "Objectif de chiffre d’affaires mensuel : " + d.goal + " € (objectif, non garanti).",
