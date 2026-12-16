@@ -3,6 +3,7 @@ import {useNavigate} from "react-router-dom";
 import {fn,supabase} from "../lib/supabase";
 import {useWs} from "../lib/ws";
 import Logo from "../components/Logo";
+import CompanyLogo from "../components/CompanyLogo";
 import {ArrowRight, BarChart3, Compass, Globe2, Megaphone, Monitor, Search, ShieldCheck, Volume2, VolumeX} from "lucide-react";
 
 import "./Bienvenue.css";
@@ -12,7 +13,6 @@ const goals=[500,1000,2000,3000,5000,10000,25000,50000,100000,1000000];
 const intentIcons=[Compass,ShieldCheck,BarChart3,Megaphone];
 const platforms=[["Site vitrine","Présenter et vendre un service",Globe2],["SaaS web","Lancer un logiciel accessible en ligne",Monitor]];
 const number=value=>Number(value).toLocaleString("fr-FR");
-const icon=domain=>"https://www.google.com/s2/favicons?sz=64&domain="+encodeURIComponent(domain);
 const safeLink=value=>typeof value==="string"&&/^https:\/\//i.test(value)?value:undefined;
 const cardsOf=market=>[...new Map((market?.rubriques||[]).flatMap(r=>r.cartes||[]).filter(s=>s.domaine).map(s=>[s.domaine,s])).values()];
 const young=cards=>cards.filter(s=>s.croissance>0&&s.fonde&&Date.parse(s.fonde)>=Date.now()-365*864e5).sort((a,b)=>a.revenu_30j-b.revenu_30j||b.croissance-a.croissance);
@@ -29,6 +29,11 @@ function MiniCourbe({company,large=false}){
  const max=Math.max(1,...points.map(p=>p.v)), width=points.at(-1).x-points[0].x;
  const line=points.map(p=>[2+(p.x-points[0].x)*116/width,38-p.v/max*34].join(",")).join(" ");
  return <svg role="img" aria-label={days?"Historique journalier des revenus":"Historique mensuel des revenus"} viewBox="0 0 120 40" className={large?"v7-chart":"w-16 shrink-0"}><polygon points={`2,40 ${line} 118,40`} fill="#dbeafe"/><polyline points={line} fill="none" stroke="#1765E8" strokeWidth="2" vectorEffect="non-scaling-stroke"/></svg>;
+}
+function CaptureSite({src,alt,className,fallback=null}){
+ const [failed,setFailed]=useState(false);
+ if(failed||!safeLink(src))return fallback;
+ return <img src={src} alt={alt} loading="lazy" className={className} onError={()=>setFailed(true)}/>;
 }
 function Pubs({items}){
  if(items===undefined)return <p role="status">Recherche des publicités…</p>;
@@ -97,7 +102,7 @@ function ParcoursV7({onClose,onExplore,workspaceId}) {
  useEffect(()=>{setDetail(null);if(!report?.domaine||!workspaceId)return;let active=true;fn("v/explorer-fiche",{workspace_id:workspaceId,domaine:report.domaine}).then(d=>{if(active)setDetail(d)},()=>{if(active)setDetail(false)});return()=>{active=false}},[report,workspaceId]);
  const money=s=>s.revenu_30j!=null?Number(s.revenu_30j).toLocaleString("fr-FR")+" $ / 30 j":s.succes?.revenu_30j!=null?number(s.succes.revenu_30j)+" $ / 30 j":s.succes?.mrr!=null?Number(s.succes.mrr).toLocaleString("fr-FR")+" $ MRR":"Revenu indisponible";
  const name=s=>s.nom||names[s.domaine]||s.domaine;
- const preview=s=><div className="v7-company"><img alt="" src={icon(s.domaine)}/><span><strong>{name(s)}</strong><small>{money(s)}</small></span><MiniCourbe company={s}/></div>;
+ const preview=s=><div className="v7-company"><CompanyLogo name={name(s)} url={`https://${s.domaine}`} className="v7-company-logo" pad="p-0.5"/><span><strong>{name(s)}</strong><small>{money(s)}</small></span><MiniCourbe company={s}/></div>;
  const query=[category,platform,ambition,`Objectif mensuel : ${number(goals[goal])} €`].filter(Boolean).join(" · ");
  const openReport=s=>{setTab("Aperçu");setDetail(null);setReportAds(undefined);setReport(s)};
  const choices=market?.filtres?.categories||Object.keys(sectors);
@@ -147,14 +152,14 @@ function ParcoursV7({onClose,onExplore,workspaceId}) {
       const stats=sectors[n],verified=market?.marches?.find(m=>m.categorie===n);
       const domains=stats?.logos?.length?stats.logos:marketCards.filter(s=>s.categorie===n).slice(0,3).map(s=>s.domaine);
       return <button key={n} className="v7-sector" onClick={()=>choose(C,n)}>
-       <span className="v7-logos">{domains.length?domains.map(domain=><img key={domain} src={icon(domain)} alt=""/>):<span className="v7-badge"><Compass size={18}/></span>}</span>
+       <span className="v7-logos">{domains.length?domains.map(domain=><CompanyLogo key={domain} name={domain} url={`https://${domain}`} className="v7-sector-logo" pad="p-0.5"/>):<span className="v7-badge"><Compass size={18}/></span>}</span>
        <span><strong>{n}</strong>{stats?.n!=null&&<small>{number(stats.n)} SaaS recensés dans les relevés sectoriels</small>}{stats?.top!=null?<small className="v7-positive">Plus haut revenu mensuel vérifié · {number(stats.top)} $</small>:verified&&<small className="v7-positive">{number(verified.en_croissance)} en croissance dans l’échantillon vérifié</small>}</span><ArrowRight size={16}/>
       </button>;
      })}
      <button className="v7-sector" onClick={()=>choose(C,"")}><span className="v7-badge"><Globe2 size={18}/></span><strong>Tous les domaines</strong><ArrowRight size={16}/></button>
     </div>}
     {step===3&&<div className="v7-grid">{platforms.map(([n,d,Icon],index)=><button key={n} className="v7-tile" onClick={()=>choose(P,n)}>
-     <div className={`v7-art v7-art-${index}`}>{index===1&&example?<img className="v7-site" src={example.vignette} alt={`Site de ${name(example)}`}/>:<Icon size={54}/>}</div>
+     <div className={`v7-art v7-art-${index}`}>{index===1&&example?<CaptureSite key={example.vignette} className="v7-site" src={example.vignette} alt={`Site de ${name(example)}`} fallback={<Icon size={54}/>}/>:<Icon size={54}/>}</div>
      <div className="v7-tile-label"><span><strong>{n}</strong><small>{d}</small></span><ArrowRight size={17}/></div>
     </button>)}</div>}
     {step===4&&<div className="v7-grid">{[["Un marché déjà prouvé","Les entreprises qui encaissent le plus.",marketCards],["Un petit SaaS qui monte","Les SaaS lancés depuis moins d’un an, avec une croissance positive.",young(marketCards)]].map(([n,d,list])=><button key={n} className={card} onClick={()=>choose(A,n)}>
@@ -167,7 +172,7 @@ function ParcoursV7({onClose,onExplore,workspaceId}) {
      <p className="v7-result-note">{number(resultCards.length)} entreprises dans ta sélection{category? ` · ${category}`:""}</p>
      {resultCards.length===0&&<p>Aucun résultat pour ces critères. Reviens en arrière pour élargir ta recherche.</p>}
      <div className="v7-results">{resultCards.map((s,i)=><article key={s.domaine} className="v7-result">
-      <div className="v7-result-media">{safeLink(s.vignette)?<img src={s.vignette} alt={`Site de ${name(s)}`} loading="lazy"/>:<MiniCourbe company={s} large/>}</div>
+      <div className="v7-result-media"><CaptureSite src={s.vignette} alt={`Site de ${name(s)}`} fallback={<MiniCourbe company={s} large/>}/></div>
       <div className="v7-result-body">{i===0&&<span className="v7-tag">Première piste</span>}
        <h2>{name(s)}</h2><p className="text-sm text-slate-600">{s.domaine}</p>
        {s.fait&&<p className="line-clamp-3">{s.fait}</p>}
@@ -192,7 +197,7 @@ function ParcoursV7({onClose,onExplore,workspaceId}) {
 
   <dialog ref={dialog} className="v7-dialog" aria-label={report?`Rapport de ${name(report)}`:"Rapport entreprise"} onClose={()=>setReport(null)} onCancel={()=>setReport(null)}>
    {report&&<>
-    <header className="v7-dialog-header"><img src={icon(report.domaine)} alt=""/><div><h2>{name(shown)}</h2><a href={safeLink(`https://${report.domaine}`)} target="_blank" rel="noreferrer">{report.domaine} ↗</a></div><button autoFocus className="v7-icon-button" aria-label="Fermer le rapport" onClick={()=>setReport(null)}>✕</button></header>
+    <header className="v7-dialog-header"><CompanyLogo key={report.domaine} name={name(shown)} url={`https://${report.domaine}`} className="v7-company-logo" pad="p-0.5"/><div><h2>{name(shown)}</h2><a href={safeLink(`https://${report.domaine}`)} target="_blank" rel="noreferrer">{report.domaine} ↗</a></div><button autoFocus className="v7-icon-button" aria-label="Fermer le rapport" onClick={()=>setReport(null)}>✕</button></header>
     <nav className="v7-tabs" aria-label="Sections du rapport">{["Aperçu","Entreprises du secteur","Publicités"].map(t=><button key={t} aria-pressed={t===tab} onClick={()=>setTab(t)}>{t}</button>)}</nav>
     <div className="v7-dialog-body">
      {tab==="Aperçu"&&<>
@@ -207,7 +212,7 @@ function ParcoursV7({onClose,onExplore,workspaceId}) {
       <MiniCourbe company={shown} large/>
       <p>{shown.fait||shown.description}</p>
       <dl className="v7-grid">{[["Clients",shown.pour_qui||shown.persona],["Secteur",shown.categorie],["Pays",shown.pays],["Problème résolu",shown.probleme],["Proposition",shown.proposition],["Prix",shown.prix],["Équipe",shown.equipe],["Financement",shown.financement]].filter(([,v])=>typeof v==="string"&&v).map(([label,value])=><div className="v7-metric" key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-      {safeLink(shown.vignette)&&<img className="v7-report-image" src={shown.vignette} alt={`Aperçu du site ${name(shown)}`}/>}
+      <CaptureSite key={shown.vignette} className="v7-report-image" src={shown.vignette} alt={`Aperçu du site ${name(shown)}`}/>
       {safeLink(shown.source)&&<a className="text-blue-700 underline" href={shown.source} target="_blank" rel="noreferrer">Source du relevé ↗</a>}
      </>}
      {tab==="Entreprises du secteur"&&(()=>{

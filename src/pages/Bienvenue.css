@@ -1,5 +1,5 @@
 .v7-onboarding{--ink:#0b1b33;--blue:#1765e8;--line:#dce7f5;--muted:#4e617b;position:fixed;inset:0;z-index:50;isolation:isolate;overflow:auto;color:var(--ink);background:#dcecff;overscroll-behavior:contain}
-.v7-sky{position:fixed;z-index:-1;inset:-8%;background:linear-gradient(124deg,#eff6ff60,#e6f0ff08 48%,#deecff65),url('/accueil/nuages-v7.webp') center/cover,#c6e0ff;animation:v7-cloud 34s ease-in-out infinite alternate}
+.v7-sky{position:fixed;z-index:-1;inset:-8%;background:linear-gradient(124deg,#eff6ffd6,#e2f0ff91 50%,#deecffb0),url('/accueil/ciel-v7.webp') center/cover,#c6e0ff;animation:v7-cloud 34s ease-in-out infinite alternate}
 .v7-header{position:sticky;top:0;z-index:5;background:#f8fbffe8;border-bottom:1px solid #ffffffb0;backdrop-filter:blur(18px)}
 .v7-header-inner{max-width:1320px;margin:auto;padding:14px clamp(16px,4vw,48px);display:grid;grid-template-columns:1fr minmax(100px,360px) 1fr;align-items:center;gap:14px}
 .v7-brand{display:flex;align-items:center;gap:9px;font-size:21px;font-weight:800;letter-spacing:-.05em}
@@ -32,8 +32,8 @@
 .v7-badge{display:grid;place-items:center;width:36px;height:36px;background:#e6f0ff;border-radius:12px;color:var(--blue)}
 .v7-sector{min-height:86px}
 .v7-logos{display:flex;min-width:36px}
-.v7-logos img{width:24px;height:24px;border:1px solid var(--line);border-radius:8px;background:white}
-.v7-logos img+img{margin-left:-7px}
+.v7-logos .v7-sector-logo{width:24px;height:24px;border:1px solid var(--line);border-radius:8px;background:white}
+.v7-logos .v7-sector-logo+.v7-sector-logo{margin-left:-7px}
 .v7-panel{position:sticky;top:90px;margin-top:42px;border-radius:25px;border:1px solid white;overflow:hidden;background:#fbfdfff2;box-shadow:0 20px 46px #234a782b}
 .v7-panel-top,.v7-panel footer{display:flex;align-items:center;gap:9px;padding:15px 19px;background:#edf5ff;color:#244c7e;font-size:13px;font-weight:650}
 .v7-panel-body{padding:16px;display:grid;gap:12px}
@@ -43,7 +43,7 @@
 .v7-tag{display:inline-block;background:#e9f2ff;color:#1c55a5;border-radius:9px;padding:5px 8px;font-size:12px;font-weight:650}
 .v7-preview-list{display:grid;gap:6px}
 .v7-company{min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;background:#fff;border:1px solid #e4ecf8;border-radius:13px;padding:7px 9px;color:var(--ink)}
-.v7-company img,.v7-dialog-header img{width:31px;height:31px;border-radius:9px;background:#f1f6fc}
+.v7-company-logo{width:31px;height:31px;border-radius:9px}
 .v7-company strong,.v7-company small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
 .v7-company small{font-size:11px;color:var(--muted)}
 .v7-panel footer span{width:8px;height:8px;border-radius:50%;background:#21a386}
