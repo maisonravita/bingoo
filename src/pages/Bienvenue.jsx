@@ -5,6 +5,7 @@ import {useWs} from "../lib/ws";
 import Logo from "../components/Logo";
 import CompanyLogo from "../components/CompanyLogo";
 import CatalogueSaas from "../components/CatalogueSaas";
+import ApplisMobiles from "../components/ApplisMobiles";
 import {ArrowRight, ArrowUpRight, BarChart3, Bookmark, Check, Compass, Globe2, Megaphone, Search, ShieldCheck, Volume2, VolumeX} from "lucide-react";
 import {scopeFor} from "../lib/briefExplorer";
 import {readSeries,selectCompanies,verifiedValue} from "../lib/onboardingV7";
@@ -64,7 +65,8 @@ function ParcoursV7({onClose,onExplore,onLaunch,workspaceId,userId}) {
  const names={"postiz.com":"Postiz","llmgateway.io":"LLM Gateway","scalereach.ai":"Scalereach","deeplead.io":"Deeplead","adspirer.com":"Adspirer","plugkit.co":"PlugKit"};
  const [market,setMarket]=useState(null),[marketError,setMarketError]=useState(false),[sound,setSound]=useState(false),[selection,setSelection]=useState(null),[selectionError,setSelectionError]=useState(false),[retry,setRetry]=useState(0),[detail,setDetail]=useState(null);
  const [sectors,setSectors]=useState({}),[nicheAds,setNicheAds]=useState(undefined),[reportAds,setReportAds]=useState(undefined),[tab,setTab]=useState("Aperçu");
- const [paid,setPaid]=useState(undefined);
+ const [paid,setPaid]=useState(undefined),[catalogueMode,setCatalogueMode]=useState("saas"),[globalCount,setGlobalCount]=useState(null);
+ useEffect(()=>{let active=true;supabase.rpc("saas_compte_public").then(({data,error})=>{if(active&&!error&&Number.isFinite(Number(data)))setGlobalCount(Number(data))});return()=>{active=false}},[]);
  const scope=scopeFor(workspaceId,userId),[favorites,setFavorites]=useState([]);
  useEffect(()=>{try{const stored=JSON.parse(localStorage.getItem(scope+"favoris")||"[]");setFavorites(scope&&Array.isArray(stored)?stored:[])}catch{setFavorites([])}},[scope]);
  const toggleFavorite=company=>{if(!scope)return;const next=favorites.some(f=>f.domaine===company.domaine)?favorites.filter(f=>f.domaine!==company.domaine):[company,...favorites].slice(0,30);setFavorites(next);try{localStorage.setItem(scope+"favoris",JSON.stringify(next))}catch{}};
@@ -209,9 +211,9 @@ function ParcoursV7({onClose,onExplore,onLaunch,workspaceId,userId}) {
       </div>
       {i===0&&!locked&&<div className="v7-result-media">{safeLink(s.vignette)?<CaptureSite key={s.vignette} src={s.vignette} alt={`Site de ${name(s)}`} fallback={featuredMedia(s)}/>:featuredMedia(s)}</div>}
      </article>})}</div>
-     {paid===true&&<CatalogueSaas workspaceId={workspaceId} categorie={category} revenuMin={goals[goal]} anciennete={ambition==="Un petit SaaS qui monte"?"moins1":""} compact onOpen={openReport} onLaunch={s=>onLaunch({categorie:category,revenu_min:goals[goal],item:{domaine:s.domaine,nom:name(s),fait:s.fait,q:[idea,query].filter(Boolean).join(" · ")}})}/>}
+     {paid===true&&<div className="v7-global-catalogue"><div className="v7-catalogue-tabs" role="tablist" aria-label="Explorer le catalogue"><button role="tab" aria-selected={catalogueMode==="saas"} onClick={()=>setCatalogueMode("saas")}>SaaS web</button><button role="tab" aria-selected={catalogueMode==="mobiles"} onClick={()=>setCatalogueMode("mobiles")}>Applications mobiles</button></div>{catalogueMode==="saas"?<CatalogueSaas workspaceId={workspaceId} categorie={category} revenuMin={goals[goal]} anciennete={ambition==="Un petit SaaS qui monte"?"moins1":""} compact onOpen={openReport} onLaunch={s=>onLaunch({categorie:category,revenu_min:goals[goal],item:{domaine:s.domaine,nom:name(s),fait:s.fait,q:[idea,query].filter(Boolean).join(" · ")}})}/>:<ApplisMobiles/>}</div>}
      {paid!==true&&resultCards.length>1&&<div className="v7-paywall"><strong>{selection?.freeDomain&&!resultCards.some(s=>s.domaine===selection.freeDomain)?"Ton rapport gratuit a déjà été ouvert dans un autre marché.":"Une piste et son rapport sont offerts."}</strong><p>Débloque les autres fiches et leurs rapports pour comparer ce marché.</p><a className="v7-primary" href="/abonnement">Voir les offres <ArrowRight size={17}/></a></div>}
-     <p className="v7-source-note">Le compteur de la page d’accueil regroupe des SaaS et des applications mobiles ; seule une partie possède des revenus vérifiés. Les revenus vérifiés affichés sont en dollars sur 30 jours ; ton objectif est en euros par mois et sert de repère approximatif. Un revenu n’est pas un bénéfice.{selection?.verifiedAt? ` Relevés au ${formatDate(selection.verifiedAt)}.`:""}</p>
+     <p className="v7-source-note">{globalCount?`${number(globalCount)} fiches SaaS et applications mobiles dans le catalogue global. `:""}La jauge présente ici les SaaS aux revenus vérifiés proches de ton objectif ; les autres fiches restent explorables dans le catalogue, sans revenu attribué si celui-ci est inconnu. Les revenus vérifiés affichés sont en dollars sur 30 jours ; ton objectif est en euros par mois et sert de repère approximatif. Un revenu n’est pas un bénéfice.{selection?.verifiedAt? ` Relevés au ${formatDate(selection.verifiedAt)}.`:""}</p>
      <div className="v7-actions v7-results-actions"><button className="v7-secondary" onClick={onClose}>Ouvrir mon bureau</button>
       {paid===true&&comparison.length>0&&<button className="v7-secondary" disabled={comparison.length<2} onClick={()=>onExplore({categorie:category,revenu_min:goals[goal],comparaison:comparison.map(s=>({domaine:s.domaine,nom:name(s)}))})}>Comparer ({comparison.length}/3)</button>}
       <button className="v7-primary" onClick={()=>onExplore({categorie:category,revenu_min:goals[goal]})}>Explorer le catalogue <ArrowRight size={17}/></button></div>
