@@ -226,7 +226,10 @@ Deno.serve(wrap(async (req) => {
     if (error) throw new HttpError(500, "Données de l'Explorer indisponibles pour le moment.");
     const objectif = typeof b.objectif === "string" ? b.objectif : (ws as any).profile?.objectif ?? null;
     const pt = pourToi(data?.pour_toi ?? []);
-    return json({ rubriques: [...(pt ? [pt] : []), ...rubriques(data?.lignes ?? [], objectif, new Date())], marches: marches(data?.categories ?? []),
+    const { data: freeReport, error: freeError } = await admin.from("explorer_free_reports")
+      .select("domaine").eq("workspace_id", ws.id).maybeSingle();
+    if (freeError) throw new HttpError(503, "Accès au catalogue indisponible pour le moment.");
+    return json({ rapport_gratuit: freeReport?.domaine ?? null, rubriques: [...(pt ? [pt] : []), ...rubriques(data?.lignes ?? [], objectif, new Date())], marches: marches(data?.categories ?? []),
       filtres: data?.filtres ?? null, verifie_le: data?.verifie_le ?? null, total: data?.total ?? 0, ...params, q: undefined });
   }
   if (name === "explorer-fiche") {
