@@ -14,7 +14,7 @@ export function regimeV1(ws, now = Date.now()) {
 // ancienne route par simple égalité de tarif.
 const COMPTE = new Set([
   'v/explorer-apercu','r/compte-supprimer','r/parrain',
-  'k/billing-portal','k/abonnement-arret','k/quota','k/garantie','r/credits','r/limites'
+  'k/billing-v1-offers','k/billing-v1-checkout','k/billing-v1-portal','k/billing-portal','k/abonnement-arret','k/quota','k/garantie','r/credits','r/limites'
 ]);
 const PAYANT = new Set(['v/explorer-accueil','v/explorer-detail','v/explorer-fiche','v/connecteurs']);
 export function autoriseRouteV1(regime, pathname) {
@@ -22,3 +22,4 @@ export function autoriseRouteV1(regime, pathname) {
   const route=String(pathname).replace(/^\/functions\/v1\//,'').replace(/^\//,'');
   return COMPTE.has(route) || (['pro','build'].includes(regime) && PAYANT.has(route));
 }
+
