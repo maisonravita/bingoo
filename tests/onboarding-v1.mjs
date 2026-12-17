@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { lireApercu, nombreClients, parcoursPour, normaliserBrouillon, requeteApercu, OFFRES_V1, offreDisponible, resumeProjet, lireSelection, lireVitrine, lireCompteurCatalogue } from "../src/lib/onboardingV1.js";
+import { lireApercu, nombreClients, parcoursPour, normaliserBrouillon, requeteApercu, OFFRES_V1, offreDisponible, resumeProjet, lireSelection, lireVitrine, lireCompteurCatalogue, proposerNomProjet, preparerProjet, pistesProjet } from "../src/lib/onboardingV1.js";
 import { apercuOnboarding, selectionOnboarding } from "../supabase/functions/_shared/onboarding-apercu.ts";
 
 test("six étapes pour créer, parcours direct pour ads/concurrents", () => {
@@ -81,3 +81,15 @@ test("vitrine limitée et compteur global distinct du total filtré", () => {
   assert.equal(lireCompteurCatalogue("inconnu"),null);
   assert.equal(lireApercu(data).total,394);
 });
+
+ test("nom proposé, clientèle identique et résumé du concept sans différenciation imposée",()=>{
+ const source={domaine:"resto.test",nom:"Resto",revenu_30j:3000,verifie_at:"2026-12-17T00:00:00Z",categorie:"Commerce et restauration",pour_qui:"Restaurateurs",fait:"Gère les réservations de tables"};
+ const draft=preparerProjet({goal:3000,clientele:"Autre",difference:"Ancienne"},source);
+ assert.equal(draft.projectName,proposerNomProjet(source)); assert.notEqual(draft.projectName,source.nom);
+ assert.equal(draft.clientele,"Restaurateurs"); assert.equal(draft.difference,"");
+ assert.equal(preparerProjet({...draft,projectName:"MaTable"},source).projectName,"MaTable");
+ assert.equal(normaliserBrouillon({...draft,clientele:"Autre"}).clientele,"Restaurateurs");
+ assert.equal(normaliserBrouillon({inspiration:{...source,pour_qui:""},clientele:"Commerçants"}).clientele,"Commerçants");
+ assert.match(resumeProjet(draft),/Gère les réservations de tables/); assert.match(resumeProjet(draft),/Pistes d’amélioration à valider/); assert.doesNotMatch(resumeProjet(draft),/Ma différenciation/);
+ assert.equal(pistesProjet(source).length,3);
+ });
