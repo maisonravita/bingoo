@@ -46,3 +46,35 @@ export function releaseChecks({account,prices,portal,endpoint,expectedEndpointUr
   if(!RELEASE_EVENTS.every(x=>events.has(x)))issues.push('webhook_events');
   return issues;
 }
+
+
+export const RISK_EVENTS=Object.freeze(['charge.refunded','charge.dispute.created','radar.early_fraud_warning.created']);
+export function riskHold(ev) {
+  const o=ev?.data?.object??{};
+  return ev?.type==='charge.dispute.created'||(ev?.type==='charge.refunded'&&Number(o.amount)>0&&Number(o.amount_refunded)>=Number(o.amount));
+}
+export async function resolveRiskSubscriptions(ev,get) {
+  if(!RISK_EVENTS.includes(ev?.type))return [];
+  const o=ev.data?.object??{};
+  let pi=o.payment_intent;
+  const charge=ev.type==='charge.refunded'?o.id:o.charge;
+  if(!pi&&typeof charge==='string'&&/^ch_[A-Za-z0-9_]+$/.test(charge))pi=(await get('charges/'+charge)).payment_intent;
+  if(typeof pi!=='string'||!/^pi_[A-Za-z0-9_]+$/.test(pi))return [];
+  const invoices=new Set(), subs=new Set(), pages=new Set();
+  const params=new URLSearchParams({'payment[type]':'payment_intent','payment[payment_intent]':pi,status:'paid',limit:'100'});
+  for(;;){
+    const p=await get('invoice_payments?'+params);
+    if(!Array.isArray(p.data))throw Error('Liste des paiements de facture invalide');
+    for(const v of p.data)if(typeof v.invoice==='string'&&/^in_[A-Za-z0-9_]+$/.test(v.invoice))invoices.add(v.invoice);
+    if(!p.has_more)break;
+    const after=p.data.at(-1)?.id;
+    if(!after||pages.has(after))throw Error('Pagination des factures Stripe invalide');
+    pages.add(after);params.set('starting_after',after);
+  }
+  for(const id of invoices){
+    const inv=await get('invoices/'+id);
+    const sub=inv.parent?.type==='subscription_details'?inv.parent.subscription_details?.subscription:null;
+    if(typeof sub==='string'&&/^sub_[A-Za-z0-9_]+$/.test(sub))subs.add(sub);
+  }
+  return [...subs];
+}
