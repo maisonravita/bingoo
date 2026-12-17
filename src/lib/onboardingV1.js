@@ -99,16 +99,29 @@ export function pistesProjet(source) {
   if(!source)return [];
   return [...univers(source).pistes, "Concevoir une identité visuelle et une interface originales, puis valider les améliorations auprès des utilisateurs."];
 }
+export function lireMiniAnalyse(raw,domaine) {
+  if(!raw||!domaine||raw.domaine!==domaine||!["ia","catalogue"].includes(raw.origine))return null;
+  return {domaine,origine:raw.origine,resume:text(raw.resume,360),concept:text(raw.concept,180),
+    clientele:text(raw.clientele,180),clientele_inferree:raw.clientele_inferree!==false,
+    pistes:Array.isArray(raw.pistes)?raw.pistes.filter(x=>typeof x==="string").map(x=>text(x,170)).filter(Boolean).slice(0,3):[]};
+}
+export function appliquerMiniAnalyse(raw, result) {
+  const d=normaliserBrouillon(raw), a=lireMiniAnalyse(result,d.inspiration?.domaine);
+  if(!a)return d;
+  const clientele=d.inspiration?.pour_qui || (d.clientele && d.clientele!==d.miniAnalyse?.clientele ? d.clientele : a.clientele);
+  return normaliserBrouillon({...d,miniAnalyse:a,clientele});
+}
 export function preparerProjet(raw, source) {
   const carte=lireCarteSaas(source);
   if(!carte)return normaliserBrouillon(raw);
   const precedent=normaliserBrouillon(raw), meme=precedent.inspiration?.domaine===carte.domaine;
-  return normaliserBrouillon({...precedent,inspiration:carte,projectName:meme?precedent.projectName:proposerNomProjet(carte),clientele:carte.pour_qui||(meme?precedent.clientele:""),difference:meme?precedent.difference:""});
+  return normaliserBrouillon({...precedent,inspiration:carte,miniAnalyse:meme?precedent.miniAnalyse:null,projectName:meme?precedent.projectName:proposerNomProjet(carte),clientele:carte.pour_qui||(meme?precedent.clientele:""),difference:meme?precedent.difference:""});
 }
 
 export function normaliserBrouillon(raw = {}) {
   raw = raw && typeof raw === "object" ? raw : {};
   const inspiration=lireCarteSaas(raw.inspiration);
+  const miniAnalyse=lireMiniAnalyse(raw.miniAnalyse,inspiration?.domaine);
   return {
     version: 1,
     intent: INTENTIONS.some(x => x.id === raw.intent) ? raw.intent : "",
@@ -118,8 +131,8 @@ export function normaliserBrouillon(raw = {}) {
     strategy: STRATEGIES.some(x => x.id === raw.strategy) ? raw.strategy : "prouve",
     idea: text(raw.idea, 400),
     projectName: text(raw.projectName, 100)||proposerNomProjet(inspiration),
-    inspiration,
-    clientele: inspiration?.pour_qui||text(raw.clientele,180),
+    inspiration, miniAnalyse,
+    clientele: inspiration?.pour_qui||text(raw.clientele,180)||miniAnalyse?.clientele||"",
     difference: text(raw.difference,280),
     selectedPlan: OFFRES_V1.some(x => x.key === raw.selectedPlan) ? raw.selectedPlan : null,
   };
@@ -153,10 +166,11 @@ export function resumeProjet(raw) {
   const d = normaliserBrouillon(raw);
   const ligne = [
     d.projectName && "Nom du projet : " + d.projectName,
-    d.inspiration && "Entreprise d’inspiration : " + d.inspiration.nom + " (" + d.inspiration.domaine + "). Concept public : " + d.inspiration.fait,
+    d.inspiration && "Entreprise d’inspiration : " + d.inspiration.nom + " (" + d.inspiration.domaine + "). Concept public : " + (d.miniAnalyse?.resume||d.inspiration.fait),
+    d.miniAnalyse?.concept && "Concept proposé : " + d.miniAnalyse.concept,
     d.clientele && "Ma clientèle : " + d.clientele,
     !d.inspiration && d.difference && "Ma différenciation : " + d.difference,
-    d.inspiration && "Pistes d’amélioration à valider : " + pistesProjet(d.inspiration).join(" "),
+    d.inspiration && "Pistes d’amélioration à valider : " + (d.miniAnalyse?.pistes.length?d.miniAnalyse.pistes:pistesProjet(d.inspiration)).join(" "),
     d.idea && "Mon idée : " + d.idea,
     d.category && "Marché : " + d.category,
     "Objectif de chiffre d’affaires mensuel : " + d.goal + " € (objectif, non garanti).",
@@ -165,3 +179,4 @@ export function resumeProjet(raw) {
   ].filter(Boolean);
   return ligne.join("\n");
 }
+

@@ -213,6 +213,11 @@ Deno.serve(wrap(async (req) => {
       now: () => new Date(), simule,
     }));
   }
+  if (name === "onboarding-mini") {
+    const { ws } = await requireMember(req,b.workspace_id);
+    const { miniAnalyse } = await import("../_shared/onboarding-mini-route.ts");
+    return json(await miniAnalyse(ws.id,b.domaine));
+  }
   if (name === "explorer-apercu" || name === "explorer-selection") {
     // Aperçu agrégé jusqu’au résultat final, puis deux cartes réelles réservées par espace.
     const { ws } = await requireMember(req, b.workspace_id);
@@ -419,4 +424,5 @@ Deno.serve(wrap(async (req) => {
   }
   throw new HttpError(404, "Action inconnue");
 }));
+
 

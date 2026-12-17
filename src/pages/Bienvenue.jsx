@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import {
   INTENTIONS, OBJECTIFS, OFFRES_V1, SECTEURS_DEFAUT, STRATEGIES,
-  lireApercu, lireSelection, lireVitrine, lireCompteurCatalogue, nombreClients, normaliserBrouillon, offreDisponible, parcoursPour, requeteApercu, preparerProjet, proposerNomProjet, pistesProjet
+  lireApercu, lireSelection, lireVitrine, lireCompteurCatalogue, nombreClients, normaliserBrouillon, offreDisponible, parcoursPour, requeteApercu, preparerProjet, proposerNomProjet, pistesProjet, appliquerMiniAnalyse
 } from "../lib/onboardingV1";
 import "./Bienvenue.css";
 
@@ -122,6 +122,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
   const [selection,setSelection] = useState({key:"",data:null,error:false});
   const [busy, setBusy] = useState(null);
   const [status, setStatus] = useState("");
+  const [analyseEnCours,setAnalyseEnCours]=useState(false);
   const heading = useRef(null), scroll = useRef(null), audio = useRef(null), choosing = useRef(false);
   const stages = parcoursPour(draft.intent);
   const index = Math.max(0, stages.indexOf(page));
@@ -222,6 +223,19 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
   const currentSelection = selection.key===previewKey?selection:null;
   const resultSelection=currentSelection?.data;
   const source=draft.inspiration;
+  const analyse=draft.miniAnalyse;
+  const concept=analyse?.concept||analyse?.resume||source?.fait;
+  const cible=source?.pour_qui||analyse?.clientele;
+  useEffect(()=>{
+    if(page!=="projet"||!workspaceId||!source?.domaine||analyse?.origine==="ia")return;
+    let active=true;
+    setAnalyseEnCours(true);
+    fn("v/onboarding-mini",{workspace_id:workspaceId,domaine:source.domaine}).then(result=>{
+      if(active)setDraft(prev=>appliquerMiniAnalyse(prev,result));
+    }).catch(()=>{}).finally(()=>{if(active)setAnalyseEnCours(false);});
+    return()=>{active=false;};
+  },[page,workspaceId,source?.domaine]);
+
   const correspond=!!resultSelection && resultSelection.filtres.categorie===(draft.category||null) && resultSelection.filtres.jeune===(draft.strategy==="jeune") && resultSelection.filtres.objectif===draft.goal;
   const total = creation&&page==="opportunites" ? (correspond?resultSelection.total:currentPreview?.data?.total??null) : currentPreview?.data?.total ?? null;
   const options = categories.length ? categories : SECTEURS_DEFAUT;
@@ -306,10 +320,10 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
         </>}
         {page === "projet" && <>
           <div className="v1-comparison">
-            {source ? <article className="v1-compare-card"><small className="v1-demo-label">Business existant</small><h2 className="v1-compare-name">{source.nom}</h2><ApercuSaas key={source.domaine} c={source}/><RevenuSaas c={source}/><dl><dt>Clientèle</dt><dd>{source.pour_qui||"Non renseignée"}</dd><dt>Concept</dt><dd>{source.fait||"Non renseigné"}</dd></dl></article> : <article className="v1-compare-card"><small>Aucune entreprise choisie</small><button className="v7-secondary" onClick={()=>aller("opportunites")}>Revenir à ma sélection</button></article>}
-            <article className="v1-compare-card v1-own"><small className="v1-demo-label">Mon futur business</small><label className="v1-name"><input aria-label="Nom du projet" maxLength={100} value={draft.projectName} onChange={e=>set("projectName",e.target.value)} placeholder="Mon nouveau SaaS"/><PencilLine size={17} aria-hidden="true"/></label><small className="v1-name-hint">Nom proposé, modifiable</small><NouveauApercu nom={draft.projectName} concept={source?.fait}/><div className="v1-revenue"><small>Mon objectif mensuel</small><strong>{format(draft.goal)} €</strong></div><label className="v7-field v1-project-field">Ma clientèle<input maxLength={180} value={source?.pour_qui||draft.clientele} readOnly={Boolean(source?.pour_qui)} onChange={e=>set("clientele",e.target.value)} placeholder="Clientèle non renseignée — précise-la"/></label><dl><dt>Mon concept</dt><dd>{source?.fait||"Concept non renseigné"}</dd></dl><p className="v7-source-note">Maquette indicative d'un produit original, pas une application déjà générée ni une promesse de revenus.</p></article>
+            {source ? <article className="v1-compare-card"><small className="v1-demo-label">Business existant</small><h2 className="v1-compare-name">{source.nom}</h2><ApercuSaas key={source.domaine} c={source}/><RevenuSaas c={source}/><dl><dt>{!source.pour_qui&&cible?"Clientèle probable":"Clientèle"}</dt><dd>{cible||(analyseEnCours?"Analyse en cours…":"Clientèle à confirmer")}</dd><dt>Concept</dt><dd>{analyse?.resume||source.fait||"Concept à confirmer"}</dd></dl></article> : <article className="v1-compare-card"><small>Aucune entreprise choisie</small><button className="v7-secondary" onClick={()=>aller("opportunites")}>Revenir à ma sélection</button></article>}
+            <article className="v1-compare-card v1-own"><small className="v1-demo-label">Mon futur business</small><label className="v1-name"><input aria-label="Nom du projet" maxLength={100} value={draft.projectName} onChange={e=>set("projectName",e.target.value)} placeholder="Mon nouveau SaaS"/><PencilLine size={17} aria-hidden="true"/></label><small className="v1-name-hint">Nom proposé, modifiable</small><NouveauApercu nom={draft.projectName} concept={concept}/><div className="v1-revenue"><small>Mon objectif mensuel</small><strong>{format(draft.goal)} €</strong></div><label className="v7-field v1-project-field">Ma clientèle<input maxLength={180} value={draft.clientele} readOnly={Boolean(source?.pour_qui)} onChange={e=>set("clientele",e.target.value)} placeholder={analyseEnCours?"Recherche de la clientèle…":"Clientèle à confirmer"}/></label><dl><dt>Mon concept</dt><dd>{concept||"Concept à confirmer"}</dd></dl><p className="v7-source-note">Maquette indicative d'un produit original, pas une application déjà générée ni une promesse de revenus.</p></article>
           </div>
-          {source&&<article className="v1-dossier v1-project-summary"><div><h2>Comprendre le SaaS et faire mieux</h2><p><strong>Ce qu’il fait</strong><br/>{source.fait||"Description non renseignée dans le catalogue."}</p><p><strong>Comment créer ma version</strong><br/>Répondre au même besoin métier{source.pour_qui?" pour "+source.pour_qui:""} avec mon propre produit.</p><strong>Pistes d’amélioration à valider</strong><ul>{pistesProjet(source).map(p=><li key={p}>{p}</li>)}</ul></div></article>}
+          {source&&<article className="v1-dossier v1-project-summary"><div><h2>Comprendre le SaaS et faire mieux</h2>{analyseEnCours&&<p role="status">Bingoo analyse l’activité et la clientèle…</p>}<p><strong>Ce qu’il fait</strong><br/>{analyse?.resume||source.fait||"Description à confirmer."}</p><p><strong>Comment créer ma version</strong><br/>{analyse?.concept||"Répondre au même besoin avec un produit original."}</p><strong>Pistes d’amélioration à valider</strong><ul>{(analyse?.pistes.length?analyse.pistes:pistesProjet(source)).map(p=><li key={p}>{p}</li>)}</ul>{!analyseEnCours&&<p className="v7-source-note">{analyse?.origine==="ia"?"Mini-analyse IA à partir des données du catalogue.":"Aperçu du catalogue : les informations manquantes restent à confirmer."}</p>}</div></article>}
           <div className="v1-dossier"><span className="v7-badge"><FileText size={22}/></span><div><strong>Ton dossier de lancement</strong><small>Fonctionnalités, design, clientèle, stratégie et cahier des charges.</small></div><Lock size={18}/></div>
           <div className="v1-project-actions"><button className="v7-primary w-full" onClick={()=>{set("projectName",draft.projectName.trim()||proposerNomProjet(source)||"Mon nouveau SaaS");aller("offres");}}>Construire mon business <ArrowRight size={17}/></button></div>
         </>}
@@ -391,3 +405,4 @@ export function BureauApercuV1(){
     </section>
   </main></div>;
 }
+
