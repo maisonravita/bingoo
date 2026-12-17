@@ -7,7 +7,7 @@
   position:absolute;inset:-8%;
   background:linear-gradient(180deg,rgba(2,7,28,.94) 0%,rgba(6,19,49,.86) 43%,rgba(11,28,63,.76) 72%,rgba(18,39,77,.66) 100%),
     url('/accueil/ciel-v7.webp') center/cover no-repeat;
-  animation:bingoo-night-cloud-drift 48s ease-in-out infinite alternate;
+  animation:bingoo-night-cloud-drift 14s ease-in-out infinite alternate;
 }
 @keyframes bingoo-night-cloud-drift {
   from { transform:translate3d(-2%,-1%,0) scale(1.02); }
