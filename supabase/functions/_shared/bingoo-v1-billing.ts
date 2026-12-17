@@ -1,6 +1,6 @@
-import { admin, env, type Workspace } from "./core.ts";
+import { admin, env, alerteJean, type Workspace } from "./core.ts";
 import { HttpError } from "./http.ts";
-import { OFFERS, available, validPrice, subscriptionState, eventSubscription } from "./bingoo-v1-billing.mjs";
+import { OFFERS, available, validPrice, subscriptionState, eventSubscription, RISK_EVENTS, riskHold, resolveRiskSubscriptions } from "./bingoo-v1-billing.mjs";
 
 function config() {
   return {enabled:env("BINGOO_V1_BILLING_ENABLED")==="true",mode:env("BINGOO_V1_STRIPE_MODE"),
@@ -78,4 +78,31 @@ export async function webhookV1(ev:any,wsId:string):Promise<object|null>{
   const {data,error:err}=await admin.rpc("bingoo_v1_apply_subscription",{p_ws:w.id,p_token:sub.metadata.checkout_token,p_observed:observed,p_state:state});
   if(err)throw new HttpError(503,"Synchronisation Stripe à réessayer.");
   return {ok:true,applied:data===true};
+}
+
+
+// Appelé après la vérification de signature, avant la résolution historique du
+// client : les événements de litige/alerte ne contiennent pas toujours le client.
+export async function webhookRiskV1(ev:any):Promise<object|null>{
+  if(!RISK_EVENTS.includes(ev?.type))return null;
+  const c=config();
+  if(!c.secret||!["test","live"].includes(c.mode)||ev.livemode!==(c.mode==="live"))return null;
+  const subs=await resolveRiskSubscriptions(ev,(path:string)=>stripe(c,path));
+  let recorded=0;
+  for(const id of subs){
+    const sub=await stripe(c,"subscriptions/"+id+"?expand%5B%5D=latest_invoice");
+    if(sub.metadata?.bingoo_billing!=="v1"||!sub.customer||!sub.metadata?.checkout_token)continue;
+    const {data:w,error}=await admin.from("workspaces").select("*").eq("stripe_customer",sub.customer).eq("bingoo_generation","v1").maybeSingle();
+    if(error)throw new HttpError(503,"Synchronisation Stripe à réessayer.");
+    if(!w||!subscriptionState(w,sub,c))continue;
+    const {data,error:err}=await admin.rpc("bingoo_v1_mark_risk",{
+      p_ws:w.id,p_token:sub.metadata.checkout_token,p_event:ev.id,p_customer:sub.customer,p_sub:sub.id,p_kind:ev.type,p_hold:riskHold(ev)
+    });
+    if(err)throw new HttpError(503,"Signal de risque Stripe à réessayer.");
+    if(data===true){
+      recorded++;
+      await alerteJean("Bingoo V1 : signal de risque Stripe", "Type : "+ev.type+" ; référence "+ev.id+" ; abonnement "+sub.id+". Vérifier dans Stripe avant toute remise en service.").catch(()=>{});
+    }
+  }
+  return recorded?{ok:true,recorded}:null;
 }
