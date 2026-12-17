@@ -107,12 +107,12 @@ export default function MingooVisiteur() {
               <button type="button" disabled={occupe} onClick={() => lancer(() => connexion("signup"))} className="hidden rounded-full bg-white px-4 py-2.5 text-[13px] font-semibold text-[#0B1B33] hover:bg-[#E9F4FF] lg:inline-flex">Inscription gratuite</button>
             </div>
           </header>
-          <div className="mx-auto flex w-full max-w-[1040px] flex-col items-center px-4 pb-9 pt-6 text-center sm:px-8 sm:pb-14 sm:pt-12 lg:pt-16">
+          <div className="mx-auto flex w-full max-w-[1340px] flex-col items-center px-4 pb-9 pt-6 text-center sm:px-8 sm:pb-14 sm:pt-12 lg:pt-16">
             <p className="mb-4 text-[15px] font-medium text-[#E4F3FF] sm:text-[17px]">{nb ? `${nb.toLocaleString("fr-FR")} SaaS et applications à explorer` : "Des idées de business à explorer"}</p>
-            <h1 className="max-w-[910px] text-[clamp(35px,5.1vw,68px)] font-semibold leading-[1.07] tracking-[-.05em] text-white">
-              Crée ta version d’un <span className="text-[#D6ECFF]">business qui marche déjà.</span>
+            <h1 className="mx-auto max-w-[1260px] text-[clamp(39px,8.4vw,112px)] font-bold leading-[1.02] tracking-[-.065em] text-white" style={{fontFamily:"Arial, Helvetica, sans-serif",textWrap:"balance"}}>
+              Crée ta version d’un <span>business qui marche déjà.</span>
             </h1>
-            <p className="mx-auto mt-5 max-w-[720px] text-[16px] leading-[1.6] text-white sm:mt-6 sm:text-[19px]">Trouve ton idée, construis ta version avec ChatGPT ou Claude — ou bientôt avec Bingoo! — puis prépare tes publicités pour la faire connaître.</p>
+            <p className="mx-auto mt-5 max-w-[720px] text-[16px] leading-[1.6] text-white sm:mt-6 sm:text-[19px]">Trouve ton idée, construis ton SaaS avec l’IA et prépare tes pubs.</p>
             <button type="button" disabled={occupe} onClick={() => lancer(() => connexion("signup"))} className="mt-8 inline-flex min-h-14 items-center justify-center gap-3 rounded-full bg-[#0B1B33] px-8 py-4 text-lg font-semibold text-white shadow-xl transition hover:bg-[#243D5E] disabled:opacity-60">Commencer gratuitement <Ico d={I.fleche} /></button>
             {erreur && <p role="alert" className="mt-3 rounded-xl bg-white px-4 py-2 text-[14px] text-red-800">{erreur}</p>}
             <p className="mt-3 rounded-xl bg-[#0B1B33]/35 px-3 py-1.5 text-[13px] text-white">Découvre les business avec un compte gratuit.</p>
