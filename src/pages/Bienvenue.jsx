@@ -27,8 +27,8 @@ const isCreation = intent => !["concurrents", "publicites"].includes(intent);
 const TITRES = {
   intention: ["Ton point de départ", "Comment veux-tu lancer ton business ?", "Choisis ton point de départ."],
   tendances: ["Les tendances", "Les SaaS qui décollent", "Cinq entreprises en croissance, avec des encaissements vérifiés."],
-  idee: ["Ton idée", "Décris ton idée de SaaS", "Bingoo recherche des business similaires dans son catalogue."],
-  idee_resultats: ["Ton idée", "Va plus loin avec ton idée", "Découvre les entreprises similaires et débloque ton idée améliorée."],
+  idee: ["Ton idée", "Décris ton idée de SaaS", "Bingoo recherche des business similaires pour t’aider à approfondir et construire ton produit."],
+  idee_resultats: ["Ton idée", "Transforme ton idée en vrai SaaS", "Approfondis ton concept, définis ton produit et construis-le avec ton IA ou confie sa construction à Bingoo."],
   ambition: ["Ton ambition", "Combien aimerais-tu générer chaque mois ?", "Définis ton objectif de chiffre d'affaires."],
   marche: ["Ton marché", "Dans quel domaine veux-tu te lancer ?", "Choisis ton secteur et le type d'opportunité que tu recherches."],
   opportunites: ["Ta sélection", "Ta sélection d’entreprises", "Deux entreprises à découvrir. Choisis celle qui t’inspire pour créer la tienne."],
@@ -307,12 +307,26 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
         {["tendances","idee_resultats"].includes(page)&&<>
           {page==="idee_resultats"&&<div className="v1-dossier"><span className="v7-badge"><Rocket size={22}/></span><div><strong>Ton idée</strong><small>{draft.idea}</small></div></div>}
           {decouverte.error?<p className="v1-status" role="status">{decouverte.message||"Recherche indisponible."} <button className="v7-secondary" onClick={()=>setRetry(x=>x+1)}>Réessayer</button></p>:decouverte.key!==cleDecouverte||decouverte.cartes===null?<p className="v1-status" role="status">Recherche dans le catalogue…</p>:<>
-            {page==="idee_resultats"&&<p className="v1-status">{decouverte.cartes.length?"Des business similaires génèrent déjà des revenus. C’est un signal de marché, pas une validation de ton idée ni une garantie de réussite.":"Aucun SaaS suffisamment proche trouvé dans le catalogue vérifié. Bingoo peut quand même t’aider à approfondir ton idée."}</p>}
+            {page==="idee_resultats"&&<p className="v1-status">{decouverte.cartes.length?"Des business similaires génèrent déjà des revenus. C’est un signal de marché, pas une validation de ton idée ni une garantie de réussite.":"Aucun SaaS suffisamment proche dans le catalogue vérifié. Tu peux quand même approfondir ton concept et préparer sa construction avec Bingoo."}</p>}
             <div className="v1-real-list">{decouverte.cartes.map(c=><CarteSaas key={c.domaine} c={c} busy={busy} onAction={ouvrirProjet} action={page==="idee_resultats"?"M’inspirer de ce SaaS":"Créer le mien"}/>)}</div>
             {page==="tendances"&&!decouverte.cartes.length&&<p className="v1-status">Aucune tendance vérifiée disponible pour le moment.</p>}
           </>}
-          {page==="idee_resultats"?<div className="v1-dossier v1-project-summary"><div><h2>Ton idée améliorée par Bingoo</h2>{["Analyse de ton idée et de ses forces/faiblesses","Fonctionnalités et clientèle optimisées","Positionnement et modèle économique","Dossier de construction"].map(t=><Verrou key={t} label={t} detail="Pro et Build"/>)}</div></div>:<Verrou label="Les autres SaaS du catalogue" detail="Réservés aux abonnés Pro et Build"/>}
-          <button className="v7-primary w-full v1-next" onClick={()=>aller("offres")}>{page==="idee_resultats"?"Débloquer mon idée améliorée":"Débloquer le catalogue"} <ArrowRight size={17}/></button>
+          {page==="idee_resultats"?<>
+            <div className="v1-dossier v1-project-summary"><div>
+              <h2>Deux façons de construire ton SaaS</h2>
+              <div className="v1-comparison">
+                <div className="v1-locked"><span className="v7-badge"><Code size={22}/></span><div><strong>Bingoo Pro · 19,99 € / mois</strong><small>Construis ton produit avec ChatGPT ou Claude à partir de ton dossier de lancement.</small></div></div>
+                <div className="v1-locked"><span className="v7-badge"><Rocket size={22}/></span><div><strong>Bingoo Build · 39,99 € / mois</strong><small>Confie la construction de ton produit à Bingoo, selon les fonctionnalités disponibles de l’offre.</small></div></div>
+              </div>
+            </div></div>
+            <div className="v1-dossier v1-project-summary"><div><h2>Ce que Bingoo prépare pour ton projet</h2>{[
+              ["Analyse et amélioration de ton idée","Besoins du marché, forces, faiblesses et pistes d’amélioration."],
+              ["Clientèle et fonctionnalités","Clients cibles, problèmes à résoudre et fonctionnalités prioritaires."],
+              ["Positionnement et modèle économique","Proposition de valeur, offre et stratégie de revenus."],
+              ["Dossier de construction","Cahier des charges, parcours utilisateur, écrans et étapes de développement."]
+            ].map(([label,detail])=><Verrou key={label} label={label} detail={detail+" · Pro et Build"}/>)}</div></div>
+          </>:<Verrou label="Les autres SaaS du catalogue" detail="Réservés aux abonnés Pro et Build"/>}
+          <button className="v7-primary w-full v1-next" onClick={()=>aller("offres")}>{page==="idee_resultats"?"Construire mon SaaS":"Débloquer le catalogue"} <ArrowRight size={17}/></button>
           <p className="v7-source-note">Les encaissements historiques ne sont ni des bénéfices ni des prévisions.</p>
         </>}
         {page === "ambition" && <div className="v7-goal v1-goal">
