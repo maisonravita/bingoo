@@ -390,3 +390,6 @@
 .v1-project-summary p,.v1-project-summary li{font-size:14px;color:var(--muted);line-height:1.55;margin:0;overflow-wrap:anywhere}
 .v1-project-summary p strong{color:var(--ink)}
 .v1-project-summary ul{list-style:disc;padding-left:22px;display:grid;gap:4px;margin:0}
+
+/* En-tête du parcours : le ciel global reste visible, sans bande blanche. */
+.v1-onboarding .v1-parcours-header{background:transparent;border-bottom:0;backdrop-filter:blur(14px)}
