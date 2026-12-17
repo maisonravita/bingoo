@@ -47,3 +47,30 @@ end;
 $$;
 revoke all on function public.onboarding_vitrine_v1(uuid) from public,anon,authenticated;
 grant execute on function public.onboarding_vitrine_v1(uuid) to authenticated;
+
+-- V2 : même vitrine fixe pour tous les membres. Ce cache privé préexistant
+-- ne contient que les cinq cartes autorisées ; aucun résultat personnalisé.
+create or replace function public.onboarding_vitrine_v2(ws uuid)
+returns jsonb language plpgsql volatile security definer set search_path = pg_catalog, public as $$
+declare d jsonb;
+declare k constant text := 'onboarding-vitrine-v2';
+begin
+  if not coalesce(public.is_member(ws),false) then
+    raise exception 'Accès refusé' using errcode='42501';
+  end if;
+  select c.data into d from public.explorer_accueil_cache c where c.cle=k and c.at>now()-interval '10 minutes';
+  if d is not null then return d; end if;
+  -- Évite plusieurs recalculs coûteux simultanés après expiration.
+  perform pg_advisory_xact_lock(hashtext(k));
+  select c.data into d from public.explorer_accueil_cache c where c.cle=k and c.at>now()-interval '10 minutes';
+  if d is not null then return d; end if;
+  d := public.onboarding_vitrine_v1(ws);
+  if jsonb_array_length(d->'cartes')>0 then
+    insert into public.explorer_accueil_cache(cle,data,at) values(k,d,now())
+      on conflict(cle) do update set data=excluded.data,at=excluded.at;
+  end if;
+  return d;
+end;
+$$;
+revoke all on function public.onboarding_vitrine_v2(uuid) from public,anon,authenticated;
+grant execute on function public.onboarding_vitrine_v2(uuid) to authenticated;

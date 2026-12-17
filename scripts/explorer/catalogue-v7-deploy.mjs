@@ -69,15 +69,15 @@ const [controleCible]=await sql(`with d as materialized (select public.onboardin
 if(Number(controleCible?.total)<2||Number(controleCible?.candidats)<2||!controleCible?.fourchette_ok||Number(controleCible?.ordre_erreurs)!==0)throw Error("Sélection cible 3 000 : contrôle réel en échec.");
 console.log("Sélection cible 3 000 : ",JSON.stringify(controleCible));
 // Installer la vitrine limitée sans modifier la fonction serveur centrale.
-const [vitrine]=await sql("select to_regprocedure('public.onboarding_vitrine_v1(uuid)') is not null as installee;");
+const [vitrine]=await sql("select to_regprocedure('public.onboarding_vitrine_v2(uuid)') is not null as installee;");
 if(!vitrine?.installee){
  const migration=await readFile(new URL("../../supabase/migrations/20261217000000_onboarding_vitrine.sql",import.meta.url),"utf8");
  await sql(migration);
 }
 const [vitrineControle]=await sql(`select public.saas_compte_public() as catalogue_global,
  jsonb_array_length(public.onboarding_saas_cibles_v2('{"objectif":5000,"cartes":true}'::jsonb)->'lignes') as exemples,
- not has_function_privilege('anon','public.onboarding_vitrine_v1(uuid)','execute') as anon_refuse,
- has_function_privilege('authenticated','public.onboarding_vitrine_v1(uuid)','execute') as membre_autorise;`);
+ not has_function_privilege('anon','public.onboarding_vitrine_v1(uuid)','execute') and not has_function_privilege('anon','public.onboarding_vitrine_v2(uuid)','execute') as anon_refuse,
+ has_function_privilege('authenticated','public.onboarding_vitrine_v2(uuid)','execute') as membre_autorise;`);
 if(!Number.isFinite(Number(vitrineControle?.catalogue_global))||Number(vitrineControle?.catalogue_global)<1||Number(vitrineControle?.exemples)<1||!vitrineControle.anon_refuse||!vitrineControle.membre_autorise)
  throw Error("Compteur global ou vitrine onboarding indisponible.");
 console.log("Vitrine onboarding : ",JSON.stringify(vitrineControle));
@@ -136,7 +136,7 @@ console.log("Catalogue V7 (index et droits) :",JSON.stringify(stat));
 // Test non-mutant de la RPC réelle : les identifiants restent à l'intérieur de PostgreSQL.
 // Parité avec la session de contrôle fondateur, résultat agrégé uniquement.
 const auth=`with membre as materialized (select m.workspace_id,m.user_id from public.members m join public.admins a using(user_id) where public.bingoo_v1_plan(m.workspace_id)='legacy' limit 1), session_test as materialized (select workspace_id,set_config('request.jwt.claims',jsonb_build_object('sub',user_id,'role','authenticated')::text,true) claims from membre)`;
-const [vitrineLive]=await sql(auth+`, apercu as materialized (select public.onboarding_vitrine_v1(case when claims<>'' then workspace_id end) d from session_test)
+const [vitrineLive]=await sql(auth+`, apercu as materialized (select public.onboarding_vitrine_v2(case when claims<>'' then workspace_id end) d from session_test)
  select jsonb_array_length(d->'cartes') cartes,
  (select count(*) from jsonb_array_elements(d->'cartes') x where (x-'domaine'-'nom'-'categorie'-'revenu_30j'-'verifie_at'-'g'-'mini')<>'{}'::jsonb) champs_inattendus,
  (select count(*) from jsonb_array_elements(d->'cartes') x where jsonb_array_length(x->'mini')>=5) courbes from apercu;`);
