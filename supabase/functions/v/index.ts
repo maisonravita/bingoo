@@ -17,6 +17,7 @@ import { prospectCards } from "../_shared/mingoo-prospect-cards.ts";
 //   POST /v/simulation  mission de test en IA simulée, menée de bout en bout tout de suite (clé cron, jamais pour un membre)
 import { exporterProjet } from "../_shared/export-projet.ts";
 import { HttpError, json, readJson, wrap } from "../_shared/http.ts";
+import { regimeV1 } from "../_shared/bingoo-v1-access.mjs";
 import { admin, aiBalance, aiBudget, aiSpent, ask, log, quota, requireMember, setAi } from "../_shared/core.ts";
 import { explorerSimule, lireDemande, rechercher, type Demande } from "../_shared/explorer-v2.ts";
 import { MESSAGES, plafondsMission } from "../_shared/plafonds-ia.ts";
@@ -271,14 +272,27 @@ Deno.serve(wrap(async (req) => {
     return json({ rapport_gratuit: freeReport?.domaine ?? null, rubriques: [...(pt ? [pt] : []), ...rubriques(data?.lignes ?? [], objectif, new Date())], marches: marches(data?.categories ?? []),
       filtres: data?.filtres ?? null, verifie_le: data?.verifie_le ?? null, total: data?.total ?? 0, ...params, q: undefined });
   }
-  if (name === "explorer-fiche") {
+  if (name === "explorer-fiche" || name === "explorer-detail") {
     const { ws, userId } = await requireMember(req, b.workspace_id);
-    const d = String(b.domaine ?? "").toLowerCase().trim();
+    const d = String(b.domaine ?? "").toLowerCase().trim().replace(/^www[.]/, "");
     if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(d) || d.length > 120) throw new HttpError(400, "Adresse invalide.");
     const { data, error } = await admin.rpc("explorer_fiche_v2", { d });
     if (error) throw new HttpError(500, "Fiche indisponible pour le moment.");
     const { horsExplorer } = await import("../_shared/explorer-accueil.ts");
     if (!data || horsExplorer(data)) throw new HttpError(404, "Entreprise introuvable.");
+    const regime = regimeV1(ws);
+    if (regime !== "legacy") {
+      // La fiche (50/mois) et le rapport complet (10/mois) sont distincts.
+      // Aucun quota n'est consommé avant de confirmer l'existence de la fiche.
+      const genre = name === "explorer-detail" ? "fiche" : "rapport";
+      const { data: ok, error: droitError } = await admin.rpc("bingoo_v1_reserver", { p_ws: ws.id, p_genre: genre, p_domaine: d, p_item: "" });
+      if (droitError) throw new HttpError(503, "Droits indisponibles pour le moment.");
+      if (ok !== true) throw new HttpError(402, "Tu as atteint la limite de ton abonnement Bingoo.");
+      if (genre === "rapport") return json(data);
+      // Liste blanche : pas d'historique détaillé ni de captures du rapport.
+      const champs = ["nom", "domaine", "categorie", "pays", "fonde", "equipe", "fait", "pour_qui", "prix", "revenu_30j", "g", "verifie_at", "vignette", "source"];
+      return json(Object.fromEntries(champs.filter(k => Object.hasOwn(data,k)).map(k => [k,data[k]])));
+    }
     const plan = String(ws.plan ?? "");
     const entitled = plan === "fondateur" || (["explorer", "explorer_pro", "lancer_pro", "business", "solo", "pro"].includes(plan)
       && ["active", "trialing", "past_due"].includes(String(ws.plan_status ?? "")));

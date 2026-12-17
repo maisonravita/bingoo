@@ -149,6 +149,8 @@ export async function mcpBingoo(req: Request, admin: SupabaseClient, cleChemin: 
   const empreinte = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(cle)))].map((x) => x.toString(16).padStart(2, "0")).join("");
   const { data: k } = cle ? await admin.from("saas_api_cles").select("id, workspace_id, appels, appels_mois, mois, revoquee").eq("empreinte", empreinte).maybeSingle() : { data: null };
   if (!k || k.revoquee) return json({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "Clé Bingoo! invalide ou révoquée : crée-en une dans Bingoo!, menu « Demande à Bingoo! », onglet « Dans Claude ou ChatGPT »." } }, 401, cors);
+  const { data: regime, error: droitsErreur } = await admin.rpc("bingoo_v1_plan", { p_ws: k.workspace_id });
+  if (droitsErreur || regime !== "legacy") return json({ jsonrpc: "2.0", id: null, error: { code: -32001, message: droitsErreur ? "Droits indisponibles." : "Le connecteur V1 n’est pas encore activé." } }, droitsErreur ? 503 : 402, cors);
   let corps: any; try { corps = await req.json(); } catch { return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "JSON invalide" } }, 400, cors); }
   const { data: microListe } = await admin.from("saas_micro").select("slug").order("ordre");
   const niches = (microListe ?? []).map((x: any) => x.slug);

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { fn, supabase } from "../lib/supabase";
 import { useWs } from "../lib/ws";
+import { planV1 } from "../lib/bingooV1Access.js";
 import { useToast } from "../components/ui";
 import { lireProjetChoisi } from "../lib/projetChoisi";
 import BriefExplorer from "../components/BriefExplorer";
@@ -151,18 +152,66 @@ function Rangee({ id, titre, aide, cartes, rendu }) {
   );
 }
 
+function PublicitesV1({ ws, domaine, regime }) {
+  const [pubs, setPubs] = useState(null);
+  const [occupe, setOccupe] = useState(false);
+  const [erreur, setErreur] = useState("");
+  const [offset, setOffset] = useState(0);
+  const [suite, setSuite] = useState(false);
+  async function lire() {
+    setOccupe(true); setErreur("");
+    try {
+      const { data, error } = await supabase.rpc("bingoo_v1_publicites", { p_ws: ws.id, p_domaine: domaine, p_offset: offset });
+      if (error) throw error;
+      const cartes = Array.isArray(data?.pubs) ? data.pubs : [];
+      setPubs(avant => [...(avant ?? []), ...cartes.filter(c => !(avant ?? []).some(a => a.ext_id === c.ext_id))]);
+      setSuite(regime === "build" && cartes.length === 30);
+      setOffset(n => n + 30);
+    } catch (e) { setErreur(e?.message || "Publicités indisponibles pour le moment."); }
+    finally { setOccupe(false); }
+  }
+  return <section className="space-y-3 rounded-2xl border border-[#E3E8F0] bg-white p-4">
+    <h3 className="text-[16px] font-semibold text-[#0B1B33]">Publicités de ce SaaS</h3>
+    {regime === "pro" && <p className="text-sm text-[#52647B]">5 publicités par SaaS et 30 au total par mois. Une publicité déjà consultée ne compte pas deux fois.</p>}
+    {pubs?.map((p) => <article key={p.ext_id} className="rounded-xl border border-[#E3E8F0] p-3">
+      <p className="font-semibold">{p.titre || p.page_name || "Publicité Meta"}</p>
+      {p.body && <p className="mt-1 whitespace-pre-line break-words text-sm text-[#52647B]">{p.body}</p>}
+      {p.started && <p className="mt-2 text-xs text-[#52647B]">Depuis le {new Date(p.started).toLocaleDateString("fr-FR")}</p>}
+      {/^[0-9]+$/.test(String(p.ext_id)) && <a className="mt-2 block text-sm font-semibold text-[#1765E8] underline" href={"https://www.facebook.com/ads/library/?id=" + encodeURIComponent(p.ext_id)} target="_blank" rel="noopener noreferrer">Voir dans la bibliothèque Meta</a>}
+    </article>)}
+    {pubs?.length === 0 && <p className="text-sm text-[#52647B]">Aucune publicité disponible pour ce SaaS ou limite atteinte.</p>}
+    {erreur && <p role="alert" className="text-sm text-red-700">{erreur}</p>}
+    {(pubs === null || suite) && <button type="button" disabled={occupe} onClick={lire} className="rounded-xl border border-[#D9E1EC] px-4 py-2.5 text-sm font-semibold text-[#1765E8] disabled:opacity-50">{occupe ? "Chargement…" : pubs === null ? "Voir les publicités" : "Voir plus de publicités"}</button>}
+  </section>;
+}
+
 function Fiche({ versBureau,domaine, fermer, ws, favori, basculer, versMingoo, preparer }) {
 
   const [f, setF] = useState(undefined);
   const [introuvable, setIntrouvable] = useState(false);
+  const regime = planV1(ws);
+  const payantV1 = ["pro", "build"].includes(regime);
+  const [rapport, setRapport] = useState(regime === "legacy");
+  const [rapportOccupe, setRapportOccupe] = useState(false);
+  const [erreur, setErreur] = useState("");
+  async function ouvrirRapport() {
+    setRapportOccupe(true); setErreur("");
+    try {
+      const complet = await fn("v/explorer-fiche", { workspace_id: ws.id, domaine });
+      if (!complet) throw Error("Rapport indisponible.");
+      setF(complet); setRapport(true);
+    } catch(e) { setErreur(e?.message || "Rapport indisponible."); }
+    finally { setRapportOccupe(false); }
+  }
   useEffect(() => {
     let vivant = true;
     setF(undefined); setIntrouvable(false);
-    fn("v/explorer-fiche", { workspace_id: ws.id, domaine }).then(d => { if (vivant) setF(d); }, e => {
-      if (vivant) { setIntrouvable(e?.statut === 404); setF(null); }
+    setErreur(""); setRapport(!payantV1);
+    fn(payantV1 ? "v/explorer-detail" : "v/explorer-fiche", { workspace_id: ws.id, domaine }).then(d => { if (vivant) setF(d); }, e => {
+      if (vivant) { setIntrouvable(e?.statut === 404); setErreur(e?.message || ""); setF(null); }
     });
     return () => { vivant = false; };
-  }, [domaine, ws.id]);
+  }, [domaine, ws.id, payantV1]);
   useEffect(() => { const k = (e) => e.key === "Escape" && fermer(); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [fermer]);
   const analyser = () => versMingoo(`Analyse l'entreprise ${f.nom} (${f.domaine}) pour moi, en t'appuyant sur ses pages publiques et des sources que tu cites.
 Ce que Bingoo! sait déjà (revenus vérifiés TrustMRR) : ${dollars(f.revenu_30j)} encaissés sur 30 jours${f.g != null ? `, ${pct(f.g)} en 30 jours` : ""}. ${f.fait ?? f.description ?? ""}
@@ -193,7 +242,7 @@ N'invente aucun chiffre : si tu ne sais pas, dis-le.`);
           {f === undefined && <div className="space-y-3 p-5">{[200, 90, 160, 120].map((h, i) => <div key={i} className="animate-pulse rounded-2xl bg-[#E9EEF5]" style={{ height: h }} />)}</div>}
           {f === null && <div className="m-5 rounded-2xl border border-[#E3E8F0] bg-white p-5">
             <h2 className="break-all text-lg font-semibold text-[#0B1B33]">{domaine}</h2>
-            <p className="mt-2 text-[15px] text-[#52647B]">{introuvable ? "Ce SaaS n’est pas dans le catalogue des entreprises vérifiées. Aucun revenu vérifié n’est disponible ici." : "Fiche indisponible pour le moment. Tu peux réessayer plus tard."}</p>
+            <p className="mt-2 text-[15px] text-[#52647B]">{introuvable ? "Ce SaaS n’est pas dans le catalogue des entreprises vérifiées. Aucun revenu vérifié n’est disponible ici." : erreur || "Fiche indisponible pour le moment. Tu peux réessayer plus tard."}</p>
             <button type="button" onClick={() => versMingoo(`Je souhaite étudier le concept de ${domaine} pour lancer ma propre version, avec une identité originale. Analyse les informations publiques disponibles, sans inventer de chiffres.`, true)} className="mt-4 rounded-xl bg-[#0B1B33] px-4 py-3 text-[15px] font-semibold text-white">Préparer l’analyse avec Mingoo</button>
           </div>}
           {f && <>
@@ -218,7 +267,7 @@ N'invente aucun chiffre : si tu ne sais pas, dis-le.`);
                   <div><p className="text-[14.5px] font-medium text-[#5B6B80]">Encaissé sur 30 jours</p><p className="text-[28px] font-bold leading-tight text-[#0B1B33]">{dollars(f.revenu_30j)}</p></div>
                   {f.g != null && <span className={`rounded-full px-2.5 py-1 text-[14px] font-bold ${f.g > 0 ? "bg-[#DCFCE7] text-[#15803D]" : f.g < 0 ? "bg-[#FEE2E2] text-[#B91C1C]" : "bg-[#F1F5F9] text-[#475569]"}`}>{pct(f.g)} en 30 jours</span>}
                 </div>
-                <div className="mt-3"><Courbe v={(f.jours ?? []).map((j) => j.v)} h={110} grand /></div>
+                {!!f.jours?.length && <div className="mt-3"><Courbe v={f.jours.map((j) => j.v)} h={110} grand /></div>}
                 {f.jours?.length > 1 && <div className="mt-1 flex justify-between text-[14.5px] text-[#52647B]"><span>{new Date(f.jours[0].d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</span><span>revenu par jour</span><span>{new Date(f.jours.at(-1).d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</span></div>}
                 <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {[["Sur 12 mois", f.revenus?.m12 ? dollars(f.revenus.m12) : null], ["Depuis le début", f.revenus?.total ? dollars(f.revenus.total) : null], ["Abonnés", f.abonnements ? Number(f.abonnements).toLocaleString("fr-FR") : null], ["Visiteurs (30 j)", f.visiteurs_30j ? Number(f.visiteurs_30j).toLocaleString("fr-FR") : null], ["Financement", f.financement], ["Paiement", f.paiement ? String(f.paiement).replace(/\s*\(.*?\)\s*/g, " ").trim() : null]].filter(([, v]) => v).map(([l, v]) => (
@@ -234,6 +283,13 @@ N'invente aucun chiffre : si tu ne sais pas, dis-le.`);
                 {Array.isArray(f.canaux) && f.canaux.length > 0 && <div><h3 className="text-[14px] font-semibold uppercase tracking-wide text-[#5B6B80]">Comment elle trouve ses clients</h3><p>{f.canaux.map((c) => (typeof c === "string" ? c : c?.nom ?? c?.canal ?? "")).filter(Boolean).join(", ")}</p></div>}
                 <p className="text-[14px] text-[#52647B]">Ces descriptions viennent de ses pages publiques et de TrustMRR, parfois résumées en français.</p>
               </section>
+              {payantV1 && !rapport && <section className="space-y-2 rounded-2xl border border-[#E3E8F0] bg-white p-4">
+                <h3 className="font-semibold">Rapport complet</h3>
+                <p className="text-sm text-[#52647B]">Historique et données détaillées disponibles.{regime === "pro" ? " 10 rapports par mois." : ""}</p>
+                <button type="button" disabled={rapportOccupe} onClick={ouvrirRapport} className="rounded-xl bg-[#1765E8] px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">{rapportOccupe ? "Chargement…" : "Ouvrir le rapport"}</button>
+                {erreur && <p role="alert" className="text-sm text-red-700">{erreur}</p>}
+              </section>}
+              {payantV1 && <PublicitesV1 key={ws.id + ":" + domaine} ws={ws} domaine={domaine} regime={regime} />}
               {f.captures?.length > 1 && <section><h3 className="mb-2 text-[15px] font-semibold text-[#0B1B33]">Ses écrans</h3><div className="grid grid-cols-2 gap-2">{f.captures.slice(0, 4).map((u) => <a key={u} href={u} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-xl border border-[#E3E8F0]"><img src={u} alt={`Écran de ${f.nom}`} loading="lazy" className="h-[120px] w-full object-cover object-top" /></a>)}</div></section>}
             </div>
           </>}
@@ -248,11 +304,11 @@ function Comparateur({ liste, ws, fermer, ouvrir }) {
   useEffect(() => {
     let vivant = true;
     setFiches(null);
-    Promise.all(liste.map(c => fn("v/explorer-fiche", { workspace_id: ws.id, domaine: c.domaine })
+    Promise.all(liste.map(c => fn(planV1(ws) === "legacy" ? "v/explorer-fiche" : "v/explorer-detail", { workspace_id: ws.id, domaine: c.domaine })
       .then(f => f || { ...c, g: c.croissance }, () => ({ ...c, g: c.croissance }))))
       .then(fiches => { if (vivant) setFiches(fiches); });
     return () => { vivant = false; };
-  }, [liste, ws.id]);
+  }, [liste, ws.id, ws.plan, ws.plan_status]);
   const lignes = [
     ["Encaissé sur 30 jours", (f) => dollars(f.revenu_30j)], ["Croissance 30 jours", (f) => (f.g != null ? pct(f.g) : "—")], ["Courbe 30 jours", (f) => <Courbe v={(f.jours ?? []).map((j) => (typeof j === "number" ? j : j.v))} h={36} />],
     ["Sur 12 mois", (f) => (f.revenus?.m12 ? dollars(f.revenus.m12) : "—")], ["Catégorie", (f) => f.categorie ?? "—"], ["Pour qui", (f) => f.pour_qui || f.persona || "—"],
@@ -487,7 +543,7 @@ function ExplorerSession({ scope, ws, user }) {
         <button disabled={aComparer.length < 2} onClick={() => setComparaison(true)} className="rounded-xl bg-white px-4 py-2 text-[14.5px] font-semibold text-[#0B1B33] disabled:opacity-50">{aComparer.length < 2 ? "Choisis-en une autre" : `Comparer (${aComparer.length})`}</button>
       </div>}
       {comparaison && <Comparateur liste={aComparer} ws={ws} fermer={() => setComparaison(false)} ouvrir={ouvrir} />}
-      {fiche && <Fiche versBureau={versBureau} domaine={fiche} ws={ws} fermer={() => setFiche(null)} favori={favoris.some((f) => f.domaine === fiche)} basculer={basculer} versMingoo={versMingoo} preparer={(f) => { setFiche(null); setBrief(f); }} />}
+      {fiche && <Fiche key={ws.id + ":" + fiche} versBureau={versBureau} domaine={fiche} ws={ws} fermer={() => setFiche(null)} favori={favoris.some((f) => f.domaine === fiche)} basculer={basculer} versMingoo={versMingoo} preparer={(f) => { setFiche(null); setBrief(f); }} />}
       {brief && <BriefExplorer item={brief} scope={scope} workspace={ws.id} close={closeBrief} />}
     </div>
   );

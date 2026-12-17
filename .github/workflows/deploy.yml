@@ -33,6 +33,7 @@ jobs:
           mkdir -p node_modules/@electric-sql
           ln -s "$RUNNER_TEMP/catalogue-pg/node_modules/@electric-sql/pglite" node_modules/@electric-sql/pglite
           node scripts/explorer/catalogue-v7-test.mjs
+          node scripts/explorer/bingoo-v1-rights-test.mjs
       - name: Noms non définis (fonction utilisée sans import)
         run: bash scripts/check-names.sh
       - name: Construction des fonctions
