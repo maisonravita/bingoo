@@ -380,3 +380,13 @@
 .v1-filtered-count span{font-size:12px;color:var(--muted);line-height:1.35}
 .v1-global-summary{color:#344b69;margin:0 0 12px;font-size:14px}
 .v1-onboarding .v7-panel-number .v7-positive,.v1-onboarding .v7-panel-number .v7-negative{display:block;font-size:12px}
+
+/* Résumé du concept et pistes à valider avant de construire. */
+.v1-name-hint{margin-top:-10px;color:var(--muted);font-size:12px}
+.v1-project-field input[readonly]{background:#f5f9fe;cursor:default}
+.v1-project-summary{align-items:flex-start;padding:20px}
+.v1-project-summary>div{gap:10px}
+.v1-project-summary h2{font-size:19px;font-weight:750;margin:0;color:var(--ink)}
+.v1-project-summary p,.v1-project-summary li{font-size:14px;color:var(--muted);line-height:1.55;margin:0;overflow-wrap:anywhere}
+.v1-project-summary p strong{color:var(--ink)}
+.v1-project-summary ul{list-style:disc;padding-left:22px;display:grid;gap:4px;margin:0}
