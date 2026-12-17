@@ -25,3 +25,24 @@ export function eventSubscription(ev) {
   else if(['invoice.paid','invoice.payment_failed','invoice.payment_action_required','invoice.voided','invoice.marked_uncollectible'].includes(ev.type))sub=o.parent?.subscription_details?.subscription??o.subscription;
   return typeof sub==='string' && /^sub_/.test(sub) ? sub : null;
 }
+
+
+// Vérification non mutante du compte et de la configuration avant une ouverture commerciale.
+// La présence des événements ne prouve pas leur traitement : tester aussi les handlers.
+export const RELEASE_EVENTS = Object.freeze([
+  'checkout.session.completed','checkout.session.async_payment_succeeded','checkout.session.async_payment_failed',
+  'customer.subscription.created','customer.subscription.updated','customer.subscription.deleted','customer.subscription.paused','customer.subscription.resumed',
+  'invoice.paid','invoice.payment_failed','invoice.payment_action_required','invoice.voided','invoice.marked_uncollectible',
+  'charge.dispute.created','charge.refunded','radar.early_fraud_warning.created'
+]);
+export function releaseChecks({account,prices,portal,endpoint,expectedEndpointUrl},c) {
+  const issues=[];
+  if(account?.charges_enabled!==true||account.details_submitted!==true||account.payouts_enabled!==true)issues.push('account');
+  for(const plan of Object.keys(OFFERS))if(!validPrice(plan,prices?.[plan],c))issues.push('price_'+plan);
+  const f=portal?.features;
+  if(portal?.active!==true||portal.livemode!==(c.mode==='live')||f?.subscription_cancel?.enabled!==true||f.subscription_cancel.mode!=='at_period_end'||f?.subscription_update?.enabled!==false||f?.invoice_history?.enabled!==true||f?.payment_method_update?.enabled!==true)issues.push('portal');
+  if(!expectedEndpointUrl||endpoint?.url!==expectedEndpointUrl||endpoint.status!=='enabled'||endpoint.livemode!==(c.mode==='live'))issues.push('webhook_endpoint');
+  const events=new Set(endpoint?.enabled_events??[]);
+  if(!RELEASE_EVENTS.every(x=>events.has(x)))issues.push('webhook_events');
+  return issues;
+}
