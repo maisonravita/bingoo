@@ -93,7 +93,7 @@ export default function MingooVisiteur() {
       <main className="mx-auto max-w-[1440px] px-3 pt-3 sm:px-5 sm:pt-5">
         <section className="relative text-white">
           <header className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-x-3 gap-y-3 px-4 py-4 sm:px-8 sm:py-5">
-            <Link to="/" aria-label="Bingoo!, accueil" className="flex shrink-0 items-center gap-2"><Logo height={36} /><span className="text-[21px] font-bold tracking-tight">Bingoo!</span></Link>
+            <Link to="/" aria-label="Bingoo!, accueil" className="flex shrink-0 items-center"><Logo inverse height={48} /></Link>
             <nav aria-label="Navigation principale" className="order-3 flex w-full items-center justify-center gap-4 text-[14px] font-medium sm:order-none sm:w-auto sm:gap-6">
               <button type="button" disabled={occupe} onClick={explorer} className="py-2 hover:underline underline-offset-4">Explorer</button>
               <button type="button" onClick={() => document.getElementById("parcours-v7")?.scrollIntoView({ block: "start" })} className="py-2 hover:underline underline-offset-4">Exemples</button>

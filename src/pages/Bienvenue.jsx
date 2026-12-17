@@ -256,12 +256,12 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
   return <div className="v7-onboarding v1-onboarding bingoo-night-page" ref={scroll}>
     <CielNuit />
     <header className="v7-header v1-parcours-header"><div className="v7-header-inner">
-      <div className="v7-brand"><Logo height={36}/></div>
+      <div className="v7-brand"><Logo inverse height={48}/></div>
       <div className="v7-progress">
         <span>{info[0]} · {index + 1}/{stages.length}</span>
         <div role="progressbar" aria-label="Progression" aria-valuenow={index+1} aria-valuemin={0} aria-valuemax={stages.length}><i style={{width: ((index+1)/stages.length*100)+"%"}}/></div>
       </div>
-      <span aria-hidden="true" style={{width:36}}/>
+      <span aria-hidden="true" style={{width:48}}/>
     </div></header>
     <main className={"v7-layout " + (["opportunites", "projet", "offres"].includes(page) ? "v7-layout-results v1-wide" : "")}>
       <section key={page} className="min-w-0 v7-enter v7-main-section">
