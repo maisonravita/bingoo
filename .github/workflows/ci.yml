@@ -33,6 +33,7 @@ jobs:
           ln -s "$RUNNER_TEMP/catalogue-pg/node_modules/@electric-sql/pglite" node_modules/@electric-sql/pglite
           node scripts/explorer/catalogue-v7-test.mjs
           node scripts/explorer/bingoo-v1-rights-test.mjs
+          node scripts/explorer/bingoo-v1-billing-test.mjs
       - name: Studio mémoire dans Chrome
         run: node scripts/check-studio-browser.mjs
       - name: Noms non définis
@@ -41,4 +42,5 @@ jobs:
         run: for f in $FUNCTIONS; do node scripts/build-fn.mjs $f; node --check bundles/$f.js; done
       - name: Construction du site
         run: npm run build:site
+
 
