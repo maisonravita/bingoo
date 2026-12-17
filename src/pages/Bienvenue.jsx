@@ -5,6 +5,7 @@ import { useWs } from "../lib/ws";
 import { estPayant } from "../lib/formules";
 import { planV1 } from "../lib/bingooV1Access.js";
 import Logo from "../components/Logo";
+import CielNuit from "../components/CielNuit";
 import {
   ArrowRight, ArrowUpRight, BarChart3, Check, Compass, FileText,
   Globe2, Lock, Megaphone, Monitor, PencilLine, Search, ShieldCheck,
@@ -252,8 +253,8 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
   const question = !creation && page === "marche" ? "Quel marché veux-tu étudier ?" :
     !creation && page === "opportunites" ? (draft.intent === "publicites" ? "Les publicités de ton marché." : "Les entreprises de ton marché.") :
     !creation && page === "offres" ? (draft.intent === "publicites" ? "Débloque les publicités des SaaS." : "Débloque les données de ton marché.") : info[1];
-  return <div className="v7-onboarding v1-onboarding" ref={scroll}>
-    <div className="v7-sky" aria-hidden="true"/>
+  return <div className="v7-onboarding v1-onboarding bingoo-night-page" ref={scroll}>
+    <CielNuit />
     <header className="v7-header v1-parcours-header"><div className="v7-header-inner">
       <div className="v7-brand"><Logo height={36}/></div>
       <div className="v7-progress">
@@ -396,7 +397,7 @@ export function BureauApercuV1(){
   const {ws}=useWs(), nav=useNavigate(), [reprendre,setReprendre]=useState(null);
   const draft=normaliserBrouillon(ws?.profile?.onboarding_v1);
   if(reprendre)return <Bienvenue initialPage={reprendre} onFinished={()=>setReprendre(null)}/>;
-  return <div className="v7-onboarding v1-onboarding"><div className="v7-sky" aria-hidden="true"/><header className="v7-header"><div className="v1-bureau-header"><div className="v7-brand"><Logo height={36}/> Bingoo!</div><span>Mode aperçu</span><div className="v1-account-actions"><button className="v7-secondary" onClick={()=>nav("/reglages")}>Mon compte</button>{ws?.stripe_customer&&<button className="v7-secondary" onClick={()=>nav("/abonnement")}>Facturation</button>}<button className="v7-secondary" onClick={()=>supabase.auth.signOut()}>Se déconnecter</button></div></div></header><main className="v1-bureau">
+  return <div className="v7-onboarding v1-onboarding bingoo-night-page"><CielNuit /><header className="v7-header"><div className="v1-bureau-header"><div className="v7-brand"><Logo height={36}/> Bingoo!</div><span>Mode aperçu</span><div className="v1-account-actions"><button className="v7-secondary" onClick={()=>nav("/reglages")}>Mon compte</button>{ws?.stripe_customer&&<button className="v7-secondary" onClick={()=>nav("/abonnement")}>Facturation</button>}<button className="v7-secondary" onClick={()=>supabase.auth.signOut()}>Se déconnecter</button></div></div></header><main className="v1-bureau">
     <nav aria-label="Bureau" className="v1-bureau-nav"><strong>Bureau</strong>{[[Compass,"Explorer"],[Megaphone,"Publicités"],[Briefcase,"Mon business"],[Code,"Build Studio"],[Users,"Veille"]].map(([Icon,t])=><button key={t} onClick={()=>setReprendre("offres")}><Icon size={18}/>{t}<Lock size={14}/></button>)}</nav>
     <section className="v1-bureau-main"><h1>Bienvenue dans ton bureau.</h1><p className="v7-lead">Ton parcours est enregistré. Débloque les outils pour passer à l’action.</p>
       <div className="v1-bureau-project"><small>Mon projet · aperçu</small><h2>{draft.projectName||"Mon futur business"}</h2>{isCreation(draft.intent)&&<p>Objectif : {format(draft.goal)} €/mois</p>}<button className="v7-primary" onClick={()=>setReprendre("offres")}>Voir les offres <ArrowRight size={17}/></button></div>

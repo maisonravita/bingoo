@@ -1,0 +1,67 @@
+/* Ciel Bingoo nocturne : les nuages existants restent visibles sous un voile indigo. */
+.bingoo-night-sky {
+  position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;
+  background:#06112e;
+}
+.bingoo-night-clouds {
+  position:absolute;inset:-8%;
+  background:linear-gradient(180deg,rgba(2,7,28,.94) 0%,rgba(6,19,49,.86) 43%,rgba(11,28,63,.76) 72%,rgba(18,39,77,.66) 100%),
+    url('/accueil/ciel-v7.webp') center/cover no-repeat;
+  animation:bingoo-night-cloud-drift 48s ease-in-out infinite alternate;
+}
+@keyframes bingoo-night-cloud-drift {
+  from { transform:translate3d(-2%,-1%,0) scale(1.02); }
+  to { transform:translate3d(2%,1%,0) scale(1.04); }
+}
+.bingoo-night-stars { position:absolute;inset:0; }
+.bingoo-night-stars::before,.bingoo-night-stars::after {
+  content:"";position:absolute;top:0;left:0;border-radius:50%;background:#eef6ff;
+}
+.bingoo-night-stars::before {
+  width:1px;height:1px;
+  box-shadow:4vw 13vh #eef6ff99,9vw 29vh #d2e7ff99,13vw 8vh #fff,18vw 22vh #eef6ff88,
+  22vw 44vh #adcfff99,25vw 14vh #fff,31vw 35vh #e9f4ff99,34vw 6vh #edf6ff,
+  38vw 18vh #c1d9ff99,42vw 54vh #eff7ff88,45vw 27vh #fff,49vw 10vh #d2e7ff,
+  53vw 43vh #eaf3ff99,58vw 18vh #fff,61vw 5vh #d9eaff99,64vw 35vh #fff,
+  69vw 13vh #fff,73vw 51vh #deedff88,77vw 24vh #c5d9ff,81vw 7vh #fff,
+  85vw 39vh #fff9,89vw 17vh #fff,93vw 31vh #dceaff,97vw 6vh #fff,
+  7vw 65vh #e5efff88,16vw 78vh #e6f4ff77,33vw 62vh #fff8,56vw 73vh #d9eaff88,
+  78vw 65vh #fff7,92vw 76vh #edf6ff88;
+}
+.bingoo-night-stars::after {
+  width:2px;height:2px;
+  box-shadow:8vw 8vh 2px #e6f6ff,17vw 39vh 2px #bbd5ff,27vw 23vh 2px #fff,
+  39vw 9vh 2px #e3efff,52vw 31vh 2px #fff,66vw 22vh 2px #e8f5ff,
+  75vw 10vh 2px #dceaff,87vw 27vh 2px #f4fbff,95vw 49vh 2px #c5ddff,
+  11vw 54vh 2px #d9eaff,63vw 61vh 2px #e9f6ff;
+}
+.bingoo-meteor {
+  position:absolute;display:block;width:clamp(75px,11vw,168px);height:2px;
+  border-radius:100px;background:linear-gradient(90deg,#ffffff 0%,#d1e8ff 12%,#9fbdf877 44%,transparent 100%);
+  box-shadow:-2px 0 5px -1px #b2d8ff;transform:rotate(-34deg);opacity:0;
+  animation:bingoo-meteor-flight 14s linear infinite;
+}
+.bingoo-meteor-one {top:18%;left:17%;animation-delay:-2.2s;}
+.bingoo-meteor-two {top:31%;left:80%;animation-duration:19s;animation-delay:-7s;width:clamp(58px,9vw,135px);}
+.bingoo-meteor-three {top:63%;left:55%;animation-duration:23s;animation-delay:-14s;width:clamp(48px,7vw,110px);}
+@keyframes bingoo-meteor-flight {
+  0% { opacity:0;transform:translate(15vw,-10vw) rotate(-34deg); }
+  3% { opacity:.9; }
+  11% { opacity:.8; }
+  16% { opacity:0;transform:translate(-17vw,11vw) rotate(-34deg); }
+  100% { opacity:0;transform:translate(-17vw,11vw) rotate(-34deg); }
+}
+/* Contrastes du texte sur le ciel, sans modifier les cartes claires du parcours. */
+.bingoo-sky-page.bingoo-night-page,.v1-onboarding.bingoo-night-page { background:#06112e; }
+.bingoo-night-page .v7-main-section>h1,.bingoo-night-page .v7-main-section>.v1-section-heading {color:#f7fbff;}
+.bingoo-night-page .v7-main-section>.v7-back,.bingoo-night-page .v7-main-section>.v7-lead,
+.bingoo-night-page .v7-main-section>.v7-source-note,.bingoo-night-page .v7-main-section>.v1-global-summary {color:#d7e5fc;}
+.bingoo-night-page .v1-parcours-header .v7-progress {color:#d7e5fc;}
+.bingoo-night-page .v1-parcours-header .v7-progress div {background:#ffffff30;}
+.bingoo-night-page .bingoo-night-cta {background:#226beb;border:1px solid #649bff;}
+.bingoo-night-page .bingoo-night-cta:hover {background:#307cf3;}
+.bingoo-sky-page.bingoo-night-page>footer {color:#d8e6ff;border-color:#c5d9ff40;}
+@media(prefers-reduced-motion:reduce) {
+  .bingoo-night-clouds,.bingoo-meteor {animation:none;}
+  .bingoo-meteor {opacity:.55;transform:rotate(-34deg);}
+}
