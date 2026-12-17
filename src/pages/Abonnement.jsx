@@ -1,3 +1,5 @@
+import { OFFRES_V1, offreDisponible } from "../lib/onboardingV1";
+import { planV1 } from "../lib/bingooV1Access.js";
 import brand from "../../brand.json";
 import GrilleOffres from "../components/GrilleOffres";
 import { useEffect, useState } from "react";
@@ -259,6 +261,29 @@ function Arret({ ws, etat, onChange }) {
 }
 
 export default function Abonnement() {
+  const { ws }=useWs();
+  return planV1(ws)==="legacy"?<AbonnementHistorique/>:<AbonnementV1/>;
+}
+function AbonnementV1(){
+  const {ws}=useWs(), toast=useToast(), [offres,setOffres]=useState(null), [busy,setBusy]=useState(false);
+  useEffect(()=>{let actif=true;fn("billing-v1-offers",{workspace_id:ws.id}).then(r=>{if(actif)setOffres(r);}).catch(()=>{if(actif)setOffres({payments:false});});return()=>{actif=false;};},[ws.id]);
+  const contrat=!!ws.stripe_subscription&&!["canceled","incomplete_expired"].includes(ws.plan_status);
+  const plan=planV1(ws);
+  async function ouvrir(route,plan){
+    setBusy(true);
+    try{const r=await fn(route,{workspace_id:ws.id,plan});const u=new URL(r.url);if(u.protocol!=="https:"||!["checkout.stripe.com","billing.stripe.com"].includes(u.hostname))throw new Error("Lien Stripe indisponible.");window.location.assign(u.href);}
+    catch(e){toast(e.message,"bad");setBusy(false);}
+  }
+  return <section className="space-y-6"><h1 className="text-3xl font-semibold">Mon abonnement</h1>
+    <p>Ton offre : <strong>{plan==="pro"?"Bingoo Pro":plan==="build"?"Bingoo Build":"Free"}</strong>{contrat&&plan==="free"?" · Paiement en attente ou abonnement suspendu":""}</p>
+    {ws.period_end&&<p>Fin de période : {new Date(ws.period_end).toLocaleDateString("fr-FR")}</p>}
+    {ws.stripe_customer&&<button disabled={busy} className="rounded-full bg-[#0B1B33] px-5 py-3 text-white" onClick={()=>ouvrir("billing-v1-portal")}>Factures, carte et résiliation</button>}
+    {contrat&&<p>Un abonnement est déjà associé à ton espace. Tu peux gérer son paiement ou sa résiliation dans le portail Stripe.</p>}
+    {!contrat&&<div className="grid gap-4 sm:grid-cols-2">{OFFRES_V1.map(o=><article key={o.key} className="rounded-3xl border border-[#E3ECF7] bg-white p-6"><h2 className="text-xl font-bold">{o.label}</h2><p className="mt-2 text-3xl font-semibold">{eur(o.price)} € <span className="text-base">TTC / mois</span></p><ul className="my-4 space-y-2">{o.points.map(x=><li key={x}>✓ {x}</li>)}</ul><button disabled={busy||!offreDisponible(offres,o.key)} onClick={()=>ouvrir("billing-v1-checkout",o.key)} className="rounded-full bg-[#1363df] px-5 py-3 text-white disabled:opacity-50">{offreDisponible(offres,o.key)?o.cta:"Bientôt disponible"}</button></article>)}</div>}
+    <p className="text-sm">Paiement sécurisé par Stripe. Sans nouvel engagement annuel.</p>
+  </section>;
+}
+function AbonnementHistorique() {
   const { ws, reload } = useWs();
   const toast = useToast();
   const loc = useLocation();
@@ -443,3 +468,4 @@ function CodePromo({ ws, onOk }) {
     </form>
   );
 }
+
