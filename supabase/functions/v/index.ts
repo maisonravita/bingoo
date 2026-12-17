@@ -213,6 +213,15 @@ Deno.serve(wrap(async (req) => {
       now: () => new Date(), simule,
     }));
   }
+  if (name === "onboarding-decouverte" || name === "onboarding-amplifier") {
+    const { ws } = await requireMember(req,b.workspace_id);
+    const { decouvrir, amplifier } = await import("../_shared/onboarding-decouverte.ts");
+    if (name === "onboarding-amplifier") {
+      if (!["pro","build"].includes(regimeV1(ws))) throw new HttpError(402,"L’amélioration de ton idée est réservée à Bingoo Pro et Build.");
+      return json(await amplifier(ws));
+    }
+    return json(await decouvrir(ws,b.mode,b.idee));
+  }
   if (name === "onboarding-mini") {
     const { ws } = await requireMember(req,b.workspace_id);
     const { miniAnalyse } = await import("../_shared/onboarding-mini-route.ts");
