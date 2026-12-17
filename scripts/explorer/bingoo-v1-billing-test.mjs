@@ -20,9 +20,22 @@ assert.equal(await apply(r.token,'2026-12-17T11:00:00Z',{...state,plan_status:'c
 assert.equal(await apply(r.token,'2026-12-17T12:01:00Z',{...state,plan_status:'past_due'}),true);
 assert.equal((await db.query("select plan_status from workspaces")).rows[0].plan_status,'past_due');
 await assert.rejects(reserve('bingoo_build'));
+const mark=async(event,customer,subscription,hold)=>(await db.query("select bingoo_v1_mark_risk($1,$2,$3,$4,$5,$6,$7) as ok",[ws,r.token,event,customer,subscription,'charge.refunded',hold])).rows[0].ok;
+await apply(r.token,'2026-12-17T12:02:00Z',state);
+assert.equal(await mark('evt_partial','cus_a','sub_a',false),true);
+assert.equal((await db.query("select plan_status from workspaces")).rows[0].plan_status,'active');
+assert.equal(await mark('evt_wrong','cus_wrong','sub_a',true),false);
+assert.equal(await mark('evt_full','cus_a','sub_a',true),true);
+assert.equal(await mark('evt_full','cus_a','sub_a',true),false);
+assert.equal((await db.query("select plan_status from workspaces")).rows[0].plan_status,'paused');
+assert.equal(await apply(r.token,'2026-12-17T12:03:00Z',state),true);
+assert.equal((await db.query("select plan_status from workspaces")).rows[0].plan_status,'paused');
 await db.exec('set role authenticated');
 await assert.rejects(db.query("select * from bingoo_v1_checkout"));
+await assert.rejects(db.query("select * from bingoo_v1_risk"));
+await assert.rejects(mark('evt_client','cus_a','sub_a',true));
 await assert.rejects(reserve('bingoo_pro'));
 await db.exec('reset role');
 await db.close();
 console.log('Bingoo V1 billing SQL: private reservation, idempotency, stale events, wrong customer, payment refusal OK');
+
