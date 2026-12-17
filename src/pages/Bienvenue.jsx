@@ -225,8 +225,8 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
     !creation && page === "offres" ? (draft.intent === "publicites" ? "Débloque les publicités des SaaS." : "Débloque les données de ton marché.") : info[1];
   return <div className="v7-onboarding v1-onboarding" ref={scroll}>
     <div className="v7-sky" aria-hidden="true"/>
-    <header className="v7-header"><div className="v7-header-inner">
-      <div className="v7-brand"><Logo height={36}/> Bingoo!</div>
+    <header className="v7-header v1-parcours-header"><div className="v7-header-inner">
+      <div className="v7-brand"><Logo height={36}/></div>
       <div className="v7-progress">
         <span>{info[0]} · {index + 1}/{stages.length}</span>
         <div role="progressbar" aria-label="Progression" aria-valuenow={index+1} aria-valuemin={0} aria-valuemax={stages.length}><i style={{width: ((index+1)/stages.length*100)+"%"}}/></div>
