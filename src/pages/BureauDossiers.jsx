@@ -20,7 +20,9 @@ export default function BureauDossiers({ workspace, plan, fond, debutant, projet
   const { ws } = useWs();
   const draft = ws?.profile?.onboarding_v1?.version === 1 ? normaliserBrouillon(ws.profile.onboarding_v1) : null;
   const paid = (planV1(ws) === "legacy" ? estPayant(ws) : ["pro","build"].includes(planV1(ws)));
-  const reprendre = paid && draft && ["idee", "validation"].includes(draft.intent);
+  const reprendre = paid && draft && ["idee", "validation","tendances","idee_personnelle"].includes(draft.intent);
+  const [amplification,setAmplification]=useState(null), [amplifie,setAmplifie]=useState(false), [ampliErreur,setAmpliErreur]=useState("");
+  const amplifier=async()=>{setAmplifie(true);setAmpliErreur("");try{const r=await fn("v/onboarding-amplifier",{workspace_id:workspace});if(!r?.concept||!r?.analyse)throw Error("Analyse incomplète.");setAmplification(r);}catch(e){setAmpliErreur(e?.message||"Analyse indisponible. Réessaie.");}finally{setAmplifie(false);}};
   const [droits, setDroits] = useState(null);
   const [droitsErreur, setDroitsErreur] = useState(false);
   useEffect(() => {
@@ -108,9 +110,10 @@ export default function BureauDossiers({ workspace, plan, fond, debutant, projet
       {reprendre && rows?.length === 0 && <section className={panneau}>
         <p className="text-sm font-semibold text-[#1765E8]">Ton projet préparé dans l'onboarding</p>
         <h2 className="mt-2 text-[23px] font-semibold">{draft.projectName || "Mon futur business"}</h2>
-        <p className="mt-1 text-[15px] text-slate-600">Objectif : {draft.goal.toLocaleString("fr-FR")} €/mois · {draft.category || "Tous les domaines"}</p>
-        <DossierProjet workspace={workspace} origine="explorer" reference={draft.projectName || "Mon projet"} concept={resumeProjet(draft)}
-          onSaved={dossierId => { try { sessionStorage.setItem(cle, dossierId); } catch { /* sélection facultative */ } nav("/explorer/connecteur?dossier=" + encodeURIComponent(dossierId)); }} />
+        {!["tendances","idee_personnelle"].includes(draft.intent)&&<p className="mt-1 text-[15px] text-slate-600">Objectif : {draft.goal.toLocaleString("fr-FR")} €/mois · {draft.category || "Tous les domaines"}</p>}
+        {draft.intent==="idee_personnelle"&&<div className="my-4 space-y-3 rounded-xl bg-blue-50 p-4"><h3 className="font-semibold">Ton idée améliorée par Bingoo</h3><p className="text-sm">{draft.idea}</p>{amplification?<><p className="whitespace-pre-wrap">{amplification.analyse}</p><p className="font-semibold">{amplification.concept}</p></>:<button className={action} disabled={amplifie} onClick={amplifier}>{amplifie?"Analyse en cours…":"Améliorer mon idée avec Bingoo"}</button>}{ampliErreur&&<p role="alert">{ampliErreur}</p>}</div>}
+        {(draft.intent!=="idee_personnelle"||amplification)&&<DossierProjet key={amplification?.concept||"initial"} initialDetails={amplification} workspace={workspace} origine="explorer" reference={draft.projectName || "Mon projet"} concept={amplification?resumeProjet(draft)+"\n\nConcept amélioré : "+amplification.concept+"\n"+amplification.analyse:resumeProjet(draft)}
+          onSaved={dossierId => { try { sessionStorage.setItem(cle, dossierId); } catch { /* sélection facultative */ } nav("/explorer/connecteur?dossier=" + encodeURIComponent(dossierId)); }} />}
       </section>}
       {erreur ? <div role="alert" className={panneau}>Lecture des dossiers impossible. <button className="font-semibold underline" onClick={() => setEssai(essai + 1)}>Réessayer</button></div>
         : !rows ? <p role="status" className={panneau}>Chargement des dossiers…</p>
