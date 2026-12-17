@@ -17,6 +17,9 @@ import {
 } from "../lib/onboardingV1";
 import "./Bienvenue.css";
 
+const CACHE_VITRINE_MS=10*60*1000;
+function lireCacheVitrine(key){try{const entry=JSON.parse(sessionStorage.getItem(key)||"null");if(entry&&Number.isFinite(entry.at)&&entry.at<=Date.now()&&Date.now()-entry.at<CACHE_VITRINE_MS)return entry.data;}catch{}return null;}
+function ecrireCacheVitrine(key,data){try{sessionStorage.setItem(key,JSON.stringify({at:Date.now(),data}));}catch{}}
 const format = value => new Intl.NumberFormat("fr-FR").format(value);
 const eur = value => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(value);
 const icons = [Compass, TrendingUp, Rocket];
@@ -119,8 +122,8 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
   const [draft, setDraft] = useState(() => normaliserBrouillon(initial));
   const [page, setPage] = useState(initialPage || "intention");
   const [categories, setCategories] = useState([]);
-  const [globalCount,setGlobalCount] = useState(null);
-  const [vitrine,setVitrine] = useState([]);
+  const [globalCount,setGlobalCount] = useState(()=>lireCompteurCatalogue(lireCacheVitrine("bingoo-count-v2")));
+  const [vitrine,setVitrine] = useState(()=>workspaceId?lireVitrine(lireCacheVitrine("bingoo-vitrine-v2:"+workspaceId)):[]);
   const [preview, setPreview] = useState({ key: "", data: null, error: false });
   const [retry, setRetry] = useState(0);
   const [selection,setSelection] = useState({key:"",data:null,error:false});
@@ -187,13 +190,25 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
   useEffect(() => { scroll.current?.scrollTo(0,0); heading.current?.focus({preventScroll:true}); }, [page]);
   useEffect(()=>{
     let active=true;
-    supabase.rpc("saas_compte_public").then(({data,error})=>{if(active&&!error)setGlobalCount(lireCompteurCatalogue(data));}).catch(()=>{});
+    supabase.rpc("saas_compte_public").then(({data,error})=>{if(active&&!error){const n=lireCompteurCatalogue(data);if(n!==null){setGlobalCount(n);ecrireCacheVitrine("bingoo-count-v2",n);}}}).catch(()=>{});
     return()=>{active=false;};
   },[]);
   useEffect(()=>{
     if(!workspaceId)return;
     let active=true;
-    supabase.rpc("onboarding_vitrine_v1",{ws:workspaceId}).then(({data,error})=>{if(active&&!error)setVitrine(lireVitrine(data));}).catch(()=>{});
+    const key="bingoo-vitrine-v2:"+workspaceId;
+    const cache=lireCacheVitrine(key);
+    setVitrine(lireVitrine(cache));
+    // Les cinq exemples ne sont pas personnalisés. Le cache est scoped à cet
+    // espace, l'app vérifie toujours l'appartenance côté serveur au rafraîchissement.
+    (async()=>{
+      let result=await supabase.rpc("onboarding_vitrine_v2",{ws:workspaceId});
+      // Déploiement progressif : l'ancien RPC reste compatible.
+      if(result.error?.code==="PGRST202"||result.error?.code==="42883")result=await supabase.rpc("onboarding_vitrine_v1",{ws:workspaceId});
+      if(!active||result.error)return;
+      const cartes=lireVitrine(result.data);
+      if(cartes.length){setVitrine(cartes);ecrireCacheVitrine(key,{cartes});}
+    })().catch(()=>{});
     return()=>{active=false;};
   },[workspaceId]);
   const cleDecouverte=draft.intent==="tendances"?"tendances":draft.idea.trim();
@@ -206,7 +221,10 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
   const params = requeteApercu(draft, workspaceId);
   const previewKey = JSON.stringify(params);
   useEffect(() => {
-    if (!workspaceId) return;
+    // L’accueil utilise uniquement la vitrine et le compteur public ; la sélection
+    // finale calcule déjà son propre total. Ne lance pas un agrégat doublon.
+    if (!workspaceId || !(["ambition","marche"].includes(page)||(!creation&&page==="opportunites"))) return;
+    if(preview.key===previewKey&&preview.data&&!preview.error)return;
     let active = true;
     const timer = setTimeout(async () => {
       try {
@@ -219,7 +237,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
       }
     }, 250);
     return () => { active = false; clearTimeout(timer); };
-  }, [workspaceId, previewKey, retry]);
+  }, [workspaceId, previewKey, retry, page]);
   useEffect(()=>{
     if(!workspaceId||!creation||page!=="opportunites")return;
     let active=true;
