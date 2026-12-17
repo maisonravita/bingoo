@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import AffichesSaas from "../components/AffichesSaas";
 import Logo from "../components/Logo";
+import CielNuit from "../components/CielNuit";
 import GrilleOffres from "../components/GrilleOffres";
 import { CLE_DEPART_V7, CLE_CHAT_VISITEUR, intentionV7, preparerEntreeV7, enregistrerEntreeV7, VERS_EXPLORER, CLE_INSCRIPTION_V1, VERS_INSCRIPTION_V1, preparerInscriptionV1 } from "../lib/entreeV7";
 
@@ -87,12 +88,8 @@ export default function MingooVisiteur() {
   const placeholder = choix === "adresse" ? "Ex. redak.io" : choix === "inspiration" ? "Ex. Des idées pour les indépendants…" : "Décris ton idée ou colle le lien d’un SaaS…";
   const action = modeEntree === "adresse" ? "Voir la fiche" : modeEntree === "inspiration" ? (saisie.trim() ? "Trouver des idées" : "Découvrir les idées") : "Commencer";
   return (
-    <div className="bingoo-sky-page relative isolate min-h-screen text-[#0B1B33]">
-      <style>{`@keyframes bingooContinuousSky { from { transform: translate3d(-4%, -2%, 0) scale(1.13); } to { transform: translate3d(4%, 2%, 0) scale(1.13); } } .bingoo-continuous-sky { animation: bingooContinuousSky 32s ease-in-out infinite alternate; } @media (prefers-reduced-motion: reduce) { .bingoo-continuous-sky { animation: none; } }`}</style>
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[#1765A9]">
-        <div className="bingoo-continuous-sky absolute inset-0" style={{background:"url(/accueil/ciel-v7.webp) center / cover no-repeat"}} />
-        <div className="absolute inset-0" style={{background:"linear-gradient(180deg,rgba(11,27,51,.42),rgba(11,27,51,.25) 45%,rgba(246,250,255,.55))"}} />
-      </div>
+    <div className="bingoo-sky-page bingoo-night-page relative isolate min-h-screen text-[#0B1B33]">
+      <CielNuit />
       <main className="mx-auto max-w-[1440px] px-3 pt-3 sm:px-5 sm:pt-5">
         <section className="relative text-white">
           <header className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-x-3 gap-y-3 px-4 py-4 sm:px-8 sm:py-5">
@@ -113,7 +110,7 @@ export default function MingooVisiteur() {
               Crée ta version d’un <span>business qui marche déjà.</span>
             </h1>
             <p className="mx-auto mt-5 max-w-[1060px] text-[16px] leading-[1.6] text-white sm:mt-6 sm:text-[19px]">Trouve ton idée, crée ton SaaS avec l’IA ou confie-le à Bingoo, puis prépare tes pubs.</p>
-            <button type="button" disabled={occupe} onClick={() => lancer(() => connexion("signup"))} className="mt-8 inline-flex min-h-14 items-center justify-center gap-3 rounded-full bg-[#0B1B33] px-8 py-4 text-lg font-semibold text-white shadow-xl transition hover:bg-[#243D5E] disabled:opacity-60">Commencer gratuitement <Ico d={I.fleche} /></button>
+            <button type="button" disabled={occupe} onClick={() => lancer(() => connexion("signup"))} className="bingoo-night-cta mt-8 inline-flex min-h-14 items-center justify-center gap-3 rounded-full bg-[#0B1B33] px-8 py-4 text-lg font-semibold text-white shadow-xl transition hover:bg-[#243D5E] disabled:opacity-60">Commencer gratuitement <Ico d={I.fleche} /></button>
             {erreur && <p role="alert" className="mt-3 rounded-xl bg-white px-4 py-2 text-[14px] text-red-800">{erreur}</p>}
             <p className="mt-3 rounded-xl bg-[#0B1B33]/35 px-3 py-1.5 text-[13px] text-white">Découvre les business avec un compte gratuit.</p>
 
