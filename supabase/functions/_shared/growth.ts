@@ -1,5 +1,5 @@
 // Croissance : préchauffage, boîte mail, équipe, CRM, agenda, abonnements Stripe.
-import { webhookV1 } from "./bingoo-v1-billing.ts";
+import { webhookV1, webhookRiskV1 } from "./bingoo-v1-billing.ts";
 import nodemailer from "npm:nodemailer@6.9.16";
 import { HttpError } from "./http.ts";
 import { admin, alerteJean, CREDITS_PRO_MOIS, env, log, PACKS, PERIODES, periodesDe, PLANS, PRIX_TTC, VENTE, VENTE_AVANT, EMAIL_ETUDIANT, type Prospect, type Workspace } from "./core.ts";
@@ -547,6 +547,8 @@ export async function stripeWebhook(req: Request) {
   const raw = await req.text();
   await verifyStripe(raw, req.headers.get("stripe-signature") ?? "");
   const ev = JSON.parse(raw);
+  const risque=await webhookRiskV1(ev);
+  if(risque!==null)return risque;
   const o = ev.data?.object ?? {};
   const wsId = o.metadata?.workspace_id ?? o.subscription_details?.metadata?.workspace_id ?? "";
   const byCustomer = async () => (await admin.from("workspaces").select("id").eq("stripe_customer", String(o.customer ?? "")).maybeSingle()).data?.id ?? "";
@@ -762,4 +764,5 @@ async function configurationPortail() {
   const c = await stripe("/billing_portal/configurations", { "metadata[bingoo]": "sans-resiliation", "features[payment_method_update][enabled]": "true", "features[invoice_history][enabled]": "true", "features[customer_update][enabled]": "true", "features[customer_update][allowed_updates][0]": "email", "features[customer_update][allowed_updates][1]": "address", "features[customer_update][allowed_updates][2]": "tax_id", "features[subscription_cancel][enabled]": "false", "business_profile[headline]": "Bingoo! : factures et moyen de paiement" });
   return c.id;
 }
+
 
