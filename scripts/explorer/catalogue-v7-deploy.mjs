@@ -93,6 +93,10 @@ const [selectionClickDroits]=await sql(`select
  not has_table_privilege('authenticated','public.onboarding_saas_previews','select,insert,update,delete') as table_privee;`);
 if(!selectionClickDroits?.anon_refuse||!selectionClickDroits?.membre_autorise||!selectionClickDroits?.table_privee)throw Error("Droits de la sélection au clic incorrects.");
 console.log("Sélection au clic : droits vérifiés.");
+const [mini]=await sql("select to_regclass('public.onboarding_mini_analyses') is not null as installee;");
+if(!mini?.installee)await sql(await readFile(new URL("../../supabase/migrations/20261217160000_onboarding_mini_analyse.sql",import.meta.url),"utf8"));
+const [miniDroits]=await sql("select relrowsecurity as rls, not has_table_privilege('authenticated',oid,'select,insert,update,delete') as membre_refuse, not has_table_privilege('anon',oid,'select,insert,update,delete') as anon_refuse, has_table_privilege('service_role',oid,'select,insert,update') as serveur from pg_class where oid='public.onboarding_mini_analyses'::regclass;");
+if(!miniDroits?.rls||!miniDroits?.membre_refuse||!miniDroits?.anon_refuse||!miniDroits?.serveur)throw Error("Droits mini-analyse incorrects.");
 // Vérifier l'ancienne vue avant de reproduire son seul prédicat d'accès dans l'index privé.
 const [rapide]=await sql("select to_regclass('public.explorer_catalogue_v7_index') is not null as installee,pg_get_viewdef('public.saas_liste'::regclass,true) as definition;");
 if(!rapide.installee){
@@ -159,5 +163,6 @@ if(cron?.presente){
  const jobs=await sql("select jobname,active,schedule from cron.job where jobname ilike '%trustmrr%'");
  console.log("Tâches TrustMRR :",JSON.stringify(jobs));
 }
+
 
 
