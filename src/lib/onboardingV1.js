@@ -73,8 +73,42 @@ export function nombreClients(goal, price) {
   return Number.isFinite(Number(goal)) && Number(price) > 0 && Number.isFinite(Number(price))
     ? Math.ceil(Number(goal) / Number(price)) : null;
 }
+// Suggestions locales : aucune marque, aucun contenu privé ni appel IA payant.
+const identite = v => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
+const univers = c => {
+  const cat = String(c?.categorie??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+  if(/restaur|commerc|retail|boutique|vente|crm/.test(cat))return {racines:["Taveli","Serveli","Comely","Mercavi"],pistes:["Raccourcir les actions quotidiennes sur mobile.","Simplifier la prise en main pour un petit commerce ou une équipe."]};
+  if(/marketing|seo|reseau|publicit/.test(cat))return {racines:["Viseli","Promavi","Campeli","Audelia"],pistes:["Réduire le temps nécessaire pour lancer une première campagne ou analyse.","Présenter les résultats et les prochaines actions de façon claire."]};
+  if(/gestion|productiv|projet/.test(cat))return {racines:["Ordelia","Planavi","Teskeli","Flovena"],pistes:["Réduire le nombre d’étapes pour organiser le travail.","Rendre les informations essentielles accessibles depuis un tableau clair."]};
+  if(/donnee|analytic|data|analyse/.test(cat))return {racines:["Dateli","Clarevi","Mesovia","Indiceli"],pistes:["Rendre les indicateurs faciles à comprendre et à exporter.","Proposer une configuration simple avec un premier résultat rapide."]};
+  return {racines:["Nuvéli","Alvori","Veluni","Lumavi"],pistes:["Simplifier le parcours jusqu’au premier résultat utile.","Tester les fonctions essentielles avec la clientèle visée avant d’ajouter des options."]};
+};
+export function proposerNomProjet(source) {
+  if(!source)return "";
+  const {racines}=univers(source), suffixes=["o","a","is","um","ia","eo","ys","on"];
+  const seed=Array.from(source.domaine||source.nom||"").reduce((n,c)=>(Math.imul(n,31)+c.charCodeAt(0))>>>0,0);
+  const marque=identite(source.nom), domaine=identite(String(source.domaine||"").split(".")[0]);
+  for(let i=0;i<32;i++){
+    const nom=racines[(seed+i)%racines.length]+suffixes[(Math.floor(seed/racines.length)+Math.floor(i/racines.length))%suffixes.length];
+    const cle=identite(nom);
+    if(![marque,domaine].some(x=>x.length>=3&&(cle.includes(x)||x.includes(cle))))return nom;
+  }
+  return "Projet "+(seed%10000).toString().padStart(4,"0");
+}
+export function pistesProjet(source) {
+  if(!source)return [];
+  return [...univers(source).pistes, "Concevoir une identité visuelle et une interface originales, puis valider les améliorations auprès des utilisateurs."];
+}
+export function preparerProjet(raw, source) {
+  const carte=lireCarteSaas(source);
+  if(!carte)return normaliserBrouillon(raw);
+  const precedent=normaliserBrouillon(raw), meme=precedent.inspiration?.domaine===carte.domaine;
+  return normaliserBrouillon({...precedent,inspiration:carte,projectName:meme?precedent.projectName:proposerNomProjet(carte),clientele:carte.pour_qui||(meme?precedent.clientele:""),difference:meme?precedent.difference:""});
+}
+
 export function normaliserBrouillon(raw = {}) {
   raw = raw && typeof raw === "object" ? raw : {};
+  const inspiration=lireCarteSaas(raw.inspiration);
   return {
     version: 1,
     intent: INTENTIONS.some(x => x.id === raw.intent) ? raw.intent : "",
@@ -83,9 +117,9 @@ export function normaliserBrouillon(raw = {}) {
     category: text(raw.category, 60),
     strategy: STRATEGIES.some(x => x.id === raw.strategy) ? raw.strategy : "prouve",
     idea: text(raw.idea, 400),
-    projectName: text(raw.projectName, 100),
-    inspiration: lireCarteSaas(raw.inspiration),
-    clientele: text(raw.clientele,180),
+    projectName: text(raw.projectName, 100)||proposerNomProjet(inspiration),
+    inspiration,
+    clientele: inspiration?.pour_qui||text(raw.clientele,180),
     difference: text(raw.difference,280),
     selectedPlan: OFFRES_V1.some(x => x.key === raw.selectedPlan) ? raw.selectedPlan : null,
   };
@@ -121,7 +155,8 @@ export function resumeProjet(raw) {
     d.projectName && "Nom du projet : " + d.projectName,
     d.inspiration && "Entreprise d’inspiration : " + d.inspiration.nom + " (" + d.inspiration.domaine + "). Concept public : " + d.inspiration.fait,
     d.clientele && "Ma clientèle : " + d.clientele,
-    d.difference && "Ma différenciation : " + d.difference,
+    !d.inspiration && d.difference && "Ma différenciation : " + d.difference,
+    d.inspiration && "Pistes d’amélioration à valider : " + pistesProjet(d.inspiration).join(" "),
     d.idea && "Mon idée : " + d.idea,
     d.category && "Marché : " + d.category,
     "Objectif de chiffre d’affaires mensuel : " + d.goal + " € (objectif, non garanti).",
