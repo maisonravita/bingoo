@@ -93,3 +93,32 @@ test("vitrine limitée et compteur global distinct du total filtré", () => {
  assert.match(resumeProjet(draft),/Gère les réservations de tables/); assert.match(resumeProjet(draft),/Pistes d’amélioration à valider/); assert.doesNotMatch(resumeProjet(draft),/Ma différenciation/);
  assert.equal(pistesProjet(source).length,3);
  });
+
+
+import { appliquerMiniAnalyse, lireMiniAnalyse } from "../src/lib/onboardingV1.js";
+import { carteReservee, donneesMini, secoursMini, nettoyerMini, promptMini } from "../supabase/functions/_shared/onboarding-mini.mjs";
+import { autoriseRouteV1 } from "../supabase/functions/_shared/bingoo-v1-access.mjs";
+test("mini-analyse limitée aux deux cartes réservées, jamais aux autres données",()=>{
+ const a={domaine:"a.test",nom:"A",revenu_30j:3000,verifie_at:"2026-12-17T00:00:00Z",fait:"Slogan",pour_qui:""};
+ const b={...a,domaine:"b.test"}, c={...a,domaine:"c.test"};
+ assert.equal(carteReservee({version:3,verrouille:false,cartes:[a,b]},"a.test"),null);
+ assert.equal(carteReservee({version:3,verrouille:true,cartes:[a,b,c]},"c.test"),null);
+ assert.deepEqual(carteReservee({version:3,verrouille:true,cartes:[a,b]},"a.test"),a);
+ const facts=donneesMini(a,{probleme:"Gère des flux CRM",prix:"privé"},{cible:"B2B",succes:"privé"});
+ assert.equal(secoursMini("a.test",facts).clientele,"Entreprises et professionnels");
+ assert.equal(secoursMini("a.test",facts).resume,"Gère des flux CRM");
+ assert.doesNotMatch(promptMini(facts),/privé/);
+ const m=nettoyerMini("a.test",{resume:"Gère les flux CRM",concept:"Gestion des processus CRM",clientele:"Équipes commerciales",pistes:["Tester un tableau de suivi"],secret:"non"},facts);
+ assert.equal(m.clientele_inferree,true);
+ assert.equal("secret" in m,false);
+ assert.equal(nettoyerMini("a.test",{resume:"incomplet"},facts),null);
+ const d=preparerProjet({},a);
+ assert.equal(appliquerMiniAnalyse(d,m).clientele,"Équipes commerciales");
+ assert.equal(appliquerMiniAnalyse({...d,clientele:"Ma cible"},m).clientele,"Ma cible");
+ assert.equal(appliquerMiniAnalyse(preparerProjet(d,b),m).miniAnalyse,null);
+ assert.equal(lireMiniAnalyse(m,"b.test"),null);
+ assert.match(resumeProjet(appliquerMiniAnalyse(d,m)),/Gestion des processus CRM/);
+ assert.equal(preparerProjet(appliquerMiniAnalyse(d,m),b).miniAnalyse,null);
+ assert.equal(autoriseRouteV1("free","/functions/v1/v/onboarding-mini"),true);
+ assert.equal(autoriseRouteV1("free","/functions/v1/v/explorer-fiche"),false);
+});
