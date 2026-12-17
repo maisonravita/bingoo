@@ -32,8 +32,50 @@ async function limiter(ws:string,kind:string,max:number){
  const reserve=await admin.from("activity").insert({workspace_id:ws,kind,summary:"Recherche onboarding"});
  if(reserve.error)throw new HttpError(503,"Impossible de préparer la recherche.");
 }
+// Tirage côté serveur : la liste complète n'est jamais transmise au navigateur.
+const exclusionTendances=/(onlyfans|nsfw|porn|xxx|adult|escort|erotic|érotique|sexe|\bsex\b|casino|betting|paris sportifs|compagnon|companion|romantasy|girlfriend|soulmate)/i;
+async function tendancesAleatoires(){
+ const possibles=new Map<string,NonNullable<ReturnType<typeof carte>>>();
+ const maintenant=new Date().toISOString();
+ const taille=500;
+ for(let debut=0;;debut+=taille){
+   const {data,error}=await admin.from("explorer_reussites_v2")
+     .select("domaine,nom,categorie,pays,fait,pour_qui,tags,revenu_30j,croissance_30j,verifie_at")
+     .gte("revenu_30j",500).lte("verifie_at",maintenant).not("croissance_30j","like","-%")
+     .order("domaine").range(debut,debut+taille-1);
+   if(error)throw new HttpError(503,"Tendances indisponibles pour le moment.");
+   for(const l of data??[]){
+     const g=typeof l.croissance_30j==="string"&&/^[+-]?\d+(\.\d+)?%$/.test(l.croissance_30j)?Number(l.croissance_30j.slice(0,-1)):NaN;
+     if(!Number.isFinite(g)||g<10||g>500||exclusionTendances.test([l.nom,l.domaine,l.fait,l.pour_qui,...(l.tags??[])].join(" ")))continue;
+     const c=carte({...l,g});
+     if(c&&!possibles.has(c.domaine))possibles.set(c.domaine,c);
+   }
+   if((data??[]).length<taille)break;
+ }
+ const candidats=[...possibles.values()];
+ // Fisher-Yates : échantillon uniforme, sans doublons.
+ for(let i=candidats.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[candidats[i],candidats[j]]=[candidats[j],candidats[i]];}
+ const cartes:NonNullable<ReturnType<typeof carte>>[]=[];
+ // Enrichir uniquement un petit lot tiré au hasard et écarter les revenus suspects.
+ for(let i=0;i<candidats.length&&cartes.length<5;i+=20){
+   const lot=candidats.slice(i,i+20);
+   const {data,error}=await admin.from("saas").select("domaine,revenu_suspect,vignette_sombre,image,capture:trustmrr->captures->0->>url").in("domaine",lot.map(c=>c.domaine));
+   if(error)throw new HttpError(503,"Vérification des tendances indisponible.");
+   for(const c of lot){
+     const fiches=(data??[]).filter(s=>s.domaine===c.domaine);
+     if(fiches.some(s=>s.revenu_suspect))continue;
+     const s=fiches[0];
+     const vignette=s?.vignette_sombre?(s.image!==s.capture?s.image:null):(s?.capture??s?.image??null);
+     const finale=carte({...c,vignette});
+     if(finale)cartes.push(finale);
+     if(cartes.length===5)break;
+   }
+ }
+ return {cartes};
+}
 export async function decouvrir(ws:Workspace,mode:unknown,idee:unknown){
  if(mode!=="tendances"&&mode!=="idee")throw new HttpError(400,"Mode invalide.");
+ if(mode==="tendances")return await tendancesAleatoires();
  let lignes:any[]=[];
  const termes=mode==="idee"?mots(court(idee,400)):[];
  if(mode==="idee"){
@@ -44,9 +86,6 @@ export async function decouvrir(ws:Workspace,mode:unknown,idee:unknown){
    const requetes=[...new Set([termes.slice(0,8).join(" "),...termes.filter(t=>Object.values(synonymes).flat().includes(t)).slice(0,3)])].filter(Boolean);
    const reponses=await Promise.all(requetes.map(accueil));
    lignes=reponses.flatMap(r=>Array.isArray(r?.pour_toi)?r.pour_toi:[]);
- }else{
-   const r=await accueil(null);
-   lignes=Array.isArray(r?.lignes)?r.lignes:[];
  }
  // Les RPC historiques d’accueil n’incluent pas toujours la date de vérification individuelle.
  const domaines=[...new Set(lignes.map(l=>court(l?.domaine,120)).filter(Boolean))].slice(0,200);
@@ -59,7 +98,7 @@ export async function decouvrir(ws:Workspace,mode:unknown,idee:unknown){
  for(const l of lignes){const c=carte(l);if(c&&!uniques.has(c.domaine))uniques.set(c.domaine,c);}
  const score=(c:NonNullable<ReturnType<typeof carte>>)=>termes.reduce((n,t)=>n+(normal([c.nom,c.fait,c.pour_qui,c.categorie].join(" ")).includes(t)?1:0),0);
  const cartes=[...uniques.values()];
- return {cartes:mode==="tendances"?cartes.filter(c=>c.revenu_30j>=500&&c.g!==null&&c.g>=10&&c.g<=500).sort((a,b)=>(b.g??0)-(a.g??0)||b.revenu_30j-a.revenu_30j).slice(0,5):cartes.filter(c=>score(c)>0).sort((a,b)=>score(b)-score(a)||b.revenu_30j-a.revenu_30j).slice(0,2)};
+ return {cartes:cartes.filter(c=>score(c)>0).sort((a,b)=>score(b)-score(a)||b.revenu_30j-a.revenu_30j).slice(0,2)};
 }
 export async function amplifier(ws:Workspace){
  if(!["pro","build"].includes(regimeV1(ws)))throw new HttpError(402,"Abonnement requis.");
