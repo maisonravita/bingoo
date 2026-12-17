@@ -393,3 +393,24 @@
 
 /* En-tête du parcours : le ciel global reste visible, sans bande blanche. */
 .v1-onboarding .v1-parcours-header{background:transparent;border-bottom:0;backdrop-filter:blur(14px)}
+
+
+/* Éclairs graphiques dans le ciel : décor uniquement, sans flash ni interaction. */
+.v1-onboarding .v7-sky { pointer-events:none; }
+.v1-onboarding .v7-sky::before,
+.v1-onboarding .v7-sky::after {
+  content:"";
+  position:absolute;
+  width:clamp(68px,9vw,162px);
+  height:clamp(132px,19vw,300px);
+  background:linear-gradient(155deg,#fff 8%,#e9f8ff 48%,#7cbaff 100%);
+  clip-path:polygon(55% 0,95% 0,48% 42%,76% 42%,7% 100%,34% 55%,5% 55%);
+  opacity:.46;
+  pointer-events:none;
+}
+.v1-onboarding .v7-sky::before { left:12%;top:23%;transform:rotate(12deg); }
+.v1-onboarding .v7-sky::after { right:10%;bottom:16%;transform:rotate(-13deg);opacity:.37; }
+@media(max-width:760px){
+  .v1-onboarding .v7-sky::before { left:9%;top:19%;opacity:.27; }
+  .v1-onboarding .v7-sky::after { right:8%;bottom:15%;opacity:.24; }
+}
