@@ -27,3 +27,7 @@ assert.equal(autoriseRouteV1('build','/functions/v1/r/saas-construire'),false,'c
 assert.equal(autoriseRouteV1('legacy','/functions/v1/r/saas-construire'),true);
 assert.equal(autoriseRouteV1('free','/functions/v1/v/explorer-apercu/evil'),false);
 console.log('Droits V1 côté Edge et affichage : Free, Pro, Build, héritage, routes directes et impayés OK');
+
+for(const route of ['billing-v1-offers','billing-v1-checkout','billing-v1-portal']){
+  assert.equal(autoriseRouteV1('free','/functions/v1/k/'+route),true);
+}
