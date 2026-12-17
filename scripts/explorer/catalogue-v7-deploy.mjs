@@ -121,7 +121,7 @@ if(!v1Controle || Object.values(v1Controle).some(x=>x!==true)) throw Error("Cont
 console.log("Bingoo V1 : journal privé et RPC contrôlées.");
 // Installer la réservation Stripe avant le code de facturation; aucun encaissement
 // n'est autorisé par cette migration (l'ouverture reste un choix de configuration).
-const [billingV1]=await sql("select to_regclass('public.bingoo_v1_checkout') is not null and to_regprocedure('public.bingoo_v1_reserve_checkout(uuid,text)') is not null and to_regprocedure('public.bingoo_v1_apply_subscription(uuid,uuid,timestamptz,jsonb)') is not null as installee;");
+const [billingV1]=await sql("select to_regclass('public.bingoo_v1_checkout') is not null and to_regclass('public.bingoo_v1_risk') is not null and to_regprocedure('public.bingoo_v1_mark_risk(uuid,uuid,text,text,text,text,boolean)') is not null and to_regprocedure('public.bingoo_v1_reserve_checkout(uuid,text)') is not null and to_regprocedure('public.bingoo_v1_apply_subscription(uuid,uuid,timestamptz,jsonb)') is not null as installee;");
 if(!billingV1?.installee){
  const migration=await readFile(new URL("../../supabase/migrations/20261217120000_bingoo_v1_billing.sql",import.meta.url),"utf8");
  await sql(migration);
@@ -135,7 +135,12 @@ const [billingControle]=await sql(`select
  not has_function_privilege('anon','public.bingoo_v1_apply_subscription(uuid,uuid,timestamptz,jsonb)','execute') statut_anon_refuse,
  not has_function_privilege('authenticated','public.bingoo_v1_apply_subscription(uuid,uuid,timestamptz,jsonb)','execute') statut_membre_refuse,
  has_function_privilege('service_role','public.bingoo_v1_reserve_checkout(uuid,text)','execute') reservation_serveur,
- has_function_privilege('service_role','public.bingoo_v1_apply_subscription(uuid,uuid,timestamptz,jsonb)','execute') statut_serveur
+ has_function_privilege('service_role','public.bingoo_v1_apply_subscription(uuid,uuid,timestamptz,jsonb)','execute') statut_serveur,
+ not has_table_privilege('authenticated','public.bingoo_v1_risk','select,insert,update,delete') risque_membre_refuse,
+ not has_table_privilege('anon','public.bingoo_v1_risk','select,insert,update,delete') risque_anon_refuse,
+ not has_function_privilege('authenticated','public.bingoo_v1_mark_risk(uuid,uuid,text,text,text,text,boolean)','execute') risque_rpc_membre_refuse,
+ not has_function_privilege('anon','public.bingoo_v1_mark_risk(uuid,uuid,text,text,text,text,boolean)','execute') risque_rpc_anon_refuse,
+ has_function_privilege('service_role','public.bingoo_v1_mark_risk(uuid,uuid,text,text,text,text,boolean)','execute') risque_serveur
  from pg_class c where c.oid='public.bingoo_v1_checkout'::regclass;`);
 if(!billingControle || Object.values(billingControle).some(x=>x!==true))throw Error("Contrôle des accès à la facturation V1 en échec.");
 console.log("Facturation V1 : réservation et statut privés contrôlés.");
@@ -180,6 +185,7 @@ if(cron?.presente){
  const jobs=await sql("select jobname,active,schedule from cron.job where jobname ilike '%trustmrr%'");
  console.log("Tâches TrustMRR :",JSON.stringify(jobs));
 }
+
 
 
 
