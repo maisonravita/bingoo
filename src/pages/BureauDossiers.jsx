@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useWs } from "../lib/ws";
 import { estPayant } from "../lib/formules";
+import { planV1 } from "../lib/bingooV1Access.js";
 import { normaliserBrouillon, resumeProjet } from "../lib/onboardingV1";
 import DossierProjet from "../components/DossierProjet";
 import { fn, supabase } from "../lib/supabase";
@@ -18,8 +19,19 @@ export default function BureauDossiers({ workspace, plan, fond, debutant, projet
   const nav = useNavigate();
   const { ws } = useWs();
   const draft = ws?.profile?.onboarding_v1?.version === 1 ? normaliserBrouillon(ws.profile.onboarding_v1) : null;
-  const paid = estPayant(ws) || (["bingoo_pro", "bingoo_build"].includes(ws?.plan) && ["active", "trialing", "past_due"].includes(ws?.plan_status));
+  const paid = (planV1(ws) === "legacy" ? estPayant(ws) : ["pro","build"].includes(planV1(ws)));
   const reprendre = paid && draft && ["idee", "validation"].includes(draft.intent);
+  const [droits, setDroits] = useState(null);
+  const [droitsErreur, setDroitsErreur] = useState(false);
+  useEffect(() => {
+    let vivant = true;
+    setDroits(null); setDroitsErreur(false);
+    if (!["pro","build"].includes(planV1(ws))) return () => { vivant = false; };
+    supabase.rpc("bingoo_v1_droits", { p_ws: workspace }).then(({ data, error }) => {
+      if (vivant) { if (error) setDroitsErreur(true); else setDroits(data); }
+    }).catch(() => { if (vivant) setDroitsErreur(true); });
+    return () => { vivant = false; };
+  }, [workspace, ws?.plan, ws?.plan_status]);
   const [rows, setRows] = useState(null);
   const [erreur, setErreur] = useState(false);
   const [essai, setEssai] = useState(0);
@@ -83,6 +95,16 @@ export default function BureauDossiers({ workspace, plan, fond, debutant, projet
         <h1 className="text-[26px] font-semibold tracking-tight text-[#0B1B33]">Bureau Mingoo</h1>
         <button onClick={outils} className="rounded-xl bg-blue-50 hover:bg-blue-100 px-4 py-2 text-[14.5px] font-semibold text-[#0B1B33]">Parler à Mingoo · mes outils</button>
       </header>
+      {droits && <section className={panneau} aria-label="Utilisation de mon abonnement">
+        <h2 className="text-[17px] font-semibold">Bingoo {droits.plan === "pro" ? "Pro" : "Build"} · utilisation</h2>
+        <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[["Fiches","fiches"],["Rapports","rapports"],["Publicités","publicites"],["Projets","projets"]].map(([label,cle]) => <div key={cle} className="rounded-xl bg-slate-50 p-3">
+            <dt className="text-xs text-slate-600">{label}</dt><dd className="mt-1 text-[19px] font-semibold">{droits.utilisation?.[cle] ?? 0}{droits.limites?.[cle] != null ? " / " + droits.limites[cle] : " · sans quota"}</dd>
+          </div>)}
+        </dl>
+        <p className="mt-2 text-xs text-slate-600">Fiches, rapports et publicités : renouvellement le 1er du mois. Les projets sont plafonnés à tout moment.</p>
+      </section>}
+      {droitsErreur && <p role="status" className="text-sm text-slate-600">Compteurs indisponibles pour le moment.</p>}
       {reprendre && rows?.length === 0 && <section className={panneau}>
         <p className="text-sm font-semibold text-[#1765E8]">Ton projet préparé dans l'onboarding</p>
         <h2 className="mt-2 text-[23px] font-semibold">{draft.projectName || "Mon futur business"}</h2>

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { fn, supabase } from "../lib/supabase";
 import { useWs } from "../lib/ws";
 import { estPayant } from "../lib/formules";
+import { planV1 } from "../lib/bingooV1Access.js";
 import Logo from "../components/Logo";
 import {
   ArrowRight, ArrowUpRight, BarChart3, Check, Compass, FileText,
@@ -357,7 +358,7 @@ export default function Bienvenue({ initialPage, onFinished }) {
     window.location.assign(r.url);
     return "Ouverture du paiement…";
   }
-  const paid=estPayant(ws)||(["bingoo_pro","bingoo_build"].includes(ws?.plan)&&["active","trialing","past_due"].includes(ws?.plan_status));
+  const paid=(planV1(ws) === "legacy" ? estPayant(ws) : ["pro","build"].includes(planV1(ws)));
   return <><ParcoursV1 initial={ws?.profile?.onboarding_v1} initialPage={initialPage} workspaceId={workspaceId} paid={paid} onFinish={finir} onChoosePlan={choisirOffre}/>{error&&<div role="alert" className="fixed bottom-4 left-4 z-[70] rounded-xl bg-white p-4 text-red-700">{error}{!workspaceId&&<button className="ml-3 underline" onClick={()=>{setError("");setRetry(n=>n+1);}}>Réessayer</button>}</div>}</>;
 }
 

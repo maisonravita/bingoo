@@ -1,6 +1,7 @@
 // Clés d'accès personnelles : extension Chrome et assistants IA (Claude, ChatGPT) branchés sur Bingoo!.
 // La clé n'est montrée qu'une fois ; seule son empreinte (SHA-256) est gardée.
 import { HttpError } from "./http.ts";
+import { regimeV1 } from "./bingoo-v1-access.mjs";
 import { admin, assertPlan, setAi, type Workspace } from "./core.ts";
 
 async function sha(s: string) {
@@ -34,6 +35,7 @@ export async function requireKey(req: Request): Promise<Workspace> {
   if (!k.last_used_at || Date.now() - new Date(k.last_used_at).getTime() > 3600_000) await admin.from("api_keys").update({ last_used_at: new Date().toISOString() }).eq("id", k.id);
   const { data: ws } = await admin.from("workspaces").select("*").eq("id", k.workspace_id).single();
   if (!ws) throw new HttpError(401, "Espace introuvable");
+  if (regimeV1(ws) !== "legacy") throw new HttpError(402, "Le connecteur V1 n’est pas encore activé.");
   // L'extension est réservée aux comptes à jour : essai en cours ou abonnement réglé (même règle que dans l'application)
   assertPlan(ws);
   setAi({ ws: ws.id, feature: "acces-externe" });
@@ -50,6 +52,7 @@ export async function requireKeyMember(req: Request): Promise<{ ws: Workspace; u
   if (!m) throw new HttpError(403, "Tu ne fais plus partie de cet espace");
   const { data: ws } = await admin.from("workspaces").select("*").eq("id", k.workspace_id).single();
   if (!ws) throw new HttpError(401, "Espace introuvable");
+  if (regimeV1(ws) !== "legacy") throw new HttpError(402, "Le connecteur V1 n’est pas encore activé.");
   setAi({ ws: ws.id, feature: "extension/mingoo", live: true });
   return { ws: ws as Workspace, userId: k.user_id as string };
 }

@@ -1,6 +1,7 @@
 // Accès base (service), contrôle d'accès par espace, appels à Claude.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { HttpError } from "./http.ts";
+import { regimeV1, autoriseRouteV1 } from "./bingoo-v1-access.mjs";
 import { aiCtx, setAi } from "./ai-ctx.ts";
 export { setAi } from "./ai-ctx.ts";
 
@@ -13,7 +14,7 @@ export const admin = createClient(
 export const env = (name: string, fallback = "") => Deno.env.get(name) || Deno.env.get(`${name}_KAIRO`) || fallback;
 
 export type Workspace = {
-  id: string; name: string; website: string;
+  id: string; name: string; website: string; bingoo_generation?: "legacy" | "v1";
   profile: Profile; targets: Target[]; zone: string[];
   sender_name: string; sender_email: string; signature: string; postal_address: string;
   domain: string; domain_id: string; domain_status: string; domain_records: unknown[];
@@ -235,6 +236,10 @@ export async function requireMember(req: Request, workspaceId: unknown): Promise
   if (!m) throw new HttpError(403, "Accès refusé à cet espace");
   setAi({ ws: workspaceId, live: true });
   const { data: ws } = await admin.from("workspaces").select("*").eq("id", workspaceId).single();
+  if (!ws) throw new HttpError(503, "Espace indisponible.");
+  const regime = regimeV1(ws);
+  if (!autoriseRouteV1(regime, new URL(req.url).pathname))
+    throw new HttpError(402, regime === "free" ? "Cette fonctionnalité nécessite un abonnement Bingoo." : "Cette fonctionnalité Bingoo sera disponible après son intégration.");
   return { userId: data.user.id, ws: ws as Workspace, role: m.role as string };
 }
 

@@ -104,6 +104,21 @@ if(!rapide.installee){
   await sql(migration);
   console.log("Migration catalogue rapide appliquée.");
 }
+// Installer et contrôler les droits du lot 2 avant le nouveau code Edge.
+const [v1Droits]=await sql("select to_regprocedure('public.bingoo_v1_droits(uuid)') is not null as installee;");
+if(!v1Droits?.installee){
+ const migration=await readFile(new URL("../../supabase/migrations/20261217110000_bingoo_v1_droits.sql",import.meta.url),"utf8");
+ await sql(migration);
+}
+const [v1Controle]=await sql(`select
+ not has_table_privilege('authenticated','public.bingoo_v1_usage','select,insert,update,delete') as journal_prive,
+ not has_function_privilege('authenticated','public.bingoo_v1_reserver(uuid,text,text,text)','execute') as reservation_privee,
+ has_function_privilege('service_role','public.bingoo_v1_reserver(uuid,text,text,text)','execute') as serveur_autorise,
+ not has_function_privilege('authenticated','public.explorer_catalogue_v7_historique(uuid,jsonb)','execute') as ancien_catalogue_prive,
+ has_function_privilege('authenticated','public.bingoo_v1_droits(uuid)','execute') as droits_membre,
+ has_function_privilege('authenticated','public.bingoo_v1_publicites(uuid,text,integer)','execute') as pubs_membre;`);
+if(!v1Controle || Object.values(v1Controle).some(x=>x!==true)) throw Error("Contrôle des nouveaux droits Bingoo V1 en échec.");
+console.log("Bingoo V1 : journal privé et RPC contrôlées.");
 const [stat]=await sql(`select
  (select count(*) from pg_trigger where tgname='explorer_sync_trustmrr_v7' and not tgisinternal and tgenabled<>'D') as synchronisation_active,
  (select count(*) from pg_trigger where tgname in ('zz_explorer_catalogue_v7_saas','zz_explorer_catalogue_v7_reussites') and not tgisinternal and tgenabled<>'D') as index_actualise,
@@ -116,7 +131,7 @@ if(!stat?.synchronisation_active||Number(stat?.index_actualise)!==2||!stat?.memb
 console.log("Catalogue V7 (index et droits) :",JSON.stringify(stat));
 // Test non-mutant de la RPC réelle : les identifiants restent à l'intérieur de PostgreSQL.
 // Parité avec la session de contrôle fondateur, résultat agrégé uniquement.
-const auth=`with membre as materialized (select m.workspace_id,m.user_id from public.members m join public.admins a using(user_id) limit 1), session_test as materialized (select workspace_id,set_config('request.jwt.claims',jsonb_build_object('sub',user_id,'role','authenticated')::text,true) claims from membre)`;
+const auth=`with membre as materialized (select m.workspace_id,m.user_id from public.members m join public.admins a using(user_id) where public.bingoo_v1_plan(m.workspace_id)='legacy' limit 1), session_test as materialized (select workspace_id,set_config('request.jwt.claims',jsonb_build_object('sub',user_id,'role','authenticated')::text,true) claims from membre)`;
 const [vitrineLive]=await sql(auth+`, apercu as materialized (select public.onboarding_vitrine_v1(case when claims<>'' then workspace_id end) d from session_test)
  select jsonb_array_length(d->'cartes') cartes,
  (select count(*) from jsonb_array_elements(d->'cartes') x where (x-'domaine'-'nom'-'categorie'-'revenu_30j'-'verifie_at'-'g'-'mini')<>'{}'::jsonb) champs_inattendus,

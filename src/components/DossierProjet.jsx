@@ -21,8 +21,9 @@ export default function DossierProjet({ workspace, origine, reference, concept, 
       });
       if (error && error.code !== "23505") throw error;
       onSaved(id);
-    } catch {
-      setError("Enregistrement impossible. Tes saisies sont conservées ici.");
+    } catch(e) {
+      const quota = (e?.code === "P0001" || e?.code === "42501") && /^(Ton offre permet|Un abonnement Bingoo est requis)/.test(e?.message || "");
+      setError(quota ? e.message : "Enregistrement impossible. Tes saisies sont conservées ici.");
     } finally { setBusy(false); }
   }
   return <section className="my-4 space-y-2 rounded-2xl border border-[#E3E8F0] p-3">

@@ -1,0 +1,29 @@
+import assert from 'node:assert/strict';
+import { regimeV1, autoriseRouteV1 } from '../supabase/functions/_shared/bingoo-v1-access.mjs';
+import { planV1 } from '../src/lib/bingooV1Access.js';
+const now=Date.parse('2026-12-17T10:00:00Z');
+const free={bingoo_generation:'v1',plan:'essai',profile:{onboarding_v1:{selectedPlan:'bingoo_build'}}};
+const pro={bingoo_generation:'v1',plan:'bingoo_pro',plan_status:'active',stripe_subscription:'sub_test',period_end:'2027-01-17T00:00:00Z'};
+const build={...pro,plan:'bingoo_build'};
+for (const [ws,expected] of [
+  [free,'free'],[pro,'pro'],[build,'build'],
+  [{plan:'essai',profile:{onboarding_v1:{version:1}}},'free'],
+  [{...pro,plan_status:'past_due'},'free'],[{...pro,plan_status:'trialing'},'free'],
+  [{...pro,stripe_subscription:''},'free'],[{...pro,period_end:'2026-12-16'},'free'],
+  [{...pro,plan:'entrepreneur'},'free'],[{plan:'entrepreneur',plan_status:'active'},'legacy'],
+  [{...pro,bingoo_generation:'legacy'},'pro'],[{bingoo_generation:'legacy',plan:'essai'},'legacy']
+]) {
+  assert.equal(regimeV1(ws,now),expected);
+  assert.equal(planV1(ws,now),expected);
+}
+for (const url of ['/functions/v1/v/explorer-apercu','/functions/v1/r/compte-supprimer','/functions/v1/k/billing-portal']) assert.equal(autoriseRouteV1('free',url),true,url);
+for (const url of ['/functions/v1/v/explorer-fiche','/functions/v1/v/explorer-selection','/functions/v1/k/billing-checkout','/functions/v1/k/code-promo','/functions/v1/a/chat','/functions/v1/r/saas-construire','/functions/v1/r/studio-generate','/functions/v1/v/export','/functions/v1/r/apikey-create','/functions/v1/k/competitor-ads','/functions/v1/v/commande']) assert.equal(autoriseRouteV1('free',url),false,url);
+for(const url of ['/functions/v1/v/explorer-detail','/functions/v1/v/explorer-fiche','/functions/v1/v/explorer-accueil']) {
+  assert.equal(autoriseRouteV1('pro',url),true);
+  assert.equal(autoriseRouteV1('build',url),true);
+}
+assert.equal(autoriseRouteV1('pro','/functions/v1/r/saas-construire'),false);
+assert.equal(autoriseRouteV1('build','/functions/v1/r/saas-construire'),false,'construction réservée à un lot ultérieur avec crédits');
+assert.equal(autoriseRouteV1('legacy','/functions/v1/r/saas-construire'),true);
+assert.equal(autoriseRouteV1('free','/functions/v1/v/explorer-apercu/evil'),false);
+console.log('Droits V1 côté Edge et affichage : Free, Pro, Build, héritage, routes directes et impayés OK');

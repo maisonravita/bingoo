@@ -1,5 +1,5 @@
 import Bienvenue, { BureauApercuV1 } from "./pages/Bienvenue";
-import { estPayant } from "./lib/formules";
+import { planV1 } from "./lib/bingooV1Access.js";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { WsProvider, useWs } from "./lib/ws";
@@ -83,9 +83,9 @@ function Gate() {
   if (vers) return <EspaceDepart vers={vers} />;
   if (!ws || !ws.onboarded) return <Bienvenue key={session.user.id} />;
   // Le nouveau mode gratuit est une vitrine. Les comptes existants non migrés gardent leur accès.
-  const paidV1 = ["bingoo_pro", "bingoo_build"].includes(ws.plan) && ["active", "trialing", "past_due"].includes(ws.plan_status);
+  const regimeV1 = planV1(ws);
   const gestionCompteV1 = ["/reglages", "/aide"].includes(loc.pathname) || (loc.pathname === "/abonnement" && !!ws.stripe_customer);
-  if (!estInvite(session) && ws.profile?.onboarding_v1?.version === 1 && !estPayant(ws) && !paidV1 && !gestionCompteV1)
+  if (!estInvite(session) && regimeV1 === "free" && !gestionCompteV1)
     return <BureauApercuV1 key={ws.id + ":" + session.user.id} />;
   // Le lien de confirmation par e-mail peut revenir sur l'accueil même pour un compte
   // déjà préparé. Reprendre uniquement une entrée V7 valide et encore en attente.
