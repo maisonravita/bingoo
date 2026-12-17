@@ -349,9 +349,9 @@ export default function Bienvenue({ initialPage, onFinished }) {
   async function choisirOffre(draft,key){
     const workspace=await enregistrer(draft,false);
     let plans;
-    try{plans=await fn("plans");}catch{return "Ton choix a été enregistré. La vérification du paiement est momentanément indisponible.";}
+    try{plans=await fn("billing-v1-offers",{workspace_id:workspace});}catch{return "Ton choix a été enregistré. La vérification du paiement est momentanément indisponible.";}
     if(!offreDisponible(plans,key))return "Ton choix est enregistré. Le paiement de cette nouvelle offre n’est pas encore ouvert.";
-    const r=await fn("billing-checkout",{workspace_id:workspace,plan:key,periode:"mois",retour:"/explorer/bureau"});
+    const r=await fn("billing-v1-checkout",{workspace_id:workspace,plan:key});
     if(r?.change){await finir(draft);return "Offre mise à jour.";}
     if(typeof r?.url!=="string"||!/^https:\/\//.test(r.url))throw new Error("Le lien de paiement n'est pas disponible.");
     await enregistrer(draft,true);
@@ -363,15 +363,23 @@ export default function Bienvenue({ initialPage, onFinished }) {
 }
 
 export function BureauApercuV1(){
-  const {ws}=useWs(), nav=useNavigate(), [reprendre,setReprendre]=useState(null);
+  const {ws,reload}=useWs(), nav=useNavigate(), [reprendre,setReprendre]=useState(null);
+  const attente=new URLSearchParams(window.location.hash.split("?")[1]||"").get("paiement");
+  useEffect(()=>{
+    if(attente!=="attente")return;
+    let n=0;
+    const t=setInterval(()=>{if(++n<=20)reload();else clearInterval(t);},3000);
+    return()=>clearInterval(t);
+  },[attente,reload]);
   const draft=normaliserBrouillon(ws?.profile?.onboarding_v1);
   if(reprendre)return <Bienvenue initialPage={reprendre} onFinished={()=>setReprendre(null)}/>;
   return <div className="v7-onboarding v1-onboarding"><div className="v7-sky" aria-hidden="true"/><header className="v7-header"><div className="v1-bureau-header"><div className="v7-brand"><Logo height={36}/> Bingoo!</div><span>Mode aperçu</span><div className="v1-account-actions"><button className="v7-secondary" onClick={()=>nav("/reglages")}>Mon compte</button>{ws?.stripe_customer&&<button className="v7-secondary" onClick={()=>nav("/abonnement")}>Facturation</button>}<button className="v7-secondary" onClick={()=>supabase.auth.signOut()}>Se déconnecter</button></div></div></header><main className="v1-bureau">
     <nav aria-label="Bureau" className="v1-bureau-nav"><strong>Bureau</strong>{[[Compass,"Explorer"],[Megaphone,"Publicités"],[Briefcase,"Mon business"],[Code,"Build Studio"],[Users,"Veille"]].map(([Icon,t])=><button key={t} onClick={()=>setReprendre("offres")}><Icon size={18}/>{t}<Lock size={14}/></button>)}</nav>
-    <section className="v1-bureau-main"><h1>Bienvenue dans ton bureau.</h1><p className="v7-lead">Ton parcours est enregistré. Débloque les outils pour passer à l’action.</p>
+    <section className="v1-bureau-main"><h1>Bienvenue dans ton bureau.</h1>{attente==="attente"&&<p role="status">Nous attendons la confirmation de Stripe. Tes droits seront activés dès le paiement confirmé.</p>}{attente==="annule"&&<p role="status">Paiement annulé. Ton projet est conservé.</p>}<p className="v7-lead">Ton parcours est enregistré. Débloque les outils pour passer à l’action.</p>
       <div className="v1-bureau-project"><small>Mon projet · aperçu</small><h2>{draft.projectName||"Mon futur business"}</h2>{isCreation(draft.intent)&&<p>Objectif : {format(draft.goal)} €/mois</p>}<button className="v7-primary" onClick={()=>setReprendre("offres")}>Voir les offres <ArrowRight size={17}/></button></div>
       <div className="v1-locked-grid">{["Mon dossier","Mes publicités","Mes concurrents","Mon lancement"].map(t=><button className="v1-bureau-tile" key={t} onClick={()=>setReprendre("offres")}><Lock size={20}/><strong>{t}</strong></button>)}</div>
       <button className="v7-secondary" onClick={()=>setReprendre("intention")}>Modifier mon parcours</button>
     </section>
   </main></div>;
 }
+
