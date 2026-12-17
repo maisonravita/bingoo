@@ -12,17 +12,20 @@ import {
   TrendingUp, Rocket, Code, Users, Briefcase
 } from "lucide-react";
 import {
-  INTENTIONS, OBJECTIFS, OFFRES_V1, SECTEURS_DEFAUT, STRATEGIES,
+  INTENTIONS, INTENTIONS_ACCUEIL, lireCartesDecouverte, OBJECTIFS, OFFRES_V1, SECTEURS_DEFAUT, STRATEGIES,
   lireApercu, lireSelection, lireVitrine, lireCompteurCatalogue, nombreClients, normaliserBrouillon, offreDisponible, parcoursPour, requeteApercu, preparerProjet, proposerNomProjet, pistesProjet, appliquerMiniAnalyse
 } from "../lib/onboardingV1";
 import "./Bienvenue.css";
 
 const format = value => new Intl.NumberFormat("fr-FR").format(value);
 const eur = value => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(value);
-const icons = [Compass, ShieldCheck, BarChart3, Megaphone];
+const icons = [Compass, TrendingUp, Rocket];
 const isCreation = intent => !["concurrents", "publicites"].includes(intent);
 const TITRES = {
-  intention: ["Ton point de départ", "Que veux-tu faire avec Bingoo ?", "Choisis ce que tu veux explorer en premier."],
+  intention: ["Ton point de départ", "Comment veux-tu lancer ton business ?", "Choisis ton point de départ."],
+  tendances: ["Les tendances", "Les SaaS qui décollent", "Cinq entreprises en croissance, avec des encaissements vérifiés."],
+  idee: ["Ton idée", "Décris ton idée de SaaS", "Bingoo recherche des business similaires dans son catalogue."],
+  idee_resultats: ["Ton idée", "Va plus loin avec ton idée", "Découvre les entreprises similaires et débloque ton idée améliorée."],
   ambition: ["Ton ambition", "Combien aimerais-tu générer chaque mois ?", "Définis ton objectif de chiffre d'affaires."],
   marche: ["Ton marché", "Dans quel domaine veux-tu te lancer ?", "Choisis ton secteur et le type d'opportunité que tu recherches."],
   opportunites: ["Ta sélection", "Ta sélection d’entreprises", "Deux entreprises à découvrir. Choisis celle qui t’inspire pour créer la tienne."],
@@ -47,14 +50,14 @@ function RevenuSaas({c}) {
     <small>Relevé du {new Date(c.verifie_at).toLocaleDateString("fr-FR")}</small>
   </div>;
 }
-function CarteSaas({ c, onAction, busy }) {
+function CarteSaas({ c, onAction, busy, action="Créer le mien" }) {
   return <article className="v1-demo-card v1-real-card">
     <div className="v1-demo-content">
       <div className="v1-demo-heading"><span className="v1-demo-icon">{c.nom.slice(0,1).toUpperCase()}</span><div><h2>{c.nom}</h2><a href={"https://"+c.domaine} target="_blank" rel="noopener noreferrer">{c.domaine} ↗</a></div></div>
       <div className="v7-tags">{[c.categorie,c.pays].filter(Boolean).map(t=><span className="v7-tag" key={t}>{t}</span>)}</div>
       {c.fait&&<p>{c.fait}</p>}
       <RevenuSaas c={c}/>
-      <button className="v7-primary" disabled={busy!==null} onClick={()=>onAction(c)}>{busy===c.domaine?"Préparation…":"Créer le mien"} <ArrowRight size={17}/></button>
+      <button className="v7-primary" disabled={busy!==null} onClick={()=>onAction(c)}>{busy===c.domaine?"Préparation…":action} <ArrowRight size={17}/></button>
     </div>
     <ApercuSaas key={c.domaine} c={c}/>
   </article>;
@@ -78,8 +81,8 @@ function IntentionArt({i,cartes}){
   const lead=cartes[0];
   return <div className={"v7-art v7-art-"+i}>
     {i===0&&(lead?<div className="v7-art-example"><MiniSaas c={lead}/><div className="v7-art-caption"><Check size={14}/> Revenus du catalogue</div></div>:<Compass size={48}/>)}
-    {i===1&&<div className="v7-validation-art"><div className="v7-query"><Search size={16}/> Une idée de business</div><div className="v7-match-logos">{cartes.slice(0,3).map(c=><VitrineLogo key={c.domaine} c={c}/>)}<span><ShieldCheck size={16}/> Étudier la demande</span></div></div>}
-    {i===2&&(cartes.length>1?<div className="v7-art-rank">{cartes.slice(0,3).map((c,r)=><div className="v7-ranked" key={c.domaine}><b>{r+1}</b><MiniSaas c={c}/></div>)}</div>:<BarChart3 size={48}/>)}
+    {i===2&&<div className="v7-validation-art"><div className="v7-query"><Search size={16}/> Une idée de business</div><div className="v7-match-logos">{cartes.slice(0,3).map(c=><VitrineLogo key={c.domaine} c={c}/>)}<span><Rocket size={16}/> Améliorer mon idée</span></div></div>}
+    {i===1&&(cartes.length>1?<div className="v7-art-rank">{cartes.slice(0,3).map((c,r)=><div className="v7-ranked" key={c.domaine}><b>{r+1}</b><MiniSaas c={c}/></div>)}</div>:<BarChart3 size={48}/>)}
     {i===3&&<div className="v7-ad-illustration"><div className="v7-ad-icon"><Megaphone size={34}/></div><div><strong>Créations Meta</strong><small>Rechercher par marché</small></div><ArrowUpRight size={18}/></div>}
   </div>;
 }
@@ -124,10 +127,12 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
   const [busy, setBusy] = useState(null);
   const [status, setStatus] = useState("");
   const [analyseEnCours,setAnalyseEnCours]=useState(false);
+  const [decouverte,setDecouverte]=useState({key:"",cartes:null,error:false});
   const heading = useRef(null), scroll = useRef(null), audio = useRef(null), choosing = useRef(false);
   const stages = parcoursPour(draft.intent);
   const index = Math.max(0, stages.indexOf(page));
-  const info = TITRES[page];
+  const info = TITRES[page] || TITRES.intention;
+  const nouvelleDecouverte=draft.intent==="tendances"||draft.intent==="idee_personnelle";
   const creation = isCreation(draft.intent);
   const set = (key, value) => setDraft(prev => ({ ...prev, [key]: value }));
   // Le son démarre uniquement après un geste utilisateur, jamais à l’ouverture.
@@ -158,6 +163,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
   const aller = next => { ring(); setStatus(""); setPage(next); };
   const ouvrirProjet = async c => {
     if(choosing.current||busy!==null||!workspaceId)return;
+    if(nouvelleDecouverte){setDraft(prev=>preparerProjet(prev,c));aller(draft.intent==="tendances"?"projet":"offres");return;}
     // Réveille l’audio avant la requête asynchrone, pendant le clic.
     const ctx=audioContext(); if(ctx?.state!=="running")ctx?.resume().catch(()=>{});
     choosing.current=true;setBusy(c.domaine);setStatus("");
@@ -177,7 +183,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
     }catch{setStatus("Impossible de confirmer ton choix. Réessaie.");}
     finally{choosing.current=false;setBusy(null);}
   };
-  const retour = () => index > 0 ? aller(page==="offres"&&creation&&!draft.inspiration?"opportunites":stages[index - 1]) : onFinish(draft);
+  const retour = () => index > 0 ? aller(page==="offres"&&draft.intent==="tendances"&&!draft.inspiration?"tendances":page==="offres"&&creation&&!nouvelleDecouverte&&!draft.inspiration?"opportunites":stages[index - 1]) : onFinish(draft);
   useEffect(() => { scroll.current?.scrollTo(0,0); heading.current?.focus({preventScroll:true}); }, [page]);
   useEffect(()=>{
     let active=true;
@@ -190,6 +196,13 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
     supabase.rpc("onboarding_vitrine_v1",{ws:workspaceId}).then(({data,error})=>{if(active&&!error)setVitrine(lireVitrine(data));}).catch(()=>{});
     return()=>{active=false;};
   },[workspaceId]);
+  const cleDecouverte=draft.intent==="tendances"?"tendances":draft.idea.trim();
+  useEffect(()=>{
+    if(!workspaceId||!["tendances","idee_resultats"].includes(page)||decouverte.key===cleDecouverte&&decouverte.cartes!==null)return;
+    let actif=true;setDecouverte({key:cleDecouverte,cartes:null,error:false});
+    fn("v/onboarding-decouverte",{workspace_id:workspaceId,mode:draft.intent==="tendances"?"tendances":"idee",idee:draft.intent==="idee_personnelle"?draft.idea.trim():undefined}).then(r=>{if(actif)setDecouverte({key:cleDecouverte,cartes:lireCartesDecouverte(r,draft.intent),error:false});}).catch(e=>{if(actif)setDecouverte({key:cleDecouverte,cartes:null,error:true,message:e?.message});});
+    return()=>{actif=false;};
+  },[workspaceId,page,cleDecouverte,retry]);
   const params = requeteApercu(draft, workspaceId);
   const previewKey = JSON.stringify(params);
   useEffect(() => {
@@ -228,7 +241,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
   const concept=analyse?.concept||analyse?.resume||source?.fait;
   const cible=source?.pour_qui||analyse?.clientele;
   useEffect(()=>{
-    if(page!=="projet"||!workspaceId||!source?.domaine||analyse?.origine==="ia")return;
+    if(page!=="projet"||nouvelleDecouverte||!workspaceId||!source?.domaine||analyse?.origine==="ia")return;
     let active=true;
     setAnalyseEnCours(true);
     fn("v/onboarding-mini",{workspace_id:workspaceId,domaine:source.domaine}).then(result=>{
@@ -263,15 +276,27 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
       </div>
       <span aria-hidden="true" style={{width:48}}/>
     </div></header>
-    <main className={"v7-layout " + (["opportunites", "projet", "offres"].includes(page) ? "v7-layout-results v1-wide" : "")}>
+    <main className={"v7-layout " + (["opportunites", "projet", "offres","tendances","idee_resultats"].includes(page) ? "v7-layout-results v1-wide" : "")}>
       <section key={page} className="min-w-0 v7-enter v7-main-section">
         <button className="v7-back" onClick={retour} disabled={busy !== null}>{index ? "← Retour" : "Passer au bureau"}</button>
         <h1 tabIndex={-1} ref={heading}>{question}</h1>
         <p className="v7-lead">{!creation && page === "offres" ? "Accède aux données correspondant à ton marché avec l’offre adaptée." : !creation && page === "opportunites" ? "Les résultats détaillés et les créations publicitaires sont réservés aux abonnés." : creation && page === "offres" && draft.projectName.trim() ? "Choisis ta méthode de lancement pour " + draft.projectName.trim() + "." : info[2]}</p>
-        {page === "intention" && <div className="v7-grid v7-intents">{INTENTIONS.map((it,i) => {const Icon=icons[i];return <button className="v7-tile" key={it.id} onClick={() => {setDraft(p => ({...p, intent:it.id})); aller(parcoursPour(it.id)[1]);}}>
+        {page === "intention" && <div className="v7-grid v7-intents">{INTENTIONS_ACCUEIL.map((it,i) => {const Icon=icons[i];return <button className="v7-tile" key={it.id} onClick={() => {setDraft(p => normaliserBrouillon({...p,intent:it.id,idea:it.id===p.intent?p.idea:"",inspiration:it.id===p.intent?p.inspiration:null,projectName:it.id===p.intent?p.projectName:"",miniAnalyse:it.id===p.intent?p.miniAnalyse:null,clientele:it.id===p.intent?p.clientele:""})); aller(parcoursPour(it.id)[1]);}}>
           <div className="v7-tile-label"><span className="v7-badge"><Icon size={22}/></span><span><strong>{it.titre}</strong><small>{it.description}</small></span><ArrowUpRight size={19}/></div>
           <IntentionArt i={i} cartes={vitrine}/>
         </button>;})}</div>}
+        {page==="idee"&&<div className="v7-goal v1-goal"><label className="v7-field">Mon idée de business<textarea rows={5} maxLength={400} value={draft.idea} onChange={e=>set("idea",e.target.value)} placeholder="Ex. Un outil de réservation pour les restaurants qui permet de réduire les absences…"/></label><small>{draft.idea.length}/400</small><button className="v7-primary w-full" disabled={draft.idea.trim().length<15} onClick={()=>aller("idee_resultats")}>Rechercher des SaaS similaires <ArrowRight size={17}/></button></div>}
+        {["tendances","idee_resultats"].includes(page)&&<>
+          {page==="idee_resultats"&&<div className="v1-dossier"><span className="v7-badge"><Rocket size={22}/></span><div><strong>Ton idée</strong><small>{draft.idea}</small></div></div>}
+          {decouverte.error?<p className="v1-status" role="status">{decouverte.message||"Recherche indisponible."} <button className="v7-secondary" onClick={()=>setRetry(x=>x+1)}>Réessayer</button></p>:decouverte.key!==cleDecouverte||decouverte.cartes===null?<p className="v1-status" role="status">Recherche dans le catalogue…</p>:<>
+            {page==="idee_resultats"&&<p className="v1-status">{decouverte.cartes.length?"Des business similaires génèrent déjà des revenus. C’est un signal de marché, pas une validation de ton idée ni une garantie de réussite.":"Aucun SaaS suffisamment proche trouvé dans le catalogue vérifié. Bingoo peut quand même t’aider à approfondir ton idée."}</p>}
+            <div className="v1-real-list">{decouverte.cartes.map(c=><CarteSaas key={c.domaine} c={c} busy={busy} onAction={ouvrirProjet} action={page==="idee_resultats"?"M’inspirer de ce SaaS":"Créer le mien"}/>)}</div>
+            {page==="tendances"&&!decouverte.cartes.length&&<p className="v1-status">Aucune tendance vérifiée disponible pour le moment.</p>}
+          </>}
+          {page==="idee_resultats"?<div className="v1-dossier v1-project-summary"><div><h2>Ton idée améliorée par Bingoo</h2>{["Analyse de ton idée et de ses forces/faiblesses","Fonctionnalités et clientèle optimisées","Positionnement et modèle économique","Dossier de construction"].map(t=><Verrou key={t} label={t} detail="Pro et Build"/>)}</div></div>:<Verrou label="Les autres SaaS du catalogue" detail="Réservés aux abonnés Pro et Build"/>}
+          <button className="v7-primary w-full v1-next" onClick={()=>aller("offres")}>{page==="idee_resultats"?"Débloquer mon idée améliorée":"Débloquer le catalogue"} <ArrowRight size={17}/></button>
+          <p className="v7-source-note">Les encaissements historiques ne sont ni des bénéfices ni des prévisions.</p>
+        </>}
         {page === "ambition" && <div className="v7-goal v1-goal">
           {draft.intent === "validation" && <label className="v7-field">Ton idée<textarea rows={2} maxLength={400} value={draft.idea} onChange={e=>set("idea",e.target.value)} placeholder="Décris ton concept…"/></label>}
           <div className="v7-goal-head"><small>Ton objectif de chiffre d'affaires</small><output htmlFor="v1-goal">{format(draft.goal)} <small>€ / mois</small></output></div>
@@ -322,7 +347,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
         {page === "projet" && <>
           <div className="v1-comparison">
             {source ? <article className="v1-compare-card"><small className="v1-demo-label">Business existant</small><h2 className="v1-compare-name">{source.nom}</h2><ApercuSaas key={source.domaine} c={source}/><RevenuSaas c={source}/><dl><dt>{!source.pour_qui&&cible?"Clientèle probable":"Clientèle"}</dt><dd>{cible||(analyseEnCours?"Analyse en cours…":"Clientèle à confirmer")}</dd><dt>Concept</dt><dd>{analyse?.resume||source.fait||"Concept à confirmer"}</dd></dl></article> : <article className="v1-compare-card"><small>Aucune entreprise choisie</small><button className="v7-secondary" onClick={()=>aller("opportunites")}>Revenir à ma sélection</button></article>}
-            <article className="v1-compare-card v1-own"><small className="v1-demo-label">Mon futur business</small><label className="v1-name"><input aria-label="Nom du projet" maxLength={100} value={draft.projectName} onChange={e=>set("projectName",e.target.value)} placeholder="Mon nouveau SaaS"/><PencilLine size={17} aria-hidden="true"/></label><small className="v1-name-hint">Nom proposé, modifiable</small><NouveauApercu nom={draft.projectName} concept={concept}/><div className="v1-revenue"><small>Mon objectif mensuel</small><strong>{format(draft.goal)} €</strong></div><label className="v7-field v1-project-field">Ma clientèle<input maxLength={180} value={draft.clientele} readOnly={Boolean(source?.pour_qui)} onChange={e=>set("clientele",e.target.value)} placeholder={analyseEnCours?"Recherche de la clientèle…":"Clientèle à confirmer"}/></label><dl><dt>Mon concept</dt><dd>{concept||"Concept à confirmer"}</dd></dl><p className="v7-source-note">Maquette indicative d'un produit original, pas une application déjà générée ni une promesse de revenus.</p></article>
+            <article className="v1-compare-card v1-own"><small className="v1-demo-label">Mon futur business</small><label className="v1-name"><input aria-label="Nom du projet" maxLength={100} value={draft.projectName} onChange={e=>set("projectName",e.target.value)} placeholder="Mon nouveau SaaS"/><PencilLine size={17} aria-hidden="true"/></label><small className="v1-name-hint">Nom proposé, modifiable</small><NouveauApercu nom={draft.projectName} concept={concept}/>{!nouvelleDecouverte&&<div className="v1-revenue"><small>Mon objectif mensuel</small><strong>{format(draft.goal)} €</strong></div>}<label className="v7-field v1-project-field">Ma clientèle<input maxLength={180} value={draft.clientele} readOnly={Boolean(source?.pour_qui)} onChange={e=>set("clientele",e.target.value)} placeholder={analyseEnCours?"Recherche de la clientèle…":"Clientèle à confirmer"}/></label><dl><dt>Mon concept</dt><dd>{concept||"Concept à confirmer"}</dd></dl><p className="v7-source-note">Maquette indicative d'un produit original, pas une application déjà générée ni une promesse de revenus.</p></article>
           </div>
           {source&&<article className="v1-dossier v1-project-summary"><div><h2>Comprendre le SaaS et faire mieux</h2>{analyseEnCours&&<p role="status">Bingoo analyse l’activité et la clientèle…</p>}<p><strong>Ce qu’il fait</strong><br/>{analyse?.resume||source.fait||"Description à confirmer."}</p><p><strong>Comment créer ma version</strong><br/>{analyse?.concept||"Répondre au même besoin avec un produit original."}</p><strong>Pistes d’amélioration à valider</strong><ul>{(analyse?.pistes.length?analyse.pistes:pistesProjet(source)).map(p=><li key={p}>{p}</li>)}</ul>{!analyseEnCours&&<p className="v7-source-note">{analyse?.origine==="ia"?"Mini-analyse IA à partir des données du catalogue.":"Aperçu du catalogue : les informations manquantes restent à confirmer."}</p>}</div></article>}
           <div className="v1-dossier"><span className="v7-badge"><FileText size={22}/></span><div><strong>Ton dossier de lancement</strong><small>Fonctionnalités, design, clientèle, stratégie et cahier des charges.</small></div><Lock size={18}/></div>
@@ -333,13 +358,13 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
           <button className="v1-free-link" disabled={busy!==null} onClick={()=>onFinish(draft)}>{paid?"Accéder à mon bureau":"Continuer en mode aperçu"}</button>
         </>}
       </section>
-      {["intention","ambition","marche"].includes(page)&&<aside className="v7-panel v1-panel" aria-label="Aperçu Explorer">
+      {["intention","ambition","marche","idee"].includes(page)&&<aside className="v7-panel v1-panel" aria-label="Aperçu Explorer">
         <div className="v7-panel-top"><span className="v7-panel-icon"><Search size={21}/></span><div><h2>Aperçu Explorer</h2><small>Ton marché en direct</small></div><span className="v7-panel-signal"><i/> Catalogue</span></div>
-        <div className="v7-panel-body"><div className="v7-tags">{[INTENTIONS.find(x=>x.id===draft.intent)?.titre,creation&&draft.intent?"Objectif : "+format(draft.goal)+" €":null,draft.category,page==="marche"?STRATEGIES.find(s=>s.id===draft.strategy)?.titre:null].filter(Boolean).map(t=><span className="v7-tag" key={t}>{t}</span>)}</div>
+        <div className="v7-panel-body"><div className="v7-tags">{[INTENTIONS.find(x=>x.id===draft.intent)?.titre,creation&&!nouvelleDecouverte&&draft.intent?"Objectif : "+format(draft.goal)+" €":null,draft.category,page==="marche"?STRATEGIES.find(s=>s.id===draft.strategy)?.titre:null].filter(Boolean).map(t=><span className="v7-tag" key={t}>{t}</span>)}</div>
           <div className="v7-count v1-global-count"><strong>{globalCount===null?"—":format(globalCount)}</strong><span>Fiches dans le catalogue global (SaaS + applications)</span></div>
           {page!=="intention"&&<div className="v1-filtered-count"><strong>{total===null?"—":format(total)}</strong><span>{currentPreview?.error?"Aperçu indisponible pour le moment":"Pistes correspondant à tes critères"}</span></div>}
           <VitrinePanel cartes={vitrine}/>
-          <Verrou label="Rapports et publicités" detail="Réservés aux abonnés. Deux fiches personnalisées à l’étape de sélection."/>
+          <Verrou label="Rapports et publicités" detail="Réservés aux abonnés. Les analyses détaillées et le catalogue complet sont réservés aux abonnés."/>
         </div>
       </aside>}
     </main>
@@ -366,7 +391,7 @@ export default function Bienvenue({ initialPage, onFinished }) {
     const propre=normaliserBrouillon(draft);
     const { data: current, error: lecture } = await supabase.from("workspaces").select("profile").eq("id",workspace).single();
     if(lecture)throw lecture;
-    const profile={...current?.profile,mode:"explorer",type:current?.profile?.type||"saas",apparence:"ciel",onboarding_v1:propre,objectif:propre.intent==="concurrents"||propre.intent==="publicites"?"vendre":propre.intent==="validation"?"creer":"idee"};
+    const profile={...current?.profile,mode:"explorer",type:current?.profile?.type||"saas",apparence:"ciel",onboarding_v1:propre,objectif:propre.intent==="concurrents"||propre.intent==="publicites"?"vendre":["validation","idee_personnelle"].includes(propre.intent)?"creer":"idee"};
     const {error:e}=await supabase.from("workspaces").update({profile,...(terminer?{onboarded:true}:{})}).eq("id",workspace).select("id").single();
     if(e)throw e;
     return workspace;
@@ -400,7 +425,7 @@ export function BureauApercuV1(){
   return <div className="v7-onboarding v1-onboarding bingoo-night-page"><CielNuit /><header className="v7-header"><div className="v1-bureau-header"><div className="v7-brand"><Logo height={36}/> Bingoo!</div><span>Mode aperçu</span><div className="v1-account-actions"><button className="v7-secondary" onClick={()=>nav("/reglages")}>Mon compte</button>{ws?.stripe_customer&&<button className="v7-secondary" onClick={()=>nav("/abonnement")}>Facturation</button>}<button className="v7-secondary" onClick={()=>supabase.auth.signOut()}>Se déconnecter</button></div></div></header><main className="v1-bureau">
     <nav aria-label="Bureau" className="v1-bureau-nav"><strong>Bureau</strong>{[[Compass,"Explorer"],[Megaphone,"Publicités"],[Briefcase,"Mon business"],[Code,"Build Studio"],[Users,"Veille"]].map(([Icon,t])=><button key={t} onClick={()=>setReprendre("offres")}><Icon size={18}/>{t}<Lock size={14}/></button>)}</nav>
     <section className="v1-bureau-main"><h1>Bienvenue dans ton bureau.</h1><p className="v7-lead">Ton parcours est enregistré. Débloque les outils pour passer à l’action.</p>
-      <div className="v1-bureau-project"><small>Mon projet · aperçu</small><h2>{draft.projectName||"Mon futur business"}</h2>{isCreation(draft.intent)&&<p>Objectif : {format(draft.goal)} €/mois</p>}<button className="v7-primary" onClick={()=>setReprendre("offres")}>Voir les offres <ArrowRight size={17}/></button></div>
+      <div className="v1-bureau-project"><small>Mon projet · aperçu</small><h2>{draft.projectName||"Mon futur business"}</h2>{isCreation(draft.intent)&&!["tendances","idee_personnelle"].includes(draft.intent)&&<p>Objectif : {format(draft.goal)} €/mois</p>}<button className="v7-primary" onClick={()=>setReprendre("offres")}>Voir les offres <ArrowRight size={17}/></button></div>
       <div className="v1-locked-grid">{["Mon dossier","Mes publicités","Mes concurrents","Mon lancement"].map(t=><button className="v1-bureau-tile" key={t} onClick={()=>setReprendre("offres")}><Lock size={20}/><strong>{t}</strong></button>)}</div>
       <button className="v7-secondary" onClick={()=>setReprendre("intention")}>Modifier mon parcours</button>
     </section>

@@ -1,7 +1,9 @@
 // Contrat de la nouvelle offre — clés distinctes des abonnements historiques.
 // Ces clés ne déclenchent un paiement que si le serveur renvoie le contrat correspondant.
 export const INTENTIONS = [
-  { id: "idee", titre: "Trouver une idée", description: "Des SaaS qui gagnent déjà de l’argent dans ta niche." },
+  { id: "idee", titre: "Trouver mon business", description: "Découvre des SaaS rentables adaptés à ton objectif." },
+  { id: "tendances", titre: "Explorer les tendances", description: "Découvre cinq SaaS en pleine croissance." },
+  { id: "idee_personnelle", titre: "J’ai déjà une idée", description: "Trouve des SaaS similaires et améliore ton idée avec Bingoo." },
   { id: "validation", titre: "Vérifier mon idée", description: "Est-ce que le marché existe et rapporte vraiment ?" },
   { id: "concurrents", titre: "Voir mes concurrents", description: "Qui fait la même chose ?" },
   { id: "publicites", titre: "Trouver des pubs", description: "Les pubs et vidéos disponibles dans ton marché." }
@@ -13,7 +15,7 @@ export const STRATEGIES = [
 ];
 export const OFFRES_V1 = [
   { key: "bingoo_pro", label: "Bingoo Pro", price: 19.99, methode: "Je construis avec mon IA connectée", cta: "Choisir Pro",
-    points: ["Accès aux SaaS et revenus", "50 fiches détaillées / mois", "10 rapports / mois", "30 publicités / mois (5 par SaaS)", "3 projets actifs", "Dossier de lancement", "Connexion ChatGPT et Claude", "Publication de mon produit"] },
+    points: ["Accès aux SaaS et revenus", "50 fiches détaillées / mois", "10 rapports / mois", "30 publicités / mois (5 par SaaS)", "3 projets actifs", "Dossier de lancement", "Amélioration de mon idée avec l’IA", "Connexion ChatGPT et Claude", "Publication de mon produit"] },
   { key: "bingoo_build", label: "Bingoo Build", price: 39.99, methode: "Bingoo construit pour moi", cta: "Choisir Build",
     points: ["Tous les avantages Pro", "Catalogue et rapports complets", "Bibliothèque publicitaire complète", "10 projets actifs", "Construction par Bingoo", "Modifications avec crédits IA", "Publication et hébergement intégré avec limites"] }
 ];
@@ -64,7 +66,18 @@ export function lireSelection(raw) {
     filtres:{categorie:text(raw?.filtres?.categorie,60)||null,jeune:raw?.filtres?.jeune===true,
       objectif}};
 }
+export const INTENTIONS_ACCUEIL = INTENTIONS.slice(0,3);
+export function lireCartesDecouverte(raw,mode) {
+  const max=mode==="tendances"?5:2, cartes=[], vus=new Set();
+  for(const item of Array.isArray(raw?.cartes)?raw.cartes:[]){
+    const c=lireCarteSaas(item); if(!c||vus.has(c.domaine))continue;
+    vus.add(c.domaine);cartes.push(c);if(cartes.length===max)break;
+  }
+  return cartes;
+}
 export function parcoursPour(intent) {
+  if(intent==="tendances")return ["intention","tendances","projet","offres"];
+  if(intent==="idee_personnelle")return ["intention","idee","idee_resultats","offres"];
   return ["concurrents", "publicites"].includes(intent)
     ? ["intention", "marche", "opportunites", "offres"]
     : ["intention", "ambition", "marche", "opportunites", "projet", "offres"];
@@ -173,8 +186,8 @@ export function resumeProjet(raw) {
     d.inspiration && "Pistes d’amélioration à valider : " + (d.miniAnalyse?.pistes.length?d.miniAnalyse.pistes:pistesProjet(d.inspiration)).join(" "),
     d.idea && "Mon idée : " + d.idea,
     d.category && "Marché : " + d.category,
-    "Objectif de chiffre d’affaires mensuel : " + d.goal + " € (objectif, non garanti).",
-    "Prix mensuel envisagé : " + d.price + " €.",
+    !["tendances","idee_personnelle"].includes(d.intent) && "Objectif de chiffre d’affaires mensuel : " + d.goal + " € (objectif, non garanti).",
+    !["tendances","idee_personnelle"].includes(d.intent) && "Prix mensuel envisagé : " + d.price + " €.",
     "Créer un produit original, sans reprendre la marque, le code ni les contenus protégés d'une entreprise existante.",
   ].filter(Boolean);
   return ligne.join("\n");

@@ -122,3 +122,19 @@ test("mini-analyse limitée aux deux cartes réservées, jamais aux autres donn�
  assert.equal(autoriseRouteV1("free","/functions/v1/v/onboarding-mini"),true);
  assert.equal(autoriseRouteV1("free","/functions/v1/v/explorer-fiche"),false);
 });
+
+import { INTENTIONS_ACCUEIL, lireCartesDecouverte } from "../src/lib/onboardingV1.js";
+test("trois entrées et chemins dédiés, sans ancien bouton publicités",()=>{
+ assert.deepEqual(INTENTIONS_ACCUEIL.map(i=>i.id),["idee","tendances","idee_personnelle"]);
+ assert.deepEqual(parcoursPour("tendances"),["intention","tendances","projet","offres"]);
+ assert.deepEqual(parcoursPour("idee_personnelle"),["intention","idee","idee_resultats","offres"]);
+ assert.equal(normaliserBrouillon({intent:"idee_personnelle",idea:"Une idée de SaaS"}).idea,"Une idée de SaaS");
+ const cartes=Array.from({length:8},(_,i)=>({nom:"Test"+i,domaine:"test"+i+".example",revenu_30j:1000,verifie_at:"2026-12-15T00:00:00Z",g:10,rapport:"secret"}));
+ assert.equal(lireCartesDecouverte({cartes},"tendances").length,5);
+ assert.equal(lireCartesDecouverte({cartes},"idee_personnelle").length,2);
+ assert.ok(lireCartesDecouverte({cartes},"tendances").every(c=>!("rapport" in c)));
+ assert.equal(autoriseRouteV1("free","/functions/v1/v/onboarding-decouverte"),true);
+ assert.equal(autoriseRouteV1("free","/functions/v1/v/onboarding-amplifier"),false);
+ assert.equal(autoriseRouteV1("pro","/functions/v1/v/onboarding-amplifier"),true);
+ assert.equal(autoriseRouteV1("build","/functions/v1/v/onboarding-amplifier"),true);
+});

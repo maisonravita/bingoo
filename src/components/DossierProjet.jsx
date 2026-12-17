@@ -6,8 +6,8 @@ import { supabase } from "../lib/supabase";
 // (outils mes_dossiers et ouvrir_dossier). Reprise en lecture pour l'instant.
 const champs = { clientele: "Clientèle", fonctionnalites: "Fonctionnalités", ecrans: "Écrans", tarifs: "Tarifs", differenciation: "Différenciation" };
 
-export default function DossierProjet({ workspace, origine, reference, concept, onSaved }) {
-  const [details, setDetails] = useState({});
+export default function DossierProjet({ workspace, origine, reference, concept, onSaved, initialDetails }) {
+  const [details, setDetails] = useState(()=>Object.fromEntries(Object.keys(champs).map(k=>[k,typeof initialDetails?.[k]==='string'?initialDetails[k]:""])));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [id] = useState(() => crypto.randomUUID());
