@@ -12,6 +12,8 @@ import { analyzeCampaign, competitorAds, createCampaign, suggestVariants } from 
 import { meetingFollowup, meetingReminders, quoteReminders, sendMeetingFollowup } from "../_shared/convert.ts";
 import { calendarFeed, checkout, connectCrm, distribute, invite, join, MAILBOXES, plans, portal, recharge, removeMailbox, revokeInvite, saveMailbox, setMember, stripeWebhook, syncCrm, warmup } from "../_shared/growth.ts";
 
+import { offersV1, checkoutV1, portalV1 } from "../_shared/bingoo-v1-billing.ts";
+
 type Body = Record<string, unknown> & { workspace_id?: string };
 
 const LIMITS = { analyse: 6, recherche: 60, enquete: 40, redaction: 80, linkedin: 30, analyse_prospect: 40, brief: 20, script: 40, veille: 20, reponse: 60, social: 6, enquete_plus: 30, lettre: 40, campagne: 40 };
@@ -500,6 +502,18 @@ const routes: Record<string, (req: Request, b: Body) => Promise<unknown>> = {
     const { count: filleuls } = await admin.from("workspaces").select("id", { count: "exact", head: true }).eq("referred_by", ws.id);
     return { garantie: await garantie(ws as never), perks: (ws as { perks?: unknown[] }).perks ?? [], code: (ws as { referral_code?: string }).referral_code ?? "", filleuls: filleuls ?? 0 };
   },
+  async "billing-v1-offers"(req, b) {
+    const { ws } = await requireMember(req, b.workspace_id);
+    return await offersV1(ws);
+  },
+  async "billing-v1-checkout"(req, b) {
+    const { ws, userId, role } = await requireMember(req, b.workspace_id);
+    return await checkoutV1(ws,userId,role,String(b.plan??""));
+  },
+  async "billing-v1-portal"(req, b) {
+    const { ws, role } = await requireMember(req, b.workspace_id);
+    return await portalV1(ws,role);
+  },
   async "billing-checkout"(req, b) {
     const { ws, userId } = await requireMember(req, b.workspace_id);
     return await checkout(ws, userId, String(b.plan ?? ""), b.yearly === true, String(b.periode ?? "mois"), String(b.retour ?? ""));
@@ -518,6 +532,7 @@ const routes: Record<string, (req: Request, b: Body) => Promise<unknown>> = {
   async "abonnement-arret"(req, b) {
     const { ws, userId } = await requireMember(req, b.workspace_id);
     const { arretAbonnement } = await import("../_shared/growth.ts");
+    if(ws.bingoo_generation==="v1")throw new HttpError(403,"Utilise le portail de facturation Bingoo V1.");
     return await arretAbonnement(ws as never, userId, b as Record<string, unknown>);
   },
   // Code promo Bingoo! : ouvre une offre complète quelques jours (réservé au propriétaire de l'espace)
@@ -539,6 +554,7 @@ const routes: Record<string, (req: Request, b: Body) => Promise<unknown>> = {
   },
   async "billing-portal"(req, b) {
     const { ws, userId } = await requireMember(req, b.workspace_id);
+    if(ws.bingoo_generation==="v1")throw new HttpError(403,"Utilise le portail de facturation Bingoo V1.");
     return await portal(ws, userId);
   },
 };
@@ -559,3 +575,4 @@ Deno.serve(wrap(async (req) => {
   refuserInvite(req, name, ["plans", "founder-slots"]);
   return json(await h(req, await readJson<Body>(req)));
 }));
+
