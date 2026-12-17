@@ -26,7 +26,7 @@ const icons = [Compass, TrendingUp, Rocket];
 const isCreation = intent => !["concurrents", "publicites"].includes(intent);
 const TITRES = {
   intention: ["Ton point de départ", "Comment veux-tu lancer ton business ?", "Choisis ton point de départ."],
-  tendances: ["Les tendances", "Les SaaS qui décollent", "Cinq entreprises en croissance, avec des encaissements vérifiés."],
+  tendances: ["Les tendances", "Les SaaS qui décollent", "Cinq SaaS en croissance, sélectionnés au hasard parmi les revenus vérifiés."],
   idee: ["Ton idée", "Décris ton idée de SaaS", "Bingoo recherche des business similaires pour t’aider à approfondir et construire ton produit."],
   idee_resultats: ["Ton idée", "Transforme ton idée en vrai SaaS", "Approfondis ton concept, définis ton produit et construis-le avec ton IA ou confie sa construction à Bingoo."],
   ambition: ["Ton ambition", "Combien aimerais-tu générer chaque mois ?", "Définis ton objectif de chiffre d'affaires."],
@@ -163,7 +163,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
     }
   };
   useEffect(() => () => { audio.current?.close().catch(() => {}); }, []);
-  const aller = next => { ring(); setStatus(""); setPage(next); };
+  const aller = next => { ring(); setStatus(""); if(next==="tendances")setDecouverte({key:"",cartes:null,error:false}); setPage(next); };
   const ouvrirProjet = async c => {
     if(choosing.current||busy!==null||!workspaceId)return;
     if(nouvelleDecouverte){setDraft(prev=>preparerProjet(prev,c));aller(draft.intent==="tendances"?"projet":"offres");return;}
@@ -213,7 +213,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
   },[workspaceId]);
   const cleDecouverte=draft.intent==="tendances"?"tendances":draft.idea.trim();
   useEffect(()=>{
-    if(!workspaceId||!["tendances","idee_resultats"].includes(page)||decouverte.key===cleDecouverte&&decouverte.cartes!==null)return;
+    if(!workspaceId||!["tendances","idee_resultats"].includes(page)||(page!=="tendances"&&decouverte.key===cleDecouverte&&decouverte.cartes!==null))return;
     let actif=true;setDecouverte({key:cleDecouverte,cartes:null,error:false});
     fn("v/onboarding-decouverte",{workspace_id:workspaceId,mode:draft.intent==="tendances"?"tendances":"idee",idee:draft.intent==="idee_personnelle"?draft.idea.trim():undefined}).then(r=>{if(actif)setDecouverte({key:cleDecouverte,cartes:lireCartesDecouverte(r,draft.intent),error:false});}).catch(e=>{if(actif)setDecouverte({key:cleDecouverte,cartes:null,error:true,message:e?.message});});
     return()=>{actif=false;};
@@ -325,7 +325,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
               ["Positionnement et modèle économique","Proposition de valeur, offre et stratégie de revenus."],
               ["Dossier de construction","Cahier des charges, parcours utilisateur, écrans et étapes de développement."]
             ].map(([label,detail])=><Verrou key={label} label={label} detail={detail+" · Pro et Build"}/>)}</div></div>
-          </>:<Verrou label="Les autres SaaS du catalogue" detail="Réservés aux abonnés Pro et Build"/>}
+          </>:<div className="v1-dossier v1-project-summary"><div><h2>Les autres SaaS sont verrouillés</h2><p>Accède au reste du catalogue avec Bingoo Pro ou Build.</p><div className="v1-locked-grid">{Array.from({length:3},(_,i)=><Verrou key={i} label="SaaS à débloquer" detail="Encaissements et fiche réservés aux abonnés"/>)}</div></div></div>}
           <button className="v7-primary w-full v1-next" onClick={()=>aller("offres")}>{page==="idee_resultats"?"Construire mon SaaS":"Débloquer le catalogue"} <ArrowRight size={17}/></button>
           <p className="v7-source-note">Les encaissements historiques ne sont ni des bénéfices ni des prévisions.</p>
         </>}
