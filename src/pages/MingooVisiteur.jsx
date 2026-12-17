@@ -109,7 +109,7 @@ export default function MingooVisiteur() {
           </header>
           <div className="mx-auto flex w-full max-w-[1340px] flex-col items-center px-4 pb-9 pt-6 text-center sm:px-8 sm:pb-14 sm:pt-12 lg:pt-16">
             <p className="mb-4 text-[15px] font-medium text-[#E4F3FF] sm:text-[17px]">{nb ? `${nb.toLocaleString("fr-FR")} SaaS et applications à explorer` : "Des idées de business à explorer"}</p>
-            <h1 className="mx-auto max-w-[1260px] text-[clamp(39px,8.4vw,112px)] font-bold leading-[1.02] tracking-[-.065em] text-white" style={{fontFamily:"Arial, Helvetica, sans-serif",textWrap:"balance"}}>
+            <h1 className="mx-auto max-w-[1000px] text-[clamp(30px,5.4vw,72px)] font-bold leading-[1.02] tracking-[-.065em] text-white" style={{fontFamily:"Arial, Helvetica, sans-serif",textWrap:"balance"}}>
               Crée ta version d’un <span>business qui marche déjà.</span>
             </h1>
             <p className="mx-auto mt-5 max-w-[1060px] text-[16px] leading-[1.6] text-white sm:mt-6 sm:text-[19px]">Trouve ton idée, crée ton SaaS avec l’IA ou confie-le à Bingoo, puis prépare tes pubs.</p>
