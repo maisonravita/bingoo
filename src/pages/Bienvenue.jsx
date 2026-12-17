@@ -8,7 +8,7 @@ import Logo from "../components/Logo";
 import {
   ArrowRight, ArrowUpRight, BarChart3, Check, Compass, FileText,
   Globe2, Lock, Megaphone, Monitor, PencilLine, Search, ShieldCheck,
-  TrendingUp, Volume2, VolumeX, Rocket, Code, Users, Briefcase
+  TrendingUp, Rocket, Code, Users, Briefcase
 } from "lucide-react";
 import {
   INTENTIONS, OBJECTIFS, OFFRES_V1, SECTEURS_DEFAUT, STRATEGIES,
@@ -114,7 +114,6 @@ function PlanCards({ onChoose, busy, selected, status, paid }) {
 function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoosePlan }) {
   const [draft, setDraft] = useState(() => normaliserBrouillon(initial));
   const [page, setPage] = useState(initialPage || "intention");
-  const [sound, setSound] = useState(false);
   const [categories, setCategories] = useState([]);
   const [globalCount,setGlobalCount] = useState(null);
   const [vitrine,setVitrine] = useState([]);
@@ -129,20 +128,36 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
   const info = TITRES[page];
   const creation = isCreation(draft.intent);
   const set = (key, value) => setDraft(prev => ({ ...prev, [key]: value }));
-  const ring = (enabled = sound) => {
-    if (!enabled) return;
+  // Le son démarre uniquement après un geste utilisateur, jamais à l’ouverture.
+  const audioContext = () => {
     try {
-      const ctx = audio.current ??= new AudioContext();
-      ctx.resume().catch(() => {});
-      const o = ctx.createOscillator(), gain = ctx.createGain(), now = ctx.currentTime;
-      o.frequency.value = 660; gain.gain.setValueAtTime(.025, now); gain.gain.exponentialRampToValueAtTime(.0001, now + .18);
-      o.connect(gain); gain.connect(ctx.destination); o.start(now); o.stop(now + .2);
-    } catch { /* son facultatif */ }
+      const Context = window.AudioContext || window.webkitAudioContext;
+      return Context ? (audio.current ??= new Context()) : null;
+    } catch { return null; }
+  };
+  const ring = () => {
+    const ctx = audioContext();
+    if (!ctx) return;
+    const play = () => {
+      if (audio.current !== ctx || ctx.state !== "running") return;
+      try {
+        const o = ctx.createOscillator(), gain = ctx.createGain(), now = ctx.currentTime;
+        o.frequency.value = 660; gain.gain.setValueAtTime(.025, now); gain.gain.exponentialRampToValueAtTime(.0001, now + .18);
+        o.connect(gain); gain.connect(ctx.destination); o.start(now); o.stop(now + .2);
+      } catch { /* le parcours reste utilisable sans son */ }
+    };
+    if (ctx.state === "running") play();
+    else {
+      const started = Date.now();
+      ctx.resume().then(() => { if (Date.now() - started < 700) play(); }).catch(() => {});
+    }
   };
   useEffect(() => () => { audio.current?.close().catch(() => {}); }, []);
   const aller = next => { ring(); setStatus(""); setPage(next); };
   const ouvrirProjet = async c => {
     if(choosing.current||busy!==null||!workspaceId)return;
+    // Réveille l’audio avant la requête asynchrone, pendant le clic.
+    const ctx=audioContext(); if(ctx?.state!=="running")ctx?.resume().catch(()=>{});
     choosing.current=true;setBusy(c.domaine);setStatus("");
     try{
       const {data,error}=await supabase.rpc("onboarding_selection_v3",{ws:workspaceId,p:params,choix:c.domaine});
@@ -231,7 +246,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
         <span>{info[0]} · {index + 1}/{stages.length}</span>
         <div role="progressbar" aria-label="Progression" aria-valuenow={index+1} aria-valuemin={0} aria-valuemax={stages.length}><i style={{width: ((index+1)/stages.length*100)+"%"}}/></div>
       </div>
-      <button className="v7-icon-button" onClick={() => {setSound(!sound);ring(!sound);}} aria-label="Son" aria-pressed={sound}>{sound ? <Volume2 size={19}/> : <VolumeX size={19}/>}</button>
+      <span aria-hidden="true" style={{width:36}}/>
     </div></header>
     <main className={"v7-layout " + (["opportunites", "projet", "offres"].includes(page) ? "v7-layout-results v1-wide" : "")}>
       <section key={page} className="min-w-0 v7-enter v7-main-section">
