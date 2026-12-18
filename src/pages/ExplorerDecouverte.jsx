@@ -11,6 +11,7 @@ import { planV1 } from "../lib/bingooV1Access.js";
 import { useToast } from "../components/ui";
 import { lireProjetChoisi } from "../lib/projetChoisi";
 import BriefExplorer from "../components/BriefExplorer";
+import QuotaBingoo, { actualiserQuotas } from "../components/QuotaBingoo";
 import { scopeFor } from "../lib/briefExplorer.js";
 
 // Explorer (13 déc. 2026, refonte demandée par Jean) : une page de découverte qui s'ouvre pleine, sans IA à chaque visite.
@@ -169,12 +170,15 @@ function PublicitesV1({ ws, domaine, regime }) {
       setPubs(avant => [...(avant ?? []), ...cartes.filter(c => !(avant ?? []).some(a => a.ext_id === c.ext_id))]);
       setSuite(regime === "build" && cartes.length === 30);
       setOffset(n => n + 30);
+      actualiserQuotas();
     } catch (e) { setErreur(e?.message || "Publicités indisponibles pour le moment."); }
     finally { setOccupe(false); }
   }
   return <section className="space-y-3 rounded-2xl border border-[#E3E8F0] bg-white p-4">
     <h3 className="text-[16px] font-semibold text-[#0B1B33]">Publicités de ce SaaS</h3>
     {regime === "pro" && <p className="text-sm text-[#52647B]">5 publicités par SaaS et 30 au total par mois. Une publicité déjà consultée ne compte pas deux fois.</p>}
+    {regime === "build" && <p className="text-sm text-[#52647B]">150 publicités au total par mois. Une publicité déjà consultée ne compte pas deux fois.</p>}
+    <QuotaBingoo workspaceId={ws.id} fields={["publicites"]}/>
     {pubs?.map((p) => <article key={p.ext_id} className="rounded-xl border border-[#E3E8F0] p-3">
       <p className="font-semibold">{p.titre || p.page_name || "Publicité Meta"}</p>
       {p.body && <p className="mt-1 whitespace-pre-line break-words text-sm text-[#52647B]">{p.body}</p>}
@@ -201,7 +205,7 @@ function Fiche({ versBureau,domaine, fermer, ws, favori, basculer, versMingoo, p
     try {
       const complet = await fn("v/explorer-fiche", { workspace_id: ws.id, domaine });
       if (!complet) throw Error("Rapport indisponible.");
-      setF(complet); setRapport(true);
+      setF(complet); setRapport(true); actualiserQuotas();
     } catch(e) { setErreur(e?.message || "Rapport indisponible."); }
     finally { setRapportOccupe(false); }
   }
@@ -209,7 +213,7 @@ function Fiche({ versBureau,domaine, fermer, ws, favori, basculer, versMingoo, p
     let vivant = true;
     setF(undefined); setIntrouvable(false);
     setErreur(""); setRapport(!payantV1);
-    fn(payantV1 ? "v/explorer-detail" : "v/explorer-fiche", { workspace_id: ws.id, domaine }).then(d => { if (vivant) setF(d); }, e => {
+    fn(payantV1 ? "v/explorer-detail" : "v/explorer-fiche", { workspace_id: ws.id, domaine }).then(d => { if (vivant) setF(d); if (payantV1 && d) actualiserQuotas(); }, e => {
       if (vivant) { setIntrouvable(e?.statut === 404); setErreur(e?.message || ""); setF(null); }
     });
     return () => { vivant = false; };
@@ -446,6 +450,7 @@ function ExplorerSession({ scope, ws, user }) {
     <div className="mx-auto w-full max-w-[1600px] py-2 text-[#10243E]">
       <style>{"@keyframes apparait{from{opacity:0}to{opacity:1}}@keyframes glisse{from{transform:translateX(40px);opacity:.4}to{transform:none;opacity:1}}"}</style>
       <ExplorerHeader tab={tab} onTab={changeTab} query={catalogueText} onQuery={setCatalogueText} onSearch={()=>{setCatalogueQuery(catalogueText.trim());changeTab("catalogue")}} goal={hasGoal?draft.goal:null} category={hasGoal?draft.category:null} count={count}/>
+      {!legacy && <QuotaBingoo workspaceId={ws.id} fields={["fiches", "rapports"]}/>}
       {legacy&&tab==="catalogue"&&<details className="mt-4 rounded-2xl border border-[#E0E9F4] bg-white p-3"><summary className="cursor-pointer text-sm font-semibold text-[#52647B]">Recherche d’idées et marchés avec Mingoo</summary>          <form onSubmit={(e) => { e.preventDefault(); chercher({ type, q, lieu, budget }); }} className="mt-3 rounded-[20px] bg-white p-3 shadow-[0_8px_24px_rgba(23,65,123,.09)] sm:mt-5 sm:p-4">
             <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#F2F6FC] p-1 sm:inline-grid sm:grid-flow-col sm:grid-cols-none sm:gap-1.5" role="radiogroup" aria-label="Que cherches-tu ?">
               {TYPES.map((x) => <button type="button" key={x.id} role="radio" aria-checked={type === x.id} onClick={() => setType(x.id)} className={`whitespace-nowrap rounded-lg px-3 py-2.5 text-[15px] font-semibold transition sm:px-4 sm:py-2 ${type === x.id ? "bg-[#0B1B33] text-white shadow-sm" : "text-[#0B1B33] hover:bg-white"}`}>{x.titre}</button>)}

@@ -1,6 +1,8 @@
 // Contrat de droits V1. La base revalide les consultations et quotas atomiquement.
 // Les anciennes offres ne sont pas assimilées à Pro/Build, même au même prix.
 export function regimeV1(ws, now = Date.now()) {
+  // Studio reste indisponible jusqu'au raccordement de son abonnement.
+  if (ws?.plan === 'bingoo_studio') return 'free';
   // Le frontend peut être publié avant la migration : le marqueur ancien
   // peut uniquement restreindre le Free, jamais accorder un abonnement.
   const apercuAvantMigration = ws?.bingoo_generation == null && (ws?.plan ?? 'essai') === 'essai' && ws?.profile?.onboarding_v1?.version === 1;
