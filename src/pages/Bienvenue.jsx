@@ -18,6 +18,8 @@ import {
 import { MODULES_BINGOO, ModuleBingoo } from "../components/ModulesBingoo";
 import "./Bienvenue.css";
 
+// Mode de test temporaire : aucune offre payante ni droit ne sont activés par le bouton.
+const APERCU_OFFRES_TEMPORAIRE = true;
 const CACHE_VITRINE_MS=10*60*1000;
 function lireCacheVitrine(key){try{const entry=JSON.parse(sessionStorage.getItem(key)||"null");if(entry&&Number.isFinite(entry.at)&&entry.at<=Date.now()&&Date.now()-entry.at<CACHE_VITRINE_MS)return entry.data;}catch{}return null;}
 function ecrireCacheVitrine(key,data){try{sessionStorage.setItem(key,JSON.stringify({at:Date.now(),data}));}catch{}}
@@ -105,6 +107,7 @@ function VitrinePanel({cartes}){
 }
 function PlanCards({ onChoose, busy, selected, status, paid }) {
   return <>
+    {APERCU_OFFRES_TEMPORAIRE && !paid && <p className="v1-status" role="status">Mode test gratuit : choisir une offre ouvre ton bureau en mode aperçu, sans paiement ni abonnement payant.</p>}
     <div className="v1-plans">
       {OFFRES_V1.map((offer, i) => <article key={offer.key} className={"v1-plan " + (i ? "v1-plan-build" : "v1-plan-pro")}>
         <div className="v1-plan-icons">{i ? <Rocket size={31}/> : <><Code size={28}/><Globe2 size={26}/></>}</div>
@@ -112,7 +115,7 @@ function PlanCards({ onChoose, busy, selected, status, paid }) {
         <strong className="v1-method">{offer.methode}</strong>
         <div className="v1-price"><strong>{eur(offer.price)}</strong><small> / mois</small></div>
         <ul>{offer.points.map(p => <li key={p}><Check size={17}/><span>{p}</span></li>)}</ul>
-        {!paid && <button className={i ? "v7-primary" : "v1-outline"} onClick={() => onChoose(offer.key)} disabled={busy !== null}>{busy === offer.key ? "Vérification de l’offre…" : selected === offer.key ? "Reprendre mon choix" : offer.cta}</button>}
+        {!paid && <button className={i ? "v7-primary" : "v1-outline"} onClick={() => onChoose(offer.key)} disabled={busy !== null}>{busy === offer.key ? (APERCU_OFFRES_TEMPORAIRE ? "Ouverture du bureau…" : "Vérification de l’offre…") : selected === offer.key ? "Reprendre mon choix" : offer.cta}</button>}
       </article>)}
     </div>
     {status && <p className="v1-status" role="status">{status}</p>}
@@ -436,6 +439,11 @@ export default function Bienvenue({ initialPage, onFinished }) {
     catch{lock.current=false;setError("Impossible d’enregistrer ton parcours. Réessaie.");}
   }
   async function choisirOffre(draft,key){
+    if(APERCU_OFFRES_TEMPORAIRE){
+      // Enregistre le choix comme intention dans le brouillon, jamais comme abonnement.
+      await finir(draft);
+      return "";
+    }
     const workspace=await enregistrer(draft,false);
     let plans;
     try{plans=await fn("plans");}catch{return "Ton choix a été enregistré. La vérification du paiement est momentanément indisponible.";}
@@ -454,7 +462,7 @@ export default function Bienvenue({ initialPage, onFinished }) {
 export function BureauApercuV1(){
   const {ws}=useWs(), nav=useNavigate(), [reprendre,setReprendre]=useState(null), [moduleId,setModuleId]=useState(null);
   const draft=normaliserBrouillon(ws?.profile?.onboarding_v1);
-  if(reprendre)return <Bienvenue initialPage={reprendre} onFinished={()=>setReprendre(null)}/>;
+  if(reprendre)return <Bienvenue initialPage={reprendre} onFinished={()=>{setReprendre(null);setModuleId(null);}}/>;
   return <div className="v7-onboarding v1-onboarding bingoo-night-page"><CielNuit /><header className="v7-header"><div className="v1-bureau-header"><div className="v7-brand"><Logo height={36}/> Bingoo!</div><span>Mode aperçu</span><div className="v1-account-actions"><button className="v7-secondary" onClick={()=>nav("/reglages")}>Mon compte</button>{ws?.stripe_customer&&<button className="v7-secondary" onClick={()=>nav("/abonnement")}>Facturation</button>}<button className="v7-secondary" onClick={()=>supabase.auth.signOut()}>Se déconnecter</button></div></div></header><main className="v1-bureau">
     <nav aria-label="Navigation principale" className="v1-bureau-nav">
       <button className="v1-bureau-home" aria-current={moduleId===null?"page":undefined} onClick={()=>setModuleId(null)}><Logo height={26}/> Mon bureau</button>
