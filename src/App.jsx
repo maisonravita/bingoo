@@ -5,6 +5,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { WsProvider, useWs } from "./lib/ws";
 import { ToastProvider } from "./components/ui";
 import Layout from "./components/Layout";
+import PageModuleBingoo from "./components/ModulesBingoo";
 import ErrorBoundary from "./components/ErrorBoundary";
 import Splash from "./components/Splash";
 import Auth, { PasswordRecovery } from "./pages/Auth";
@@ -103,6 +104,7 @@ function Gate() {
         <Route path="/equipe" element={<Equipe />} />
         <Route path="/explorer" element={<Explorer />} />
         <Route path="/explorer/:domaine" element={<Explorer />} />
+        <Route path="/modules/:moduleId" element={<PageModuleBingoo />} />
         <Route path="/admin" element={<Admin />} />
         <Route path="/aide" element={<Aide />} />
         <Route path="/abonnement" element={<Abonnement />} />
