@@ -414,3 +414,13 @@
   .v1-onboarding .v7-sky::before { left:9%;top:19%;opacity:.27; }
   .v1-onboarding .v7-sky::after { right:8%;bottom:15%;opacity:.24; }
 }
+
+/* Navigation des six espaces Bingoo, sans modifier le parcours d'inscription. */
+.v1-bureau{max-width:1450px;grid-template-columns:260px minmax(0,1fr)}
+.v1-bureau-nav{gap:5px;position:sticky;top:104px}
+.v1-bureau-nav button{min-height:44px;padding:10px;border-radius:10px;font-weight:600;white-space:nowrap}
+.v1-bureau-nav button:hover,.v1-bureau-nav button[aria-current="page"]{background:#e5efff;color:var(--blue)}
+.v1-bureau-nav button>span:not(.v1-module-dot){flex:1;min-width:0}
+.v1-bureau-nav .v1-bureau-home{margin-bottom:10px}
+.v1-module-dot{width:7px;height:7px;flex-shrink:0;border-radius:50%;background:#9caec1;margin-left:auto}
+@media(max-width:767px){.v1-bureau{grid-template-columns:minmax(0,1fr)}.v1-bureau-nav{position:static;grid-template-columns:repeat(2,minmax(0,1fr));padding:10px}.v1-bureau-nav button{padding:8px;font-size:12px;gap:6px;white-space:normal}.v1-bureau-nav .v1-bureau-home{grid-column:1/-1;margin-bottom:0}.v1-bureau-nav button svg{flex-shrink:0}}
