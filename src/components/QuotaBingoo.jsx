@@ -22,7 +22,7 @@ export default function QuotaBingoo({ workspaceId, fields }) {
     window.addEventListener("bingoo-quota-v1", lire);
     return () => { active = false; window.removeEventListener("focus", lire); window.removeEventListener("bingoo-quota-v1", lire); };
   }, [workspaceId]);
-  const data = snapshot?.workspaceId === workspaceId ? snapshot.data : null;
+  const data = snapshot && snapshot.workspaceId === workspaceId ? snapshot.data : null;
   if (!["pro", "build"].includes(data?.plan)) return null;
   const items = fields.filter(f => Number.isInteger(data.limites?.[f]) && Number.isInteger(data.utilisation?.[f]));
   if (!items.length) return null;
