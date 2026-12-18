@@ -9,8 +9,8 @@ const validDomain = d => typeof d === "string" && /^[a-z0-9.-]+\.[a-z]{2,}$/.tes
 const safeSource = u => typeof u === "string" && /^https:\/\//.test(u);
 
 // Deux sources, une adresse unique. Le serveur fixe les droits, la pagination et les totaux.
-export default function CatalogueSaas({ workspaceId, categorie="", pays="", anciennete="", revenuMin="", onOpen, onLaunch, compact=false }) {
-  const [source, setSource] = useState("tout"), [saisie, setSaisie] = useState(""), [q, setQ] = useState("");
+export default function CatalogueSaas({ workspaceId, categorie="", pays="", anciennete="", revenuMin="", onOpen, onLaunch, compact=false, searchQuery }) {
+  const [source, setSource] = useState("tout"), [saisie, setSaisie] = useState(searchQuery??""), [q, setQ] = useState(searchQuery??"");
   const [secteur,setSecteur]=useState("");
   const cat=categorie||secteur;
   const [page, setPage] = useState(0), [etat, setEtat] = useState(null), [retry, setRetry] = useState(0);
@@ -44,12 +44,12 @@ export default function CatalogueSaas({ workspaceId, categorie="", pays="", anci
     <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Sources du catalogue">
       {choix.map(([id,label,n])=><button type="button" key={id} onClick={()=>changerSource(id)} aria-pressed={source===id} className={`rounded-xl border px-3 py-2 text-sm font-semibold ${source===id?"border-blue-600 bg-blue-50 text-blue-700":"border-slate-200 text-slate-700 hover:bg-slate-50"}`}>{label}{n!=null&&<span className="ml-1.5 tabular-nums">{fmt(n)}</span>}</button>)}
     </div>
-    <form className="mt-3 flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();setQ(saisie.trim());setPage(0);setOuvert(true)}}>
+    {searchQuery===undefined&&<form className="mt-3 flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();setQ(saisie.trim());setPage(0);setOuvert(true)}}>
       <label className="flex min-w-[180px] flex-1 items-center gap-2 rounded-xl border border-slate-200 px-3"><Search size={17} className="shrink-0 text-slate-500"/><input className="min-w-0 w-full bg-transparent py-2.5 text-sm outline-none" aria-label="Rechercher dans les SaaS" maxLength={120} placeholder="Nom, domaine, activité…" value={saisie} onChange={e=>setSaisie(e.target.value)}/></label>
       {!categorie&&secteurs.length>0&&<select aria-label="Secteur du catalogue" className="max-w-full rounded-xl border border-slate-200 px-2 text-sm" value={secteur} onChange={e=>{setSecteur(e.target.value);setPage(0);setOuvert(true)}}><option value="">Tous les secteurs</option>{secteurs.map(c=><option key={c} value={c}>{c}</option>)}</select>}
       <button className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white">Rechercher</button>
       {q&&<button type="button" className="px-2 text-sm font-semibold text-blue-700" onClick={()=>{setSaisie("");setQ("");setPage(0)}}>Effacer</button>}
-    </form>
+    </form>}
     {(categorie||pays||anciennete||revenuMin)&&<p className="mt-2 text-xs text-slate-500">Filtres actifs : {[categorie,pays,anciennete?"ancienneté":null,revenuMin?`revenu vérifié ≥ ${fmt(revenuMin)} $`:null].filter(Boolean).join(" · ")}</p>}
     {etat===null&&<p role="status" className="mt-4 text-sm text-slate-600">Chargement du catalogue…</p>}
     {etat?.erreur&&<div role="status" className="mt-4 flex flex-wrap items-center gap-3 text-sm text-slate-600">Le catalogue étendu est indisponible pour le moment.<button className="font-semibold text-blue-700" onClick={()=>setRetry(x=>x+1)}>Réessayer</button></div>}
@@ -65,7 +65,8 @@ export default function CatalogueSaas({ workspaceId, categorie="", pays="", anci
                 c.verrouille?<span className="flex items-center gap-1.5 text-xs text-slate-600"><Lock size={14}/> Données détaillées réservées</span>:<><span className="text-xs text-slate-600">Revenu vérifié non disponible</span>{c.prix&&<p className="mt-1 font-semibold">{c.prix}</p>}</>}
             </div>
             <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-              {c.verifie&&onOpen?<button className="text-blue-700" onClick={()=>onOpen(c)}>Ouvrir le rapport <ArrowUpRight className="inline" size={14}/></button>:!c.verrouille&&onLaunch?<button className="text-blue-700" onClick={()=>onLaunch(c)}>Préparer mon idée <ArrowUpRight className="inline" size={14}/></button>:null}
+              {c.verifie&&!c.verrouille&&onLaunch&&<button className="rounded-lg bg-[#1765E8] px-3 py-2 text-white" onClick={()=>onLaunch(c)}>Créer le mien <ArrowRight className="inline" size={14}/></button>}
+              {c.verifie&&onOpen?<button className="text-blue-700" onClick={()=>onOpen(c)}>Voir la fiche <ArrowUpRight className="inline" size={14}/></button>:!c.verrouille&&onLaunch?<button className="text-blue-700" onClick={()=>onLaunch(c)}>Créer le mien <ArrowUpRight className="inline" size={14}/></button>:null}
               {!c.verrouille&&<a href={`https://${c.domaine}`} target="_blank" rel="noreferrer" className="text-slate-600">Site ↗</a>}
               {c.verifie&&safeSource(c.source_url)&&<a href={c.source_url} target="_blank" rel="noreferrer" className="text-xs text-slate-500">Source ↗</a>}
             </div>

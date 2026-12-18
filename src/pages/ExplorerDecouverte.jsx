@@ -1,4 +1,6 @@
 import CatalogueSaas from "../components/CatalogueSaas";
+import { ExplorerHeader, EXPLORER_GRID } from "../components/ExplorerWorkspace";
+import { normaliserBrouillon, lireCompteurCatalogue } from "../lib/onboardingV1";
 import { consommerEntreeV7, domaineV7, VERS_EXPLORER } from "../lib/entreeV7";
 import {transfer} from "../lib/transfertV3.js";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -84,7 +86,7 @@ function Vignette({ src, nom, domaine, fait, className = "" }) {
   return <img src={src} alt={`Page d'accueil de ${nom}`} loading="lazy" onError={() => setKo(true)} className={`object-cover object-top ${className}`} />;
 }
 
-function CarteEntreprise({ c, favori, basculer, ouvrir, compare, comparer, large }) {
+function CarteEntreprise({ c, favori, basculer, ouvrir, compare, comparer, large, onCreate }) {
   return (
     <article className={`group flex shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-[#E3E8F0] bg-white shadow-[0_10px_30px_-24px_rgba(0,30,80,.6)] transition duration-200 hover:-translate-y-1 hover:border-[#C9D4E4] hover:shadow-[0_18px_40px_-24px_rgba(0,30,80,.6)] ${large ? "w-full" : "w-[280px] sm:w-[300px]"}`}>
       <button onClick={() => ouvrir(c)} className="relative block overflow-hidden text-left" aria-label={`Ouvrir la fiche de ${c.nom}`}>
@@ -112,11 +114,11 @@ function CarteEntreprise({ c, favori, basculer, ouvrir, compare, comparer, large
           {c.fonde && <span className="shrink-0 rounded-full bg-[#F2F6FC] px-2 py-0.5 text-[#3A4A60]">depuis {new Date(c.fonde).getFullYear()}</span>}
           {c.pays && <span className="shrink-0 rounded-full bg-[#F2F6FC] px-2 py-0.5 text-[#3A4A60]">{c.pays}</span>}
         </div>
-        <div className="mt-3 flex gap-2">
-          <button onClick={() => ouvrir(c)} className="flex-1 rounded-lg bg-[#0B1B33] px-3 py-2 text-[14px] font-semibold text-white transition hover:bg-[#1A2B45] active:scale-95">Voir la fiche</button>
+        <div className="mt-auto flex flex-col gap-2 pt-3">
+          <button onClick={() => onCreate(c)} className="rounded-xl bg-[#1765E8] px-3 py-2.5 text-[14px] font-semibold text-white hover:bg-[#1256c7]">Créer le mien →</button><div className="flex gap-2"><button onClick={() => ouvrir(c)} className="flex-1 rounded-lg border border-[#D9E1EC] bg-white px-3 py-2 text-[14px] font-semibold text-[#163252] hover:bg-[#F2F6FC]">Voir la fiche</button>
           <label className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-[14.5px] font-semibold transition ${compare ? "border-[#1765E8] bg-[#EAF2FF] text-[#1765E8]" : "border-[#D9E1EC] text-[#3A4A60] hover:bg-[#F7F9FC]"}`}>
             <input type="checkbox" checked={compare} onChange={() => comparer(c)} className="accent-[#1765E8]" />Comparer
-          </label>
+          </label></div>
         </div>
       </div>
     </article>
@@ -258,7 +260,7 @@ N'invente aucun chiffre : si tu ne sais pas, dis-le.`);
               </div>
               <div className="grid gap-2 sm:grid-cols-3">
                 <button onClick={analyser} className="rounded-xl bg-[#0B1B33] px-3 py-3 text-[14.5px] font-semibold text-white transition hover:bg-[#1A2B45] active:scale-95">Analyser cette entreprise</button>
-                <button onClick={() => preparer(f)} className="rounded-xl bg-[#1765E8] px-3 py-3 text-[14.5px] font-semibold text-white transition hover:brightness-110 active:scale-95">Préparer mon lancement</button>
+                <button onClick={() => preparer(f)} className="rounded-xl bg-[#1765E8] px-3 py-3 text-[14.5px] font-semibold text-white transition hover:brightness-110 active:scale-95">Créer le mien</button>
                 <button onClick={clients} className="rounded-xl border border-[#D9E1EC] bg-white px-3 py-3 text-[14.5px] font-semibold text-[#0B1B33] transition hover:bg-[#F2F6FC] active:scale-95">Trouver mes premiers clients</button>
               </div>
               <p className="text-[14px] text-[#5B6B80]">« Analyser » : Mingoo étudie son modèle, ses clients, ses concurrents, ses faiblesses, le budget estimé d'une alternative, ta différenciation et un plan pour tes premiers clients, avec ses sources.</p>
@@ -351,9 +353,14 @@ function ExplorerSession({ scope, ws, user }) {
     nav(location.pathname + location.search, { replace: true, state });
   };
   const objectif = ws?.profile?.objectif ?? null;
+  const draft=normaliserBrouillon(ws?.profile?.onboarding_v1);
+  const hasGoal=["idee","validation"].includes(draft.intent);
+  const legacy=planV1(ws)==="legacy";
+  const [tab,setTab]=useState("pour_toi"),[catalogueText,setCatalogueText]=useState(""),[catalogueQuery,setCatalogueQuery]=useState(""),[count,setCount]=useState(null),[sort,setSort]=useState("pertinence");
+  useEffect(()=>{let active=true;supabase.rpc("saas_compte_public").then(({data,error})=>{if(active&&!error)setCount(lireCompteurCatalogue(data))}).catch(()=>{});return()=>{active=false}},[]);
   const [type, setType] = useState("idees"), [q, setQ] = useState(""), [lieu, setLieu] = useState(""), [budget, setBudget] = useState("");
   const [res, setRes] = useState(null), [occupe, setOccupe] = useState(false);
-  const [accueil, setAccueil] = useState(null), [filtres, setFiltres] = useState(() => ({ categorie: decouverte?.categorie || "", pays: "", anciennete: "", revenu_min: decouverte?.revenu_min ? String(decouverte.revenu_min) : "" }));
+  const [accueil, setAccueil] = useState(null), [filtres, setFiltres] = useState(() => ({ categorie: decouverte?.categorie || (hasGoal ? draft.category : "") || "", pays: "", anciennete: "", revenu_min: decouverte?.revenu_min ? String(decouverte.revenu_min) : "" }));
   const [projet, setProjet] = useState(undefined);
   const [recentes, setRecentes] = useState(() => lire(RECHERCHES, [])), [favoris, setFavoris] = useState(() => lire(FAVORIS, []));
   const [fiche, setFiche] = useState(null);
@@ -377,7 +384,7 @@ function ExplorerSession({ scope, ws, user }) {
       const entree = consommerEntreeV7(localStorage, VERS_EXPLORER);
       if (entree?.type === "adresse") setFiche(entree.texte);
       else if (domaineV7(ficheV7)) setFiche(domaineV7(ficheV7));
-      if (entree?.type === "inspiration") { setType("idees"); setQ(entree.texte); }
+      if (entree?.type === "inspiration") { setType("idees"); setQ(entree.texte); setCatalogueText(entree.texte); setCatalogueQuery(entree.texte); setTab("catalogue"); }
     } catch { /* stockage indisponible */ }
   }, [scope, ficheV7]);
 
@@ -389,7 +396,7 @@ function ExplorerSession({ scope, ws, user }) {
   useEffect(() => {
     if (projet === undefined) return;
     // Gardé 6 h sur l'appareil (les revenus ne bougent qu'une fois par jour) : affichage immédiat, puis mise à jour discrète
-    const corps = { workspace_id: ws.id, objectif, metier: projet?.metier ?? null, pitch: projet?.pitch ?? null, ...Object.fromEntries(Object.entries(filtres).map(([k, v]) => [k, v || null])) };
+    const corps = { workspace_id: ws.id, objectif, metier: projet?.metier || draft.category || null, pitch: projet?.pitch || draft.idea || null, ...Object.fromEntries(Object.entries(filtres).map(([k, v]) => [k, v || null])) };
     const cle = scope + "accueil:" + JSON.stringify(corps);
     let garde = null; try { const x = JSON.parse(localStorage.getItem(cle) ?? "null"); if (x && Date.now() - x.at < 6 * 3600e3) garde = x.data; } catch { /* rien */ }
     if (garde) setAccueil(garde); else setAccueil((a) => (a ? { ...a, charge: true } : null));
@@ -399,7 +406,7 @@ function ExplorerSession({ scope, ws, user }) {
       try { for (const k of Object.keys(localStorage)) if (k.startsWith(scope + "accueil:") && k !== cle) localStorage.removeItem(k); localStorage.setItem(cle, JSON.stringify({ at: Date.now(), data: d })); } catch { /* stockage plein */ }
     }, () => { if (vivant && !garde) setAccueil({ rubriques: [], marches: [], erreur: true }); });
     return () => { vivant = false; };
-  }, [ws.id, objectif, projet, filtres, scope]);
+  }, [ws.id, objectif, projet, filtres, scope, draft.category, draft.idea]);
 
   const chercher = useCallback(async (d) => {
     if (d.q.trim().length < 3) { toast("Précise ce que tu cherches.", "bad"); return; }
@@ -423,20 +430,23 @@ function ExplorerSession({ scope, ws, user }) {
   const versMingoo = (texte, brouillon = false) => transfer(nav,toast,scope,"chat",{texte,brouillon});
   const versBureau = data => transfer(nav,toast,scope,"bureau",data);
   const ouvrir = (c) => { setComparaison(false); setFiche(c.domaine); };
-  const rendu = (c, large) => <CarteEntreprise key={c.domaine} c={c} large={large} favori={favoris.some((f) => f.domaine === c.domaine)} basculer={basculer} ouvrir={ouvrir} compare={aComparer.some((x) => x.domaine === c.domaine)} comparer={comparer} />;
+  const create = c => setBrief({domaine:c.domaine,nom:c.nom,fait:c.fait});
+  const rendu = (c, large) => <CarteEntreprise key={c.domaine} c={c} large={large} favori={favoris.some((f) => f.domaine === c.domaine)} basculer={basculer} ouvrir={ouvrir} compare={aComparer.some((x) => x.domaine === c.domaine)} comparer={comparer} onCreate={create} />;
   const tt = res ? TYPES.find((x) => x.id === res.type) ?? t : t;
+  const rubriques=accueil?.rubriques??[];
+  const tendances=rubriques.find(r=>r.id==="montent")?.cartes??[];
+  const personnalise=rubriques.find(r=>r.id==="pour_toi");
+  const autres=[...new Map(rubriques.flatMap(r=>r.cartes??[]).map(c=>[c.domaine,c])).values()];
+  const selection=personnalise?.cartes??autres.slice().sort((a,b)=>hasGoal?Math.abs(a.revenu_30j-draft.goal)-Math.abs(b.revenu_30j-draft.goal):0).slice(0,12);
+  const allCards=tab==="tendances"?tendances:tab==="favoris"?favoris:selection;
+  const sorted=allCards.slice().sort((a,b)=>sort==="revenus"?(Number(b.revenu_30j)||0)-(Number(a.revenu_30j)||0):sort==="croissance"?(b.croissance??-Infinity)-(a.croissance??-Infinity):0);
+  const changeTab=t=>{if(t!==tab){setFiltres({categorie:t==="pour_toi"&&hasGoal?draft.category:"",pays:"",anciennete:"",revenu_min:""});setTab(t);setSort("pertinence")}};
 
   return (
-    <div className="mx-auto w-full max-w-[1180px] py-2">
+    <div className="mx-auto w-full max-w-[1600px] py-2 text-[#10243E]">
       <style>{"@keyframes apparait{from{opacity:0}to{opacity:1}}@keyframes glisse{from{transform:translateX(40px);opacity:.4}to{transform:none;opacity:1}}"}</style>
-      <section className="relative overflow-hidden rounded-[24px] border border-blue-100 bg-gradient-to-br from-blue-100 via-sky-50 to-blue-50 p-3 sm:rounded-[28px] sm:p-7">
-        <div className="relative">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div><h1 className="text-[26px] font-semibold leading-tight tracking-tight text-[#0B1B33] sm:text-[36px]">Explorer</h1>
-              <p className="mt-1 text-sm text-slate-600 sm:text-base">Trouve une piste à explorer avec Mingoo.</p></div>
-            <button type="button" onClick={() => nav("/explorer/valider")} className="min-h-11 rounded-xl border border-[#CAD9EB] bg-white px-4 py-2.5 text-[14px] font-semibold text-[#0B1B33] hover:bg-[#EEF5FC]">Analyser mon idée</button>
-          </div>
-          <form onSubmit={(e) => { e.preventDefault(); chercher({ type, q, lieu, budget }); }} className="mt-3 rounded-[20px] bg-white p-3 shadow-[0_8px_24px_rgba(23,65,123,.09)] sm:mt-5 sm:p-4">
+      <ExplorerHeader tab={tab} onTab={changeTab} query={catalogueText} onQuery={setCatalogueText} onSearch={()=>{setCatalogueQuery(catalogueText.trim());changeTab("catalogue")}} goal={hasGoal?draft.goal:null} category={hasGoal?draft.category:null} count={count}/>
+      {legacy&&tab==="catalogue"&&<details className="mt-4 rounded-2xl border border-[#E0E9F4] bg-white p-3"><summary className="cursor-pointer text-sm font-semibold text-[#52647B]">Recherche d’idées et marchés avec Mingoo</summary>          <form onSubmit={(e) => { e.preventDefault(); chercher({ type, q, lieu, budget }); }} className="mt-3 rounded-[20px] bg-white p-3 shadow-[0_8px_24px_rgba(23,65,123,.09)] sm:mt-5 sm:p-4">
             <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#F2F6FC] p-1 sm:inline-grid sm:grid-flow-col sm:grid-cols-none sm:gap-1.5" role="radiogroup" aria-label="Que cherches-tu ?">
               {TYPES.map((x) => <button type="button" key={x.id} role="radio" aria-checked={type === x.id} onClick={() => setType(x.id)} className={`whitespace-nowrap rounded-lg px-3 py-2.5 text-[15px] font-semibold transition sm:px-4 sm:py-2 ${type === x.id ? "bg-[#0B1B33] text-white shadow-sm" : "text-[#0B1B33] hover:bg-white"}`}>{x.titre}</button>)}
             </div>
@@ -454,10 +464,8 @@ function ExplorerSession({ scope, ws, user }) {
             <span className="shrink-0 py-1.5 text-[14.5px] font-semibold text-slate-700">Récentes :</span>
             {recentes.map((r) => <button key={`${r.type}|${r.q}`} onClick={() => chercher(r)} className="max-w-[260px] shrink-0 truncate rounded-full bg-[#0B1B33]/85 px-3 py-1.5 text-[14.5px] font-medium text-white backdrop-blur-md hover:bg-[#0B1B33]/75">{r.q}</button>)}
           </div>}
-        </div>
-      </section>
-
-      {(occupe || res) && <section id="explorer-resultats" className="mt-6 scroll-mt-4" aria-live="polite">
+</details>}
+      {legacy&&tab==="catalogue"&&(occupe || res) && <section id="explorer-resultats" className="mt-6 scroll-mt-4" aria-live="polite">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-[20px] font-semibold text-[#0B1B33]">{tt.titre} · « {q} »</h2>
           {res && <button onClick={() => setRes(null)} className="text-[14px] font-semibold text-[#1765E8]">Fermer</button>}
@@ -484,21 +492,7 @@ function ExplorerSession({ scope, ws, user }) {
         </>}
       </section>}
 
-      <section className="mt-6 grid gap-3 lg:grid-cols-2">
-        <div className="rounded-[22px] border border-[#E3E8F0] bg-white p-4">
-          <h2 className="text-[17px] font-semibold text-[#0B1B33]">Des idées selon ton budget</h2>
-          <p className="text-[14px] text-[#5B6B80]">Choisis un montant pour voir les idées et leurs sources.</p>
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">{BUDGETS.map((b) => <button key={b} disabled={occupe} onClick={() => chercher({ type: "idees", q: "Activité rentable à lancer", lieu, budget: String(b) })} className="whitespace-nowrap rounded-xl border border-[#D9E1EC] px-2 py-2.5 text-[14.5px] font-semibold text-[#0B1B33] transition hover:border-[#1765E8] hover:bg-[#F2F6FC] active:scale-95 disabled:opacity-50 sm:px-4">{b.toLocaleString("fr-FR")} €</button>)}</div>
-        </div>
-        <div className="rounded-[22px] border border-[#E3E8F0] bg-white p-4">
-          <h2 className="text-[17px] font-semibold text-[#0B1B33]">Mingoo te suggère</h2>
-          <ul className="mt-2 divide-y divide-[#EEF2F7]">{(SUGGESTIONS[objectif] ?? SUGGESTIONS.idee).map(([ty, s]) => (
-            <li key={s}><button disabled={occupe} onClick={() => chercher({ type: ty, q: s, lieu: "", budget: "" })} className="flex w-full items-center justify-between gap-3 py-2.5 text-left text-[15px] text-[#0B1B33] transition hover:text-[#1765E8] disabled:opacity-50">
-              <span>{s}</span><span className="shrink-0 rounded-full bg-[#F2F6FC] px-2 py-0.5 text-[14.5px] font-semibold text-[#3A4A60]">{TYPES.find((x) => x.id === ty).titre}</span></button></li>))}</ul>
-        </div>
-      </section>
-
-      {accueil?.marches?.length > 0 && <section className="mt-6 rounded-[22px] border border-[#E3E8F0] bg-white p-4 sm:p-5">
+      {tab==="tendances"&&accueil?.marches?.length > 0 && <section className="mt-6 rounded-[22px] border border-[#E3E8F0] bg-white p-4 sm:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-[19px] font-semibold text-[#0B1B33]">Les marchés qui montent</h2>
           <p className="text-[14.5px] text-[#5B6B80]">Part des entreprises en croissance de plus de 10 % sur 30 jours</p>
@@ -517,24 +511,21 @@ function ExplorerSession({ scope, ws, user }) {
         <p className="mt-2 px-2 text-[14.5px] text-[#52647B]">Barre entière = 100 % ; le trait blanc marque 50 %. Clique sur un marché pour filtrer la page.</p>
       </section>}
 
-      <section className="mt-6 flex flex-wrap items-center gap-2" aria-label="Filtres">
+      {tab!=="favoris"&&<section className="mt-5 flex flex-wrap items-center gap-2 rounded-2xl border border-[#E0E9F4] bg-white p-3" aria-label="Filtres">
         <select value={filtres.categorie} onChange={(e) => setFiltres({ ...filtres, categorie: e.target.value })} aria-label="Secteur" className={champ}><option value="">Tous les secteurs</option>{(accueil?.filtres?.categories ?? []).map((c) => <option key={c} value={c}>{c}</option>)}</select>
         <select value={filtres.pays} onChange={(e) => setFiltres({ ...filtres, pays: e.target.value })} aria-label="Pays" className={champ}><option value="">Tous les pays</option>{(accueil?.filtres?.pays ?? []).map((p) => <option key={p} value={p}>{PAYS[p] ?? p}</option>)}</select>
         <select value={filtres.anciennete} onChange={(e) => setFiltres({ ...filtres, anciennete: e.target.value })} aria-label="Ancienneté" className={champ}><option value="">Toute ancienneté</option><option value="moins1">Moins d'un an</option><option value="1a3">1 à 3 ans</option><option value="plus3">Plus de 3 ans</option></select>
         <select value={filtres.revenu_min} onChange={(e) => setFiltres({ ...filtres, revenu_min: e.target.value })} aria-label="Revenu minimum" className={champ}><option value="">Tous revenus</option><option value="1000">1 000 $/mois et plus</option><option value="10000">10 000 $/mois et plus</option><option value="50000">50 000 $/mois et plus</option></select>
         {actifs > 0 && <button onClick={() => setFiltres({ categorie: "", pays: "", anciennete: "", revenu_min: "" })} className="rounded-full px-3 py-2 text-[14px] font-semibold text-[#1765E8] hover:bg-[#EAF2FF]">Tout effacer ({actifs})</button>}
         {accueil?.total != null && <span className="ml-auto text-[14.5px] text-[#5B6B80]">{accueil.total.toLocaleString("fr-FR")} entreprises</span>}
-      </section>
+      </section>}
 
-      <CatalogueSaas workspaceId={ws.id} categorie={filtres.categorie} pays={filtres.pays} anciennete={filtres.anciennete} revenuMin={filtres.revenu_min} compact onOpen={ouvrir} onLaunch={c=>setBrief({domaine:c.domaine,nom:c.nom,fait:c.fait})}/>
-      {favoris.length > 0 && <Rangee id="favoris" titre="Mes favoris" aide="Sur cet appareil." cartes={favoris} rendu={rendu} />}
-
-      {accueil === null && <div className="mt-6 space-y-3">{[0, 1].map((i) => <div key={i} className="h-[320px] animate-pulse rounded-[22px] bg-[#E9EEF5]" />)}</div>}
-      {accueil?.erreur && <p className="mt-6 rounded-xl border border-dashed border-[#D9E1EC] p-5 text-[14.5px] text-[#5B6B80]">Les entreprises vérifiées ne sont pas disponibles pour le moment. La recherche reste utilisable.</p>}
-      {accueil && !accueil.erreur && !accueil.charge && !accueil.rubriques?.length && <p className="mt-6 rounded-xl border border-dashed border-[#D9E1EC] p-5 text-[14.5px] text-[#5B6B80]">Aucune entreprise ne correspond à ces filtres. Élargis-les.</p>}
-      <div className={accueil?.charge ? "opacity-60 transition" : "transition"}>
-        {(accueil?.rubriques ?? []).map((r) => <Rangee key={r.id} id={r.id} titre={r.titre} aide={r.aide} cartes={r.cartes} rendu={rendu} />)}
-      </div>
+      {tab==="catalogue"&&<CatalogueSaas key={catalogueQuery} searchQuery={catalogueQuery} workspaceId={ws.id} categorie={filtres.categorie} pays={filtres.pays} anciennete={filtres.anciennete} revenuMin={filtres.revenu_min} onOpen={ouvrir} onLaunch={create}/>}
+      {tab!=="catalogue"&&<section className="mt-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold tracking-tight text-[#0B1B33]">{tab==="tendances"?"Les SaaS qui décollent":tab==="favoris"?"Mes favoris":personnalise?"Sélectionné pour toi":"Des opportunités à explorer"}</h2><p className="mt-1 text-sm text-[#52647B]">{tab==="tendances"?"Croissance vérifiée sur 30 jours.":tab==="favoris"?"Sauvegardés sur cet appareil.":hasGoal?"Encaissements historiques à comparer à ton objectif, sans garantie de résultat.":"Découvre des entreprises aux encaissements vérifiés."}</p></div><select aria-label="Trier les SaaS" value={sort} onChange={e=>setSort(e.target.value)} className={champ}><option value="pertinence">Pertinence</option><option value="revenus">Revenus décroissants</option><option value="croissance">Croissance décroissante</option></select></div>
+        {tab!=="favoris"&&accueil===null?<div className={EXPLORER_GRID} role="status" aria-label="Chargement">{Array.from({length:6},(_,i)=><div key={i} className="h-80 animate-pulse rounded-2xl bg-[#E4EBF5]"/>)}</div>:tab!=="favoris"&&accueil?.erreur?<p className="rounded-2xl border border-[#D9E1EC] bg-white p-5 text-sm text-[#52647B]">Les entreprises vérifiées sont indisponibles pour le moment. <button className="font-semibold text-blue-700" onClick={()=>changeTab("catalogue")}>Ouvrir le catalogue</button></p>:!sorted.length?<p className="rounded-2xl border border-[#D9E1EC] bg-white p-5 text-sm text-[#52647B]">{tab==="favoris"?"Tu n’as pas encore sauvegardé de SaaS.":"Aucun SaaS ne correspond à ces critères."} <button className="font-semibold text-blue-700" onClick={()=>changeTab(tab==="favoris"?"pour_toi":"catalogue")}>Explorer les SaaS</button></p>:<div className={EXPLORER_GRID+" "+(tab!=="favoris"&&accueil?.charge?"opacity-60":"")}>{sorted.map(c=>rendu(c,true))}</div>}
+        {tab==="pour_toi"&&sorted.length>0&&<button onClick={()=>changeTab("catalogue")} className="mt-5 rounded-xl border border-blue-200 bg-white px-4 py-2.5 text-sm font-semibold text-blue-700">Explorer tout le catalogue →</button>}
+      </section>}
       {accueil?.verifie_le && <p className="mt-6 text-[14px] text-[#52647B]">Revenus vérifiés chez leur outil de paiement (via TrustMRR), en dollars ; revenus jugés suspects exclus. Dernière mise à jour : {new Date(accueil.verifie_le).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}. Un revenu n'est pas un bénéfice.</p>}
 
       {aComparer.length > 0 && <div className="fixed inset-x-3 bottom-[calc(var(--bas-mobile,0px)+12px)] z-[60] mx-auto flex max-w-[620px] items-center gap-2 rounded-2xl bg-[#0B1B33] p-2.5 pl-4 text-white shadow-2xl [animation:apparait_.2s_ease-out]">

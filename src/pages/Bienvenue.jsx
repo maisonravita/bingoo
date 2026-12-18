@@ -16,6 +16,7 @@ import {
   lireApercu, lireSelection, lireVitrine, lireCompteurCatalogue, nombreClients, normaliserBrouillon, offreDisponible, parcoursPour, requeteApercu, preparerProjet, proposerNomProjet, pistesProjet, appliquerMiniAnalyse
 } from "../lib/onboardingV1";
 import { MODULES_BINGOO, ModuleBingoo } from "../components/ModulesBingoo";
+import { ExplorerApercu } from "../components/ExplorerWorkspace";
 import "./Bienvenue.css";
 
 // Mode de test temporaire : aucune offre payante ni droit ne sont activés par le bouton.
@@ -411,7 +412,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
 
 // Un choix d'offre ne vaut jamais confirmation de paiement. La formule et son tarif
 // doivent correspondre à un contrat actif provenant du serveur. Aucun ancien SKU n'est réutilisé.
-export default function Bienvenue({ initialPage, onFinished }) {
+export default function Bienvenue({ initialPage, initialDraft, onFinished }) {
   const {session,ws,create,reload}=useWs(), nav=useNavigate();
   const id=useRef(null), lock=useRef(false);
   const [workspaceId,setWorkspaceId]=useState(ws?.id), [error,setError]=useState(""), [retry,setRetry]=useState(0);
@@ -460,19 +461,19 @@ export default function Bienvenue({ initialPage, onFinished }) {
     return "Ouverture du paiement…";
   }
   const paid=(planV1(ws) === "legacy" ? estPayant(ws) : ["pro","build"].includes(planV1(ws)));
-  return <><ParcoursV1 initial={ws?.profile?.onboarding_v1} initialPage={initialPage} workspaceId={workspaceId} paid={paid} onFinish={finir} onChoosePlan={choisirOffre}/>{error&&<div role="alert" className="fixed bottom-4 left-4 z-[70] rounded-xl bg-white p-4 text-red-700">{error}{!workspaceId&&<button className="ml-3 underline" onClick={()=>{setError("");setRetry(n=>n+1);}}>Réessayer</button>}</div>}</>;
+  return <><ParcoursV1 initial={initialDraft??ws?.profile?.onboarding_v1} initialPage={initialPage} workspaceId={workspaceId} paid={paid} onFinish={finir} onChoosePlan={choisirOffre}/>{error&&<div role="alert" className="fixed bottom-4 left-4 z-[70] rounded-xl bg-white p-4 text-red-700">{error}{!workspaceId&&<button className="ml-3 underline" onClick={()=>{setError("");setRetry(n=>n+1);}}>Réessayer</button>}</div>}</>;
 }
 
 export function BureauApercuV1(){
-  const {ws}=useWs(), nav=useNavigate(), [reprendre,setReprendre]=useState(null), [moduleId,setModuleId]=useState(null);
+  const {ws,session}=useWs(), nav=useNavigate(), [reprendre,setReprendre]=useState(null), [moduleId,setModuleId]=useState("explorer"), [projetExplorer,setProjetExplorer]=useState(null);
   const draft=normaliserBrouillon(ws?.profile?.onboarding_v1);
-  if(reprendre)return <Bienvenue initialPage={reprendre} onFinished={()=>{setReprendre(null);setModuleId(null);}}/>;
-  return <div className="v7-onboarding v1-onboarding bingoo-night-page"><CielNuit /><header className="v7-header"><div className="v1-bureau-header"><div className="v7-brand"><Logo height={36}/> Bingoo!</div><span>Mode aperçu</span><div className="v1-account-actions"><button className="v7-secondary" onClick={()=>nav("/reglages")}>Mon compte</button>{ws?.stripe_customer&&<button className="v7-secondary" onClick={()=>nav("/abonnement")}>Facturation</button>}<button className="v7-secondary" onClick={()=>supabase.auth.signOut()}>Se déconnecter</button></div></div></header><main className="v1-bureau">
+  if(reprendre)return <Bienvenue initialPage={reprendre} initialDraft={projetExplorer} onFinished={()=>{setReprendre(null);setProjetExplorer(null);setModuleId("explorer");}}/>;
+  return <div className="v7-onboarding v1-workspace"><header className="v7-header"><div className="v1-bureau-header"><div className="v7-brand"><Logo height={36}/><span>Bingoo!</span></div><span>Mode aperçu</span><div className="v1-account-actions"><button className="v7-secondary" onClick={()=>nav("/reglages")}>Mon compte</button>{ws?.stripe_customer&&<button className="v7-secondary" onClick={()=>nav("/abonnement")}>Facturation</button>}<button className="v7-secondary" onClick={()=>supabase.auth.signOut()}>Se déconnecter</button></div></div></header><main className="v1-bureau">
     <nav aria-label="Navigation principale" className="v1-bureau-nav">
       <button className="v1-bureau-home" aria-current={moduleId===null?"page":undefined} onClick={()=>setModuleId(null)}><Logo height={26}/> Mon bureau</button>
-      {MODULES_BINGOO.map(({id,label,Icon,actif})=><button key={id} aria-current={moduleId===id?"page":undefined} onClick={()=>setModuleId(id)}><Icon size={18}/><span>{label}</span>{actif?<Lock size={14}/>:<span className="v1-module-dot" title="En développement" aria-label="En développement"/>}</button>)}
+      {MODULES_BINGOO.map(({id,label,Icon,actif})=><button key={id} aria-current={moduleId===id?"page":undefined} onClick={()=>setModuleId(id)}><Icon size={18}/><span>{label}</span>{actif?(id==="explorer"?null:<Lock size={14}/>):<span className="v1-module-dot" title="En développement" aria-label="En développement"/>}</button>)}
     </nav>
-    {moduleId ? <ModuleBingoo module={MODULES_BINGOO.find(m=>m.id===moduleId)} free onOffers={()=>setReprendre("offres")}/> : <section className="v1-bureau-main"><h1>Bienvenue dans ton bureau.</h1><p className="v7-lead">Ton parcours est enregistré. Débloque les outils pour passer à l’action.</p>
+    {moduleId==="explorer" ? <ExplorerApercu key={ws.id+":"+session?.user?.id} ws={ws} userId={session?.user?.id} draft={draft} onOffers={()=>setReprendre("offres")} onResume={setReprendre} onCreate={(project,page)=>{setProjetExplorer(project);setReprendre(page)}}/> : moduleId ? <ModuleBingoo module={MODULES_BINGOO.find(m=>m.id===moduleId)} free onOffers={()=>setReprendre("offres")}/> : <section className="v1-bureau-main"><h1>Bienvenue dans ton bureau.</h1><p className="v7-lead">Ton parcours est enregistré. Retrouve ton projet et passe à l’action.</p>
       <div className="v1-bureau-project"><small>Mon projet · aperçu</small><h2>{draft.projectName||"Mon futur business"}</h2>{isCreation(draft.intent)&&!["tendances","idee_personnelle"].includes(draft.intent)&&<p>Objectif : {format(draft.goal)} €/mois</p>}<button className="v7-primary" onClick={()=>setReprendre("offres")}>Voir les offres <ArrowRight size={17}/></button></div>
       <div className="v1-locked-grid">{["Mon dossier","Mes publicités","Mes concurrents","Mon lancement"].map(t=><button className="v1-bureau-tile" key={t} onClick={()=>setReprendre("offres")}><Lock size={20}/><strong>{t}</strong></button>)}</div>
       <button className="v7-secondary" onClick={()=>setReprendre("intention")}>Modifier mon parcours</button>
