@@ -15,6 +15,7 @@ import {
   INTENTIONS, INTENTIONS_ACCUEIL, lireCartesDecouverte, OBJECTIFS, OFFRES_V1, SECTEURS_DEFAUT, STRATEGIES,
   lireApercu, lireSelection, lireVitrine, lireCompteurCatalogue, nombreClients, normaliserBrouillon, offreDisponible, parcoursPour, requeteApercu, preparerProjet, proposerNomProjet, pistesProjet, appliquerMiniAnalyse
 } from "../lib/onboardingV1";
+import { MODULES_BINGOO, ModuleBingoo } from "../components/ModulesBingoo";
 import "./Bienvenue.css";
 
 const CACHE_VITRINE_MS=10*60*1000;
@@ -451,16 +452,19 @@ export default function Bienvenue({ initialPage, onFinished }) {
 }
 
 export function BureauApercuV1(){
-  const {ws}=useWs(), nav=useNavigate(), [reprendre,setReprendre]=useState(null);
+  const {ws}=useWs(), nav=useNavigate(), [reprendre,setReprendre]=useState(null), [moduleId,setModuleId]=useState(null);
   const draft=normaliserBrouillon(ws?.profile?.onboarding_v1);
   if(reprendre)return <Bienvenue initialPage={reprendre} onFinished={()=>setReprendre(null)}/>;
   return <div className="v7-onboarding v1-onboarding bingoo-night-page"><CielNuit /><header className="v7-header"><div className="v1-bureau-header"><div className="v7-brand"><Logo height={36}/> Bingoo!</div><span>Mode aperçu</span><div className="v1-account-actions"><button className="v7-secondary" onClick={()=>nav("/reglages")}>Mon compte</button>{ws?.stripe_customer&&<button className="v7-secondary" onClick={()=>nav("/abonnement")}>Facturation</button>}<button className="v7-secondary" onClick={()=>supabase.auth.signOut()}>Se déconnecter</button></div></div></header><main className="v1-bureau">
-    <nav aria-label="Bureau" className="v1-bureau-nav"><strong>Bureau</strong>{[[Compass,"Explorer"],[Megaphone,"Publicités"],[Briefcase,"Mon business"],[Code,"Build Studio"],[Users,"Veille"]].map(([Icon,t])=><button key={t} onClick={()=>setReprendre("offres")}><Icon size={18}/>{t}<Lock size={14}/></button>)}</nav>
-    <section className="v1-bureau-main"><h1>Bienvenue dans ton bureau.</h1><p className="v7-lead">Ton parcours est enregistré. Débloque les outils pour passer à l’action.</p>
+    <nav aria-label="Navigation principale" className="v1-bureau-nav">
+      <button className="v1-bureau-home" aria-current={moduleId===null?"page":undefined} onClick={()=>setModuleId(null)}><Logo height={26}/> Mon bureau</button>
+      {MODULES_BINGOO.map(({id,label,Icon,actif})=><button key={id} aria-current={moduleId===id?"page":undefined} onClick={()=>setModuleId(id)}><Icon size={18}/><span>{label}</span>{actif?<Lock size={14}/>:<span className="v1-module-dot" title="En développement" aria-label="En développement"/>}</button>)}
+    </nav>
+    {moduleId ? <ModuleBingoo module={MODULES_BINGOO.find(m=>m.id===moduleId)} free onOffers={()=>setReprendre("offres")}/> : <section className="v1-bureau-main"><h1>Bienvenue dans ton bureau.</h1><p className="v7-lead">Ton parcours est enregistré. Débloque les outils pour passer à l’action.</p>
       <div className="v1-bureau-project"><small>Mon projet · aperçu</small><h2>{draft.projectName||"Mon futur business"}</h2>{isCreation(draft.intent)&&!["tendances","idee_personnelle"].includes(draft.intent)&&<p>Objectif : {format(draft.goal)} €/mois</p>}<button className="v7-primary" onClick={()=>setReprendre("offres")}>Voir les offres <ArrowRight size={17}/></button></div>
       <div className="v1-locked-grid">{["Mon dossier","Mes publicités","Mes concurrents","Mon lancement"].map(t=><button className="v1-bureau-tile" key={t} onClick={()=>setReprendre("offres")}><Lock size={20}/><strong>{t}</strong></button>)}</div>
       <button className="v7-secondary" onClick={()=>setReprendre("intention")}>Modifier mon parcours</button>
-    </section>
+    </section>}
   </main></div>;
 }
 
