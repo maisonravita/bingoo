@@ -433,3 +433,17 @@
 .v1-plan-studio{border-color:#a9c8ef}
 .v1-plan .v1-method{min-height:44px}
 @media(max-width:900px){.v1-plans{grid-template-columns:1fr}.v1-plan .v1-method{min-height:0}}
+
+/* Bureau intérieur : fond clair et navigation bleu nuit, distincts du ciel d'inscription. */
+.v1-workspace{background:#F4F7FC;color:#10243e}
+.v1-workspace .v7-header{background:#fff;border-bottom:1px solid #E1E9F3}
+.v1-workspace .v1-bureau{max-width:1700px;margin:0 auto;padding:24px;gap:26px;grid-template-columns:240px minmax(0,1fr)}
+.v1-workspace .v1-bureau-nav{background:#0b1830;border:1px solid #0b1830;color:#d9e7fa;padding:14px;top:100px;min-height:calc(100vh - 125px);align-content:start;border-radius:20px}
+.v1-workspace .v1-bureau-nav button{color:#d9e7fa;justify-content:flex-start}
+.v1-workspace .v1-bureau-nav button svg:last-child{color:#a7bfde;margin-left:0}
+.v1-workspace .v1-bureau-nav button[aria-current="page"]{background:#225ac7;color:white}
+.v1-workspace .v1-bureau-nav button[aria-current="page"] svg{color:white}
+.v1-workspace .v1-bureau-nav button:hover{background:#1b365a;color:white}
+.v1-workspace .v1-bureau-nav .v1-bureau-home{border-bottom:1px solid #2a4160;border-radius:0;margin-bottom:8px;padding-bottom:15px}
+.v1-workspace h1{font-size:clamp(28px,3vw,40px);line-height:1.15;letter-spacing:-.04em}
+@media(max-width:767px){.v1-workspace .v1-bureau{grid-template-columns:minmax(0,1fr);padding:14px;gap:16px}.v1-workspace .v1-bureau-nav{min-height:0;top:auto;border-radius:14px}.v1-workspace .v1-bureau-nav button{min-width:0}.v1-workspace .v1-bureau-header{flex-wrap:wrap;gap:8px;padding:12px 14px}.v1-workspace .v1-bureau-header .v1-account-actions{flex-wrap:wrap}}
