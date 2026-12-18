@@ -9,11 +9,14 @@ import { useWs } from "../lib/ws";
 import { cx } from "../lib/utils";
 import { LegalLinks } from "../pages/Legal";
 import Logo from "./Logo";
+import { MODULES_BINGOO } from "./ModulesBingoo";
 import { useToast } from "./ui";
 import Feedback from "./Feedback";
 import Assistance from "./Assistance";
 
 const ICONS = {
+  rocket: <><path d="M12 16l-4-4c1-5 5-9 12-9 0 7-4 11-8 13z"/><path d="M8 12H4l-1 5 5-1M12 16v4l5-1 1-5"/><circle cx="15.5" cy="8.5" r="1.5"/></>,
+  shop: <><rect x="4" y="7" width="16" height="14" rx="2"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></>,
   today: <path d="M4 12h3l3-7 4 14 3-7h3" />,
   phone: <><rect x="6.5" y="3" width="11" height="18" rx="2.5" /><path d="M11 17.5h2" /></>,
   heart: <path d="M12 20s-7-4.4-8.7-8.7C2.1 8.1 4.2 5 7.3 5c1.9 0 3.4 1 4.7 2.8C13.3 6 14.8 5 16.7 5c3.1 0 5.2 3.1 4 6.3C19 15.6 12 20 12 20z" />,
@@ -214,8 +217,8 @@ function Recents({ ws, onNav }) {
 // Ctrl/Cmd + K (13 déc. 2026) : ouvrir n'importe quel écran, demander à Mingoo, ou retrouver une conversation (titres et messages).
 // Clavier : flèches pour choisir, Entrée pour ouvrir, Échap pour fermer.
 const ECRANS = [
+  ...MODULES_BINGOO.map(m=>[m.label,m.to,m.icon,m.description]),
   ["Bureau", "/explorer/bureau", "home", "accueil mon entreprise centre de controle"], ["Mingoo", "/explorer/mingoo", "chat", "conversation discuter"],
-  ["Explorer", "/explorer/decouvrir", "search", "idees marches entreprises revenus tendances fournisseurs"],
   ["Mes projets", "/explorer/projets", "home", "sites saas apps blogs"], ["Vidéo", "/explorer/motion", "plus", "motion design film"],
   ["Modèles", "/explorer/modeles", "plus", "maquettes themes"], ["Mon activité", "/explorer/activite", "pulse", "missions prospects bilan"],
   ["Intégrations", "/explorer/integrations", "plus", "gmail outlook boite mail connecteurs zapier slack"], ["Abonnement", "/abonnement", "plus", "offre prix credits"],
@@ -286,7 +289,7 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, onA
   const lien = (n) => (
     <NavLink key={n.label} to={n.to} end title={replie ? n.label : undefined}
       className={cx("flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[14px] text-[#0D0D0D] transition", replie && "justify-center px-0", actif(n) ? "bg-[#E3ECF8]" : "hover:bg-[#E6EEF8]")}>
-      <Icon name={n.icon} className="h-[18px] w-[18px] text-[#3D3D3D]" />{!replie && <span className="flex-1 truncate">{n.label}</span>}
+      <Icon name={n.icon} className="h-[18px] w-[18px] text-[#3D3D3D]" />{!replie && <span className="flex-1 truncate">{n.label}</span>}{!replie && n.actif === false && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#9CAEC1]" title="En développement" aria-label="En développement"/>}
     </NavLink>
   );
   const barre = (etroite, surMobile = false) => (
@@ -368,11 +371,11 @@ function rubriques(ws, invite, projet) { // eslint-disable-line no-unused-vars
   return {
     sections: [
       { items: [
-        { to: "/explorer/bureau", label: "Bureau", icon: "home" },
-        { to: "/explorer/decouvrir", label: "Explorer", icon: "search" },
+        { to: "/explorer/bureau", label: "Mon bureau", icon: "home" },
+        ...MODULES_BINGOO.map(({to,label,icon,actif})=>({to,label,icon,actif})),
+      ] },
+      { titre: "Mingoo", items: [
         { to: "/explorer/mingoo", label: "Nouvelle conversation", icon: "plus", nouvelle: true },
-        // 13 déc. 2026 (Jean) : Studio, Mon activité, Projets, Vidéos et Modèles sont dans les applications du bureau ;
-        // la barre latérale garde les conversations, l'espace de travail et les réglages
       ] },
     ],
     bas: [],
