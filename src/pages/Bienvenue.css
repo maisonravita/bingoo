@@ -424,3 +424,12 @@
 .v1-bureau-nav .v1-bureau-home{margin-bottom:10px}
 .v1-module-dot{width:7px;height:7px;flex-shrink:0;border-radius:50%;background:#9caec1;margin-left:auto}
 @media(max-width:767px){.v1-bureau{grid-template-columns:minmax(0,1fr)}.v1-bureau-nav{position:static;grid-template-columns:repeat(2,minmax(0,1fr));padding:10px}.v1-bureau-nav button{padding:8px;font-size:12px;gap:6px;white-space:normal}.v1-bureau-nav .v1-bureau-home{grid-column:1/-1;margin-bottom:0}.v1-bureau-nav button svg{flex-shrink:0}}
+
+/* Grille des trois offres : Build au centre, mêmes dimensions et CTA alignés. */
+.v1-onboarding .v1-plans-page{max-width:1240px!important}
+.v1-plans{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.v1-plan-icons{justify-content:space-between}
+.v1-plan-recommended{font-size:12px;line-height:1.2;font-weight:700;color:#e3efff;background:#284e80;padding:6px 10px;border-radius:20px;white-space:nowrap}
+.v1-plan-studio{border-color:#a9c8ef}
+.v1-plan .v1-method{min-height:44px}
+@media(max-width:900px){.v1-plans{grid-template-columns:1fr}.v1-plan .v1-method{min-height:0}}

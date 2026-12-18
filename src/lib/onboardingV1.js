@@ -13,11 +13,14 @@ export const STRATEGIES = [
   { id: "prouve", titre: "Un marché déjà prouvé", description: "Des entreprises avec des revenus vérifiés." },
   { id: "jeune", titre: "Un jeune SaaS en croissance", description: "Des SaaS de moins d’un an, en croissance positive." }
 ];
+// Offres V1 à venir : le catalogue commercial affiché ne définit pas les droits serveur.
 export const OFFRES_V1 = [
-  { key: "bingoo_pro", label: "Bingoo Pro", price: 19.99, methode: "Je construis avec mon IA connectée", cta: "Choisir Pro",
-    points: ["Accès aux SaaS et revenus", "50 fiches détaillées / mois", "10 rapports / mois", "30 publicités / mois (5 par SaaS)", "3 projets actifs", "Dossier de lancement", "Amélioration de mon idée avec l’IA", "Connexion ChatGPT et Claude", "Publication de mon produit"] },
-  { key: "bingoo_build", label: "Bingoo Build", price: 39.99, methode: "Bingoo construit pour moi", cta: "Choisir Build",
-    points: ["Tous les avantages Pro", "Catalogue et rapports complets", "Bibliothèque publicitaire complète", "10 projets actifs", "Construction par Bingoo", "Modifications avec crédits IA", "Publication et hébergement intégré avec limites"] }
+  { key: "bingoo_pro", label: "Bingoo Pro", price: 19.99, methode: "Construis avec ton IA connectée", cta: "Choisir Pro",
+    points: ["50 fiches détaillées / mois", "10 rapports / mois", "30 publicités / mois (5 par SaaS)", "2 projets actifs", "Dossier de lancement et optimisation de ton idée", "Connexion ChatGPT ou Claude", "Construction et publication avec ton IA", "2 vidéos UGC / mois", "Motion design avec ton IA"] },
+  { key: "bingoo_build", label: "Bingoo Build", price: 39.99, methode: "Confie la construction à Bingoo", cta: "Choisir Build", recommended: true,
+    points: ["200 fiches détaillées / mois", "50 rapports / mois", "150 publicités / mois", "4 projets actifs · 1 hébergé par Bingoo", "Dossier, optimisation et connexion IA", "Construction et modifications par Bingoo (crédits IA)", "Publication et hébergement intégré", "4 vidéos UGC / mois", "2 vidéos motion design autonomes / mois + via ton IA"] },
+  { key: "bingoo_studio", label: "Bingoo Studio", price: 79.99, methode: "Construis et développe tes campagnes", cta: "Choisir Studio",
+    points: ["500 fiches détaillées / mois", "100 rapports / mois", "500 publicités / mois", "8 projets actifs · 2 hébergés par Bingoo", "Tous les outils de construction Build", "Construction et modifications (crédits IA)", "Publication et hébergement intégré", "12 vidéos UGC / mois", "8 vidéos motion design autonomes / mois + via ton IA"] }
 ];
 export const SECTEURS_DEFAUT = ["Gestion de projet", "Réseaux sociaux", "Marketing et SEO", "Développeurs et no-code", "IA et automatisation", "CRM et ventes", "Éducation", "Santé"];
 const text = (value, max) => typeof value === "string" ? value.trim().slice(0, max) : "";

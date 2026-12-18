@@ -9,7 +9,7 @@ import CielNuit from "../components/CielNuit";
 import {
   ArrowRight, ArrowUpRight, BarChart3, Check, Compass, FileText,
   Globe2, Lock, Megaphone, Monitor, PencilLine, Search, ShieldCheck,
-  TrendingUp, Rocket, Code, Users, Briefcase
+  TrendingUp, Rocket, Code, Users, Briefcase, Video
 } from "lucide-react";
 import {
   INTENTIONS, INTENTIONS_ACCUEIL, lireCartesDecouverte, OBJECTIFS, OFFRES_V1, SECTEURS_DEFAUT, STRATEGIES,
@@ -20,6 +20,8 @@ import "./Bienvenue.css";
 
 // Mode de test temporaire : aucune offre payante ni droit ne sont activés par le bouton.
 const APERCU_OFFRES_TEMPORAIRE = true;
+// À activer seulement après validation des nouvelles capacités, quotas et tarifs serveur.
+const OFFRES_COMMERCIALES_PRETES = false;
 const CACHE_VITRINE_MS=10*60*1000;
 function lireCacheVitrine(key){try{const entry=JSON.parse(sessionStorage.getItem(key)||"null");if(entry&&Number.isFinite(entry.at)&&entry.at<=Date.now()&&Date.now()-entry.at<CACHE_VITRINE_MS)return entry.data;}catch{}return null;}
 function ecrireCacheVitrine(key,data){try{sessionStorage.setItem(key,JSON.stringify({at:Date.now(),data}));}catch{}}
@@ -107,19 +109,19 @@ function VitrinePanel({cartes}){
 }
 function PlanCards({ onChoose, busy, selected, status, paid }) {
   return <>
-    {APERCU_OFFRES_TEMPORAIRE && !paid && <p className="v1-status" role="status">Mode test gratuit : choisir une offre ouvre ton bureau en mode aperçu, sans paiement ni abonnement payant.</p>}
+    {!OFFRES_COMMERCIALES_PRETES && <p className="v1-status" role="status">{APERCU_OFFRES_TEMPORAIRE && !paid ? "Mode test gratuit : choisis n’importe quelle offre pour ouvrir ton bureau en aperçu, sans paiement. " : ""}Les nouvelles fonctionnalités et quotas ci-dessous sont prévus pour le lancement, pas encore activés.</p>}
     <div className="v1-plans">
-      {OFFRES_V1.map((offer, i) => <article key={offer.key} className={"v1-plan " + (i ? "v1-plan-build" : "v1-plan-pro")}>
-        <div className="v1-plan-icons">{i ? <Rocket size={31}/> : <><Code size={28}/><Globe2 size={26}/></>}</div>
+      {OFFRES_V1.map(offer => <article key={offer.key} className={"v1-plan " + (offer.recommended ? "v1-plan-build" : offer.key === "bingoo_studio" ? "v1-plan-studio" : "v1-plan-pro")}>
+        <div className="v1-plan-icons">{offer.recommended ? <Rocket size={31}/> : offer.key === "bingoo_studio" ? <Video size={30}/> : <Code size={28}/>} {offer.recommended && <span className="v1-plan-recommended">Recommandé</span>}</div>
         <h2>{offer.label}</h2>
         <strong className="v1-method">{offer.methode}</strong>
         <div className="v1-price"><strong>{eur(offer.price)}</strong><small> / mois</small></div>
         <ul>{offer.points.map(p => <li key={p}><Check size={17}/><span>{p}</span></li>)}</ul>
-        {!paid && <button className={i ? "v7-primary" : "v1-outline"} onClick={() => onChoose(offer.key)} disabled={busy !== null}>{busy === offer.key ? (APERCU_OFFRES_TEMPORAIRE ? "Ouverture du bureau…" : "Vérification de l’offre…") : selected === offer.key ? "Reprendre mon choix" : offer.cta}</button>}
+        {!paid && <button className={offer.recommended ? "v7-primary" : "v1-outline"} onClick={() => onChoose(offer.key)} disabled={busy !== null}>{busy === offer.key ? (APERCU_OFFRES_TEMPORAIRE ? "Ouverture du bureau…" : "Vérification de l’offre…") : selected === offer.key ? "Reprendre mon choix" : offer.cta}</button>}
       </article>)}
     </div>
     {status && <p className="v1-status" role="status">{status}</p>}
-    <p className="v7-source-note">Les abonnements sont mensuels. Les crédits et l’hébergement de Build restent soumis aux limites de l’offre. Aucun paiement ne sera engagé sans confirmation du tarif et de la disponibilité par le serveur.</p>
+    <p className="v7-source-note">Découverte gratuite : deux SaaS personnalisés et cinq tendances. Les vidéos incluses durent jusqu’à 15 secondes ; 30 secondes UGC comptent pour deux vidéos. Les crédits IA et l’hébergement sont plafonnés. Aucun paiement en mode test.</p>
   </>;
 }
 function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoosePlan }) {
@@ -298,7 +300,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
       </div>
       <span aria-hidden="true" style={{width:48}}/>
     </div></header>
-    <main className={"v7-layout " + (["opportunites", "projet", "offres","tendances","idee_resultats"].includes(page) ? "v7-layout-results v1-wide" : "")}>
+    <main className={"v7-layout " + (["opportunites", "projet", "offres","tendances","idee_resultats"].includes(page) ? "v7-layout-results v1-wide" : "") + (page === "offres" ? " v1-plans-page" : "")}>
       <section key={page} className="min-w-0 v7-enter v7-main-section">
         <button className="v7-back" onClick={retour} disabled={busy !== null}>{index ? "← Retour" : "Passer au bureau"}</button>
         <h1 tabIndex={-1} ref={heading}>{question}</h1>
@@ -445,6 +447,8 @@ export default function Bienvenue({ initialPage, onFinished }) {
       return "";
     }
     const workspace=await enregistrer(draft,false);
+    // Les nouveaux quotas ne sont pas encore implémentés côté serveur : ne pas les vendre.
+    if (!OFFRES_COMMERCIALES_PRETES) return "Ton choix est enregistré. Ces nouvelles offres ne sont pas encore ouvertes au paiement.";
     let plans;
     try{plans=await fn("plans");}catch{return "Ton choix a été enregistré. La vérification du paiement est momentanément indisponible.";}
     if(!offreDisponible(plans,key))return "Ton choix est enregistré. Le paiement de cette nouvelle offre n’est pas encore ouvert.";
