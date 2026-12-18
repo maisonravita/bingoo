@@ -16,11 +16,11 @@ export const STRATEGIES = [
 // Offres V1 à venir : le catalogue commercial affiché ne définit pas les droits serveur.
 export const OFFRES_V1 = [
   { key: "bingoo_pro", label: "Bingoo Pro", price: 19.99, methode: "Construis avec ton IA connectée", cta: "Choisir Pro",
-    points: ["50 fiches détaillées / mois", "10 rapports / mois", "30 publicités / mois (5 par SaaS)", "2 projets actifs", "Dossier de lancement et optimisation de ton idée", "Connexion ChatGPT ou Claude", "Construction et publication avec ton IA", "2 vidéos UGC / mois", "Motion design avec ton IA"] },
+    points: ["50 fiches détaillées / mois", "10 rapports / mois", "30 publicités / mois (5 par SaaS)", "2 projets actifs · 1 hébergé par Bingoo", "Dossier de lancement et optimisation de ton idée", "Connexion ChatGPT ou Claude", "Construction avec ton IA", "Import ZIP et hébergement Bingoo (en préparation)", "2 vidéos UGC / mois", "Motion design avec ton IA"] },
   { key: "bingoo_build", label: "Bingoo Build", price: 39.99, methode: "Confie la construction à Bingoo", cta: "Choisir Build", recommended: true,
-    points: ["200 fiches détaillées / mois", "50 rapports / mois", "150 publicités / mois", "4 projets actifs · 1 hébergé par Bingoo", "Dossier, optimisation et connexion IA", "Construction et modifications par Bingoo (crédits IA)", "Publication et hébergement intégré", "4 vidéos UGC / mois", "2 vidéos motion design autonomes / mois + via ton IA"] },
+    points: ["200 fiches détaillées / mois", "50 rapports / mois", "150 publicités / mois", "4 projets actifs · 3 hébergés par Bingoo", "Dossier, optimisation et connexion IA", "Construction et modifications par Bingoo (crédits IA)", "Import ZIP, publication et hébergement intégré (en préparation)", "4 vidéos UGC / mois", "2 vidéos motion design autonomes / mois + via ton IA"] },
   { key: "bingoo_studio", label: "Bingoo Studio", price: 79.99, methode: "Construis et développe tes campagnes", cta: "Choisir Studio",
-    points: ["500 fiches détaillées / mois", "100 rapports / mois", "500 publicités / mois", "8 projets actifs · 2 hébergés par Bingoo", "Tous les outils de construction Build", "Construction et modifications (crédits IA)", "Publication et hébergement intégré", "12 vidéos UGC / mois", "8 vidéos motion design autonomes / mois + via ton IA"] }
+    points: ["500 fiches détaillées / mois", "100 rapports / mois", "500 publicités / mois", "8 projets actifs · 6 hébergés par Bingoo", "Tous les outils de construction Build", "Construction et modifications (crédits IA)", "Import ZIP, publication et hébergement intégré (en préparation)", "12 vidéos UGC / mois", "8 vidéos motion design autonomes / mois + via ton IA"] }
 ];
 export const SECTEURS_DEFAUT = ["Gestion de projet", "Réseaux sociaux", "Marketing et SEO", "Développeurs et no-code", "IA et automatisation", "CRM et ventes", "Éducation", "Santé"];
 const text = (value, max) => typeof value === "string" ? value.trim().slice(0, max) : "";
