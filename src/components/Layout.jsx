@@ -286,18 +286,19 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, onA
   const nom = (ws.profile?.nom || ws.name || "").trim() || "Mon espace";
   // Pleine largeur : la conversation et le bureau (13 déc. 2026)
   const estMingoo = loc.pathname === "/explorer/mingoo" || loc.pathname === "/explorer/bureau";
+  const explorerActif=loc.pathname==="/explorer/decouvrir";
   const lien = (n) => (
     <NavLink key={n.label} to={n.to} end title={replie ? n.label : undefined}
-      className={cx("flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[14px] text-[#0D0D0D] transition", replie && "justify-center px-0", actif(n) ? "bg-[#E3ECF8]" : "hover:bg-[#E6EEF8]")}>
-      <Icon name={n.icon} className="h-[18px] w-[18px] text-[#3D3D3D]" />{!replie && <span className="flex-1 truncate">{n.label}</span>}{!replie && n.actif === false && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#9CAEC1]" title="En développement" aria-label="En développement"/>}
+      className={cx("flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[14px] transition", replie && "justify-center px-0", explorerActif ? (actif(n)?"bg-[#225AC7] text-white":"text-[#D9E7FA] hover:bg-[#1B365A]") : cx("text-[#0D0D0D]",actif(n) ? "bg-[#E3ECF8]" : "hover:bg-[#E6EEF8]"))}>
+      <Icon name={n.icon} className={cx("h-[18px] w-[18px]",explorerActif?"text-[#D9E7FA]":"text-[#3D3D3D]")} />{!replie && <span className="flex-1 truncate">{n.label}</span>}{!replie && n.actif === false && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#9CAEC1]" title="En développement" aria-label="En développement"/>}
     </NavLink>
   );
   const barre = (etroite, surMobile = false) => (
     <div className="flex h-full flex-col">
       <div className={cx("flex h-14 shrink-0 items-center gap-1 px-2", etroite && "flex-col justify-center gap-2 h-auto py-3")}>
-        <NavLink to="/explorer/mingoo" aria-label="Bingoo!, nouvelle conversation" className="flex items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-[#E6EEF8]"><Logo height={28} />{!etroite && <span className="text-[17px] font-bold tracking-tight text-[#0D0D0D]">Bingoo!</span>}</NavLink>
+        <NavLink to="/explorer/mingoo" aria-label="Bingoo!, nouvelle conversation" className={cx("flex items-center gap-2 rounded-lg px-1.5 py-1",explorerActif?"hover:bg-[#1B365A]":"hover:bg-[#E6EEF8]")}><Logo height={28} />{!etroite && <span className={cx("text-[17px] font-bold tracking-tight",explorerActif?"text-white":"text-[#0D0D0D]")}>Bingoo!</span>}</NavLink>
         {!etroite && <div className="flex-1" />}
-        <button onClick={() => setCherche(true)} aria-label="Rechercher et ouvrir (Ctrl K)" title="Rechercher" className="grid h-9 w-9 place-items-center rounded-lg text-[#5D5D5D] hover:bg-[#E6EEF8]"><Icon name="search" className="h-[19px] w-[19px]" /></button>
+        <button onClick={() => setCherche(true)} aria-label="Rechercher et ouvrir (Ctrl K)" title="Rechercher" className={cx("grid h-9 w-9 place-items-center rounded-lg",explorerActif?"text-[#D9E7FA] hover:bg-[#1B365A]":"text-[#5D5D5D] hover:bg-[#E6EEF8]")}><Icon name="search" className="h-[19px] w-[19px]" /></button>
         <button onClick={() => (window.matchMedia("(min-width: 768px)").matches ? setReplie(!replie) : setMobile(false))} aria-label={replie ? "Déplier la barre latérale" : "Replier la barre latérale"} title={replie ? "Déplier" : "Replier"} className="grid h-9 w-9 place-items-center rounded-lg text-[#5D5D5D] hover:bg-[#E6EEF8]"><Icon name="side" className="h-[19px] w-[19px]" /></button>
       </div>
       <nav aria-label="Navigation principale" className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
@@ -316,14 +317,14 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, onA
             { to: "/explorer/integrations", label: "Intégrations", icon: "plus" }, { to: "/abonnement", label: "Abonnement", icon: "card" }, { to: "/aide", label: "Aide", icon: "chat" },
           ].map(lien)}</div>
         </div>}
-        {!invite && !etroite && <Recents ws={ws} onNav={() => setMobile(false)} />}
+        {!invite && !etroite && !explorerActif && <Recents ws={ws} onNav={() => setMobile(false)} />}
       </nav>
       {!invite && (
-        <div className="relative shrink-0 border-t border-[#E5E5E5] p-2">
+        <div className={cx("relative shrink-0 border-t p-2",explorerActif?"border-[#2A4160]":"border-[#E5E5E5]")}>
           {!etroite && bas.length > 0 && <div className="mb-1 flex flex-col gap-px">{bas.map(lien)}</div>}
-          <button onClick={() => setCompte(!compte)} aria-label="Mon compte et mes crédits" aria-expanded={compte} className={cx("flex w-full items-center gap-2.5 rounded-lg p-2 text-left hover:bg-[#E6EEF8]", etroite && "justify-center")}>
+          <button onClick={() => setCompte(!compte)} aria-label="Mon compte et mes crédits" aria-expanded={compte} className={cx("flex w-full items-center gap-2.5 rounded-lg p-2 text-left",explorerActif?"hover:bg-[#1B365A]":"hover:bg-[#E6EEF8]", etroite && "justify-center")}>
             <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#1765E8] text-[13px] font-bold text-white">{nom.trim().charAt(0).toUpperCase()}</span>
-            {!etroite && <span className="min-w-0 flex-1"><span className="block truncate text-[14px] font-medium text-[#0D0D0D]">{nom}</span><span className="block truncate text-[12.5px] text-[#8F8F8F]">{NOM_OFFRE[ws.plan ?? "essai"] ?? "Offre"}{credits ? ` · ${credits.solde} crédits` : ""}</span></span>}
+            {!etroite && <span className="min-w-0 flex-1"><span className={cx("block truncate text-[14px] font-medium",explorerActif?"text-white":"text-[#0D0D0D]")}>{nom}</span><span className={cx("block truncate text-[12.5px]",explorerActif?"text-[#A7BFDE]":"text-[#8F8F8F]")}>{NOM_OFFRE[ws.plan ?? "essai"] ?? "Offre"}{credits ? ` · ${credits.solde} crédits` : ""}</span></span>}
           </button>
           {compte && <MenuCompte place="bas" ws={ws} list={list} select={select} credits={credits} invite={invite} isAdmin={isAdmin} onAvis={onAvis} onClose={() => setCompte(false)} />}
         </div>
@@ -331,10 +332,10 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, onA
     </div>
   );
   return (
-    <div className={cx("min-h-screen", loc.pathname === "/explorer/bureau" ? "bg-[#EEF5FC]" : "bg-white", !invite && "[--bas-mobile:76px] md:[--bas-mobile:0px]")} style={loc.pathname === "/explorer/bureau" ? { background: "linear-gradient(rgba(246,250,255,.48), rgba(246,250,255,.48)), url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/d180de3f-3a4f-42c4-8aaf-733e5a253045.jpg) center / cover no-repeat fixed, #EEF5FC" } : undefined}>
+    <div className={cx("min-h-screen", loc.pathname === "/explorer/bureau" ? "bg-[#EEF5FC]" : explorerActif?"bg-[#F4F7FC]":"bg-white", !invite && "[--bas-mobile:76px] md:[--bas-mobile:0px]")} style={loc.pathname === "/explorer/bureau" ? { background: "linear-gradient(rgba(246,250,255,.48), rgba(246,250,255,.48)), url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/d180de3f-3a4f-42c4-8aaf-733e5a253045.jpg) center / cover no-repeat fixed, #EEF5FC" } : undefined}>
       {extra}
-      <aside className={cx("fixed inset-y-0 left-0 z-30 hidden border-r border-[#E3ECF7] bg-[#F5F9FE] transition-[width] duration-200 md:block", loc.pathname === "/explorer/bureau" && "bg-[#F5F9FE]/80 backdrop-blur-md", replie ? "w-[64px]" : "w-[260px]")}>{barre(replie)}</aside>
-      {mobile && <div className="fixed inset-0 z-50 bg-black/30 md:hidden" onClick={() => setMobile(false)}><aside className="h-full w-[290px] max-w-[85vw] bg-[#F5F9FE] shadow-2xl" onClick={(e) => e.stopPropagation()}>{barre(false, true)}</aside></div>}
+      <aside className={cx("fixed inset-y-0 left-0 z-30 hidden border-r transition-[width] duration-200 md:block", explorerActif?"border-[#0B1830] bg-[#0B1830]":"border-[#E3ECF7] bg-[#F5F9FE]", loc.pathname === "/explorer/bureau" && "bg-[#F5F9FE]/80 backdrop-blur-md", replie ? "w-[64px]" : "w-[260px]")}>{barre(replie)}</aside>
+      {mobile && <div className="fixed inset-0 z-50 bg-black/30 md:hidden" onClick={() => setMobile(false)}><aside className={cx("h-full w-[290px] max-w-[85vw] shadow-2xl",explorerActif?"bg-[#0B1830]":"bg-[#F5F9FE]")} onClick={(e) => e.stopPropagation()}>{barre(false, true)}</aside></div>}
       <div className={cx("flex min-h-screen flex-col transition-[padding] duration-200", replie ? "md:pl-[64px]" : "md:pl-[260px]")}>
         <div className={cx("sticky top-0 z-20 flex h-14 items-center gap-2 px-2 backdrop-blur md:hidden", loc.pathname === "/explorer/bureau" ? "bg-white/75" : "bg-white/90")}>
           <button onClick={() => setMobile(true)} aria-label="Ouvrir le menu" className="grid h-10 w-10 place-items-center rounded-lg text-[#3D3D3D] hover:bg-[#F3F3F3]"><Icon name="side" className="h-5 w-5" /></button>
@@ -344,7 +345,7 @@ function AppShell({ ws, list, select, invite, sections, bas, bandeau, extra, onA
         {bandeau}
         {estMingoo
           ? <main className={cx("flex min-w-0 flex-1 flex-col px-3 md:px-4", loc.pathname === "/explorer/bureau" && "pb-24 md:pb-0")} style={{ background: "linear-gradient(rgba(246,250,255,.5), rgba(246,250,255,.5)), url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/d180de3f-3a4f-42c4-8aaf-733e5a253045.jpg) center / cover no-repeat fixed, #EEF5FC" }}>{children}</main>
-          : <main className="shopi mx-auto w-full min-w-0 max-w-[1080px] px-4 pb-28 pt-4 md:px-8 md:pb-16 md:pt-8">{children}</main>}
+          : <main className={cx("shopi mx-auto w-full min-w-0 px-4 pb-28 pt-4 md:px-8 md:pb-16 md:pt-8",explorerActif?"max-w-[1640px]":"max-w-[1080px]")}>{children}</main>}
       </div>
       {cherche && !invite && <Recherche ws={ws} onClose={() => setCherche(false)} />}
       {/* Téléphone (13 déc. 2026, Jean) : barre fixe en bas — Accueil · Explorer · Mingoo · Activité · Menu */}
