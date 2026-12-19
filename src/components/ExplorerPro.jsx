@@ -42,7 +42,7 @@ function Carte({ c, favori, onFavori, onFiche, onCreer, busy }) {
       <div className="flex flex-wrap gap-1.5">{[c.categorie, c.pays].filter(Boolean).map((t) => <span key={t} className="rounded-md bg-[#EFF4FB] px-2 py-1 text-xs text-[#426082]">{t}</span>)}</div>
       <Revenu c={c}/>
       {c.fait && <p className="line-clamp-3 text-sm leading-relaxed text-[#52647B]"><Texte t={c.fait}/></p>}
-      <div className="mt-auto grid gap-2 pt-2"><button type="button" onClick={() => onCreer(c)} disabled={busy} className={primary}>Créer le mien <ArrowRight size={16}/></button><button type="button" onClick={() => onFiche(c)} className={outline}>Voir la fiche</button></div>
+      <div className="mt-auto grid gap-2 pt-2">{c.verifie !== false ? <button type="button" onClick={() => onCreer(c)} disabled={busy} className={primary}>Créer le mien <ArrowRight size={16}/></button> : <p className="rounded-xl bg-[#F4F6FA] px-3 py-2 text-center text-xs text-[#52647B]">« Créer le mien » : réservé aux revenus vérifiés</p>}<button type="button" onClick={() => onFiche(c)} className={outline}>Voir la fiche</button></div>
     </div>
   </article>;
 }
@@ -70,8 +70,10 @@ function Fiche({ c, ws, onClose, onCreer, busy }) {
     catch (e) { setErreur(e?.message || "Indisponible pour le moment."); }
     finally { setCharge(""); }
   }, []);
-  useEffect(() => { appel("fiche", async () => setFiche(await fn("v/explorer-detail", { workspace_id: ws.id, domaine: c.domaine }))); }, [appel, ws.id, c.domaine]);
-  const ouvrirRapport = () => { setVue("rapport"); if (!rapport) appel("rapport", async () => setRapport(await fn("v/explorer-fiche", { workspace_id: ws.id, domaine: c.domaine }))); };
+  // SaaS sans revenus vérifiés : pas de fiche serveur ni de rapport (rien à décompter), on montre ce que le catalogue connaît
+  const nonVerifie = c.verifie === false;
+  useEffect(() => { if (nonVerifie) { setFiche({}); return; } appel("fiche", async () => setFiche(await fn("v/explorer-detail", { workspace_id: ws.id, domaine: c.domaine }))); }, [appel, ws.id, c.domaine, nonVerifie]);
+  const ouvrirRapport = () => { setVue("rapport"); if (nonVerifie) return; if (!rapport) appel("rapport", async () => setRapport(await fn("v/explorer-fiche", { workspace_id: ws.id, domaine: c.domaine }))); };
   const ouvrirPubs = () => { setVue("pubs"); if (!pubs) appel("pubs", async () => { const { data, error } = await supabase.rpc("bingoo_v1_publicites", { p_ws: ws.id, p_domaine: c.domaine, p_offset: 0 }); if (error) throw error; setPubs(Array.isArray(data?.pubs) ? data.pubs : []); }); };
   const f = { ...c, ...(fiche ?? {}), ...(rapport ?? {}) };
   const onglet = (id) => `inline-flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm font-semibold ${vue === id ? "bg-white text-[#1765E8] shadow-sm" : "text-[#52647B]"}`;
@@ -86,14 +88,14 @@ function Fiche({ c, ws, onClose, onCreer, busy }) {
         <button className={onglet("rapport")} onClick={ouvrirRapport}><FileText size={16}/> Rapport complet</button>
         <button className={onglet("pubs")} onClick={ouvrirPubs}><Megaphone size={16}/> Publicités</button>
       </div>
-      <QuotaBingoo workspaceId={ws.id} fields={vue === "pubs" ? ["publicites"] : ["fiches", "rapports"]}/>
+      {!nonVerifie && <QuotaBingoo workspaceId={ws.id} fields={vue === "pubs" ? ["publicites"] : ["fiches", "rapports"]}/>}
       {erreur && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{erreur}</p>}
       {charge && <p className="py-6 text-center text-sm text-[#52647B]">Chargement…</p>}
 
       {vue === "fiche" && !charge && fiche && <>
         <div className="mt-2 overflow-hidden rounded-xl"><Vignette c={f}/></div>
-        <div className="mt-4"><Revenu c={{ ...f, verifie: true }}/></div>
-        {f.verifie_at && <p className="mt-1 text-xs text-[#52647B]">Relevé du {new Date(f.verifie_at).toLocaleDateString("fr-FR")}</p>}
+        <div className="mt-4"><Revenu c={{ ...f, verifie: !nonVerifie }}/></div>
+        {f.verifie_at && !nonVerifie && <p className="mt-1 text-xs text-[#52647B]">Relevé du {new Date(f.verifie_at).toLocaleDateString("fr-FR")}</p>}
         <dl className="mt-3">
           <Ligne label="Ce qu’il fait"><Texte t={f.fait}/></Ligne>
           <Ligne label="Pour qui"><Texte t={f.pour_qui}/></Ligne>
@@ -103,9 +105,11 @@ function Fiche({ c, ws, onClose, onCreer, busy }) {
           <Ligne label="Lancé le">{f.fonde ? new Date(f.fonde).toLocaleDateString("fr-FR") : null}</Ligne>
           <Ligne label="Équipe">{f.equipe}</Ligne>
         </dl>
-        <p className="mt-4 rounded-xl bg-[#F0F6FE] p-3 text-sm text-[#26476F]">Le rapport complet ajoute la clientèle détaillée, le problème résolu, l’offre, les abonnés, l’historique des encaissements et les canaux d’acquisition (1 rapport sur ton quota du mois).</p>
+        {nonVerifie ? <p className="mt-4 rounded-xl bg-[#FFF6E5] p-3 text-sm text-[#8A5A00]">Revenus non vérifiés : ce SaaS est au catalogue, mais Bingoo n’a pas accès à ses encaissements. Pour lancer ta version, choisis plutôt un SaaS aux revenus vérifiés.</p> :
+        <p className="mt-4 rounded-xl bg-[#F0F6FE] p-3 text-sm text-[#26476F]">Le rapport complet ajoute la clientèle détaillée, le problème résolu, l’offre, les abonnés, l’historique des encaissements et les canaux d’acquisition (1 rapport sur ton quota du mois).</p>}
       </>}
 
+      {vue === "rapport" && nonVerifie && <p className="mt-3 rounded-xl bg-[#F4F6FA] p-4 text-sm text-[#52647B]">Pas de rapport pour ce SaaS : ses revenus ne sont pas vérifiés, Bingoo n’a donc ni ses encaissements, ni ses abonnés, ni son historique. Rien n’est décompté de ton quota.</p>}
       {vue === "rapport" && !charge && rapport && <>
         <dl className="mt-2">
           <Ligne label="Proposition"><Texte t={f.proposition || f.description}/></Ligne>
@@ -135,7 +139,7 @@ function Fiche({ c, ws, onClose, onCreer, busy }) {
         </article>)}</div>
         : <p className="mt-3 rounded-xl bg-[#F4F6FA] p-4 text-sm text-[#52647B]">Aucune publicité relevée pour ce SaaS pour l’instant. Bingoo lit la bibliothèque publicitaire de Meta (pubs diffusées dans l’Union européenne) : les autres réseaux ne sont pas encore couverts.</p>)}
 
-      <button className={primary + " mt-5 w-full"} disabled={busy} onClick={() => onCreer(f)}>Créer le mien <ArrowRight size={16}/></button>
+      <button className={primary + " mt-5 w-full"} disabled={busy || nonVerifie} title={nonVerifie ? "Réservé aux SaaS aux revenus vérifiés" : undefined} onClick={() => onCreer(f)}>Créer le mien <ArrowRight size={16}/></button>
     </section>
   </div>;
 }
@@ -199,7 +203,8 @@ export default function ExplorerPro({ ws, userId, draft: initial, onCreate }) {
       {(filtres.q || filtres.categorie || filtres.pays || filtres.revenu_min || filtres.anciennete) && <button className={outline} onClick={() => { setQuery(""); setPage(0); setFiltres({ q: "", categorie: "", pays: "", revenu_min: "", anciennete: "" }); }}>Effacer les filtres</button>}
     </div>}
     {erreur && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{erreur}</p>}
-    {tab === "catalogue" && res && !res.erreur && <p className="text-sm text-[#52647B]"><strong className="text-[#10243E]">{montant(total)}</strong> résultat{total > 1 ? "s" : ""}{filtres.q ? ` pour « ${filtres.q} »` : ""} · les revenus vérifiés d’abord</p>}
+    {tab === "catalogue" && res && !res.erreur && <p className="text-sm text-[#52647B]"><strong className="text-[#10243E]">{montant(total)}</strong> résultat{total > 1 ? "s" : ""}{filtres.q ? ` pour « ${filtres.q} »` : ""} · les revenus vérifiés d’abord</p>
+    }{tab === "catalogue" && res && !res.erreur && <label className="flex items-center gap-2 text-sm text-[#26476F]"><input type="checkbox" checked={filtres.revenu_min !== ""} onChange={(e) => changer("revenu_min", e.target.checked ? "1" : "")}/> Seulement les revenus vérifiés</label>}
     {res?.erreur && tab === "catalogue" && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{res.erreur}</p>}
     {tendances?.erreur && tab === "tendances" && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">Tendances indisponibles pour le moment. <button className="underline" onClick={() => setTendances(null)}>Réessayer</button></p>}
     {chargement ? <div role="status" aria-label="Chargement" className={EXPLORER_GRID}>{Array.from({ length: 6 }, (_, i) => <div key={i} className="h-72 animate-pulse rounded-2xl bg-[#E4EBF5]"/>)}</div>
