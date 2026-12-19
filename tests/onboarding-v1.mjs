@@ -139,3 +139,10 @@ test("trois entrées et chemins dédiés, sans ancien bouton publicités",()=>{
  assert.equal(autoriseRouteV1("pro","/functions/v1/v/onboarding-amplifier"),true);
  assert.equal(autoriseRouteV1("build","/functions/v1/v/onboarding-amplifier"),true);
 });
+test("texte d'origine en anglais repéré, français laissé tel quel", async () => {
+  const { estAnglais } = await import("../src/lib/onboardingV1.js");
+  assert.equal(estAnglais("Tired of searching through Facebook groups? Find your next rental with our app."), true);
+  assert.equal(estAnglais("Free disposable temporary email that protects your privacy and blocks spam."), true);
+  assert.equal(estAnglais("Un outil de réservation pour les restaurants qui réduit les absences."), false);
+  assert.equal(estAnglais(""), false);
+});

@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import {
   INTENTIONS, INTENTIONS_ACCUEIL, lireCartesDecouverte, OBJECTIFS, OFFRES_V1, SECTEURS_DEFAUT, STRATEGIES,
-  lireApercu, lireSelection, lireVitrine, lireCompteurCatalogue, nombreClients, normaliserBrouillon, offreDisponible, parcoursPour, requeteApercu, preparerProjet, proposerNomProjet, pistesProjet, appliquerMiniAnalyse
+  lireApercu, lireSelection, lireVitrine, lireCompteurCatalogue, nombreClients, normaliserBrouillon, offreDisponible, estAnglais, parcoursPour, requeteApercu, preparerProjet, proposerNomProjet, pistesProjet, appliquerMiniAnalyse
 } from "../lib/onboardingV1";
 import { MODULES_BINGOO, ModuleBingoo } from "../components/ModulesBingoo";
 import { ExplorerApercu } from "../components/ExplorerWorkspace";
@@ -27,6 +27,10 @@ const APERCU_OFFRES_TEMPORAIRE = true;
 // À activer seulement après validation des nouvelles capacités, quotas et tarifs serveur.
 const OFFRES_COMMERCIALES_PRETES = false;
 const CACHE_VITRINE_MS=10*60*1000;
+function TexteSource({ t, vide }) {
+  if (!t) return vide ?? null;
+  return estAnglais(t) ? <><span lang="en">{t}</span> <small className="v1-texte-en">Texte d’origine, en anglais</small></> : t;
+}
 function lireCacheVitrine(key){try{const entry=JSON.parse(sessionStorage.getItem(key)||"null");if(entry&&Number.isFinite(entry.at)&&entry.at<=Date.now()&&Date.now()-entry.at<CACHE_VITRINE_MS)return entry.data;}catch{}return null;}
 function ecrireCacheVitrine(key,data){try{sessionStorage.setItem(key,JSON.stringify({at:Date.now(),data}));}catch{}}
 const format = value => new Intl.NumberFormat("fr-FR").format(value);
@@ -35,12 +39,12 @@ const icons = [Compass, TrendingUp, Rocket];
 const isCreation = intent => !["concurrents", "publicites"].includes(intent);
 const TITRES = {
   intention: ["Ton point de départ", "Comment veux-tu lancer ton business ?", "Choisis ton point de départ."],
-  tendances: ["Les tendances", "Les SaaS qui décollent", "Cinq SaaS en croissance, sélectionnés au hasard parmi les revenus vérifiés."],
+  tendances: ["Les tendances", "Les SaaS qui décollent", "Des SaaS en croissance, tirés au hasard parmi les revenus vérifiés."],
   idee: ["Ton idée", "Décris ton idée de SaaS", "Bingoo recherche des business similaires pour t’aider à approfondir et construire ton produit."],
   idee_resultats: ["Ton idée", "Transforme ton idée en vrai SaaS", "Approfondis ton concept, définis ton produit et construis-le avec ton IA ou confie sa construction à Bingoo."],
   ambition: ["Ton ambition", "Combien aimerais-tu générer chaque mois ?", "Définis ton objectif de chiffre d'affaires."],
   marche: ["Ton marché", "Dans quel domaine veux-tu te lancer ?", "Choisis ton secteur et le type d'opportunité que tu recherches."],
-  opportunites: ["Ta sélection", "Ta sélection d’entreprises", "Deux entreprises à découvrir. Choisis celle qui t’inspire pour créer la tienne."],
+  opportunites: ["Ta sélection", "Ta sélection d’entreprises", "Des entreprises qui gagnent déjà de l’argent. Choisis celle qui t’inspire pour créer la tienne."],
   projet: ["Ton futur business", "Ton futur business", "Même besoin, même clientèle : donne une identité à ton propre produit."],
   offres: ["Ton lancement", "Choisis comment construire ton business", "Choisis la méthode qui te correspond."],
 };
@@ -67,7 +71,7 @@ function CarteSaas({ c, onAction, busy, action="Créer le mien" }) {
     <div className="v1-demo-content">
       <div className="v1-demo-heading"><span className="v1-demo-icon">{c.nom.slice(0,1).toUpperCase()}</span><div><h2>{c.nom}</h2><a href={"https://"+c.domaine} target="_blank" rel="noopener noreferrer">{c.domaine} ↗</a></div></div>
       <div className="v7-tags">{[c.categorie,c.pays].filter(Boolean).map(t=><span className="v7-tag" key={t}>{t}</span>)}</div>
-      {c.fait&&<p>{c.fait}</p>}
+      {c.fait&&<p><TexteSource t={c.fait}/></p>}
       <RevenuSaas c={c}/>
       <button className="v7-primary" disabled={busy!==null} onClick={()=>onAction(c)}>{busy===c.domaine?"Préparation…":action} <ArrowRight size={17}/></button>
     </div>
@@ -125,7 +129,7 @@ function PlanCards({ onChoose, busy, selected, status, paid }) {
       </article>)}
     </div>
     {status && <p className="v1-status" role="status">{status}</p>}
-    <p className="v7-source-note">Découverte gratuite : deux SaaS personnalisés et cinq tendances. Les vidéos incluses durent jusqu’à 15 secondes ; 30 secondes UGC comptent pour deux vidéos. Les crédits IA et l’hébergement sont plafonnés. Aucun paiement en mode test.</p>
+    <p className="v7-source-note">Découverte gratuite : deux SaaS personnalisés et jusqu’à cinq tendances. Les vidéos incluses durent jusqu’à 15 secondes ; 30 secondes UGC comptent pour deux vidéos. Les crédits IA et l’hébergement sont plafonnés. Aucun paiement en mode test.</p>
   </>;
 }
 function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoosePlan }) {
@@ -372,7 +376,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
               {resultSelection.cartes.length===0&&<p className="v1-status">Aucun SaaS vérifié proche de ton objectif. <button className="v7-secondary" onClick={()=>aller("marche")}>Modifier mes critères</button> <button className="v7-secondary" onClick={()=>setRetry(x=>x+1)}>Réessayer</button></p>}
               {resultSelection.cartes.length===1&&<p className="v7-source-note">Un seul SaaS vérifié est disponible pour cet aperçu.</p>}
               {resultSelection.total!==null&&resultSelection.total>resultSelection.cartes.length&&<div className="v1-remaining">
-                <Verrou label={format(resultSelection.total-resultSelection.cartes.length)+" autres pistes à débloquer"} detail="Fiches, rapports détaillés et publicités réservés aux abonnés"/>
+                <Verrou label={(n=>format(n)+(n>1?" autres pistes à débloquer":" autre piste à débloquer"))(resultSelection.total-resultSelection.cartes.length)} detail="Fiches, rapports détaillés et publicités réservés aux abonnés"/>
                 <button className="v7-secondary" disabled={busy!==null} onClick={()=>aller("offres")}>Débloquer la sélection <ArrowRight size={17}/></button>
               </div>}
               <p className="v7-source-note">Deux aperçus maximum par recherche. Ta sélection est enregistrée quand tu choisis de créer ton business. Les montants sont des encaissements historiques, pas des bénéfices ni des prévisions.</p></>}
@@ -388,10 +392,10 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
         </>}
         {page === "projet" && <>
           <div className="v1-comparison">
-            {source ? <article className="v1-compare-card"><small className="v1-demo-label">Business existant</small><h2 className="v1-compare-name">{source.nom}</h2><ApercuSaas key={source.domaine} c={source}/><RevenuSaas c={source}/><dl><dt>{!source.pour_qui&&cible?"Clientèle probable":"Clientèle"}</dt><dd>{cible||(analyseEnCours?"Analyse en cours…":"Clientèle à confirmer")}</dd><dt>Concept</dt><dd>{analyse?.resume||source.fait||"Concept à confirmer"}</dd></dl></article> : <article className="v1-compare-card"><small>Aucune entreprise choisie</small><button className="v7-secondary" onClick={()=>aller("opportunites")}>Revenir à ma sélection</button></article>}
+            {source ? <article className="v1-compare-card"><small className="v1-demo-label">Business existant</small><h2 className="v1-compare-name">{source.nom}</h2><ApercuSaas key={source.domaine} c={source}/><RevenuSaas c={source}/><dl><dt>{!source.pour_qui&&cible?"Clientèle probable":"Clientèle"}</dt><dd>{cible?<TexteSource t={cible}/>:(analyseEnCours?"Analyse en cours…":"Clientèle à confirmer")}</dd><dt>Concept</dt><dd>{analyse?.resume||<TexteSource t={source.fait} vide="Concept à confirmer"/>}</dd></dl></article> : <article className="v1-compare-card"><small>Aucune entreprise choisie</small><button className="v7-secondary" onClick={()=>aller("opportunites")}>Revenir à ma sélection</button></article>}
             <article className="v1-compare-card v1-own"><small className="v1-demo-label">Mon futur business</small><label className="v1-name"><input aria-label="Nom du projet" maxLength={100} value={draft.projectName} onChange={e=>set("projectName",e.target.value)} placeholder="Mon nouveau SaaS"/><PencilLine size={17} aria-hidden="true"/></label><small className="v1-name-hint">Nom proposé, modifiable</small><NouveauApercu nom={draft.projectName} concept={concept}/>{!nouvelleDecouverte&&<div className="v1-revenue"><small>Mon objectif mensuel</small><strong>{format(draft.goal)} €</strong></div>}<label className="v7-field v1-project-field">Ma clientèle<input maxLength={180} value={draft.clientele} readOnly={Boolean(source?.pour_qui)} onChange={e=>set("clientele",e.target.value)} placeholder={analyseEnCours?"Recherche de la clientèle…":"Clientèle à confirmer"}/></label><dl><dt>Mon concept</dt><dd>{concept||"Concept à confirmer"}</dd></dl><p className="v7-source-note">Maquette indicative d'un produit original, pas une application déjà générée ni une promesse de revenus.</p></article>
           </div>
-          {source&&<article className="v1-dossier v1-project-summary"><div><h2>Comprendre le SaaS et faire mieux</h2>{analyseEnCours&&<p role="status">Bingoo analyse l’activité et la clientèle…</p>}<p><strong>Ce qu’il fait</strong><br/>{analyse?.resume||source.fait||"Description à confirmer."}</p><p><strong>Comment créer ma version</strong><br/>{analyse?.concept||"Répondre au même besoin avec un produit original."}</p><strong>Pistes d’amélioration à valider</strong><ul>{(analyse?.pistes.length?analyse.pistes:pistesProjet(source)).map(p=><li key={p}>{p}</li>)}</ul>{!analyseEnCours&&<p className="v7-source-note">{analyse?.origine==="ia"?"Mini-analyse IA à partir des données du catalogue.":"Aperçu du catalogue : les informations manquantes restent à confirmer."}</p>}</div></article>}
+          {source&&<article className="v1-dossier v1-project-summary"><div><h2>Comprendre le SaaS et faire mieux</h2>{analyseEnCours&&<p role="status">Bingoo analyse l’activité et la clientèle…</p>}<p><strong>Ce qu’il fait</strong><br/>{analyse?.resume||<TexteSource t={source.fait} vide="Description à confirmer."/>}</p><p><strong>Comment créer ma version</strong><br/>{analyse?.concept||"Répondre au même besoin avec un produit original."}</p><strong>Pistes d’amélioration à valider</strong><ul>{(analyse?.pistes.length?analyse.pistes:pistesProjet(source)).map(p=><li key={p}>{p}</li>)}</ul>{!analyseEnCours&&<p className="v7-source-note">{analyse?.origine==="ia"?"Mini-analyse IA à partir des données du catalogue.":"Aperçu du catalogue : les informations manquantes restent à confirmer."}</p>}</div></article>}
           <div className="v1-dossier"><span className="v7-badge"><FileText size={22}/></span><div><strong>Ton dossier de lancement</strong><small>Fonctionnalités, design, clientèle, stratégie et cahier des charges.</small></div><Lock size={18}/></div>
           <div className="v1-project-actions"><button className="v7-primary w-full" onClick={()=>{set("projectName",draft.projectName.trim()||proposerNomProjet(source)||"Mon nouveau SaaS");aller("offres");}}>Construire mon business <ArrowRight size={17}/></button></div>
         </>}

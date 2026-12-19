@@ -2,7 +2,7 @@
 // Ces clés ne déclenchent un paiement que si le serveur renvoie le contrat correspondant.
 export const INTENTIONS = [
   { id: "idee", titre: "Trouver mon business", description: "Découvre des SaaS rentables adaptés à ton objectif." },
-  { id: "tendances", titre: "Explorer les tendances", description: "Découvre cinq SaaS en pleine croissance." },
+  { id: "tendances", titre: "Explorer les tendances", description: "Découvre des SaaS en pleine croissance." },
   { id: "idee_personnelle", titre: "J’ai déjà une idée", description: "Trouve des SaaS similaires et améliore ton idée avec Bingoo." },
   { id: "validation", titre: "Vérifier mon idée", description: "Est-ce que le marché existe et rapporte vraiment ?" },
   { id: "concurrents", titre: "Voir mes concurrents", description: "Qui fait la même chose ?" },
@@ -22,6 +22,14 @@ export const OFFRES_V1 = [
   { key: "bingoo_studio", label: "Bingoo Studio", price: 49.99, methode: "Construis et développe tes campagnes", cta: "Choisir Studio",
     points: ["500 fiches détaillées / mois", "100 rapports / mois", "500 publicités / mois", "8 projets actifs · 6 hébergés par Bingoo", "Tous les outils de construction Build", "Construction et modifications (crédits IA)", "Import ZIP, publication et hébergement intégré (en préparation)", "12 vidéos UGC / mois", "8 vidéos motion design autonomes / mois + via ton IA"] }
 ];
+// Les fiches du catalogue reprennent souvent le texte d'origine du SaaS, en anglais : on le signale au lieu de le présenter comme une analyse.
+const MOTS_EN=/\b(the|your|you|and|with|for|that|tired|build|get|our|from|into|without|instantly|easily|free)\b/gi;
+const MOTS_FR=/\b(le|la|les|des|une|pour|avec|vos|votre|sans|qui|est|dans|du|aux|et)\b/gi;
+export function estAnglais(t){
+  if(typeof t!=="string"||t.length<12)return false;
+  const en=(t.match(MOTS_EN)??[]).length, fr=(t.match(MOTS_FR)??[]).length;
+  return en>=2&&en>fr;
+}
 export const SECTEURS_DEFAUT = ["Gestion de projet", "Réseaux sociaux", "Marketing et SEO", "Développeurs et no-code", "IA et automatisation", "CRM et ventes", "Éducation", "Santé"];
 const text = (value, max) => typeof value === "string" ? value.trim().slice(0, max) : "";
 const finite = (v, fallback, min, max) => {
