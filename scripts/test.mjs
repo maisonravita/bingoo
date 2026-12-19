@@ -158,6 +158,7 @@ await test("Conception V1 : place de marché B2C, les professionnels paient et l
   assert.equal(c.formules[0].prix, 39);
   const x = T.dossierDepuisConception({ ...c, ecrans: [{ id: "biens", titre: "Mes biens", but: "Gérer les annonces" }], donnees: [{ nom: "biens", label: "Biens", champs: [{ nom: "loyer", type: "montant" }] }] }, "Velunieo");
   assert.match(x.concept, /DÉJÀ VALIDÉE/);
+  assert.match(x.concept, /adapte tout le vocabulaire/); // conception type (Pro) : l'IA du membre l'ajuste au métier
   assert.match(x.fonctionnalites, /NE PAS coder/);
   assert.match(x.ecrans, /biens \(Biens\) : loyer:montant/);
   assert.match(x.tarifs, /39 €\/mois/);

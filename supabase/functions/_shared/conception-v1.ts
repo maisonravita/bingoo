@@ -135,7 +135,8 @@ const puces = (a: string[]) => a.map((x) => "- " + x).join("\n");
 /** Texte du dossier partagé avec l'IA (ouvrir_dossier) : la conception est déjà validée. */
 export function dossierDepuisConception(c: Conception, nom: string) {
   return {
-    concept: [`Nom du projet : ${nom}.`, c.concept, `Qui paie : ${c.qui_paie}`, "CONCEPTION DÉJÀ VALIDÉE PAR LE MEMBRE DANS BINGOO! : construis-la telle quelle, sans redemander de validation, sauf impossibilité technique."].join("\n").slice(0, 8000),
+    concept: [`Nom du projet : ${nom}.`, c.concept, `Qui paie : ${c.qui_paie}`, "CONCEPTION DÉJÀ VALIDÉE PAR LE MEMBRE DANS BINGOO! : construis-la telle quelle, sans redemander de validation, sauf impossibilité technique.",
+      ...(c.source === "regles" ? ["Cette conception part d'un modèle type : garde sa structure (écrans, collections, formules) mais adapte tout le vocabulaire (titres des écrans, noms des collections et des champs, valeurs des statuts, textes) au métier précis de l'entreprise d'inspiration et à sa clientèle, et ajoute les champs indispensables à ce métier."] : [])].join("\n").slice(0, 8000),
     clientele: c.clientele.slice(0, 4000),
     fonctionnalites: [puces(c.fonctions_cles), "Fourni par Bingoo! (NE PAS coder) :", puces(c.fourni_par_bingoo), "Hors V1 (NE PAS faire) :", puces(c.hors_v1)].join("\n").slice(0, 4000),
     ecrans: [`Famille : ${c.famille}`, "Écrans (le premier est l'accueil) :", ...c.ecrans.map((e) => `- ${e.id} « ${e.titre} » : ${e.but}`), c.pages_publiques.length ? "Pages publiques (sans compte) :" : "", ...c.pages_publiques.map((e) => `- ${e.id} « ${e.titre} » : ${e.but}`), "Données (collections pour creer_saas) :", ...c.donnees.map((d) => `- ${d.nom} (${d.label}) : ${d.champs.map((f) => f.nom + ":" + f.type + (f.valeurs ? "[" + f.valeurs.join("|") + "]" : "")).join(", ")}`)].filter(Boolean).join("\n").slice(0, 4000),
@@ -178,7 +179,8 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
       familles_possibles: Object.fromEntries(Object.entries(FAMILLES).map(([k, f]) => [k, f.quand])),
     };
     let ia: any = null;
-    try {
+    // Bingoo Pro : Bingoo ne fait pas travailler son IA (c'est l'IA du membre qui construit) ; seule l'offre Build a la conception par l'IA de Bingoo
+    if (regimeV1(ws) === "build") try {
       setAi({ ws: ws.id, feature: "build/conception", live: true });
       ia = await askJson<any>(
         "Tu es le directeur produit de Bingoo!. Conçois la V1 d'un SaaS original qui répond au même besoin que l'entreprise d'inspiration (jamais sa marque, ses textes ni son design), pour un fondateur non développeur. " +

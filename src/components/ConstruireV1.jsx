@@ -131,8 +131,8 @@ export default function ConstruireV1({ draft: raw, workspaceId }) {
       <strong>Bingoo Build :</strong> la construction par Bingoo ouvre au lancement. En attendant, tu peux déjà construire ton SaaS avec ton IA ci-dessous.
     </p>}
 
-    <Etape n={1} titre="Ta conception" sousTitre="Bingoo a tout tranché pour toi : qui paie, les formules, les écrans et les données. Ton IA n'a plus qu'à construire." fait={!!dossierId && !!conception}>
-      {busyConception && !conception && <p className="flex items-center gap-2 text-[15px] text-[#52647B]"><Loader2 size={17} className="animate-spin"/> Bingoo conçoit ton SaaS… (environ 30 secondes)</p>}
+    <Etape n={1} titre="Ta conception" sousTitre={conception?.source === "regles" ? "Bingoo a tout tranché pour toi : qui paie, les formules, les écrans et les données. En construisant, ton IA adapte les mots à ton métier." : "Bingoo a tout tranché pour toi : qui paie, les formules, les écrans et les données. Ton IA n'a plus qu'à construire."} fait={!!dossierId && !!conception}>
+      {busyConception && !conception && <p className="flex items-center gap-2 text-[15px] text-[#52647B]"><Loader2 size={17} className="animate-spin"/> Bingoo conçoit ton SaaS…</p>}
       {conception && <div className="grid gap-3 md:grid-cols-2">
         <Bloc titre="Qui paie" texte={conception.qui_paie}/>
         <Bloc titre="Formules" items={conception.formules.map((f) => `${f.nom} · ${fr(f.prix)} €/mois — ${f.pour}`)}/>
