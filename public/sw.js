@@ -1,7 +1,12 @@
 // Bingoo! : reçoit les notifications (réponses chaudes) et ouvre la bonne page quand on les touche.
 // Aucun cache : l'appli se charge toujours en ligne, à jour.
+// 19 déc. 2026 : à l'activation, on efface tous les anciens caches (dont « bingoo-apps-v2 », laissé par sw-app.js
+// quand une appli de membre était ouverte sur bingoo.fr). Une vieille copie de la page d'accueil pointait vers un code
+// supprimé par la mise en ligne suivante : la page restait blanche. Seule la dernière version de Bingoo! est servie.
 self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener("activate", (e) => e.waitUntil(
+  caches.keys().then((ks) => Promise.all(ks.map((k) => caches.delete(k)))).catch(() => null).then(() => self.clients.claim()),
+));
 
 self.addEventListener("push", (e) => {
   let n = { title: "Bingoo!", body: "Une réponse t'attend.", url: "/reponses" };

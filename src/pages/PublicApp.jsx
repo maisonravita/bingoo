@@ -43,7 +43,9 @@ export default function PublicApp({ slug, domaine }) {
       tete("meta", { name: "apple-mobile-web-app-capable", content: "yes" }),
     ];
     document.querySelectorAll('link[rel="icon"]').forEach((l) => { l.dataset.avant = l.href; l.href = `${API}/${app.slug}/icone.svg`; });
-    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw-app.js").catch(() => {});
+    // Service worker des applis : seulement sur le domaine du membre. Sur bingoo.fr (/app/…), il remplaçait celui de
+    // Bingoo! pour tout le site et gardait une vieille page d'accueil en cache (page blanche après une mise en ligne).
+    if ("serviceWorker" in navigator && domaine) navigator.serviceWorker.register("/sw-app.js").catch(() => {});
     const ecoute = (e) => { e.preventDefault(); setInstaller(e); };
     window.addEventListener("beforeinstallprompt", ecoute);
     return () => { els.forEach((x) => x.remove()); window.removeEventListener("beforeinstallprompt", ecoute); };

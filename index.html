@@ -31,6 +31,21 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      /* Filet anti-page blanche : si le code de Bingoo! n'a pas démarré après 8 s (vieille copie de la page qui pointe vers
+         un fichier supprimé, ancien service worker…), on efface les caches et les anciens service workers, puis on recharge
+         une seule fois pour servir la dernière version. */
+      setTimeout(function () {
+        if (window.__bingooDemarre) return;
+        try { if (sessionStorage.getItem("bingoo-filet") === "1") return; sessionStorage.setItem("bingoo-filet", "1"); } catch (e) { return; }
+        var fini = function () { location.reload(); };
+        var p = [];
+        try { if (window.caches) p.push(caches.keys().then(function (k) { return Promise.all(k.map(function (c) { return caches.delete(c); })); })); } catch (e) {}
+        try { if (navigator.serviceWorker) p.push(navigator.serviceWorker.getRegistrations().then(function (r) { return Promise.all(r.map(function (x) { return x.unregister(); })); })); } catch (e) {}
+        Promise.all(p).then(fini, fini);
+        setTimeout(fini, 3000);
+      }, 8000);
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

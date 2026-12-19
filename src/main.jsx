@@ -8,6 +8,15 @@ import { enregistrerSW } from "./lib/push";
 import { chargerTraducteur } from "./lib/langue";
 
 const Router = import.meta.env.VITE_HASH_ROUTER ? HashRouter : BrowserRouter;
+window.__bingooDemarre = true; // le filet anti-page blanche d'index.html n'a rien à faire
+try { setTimeout(() => sessionStorage.removeItem("bingoo-filet"), 15000); } catch { /* stockage indisponible */ }
+// Après une mise en ligne, un fichier de l'ancienne version peut manquer : on recharge une fois pour prendre la dernière
+window.addEventListener("vite:preloadError", (e) => {
+  let deja = false;
+  try { deja = sessionStorage.getItem("bingoo-recharge") === "1"; sessionStorage.setItem("bingoo-recharge", "1"); } catch { /* stockage indisponible */ }
+  if (!deja) { e.preventDefault(); window.location.reload(); }
+});
+try { setTimeout(() => sessionStorage.removeItem("bingoo-recharge"), 15000); } catch { /* stockage indisponible */ }
 // Anciens liens (e-mails, favoris) en « /#/chemin » : convertis en vrai chemin quand le site n'utilise pas les ancres
 if (!import.meta.env.VITE_HASH_ROUTER && window.location.hash.startsWith("#/")) {
   try { window.history.replaceState(null, "", window.location.hash.slice(1)); } catch { /* navigateur ancien */ }

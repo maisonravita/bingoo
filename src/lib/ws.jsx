@@ -14,7 +14,10 @@ export function WsProvider({ children }) {
   const [current, setCurrent] = useState(read());
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    // Tant que la session n'est pas connue, rien ne s'affiche. Si Supabase ne répond pas (réseau lent, verrou bloqué),
+    // on n'attend pas plus de 5 s : on affiche la page visiteur ; la vraie session arrive ensuite par onAuthStateChange.
+    const filet = setTimeout(() => setSession((s) => (s === undefined ? null : s)), 5000);
+    supabase.auth.getSession().then(({ data }) => setSession(data.session), () => setSession((s) => (s === undefined ? null : s))).finally(() => clearTimeout(filet));
     const { data } = supabase.auth.onAuthStateChange((e, s) => {
       // Déconnexion : on oublie le SaaS en cours et le parcours, pour que le compte suivant reparte de zéro sur ce navigateur
       if (e === "SIGNED_OUT") { try { ["bingoo-chantier", "bingoo-choix", "bingoo-mon-saas-modele", "bingoo-parcours2"].forEach((k) => localStorage.removeItem(k)); } catch { /* stockage indisponible */ } }
