@@ -23,7 +23,7 @@ export const OFFRES_V1 = [
     points: ["500 fiches détaillées / mois", "100 rapports / mois", "500 publicités / mois", "8 projets actifs · 6 hébergés par Bingoo", "Tous les outils de construction Build", "Construction et modifications (crédits IA)", "Import ZIP, publication et hébergement intégré (en préparation)", "12 vidéos UGC / mois", "8 vidéos motion design autonomes / mois + via ton IA"] }
 ];
 // Les fiches du catalogue reprennent souvent le texte d'origine du SaaS, en anglais : on le signale au lieu de le présenter comme une analyse.
-const MOTS_EN=/\b(the|your|you|and|with|for|that|tired|build|get|our|from|into|without|instantly|easily|free)\b/gi;
+const MOTS_EN=/\b(the|your|you|and|with|for|that|tired|build|get|our|from|into|without|instantly|easily|free|of|through|to|is|are|all|more|any|this|it)\b/gi;
 const MOTS_FR=/\b(le|la|les|des|une|pour|avec|vos|votre|sans|qui|est|dans|du|aux|et)\b/gi;
 export function estAnglais(t){
   if(typeof t!=="string"||t.length<12)return false;

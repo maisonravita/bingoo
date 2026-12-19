@@ -12,11 +12,11 @@ const primary = "inline-flex min-h-10 items-center justify-center gap-2 rounded-
 const outline = "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[#D7E2EE] bg-white px-4 py-2.5 text-sm font-semibold text-[#163252] hover:bg-[#EEF5FF] disabled:opacity-50";
 export const EXPLORER_GRID = "grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4";
 
-export function ExplorerHeader({ tab, onTab, query, onQuery, onSearch, locked=false, onOffers, goal, category, count, onglets=true }) {
+export function ExplorerHeader({ tab, onTab, query, onQuery, onSearch, locked=false, onOffers, goal, category, count, onglets=true, countLabel="SaaS et applications au catalogue" }) {
   return <header className="space-y-5">
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div><h1 className="text-[30px] font-extrabold leading-tight tracking-tight text-[#0B1B33] sm:text-[40px]">Bingoo Explorer</h1><p className="mt-1 text-[15px] text-[#52647B]">Trouve ton prochain business.</p></div>
-      {count != null && <div className="rounded-xl border border-[#E0E9F4] bg-white px-4 py-2"><strong className="block text-xl font-bold tabular-nums text-[#0B1B33]">{montant(count)}</strong><span className="text-xs text-[#52647B]">SaaS et applications au catalogue</span></div>}
+      {count != null && <div className="rounded-xl border border-[#E0E9F4] bg-white px-4 py-2"><strong className="block text-xl font-bold tabular-nums text-[#0B1B33]">{montant(count)}</strong><span className="text-xs text-[#52647B]">{countLabel}</span></div>}
     </div>
     <form className="flex flex-wrap gap-2 rounded-2xl border border-[#E0E9F4] bg-white p-2" onSubmit={e=>{e.preventDefault();locked?onOffers():onSearch()}}>
       <label className="flex min-w-0 flex-1 items-center gap-2 px-2 sm:px-3"><Search size={20} className="shrink-0 text-[#6582A4]"/><input aria-label="Rechercher un SaaS" maxLength={120} value={query} onChange={e=>onQuery(e.target.value)} placeholder="Rechercher un SaaS, un marché…" className="min-w-0 w-full bg-transparent py-2 text-[15px] outline-none"/></label>

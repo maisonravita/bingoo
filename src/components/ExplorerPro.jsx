@@ -4,7 +4,7 @@ import CompanyLogo from "./CompanyLogo";
 import QuotaBingoo, { actualiserQuotas } from "./QuotaBingoo";
 import { ExplorerHeader, EXPLORER_GRID } from "./ExplorerWorkspace";
 import { fn, supabase } from "../lib/supabase";
-import { estAnglais, lireCartesDecouverte, lireCompteurCatalogue, normaliserBrouillon, preparerProjet } from "../lib/onboardingV1";
+import { estAnglais, lireCartesDecouverte, normaliserBrouillon, preparerProjet } from "../lib/onboardingV1";
 
 // Explorer des abonnés Pro / Build : tout le catalogue (recherche, filtres, pages), fiches et rapports complets,
 // publicités, favoris, et « Créer le mien » qui relance la conception dans Build.
@@ -148,7 +148,6 @@ export default function ExplorerPro({ ws, userId, draft: initial, onCreate }) {
   const [tendances, setTendances] = useState(null), [fiche, setFiche] = useState(null), [busy, setBusy] = useState(false), [erreur, setErreur] = useState("");
   const cle = "bingoo-explorer-pro-favoris:" + userId + ":" + ws.id;
   const [favoris, setFavoris] = useState(() => { try { const v = JSON.parse(localStorage.getItem(cle) || "[]"); return Array.isArray(v) ? v.filter((x) => x && typeof x.domaine === "string").slice(0, 60) : []; } catch { return []; } });
-  useEffect(() => { let a = true; supabase.rpc("saas_compte_public").then(({ data, error }) => { if (a && !error) setCount(lireCompteurCatalogue(data)); }).catch(() => {}); return () => { a = false; }; }, []);
   useEffect(() => {
     if (tab !== "catalogue") return;
     let a = true; setRes(null);
@@ -156,7 +155,10 @@ export default function ExplorerPro({ ws, userId, draft: initial, onCreate }) {
     supabase.rpc("explorer_catalogue_v7", { ws: ws.id, p }).then(({ data, error }) => {
       if (!a) return;
       if (error) { setRes({ erreur: error.message || "Catalogue indisponible." }); return; }
-      setRes(data); if (Array.isArray(data?.categories) && data.categories.length) setCategories(data.categories);
+      setRes(data);
+      // Compteur d'en-tête : ce que l'abonné peut réellement parcourir (le chiffre public compte aussi les fiches non vérifiées masquées)
+      if (!Object.values(filtres).some(Boolean) && Number.isFinite(Number(data?.total))) setCount(Number(data.total));
+      if (Array.isArray(data?.categories) && data.categories.length) setCategories(data.categories);
     });
     return () => { a = false; };
   }, [tab, ws.id, filtres, page]);
@@ -184,7 +186,7 @@ export default function ExplorerPro({ ws, userId, draft: initial, onCreate }) {
   const total = Number(res?.total) || 0, pages = Math.max(1, Math.ceil(total / 12));
   const chargement = tab === "catalogue" ? res === null : tab === "tendances" ? tendances === null : false;
   return <section className="min-w-0 space-y-5 text-[#10243E]">
-    <ExplorerHeader onglets={false} tab={null} onTab={() => {}} query={query} onQuery={setQuery} onSearch={() => { setTab("catalogue"); changer("q", query.trim()); }} count={count}/>
+    <ExplorerHeader onglets={false} tab={null} onTab={() => {}} query={query} onQuery={setQuery} onSearch={() => { setTab("catalogue"); changer("q", query.trim()); }} count={count} countLabel="SaaS que tu peux explorer"/>
     <div className="flex flex-wrap gap-1 border-b border-[#DAE4F0]" role="group" aria-label="Rubriques Explorer">
       {TABS.map(([id, label, Icon]) => <button type="button" key={id} aria-pressed={tab === id} onClick={() => setTab(id)} className={"inline-flex min-h-11 items-center gap-2 border-b-2 px-3 text-sm font-semibold sm:px-4 " + (tab === id ? "border-[#1765E8] text-[#1765E8]" : "border-transparent text-[#52647B] hover:text-[#1765E8]")}><Icon size={17}/>{label}{id === "favoris" && favoris.length ? ` (${favoris.length})` : ""}</button>)}
     </div>

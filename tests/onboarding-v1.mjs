@@ -144,5 +144,7 @@ test("texte d'origine en anglais repéré, français laissé tel quel", async ()
   assert.equal(estAnglais("Tired of searching through Facebook groups? Find your next rental with our app."), true);
   assert.equal(estAnglais("Free disposable temporary email that protects your privacy and blocks spam."), true);
   assert.equal(estAnglais("Un outil de réservation pour les restaurants qui réduit les absences."), false);
+  assert.equal(estAnglais("Tired of searching through Facebook groups?"), true);
+  assert.equal(estAnglais("Personnes cherchant une villa longue durée à Bali"), false);
   assert.equal(estAnglais(""), false);
 });
