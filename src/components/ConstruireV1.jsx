@@ -238,9 +238,9 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs }) {
         })}</ul>}
     </Etape>
 
-    {enLigne && <Etape n={5} titre="Tes 10 premiers clients" sousTitre="Ton SaaS est en ligne : voici ton plan pour trouver tes premiers clients, à partir de ce qui marche pour le SaaS d'origine.">
+    <Etape n={5} titre="Tes 10 premiers clients" sousTitre={enLigne ? "Ton SaaS est en ligne : voici ton plan pour trouver tes premiers clients, à partir de ce qui marche pour le SaaS d'origine." : "Ton plan pour trouver tes premiers clients, à partir de ce qui marche pour le SaaS d'origine. Prépare-le dès maintenant : tu passeras à l'action dès que ton SaaS sera en ligne."}>
       <PremiersClientsV1 workspaceId={workspaceId} onPubs={onPubs}/>
-    </Etape>}
+    </Etape>
 
     <p className="flex items-center gap-2 px-1 text-[13px] text-[#7A8AA0]"><Rocket size={14}/> Bingoo t'accompagne pour lancer ton produit. Aucun revenu n'est garanti.</p>
   </div>;
