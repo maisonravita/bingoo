@@ -136,6 +136,10 @@ console.log("Catalogue V7 (index et droits) :",JSON.stringify(stat));
 // Test non-mutant de la RPC réelle : les identifiants restent à l'intérieur de PostgreSQL.
 // Parité avec la session de contrôle fondateur, résultat agrégé uniquement.
 const auth=`with membre as materialized (select m.workspace_id,m.user_id from public.members m join public.admins a using(user_id) where public.bingoo_v1_plan(m.workspace_id)='legacy' limit 1), session_test as materialized (select workspace_id,set_config('request.jwt.claims',jsonb_build_object('sub',user_id,'role','authenticated')::text,true) claims from membre)`;
+// Les contrôles « réels » se font avec la session d'un compte fondateur (admin). Sans compte témoin
+// (base remise à zéro le 19 déc. 2026), ils sont signalés dans le journal mais ne bloquent pas le déploiement.
+const [temoin]=await sql("select count(*)::int n from public.members m join public.admins a using(user_id) where public.bingoo_v1_plan(m.workspace_id)='legacy'");
+if(Number(temoin?.n)>0){
 const [vitrineLive]=await sql(auth+`, apercu as materialized (select public.onboarding_vitrine_v2(case when claims<>'' then workspace_id end) d from session_test)
  select jsonb_array_length(d->'cartes') cartes,
  (select count(*) from jsonb_array_elements(d->'cartes') x where (x-'domaine'-'nom'-'categorie'-'revenu_30j'-'verifie_at'-'g'-'mini')<>'{}'::jsonb) champs_inattendus,
@@ -156,6 +160,7 @@ const [resultat]=await sql(auth+`, resultats as materialized (select public.expl
 const temps=Date.now()-t;
 if(!resultat||Number(resultat.total)!==Number(resultat.trustmrr)+Number(resultat.bingoo)||Number(resultat.cartes)!==Math.min(12,Number(resultat.total)))throw Error("Test du catalogue en production en échec (totaux/pagination).");
 console.log("Catalogue V7 (RPC en production, API de gestion incluse) :",JSON.stringify({...resultat,duree_ms:temps}));
+} else console.warn("::warning::Contrôles réels de la vitrine, de la sélection et du catalogue ignorés : aucun compte fondateur témoin en base.");
 const [file]=await sql("select count(*) as fiches, count(*) filter(where statut='a_lire') as a_lire, max(at) as dernier_passage from public.saas_trustmrr");
 console.log("File TrustMRR :",JSON.stringify(file));
 const [cron]=await sql("select to_regclass('cron.job') is not null as presente");
