@@ -6,7 +6,7 @@ import { demander } from "../lib/demander";
 import { useWs } from "../lib/ws";
 import { useToast } from "../components/ui";
 import { LANGUES, langueActuelle, choisirLangue } from "../lib/langue";
-import { Bouton, Carte, Tete } from "./MonSaas";
+import { Bouton, Carte, Tete } from "../components/CompteUi";
 
 const CHAMP = "w-full rounded-lg border border-[#8A8A8A]/50 bg-white px-3 py-2 text-[13.5px] outline-none focus:border-[#303030] focus:ring-2 focus:ring-[#303030]/10";
 

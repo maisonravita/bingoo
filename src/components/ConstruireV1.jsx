@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Check, ChevronDown, Copy, ExternalLink, FileText, Link2, Loader2, Plug, Rocket } from "lucide-react";
-import { dossierLancement, dossierPourConnecteur, demandeConnecteur, instructionsConstruction, IA_CONSTRUCTION } from "../lib/construireV1.js";
+import { dossierLancement, dossierPourConnecteur, demandeConnecteur, instructionsConstruction, IA_CONSTRUCTION, IAS } from "../lib/construireV1.js";
 import { normaliserBrouillon } from "../lib/onboardingV1.js";
 import { supabase } from "../lib/supabase";
-import { IAS } from "../pages/Connecteur";
 
 const fr = (n) => new Intl.NumberFormat("fr-FR").format(n);
 // www : bingoo.fr redirige, et une redirection casse les requêtes POST des IA

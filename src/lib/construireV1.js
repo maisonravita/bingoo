@@ -109,3 +109,12 @@ export function demandeConnecteur(dossierId, raw) {
   const d = normaliserBrouillon(raw);
   return `Avec le connecteur Bingoo!, ouvre mon dossier ${dossierId} (ouvrir_dossier), lis guide_construction${d.inspiration ? `, puis preparer_saas pour ${d.inspiration.domaine}` : ""}. Propose-moi d'abord la conception de « ${d.projectName || "mon SaaS"} » (écrans et données) en 10 lignes maximum et attends ma validation. Ensuite crée-le avec creer_saas (avec ce dossier_id) et écris chaque écran avec ecrire_ecran jusqu'à la mise en ligne. Note chaque décision avec noter_decision. Je ne suis pas développeur : explique simplement, en français.`;
 }
+
+// Étapes pour brancher le connecteur Bingoo! dans chaque IA (reprises de l'ancienne page Connecteur)
+export const IAS = [
+  { id: "claude", nom: "Claude", note: "Site ou application", etapes: ["Ouvre Plug-ins dans le menu de gauche (ou Paramètres, puis Connecteurs).", "Clique sur « Ajouter », puis « Ajouter un connecteur personnalisé ».", "Nomme-le Bingoo! et colle ton adresse.", "Dans une conversation, active Bingoo! dans le menu des outils."] },
+  { id: "chatgpt", nom: "ChatGPT", note: "Site ou application", etapes: ["Ouvre Paramètres, puis Applications et connecteurs.", "Active le mode développeur dans les paramètres avancés.", "Crée un connecteur, colle ton adresse, sans authentification.", "Choisis Bingoo! dans les outils d'une conversation."] },
+  { id: "lechat", nom: "Le Chat", note: "Mistral, offre gratuite comprise", etapes: ["Dans le menu de gauche, ouvre Intelligence, puis Connecteurs.", "Clique sur « + Ajouter un connecteur », onglet « Connecteur MCP personnalisé ».", "Nomme-le bingoo (sans espace) et colle ton adresse.", "Dans une conversation, active Bingoo! dans la barre d'outils."] },
+  { id: "gemini", nom: "Gemini", note: "Selon les pays et les comptes", etapes: ["Sur gemini.google.com, ouvre Paramètres, puis Applications connectées.", "Sous « Applications personnalisées », choisis « Ajouter une application personnalisée ».", "Colle ton adresse et valide.", "Demande à Gemini d'utiliser Bingoo! dans ta conversation."], info: "Google ouvre cette option progressivement : si tu ne la vois pas encore, utilise un autre assistant de la liste." },
+  { id: "perplexity", nom: "Perplexity", note: "Pro, Max ou Enterprise", etapes: ["Ouvre Paramètres, puis Connecteurs.", "Clique sur « + Connecteur personnalisé » et choisis « Distant ».", "Nomme-le Bingoo!, colle ton adresse, sans authentification.", "Active Bingoo! dans ta conversation."] },
+];

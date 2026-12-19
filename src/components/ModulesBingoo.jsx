@@ -1,5 +1,4 @@
 import { ArrowRight, BarChart3, Compass, Megaphone, Rocket, ShoppingBag, Video } from "lucide-react";
-import { Link, Navigate, useParams } from "react-router-dom";
 import { useWs } from "../lib/ws";
 import { planV1 } from "../lib/bingooV1Access.js";
 import QuotaBingoo from "./QuotaBingoo";
@@ -13,7 +12,7 @@ export const MODULES_BINGOO = [
   { id: "publicite", label: "Bingoo Publicité", icon: "mega", Icon: Megaphone, to: "/modules/publicite", description: "Étudie les publicités disponibles des SaaS pour préparer ta propre stratégie.", actif: true },
 ];
 
-export function ModuleBingoo({ module, free = false, onOffers }) {
+export function ModuleBingoo({ module, free = false, onOffers, onExplorer }) {
   const { ws } = useWs();
   const regime = planV1(ws);
   const { Icon } = module;
@@ -25,7 +24,6 @@ export function ModuleBingoo({ module, free = false, onOffers }) {
     {!module.actif ? <>
       <p className="mt-5 inline-flex rounded-full bg-[#EEF2F7] px-3 py-1 text-[13px] font-semibold text-[#52647B]">En développement</p>
       <p className="mt-3 text-sm text-[#52647B]">Cet espace n'est pas encore disponible.</p>
-      {module.id === "studio" && legacy && !free && <Link className="mt-5 inline-flex items-center gap-2 rounded-xl border border-[#D5E3F2] px-4 py-2.5 font-semibold" to="/explorer/motion">Accéder aux vidéos existantes <ArrowRight size={17}/></Link>}
     </> : free ? <>
       <p className="mt-5 text-sm font-medium text-[#52647B]">Les fonctionnalités détaillées sont réservées aux abonnés Pro et Build.</p>
       <button onClick={onOffers} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-5 py-3 font-semibold text-white">Voir les offres <ArrowRight size={17}/></button>
@@ -33,20 +31,12 @@ export function ModuleBingoo({ module, free = false, onOffers }) {
       {!legacy && module.id === "build" && <QuotaBingoo workspaceId={ws?.id} fields={["projets"]}/>}
       {!legacy && module.id === "publicite" && <QuotaBingoo workspaceId={ws?.id} fields={["publicites"]}/>}
       {module.id === "build" && <div className="mt-5 flex flex-wrap gap-3">
-        <Link to={legacy ? "/explorer/projets" : "/explorer/decouvrir"} className="inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-5 py-3 font-semibold text-white">{legacy ? "Mes projets" : "Préparer mon projet"} <ArrowRight size={17}/></Link>
+        <button onClick={onExplorer} className="inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-5 py-3 font-semibold text-white">Choisir mon business <ArrowRight size={17}/></button>
       </div>}
       {module.id === "publicite" && <>
         <p className="mt-5 text-sm text-[#52647B]">Ouvre une fiche dans Explorer, puis consulte ses publicités. {regime === "pro" ? "5 publicités par SaaS et 30 au total par mois." : regime === "build" ? "150 publicités au total par mois." : ""}</p>
-        <Link to="/explorer/decouvrir" className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-5 py-3 font-semibold text-white">Choisir un SaaS <ArrowRight size={17}/></Link>
+        <button onClick={onExplorer} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-5 py-3 font-semibold text-white">Choisir un SaaS <ArrowRight size={17}/></button>
       </>}
     </>}
   </section>;
-}
-
-export default function PageModuleBingoo() {
-  const { moduleId } = useParams();
-  const module = MODULES_BINGOO.find(m => m.id === moduleId);
-  if (!module) return <Navigate to="/explorer/bureau" replace/>;
-  if (module.id === "explorer") return <Navigate to={module.to} replace/>;
-  return <ModuleBingoo module={module}/>;
 }

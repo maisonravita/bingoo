@@ -1,21 +1,17 @@
 import Bienvenue, { BureauApercuV1 } from "./pages/Bienvenue";
-import { planV1 } from "./lib/bingooV1Access.js";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { WsProvider, useWs } from "./lib/ws";
 import { ToastProvider } from "./components/ui";
-import Layout from "./components/Layout";
-import PageModuleBingoo from "./components/ModulesBingoo";
+import { CadreCompte } from "./components/CompteUi";
 import ErrorBoundary from "./components/ErrorBoundary";
 import Splash from "./components/Splash";
 import Auth, { PasswordRecovery } from "./pages/Auth";
 const Parametres = lazy(() => charger(() => import("./pages/Parametres")));
-const Equipe = lazy(() => charger(() => import("./pages/Equipe")));
 const Admin = lazy(() => charger(() => import("./pages/Admin")));
 const Aide = lazy(() => charger(() => import("./pages/Aide")));
 const Abonnement = lazy(() => charger(() => import("./pages/Abonnement")));
 import Join, { JOIN_KEY } from "./pages/Join";
-import Explorer from "./pages/Explorer";
 const PublicRetrait = lazy(() => charger(() => import("./pages/PublicRetrait")));
 import Landing from "./pages/Landing";
 import MingooVisiteur from "./pages/MingooVisiteur";
@@ -84,9 +80,9 @@ function Gate() {
   if (vers) return <EspaceDepart vers={vers} />;
   if (!ws || !ws.onboarded) return <Bienvenue key={session.user.id} />;
   // Le nouveau mode gratuit est une vitrine. Les comptes existants non migrés gardent leur accès.
-  const regimeV1 = planV1(ws);
   const gestionCompteV1 = ["/reglages", "/aide"].includes(loc.pathname) || (loc.pathname === "/abonnement" && !!ws.stripe_customer);
-  if (!estInvite(session) && regimeV1 === "free" && !gestionCompteV1)
+  // 19 déc. 2026 (Jean) : l'ancien Bingoo est supprimé. Gratuit, Pro et Build vivent tous dans le nouveau bureau.
+  if (!gestionCompteV1 && loc.pathname !== "/admin")
     return <BureauApercuV1 key={ws.id + ":" + session.user.id} />;
   // Le lien de confirmation par e-mail peut revenir sur l'accueil même pour un compte
   // déjà préparé. Reprendre uniquement une entrée V7 valide et encore en attente.
@@ -94,25 +90,17 @@ function Gate() {
     try { const depart = lireDepartV7(localStorage); if (depart) return <Navigate to={depart.vers} replace />; } catch { /* stockage indisponible */ }
   }
   return (
-    <Layout>
+    <CadreCompte>
       <ErrorBoundary resetKey={loc.pathname}>
       <Routes>
-        <Route path="/" element={<Navigate to="/explorer/bureau" replace />} />
-        {/* Retour de Google ou de Microsoft après connexion de la boîte (adresse fixée côté serveur) */}
-        <Route path="/connexions" element={<RetourConnexion />} />
         <Route path="/reglages" element={<Parametres />} />
-        <Route path="/equipe" element={<Equipe />} />
-        <Route path="/explorer" element={<Explorer />} />
-        <Route path="/explorer/:domaine" element={<Explorer />} />
-        <Route path="/modules/:moduleId" element={<PageModuleBingoo />} />
         <Route path="/admin" element={<Admin />} />
         <Route path="/aide" element={<Aide />} />
         <Route path="/abonnement" element={<Abonnement />} />
-        {/* Les pages de l'ancien Bingoo (prospection) ont été retirées : tout le reste renvoie vers son SaaS */}
         <Route path="*" element={<Navigate to="/explorer/bureau" replace />} />
       </Routes>
       </ErrorBoundary>
-    </Layout>
+    </CadreCompte>
   );
 }
 
@@ -120,11 +108,6 @@ function Gate() {
 const HOTE = window.location.hostname;
 const DOMAINE_APP = /(^|\.)maisonravita\.fr$|(^|\.)bingoo\.fr$|\.vercel\.app$|^localhost$|^127\.0\.0\.1$/.test(HOTE) ? null : HOTE;
 
-// Google et Microsoft renvoient vers #/connexions?gmail=… : on garde le message et on ouvre Intégrations
-function RetourConnexion() {
-  const { search } = useLocation();
-  return <Navigate to={`/explorer/integrations${search}`} replace />;
-}
 
 export default function App() {
   if (DOMAINE_APP) return <Suspense fallback={<Splash />}><PublicApp domaine={DOMAINE_APP} /></Suspense>;

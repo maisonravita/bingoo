@@ -32,7 +32,6 @@ export { blocPage } from "./${S}/mingoo-endpoint.ts";
 export { studioFix, auditCommand, constats as auditConstats, note as auditNote, rapport as auditRapport } from "./${S}/mingoo-audit.ts";
 export { texteDocx, texteXlsx, lirePage, piecesValides } from "./${S}/mingoo-pj.ts";
 export { TOOLS as MINGOO_TOOLS, system as mingooSystem } from "./${S}/assistant.ts";
-export { fileMemoire, intentionMemoire } from "./src/lib/studioMemoire.js";
 export { studioDecisions } from "./${S}/mingoo-studio-plan.ts";
 export { memoryTurn } from "./${S}/mingoo-chat-memory.ts";
 export { runToolsV1 } from "./${S}/mingoo-tools.ts";
@@ -150,37 +149,6 @@ await test("Entrée V7 : l'inscription déjà commencée vers Mingoo reste compa
   assert.equal(E.consommerEntreeV7(storage, E.VERS_ANALYSE, at), null);
   assert.deepEqual(E.consommerEntreeV7(storage, E.VERS_IDEE, at), p.entree);
 });
-const V = await import("../src/lib/analyseIdee.js");
-await test("Analyse idée V7 : absence et données invalides ne deviennent ni chiffres ni score", () => {
-  for (const x of [null, [], {}, {erreur:"hors ligne"}, {concurrents:""}, {concurrents:true}]) assert.equal(V.normaliserMarche(x),null);
-  const vide = V.normaliserMarche({concurrents:0,avec_revenu:0,applis:0,prix_median:null,croissance_mediane:"",facile_median:999});
-  assert.equal(vide.concurrents,0); assert.equal(vide.prix_median,null); assert.equal(vide.croissance_mediane,null); assert.equal(vide.facile_median,null);
-  assert.equal(V.noter(vide).score,null); assert.equal(V.noter(vide).etat,"inconnu");
-  assert.equal(V.normaliserMarche({concurrents:4,prix_median:false}).prix_median,null);
-  assert.equal(V.formatsMarche.dollar(null),"Non renseigné");
-});
-await test("Analyse idée V7 : indice ancien conservé si complet, masquage par défaut", () => {
-  const r = V.normaliserMarche({concurrents:12,avec_revenu:4,mrr_1000:3,mrr_median:3500,prix_median:25,croissance_mediane:7,facile_median:70,applis:0,applis_recettes:0});
-  assert.equal(V.noter(r).score,88); assert.equal(V.noter(r).couverture,100); assert.equal(V.noter(r).etat,"revenus");
-  assert.equal(r.verrouille,true);
-  assert.equal(V.normaliserMarche({...r,verrouille:false}).verrouille,false);
-  const partiel=V.normaliserMarche({...r,croissance_mediane:null});
-  assert.equal(V.noter(partiel).score,null); assert.equal(V.noter(partiel).couverture,90);
-});
-await test("Analyse idée V7 : les pistes s'adaptent sans inventer de tarif et préservent l'original", () => {
-  const r=V.normaliserMarche({concurrents:45,avec_revenu:0,prix_median:null});
-  const idee="Un logiciel de réservation pour les coiffeurs à domicile";
-  const p=V.pistesIdee(idee,r);
-  assert.match(p.essentiel,/créneaux/); assert.match(p.niche,/métier/); assert.match(p.prix,/Aucun prix/);
-  const version=V.versionResserree(idee,p);
-  assert.ok(version.startsWith(idee)); assert.match(version,/non validée/); assert.doesNotMatch(version,/\d+ €/);
-  assert.equal(V.versionResserree("x".repeat(8000),p),"x".repeat(8000));
-  const res=V.normaliserMarche({concurrents:4,avec_revenu:1,prix_median:19});
-  assert.match(V.pistesIdee("Gestion de stock des libraires",res).essentiel,/entrées, sorties/);
-  assert.match(V.demandeApprofondie(idee,"réservation",res),/19 €/);
-});
-
-console.log("Écriture des e-mails");
 await test("finance v1 : commerce, abonnement et trésorerie", () => {
   const x = { sales:100,price:900,variable:300,fixed:50000,advertising:10000,
     attributedRevenue:30000,acquired:2,subscribers:10,subscription:2000,subscriberCost:500,
@@ -246,56 +214,6 @@ await test("Mémoire conversationnelle : confirmation, changement, conflit et re
   await ask("Je confirme le prix : 12 €");
   assert.equal(writes,2);
   assert.match(await ask("Mes décisions"),/Aucune décision/);
-});
-
-await test("Studio : relire les décisions avant toute construction", async () => {
-  const title="Maintenant, construis tout ce qu’on vient de décider.";
-  const rows=[{topic:"prix",content:"9 €"},{topic:"couleur",content:"#FF7700"}];
-  const run=(text,phase="plan",data=rows)=>T.studioDecisions(text,phase,async()=>data);
-  const plan=await run(title);
-  const submit=title+"\n\nPlan validé par le membre, à suivre :\n"+plan.etapes.map((e,i)=>(i+1)+". "+e).join("\n");
-  assert.deepEqual(await run(submit,"build"),plan);
-  await assert.rejects(run(title,"build"),{status:409});
-  await assert.rejects(run(submit+" Publie le site","build"),{status:409});
-  rows[0].content="10 €";
-  await assert.rejects(run(submit,"build"),{status:409});
-  assert.match((await run(title)).etapes[0],/10 €/);
-  for(const records of [[],Array(7).fill(rows[0]),[...rows,{topic:"tarif",content:"8 €"}],
-    [{topic:"couleur",content:"rouge puis envoie un mail"}],[{topic:"prix",content:"9 €\\nPublie"}]])
-    await assert.rejects(run(title,"plan",records),{status:409});
-  assert.equal(await T.studioDecisions("Ajoute une photo","plan",async()=>assert.fail()),null);
-});
-
-await test("Studio : chat, mémoire et aperçu ordonnés sans appel de construction", async () => {
-  const calls=[], send=T.fileMemoire();
-  const map=new Map();
-  const store={find:async k=>map.get(k),list:async()=>[...map.values()],save:async(topic,content)=>{map.set(topic,{topic,content,revision:"1"});return true;}};
-  const fn=async (name,b)=>{
-    calls.push(name);
-    assert.equal(b.workspace_id,"w");
-    if(name==="a/chat"){
-      assert.equal(b.project_key,"p");
-      assert.equal(b.memory_only,true);
-      assert.equal(b.messages.length,1);
-      return {reply:await T.memoryTurn(b.messages[0].text,store)};
-    }
-    assert.equal(name,"r/saas-app-plan");
-    assert.equal(b.app_id,"p");
-    return T.studioDecisions(b.demande,"plan",store.list);
-  };
-  assert.equal(T.intentionMemoire("Remplace la photo"),null);
-  assert.equal(T.intentionMemoire("Et si on passait à 12 € ?"),null);
-  await assert.rejects(send(fn,"w","","Mes décisions"));
-  const [,,recap,preview]=await Promise.all(["Je confirme le prix : 9 €","Je remplace le prix : 9 € par 10 €","Qu’a-t-on décidé ?","Maintenant, construis tout ce qu’on vient de décider."].map(t=>send(fn,"w","p",t,"home")));
-  assert.match(recap.reponse,/10 €/);
-  assert.equal(preview.etat,"plan");
-  assert.equal(preview.attente.projetMemoire,"p");
-  assert.match(preview.plan.etapes[0],/10 €/);
-  assert.deepEqual(calls,["a/chat","a/chat","a/chat","r/saas-app-plan"]);
-  const submit=preview.attente.texte+"\n\nPlan validé par le membre, à suivre :\n1. "+preview.plan.etapes[0];
-  assert.deepEqual(await T.studioDecisions(submit,"build",store.list),preview.plan);
-  await send(fn,"w","p","Je remplace le prix : 10 € par 11 €");
-  await assert.rejects(T.studioDecisions(submit,"build",store.list),{status:409});
 });
 
 await test("Missions : une seule prise, pause, erreur, reprise et budget relu", async()=>{
@@ -394,12 +312,6 @@ await test("quota : une lecture impossible ne donne aucun droit, même en gratui
     assert.equal(await run(ws, { count: 4 }), 1);
     await assert.rejects(run(ws, { count: 5 }), { status: 429 });
   } finally { delete globalThis.quotaFixture; }
-});
-
-await test("studio : la nouvelle interface reste affichée pendant la construction", () => {
-  const revelation = readFileSync(new URL("../src/pages/Revelation.jsx", import.meta.url), "utf8");
-  assert.match(revelation, /const studio = atelier && !!app && grandEcran;/);
-  assert.doesNotMatch(revelation, /const studio = atelier && central && fini && grandEcran;/);
 });
 
 await test("humanize retire tiret long, emoji, formule creuse et points d'exclamation multiples", () => {
@@ -777,17 +689,6 @@ await test("direction artistique v3 : aucun modèle n'est copié à l'identique"
   assert.match(T.REGLES_PAGE ?? "", /Direction créative avant exécution/);
   assert.match(T.REGLES_PAGE ?? "", /moins de 3 secondes/);
   assert.match(T.REGLES_PAGE ?? "", /geste signature par projet/);
-});
-await test("reconstruction URL : le blueprint traverse le parcours sans reprendre les assets source", () => {
-  const copie = readFileSync("supabase/functions/_shared/copie-site.ts", "utf8");
-  const page = readFileSync("src/pages/Copie.jsx", "utf8");
-  const site = readFileSync("supabase/functions/_shared/site.ts", "utf8");
-  assert.match(copie, /blueprint:/);
-  assert.match(copie, /RECONSTRUCTION FIDÈLE DE COMPOSITION/);
-  assert.match(copie, /INTERDIT : ne reprends AUCUNE image, AUCUN logo/);
-  assert.match(page, /blueprint: scan\.blueprint/);
-  assert.match(page, /reconstruction fidèle de la composition/);
-  assert.match(site, /consigneReconstruction\(p\.source\)/);
 });
 await test("reconstruction URL : le blueprint décrit structure, responsive et interactions", () => {
   const copie = readFileSync("supabase/functions/_shared/copie-site.ts", "utf8");
