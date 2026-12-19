@@ -26,6 +26,7 @@ import { classifyAttreyCandidates } from "../_shared/attrey-classify.ts";
 import { resolveCompetitor, spyCron, spyDigest, spyDiscover, spyFollow, spyNeeds, spySocial } from "../_shared/spy.ts";
 import { studioGenerate } from "../_shared/studio.ts";
 import { growthReco } from "../_shared/reco.ts";
+import { regimeV1 } from "../_shared/bingoo-v1-access.mjs";
 
 async function secret(name: string) {
   const { data } = await admin.from("app_secrets").select("value").eq("name", name).single();
@@ -1397,6 +1398,8 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
   async "stripe-connect-retour"() { throw new HttpError(405, "Lien de retour Stripe : à ouvrir depuis le navigateur"); },
   async "saas-app-reglages"(req, b) {
     const { ws, userId } = await requireMember(req, b.workspace_id);
+    // Bingoo V1 (Pro/Build) : seuls les réglages d'hébergement sont ouverts ici ; le reste évolue avec l'IA du membre
+    if (regimeV1(ws) !== "legacy" && !["paiement", "stripe-connect", "chiffres", "textes", "legal"].includes(String(b.quoi))) throw new HttpError(402, "Demande cette évolution à ton IA, avec le connecteur Bingoo!.");
     const { data: app } = await admin.from("saas_apps").select("id").eq("id", String(b.app_id ?? "")).eq("workspace_id", ws.id).maybeSingle();
     if (!app) throw new HttpError(404, "Application introuvable");
     const o = await import("../_shared/app-owner.ts");
