@@ -158,9 +158,11 @@ await test("Premiers clients : canaux du SaaS d'origine d'abord, cases automatiq
   assert.equal(p.checklist.find((x) => x.id === "stripe").fait, true);
   assert.equal(p.checklist.find((x) => x.id === "legal").fait, false);
   assert.equal(p.checklist.find((x) => x.id === "test").fait, true);
-  assert.equal(p.total, 10);
+  assert.equal(p.total, 11);
+  assert.match(p.organique.titre, /3 vidéos par jour/);
+  assert.ok(p.checklist.some((x) => x.id === "organique"));
   const vide = T.planPremiersClients({ canaux_origine: [], audience: "B2C", stripe: false, legal: false, coches: [] });
-  assert.deepEqual(vide.canaux.map((c) => c.id), ["reseaux", "pubs", "communautes"]);
+  assert.deepEqual(vide.canaux.map((c) => c.id), ["pubs", "communautes", "lancement"]);
   assert.ok(vide.checklist.some((x) => x.id === "pubs_adapter"));
 });
 await test("Conception V1 : place de marché B2C, les professionnels paient et le dossier interdit de recoder le fourni", () => {

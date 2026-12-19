@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Check, Loader2, Target } from "lucide-react";
+import { Check, Loader2, Target, Video } from "lucide-react";
 import { fn } from "../lib/supabase";
 
 // « Tes 10 premiers clients » (Bingoo Pro / Build) : le plan d'action une fois le SaaS en ligne, construit à partir
@@ -17,6 +17,15 @@ export default function PremiersClientsV1({ workspaceId, onPubs }) {
   const pct = Math.round((plan.fait / Math.max(1, plan.total)) * 100);
   return <div className="space-y-4">
     {plan.canaux_origine?.length > 0 && <p className="rounded-xl bg-[#F0F6FE] p-3 text-[14px] leading-relaxed text-[#26476F]"><strong>{plan.inspiration}</strong> trouve ses clients avec : {plan.canaux_origine.join(", ")}. Ton plan commence par ces canaux.</p>}
+    {plan.organique && <div className="rounded-xl border border-[#BFD6F6] bg-[#F5F9FF] p-4">
+      <p className="flex items-center gap-2 text-[17px] font-bold text-[#10243E]"><Video size={18} className="text-[#1765E8]"/> {plan.organique.titre}</p>
+      <p className="mt-1 text-[14px] leading-relaxed text-[#26476F]">{plan.organique.pourquoi}</p>
+      <div className="mt-2 flex flex-wrap gap-1.5">{plan.organique.plateformes.map((x) => <span key={x} className="rounded-full bg-white px-2.5 py-1 text-[12px] font-semibold text-[#164781]">{x}</span>)}</div>
+      <div className="mt-3 grid gap-4 md:grid-cols-2">
+        <div><p className="text-[13px] font-semibold uppercase tracking-wide text-[#52647B]">La méthode</p><ol className="mt-1 list-decimal space-y-1 pl-5 text-[14px] leading-relaxed text-[#10243E]">{plan.organique.methode.map((x) => <li key={x}>{x}</li>)}</ol></div>
+        <div><p className="text-[13px] font-semibold uppercase tracking-wide text-[#52647B]">Idées de vidéos</p><ul className="mt-1 list-disc space-y-1 pl-5 text-[14px] leading-relaxed text-[#10243E]">{plan.organique.idees.map((x) => <li key={x}>{x}</li>)}</ul></div>
+      </div>
+    </div>}
     <div className="grid gap-3 md:grid-cols-3">{plan.canaux.map((c) => <div key={c.id} className="rounded-xl border border-[#E3E8F0] bg-white p-4">
       <p className="flex items-center gap-2 font-bold text-[#10243E]"><Target size={16} className="text-[#1765E8]"/> {c.titre}</p>
       {c.vient_de_l_origine && <p className="mt-1 text-[12px] font-semibold text-[#0E7866]">Utilisé par {plan.inspiration ?? "le SaaS d'origine"}</p>}

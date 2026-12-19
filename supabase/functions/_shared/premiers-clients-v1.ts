@@ -15,6 +15,27 @@ export const CANAUX: Record<string, Canal> = {
   lancement: { id: "lancement", titre: "Sites de lancement et annuaires", actions: ["Inscris ton SaaS sur Product Hunt, Capterra et 3 annuaires de ton secteur", "Prépare 3 captures et une phrase claire pour chaque fiche", "Demande à tes premiers utilisateurs de laisser un avis"] },
   bouche: { id: "bouche", titre: "Bouche-à-oreille et partenaires", actions: ["Propose 1 mois offert à chaque client qui en recommande un autre", "Trouve 3 professionnels qui parlent déjà à ta clientèle (comptables, agences, coachs)", "Propose-leur une commission sur chaque client apporté"] },
 };
+// Contenu organique : toujours dans le plan, quel que soit le SaaS (gratuit, et chaque vidéo continue de ramener des visites)
+export const ORGANIQUE = {
+  titre: "Contenu organique : 3 vidéos par jour",
+  pourquoi: "C'est gratuit et ça s'additionne : une vidéo qui marche continue d'amener des visiteurs pendant des semaines. La régularité compte plus que la qualité au début.",
+  plateformes: ["TikTok", "Instagram Reels", "YouTube Shorts"],
+  methode: [
+    "Tourne 3 vidéos courtes par jour (15 à 45 secondes), au téléphone, face caméra ou en capture d'écran",
+    "Publie chaque vidéo sur les 3 plateformes : la même vidéo sur TikTok, Instagram Reels et YouTube Shorts (sans le logo d'une autre plateforme)",
+    "Les 2 premières secondes décident de tout : commence par le problème de ta clientèle, jamais par ton nom",
+    "Tiens 30 jours sans t'arrêter, puis refais plus de ce qui a le mieux marché",
+  ],
+  idees: [
+    "Le problème, puis ton SaaS qui le règle en 15 secondes",
+    "Démo d'une seule fonction, du clic au résultat",
+    "Avant / après : la façon de faire sans ton SaaS, puis avec",
+    "Réponse en vidéo à une question ou un commentaire",
+    "Les coulisses : tu construis ton SaaS, tes chiffres, tes premiers clients",
+    "Une erreur fréquente de ta clientèle et comment l'éviter",
+  ],
+};
+
 // Canaux d'acquisition relevés sur le SaaS d'origine (en anglais) → canaux du plan
 const VERS: [RegExp, string][] = [
   [/linkedin ads|meta ads|facebook ads|google ads|paid|ads\b/i, "pubs"],
@@ -31,8 +52,9 @@ export function planPremiersClients(entree: { canaux_origine: string[]; audience
   const trouves: string[] = [];
   for (const c of entree.canaux_origine) { const v = VERS.find(([re]) => re.test(c))?.[1]; if (v && !trouves.includes(v)) trouves.push(v); }
   const b2c = /b2c/i.test(String(entree.audience ?? ""));
-  const defaut = b2c ? ["reseaux", "pubs", "communautes"] : ["linkedin", "prospection", "seo"];
-  const choix = [...trouves, ...defaut.filter((x) => !trouves.includes(x))].slice(0, 3);
+  const defaut = b2c ? ["pubs", "communautes", "lancement"] : ["linkedin", "prospection", "seo"];
+  // Instagram / TikTok sont couverts par le contenu organique, présent dans tous les plans
+  const choix = [...trouves, ...defaut.filter((x) => !trouves.includes(x))].filter((x) => x !== "reseaux").slice(0, 3);
   const canaux = choix.map((id) => ({ ...CANAUX[id], vient_de_l_origine: trouves.includes(id) }));
   const auto: Record<string, boolean> = { stripe: entree.stripe, legal: entree.legal };
   const liste = [
@@ -40,13 +62,14 @@ export function planPremiersClients(entree: { canaux_origine: string[]; audience
     { id: "legal", texte: "Remplir tes infos légales (onglet Infos légales)" },
     { id: "test", texte: "Tester ton SaaS comme un client : inscription, essai, une vraie utilisation" },
     { id: "reseau", texte: "Envoyer ton lien à 20 personnes de ton entourage qui ressemblent à ta clientèle" },
+    { id: "organique", texte: "Publier 3 vidéos par jour pendant 30 jours, chacune sur TikTok, Instagram Reels et YouTube Shorts" },
     ...canaux.map((c) => ({ id: "canal_" + c.id, texte: `${c.titre} : ${c.actions[0].charAt(0).toLowerCase()}${c.actions[0].slice(1)}` })),
     choix.includes("pubs") ? { id: "pubs_adapter", texte: "Faire adapter 2 « Pubs qui marchent » pour ton SaaS par ton IA" } : { id: "annuaires", texte: "Inscrire ton SaaS sur 3 annuaires ou sites de lancement" },
     { id: "appels", texte: "Parler 15 minutes avec 5 clients potentiels pour comprendre ce qui les ferait payer" },
     { id: "premier", texte: "Ton premier client payant" },
   ];
   const checklist = liste.map((x) => ({ ...x, fait: auto[x.id] ?? entree.coches.includes(x.id), auto: x.id in auto }));
-  return { canaux, checklist, fait: checklist.filter((x) => x.fait).length, total: checklist.length };
+  return { organique: ORGANIQUE, canaux, checklist, fait: checklist.filter((x) => x.fait).length, total: checklist.length };
 }
 
 export async function premiersClients(ws: Workspace, b: any) {
