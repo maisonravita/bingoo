@@ -34,6 +34,7 @@ export { texteDocx, texteXlsx, lirePage, piecesValides } from "./${S}/mingoo-pj.
 export { TOOLS as MINGOO_TOOLS, system as mingooSystem } from "./${S}/assistant.ts";
 export { studioDecisions } from "./${S}/mingoo-studio-plan.ts";
 export { conceptionParRegles, dossierDepuisConception, FOURNI_PAR_BINGOO } from "./${S}/conception-v1.ts";
+export { planPremiersClients } from "./${S}/premiers-clients-v1.ts";
 export { memoryTurn } from "./${S}/mingoo-chat-memory.ts";
 export { runToolsV1 } from "./${S}/mingoo-tools.ts";
 export { forecastV1 } from "./${S}/mingoo-finance.ts";
@@ -149,6 +150,18 @@ await test("Entrée V7 : l'inscription déjà commencée vers Mingoo reste compa
   assert.equal(E.lireDepartV7(storage, at).vers, E.VERS_IDEE);
   assert.equal(E.consommerEntreeV7(storage, E.VERS_ANALYSE, at), null);
   assert.deepEqual(E.consommerEntreeV7(storage, E.VERS_IDEE, at), p.entree);
+});
+await test("Premiers clients : canaux du SaaS d'origine d'abord, cases automatiques Stripe et légal", () => {
+  const p = T.planPremiersClients({ canaux_origine: ["SEO", "Cold email", "Product Hunt", "LinkedIn"], audience: "B2B", stripe: true, legal: false, coches: ["test"] });
+  assert.deepEqual(p.canaux.map((c) => c.id), ["seo", "prospection", "lancement"]);
+  assert.ok(p.canaux.every((c) => c.vient_de_l_origine && c.actions.length === 3));
+  assert.equal(p.checklist.find((x) => x.id === "stripe").fait, true);
+  assert.equal(p.checklist.find((x) => x.id === "legal").fait, false);
+  assert.equal(p.checklist.find((x) => x.id === "test").fait, true);
+  assert.equal(p.total, 10);
+  const vide = T.planPremiersClients({ canaux_origine: [], audience: "B2C", stripe: false, legal: false, coches: [] });
+  assert.deepEqual(vide.canaux.map((c) => c.id), ["reseaux", "pubs", "communautes"]);
+  assert.ok(vide.checklist.some((x) => x.id === "pubs_adapter"));
 });
 await test("Conception V1 : place de marché B2C, les professionnels paient et le dossier interdit de recoder le fourni", () => {
   const d = { projectName: "Velunieo", price: 39, inspiration: { nom: "Bali Villa Hub", domaine: "balivillahub.com", categorie: "Immobilier", fait: "Location longue durée de villas", pour_qui: "Expatriés" } };

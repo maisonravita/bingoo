@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowRight, Bookmark, ChevronLeft, ChevronRight, Database, ExternalLink, FileText, Lock, Megaphone, ShieldCheck, TrendingUp, X } from "lucide-react";
+import { ArrowRight, Bookmark, ChevronLeft, ChevronRight, Clock, Database, ExternalLink, FileText, Flame, Lock, Megaphone, ShieldCheck, TrendingUp, X } from "lucide-react";
+import { IA_CONSTRUCTION } from "../lib/construireV1.js";
+import { copierEtOuvrir, demandeAdapterPub, joursDiffusion } from "../lib/presse.js";
 import CompanyLogo from "./CompanyLogo";
 import QuotaBingoo, { actualiserQuotas } from "./QuotaBingoo";
 import { ExplorerHeader, EXPLORER_GRID } from "./ExplorerWorkspace";
@@ -17,7 +19,7 @@ const PAYS = [["", "Tous les pays"], ["FR", "France"], ["US", "États-Unis"], ["
 const REVENUS = [["", "Tous les revenus"], ["1000", "1 000 $ et plus"], ["5000", "5 000 $ et plus"], ["10000", "10 000 $ et plus"], ["50000", "50 000 $ et plus"]];
 const ANCIENNETE = [["", "Toutes les dates"], ["moins1", "Moins d'un an"], ["1a3", "1 à 3 ans"], ["plus3", "Plus de 3 ans"]];
 const croissance = (c) => { const m = /^([+-]?\d+(?:\.\d+)?)%$/.exec(String(c?.croissance_30j ?? "")); return Number.isFinite(c?.g) ? c.g : m ? Number(m[1]) : null; };
-const TABS = [["catalogue", "Catalogue", Database], ["tendances", "Tendances", TrendingUp], ["favoris", "Favoris", Bookmark]];
+const TABS = [["catalogue", "Catalogue", Database], ["pubs", "Pubs qui marchent", Flame], ["tendances", "Tendances", TrendingUp], ["favoris", "Favoris", Bookmark]];
 
 function Texte({ t }) {
   if (!t) return null;
@@ -47,6 +49,29 @@ function Carte({ c, favori, onFavori, onFiche, onCreer, busy }) {
   </article>;
 }
 
+// Une publicité Meta d'un SaaS qui marche : la durée de diffusion est le seul indice public de rentabilité
+export function CartePub({ p, projet, avecSaas = false }) {
+  const [copie, setCopie] = useState(null);
+  const jours = Number.isFinite(Number(p.jours)) ? Number(p.jours) : joursDiffusion(p);
+  const adapter = async (ia) => setCopie({ nom: ia.nom, ok: await copierEtOuvrir(demandeAdapterPub(p.ext_id, projet), ia.url) });
+  return <article className="flex min-w-0 flex-col gap-2 rounded-2xl border border-[#DFE8F3] bg-white p-4 shadow-sm">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <strong className="truncate text-sm text-[#10243E]">{p.page_name || p.nom}</strong>
+      {jours !== null && <span className={"inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold " + (jours >= 30 ? "bg-[#DCFCE7] text-[#15803D]" : "bg-[#EEF2F7] text-[#52647B]")}><Clock size={13}/> {(p.active ?? !p.stopped) ? "Tourne depuis" : "A tourné"} {jours} jour{jours > 1 ? "s" : ""}</span>}
+    </div>
+    {avecSaas && <p className="text-xs text-[#52647B]">{p.nom}{p.categorie ? ` · ${p.categorie}` : ""}{Number(p.revenu_30j) > 0 ? ` · ${montant(p.revenu_30j)} $ encaissés sur 30 j` : ""}</p>}
+    {p.titre && <p className="text-sm font-semibold text-[#10243E]">{p.titre}</p>}
+    {p.body && <p className="line-clamp-6 whitespace-pre-line text-sm leading-relaxed text-[#26476F]"><Texte t={p.body}/></p>}
+    <div className="flex flex-wrap items-center gap-3 text-xs text-[#52647B]">{(p.plateformes ?? []).join(", ")}{p.reach ? <span>{montant(p.reach)} personnes touchées (UE)</span> : null}{p.snapshot_url && <a className="font-semibold text-[#1765E8]" href={p.snapshot_url} target="_blank" rel="noopener noreferrer">Voir la publicité</a>}</div>
+    <div className="mt-auto border-t border-[#EEF2F7] pt-3">
+      <p className="mb-2 text-xs font-semibold text-[#26476F]">Adapter pour mon SaaS avec mon IA</p>
+      <div className="flex flex-wrap gap-2">{IA_CONSTRUCTION.map((ia) => <button key={ia.id} type="button" onClick={() => adapter(ia)} className={outline + " min-h-9 px-3 py-2 text-xs"}>{ia.nom} <ExternalLink size={13}/></button>)}</div>
+      {copie && <p className={"mt-2 rounded-lg px-2.5 py-2 text-xs " + (copie.ok ? "bg-[#E6F6EC] text-[#167A3E]" : "bg-amber-50 text-amber-800")}>{copie.ok ? `C'est copié : dans ${copie.nom}, active Bingoo! dans les outils, colle et envoie.` : `Copie bloquée par ton navigateur : demande à ${copie.nom} « ${demandeAdapterPub(p.ext_id, projet)} »`}</p>}
+      <p className="mt-1 text-[11px] text-[#7A8AA0]">Réf. {p.ext_id}</p>
+    </div>
+  </article>;
+}
+
 function Ligne({ label, children }) {
   if (children == null || children === "" || (Array.isArray(children) && !children.length)) return null;
   return <div className="grid gap-1 border-b border-[#EEF2F7] py-2.5 sm:grid-cols-[180px_1fr]"><dt className="text-sm font-semibold text-[#52647B]">{label}</dt><dd className="text-sm text-[#10243E]">{children}</dd></div>;
@@ -59,7 +84,7 @@ function Courbe({ jours, revenus }) {
     <div className="mt-2 flex h-20 items-end gap-[2px]">{pts.map((v, i) => <div key={i} title={`${Array.isArray(jours) ? jours[i] ?? "" : ""} : ${montant(v)} $`} className="flex-1 rounded-t bg-[#1765E8]" style={{ height: `${Math.max(2, (v / max) * 100)}%`, opacity: v ? 1 : 0.2 }}/>)}</div></div>;
 }
 
-function Fiche({ c, ws, onClose, onCreer, busy }) {
+function Fiche({ c, ws, onClose, onCreer, busy, projet }) {
   const [vue, setVue] = useState("fiche");
   const [fiche, setFiche] = useState(null), [rapport, setRapport] = useState(null), [pubs, setPubs] = useState(null);
   const [erreur, setErreur] = useState(""), [charge, setCharge] = useState("");
@@ -131,12 +156,7 @@ function Fiche({ c, ws, onClose, onCreer, busy }) {
         {f.suspect && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Attention : ces revenus présentent une anomalie. Vérifie-les avant de t’en servir.</p>}
       </>}
 
-      {vue === "pubs" && !charge && pubs && (pubs.length ? <div className="mt-2 space-y-3">{pubs.map((p) => <article key={p.ext_id} className="rounded-xl border border-[#E3E8F0] p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{p.page_name}</strong><span className="text-xs text-[#52647B]">{p.started ? "Depuis le " + new Date(p.started).toLocaleDateString("fr-FR") : ""}{p.stopped ? " · arrêtée le " + new Date(p.stopped).toLocaleDateString("fr-FR") : " · active"}</span></div>
-          {p.titre && <p className="mt-2 text-sm font-semibold">{p.titre}</p>}
-          {p.body && <p className="mt-1 whitespace-pre-line text-sm text-[#26476F]">{p.body}</p>}
-          <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-[#52647B]">{(p.plateformes ?? []).join(", ")}{p.reach ? ` · ${montant(p.reach)} personnes touchées (UE)` : ""}{p.snapshot_url && <a className="font-semibold text-[#1765E8]" href={p.snapshot_url} target="_blank" rel="noopener noreferrer">Voir la publicité</a>}</div>
-        </article>)}</div>
+      {vue === "pubs" && !charge && pubs && (pubs.length ? <div className="mt-2 space-y-3">{pubs.map((p) => <CartePub key={p.ext_id} p={p} projet={projet}/>)}</div>
         : <p className="mt-3 rounded-xl bg-[#F4F6FA] p-4 text-sm text-[#52647B]">Aucune publicité relevée pour ce SaaS pour l’instant. Bingoo lit la bibliothèque publicitaire de Meta (pubs diffusées dans l’Union européenne) : les autres réseaux ne sont pas encore couverts.</p>)}
 
       <button className={primary + " mt-5 w-full"} disabled={busy || nonVerifie} title={nonVerifie ? "Réservé aux SaaS aux revenus vérifiés" : undefined} onClick={() => onCreer(f)}>Créer le mien <ArrowRight size={16}/></button>
@@ -146,9 +166,10 @@ function Fiche({ c, ws, onClose, onCreer, busy }) {
 
 export default function ExplorerPro({ ws, userId, draft: initial, onCreate }) {
   const draft = normaliserBrouillon(initial);
-  const [tab, setTab] = useState("catalogue");
+  const [tab, setTab] = useState(() => { try { const t = sessionStorage.getItem("bingoo-explorer-onglet"); sessionStorage.removeItem("bingoo-explorer-onglet"); return TABS.some(([id]) => id === t) ? t : "catalogue"; } catch { return "catalogue"; } });
   const [query, setQuery] = useState(""), [filtres, setFiltres] = useState({ q: "", categorie: "", pays: "", revenu_min: "", anciennete: "" });
   const [page, setPage] = useState(0), [res, setRes] = useState(null), [count, setCount] = useState(null), [categories, setCategories] = useState([]);
+  const [pubs, setPubs] = useState(null), [pubsCat, setPubsCat] = useState(""), [pubsPage, setPubsPage] = useState(0);
   const [tendances, setTendances] = useState(null), [fiche, setFiche] = useState(null), [busy, setBusy] = useState(false), [erreur, setErreur] = useState("");
   const cle = "bingoo-explorer-pro-favoris:" + userId + ":" + ws.id;
   const [favoris, setFavoris] = useState(() => { try { const v = JSON.parse(localStorage.getItem(cle) || "[]"); return Array.isArray(v) ? v.filter((x) => x && typeof x.domaine === "string").slice(0, 60) : []; } catch { return []; } });
@@ -166,6 +187,21 @@ export default function ExplorerPro({ ws, userId, draft: initial, onCreate }) {
     });
     return () => { a = false; };
   }, [tab, ws.id, filtres, page]);
+  // Secteurs du filtre des pubs, si l'abonné arrive directement sur cet onglet
+  useEffect(() => {
+    if (tab !== "pubs" || categories.length) return;
+    supabase.rpc("explorer_catalogue_v7", { ws: ws.id, p: {} }).then(({ data }) => { if (Array.isArray(data?.categories)) setCategories(data.categories); });
+  }, [tab, ws.id, categories.length]);
+  useEffect(() => {
+    if (tab !== "pubs") return;
+    let a = true; setPubs(null);
+    supabase.rpc("bingoo_v1_pubs_marche", { p_ws: ws.id, p_categorie: pubsCat || null, p_offset: pubsPage * 12 }).then(({ data, error }) => {
+      if (!a) return;
+      setPubs(error ? { erreur: error.message || "Publicités indisponibles." } : { liste: Array.isArray(data?.pubs) ? data.pubs : [], total: Number(data?.total) || 0 });
+      actualiserQuotas();
+    });
+    return () => { a = false; };
+  }, [tab, ws.id, pubsCat, pubsPage]);
   useEffect(() => {
     if (tab !== "tendances" || tendances !== null) return;
     let a = true; fn("v/onboarding-decouverte", { workspace_id: ws.id, mode: "tendances" }).then((r) => { if (a) setTendances({ cartes: lireCartesDecouverte(r, "tendances").map((c) => ({ ...c, verifie: true })) }); }).catch(() => { if (a) setTendances({ erreur: true }); });
@@ -207,7 +243,16 @@ export default function ExplorerPro({ ws, userId, draft: initial, onCreate }) {
     }{tab === "catalogue" && res && !res.erreur && <label className="flex items-center gap-2 text-sm text-[#26476F]"><input type="checkbox" checked={filtres.revenu_min !== ""} onChange={(e) => changer("revenu_min", e.target.checked ? "1" : "")}/> Seulement les revenus vérifiés</label>}
     {res?.erreur && tab === "catalogue" && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{res.erreur}</p>}
     {tendances?.erreur && tab === "tendances" && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">Tendances indisponibles pour le moment. <button className="underline" onClick={() => setTendances(null)}>Réessayer</button></p>}
-    {chargement ? <div role="status" aria-label="Chargement" className={EXPLORER_GRID}>{Array.from({ length: 6 }, (_, i) => <div key={i} className="h-72 animate-pulse rounded-2xl bg-[#E4EBF5]"/>)}</div>
+    {tab === "pubs" && <section className="space-y-4">
+      <div className="rounded-2xl border border-[#DFE8F3] bg-white p-4 text-sm leading-relaxed text-[#26476F]">Les publicités Meta des SaaS aux revenus vérifiés, <strong>les plus durables d’abord</strong> : une pub qui tourne depuis longtemps rapporte en général plus qu’elle ne coûte, sinon l’annonceur l’aurait coupée. Meta ne publie ni le budget ni les résultats des pubs commerciales. Chaque pub affichée compte dans ton quota du mois.</div>
+      <div className="flex flex-wrap items-center gap-2"><select aria-label="Secteur des publicités" className={select} value={pubsCat} onChange={(e) => { setPubsPage(0); setPubsCat(e.target.value); }}><option value="">Tous les secteurs</option>{categories.map((x) => <option key={x} value={x}>{x}</option>)}</select>{pubs?.total > 0 && <span className="text-sm text-[#52647B]">{montant(pubs.total)} publicités relevées</span>}</div>
+      {pubs === null ? <div role="status" aria-label="Chargement" className={EXPLORER_GRID}>{Array.from({ length: 3 }, (_, i) => <div key={i} className="h-64 animate-pulse rounded-2xl bg-[#E4EBF5]"/>)}</div>
+        : pubs.erreur ? <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{pubs.erreur}</p>
+        : !pubs.liste.length ? <div className="rounded-2xl border border-[#DFE8F3] bg-white p-5 text-sm text-[#52647B]">{pubs.total > 0 ? "Tu as utilisé les publicités de ton offre ce mois-ci (ou les 5 de ces SaaS) : elles reviennent le 1er du mois prochain." : "Les publicités arrivent : Bingoo relit chaque jour la bibliothèque publicitaire de Meta. Reviens bientôt, ou change de secteur."}</div>
+        : <div className={EXPLORER_GRID}>{pubs.liste.map((p) => <CartePub key={p.ext_id} p={p} projet={draft.projectName} avecSaas/>)}</div>}
+      {pubs?.total > 12 && <div className="flex items-center justify-center gap-3"><button className={outline} disabled={pubsPage === 0} onClick={() => setPubsPage((p) => p - 1)} aria-label="Page précédente"><ChevronLeft size={16}/></button><span className="text-sm text-[#52647B]">Page {pubsPage + 1} sur {montant(Math.ceil(pubs.total / 12))}</span><button className={outline} disabled={(pubsPage + 1) * 12 >= pubs.total} onClick={() => setPubsPage((p) => p + 1)} aria-label="Page suivante"><ChevronRight size={16}/></button></div>}
+    </section>}
+    {tab === "pubs" ? null : chargement ? <div role="status" aria-label="Chargement" className={EXPLORER_GRID}>{Array.from({ length: 6 }, (_, i) => <div key={i} className="h-72 animate-pulse rounded-2xl bg-[#E4EBF5]"/>)}</div>
       : !cartes.length ? <div className="rounded-2xl border border-[#DFE8F3] bg-white p-5 text-sm text-[#52647B]">{tab === "favoris" ? "Pas encore de favori : clique sur le marque-page d’un SaaS pour le retrouver ici." : "Aucun SaaS ne correspond à ces critères. Essaie d’élargir ta recherche."}</div>
       : <div className={EXPLORER_GRID}>{cartes.map((c) => <Carte key={c.domaine} c={c} favori={favoris.some((x) => x.domaine === c.domaine)} onFavori={basculer} onFiche={setFiche} onCreer={creer} busy={busy}/>)}</div>}
     {tab === "catalogue" && res && !res.erreur && pages > 1 && <div className="flex items-center justify-center gap-3">
@@ -217,6 +262,6 @@ export default function ExplorerPro({ ws, userId, draft: initial, onCreate }) {
     </div>}
     {tab === "catalogue" && Array.isArray(res?.cartes) && res.cartes.some((c) => c.verrouille) && <p className="flex items-center gap-2 text-xs text-[#52647B]"><Lock size={14}/> Certains SaaS sans revenus vérifiés sont masqués.</p>}
     <p className="text-xs text-[#52647B]">Les encaissements historiques ne sont ni des bénéfices ni des prévisions. Ouvrir une fiche utilise 1 fiche de ton quota du mois, un rapport 1 rapport (une fiche déjà ouverte ce mois-ci ne recompte pas).</p>
-    {fiche && <Fiche c={fiche} ws={ws} onClose={() => setFiche(null)} onCreer={creer} busy={busy}/>}
+    {fiche && <Fiche c={fiche} ws={ws} onClose={() => setFiche(null)} onCreer={creer} busy={busy} projet={draft.projectName}/>}
   </section>;
 }

@@ -222,6 +222,11 @@ Deno.serve(wrap(async (req) => {
     }
     return json(await decouvrir(ws,b.mode,b.idee));
   }
+  if (name === "premiers-clients-v1") {
+    const { ws } = await requireMember(req, b.workspace_id);
+    const { premiersClients } = await import("../_shared/premiers-clients-v1.ts");
+    return json(await premiersClients(ws, b));
+  }
   if (name === "projets-v1") {
     const { ws } = await requireMember(req, b.workspace_id);
     const m = await import("../_shared/conception-v1.ts");

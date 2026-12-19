@@ -4,6 +4,8 @@ import { dossierLancement, demandeConnecteur, instructionsConstruction, IA_CONST
 import { normaliserBrouillon } from "../lib/onboardingV1.js";
 import { fn, supabase } from "../lib/supabase";
 import MonSaasV1 from "./MonSaasV1.jsx";
+import PremiersClientsV1 from "./PremiersClientsV1.jsx";
+import { DEMANDE_TEST_CONNEXION } from "../lib/presse.js";
 import ApercuSaasV1 from "./ApercuSaasV1.jsx";
 
 const fr = (n) => new Intl.NumberFormat("fr-FR").format(n);
@@ -51,7 +53,7 @@ function Message({ ok, children }) {
   return <p role="status" className={`mt-3 rounded-xl px-4 py-3 text-[15px] leading-relaxed ${ok ? "bg-[#E6F6EC] text-[#14532D]" : "bg-[#FFF4E5] text-[#7A4A00]"}`}>{children}</p>;
 }
 
-export default function ConstruireV1({ draft: raw, workspaceId }) {
+export default function ConstruireV1({ draft: raw, workspaceId, onPubs }) {
   const draft = normaliserBrouillon(raw);
   const dossier = dossierLancement(draft);
   const build = ["bingoo_build", "bingoo_studio"].includes(draft.selectedPlan);
@@ -60,6 +62,8 @@ export default function ConstruireV1({ draft: raw, workspaceId }) {
   // Étape 2 : l'adresse du connecteur (la clé n'est visible qu'au moment de sa création)
   const [cles, setCles] = useState(null), [adresse, setAdresse] = useState(null), [busyCle, setBusyCle] = useState(false), [erreurCle, setErreurCle] = useState("");
   const [ia, setIa] = useState("claude"), [adresseCopiee, setAdresseCopiee] = useState(false);
+  // Test du connecteur : on attend un appel de l'IA du membre (dernier_usage de sa clé) après le clic
+  const [test, setTest] = useState(null);
   // Étape 3 : le dossier partagé avec l'IA, puis la demande à lui envoyer
   const [dossierId, setDossierId] = useState(null), [erreurDossier, setErreurDossier] = useState(""), [envoye, setEnvoye] = useState(null);
   const [conception, setConception] = useState(draft.conception ?? null), [busyConception, setBusyConception] = useState(false);
@@ -69,7 +73,7 @@ export default function ConstruireV1({ draft: raw, workspaceId }) {
 
   const chargerCles = useCallback(async () => {
     if (!workspaceId) return;
-    const { data } = await supabase.from("saas_api_cles").select("id, debut, appels, revoquee, created_at").eq("workspace_id", workspaceId).order("created_at", { ascending: false });
+    const { data } = await supabase.from("saas_api_cles").select("id, debut, appels, revoquee, created_at, dernier_usage").eq("workspace_id", workspaceId).order("created_at", { ascending: false });
     setCles((data ?? []).filter((k) => !k.revoquee));
   }, [workspaceId]);
   const chargerSaas = useCallback(async () => {
@@ -99,6 +103,21 @@ export default function ConstruireV1({ draft: raw, workspaceId }) {
     if (error || !data) { setErreurCle("L'adresse n'a pas pu être créée. Réessaie dans un instant."); return; }
     setAdresse(`${BASE_MCP}/${data}`); chargerCles();
   };
+  const tester = async (cible) => {
+    const t0 = Date.now();
+    const sync = copierSync(DEMANDE_TEST_CONNEXION);
+    window.open(cible.url, "_blank", "noopener,noreferrer");
+    setTest({ t0, nom: cible.nom, copie: sync || await copier(DEMANDE_TEST_CONNEXION), etat: "attente" });
+  };
+  useEffect(() => {
+    if (test?.etat !== "attente") return;
+    const id = setInterval(async () => {
+      const { data } = await supabase.from("saas_api_cles").select("dernier_usage").eq("workspace_id", workspaceId).eq("revoquee", false);
+      if ((data ?? []).some((k) => k.dernier_usage && Date.parse(k.dernier_usage) >= test.t0 - 5000)) { setTest((t) => ({ ...t, etat: "ok" })); chargerCles(); }
+      else if (Date.now() - test.t0 > 180000) setTest((t) => ({ ...t, etat: "rien" }));
+    }, 4000);
+    return () => clearInterval(id);
+  }, [test, workspaceId, chargerCles]);
   const copierAdresse = async () => { if (adresse && await copier(adresse)) { setAdresseCopiee(true); setTimeout(() => setAdresseCopiee(false), 2500); } };
 
   const demande = dossierId ? demandeConnecteur(dossierId, draft) : "";
@@ -174,6 +193,14 @@ export default function ConstruireV1({ draft: raw, workspaceId }) {
       <ol className="mt-5 space-y-2">
         {choixIa.etapes.map((e, i) => <li key={e} className="flex gap-3 text-[15px] leading-snug text-[#10243E]"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#EAF2FF] text-[13px] font-bold text-[#1765E8]">{i + 1}</span>{e}</li>)}
       </ol>
+      {aCle && <div className="mt-5 rounded-xl border border-[#E3E8F0] bg-[#F8FAFD] p-4">
+        <p className="text-[15px] font-semibold text-[#10243E]">Tester mon connecteur</p>
+        <p className="mt-1 text-[13px] text-[#52647B]">Bingoo copie une phrase de test et ouvre ton IA : colle et envoie. Le résultat s'affiche ici.</p>
+        <div className="mt-3 flex flex-wrap gap-2">{IA_CONSTRUCTION.map((x) => <button key={x.id} onClick={() => tester(x)} disabled={test?.etat === "attente"} className="inline-flex items-center gap-2 rounded-xl border border-[#D5E3F2] bg-white px-4 py-2 text-[14px] font-semibold text-[#164781] disabled:opacity-60">Tester avec {x.nom} <ExternalLink size={14}/></button>)}</div>
+        {test?.etat === "attente" && <p className="mt-3 flex items-center gap-2 text-[14px] text-[#26476F]"><Loader2 size={15} className="animate-spin"/> {test.copie ? `C'est copié : dans ${test.nom}, active Bingoo! dans les outils, colle et envoie.` : `Dans ${test.nom}, active Bingoo! puis écris : « ${DEMANDE_TEST_CONNEXION} »`} En attente de ton IA…</p>}
+        {test?.etat === "ok" && <Message ok>Ton IA voit Bingoo! : le connecteur marche. Tu peux lancer la construction.</Message>}
+        {test?.etat === "rien" && <Message ok={false}>Bingoo n'a rien reçu de ton IA. Vérifie que le connecteur Bingoo! est ajouté avec ton adresse et activé dans les outils de la conversation, puis réessaie. Si ton offre n'accepte pas les connecteurs, utilise le secours de l'étape 3.</Message>}
+      </div>}
       <p className="mt-3 text-[13px] text-[#7A8AA0]">{ia === "chatgpt" ? "ChatGPT : les connecteurs personnalisés dépendent de ton offre et du mode développeur." : "Claude : les connecteurs personnalisés dépendent de ton offre Claude."} Si ton IA ne le permet pas, utilise le secours de l'étape 3.</p>
     </Etape>
 
@@ -210,6 +237,10 @@ export default function ConstruireV1({ draft: raw, workspaceId }) {
           </li>;
         })}</ul>}
     </Etape>
+
+    {enLigne && <Etape n={5} titre="Tes 10 premiers clients" sousTitre="Ton SaaS est en ligne : voici ton plan pour trouver tes premiers clients, à partir de ce qui marche pour le SaaS d'origine.">
+      <PremiersClientsV1 workspaceId={workspaceId} onPubs={onPubs}/>
+    </Etape>}
 
     <p className="flex items-center gap-2 px-1 text-[13px] text-[#7A8AA0]"><Rocket size={14}/> Bingoo t'accompagne pour lancer ton produit. Aucun revenu n'est garanti.</p>
   </div>;

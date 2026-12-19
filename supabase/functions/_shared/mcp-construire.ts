@@ -47,6 +47,8 @@ export const OUTILS_CONSTRUIRE = [
   }, required: ["app_id"] } },
   { name: "voir_saas", description: "Un SaaS du membre : sa conception, ses écrans (avec leur code si ecran_id est donné), son état et ce que le robot de vérification a trouvé à corriger.", inputSchema: { type: "object", properties: { app_id: { type: "string" }, ecran_id: { type: "string" } }, required: ["app_id"] } },
   { name: "mes_saas", description: "Les SaaS construits par le membre : nom, état, adresse en ligne, résultat de la vérification.", inputSchema: { type: "object", properties: {} } },
+  { name: "tester_connexion", description: "Vérifie que le connecteur Bingoo! fonctionne : renvoie le compte et le projet en cours du membre. À appeler quand le membre demande de tester sa connexion Bingoo!.", inputSchema: { type: "object", properties: {} } },
+  { name: "publicite_a_adapter", description: "Une publicité Meta d'un SaaS qui marche (identifiant ext_id donné par le membre depuis « Pubs qui marchent » dans Bingoo!), avec le projet du membre, pour la réécrire pour SON SaaS : 3 accroches, le texte principal, une idée de visuel et l'appel à l'action. Jamais la marque, le nom ni les phrases de la pub d'origine.", inputSchema: { type: "object", properties: { ext_id: { type: "string" } }, required: ["ext_id"] } },
 ];
 export const OUTILS_CONSTRUIRE_NOMS = new Set(OUTILS_CONSTRUIRE.map((o) => o.name));
 
@@ -107,7 +109,34 @@ const colDe = (c: any, i: number) => ({
   champs: (Array.isArray(c?.champs) ? c.champs : []).slice(0, 14).map((x: any, j: number) => ({ nom: snake(x?.nom, `champ_${j + 1}`), type: TYPES.includes(x?.type) ? x.type : "texte", ...(x?.type === "choix" && Array.isArray(x?.valeurs) ? { valeurs: x.valeurs.slice(0, 12).map(String) } : {}) })),
 });
 
+async function projetEnCours(wsId: string) {
+  const { data: w } = await admin.from("workspaces").select("name, profile").eq("id", wsId).maybeSingle();
+  const d = (w as any)?.profile?.onboarding_v1 ?? {};
+  return { compte: (w as any)?.name ?? null, projet: d.projectName ?? null, inspire_de: d.inspiration?.nom ?? null, concept: d.conception?.concept ?? null, clientele: d.conception?.clientele ?? d.clientele ?? null, formules: d.conception?.formules ?? null };
+}
+
 export async function appelerConstruire(wsId: string, nom: string, a: any) {
+  if (nom === "tester_connexion") {
+    const p = await projetEnCours(wsId);
+    return { connexion: "ok", message: "Le connecteur Bingoo! fonctionne. Dis au membre que c'est bon : il peut revenir dans Bingoo! et lancer la construction.", ...p };
+  }
+  if (nom === "publicite_a_adapter") {
+    const ext = String(a?.ext_id ?? "").trim().slice(0, 200);
+    if (!ext) throw new Error("Donne l'identifiant de la publicité (ext_id), visible sous la pub dans Bingoo!.");
+    const { data: pub } = await admin.from("saas_pubs").select("ext_id, page_name, body, titre, plateformes, started, stopped, saas:saas_id(domaine, nom, categorie)").eq("ext_id", ext).maybeSingle();
+    if (!pub) throw new Error("Publicité introuvable. Ouvre « Pubs qui marchent » dans Bingoo! et copie à nouveau la demande.");
+    const dom = String((pub as any).saas?.domaine ?? "").replace(/^www\./, "").toLowerCase();
+    // Même règle que dans Bingoo! : la pub compte dans le quota « publicités » du mois (une seule fois)
+    const { data: ok } = await admin.rpc("bingoo_v1_reserver", { p_ws: wsId, p_genre: "publicite", p_domaine: dom, p_item: ext });
+    if (!ok) throw new Error("Tu as utilisé toutes les publicités de ton offre ce mois-ci (ou les 5 de ce SaaS). Elles reviennent le 1er du mois prochain.");
+    const jours = (pub as any).started ? Math.round(((pub as any).stopped ? Date.parse((pub as any).stopped) : Date.now()) - Date.parse((pub as any).started)) / 86400000 : null;
+    return {
+      publicite: { annonceur: (pub as any).page_name, texte: (pub as any).body, titre: (pub as any).titre, plateformes: (pub as any).plateformes, diffusee_depuis_jours: jours === null ? null : Math.max(0, Math.round(jours)), active: !(pub as any).stopped },
+      saas_d_origine: { nom: (pub as any).saas?.nom ?? null, categorie: (pub as any).saas?.categorie ?? null },
+      projet_du_membre: await projetEnCours(wsId),
+      consigne: "Réécris cette publicité pour le SaaS du membre (projet_du_membre) : garde ce qui la rend efficace (l'angle, la promesse, la structure, la longueur), mais avec ses propres mots, son nom et ses formules. Donne : 3 accroches au choix (40 caractères max), le texte principal (125 caractères max conseillés), une idée de visuel décrite simplement, l'appel à l'action. Jamais le nom, la marque ni une phrase de la pub d'origine. Aucune promesse chiffrée qui ne soit pas vraie pour le SaaS du membre.",
+    };
+  }
   if (nom === "mes_dossiers" || nom === "ouvrir_dossier" || nom === "mettre_a_jour_dossier" || nom === "noter_decision") {
     const liste = nom === "mes_dossiers";
     if (!liste && !/^[0-9a-f-]{36}$/i.test(String(a?.dossier_id ?? ""))) throw new Error("Identifiant de dossier invalide.");
