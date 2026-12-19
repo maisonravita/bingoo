@@ -5,11 +5,18 @@ import { normaliserBrouillon } from "../lib/onboardingV1.js";
 
 const fr = (n) => new Intl.NumberFormat("fr-FR").format(n);
 
-async function copier(texte) {
-  try { await navigator.clipboard.writeText(texte); return true; } catch { /* repli ci-dessous */ }
+// Copie synchrone d'abord (garde le clic de l'utilisateur, marche avant l'ouverture d'un onglet),
+// puis l'API presse-papiers avec un délai maximal : elle peut rester bloquée selon le navigateur.
+function copierSync(texte) {
   try {
-    const t = document.createElement("textarea"); t.value = texte; t.style.position = "fixed"; t.style.opacity = "0";
+    const t = document.createElement("textarea"); t.value = texte; t.setAttribute("readonly", ""); t.style.position = "fixed"; t.style.opacity = "0";
     document.body.appendChild(t); t.select(); const ok = document.execCommand("copy"); t.remove(); return ok;
+  } catch { return false; }
+}
+async function copier(texte) {
+  if (copierSync(texte)) return true;
+  try {
+    return await Promise.race([navigator.clipboard.writeText(texte).then(() => true, () => false), new Promise((r) => setTimeout(() => r(false), 1500))]);
   } catch { return false; }
 }
 
@@ -45,9 +52,10 @@ export default function ConstruireV1({ draft: raw }) {
   const build = ["bingoo_build", "bingoo_studio"].includes(draft.selectedPlan);
 
   const lancer = async (ia) => {
-    // La fenêtre s'ouvre tout de suite (sinon le navigateur la bloque), la copie suit.
+    // Copie pendant le clic, puis ouverture de l'IA (sinon le navigateur peut bloquer l'un ou l'autre)
+    const sync = copierSync(instructions);
     window.open(ia.url, "_blank", "noopener,noreferrer");
-    const ok = await copier(instructions);
+    const ok = sync || await copier(instructions);
     setEnvoye({ nom: ia.nom, ok });
     if (!ok) setVoir(true);
   };
