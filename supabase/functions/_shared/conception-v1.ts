@@ -33,6 +33,49 @@ export type Conception = {
 const slug = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 30) || "ecran";
 
 /** Conception sans IA, à partir du type de business : toujours disponible. */
+// Repli sans IA : un modèle complet par famille (écrans, données, fonctions), pour que la conception reste exploitable telle quelle
+type Modele = { ecrans: [string, string][]; donnees: { nom: string; label: string; champs: [string, string, string[]?][] }[]; fonctions: string[] };
+const STATUT = (v: string[]) => ["statut", "choix", v] as [string, string, string[]];
+const MODELES: Record<string, Modele> = {
+  gestion: { ecrans: [["Tableau de bord", "Indicateurs calculés, activité récente et ce qui demande une action aujourd'hui"], ["Dossiers", "Liste avec recherche, filtres et fiche détaillée de chaque dossier"], ["Clients", "Carnet des clients avec leur historique"], ["Factures", "Factures et paiements, avec leur état"]],
+    donnees: [{ nom: "dossiers", label: "Dossiers", champs: [["titre", "texte"], ["client", "texte"], ["montant", "montant"], ["echeance", "date"], STATUT(["À faire", "En cours", "Terminé"])] }, { nom: "clients", label: "Clients", champs: [["nom", "texte"], ["email", "email"], ["telephone", "telephone"], ["notes", "texte"]] }],
+    fonctions: ["Suivi des dossiers par statut", "Rappels avant échéance par e-mail", "Export des listes"] },
+  reservation: { ecrans: [["Agenda", "Les réservations du jour et de la semaine, en calendrier"], ["Réservations", "Liste des demandes avec confirmation ou refus"], ["Prestations", "Les services proposés, leur durée et leur prix"], ["Tableau de bord", "Taux de remplissage, chiffre du mois, prochains rendez-vous"]],
+    donnees: [{ nom: "reservations", label: "Réservations", champs: [["client", "texte"], ["email", "email"], ["date", "date"], ["prestation", "texte"], STATUT(["Demandée", "Confirmée", "Annulée"])] }, { nom: "prestations", label: "Prestations", champs: [["nom", "texte"], ["duree_minutes", "nombre"], ["prix", "montant"]] }],
+    fonctions: ["Page publique de réservation sans compte", "Confirmation et rappel par e-mail", "Calendrier des créneaux"] },
+  crm: { ecrans: [["Pipeline", "Les opportunités par étape, en colonnes"], ["Contacts", "Les contacts et entreprises avec leur historique"], ["Relances", "Ce qu'il faut relancer aujourd'hui"], ["Tableau de bord", "Chiffre signé, taux de conversion, valeur du pipeline"]],
+    donnees: [{ nom: "opportunites", label: "Opportunités", champs: [["titre", "texte"], ["contact", "texte"], ["montant", "montant"], ["prochaine_action", "date"], ["etape", "choix", ["Nouveau", "Contacté", "Proposition", "Gagné", "Perdu"]]] }, { nom: "contacts", label: "Contacts", champs: [["nom", "texte"], ["entreprise", "texte"], ["email", "email"], ["telephone", "telephone"]] }],
+    fonctions: ["Pipeline en colonnes", "Relances datées", "Envoi d'e-mails depuis la fiche"] },
+  projets: { ecrans: [["Projets", "Les projets en cours avec leur avancement"], ["Tâches", "Les tâches en colonnes par statut"], ["Échéancier", "Les échéances dans un calendrier"], ["Tableau de bord", "Ce qui est en retard, ce qui avance, charge de l'équipe"]],
+    donnees: [{ nom: "projets", label: "Projets", champs: [["nom", "texte"], ["client", "texte"], ["echeance", "date"], STATUT(["À démarrer", "En cours", "Livré"])] }, { nom: "taches", label: "Tâches", champs: [["titre", "texte"], ["projet", "texte"], ["responsable", "texte"], ["echeance", "date"], STATUT(["À faire", "En cours", "Fait"])] }],
+    fonctions: ["Tâches en colonnes", "Échéances et rappels", "Avancement par projet"] },
+  edition: { ecrans: [["Documents", "Tous les documents, avec recherche"], ["Éditeur", "Écrire et mettre en forme un document"], ["Modèles", "Des modèles prêts à l'emploi"], ["Partages", "Ce qui est partagé et avec qui"]],
+    donnees: [{ nom: "documents", label: "Documents", champs: [["titre", "texte"], ["contenu", "texte"], ["categorie", "texte"], ["mis_a_jour", "date"]] }],
+    fonctions: ["Éditeur de documents", "Modèles réutilisables", "Export PDF"] },
+  ia: { ecrans: [["Créer", "Le formulaire qui produit le résultat en un clic"], ["Mes créations", "L'historique des résultats, à copier ou télécharger"], ["Modèles", "Des points de départ prêts à l'emploi"], ["Tableau de bord", "Créations du mois et crédits restants"]],
+    donnees: [{ nom: "creations", label: "Créations", champs: [["titre", "texte"], ["demande", "texte"], ["resultat", "texte"], ["cree_le", "date"]] }],
+    fonctions: ["Génération en un clic", "Historique des créations", "Export et copie"] },
+  communaute: { ecrans: [["Fil", "Les dernières publications des membres"], ["Membres", "L'annuaire des membres"], ["Événements", "Les prochains rendez-vous"], ["Tableau de bord", "Membres actifs, nouvelles inscriptions"]],
+    donnees: [{ nom: "publications", label: "Publications", champs: [["titre", "texte"], ["auteur", "texte"], ["contenu", "texte"], ["publie_le", "date"]] }, { nom: "evenements", label: "Événements", champs: [["titre", "texte"], ["date", "date"], ["lieu", "texte"]] }],
+    fonctions: ["Fil de publications", "Annuaire des membres", "Agenda des événements"] },
+  apprentissage: { ecrans: [["Apprendre", "La leçon du jour et la progression"], ["Cours", "Les cours et leurs modules"], ["Quiz", "S'entraîner et voir son score"], ["Progression", "Ce qui est acquis et ce qu'il reste"]],
+    donnees: [{ nom: "cours", label: "Cours", champs: [["titre", "texte"], ["niveau", "choix", ["Débutant", "Intermédiaire", "Avancé"]], ["duree_minutes", "nombre"], ["description", "texte"]] }, { nom: "lecons", label: "Leçons", champs: [["titre", "texte"], ["cours", "texte"], ["contenu", "texte"], ["ordre", "nombre"]] }],
+    fonctions: ["Cours en modules", "Quiz et score", "Suivi de progression"] },
+  perso: { ecrans: [["Aujourd'hui", "Ce qu'il faut faire aujourd'hui et la série en cours"], ["Suivi", "L'historique jour par jour, en graphique"], ["Objectifs", "Les objectifs et où on en est"], ["Réglages", "Rappels et préférences"]],
+    donnees: [{ nom: "entrees", label: "Entrées", champs: [["date", "date"], ["valeur", "nombre"], ["note", "texte"]] }, { nom: "objectifs", label: "Objectifs", champs: [["titre", "texte"], ["cible", "nombre"], ["echeance", "date"]] }],
+    fonctions: ["Suivi quotidien", "Graphiques de progression", "Rappels par e-mail"] },
+  automatisation: { ecrans: [["Scénarios", "Les automatisations actives"], ["Créer un scénario", "Choisir un déclencheur et des actions"], ["Historique", "Ce qui a tourné et ce qui a échoué"], ["Tableau de bord", "Exécutions du mois et temps gagné"]],
+    donnees: [{ nom: "scenarios", label: "Scénarios", champs: [["nom", "texte"], ["declencheur", "texte"], ["action", "texte"], STATUT(["Actif", "En pause"])] }],
+    fonctions: ["Scénarios déclencheur → action", "Historique des exécutions", "Alertes en cas d'échec"] },
+  analyse: { ecrans: [["Tableau de bord", "Les indicateurs clés et leurs graphiques"], ["Rapports", "Des rapports par période, à exporter"], ["Sources", "Les données importées"], ["Alertes", "Être prévenu quand un chiffre bouge"]],
+    donnees: [{ nom: "mesures", label: "Mesures", champs: [["indicateur", "texte"], ["valeur", "nombre"], ["date", "date"], ["source", "texte"]] }],
+    fonctions: ["Graphiques par période", "Rapports exportables", "Alertes par e-mail"] },
+  contenu: { ecrans: [["Mes fiches", "Les fiches publiées et en brouillon"], ["Demandes", "Les demandes reçues des visiteurs, par étape"], ["Tableau de bord", "Fiches en ligne, demandes de la semaine"], ["Apparence", "Ce que voient les visiteurs"]],
+    donnees: [{ nom: "fiches", label: "Fiches", champs: [["titre", "texte"], ["description", "texte"], ["prix", "montant"], ["photo", "lien"], STATUT(["Brouillon", "En ligne"])] }, { nom: "demandes", label: "Demandes", champs: [["nom", "texte"], ["email", "email"], ["fiche", "texte"], ["message", "texte"], STATUT(["Nouvelle", "Répondue", "Conclue"])] }],
+    fonctions: ["Catalogue public sans compte", "Formulaire de demande", "Suivi des demandes par étape"] },
+};
+const versEcran = ([titre, but]: [string, string]) => ({ id: slug(titre), titre, but });
+
 export function conceptionParRegles(d: any, saas: any): Omit<Conception, "source" | "at"> {
   const nom = court(d?.projectName, 80) || "Mon SaaS";
   const insp = d?.inspiration ?? {};
@@ -46,11 +89,14 @@ export function conceptionParRegles(d: any, saas: any): Omit<Conception, "source
     qui_paie: b2c ? `Ce sont ${pro} qui paient un abonnement mensuel ; leurs propres clients utilisent la partie publique gratuitement.` : `Ce sont ${pro} qui paient un abonnement mensuel, avec un essai gratuit.`,
     clientele: court(insp?.pour_qui || d?.clientele, 300) || "À préciser avec les premiers utilisateurs",
     famille,
-    formules: [{ nom: "Essentiel", prix, pour: b2c ? "Les professionnels qui démarrent" : "Les petites équipes", inclus: ["Toutes les fonctions de la V1", "Support par e-mail"] }],
-    ecrans: [{ id: "tableau_de_bord", titre: "Tableau de bord", but: FAMILLES[famille]?.accueil ?? "Indicateurs et ce qui demande une action" }],
+    formules: [
+      { nom: "Essentiel", prix, pour: b2c ? "Les professionnels qui démarrent" : "Les petites équipes", inclus: ["Toutes les fonctions de la V1", "Support par e-mail"] },
+      { nom: "Pro", prix: Math.min(999, Math.round(prix * 2.5)), pour: b2c ? "Les professionnels installés" : "Les équipes qui grandissent", inclus: ["Tout Essentiel", "Utilisateurs illimités", "Export des données", "Support prioritaire"] },
+    ],
+    ecrans: (MODELES[famille] ?? MODELES.gestion).ecrans.map(versEcran),
     pages_publiques: b2c ? [{ id: "catalogue", titre: "Catalogue", but: "Les clients consultent l'offre et envoient une demande, sans compte" }] : [],
-    donnees: [],
-    fonctions_cles: [], ameliorations: ["Un parcours plus court jusqu'au premier résultat utile", "Tout en français, pensé d'abord pour le téléphone"],
+    donnees: (MODELES[famille] ?? MODELES.gestion).donnees.map((c) => ({ nom: c.nom, label: c.label, champs: c.champs.map(([nom, type, valeurs]) => ({ nom, type, ...(valeurs ? { valeurs } : {}) })) })),
+    fonctions_cles: (MODELES[famille] ?? MODELES.gestion).fonctions, ameliorations: ["Un parcours plus court jusqu'au premier résultat utile", "Tout en français, pensé d'abord pour le téléphone"],
     hors_v1: ["Application mobile sur les stores", "Messagerie interne en temps réel"],
     fourni_par_bingoo: FOURNI_PAR_BINGOO,
   };
