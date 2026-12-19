@@ -73,14 +73,21 @@ const MODELES: Record<string, Modele> = {
   contenu: { ecrans: [["Mes fiches", "Les fiches publiées et en brouillon"], ["Demandes", "Les demandes reçues des visiteurs, par étape"], ["Tableau de bord", "Fiches en ligne, demandes de la semaine"], ["Apparence", "Ce que voient les visiteurs"]],
     donnees: [{ nom: "fiches", label: "Fiches", champs: [["titre", "texte"], ["description", "texte"], ["prix", "montant"], ["photo", "lien"], STATUT(["Brouillon", "En ligne"])] }, { nom: "demandes", label: "Demandes", champs: [["nom", "texte"], ["email", "email"], ["fiche", "texte"], ["message", "texte"], STATUT(["Nouvelle", "Répondue", "Conclue"])] }],
     fonctions: ["Catalogue public sans compte", "Formulaire de demande", "Suivi des demandes par étape"] },
+  // Pas une famille de construction : modèle pour les outils de publication sur les réseaux sociaux (famille « automatisation »)
+  social: { ecrans: [["Calendrier", "Les publications prévues, jour par jour, par réseau"], ["Créer une publication", "Écrire, illustrer et programmer un post sur plusieurs réseaux"], ["Comptes", "Les réseaux sociaux connectés"], ["Tableau de bord", "Publications du mois, meilleures publications, régularité"]],
+    donnees: [{ nom: "publications", label: "Publications", champs: [["texte", "texte"], ["reseau", "choix", ["Instagram", "LinkedIn", "Facebook", "TikTok", "X"]], ["programmee_le", "date"], ["visuel", "lien"], STATUT(["Brouillon", "Programmée", "Publiée"])] }, { nom: "comptes", label: "Comptes", champs: [["reseau", "texte"], ["nom", "texte"], ["lien", "lien"]] }],
+    fonctions: ["Calendrier de publication", "Programmation multi-réseaux", "Idées de posts"] },
 };
+const SOCIAL = /r[ée]seaux? sociaux|social media|social network|instagram|linkedin|tiktok|\bposts?\b|publications? sur/i;
 const versEcran = ([titre, but]: [string, string]) => ({ id: slug(titre), titre, but });
 
 export function conceptionParRegles(d: any, saas: any): Omit<Conception, "source" | "at"> {
   const nom = court(d?.projectName, 80) || "Mon SaaS";
   const insp = d?.inspiration ?? {};
   const texte = [saas?.categorie, saas?.description, saas?.micro, insp?.categorie, insp?.fait].filter(Boolean).join(" ");
-  const famille = familleParDefaut(texte);
+  const social = SOCIAL.test(texte);
+  const famille = social ? "automatisation" : familleParDefaut(texte);
+  const modele = social ? MODELES.social : (MODELES[famille] ?? MODELES.gestion);
   const b2c = /b2c/i.test(String(saas?.cible ?? ""));
   const prix = Math.max(5, Math.min(999, Math.round(Number(d?.price) || 29)));
   const pro = b2c ? "les professionnels qui proposent le service" : "les entreprises clientes";
@@ -93,10 +100,10 @@ export function conceptionParRegles(d: any, saas: any): Omit<Conception, "source
       { nom: "Essentiel", prix, pour: b2c ? "Les professionnels qui démarrent" : "Les petites équipes", inclus: ["Toutes les fonctions de la V1", "Support par e-mail"] },
       { nom: "Pro", prix: Math.min(999, Math.round(prix * 2.5)), pour: b2c ? "Les professionnels installés" : "Les équipes qui grandissent", inclus: ["Tout Essentiel", "Utilisateurs illimités", "Export des données", "Support prioritaire"] },
     ],
-    ecrans: (MODELES[famille] ?? MODELES.gestion).ecrans.map(versEcran),
+    ecrans: modele.ecrans.map(versEcran),
     pages_publiques: b2c ? [{ id: "catalogue", titre: "Catalogue", but: "Les clients consultent l'offre et envoient une demande, sans compte" }] : [],
-    donnees: (MODELES[famille] ?? MODELES.gestion).donnees.map((c) => ({ nom: c.nom, label: c.label, champs: c.champs.map(([nom, type, valeurs]) => ({ nom, type, ...(valeurs ? { valeurs } : {}) })) })),
-    fonctions_cles: (MODELES[famille] ?? MODELES.gestion).fonctions, ameliorations: ["Un parcours plus court jusqu'au premier résultat utile", "Tout en français, pensé d'abord pour le téléphone"],
+    donnees: modele.donnees.map((c) => ({ nom: c.nom, label: c.label, champs: c.champs.map(([nom, type, valeurs]) => ({ nom, type, ...(valeurs ? { valeurs } : {}) })) })),
+    fonctions_cles: modele.fonctions, ameliorations: ["Un parcours plus court jusqu'au premier résultat utile", "Tout en français, pensé d'abord pour le téléphone"],
     hors_v1: ["Application mobile sur les stores", "Messagerie interne en temps réel"],
     fourni_par_bingoo: FOURNI_PAR_BINGOO,
   };

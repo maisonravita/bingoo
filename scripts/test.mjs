@@ -163,6 +163,10 @@ await test("Conception V1 : place de marché B2C, les professionnels paient et l
   assert.match(x.tarifs, /39 €\/mois/);
   for (const k of ["clientele", "fonctionnalites", "ecrans", "tarifs", "differenciation"]) assert.ok(x[k].length <= 4000);
   assert.ok(T.FOURNI_PAR_BINGOO.some((f) => /Pages légales/.test(f)));
+  // Sans IA, la conception reste complète : 4 écrans, des données, 2 formules ; un outil de réseaux sociaux n'est pas pris pour de la réservation
+  assert.ok(c.ecrans.length >= 4 && c.donnees.length >= 1 && c.formules.length === 2);
+  const s = T.conceptionParRegles({ projectName: "Viselia", price: 39, inspiration: { nom: "Postiz", fait: "Social media scheduling tool with AI agents" } }, { categorie: "Réseaux sociaux et contenu" });
+  assert.ok(s.ecrans.some((e) => /Calendrier/.test(e.titre)) && !s.ecrans.some((e) => /Réservations/.test(e.titre)));
 });
 await test("finance v1 : commerce, abonnement et trésorerie", () => {
   const x = { sales:100,price:900,variable:300,fixed:50000,advertising:10000,
