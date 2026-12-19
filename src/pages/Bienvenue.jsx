@@ -325,8 +325,8 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
             <div className="v1-dossier v1-project-summary"><div>
               <h2>Deux façons de construire ton SaaS</h2>
               <div className="v1-comparison">
-                <div className="v1-locked"><span className="v7-badge"><Code size={22}/></span><div><strong>Bingoo Pro · 19,99 € / mois</strong><small>Construis ton produit avec ChatGPT ou Claude à partir de ton dossier de lancement.</small></div></div>
-                <div className="v1-locked"><span className="v7-badge"><Rocket size={22}/></span><div><strong>Bingoo Build · 39,99 € / mois</strong><small>Confie la construction de ton produit à Bingoo, selon les fonctionnalités disponibles de l’offre.</small></div></div>
+                <div className="v1-locked"><span className="v7-badge"><Code size={22}/></span><div><strong>Bingoo Pro · 9,99 € / mois</strong><small>Construis ton produit avec ChatGPT ou Claude à partir de ton dossier de lancement.</small></div></div>
+                <div className="v1-locked"><span className="v7-badge"><Rocket size={22}/></span><div><strong>Bingoo Build · 24,99 € / mois</strong><small>Confie la construction de ton produit à Bingoo, selon les fonctionnalités disponibles de l’offre.</small></div></div>
               </div>
             </div></div>
             <div className="v1-dossier v1-project-summary"><div><h2>Ce que Bingoo prépare pour ton projet</h2>{[

@@ -21,15 +21,16 @@ test("prix, simulation et validation du brouillon", () => {
   assert.match(resumeProjet({projectName:"Mon projet",goal:10000}),/Mon projet/);
 });
 test("les nouvelles offres ne recyclent pas les anciens abonnements", () => {
-  assert.equal(OFFRES_V1[0].price,19.99);
-  assert.equal(OFFRES_V1[1].price,39.99);
+  assert.equal(OFFRES_V1[0].price,9.99);
+  assert.equal(OFFRES_V1[1].price,24.99);
+  assert.equal(OFFRES_V1[2].price,49.99);
   assert.equal(OFFRES_V1[0].cta,"Choisir Pro");
   assert.equal(OFFRES_V1[1].cta,"Choisir Build");
   assert.ok(OFFRES_V1[0].points.includes("10 rapports / mois"));
   assert.equal(offreDisponible({payments:true,plans:[{key:"entrepreneur",label:"Entrepreneur",price:19.99}]},"bingoo_pro"),false);
-  const plan={key:"bingoo_pro",label:"Bingoo Pro",price:19.99,periodes:[{key:"mois",parMois:19.99}]};
+  const plan={key:"bingoo_pro",label:"Bingoo Pro",price:9.99,periodes:[{key:"mois",parMois:9.99}]};
   assert.equal(offreDisponible({payments:true,plans:[plan]},"bingoo_pro"),true);
-  const build={key:"bingoo_build",label:"Bingoo Build",price:39.99,periodes:[{key:"mois",parMois:39.99}]};
+  const build={key:"bingoo_build",label:"Bingoo Build",price:24.99,periodes:[{key:"mois",parMois:24.99}]};
   assert.equal(offreDisponible({payments:true,plans:[{...build,key:"biz",label:"Business"}]},"bingoo_build"),false);
   assert.equal(offreDisponible({payments:true,plans:[build]},"bingoo_build"),true);
   assert.equal(offreDisponible({payments:false,plans:[plan]},"bingoo_pro"),false);

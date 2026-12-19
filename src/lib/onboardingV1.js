@@ -15,11 +15,11 @@ export const STRATEGIES = [
 ];
 // Offres V1 à venir : le catalogue commercial affiché ne définit pas les droits serveur.
 export const OFFRES_V1 = [
-  { key: "bingoo_pro", label: "Bingoo Pro", price: 19.99, methode: "Construis avec ton IA connectée", cta: "Choisir Pro",
+  { key: "bingoo_pro", label: "Bingoo Pro", price: 9.99, methode: "Construis avec ton IA connectée", cta: "Choisir Pro",
     points: ["50 fiches détaillées / mois", "10 rapports / mois", "30 publicités / mois (5 par SaaS)", "2 projets actifs · 1 hébergé par Bingoo", "Dossier de lancement et optimisation de ton idée", "Connecteur Bingoo pour ChatGPT ou Claude", "Construction avec ton IA, directement dans Bingoo", "1 SaaS hébergé par Bingoo"] },
-  { key: "bingoo_build", label: "Bingoo Build", price: 39.99, methode: "Confie la construction à Bingoo", cta: "Choisir Build", recommended: true,
+  { key: "bingoo_build", label: "Bingoo Build", price: 24.99, methode: "Confie la construction à Bingoo", cta: "Choisir Build", recommended: true,
     points: ["200 fiches détaillées / mois", "50 rapports / mois", "150 publicités / mois", "4 projets actifs · 3 hébergés par Bingoo", "Dossier, optimisation et connexion IA", "Construction et modifications par Bingoo (crédits IA)", "Import ZIP, publication et hébergement intégré (en préparation)", "4 vidéos UGC / mois", "2 vidéos motion design autonomes / mois + via ton IA"] },
-  { key: "bingoo_studio", label: "Bingoo Studio", price: 79.99, methode: "Construis et développe tes campagnes", cta: "Choisir Studio",
+  { key: "bingoo_studio", label: "Bingoo Studio", price: 49.99, methode: "Construis et développe tes campagnes", cta: "Choisir Studio",
     points: ["500 fiches détaillées / mois", "100 rapports / mois", "500 publicités / mois", "8 projets actifs · 6 hébergés par Bingoo", "Tous les outils de construction Build", "Construction et modifications (crédits IA)", "Import ZIP, publication et hébergement intégré (en préparation)", "12 vidéos UGC / mois", "8 vidéos motion design autonomes / mois + via ton IA"] }
 ];
 export const SECTEURS_DEFAUT = ["Gestion de projet", "Réseaux sociaux", "Marketing et SEO", "Développeurs et no-code", "IA et automatisation", "CRM et ventes", "Éducation", "Santé"];
