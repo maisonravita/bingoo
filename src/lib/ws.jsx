@@ -33,7 +33,12 @@ export function WsProvider({ children }) {
   }, [session]);
   useEffect(() => { reload(); }, [reload]);
 
-  const ws = list?.find((w) => w.id === current) ?? list?.[0] ?? null;
+  // Sans espace mémorisé (autre navigateur, stockage vidé) : l'espace où le parcours est terminé, le plus récent d'abord,
+  // plutôt que le plus ancien (un compte peut avoir des espaces vides créés en double à l'inscription)
+  const parDefaut = list ? ([...list].reverse().find((w) => w.onboarded && w.profile?.onboarding_v1) ?? [...list].reverse().find((w) => w.onboarded) ?? list[0] ?? null) : null;
+  const memorise = list?.find((w) => w.id === current) ?? null;
+  // Un espace mémorisé encore vide ne masque jamais un espace au parcours terminé
+  const ws = memorise?.onboarded ? memorise : parDefaut?.onboarded ? parDefaut : memorise ?? parDefaut;
   const select = (id) => { setCurrent(id); write(id); };
   const create = async (name, website) => {
     const { data, error } = await supabase.rpc("create_workspace", { p_name: name ?? "", p_website: website ?? "" });
