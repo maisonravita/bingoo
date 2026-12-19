@@ -11,7 +11,7 @@ import { cx } from "../lib/utils";
 const HF = { fontFamily: "var(--font-titre)" };
 
 // Assistants qui acceptent un connecteur MCP personnalisé (adresse seule, sans authentification), puis outils de code
-const IAS = [
+export const IAS = [
   { id: "claude", nom: "Claude", note: "Site ou application", etapes: ["Ouvre Plug-ins dans le menu de gauche (ou Paramètres, puis Connecteurs).", "Clique sur « Ajouter », puis « Ajouter un connecteur personnalisé ».", "Nomme-le Bingoo! et colle ton adresse.", "Dans une conversation, active Bingoo! dans le menu des outils."] },
   { id: "chatgpt", nom: "ChatGPT", note: "Site ou application", etapes: ["Ouvre Paramètres, puis Applications et connecteurs.", "Active le mode développeur dans les paramètres avancés.", "Crée un connecteur, colle ton adresse, sans authentification.", "Choisis Bingoo! dans les outils d'une conversation."] },
   { id: "lechat", nom: "Le Chat", note: "Mistral, offre gratuite comprise", etapes: ["Dans le menu de gauche, ouvre Intelligence, puis Connecteurs.", "Clique sur « + Ajouter un connecteur », onglet « Connecteur MCP personnalisé ».", "Nomme-le bingoo (sans espace) et colle ton adresse.", "Dans une conversation, active Bingoo! dans la barre d'outils."] },

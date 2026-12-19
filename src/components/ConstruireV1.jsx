@@ -1,9 +1,14 @@
-import { useState } from "react";
-import { Check, ChevronDown, Copy, ExternalLink, FileText, Rocket, UploadCloud } from "lucide-react";
-import { dossierLancement, instructionsConstruction, IA_CONSTRUCTION } from "../lib/construireV1.js";
+import { useCallback, useEffect, useState } from "react";
+import { Check, ChevronDown, Copy, ExternalLink, FileText, Link2, Loader2, Plug, Rocket } from "lucide-react";
+import { dossierLancement, dossierPourConnecteur, demandeConnecteur, instructionsConstruction, IA_CONSTRUCTION } from "../lib/construireV1.js";
 import { normaliserBrouillon } from "../lib/onboardingV1.js";
+import { supabase } from "../lib/supabase";
+import { IAS } from "../pages/Connecteur";
 
 const fr = (n) => new Intl.NumberFormat("fr-FR").format(n);
+// www : bingoo.fr redirige, et une redirection casse les requêtes POST des IA
+const BASE_MCP = "https://www.bingoo.fr/mcp";
+const ETAT_SAAS = { pret: "En ligne", en_cours: "En construction", brouillon: "Brouillon", erreur: "À corriger" };
 
 // Copie synchrone d'abord (garde le clic de l'utilisateur, marche avant l'ouverture d'un onglet),
 // puis l'API presse-papiers avec un délai maximal : elle peut rester bloquée selon le navigateur.
@@ -41,25 +46,74 @@ function Bloc({ titre, items, texte }) {
   </div>;
 }
 
-export default function ConstruireV1({ draft: raw }) {
+function Message({ ok, children }) {
+  return <p role="status" className={`mt-3 rounded-xl px-4 py-3 text-[15px] leading-relaxed ${ok ? "bg-[#E6F6EC] text-[#14532D]" : "bg-[#FFF4E5] text-[#7A4A00]"}`}>{children}</p>;
+}
+
+export default function ConstruireV1({ draft: raw, workspaceId }) {
   const draft = normaliserBrouillon(raw);
   const dossier = dossierLancement(draft);
-  const instructions = instructionsConstruction(draft);
-  const [ouvert, setOuvert] = useState(false);
-  const [voir, setVoir] = useState(false);
-  const [envoye, setEnvoye] = useState(null);
-  const [copie, setCopie] = useState(false);
   const build = ["bingoo_build", "bingoo_studio"].includes(draft.selectedPlan);
+  const [ouvert, setOuvert] = useState(false);
 
-  const lancer = async (ia) => {
-    // Copie pendant le clic, puis ouverture de l'IA (sinon le navigateur peut bloquer l'un ou l'autre)
-    const sync = copierSync(instructions);
-    window.open(ia.url, "_blank", "noopener,noreferrer");
-    const ok = sync || await copier(instructions);
-    setEnvoye({ nom: ia.nom, ok });
-    if (!ok) setVoir(true);
+  // Étape 2 : l'adresse du connecteur (la clé n'est visible qu'au moment de sa création)
+  const [cles, setCles] = useState(null), [adresse, setAdresse] = useState(null), [busyCle, setBusyCle] = useState(false), [erreurCle, setErreurCle] = useState("");
+  const [ia, setIa] = useState("claude"), [adresseCopiee, setAdresseCopiee] = useState(false);
+  // Étape 3 : le dossier partagé avec l'IA, puis la demande à lui envoyer
+  const [dossierId, setDossierId] = useState(null), [erreurDossier, setErreurDossier] = useState(""), [envoye, setEnvoye] = useState(null);
+  const [secours, setSecours] = useState(false), [copieSecours, setCopieSecours] = useState(false);
+  // Étape 4 : les SaaS construits par l'IA du membre, hébergés par Bingoo
+  const [saas, setSaas] = useState(null);
+
+  const chargerCles = useCallback(async () => {
+    if (!workspaceId) return;
+    const { data } = await supabase.from("saas_api_cles").select("id, debut, appels, revoquee, created_at").eq("workspace_id", workspaceId).order("created_at", { ascending: false });
+    setCles((data ?? []).filter((k) => !k.revoquee));
+  }, [workspaceId]);
+  const chargerSaas = useCallback(async () => {
+    if (!workspaceId) return;
+    const { data } = await supabase.from("saas_apps").select("id, slug, statut, etape, spec, brouillon, maj").eq("workspace_id", workspaceId).not("statut", "in", "(remplace,retire)").order("maj", { ascending: false }).limit(5);
+    setSaas(data ?? []);
+  }, [workspaceId]);
+  // Dossier : retrouvé s'il existe déjà pour ce SaaS d'inspiration, sinon créé une fois
+  const preparerDossier = useCallback(async () => {
+    if (!workspaceId) return;
+    const contenu = dossierPourConnecteur(draft);
+    const { data: existant } = await supabase.from("dossiers_projet").select("id").eq("workspace_id", workspaceId).eq("origine", "explorer").eq("reference", contenu.reference).order("created_at", { ascending: false }).limit(1);
+    if (existant?.[0]) { setDossierId(existant[0].id); return; }
+    const id = crypto.randomUUID();
+    const { error } = await supabase.from("dossiers_projet").insert({ id, workspace_id: workspaceId, ...contenu });
+    if (error && error.code !== "23505") { setErreurDossier(/^(Ton offre permet|Un abonnement Bingoo est requis)/.test(error.message || "") ? error.message : "Ton dossier n'a pas pu être préparé. Recharge la page pour réessayer."); return; }
+    setDossierId(id);
+  }, [workspaceId, draft.projectName, draft.inspiration?.domaine]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => { chargerCles(); chargerSaas(); preparerDossier(); }, [chargerCles, chargerSaas, preparerDossier]);
+  // Le SaaS se construit dans l'IA du membre : on rafraîchit son état toutes les 20 s
+  useEffect(() => { const t = setInterval(chargerSaas, 20000); return () => clearInterval(t); }, [chargerSaas]);
+
+  const creerAdresse = async () => {
+    setBusyCle(true); setErreurCle("");
+    const { data, error } = await supabase.rpc("saas_api_cle_creer", { ws: workspaceId, p_nom: ia === "chatgpt" ? "ChatGPT" : "Claude" });
+    setBusyCle(false);
+    if (error || !data) { setErreurCle("L'adresse n'a pas pu être créée. Réessaie dans un instant."); return; }
+    setAdresse(`${BASE_MCP}/${data}`); chargerCles();
   };
-  const copierManuel = async () => { const ok = await copier(instructions); setCopie(ok); if (ok) setTimeout(() => setCopie(false), 2500); };
+  const copierAdresse = async () => { if (adresse && await copier(adresse)) { setAdresseCopiee(true); setTimeout(() => setAdresseCopiee(false), 2500); } };
+
+  const demande = dossierId ? demandeConnecteur(dossierId, draft) : "";
+  const lancer = async (cible) => {
+    if (!demande) return;
+    const sync = copierSync(demande);
+    window.open(cible.url, "_blank", "noopener,noreferrer");
+    setEnvoye({ nom: cible.nom, ok: sync || await copier(demande) });
+  };
+  const instructions = instructionsConstruction(draft);
+  const copierSecours = async () => { const ok = await copier(instructions); setCopieSecours(ok); if (ok) setTimeout(() => setCopieSecours(false), 2500); };
+
+  const aCle = !!adresse || (cles?.length ?? 0) > 0;
+  const utilisee = (cles ?? []).some((k) => (k.appels ?? 0) > 0);
+  const choixIa = IAS.find((x) => x.id === ia) ?? IAS[0];
+  const enLigne = (saas ?? []).find((x) => x.statut === "pret");
 
   return <div className="space-y-4 text-[#10243E]">
     <section className="rounded-2xl bg-[#0E2546] p-6 text-white sm:p-8">
@@ -76,7 +130,7 @@ export default function ConstruireV1({ draft: raw }) {
       <strong>Bingoo Build :</strong> la construction par Bingoo ouvre au lancement. En attendant, tu peux déjà construire ton SaaS avec ton IA ci-dessous.
     </p>}
 
-    <Etape n={1} titre="Ton dossier de lancement" sousTitre="Tout ce qu'il faut savoir pour construire ton SaaS, préparé par Bingoo.">
+    <Etape n={1} titre="Ton dossier de lancement" sousTitre="Tout ce qu'il faut savoir pour construire ton SaaS, préparé par Bingoo. Ton IA le lira directement." fait={!!dossierId}>
       <button onClick={() => setOuvert((v) => !v)} className="inline-flex items-center gap-2 rounded-xl border border-[#D5E3F2] px-4 py-2.5 text-[15px] font-semibold text-[#164781]">
         <FileText size={17}/> {ouvert ? "Masquer le dossier" : "Voir le dossier"} <ChevronDown size={16} className={ouvert ? "rotate-180" : ""}/>
       </button>
@@ -86,35 +140,62 @@ export default function ConstruireV1({ draft: raw }) {
         <Bloc titre="Fonctionnalités de la V1" items={dossier.fonctionnalites}/>
         <Bloc titre="Faire mieux que l'existant" items={dossier.ameliorations}/>
         <Bloc titre="Design" items={dossier.design}/>
-        <Bloc titre="Technique" items={dossier.technique}/>
+        <Bloc titre="Hébergement" texte="Ton IA construit ton SaaS directement dans Bingoo : Bingoo l'enregistre, le vérifie et le met en ligne pour toi."/>
       </div>}
+      {erreurDossier && <Message ok={false}>{erreurDossier}</Message>}
     </Etape>
 
-    <Etape n={2} titre="Construis avec ton IA" sousTitre="Utilise ton abonnement ChatGPT ou Claude. Bingoo copie tout ce dont ton IA a besoin : tu n'as rien à écrire." fait={!!envoye?.ok}>
+    <Etape n={2} titre="Branche Bingoo à ton IA" sousTitre="Une seule fois : ton ChatGPT ou ton Claude pourra lire ton dossier et construire ton SaaS dans Bingoo, avec ton abonnement existant." fait={aCle && utilisee}>
+      <div className="mb-4 inline-flex rounded-xl bg-[#F1F5FA] p-1">
+        {IAS.filter((x) => ["claude", "chatgpt"].includes(x.id)).map((x) => <button key={x.id} onClick={() => setIa(x.id)} className={`rounded-lg px-4 py-2 text-[14px] font-semibold ${ia === x.id ? "bg-white text-[#10243E] shadow-sm" : "text-[#52647B]"}`}>{x.nom}</button>)}
+      </div>
+      {!adresse ? <div className="flex flex-wrap items-center gap-3">
+        <button onClick={creerAdresse} disabled={busyCle || !workspaceId} className="inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-5 py-3 font-semibold text-white disabled:opacity-60">
+          {busyCle ? <Loader2 size={18} className="animate-spin"/> : <Plug size={18}/>} {aCle ? "Créer une nouvelle adresse" : "Créer mon adresse de connecteur"}
+        </button>
+        {aCle && <span className="text-[14px] text-[#52647B]">Adresse déjà créée ({cles[0].debut}…){utilisee ? " et utilisée par ton IA ✓" : ""}. Elle n'est affichée qu'une fois : crée-en une nouvelle si tu ne l'as plus.</span>}
+      </div> : <div className="rounded-xl border border-[#BFD6F6] bg-[#F5F9FF] p-4">
+        <p className="text-[13px] font-semibold uppercase tracking-wide text-[#26476F]">Ton adresse personnelle — garde-la pour toi</p>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <code className="min-w-0 flex-1 break-all rounded-lg bg-white px-3 py-2 text-[13px] text-[#10243E]">{adresse}</code>
+          <button onClick={copierAdresse} className="inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-4 py-2.5 text-[14px] font-semibold text-white">{adresseCopiee ? <><Check size={16}/> Copiée</> : <><Copy size={16}/> Copier</>}</button>
+        </div>
+      </div>}
+      {erreurCle && <Message ok={false}>{erreurCle}</Message>}
+      <ol className="mt-5 space-y-2">
+        {choixIa.etapes.map((e, i) => <li key={e} className="flex gap-3 text-[15px] leading-snug text-[#10243E]"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#EAF2FF] text-[13px] font-bold text-[#1765E8]">{i + 1}</span>{e}</li>)}
+      </ol>
+      <p className="mt-3 text-[13px] text-[#7A8AA0]">{ia === "chatgpt" ? "ChatGPT : les connecteurs personnalisés dépendent de ton offre et du mode développeur." : "Claude : les connecteurs personnalisés dépendent de ton offre Claude."} Si ton IA ne le permet pas, utilise le secours de l'étape 3.</p>
+    </Etape>
+
+    <Etape n={3} titre="Lance la construction" sousTitre="Bingoo copie ta demande et ouvre ton IA : colle, envoie, puis valide sa proposition. Ton IA construit ton SaaS écran par écran." fait={!!envoye?.ok}>
       <div className="grid gap-3 sm:grid-cols-2">
-        {IA_CONSTRUCTION.map((ia) => <button key={ia.id} onClick={() => lancer(ia)} className="flex items-center justify-between gap-3 rounded-xl bg-[#1765E8] px-5 py-4 text-left font-semibold text-white hover:bg-[#1257cc]">
-          <span><span className="block text-[17px]">Construire avec {ia.nom}</span><span className="block text-[13px] font-medium text-[#CFE0FF]">Avec ton abonnement existant</span></span>
+        {IA_CONSTRUCTION.map((x) => <button key={x.id} onClick={() => lancer(x)} disabled={!demande} className="flex items-center justify-between gap-3 rounded-xl bg-[#1765E8] px-5 py-4 text-left font-semibold text-white hover:bg-[#1257cc] disabled:opacity-60">
+          <span><span className="block text-[17px]">Construire avec {x.nom}</span><span className="block text-[13px] font-medium text-[#CFE0FF]">Avec ton abonnement existant</span></span>
           <ExternalLink size={19}/>
         </button>)}
       </div>
-      {envoye && <p role="status" className={`mt-4 rounded-xl px-4 py-3 text-[15px] leading-relaxed ${envoye.ok ? "bg-[#E6F6EC] text-[#14532D]" : "bg-[#FFF4E5] text-[#7A4A00]"}`}>
-        {envoye.ok
-          ? <>C'est copié. Dans {envoye.nom}, colle simplement dans la conversation (<strong>Ctrl + V</strong>, ou <strong>Cmd + V</strong> sur Mac) puis envoie. Ton IA te guide ensuite étape par étape.</>
-          : <>La copie automatique a été bloquée par ton navigateur. Copie les instructions ci-dessous, puis colle-les dans {envoye.nom}.</>}
-      </p>}
-      <button onClick={() => setVoir((v) => !v)} className="mt-3 text-[14px] font-semibold text-[#52647B] underline underline-offset-4">{voir ? "Masquer" : "Copier les instructions manuellement"}</button>
-      {voir && <div className="mt-3">
-        <textarea readOnly value={instructions} rows={10} className="w-full rounded-xl border border-[#D5E3F2] bg-[#F8FAFD] p-3 font-mono text-[12.5px] leading-relaxed text-[#26476F]" onFocus={(e) => e.target.select()}/>
-        <button onClick={copierManuel} className="mt-2 inline-flex items-center gap-2 rounded-xl border border-[#D5E3F2] px-4 py-2 text-[14px] font-semibold text-[#164781]">{copie ? <><Check size={16}/> Copié</> : <><Copy size={16}/> Copier</>}</button>
+      {envoye && <Message ok={envoye.ok}>{envoye.ok
+        ? <>C'est copié. Dans {envoye.nom}, vérifie que Bingoo! est activé dans les outils, colle (<strong>Ctrl + V</strong>, ou <strong>Cmd + V</strong> sur Mac) puis envoie.</>
+        : <>La copie automatique a été bloquée par ton navigateur. Sélectionne et copie ta demande ci-dessous.</>}</Message>}
+      {(envoye && !envoye.ok) && <textarea readOnly value={demande} rows={4} className="mt-3 w-full rounded-xl border border-[#D5E3F2] bg-[#F8FAFD] p-3 text-[13px] text-[#26476F]" onFocus={(e) => e.target.select()}/>}
+      <button onClick={() => setSecours((v) => !v)} className="mt-4 text-[14px] font-semibold text-[#52647B] underline underline-offset-4">{secours ? "Masquer le secours" : "Mon IA n'accepte pas les connecteurs"}</button>
+      {secours && <div className="mt-3 rounded-xl bg-[#F8FAFD] p-4">
+        <p className="text-[14px] leading-relaxed text-[#52647B]">Copie les instructions complètes et colle-les dans ton IA : elle construira ton SaaS dans la conversation. Sans connecteur, il ne sera pas hébergé par Bingoo.</p>
+        <button onClick={copierSecours} className="mt-3 inline-flex items-center gap-2 rounded-xl border border-[#D5E3F2] bg-white px-4 py-2 text-[14px] font-semibold text-[#164781]">{copieSecours ? <><Check size={16}/> Copié</> : <><Copy size={16}/> Copier les instructions</>}</button>
       </div>}
     </Etape>
 
-    <Etape n={3} titre="Mets ton SaaS en ligne" sousTitre="Quand ton IA a terminé, elle te donne une archive ZIP. Tu la déposes ici : Bingoo la vérifie et met ton SaaS en ligne.">
-      <div aria-disabled="true" className="flex flex-col items-center gap-2 rounded-xl border-2 border-dashed border-[#D5E3F2] bg-[#F8FAFD] px-4 py-8 text-center">
-        <UploadCloud size={28} className="text-[#9AAAC0]"/>
-        <p className="text-[15px] font-semibold text-[#52647B]">Import du ZIP et mise en ligne : bientôt disponible</p>
-        <p className="max-w-md text-[13px] text-[#7A8AA0]">Garde l'archive fournie par ton IA : tu pourras l'importer ici dès l'ouverture de la mise en ligne.</p>
-      </div>
+    <Etape n={4} titre="Ton SaaS" sousTitre="Il apparaît ici dès que ton IA commence à le construire. Pour le faire évoluer, demande-le simplement à ton IA." fait={!!enLigne}>
+      {saas === null ? <p className="flex items-center gap-2 text-[14px] text-[#7A8AA0]"><Loader2 size={16} className="animate-spin"/> Chargement…</p>
+        : !saas.length ? <p className="rounded-xl border-2 border-dashed border-[#D5E3F2] bg-[#F8FAFD] px-4 py-6 text-center text-[15px] text-[#52647B]">Pas encore de SaaS. Lance la construction à l'étape 3 : il s'affichera ici automatiquement.</p>
+        : <ul className="space-y-3">{saas.map((x) => {
+          const nom = (x.spec ?? x.brouillon)?.nom ?? "Mon SaaS";
+          return <li key={x.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E3E8F0] p-4">
+            <div><p className="text-[17px] font-bold">{nom}</p><p className="text-[14px] text-[#52647B]">{ETAT_SAAS[x.statut] ?? x.statut}{x.etape ? ` · ${x.etape}` : ""}</p></div>
+            {x.statut === "pret" && <a href={`https://www.bingoo.fr/#/app/${x.slug}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-4 py-2.5 text-[14px] font-semibold text-white"><Link2 size={16}/> Ouvrir mon SaaS</a>}
+          </li>;
+        })}</ul>}
     </Etape>
 
     <p className="flex items-center gap-2 px-1 text-[13px] text-[#7A8AA0]"><Rocket size={14}/> Bingoo t'accompagne pour lancer ton produit. Aucun revenu n'est garanti.</p>

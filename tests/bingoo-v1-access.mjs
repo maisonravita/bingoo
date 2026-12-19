@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
-import { regimeV1, autoriseRouteV1 } from '../supabase/functions/_shared/bingoo-v1-access.mjs';
+import { regimeV1, autoriseRouteV1, APERCU_TEST } from '../supabase/functions/_shared/bingoo-v1-access.mjs';
 import { planV1 } from '../src/lib/bingooV1Access.js';
 const now=Date.parse('2026-12-17T10:00:00Z');
 const free={bingoo_generation:'v1',plan:'essai',profile:{onboarding_v1:{selectedPlan:'bingoo_build'}}};
 const pro={bingoo_generation:'v1',plan:'bingoo_pro',plan_status:'active',stripe_subscription:'sub_test',period_end:'2027-01-17T00:00:00Z'};
 const build={...pro,plan:'bingoo_build'};
 for (const [ws,expected] of [
-  [free,'free'],[pro,'pro'],[build,'build'],
+  // Mode test : le choix d'offre du parcours ouvre ses droits ; hors mode test, ce n'est jamais un achat
+  [free,APERCU_TEST?'build':'free'],[{...free,profile:{onboarding_v1:{selectedPlan:'bingoo_pro'}}},APERCU_TEST?'pro':'free'],[{bingoo_generation:'v1',plan:'essai'},'free'],[pro,'pro'],[build,'build'],
   [{plan:'essai',profile:{onboarding_v1:{version:1}}},'free'],
   [{...pro,plan_status:'past_due'},'free'],[{...pro,plan_status:'trialing'},'free'],
   [{...pro,stripe_subscription:''},'free'],[{...pro,period_end:'2026-12-16'},'free'],

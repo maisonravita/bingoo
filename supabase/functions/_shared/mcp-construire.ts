@@ -173,7 +173,16 @@ export async function appelerConstruire(wsId: string, nom: string, a: any) {
 
   if (nom === "creer_saas") {
     const ws = await espace(wsId);
-    if (!(limitesDe(ws?.plan).construire > 0) && ws?.plan !== "fondateur") throw new Error(`Construire un SaaS demande une offre Bingoo! payante (dès 9,99 € par mois) : ${SITE}/#/abonnement`);
+    const { data: regime } = await admin.rpc("bingoo_v1_plan", { p_ws: wsId });
+    if (regime === "pro" || regime === "build") {
+      // V1 : nombre de SaaS hébergés par Bingoo selon l'offre (Pro 1, Build 3)
+      const { data: plafonds } = await admin.rpc("bingoo_v1_plafonds", { p_formule: regime });
+      const max = Number((plafonds as any)?.hebergements ?? 0);
+      const { count } = await admin.from("saas_apps").select("id", { count: "exact", head: true }).eq("workspace_id", wsId).not("statut", "in", "(remplace,retire)");
+      if ((count ?? 0) >= max) throw new Error(`Ton offre ${regime === "pro" ? "Bingoo Pro" : "Bingoo Build"} comprend ${max} SaaS hébergé${max > 1 ? "s" : ""} : fais évoluer le SaaS existant avec modifier_saas (mes_saas pour le retrouver).`);
+    } else if (regime !== "legacy") {
+      throw new Error(`Construire un SaaS avec Bingoo! est inclus dans Bingoo Pro et Build : ${SITE}/#/explorer/bureau`);
+    } else if (!(limitesDe(ws?.plan).construire > 0) && ws?.plan !== "fondateur") throw new Error(`Construire un SaaS demande une offre Bingoo! payante (dès 9,99 € par mois) : ${SITE}/#/abonnement`);
     const famille = FAMILLES[a?.famille] ? a.famille : familleParDefaut(`${a?.pitch ?? ""} ${a?.cible ?? ""}`);
     const F = FAMILLES[famille];
     const collections = (Array.isArray(a?.collections) ? a.collections : []).slice(0, 10).map(colDe);
@@ -203,7 +212,7 @@ export async function appelerConstruire(wsId: string, nom: string, a: any) {
       faq: (Array.isArray(a?.faq) ? a.faq : []).slice(0, 6).filter((x: any) => x?.q && x?.r).map((x: any) => ({ q: String(x.q).slice(0, 140), r: String(x.r).slice(0, 400) })),
     };
     const spec = origine ? sansIdentite(spec0, { nom: (origine as any).nom, domaine: (origine as any).domaine }, nomSaas).valeur : spec0;
-    await limiteMois(wsId, ws?.plan, "construire");
+    if (regime === "legacy") await limiteMois(wsId, ws?.plan, "construire"); // V1 : plafond d'hébergement vérifié plus haut
     const { data: pr, error: e1 } = await admin.from("saas_projets").insert({ workspace_id: wsId, saas_id: (origine as any)?.id ?? null, statut: "pret", data: { nom: nomSaas, pitch: spec.pitch, cible: spec.cible, construction: "ia_membre", ...(origine ? { inspire: { nom: (origine as any).nom, domaine: (origine as any).domaine, categorie: (origine as any).categorie, prix: (origine as any).prix_entree_eur } } : {}) } }).select("id").single();
     if (e1) throw new Error("Création impossible : " + e1.message);
     const { data: app, error: e2 } = await admin.from("saas_apps").insert({ projet_id: pr!.id, workspace_id: wsId, slug: nouveauSlug(nomSaas), statut: "en_cours", brouillon: spec, etape: `Écriture des écrans (0/${ecrans.length})` }).select("id, slug").single();

@@ -150,7 +150,9 @@ export async function mcpBingoo(req: Request, admin: SupabaseClient, cleChemin: 
   const { data: k } = cle ? await admin.from("saas_api_cles").select("id, workspace_id, appels, appels_mois, mois, revoquee").eq("empreinte", empreinte).maybeSingle() : { data: null };
   if (!k || k.revoquee) return json({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "Clé Bingoo! invalide ou révoquée : crée-en une dans Bingoo!, menu « Demande à Bingoo! », onglet « Dans Claude ou ChatGPT »." } }, 401, cors);
   const { data: regime, error: droitsErreur } = await admin.rpc("bingoo_v1_plan", { p_ws: k.workspace_id });
-  if (droitsErreur || regime !== "legacy") return json({ jsonrpc: "2.0", id: null, error: { code: -32001, message: droitsErreur ? "Droits indisponibles." : "Le connecteur V1 n’est pas encore activé." } }, droitsErreur ? 503 : 402, cors);
+  // V1 : connecteur ouvert à Bingoo Pro et Build (et à l'offre choisie en mode test, calculé par bingoo_v1_plan)
+  const v1 = regime === "pro" || regime === "build";
+  if (droitsErreur || (regime !== "legacy" && !v1)) return json({ jsonrpc: "2.0", id: null, error: { code: -32001, message: droitsErreur ? "Droits indisponibles." : `Le connecteur Bingoo! est inclus dans Bingoo Pro et Build : ${SITE}/#/explorer/bureau` } }, droitsErreur ? 503 : 402, cors);
   let corps: any; try { corps = await req.json(); } catch { return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "JSON invalide" } }, 400, cors); }
   const { data: microListe } = await admin.from("saas_micro").select("slug").order("ordre");
   const niches = (microListe ?? []).map((x: any) => x.slug);
@@ -163,7 +165,7 @@ export async function mcpBingoo(req: Request, admin: SupabaseClient, cleChemin: 
       if (m.method === "tools/list") { const { OUTILS_CONSTRUIRE } = await import("./mcp-construire.ts"); return { jsonrpc: "2.0", id: m.id, result: { tools: [...outils(niches), ...OUTILS_CONSTRUIRE] } }; }
       if (m.method === "tools/call") {
         // L'abonnement est vérifié à chaque question : un abonnement terminé repasse aussitôt en offre gratuite.
-        const { data: paye } = await admin.rpc("saas_cle_payante", { p_ws: k.workspace_id });
+        const paye = v1 ? true : (await admin.rpc("saas_cle_payante", { p_ws: k.workspace_id })).data;
         const mois = new Date().toISOString().slice(0, 7);
         const ceMois = k.mois === mois ? (k.appels_mois ?? 0) : 0;
         if (paye) {
@@ -186,6 +188,11 @@ export async function mcpBingoo(req: Request, admin: SupabaseClient, cleChemin: 
           return { jsonrpc: "2.0", id: m.id, result: { content: [{ type: "text", text: JSON.stringify(rc) }], structuredContent: rc } };
         }
         let r = await appeler(admin, k.workspace_id, m.params?.name, a);
+        // V1 : une fiche détaillée consomme le quota du mois (Pro 50, Build 200), comme dans l'Explorer
+        if (v1 && m.params?.name === "fiche_saas" && r?.domaine) {
+          const { data: ok } = await admin.rpc("bingoo_v1_reserver", { p_ws: k.workspace_id, p_genre: "fiche", p_domaine: r.domaine, p_item: "" });
+          if (!ok) throw new Error(`Tu as utilisé toutes les fiches détaillées de ton offre ce mois-ci. Elles reviennent le 1er du mois prochain.`);
+        }
         if (!paye) r = { offre: "gratuite", a_savoir: `Offre gratuite : ${QUOTA_GRATUIT} questions par mois, revenus, croissance et trafic masqués (« ${MASQUE} »). Dis-le à l'utilisateur et donne-lui ce lien pour tout voir : ${ABONNEMENT}`, ...masquer(r) };
         return { jsonrpc: "2.0", id: m.id, result: { content: [{ type: "text", text: JSON.stringify(r) }], structuredContent: r } };
       }

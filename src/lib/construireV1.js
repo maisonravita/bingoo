@@ -79,7 +79,7 @@ export function instructionsConstruction(raw) {
   l.push("## Comment travailler avec moi");
   l.push("1. Commence par me proposer la liste des écrans et la structure des données, en 10 lignes maximum, et attends ma validation.");
   l.push("2. Construis ensuite l'application étape par étape, en vérifiant que chaque partie fonctionne.");
-  l.push("3. À la fin, donne-moi tout le projet dans une seule archive ZIP téléchargeable, prête à être importée.");
+  l.push("3. À la fin, donne-moi tout le projet complet, prêt à être mis en ligne.");
   l.push("Je ne suis pas développeur : explique chaque étape simplement, sans jargon.");
   return l.join("\n");
 }
@@ -88,3 +88,24 @@ export const IA_CONSTRUCTION = [
   { id: "chatgpt", nom: "ChatGPT", url: "https://chatgpt.com/" },
   { id: "claude", nom: "Claude", url: "https://claude.ai/new" },
 ];
+
+// Le dossier partagé avec l'IA via le connecteur Bingoo! (table dossiers_projet, lu par ouvrir_dossier)
+export function dossierPourConnecteur(raw) {
+  const d = normaliserBrouillon(raw), x = dossierLancement(d);
+  const liste = (a) => a.map((f) => "- " + f).join("\n");
+  return {
+    origine: "explorer",
+    reference: (d.inspiration?.domaine || "").slice(0, 300),
+    concept: [`Nom du projet : ${x.nom}.`, x.concept, x.ce_que_fait_inspiration && `Ce que fait le produit d'inspiration : ${x.ce_que_fait_inspiration}`].filter(Boolean).join("\n").slice(0, 8000),
+    clientele: x.clientele.slice(0, 4000),
+    fonctionnalites: liste(x.fonctionnalites).slice(0, 4000),
+    ecrans: "",
+    tarifs: x.objectif.clients ? `Abonnement à ${x.objectif.prix} €/mois. Objectif : ${x.objectif.ca} €/mois, soit environ ${x.objectif.clients} abonnés (objectif, non garanti).` : "Abonnement mensuel.",
+    differenciation: liste([...x.ameliorations, ...x.design]).slice(0, 4000),
+  };
+}
+
+export function demandeConnecteur(dossierId, raw) {
+  const d = normaliserBrouillon(raw);
+  return `Avec le connecteur Bingoo!, ouvre mon dossier ${dossierId} (ouvrir_dossier), lis guide_construction${d.inspiration ? `, puis preparer_saas pour ${d.inspiration.domaine}` : ""}. Propose-moi d'abord la conception de « ${d.projectName || "mon SaaS"} » (écrans et données) en 10 lignes maximum et attends ma validation. Ensuite crée-le avec creer_saas (avec ce dossier_id) et écris chaque écran avec ecrire_ecran jusqu'à la mise en ligne. Note chaque décision avec noter_decision. Je ne suis pas développeur : explique simplement, en français.`;
+}

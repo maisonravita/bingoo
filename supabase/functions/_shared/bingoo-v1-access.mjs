@@ -1,5 +1,8 @@
 // Contrat de droits V1. La base revalide les consultations et quotas atomiquement.
 // Les anciennes offres ne sont pas assimilées à Pro/Build, même au même prix.
+// Mode test avant l'ouverture du paiement. Au lancement payant : passer à false ICI et
+// bingoo_reglages.apercu_test à false en base (les deux ensemble).
+export const APERCU_TEST = true;
 export function regimeV1(ws, now = Date.now()) {
   // Studio reste indisponible jusqu'au raccordement de son abonnement.
   if (ws?.plan === 'bingoo_studio') return 'free';
@@ -7,9 +10,17 @@ export function regimeV1(ws, now = Date.now()) {
   // peut uniquement restreindre le Free, jamais accorder un abonnement.
   const apercuAvantMigration = ws?.bingoo_generation == null && (ws?.plan ?? 'essai') === 'essai' && ws?.profile?.onboarding_v1?.version === 1;
   if (ws?.bingoo_generation !== 'v1' && !['bingoo_pro','bingoo_build'].includes(ws?.plan) && !apercuAvantMigration) return 'legacy';
-  if (ws?.plan_status !== 'active' || !String(ws?.stripe_subscription ?? '').trim() ||
-      !(Date.parse(ws?.period_end ?? '') > now)) return 'free';
-  return ws.plan === 'bingoo_pro' ? 'pro' : ws.plan === 'bingoo_build' ? 'build' : 'free';
+  const abonne = ws?.plan_status === 'active' && !!String(ws?.stripe_subscription ?? '').trim() &&
+      Date.parse(ws?.period_end ?? '') > now;
+  if (abonne && ws.plan === 'bingoo_pro') return 'pro';
+  if (abonne && ws.plan === 'bingoo_build') return 'build';
+  // Mode test : l'offre choisie dans le parcours ouvre ses droits (même calcul que bingoo_v1_plan en base).
+  if (APERCU_TEST) {
+    const choix = ws?.profile?.onboarding_v1?.selectedPlan;
+    if (choix === 'bingoo_pro') return 'pro';
+    if (choix === 'bingoo_build' || choix === 'bingoo_studio') return 'build';
+  }
+  return 'free';
 }
 // En attendant les lots Stripe/Connect/Build, seuls les endpoints V1 explicitement
 // raccordés et les actions de gestion du compte sont ouverts. Ne pas adopter une
