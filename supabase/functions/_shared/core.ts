@@ -517,6 +517,13 @@ export async function aiGuard() {
     if ((await dailyPool("free")) >= freeCap) throw new HttpError(503, "L'outil gratuit est très demandé aujourd'hui : crée ton compte Bingoo! pour y accéder tout de suite.");
     return;
   }
+  // Bingoo V1 : les fonctions IA de Pro et Build suivent les droits V1 (bingoo_v1_plan), pas les anciennes formules
+  const v1Payant = /^(build\/conception|onboarding\/amplifier)$/.test(String(ctx.feature ?? ""));
+  if (v1Payant) {
+    const { data: regime, error: e } = await admin.rpc("bingoo_v1_plan", { p_ws: ws });
+    if (e) throw new HttpError(503, "Abonnement indisponible.");
+    if (regime !== "pro" && regime !== "build") throw new HttpError(402, "Cette fonction est incluse dans Bingoo Pro et Build.");
+  } else
   // Offre gratuite : seuls les aperçus d'idée appellent l'IA, et jamais plus de 2 centimes par mois (vérifié ici, côté serveur)
   {
     const { data: wp, error: planError } = await admin.from("workspaces").select("plan").eq("id", ws).maybeSingle();
