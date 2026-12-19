@@ -4,6 +4,7 @@ import { dossierLancement, demandeConnecteur, instructionsConstruction, IA_CONST
 import { normaliserBrouillon } from "../lib/onboardingV1.js";
 import { fn, supabase } from "../lib/supabase";
 import MonSaasV1 from "./MonSaasV1.jsx";
+import ApercuSaasV1 from "./ApercuSaasV1.jsx";
 
 const fr = (n) => new Intl.NumberFormat("fr-FR").format(n);
 // www : bingoo.fr redirige, et une redirection casse les requêtes POST des IA
@@ -73,7 +74,7 @@ export default function ConstruireV1({ draft: raw, workspaceId }) {
   }, [workspaceId]);
   const chargerSaas = useCallback(async () => {
     if (!workspaceId) return;
-    const { data } = await supabase.from("saas_apps").select("id, slug, statut, etape, spec, brouillon, maj, paiement").eq("workspace_id", workspaceId).not("statut", "in", "(remplace,retire)").order("maj", { ascending: false }).limit(5);
+    const { data } = await supabase.from("saas_apps").select("id, slug, statut, etape, spec, brouillon, maj, paiement, version").eq("workspace_id", workspaceId).not("statut", "in", "(remplace,retire)").order("maj", { ascending: false }).limit(5);
     setSaas(data ?? []);
   }, [workspaceId]);
   // Conception tranchée par Bingoo (qui paie, formules, écrans, données) et dossier partagé avec l'IA, préparés côté serveur
@@ -204,6 +205,7 @@ export default function ConstruireV1({ draft: raw, workspaceId }) {
               <div><p className="text-[17px] font-bold">{nom}</p><p className="text-[14px] text-[#52647B]">{ETAT_SAAS[x.statut] ?? x.statut}{x.etape ? ` · ${x.etape}` : ""}{x.statut === "pret" ? (x.paiement?.actif ? " · Encaissement actif" : " · Stripe à connecter") : ""}</p></div>
               {x.statut === "pret" && <a href={`https://www.bingoo.fr/#/app/${x.slug}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-4 py-2.5 text-[14px] font-semibold text-white"><Link2 size={16}/> Ouvrir mon SaaS</a>}
             </div>
+            {x.statut === "pret" && <ApercuSaasV1 app={x}/>}
             {x.statut === "pret" && <MonSaasV1 app={x} workspaceId={workspaceId} onChange={chargerSaas}/>}
           </li>;
         })}</ul>}
