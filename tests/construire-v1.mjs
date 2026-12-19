@@ -33,6 +33,6 @@ test("dossier du connecteur : respecte les contraintes de la table dossiers_proj
   assert.ok(d.concept.length >= 10 && d.concept.length <= 8000);
   for (const k of ["clientele", "fonctionnalites", "tarifs", "differenciation"]) assert.ok(d[k].length <= 4000, k);
   const q = demandeConnecteur("11111111-2222-3333-4444-555555555555", brouillon);
-  assert.match(q, /ouvrir_dossier/); assert.match(q, /creer_saas/); assert.match(q, /balivillahub\.com/);
+  assert.match(q, /ouvrir_dossier/); assert.match(q, /creer_saas/); assert.match(q, /déjà validée/); assert.match(q, /Ne code jamais ce que Bingoo! fournit/);
   assert.doesNotMatch(q, /prompt/i);
 });

@@ -33,6 +33,7 @@ export { studioFix, auditCommand, constats as auditConstats, note as auditNote, 
 export { texteDocx, texteXlsx, lirePage, piecesValides } from "./${S}/mingoo-pj.ts";
 export { TOOLS as MINGOO_TOOLS, system as mingooSystem } from "./${S}/assistant.ts";
 export { studioDecisions } from "./${S}/mingoo-studio-plan.ts";
+export { conceptionParRegles, dossierDepuisConception, FOURNI_PAR_BINGOO } from "./${S}/conception-v1.ts";
 export { memoryTurn } from "./${S}/mingoo-chat-memory.ts";
 export { runToolsV1 } from "./${S}/mingoo-tools.ts";
 export { forecastV1 } from "./${S}/mingoo-finance.ts";
@@ -148,6 +149,20 @@ await test("Entrée V7 : l'inscription déjà commencée vers Mingoo reste compa
   assert.equal(E.lireDepartV7(storage, at).vers, E.VERS_IDEE);
   assert.equal(E.consommerEntreeV7(storage, E.VERS_ANALYSE, at), null);
   assert.deepEqual(E.consommerEntreeV7(storage, E.VERS_IDEE, at), p.entree);
+});
+await test("Conception V1 : place de marché B2C, les professionnels paient et le dossier interdit de recoder le fourni", () => {
+  const d = { projectName: "Velunieo", price: 39, inspiration: { nom: "Bali Villa Hub", domaine: "balivillahub.com", categorie: "Immobilier", fait: "Location longue durée de villas", pour_qui: "Expatriés" } };
+  const c = { ...T.conceptionParRegles(d, { categorie: "Immobilier", cible: "B2C", description: "annonces de villas" }), source: "regles", at: "2026-12-19" };
+  assert.match(c.qui_paie, /professionnels/);
+  assert.ok(c.pages_publiques.length >= 1);
+  assert.equal(c.formules[0].prix, 39);
+  const x = T.dossierDepuisConception({ ...c, ecrans: [{ id: "biens", titre: "Mes biens", but: "Gérer les annonces" }], donnees: [{ nom: "biens", label: "Biens", champs: [{ nom: "loyer", type: "montant" }] }] }, "Velunieo");
+  assert.match(x.concept, /DÉJÀ VALIDÉE/);
+  assert.match(x.fonctionnalites, /NE PAS coder/);
+  assert.match(x.ecrans, /biens \(Biens\) : loyer:montant/);
+  assert.match(x.tarifs, /39 €\/mois/);
+  for (const k of ["clientele", "fonctionnalites", "ecrans", "tarifs", "differenciation"]) assert.ok(x[k].length <= 4000);
+  assert.ok(T.FOURNI_PAR_BINGOO.some((f) => /Pages légales/.test(f)));
 });
 await test("finance v1 : commerce, abonnement et trésorerie", () => {
   const x = { sales:100,price:900,variable:300,fixed:50000,advertising:10000,

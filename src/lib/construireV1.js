@@ -107,7 +107,7 @@ export function dossierPourConnecteur(raw) {
 
 export function demandeConnecteur(dossierId, raw) {
   const d = normaliserBrouillon(raw);
-  return `Avec le connecteur Bingoo!, ouvre mon dossier ${dossierId} (ouvrir_dossier), lis guide_construction${d.inspiration ? `, puis preparer_saas pour ${d.inspiration.domaine}` : ""}. Propose-moi d'abord la conception de « ${d.projectName || "mon SaaS"} » (écrans et données) en 10 lignes maximum et attends ma validation. Ensuite crée-le avec creer_saas (avec ce dossier_id) et écris chaque écran avec ecrire_ecran jusqu'à la mise en ligne. Note chaque décision avec noter_decision. Je ne suis pas développeur : explique simplement, en français.`;
+  return `Avec le connecteur Bingoo!, ouvre mon dossier ${dossierId} (ouvrir_dossier) et lis guide_construction. La conception de « ${d.projectName || "mon SaaS"} » y est déjà validée par moi dans Bingoo! (qui paie, formules, écrans, pages publiques, données) : ne me la redemande pas. Construis-la telle quelle avec creer_saas (avec ce dossier_id, ses collections, ses écrans, ses pages publiques et ses formules), puis écris chaque écran avec ecrire_ecran jusqu'à la mise en ligne. Ne code jamais ce que Bingoo! fournit déjà. Ne t'arrête que si quelque chose est techniquement impossible. À la fin, donne-moi l'adresse de mon SaaS. Je ne suis pas développeur : explique simplement, en français.`;
 }
 
 // Étapes pour brancher le connecteur Bingoo! dans chaque IA (reprises de l'ancienne page Connecteur)

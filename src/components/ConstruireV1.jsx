@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Check, ChevronDown, Copy, ExternalLink, FileText, Link2, Loader2, Plug, Rocket } from "lucide-react";
-import { dossierLancement, dossierPourConnecteur, demandeConnecteur, instructionsConstruction, IA_CONSTRUCTION, IAS } from "../lib/construireV1.js";
+import { dossierLancement, demandeConnecteur, instructionsConstruction, IA_CONSTRUCTION, IAS } from "../lib/construireV1.js";
 import { normaliserBrouillon } from "../lib/onboardingV1.js";
-import { supabase } from "../lib/supabase";
+import { fn, supabase } from "../lib/supabase";
 
 const fr = (n) => new Intl.NumberFormat("fr-FR").format(n);
 // www : bingoo.fr redirige, et une redirection casse les requêtes POST des IA
@@ -60,6 +60,7 @@ export default function ConstruireV1({ draft: raw, workspaceId }) {
   const [ia, setIa] = useState("claude"), [adresseCopiee, setAdresseCopiee] = useState(false);
   // Étape 3 : le dossier partagé avec l'IA, puis la demande à lui envoyer
   const [dossierId, setDossierId] = useState(null), [erreurDossier, setErreurDossier] = useState(""), [envoye, setEnvoye] = useState(null);
+  const [conception, setConception] = useState(draft.conception ?? null), [busyConception, setBusyConception] = useState(false);
   const [secours, setSecours] = useState(false), [copieSecours, setCopieSecours] = useState(false);
   // Étape 4 : les SaaS construits par l'IA du membre, hébergés par Bingoo
   const [saas, setSaas] = useState(null);
@@ -74,17 +75,16 @@ export default function ConstruireV1({ draft: raw, workspaceId }) {
     const { data } = await supabase.from("saas_apps").select("id, slug, statut, etape, spec, brouillon, maj").eq("workspace_id", workspaceId).not("statut", "in", "(remplace,retire)").order("maj", { ascending: false }).limit(5);
     setSaas(data ?? []);
   }, [workspaceId]);
-  // Dossier : retrouvé s'il existe déjà pour ce SaaS d'inspiration, sinon créé une fois
-  const preparerDossier = useCallback(async () => {
+  // Conception tranchée par Bingoo (qui paie, formules, écrans, données) et dossier partagé avec l'IA, préparés côté serveur
+  const preparerDossier = useCallback(async (refaire = false) => {
     if (!workspaceId) return;
-    const contenu = dossierPourConnecteur(draft);
-    const { data: existant } = await supabase.from("dossiers_projet").select("id").eq("workspace_id", workspaceId).eq("origine", "explorer").eq("reference", contenu.reference).order("created_at", { ascending: false }).limit(1);
-    if (existant?.[0]) { setDossierId(existant[0].id); return; }
-    const id = crypto.randomUUID();
-    const { error } = await supabase.from("dossiers_projet").insert({ id, workspace_id: workspaceId, ...contenu });
-    if (error && error.code !== "23505") { setErreurDossier(/^(Ton offre permet|Un abonnement Bingoo est requis)/.test(error.message || "") ? error.message : "Ton dossier n'a pas pu être préparé. Recharge la page pour réessayer."); return; }
-    setDossierId(id);
-  }, [workspaceId, draft.projectName, draft.inspiration?.domaine]); // eslint-disable-line react-hooks/exhaustive-deps
+    setBusyConception(true); setErreurDossier("");
+    try {
+      const r = await fn("v/conception-v1", { workspace_id: workspaceId, refaire });
+      setConception(r?.conception ?? null); setDossierId(r?.dossier_id ?? null);
+    } catch (e) { setErreurDossier(e?.message || "Ta conception n'a pas pu être préparée. Recharge la page pour réessayer."); }
+    finally { setBusyConception(false); }
+  }, [workspaceId]);
 
   useEffect(() => { chargerCles(); chargerSaas(); preparerDossier(); }, [chargerCles, chargerSaas, preparerDossier]);
   // Le SaaS se construit dans l'IA du membre : on rafraîchit son état toutes les 20 s
@@ -129,17 +129,25 @@ export default function ConstruireV1({ draft: raw, workspaceId }) {
       <strong>Bingoo Build :</strong> la construction par Bingoo ouvre au lancement. En attendant, tu peux déjà construire ton SaaS avec ton IA ci-dessous.
     </p>}
 
-    <Etape n={1} titre="Ton dossier de lancement" sousTitre="Tout ce qu'il faut savoir pour construire ton SaaS, préparé par Bingoo. Ton IA le lira directement." fait={!!dossierId}>
-      <button onClick={() => setOuvert((v) => !v)} className="inline-flex items-center gap-2 rounded-xl border border-[#D5E3F2] px-4 py-2.5 text-[15px] font-semibold text-[#164781]">
-        <FileText size={17}/> {ouvert ? "Masquer le dossier" : "Voir le dossier"} <ChevronDown size={16} className={ouvert ? "rotate-180" : ""}/>
-      </button>
-      {ouvert && <div className="mt-4 grid gap-3 md:grid-cols-2">
-        <Bloc titre="Clientèle" texte={dossier.clientele}/>
-        <Bloc titre="Modèle" texte={dossier.objectif.clients ? `${fr(dossier.objectif.prix)} €/mois · ≈ ${fr(dossier.objectif.clients)} abonnés pour ${fr(dossier.objectif.ca)} €/mois (objectif, non garanti)` : "Abonnement mensuel"}/>
-        <Bloc titre="Fonctionnalités de la V1" items={dossier.fonctionnalites}/>
-        <Bloc titre="Faire mieux que l'existant" items={dossier.ameliorations}/>
-        <Bloc titre="Design" items={dossier.design}/>
-        <Bloc titre="Hébergement" texte="Ton IA construit ton SaaS directement dans Bingoo : Bingoo l'enregistre, le vérifie et le met en ligne pour toi."/>
+    <Etape n={1} titre="Ta conception" sousTitre="Bingoo a tout tranché pour toi : qui paie, les formules, les écrans et les données. Ton IA n'a plus qu'à construire." fait={!!dossierId && !!conception}>
+      {busyConception && !conception && <p className="flex items-center gap-2 text-[15px] text-[#52647B]"><Loader2 size={17} className="animate-spin"/> Bingoo conçoit ton SaaS… (environ 30 secondes)</p>}
+      {conception && <div className="grid gap-3 md:grid-cols-2">
+        <Bloc titre="Qui paie" texte={conception.qui_paie}/>
+        <Bloc titre="Formules" items={conception.formules.map((f) => `${f.nom} · ${fr(f.prix)} €/mois — ${f.pour}`)}/>
+        <Bloc titre="Écrans" items={conception.ecrans.map((e) => `${e.titre} : ${e.but}`)}/>
+        {conception.pages_publiques?.length > 0 && <Bloc titre="Pages publiques, sans compte" items={conception.pages_publiques.map((e) => `${e.titre} : ${e.but}`)}/>}
+        {conception.donnees?.length > 0 && <Bloc titre="Données" items={conception.donnees.map((c) => `${c.label} : ${c.champs.map((x) => x.nom.replace(/_/g, " ")).join(", ")}`)}/>}
+        {conception.ameliorations?.length > 0 && <Bloc titre="Faire mieux que l'existant" items={conception.ameliorations}/>}
+        <Bloc titre="Déjà fourni par Bingoo" items={conception.fourni_par_bingoo}/>
+        {conception.hors_v1?.length > 0 && <Bloc titre="Pas dans la V1" items={conception.hors_v1}/>}
+      </div>}
+      {conception && <div className="mt-4 flex flex-wrap items-center gap-3">
+        <button onClick={() => setOuvert((v) => !v)} className="inline-flex items-center gap-2 rounded-xl border border-[#D5E3F2] px-4 py-2.5 text-[14px] font-semibold text-[#164781]"><FileText size={16}/> {ouvert ? "Masquer l'objectif" : "Voir l'objectif et la clientèle"} <ChevronDown size={15} className={ouvert ? "rotate-180" : ""}/></button>
+        <button onClick={() => preparerDossier(true)} disabled={busyConception} className="text-[14px] font-semibold text-[#52647B] underline underline-offset-4 disabled:opacity-50">{busyConception ? "Nouvelle conception…" : "Proposer une autre conception"}</button>
+      </div>}
+      {ouvert && conception && <div className="mt-3 grid gap-3 md:grid-cols-2">
+        <Bloc titre="Clientèle" texte={conception.clientele}/>
+        <Bloc titre="Objectif" texte={dossier.objectif.clients ? `${fr(dossier.objectif.ca)} €/mois · ≈ ${fr(dossier.objectif.clients)} abonnés à ${fr(dossier.objectif.prix)} € (objectif, non garanti)` : "À définir"}/>
       </div>}
       {erreurDossier && <Message ok={false}>{erreurDossier}</Message>}
     </Etape>
@@ -167,7 +175,7 @@ export default function ConstruireV1({ draft: raw, workspaceId }) {
       <p className="mt-3 text-[13px] text-[#7A8AA0]">{ia === "chatgpt" ? "ChatGPT : les connecteurs personnalisés dépendent de ton offre et du mode développeur." : "Claude : les connecteurs personnalisés dépendent de ton offre Claude."} Si ton IA ne le permet pas, utilise le secours de l'étape 3.</p>
     </Etape>
 
-    <Etape n={3} titre="Lance la construction" sousTitre="Bingoo copie ta demande et ouvre ton IA : colle, envoie, puis valide sa proposition. Ton IA construit ton SaaS écran par écran." fait={!!envoye?.ok}>
+    <Etape n={3} titre="Lance la construction" sousTitre="Bingoo copie ta demande et ouvre ton IA : colle et envoie. En lançant la construction, tu valides la conception de l’étape 1 : ton IA construit ton SaaS écran par écran, sans rien te redemander." fait={!!envoye?.ok}>
       <div className="grid gap-3 sm:grid-cols-2">
         {IA_CONSTRUCTION.map((x) => <button key={x.id} onClick={() => lancer(x)} disabled={!demande} className="flex items-center justify-between gap-3 rounded-xl bg-[#1765E8] px-5 py-4 text-left font-semibold text-white hover:bg-[#1257cc] disabled:opacity-60">
           <span><span className="block text-[17px]">Construire avec {x.nom}</span><span className="block text-[13px] font-medium text-[#CFE0FF]">Avec ton abonnement existant</span></span>

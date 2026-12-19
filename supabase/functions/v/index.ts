@@ -222,6 +222,12 @@ Deno.serve(wrap(async (req) => {
     }
     return json(await decouvrir(ws,b.mode,b.idee));
   }
+  if (name === "conception-v1") {
+    // Pro / Build : Bingoo! tranche la conception du SaaS avant que le membre parle à son IA
+    const { ws } = await requireMember(req, b.workspace_id);
+    const { conceptionV1 } = await import("../_shared/conception-v1.ts");
+    return json(await conceptionV1(ws, b.refaire === true));
+  }
   if (name === "onboarding-mini") {
     const { ws } = await requireMember(req,b.workspace_id);
     const { miniAnalyse } = await import("../_shared/onboarding-mini-route.ts");
