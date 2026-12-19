@@ -103,6 +103,14 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
   const memeProjet = d?.conception?.pour === empreinte || (d?.conception?.pour === undefined && !!d?.conception);
   let conception: Conception | null = !refaire && memeProjet && d?.conception?.ecrans?.length ? d.conception : null;
   if (!conception) {
+    // Nouveau projet au-delà de l'offre : on le dit avant de concevoir, avec la marche à suivre
+    const { data: deja } = await admin.from("dossiers_projet").select("id").eq("workspace_id", ws.id).eq("origine", "explorer").eq("reference", domaine.slice(0, 300)).limit(1);
+    if (!deja?.length) {
+      const { data: plaf } = await admin.rpc("bingoo_v1_plafonds", { p_formule: regimeV1(ws) });
+      const { count } = await admin.from("dossiers_projet").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id);
+      const max = Number((plaf as any)?.projets ?? 0);
+      if (max && (count ?? 0) >= max) throw new HttpError(402, `Ton offre comprend ${max} projets et ils sont déjà utilisés : supprime un projet dans « Mes projets » (sur ton bureau), puis reviens ici.`);
+    }
     const [{ data: saas }, { data: dec }] = await Promise.all([
       domaine ? admin.from("saas").select("nom, domaine, categorie, cible, description, formules, prix_entree_eur, micro, niche").eq("domaine", domaine).maybeSingle() : Promise.resolve({ data: null }),
       domaine ? admin.from("saas_decortique").select("resultat").eq("domaine", domaine).maybeSingle() : Promise.resolve({ data: null }),
@@ -135,7 +143,8 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
   }
 
   // Le dossier partagé avec l'IA du membre reflète toujours la dernière conception
-  const contenu = { workspace_id: ws.id, origine: "explorer", reference: domaine.slice(0, 300), ...dossierDepuisConception(conception, nom), maj: new Date().toISOString() };
+  const brouillon = { ...d, conception };
+  const contenu = { workspace_id: ws.id, origine: "explorer", reference: domaine.slice(0, 300), ...dossierDepuisConception(conception, nom), brouillon, maj: new Date().toISOString() };
   const { data: existant } = await admin.from("dossiers_projet").select("id").eq("workspace_id", ws.id).eq("origine", "explorer").eq("reference", contenu.reference).order("created_at", { ascending: false }).limit(1);
   let dossierId = (existant as any)?.[0]?.id as string | undefined;
   if (dossierId) {
@@ -147,4 +156,54 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
     dossierId = (data as any).id;
   }
   return { conception, dossier_id: dossierId! };
+}
+
+// ---------------------------------------------------------------- Mes projets (V1)
+// Un projet = un dossier de lancement. Le projet actif est celui du parcours en cours (workspaces.profile.onboarding_v1).
+const actifDe = (ws: Workspace) => court(((ws.profile as any)?.onboarding_v1?.inspiration?.domaine) ?? "", 300).toLowerCase();
+export async function mesProjets(ws: Workspace) {
+  if (!["pro", "build"].includes(regimeV1(ws))) throw new HttpError(402, "Mes projets est inclus dans Bingoo Pro et Build.");
+  const [{ data: dossiers, error }, { data: plaf }] = await Promise.all([
+    admin.from("dossiers_projet").select("id, reference, concept, app_id, brouillon, created_at, maj").eq("workspace_id", ws.id).order("created_at", { ascending: true }).limit(50),
+    admin.rpc("bingoo_v1_plafonds", { p_formule: regimeV1(ws) }),
+  ]);
+  if (error) throw new HttpError(503, "Tes projets sont indisponibles pour le moment.");
+  const ids = (dossiers ?? []).map((x: any) => x.app_id).filter(Boolean);
+  const { data: apps } = ids.length ? await admin.from("saas_apps").select("id, slug, statut, spec").in("id", ids) : { data: [] };
+  const actif = actifDe(ws);
+  return {
+    limite: Number((plaf as any)?.projets ?? 0),
+    projets: (dossiers ?? []).map((x: any) => {
+      const app = (apps ?? []).find((a: any) => a.id === x.app_id && !["remplace", "retire"].includes(a.statut));
+      return { id: x.id, nom: court(x.brouillon?.projectName, 80) || court((app as any)?.spec?.nom, 80) || "Mon projet", inspiration: x.brouillon?.inspiration?.nom ?? null, domaine: x.reference,
+        actif: !!actif && x.reference === actif, reprenable: !!x.brouillon, saas: app ? { slug: (app as any).slug, statut: (app as any).statut, nom: (app as any).spec?.nom ?? null } : null, cree: x.created_at };
+    }),
+  };
+}
+export async function activerProjet(ws: Workspace, id: unknown) {
+  if (!["pro", "build"].includes(regimeV1(ws))) throw new HttpError(402, "Mes projets est inclus dans Bingoo Pro et Build.");
+  const { data: x } = await admin.from("dossiers_projet").select("id, reference, brouillon").eq("id", String(id ?? "")).eq("workspace_id", ws.id).maybeSingle();
+  if (!x) throw new HttpError(404, "Projet introuvable.");
+  if (!(x as any).brouillon) throw new HttpError(409, "Ce projet a été créé avant « Mes projets » : il ne peut pas être repris automatiquement.");
+  // Le projet quitté garde son parcours à jour avant la bascule
+  const d = (ws.profile as any)?.onboarding_v1 ?? {};
+  const actif = actifDe(ws);
+  if (actif && actif !== (x as any).reference) await admin.from("dossiers_projet").update({ brouillon: d }).eq("workspace_id", ws.id).eq("origine", "explorer").eq("reference", actif);
+  const suivant = { ...(x as any).brouillon, selectedPlan: d.selectedPlan ?? (x as any).brouillon?.selectedPlan };
+  const { error } = await admin.from("workspaces").update({ profile: { ...(ws.profile as any), onboarding_v1: suivant } }).eq("id", ws.id);
+  if (error) throw new HttpError(503, "Le projet n'a pas pu être ouvert. Réessaie.");
+  return { ok: true };
+}
+export async function supprimerProjet(ws: Workspace, id: unknown) {
+  if (!["pro", "build"].includes(regimeV1(ws))) throw new HttpError(402, "Mes projets est inclus dans Bingoo Pro et Build.");
+  const { data: x } = await admin.from("dossiers_projet").select("id, reference, app_id").eq("id", String(id ?? "")).eq("workspace_id", ws.id).maybeSingle();
+  if (!x) throw new HttpError(404, "Projet introuvable.");
+  if ((x as any).app_id) {
+    const { data: app } = await admin.from("saas_apps").select("statut").eq("id", (x as any).app_id).maybeSingle();
+    if (app && !["remplace", "retire"].includes((app as any).statut)) throw new HttpError(409, "Ce projet a un SaaS en ligne : il ne peut pas être supprimé d'ici.");
+  }
+  if (actifDe(ws) === (x as any).reference) throw new HttpError(409, "C'est ton projet en cours : ouvre d'abord un autre projet, puis supprime celui-ci.");
+  const { error } = await admin.from("dossiers_projet").delete().eq("id", (x as any).id).eq("workspace_id", ws.id);
+  if (error) throw new HttpError(503, "Le projet n'a pas pu être supprimé. Réessaie.");
+  return { ok: true };
 }

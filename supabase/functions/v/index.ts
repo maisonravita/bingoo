@@ -222,6 +222,13 @@ Deno.serve(wrap(async (req) => {
     }
     return json(await decouvrir(ws,b.mode,b.idee));
   }
+  if (name === "projets-v1") {
+    const { ws } = await requireMember(req, b.workspace_id);
+    const m = await import("../_shared/conception-v1.ts");
+    if (b.action === "activer") return json(await m.activerProjet(ws, b.id));
+    if (b.action === "supprimer") return json(await m.supprimerProjet(ws, b.id));
+    return json(await m.mesProjets(ws));
+  }
   if (name === "conception-v1") {
     // Pro / Build : Bingoo! tranche la conception du SaaS avant que le membre parle à son IA
     const { ws } = await requireMember(req, b.workspace_id);

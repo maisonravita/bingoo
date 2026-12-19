@@ -20,6 +20,7 @@ import { ExplorerApercu } from "../components/ExplorerWorkspace";
 import ConstruireV1 from "../components/ConstruireV1";
 import QuotaBingoo from "../components/QuotaBingoo";
 import ExplorerPro from "../components/ExplorerPro";
+import MesProjetsV1 from "../components/MesProjetsV1";
 import { constructionOuverte } from "../lib/construireV1.js";
 import "./Bienvenue.css";
 
@@ -488,7 +489,7 @@ export function BureauApercuV1(){
     </nav>
     {moduleId==="explorer"&&abonne ? <ExplorerPro key={ws.id+":"+session?.user?.id} ws={ws} userId={session?.user?.id} draft={draft} onCreate={(project,page)=>{setProjetExplorer(project);setReprendre(page)}}/> : moduleId==="explorer" ? <ExplorerApercu key={ws.id+":"+session?.user?.id} ws={ws} userId={session?.user?.id} draft={draft} onOffers={()=>setReprendre("offres")} onResume={setReprendre} onCreate={(project,page)=>{setProjetExplorer(project);setReprendre(page)}}/> : moduleId==="build"&&construction ? <ConstruireV1 draft={draft} workspaceId={ws?.id}/> : moduleId ? <ModuleBingoo module={MODULES_BINGOO.find(m=>m.id===moduleId)} free={!abonne} onOffers={()=>setReprendre("offres")} onExplorer={()=>setModuleId("explorer")}/> : <section className="v1-bureau-main"><h1>Bienvenue dans ton bureau.</h1><p className="v7-lead">Ton parcours est enregistré. Retrouve ton projet et passe à l’action.</p>
       <div className="v1-bureau-project"><small>{abonne?"Mon projet":"Mon projet · aperçu"}</small><h2>{draft.projectName||"Mon futur business"}</h2>{isCreation(draft.intent)&&!["tendances","idee_personnelle"].includes(draft.intent)&&<p>Objectif : {format(draft.goal)} €/mois</p>}{construction?<button className="v7-primary" onClick={()=>setModuleId("build")}>Construire mon SaaS <ArrowRight size={17}/></button>:<button className="v7-primary" onClick={()=>setReprendre("offres")}>Voir les offres <ArrowRight size={17}/></button>}</div>
-      {abonne&&<QuotaBingoo workspaceId={ws?.id} fields={["fiches","rapports","publicites","projets"]}/>}{!abonne&&<div className="v1-locked-grid">{["Mon dossier","Mes publicités","Mes concurrents","Mon lancement"].map(t=><button className="v1-bureau-tile" key={t} onClick={()=>setReprendre("offres")}><Lock size={20}/><strong>{t}</strong></button>)}</div>}
+      {abonne&&<QuotaBingoo workspaceId={ws?.id} fields={["fiches","rapports","publicites"]}/>}{abonne&&<MesProjetsV1 onOuvrir={()=>setModuleId("build")} onNouveau={()=>setModuleId("explorer")}/>}{!abonne&&<div className="v1-locked-grid">{["Mon dossier","Mes publicités","Mes concurrents","Mon lancement"].map(t=><button className="v1-bureau-tile" key={t} onClick={()=>setReprendre("offres")}><Lock size={20}/><strong>{t}</strong></button>)}</div>}
       <button className="v7-secondary" onClick={()=>setReprendre("intention")}>Modifier mon parcours</button>
     </section>}
   </main></div>;

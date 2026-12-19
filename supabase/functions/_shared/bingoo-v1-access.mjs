@@ -29,7 +29,7 @@ const COMPTE = new Set([
   'v/explorer-apercu','v/onboarding-mini','v/onboarding-decouverte','r/compte-supprimer','r/parrain',
   'k/billing-portal','k/abonnement-arret','k/quota','k/garantie','r/credits','r/limites'
 ]);
-const PAYANT = new Set(['v/onboarding-amplifier','v/conception-v1','v/explorer-accueil','v/explorer-detail','v/explorer-fiche','v/connecteurs','r/saas-app-reglages']);
+const PAYANT = new Set(['v/onboarding-amplifier','v/conception-v1','v/projets-v1','v/explorer-accueil','v/explorer-detail','v/explorer-fiche','v/connecteurs','r/saas-app-reglages']);
 export function autoriseRouteV1(regime, pathname) {
   if (regime === 'legacy') return true;
   const route=String(pathname).replace(/^\/functions\/v1\//,'').replace(/^\//,'');
