@@ -70,7 +70,7 @@ export async function stripeConnectLien(appId: string, wsId: string) {
   return { url: u.toString() };
 }
 export async function stripeConnectRetour(url: URL): Promise<Response> {
-  const retour = (q: string) => new Response(null, { status: 302, headers: { location: `${SITE}/#/explorer/reglages-saas?onglet=encaisser&stripe=${q}` } });
+  const retour = (q: string) => new Response(null, { status: 302, headers: { location: `${SITE}/#/?stripe=${q}` } });
   if (url.searchParams.get("error")) return retour("annule");
   const [corps, sig] = String(url.searchParams.get("state") ?? "").split(".");
   if (!corps || !sig || sig !== await hmac(corps)) return retour("erreur");

@@ -1,0 +1,168 @@
+import { useCallback, useEffect, useState } from "react";
+import { BarChart3, Check, CreditCard, ExternalLink, FileText, Loader2, Tag } from "lucide-react";
+import { fn } from "../lib/supabase";
+
+// Réglages d'un SaaS hébergé, côté créateur (Bingoo Pro / Build) : ce qui relève de l'hébergement, sans IA.
+// Encaissement sur SON Stripe, prix des formules, informations légales, chiffres. Le reste évolue avec son IA.
+const eur = (n) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 2 }).format(Number(n) || 0);
+const ONGLETS = [
+  { id: "encaisser", label: "Encaisser", Icon: CreditCard },
+  { id: "chiffres", label: "Tableau de bord", Icon: BarChart3 },
+  { id: "prix", label: "Prix", Icon: Tag },
+  { id: "legal", label: "Infos légales", Icon: FileText },
+];
+const CHAMPS_LEGAUX = [
+  ["editeur", "Nom ou raison sociale", "Ex. MVJ Conciergerie SAS"],
+  ["forme", "Forme juridique", "Ex. SAS, micro-entreprise"],
+  ["siret", "SIRET", "14 chiffres"],
+  ["adresse", "Adresse du siège", ""],
+  ["email", "E-mail de contact", ""],
+  ["tva", "N° de TVA (si tu en as un)", ""],
+];
+
+const champ = "w-full rounded-xl border border-[#D5E3F2] bg-white px-3 py-2.5 text-[15px] text-[#0B1B33] outline-none focus:border-[#1765E8]";
+const boutonPrincipal = "inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-4 py-2.5 text-[14px] font-semibold text-white disabled:opacity-60";
+const boutonSecondaire = "inline-flex items-center gap-2 rounded-xl border border-[#D5E3F2] bg-white px-4 py-2.5 text-[14px] font-semibold text-[#164781] disabled:opacity-60";
+
+function Note({ ok, children }) {
+  return <p className={`mt-3 rounded-xl px-3 py-2 text-[14px] ${ok ? "bg-[#E6F6EC] text-[#167A3E]" : "bg-[#FDECEC] text-[#A32020]"}`}>{children}</p>;
+}
+
+export function retourStripe() {
+  const m = String(window.location.hash || "").match(/[?&]stripe=([a-z]+)/);
+  return m ? m[1] : null;
+}
+
+export default function MonSaasV1({ app, workspaceId, onChange }) {
+  const [onglet, setOnglet] = useState(retourStripe() ? "encaisser" : "encaisser");
+  const reglage = useCallback((quoi, extra = {}) => fn("r/saas-app-reglages", { workspace_id: workspaceId, app_id: app.id, quoi, ...extra }), [workspaceId, app.id]);
+  return <div className="mt-4 rounded-xl border border-[#E3E8F0] bg-[#F8FAFD]">
+    <div className="flex flex-wrap gap-1 border-b border-[#E3E8F0] p-2">
+      {ONGLETS.map(({ id, label, Icon }) => <button key={id} onClick={() => setOnglet(id)} aria-current={onglet === id ? "page" : undefined}
+        className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-[14px] font-semibold ${onglet === id ? "bg-white text-[#1765E8] shadow-sm" : "text-[#52647B]"}`}><Icon size={16}/> {label}</button>)}
+    </div>
+    <div className="p-4 sm:p-5">
+      {onglet === "encaisser" && <Encaisser app={app} reglage={reglage} onChange={onChange}/>}
+      {onglet === "chiffres" && <Chiffres app={app} reglage={reglage}/>}
+      {onglet === "prix" && <Prix app={app} reglage={reglage} onChange={onChange}/>}
+      {onglet === "legal" && <Legal app={app} reglage={reglage} onChange={onChange}/>}
+    </div>
+  </div>;
+}
+
+function Encaisser({ app, reglage, onChange }) {
+  const pay = app.paiement ?? {};
+  const [cle, setCle] = useState("");
+  const [essai, setEssai] = useState(String(pay.essai_jours ?? 14));
+  const [etat, setEtat] = useState(null);
+  const [charge, setCharge] = useState("");
+  const retour = retourStripe();
+  const agir = async (quoi, extra, ok) => {
+    setCharge(quoi); setEtat(null);
+    try { const r = await reglage(quoi, extra); if (r?.url) { window.location.href = r.url; return; } setEtat({ ok: true, texte: ok }); setCle(""); onChange?.(); }
+    catch (e) { setEtat({ ok: false, texte: e?.message ?? "Ça n'a pas marché, réessaie." }); }
+    finally { setCharge(""); }
+  };
+  const branche = !!pay.actif;
+  return <div>
+    {retour === "ok" && <Note ok>Ton compte Stripe est connecté : les abonnements de tes clients arrivent directement chez toi.</Note>}
+    {retour && retour !== "ok" && <Note>{retour === "annule" ? "Connexion à Stripe annulée." : "La connexion à Stripe n'a pas abouti. Réessaie ou colle ta clé ci-dessous."}</Note>}
+    {branche ? <div className="rounded-xl bg-white p-4">
+      <p className="flex items-center gap-2 text-[16px] font-bold text-[#167A3E]"><Check size={18}/> Encaissement actif{pay.compte ? ` · ${pay.compte}` : ""}</p>
+      <p className="mt-1 text-[14px] leading-relaxed text-[#52647B]">{pay.test ? "Mode test de Stripe : aucun vrai paiement n'est encaissé. Remplace par ta clé « live » pour vendre." : "Tes clients s'abonnent depuis ton SaaS et l'argent arrive sur ton compte Stripe."}</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <a href="https://dashboard.stripe.com" target="_blank" rel="noopener noreferrer" className={boutonSecondaire}><ExternalLink size={16}/> Ouvrir mon Stripe</a>
+        <button className={boutonSecondaire} disabled={!!charge} onClick={() => agir("paiement", { cle: "" }, "Stripe débranché : ton SaaS est gratuit pour tes clients.")}>Débrancher</button>
+      </div>
+    </div> : <div>
+      <p className="text-[15px] leading-relaxed text-[#26476F]">Connecte ton compte Stripe : tes clients paient leur abonnement depuis ton SaaS, l'argent arrive directement chez toi. Tant que ce n'est pas fait, ton SaaS est gratuit pour eux.</p>
+      <button className={`${boutonPrincipal} mt-3`} disabled={!!charge} onClick={() => agir("stripe-connect", {}, "")}>{charge === "stripe-connect" ? <Loader2 size={16} className="animate-spin"/> : <CreditCard size={16}/>} Connecter mon Stripe</button>
+      <details className="mt-4 rounded-xl bg-white p-4">
+        <summary className="cursor-pointer text-[14px] font-semibold text-[#164781]">Ou colle ta clé Stripe</summary>
+        <ol className="mt-3 list-decimal space-y-1 pl-5 text-[14px] text-[#52647B]">
+          <li>Ouvre <a className="font-semibold text-[#1765E8] underline" href="https://dashboard.stripe.com/apikeys" target="_blank" rel="noopener noreferrer">dashboard.stripe.com/apikeys</a> (crée ton compte Stripe si tu n'en as pas).</li>
+          <li>Copie ta clé secrète (elle commence par <code>sk_live_</code>).</li>
+          <li>Colle-la ici. Elle est vérifiée chez Stripe et gardée sur nos serveurs, jamais affichée.</li>
+        </ol>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <input className={`${champ} min-w-[240px] flex-1`} type="password" autoComplete="off" placeholder="sk_live_…" value={cle} onChange={(e) => setCle(e.target.value)}/>
+          <button className={boutonPrincipal} disabled={!cle.trim() || !!charge} onClick={() => agir("paiement", { cle: cle.trim(), actif: true }, "Clé vérifiée : l'encaissement est actif.")}>{charge === "paiement" ? <Loader2 size={16} className="animate-spin"/> : null} Brancher</button>
+        </div>
+      </details>
+    </div>}
+    <div className="mt-4 flex flex-wrap items-end gap-2">
+      <label className="text-[14px] font-semibold text-[#26476F]">Essai gratuit pour tes clients (jours)
+        <input className={`${champ} mt-1 block w-28`} type="number" min="0" max="60" value={essai} onChange={(e) => setEssai(e.target.value)}/></label>
+      <button className={boutonSecondaire} disabled={!!charge} onClick={() => agir("paiement", { essai_jours: Number(essai) }, "Durée d'essai enregistrée.")}>Enregistrer</button>
+    </div>
+    {etat && <Note ok={etat.ok}>{etat.texte}</Note>}
+  </div>;
+}
+
+function Chiffres({ app, reglage }) {
+  const [c, setC] = useState(null);
+  const [err, setErr] = useState("");
+  useEffect(() => { let vivant = true; reglage("chiffres").then((r) => vivant && setC(r), (e) => vivant && setErr(e?.message ?? "Chiffres indisponibles")); return () => { vivant = false; }; }, [reglage]);
+  if (err) return <Note>{err}</Note>;
+  if (!c) return <p className="flex items-center gap-2 text-[14px] text-[#7A8AA0]"><Loader2 size={16} className="animate-spin"/> Chargement…</p>;
+  const cartes = [
+    ["Revenu mensuel", eur(c.mrr), "abonnements actifs"],
+    ["Abonnés", c.abonnes, `${c.essais} en essai`],
+    ["Comptes créés", c.comptes, `+${c.nouveaux_7j} sur 7 jours`],
+    ["Visites", c.visites_30j, "sur 30 jours"],
+  ];
+  const max = Math.max(1, ...(c.jours ?? []).map((j) => j.vues));
+  return <div>
+    {!app.paiement?.actif && <p className="mb-3 rounded-xl bg-[#FFF6E5] px-3 py-2 text-[14px] text-[#8A5A00]">Encaissement pas encore connecté : le revenu restera à 0 tant que Stripe n'est pas branché.</p>}
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{cartes.map(([t, v, s]) => <div key={t} className="rounded-xl bg-white p-4">
+      <p className="text-[13px] font-semibold uppercase tracking-wide text-[#7A8AA0]">{t}</p><p className="mt-1 text-[24px] font-bold text-[#0B1B33]">{v}</p><p className="text-[13px] text-[#52647B]">{s}</p></div>)}</div>
+    <div className="mt-3 rounded-xl bg-white p-4">
+      <p className="text-[14px] font-semibold text-[#26476F]">Visites par jour (30 jours)</p>
+      <div className="mt-3 flex h-24 items-end gap-[3px]" aria-label="Visites par jour">{(c.jours ?? []).map((j) => <div key={j.jour} title={`${j.jour} : ${j.vues}`} className="flex-1 rounded-t bg-[#1765E8]" style={{ height: `${Math.max(2, (j.vues / max) * 100)}%`, opacity: j.vues ? 1 : 0.2 }}/>)}</div>
+      {!!c.sources?.length && <p className="mt-3 text-[13px] text-[#52647B]">D'où viennent tes visiteurs : {c.sources.map((s) => `${s.source} (${s.vues})`).join(" · ")}</p>}
+    </div>
+  </div>;
+}
+
+function Prix({ app, reglage, onChange }) {
+  const sp = app.spec ?? app.brouillon ?? {};
+  const [formules, setFormules] = useState(() => (sp.formules ?? []).map((f) => ({ ...f, prix: String(f.prix ?? "") })));
+  const [etat, setEtat] = useState(null);
+  const [charge, setCharge] = useState(false);
+  const maj = (i, k, v) => setFormules((fs) => fs.map((f, j) => j === i ? { ...f, [k]: v } : f));
+  const enregistrer = async () => {
+    setCharge(true); setEtat(null);
+    try { await reglage("textes", { formules: formules.map((f) => ({ ...f, prix: Number(String(f.prix).replace(",", ".")) })) }); setEtat({ ok: true, texte: "Prix enregistrés : ils sont en ligne." }); onChange?.(); }
+    catch (e) { setEtat({ ok: false, texte: e?.message ?? "Ça n'a pas marché, réessaie." }); }
+    finally { setCharge(false); }
+  };
+  if (!formules.length) return <p className="text-[14px] text-[#52647B]">Ton SaaS n'a pas encore de formule. Demande à ton IA d'en ajouter.</p>;
+  return <div>
+    <div className="space-y-3">{formules.map((f, i) => <div key={i} className="grid gap-2 rounded-xl bg-white p-4 sm:grid-cols-[1fr_140px]">
+      <label className="text-[13px] font-semibold text-[#52647B]">Nom de la formule<input className={`${champ} mt-1`} value={f.nom} maxLength={40} onChange={(e) => maj(i, "nom", e.target.value)}/></label>
+      <label className="text-[13px] font-semibold text-[#52647B]">Prix par mois (€)<input className={`${champ} mt-1`} inputMode="decimal" value={f.prix} onChange={(e) => maj(i, "prix", e.target.value)}/></label>
+    </div>)}</div>
+    <button className={`${boutonPrincipal} mt-3`} disabled={charge} onClick={enregistrer}>{charge && <Loader2 size={16} className="animate-spin"/>} Enregistrer les prix</button>
+    <p className="mt-2 text-[13px] text-[#7A8AA0]">Les nouveaux abonnés paient le nouveau prix. Les abonnements en cours ne changent pas.</p>
+    {etat && <Note ok={etat.ok}>{etat.texte}</Note>}
+  </div>;
+}
+
+function Legal({ app, reglage, onChange }) {
+  const [v, setV] = useState(() => ({ ...((app.spec ?? app.brouillon ?? {}).legal ?? {}) }));
+  const [etat, setEtat] = useState(null);
+  const [charge, setCharge] = useState(false);
+  const enregistrer = async () => {
+    setCharge(true); setEtat(null);
+    try { await reglage("legal", v); setEtat({ ok: true, texte: "Enregistré : tes mentions légales, CGV et politique de confidentialité sont à jour." }); onChange?.(); }
+    catch (e) { setEtat({ ok: false, texte: e?.message ?? "Ça n'a pas marché, réessaie." }); }
+    finally { setCharge(false); }
+  };
+  return <div>
+    <p className="text-[14px] leading-relaxed text-[#52647B]">Obligatoire pour vendre en France. Bingoo remplit avec ces informations les mentions légales, les CGV et la politique de confidentialité de ton SaaS.</p>
+    <div className="mt-3 grid gap-3 sm:grid-cols-2">{CHAMPS_LEGAUX.map(([k, label, ph]) => <label key={k} className="text-[13px] font-semibold text-[#52647B]">{label}
+      <input className={`${champ} mt-1`} placeholder={ph} value={v[k] ?? ""} onChange={(e) => setV((x) => ({ ...x, [k]: e.target.value }))}/></label>)}</div>
+    <button className={`${boutonPrincipal} mt-3`} disabled={charge} onClick={enregistrer}>{charge && <Loader2 size={16} className="animate-spin"/>} Enregistrer</button>
+    {etat && <Note ok={etat.ok}>{etat.texte}</Note>}
+  </div>;
+}

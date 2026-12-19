@@ -15,6 +15,7 @@ export const FOURNI_PAR_BINGOO = [
   "Comptes utilisateurs : inscription, connexion, mot de passe oublié, page « Mon compte »",
   "Pages légales : mentions légales, CGV, politique de confidentialité",
   "Page de présentation publique du SaaS, avec ses formules et sa FAQ",
+  "Paiement des abonnements : essai gratuit, carte bancaire, factures et résiliation, sur le compte Stripe du créateur",
   "Hébergement, adresse web et mise en ligne",
   "Envoi de vrais e-mails et de documents PDF",
 ];

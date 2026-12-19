@@ -3,6 +3,7 @@ import { Check, ChevronDown, Copy, ExternalLink, FileText, Link2, Loader2, Plug,
 import { dossierLancement, demandeConnecteur, instructionsConstruction, IA_CONSTRUCTION, IAS } from "../lib/construireV1.js";
 import { normaliserBrouillon } from "../lib/onboardingV1.js";
 import { fn, supabase } from "../lib/supabase";
+import MonSaasV1 from "./MonSaasV1.jsx";
 
 const fr = (n) => new Intl.NumberFormat("fr-FR").format(n);
 // www : bingoo.fr redirige, et une redirection casse les requêtes POST des IA
@@ -72,7 +73,7 @@ export default function ConstruireV1({ draft: raw, workspaceId }) {
   }, [workspaceId]);
   const chargerSaas = useCallback(async () => {
     if (!workspaceId) return;
-    const { data } = await supabase.from("saas_apps").select("id, slug, statut, etape, spec, brouillon, maj").eq("workspace_id", workspaceId).not("statut", "in", "(remplace,retire)").order("maj", { ascending: false }).limit(5);
+    const { data } = await supabase.from("saas_apps").select("id, slug, statut, etape, spec, brouillon, maj, paiement").eq("workspace_id", workspaceId).not("statut", "in", "(remplace,retire)").order("maj", { ascending: false }).limit(5);
     setSaas(data ?? []);
   }, [workspaceId]);
   // Conception tranchée par Bingoo (qui paie, formules, écrans, données) et dossier partagé avec l'IA, préparés côté serveur
@@ -193,14 +194,17 @@ export default function ConstruireV1({ draft: raw, workspaceId }) {
       </div>}
     </Etape>
 
-    <Etape n={4} titre="Ton SaaS" sousTitre="Il apparaît ici dès que ton IA commence à le construire. Pour le faire évoluer, demande-le simplement à ton IA." fait={!!enLigne}>
+    <Etape n={4} titre="Ton SaaS" sousTitre="Il apparaît ici dès que ton IA commence à le construire. Ici, tu connectes ton Stripe, suis tes chiffres, changes tes prix et tes infos légales. Pour le reste (écrans, fonctions, design), demande à ton IA." fait={!!enLigne}>
       {saas === null ? <p className="flex items-center gap-2 text-[14px] text-[#7A8AA0]"><Loader2 size={16} className="animate-spin"/> Chargement…</p>
         : !saas.length ? <p className="rounded-xl border-2 border-dashed border-[#D5E3F2] bg-[#F8FAFD] px-4 py-6 text-center text-[15px] text-[#52647B]">Pas encore de SaaS. Lance la construction à l'étape 3 : il s'affichera ici automatiquement.</p>
         : <ul className="space-y-3">{saas.map((x) => {
           const nom = (x.spec ?? x.brouillon)?.nom ?? "Mon SaaS";
-          return <li key={x.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E3E8F0] p-4">
-            <div><p className="text-[17px] font-bold">{nom}</p><p className="text-[14px] text-[#52647B]">{ETAT_SAAS[x.statut] ?? x.statut}{x.etape ? ` · ${x.etape}` : ""}</p></div>
-            {x.statut === "pret" && <a href={`https://www.bingoo.fr/#/app/${x.slug}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-4 py-2.5 text-[14px] font-semibold text-white"><Link2 size={16}/> Ouvrir mon SaaS</a>}
+          return <li key={x.id} className="rounded-xl border border-[#E3E8F0] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div><p className="text-[17px] font-bold">{nom}</p><p className="text-[14px] text-[#52647B]">{ETAT_SAAS[x.statut] ?? x.statut}{x.etape ? ` · ${x.etape}` : ""}{x.statut === "pret" ? (x.paiement?.actif ? " · Encaissement actif" : " · Stripe à connecter") : ""}</p></div>
+              {x.statut === "pret" && <a href={`https://www.bingoo.fr/#/app/${x.slug}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-4 py-2.5 text-[14px] font-semibold text-white"><Link2 size={16}/> Ouvrir mon SaaS</a>}
+            </div>
+            {x.statut === "pret" && <MonSaasV1 app={x} workspaceId={workspaceId} onChange={chargerSaas}/>}
           </li>;
         })}</ul>}
     </Etape>
