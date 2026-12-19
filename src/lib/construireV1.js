@@ -1,0 +1,90 @@
+// Bingoo V1 — après le choix de l'offre : dossier de lancement et instructions de construction.
+// Tout est assemblé par le code à partir du parcours (aucun appel IA payé par Bingoo).
+// Le client construit avec SON ChatGPT ou SON Claude ; on ne lui vend jamais « un prompt ».
+import { normaliserBrouillon, pistesProjet, nombreClients } from "./onboardingV1.js";
+
+export const OFFRES_CONSTRUCTION = ["bingoo_pro", "bingoo_build", "bingoo_studio"];
+
+// Le choix d'offre en mode test ouvre l'aperçu ; une fois le paiement branché, seul un abonnement actif l'ouvre.
+export function constructionOuverte(draft, regime, apercuTest) {
+  if (["pro", "build"].includes(regime)) return true;
+  return apercuTest === true && OFFRES_CONSTRUCTION.includes(normaliserBrouillon(draft).selectedPlan);
+}
+
+const FONCTIONS_SOCLE = [
+  "Inscription, connexion et mot de passe oublié",
+  "Tableau de bord clair dès la première connexion",
+  "Abonnement mensuel avec paiement en ligne (Stripe) et page « Mon abonnement »",
+  "Pages légales : mentions légales, CGU, confidentialité",
+];
+
+function fonctionsMetier(d) {
+  const cat = String(d.inspiration?.categorie || d.category || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (/immobili/.test(cat)) return ["Catalogue de biens avec photos, prix et filtres (ville, budget, durée)", "Fiche détaillée d'un bien avec demande de contact", "Espace propriétaire pour publier et gérer ses annonces", "Messagerie simple entre locataire et propriétaire"];
+  if (/restaur|commerc|retail|boutique/.test(cat)) return ["Catalogue produits ou menu modifiable", "Prise de commande ou de réservation", "Suivi des commandes du jour", "Fiche client et historique"];
+  if (/marketing|seo|reseau|publicit|contenu/.test(cat)) return ["Création et planification de contenus", "Calendrier de publication", "Statistiques de performance simples", "Suggestions d'actions pour la semaine"];
+  if (/crm|vente|prospect|email/.test(cat)) return ["Liste de contacts avec étapes de vente", "Suivi des relances et rappels", "Modèles d'e-mails", "Tableau des ventes du mois"];
+  if (/gestion|projet|productiv|collabor/.test(cat)) return ["Projets et tâches avec responsables et échéances", "Vue tableau et vue liste", "Commentaires et pièces jointes", "Récapitulatif de la semaine"];
+  if (/educ|format/.test(cat)) return ["Catalogue de cours ou modules", "Suivi de progression de l'élève", "Quiz ou exercices", "Certificat de fin de parcours"];
+  if (/factur|compta|paiement|financ/.test(cat)) return ["Création de devis et factures", "Suivi des paiements reçus et en retard", "Fiche client", "Export comptable (CSV)"];
+  if (/rh|paie|recrut/.test(cat)) return ["Fiches collaborateurs ou candidats", "Suivi des étapes (entretiens, congés…)", "Documents partagés", "Tableau de bord de l'équipe"];
+  if (/sante/.test(cat)) return ["Prise de rendez-vous en ligne", "Rappels automatiques", "Fiche patient minimale (sans données médicales sensibles)", "Agenda du praticien"];
+  if (/donnee|analytic|data/.test(cat)) return ["Import de données (CSV)", "Indicateurs clés en tableau de bord", "Graphiques simples et filtres", "Export des rapports"];
+  return ["La fonction principale qui rend le même service que l'entreprise d'inspiration", "Un parcours en 3 étapes maximum jusqu'au premier résultat utile", "Historique des actions de l'utilisateur", "Paramètres du compte"];
+}
+
+export function dossierLancement(raw) {
+  const d = normaliserBrouillon(raw);
+  const insp = d.inspiration;
+  const clients = nombreClients(d.goal, d.price);
+  return {
+    nom: d.projectName || "Mon futur business",
+    inspiration: insp ? { nom: insp.nom, domaine: insp.domaine, revenu_30j: insp.revenu_30j } : null,
+    concept: d.miniAnalyse?.concept || (insp ? `Une alternative originale à ${insp.nom}, pensée pour le marché francophone.` : d.idea || "Un produit original qui répond à un besoin déjà prouvé."),
+    ce_que_fait_inspiration: d.miniAnalyse?.resume || insp?.fait || "",
+    clientele: d.clientele || "À préciser avec tes premiers utilisateurs",
+    objectif: { ca: d.goal, prix: d.price, clients },
+    fonctionnalites: [...fonctionsMetier(d), ...FONCTIONS_SOCLE],
+    ameliorations: d.miniAnalyse?.pistes?.length ? d.miniAnalyse.pistes : pistesProjet(insp),
+    design: ["Identité visuelle originale (nom, couleurs, logo) — rien de repris de l'entreprise d'inspiration", "Interface en français, vouvoiement des utilisateurs", "Mobile d'abord : tout doit marcher sur téléphone", "Sobre et lisible : une action principale par écran"],
+    technique: ["Next.js + TypeScript", "Tailwind CSS", "Supabase (base de données et connexion)", "Stripe (abonnements)"],
+  };
+}
+
+export function instructionsConstruction(raw) {
+  const x = dossierLancement(raw);
+  const l = [];
+  l.push(`Tu es un développeur full-stack expérimenté. Construis avec moi « ${x.nom} », une application web (SaaS) complète et fonctionnelle.`);
+  l.push("");
+  l.push("## Le projet");
+  l.push(`- Concept : ${x.concept}`);
+  if (x.inspiration) l.push(`- Marché prouvé : ${x.inspiration.nom} (${x.inspiration.domaine}) répond déjà à ce besoin${x.ce_que_fait_inspiration ? ` — ce que fait ce produit : ${x.ce_que_fait_inspiration}` : ""}. Inspire-toi du besoin, pas du produit : ne reprends ni sa marque, ni ses textes, ni son code, ni ses images.`);
+  l.push(`- Clientèle visée : ${x.clientele}`);
+  if (x.objectif.clients) l.push(`- Modèle : abonnement à ${x.objectif.prix} €/mois (objectif de ${x.objectif.ca} €/mois, soit environ ${x.objectif.clients} abonnés — objectif, pas une garantie).`);
+  l.push("");
+  l.push("## Fonctionnalités de la première version");
+  x.fonctionnalites.forEach((f) => l.push(`- ${f}`));
+  l.push("");
+  l.push("## Améliorations par rapport à l'existant");
+  x.ameliorations.forEach((f) => l.push(`- ${f}`));
+  l.push("");
+  l.push("## Design");
+  x.design.forEach((f) => l.push(`- ${f}`));
+  l.push("");
+  l.push("## Technique imposée (pour la mise en ligne avec Bingoo)");
+  l.push(`- ${x.technique.join(", ")}.`);
+  l.push("- Fournis un fichier .env.example avec toutes les variables nécessaires, sans aucune vraie clé.");
+  l.push("- Fournis un README en français : installation, configuration et lancement.");
+  l.push("");
+  l.push("## Comment travailler avec moi");
+  l.push("1. Commence par me proposer la liste des écrans et la structure des données, en 10 lignes maximum, et attends ma validation.");
+  l.push("2. Construis ensuite l'application étape par étape, en vérifiant que chaque partie fonctionne.");
+  l.push("3. À la fin, donne-moi tout le projet dans une seule archive ZIP téléchargeable, prête à être importée.");
+  l.push("Je ne suis pas développeur : explique chaque étape simplement, sans jargon.");
+  return l.join("\n");
+}
+
+export const IA_CONSTRUCTION = [
+  { id: "chatgpt", nom: "ChatGPT", url: "https://chatgpt.com/" },
+  { id: "claude", nom: "Claude", url: "https://claude.ai/new" },
+];
