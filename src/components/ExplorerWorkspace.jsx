@@ -12,7 +12,7 @@ const primary = "inline-flex min-h-10 items-center justify-center gap-2 rounded-
 const outline = "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[#D7E2EE] bg-white px-4 py-2.5 text-sm font-semibold text-[#163252] hover:bg-[#EEF5FF] disabled:opacity-50";
 export const EXPLORER_GRID = "grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4";
 
-export function ExplorerHeader({ tab, onTab, query, onQuery, onSearch, locked=false, onOffers, goal, category, count }) {
+export function ExplorerHeader({ tab, onTab, query, onQuery, onSearch, locked=false, onOffers, goal, category, count, onglets=true }) {
   return <header className="space-y-5">
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div><h1 className="text-[30px] font-extrabold leading-tight tracking-tight text-[#0B1B33] sm:text-[40px]">Bingoo Explorer</h1><p className="mt-1 text-[15px] text-[#52647B]">Trouve ton prochain business.</p></div>
@@ -23,9 +23,9 @@ export function ExplorerHeader({ tab, onTab, query, onQuery, onSearch, locked=fa
       <button className={primary} type="submit">{locked?<Lock size={16}/>:<Search size={16}/>} {locked?"Débloquer":"Rechercher"}</button>
     </form>
     {locked && <p className="-mt-3 text-xs text-[#52647B]">La recherche complète est réservée aux abonnés.</p>}
-    <div className="flex flex-wrap gap-1 border-b border-[#DAE4F0]" role="group" aria-label="Rubriques Explorer">
+    {onglets && <div className="flex flex-wrap gap-1 border-b border-[#DAE4F0]" role="group" aria-label="Rubriques Explorer">
       {TABS.map(([id,label,Icon])=><button type="button" key={id} aria-pressed={tab===id} className={"inline-flex min-h-11 items-center gap-2 border-b-2 px-3 text-sm font-semibold transition sm:px-4 "+(tab===id?"border-[#1765E8] text-[#1765E8]":"border-transparent text-[#52647B] hover:text-[#1765E8]")} onClick={()=>onTab(id)}><Icon size={17}/>{label}</button>)}
-    </div>
+    </div>}
     {tab==="pour_toi" && (goal||category) && <div className="flex flex-wrap items-center gap-2 text-sm text-[#52647B]">{goal&&<span className="rounded-lg border border-[#DDE8F4] bg-white px-3 py-1.5">Objectif : <strong className="text-[#12365E]">{montant(goal)} €/mois</strong></span>}{category&&<span className="rounded-lg border border-[#DDE8F4] bg-white px-3 py-1.5">{category}</span>}</div>}
   </header>;
 }

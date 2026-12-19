@@ -98,7 +98,10 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
   const domaine = court(d?.inspiration?.domaine, 120).toLowerCase();
   if (!domaine && !court(d?.idea, 20)) throw new HttpError(400, "Aucun projet enregistré dans ton parcours.");
 
-  let conception: Conception | null = !refaire && d?.conception?.ecrans?.length ? d.conception : null;
+  // Une conception n'est réutilisée que pour le même projet (même SaaS d'inspiration, même nom) : un nouveau choix dans Explorer en refait une
+  const empreinte = `${domaine}|${nom}`;
+  const memeProjet = d?.conception?.pour === empreinte || (d?.conception?.pour === undefined && !!d?.conception);
+  let conception: Conception | null = !refaire && memeProjet && d?.conception?.ecrans?.length ? d.conception : null;
   if (!conception) {
     const [{ data: saas }, { data: dec }] = await Promise.all([
       domaine ? admin.from("saas").select("nom, domaine, categorie, cible, description, formules, prix_entree_eur, micro, niche").eq("domaine", domaine).maybeSingle() : Promise.resolve({ data: null }),
@@ -125,7 +128,7 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
         { maxTokens: 2600 });
     } catch (e) { console.warn("conception IA indisponible, repli par règles :", (e as Error)?.message); }
     const valide = valider(ia, base);
-    conception = { ...(valide ?? base), source: valide ? "ia" : "regles", at: new Date().toISOString() };
+    conception = { ...(valide ?? base), source: valide ? "ia" : "regles", at: new Date().toISOString(), pour: empreinte } as Conception;
     const profil = { ...(ws.profile as any), onboarding_v1: { ...d, conception } };
     const { error } = await admin.from("workspaces").update({ profile: profil }).eq("id", ws.id);
     if (error) throw new HttpError(503, "Ta conception n'a pas pu être enregistrée. Réessaie.");
