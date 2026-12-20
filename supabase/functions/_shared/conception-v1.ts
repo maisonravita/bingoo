@@ -27,7 +27,7 @@ export type Conception = {
   pages_publiques: { id: string; titre: string; but: string }[];
   donnees: { nom: string; label: string; champs: { nom: string; type: string; valeurs?: string[] }[] }[];
   fonctions_cles: string[]; ameliorations: string[]; hors_v1: string[];
-  fourni_par_bingoo: string[]; source: "ia" | "regles"; at: string;
+  fourni_par_bingoo: string[]; source: "ia" | "regles"; at: string; canaux_origine?: string[];
 };
 
 const slug = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 30) || "ecran";
@@ -156,7 +156,7 @@ export function dossierDepuisConception(c: Conception, nom: string) {
     fonctionnalites: [puces(c.fonctions_cles), "Fourni par Bingoo! (NE PAS coder) :", puces(c.fourni_par_bingoo), "Hors V1 (NE PAS faire) :", puces(c.hors_v1)].join("\n").slice(0, 4000),
     ecrans: [`Famille : ${c.famille}`, "Écrans (le premier est l'accueil) :", ...c.ecrans.map((e) => `- ${e.id} « ${e.titre} » : ${e.but}`), c.pages_publiques.length ? "Pages publiques (sans compte) :" : "", ...c.pages_publiques.map((e) => `- ${e.id} « ${e.titre} » : ${e.but}`), "Données (collections pour creer_saas) :", ...c.donnees.map((d) => `- ${d.nom} (${d.label}) : ${d.champs.map((f) => f.nom + ":" + f.type + (f.valeurs ? "[" + f.valeurs.join("|") + "]" : "")).join(", ")}`)].filter(Boolean).join("\n").slice(0, 4000),
     tarifs: ["Formules (à passer dans formules de creer_saas) :", ...c.formules.map((f) => `- ${f.nom} : ${f.prix} €/mois — ${f.pour}${f.inclus.length ? " (" + f.inclus.join(", ") + ")" : ""}`)].join("\n").slice(0, 4000),
-    differenciation: puces(c.ameliorations).slice(0, 4000),
+    differenciation: [puces(c.ameliorations), ...(c.canaux_origine?.length ? ["Canaux d'acquisition du SaaS d'origine (à prévoir dans la page et le plan) : " + c.canaux_origine.join(", ")] : [])].join("\n").slice(0, 4000),
   };
 }
 
@@ -180,10 +180,13 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
       const max = Number((plaf as any)?.projets ?? 0);
       if (max && (count ?? 0) >= max) throw new HttpError(402, regimeV1(ws) === "free" ? "L'offre gratuite comprend 1 projet et il est déjà utilisé : supprime-le dans « Mes projets » (sur ton bureau), ou passe à Bingoo Pro pour en avoir 2." : `Ton offre comprend ${max} projets et ils sont déjà utilisés : supprime un projet dans « Mes projets » (sur ton bureau), puis reviens ici.`);
     }
-    const [{ data: saas }, { data: dec }] = await Promise.all([
+    const [{ data: saas }, { data: dec }, fiche] = await Promise.all([
       domaine ? admin.from("saas").select("nom, domaine, categorie, cible, description, formules, prix_entree_eur, micro, niche").eq("domaine", domaine).maybeSingle() : Promise.resolve({ data: null }),
       domaine ? admin.from("saas_decortique").select("resultat").eq("domaine", domaine).maybeSingle() : Promise.resolve({ data: null }),
+      // Comment l'original trouve ses clients (canaux relevés) : dans la conception, le dossier et le plan d'acquisition
+      domaine ? admin.rpc("explorer_fiche_v2", { d: domaine }).then((x) => x.data as any, () => null) : Promise.resolve(null),
     ]);
+    const canaux = (Array.isArray(fiche?.canaux) ? fiche.canaux : []).map((x: unknown) => court(x, 60)).filter(Boolean).slice(0, 8);
     const r: any = (dec as any)?.resultat ?? null;
     const base = conceptionParRegles(d, saas, r);
     // Pas encore de relevé des pages publiques : Bingoo le lance (quelques minutes) ; « Proposer une autre conception » en profitera
@@ -191,6 +194,7 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
     const contexte = {
       projet: { nom, objectif_mensuel_eur: d?.goal ?? null, prix_envisage_eur: d?.price ?? null, idee: court(d?.idea, 600) || null, clientele_parcours: court(d?.clientele, 300) || null },
       inspiration: saas ? { nom: (saas as any).nom, categorie: (saas as any).categorie, cible: (saas as any).cible, description: court((saas as any).description, 400), formules: (saas as any).formules ?? null, ce_qu_il_fait: court(d?.inspiration?.fait, 300), pour_qui: court(d?.inspiration?.pour_qui, 300) } : null,
+      canaux_acquisition_origine: canaux,
       releve_pages_publiques: r ? { resume: r.resume ?? null, fonctionnalites: (r.fonctionnalites ?? []).slice(0, 20), parcours: (r.parcours ?? []).slice(0, 8), tarifs: r.tarifs ?? [] } : null,
       fourni_par_bingoo: FOURNI_PAR_BINGOO,
       familles_possibles: Object.fromEntries(Object.entries(FAMILLES).map(([k, f]) => [k, f.quand])),
@@ -208,7 +212,7 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
         { maxTokens: 2600 });
     } catch (e) { console.warn("conception IA indisponible, repli par règles :", (e as Error)?.message); }
     const valide = valider(ia, base);
-    conception = { ...(valide ?? base), source: valide ? "ia" : "regles", at: new Date().toISOString(), pour: empreinte } as Conception;
+    conception = { ...(valide ?? base), source: valide ? "ia" : "regles", at: new Date().toISOString(), pour: empreinte, ...(canaux.length ? { canaux_origine: canaux } : {}) } as Conception;
     const profil = { ...(ws.profile as any), onboarding_v1: { ...d, conception } };
     const { error } = await admin.from("workspaces").update({ profile: profil }).eq("id", ws.id);
     if (error) throw new HttpError(503, "Ta conception n'a pas pu être enregistrée. Réessaie.");

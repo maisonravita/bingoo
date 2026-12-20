@@ -105,17 +105,22 @@ const univers = c => {
   if(/donnee|analytic|data|analyse/.test(cat))return {racines:["Dateli","Clarevi","Mesovia","Indiceli"],pistes:["Rendre les indicateurs faciles à comprendre et à exporter.","Proposer une configuration simple avec un premier résultat rapide."]};
   return {racines:["Nuvéli","Alvori","Veluni","Lumavi"],pistes:["Simplifier le parcours jusqu’au premier résultat utile.","Tester les fonctions essentielles avec la clientèle visée avant d’ajouter des options."]};
 };
+// Nom de marque proposé : deux ou trois syllabes tirées d'un grand choix, selon le SaaS d'origine (domaine + catégorie).
+// Avant, 4 racines par univers donnaient sans cesse les mêmes noms (Veluni…, Alvori…). Jamais le nom ni le domaine de l'original.
+const DEBUTS=["Ka","Lu","No","Vi","Sa","Ri","Te","Mo","Za","Pe","Ny","Or","El","Bi","Cora","Fla","Gri","Ju","Kel","Mi","Pra","Qui","Sol","Tra","Ver","Xa","Yo","Ze","Ala","Bru","Cle","Dra","Fen","Hal","Iva","Lio","Mar","Nao","Oli","Pal","Ro","Sy","Ti","Ul","Wa"];
+const MILIEUX=["","","","li","ra","no","vi","ta","me","so","ri"];
+const FINS=["ra","no","vy","lo","ta","mi","ko","sa","ly","ro","va","ne","zo","ka","lia","nio","ria","sto","via","ban","lux","mo","pi","ter","vo","de","na","on","is","ia","eo","um"];
 export function proposerNomProjet(source) {
   if(!source)return "";
-  const {racines}=univers(source), suffixes=["o","a","is","um","ia","eo","ys","on"];
-  const seed=Array.from(source.domaine||source.nom||"").reduce((n,c)=>(Math.imul(n,31)+c.charCodeAt(0))>>>0,0);
+  const graine=Array.from(String(source.domaine||"")+"|"+String(source.categorie||"")+"|"+String(source.nom||"")).reduce((n,c)=>(Math.imul(n,31)+c.charCodeAt(0))>>>0,7);
   const marque=identite(source.nom), domaine=identite(String(source.domaine||"").split(".")[0]);
-  for(let i=0;i<32;i++){
-    const nom=racines[(seed+i)%racines.length]+suffixes[(Math.floor(seed/racines.length)+Math.floor(i/racines.length))%suffixes.length];
+  for(let i=0;i<48;i++){
+    const h=Math.imul(graine^(i*2654435761),2246822519)>>>0;
+    const nom=DEBUTS[h%DEBUTS.length]+MILIEUX[(h>>>7)%MILIEUX.length]+FINS[(h>>>13)%FINS.length];
     const cle=identite(nom);
-    if(![marque,domaine].some(x=>x.length>=3&&(cle.includes(x)||x.includes(cle))))return nom;
+    if(nom.length>=4&&nom.length<=10&&![marque,domaine].some(x=>x.length>=3&&(cle.includes(x)||x.includes(cle))))return nom.charAt(0)+nom.slice(1).toLowerCase();
   }
-  return "Projet "+(seed%10000).toString().padStart(4,"0");
+  return "Projet "+(graine%10000).toString().padStart(4,"0");
 }
 export function pistesProjet(source) {
   if(!source)return [];

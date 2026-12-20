@@ -292,6 +292,7 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
         {conception.pages_publiques?.length > 0 && <Bloc titre="Pages publiques, sans compte" items={conception.pages_publiques.map((e) => `${e.titre} : ${e.but}`)}/>}
         {conception.donnees?.length > 0 && <Bloc titre="Données" items={conception.donnees.map((c) => `${c.label} : ${c.champs.map((x) => x.nom.replace(/_/g, " ")).join(", ")}`)}/>}
         {conception.ameliorations?.length > 0 && <Bloc titre="Faire mieux que l'existant" items={conception.ameliorations}/>}
+        {conception.canaux_origine?.length > 0 && <Bloc titre="Où l'original trouve ses clients" items={conception.canaux_origine}/>}
         <Bloc titre="Déjà fourni par Bingoo" items={conception.fourni_par_bingoo}/>
         {conception.hors_v1?.length > 0 && <Bloc titre="Pas dans la V1" items={conception.hors_v1}/>}
       </div>}
