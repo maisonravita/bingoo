@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { fn, supabase } from "./supabase";
 
 export const WsCtx = createContext(null);
@@ -40,7 +40,11 @@ export function WsProvider({ children }) {
   // Un espace mémorisé encore vide ne masque jamais un espace au parcours terminé
   const ws = memorise?.onboarded ? memorise : parDefaut?.onboarded ? parDefaut : memorise ?? parDefaut;
   const select = (id) => { setCurrent(id); write(id); };
-  const create = async (name, website) => {
+  // Plusieurs écrans peuvent demander l'espace en même temps juste après l'inscription : un seul appel part
+  // (le serveur rend aussi l'espace créé il y a moins de 2 minutes, au lieu d'en créer un autre)
+  const enCours = useRef(null);
+  const create = (name, website) => (enCours.current ??= creer(name, website).finally(() => { enCours.current = null; }));
+  const creer = async (name, website) => {
     const { data, error } = await supabase.rpc("create_workspace", { p_name: name ?? "", p_website: website ?? "" });
     if (error) throw new Error(error.message);
     // Arrivé par un lien de parrainage : on le rattache au parrain (une seule fois, vérifié côté serveur)
