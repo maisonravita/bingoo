@@ -200,6 +200,7 @@ export function auditSecurite(spec: any) {
 }
 
 // ---------------------------------------------------------------- Chiffres
+const vis30Brut = (vis: any[] | null) => (vis ?? []).filter((v: any) => v.jour >= new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10));
 export async function appChiffres(appId: string) {
   const { data: app } = await admin.from("saas_apps").select("spec, paiement").eq("id", appId).single();
   const { data: us } = await admin.from("saas_app_users").select("email, at, abonnement").eq("app_id", appId).not("email", "like", "demo-%@demo.local").limit(10000);
@@ -207,15 +208,27 @@ export async function appChiffres(appId: string) {
   const abonnes = (us ?? []).filter((u: any) => ["active", "past_due"].includes(u.abonnement?.statut));
   const essaiJours = Number((app?.paiement as any)?.essai_jours ?? 14);
   const essais = (us ?? []).filter((u: any) => !["active", "past_due"].includes(u.abonnement?.statut) && Date.now() - new Date(u.at).getTime() < essaiJours * 864e5).length;
-  const { data: vis } = await admin.from("saas_app_visites").select("jour, source, vues").eq("app_id", appId).gte("jour", new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10));
+  const { data: vis } = await admin.from("saas_app_visites").select("jour, source, vues").eq("app_id", appId).gte("jour", new Date(Date.now() - 42 * 864e5).toISOString().slice(0, 10));
   // Visites jour par jour (30 jours, jours sans visite compris) et d'où viennent les visiteurs
   const parJour: Record<string, number> = {}, parSource: Record<string, number> = {};
-  for (const v of vis ?? []) { parJour[v.jour] = (parJour[v.jour] ?? 0) + Number(v.vues ?? 0); parSource[v.source ?? "direct"] = (parSource[v.source ?? "direct"] ?? 0) + Number(v.vues ?? 0); }
+  for (const v of vis30Brut(vis)) { parJour[v.jour] = (parJour[v.jour] ?? 0) + Number(v.vues ?? 0); parSource[v.source ?? "direct"] = (parSource[v.source ?? "direct"] ?? 0) + Number(v.vues ?? 0); }
   const jours = Array.from({ length: 30 }, (_, i) => { const j = new Date(Date.now() - (29 - i) * 864e5).toISOString().slice(0, 10); return { jour: j, vues: parJour[j] ?? 0 }; });
+  // Semaine par semaine (6 semaines, la plus récente en dernier) : visiteurs, inscriptions, premiers paiements
+  const semaines = Array.from({ length: 6 }, (_, i) => {
+    const fin = Date.now() - (5 - i) * 7 * 864e5, debut = fin - 7 * 864e5;
+    const dans = (t: unknown) => { const x = new Date(String(t ?? "")).getTime(); return x >= debut && x < fin; };
+    return {
+      debut: new Date(debut).toISOString().slice(0, 10),
+      visiteurs: (vis ?? []).filter((v: any) => dans(v.jour + "T12:00:00Z")).reduce((a: number, v: any) => a + Number(v.vues ?? 0), 0),
+      inscriptions: (us ?? []).filter((u: any) => dans(u.at)).length,
+      paiements: (us ?? []).filter((u: any) => u.abonnement?.depuis && dans(u.abonnement.depuis) && ["active", "past_due", "trialing"].includes(u.abonnement?.statut)).length,
+    };
+  });
+  const vis30 = (vis ?? []).filter((v: any) => v.jour >= new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10));
   return {
-    jours, sources: Object.entries(parSource).map(([source, vues]) => ({ source, vues })).sort((a, b) => b.vues - a.vues).slice(0, 6),
+    semaines, jours, sources: Object.entries(parSource).map(([source, vues]) => ({ source, vues })).sort((a, b) => b.vues - a.vues).slice(0, 6),
     securite: auditSecurite(app?.spec),
-    visites_30j: (vis ?? []).reduce((a: number, v: any) => a + Number(v.vues ?? 0), 0),
+    visites_30j: vis30.reduce((a: number, v: any) => a + Number(v.vues ?? 0), 0),
     essais,
     comptes: (us ?? []).length,
     nouveaux_7j: (us ?? []).filter((u: any) => Date.now() - new Date(u.at).getTime() < 7 * 864e5).length,
@@ -510,7 +523,7 @@ export async function appStripeSync(appId: string) {
     if (!s) continue;
     const it = s.items?.data?.[0]?.price;
     const montant = it?.unit_amount != null ? Math.round((it.unit_amount / 100) * (it.recurring?.interval === "year" ? 1 / 12 : 1) * 100) / 100 : null;
-    await admin.from("saas_app_users").update({ verifie_at: maintenant, abonnement: { statut: s.status, formule: s.metadata?.formule ?? null, montant, fin_periode: s.current_period_end ? new Date(s.current_period_end * 1000).toISOString() : null, annule: !!s.cancel_at_period_end } }).eq("id", u.id);
+    await admin.from("saas_app_users").update({ verifie_at: maintenant, abonnement: { statut: s.status, formule: s.metadata?.formule ?? null, montant, fin_periode: s.current_period_end ? new Date(s.current_period_end * 1000).toISOString() : null, annule: !!s.cancel_at_period_end, depuis: s.start_date ? new Date(s.start_date * 1000).toISOString() : null } }).eq("id", u.id);
   }
   await admin.from("saas_apps").update({ stripe_sync_at: maintenant }).eq("id", appId);
   return { synchro: true, abonnements: subs.length };

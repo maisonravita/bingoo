@@ -123,6 +123,16 @@ function Chiffres({ app, reglage }) {
       <div className="mt-3 flex h-24 items-end gap-[3px]" aria-label="Visites par jour">{(c.jours ?? []).map((j) => <div key={j.jour} title={`${j.jour} : ${j.vues}`} className="flex-1 rounded-t bg-[#1765E8]" style={{ height: `${Math.max(2, (j.vues / max) * 100)}%`, opacity: j.vues ? 1 : 0.2 }}/>)}</div>
       {!!c.sources?.length && <p className="mt-3 text-[13px] text-[#52647B]">D'où viennent tes visiteurs : {c.sources.map((s) => `${s.source} (${s.vues})`).join(" · ")}</p>}
     </div>
+    {!!c.semaines?.length && <div className="mt-3 overflow-x-auto rounded-xl bg-white p-4">
+      <p className="text-[14px] font-semibold text-[#26476F]">Semaine par semaine</p>
+      <p className="text-[13px] text-[#7A8AA0]">Compare avec ton calendrier de tests : quel message a fait venir le plus d'inscrits ?</p>
+      <table className="mt-3 w-full min-w-[420px] text-left text-[14px]">
+        <thead><tr className="text-[12px] uppercase tracking-wide text-[#7A8AA0]"><th className="py-1.5 font-semibold">Semaine du</th><th className="py-1.5 font-semibold">Visiteurs</th><th className="py-1.5 font-semibold">Inscriptions</th><th className="py-1.5 font-semibold">Paiements</th><th className="py-1.5 font-semibold">Visiteurs → inscrits</th></tr></thead>
+        <tbody>{c.semaines.map((w, i) => <tr key={w.debut} className={`border-t border-[#EEF2F7] ${i === c.semaines.length - 1 ? "font-semibold text-[#0B1B33]" : "text-[#26476F]"}`}>
+          <td className="py-2">{new Date(w.debut + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</td><td className="py-2">{w.visiteurs}</td><td className="py-2">{w.inscriptions}</td><td className="py-2">{w.paiements}</td>
+          <td className="py-2">{w.visiteurs ? `${(Math.round((w.inscriptions / w.visiteurs) * 1000) / 10).toLocaleString("fr-FR")} %` : "—"}</td></tr>)}</tbody>
+      </table>
+    </div>}
   </div>;
 }
 

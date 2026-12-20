@@ -136,7 +136,7 @@ async function rafraichir(admin: SupabaseClient, app: any, u: any, force = false
     try {
       const d = await stripe(key, "payment_intents", { customer: u.stripe_customer, limit: "20" }, "GET");
       const pi = ((d.data ?? []) as any[]).find((x) => x.status === "succeeded" && x.metadata?.app === app.slug);
-      const abonnement = pi ? { statut: "active", formule: pi.metadata?.formule ?? null, montant: pi.amount_received / 100, unique: true, fin_periode: null, annule: false } : u.abonnement ?? null;
+      const abonnement = pi ? { statut: "active", formule: pi.metadata?.formule ?? null, montant: pi.amount_received / 100, unique: true, fin_periode: null, annule: false, depuis: pi.created ? new Date(pi.created * 1000).toISOString() : null } : u.abonnement ?? null;
       await admin.from("saas_app_users").update({ abonnement, verifie_at: new Date().toISOString() }).eq("id", u.id);
       await premierPaiement(app, u, abonnement);
       return { ...u, abonnement };
@@ -148,7 +148,7 @@ async function rafraichir(admin: SupabaseClient, app: any, u: any, force = false
     const s = subs.find((x) => ACTIF.includes(x.status)) ?? subs[0];
     const it = s?.items?.data?.[0]?.price;
     const montant = it?.unit_amount != null ? (it.unit_amount / 100) * (it.recurring?.interval === "year" ? 1 / 12 : 1) : null;
-    const abonnement = s ? { statut: s.status, formule: s.metadata?.formule ?? null, montant, fin_periode: s.current_period_end ? new Date(s.current_period_end * 1000).toISOString() : null, annule: !!s.cancel_at_period_end } : null;
+    const abonnement = s ? { statut: s.status, formule: s.metadata?.formule ?? null, montant, fin_periode: s.current_period_end ? new Date(s.current_period_end * 1000).toISOString() : null, annule: !!s.cancel_at_period_end, depuis: s.start_date ? new Date(s.start_date * 1000).toISOString() : null } : null;
     await admin.from("saas_app_users").update({ abonnement, verifie_at: new Date().toISOString() }).eq("id", u.id);
     await premierPaiement(app, u, abonnement);
     return { ...u, abonnement };
