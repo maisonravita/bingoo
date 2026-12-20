@@ -102,7 +102,7 @@ export async function rendreAvatar(wsId: string, id: string) {
   if (!avatar || !voix) throw new HttpError(503, "Le service d'avatar n'a pas répondu. Réessaie dans un instant.");
   const texte = String((v.script as Record<string, unknown>)?.texte_complet ?? "").slice(0, 1400);
   const r = await fetch("https://api.heygen.com/v3/videos", { method: "POST", headers: h, body: JSON.stringify({
-    type: "avatar", avatar_id: avatar, script: texte, voice_id: voix, aspect_ratio: "9:16", resolution: "720p",
+    type: "avatar", avatar_id: avatar, script: texte, voice_id: voix, aspect_ratio: "9:16", resolution: moteur ? "1080p" : "720p",
     ...(moteur ? { engine: { type: moteur } } : {}),
     title: String((v.script as Record<string, unknown>)?.titre ?? "UGC").slice(0, 80),
   }) });
