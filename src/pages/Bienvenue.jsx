@@ -133,7 +133,7 @@ function PlanCards({ onChoose, busy, selected, status, paid }) {
       </article>)}
     </div>
     {status && <p className="v1-status" role="status">{status}</p>}
-    <p className="v7-source-note">Découverte gratuite : deux SaaS personnalisés et jusqu’à cinq tendances. Les vidéos incluses durent jusqu’à 15 secondes ; 30 secondes UGC comptent pour deux vidéos. Les crédits IA et l’hébergement sont plafonnés. Aucun paiement en mode test.</p>
+    <p className="v7-source-note">Offre gratuite : Explorer en accès limité, construction gratuite et aperçu de ton SaaS ; tu ne paies que pour le mettre en ligne.</p>
   </>;
 }
 function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoosePlan }) {
@@ -334,7 +334,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
               <h2>Deux façons de construire ton SaaS</h2>
               <div className="v1-comparison">
                 <div className="v1-locked"><span className="v7-badge"><Code size={22}/></span><div><strong>Bingoo Pro · 9,99 € / mois</strong><small>Construis ton produit avec ChatGPT ou Claude à partir de ton dossier de lancement.</small></div></div>
-                <div className="v1-locked"><span className="v7-badge"><Rocket size={22}/></span><div><strong>Bingoo Build · 24,99 € / mois</strong><small>Confie la construction de ton produit à Bingoo, selon les fonctionnalités disponibles de l’offre.</small></div></div>
+                <div className="v1-locked"><span className="v7-badge"><Rocket size={22}/></span><div><strong>Bingoo Build · 34,99 € / mois</strong><small>Confie la construction de ton produit à Bingoo, selon les fonctionnalités disponibles de l’offre.</small></div></div>
               </div>
             </div></div>
             <div className="v1-dossier v1-project-summary"><div><h2>Ce que Bingoo prépare pour ton projet</h2>{[

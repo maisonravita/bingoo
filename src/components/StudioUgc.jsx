@@ -81,7 +81,7 @@ export default function StudioUgc({ workspaceId, regime, onOffres }) {
 
   return <section className="space-y-4 text-[#10243E]">
     <div className="rounded-2xl bg-[#0E2546] p-6 text-white sm:p-7">
-      <p className="text-[12px] font-semibold uppercase tracking-wider text-[#9CC3FF]">Bingoo Studio</p>
+      <p className="text-[12px] font-semibold uppercase tracking-wider text-[#9CC3FF]">Studio UGC</p>
       <h1 className="mt-1 text-[28px] font-bold tracking-tight sm:text-[34px]">Vidéos UGC</h1>
       <p className="mt-1 max-w-2xl text-[15px] leading-relaxed text-[#D6E6FF]">Une personne face caméra raconte un vrai problème et montre comment ton SaaS le règle. Bingoo écrit le script plan par plan, à partir de ton offre et des pubs qui marchent dans ton marché : tu le tournes avec ton téléphone{etat?.avatar_dispo ? ", ou tu le fais jouer par un avatar" : ""}.</p>
       {regime === "build" && etat && <p className="mt-4 inline-flex rounded-full bg-white/10 px-3 py-1 text-[13px]">{etat.ce_mois} / {etat.max} vidéos UGC ce mois-ci</p>}

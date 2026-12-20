@@ -15,12 +15,10 @@ export const STRATEGIES = [
 ];
 // Offres V1 à venir : le catalogue commercial affiché ne définit pas les droits serveur.
 export const OFFRES_V1 = [
-  { key: "bingoo_pro", label: "Bingoo Pro", price: 9.99, methode: "Construis avec ton IA connectée", cta: "Choisir Pro",
-    points: ["50 fiches détaillées / mois", "10 rapports / mois", "30 publicités / mois (5 par SaaS)", "2 projets actifs · 1 hébergé par Bingoo", "Dossier de lancement et optimisation de ton idée", "Connecteur Bingoo pour ChatGPT ou Claude", "Construction avec ton IA, directement dans Bingoo", "1 SaaS hébergé par Bingoo"] },
-  { key: "bingoo_build", label: "Bingoo Build", price: 24.99, methode: "Confie la construction à Bingoo", cta: "Choisir Build", recommended: true,
-    points: ["200 fiches détaillées / mois", "50 rapports / mois", "150 publicités / mois", "4 projets actifs · 3 hébergés par Bingoo", "Dossier, optimisation et connexion IA", "Construction et modifications par Bingoo (crédits IA)", "Import ZIP, publication et hébergement intégré (en préparation)", "4 vidéos UGC / mois (scripts + avatar)"]  },
-  { key: "bingoo_studio", label: "Bingoo Studio", price: 49.99, methode: "Construis et lance tes pubs UGC", cta: "Choisir Studio",
-    points: ["500 fiches détaillées / mois", "100 rapports / mois", "500 publicités / mois", "8 projets actifs · 6 hébergés par Bingoo", "Tous les outils de construction Build", "Construction et modifications (crédits IA)", "Import ZIP, publication et hébergement intégré (en préparation)", "12 vidéos UGC / mois (scripts + avatar)"]  }
+  { key: "bingoo_pro", label: "Bingoo Pro", price: 9.99, methode: "Construis ton SaaS avec ta propre IA", cta: "Choisir Pro",
+    points: ["Explorer complet (50 fiches, 10 rapports, 30 pubs / mois)", "Analyse concurrentielle du SaaS choisi", "Connecteur MCP pour Claude et ChatGPT", "Construction avec ton IA, directement dans Bingoo", "Tests automatisés avant chaque mise en ligne", "1 SaaS hébergé", "Paiements sur ton propre compte Stripe"] },
+  { key: "bingoo_build", label: "Bingoo Build", price: 34.99, methode: "Bingoo construit ton SaaS à ta place", cta: "Choisir Build", recommended: true,
+    points: ["Tout Bingoo Pro, avec un Explorer élargi (200 fiches, 50 rapports, 150 pubs / mois)", "Construction automatisée par Bingoo", "Import ZIP et reconstruction", "Page de présentation sur mesure", "Tests et corrections automatisés", "3 SaaS hébergés", "Studio UGC : 4 vidéos avec avatar par mois"] }
 ];
 // Les fiches du catalogue reprennent souvent le texte d'origine du SaaS, en anglais : on le signale au lieu de le présenter comme une analyse.
 const MOTS_EN=/\b(the|your|you|and|with|for|that|tired|build|get|our|from|into|without|instantly|easily|free|of|through|to|is|are|all|more|any|this|it)\b/gi;

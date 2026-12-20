@@ -427,7 +427,7 @@
 
 /* Grille des trois offres : Build au centre, mêmes dimensions et CTA alignés. */
 .v1-onboarding .v1-plans-page{max-width:1240px!important}
-.v1-plans{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.v1-plans{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;max-width:900px;margin-inline:auto}
 .v1-plan-icons{justify-content:space-between}
 .v1-plan-recommended{font-size:12px;line-height:1.2;font-weight:700;color:#e3efff;background:#284e80;padding:6px 10px;border-radius:20px;white-space:nowrap}
 .v1-plan-studio{border-color:#a9c8ef}
@@ -491,3 +491,4 @@
 .v1-side-menu button:hover{background:#f1f5fb}
 .v1-panneau{min-width:0;background:#fff;border-radius:24px;padding:clamp(18px,2.6vw,40px);box-shadow:0 20px 60px rgba(0,0,0,.25)}
 @media(max-width:767px){.v1-workspace-ciel .v1-bureau{grid-template-columns:minmax(0,1fr);padding:10px;gap:10px}.v1-side{position:static;height:auto;margin:0;padding:8px 4px}.v1-side-logo{padding:4px 8px 12px}.v1-side-bas{margin-top:8px}.v1-workspace-ciel .v1-side .v1-bureau-nav{grid-template-columns:repeat(2,minmax(0,1fr))}.v1-panneau{border-radius:18px;padding:14px}}
+.bingoo-night-page .v1-free-link{color:#CFE0F5}
