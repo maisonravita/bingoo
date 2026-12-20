@@ -5,9 +5,9 @@ import { normaliserBrouillon } from "../lib/onboardingV1.js";
 import { fn, supabase } from "../lib/supabase";
 import MonSaasV1 from "./MonSaasV1.jsx";
 import PremiersClientsV1 from "./PremiersClientsV1.jsx";
-import { DEMANDE_TEST_CONNEXION, copierEtOuvrir, demandeCorrection } from "../lib/presse.js";
+import { DEMANDE_TEST_CONNEXION } from "../lib/presse.js";
 import ApercuSaasV1 from "./ApercuSaasV1.jsx";
-import { etatVerif } from "../lib/verifRobot.js";
+import VerifRobot from "./VerifRobot.jsx";
 
 const fr = (n) => new Intl.NumberFormat("fr-FR").format(n);
 // www : bingoo.fr redirige, et une redirection casse les requêtes POST des IA
@@ -31,21 +31,6 @@ async function copier(texte) {
 
 // Ce que le robot de Bingoo! a trouvé en ouvrant chaque écran de la version en ligne (saas_apps.verif), et la demande
 // de correction à envoyer à l'IA du membre (elle lit le détail avec voir_saas, puis corrige avec ecrire_ecran)
-function VerifRobot({ app, nom }) {
-  const { etat, a_corriger } = etatVerif(app);
-  const [copie, setCopie] = useState(null);
-  if (etat === "attente") return <p className="mt-3 flex items-center gap-2 rounded-xl bg-[#F5F9FF] px-4 py-3 text-[14px] text-[#26476F]"><Loader2 size={15} className="animate-spin"/> Le robot de Bingoo ouvre chaque écran pour vérifier qu'il marche (moins de 10 minutes).</p>;
-  if (etat === "ok") return <p className="mt-3 flex items-center gap-2 rounded-xl bg-[#EAF7EF] px-4 py-3 text-[14px] font-semibold text-[#167A3E]"><Check size={16}/> Vérifié : tous les écrans s'ouvrent sans erreur.</p>;
-  const corriger = async (ia) => setCopie(await copierEtOuvrir(demandeCorrection(nom, app.id), ia.url) ? ia.nom : "echec");
-  return <div className="mt-3 rounded-xl border border-[#F3C9C2] bg-[#FFF5F3] p-4">
-    <p className="text-[15px] font-bold text-[#A3321F]">{a_corriger.length} écran{a_corriger.length > 1 ? "s" : ""} à corriger</p>
-    <ul className="mt-2 space-y-1.5 text-[14px] text-[#5B2A22]">{a_corriger.map((x) => <li key={x.id}><strong>{x.titre}</strong>{x.probleme ? ` : ${String(x.probleme).slice(0, 160)}` : ""}</li>)}</ul>
-    <p className="mt-3 text-[14px] text-[#5B2A22]">Bingoo copie la demande de correction et ouvre ton IA : colle et envoie.</p>
-    <div className="mt-2 flex flex-wrap gap-2">{IA_CONSTRUCTION.map((ia) => <button key={ia.id} onClick={() => corriger(ia)} className="inline-flex items-center gap-2 rounded-xl bg-[#A3321F] px-4 py-2.5 text-[14px] font-semibold text-white">Corriger avec {ia.nom} <ExternalLink size={14}/></button>)}</div>
-    {copie && <p className="mt-2 text-[13px] text-[#5B2A22]">{copie === "echec" ? "La copie n'a pas marché : demande à ton IA « Corrige les écrans signalés par le robot de Bingoo! sur mon SaaS »." : `Demande copiée : colle-la dans ${copie}.`}</p>}
-  </div>;
-}
-
 // Offre gratuite : le SaaS est construit et visible par son créateur ; la mise en ligne passe par Bingoo Pro
 function MettreEnLigne({ nom, onOffres }) {
   return <div className="mt-4 rounded-xl bg-[#0E2546] p-5 text-white">
