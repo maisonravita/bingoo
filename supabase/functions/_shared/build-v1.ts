@@ -31,9 +31,10 @@ Règles propres à Bingoo Build :
 ${texte}`;
 }
 
-function demandeInitiale(dossierId: string | null, nom: string, correction: string | null) {
-  if (correction) return `Le SaaS « ${nom} » est déjà en ligne. Ouvre-le avec mes_saas puis voir_saas, et corrige ce que le robot de vérification signale${correction === "robot" ? "" : ` ainsi que ceci : ${correction}`}. Réécris les écrans concernés avec ecrire_ecran. Ne change rien d'autre.`;
-  return `Ouvre le dossier ${dossierId} (ouvrir_dossier). Construis « ${nom} » tel que conçu : creer_saas avec ce dossier_id (ses collections, ses écrans, ses pages publiques, ses formules), puis ecrire_ecran pour chaque écran et chaque page publique jusqu'à la mise en ligne.`;
+function demandeInitiale(dossierId: string | null, nom: string, correction: string | null, offre = "") {
+  const sienne = offre ? `\nL'OFFRE DU MEMBRE, avec ses mots (prioritaire : si la conception du dossier la contredit, c'est son offre qui compte ; adapte écrans, textes, formules et prix pour la respecter, et note chaque adaptation avec noter_decision) : « ${offre} »` : "";
+  if (correction) return `Le SaaS « ${nom} » est déjà en ligne. Ouvre-le avec mes_saas puis voir_saas, et corrige ce que le robot de vérification signale${correction === "robot" ? "" : ` ainsi que ceci : ${correction}`}. Réécris les écrans concernés avec ecrire_ecran. Ne change rien d'autre.${sienne}`;
+  return `Ouvre le dossier ${dossierId} (ouvrir_dossier). Construis « ${nom} » tel que conçu : creer_saas avec ce dossier_id (ses collections, ses écrans, ses pages publiques, ses formules), puis ecrire_ecran pour chaque écran et chaque page publique jusqu'à la mise en ligne.${sienne}`;
 }
 
 // Garde la conversation légère : le code des écrans déjà enregistrés et les longues réponses d'outils anciennes sont résumés
@@ -63,7 +64,7 @@ export async function lancerBuild(ws: any, b: any) {
   const correction = typeof b.correction === "string" && b.correction.trim() ? b.correction.trim().slice(0, 600) : null;
   const dossierId = typeof b.dossier_id === "string" && b.dossier_id ? b.dossier_id.slice(0, 80) : null;
   if (!correction && !dossierId) throw new HttpError(400, "Ta conception n'est pas encore prête : attends qu'elle s'affiche à l'étape 1.");
-  const messages: Msg[] = [{ role: "user", content: demandeInitiale(dossierId, nom, correction) }];
+  const messages: Msg[] = [{ role: "user", content: demandeInitiale(dossierId, nom, correction, String(d.offre ?? "").slice(0, 1500)) }];
   const { data: job, error } = await admin.from("build_v1_jobs").insert({ workspace_id: ws.id, dossier_id: dossierId, messages, etape: correction ? "Correction de ton SaaS" : "Lecture de ta conception" }).select("id").single();
   if (error) throw new HttpError(500, error.message);
   await admin.from("activity").insert({ workspace_id: ws.id, kind: "build_v1", summary: correction ? `Bingoo corrige « ${nom} »` : `Bingoo construit « ${nom} »` }).then(() => null, () => null);

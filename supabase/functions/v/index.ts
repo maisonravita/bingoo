@@ -256,6 +256,14 @@ Deno.serve(wrap(async (req) => {
     // Pro / Build : Bingoo! tranche la conception du SaaS avant que le membre parle à son IA
     const { ws } = await requireMember(req, b.workspace_id);
     const { conceptionV1 } = await import("../_shared/conception-v1.ts");
+    // L'offre écrite par le membre (ce qu'il vend, à qui, à quel prix) : enregistrée dans son parcours, suivie à la construction
+    if (typeof b.offre === "string") {
+      const offre = b.offre.replace(/\s+/g, " ").trim().slice(0, 1500);
+      const profil = { ...(ws.profile as any ?? {}), onboarding_v1: { ...((ws.profile as any)?.onboarding_v1 ?? {}), offre } };
+      const { error } = await admin.from("workspaces").update({ profile: profil }).eq("id", ws.id);
+      if (error) throw new HttpError(503, "Ton offre n'a pas pu être enregistrée. Réessaie.");
+      return json({ offre });
+    }
     return json(await conceptionV1(ws, b.refaire === true));
   }
   if (name === "onboarding-mini") {

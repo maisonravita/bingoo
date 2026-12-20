@@ -158,6 +158,8 @@ export function normaliserBrouillon(raw = {}) {
     inspiration, miniAnalyse,
     clientele: inspiration?.pour_qui||text(raw.clientele,180)||miniAnalyse?.clientele||"",
     difference: text(raw.difference,280),
+    // L'offre du membre, avec ses mots (ce qu'il vend, à qui, à quel prix, ce que son SaaS doit faire) : Bingoo et son IA la suivent
+    offre: text(raw.offre,1500),
     selectedPlan: OFFRES_V1.some(x => x.key === raw.selectedPlan) ? raw.selectedPlan : null,
   };
 }
