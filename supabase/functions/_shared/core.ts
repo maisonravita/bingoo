@@ -519,10 +519,10 @@ export async function aiGuard() {
   }
   // Bingoo V1 : les fonctions IA de Pro et Build suivent les droits V1 (bingoo_v1_plan), pas les anciennes formules
   // Bingoo Build : la construction par Bingoo (droits V1 « build »), qui ne doit pas s'arrêter à mi-chemin
-  if (ctx.feature === "build/v1") {
+  if (ctx.feature === "build/v1" || ctx.feature === "studio/ugc") {
     const { data: regime, error: e } = await admin.rpc("bingoo_v1_plan", { p_ws: ws });
     if (e) throw new HttpError(503, "Abonnement indisponible.");
-    if (regime !== "build") throw new HttpError(402, "La construction par Bingoo est comprise dans Bingoo Build.");
+    if (regime !== "build") throw new HttpError(402, ctx.feature === "studio/ugc" ? "Les vidéos UGC sont comprises dans Bingoo Build." : "La construction par Bingoo est comprise dans Bingoo Build.");
     return;
   }
   const v1Payant = /^(build\/conception|onboarding\/amplifier)$/.test(String(ctx.feature ?? ""));

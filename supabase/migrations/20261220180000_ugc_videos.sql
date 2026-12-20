@@ -1,0 +1,2 @@
+-- Appliquée via MCP le 20 déc. 2026 : table ugc_videos (Bingoo Studio, vidéos UGC de Build : script, rendu avatar HeyGen).
+-- Voir l'historique des migrations Supabase pour le texte exact.

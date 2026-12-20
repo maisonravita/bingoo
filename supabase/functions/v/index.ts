@@ -243,6 +243,16 @@ Deno.serve(wrap(async (req) => {
     if (b.action === "supprimer") return json(await m.supprimerProjet(ws, b.id));
     return json(await m.mesProjets(ws));
   }
+  if (name === "studio-ugc") {
+    // Bingoo Studio : vidéos UGC (scripts à tourner, ou rendu avatar quand le service est branché)
+    const { ws } = await requireMember(req, b.workspace_id);
+    const m = await import("../_shared/studio-ugc.ts");
+    if (regimeV1(ws) !== "build") throw new HttpError(402, "Les vidéos UGC sont comprises dans Bingoo Build.");
+    if (b.action === "script") return json(await m.ecrireScript(ws, b));
+    if (b.action === "avatar") return json(await m.rendreAvatar(ws.id, String(b.id ?? "")));
+    await m.suivreRendus(ws.id).catch(() => null);
+    return json(await m.listerUgc(ws.id));
+  }
   if (name === "import-zip") {
     // Bingoo Build : importer un projet en ZIP, en ligne tel quel ou refait dans Bingoo
     const { ws } = await requireMember(req, b.workspace_id);
