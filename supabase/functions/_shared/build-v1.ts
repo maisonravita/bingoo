@@ -157,10 +157,10 @@ async function tours(jobId: string, wsId: string) {
     const appels = contenu.filter((x) => x.type === "tool_use");
     if (!appels.length) {
       // L'IA a fini de parler : le SaaS est-il en ligne ?
-      const { data: app } = appId ? await admin.from("saas_apps").select("statut").eq("id", appId).maybeSingle() : { data: null };
+      const { data: app } = appId ? await admin.from("saas_apps").select("statut, attente_validation").eq("id", appId).maybeSingle() : { data: null };
       if (app?.statut === "pret" || relances >= 2) {
         const texte = contenu.filter((x) => x.type === "text").map((x) => String(x.text ?? "")).join("\n").trim();
-        await admin.from("build_v1_jobs").update({ statut: app?.statut === "pret" ? "fini" : "erreur", etape: app?.statut === "pret" ? "En ligne" : "Arrêtée", erreur: app?.statut === "pret" ? null : (texte.slice(0, 400) || "La construction s'est arrêtée avant la mise en ligne."), journal: [...journal, { t: Date.now(), fin: texte.slice(0, 800) }], verrou: null, maj: new Date().toISOString() }).eq("id", jobId);
+        await admin.from("build_v1_jobs").update({ statut: app?.statut === "pret" ? "fini" : "erreur", etape: app?.statut === "pret" ? ((app as any).attente_validation ? "Construit et testé : à valider puis publier" : "En ligne") : "Arrêtée", erreur: app?.statut === "pret" ? null : (texte.slice(0, 400) || "La construction s'est arrêtée avant la mise en ligne."), journal: [...journal, { t: Date.now(), fin: texte.slice(0, 800) }], verrou: null, maj: new Date().toISOString() }).eq("id", jobId);
         return { fini: true };
       }
       relances++;
