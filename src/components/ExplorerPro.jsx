@@ -5,6 +5,7 @@ import { copierEtOuvrir, demandeAdapterPub, joursDiffusion } from "../lib/presse
 import CompanyLogo from "./CompanyLogo";
 import QuotaBingoo, { actualiserQuotas } from "./QuotaBingoo";
 import BibliothequesPubs from "./BibliothequesPubs.jsx";
+import ScoreOpportunite from "./ScoreOpportunite.jsx";
 import { REVENUS, paramsRevenu } from "../lib/filtresExplorer.js";
 import { ExplorerHeader, EXPLORER_GRID } from "./ExplorerWorkspace";
 import { fn, supabase } from "../lib/supabase";
@@ -103,7 +104,8 @@ function Courbe({ jours, revenus }) {
 function Fiche({ c, ws, onClose, onCreer, busy, projet }) {
   const [vue, setVue] = useState("fiche");
   const [fiche, setFiche] = useState(null), [rapport, setRapport] = useState(null), [pubs, setPubs] = useState(null);
-  const [erreur, setErreur] = useState(""), [charge, setCharge] = useState("");
+  const [erreur, setErreur] = useState(""), [charge, setCharge] = useState(""), [score, setScore] = useState(null);
+  useEffect(() => { if (c.verifie === false) return; let vivant = true; fn("v/opportunite-v1", { workspace_id: ws.id, domaine: c.domaine }).then((r) => vivant && setScore(r)).catch(() => null); return () => { vivant = false; }; }, [ws.id, c.domaine, c.verifie]);
   useEffect(() => { const k = (e) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
   const appel = useCallback(async (quoi, f) => {
     setCharge(quoi); setErreur("");
@@ -170,6 +172,7 @@ function Fiche({ c, ws, onClose, onCreer, busy, projet }) {
         <Courbe jours={f.jours} revenus={f.revenus}/>
         {Array.isArray(f.captures) && f.captures.length > 0 && <div className="mt-4 grid grid-cols-2 gap-2">{f.captures.slice(0, 4).map((x, i) => { const u = typeof x === "string" ? x : x?.url; return u ? <img key={i} src={u} alt={`Capture ${i + 1} de ${f.nom}`} loading="lazy" className="w-full rounded-lg border border-[#E3E8F0]"/> : null; })}</div>}
         {f.suspect && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Attention : ces revenus présentent une anomalie. Vérifie-les avant de t’en servir.</p>}
+        {score && <div className="mt-4"><ScoreOpportunite score={score}/></div>}
       </>}
 
       {vue === "pubs" && !charge && pubs && (pubs.length ? <div className="mt-2 space-y-3">{pubs.map((p) => <CartePub key={p.ext_id} p={p} projet={projet}/>)}</div>

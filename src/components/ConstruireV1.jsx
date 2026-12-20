@@ -8,6 +8,7 @@ import PremiersClientsV1 from "./PremiersClientsV1.jsx";
 import { DEMANDE_TEST_CONNEXION } from "../lib/presse.js";
 import ApercuSaasV1 from "./ApercuSaasV1.jsx";
 import VerifRobot from "./VerifRobot.jsx";
+import ScoreOpportunite from "./ScoreOpportunite.jsx";
 import ApresMiseEnLigne from "./ApresMiseEnLigne.jsx";
 import ImportZip from "./ImportZip.jsx";
 
@@ -274,6 +275,7 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
 
 
     <Etape {...props(1)} titre="Ta conception" sousTitre={`Qui paie, les formules, les écrans et les données : tout est décidé. En construisant, ${build ? "Bingoo" : "ton IA"} adapte les mots à ton métier et à ton offre.`}>
+      {conception?.opportunite && <ScoreOpportunite score={conception.opportunite}/>}
       <div className="mb-5 rounded-2xl border border-[#BFD6F6] bg-[#F5F9FF] p-4 sm:p-5">
         <label htmlFor="offre-membre" className="text-[15px] font-bold text-[#10243E]">Ton offre, avec tes mots</label>
         <p className="mt-1 text-[13px] leading-relaxed text-[#52647B]">Ce que tu vends, à qui, à quel prix, et ce que ton SaaS doit absolument faire. {build ? "Bingoo la suit en construisant" : "Ton IA la suit en construisant"} : si elle diffère de la conception ci-dessous, c'est ton offre qui compte.</p>

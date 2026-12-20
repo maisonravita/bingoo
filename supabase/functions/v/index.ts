@@ -280,6 +280,12 @@ Deno.serve(wrap(async (req) => {
     if (b.action === "arreter") return json(await m.arreterBuild(ws.id));
     return json(await m.lancerBuild(ws, b));
   }
+  if (name === "opportunite-v1") {
+    // Score d'opportunité d'un SaaS de l'Explorer (sans IA, compte requis)
+    await requireMember(req, b.workspace_id);
+    const { opportuniteDe } = await import("../_shared/conception-v1.ts");
+    return json(await opportuniteDe(String(b.domaine ?? "")));
+  }
   if (name === "publier-v1") {
     // Validation du créateur : son SaaS construit (aperçu privé) passe en ligne
     const { ws } = await requireMember(req, b.workspace_id);

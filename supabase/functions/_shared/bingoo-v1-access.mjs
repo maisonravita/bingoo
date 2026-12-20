@@ -31,7 +31,7 @@ const COMPTE = new Set([
 ]);
 // Construire gratuitement, payer pour mettre en ligne : la conception (par règles, sans IA Bingoo) et « Mes projets »
 // sont ouverts à l'offre gratuite V1 (1 projet, 1 SaaS construit par l'IA du membre, non publié).
-const GRATUIT = new Set(['v/conception-v1','v/projets-v1']);
+const GRATUIT = new Set(['v/conception-v1','v/projets-v1','v/opportunite-v1']);
 const PAYANT = new Set(['v/publier-v1','v/build-v1','v/import-zip','v/studio-ugc','v/onboarding-amplifier','v/premiers-clients-v1','v/explorer-accueil','v/explorer-detail','v/explorer-fiche','v/connecteurs','r/saas-app-reglages']);
 export function autoriseRouteV1(regime, pathname) {
   if (regime === 'legacy') return true;

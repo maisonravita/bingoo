@@ -5,6 +5,7 @@
 import { admin, askJson, setAi, type Workspace } from "./core.ts";
 import { HttpError } from "./http.ts";
 import { regimeV1 } from "./bingoo-v1-access.mjs";
+import { scoreOpportunite } from "./opportunite.mjs";
 import { FAMILLES, familleParDefaut } from "./familles.ts";
 
 const court = (v: unknown, n: number) => typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, n) : "";
@@ -27,7 +28,7 @@ export type Conception = {
   pages_publiques: { id: string; titre: string; but: string }[];
   donnees: { nom: string; label: string; champs: { nom: string; type: string; valeurs?: string[] }[] }[];
   fonctions_cles: string[]; ameliorations: string[]; hors_v1: string[];
-  fourni_par_bingoo: string[]; source: "ia" | "regles"; at: string; canaux_origine?: string[];
+  fourni_par_bingoo: string[]; source: "ia" | "regles"; at: string; canaux_origine?: string[]; opportunite?: unknown;
 };
 
 const slug = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 30) || "ecran";
@@ -147,6 +148,25 @@ function valider(raw: any, base: Omit<Conception, "source" | "at">): Omit<Concep
 
 const puces = (a: string[]) => a.map((x) => "- " + x).join("\n");
 
+/** SaaS de la même catégorie qui encaissent plus de 1 000 $ par mois (revenus vérifiés) : la pression concurrentielle du score. */
+export async function concurrentsDe(categorie: unknown): Promise<number> {
+  if (!categorie) return 0;
+  const { count } = await admin.from("explorer_reussites_v2").select("domaine", { count: "exact", head: true }).eq("categorie", String(categorie)).gte("revenu_30j", 1000);
+  return count ?? 0;
+}
+
+/** Score d'opportunité d'un SaaS de l'Explorer, sans IA (avant même de choisir) */
+export async function opportuniteDe(domaine: string) {
+  const d = court(domaine, 120).toLowerCase();
+  if (!d) throw new HttpError(400, "Domaine manquant.");
+  const [{ data: fiche }, { data: dec }] = await Promise.all([admin.rpc("explorer_fiche_v2", { d }), admin.from("saas_decortique").select("resultat").eq("domaine", d).maybeSingle()]);
+  if (!fiche) throw new HttpError(404, "SaaS introuvable dans l'Explorer.");
+  const f = fiche as any, r = (dec as any)?.resultat;
+  const texte = [f.categorie, f.description, f.fait, r?.resume].filter(Boolean).join(" ");
+  const parDefaut = familleParDefaut(texte);
+  return scoreOpportunite({ fiche: f, famille: parDefaut === "gestion" && DONNEES.test(texte) ? "analyse" : parDefaut, mieux: Array.isArray(r?.plan?.pour_faire_mieux) ? r.plan.pour_faire_mieux : [], concurrents: await concurrentsDe(f.categorie) });
+}
+
 /** Texte du dossier partagé avec l'IA (ouvrir_dossier) : la conception est déjà validée. */
 export function dossierDepuisConception(c: Conception, nom: string) {
   return {
@@ -212,7 +232,9 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
         { maxTokens: 2600 });
     } catch (e) { console.warn("conception IA indisponible, repli par règles :", (e as Error)?.message); }
     const valide = valider(ia, base);
-    conception = { ...(valide ?? base), source: valide ? "ia" : "regles", at: new Date().toISOString(), pour: empreinte, ...(canaux.length ? { canaux_origine: canaux } : {}) } as Conception;
+    const choisie = valide ?? base;
+    const opportunite = fiche ? scoreOpportunite({ fiche, famille: choisie.famille, mieux: Array.isArray(r?.plan?.pour_faire_mieux) ? r.plan.pour_faire_mieux : [], concurrents: await concurrentsDe(fiche?.categorie) }) : null;
+    conception = { ...choisie, source: valide ? "ia" : "regles", at: new Date().toISOString(), pour: empreinte, ...(canaux.length ? { canaux_origine: canaux } : {}), ...(opportunite ? { opportunite } : {}) } as Conception;
     const profil = { ...(ws.profile as any), onboarding_v1: { ...d, conception } };
     const { error } = await admin.from("workspaces").update({ profile: profil }).eq("id", ws.id);
     if (error) throw new HttpError(503, "Ta conception n'a pas pu être enregistrée. Réessaie.");
