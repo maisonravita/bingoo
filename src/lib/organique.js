@@ -1,6 +1,19 @@
 // Contenu organique, étape par étape (« Tes 10 premiers clients »). Chaque étape tient en une idée, avec un exemple à dire ou à faire.
-// `t` : moment (en secondes) de la vidéo d'exemple qui illustre l'étape ; null tant que la vidéo n'est pas posée.
-export const VIDEO_ORGANIQUE = null; // ex. "/videos/organique-exemple.mp4" (format vertical 9:16)
+// L'exemple de vidéo virale n'est pas hébergé par Bingoo : on l'intègre depuis sa plateforme d'origine (lecteur officiel) avec le lien vers l'original.
+// `t` : moment de la vidéo d'exemple qui illustre l'étape (texte affiché, ex. "0:02"), null si non renseigné.
+export const EXEMPLE_ORGANIQUE = null; // ex. { url: "https://www.tiktok.com/@compte/video/123…", auteur: "@compte", vues: "2,4 M de vues" }
+
+// Lecteur officiel de la plateforme d'origine (la vidéo reste hébergée chez elle).
+export function lecteurOrigine(url) {
+  if (!url) return null;
+  let m = url.match(/tiktok\.com\/@[^/]+\/video\/(\d+)/);
+  if (m) return { plateforme: "TikTok", src: `https://www.tiktok.com/embed/v2/${m[1]}` };
+  m = url.match(/youtube\.com\/shorts\/([\w-]{6,})/) || url.match(/youtu\.be\/([\w-]{6,})/);
+  if (m) return { plateforme: "YouTube", src: `https://www.youtube.com/embed/${m[1]}` };
+  m = url.match(/instagram\.com\/(?:reel|p)\/([\w-]+)/);
+  if (m) return { plateforme: "Instagram", src: `https://www.instagram.com/reel/${m[1]}/embed` };
+  return { plateforme: "la plateforme d'origine", src: null };
+}
 export const ETAPES_ORGANIQUE = [
   { titre: "Trouve ton angle", texte: "Pars d'un problème que ta clientèle vit chaque semaine.", exemple: "« Tu passes 2 heures par semaine à relancer tes clients ? »", t: null },
   { titre: "Accroche en 2 secondes", texte: "Dis le problème dès la première phrase, en regardant la caméra.", exemple: "« Arrête de relancer tes clients à la main. »", t: null },
