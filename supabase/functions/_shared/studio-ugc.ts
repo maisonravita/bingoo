@@ -83,11 +83,14 @@ export async function rendreAvatar(wsId: string, id: string) {
   if (v.statut === "rendu_en_cours" || v.statut === "pret") return { statut: v.statut };
   const h = { "X-Api-Key": cle, "content-type": "application/json", accept: "application/json" };
   // API v3 de HeyGen (les routes v2 sont retirées) : un « look » d'avatar en portrait et une voix française
-  let avatar = await secret("heygen_avatar_id"), voix = await secret("heygen_voice_id"), genre = "";
+  let avatar = await secret("heygen_avatar_id"), voix = await secret("heygen_voice_id"), genre = "", moteur = await secret("heygen_engine");
   if (!avatar) {
     const r = await fetch("https://api.heygen.com/v3/avatars/looks?limit=50", { headers: h }).then((x) => x.json()).catch(() => null);
     const looks = (r?.data ?? []).filter((x: Record<string, unknown>) => x.status === "completed");
     const look = looks.find((x: Record<string, unknown>) => x.preferred_orientation === "portrait") ?? looks[0];
+    // Moteur accepté par ce look (Avatar 6 pour les looks récents : environ 1 $ la minute, d'après HeyGen)
+    const moteurs = (look?.supported_api_engines ?? []) as string[];
+    moteur = moteurs.includes("heygen-avatar-6") ? "heygen-avatar-6" : moteurs[0] ?? "";
     avatar = look?.id ?? ""; genre = /^(f|w)/i.test(String(look?.gender ?? "")) ? "female" : look?.gender ? "male" : "";
   }
   if (!voix) {
@@ -100,6 +103,7 @@ export async function rendreAvatar(wsId: string, id: string) {
   const texte = String((v.script as Record<string, unknown>)?.texte_complet ?? "").slice(0, 1400);
   const r = await fetch("https://api.heygen.com/v3/videos", { method: "POST", headers: h, body: JSON.stringify({
     type: "avatar", avatar_id: avatar, script: texte, voice_id: voix, aspect_ratio: "9:16", resolution: "720p",
+    ...(moteur ? { engine: moteur } : {}),
     title: String((v.script as Record<string, unknown>)?.titre ?? "UGC").slice(0, 80),
   }) });
   const j = await r.json().catch(() => ({}));
