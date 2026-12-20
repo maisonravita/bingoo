@@ -101,7 +101,7 @@ function Encaisser({ app, reglage, onChange }) {
   </div>;
 }
 
-function Chiffres({ app, reglage }) {
+export function Chiffres({ app, reglage }) {
   const [c, setC] = useState(null);
   const [err, setErr] = useState("");
   useEffect(() => { let vivant = true; reglage("chiffres").then((r) => vivant && setC(r), (e) => vivant && setErr(e?.message ?? "Chiffres indisponibles")); return () => { vivant = false; }; }, [reglage]);

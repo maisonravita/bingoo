@@ -7,8 +7,8 @@ export const MODULES_BINGOO = [
   { id: "explorer", label: "Bingoo Explorer", icon: "search", Icon: Compass, to: "/explorer/decouvrir", description: "Découvre les SaaS aux revenus vérifiés et trouve ton prochain business.", actif: true },
   { id: "build", label: "Bingoo Build", icon: "rocket", Icon: Rocket, to: "/modules/build", description: "Prépare ton produit, puis construis-le avec ton IA ou laisse Bingoo le construire pour toi (Bingoo Build).", actif: true },
   { id: "studio", label: "Studio UGC", icon: "video", Icon: Video, to: "/modules/studio", description: "Vidéos UGC pour ton SaaS : scripts plan par plan à tourner, ou joués par un avatar (Bingoo Build).", actif: true },
-  { id: "analytics", label: "Bingoo Analytics", icon: "chart", Icon: BarChart3, to: "/modules/analytics", description: "Suis les revenus, les abonnements et la croissance de tes produits au même endroit.", actif: false },
-  { id: "publicite", label: "Bingoo Publicité", icon: "mega", Icon: Megaphone, to: "/modules/publicite", description: "Étudie les publicités disponibles des SaaS pour préparer ta propre stratégie.", actif: true },
+  { id: "analytics", label: "Bingoo Analytics", icon: "chart", Icon: BarChart3, to: "/modules/analytics", description: "Suis les visiteurs, les inscriptions, les paiements et le revenu de tes SaaS au même endroit.", actif: true },
+  { id: "publicite", label: "Bingoo Publicité", icon: "mega", Icon: Megaphone, to: "/modules/publicite", description: "Les publicités des SaaS qui marchent, pour préparer ta propre stratégie.", actif: true },
 ];
 
 export function ModuleBingoo({ module, free = false, onOffers, onExplorer }) {
@@ -33,8 +33,9 @@ export function ModuleBingoo({ module, free = false, onOffers, onExplorer }) {
         <button onClick={onExplorer} className="inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-5 py-3 font-semibold text-white">Choisir mon business <ArrowRight size={17}/></button>
       </div>}
       {module.id === "publicite" && <>
-        <p className="mt-5 text-sm text-[#52647B]">Ouvre une fiche dans Explorer, puis consulte ses publicités. {regime === "pro" ? "5 publicités par SaaS et 30 au total par mois." : regime === "build" ? "150 publicités au total par mois." : ""}</p>
-        <button onClick={onExplorer} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-5 py-3 font-semibold text-white">Choisir un SaaS <ArrowRight size={17}/></button>
+        <p className="mt-5 rounded-xl bg-[#F0F6FE] p-3 text-[14px] leading-relaxed text-[#26476F]"><strong>Bientôt ici : toutes les pubs Meta des SaaS, au même endroit.</strong> Bingoo attend l'ouverture de son accès à la bibliothèque publicitaire de Meta. En attendant, les pubs déjà relevées sont dans Explorer, onglet « Pubs qui marchent ».</p>
+        <p className="mt-3 text-sm text-[#52647B]">Ouvre une fiche dans Explorer, puis consulte ses publicités. {regime === "pro" ? "5 publicités par SaaS et 30 au total par mois." : regime === "build" ? "150 publicités au total par mois." : ""}</p>
+        <button onClick={onExplorer} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-5 py-3 font-semibold text-white">Voir les pubs qui marchent <ArrowRight size={17}/></button>
       </>}
     </>}
   </section>;
