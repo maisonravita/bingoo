@@ -42,6 +42,8 @@ function demandeInitiale(dossierId: string | null, nom: string, correction: stri
 // Garde la conversation légère : le code des écrans déjà enregistrés et les longues réponses d'outils anciennes sont résumés
 function alleger(messages: Msg[]): Msg[] {
   const garde = 4;
+  // Conversations déjà enregistrées : on retire aussi les anciens blocs de réflexion
+  messages = messages.map((m) => m.role === "assistant" && Array.isArray(m.content) ? { ...m, content: m.content.filter((b: Record<string, unknown>) => b.type !== "thinking" && b.type !== "redacted_thinking") } : m);
   return messages.map((m, i) => {
     if (i >= messages.length - garde || !Array.isArray(m.content)) return m;
     return { ...m, content: m.content.map((b: Record<string, unknown>) => {
@@ -146,7 +148,9 @@ async function tours(jobId: string, wsId: string) {
         await admin.from("build_v1_jobs").update({ verrou: new Date(Date.now() + 60_000).toISOString(), erreur: msg.slice(0, 300), maj: new Date().toISOString() }).eq("id", jobId);
         return { pause: msg };
       }
-      messages = [...messages, { role: "assistant", content: reponse!.content }];
+      // Les blocs de réflexion signés ne se renvoient pas dans une conversation allégée (l'API les refuse) : on ne garde que texte et outils
+      const contenu = (reponse!.content ?? []).filter((b: Record<string, unknown>) => b.type !== "thinking" && b.type !== "redacted_thinking");
+      messages = [...messages, { role: "assistant", content: contenu.length ? contenu : [{ type: "text", text: "…" }] }];
       await admin.from("build_v1_jobs").update({ messages, tours: job.tours + 1, erreur: null, verrou: new Date(Date.now() + VERROU_MS).toISOString(), maj: new Date().toISOString() }).eq("id", jobId);
     }
     const contenu = (messages[messages.length - 1].content ?? []) as Record<string, unknown>[];
