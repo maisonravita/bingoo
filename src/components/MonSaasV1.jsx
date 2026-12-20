@@ -33,8 +33,10 @@ export function retourStripe() {
   return m ? m[1] : null;
 }
 
-export default function MonSaasV1({ app, workspaceId, onChange }) {
-  const [onglet, setOnglet] = useState(retourStripe() ? "encaisser" : "encaisser");
+export default function MonSaasV1({ app, workspaceId, onChange, onglet: ongletDemande, onOnglet }) {
+  // Onglet piloté de l'extérieur (liste « Mise en ligne » de l'étape 4), sinon local
+  const [ongletLocal, setOngletLocal] = useState("encaisser");
+  const onglet = ongletDemande ?? ongletLocal, setOnglet = onOnglet ?? setOngletLocal;
   const reglage = useCallback((quoi, extra = {}) => fn("r/saas-app-reglages", { workspace_id: workspaceId, app_id: app.id, quoi, ...extra }), [workspaceId, app.id]);
   return <div className="mt-4 rounded-xl border border-[#E3E8F0] bg-[#F8FAFD]">
     <div className="flex flex-wrap gap-1 border-b border-[#E3E8F0] p-2">

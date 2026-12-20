@@ -8,6 +8,7 @@ import PremiersClientsV1 from "./PremiersClientsV1.jsx";
 import { DEMANDE_TEST_CONNEXION } from "../lib/presse.js";
 import ApercuSaasV1 from "./ApercuSaasV1.jsx";
 import VerifRobot from "./VerifRobot.jsx";
+import ApresMiseEnLigne from "./ApresMiseEnLigne.jsx";
 
 const fr = (n) => new Intl.NumberFormat("fr-FR").format(n);
 // www : bingoo.fr redirige, et une redirection casse les requêtes POST des IA
@@ -45,7 +46,7 @@ function MettreEnLigne({ nom, onOffres }) {
 }
 
 function Etape({ n, titre, sousTitre, children, fait }) {
-  return <section className="rounded-2xl border border-[#E3E8F0] bg-white p-5 sm:p-7">
+  return <section id={`etape-${n}`} className="rounded-2xl border border-[#E3E8F0] bg-white p-5 sm:p-7">
     <div className="flex items-start gap-4">
       <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-[15px] font-bold ${fait ? "bg-[#E6F6EC] text-[#167A3E]" : "bg-[#EAF2FF] text-[#1765E8]"}`}>{fait ? <Check size={18}/> : n}</span>
       <div className="min-w-0 flex-1">
@@ -88,6 +89,9 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime =
   const [secours, setSecours] = useState(false), [copieSecours, setCopieSecours] = useState(false);
   // Étape 4 : les SaaS construits par l'IA du membre, hébergés par Bingoo
   const [saas, setSaas] = useState(null);
+  // Onglet des réglages ouvert par la liste « Ton SaaS est en ligne » (par SaaS), puis défilement jusqu'aux réglages
+  const [onglets, setOnglets] = useState({});
+  const ouvrirOnglet = (id, o) => { setOnglets((x) => ({ ...x, [id]: o })); setTimeout(() => document.getElementById(`reglages-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); };
 
   const chargerCles = useCallback(async () => {
     if (!workspaceId) return;
@@ -116,7 +120,7 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime =
 
   const creerAdresse = async () => {
     setBusyCle(true); setErreurCle("");
-    const { data, error } = await supabase.rpc("saas_api_cle_creer", { ws: workspaceId, p_nom: ia === "chatgpt" ? "ChatGPT" : "Claude" });
+    const { data, error } = await supabase.rpc("saas_api_cle_creer", { ws: workspaceId, p_nom: ia === "chatgpt" ? "ChatGPT" : ia === "lechat" ? "Le Chat" : "Claude" });
     setBusyCle(false);
     if (error || !data) { setErreurCle("L'adresse n'a pas pu être créée. Réessaie dans un instant."); return; }
     setAdresse(`${BASE_MCP}/${data}`); chargerCles();
@@ -195,10 +199,14 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime =
       {erreurDossier && <Message ok={false}>{erreurDossier}</Message>}
     </Etape>
 
-    <Etape n={2} titre="Branche Bingoo à ton IA" sousTitre="Une seule fois : ton ChatGPT ou ton Claude pourra lire ton dossier et construire ton SaaS dans Bingoo, avec ton abonnement existant." fait={aCle && utilisee}>
-      <div className="mb-4 inline-flex rounded-xl bg-[#F1F5FA] p-1">
-        {IAS.filter((x) => ["claude", "chatgpt"].includes(x.id)).map((x) => <button key={x.id} onClick={() => setIa(x.id)} className={`rounded-lg px-4 py-2 text-[14px] font-semibold ${ia === x.id ? "bg-white text-[#10243E] shadow-sm" : "text-[#52647B]"}`}>{x.nom}</button>)}
+    <Etape n={2} titre="Branche Bingoo à ton IA" sousTitre="Une seule fois : ton IA (ChatGPT, Claude ou Le Chat) pourra lire ton dossier et construire ton SaaS dans Bingoo." fait={aCle && utilisee}>
+      <p className="mb-2 text-[14px] font-semibold text-[#26476F]">Quelle IA utilises-tu ?</p>
+      <div className="mb-3 flex flex-wrap gap-2">
+        {IAS.filter((x) => ["claude", "chatgpt", "lechat"].includes(x.id)).map((x) => <button key={x.id} onClick={() => setIa(x.id)} aria-pressed={ia === x.id} className={`rounded-xl border px-4 py-2.5 text-left text-[14px] font-semibold ${ia === x.id ? "border-[#1765E8] bg-[#F5F9FF] text-[#10243E]" : "border-[#D5E3F2] bg-white text-[#52647B]"}`}>
+          {x.nom}<span className="block text-[12px] font-medium text-[#7A8AA0]">{x.id === "lechat" ? "Gratuit, sans abonnement" : x.id === "claude" ? "Offre gratuite : 1 connecteur" : "Offre payante"}</span>
+        </button>)}
       </div>
+      {ia !== "lechat" && <p className="mb-4 rounded-xl bg-[#FFF9E8] px-4 py-2.5 text-[14px] text-[#6B4E00]">Pas d'IA payante, ou ton IA refuse le connecteur ? <button onClick={() => setIa("lechat")} className="font-semibold underline underline-offset-2">Prends Le Chat de Mistral</button> : il accepte Bingoo! gratuitement.</p>}
       {!adresse ? <div className="flex flex-wrap items-center gap-3">
         <button onClick={creerAdresse} disabled={busyCle || !workspaceId} className="inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-5 py-3 font-semibold text-white disabled:opacity-60">
           {busyCle ? <Loader2 size={18} className="animate-spin"/> : <Plug size={18}/>} {aCle ? "Créer une nouvelle adresse" : "Créer mon adresse de connecteur"}
@@ -221,15 +229,15 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime =
         <div className="mt-3 flex flex-wrap gap-2">{IA_CONSTRUCTION.map((x) => <button key={x.id} onClick={() => tester(x)} disabled={test?.etat === "attente"} className="inline-flex items-center gap-2 rounded-xl border border-[#D5E3F2] bg-white px-4 py-2 text-[14px] font-semibold text-[#164781] disabled:opacity-60">Tester avec {x.nom} <ExternalLink size={14}/></button>)}</div>
         {test?.etat === "attente" && <p className="mt-3 flex items-center gap-2 text-[14px] text-[#26476F]"><Loader2 size={15} className="animate-spin"/> {test.copie ? `C'est copié : dans ${test.nom}, active Bingoo! dans les outils, colle et envoie.` : `Dans ${test.nom}, active Bingoo! puis écris : « ${DEMANDE_TEST_CONNEXION} »`} En attente de ton IA…</p>}
         {test?.etat === "ok" && <Message ok>Ton IA voit Bingoo! : le connecteur marche. Tu peux lancer la construction.</Message>}
-        {test?.etat === "rien" && <Message ok={false}>Bingoo n'a rien reçu de ton IA. Vérifie que le connecteur Bingoo! est ajouté avec ton adresse et activé dans les outils de la conversation, puis réessaie. Si ton offre n'accepte pas les connecteurs, utilise le secours de l'étape 3.</Message>}
+        {test?.etat === "rien" && <Message ok={false}>Bingoo n'a rien reçu de ton IA. Vérifie que le connecteur Bingoo! est ajouté avec ton adresse et activé dans les outils de la conversation, puis réessaie. Si ton offre n'accepte pas les connecteurs, prends Le Chat de Mistral (gratuit).</Message>}
       </div>}
-      <p className="mt-3 text-[13px] text-[#7A8AA0]">{ia === "chatgpt" ? "ChatGPT : les connecteurs personnalisés dépendent de ton offre et du mode développeur." : "Claude : les connecteurs personnalisés dépendent de ton offre Claude."} Si ton IA ne le permet pas, utilise le secours de l'étape 3.</p>
+      <p className="mt-3 text-[13px] text-[#7A8AA0]">{ia === "chatgpt" ? "ChatGPT : les connecteurs personnalisés dépendent de ton offre et du mode développeur." : ia === "lechat" ? "Le Chat : les connecteurs personnalisés sont inclus dans l'offre gratuite." : "Claude : l'offre gratuite accepte un connecteur personnalisé."} Si ça bloque, prends Le Chat de Mistral : il est gratuit.</p>
     </Etape>
 
     <Etape n={3} titre="Lance la construction" sousTitre="Bingoo copie ta demande et ouvre ton IA : colle et envoie. En lançant la construction, tu valides la conception de l’étape 1 : ton IA construit ton SaaS écran par écran, sans rien te redemander." fait={!!envoye?.ok}>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-3">
         {IA_CONSTRUCTION.map((x) => <button key={x.id} onClick={() => lancer(x)} disabled={!demande} className="flex items-center justify-between gap-3 rounded-xl bg-[#1765E8] px-5 py-4 text-left font-semibold text-white hover:bg-[#1257cc] disabled:opacity-60">
-          <span><span className="block text-[17px]">Construire avec {x.nom}</span><span className="block text-[13px] font-medium text-[#CFE0FF]">Avec ton abonnement existant</span></span>
+          <span><span className="block text-[17px]">Construire avec {x.nom}</span><span className="block text-[13px] font-medium text-[#CFE0FF]">{x.gratuit ? "Gratuit" : "Avec ton abonnement existant"}</span></span>
           <ExternalLink size={19}/>
         </button>)}
       </div>
@@ -237,7 +245,7 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime =
         ? <>C'est copié. Dans {envoye.nom}, vérifie que Bingoo! est activé dans les outils, colle (<strong>Ctrl + V</strong>, ou <strong>Cmd + V</strong> sur Mac) puis envoie.</>
         : <>La copie automatique a été bloquée par ton navigateur. Sélectionne et copie ta demande ci-dessous.</>}</Message>}
       {(envoye && !envoye.ok) && <textarea readOnly value={demande} rows={4} className="mt-3 w-full rounded-xl border border-[#D5E3F2] bg-[#F8FAFD] p-3 text-[13px] text-[#26476F]" onFocus={(e) => e.target.select()}/>}
-      <button onClick={() => setSecours((v) => !v)} className="mt-4 text-[14px] font-semibold text-[#52647B] underline underline-offset-4">{secours ? "Masquer le secours" : "Mon IA n'accepte pas les connecteurs"}</button>
+      <button onClick={() => setSecours((v) => !v)} className="mt-4 text-[14px] font-semibold text-[#52647B] underline underline-offset-4">{secours ? "Masquer" : "Construire sans connecteur (non hébergé par Bingoo)"}</button>
       {secours && <div className="mt-3 rounded-xl bg-[#F8FAFD] p-4">
         <p className="text-[14px] leading-relaxed text-[#52647B]">Copie les instructions complètes et colle-les dans ton IA : elle construira ton SaaS dans la conversation. Sans connecteur, il ne sera pas hébergé par Bingoo.</p>
         <button onClick={copierSecours} className="mt-3 inline-flex items-center gap-2 rounded-xl border border-[#D5E3F2] bg-white px-4 py-2 text-[14px] font-semibold text-[#164781]">{copieSecours ? <><Check size={16}/> Copié</> : <><Copy size={16}/> Copier les instructions</>}</button>
@@ -256,7 +264,8 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime =
             </div>
             {x.statut === "pret" && <VerifRobot app={x} nom={nom}/>}
             {x.statut === "pret" && <ApercuSaasV1 app={x} prive={gratuit}/>}
-            {x.statut === "pret" && (gratuit ? <MettreEnLigne nom={nom} onOffres={onOffres}/> : <MonSaasV1 app={x} workspaceId={workspaceId} onChange={chargerSaas}/>)}
+            {x.statut === "pret" && !gratuit && <ApresMiseEnLigne app={x} onOnglet={(o) => ouvrirOnglet(x.id, o)} onClients={() => document.getElementById("etape-5")?.scrollIntoView({ behavior: "smooth", block: "start" })}/>}
+            {x.statut === "pret" && (gratuit ? <MettreEnLigne nom={nom} onOffres={onOffres}/> : <div id={`reglages-${x.id}`}><MonSaasV1 app={x} workspaceId={workspaceId} onChange={chargerSaas} onglet={onglets[x.id] ?? "encaisser"} onOnglet={(o) => setOnglets((v) => ({ ...v, [x.id]: o }))}/></div>)}
           </li>;
         })}</ul>}
     </Etape>
