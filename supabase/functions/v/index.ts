@@ -280,6 +280,21 @@ Deno.serve(wrap(async (req) => {
     if (b.action === "arreter") return json(await m.arreterBuild(ws.id));
     return json(await m.lancerBuild(ws, b));
   }
+  if (name === "publier-v1") {
+    // Validation du créateur : son SaaS construit (aperçu privé) passe en ligne
+    const { ws } = await requireMember(req, b.workspace_id);
+    const { regimeV1 } = await import("../_shared/bingoo-v1-access.mjs");
+    if (!["pro", "build"].includes(regimeV1(ws))) throw new HttpError(402, "La mise en ligne est incluse dans Bingoo Pro et Build.");
+    const { data: app } = await admin.from("saas_apps").select("id, statut, attente_validation, slug, spec").eq("id", String(b.app_id ?? "")).eq("workspace_id", ws.id).maybeSingle();
+    if (!app) throw new HttpError(404, "SaaS introuvable.");
+    if ((app as any).statut !== "pret") throw new HttpError(409, "Ton SaaS n'est pas encore fini de construire.");
+    if ((app as any).attente_validation) {
+      const { error } = await admin.from("saas_apps").update({ attente_validation: false, maj: new Date().toISOString() }).eq("id", (app as any).id);
+      if (error) throw new HttpError(503, "La mise en ligne n'a pas abouti. Réessaie.");
+      await log(ws.id, "saas_publie", `${(app as any).spec?.nom ?? "SaaS"} publié par son créateur`).catch(() => {});
+    }
+    return json({ ok: true, adresse: `https://www.bingoo.fr/#/app/${(app as any).slug}` });
+  }
   if (name === "conception-v1") {
     // Pro / Build : Bingoo! tranche la conception du SaaS avant que le membre parle à son IA
     const { ws } = await requireMember(req, b.workspace_id);

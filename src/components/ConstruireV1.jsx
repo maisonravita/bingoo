@@ -46,6 +46,28 @@ function MettreEnLigne({ nom, onOffres }) {
   </div>;
 }
 
+// Pro / Build : le SaaS est construit et testé ; son créateur le regarde en aperçu puis le publie (rien n'est public avant)
+function ValiderPublication({ app, nom, workspaceId, onPublie }) {
+  const [busy, setBusy] = useState(false), [err, setErr] = useState("");
+  const publier = async () => {
+    setBusy(true); setErr("");
+    try { await fn("v/publier-v1", { workspace_id: workspaceId, app_id: app.id }); await onPublie?.(); }
+    catch (e) { setErr(e?.message || "La mise en ligne n'a pas abouti. Réessaie."); }
+    finally { setBusy(false); }
+  };
+  return <div className="mt-4 rounded-xl border-2 border-[#1765E8] bg-[#F3F8FF] p-5">
+    <p className="text-[13px] font-semibold uppercase tracking-wide text-[#1765E8]">À valider avant la mise en ligne</p>
+    <p className="mt-1 text-[19px] font-bold text-[#10243E]">{nom} est construit et testé</p>
+    <p className="mt-1 text-[15px] text-[#26476F]">Regarde-le juste en dessous, sur ordinateur et sur téléphone. Rien n'est public tant que tu ne l'as pas publié : personne ne peut s'inscrire ni payer avant.</p>
+    <ul className="mt-3 space-y-1 text-[14px] text-[#26476F]">{["Les écrans font ce que tu attends", "Les textes parlent à ta clientèle", "Les prix sont les bons"].map((t) => <li key={t} className="flex items-start gap-2"><Check size={16} className="mt-0.5 shrink-0 text-[#1765E8]"/>{t}</li>)}</ul>
+    <div className="mt-4 flex flex-wrap items-center gap-3">
+      <button onClick={publier} disabled={busy} className="inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-5 py-3 text-[15px] font-semibold text-white disabled:opacity-60">{busy ? <Loader2 size={17} className="animate-spin"/> : <Rocket size={17}/>} Publier {nom}</button>
+      <span className="text-[13px] text-[#52647B]">Un écran à revoir ? Demande la correction plus bas avant de publier.</span>
+    </div>
+    {err && <p role="alert" className="mt-2 text-[14px] text-[#B42318]">{err}</p>}
+  </div>;
+}
+
 // Une étape repliable : repliée, elle tient sur une ligne (titre + où on en est) ; ouverte, elle montre son contenu
 function Etape({ n, titre, sousTitre, resume, children, fait, ouvert, onToggle }) {
   return <section id={`etape-${n}`} className={`scroll-mt-24 overflow-hidden rounded-2xl border bg-white transition-shadow ${ouvert ? "border-[#BFD6F6] shadow-[0_6px_24px_rgba(16,36,62,0.06)]" : "border-[#E3E8F0]"}`}>
@@ -122,9 +144,9 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime =
     if (!workspaceId) return;
     // Suivi léger (quelques octets) toutes les 20 s ; la conception complète (spec, plusieurs dizaines de Ko) n'est
     // relue que si le SaaS a changé. Avant (ancien bureau), relire la spec en boucle coûtait ~350 Mo de trafic par jour.
-    const { data: legers } = await supabase.from("saas_apps").select("id, statut, etape, maj, version, paiement, verif").eq("workspace_id", workspaceId).not("statut", "in", "(remplace,retire)").order("maj", { ascending: false }).limit(5);
+    const { data: legers } = await supabase.from("saas_apps").select("id, statut, etape, maj, version, paiement, verif, attente_validation").eq("workspace_id", workspaceId).not("statut", "in", "(remplace,retire)").order("maj", { ascending: false }).limit(5);
     const avant = saasRef.current ?? [];
-    const changes = (legers ?? []).filter((l) => { const a = avant.find((x) => x.id === l.id); return !a || a.maj !== l.maj || a.version !== l.version || a.statut !== l.statut; }).map((l) => l.id);
+    const changes = (legers ?? []).filter((l) => { const a = avant.find((x) => x.id === l.id); return !a || a.maj !== l.maj || a.version !== l.version || a.statut !== l.statut || a.attente_validation !== l.attente_validation; }).map((l) => l.id);
     let complets = [];
     if (changes.length) ({ data: complets } = await supabase.from("saas_apps").select("id, slug, spec, brouillon").in("id", changes));
     const suivant = (legers ?? []).map((l) => ({ ...(avant.find((x) => x.id === l.id) ?? {}), ...((complets ?? []).find((x) => x.id === l.id) ?? {}), ...l }));
@@ -207,7 +229,8 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime =
   const aCle = !!adresse || (cles?.length ?? 0) > 0;
   const utilisee = (cles ?? []).some((k) => (k.appels ?? 0) > 0);
   const choixIa = IAS.find((x) => x.id === ia) ?? IAS[0];
-  const enLigne = (saas ?? []).find((x) => x.statut === "pret");
+  const enLigne = (saas ?? []).find((x) => x.statut === "pret" && !x.attente_validation);
+  const aValider = (saas ?? []).find((x) => x.statut === "pret" && x.attente_validation);
 
   // Où en est le membre : chaque étape se coche avec la vraie donnée ; la première non faite est ouverte d'office
   const nomSaas = (enLigne ?? saas?.[0])?.spec?.nom ?? (enLigne ?? saas?.[0])?.brouillon?.nom ?? null;
@@ -215,7 +238,7 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime =
     { n: 1, court: "Conception", fait: !!conception && !!offreEnregistree.trim(), resume: conception ? `${conception.ecrans.length} écrans · ${conception.formules.map((f) => `${fr(f.prix)} €`).join(" / ")} par mois · ${offreEnregistree.trim() ? "ton offre enregistrée" : "écris ton offre"}` : busyConception ? "Bingoo conçoit ton SaaS…" : "À préparer" },
     { n: 2, court: "Ton IA", fait: build || (aCle && utilisee), resume: build ? (aCle && utilisee ? "Branché : ton IA voit Bingoo" : "Facultatif : avec Build, Bingoo construit pour toi") : aCle && utilisee ? "Branché : ton IA voit Bingoo" : aCle ? "Adresse créée, pas encore utilisée par ton IA" : "Une seule fois, 2 minutes" },
     { n: 3, court: "Construction", fait: !enCoursBingoo && (!!envoye?.ok || !!saas?.length || job?.statut === "fini"), resume: enCoursBingoo ? `Bingoo construit · ${job.etape ?? "en cours"}` : job?.statut === "erreur" ? "Arrêtée : relance-la" : saas?.length ? (build ? "Construite" : "Lancée : ton IA construit") : envoye ? `Demande copiée pour ${envoye.nom}` : build ? "Un clic : Bingoo construit tout" : "Un clic : ton IA fait le reste" },
-    { n: 4, court: "Ton SaaS", fait: !!enLigne, resume: enLigne ? `${nomSaas} · ${gratuit ? "prêt, visible par toi seul" : "en ligne"}` : saas?.length ? `${nomSaas ?? "Ton SaaS"} · en construction` : "Il apparaît ici pendant la construction" },
+    { n: 4, court: "Ton SaaS", fait: !!enLigne, resume: enLigne ? `${nomSaas} · ${gratuit ? "prêt, visible par toi seul" : "en ligne"}` : aValider && !gratuit ? `${(aValider.spec ?? aValider.brouillon)?.nom ?? "Ton SaaS"} · construit, à valider puis publier` : saas?.length ? `${nomSaas ?? "Ton SaaS"} · en construction` : "Il apparaît ici pendant la construction" },
     { n: 5, court: "Clients", fait: false, resume: gratuit ? "Inclus dans Bingoo Pro" : enLigne ? "Ton plan pour tes 10 premiers clients" : "Prépare-le dès maintenant" },
   ];
   const premiere = etapes.find((e) => !e.fait)?.n ?? 4;
@@ -363,12 +386,13 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime =
           const nom = (x.spec ?? x.brouillon)?.nom ?? "Mon SaaS";
           return <li key={x.id} className="rounded-xl border border-[#E3E8F0] p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div><p className="text-[17px] font-bold">{nom}</p><p className="text-[14px] text-[#52647B]">{x.statut === "pret" && gratuit ? "Prêt · visible par toi seul" : ETAT_SAAS[x.statut] ?? x.statut}{x.etape ? ` · ${x.etape}` : ""}{x.statut === "pret" && !gratuit ? (x.paiement?.actif ? " · Encaissement actif" : " · Stripe à connecter") : ""}</p></div>
-              {x.statut === "pret" && !gratuit && <a href={`https://www.bingoo.fr/#/app/${x.slug}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-4 py-2.5 text-[14px] font-semibold text-white"><Link2 size={16}/> Ouvrir mon SaaS</a>}
+              <div><p className="text-[17px] font-bold">{nom}</p><p className="text-[14px] text-[#52647B]">{x.statut === "pret" && gratuit ? "Prêt · visible par toi seul" : x.statut === "pret" && x.attente_validation ? "Construit · à valider avant la mise en ligne" : ETAT_SAAS[x.statut] ?? x.statut}{x.etape ? ` · ${x.etape}` : ""}{x.statut === "pret" && !gratuit ? (x.paiement?.actif ? " · Encaissement actif" : " · Stripe à connecter") : ""}</p></div>
+              {x.statut === "pret" && !gratuit && !x.attente_validation && <a href={`https://www.bingoo.fr/#/app/${x.slug}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-4 py-2.5 text-[14px] font-semibold text-white"><Link2 size={16}/> Ouvrir mon SaaS</a>}
             </div>
+            {x.statut === "pret" && x.attente_validation && !gratuit && <ValiderPublication app={x} nom={nom} workspaceId={workspaceId} onPublie={chargerSaas}/>}
             {x.statut === "pret" && <VerifRobot app={x} nom={nom} onBingoo={build ? (enCoursBingoo ? "encours" : () => lancerBingoo("robot")) : null}/>}
-            {x.statut === "pret" && <ApercuSaasV1 app={x} prive={gratuit}/>}
-            {x.statut === "pret" && !gratuit && <ApresMiseEnLigne app={x} onOnglet={(o) => ouvrirOnglet(x.id, o)} onClients={() => aller(5)}/>}
+            {x.statut === "pret" && <ApercuSaasV1 app={x} prive={gratuit || !!x.attente_validation}/>}
+            {x.statut === "pret" && !gratuit && !x.attente_validation && <ApresMiseEnLigne app={x} onOnglet={(o) => ouvrirOnglet(x.id, o)} onClients={() => aller(5)}/>}
             {x.statut === "pret" && (gratuit ? <MettreEnLigne nom={nom} onOffres={onOffres}/> : <div id={`reglages-${x.id}`}><MonSaasV1 app={x} workspaceId={workspaceId} onChange={chargerSaas} onglet={onglets[x.id] ?? "encaisser"} onOnglet={(o) => setOnglets((v) => ({ ...v, [x.id]: o }))}/></div>)}
           </li>;
         })}</ul>}

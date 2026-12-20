@@ -344,7 +344,7 @@ export const ACTIONS_APERCU = new Set(["demo", "me", "list", "get", "add", "upda
 export async function appApi(admin: SupabaseClient, req: Request, slug: string, action: string): Promise<{ status: number; body: unknown }> {
   try {
     if (!/^[a-z0-9-]{3,60}$/.test(slug)) throw new Err(404, "Application introuvable");
-    const { data: app } = await admin.from("saas_apps").select("id, slug, workspace_id, spec, statut, paiement, domaine, domaine_statut, ab, email_dom, emails, validation, connexions").eq("slug", slug).maybeSingle();
+    const { data: app } = await admin.from("saas_apps").select("id, slug, workspace_id, spec, statut, paiement, domaine, domaine_statut, ab, email_dom, emails, validation, connexions, attente_validation").eq("slug", slug).maybeSingle();
     // Page de précommande (avant la construction) : seulement la liste d'attente et la précommande
     const enValidation = !!(app as any)?.validation?.actif && !(app?.spec as any)?.ecrans?.length;
     if (!app || (!(app.spec as any)?.ecrans?.length && !enValidation) || ["remplace", "retire"].includes(String(app.statut))) throw new Err(404, "Application introuvable");
@@ -352,6 +352,8 @@ export async function appApi(admin: SupabaseClient, req: Request, slug: string, 
     if (action !== "vue") { const { data: susp } = await admin.rpc("saas_proprio_suspendu", { p_ws: app.workspace_id }); if (susp) throw new Err(503, "Ce service est momentanément indisponible."); }
     // Créateur en offre gratuite (V1) : le SaaS n'est pas encore en ligne. Seule la démo reste utilisable (aperçu du créateur
     // dans son bureau) : aucune vraie inscription, aucun paiement, aucun appel à l'IA, aucun envoi, aucun fichier.
+    // Construit mais pas encore validé par son créateur : même règle, rien de réel avant « Publier »
+    if (!ACTIONS_APERCU.has(action) && (app as any).attente_validation) throw new Err(503, "Ce SaaS n'est pas encore en ligne.");
     if (!ACTIONS_APERCU.has(action)) { const { data: verrou } = await admin.rpc("saas_app_verrouille", { p_ws: app.workspace_id }); if (verrou) throw new Err(503, "Ce SaaS n'est pas encore en ligne."); }
     const b = JSON.parse((await req.text()).slice(0, 60000) || "{}");
     const variante = b.variante === "B" && (app.ab as any)?.actif ? "B" : "A";
