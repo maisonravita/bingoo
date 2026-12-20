@@ -184,6 +184,19 @@ await test("Conception V1 : place de marché B2C, les professionnels paient et l
   const s = T.conceptionParRegles({ projectName: "Viselia", price: 39, inspiration: { nom: "Postiz", fait: "Social media scheduling tool with AI agents" } }, { categorie: "Réseaux sociaux et contenu" });
   assert.ok(s.ecrans.some((e) => /Calendrier/.test(e.titre)) && !s.ecrans.some((e) => /Réservations/.test(e.titre)));
 });
+await test("conception sans IA : nourrie par le relevé du SaaS d'origine (prix, indispensables, données)", () => {
+  const r = { resume: "Cal.com est un logiciel de prise de rendez-vous en ligne. Il vise les indépendants.", plan: { indispensables: ["Page publique de réservation", "Rappels par e-mail"], pour_faire_mieux: ["Rappels SMS conformes au RGPD"] },
+    tarifs: [{ prix: "0 €, gratuit", inclus: "1 utilisateur" }, { prix: "12 $ par utilisateur et par mois", inclus: "Équipes, round robin" }, { prix: "28 $ par mois", inclus: ["SSO", "Routage"] }] };
+  const c = T.conceptionParRegles({ projectName: "Agendo", price: 39, inspiration: { nom: "Cal.com" } }, { categorie: "Productivité", description: "Scheduling infrastructure" }, r);
+  assert.equal(c.famille, "reservation");
+  assert.match(c.concept, /prise de rendez-vous/);
+  assert.equal(c.formules[0].prix, 11); assert.equal(c.formules[1].prix, 25);
+  assert.deepEqual(c.fonctions_cles, ["Page publique de réservation", "Rappels par e-mail"]);
+  assert.deepEqual(c.ameliorations, ["Rappels SMS conformes au RGPD"]);
+  const data = T.conceptionParRegles({ projectName: "Dateo", inspiration: { nom: "Second Dot", fait: "Point-in-time SEC fundamentals via API" } }, { categorie: "Paiement et finance", description: "Point-in-time SEC fundamentals, daily ETF holdings, filings. REST + MCP" });
+  assert.equal(data.famille, "analyse");
+  assert.doesNotMatch(data.concept, /SEC fundamentals/);
+});
 await test("finance v1 : commerce, abonnement et trésorerie", () => {
   const x = { sales:100,price:900,variable:300,fixed:50000,advertising:10000,
     attributedRevenue:30000,acquired:2,subscribers:10,subscription:2000,subscriberCost:500,

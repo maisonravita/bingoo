@@ -81,29 +81,44 @@ const MODELES: Record<string, Modele> = {
 const SOCIAL = /r[ée]seaux? sociaux|social media|social network|instagram|linkedin|tiktok|\bposts?\b|publications? sur/i;
 const versEcran = ([titre, but]: [string, string]) => ({ id: slug(titre), titre, but });
 
-export function conceptionParRegles(d: any, saas: any): Omit<Conception, "source" | "at"> {
+// Les prix relevés sur les pages publiques du SaaS d'origine (« 12 $ par utilisateur et par mois », « 7 € HT/mois ») : premier montant payant
+const prixDe = (t: unknown) => { const m = String(t ?? "").replace(/\s/g, "").match(/(\d+(?:[.,]\d+)?)(?:€|\$|eur|usd)|(?:€|\$)(\d+(?:[.,]\d+)?)/i); const n = m ? Number((m[1] ?? m[2]).replace(",", ".")) : 0; return n > 0 && n < 5000 ? n : 0; };
+const listeDe = (v: unknown, n: number) => (Array.isArray(v) ? v : String(v ?? "").split(/,\s+|;\s+/)).map((x: any) => court(typeof x === "string" ? x : x?.nom, 80)).filter(Boolean).slice(0, n);
+const DONNEES = /\bapi\b|\bdata\b|donn[ée]es|fundamentals|filings?|holdings|earnings|\betf\b|market data|m[ée]triques?|\bkpi\b|indicateurs/i;
+
+/** Conception sans IA : par famille, mais nourrie par le relevé des pages publiques du SaaS d'origine (résumé, indispensables,
+ *  tarifs, ce qu'il faut faire mieux) quand Bingoo l'a déjà fait. Deux SaaS différents ne reçoivent plus la même conception. */
+export function conceptionParRegles(d: any, saas: any, r: any = null): Omit<Conception, "source" | "at"> {
   const nom = court(d?.projectName, 80) || "Mon SaaS";
   const insp = d?.inspiration ?? {};
-  const texte = [saas?.categorie, saas?.description, saas?.micro, insp?.categorie, insp?.fait].filter(Boolean).join(" ");
+  const texte = [saas?.categorie, saas?.niche, saas?.description, saas?.micro, insp?.categorie, insp?.fait, r?.resume, ...listeDe(r?.plan?.indispensables, 8)].filter(Boolean).join(" ");
   const social = SOCIAL.test(texte);
-  const famille = social ? "automatisation" : familleParDefaut(texte);
+  const parDefaut = familleParDefaut(texte);
+  const famille = social ? "automatisation" : parDefaut === "gestion" && DONNEES.test(texte) ? "analyse" : parDefaut;
   const modele = social ? MODELES.social : (MODELES[famille] ?? MODELES.gestion);
   const b2c = /b2c/i.test(String(saas?.cible ?? ""));
-  const prix = Math.max(5, Math.min(999, Math.round(Number(d?.price) || 29)));
+  // Prix : ceux de l'original (un peu en dessous), sinon son prix d'entrée, sinon le prix envisagé dans le parcours
+  const paliers = (Array.isArray(r?.tarifs) ? r.tarifs : []).map((t: any) => ({ prix: prixDe(t?.prix), inclus: listeDe(t?.inclus, 4) })).filter((t: any) => t.prix > 0).slice(0, 2);
+  const entree = Number(saas?.prix_entree_eur) > 0 ? Number(saas.prix_entree_eur) : 0;
+  const prix = Math.max(5, Math.min(999, Math.round(paliers[0]?.prix ? paliers[0].prix * 0.9 : entree ? entree * 0.9 : Number(d?.price) || 29)));
+  const prix2 = Math.max(prix + 5, Math.min(999, Math.round(paliers[1]?.prix ? paliers[1].prix * 0.9 : prix * 2.5)));
   const pro = b2c ? "les professionnels qui proposent le service" : "les entreprises clientes";
+  const premiere = (t: unknown) => court(String(t ?? "").split(/(?<=[.!?])\s+/)[0], 260);
+  const indispensables = listeDe(r?.plan?.indispensables, 6), mieux = listeDe(r?.plan?.pour_faire_mieux, 4);
   return {
-    concept: `${nom} : une alternative originale à ${insp?.nom || "un SaaS qui marche déjà"}, pensée pour le marché francophone.`,
+    concept: r?.resume ? `${nom} répond au même besoin que ${insp?.nom || "l'original"}, en français et avec son identité. ${premiere(r.resume)}` : insp?.fait && /\b(le|la|les|des|une|pour|avec|vos|votre|aux)\b/i.test(String(insp.fait)) ? `${nom} : ${court(insp.fait, 240)} Une version originale de ${insp?.nom || "ce SaaS"}, pensée pour le marché francophone.` : `${nom} : une alternative originale à ${insp?.nom || "un SaaS qui marche déjà"}, pensée pour le marché francophone.`,
     qui_paie: b2c ? `Ce sont ${pro} qui paient un abonnement mensuel ; leurs propres clients utilisent la partie publique gratuitement.` : `Ce sont ${pro} qui paient un abonnement mensuel, avec un essai gratuit.`,
     clientele: court(insp?.pour_qui || d?.clientele, 300) || "À préciser avec les premiers utilisateurs",
     famille,
     formules: [
-      { nom: "Essentiel", prix, pour: b2c ? "Les professionnels qui démarrent" : "Les petites équipes", inclus: ["Toutes les fonctions de la V1", "Support par e-mail"] },
-      { nom: "Pro", prix: Math.min(999, Math.round(prix * 2.5)), pour: b2c ? "Les professionnels installés" : "Les équipes qui grandissent", inclus: ["Tout Essentiel", "Utilisateurs illimités", "Export des données", "Support prioritaire"] },
+      { nom: "Essentiel", prix, pour: b2c ? "Les professionnels qui démarrent" : "Les petites équipes", inclus: paliers[0]?.inclus.length ? paliers[0].inclus : ["Toutes les fonctions de la V1", "Support par e-mail"] },
+      { nom: "Pro", prix: prix2, pour: b2c ? "Les professionnels installés" : "Les équipes qui grandissent", inclus: paliers[1]?.inclus.length ? ["Tout Essentiel", ...paliers[1].inclus.slice(0, 3)] : ["Tout Essentiel", "Utilisateurs illimités", "Export des données", "Support prioritaire"] },
     ],
     ecrans: modele.ecrans.map(versEcran),
     pages_publiques: b2c ? [{ id: "catalogue", titre: "Catalogue", but: "Les clients consultent l'offre et envoient une demande, sans compte" }] : [],
     donnees: modele.donnees.map((c) => ({ nom: c.nom, label: c.label, champs: c.champs.map(([nom, type, valeurs]) => ({ nom, type, ...(valeurs ? { valeurs } : {}) })) })),
-    fonctions_cles: modele.fonctions, ameliorations: ["Un parcours plus court jusqu'au premier résultat utile", "Tout en français, pensé d'abord pour le téléphone"],
+    fonctions_cles: indispensables.length ? indispensables : modele.fonctions,
+    ameliorations: mieux.length ? mieux : ["Un parcours plus court jusqu'au premier résultat utile", "Tout en français, pensé d'abord pour le téléphone"],
     hors_v1: ["Application mobile sur les stores", "Messagerie interne en temps réel"],
     fourni_par_bingoo: FOURNI_PAR_BINGOO,
   };
@@ -169,8 +184,10 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
       domaine ? admin.from("saas").select("nom, domaine, categorie, cible, description, formules, prix_entree_eur, micro, niche").eq("domaine", domaine).maybeSingle() : Promise.resolve({ data: null }),
       domaine ? admin.from("saas_decortique").select("resultat").eq("domaine", domaine).maybeSingle() : Promise.resolve({ data: null }),
     ]);
-    const base = conceptionParRegles(d, saas);
     const r: any = (dec as any)?.resultat ?? null;
+    const base = conceptionParRegles(d, saas, r);
+    // Pas encore de relevé des pages publiques : Bingoo le lance (quelques minutes) ; « Proposer une autre conception » en profitera
+    if (!r && domaine && !dec) await admin.from("saas_decortique").upsert({ domaine, statut: "attente", essais: 0, at: new Date().toISOString(), demande_par: ws.id, erreur: null }, { onConflict: "domaine", ignoreDuplicates: true });
     const contexte = {
       projet: { nom, objectif_mensuel_eur: d?.goal ?? null, prix_envisage_eur: d?.price ?? null, idee: court(d?.idea, 600) || null, clientele_parcours: court(d?.clientele, 300) || null },
       inspiration: saas ? { nom: (saas as any).nom, categorie: (saas as any).categorie, cible: (saas as any).cible, description: court((saas as any).description, 400), formules: (saas as any).formules ?? null, ce_qu_il_fait: court(d?.inspiration?.fait, 300), pour_qui: court(d?.inspiration?.pour_qui, 300) } : null,
@@ -207,8 +224,14 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
     if (error) throw new HttpError(503, "Ton dossier n'a pas pu être mis à jour.");
   } else {
     const { data, error } = await admin.from("dossiers_projet").insert(contenu).select("id").single();
-    if (error) throw new HttpError(error.code === "P0001" ? 402 : 503, error.code === "P0001" ? error.message : "Ton dossier n'a pas pu être préparé.");
-    dossierId = (data as any).id;
+    if (error?.code === "23505") {
+      // Deux appels en même temps : l'autre a créé le dossier, on le reprend
+      const { data: autre } = await admin.from("dossiers_projet").select("id").eq("workspace_id", ws.id).eq("origine", "explorer").eq("reference", contenu.reference).maybeSingle();
+      if (!autre) throw new HttpError(503, "Ton dossier n'a pas pu être préparé.");
+      await admin.from("dossiers_projet").update(contenu).eq("id", (autre as any).id);
+      dossierId = (autre as any).id;
+    } else if (error) throw new HttpError(error.code === "P0001" ? 402 : 503, error.code === "P0001" ? error.message : "Ton dossier n'a pas pu être préparé.");
+    else dossierId = (data as any).id;
   }
   return { conception, dossier_id: dossierId! };
 }
