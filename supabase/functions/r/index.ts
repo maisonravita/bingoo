@@ -1433,7 +1433,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
   async "saas-app-reglages"(req, b) {
     const { ws, userId } = await requireMember(req, b.workspace_id);
     // Bingoo V1 (Pro/Build) : seuls les réglages d'hébergement sont ouverts ici ; le reste évolue avec l'IA du membre
-    if (regimeV1(ws) !== "legacy" && !["paiement", "stripe-connect", "chiffres", "textes", "legal"].includes(String(b.quoi))) throw new HttpError(402, "Demande cette évolution à ton IA, avec le connecteur Bingoo!.");
+    if (regimeV1(ws) !== "legacy" && !["paiement", "stripe-connect", "chiffres", "textes", "legal", "diagnostic", "diagnostic-appliquer"].includes(String(b.quoi))) throw new HttpError(402, "Demande cette évolution à ton IA, avec le connecteur Bingoo!.");
     const { data: app } = await admin.from("saas_apps").select("id").eq("id", String(b.app_id ?? "")).eq("workspace_id", ws.id).maybeSingle();
     if (!app) throw new HttpError(404, "Application introuvable");
     const o = await import("../_shared/app-owner.ts");
@@ -1943,6 +1943,32 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
         curseur = page.data[page.data.length - 1].id;
       }
       return bilanStripe(lignes, secret.data!.maj, source.stripe_sync_at, p.modele === "unique");
+    }
+    // Boucle d'amélioration : diagnostic sur les vrais chiffres, recommandation, application après validation, mesure avant / après
+    if (b.quoi === "diagnostic" || b.quoi === "diagnostic-appliquer") {
+      const { diagnostiquer, mesurerEffet } = await import("../_shared/diagnostic.mjs");
+      const [c, { data: a2 }, { data: hist }] = await Promise.all([
+        o.appChiffres(app.id),
+        admin.from("saas_apps").select("spec, brouillon, paiement, version").eq("id", app.id).single(),
+        admin.from("saas_app_diagnostics").select("id, obstacle, recommandation, action, avant, applique_at").eq("app_id", app.id).order("applique_at", { ascending: false }).limit(10),
+      ]);
+      const g = (ws.profile as any)?.onboarding_v1?.growth;
+      const sp = (a2 as any)?.spec ?? {};
+      const d = diagnostiquer({ semaines: (c as any).semaines ?? [], messages: g?.valide ? g.messages ?? [] : [], calendrier: [], stripe: !!(a2 as any)?.paiement?.actif,
+        essai: Number((a2 as any)?.paiement?.essai_jours ?? 14), slogan: sp.page?.sections?.[0]?.titre ?? sp.slogan ?? "", deja: hist ?? [] });
+      if (b.quoi === "diagnostic") return { diagnostic: d, historique: (hist ?? []).map((h: any) => ({ ...h, effet: mesurerEffet((c as any).semaines ?? [], h.applique_at) })) };
+      // Exécuter : seulement l'action proposée à l'instant (le créateur l'a validée en cliquant)
+      if (String(b.action_id ?? "") !== d.action.id) throw new HttpError(409, "La recommandation a changé : recharge ton tableau de bord.");
+      if (d.action.type === "titre") {
+        const titre = String(d.action.texte).slice(0, 90);
+        const appliquer = (x: any) => { const n = { ...(x ?? {}), slogan: titre }; if (Array.isArray(n.page?.sections) && n.page.sections[0]?.type === "hero") n.page = { ...n.page, sections: [{ ...n.page.sections[0], titre }, ...n.page.sections.slice(1)] }; return n; };
+        await admin.from("saas_apps").update({ spec: appliquer((a2 as any).spec), ...((a2 as any).brouillon ? { brouillon: appliquer((a2 as any).brouillon) } : {}), version: ((a2 as any).version ?? 0) + 1, maj: new Date().toISOString() }).eq("id", app.id);
+      } else if (d.action.type === "essai") {
+        await admin.from("saas_apps").update({ paiement: { ...((a2 as any).paiement ?? {}), essai_jours: d.action.jours }, maj: new Date().toISOString() }).eq("id", app.id);
+      } else if (d.action.type === "aller") throw new HttpError(400, "Cette action se fait dans ton bureau.");
+      await admin.from("saas_app_diagnostics").insert({ app_id: app.id, workspace_id: ws.id, obstacle: d.obstacle, recommandation: d.recommandation, action: d.action, avant: d.mesures });
+      await log(ws.id, "app_diagnostic", `Recommandation appliquée : ${d.titre}`);
+      return { ok: true };
     }
     if (b.quoi === "chiffres") {
       const c = await o.appChiffres(app.id);

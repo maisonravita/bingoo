@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { BarChart3, Check, CreditCard, ExternalLink, FileText, Loader2, Tag } from "lucide-react";
+import { BarChart3, Check, CreditCard, ExternalLink, FileText, Lightbulb, Loader2, Tag } from "lucide-react";
 import { fn } from "../lib/supabase";
 
 // Réglages d'un SaaS hébergé, côté créateur (Bingoo Pro / Build) : ce qui relève de l'hébergement, sans IA.
@@ -45,7 +45,7 @@ export default function MonSaasV1({ app, workspaceId, onChange, onglet: ongletDe
     </div>
     <div className="p-4 sm:p-5">
       {onglet === "encaisser" && <Encaisser app={app} reglage={reglage} onChange={onChange}/>}
-      {onglet === "chiffres" && <Chiffres app={app} reglage={reglage}/>}
+      {onglet === "chiffres" && <Chiffres app={app} reglage={reglage} onOnglet={setOnglet}/>}
       {onglet === "prix" && <Prix app={app} reglage={reglage} onChange={onChange}/>}
       {onglet === "legal" && <Legal app={app} reglage={reglage} onChange={onChange}/>}
     </div>
@@ -101,7 +101,41 @@ function Encaisser({ app, reglage, onChange }) {
   </div>;
 }
 
-export function Chiffres({ app, reglage }) {
+// Boucle d'amélioration : Bingoo lit les chiffres, nomme le principal frein, propose une action ; le créateur l'applique, puis on mesure
+function Diagnostic({ reglage, onOnglet }) {
+  const [d, setD] = useState(null), [busy, setBusy] = useState(false), [msg, setMsg] = useState("");
+  const charger = useCallback(() => reglage("diagnostic").then(setD, () => setD({ erreur: true })), [reglage]);
+  useEffect(() => { charger(); }, [charger]);
+  if (!d || d.erreur) return null;
+  const x = d.diagnostic, a = x.action;
+  const agir = async () => {
+    if (a.type === "aller") { onOnglet?.(a.onglet === "acquisition" ? "chiffres" : a.onglet); return; }
+    setBusy(true); setMsg("");
+    try { await reglage("diagnostic-appliquer", { action_id: a.id }); setMsg(a.type === "suivre" ? "Noté : Bingoo mesurera l'effet dans les prochaines semaines." : "Appliqué : Bingoo mesurera l'effet dans les prochaines semaines."); await charger(); }
+    catch (e) { setMsg(e?.message || "Ça n'a pas abouti. Réessaie."); }
+    finally { setBusy(false); }
+  };
+  return <div className="mb-4 space-y-3">
+    <div className="rounded-xl border-2 border-[#1765E8] bg-[#F3F8FF] p-4">
+      <p className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wide text-[#1765E8]"><Lightbulb size={16}/> Diagnostic de la semaine</p>
+      <p className="mt-1 text-[18px] font-bold text-[#10243E]">{x.titre}</p>
+      <p className="mt-1 text-[14px] text-[#52647B]">{x.constat}</p>
+      <p className="mt-2 text-[15px] leading-relaxed text-[#26476F]">{x.recommandation}</p>
+      {!(a.type === "aller" && !onOnglet) && <button onClick={agir} disabled={busy} className="mt-3 inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-4 py-2.5 text-[14px] font-semibold text-white disabled:opacity-60">{busy && <Loader2 size={15} className="animate-spin"/>}{a.libelle}</button>}
+      {msg && <p className="mt-2 text-[14px] text-[#167A3E]">{msg}</p>}
+    </div>
+    {d.historique?.length > 0 && <div className="rounded-xl bg-white p-4">
+      <p className="text-[14px] font-semibold text-[#26476F]">Ce que tu as déjà essayé, avant / après</p>
+      <ul className="mt-2 space-y-2">{d.historique.slice(0, 5).map((h) => <li key={h.id} className="rounded-lg bg-[#F8FAFD] p-3 text-[14px]">
+        <p className="font-semibold text-[#10243E]">{h.action?.libelle} <span className="font-normal text-[#7A8AA0]">· le {new Date(h.applique_at).toLocaleDateString("fr-FR")}</span></p>
+        {h.effet?.semaines_apres > 0 ? <p className="mt-1 text-[#26476F]">Inscriptions : {h.effet.avant.inscriptions} → {h.effet.apres.inscriptions} · conversion {String(h.effet.avant.conversion).replace(".", ",")} % → {String(h.effet.apres.conversion).replace(".", ",")} % · paiements {h.effet.avant.paiements} → {h.effet.apres.paiements}</p>
+          : <p className="mt-1 text-[#7A8AA0]">Mesure en cours : les premiers chiffres arrivent après une semaine complète.</p>}
+      </li>)}</ul>
+    </div>}
+  </div>;
+}
+
+export function Chiffres({ app, reglage, onOnglet }) {
   const [c, setC] = useState(null);
   const [err, setErr] = useState("");
   useEffect(() => { let vivant = true; reglage("chiffres").then((r) => vivant && setC(r), (e) => vivant && setErr(e?.message ?? "Chiffres indisponibles")); return () => { vivant = false; }; }, [reglage]);
@@ -115,6 +149,7 @@ export function Chiffres({ app, reglage }) {
   ];
   const max = Math.max(1, ...(c.jours ?? []).map((j) => j.vues));
   return <div>
+    <Diagnostic reglage={reglage} onOnglet={onOnglet}/>
     {!app.paiement?.actif && <p className="mb-3 rounded-xl bg-[#FFF6E5] px-3 py-2 text-[14px] text-[#8A5A00]">Encaissement pas encore connecté : le revenu restera à 0 tant que Stripe n'est pas branché.</p>}
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{cartes.map(([t, v, s]) => <div key={t} className="rounded-xl bg-white p-4">
       <p className="text-[13px] font-semibold uppercase tracking-wide text-[#7A8AA0]">{t}</p><p className="mt-1 text-[24px] font-bold text-[#0B1B33]">{v}</p><p className="text-[13px] text-[#52647B]">{s}</p></div>)}</div>
