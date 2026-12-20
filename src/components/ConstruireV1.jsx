@@ -9,6 +9,7 @@ import { DEMANDE_TEST_CONNEXION } from "../lib/presse.js";
 import ApercuSaasV1 from "./ApercuSaasV1.jsx";
 import VerifRobot from "./VerifRobot.jsx";
 import ApresMiseEnLigne from "./ApresMiseEnLigne.jsx";
+import ImportZip from "./ImportZip.jsx";
 
 const fr = (n) => new Intl.NumberFormat("fr-FR").format(n);
 // www : bingoo.fr redirige, et une redirection casse les requêtes POST des IA
@@ -335,6 +336,7 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime =
         </>}
         {erreurBuild && <Message ok={false}>{erreurBuild}</Message>}
       </div>}
+      {build && <div className="mb-5"><ImportZip workspaceId={workspaceId} onLance={chargerJob}/></div>}
       {build && !enCoursBingoo && <p className="mb-3 text-[14px] font-semibold text-[#52647B]">Ou construis-le toi-même avec ton IA :</p>}
       <div className={`grid gap-3 sm:grid-cols-3 ${enCoursBingoo ? "hidden" : ""}`}>
         {IA_CONSTRUCTION.map((x) => <button key={x.id} onClick={() => lancer(x)} disabled={!demande} className="flex items-center justify-between gap-3 rounded-xl bg-[#1765E8] px-5 py-4 text-left font-semibold text-white hover:bg-[#1257cc] disabled:opacity-60">

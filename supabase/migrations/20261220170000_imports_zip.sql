@@ -1,0 +1,3 @@
+-- Appliquée via MCP le 20 déc. 2026 : table imports_zip (projets importés en ZIP par Bingoo Build : « site » en ligne tel
+-- quel ou « refaire » dans Bingoo), fonction publique site_importe_public(slug), colonne build_v1_jobs.import_id.
+-- Voir l'historique des migrations Supabase pour le texte exact.

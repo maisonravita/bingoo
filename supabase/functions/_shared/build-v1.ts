@@ -15,7 +15,9 @@ const VERROU_MS = 4 * 60_000;
 // deno-lint-ignore no-explicit-any
 type Msg = { role: "user" | "assistant"; content: any };
 
-const outils = () => OUTILS_CONSTRUIRE.filter((o) => OUTILS_BUILD.includes(o.name)).map((o) => ({ name: o.name, description: o.description, input_schema: o.inputSchema }));
+// Projet importé en ZIP (« le refaire dans Bingoo ») : Bingoo lit les fichiers du membre à la demande
+const OUTIL_IMPORT = { name: "lire_fichier_import", description: "Lit un fichier du projet importé par le membre (chemin exact tel que listé). Lis d'abord les fichiers qui décrivent les écrans, les données et les textes.", input_schema: { type: "object", properties: { chemin: { type: "string" } }, required: ["chemin"] } };
+const outils = (avecImport = false) => [...OUTILS_CONSTRUIRE.filter((o) => OUTILS_BUILD.includes(o.name)).map((o) => ({ name: o.name, description: o.description, input_schema: o.inputSchema })), ...(avecImport ? [OUTIL_IMPORT] : [])];
 
 async function consigne(wsId: string) {
   const guide = await appelerConstruire(wsId, "guide_construction", {});
@@ -52,7 +54,7 @@ function alleger(messages: Msg[]): Msg[] {
 
 const etapeDe = (nom: string, input: Record<string, unknown>) =>
   nom === "creer_saas" ? "Création du SaaS et de ses données" : nom === "ecrire_ecran" ? `Écriture de l'écran ${String(input?.ecran_id ?? "").replace(/^pub_/, "public · ")}` :
-  nom === "modifier_saas" ? "Ajustements du SaaS" : nom === "voir_saas" || nom === "mes_saas" ? "Relecture du SaaS" : nom === "ouvrir_dossier" ? "Lecture de ta conception" : "Construction";
+  nom === "lire_fichier_import" ? "Lecture de ton projet importé" : nom === "modifier_saas" ? "Ajustements du SaaS" : nom === "voir_saas" || nom === "mes_saas" ? "Relecture du SaaS" : nom === "ouvrir_dossier" ? "Lecture de ta conception" : "Construction";
 
 /** Le membre lance la construction par Bingoo (ou une correction d'un SaaS déjà construit). */
 // deno-lint-ignore no-explicit-any
@@ -63,9 +65,23 @@ export async function lancerBuild(ws: any, b: any) {
   const nom = String(d.projectName || d.conception?.nom || "Mon SaaS").slice(0, 60);
   const correction = typeof b.correction === "string" && b.correction.trim() ? b.correction.trim().slice(0, 600) : null;
   const dossierId = typeof b.dossier_id === "string" && b.dossier_id ? b.dossier_id.slice(0, 80) : null;
-  if (!correction && !dossierId) throw new HttpError(400, "Ta conception n'est pas encore prête : attends qu'elle s'affiche à l'étape 1.");
-  const messages: Msg[] = [{ role: "user", content: demandeInitiale(dossierId, nom, correction, String(d.offre ?? "").slice(0, 1500)) }];
-  const { data: job, error } = await admin.from("build_v1_jobs").insert({ workspace_id: ws.id, dossier_id: dossierId, messages, etape: correction ? "Correction de ton SaaS" : "Lecture de ta conception" }).select("id").single();
+  const importId = typeof b.import_id === "string" && /^[0-9a-f-]{36}$/i.test(b.import_id) ? b.import_id : null;
+  let contenu: string;
+  if (importId) {
+    const { data: imp } = await admin.from("imports_zip").select("id, nom, mode").eq("id", importId).eq("workspace_id", ws.id).eq("mode", "refaire").maybeSingle();
+    if (!imp) throw new HttpError(404, "Import introuvable.");
+    const { sourcesImport } = await import("./import-zip.ts");
+    const liste = await sourcesImport(ws.id, importId);
+    contenu = `Le membre a importé le code d'un projet qu'il a fait ailleurs : « ${imp.nom} ». C'est SON projet : garde son nom, ses textes, ses écrans, ses données et ses parcours. Reconstruis-le en SaaS Bingoo (creer_saas sans dossier_id, puis ecrire_ecran pour chaque écran et chaque page publique jusqu'à la mise en ligne), avec le kit Bingoo : les comptes, les paiements et l'hébergement sont fournis par Bingoo, ne les recode pas.
+Lis les fichiers utiles avec lire_fichier_import (pas besoin de tout lire : les écrans, les modèles de données, les textes). Fichiers du projet :
+${liste.map((f) => `- ${f.chemin} (${f.contenu.length} caractères)`).join("\n").slice(0, 12000)}${d.offre ? `\nL'OFFRE DU MEMBRE, avec ses mots (prioritaire) : « ${String(d.offre).slice(0, 1500)} »` : ""}`;
+  } else {
+    if (!correction && !dossierId) throw new HttpError(400, "Ta conception n'est pas encore prête : attends qu'elle s'affiche à l'étape 1.");
+    contenu = demandeInitiale(dossierId, nom, correction, String(d.offre ?? "").slice(0, 1500));
+  }
+  const messages: Msg[] = [{ role: "user", content: contenu }];
+  const { data: job, error } = await admin.from("build_v1_jobs").insert({ workspace_id: ws.id, dossier_id: dossierId, import_id: importId, messages, etape: importId ? "Lecture de ton projet importé" : correction ? "Correction de ton SaaS" : "Lecture de ta conception" }).select("id").single();
+  if (importId && job) await admin.from("imports_zip").update({ job_id: job.id }).eq("id", importId);
   if (error) throw new HttpError(500, error.message);
   await admin.from("activity").insert({ workspace_id: ws.id, kind: "build_v1", summary: correction ? `Bingoo corrige « ${nom} »` : `Bingoo construit « ${nom} »` }).then(() => null, () => null);
   // Premier lot de tours tout de suite, la suite par la minute
@@ -103,7 +119,9 @@ export async function avancerBuild(id: string | null = null) {
 async function tours(jobId: string, wsId: string) {
   const debut = Date.now();
   const systeme = await consigne(wsId);
-  const tools = outils();
+  const { data: j0 } = await admin.from("build_v1_jobs").select("import_id").eq("id", jobId).single();
+  const importId = (j0?.import_id as string | null) ?? null;
+  const tools = outils(!!importId);
   let relances = 0;
   for (;;) {
     const { data: job } = await admin.from("build_v1_jobs").select("statut, messages, tours, app_id, journal").eq("id", jobId).single();
@@ -151,8 +169,15 @@ async function tours(jobId: string, wsId: string) {
         await admin.from("build_v1_jobs").update({ etape: etapeDe(nom, input), maj: new Date().toISOString() }).eq("id", jobId);
         let sortie: unknown, erreur = false;
         try {
-          if (!OUTILS_BUILD.includes(nom)) throw new Error("Outil non disponible pendant une construction Bingoo Build.");
-          sortie = await appelerConstruire(wsId, nom, input);
+          if (nom === "lire_fichier_import" && importId) {
+            const { sourcesImport } = await import("./import-zip.ts");
+            const f = (await sourcesImport(wsId, importId)).find((x) => x.chemin === String(input.chemin ?? ""));
+            if (!f) throw new Error("Fichier introuvable : reprends un chemin exact de la liste.");
+            sortie = { chemin: f.chemin, contenu: f.contenu.slice(0, 40000) };
+          } else {
+            if (!OUTILS_BUILD.includes(nom)) throw new Error("Outil non disponible pendant une construction Bingoo Build.");
+            sortie = await appelerConstruire(wsId, nom, input);
+          }
         } catch (e) { sortie = { erreur: (e as Error)?.message ?? String(e) }; erreur = true; }
         // deno-lint-ignore no-explicit-any
         const s = sortie as any;

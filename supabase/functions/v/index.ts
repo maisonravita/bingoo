@@ -243,6 +243,23 @@ Deno.serve(wrap(async (req) => {
     if (b.action === "supprimer") return json(await m.supprimerProjet(ws, b.id));
     return json(await m.mesProjets(ws));
   }
+  if (name === "import-zip") {
+    // Bingoo Build : importer un projet en ZIP, en ligne tel quel ou refait dans Bingoo
+    const { ws } = await requireMember(req, b.workspace_id);
+    const m = await import("../_shared/import-zip.ts");
+    if (b.action === "lister") return json(await m.listerImports(ws.id));
+    if (regimeV1(ws) !== "build") throw new HttpError(402, "L'import d'un projet en ZIP est compris dans Bingoo Build.");
+    if (b.action === "preparer") return json(await m.preparerSite(ws.id, b));
+    if (b.action === "terminer") return json(await m.terminerSite(ws.id, String(b.id ?? "")));
+    if (b.action === "retirer") return json(await m.retirerImport(ws.id, String(b.id ?? "")));
+    if (b.action === "refaire") {
+      const r = await m.enregistrerSources(ws.id, b);
+      const { lancerBuild } = await import("../_shared/build-v1.ts");
+      const job = await lancerBuild(ws, { import_id: r.id });
+      return json({ ...r, job });
+    }
+    throw new HttpError(400, "Action inconnue.");
+  }
   if (name === "build-v1") {
     // Bingoo Build : Bingoo construit (ou corrige) le SaaS du membre lui-même
     const { ws } = await requireMember(req, b.workspace_id);
