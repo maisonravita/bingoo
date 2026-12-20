@@ -10,13 +10,15 @@
   const large = (el) => { const r = el.getBoundingClientRect(); return r.height > 120 && r.width > W * 0.6; };
   let blocs = [...document.querySelectorAll("section, [class*='section'], [data-section]")].filter(large);
   blocs = blocs.filter((b) => !blocs.some((o) => o !== b && o.contains(b)));
+  // Des sections empilées, pas les diapositives d'un carrousel (même hauteur de départ)
+  const empilees = (xs) => { const vus = new Set(); return xs.filter((x) => { const t = Math.round(x.getBoundingClientRect().top / 20); if (vus.has(t)) return false; vus.add(t); return true; }); };
   let meilleur = null, n = 0;
   for (const c of document.body.querySelectorAll("*")) {
     if (c.children.length < 3) continue;
-    const k = [...c.children].filter(large).length;
+    const k = empilees([...c.children].filter(large)).length;
     if (k > n) { n = k; meilleur = c; }
   }
-  if (meilleur && n > blocs.length + 1) blocs = [...meilleur.children].filter(large);
+  if (meilleur && empilees([...meilleur.children].filter(large)).length > blocs.length + 1) blocs = empilees([...meilleur.children].filter(large));
   // On saute l'en-tête de navigation et le pied de page
   blocs = blocs.filter((b) => !b.matches("header, nav, footer") && !b.querySelector(":scope > nav") && !/footer|navbar/i.test(String(b.className)));
   blocs.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
@@ -34,9 +36,11 @@
     const h = el.querySelector("h1,h2,h3"), titre = (h?.innerText || "").toLowerCase();
     if (i === 0 || (i === 1 && el.querySelector("h1"))) return "hero";
     if (i === n - 1 && el.querySelector("a,button") && t.length < 500) return "cta";
-    if (el.querySelectorAll("details, [aria-expanded]").length >= 3 || /faq|questions? fr[ée]quentes|frequently asked/.test(titre)) return "faq";
-    if ((t.match(/[€$£]\s?\d|\d\s?[€$£]|\/\s?(mo|mois|month)/g) || []).length >= 2) return "tarifs";
-    if (el.querySelectorAll("blockquote, [class*='testimonial'], [class*='review'], [class*='avis']").length >= 1 || /t[ée]moignage|testimonial|what (our )?(customers|users) say|ils nous font confiance|avis/.test(titre)) return "temoignages";
+    const questions = [...el.querySelectorAll("details summary, button[aria-expanded], h3, h4")].filter((q) => /\?\s*$/.test(q.innerText || "")).length;
+    if (questions >= 3 || /faq|questions? fr[ée]quentes|frequently asked/.test(titre)) return "faq";
+    const prix = (t.match(/[€$£]\s?\d|\d\s?[€$£]|\/\s?(mo|mois|month)\b/g) || []).length;
+    if ((prix >= 2 && /prix|tarif|pricing|plans?\b|abonnement|offres?\b/.test(titre)) || prix >= 4) return "tarifs";
+    if (el.querySelectorAll("blockquote, [class*='testimonial']").length >= 1 || [...el.querySelectorAll("[class]")].some((x) => /(^|[\s_-])(reviews?|avis)([\s_-]|$)/i.test(String(x.className))) || /t[ée]moignage|testimonial|what (our )?(customers|users) say|ils nous font confiance|avis/.test(titre)) return "temoignages";
     if (el.querySelectorAll("img").length >= 5 && t.length < 300) return /int[ée]gr|connect/.test(titre) ? "integrations" : "logos";
     if (/int[ée]gration|integrat|connect(e|s)? (with|avec)|works with|apps you|outils que vous/.test(titre)) return "integrations";
     if (/[ée]tape|step|how it works|comment [çc]a marche|en \d (minutes|clics|étapes)|get started in/.test(titre)) return "etapes";
