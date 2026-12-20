@@ -539,6 +539,22 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     if (data.statut === "attente_analyse") { await demarrerLancement(data.id).catch((e) => console.error("saas-lancer", e?.message)); return { id: data.id, statut: "en_cours" }; }
     return { id: data.id, statut: data.statut };
   },
+  // Ménage du stockage (clé des tâches planifiées) : supprime par lots les fichiers que plus rien n'utilise
+  // (voir stockage_orphelins). Appel à répéter jusqu'à « restants: 0 ».
+  async "stockage-menage"(req, b) {
+    await cron(req);
+    const t0 = Date.now(); let supprimes = 0, octets = 0;
+    while (Date.now() - t0 < 40_000) {
+      const { data, error } = await admin.rpc("stockage_orphelins", { p_limite: 100 });
+      if (error) throw new HttpError(500, error.message);
+      const lot = (data ?? []) as { name: string; taille: number }[];
+      if (!lot.length || b.essai === true) return { supprimes, octets, restants: lot.length, essai: b.essai === true ? lot.slice(0, 5) : undefined };
+      const { error: e2 } = await admin.storage.from("apps").remove(lot.map((x) => x.name));
+      if (e2) throw new HttpError(500, e2.message);
+      supprimes += lot.length; octets += lot.reduce((s, x) => s + Number(x.taille ?? 0), 0);
+    }
+    return { supprimes, octets, restants: "encore" };
+  },
   async "saas-lancement-cron"(req) {
     await cron(req);
     // Jusqu'à 4 projets par passage : plusieurs membres qui lancent en même temps ne font pas la queue minute par minute
