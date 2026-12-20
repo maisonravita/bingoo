@@ -10,6 +10,7 @@ import { DOC, DOC_PUBLIC, ICONES, erreurSyntaxe, nouveauSlug } from "./app-build
 import { sansIdentite } from "./identite.ts";
 
 const SITE = "https://www.bingoo.fr";
+import { controlerPage, GUIDE_PAGE, nettoyerPage, structureOrigine } from "./page-plan.ts";
 const TYPES = ["texte", "nombre", "montant", "date", "choix", "booleen", "email", "telephone", "lien", "json"];
 const snake = (x: unknown, d: string) => String(x ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 30) || d;
 
@@ -31,12 +32,14 @@ export const OUTILS_CONSTRUIRE = [
     demo: { type: "object", description: "Données d'exemple : { <collection>: [ 6 à 12 éléments réalistes ] }" },
     atouts: { type: "array", description: "3 à 6 atouts pour la page de présentation : { titre (5 mots), texte (une phrase concrète) }", items: { type: "object", properties: { titre: { type: "string" }, texte: { type: "string" } } } },
     faq: { type: "array", description: "3 à 5 questions fréquentes : { q, r }", items: { type: "object", properties: { q: { type: "string" }, r: { type: "string" } } } },
+    page: { type: "object", description: "Page de présentation sur mesure : { sections: [{ type, variante, surtitre, titre, texte, items: [{ titre, texte }], bouton }] } en suivant structure_page_origine (voir guide_construction). Textes originaux obligatoires." },
   }, required: ["nom", "pitch", "famille", "collections", "ecrans"] } },
   { name: "ecrire_ecran", description: "Enregistre le code d'un écran (une fonction Ecran en Preact + htm, voir guide_construction). Bingoo! vérifie la syntaxe et retire toute trace du produit d'origine. Sert aussi à améliorer un écran d'un SaaS déjà en ligne (nouvelle version publiée aussitôt, puis revérifiée par le robot).", inputSchema: { type: "object", properties: { app_id: { type: "string" }, ecran_id: { type: "string" }, code: { type: "string" } }, required: ["app_id", "ecran_id", "code"] } },
   { name: "modifier_saas", description: "Fait évoluer un SaaS du membre, sans limite : identité (nom, accroche, couleur, style, formules), nouvelles collections ou nouveaux champs, nouveaux écrans ou pages publiques (avec leur code), écrans retirés, renommés ou réordonnés, données d'exemple. Les changements d'un SaaS en ligne sont publiés aussitôt (nouvelle version revérifiée par le robot). Pour réécrire un écran existant, utilise ecrire_ecran.", inputSchema: { type: "object", properties: {
     app_id: { type: "string" }, nom: { type: "string" }, pitch: { type: "string" }, slogan: { type: "string" }, couleur: { type: "string" }, style: { type: "string" },
     formules: { type: "array", items: { type: "object" } },
     atouts: { type: "array", items: { type: "object", description: "{ titre, texte }" } }, faq: { type: "array", items: { type: "object", description: "{ q, r }" } },
+    page: { type: "object", description: "Page de présentation sur mesure : { sections: [{ type, variante, surtitre, titre, texte, items: [{ titre, texte }], bouton }] } en suivant structure_page_origine (voir guide_construction). Textes originaux obligatoires." },
     ajouter_collections: { type: "array", items: { type: "object", description: "{ nom, label, partage?, champs: [{ nom, type, valeurs? }] }" } },
     ajouter_champs: { type: "array", items: { type: "object", description: "{ collection, champs: [{ nom, type, valeurs? }] }" } },
     ajouter_ecrans: { type: "array", items: { type: "object", description: "{ id, titre, icone, but, code, public?: true, lecture?: [collections], ecriture?: collection } : le code est obligatoire" } },
@@ -73,6 +76,8 @@ ${Object.entries(FAMILLES).map(([k, f]) => `## ${k} — ${f.label}\nQuand : ${f.
 
 ÉCRIRE UN ÉCRAN (le kit disponible dans chaque écran)
 ${DOC}
+
+${GUIDE_PAGE}
 
 PAGES PUBLIQUES (écrans dont l'id commence par pub_)
 ${DOC_PUBLIC({ lecture: ["<collections en lecture>"], ecriture: "<collection en écriture>" })}`;
@@ -169,7 +174,9 @@ export async function appelerConstruire(wsId: string, nom: string, a: any) {
       d.app_id ? admin.from("saas_apps").select("id, slug, statut, etape, spec, brouillon").eq("id", d.app_id).eq("workspace_id", wsId).maybeSingle() : Promise.resolve({ data: null }),
     ]);
     const saas = app ? { app_id: (app as any).id, nom: ((app as any).spec ?? (app as any).brouillon)?.nom ?? null, statut: (app as any).statut, etape: (app as any).etape, adresse: (app as any).statut === "pret" ? adresse((app as any).slug) : null } : null;
-    return { ...d, decisions: dec ?? [], saas, a_faire: saas ? "Reprends ce SaaS avec voir_saas et modifier_saas ; note chaque nouvelle décision avec noter_decision." : "Propose la conception, puis creer_saas avec ce dossier_id ; note chaque décision avec noter_decision et complète le dossier avec mettre_a_jour_dossier." };
+    // Le déroulé de la page d'accueil du SaaS d'origine, à suivre pour la page de présentation (sans ses textes)
+    const structure_page_origine = d.origine === "explorer" && d.reference ? await structureOrigine(String(d.reference)).catch(() => null) : null;
+    return { ...d, ...(structure_page_origine ? { structure_page_origine } : {}), decisions: dec ?? [], saas, a_faire: saas ? "Reprends ce SaaS avec voir_saas et modifier_saas ; note chaque nouvelle décision avec noter_decision." : "Propose la conception, puis creer_saas avec ce dossier_id ; note chaque décision avec noter_decision et complète le dossier avec mettre_a_jour_dossier." };
   }
   if (nom === "guide_construction") return { guide: GUIDE() };
 
@@ -196,6 +203,7 @@ export async function appelerConstruire(wsId: string, nom: string, a: any) {
         : `Analyse détaillée des pages publiques de ${s.domaine} lancée par Bingoo! : rappelle preparer_saas dans 3 à 5 minutes pour avoir le relevé complet (fonctionnalités, parcours, tarifs, plan). En attendant, appuie-toi sur la description et sur ce que tu sais de ce produit, sans inventer d'écran interne.`,
       plan_pour_rivaliser: r?.plan ? { indispensables: r.plan.indispensables ?? [], pour_faire_mieux: r.plan.pour_faire_mieux ?? [] } : null,
       famille_probable: famille, guide_famille: FAMILLES[famille].guide,
+      structure_page_origine: await structureOrigine(s.domaine).catch(() => null),
       a_respecter: `Nom, logo, textes et design ORIGINAUX (jamais « ${s.nom} » ni son domaine) ; même logique fonctionnelle, mêmes parcours, mêmes interactions caractéristiques. Lis guide_construction avant creer_saas.`,
     };
   }
@@ -240,6 +248,15 @@ export async function appelerConstruire(wsId: string, nom: string, a: any) {
       atouts: (Array.isArray(a?.atouts) ? a.atouts : []).slice(0, 6).filter((x: any) => x?.titre).map((x: any) => ({ titre: String(x.titre).slice(0, 50), texte: String(x.texte ?? "").slice(0, 200) })),
       faq: (Array.isArray(a?.faq) ? a.faq : []).slice(0, 6).filter((x: any) => x?.q && x?.r).map((x: any) => ({ q: String(x.q).slice(0, 140), r: String(x.r).slice(0, 400) })),
     };
+    // Page de présentation sur mesure : déroulé du site d'origine, textes du membre (contrôle anti-reprise)
+    let domaineOrigine = (origine as any)?.domaine ?? null;
+    if (!domaineOrigine && /^[0-9a-f-]{36}$/i.test(String(a?.dossier_id ?? ""))) {
+      const { data: dos } = await admin.from("dossiers_projet").select("reference, origine").eq("id", a.dossier_id).eq("workspace_id", wsId).maybeSingle();
+      if ((dos as any)?.origine === "explorer" && (dos as any)?.reference) domaineOrigine = String((dos as any).reference);
+    }
+    const page = a?.page ? nettoyerPage(a.page) : null;
+    await controlerPage(page, domaineOrigine);
+    if (page) spec0.page = page;
     const spec = origine ? sansIdentite(spec0, { nom: (origine as any).nom, domaine: (origine as any).domaine }, nomSaas).valeur : spec0;
     if (regime === "legacy") await limiteMois(wsId, ws?.plan, "construire"); // V1 : plafond d'hébergement vérifié plus haut
     const { data: pr, error: e1 } = await admin.from("saas_projets").insert({ workspace_id: wsId, saas_id: (origine as any)?.id ?? null, statut: "pret", data: { nom: nomSaas, pitch: spec.pitch, cible: spec.cible, construction: "ia_membre", ...(origine ? { inspire: { nom: (origine as any).nom, domaine: (origine as any).domaine, categorie: (origine as any).categorie, prix: (origine as any).prix_entree_eur } } : {}) } }).select("id").single();
@@ -292,6 +309,12 @@ export async function appelerConstruire(wsId: string, nom: string, a: any) {
     if (a?.style) { s.style = String(a.style).slice(0, 20); fait.push("style"); }
     if (Array.isArray(a?.atouts)) { s.atouts = a.atouts.slice(0, 6).filter((x: any) => x?.titre).map((x: any) => ({ titre: String(x.titre).slice(0, 50), texte: String(x.texte ?? "").slice(0, 200) })); fait.push("atouts"); }
     if (Array.isArray(a?.faq)) { s.faq = a.faq.slice(0, 6).filter((x: any) => x?.q && x?.r).map((x: any) => ({ q: String(x.q).slice(0, 140), r: String(x.r).slice(0, 400) })); fait.push("questions fréquentes"); }
+    if (a?.page) {
+      const page = nettoyerPage(a.page);
+      const { data: prj } = await admin.from("saas_projets").select("data").eq("id", app.projet_id).maybeSingle();
+      await controlerPage(page, (prj?.data as any)?.inspire?.domaine ?? null);
+      if (page) { s.page = page; fait.push("page de présentation"); }
+    }
     if (Array.isArray(a?.formules)) { s.formules = a.formules.slice(0, 3).filter((f: any) => f?.nom).map((f: any) => ({ nom: String(f.nom).slice(0, 40), prix: Number(f.prix) || 0, pour: String(f.pour ?? "").slice(0, 120), inclus: (Array.isArray(f.inclus) ? f.inclus : []).slice(0, 5).map((x: any) => String(x).slice(0, 90)) })); fait.push("formules"); }
     s.collections = Array.isArray(s.collections) ? s.collections : [];
     for (const [i, c] of (Array.isArray(a?.ajouter_collections) ? a.ajouter_collections : []).entries()) { const n = colDe(c, s.collections.length + i); if (s.collections.some((x: any) => x.nom === n.nom)) throw new Error(`La collection ${n.nom} existe déjà : utilise ajouter_champs.`); s.collections.push(n); fait.push(`collection ${n.nom}`); }

@@ -967,7 +967,100 @@ function formulesPleines(f) {
   });
 }
 
+// ---------------------------------------------------------------- Page sur mesure (S.page.sections) : le déroulé du SaaS d'origine, les mots du membre
+// Chaque type de section a 3 mises en page ; l'IA les choisit (variante) et la graine du nom décale le reste : deux SaaS ne se ressemblent plus.
+function SiteSections({ onAuth }) {
+  const f = formulesPleines(S.formules ?? []);
+  useEffect(() => { if (!B.apercu) call("vue", { variante: VARIANTE, source: B.source }).catch(() => {}); }, []);
+  const secs = (S.page?.sections ?? []).filter((s) => s && s.type);
+  const ecr = (S.ecrans ?? []).filter((e) => !e.public && e.but && collectionDe(e));
+  const vues = new Set();
+  const ancre = (t) => { const id = { fonctions: "fonctions", tarifs: "tarifs", faq: "faq" }[t]; if (!id || vues.has(id)) return undefined; vues.add(id); return id; };
+  const Sur = ({ s, clair }) => s.surtitre ? html\`<p class=\${cls("text-sm font-semibold uppercase tracking-wide", clair ? "text-white/70" : "text-[var(--c)]")}>\${s.surtitre}</p>\` : null;
+  const Bouton = ({ s, inverse, cls: c }) => html\`<\${ui.Button} class=\${cls("!px-6 !py-3 !text-base", inverse && "!bg-white !text-slate-900", c)} onClick=\${() => onAuth("signup")}>\${s.bouton || (ESSAI ? "Essayer " + ESSAI + " jours gratuits" : "Commencer gratuitement")}</\${ui.Button}>\`;
+  const items = (s, repli) => (s.items?.length ? s.items : repli ?? []).filter((x) => x && (x.titre || x.texte));
+  const titreH2 = "fh text-3xl sm:text-4xl font-bold tracking-tight leading-tight";
+  const rendre = (s, i) => {
+    const v = (s.variante ?? 0) % 3;
+    const id = ancre(s.type);
+    if (s.type === "hero") {
+      const titre = s.titre || S.slogan || S.pitch, texte = s.texte || S.pitch;
+      if (v === 1) return html\`<section class="max-w-6xl mx-auto px-5 pt-10 pb-20 grid lg:grid-cols-[1fr_1.1fr] gap-12 items-center"><div><\${Sur} s=\${s}/><h1 class="fh mt-4 text-4xl sm:text-[52px] font-extrabold tracking-tight leading-[1.05]">\${titre}</h1><p class="mt-5 text-lg text-slate-500 max-w-xl">\${texte}</p><div class="mt-8"><\${Bouton} s=\${s}/></div></div>\${ecr[0] ? html\`<\${MiniEcran} e=\${ecr[0]}/>\` : null}</section>\`;
+      if (v === 2) return html\`<section class="px-5 pt-6 pb-16"><div class="max-w-6xl mx-auto rounded-[28px] text-white px-8 sm:px-14 pt-16 pb-0 overflow-hidden" style="background:linear-gradient(135deg,color-mix(in srgb,var(--c) 85%,#000),var(--c))"><div class="max-w-2xl"><\${Sur} s=\${s} clair/><h1 class="fh mt-4 text-4xl sm:text-[50px] font-extrabold tracking-tight leading-[1.05]">\${titre}</h1><p class="mt-5 text-lg text-white/80">\${texte}</p><div class="mt-8"><\${Bouton} s=\${s} inverse/></div></div>\${ecr[0] ? html\`<div class="mt-12 max-w-3xl translate-y-6"><\${MiniEcran} e=\${ecr[0]}/></div>\` : html\`<div class="h-14"></div>\`}</div></section>\`;
+      return html\`<section class="max-w-6xl mx-auto px-5 pt-14 pb-16 text-center"><\${Sur} s=\${s}/><h1 class="fh mt-4 text-4xl sm:text-6xl font-extrabold tracking-tight max-w-4xl mx-auto leading-[1.04]">\${titre}</h1><p class="mt-5 text-lg max-w-2xl mx-auto text-slate-500">\${texte}</p><div class="mt-8 flex justify-center"><\${Bouton} s=\${s}/></div>\${ecr[0] ? html\`<div class="mt-14 max-w-3xl mx-auto"><\${MiniEcran} e=\${ecr[0]}/></div>\` : null}</section>\`;
+    }
+    if (s.type === "probleme") {
+      const xs = items(s);
+      if (v === 1 && xs.length) return html\`<section class="py-20"><div class="max-w-6xl mx-auto px-5 grid lg:grid-cols-2 gap-12"><div><\${Sur} s=\${s}/><h2 class=\${cls(titreH2, "mt-3")}>\${s.titre}</h2>\${s.texte && html\`<p class="mt-4 text-slate-500 text-lg">\${s.texte}</p>\`}</div><ul class="space-y-3">\${xs.map((x) => html\`<li class="flex gap-3 rounded-2xl bg-slate-50 p-4"><span class="mt-0.5 w-6 h-6 shrink-0 rounded-full bg-rose-100 text-rose-600 grid place-items-center text-sm font-bold">×</span><span><b class="font-semibold">\${x.titre}</b>\${x.texte && html\`<span class="block text-slate-500 text-[15px]">\${x.texte}</span>\`}</span></li>\`)}</ul></div></section>\`;
+      if (v === 2 && xs.length) return html\`<section class="py-20 bg-slate-950 text-white"><div class="max-w-6xl mx-auto px-5"><\${Sur} s=\${s} clair/><h2 class=\${cls(titreH2, "mt-3 max-w-3xl")}>\${s.titre}</h2><div class="mt-10 grid md:grid-cols-3 gap-4">\${xs.map((x) => html\`<div class="rounded-2xl border border-white/10 bg-white/5 p-6"><p class="font-semibold text-lg">\${x.titre}</p><p class="mt-2 text-white/60">\${x.texte}</p></div>\`)}</div></div></section>\`;
+      return html\`<section class="py-20"><div class="max-w-3xl mx-auto px-5 text-center"><\${Sur} s=\${s}/><h2 class=\${cls(titreH2, "mt-3")}>\${s.titre}</h2>\${s.texte && html\`<p class="mt-4 text-xl text-slate-500 leading-relaxed">\${s.texte}</p>\`}\${xs.length > 0 && html\`<div class="mt-8 flex flex-wrap justify-center gap-2">\${xs.map((x) => html\`<span class="rounded-full border border-slate-200 px-4 py-2 text-sm text-slate-600">\${x.titre}</span>\`)}</div>\`}</div></section>\`;
+    }
+    if (s.type === "fonctions") {
+      const xs = items(s, ATOUTS), ic = iconesUniques(xs);
+      const tete = html\`<\${Sur} s=\${s}/><h2 class=\${cls(titreH2, "mt-3")}>\${s.titre || "Ce que vous pouvez faire"}</h2>\${s.texte && html\`<p class="mt-3 text-slate-500 text-lg max-w-2xl">\${s.texte}</p>\`}\`;
+      if (v === 1) return html\`<section id=\${id} class="py-20 bg-white"><div class="max-w-6xl mx-auto px-5 grid lg:grid-cols-[0.8fr_1.2fr] gap-12"><div class="lg:sticky lg:top-8 self-start">\${tete}</div><div class="divide-y divide-slate-100 border-y border-slate-100">\${xs.map((x, k) => html\`<div class="flex gap-5 py-6"><span class="fh text-sm font-bold text-[var(--c)] w-8">\${String(k + 1).padStart(2, "0")}</span><div><p class="font-semibold text-lg">\${x.titre}</p><p class="mt-1 text-slate-500">\${x.texte}</p></div></div>\`)}</div></div></section>\`;
+      if (v === 2) return html\`<section id=\${id} class="py-20 bg-[var(--c)]/[0.04]"><div class="max-w-6xl mx-auto px-5"><div class="max-w-2xl">\${tete}</div><div class="mt-12 grid md:grid-cols-3 gap-4 md:auto-rows-[minmax(170px,auto)]">\${xs.map((x, k) => html\`<div class=\${cls("rounded-3xl p-7 bg-white ring-1 ring-slate-900/5", k === 0 && "md:col-span-2 md:row-span-2 !bg-[var(--c)] text-white", k === xs.length - 1 && xs.length > 3 && (xs.length - 3) % 3 === 1 && "md:col-span-3", k === xs.length - 1 && xs.length > 3 && (xs.length - 3) % 3 === 2 && "md:col-span-2")}><span class=\${cls("w-11 h-11 rounded-xl grid place-items-center", k === 0 ? "bg-white/15" : "bg-[var(--c)]/10 text-[var(--c)]")}><\${Icone} nom=\${ic[k]}/></span><p class=\${cls("mt-5 font-semibold", k === 0 ? "text-2xl" : "text-[17px]")}>\${x.titre}</p><p class=\${cls("mt-2 leading-relaxed", k === 0 ? "text-white/80 text-lg" : "text-slate-500 text-[15px]")}>\${x.texte}</p></div>\`)}</div></div></section>\`;
+      return html\`<section id=\${id} class="py-20 bg-slate-50"><div class="max-w-6xl mx-auto px-5"><div class="text-center max-w-2xl mx-auto [&_p]:mx-auto">\${tete}</div><div class="mt-12 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">\${xs.map((x, k) => html\`<div class="rounded-2xl bg-white border border-slate-200/80 p-6"><span class="w-11 h-11 rounded-xl bg-[var(--c)]/10 text-[var(--c)] grid place-items-center"><\${Icone} nom=\${ic[k]}/></span><p class="mt-4 font-semibold text-[17px]">\${x.titre}</p><p class="mt-1.5 text-slate-500 text-[15px] leading-relaxed">\${x.texte}</p></div>\`)}</div></div></section>\`;
+    }
+    if (s.type === "etapes") {
+      const xs = items(s);
+      if (!xs.length) return null;
+      if (v === 1) return html\`<section class="py-20"><div class="max-w-3xl mx-auto px-5"><\${Sur} s=\${s}/><h2 class=\${cls(titreH2, "mt-3")}>\${s.titre}</h2><ol class="mt-10 relative border-l-2 border-[var(--c)]/20 ml-4 space-y-10">\${xs.map((x, k) => html\`<li class="pl-8 relative"><span class="absolute -left-[17px] top-0 w-8 h-8 rounded-full bg-[var(--c)] text-white grid place-items-center text-sm font-bold">\${k + 1}</span><p class="font-semibold text-lg">\${x.titre}</p><p class="mt-1 text-slate-500">\${x.texte}</p></li>\`)}</ol></div></section>\`;
+      if (v === 2) return html\`<section class="py-20 bg-slate-950 text-white"><div class="max-w-6xl mx-auto px-5"><\${Sur} s=\${s} clair/><h2 class=\${cls(titreH2, "mt-3")}>\${s.titre}</h2><div class=\${cls("mt-12 grid gap-px bg-white/10 rounded-2xl overflow-hidden", xs.length > 3 ? "md:grid-cols-4" : "md:grid-cols-3")}>\${xs.map((x, k) => html\`<div class="bg-slate-950 p-7"><span class="fh text-5xl font-extrabold text-[var(--c)]">\${k + 1}</span><p class="mt-4 font-semibold text-lg">\${x.titre}</p><p class="mt-1 text-white/60">\${x.texte}</p></div>\`)}</div></div></section>\`;
+      return html\`<section class="py-20"><div class="max-w-6xl mx-auto px-5"><div class="text-center"><\${Sur} s=\${s}/><h2 class=\${cls(titreH2, "mt-3")}>\${s.titre}</h2></div><div class=\${cls("mt-12 grid gap-8", xs.length > 3 ? "md:grid-cols-4" : "md:grid-cols-3")}>\${xs.map((x, k) => html\`<div><span class="fh text-5xl font-extrabold text-[var(--c)]/25">\${"0" + (k + 1)}</span><p class="mt-2 font-semibold text-lg">\${x.titre}</p><p class="mt-1 text-slate-500">\${x.texte}</p></div>\`)}</div></div></section>\`;
+    }
+    if (s.type === "avant_apres") {
+      const xs = items(s);
+      if (!xs.length) return null;
+      return html\`<section class=\${cls("py-20", v === 2 && "bg-slate-50")}><div class="max-w-5xl mx-auto px-5"><div class=\${v === 1 ? "" : "text-center"}><\${Sur} s=\${s}/><h2 class=\${cls(titreH2, "mt-3")}>\${s.titre}</h2>\${s.texte && html\`<p class="mt-3 text-slate-500 text-lg">\${s.texte}</p>\`}</div>
+        <div class="mt-10 grid md:grid-cols-2 gap-4"><div class="rounded-2xl border border-slate-200 bg-white p-6"><p class="text-sm font-semibold uppercase tracking-wide text-slate-400">Avant</p><ul class="mt-4 space-y-3">\${xs.map((x) => html\`<li class="flex gap-2 text-slate-500"><span class="text-rose-500 font-bold">×</span>\${x.titre}</li>\`)}</ul></div>
+        <div class="rounded-2xl bg-[var(--c)] text-white p-6 shadow-xl shadow-[var(--c)]/20"><p class="text-sm font-semibold uppercase tracking-wide text-white/70">Avec \${S.nom}</p><ul class="mt-4 space-y-3">\${xs.map((x) => html\`<li class="flex gap-2"><\${Icone} nom="check" class="w-4 h-4 mt-1 shrink-0"/>\${x.texte}</li>\`)}</ul></div></div></div></section>\`;
+    }
+    if (s.type === "cas_usage") {
+      const xs = items(s);
+      if (!xs.length) return null;
+      if (v === 1) return html\`<section class="py-20"><div class="max-w-6xl mx-auto px-5"><\${Sur} s=\${s}/><h2 class=\${cls(titreH2, "mt-3 max-w-3xl")}>\${s.titre}</h2><div class="mt-12 space-y-4">\${xs.map((x, k) => html\`<div class=\${cls("grid md:grid-cols-[220px_1fr] gap-6 rounded-3xl p-7", k % 2 ? "bg-slate-50" : "bg-[var(--c)]/[0.06]")}><p class="fh font-bold text-xl text-[var(--c)]">\${x.titre}</p><p class="text-slate-600 text-lg leading-relaxed">\${x.texte}</p></div>\`)}</div></div></section>\`;
+      return html\`<section class=\${cls("py-20", v === 2 ? "bg-slate-950 text-white" : "bg-slate-50")}><div class="max-w-6xl mx-auto px-5"><div class="text-center"><\${Sur} s=\${s} clair=\${v === 2}/><h2 class=\${cls(titreH2, "mt-3")}>\${s.titre}</h2></div><div class="mt-12 grid md:grid-cols-3 gap-4">\${xs.map((x) => html\`<div class=\${cls("rounded-2xl p-6", v === 2 ? "bg-white/5 border border-white/10" : "bg-white border border-slate-200")}><span class=\${cls("inline-block rounded-full px-3 py-1 text-xs font-semibold", v === 2 ? "bg-white/10" : "bg-[var(--c)]/10 text-[var(--c)]")}>\${x.titre}</span><p class=\${cls("mt-4 leading-relaxed", v === 2 ? "text-white/75" : "text-slate-600")}>\${x.texte}</p></div>\`)}</div></div></section>\`;
+    }
+    if (s.type === "integrations") {
+      const xs = items(s);
+      return html\`<section class="py-16"><div class=\${cls("max-w-5xl mx-auto px-5", v !== 1 && "text-center")}><\${Sur} s=\${s}/><h2 class=\${cls(titreH2, "mt-3")}>\${s.titre}</h2>\${s.texte && html\`<p class="mt-3 text-slate-500 text-lg">\${s.texte}</p>\`}<div class=\${cls("mt-8 flex flex-wrap gap-3", v !== 1 && "justify-center")}>\${xs.map((x) => html\`<span title=\${x.texte} class=\${cls("rounded-xl px-4 py-2.5 text-sm font-semibold", v === 2 ? "bg-[var(--c)] text-white" : "bg-white border border-slate-200 text-slate-700")}>\${x.titre}</span>\`)}</div></div></section>\`;
+    }
+    if (s.type === "tarifs") {
+      if (!f.length) return null;
+      const tete = html\`<div class="text-center"><\${Sur} s=\${s}/><h2 class=\${cls(titreH2, "mt-3")}>\${s.titre || "Tarifs"}</h2><p class="mt-2 text-slate-500">\${s.texte || "Sans engagement" + (ESSAI ? ", " + ESSAI + " jours d'essai gratuit" : "") + "."}</p></div>\`;
+      if (v === 1) return html\`<section id=\${id} class="py-20"><div class="max-w-4xl mx-auto px-5">\${tete}<div class="mt-10 divide-y divide-slate-200 rounded-3xl border border-slate-200">\${f.map((x) => html\`<div class="grid md:grid-cols-[1fr_1.4fr_auto] gap-5 items-center p-6"><div><p class="font-semibold text-lg">\${x.nom}</p><p class="text-sm text-slate-500">\${x.pour}</p></div><ul class="text-sm text-slate-600 space-y-1">\${(x.inclus ?? []).slice(0, 4).map((t) => html\`<li class="flex gap-2"><span class="text-[var(--c)]"><\${Icone} nom="check" class="w-4 h-4"/></span>\${t}</li>\`)}</ul><div class="text-right"><p><span class="fh text-3xl font-extrabold">\${x.prix} €</span><span class="text-slate-400"> /mois</span></p><button class="mt-2 text-sm font-semibold text-[var(--c)]" onClick=\${() => onAuth("signup")}>Choisir →</button></div></div>\`)}</div></div></section>\`;
+      return html\`<section id=\${id} class=\${cls("py-20", v === 2 ? "bg-white" : "bg-slate-50")}><div class="max-w-5xl mx-auto px-5">\${tete}<div class=\${"mt-10 grid gap-4 " + (f.length > 2 ? "md:grid-cols-3" : f.length === 2 ? "md:grid-cols-2" : "max-w-md mx-auto")}>\${f.map((x, k) => html\`<div class=\${cls("rounded-2xl p-6 border flex flex-col", v === 2 ? (k === 1 ? "border-2 border-[var(--c)] bg-white" : "border-slate-200 bg-white") : k === 1 ? "bg-slate-900 text-white border-slate-900 shadow-xl" : "bg-white border-slate-200")}><p class="font-semibold">\${x.nom}</p><p class="mt-2"><span class="fh text-4xl font-extrabold">\${x.prix} €</span><span class="opacity-60"> /mois</span></p><p class="mt-2 text-sm opacity-70">\${x.pour}</p><ul class="mt-4 space-y-2 text-sm flex-1">\${(x.inclus ?? []).map((t) => html\`<li class="flex gap-2"><span class="text-[var(--c)]"><\${Icone} nom="check" class="w-4 h-4"/></span>\${t}</li>\`)}</ul><\${ui.Button} class=\${cls("mt-6 w-full", !(v !== 2 && k === 1) && k !== 1 && "!bg-white !text-slate-900 !border !border-slate-200")} onClick=\${() => onAuth("signup")}>Essayer \${ESSAI ? ESSAI + " jours" : "maintenant"}</\${ui.Button}></div>\`)}</div></div></section>\`;
+    }
+    if (s.type === "faq") {
+      const xs = items(s).length ? items(s).map((x) => [x.titre, x.texte]) : (S.faq ?? []).filter((x) => x?.q && x?.r).map((x) => [x.q, x.r]);
+      if (!xs.length) return null;
+      if (v === 1) return html\`<section id=\${id} class="py-20 bg-slate-50"><div class="max-w-6xl mx-auto px-5"><h2 class=\${cls(titreH2, "text-center")}>\${s.titre || "Questions fréquentes"}</h2><div class="mt-10 grid md:grid-cols-2 gap-4">\${xs.map(([q, r]) => html\`<div class="rounded-2xl bg-white p-6 border border-slate-200"><p class="font-semibold">\${q}</p><p class="mt-2 text-slate-500 text-[15px] leading-relaxed">\${r}</p></div>\`)}</div></div></section>\`;
+      const liste = html\`<div class="divide-y divide-slate-200 border-y border-slate-200">\${xs.map(([q, r]) => html\`<details class="group py-4"><summary class="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold">\${q}<span class="text-slate-400 group-open:rotate-45 transition text-xl">+</span></summary><p class="mt-2 text-slate-500 leading-relaxed">\${r}</p></details>\`)}</div>\`;
+      if (v === 2) return html\`<section id=\${id} class="py-20"><div class="max-w-6xl mx-auto px-5 grid lg:grid-cols-[0.8fr_1.2fr] gap-12"><div><\${Sur} s=\${s}/><h2 class=\${cls(titreH2, "mt-3")}>\${s.titre || "Vos questions"}</h2>\${s.texte && html\`<p class="mt-3 text-slate-500">\${s.texte}</p>\`}</div>\${liste}</div></section>\`;
+      return html\`<section id=\${id} class="py-20"><div class="max-w-3xl mx-auto px-5"><h2 class=\${cls(titreH2, "text-center mb-8")}>\${s.titre || "Questions fréquentes"}</h2>\${liste}</div></section>\`;
+    }
+    if (s.type === "cta") {
+      const titre = s.titre || "Prêt à essayer " + S.nom + " ?", texte = s.texte || S.pitch;
+      if (v === 1) return html\`<section class="bg-slate-950 text-white"><div class="max-w-6xl mx-auto px-5 py-16 flex flex-wrap items-center justify-between gap-6"><div class="max-w-2xl"><h2 class=\${titreH2}>\${titre}</h2><p class="mt-3 text-white/70">\${texte}</p></div><\${Bouton} s=\${s} inverse/></div></section>\`;
+      if (v === 2) return html\`<section class="py-20"><div class="max-w-3xl mx-auto px-5 text-center"><h2 class=\${titreH2}>\${titre}</h2><p class="mt-3 text-slate-500 text-lg">\${texte}</p><div class="mt-7 flex justify-center"><\${Bouton} s=\${s}/></div></div></section>\`;
+      return html\`<section class="px-5 py-16"><div class="max-w-5xl mx-auto rounded-3xl bg-[var(--c)] text-white px-8 py-14 text-center" style="background-image:radial-gradient(800px 300px at 50% -20%,rgba(255,255,255,.25),transparent)"><h2 class=\${titreH2}>\${titre}</h2><p class="mt-3 text-white/80">\${texte}</p><div class="mt-7 flex justify-center"><\${Bouton} s=\${s} inverse/></div></div></section>\`;
+    }
+    return null;
+  };
+  const corps = secs.map(rendre);
+  const aCta = secs.some((s) => s.type === "cta");
+  return html\`<div class="bg-white min-h-screen">
+  <header class="max-w-6xl mx-auto px-5 py-5 flex items-center justify-between gap-4"><div class="flex items-center gap-2.5 font-bold text-lg"><\${Logo}/>\${S.nom}</div>
+    <nav class="hidden md:flex gap-6 text-sm font-medium text-slate-500">\${vues.has("fonctions") && html\`<a href="#fonctions">Fonctionnalités</a>\`}\${vues.has("tarifs") && html\`<a href="#tarifs">Tarifs</a>\`}\${vues.has("faq") && html\`<a href="#faq">Questions</a>\`}</nav>
+    <div class="flex gap-2 whitespace-nowrap"><span class="hidden sm:inline"><\${ui.Button} variant="ghost" onClick=\${() => onAuth("login")}>Se connecter</\${ui.Button}></span><\${ui.Button} onClick=\${() => onAuth("signup")}>Essayer</\${ui.Button}></div></header>
+  \${corps}
+  \${!aCta && rendre({ type: "cta", variante: GRAINE % 3 }, 99)}
+  <footer class="border-t border-slate-100"><div class="max-w-6xl mx-auto px-5 py-8 text-sm text-slate-400 flex flex-wrap items-center justify-between gap-3"><span class="flex items-center gap-2 font-semibold text-slate-600"><\${Logo} taille="w-6 h-6"/>\${S.nom}</span><\${LiensLegaux}/><span>© \${new Date().getFullYear()} \${S.nom} · Construit avec Bingoo!</span></div></footer></div>\`;
+}
+
 function Site({ onAuth }) {
+  if ((S.page?.sections ?? []).length) return html\`<\${SiteSections} onAuth=\${onAuth}/>\`;
   const f = formulesPleines(S.formules ?? []);
   const icones = iconesUniques(ATOUTS);
   const probleme = sansRevendication(S.probleme);

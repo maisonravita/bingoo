@@ -64,6 +64,8 @@ async function analyserPage(t, url) {
       formulaires: [...document.querySelectorAll('form')].slice(0, 6).map(f => [...f.querySelectorAll('input,select,textarea')].map(i => i.name || i.placeholder || i.type).filter(Boolean)),
       texte: (document.body?.innerText || '').replace(/\\s+/g,' ').slice(0, 5000) };
   })()`);
+  // Déroulé de la page (types de sections, sans texte) : sert à la page de présentation du SaaS du membre
+  try { visible.sections = await evalue(t, require("fs").readFileSync(require("path").join(__dirname, "sections-page.js"), "utf8")); } catch { /* relevé facultatif */ }
   if (page?.erreur || page?.ok === false || page?.success === false) {
     throw new Error(String(page.erreur ?? page.code ?? "Inspection REA en échec").slice(0, 200));
   }
