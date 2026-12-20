@@ -1,4 +1,4 @@
-import { ArrowRight, BarChart3, Compass, Megaphone, Rocket, ShoppingBag, Video } from "lucide-react";
+import { ArrowRight, BarChart3, Compass, Megaphone, Rocket, Video } from "lucide-react";
 import { useWs } from "../lib/ws";
 import { planV1 } from "../lib/bingooV1Access.js";
 import QuotaBingoo from "./QuotaBingoo";
@@ -7,7 +7,6 @@ export const MODULES_BINGOO = [
   { id: "explorer", label: "Bingoo Explorer", icon: "search", Icon: Compass, to: "/explorer/decouvrir", description: "Découvre les SaaS aux revenus vérifiés et trouve ton prochain business.", actif: true },
   { id: "build", label: "Bingoo Build", icon: "rocket", Icon: Rocket, to: "/modules/build", description: "Prépare ton produit, puis construis-le avec ton IA ou laisse Bingoo le construire pour toi (Bingoo Build).", actif: true },
   { id: "studio", label: "Studio UGC", icon: "video", Icon: Video, to: "/modules/studio", description: "Vidéos UGC pour ton SaaS : scripts plan par plan à tourner, ou joués par un avatar (Bingoo Build).", actif: true },
-  { id: "commerce", label: "Bingoo Commerce", icon: "shop", Icon: ShoppingBag, to: "/modules/commerce", description: "Découvre des opportunités e-commerce et prépare le lancement de ta boutique.", actif: false },
   { id: "analytics", label: "Bingoo Analytics", icon: "chart", Icon: BarChart3, to: "/modules/analytics", description: "Suis les revenus, les abonnements et la croissance de tes produits au même endroit.", actif: false },
   { id: "publicite", label: "Bingoo Publicité", icon: "mega", Icon: Megaphone, to: "/modules/publicite", description: "Étudie les publicités disponibles des SaaS pour préparer ta propre stratégie.", actif: true },
 ];
