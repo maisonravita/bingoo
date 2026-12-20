@@ -21,3 +21,4 @@ export async function copierEtOuvrir(texte, url) {
 export const demandeAdapterPub = (extId, projet) => `Avec Bingoo! (outil publicite_a_adapter), adapte la publicité ${extId} pour mon SaaS${projet ? ` « ${projet} »` : ""} : 3 accroches, le texte principal, une idée de visuel et l'appel à l'action.`;
 export const DEMANDE_TEST_CONNEXION = "Teste ma connexion Bingoo! avec l'outil tester_connexion et dis-moi si c'est bon.";
 export const joursDiffusion = (p) => { if (!p?.started) return null; const fin = p.stopped ? Date.parse(p.stopped) : Date.now(); const j = Math.round((fin - Date.parse(p.started)) / 86400000); return Number.isFinite(j) ? Math.max(0, j) : null; };
+export const demandeCorrection = (nom, appId) => `Le robot de Bingoo! a trouvé des écrans à corriger sur mon SaaS « ${nom} » (app_id ${appId}). Appelle voir_saas avec cet app_id pour lire ce qu'il signale, puis corrige chaque écran avec ecrire_ecran, sans rien me redemander.`;

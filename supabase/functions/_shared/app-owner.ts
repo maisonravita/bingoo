@@ -529,12 +529,18 @@ export async function appPhotoDuJour(appId: string) {
   const m = Number(mrr ?? 0);
   const { data: hier } = await admin.from("saas_app_mrr_jour").select("mrr, abonnes").eq("app_id", appId).lt("jour", new Date().toISOString().slice(0, 10)).order("jour", { ascending: false }).limit(1).maybeSingle();
   await admin.from("saas_app_mrr_jour").upsert({ app_id: appId, jour: new Date().toISOString().slice(0, 10), mrr: m, abonnes: abonnes ?? 0, comptes: comptes ?? 0 }, { onConflict: "app_id,jour" });
+  // V1 : premier abonné payant, prévenu une seule fois (même le premier jour, sans photo de la veille)
+  const { data: w1 } = await admin.from("workspaces").select("bingoo_generation").eq("id", app!.workspace_id).single();
+  const v1 = (w1 as any)?.bingoo_generation === "v1";
+  if (v1 && (abonnes ?? 0) > 0) { const { alerterCreateur } = await import("./createur-alertes.ts"); await alerterCreateur(appId, "premier_abonne"); }
   if (!hier) return { mrr: m };
   const nom = (app!.spec as any)?.nom ?? "Ton SaaS";
   const jalons: string[] = [];
   if (!hier.abonnes && (abonnes ?? 0) > 0) jalons.push(`${nom} a son premier abonné payant 🎉`);
   if (etageDe(m) > etageDe(Number(hier.mrr))) jalons.push(m >= 10000 && Number(hier.mrr) < 10000 ? `${nom} passe ${Math.floor(m / 1000)} 000 € par mois : le phare s'allume 🗼` : `${nom} passe ${Math.floor(m / 1000)} 000 € par mois : un étage de plus sur l'île des créateurs 🏢`);
   for (const j of jalons) await admin.from("activity").insert({ workspace_id: app!.workspace_id, kind: "jalon", summary: j });
+  // V1 : le créateur est prévenu par les alertes de createur-alertes.ts (lien vers son bureau), pas par cet e-mail
+  if (v1) return { mrr: m, jalons };
   if (jalons.length) {
     try {
       const { sendSystem, teamAddress } = await import("./mail.ts");

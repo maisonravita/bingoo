@@ -265,6 +265,8 @@ export async function appelerConstruire(wsId: string, nom: string, a: any) {
       const restants = ((apres?.brouillon as any)?.ecrans ?? []).filter((e: any) => !e.code).map((e: any) => e.id);
       const al = DERNIERES_ALERTES.get(String(a?.ecran_id)); const aVerifier = al ? { a_verifier: al } : {};
       if (fin === "pret") {
+        const { alerterCreateur } = await import("./createur-alertes.ts");
+        await alerterCreateur(app.id, "pret");
         const { data: verrou } = await admin.rpc("saas_app_verrouille", { p_ws: wsId });
         if (verrou) return { ...aVerifier, statut: "pret_a_mettre_en_ligne", apercu: `${SITE}/#/explorer/bureau`, suite: `Le SaaS est construit. Dis à l'utilisateur qu'il peut le voir dans son bureau Bingoo! (étape « Ton SaaS ») : il est visible par lui seul. Pour le mettre en ligne, le connecter à son Stripe et le partager, il doit passer à Bingoo Pro (9,99 € par mois) depuis son bureau. Le robot de Bingoo! vérifie chaque écran dans les 10 minutes : appelle voir_saas ensuite pour corriger ce qu'il signale.` };
       }

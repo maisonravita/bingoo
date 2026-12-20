@@ -115,6 +115,13 @@ function etat(app: any, titulaire: any) {
   return { acces, payant: !!pay.actif && !demo, essai_fin: essaiFin, abonnement: ab };
 }
 
+/** Premier paiement réussi d'un abonné : le créateur est prévenu (une seule fois par SaaS, voir createur-alertes.ts). */
+async function premierPaiement(app: any, u: any, abonnement: any) {
+  if (abonnement?.statut !== "active" || u.abonnement?.statut === "active" || estDemo(u.email)) return;
+  const { alerterCreateur } = await import("./createur-alertes.ts");
+  await alerterCreateur(app.id, "premier_abonne");
+}
+
 /** Relit l'abonnement chez Stripe (au retour du paiement, puis toutes les 10 minutes au plus). */
 async function rafraichir(admin: SupabaseClient, app: any, u: any, force = false) {
   // Accès de précommande encore valable : rien à relire chez Stripe tant qu'il court
@@ -131,6 +138,7 @@ async function rafraichir(admin: SupabaseClient, app: any, u: any, force = false
       const pi = ((d.data ?? []) as any[]).find((x) => x.status === "succeeded" && x.metadata?.app === app.slug);
       const abonnement = pi ? { statut: "active", formule: pi.metadata?.formule ?? null, montant: pi.amount_received / 100, unique: true, fin_periode: null, annule: false } : u.abonnement ?? null;
       await admin.from("saas_app_users").update({ abonnement, verifie_at: new Date().toISOString() }).eq("id", u.id);
+      await premierPaiement(app, u, abonnement);
       return { ...u, abonnement };
     } catch (e) { console.error("stripe", e); return u; }
   }
@@ -142,6 +150,7 @@ async function rafraichir(admin: SupabaseClient, app: any, u: any, force = false
     const montant = it?.unit_amount != null ? (it.unit_amount / 100) * (it.recurring?.interval === "year" ? 1 / 12 : 1) : null;
     const abonnement = s ? { statut: s.status, formule: s.metadata?.formule ?? null, montant, fin_periode: s.current_period_end ? new Date(s.current_period_end * 1000).toISOString() : null, annule: !!s.cancel_at_period_end } : null;
     await admin.from("saas_app_users").update({ abonnement, verifie_at: new Date().toISOString() }).eq("id", u.id);
+    await premierPaiement(app, u, abonnement);
     return { ...u, abonnement };
   } catch (e) { console.error("stripe", e); return u; }
 }
@@ -748,6 +757,11 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
           const fin = unique ? null : new Date(Math.max(Date.now(), new Date(pc.paye_at).getTime()) + 31 * 864e5).toISOString();
           await admin.from("saas_app_users").update({ abonnement: { statut: "active", formule: pc.formule, montant: pc.montant, precommande: true, unique, fin_periode: fin, annule: false } }).eq("id", u.id);
         }
+      }
+      if (action === "signup" && !invite) {
+        // Premier vrai inscrit (hors comptes de démo) : le créateur est prévenu
+        const { count } = await admin.from("saas_app_users").select("id", { count: "exact", head: true }).eq("app_id", app.id).not("email", "like", "demo-%@demo.local");
+        if (count === 1) { const { alerterCreateur } = await import("./createur-alertes.ts"); await alerterCreateur(app.id, "premier_inscrit"); }
       }
       if (action === "signup") {
         const { mailBienvenue } = await import("./app-mails.ts");
