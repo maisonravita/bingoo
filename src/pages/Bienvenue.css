@@ -463,3 +463,31 @@
 .v1-workspace-ciel .v1-bureau-nav button[aria-current="page"]{background:#225ac7}
 .v1-workspace-ciel .v1-bureau-nav button.v1-bureau-home[aria-current="page"]{background:transparent}
 .v1-workspace-ciel .v1-bureau-nav .v1-bureau-home{border-bottom-color:rgba(255,255,255,.12)}
+
+/* Bureau façon tableau de bord : barre latérale pleine hauteur sur le ciel, contenu dans un grand panneau blanc. */
+.v1-workspace-ciel .v1-bureau{max-width:none;margin:0;padding:12px 12px 12px 0;gap:0;grid-template-columns:260px minmax(0,1fr);min-height:100vh;align-items:stretch}
+.v1-side{position:sticky;top:0;height:100vh;margin-top:-12px;margin-bottom:-12px;display:flex;flex-direction:column;padding:22px 14px 16px;color:#d9e7fa}
+.v1-side-logo{padding:2px 10px 22px}
+.v1-workspace-ciel .v1-side .v1-bureau-nav{background:transparent;border:0;backdrop-filter:none;padding:0;min-height:0;position:static;border-radius:0;gap:4px}
+.v1-workspace-ciel .v1-side .v1-bureau-nav button{border-radius:12px;font-size:15px}
+.v1-workspace-ciel .v1-side .v1-bureau-nav button[aria-current="page"]{background:rgba(255,255,255,.12);box-shadow:inset 3px 0 0 #5b9bff}
+.v1-workspace-ciel .v1-side .v1-bureau-nav button:hover{background:rgba(255,255,255,.08)}
+.v1-workspace-ciel .v1-side .v1-bureau-nav .v1-bureau-home{border-bottom:1px solid rgba(255,255,255,.1);border-radius:0;margin-bottom:6px;padding-bottom:14px}
+.v1-side-bas{margin-top:auto;display:grid;gap:12px;padding-top:16px}
+.v1-side-upsell{display:flex;gap:12px;align-items:flex-start;text-align:left;padding:16px;border-radius:16px;color:#fff;background:linear-gradient(135deg,#225ac7,#3b7bff);box-shadow:0 10px 30px rgba(34,90,199,.35)}
+.v1-side-upsell strong{display:block;font-size:16px;line-height:1.25}
+.v1-side-upsell small{display:block;margin-top:4px;font-size:13px;color:#dbe8ff}
+.v1-side-compte{border-top:1px solid rgba(255,255,255,.1);padding-top:12px;position:relative}
+.v1-side-compte summary{list-style:none;display:flex;align-items:center;gap:10px;cursor:pointer;padding:6px;border-radius:12px}
+.v1-side-compte summary::-webkit-details-marker{display:none}
+.v1-side-compte summary:hover{background:rgba(255,255,255,.06)}
+.v1-side-avatar{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#3b7bff;color:#fff;font-weight:700}
+.v1-side-id{min-width:0;flex:1}
+.v1-side-id strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;color:#fff}
+.v1-side-id small{display:block;font-size:12px;color:#a7bfde}
+.v1-side-compte[open] summary svg{transform:rotate(180deg)}
+.v1-side-menu{position:absolute;left:0;right:0;bottom:calc(100% + 6px);display:grid;padding:6px;border-radius:14px;background:#fff;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.v1-side-menu button{text-align:left;padding:10px 12px;border-radius:10px;font-size:14px;font-weight:600;color:#10243e}
+.v1-side-menu button:hover{background:#f1f5fb}
+.v1-panneau{min-width:0;background:#fff;border-radius:24px;padding:clamp(18px,2.6vw,40px);box-shadow:0 20px 60px rgba(0,0,0,.25)}
+@media(max-width:767px){.v1-workspace-ciel .v1-bureau{grid-template-columns:minmax(0,1fr);padding:10px;gap:10px}.v1-side{position:static;height:auto;margin:0;padding:8px 4px}.v1-side-logo{padding:4px 8px 12px}.v1-side-bas{margin-top:8px}.v1-workspace-ciel .v1-side .v1-bureau-nav{grid-template-columns:repeat(2,minmax(0,1fr))}.v1-panneau{border-radius:18px;padding:14px}}

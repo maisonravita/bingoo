@@ -277,11 +277,11 @@ export default function ExplorerPro({ ws, userId, draft: initial, onCreate }) {
       : <div className={EXPLORER_GRID}>{cartes.map((c) => <Carte key={c.domaine} c={c} favori={favoris.some((x) => x.domaine === c.domaine)} onFavori={basculer} onFiche={setFiche} onCreer={creer} busy={busy}/>)}</div>}
     {tab === "catalogue" && res && !res.erreur && pages > 1 && <div className="flex items-center justify-center gap-3">
       <button className={outline} disabled={page === 0} onClick={() => setPage((p) => p - 1)} aria-label="Page précédente"><ChevronLeft size={16}/></button>
-      <span className="text-sm text-[#C9D9F0]">Page {page + 1} sur {montant(pages)}</span>
+      <span className="text-sm text-[#52647B]">Page {page + 1} sur {montant(pages)}</span>
       <button className={outline} disabled={page + 1 >= pages} onClick={() => setPage((p) => p + 1)} aria-label="Page suivante"><ChevronRight size={16}/></button>
     </div>}
-    {tab === "catalogue" && Array.isArray(res?.cartes) && res.cartes.some((c) => c.verrouille) && <p className="flex items-center gap-2 text-xs text-[#AFC4E2]"><Lock size={14}/> Certains SaaS sans revenus vérifiés sont masqués.</p>}
-    <p className="text-xs text-[#AFC4E2]">Les encaissements historiques ne sont ni des bénéfices ni des prévisions. Ouvrir une fiche utilise 1 fiche de ton quota du mois, un rapport 1 rapport (une fiche déjà ouverte ce mois-ci ne recompte pas).</p>
+    {tab === "catalogue" && Array.isArray(res?.cartes) && res.cartes.some((c) => c.verrouille) && <p className="flex items-center gap-2 text-xs text-[#52647B]"><Lock size={14}/> Certains SaaS sans revenus vérifiés sont masqués.</p>}
+    <p className="text-xs text-[#52647B]">Les encaissements historiques ne sont ni des bénéfices ni des prévisions. Ouvrir une fiche utilise 1 fiche de ton quota du mois, un rapport 1 rapport (une fiche déjà ouverte ce mois-ci ne recompte pas).</p>
     {fiche && <Fiche c={fiche} ws={ws} onClose={() => setFiche(null)} onCreer={creer} busy={busy} projet={draft.projectName}/>}
   </section>;
 }
