@@ -492,3 +492,18 @@
 .v1-panneau{min-width:0;background:#fff;border-radius:24px;padding:clamp(18px,2.6vw,40px);box-shadow:0 20px 60px rgba(0,0,0,.25)}
 @media(max-width:767px){.v1-workspace-ciel .v1-bureau{grid-template-columns:minmax(0,1fr);padding:10px;gap:10px}.v1-side{position:static;height:auto;margin:0;padding:8px 4px}.v1-side-logo{padding:4px 8px 12px}.v1-side-bas{margin-top:8px}.v1-workspace-ciel .v1-side .v1-bureau-nav{grid-template-columns:repeat(2,minmax(0,1fr))}.v1-panneau{border-radius:18px;padding:14px}}
 .bingoo-night-page .v1-free-link{color:#CFE0F5}
+/* 20 déc. 2026 — mobile : une barre compacte (logo + compte) et les modules en pastilles qui défilent, au lieu d'un menu qui prend tout l'écran */
+@media(max-width:767px){
+  .v1-side{display:grid;grid-template-columns:1fr auto;grid-template-areas:"logo bas" "nav nav";align-items:center;padding:4px 2px 2px}
+  .v1-side-logo{grid-area:logo;padding:0 6px}
+  .v1-side-bas{grid-area:bas;margin:0;padding:0;display:flex}
+  .v1-side-upsell{display:none}
+  .v1-side-compte{border:0;padding:0}
+  .v1-side-id,.v1-side-compte summary>svg{display:none}
+  .v1-side-menu{bottom:auto;top:calc(100% + 6px);left:auto;right:0;width:210px;z-index:40}
+  .v1-workspace-ciel .v1-side .v1-bureau-nav{grid-area:nav;display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;margin-top:10px;padding-bottom:2px;scrollbar-width:none}
+  .v1-workspace-ciel .v1-side .v1-bureau-nav::-webkit-scrollbar{display:none}
+  .v1-workspace-ciel .v1-side .v1-bureau-nav button{flex:none;white-space:nowrap;padding:8px 13px;font-size:14px;border-radius:999px;background:rgba(255,255,255,.07)}
+  .v1-workspace-ciel .v1-side .v1-bureau-nav button[aria-current="page"],.v1-workspace-ciel .v1-side .v1-bureau-nav button[aria-current="page"] *{background:#fff;color:#0b1b33!important;box-shadow:none}
+  .v1-workspace-ciel .v1-side .v1-bureau-nav .v1-bureau-home{border:0;border-radius:999px;margin:0;padding:8px 13px}
+}
