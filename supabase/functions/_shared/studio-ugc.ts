@@ -85,7 +85,9 @@ export async function rendreAvatar(wsId: string, id: string, choix: string | nul
   // API v3 de HeyGen (les routes v2 sont retirées) : un « look » d'avatar en portrait et une voix française
   let avatar = await secret("heygen_avatar_id"), voix = await secret("heygen_voice_id"), genre = "", moteur = await secret("heygen_engine");
   if (!avatar || choix) {
-    const r = await fetch("https://api.heygen.com/v3/avatars/looks?limit=50", { headers: h }).then((x) => x.json()).catch(() => null);
+    // Présentateur choisi (groupe) : ses tenues seulement, la première en portrait
+    const groupe = choix?.startsWith("groupe:") ? choix.slice(7).replace(/[^a-z0-9]/gi, "") : "";
+    const r = await fetch(`https://api.heygen.com/v3/avatars/looks?limit=50${groupe ? `&group_id=${groupe}` : ""}`, { headers: h }).then((x) => x.json()).catch(() => null);
     const looks = (r?.data ?? []).filter((x: Record<string, unknown>) => x.status === "completed");
     // Le présentateur choisi par le membre, sinon le premier en portrait
     const look = (choix && looks.find((x: Record<string, unknown>) => x.id === choix)) || looks.find((x: Record<string, unknown>) => x.preferred_orientation === "portrait") || looks[0];
@@ -128,16 +130,12 @@ export async function rendreAvatar(wsId: string, id: string, choix: string | nul
 export async function listerAvatars() {
   const cle = await secret("heygen_api_key");
   if (!cle) return { avatars: [] };
-  const r = await fetch("https://api.heygen.com/v3/avatars/looks?limit=50", { headers: { "X-Api-Key": cle } }).then((x) => x.json()).catch(() => null);
-  const looks = (r?.data ?? []).filter((x: Record<string, unknown>) => x.status === "completed" && x.preferred_orientation === "portrait" && x.preview_image_url);
-  // Un look par personne (les groupes ont plusieurs tenues), 12 au plus
-  const vus = new Set<string>(), avatars = [];
-  for (const x of looks) {
-    if (vus.has(String(x.group_id))) continue;
-    vus.add(String(x.group_id));
-    avatars.push({ id: x.id, nom: String(x.name ?? "").split(/\s+/)[0], genre: /^(f|w)/i.test(String(x.gender ?? "")) ? "femme" : "homme", image: x.preview_image_url });
-    if (avatars.length >= 12) break;
-  }
+  // Les présentateurs (groupes d'avatars) : 12, en alternant femmes et hommes ; la tenue en portrait est choisie au rendu
+  const r = await fetch("https://api.heygen.com/v3/avatars?limit=50", { headers: { "X-Api-Key": cle } }).then((x) => x.json()).catch(() => null);
+  const tous = (r?.data ?? []).filter((x: Record<string, unknown>) => x.preview_image_url && x.id).map((x: Record<string, unknown>) => ({ id: `groupe:${x.id}`, nom: String(x.name ?? "").split(/\s+/)[0], genre: /^(f|w)/i.test(String(x.gender ?? "")) ? "femme" : "homme", image: x.preview_image_url }));
+  const f = tous.filter((x: { genre: string }) => x.genre === "femme"), h = tous.filter((x: { genre: string }) => x.genre === "homme");
+  const avatars = [];
+  for (let i = 0; avatars.length < 12 && (i < f.length || i < h.length); i++) { if (f[i]) avatars.push(f[i]); if (h[i] && avatars.length < 12) avatars.push(h[i]); }
   return { avatars };
 }
 
