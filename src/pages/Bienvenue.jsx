@@ -402,12 +402,12 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
           <div className="v1-project-actions"><button className="v7-primary w-full" disabled={busy!==null} onClick={()=>{const nom=draft.projectName.trim()||proposerNomProjet(source)||"Mon nouveau SaaS";if(paid){onFinish({...draft,projectName:nom});return;}set("projectName",nom);aller("offres");}}>{paid?"Lancer la conception de mon SaaS":"Construire mon business"} <ArrowRight size={17}/></button></div>
         </>}
         {page === "offres" && <>
-          {creation&&!paid&&(draft.inspiration||draft.idea)&&<div className="v1-gratuit">
+          {creation&&!paid&&initialPage!=="offres"&&(draft.inspiration||draft.idea)&&<div className="v1-gratuit">
             <div><strong>Commence gratuitement</strong><p>Ton IA construit ton SaaS dans Bingoo et tu le vois en vrai, sur ordinateur et sur téléphone. Tu ne paies que pour le mettre en ligne et encaisser tes premiers clients.</p></div>
             <button className="v7-primary" disabled={busy!==null} onClick={()=>onFinish(draft)}>Construire gratuitement <ArrowRight size={17}/></button>
           </div>}
           <PlanCards onChoose={choose} selected={draft.selectedPlan} busy={busy} status={status} paid={paid}/>
-          <button className="v1-free-link" disabled={busy!==null} onClick={()=>onFinish(draft)}>{paid?"Accéder à mon bureau":creation&&(draft.inspiration||draft.idea)?"Construire gratuitement, payer pour mettre en ligne":"Continuer en mode aperçu"}</button>
+          <button className="v1-free-link" disabled={busy!==null} onClick={()=>onFinish(draft)}>{paid?"Accéder à mon bureau":initialPage==="offres"?"Retour à mon bureau":creation&&(draft.inspiration||draft.idea)?"Construire gratuitement, payer pour mettre en ligne":"Continuer en mode aperçu"}</button>
         </>}
       </section>
       {["intention","ambition","marche","idee"].includes(page)&&<aside className="v7-panel v1-panel" aria-label="Aperçu Explorer">
