@@ -5,6 +5,7 @@ import { copierEtOuvrir, demandeAdapterPub, joursDiffusion } from "../lib/presse
 import CompanyLogo from "./CompanyLogo";
 import QuotaBingoo, { actualiserQuotas } from "./QuotaBingoo";
 import BibliothequesPubs from "./BibliothequesPubs.jsx";
+import { REVENUS, paramsRevenu } from "../lib/filtresExplorer.js";
 import { ExplorerHeader, EXPLORER_GRID } from "./ExplorerWorkspace";
 import { fn, supabase } from "../lib/supabase";
 import { estAnglais, lireCartesDecouverte, normaliserBrouillon, preparerProjet } from "../lib/onboardingV1";
@@ -17,7 +18,6 @@ const primary = "inline-flex min-h-10 items-center justify-center gap-2 rounded-
 const outline = "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[#D7E2EE] bg-white px-4 py-2.5 text-sm font-semibold text-[#163252] hover:bg-[#EEF5FF] disabled:opacity-50";
 const select = "min-h-10 rounded-xl border border-[#D7E2EE] bg-white px-3 text-sm text-[#163252]";
 const PAYS = [["", "Tous les pays"], ["FR", "France"], ["US", "États-Unis"], ["GB", "Royaume-Uni"], ["DE", "Allemagne"], ["ES", "Espagne"], ["IT", "Italie"], ["NL", "Pays-Bas"], ["CA", "Canada"], ["IN", "Inde"], ["AU", "Australie"]];
-const REVENUS = [["", "Tous les revenus"], ["1000", "1 000 $ et plus"], ["5000", "5 000 $ et plus"], ["10000", "10 000 $ et plus"], ["50000", "50 000 $ et plus"]];
 const ANCIENNETE = [["", "Toutes les dates"], ["moins1", "Moins d'un an"], ["1a3", "1 à 3 ans"], ["plus3", "Plus de 3 ans"]];
 const croissance = (c) => { const m = /^([+-]?\d+(?:\.\d+)?)%$/.exec(String(c?.croissance_30j ?? "")); return Number.isFinite(c?.g) ? c.g : m ? Number(m[1]) : null; };
 const TABS = [["catalogue", "Catalogue", Database], ["pubs", "Pubs qui marchent", Flame], ["tendances", "Tendances", TrendingUp], ["favoris", "Favoris", Bookmark]];
@@ -184,7 +184,7 @@ function Fiche({ c, ws, onClose, onCreer, busy, projet }) {
 export default function ExplorerPro({ ws, userId, draft: initial, onCreate }) {
   const draft = normaliserBrouillon(initial);
   const [tab, setTab] = useState(() => { try { const t = sessionStorage.getItem("bingoo-explorer-onglet"); sessionStorage.removeItem("bingoo-explorer-onglet"); return TABS.some(([id]) => id === t) ? t : "catalogue"; } catch { return "catalogue"; } });
-  const [query, setQuery] = useState(""), [filtres, setFiltres] = useState({ q: "", categorie: "", pays: "", revenu_min: "", anciennete: "" });
+  const [query, setQuery] = useState(""), [filtres, setFiltres] = useState({ q: "", categorie: "", pays: "", revenu: "", verifies: "", anciennete: "" });
   const [page, setPage] = useState(0), [res, setRes] = useState(null), [count, setCount] = useState(null), [categories, setCategories] = useState([]);
   const [pubs, setPubs] = useState(null), [pubsCat, setPubsCat] = useState(""), [pubsPage, setPubsPage] = useState(0);
   const [tendances, setTendances] = useState(null), [fiche, setFiche] = useState(null), [busy, setBusy] = useState(false), [erreur, setErreur] = useState("");
@@ -193,7 +193,8 @@ export default function ExplorerPro({ ws, userId, draft: initial, onCreate }) {
   useEffect(() => {
     if (tab !== "catalogue") return;
     let a = true; setRes(null);
-    const p = Object.fromEntries(Object.entries({ ...filtres, offset: String(page * 12) }).filter(([, v]) => v !== ""));
+    const { revenu, verifies, ...autres } = filtres;
+    const p = Object.fromEntries(Object.entries({ ...autres, ...paramsRevenu(revenu, verifies), offset: String(page * 12) }).filter(([, v]) => v !== ""));
     supabase.rpc("explorer_catalogue_v7", { ws: ws.id, p }).then(({ data, error }) => {
       if (!a) return;
       if (error) { setRes({ erreur: error.message || "Catalogue indisponible." }); return; }
@@ -250,14 +251,14 @@ export default function ExplorerPro({ ws, userId, draft: initial, onCreate }) {
     <QuotaBingoo workspaceId={ws.id} fields={["fiches", "rapports", "publicites"]}/>
     {tab === "catalogue" && <div className="flex flex-wrap gap-2">
       <select aria-label="Secteur" className={select} value={filtres.categorie} onChange={(e) => changer("categorie", e.target.value)}><option value="">Tous les secteurs</option>{categories.map((x) => <option key={x} value={x}>{x}</option>)}</select>
-      <select aria-label="Encaissements minimum" className={select} value={filtres.revenu_min} onChange={(e) => changer("revenu_min", e.target.value)}>{REVENUS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+      <select aria-label="Encaissements sur 30 jours" className={select} value={filtres.revenu} onChange={(e) => changer("revenu", e.target.value)}>{REVENUS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
       <select aria-label="Pays" className={select} value={filtres.pays} onChange={(e) => changer("pays", e.target.value)}>{PAYS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
       <select aria-label="Ancienneté" className={select} value={filtres.anciennete} onChange={(e) => changer("anciennete", e.target.value)}>{ANCIENNETE.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-      {(filtres.q || filtres.categorie || filtres.pays || filtres.revenu_min || filtres.anciennete) && <button className={outline} onClick={() => { setQuery(""); setPage(0); setFiltres({ q: "", categorie: "", pays: "", revenu_min: "", anciennete: "" }); }}>Effacer les filtres</button>}
+      {(filtres.q || filtres.categorie || filtres.pays || filtres.revenu || filtres.verifies || filtres.anciennete) && <button className={outline} onClick={() => { setQuery(""); setPage(0); setFiltres({ q: "", categorie: "", pays: "", revenu: "", verifies: "", anciennete: "" }); }}>Effacer les filtres</button>}
     </div>}
     {erreur && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{erreur}</p>}
     {tab === "catalogue" && res && !res.erreur && <p className="text-sm text-[#52647B]"><strong className="text-[#10243E]">{montant(total)}</strong> résultat{total > 1 ? "s" : ""}{filtres.q ? ` pour « ${filtres.q} »` : ""} · les revenus vérifiés d’abord</p>
-    }{tab === "catalogue" && res && !res.erreur && <label className="flex items-center gap-2 text-sm text-[#26476F]"><input type="checkbox" checked={filtres.revenu_min !== ""} onChange={(e) => changer("revenu_min", e.target.checked ? "1" : "")}/> Seulement les revenus vérifiés</label>}
+    }{tab === "catalogue" && res && !res.erreur && <label className="flex items-center gap-2 text-sm text-[#26476F]"><input type="checkbox" checked={!!filtres.verifies || !!filtres.revenu} disabled={!!filtres.revenu} onChange={(e) => changer("verifies", e.target.checked ? "1" : "")}/> Seulement les revenus vérifiés</label>}
     {res?.erreur && tab === "catalogue" && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{res.erreur}</p>}
     {tendances?.erreur && tab === "tendances" && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">Tendances indisponibles pour le moment. <button className="underline" onClick={() => setTendances(null)}>Réessayer</button></p>}
     {tab === "pubs" && <section className="space-y-4">
