@@ -59,7 +59,7 @@ function Script({ v, avatarDispo, avatars, onAvatar }) {
 // Bingoo Studio · vidéos UGC (Bingoo Build : 4 par mois)
 export default function StudioUgc({ workspaceId, regime, onOffres }) {
   const [avatars, setAvatars] = useState([]);
-  const [etat, setEtat] = useState(null), [angle, setAngle] = useState(""), [busy, setBusy] = useState(false), [erreur, setErreur] = useState("");
+  const [etat, setEtat] = useState(null), [angle, setAngle] = useState(""), [messageId, setMessageId] = useState(null), [busy, setBusy] = useState(false), [erreur, setErreur] = useState("");
   const charger = useCallback(async () => {
     if (regime !== "build") return;
     try { setEtat(await fn("v/studio-ugc", { workspace_id: workspaceId })); } catch (e) { setErreur(e?.message || "Le Studio n'a pas pu s'ouvrir."); }
@@ -73,7 +73,7 @@ export default function StudioUgc({ workspaceId, regime, onOffres }) {
   }, [etat, charger]);
   const ecrire = async () => {
     setBusy(true); setErreur("");
-    try { await fn("v/studio-ugc", { workspace_id: workspaceId, action: "script", angle }); setAngle(""); await charger(); }
+    try { await fn("v/studio-ugc", { workspace_id: workspaceId, action: "script", angle, ...(messageId ? { message_id: messageId } : {}) }); setAngle(""); setMessageId(null); await charger(); }
     catch (e) { setErreur(e?.message || "Le script n'a pas pu être écrit. Réessaie."); }
     finally { setBusy(false); }
   };
@@ -93,7 +93,12 @@ export default function StudioUgc({ workspaceId, regime, onOffres }) {
       <div className="rounded-2xl border border-[#E3E8F0] bg-white p-5">
         <label htmlFor="angle-ugc" className="text-[15px] font-bold">Nouvelle vidéo UGC</label>
         <p className="mt-1 text-[13px] text-[#52647B]">Facultatif : un angle précis (« le gérant débordé le lundi matin », « avant / après »…). Sinon, Bingoo choisit un angle différent des précédents.</p>
-        <input id="angle-ugc" value={angle} onChange={(e) => setAngle(e.target.value.slice(0, 300))} placeholder="Ton angle, en une phrase" className="mt-3 w-full rounded-xl border border-[#D5E3F2] px-3 py-2.5 text-[14px] outline-none focus:border-[#1765E8]"/>
+        {etat?.messages_growth?.length > 0 && <div className="mt-3">
+          <p className="text-[13px] font-semibold text-[#26476F]">Ou teste un message de ton plan d'acquisition :</p>
+          <div className="mt-2 grid gap-2 md:grid-cols-3">{etat.messages_growth.map((m) => <button key={m.id} type="button" aria-pressed={messageId === m.id} onClick={() => { setMessageId(messageId === m.id ? null : m.id); setAngle(""); }} className={`rounded-xl border p-3 text-left text-[13px] ${messageId === m.id ? "border-[#1765E8] bg-[#EAF2FF]" : "border-[#E3E8F0] bg-white hover:border-[#BFD6F6]"}`}>
+            <span className="block text-[11px] font-semibold uppercase tracking-wide text-[#1765E8]">{m.angle}</span><span className="mt-1 block text-[#10243E]">« {m.texte} »</span></button>)}</div>
+        </div>}
+        <input id="angle-ugc" value={angle} onChange={(e) => { setAngle(e.target.value.slice(0, 300)); setMessageId(null); }} placeholder="Ton angle, en une phrase" className="mt-3 w-full rounded-xl border border-[#D5E3F2] px-3 py-2.5 text-[14px] outline-none focus:border-[#1765E8]"/>
         <button onClick={ecrire} disabled={busy || !etat || etat.ce_mois >= etat.max} className="mt-3 inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-5 py-3 text-[15px] font-semibold text-white disabled:opacity-50">{busy ? <Loader2 size={17} className="animate-spin"/> : <Clapperboard size={17}/>} {etat && etat.ce_mois >= etat.max ? "Tes vidéos du mois sont utilisées" : busy ? "Bingoo écrit ton script…" : "Écrire le script"}</button>
         {erreur && <p role="alert" className="mt-3 rounded-xl bg-[#FFF4E5] px-4 py-3 text-[14px] text-[#7A4A00]">{erreur}</p>}
       </div>

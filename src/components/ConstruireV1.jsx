@@ -101,7 +101,7 @@ function Message({ ok, children }) {
   return <p role="status" className={`mt-3 rounded-xl px-4 py-3 text-[15px] leading-relaxed ${ok ? "bg-[#E6F6EC] text-[#14532D]" : "bg-[#FFF4E5] text-[#7A4A00]"}`}>{children}</p>;
 }
 
-export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime = "pro", onOffres }) {
+export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio, regime = "pro", onOffres }) {
   const draft = normaliserBrouillon(raw);
   // Offre gratuite : construire et voir son SaaS est gratuit ; le mettre en ligne demande Bingoo Pro
   const gratuit = !miseEnLigneOuverte(regime);
@@ -239,7 +239,7 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime =
     { n: 2, court: "Ton IA", fait: build || (aCle && utilisee), resume: build ? (aCle && utilisee ? "Branché : ton IA voit Bingoo" : "Facultatif : avec Build, Bingoo construit pour toi") : aCle && utilisee ? "Branché : ton IA voit Bingoo" : aCle ? "Adresse créée, pas encore utilisée par ton IA" : "Une seule fois, 2 minutes" },
     { n: 3, court: "Construction", fait: !enCoursBingoo && (!!envoye?.ok || !!saas?.length || job?.statut === "fini"), resume: enCoursBingoo ? `Bingoo construit · ${job.etape ?? "en cours"}` : job?.statut === "erreur" ? "Arrêtée : relance-la" : saas?.length ? (build ? "Construite" : "Lancée : ton IA construit") : envoye ? `Demande copiée pour ${envoye.nom}` : build ? "Un clic : Bingoo construit tout" : "Un clic : ton IA fait le reste" },
     { n: 4, court: "Ton SaaS", fait: !!enLigne, resume: enLigne ? `${nomSaas} · ${gratuit ? "prêt, visible par toi seul" : "en ligne"}` : aValider && !gratuit ? `${(aValider.spec ?? aValider.brouillon)?.nom ?? "Ton SaaS"} · construit, à valider puis publier` : saas?.length ? `${nomSaas ?? "Ton SaaS"} · en construction` : "Il apparaît ici pendant la construction" },
-    { n: 5, court: "Clients", fait: false, resume: gratuit ? "Inclus dans Bingoo Pro" : enLigne ? "Ton plan pour tes 10 premiers clients" : "Prépare-le dès maintenant" },
+    { n: 5, court: "Acquisition", fait: false, resume: gratuit ? "Inclus dans Bingoo Pro" : "Cibles, messages, calendrier de tests à valider" },
   ];
   const premiere = etapes.find((e) => !e.fait)?.n ?? 4;
   const estOuverte = (n) => ouvertes ? ouvertes.has(n) : n === premiere || (n === 4 && !!saas?.length);
@@ -398,11 +398,11 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime =
         })}</ul>}
     </Etape>
 
-    <Etape {...props(5)} titre="Tes 10 premiers clients" sousTitre={gratuit ? "Dès que ton SaaS est en ligne : où trouver tes premiers clients." : "Ce qui marche pour le SaaS d'origine, transformé en plan d'action."}>
+    <Etape {...props(5)} titre="Ton plan d'acquisition" sousTitre={gratuit ? "Dès que ton SaaS est en ligne : où trouver tes premiers clients." : "Cibles, canaux, messages et calendrier de tests, tirés de ce qui marche pour le SaaS d'origine. Tu valides, puis tu testes."}>
       {gratuit ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#D5E3F2] bg-[#F8FAFD] p-4">
         <p className="flex items-start gap-2 text-[15px] text-[#26476F]"><Lock size={18} className="mt-0.5 shrink-0 text-[#52647B]"/> Ton plan pour tes 10 premiers clients (vidéos, publicités qui marchent, canaux du SaaS d'origine) est inclus dans Bingoo Pro.</p>
         <button onClick={onOffres} className="rounded-xl border border-[#1765E8] px-4 py-2.5 text-[14px] font-semibold text-[#1765E8]">Voir Bingoo Pro</button>
-      </div> : <PremiersClientsV1 workspaceId={workspaceId} onPubs={onPubs}/>}
+      </div> : <PremiersClientsV1 workspaceId={workspaceId} onPubs={onPubs} onStudio={regime === "build" ? onStudio : null}/>}
     </Etape>
 
     <p className="flex items-center gap-2 px-1 text-[13px] text-[#7A8AA0]"><Rocket size={14}/> Bingoo t'accompagne pour lancer ton produit. Aucun revenu n'est garanti.</p>

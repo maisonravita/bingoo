@@ -17,13 +17,17 @@ async function secret(nom: string) {
 }
 
 export async function listerUgc(wsId: string) {
-  const [{ data }, max, { count }, cle] = await Promise.all([
+  const [{ data }, max, { count }, cle, { data: w }] = await Promise.all([
     admin.from("ugc_videos").select("id, statut, script, video_url, erreur, cree, maj").eq("workspace_id", wsId).order("cree", { ascending: false }).limit(30),
     plafondUgc(),
     admin.from("ugc_videos").select("id", { count: "exact", head: true }).eq("workspace_id", wsId).gte("cree", debutMois()),
     secret("heygen_api_key"),
+    admin.from("workspaces").select("profile").eq("id", wsId).maybeSingle(),
   ]);
-  return { videos: data ?? [], ce_mois: count ?? 0, max, avatar_dispo: !!cle };
+  // Les messages du plan d'acquisition validé : chacun devient un angle de vidéo à tester
+  const g = (w as any)?.profile?.onboarding_v1?.growth;
+  const messages = g?.valide && Array.isArray(g.messages) ? g.messages.slice(0, 3).map((m: any) => ({ id: String(m.id ?? ""), angle: String(m.angle ?? ""), texte: String(m.texte ?? "") })) : [];
+  return { videos: data ?? [], ce_mois: count ?? 0, max, avatar_dispo: !!cle, messages_growth: messages };
 }
 
 // deno-lint-ignore no-explicit-any
@@ -33,7 +37,10 @@ export async function ecrireScript(ws: any, b: any) {
   if ((count ?? 0) >= max) throw new HttpError(402, `Tu as utilisé tes ${max} vidéos UGC du mois. Elles reviennent le 1er du mois prochain.`);
   const d = ws.profile?.onboarding_v1 ?? {};
   const c = d.conception ?? {};
-  const angle = typeof b.angle === "string" ? b.angle.trim().slice(0, 300) : "";
+  // Un message du plan d'acquisition validé (message_id) devient l'angle : la vidéo sert à tester ce message
+  const g = d.growth;
+  const msg = g?.valide && Array.isArray(g.messages) ? g.messages.find((m: any) => m?.id === b.message_id) : null;
+  const angle = msg ? `Tester le message « ${String(msg.angle)} » du plan d'acquisition : ${String(msg.texte)}`.slice(0, 300) : typeof b.angle === "string" ? b.angle.trim().slice(0, 300) : "";
   // Les pubs qui tournent depuis longtemps pour le SaaS d'origine : leurs angles, jamais leurs phrases
   let pubs: string[] = [];
   const dom = String(d.inspiration?.domaine ?? "").toLowerCase();

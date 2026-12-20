@@ -34,7 +34,7 @@ export { texteDocx, texteXlsx, lirePage, piecesValides } from "./${S}/mingoo-pj.
 export { TOOLS as MINGOO_TOOLS, system as mingooSystem } from "./${S}/assistant.ts";
 export { studioDecisions } from "./${S}/mingoo-studio-plan.ts";
 export { conceptionParRegles, dossierDepuisConception, FOURNI_PAR_BINGOO } from "./${S}/conception-v1.ts";
-export { planPremiersClients } from "./${S}/premiers-clients-v1.ts";
+export { planPremiersClients, planGrowth } from "./${S}/premiers-clients-v1.ts";
 export { memoryTurn } from "./${S}/mingoo-chat-memory.ts";
 export { runToolsV1 } from "./${S}/mingoo-tools.ts";
 export { forecastV1 } from "./${S}/mingoo-finance.ts";
@@ -164,6 +164,14 @@ await test("Premiers clients : canaux du SaaS d'origine d'abord, cases automatiq
   const vide = T.planPremiersClients({ canaux_origine: [], audience: "B2C", stripe: false, legal: false, coches: [] });
   assert.deepEqual(vide.canaux.map((c) => c.id), ["pubs", "communautes", "lancement"]);
   assert.ok(vide.checklist.some((x) => x.id === "pubs_adapter"));
+});
+await test("growth : cibles, 3 messages et 4 semaines tirés du SaaS d'origine et de la conception", () => {
+  const g = T.planGrowth({ nom: "Agendo", inspiration: "Cal.com", clientele: "Les coachs indépendants", qui_paie: "", fonctions: ["Page publique de réservation", "Rappels par e-mail"], mieux: ["Rappels SMS conformes au RGPD"], prix: 11, canaux: [{ id: "seo", titre: "Référencement (Google)" }, { id: "linkedin", titre: "LinkedIn" }], b2c: false });
+  assert.equal(g.cibles.length, 3); assert.equal(g.messages.length, 3); assert.equal(g.calendrier.length, 4);
+  assert.match(g.cibles[1].titre, /Cal\.com/);
+  assert.match(g.messages[0].texte, /coachs indépendants/); assert.match(g.messages[1].texte, /rappels SMS/); assert.match(g.messages[2].texte, /11 €/);
+  assert.match(g.calendrier[0].actions.join(" "), /Référencement/);
+  for (const m of g.messages) assert.ok(m.texte.length <= 220);
 });
 await test("Conception V1 : place de marché B2C, les professionnels paient et le dossier interdit de recoder le fourni", () => {
   const d = { projectName: "Velunieo", price: 39, inspiration: { nom: "Bali Villa Hub", domaine: "balivillahub.com", categorie: "Immobilier", fait: "Location longue durée de villas", pour_qui: "Expatriés" } };

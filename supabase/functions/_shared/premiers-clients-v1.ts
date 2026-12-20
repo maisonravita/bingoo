@@ -72,6 +72,39 @@ export function planPremiersClients(entree: { canaux_origine: string[]; audience
   return { organique: ORGANIQUE, canaux, checklist, fait: checklist.filter((x) => x.fait).length, total: checklist.length };
 }
 
+// ---------------------------------------------------------------- Growth : le plan d'acquisition à valider
+// Cibles, canaux, messages et calendrier de tests sur 4 semaines, tirés de ce que l'on sait du SaaS d'origine (canaux, clientèle,
+// relevé de ses pages) et de la conception du membre. Sans IA : chaque plan dépend de ses données, le membre corrige puis valide.
+type Growth = { cibles: { titre: string; pourquoi: string }[]; messages: { id: string; angle: string; texte: string }[]; calendrier: { semaine: number; titre: string; actions: string[]; objectif: string }[] };
+const court = (v: unknown, n: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+const minus = (t: string) => t ? t.charAt(0).toLowerCase() + t.slice(1) : t;
+const sansPoint = (t: string) => t.replace(/[.!\s]+$/, "");
+
+export function planGrowth(e: { nom: string; inspiration: string | null; clientele: string; qui_paie: string; fonctions: string[]; mieux: string[]; prix: number | null; canaux: { id: string; titre: string }[]; b2c: boolean }): Growth {
+  const original = e.inspiration || "les outils existants";
+  const clientele = sansPoint(e.clientele) || (e.b2c ? "Les particuliers qui ont ce besoin" : "Les petites entreprises qui ont ce besoin");
+  const f1 = sansPoint(e.fonctions[0] ?? "l'essentiel du travail"), f2 = sansPoint(e.fonctions[1] ?? e.fonctions[0] ?? "le suivi au quotidien");
+  const mieux = sansPoint(e.mieux[0] ?? "tout en français, plus simple à prendre en main");
+  const cibles = [
+    { titre: clientele, pourquoi: "C'est la clientèle qui paie déjà pour ce besoin chez " + original + "." },
+    { titre: `Les utilisateurs déçus de ${original}`, pourquoi: "Ils connaissent déjà le besoin : ils cherchent une alternative en français, plus simple ou moins chère." },
+    { titre: e.b2c ? "Ceux qui le font encore à la main (notes, tableur, messages)" : "Les équipes qui gèrent encore ça sur tableur ou par e-mail", pourquoi: "Le besoin est là, mais personne ne leur a encore montré un outil adapté." },
+  ];
+  const messages = [
+    { id: "probleme", angle: "Le problème", texte: `${clientele} : arrêtez de perdre du temps sur ${minus(f1)}. ${e.nom} s'en occupe pour vous.` },
+    { id: "difference", angle: "La différence", texte: `Tout ce que vous attendez de ${original}, avec en plus : ${minus(mieux)}.` },
+    { id: "resultat", angle: "Le résultat", texte: `${f2} en quelques clics${e.prix ? `, dès ${e.prix} € par mois` : ""}. Essayez ${e.nom} gratuitement.` },
+  ].map((m) => ({ ...m, texte: court(m.texte, 220) }));
+  const c = [...e.canaux.map((x) => x.titre), "Vidéos courtes (TikTok, Reels, Shorts)"];
+  const calendrier = [
+    { semaine: 1, titre: "Préparer et tester le message « Le problème »", actions: ["Connecter Stripe et remplir les infos légales", `Envoyer ton lien à 20 personnes de ta cible : ${minus(cibles[0].titre)}`, `Publier le message « Le problème » sur ${c[0]}`, "Tourner 3 vidéos UGC avec cet angle"], objectif: "100 visiteurs et 5 inscriptions" },
+    { semaine: 2, titre: "Tester le message « La différence »", actions: [`Publier le message « La différence » sur ${c[1] ?? c[0]}`, `Viser ${minus(cibles[1].titre)}`, "Tourner 3 vidéos UGC avec cet angle"], objectif: "Comparer les inscriptions avec la semaine 1" },
+    { semaine: 3, titre: "Tester le message « Le résultat »", actions: [`Publier le message « Le résultat » sur ${c[2] ?? c[0]}`, `Viser ${minus(cibles[2].titre)}`, "Parler 15 minutes avec 3 inscrits : qu'est-ce qui les ferait payer ?"], objectif: "Un premier client payant" },
+    { semaine: 4, titre: "Doubler sur ce qui a marché", actions: ["Garder le message et le canal qui ont amené le plus d'inscriptions", "Arrêter ce qui n'a rien donné", "Refaire 5 vidéos sur le meilleur angle"], objectif: "Le double d'inscriptions de ta meilleure semaine" },
+  ];
+  return { cibles, messages, calendrier };
+}
+
 export async function premiersClients(ws: Workspace, b: any) {
   if (!["pro", "build"].includes(regimeV1(ws))) throw new HttpError(402, "Ce plan est inclus dans Bingoo Pro et Build.");
   const d = (ws.profile as any)?.onboarding_v1 ?? {};
@@ -82,16 +115,34 @@ export async function premiersClients(ws: Workspace, b: any) {
     const { error } = await admin.from("workspaces").update({ profile: profil }).eq("id", ws.id);
     if (error) throw new HttpError(503, "La case n'a pas pu être enregistrée. Réessaie.");
   }
+  // Validation du plan d'acquisition : le membre garde ou réécrit les 3 messages, puis valide
+  if (b?.action === "valider_growth" && Array.isArray(b?.messages)) {
+    const messages = b.messages.slice(0, 3).map((m: any) => ({ id: court(m?.id, 20), angle: court(m?.angle, 40), texte: court(m?.texte, 220) })).filter((m: any) => m.id && m.texte.length >= 10);
+    if (messages.length < 1) throw new HttpError(400, "Garde au moins un message (10 caractères minimum).");
+    const growth = { valide: b.valide !== false, messages, maj: new Date().toISOString() };
+    const profil = { ...(ws.profile as any), onboarding_v1: { ...d, growth } };
+    const { error } = await admin.from("workspaces").update({ profile: profil }).eq("id", ws.id);
+    if (error) throw new HttpError(503, "Ton plan n'a pas pu être enregistré. Réessaie.");
+    (ws as any).profile = profil; d.growth = growth;
+  }
   const domaine = String(d?.inspiration?.domaine ?? "").toLowerCase();
   const [fiche, app] = await Promise.all([
     domaine ? admin.rpc("explorer_fiche_v2", { d: domaine }).then((r) => r.data as any, () => null) : Promise.resolve(null),
     admin.from("saas_apps").select("paiement, spec").eq("workspace_id", ws.id).eq("statut", "pret").order("maj", { ascending: false }).limit(1).maybeSingle().then((r) => r.data as any),
   ]);
   const legal = (app?.spec?.legal ?? {}) as any;
+  const base = planPremiersClients({ canaux_origine: Array.isArray(fiche?.canaux) ? fiche.canaux : [], audience: fiche?.audience, stripe: !!app?.paiement?.actif, legal: !!(legal.siret || legal.editeur), coches });
+  const cp = d?.conception ?? {};
+  const growth = planGrowth({ nom: court(d?.projectName, 60) || "ton SaaS", inspiration: d?.inspiration?.nom ?? null, clientele: court(cp.clientele || d?.clientele, 140), qui_paie: court(cp.qui_paie, 200),
+    fonctions: Array.isArray(cp.fonctions_cles) ? cp.fonctions_cles : [], mieux: Array.isArray(cp.ameliorations) ? cp.ameliorations : [], prix: Number(cp.formules?.[0]?.prix) || null, canaux: base.canaux, b2c: /b2c/i.test(String(fiche?.audience ?? "")) });
+  // Messages validés par le membre (ses mots) à la place des propositions
+  const g = d?.growth;
+  if (Array.isArray(g?.messages) && g.messages.length) growth.messages = g.messages;
   return {
+    growth: { ...growth, valide: !!g?.valide, valide_at: g?.valide ? g.maj : null },
     inspiration: d?.inspiration?.nom ?? null,
     categorie: fiche?.categorie ?? d?.inspiration?.categorie ?? null,
     canaux_origine: Array.isArray(fiche?.canaux) ? fiche.canaux.slice(0, 12) : [],
-    ...planPremiersClients({ canaux_origine: Array.isArray(fiche?.canaux) ? fiche.canaux : [], audience: fiche?.audience, stripe: !!app?.paiement?.actif, legal: !!(legal.siret || legal.editeur), coches }),
+    ...base,
   };
 }
