@@ -326,7 +326,8 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime =
             <button onClick={arreterBingoo} className="text-[13px] font-semibold text-[#52647B] underline underline-offset-4">Arrêter</button>
           </div>
           <p className="mt-1 text-[14px] text-[#26476F]">{job.etape ?? "En cours"}{ecransEcrits ? ` · ${ecransEcrits} écran${ecransEcrits > 1 ? "s" : ""} écrit${ecransEcrits > 1 ? "s" : ""}` : ""}</p>
-          <p className="mt-2 text-[13px] text-[#52647B]">Tu peux fermer la page : la construction continue, et on t'envoie un e-mail dès que ton SaaS est prêt.</p>
+          {job.erreur ? <p className="mt-2 rounded-lg bg-[#FFF4E5] px-3 py-2 text-[13px] text-[#7A4A00]">Bingoo est en pause quelques instants : il reprend tout seul, sans rien perdre de ce qui est déjà fait.</p>
+            : <p className="mt-2 text-[13px] text-[#52647B]">Tu peux fermer la page : la construction continue, et on t'envoie un e-mail dès que ton SaaS est prêt.</p>}
         </> : <>
           <p className="text-[16px] font-bold text-[#10243E]">{job?.statut === "fini" ? "Ton SaaS est construit" : "Bingoo construit ton SaaS pour toi"}</p>
           <p className="mt-1 text-[14px] leading-relaxed text-[#26476F]">{job?.statut === "fini" ? "Retrouve-le à l'étape 4. Pour le reconstruire depuis ta conception, relance la construction." : offreEnregistree.trim() ? "Bingoo suit ton offre et ta conception de l'étape 1 : ses données, ses écrans, ses pages publiques et ses formules." : <>Bingoo suit ta conception de l'étape 1. <button onClick={() => aller(1)} className="font-semibold text-[#1765E8] underline underline-offset-2">Écris d'abord ton offre</button> pour qu'il la respecte.</>}</p>
