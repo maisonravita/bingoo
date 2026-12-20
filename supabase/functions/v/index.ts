@@ -243,6 +243,15 @@ Deno.serve(wrap(async (req) => {
     if (b.action === "supprimer") return json(await m.supprimerProjet(ws, b.id));
     return json(await m.mesProjets(ws));
   }
+  if (name === "build-v1") {
+    // Bingoo Build : Bingoo construit (ou corrige) le SaaS du membre lui-même
+    const { ws } = await requireMember(req, b.workspace_id);
+    const m = await import("../_shared/build-v1.ts");
+    if (b.action === "etat") return json(await m.etatBuild(ws.id));
+    if (regimeV1(ws) !== "build") throw new HttpError(402, "La construction par Bingoo est comprise dans Bingoo Build.");
+    if (b.action === "arreter") return json(await m.arreterBuild(ws.id));
+    return json(await m.lancerBuild(ws, b));
+  }
   if (name === "conception-v1") {
     // Pro / Build : Bingoo! tranche la conception du SaaS avant que le membre parle à son IA
     const { ws } = await requireMember(req, b.workspace_id);

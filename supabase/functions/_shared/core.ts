@@ -747,6 +747,25 @@ export async function ask(prompt: string, opts: AskOpts = {}): Promise<string> {
   return out;
 }
 
+/** Un tour de conversation avec outils (Bingoo Build : Bingoo construit le SaaS comme l'IA connectée du membre). Renvoie la réponse brute. */
+// deno-lint-ignore no-explicit-any
+export async function iaMessages(body: Record<string, any>): Promise<any> {
+  if (await iaCoupee()) throw new HttpError(503, MSG_PAUSE_IA);
+  const key = env("ANTHROPIC_API_KEY");
+  if (!key) throw new HttpError(500, "Clé ANTHROPIC_API_KEY manquante dans les secrets Supabase");
+  await aiGuard();
+  const corps = { model: WRITE_MODEL(), thinking: { type: "disabled" }, ...body };
+  let r = await call(corps, key);
+  if (!r.ok && r.status === 400 && /thinking/i.test(r.data?.error?.message ?? "")) { delete (corps as Record<string, unknown>).thinking; r = await call(corps, key); }
+  if (!r.ok) {
+    const msg = r.data?.error?.message ?? `erreur ${r.status}`;
+    if (/credit balance/i.test(msg) || r.status === 401 || r.status >= 500 || /overloaded/i.test(msg)) await noterPanne(true);
+    throw new HttpError(/credit balance|overloaded/i.test(msg) || r.status >= 500 ? 503 : 502, "IA : " + msg);
+  }
+  if (panneCache.val) await noterPanne(false);
+  return r.data;
+}
+
 /** Referme un JSON tronqué au dernier élément complet. */
 export function repairJson(t: string): unknown {
   if (!t.startsWith("{")) return null;

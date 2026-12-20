@@ -1,0 +1,3 @@
+-- Appliquée via MCP le 20 déc. 2026 : table build_v1_jobs (constructions Bingoo Build, conversation gardée en base)
+-- et cron_minute relance r/build-v1-tour tant qu'une construction est en cours (verrou expiré).
+-- Voir l'historique des migrations Supabase pour le texte exact.

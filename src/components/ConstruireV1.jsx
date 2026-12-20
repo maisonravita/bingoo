@@ -83,7 +83,8 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime =
   // Offre gratuite : construire et voir son SaaS est gratuit ; le mettre en ligne demande Bingoo Pro
   const gratuit = !miseEnLigneOuverte(regime);
   const dossier = dossierLancement(draft);
-  const build = ["bingoo_build", "bingoo_studio"].includes(draft.selectedPlan);
+  // Bingoo Build : Bingoo construit lui-même (son IA, les mêmes outils que celle du membre)
+  const build = regime === "build";
   const [ouvert, setOuvert] = useState(false);
 
   // Étape 2 : l'adresse du connecteur (la clé n'est visible qu'au moment de sa création)
@@ -171,6 +172,29 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime =
   const instructions = instructionsConstruction(draft);
   const copierSecours = async () => { const ok = await copier(instructions); setCopieSecours(ok); if (ok) setTimeout(() => setCopieSecours(false), 2500); };
 
+  // Construction par Bingoo (Build) : état suivi toutes les 5 s pendant qu'elle tourne
+  const [job, setJob] = useState(null), [busyBuild, setBusyBuild] = useState(false), [erreurBuild, setErreurBuild] = useState("");
+  const chargerJob = useCallback(async () => {
+    if (!workspaceId || !build) return;
+    const { data } = await supabase.from("build_v1_jobs").select("id, statut, tours, etape, app_id, erreur, cree, maj, journal").eq("workspace_id", workspaceId).order("cree", { ascending: false }).limit(1).maybeSingle();
+    setJob(data ?? null);
+  }, [workspaceId, build]);
+  useEffect(() => { chargerJob(); }, [chargerJob]);
+  useEffect(() => {
+    if (job?.statut !== "en_cours") return;
+    const t = setInterval(() => { if (!document.hidden) { chargerJob(); chargerSaas(); } }, 5000);
+    return () => clearInterval(t);
+  }, [job?.statut, chargerJob, chargerSaas]);
+  const lancerBingoo = async (correction = null) => {
+    setBusyBuild(true); setErreurBuild("");
+    try { await fn("v/build-v1", { workspace_id: workspaceId, dossier_id: dossierId, ...(correction ? { correction } : {}) }); await chargerJob(); aller(4); }
+    catch (e) { setErreurBuild(e?.message || "La construction n'a pas pu démarrer. Réessaie dans un instant."); }
+    finally { setBusyBuild(false); }
+  };
+  const arreterBingoo = async () => { try { await fn("v/build-v1", { workspace_id: workspaceId, action: "arreter" }); } finally { chargerJob(); } };
+  const enCoursBingoo = job?.statut === "en_cours";
+  const ecransEcrits = new Set((job?.journal ?? []).filter((x) => x.outil === "ecrire_ecran" && x.ok).map((x) => x.ecran)).size;
+
   const aCle = !!adresse || (cles?.length ?? 0) > 0;
   const utilisee = (cles ?? []).some((k) => (k.appels ?? 0) > 0);
   const choixIa = IAS.find((x) => x.id === ia) ?? IAS[0];
@@ -180,8 +204,8 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime =
   const nomSaas = (enLigne ?? saas?.[0])?.spec?.nom ?? (enLigne ?? saas?.[0])?.brouillon?.nom ?? null;
   const etapes = [
     { n: 1, court: "Conception", fait: !!conception, resume: conception ? `${conception.ecrans.length} écrans · ${conception.formules.map((f) => `${fr(f.prix)} €`).join(" / ")} par mois · prête` : busyConception ? "Bingoo conçoit ton SaaS…" : "À préparer" },
-    { n: 2, court: "Ton IA", fait: aCle && utilisee, resume: aCle && utilisee ? "Branché : ton IA voit Bingoo" : aCle ? "Adresse créée, pas encore utilisée par ton IA" : "Une seule fois, 2 minutes" },
-    { n: 3, court: "Construction", fait: !!envoye?.ok || !!saas?.length, resume: saas?.length ? "Lancée : ton IA construit" : envoye ? `Demande copiée pour ${envoye.nom}` : "Un clic : ton IA fait le reste" },
+    { n: 2, court: "Ton IA", fait: build || (aCle && utilisee), resume: build ? (aCle && utilisee ? "Branché : ton IA voit Bingoo" : "Facultatif : avec Build, Bingoo construit pour toi") : aCle && utilisee ? "Branché : ton IA voit Bingoo" : aCle ? "Adresse créée, pas encore utilisée par ton IA" : "Une seule fois, 2 minutes" },
+    { n: 3, court: "Construction", fait: !!envoye?.ok || !!saas?.length || !!job, resume: enCoursBingoo ? `Bingoo construit · ${job.etape ?? "en cours"}` : job?.statut === "erreur" ? "Arrêtée : relance-la" : saas?.length ? (build ? "Construite" : "Lancée : ton IA construit") : envoye ? `Demande copiée pour ${envoye.nom}` : build ? "Un clic : Bingoo construit tout" : "Un clic : ton IA fait le reste" },
     { n: 4, court: "Ton SaaS", fait: !!enLigne, resume: enLigne ? `${nomSaas} · ${gratuit ? "prêt, visible par toi seul" : "en ligne"}` : saas?.length ? `${nomSaas ?? "Ton SaaS"} · en construction` : "Il apparaît ici pendant la construction" },
     { n: 5, court: "Clients", fait: false, resume: gratuit ? "Inclus dans Bingoo Pro" : enLigne ? "Ton plan pour tes 10 premiers clients" : "Prépare-le dès maintenant" },
   ];
@@ -216,9 +240,6 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime =
       <strong>Offre gratuite :</strong> ton IA construit ton SaaS dans Bingoo et tu le vois en vrai. Il reste visible par toi seul jusqu'à sa mise en ligne, avec Bingoo Pro (9,99 € par mois).
     </p>}
 
-    {build && <p className="rounded-xl border border-[#D5E3F2] bg-[#F5F9FF] px-4 py-3 text-[14px] leading-relaxed text-[#26476F]">
-      <strong>Bingoo Build :</strong> la construction par Bingoo ouvre au lancement. En attendant, tu peux déjà construire ton SaaS avec ton IA ci-dessous.
-    </p>}
 
     <Etape {...props(1)} titre="Ta conception" sousTitre="Qui paie, les formules, les écrans et les données : tout est décidé. En construisant, ton IA adapte les mots à ton métier.">
       {busyConception && !conception && <p className="flex items-center gap-2 text-[15px] text-[#52647B]"><Loader2 size={17} className="animate-spin"/> Bingoo conçoit ton SaaS…</p>}
@@ -243,7 +264,7 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime =
       {erreurDossier && <Message ok={false}>{erreurDossier}</Message>}
     </Etape>
 
-    <Etape {...props(2)} titre="Branche Bingoo à ton IA" sousTitre="Une seule fois : ton IA pourra lire ton dossier et construire ton SaaS directement dans Bingoo.">
+    <Etape {...props(2)} titre={build ? "Branche ton IA (facultatif)" : "Branche Bingoo à ton IA"} sousTitre={build ? "Avec Bingoo Build, tu n'en as pas besoin : Bingoo construit pour toi. Branche ton IA seulement si tu veux aussi modifier ton SaaS depuis ChatGPT, Claude ou Le Chat." : "Une seule fois : ton IA pourra lire ton dossier et construire ton SaaS directement dans Bingoo."}>
       <p className="mb-2 text-[14px] font-semibold text-[#26476F]">Quelle IA utilises-tu ?</p>
       <div className="mb-3 flex flex-wrap gap-2">
         {IAS.filter((x) => ["claude", "chatgpt", "lechat"].includes(x.id)).map((x) => <button key={x.id} onClick={() => setIa(x.id)} aria-pressed={ia === x.id} className={`rounded-xl border px-4 py-2.5 text-left text-[14px] font-semibold ${ia === x.id ? "border-[#1765E8] bg-[#F5F9FF] text-[#10243E]" : "border-[#D5E3F2] bg-white text-[#52647B]"}`}>
@@ -278,7 +299,25 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime =
       <p className="mt-3 text-[13px] text-[#7A8AA0]">{ia === "chatgpt" ? "ChatGPT : les connecteurs personnalisés dépendent de ton offre et du mode développeur." : ia === "lechat" ? "Le Chat : les connecteurs personnalisés sont inclus dans l'offre gratuite." : "Claude : l'offre gratuite accepte un connecteur personnalisé."} Si ça bloque, prends Le Chat de Mistral : il est gratuit.</p>
     </Etape>
 
-    <Etape {...props(3)} titre="Lance la construction" sousTitre="Bingoo copie ta demande et ouvre ton IA : colle, envoie. Elle construit ton SaaS écran par écran, sans rien te redemander.">
+    <Etape {...props(3)} titre="Lance la construction" sousTitre={build ? "Bingoo construit ton SaaS écran par écran à partir de ta conception, sans rien te redemander. Compte une vingtaine de minutes : tu peux fermer la page, on te prévient par e-mail." : "Bingoo copie ta demande et ouvre ton IA : colle, envoie. Elle construit ton SaaS écran par écran, sans rien te redemander."}>
+      {build && <div className="mb-5 rounded-2xl border border-[#BFD6F6] bg-[#F5F9FF] p-5">
+        {enCoursBingoo ? <>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="flex items-center gap-2 text-[16px] font-bold text-[#10243E]"><Loader2 size={18} className="animate-spin text-[#1765E8]"/> Bingoo construit ton SaaS</p>
+            <button onClick={arreterBingoo} className="text-[13px] font-semibold text-[#52647B] underline underline-offset-4">Arrêter</button>
+          </div>
+          <p className="mt-1 text-[14px] text-[#26476F]">{job.etape ?? "En cours"}{ecransEcrits ? ` · ${ecransEcrits} écran${ecransEcrits > 1 ? "s" : ""} écrit${ecransEcrits > 1 ? "s" : ""}` : ""}</p>
+          <p className="mt-2 text-[13px] text-[#52647B]">Tu peux fermer la page : la construction continue, et on t'envoie un e-mail dès que ton SaaS est prêt.</p>
+        </> : <>
+          <p className="text-[16px] font-bold text-[#10243E]">{job?.statut === "fini" ? "Ton SaaS est construit" : "Bingoo construit ton SaaS pour toi"}</p>
+          <p className="mt-1 text-[14px] leading-relaxed text-[#26476F]">{job?.statut === "fini" ? "Retrouve-le à l'étape 4. Pour le reconstruire depuis ta conception, relance la construction." : "Bingoo suit ta conception de l'étape 1 : ses données, ses écrans, ses pages publiques et ses formules."}</p>
+          {job?.statut === "erreur" && <Message ok={false}>{job.erreur || "La construction s'est arrêtée."} Relance-la : Bingoo reprend depuis ta conception.</Message>}
+          <button onClick={() => lancerBingoo()} disabled={busyBuild || !dossierId} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-5 py-3 text-[15px] font-semibold text-white disabled:opacity-60">{busyBuild ? <Loader2 size={18} className="animate-spin"/> : <Rocket size={18}/>} {job ? "Relancer la construction" : "Lancer la construction par Bingoo"}</button>
+          {!dossierId && <p className="mt-2 text-[13px] text-[#52647B]">Ta conception se prépare…</p>}
+        </>}
+        {erreurBuild && <Message ok={false}>{erreurBuild}</Message>}
+      </div>}
+      {build && <p className="mb-3 text-[14px] font-semibold text-[#52647B]">Ou construis-le toi-même avec ton IA :</p>}
       <div className="grid gap-3 sm:grid-cols-3">
         {IA_CONSTRUCTION.map((x) => <button key={x.id} onClick={() => lancer(x)} disabled={!demande} className="flex items-center justify-between gap-3 rounded-xl bg-[#1765E8] px-5 py-4 text-left font-semibold text-white hover:bg-[#1257cc] disabled:opacity-60">
           <span><span className="block text-[12px] font-medium uppercase tracking-wider text-[#CFE0FF]">Construire avec</span><span className="block text-[18px]">{x.nom}</span><span className="block text-[13px] font-medium text-[#CFE0FF]">{x.gratuit ? "Gratuit" : "Ton abonnement actuel"}</span></span>
@@ -306,7 +345,7 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime =
               <div><p className="text-[17px] font-bold">{nom}</p><p className="text-[14px] text-[#52647B]">{x.statut === "pret" && gratuit ? "Prêt · visible par toi seul" : ETAT_SAAS[x.statut] ?? x.statut}{x.etape ? ` · ${x.etape}` : ""}{x.statut === "pret" && !gratuit ? (x.paiement?.actif ? " · Encaissement actif" : " · Stripe à connecter") : ""}</p></div>
               {x.statut === "pret" && !gratuit && <a href={`https://www.bingoo.fr/#/app/${x.slug}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-4 py-2.5 text-[14px] font-semibold text-white"><Link2 size={16}/> Ouvrir mon SaaS</a>}
             </div>
-            {x.statut === "pret" && <VerifRobot app={x} nom={nom}/>}
+            {x.statut === "pret" && <VerifRobot app={x} nom={nom} onBingoo={build ? (enCoursBingoo ? "encours" : () => lancerBingoo("robot")) : null}/>}
             {x.statut === "pret" && <ApercuSaasV1 app={x} prive={gratuit}/>}
             {x.statut === "pret" && !gratuit && <ApresMiseEnLigne app={x} onOnglet={(o) => ouvrirOnglet(x.id, o)} onClients={() => aller(5)}/>}
             {x.statut === "pret" && (gratuit ? <MettreEnLigne nom={nom} onOffres={onOffres}/> : <div id={`reglages-${x.id}`}><MonSaasV1 app={x} workspaceId={workspaceId} onChange={chargerSaas} onglet={onglets[x.id] ?? "encaisser"} onOnglet={(o) => setOnglets((v) => ({ ...v, [x.id]: o }))}/></div>)}

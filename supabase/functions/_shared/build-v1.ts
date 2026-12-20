@@ -1,0 +1,170 @@
+// Bingoo Build (V1) : Bingoo construit lui-même le SaaS du membre, avec exactement les mêmes outils que l'IA connectée
+// d'un membre Pro (creer_saas, ecrire_ecran…). Même contrôle du code, même hébergement, même robot de vérification :
+// la seule différence est qui tient le clavier. La conversation est gardée en base et avance par tours
+// (r/build-v1-tour, relancé chaque minute par cron_minute tant qu'une construction est en cours).
+import { admin, iaMessages } from "./core.ts";
+import { HttpError } from "./http.ts";
+import { aiCtx } from "./ai-ctx.ts";
+import { appelerConstruire, OUTILS_CONSTRUIRE } from "./mcp-construire.ts";
+
+const OUTILS_BUILD = ["ouvrir_dossier", "noter_decision", "creer_saas", "ecrire_ecran", "modifier_saas", "voir_saas", "mes_saas"];
+const TOURS_MAX = 45;
+const BUDGET_MS = 45_000; // on n'entame plus de tour après 45 s : un tour (un écran écrit) peut prendre plus d'une minute
+const VERROU_MS = 4 * 60_000;
+
+// deno-lint-ignore no-explicit-any
+type Msg = { role: "user" | "assistant"; content: any };
+
+const outils = () => OUTILS_CONSTRUIRE.filter((o) => OUTILS_BUILD.includes(o.name)).map((o) => ({ name: o.name, description: o.description, input_schema: o.inputSchema }));
+
+async function consigne(wsId: string) {
+  const guide = await appelerConstruire(wsId, "guide_construction", {});
+  const texte = typeof guide === "string" ? guide : String((guide as Record<string, unknown>)?.guide ?? JSON.stringify(guide));
+  return `Tu es Bingoo, et tu construis toi-même le SaaS d'un membre de Bingoo Build, de bout en bout, sans lui parler pendant la construction.
+Règles propres à Bingoo Build :
+- Tu ne poses AUCUNE question : le membre n'est pas là. Quand une décision manque, prends la plus raisonnable pour sa clientèle et note-la avec noter_decision.
+- La conception du dossier est validée par le membre : construis-la telle quelle (collections, écrans, pages publiques, formules), sans en retirer.
+- Écris chaque écran et chaque page publique avec ecrire_ecran jusqu'à la mise en ligne, avec le même soin qu'un produit vendu : chaque bouton fait quelque chose de réel.
+- Si ecrire_ecran renvoie une erreur, corrige et renvoie l'écran. Ne t'arrête que quand le SaaS est en ligne (ou si c'est techniquement impossible : dis pourquoi en une phrase).
+- À la fin, résume en 3 phrases simples, en français, ce qui a été construit. Jamais le nom ni les textes du produit d'origine.
+
+${texte}`;
+}
+
+function demandeInitiale(dossierId: string | null, nom: string, correction: string | null) {
+  if (correction) return `Le SaaS « ${nom} » est déjà en ligne. Ouvre-le avec mes_saas puis voir_saas, et corrige ce que le robot de vérification signale${correction === "robot" ? "" : ` ainsi que ceci : ${correction}`}. Réécris les écrans concernés avec ecrire_ecran. Ne change rien d'autre.`;
+  return `Ouvre le dossier ${dossierId} (ouvrir_dossier). Construis « ${nom} » tel que conçu : creer_saas avec ce dossier_id (ses collections, ses écrans, ses pages publiques, ses formules), puis ecrire_ecran pour chaque écran et chaque page publique jusqu'à la mise en ligne.`;
+}
+
+// Garde la conversation légère : le code des écrans déjà enregistrés et les longues réponses d'outils anciennes sont résumés
+function alleger(messages: Msg[]): Msg[] {
+  const garde = 4;
+  return messages.map((m, i) => {
+    if (i >= messages.length - garde || !Array.isArray(m.content)) return m;
+    return { ...m, content: m.content.map((b: Record<string, unknown>) => {
+      if (b.type === "tool_use" && b.input && typeof (b.input as Record<string, unknown>).code === "string") return { ...b, input: { ...(b.input as object), code: "[code de l'écran enregistré dans Bingoo]" } };
+      if (b.type === "tool_result" && typeof b.content === "string" && b.content.length > 1800) return { ...b, content: b.content.slice(0, 1800) + " […]" };
+      return b;
+    }) };
+  });
+}
+
+const etapeDe = (nom: string, input: Record<string, unknown>) =>
+  nom === "creer_saas" ? "Création du SaaS et de ses données" : nom === "ecrire_ecran" ? `Écriture de l'écran ${String(input?.ecran_id ?? "").replace(/^pub_/, "public · ")}` :
+  nom === "modifier_saas" ? "Ajustements du SaaS" : nom === "voir_saas" || nom === "mes_saas" ? "Relecture du SaaS" : nom === "ouvrir_dossier" ? "Lecture de ta conception" : "Construction";
+
+/** Le membre lance la construction par Bingoo (ou une correction d'un SaaS déjà construit). */
+// deno-lint-ignore no-explicit-any
+export async function lancerBuild(ws: any, b: any) {
+  const { data: cours } = await admin.from("build_v1_jobs").select("id").eq("workspace_id", ws.id).eq("statut", "en_cours").maybeSingle();
+  if (cours) return { id: cours.id, deja: true };
+  const d = ws.profile?.onboarding_v1 ?? {};
+  const nom = String(d.projectName || d.conception?.nom || "Mon SaaS").slice(0, 60);
+  const correction = typeof b.correction === "string" && b.correction.trim() ? b.correction.trim().slice(0, 600) : null;
+  const dossierId = typeof b.dossier_id === "string" && b.dossier_id ? b.dossier_id.slice(0, 80) : null;
+  if (!correction && !dossierId) throw new HttpError(400, "Ta conception n'est pas encore prête : attends qu'elle s'affiche à l'étape 1.");
+  const messages: Msg[] = [{ role: "user", content: demandeInitiale(dossierId, nom, correction) }];
+  const { data: job, error } = await admin.from("build_v1_jobs").insert({ workspace_id: ws.id, dossier_id: dossierId, messages, etape: correction ? "Correction de ton SaaS" : "Lecture de ta conception" }).select("id").single();
+  if (error) throw new HttpError(500, error.message);
+  await admin.from("activity").insert({ workspace_id: ws.id, kind: "build_v1", summary: correction ? `Bingoo corrige « ${nom} »` : `Bingoo construit « ${nom} »` }).then(() => null, () => null);
+  // Premier lot de tours tout de suite, la suite par la minute
+  // deno-lint-ignore no-explicit-any
+  const rt = (globalThis as any).EdgeRuntime;
+  const travail = avancerBuild(job!.id).catch((e) => console.error("build v1", e));
+  if (rt?.waitUntil) rt.waitUntil(travail);
+  return { id: job!.id };
+}
+
+export async function etatBuild(wsId: string) {
+  const { data } = await admin.from("build_v1_jobs").select("id, statut, tours, etape, app_id, erreur, cree, maj, journal").eq("workspace_id", wsId).order("cree", { ascending: false }).limit(1).maybeSingle();
+  return { job: data ?? null };
+}
+
+export async function arreterBuild(wsId: string) {
+  await admin.from("build_v1_jobs").update({ statut: "arrete", verrou: null, maj: new Date().toISOString() }).eq("workspace_id", wsId).eq("statut", "en_cours");
+  return { ok: true };
+}
+
+/** Fait avancer une construction (celle donnée, sinon la plus ancienne en attente). Appelé par la minute et au lancement. */
+export async function avancerBuild(id: string | null = null) {
+  const maintenant = new Date().toISOString();
+  let q = admin.from("build_v1_jobs").select("id").eq("statut", "en_cours").or(`verrou.is.null,verrou.lt.${maintenant}`).order("maj").limit(1);
+  if (id) q = q.eq("id", id);
+  const { data: cand } = await q.maybeSingle();
+  if (!cand) return { rien: true };
+  // Prise du verrou : si une autre exécution vient de le prendre, on s'arrête
+  const { data: pris } = await admin.from("build_v1_jobs").update({ verrou: new Date(Date.now() + VERROU_MS).toISOString() })
+    .eq("id", cand.id).eq("statut", "en_cours").or(`verrou.is.null,verrou.lt.${maintenant}`).select("id, workspace_id").maybeSingle();
+  if (!pris) return { rien: true };
+  return await aiCtx.run({ ws: pris.workspace_id, feature: "construire/build-v1", live: true }, () => tours(pris.id, pris.workspace_id));
+}
+
+async function tours(jobId: string, wsId: string) {
+  const debut = Date.now();
+  const systeme = await consigne(wsId);
+  const tools = outils();
+  let relances = 0;
+  for (;;) {
+    const { data: job } = await admin.from("build_v1_jobs").select("statut, messages, tours, app_id, journal").eq("id", jobId).single();
+    if (!job || job.statut !== "en_cours") return { fini: true };
+    let messages = (job.messages ?? []) as Msg[];
+    const journal = (job.journal ?? []) as unknown[];
+    let appId = job.app_id as string | null;
+    if (job.tours >= TOURS_MAX) {
+      await admin.from("build_v1_jobs").update({ statut: "erreur", erreur: "La construction a demandé plus d'étapes que prévu. Relance-la : elle reprend là où elle en est.", verrou: null, maj: new Date().toISOString() }).eq("id", jobId);
+      return { fini: true };
+    }
+    const dernier = messages[messages.length - 1];
+    // Reprise après une coupure pendant l'exécution des outils : les outils du dernier tour sont rejoués
+    const aRejouer = dernier?.role === "assistant" && Array.isArray(dernier.content) && dernier.content.some((x: Record<string, unknown>) => x.type === "tool_use");
+    let reponse: { content: Record<string, unknown>[]; stop_reason: string } | null = null;
+    if (!aRejouer) {
+      try {
+        reponse = await iaMessages({ system: [{ type: "text", text: systeme, cache_control: { type: "ephemeral" } }], tools, messages: alleger(messages), max_tokens: 20000 });
+      } catch (e) {
+        const msg = (e as Error)?.message ?? String(e);
+        // IA indisponible : on rend la main, la minute suivante réessaie
+        await admin.from("build_v1_jobs").update({ verrou: new Date(Date.now() + 60_000).toISOString(), erreur: msg.slice(0, 300), maj: new Date().toISOString() }).eq("id", jobId);
+        return { pause: msg };
+      }
+      messages = [...messages, { role: "assistant", content: reponse!.content }];
+      await admin.from("build_v1_jobs").update({ messages, tours: job.tours + 1, erreur: null, verrou: new Date(Date.now() + VERROU_MS).toISOString(), maj: new Date().toISOString() }).eq("id", jobId);
+    }
+    const contenu = (messages[messages.length - 1].content ?? []) as Record<string, unknown>[];
+    const appels = contenu.filter((x) => x.type === "tool_use");
+    if (!appels.length) {
+      // L'IA a fini de parler : le SaaS est-il en ligne ?
+      const { data: app } = appId ? await admin.from("saas_apps").select("statut").eq("id", appId).maybeSingle() : { data: null };
+      if (app?.statut === "pret" || relances >= 2) {
+        const texte = contenu.filter((x) => x.type === "text").map((x) => String(x.text ?? "")).join("\n").trim();
+        await admin.from("build_v1_jobs").update({ statut: app?.statut === "pret" ? "fini" : "erreur", etape: app?.statut === "pret" ? "En ligne" : "Arrêtée", erreur: app?.statut === "pret" ? null : (texte.slice(0, 400) || "La construction s'est arrêtée avant la mise en ligne."), journal: [...journal, { t: Date.now(), fin: texte.slice(0, 800) }], verrou: null, maj: new Date().toISOString() }).eq("id", jobId);
+        return { fini: true };
+      }
+      relances++;
+      messages = [...messages, { role: "user", content: "Le SaaS n'est pas encore en ligne. Continue : écris les écrans et pages publiques qui manquent avec ecrire_ecran (voir_saas pour savoir lesquels)." }];
+      await admin.from("build_v1_jobs").update({ messages, maj: new Date().toISOString() }).eq("id", jobId);
+    } else {
+      const resultats: Record<string, unknown>[] = [];
+      for (const a of appels) {
+        const nom = String(a.name), input = (a.input ?? {}) as Record<string, unknown>;
+        await admin.from("build_v1_jobs").update({ etape: etapeDe(nom, input), maj: new Date().toISOString() }).eq("id", jobId);
+        let sortie: unknown, erreur = false;
+        try {
+          if (!OUTILS_BUILD.includes(nom)) throw new Error("Outil non disponible pendant une construction Bingoo Build.");
+          sortie = await appelerConstruire(wsId, nom, input);
+        } catch (e) { sortie = { erreur: (e as Error)?.message ?? String(e) }; erreur = true; }
+        // deno-lint-ignore no-explicit-any
+        const s = sortie as any;
+        if (nom === "creer_saas" && !erreur && (s?.app_id || s?.id)) appId = String(s.app_id ?? s.id);
+        journal.push({ t: Date.now(), outil: nom, ecran: input.ecran_id ?? null, ok: !erreur });
+        resultats.push({ type: "tool_result", tool_use_id: a.id, content: JSON.stringify(sortie ?? null).slice(0, 20000), ...(erreur ? { is_error: true } : {}) });
+      }
+      messages = [...messages, { role: "user", content: resultats }];
+      await admin.from("build_v1_jobs").update({ messages, app_id: appId, journal: journal.slice(-200), verrou: new Date(Date.now() + VERROU_MS).toISOString(), maj: new Date().toISOString() }).eq("id", jobId);
+    }
+    if (Date.now() - debut > BUDGET_MS) {
+      await admin.from("build_v1_jobs").update({ verrou: null }).eq("id", jobId);
+      return { suite: true };
+    }
+  }
+}
