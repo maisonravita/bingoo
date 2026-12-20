@@ -96,7 +96,7 @@ export async function avancerBuild(id: string | null = null) {
   const { data: pris } = await admin.from("build_v1_jobs").update({ verrou: new Date(Date.now() + VERROU_MS).toISOString() })
     .eq("id", cand.id).eq("statut", "en_cours").or(`verrou.is.null,verrou.lt.${maintenant}`).select("id, workspace_id").maybeSingle();
   if (!pris) return { rien: true };
-  return await aiCtx.run({ ws: pris.workspace_id, feature: "construire/build-v1", live: true }, () => tours(pris.id, pris.workspace_id));
+  return await aiCtx.run({ ws: pris.workspace_id, feature: "build/v1", live: true }, () => tours(pris.id, pris.workspace_id));
 }
 
 async function tours(jobId: string, wsId: string) {
