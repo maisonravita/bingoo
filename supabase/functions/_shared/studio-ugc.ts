@@ -47,7 +47,7 @@ export async function ecrireScript(ws: any, b: any) {
   const { data: deja } = await admin.from("ugc_videos").select("script").eq("workspace_id", ws.id).order("cree", { ascending: false }).limit(6);
   const accroches = (deja ?? []).map((x) => (x.script as Record<string, unknown>)?.accroche).filter(Boolean);
   const nom = String(d.projectName || c.nom || "le SaaS");
-  const script = await aiCtx.run({ ws: ws.id, feature: "studio/ugc", live: true }, () => askJson<Record<string, unknown>>(`Tu écris le script d'une vidéo UGC verticale (TikTok, Reels, Shorts) de 30 à 45 secondes pour « ${nom} », un SaaS français.
+  const script = await (aiCtx.run({ ws: ws.id, feature: "studio/ugc", live: true }, () => askJson<Record<string, unknown>>(`Tu écris le script d'une vidéo UGC verticale (TikTok, Reels, Shorts) de 30 à 45 secondes pour « ${nom} », un SaaS français.
 Une personne ordinaire, face caméra, raconte un vrai problème puis montre comment ${nom} le règle. Ton naturel, parlé, tutoiement ou vouvoiement selon la cible, phrases courtes, aucune promesse de revenus, aucun chiffre inventé.
 Le SaaS : ${c.concept ?? d.idea ?? ""}
 Clientèle : ${c.clientele ?? d.clientele ?? ""}
@@ -63,7 +63,11 @@ Rends un objet JSON :
 - legende : la légende de la publication (2 phrases + appel à l'action)
 - hashtags : 5 hashtags en français
 - tournage : { lieu, cadrage, lumiere, materiel } en mots simples (un téléphone suffit)
-- appel_action : la dernière phrase dite`, { maxTokens: 2500 }));
+- appel_action : la dernière phrase dite`, { maxTokens: 2500 }))).catch((e) => {
+    // Pause du service : un message propre au Studio, et rien n'est décompté (la vidéo n'est enregistrée qu'une fois écrite)
+    if ((e as { status?: number })?.status === 503) throw new HttpError(503, "Bingoo est en pause quelques instants : réessaie dans quelques minutes. Rien n'a été décompté de tes vidéos du mois.");
+    throw e;
+  });
   if (!script?.texte_complet || !Array.isArray(script?.plans)) throw new HttpError(502, "Le script n'a pas pu être écrit. Réessaie.");
   const { data, error } = await admin.from("ugc_videos").insert({ workspace_id: ws.id, script }).select("id, statut, script, cree").single();
   if (error) throw new HttpError(500, error.message);
