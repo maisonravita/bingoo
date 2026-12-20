@@ -205,7 +205,7 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime =
   const etapes = [
     { n: 1, court: "Conception", fait: !!conception, resume: conception ? `${conception.ecrans.length} écrans · ${conception.formules.map((f) => `${fr(f.prix)} €`).join(" / ")} par mois · prête` : busyConception ? "Bingoo conçoit ton SaaS…" : "À préparer" },
     { n: 2, court: "Ton IA", fait: build || (aCle && utilisee), resume: build ? (aCle && utilisee ? "Branché : ton IA voit Bingoo" : "Facultatif : avec Build, Bingoo construit pour toi") : aCle && utilisee ? "Branché : ton IA voit Bingoo" : aCle ? "Adresse créée, pas encore utilisée par ton IA" : "Une seule fois, 2 minutes" },
-    { n: 3, court: "Construction", fait: !!envoye?.ok || !!saas?.length || !!job, resume: enCoursBingoo ? `Bingoo construit · ${job.etape ?? "en cours"}` : job?.statut === "erreur" ? "Arrêtée : relance-la" : saas?.length ? (build ? "Construite" : "Lancée : ton IA construit") : envoye ? `Demande copiée pour ${envoye.nom}` : build ? "Un clic : Bingoo construit tout" : "Un clic : ton IA fait le reste" },
+    { n: 3, court: "Construction", fait: !enCoursBingoo && (!!envoye?.ok || !!saas?.length || job?.statut === "fini"), resume: enCoursBingoo ? `Bingoo construit · ${job.etape ?? "en cours"}` : job?.statut === "erreur" ? "Arrêtée : relance-la" : saas?.length ? (build ? "Construite" : "Lancée : ton IA construit") : envoye ? `Demande copiée pour ${envoye.nom}` : build ? "Un clic : Bingoo construit tout" : "Un clic : ton IA fait le reste" },
     { n: 4, court: "Ton SaaS", fait: !!enLigne, resume: enLigne ? `${nomSaas} · ${gratuit ? "prêt, visible par toi seul" : "en ligne"}` : saas?.length ? `${nomSaas ?? "Ton SaaS"} · en construction` : "Il apparaît ici pendant la construction" },
     { n: 5, court: "Clients", fait: false, resume: gratuit ? "Inclus dans Bingoo Pro" : enLigne ? "Ton plan pour tes 10 premiers clients" : "Prépare-le dès maintenant" },
   ];
@@ -317,8 +317,8 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime =
         </>}
         {erreurBuild && <Message ok={false}>{erreurBuild}</Message>}
       </div>}
-      {build && <p className="mb-3 text-[14px] font-semibold text-[#52647B]">Ou construis-le toi-même avec ton IA :</p>}
-      <div className="grid gap-3 sm:grid-cols-3">
+      {build && !enCoursBingoo && <p className="mb-3 text-[14px] font-semibold text-[#52647B]">Ou construis-le toi-même avec ton IA :</p>}
+      <div className={`grid gap-3 sm:grid-cols-3 ${enCoursBingoo ? "hidden" : ""}`}>
         {IA_CONSTRUCTION.map((x) => <button key={x.id} onClick={() => lancer(x)} disabled={!demande} className="flex items-center justify-between gap-3 rounded-xl bg-[#1765E8] px-5 py-4 text-left font-semibold text-white hover:bg-[#1257cc] disabled:opacity-60">
           <span><span className="block text-[12px] font-medium uppercase tracking-wider text-[#CFE0FF]">Construire avec</span><span className="block text-[18px]">{x.nom}</span><span className="block text-[13px] font-medium text-[#CFE0FF]">{x.gratuit ? "Gratuit" : "Ton abonnement actuel"}</span></span>
           <ExternalLink size={19}/>
@@ -335,9 +335,9 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime =
       </div>}
     </Etape>
 
-    <Etape {...props(4)} titre="Ton SaaS" sousTitre={gratuit ? "Ton SaaS, en vrai, sur ordinateur et sur téléphone. Il reste visible par toi seul jusqu'à sa mise en ligne." : "Stripe, chiffres, prix, infos légales : tout se règle ici. Pour les écrans et le design, demande à ton IA."}>
+    <Etape {...props(4)} titre="Ton SaaS" sousTitre={gratuit ? "Ton SaaS, en vrai, sur ordinateur et sur téléphone. Il reste visible par toi seul jusqu'à sa mise en ligne." : build ? "Stripe, chiffres, prix, infos légales : tout se règle ici. Pour corriger un écran, Bingoo s'en charge depuis la vérification." : "Stripe, chiffres, prix, infos légales : tout se règle ici. Pour les écrans et le design, demande à ton IA."}>
       {saas === null ? <p className="flex items-center gap-2 text-[14px] text-[#7A8AA0]"><Loader2 size={16} className="animate-spin"/> Chargement…</p>
-        : !saas.length ? <p className="rounded-xl border-2 border-dashed border-[#D5E3F2] bg-[#F8FAFD] px-4 py-6 text-center text-[15px] text-[#52647B]">Pas encore de SaaS. Lance la construction à l'étape 3 : il s'affichera ici automatiquement.</p>
+        : !saas.length ? <p className="rounded-xl border-2 border-dashed border-[#D5E3F2] bg-[#F8FAFD] px-4 py-6 text-center text-[15px] text-[#52647B]">{enCoursBingoo ? "Bingoo construit ton SaaS : il s'affichera ici dès que ses données et ses écrans seront créés." : "Pas encore de SaaS. Lance la construction à l'étape 3 : il s'affichera ici automatiquement."}</p>
         : <ul className="space-y-3">{saas.map((x) => {
           const nom = (x.spec ?? x.brouillon)?.nom ?? "Mon SaaS";
           return <li key={x.id} className="rounded-xl border border-[#E3E8F0] p-4">
