@@ -2,7 +2,7 @@
 // Les anciennes offres ne sont pas assimilées à Pro/Build, même au même prix.
 // Mode test avant l'ouverture du paiement. Au lancement payant : passer à false ICI et
 // bingoo_reglages.apercu_test à false en base (les deux ensemble).
-export const APERCU_TEST = true;
+export const APERCU_TEST = false;
 export function regimeV1(ws, now = Date.now()) {
   // 20 déc. 2026 : Studio n'est plus vendu (fusionné dans Build) ; un ancien choix « Studio » reste traité comme Build en mode test.
   if (ws?.plan === 'bingoo_studio') return 'free';
