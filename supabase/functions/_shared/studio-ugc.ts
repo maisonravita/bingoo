@@ -83,15 +83,18 @@ export async function rendreAvatar(wsId: string, id: string) {
   if (v.statut === "rendu_en_cours" || v.statut === "pret") return { statut: v.statut };
   const h = { "X-Api-Key": cle, "content-type": "application/json", accept: "application/json" };
   // API v3 de HeyGen (les routes v2 sont retirées) : un « look » d'avatar en portrait et une voix française
-  let avatar = await secret("heygen_avatar_id"), voix = await secret("heygen_voice_id");
-  if (!voix) {
-    const r = await fetch("https://api.heygen.com/v3/voices?language=French&limit=20", { headers: h }).then((x) => x.json()).catch(() => null);
-    voix = (r?.data ?? []).find((x: Record<string, unknown>) => /french/i.test(String(x.language ?? "")))?.voice_id ?? "";
-  }
+  let avatar = await secret("heygen_avatar_id"), voix = await secret("heygen_voice_id"), genre = "";
   if (!avatar) {
-    const r = await fetch("https://api.heygen.com/v3/avatars/looks?limit=100", { headers: h }).then((x) => x.json()).catch(() => null);
+    const r = await fetch("https://api.heygen.com/v3/avatars/looks?limit=50", { headers: h }).then((x) => x.json()).catch(() => null);
     const looks = (r?.data ?? []).filter((x: Record<string, unknown>) => x.status === "completed");
-    avatar = (looks.find((x: Record<string, unknown>) => x.preferred_orientation === "portrait") ?? looks[0])?.id ?? "";
+    const look = looks.find((x: Record<string, unknown>) => x.preferred_orientation === "portrait") ?? looks[0];
+    avatar = look?.id ?? ""; genre = /^(f|w)/i.test(String(look?.gender ?? "")) ? "female" : look?.gender ? "male" : "";
+  }
+  if (!voix) {
+    // Une voix française du même genre que l'avatar
+    const r = await fetch("https://api.heygen.com/v3/voices?language=French&limit=50", { headers: h }).then((x) => x.json()).catch(() => null);
+    const fr = (r?.data ?? []).filter((x: Record<string, unknown>) => /french/i.test(String(x.language ?? "")));
+    voix = (fr.find((x: Record<string, unknown>) => !genre || x.gender === genre) ?? fr[0])?.voice_id ?? "";
   }
   if (!avatar || !voix) throw new HttpError(503, "Le service d'avatar n'a pas répondu. Réessaie dans un instant.");
   const texte = String((v.script as Record<string, unknown>)?.texte_complet ?? "").slice(0, 1400);
