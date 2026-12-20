@@ -4,14 +4,21 @@
 (() => {
   const H = window.innerHeight || 800;
   const visible = (el) => { const r = el.getBoundingClientRect(); return r.height > 120 && r.width > 300; };
-  // Les blocs de premier niveau : sections, ou enfants directs de main / body quand il n'y a pas de <section>
-  let blocs = [...document.querySelectorAll("section, [class*='section'], [data-section]")].filter(visible);
+  // Les blocs de premier niveau. 1) les <section> les plus externes ; 2) sinon (pages faites de <div>), le conteneur
+  // qui a le plus d'enfants directs larges et hauts : c'est lui qui empile les sections de la page.
+  const W = window.innerWidth || 1280;
+  const large = (el) => { const r = el.getBoundingClientRect(); return r.height > 120 && r.width > W * 0.6; };
+  let blocs = [...document.querySelectorAll("section, [class*='section'], [data-section]")].filter(large);
   blocs = blocs.filter((b) => !blocs.some((o) => o !== b && o.contains(b)));
-  if (blocs.length < 3) {
-    const racine = document.querySelector("main") || document.body;
-    blocs = [...racine.children].filter(visible);
-    if (blocs.length === 1) blocs = [...blocs[0].children].filter(visible);
+  let meilleur = null, n = 0;
+  for (const c of document.body.querySelectorAll("*")) {
+    if (c.children.length < 3) continue;
+    const k = [...c.children].filter(large).length;
+    if (k > n) { n = k; meilleur = c; }
   }
+  if (meilleur && n > blocs.length + 1) blocs = [...meilleur.children].filter(large);
+  // On saute l'en-tête de navigation et le pied de page
+  blocs = blocs.filter((b) => !b.matches("header, nav, footer") && !b.querySelector(":scope > nav") && !/footer|navbar/i.test(String(b.className)));
   blocs.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
   const lum = (el) => {
     for (let e = el; e && e !== document.documentElement; e = e.parentElement) {
@@ -25,14 +32,15 @@
   const typeDe = (el, i, n) => {
     const t = (el.innerText || "").toLowerCase();
     const h = el.querySelector("h1,h2,h3"), titre = (h?.innerText || "").toLowerCase();
-    if (i === 0 || el.querySelector("h1")) return "hero";
+    if (i === 0 || (i === 1 && el.querySelector("h1"))) return "hero";
     if (i === n - 1 && el.querySelector("a,button") && t.length < 500) return "cta";
     if (el.querySelectorAll("details, [aria-expanded]").length >= 3 || /faq|questions? fr[ée]quentes|frequently asked/.test(titre)) return "faq";
     if ((t.match(/[€$£]\s?\d|\d\s?[€$£]|\/\s?(mo|mois|month)/g) || []).length >= 2) return "tarifs";
     if (el.querySelectorAll("blockquote, [class*='testimonial'], [class*='review'], [class*='avis']").length >= 1 || /t[ée]moignage|testimonial|what (our )?(customers|users) say|ils nous font confiance|avis/.test(titre)) return "temoignages";
     if (el.querySelectorAll("img").length >= 5 && t.length < 300) return /int[ée]gr|connect/.test(titre) ? "integrations" : "logos";
-    if (/int[ée]gration|integrat|connect(e|s)? (with|avec)|works with/.test(titre)) return "integrations";
-    if (/[ée]tape|step|how it works|comment [çc]a marche|en \d (minutes|clics|étapes)/.test(titre)) return "etapes";
+    if (/int[ée]gration|integrat|connect(e|s)? (with|avec)|works with|apps you|outils que vous/.test(titre)) return "integrations";
+    if (/[ée]tape|step|how it works|comment [çc]a marche|en \d (minutes|clics|étapes)|get started in/.test(titre)) return "etapes";
+    if (/pour (les|qui|vous)|for (teams|everyone|every|creators|businesses)|use cases?|cas d.usage|built for|made for|con[çc]u pour/.test(titre)) return "cas_usage";
     if (/\bvs\b|versus|compar|avant|before|instead of|sans .* avec|ce qui change/.test(titre)) return "comparaison";
     if (/probl|tired of|marre|perdez|waste|stop /.test(titre)) return "probleme";
     if ((t.match(/\d+[\d\s,.]*\s?(%|k\b|m\b|\+|x\b)/g) || []).length >= 3 && t.length < 600) return "chiffres";
