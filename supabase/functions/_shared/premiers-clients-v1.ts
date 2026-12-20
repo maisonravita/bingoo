@@ -91,7 +91,7 @@ export function planGrowth(e: { nom: string; inspiration: string | null; cliente
     { titre: e.b2c ? "Ceux qui le font encore à la main (notes, tableur, messages)" : "Les équipes qui gèrent encore ça sur tableur ou par e-mail", pourquoi: "Le besoin est là, mais personne ne leur a encore montré un outil adapté." },
   ];
   const messages = [
-    { id: "probleme", angle: "Le problème", texte: `${clientele} : arrêtez de perdre du temps sur ${minus(f1)}. ${e.nom} s'en occupe pour vous.` },
+    { id: "probleme", angle: "Le problème", texte: `${clientele} : moins de temps perdu, plus de résultats. Avec ${e.nom} : ${minus(f1)}${f2 !== f1 ? ", " + minus(f2) : ""}, en quelques clics.` },
     { id: "difference", angle: "La différence", texte: `Tout ce que vous attendez de ${original}, avec en plus : ${minus(mieux)}.` },
     { id: "resultat", angle: "Le résultat", texte: `${f2} en quelques clics${e.prix ? `, dès ${e.prix} € par mois` : ""}. Essayez ${e.nom} gratuitement.` },
   ].map((m) => ({ ...m, texte: court(m.texte, 220) }));

@@ -169,7 +169,7 @@ await test("growth : cibles, 3 messages et 4 semaines tirés du SaaS d'origine e
   const g = T.planGrowth({ nom: "Agendo", inspiration: "Cal.com", clientele: "Les coachs indépendants", qui_paie: "", fonctions: ["Page publique de réservation", "Rappels par e-mail"], mieux: ["Rappels SMS conformes au RGPD"], prix: 11, canaux: [{ id: "seo", titre: "Référencement (Google)" }, { id: "linkedin", titre: "LinkedIn" }], b2c: false });
   assert.equal(g.cibles.length, 3); assert.equal(g.messages.length, 3); assert.equal(g.calendrier.length, 4);
   assert.match(g.cibles[1].titre, /Cal\.com/);
-  assert.match(g.messages[0].texte, /coachs indépendants/); assert.match(g.messages[1].texte, /rappels SMS/); assert.match(g.messages[2].texte, /11 €/);
+  assert.match(g.messages[0].texte, /coachs indépendants.*Avec Agendo : page publique de réservation, rappels par e-mail/); assert.match(g.messages[1].texte, /rappels SMS/); assert.match(g.messages[2].texte, /11 €/);
   assert.match(g.calendrier[0].actions.join(" "), /Référencement/);
   for (const m of g.messages) assert.ok(m.texte.length <= 220);
 });
