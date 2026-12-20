@@ -44,7 +44,8 @@ export function texteRelance(type: "construire" | "en_ligne", nom: string): { su
 }
 
 export function heureDeRelance(d = new Date()) {
-  const h = Number(new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "numeric", hourCycle: "h23" }).format(d));
+  // formatToParts : en français, format() donne « 12 h », pas un nombre
+  const h = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", hourCycle: "h23" }).formatToParts(d).find((p) => p.type === "hour")?.value);
   return h >= 9 && h < 20;
 }
 
