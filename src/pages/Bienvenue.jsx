@@ -26,10 +26,9 @@ import MesProjetsV1 from "../components/MesProjetsV1";
 import { constructionOuverte } from "../lib/construireV1.js";
 import "./Bienvenue.css";
 
-// Mode de test temporaire : aucune offre payante ni droit ne sont activés par le bouton.
-const APERCU_OFFRES_TEMPORAIRE = true;
-// À activer seulement après validation des nouvelles capacités, quotas et tarifs serveur.
-const OFFRES_COMMERCIALES_PRETES = false;
+// 20 déc. 2026 (accord de Jean) : paiement Stripe ouvert pour Bingoo Pro et Build (le bouton mène au paiement).
+const APERCU_OFFRES_TEMPORAIRE = false;
+const OFFRES_COMMERCIALES_PRETES = true;
 const CACHE_VITRINE_MS=10*60*1000;
 function TexteSource({ t, vide }) {
   if (!t) return vide ?? null;
