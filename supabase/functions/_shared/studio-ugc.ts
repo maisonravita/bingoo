@@ -82,25 +82,30 @@ export async function rendreAvatar(wsId: string, id: string) {
   if (!v) throw new HttpError(404, "Vidéo introuvable.");
   if (v.statut === "rendu_en_cours" || v.statut === "pret") return { statut: v.statut };
   const h = { "X-Api-Key": cle, "content-type": "application/json", accept: "application/json" };
+  // API v3 de HeyGen (les routes v2 sont retirées) : un « look » d'avatar en portrait et une voix française
   let avatar = await secret("heygen_avatar_id"), voix = await secret("heygen_voice_id");
   if (!voix) {
-    const r = await fetch("https://api.heygen.com/v2/voices", { headers: h }).then((x) => x.json()).catch(() => null);
-    voix = (r?.data?.voices ?? []).find((x: Record<string, unknown>) => /french|fran/i.test(String(x.language ?? "")))?.voice_id ?? "";
+    const r = await fetch("https://api.heygen.com/v3/voices?language=French&limit=20", { headers: h }).then((x) => x.json()).catch(() => null);
+    voix = (r?.data ?? []).find((x: Record<string, unknown>) => /french/i.test(String(x.language ?? "")))?.voice_id ?? "";
   }
   if (!avatar) {
-    const r = await fetch("https://api.heygen.com/v2/avatars", { headers: h }).then((x) => x.json()).catch(() => null);
-    avatar = r?.data?.avatars?.[0]?.avatar_id ?? "";
+    const r = await fetch("https://api.heygen.com/v3/avatars/looks?limit=100", { headers: h }).then((x) => x.json()).catch(() => null);
+    const looks = (r?.data ?? []).filter((x: Record<string, unknown>) => x.status === "completed");
+    avatar = (looks.find((x: Record<string, unknown>) => x.preferred_orientation === "portrait") ?? looks[0])?.id ?? "";
   }
   if (!avatar || !voix) throw new HttpError(503, "Le service d'avatar n'a pas répondu. Réessaie dans un instant.");
   const texte = String((v.script as Record<string, unknown>)?.texte_complet ?? "").slice(0, 1400);
-  const r = await fetch("https://api.heygen.com/v2/video/generate", { method: "POST", headers: h, body: JSON.stringify({
-    video_inputs: [{ character: { type: "avatar", avatar_id: avatar, avatar_style: "normal" }, voice: { type: "text", input_text: texte, voice_id: voix } }],
-    dimension: { width: 720, height: 1280 }, title: String((v.script as Record<string, unknown>)?.titre ?? "UGC").slice(0, 80),
+  const r = await fetch("https://api.heygen.com/v3/videos", { method: "POST", headers: h, body: JSON.stringify({
+    type: "avatar", avatar_id: avatar, script: texte, voice_id: voix, aspect_ratio: "9:16", resolution: "720p",
+    title: String((v.script as Record<string, unknown>)?.titre ?? "UGC").slice(0, 80),
   }) });
   const j = await r.json().catch(() => ({}));
   const vid = j?.data?.video_id;
   if (!r.ok || !vid) {
-    await admin.from("ugc_videos").update({ statut: "erreur", erreur: String(j?.error?.message ?? j?.message ?? `erreur ${r.status}`).slice(0, 300), maj: new Date().toISOString() }).eq("id", id);
+    const msg = String(j?.error?.message ?? j?.message ?? `erreur ${r.status}`);
+    await admin.from("ugc_videos").update({ statut: "erreur", erreur: msg.slice(0, 300), maj: new Date().toISOString() }).eq("id", id);
+    // Solde du service vide : c'est à Bingoo de recharger, pas au membre ; on le dit sans détail technique
+    if (/balance|insufficient|credit|payment|402/i.test(msg + r.status)) throw new HttpError(503, "La vidéo avec avatar est momentanément indisponible. Ton script reste prêt à tourner.");
     throw new HttpError(502, "La vidéo avec avatar n'a pas pu démarrer. Réessaie plus tard.");
   }
   await admin.from("ugc_videos").update({ statut: "rendu_en_cours", fournisseur_id: vid, erreur: null, maj: new Date().toISOString() }).eq("id", id);
@@ -113,9 +118,9 @@ export async function suivreRendus(wsId: string) {
   if (!cle) return;
   const { data } = await admin.from("ugc_videos").select("id, fournisseur_id").eq("workspace_id", wsId).eq("statut", "rendu_en_cours").limit(5);
   for (const v of data ?? []) {
-    const r = await fetch(`https://api.heygen.com/v1/video_status.get?video_id=${encodeURIComponent(String(v.fournisseur_id))}`, { headers: { "X-Api-Key": cle } }).then((x) => x.json()).catch(() => null);
+    const r = await fetch(`https://api.heygen.com/v3/videos/${encodeURIComponent(String(v.fournisseur_id))}`, { headers: { "X-Api-Key": cle } }).then((x) => x.json()).catch(() => null);
     const st = r?.data?.status;
     if (st === "completed" && r?.data?.video_url) await admin.from("ugc_videos").update({ statut: "pret", video_url: r.data.video_url, maj: new Date().toISOString() }).eq("id", v.id);
-    else if (st === "failed") await admin.from("ugc_videos").update({ statut: "erreur", erreur: String(r?.data?.error?.message ?? "Rendu échoué").slice(0, 300), maj: new Date().toISOString() }).eq("id", v.id);
+    else if (st === "failed") await admin.from("ugc_videos").update({ statut: "erreur", erreur: String(r?.data?.failure_message ?? "Rendu échoué").slice(0, 300), maj: new Date().toISOString() }).eq("id", v.id);
   }
 }
