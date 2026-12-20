@@ -106,9 +106,13 @@ export async function rendreAvatar(wsId: string, id: string) {
   const vid = j?.data?.video_id;
   if (!r.ok || !vid) {
     const msg = String(j?.error?.message ?? j?.message ?? `erreur ${r.status}`);
+    // Solde du service vide : c'est à Bingoo de recharger, pas au membre ; le script reste tel quel (rien n'a échoué de son côté)
+    if (/balance|insufficient|credit|payment|402/i.test(msg + r.status)) {
+      await admin.from("ugc_videos").update({ erreur: msg.slice(0, 300), maj: new Date().toISOString() }).eq("id", id);
+      await admin.from("activity").insert({ workspace_id: wsId, kind: "studio_avatar_solde", summary: "Vidéo avatar refusée : solde HeyGen de Bingoo vide" }).then(() => null, () => null);
+      throw new HttpError(503, "La vidéo avec avatar est momentanément indisponible. Ton script reste prêt à tourner.");
+    }
     await admin.from("ugc_videos").update({ statut: "erreur", erreur: msg.slice(0, 300), maj: new Date().toISOString() }).eq("id", id);
-    // Solde du service vide : c'est à Bingoo de recharger, pas au membre ; on le dit sans détail technique
-    if (/balance|insufficient|credit|payment|402/i.test(msg + r.status)) throw new HttpError(503, "La vidéo avec avatar est momentanément indisponible. Ton script reste prêt à tourner.");
     throw new HttpError(502, "La vidéo avec avatar n'a pas pu démarrer. Réessaie plus tard.");
   }
   await admin.from("ugc_videos").update({ statut: "rendu_en_cours", fournisseur_id: vid, erreur: null, maj: new Date().toISOString() }).eq("id", id);
