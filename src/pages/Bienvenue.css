@@ -452,3 +452,14 @@
 .v1-gratuit{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;margin:0 0 20px;padding:20px 22px;border:1px solid #BFD6F6;border-radius:16px;background:#F5F9FF}
 .v1-gratuit strong{display:block;font-size:18px;color:#10243E}
 .v1-gratuit p{margin:4px 0 0;max-width:620px;font-size:15px;line-height:1.5;color:#26476F}
+
+/* Bureau sur le ciel de nuit du parcours : en-tête transparent, mascotte seule, cartes blanches lisibles. */
+.v1-workspace.v1-workspace-ciel{background:#06112e}
+.v1-workspace-ciel .v7-header{background:rgba(6,17,46,.35);border-bottom:1px solid rgba(255,255,255,.08);backdrop-filter:blur(14px)}
+.v1-workspace-ciel .v1-bureau-header>span{color:#d7e5fc}
+.v1-workspace-ciel .v1-account-actions .v7-secondary{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18);color:#eef5ff}
+.v1-workspace-ciel .v1-account-actions .v7-secondary:hover{background:rgba(255,255,255,.16)}
+.v1-workspace-ciel .v1-bureau-nav{background:rgba(6,17,46,.55);border-color:rgba(255,255,255,.1);backdrop-filter:blur(14px)}
+.v1-workspace-ciel .v1-bureau-nav button[aria-current="page"]{background:#225ac7}
+.v1-workspace-ciel .v1-bureau-nav button.v1-bureau-home[aria-current="page"]{background:transparent}
+.v1-workspace-ciel .v1-bureau-nav .v1-bureau-home{border-bottom-color:rgba(255,255,255,.12)}
