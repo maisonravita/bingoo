@@ -4,10 +4,11 @@ import { fn } from "../lib/supabase";
 
 const copier = async (t) => { try { await navigator.clipboard.writeText(t); return true; } catch { return false; } };
 
-function Script({ v, avatarDispo, onAvatar }) {
+function Script({ v, avatarDispo, avatars, onAvatar }) {
   const s = v.script ?? {};
   const [ouvert, setOuvert] = useState(false), [copie, setCopie] = useState(false), [busy, setBusy] = useState(false), [erreur, setErreur] = useState("");
-  const avatar = async () => { setBusy(true); setErreur(""); try { await onAvatar(v.id); } catch (e) { setErreur(e?.message || "Réessaie dans un instant."); } finally { setBusy(false); } };
+  const [choisir, setChoisir] = useState(false), [choix, setChoix] = useState(null);
+  const avatar = async () => { setBusy(true); setErreur(""); try { await onAvatar(v.id, choix); setChoisir(false); } catch (e) { setErreur(e?.message || "Réessaie dans un instant."); } finally { setBusy(false); } };
   return <li className="rounded-2xl border border-[#E3E8F0] bg-white">
     <button type="button" onClick={() => setOuvert((x) => !x)} className="flex w-full items-start gap-3 p-4 text-left">
       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#EAF2FF] text-[#1765E8]">{v.statut === "pret" ? <Video size={19}/> : <Clapperboard size={19}/>}</span>
@@ -36,8 +37,20 @@ function Script({ v, avatarDispo, onAvatar }) {
       <p className="mt-1">{s.legende} <span className="text-[#1765E8]">{(s.hashtags ?? []).join(" ")}</span></p>
       <div className="mt-4 flex flex-wrap gap-2">
         <button onClick={async () => { setCopie(await copier(`${s.texte_complet}\n\n${s.legende} ${(s.hashtags ?? []).join(" ")}`)); setTimeout(() => setCopie(false), 2500); }} className="inline-flex items-center gap-2 rounded-xl border border-[#D5E3F2] px-4 py-2 font-semibold text-[#164781]">{copie ? <><Check size={16}/> Copié</> : <><Copy size={16}/> Copier le texte et la légende</>}</button>
-        {v.statut !== "pret" && v.statut !== "rendu_en_cours" && <button onClick={avatar} disabled={busy || !avatarDispo} title={avatarDispo ? "" : "Bientôt disponible"} className="inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-4 py-2 font-semibold text-white disabled:opacity-50">{busy ? <Loader2 size={16} className="animate-spin"/> : avatarDispo ? <UserRound size={16}/> : <Lock size={15}/>} {avatarDispo ? "Faire jouer par un avatar" : "Avatar : bientôt"}</button>}
+        {v.statut !== "pret" && v.statut !== "rendu_en_cours" && !choisir && <button onClick={() => avatars?.length ? setChoisir(true) : avatar()} disabled={busy || !avatarDispo} title={avatarDispo ? "" : "Bientôt disponible"} className="inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-4 py-2 font-semibold text-white disabled:opacity-50">{busy ? <Loader2 size={16} className="animate-spin"/> : avatarDispo ? <UserRound size={16}/> : <Lock size={15}/>} {avatarDispo ? "Faire jouer par un avatar" : "Avatar : bientôt"}</button>}
       </div>
+      {choisir && <div className="mt-4 rounded-xl border border-[#D5E3F2] bg-[#F8FAFD] p-4">
+        <p className="text-[14px] font-semibold">Choisis ton présentateur</p>
+        <p className="mt-0.5 text-[13px] text-[#52647B]">Prends quelqu'un qui ressemble à ta clientèle : la voix française suit automatiquement.</p>
+        <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-6">{avatars.map((a) => <button key={a.id} type="button" onClick={() => setChoix(a.id)} aria-pressed={choix === a.id} className={`overflow-hidden rounded-xl border-2 bg-white text-left ${choix === a.id ? "border-[#1765E8]" : "border-transparent"}`}>
+          <img src={a.image} alt="" loading="lazy" className="aspect-[3/4] w-full object-cover"/>
+          <span className="block truncate px-2 py-1 text-[12px] font-semibold">{a.nom}</span>
+        </button>)}</div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button onClick={avatar} disabled={busy || !choix} className="inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-4 py-2 font-semibold text-white disabled:opacity-50">{busy ? <Loader2 size={16} className="animate-spin"/> : <UserRound size={16}/>} Créer la vidéo</button>
+          <button onClick={() => setChoisir(false)} className="rounded-xl px-4 py-2 font-semibold text-[#52647B]">Annuler</button>
+        </div>
+      </div>}
       {erreur && <p className="mt-2 text-[13px] text-[#7A4A00]">{erreur}</p>}
     </div>}
   </li>;
@@ -45,12 +58,14 @@ function Script({ v, avatarDispo, onAvatar }) {
 
 // Bingoo Studio · vidéos UGC (Bingoo Build : 4 par mois)
 export default function StudioUgc({ workspaceId, regime, onOffres }) {
+  const [avatars, setAvatars] = useState([]);
   const [etat, setEtat] = useState(null), [angle, setAngle] = useState(""), [busy, setBusy] = useState(false), [erreur, setErreur] = useState("");
   const charger = useCallback(async () => {
     if (regime !== "build") return;
     try { setEtat(await fn("v/studio-ugc", { workspace_id: workspaceId })); } catch (e) { setErreur(e?.message || "Le Studio n'a pas pu s'ouvrir."); }
   }, [workspaceId, regime]);
   useEffect(() => { charger(); }, [charger]);
+  useEffect(() => { if (etat?.avatar_dispo && !avatars.length) fn("v/studio-ugc", { workspace_id: workspaceId, action: "avatars" }).then((r) => setAvatars(r?.avatars ?? [])).catch(() => null); }, [etat?.avatar_dispo, avatars.length, workspaceId]);
   useEffect(() => {
     if (!etat?.videos?.some((v) => v.statut === "rendu_en_cours")) return;
     const t = setInterval(() => { if (!document.hidden) charger(); }, 15000);
@@ -62,7 +77,7 @@ export default function StudioUgc({ workspaceId, regime, onOffres }) {
     catch (e) { setErreur(e?.message || "Le script n'a pas pu être écrit. Réessaie."); }
     finally { setBusy(false); }
   };
-  const avatar = async (id) => { await fn("v/studio-ugc", { workspace_id: workspaceId, action: "avatar", id }); await charger(); };
+  const avatar = async (id, avatar_id) => { await fn("v/studio-ugc", { workspace_id: workspaceId, action: "avatar", id, ...(avatar_id ? { avatar_id } : {}) }); await charger(); };
 
   return <section className="space-y-4 text-[#10243E]">
     <div className="rounded-2xl bg-[#0E2546] p-6 text-white sm:p-7">
@@ -83,7 +98,7 @@ export default function StudioUgc({ workspaceId, regime, onOffres }) {
         {erreur && <p role="alert" className="mt-3 rounded-xl bg-[#FFF4E5] px-4 py-3 text-[14px] text-[#7A4A00]">{erreur}</p>}
       </div>
       {etat === null ? <p className="flex items-center gap-2 text-[14px] text-[#52647B]"><Loader2 size={16} className="animate-spin"/> Chargement…</p>
-        : etat.videos.length ? <ul className="space-y-3">{etat.videos.map((v) => <Script key={v.id} v={v} avatarDispo={etat.avatar_dispo} onAvatar={avatar}/>)}</ul>
+        : etat.videos.length ? <ul className="space-y-3">{etat.videos.map((v) => <Script key={v.id} v={v} avatarDispo={etat.avatar_dispo} avatars={avatars} onAvatar={avatar}/>)}</ul>
         : <p className="rounded-2xl border-2 border-dashed border-[#D5E3F2] bg-white px-4 py-6 text-center text-[14px] text-[#52647B]">Pas encore de vidéo. Écris ton premier script juste au-dessus.</p>}
     </>}
   </section>;

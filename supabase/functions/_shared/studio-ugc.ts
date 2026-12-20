@@ -59,7 +59,7 @@ Rends un objet JSON :
 - angle : l'angle en une phrase
 - accroche : la phrase des 3 premières secondes (moins de 12 mots), qui arrête le défilement
 - plans : 4 à 7 objets { temps (ex. "0-3 s"), a_dire (texte exact à dire), a_montrer (ce qu'on voit : visage, écran du SaaS, geste) }
-- texte_complet : tout le texte parlé, d'un seul tenant (sert aussi à l'avatar)
+- texte_complet : tout le texte parlé, d'un seul tenant (sert aussi à l'avatar) : 80 à 110 mots, pour 30 à 40 secondes à l'oral (c'est la somme des a_dire)
 - legende : la légende de la publication (2 phrases + appel à l'action)
 - hashtags : 5 hashtags en français
 - tournage : { lieu, cadrage, lumiere, materiel } en mots simples (un téléphone suffit)
@@ -75,7 +75,7 @@ Rends un objet JSON :
 }
 
 // Rendu par avatar (HeyGen) : vidéo verticale, voix française
-export async function rendreAvatar(wsId: string, id: string) {
+export async function rendreAvatar(wsId: string, id: string, choix: string | null = null) {
   const cle = await secret("heygen_api_key");
   if (!cle) throw new HttpError(503, "La vidéo avec avatar arrive bientôt. En attendant, tourne ce script toi-même : il est prêt.");
   const { data: v } = await admin.from("ugc_videos").select("id, statut, script").eq("id", id).eq("workspace_id", wsId).maybeSingle();
@@ -84,10 +84,11 @@ export async function rendreAvatar(wsId: string, id: string) {
   const h = { "X-Api-Key": cle, "content-type": "application/json", accept: "application/json" };
   // API v3 de HeyGen (les routes v2 sont retirées) : un « look » d'avatar en portrait et une voix française
   let avatar = await secret("heygen_avatar_id"), voix = await secret("heygen_voice_id"), genre = "", moteur = await secret("heygen_engine");
-  if (!avatar) {
+  if (!avatar || choix) {
     const r = await fetch("https://api.heygen.com/v3/avatars/looks?limit=50", { headers: h }).then((x) => x.json()).catch(() => null);
     const looks = (r?.data ?? []).filter((x: Record<string, unknown>) => x.status === "completed");
-    const look = looks.find((x: Record<string, unknown>) => x.preferred_orientation === "portrait") ?? looks[0];
+    // Le présentateur choisi par le membre, sinon le premier en portrait
+    const look = (choix && looks.find((x: Record<string, unknown>) => x.id === choix)) || looks.find((x: Record<string, unknown>) => x.preferred_orientation === "portrait") || looks[0];
     // Moteur accepté par ce look (Avatar 6 pour les looks récents : environ 1 $ la minute, d'après HeyGen)
     const moteurs = (look?.supported_api_engines ?? []) as string[];
     moteur = moteurs.includes("heygen-avatar-6-turbo") ? "heygen-avatar-6-turbo" : moteurs.includes("heygen-avatar-6") ? "heygen-avatar-6" : moteurs[0] ?? "";
@@ -123,6 +124,23 @@ export async function rendreAvatar(wsId: string, id: string) {
   return { statut: "rendu_en_cours" };
 }
 
+// Les présentateurs proposés au membre : looks en portrait, prêts, avec leur image d'aperçu
+export async function listerAvatars() {
+  const cle = await secret("heygen_api_key");
+  if (!cle) return { avatars: [] };
+  const r = await fetch("https://api.heygen.com/v3/avatars/looks?limit=50", { headers: { "X-Api-Key": cle } }).then((x) => x.json()).catch(() => null);
+  const looks = (r?.data ?? []).filter((x: Record<string, unknown>) => x.status === "completed" && x.preferred_orientation === "portrait" && x.preview_image_url);
+  // Un look par personne (les groupes ont plusieurs tenues), 12 au plus
+  const vus = new Set<string>(), avatars = [];
+  for (const x of looks) {
+    if (vus.has(String(x.group_id))) continue;
+    vus.add(String(x.group_id));
+    avatars.push({ id: x.id, nom: String(x.name ?? "").split(/\s+/)[0], genre: /^(f|w)/i.test(String(x.gender ?? "")) ? "femme" : "homme", image: x.preview_image_url });
+    if (avatars.length >= 12) break;
+  }
+  return { avatars };
+}
+
 /** Relève les rendus avatar terminés (appelé quand le membre ouvre le Studio). */
 export async function suivreRendus(wsId: string) {
   const cle = await secret("heygen_api_key");
@@ -131,7 +149,19 @@ export async function suivreRendus(wsId: string) {
   for (const v of data ?? []) {
     const r = await fetch(`https://api.heygen.com/v3/videos/${encodeURIComponent(String(v.fournisseur_id))}`, { headers: { "X-Api-Key": cle } }).then((x) => x.json()).catch(() => null);
     const st = r?.data?.status;
-    if (st === "completed" && r?.data?.video_url) await admin.from("ugc_videos").update({ statut: "pret", video_url: r.data.video_url, maj: new Date().toISOString() }).eq("id", v.id);
+    if (st === "completed" && r?.data?.video_url) {
+      // Le lien HeyGen expire : la vidéo est copiée chez Bingoo (le lien HeyGen ne sert que si la copie échoue)
+      let url = String(r.data.video_url);
+      try {
+        const f = await fetch(url);
+        if (f.ok) {
+          const chemin = `ugc/${wsId}/${v.id}.mp4`;
+          const { error } = await admin.storage.from("apps").upload(chemin, await f.blob(), { contentType: "video/mp4", upsert: true });
+          if (!error) url = admin.storage.from("apps").getPublicUrl(chemin).data.publicUrl;
+        }
+      } catch (e) { console.error("copie vidéo ugc", e); }
+      await admin.from("ugc_videos").update({ statut: "pret", video_url: url, maj: new Date().toISOString() }).eq("id", v.id);
+    }
     else if (st === "failed") await admin.from("ugc_videos").update({ statut: "erreur", erreur: String(r?.data?.failure_message ?? "Rendu échoué").slice(0, 300), maj: new Date().toISOString() }).eq("id", v.id);
   }
 }
