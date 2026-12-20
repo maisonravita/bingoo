@@ -47,13 +47,30 @@ export async function ecrireScript(ws: any, b: any) {
   const { data: deja } = await admin.from("ugc_videos").select("script").eq("workspace_id", ws.id).order("cree", { ascending: false }).limit(6);
   const accroches = (deja ?? []).map((x) => (x.script as Record<string, unknown>)?.accroche).filter(Boolean);
   const nom = String(d.projectName || c.nom || "le SaaS");
-  const script = await (aiCtx.run({ ws: ws.id, feature: "studio/ugc", live: true }, () => askJson<Record<string, unknown>>(`Tu écris le script d'une vidéo UGC verticale (TikTok, Reels, Shorts) de 30 à 45 secondes pour « ${nom} », un SaaS français.
-Une personne ordinaire, face caméra, raconte un vrai problème puis montre comment ${nom} le règle. Ton naturel, parlé, tutoiement ou vouvoiement selon la cible, phrases courtes, aucune promesse de revenus, aucun chiffre inventé.
-Le SaaS : ${c.concept ?? d.idea ?? ""}
-Clientèle : ${c.clientele ?? d.clientele ?? ""}
-Qui paie : ${c.qui_paie ?? ""}
-Formules : ${(c.formules ?? []).map((f: Record<string, unknown>) => `${f.nom} ${f.prix} €/mois`).join(", ")}
-${d.offre ? `L'offre du membre, avec ses mots (prioritaire) : ${String(d.offre).slice(0, 1200)}\n` : ""}${angle ? `Angle demandé par le membre : ${angle}\n` : ""}${pubs.length ? `Angles de pubs qui marchent dans ce marché (inspire-toi des ANGLES, jamais des phrases ni des marques) : ${pubs.join(" | ")}\n` : ""}${accroches.length ? `Accroches déjà utilisées (prends un angle différent) : ${accroches.join(" | ")}\n` : ""}
+  // Ce que le SaaS fait vraiment (écrans, données, formules) : le script montre des actions réelles, pas des promesses
+  const ecrans = (c.ecrans ?? []).map((e: Record<string, unknown>) => `${e.titre} (${e.but})`).join(" ; ");
+  const ameliorations = (c.ameliorations ?? []).join(" ; ");
+  const script = await (aiCtx.run({ ws: ws.id, feature: "studio/ugc", live: true }, () => askJson<Record<string, unknown>>(`Tu es un stratège UGC qui a produit des centaines de vidéos TikTok, Reels et Shorts rentables pour des SaaS. Tu écris le script d'une vidéo verticale de 30 à 40 secondes pour « ${nom} », un SaaS vendu en France.
+
+MÉTHODE (à suivre dans cet ordre, sans la citer dans le script)
+1. Choisis UN client précis dans la clientèle ci-dessous (métier, situation, moment de la journée) et UN problème concret qu'il vit chaque semaine, avec ses conséquences (argent perdu, temps, stress, image). Jamais de problème vague.
+2. Choisis UN format d'accroche parmi : aveu (« J'ai perdu… »), chiffre choc vérifiable par le spectateur, question qui pique, « arrête de… », avant/après, « POV : … », réaction à une idée reçue. L'accroche tient en moins de 12 mots et se comprend sans le son.
+3. Développe le problème en 1 ou 2 phrases que la cible pense déjà tout bas.
+4. Montre ${nom} en action avec un écran RÉEL du produit (liste ci-dessous) : un geste précis, un résultat visible. Pas d'adjectifs creux (« révolutionnaire », « incroyable », « facile »).
+5. Lève l'objection la plus probable (prix, temps d'installation, « j'ai déjà un outil »).
+6. Appel à l'action simple et unique.
+Ton : quelqu'un qui parle à un ami, phrases courtes, rythme oral, ${/particulier|grand public|b2c/i.test(String(c.clientele ?? "")) ? "tutoiement" : "tutoiement sauf si la cible est très formelle"}. Aucune promesse de revenus, aucun chiffre inventé présenté comme un fait sur ${nom}, aucun nom de concurrent.
+
+LE PRODUIT
+- Ce que c'est : ${c.concept ?? d.idea ?? ""}
+- Clientèle : ${c.clientele ?? d.clientele ?? ""}
+- Qui paie : ${c.qui_paie ?? ""}
+- Écrans réels : ${ecrans || "non précisés"}
+- Ce qu'il fait mieux que l'existant : ${ameliorations || "non précisé"}
+- Formules : ${(c.formules ?? []).map((f: Record<string, unknown>) => `${f.nom} ${f.prix} €/mois`).join(", ")}
+${d.offre ? `- L'offre du membre, avec ses mots (PRIORITAIRE sur tout le reste) : ${String(d.offre).slice(0, 1200)}
+` : ""}${angle ? `- Angle imposé par le membre : ${angle}
+` : ""}${pubs.length ? `\nPUBS QUI TOURNENT DEPUIS LONGTEMPS DANS CE MARCHÉ (donc rentables) — reprends leurs ANGLES et leurs leviers, jamais leurs phrases ni leurs marques : ${pubs.join(" | ")}\n` : ""}${accroches.length ? `\nAccroches déjà utilisées par ce membre (change de format et d'angle) : ${accroches.join(" | ")}\n` : ""}
 Rends un objet JSON :
 - titre : 4 à 7 mots pour retrouver la vidéo
 - angle : l'angle en une phrase
@@ -63,7 +80,7 @@ Rends un objet JSON :
 - legende : la légende de la publication (2 phrases + appel à l'action)
 - hashtags : 5 hashtags en français
 - tournage : { lieu, cadrage, lumiere, materiel } en mots simples (un téléphone suffit)
-- appel_action : la dernière phrase dite`, { maxTokens: 2500 }))).catch((e) => {
+- appel_action : la dernière phrase dite`, { maxTokens: 3000, fort: true }))).catch((e) => {
     // Pause du service : un message propre au Studio, et rien n'est décompté (la vidéo n'est enregistrée qu'une fois écrite)
     if ((e as { status?: number })?.status === 503) throw new HttpError(503, "Bingoo est en pause quelques instants : réessaie dans quelques minutes. Rien n'a été décompté de tes vidéos du mois.");
     throw e;
