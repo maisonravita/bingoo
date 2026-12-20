@@ -321,6 +321,6 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime =
       </div> : <PremiersClientsV1 workspaceId={workspaceId} onPubs={onPubs}/>}
     </Etape>
 
-    <p className="flex items-center gap-2 px-1 text-[13px] text-[#7A8AA0]"><Rocket size={14}/> Bingoo t'accompagne pour lancer ton produit. Aucun revenu n'est garanti.</p>
+    <p className="flex items-center gap-2 px-1 text-[13px] text-[#AFC4E2]"><Rocket size={14}/> Bingoo t'accompagne pour lancer ton produit. Aucun revenu n'est garanti.</p>
   </div>;
 }

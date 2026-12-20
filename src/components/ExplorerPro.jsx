@@ -244,6 +244,7 @@ export default function ExplorerPro({ ws, userId, draft: initial, onCreate }) {
   const total = Number(res?.total) || 0, pages = Math.max(1, Math.ceil(total / 12));
   const chargement = tab === "catalogue" ? res === null : tab === "tendances" ? tendances === null : false;
   return <section className="min-w-0 space-y-5 text-[#10243E]">
+    <div className="space-y-4 rounded-2xl border border-[#DFE8F3] bg-white p-4 sm:p-5">
     <ExplorerHeader onglets={false} tab={null} onTab={() => {}} query={query} onQuery={setQuery} onSearch={() => { setTab("catalogue"); changer("q", query.trim()); }} count={count} countLabel="SaaS que tu peux explorer"/>
     <div className="flex flex-wrap gap-1 border-b border-[#DAE4F0]" role="group" aria-label="Rubriques Explorer">
       {TABS.map(([id, label, Icon]) => <button type="button" key={id} aria-pressed={tab === id} onClick={() => setTab(id)} className={"inline-flex min-h-11 items-center gap-2 border-b-2 px-3 text-sm font-semibold sm:px-4 " + (tab === id ? "border-[#1765E8] text-[#1765E8]" : "border-transparent text-[#52647B] hover:text-[#1765E8]")}><Icon size={17}/>{label}{id === "favoris" && favoris.length ? ` (${favoris.length})` : ""}</button>)}
@@ -259,6 +260,7 @@ export default function ExplorerPro({ ws, userId, draft: initial, onCreate }) {
     {erreur && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{erreur}</p>}
     {tab === "catalogue" && res && !res.erreur && <p className="text-sm text-[#52647B]"><strong className="text-[#10243E]">{montant(total)}</strong> résultat{total > 1 ? "s" : ""}{filtres.q ? ` pour « ${filtres.q} »` : ""} · les revenus vérifiés d’abord</p>
     }{tab === "catalogue" && res && !res.erreur && <label className="flex items-center gap-2 text-sm text-[#26476F]"><input type="checkbox" checked={!!filtres.verifies || !!filtres.revenu} disabled={!!filtres.revenu} onChange={(e) => changer("verifies", e.target.checked ? "1" : "")}/> Seulement les revenus vérifiés</label>}
+    </div>
     {res?.erreur && tab === "catalogue" && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{res.erreur}</p>}
     {tendances?.erreur && tab === "tendances" && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">Tendances indisponibles pour le moment. <button className="underline" onClick={() => setTendances(null)}>Réessayer</button></p>}
     {tab === "pubs" && <section className="space-y-4">
@@ -275,11 +277,11 @@ export default function ExplorerPro({ ws, userId, draft: initial, onCreate }) {
       : <div className={EXPLORER_GRID}>{cartes.map((c) => <Carte key={c.domaine} c={c} favori={favoris.some((x) => x.domaine === c.domaine)} onFavori={basculer} onFiche={setFiche} onCreer={creer} busy={busy}/>)}</div>}
     {tab === "catalogue" && res && !res.erreur && pages > 1 && <div className="flex items-center justify-center gap-3">
       <button className={outline} disabled={page === 0} onClick={() => setPage((p) => p - 1)} aria-label="Page précédente"><ChevronLeft size={16}/></button>
-      <span className="text-sm text-[#52647B]">Page {page + 1} sur {montant(pages)}</span>
+      <span className="text-sm text-[#C9D9F0]">Page {page + 1} sur {montant(pages)}</span>
       <button className={outline} disabled={page + 1 >= pages} onClick={() => setPage((p) => p + 1)} aria-label="Page suivante"><ChevronRight size={16}/></button>
     </div>}
-    {tab === "catalogue" && Array.isArray(res?.cartes) && res.cartes.some((c) => c.verrouille) && <p className="flex items-center gap-2 text-xs text-[#52647B]"><Lock size={14}/> Certains SaaS sans revenus vérifiés sont masqués.</p>}
-    <p className="text-xs text-[#52647B]">Les encaissements historiques ne sont ni des bénéfices ni des prévisions. Ouvrir une fiche utilise 1 fiche de ton quota du mois, un rapport 1 rapport (une fiche déjà ouverte ce mois-ci ne recompte pas).</p>
+    {tab === "catalogue" && Array.isArray(res?.cartes) && res.cartes.some((c) => c.verrouille) && <p className="flex items-center gap-2 text-xs text-[#AFC4E2]"><Lock size={14}/> Certains SaaS sans revenus vérifiés sont masqués.</p>}
+    <p className="text-xs text-[#AFC4E2]">Les encaissements historiques ne sont ni des bénéfices ni des prévisions. Ouvrir une fiche utilise 1 fiche de ton quota du mois, un rapport 1 rapport (une fiche déjà ouverte ce mois-ci ne recompte pas).</p>
     {fiche && <Fiche c={fiche} ws={ws} onClose={() => setFiche(null)} onCreer={creer} busy={busy} projet={draft.projectName}/>}
   </section>;
 }
