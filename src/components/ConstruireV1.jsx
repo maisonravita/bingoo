@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Copy, ExternalLink, FileText, Link2, Loader2, Lock, Plug, Rocket } from "lucide-react";
 import { dossierLancement, demandeConnecteur, miseEnLigneOuverte, instructionsConstruction, IA_CONSTRUCTION, IAS } from "../lib/construireV1.js";
 import { normaliserBrouillon } from "../lib/onboardingV1.js";
@@ -88,7 +88,7 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime =
   const [conception, setConception] = useState(draft.conception ?? null), [busyConception, setBusyConception] = useState(false);
   const [secours, setSecours] = useState(false), [copieSecours, setCopieSecours] = useState(false);
   // Étape 4 : les SaaS construits par l'IA du membre, hébergés par Bingoo
-  const [saas, setSaas] = useState(null);
+  const [saas, setSaas] = useState(null), saasRef = useRef(null);
   // Onglet des réglages ouvert par la liste « Ton SaaS est en ligne » (par SaaS), puis défilement jusqu'aux réglages
   const [onglets, setOnglets] = useState({});
   const ouvrirOnglet = (id, o) => { setOnglets((x) => ({ ...x, [id]: o })); setTimeout(() => document.getElementById(`reglages-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); };
@@ -100,8 +100,16 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime =
   }, [workspaceId]);
   const chargerSaas = useCallback(async () => {
     if (!workspaceId) return;
-    const { data } = await supabase.from("saas_apps").select("id, slug, statut, etape, spec, brouillon, maj, paiement, version, verif").eq("workspace_id", workspaceId).not("statut", "in", "(remplace,retire)").order("maj", { ascending: false }).limit(5);
-    setSaas(data ?? []);
+    // Suivi léger (quelques octets) toutes les 20 s ; la conception complète (spec, plusieurs dizaines de Ko) n'est
+    // relue que si le SaaS a changé. Avant (ancien bureau), relire la spec en boucle coûtait ~350 Mo de trafic par jour.
+    const { data: legers } = await supabase.from("saas_apps").select("id, statut, etape, maj, version, paiement, verif").eq("workspace_id", workspaceId).not("statut", "in", "(remplace,retire)").order("maj", { ascending: false }).limit(5);
+    const avant = saasRef.current ?? [];
+    const changes = (legers ?? []).filter((l) => { const a = avant.find((x) => x.id === l.id); return !a || a.maj !== l.maj || a.version !== l.version || a.statut !== l.statut; }).map((l) => l.id);
+    let complets = [];
+    if (changes.length) ({ data: complets } = await supabase.from("saas_apps").select("id, slug, spec, brouillon").in("id", changes));
+    const suivant = (legers ?? []).map((l) => ({ ...(avant.find((x) => x.id === l.id) ?? {}), ...((complets ?? []).find((x) => x.id === l.id) ?? {}), ...l }));
+    saasRef.current = suivant;
+    setSaas(suivant);
   }, [workspaceId]);
   // Conception tranchée par Bingoo (qui paie, formules, écrans, données) et dossier partagé avec l'IA, préparés côté serveur
   const preparerDossier = useCallback(async (refaire = false) => {
@@ -116,7 +124,8 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime =
 
   useEffect(() => { chargerCles(); chargerSaas(); preparerDossier(); }, [chargerCles, chargerSaas, preparerDossier]);
   // Le SaaS se construit dans l'IA du membre : on rafraîchit son état toutes les 20 s
-  useEffect(() => { const t = setInterval(chargerSaas, 20000); return () => clearInterval(t); }, [chargerSaas]);
+  // Onglet caché : pas de relecture (aucun trafic tant que le membre n'est pas sur la page)
+  useEffect(() => { const t = setInterval(() => { if (!document.hidden) chargerSaas(); }, 20000); return () => clearInterval(t); }, [chargerSaas]);
 
   const creerAdresse = async () => {
     setBusyCle(true); setErreurCle("");
