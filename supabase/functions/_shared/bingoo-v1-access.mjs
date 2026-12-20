@@ -4,7 +4,7 @@
 // bingoo_reglages.apercu_test à false en base (les deux ensemble).
 export const APERCU_TEST = true;
 export function regimeV1(ws, now = Date.now()) {
-  // Studio reste indisponible jusqu'au raccordement de son abonnement.
+  // 20 déc. 2026 : Studio n'est plus vendu (fusionné dans Build) ; un ancien choix « Studio » reste traité comme Build en mode test.
   if (ws?.plan === 'bingoo_studio') return 'free';
   // Le frontend peut être publié avant la migration : le marqueur ancien
   // peut uniquement restreindre le Free, jamais accorder un abonnement.
@@ -27,7 +27,7 @@ export function regimeV1(ws, now = Date.now()) {
 // ancienne route par simple égalité de tarif.
 const COMPTE = new Set([
   'v/explorer-apercu','v/onboarding-mini','v/onboarding-decouverte','r/compte-supprimer','r/parrain',
-  'k/billing-portal','k/abonnement-arret','k/quota','k/garantie','r/credits','r/limites'
+  'k/billing-portal','k/billing-checkout','k/plans','k/abonnement-arret','k/quota','k/garantie','r/credits','r/limites'
 ]);
 // Construire gratuitement, payer pour mettre en ligne : la conception (par règles, sans IA Bingoo) et « Mes projets »
 // sont ouverts à l'offre gratuite V1 (1 projet, 1 SaaS construit par l'IA du membre, non publié).

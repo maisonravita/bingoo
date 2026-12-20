@@ -1073,7 +1073,7 @@ export async function saasRecapMensuel(seulement?: string, apercu = false) {
     // Ce que l'abonnement a apporté le mois dernier, et ce qui repart à zéro ce mois-ci (abonnés seulement)
     const { VENTE, limitesDe } = await import("./core.ts");
     let compte: string[] = [];
-    if (VENTE.includes(w.plan) && ["active", "trialing", "past_due"].includes(w.plan_status ?? "")) {
+    if (VENTE.includes(w.plan) && !String(w.plan).startsWith("bingoo_") && ["active", "trialing", "past_due"].includes(w.plan_status ?? "")) {
       const lim = limitesDe(w.plan);
       const [{ count: modifs }, { count: vids }] = await Promise.all([
         admin.from("activity").select("id", { count: "exact", head: true }).eq("workspace_id", wsId).eq("kind", "modifier_app").gte("created_at", debut.toISOString()).lt("created_at", fin.toISOString()),

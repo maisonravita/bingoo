@@ -56,6 +56,9 @@ export const PLANS: Record<string, { label: string; price: number; factor: numbe
   video: { label: "Vidéo", price: 9.99, factor: 0.5, seats: 1, credits: 0, ai: 1, quota: 0 },
   // 20 nov. 2026 : un site web (vitrine d'un commerce, d'un artisan, d'un indépendant), sans les données ni les outils SaaS
   site: { label: "Site", price: 9.99, factor: 0.5, seats: 1, credits: 0, ai: 2, quota: 0 },
+  // 20 déc. 2026 (Jean) : offres V1 — Pro (le membre construit avec son IA) et Build (Bingoo construit, Studio UGC compris)
+  bingoo_pro: { label: "Bingoo Pro", price: 9.99, factor: 0.5, seats: 1, credits: 0, ai: 1, quota: 0 },
+  bingoo_build: { label: "Bingoo Build", price: 34.99, factor: 1, seats: 1, credits: 0, ai: 10, quota: 0 },
   // Anciennes formules (prospection), plus vendues
   solo: { label: "Solo", price: 39.99, factor: 1, seats: 1, credits: 140, ai: 6, quota: 100 },
   pro: { label: "Pro (prospection)", price: 69.99, factor: 2, seats: 2, credits: 420, ai: 14, quota: 300 },
@@ -129,13 +132,15 @@ export const PERIODES: Record<string, { label: string; mois: number; parMois: nu
   an: { label: "12 mois", mois: 12, parMois: 149.9 / 12, inclus: ["Tout ce qu'il y a dans 1 mois", "149,90 € HT facturés une fois par an : 2 mois offerts"] },
 };
 // 12 déc. 2026 (Jean, prompt master) : Free + 4 offres payantes. Essentiel, Pro, Site et Vidéo ne sont plus vendues, gardées pour leurs abonnés
-export const VENTE = ["student", "entrepreneur", "biz", "max"];
+export const VENTE = ["bingoo_pro", "bingoo_build", "student", "entrepreneur", "biz", "max"];
 /** Anciennes formules en vente jusqu'au 12 déc. 2026 : leurs abonnés peuvent passer directement à une nouvelle offre */
 export const VENTE_AVANT = ["explorer_pro", "lancer_pro"];
 /** Prix affichés TTC (le prix payé) pour les offres de 2026-12 ; les anciennes restent HT */
-export const PRIX_TTC = ["student", "entrepreneur", "biz", "max"];
+export const PRIX_TTC = ["bingoo_pro", "bingoo_build", "student", "entrepreneur", "biz", "max"];
 /** « Trouver » : seulement les chiffres (pas de construction), au mois, sans engagement. Les autres formules suivent PERIODES. */
 export const PERIODES_PAR_PLAN: Record<string, typeof PERIODES> = {
+  bingoo_pro: { mois: { label: "1 mois", mois: 1, parMois: 9.99, inclus: ["Explorer complet", "Connecteur pour ton IA", "1 SaaS hébergé"] } },
+  bingoo_build: { mois: { label: "1 mois", mois: 1, parMois: 34.99, inclus: ["Bingoo construit ton SaaS", "3 SaaS hébergés", "Studio UGC : 4 vidéos par mois"] } },
   explorer: { mois: { label: "1 mois", mois: 1, parMois: 9.99, inclus: ["Tous les revenus vérifiés, la croissance et le trafic", "Le classement et les SaaS à vendre", "Valider une idée, les applis, les niches", "Le connecteur Claude / ChatGPT (5 000 questions par mois)", "Sans engagement"] } },
 };
 // Pro : site ou SaaS en marque blanche, 100 modifications et 20 vidéos par mois
@@ -162,7 +167,7 @@ export const CONSTRUIT_SAAS = ["explorer_pro", "lancer_pro", "business", "fondat
 /** Pack de démarrage (paiement unique) : un mois de Site ou de SaaS, ou 10 vidéos, pour essayer avant l'abonnement */
 export const DEMARRAGE = { price: 9.99, jours: 30, choix: { site: "Site", explorer_pro: "SaaS", video: "Vidéos" } as Record<string, string>, creditsVideo: 20 };
 export const periodesDe = (plan: string) => PERIODES_PAR_PLAN[plan] ?? PERIODES;
-export const VEILLE_SEULE = ["explorer", "explorer_pro", "lancer_pro", "business", "site", "student", "entrepreneur", "biz", "max"];
+export const VEILLE_SEULE = ["bingoo_pro", "bingoo_build", "explorer", "explorer_pro", "lancer_pro", "business", "site", "student", "entrepreneur", "biz", "max"];
 /** Offre étudiante : réservée aux adresses e-mail d'établissements d'enseignement (contrôle simple, à compléter par une vérification) */
 export const EMAIL_ETUDIANT = /(\.edu|\.ac\.[a-z]{2}|\.edu\.[a-z]{2})$|@(etu|etud|etudiant|student|students|edu|ens)[.-]|@[a-z0-9.-]*(univ|universite|ecole|school|isg|essec|hec|escp|edhec|skema|neoma|kedge|grenoble-em|em-lyon|iae|insa|polytechnique|sorbonne|sciencespo|epitech|epita|efrei|esiea|ece|isep|esgi|iscod|psb|inseec|iseg|ipag|eslsca|esce|idrac|iut)[a-z0-9.-]*\.[a-z]{2,}$/i;
 type PlanFields = { plan?: string; plan_status?: string; trial_ends?: string | null; pack_ends?: string | null; stripe_subscription?: string | null };
