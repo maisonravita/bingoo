@@ -25,8 +25,17 @@ import { avancer, bilanMatinCron, envoyerDemande, missionReply, passage } from "
 import { sendSystem, teamAddress } from "../_shared/mail.ts";
 import { PIED_PROSPECTION, KINDS, missionCommand, briefing, deciderDemande, exportMeta, limitsFor, type Kind, type Mission } from "../_shared/mingoo-missions-v2.ts";
 
+// Secrets gardés 5 min en mémoire : chaque tâche planifiée relisait la table (≈ 4 000 lectures par jour, autant de journaux)
+const SECRETS_CACHE = new Map<string, { v: unknown; t: number }>();
+async function lireSecret(name: string) {
+  const c = SECRETS_CACHE.get(name);
+  if (c && Date.now() - c.t < 300_000) return c.v as string | undefined;
+  const { data } = await admin.from("app_secrets").select("value").eq("name", name).maybeSingle();
+  if (data?.value) SECRETS_CACHE.set(name, { v: data.value, t: Date.now() });
+  return data?.value as string | undefined;
+}
 async function cleCron(req: Request) {
-  const { data } = await admin.from("app_secrets").select("value").eq("name", "cron_key").single();
+  const data = { value: await lireSecret("cron_key") };
   const attendu = String(data?.value ?? "") || `absent-${crypto.randomUUID()}`;
   if ((req.headers.get("x-cron-key") ?? "") !== attendu) throw new HttpError(401, "Clé invalide");
 }

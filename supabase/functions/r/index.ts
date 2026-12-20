@@ -28,8 +28,17 @@ import { studioGenerate } from "../_shared/studio.ts";
 import { growthReco } from "../_shared/reco.ts";
 import { regimeV1 } from "../_shared/bingoo-v1-access.mjs";
 
+// Secrets gardés 5 min en mémoire : chaque tâche planifiée relisait la table (≈ 4 000 lectures par jour, autant de journaux)
+const SECRETS_CACHE = new Map<string, { v: unknown; t: number }>();
+async function lireSecret(name: string) {
+  const c = SECRETS_CACHE.get(name);
+  if (c && Date.now() - c.t < 300_000) return c.v as string | undefined;
+  const { data } = await admin.from("app_secrets").select("value").eq("name", name).maybeSingle();
+  if (data?.value) SECRETS_CACHE.set(name, { v: data.value, t: Date.now() });
+  return data?.value as string | undefined;
+}
 async function secret(name: string) {
-  const { data } = await admin.from("app_secrets").select("value").eq("name", name).single();
+  const data = { value: await lireSecret(name) };
   // Fermé par défaut : sans secret configuré, aucune requête ne passe (jamais "" === "")
   return String(data?.value ?? "") || `absent-${crypto.randomUUID()}`;
 }

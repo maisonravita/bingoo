@@ -16,8 +16,17 @@ type Body = Record<string, unknown> & { workspace_id?: string };
 
 const LIMITS = { analyse: 6, recherche: 60, enquete: 40, redaction: 80, linkedin: 30, analyse_prospect: 40, brief: 20, script: 40, veille: 20, reponse: 60, social: 6, enquete_plus: 30, lettre: 40, campagne: 40 };
 
+// Secrets gardés 5 min en mémoire : chaque tâche planifiée relisait la table (≈ 4 000 lectures par jour, autant de journaux)
+const SECRETS_CACHE = new Map<string, { v: unknown; t: number }>();
+async function lireSecret(name: string) {
+  const c = SECRETS_CACHE.get(name);
+  if (c && Date.now() - c.t < 300_000) return c.v as string | undefined;
+  const { data } = await admin.from("app_secrets").select("value").eq("name", name).maybeSingle();
+  if (data?.value) SECRETS_CACHE.set(name, { v: data.value, t: Date.now() });
+  return data?.value as string | undefined;
+}
 async function secret(name: string) {
-  const { data } = await admin.from("app_secrets").select("value").eq("name", name).single();
+  const data = { value: await lireSecret(name) };
   // Fermé par défaut : sans secret configuré, aucune requête ne passe (jamais "" === "")
   return String(data?.value ?? "") || `absent-${crypto.randomUUID()}`;
 }

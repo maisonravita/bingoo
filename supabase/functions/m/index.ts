@@ -11,8 +11,17 @@ import { siteContacts } from "../_shared/deep.ts";
 import { siteSignals } from "../_shared/sitesignals.ts";
 import { missionPilotCron, missionStep, type Mission } from "../_shared/mission.ts";
 
+// Secrets gardés 5 min en mémoire : chaque tâche planifiée relisait la table (≈ 4 000 lectures par jour, autant de journaux)
+const SECRETS_CACHE = new Map<string, { v: unknown; t: number }>();
+async function lireSecret(name: string) {
+  const c = SECRETS_CACHE.get(name);
+  if (c && Date.now() - c.t < 300_000) return c.v as string | undefined;
+  const { data } = await admin.from("app_secrets").select("value").eq("name", name).maybeSingle();
+  if (data?.value) SECRETS_CACHE.set(name, { v: data.value, t: Date.now() });
+  return data?.value as string | undefined;
+}
 async function secret(name: string) {
-  const { data } = await admin.from("app_secrets").select("value").eq("name", name).single();
+  const data = { value: await lireSecret(name) };
   // Fermé par défaut : sans secret configuré, aucune requête ne passe (jamais "" === "")
   return String(data?.value ?? "") || `absent-${crypto.randomUUID()}`;
 }

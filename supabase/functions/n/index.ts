@@ -8,8 +8,17 @@ import { handleReply, inbound } from "../_shared/pro.ts";
 import { svixValid } from "../_shared/svix.ts";
 import { pollInbox } from "../_shared/inbox.ts";
 
+// Secrets gardés 5 min en mémoire : chaque tâche planifiée relisait la table (≈ 4 000 lectures par jour, autant de journaux)
+const SECRETS_CACHE = new Map<string, { v: unknown; t: number }>();
+async function lireSecret(name: string) {
+  const c = SECRETS_CACHE.get(name);
+  if (c && Date.now() - c.t < 300_000) return c.v as string | undefined;
+  const { data } = await admin.from("app_secrets").select("value").eq("name", name).maybeSingle();
+  if (data?.value) SECRETS_CACHE.set(name, { v: data.value, t: Date.now() });
+  return data?.value as string | undefined;
+}
 async function checkKey(req: Request) {
-  const { data } = await admin.from("app_secrets").select("value").eq("name", "cron_key").single();
+  const data = { value: await lireSecret("cron_key") };
   if (!data?.value || (req.headers.get("x-cron-key") ?? "") !== data.value) throw new HttpError(401, "Clé invalide");
 }
 const baseOf = (ws: { app_url?: string }) => (ws.app_url ? `${ws.app_url.replace(/\/$/, "")}/#` : "");
