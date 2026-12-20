@@ -1,16 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { constructionOuverte, dossierLancement, instructionsConstruction, dossierPourConnecteur, demandeConnecteur } from "../src/lib/construireV1.js";
+import { constructionOuverte, miseEnLigneOuverte, dossierLancement, instructionsConstruction, dossierPourConnecteur, demandeConnecteur } from "../src/lib/construireV1.js";
 
 const brouillon = { intent: "idee", goal: 10000, price: 39, category: "Immobilier", selectedPlan: "bingoo_pro", projectName: "Velunieo",
   inspiration: { domaine: "balivillahub.com", nom: "Bali Villa Hub", revenu_30j: 10844, verifie_at: "2026-12-19T00:00:00Z", categorie: "Immobilier", fait: "Tired of searching through Facebook groups?", pour_qui: "Personnes cherchant une villa longue durée à Bali" } };
 
-test("la construction s'ouvre seulement avec une offre choisie en mode test, ou un abonnement actif", () => {
-  assert.equal(constructionOuverte(brouillon, "free", true), true);
-  assert.equal(constructionOuverte(brouillon, "free", false), false, "sans mode test, un simple choix ne suffit pas");
-  assert.equal(constructionOuverte({ ...brouillon, selectedPlan: null }, "free", true), false);
-  assert.equal(constructionOuverte({}, "pro", false), true);
-  assert.equal(constructionOuverte({}, "build", false), true);
+test("construire est gratuit (V1) ; la mise en ligne demande Pro ou Build ; les anciens comptes gardent leur parcours", () => {
+  assert.equal(constructionOuverte(brouillon, "free"), true);
+  assert.equal(constructionOuverte({ ...brouillon, selectedPlan: null }, "free"), true);
+  assert.equal(constructionOuverte({}, "pro"), true);
+  assert.equal(constructionOuverte({}, "build"), true);
+  assert.equal(constructionOuverte(brouillon, "legacy"), false);
+  assert.equal(miseEnLigneOuverte("free"), false);
+  assert.equal(miseEnLigneOuverte("pro"), true);
+  assert.equal(miseEnLigneOuverte("build"), true);
 });
 test("dossier : concept en français, fonctions du métier, objectif chiffré", () => {
   const d = dossierLancement(brouillon);

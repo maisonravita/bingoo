@@ -203,12 +203,12 @@ export async function appelerConstruire(wsId: string, nom: string, a: any) {
   if (nom === "creer_saas") {
     const ws = await espace(wsId);
     const { data: regime } = await admin.rpc("bingoo_v1_plan", { p_ws: wsId });
-    if (regime === "pro" || regime === "build") {
-      // V1 : nombre de SaaS hébergés par Bingoo selon l'offre (Pro 1, Build 3)
+    if (regime === "pro" || regime === "build" || regime === "free") {
+      // V1 : nombre de SaaS hébergés par Bingoo selon l'offre (gratuit 1 non publié, Pro 1, Build 3)
       const { data: plafonds } = await admin.rpc("bingoo_v1_plafonds", { p_formule: regime });
       const max = Number((plafonds as any)?.hebergements ?? 0);
       const { count } = await admin.from("saas_apps").select("id", { count: "exact", head: true }).eq("workspace_id", wsId).not("statut", "in", "(remplace,retire)");
-      if ((count ?? 0) >= max) throw new Error(`Ton offre ${regime === "pro" ? "Bingoo Pro" : "Bingoo Build"} comprend ${max} SaaS hébergé${max > 1 ? "s" : ""} : fais évoluer le SaaS existant avec modifier_saas (mes_saas pour le retrouver).`);
+      if ((count ?? 0) >= max) throw new Error(`${regime === "free" ? "L'offre gratuite" : `Ton offre ${regime === "pro" ? "Bingoo Pro" : "Bingoo Build"}`} comprend ${max} SaaS : fais évoluer le SaaS existant avec modifier_saas (mes_saas pour le retrouver).`);
     } else if (regime !== "legacy") {
       throw new Error(`Construire un SaaS avec Bingoo! est inclus dans Bingoo Pro et Build : ${SITE}/#/explorer/bureau`);
     } else if (!(limitesDe(ws?.plan).construire > 0) && ws?.plan !== "fondateur") throw new Error(`Construire un SaaS demande une offre Bingoo! payante (dès 9,99 € par mois) : ${SITE}/#/abonnement`);
@@ -264,6 +264,10 @@ export async function appelerConstruire(wsId: string, nom: string, a: any) {
       const { data: apres } = await admin.from("saas_apps").select("brouillon, slug").eq("id", app.id).single();
       const restants = ((apres?.brouillon as any)?.ecrans ?? []).filter((e: any) => !e.code).map((e: any) => e.id);
       const al = DERNIERES_ALERTES.get(String(a?.ecran_id)); const aVerifier = al ? { a_verifier: al } : {};
+      if (fin === "pret") {
+        const { data: verrou } = await admin.rpc("saas_app_verrouille", { p_ws: wsId });
+        if (verrou) return { ...aVerifier, statut: "pret_a_mettre_en_ligne", apercu: `${SITE}/#/explorer/bureau`, suite: `Le SaaS est construit. Dis à l'utilisateur qu'il peut le voir dans son bureau Bingoo! (étape « Ton SaaS ») : il est visible par lui seul. Pour le mettre en ligne, le connecter à son Stripe et le partager, il doit passer à Bingoo Pro (9,99 € par mois) depuis son bureau. Le robot de Bingoo! vérifie chaque écran dans les 10 minutes : appelle voir_saas ensuite pour corriger ce qu'il signale.` };
+      }
       return fin === "pret" ? { ...aVerifier, statut: "en_ligne", adresse: adresse(app.slug), suite: "Le SaaS est en ligne. Le robot de Bingoo! vérifie chaque écran dans les 10 minutes : appelle voir_saas ensuite pour corriger ce qu'il signale." } : { ...aVerifier, statut: "en_cours", ecrans_restants: restants };
     }
     // SaaS déjà en ligne : nouvelle version de l'écran, publiée aussitôt (puis revérifiée par le robot)

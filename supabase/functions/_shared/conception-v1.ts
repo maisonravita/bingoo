@@ -146,7 +146,7 @@ export function dossierDepuisConception(c: Conception, nom: string) {
 }
 
 export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ conception: Conception; dossier_id: string }> {
-  if (!["pro", "build"].includes(regimeV1(ws))) throw new HttpError(402, "La conception de ton SaaS est incluse dans Bingoo Pro et Build.");
+  if (!["free", "pro", "build"].includes(regimeV1(ws))) throw new HttpError(402, "La conception de ton SaaS n'est pas disponible pour ce compte.");
   const d = (ws.profile as any)?.onboarding_v1 ?? {};
   const nom = court(d?.projectName, 80) || "Mon SaaS";
   const domaine = court(d?.inspiration?.domaine, 120).toLowerCase();
@@ -163,7 +163,7 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
       const { data: plaf } = await admin.rpc("bingoo_v1_plafonds", { p_formule: regimeV1(ws) });
       const { count } = await admin.from("dossiers_projet").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id);
       const max = Number((plaf as any)?.projets ?? 0);
-      if (max && (count ?? 0) >= max) throw new HttpError(402, `Ton offre comprend ${max} projets et ils sont déjà utilisés : supprime un projet dans « Mes projets » (sur ton bureau), puis reviens ici.`);
+      if (max && (count ?? 0) >= max) throw new HttpError(402, regimeV1(ws) === "free" ? "L'offre gratuite comprend 1 projet et il est déjà utilisé : supprime-le dans « Mes projets » (sur ton bureau), ou passe à Bingoo Pro pour en avoir 2." : `Ton offre comprend ${max} projets et ils sont déjà utilisés : supprime un projet dans « Mes projets » (sur ton bureau), puis reviens ici.`);
     }
     const [{ data: saas }, { data: dec }] = await Promise.all([
       domaine ? admin.from("saas").select("nom, domaine, categorie, cible, description, formules, prix_entree_eur, micro, niche").eq("domaine", domaine).maybeSingle() : Promise.resolve({ data: null }),
@@ -217,7 +217,7 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
 // Un projet = un dossier de lancement. Le projet actif est celui du parcours en cours (workspaces.profile.onboarding_v1).
 const actifDe = (ws: Workspace) => court(((ws.profile as any)?.onboarding_v1?.inspiration?.domaine) ?? "", 300).toLowerCase();
 export async function mesProjets(ws: Workspace) {
-  if (!["pro", "build"].includes(regimeV1(ws))) throw new HttpError(402, "Mes projets est inclus dans Bingoo Pro et Build.");
+  if (!["free", "pro", "build"].includes(regimeV1(ws))) throw new HttpError(402, "Mes projets n'est pas disponible pour ce compte.");
   const [{ data: dossiers, error }, { data: plaf }] = await Promise.all([
     admin.from("dossiers_projet").select("id, reference, concept, app_id, brouillon, created_at, maj").eq("workspace_id", ws.id).order("created_at", { ascending: true }).limit(50),
     admin.rpc("bingoo_v1_plafonds", { p_formule: regimeV1(ws) }),
@@ -236,7 +236,7 @@ export async function mesProjets(ws: Workspace) {
   };
 }
 export async function activerProjet(ws: Workspace, id: unknown) {
-  if (!["pro", "build"].includes(regimeV1(ws))) throw new HttpError(402, "Mes projets est inclus dans Bingoo Pro et Build.");
+  if (!["free", "pro", "build"].includes(regimeV1(ws))) throw new HttpError(402, "Mes projets n'est pas disponible pour ce compte.");
   const { data: x } = await admin.from("dossiers_projet").select("id, reference, brouillon").eq("id", String(id ?? "")).eq("workspace_id", ws.id).maybeSingle();
   if (!x) throw new HttpError(404, "Projet introuvable.");
   if (!(x as any).brouillon) throw new HttpError(409, "Ce projet a été créé avant « Mes projets » : il ne peut pas être repris automatiquement.");
@@ -250,7 +250,7 @@ export async function activerProjet(ws: Workspace, id: unknown) {
   return { ok: true };
 }
 export async function supprimerProjet(ws: Workspace, id: unknown) {
-  if (!["pro", "build"].includes(regimeV1(ws))) throw new HttpError(402, "Mes projets est inclus dans Bingoo Pro et Build.");
+  if (!["free", "pro", "build"].includes(regimeV1(ws))) throw new HttpError(402, "Mes projets n'est pas disponible pour ce compte.");
   const { data: x } = await admin.from("dossiers_projet").select("id, reference, app_id").eq("id", String(id ?? "")).eq("workspace_id", ws.id).maybeSingle();
   if (!x) throw new HttpError(404, "Projet introuvable.");
   if ((x as any).app_id) {

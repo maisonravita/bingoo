@@ -329,6 +329,9 @@ export async function appFichier(admin: SupabaseClient, slug: string, quoi: stri
 }
 
 // ---------------------------------------------------------------- API
+// Actions permises tant que le SaaS n'est pas en ligne (offre gratuite) : la démo animée et la lecture/écriture de ses
+// données d'exemple (compte de démo jetable). Tout le reste (inscription, paiement, IA, e-mails, fichiers) attend l'abonnement.
+export const ACTIONS_APERCU = new Set(["demo", "me", "list", "get", "add", "update", "remove", "logout", "vue", "site-info", "public-info", "public-list", "agenda", "tableur", "vider-exemples", "equipe"]);
 export async function appApi(admin: SupabaseClient, req: Request, slug: string, action: string): Promise<{ status: number; body: unknown }> {
   try {
     if (!/^[a-z0-9-]{3,60}$/.test(slug)) throw new Err(404, "Application introuvable");
@@ -338,6 +341,9 @@ export async function appApi(admin: SupabaseClient, req: Request, slug: string, 
     if (!app || (!(app.spec as any)?.ecrans?.length && !enValidation) || ["remplace", "retire"].includes(String(app.statut))) throw new Err(404, "Application introuvable");
     // Créateur dont l'abonnement Bingoo! est arrêté depuis plus de 5 jours : service en pause, données conservées
     if (action !== "vue") { const { data: susp } = await admin.rpc("saas_proprio_suspendu", { p_ws: app.workspace_id }); if (susp) throw new Err(503, "Ce service est momentanément indisponible."); }
+    // Créateur en offre gratuite (V1) : le SaaS n'est pas encore en ligne. Seule la démo reste utilisable (aperçu du créateur
+    // dans son bureau) : aucune vraie inscription, aucun paiement, aucun appel à l'IA, aucun envoi, aucun fichier.
+    if (!ACTIONS_APERCU.has(action)) { const { data: verrou } = await admin.rpc("saas_app_verrouille", { p_ws: app.workspace_id }); if (verrou) throw new Err(503, "Ce SaaS n'est pas encore en ligne."); }
     const b = JSON.parse((await req.text()).slice(0, 60000) || "{}");
     const variante = b.variante === "B" && (app.ab as any)?.actif ? "B" : "A";
 

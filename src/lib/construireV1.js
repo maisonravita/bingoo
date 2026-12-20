@@ -5,11 +5,13 @@ import { normaliserBrouillon, pistesProjet, nombreClients } from "./onboardingV1
 
 export const OFFRES_CONSTRUCTION = ["bingoo_pro", "bingoo_build", "bingoo_studio"];
 
-// Le choix d'offre en mode test ouvre l'aperçu ; une fois le paiement branché, seul un abonnement actif l'ouvre.
-export function constructionOuverte(draft, regime, apercuTest) {
-  if (["pro", "build"].includes(regime)) return true;
-  return apercuTest === true && OFFRES_CONSTRUCTION.includes(normaliserBrouillon(draft).selectedPlan);
+// Construire gratuitement, payer pour mettre en ligne : la construction est ouverte à l'offre gratuite V1 (1 projet,
+// 1 SaaS visible par son créateur seul) comme aux abonnés. Les anciens comptes (legacy) gardent leur parcours.
+export function constructionOuverte(draft, regime) {
+  return ["free", "pro", "build"].includes(regime);
 }
+// Le SaaS peut-il être mis en ligne ? Abonnement actif, ou offre choisie en mode test (même calcul que bingoo_v1_plan).
+export const miseEnLigneOuverte = (regime) => ["pro", "build"].includes(regime);
 
 const FONCTIONS_SOCLE = [
   "Inscription, connexion et mot de passe oublié",

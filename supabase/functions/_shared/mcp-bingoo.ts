@@ -60,6 +60,8 @@ const outils = (niches: string[]) => [
 // Comptes gratuits : 20 questions par mois et par espace, revenus et chiffres d'affaires masqués (comme la vitrine du site).
 export const QUOTA_GRATUIT = 20;
 export const QUOTA_PAYANT = 5000;
+// V1 gratuit : appels aux outils de construction par mois et par espace (construire un SaaS en demande une cinquantaine)
+export const QUOTA_CONSTRUIRE_GRATUIT = 300;
 const ABONNEMENT = `${SITE}/#/abonnement`;
 export const MASQUE = "réservé aux abonnés Bingoo!";
 const CHIFFRES = new Set(["mrr", "mrr_declare", "mrr_min", "croissance_30j", "croissance_mrr_30j", "croissance_3_mois", "crois", "encaisse_30j", "abonnes", "visiteurs_30j", "succes", "trustmrr", "estimation", "revenu_par_jour_30j", "courbe_mensuelle", "revenu_median_mois", "revenu_cumule_mois", "croissance_mediane_30j", "avec_revenu_verifie", "prix_vente", "rang_web", "preuve", "revenu", "montant", "multiple", "copiable_raisons"]);
@@ -152,7 +154,9 @@ export async function mcpBingoo(req: Request, admin: SupabaseClient, cleChemin: 
   const { data: regime, error: droitsErreur } = await admin.rpc("bingoo_v1_plan", { p_ws: k.workspace_id });
   // V1 : connecteur ouvert à Bingoo Pro et Build (et à l'offre choisie en mode test, calculé par bingoo_v1_plan)
   const v1 = regime === "pro" || regime === "build";
-  if (droitsErreur || (regime !== "legacy" && !v1)) return json({ jsonrpc: "2.0", id: null, error: { code: -32001, message: droitsErreur ? "Droits indisponibles." : `Le connecteur Bingoo! est inclus dans Bingoo Pro et Build : ${SITE}/#/explorer/bureau` } }, droitsErreur ? 503 : 402, cors);
+  // V1 gratuit : construire son SaaS avec son IA est gratuit (outils de construction seulement) ; la mise en ligne demande Pro
+  const v1Gratuit = regime === "free";
+  if (droitsErreur || (regime !== "legacy" && !v1 && !v1Gratuit)) return json({ jsonrpc: "2.0", id: null, error: { code: -32001, message: droitsErreur ? "Droits indisponibles." : `Le connecteur Bingoo! est inclus dans Bingoo Pro et Build : ${SITE}/#/explorer/bureau` } }, droitsErreur ? 503 : 402, cors);
   let corps: any; try { corps = await req.json(); } catch { return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "JSON invalide" } }, 400, cors); }
   const { data: microListe } = await admin.from("saas_micro").select("slug").order("ordre");
   const niches = (microListe ?? []).map((x: any) => x.slug);
@@ -164,6 +168,19 @@ export async function mcpBingoo(req: Request, admin: SupabaseClient, cleChemin: 
       if (m.method === "ping") return { jsonrpc: "2.0", id: m.id, result: {} };
       if (m.method === "tools/list") { const { OUTILS_CONSTRUIRE } = await import("./mcp-construire.ts"); return { jsonrpc: "2.0", id: m.id, result: { tools: [...outils(niches), ...OUTILS_CONSTRUIRE] } }; }
       if (m.method === "tools/call") {
+        if (v1Gratuit) {
+          const { OUTILS_CONSTRUIRE_NOMS, appelerConstruire } = await import("./mcp-construire.ts");
+          const nomOutil = String(m.params?.name ?? "");
+          if (!OUTILS_CONSTRUIRE_NOMS.has(nomOutil) || nomOutil === "publicite_a_adapter") throw new Error(`Cet outil est inclus dans Bingoo Pro (9,99 € par mois). Avec l'offre gratuite, ton IA peut construire ton SaaS dans Bingoo ; sa mise en ligne et les données du catalogue demandent Bingoo Pro : ${SITE}/#/explorer/bureau`);
+          const mois = new Date().toISOString().slice(0, 7);
+          const { data: cles } = await admin.from("saas_api_cles").select("appels_mois, mois").eq("workspace_id", k.workspace_id);
+          const total = (cles ?? []).reduce((t: number, c: any) => t + (c.mois === mois ? c.appels_mois ?? 0 : 0), 0);
+          if (total >= QUOTA_CONSTRUIRE_GRATUIT) throw new Error(`Les ${QUOTA_CONSTRUIRE_GRATUIT} appels gratuits de ce mois sont utilisés. Ils reviennent le 1er du mois prochain, ou tout de suite avec Bingoo Pro : ${SITE}/#/explorer/bureau`);
+          const ceMois = k.mois === mois ? (k.appels_mois ?? 0) : 0;
+          await admin.from("saas_api_cles").update({ appels: (k.appels ?? 0) + 1, appels_mois: ceMois + 1, mois, dernier_usage: new Date().toISOString() }).eq("id", k.id);
+          const rc = masquer(await appelerConstruire(k.workspace_id, nomOutil, m.params?.arguments ?? {}));
+          return { jsonrpc: "2.0", id: m.id, result: { content: [{ type: "text", text: JSON.stringify(rc) }], structuredContent: rc } };
+        }
         // L'abonnement est vérifié à chaque question : un abonnement terminé repasse aussitôt en offre gratuite.
         const paye = v1 ? true : (await admin.rpc("saas_cle_payante", { p_ws: k.workspace_id })).data;
         const mois = new Date().toISOString().slice(0, 7);

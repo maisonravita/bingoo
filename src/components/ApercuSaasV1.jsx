@@ -6,7 +6,7 @@ import AppCadre from "./AppCadre.jsx";
 // réduite pour tenir dans la carte. Mode aperçu : aucune visite n'est comptée, aucun traceur n'est chargé.
 const TAILLES = { ordi: { l: 1280, h: 800 }, mobile: { l: 390, h: 760 } };
 
-export default function ApercuSaasV1({ app }) {
+export default function ApercuSaasV1({ app, prive = false }) {
   const [vue, setVue] = useState("accueil");
   const [ecran, setEcran] = useState("ordi");
   const boite = useRef(null);
@@ -34,7 +34,7 @@ export default function ApercuSaasV1({ app }) {
       <div className="flex items-center gap-1 rounded-xl bg-[#EEF2F7] p-1">
         <button className={onglet(ecran === "ordi")} onClick={() => setEcran("ordi")} aria-label="Vue ordinateur"><Monitor size={16}/></button>
         <button className={onglet(ecran === "mobile")} onClick={() => setEcran("mobile")} aria-label="Vue téléphone"><Smartphone size={16}/></button>
-        <a href={adresse} target="_blank" rel="noopener noreferrer" className="ml-1 inline-flex items-center gap-1 px-2 text-[13px] font-semibold text-[#1765E8]">Plein écran <ExternalLink size={14}/></a>
+        {!prive && <a href={adresse} target="_blank" rel="noopener noreferrer" className="ml-1 inline-flex items-center gap-1 px-2 text-[13px] font-semibold text-[#1765E8]">Plein écran <ExternalLink size={14}/></a>}
       </div>
     </div>
     <div ref={boite} className="mt-3 w-full">

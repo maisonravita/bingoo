@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Check, ChevronDown, Copy, ExternalLink, FileText, Link2, Loader2, Plug, Rocket } from "lucide-react";
-import { dossierLancement, demandeConnecteur, instructionsConstruction, IA_CONSTRUCTION, IAS } from "../lib/construireV1.js";
+import { Check, ChevronDown, Copy, ExternalLink, FileText, Link2, Loader2, Lock, Plug, Rocket } from "lucide-react";
+import { dossierLancement, demandeConnecteur, miseEnLigneOuverte, instructionsConstruction, IA_CONSTRUCTION, IAS } from "../lib/construireV1.js";
 import { normaliserBrouillon } from "../lib/onboardingV1.js";
 import { fn, supabase } from "../lib/supabase";
 import MonSaasV1 from "./MonSaasV1.jsx";
@@ -28,6 +28,19 @@ async function copier(texte) {
   } catch { return false; }
 }
 
+// Offre gratuite : le SaaS est construit et visible par son créateur ; la mise en ligne passe par Bingoo Pro
+function MettreEnLigne({ nom, onOffres }) {
+  return <div className="mt-4 rounded-xl bg-[#0E2546] p-5 text-white">
+    <p className="text-[13px] font-semibold uppercase tracking-wide text-[#9CC3FF]">Ton SaaS est prêt</p>
+    <p className="mt-1 text-[20px] font-bold">Mets {nom} en ligne</p>
+    <ul className="mt-3 space-y-1.5 text-[15px] text-[#D6E6FF]">
+      {["Ton adresse publique à partager", "Ton Stripe connecté : tu encaisses tes abonnés", "Tes prix, tes chiffres et tes infos légales", "Ton plan pour tes 10 premiers clients"].map((t) => <li key={t} className="flex items-start gap-2"><Check size={17} className="mt-0.5 shrink-0 text-[#7FE0A8]"/>{t}</li>)}
+    </ul>
+    <button onClick={onOffres} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-[15px] font-semibold text-[#0E2546]"><Rocket size={17}/> Mettre en ligne avec Bingoo Pro · 9,99 € / mois</button>
+    <p className="mt-2 text-[13px] text-[#9CC3FF]">Ton SaaS et ses données restent tels quels : rien n'est à refaire.</p>
+  </div>;
+}
+
 function Etape({ n, titre, sousTitre, children, fait }) {
   return <section className="rounded-2xl border border-[#E3E8F0] bg-white p-5 sm:p-7">
     <div className="flex items-start gap-4">
@@ -53,8 +66,10 @@ function Message({ ok, children }) {
   return <p role="status" className={`mt-3 rounded-xl px-4 py-3 text-[15px] leading-relaxed ${ok ? "bg-[#E6F6EC] text-[#14532D]" : "bg-[#FFF4E5] text-[#7A4A00]"}`}>{children}</p>;
 }
 
-export default function ConstruireV1({ draft: raw, workspaceId, onPubs }) {
+export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime = "pro", onOffres }) {
   const draft = normaliserBrouillon(raw);
+  // Offre gratuite : construire et voir son SaaS est gratuit ; le mettre en ligne demande Bingoo Pro
+  const gratuit = !miseEnLigneOuverte(regime);
   const dossier = dossierLancement(draft);
   const build = ["bingoo_build", "bingoo_studio"].includes(draft.selectedPlan);
   const [ouvert, setOuvert] = useState(false);
@@ -146,6 +161,10 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs }) {
       </div>
     </section>
 
+    {gratuit && <p className="rounded-xl border border-[#D5E3F2] bg-[#F5F9FF] px-4 py-3 text-[14px] leading-relaxed text-[#26476F]">
+      <strong>Offre gratuite :</strong> ton IA construit ton SaaS dans Bingoo et tu le vois en vrai. Il reste visible par toi seul jusqu'à sa mise en ligne, avec Bingoo Pro (9,99 € par mois).
+    </p>}
+
     {build && <p className="rounded-xl border border-[#D5E3F2] bg-[#F5F9FF] px-4 py-3 text-[14px] leading-relaxed text-[#26476F]">
       <strong>Bingoo Build :</strong> la construction par Bingoo ouvre au lancement. En attendant, tu peux déjà construire ton SaaS avec ton IA ci-dessous.
     </p>}
@@ -222,24 +241,27 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs }) {
       </div>}
     </Etape>
 
-    <Etape n={4} titre="Ton SaaS" sousTitre="Il apparaît ici dès que ton IA commence à le construire. Ici, tu connectes ton Stripe, suis tes chiffres, changes tes prix et tes infos légales. Pour le reste (écrans, fonctions, design), demande à ton IA." fait={!!enLigne}>
+    <Etape n={4} titre="Ton SaaS" sousTitre={gratuit ? "Il apparaît ici dès que ton IA commence à le construire. Tu le vois en vrai, sur ordinateur et sur téléphone. Pour le mettre en ligne et encaisser tes clients, passe à Bingoo Pro." : "Il apparaît ici dès que ton IA commence à le construire. Ici, tu connectes ton Stripe, suis tes chiffres, changes tes prix et tes infos légales. Pour le reste (écrans, fonctions, design), demande à ton IA."} fait={!!enLigne}>
       {saas === null ? <p className="flex items-center gap-2 text-[14px] text-[#7A8AA0]"><Loader2 size={16} className="animate-spin"/> Chargement…</p>
         : !saas.length ? <p className="rounded-xl border-2 border-dashed border-[#D5E3F2] bg-[#F8FAFD] px-4 py-6 text-center text-[15px] text-[#52647B]">Pas encore de SaaS. Lance la construction à l'étape 3 : il s'affichera ici automatiquement.</p>
         : <ul className="space-y-3">{saas.map((x) => {
           const nom = (x.spec ?? x.brouillon)?.nom ?? "Mon SaaS";
           return <li key={x.id} className="rounded-xl border border-[#E3E8F0] p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div><p className="text-[17px] font-bold">{nom}</p><p className="text-[14px] text-[#52647B]">{ETAT_SAAS[x.statut] ?? x.statut}{x.etape ? ` · ${x.etape}` : ""}{x.statut === "pret" ? (x.paiement?.actif ? " · Encaissement actif" : " · Stripe à connecter") : ""}</p></div>
-              {x.statut === "pret" && <a href={`https://www.bingoo.fr/#/app/${x.slug}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-4 py-2.5 text-[14px] font-semibold text-white"><Link2 size={16}/> Ouvrir mon SaaS</a>}
+              <div><p className="text-[17px] font-bold">{nom}</p><p className="text-[14px] text-[#52647B]">{x.statut === "pret" && gratuit ? "Prêt · visible par toi seul" : ETAT_SAAS[x.statut] ?? x.statut}{x.etape ? ` · ${x.etape}` : ""}{x.statut === "pret" && !gratuit ? (x.paiement?.actif ? " · Encaissement actif" : " · Stripe à connecter") : ""}</p></div>
+              {x.statut === "pret" && !gratuit && <a href={`https://www.bingoo.fr/#/app/${x.slug}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-4 py-2.5 text-[14px] font-semibold text-white"><Link2 size={16}/> Ouvrir mon SaaS</a>}
             </div>
-            {x.statut === "pret" && <ApercuSaasV1 app={x}/>}
-            {x.statut === "pret" && <MonSaasV1 app={x} workspaceId={workspaceId} onChange={chargerSaas}/>}
+            {x.statut === "pret" && <ApercuSaasV1 app={x} prive={gratuit}/>}
+            {x.statut === "pret" && (gratuit ? <MettreEnLigne nom={nom} onOffres={onOffres}/> : <MonSaasV1 app={x} workspaceId={workspaceId} onChange={chargerSaas}/>)}
           </li>;
         })}</ul>}
     </Etape>
 
-    <Etape n={5} titre="Tes 10 premiers clients" sousTitre={enLigne ? "Ton SaaS est en ligne : voici ton plan pour trouver tes premiers clients, à partir de ce qui marche pour le SaaS d'origine." : "Ton plan pour trouver tes premiers clients, à partir de ce qui marche pour le SaaS d'origine. Prépare-le dès maintenant : tu passeras à l'action dès que ton SaaS sera en ligne."}>
-      <PremiersClientsV1 workspaceId={workspaceId} onPubs={onPubs}/>
+    <Etape n={5} titre="Tes 10 premiers clients" sousTitre={gratuit ? "Dès que ton SaaS est en ligne : où trouver tes premiers clients, à partir de ce qui marche pour le SaaS d'origine." : enLigne ? "Ton SaaS est en ligne : voici ton plan pour trouver tes premiers clients, à partir de ce qui marche pour le SaaS d'origine." : "Ton plan pour trouver tes premiers clients, à partir de ce qui marche pour le SaaS d'origine. Prépare-le dès maintenant : tu passeras à l'action dès que ton SaaS sera en ligne."}>
+      {gratuit ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#D5E3F2] bg-[#F8FAFD] p-4">
+        <p className="flex items-start gap-2 text-[15px] text-[#26476F]"><Lock size={18} className="mt-0.5 shrink-0 text-[#52647B]"/> Ton plan pour tes 10 premiers clients (vidéos, publicités qui marchent, canaux du SaaS d'origine) est inclus dans Bingoo Pro.</p>
+        <button onClick={onOffres} className="rounded-xl border border-[#1765E8] px-4 py-2.5 text-[14px] font-semibold text-[#1765E8]">Voir Bingoo Pro</button>
+      </div> : <PremiersClientsV1 workspaceId={workspaceId} onPubs={onPubs}/>}
     </Etape>
 
     <p className="flex items-center gap-2 px-1 text-[13px] text-[#7A8AA0]"><Rocket size={14}/> Bingoo t'accompagne pour lancer ton produit. Aucun revenu n'est garanti.</p>
