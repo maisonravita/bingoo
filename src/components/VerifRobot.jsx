@@ -9,7 +9,7 @@ import { etatVerif } from "../lib/verifRobot.js";
 export default function VerifRobot({ app, nom }) {
   const { etat, a_corriger } = etatVerif(app);
   const [copie, setCopie] = useState(null);
-  if (etat === "attente") return <p className="mt-3 flex items-center gap-2 rounded-xl bg-[#F5F9FF] px-4 py-3 text-[14px] text-[#26476F]"><Loader2 size={15} className="animate-spin"/> Le robot de Bingoo va ouvrir chaque écran pour vérifier qu'il marche : le résultat s'affichera ici.</p>;
+  if (etat === "attente") return <p className="mt-3 flex items-center gap-2 rounded-xl bg-[#F5F9FF] px-4 py-3 text-[14px] text-[#26476F]"><Loader2 size={15} className="animate-spin"/> Le robot de Bingoo ouvre chaque écran pour vérifier qu'il marche : le résultat s'affiche ici en moins de 15 minutes.</p>;
   if (etat === "ok") return <p className="mt-3 flex items-center gap-2 rounded-xl bg-[#EAF7EF] px-4 py-3 text-[14px] font-semibold text-[#167A3E]"><Check size={16}/> Vérifié : tous les écrans s'ouvrent sans erreur.</p>;
   const corriger = async (ia) => setCopie(await copierEtOuvrir(demandeCorrection(nom, app.id), ia.url) ? ia.nom : "echec");
   return <div className="mt-3 rounded-xl border border-[#F3C9C2] bg-[#FFF5F3] p-4">
