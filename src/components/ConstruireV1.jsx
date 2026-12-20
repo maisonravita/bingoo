@@ -45,24 +45,32 @@ function MettreEnLigne({ nom, onOffres }) {
   </div>;
 }
 
-function Etape({ n, titre, sousTitre, children, fait }) {
-  return <section id={`etape-${n}`} className="rounded-2xl border border-[#E3E8F0] bg-white p-5 sm:p-7">
-    <div className="flex items-start gap-4">
-      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-[15px] font-bold ${fait ? "bg-[#E6F6EC] text-[#167A3E]" : "bg-[#EAF2FF] text-[#1765E8]"}`}>{fait ? <Check size={18}/> : n}</span>
-      <div className="min-w-0 flex-1">
-        <h2 className="text-[20px] font-bold tracking-tight text-[#10243E] sm:text-[22px]">{titre}</h2>
-        {sousTitre && <p className="mt-1 text-[15px] leading-relaxed text-[#52647B]">{sousTitre}</p>}
-        <div className="mt-4">{children}</div>
-      </div>
-    </div>
+// Une étape repliable : repliée, elle tient sur une ligne (titre + où on en est) ; ouverte, elle montre son contenu
+function Etape({ n, titre, sousTitre, resume, children, fait, ouvert, onToggle }) {
+  return <section id={`etape-${n}`} className={`scroll-mt-24 overflow-hidden rounded-2xl border bg-white transition-shadow ${ouvert ? "border-[#BFD6F6] shadow-[0_6px_24px_rgba(16,36,62,0.06)]" : "border-[#E3E8F0]"}`}>
+    <button type="button" onClick={onToggle} aria-expanded={ouvert} className="flex w-full items-center gap-4 px-5 py-4 text-left sm:px-6">
+      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-[15px] font-bold ${fait ? "bg-[#E6F6EC] text-[#167A3E]" : ouvert ? "bg-[#1765E8] text-white" : "bg-[#EAF2FF] text-[#1765E8]"}`}>{fait ? <Check size={18}/> : n}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[17px] font-bold tracking-tight text-[#10243E]">{titre}</span>
+        {resume && <span className={`block truncate text-[14px] ${fait ? "text-[#167A3E]" : "text-[#52647B]"}`}>{resume}</span>}
+      </span>
+      <ChevronDown size={20} className={`shrink-0 text-[#7A8AA0] transition-transform ${ouvert ? "rotate-180" : ""}`}/>
+    </button>
+    {ouvert && <div className="border-t border-[#EEF2F7] px-5 pb-6 pt-5 sm:px-6 sm:pl-[76px]">
+      {sousTitre && <p className="mb-4 max-w-3xl text-[14px] leading-relaxed text-[#52647B]">{sousTitre}</p>}
+      {children}
+    </div>}
   </section>;
 }
 
-function Bloc({ titre, items, texte }) {
-  return <div className="rounded-xl bg-[#F5F8FC] p-4">
-    <p className="text-[13px] font-semibold uppercase tracking-wide text-[#52647B]">{titre}</p>
-    {texte && <p className="mt-1.5 text-[15px] leading-relaxed text-[#10243E]">{texte}</p>}
-    {items && <ul className="mt-2 space-y-1.5">{items.map((x) => <li key={x} className="flex gap-2 text-[15px] leading-snug text-[#10243E]"><Check size={16} className="mt-0.5 shrink-0 text-[#1765E8]"/>{x}</li>)}</ul>}
+function Bloc({ titre, items, texte, max = 4 }) {
+  const [tout, setTout] = useState(false);
+  const liste = items && !tout ? items.slice(0, max) : items;
+  return <div className="rounded-xl border border-[#EEF2F7] bg-[#F8FAFD] p-4">
+    <p className="text-[12px] font-semibold uppercase tracking-wider text-[#7A8AA0]">{titre}</p>
+    {texte && <p className="mt-1.5 text-[14px] leading-relaxed text-[#10243E]">{texte}</p>}
+    {liste && <ul className="mt-2 space-y-1.5">{liste.map((x) => <li key={x} className="flex gap-2 text-[14px] leading-snug text-[#10243E]"><Check size={15} className="mt-0.5 shrink-0 text-[#1765E8]"/>{x}</li>)}</ul>}
+    {items && items.length > max && <button onClick={() => setTout((v) => !v)} className="mt-2 text-[13px] font-semibold text-[#1765E8]">{tout ? "Voir moins" : `+ ${items.length - max} de plus`}</button>}
   </div>;
 }
 
@@ -89,6 +97,8 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime =
   const [secours, setSecours] = useState(false), [copieSecours, setCopieSecours] = useState(false);
   // Étape 4 : les SaaS construits par l'IA du membre, hébergés par Bingoo
   const [saas, setSaas] = useState(null), saasRef = useRef(null);
+  // Étapes ouvertes : null tant que le membre n'a rien ouvert ou fermé lui-même (alors : la première étape à faire)
+  const [ouvertes, setOuvertes] = useState(null);
   // Onglet des réglages ouvert par la liste « Ton SaaS est en ligne » (par SaaS), puis défilement jusqu'aux réglages
   const [onglets, setOnglets] = useState({});
   const ouvrirOnglet = (id, o) => { setOnglets((x) => ({ ...x, [id]: o })); setTimeout(() => document.getElementById(`reglages-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); };
@@ -166,18 +176,43 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime =
   const choixIa = IAS.find((x) => x.id === ia) ?? IAS[0];
   const enLigne = (saas ?? []).find((x) => x.statut === "pret");
 
-  return <div className="space-y-4 text-[#10243E]">
-    <section className="rounded-2xl bg-[#0E2546] p-6 text-white sm:p-8">
-      <p className="text-[13px] font-semibold uppercase tracking-wide text-[#9CC3FF]">Ton projet</p>
-      <h1 className="mt-1 text-[32px] font-bold tracking-tight sm:text-[40px]">{dossier.nom}</h1>
-      <p className="mt-2 max-w-2xl text-[16px] leading-relaxed text-[#D6E6FF]">{dossier.concept}</p>
-      <div className="mt-4 flex flex-wrap gap-2 text-[13px]">
-        {dossier.inspiration && <span className="rounded-full bg-white/10 px-3 py-1">Inspiré de {dossier.inspiration.nom} · {fr(dossier.inspiration.revenu_30j)} $ encaissés sur 30 j</span>}
-        {dossier.objectif.clients && <span className="rounded-full bg-white/10 px-3 py-1">Objectif {fr(dossier.objectif.ca)} €/mois · ≈ {fr(dossier.objectif.clients)} abonnés</span>}
+  // Où en est le membre : chaque étape se coche avec la vraie donnée ; la première non faite est ouverte d'office
+  const nomSaas = (enLigne ?? saas?.[0])?.spec?.nom ?? (enLigne ?? saas?.[0])?.brouillon?.nom ?? null;
+  const etapes = [
+    { n: 1, court: "Conception", fait: !!conception, resume: conception ? `${conception.ecrans.length} écrans · ${conception.formules.map((f) => `${fr(f.prix)} €`).join(" / ")} par mois · prête` : busyConception ? "Bingoo conçoit ton SaaS…" : "À préparer" },
+    { n: 2, court: "Ton IA", fait: aCle && utilisee, resume: aCle && utilisee ? "Branché : ton IA voit Bingoo" : aCle ? "Adresse créée, pas encore utilisée par ton IA" : "Une seule fois, 2 minutes" },
+    { n: 3, court: "Construction", fait: !!envoye?.ok || !!saas?.length, resume: saas?.length ? "Lancée : ton IA construit" : envoye ? `Demande copiée pour ${envoye.nom}` : "Un clic : ton IA fait le reste" },
+    { n: 4, court: "Ton SaaS", fait: !!enLigne, resume: enLigne ? `${nomSaas} · ${gratuit ? "prêt, visible par toi seul" : "en ligne"}` : saas?.length ? `${nomSaas ?? "Ton SaaS"} · en construction` : "Il apparaît ici pendant la construction" },
+    { n: 5, court: "Clients", fait: false, resume: gratuit ? "Inclus dans Bingoo Pro" : enLigne ? "Ton plan pour tes 10 premiers clients" : "Prépare-le dès maintenant" },
+  ];
+  const premiere = etapes.find((e) => !e.fait)?.n ?? 4;
+  const estOuverte = (n) => ouvertes ? ouvertes.has(n) : n === premiere || (n === 4 && !!saas?.length);
+  const basculer = (n) => setOuvertes((o) => { const x = new Set(o ?? etapes.filter((e) => estOuverte(e.n)).map((e) => e.n)); if (x.has(n)) x.delete(n); else x.add(n); return x; });
+  const aller = (n) => { setOuvertes((o) => new Set([...(o ?? etapes.filter((e) => estOuverte(e.n)).map((e) => e.n)), n])); setTimeout(() => document.getElementById(`etape-${n}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); };
+  const props = (n) => { const e = etapes[n - 1]; return { n, fait: e.fait, resume: e.resume, ouvert: estOuverte(n), onToggle: () => basculer(n) }; };
+
+  return <div className="space-y-3 text-[#10243E]">
+    <section className="rounded-2xl bg-[#0E2546] p-5 text-white sm:p-7">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[12px] font-semibold uppercase tracking-wider text-[#9CC3FF]">Ton projet</p>
+          <h1 className="mt-1 text-[28px] font-bold tracking-tight sm:text-[34px]">{dossier.nom}</h1>
+          <p className="mt-1 max-w-2xl text-[15px] leading-relaxed text-[#D6E6FF]">{dossier.concept}</p>
+        </div>
+        <div className="flex flex-wrap gap-2 text-[12px]">
+          {dossier.inspiration && <span className="rounded-full bg-white/10 px-3 py-1">Inspiré de {dossier.inspiration.nom} · {fr(dossier.inspiration.revenu_30j)} $ / 30 j</span>}
+          {dossier.objectif.clients && <span className="rounded-full bg-white/10 px-3 py-1">Objectif {fr(dossier.objectif.ca)} €/mois</span>}
+        </div>
       </div>
+      <ol className="mt-5 grid grid-cols-5 gap-2" aria-label="Avancement">
+        {etapes.map((e) => <li key={e.n}><button type="button" onClick={() => aller(e.n)} className="group w-full text-left">
+          <span className={`block h-1.5 rounded-full ${e.fait ? "bg-[#7FE0A8]" : e.n === premiere ? "bg-white" : "bg-white/20"}`}/>
+          <span className={`mt-2 hidden text-[12px] font-semibold sm:block ${e.fait ? "text-[#7FE0A8]" : e.n === premiere ? "text-white" : "text-[#9CC3FF]"} group-hover:text-white`}>{e.n}. {e.court}</span>
+        </button></li>)}
+      </ol>
     </section>
 
-    {gratuit && <p className="rounded-xl border border-[#D5E3F2] bg-[#F5F9FF] px-4 py-3 text-[14px] leading-relaxed text-[#26476F]">
+    {gratuit && <p className="rounded-xl border border-[#D5E3F2] bg-white px-4 py-3 text-[14px] leading-relaxed text-[#26476F]">
       <strong>Offre gratuite :</strong> ton IA construit ton SaaS dans Bingoo et tu le vois en vrai. Il reste visible par toi seul jusqu'à sa mise en ligne, avec Bingoo Pro (9,99 € par mois).
     </p>}
 
@@ -185,7 +220,7 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime =
       <strong>Bingoo Build :</strong> la construction par Bingoo ouvre au lancement. En attendant, tu peux déjà construire ton SaaS avec ton IA ci-dessous.
     </p>}
 
-    <Etape n={1} titre="Ta conception" sousTitre={conception?.source === "regles" ? "Bingoo a tout tranché pour toi : qui paie, les formules, les écrans et les données. En construisant, ton IA adapte les mots à ton métier." : "Bingoo a tout tranché pour toi : qui paie, les formules, les écrans et les données. Ton IA n'a plus qu'à construire."} fait={!!dossierId && !!conception}>
+    <Etape {...props(1)} titre="Ta conception" sousTitre="Qui paie, les formules, les écrans et les données : tout est décidé. En construisant, ton IA adapte les mots à ton métier.">
       {busyConception && !conception && <p className="flex items-center gap-2 text-[15px] text-[#52647B]"><Loader2 size={17} className="animate-spin"/> Bingoo conçoit ton SaaS…</p>}
       {conception && <div className="grid gap-3 md:grid-cols-2">
         <Bloc titre="Qui paie" texte={conception.qui_paie}/>
@@ -208,7 +243,7 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime =
       {erreurDossier && <Message ok={false}>{erreurDossier}</Message>}
     </Etape>
 
-    <Etape n={2} titre="Branche Bingoo à ton IA" sousTitre="Une seule fois : ton IA (ChatGPT, Claude ou Le Chat) pourra lire ton dossier et construire ton SaaS dans Bingoo." fait={aCle && utilisee}>
+    <Etape {...props(2)} titre="Branche Bingoo à ton IA" sousTitre="Une seule fois : ton IA pourra lire ton dossier et construire ton SaaS directement dans Bingoo.">
       <p className="mb-2 text-[14px] font-semibold text-[#26476F]">Quelle IA utilises-tu ?</p>
       <div className="mb-3 flex flex-wrap gap-2">
         {IAS.filter((x) => ["claude", "chatgpt", "lechat"].includes(x.id)).map((x) => <button key={x.id} onClick={() => setIa(x.id)} aria-pressed={ia === x.id} className={`rounded-xl border px-4 py-2.5 text-left text-[14px] font-semibold ${ia === x.id ? "border-[#1765E8] bg-[#F5F9FF] text-[#10243E]" : "border-[#D5E3F2] bg-white text-[#52647B]"}`}>
@@ -243,10 +278,10 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime =
       <p className="mt-3 text-[13px] text-[#7A8AA0]">{ia === "chatgpt" ? "ChatGPT : les connecteurs personnalisés dépendent de ton offre et du mode développeur." : ia === "lechat" ? "Le Chat : les connecteurs personnalisés sont inclus dans l'offre gratuite." : "Claude : l'offre gratuite accepte un connecteur personnalisé."} Si ça bloque, prends Le Chat de Mistral : il est gratuit.</p>
     </Etape>
 
-    <Etape n={3} titre="Lance la construction" sousTitre="Bingoo copie ta demande et ouvre ton IA : colle et envoie. En lançant la construction, tu valides la conception de l’étape 1 : ton IA construit ton SaaS écran par écran, sans rien te redemander." fait={!!envoye?.ok}>
+    <Etape {...props(3)} titre="Lance la construction" sousTitre="Bingoo copie ta demande et ouvre ton IA : colle, envoie. Elle construit ton SaaS écran par écran, sans rien te redemander.">
       <div className="grid gap-3 sm:grid-cols-3">
         {IA_CONSTRUCTION.map((x) => <button key={x.id} onClick={() => lancer(x)} disabled={!demande} className="flex items-center justify-between gap-3 rounded-xl bg-[#1765E8] px-5 py-4 text-left font-semibold text-white hover:bg-[#1257cc] disabled:opacity-60">
-          <span><span className="block text-[17px]">Construire avec {x.nom}</span><span className="block text-[13px] font-medium text-[#CFE0FF]">{x.gratuit ? "Gratuit" : "Avec ton abonnement existant"}</span></span>
+          <span><span className="block text-[12px] font-medium uppercase tracking-wider text-[#CFE0FF]">Construire avec</span><span className="block text-[18px]">{x.nom}</span><span className="block text-[13px] font-medium text-[#CFE0FF]">{x.gratuit ? "Gratuit" : "Ton abonnement actuel"}</span></span>
           <ExternalLink size={19}/>
         </button>)}
       </div>
@@ -261,7 +296,7 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime =
       </div>}
     </Etape>
 
-    <Etape n={4} titre="Ton SaaS" sousTitre={gratuit ? "Il apparaît ici dès que ton IA commence à le construire. Tu le vois en vrai, sur ordinateur et sur téléphone. Pour le mettre en ligne et encaisser tes clients, passe à Bingoo Pro." : "Il apparaît ici dès que ton IA commence à le construire. Ici, tu connectes ton Stripe, suis tes chiffres, changes tes prix et tes infos légales. Pour le reste (écrans, fonctions, design), demande à ton IA."} fait={!!enLigne}>
+    <Etape {...props(4)} titre="Ton SaaS" sousTitre={gratuit ? "Ton SaaS, en vrai, sur ordinateur et sur téléphone. Il reste visible par toi seul jusqu'à sa mise en ligne." : "Stripe, chiffres, prix, infos légales : tout se règle ici. Pour les écrans et le design, demande à ton IA."}>
       {saas === null ? <p className="flex items-center gap-2 text-[14px] text-[#7A8AA0]"><Loader2 size={16} className="animate-spin"/> Chargement…</p>
         : !saas.length ? <p className="rounded-xl border-2 border-dashed border-[#D5E3F2] bg-[#F8FAFD] px-4 py-6 text-center text-[15px] text-[#52647B]">Pas encore de SaaS. Lance la construction à l'étape 3 : il s'affichera ici automatiquement.</p>
         : <ul className="space-y-3">{saas.map((x) => {
@@ -273,13 +308,13 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, regime =
             </div>
             {x.statut === "pret" && <VerifRobot app={x} nom={nom}/>}
             {x.statut === "pret" && <ApercuSaasV1 app={x} prive={gratuit}/>}
-            {x.statut === "pret" && !gratuit && <ApresMiseEnLigne app={x} onOnglet={(o) => ouvrirOnglet(x.id, o)} onClients={() => document.getElementById("etape-5")?.scrollIntoView({ behavior: "smooth", block: "start" })}/>}
+            {x.statut === "pret" && !gratuit && <ApresMiseEnLigne app={x} onOnglet={(o) => ouvrirOnglet(x.id, o)} onClients={() => aller(5)}/>}
             {x.statut === "pret" && (gratuit ? <MettreEnLigne nom={nom} onOffres={onOffres}/> : <div id={`reglages-${x.id}`}><MonSaasV1 app={x} workspaceId={workspaceId} onChange={chargerSaas} onglet={onglets[x.id] ?? "encaisser"} onOnglet={(o) => setOnglets((v) => ({ ...v, [x.id]: o }))}/></div>)}
           </li>;
         })}</ul>}
     </Etape>
 
-    <Etape n={5} titre="Tes 10 premiers clients" sousTitre={gratuit ? "Dès que ton SaaS est en ligne : où trouver tes premiers clients, à partir de ce qui marche pour le SaaS d'origine." : enLigne ? "Ton SaaS est en ligne : voici ton plan pour trouver tes premiers clients, à partir de ce qui marche pour le SaaS d'origine." : "Ton plan pour trouver tes premiers clients, à partir de ce qui marche pour le SaaS d'origine. Prépare-le dès maintenant : tu passeras à l'action dès que ton SaaS sera en ligne."}>
+    <Etape {...props(5)} titre="Tes 10 premiers clients" sousTitre={gratuit ? "Dès que ton SaaS est en ligne : où trouver tes premiers clients." : "Ce qui marche pour le SaaS d'origine, transformé en plan d'action."}>
       {gratuit ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#D5E3F2] bg-[#F8FAFD] p-4">
         <p className="flex items-start gap-2 text-[15px] text-[#26476F]"><Lock size={18} className="mt-0.5 shrink-0 text-[#52647B]"/> Ton plan pour tes 10 premiers clients (vidéos, publicités qui marchent, canaux du SaaS d'origine) est inclus dans Bingoo Pro.</p>
         <button onClick={onOffres} className="rounded-xl border border-[#1765E8] px-4 py-2.5 text-[14px] font-semibold text-[#1765E8]">Voir Bingoo Pro</button>
