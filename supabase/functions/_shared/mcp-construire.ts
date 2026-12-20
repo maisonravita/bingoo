@@ -176,7 +176,10 @@ export async function appelerConstruire(wsId: string, nom: string, a: any) {
     const saas = app ? { app_id: (app as any).id, nom: ((app as any).spec ?? (app as any).brouillon)?.nom ?? null, statut: (app as any).statut, etape: (app as any).etape, adresse: (app as any).statut === "pret" ? adresse((app as any).slug) : null } : null;
     // Le déroulé de la page d'accueil du SaaS d'origine, à suivre pour la page de présentation (sans ses textes)
     const structure_page_origine = d.origine === "explorer" && d.reference ? await structureOrigine(String(d.reference)).catch(() => null) : null;
-    return { ...d, ...(structure_page_origine ? { structure_page_origine } : {}), decisions: dec ?? [], saas, a_faire: saas ? "Reprends ce SaaS avec voir_saas et modifier_saas ; note chaque nouvelle décision avec noter_decision." : "Propose la conception, puis creer_saas avec ce dossier_id ; note chaque décision avec noter_decision et complète le dossier avec mettre_a_jour_dossier." };
+    // Mémoire centrale du projet (Bingoo Intelligence) : offre, score, plan validé, décisions, ce qui a déjà été essayé
+    const { contexteProjet } = await import("./contexte-projet.ts");
+    const memoire_projet = await contexteProjet(wsId).catch(() => null);
+    return { ...d, ...(memoire_projet ? { memoire_projet } : {}), ...(structure_page_origine ? { structure_page_origine } : {}), decisions: dec ?? [], saas, a_faire: saas ? "Reprends ce SaaS avec voir_saas et modifier_saas ; note chaque nouvelle décision avec noter_decision." : "Propose la conception, puis creer_saas avec ce dossier_id ; note chaque décision avec noter_decision et complète le dossier avec mettre_a_jour_dossier." };
   }
   if (nom === "guide_construction") return { guide: GUIDE() };
 

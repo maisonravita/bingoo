@@ -37,6 +37,8 @@ export async function ecrireScript(ws: any, b: any) {
   if ((count ?? 0) >= max) throw new HttpError(402, `Tu as utilisé tes ${max} vidéos UGC du mois. Elles reviennent le 1er du mois prochain.`);
   const d = ws.profile?.onboarding_v1 ?? {};
   const c = d.conception ?? {};
+  const { contexteProjet, resumeContexte } = await import("./contexte-projet.ts");
+  const memoire = await contexteProjet(ws.id).then(resumeContexte, () => "");
   // Un message du plan d'acquisition validé (message_id) devient l'angle : la vidéo sert à tester ce message
   const g = d.growth;
   const msg = g?.valide && Array.isArray(g.messages) ? g.messages.find((m: any) => m?.id === b.message_id) : null;
@@ -77,7 +79,7 @@ LE PRODUIT
 - Formules : ${(c.formules ?? []).map((f: Record<string, unknown>) => `${f.nom} ${f.prix} €/mois`).join(", ")}
 ${d.offre ? `- L'offre du membre, avec ses mots (PRIORITAIRE sur tout le reste) : ${String(d.offre).slice(0, 1200)}
 ` : ""}${angle ? `- Angle imposé par le membre : ${angle}
-` : ""}${pubs.length ? `\nPUBS QUI TOURNENT DEPUIS LONGTEMPS DANS CE MARCHÉ (donc rentables) — reprends leurs ANGLES et leurs leviers, jamais leurs phrases ni leurs marques : ${pubs.join(" | ")}\n` : ""}${accroches.length ? `\nAccroches déjà utilisées par ce membre (change de format et d'angle) : ${accroches.join(" | ")}\n` : ""}
+` : ""}${memoire ? `\n${memoire}\n` : ""}${pubs.length ? `\nPUBS QUI TOURNENT DEPUIS LONGTEMPS DANS CE MARCHÉ (donc rentables) — reprends leurs ANGLES et leurs leviers, jamais leurs phrases ni leurs marques : ${pubs.join(" | ")}\n` : ""}${accroches.length ? `\nAccroches déjà utilisées par ce membre (change de format et d'angle) : ${accroches.join(" | ")}\n` : ""}
 Rends un objet JSON :
 - titre : 4 à 7 mots pour retrouver la vidéo
 - angle : l'angle en une phrase
