@@ -4,6 +4,7 @@ import { IA_CONSTRUCTION } from "../lib/construireV1.js";
 import { copierEtOuvrir, demandeAdapterPub, joursDiffusion } from "../lib/presse.js";
 import CompanyLogo from "./CompanyLogo";
 import QuotaBingoo, { actualiserQuotas } from "./QuotaBingoo";
+import BibliothequesPubs from "./BibliothequesPubs.jsx";
 import { ExplorerHeader, EXPLORER_GRID } from "./ExplorerWorkspace";
 import { fn, supabase } from "../lib/supabase";
 import { estAnglais, lireCartesDecouverte, normaliserBrouillon, preparerProjet } from "../lib/onboardingV1";
@@ -47,6 +48,21 @@ function Carte({ c, favori, onFavori, onFiche, onCreer, busy }) {
       <div className="mt-auto grid gap-2 pt-2">{c.verifie !== false ? <button type="button" onClick={() => onCreer(c)} disabled={busy} className={primary}>Créer le mien <ArrowRight size={16}/></button> : <p className="rounded-xl bg-[#F4F6FA] px-3 py-2 text-center text-xs text-[#52647B]">« Créer le mien » : réservé aux revenus vérifiés</p>}<button type="button" onClick={() => onFiche(c)} className={outline}>Voir la fiche</button></div>
     </div>
   </article>;
+}
+
+// En attendant les pubs relevées par Bingoo : les pubs en cours de n'importe quel SaaS (celui du projet d'abord),
+// ouvertes dans les bibliothèques publiques de Meta, TikTok et Google
+function PubsEnDirect({ draft }) {
+  const insp = normaliserBrouillon(draft).inspiration;
+  const [nom, setNom] = useState(insp?.nom ?? ""), [domaine, setDomaine] = useState(insp?.domaine ?? "");
+  return <div className="space-y-3 rounded-2xl border border-[#DFE8F3] bg-white p-5">
+    <p className="text-sm text-[#26476F]">Bingoo commence tout juste à relever les publicités des SaaS. En attendant, ouvre les pubs en cours d’un SaaS dans les bibliothèques publiques des réseaux.</p>
+    <div className="flex flex-wrap gap-2">
+      <input aria-label="Nom du SaaS" className="min-w-[180px] flex-1 rounded-xl border border-[#D5E3F2] px-3 py-2 text-sm" placeholder="Nom du SaaS (ex. Postiz)" value={nom} onChange={(e) => { setNom(e.target.value); setDomaine(""); }}/>
+      <input aria-label="Site du SaaS" className="min-w-[160px] flex-1 rounded-xl border border-[#D5E3F2] px-3 py-2 text-sm" placeholder="Son site (ex. postiz.com)" value={domaine} onChange={(e) => setDomaine(e.target.value)}/>
+    </div>
+    {(nom.trim() || domaine.trim()) && <BibliothequesPubs saas={{ nom: nom.trim(), domaine: domaine.trim() }}/>}
+  </div>;
 }
 
 // Une publicité Meta d'un SaaS qui marche : la durée de diffusion est le seul indice public de rentabilité
@@ -157,7 +173,8 @@ function Fiche({ c, ws, onClose, onCreer, busy, projet }) {
       </>}
 
       {vue === "pubs" && !charge && pubs && (pubs.length ? <div className="mt-2 space-y-3">{pubs.map((p) => <CartePub key={p.ext_id} p={p} projet={projet}/>)}</div>
-        : <p className="mt-3 rounded-xl bg-[#F4F6FA] p-4 text-sm text-[#52647B]">Aucune publicité relevée pour ce SaaS pour l’instant. Bingoo lit la bibliothèque publicitaire de Meta (pubs diffusées dans l’Union européenne) : les autres réseaux ne sont pas encore couverts.</p>)}
+        : <p className="mt-3 rounded-xl bg-[#F4F6FA] p-4 text-sm text-[#52647B]">Bingoo n’a pas encore relevé de publicité de ce SaaS. En attendant, ouvre ses pubs en cours ci-dessous.</p>)}
+      {vue === "pubs" && !charge && <div className="mt-3"><BibliothequesPubs saas={c}/></div>}
 
       <button className={primary + " mt-5 w-full"} disabled={busy || nonVerifie} title={nonVerifie ? "Réservé aux SaaS aux revenus vérifiés" : undefined} onClick={() => onCreer(f)}>Créer le mien <ArrowRight size={16}/></button>
     </section>
@@ -248,7 +265,7 @@ export default function ExplorerPro({ ws, userId, draft: initial, onCreate }) {
       <div className="flex flex-wrap items-center gap-2"><select aria-label="Secteur des publicités" className={select} value={pubsCat} onChange={(e) => { setPubsPage(0); setPubsCat(e.target.value); }}><option value="">Tous les secteurs</option>{categories.map((x) => <option key={x} value={x}>{x}</option>)}</select>{pubs?.total > 0 && <span className="text-sm text-[#52647B]">{montant(pubs.total)} publicités relevées</span>}</div>
       {pubs === null ? <div role="status" aria-label="Chargement" className={EXPLORER_GRID}>{Array.from({ length: 3 }, (_, i) => <div key={i} className="h-64 animate-pulse rounded-2xl bg-[#E4EBF5]"/>)}</div>
         : pubs.erreur ? <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{pubs.erreur}</p>
-        : !pubs.liste.length ? <div className="rounded-2xl border border-[#DFE8F3] bg-white p-5 text-sm text-[#52647B]">{pubs.total > 0 ? "Tu as utilisé les publicités de ton offre ce mois-ci (ou les 5 de ces SaaS) : elles reviennent le 1er du mois prochain." : "Les publicités arrivent : Bingoo relit chaque jour la bibliothèque publicitaire de Meta. Reviens bientôt, ou change de secteur."}</div>
+        : !pubs.liste.length ? (pubs.total > 0 ? <div className="rounded-2xl border border-[#DFE8F3] bg-white p-5 text-sm text-[#52647B]">Tu as utilisé les publicités de ton offre ce mois-ci (ou les 5 de ces SaaS) : elles reviennent le 1er du mois prochain.</div> : <PubsEnDirect draft={draft}/>)
         : <div className={EXPLORER_GRID}>{pubs.liste.map((p) => <CartePub key={p.ext_id} p={p} projet={draft.projectName} avecSaas/>)}</div>}
       {pubs?.total > 12 && <div className="flex items-center justify-center gap-3"><button className={outline} disabled={pubsPage === 0} onClick={() => setPubsPage((p) => p - 1)} aria-label="Page précédente"><ChevronLeft size={16}/></button><span className="text-sm text-[#52647B]">Page {pubsPage + 1} sur {montant(Math.ceil(pubs.total / 12))}</span><button className={outline} disabled={(pubsPage + 1) * 12 >= pubs.total} onClick={() => setPubsPage((p) => p + 1)} aria-label="Page suivante"><ChevronRight size={16}/></button></div>}
     </section>}

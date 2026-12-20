@@ -77,6 +77,9 @@ async function relanceTroisJours() {
   for (const x of (apps ?? []) as any[]) {
     const { count } = await admin.from("activity").select("id", { count: "exact", head: true }).eq("workspace_id", x.workspace_id).gte("created_at", new Date(Date.now() - 2 * 864e5).toISOString());
     if (count) continue;
+    // Comptes V1 : leurs relances sont dans createur-alertes.ts (relancesV1), avec le bon parcours
+    const { data: gen } = await admin.from("workspaces").select("bingoo_generation").eq("id", x.workspace_id).maybeSingle();
+    if ((gen as any)?.bingoo_generation === "v1") continue;
     const { data: m } = await admin.from("members").select("email").eq("workspace_id", x.workspace_id).eq("role", "owner").limit(1).maybeSingle();
     if (!m?.email || /@(demo\.local|maisonravita\.fr)$/.test(m.email)) continue;
     const nom = x.nom ?? "Ton projet";
@@ -2149,6 +2152,8 @@ JSON : { "titre": "ce que le client taperait dans Google, 70 caractères au plus
     if (b.mails !== false) { const { appMailsCron } = await import("../_shared/app-mails.ts"); out.mails = await appMailsCron().catch((e) => ({ erreur: String(e?.message ?? e) })); }
     // 3 jours après la construction, si le créateur n'est pas revenu sur Bingoo! : un e-mail avec son lien (une seule fois par projet)
     if (b.relance3j !== false) out.relance3j = await relanceTroisJours().catch((e) => ({ erreur: String(e?.message ?? e) }));
+    // V1 : relance de ceux qui ont préparé leur projet sans construire (J+1) et de ceux dont le SaaS construit n'est pas en ligne (J+3)
+    if (b.relancesV1 !== false) { const { relancesV1 } = await import("../_shared/createur-alertes.ts"); out.relancesV1 = await relancesV1().catch((e) => ({ erreur: String(e?.message ?? e) })); }
     if (b.createurs !== false && new Date().getUTCHours() === 2 || b.createurs === true) { const { appsCreateursCron } = await import("../_shared/app-owner.ts"); out.createurs = await appsCreateursCron().catch((e) => ({ erreur: String(e?.message ?? e) })); const { appsAbCron } = await import("../_shared/app-owner.ts"); out.ab = await appsAbCron().catch((e) => ({ erreur: String(e?.message ?? e) })); }
     if (b.jumeau !== false) {
       const { appJumeau } = await import("../_shared/app-owner.ts");
