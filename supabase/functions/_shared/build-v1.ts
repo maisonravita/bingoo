@@ -28,7 +28,7 @@ async function consigne(wsId: string) {
 Règles propres à Bingoo Build :
 - Tu ne poses AUCUNE question : le membre n'est pas là. Quand une décision manque, prends la plus raisonnable pour sa clientèle et note-la avec noter_decision.
 - La conception du dossier est validée par le membre : construis-la telle quelle (collections, écrans, pages publiques, formules), sans en retirer.
-- Écris chaque écran et chaque page publique avec ecrire_ecran jusqu'à la mise en ligne, avec le même soin qu'un produit vendu : chaque bouton fait quelque chose de réel.
+- Écris chaque écran et chaque page publique avec ecrire_ecran jusqu'à la mise en ligne, avec le même soin qu'un produit vendu : chaque bouton fait quelque chose de réel. Regroupe deux ou trois écrans indépendants dans un même tour d’outils lorsqu’ils tiennent dans la réponse ; ne fais pas de tour de commentaire entre deux écritures. Consulte voir_saas quand il manque une information ou pour vérifier le résultat final.
 - Si ecrire_ecran renvoie une erreur, corrige et renvoie l'écran. Ne t'arrête que quand le SaaS est en ligne (ou si c'est techniquement impossible : dis pourquoi en une phrase).
 - À la fin, résume en 3 phrases simples, en français, ce qui a été construit. Jamais le nom ni les textes du produit d'origine.
 
@@ -91,7 +91,13 @@ ${liste.map((f) => `- ${f.chemin} (${f.contenu.length} caractères)`).join("\n")
     const { count } = await admin.from("saas_apps").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).gte("at", debut.toISOString());
     if (max && (count ?? 0) >= max) throw new HttpError(402, `Ton offre comprend ${max} constructions complètes par mois et elles sont utilisées : fais évoluer ton SaaS avec une correction, ou attends le 1er du mois.`);
   }
+  // Précharge le dossier avec le même outil : un tour IA de moins, sans retirer une donnée.
   const messages: Msg[] = [{ role: "user", content: contenu }];
+  if (!correction && !importId && dossier) {
+    const resultat = await appelerConstruire(ws.id,"ouvrir_dossier",{dossier_id:dossier});
+    const outilId = "toolu_bingoo_dossier_initial";
+    messages.push({role:"assistant",content:[{type:"tool_use",id:outilId,name:"ouvrir_dossier",input:{dossier_id:dossier}}]}, {role:"user",content:[{type:"tool_result",tool_use_id:outilId,content:JSON.stringify(resultat??null).slice(0,20000)}]});
+  }
   const { data: job, error } = await admin.from("build_v1_jobs").insert({ workspace_id: ws.id, dossier_id: dossier, import_id: importId, messages, etape: importId ? "Lecture de ton projet importé" : correction ? "Correction de ton SaaS" : "Lecture de ta conception" }).select("id").single();
   // Deux lancements simultanés (paiement, bureau, minute) : la base n'accepte qu'une construction en cours par espace
   if (error?.code === "23505") { const { data: deja } = await admin.from("build_v1_jobs").select("id").eq("workspace_id", ws.id).eq("statut", "en_cours").maybeSingle(); if (deja) return { id: deja.id, deja: true }; }

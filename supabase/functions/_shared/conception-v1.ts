@@ -211,7 +211,7 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
     }
     const [{ data: saas }, { data: dec }, fiche] = await Promise.all([
       domaine ? admin.from("saas").select("nom, domaine, categorie, cible, description, formules, prix_entree_eur, micro, niche").eq("domaine", domaine).maybeSingle() : Promise.resolve({ data: null }),
-      domaine ? admin.from("saas_decortique").select("statut, resultat, rea, essais, at").eq("domaine", domaine).maybeSingle() : Promise.resolve({ data: null }),
+      domaine ? admin.from("saas_decortique").select("statut, resultat, rea, essais, at, erreur").eq("domaine", domaine).maybeSingle() : Promise.resolve({ data: null }),
       // Comment l'original trouve ses clients (canaux relevés) : dans la conception, le dossier et le plan d'acquisition
       domaine ? admin.rpc("explorer_fiche_v2", { d: domaine }).then((x) => x.data as any, () => null) : Promise.resolve(null),
     ]);
@@ -222,7 +222,15 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
     if (regimeV1(ws) === "build" && domaine && !r) {
       const st = (dec as any)?.statut as string | undefined;
       const coince = st === "en_cours" && Date.now() - new Date((dec as any)?.at ?? 0).getTime() > 60 * 60e3;
-      if (!dec) await admin.from("saas_decortique").upsert({ domaine, statut: "attente", essais: 0, at: new Date().toISOString(), demande_par: ws.id, erreur: null }, { onConflict: "domaine" });
+      if (!dec) await admin.from("saas_decortique").upsert({ domaine, statut: "attente", essais: 0, at: new Date().toISOString(), demande_par: ws.id, erreur: null }, { onConflict: "domaine", ignoreDuplicates: true });
+      // Relevé immédiat par lot de pages publiques. Pour les sites JS, REA prend le relais.
+      if (!dec || st === "attente") {
+        const { releveRapide, HTML_ATTENTE_REA } = await import("./decortiquer.ts");
+        if ((dec as any)?.erreur !== HTML_ATTENTE_REA) {
+          const rapide = await releveRapide(domaine, ws.id);
+          if (rapide) return { conception: null, dossier_id: null, analyse: { statut:"analyse", pages:0, nom:court((saas as any)?.nom,60)||domaine } };
+        }
+      }
       else if (st === "analyse") {
         // Pages relevées : la synthèse se fait tout de suite (l'IA lit chaque page)
         try { const { synthese } = await import("./decortiquer.ts"); r = await synthese(domaine); } catch (e) { console.warn("synthèse de l'analyse :", (e as Error)?.message); }
@@ -265,6 +273,8 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
     const profil = { ...(ws.profile as any), onboarding_v1: { ...d, conception } };
     const { error } = await admin.from("workspaces").update({ profile: profil }).eq("id", ws.id);
     if (error) throw new HttpError(503, "Ta conception n'a pas pu être enregistrée. Réessaie.");
+    // Le même workspace est réutilisé par lancerBuild après la conception automatique.
+    (ws as any).profile = profil;
   }
 
   // Le dossier partagé avec l'IA du membre reflète toujours la dernière conception
