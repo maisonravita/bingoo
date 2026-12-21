@@ -126,6 +126,7 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
   const [test, setTest] = useState(null);
   // Étape 3 : le dossier partagé avec l'IA, puis la demande à lui envoyer
   const [dossierId, setDossierId] = useState(null), [erreurDossier, setErreurDossier] = useState(""), [envoye, setEnvoye] = useState(null);
+  const [analyse, setAnalyse] = useState(null);
   const [conception, setConception] = useState(draft.conception ?? null), [busyConception, setBusyConception] = useState(false);
   const [secours, setSecours] = useState(false), [copieSecours, setCopieSecours] = useState(false);
   // Étape 4 : les SaaS construits par l'IA du membre, hébergés par Bingoo
@@ -160,12 +161,15 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
     setBusyConception(true); setErreurDossier("");
     try {
       const r = await fn("v/conception-v1", { workspace_id: workspaceId, refaire });
+      setAnalyse(r?.analyse ?? null);
       setConception(r?.conception ?? null); setDossierId(r?.dossier_id ?? null);
     } catch (e) { setErreurDossier(e?.message || "Ta conception n'a pas pu être préparée. Recharge la page pour réessayer."); }
     finally { setBusyConception(false); }
   }, [workspaceId]);
 
   useEffect(() => { chargerCles(); chargerSaas(); preparerDossier(); }, [chargerCles, chargerSaas, preparerDossier]);
+  // Bingoo Build : tant que l'original est analysé page par page, on revient voir toutes les 20 s
+  useEffect(() => { if (!analyse) return; const t = setInterval(() => { if (!document.hidden) preparerDossier(); }, 20000); return () => clearInterval(t); }, [analyse, preparerDossier]);
   // Le SaaS se construit dans l'IA du membre : on rafraîchit son état toutes les 20 s
   // Onglet caché : pas de relecture (aucun trafic tant que le membre n'est pas sur la page)
   useEffect(() => { const t = setInterval(() => { if (!document.hidden) chargerSaas(); }, 20000); return () => clearInterval(t); }, [chargerSaas]);
@@ -286,9 +290,15 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
         </div>
         {erreurOffre && <Message ok={false}>{erreurOffre}</Message>}
       </div>
-      {busyConception && !conception && <p className="flex items-center gap-2 text-[15px] text-[#52647B]"><Loader2 size={17} className="animate-spin"/> Bingoo conçoit ton SaaS…</p>}
+      {analyse && !conception && <div className="rounded-2xl border border-[#BFD6F6] bg-[#F5F9FF] p-4 sm:p-5">
+        <p className="flex items-center gap-2 text-[16px] font-bold text-[#10243E]"><Loader2 size={18} className="animate-spin text-[#1765E8]"/> Bingoo analyse {analyse.nom} page par page</p>
+        <p className="mt-1 text-[14px] leading-relaxed text-[#52647B]">{analyse.pages ? `${analyse.pages} pages lues. ` : ""}Bingoo lit l'accueil, les tarifs, les fonctionnalités, la documentation et l'aide, puis repère ce qu'il fait et ce qu'il fait mal. Ta conception part de cette analyse, pas d'un modèle type. Compte quelques minutes : cette page se met à jour toute seule.</p>
+      </div>}
+      {busyConception && !conception && !analyse && <p className="flex items-center gap-2 text-[15px] text-[#52647B]"><Loader2 size={17} className="animate-spin"/> Bingoo conçoit ton SaaS…</p>}
       {conception && build && conception.source !== "ia" && <p className="mb-3 rounded-xl border border-[#F3D19C] bg-[#FFF8EC] px-4 py-3 text-[14px] leading-relaxed text-[#7A4B00]"><strong>Conception provisoire :</strong> elle part d'un modèle type, pas encore de l'original. Bingoo la refait automatiquement avant de construire.</p>}
       {conception && <div className="grid gap-3 md:grid-cols-2">
+        {conception.lecture?.pages?.length > 0 && <Bloc titre={`Ce que Bingoo a lu chez ${dossier.inspiration?.nom ?? "l'original"} (${conception.lecture.pages.length} pages)`} items={conception.lecture.pages.map((x) => `${x.role ? x.role.charAt(0).toUpperCase() + x.role.slice(1) + " : " : ""}${x.apprend || x.url}`)}/>}
+        {conception.lecture?.points_faibles?.length > 0 && <Bloc titre="Ses points faibles, que ton SaaS corrige" items={conception.lecture.points_faibles}/>}
         {conception.correspondance?.length > 0 && <Bloc titre={`Fidèle à ${dossier.inspiration?.nom ?? "l'original"}`} items={conception.correspondance.map((l) => `${l.original} → ${l.chez_nous}`)}/>}
         <Bloc titre="Qui paie" texte={conception.qui_paie}/>
         <Bloc titre="Formules" items={conception.formules.map((f) => `${f.nom} · ${fr(f.prix)} €/mois — ${f.pour}`)}/>

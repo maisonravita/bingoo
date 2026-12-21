@@ -76,6 +76,7 @@ ${liste.map((f) => `- ${f.chemin} (${f.contenu.length} caractères)`).join("\n")
       const { regimeV1 } = await import("./bingoo-v1-access.mjs");
       const regime = regimeV1(ws);
       const prete = await conceptionV1(ws);
+      if (prete.analyse) throw new HttpError(409, `Bingoo analyse encore ${prete.analyse.nom} page par page (${prete.analyse.pages ? prete.analyse.pages + " pages lues" : "quelques minutes"}) : la construction démarrera sur cette analyse. Rien n'a été facturé.`);
       if (conceptionAReprendre(prete.conception, regime)) throw new HttpError(409, "Bingoo n'a pas réussi à concevoir un SaaS fidèle à l'original : rien n'a été construit ni facturé. Clique « Proposer une autre conception » à l'étape 1, puis relance.");
       dossier = prete.dossier_id;
     }

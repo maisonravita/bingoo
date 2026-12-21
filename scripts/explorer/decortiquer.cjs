@@ -50,8 +50,18 @@ async function pagesProduit(t, origine) {
   const exclus = /login|signin|sign-in|connexion|account|compte|legal|privacy|terms|cgu|cgv|cookie|blog\/|careers|jobs|press|status\.|mailto:/i;
   const pages = liens.filter((u) => { try { const x = new URL(u); return x.origin === origine && bons.test(x.pathname) && !exclus.test(u); } catch { return false; } })
     .map((u) => { const x = new URL(u); return x.origin + x.pathname; });
-  const priorite = (u) => /pric|tarif/.test(new URL(u).pathname) ? 1 : 0;
-  return [...new Set(pages)].sort((a, b) => priorite(b) - priorite(a)).slice(0, 6);
+  const priorite = (u) => /pric|tarif/.test(new URL(u).pathname) ? 2 : /feature|fonctionnal|product|produit|docs?\b|help|aide|guide/.test(new URL(u).pathname) ? 1 : 0;
+  return [...new Set(pages)].sort((a, b) => priorite(b) - priorite(a)).slice(0, 12);
+}
+
+// Analyse page par page : depuis les pages fonctionnalités, documentation et aide, on descend d'un niveau
+// (ces sous-pages décrivent les écrans et les réglages du logiciel, invisibles depuis l'accueil). 20 pages au plus.
+const PAGES_MAX = Number(process.env.PAGES_MAX || 20);
+async function sousPages(t, origine, dejaVues) {
+  const liens = (await evalue(t, `[...new Set([...document.querySelectorAll('main a[href], article a[href], nav a[href], aside a[href]')].map(a => a.href))]`)) ?? [];
+  const exclus = /login|signin|sign-in|connexion|account|compte|legal|privacy|terms|cgu|cgv|cookie|careers|jobs|press|status\.|mailto:|#|\.(png|jpe?g|pdf|zip|svg)$/i;
+  return [...new Set(liens.filter((u) => { try { const x = new URL(u); return x.origin === origine && !exclus.test(u) && x.pathname.split("/").filter(Boolean).length >= 2; } catch { return false; } })
+    .map((u) => { const x = new URL(u); return x.origin + x.pathname; }))].filter((u) => !dejaVues.has(u)).slice(0, 8);
 }
 
 async function analyserPage(t, url) {
@@ -82,7 +92,7 @@ async function analyserPage(t, url) {
     const [tache] = await q(`with suivant as (
       select d.domaine from public.saas_decortique d
       where (d.statut = 'attente' or (d.statut = 'en_cours' and d.at < now() - interval '12 minutes')) and d.essais < 3
-      order by exists (
+      order by d.demande_par is not null desc, exists (
         select 1 from public.saas_projets p join public.saas s on s.id = p.saas_id
         where s.domaine = d.domaine and p.statut = 'attente_analyse'
       ) desc, d.at
@@ -101,13 +111,19 @@ async function analyserPage(t, url) {
       const origine = new URL(accueil).origin;
       const autres = await pagesProduit(t, origine);
       const pages = [await analyserPage(t, accueil)];
-      for (const u of autres) {
+      const file = [...autres], vues = new Set([accueil, ...autres]);
+      while (file.length && pages.length < PAGES_MAX) {
         if (Date.now() > FIN) break;
+        const u = file.shift();
         try {
           await ouvrir(t, u);
           const cible = await evalue(t, "location.href");
           if (cible && new URL(cible).origin === origine && !pages.some((p) => p.url === cible)) {
             pages.push(await analyserPage(t, cible));
+            // Un niveau plus bas, seulement depuis les pages qui décrivent le produit
+            if (/feature|fonctionnal|product|produit|docs?\b|help|aide|guide|how-it-works/i.test(new URL(cible).pathname) && autres.includes(u)) {
+              for (const v of await sousPages(t, origine, vues)) { vues.add(v); file.push(v); }
+            }
           }
         } catch (e) {
           console.log("  page ignorée :", court(e));
