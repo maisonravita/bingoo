@@ -25,3 +25,9 @@ assert.equal(cas({ app: { statut: "pret", public: true, encaisse: true }, plan_v
 for (const x of [{ projet: false }, {}, { app: { statut: "pret", a_valider: true } }]) assert.equal(typeof cas(x).action.titre, "string");
 assert.equal(cas({ auto: { etat: "erreur", erreur: "Plafond atteint" } }).action.texte, "Plafond atteint");
 console.log("etape-projet : ok");
+
+const prive={statut:"pret",public:false,a_valider:true};
+assert.equal(cas({app:{...prive,qualite:"a_corriger"}}).action.titre,"Corrige les défauts de Temera");
+assert.doesNotMatch(cas({app:{...prive,qualite:"attente"}}).action.texte,/testé par/);
+assert.equal(cas({app:{statut:"pret",public:true,encaisse:true},plan_valide:true,videos:0,auto:{etat:"rendus"}}).action.enCours,true);
+assert.match(cas({regime:"free"}).action.texte,/Premium/);

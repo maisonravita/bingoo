@@ -1959,7 +1959,10 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
         admin.from("saas_apps").select("spec, brouillon, paiement, version").eq("id", app.id).single(),
         admin.from("saas_app_diagnostics").select("id, obstacle, recommandation, action, avant, applique_at").eq("app_id", app.id).order("applique_at", { ascending: false }).limit(10),
       ]);
-      const g = (ws.profile as any)?.onboarding_v1?.growth;
+      const { projetActif } = await import("../_shared/projet-actif.mjs");
+      const draft = (ws.profile as any)?.onboarding_v1 ?? {};
+      const actif = await projetActif(admin, ws.id, draft);
+      const g = actif.app?.id === app.id ? draft.growth : null;
       const sp = (a2 as any)?.spec ?? {};
       const d = diagnostiquer({ semaines: (c as any).semaines ?? [], messages: g?.valide ? g.messages ?? [] : [], calendrier: [], stripe: !!(a2 as any)?.paiement?.actif,
         essai: Number((a2 as any)?.paiement?.essai_jours ?? 14), slogan: sp.page?.sections?.[0]?.titre ?? sp.slogan ?? "", deja: hist ?? [] });

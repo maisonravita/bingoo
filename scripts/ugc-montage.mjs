@@ -26,7 +26,7 @@ async function cleService() {
 
 const videos = await q(`select v.id, v.workspace_id, v.video_url, v.script->'plans' as plans, a.spec, a.slug
   from ugc_videos v
-  join lateral (select spec, slug from saas_apps where workspace_id = v.workspace_id and statut = 'pret' and spec ? 'ecrans' order by maj desc limit 1) a on true
+  join lateral (select spec, slug from saas_apps where workspace_id = v.workspace_id and id::text = v.script->>'projet_app_id' and statut = 'pret' and spec ? 'ecrans' limit 1) a on true
   where v.statut = 'pret' and v.video_url is not null and v.montage_url is null
   ${VIDEO ? `and v.id = ${lit(VIDEO)}` : "and v.montage_erreur is null"}
   order by v.maj desc limit ${MAX}`);

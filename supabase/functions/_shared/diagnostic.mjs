@@ -29,16 +29,20 @@ export function diagnostiquer({ semaines = [], messages = [], calendrier = [], s
     return { obstacle: "paiement", titre: "Des inscrits, mais aucun ne paie", constat, recommandation: essai < 30 && !essaye("essai_30") ? `Allonge l'essai gratuit de ${essai} à 30 jours pour laisser à tes inscrits le temps d'adopter ton SaaS, et écris à 3 inscrits pour leur demander ce qui les retient.` : "Écris à 5 inscrits pour comprendre ce qui les retient, puis teste un prix d'entrée plus bas pendant 2 semaines.",
       action: essai < 30 && !essaye("essai_30") ? { id: "essai_30", type: "essai", jours: 30, libelle: "Passer l'essai à 30 jours" } : { id: "prix", type: "aller", onglet: "prix", libelle: "Revoir mes prix" }, mesures };
   }
+  if (p === 0) return { obstacle:"donnees_insuffisantes", titre:"Pas encore assez de résultats pour conclure", constat, recommandation:"Continue à tester ton offre et recueille les retours des inscrits avant d'accélérer.", action:{id:"observer",type:"suivre",libelle:"Continuer à mesurer"}, mesures };
   return { obstacle: "croissance", titre: "Ça avance : double sur ce qui marche", constat, recommandation: "Garde le message et le canal qui t'ont amené le plus d'inscrits, et refais 5 vidéos UGC sur cet angle cette semaine.", action: { id: "doubler", type: "suivre", libelle: "C'est noté" }, mesures };
 }
 
-/** Mesure avant / après une action appliquée : les 2 semaines avant contre les semaines écoulées depuis */
-export function mesurerEffet(semaines, applique_at) {
-  const t = Date.parse(applique_at ?? ""); if (!t) return null;
-  const fin = (w) => Date.parse(w.debut) + 7 * 864e5;
-  const avant = semaines.filter((w) => fin(w) <= t).slice(-2);
-  const apres = semaines.filter((w) => fin(w) > t + 3 * 864e5);
-  const somme = (xs) => ({ visiteurs: xs.reduce((a, w) => a + w.visiteurs, 0), inscriptions: xs.reduce((a, w) => a + w.inscriptions, 0), paiements: xs.reduce((a, w) => a + w.paiements, 0) });
-  const a = somme(avant), b = somme(apres);
-  return { avant: { ...a, conversion: pct(a.inscriptions, a.visiteurs) }, apres: { ...b, conversion: pct(b.inscriptions, b.visiteurs) }, semaines_apres: apres.length };
+/** Compare deux semaines complètes par côté, sans la semaine de l'intervention. */
+export function mesurerEffet(semaines, applique_at, maintenant = new Date().toISOString()) {
+  const t=Date.parse(applique_at??""); const n=Date.parse(maintenant);
+  if (!Number.isFinite(t) || !Number.isFinite(n)) return null;
+  const jour=864e5, debut=w=>Date.parse(w.debut), fin=w=>debut(w)+7*jour;
+  const valides=[...new Map(semaines.filter(w=>Number.isFinite(debut(w)) && fin(w)<=n).map(w=>[debut(w),w])).values()].sort((a,b)=>debut(a)-debut(b));
+  const avant=valides.filter(w=>fin(w)<=t).slice(-2), apres=valides.filter(w=>debut(w)>=t).slice(0,2);
+  const somme=xs=>({visiteurs:xs.reduce((a,w)=>a+Number(w.visiteurs??0),0),inscriptions:xs.reduce((a,w)=>a+Number(w.inscriptions??0),0),paiements:xs.reduce((a,w)=>a+Number(w.paiements??0),0)});
+  const a=somme(avant), b=somme(apres);
+  const complet=avant.length===2 && apres.length===2 && debut(avant[1])-debut(avant[0])===7*jour && debut(apres[1])-debut(apres[0])===7*jour;
+  const statut=!complet?"en_attente":a.visiteurs<50||b.visiteurs<50?"non_concluant":"observe";
+  return {avant:{...a,conversion:pct(a.inscriptions,a.visiteurs)},apres:{...b,conversion:pct(b.inscriptions,b.visiteurs)},semaines_apres:apres.length,statut};
 }

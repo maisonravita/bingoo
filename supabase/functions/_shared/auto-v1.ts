@@ -11,6 +11,9 @@ const VIDEOS_LANCEMENT = 2;
 async function noter(ws: Workspace, auto: Auto) {
   const { data: frais } = await admin.from("workspaces").select("profile").eq("id", ws.id).single();
   const p = ((frais as any)?.profile ?? {}) as any;
+  const initial = (ws.profile as any)?.onboarding_v1 ?? {};
+  const courant = p.onboarding_v1 ?? {};
+  if (String(initial.inspiration?.domaine ?? "") !== String(courant.inspiration?.domaine ?? "") || String(initial.idea ?? "") !== String(courant.idea ?? "") || initial.auto?.demande !== courant.auto?.demande) throw new Error("Le projet actif a changé : reprise au prochain passage.");
   const profil = { ...p, onboarding_v1: { ...(p.onboarding_v1 ?? {}), auto: { ...(p.onboarding_v1?.auto ?? {}), ...auto, maj: new Date().toISOString() } } };
   await admin.from("workspaces").update({ profile: profil }).eq("id", ws.id);
   (ws as any).profile = profil;
@@ -24,9 +27,10 @@ export async function demarrerAuto(ws: Workspace): Promise<string> {
   if (regimeV1(ws) !== "build") return "hors_offre";
   if (!(d.inspiration || d.idea)) { await noter(ws, { etat: "projet_a_choisir" }); return "projet_a_choisir"; }
 
-  const { data: job } = await admin.from("build_v1_jobs").select("statut, app_id").eq("workspace_id", ws.id).order("cree", { ascending: false }).limit(1).maybeSingle();
+  const { projetActif } = await import("./projet-actif.mjs");
+  const { job, app } = await projetActif(admin, ws.id, d);
   // 1. Construction : jamais deux fois (une construction existe déjà, quelle que soit son issue)
-  if (!job) {
+  if (!job && !app) {
     const { conceptionV1 } = await import("./conception-v1.ts");
     const res = await conceptionV1(ws);
     if (res.analyse) { await noter(ws, { etat: "analyse" }); return "analyse"; }
@@ -42,8 +46,8 @@ export async function demarrerAuto(ws: Workspace): Promise<string> {
       return "erreur";
     }
   }
-  if ((job as any).statut === "en_cours") { if (auto.etat !== "construction") await noter(ws, { etat: "construction" }); return "construction"; }
-  if ((job as any).statut !== "fini") { await noter(ws, { etat: "erreur", erreur: "La construction s'est arrêtée : relance-la depuis Mon bureau." }); return "erreur"; }
+  if (job?.statut === "en_cours" || app?.statut === "en_cours") { if (auto.etat !== "construction") await noter(ws, { etat: "construction" }); return "construction"; }
+  if ((job && job.statut !== "fini") || app?.statut !== "pret") { await noter(ws, { etat: "erreur", erreur: "La construction s'est arrêtée : relance-la depuis Mon bureau." }); return "erreur"; }
 
   // 2. Deux vidéos UGC de lancement, écrites sur le SaaS réellement construit (ses écrans), une seule fois
   const faites = auto.videos ?? [];

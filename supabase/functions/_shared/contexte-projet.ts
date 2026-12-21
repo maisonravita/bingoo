@@ -2,6 +2,7 @@
 // Un seul endroit assemble ce que Bingoo sait du projet du membre (conception, offre, score, plan validé, décisions,
 // résultats et ce qui a déjà été essayé) ; la construction, le Studio UGC et le diagnostic lisent le même contexte.
 import { admin } from "./core.ts";
+import { projetActif } from "./projet-actif.mjs";
 
 const court = (v: unknown, n: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 
@@ -9,10 +10,7 @@ export async function contexteProjet(wsId: string) {
   const { data: w } = await admin.from("workspaces").select("profile").eq("id", wsId).maybeSingle();
   const d = (w as any)?.profile?.onboarding_v1 ?? {};
   const c = d.conception ?? {};
-  const [{ data: dossier }, { data: app }] = await Promise.all([
-    admin.from("dossiers_projet").select("id").eq("workspace_id", wsId).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-    admin.from("saas_apps").select("id, statut, attente_validation, paiement").eq("workspace_id", wsId).eq("statut", "pret").order("maj", { ascending: false }).limit(1).maybeSingle(),
-  ]);
+  const { dossier, app } = await projetActif(admin, wsId, d);
   const [{ data: decisions }, { data: essais }] = await Promise.all([
     dossier ? admin.from("dossier_decisions").select("texte, created_at").eq("dossier_id", (dossier as any).id).order("created_at", { ascending: false }).limit(12) : Promise.resolve({ data: [] as any[] }),
     app ? admin.from("saas_app_diagnostics").select("obstacle, action, applique_at").eq("app_id", (app as any).id).order("applique_at", { ascending: false }).limit(6) : Promise.resolve({ data: [] as any[] }),
@@ -32,7 +30,7 @@ export async function contexteProjet(wsId: string) {
     score: o ? { global: o.global, verdict: o.verdict, conseils: o.conseils } : null,
     messages_valides: g ? g.messages.map((m: any) => `${m.angle} : ${m.texte}`) : [],
     decisions: (decisions ?? []).map((x: any) => court(x.texte, 200)),
-    etat_saas: app ? ((app as any).attente_validation ? "construit, à valider" : "en ligne") : "pas encore construit",
+    etat_saas: app ? (app.statut !== "pret" ? "construction en cours ou interrompue" : app.attente_validation || !app.public ? "construit, à valider" : "en ligne") : "pas encore construit",
     deja_essaye: (essais ?? []).map((x: any) => `${x.action?.libelle ?? x.obstacle} (${String(x.applique_at).slice(0, 10)})`),
   };
 }
