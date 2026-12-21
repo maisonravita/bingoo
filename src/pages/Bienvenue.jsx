@@ -52,7 +52,7 @@ const TITRES = {
   opportunites: ["Ta sélection", "Ta sélection d’entreprises", "Des entreprises qui gagnent déjà de l’argent. Choisis celle qui t’inspire pour créer la tienne."],
   projet: ["Ton futur business", "Ton futur business", "Même besoin, même clientèle : donne une identité à ton propre produit."],
   apercu: ["Ton aperçu", "Voici à quoi pourrait ressembler ton SaaS", "Une prévisualisation de ton futur produit, à partir de ton concept. Il n'est pas encore construit."],
-  offres: ["Ton lancement", "Débloque ton business", "Bingoo construit ton SaaS, prépare ton plan d’acquisition sur 30 jours et génère tes deux vidéos UGC de lancement après la construction."],
+  offres: ["Ton lancement", "Débloque ton business", "Ton SaaS, ta stratégie de lancement et tes vidéos. Tout dans un seul abonnement."],
 };
 function ApercuSaas({ c }) {
   const [ko,setKo]=useState(false);
@@ -125,20 +125,39 @@ function VitrinePanel({cartes}){
 function PlanCards({ onChoose, busy, selected, status, paid }) {
   return <>
     {!OFFRES_COMMERCIALES_PRETES && <p className="v1-status" role="status">{APERCU_OFFRES_TEMPORAIRE && !paid ? "Mode test gratuit : choisis n’importe quelle offre pour ouvrir ton bureau en aperçu, sans paiement. " : ""}Les nouvelles fonctionnalités et quotas ci-dessous sont prévus pour le lancement, pas encore activés.</p>}
-    <div className="v1-plans">
-      <article className="v1-plan v1-plan-pro"><div className="v1-plan-icons"><Compass size={28}/></div><h2>{OFFRE_GRATUITE.label}</h2><strong className="v1-method">{OFFRE_GRATUITE.methode}</strong><div className="v1-price"><strong>0 €</strong></div><ul>{OFFRE_GRATUITE.points.map(p => <li key={p}><Check size={17}/><span>{p}</span></li>)}</ul><p className="v1-plan-note">Ton offre actuelle</p></article>
-      {OFFRES_V1.map(offer => <article key={offer.key} className={"v1-plan " + (offer.recommended ? "v1-plan-build" : offer.key === "bingoo_studio" ? "v1-plan-studio" : "v1-plan-pro")}>
-        <div className="v1-plan-icons">{offer.recommended ? <Rocket size={31}/> : offer.key === "bingoo_studio" ? <Video size={30}/> : <Code size={28}/>} {offer.recommended && <span className="v1-plan-recommended">Recommandé</span>}</div>
-        <h2>{offer.label}</h2>
-        <strong className="v1-method">{offer.methode}</strong>
+    <div className="v1-plans v1-plans-launch">
+      <article className="v1-plan v1-plan-pro v1-free-plan">
+        <h2>{OFFRE_GRATUITE.label}</h2>
+        <div className="v1-price"><strong>0 €</strong></div>
+        <p className="v1-plan-intro">{OFFRE_GRATUITE.methode}</p>
+        <ul>{OFFRE_GRATUITE.points.map(p => <li key={p}><Check size={17}/><span>{p}</span></li>)}</ul>
+        <p className="v1-plan-note">Ton offre actuelle</p>
+      </article>
+      {OFFRES_V1.map(offer => <article key={offer.key} className="v1-plan v1-plan-build v1-premium-plan">
+        <div className="v1-premium-heading"><span className="v1-premium-icon"><Rocket size={23}/></span><h2>{offer.label}</h2></div>
         <div className="v1-price"><strong>{eur(offer.price)}</strong><small> / mois</small></div>
-        <ul>{offer.points.map(p => <li key={p}><Check size={17}/><span>{p}</span></li>)}</ul>
-        {offer.limites && <p className="v1-plan-limites">{offer.limites}</p>}
-        {!paid && <button className={offer.recommended ? "v7-primary" : "v1-outline"} onClick={() => onChoose(offer.key)} disabled={busy !== null}>{busy === offer.key ? (APERCU_OFFRES_TEMPORAIRE ? "Ouverture du bureau…" : "Vérification de l’offre…") : selected === offer.key ? "Reprendre mon choix" : offer.cta}</button>}
+        <p className="v1-plan-intro">De ton idée à ton premier lancement, sans coder.</p>
+        <section className="v1-premium-launch" aria-label="Ton kit de lancement">
+          <h3>Ton kit de lancement</h3>
+          <div className="v1-premium-benefit"><Monitor size={21}/><div><strong>Ton SaaS personnalisé</strong><small>Construit automatiquement après paiement ou avec ta propre IA.</small></div></div>
+          <div className="v1-premium-benefit"><TrendingUp size={21}/><div><strong>Ton plan d’acquisition sur 30 jours</strong><small>Pour savoir quoi faire et à qui vendre.</small></div></div>
+          <div className="v1-premium-benefit"><Video size={21}/><div><strong>2 vidéos UGC de lancement</strong><small>Générées après la construction de ton SaaS.</small></div></div>
+        </section>
+        {!paid && <button className="v7-primary v1-premium-cta" onClick={() => onChoose(offer.key)} disabled={busy !== null}>{busy === offer.key ? (APERCU_OFFRES_TEMPORAIRE ? "Ouverture du bureau…" : "Vérification de l’offre…") : selected === offer.key ? "Reprendre mon choix" : "Lancer mon business"} <ArrowRight size={18}/></button>}
+        <p className="v1-premium-cancel">Sans engagement · Résiliable à tout moment</p>
+        <section className="v1-premium-monthly">
+          <h3>Pour continuer à développer ton business</h3>
+          <ul>
+            <li><Check size={16}/> <span>Hébergement, publication et encaissement sur ton Stripe</span></li>
+            <li><Check size={16}/> <span>Explorer complet et bibliothèque de publicités</span></li>
+            <li><Check size={16}/> <span>Intelligence, Analytics et conseils de croissance</span></li>
+          </ul>
+          {offer.limites && <div className="v1-premium-limits"><strong>Limites mensuelles</strong><p>{offer.limites.replace(/^Inclus chaque mois : /, "")}</p></div>}
+        </section>
       </article>)}
     </div>
     {status && <p className="v1-status" role="status">{status}</p>}
-    <p className="v7-source-note">Sans engagement, résiliable à tout moment. Ton objectif de revenu est un cap pour orienter ton projet, pas un résultat garanti : il dépend de ton marché et de ton travail d'acquisition.</p>
+    <p className="v7-source-note">Ton objectif de revenu est un cap, pas un résultat garanti : il dépend de ton marché et de ton travail d’acquisition.</p>
   </>;
 }
 // Aperçu flouté du futur SaaS : la vraie page de présentation que Bingoo génère (même moteur que les SaaS construits),
