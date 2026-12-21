@@ -4,7 +4,7 @@ import { lireApercu, nombreClients, parcoursPour, normaliserBrouillon, requeteAp
 import { apercuOnboarding, selectionOnboarding } from "../supabase/functions/_shared/onboarding-apercu.ts";
 
 test("parcours Premium : objectif, niche, opportunité, concept, aperçu, offre ; parcours direct pour ads/concurrents", () => {
-  assert.deepEqual(parcoursPour("idee"), ["ambition","marche","opportunites","projet","apercu","offres"]);
+  assert.deepEqual(parcoursPour("idee"), ["experience","motivation","disponibilite","technique","ambition","marche","opportunites","projet","apercu","offres"]);
   assert.deepEqual(parcoursPour(""), parcoursPour("idee"));
   assert.deepEqual(parcoursPour("validation"), parcoursPour("idee"));
   assert.deepEqual(parcoursPour("concurrents"), ["intention","marche","opportunites","offres"]);
@@ -147,4 +147,19 @@ test("texte d'origine en anglais repéré, français laissé tel quel", async ()
   assert.equal(estAnglais("Tired of searching through Facebook groups?"), true);
   assert.equal(estAnglais("Personnes cherchant une villa longue durée à Bali"), false);
   assert.equal(estAnglais(""), false);
+});
+
+test("nouveau compte sans intention : envoie bien l'objectif exigé par la sélection SQL", () => {
+  const nouveau = normaliserBrouillon({goal:3000,category:"Marketing et SEO",strategy:"jeune"});
+  assert.equal(nouveau.intent,"idee");
+  assert.deepEqual(requeteApercu(nouveau,"ws"),{workspace_id:"ws",categorie:"Marketing et SEO",jeune:true,objectif:3000,revenu_min:3000});
+});
+
+test("les quatre réponses du membre survivent à la normalisation et alimentent le dossier",()=>{
+  const answers={experience:"debutant",motivation:"independance",disponibilite:"1h",technique:"aucune"};
+  const draft=normaliserBrouillon({profilEntrepreneur:answers});
+  assert.deepEqual(draft.profilEntrepreneur,answers);
+  const dossier=resumeProjet(draft);
+  for(const label of ["Première fois","Devenir indépendant","1 à 2 heures par jour","Aucune connaissance technique"]) assert.ok(dossier.includes(label));
+  assert.deepEqual(normaliserBrouillon({profilEntrepreneur:{experience:"inconnu",secret:"invalide"}}).profilEntrepreneur,{});
 });
