@@ -1,0 +1,33 @@
+name: Montage des vidéos UGC (vrais écrans)
+on:
+  workflow_dispatch:
+    inputs:
+      video: { description: "Une seule vidéo (id, facultatif)", required: false, default: "" }
+  schedule: [{ cron: "*/15 * * * *" }]
+concurrency: { group: ugc-montage, cancel-in-progress: false }
+jobs:
+  montage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Vidéos en attente ?
+        id: file
+        run: |
+          n=$(curl -s -X POST "https://api.supabase.com/v1/projects/fbsjbnnmzazylmquzryo/database/query" -H "Authorization: Bearer $TOK" -H "Content-Type: application/json" \
+            -d '{"query":"select count(*)::int as n from ugc_videos where statut = '"'"'pret'"'"' and video_url is not null and montage_url is null and montage_erreur is null"}' | grep -o '"n":[0-9]*' | cut -d: -f2)
+          echo "n=${n:-0}" >> "$GITHUB_OUTPUT"; echo "en attente : ${n:-0}"
+        env:
+          TOK: ${{ secrets.SUPABASE_ACCESS_TOKEN2 || secrets.SUPABASE_ACCESS_TOKEN }}
+      - if: ${{ steps.file.outputs.n != '0' || github.event.inputs.video != '' }}
+        run: |
+          which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          npm i --no-save --ignore-scripts esbuild@0.24.0 playwright@1.48.2 && npx playwright install --with-deps chromium
+      - if: ${{ steps.file.outputs.n != '0' || github.event.inputs.video != '' }}
+        name: Monter
+        run: node scripts/ugc-montage.mjs
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN2 || secrets.SUPABASE_ACCESS_TOKEN }}
+          VIDEO: ${{ github.event.inputs.video || '' }}

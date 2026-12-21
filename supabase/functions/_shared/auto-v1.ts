@@ -47,16 +47,22 @@ export async function demarrerAuto(ws: Workspace): Promise<string> {
 
   // 2. Deux vidéos UGC de lancement, écrites sur le SaaS réellement construit (ses écrans), une seule fois
   const faites = auto.videos ?? [];
-  if (faites.length >= VIDEOS_LANCEMENT) { await noter(ws, { etat: "fini" }); return "fini"; }
-  const { ecrireScript, rendreAvatar } = await import("./studio-ugc.ts");
+  const { ecrireScript, rendreAvatar, suivreRendus } = await import("./studio-ugc.ts");
+  if (faites.length >= VIDEOS_LANCEMENT) {
+    // Les rendus avatar se terminent chez HeyGen : on les relève ici (membre absent) ; le montage avec les vrais écrans suit (GitHub Actions)
+    await suivreRendus(ws.id).catch(() => {});
+    const { count: enRendu } = await admin.from("ugc_videos").select("id", { count: "exact", head: true }).in("id", faites).eq("statut", "rendu_en_cours");
+    if (enRendu) { if (auto.etat !== "rendus") await noter(ws, { etat: "rendus" }); return "rendus"; }
+    await noter(ws, { etat: "fini" }); return "fini";
+  }
   const angles = ["Le problème du quotidien que ton SaaS règle, montré en 30 secondes", "Avant / après : la même tâche sans et avec ton SaaS"];
   try {
     const { video } = await ecrireScript(ws, { angle: angles[faites.length] ?? angles[0] }) as any;
     const ids = [...faites, String(video.id)];
-    await noter(ws, { etat: ids.length >= VIDEOS_LANCEMENT ? "fini" : "videos", videos: ids });
+    await noter(ws, { etat: ids.length >= VIDEOS_LANCEMENT ? "rendus" : "videos", videos: ids });
     // Rendu par avatar si le service est branché ; sinon le script est prêt à tourner soi-même
     await rendreAvatar(ws.id, String(video.id)).catch((e) => console.warn("avatar lancement :", (e as Error)?.message));
-    return ids.length >= VIDEOS_LANCEMENT ? "fini" : "videos";
+    return ids.length >= VIDEOS_LANCEMENT ? "rendus" : "videos";
   } catch (e) {
     // Plafond UGC du mois atteint ou IA en pause : le lancement est terminé, les vidéos se feront depuis Studio UGC
     await noter(ws, { etat: "fini", erreur: ((e as Error)?.message ?? "").slice(0, 200) });

@@ -18,7 +18,7 @@ async function secret(nom: string) {
 
 export async function listerUgc(wsId: string) {
   const [{ data }, max, { count }, cle, { data: w }] = await Promise.all([
-    admin.from("ugc_videos").select("id, statut, script, video_url, erreur, cree, maj").eq("workspace_id", wsId).order("cree", { ascending: false }).limit(30),
+    admin.from("ugc_videos").select("id, statut, script, video_url, montage_url, montage_erreur, erreur, cree, maj").eq("workspace_id", wsId).order("cree", { ascending: false }).limit(30),
     plafondUgc(),
     admin.from("ugc_videos").select("id", { count: "exact", head: true }).eq("workspace_id", wsId).gte("cree", debutMois()),
     secret("heygen_api_key"),

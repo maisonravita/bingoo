@@ -21,8 +21,13 @@ function Script({ v, avatarDispo, avatars, onAvatar }) {
     </button>
     {ouvert && <div className="border-t border-[#EEF2F7] p-4 text-[14px] text-[#10243E]">
       {v.statut === "pret" && v.video_url && <div className="mb-4 flex flex-wrap items-end gap-4">
-        <video src={v.video_url} controls playsInline className="aspect-[9/16] w-[200px] rounded-xl bg-black"/>
-        <a href={v.video_url} download className="inline-flex items-center gap-2 rounded-xl border border-[#D5E3F2] px-4 py-2 font-semibold text-[#164781]"><Download size={16}/> Télécharger</a>
+        {/* La version montée montre les vrais écrans du SaaS pendant les plans qui les citent ; sinon l'avatar seul */}
+        <video src={v.montage_url || v.video_url} controls playsInline className="aspect-[9/16] w-[200px] rounded-xl bg-black"/>
+        <div className="grid gap-2">
+          {v.montage_url ? <p className="text-[13px] font-semibold text-[#15803D]">Avec les vrais écrans de ton SaaS</p> : !v.montage_erreur && <p className="text-[13px] text-[#52647B]">Bingoo ajoute les vrais écrans de ton SaaS (quelques minutes).</p>}
+          <a href={v.montage_url || v.video_url} download className="inline-flex items-center gap-2 rounded-xl border border-[#D5E3F2] px-4 py-2 font-semibold text-[#164781]"><Download size={16}/> Télécharger</a>
+          {v.montage_url && <a href={v.video_url} download className="text-[13px] text-[#52647B] underline">Version avatar seul</a>}
+        </div>
       </div>}
       <p className="text-[12px] font-semibold uppercase tracking-wider text-[#7A8AA0]">Angle</p>
       <p className="mt-1">{s.angle}</p>
