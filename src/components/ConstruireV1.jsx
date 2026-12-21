@@ -59,7 +59,7 @@ function RapportQualite({ app }) {
     <p className="font-bold text-[#10243E]">Contrôle qualité</p>
     <div className="mt-3 space-y-2 text-[14px] text-[#26476F]">
       {audit?.disponible && <p>Conception : <strong>{audit.ecrans.presents}/{audit.ecrans.total} écrans prévus présents</strong> · {audit.ok ? "structure conforme" : "éléments manquants"}</p>}
-      <p>Ordinateur : <strong>{libelle(desktop)}</strong></p><p>Téléphone : <strong>{libelle(mobile)}</strong></p>
+      <p>Robot (contrôle général) : <strong>{libelle(desktop)}</strong></p><p>Téléphone : <strong>{libelle(mobile)}</strong></p>
       {audit?.manquants?.length > 0 && <ul className="list-disc pl-5 text-[#A3321F]">{audit.manquants.map((m,i) => <li key={i}>{m}</li>)}</ul>}
       {plan?.ameliorations?.length > 0 && <details><summary>Améliorations prévues · à valider en aperçu</summary><ul className="list-disc pl-5">{plan.ameliorations.map((m,i) => <li key={i}>{m}</li>)}</ul></details>}
       <p className="text-[13px] text-[#52647B]">Les tests techniques ne garantissent pas la couverture de chaque parcours métier ni le fonctionnement des services externes.</p>
