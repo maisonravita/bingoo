@@ -106,6 +106,7 @@ export function planGrowth(e: { nom: string; inspiration: string | null; cliente
 }
 
 export async function premiersClients(ws: Workspace, b: any) {
+  const { projetActif } = await import("./projet-actif.mjs");
   if (!["pro", "build"].includes(regimeV1(ws))) throw new HttpError(402, "Ce plan est inclus dans Bingoo Pro et Build.");
   const d = (ws.profile as any)?.onboarding_v1 ?? {};
   let coches: string[] = Array.isArray(d?.premiers_clients?.coches) ? d.premiers_clients.coches.filter((x: unknown) => typeof x === "string").slice(0, 30) : [];
@@ -128,7 +129,7 @@ export async function premiersClients(ws: Workspace, b: any) {
   const domaine = String(d?.inspiration?.domaine ?? "").toLowerCase();
   const [fiche, app] = await Promise.all([
     domaine ? admin.rpc("explorer_fiche_v2", { d: domaine }).then((r) => r.data as any, () => null) : Promise.resolve(null),
-    admin.from("saas_apps").select("paiement, spec").eq("workspace_id", ws.id).eq("statut", "pret").order("maj", { ascending: false }).limit(1).maybeSingle().then((r) => r.data as any),
+    projetActif(admin, ws.id, d).then(r => r.app?.statut === "pret" ? r.app : null),
   ]);
   const legal = (app?.spec?.legal ?? {}) as any;
   const base = planPremiersClients({ canaux_origine: Array.isArray(fiche?.canaux) ? fiche.canaux : [], audience: fiche?.audience, stripe: !!app?.paiement?.actif, legal: !!(legal.siret || legal.editeur), coches });

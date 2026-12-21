@@ -150,8 +150,8 @@ function Diagnostic({ reglage, onOnglet }) {
       <p className="text-[14px] font-semibold text-[#26476F]">Ce que tu as déjà essayé, avant / après</p>
       <ul className="mt-2 space-y-2">{d.historique.slice(0, 5).map((h) => <li key={h.id} className="rounded-lg bg-[#F8FAFD] p-3 text-[14px]">
         <p className="font-semibold text-[#10243E]">{h.action?.libelle} <span className="font-normal text-[#7A8AA0]">· le {new Date(h.applique_at).toLocaleDateString("fr-FR")}</span></p>
-        {h.effet?.semaines_apres > 0 ? <p className="mt-1 text-[#26476F]">Inscriptions : {h.effet.avant.inscriptions} → {h.effet.apres.inscriptions} · conversion {String(h.effet.avant.conversion).replace(".", ",")} % → {String(h.effet.apres.conversion).replace(".", ",")} % · paiements {h.effet.avant.paiements} → {h.effet.apres.paiements}</p>
-          : <p className="mt-1 text-[#7A8AA0]">Mesure en cours : les premiers chiffres arrivent après une semaine complète.</p>}
+        {h.effet?.statut === "observe" ? <p className="mt-1 text-[#26476F]">Inscriptions : {h.effet.avant.inscriptions} → {h.effet.apres.inscriptions} · conversion {String(h.effet.avant.conversion).replace(".", ",")} % → {String(h.effet.apres.conversion).replace(".", ",")} % · nouveaux abonnements actifs {h.effet.avant.paiements} → {h.effet.apres.paiements}. Variation observée, pas une preuve de causalité.</p>
+          : <p className="mt-1 text-[#7A8AA0]">{h.effet?.statut === "non_concluant" ? "Volumes insuffisants pour conclure sur les effets de cette action." : "Mesure en cours : comparaison sur deux semaines complètes de chaque côté."}</p>}
       </li>)}</ul>
     </div>}
   </div>;
@@ -184,7 +184,7 @@ export function Chiffres({ app, reglage, onOnglet }) {
       <p className="text-[14px] font-semibold text-[#26476F]">Semaine par semaine</p>
       <p className="text-[13px] text-[#7A8AA0]">Compare avec ton calendrier de tests : quel message a fait venir le plus d'inscrits ?</p>
       <table className="mt-3 w-full min-w-[420px] text-left text-[14px]">
-        <thead><tr className="text-[12px] uppercase tracking-wide text-[#7A8AA0]"><th className="py-1.5 font-semibold">Semaine du</th><th className="py-1.5 font-semibold">Visiteurs</th><th className="py-1.5 font-semibold">Inscriptions</th><th className="py-1.5 font-semibold">Paiements</th><th className="py-1.5 font-semibold">Visiteurs → inscrits</th></tr></thead>
+        <thead><tr className="text-[12px] uppercase tracking-wide text-[#7A8AA0]"><th className="py-1.5 font-semibold">Semaine du</th><th className="py-1.5 font-semibold">Visiteurs</th><th className="py-1.5 font-semibold">Inscriptions</th><th className="py-1.5 font-semibold">Nouveaux abonnements actifs</th><th className="py-1.5 font-semibold">Visiteurs → inscrits</th></tr></thead>
         <tbody>{c.semaines.map((w, i) => <tr key={w.debut} className={`border-t border-[#EEF2F7] ${i === c.semaines.length - 1 ? "font-semibold text-[#0B1B33]" : "text-[#26476F]"}`}>
           <td className="py-2">{new Date(w.debut + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</td><td className="py-2">{w.visiteurs}</td><td className="py-2">{w.inscriptions}</td><td className="py-2">{w.paiements}</td>
           <td className="py-2">{w.visiteurs ? `${(Math.round((w.inscriptions / w.visiteurs) * 1000) / 10).toLocaleString("fr-FR")} %` : "—"}</td></tr>)}</tbody>

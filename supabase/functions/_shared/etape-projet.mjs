@@ -23,15 +23,20 @@ export function etatProjet(f) {
 
   if (!f.projet) {
     etape = "decouverte";
-    action = { titre: "Choisis le SaaS dont tu vas lancer ta version", texte: "Parcours les SaaS qui encaissent déjà, avec leurs revenus vérifiés, et garde celui qui te parle.", bouton: "Explorer les SaaS", cible: { module: "explorer" } };
+    action = { titre: "Trouve ton opportunité de business", texte: "Choisis une opportunité adaptée à ton profil et à tes ambitions.", bouton: "Trouver mon business", cible: { module: "explorer" } };
+  } else if (f.app?.statut === "pret" && f.app.qualite === "a_corriger") {
+    etape = "lancement";
+    action = { titre: `Corrige les défauts de ${nom}`, texte: "Le robot a détecté des problèmes sur la version actuelle. Regarde son rapport et demande une correction.", bouton: "Voir le contrôle qualité", cible: { module:"build", etape:4 } };
   } else if (f.app?.statut === "pret" && f.app.public && f.app.encaisse && f.plan_valide) {
     etape = "croissance";
-    action = f.regime === "build" && !f.videos
+    action = f.regime === "build" && !f.videos && ["videos","rendus"].includes(f.auto?.etat)
+      ? { titre:"Bingoo prépare tes vidéos UGC", texte:"Les rendus sont en cours. Les vidéos montées apparaîtront dans Studio UGC.", bouton:"Suivre mes vidéos", cible:{module:"studio"}, enCours:true }
+      : f.regime === "build" && !f.videos
       ? { titre: "Tourne ta première vidéo UGC", texte: `Bingoo écrit le script à partir de ton plan d'acquisition et de ce qui marche pour ${insp}.`, bouton: "Ouvrir Studio UGC", cible: { module: "studio" } }
       : { titre: `Regarde ce qui bouge sur ${nom}`, texte: "Visiteurs, inscriptions et paiements de la semaine, avec le prochain réglage conseillé quand les chiffres suffisent.", bouton: "Voir mes chiffres", cible: { module: "analytics" } };
   } else if (f.app?.statut === "pret") {
     etape = "lancement";
-    if (f.app.a_valider || !f.app.public) action = { titre: `Valide ${nom} et mets-le en ligne`, texte: "Il est construit et testé par le robot de Bingoo. Regarde-le, puis clique « Publier » : rien n'est public avant.", bouton: "Voir mon SaaS", cible: { module: "build", etape: 4 } };
+    if (f.app.a_valider || !f.app.public) action = { titre: `Valide ${nom} et mets-le en ligne`, texte: "Il est construit. Consulte le rapport du robot et teste ton aperçu avant de publier : rien n'est public avant.", bouton: "Voir mon SaaS", cible: { module: "build", etape: 4 } };
     else if (!f.app.encaisse) action = { titre: "Branche ton Stripe pour encaisser", texte: `Tes clients paient leur abonnement à ${nom} directement sur ton compte Stripe.`, bouton: "Brancher mon Stripe", cible: { module: "build", etape: 4, onglet: "encaisser" } };
     else action = { titre: "Valide ton plan d'acquisition", texte: "Tes cibles, tes messages et ton calendrier de tests : Bingoo s'en sert ensuite pour tes vidéos et tes réglages.", bouton: "Voir mon plan", cible: { module: "build", etape: 5 } };
   } else if (f.job?.statut === "en_cours" || f.app?.statut === "en_cours") {
@@ -51,7 +56,7 @@ export function etatProjet(f) {
     action = { titre: "Découvre la conception de ton SaaS", texte: `Qui paie, les formules, les écrans et les données, pensés à partir de ${insp}.`, bouton: "Voir ma conception", cible: { module: "build", etape: 1 } };
   } else if (f.regime === "free") {
     etape = "construction";
-    action = { titre: "Fais construire ton SaaS", texte: "Avec Bingoo Build, Bingoo le construit pour toi ; avec Bingoo Pro, c'est ton IA qui le construit.", bouton: "Voir les offres", cible: { module: "offres" } };
+    action = { titre: "Fais construire ton SaaS", texte: "Avec Bingoo Premium, Bingoo le construit pour toi ou tu utilises ta propre IA.", bouton: "Voir les offres", cible: { module: "offres" } };
   } else {
     etape = "construction";
     action = f.regime === "build"

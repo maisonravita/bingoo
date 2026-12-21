@@ -37,6 +37,9 @@ export async function ecrireScript(ws: any, b: any) {
   if ((count ?? 0) >= max) throw new HttpError(402, `Tu as utilisé tes ${max} vidéos UGC du mois. Elles reviennent le 1er du mois prochain.`);
   const d = ws.profile?.onboarding_v1 ?? {};
   const c = d.conception ?? {};
+  const { projetActif } = await import("./projet-actif.mjs");
+  const { app } = await projetActif(admin, ws.id, d);
+  const construit = app?.statut === "pret" ? app.spec : null;
   const { contexteProjet, resumeContexte } = await import("./contexte-projet.ts");
   const memoire = await contexteProjet(ws.id).then(resumeContexte, () => "");
   // Un message du plan d'acquisition validé (message_id) devient l'angle : la vidéo sert à tester ce message
@@ -57,7 +60,7 @@ export async function ecrireScript(ws: any, b: any) {
   const accroches = (deja ?? []).map((x) => (x.script as Record<string, unknown>)?.accroche).filter(Boolean);
   const nom = String(d.projectName || c.nom || "le SaaS");
   // Ce que le SaaS fait vraiment (écrans, données, formules) : le script montre des actions réelles, pas des promesses
-  const ecrans = (c.ecrans ?? []).map((e: Record<string, unknown>) => `${e.titre} (${e.but})`).join(" ; ");
+  const ecrans = (construit?.ecrans ?? []).filter((e: Record<string,unknown>) => !!e.code).map((e: Record<string, unknown>) => `${e.titre} (${e.but})`).join(" ; ");
   const ameliorations = (c.ameliorations ?? []).join(" ; ");
   const script = await (aiCtx.run({ ws: ws.id, feature: "studio/ugc", live: true }, () => askJson<Record<string, unknown>>(`Tu es un stratège UGC qui a produit des centaines de vidéos TikTok, Reels et Shorts rentables pour des SaaS. Tu écris le script d'une vidéo verticale de 30 à 40 secondes pour « ${nom} », un SaaS vendu en France.
 
@@ -74,12 +77,12 @@ LE PRODUIT
 - Ce que c'est : ${c.concept ?? d.idea ?? ""}
 - Clientèle : ${c.clientele ?? d.clientele ?? ""}
 - Qui paie : ${c.qui_paie ?? ""}
-- Écrans réels : ${ecrans || "non précisés"}
+- Écrans réels : ${ecrans || "aucun écran confirmé ; ne prétends pas montrer une fonction déjà construite"}
 - Ce qu'il fait mieux que l'existant : ${ameliorations || "non précisé"}
 - Formules : ${(c.formules ?? []).map((f: Record<string, unknown>) => `${f.nom} ${f.prix} €/mois`).join(", ")}
 ${d.offre ? `- L'offre du membre, avec ses mots (PRIORITAIRE sur tout le reste) : ${String(d.offre).slice(0, 1200)}
 ` : ""}${angle ? `- Angle imposé par le membre : ${angle}
-` : ""}${memoire ? `\n${memoire}\n` : ""}${pubs.length ? `\nPUBS QUI TOURNENT DEPUIS LONGTEMPS DANS CE MARCHÉ (donc rentables) — reprends leurs ANGLES et leurs leviers, jamais leurs phrases ni leurs marques : ${pubs.join(" | ")}\n` : ""}${accroches.length ? `\nAccroches déjà utilisées par ce membre (change de format et d'angle) : ${accroches.join(" | ")}\n` : ""}
+` : ""}${memoire ? `\n${memoire}\n` : ""}${pubs.length ? `\nPUBS OBSERVÉES DANS CE MARCHÉ (leur rentabilité n'est pas vérifiée) — reprends leurs ANGLES et leurs leviers, jamais leurs phrases ni leurs marques : ${pubs.join(" | ")}\n` : ""}${accroches.length ? `\nAccroches déjà utilisées par ce membre (change de format et d'angle) : ${accroches.join(" | ")}\n` : ""}
 Rends un objet JSON :
 - titre : 4 à 7 mots pour retrouver la vidéo
 - angle : l'angle en une phrase
@@ -95,7 +98,8 @@ Rends un objet JSON :
     throw e;
   });
   if (!script?.texte_complet || !Array.isArray(script?.plans)) throw new HttpError(502, "Le script n'a pas pu être écrit. Réessaie.");
-  const { data, error } = await admin.from("ugc_videos").insert({ workspace_id: ws.id, script }).select("id, statut, script, cree").single();
+  const scriptLie = { ...script, projet_app_id: construit ? app.id : null };
+  const { data, error } = await admin.from("ugc_videos").insert({ workspace_id: ws.id, script: scriptLie }).select("id, statut, script, cree").single();
   if (error) throw new HttpError(500, error.message);
   return { video: data };
 }
