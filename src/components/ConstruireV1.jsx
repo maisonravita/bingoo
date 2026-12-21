@@ -110,7 +110,7 @@ const propre = (t) => {
   return x;
 };
 
-export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio, regime = "pro", onOffres }) {
+export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio, regime = "pro", onOffres, cible }) {
   const draft = normaliserBrouillon(raw);
   // Offre gratuite : construire et voir son SaaS est gratuit ; le mettre en ligne demande Bingoo Pro
   const gratuit = !miseEnLigneOuverte(regime);
@@ -260,6 +260,8 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
   const estOuverte = (n) => ouvertes ? ouvertes.has(n) : n === premiere || (n === 4 && !!saas?.length);
   const basculer = (n) => setOuvertes((o) => { const x = new Set(o ?? etapes.filter((e) => estOuverte(e.n)).map((e) => e.n)); if (x.has(n)) x.delete(n); else x.add(n); return x; });
   const aller = (n) => { setOuvertes((o) => new Set([...(o ?? etapes.filter((e) => estOuverte(e.n)).map((e) => e.n)), n])); setTimeout(() => document.getElementById(`etape-${n}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); };
+  // Arrivée depuis Mon bureau : on ouvre directement l'étape de la prochaine action
+  useEffect(() => { if (cible?.etape) aller(cible.etape); }, [cible?.t]); // eslint-disable-line react-hooks/exhaustive-deps
   const props = (n) => { const e = etapes[n - 1]; return { n, fait: e.fait, resume: e.resume, ouvert: estOuverte(n), onToggle: () => basculer(n) }; };
 
   return <div className="space-y-3 text-[#10243E]">

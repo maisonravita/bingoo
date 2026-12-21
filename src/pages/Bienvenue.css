@@ -507,3 +507,31 @@
   .v1-workspace-ciel .v1-side .v1-bureau-nav button[aria-current="page"],.v1-workspace-ciel .v1-side .v1-bureau-nav button[aria-current="page"] *{background:#fff;color:#0b1b33!important;box-shadow:none}
   .v1-workspace-ciel .v1-side .v1-bureau-nav .v1-bureau-home{border:0;border-radius:999px;margin:0;padding:8px 13px}
 }
+
+/* Mon bureau V1 : 5 étapes + une seule action prioritaire (Bingoo Intelligence) */
+.v1-bureau-attente{display:flex;align-items:center;gap:8px;color:#d6e6ff}
+.v1-etapes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:6px 0 2px;padding:0;list-style:none}
+.v1-etapes li{display:grid;gap:7px;font-size:13px;font-weight:600;color:#8fb1d8}
+.v1-etapes li::before{content:"";height:5px;border-radius:99px;background:rgba(255,255,255,.18)}
+.v1-etapes li.fait::before{background:#7fe0a8}
+.v1-etapes li.actuelle::before{background:#fff}
+.v1-etapes li.fait{color:#7fe0a8}
+.v1-etapes li.actuelle{color:#fff}
+.v1-etapes li>span:last-child{display:flex;align-items:center;gap:6px}
+.v1-etape-pastille{display:none}
+.v1-action{display:grid;gap:8px;margin-top:8px;padding:18px;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12)}
+.v1-action-label{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#9cc3ff}
+.v1-action h3{font-size:21px;font-weight:800;line-height:1.25}
+.v1-action p{color:#d6e6ff;font-size:15px;line-height:1.5;max-width:60ch}
+.v1-action .v7-primary{justify-self:start;margin-top:4px}
+.v1-intelligence{border:1px solid var(--line);border-radius:16px;padding:16px 18px;background:#f7faff}
+.v1-intelligence>p{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:700;color:#1765e8}
+.v1-intelligence ul{margin:8px 0 0;padding:0;list-style:none;display:grid;gap:5px}
+.v1-intelligence li{font-size:14px;color:#29486e;padding-left:14px;position:relative}
+.v1-intelligence li::before{content:"";position:absolute;left:0;top:.62em;width:5px;height:5px;border-radius:50%;background:#9cc3ff}
+@media(max-width:760px){
+ .v1-etapes{gap:5px}
+ .v1-etapes li{font-size:11px}
+ .v1-action{padding:15px}
+ .v1-action h3{font-size:18px}
+}

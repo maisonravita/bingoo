@@ -17,8 +17,9 @@ for (const [ws,expected] of [
   assert.equal(regimeV1(ws,now),expected);
   assert.equal(planV1(ws,now),expected);
 }
-for (const url of ['/functions/v1/v/explorer-apercu','/functions/v1/r/compte-supprimer','/functions/v1/k/billing-portal','/functions/v1/k/billing-checkout','/functions/v1/k/plans']) assert.equal(autoriseRouteV1('free',url),true,url);
-for (const url of ['/functions/v1/v/explorer-fiche','/functions/v1/v/explorer-selection','/functions/v1/k/code-promo','/functions/v1/a/chat','/functions/v1/r/saas-construire','/functions/v1/r/studio-generate','/functions/v1/v/export','/functions/v1/r/apikey-create','/functions/v1/k/competitor-ads','/functions/v1/v/commande']) assert.equal(autoriseRouteV1('free',url),false,url);
+// Roadmap point 11 : après une résiliation (compte repassé en gratuit), le membre récupère toujours son code et ses données
+for (const url of ['/functions/v1/v/export','/functions/v1/v/explorer-apercu','/functions/v1/r/compte-supprimer','/functions/v1/k/billing-portal','/functions/v1/k/billing-checkout','/functions/v1/k/plans']) assert.equal(autoriseRouteV1('free',url),true,url);
+for (const url of ['/functions/v1/v/explorer-fiche','/functions/v1/v/explorer-selection','/functions/v1/k/code-promo','/functions/v1/a/chat','/functions/v1/r/saas-construire','/functions/v1/r/studio-generate','/functions/v1/r/apikey-create','/functions/v1/k/competitor-ads','/functions/v1/v/commande']) assert.equal(autoriseRouteV1('free',url),false,url);
 for(const url of ['/functions/v1/v/explorer-detail','/functions/v1/v/explorer-fiche','/functions/v1/v/explorer-accueil']) {
   assert.equal(autoriseRouteV1('pro',url),true);
   assert.equal(autoriseRouteV1('build',url),true);

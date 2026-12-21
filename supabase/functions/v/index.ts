@@ -301,6 +301,11 @@ Deno.serve(wrap(async (req) => {
     }
     return json({ ok: true, adresse: `https://www.bingoo.fr/#/app/${(app as any).slug}` });
   }
+  if (name === "bureau-v1") {
+    const { ws } = await requireMember(req, b.workspace_id);
+    const { bureauV1 } = await import("../_shared/bureau-v1.ts");
+    return json(await bureauV1(ws));
+  }
   if (name === "conception-v1") {
     // Pro / Build : Bingoo! tranche la conception du SaaS avant que le membre parle à son IA
     const { ws } = await requireMember(req, b.workspace_id);
