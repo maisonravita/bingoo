@@ -126,6 +126,7 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
   const [test, setTest] = useState(null);
   // Étape 3 : le dossier partagé avec l'IA, puis la demande à lui envoyer
   const [dossierId, setDossierId] = useState(null), [erreurDossier, setErreurDossier] = useState(""), [envoye, setEnvoye] = useState(null);
+  const [buildAuto, setBuildAuto] = useState(null);
   const [analyse, setAnalyse] = useState(null);
   const [conception, setConception] = useState(draft.conception ?? null), [busyConception, setBusyConception] = useState(false);
   const [secours, setSecours] = useState(false), [copieSecours, setCopieSecours] = useState(false);
@@ -162,6 +163,7 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
     try {
       const r = await fn("v/conception-v1", { workspace_id: workspaceId, refaire });
       setAnalyse(r?.analyse ?? null);
+      if (r?.build_auto) setBuildAuto(r.build_auto);
       setConception(r?.conception ?? null); setDossierId(r?.dossier_id ?? null);
     } catch (e) { setErreurDossier(e?.message || "Ta conception n'a pas pu être préparée. Recharge la page pour réessayer."); }
     finally { setBusyConception(false); }
@@ -215,7 +217,7 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
     const { data } = await supabase.from("build_v1_jobs").select("id, statut, tours, etape, app_id, erreur, cree, maj, journal").eq("workspace_id", workspaceId).order("cree", { ascending: false }).limit(1).maybeSingle();
     setJob(data ?? null);
   }, [workspaceId, build]);
-  useEffect(() => { chargerJob(); }, [chargerJob]);
+  useEffect(() => { chargerJob(); }, [chargerJob, buildAuto]);
   useEffect(() => {
     if (job?.statut !== "en_cours") return;
     const t = setInterval(() => { if (!document.hidden) { chargerJob(); chargerSaas(); } }, 5000);
@@ -356,7 +358,7 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
       <p className="mt-3 text-[13px] text-[#7A8AA0]">{ia === "chatgpt" ? "ChatGPT : les connecteurs personnalisés dépendent de ton offre et du mode développeur." : ia === "lechat" ? "Le Chat : les connecteurs personnalisés sont inclus dans l'offre gratuite." : "Claude : l'offre gratuite accepte un connecteur personnalisé."} Si ça bloque, prends Le Chat de Mistral : il est gratuit.</p>
     </Etape>
 
-    <Etape {...props(3)} titre="Lance la construction" sousTitre={build ? "Bingoo construit ton SaaS écran par écran à partir de ta conception, sans rien te redemander. Compte une vingtaine de minutes : tu peux fermer la page, on te prévient par e-mail." : "Bingoo copie ta demande et ouvre ton IA : colle, envoie. Elle construit ton SaaS écran par écran, sans rien te redemander."}>
+    <Etape {...props(3)} titre="Lance la construction" sousTitre={build ? "Avec Bingoo Build, la construction démarre toute seule dès que ta conception est prête : Bingoo construit ton SaaS écran par écran, sans rien te redemander. Compte une vingtaine de minutes : tu peux fermer la page, on te prévient par e-mail." : "Bingoo copie ta demande et ouvre ton IA : colle, envoie. Elle construit ton SaaS écran par écran, sans rien te redemander."}>
       {build && <div className="mb-5 rounded-2xl border border-[#BFD6F6] bg-[#F5F9FF] p-5">
         {enCoursBingoo ? <>
           <div className="flex flex-wrap items-center justify-between gap-3">

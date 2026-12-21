@@ -313,7 +313,20 @@ Deno.serve(wrap(async (req) => {
       if (error) throw new HttpError(503, "Ton offre n'a pas pu être enregistrée. Réessaie.");
       return json({ offre });
     }
-    return json(await conceptionV1(ws, b.refaire === true));
+    const res = await conceptionV1(ws, b.refaire === true);
+    // Bingoo Build : après le paiement, la construction démarre seule dès que la conception (faite sur l'analyse page par page) est prête.
+    // Une seule fois : jamais si le membre a déjà un SaaS ou une construction (même arrêtée), ni quand il redemande une conception.
+    if (res.conception && res.conception.source === "ia" && regimeV1(ws) === "build" && b.refaire !== true) {
+      const [{ count: apps }, { count: jobs }] = await Promise.all([
+        admin.from("saas_apps").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).not("statut", "in", "(remplace,retire)"),
+        admin.from("build_v1_jobs").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id),
+      ]);
+      if (!apps && !jobs) {
+        try { const { lancerBuild } = await import("../_shared/build-v1.ts"); const job = await lancerBuild(ws, { dossier_id: res.dossier_id }); return json({ ...res, build_auto: job.id }); }
+        catch (e) { console.warn("construction automatique :", (e as Error)?.message); }
+      }
+    }
+    return json(res);
   }
   if (name === "onboarding-mini") {
     const { ws } = await requireMember(req,b.workspace_id);
