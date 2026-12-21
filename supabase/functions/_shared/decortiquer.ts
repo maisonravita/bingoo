@@ -8,6 +8,30 @@ export const domaineNet = (d: string) => String(d ?? "").toLowerCase().trim().re
 
 type Page = { url: string; titre: string; visible?: { h?: string[]; boutons?: string[]; formulaires?: string[][]; texte?: string }; rea?: { routes?: string[]; api?: string[]; techno?: string[]; scripts?: number | null } };
 
+
+export const HTML_ATTENTE_REA = "Lecture HTML insuffisante : navigateur nécessaire";
+export async function releveRapide(domaine: string, wsId: string) {
+  // Bail atomique partagé avec la tâche Chrome : jamais deux relevés simultanés.
+  const prise = new Date().toISOString();
+  const { data: pris } = await admin.from("saas_decortique").update({ statut:"en_cours", at:prise, demande_par:wsId })
+    .eq("domaine",domaine).eq("statut","attente").select("domaine").maybeSingle();
+  if(!pris)return false;
+  let releve: any = null;
+  try {
+    const { lirePagesRapides } = await import("./lecture-rapide.mjs");
+    const { safeFetchText } = await import("./safefetch.ts");
+    const { textOf } = await import("./analyze.ts");
+    releve=await lirePagesRapides(domaine,async (url:string)=>{
+      const r=await safeFetchText(url,{headers:{"user-agent":"Bingoo/1.0","accept":"text/html,application/xhtml+xml"}},300_000,8000);
+      return r.ok&&r.type.includes("html")?{url:r.url,html:r.text}:null;
+    },textOf);
+  } catch(e){console.warn("lecture HTML rapide :", (e as Error)?.message);}
+  const { error }=await admin.from("saas_decortique").update(releve?{statut:"analyse",rea:releve,at:new Date().toISOString(),erreur:null}:{statut:"attente",at:new Date().toISOString(),erreur:HTML_ATTENTE_REA})
+    .eq("domaine",domaine).eq("statut","en_cours").eq("at",prise);
+  if(error)console.warn("lecture HTML rapide : enregistrement impossible",error.message);
+  return Boolean(releve&&!error);
+}
+
 export async function synthese(domaine: string) {
   const { data: row } = await admin.from("saas_decortique").select("domaine, rea, demande_par").eq("domaine", domaine).maybeSingle();
   const pages: Page[] = (row?.rea as any)?.pages ?? [];
@@ -44,7 +68,7 @@ points_faibles (2 à 5 limites ou manques visibles de l'original, chacun appuyé
   if (!Array.isArray(r?.fonctionnalites) || !r.fonctionnalites.some((f: any) => f?.nom && f?.detail && f?.preuve)) {
     throw new Error("La synthèse REA ne contient aucune fonctionnalité documentée");
   }
-  const resultat = { ...r, source: { outil: "REA", pages: pages.map((p) => p.url) } };
+  const resultat = { ...r, source: { outil: (row?.rea as any)?.outil === "Lecture HTML publique" ? "Lecture HTML publique" : "REA", pages: pages.map((p) => p.url) } };
   const { error } = await admin.from("saas_decortique").update({ statut: "fait", resultat, fait_at: new Date().toISOString(), erreur: null }).eq("domaine", domaine).eq("statut", "analyse");
   if (error) throw new Error(error.message);
   return resultat;

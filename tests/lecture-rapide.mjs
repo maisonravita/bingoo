@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+import { liensProduit, extrairePage, lirePagesRapides, MAX_PAGES } from "../supabase/functions/_shared/lecture-rapide.mjs";
+const textOf=h=>h.replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim();
+const rich=(links="")=>"<title>Produit test</title><h1>Suivi des demandes</h1><h2>Notifications</h2><h2>Rapports</h2><p>"+("Une description réelle du produit et de ses fonctions. ".repeat(45))+"</p>"+links;
+const orig="https://example.com";
+assert.deepEqual(liensProduit('<a href="/pricing">P</a><a href="/features">F</a><a href="https://other.example/features">X</a><a href="/login">L</a>',orig,orig),[orig+"/pricing",orig+"/features"]);
+assert.equal(extrairePage("<h1>Chargement</h1>",orig,textOf),null);
+let urls=[];
+const pages=await lirePagesRapides("example.com",async url=>{urls.push(url);return {url,html:rich(url.endsWith("/")?'<a href="/pricing">P</a><a href="/features">F</a>':"")}},textOf);
+assert.equal(pages.pages.length,3);assert.equal(pages.outil,"Lecture HTML publique");assert.ok(urls.length<=MAX_PAGES);
+assert.equal(await lirePagesRapides("example.com",async url=>({url,html:"<h1>Loading</h1>"}),textOf),null);
+assert.equal(await lirePagesRapides("example.com",async url=>({url,html:rich()}),textOf),null);
+console.log("Lecture HTML : pages utiles, preuve suffisante et repli navigateur OK");
