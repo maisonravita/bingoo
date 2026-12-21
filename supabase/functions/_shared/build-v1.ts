@@ -82,8 +82,19 @@ ${liste.map((f) => `- ${f.chemin} (${f.contenu.length} caractères)`).join("\n")
     }
     contenu = demandeInitiale(dossier, nom, correction, String(d.offre ?? "").slice(0, 1500));
   }
+  // Constructions complètes du mois (coût IA réel ≈ 1,65 € chacune) : plafond de l'offre ; les corrections ne comptent pas
+  if (!correction) {
+    const { regimeV1 } = await import("./bingoo-v1-access.mjs");
+    const { data: plaf } = await admin.rpc("bingoo_v1_plafonds", { p_formule: regimeV1(ws) });
+    const max = Number((plaf as any)?.constructions ?? 0);
+    const debut = new Date(); debut.setUTCDate(1); debut.setUTCHours(0, 0, 0, 0);
+    const { count } = await admin.from("saas_apps").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).gte("at", debut.toISOString());
+    if (max && (count ?? 0) >= max) throw new HttpError(402, `Ton offre comprend ${max} constructions complètes par mois et elles sont utilisées : fais évoluer ton SaaS avec une correction, ou attends le 1er du mois.`);
+  }
   const messages: Msg[] = [{ role: "user", content: contenu }];
   const { data: job, error } = await admin.from("build_v1_jobs").insert({ workspace_id: ws.id, dossier_id: dossier, import_id: importId, messages, etape: importId ? "Lecture de ton projet importé" : correction ? "Correction de ton SaaS" : "Lecture de ta conception" }).select("id").single();
+  // Deux lancements simultanés (paiement, bureau, minute) : la base n'accepte qu'une construction en cours par espace
+  if (error?.code === "23505") { const { data: deja } = await admin.from("build_v1_jobs").select("id").eq("workspace_id", ws.id).eq("statut", "en_cours").maybeSingle(); if (deja) return { id: deja.id, deja: true }; }
   if (importId && job) await admin.from("imports_zip").update({ job_id: job.id }).eq("id", importId);
   if (error) throw new HttpError(500, error.message);
   await admin.from("activity").insert({ workspace_id: ws.id, kind: "build_v1", summary: correction ? `Bingoo corrige « ${nom} »` : `Bingoo construit « ${nom} »` }).then(() => null, () => null);

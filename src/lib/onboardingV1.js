@@ -15,11 +15,13 @@ export const STRATEGIES = [
 ];
 // Offres V1 à venir : le catalogue commercial affiché ne définit pas les droits serveur.
 export const OFFRES_V1 = [
-  { key: "bingoo_pro", label: "Bingoo Pro", price: 9.99, methode: "Construis ton SaaS avec ta propre IA", cta: "Choisir Pro",
-    points: ["Explorer complet (50 fiches, 10 rapports, 30 pubs / mois)", "Analyse concurrentielle du SaaS choisi", "Connecteur MCP pour Claude et ChatGPT", "Construction avec ton IA, directement dans Bingoo", "Tests automatisés avant chaque mise en ligne", "1 SaaS hébergé", "Paiements sur ton propre compte Stripe"] },
-  { key: "bingoo_build", label: "Bingoo Build", price: 34.99, methode: "Bingoo construit ton SaaS à ta place", cta: "Choisir Build", recommended: true,
-    points: ["Tout Bingoo Pro, avec un Explorer élargi (200 fiches, 50 rapports, 150 pubs / mois)", "Construction automatisée par Bingoo", "Import ZIP et reconstruction", "Page de présentation sur mesure", "Tests et corrections automatisés", "3 SaaS hébergés", "Studio UGC : 4 vidéos avec avatar par mois"] }
+  // 21 déc. 2026 : une seule offre payante. Premium réunit Pro et Build ; les abonnés Pro et Build gardent leur offre.
+  { key: "bingoo_premium", label: "Bingoo Premium", price: 29.99, methode: "Bingoo construit, lance et fait grandir ton SaaS", cta: "Lancer mon SaaS", recommended: true,
+    points: ["Construction automatique dès le paiement (ou avec ta propre IA)", "Plan d'acquisition sur 30 jours", "2 vidéos UGC créées au lancement, 4 par mois", "Hébergement, publication et paiements sur ton Stripe", "Explorer complet et bibliothèque de publicités", "Bingoo Intelligence, Analytics et Growth Engine"],
+    limites: "Inclus chaque mois : 3 constructions complètes, 3 SaaS hébergés, 4 vidéos UGC, 200 fiches, 50 rapports et 150 publicités dans Explorer." }
 ];
+export const OFFRE_GRATUITE = { label: "Bingoo Gratuit", price: 0, methode: "Découvre ton futur business",
+  points: ["Questionnaire personnalisé", "Une opportunité recommandée pour toi", "Le concept et l'identité de ton SaaS", "La prévisualisation de ton projet", "Explorer en accès limité"] };
 // Les fiches du catalogue reprennent souvent le texte d'origine du SaaS, en anglais : on le signale au lieu de le présenter comme une analyse.
 const MOTS_EN=/\b(the|your|you|and|with|for|that|tired|build|get|our|from|into|without|instantly|easily|free|of|through|to|is|are|all|more|any|this|it)\b/gi;
 const MOTS_FR=/\b(le|la|les|des|une|pour|avec|vos|votre|sans|qui|est|dans|du|aux|et)\b/gi;
@@ -89,7 +91,9 @@ export function parcoursPour(intent) {
   if(intent==="idee_personnelle")return ["intention","idee","idee_resultats","offres"];
   return ["concurrents", "publicites"].includes(intent)
     ? ["intention", "marche", "opportunites", "offres"]
-    : ["intention", "ambition", "marche", "opportunites", "projet", "offres"];
+    // 21 déc. 2026 : parcours par défaut sans écran de choix d'intention (accessible par « Modifier mon parcours »)
+    : intent && !["idee","validation"].includes(intent) ? ["intention", "ambition", "marche", "opportunites", "projet", "apercu", "offres"]
+    : ["ambition", "marche", "opportunites", "projet", "apercu", "offres"];
 }
 export function nombreClients(goal, price) {
   return Number.isFinite(Number(goal)) && Number(price) > 0 && Number.isFinite(Number(price))

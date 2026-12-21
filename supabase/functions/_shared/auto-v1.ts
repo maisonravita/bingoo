@@ -1,0 +1,87 @@
+// Bingoo Premium : après le paiement, tout s'enchaîne côté serveur, même page fermée.
+//   analyse de l'original page par page → conception → construction → 2 vidéos UGC de lancement (sur le SaaS construit).
+// Une seule fois par projet, sans doublon : chaque étape vérifie ce qui existe déjà avant de dépenser de l'IA.
+// Appelé par la minute (workspaces marqués « auto » au paiement) et à l'ouverture de Mon bureau.
+import { admin, type Workspace } from "./core.ts";
+import { regimeV1 } from "./bingoo-v1-access.mjs";
+
+type Auto = { demande?: string; etat?: string; videos?: string[]; maj?: string; erreur?: string };
+const VIDEOS_LANCEMENT = 2;
+
+async function noter(ws: Workspace, auto: Auto) {
+  const { data: frais } = await admin.from("workspaces").select("profile").eq("id", ws.id).single();
+  const p = ((frais as any)?.profile ?? {}) as any;
+  const profil = { ...p, onboarding_v1: { ...(p.onboarding_v1 ?? {}), auto: { ...(p.onboarding_v1?.auto ?? {}), ...auto, maj: new Date().toISOString() } } };
+  await admin.from("workspaces").update({ profile: profil }).eq("id", ws.id);
+  (ws as any).profile = profil;
+}
+
+/** Fait avancer le lancement automatique d'un espace d'un cran ; renvoie l'état. */
+export async function demarrerAuto(ws: Workspace): Promise<string> {
+  const d = ((ws.profile as any)?.onboarding_v1 ?? {}) as any;
+  const auto: Auto = d.auto ?? {};
+  if (!auto.demande || ["fini", "erreur", "stop"].includes(String(auto.etat))) return String(auto.etat ?? "aucun");
+  if (regimeV1(ws) !== "build") return "hors_offre";
+  if (!(d.inspiration || d.idea)) { await noter(ws, { etat: "projet_a_choisir" }); return "projet_a_choisir"; }
+
+  const { data: job } = await admin.from("build_v1_jobs").select("statut, app_id").eq("workspace_id", ws.id).order("cree", { ascending: false }).limit(1).maybeSingle();
+  // 1. Construction : jamais deux fois (une construction existe déjà, quelle que soit son issue)
+  if (!job) {
+    const { conceptionV1 } = await import("./conception-v1.ts");
+    const res = await conceptionV1(ws);
+    if (res.analyse) { await noter(ws, { etat: "analyse" }); return "analyse"; }
+    try {
+      const { lancerBuild } = await import("./build-v1.ts");
+      await lancerBuild(ws, { dossier_id: res.dossier_id });
+      await noter(ws, { etat: "construction" });
+      return "construction";
+    } catch (e) {
+      const msg = (e as Error)?.message ?? String(e);
+      // Conception pas assez fidèle, plafond du mois… : on s'arrête et Mon bureau dit quoi faire (pas de nouvel essai payant en boucle)
+      await noter(ws, { etat: "erreur", erreur: msg.slice(0, 300) });
+      return "erreur";
+    }
+  }
+  if ((job as any).statut === "en_cours") { if (auto.etat !== "construction") await noter(ws, { etat: "construction" }); return "construction"; }
+  if ((job as any).statut !== "fini") { await noter(ws, { etat: "erreur", erreur: "La construction s'est arrêtée : relance-la depuis Mon bureau." }); return "erreur"; }
+
+  // 2. Deux vidéos UGC de lancement, écrites sur le SaaS réellement construit (ses écrans), une seule fois
+  const faites = auto.videos ?? [];
+  if (faites.length >= VIDEOS_LANCEMENT) { await noter(ws, { etat: "fini" }); return "fini"; }
+  const { ecrireScript, rendreAvatar } = await import("./studio-ugc.ts");
+  const angles = ["Le problème du quotidien que ton SaaS règle, montré en 30 secondes", "Avant / après : la même tâche sans et avec ton SaaS"];
+  try {
+    const { video } = await ecrireScript(ws, { angle: angles[faites.length] ?? angles[0] }) as any;
+    const ids = [...faites, String(video.id)];
+    await noter(ws, { etat: ids.length >= VIDEOS_LANCEMENT ? "fini" : "videos", videos: ids });
+    // Rendu par avatar si le service est branché ; sinon le script est prêt à tourner soi-même
+    await rendreAvatar(ws.id, String(video.id)).catch((e) => console.warn("avatar lancement :", (e as Error)?.message));
+    return ids.length >= VIDEOS_LANCEMENT ? "fini" : "videos";
+  } catch (e) {
+    // Plafond UGC du mois atteint ou IA en pause : le lancement est terminé, les vidéos se feront depuis Studio UGC
+    await noter(ws, { etat: "fini", erreur: ((e as Error)?.message ?? "").slice(0, 200) });
+    return "fini";
+  }
+}
+
+/** Minute : les espaces dont le lancement automatique est en cours (5 au plus par passage). */
+export async function autoCron() {
+  const { data } = await admin.from("workspaces").select("*")
+    .not("profile->onboarding_v1->auto->>demande", "is", null)
+    .not("profile->onboarding_v1->auto->>etat", "in", "(fini,erreur,stop,hors_offre,projet_a_choisir)")
+    .limit(5);
+  const out: Record<string, string> = {};
+  for (const ws of (data ?? []) as Workspace[]) {
+    try { out[ws.id] = await demarrerAuto(ws); } catch (e) { out[ws.id] = "erreur: " + String((e as Error)?.message).slice(0, 80); }
+  }
+  return out;
+}
+
+/** Au paiement d'une offre qui construit (Premium, Build) : le lancement automatique est demandé. */
+export async function demanderAuto(wsId: string) {
+  const { data: w } = await admin.from("workspaces").select("profile").eq("id", wsId).single();
+  const p = ((w as any)?.profile ?? {}) as any;
+  if (p.onboarding_v1?.auto?.demande) return;
+  const profil = { ...p, onboarding_v1: { ...(p.onboarding_v1 ?? {}), auto: { demande: new Date().toISOString(), etat: "attente" } } };
+  await admin.from("workspaces").update({ profile: profil }).eq("id", wsId);
+}

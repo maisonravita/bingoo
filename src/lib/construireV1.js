@@ -3,7 +3,7 @@
 // Le client construit avec SON ChatGPT ou SON Claude ; on ne lui vend jamais « un prompt ».
 import { normaliserBrouillon, pistesProjet, nombreClients } from "./onboardingV1.js";
 
-export const OFFRES_CONSTRUCTION = ["bingoo_pro", "bingoo_build", "bingoo_studio"];
+export const OFFRES_CONSTRUCTION = ["bingoo_premium", "bingoo_pro", "bingoo_build", "bingoo_studio"];
 
 // Construire gratuitement, payer pour mettre en ligne : la construction est ouverte à l'offre gratuite V1 (1 projet,
 // 1 SaaS visible par son créateur seul) comme aux abonnés. Les anciens comptes (legacy) gardent leur parcours.

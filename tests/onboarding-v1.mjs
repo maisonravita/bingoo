@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { lireApercu, nombreClients, parcoursPour, normaliserBrouillon, requeteApercu, OFFRES_V1, offreDisponible, resumeProjet, lireSelection, lireVitrine, lireCompteurCatalogue, proposerNomProjet, preparerProjet, pistesProjet } from "../src/lib/onboardingV1.js";
 import { apercuOnboarding, selectionOnboarding } from "../supabase/functions/_shared/onboarding-apercu.ts";
 
-test("six étapes pour créer, parcours direct pour ads/concurrents", () => {
-  assert.deepEqual(parcoursPour("idee"), ["intention","ambition","marche","opportunites","projet","offres"]);
+test("parcours Premium : objectif, niche, opportunité, concept, aperçu, offre ; parcours direct pour ads/concurrents", () => {
+  assert.deepEqual(parcoursPour("idee"), ["ambition","marche","opportunites","projet","apercu","offres"]);
+  assert.deepEqual(parcoursPour(""), parcoursPour("idee"));
   assert.deepEqual(parcoursPour("validation"), parcoursPour("idee"));
   assert.deepEqual(parcoursPour("concurrents"), ["intention","marche","opportunites","offres"]);
   assert.deepEqual(parcoursPour("publicites"), parcoursPour("concurrents"));
@@ -21,21 +22,20 @@ test("prix, simulation et validation du brouillon", () => {
   assert.match(resumeProjet({projectName:"Mon projet",goal:10000}),/Mon projet/);
 });
 test("les nouvelles offres ne recyclent pas les anciens abonnements", () => {
-  assert.equal(OFFRES_V1[0].price,9.99);
-  assert.equal(OFFRES_V1[1].price,34.99);
-  assert.equal(OFFRES_V1.length,2);
-  assert.equal(OFFRES_V1[0].cta,"Choisir Pro");
-  assert.equal(OFFRES_V1[1].cta,"Choisir Build");
-  assert.ok(OFFRES_V1[0].points.some(p=>p.includes("10 rapports")));
-  assert.equal(offreDisponible({payments:true,plans:[{key:"entrepreneur",label:"Entrepreneur",price:19.99}]},"bingoo_pro"),false);
-  const plan={key:"bingoo_pro",label:"Bingoo Pro",price:9.99,periodes:[{key:"mois",parMois:9.99}]};
-  assert.equal(offreDisponible({payments:true,plans:[plan]},"bingoo_pro"),true);
-  const build={key:"bingoo_build",label:"Bingoo Build",price:34.99,periodes:[{key:"mois",parMois:34.99}]};
-  assert.equal(offreDisponible({payments:true,plans:[{...build,key:"biz",label:"Business"}]},"bingoo_build"),false);
-  assert.equal(offreDisponible({payments:true,plans:[build]},"bingoo_build"),true);
-  assert.equal(offreDisponible({payments:false,plans:[plan]},"bingoo_pro"),false);
-  assert.equal(offreDisponible({payments:true,plans:[{...plan,price:29.99}]},"bingoo_pro"),false);
-  assert.equal(offreDisponible({payments:true,plans:[{...plan,periodes:[{key:"mois",parMois:29.99}]}]},"bingoo_pro"),false);
+  // 21 déc. 2026 : une seule offre payante, Premium à 29,99 €, limites affichées
+  assert.equal(OFFRES_V1.length,1);
+  assert.equal(OFFRES_V1[0].key,"bingoo_premium");
+  assert.equal(OFFRES_V1[0].price,29.99);
+  assert.ok(OFFRES_V1[0].limites.includes("3 constructions") && OFFRES_V1[0].limites.includes("4 vidéos UGC"));
+  assert.equal(offreDisponible({payments:true,plans:[{key:"entrepreneur",label:"Entrepreneur",price:19.99}]},"bingoo_premium"),false);
+  const plan={key:"bingoo_premium",label:"Bingoo Premium",price:29.99,periodes:[{key:"mois",parMois:29.99}]};
+  assert.equal(offreDisponible({payments:true,plans:[plan]},"bingoo_premium"),true);
+  assert.equal(offreDisponible({payments:true,plans:[{...plan,key:"biz",label:"Business"}]},"bingoo_premium"),false);
+  assert.equal(offreDisponible({payments:false,plans:[plan]},"bingoo_premium"),false);
+  assert.equal(offreDisponible({payments:true,plans:[{...plan,price:34.99}]},"bingoo_premium"),false);
+  assert.equal(offreDisponible({payments:true,plans:[{...plan,periodes:[{key:"mois",parMois:9.99}]}]},"bingoo_premium"),false);
+  // Pro et Build ne sont plus en vente
+  assert.equal(offreDisponible({payments:true,plans:[{key:"bingoo_pro",label:"Bingoo Pro",price:9.99,periodes:[{key:"mois",parMois:9.99}]}]},"bingoo_pro"),false);
 });
 test("seuls agrégats autorisés, même lorsque l'API interne renvoie des fiches", () => {
   const premium={domaine:"secret.example",nom:"Secret",revenu_30j:555555,source:"https://secret.example",vignette:"https://secret.example/1.png",jours:[1,2],g:15,fonde:"2026-03-01"};

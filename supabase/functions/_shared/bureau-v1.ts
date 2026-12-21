@@ -7,6 +7,12 @@ import { etatProjet } from "./etape-projet.mjs";
 const court = (v: unknown, n: number) => typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, n) : "";
 
 export async function bureauV1(ws: Workspace) {
+  // Lancement automatique après le paiement : on le fait avancer en arrière-plan, sans faire attendre l'affichage
+  if ((ws.profile as any)?.onboarding_v1?.auto?.demande) {
+    const travail = import("./auto-v1.ts").then((m) => m.demarrerAuto(ws)).catch((e) => console.warn("auto v1", (e as Error)?.message));
+    // deno-lint-ignore no-explicit-any
+    const rt = (globalThis as any).EdgeRuntime; if (rt?.waitUntil) rt.waitUntil(travail);
+  }
   const d = ((ws.profile as any)?.onboarding_v1 ?? {}) as any;
   const regime = regimeV1(ws);
   const domaine = court(d?.inspiration?.domaine, 120).toLowerCase();
@@ -28,7 +34,7 @@ export async function bureauV1(ws: Workspace) {
     conception: c?.ecrans?.length ? { source: c.source } : null,
     job: job ? { statut: (job as any).statut, etape: (job as any).etape } : null,
     app: a ? { statut: a.statut, a_valider: !!a.attente_validation, public: !!a.public, encaisse: !!a.paiement?.actif, nom: (a.spec ?? a.brouillon)?.nom ?? null, verif_ok: a.verif?.ok ?? null } : null,
-    plan_valide: !!d?.growth?.valide, videos: videos ?? 0,
+    plan_valide: !!d?.growth?.valide, videos: videos ?? 0, auto: d?.auto ?? null,
   };
   const etat = etatProjet(faits);
   // Ce que Bingoo sait du projet, en clair : la continuité d'une étape à l'autre

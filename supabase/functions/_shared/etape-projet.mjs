@@ -40,6 +40,9 @@ export function etatProjet(f) {
   } else if (f.job?.statut === "erreur" || f.app?.statut === "erreur") {
     etape = "construction";
     action = { titre: "La construction s'est arrêtée", texte: "Relance-la : elle reprend là où elle en était, sans repayer ce qui est déjà fait.", bouton: "Relancer la construction", cible: { module: "build", etape: 3 } };
+  } else if (f.auto?.etat === "erreur" && !f.app) {
+    etape = "construction";
+    action = { titre: "Le lancement automatique s'est arrêté", texte: f.auto.erreur || "Regarde ta conception : Bingoo t'indique quoi ajuster avant de construire.", bouton: "Voir ma conception", cible: { module: "build", etape: 1 } };
   } else if (f.analyse && ["attente", "en_cours", "analyse"].includes(f.analyse.statut) && f.regime === "build") {
     etape = "conception";
     action = { titre: `Bingoo analyse ${insp} page par page`, texte: `${f.analyse.pages ? f.analyse.pages + " pages lues. " : ""}Ta conception partira de cette analyse, puis la construction démarre toute seule.`, bouton: "Suivre l'analyse", cible: { module: "build", etape: 1 }, enCours: true };

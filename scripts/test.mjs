@@ -1315,9 +1315,10 @@ await test("audit : site sans défaut mesuré, pas de problème inventé", () =>
 console.log("Offres (prompt master)");
 await test("offres : mêmes prix et volumes au serveur et à l'écran, marge visée tenue", () => {
   const eur = (n) => n.toFixed(2).replace(".", ",") + " €";
-  assert.deepEqual(T.VENTE, ["bingoo_pro", "bingoo_build", "student", "entrepreneur", "biz", "max"]);
+  assert.deepEqual(T.VENTE, ["bingoo_premium", "student", "entrepreneur", "biz", "max"]);
+  // 21 déc. 2026 : Premium (29,99 €) seule offre V1 en vente ; Pro et Build restent pour les abonnés existants
   // Offres V1 (20 déc. 2026) : prix au mois identiques à l'écran, plafond IA dans la marge visée
-  for (const k of ["bingoo_pro", "bingoo_build"]) {
+  for (const k of ["bingoo_premium", "bingoo_pro", "bingoo_build"]) {
     assert.equal(T.periodesDe(k).mois.parMois, T.PLANS[k].price, k);
     assert.ok(T.PLANS[k].ai <= (T.PLANS[k].price * 0.985 - 0.25) * 0.3 + 0.01, k);
   }

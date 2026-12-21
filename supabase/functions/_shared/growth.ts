@@ -596,6 +596,8 @@ export async function stripeWebhook(req: Request) {
     }
     await admin.from("workspaces").update({ plan, plan_status: "active", stripe_subscription: String(o.subscription ?? ""), stripe_customer: String(o.customer ?? ""), trial_ends: null, pack_ends: null, ...(["mois", "trimestre", "an"].includes(String(o.metadata?.periode ?? "")) ? { periode: String(o.metadata.periode) } : {}), ...(o.metadata?.fondateur === "1" ? { founder_price: true } : {}) }).eq("id", id);
     await log(id, "abonnement", `Abonnement ${PLANS[o.metadata?.plan]?.label ?? ""} activé`);
+    // Bingoo Premium (et Build) : analyse, conception, construction puis vidéos de lancement s'enchaînent seules
+    if (["bingoo_premium", "bingoo_build"].includes(plan)) await import("./auto-v1.ts").then((m) => m.demanderAuto(id)).catch((e) => console.error("auto v1", e));
     { const montant = Number(o.amount_total ?? 0) / 100; const { data: w } = await admin.from("workspaces").select("name").eq("id", id).maybeSingle();
       await alerteJean(`Bingoo! : nouvel abonnement ${PLANS[o.metadata?.plan]?.label ?? ""} (${montant.toLocaleString("fr-FR")} €)`,
         `${w?.name ?? "Un client"} vient de s'abonner à ${PLANS[o.metadata?.plan]?.label ?? "Bingoo!"} (${periodesDe(String(o.metadata?.plan ?? ""))[String(o.metadata?.periode ?? "")]?.label ?? "1 mois"}, ${montant.toLocaleString("fr-FR")} € encaissés).\n\nPense à recharger le crédit IA avec une partie de ce paiement pour que sa version puisse être construite, puis dis-le à Claude pour mettre le compteur à jour.`); }
@@ -607,6 +609,8 @@ export async function stripeWebhook(req: Request) {
   } else if (ev.type === "checkout.session.async_payment_succeeded") {
     await admin.from("workspaces").update({ plan_status: "active", trial_ends: null }).eq("id", id).neq("plan", "fondateur");
     await log(id, "abonnement", "Paiement confirmé : abonnement activé");
+    { const { data: w } = await admin.from("workspaces").select("plan").eq("id", id).maybeSingle();
+      if (["bingoo_premium", "bingoo_build"].includes(String(w?.plan))) await import("./auto-v1.ts").then((m) => m.demanderAuto(id)).catch((e) => console.error("auto v1", e)); }
     await alerteJean("Bingoo! : nouvel abonnement (paiement confirmé)", "Un paiement différé vient d'être confirmé : l'abonnement est actif. Pense à recharger le crédit IA avec une partie de ce paiement, puis dis-le à Claude.");
   } else if (ev.type === "checkout.session.async_payment_failed") {
     await admin.from("workspaces").update({ plan_status: "incomplete_expired" }).eq("id", id).neq("plan", "fondateur");

@@ -556,6 +556,11 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     return { supprimes, octets, restants: "encore" };
   },
   // Bingoo Build : fait avancer les constructions en cours (appelé chaque minute par cron_minute)
+  async "v1-auto"(req) {
+    await cron(req);
+    const { autoCron } = await import("../_shared/auto-v1.ts");
+    return await autoCron();
+  },
   async "build-v1-tour"(req) {
     await cron(req);
     const { avancerBuild } = await import("../_shared/build-v1.ts");

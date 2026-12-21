@@ -23,4 +23,5 @@ assert.equal(cas({ app: { statut: "pret", public: true, encaisse: true }, plan_v
 assert.equal(cas({ app: { statut: "pret", public: true, encaisse: true }, plan_valide: true, videos: 2 }).action.cible.module, "analytics");
 // Une seule action, toujours
 for (const x of [{ projet: false }, {}, { app: { statut: "pret", a_valider: true } }]) assert.equal(typeof cas(x).action.titre, "string");
+assert.equal(cas({ auto: { etat: "erreur", erreur: "Plafond atteint" } }).action.texte, "Plafond atteint");
 console.log("etape-projet : ok");

@@ -9,16 +9,17 @@ export function regimeV1(ws, now = Date.now()) {
   // Le frontend peut être publié avant la migration : le marqueur ancien
   // peut uniquement restreindre le Free, jamais accorder un abonnement.
   const apercuAvantMigration = ws?.bingoo_generation == null && (ws?.plan ?? 'essai') === 'essai' && ws?.profile?.onboarding_v1?.version === 1;
-  if (ws?.bingoo_generation !== 'v1' && !['bingoo_pro','bingoo_build'].includes(ws?.plan) && !apercuAvantMigration) return 'legacy';
+  if (ws?.bingoo_generation !== 'v1' && !['bingoo_pro','bingoo_build','bingoo_premium'].includes(ws?.plan) && !apercuAvantMigration) return 'legacy';
   const abonne = ws?.plan_status === 'active' && !!String(ws?.stripe_subscription ?? '').trim() &&
       Date.parse(ws?.period_end ?? '') > now;
   if (abonne && ws.plan === 'bingoo_pro') return 'pro';
-  if (abonne && ws.plan === 'bingoo_build') return 'build';
+  // 21 déc. 2026 : Bingoo Premium (29,99 €) réunit Pro et Build, avec les droits de Build
+  if (abonne && (ws.plan === 'bingoo_build' || ws.plan === 'bingoo_premium')) return 'build';
   // Mode test : l'offre choisie dans le parcours ouvre ses droits (même calcul que bingoo_v1_plan en base).
   if (APERCU_TEST) {
     const choix = ws?.profile?.onboarding_v1?.selectedPlan;
     if (choix === 'bingoo_pro') return 'pro';
-    if (choix === 'bingoo_build' || choix === 'bingoo_studio') return 'build';
+    if (choix === 'bingoo_build' || choix === 'bingoo_studio' || choix === 'bingoo_premium') return 'build';
   }
   return 'free';
 }

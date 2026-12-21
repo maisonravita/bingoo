@@ -535,3 +535,17 @@
  .v1-action{padding:15px}
  .v1-action h3{font-size:18px}
 }
+.v1-plan-limites{font-size:13px;line-height:1.5;color:#52647b;background:#f5f9ff;border-radius:10px;padding:10px 12px}
+.v1-plan-note{font-size:13px;font-weight:600;color:#7a8aa0}
+/* Aperçu flouté du futur SaaS (prévisualisation, pas un produit construit) */
+.v1-apercu{position:relative;height:440px;border-radius:18px;overflow:hidden;border:1px solid var(--line);background:#fff}
+.v1-apercu iframe{width:166%;height:166%;border:0;transform:scale(.6);transform-origin:0 0;filter:blur(2.6px);pointer-events:none}
+.v1-apercu-attente{display:grid;place-items:center;height:100%;color:#52647b}
+.v1-apercu-badge{position:absolute;z-index:2;top:14px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#10243e;color:#fff;font-size:13px;font-weight:700;padding:7px 14px;border-radius:999px;box-shadow:0 6px 20px rgba(16,36,62,.25)}
+.v1-apercu-resume{display:grid;gap:12px;margin-top:14px;padding:16px 18px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.v1-apercu-resume small{display:block;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#7a8aa0}
+.v1-apercu-resume strong{font-size:17px;color:#10243e}
+.v1-apercu-resume p{font-size:15px;line-height:1.5;color:#29486e}
+.v1-recommandee{outline:2px solid #1765e8;outline-offset:2px}
+.v1-reco{display:inline-block;margin-bottom:8px}
+@media(max-width:760px){.v1-apercu{height:340px}.v1-apercu iframe{width:250%;height:250%;transform:scale(.4)}.v1-apercu-badge{font-size:11px;padding:6px 10px}}

@@ -14,7 +14,7 @@ import {
   ChevronUp,
 } from "lucide-react";
 import {
-  INTENTIONS, INTENTIONS_ACCUEIL, lireCartesDecouverte, OBJECTIFS, OFFRES_V1, SECTEURS_DEFAUT, STRATEGIES,
+  INTENTIONS, INTENTIONS_ACCUEIL, lireCartesDecouverte, OBJECTIFS, OFFRES_V1, OFFRE_GRATUITE, SECTEURS_DEFAUT, STRATEGIES,
   lireApercu, lireSelection, lireVitrine, lireCompteurCatalogue, nombreClients, normaliserBrouillon, offreDisponible, estAnglais, parcoursPour, requeteApercu, preparerProjet, proposerNomProjet, pistesProjet, appliquerMiniAnalyse
 } from "../lib/onboardingV1";
 import { MODULES_BINGOO, ModuleBingoo } from "../components/ModulesBingoo";
@@ -51,7 +51,8 @@ const TITRES = {
   marche: ["Ton marché", "Dans quel domaine veux-tu te lancer ?", "Choisis ton secteur et le type d'opportunité que tu recherches."],
   opportunites: ["Ta sélection", "Ta sélection d’entreprises", "Des entreprises qui gagnent déjà de l’argent. Choisis celle qui t’inspire pour créer la tienne."],
   projet: ["Ton futur business", "Ton futur business", "Même besoin, même clientèle : donne une identité à ton propre produit."],
-  offres: ["Ton lancement", "Choisis comment construire ton business", "Choisis la méthode qui te correspond."],
+  apercu: ["Ton aperçu", "Voici à quoi pourrait ressembler ton SaaS", "Une prévisualisation de ton futur produit, à partir de ton concept. Il n'est pas encore construit."],
+  offres: ["Ton lancement", "Bingoo construit et lance ton SaaS", "Dès ton paiement, Bingoo construit ton SaaS, prépare ton plan d'acquisition et tes premières vidéos."],
 };
 function ApercuSaas({ c }) {
   const [ko,setKo]=useState(false);
@@ -71,9 +72,10 @@ function RevenuSaas({c}) {
     <small>Relevé du {new Date(c.verifie_at).toLocaleDateString("fr-FR")}</small>
   </div>;
 }
-function CarteSaas({ c, onAction, busy, action="Créer le mien" }) {
-  return <article className="v1-demo-card v1-real-card">
+function CarteSaas({ c, onAction, busy, action="Créer le mien", recommandee=false }) {
+  return <article className={"v1-demo-card v1-real-card"+(recommandee?" v1-recommandee":"")}>
     <div className="v1-demo-content">
+      {recommandee&&<span className="v1-plan-recommended v1-reco">Recommandé par Bingoo pour ton objectif</span>}
       <div className="v1-demo-heading"><span className="v1-demo-icon">{c.nom.slice(0,1).toUpperCase()}</span><div><h2>{c.nom}</h2><a href={"https://"+c.domaine} target="_blank" rel="noopener noreferrer">{c.domaine} ↗</a></div></div>
       <div className="v7-tags">{[c.categorie,c.pays].filter(Boolean).map(t=><span className="v7-tag" key={t}>{t}</span>)}</div>
       {c.fait&&<p><TexteSource t={c.fait}/></p>}
@@ -124,22 +126,58 @@ function PlanCards({ onChoose, busy, selected, status, paid }) {
   return <>
     {!OFFRES_COMMERCIALES_PRETES && <p className="v1-status" role="status">{APERCU_OFFRES_TEMPORAIRE && !paid ? "Mode test gratuit : choisis n’importe quelle offre pour ouvrir ton bureau en aperçu, sans paiement. " : ""}Les nouvelles fonctionnalités et quotas ci-dessous sont prévus pour le lancement, pas encore activés.</p>}
     <div className="v1-plans">
+      <article className="v1-plan v1-plan-pro"><div className="v1-plan-icons"><Compass size={28}/></div><h2>{OFFRE_GRATUITE.label}</h2><strong className="v1-method">{OFFRE_GRATUITE.methode}</strong><div className="v1-price"><strong>0 €</strong></div><ul>{OFFRE_GRATUITE.points.map(p => <li key={p}><Check size={17}/><span>{p}</span></li>)}</ul><p className="v1-plan-note">Ton offre actuelle</p></article>
       {OFFRES_V1.map(offer => <article key={offer.key} className={"v1-plan " + (offer.recommended ? "v1-plan-build" : offer.key === "bingoo_studio" ? "v1-plan-studio" : "v1-plan-pro")}>
         <div className="v1-plan-icons">{offer.recommended ? <Rocket size={31}/> : offer.key === "bingoo_studio" ? <Video size={30}/> : <Code size={28}/>} {offer.recommended && <span className="v1-plan-recommended">Recommandé</span>}</div>
         <h2>{offer.label}</h2>
         <strong className="v1-method">{offer.methode}</strong>
         <div className="v1-price"><strong>{eur(offer.price)}</strong><small> / mois</small></div>
         <ul>{offer.points.map(p => <li key={p}><Check size={17}/><span>{p}</span></li>)}</ul>
+        {offer.limites && <p className="v1-plan-limites">{offer.limites}</p>}
         {!paid && <button className={offer.recommended ? "v7-primary" : "v1-outline"} onClick={() => onChoose(offer.key)} disabled={busy !== null}>{busy === offer.key ? (APERCU_OFFRES_TEMPORAIRE ? "Ouverture du bureau…" : "Vérification de l’offre…") : selected === offer.key ? "Reprendre mon choix" : offer.cta}</button>}
       </article>)}
     </div>
     {status && <p className="v1-status" role="status">{status}</p>}
-    <p className="v7-source-note">Offre gratuite : Explorer en accès limité, construction gratuite et aperçu de ton SaaS ; tu ne paies que pour le mettre en ligne.</p>
+    <p className="v7-source-note">Sans engagement, résiliable à tout moment. Ton objectif de revenu est un cap pour orienter ton projet, pas un résultat garanti : il dépend de ton marché et de ton travail d'acquisition.</p>
+  </>;
+}
+// Aperçu flouté du futur SaaS : la vraie page de présentation que Bingoo génère (même moteur que les SaaS construits),
+// à partir du concept, du nom et de l'offre du parcours. Aucune IA, aucun écran construit : clairement une prévisualisation.
+const COULEURS_APERCU = ["#1765E8", "#C2410C", "#0F766E", "#7C3AED", "#BE185D", "#15803D"];
+function ApercuFutur({ draft, source, onSuite, onGratuit, busy }) {
+  const [html, setHtml] = useState("");
+  const nom = draft.projectName?.trim() || proposerNomProjet(source) || "Mon SaaS";
+  const concept = draft.miniAnalyse?.concept || draft.miniAnalyse?.resume || "";
+  const prix = Math.max(9, Math.round(Number(draft.price) || Number(source?.prix_entree_eur) || 29));
+  useEffect(() => {
+    let actif = true;
+    import("../lib/appShell.js").then(({ appHtml }) => {
+      const couleur = COULEURS_APERCU[[...nom].reduce((a, ch) => a + ch.charCodeAt(0), 0) % COULEURS_APERCU.length];
+      const spec = { nom, slogan: concept ? concept.split(/(?<=[.!?])\s/)[0].slice(0, 90) : `${nom}, pensé pour ${draft.clientele || "tes clients"}`, pitch: concept.slice(0, 280), couleur, famille: "gestion",
+        formules: [{ nom: "Essentiel", prix, pour: "Pour démarrer", inclus: ["Toutes les fonctions essentielles", "Support par e-mail"] }, { nom: "Pro", prix: Math.round(prix * 2.5), pour: "Pour les équipes", inclus: ["Tout Essentiel", "Utilisateurs illimités"] }],
+        atouts: [], ecrans: [], collections: [], demo: {} };
+      if (actif) setHtml(appHtml({ spec, slug: "apercu", api: "", apercu: true }));
+    }).catch(() => {});
+    return () => { actif = false; };
+  }, [nom, concept, prix, draft.clientele]);
+  return <>
+    <div className="v1-apercu">
+      <span className="v1-apercu-badge">Prévisualisation · ton SaaS n’est pas encore construit</span>
+      {html ? <iframe title={"Aperçu de " + nom} srcDoc={html} sandbox="allow-scripts" tabIndex={-1} aria-hidden="true"/> : <div className="v1-apercu-attente">Bingoo prépare l’aperçu…</div>}
+    </div>
+    <div className="v1-apercu-resume">
+      <div><small>Nom</small><strong>{nom}</strong></div>
+      {concept && <div><small>Concept</small><p>{concept}</p></div>}
+      <div><small>Offre envisagée</small><strong>À partir de {prix} € par mois</strong></div>
+    </div>
+    <p className="v7-source-note">Avec Bingoo Premium, Bingoo analyse {source?.nom || "le SaaS choisi"} page par page, conçoit ta version améliorée, la construit, puis prépare ton plan d’acquisition et tes deux premières vidéos.</p>
+    <div className="v1-project-actions"><button className="v7-primary w-full" disabled={busy !== null} onClick={onSuite}>Faire construire {nom} <ArrowRight size={17}/></button></div>
+    <button className="v1-free-link" disabled={busy !== null} onClick={onGratuit}>Continuer avec Bingoo Gratuit</button>
   </>;
 }
 function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoosePlan }) {
   const [draft, setDraft] = useState(() => normaliserBrouillon(initial));
-  const [page, setPage] = useState(initialPage || "intention");
+  const [page, setPage] = useState(initialPage || parcoursPour(normaliserBrouillon(initial).intent)[0]);
   const [categories, setCategories] = useState([]);
   const [globalCount,setGlobalCount] = useState(()=>lireCompteurCatalogue(lireCacheVitrine("bingoo-count-v2")));
   const [vitrine,setVitrine] = useState(()=>workspaceId?lireVitrine(lireCacheVitrine("bingoo-vitrine-v2:"+workspaceId)):[]);
@@ -377,7 +415,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
               {!correspond ? <div className="v1-status"><strong>Tu as déjà validé une sélection pour ton projet.</strong><p>Retrouve les deux entreprises de ta sélection à {format(resultSelection.filtres.objectif??draft.goal)} € par mois, ou débloque le catalogue.</p><button className="v7-secondary" onClick={()=>setDraft(p=>({...p,goal:resultSelection.filtres.objectif??p.goal,category:resultSelection.filtres.categorie||"",strategy:resultSelection.filtres.jeune?"jeune":"prouve"}))}>Reprendre ma sélection</button><button className="v7-secondary" onClick={()=>aller("offres")}>Débloquer le catalogue</button></div> : <>
               <p className="v7-source-note">Revenus les plus proches de ton objectif : de {format(draft.goal*0.5)} à {format(draft.goal*1.5)} $ sur 30 jours (ordre de grandeur, sans conversion de devises).</p>
               {status&&<p role="status" className="v1-status">{status}</p>}
-              <div className="v1-real-list">{resultSelection.cartes.map(c=><CarteSaas key={c.domaine} c={c} onAction={ouvrirProjet} busy={busy}/>)}</div>
+              <div className="v1-real-list">{resultSelection.cartes.map((c,i)=><CarteSaas key={c.domaine} c={c} onAction={ouvrirProjet} busy={busy} recommandee={i===0}/>)}</div>
               {resultSelection.cartes.length===0&&<p className="v1-status">Aucun SaaS vérifié proche de ton objectif. <button className="v7-secondary" onClick={()=>aller("marche")}>Modifier mes critères</button> <button className="v7-secondary" onClick={()=>setRetry(x=>x+1)}>Réessayer</button></p>}
               {resultSelection.cartes.length===1&&<p className="v7-source-note">Un seul SaaS vérifié est disponible pour cet aperçu.</p>}
               {resultSelection.total!==null&&resultSelection.total>resultSelection.cartes.length&&<div className="v1-remaining">
@@ -402,15 +440,12 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
           </div>
           {source&&<article className="v1-dossier v1-project-summary"><div><h2>Comprendre le SaaS et faire mieux</h2>{analyseEnCours&&<p role="status">Bingoo analyse l’activité et la clientèle…</p>}<p><strong>Ce qu’il fait</strong><br/>{analyse?.resume||<TexteSource t={source.fait} vide="Description à confirmer."/>}</p><p><strong>Comment créer ma version</strong><br/>{analyse?.concept||"Répondre au même besoin avec un produit original."}</p><strong>Pistes d’amélioration à valider</strong><ul>{(analyse?.pistes.length?analyse.pistes:pistesProjet(source)).map(p=><li key={p}>{p}</li>)}</ul>{!analyseEnCours&&<p className="v7-source-note">{analyse?.origine==="ia"?"Mini-analyse IA à partir des données du catalogue.":"Aperçu du catalogue : les informations manquantes restent à confirmer."}</p>}</div></article>}
           <div className="v1-dossier"><span className="v7-badge"><FileText size={22}/></span><div><strong>Ton dossier de lancement</strong><small>Fonctionnalités, design, clientèle, stratégie et cahier des charges.</small></div><Lock size={18}/></div>
-          <div className="v1-project-actions"><button className="v7-primary w-full" disabled={busy!==null} onClick={()=>{const nom=draft.projectName.trim()||proposerNomProjet(source)||"Mon nouveau SaaS";if(paid){onFinish({...draft,projectName:nom});return;}set("projectName",nom);aller("offres");}}>{paid?"Lancer la conception de mon SaaS":"Construire mon business"} <ArrowRight size={17}/></button></div>
+          <div className="v1-project-actions"><button className="v7-primary w-full" disabled={busy!==null} onClick={()=>{const nom=draft.projectName.trim()||proposerNomProjet(source)||"Mon nouveau SaaS";if(paid){onFinish({...draft,projectName:nom});return;}set("projectName",nom);aller("apercu");}}>{paid?"Lancer la conception de mon SaaS":"Voir l’aperçu de mon SaaS"} <ArrowRight size={17}/></button></div>
         </>}
+        {page === "apercu" && <ApercuFutur draft={draft} source={source} onSuite={()=>aller("offres")} onGratuit={()=>onFinish(draft)} busy={busy}/>}
         {page === "offres" && <>
-          {creation&&!paid&&initialPage!=="offres"&&(draft.inspiration||draft.idea)&&<div className="v1-gratuit">
-            <div><strong>Commence gratuitement</strong><p>Ton IA construit ton SaaS dans Bingoo et tu le vois en vrai, sur ordinateur et sur téléphone. Tu ne paies que pour le mettre en ligne et encaisser tes premiers clients.</p></div>
-            <button className="v7-primary" disabled={busy!==null} onClick={()=>onFinish(draft)}>Construire gratuitement <ArrowRight size={17}/></button>
-          </div>}
           <PlanCards onChoose={choose} selected={draft.selectedPlan} busy={busy} status={status} paid={paid}/>
-          <button className="v1-free-link" disabled={busy!==null} onClick={()=>onFinish(draft)}>{paid?"Accéder à mon bureau":initialPage==="offres"?"Retour à mon bureau":creation&&(draft.inspiration||draft.idea)?"Construire gratuitement, payer pour mettre en ligne":"Continuer en mode aperçu"}</button>
+          <button className="v1-free-link" disabled={busy!==null} onClick={()=>onFinish(draft)}>{paid?"Accéder à mon bureau":initialPage==="offres"?"Retour à mon bureau":"Continuer avec Bingoo Gratuit"}</button>
         </>}
       </section>
       {["intention","ambition","marche","idee"].includes(page)&&<aside className="v7-panel v1-panel" aria-label="Aperçu Explorer">
@@ -489,10 +524,10 @@ export function BureauApercuV1(){
   const [moduleId,setModuleId]=useState(null), [cibleBuild,setCibleBuild]=useState(null);
   const allerA=(c)=>{if(!c)return;if(c.module==="offres"){setReprendre("offres");return;}setCibleBuild(c.module==="build"?{...c,t:Date.now()}:null);setModuleId(c.module);};
   const regime=planV1(ws), abonne=regime==="pro"||regime==="build";
-  const offreBureau=regime==="pro"?"Bingoo Pro":regime==="build"?"Bingoo Build":"Offre gratuite";
+  const offreBureau=ws?.plan==="bingoo_premium"?"Bingoo Premium":regime==="pro"?"Bingoo Pro":regime==="build"?"Bingoo Build":"Bingoo Gratuit";
   if(reprendre)return <Bienvenue initialPage={reprendre} initialDraft={projetExplorer} onFinished={(d)=>{setReprendre(null);setProjetExplorer(null);setModuleId(null);}}/>;
   const email=session?.user?.email||"";
-  const upsell=regime==="build"?null:regime==="pro"?{titre:"Passe à Bingoo Build",texte:"Bingoo construit ton SaaS pour toi"}:{titre:"Mets ton SaaS en ligne",texte:"Avec Bingoo Pro · 9,99 € / mois"};
+  const upsell=regime==="build"?null:{titre:"Passe à Bingoo Premium",texte:"Bingoo construit et lance ton SaaS · 29,99 € / mois"};
   return <div className="v7-onboarding v1-workspace v1-workspace-ciel"><CielNuit /><main className="v1-bureau">
     <aside className="v1-side">
     <div className="v1-side-logo"><Logo inverse height={42}/></div>
