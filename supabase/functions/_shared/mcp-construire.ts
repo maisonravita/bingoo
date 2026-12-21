@@ -257,12 +257,17 @@ export async function appelerConstruire(wsId: string, nom: string, a: any) {
       const { data: dos } = await admin.from("dossiers_projet").select("reference, origine").eq("id", a.dossier_id).eq("workspace_id", wsId).maybeSingle();
       if ((dos as any)?.origine === "explorer" && (dos as any)?.reference) domaineOrigine = String((dos as any).reference);
     }
+    // saas_projets.saas_id est obligatoire : l'original est retrouvé par le dossier si l'IA ne l'a pas passé,
+    // sinon on rattache au SaaS « support » des projets sans original (avant : une création sur deux échouait)
+    let origineId = (origine as any)?.id ?? null;
+    if (!origineId && domaineOrigine) origineId = ((await admin.from("saas").select("id").eq("domaine", domaineOrigine).maybeSingle()).data as any)?.id ?? null;
+    if (!origineId) origineId = ((await admin.from("saas").select("id").eq("domaine", "idee.bingoo.fr").maybeSingle()).data as any)?.id ?? null;
     const page = a?.page ? nettoyerPage(a.page) : null;
     await controlerPage(page, domaineOrigine);
     if (page) spec0.page = page;
     const spec = origine ? sansIdentite(spec0, { nom: (origine as any).nom, domaine: (origine as any).domaine }, nomSaas).valeur : spec0;
     if (regime === "legacy") await limiteMois(wsId, ws?.plan, "construire"); // V1 : plafond d'hébergement vérifié plus haut
-    const { data: pr, error: e1 } = await admin.from("saas_projets").insert({ workspace_id: wsId, saas_id: (origine as any)?.id ?? null, statut: "pret", data: { nom: nomSaas, pitch: spec.pitch, cible: spec.cible, construction: "ia_membre", ...(origine ? { inspire: { nom: (origine as any).nom, domaine: (origine as any).domaine, categorie: (origine as any).categorie, prix: (origine as any).prix_entree_eur } } : {}) } }).select("id").single();
+    const { data: pr, error: e1 } = await admin.from("saas_projets").insert({ workspace_id: wsId, saas_id: origineId, statut: "pret", data: { nom: nomSaas, pitch: spec.pitch, cible: spec.cible, construction: "ia_membre", ...(origine ? { inspire: { nom: (origine as any).nom, domaine: (origine as any).domaine, categorie: (origine as any).categorie, prix: (origine as any).prix_entree_eur } } : {}) } }).select("id").single();
     if (e1) throw new Error("Création impossible : " + e1.message);
     const { data: app, error: e2 } = await admin.from("saas_apps").insert({ projet_id: pr!.id, workspace_id: wsId, slug: nouveauSlug(nomSaas), statut: "en_cours", brouillon: spec, etape: `Écriture des écrans (0/${ecrans.length})`, attente_validation: regime === "pro" || regime === "build" || regime === "free" }).select("id, slug").single();
     if (e2) throw new Error("Création impossible : " + e2.message);

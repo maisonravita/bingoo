@@ -5,6 +5,8 @@
 import { admin, iaMessages } from "./core.ts";
 import { HttpError } from "./http.ts";
 import { aiCtx } from "./ai-ctx.ts";
+// @ts-ignore module JS partagé (testé dans tests/alleger-build.mjs)
+import { alleger } from "./alleger-build.mjs";
 import { appelerConstruire, OUTILS_CONSTRUIRE } from "./mcp-construire.ts";
 
 const OUTILS_BUILD = ["ouvrir_dossier", "noter_decision", "creer_saas", "ecrire_ecran", "modifier_saas", "voir_saas", "mes_saas"];
@@ -40,20 +42,6 @@ function demandeInitiale(dossierId: string | null, nom: string, correction: stri
 }
 
 // Garde la conversation légère : le code des écrans déjà enregistrés et les longues réponses d'outils anciennes sont résumés
-function alleger(messages: Msg[]): Msg[] {
-  const garde = 4;
-  // Conversations déjà enregistrées : on retire aussi les anciens blocs de réflexion
-  messages = messages.map((m) => m.role === "assistant" && Array.isArray(m.content) ? { ...m, content: m.content.filter((b: Record<string, unknown>) => b.type !== "thinking" && b.type !== "redacted_thinking") } : m);
-  return messages.map((m, i) => {
-    if (i >= messages.length - garde || !Array.isArray(m.content)) return m;
-    return { ...m, content: m.content.map((b: Record<string, unknown>) => {
-      if (b.type === "tool_use" && b.input && typeof (b.input as Record<string, unknown>).code === "string") return { ...b, input: { ...(b.input as object), code: "[code de l'écran enregistré dans Bingoo]" } };
-      if (b.type === "tool_result" && typeof b.content === "string" && b.content.length > 1800) return { ...b, content: b.content.slice(0, 1800) + " […]" };
-      return b;
-    }) };
-  });
-}
-
 const etapeDe = (nom: string, input: Record<string, unknown>) =>
   nom === "creer_saas" ? "Création du SaaS et de ses données" : nom === "ecrire_ecran" ? `Écriture de l'écran ${String(input?.ecran_id ?? "").replace(/^pub_/, "public · ")}` :
   nom === "lire_fichier_import" ? "Lecture de ton projet importé" : nom === "modifier_saas" ? "Ajustements du SaaS" : nom === "voir_saas" || nom === "mes_saas" ? "Relecture du SaaS" : nom === "ouvrir_dossier" ? "Lecture de ta conception" : "Construction";
@@ -192,6 +180,11 @@ async function tours(jobId: string, wsId: string) {
             sortie = { chemin: f.chemin, contenu: f.contenu.slice(0, 40000) };
           } else {
             if (!OUTILS_BUILD.includes(nom)) throw new Error("Outil non disponible pendant une construction Bingoo Build.");
+            // Reprise sans doublon : un SaaS déjà créé par cette construction n'est jamais recréé (un 2e SaaS coûtait un hébergement et des jetons)
+            if (nom === "creer_saas" && appId) {
+              const { data: deja } = await admin.from("saas_apps").select("statut").eq("id", appId).maybeSingle();
+              if (deja && deja.statut !== "erreur") throw new Error(`Le SaaS est déjà créé (app_id ${appId}) : ne le recrée pas. Écris les écrans qui manquent avec ecrire_ecran (voir_saas pour la liste), ou change sa structure avec modifier_saas.`);
+            }
             sortie = await appelerConstruire(wsId, nom, input);
           }
         } catch (e) { sortie = { erreur: (e as Error)?.message ?? String(e) }; erreur = true; }

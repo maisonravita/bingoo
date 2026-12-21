@@ -302,6 +302,7 @@ export async function aiRecord(model: string, u: Usage) {
     workspace_id: ctx.ws ?? null, ...(ctx.missionId ? {mission_id:ctx.missionId} : {}), feature: (ctx.feature ?? "autre").slice(0, 80), model,
     input_tokens: (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0), output_tokens: u.output_tokens ?? 0,
     searches: u.server_tool_use?.web_search_requests ?? 0, cost_eur: aiCost(model, u),
+    cache_lu: u.cache_read_input_tokens ?? 0, cache_ecrit: u.cache_creation_input_tokens ?? 0,
   }).then(({error})=>{ if(error) console.error("ai_usage",error.code); }, (e: unknown) => console.error("ai_usage", e));
 }
 export const monthStart = () => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString(); };
