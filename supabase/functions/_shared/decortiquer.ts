@@ -64,7 +64,10 @@ export async function syntheseCron() {
     try { await synthese(domaine); out[domaine] = "fait"; }
     catch (e) {
       out[domaine] = String((e as Error).message).slice(0, 120);
-      await admin.from("saas_decortique").update({ erreur: out[domaine] }).eq("domaine", domaine);
+      // Un échec n'est plus retenté chaque heure (chaque essai était facturé) : l'analyse passe en erreur,
+      // le membre peut la relancer depuis sa conception ; une IA en pause ou un plafond atteint ne compte pas comme échec
+      const pause = /plafond|pause|crédit|credit|payantes|503/i.test(out[domaine]);
+      await admin.from("saas_decortique").update({ erreur: out[domaine], ...(pause ? {} : { statut: "erreur" }) }).eq("domaine", domaine);
     }
   }
   return out;
