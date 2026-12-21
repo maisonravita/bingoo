@@ -185,6 +185,13 @@ export function normaliserBrouillon(raw = {}) {
     selectedPlan: OFFRES_V1.some(x => x.key === raw.selectedPlan) ? raw.selectedPlan : null,
   };
 }
+// Présentation uniquement : les droits et la génération restent contrôlés côté serveur.
+export function detailsApercuProjet(raw, paid) {
+  if (!paid) return { masque: true, nom: null, concept: null, clientele: null, prix: null };
+  const draft = normaliserBrouillon(raw);
+  return { masque: false, nom: draft.projectName, concept: draft.miniAnalyse?.concept || draft.miniAnalyse?.resume || draft.inspiration?.fait || "",
+    clientele: draft.clientele, prix: draft.price };
+}
 // Le retour JSON de l'aperçu ne contient que des agrégats. Aucun domaine ou revenu individuel.
 export function lireApercu(raw) {
   const categories = Array.isArray(raw?.categories) ? raw.categories

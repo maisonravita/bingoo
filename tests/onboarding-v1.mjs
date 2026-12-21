@@ -163,3 +163,13 @@ test("les quatre réponses du membre survivent à la normalisation et alimentent
   for(const label of ["Première fois","Devenir indépendant","1 à 2 heures par jour","Aucune connaissance technique"]) assert.ok(dossier.includes(label));
   assert.deepEqual(normaliserBrouillon({profilEntrepreneur:{experience:"inconnu",secret:"invalide"}}).profilEntrepreneur,{});
 });
+
+test("aperçu gratuit : le nom, le concept, la clientèle et les tarifs ne sont pas affichés en clair",async()=>{
+  const { detailsApercuProjet } = await import("../src/lib/onboardingV1.js");
+  const source={domaine:"secret.test",nom:"Secret",revenu_30j:3000,verifie_at:"2026-12-17T00:00:00Z",fait:"Description privée",pour_qui:"Clientèle privée"};
+  const draft={projectName:"Nom privé",price:39,clientele:"Clientèle privée",inspiration:source};
+  const gratuit=detailsApercuProjet(draft,false);
+  assert.deepEqual(gratuit,{masque:true,nom:null,concept:null,clientele:null,prix:null});
+  const premium=detailsApercuProjet(draft,true);
+  assert.deepEqual(premium,{masque:false,nom:"Nom privé",concept:"Description privée",clientele:"Clientèle privée",prix:39});
+});

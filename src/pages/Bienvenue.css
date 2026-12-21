@@ -549,3 +549,25 @@
 .v1-recommandee{outline:2px solid #1765e8;outline-offset:2px}
 .v1-reco{display:inline-block;margin-bottom:8px}
 @media(max-width:760px){.v1-apercu{height:340px}.v1-apercu iframe{width:250%;height:250%;transform:scale(.4)}.v1-apercu-badge{font-size:11px;padding:6px 10px}}
+
+/* Présentation Premium avant paiement : maquette rendue et détails floutés. */
+.v1-apercu-compact{height:240px;border-radius:14px}
+.v1-apercu iframe{filter:blur(8px);pointer-events:none;user-select:none}
+.v1-apercu-badge{display:flex;align-items:center;justify-content:center;gap:6px;max-width:calc(100% - 20px);white-space:normal;text-align:center;width:max-content}
+.v1-apercu-compact .v1-apercu-badge{font-size:11px;top:10px;padding:6px 10px}
+.v1-teaser-name{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;background:#F3F7FC;border:1px solid #D5E3F2;border-radius:12px;padding:9px 13px;color:#1765E8;overflow:hidden}
+.v1-teaser-name span{font-size:22px;font-weight:780;color:#10243e;filter:blur(6px);user-select:none}
+.v1-teaser-name svg{flex-shrink:0}
+.v1-teaser-resume-compact{margin-top:0;padding:13px;gap:10px;background:#f8fbff}
+.v1-teaser-lines{display:grid;gap:8px;padding:9px 2px 6px;pointer-events:none;user-select:none;filter:blur(3px)}
+.v1-teaser-lines span{display:block;height:10px;width:95%;background:#a1aec2;border-radius:4px}
+.v1-teaser-lines span:nth-child(2){width:82%}
+.v1-teaser-lines span:nth-child(3){width:58%}
+.v1-teaser-lines-short span:nth-child(2){width:57%}
+.v1-teaser-lines-short span:nth-child(3){display:none}
+.v1-teaser-lock{display:flex;align-items:center;justify-content:center;gap:7px;padding:10px 12px!important;background:#EEF4FF;border-radius:10px;color:#1765E8!important;font-size:13px!important;font-weight:700;text-align:center}
+.v1-teaser-lock svg{flex-shrink:0}
+.v1-teaser-analysis{display:grid;gap:5px}
+.v1-teaser-analysis strong{font-size:15px;color:var(--ink)}
+.v1-teaser-analysis .v1-teaser-lines{margin-bottom:10px}
+@media(max-width:760px){.v1-apercu-compact{height:210px}.v1-teaser-name span{font-size:19px}}

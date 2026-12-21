@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import {
   INTENTIONS, INTENTIONS_ACCUEIL, lireCartesDecouverte, QUESTIONS_PROFIL, OBJECTIFS, OFFRES_V1, OFFRE_GRATUITE, SECTEURS_DEFAUT, STRATEGIES,
-  lireApercu, lireSelection, lireVitrine, lireCompteurCatalogue, nombreClients, normaliserBrouillon, offreDisponible, estAnglais, parcoursPour, requeteApercu, preparerProjet, proposerNomProjet, pistesProjet, appliquerMiniAnalyse
+  lireApercu, lireSelection, lireVitrine, lireCompteurCatalogue, nombreClients, normaliserBrouillon, offreDisponible, estAnglais, parcoursPour, requeteApercu, preparerProjet, proposerNomProjet, pistesProjet, appliquerMiniAnalyse, detailsApercuProjet
 } from "../lib/onboardingV1";
 import { MODULES_BINGOO, ModuleBingoo } from "../components/ModulesBingoo";
 import { ExplorerApercu } from "../components/ExplorerWorkspace";
@@ -144,34 +144,72 @@ function PlanCards({ onChoose, busy, selected, status, paid }) {
 // Aperçu flouté du futur SaaS : la vraie page de présentation que Bingoo génère (même moteur que les SaaS construits),
 // à partir du concept, du nom et de l'offre du parcours. Aucune IA, aucun écran construit : clairement une prévisualisation.
 const COULEURS_APERCU = ["#1765E8", "#C2410C", "#0F766E", "#7C3AED", "#BE185D", "#15803D"];
-function ApercuFutur({ draft, source, onSuite, onGratuit, busy }) {
+// Un aperçu utilise le moteur de rendu des SaaS, sans créer ni publier de produit.
+function VisuelFutur({ draft, source, compact = false, paid = false }) {
   const [html, setHtml] = useState("");
-  const nom = draft.projectName?.trim() || proposerNomProjet(source) || "Mon SaaS";
-  const concept = draft.miniAnalyse?.concept || draft.miniAnalyse?.resume || "";
-  const prix = Math.max(9, Math.round(Number(draft.price) || Number(source?.prix_entree_eur) || 29));
+  const nom = paid ? (draft.projectName?.trim() || proposerNomProjet(source) || "Mon SaaS") : "Mon futur SaaS";
+  const concept = paid ? (draft.miniAnalyse?.concept || draft.miniAnalyse?.resume || source?.fait || "") : "Un outil pensé pour simplifier le quotidien de tes futurs clients.";
+  const prix = paid ? Math.max(9, Math.round(Number(draft.price) || Number(source?.prix_entree_eur) || 29)) : 29;
+  const clientele = paid ? draft.clientele : "tes clients";
   useEffect(() => {
     let actif = true;
+    setHtml("");
     import("../lib/appShell.js").then(({ appHtml }) => {
       const couleur = COULEURS_APERCU[[...nom].reduce((a, ch) => a + ch.charCodeAt(0), 0) % COULEURS_APERCU.length];
-      const spec = { nom, slogan: concept ? concept.split(/(?<=[.!?])\s/)[0].slice(0, 90) : `${nom}, pensé pour ${draft.clientele || "tes clients"}`, pitch: concept.slice(0, 280), couleur, famille: "gestion",
+      const spec = { nom, slogan: concept ? concept.split(/(?<=[.!?])\s/)[0].slice(0, 90) : `${nom}, pensé pour ${clientele || "tes clients"}`, pitch: concept.slice(0, 280), couleur, famille: "gestion",
         formules: [{ nom: "Essentiel", prix, pour: "Pour démarrer", inclus: ["Toutes les fonctions essentielles", "Support par e-mail"] }, { nom: "Pro", prix: Math.round(prix * 2.5), pour: "Pour les équipes", inclus: ["Tout Essentiel", "Utilisateurs illimités"] }],
         atouts: [], ecrans: [], collections: [], demo: {} };
       if (actif) setHtml(appHtml({ spec, slug: "apercu", api: "", apercu: true }));
     }).catch(() => {});
     return () => { actif = false; };
-  }, [nom, concept, prix, draft.clientele]);
+  }, [nom, concept, prix, clientele]);
+  return <div className={"v1-apercu" + (compact ? " v1-apercu-compact" : "")}>
+    <span className="v1-apercu-badge"><Lock size={13}/> Prévisualisation · à construire</span>
+    {html ? <iframe title="Maquette du futur SaaS" srcDoc={html} sandbox="allow-scripts" tabIndex={-1} aria-hidden="true"/> : <div className="v1-apercu-attente">Bingoo prépare l’aperçu…</div>}
+  </div>;
+}
+// Ces lignes illustrent le contenu déblocable sans exposer de détails textuels dans cette vue.
+function LignesMasquees({courtes=false}) {
+  return <div className={"v1-teaser-lines"+(courtes?" v1-teaser-lines-short":"")} aria-hidden="true"><span/><span/><span/></div>;
+}
+function InfosPremium({ compact=false }) {
+  return <div className={"v1-apercu-resume v1-teaser-resume"+(compact?" v1-teaser-resume-compact":"")}>
+    <div><small>Nom et identité</small><LignesMasquees courtes/></div>
+    <div><small>Conception de ton SaaS</small><LignesMasquees/></div>
+    <div><small>Clientèle et offre</small><LignesMasquees courtes/></div>
+    <p className="v1-teaser-lock"><Lock size={15}/> À découvrir avec Bingoo Premium</p>
+  </div>;
+}
+function AnalyseProjet({ source, analyse, analyseEnCours, paid }) {
+  if(!source)return null;
+  return <article className="v1-dossier v1-project-summary"><div>
+    <h2>Comprendre le SaaS et faire mieux</h2>
+    {paid ? <>
+      {analyseEnCours&&<p role="status">Bingoo analyse l’activité et la clientèle…</p>}
+      <p><strong>Ce qu’il fait</strong><br/>{analyse?.resume||<TexteSource t={source.fait} vide="Description à confirmer."/>}</p>
+      <p><strong>Comment créer ma version</strong><br/>{analyse?.concept||"Répondre au même besoin avec un produit original."}</p>
+      <strong>Pistes d’amélioration à valider</strong><ul>{(analyse?.pistes.length?analyse.pistes:pistesProjet(source)).map(p=><li key={p}>{p}</li>)}</ul>
+      {!analyseEnCours&&<p className="v7-source-note">{analyse?.origine==="ia"?"Mini-analyse IA à partir des données du catalogue.":"Aperçu du catalogue : les informations manquantes restent à confirmer."}</p>}
+    </> : <>
+      <div className="v1-teaser-analysis"><strong>Ce qu’il fait</strong><LignesMasquees/>
+        <strong>Comment créer ma version</strong><LignesMasquees/>
+        <strong>Pistes d’amélioration à valider</strong><LignesMasquees/>
+      </div>
+      <p className="v1-teaser-lock"><Lock size={15}/> Analyse et recommandations réservées à Bingoo Premium</p>
+    </>}
+  </div></article>;
+}
+function ApercuFutur({ draft, source, paid, onSuite, onGratuit, busy }) {
+  const details = detailsApercuProjet(draft, paid);
   return <>
-    <div className="v1-apercu">
-      <span className="v1-apercu-badge">Prévisualisation · ton SaaS n’est pas encore construit</span>
-      {html ? <iframe title={"Aperçu de " + nom} srcDoc={html} sandbox="allow-scripts" tabIndex={-1} aria-hidden="true"/> : <div className="v1-apercu-attente">Bingoo prépare l’aperçu…</div>}
-    </div>
-    <div className="v1-apercu-resume">
-      <div><small>Nom</small><strong>{nom}</strong></div>
-      {concept && <div><small>Concept</small><p>{concept}</p></div>}
-      <div><small>Offre envisagée</small><strong>À partir de {prix} € par mois</strong></div>
-    </div>
+    <VisuelFutur draft={draft} source={source} paid={paid}/>
+    {details.masque ? <InfosPremium/> : <div className="v1-apercu-resume">
+      <div><small>Nom</small><strong>{details.nom}</strong></div>
+      {details.concept && <div><small>Concept</small><p>{details.concept}</p></div>}
+      <div><small>Offre envisagée</small><strong>À partir de {details.prix} € par mois</strong></div>
+    </div>}
     <p className="v7-source-note">Avec Bingoo Premium, Bingoo analyse {source?.nom || "le SaaS choisi"} page par page, conçoit ta version améliorée, la construit, puis prépare ton plan d’acquisition et tes deux premières vidéos.</p>
-    <div className="v1-project-actions"><button className="v7-primary w-full" disabled={busy !== null} onClick={onSuite}>Faire construire {nom} <ArrowRight size={17}/></button></div>
+    <div className="v1-project-actions"><button className="v7-primary w-full" disabled={busy !== null} onClick={onSuite}>Débloquer mon projet avec Premium <ArrowRight size={17}/></button></div>
     <button className="v1-free-link" disabled={busy !== null} onClick={onGratuit}>Continuer avec Bingoo Gratuit</button>
   </>;
 }
@@ -356,7 +394,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
       <section key={page} className="min-w-0 v7-enter v7-main-section">
         <button className="v7-back" onClick={retour} disabled={busy !== null}>{index ? "← Retour" : "Passer au bureau"}</button>
         <h1 tabIndex={-1} ref={heading}>{question}</h1>
-        <p className="v7-lead">{!creation && page === "offres" ? "Accède aux données correspondant à ton marché avec l’offre adaptée." : !creation && page === "opportunites" ? "Les résultats détaillés et les créations publicitaires sont réservés aux abonnés." : creation && page === "offres" && draft.projectName.trim() ? "Choisis ta méthode de lancement pour " + draft.projectName.trim() + "." : info[2]}</p>
+        <p className="v7-lead">{!creation && page === "offres" ? "Accède aux données correspondant à ton marché avec l’offre adaptée." : !creation && page === "opportunites" ? "Les résultats détaillés et les créations publicitaires sont réservés aux abonnés." : paid && creation && page === "offres" && draft.projectName.trim() ? "Choisis ta méthode de lancement pour " + draft.projectName.trim() + "." : info[2]}</p>
         {page === "intention" && <div className="v7-grid v7-intents">{INTENTIONS_ACCUEIL.map((it,i) => {const Icon=icons[i];return <button className="v7-tile" key={it.id} onClick={() => {setDraft(p => normaliserBrouillon({...p,intent:it.id,idea:it.id===p.intent?p.idea:"",inspiration:it.id===p.intent?p.inspiration:null,projectName:it.id===p.intent?p.projectName:"",miniAnalyse:it.id===p.intent?p.miniAnalyse:null,clientele:it.id===p.intent?p.clientele:""})); const chemin=parcoursPour(it.id); aller(chemin[0]==="intention"?chemin[1]:chemin[0]);}}>
           <div className="v7-tile-label"><span className="v7-badge"><Icon size={22}/></span><span><strong>{it.titre}</strong><small>{it.description}</small></span><ArrowUpRight size={19}/></div>
           <IntentionArt i={i} cartes={vitrine}/>
@@ -443,14 +481,22 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
         </>}
         {page === "projet" && <>
           <div className="v1-comparison">
-            {source ? <article className="v1-compare-card"><small className="v1-demo-label">Business existant</small><h2 className="v1-compare-name">{source.nom}</h2><ApercuSaas key={source.domaine} c={source}/><RevenuSaas c={source}/><dl><dt>{!source.pour_qui&&cible?"Clientèle probable":"Clientèle"}</dt><dd>{cible?<TexteSource t={cible}/>:(analyseEnCours?"Analyse en cours…":"Clientèle à confirmer")}</dd><dt>Concept</dt><dd>{analyse?.resume||<TexteSource t={source.fait} vide="Concept à confirmer"/>}</dd></dl></article> : <article className="v1-compare-card"><small>Aucune entreprise choisie</small><button className="v7-secondary" onClick={()=>aller("opportunites")}>Revenir à ma sélection</button></article>}
-            <article className="v1-compare-card v1-own"><small className="v1-demo-label">Mon futur business</small><label className="v1-name"><input aria-label="Nom du projet" maxLength={100} value={draft.projectName} onChange={e=>set("projectName",e.target.value)} placeholder="Mon nouveau SaaS"/><PencilLine size={17} aria-hidden="true"/></label><small className="v1-name-hint">Nom proposé, modifiable</small><NouveauApercu nom={draft.projectName} concept={concept}/>{!nouvelleDecouverte&&<div className="v1-revenue"><small>Mon objectif mensuel</small><strong>{format(draft.goal)} €</strong></div>}<label className="v7-field v1-project-field">Ma clientèle<input maxLength={180} value={draft.clientele} readOnly={Boolean(source?.pour_qui)} onChange={e=>set("clientele",e.target.value)} placeholder={analyseEnCours?"Recherche de la clientèle…":"Clientèle à confirmer"}/></label><dl><dt>Mon concept</dt><dd>{concept||"Concept à confirmer"}</dd></dl><p className="v7-source-note">Maquette indicative d'un produit original, pas une application déjà générée ni une promesse de revenus.</p></article>
+            {source ? <article className="v1-compare-card"><small className="v1-demo-label">Business existant</small><h2 className="v1-compare-name">{source.nom}</h2><ApercuSaas key={source.domaine} c={source}/><RevenuSaas c={source}/><dl><dt>{paid&&!source.pour_qui&&cible?"Clientèle probable":"Clientèle"}</dt><dd>{(paid?cible:source.pour_qui)?<TexteSource t={paid?cible:source.pour_qui}/>:(paid&&analyseEnCours?"Analyse en cours…":"Clientèle à confirmer")}</dd><dt>Concept</dt><dd>{(paid&&analyse?.resume)||<TexteSource t={source.fait} vide="Concept à confirmer"/>}</dd></dl></article> : <article className="v1-compare-card"><small>Aucune entreprise choisie</small><button className="v7-secondary" onClick={()=>aller("opportunites")}>Revenir à ma sélection</button></article>}
+            {paid ? <article className="v1-compare-card v1-own"><small className="v1-demo-label">Mon futur business</small><label className="v1-name"><input aria-label="Nom du projet" maxLength={100} value={draft.projectName} onChange={e=>set("projectName",e.target.value)} placeholder="Mon nouveau SaaS"/><PencilLine size={17} aria-hidden="true"/></label><small className="v1-name-hint">Nom proposé, modifiable</small><NouveauApercu nom={draft.projectName} concept={concept}/>{!nouvelleDecouverte&&<div className="v1-revenue"><small>Mon objectif mensuel</small><strong>{format(draft.goal)} €</strong></div>}<label className="v7-field v1-project-field">Ma clientèle<input maxLength={180} value={draft.clientele} readOnly={Boolean(source?.pour_qui)} onChange={e=>set("clientele",e.target.value)} placeholder={analyseEnCours?"Recherche de la clientèle…":"Clientèle à confirmer"}/></label><dl><dt>Mon concept</dt><dd>{concept||"Concept à confirmer"}</dd></dl><p className="v7-source-note">Maquette indicative d'un produit original, pas une application déjà générée ni une promesse de revenus.</p></article> :
+            <article className="v1-compare-card v1-own">
+              <small className="v1-demo-label">Mon futur business</small>
+              <div className="v1-teaser-name" aria-label="Nom réservé à Premium"><span aria-hidden="true">Ton nouveau SaaS</span><Lock size={18}/></div>
+              <VisuelFutur draft={draft} source={source} compact/>
+              {!nouvelleDecouverte&&<div className="v1-revenue"><small>Mon objectif mensuel</small><strong>{format(draft.goal)} €</strong></div>}
+              <InfosPremium compact/>
+              <p className="v7-source-note">Maquette indicative de ton futur produit. La construction commence avec Premium.</p>
+            </article>}
           </div>
-          {source&&<article className="v1-dossier v1-project-summary"><div><h2>Comprendre le SaaS et faire mieux</h2>{analyseEnCours&&<p role="status">Bingoo analyse l’activité et la clientèle…</p>}<p><strong>Ce qu’il fait</strong><br/>{analyse?.resume||<TexteSource t={source.fait} vide="Description à confirmer."/>}</p><p><strong>Comment créer ma version</strong><br/>{analyse?.concept||"Répondre au même besoin avec un produit original."}</p><strong>Pistes d’amélioration à valider</strong><ul>{(analyse?.pistes.length?analyse.pistes:pistesProjet(source)).map(p=><li key={p}>{p}</li>)}</ul>{!analyseEnCours&&<p className="v7-source-note">{analyse?.origine==="ia"?"Mini-analyse IA à partir des données du catalogue.":"Aperçu du catalogue : les informations manquantes restent à confirmer."}</p>}</div></article>}
+          <AnalyseProjet source={source} analyse={analyse} analyseEnCours={analyseEnCours} paid={paid}/>
           <div className="v1-dossier"><span className="v7-badge"><FileText size={22}/></span><div><strong>Ton dossier de lancement</strong><small>Fonctionnalités, design, clientèle, stratégie et cahier des charges.</small></div><Lock size={18}/></div>
           <div className="v1-project-actions"><button className="v7-primary w-full" disabled={busy!==null} onClick={()=>{const nom=draft.projectName.trim()||proposerNomProjet(source)||"Mon nouveau SaaS";if(paid){onFinish({...draft,projectName:nom});return;}set("projectName",nom);aller("apercu");}}>{paid?"Lancer la conception de mon SaaS":"Voir l’aperçu de mon SaaS"} <ArrowRight size={17}/></button></div>
         </>}
-        {page === "apercu" && <ApercuFutur draft={draft} source={source} onSuite={()=>aller("offres")} onGratuit={()=>onFinish(draft)} busy={busy}/>}
+        {page === "apercu" && <ApercuFutur draft={draft} source={source} paid={paid} onSuite={()=>aller("offres")} onGratuit={()=>onFinish(draft)} busy={busy}/>}
         {page === "offres" && <>
           <PlanCards onChoose={choose} selected={draft.selectedPlan} busy={busy} status={status} paid={paid}/>
           <button className="v1-free-link" disabled={busy!==null} onClick={()=>onFinish(draft)}>{paid?"Accéder à mon bureau":initialPage==="offres"?"Retour à mon bureau":"Continuer avec Bingoo Gratuit"}</button>
