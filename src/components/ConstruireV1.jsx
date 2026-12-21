@@ -102,6 +102,14 @@ function Message({ ok, children }) {
   return <p role="status" className={`mt-3 rounded-xl px-4 py-3 text-[15px] leading-relaxed ${ok ? "bg-[#E6F6EC] text-[#14532D]" : "bg-[#FFF4E5] text-[#7A4A00]"}`}>{children}</p>;
 }
 
+// Texte d'analyse lisible : sans liens bruts, et jamais coupé au milieu d'un mot
+const propre = (t) => {
+  let x = String(t ?? "").replace(/\s*\(?https?:\/\/[^\s)]+\)?/g, "").replace(/\s+([,.;:])/g, "$1").replace(/\s{2,}/g, " ").trim();
+  if (x.length > 200) x = x.slice(0, 200).replace(/[\s,;:«(]+\S*$/, "") + "…";
+  else if (/«[^»]*$/.test(x)) x = x.replace(/[\s,;(]*(section\s*)?«[^»]*$/i, "") + "…";
+  return x;
+};
+
 export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio, regime = "pro", onOffres }) {
   const draft = normaliserBrouillon(raw);
   // Offre gratuite : construire et voir son SaaS est gratuit ; le mettre en ligne demande Bingoo Pro
@@ -299,8 +307,8 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
       {busyConception && !conception && !analyse && <p className="flex items-center gap-2 text-[15px] text-[#52647B]"><Loader2 size={17} className="animate-spin"/> Bingoo conçoit ton SaaS…</p>}
       {conception && build && conception.source !== "ia" && <p className="mb-3 rounded-xl border border-[#F3D19C] bg-[#FFF8EC] px-4 py-3 text-[14px] leading-relaxed text-[#7A4B00]"><strong>Conception provisoire :</strong> elle part d'un modèle type, pas encore de l'original. Bingoo la refait automatiquement avant de construire.</p>}
       {conception && <div className="grid gap-3 md:grid-cols-2">
-        {conception.lecture?.pages?.length > 0 && <Bloc titre={`Ce que Bingoo a lu chez ${dossier.inspiration?.nom ?? "l'original"} (${conception.lecture.pages.length} pages)`} items={conception.lecture.pages.map((x) => `${x.role ? x.role.charAt(0).toUpperCase() + x.role.slice(1) + " : " : ""}${x.apprend || x.url}`)}/>}
-        {conception.lecture?.points_faibles?.length > 0 && <Bloc titre="Ses points faibles, que ton SaaS corrige" items={conception.lecture.points_faibles}/>}
+        {conception.lecture?.pages?.length > 0 && <Bloc titre={`Ce que Bingoo a lu chez ${dossier.inspiration?.nom ?? "l'original"} (${conception.lecture.pages.length} pages)`} items={conception.lecture.pages.map((x) => `${x.role ? x.role.charAt(0).toUpperCase() + x.role.slice(1) + " : " : ""}${propre(x.apprend || x.url)}`)}/>}
+        {conception.lecture?.points_faibles?.length > 0 && <Bloc titre="Ses points faibles, que ton SaaS corrige" items={conception.lecture.points_faibles.map(propre)}/>}
         {conception.correspondance?.length > 0 && <Bloc titre={`Fidèle à ${dossier.inspiration?.nom ?? "l'original"}`} items={conception.correspondance.map((l) => `${l.original} → ${l.chez_nous}`)}/>}
         <Bloc titre="Qui paie" texte={conception.qui_paie}/>
         <Bloc titre="Formules" items={conception.formules.map((f) => `${f.nom} · ${fr(f.prix)} €/mois — ${f.pour}`)}/>

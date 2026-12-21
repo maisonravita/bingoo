@@ -300,14 +300,14 @@ export async function mesProjets(ws: Workspace) {
   ]);
   if (error) throw new HttpError(503, "Tes projets sont indisponibles pour le moment.");
   const ids = (dossiers ?? []).map((x: any) => x.app_id).filter(Boolean);
-  const { data: apps } = ids.length ? await admin.from("saas_apps").select("id, slug, statut, spec").in("id", ids) : { data: [] };
+  const { data: apps } = ids.length ? await admin.from("saas_apps").select("id, slug, statut, spec, attente_validation, public").in("id", ids) : { data: [] };
   const actif = actifDe(ws);
   return {
     limite: Number((plaf as any)?.projets ?? 0),
     projets: (dossiers ?? []).map((x: any) => {
       const app = (apps ?? []).find((a: any) => a.id === x.app_id && !["remplace", "retire"].includes(a.statut));
       return { id: x.id, nom: court(x.brouillon?.projectName, 80) || court((app as any)?.spec?.nom, 80) || "Mon projet", inspiration: x.brouillon?.inspiration?.nom ?? null, domaine: x.reference,
-        actif: !!actif && x.reference === actif, reprenable: !!x.brouillon, saas: app ? { slug: (app as any).slug, statut: (app as any).statut, nom: (app as any).spec?.nom ?? null } : null, cree: x.created_at };
+        actif: !!actif && x.reference === actif, reprenable: !!x.brouillon, saas: app ? { slug: (app as any).slug, statut: (app as any).statut, a_valider: !!(app as any).attente_validation, nom: (app as any).spec?.nom ?? null } : null, cree: x.created_at };
     }),
   };
 }

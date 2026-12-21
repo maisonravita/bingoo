@@ -31,7 +31,7 @@ export default function MesProjetsV1({ onOuvrir, onNouveau }) {
     <ul className="mt-3 space-y-2">{projets.map((p) => <li key={p.id} className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3 ${p.actif ? "border-[#1765E8] bg-[#F4F8FF]" : "border-[#E3E8F0]"}`}>
       <div className="min-w-0">
         <p className="flex items-center gap-2 font-bold">{p.nom}{p.actif && <span className="inline-flex items-center gap-1 rounded-full bg-[#1765E8] px-2 py-0.5 text-[11px] font-semibold text-white"><Check size={12}/> En cours</span>}</p>
-        <p className="text-[13px] text-[#52647B]">{p.inspiration ? `Inspiré de ${p.inspiration}` : p.domaine}{p.saas ? ` · SaaS ${p.saas.statut === "pret" ? "en ligne" : "en construction"}` : " · pas encore de SaaS"}</p>
+        <p className="text-[13px] text-[#52647B]">{p.inspiration ? `Inspiré de ${p.inspiration}` : p.domaine}{p.saas ? ` · SaaS ${p.saas.statut === "pret" ? (p.saas.a_valider ? "construit, à valider" : "en ligne") : "en construction"}` : " · pas encore de SaaS"}</p>
       </div>
       <div className="flex flex-wrap gap-2">
         {p.saas?.statut === "pret" && <a href={`https://www.bingoo.fr/#/app/${p.saas.slug}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border border-[#D5E3F2] px-3 py-2 text-[13px] font-semibold text-[#164781]"><Link2 size={14}/> Voir le SaaS</a>}

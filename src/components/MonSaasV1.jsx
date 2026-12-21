@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { BarChart3, Check, CreditCard, ExternalLink, FileText, Lightbulb, Loader2, Tag } from "lucide-react";
-import { fn } from "../lib/supabase";
+import { BarChart3, Check, CreditCard, Download, ExternalLink, FileText, Lightbulb, Loader2, Tag } from "lucide-react";
+import { fn, supabase } from "../lib/supabase";
 
 // Réglages d'un SaaS hébergé, côté créateur (Bingoo Pro / Build) : ce qui relève de l'hébergement, sans IA.
 // Encaissement sur SON Stripe, prix des formules, informations légales, chiffres. Le reste évolue avec son IA.
@@ -49,6 +49,28 @@ export default function MonSaasV1({ app, workspaceId, onChange, onglet: ongletDe
       {onglet === "prix" && <Prix app={app} reglage={reglage} onChange={onChange}/>}
       {onglet === "legal" && <Legal app={app} reglage={reglage} onChange={onChange}/>}
     </div>
+    <Exporter app={app} workspaceId={workspaceId}/>
+  </div>;
+}
+
+// Le SaaS reste au membre : écrans, textes, données de ses clients, en un ZIP (aussi après une résiliation, pendant le délai de récupération)
+function Exporter({ app, workspaceId }) {
+  const [etat, setEtat] = useState("");
+  const telecharger = async () => {
+    setEtat("…");
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const r = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/v/export`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${session?.access_token ?? ""}`, apikey: import.meta.env.VITE_SUPABASE_ANON_KEY }, body: JSON.stringify({ workspace_id: workspaceId, app_id: app.id }) });
+      if (!r.ok) { let m = "Le téléchargement a échoué. Réessaie."; try { m = (await r.json())?.error || m; } catch { /* corps binaire */ } throw new Error(m); }
+      const url = URL.createObjectURL(await r.blob()), a = document.createElement("a");
+      a.href = url; a.download = `${app.slug || "mon-saas"}.zip`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+      setEtat("");
+    } catch (e) { setEtat(e?.message || "Le téléchargement a échoué. Réessaie."); }
+  };
+  return <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E3E8F0] px-4 py-3 sm:px-5">
+    <p className="text-[13px] text-[#52647B]">Ton SaaS t'appartient : ses écrans, ses textes et les données de tes clients.</p>
+    <button onClick={telecharger} disabled={etat === "…"} className="inline-flex items-center gap-2 rounded-lg border border-[#D5E3F2] bg-white px-3 py-2 text-[13px] font-semibold text-[#164781] disabled:opacity-50">{etat === "…" ? <Loader2 size={15} className="animate-spin"/> : <Download size={15}/>} Télécharger mon SaaS (ZIP)</button>
+    {etat && etat !== "…" && <p className="w-full text-[13px] text-[#B42318]">{etat}</p>}
   </div>;
 }
 
