@@ -972,7 +972,10 @@ function formulesPleines(f) {
 function SiteSections({ onAuth }) {
   const f = formulesPleines(S.formules ?? []);
   useEffect(() => { if (!B.apercu) call("vue", { variante: VARIANTE, source: B.source }).catch(() => {}); }, []);
-  const secs = (S.page?.sections ?? []).filter((s) => s && s.type);
+  const secs0 = (S.page?.sections ?? []).filter((s) => s && s.type);
+  // La page promet toujours les formules (c'est l'offre du membre) : si le déroulé d'origine n'avait pas de tarifs,
+  // la section est ajoutée avant le dernier appel à l'action (sinon à la fin)
+  const secs = f.length && !secs0.some((s) => s.type === "tarifs") ? (() => { const k = secs0.map((s) => s.type).lastIndexOf("cta"); const t = { type: "tarifs", titre: "Nos formules" }; return k >= 0 ? [...secs0.slice(0, k), t, ...secs0.slice(k)] : [...secs0, t]; })() : secs0;
   const ecr = (S.ecrans ?? []).filter((e) => !e.public && e.but && collectionDe(e));
   const vues = new Set();
   const ancre = (t) => { const id = { fonctions: "fonctions", tarifs: "tarifs", faq: "faq" }[t]; if (!id || vues.has(id)) return undefined; vues.add(id); return id; };
