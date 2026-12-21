@@ -8,6 +8,8 @@ import PremiersClientsV1 from "./PremiersClientsV1.jsx";
 import { DEMANDE_TEST_CONNEXION } from "../lib/presse.js";
 import ApercuSaasV1 from "./ApercuSaasV1.jsx";
 import VerifRobot from "./VerifRobot.jsx";
+import { auditStructure } from "../../supabase/functions/_shared/qualite-v1.mjs";
+import { etatVerif } from "../lib/verifRobot.js";
 import ScoreOpportunite from "./ScoreOpportunite.jsx";
 import ApresMiseEnLigne from "./ApresMiseEnLigne.jsx";
 import ImportZip from "./ImportZip.jsx";
@@ -48,6 +50,22 @@ function MettreEnLigne({ nom, onOffres }) {
 }
 
 // Pro / Build : le SaaS est construit et testé ; son créateur le regarde en aperçu puis le publie (rien n'est public avant)
+function RapportQualite({ app }) {
+  const plan = app.qualite_dossier?.conception;
+  const audit = !app.qualite_dossier?.offre && plan?.source === "ia" ? auditStructure(plan, app.spec) : null;
+  const desktop = etatVerif(app), mobile = etatVerif(app, true);
+  const libelle = (r) => r.etat === "ok" ? "Tous les écrans testés" : r.etat === "a_corriger" ? "Corrections nécessaires" : "En attente de résultats complets";
+  return <div className="mt-3 rounded-xl border border-[#D7E4F2] bg-white p-4">
+    <p className="font-bold text-[#10243E]">Contrôle qualité</p>
+    <div className="mt-3 space-y-2 text-[14px] text-[#26476F]">
+      {audit?.disponible && <p>Conception : <strong>{audit.ecrans.presents}/{audit.ecrans.total} écrans prévus présents</strong> · {audit.ok ? "structure conforme" : "éléments manquants"}</p>}
+      <p>Ordinateur : <strong>{libelle(desktop)}</strong></p><p>Téléphone : <strong>{libelle(mobile)}</strong></p>
+      {audit?.manquants?.length > 0 && <ul className="list-disc pl-5 text-[#A3321F]">{audit.manquants.map((m,i) => <li key={i}>{m}</li>)}</ul>}
+      {plan?.ameliorations?.length > 0 && <details><summary>Améliorations prévues · à valider en aperçu</summary><ul className="list-disc pl-5">{plan.ameliorations.map((m,i) => <li key={i}>{m}</li>)}</ul></details>}
+      <p className="text-[13px] text-[#52647B]">Les tests techniques ne garantissent pas la couverture de chaque parcours métier ni le fonctionnement des services externes.</p>
+    </div>
+  </div>;
+}
 function ValiderPublication({ app, nom, workspaceId, onPublie }) {
   const [busy, setBusy] = useState(false), [err, setErr] = useState("");
   const publier = async () => {
@@ -58,7 +76,7 @@ function ValiderPublication({ app, nom, workspaceId, onPublie }) {
   };
   return <div className="mt-4 rounded-xl border-2 border-[#1765E8] bg-[#F3F8FF] p-5">
     <p className="text-[13px] font-semibold uppercase tracking-wide text-[#1765E8]">À valider avant la mise en ligne</p>
-    <p className="mt-1 text-[19px] font-bold text-[#10243E]">{nom} est construit et testé</p>
+    <p className="mt-1 text-[19px] font-bold text-[#10243E]">{nom} est construit</p>
     <p className="mt-1 text-[15px] text-[#26476F]">Regarde-le juste en dessous, sur ordinateur et sur téléphone. Rien n'est public tant que tu ne l'as pas publié : personne ne peut s'inscrire ni payer avant.</p>
     <ul className="mt-3 space-y-1 text-[14px] text-[#26476F]">{["Les écrans font ce que tu attends", "Les textes parlent à ta clientèle", "Les prix sont les bons"].map((t) => <li key={t} className="flex items-start gap-2"><Check size={16} className="mt-0.5 shrink-0 text-[#1765E8]"/>{t}</li>)}</ul>
     <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -158,9 +176,12 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
     const { data: legers } = await supabase.from("saas_apps").select("id, statut, etape, maj, version, paiement, verif, attente_validation").eq("workspace_id", workspaceId).not("statut", "in", "(remplace,retire)").order("maj", { ascending: false }).limit(5);
     const avant = saasRef.current ?? [];
     const changes = (legers ?? []).filter((l) => { const a = avant.find((x) => x.id === l.id); return !a || a.maj !== l.maj || a.version !== l.version || a.statut !== l.statut || a.attente_validation !== l.attente_validation; }).map((l) => l.id);
-    let complets = [];
-    if (changes.length) ({ data: complets } = await supabase.from("saas_apps").select("id, slug, spec, brouillon").in("id", changes));
-    const suivant = (legers ?? []).map((l) => ({ ...(avant.find((x) => x.id === l.id) ?? {}), ...((complets ?? []).find((x) => x.id === l.id) ?? {}), ...l }));
+    let complets = [], dossiers = [];
+    if (changes.length) {
+      const [a, d] = await Promise.all([supabase.from("saas_apps").select("id, slug, spec, brouillon").in("id", changes), supabase.from("dossiers_projet").select("app_id, brouillon").eq("workspace_id", workspaceId).in("app_id", changes)]);
+      complets = a.data ?? []; dossiers = d.data ?? [];
+    }
+    const suivant = (legers ?? []).map((l) => ({ ...(avant.find((x) => x.id === l.id) ?? {}), ...((complets ?? []).find((x) => x.id === l.id) ?? {}), ...(changes.includes(l.id) ? { qualite_dossier: dossiers.find(d => d.app_id === l.id)?.brouillon ?? null } : {}), ...l }));
     saasRef.current = suivant;
     setSaas(suivant);
   }, [workspaceId]);
@@ -422,7 +443,8 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
               <div><p className="text-[17px] font-bold">{nom}</p><p className="text-[14px] text-[#52647B]">{x.statut === "pret" && gratuit ? "Prêt · visible par toi seul" : x.statut === "pret" && x.attente_validation ? "Construit · à valider avant la mise en ligne" : ETAT_SAAS[x.statut] ?? x.statut}{x.etape ? ` · ${x.etape}` : ""}{x.statut === "pret" && !gratuit ? (x.paiement?.actif ? " · Encaissement actif" : " · Stripe à connecter") : ""}</p></div>
               {x.statut === "pret" && !gratuit && !x.attente_validation && <a href={`https://www.bingoo.fr/#/app/${x.slug}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-4 py-2.5 text-[14px] font-semibold text-white"><Link2 size={16}/> Ouvrir mon SaaS</a>}
             </div>
-            {x.statut === "pret" && x.attente_validation && !gratuit && <ValiderPublication app={x} nom={nom} workspaceId={workspaceId} onPublie={chargerSaas}/>}
+            {x.statut === "pret" && <RapportQualite app={x}/>}
+             {x.statut === "pret" && x.attente_validation && !gratuit && <ValiderPublication app={x} nom={nom} workspaceId={workspaceId} onPublie={chargerSaas}/>}
             {x.statut === "pret" && <VerifRobot app={x} nom={nom} onBingoo={build ? (enCoursBingoo ? "encours" : () => lancerBingoo("robot")) : null}/>}
             {x.statut === "pret" && <ApercuSaasV1 app={x} prive={gratuit || !!x.attente_validation}/>}
             {x.statut === "pret" && !gratuit && !x.attente_validation && <ApresMiseEnLigne app={x} onOnglet={(o) => ouvrirOnglet(x.id, o)} onClients={() => aller(5)}/>}

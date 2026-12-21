@@ -7,6 +7,8 @@ import { HttpError } from "./http.ts";
 import { aiCtx } from "./ai-ctx.ts";
 // @ts-ignore module JS partagé (testé dans tests/alleger-build.mjs)
 import { alleger } from "./alleger-build.mjs";
+// @ts-ignore module JS partagé
+import { auditStructure, specCreation } from "./qualite-v1.mjs";
 import { appelerConstruire, OUTILS_CONSTRUIRE } from "./mcp-construire.ts";
 
 const OUTILS_BUILD = ["ouvrir_dossier", "noter_decision", "creer_saas", "ecrire_ecran", "modifier_saas", "voir_saas", "mes_saas"];
@@ -139,8 +141,12 @@ export async function avancerBuild(id: string | null = null) {
 async function tours(jobId: string, wsId: string) {
   const debut = Date.now();
   const systeme = await consigne(wsId);
-  const { data: j0 } = await admin.from("build_v1_jobs").select("import_id").eq("id", jobId).single();
+  const { data: j0 } = await admin.from("build_v1_jobs").select("import_id, dossier_id, messages").eq("id", jobId).single();
   const importId = (j0?.import_id as string | null) ?? null;
+  // Le membre peut remplacer sa conception par sa propre offre : ne pas imposer l'ancienne structure.
+  const standard = !importId && j0?.dossier_id && String(j0?.messages?.[0]?.content ?? "").startsWith("Ouvre le dossier ") && !String(j0?.messages?.[0]?.content ?? "").includes("L'OFFRE DU MEMBRE");
+  const { data: dossier } = standard ? await admin.from("dossiers_projet").select("brouillon").eq("id", j0!.dossier_id).eq("workspace_id", wsId).maybeSingle() : { data: null };
+  const plan = dossier?.brouillon?.conception?.source === "ia" && !dossier?.brouillon?.offre ? dossier.brouillon.conception : null;
   const tools = outils(!!importId);
   let relances = 0;
   for (;;) {
@@ -175,10 +181,23 @@ async function tours(jobId: string, wsId: string) {
     const appels = contenu.filter((x) => x.type === "tool_use");
     if (!appels.length) {
       // L'IA a fini de parler : le SaaS est-il en ligne ?
-      const { data: app } = appId ? await admin.from("saas_apps").select("statut, attente_validation").eq("id", appId).maybeSingle() : { data: null };
+      const { data: app } = appId ? await admin.from("saas_apps").select("statut, attente_validation, spec").eq("id", appId).eq("workspace_id", wsId).maybeSingle() : { data: null };
+      if (app?.statut === "pret" && plan) {
+        const audit = auditStructure(plan, app.spec);
+        if (audit.disponible && !audit.ok) {
+          const deja = journal.some((x) => (x as Record<string, unknown>)?.controle_qualite === "reprise");
+          if (deja) {
+            await admin.from("build_v1_jobs").update({ statut: "erreur", etape: "Conception incomplète", erreur: audit.manquants.join(" ; ").slice(0, 400), verrou: null, maj: new Date().toISOString() }).eq("id", jobId);
+            return { fini: true };
+          }
+          messages.push({ role: "user", content: "Contrôle de livraison : il manque des éléments du dossier. Corrige seulement ces éléments avec modifier_saas ou ecrire_ecran, sans recréer le SaaS : " + audit.manquants.join(" ; ") });
+          await admin.from("build_v1_jobs").update({ messages, journal: [...journal, { t: Date.now(), controle_qualite: "reprise" }], etape: "Correction de la conformité", maj: new Date().toISOString() }).eq("id", jobId);
+          continue;
+        }
+      }
       if (app?.statut === "pret" || relances >= 2) {
         const texte = contenu.filter((x) => x.type === "text").map((x) => String(x.text ?? "")).join("\n").trim();
-        await admin.from("build_v1_jobs").update({ statut: app?.statut === "pret" ? "fini" : "erreur", etape: app?.statut === "pret" ? ((app as any).attente_validation ? "Construit et testé : à valider puis publier" : "En ligne") : "Arrêtée", erreur: app?.statut === "pret" ? null : (texte.slice(0, 400) || "La construction s'est arrêtée avant la mise en ligne."), journal: [...journal, { t: Date.now(), fin: texte.slice(0, 800) }], verrou: null, maj: new Date().toISOString() }).eq("id", jobId);
+        await admin.from("build_v1_jobs").update({ statut: app?.statut === "pret" ? "fini" : "erreur", etape: app?.statut === "pret" ? ((app as any).attente_validation ? "Construit : à vérifier puis publier" : "En ligne") : "Arrêtée", erreur: app?.statut === "pret" ? null : (texte.slice(0, 400) || "La construction s'est arrêtée avant la mise en ligne."), journal: [...journal, { t: Date.now(), fin: texte.slice(0, 800) }], verrou: null, maj: new Date().toISOString() }).eq("id", jobId);
         return { fini: true };
       }
       relances++;
@@ -202,6 +221,11 @@ async function tours(jobId: string, wsId: string) {
             if (nom === "creer_saas" && appId) {
               const { data: deja } = await admin.from("saas_apps").select("statut").eq("id", appId).maybeSingle();
               if (deja && deja.statut !== "erreur") throw new Error(`Le SaaS est déjà créé (app_id ${appId}) : ne le recrée pas. Écris les écrans qui manquent avec ecrire_ecran (voir_saas pour la liste), ou change sa structure avec modifier_saas.`);
+            }
+            if (nom === "creer_saas" && plan) {
+              input.dossier_id = j0!.dossier_id;
+              const audit = auditStructure(plan, specCreation(input), false);
+              if (audit.disponible && !audit.ok) throw new Error("Conception incomplète : reprends les identifiants et les données du dossier avant de créer. " + audit.manquants.join(" ; "));
             }
             sortie = await appelerConstruire(wsId, nom, input);
           }

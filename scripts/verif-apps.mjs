@@ -27,7 +27,7 @@ execFileSync("npx", ["esbuild", "supabase/functions/_shared/fidelite.ts", "--bun
 const { fidelite: fideliteF } = await import("/tmp/fidelite.verif.mjs");
 const fidelite = (spec) => fideliteF(spec, FAMILLES);
 
-const enLigne = await q(`select id, workspace_id, slug, version, spec from saas_apps where statut = 'pret'
+const enLigne = await q(`select id, workspace_id, slug, version, spec, attente_validation from saas_apps where statut = 'pret'
   ${SLUG ? `and slug = ${lit(SLUG)}` : BLANC ? "" : `and (verif is null or coalesce((verif->>'version')::int, -1) <> version or coalesce((verif->>'at')::timestamptz, 'epoch') < now() - interval '1 day' or (verif->>'phase' = 'en_cours' and jsonb_array_length(coalesce(verif->'en_reparation', '[]'::jsonb)) = 0)) and maj < now() - interval '1 minute'`}
   order by (verif is null or coalesce((verif->>'version')::int, -1) <> version) desc, maj desc limit ${MAX}`);
 // Tour quotidien (1er déc. 2026) : un SaaS ou un site déjà vérifié est revu chaque jour, même sans changement
@@ -201,11 +201,26 @@ async function parcoursClient(a) {
     delete from saas_app_users where id in (select id from u)`).catch((e) => console.log("  nettoyage du compte d'essai impossible :", String(e?.message ?? e).slice(0, 80)));
   return out;
 }
+async function testerMobile(a) {
+  let ctx, resultat = null;
+  try {
+    ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "fr-FR", hasTouch: true, isMobile: true });
+    const p = await ctx.newPage();
+    await p.exposeFunction("__resultat", r => { resultat = r; });
+    await p.addInitScript(() => addEventListener("message", e => { if (e.data?.type === "bingoo-verif") window.__resultat(e.data); }));
+    await p.goto(`http://localhost:${port}/`, { waitUntil: "domcontentloaded", timeout: 60000 });
+    const fin = Date.now() + 25000 + (a.spec?.ecrans?.length ?? 8) * 9000;
+    while (!resultat && Date.now() < fin) await p.waitForTimeout(500);
+  } catch (e) { console.log("  test mobile incomplet :", String(e?.message ?? e).slice(0,100)); }
+  finally { if (ctx) await ctx.close().catch(() => {}); }
+  return resultat?.resultats ?? null;
+}
 for (const a of apps) {
   const t0 = Date.now();
-  let resultats = null;
+  let resultats = null, mobilePromise = null;
   try {
     page = appHtml({ spec: a.spec, slug: a.slug, api: "https://exemple.invalid/api", verif: true });
+    if (!a.apercu && !["site", "outil"].includes(a.spec?.type)) mobilePromise = testerMobile(a);
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "fr-FR" });
     const p = await ctx.newPage();
     await p.exposeFunction("__resultat", (r) => { resultats = r; });
@@ -222,6 +237,11 @@ for (const a of apps) {
     // Pendant la boucle de livraison, une application qui ne démarre pas est un vrai résultat : tous ses écrans partent en correction
     if (!a.spec?.ecrans?.length) continue;
     resultats = { ecrans: a.spec.ecrans.length, resultats: a.spec.ecrans.map((e) => ({ id: e.id, ok: false, erreur: "L'application ne démarre pas : la page reste blanche ou plante à l'ouverture." })) };
+  }
+  const mobile = await mobilePromise;
+  if (Array.isArray(mobile)) for (const m of mobile.filter(r => r.ok === false)) {
+    const d = resultats.resultats.find(r => r.id === m.id);
+    if (d) { d.ok = false; d.erreur = [d.erreur, "Téléphone : " + (m.erreur || "Test en échec")].filter(Boolean).join(" ; ").slice(0,700); }
   }
   // Site avec système de design : la page publique sur ordinateur, tablette et téléphones étroits (débordements, chevauchements, zones tactiles), et
   // les balises de partage sur la vraie adresse publique. Les problèmes vont sur l'écran d'accueil, comme au robot de la page.
@@ -284,7 +304,7 @@ for (const a of apps) {
   // 29 nov. 2026 : le parcours d'un vrai client, sur l'adresse publique du SaaS, à l'ordinateur puis au téléphone :
   // il crée un compte (adresse de démonstration, jamais comptée dans les inscriptions du membre ni écrite), arrive dans
   // l'application, et au téléphone rien ne déborde de l'écran. Le compte d'essai est supprimé juste après.
-  if (!BLANC && !a.apercu && !["site", "outil"].includes(a.spec?.type) && resultats?.resultats?.length) {
+  if (!BLANC && !a.apercu && !a.attente_validation && !["site", "outil"].includes(a.spec?.type) && resultats?.resultats?.length) {
     const echecs = await parcoursClient(a);
     if (echecs.indisponible) {
       console.error("::error::Page publique indisponible sur ordinateur et téléphone");
@@ -333,7 +353,7 @@ for (const a of apps) {
   };
   const corps = JSON.stringify(a.apercu
     ? { workspace_id: a.workspace_id, app_id: a.id, passage: a.passage, resultats: tous, visuel }
-    : { workspace_id: a.workspace_id, app_id: a.id, version: a.version, resultats: tous, visuel });
+    : { workspace_id: a.workspace_id, app_id: a.id, version: a.version, resultats: tous, visuel, ...(Array.isArray(mobile) ? { mobile } : {}) });
   if (a.apercu) console.log("    (version d'aperçu d'une modification de l'atelier)");
   await q(`select net.http_post(url := 'https://${REF}.supabase.co/functions/v1/r/${a.apercu ? "saas-app-verif-brouillon" : "saas-app-verif"}', body := ${lit(corps)}::jsonb,
     headers := jsonb_build_object('content-type', 'application/json', 'x-cron-key', (select value from app_secrets where name = 'cron_key')), timeout_milliseconds := 60000)`);

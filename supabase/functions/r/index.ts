@@ -1182,7 +1182,8 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
     }
     const restants = ko.filter((r: any) => !aReparer.includes(r));
     // Fin de la boucle : plus rien à corriger ni en cours de correction
-    const fini = boucle && !aReparer.length && !enRep.length && !reparerPage;
+    const couvertureComplete = ids.size > 0 && new Set(resultats.map((r: any) => r.id)).size === ids.size;
+    const fini = boucle && couvertureComplete && !aReparer.length && !enRep.length && !reparerPage;
     // Écrans de modèles faits main en échec : ni l'IA ni le membre ne peuvent les réparer, l'équipe s'en charge (alerte admin, sous 24 h)
     const parEquipe = (r: any) => !!ecrans.find((e) => e.id === r.id)?.modele;
     // Robot de l'atelier : une modification qui casse un écran qui marchait est annulée toute seule, et rendue au membre
@@ -1235,11 +1236,12 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
         }
       } catch (e) { console.error("mail fin de vérification", e); }
     }
-    const verif = { ...avant, version: app.version, at: new Date().toISOString(), resultats, essais, dernieres, passages, journal: journal.slice(-40), mesure, ...(atelier ? { atelier: null, dernier_atelier: { ...atelier, annule: retour, at: new Date().toISOString() } } : {}),
+    const mobile = Array.isArray(b.mobile) && b.version != null ? b.mobile.filter((r: any) => ids.has(r?.id)).map((r: any) => ({ id: String(r.id), ok: r.ok === true, erreur: String(r.erreur ?? "").slice(0,700) })) : null;
+    const verif = { ...avant, version: app.version, ...(mobile ? { mobile, mobile_version: app.version } : {}), at: new Date().toISOString(), resultats, essais, dernieres, passages, journal: journal.slice(-40), mesure, ...(atelier ? { atelier: null, dernier_atelier: { ...atelier, annule: retour, at: new Date().toISOString() } } : {}),
       // Version remise : ses écrans en souci sont ceux d'avant la modification, pas ceux que la modification avait cassés
       ...(retour ? { reste_force: atelier.reste_avant ?? [] } : {}),
       en_reparation: [...enRep, ...aReparer.map((r: any) => r.id), ...(reparerPage ? ["__page"] : [])], repare: aReparer.map((r: any) => r.id),
-      phase: boucle ? (fini ? "fini" : "en_cours") : (avant.phase ?? "fini"), ok: resultats.every((r: any) => r.ok), reste: fini ? restants.map((r: any) => r.id) : (avant.reste ?? []).filter((id: string) => !resultats.some((r: any) => r.id === id && r.ok)) };
+      phase: boucle ? (fini ? "fini" : "en_cours") : (avant.phase ?? "fini"), ok: ids.size > 0 && new Set(resultats.map((r: any) => r.id)).size === ids.size && resultats.every((r: any) => r.ok), reste: fini ? restants.map((r: any) => r.id) : (avant.reste ?? []).filter((id: string) => !resultats.some((r: any) => r.id === id && r.ok)) };
     if ((verif as any).reste_force) { (verif as any).reste = (verif as any).reste_force; (verif as any).ok = !(verif as any).reste.length; delete (verif as any).reste_force; }
     await admin.from("saas_apps").update({ verif }).eq("id", app.id);
     if (aReparer.length) {
