@@ -8,6 +8,20 @@ export const INTENTIONS = [
   { id: "concurrents", titre: "Voir mes concurrents", description: "Qui fait la même chose ?" },
   { id: "publicites", titre: "Trouver des pubs", description: "Les pubs et vidéos disponibles dans ton marché." }
 ];
+export const QUESTIONS_PROFIL = [
+  { id: "experience", titre: "Ton expérience", question: "As-tu déjà lancé un business en ligne ?", aide: "Bingoo s’adapte à ton niveau.", choix: [
+    { id: "debutant", label: "Première fois" }, { id: "essai", label: "J’ai déjà essayé, sans résultat" }, { id: "entrepreneur", label: "Oui, je veux lancer un nouveau projet" }
+  ] },
+  { id: "motivation", titre: "Ta motivation", question: "Pourquoi veux-tu lancer ton propre business ?", aide: "Choisis ce qui te motive le plus.", choix: [
+    { id: "complement", label: "Générer un revenu complémentaire" }, { id: "independance", label: "Devenir indépendant" }, { id: "reconversion", label: "Quitter mon travail à terme" }, { id: "entreprise", label: "Créer une véritable entreprise" }
+  ] },
+  { id: "disponibilite", titre: "Ton temps", question: "Combien de temps peux-tu consacrer à ton projet ?", aide: "Choisis le rythme qui te correspond.", choix: [
+    { id: "30min", label: "Moins de 30 minutes par jour" }, { id: "1h", label: "1 à 2 heures par jour" }, { id: "3h", label: "3 à 5 heures par jour" }, { id: "temps_plein", label: "À temps plein" }
+  ] },
+  { id: "technique", titre: "Tes compétences", question: "Quel est ton niveau technique ?", aide: "Pas besoin de savoir coder pour commencer.", choix: [
+    { id: "aucune", label: "Aucune connaissance technique" }, { id: "ia", label: "Je sais utiliser ChatGPT ou Claude" }, { id: "nocode", label: "Je maîtrise les outils no-code" }, { id: "dev", label: "Je sais développer" }
+  ] }
+];
 export const OBJECTIFS = [500, 1000, 2000, 3000, 5000, 10000, 25000, 50000, 100000, 1000000];
 export const STRATEGIES = [
   { id: "prouve", titre: "Un marché déjà prouvé", description: "Des entreprises avec des revenus vérifiés." },
@@ -93,7 +107,7 @@ export function parcoursPour(intent) {
     ? ["intention", "marche", "opportunites", "offres"]
     // 21 déc. 2026 : parcours par défaut sans écran de choix d'intention (accessible par « Modifier mon parcours »)
     : intent && !["idee","validation"].includes(intent) ? ["intention", "ambition", "marche", "opportunites", "projet", "apercu", "offres"]
-    : ["ambition", "marche", "opportunites", "projet", "apercu", "offres"];
+    : [...QUESTIONS_PROFIL.map(q=>q.id), "ambition", "marche", "opportunites", "projet", "apercu", "offres"];
 }
 export function nombreClients(goal, price) {
   return Number.isFinite(Number(goal)) && Number(price) > 0 && Number.isFinite(Number(price))
@@ -155,7 +169,8 @@ export function normaliserBrouillon(raw = {}) {
   const miniAnalyse=lireMiniAnalyse(raw.miniAnalyse,inspiration?.domaine);
   return {
     version: 1,
-    intent: INTENTIONS.some(x => x.id === raw.intent) ? raw.intent : "",
+    intent: INTENTIONS.some(x => x.id === raw.intent) ? raw.intent : "idee",
+    profilEntrepreneur: Object.fromEntries(QUESTIONS_PROFIL.filter(q=>q.choix.some(c=>c.id===raw.profilEntrepreneur?.[q.id])).map(q=>[q.id,raw.profilEntrepreneur[q.id]])),
     goal: finite(raw.goal, 10000, 500, 1000000),
     price: finite(raw.price, 39, 0.01, 100000),
     category: text(raw.category, 60),
@@ -199,6 +214,7 @@ export function resumeProjet(raw) {
   const d = normaliserBrouillon(raw);
   const ligne = [
     d.projectName && "Nom du projet : " + d.projectName,
+    ...QUESTIONS_PROFIL.map(q=>{const choix=q.choix.find(c=>c.id===d.profilEntrepreneur[q.id]);return choix? q.titre+" : "+choix.label+".":null;}),
     d.inspiration && "Entreprise d’inspiration : " + d.inspiration.nom + " (" + d.inspiration.domaine + "). Concept public : " + (d.miniAnalyse?.resume||d.inspiration.fait),
     d.miniAnalyse?.concept && "Concept proposé : " + d.miniAnalyse.concept,
     d.clientele && "Ma clientèle : " + d.clientele,

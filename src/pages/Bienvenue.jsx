@@ -14,7 +14,7 @@ import {
   ChevronUp,
 } from "lucide-react";
 import {
-  INTENTIONS, INTENTIONS_ACCUEIL, lireCartesDecouverte, OBJECTIFS, OFFRES_V1, OFFRE_GRATUITE, SECTEURS_DEFAUT, STRATEGIES,
+  INTENTIONS, INTENTIONS_ACCUEIL, lireCartesDecouverte, QUESTIONS_PROFIL, OBJECTIFS, OFFRES_V1, OFFRE_GRATUITE, SECTEURS_DEFAUT, STRATEGIES,
   lireApercu, lireSelection, lireVitrine, lireCompteurCatalogue, nombreClients, normaliserBrouillon, offreDisponible, estAnglais, parcoursPour, requeteApercu, preparerProjet, proposerNomProjet, pistesProjet, appliquerMiniAnalyse
 } from "../lib/onboardingV1";
 import { MODULES_BINGOO, ModuleBingoo } from "../components/ModulesBingoo";
@@ -191,7 +191,8 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
   const heading = useRef(null), scroll = useRef(null), audio = useRef(null), choosing = useRef(false);
   const stages = parcoursPour(draft.intent);
   const index = Math.max(0, stages.indexOf(page));
-  const info = TITRES[page] || TITRES.intention;
+  const questionProfil = QUESTIONS_PROFIL.find(q=>q.id===page);
+  const info = questionProfil ? [questionProfil.titre,questionProfil.question,questionProfil.aide] : (TITRES[page] || TITRES.intention);
   const nouvelleDecouverte=draft.intent==="tendances"||draft.intent==="idee_personnelle";
   const creation = isCreation(draft.intent);
   const set = (key, value) => setDraft(prev => ({ ...prev, [key]: value }));
@@ -304,7 +305,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
         if(response.error)throw response.error;
         const data=lireSelection(response.data);
         if(active)setSelection({key:previewKey,data,error:false});
-      }catch{if(active)setSelection({key:previewKey,data:null,error:true});}
+      }catch(error){console.warn("Sélection onboarding indisponible",error?.code||"unknown");if(active)setSelection({key:previewKey,data:null,error:true});}
     })();
     return()=>{active=false;};
   },[workspaceId,creation,page,previewKey,retry]);
@@ -351,15 +352,22 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
       </div>
       <span aria-hidden="true" style={{width:48}}/>
     </div></header>
-    <main className={"v7-layout " + (["opportunites", "projet", "offres","tendances","idee_resultats"].includes(page) ? "v7-layout-results v1-wide" : "") + (page === "offres" ? " v1-plans-page" : "")}>
+    <main className={"v7-layout " + ( (questionProfil||["opportunites", "projet", "offres","tendances","idee_resultats"].includes(page)) ? "v7-layout-results v1-wide" : "") + (page === "offres" ? " v1-plans-page" : "")}>
       <section key={page} className="min-w-0 v7-enter v7-main-section">
         <button className="v7-back" onClick={retour} disabled={busy !== null}>{index ? "← Retour" : "Passer au bureau"}</button>
         <h1 tabIndex={-1} ref={heading}>{question}</h1>
         <p className="v7-lead">{!creation && page === "offres" ? "Accède aux données correspondant à ton marché avec l’offre adaptée." : !creation && page === "opportunites" ? "Les résultats détaillés et les créations publicitaires sont réservés aux abonnés." : creation && page === "offres" && draft.projectName.trim() ? "Choisis ta méthode de lancement pour " + draft.projectName.trim() + "." : info[2]}</p>
-        {page === "intention" && <div className="v7-grid v7-intents">{INTENTIONS_ACCUEIL.map((it,i) => {const Icon=icons[i];return <button className="v7-tile" key={it.id} onClick={() => {setDraft(p => normaliserBrouillon({...p,intent:it.id,idea:it.id===p.intent?p.idea:"",inspiration:it.id===p.intent?p.inspiration:null,projectName:it.id===p.intent?p.projectName:"",miniAnalyse:it.id===p.intent?p.miniAnalyse:null,clientele:it.id===p.intent?p.clientele:""})); aller(parcoursPour(it.id)[1]);}}>
+        {page === "intention" && <div className="v7-grid v7-intents">{INTENTIONS_ACCUEIL.map((it,i) => {const Icon=icons[i];return <button className="v7-tile" key={it.id} onClick={() => {setDraft(p => normaliserBrouillon({...p,intent:it.id,idea:it.id===p.intent?p.idea:"",inspiration:it.id===p.intent?p.inspiration:null,projectName:it.id===p.intent?p.projectName:"",miniAnalyse:it.id===p.intent?p.miniAnalyse:null,clientele:it.id===p.intent?p.clientele:""})); const chemin=parcoursPour(it.id); aller(chemin[0]==="intention"?chemin[1]:chemin[0]);}}>
           <div className="v7-tile-label"><span className="v7-badge"><Icon size={22}/></span><span><strong>{it.titre}</strong><small>{it.description}</small></span><ArrowUpRight size={19}/></div>
           <IntentionArt i={i} cartes={vitrine}/>
         </button>;})}</div>}
+        {questionProfil && <div className="v7-grid v1-sectors" role="group" aria-label={questionProfil.question}>
+          {questionProfil.choix.map(c=><button type="button" className="v7-sector v1-sector" key={c.id}
+            aria-pressed={draft.profilEntrepreneur[page]===c.id}
+            onClick={()=>{setDraft(prev=>({...prev,profilEntrepreneur:{...prev.profilEntrepreneur,[page]:c.id}}));aller(stages[index+1]);}}>
+            <span className="v7-badge"><Check size={20}/></span><strong>{c.label}</strong><ArrowRight size={16}/>
+          </button>)}
+        </div>}
         {page==="idee"&&<div className="v7-goal v1-goal"><label className="v7-field">Mon idée de business<textarea rows={5} maxLength={400} value={draft.idea} onChange={e=>set("idea",e.target.value)} placeholder="Ex. Un outil de réservation pour les restaurants qui permet de réduire les absences…"/></label><small>{draft.idea.length}/400</small><button className="v7-primary w-full" disabled={draft.idea.trim().length<15} onClick={()=>aller("idee_resultats")}>Rechercher des SaaS similaires <ArrowRight size={17}/></button></div>}
         {["tendances","idee_resultats"].includes(page)&&<>
           {page==="idee_resultats"&&<div className="v1-dossier"><span className="v7-badge"><Rocket size={22}/></span><div><strong>Ton idée</strong><small>{draft.idea}</small></div></div>}
