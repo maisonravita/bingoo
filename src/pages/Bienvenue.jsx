@@ -566,10 +566,10 @@ export default function Bienvenue({ initialPage, initialDraft, onFinished }) {
     if(e)throw e;
     return workspace;
   }
-  async function finir(draft){
+  async function finir(draft,destination="/explorer/bureau"){
     if(lock.current)return;
     lock.current=true;setError("");
-    try{await enregistrer(draft,true);await reload();nav("/explorer/bureau",{replace:true});onFinished?.(draft);}
+    try{await enregistrer(draft,true);await reload();nav(destination,{replace:true});onFinished?.(draft);}
     catch{lock.current=false;setError("Impossible d’enregistrer ton parcours. Réessaie.");}
   }
   async function choisirOffre(draft,key){
@@ -584,8 +584,8 @@ export default function Bienvenue({ initialPage, initialDraft, onFinished }) {
     let plans;
     try{plans=await fn("plans");}catch{return "Ton choix a été enregistré. La vérification du paiement est momentanément indisponible.";}
     if(!offreDisponible(plans,key))return "Ton choix est enregistré. Le paiement de cette nouvelle offre n’est pas encore ouvert.";
-    const r=await fn("billing-checkout",{workspace_id:workspace,plan:key,periode:"mois",retour:"/explorer/bureau"});
-    if(r?.change){await finir(draft);return "Offre mise à jour.";}
+    const r=await fn("billing-checkout",{workspace_id:workspace,plan:key,periode:"mois",retour:key==="bingoo_premium"?"/explorer/bienvenue-premium":"/explorer/bureau"});
+    if(r?.change){await finir(draft,key==="bingoo_premium"?"/explorer/bienvenue-premium?paiement=ok":"/explorer/bureau");return "Offre mise à jour.";}
     if(typeof r?.url!=="string"||!/^https:\/\//.test(r.url))throw new Error("Le lien de paiement n'est pas disponible.");
     await enregistrer(draft,true);
     window.location.assign(r.url);

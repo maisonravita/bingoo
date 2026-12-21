@@ -1,4 +1,5 @@
 import Bienvenue, { BureauApercuV1 } from "./pages/Bienvenue";
+import BienvenuePremium from "./pages/BienvenuePremium";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { WsProvider, useWs } from "./lib/ws";
@@ -81,6 +82,7 @@ function Gate() {
   const vers = !inscriptionV1 && (!ws || !ws.onboarded) ? departEnAttente() : null;
   if (vers) return <EspaceDepart vers={vers} />;
   if (!ws || !ws.onboarded) return <Bienvenue key={session.user.id} />;
+  if (loc.pathname === "/explorer/bienvenue-premium" && new URLSearchParams(loc.search).get("paiement")==="ok") return <BienvenuePremium key={ws.id + ":" + session.user.id} />;
   // Le nouveau mode gratuit est une vitrine. Les comptes existants non migrés gardent leur accès.
   const gestionCompteV1 = ["/reglages", "/aide"].includes(loc.pathname) || (loc.pathname === "/abonnement" && !!ws.stripe_customer);
   // 19 déc. 2026 (Jean) : l'ancien Bingoo est supprimé. Gratuit, Pro et Build vivent tous dans le nouveau bureau.
