@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { regimeV1, autoriseRouteV1, APERCU_TEST } from '../supabase/functions/_shared/bingoo-v1-access.mjs';
 import { planV1 } from '../src/lib/bingooV1Access.js';
+import { premiumActivationConfirmee } from '../src/lib/premiumWelcome.js';
 const now=Date.parse('2026-12-17T10:00:00Z');
 const free={bingoo_generation:'v1',plan:'essai',profile:{onboarding_v1:{selectedPlan:'bingoo_build'}}};
 const pro={bingoo_generation:'v1',plan:'bingoo_pro',plan_status:'active',stripe_subscription:'sub_test',period_end:'2027-01-17T00:00:00Z'};
@@ -29,3 +30,8 @@ assert.equal(autoriseRouteV1('build','/functions/v1/r/saas-construire'),false,'c
 assert.equal(autoriseRouteV1('legacy','/functions/v1/r/saas-construire'),true);
 assert.equal(autoriseRouteV1('free','/functions/v1/v/explorer-apercu/evil'),false);
 console.log('Droits V1 côté Edge et affichage : Free, Pro, Build, héritage, routes directes et impayés OK');
+
+// Retour du paiement : seule l'activation réelle de Premium déclenche les félicitations.
+const premium={...build,plan:'bingoo_premium'};
+assert.equal(premiumActivationConfirmee(premium,now),true);
+for(const ws of [undefined,free,pro,build,{...premium,plan_status:'past_due'},{...premium,plan_status:'trialing'},{...premium,stripe_subscription:''},{...premium,period_end:'2026-12-16'}])assert.equal(premiumActivationConfirmee(ws,now),false);
