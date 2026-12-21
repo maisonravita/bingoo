@@ -35,7 +35,7 @@ export async function bureauV1(ws: Workspace) {
   const contexte = [
     faits.inspiration ? `Inspiré de ${faits.inspiration}${d?.inspiration?.revenu_30j ? ` (${Math.round(Number(d.inspiration.revenu_30j)).toLocaleString("fr-FR")} $ encaissés en 30 jours)` : ""}` : null,
     pages && (dec as any)?.statut === "fait" ? `${pages} pages de l'original analysées` : null,
-    c?.ecrans?.length ? `Conception : ${c.ecrans.length} écrans${c.formules?.length ? `, formules à ${c.formules.map((f: any) => f.prix + " €").join(" et ")}` : ""}${c.lecture?.points_faibles?.length ? `, ${c.lecture.points_faibles.length} points faibles de l'original corrigés` : ""}` : null,
+    c?.ecrans?.length ? `Conception : ${c.ecrans.length} écrans${c.formules?.length ? `, formules à ${c.formules.map((f: any) => f.prix + " €").join(" et ")}` : ""}${c.lecture?.points_faibles?.length ? `, ${c.lecture.points_faibles.length} points faibles de l'original pris en compte` : ""}` : null,
     faits.app ? `${faits.app.nom ?? "Ton SaaS"} : ${faits.app.statut === "pret" ? (faits.app.public ? "en ligne" : "construit, à valider") : faits.app.statut === "erreur" ? "construction arrêtée" : "en construction"}${a?.verif?.resultats ? ` · ${(a.verif.resultats as any[]).filter((x) => x.ok).length}/${(a.verif.resultats as any[]).length} écrans validés par le robot` : ""}` : null,
     faits.plan_valide ? "Plan d'acquisition validé" : null,
     faits.videos ? `${faits.videos} vidéo${faits.videos > 1 ? "s" : ""} UGC` : null,

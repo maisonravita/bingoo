@@ -261,7 +261,13 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
   const basculer = (n) => setOuvertes((o) => { const x = new Set(o ?? etapes.filter((e) => estOuverte(e.n)).map((e) => e.n)); if (x.has(n)) x.delete(n); else x.add(n); return x; });
   const aller = (n) => { setOuvertes((o) => new Set([...(o ?? etapes.filter((e) => estOuverte(e.n)).map((e) => e.n)), n])); setTimeout(() => document.getElementById(`etape-${n}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); };
   // Arrivée depuis Mon bureau : on ouvre directement l'étape de la prochaine action
-  useEffect(() => { if (cible?.etape) aller(cible.etape); }, [cible?.t]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!cible?.etape) return;
+    // Seule l'étape visée est ouverte (sinon la conception, en se chargeant, repoussait l'étape visée hors de l'écran)
+    setOuvertes(new Set([cible.etape]));
+    const t = [300, 1200].map((ms) => setTimeout(() => document.getElementById(`etape-${cible.etape}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), ms));
+    return () => t.forEach(clearTimeout);
+  }, [cible?.t]); // eslint-disable-line react-hooks/exhaustive-deps
   const props = (n) => { const e = etapes[n - 1]; return { n, fait: e.fait, resume: e.resume, ouvert: estOuverte(n), onToggle: () => basculer(n) }; };
 
   return <div className="space-y-3 text-[#10243E]">
