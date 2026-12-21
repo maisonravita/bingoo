@@ -69,6 +69,7 @@ export async function lancerBuild(ws: any, b: any) {
   const dossierId = typeof b.dossier_id === "string" && b.dossier_id ? b.dossier_id.slice(0, 80) : null;
   const importId = typeof b.import_id === "string" && /^[0-9a-f-]{36}$/i.test(b.import_id) ? b.import_id : null;
   let contenu: string;
+  let dossier = dossierId;
   if (importId) {
     const { data: imp } = await admin.from("imports_zip").select("id, nom, mode").eq("id", importId).eq("workspace_id", ws.id).eq("mode", "refaire").maybeSingle();
     if (!imp) throw new HttpError(404, "Import introuvable.");
@@ -79,10 +80,21 @@ Lis les fichiers utiles avec lire_fichier_import (pas besoin de tout lire : les 
 ${liste.map((f) => `- ${f.chemin} (${f.contenu.length} caractères)`).join("\n").slice(0, 12000)}${d.offre ? `\nL'OFFRE DU MEMBRE, avec ses mots (prioritaire) : « ${String(d.offre).slice(0, 1500)} »` : ""}`;
   } else {
     if (!correction && !dossierId) throw new HttpError(400, "Ta conception n'est pas encore prête : attends qu'elle s'affiche à l'étape 1.");
-    contenu = demandeInitiale(dossierId, nom, correction, String(d.offre ?? "").slice(0, 1500));
+    if (!correction) {
+      // Garde-fou : Bingoo Build ne construit jamais sur une conception par règles ou sans correspondance avec l'original.
+      // conceptionV1 la refait d'abord par l'IA si besoin (cas d'Alvorieo, conçu par modèle type puis construit hors sujet).
+      const { conceptionV1 } = await import("./conception-v1.ts");
+      const { conceptionAReprendre } = await import("./conformite-conception.mjs");
+      const { regimeV1 } = await import("./bingoo-v1-access.mjs");
+      const regime = regimeV1(ws);
+      const prete = await conceptionV1(ws);
+      if (conceptionAReprendre(prete.conception, regime)) throw new HttpError(409, "Bingoo n'a pas réussi à concevoir un SaaS fidèle à l'original : rien n'a été construit ni facturé. Clique « Proposer une autre conception » à l'étape 1, puis relance.");
+      dossier = prete.dossier_id;
+    }
+    contenu = demandeInitiale(dossier, nom, correction, String(d.offre ?? "").slice(0, 1500));
   }
   const messages: Msg[] = [{ role: "user", content: contenu }];
-  const { data: job, error } = await admin.from("build_v1_jobs").insert({ workspace_id: ws.id, dossier_id: dossierId, import_id: importId, messages, etape: importId ? "Lecture de ton projet importé" : correction ? "Correction de ton SaaS" : "Lecture de ta conception" }).select("id").single();
+  const { data: job, error } = await admin.from("build_v1_jobs").insert({ workspace_id: ws.id, dossier_id: dossier, import_id: importId, messages, etape: importId ? "Lecture de ton projet importé" : correction ? "Correction de ton SaaS" : "Lecture de ta conception" }).select("id").single();
   if (importId && job) await admin.from("imports_zip").update({ job_id: job.id }).eq("id", importId);
   if (error) throw new HttpError(500, error.message);
   await admin.from("activity").insert({ workspace_id: ws.id, kind: "build_v1", summary: correction ? `Bingoo corrige « ${nom} »` : `Bingoo construit « ${nom} »` }).then(() => null, () => null);

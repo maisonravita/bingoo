@@ -287,7 +287,9 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
         {erreurOffre && <Message ok={false}>{erreurOffre}</Message>}
       </div>
       {busyConception && !conception && <p className="flex items-center gap-2 text-[15px] text-[#52647B]"><Loader2 size={17} className="animate-spin"/> Bingoo conçoit ton SaaS…</p>}
+      {conception && build && conception.source !== "ia" && <p className="mb-3 rounded-xl border border-[#F3D19C] bg-[#FFF8EC] px-4 py-3 text-[14px] leading-relaxed text-[#7A4B00]"><strong>Conception provisoire :</strong> elle part d'un modèle type, pas encore de l'original. Bingoo la refait automatiquement avant de construire.</p>}
       {conception && <div className="grid gap-3 md:grid-cols-2">
+        {conception.correspondance?.length > 0 && <Bloc titre={`Fidèle à ${dossier.inspiration?.nom ?? "l'original"}`} items={conception.correspondance.map((l) => `${l.original} → ${l.chez_nous}`)}/>}
         <Bloc titre="Qui paie" texte={conception.qui_paie}/>
         <Bloc titre="Formules" items={conception.formules.map((f) => `${f.nom} · ${fr(f.prix)} €/mois — ${f.pour}`)}/>
         <Bloc titre="Écrans" items={conception.ecrans.map((e) => `${e.titre} : ${e.but}`)}/>
