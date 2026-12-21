@@ -13,7 +13,7 @@ export async function contexteProjet(wsId: string) {
   const { dossier, app } = await projetActif(admin, wsId, d);
   const [{ data: decisions }, { data: essais }] = await Promise.all([
     dossier ? admin.from("dossier_decisions").select("texte, created_at").eq("dossier_id", (dossier as any).id).order("created_at", { ascending: false }).limit(12) : Promise.resolve({ data: [] as any[] }),
-    app ? admin.from("saas_app_diagnostics").select("obstacle, action, applique_at").eq("app_id", (app as any).id).order("applique_at", { ascending: false }).limit(6) : Promise.resolve({ data: [] as any[] }),
+    app ? admin.from("saas_app_diagnostics").select("obstacle, action, applique_at, avant").eq("app_id", (app as any).id).order("applique_at", { ascending: false }).limit(6) : Promise.resolve({ data: [] as any[] }),
   ]);
   const g = d.growth?.valide ? d.growth : null;
   const o = c.opportunite;
@@ -31,7 +31,7 @@ export async function contexteProjet(wsId: string) {
     messages_valides: g ? g.messages.map((m: any) => `${m.angle} : ${m.texte}`) : [],
     decisions: (decisions ?? []).map((x: any) => court(x.texte, 200)),
     etat_saas: app ? (app.statut !== "pret" ? "construction en cours ou interrompue" : app.attente_validation || !app.public ? "construit, à valider" : "en ligne") : "pas encore construit",
-    deja_essaye: (essais ?? []).map((x: any) => `${x.action?.libelle ?? x.obstacle} (${String(x.applique_at).slice(0, 10)})`),
+    deja_essaye: (essais ?? []).map((x: any) => `${x.action?.libelle ?? x.obstacle} (${String(x.applique_at).slice(0, 10)})${x.avant?.effet?.statut === "observe" ? ` : conversion observée ${x.avant.effet.avant.conversion}% → ${x.avant.effet.apres.conversion}% (sans preuve de causalité)` : x.avant?.effet?.statut === "non_concluant" ? " : données insuffisantes" : ""}`),
   };
 }
 

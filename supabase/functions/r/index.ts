@@ -1964,9 +1964,18 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       const actif = await projetActif(admin, ws.id, draft);
       const g = actif.app?.id === app.id ? draft.growth : null;
       const sp = (a2 as any)?.spec ?? {};
-      const d = diagnostiquer({ semaines: (c as any).semaines ?? [], messages: g?.valide ? g.messages ?? [] : [], calendrier: [], stripe: !!(a2 as any)?.paiement?.actif,
+      const d = diagnostiquer({ semaines: (c as any).semaines ?? [], messages: g?.valide ? g.messages ?? [] : [], calendrier: [], stripe: !!(a2 as any)?.paiement?.actif && !(a2 as any)?.paiement?.test,
         essai: Number((a2 as any)?.paiement?.essai_jours ?? 14), slogan: sp.page?.sections?.[0]?.titre ?? sp.slogan ?? "", deja: hist ?? [] });
-      if (b.quoi === "diagnostic") return { diagnostic: d, historique: (hist ?? []).map((h: any) => ({ ...h, effet: mesurerEffet((c as any).semaines ?? [], h.applique_at) })) };
+      if (b.quoi === "diagnostic") {
+        const historique = await Promise.all((hist ?? []).map(async (h: any) => {
+          const effet = h.avant?.effet ?? mesurerEffet((c as any).semaines ?? [], h.applique_at);
+          if (!h.avant?.effet && ["observe", "non_concluant"].includes(effet?.statut ?? "")) {
+            await admin.from("saas_app_diagnostics").update({ avant: { ...h.avant, effet } }).eq("id", h.id).eq("app_id", app.id).eq("workspace_id", ws.id);
+          }
+          return { ...h, effet };
+        }));
+        return { diagnostic: d, historique };
+      }
       // Exécuter : seulement l'action proposée à l'instant (le créateur l'a validée en cliquant)
       if (String(b.action_id ?? "") !== d.action.id) throw new HttpError(409, "La recommandation a changé : recharge ton tableau de bord.");
       if (d.action.type === "titre") {

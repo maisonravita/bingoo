@@ -31,6 +31,7 @@ export async function demarrerAuto(ws: Workspace): Promise<string> {
   const { job, app } = await projetActif(admin, ws.id, d);
   // 1. Construction : jamais deux fois (une construction existe déjà, quelle que soit son issue)
   if (!job && !app) {
+    if (["construction", "videos", "rendus"].includes(String(auto.etat))) { await noter(ws, { etat: "erreur", erreur: "Impossible de retrouver le SaaS lié à ce projet. Vérifie ton dossier avant une nouvelle construction." }); return "erreur"; }
     const { conceptionV1 } = await import("./conception-v1.ts");
     const res = await conceptionV1(ws);
     if (res.analyse) { await noter(ws, { etat: "analyse" }); return "analyse"; }
@@ -55,8 +56,10 @@ export async function demarrerAuto(ws: Workspace): Promise<string> {
   if (faites.length >= VIDEOS_LANCEMENT) {
     // Les rendus avatar se terminent chez HeyGen : on les relève ici (membre absent) ; le montage avec les vrais écrans suit (GitHub Actions)
     await suivreRendus(ws.id).catch(() => {});
-    const { count: enRendu } = await admin.from("ugc_videos").select("id", { count: "exact", head: true }).in("id", faites).eq("statut", "rendu_en_cours");
-    if (enRendu) { if (auto.etat !== "rendus") await noter(ws, { etat: "rendus" }); return "rendus"; }
+    const { data: rendus, error } = await admin.from("ugc_videos").select("id, statut, montage_url, montage_erreur").eq("workspace_id", ws.id).in("id", faites).eq("script->>projet_app_id", app.id);
+    if (error || (rendus ?? []).length !== VIDEOS_LANCEMENT) { await noter(ws, { etat: "erreur", erreur: "Vidéos de lancement à vérifier dans Studio UGC." }); return "erreur"; }
+    if ((rendus ?? []).some((v: any) => v.statut === "rendu_en_cours" || (v.statut === "pret" && !v.montage_url && !v.montage_erreur))) { if (auto.etat !== "rendus") await noter(ws, { etat: "rendus" }); return "rendus"; }
+    if (!(rendus ?? []).every((v: any) => v.statut === "pret" && v.montage_url)) { await noter(ws, { etat: "erreur", erreur: "Certaines vidéos nécessitent une intervention dans Studio UGC." }); return "erreur"; }
     await noter(ws, { etat: "fini" }); return "fini";
   }
   const angles = ["Le problème du quotidien que ton SaaS règle, montré en 30 secondes", "Avant / après : la même tâche sans et avec ton SaaS"];
@@ -69,8 +72,8 @@ export async function demarrerAuto(ws: Workspace): Promise<string> {
     return ids.length >= VIDEOS_LANCEMENT ? "rendus" : "videos";
   } catch (e) {
     // Plafond UGC du mois atteint ou IA en pause : le lancement est terminé, les vidéos se feront depuis Studio UGC
-    await noter(ws, { etat: "fini", erreur: ((e as Error)?.message ?? "").slice(0, 200) });
-    return "fini";
+    await noter(ws, { etat: "erreur", erreur: ((e as Error)?.message ?? "").slice(0, 200) });
+    return "erreur";
   }
 }
 

@@ -32,7 +32,7 @@ export async function bureauV1(ws: Workspace) {
     analyse: dec ? { statut: (dec as any).statut, pages } : null,
     conception: c?.ecrans?.length ? { source: c.source } : null,
     job: job ? { statut: (job as any).statut, etape: (job as any).etape } : null,
-    app: a ? { statut: a.statut, a_valider: !!a.attente_validation, public: !!a.public, encaisse: !!a.paiement?.actif, nom: (a.spec ?? a.brouillon)?.nom ?? null, verif_ok: qualite === "ok", qualite } : null,
+    app: a ? { statut: a.statut, a_valider: !!a.attente_validation, public: !!a.public, encaisse: !!a.paiement?.actif && !a.paiement?.test, nom: (a.spec ?? a.brouillon)?.nom ?? null, verif_ok: qualite === "ok", qualite } : null,
     plan_valide: !!d?.growth?.valide, videos: videos ?? 0, auto: d?.auto ?? null,
   };
   const etat = etatProjet(faits);

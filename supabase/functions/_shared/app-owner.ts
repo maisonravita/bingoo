@@ -3,6 +3,7 @@
 import { garderApparence, revenirApparence, resumeApparences } from "./apparence.ts";
 import { admin, ask, askJson } from "./core.ts";
 import { HttpError } from "./http.ts";
+import { semainesAnalytics } from "./diagnostic.mjs";
 
 // ---------------------------------------------------------------- Paiement
 /** Branche le compte Stripe du créateur : la clé est vérifiée auprès de Stripe, gardée côté serveur, jamais renvoyée. */
@@ -208,22 +209,13 @@ export async function appChiffres(appId: string) {
   const abonnes = (us ?? []).filter((u: any) => ["active", "past_due"].includes(u.abonnement?.statut));
   const essaiJours = Number((app?.paiement as any)?.essai_jours ?? 14);
   const essais = (us ?? []).filter((u: any) => !["active", "past_due"].includes(u.abonnement?.statut) && Date.now() - new Date(u.at).getTime() < essaiJours * 864e5).length;
-  const { data: vis } = await admin.from("saas_app_visites").select("jour, source, vues").eq("app_id", appId).gte("jour", new Date(Date.now() - 42 * 864e5).toISOString().slice(0, 10));
+  const { data: vis } = await admin.from("saas_app_visites").select("jour, source, vues").eq("app_id", appId).gte("jour", new Date(Date.now() - 49 * 864e5).toISOString().slice(0, 10));
   // Visites jour par jour (30 jours, jours sans visite compris) et d'où viennent les visiteurs
   const parJour: Record<string, number> = {}, parSource: Record<string, number> = {};
   for (const v of vis30Brut(vis)) { parJour[v.jour] = (parJour[v.jour] ?? 0) + Number(v.vues ?? 0); parSource[v.source ?? "direct"] = (parSource[v.source ?? "direct"] ?? 0) + Number(v.vues ?? 0); }
   const jours = Array.from({ length: 30 }, (_, i) => { const j = new Date(Date.now() - (29 - i) * 864e5).toISOString().slice(0, 10); return { jour: j, vues: parJour[j] ?? 0 }; });
-  // Semaine par semaine (6 semaines, la plus récente en dernier) : visiteurs, inscriptions, premiers paiements
-  const semaines = Array.from({ length: 6 }, (_, i) => {
-    const fin = Date.now() - (5 - i) * 7 * 864e5, debut = fin - 7 * 864e5;
-    const dans = (t: unknown) => { const x = new Date(String(t ?? "")).getTime(); return x >= debut && x < fin; };
-    return {
-      debut: new Date(debut).toISOString().slice(0, 10),
-      visiteurs: (vis ?? []).filter((v: any) => dans(v.jour + "T12:00:00Z")).reduce((a: number, v: any) => a + Number(v.vues ?? 0), 0),
-      inscriptions: (us ?? []).filter((u: any) => dans(u.at)).length,
-      paiements: (us ?? []).filter((u: any) => u.abonnement?.depuis && dans(u.abonnement.depuis) && ["active", "past_due", "trialing"].includes(u.abonnement?.statut)).length,
-    };
-  });
+  // Six semaines civiles complètes : les essais ne sont pas des ventes.
+  const semaines = semainesAnalytics(vis ?? [], us ?? [], new Date().toISOString(), !!(app?.paiement as any)?.test);
   const vis30 = (vis ?? []).filter((v: any) => v.jour >= new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10));
   return {
     semaines, jours, sources: Object.entries(parSource).map(([source, vues]) => ({ source, vues })).sort((a, b) => b.vues - a.vues).slice(0, 6),

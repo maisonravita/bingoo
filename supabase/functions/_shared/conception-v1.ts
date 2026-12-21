@@ -270,7 +270,10 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
     const opportunite = fiche ? scoreOpportunite({ fiche, famille: choisie.famille, mieux: Array.isArray(r?.plan?.pour_faire_mieux) ? r.plan.pour_faire_mieux : [], concurrents: await concurrentsDe(fiche?.categorie) }) : null;
     const lecture = r?.pages?.length ? { pages: (r.pages as any[]).slice(0, 20).map((x) => ({ url: court(x?.url, 200), role: court(x?.role, 30), apprend: court(x?.apprend, 220) })).filter((x) => x.url), points_faibles: (Array.isArray(r.points_faibles) ? r.points_faibles : []).slice(0, 5).map((x: unknown) => court(x, 200)).filter(Boolean) } : null;
     conception = { ...choisie, ...(lecture ? { lecture } : {}), source: valide ? "ia" : "regles", at: new Date().toISOString(), pour: empreinte, ...(canaux.length ? { canaux_origine: canaux } : {}), ...(opportunite ? { opportunite } : {}) } as Conception;
-    const profil = { ...(ws.profile as any), onboarding_v1: { ...d, conception } };
+    const { data: frais, error: lectureErr } = await admin.from("workspaces").select("profile").eq("id", ws.id).single();
+    const courant = (frais as any)?.profile?.onboarding_v1 ?? {};
+    if (lectureErr || String(courant.inspiration?.domaine ?? "") !== String(d.inspiration?.domaine ?? "") || String(courant.idea ?? "") !== String(d.idea ?? "") || String(courant.projectName ?? "") !== String(d.projectName ?? "")) throw new HttpError(409, "Ton projet a changé pendant la conception. Relance depuis Mon bureau.");
+    const profil = { ...(frais as any).profile, onboarding_v1: { ...courant, conception } };
     const { error } = await admin.from("workspaces").update({ profile: profil }).eq("id", ws.id);
     if (error) throw new HttpError(503, "Ta conception n'a pas pu être enregistrée. Réessaie.");
     // Le même workspace est réutilisé par lancerBuild après la conception automatique.
