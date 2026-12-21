@@ -55,7 +55,9 @@ points_faibles (2 à 5 limites ou manques visibles de l'original, chacun appuyé
 // qui réveillait la base pour rien quand la file était vide)
 export async function syntheseCron() {
   const t0 = Date.now();
-  const { data } = await admin.from("saas_decortique").select("domaine").eq("statut", "analyse").order("at").limit(20);
+  // Crédit IA : seules les analyses demandées par un membre sont résumées par l'IA (avant, toute la file de l'Explorer
+  // passait chaque heure, environ 0,20 € par heure pour des SaaS que personne n'avait demandés : 2,58 € la nuit du 20 au 21 déc.)
+  const { data } = await admin.from("saas_decortique").select("domaine").eq("statut", "analyse").not("demande_par", "is", null).order("at").limit(5);
   const out: Record<string, string> = {};
   for (const { domaine } of data ?? []) {
     if (Date.now() - t0 > 110_000) break;
