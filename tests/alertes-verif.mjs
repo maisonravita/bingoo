@@ -12,7 +12,8 @@ test("robot : attente tant que la version vérifiée n'est pas celle en ligne", 
 test("robot : écrans à corriger avec leur titre, ou tout est vérifié", () => {
   const r = etatVerif({ ...app, verif: { version: 3, ok: false, resultats: [{ id: "accueil", ok: true }, { id: "cours", ok: false, erreur: "x is not defined" }] } });
   assert.equal(r.etat, "a_corriger"); assert.deepEqual(r.a_corriger, [{ id: "cours", titre: "Cours", probleme: "x is not defined" }]);
-  assert.equal(etatVerif({ ...app, verif: { version: 3, ok: true, resultats: [{ id: "accueil", ok: true }] } }).etat, "ok");
+  assert.equal(etatVerif({ ...app, verif: { version: 3, ok: true, resultats: [{ id: "accueil", ok: true }] } }).etat, "attente");
+  assert.equal(etatVerif({ ...app, verif: { version: 3, ok: true, resultats: [{ id: "accueil", ok: true }, { id: "cours", ok: true }] } }).etat, "ok");
 });
 test("demande de correction : nom, app_id et outils du connecteur", () => {
   const d = demandeCorrection("Testolia", "3c64e374");
