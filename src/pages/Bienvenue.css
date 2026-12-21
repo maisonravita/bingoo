@@ -571,3 +571,9 @@
 .v1-teaser-analysis strong{font-size:15px;color:var(--ink)}
 .v1-teaser-analysis .v1-teaser-lines{margin-bottom:10px}
 @media(max-width:760px){.v1-apercu-compact{height:210px}.v1-teaser-name span{font-size:19px}}
+
+/* Le bouton de lancement résume le résultat, sans répéter la prévisualisation. */
+.v1-launch-inclus{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;column-gap:20px;row-gap:5px;padding:3px 4px 11px;color:#29486e;font-size:13px;font-weight:650;line-height:1.35}
+.v1-launch-inclus span{display:inline-flex;align-items:center;gap:6px}
+.v1-launch-inclus svg{color:#1765e8;flex-shrink:0}
+@media(max-width:760px){.v1-launch-inclus{font-size:11px;column-gap:10px;row-gap:4px;padding-bottom:8px}.v1-launch-inclus svg{width:13px;height:13px}}

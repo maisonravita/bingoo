@@ -52,7 +52,7 @@ const TITRES = {
   opportunites: ["Ta sélection", "Ta sélection d’entreprises", "Des entreprises qui gagnent déjà de l’argent. Choisis celle qui t’inspire pour créer la tienne."],
   projet: ["Ton futur business", "Ton futur business", "Même besoin, même clientèle : donne une identité à ton propre produit."],
   apercu: ["Ton aperçu", "Voici à quoi pourrait ressembler ton SaaS", "Une prévisualisation de ton futur produit, à partir de ton concept. Il n'est pas encore construit."],
-  offres: ["Ton lancement", "Bingoo construit et lance ton SaaS", "Dès ton paiement, Bingoo construit ton SaaS, prépare ton plan d'acquisition et tes premières vidéos."],
+  offres: ["Ton lancement", "Débloque ton business", "Bingoo construit ton SaaS, prépare ton plan d’acquisition sur 30 jours et génère tes deux vidéos UGC de lancement après la construction."],
 };
 function ApercuSaas({ c }) {
   const [ko,setKo]=useState(false);
@@ -215,7 +215,7 @@ function ApercuFutur({ draft, source, paid, onSuite, onGratuit, busy }) {
 }
 function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoosePlan }) {
   const [draft, setDraft] = useState(() => normaliserBrouillon(initial));
-  const [page, setPage] = useState(initialPage || parcoursPour(normaliserBrouillon(initial).intent)[0]);
+  const [page, setPage] = useState((initialPage==="apercu"?"projet":initialPage) || parcoursPour(normaliserBrouillon(initial).intent)[0]);
   const [categories, setCategories] = useState([]);
   const [globalCount,setGlobalCount] = useState(()=>lireCompteurCatalogue(lireCacheVitrine("bingoo-count-v2")));
   const [vitrine,setVitrine] = useState(()=>workspaceId?lireVitrine(lireCacheVitrine("bingoo-vitrine-v2:"+workspaceId)):[]);
@@ -494,7 +494,14 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
           </div>
           <AnalyseProjet source={source} analyse={analyse} analyseEnCours={analyseEnCours} paid={paid}/>
           <div className="v1-dossier"><span className="v7-badge"><FileText size={22}/></span><div><strong>Ton dossier de lancement</strong><small>Fonctionnalités, design, clientèle, stratégie et cahier des charges.</small></div><Lock size={18}/></div>
-          <div className="v1-project-actions"><button className="v7-primary w-full" disabled={busy!==null} onClick={()=>{const nom=draft.projectName.trim()||proposerNomProjet(source)||"Mon nouveau SaaS";if(paid){onFinish({...draft,projectName:nom});return;}set("projectName",nom);aller("apercu");}}>{paid?"Lancer la conception de mon SaaS":"Voir l’aperçu de mon SaaS"} <ArrowRight size={17}/></button></div>
+          <div className="v1-project-actions v1-launch-actions">
+            {!paid&&<div className="v1-launch-inclus">
+              <span><Check size={16}/> Mon SaaS personnalisé</span>
+              <span><Check size={16}/> Mon plan d’acquisition sur 30 jours</span>
+              <span><Check size={16}/> Mes 2 vidéos UGC de lancement</span>
+            </div>}
+            <button className="v7-primary w-full" disabled={busy!==null} onClick={()=>{const nom=draft.projectName.trim()||proposerNomProjet(source)||"Mon nouveau SaaS";if(paid){onFinish({...draft,projectName:nom});return;}set("projectName",nom);aller("offres");}}>{paid?"Lancer la conception de mon SaaS":"Débloquer mon business"} <ArrowRight size={17}/></button>
+          </div>
         </>}
         {page === "apercu" && <ApercuFutur draft={draft} source={source} paid={paid} onSuite={()=>aller("offres")} onGratuit={()=>onFinish(draft)} busy={busy}/>}
         {page === "offres" && <>

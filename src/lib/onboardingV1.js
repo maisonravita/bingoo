@@ -106,8 +106,8 @@ export function parcoursPour(intent) {
   return ["concurrents", "publicites"].includes(intent)
     ? ["intention", "marche", "opportunites", "offres"]
     // 21 déc. 2026 : parcours par défaut sans écran de choix d'intention (accessible par « Modifier mon parcours »)
-    : intent && !["idee","validation"].includes(intent) ? ["intention", "ambition", "marche", "opportunites", "projet", "apercu", "offres"]
-    : [...QUESTIONS_PROFIL.map(q=>q.id), "ambition", "marche", "opportunites", "projet", "apercu", "offres"];
+    : intent && !["idee","validation"].includes(intent) ? ["intention", "ambition", "marche", "opportunites", "projet", "offres"]
+    : [...QUESTIONS_PROFIL.map(q=>q.id), "ambition", "marche", "opportunites", "projet", "offres"];
 }
 export function nombreClients(goal, price) {
   return Number.isFinite(Number(goal)) && Number(price) > 0 && Number.isFinite(Number(price))

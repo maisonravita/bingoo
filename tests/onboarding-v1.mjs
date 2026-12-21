@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { lireApercu, nombreClients, parcoursPour, normaliserBrouillon, requeteApercu, OFFRES_V1, offreDisponible, resumeProjet, lireSelection, lireVitrine, lireCompteurCatalogue, proposerNomProjet, preparerProjet, pistesProjet } from "../src/lib/onboardingV1.js";
 import { apercuOnboarding, selectionOnboarding } from "../supabase/functions/_shared/onboarding-apercu.ts";
 
-test("parcours Premium : objectif, niche, opportunité, concept, aperçu, offre ; parcours direct pour ads/concurrents", () => {
-  assert.deepEqual(parcoursPour("idee"), ["experience","motivation","disponibilite","technique","ambition","marche","opportunites","projet","apercu","offres"]);
+test("parcours Premium : profil, objectif, niche, opportunité, concept et offre directe ; parcours direct pour ads/concurrents", () => {
+  assert.deepEqual(parcoursPour("idee"), ["experience","motivation","disponibilite","technique","ambition","marche","opportunites","projet","offres"]);
   assert.deepEqual(parcoursPour(""), parcoursPour("idee"));
   assert.deepEqual(parcoursPour("validation"), parcoursPour("idee"));
   assert.deepEqual(parcoursPour("concurrents"), ["intention","marche","opportunites","offres"]);
