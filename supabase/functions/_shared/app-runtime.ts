@@ -8,17 +8,33 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.45.4";
 
 const LIM = { inscriptionsParHeure: 15, rows: 20000, taille: 20000, mailsJourEspace: 100, mailsJourApp: 1000, fichiersEspace: 500, octetsFichier: 4_500_000 };
-// Appels à l'IA intégrée inclus chaque mois par application, selon la formule du créateur (au-delà : sa propre clé)
-// Requêtes IA comprises par mois et par créateur, tous ses SaaS ensemble. Au-delà : sa propre clé, facturée à lui, jamais à Bingoo.
+// Volume mensuel compris par créateur : _shared/quota-ia.mjs. Au-delà : sa propre clé, facturée à lui, jamais à Bingoo.
 const IA_JOUR_APP = 60; // sans clé : un seul SaaS ne vide pas l'enveloppe commune
-const IA_INCLUSE: Record<string, number> = { bingoo_premium: 300, bingoo_build: 300, bingoo_pro: 300, explorer_pro: 300, lancer_pro: 1000, business: 3000, fondateur: 3000, site: 100, student: 300, entrepreneur: 600, biz: 1500, max: 3000 };
+const IA_FERMEE = "L'assistant a atteint son quota du mois. L'éditeur de l'application peut le prolonger.";
 const emailOk = (e: unknown) => /^[^@\s<>"]+@[^@\s<>"]+\.[a-z]{2,}$/i.test(String(e ?? "").trim());
 const hex32 = () => hex(crypto.getRandomValues(new Uint8Array(16)));
 
 const cleCreateur = async (admin: SupabaseClient, appId: string): Promise<string | null> => {
-  const { data } = await admin.from("saas_app_secrets").select("ia_cle").eq("app_id", appId).maybeSingle();
-  return data?.ia_cle && /^sk-ant-[A-Za-z0-9_-]{20,}$/.test(data.ia_cle) ? data.ia_cle : null;
+  const { data } = await admin.rpc("saas_cle_lire", { p_app: appId, p_champ: "ia_cle" });
+  return data && /^sk-ant-[A-Za-z0-9_-]{20,}$/.test(data) ? data : null;
 };
+/** Volume compris du créateur (requêtes ET euros, tous ses SaaS) : refuse au bout, prévient le créateur une fois par mois à 80 %. */
+async function volumeCompris(admin: SupabaseClient, app: any, refus: string) {
+  const [{ data: w }, { data: bu, error }] = await Promise.all([admin.from("workspaces").select("plan").eq("id", app.workspace_id).maybeSingle(), admin.rpc("saas_ia_budget", { p_app: app.id })]);
+  if (error || !bu) throw new Err(503, "L'assistant ne répond pas, réessaie dans un instant");
+  const { quotaIa } = await import("./quota-ia.mjs");
+  const q = quotaIa(w?.plan, bu);
+  if (q.alerte) {
+    const nom = String(app.spec?.nom ?? "ton SaaS").slice(0, 60);
+    const { data: a } = await admin.rpc("saas_ia_prevenir", { p_ws: app.workspace_id, p_texte: `${q.fini ? "IA de tes SaaS en pause" : "Bientôt au bout de l'IA comprise"} : ${q.part} % utilisés ce mois-ci` });
+    if (a) {
+      const { sendSystem } = await import("./mail.ts");
+      await sendSystem({ to: a, subject: q.fini ? "L'assistant IA de ton SaaS est en pause" : "Ton SaaS a utilisé 80 % de son IA comprise", key: `ia-quota-${app.workspace_id}-${new Date().toISOString().slice(0, 7)}`,
+        text: `Bonjour,\n\nL'assistant IA de ${nom} est utilisé : ${q.part} % du volume compris dans ton abonnement ce mois-ci (${q.mois} requêtes sur ${q.inclus}).\n\n${q.fini ? "Il est en pause" : "Au bout, il se mettra en pause"} jusqu'au 1er du mois prochain. Pour que tes clients continuent sans coupure, branche ta propre clé Anthropic dans Bingoo : Mon SaaS, onglet Assistant IA. Anthropic te facturera alors directement cette consommation.\n\nL'équipe Bingoo` }).catch(() => null);
+    }
+  }
+  if (q.fini) throw new Err(429, refus);
+}
 /** Appel sur la clé du créateur : rien n'est imputé à Bingoo!. */
 async function iaSurSaCle(cle: string, prompt: string, json: boolean, max: number): Promise<unknown> {
   const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": cle, "anthropic-version": "2023-06-01", "content-type": "application/json" },
@@ -116,7 +132,7 @@ async function stripe2(key: string, path: string, corps?: unknown, method = "POS
   return d;
 }
 const regleColApp = (app: any, col: string) => ((app?.spec as any)?.collections ?? []).find((c: any) => c?.nom === col);
-const cleStripe = async (admin: SupabaseClient, appId: string) => (await admin.from("saas_app_secrets").select("stripe_key").eq("app_id", appId).maybeSingle()).data?.stripe_key ?? null;
+const cleStripe = async (admin: SupabaseClient, appId: string) => (await admin.rpc("saas_cle_lire", { p_app: appId, p_champ: "stripe_key" })).data ?? null;
 const ACTIF = ["active", "trialing", "past_due"];
 const COLS = "id, email, nom, at, stripe_customer, abonnement, verifie_at, espace_id, role, variante, vu_at";
 
@@ -400,9 +416,7 @@ export async function appApi(admin: SupabaseClient, req: Request, slug: string, 
         const texte = String(b.texte ?? "").slice(0, 6000);
         if (!consigne) throw new Err(400, "Consigne vide");
         const cle = await cleCreateur(admin, app.id);
-        const { data: w } = await admin.from("workspaces").select("plan").eq("id", app.workspace_id).maybeSingle();
-        const mois = cle ? 0 : (await admin.rpc("saas_app_ia_mois", { p_app: app.id })).data ?? 0;
-        if (!cle && mois >= (IA_INCLUSE[w?.plan ?? ""] ?? 300)) throw new Err(429, "L'outil a atteint sa limite du mois, revenez bientôt.");
+        if (!cle) await volumeCompris(admin, app, "L'outil a atteint sa limite du mois, revenez bientôt.");
         const h = await sha(`${app.id}:ia:${(req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim()}`);
         const visiteur = `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
         const ok = (await admin.rpc("saas_app_ia_compter", { p_app: app.id, p_user: visiteur, p_max_user: 8, p_max_app: cle ? 5000 : IA_JOUR_APP })).data;
@@ -1098,12 +1112,7 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       if (!consigne) throw new Err(400, "Consigne vide");
       // Quota inclus chaque mois selon la formule du créateur ; au-delà, sa propre clé d'IA (s'il l'a branchée)
       const cle = await cleCreateur(admin, app.id);
-      if (!cle) {
-        const { data: w } = await admin.from("workspaces").select("plan").eq("id", app.workspace_id).maybeSingle();
-        const inclus = IA_INCLUSE[w?.plan ?? ""] ?? 300;
-        const mois = (await admin.rpc("saas_app_ia_mois", { p_app: app.id })).data ?? 0;
-        if (mois >= inclus) throw new Err(429, "L'assistant a atteint son quota du mois. L'éditeur de l'application peut le prolonger.");
-      }
+      if (!cle) await volumeCompris(admin, app, IA_FERMEE);
       const ok = (await admin.rpc("saas_app_ia_compter", { p_app: app.id, p_user: u0.id, p_max_user: estDemo(u0.email) ? 5 : cle ? 500 : 40, p_max_app: cle ? 20000 : IA_JOUR_APP })).data;
       if (!ok) throw new Err(429, "Limite d'utilisation de l'assistant atteinte pour aujourd'hui, réessaie demain");
       const { ask, askJson } = await import("./core.ts");

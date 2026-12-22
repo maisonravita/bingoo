@@ -138,7 +138,7 @@ export function prevenir(admin: any, app: { id: string; slug: string; spec?: any
   // Jamais de champs internes (préfixe _) ni de mots de passe dans l'envoi
   const propre = publicFields(donnees ?? {}) as Record<string,unknown>;
   const travail = (async () => {
-    const cles = previous.some((w: any) => w.type) ? (((await admin.from("saas_app_secrets").select("connexions_cles").eq("app_id", app.id).maybeSingle()).data?.connexions_cles ?? {}) as Record<string, string>) : {};
+    const cles = previous.some((w: any) => w.type) ? (((await admin.rpc("saas_connexions_lire", { p_app: app.id })).data ?? {}) as Record<string, string>) : {};
     const current=await admin.from("saas_apps").select("connexions").eq("id",app.id).maybeSingle();
     if (current.error) throw new Error("Lecture des connexions indisponible");
     const liste=currentDestinations(previous,current.data?.connexions?.liste,evenement,col);

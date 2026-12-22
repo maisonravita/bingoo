@@ -488,13 +488,13 @@ const ACTIFS = ["active", "trialing", "past_due"];
 
 /** Relit tous les abonnements de l'app chez Stripe (compte du créateur) : le revenu affiché reste vrai même si les clients ne se connectent pas. */
 export async function appStripeSync(appId: string) {
-  const { data: sec } = await admin.from("saas_app_secrets").select("stripe_key").eq("app_id", appId).maybeSingle();
-  if (!sec?.stripe_key) return { synchro: false };
+  const { data: cleStripe } = await admin.rpc("saas_cle_lire", { p_app: appId, p_champ: "stripe_key" });
+  if (!cleStripe) return { synchro: false };
   const subs: any[] = [];
   let apres = "";
   for (let i = 0; i < 20; i++) {
     const q = new URLSearchParams({ status: "all", limit: "100", ...(apres ? { starting_after: apres } : {}) });
-    const r = await fetch(`https://api.stripe.com/v1/subscriptions?${q}`, { headers: { authorization: `Bearer ${sec.stripe_key}` } });
+    const r = await fetch(`https://api.stripe.com/v1/subscriptions?${q}`, { headers: { authorization: `Bearer ${cleStripe}` } });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(`Stripe : ${d?.error?.message ?? r.status}`);
     subs.push(...(d.data ?? []));

@@ -3,6 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { HttpError } from "./http.ts";
 import { regimeV1, autoriseRouteV1 } from "./bingoo-v1-access.mjs";
 // @ts-ignore module JS partagé (testé dans tests/plafond-ia.mjs)
+import { enveloppeApps } from "./quota-ia.mjs";
 import { decisionPlafond, dejaAlerte, lirePlafond, MSG_PLAFOND_IA } from "./plafond-ia.mjs";
 import { aiCtx, setAi } from "./ai-ctx.ts";
 export { setAi } from "./ai-ctx.ts";
@@ -540,14 +541,15 @@ export async function aiGuard() {
   await gardeCredit(!!ctx.live);
   if (ctx.essential) return; // réponses de prospects : toujours traitées (plafond par prospect dans pro.ts)
   // Plafonds réglables sans redéploiement (app_secrets « ia_plafond_jour », « ia_plafond_explorer », en euros par jour)
-  const { data: regl, error: settingsError } = await admin.from("app_secrets").select("name, value").in("name", ["ia_plafond_jour", "ia_plafond_explorer", "ia_plafond_verif", "catalogue_ia", "ia_plafond_apps"]);
+  const { data: regl, error: settingsError } = await admin.from("app_secrets").select("name, value").in("name", ["ia_plafond_jour", "ia_plafond_explorer", "ia_plafond_verif", "catalogue_ia", "ia_plafond_apps", "ia_budget_membre_eur"]);
   if (settingsError || !regl) throw new HttpError(503,"Plafonds IA indisponibles.");
   const reg = (k: string) => { const v = (regl ?? []).find((x: { name: string }) => x.name === k)?.value; return v != null && v !== "" && !isNaN(Number(v)) ? Number(v) : null; };
   const ws = ctx.ws;
   if (!ws && String(ctx.feature ?? "").startsWith("app/")) {
     // IA des SaaS construits par Bingoo! (utilisée par leurs clients) : enveloppe à part, plafonnée aussi par application et par compte
     // Réglable sans redéploiement : app_secrets « ia_plafond_apps » (euros par jour, toutes les apps ensemble)
-    const capApps = reg("ia_plafond_apps") ?? Number(env("AI_APPS_CAP_EUR", "0.5"));
+    const { count: abonnes } = await admin.from("workspaces").select("id", { count: "exact", head: true }).like("plan", "bingoo%").eq("plan_status", "active").not("stripe_subscription", "is", null);
+    const capApps = enveloppeApps(abonnes ?? 0, reg("ia_budget_membre_eur") ?? 2, reg("ia_plafond_apps") ?? 0.5);
     if ((await dailyPool("apps")) >= capApps) throw new HttpError(503, "L'assistant est très demandé aujourd'hui, réessaie dans quelques heures.");
     return;
   }

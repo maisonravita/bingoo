@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { supabase } from "../lib/supabase";
+import { supabase, fn } from "../lib/supabase";
 import { Badge, Button, Card, PageHead, Spinner } from "../components/ui";
 import { cx } from "../lib/utils";
 
@@ -73,6 +73,30 @@ function Constructions({ liste, bloques, recharger }) {
   );
 }
 
+const marge = (m, s) => Number(s?.encaisse ?? 0) - Number(s?.frais ?? 0) - Number(m.cout ?? 0) - Number(m.cout_saas ?? 0);
+
+// Marge du mois : argent réellement encaissé chez Stripe, moins ses frais, moins l'IA mesurée (la sienne et celle de ses SaaS)
+function Marges({ liste }) {
+  const [s, setS] = useState(null), [err, setErr] = useState("");
+  useEffect(() => { fn("v/admin-marges", {}).then((r) => { setS(r); setErr(""); }, (e) => setErr(e?.message ?? "Stripe ne répond pas.")); }, [liste]);
+  const vus = liste.filter((m) => m.payant || s?.espaces?.[m.id]);
+  const total = vus.reduce((t, m) => { const x = s?.espaces?.[m.id]; return { e: t.e + Number(x?.encaisse ?? 0), f: t.f + Number(x?.frais ?? 0), i: t.i + Number(m.cout ?? 0) + Number(m.cout_saas ?? 0) }; }, { e: 0, f: 0, i: 0 });
+  return (
+    <Card className="p-5">
+      <Titre droite="ce mois-ci">Marge par abonné</Titre>
+      {err ? <p role="alert" className="mt-2 text-sm text-bad">{err}</p> : !s ? <Spinner /> : <>
+        <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4"><Chiffre label="Encaissé" valeur={eur(total.e)} detail="remboursements déduits" /><Chiffre label="Frais Stripe" valeur={eur(total.f)} /><Chiffre label="IA des abonnés" valeur={eur(total.i)} /><Chiffre label="Marge" valeur={eur(total.e - total.f - total.i)} alerte={total.e - total.f - total.i < 0} /></div>
+        {!vus.length ? <p className="mt-3 text-sm text-ink-soft">Aucun abonné ce mois-ci.</p> : <ul className="mt-4 divide-y divide-line border-t border-line">{vus.map((m) => { const x = s.espaces[m.id], r = marge(m, x); return (
+          <li key={m.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3 text-sm">
+            <div className="min-w-0"><p className="break-all font-semibold">{m.email}</p><p className="text-ink-soft">Encaissé {eur(x?.encaisse)} · frais {eur(x?.frais)} · IA Bingoo {eur(m.cout)} · IA de ses SaaS {eur(m.cout_saas)}</p></div>
+            <p className={cx("font-bold tabular-nums", r < 0 && "text-bad")}>{eur(r)}</p>
+          </li>); })}</ul>}
+        {!s.complet && <p className="mt-2 text-[13px] text-bad">Plus de 2 000 mouvements ce mois-ci : le total est partiel.</p>}
+        <p className="mt-3 text-[13px] text-ink-soft">Non déduits : TVA si tu y es soumis, Vercel, Supabase et l'IA des comptes gratuits.</p></>}
+    </Card>
+  );
+}
+
 function Membres({ liste }) {
   const [q, setQ] = useState(""), [payants, setPayants] = useState(false);
   const vus = liste.filter((m) => (!payants || m.payant) && (!q || `${m.email} ${m.projet ?? ""}`.toLowerCase().includes(q.toLowerCase())));
@@ -134,6 +158,7 @@ export default function Admin() {
       {err && <p role="alert" className="text-sm text-bad">{err}</p>}
       <Depenses />
       <Constructions liste={d.constructions ?? []} bloques={d.bloques ?? []} recharger={charger} />
+      <Marges liste={d.membres ?? []} />
       <Membres liste={d.membres ?? []} />
       <Alertes alertes={d.alertes ?? []} incidents={d.incidents ?? []} recharger={charger} />
       <Sauvegarde s={d.sauvegarde} base={d.base_mo} journal={d.journal ?? []} />

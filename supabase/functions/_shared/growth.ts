@@ -375,6 +375,24 @@ async function stripe(path: string, params?: Record<string, string>, method = "P
   return data;
 }
 
+/** Espace administrateur : argent encaissé et frais Stripe du mois (UTC), par espace. Rien n'est estimé. */
+export async function encaissementsDuMois() {
+  const { parClient } = await import("./marges.mjs");
+  const d = new Date(), debut = Math.floor(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) / 1000), lignes: any[] = [];
+  let apres = "", complet = false;
+  for (let i = 0; i < 20 && !complet; i++) {
+    const p = await stripe(`/balance_transactions?limit=100&created[gte]=${debut}&expand[]=data.source&expand[]=data.source.charge${apres ? `&starting_after=${apres}` : ""}`, undefined, "GET");
+    lignes.push(...(p.data ?? [])); complet = !p.has_more; apres = p.data?.at(-1)?.id ?? "";
+  }
+  const clients = parClient(lignes) as Record<string, { encaisse: number; frais: number }>, espaces: Record<string, unknown> = {};
+  const ids = Object.keys(clients);
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data } = await admin.from("workspaces").select("id, stripe_customer").in("stripe_customer", ids.slice(i, i + 100));
+    for (const w of data ?? []) espaces[w.id] = clients[w.stripe_customer];
+  }
+  return { espaces, complet };
+}
+
 export function plans() {
   return Object.entries(PLANS).filter(([k]) => VENTE.includes(k)).map(([key, p]) => ({ key, ...p, periodes: Object.entries(periodesDe(key)).map(([k, x]) => ({ key: k, ...x, total: Math.round(x.parMois * x.mois * 100) / 100 })) }));
 }

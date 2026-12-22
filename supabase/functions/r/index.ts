@@ -1561,7 +1561,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       }
       await quota(ws.id, "github_envoi", 20);
       const { data: a } = await admin.from("saas_apps").select("github, version, spec").eq("id", app.id).single();
-      const jeton = (await admin.from("saas_app_secrets").select("github_token").eq("app_id", app.id).maybeSingle()).data?.github_token;
+      const jeton = (await admin.rpc("saas_cle_lire", { p_app: app.id, p_champ: "github_token" })).data;
       const depot = (a?.github as any)?.depot;
       if (!jeton || !depot) throw new HttpError(400, "Branche d'abord ton dépôt GitHub");
       // Les fichiers viennent de l'atelier (les mêmes que le téléchargement) : chemins sûrs, texte seulement, taille bornée
@@ -1629,7 +1629,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       }
       // Essai : un envoi d'exemple clairement marqué comme tel, pour vérifier que l'autre outil reçoit bien
       await quota(ws.id, "connexion_test", 30);
-      const cleOutil = w.type ? (((await admin.from("saas_app_secrets").select("connexions_cles").eq("app_id", app.id).maybeSingle()).data as any)?.connexions_cles ?? {})[w.id] : null;
+      const cleOutil = w.type ? ((await admin.rpc("saas_connexions_lire", { p_app: app.id })).data ?? {})[w.id] : null;
       const code = w.type ? await cx.envoyerOutil(w.type, cleOutil ?? "", w.cible ?? {}, { nom: "Essai Bingoo!", titre: "Essai Bingoo!", message: "Ceci est un envoi d'essai : tu peux supprimer cette ligne.", date: new Date().toISOString().slice(0, 10) }) : await cx.envoyer(w, { evenement: w.evenements[0], essai: true, projet: a!.slug, nom: (a!.spec as any)?.nom ?? "", date: new Date().toISOString(), donnees: { nom: "Essai Bingoo!", message: "Ceci est un envoi d'essai." } });
       const journal = [{ id: w.id, evenement: "essai", at: new Date().toISOString(), code }, ...((((a?.connexions as any)?.journal) ?? []) as any[])].slice(0, 12);
       await admin.from("saas_apps").update({ connexions: { ...((a?.connexions as any) ?? {}), journal } }).eq("id", app.id);
@@ -1902,9 +1902,10 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       return { ok: true };
     }
     if (b.quoi === "ia-etat") {
-      const [{ data: sec }, { data: mois }] = await Promise.all([admin.from("saas_app_secrets").select("ia_cle, maj").eq("app_id", app.id).maybeSingle(), admin.rpc("saas_app_ia_mois", { p_app: app.id })]);
-      const inclus = ({ explorer_pro: 300, lancer_pro: 1000, business: 3000, fondateur: 3000, site: 100, student: 300, entrepreneur: 600, biz: 1500, max: 3000 } as Record<string, number>)[ws.plan] ?? 300;
-      return { cle: sec?.ia_cle ? `${sec.ia_cle.slice(0, 10)}…${sec.ia_cle.slice(-4)}` : null, maj: sec?.maj ?? null, mois: mois ?? 0, inclus };
+      const [{ data: sec }, { data: cle }, { data: bu, error }] = await Promise.all([admin.from("saas_app_secrets").select("maj").eq("app_id", app.id).maybeSingle(), admin.rpc("saas_cle_lire", { p_app: app.id, p_champ: "ia_cle" }), admin.rpc("saas_ia_budget", { p_app: app.id })]);
+      if (error) throw new HttpError(503, "Compteur indisponible, réessaie dans un instant");
+      const { quotaIa } = await import("../_shared/quota-ia.mjs");
+      return { cle: cle ? `${cle.slice(0, 10)}…${cle.slice(-4)}` : null, maj: sec?.maj ?? null, ...quotaIa(ws.plan, bu) };
     }
     if (b.quoi === "ia-cle") {
       const cle = String(b.cle ?? "").trim();
@@ -1923,9 +1924,10 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       if (error || !source) throw new HttpError(503, "Source indisponible");
       const p = source.paiement as any;
       if (!p?.actif) return { etat: "absente" };
-      const secret = await admin.from("saas_app_secrets").select("stripe_key,maj").eq("app_id", app.id).maybeSingle();
+      const secret = await admin.from("saas_app_secrets").select("maj").eq("app_id", app.id).maybeSingle();
       if (secret.error) throw new HttpError(503, "Source indisponible");
-      const cle = secret.data?.stripe_key;
+      const { data: cle, error: cleErr } = await admin.rpc("saas_cle_lire", { p_app: app.id, p_champ: "stripe_key" });
+      if (cleErr) throw new HttpError(503, "Source indisponible");
       if (!cle) return { etat: "absente" };
       if (p.test || !/^(sk|rk)_live_/.test(cle)) return { etat: "test" };
       const { bilanStripe } = await import("../_shared/resultats-bureau.ts");

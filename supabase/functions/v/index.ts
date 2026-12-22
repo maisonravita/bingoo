@@ -280,6 +280,14 @@ Deno.serve(wrap(async (req) => {
     if (b.action === "arreter") return json(await m.arreterBuild(ws.id));
     return json(await m.lancerBuild(ws, b));
   }
+  if (name === "admin-marges") {
+    // Administrateur seulement (table admins, par identifiant de compte) : argent encaissé et frais Stripe du mois
+    const { data: au } = await admin.auth.getUser((req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, ""));
+    const { data: ok } = au?.user && !au.user.is_anonymous ? await admin.from("admins").select("user_id").eq("user_id", au.user.id).maybeSingle() : { data: null };
+    if (!ok) throw new HttpError(403, "Accès réservé à l'administrateur");
+    const { encaissementsDuMois } = await import("../_shared/growth.ts");
+    return json(await encaissementsDuMois());
+  }
   if (name === "etude-url-v1") {
     // Analyse d'un SaaS depuis son adresse, ou vérification d'une inspiration d'Explorer (Premium, une lecture IA gardée)
     const { ws } = await requireMember(req, b.workspace_id);
