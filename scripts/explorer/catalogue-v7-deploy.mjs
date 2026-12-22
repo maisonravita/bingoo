@@ -59,15 +59,14 @@ const [cibleDroits]=await sql(`select
  not has_function_privilege('authenticated','public.onboarding_saas_reservation_v2(uuid)','execute') reservation_privee,
  has_function_privilege('service_role','public.onboarding_saas_cibles_v2(jsonb)','execute') serveur_autorise;`);
 if(!cibleDroits?.membre_refuse||!cibleDroits?.anon_refuse||!cibleDroits?.reservation_privee||!cibleDroits?.serveur_autorise)throw Error("Droits de la sélection ciblée incorrects.");
-const [controleCible]=await sql(`with d as materialized (select public.onboarding_saas_cibles_v2('{"objectif":3000,"cartes":true}'::jsonb) d),
- c as (select (x->>'revenu_30j')::numeric revenu,n from d cross join lateral jsonb_array_elements(d.d->'lignes') with ordinality t(x,n))
+// Catalogue maison : le secteur choisi passe d'abord, chaque carte porte sa preuve, rien de non constructible.
+const [controleCible]=await sql(`with d as materialized (select public.onboarding_saas_cibles_v2('{"objectif":3000,"categorie":"Immobilier","cartes":true}'::jsonb) d),
+ c as (select x,n from d cross join lateral jsonb_array_elements(d.d->'lignes') with ordinality t(x,n))
  select (d->>'total')::int total,(select count(*) from c) candidats,
-   (select min(revenu) from c) min,(select max(revenu) from c) max,
-   (select bool_and(revenu between 1500 and 4500) from c) fourchette_ok,
-   (select count(*) from c a join c b on b.n=a.n+1 where abs(a.revenu-3000)>abs(b.revenu-3000)) ordre_erreurs
- from d;`);
-if(Number(controleCible?.total)<2||Number(controleCible?.candidats)<2||!controleCible?.fourchette_ok||Number(controleCible?.ordre_erreurs)!==0)throw Error("Sélection cible 3 000 : contrôle réel en échec.");
-console.log("Sélection cible 3 000 : ",JSON.stringify(controleCible));
+   (select bool_and(coalesce(x->>'montant_affiche','')<>'' and x->>'source' ~ '^https://' and x->>'source' !~* 'trustmrr' and x->>'niveau'<>'non_constructible') from c) preuves_ok,
+   (select x->>'categorie'='Immobilier' from c where n=1) secteur_ok from d;`);
+if(Number(controleCible?.total)<2||Number(controleCible?.candidats)<2||!controleCible?.preuves_ok||!controleCible?.secteur_ok)throw Error("Sélection du catalogue maison : contrôle réel en échec.");
+console.log("Sélection du catalogue maison : ",JSON.stringify(controleCible));
 // Installer la vitrine limitée sans modifier la fonction serveur centrale.
 const [vitrine]=await sql("select to_regprocedure('public.onboarding_vitrine_v2(uuid)') is not null as installee;");
 if(!vitrine?.installee){
@@ -125,13 +124,13 @@ if(!v1Controle || Object.values(v1Controle).some(x=>x!==true)) throw Error("Cont
 console.log("Bingoo V1 : journal privé et RPC contrôlées.");
 const [stat]=await sql(`select
  (select count(*) from pg_trigger where tgname='explorer_sync_trustmrr_v7' and not tgisinternal and tgenabled<>'D') as synchronisation_active,
- (select count(*) from pg_trigger where tgname in ('zz_explorer_catalogue_v7_saas','zz_explorer_catalogue_v7_reussites') and not tgisinternal and tgenabled<>'D') as index_actualise,
+ (select count(*) from pg_trigger where tgname='zz_explorer_catalogue_v7_reussites' and not tgisinternal and tgenabled<>'D') as index_actualise,
  has_function_privilege('authenticated','public.explorer_catalogue_v7(uuid,jsonb)','execute') as membre_autorise,
  not has_function_privilege('anon','public.explorer_catalogue_v7(uuid,jsonb)','execute') as visiteur_refuse,
  not has_table_privilege('authenticated','public.explorer_catalogue_v7_index','select') as index_prive,
  pg_size_pretty(pg_total_relation_size('public.explorer_catalogue_v7_index')) as taille_index,
  pg_size_pretty(pg_database_size(current_database())) as taille_base`);
-if(!stat?.synchronisation_active||Number(stat?.index_actualise)!==2||!stat?.membre_autorise||!stat?.visiteur_refuse||!stat?.index_prive)throw Error("Contrôle des accès ou synchronisation V7 en échec");
+if(Number(stat?.synchronisation_active)!==0||Number(stat?.index_actualise)!==1||!stat?.membre_autorise||!stat?.visiteur_refuse||!stat?.index_prive)throw Error("Contrôle des accès ou synchronisation V7 en échec");
 console.log("Catalogue V7 (index et droits) :",JSON.stringify(stat));
 // Test non-mutant de la RPC réelle : les identifiants restent à l'intérieur de PostgreSQL.
 // Parité avec la session de contrôle fondateur, résultat agrégé uniquement.
@@ -142,7 +141,7 @@ const [temoin]=await sql("select count(*)::int n from public.members m join publ
 if(Number(temoin?.n)>0){
 const [vitrineLive]=await sql(auth+`, apercu as materialized (select public.onboarding_vitrine_v2(case when claims<>'' then workspace_id end) d from session_test)
  select jsonb_array_length(d->'cartes') cartes,
- (select count(*) from jsonb_array_elements(d->'cartes') x where (x-'domaine'-'nom'-'categorie'-'revenu_30j'-'verifie_at'-'g'-'mini')<>'{}'::jsonb) champs_inattendus,
+ (select count(*) from jsonb_array_elements(d->'cartes') x where (x-'domaine'-'nom'-'categorie'-'revenu_30j'-'verifie_at'-'g'-'mini'-'montant_affiche'-'preuve'-'date_chiffre'-'source'-'vignette'-'pays'-'fait'-'pour_qui'-'fonde'-'niveau')<>'{}'::jsonb) champs_inattendus,
  (select count(*) from jsonb_array_elements(d->'cartes') x where jsonb_array_length(x->'mini')>=5) courbes from apercu;`);
 if(!vitrineLive||Number(vitrineLive.cartes)<1||Number(vitrineLive.cartes)>5||Number(vitrineLive.champs_inattendus)!==0)throw Error("Vitrine réelle : contrôle des champs ou des droits en échec.");
 console.log("Vitrine réelle : ",JSON.stringify(vitrineLive));
@@ -161,13 +160,5 @@ const temps=Date.now()-t;
 if(!resultat||Number(resultat.total)!==Number(resultat.trustmrr)+Number(resultat.bingoo)||Number(resultat.cartes)!==Math.min(12,Number(resultat.total)))throw Error("Test du catalogue en production en échec (totaux/pagination).");
 console.log("Catalogue V7 (RPC en production, API de gestion incluse) :",JSON.stringify({...resultat,duree_ms:temps}));
 } else console.warn("::warning::Contrôles réels de la vitrine, de la sélection et du catalogue ignorés : aucun compte fondateur témoin en base.");
-const [file]=await sql("select count(*) as fiches, count(*) filter(where statut='a_lire') as a_lire, max(at) as dernier_passage from public.saas_trustmrr");
-console.log("File TrustMRR :",JSON.stringify(file));
-const [cron]=await sql("select to_regclass('cron.job') is not null as presente");
-if(cron?.presente){
- const jobs=await sql("select jobname,active,schedule from cron.job where jobname ilike '%trustmrr%'");
- console.log("Tâches TrustMRR :",JSON.stringify(jobs));
-}
-
-
-
+const [reste]=await sql("select count(*)::int n from public.saas where trustmrr is not null or succes->>'source' ~* 'trustmrr'");
+if(Number(reste?.n)!==0)throw Error("Des données TrustMRR sont revenues dans le catalogue.");
