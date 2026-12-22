@@ -95,7 +95,7 @@ ${liste.map((f) => `- ${f.chemin} (${f.contenu.length} caractères)`).join("\n")
     const { data: plaf } = await admin.rpc("bingoo_v1_plafonds", { p_formule: regimeV1(ws) });
     const max = Number((plaf as any)?.constructions ?? 0);
     const debut = new Date(); debut.setUTCDate(1); debut.setUTCHours(0, 0, 0, 0);
-    const { count } = await admin.from("saas_apps").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).neq("statut", "remplace").gte("at", debut.toISOString());
+    const { count } = await admin.from("saas_apps").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).not("statut", "in", "(remplace,erreur)").gte("at", debut.toISOString());
     if (max && (count ?? 0) >= max) throw new HttpError(402, `Ton offre comprend ${max} constructions complètes par mois et elles sont utilisées : fais évoluer ton SaaS avec une correction, ou attends le 1er du mois.`);
   }
   // Précharge le dossier avec le même outil : un tour IA de moins, sans retirer une donnée.
@@ -127,6 +127,50 @@ export async function etatBuild(wsId: string) {
 export async function arreterBuild(wsId: string) {
   await admin.from("build_v1_jobs").update({ statut: "arrete", verrou: null, maj: new Date().toISOString() }).eq("workspace_id", wsId).eq("statut", "en_cours");
   return { ok: true };
+}
+
+/** Constructions en échec : Bingoo les reprend seul (2 fois), puis prévient l'administrateur. Jamais décomptées du mois du membre. */
+export async function reprendreEchecs() {
+  const { decisionReprise, messagesReprise } = await import("./faisabilite-regles.mjs");
+  const avant = new Date(Date.now() - 2 * 60_000).toISOString(), depuis = new Date(Date.now() - 14 * 86_400_000).toISOString();
+  const { data } = await admin.from("build_v1_jobs").select("id, workspace_id, dossier_id, messages, erreur, reprises, reprise_demandee, alerte_at, cree")
+    .eq("statut", "erreur").is("alerte_at", null).lt("maj", avant).gt("cree", depuis).order("maj").limit(3);
+  const { data: demandees } = await admin.from("build_v1_jobs").select("id, workspace_id, dossier_id, messages, erreur, reprises, reprise_demandee, alerte_at, cree").eq("statut", "erreur").eq("reprise_demandee", true).limit(3);
+  const liste = [...new Map([...(demandees ?? []), ...(data ?? [])].map((x) => [x.id, x])).values()];
+  if (!liste.length) return 0;
+  const { iaDisponible } = await import("./core.ts");
+  let n = 0;
+  for (const j of liste) {
+    // Une construction plus récente du même projet a pris le relais : rien à reprendre
+    const { count: plusRecent } = await admin.from("build_v1_jobs").select("id", { count: "exact", head: true }).eq("workspace_id", j.workspace_id).gt("cree", j.cree);
+    if (plusRecent && !j.reprise_demandee) { await admin.from("build_v1_jobs").update({ alerte_at: new Date().toISOString() }).eq("id", j.id); continue; }
+    const { data: w } = await admin.from("workspaces").select("*").eq("id", j.workspace_id).maybeSingle();
+    const { regimeV1 } = await import("./bingoo-v1-access.mjs");
+    if (!w || regimeV1(w) !== "build") continue;
+    const d = decisionReprise({ reprises: j.reprises ?? 0, demandee: !!j.reprise_demandee, alerte: !!j.alerte_at });
+    if (d === "attendre") continue;
+    const nom = String((w as any).profile?.onboarding_v1?.projectName ?? "un projet").slice(0, 60);
+    if (d === "alerter") {
+      await admin.from("build_v1_jobs").update({ alerte_at: new Date().toISOString() }).eq("id", j.id);
+      const { alerteJean } = await import("./core.ts");
+      await admin.from("admin_alertes").insert({ workspace_id: j.workspace_id, texte: `Construction à reprendre : « ${nom} » a échoué après ${j.reprises} reprises automatiques. ${String(j.erreur ?? "").slice(0, 200)}` }).then(() => null, () => null);
+      await alerteJean(`Bingoo! : « ${nom} » n'arrive pas à se construire`, `Un membre qui paie attend « ${nom} ». Bingoo! a déjà repris la construction ${j.reprises} fois sans succès.\n\nDernière erreur : ${String(j.erreur ?? "inconnue").slice(0, 300)}\n\nOuvre l'administration (bingoo.fr/#/admin) pour la relancer ou contacter le membre.`);
+      continue;
+    }
+    if (!(await iaDisponible(j.workspace_id))) continue;
+    const { data: ok, error } = await admin.from("build_v1_jobs").update({ statut: "en_cours", etape: "Reprise de la construction", tours: 0, erreur: null, verrou: null, alerte_at: null,
+      messages: messagesReprise(j.messages, j.erreur), reprises: (j.reprises ?? 0) + 1, reprise_demandee: false, maj: new Date().toISOString() }).eq("id", j.id).eq("statut", "erreur").select("id").maybeSingle();
+    if (error || !ok) continue;
+    n++;
+    // Le lancement automatique (vidéos comprises) repart avec elle
+    const p = (w as any).profile ?? {};
+    if (p.onboarding_v1?.auto?.demande && p.onboarding_v1.auto.etat === "erreur") {
+      const { data: frais } = await admin.from("workspaces").select("profile").eq("id", j.workspace_id).single();
+      const q = (frais as any)?.profile ?? p;
+      if (q.onboarding_v1?.auto) await admin.from("workspaces").update({ profile: { ...q, onboarding_v1: { ...q.onboarding_v1, auto: { ...q.onboarding_v1.auto, etat: "construction", erreur: null, maj: new Date().toISOString() } } } }).eq("id", j.workspace_id);
+    }
+  }
+  return n;
 }
 
 /** Fait avancer une construction (celle donnée, sinon la plus ancienne en attente). Appelé par la minute et au lancement. */

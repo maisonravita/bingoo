@@ -24,6 +24,9 @@ export function etatProjet(f) {
   if (!f.projet) {
     etape = "decouverte";
     action = { titre: "Trouve ton opportunité de business", texte: "Choisis une opportunité adaptée à ton profil et à tes ambitions.", bouton: "Trouver mon business", cible: { module: "explorer" } };
+  } else if (f.auto?.etat === "projet_a_choisir" && f.auto.refus && !f.app && !f.job) {
+    etape = "decouverte";
+    action = { titre: "Choisis une autre opportunité", texte: f.auto.erreur || "Bingoo ne sait pas encore livrer une version complète de ce SaaS. Rien n'a été décompté.", bouton: "Voir les opportunités", cible: { module: "explorer" } };
   } else if (f.app?.statut === "pret" && f.app.qualite === "a_corriger") {
     etape = "lancement";
     action = { titre: `Corrige les défauts de ${nom}`, texte: "Le robot a détecté des problèmes sur la version actuelle. Regarde son rapport et demande une correction.", bouton: "Voir le contrôle qualité", cible: { module:"build", etape:4 } };
@@ -47,7 +50,11 @@ export function etatProjet(f) {
     action = { titre: `Bingoo construit ${nom}`, texte: `${f.job?.etape ? f.job.etape + ". " : ""}Tu peux fermer la page : on te prévient par e-mail quand il est prêt.`, bouton: "Suivre la construction", cible: { module: "build", etape: 3 }, enCours: true };
   } else if (f.job?.statut === "erreur" || f.app?.statut === "erreur") {
     etape = "construction";
-    action = { titre: "La construction s'est arrêtée", texte: "Relance-la : elle reprend là où elle en était, sans repayer ce qui est déjà fait.", bouton: "Relancer la construction", cible: { module: "build", etape: 3 } };
+    action = f.job?.reprise === "auto"
+      ? { titre: `Bingoo reprend ${nom}`, texte: "La construction s'est arrêtée et repart toute seule dans quelques minutes, là où elle en était. Elle ne compte pas dans tes constructions du mois.", bouton: "Voir mon projet", cible: { module: "build", etape: 3 }, enCours: true }
+      : f.job?.reprise === "equipe"
+      ? { titre: `L'équipe Bingoo s'occupe de ${nom}`, texte: "Après plusieurs reprises, la construction n'aboutit pas. Nous sommes prévenus. Tu peux aussi choisir une autre opportunité : cette construction ne compte pas dans ton mois.", bouton: "Voir les opportunités", cible: { module: "explorer" } }
+      : { titre: "La construction s'est arrêtée", texte: "Relance-la : elle reprend là où elle en était, sans repayer ce qui est déjà fait.", bouton: "Relancer la construction", cible: { module: "build", etape: 3 } };
   } else if (f.auto?.etat === "erreur" && !f.app) {
     etape = "construction";
     action = { titre: "Le lancement automatique s'est arrêté", texte: f.auto.erreur || "Regarde ta conception : Bingoo t'indique quoi ajuster avant de construire.", bouton: "Voir ma conception", cible: { module: "build", etape: 1 } };

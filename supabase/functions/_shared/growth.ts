@@ -395,6 +395,11 @@ export async function checkout(ws: Workspace, userId: string, planKey: string, y
     const { data: u } = await admin.auth.admin.getUserById(userId);
     if (!EMAIL_ETUDIANT.test(String(u?.user?.email ?? "").trim())) throw new HttpError(403, "L'offre Student Entrepreneur est réservée aux étudiants : crée ton compte avec l'adresse e-mail de ton école ou de ta fac, ou choisis Entrepreneur.");
   }
+  // Jamais de paiement pour un projet que Bingoo ne sait pas livrer (ou qu'on ne peut pas vérifier maintenant)
+  if (planKey === "bingoo_premium" && !(ws.plan === planKey && ["active", "trialing", "past_due"].includes(ws.plan_status))) {
+    const { exigerLivrable } = await import("./faisabilite.ts");
+    await exigerLivrable(ws);
+  }
   let customer = ws.stripe_customer;
   if (!customer) {
     const { data: u } = await admin.auth.admin.getUserById(userId);

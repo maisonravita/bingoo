@@ -203,6 +203,13 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
   // Bingoo Build ne réutilise jamais une conception par règles (faite quand le compte était Gratuit ou Pro, ou IA indisponible)
   let conception: Conception | null = !refaire && memeProjet && d?.conception?.ecrans?.length && !conceptionAReprendre(d.conception, regimeV1(ws)) ? d.conception : null;
   if (!conception) {
+    // Bingoo construit : jamais d'analyse ni de construction pour un projet qu'il ne sait pas livrer
+    if (regimeV1(ws) === "build") {
+      const { verifierProjet } = await import("./faisabilite.ts");
+      const { refusProjet } = await import("./faisabilite-regles.mjs");
+      const v = await verifierProjet(d);
+      if (v && !v.ok) throw new HttpError(409, refusProjet(v, false));
+    }
     // Nouveau projet au-delà de l'offre : on le dit avant de concevoir, avec la marche à suivre
     const { data: deja } = await admin.from("dossiers_projet").select("id").eq("workspace_id", ws.id).eq("origine", "explorer").eq("reference", domaine.slice(0, 300)).limit(1);
     if (!deja?.length) {

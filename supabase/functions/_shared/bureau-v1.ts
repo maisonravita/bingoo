@@ -31,7 +31,7 @@ export async function bureauV1(ws: Workspace) {
     regime, projet: !!(d?.inspiration || d?.idea), inspiration: court(d?.inspiration?.nom, 60) || null, nomProjet: court(d?.projectName, 60) || null,
     analyse: dec ? { statut: (dec as any).statut, pages } : null,
     conception: c?.ecrans?.length ? { source: c.source } : null,
-    job: job ? { statut: (job as any).statut, etape: (job as any).etape, pause: (job as any).statut === "en_cours" && !!(job as any).erreur } : null,
+    job: job ? { statut: (job as any).statut, etape: (job as any).etape, pause: (job as any).statut === "en_cours" && !!(job as any).erreur, reprise: (job as any).statut === "erreur" && regime === "build" ? ((job as any).alerte_at ? "equipe" : "auto") : null } : null,
     app: a ? { statut: a.statut, a_valider: !!a.attente_validation, public: !!a.public, encaisse: !!a.paiement?.actif && !a.paiement?.test, nom: (a.spec ?? a.brouillon)?.nom ?? null, verif_ok: qualite === "ok", qualite } : null,
     plan_valide: !!d?.growth?.valide, videos: videos ?? 0, auto: d?.auto ?? null,
   };
@@ -41,7 +41,7 @@ export async function bureauV1(ws: Workspace) {
     faits.inspiration ? `Inspiré de ${faits.inspiration}${d?.inspiration?.revenu_30j ? ` (${Math.round(Number(d.inspiration.revenu_30j)).toLocaleString("fr-FR")} $ encaissés en 30 jours)` : ""}` : null,
     pages && (dec as any)?.statut === "fait" ? `${pages} pages de l'original analysées` : null,
     c?.ecrans?.length ? `Conception : ${c.ecrans.length} écrans${c.formules?.length ? `, formules à ${c.formules.map((f: any) => f.prix + " €").join(" et ")}` : ""}${c.lecture?.points_faibles?.length ? `, ${c.lecture.points_faibles.length} points faibles de l'original pris en compte` : ""}` : null,
-    faits.app ? `${faits.app.nom ?? "Ton SaaS"} : ${faits.app.statut === "pret" ? (faits.app.public ? "en ligne" : "construit, à valider") : faits.app.statut === "erreur" ? "construction arrêtée" : "en construction"}${qualite === "ok" ? " · contrôle complet du robot réussi" : qualite === "a_corriger" ? " · corrections nécessaires" : " · contrôle du robot en attente"}` : null,
+    faits.app ? `${faits.app.nom ?? "Ton SaaS"} : ${faits.app.statut === "pret" ? (faits.app.public ? "en ligne" : "construit, à valider") : faits.app.statut === "erreur" ? ((faits.job as any)?.pause ? "construction en pause" : (faits.job as any)?.reprise === "auto" || (faits.job as any)?.statut === "en_cours" ? "construction en cours de reprise" : "construction arrêtée") : "en construction"}${qualite === "ok" ? " · contrôle complet du robot réussi" : qualite === "a_corriger" ? " · corrections nécessaires" : " · contrôle du robot en attente"}` : null,
     faits.plan_valide ? "Plan d'acquisition validé" : null,
     faits.videos ? `${faits.videos} vidéo${faits.videos > 1 ? "s" : ""} UGC montée${faits.videos > 1 ? "s" : ""}` : null,
   ].filter(Boolean);

@@ -34,6 +34,8 @@ async function limiter(ws:string,kind:string,max:number){
 }
 // Tirage côté serveur : la liste complète n'est jamais transmise au navigateur.
 const exclusionTendances=/(onlyfans|nsfw|porn|xxx|adult|escort|erotic|érotique|sexe|\bsex\b|casino|betting|paris sportifs|compagnon|companion|romantasy|girlfriend|soulmate)/i;
+// Seulement ce que Bingoo sait livrer : jugé par l'IA, sinon par les règles du catalogue
+const livrable=(s:any)=>(s?.constructible_ia??s?.constructible)===true;
 async function tendancesAleatoires(){
  const possibles=new Map<string,NonNullable<ReturnType<typeof carte>>>();
  const maintenant=new Date().toISOString();
@@ -59,11 +61,11 @@ async function tendancesAleatoires(){
  // Enrichir uniquement un petit lot tiré au hasard et écarter les revenus suspects.
  for(let i=0;i<candidats.length&&cartes.length<5;i+=20){
    const lot=candidats.slice(i,i+20);
-   const {data,error}=await admin.from("saas").select("domaine,revenu_suspect,vignette_sombre,image,capture:trustmrr->captures->0->>url").in("domaine",lot.map(c=>c.domaine));
+   const {data,error}=await admin.from("saas").select("domaine,revenu_suspect,constructible,constructible_ia,vignette_sombre,image,capture:trustmrr->captures->0->>url").in("domaine",lot.map(c=>c.domaine));
    if(error)throw new HttpError(503,"Vérification des tendances indisponible.");
    for(const c of lot){
      const fiches=(data??[]).filter(s=>s.domaine===c.domaine);
-     if(fiches.some(s=>s.revenu_suspect))continue;
+     if(fiches.some(s=>s.revenu_suspect)||!fiches.some(s=>livrable(s)))continue;
      const s=fiches[0];
      const vignette=s?.vignette_sombre?(s.image!==s.capture?s.image:null):(s?.capture??s?.image??null);
      const finale=carte({...c,vignette});
@@ -92,6 +94,10 @@ export async function decouvrir(ws:Workspace,mode:unknown,idee:unknown){
  if(!domaines.length)return {cartes:[]};
  const {data:dates,error:dateErreur}=await admin.from("explorer_reussites_v2").select("domaine,verifie_at").in("domaine",domaines);
  if(dateErreur)throw new HttpError(503,"Dates de vérification indisponibles.");
+ const {data:faisables,error:faisableErreur}=await admin.from("saas").select("domaine,constructible,constructible_ia").in("domaine",domaines);
+ if(faisableErreur)throw new HttpError(503,"Catalogue indisponible pour le moment.");
+ const ok=new Set((faisables??[]).filter(livrable).map(s=>s.domaine));
+ lignes=lignes.filter(l=>ok.has(l.domaine));
  const parDomaine=new Map((dates??[]).map(d=>[d.domaine,d.verifie_at]));
  lignes=lignes.map(l=>({...l,verifie_at:parDomaine.get(l.domaine)}));
  const uniques=new Map<string,NonNullable<ReturnType<typeof carte>>>();

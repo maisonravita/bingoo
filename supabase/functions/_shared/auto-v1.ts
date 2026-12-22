@@ -5,7 +5,7 @@
 import { admin, estPanneIA, iaDisponible, type Workspace } from "./core.ts";
 import { regimeV1 } from "./bingoo-v1-access.mjs";
 
-type Auto = { demande?: string; etat?: string; videos?: string[]; maj?: string; erreur?: string };
+type Auto = { refus?: string | null; essais?: number; demande?: string; etat?: string; videos?: string[]; maj?: string; erreur?: string };
 const VIDEOS_LANCEMENT = 2;
 
 async function noter(ws: Workspace, auto: Auto) {
@@ -35,7 +35,16 @@ export async function demarrerAuto(ws: Workspace): Promise<string> {
     // IA indisponible : on attend sans rien tenter (vérifié au plus toutes les 10 minutes), jamais une erreur définitive
     if (auto.etat === "pause" && Date.now() - new Date(String(auto.maj ?? 0)).getTime() < 10 * 60e3) return "pause";
     if (!(await iaDisponible(ws.id))) { await noter(ws, { etat: "pause" }); return "pause"; }
+    // Projet déjà refusé (non livrable) : on attend que le membre en choisisse un autre, sans rien dépenser
+    const { cleProjet } = await import("./faisabilite-regles.mjs");
+    const cle = cleProjet(d);
+    if (auto.etat === "projet_a_choisir" && auto.refus && auto.refus === cle) return "projet_a_choisir";
     try {
+      const { verifierProjet } = await import("./faisabilite.ts");
+      // Une conception déjà validée par l'IA vaut accord ; sinon on vérifie avant d'analyser et de construire
+      const v = d.conception?.source === "ia" && String(d.conception.pour ?? "").startsWith(`${String(d.inspiration?.domaine ?? "").toLowerCase()}|`) ? null : await verifierProjet(d);
+      if (v && !v.ok) { const { refusProjet } = await import("./faisabilite-regles.mjs"); await noter(ws, { etat: "projet_a_choisir", refus: v.cle, erreur: refusProjet(v, false) }); return "projet_a_choisir"; }
+      if (auto.refus || auto.erreur) await noter(ws, { refus: null, erreur: "" });
       const { conceptionV1 } = await import("./conception-v1.ts");
       const res = await conceptionV1(ws);
       if (res.analyse) { await noter(ws, { etat: "analyse" }); return "analyse"; }
@@ -47,7 +56,12 @@ export async function demarrerAuto(ws: Workspace): Promise<string> {
       if (estPanneIA(e)) { await noter(ws, { etat: "pause" }); return "pause"; }
       const msg = (e as Error)?.message ?? String(e);
       // Conception pas assez fidèle, plafond du mois… : on s'arrête et Mon bureau dit quoi faire (pas de nouvel essai payant en boucle)
-      await noter(ws, { etat: "erreur", erreur: msg.slice(0, 300) });
+      // Vérification impossible pour l'instant : on attend, comme pour une pause
+      if ((e as any)?.status === 503) { await noter(ws, { etat: "pause" }); return "pause"; }
+      const essais = Number(auto.essais ?? 0) + 1;
+      if ((e as any)?.status !== 402 && essais < 2) { await noter(ws, { etat: "pause", essais }); return "pause"; }
+      await noter(ws, { etat: "erreur", essais, erreur: msg.slice(0, 300) });
+      await admin.from("admin_alertes").insert({ workspace_id: ws.id, texte: `Lancement arrêté avant la construction : « ${String(d.projectName ?? "projet").slice(0, 60)} ». ${msg.slice(0, 200)}` }).then(() => null, () => null);
       return "erreur";
     }
   }

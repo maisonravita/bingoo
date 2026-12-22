@@ -37,7 +37,7 @@ jobs:
           echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
           sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-17 >/dev/null
           export PATH="/usr/lib/postgresql/17/bin:$PATH"
-          f="bingoo-$(date -u +%Y-%m-%d).dump"; verifiee=non
+          f="bingoo-$(date -u +%Y-%m-%d).dump"; verifiee=non; format=complet; lieu=supabase
           psql "$DB_URL" -qAtF' ' -c "select format('select %L, count(*) from %I.%I;', schemaname||'.'||tablename, schemaname, tablename) from pg_tables where schemaname in ('public','auth') order by 1" 2>/dev/null | psql "$DB_URL" -qAtF' ' > avant.txt 2>/dev/null || true
           if pg_dump "$DB_URL" --format=custom --no-owner --no-privileges --schema=public --schema=auth -f "$f"; then
             # Une copie qu'on n'a jamais restaurée n'est pas une sauvegarde : restauration réelle dans une base jetable, à chaque fois
@@ -46,6 +46,7 @@ jobs:
           else
             echo "pg_dump impossible : sauvegarde de secours par l'API (schéma public complet ; SANS les comptes de connexion du schéma auth). À faire : mettre SUPABASE_DB_URL à jour" | tee -a $GITHUB_STEP_SUMMARY
             [ -n "$SUPABASE_ACCESS_TOKEN" ] || exit 1
+            format=secours
             node scripts/backup-api.mjs > /dev/null
             if bash scripts/restaurer-json.sh sauvegarde 2>&1 | tee verif.txt; then verifiee=oui; fi
             { echo '```'; cat verif.txt; echo '```'; } >> $GITHUB_STEP_SUMMARY
@@ -59,9 +60,11 @@ jobs:
             AWS_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" AWS_DEFAULT_REGION=auto \
               aws s3 cp "$f.enc" "s3://$R2_BUCKET/bingoo/$f.enc" --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com" --only-show-errors
             echo "- $f.enc ($(du -h "$f.enc" | cut -f1)) rangée dans Cloudflare R2" | tee -a $GITHUB_STEP_SUMMARY
+            lieu=r2
           else
             node scripts/backup-supabase.mjs "$f.enc" | tee -a $GITHUB_STEP_SUMMARY
             echo "::warning::Accès Cloudflare R2 absents : copie chiffrée gardée dans Supabase seulement. Aucune protection si le projet Supabase est perdu."
           fi
+          node scripts/backup-etat.mjs "$verifiee" "$format" "$lieu" "$(stat -c %s "$f.enc")" || true
           rm -f "$f.enc"
           [ "$verifiee" = oui ] || { echo "Copie faite mais restauration NON vérifiée"; exit 1; }
