@@ -234,6 +234,7 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
     // Jamais de modèle type en attendant : le membre voit l'analyse avancer. Si le relevé échoue 3 fois, l'IA conçoit depuis la description.
     if (regimeV1(ws) === "build" && domaine && !r) {
       const st = (dec as any)?.statut as string | undefined;
+      let sansLecteur = false;
       const coince = st === "en_cours" && Date.now() - new Date((dec as any)?.at ?? 0).getTime() > 60 * 60e3;
       if (!dec) await admin.from("saas_decortique").upsert({ domaine, statut: "attente", essais: 0, at: new Date().toISOString(), demande_par: ws.id, erreur: null }, { onConflict: "domaine", ignoreDuplicates: true });
       // Relevé immédiat par lot de pages publiques. Pour les sites JS, REA prend le relais.
@@ -243,12 +244,18 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
           const rapide = await releveRapide(domaine, ws.id);
           if (rapide) return { conception: null, dossier_id: null, analyse: { statut:"analyse", pages:0, nom:court((saas as any)?.nom,60)||domaine } };
         }
+        // Site illisible sans navigateur : le lecteur Chrome part maintenant. Sans réponse au bout de 12 minutes, l'IA conçoit depuis la description.
+        const { data: suite } = await admin.from("saas_decortique").select("statut, erreur, at").eq("domaine", domaine).maybeSingle();
+        if (suite?.statut === "attente" && suite.erreur === HTML_ATTENTE_REA) {
+          const { attendreLecteurPages } = await import("./robots.ts");
+          sansLecteur = !(await attendreLecteurPages(admin, suite.at));
+        }
       }
       else if (st === "analyse") {
         // Pages relevées : la synthèse se fait tout de suite (l'IA lit chaque page)
         try { const { synthese } = await import("./decortiquer.ts"); r = await synthese(domaine); } catch (e) { if (estPanneIA(e)) throw new HttpError(503, MSG_IA_EN_PAUSE); console.warn("synthèse de l'analyse :", (e as Error)?.message); }
       } else if (st === "erreur" && Number((dec as any)?.essais ?? 0) < 3) await admin.from("saas_decortique").update({ statut: "attente", demande_par: ws.id }).eq("domaine", domaine);
-      if (!r && (!dec || st === "attente" || (st === "en_cours" && !coince) || (st === "erreur" && Number((dec as any)?.essais ?? 0) < 3))) {
+      if (!r && !sansLecteur && (!dec || st === "attente" || (st === "en_cours" && !coince) || (st === "erreur" && Number((dec as any)?.essais ?? 0) < 3))) {
         return { conception: null, dossier_id: null, analyse: { statut: st ?? "attente", pages: ((dec as any)?.rea?.pages ?? []).length, nom: court((saas as any)?.nom, 60) || domaine } };
       }
     }

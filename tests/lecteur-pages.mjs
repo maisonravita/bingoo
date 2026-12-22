@@ -1,0 +1,10 @@
+import assert from "node:assert/strict";
+import { decisionLecteur as d } from "../supabase/functions/_shared/lecteur-pages.mjs";
+const t = Date.parse("2026-12-22T13:00:00Z"), iso = (m) => new Date(t + m * 60e3).toISOString();
+assert.equal(d({ demande: iso(0), dernier: null, maintenant: t }), "lancer");
+assert.equal(d({ demande: iso(0), dernier: iso(1), maintenant: t + 4 * 60e3 }), "attendre");
+assert.equal(d({ demande: iso(0), dernier: iso(1), maintenant: t + 8 * 60e3 }), "lancer");
+assert.equal(d({ demande: iso(0), dernier: iso(8), maintenant: t + 13 * 60e3 }), "attendre");
+assert.equal(d({ demande: iso(0), dernier: iso(8), maintenant: t + 15 * 60e3 }), "abandonner");
+assert.equal(d({ demande: iso(0), dernier: iso(-30), maintenant: t + 20 * 60e3 }), "lancer", "projet déjà en attente : on lance d'abord le lecteur");
+console.log("lecteur-pages OK");
