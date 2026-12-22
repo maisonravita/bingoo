@@ -48,6 +48,11 @@ await browser.close();
 console.log("Parcours connectés (Supabase simulé)");
 try { execSync("node scripts/check-app.mjs", { stdio: "inherit" }); } catch { failed++; }
 
+console.log("Bingoo Design Engine (composants et contrôle du rendu)");
+for (const test of ["methode-v2", "design-engine", "design-engine-qa", "design-engine-browser"]) {
+  try { execSync("node tests/" + test + ".mjs", { stdio: "inherit" }); } catch { failed++; }
+}
+
 console.log("Studio (contrats édition manuelle)");
 
 console.log("Studio (sélection réelle dans Chrome)");
