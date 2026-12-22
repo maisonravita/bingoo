@@ -1,14 +1,12 @@
 // Score d'opportunité (20 déc. 2026) : avant de construire, Bingoo évalue le SaaS choisi sur 6 axes, chacun avec la donnée
 // qui le justifie. Aucune fausse précision : chaque note vient d'une règle simple et lisible, et Bingoo conseille sans bloquer.
 const borne = (n) => Math.max(5, Math.min(98, Math.round(n)));
-const eurUsd = (n) => Math.round(n).toLocaleString("fr-FR");
 const DEV = /\b(developers?|d[ée]veloppeurs?|engineers?|api\b|sdk|devops)/i;
 const VISUEL = /r[ée]serv|planning|agenda|coach|sport|beaut|restau|immobil|photo|vid[ée]o|cours|formation|boutique|catalogue|cr[ée]ateur/i;
 const COMPLEXE = /\b(api|sdk|temps r[ée]el|real.?time|marketplace|place de march[ée]|blockchain|crypto|trading|bancaire|banking|compliance|hipaa|ia g[ée]n[ée]rative|llm|machine learning)\b/i;
 
-/** fiche : la fiche Explorer (explorer_fiche_v2) ; famille : la famille de construction ; mieux : ce qu'on peut faire mieux (relevé) ;
- *  concurrents : nombre de SaaS de la même catégorie qui encaissent plus de 1 000 $ par mois. */
-export function scoreOpportunite({ fiche, famille, mieux = [], concurrents = 0, niveau = null }) {
+/** fiche : la fiche Explorer (explorer_fiche_v2) ; famille : la famille de construction ; mieux : ce qu'on peut faire mieux (relevé) */
+export function scoreOpportunite({ fiche, famille, mieux = [], niveau = null }) {
   const f = fiche ?? {};
   const rev = Number(f.revenu_30j ?? f.revenus?.j30 ?? 0), g = Number(f.g ?? 0), abos = Number(f.abonnements ?? 0);
   const texte = [f.description, f.fait, f.proposition, f.persona, f.probleme].filter(Boolean).join(" ");
@@ -19,7 +17,7 @@ export function scoreOpportunite({ fiche, famille, mieux = [], concurrents = 0, 
 
   // 1. Demande : ce qu'il encaisse vraiment (log), et s'il grandit
   const demande = rev > 0 ? 20 + 15 * Math.log10(Math.max(1, rev)) + Math.max(-10, Math.min(10, g / 3)) : 15;
-  axes.push({ id: "demande", titre: "Demande du marché", note: borne(demande), pourquoi: rev > 0 ? `${eurUsd(rev)} $ encaissés sur 30 jours (revenus vérifiés)${f.croissance_30j ? `, ${f.croissance_30j} sur 30 jours` : ""}${abos ? `, ${abos} abonnements` : ""}.` : "Pas de revenu vérifié : la demande n'est pas prouvée." });
+  axes.push({ id: "demande", titre: "Demande du marché", note: borne(demande), pourquoi: f.montant_affiche ? `${f.montant_affiche}${f.date_chiffre ? `, ${f.date_chiffre}` : ""} (${f.preuve === "comptes" ? "comptes déposés de l'entreprise, toutes activités comprises" : "publié par le fondateur"}).` : "Pas de revenu prouvé : la demande reste à vérifier." });
 
   // 2. Faisabilité : ce que Bingoo sait construire sans difficulté particulière
   const complexe = COMPLEXE.test(texte);
@@ -40,9 +38,8 @@ export function scoreOpportunite({ fiche, famille, mieux = [], concurrents = 0, 
   const video = b2c ? 82 : VISUEL.test(texte) ? 72 : dev ? 32 : 52;
   axes.push({ id: "video", titre: "Potentiel marketing vidéo", note: borne(video), pourquoi: b2c ? "Clientèle grand public : les vidéos courtes (TikTok, Reels) sont un canal naturel." : dev ? "Produit technique : peu visuel, les vidéos UGC porteront moins." : VISUEL.test(texte) ? "Un problème concret et visuel, facile à montrer en vidéo." : "Clientèle professionnelle : la vidéo marche, mais LinkedIn et le contenu écrit compteront autant." });
 
-  // 6. Concurrence : beaucoup de SaaS rentables dans la même catégorie = marché prouvé mais encombré
-  const conc = 88 - Math.min(55, concurrents * 2.5);
-  axes.push({ id: "concurrence", titre: "Pression concurrentielle maîtrisable", note: borne(conc), pourquoi: `${concurrents} SaaS de la même catégorie encaissent plus de 1 000 $ par mois${concurrents >= 12 ? " : marché prouvé mais encombré, il faudra une niche précise." : concurrents <= 3 ? " : peu de concurrence directe repérée." : "."}` });
+  // 6. Concurrence : notre catalogue est court, il ne mesure pas un marché. Note neutre, et on le dit.
+  axes.push({ id: "concurrence", titre: "Pression concurrentielle maîtrisable", note: 50, pourquoi: "Non mesurée par Bingoo. Cherche trois concurrents français avant de fixer ta niche et ton prix." });
 
   const poids = { demande: 0.28, faisabilite: 0.18, differenciation: 0.16, clientele: 0.16, video: 0.08, concurrence: 0.14 };
   const global = Math.round(axes.reduce((a, x) => a + x.note * poids[x.id], 0));
@@ -56,7 +53,7 @@ export function scoreOpportunite({ fiche, famille, mieux = [], concurrents = 0, 
     concurrence: "Ne vise pas tout le marché : choisis une niche que les gros ne servent pas bien.",
   };
   const faibles = [...axes].sort((a, b) => a.note - b.note).slice(0, 2);
-  const alerte = f.suspect ? "Revenus signalés comme douteux : à vérifier avant de te lancer." : rev > 0 && rev < 300 ? "Revenu encore très petit : une forte croissance sur un petit revenu reste fragile." : null;
+  const alerte = rev > 0 && rev < 300 ? "Revenu encore très petit : une forte croissance sur un petit revenu reste fragile." : null;
   return { global, axes, conseils: faibles.map((x) => CONSEIL[x.id]), verdict: global >= 70 ? "Bonne opportunité" : global >= 55 ? "Opportunité correcte, à préciser" : "Opportunité fragile", alerte,
-    methode: "Notes calculées à partir des revenus vérifiés, de la catégorie, des canaux et des pages publiques de l'original. Ce sont des repères pour décider, pas des prévisions." };
+    methode: "Notes calculées à partir des revenus prouvés, de la catégorie, des canaux et des pages publiques de l'original. Ce sont des repères pour décider, pas des prévisions." };
 }

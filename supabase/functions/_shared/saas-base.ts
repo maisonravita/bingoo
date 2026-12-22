@@ -167,11 +167,11 @@ description (une phrase en français : ce qu'il fait), cible (une phrase en fran
 gratuit (formule gratuite), essai (durée de l'essai gratuit ou null), modele (abonnement : prix fixe par mois, an ou semaine ; usage : prix par ticket, résolution, crédit, unité, boîte mail… ; commission : pourcentage ou frais par transaction ou par billet ; achat_unique : paiement une fois, accès à vie ; gratuit : entièrement gratuit),
 prix_entree (prix le plus bas d'une formule d'ABONNEMENT payante, nombre ; null si le seul prix affiché est à l'usage ou une commission), devise (€ $ £), periode (mois, an ou semaine), prix_usage (si usage ou commission : le prix tel qu'affiché en quelques mots, ex. « 0,99 $ par résolution » ; sinon null), sur_devis, formules (au plus 4 : nom et prix tel qu'affiché).`,
     { fast: true, maxTokens: 700 }).catch(() => null);
-  // IA indisponible (crédit épuisé, plafond) : pour un SaaS déjà prouvé (TrustMRR, chiffre sourcé) ou ajouté par un membre,
+  // IA indisponible (crédit épuisé, plafond) : pour un SaaS déjà prouvé (chiffre sourcé) ou ajouté par un membre,
   // on lit quand même ce qui se lit sans IA (prix affichés, version gratuite, essai, description du site) ; sinon on réessaiera plus tard
   let sansIa = false;
   if (!a) {
-    if (!(s.succes || s.trustmrr || String(s.source ?? "").startsWith("ajout:"))) {
+    if (!(s.succes || String(s.source ?? "").startsWith("ajout:"))) {
       // Découverte automatique, sans IA : on reconnaît un SaaS à ses signes (inscription en ligne + tarifs récurrents ou page de tarifs),
       // et on écarte ce qui n'en est clairement pas un (boutique, aucun signe). Le reste sera relu plus tard.
       const v = verdictSansIa(texteHome, tarifs, f.prix_url);
@@ -183,7 +183,7 @@ prix_entree (prix le plus bas d'une formule d'ABONNEMENT payante, nombre ; null 
     sansIa = true;
     // Sans IA, on écarte ce qui n'est clairement pas un logiciel (média, forum, roman, film, boutique…)
     // et on met de côté une fiche sans description ni prix (rien à montrer)
-    if (!(s.succes || s.trustmrr || String(s.source ?? "").startsWith("ajout:"))) {
+    if (!(s.succes || String(s.source ?? "").startsWith("ajout:"))) {
       const txt = `${a?.nom ?? ""} ${a?.description ?? ""}`;
       if (INTERDIT.test(txt) || (PAS_LOGICIEL.test(txt) && !LOGICIEL.test(txt))) { await admin.from("saas").update({ statut: "pas_saas", lu_at: new Date().toISOString() }).eq("id", id); return { id, statut: "pas_saas" }; }
       if (!String(a?.description ?? "").trim() && !(a as any)?.prix_entree && !a?.gratuit) { await admin.from("saas").update({ essais: 3, lu_at: new Date().toISOString() }).eq("id", id); return { id, statut: "erreur" }; }

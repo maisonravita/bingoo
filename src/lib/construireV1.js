@@ -1,3 +1,4 @@
+import { lirePreuve } from "./preuve.js";
 // Bingoo V1 — après le choix de l'offre : dossier de lancement et instructions de construction.
 // Tout est assemblé par le code à partir du parcours (aucun appel IA payé par Bingoo).
 // Le client construit avec SON ChatGPT ou SON Claude ; on ne lui vend jamais « un prompt ».
@@ -41,7 +42,7 @@ export function dossierLancement(raw) {
   const clients = nombreClients(d.goal, d.price);
   return {
     nom: d.projectName || "Mon futur business",
-    inspiration: insp ? { nom: insp.nom, domaine: insp.domaine, revenu_30j: insp.revenu_30j } : null,
+    inspiration: insp ? { nom: insp.nom, domaine: insp.domaine, montant: lirePreuve(insp)?.court ?? null } : null,
     concept: d.miniAnalyse?.concept || (insp ? `Une alternative originale à ${insp.nom}, pensée pour le marché francophone.` : d.idea || "Un produit original qui répond à un besoin déjà prouvé."),
     ce_que_fait_inspiration: d.miniAnalyse?.resume || insp?.fait || "",
     clientele: d.clientele || "À préciser avec tes premiers utilisateurs",

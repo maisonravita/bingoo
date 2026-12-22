@@ -38,7 +38,7 @@ export async function bureauV1(ws: Workspace) {
   const etat = etatProjet(faits);
   // Ce que Bingoo sait du projet, en clair : la continuité d'une étape à l'autre
   const contexte = [
-    faits.inspiration ? `Inspiré de ${faits.inspiration}${d?.inspiration?.revenu_30j ? ` (${Math.round(Number(d.inspiration.revenu_30j)).toLocaleString("fr-FR")} $ encaissés en 30 jours)` : ""}` : null,
+    faits.inspiration ? `Inspiré de ${faits.inspiration}${court(d?.inspiration?.montant_affiche, 60) ? ` (${court(d.inspiration.montant_affiche, 60)}, ${court(d.inspiration.date_chiffre, 30)})` : ""}` : null,
     pages && (dec as any)?.statut === "fait" ? `${pages} pages de l'original analysées` : null,
     c?.ecrans?.length ? `Conception : ${c.ecrans.length} écrans${c.formules?.length ? `, formules à ${c.formules.map((f: any) => f.prix + " €").join(" et ")}` : ""}${c.lecture?.points_faibles?.length ? `, ${c.lecture.points_faibles.length} points faibles de l'original pris en compte` : ""}` : null,
     faits.app ? `${faits.app.nom ?? "Ton SaaS"} : ${faits.app.statut === "pret" ? (faits.app.public ? "en ligne" : "construit, à valider") : faits.app.statut === "erreur" ? ((faits.job as any)?.pause ? "construction en pause" : (faits.job as any)?.reprise === "auto" || (faits.job as any)?.statut === "en_cours" ? "construction en cours de reprise" : "construction arrêtée") : "en construction"}${qualite === "ok" ? " · contrôle complet du robot réussi" : qualite === "a_corriger" ? " · corrections nécessaires" : " · contrôle du robot en attente"}` : null,

@@ -18,7 +18,7 @@ export async function verifierProjet(d: any): Promise<Verdict | null> {
   const cle = cleProjet(d);
   if (!cle) return null; // aucun projet choisi : rien à vérifier
   const domaine = cle.startsWith("d:") ? cle.slice(2) : "";
-  const { data: s } = domaine ? await admin.from("saas").select("id, nom, description, cible, constructible_ia, trustmrr").eq("domaine", domaine).maybeSingle() : { data: null };
+  const { data: s } = domaine ? await admin.from("saas").select("id, nom, description, cible, constructible_ia").eq("domaine", domaine).maybeSingle() : { data: null };
   // deno-lint-ignore no-explicit-any
   const saas = s as any;
   const nom = String(saas?.nom ?? d?.inspiration?.nom ?? "ce projet").slice(0, 60);
@@ -28,7 +28,7 @@ export async function verifierProjet(d: any): Promise<Verdict | null> {
   if (garde?.niveau) return verdict(garde.niveau as Niveau, String(garde.raison ?? ""), String(garde.adaptation ?? ""));
   if (saas?.constructible_ia === true) return verdict("constructible");
   const texte = domaine
-    ? [saas?.description, saas?.trustmrr?.proposition, saas?.trustmrr?.description, d?.inspiration?.fait, d?.inspiration?.pour_qui, saas?.cible].filter(Boolean).join(" · ").slice(0, 1500)
+    ? [saas?.description, d?.inspiration?.fait, d?.inspiration?.pour_qui, saas?.cible].filter(Boolean).join(" · ").slice(0, 1500)
     : String(d?.idea ?? "").slice(0, 600);
   if (texte.trim().length < 15) return verdict("non_constructible", "sa description est trop courte pour savoir ce qu'il fait");
   let r: unknown = null;

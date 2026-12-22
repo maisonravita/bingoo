@@ -415,7 +415,7 @@ Deno.serve(wrap(async (req) => {
       if (ok !== true) throw new HttpError(402, "Tu as atteint la limite de ton abonnement Bingoo.");
       if (genre === "rapport") return json(data);
       // Liste blanche : pas d'historique détaillé ni de captures du rapport.
-      const champs = ["nom", "domaine", "categorie", "pays", "fonde", "equipe", "fait", "pour_qui", "prix", "revenu_30j", "g", "verifie_at", "vignette", "source"];
+      const champs = ["nom", "domaine", "categorie", "pays", "fonde", "fait", "pour_qui", "prix", "revenu_30j", "montant_affiche", "preuve", "date_chiffre", "verifie_at", "vignette", "source"];
       return json(Object.fromEntries(champs.filter(k => Object.hasOwn(data,k)).map(k => [k,data[k]])));
     }
     const plan = String(ws.plan ?? "");

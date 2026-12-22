@@ -24,8 +24,7 @@ export const QUESTIONS_PROFIL = [
 ];
 export const OBJECTIFS = [500, 1000, 2000, 3000, 5000, 10000, 25000, 50000, 100000, 1000000];
 export const STRATEGIES = [
-  { id: "prouve", titre: "Un marché déjà prouvé", description: "Des entreprises avec des revenus vérifiés." },
-  { id: "jeune", titre: "Un jeune SaaS en croissance", description: "Des SaaS de moins d’un an, en croissance positive." }
+  { id: "prouve", titre: "Un marché déjà prouvé", description: "Des entreprises aux revenus prouvés, que Bingoo sait construire." }
 ];
 // Offres V1 à venir : le catalogue commercial affiché ne définit pas les droits serveur.
 export const OFFRES_V1 = [
@@ -60,7 +59,8 @@ export function lireCarteSaas(raw) {
   try { const u = new URL(raw.vignette); if(u.protocol==="https:"&&!u.username&&!u.password&&u.href.length<=2000)vignette=u.href; } catch {}
   return {domaine,nom,revenu_30j:revenu,verifie_at:raw.verifie_at,vignette,
     categorie:text(raw.categorie,60),pays:text(raw.pays,3),fait:text(raw.fait,280),
-    pour_qui:text(raw.pour_qui,180),g:Number.isFinite(raw.g)?raw.g:null};
+    pour_qui:text(raw.pour_qui,180),g:Number.isFinite(raw.g)?raw.g:null,
+    montant_affiche:text(raw.montant_affiche,60),preuve:text(raw.preuve,20),date_chiffre:text(raw.date_chiffre,30),source:text(raw.source??raw.source_url,500)};
 }
 export function lireVitrine(raw) {
   const cartes=[],vus=new Set();
@@ -69,7 +69,7 @@ export function lireVitrine(raw) {
     if(!c||vus.has(c.domaine))continue;
     vus.add(c.domaine);
     const mini=Array.isArray(item.mini)&&item.mini.length>=5&&item.mini.length<=12&&item.mini.every(v=>Number.isFinite(v)&&v>=0&&v<=100)?item.mini:[];
-    cartes.push({domaine:c.domaine,nom:c.nom,categorie:c.categorie,revenu_30j:c.revenu_30j,verifie_at:c.verifie_at,g:c.g,mini});
+    cartes.push({domaine:c.domaine,nom:c.nom,categorie:c.categorie,revenu_30j:c.revenu_30j,verifie_at:c.verifie_at,g:c.g,montant_affiche:c.montant_affiche,preuve:c.preuve,date_chiffre:c.date_chiffre,source:c.source,mini});
     if(cartes.length===5)break;
   }
   return cartes;
@@ -83,7 +83,7 @@ export function lireSelection(raw) {
   const objectif=Number.isFinite(raw?.filtres?.objectif)?raw.filtres.objectif:Number.isFinite(raw?.filtres?.revenu_min)?raw.filtres.revenu_min:null;
   for(const item of Array.isArray(raw?.cartes)?raw.cartes:[]){
     const c=lireCarteSaas(item);
-    if(!c||vues.has(c.domaine)||(objectif!==null&&(c.revenu_30j<objectif*0.5||c.revenu_30j>objectif*1.5)))continue;
+    if(!c||vues.has(c.domaine))continue;
     vues.add(c.domaine);cartes.push(c);
     if(cartes.length===2)break;
   }

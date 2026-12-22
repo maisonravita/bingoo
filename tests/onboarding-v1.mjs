@@ -1,3 +1,4 @@
+import { lirePreuve } from "../src/lib/preuve.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { lireApercu, nombreClients, parcoursPour, normaliserBrouillon, requeteApercu, OFFRES_V1, offreDisponible, resumeProjet, lireSelection, lireVitrine, lireCompteurCatalogue, proposerNomProjet, preparerProjet, pistesProjet } from "../src/lib/onboardingV1.js";
@@ -17,7 +18,7 @@ test("prix, simulation et validation du brouillon", () => {
   assert.equal(normaliserBrouillon({goal:0,price:-3,projectName:"x".repeat(900)}).projectName.length,100);
   assert.equal(normaliserBrouillon({selectedPlan:"entrepreneur"}).selectedPlan,null);
   assert.equal(requeteApercu({intent:"publicites",goal:10000},"ws").revenu_min,null);
-  assert.equal(requeteApercu({intent:"idee",goal:10000,strategy:"jeune",category:"Marketing et SEO"},"ws").jeune,true);
+  assert.equal(requeteApercu({intent:"idee",goal:10000,strategy:"jeune",category:"Marketing et SEO"},"ws").jeune,false);
   assert.equal(requeteApercu({intent:"idee",goal:10000},"ws").revenu_min,10000);
   assert.match(resumeProjet({projectName:"Mon projet",goal:10000}),/Mon projet/);
 });
@@ -48,26 +49,22 @@ test("seuls agrégats autorisés, même lorsque l'API interne renvoie des fiches
 
 });
 
-test("deux véritables SaaS au maximum, mêmes critères, aucun rapport privé", () => {
-  const ligne = (domaine,nom) => ({domaine,nom,categorie:"Productivité",pays:"FR",fait:"Outil",pour_qui:"PME",revenu_30j:8000,g:12,fonde:"2026-03-01",verifie_at:"2026-12-15T00:00:00Z",vignette:"https://example.com/image.jpg",source:"private",jours:[1,2],rapport:"secret"});
-  const data={total:12,lignes:[{...ligne("wrong.test","Hors filtre"),categorie:"Autre"}, {...ligne("not-verified.test","Non vérifié"),verifie_at:null},ligne("one.test","Premier"),ligne("www.one.test","Doublon"),ligne("two.test","Second"),{...ligne("three.test","Troisième"),revenu_30j:8500}]};
-  const result=selectionOnboarding(data,{categorie:"Productivité",jeune:true,objectif:8000},Date.parse("2026-12-16"));
+test("deux SaaS au maximum, dans l'ordre du serveur, avec leur preuve et rien de privé", () => {
+  const ligne = (domaine,nom) => ({domaine,nom,categorie:"Productivité",pays:"FR",fait:"Outil",pour_qui:"PME",revenu_30j:8000,verifie_at:"2026-12-15T00:00:00Z",vignette:"https://example.com/image.jpg",montant_affiche:"8 000 $ par mois",preuve:"fondateur",date_chiffre:"2026",source:"https://example.com/source",jours:[1,2],rapport:"secret"});
+  const data={total:12,lignes:[{...ligne("sans-preuve.test","Sans preuve"),montant_affiche:""},{...ligne("not-verified.test","Sans date"),verifie_at:null},{...ligne("one.test","Premier"),revenu_30j:900000},ligne("www.one.test","Doublon"),{...ligne("two.test","Second"),categorie:"Autre"},ligne("three.test","Troisième")]};
+  const result=selectionOnboarding(data,{categorie:"Productivité",jeune:false,objectif:3000},Date.parse("2026-12-16"));
   assert.deepEqual(result.cartes.map(c=>c.domaine),["one.test","two.test"]);
-  assert.ok(result.cartes.every(c=>!("rapport" in c)&&!("jours" in c)&&!("source" in c)));
-  assert.equal(lireSelection({...result,cartes:[...result.cartes,ligne("three.test","Troisième")]}).cartes.length,2);
+  assert.ok(result.cartes.every(c=>!("rapport" in c)&&!("jours" in c)&&c.g===null&&c.source==="https://example.com/source"&&c.preuve==="fondateur"));
+  const lue=lireSelection({...result,cartes:[...result.cartes,ligne("three.test","Troisième")]}).cartes;
+  assert.equal(lue.length,2); assert.equal(lue[0].montant_affiche,"8 000 $ par mois");
   assert.equal(normaliserBrouillon({inspiration:result.cartes[1]}).inspiration.nom,"Second");
   assert.match(resumeProjet({inspiration:result.cartes[1],clientele:"PME",difference:"Accessible"}),/Second \(two.test\)/);
   assert.match(resumeProjet({difference:"Accessible"}),/Accessible/);
 });
-
-test("régression 3 000 : exclut 486 785 dollars et classe par proximité", () => {
-  const ligne=(domaine,revenu_30j)=>({domaine,nom:domaine,revenu_30j,verifie_at:"2026-12-15T00:00:00Z",categorie:"Données et analytics",g:10,fonde:"2026-06-01"});
-  const data={total:5,lignes:[ligne("1lookup.io",486785),ligne("trop-petit.test",100),ligne("proche1.test",3150),ligne("loin.test",4499),ligne("proche2.test",2990),ligne("trop-grand.test",4501)]};
-  const result=selectionOnboarding(data,{categorie:"Données et analytics",jeune:false,objectif:3000},Date.parse("2026-12-16"));
-  assert.deepEqual(result.cartes.map(c=>c.revenu_30j),[2990,3150]);
-  assert.equal(result.filtres.objectif,3000);
-  assert.deepEqual(lireSelection({cartes:[data.lignes[0],...result.cartes],filtres:{revenu_min:3000},total:5}).cartes.map(c=>c.revenu_30j),[2990,3150]);
-  assert.equal(requeteApercu({intent:"idee",goal:3000},"ws").objectif,3000);
+test("preuve du revenu : comptes ou fondateur ; un ancien chiffre sans preuve ne s'affiche pas", () => {
+  assert.equal(lirePreuve({revenu_30j:555}),null); assert.equal(lirePreuve({montant_affiche:"5 M€",preuve:"autre"}),null);
+  const p=lirePreuve({montant_affiche:"2 M€ de chiffre d'affaires",preuve:"comptes",date_chiffre:"2024",source:"javascript:alert(1)"});
+  assert.equal(p.court,"2 M€ de CA"); assert.equal(p.origine,"Comptes déposés"); assert.equal(p.source,null);
 });
 
 test("vitrine limitée et compteur global distinct du total filtré", () => {
@@ -152,7 +149,7 @@ test("texte d'origine en anglais repéré, français laissé tel quel", async ()
 test("nouveau compte sans intention : envoie bien l'objectif exigé par la sélection SQL", () => {
   const nouveau = normaliserBrouillon({goal:3000,category:"Marketing et SEO",strategy:"jeune"});
   assert.equal(nouveau.intent,"idee");
-  assert.deepEqual(requeteApercu(nouveau,"ws"),{workspace_id:"ws",categorie:"Marketing et SEO",jeune:true,objectif:3000,revenu_min:3000});
+  assert.deepEqual(requeteApercu(nouveau,"ws"),{workspace_id:"ws",categorie:"Marketing et SEO",jeune:false,objectif:3000,revenu_min:3000});
 });
 
 test("les quatre réponses du membre survivent à la normalisation et alimentent le dossier",()=>{

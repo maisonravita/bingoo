@@ -5,43 +5,25 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.45.4";
 
 const SITE = "https://bingoo.fr";
-const CANAUX = ["seo", "reseaux", "prospection", "pub", "bouche"];
-const TRIS = ["croissance", "revenu", "encaisse", "copiable", "recent"];
 
 const INSTRUCTIONS = `Bingoo! sert aussi à CONSTRUIRE et mettre en ligne un SaaS avec l'utilisateur : quand il veut lancer sa version d'un SaaS ou créer un logiciel, appelle guide_construction, puis preparer_saas, propose ta conception, puis creer_saas et ecrire_ecran pour chaque écran ; termine en donnant l'adresse du SaaS en ligne, et corrige avec voir_saas ce que le robot de vérification signale.
-Bingoo! est une base de SaaS avec leurs revenus VÉRIFIÉS chez leur outil de paiement (Stripe, Dodo, Lemon Squeezy… via TrustMRR) : MRR, argent encaissé, croissance, abonnés, visiteurs, comment ils trouvent leurs clients, à qui ils vendent, taille de l'équipe, niches précises, SaaS à vendre.
-Pour « trouve-moi des SaaS qui scalent dans X » : appelle lister_niches si tu ne connais pas le slug de la niche, puis chercher_saas (tri « croissance », verifie=true). Donne toujours le revenu vérifié et la croissance, et le lien Bingoo! de chaque SaaS.
-« mrr » est en dollars par mois. Une croissance très forte sur un petit revenu est fragile : dis-le. Un revenu vérifié n'est pas un bénéfice : il ne dit rien des marges.
+Bingoo! propose un catalogue court de SaaS qu'il sait construire, chacun avec un revenu à preuve publique : soit le chiffre d'affaires de l'entreprise (comptes déposés), soit un montant publié par le fondateur. Donne toujours le montant tel quel (champ revenu), sa date, sa preuve et le lien source.
+Le chiffre d'affaires d'une entreprise peut couvrir d'autres activités et n'est pas un bénéfice : dis-le. Ne le convertis pas en revenu mensuel et n'invente jamais de croissance.
+« niveau » : constructible (Bingoo! le livre en entier) ou adaptable (version simplifiée, décrite dans « version_simplifiee »).
+Pour « trouve-moi un SaaS dans X » : appelle chercher_saas avec le métier ou le secteur. S'il n'y a rien, dis-le, puis propose valider_idee.
 Pour suivre un SaaS (alerte chaque lundi quand ses prix, son recrutement ou ses nouveautés bougent) : suivre_saas.
 N'emploie jamais les mots « copie » ou « copier » : on parle de « lancer sa version » d'un SaaS (mêmes fonctionnalités, son nom, ses mots, son design).
 Si une réponse contient « offre: gratuite », les chiffres marqués « réservé aux abonnés Bingoo! » sont masqués : ne les invente jamais, dis-le à l'utilisateur et donne-lui le lien d'abonnement.`;
 
-const outils = (niches: string[]) => [
-  { name: "chercher_saas", description: "Cherche des SaaS dans Bingoo! avec des filtres. Renvoie pour chacun : revenu mensuel vérifié (mrr, en $), croissance sur 30 jours (%), argent encaissé sur 30 jours, abonnés, visiteurs, canaux d'acquisition, cible, équipe, niche, lien Bingoo!.",
+const outils = () => [
+  { name: "chercher_saas", description: "Cherche dans le catalogue Bingoo! : des SaaS que Bingoo! sait construire, avec un revenu à preuve publique (montant, date, source), le niveau de faisabilité et le lien Bingoo!. Sans critère : tout le catalogue.",
     inputSchema: { type: "object", properties: {
-      texte: { type: "string", description: "Mots-clés (anglais ou français) cherchés dans le nom et la description, ex. « pinterest », « invoice », « résumé|cv ». Expression régulière acceptée." },
-      niche: { type: "string", enum: niches, description: "Micro-niche (voir lister_niches)." },
-      pays: { type: "string", description: "Code pays à 2 lettres, ex. FR, US." },
-      cible: { type: "string", enum: ["B2B", "B2C"], description: "Vend aux professionnels (B2B) ou aux particuliers (B2C)." },
-      canal: { type: "string", enum: CANAUX, description: "Comment il trouve ses clients : seo (Google, blog, contenu), reseaux (TikTok, X, Instagram, Reddit, LinkedIn…), prospection (e-mails, messages, appels), pub (Google/Meta Ads, influenceurs), bouche (bouche-à-oreille, affiliation)." },
-      mrr_min: { type: "number", description: "Revenu mensuel vérifié minimum ($)." },
-      mrr_max: { type: "number", description: "Revenu mensuel vérifié maximum ($)." },
-      croissance_min: { type: "number", description: "Croissance minimum du MRR sur 30 jours (%)." },
-      verifie: { type: "boolean", description: "Seulement les SaaS au revenu vérifié (conseillé)." },
-      solo: { type: "boolean", description: "Seulement ceux tenus par une seule personne." },
-      recent: { type: "boolean", description: "Seulement ceux créés il y a moins de 12 mois." },
-      a_vendre: { type: "boolean", description: "Seulement ceux mis en vente." },
-      sans_concurrent_francais: { type: "boolean", description: "Niches sans SaaS français repéré." },
-      tri: { type: "string", enum: TRIS, description: "croissance (qui scalent), revenu, encaisse (argent encaissé sur 30 jours), copiable (le plus facile à lancer soi-même), recent." },
-      nombre: { type: "number", description: "Nombre de résultats (1 à 50, 10 par défaut)." },
+      texte: { type: "string", description: "Métier, besoin ou nom, ex. « devis », « recrutement », « formation »." },
+      categorie: { type: "string", description: "Secteur exact, ex. « CRM et ventes »." },
+      nombre: { type: "number", description: "Nombre de résultats (1 à 20, 10 par défaut)." },
     } } },
-  { name: "fiche_saas", description: "Tout ce que Bingoo! sait d'un SaaS : revenus vérifiés par période (24 h à depuis le début), revenu par mois, croissance, abonnés, visiteurs, marge, prix, formules, version gratuite, promesse, cible, équipe, financement, technologies, canaux d'acquisition, mise en vente, et ce qui le rend facile ou non à lancer soi-même.",
-    inputSchema: { type: "object", properties: { domaine: { type: "string", description: "Adresse du SaaS, ex. url2pin.com" } }, required: ["domaine"] } },
-  { name: "lister_niches", description: "Les micro-niches de SaaS (ex. « Humaniser les textes IA », « Pinterest ») avec, pour chacune : nombre de SaaS, nombre avec un revenu vérifié, revenu médian, revenu cumulé, croissance médiane, concurrents français, le plus gros SaaS.",
-    inputSchema: { type: "object", properties: { tri: { type: "string", enum: ["rentables", "croissance", "mediane", "sans_fr"], description: "Ordre." }, nombre: { type: "number" } } } },
-  { name: "classement", description: "Classement des SaaS au revenu vérifié : encaisse (le plus d'argent encaissé en 30 jours), mois (plus forte croissance du MRR en 30 jours), trimestre (croissance sur 3 mois), revenu (plus gros MRR), jeunes (créés il y a moins d'un an).",
-    inputSchema: { type: "object", properties: { type: { type: "string", enum: ["encaisse", "mois", "trimestre", "revenu", "jeunes"] }, nombre: { type: "number" } }, required: ["type"] } },
-  { name: "saas_a_vendre", description: "Les SaaS à vendre : prix demandé, revenu mensuel (vérifié ou déclaré), multiple, offres reçues, message du vendeur, lien pour faire une offre.", inputSchema: { type: "object", properties: { nombre: { type: "number" } } } },
+  { name: "fiche_saas", description: "La fiche d'un SaaS du catalogue Bingoo! : ce qu'il fait, pour qui, prix affiché, revenu avec sa preuve et sa date, niveau de faisabilité et version simplifiée éventuelle.",
+    inputSchema: { type: "object", properties: { domaine: { type: "string", description: "Adresse du SaaS, ex. tally.so" } }, required: ["domaine"] } },
   { name: "suivre_saas", description: "Ajoute un SaaS aux suivis du compte Bingoo! : alerte chaque lundi quand ses prix, son recrutement ou ses nouveautés bougent.", inputSchema: { type: "object", properties: { domaine: { type: "string" } }, required: ["domaine"] } },
   { name: "chercher_applis", description: "Cherche des applis mobiles (App Store, hors jeux) : nom, éditeur, catégorie, note, nombre d'avis, prix, abonnement ou non, et meilleur rang dans le classement « meilleures recettes » de leur catégorie (Apple ne publie pas les revenus : ce rang est le seul signal public).",
     inputSchema: { type: "object", properties: {
@@ -51,9 +33,9 @@ const outils = (niches: string[]) => [
       tri: { type: "string", enum: ["avis", "revenus", "note", "recent"], description: "avis (les plus utilisées), revenus (meilleur rang recettes), note, recent (mises à jour récemment)." },
       nombre: { type: "number", description: "Nombre de résultats (1 à 30, 10 par défaut)." },
     } } },
-  { name: "valider_idee", description: "Confronte une idée de SaaS ou d'appli aux chiffres réels de Bingoo! : nombre de concurrents, combien ont un revenu vérifié, revenu médian et maximum, prix médian, croissance, applis mobiles du même type, et les concurrents les plus proches. Donne ensuite ton propre verdict à partir de ces chiffres.",
+  { name: "valider_idee", description: "Confronte une idée de SaaS ou d'appli à ce que Bingoo! connaît : concurrents proches, prix médian, applis mobiles du même type. Donne ensuite ton propre verdict à partir de ces données, sans inventer de chiffre.",
     inputSchema: { type: "object", properties: { idee: { type: "string", description: "L'idée en une phrase, ex. « facturation pour freelances »." } }, required: ["idee"] } },
-  { name: "mes_favoris", description: "Les SaaS et applis mobiles mis en favoris (cœur) dans le compte Bingoo!, avec leur revenu, prix, catégorie, note et lien.", inputSchema: { type: "object", properties: {} } },
+  { name: "mes_favoris", description: "Les SaaS et applis mobiles mis en favoris (cœur) dans le compte Bingoo!, avec leur prix, catégorie, note et lien.", inputSchema: { type: "object", properties: {} } },
   { name: "mes_suivis", description: "Les SaaS et catégories suivis par le compte Bingoo!.", inputSchema: { type: "object", properties: {} } },
 ];
 
@@ -64,50 +46,41 @@ export const QUOTA_PAYANT = 5000;
 export const QUOTA_CONSTRUIRE_GRATUIT = 300;
 const ABONNEMENT = `${SITE}/#/abonnement`;
 export const MASQUE = "réservé aux abonnés Bingoo!";
-const CHIFFRES = new Set(["mrr", "mrr_declare", "mrr_min", "croissance_30j", "croissance_mrr_30j", "croissance_3_mois", "crois", "encaisse_30j", "abonnes", "visiteurs_30j", "succes", "trustmrr", "estimation", "revenu_par_jour_30j", "courbe_mensuelle", "revenu_median_mois", "revenu_cumule_mois", "croissance_mediane_30j", "avec_revenu_verifie", "prix_vente", "rang_web", "preuve", "revenu", "montant", "multiple", "copiable_raisons"]);
+const CHIFFRES = new Set(["revenu", "mrr", "mrr_declare", "mrr_min", "croissance_30j", "croissance_mrr_30j", "croissance_3_mois", "crois", "encaisse_30j", "abonnes", "visiteurs_30j", "succes", "trustmrr", "estimation", "revenu_par_jour_30j", "courbe_mensuelle", "revenu_median_mois", "revenu_cumule_mois", "croissance_mediane_30j", "avec_revenu_verifie", "prix_vente", "rang_web", "preuve", "revenu", "montant", "multiple", "copiable_raisons"]);
 export function masquer(v: any): any {
   if (Array.isArray(v)) return v.map(masquer);
   if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, CHIFFRES.has(k) ? (x == null ? null : MASQUE) : masquer(x)]));
   return v;
 }
 // Ce que l'offre gratuite ne fait pas du tout : tout le contenu est un revenu.
-export const PAYANT_SEUL = new Set(["classement", "saas_a_vendre"]);
+export const PAYANT_SEUL = new Set<string>();
 
 const lien = (d: string) => `${SITE}/#/explorer/${d}`;
 const nb = (v: unknown, def: number, max: number) => Math.max(1, Math.min(max, Math.round(Number(v ?? def)) || def));
 
+// deno-lint-ignore no-explicit-any
+async function avecNiveau(admin: SupabaseClient, lignes: any[]) {
+  const { data } = await admin.from("faisabilite").select("cle, niveau, adaptation").in("cle", lignes.map((x) => "d:" + x.domaine));
+  const par = new Map((data ?? []).map((x: any) => [x.cle, x]));
+  return lignes.map((x) => { const f: any = par.get("d:" + x.domaine); return { nom: x.nom, domaine: x.domaine, categorie: x.categorie, pays: x.pays, fait: x.fait, pour_qui: x.pour_qui,
+    revenu: x.montant_affiche, date: x.date_chiffre, preuve: x.preuve === "comptes" ? "comptes déposés de l'entreprise" : "publié par le fondateur", source: x.source,
+    niveau: f?.niveau ?? null, version_simplifiee: f?.niveau === "adaptable" ? f.adaptation : null, lien_bingoo: lien(x.domaine), lancer_ma_version: `${SITE}/#/explorer/lancer?d=${x.domaine}` }; });
+}
+
 async function appeler(admin: SupabaseClient, ws: string, nom: string, a: any) {
   if (nom === "chercher_saas") {
-    const p: Record<string, unknown> = {};
-    for (const k of ["texte", "niche", "pays", "cible", "canal", "mrr_min", "mrr_max", "croissance_min", "tri"]) if (a?.[k] != null && a[k] !== "") p[k] = a[k];
-    for (const k of ["verifie", "solo", "recent", "a_vendre"]) if (a?.[k] === true) p[k] = "true";
-    if (a?.sans_concurrent_francais === true) p.sans_fr = "true";
-    p.nombre = nb(a?.nombre, 10, 50);
-    const { data, error } = await admin.rpc("saas_recherche", { p });
-    if (error) throw new Error(error.message);
-    return { total: data.total, saas: (data.saas ?? []).map((s: any) => ({ ...s, lien_bingoo: lien(s.domaine), lancer_ma_version: `${SITE}/#/explorer/lancer?d=${s.domaine}` })) };
+    const n = nb(a?.nombre, 10, 20), cat = String(a?.categorie ?? "").trim().toLowerCase();
+    const { data, error } = await admin.rpc("explorer_reussites_chercher_v2", { q: String(a?.texte ?? "").slice(0, 200), lim: 20 });
+    if (error) throw new Error("Catalogue indisponible pour le moment.");
+    const lignes = (data ?? []).filter((x: any) => !cat || String(x.categorie).toLowerCase().includes(cat)).slice(0, n);
+    return { total: lignes.length, saas: await avecNiveau(admin, lignes) };
   }
   if (nom === "fiche_saas") {
     const d = String(a?.domaine ?? "").trim().replace(/^https?:\/\//i, "").replace(/^www\./i, "").split(/[/?#]/)[0].toLowerCase();
-    const { data: s } = await admin.from("saas").select("domaine, nom, statut, categorie, micro, description, cible, pays, prix_entree_eur, prix_affiche, gratuit, essai, sur_devis, formules, recrute, postes, nouveaute, succes, trustmrr, copiable, copiable_raisons, constructible, rang_web, lu_at").eq("domaine", d).maybeSingle();
-    if (!s || ["pas_saas", "doublon"].includes(s.statut)) return { trouve: false, message: `${d} n'est pas dans Bingoo!. On peut l'ajouter depuis ${SITE}/#/explorer/chiffres?u=${d}` };
-    const t = s.trustmrr ?? {};
-    const { jours: _j, lu_at: _l, captures: _c, ...trustmrr } = t;
-    return { ...s, trustmrr, revenu_par_jour_30j: t.jours ?? null, courbe_mensuelle: s.succes?.courbe ?? null, lien_bingoo: lien(d), lancer_ma_version: `${SITE}/#/explorer/lancer?d=${d}` };
-  }
-  if (nom === "lister_niches") {
-    const { data } = await admin.rpc("saas_micro_stats");
-    const k: Record<string, (x: any) => number> = { rentables: (x) => -x.n_rev, croissance: (x) => -(x.n_rev >= 3 ? x.crois_med ?? -999 : -999), mediane: (x) => -(x.n_rev >= 3 ? x.mrr_med ?? 0 : -1), sans_fr: (x) => (x.fr > 0 ? 1e9 : 0) - x.n_rev };
-    const f = k[a?.tri] ?? k.rentables;
-    return { niches: [...(data ?? [])].sort((x: any, y: any) => f(x) - f(y)).slice(0, nb(a?.nombre, 84, 84)).map((x: any) => ({ niche: x.slug, nom: x.nom, description: x.phrase, saas: x.n, avec_revenu_verifie: x.n_rev, revenu_median_mois: x.mrr_med, revenu_cumule_mois: x.mrr_total, croissance_mediane_30j: x.crois_med, concurrents_francais: x.fr, plus_gros: x.top?.[0] ?? null })) };
-  }
-  if (nom === "classement") {
-    const { data } = await admin.rpc("saas_classement", { p_tri: a?.type ?? "encaisse" });
-    return { classement: (data ?? []).slice(0, nb(a?.nombre, 20, 100)).map((x: any, i: number) => ({ rang: i + 1, nom: x.nom, domaine: x.domaine, mrr: x.mrr, encaisse_30j: x.j30, croissance_mrr_30j: x.crois_30j, croissance_3_mois: x.crois_3m, cree: x.fonde, verifie_le: x.verifie_at, paiement: x.paiement, lien_bingoo: lien(x.domaine) })) };
-  }
-  if (nom === "saas_a_vendre") {
-    const { data } = await admin.rpc("saas_a_vendre", { ws });
-    return { a_vendre: (data ?? []).slice(0, nb(a?.nombre, 20, 100)).map((x: any) => ({ nom: x.nom, domaine: x.domaine, ou: x.source === "trustmrr" ? "TrustMRR" : "annonce Bingoo!", prix_demande: x.prix, mrr: x.mrr ?? x.mrr_declare, revenu: x.mrr ? "vérifié" : x.mrr_declare ? "déclaré" : null, multiple_revenu_annuel: x.prix && (x.mrr ?? x.mrr_declare) ? Math.round((x.prix / ((x.mrr ?? x.mrr_declare) * 12)) * 10) / 10 : x.multiple, offres_recues: x.offres, message: x.message, faire_une_offre: x.offre_url ?? `${SITE}/#/explorer/vendre` })) };
+    const { data: f } = await admin.rpc("explorer_fiche_v2", { d });
+    if (!f) return { trouve: false, message: `${d} n'est pas dans le catalogue Bingoo!. Appelle chercher_saas pour voir ceux que Bingoo! sait construire.` };
+    const [base] = await avecNiveau(admin, [f as any]);
+    return { ...base, prix_affiche: (f as any).prix ?? null, description: (f as any).description ?? null };
   }
   if (nom === "suivre_saas") {
     const d = String(a?.domaine ?? "").trim().replace(/^https?:\/\//i, "").replace(/^www\./i, "").split(/[/?#]/)[0].toLowerCase();
@@ -129,9 +102,9 @@ async function appeler(admin: SupabaseClient, ws: string, nom: string, a: any) {
     return { ...data, top: (data?.top ?? []).map((s: any) => ({ ...s, lien_bingoo: lien(s.domaine) })) };
   }
   if (nom === "mes_favoris") {
-    const { data } = await admin.from("saas_favoris").select("created_at, saas:saas_id(nom, domaine, description, categorie, prix_entree_eur, succes), appli:mobile_id(nom, editeur, categorie, note, avis, rang_revenus, url)").eq("workspace_id", ws).order("created_at", { ascending: false });
+    const { data } = await admin.from("saas_favoris").select("created_at, saas:saas_id(nom, domaine, description, categorie, prix_entree_eur), appli:mobile_id(nom, editeur, categorie, note, avis, rang_revenus, url)").eq("workspace_id", ws).order("created_at", { ascending: false });
     return { favoris: (data ?? []).map((x: any) => x.saas
-      ? { type: "saas", nom: x.saas.nom, domaine: x.saas.domaine, description: x.saas.description, categorie: x.saas.categorie, prix_entree_eur: x.saas.prix_entree_eur, mrr: x.saas.succes?.mrr ?? null, lien_bingoo: lien(x.saas.domaine), lancer_ma_version: `${SITE}/#/explorer/lancer?d=${x.saas.domaine}` }
+      ? { type: "saas", nom: x.saas.nom, domaine: x.saas.domaine, description: x.saas.description, categorie: x.saas.categorie, prix_entree_eur: x.saas.prix_entree_eur, lien_bingoo: lien(x.saas.domaine), lancer_ma_version: `${SITE}/#/explorer/lancer?d=${x.saas.domaine}` }
       : { type: "appli", ...x.appli }) };
   }
   if (nom === "mes_suivis") {
@@ -158,15 +131,13 @@ export async function mcpBingoo(req: Request, admin: SupabaseClient, cleChemin: 
   const v1Gratuit = regime === "free";
   if (droitsErreur || (regime !== "legacy" && !v1 && !v1Gratuit)) return json({ jsonrpc: "2.0", id: null, error: { code: -32001, message: droitsErreur ? "Droits indisponibles." : `Le connecteur Bingoo! est inclus dans Bingoo Premium : ${SITE}/#/explorer/bureau` } }, droitsErreur ? 503 : 402, cors);
   let corps: any; try { corps = await req.json(); } catch { return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "JSON invalide" } }, 400, cors); }
-  const { data: microListe } = await admin.from("saas_micro").select("slug").order("ordre");
-  const niches = (microListe ?? []).map((x: any) => x.slug);
   const traiter = async (m: any) => {
     if (!m || typeof m !== "object") return { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Requête invalide" } };
     if (m.id === undefined || m.id === null) return null; // notification : pas de réponse
     try {
       if (m.method === "initialize") return { jsonrpc: "2.0", id: m.id, result: { protocolVersion: m.params?.protocolVersion ?? "2025-03-26", capabilities: { tools: { listChanged: false } }, serverInfo: { name: "Bingoo!", version: "1.0.0" }, instructions: INSTRUCTIONS } };
       if (m.method === "ping") return { jsonrpc: "2.0", id: m.id, result: {} };
-      if (m.method === "tools/list") { const { OUTILS_CONSTRUIRE } = await import("./mcp-construire.ts"); return { jsonrpc: "2.0", id: m.id, result: { tools: [...outils(niches), ...OUTILS_CONSTRUIRE] } }; }
+      if (m.method === "tools/list") { const { OUTILS_CONSTRUIRE } = await import("./mcp-construire.ts"); return { jsonrpc: "2.0", id: m.id, result: { tools: [...outils(), ...OUTILS_CONSTRUIRE] } }; }
       if (m.method === "tools/call") {
         if (v1Gratuit) {
           const { OUTILS_CONSTRUIRE_NOMS, appelerConstruire } = await import("./mcp-construire.ts");
@@ -195,9 +166,7 @@ export async function mcpBingoo(req: Request, admin: SupabaseClient, cleChemin: 
           if (total >= QUOTA_GRATUIT) throw new Error(`Les ${QUOTA_GRATUIT} questions gratuites de ce mois sont utilisées. Elles reviennent le 1er du mois prochain, ou tout de suite avec un abonnement Bingoo! : ${ABONNEMENT}`);
         }
         await admin.from("saas_api_cles").update({ appels: (k.appels ?? 0) + 1, appels_mois: ceMois + 1, mois, dernier_usage: new Date().toISOString() }).eq("id", k.id);
-        let a = m.params?.arguments ?? {};
-        // sans abonnement, pas de filtre ni de tri par revenu (ils révéleraient les chiffres masqués)
-        if (!paye && m.params?.name === "chercher_saas") { const { mrr_min: _a, mrr_max: _b, croissance_min: _c, ...reste } = a; a = { ...reste, tri: ["copiable", "recent"].includes(reste.tri) ? reste.tri : undefined }; }
+        const a = m.params?.arguments ?? {};
         // Outils de construction (mode « Construire avec mon IA ») : réservés aux abonnés qui peuvent construire, contrôlé dans l'outil
         const { OUTILS_CONSTRUIRE_NOMS, appelerConstruire } = await import("./mcp-construire.ts");
         if (OUTILS_CONSTRUIRE_NOMS.has(m.params?.name)) {

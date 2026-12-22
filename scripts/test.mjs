@@ -562,7 +562,7 @@ await test("Connecteur gratuit : les revenus sont masqués partout, le reste res
   assert.equal(r.niches[0].saas, 12);
   assert.equal(r.niches[0].revenu_median_mois, T.MASQUE);
   assert.equal(r.niches[0].croissance_mediane_30j, null);
-  assert.ok(T.PAYANT_SEUL.has("classement") && T.PAYANT_SEUL.has("saas_a_vendre"));
+  assert.equal(T.masquer({ revenu: "2 M€", nom: "B" }).revenu, T.MASQUE);
   assert.equal(T.QUOTA_GRATUIT, 20);
 });
 

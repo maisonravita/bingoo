@@ -290,7 +290,7 @@ const routes: Record<string, (req: Request, b: any) => Promise<unknown>> = {
     const r = s.statut === "ok" ? { statut: "ok" } : await saasLire(s.id);
     return { id: s.id, domaine: d, statut: r?.statut ?? "erreur" };
   },
-  // Explorer : les chiffres d'un SaaS à partir de son adresse (sans IA : base Bingoo!, puis sa fiche TrustMRR lue à la demande)
+  // Explorer : les chiffres d'un SaaS à partir de son adresse (sans IA : base Bingoo!, sans source tierce)
   // Tes premiers prospects : établissements du métier visé dans un département, tirés du registre public (gratuit, sans IA)
   // Qui démarcher pour ses 10 premiers clients : cibles précises du SaaS construit (ou à construire), où les trouver, quoi leur dire.
   // Une fois par SaaS (gardé), refait sur demande.
@@ -414,16 +414,9 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     const { domaineDe } = await import("../_shared/saas-base.ts");
     const d = domaineDe(String(b.url ?? ""));
     if (!d) throw new HttpError(400, "Adresse du site invalide (ex. monsaas.com)");
-    const champs = "domaine, nom, statut, categorie, description, pays, succes, trustmrr, copiable, copiable_raisons, estimation, rang_web, prix_entree_eur, constructible";
-    let { data: s } = await admin.from("saas").select(champs).eq("domaine", d).maybeSingle();
-    const frais = s?.trustmrr?.lu_at && Date.now() - Date.parse(s.trustmrr.lu_at) < 3 * 864e5;
-    let trustmrr = !!s?.trustmrr;
-    if (!frais) {
-      const { trustmrrPourDomaine } = await import("../_shared/saas-decouverte.ts");
-      trustmrr = (await trustmrrPourDomaine(d).catch(() => ({ trustmrr: false }))).trustmrr || trustmrr;
-      ({ data: s } = await admin.from("saas").select(champs).eq("domaine", d).maybeSingle());
-    }
-    return { domaine: d, trouve: !!s && !["pas_saas", "doublon"].includes(s.statut), trustmrr, saas: s ?? null };
+    const champs = "domaine, nom, statut, categorie, description, pays, succes, copiable, copiable_raisons, estimation, rang_web, prix_entree_eur, constructible";
+    const { data: s } = await admin.from("saas").select(champs).eq("domaine", d).maybeSingle();
+    return { domaine: d, trouve: !!s && !["pas_saas", "doublon"].includes(s.statut), saas: s ?? null };
   },
   // Micro-niches : met à jour la liste (depuis le code) puis range chaque SaaS dans la sienne (sans IA)
   async "saas-micro-maj"(req) {
@@ -2605,7 +2598,7 @@ Si tu ne sais pas, si c'est un bug que tu ne peux pas régler, un remboursement,
     const { ws } = await requireMember(req, b.workspace_id);
     const id = String(b.saas_id ?? "");
     if (!/^[0-9a-f-]{36}$/.test(id)) throw new HttpError(400, "SaaS introuvable");
-    const { data: s } = await admin.from("saas").select("id, nom, domaine, categorie, description, cible, pays, prix_entree_eur, prix_affiche, gratuit, essai, sur_devis, formules, tags, succes, trustmrr, copiable_raisons, difficulte, pitch_fr").eq("id", id).eq("statut", "ok").maybeSingle();
+    const { data: s } = await admin.from("saas").select("id, nom, domaine, categorie, description, cible, pays, prix_entree_eur, prix_affiche, gratuit, essai, sur_devis, formules, tags, succes, copiable_raisons, difficulte, pitch_fr").eq("id", id).eq("statut", "ok").maybeSingle();
     if (!s) throw new HttpError(404, "SaaS introuvable");
     const base = admin.from("saas").select("nom, domaine, pays, prix_entree_eur, gratuit, tags, succes").eq("statut", "ok").eq("categorie", s.categorie).neq("id", id);
     const { data: autres } = await ((s.tags ?? []).length ? base.overlaps("tags", (s.tags ?? []).slice(0, 6)) : base).limit(40);
@@ -2615,12 +2608,10 @@ Si tu ne sais pas, si c'est un bug que tu ne peux pas régler, un remboursement,
     await creditsDepenser(ws.id, 2, "Dossier de lancement");
     try {
       setAi({ ws: ws.id, live: true, feature: "explorer/dossier" });
-      const t = (s.trustmrr ?? {}) as any;
       const donnees = { nom: s.nom, domaine: s.domaine, categorie: s.categorie, description: String(s.pitch_fr || s.description || "").slice(0, 600), cible: s.cible, pays: s.pays,
         prix: { entree_eur: s.prix_entree_eur, affiche: s.prix_affiche, gratuit: s.gratuit, essai: s.essai, sur_devis: s.sur_devis, formules: (s.formules ?? []).slice?.(0, 4) },
-        revenu: s.succes ? { type: (s.succes as any).type, montant_annuel_usd: (s.succes as any).montant, mrr_usd: t.mrr ?? null, croissance_30j: (s.succes as any).croissance_30j ?? null } : null,
-        clients: { abonnes: t.abonnements ?? null, canaux_acquisition: t.canaux ?? [], persona: t.persona ?? null, probleme: t.probleme ?? null, proposition: t.proposition ?? null },
-        equipe: t.equipe ?? null, raisons_bingoo: s.copiable_raisons ?? [], difficulte_sur_10: s.difficulte,
+        revenu: s.succes ? { type: (s.succes as any).type, montant_annuel_usd: (s.succes as any).montant, croissance_30j: (s.succes as any).croissance_30j ?? null } : null,
+        raisons_bingoo: s.copiable_raisons ?? [], difficulte_sur_10: s.difficulte,
         concurrents: proches.map((x: any) => ({ nom: x.nom, domaine: x.domaine, pays: x.pays, prix_entree_eur: x.prix_entree_eur, gratuit: x.gratuit, revenu_annuel_usd: (x.succes as any)?.montant ?? null })),
         prix_median_des_concurrents_eur: mediane };
       const r = await askJson<any>(`Tu prépares le dossier de lancement d'un débutant français qui veut lancer SA version de ce SaaS (mêmes fonctions, son nom, sa marque, pour le marché français).
@@ -2993,8 +2984,6 @@ Réponds en JSON : {"saas": [{"i": 0, "categorie": "texte exact de la liste"}]}`
   async "saas-trafic-maj"(req) { await cron(req); const { traficMaj } = await import("../_shared/saas-decouverte.ts"); return await traficMaj(); },
   async "saas-decouvrir-import"(req, b) { await cron(req); const { decouvrirImport } = await import("../_shared/saas-decouverte.ts"); return await decouvrirImport(Math.max(1, Number(b.debut ?? 1)), Math.min(1_000_001, Number(b.fin ?? 100_001))); },
   async "saas-succes-import"(req) { await cron(req); const { succesImport } = await import("../_shared/saas-decouverte.ts"); return await succesImport(); },
-  async "trustmrr-plan"(req) { await cron(req); const { trustmrrPlan } = await import("../_shared/saas-decouverte.ts"); return await trustmrrPlan(); },
-  async "trustmrr-lire"(req, b) { await cron(req); const { trustmrrLire, trustmrrPublier } = await import("../_shared/saas-decouverte.ts"); const r = await trustmrrLire(Math.min(80, Number(b.n ?? 40))); return { ...r, ...(await trustmrrPublier(200)) }; },
   async "saas-entreprises"(req, b) { await cron(req); const { entreprisesMaj } = await import("../_shared/saas-entreprise.ts"); return await entreprisesMaj(Math.min(30, Number(b.n ?? 15))); },
   async "saas-relance-j3"(req, b) { await cron(req); const { saasRelanceJ3 } = await import("../_shared/saas-base.ts"); return await saasRelanceJ3(b.seulement ? String(b.seulement) : undefined); },
   async "saas-decouvrir"(req, b) { await cron(req); const { decouvrirTri } = await import("../_shared/saas-decouverte.ts"); return await decouvrirTri(Math.min(400, Number(b.n ?? 240))); },

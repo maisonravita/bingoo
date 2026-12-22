@@ -1,5 +1,5 @@
 // Explorer v2 (lot C4) : découverte d'idées, de marchés, de fournisseurs et de tendances par recherche actualisée,
-// complétée par les entreprises aux revenus vérifiés (TrustMRR, table explorer_reussites_v2).
+// complétée par les entreprises de notre catalogue (revenus à preuve publique, table explorer_reussites_v2).
 // Module pur : IA, cache et base sont injectés (tests déterministes). Règles :
 // - chaque résultat du web garde l'adresse lue, et une adresse absente des résultats de recherche est écartée ;
 // - une recherche identique est servie depuis le cache 7 jours (même résultat, aucun coût) ;

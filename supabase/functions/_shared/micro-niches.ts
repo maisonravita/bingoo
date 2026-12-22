@@ -1,5 +1,5 @@
 // Micro-niches de SaaS : des marchés précis (« Humaniser les textes IA », « Pinterest »…), reconnus sans IA par mots-clés
-// (anglais et français) dans le nom, la description et la fiche TrustMRR. Ordre = priorité : la première qui colle l'emporte.
+// (anglais et français) dans le nom et la description. Ordre = priorité : la première qui colle l'emporte.
 // Motifs au format des expressions régulières PostgreSQL (\y = limite de mot).
 export const MICRO_NICHES: [slug: string, emoji: string, nom: string, phrase: string, motif: string][] = [
 [

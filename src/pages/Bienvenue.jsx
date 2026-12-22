@@ -1,3 +1,4 @@
+import { lirePreuve } from "../lib/preuve";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { fn, supabase } from "../lib/supabase";
@@ -44,11 +45,11 @@ const icons = [Compass, TrendingUp, Rocket];
 const isCreation = intent => !["concurrents", "publicites"].includes(intent);
 const TITRES = {
   intention: ["Ton point de départ", "Comment veux-tu lancer ton business ?", "Choisis ton point de départ."],
-  tendances: ["Les tendances", "Les SaaS qui décollent", "Des SaaS en croissance, tirés au hasard parmi les revenus vérifiés."],
+  tendances: ["À découvrir", "Des SaaS que Bingoo sait construire", "Tirés au hasard dans notre catalogue, avec la preuve de leurs revenus."],
   idee: ["Ton idée", "Décris ton idée de SaaS", "Bingoo recherche des business similaires pour t’aider à approfondir et construire ton produit."],
   idee_resultats: ["Ton idée", "Transforme ton idée en vrai SaaS", "Approfondis ton concept, définis ton produit et construis-le avec ton IA ou confie sa construction à Bingoo."],
   ambition: ["Ton ambition", "Combien aimerais-tu générer chaque mois ?", "Définis ton objectif de chiffre d'affaires."],
-  marche: ["Ton marché", "Dans quel domaine veux-tu te lancer ?", "Choisis ton secteur et le type d'opportunité que tu recherches."],
+  marche: ["Ton marché", "Dans quel domaine veux-tu te lancer ?", "Choisis ton secteur : Bingoo te propose les SaaS qu’il sait construire."],
   opportunites: ["Ta sélection", "Ta sélection d’entreprises", "Des entreprises qui gagnent déjà de l’argent. Choisis celle qui t’inspire pour créer la tienne."],
   projet: ["Ton futur business", "Ton futur business", "Même besoin, même clientèle : donne une identité à ton propre produit."],
   apercu: ["Ton aperçu", "Voici à quoi pourrait ressembler ton SaaS", "Une prévisualisation de ton futur produit, à partir de ton concept. Il n'est pas encore construit."],
@@ -67,9 +68,11 @@ function NouveauApercu({nom,concept}) {
   </div>;
 }
 function RevenuSaas({c}) {
-  return <div className="v1-revenue"><small>Encaissements vérifiés · 30 jours</small><strong>{format(c.revenu_30j)} $</strong>
-    {c.g!==null&&<span className={c.g>=0?"v1-growth-positive":"v1-growth-negative"}>{c.g>0?"+":""}{format(c.g)} % sur 30 jours</span>}
-    <small>Relevé du {new Date(c.verifie_at).toLocaleDateString("fr-FR")}</small>
+  const p=lirePreuve(c);
+  if(!p)return null;
+  const origine=p.origine+(p.date?" · "+p.date:"");
+  return <div className="v1-revenue"><small>{p.titre}</small><strong>{p.montant.replace(/ de chiffre d['’]affaires/,"")}</strong>
+    <small>{p.source?<a href={p.source} target="_blank" rel="noopener noreferrer">{origine} ↗</a>:origine}</small>
   </div>;
 }
 function CarteSaas({ c, onAction, busy, action="Créer le mien", recommandee=false }) {
@@ -92,13 +95,8 @@ function VitrineLogo({c}){
   const [failed,setFailed]=useState(false);
   return failed?<span className="v7-company-logo v1-vitrine-letter" aria-hidden>{c.nom.charAt(0).toUpperCase()}</span>:<img className="v7-company-logo v1-vitrine-logo" alt="" src={"https://www.google.com/s2/favicons?domain="+encodeURIComponent(c.domaine)+"&sz=64"} loading="lazy" referrerPolicy="no-referrer" onError={()=>setFailed(true)} onLoad={e=>{if(e.currentTarget.naturalWidth<=16)setFailed(true)}}/>;
 }
-function VitrineSpark({c}){
-  if(c.mini.length<5)return null;
-  const line=c.mini.map((v,i)=>[2+i*116/(c.mini.length-1),37-v*.34].join(",")).join(" ");
-  return <div className="v7-spark"><svg viewBox="0 0 120 40" className="v7-chart-mini" role="img" aria-label="Mini-tendance de vrais encaissements observés"><polyline points={line} fill="none" stroke="#1765e8" strokeWidth="1.8" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round"/></svg></div>;
-}
 function MiniSaas({c}){
-  return <div className="v7-company v1-vitrine-mini"><VitrineLogo key={c.domaine} c={c}/><span><strong>{c.nom}</strong><small>{format(c.revenu_30j)} $ / 30 j</small></span><VitrineSpark c={c}/></div>;
+  return <div className="v7-company v1-vitrine-mini"><VitrineLogo key={c.domaine} c={c}/><span><strong>{c.nom}</strong><small>{lirePreuve(c)?.court??c.categorie}</small></span></div>;
 }
 function IntentionArt({i,cartes}){
   const lead=cartes[0];
@@ -116,8 +114,8 @@ function VitrinePanel({cartes}){
     <div className="v7-panel-feature">
       <div className="v7-panel-feature-head"><span>À découvrir · Vitrine</span></div>
       <div className="v7-panel-company"><VitrineLogo key={c.domaine} c={c}/><div><strong>{c.nom}</strong><small>{c.categorie||"SaaS"}</small></div></div>
-      <div className="v7-panel-number"><div><strong>{format(c.revenu_30j)} $ / 30 j</strong>{c.g!==null&&<small className={c.g>=0?"v7-positive":"v7-negative"}>{c.g>0?"+":""}{format(c.g)} % sur 30 j</small>}</div><VitrineSpark c={c}/></div>
-      <span className="v1-vitrine-date">Relevé du {new Date(c.verifie_at).toLocaleDateString("fr-FR")}</span>
+      <div className="v7-panel-number"><div><strong>{lirePreuve(c)?.court??c.nom}</strong></div></div>
+      <span className="v1-vitrine-date">{lirePreuve(c)?.origine} · {lirePreuve(c)?.date}</span>
     </div>
     {cartes.length>1&&<div className="v7-panel-list"><h3>Autres entreprises de la vitrine</h3>{cartes.slice(1).map(c=><MiniSaas key={c.domaine} c={c}/>)}</div>}
   </>;
@@ -431,7 +429,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
           {decouverte.error?<p className="v1-status" role="status">{decouverte.message||"Recherche indisponible."} <button className="v7-secondary" onClick={()=>setRetry(x=>x+1)}>Réessayer</button></p>:decouverte.key!==cleDecouverte||decouverte.cartes===null?<p className="v1-status" role="status">Recherche dans le catalogue…</p>:<>
             {page==="idee_resultats"&&<p className="v1-status">{decouverte.cartes.length?"Des business similaires génèrent déjà des revenus. C’est un signal de marché, pas une validation de ton idée ni une garantie de réussite.":"Aucun SaaS suffisamment proche dans le catalogue vérifié. Tu peux quand même approfondir ton concept et préparer sa construction avec Bingoo."}</p>}
             <div className="v1-real-list">{decouverte.cartes.map(c=><CarteSaas key={c.domaine} c={c} busy={busy} onAction={ouvrirProjet} action={page==="idee_resultats"?"M’inspirer de ce SaaS":"Créer le mien"}/>)}</div>
-            {page==="tendances"&&!decouverte.cartes.length&&<p className="v1-status">Aucune tendance vérifiée disponible pour le moment.</p>}
+            {page==="tendances"&&!decouverte.cartes.length&&<p className="v1-status">Aucune suggestion disponible pour le moment.</p>}
           </>}
           {page==="idee_resultats"?<>
             <div className="v1-dossier v1-project-summary"><div>
@@ -447,9 +445,9 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
               ["Positionnement et modèle économique","Proposition de valeur, offre et stratégie de revenus."],
               ["Dossier de construction","Cahier des charges, parcours utilisateur, écrans et étapes de développement."]
             ].map(([label,detail])=><Verrou key={label} label={label} detail={detail+" · Premium"}/>)}</div></div>
-          </>:<div className="v1-dossier v1-project-summary"><div><h2>Les autres SaaS sont verrouillés</h2><p>Accède au reste du catalogue avec Bingoo Premium.</p><div className="v1-locked-grid">{Array.from({length:3},(_,i)=><Verrou key={i} label="SaaS à débloquer" detail="Encaissements et fiche réservés aux abonnés"/>)}</div></div></div>}
+          </>:<div className="v1-dossier v1-project-summary"><div><h2>Les autres SaaS sont verrouillés</h2><p>Accède au reste du catalogue avec Bingoo Premium.</p><div className="v1-locked-grid">{Array.from({length:3},(_,i)=><Verrou key={i} label="SaaS à débloquer" detail="Fiche réservée aux abonnés"/>)}</div></div></div>}
           <button className="v7-primary w-full v1-next" onClick={()=>aller("offres")}>{page==="idee_resultats"?"Construire mon SaaS":"Débloquer le catalogue"} <ArrowRight size={17}/></button>
-          <p className="v7-source-note">Les encaissements historiques ne sont ni des bénéfices ni des prévisions.</p>
+          <p className="v7-source-note">Chaque chiffre vient d’une source publique : ce n’est ni un bénéfice, ni une prévision pour toi.</p>
         </>}
         {page === "ambition" && <div className="v7-goal v1-goal">
           {draft.intent === "validation" && <label className="v7-field">Ton idée<textarea rows={2} maxLength={400} value={draft.idea} onChange={e=>set("idea",e.target.value)} placeholder="Décris ton concept…"/></label>}
@@ -465,29 +463,26 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
           <div className="v7-grid v1-sectors" role="group" aria-label="Secteur">
             {["",...options].map((n,i)=><button type="button" className="v7-sector v1-sector" key={n||"tous"} onClick={()=>set("category",n)} aria-pressed={draft.category===n}><span className="v7-badge">{i===0?<Globe2 size={20}/>:<Compass size={20}/>}</span><strong>{n||"Tous les domaines"}</strong>{draft.category===n?<Check size={18}/>:<ArrowRight size={16}/>}</button>)}
           </div>
-          <h2 className="v1-section-heading">Quel type d’opportunité recherches-tu ?</h2>
-          <div className="v7-grid v1-strategies" role="group" aria-label="Stratégie">{STRATEGIES.map((s,i)=><button key={s.id} className="v7-strategy" aria-pressed={draft.strategy===s.id} onClick={()=>set("strategy",s.id)}><span className="v7-strategy-label"><span className="v7-badge">{i?<TrendingUp size={21}/>:<ShieldCheck size={21}/>}</span>{draft.strategy===s.id&&<Check size={20}/>}</span><strong>{s.titre}</strong><p>{s.description}</p></button>)}</div>
           <button className="v7-primary w-full v1-next" onClick={()=>aller("opportunites")}>Découvrir mes opportunités <ArrowRight size={17}/></button>
         </>}
         {page === "opportunites" && <>
-          {globalCount!==null&&<p className="v1-global-summary">{format(globalCount)} fiches SaaS et applications dans le catalogue global</p>}
           <div className="v1-results-summary">
             <div><small>{!creation?"SaaS recensés dans ce marché":"Opportunités identifiées"}</small><strong>{total===null?"—":format(total)}</strong>{total===0&&<p>Aucun résultat pour ces critères. Tu peux modifier ta recherche.</p>}</div>
             {creation&&<div><small>Ton objectif</small><strong>{format(draft.goal)} € <span>/ mois</span></strong></div>}
           </div>
           {creation ? <>
-            {currentSelection?.error ? <p role="status" className="v1-status">La sélection est indisponible. <button className="v7-secondary" onClick={()=>setRetry(x=>x+1)}>Réessayer</button></p> : !resultSelection ? <p role="status" className="v1-status">Recherche de deux SaaS vérifiés…</p> : <>
+            {currentSelection?.error ? <p role="status" className="v1-status">La sélection est indisponible. <button className="v7-secondary" onClick={()=>setRetry(x=>x+1)}>Réessayer</button></p> : !resultSelection ? <p role="status" className="v1-status">Recherche de deux SaaS…</p> : <>
               {!correspond ? <div className="v1-status"><strong>Tu as déjà validé une sélection pour ton projet.</strong><p>Retrouve les deux entreprises de ta sélection à {format(resultSelection.filtres.objectif??draft.goal)} € par mois, ou débloque le catalogue.</p><button className="v7-secondary" onClick={()=>setDraft(p=>({...p,goal:resultSelection.filtres.objectif??p.goal,category:resultSelection.filtres.categorie||"",strategy:resultSelection.filtres.jeune?"jeune":"prouve"}))}>Reprendre ma sélection</button><button className="v7-secondary" onClick={()=>aller("offres")}>Débloquer le catalogue</button></div> : <>
-              <p className="v7-source-note">Revenus les plus proches de ton objectif : de {format(draft.goal*0.5)} à {format(draft.goal*1.5)} $ sur 30 jours (ordre de grandeur, sans conversion de devises).</p>
+              <p className="v7-source-note">{draft.category&&!resultSelection.cartes.some(c=>c.categorie===draft.category)?"Pas encore de SaaS dans ce secteur : voici ce que Bingoo sait construire de plus proche de ton objectif.":"Choisis d’abord dans ton secteur, puis parmi ce que Bingoo sait construire de plus proche de ton objectif."}</p>
               {status&&<p role="status" className="v1-status">{status}</p>}
               <div className="v1-real-list">{resultSelection.cartes.map((c,i)=><CarteSaas key={c.domaine} c={c} onAction={ouvrirProjet} busy={busy} recommandee={i===0}/>)}</div>
-              {resultSelection.cartes.length===0&&<p className="v1-status">Aucun SaaS vérifié proche de ton objectif. <button className="v7-secondary" onClick={()=>aller("marche")}>Modifier mes critères</button> <button className="v7-secondary" onClick={()=>setRetry(x=>x+1)}>Réessayer</button></p>}
-              {resultSelection.cartes.length===1&&<p className="v7-source-note">Un seul SaaS vérifié est disponible pour cet aperçu.</p>}
+              {resultSelection.cartes.length===0&&<p className="v1-status">Aucun SaaS disponible pour ces critères. <button className="v7-secondary" onClick={()=>aller("marche")}>Modifier mes critères</button> <button className="v7-secondary" onClick={()=>setRetry(x=>x+1)}>Réessayer</button></p>}
+              {resultSelection.cartes.length===1&&<p className="v7-source-note">Un seul SaaS est disponible pour cet aperçu.</p>}
               {resultSelection.total!==null&&resultSelection.total>resultSelection.cartes.length&&<div className="v1-remaining">
                 <Verrou label={(n=>format(n)+(n>1?" autres pistes à débloquer":" autre piste à débloquer"))(resultSelection.total-resultSelection.cartes.length)} detail="Fiches, rapports détaillés et publicités réservés aux abonnés"/>
                 <button className="v7-secondary" disabled={busy!==null} onClick={()=>aller("offres")}>Débloquer la sélection <ArrowRight size={17}/></button>
               </div>}
-              <p className="v7-source-note">Deux aperçus maximum par recherche. Ta sélection est enregistrée quand tu choisis de créer ton business. Les montants sont des encaissements historiques, pas des bénéfices ni des prévisions.</p></>}
+              <p className="v7-source-note">Deux aperçus maximum par recherche. Ta sélection est enregistrée quand tu choisis de créer ton business. Chaque chiffre vient d’une source publique : ce n’est ni un bénéfice, ni une prévision pour toi.</p></>}
             </>}
           </> : <>
             {currentPreview?.error?<p role="status" className="v1-status">La sélection en direct est momentanément indisponible. <button className="v7-secondary" onClick={()=>setRetry(x=>x+1)}>Réessayer</button></p>:total===null&&<p role="status" className="v1-status">Recherche dans Explorer…</p>}
@@ -495,7 +490,6 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
               {(draft.intent==="publicites"?["Annonces et créations","Publicités vidéo","Historique publicitaire"]:["Fiches des SaaS","Revenus et rapports","Publicités des concurrents"]).map(t=><Verrou key={t} label={t} detail="Réservé aux abonnés"/>)}
             </div>
           </>}
-          {draft.strategy==="jeune"&&<p className="v7-source-note">La sélection jeune SaaS se limite aux entreprises de moins d’un an ayant une croissance positive dans l’échantillon vérifié.</p>}
           {!creation&&<button className="v7-primary w-full v1-next" onClick={()=>aller("offres")}>{draft.intent==="publicites"?"Débloquer les publicités":"Débloquer mes données"} <ArrowRight size={17}/></button>}
         </>}
         {page === "projet" && <>

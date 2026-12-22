@@ -1,3 +1,4 @@
+import Preuve from "./Preuve";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowRight, Bookmark, ChevronLeft, ChevronRight, Clock, Database, ExternalLink, FileText, Flame, Lock, Megaphone, ShieldCheck, TrendingUp, X } from "lucide-react";
 import { IA_CONSTRUCTION } from "../lib/construireV1.js";
@@ -22,7 +23,7 @@ const select = "min-h-10 rounded-xl border border-[#D7E2EE] bg-white px-3 text-s
 const PAYS = [["", "Tous les pays"], ["FR", "France"], ["US", "États-Unis"], ["GB", "Royaume-Uni"], ["DE", "Allemagne"], ["ES", "Espagne"], ["IT", "Italie"], ["NL", "Pays-Bas"], ["CA", "Canada"], ["IN", "Inde"], ["AU", "Australie"]];
 const ANCIENNETE = [["", "Toutes les dates"], ["moins1", "Moins d'un an"], ["1a3", "1 à 3 ans"], ["plus3", "Plus de 3 ans"]];
 const croissance = (c) => { const m = /^([+-]?\d+(?:\.\d+)?)%$/.exec(String(c?.croissance_30j ?? "")); return Number.isFinite(c?.g) ? c.g : m ? Number(m[1]) : null; };
-const TABS = [["catalogue", "Catalogue", Database], ["pubs", "Pubs qui marchent", Flame], ["tendances", "Tendances", TrendingUp], ["favoris", "Favoris", Bookmark]];
+const TABS = [["catalogue", "Catalogue", Database], ["pubs", "Pubs qui marchent", Flame], ["tendances", "À découvrir", TrendingUp], ["favoris", "Favoris", Bookmark]];
 
 function Texte({ t }) {
   if (!t) return null;
@@ -33,11 +34,6 @@ function Vignette({ c }) {
   return c.vignette && !ko ? <img src={c.vignette} alt={"Aperçu de " + c.nom} loading="lazy" onError={() => setKo(true)} className="h-36 w-full object-cover object-top"/> :
     <div className="grid h-36 place-items-center bg-gradient-to-br from-[#E5F0FF] to-[#F8FAFE]"><CompanyLogo name={c.nom} url={"https://" + c.domaine} className="h-16 w-16 rounded-2xl" pad="p-1"/></div>;
 }
-function Revenu({ c }) {
-  const g = croissance(c);
-  if (!c.verifie || !(Number(c.revenu_30j) > 0)) return <div className="rounded-xl bg-[#F4F6FA] p-3 text-xs text-[#52647B]">Revenus non vérifiés pour ce SaaS</div>;
-  return <div className="rounded-xl bg-[#F0F6FE] p-3"><div className="flex flex-wrap items-end justify-between gap-2"><div><p className="text-xs text-[#52647B]">Encaissements sur 30 jours</p><p className="mt-1 text-2xl font-extrabold tracking-tight text-[#10243E]">{montant(c.revenu_30j)} $</p></div>{g !== null && <span className={"rounded-md px-2 py-1 text-xs font-bold " + (g > 0 ? "bg-[#DCFCE7] text-[#15803D]" : g < 0 ? "bg-red-50 text-red-700" : "bg-white text-slate-600")}>{g > 0 ? "+" : ""}{montant(g)} %</span>}</div><p className="mt-2 flex items-center gap-1 text-xs text-[#0E7866]"><ShieldCheck size={14}/> Revenus vérifiés</p></div>;
-}
 function Carte({ c, favori, onFavori, onFiche, onCreer, busy }) {
   const n = useNiveau(c.domaine), non = n?.niveau === "non_constructible";
   return <article className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#DFE8F3] bg-white shadow-sm">
@@ -46,9 +42,9 @@ function Carte({ c, favori, onFavori, onFiche, onCreer, busy }) {
       <div className="flex items-center gap-2"><CompanyLogo name={c.nom} url={"https://" + c.domaine} className="h-10 w-10 shrink-0 rounded-xl" pad="p-0.5"/><div className="min-w-0 flex-1"><h3 className="truncate text-base font-bold text-[#10243E]">{c.nom}</h3><span className="block truncate text-xs text-[#52647B]">{c.domaine}</span></div>
         <button type="button" title={favori ? "Retirer des favoris" : "Ajouter aux favoris"} aria-pressed={favori} onClick={() => onFavori(c)} className="grid h-9 w-9 place-items-center rounded-lg border border-[#E1E9F3] text-[#1765E8]"><Bookmark size={18} fill={favori ? "currentColor" : "none"}/></button></div>
       <div className="flex flex-wrap gap-1.5">{[c.categorie, c.pays].filter(Boolean).map((t) => <span key={t} className="rounded-md bg-[#EFF4FB] px-2 py-1 text-xs text-[#426082]">{t}</span>)}<Niveau n={n}/></div>
-      <Revenu c={c}/>
+      <Preuve c={c}/>
       {c.fait && <p className="line-clamp-3 text-sm leading-relaxed text-[#52647B]"><Texte t={c.fait}/></p>}
-      <div className="mt-auto grid gap-2 pt-2">{non ? <p className="rounded-xl bg-[#F4F6FA] px-3 py-2 text-center text-xs text-[#52647B]">À étudier : Bingoo ne sait pas en livrer une bonne version</p> : c.verifie !== false ? <button type="button" onClick={() => onCreer(c)} disabled={busy} className={primary}>Créer le mien <ArrowRight size={16}/></button> : <p className="rounded-xl bg-[#F4F6FA] px-3 py-2 text-center text-xs text-[#52647B]">« Créer le mien » : réservé aux revenus vérifiés</p>}<button type="button" onClick={() => onFiche(c)} className={outline}>Voir la fiche</button></div>
+      <div className="mt-auto grid gap-2 pt-2">{non ? <p className="rounded-xl bg-[#F4F6FA] px-3 py-2 text-center text-xs text-[#52647B]">À étudier : Bingoo ne sait pas en livrer une bonne version</p> : c.verifie !== false ? <button type="button" onClick={() => onCreer(c)} disabled={busy} className={primary}>Créer le mien <ArrowRight size={16}/></button> : <p className="rounded-xl bg-[#F4F6FA] px-3 py-2 text-center text-xs text-[#52647B]">« Créer le mien » : réservé au catalogue de Bingoo</p>}<button type="button" onClick={() => onFiche(c)} className={outline}>Voir la fiche</button></div>
     </div>
   </article>;
 }
@@ -95,14 +91,6 @@ function Ligne({ label, children }) {
   if (children == null || children === "" || (Array.isArray(children) && !children.length)) return null;
   return <div className="grid gap-1 border-b border-[#EEF2F7] py-2.5 sm:grid-cols-[180px_1fr]"><dt className="text-sm font-semibold text-[#52647B]">{label}</dt><dd className="text-sm text-[#10243E]">{children}</dd></div>;
 }
-function Courbe({ jours, revenus }) {
-  const pts = Array.isArray(revenus) ? revenus.map(Number).filter(Number.isFinite) : [];
-  if (pts.length < 2) return null;
-  const max = Math.max(...pts, 1);
-  return <div className="mt-3"><p className="text-xs font-semibold text-[#52647B]">Encaissements jour par jour</p>
-    <div className="mt-2 flex h-20 items-end gap-[2px]">{pts.map((v, i) => <div key={i} title={`${Array.isArray(jours) ? jours[i] ?? "" : ""} : ${montant(v)} $`} className="flex-1 rounded-t bg-[#1765E8]" style={{ height: `${Math.max(2, (v / max) * 100)}%`, opacity: v ? 1 : 0.2 }}/>)}</div></div>;
-}
-
 function Fiche({ c, ws, onClose, onCreer, busy, projet }) {
   const [vue, setVue] = useState("fiche"), n = useNiveau(c.domaine), non = n?.niveau === "non_constructible";
   const [fiche, setFiche] = useState(null), [rapport, setRapport] = useState(null), [pubs, setPubs] = useState(null);
@@ -140,8 +128,7 @@ function Fiche({ c, ws, onClose, onCreer, busy, projet }) {
 
       {vue === "fiche" && !charge && fiche && <>
         <div className="mt-2 overflow-hidden rounded-xl"><Vignette c={f}/></div>
-        <div className="mt-4"><Revenu c={{ ...f, verifie: !nonVerifie }}/></div>
-        {f.verifie_at && !nonVerifie && <p className="mt-1 text-xs text-[#52647B]">Relevé du {new Date(f.verifie_at).toLocaleDateString("fr-FR")}</p>}
+        <div className="mt-4"><Preuve c={f}/></div>
         <dl className="mt-3">
           <Ligne label="Ce qu’il fait"><Texte t={f.fait}/></Ligne>
           <Ligne label="Pour qui"><Texte t={f.pour_qui}/></Ligne>
@@ -151,11 +138,11 @@ function Fiche({ c, ws, onClose, onCreer, busy, projet }) {
           <Ligne label="Lancé le">{f.fonde ? new Date(f.fonde).toLocaleDateString("fr-FR") : null}</Ligne>
           <Ligne label="Équipe">{f.equipe}</Ligne>
         </dl>
-        {nonVerifie ? <p className="mt-4 rounded-xl bg-[#FFF6E5] p-3 text-sm text-[#8A5A00]">Revenus non vérifiés : ce SaaS est au catalogue, mais Bingoo n’a pas accès à ses encaissements. Pour lancer ta version, choisis plutôt un SaaS aux revenus vérifiés.</p> :
-        <p className="mt-4 rounded-xl bg-[#F0F6FE] p-3 text-sm text-[#26476F]">Le rapport complet ajoute la clientèle détaillée, le problème résolu, l’offre, les abonnés, l’historique des encaissements et les canaux d’acquisition (1 rapport sur ton quota du mois).</p>}
+        {nonVerifie ? <p className="mt-4 rounded-xl bg-[#FFF6E5] p-3 text-sm text-[#8A5A00]">Ce SaaS n’est plus au catalogue de Bingoo. Pour lancer ta version, choisis-en un dans l’onglet Catalogue.</p> :
+        <p className="mt-4 rounded-xl bg-[#F0F6FE] p-3 text-sm text-[#26476F]">Le rapport complet ajoute l’offre détaillée, la clientèle et le score d’opportunité (1 rapport sur ton quota du mois).</p>}
       </>}
 
-      {vue === "rapport" && nonVerifie && <p className="mt-3 rounded-xl bg-[#F4F6FA] p-4 text-sm text-[#52647B]">Pas de rapport pour ce SaaS : ses revenus ne sont pas vérifiés, Bingoo n’a donc ni ses encaissements, ni ses abonnés, ni son historique. Rien n’est décompté de ton quota.</p>}
+      {vue === "rapport" && nonVerifie && <p className="mt-3 rounded-xl bg-[#F4F6FA] p-4 text-sm text-[#52647B]">Pas de rapport : ce SaaS n’est plus au catalogue. Rien n’est décompté de ton quota.</p>}
       {vue === "rapport" && !charge && rapport && <>
         <dl className="mt-2">
           <Ligne label="Proposition"><Texte t={f.proposition || f.description}/></Ligne>
@@ -163,16 +150,9 @@ function Fiche({ c, ws, onClose, onCreer, busy, projet }) {
           <Ligne label="Clientèle"><Texte t={f.pour_qui || f.persona}/></Ligne>
           <Ligne label="Type de clients">{f.audience}</Ligne>
           <Ligne label="Prix"><Texte t={f.prix}/></Ligne>
-          <Ligne label="Abonnés">{Number.isFinite(Number(f.abonnements)) && f.abonnements !== null ? montant(f.abonnements) : null}</Ligne>
-          <Ligne label="Visiteurs (30 j)">{f.visiteurs_30j ? montant(f.visiteurs_30j) : null}</Ligne>
-          <Ligne label="Croissance (30 j)">{f.croissance_30j}</Ligne>
-          <Ligne label="Paiement">{f.paiement}</Ligne>
           <Ligne label="Canaux d’acquisition">{Array.isArray(f.canaux) && f.canaux.length ? f.canaux.map((x) => typeof x === "string" ? x : x?.nom ?? "").filter(Boolean).join(", ") : null}</Ligne>
-          <Ligne label="Financement">{f.financement}</Ligne>
-          <Ligne label="À vendre">{f.a_vendre ? "Oui, ce SaaS est à vendre" : null}</Ligne>
-          <Ligne label="Source">{f.source ? <a className="text-[#1765E8] underline" href={f.source} target="_blank" rel="noopener noreferrer">Revenus vérifiés (source)</a> : null}</Ligne>
+          <Ligne label="Source">{f.source ? <a className="text-[#1765E8] underline" href={f.source} target="_blank" rel="noopener noreferrer">Voir la source du chiffre</a> : null}</Ligne>
         </dl>
-        <Courbe jours={f.jours} revenus={f.revenus}/>
         {Array.isArray(f.captures) && f.captures.length > 0 && <div className="mt-4 grid grid-cols-2 gap-2">{f.captures.slice(0, 4).map((x, i) => { const u = typeof x === "string" ? x : x?.url; return u ? <img key={i} src={u} alt={`Capture ${i + 1} de ${f.nom}`} loading="lazy" className="w-full rounded-lg border border-[#E3E8F0]"/> : null; })}</div>}
         {f.suspect && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Attention : ces revenus présentent une anomalie. Vérifie-les avant de t’en servir.</p>}
         {score && <div className="mt-4"><ScoreOpportunite score={score}/></div>}
@@ -182,7 +162,7 @@ function Fiche({ c, ws, onClose, onCreer, busy, projet }) {
         : <p className="mt-3 rounded-xl bg-[#F4F6FA] p-4 text-sm text-[#52647B]">Bingoo n’a pas encore relevé de publicité de ce SaaS. En attendant, ouvre ses pubs en cours ci-dessous.</p>)}
       {vue === "pubs" && !charge && <div className="mt-3"><BibliothequesPubs saas={c}/></div>}
 
-      <button className={primary + " mt-5 w-full"} disabled={busy || nonVerifie || non} title={non ? "Bingoo ne sait pas en livrer une bonne version" : nonVerifie ? "Réservé aux SaaS aux revenus vérifiés" : undefined} onClick={() => onCreer(f)}>Créer le mien <ArrowRight size={16}/></button>
+      <button className={primary + " mt-5 w-full"} disabled={busy || nonVerifie || non} title={non ? "Bingoo ne sait pas en livrer une bonne version" : nonVerifie ? "Ce SaaS n’est plus au catalogue" : undefined} onClick={() => onCreer(f)}>Créer le mien <ArrowRight size={16}/></button>
     </section>
   </div>;
 }
@@ -234,7 +214,7 @@ export default function ExplorerPro({ ws, userId, draft: initial, onCreate }) {
   const changer = (k, v) => { setPage(0); setFiltres((f) => ({ ...f, [k]: v })); };
   const basculer = (c) => setFavoris((prev) => {
     const deja = prev.some((x) => x.domaine === c.domaine);
-    const garde = { domaine: c.domaine, nom: c.nom, categorie: c.categorie, pays: c.pays, fait: c.fait, revenu_30j: c.revenu_30j, croissance_30j: c.croissance_30j, g: c.g ?? null, verifie: c.verifie !== false, vignette: c.vignette, verifie_at: c.verifie_at };
+    const garde = { domaine: c.domaine, nom: c.nom, categorie: c.categorie, pays: c.pays, fait: c.fait, revenu_30j: c.revenu_30j, croissance_30j: c.croissance_30j, montant_affiche: c.montant_affiche, preuve: c.preuve, date_chiffre: c.date_chiffre, source: c.source ?? c.source_url, g: null, verifie: c.verifie !== false, vignette: c.vignette, verifie_at: c.verifie_at };
     const next = deja ? prev.filter((x) => x.domaine !== c.domaine) : [garde, ...prev].slice(0, 60);
     try { localStorage.setItem(cle, JSON.stringify(next)); } catch { /* stockage indisponible */ }
     return next;
@@ -243,7 +223,7 @@ export default function ExplorerPro({ ws, userId, draft: initial, onCreate }) {
     if (busy) return; setErreur("");
     const carte = { ...c, g: croissance(c), verifie_at: c.verifie_at || new Date().toISOString(), revenu_30j: Number(c.revenu_30j) || 0 };
     const projet = preparerProjet({ ...draft, intent: draft.intent || "idee" }, carte);
-    if (projet.inspiration?.domaine !== c.domaine) { setErreur("Ce SaaS n’a pas de revenus vérifiés : choisis-en un avec le badge « Revenus vérifiés » pour lancer ta version."); setFiche(null); return; }
+    if (projet.inspiration?.domaine !== c.domaine) { setErreur("Ce SaaS n’est plus au catalogue : choisis-en un autre pour lancer ta version."); setFiche(null); return; }
     setBusy(true); onCreate(projet, "projet");
   };
   const cartes = useMemo(() => tab === "catalogue" ? (Array.isArray(res?.cartes) ? res.cartes.filter((c) => !c.verrouille) : []) : tab === "tendances" ? tendances?.cartes ?? [] : favoris, [tab, res, tendances, favoris]);
@@ -258,19 +238,18 @@ export default function ExplorerPro({ ws, userId, draft: initial, onCreate }) {
     <QuotaBingoo workspaceId={ws.id} fields={["fiches", "rapports", "publicites"]}/>
     {tab === "catalogue" && <div className="flex flex-wrap gap-2">
       <select aria-label="Secteur" className={select} value={filtres.categorie} onChange={(e) => changer("categorie", e.target.value)}><option value="">Tous les secteurs</option>{categories.map((x) => <option key={x} value={x}>{x}</option>)}</select>
-      <select aria-label="Encaissements sur 30 jours" className={select} value={filtres.revenu} onChange={(e) => changer("revenu", e.target.value)}>{REVENUS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+      <select aria-label="Taille des revenus" className={select} value={filtres.revenu} onChange={(e) => changer("revenu", e.target.value)}>{REVENUS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
       <select aria-label="Pays" className={select} value={filtres.pays} onChange={(e) => changer("pays", e.target.value)}>{PAYS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-      <select aria-label="Ancienneté" className={select} value={filtres.anciennete} onChange={(e) => changer("anciennete", e.target.value)}>{ANCIENNETE.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
       {(filtres.q || filtres.categorie || filtres.pays || filtres.revenu || filtres.verifies || filtres.anciennete) && <button className={outline} onClick={() => { setQuery(""); setPage(0); setFiltres({ q: "", categorie: "", pays: "", revenu: "", verifies: "", anciennete: "" }); }}>Effacer les filtres</button>}
     </div>}
     {erreur && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{erreur}</p>}
-    {tab === "catalogue" && res && !res.erreur && <p className="text-sm text-[#52647B]"><strong className="text-[#10243E]">{montant(total)}</strong> résultat{total > 1 ? "s" : ""}{filtres.q ? ` pour « ${filtres.q} »` : ""} · les revenus vérifiés d’abord</p>
-    }{tab === "catalogue" && res && !res.erreur && <label className="flex items-center gap-2 text-sm text-[#26476F]"><input type="checkbox" checked={!!filtres.verifies || !!filtres.revenu} disabled={!!filtres.revenu} onChange={(e) => changer("verifies", e.target.checked ? "1" : "")}/> Seulement les revenus vérifiés</label>}
+    {tab === "catalogue" && res && !res.erreur && <p className="text-sm text-[#52647B]"><strong className="text-[#10243E]">{montant(total)}</strong> résultat{total > 1 ? "s" : ""}{filtres.q ? ` pour « ${filtres.q} »` : ""} · ceux que Bingoo livre en entier d’abord</p>
+    }
     </div>
     {res?.erreur && tab === "catalogue" && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{res.erreur}</p>}
-    {tendances?.erreur && tab === "tendances" && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">Tendances indisponibles pour le moment. <button className="underline" onClick={() => setTendances(null)}>Réessayer</button></p>}
+    {tendances?.erreur && tab === "tendances" && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">Suggestions indisponibles pour le moment. <button className="underline" onClick={() => setTendances(null)}>Réessayer</button></p>}
     {tab === "pubs" && <section className="space-y-4">
-      <div className="rounded-2xl border border-[#DFE8F3] bg-white p-4 text-sm leading-relaxed text-[#26476F]">Les publicités Meta des SaaS aux revenus vérifiés, <strong>les plus durables d’abord</strong> : une pub qui tourne depuis longtemps rapporte en général plus qu’elle ne coûte, sinon l’annonceur l’aurait coupée. Meta ne publie ni le budget ni les résultats des pubs commerciales. Chaque pub affichée compte dans ton quota du mois.</div>
+      <div className="rounded-2xl border border-[#DFE8F3] bg-white p-4 text-sm leading-relaxed text-[#26476F]">Les publicités Meta des SaaS du catalogue, <strong>les plus durables d’abord</strong> : une pub qui tourne depuis longtemps rapporte en général plus qu’elle ne coûte, sinon l’annonceur l’aurait coupée. Meta ne publie ni le budget ni les résultats des pubs commerciales. Chaque pub affichée compte dans ton quota du mois.</div>
       <div className="flex flex-wrap items-center gap-2"><select aria-label="Secteur des publicités" className={select} value={pubsCat} onChange={(e) => { setPubsPage(0); setPubsCat(e.target.value); }}><option value="">Tous les secteurs</option>{categories.map((x) => <option key={x} value={x}>{x}</option>)}</select>{pubs?.total > 0 && <span className="text-sm text-[#52647B]">{montant(pubs.total)} publicités relevées</span>}</div>
       {pubs === null ? <div role="status" aria-label="Chargement" className={EXPLORER_GRID}>{Array.from({ length: 3 }, (_, i) => <div key={i} className="h-64 animate-pulse rounded-2xl bg-[#E4EBF5]"/>)}</div>
         : pubs.erreur ? <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{pubs.erreur}</p>
@@ -286,8 +265,7 @@ export default function ExplorerPro({ ws, userId, draft: initial, onCreate }) {
       <span className="text-sm text-[#52647B]">Page {page + 1} sur {montant(pages)}</span>
       <button className={outline} disabled={page + 1 >= pages} onClick={() => setPage((p) => p + 1)} aria-label="Page suivante"><ChevronRight size={16}/></button>
     </div>}
-    {tab === "catalogue" && Array.isArray(res?.cartes) && res.cartes.some((c) => c.verrouille) && <p className="flex items-center gap-2 text-xs text-[#52647B]"><Lock size={14}/> Certains SaaS sans revenus vérifiés sont masqués.</p>}
-    <p className="text-xs text-[#52647B]">Les encaissements historiques ne sont ni des bénéfices ni des prévisions. Ouvrir une fiche utilise 1 fiche de ton quota du mois, un rapport 1 rapport (une fiche déjà ouverte ce mois-ci ne recompte pas).</p>
+    <p className="text-xs text-[#52647B]">Chaque chiffre vient d’une source publique, à la date indiquée. Le chiffre d’affaires d’une entreprise n’est ni son bénéfice, ni une prévision pour toi. Ouvrir une fiche utilise 1 fiche de ton quota du mois, un rapport 1 rapport (une fiche déjà ouverte ce mois-ci ne recompte pas).</p>
     {fiche && <Fiche c={fiche} ws={ws} onClose={() => setFiche(null)} onCreer={creer} busy={busy} projet={draft.projectName}/>}
   </section>;
 }

@@ -154,13 +154,6 @@ function valider(raw: any, base: Omit<Conception, "source" | "at">): Omit<Concep
 
 const puces = (a: string[]) => a.map((x) => "- " + x).join("\n");
 
-/** SaaS de la même catégorie qui encaissent plus de 1 000 $ par mois (revenus vérifiés) : la pression concurrentielle du score. */
-export async function concurrentsDe(categorie: unknown): Promise<number> {
-  if (!categorie) return 0;
-  const { count } = await admin.from("explorer_reussites_v2").select("domaine", { count: "exact", head: true }).eq("categorie", String(categorie)).gte("revenu_30j", 1000);
-  return count ?? 0;
-}
-
 /** Score d'opportunité d'un SaaS de l'Explorer, sans IA (avant même de choisir) */
 export async function opportuniteDe(domaine: string) {
   const d = court(domaine, 120).toLowerCase();
@@ -172,7 +165,7 @@ export async function opportuniteDe(domaine: string) {
   const f = fiche as any, r = (dec as any)?.resultat;
   const texte = [f.categorie, f.description, f.fait, r?.resume].filter(Boolean).join(" ");
   const parDefaut = familleParDefaut(texte);
-  return scoreOpportunite({ niveau, fiche: f, famille: parDefaut === "gestion" && DONNEES.test(texte) ? "analyse" : parDefaut, mieux: Array.isArray(r?.plan?.pour_faire_mieux) ? r.plan.pour_faire_mieux : [], concurrents: await concurrentsDe(f.categorie) });
+  return scoreOpportunite({ niveau, fiche: f, famille: parDefaut === "gestion" && DONNEES.test(texte) ? "analyse" : parDefaut, mieux: Array.isArray(r?.plan?.pour_faire_mieux) ? r.plan.pour_faire_mieux : [] });
 }
 
 /** Texte du dossier partagé avec l'IA (ouvrir_dossier) : la conception est déjà validée. */
@@ -289,7 +282,7 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
       if (!valide) console.warn("conception IA refusée (pas de correspondance avec l'original ou modèle type), essai", essai + 1);
     } catch (e) { if (estPanneIA(e)) throw new HttpError(503, MSG_IA_EN_PAUSE); console.warn("conception IA indisponible, repli par règles :", (e as Error)?.message); }
     const choisie = valide ?? base;
-    const opportunite = fiche ? scoreOpportunite({ fiche, famille: choisie.famille, mieux: Array.isArray(r?.plan?.pour_faire_mieux) ? r.plan.pour_faire_mieux : [], concurrents: await concurrentsDe(fiche?.categorie) }) : null;
+    const opportunite = fiche ? scoreOpportunite({ fiche, famille: choisie.famille, mieux: Array.isArray(r?.plan?.pour_faire_mieux) ? r.plan.pour_faire_mieux : [] }) : null;
     const lecture = r?.pages?.length ? { pages: (r.pages as any[]).slice(0, 20).map((x) => ({ url: court(x?.url, 200), role: court(x?.role, 30), apprend: court(x?.apprend, 220) })).filter((x) => x.url), points_faibles: (Array.isArray(r.points_faibles) ? r.points_faibles : []).slice(0, 5).map((x: unknown) => court(x, 200)).filter(Boolean) } : null;
     conception = { ...choisie, ...(lecture ? { lecture } : {}), source: valide ? "ia" : "regles", at: new Date().toISOString(), pour: empreinte, ...(canaux.length ? { canaux_origine: canaux } : {}), ...(opportunite ? { opportunite } : {}) } as Conception;
     const { data: frais, error: lectureErr } = await admin.from("workspaces").select("profile").eq("id", ws.id).single();

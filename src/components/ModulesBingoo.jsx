@@ -4,7 +4,7 @@ import { planV1 } from "../lib/bingooV1Access.js";
 import QuotaBingoo from "./QuotaBingoo";
 
 export const MODULES_BINGOO = [
-  { id: "explorer", label: "Bingoo Explorer", icon: "search", Icon: Compass, to: "/explorer/decouvrir", description: "Découvre les SaaS aux revenus vérifiés et trouve ton prochain business.", actif: true },
+  { id: "explorer", label: "Bingoo Explorer", icon: "search", Icon: Compass, to: "/explorer/decouvrir", description: "Découvre des SaaS aux revenus prouvés et trouve ton prochain business.", actif: true },
   { id: "build", label: "Construire", icon: "rocket", Icon: Rocket, to: "/modules/build", description: "Prépare ton produit, puis construis-le avec ton IA ou laisse Bingoo le construire pour toi.", actif: true },
   { id: "studio", label: "Studio UGC", icon: "video", Icon: Video, to: "/modules/studio", description: "Vidéos UGC pour ton SaaS : scripts plan par plan à tourner, ou joués par un avatar.", actif: true },
   { id: "analytics", label: "Bingoo Analytics", icon: "chart", Icon: BarChart3, to: "/modules/analytics", description: "Suis les visiteurs, les inscriptions, les paiements et le revenu de tes SaaS au même endroit.", actif: true },

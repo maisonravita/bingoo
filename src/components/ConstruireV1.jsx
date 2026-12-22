@@ -300,7 +300,7 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
           <p className="mt-1 max-w-2xl text-[15px] leading-relaxed text-[#D6E6FF]">{dossier.concept}</p>
         </div>
         <div className="flex flex-wrap gap-2 text-[12px]">
-          {dossier.inspiration && <span className="rounded-full bg-white/10 px-3 py-1">Inspiré de {dossier.inspiration.nom} · {fr(dossier.inspiration.revenu_30j)} $ / 30 j</span>}
+          {dossier.inspiration && <span className="rounded-full bg-white/10 px-3 py-1">Inspiré de {dossier.inspiration.nom}{dossier.inspiration.montant ? ` · ${dossier.inspiration.montant}` : ""}</span>}
           {dossier.objectif.clients && <span className="rounded-full bg-white/10 px-3 py-1">Objectif {fr(dossier.objectif.ca)} €/mois</span>}
         </div>
       </div>

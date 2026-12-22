@@ -14,7 +14,7 @@ function carte(l:any){
   if(!nom||!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domaine)||!Number.isFinite(revenu)||revenu<=0||!Number.isFinite(date)||date>Date.now()||horsExplorer(l))return null;
   let vignette=null;
   try {const u=new URL(l.vignette);if(u.protocol==="https:"&&!u.username&&!u.password&&u.href.length<=2000)vignette=u.href;}catch{}
-  return {domaine,nom,revenu_30j:revenu,verifie_at:new Date(date).toISOString(),g:typeof l.g==="number"&&Number.isFinite(l.g)?l.g:null,categorie:court(l.categorie,60),pays:court(l.pays,3),fait:court(l.fait,280),pour_qui:court(l.pour_qui,180),vignette};
+  return {domaine,nom,revenu_30j:revenu,verifie_at:new Date(date).toISOString(),g:typeof l.g==="number"&&Number.isFinite(l.g)?l.g:null,categorie:court(l.categorie,60),pays:court(l.pays,3),fait:court(l.fait,280),pour_qui:court(l.pour_qui,180),vignette,montant_affiche:court(l.montant_affiche,60),preuve:court(l.preuve,20),date_chiffre:court(l.date_chiffre,30),source:court(l.source,500)};
 }
 async function accueil(q:string|null){
  const p={categorie:null,pays:null,anciennete:null,revenu_min:null,q};
@@ -32,48 +32,17 @@ async function limiter(ws:string,kind:string,max:number){
  const reserve=await admin.from("activity").insert({workspace_id:ws,kind,summary:"Recherche onboarding"});
  if(reserve.error)throw new HttpError(503,"Impossible de préparer la recherche.");
 }
-// Tirage côté serveur : la liste complète n'est jamais transmise au navigateur.
-const exclusionTendances=/(onlyfans|nsfw|porn|xxx|adult|escort|erotic|érotique|sexe|\bsex\b|casino|betting|paris sportifs|compagnon|companion|romantasy|girlfriend|soulmate)/i;
-// Seulement ce que Bingoo sait livrer : jugé par l'IA, sinon par les règles du catalogue
+// Seulement ce que Bingoo sait livrer (en entier ou en version simplifiée)
 const livrable=(s:any)=>(s?.constructible_ia??s?.constructible)===true;
+// Cinq SaaS de notre catalogue, tirés au hasard côté serveur.
 async function tendancesAleatoires(){
- const possibles=new Map<string,NonNullable<ReturnType<typeof carte>>>();
- const maintenant=new Date().toISOString();
- const taille=500;
- for(let debut=0;;debut+=taille){
-   const {data,error}=await admin.from("explorer_reussites_v2")
-     .select("domaine,nom,categorie,pays,fait,pour_qui,tags,revenu_30j,croissance_30j,verifie_at")
-     .gte("revenu_30j",500).lte("verifie_at",maintenant).not("croissance_30j","like","-%")
-     .order("domaine").range(debut,debut+taille-1);
-   if(error)throw new HttpError(503,"Tendances indisponibles pour le moment.");
-   for(const l of data??[]){
-     const g=typeof l.croissance_30j==="string"&&/^[+-]?\d+(\.\d+)?%$/.test(l.croissance_30j)?Number(l.croissance_30j.slice(0,-1)):NaN;
-     if(!Number.isFinite(g)||g<10||g>500||exclusionTendances.test([l.nom,l.domaine,l.fait,l.pour_qui,...(l.tags??[])].join(" ")))continue;
-     const c=carte({...l,g});
-     if(c&&!possibles.has(c.domaine))possibles.set(c.domaine,c);
-   }
-   if((data??[]).length<taille)break;
- }
- const candidats=[...possibles.values()];
- // Fisher-Yates : échantillon uniforme, sans doublons.
+ const {data,error}=await admin.from("explorer_reussites_v2").select("domaine,nom,categorie,pays,fait,pour_qui,revenu_30j,verifie_at,montant_affiche,preuve,date_chiffre,source").limit(500);
+ if(error)throw new HttpError(503,"Suggestions indisponibles pour le moment.");
+ const candidats=[...(data??[])];
  for(let i=candidats.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[candidats[i],candidats[j]]=[candidats[j],candidats[i]];}
- const cartes:NonNullable<ReturnType<typeof carte>>[]=[];
- // Enrichir uniquement un petit lot tiré au hasard et écarter les revenus suspects.
- for(let i=0;i<candidats.length&&cartes.length<5;i+=20){
-   const lot=candidats.slice(i,i+20);
-   const {data,error}=await admin.from("saas").select("domaine,revenu_suspect,constructible,constructible_ia,vignette_sombre,image,capture:trustmrr->captures->0->>url").in("domaine",lot.map(c=>c.domaine));
-   if(error)throw new HttpError(503,"Vérification des tendances indisponible.");
-   for(const c of lot){
-     const fiches=(data??[]).filter(s=>s.domaine===c.domaine);
-     if(fiches.some(s=>s.revenu_suspect)||!fiches.some(s=>livrable(s)))continue;
-     const s=fiches[0];
-     const vignette=s?.vignette_sombre?(s.image!==s.capture?s.image:null):(s?.capture??s?.image??null);
-     const finale=carte({...c,vignette});
-     if(finale)cartes.push(finale);
-     if(cartes.length===5)break;
-   }
- }
- return {cartes};
+ const {data:images}=await admin.from("saas").select("domaine,image").in("domaine",candidats.map(c=>c.domaine));
+ const parDomaine=new Map((images??[]).map((s:any)=>[s.domaine,s.image]));
+ return {cartes:candidats.map(c=>carte({...c,vignette:parDomaine.get(c.domaine)})).filter(Boolean).slice(0,5)};
 }
 export async function decouvrir(ws:Workspace,mode:unknown,idee:unknown){
  if(mode!=="tendances"&&mode!=="idee")throw new HttpError(400,"Mode invalide.");
