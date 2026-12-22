@@ -4,7 +4,7 @@ const token=process.env.SUPABASE_ACCESS_TOKEN, ref=process.env.PROJECT_REF;
 if(!token||!ref) { console.log("Catalogue V7 : déploiement ignoré (secret de déploiement absent).");process.exit(0); }
 if(!/^[a-z0-9]{20}$/.test(ref))throw Error("Référence Supabase invalide");
 async function sql(query){
- const r=await fetch(`https://api.supabase.com/v1/projects/${ref}/database/query`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({query})});
+ const r=await fetch(`https://api.supabase.com/v1/projects/${ref}/database/query`,{method:"POST",signal:AbortSignal.timeout(90000),headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({query})});
  if(!r.ok){const message=await r.json().catch(()=>({})); throw Error(`Catalogue V7 : SQL HTTP ${r.status} — ${String(message.message||message.error||"échec").slice(0,400)}`)}
  return r.json();
 }
