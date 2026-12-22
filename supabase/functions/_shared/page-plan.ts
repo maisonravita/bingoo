@@ -3,6 +3,8 @@
 // « Décortiquer »), avec les textes du membre. Une structure de page ne se protège pas ; les textes et le design, si :
 // chaque texte est comparé aux textes du site d'origine et refusé s'il en reprend un passage (6 mots d'affilée).
 import { admin } from "./core.ts";
+// @ts-ignore module JS partagé
+import { coupeAuMot } from "./methode-v2.mjs";
 import { tropProches } from "./anti-reprise.mjs";
 export { empreintes, tropProches } from "./anti-reprise.mjs";
 
@@ -18,7 +20,7 @@ const VERS: Record<string, TypeSection | null> = {
   logos: null, chiffres: null, autre: null, video: null, formulaire: null,
 };
 
-const court = (v: unknown, n: number) => typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, n) : "";
+const court = (v: unknown, n: number) => typeof v === "string" ? coupeAuMot(v, n) : ""; // jamais au milieu d'une phrase (« pour les métiers de »)
 
 /** Le déroulé de la page d'accueil d'origine, traduit en sections que Bingoo sait construire (sans ses textes). */
 export async function structureOrigine(domaine: string) {
@@ -49,7 +51,7 @@ export function nettoyerPage(p: any): { sections: Section[] } | null {
   const liste = Array.isArray(p?.sections) ? p.sections : Array.isArray(p) ? p : [];
   const sections: Section[] = liste.slice(0, 12).filter((s: any) => (TYPES_SECTION as readonly string[]).includes(s?.type)).map((s: any) => ({
     type: s.type, variante: [0, 1, 2].includes(Number(s.variante)) ? Number(s.variante) : 0,
-    ...(court(s.surtitre, 40) ? { surtitre: court(s.surtitre, 40) } : {}),
+    ...(court(s.surtitre, 60) ? { surtitre: court(s.surtitre, 60) } : {}),
     ...(court(s.titre, 110) ? { titre: court(s.titre, 110) } : {}),
     ...(court(s.texte, 420) ? { texte: court(s.texte, 420) } : {}),
     ...(Array.isArray(s.items) && s.items.length ? { items: s.items.slice(0, 8).map((x: any) => ({ titre: court(x?.titre, 70), texte: court(x?.texte, 260) })).filter((x: any) => x.titre || x.texte) } : {}),

@@ -131,7 +131,7 @@ export function conceptionParRegles(d: any, saas: any, r: any = null): Omit<Conc
 function valider(raw: any, base: Omit<Conception, "source" | "at">): Omit<Conception, "source" | "at"> | null {
   if (!raw || typeof raw !== "object") return null;
   const ecrans = (Array.isArray(raw.ecrans) ? raw.ecrans : []).slice(0, 6).map((e: any) => ({ id: slug(court(e?.id || e?.titre, 30)), titre: court(e?.titre, 40), but: court(e?.but, 220) })).filter((e: any) => e.titre && e.but);
-  const donnees = (Array.isArray(raw.donnees) ? raw.donnees : []).slice(0, 5).map((c: any) => ({
+  const donnees = (Array.isArray(raw.donnees) ? raw.donnees : []).slice(0, 8).map((c: any) => ({
     nom: slug(court(c?.nom || c?.label, 30)), label: court(c?.label || c?.nom, 40),
     champs: (Array.isArray(c?.champs) ? c.champs : []).slice(0, 14).map((f: any) => ({ nom: slug(court(f?.nom, 30)), type: TYPES.includes(f?.type) ? f.type : "texte", ...(Array.isArray(f?.valeurs) && f.valeurs.length ? { valeurs: f.valeurs.slice(0, 8).map((v: any) => court(v, 30)).filter(Boolean) } : {}) })).filter((f: any) => f.nom),
   })).filter((c: any) => c.nom && c.champs.length);

@@ -12,6 +12,7 @@ const HTM = "https://esm.sh/htm@3.1.1";
 import { CODE_DEMANDER } from "./demander";
 import { CODE_KIT_FAMILLES } from "./kitFamilles";
 import { CODE_VERIF_GESTES } from "./verifGestes";
+import { COMMUN } from "./composantsPro";
 
 const safe = (o) => JSON.stringify(o).replace(/</g, "\\u003c").replaceAll("\u2028", "\\u2028").replaceAll("\u2029", "\\u2029");
 
@@ -719,10 +720,12 @@ const useMemoire = (cle, defaut) => {
 const horsOutil = () => Promise.reject(new Error("Indisponible dans un outil sans compte"));
 const dbOutil = { list: async () => [], get: async () => null, add: horsOutil, update: horsOutil, remove: horsOutil };
 const ctxOutil = { ...ctx, useMemoire, db: dbOutil, useCollection: mkUseCollection(dbOutil), ia: horsOutil, email: horsOutil, annulerEmail: horsOutil, emailsEnvoyes: horsOutil, lienAgenda: horsOutil, pdf: () => {}, go: () => {} };
+// Composants professionnels fournis aux écrans écrits par l'IA (méthode v2) : une seule copie dans la page, pas une par écran
+const PRO = S.composants === "pro" ? ${JSON.stringify(COMMUN).replace(/</g, "\\u003c")} : "";
 const ECRANS = (S.ecrans ?? []).filter((e) => e.code).map((e) => {
   let Comp;
   try {
-    const f = new Function("ctx", "const {html,h,Fragment,useState,useEffect,useMemo,useRef,useCallback,useMemoire,ui,fmt,db,useCollection,toast,go,Icone,ia,email,annulerEmail,emailsEnvoyes,pdf,lienAgenda,user,params}=ctx;\\n" + e.code + "\\n;return typeof Ecran==='function'?Ecran:null;");
+    const f = new Function("ctx", "const {html,h,Fragment,useState,useEffect,useMemo,useRef,useCallback,useMemoire,ui,fmt,db,useCollection,toast,go,Icone,ia,email,annulerEmail,emailsEnvoyes,pdf,lienAgenda,user,params}=ctx;\\n" + (PRO && !e.modele ? PRO + "\\nreturn (function(){\\n" + e.code + "\\n;return typeof Ecran==='function'?Ecran:null;})();" : e.code) + "\\n;return typeof Ecran==='function'?Ecran:null;");
     Comp = (props) => { const C = useMemo(() => f({ ...(OUTIL ? ctxOutil : e.public ? { ...ctxPublic, ia: e.ia ? iaPublic : refuse } : ctx), user: e.public || OUTIL ? null : props.user, params: props.params }), [props.params]); return C ? h(C, props) : html\`<\${Casse} titre=\${e.titre}/>\`; };
   } catch (err) { console.error(e.id, err); Comp = () => html\`<\${Casse} titre=\${e.titre}/>\`; }
   return { ...e, Comp };
@@ -1013,7 +1016,7 @@ function SiteSections({ onAuth }) {
       return html\`<section class="py-20"><div class="max-w-6xl mx-auto px-5"><div class="text-center"><\${Sur} s=\${s}/><h2 class=\${cls(titreH2, "mt-3")}>\${s.titre}</h2></div><div class=\${cls("mt-12 grid gap-8", xs.length > 3 ? "md:grid-cols-4" : "md:grid-cols-3")}>\${xs.map((x, k) => html\`<div><span class="fh text-5xl font-extrabold text-[var(--c)]/25">\${"0" + (k + 1)}</span><p class="mt-2 font-semibold text-lg">\${x.titre}</p><p class="mt-1 text-slate-500">\${x.texte}</p></div>\`)}</div></div></section>\`;
     }
     if (s.type === "avant_apres") {
-      const xs = items(s);
+      const xs = items(s).filter((x) => x.titre && x.texte && !/^(avant|apr[èe]s)\\b.{0,12}$/i.test(x.titre.trim()));
       if (!xs.length) return null;
       return html\`<section class=\${cls("py-20", v === 2 && "bg-slate-50")}><div class="max-w-5xl mx-auto px-5"><div class=\${v === 1 ? "" : "text-center"}><\${Sur} s=\${s}/><h2 class=\${cls(titreH2, "mt-3")}>\${s.titre}</h2>\${s.texte && html\`<p class="mt-3 text-slate-500 text-lg">\${s.texte}</p>\`}</div>
         <div class="mt-10 grid md:grid-cols-2 gap-4"><div class="rounded-2xl border border-slate-200 bg-white p-6"><p class="text-sm font-semibold uppercase tracking-wide text-slate-400">Avant</p><ul class="mt-4 space-y-3">\${xs.map((x) => html\`<li class="flex gap-2 text-slate-500"><span class="text-rose-500 font-bold">×</span>\${x.titre}</li>\`)}</ul></div>

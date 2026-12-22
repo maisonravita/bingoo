@@ -1,0 +1,41 @@
+// Contrôle d'un écran AVANT de l'enregistrer, sans IA et en quelques millisecondes (22 déc. 2026). Avant, ces défauts n'étaient vus
+// qu'après livraison, par le robot ou par le membre. « bloquant » : l'écran ne marcherait pas ; « finition » : il ferait brouillon.
+export const COMPOSANTS = ["Onglets", "TitreCarte", "Avatar", "Tendance", "Kpi", "Segments", "Pastille", "Menu", "Carte", "Entete", "Recherche", "Pill", "Vide", "Bouton"];
+const FOURNIS = new Set([...COMPOSANTS, "Icone", "Fragment"]);
+export const UI = new Set(["Page", "Card", "Stat", "Badge", "Button", "Input", "Textarea", "Select", "Modal", "Table", "Empty", "Loading", "Tabs", "Bar", "Ligne", "Donut", "Progress", "Calendrier", "Kanban", "Icone", "Creneaux", "Editeur", "Chat", "ConstructeurFormulaire", "Questionnaire", "Vitrine", "EditeurVitrine", "Toile", "Tableau", "Fiches", "Formulaire", "Chrono", "Liste", "Galerie", "Fil", "Anneau", "Classement", "Fichier", "BoutonPayer"]);
+const tous = (re, t) => [...t.matchAll(re)];
+export function controlerEcran(code, ecran, spec) {
+  const c = String(code ?? ""), bloquant = [], finition = [];
+  if (!/function\s+Ecran\s*\(/.test(c)) return { bloquant: ["Il manque function Ecran(props) { … }."], finition };
+  const declares = new Set(tous(/\b(?:function|const|let|class)\s+([A-Z]\w*)/g, c).map((m) => m[1]));
+  for (const m of tous(/\{\s*([^}=]*?)\s*\}\s*=/g, c)) for (const n of m[1].split(",")) { const k = n.split(":").pop().trim(); if (/^[A-Z]\w*$/.test(k)) declares.add(k); }
+  for (const n of new Set(tous(/<\$\{([A-Z]\w*)\}/g, c).map((m) => m[1]))) if (!FOURNIS.has(n) && !declares.has(n)) bloquant.push(`Le composant ${n} n'existe pas : utilise un composant fourni ou définis-le.`);
+  for (const n of new Set(tous(/\bui\.([A-Z]\w*)/g, c).map((m) => m[1]))) if (!UI.has(n)) bloquant.push(`ui.${n} n'existe pas.`);
+  for (const n of COMPOSANTS) if (new RegExp(`\\b(?:const|let|class)\\s+${n}\\b`).test(c)) bloquant.push(`${n} est déjà fourni : ne le redéfinis pas.`);
+  const cols = new Set((spec?.collections ?? []).map((x) => x.nom));
+  const lues = new Set(tous(/\buseCollection\(\s*["'](\w+)["']|\bdb\.(?:list|get|update|remove)\(\s*["'](\w+)["']/g, c).map((m) => m[1] ?? m[2]));
+  const ecrites = new Set(tous(/\bdb\.add\(\s*["'](\w+)["']/g, c).map((m) => m[1]));
+  for (const n of new Set([...lues, ...ecrites, ...tous(/\bcol=(?:\$\{)?["'](\w+)["']/g, c).map((m) => m[1])])) if (!cols.has(n)) bloquant.push(`La collection « ${n} » n'existe pas (collections : ${[...cols].join(", ")}).`);
+  const ids = new Set((spec?.ecrans ?? []).map((e) => e.id));
+  for (const m of tous(/\bgo\(\s*["'](\w+)["']/g, c)) if (!ids.has(m[1])) bloquant.push(`go("${m[1]}") ouvre un écran qui n'existe pas.`);
+  if (ecran?.public) {
+    for (const n of lues) if (cols.has(n) && !(ecran.lecture ?? []).includes(n)) bloquant.push(`Page publique : la collection « ${n} » n'est pas lisible ici (lisibles : ${(ecran.lecture ?? []).join(", ")}).`);
+    for (const n of ecrites) if (n !== ecran.ecriture) bloquant.push(`Page publique : écriture possible seulement dans « ${ecran.ecriture ?? "aucune"} ».`);
+    if (/\bdb\.(update|remove)\(|\.(update|remove)\(/.test(c)) bloquant.push("Page publique : ni update ni remove, seulement db.add.");
+    if (/[^.\w]go\(/.test(c)) bloquant.push("Page publique : pas de go(), tout se passe sur la page.");
+  } else if (!/\$\{Entete\}|\$\{ui\.Page\}/.test(c)) finition.push("Commence l'écran par Entete (titre, phrase, actions).");
+  if (/\balert\s*\(/.test(c)) bloquant.push("Pas de alert : avertir().");
+  if (/onClick=\$\{\(\)\s*=>\s*(?:\{\s*\}|null|undefined|void 0)\s*\}/.test(c)) bloquant.push("Un bouton ne fait rien : chaque bouton agit vraiment.");
+  if (/href=["']#["']/.test(c)) bloquant.push("Un lien ne mène nulle part (href=\"#\").");
+  if (/lorem ipsum|bient[ôo]t disponible|coming soon|à venir prochainement/i.test(c) || /\bTODO\b/.test(c)) bloquant.push("Aucune fonction « bientôt disponible » ni texte de remplissage.");
+  const recherche = /\$\{Recherche\}/.test(c) || /placeholder=(?:\$\{)?["'][^"']*recherch/i.test(c);
+  if (recherche && /\$\{ui\.Table\}/.test(c)) finition.push("Deux recherches l'une sous l'autre : ui.Table a déjà la sienne.");
+  if (/#[0-9a-f]{6}|code couleur|hexad/i.test(tous(/(?:label|placeholder)=(?:\$\{)?["']([^"']+)["']/g, c).map((m) => m[1]).join(" "))) finition.push("Ne demande jamais un code couleur : <input type=\"color\">.");
+  if (/(?:adresse|url|lien)[^"']{0,20}(?:logo|image|photo)/i.test(tous(/label=(?:\$\{)?["']([^"']+)["']/g, c).map((m) => m[1]).join(" | "))) finition.push("Ne demande jamais l'adresse d'une image : ui.Fichier pour l'envoyer.");
+  if (/\bjour\b/.test(c) && /horaire|disponibilit/i.test((ecran?.id ?? "") + (ecran?.titre ?? "")) && !/\.sort\(|Lundi["'\s,]/i.test(c)) finition.push("Range les jours dans l'ordre de la semaine (lundi d'abord).");
+  const couleurs = new Set(tous(/(?:bg|text|border)-\[#([0-9a-fA-F]{3,6})\]/g, c).map((m) => m[1].toLowerCase()));
+  if (couleurs.size > 3) finition.push("Trop de couleurs écrites à la main : bg-[var(--c)], slate et les Pill suffisent.");
+  if (/bg-(?:red|green)-(?:500|600|700)/.test(c)) finition.push("Pas de gros boutons rouges ou verts : Bouton secondaire, et Pill pour les statuts.");
+  if (!ecran?.public && c.length < 900) finition.push("Écran trop pauvre : état vide utile, actions et mise en forme attendus.");
+  return { bloquant: [...new Set(bloquant)], finition: [...new Set(finition)] };
+}

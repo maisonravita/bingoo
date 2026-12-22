@@ -102,18 +102,21 @@ ${liste.map((f) => `- ${f.chemin} (${f.contenu.length} caractères)`).join("\n")
   }
   // Précharge le dossier avec le même outil : un tour IA de moins, sans retirer une donnée.
   const messages: Msg[] = [{ role: "user", content: contenu }];
-  if (!correction && !importId && dossier) {
+  // Méthode v2 : construction neuve d'une conception validée. Offre réécrite par le membre, import ou correction : conversation.
+  const v2 = !correction && !importId && !!dossier && !String(d.offre ?? "").trim();
+  if (!v2 && !correction && !importId && dossier) {
     const resultat = await appelerConstruire(ws.id,"ouvrir_dossier",{dossier_id:dossier});
     const outilId = "toolu_bingoo_dossier_initial";
     messages.push({role:"assistant",content:[{type:"tool_use",id:outilId,name:"ouvrir_dossier",input:{dossier_id:dossier}}]}, {role:"user",content:[{type:"tool_result",tool_use_id:outilId,content:JSON.stringify(resultat??null).slice(0,20000)}]});
   }
-  const { data: job, error } = await admin.from("build_v1_jobs").insert({ workspace_id: ws.id, dossier_id: dossier, import_id: importId, messages, etape: importId ? "Lecture de ton projet importé" : correction ? "Correction de ton SaaS" : "Lecture de ta conception" }).select("id").single();
+  const { data: job, error } = await admin.from("build_v1_jobs").insert({ workspace_id: ws.id, dossier_id: dossier, import_id: importId, messages, ...(v2 ? { plan: { methode: 2, nom } } : {}), etape: importId ? "Lecture de ton projet importé" : correction ? "Correction de ton SaaS" : "Lecture de ta conception" }).select("id").single();
   // Deux lancements simultanés (paiement, bureau, minute) : la base n'accepte qu'une construction en cours par espace
   if (error?.code === "23505") { const { data: deja } = await admin.from("build_v1_jobs").select("id").eq("workspace_id", ws.id).eq("statut", "en_cours").maybeSingle(); if (deja) return { id: deja.id, deja: true }; }
   if (importId && job) await admin.from("imports_zip").update({ job_id: job.id }).eq("id", importId);
   if (error) throw new HttpError(500, error.message);
   await admin.from("activity").insert({ workspace_id: ws.id, kind: "build_v1", summary: correction ? `Bingoo corrige « ${nom} »` : `Bingoo construit « ${nom} »` }).then(() => null, () => null);
   // La construction avance dans sa propre tâche, chaque minute : ici, la conception a déjà consommé une partie du temps permis
+  if (v2) await relancerTour();
   return { id: job!.id };
 }
 
@@ -131,9 +134,9 @@ export async function arreterBuild(wsId: string) {
 export async function reprendreEchecs() {
   const { decisionReprise, messagesReprise } = await import("./faisabilite-regles.mjs");
   const avant = new Date(Date.now() - 2 * 60_000).toISOString(), depuis = new Date(Date.now() - 14 * 86_400_000).toISOString();
-  const { data } = await admin.from("build_v1_jobs").select("id, workspace_id, dossier_id, messages, erreur, reprises, reprise_demandee, alerte_at, cree")
+  const { data } = await admin.from("build_v1_jobs").select("id, workspace_id, dossier_id, messages, erreur, reprises, reprise_demandee, alerte_at, cree, plan")
     .eq("statut", "erreur").is("alerte_at", null).lt("maj", avant).gt("cree", depuis).order("maj").limit(3);
-  const { data: demandees } = await admin.from("build_v1_jobs").select("id, workspace_id, dossier_id, messages, erreur, reprises, reprise_demandee, alerte_at, cree").eq("statut", "erreur").eq("reprise_demandee", true).limit(3);
+  const { data: demandees } = await admin.from("build_v1_jobs").select("id, workspace_id, dossier_id, messages, erreur, reprises, reprise_demandee, alerte_at, cree, plan").eq("statut", "erreur").eq("reprise_demandee", true).limit(3);
   const liste = [...new Map([...(demandees ?? []), ...(data ?? [])].map((x) => [x.id, x])).values()];
   if (!liste.length) return 0;
   const { iaDisponible } = await import("./core.ts");
@@ -157,7 +160,7 @@ export async function reprendreEchecs() {
     }
     if (!(await iaDisponible(j.workspace_id))) continue;
     const { data: ok, error } = await admin.from("build_v1_jobs").update({ statut: "en_cours", etape: "Reprise de la construction", tours: 0, erreur: null, verrou: null, alerte_at: null,
-      messages: messagesReprise(j.messages, j.erreur), reprises: (j.reprises ?? 0) + 1, reprise_demandee: false, maj: new Date().toISOString() }).eq("id", j.id).eq("statut", "erreur").select("id").maybeSingle();
+      messages: messagesReprise(j.messages, j.erreur), ...((j as any).plan ? { plan: { ...(j as any).plan, essais: {}, rates: 0 } } : {}), reprises: (j.reprises ?? 0) + 1, reprise_demandee: false, maj: new Date().toISOString() }).eq("id", j.id).eq("statut", "erreur").select("id").maybeSingle();
     if (error || !ok) continue;
     n++;
     // Le lancement automatique (vidéos comprises) repart avec elle
@@ -180,9 +183,22 @@ export async function avancerBuild(id: string | null = null) {
   if (!cand) return { rien: true };
   // Prise du verrou : si une autre exécution vient de le prendre, on s'arrête
   const { data: pris } = await admin.from("build_v1_jobs").update({ verrou: new Date(Date.now() + VERROU_MS).toISOString() })
-    .eq("id", cand.id).eq("statut", "en_cours").or(`verrou.is.null,verrou.lt.${maintenant}`).select("id, workspace_id").maybeSingle();
+    .eq("id", cand.id).eq("statut", "en_cours").or(`verrou.is.null,verrou.lt.${maintenant}`).select("id, workspace_id, plan").maybeSingle();
   if (!pris) return { rien: true };
-  return await aiCtx.run({ ws: pris.workspace_id, feature: "build/v1", live: true }, () => tours(pris.id, pris.workspace_id));
+  return await aiCtx.run({ ws: pris.workspace_id, feature: "build/v1", live: true }, async () => {
+    if ((pris as any).plan?.methode !== 2) return await tours(pris.id, pris.workspace_id);
+    const { toursV2 } = await import("./build-v2.ts");
+    const r = await toursV2(pris.id, pris.workspace_id);
+    if (r.suite) await relancerTour(); // la suite part tout de suite, sans attendre la minute
+    return r;
+  });
+}
+
+/** Un nouveau passage, dans sa propre tâche (la minute planifiée reste le secours). */
+export async function relancerTour() {
+  const { data } = await admin.from("app_secrets").select("value").eq("name", "cron_key").maybeSingle();
+  if (!data?.value) return;
+  await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/r/build-v1-tour`, { method: "POST", headers: { "x-cron-key": String(data.value), "content-type": "application/json" }, body: "{}", signal: AbortSignal.timeout(8000) }).then((x) => x.body?.cancel(), () => null);
 }
 
 async function tours(jobId: string, wsId: string) {

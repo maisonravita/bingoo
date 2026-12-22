@@ -370,7 +370,7 @@ ui.Fiches = ({ col, champs = [], colonnes, rendu, titre = "élément", filtre, i
   if (C.loading) return h(ui.Loading, {});
   return h("div", { class: "space-y-4" },
     h("div", { class: "flex flex-wrap items-center gap-2" },
-      C.rows.length > 5 && h("input", { class: "flex-1 min-w-[180px] rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm", placeholder: "Rechercher…", value: q, onInput: (e) => setQ(e.target.value) }),
+      rendu && C.rows.length > 5 && h("input", { class: "flex-1 min-w-[180px] rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm", placeholder: "Rechercher…", value: q, onInput: (e) => setQ(e.target.value) }),
       h("div", { class: "ml-auto" }, h(ui.Button, { onClick: () => setFiche({ ...initial }) }, "Ajouter : " + titre))),
     rendu
       ? (lignes.length ? h("div", { class: "grid sm:grid-cols-2 lg:grid-cols-3 gap-4" }, lignes.map((r) => h("button", { key: r.id, type: "button", onClick: () => setFiche({ ...r }), class: "text-left rounded-2xl border border-slate-200 bg-white p-4 hover:shadow-md transition" }, rendu(r)))) : h(ui.Empty, { texte: vide || "Rien pour l'instant : ajoutez le premier." }))

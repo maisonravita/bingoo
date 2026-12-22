@@ -1,0 +1,233 @@
+// Construction v2 (22 déc. 2026) : direction artistique d'abord, structure posée par le serveur, écrans écrits en parallèle à partir
+// d'écrans professionnels de la bibliothèque, contrôle avant enregistrement. Mesuré avant : 17 appels à la suite, 1,49 €, 9 min.
+// Les corrections, les imports et « l'offre du membre » gardent la méthode conversationnelle (build-v1.ts).
+// deno-lint-ignore-file no-explicit-any
+import { admin, iaMessages } from "./core.ts";
+import { HttpError } from "./http.ts";
+import { appelerConstruire } from "./mcp-construire.ts";
+import { DOC, DOC_PUBLIC, ICONES } from "./app-build.ts";
+import { FAMILLES } from "./familles.ts";
+import { SPEC as BIBLIOTHEQUE } from "./modeles.ts";
+import { COMMUN } from "./modeles-commun.ts";
+import { alignerCode } from "./contrat-donnees.ts";
+import { nettoyerPage, structureOrigine, textesDePage, textesOrigine, tropProches } from "./page-plan.ts";
+// @ts-ignore module JS partagé
+import { appliquer, candidats, choisir } from "./direction-artistique.mjs";
+// @ts-ignore module JS partagé
+import { controlerEcran } from "./qualite-ecran.mjs";
+// @ts-ignore module JS partagé
+import { socleDuDomaine } from "./modele-proche.mjs";
+// @ts-ignore module JS partagé
+import { cle, codeDe, coupeAuMot, prochaine, retoucher, sansReprise, squelette } from "./methode-v2.mjs";
+
+const EN_PARALLELE = 4;
+const ECHEANCE_MS = 125_000; // tâche serveur coupée vers 150 s
+const DERNIER_DEPART_MS = 70_000; // un écran prend jusqu'à une minute : au-delà, il part au passage suivant
+const VERROU_MS = 3 * 60_000;
+
+const biblio = new Map<string, any>();
+const modele = (m: string) => { if (!biblio.has(m)) { try { biblio.set(m, BIBLIOTHEQUE[m]?.({}) ?? null); } catch { biblio.set(m, null); } } return biblio.get(m); };
+const referenceDe = (id: string) => { const [m, e] = String(id ?? "").split("/"); const x = modele(m)?.ecrans?.find((y: any) => y.id === e); return x ? String(x.code).replace(COMMUN, "").trim() : ""; };
+const catalogueEcrans = () => Object.keys(BIBLIOTHEQUE).flatMap((m) => (modele(m)?.ecrans ?? []).map((e: any) => `${m}/${e.id}${e.public ? " (page publique)" : ""} : ${String(e.but ?? e.titre).slice(0, 110)}`)).join("\n");
+
+const KIT = `${DOC}
+
+COMPOSANTS PROFESSIONNELS BINGOO (déjà fournis, à utiliser en priorité ; ne les redéfinis jamais) :
+- <\${Entete} titre sous>boutons</\${Entete}> : haut de chaque écran privé, une seule fois. Il remplace ui.Page.
+- <\${Carte} titre actions classe>…</\${Carte}> : bloc blanc. <\${TitreCarte} icone titre sous>…</\${TitreCarte}> : titre avec icône dans une carte.
+- <\${Kpi} icone label valeur sous tendance=\${evol(actuel, precedent)}/> : indicateur. evol rend un pourcentage ou null. Jamais une tendance inventée.
+- <\${Bouton} onClick secondaire petit disabled>…</\${Bouton}> : un seul bouton principal par écran, les autres « secondaire ».
+- <\${Pill} ton="vert|orange|rouge|bleu|violet|gris">…</\${Pill}> : tout statut. <\${Avatar} nom/> : initiales d'une personne. <\${Menu} actions=\${[["Modifier", () => …], ["Supprimer", () => …]]}/> : actions d'une ligne.
+- <\${Segments} valeur onChange options=\${[[valeur, libellé]]}/> : filtre court. <\${Onglets} valeur onChange options/> : vues d'un écran. <\${Recherche} valeur onInput placeholder/> : recherche.
+- <\${Vide} icone titre texte action=\${html\`<\${Bouton} …>\`}/> : état vide. ilya(date), jourISO(date), decale(nJours) : aides de date.
+
+EXIGENCES DE FINITION (contrôlées avant enregistrement) :
+- Le produit a SA forme : l'écran principal montre le cœur du métier (planning, pipeline, éditeur, plan de salle…), jamais une simple liste avec un bouton « Ajouter ». ui.Fiches et ui.Table seulement pour des réglages ou un écran secondaire.
+- Hiérarchie nette : ce qui demande une action aujourd'hui en premier, puis le reste. Une rangée de Kpi seulement si elle aide à décider, et quatre au plus.
+- Liste métier : des lignes composées (Avatar, titre, détail, Pill, Menu) plutôt qu'un tableau brut ; sur téléphone tout tient sans défilement horizontal.
+- Une seule recherche par écran. Jours rangés du lundi au dimanche. Une image s'envoie avec ui.Fichier, une couleur se choisit avec <input type="color">.
+- Aucune majuscule d'étiquette, aucun dégradé, aucune emoji décorative. Couleurs : bg-[var(--c)], text-[var(--c)], slate et Pill ; la palette, les polices et les formes sont posées par Bingoo.`;
+
+const CHAMPS = { type: "array", items: { type: "object", properties: { nom: { type: "string" }, type: { type: "string", enum: ["texte", "nombre", "montant", "date", "choix", "booleen", "email", "telephone", "lien", "json"] }, valeurs: { type: "array", items: { type: "string" } } }, required: ["nom", "type"] } };
+const OUTIL_ARCHI = { name: "poser_la_structure", description: "Structure complète du SaaS", input_schema: { type: "object", properties: {
+  ecrans: { type: "array", items: { type: "object", properties: { id: { type: "string" }, titre_menu: { type: "string" }, icone: { type: "string", enum: ICONES }, reference: { type: "string", description: "modele/ecran de la bibliothèque" }, intention: { type: "string" } }, required: ["id", "icone", "reference", "intention"] } },
+  pages_publiques: { type: "array", items: { type: "object", properties: { id: { type: "string" }, lecture: { type: "array", items: { type: "string" } }, ecriture: { type: "string" }, reference: { type: "string" }, intention: { type: "string" } }, required: ["id", "lecture", "reference", "intention"] } },
+  collections: { type: "array", items: { type: "object", properties: { nom: { type: "string" }, label: { type: "string" }, champs: CHAMPS }, required: ["nom", "champs"] } },
+  demo: { type: "object", description: "{ collection: [lignes] }" } }, required: ["ecrans", "pages_publiques", "collections", "demo"] } };
+const OUTIL_VITRINE = { name: "poser_la_direction", description: "Direction artistique et page de vente", input_schema: { type: "object", properties: {
+  direction: { type: "string" }, couleur: { type: "string" }, raison: { type: "string" }, slogan: { type: "string" },
+  sections: { type: "array", items: { type: "object", properties: { type: { type: "string" }, variante: { type: "integer" }, surtitre: { type: "string" }, titre: { type: "string" }, texte: { type: "string" }, bouton: { type: "string" }, items: { type: "array", items: { type: "object", properties: { titre: { type: "string" }, texte: { type: "string" } } } } }, required: ["type", "titre"] } },
+  atouts: { type: "array", items: { type: "object", properties: { titre: { type: "string" }, texte: { type: "string" } } } },
+  faq: { type: "array", items: { type: "object", properties: { q: { type: "string" }, r: { type: "string" } } } } }, required: ["direction", "couleur", "slogan", "sections", "atouts", "faq"] } };
+
+async function parOutil(outil: any, system: string, contenu: string, echeance: number, max_tokens: number) {
+  const r = await iaMessages({ system, tools: [outil], tool_choice: { type: "tool", name: outil.name }, messages: [{ role: "user", content: contenu }], max_tokens }, echeance);
+  const x = (r.content ?? []).find((b: any) => b.type === "tool_use")?.input;
+  if (!x || r.stop_reason === "max_tokens" || r.coupe) throw new Error("Réponse coupée : " + outil.name);
+  return x;
+}
+const texteDe = (r: any) => (r.content ?? []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("");
+const SYSTEME = [{ type: "text", text: "Tu es l'équipe produit de Bingoo : tu écris les écrans d'un SaaS français vendu à de vrais clients.\n\n" + KIT, cache_control: { type: "ephemeral" } }];
+
+/** Étape 1 : direction artistique et structure, en parallèle ; le serveur crée ensuite le SaaS à partir de la conception validée. */
+async function fondations(job: any, wsId: string, c: any, nom: string, domaine: string | null, echeance: number) {
+  const metier = [c.concept, c.clientele, c.qui_paie, ...(c.fonctions_cles ?? [])].join(" ");
+  const univers = candidats(metier, nom), socle = socleDuDomaine(domaine);
+  const origine = domaine ? await structureOrigine(domaine).catch(() => null) : null;
+  const produit = JSON.stringify({ nom, concept: c.concept, clientele: c.clientele, qui_paie: c.qui_paie, formules: c.formules, ecrans: c.ecrans, pages_publiques: c.pages_publiques, donnees: c.donnees, fonctions_cles: c.fonctions_cles, ameliorations: c.ameliorations });
+  const [archi, vitrine] = await Promise.all([
+    parOutil(OUTIL_ARCHI, "Tu es l'architecte produit de Bingoo. Tu complètes une conception validée, sans la changer.",
+      `Conception validée : ${produit}
+
+Bibliothèque d'écrans professionnels de Bingoo :
+${catalogueEcrans()}
+${socle ? `\nLe modèle « ${socle} » est du même métier : prends-y tes références en priorité.\n` : ""}
+Rends :
+- ecrans et pages_publiques : exactement ceux de la conception (mêmes id). reference = l'écran de la bibliothèque dont la composition convient le mieux (deux écrans du SaaS ne partagent pas la même référence). intention = 2 phrases : ce que la personne voit en premier, et l'élément propre à ce métier qui le distingue d'un logiciel générique.
+- pages_publiques : lecture = les collections que le visiteur doit voir (jamais une collection qui contient les coordonnées d'autres clients) ; ecriture = la seule collection où il envoie sa demande.
+- collections : SEULEMENT ce qui manque pour que chaque écran marche vraiment (collection entière, ou champs à ajouter à une collection existante). Tableau vide si rien ne manque. Une réservation a debut (date-heure, type texte), duree (nombre) et statut (choix).
+- demo : 5 à 8 lignes réalistes pour chaque collection principale, 3 à 5 pour les autres, noms français, dates autour du ${new Date().toISOString().slice(0, 10)} (passé et à venir), chaque statut représenté, montants plausibles, mêmes noms d'une collection à l'autre. Pour relier deux collections, mets ref: "x1" sur la ligne visée et "x1" dans le champ qui la désigne.`, echeance, 9000),
+    parOutil(OUTIL_VITRINE, "Tu es le directeur artistique et le rédacteur de Bingoo. Chaque SaaS doit avoir sa personnalité, sans ressembler aux autres.",
+      `Produit : ${JSON.stringify({ nom, concept: c.concept, clientele: c.clientele, formules: c.formules, fonctions_cles: c.fonctions_cles, ameliorations: c.ameliorations })}
+
+Univers possibles (choisis-en UN, celui que cette clientèle reconnaîtrait comme fait pour elle, et une de ses couleurs) :
+${univers.map((d: any) => `- ${d.id} : ${d.nom}, titres ${d.titres}, couleurs ${d.couleurs.join(" ")}, ton ${d.ton}`).join("\n")}
+
+${origine?.sections?.length ? `Déroulé à suivre pour la page de vente (rôle des sections, dans cet ordre) : ${origine.sections.map((s: any) => s.type + (s.n_items ? ` (${s.n_items})` : "")).join(", ")}.` : "Déroulé : 6 à 8 sections choisies pour ce produit, en commençant par hero."}
+Types : hero, probleme, fonctions, etapes, avant_apres, cas_usage, tarifs, faq, cta. variante : 0, 1 ou 2, varie-les.
+- Écris dans le ton de l'univers choisi, en vouvoyant. Phrases concrètes. Titre du hero : 9 mots au plus. surtitre : 4 mots au plus.
+- avant_apres : chaque item est une paire, titre = la situation d'avant, texte = la situation avec le produit. Jamais « Avant » ou « Après » comme texte.
+- Interdits : témoignage, logo client, chiffre ou résultat inventé, promesse de conformité, majuscules d'étiquette, « révolutionnaire », « tout-en-un », « boostez ».
+- atouts : 4 ; faq : 5, réponses vraies d'après la conception.`, echeance, 6000),
+    // Le mode d'emploi est mis en cache pendant ce temps : les écrans, écrits ensemble, le lisent au dixième du prix
+    iaMessages({ system: SYSTEME, messages: [{ role: "user", content: "Prêt ?" }], max_tokens: 1 }, echeance).catch(() => null),
+  ]);
+  const page = nettoyerPage({ sections: vitrine.sections?.[0]?.type === "hero" ? vitrine.sections : [{ type: "hero", titre: vitrine.slogan, texte: c.concept }, ...(vitrine.sections ?? [])] });
+  if (page && domaine) {
+    const proches = tropProches(textesDePage(page), await textesOrigine(domaine));
+    if (proches.length) page.sections = sansReprise(page.sections, proches, { titre: nom, texte: coupeAuMot(c.concept, 300) });
+  }
+  const a = { ...squelette({ conception: c, nom, dossierId: job.dossier_id, archi, vitrine }), page };
+  const cree: any = await appelerConstruire(wsId, "creer_saas", a);
+  // La direction est posée une fois pour toutes sur la coque : aucun écran n'a à s'occuper des couleurs ni des polices
+  const { data: app } = await admin.from("saas_apps").select("brouillon").eq("id", cree.app_id).single();
+  const choix = choisir({ texte: metier, nom, id: vitrine.direction, couleur: vitrine.couleur });
+  await admin.from("saas_apps").update({ brouillon: { ...appliquer(app!.brouillon, choix), composants: "pro", demo_ancre: new Date().toISOString().slice(0, 10) } }).eq("id", cree.app_id);
+  const plan = { methode: 2, direction: choix.direction.id, essais: {}, ecrans: Object.fromEntries([...(archi.ecrans ?? []).map((e: any) => [cle(e.id), e]), ...(archi.pages_publiques ?? []).map((e: any) => ["pub_" + cle(e.id).replace(/^pub_/, ""), e])].map(([k, e]: any) => [k, { reference: String(e.reference ?? ""), intention: String(e.intention ?? "").slice(0, 500) }])) };
+  await admin.from("build_v1_jobs").update({ app_id: cree.app_id, plan, etape: "Écriture des écrans", maj: new Date().toISOString() }).eq("id", job.id);
+  return { appId: String(cree.app_id), plan };
+}
+
+function resumeSpec(s: any) {
+  const ex = (n: string) => { const l = s.demo?.[n]?.[0]; return l ? ` ; exemple ${JSON.stringify(l).slice(0, 260)}` : ""; };
+  return `SaaS « ${s.nom} » : ${s.pitch}
+Clientèle : ${s.cible}
+Collections (noms et valeurs EXACTS) :
+${s.collections.map((c: any) => `- ${c.nom} : ${c.champs.map((f: any) => f.nom + " (" + f.type + (f.valeurs ? " : " + f.valeurs.join(" | ") : "") + ")").join(", ")}${ex(c.nom)}`).join("\n")}
+Écrans : ${s.ecrans.map((e: any) => `${e.id}${e.public ? " (public)" : ""} « ${e.titre} » : ${e.but}`).join("\n")}`;
+}
+
+/** Étape 2 : un écran, de l'écriture à l'enregistrement. Rend la liste de ce qui a été corrigé. */
+async function ecrireUn(wsId: string, appId: string, spec: any, plan: any, e: any, echeance: number) {
+  const p = plan.ecrans?.[e.id] ?? {}, ref = referenceDe(p.reference);
+  const demande = `${resumeSpec(spec)}
+
+ÉCRAN À ÉCRIRE : ${e.id} « ${e.titre} »
+But : ${e.but}
+${p.intention ? `Intention : ${p.intention}\n` : ""}${e.public ? DOC_PUBLIC(e) : `\n${FAMILLES[spec.famille]?.guide ?? ""}`}
+${ref ? `\nÉCRAN DE RÉFÉRENCE (bibliothèque Bingoo) : garde son niveau de finition, sa composition et ses gestes ; adapte-les à CE produit, à ses données et à son vocabulaire. Ne garde aucun champ, aucun mot ni aucun écran qui n'existe pas ici.\n\`\`\`js\n${ref}\n\`\`\`` : ""}
+
+Réponds avec le code seul, dans un bloc \`\`\`js.`;
+  const messages: any[] = [{ role: "user", content: demande }];
+  const ecrire = async (m: any[], max = 9000) => { const r = await iaMessages({ system: SYSTEME, messages: m, max_tokens: max }, echeance); if (r.stop_reason === "max_tokens" || r.coupe) throw new Error("coupe"); return texteDe(r); };
+  const controler = (code: string) => {
+    if (/\bfetch\s*\(|localStorage|window\.parent|document\.cookie|\beval\s*\(/.test(code)) return { bloquant: ["Interdit : fetch, localStorage, window.parent, document.cookie, eval."], finition: [] };
+    let syntaxe: string | null = null;
+    try { new Function("ctx", code); } catch (x) { if (x instanceof SyntaxError) syntaxe = x.message; }
+    if (syntaxe) return { bloquant: ["Erreur de syntaxe : " + syntaxe], finition: [] };
+    const ct = alignerCode(code, spec), q = controlerEcran(ct.code, e, spec);
+    return { bloquant: q.bloquant, finition: [...q.finition, ...ct.alertes] };
+  };
+  let code = codeDe(await ecrire(messages)), q = controler(code), corrige: string[] = [];
+  const defauts = [...q.bloquant, ...q.finition];
+  if (defauts.length) {
+    corrige = defauts;
+    const rep = await ecrire([...messages, { role: "assistant", content: "```js\n" + code + "\n```" }, { role: "user", content: `Contrôle avant enregistrement :\n- ${defauts.join("\n- ")}\n\nCorrige seulement cela. Réponds en JSON : [{"cherche": "extrait exact et unique du code", "remplace": "nouveau texte"}], sans rien d'autre.` }], 4000).catch(() => "");
+    let r: unknown = null; try { r = JSON.parse(rep.slice(rep.indexOf("["), rep.lastIndexOf("]") + 1)); } catch { /* retouche illisible */ }
+    const essai = retoucher(code, r);
+    if (essai) { const q2 = controler(essai); if (q2.bloquant.length <= q.bloquant.length && q2.bloquant.length + q2.finition.length <= defauts.length) { code = essai; q = q2; } }
+    if (q.bloquant.length) throw new Error(q.bloquant.join(" ").slice(0, 300)); // réécrit au prochain essai, jamais enregistré cassé
+  }
+  await appelerConstruire(wsId, "ecrire_ecran", { app_id: appId, ecran_id: e.id, code });
+  return corrige;
+}
+
+/** Fait avancer une construction v2 d'un passage. Tout l'état est en base : une coupure ne perd que l'écran en cours. */
+export async function toursV2(jobId: string, wsId: string): Promise<{ fini?: boolean; suite?: boolean; pause?: string }> {
+  const debut = Date.now(), echeance = debut + ECHEANCE_MS;
+  const { data: job } = await admin.from("build_v1_jobs").select("id, statut, app_id, dossier_id, plan, journal, tours").eq("id", jobId).single();
+  if (!job || job.statut !== "en_cours") return { fini: true };
+  const journal: any[] = [...(job.journal ?? [])];
+  let plan: any = job.plan ?? { methode: 2 }, appId = job.app_id as string | null;
+  const noter = (x: any) => { journal.push({ t: Date.now(), ...x }); };
+  const garder = (x: any = {}) => admin.from("build_v1_jobs").update({ journal: journal.slice(-200), plan, tours: (job.tours ?? 0) + 1, verrou: null, maj: new Date().toISOString(), ...x }).eq("id", jobId).eq("statut", "en_cours");
+  const enPause = async (e: unknown) => {
+    const msg = (e as Error)?.message ?? String(e);
+    const { estPauseIA, MSG_PLAFOND_IA } = await import("./plafond-ia.mjs");
+    const credit = (e instanceof HttpError && e.status === 402) || estPauseIA(msg);
+    const erreur = msg === MSG_PLAFOND_IA ? "Construction en pause : le budget IA du jour de Bingoo est atteint. Ton projet est conservé et reprend tout seul." : credit ? "Construction en pause : le crédit ou le quota IA est indisponible. Ton projet est conservé." : "Construction en pause temporaire : Bingoo réessaiera automatiquement.";
+    await garder({ erreur, verrou: new Date(Date.now() + (credit ? 30 : 2) * 60_000).toISOString() });
+    return { pause: erreur };
+  };
+  const estPause = (e: unknown) => e instanceof HttpError && [402, 429, 502, 503].includes(e.status);
+  const lire = async () => appId ? ((await admin.from("saas_apps").select("brouillon, spec, statut, attente_validation").eq("id", appId).eq("workspace_id", wsId).maybeSingle()).data as any) : null;
+
+  let app = await lire();
+  if (!app) {
+    const { data: d } = await admin.from("dossiers_projet").select("brouillon, reference, origine").eq("id", job.dossier_id).eq("workspace_id", wsId).maybeSingle();
+    const c = (d as any)?.brouillon?.conception;
+    if (!c) { await garder({ statut: "erreur", erreur: "Conception introuvable." }); return { fini: true }; }
+    await admin.from("build_v1_jobs").update({ etape: "Direction artistique et structure" }).eq("id", jobId);
+    try {
+      const r = await fondations(job, wsId, c, String(plan.nom ?? (d as any).brouillon?.projectName ?? "Mon SaaS").slice(0, 40), (d as any).origine === "explorer" ? String((d as any).reference ?? "") || null : null, echeance);
+      plan = { ...plan, ...r.plan }; appId = r.appId; noter({ outil: "creer_saas", ok: true, ms: Date.now() - debut, direction: plan.direction });
+    } catch (e) {
+      if (estPause(e)) return await enPause(e);
+      plan.rates = (plan.rates ?? 0) + 1; noter({ outil: "creer_saas", ok: false, erreur: String((e as Error)?.message ?? e).slice(0, 200) });
+      await garder(plan.rates >= 3 ? { statut: "erreur", erreur: String((e as Error)?.message ?? e).slice(0, 400) } : {});
+      return plan.rates >= 3 ? { fini: true } : { suite: true };
+    }
+    await admin.from("build_v1_jobs").update({ journal, plan, verrou: new Date(Date.now() + VERROU_MS).toISOString(), maj: new Date().toISOString() }).eq("id", jobId);
+    app = await lire();
+  }
+  const spec = app.brouillon ?? app.spec;
+  let suite = prochaine(plan, spec), pause: unknown = null;
+  if (suite.faire === "ecrans") {
+    const file = [...suite.ecrans], total = spec.ecrans.length;
+    let faits = total - file.length;
+    const ouvrier = async () => {
+      while (file.length && !pause && Date.now() - debut < DERNIER_DEPART_MS) {
+        const e = file.shift(), t0 = Date.now();
+        try {
+          const corrige = await ecrireUn(wsId, appId!, spec, plan, e, echeance);
+          faits++; noter({ outil: "ecrire_ecran", ecran: e.id, ok: true, ms: Date.now() - t0, ...(corrige.length ? { corrige } : {}) });
+        } catch (x) {
+          if (estPause(x)) { pause = x; return; }
+          plan.essais = { ...(plan.essais ?? {}), [e.id]: (plan.essais?.[e.id] ?? 0) + 1 };
+          noter({ outil: "ecrire_ecran", ecran: e.id, ok: false, ms: Date.now() - t0, erreur: String((x as Error)?.message ?? x).slice(0, 200) });
+        }
+        await admin.from("build_v1_jobs").update({ etape: `Écriture des écrans (${faits}/${total})`, journal, plan, maj: new Date().toISOString() }).eq("id", jobId).eq("statut", "en_cours");
+      }
+    };
+    await Promise.all(Array.from({ length: EN_PARALLELE }, ouvrier));
+    if (pause) return await enPause(pause);
+    app = await lire(); suite = prochaine(plan, app.brouillon ?? app.spec);
+  }
+  if (suite.faire === "fini") {
+    await garder({ statut: "fini", etape: app.attente_validation ? "Construit : à vérifier puis publier" : "En ligne", erreur: null });
+    return { fini: true };
+  }
+  if (suite.faire === "echec") { await garder({ statut: "erreur", erreur: "Écran à reprendre : " + suite.ecrans.join(", ") }); return { fini: true }; }
+  await garder({ erreur: null });
+  return { suite: true };
+}
