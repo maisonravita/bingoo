@@ -602,6 +602,8 @@ export function BureauApercuV1(){
   const construction=constructionOuverte(draft,planV1(ws))&&!!(draft.inspiration||draft.idea);
   // Mon bureau est le centre : on y arrive toujours, et il dit quelle est LA prochaine action
   const [moduleId,setModuleId]=useState(null), [cibleBuild,setCibleBuild]=useState(null);
+  // Téléphone : l'onglet ouvert reste visible dans le menu qui défile
+  useEffect(()=>{document.querySelector('.v7-onboarding [aria-current="page"], nav [aria-current="page"]')?.scrollIntoView?.({inline:"center",block:"nearest"});},[moduleId]);
   const allerA=(c)=>{if(!c)return;if(c.module==="offres"){setReprendre("offres");return;}setCibleBuild(c.module==="build"?{...c,t:Date.now()}:null);setModuleId(c.module);};
   const regime=planV1(ws), abonne=regime==="pro"||regime==="build";
   const offreBureau=ws?.plan==="bingoo_premium"?"Bingoo Premium":regime==="pro"?"Bingoo Pro":regime==="build"?"Bingoo Build":"Bingoo Gratuit";

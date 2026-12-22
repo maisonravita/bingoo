@@ -531,7 +531,10 @@
 .v1-intelligence li::before{content:"";position:absolute;left:0;top:.62em;width:5px;height:5px;border-radius:50%;background:#9cc3ff}
 @media(max-width:760px){
  .v1-etapes{gap:5px}
- .v1-etapes li{font-size:11px}
+ .v1-etapes{padding-bottom:26px;position:relative}
+ .v1-etapes li{font-size:14px;gap:0}
+ .v1-etapes li>span:last-child{position:absolute;left:0;bottom:0;white-space:nowrap}
+ .v1-etapes li:not(.actuelle)>span:last-child{width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
  .v1-action{padding:15px}
  .v1-action h3{font-size:18px}
 }
