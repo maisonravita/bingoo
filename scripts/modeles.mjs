@@ -13,6 +13,9 @@ for (const m of fs.readdirSync(racine)) {
   out[m] = Object.fromEntries(fs.readdirSync(dir).filter((f) => f.endsWith(".js") && !f.startsWith("_")).map((f) => [f.replace(/\.js$/, ""), commun + fs.readFileSync(path.join(dir, f), "utf8")]));
 }
 fs.writeFileSync(new URL("../supabase/functions/_shared/modeles-code.ts", import.meta.url).pathname, `// Généré par scripts/modeles.mjs : ne pas modifier à la main (modifier modeles/<modele>/*.js puis relancer le script)\nexport const MODELES_CODE: Record<string, Record<string, string>> = ${JSON.stringify(out)};\n`);
-fs.writeFileSync(new URL("../supabase/functions/_shared/modeles-commun.ts", import.meta.url).pathname, "// Généré par scripts/modeles.mjs (modeles/_commun.js) : composants professionnels donnés aux écrans écrits par l'IA\nexport const COMMUN = " + JSON.stringify(global) + ";\n");
-fs.writeFileSync(new URL("../src/lib/composantsPro.js", import.meta.url).pathname, "// Généré par scripts/modeles.mjs (modeles/_commun.js) : composants professionnels donnés aux écrans écrits par l'IA\nexport const COMMUN = " + JSON.stringify(global) + ";\n");
+// Le moteur Build v2 dispose de ses propres primitives : les anciens modèles gardent
+// leur rendu historique tandis que les nouveaux SaaS bénéficient des améliorations.
+const pro = fs.readFileSync(path.join(racine, "_pro.js"), "utf8") + "\n";
+fs.writeFileSync(new URL("../supabase/functions/_shared/modeles-commun.ts", import.meta.url).pathname, "// Généré par scripts/modeles.mjs (modeles/_pro.js) : composants professionnels donnés aux écrans écrits par l'IA\nexport const COMMUN = " + JSON.stringify(pro) + ";\n");
+fs.writeFileSync(new URL("../src/lib/composantsPro.js", import.meta.url).pathname, "// Généré par scripts/modeles.mjs (modeles/_pro.js) : composants professionnels donnés aux écrans écrits par l'IA\nexport const COMMUN = " + JSON.stringify(pro) + ";\n");
 console.log(Object.entries(out).map(([k, v]) => `${k}: ${Object.keys(v).length} écrans`).join(", "));
