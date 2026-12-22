@@ -14,7 +14,7 @@ const primary = "inline-flex min-h-10 items-center justify-center gap-2 rounded-
 const outline = "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[#D7E2EE] bg-white px-4 py-2.5 text-sm font-semibold text-[#163252] hover:bg-[#EEF5FF] disabled:opacity-50";
 export const EXPLORER_GRID = "grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4";
 
-export function ExplorerHeader({ tab, onTab, query, onQuery, onSearch, locked=false, onOffers, goal, category, count, onglets=true, countLabel="SaaS et applications au catalogue" }) {
+export function ExplorerHeader({ tab, onTab, query, onQuery, onSearch, locked=false, onOffers, goal, category, count, onglets=true, countLabel="SaaS au catalogue" }) {
   return <header className="space-y-5">
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div><h1 className="text-[30px] font-extrabold leading-tight tracking-tight text-[#0B1B33] sm:text-[40px]">Bingoo Explorer</h1><p className="mt-1 text-[15px] text-[#52647B]">Trouve ton prochain business.</p></div>
