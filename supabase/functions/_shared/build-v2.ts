@@ -35,7 +35,7 @@ const catalogueEcrans = () => Object.keys(BIBLIOTHEQUE).flatMap((m) => (modele(m
 const KIT = `${DOC}
 
 COMPOSANTS PROFESSIONNELS BINGOO (déjà fournis, à utiliser en priorité ; ne les redéfinis jamais) :
-- <\${Entete} titre sous>boutons</\${Entete}> : haut de chaque écran privé, une seule fois. Il remplace ui.Page.
+- <\${Entete} titre sous>boutons</\${Entete}> : haut de chaque écran privé, une seule fois : seulement les boutons entre ses balises, la page vient APRÈS, pas dedans. Il remplace ui.Page.
 - <\${Carte} titre actions classe>…</\${Carte}> : bloc blanc. <\${TitreCarte} icone titre sous>…</\${TitreCarte}> : titre avec icône dans une carte.
 - <\${Kpi} icone label valeur sous tendance=\${evol(actuel, precedent)}/> : indicateur. evol rend un pourcentage ou null. Jamais une tendance inventée.
 - <\${Bouton} onClick secondaire petit disabled>…</\${Bouton}> : un seul bouton principal par écran, les autres « secondaire ».

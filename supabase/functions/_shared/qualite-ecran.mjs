@@ -24,6 +24,8 @@ export function controlerEcran(code, ecran, spec) {
     if (/\bdb\.(update|remove)\(|\.(update|remove)\(/.test(c)) bloquant.push("Page publique : ni update ni remove, seulement db.add.");
     if (/[^.\w]go\(/.test(c)) bloquant.push("Page publique : pas de go(), tout se passe sur la page.");
   } else if (!/\$\{Entete\}|\$\{ui\.Page\}/.test(c)) finition.push("Commence l'écran par Entete (titre, phrase, actions).");
+  // Toute la page glissée dans l'en-tête, sans actions= : elle se tasserait dans la zone des boutons
+  { const m = /<\$\{Entete\}([^>]*(?:=>[^>]*)*)>([\s\S]*?)<\/\$\{Entete\}>/.exec(c); if (m && !/\bactions=/.test(m[0].slice(0, 900)) && /\$\{(?:Kpi|Carte|ui\.Card|ui\.Table|ui\.Kanban|Recherche)\}/.test(m[2])) bloquant.push("La page est à l'intérieur de Entete : ferme Entete après les boutons."); }
   if (/\balert\s*\(/.test(c)) bloquant.push("Pas de alert : avertir().");
   if (/onClick=\$\{\(\)\s*=>\s*(?:\{\s*\}|null|undefined|void 0)\s*\}/.test(c)) bloquant.push("Un bouton ne fait rien : chaque bouton agit vraiment.");
   if (/\bemail\(\{[^}]*texte:[^}]*(?:,|:)\s*(?:\\n)+["'`]/.test(c)) bloquant.push("Un e-mail partirait vide : ouvre une fenêtre avec objet et message à relire avant l'envoi.");
