@@ -103,7 +103,9 @@ ${liste.map((f) => `- ${f.chemin} (${f.contenu.length} caractères)`).join("\n")
   // Précharge le dossier avec le même outil : un tour IA de moins, sans retirer une donnée.
   const messages: Msg[] = [{ role: "user", content: contenu }];
   // Méthode v2 : construction neuve d'une conception validée. Offre réécrite par le membre, import ou correction : conversation.
-  const v2 = !correction && !importId && !!dossier && !String(d.offre ?? "").trim();
+  // Interrupteur (app_secrets.build_methode = "2") : coupée par défaut, on revient à la méthode conversationnelle sans redéployer.
+  const { data: methode } = await admin.from("app_secrets").select("value").eq("name", "build_methode").maybeSingle();
+  const v2 = methode?.value === "2" && !correction && !importId && !!dossier && !String(d.offre ?? "").trim();
   if (!v2 && !correction && !importId && dossier) {
     const resultat = await appelerConstruire(ws.id,"ouvrir_dossier",{dossier_id:dossier});
     const outilId = "toolu_bingoo_dossier_initial";
