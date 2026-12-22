@@ -713,8 +713,7 @@ const go = (id, params) => { if (B.verif) VAPPELS.autre++; return nav(id, params
 // IA intégrée : ia("Résume ce texte", { texte }) → texte ; { json: true } → objet
 // E-mails aux clients de l'utilisateur : tout de suite, ou à une date (quand), éventuellement répétés (repeter : jour, semaine, mois)
 // Un e-mail vide ou à trous ne part jamais tel quel : la personne relit et complète son message avant l'envoi
-// (« Bonjour Marie, votre rendez-vous est confirmé » sur une seule ligne n'est pas vide : seule la formule d'appel est retirée)
-const mailVide = (m) => String(m?.texte ?? "").trim().replace(/^bonjour[^\\n,!:.]*[,!:.]?/i, "").replace(/cordialement[\\s\\S]*$/i, "").trim().length < 20;
+const mailVide = (m) => String(m?.texte ?? "").trim().replace(/^bonjour(?:[^\\n,!:]{0,40}(?:[,!:]|(?=\\n|$)))?/i, "").replace(/cordialement[\\s\\S]*$/i, "").trim().length < 20;
 // Un refus du serveur que l'écran a oublié de traiter est toujours dit à la personne (avant : le bouton semblait ne rien faire)
 addEventListener("unhandledrejection", (e) => { if (e.reason?.message === "Envoi annulé") e.preventDefault(); else if (e.reason?.serveur) { e.preventDefault(); bus.emit("toast", { msg: e.reason.message, type: "bad", id: Math.random() }); } });
 const relire = (m) => new Promise((ok) => bus.emit("relire-mail", { m, ok }));
