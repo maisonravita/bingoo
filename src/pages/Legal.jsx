@@ -63,7 +63,7 @@ export function Opposition() {
 }
 
 const editor = () => isPerson ? `${L.company}, personne physique, ${L.address}` : `${L.company}${L.form ? `, ${L.form}` : ""}${L.capital ? ` au capital de ${L.capital}` : ""}, dont le siège est situé ${L.address}${L.rcs ? `, immatriculée au RCS de ${L.rcs}` : ""}, SIRET ${L.siret}${L.vat ? `, TVA intracommunautaire ${L.vat}` : ""}`;
-const UPDATED = "13 décembre 2026";
+const UPDATED = "22 décembre 2026";
 const contact = () => L.contact_email || L.privacy_email;
 
 export function MentionsLegales() {
