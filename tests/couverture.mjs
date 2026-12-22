@@ -14,4 +14,5 @@ assert.ok(usages('const a = useCollection("x"), b = useCollection("y"); const c 
 const p = promessesTenues(spec); assert.equal(p.retires.length, 3); assert.equal(p.spec.page.sections[0].texte, "Simple."); assert.deepEqual(p.spec.formules[0].inclus, ["Jusqu'à 300 candidats"]);
 assert.ok(controlerEcran('function Ecran(){ email({ a: m.email, sujet: "Votre candidature", texte: "Bonjour " + m.nom + ",\\n\\n" }); return html`<${Entete}/>` }', { id: "a" }, spec).bloquant.some((x) => /vide/.test(x)));
 const rt = fs.readFileSync("supabase/functions/_shared/app-runtime.ts", "utf8"); assert.ok(/if \(chJeton && !parLien && !drapeau\) return/.test(rt) && /q\.eq\(`data->>\$\{chJeton\}`, jeton\)/.test(rt), "lien privé : le tri est fait par le serveur");
+assert.ok(/coeurAilleurs/.test(fs.readFileSync("supabase/functions/_shared/fidelite.ts", "utf8")));
 console.log("couverture : ok");

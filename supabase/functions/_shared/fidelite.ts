@@ -52,7 +52,10 @@ export function fidelite(spec: any, FAMILLES: any): Record<string, string> {
   const ecrans = (spec.ecrans ?? []).filter((e: any) => !e.public && e.code), out: Record<string, string> = {};
   const ref = spec.nature?.espace_principal ? ` L'espace principal du produit d'origine : ${spec.nature.espace_principal}.` : "";
   const premier = ecrans[0];
-  if (premier && !["gestion", "analyse"].includes(f)) {
+  // Méthode v2 : la composition vient de la conception validée. Un tableau de bord en accueil est légitime quand l'espace principal du
+  // métier (pipeline, agenda, éditeur…) a son propre écran juste après ; le faire réécrire dégradait un bon écran (Kelvo, 22 déc. 2026).
+  const coeurAilleurs = spec.composants === "pro" && ecrans.slice(1).some((e: any) => /ui\.(?:Kanban|Calendrier|Tableau|Editeur|Toile|Chat|Creneaux)\b|draggable|onDrop/.test(e.code));
+  if (premier && !["gestion", "analyse"].includes(f) && !coeurAilleurs) {
     const stats = (premier.code.match(/ui\.Stat\b/g) ?? []).length;
     if (/tableau de bord/i.test(premier.titre ?? "") || /ui\.Table\b/.test(premier.code) || stats >= 3)
       out[premier.id] = `Fidélité : cet écran d'accueil ressemble à un logiciel de gestion (tableau ou rangée d'indicateurs). Pour un logiciel de la famille « ${F.label} », le premier écran est : ${F.accueil}.${ref} Réécris-le comme cet espace principal, sans ui.Table ni rangée de ui.Stat, et change son titre s'il dit « Tableau de bord ».`;
@@ -76,7 +79,10 @@ export function consigneFidelite(spec: any, e: any, FAMILLES: any): string {
   const cal = ecranCalendrier(spec);
   if (cal && cal !== e.id) out.push(`N'utilise PAS ui.Calendrier : le calendrier du logiciel est sur l'écran « ${prives.find((x: any) => x.id === cal)?.titre} », et nulle part ailleurs.`);
   if (!F) return out.length ? `\n\nEXIGENCES VÉRIFIÉES AUTOMATIQUEMENT (un écran qui ne les respecte pas est refusé) :\n- ${out.join("\n- ")}` : "";
-  if (premier && !["gestion", "analyse"].includes(f)) {
+  // Méthode v2 : la composition vient de la conception validée. Un tableau de bord en accueil est légitime quand l'espace principal du
+  // métier (pipeline, agenda, éditeur…) a son propre écran juste après ; le faire réécrire dégradait un bon écran (Kelvo, 22 déc. 2026).
+  const coeurAilleurs = spec.composants === "pro" && ecrans.slice(1).some((e: any) => /ui\.(?:Kanban|Calendrier|Tableau|Editeur|Toile|Chat|Creneaux)\b|draggable|onDrop/.test(e.code));
+  if (premier && !["gestion", "analyse"].includes(f) && !coeurAilleurs) {
     out.push(`C'est l'ÉCRAN D'ACCUEIL d'un logiciel de la famille « ${F.label} » : ${F.accueil}. Il ne doit PAS ressembler à un logiciel de gestion : pas de ui.Table, au plus 2 ui.Stat, pas de titre « Tableau de bord ».`);
     const sig = SIGNATURE[f]; if (sig) out.push(`Il DOIT contenir ${sig[1]}, qui fonctionne vraiment et enregistre ses données.`);
   } else if (!["gestion", "analyse", "crm", "reservation"].includes(f)) out.push(`N'utilise pas ui.Table : ce n'est pas un logiciel de gestion (famille « ${F.label} »).`);
