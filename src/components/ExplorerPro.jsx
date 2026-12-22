@@ -5,6 +5,7 @@ import { copierEtOuvrir, demandeAdapterPub, joursDiffusion } from "../lib/presse
 import CompanyLogo from "./CompanyLogo";
 import QuotaBingoo, { actualiserQuotas } from "./QuotaBingoo";
 import BibliothequesPubs from "./BibliothequesPubs.jsx";
+import { Niveau, useNiveau } from "./Niveau.jsx";
 import ScoreOpportunite from "./ScoreOpportunite.jsx";
 import { REVENUS, paramsRevenu } from "../lib/filtresExplorer.js";
 import { ExplorerHeader, EXPLORER_GRID } from "./ExplorerWorkspace";
@@ -38,15 +39,16 @@ function Revenu({ c }) {
   return <div className="rounded-xl bg-[#F0F6FE] p-3"><div className="flex flex-wrap items-end justify-between gap-2"><div><p className="text-xs text-[#52647B]">Encaissements sur 30 jours</p><p className="mt-1 text-2xl font-extrabold tracking-tight text-[#10243E]">{montant(c.revenu_30j)} $</p></div>{g !== null && <span className={"rounded-md px-2 py-1 text-xs font-bold " + (g > 0 ? "bg-[#DCFCE7] text-[#15803D]" : g < 0 ? "bg-red-50 text-red-700" : "bg-white text-slate-600")}>{g > 0 ? "+" : ""}{montant(g)} %</span>}</div><p className="mt-2 flex items-center gap-1 text-xs text-[#0E7866]"><ShieldCheck size={14}/> Revenus vérifiés</p></div>;
 }
 function Carte({ c, favori, onFavori, onFiche, onCreer, busy }) {
+  const n = useNiveau(c.domaine), non = n?.niveau === "non_constructible";
   return <article className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#DFE8F3] bg-white shadow-sm">
     <button type="button" onClick={() => onFiche(c)} aria-label={"Voir la fiche de " + c.nom} className="block w-full overflow-hidden text-left"><Vignette c={c}/></button>
     <div className="flex flex-1 flex-col gap-3 p-4">
       <div className="flex items-center gap-2"><CompanyLogo name={c.nom} url={"https://" + c.domaine} className="h-10 w-10 shrink-0 rounded-xl" pad="p-0.5"/><div className="min-w-0 flex-1"><h3 className="truncate text-base font-bold text-[#10243E]">{c.nom}</h3><span className="block truncate text-xs text-[#52647B]">{c.domaine}</span></div>
         <button type="button" title={favori ? "Retirer des favoris" : "Ajouter aux favoris"} aria-pressed={favori} onClick={() => onFavori(c)} className="grid h-9 w-9 place-items-center rounded-lg border border-[#E1E9F3] text-[#1765E8]"><Bookmark size={18} fill={favori ? "currentColor" : "none"}/></button></div>
-      <div className="flex flex-wrap gap-1.5">{[c.categorie, c.pays].filter(Boolean).map((t) => <span key={t} className="rounded-md bg-[#EFF4FB] px-2 py-1 text-xs text-[#426082]">{t}</span>)}</div>
+      <div className="flex flex-wrap gap-1.5">{[c.categorie, c.pays].filter(Boolean).map((t) => <span key={t} className="rounded-md bg-[#EFF4FB] px-2 py-1 text-xs text-[#426082]">{t}</span>)}<Niveau n={n}/></div>
       <Revenu c={c}/>
       {c.fait && <p className="line-clamp-3 text-sm leading-relaxed text-[#52647B]"><Texte t={c.fait}/></p>}
-      <div className="mt-auto grid gap-2 pt-2">{c.verifie !== false ? <button type="button" onClick={() => onCreer(c)} disabled={busy} className={primary}>Créer le mien <ArrowRight size={16}/></button> : <p className="rounded-xl bg-[#F4F6FA] px-3 py-2 text-center text-xs text-[#52647B]">« Créer le mien » : réservé aux revenus vérifiés</p>}<button type="button" onClick={() => onFiche(c)} className={outline}>Voir la fiche</button></div>
+      <div className="mt-auto grid gap-2 pt-2">{non ? <p className="rounded-xl bg-[#F4F6FA] px-3 py-2 text-center text-xs text-[#52647B]">À étudier : Bingoo ne sait pas en livrer une bonne version</p> : c.verifie !== false ? <button type="button" onClick={() => onCreer(c)} disabled={busy} className={primary}>Créer le mien <ArrowRight size={16}/></button> : <p className="rounded-xl bg-[#F4F6FA] px-3 py-2 text-center text-xs text-[#52647B]">« Créer le mien » : réservé aux revenus vérifiés</p>}<button type="button" onClick={() => onFiche(c)} className={outline}>Voir la fiche</button></div>
     </div>
   </article>;
 }
@@ -102,7 +104,7 @@ function Courbe({ jours, revenus }) {
 }
 
 function Fiche({ c, ws, onClose, onCreer, busy, projet }) {
-  const [vue, setVue] = useState("fiche");
+  const [vue, setVue] = useState("fiche"), n = useNiveau(c.domaine), non = n?.niveau === "non_constructible";
   const [fiche, setFiche] = useState(null), [rapport, setRapport] = useState(null), [pubs, setPubs] = useState(null);
   const [erreur, setErreur] = useState(""), [charge, setCharge] = useState(""), [score, setScore] = useState(null);
   useEffect(() => { if (c.verifie === false) return; let vivant = true; fn("v/opportunite-v1", { workspace_id: ws.id, domaine: c.domaine }).then((r) => vivant && setScore(r)).catch(() => null); return () => { vivant = false; }; }, [ws.id, c.domaine, c.verifie]);
@@ -126,6 +128,7 @@ function Fiche({ c, ws, onClose, onCreer, busy, projet }) {
         <div className="flex items-center gap-3"><CompanyLogo name={c.nom} url={"https://" + c.domaine} className="h-12 w-12 rounded-xl" pad="p-0.5"/><div><h2 className="text-xl font-bold">{f.nom}</h2><a href={"https://" + c.domaine} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-[#1765E8]">{c.domaine} <ExternalLink size={13}/></a></div></div>
         <button className={outline} onClick={onClose} aria-label="Fermer la fiche"><X size={16}/></button>
       </div>
+      <Niveau n={n} detail/>
       <div className="mt-4 flex flex-wrap gap-1 rounded-xl bg-[#EEF2F7] p-1">
         <button className={onglet("fiche")} onClick={() => setVue("fiche")}><Database size={16}/> Fiche</button>
         <button className={onglet("rapport")} onClick={ouvrirRapport}><FileText size={16}/> Rapport complet</button>
@@ -179,7 +182,7 @@ function Fiche({ c, ws, onClose, onCreer, busy, projet }) {
         : <p className="mt-3 rounded-xl bg-[#F4F6FA] p-4 text-sm text-[#52647B]">Bingoo n’a pas encore relevé de publicité de ce SaaS. En attendant, ouvre ses pubs en cours ci-dessous.</p>)}
       {vue === "pubs" && !charge && <div className="mt-3"><BibliothequesPubs saas={c}/></div>}
 
-      <button className={primary + " mt-5 w-full"} disabled={busy || nonVerifie} title={nonVerifie ? "Réservé aux SaaS aux revenus vérifiés" : undefined} onClick={() => onCreer(f)}>Créer le mien <ArrowRight size={16}/></button>
+      <button className={primary + " mt-5 w-full"} disabled={busy || nonVerifie || non} title={non ? "Bingoo ne sait pas en livrer une bonne version" : nonVerifie ? "Réservé aux SaaS aux revenus vérifiés" : undefined} onClick={() => onCreer(f)}>Créer le mien <ArrowRight size={16}/></button>
     </section>
   </div>;
 }

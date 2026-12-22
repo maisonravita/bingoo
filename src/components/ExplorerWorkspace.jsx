@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ArrowRight, Bookmark, Compass, Database, Lock, Search, ShieldCheck, TrendingUp } from "lucide-react";
 import CompanyLogo from "./CompanyLogo";
+import { Niveau, useNiveau } from "./Niveau.jsx";
 import { fn, supabase } from "../lib/supabase";
 import { lireCartesDecouverte, lireSelection, lireCompteurCatalogue, normaliserBrouillon, preparerProjet, requeteApercu } from "../lib/onboardingV1";
 
@@ -36,14 +37,15 @@ function CardImage({c}) {
     <div className="grid h-36 place-items-center bg-gradient-to-br from-[#E5F0FF] to-[#F8FAFE]"><CompanyLogo name={c.nom} url={"https://"+c.domaine} className="h-16 w-16 rounded-2xl" pad="p-1"/></div>;
 }
 function CarteApercu({ c, favorite, onFavorite, onDetail, onCreate, busy }) {
+  const n = useNiveau(c.domaine);
   return <article className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#DFE8F3] bg-white shadow-sm">
     <button type="button" onClick={()=>onDetail(c)} aria-label={"Voir la fiche de "+c.nom} className="block w-full overflow-hidden text-left"><CardImage c={c}/></button>
     <div className="flex flex-1 flex-col gap-3 p-4">
       <div className="flex items-center gap-2"><CompanyLogo name={c.nom} url={"https://"+c.domaine} className="h-10 w-10 shrink-0 rounded-xl" pad="p-0.5"/><div className="min-w-0 flex-1"><h3 className="truncate text-base font-bold text-[#10243E]">{c.nom}</h3><span className="block truncate text-xs text-[#52647B]">{c.domaine}</span></div><button type="button" title={favorite?"Retirer des favoris":"Ajouter aux favoris"} aria-label={(favorite?"Retirer ":"Ajouter ")+c.nom+(favorite?" des favoris":" aux favoris")} aria-pressed={favorite} onClick={()=>onFavorite(c)} className="grid h-9 w-9 place-items-center rounded-lg border border-[#E1E9F3] text-[#1765E8]"><Bookmark size={18} fill={favorite?"currentColor":"none"}/></button></div>
-      {c.categorie&&<span className="w-fit rounded-md bg-[#EFF4FB] px-2 py-1 text-xs text-[#426082]">{c.categorie}</span>}
+      <div className="flex flex-wrap gap-1.5">{c.categorie&&<span className="w-fit rounded-md bg-[#EFF4FB] px-2 py-1 text-xs text-[#426082]">{c.categorie}</span>}<Niveau n={n}/></div>
       <div className="rounded-xl bg-[#F0F6FE] p-3"><div className="flex flex-wrap items-end justify-between gap-2"><div><p className="text-xs text-[#52647B]">Encaissements sur 30 jours</p><p className="mt-1 text-2xl font-extrabold tracking-tight text-[#10243E]">{montant(c.revenu_30j)} $</p></div>{c.g!==null&&<span className={"rounded-md px-2 py-1 text-xs font-bold "+(c.g>0?"bg-[#DCFCE7] text-[#15803D]":c.g<0?"bg-red-50 text-red-700":"bg-white text-slate-600")}>{c.g>0?"+":""}{montant(c.g)} %</span>}</div><p className="mt-2 flex items-center gap-1 text-xs text-[#0E7866]"><ShieldCheck size={14}/> Revenus vérifiés</p></div>
       {c.fait&&<p className="line-clamp-2 text-sm leading-relaxed text-[#52647B]">{c.fait}</p>}
-      <div className="mt-auto grid gap-2 pt-2"><button type="button" onClick={()=>onCreate(c)} disabled={busy} className={primary}>Créer le mien <ArrowRight size={16}/></button><button type="button" onClick={()=>onDetail(c)} className={outline}>Voir la fiche</button></div>
+      <div className="mt-auto grid gap-2 pt-2"><button type="button" onClick={()=>onCreate(c)} disabled={busy||n?.niveau==="non_constructible"} className={primary}>Créer le mien <ArrowRight size={16}/></button><button type="button" onClick={()=>onDetail(c)} className={outline}>Voir la fiche</button></div>
     </div>
   </article>;
 }

@@ -28,3 +28,13 @@ assert.equal(avecLancementAuto(refuse, { inspiration: { domaine: "usemirage.io" 
 assert.equal(avecLancementAuto({ ...refuse, auto: { demande: "t", etat: "fini" } }, { idea: "autre" }).auto, undefined);
 assert.equal(avecLancementAuto({}, { idea: "a" }).auto, undefined);
 assert.equal(etatProjet({ ...base, app: { statut: "erreur" }, job: { statut: "arrete" }, auto: { etat: "projet_a_choisir", refus: "d:x", erreur: "non" } }).action.cible.module, "explorer");
+// Trois niveaux : une version simplifiée n'est vendable que si on sait dire ce qui sera livré
+const { lireVerdict, texteAdaptation } = await import("../supabase/functions/_shared/faisabilite-regles.mjs");
+assert.equal(lireVerdict({ niveau: "peut-être" }), null); assert.equal(lireVerdict(null), null);
+assert.deepEqual(lireVerdict({ niveau: "constructible", raison: "x", adaptation: "y" }), { niveau: "constructible", raison: "", adaptation: "" });
+assert.equal(lireVerdict({ niveau: "adaptable", raison: "poste seul", adaptation: "" }).niveau, "non_constructible");
+const ad = lireVerdict({ niveau: "adaptable", raison: "publie seul.", adaptation: "Écrit et planifie les publications, à copier soi-même." });
+assert.equal(ad.niveau, "adaptable"); assert.match(texteAdaptation({ ...ad, nom: "Toto" }), /Toto \(publie seul\)\. .*version simplifiée.*Écrit et planifie/);
+const { scoreOpportunite } = await import("../supabase/functions/_shared/opportunite.mjs");
+const note = (niveau) => scoreOpportunite({ fiche: { revenu_30j: 5000 }, famille: "gestion", niveau }).axes.find((a) => a.id === "faisabilite").note;
+assert.ok(note("non_constructible") < 20 && note("adaptable") <= 55 && note(null) > 80);

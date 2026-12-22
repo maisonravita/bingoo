@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { fn, supabase } from "../lib/supabase";
 import { useWs } from "../lib/ws";
-import { Badge, Button, Card, useToast } from "../components/ui";
+import { Badge, Button, Card, Fenetre, useToast } from "../components/ui";
 import { cx } from "../lib/utils";
 import { SubNav } from "../components/SubNav";
 import { modeExplorer } from "../lib/mode";
@@ -297,14 +297,16 @@ export default function Abonnement() {
     if (loc.hash.includes("credits") || q.get("credits")) setTimeout(() => document.getElementById("credits")?.scrollIntoView({ behavior: "smooth" }), 400);
   }, [loc.search]);
 
-  const go = async (route, plan, pack, periode) => {
+  const [adaptation, setAdaptation] = useState(null);
+  const go = async (route, plan, pack, periode, accord = false) => {
     setBusy(periode ?? plan ?? pack ?? route);
     try {
       let retour = ""; try { retour = route === "billing-checkout" ? (sessionStorage.getItem("bingoo-page-avant-paiement") ?? "") : ""; } catch { /* rien */ }
       // Après paiement, reprendre exactement là où le client travaillait (Studio, création, projet…).
       // Ne jamais renvoyer vers Tarifs simplement parce que la page d'origine était Revelation.
       if (!/^\/[A-Za-z0-9/_-]{1,120}$/.test(retour) || retour.startsWith("/abonnement")) retour = "";
-      const r = await fn(route, { workspace_id: ws.id, plan, yearly, pack, periode, retour });
+      const r = await fn(route, { workspace_id: ws.id, plan, yearly, pack, periode, retour, accord });
+      if (r?.accord_requis) { setAdaptation({ texte: r.texte, payer: () => go(route, plan, pack, periode, true) }); setBusy(null); return; }
       // Changement de formule sur place (Lancer → Lancer Pro) : pas de page de paiement, la différence est facturée au prorata
       if (r?.change) { toast("C'est fait : ta formule est changée."); setTimeout(() => window.location.reload(), 900); return; }
       window.location.href = r.url;
@@ -344,6 +346,7 @@ export default function Abonnement() {
   const nomFormule = ws.plan === "fondateur" ? "Fondateur (offerte)" : plans.find((p) => p.key === ws.plan)?.label ?? NOMS_FORMULE[ws.plan] ?? "Gratuit";
   return (
     <div className="pb-10">
+      <Fenetre ouverte={!!adaptation} onFermer={() => setAdaptation(null)} titre="Ce que Bingoo va te livrer" actions={<><Button variant="secondary" onClick={() => setAdaptation(null)}>Choisir un autre projet</Button><Button onClick={() => { const p = adaptation.payer; setAdaptation(null); p(); }}>Accepter et payer</Button></>}><p>{adaptation?.texte}</p><p className="mt-2">Rien n'est débité avant ton paiement chez Stripe.</p></Fenetre>
       {/* 12 déc. 2026 : page au design de Mingoo (clair, aéré) ; le suivi du mois reste dans son panneau sombre plus bas */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>

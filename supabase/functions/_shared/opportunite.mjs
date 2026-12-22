@@ -8,7 +8,7 @@ const COMPLEXE = /\b(api|sdk|temps r[ée]el|real.?time|marketplace|place de marc
 
 /** fiche : la fiche Explorer (explorer_fiche_v2) ; famille : la famille de construction ; mieux : ce qu'on peut faire mieux (relevé) ;
  *  concurrents : nombre de SaaS de la même catégorie qui encaissent plus de 1 000 $ par mois. */
-export function scoreOpportunite({ fiche, famille, mieux = [], concurrents = 0 }) {
+export function scoreOpportunite({ fiche, famille, mieux = [], concurrents = 0, niveau = null }) {
   const f = fiche ?? {};
   const rev = Number(f.revenu_30j ?? f.revenus?.j30 ?? 0), g = Number(f.g ?? 0), abos = Number(f.abonnements ?? 0);
   const texte = [f.description, f.fait, f.proposition, f.persona, f.probleme].filter(Boolean).join(" ");
@@ -24,7 +24,7 @@ export function scoreOpportunite({ fiche, famille, mieux = [], concurrents = 0 }
   // 2. Faisabilité : ce que Bingoo sait construire sans difficulté particulière
   const complexe = COMPLEXE.test(texte);
   const faisable = (["analyse", "automatisation", "ia"].includes(famille) ? 68 : 85) - (complexe ? 22 : 0) + (equipe && equipe <= 2 ? 5 : 0);
-  axes.push({ id: "faisabilite", titre: "Faisabilité technique", note: borne(faisable), pourquoi: complexe ? "Le produit dépend de données externes, d'une API ou d'une technologie pointue : une V1 est possible, mais demande plus de travail." : `Un logiciel de type « ${famille} », que Bingoo sait construire${equipe && equipe <= 2 ? `, et que l'original fait tourner à ${equipe} personne${equipe > 1 ? "s" : ""}` : ""}.` });
+  axes.push({ id: "faisabilite", titre: "Faisabilité technique", note: borne(niveau === "non_constructible" ? 15 : niveau === "adaptable" ? Math.min(55, faisable) : faisable), pourquoi: niveau === "non_constructible" ? "Bingoo ne sait pas en livrer une bonne version : à étudier, pas à construire." : niveau === "adaptable" ? "Bingoo peut en livrer une version simplifiée et originale, pas une version complète." : complexe ? "Le produit dépend de données externes, d'une API ou d'une technologie pointue : une V1 est possible, mais demande plus de travail." : `Un logiciel de type « ${famille} », que Bingoo sait construire${equipe && equipe <= 2 ? `, et que l'original fait tourner à ${equipe} personne${equipe > 1 ? "s" : ""}` : ""}.` });
 
   // 3. Différenciation : ce que l'on peut faire mieux, et une version en français
   const anglais = String(f.pays ?? "").toUpperCase() !== "FR";

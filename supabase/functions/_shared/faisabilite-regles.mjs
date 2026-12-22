@@ -13,6 +13,16 @@ export function refusProjet(v, avantPaiement) {
   return `Bingoo ne sait pas encore livrer une version complète de ${v.nom}${v.raison ? ` : ${v.raison.replace(/[.\s]+$/, "")}` : ""}. Choisis une autre opportunité : ${avantPaiement ? "rien n'a été débité" : "rien n'a été décompté de ton mois"}.`;
 }
 
+export const NIVEAUX = ["constructible", "adaptable", "non_constructible"];
+/** Réponse de l'IA contrôlée. Une version adaptable sans description de ce qui sera livré n'est pas vendable : non constructible. */
+export function lireVerdict(r) {
+  if (!r || !NIVEAUX.includes(r.niveau)) return null;
+  const raison = r.niveau === "constructible" ? "" : texte(r.raison, 200), adaptation = r.niveau === "adaptable" ? texte(r.adaptation, 300) : "";
+  if (r.niveau === "adaptable" && adaptation.length < 20) return { niveau: "non_constructible", raison, adaptation: "" };
+  return { niveau: r.niveau, raison, adaptation };
+}
+export const texteAdaptation = (v) => `Bingoo ne reproduit pas tout ${v.nom}${v.raison ? ` (${v.raison.replace(/[.\s]+$/, "")})` : ""}. Il te livrera une version simplifiée et originale : ${v.adaptation}`;
+
 export const REPRISES_MAX = 2;
 /** Reprise d'une construction en échec : automatique 2 fois, puis seulement si l'administrateur la demande. */
 export function decisionReprise({ reprises = 0, demandee = false, alerte = false }) {

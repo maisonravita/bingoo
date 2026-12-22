@@ -545,7 +545,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
 // doivent correspondre à un contrat actif provenant du serveur. Aucun ancien SKU n'est réutilisé.
 export default function Bienvenue({ initialPage, initialDraft, onFinished }) {
   const {session,ws,create,reload}=useWs(), nav=useNavigate();
-  const id=useRef(null), lock=useRef(false);
+  const id=useRef(null), lock=useRef(false), accord=useRef(null);
   const [workspaceId,setWorkspaceId]=useState(ws?.id), [error,setError]=useState(""), [retry,setRetry]=useState(0);
   useEffect(()=>{
     if(ws?.id){setWorkspaceId(ws.id);return;}
@@ -584,7 +584,10 @@ export default function Bienvenue({ initialPage, initialDraft, onFinished }) {
     let plans;
     try{plans=await fn("plans");}catch{return "Ton choix a été enregistré. La vérification du paiement est momentanément indisponible.";}
     if(!offreDisponible(plans,key))return "Ton choix est enregistré. Le paiement de cette nouvelle offre n’est pas encore ouvert.";
-    const r=await fn("billing-checkout",{workspace_id:workspace,plan:key,periode:"mois",retour:key==="bingoo_premium"?"/explorer/bienvenue-premium":"/explorer/bureau"});
+    const cleProjet=(draft.inspiration?.domaine||draft.idea||"-")+"|"+key;
+    const r=await fn("billing-checkout",{workspace_id:workspace,plan:key,periode:"mois",retour:key==="bingoo_premium"?"/explorer/bienvenue-premium":"/explorer/bureau",accord:accord.current===cleProjet});
+    // Version simplifiée : le membre lit ce qu'il recevra et confirme en cliquant de nouveau, avant tout paiement
+    if(r?.accord_requis){accord.current=cleProjet;return r.texte+" Rien n’est débité. Clique de nouveau sur l’offre pour accepter et payer.";}
     if(r?.change){await finir(draft,key==="bingoo_premium"?"/explorer/bienvenue-premium?paiement=ok":"/explorer/bureau");return "Offre mise à jour.";}
     if(typeof r?.url!=="string"||!/^https:\/\//.test(r.url))throw new Error("Le lien de paiement n'est pas disponible.");
     await enregistrer(draft,true);

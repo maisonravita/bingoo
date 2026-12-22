@@ -511,7 +511,7 @@ const routes: Record<string, (req: Request, b: Body) => Promise<unknown>> = {
   },
   async "billing-checkout"(req, b) {
     const { ws, userId } = await requireMember(req, b.workspace_id);
-    return await checkout(ws, userId, String(b.plan ?? ""), b.yearly === true, String(b.periode ?? "mois"), String(b.retour ?? ""));
+    return await checkout(ws, userId, String(b.plan ?? ""), b.yearly === true, String(b.periode ?? "mois"), String(b.retour ?? ""), b.accord === true);
   },
   async "billing-demarrage"(req, b) {
     const { ws, userId } = await requireMember(req, b.workspace_id);

@@ -387,7 +387,7 @@ export async function founderSlots() {
   const taken = count ?? 0;
   return { price: FOUNDER.price, places: FOUNDER.places, taken, left: Math.max(0, FOUNDER.places - taken) };
 }
-export async function checkout(ws: Workspace, userId: string, planKey: string, yearly = false, periodeKey = "mois", retour = "") {
+export async function checkout(ws: Workspace, userId: string, planKey: string, yearly = false, periodeKey = "mois", retour = "", accord = false) {
   await requireAdmin(ws.id, userId);
   const p = PLANS[planKey];
   if (!p || !p.price || !VENTE.includes(planKey)) throw new HttpError(400, "Formule inconnue");
@@ -398,7 +398,8 @@ export async function checkout(ws: Workspace, userId: string, planKey: string, y
   // Jamais de paiement pour un projet que Bingoo ne sait pas livrer (ou qu'on ne peut pas vérifier maintenant)
   if (planKey === "bingoo_premium" && !(ws.plan === planKey && ["active", "trialing", "past_due"].includes(ws.plan_status))) {
     const { exigerLivrable } = await import("./faisabilite.ts");
-    await exigerLivrable(ws);
+    const demande = await exigerLivrable(ws, accord);
+    if (demande) return demande;
   }
   let customer = ws.stripe_customer;
   if (!customer) {
