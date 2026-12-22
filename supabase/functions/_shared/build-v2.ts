@@ -99,7 +99,7 @@ Rends :
 - ecrans et pages_publiques : exactement ceux de la conception (mêmes id). reference = l'écran de la bibliothèque dont la composition convient le mieux (deux écrans du SaaS ne partagent pas la même référence). intention = 2 phrases : ce que la personne voit en premier, et l'élément propre à ce métier qui le distingue d'un logiciel générique.
 - pages_publiques : lecture = les collections que le visiteur doit voir (jamais une collection qui contient les coordonnées d'autres clients) ; ecriture = la seule collection où il envoie sa demande.
 - collections : SEULEMENT ce qui manque pour que chaque écran marche vraiment (collection entière, ou champs à ajouter à une collection existante). Tableau vide si rien ne manque. Une réservation a debut (date-heure, type texte), duree (nombre) et statut (choix).
-- demo : 5 à 8 lignes réalistes pour chaque collection principale, 3 à 5 pour les autres, noms français, dates autour du ${new Date().toISOString().slice(0, 10)} (passé et à venir), chaque statut représenté, montants plausibles, mêmes noms d'une collection à l'autre. Pour relier deux collections, mets ref: "x1" sur la ligne visée et "x1" dans le champ qui la désigne.`, echeance, 9000)),
+- demo : 5 à 8 lignes réalistes pour chaque collection principale, 3 à 5 pour les autres, noms français, dates autour du ${new Date().toISOString().slice(0, 10)} (passé et à venir), chaque statut représenté, montants plausibles, mêmes noms d'une collection à l'autre. Pour relier deux collections, mets ref: "x1" sur la ligne visée et "x1" dans le champ qui la désigne.`, echeance, 13000)),
     moitie("vitrine", () => parOutil(OUTIL_VITRINE, "Tu es le directeur artistique et le rédacteur de Bingoo. Chaque SaaS doit avoir sa personnalité, sans ressembler aux autres.",
       `Produit : ${JSON.stringify({ nom, concept: c.concept, clientele: c.clientele, formules: c.formules, fonctions_cles: c.fonctions_cles, ameliorations: c.ameliorations })}
 
@@ -111,7 +111,7 @@ Types : hero, probleme, fonctions, etapes, avant_apres, cas_usage, tarifs, faq, 
 - Écris dans le ton de l'univers choisi, en vouvoyant. Phrases concrètes. Titre du hero : 9 mots au plus. surtitre : 4 mots au plus.
 - avant_apres : chaque item est une paire, titre = la situation d'avant, texte = la situation avec le produit. Jamais « Avant » ou « Après » comme texte.
 - Interdits : témoignage, logo client, chiffre ou résultat inventé, promesse de conformité, majuscules d'étiquette, « révolutionnaire », « tout-en-un », « boostez ».
-- atouts : 4 ; faq : 5, réponses vraies d'après la conception.`, echeance, 6000)),
+- atouts : 4 ; faq : 5, réponses vraies d'après la conception.`, echeance, 9000)),
     // Le mode d'emploi est mis en cache pendant ce temps : les écrans, écrits ensemble, le lisent au dixième du prix
     iaMessages({ system: SYSTEME, messages: [{ role: "user", content: "Prêt ?" }], max_tokens: 1 }, echeance).catch(() => null),
   ]);
@@ -155,7 +155,7 @@ ${ref ? `\nÉCRAN DE RÉFÉRENCE (bibliothèque Bingoo) : garde son niveau de fi
 
 Réponds avec le code seul, dans un bloc \`\`\`js.`;
   const messages: any[] = [{ role: "user", content: demande }];
-  const ecrire = async (m: any[], max = 9000) => { const r = await iaMessages({ system: SYSTEME, messages: m, max_tokens: max }, echeance); if (r.stop_reason === "max_tokens" || r.coupe) throw new Error("coupe"); return texteDe(r); };
+  const ecrire = async (m: any[], max = 12000) => { const r = await iaMessages({ system: SYSTEME, messages: m, max_tokens: max }, echeance); if (r.stop_reason === "max_tokens" || r.coupe) throw new Error("coupe"); return texteDe(r); };
   const controler = (code: string) => {
     if (/\bfetch\s*\(|localStorage|window\.parent|document\.cookie|\beval\s*\(/.test(code)) return { bloquant: ["Interdit : fetch, localStorage, window.parent, document.cookie, eval."], finition: [] };
     let syntaxe: string | null = null;
@@ -243,6 +243,8 @@ export async function toursV2(jobId: string, wsId: string): Promise<{ fini?: boo
   }
   if (suite.faire === "fini") {
     await garder({ statut: "fini", etape: app.attente_validation ? "Construit : à vérifier puis publier" : "En ligne", erreur: null });
+    // Le robot ouvre et clique chaque écran tout de suite ; il fait corriger seul ce qui échoue (le passage planifié reste le secours)
+    { const { lancerRobotVerif } = await import("./robots.ts"); await lancerRobotVerif(5).catch(() => null); }
     return { fini: true };
   }
   if (suite.faire === "echec") { await garder({ statut: "erreur", erreur: "Écran à reprendre : " + suite.ecrans.join(", ") }); return { fini: true }; }

@@ -162,7 +162,7 @@ export function preparerProjet(raw, source) {
   const carte=lireCarteSaas(source);
   if(!carte)return normaliserBrouillon(raw);
   const precedent=normaliserBrouillon(raw), meme=precedent.inspiration?.domaine===carte.domaine;
-  return normaliserBrouillon({...precedent,inspiration:carte,miniAnalyse:meme?precedent.miniAnalyse:null,projectName:meme?precedent.projectName:proposerNomProjet(carte),clientele:carte.pour_qui||(meme?precedent.clientele:""),difference:meme?precedent.difference:""});
+  return normaliserBrouillon({...precedent,avatarUgc:meme?precedent.avatarUgc:null,inspiration:carte,miniAnalyse:meme?precedent.miniAnalyse:null,projectName:meme?precedent.projectName:proposerNomProjet(carte),clientele:carte.pour_qui||(meme?precedent.clientele:""),difference:meme?precedent.difference:""});
 }
 
 const lienSur = v => { try { const u = new URL(v); return u.protocol==="https:"&&!u.username&&!u.password&&u.href.length<=2000 ? u.href : null; } catch { return null; } };

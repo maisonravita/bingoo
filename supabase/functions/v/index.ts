@@ -254,7 +254,7 @@ Deno.serve(wrap(async (req) => {
     const { ws } = await requireMember(req, b.workspace_id);
     const m = await import("../_shared/studio-ugc.ts");
     if (regimeV1(ws) !== "build") throw new HttpError(402, "Les vidéos UGC sont comprises dans Bingoo Premium.");
-    if (b.action === "script") return json(await m.ecrireScript(ws, b));
+    if (b.action === "script") return json(await m.ecrireScript(ws, { angle: b.angle, message_id: b.message_id }));
     if (b.action === "avatars") return json(await m.listerAvatars());
     if (b.action === "avatar") return json(await m.rendreAvatar(ws.id, String(b.id ?? ""), typeof b.avatar_id === "string" ? b.avatar_id.slice(0, 64) : null));
     await m.suivreRendus(ws.id).catch(() => null);

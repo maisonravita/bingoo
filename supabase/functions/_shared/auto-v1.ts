@@ -93,9 +93,6 @@ async function etapeAuto(ws: Workspace): Promise<string> {
 
   // 2. Deux vidéos UGC de lancement, écrites sur le SaaS réellement construit (ses écrans), une seule fois
   const faites = auto.videos ?? [];
-  // Présentateur choisi dans le questionnaire : le même pour les deux vidéos et pour chaque nouvel essai (null : Bingoo choisit)
-  const { presentateurDe } = await import("./lecteur-pages.mjs");
-  const presentateur = presentateurDe(ws.profile);
   const { ecrireScript, rendreAvatar, suivreRendus } = await import("./studio-ugc.ts");
   if (faites.length >= VIDEOS_LANCEMENT) {
     // Les rendus avatar se terminent chez HeyGen : on les relève ici (membre absent) ; le montage avec les vrais écrans suit (GitHub Actions)
@@ -107,7 +104,7 @@ async function etapeAuto(ws: Workspace): Promise<string> {
     const { sansCreditAvatar } = await import("./lecteur-pages.mjs");
     const attente = (rendus ?? []).filter((v: any) => v.statut === "script" && sansCreditAvatar(v.erreur));
     if (attente.length) {
-      for (const v of attente as any[]) if (Date.now() - Date.parse(v.maj ?? 0) > 3600e3) await rendreAvatar(ws.id, String(v.id), presentateur).catch(() => null);
+      for (const v of attente as any[]) if (Date.now() - Date.parse(v.maj ?? 0) > 3600e3) await rendreAvatar(ws.id, String(v.id)).catch(() => null);
       if (auto.etat !== "rendus") await noter(ws, { etat: "rendus" });
       return "rendus";
     }
@@ -117,11 +114,13 @@ async function etapeAuto(ws: Workspace): Promise<string> {
   }
   const angles = ["Le problème du quotidien que ton SaaS règle, montré en 30 secondes", "Avant / après : la même tâche sans et avec ton SaaS"];
   try {
-    const { video } = await ecrireScript(ws, { angle: angles[faites.length] ?? angles[0] }) as any;
+    // La deuxième vidéo garde le présentateur de la première, même si le membre a ouvert un autre projet entre-temps
+    const { data: premiere } = faites.length ? await admin.from("ugc_videos").select("script").eq("id", faites[0]).eq("workspace_id", ws.id).maybeSingle() : { data: null };
+    const { video } = await ecrireScript(ws, { angle: angles[faites.length] ?? angles[0], ...(premiere ? { presentateur: (premiere as any).script?.presentateur ?? null } : {}) }) as any;
     const ids = [...faites, String(video.id)];
     await noter(ws, { etat: ids.length >= VIDEOS_LANCEMENT ? "rendus" : "videos", videos: ids });
     // Rendu par avatar si le service est branché ; sinon le script est prêt à tourner soi-même
-    await rendreAvatar(ws.id, String(video.id), presentateur).catch((e) => console.warn("avatar lancement :", (e as Error)?.message));
+    await rendreAvatar(ws.id, String(video.id)).catch((e) => console.warn("avatar lancement :", (e as Error)?.message));
     return ids.length >= VIDEOS_LANCEMENT ? "rendus" : "videos";
   } catch (e) {
     // IA en pause : les vidéos restent à faire, la minute suivante réessaie sans rien dépenser

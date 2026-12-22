@@ -103,9 +103,9 @@ ${liste.map((f) => `- ${f.chemin} (${f.contenu.length} caractères)`).join("\n")
   // Précharge le dossier avec le même outil : un tour IA de moins, sans retirer une donnée.
   const messages: Msg[] = [{ role: "user", content: contenu }];
   // Méthode v2 : construction neuve d'une conception validée. Offre réécrite par le membre, import ou correction : conversation.
-  // Interrupteur (app_secrets.build_methode = "2") : coupée par défaut, on revient à la méthode conversationnelle sans redéployer.
+  // Interrupteur (app_secrets.build_methode) : « 2 » pour tous, « essai:<espace> » pour un seul, coupée par défaut, on revient à la méthode conversationnelle sans redéployer.
   const { data: methode } = await admin.from("app_secrets").select("value").eq("name", "build_methode").maybeSingle();
-  const v2 = methode?.value === "2" && !correction && !importId && !!dossier && !String(d.offre ?? "").trim();
+  const v2 = (methode?.value === "2" || methode?.value === `essai:${ws.id}`) && !correction && !importId && !!dossier && !String(d.offre ?? "").trim();
   if (!v2 && !correction && !importId && dossier) {
     const resultat = await appelerConstruire(ws.id,"ouvrir_dossier",{dossier_id:dossier});
     const outilId = "toolu_bingoo_dossier_initial";
@@ -310,6 +310,7 @@ async function tours(jobId: string, wsId: string) {
               const audit = auditStructure(plan, specCreation(input), false);
               if (audit.disponible && !audit.ok) throw new Error("Conception incomplète : reprends les identifiants et les données du dossier avant de créer. " + audit.manquants.join(" ; "));
             }
+            if (nom === "creer_saas" && importId) input.importe = true;
             sortie = await appelerConstruire(wsId, nom, input);
           }
         } catch (e) { sortie = { erreur: (e as Error)?.message ?? String(e) }; erreur = true; }

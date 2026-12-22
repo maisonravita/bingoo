@@ -3,17 +3,19 @@
 // jamais une maquette dessinée. Source : modeles/_site.js (généré dans src/lib/siteProCode.js par scripts/modeles.mjs).
 const COMPOSITION = { salon: "editorial", terroir: "editorial", carnet: "editorial", atelier: "bloc", logis: "bloc", club: "bloc", cabinet: "clair", clinique: "clair", campus: "clair", studio: "nuit", signal: "nuit", pilotage: "nuit" };
 const COMPO = COMPOSITION[S.direction?.id] ?? "clair";
+// Un exemple n'expose jamais une vraie personne : adresses, téléphones, IBAN et numéros sont remplacés, même si l'exemple en contenait
+const FICTIF = (k, v) => typeof v === "string" ? v.replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, (m) => m.split("@")[0].replace(/[^a-z.]/gi, "").slice(0, 24) + "@exemple.fr").replace(/\bFR\d{2}(?: ?[\dA-Z]{4}){5} ?[\dA-Z]{3}\b/g, "FR76 0000 0000 0000").replace(/(?:\+33|0033|0)[ .]?[1-9](?:[ .-]?\d{2}){4}\b/g, "06 00 00 00 00") : Array.isArray(v) ? v.map((x) => FICTIF(k, x)) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([c, x]) => [c, FICTIF(c, x)])) : v;
 // Données d'exemple en mémoire, en lecture seule : la page de vente n'interroge jamais le serveur
 let VITRINE = null;
 const donneesVitrine = () => {
   if (VITRINE) return VITRINE;
   const refs = new Map(), out = {}; let n = 0;
-  for (const [col, xs] of Object.entries(recaler(S.demo ?? {}, S.demo_ancre))) out[col] = (Array.isArray(xs) ? xs : []).slice(0, 40).map((x, i) => { const id = "d" + (++n); if (x?.ref != null) refs.set(String(x.ref), id); return { ...x, id, created_at: new Date(Date.now() - i * 5e7).toISOString() }; });
+  for (const [col, xs] of Object.entries(recaler(S.demo ?? {}, S.demo_ancre))) out[col] = (Array.isArray(xs) ? xs : []).slice(0, 40).map((x, i) => { const id = "d" + (++n); if (x?.ref != null) refs.set(String(x.ref), id); return { ...FICTIF("", x), id, created_at: new Date(Date.now() - i * 5e7).toISOString() }; });
   for (const xs of Object.values(out)) for (const x of xs) for (const k of Object.keys(x)) if (k !== "ref" && /_id$/.test(k) && refs.has(String(x[k]))) x[k] = refs.get(String(x[k]));
   return (VITRINE = out);
 };
 // ui.Fiches et les autres briques lisent les données par le chemin commun : la page de vente leur répond ici
-const lireVitrine = (action, b) => action === "get" ? dbVitrine.get(b.col, b.id) : dbVitrine.list(b.col, b.where);
+const lireVitrine = (action, b) => action === "get" ? dbVitrine.get(b.col, b.id) : /^(public-)?list$/.test(action) ? dbVitrine.list(b.col, b.where) : {};
 const rien = async () => ({}), dbVitrine = { list: async (c, w) => (donneesVitrine()[c] ?? []).filter((x) => Object.entries(w ?? {}).every(([k, v]) => String(x[k]) === String(v))), get: async (c, id) => (donneesVitrine()[c] ?? []).find((x) => x.id === id) ?? null, add: rien, update: rien, remove: rien };
 class SansCasse extends Component { componentDidCatch() { this.setState({ non: true }); } render() { return this.state.non ? this.props.repli : this.props.children; } }
 function EcranVivant({ e, haut = 640, menu = true }) {
@@ -24,10 +26,11 @@ function EcranVivant({ e, haut = 640, menu = true }) {
   useEffect(() => { const n = dedans.current; if (!n || typeof ResizeObserver !== "function") return; const o = new ResizeObserver(() => setPlein(n.offsetHeight)); o.observe(n); return () => o.disconnect(); }, []);
   const C = useMemo(() => { try { return e.f({ ...ctx, db: dbVitrine, useCollection: mkUseCollection(dbVitrine), go: () => {}, toast: () => {}, ia: refuse, email: refuse, annulerEmail: refuse, emailsEnvoyes: async () => [], lienAgenda: refuse, pdf: () => {}, user: { id: "v", nom: "Camille Martin", email: "camille@exemple.fr" }, params: null }); } catch (x) { return null; } }, [e]);
   const repli = html`<${MiniEcran} e=${e}/>`;
+  if (S.importe) return null; // projet importé : ses exemples peuvent venir d'un vrai fichier client
   if (!C) return repli;
   const k = l / base || 0.001;
   haut = plein ? Math.max(petit ? 300 : 360, Math.min(haut, plein + 48)) : haut;
-  return html`<${SansCasse} repli=${repli}><div ref=${boite} aria-hidden="true" inert class="sp-ecran relative w-full overflow-hidden text-left" style=${"height:" + Math.round(haut * k) + "px"}>
+  return html`<${SansCasse} repli=${repli}><div ref=${boite} aria-hidden="true" inert class="sp-ecran pointer-events-none select-none relative w-full overflow-hidden text-left" style=${"height:" + Math.round(haut * k) + "px"}>
     <div class="sp-ecran-in absolute left-0 top-0 flex" style=${"width:" + base + "px;height:" + haut + "px;transform:scale(" + k + ");transform-origin:0 0;background:var(--ds-bg);color:var(--ds-fg)"}>
       ${menu && !petit && html`<div class="w-52 shrink-0 p-4" style=${COMPO === "nuit" ? "background:var(--ds-fg);color:var(--ds-bg)" : COMPO === "bloc" ? "background:var(--c);color:#fff" : "border-right:1px solid var(--ds-border)"}><p class="fh mb-6 flex items-center gap-2 font-bold"><${Logo} taille="w-7 h-7" clair=${COMPO !== "clair" && COMPO !== "editorial"}/>${S.nom}</p>${ECRANS.filter((x) => !x.public).map((x) => html`<p class="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium" style=${x.id === e.id ? "background:color-mix(in srgb,currentColor 14%,transparent)" : "opacity:.72"}><${Icone} nom=${x.icone} class="w-4 h-4 shrink-0"/>${x.titre}</p>`)}</div>`}
       <div class="min-w-0 flex-1 overflow-hidden p-6"><div ref=${dedans}><${C} user=${{ id: "v", nom: "Camille Martin", email: "camille@exemple.fr" }} params=${null} espace="Atelier Exemple"/></div></div>

@@ -552,10 +552,10 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
               <span><Check size={16}/> Mon plan d’acquisition sur 30 jours</span>
               <span><Check size={16}/> Mes 2 vidéos UGC de lancement</span>
             </div>}
-            <button className="v7-primary w-full" disabled={busy!==null} onClick={()=>{const nom=draft.projectName.trim()||proposerNomProjet(source)||"Mon nouveau SaaS";if(paid){onFinish({...draft,projectName:nom});return;}set("projectName",nom);aller(versOffres);}}>{paid?"Lancer la conception de mon SaaS":"Débloquer mon business"} <ArrowRight size={17}/></button>
+            <button className="v7-primary w-full" disabled={busy!==null} onClick={()=>{const nom=draft.projectName.trim()||proposerNomProjet(source)||"Mon nouveau SaaS";if(paid&&versOffres==="offres"){onFinish({...draft,projectName:nom});return;}set("projectName",nom);aller(versOffres);}}>{paid?"Choisir mon présentateur":"Débloquer mon business"} <ArrowRight size={17}/></button>
           </div>
         </>}
-        {page === "presentateur" && <ChoixPresentateur workspaceId={workspaceId} choix={draft.avatarUgc??null} onChoix={a=>set("avatarUgc",a)} onSuite={()=>aller("offres")}/>}
+        {page === "presentateur" && <ChoixPresentateur workspaceId={workspaceId} choix={draft.avatarUgc??null} onChoix={a=>set("avatarUgc",a)} onSuite={()=>paid?onFinish(draft):aller("offres")}/>}
         {page === "apercu" && <ApercuFutur draft={draft} source={source} paid={paid} onSuite={()=>aller("offres")} onGratuit={()=>onFinish(draft)} busy={busy}/>}
         {page === "offres" && <>
           <PlanCards onChoose={choose} selected={draft.selectedPlan} busy={busy} status={status} paid={paid}/>

@@ -9,9 +9,3 @@ export function decisionLecteur({ demande, dernier, maintenant }) {
 }
 /** Refus du service d'avatar faute de crédit (et non une vidéo ratée). */
 export const sansCreditAvatar = (e) => /balance|insufficient|credit|payment|402/i.test(String(e ?? ""));
-
-/** Présentateur HeyGen choisi avant le paiement, ou null si le membre a laissé Bingoo choisir. */
-export function presentateurDe(profil) {
-  const id = profil?.onboarding_v1?.avatarUgc?.id;
-  return typeof id === "string" && /^groupe:[a-z0-9]{6,64}$/i.test(id) ? id : null;
-}

@@ -173,7 +173,7 @@ export function appHtml({ spec, slug, api, token = null, apercu = false, paiemen
 .fond-sombre [class~="text-slate-900"],.fond-sombre [class~="text-slate-800"]{color:#F1F5F9}.fond-sombre [class~="text-slate-700"],.fond-sombre [class~="text-slate-600"]{color:#CBD5E1}.fond-sombre [class~="text-slate-500"],.fond-sombre [class~="text-slate-400"]{color:#94A3B8}
 .fond-sombre [class*="bg-white/"]{background:rgba(22,26,34,.92)}.fond-sombre [class*="hover:bg-slate-100"]:hover{background:#222836}
 .fond-sombre input,.fond-sombre select,.fond-sombre textarea{background:#0E1116;color:#F1F5F9;border-color:#2B3240}.fond-sombre [class~="hover:bg-slate-50"]:hover,.fond-sombre [class~="hover:bg-slate-100"]:hover{background:#222836}
-main section{max-width:100%;overflow-x:auto}
+main section{max-width:100%;overflow-x:auto}@media (max-width:640px){.liste-actions,.liste-actions>*{display:flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:100%}}
 @media (max-width:640px){main table,main thead,main tbody,main tr,main td{display:block;width:100%}main thead{display:none}main tr{border:1px solid rgba(100,116,139,.22)!important;border-radius:14px;margin:0 0 10px;padding:4px 14px}main td{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:7px 0!important;border:0!important;text-align:right;min-height:0}main td:empty{display:none}main table{min-width:0!important;width:100%!important;table-layout:auto!important}main td,main td *{white-space:normal!important}main td>*{min-width:0;max-width:62%;margin-left:auto;text-align:right}main td:first-child>*{max-width:100%;margin-left:0;text-align:left}main td>div,main td>span{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:6px}main td:first-child>div,main td:first-child>span{justify-content:flex-start}main td[data-label]::before{content:attr(data-label);font-size:12px;font-weight:600;color:#64748B;text-align:left;flex-shrink:0;max-width:45%}main td:first-child{font-weight:600;text-align:left}main td:first-child::before{display:none}main .overflow-x-auto{margin-left:0!important;margin-right:0!important;overflow:visible}main section{overflow-x:visible}}@media (max-width:480px){button:not(label button),[role=button]:not(label [role=button]){min-height:44px;min-width:44px}input:not([type=checkbox]):not([type=radio]):not(label input),select{min-height:44px}}.anim{animation:a .18s ease-out}@keyframes barre{from{width:0}to{width:100%}}@keyframes a{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}</style>
 <style>${CSS_FINITION}${cssDesign(spec)}${cssDirection(spec)}${cssTaste(spec)}${CSS_LISIBILITE}</style>${(apercu || essai) && !capture ? '<style id="bg-voile">#root{visibility:hidden}</style><script>setTimeout(function(){var v=document.getElementById("bg-voile");if(v)v.remove()},6000)</script>' : ""}</head><body><div id="root"><div style="min-height:100vh;display:grid;place-items:center;color:#94A3B8;font-size:14px">Chargement…</div></div>
 <script>window.__BOOT=${safe(boot)};</script>
@@ -206,7 +206,9 @@ const allerVers = (url) => { try { window.top.location.href = url; } catch (e) {
 // ---------------------------------------------------------------- Accès aux données (chaque compte ne voit que les siennes)
 async function call(action, body = {}) {
   // Vérification et essai local (robot mobile) : données d'exemple en mémoire, aucune requête au serveur
-  if (VITRINE_ACTIVE && /^(list|get|public-list)$/.test(action)) return lireVitrine(action, body);
+  // Page de vente : les écrans montrés en aperçu lisent les exemples, et RIEN d'autre ne part (ni ajout, ni e-mail, ni IA, ni paiement).
+  // Seules les actions de la page elle-même passent.
+  if (VITRINE_ACTIVE && !ACTIONS_PAGE.has(action)) return lireVitrine(action, body);
   if (B.verif || B.essai) return verifCall(action, body);
   const r = await fetch(B.api + "/" + B.slug + "/" + action, { method: "POST", headers: { "content-type": "application/json", ...(token ? { "x-app-token": token } : {}) }, body: JSON.stringify(body) });
   const d = await r.json().catch(() => ({}));
@@ -215,6 +217,7 @@ async function call(action, body = {}) {
   if (!r.ok) throw new Error(d.error || "Erreur " + r.status);
   return d;
 }
+const ACTIONS_PAGE = new Set(["vue", "me", "login", "logout", "demo", "paye-membre"]);
 let VITRINE_ACTIVE = false; // page de vente affichée : les écrans montrés lisent les données d'exemple, jamais le serveur
 // Vérification avant livraison : données d'exemple en mémoire, aucune requête au serveur
 const VSTORE = {}; let VSEQ = 0;
@@ -549,10 +552,13 @@ ui.Donut = ({ donnees = [] }) => { const t = donnees.reduce((a, d) => a + (Numbe
 const vide = (lignes, t) => !lignes?.length ? h(ui.Empty, { texte: t || "Rien pour l'instant." }) : null;
 ui.Liste = ({ lignes = [], rendu, onClick, vide: tv }) => vide(lignes, tv) || h("div", { class: "divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white" },
   lignes.map((l, i) => { const r = (rendu ? rendu(l) : { titre: l.titre ?? l.nom ?? "" }) || {};
-    return h(onClick ? "button" : "div", { key: l.id ?? i, type: onClick ? "button" : undefined, onClick: onClick ? () => onClick(l) : undefined, class: "flex w-full items-center gap-3 px-4 py-3.5 text-left" + (onClick ? " hover:bg-slate-50" : "") },
+    // Boutons dans la ligne : la ligne n'est plus elle-même un bouton (deux boutons imbriqués ne marchent pas partout), et sur
+    // téléphone ils passent dessous au lieu de sortir de l'écran
+    const actions = r.droite && typeof r.droite === "object", clic = onClick ? () => onClick(l) : undefined, bouton = clic && !actions;
+    return h(bouton ? "button" : "div", { key: l.id ?? i, type: bouton ? "button" : undefined, onClick: clic, class: "flex w-full items-center gap-3 px-4 py-3.5 text-left" + (actions ? " flex-wrap sm:flex-nowrap" : "") + (clic ? " cursor-pointer hover:bg-slate-50" : "") },
       r.emoji && !S.direction?.id ? h("span", { class: "grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-xl", style: "background:color-mix(in srgb,var(--c) 12%,transparent)" }, r.emoji) : null,
-      h("span", { class: "min-w-0 flex-1" }, h("span", { class: "block truncate font-semibold" }, r.titre), r.sous ? h("span", { class: "block truncate text-sm text-slate-500" }, r.sous) : null),
-      r.droite != null ? h("span", { class: "shrink-0 text-right font-semibold tabular-nums", style: r.couleur ? "color:" + r.couleur : "" }, r.droite) : null); }));
+      h(clic && actions ? "button" : "span", { type: clic && actions ? "button" : undefined, class: "min-w-0 flex-1 text-left" }, h("span", { class: "block truncate font-semibold" }, r.titre), r.sous ? h("span", { class: "block truncate text-sm text-slate-500" }, r.sous) : null),
+      r.droite != null ? h(actions ? "div" : "span", { class: actions ? "liste-actions w-full sm:w-auto sm:shrink-0" : "shrink-0 text-right font-semibold tabular-nums", style: r.couleur ? "color:" + r.couleur : "" }, r.droite) : null); }));
 ui.Galerie = ({ lignes = [], rendu, onClick, colonnes = 3, vide: tv }) => vide(lignes, tv) || h("div", { class: "grid gap-4 grid-cols-2 " + ({ 2: "", 3: "md:grid-cols-3", 4: "md:grid-cols-3 lg:grid-cols-4" }[colonnes] ?? "md:grid-cols-3") },
   lignes.map((l, i) => { const r = (rendu ? rendu(l) : { titre: l.titre ?? l.nom ?? "" }) || {};
     return h(onClick ? "button" : "div", { key: l.id ?? i, type: onClick ? "button" : undefined, onClick: onClick ? () => onClick(l) : undefined, class: "group overflow-hidden rounded-2xl border border-slate-200 bg-white text-left transition hover:-translate-y-0.5 hover:shadow-lg" },

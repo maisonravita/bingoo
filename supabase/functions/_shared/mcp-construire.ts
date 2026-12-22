@@ -249,7 +249,7 @@ export async function appelerConstruire(wsId: string, nom: string, a: any) {
       couleur: /^#[0-9a-f]{6}$/i.test(a?.couleur ?? "") ? a.couleur : "#4338CA", ...(a?.style ? { style: String(a.style) } : {}),
       famille, interface: F.interface, disposition: F.disposition, forme: "arrondi", fond: "blanc",
       formules: (Array.isArray(a?.formules) ? a.formules : []).slice(0, 3).filter((f: any) => f?.nom).map((f: any) => ({ nom: String(f.nom).slice(0, 40), prix: Number(f.prix) || 0, pour: String(f.pour ?? "").slice(0, 120), inclus: (Array.isArray(f.inclus) ? f.inclus : []).slice(0, 5).map((x: any) => String(x).slice(0, 90)) })),
-      collections, ecrans, demo, construit_par: "ia_membre",
+      collections, ecrans, demo, construit_par: "ia_membre", ...(a?.importe === true ? { importe: true } : {}),
       atouts: (Array.isArray(a?.atouts) ? a.atouts : []).slice(0, 6).filter((x: any) => x?.titre).map((x: any) => ({ titre: String(x.titre).slice(0, 50), texte: String(x.texte ?? "").slice(0, 200) })),
       faq: (Array.isArray(a?.faq) ? a.faq : []).slice(0, 6).filter((x: any) => x?.q && x?.r).map((x: any) => ({ q: String(x.q).slice(0, 140), r: String(x.r).slice(0, 400) })),
     };

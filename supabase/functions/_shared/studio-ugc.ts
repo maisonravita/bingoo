@@ -98,7 +98,12 @@ Rends un objet JSON :
     throw e;
   });
   if (!script?.texte_complet || !Array.isArray(script?.plans)) throw new HttpError(502, "Le script n'a pas pu être écrit. Réessaie.");
-  const scriptLie = { ...script, projet_app_id: construit ? app.id : null };
+  // Le présentateur du projet est figé avec la vidéo : un nouvel essai, même des jours plus tard, reprend le même
+  const { lirePresentateurServeur, presentateurProjet } = await import("./presentateur.mjs");
+  const { data: dossier } = app?.id ? await admin.from("dossiers_projet").select("reference, brouillon").eq("workspace_id", ws.id).eq("app_id", app.id).order("maj", { ascending: false }).limit(1).maybeSingle() : { data: null };
+  const { data: frais } = await admin.from("workspaces").select("profile").eq("id", ws.id).maybeSingle();
+  const presentateur = "presentateur" in b ? lirePresentateurServeur(b.presentateur) : presentateurProjet((frais as any)?.profile ?? ws.profile, dossier as any);
+  const scriptLie = { ...script, projet_app_id: construit ? app.id : null, presentateur };
   const { data, error } = await admin.from("ugc_videos").insert({ workspace_id: ws.id, script: scriptLie }).select("id, statut, script, cree").single();
   if (error) throw new HttpError(500, error.message);
   return { video: data };
@@ -111,6 +116,8 @@ export async function rendreAvatar(wsId: string, id: string, choix: string | nul
   const { data: v } = await admin.from("ugc_videos").select("id, statut, script").eq("id", id).eq("workspace_id", wsId).maybeSingle();
   if (!v) throw new HttpError(404, "Vidéo introuvable.");
   if (v.statut === "rendu_en_cours" || v.statut === "pret") return { statut: v.statut };
+  // Sans choix explicite dans le Studio : le présentateur du projet, sinon celui de Bingoo
+  choix ??= (v.script as any)?.presentateur?.id ?? null;
   { const { gardeDepense } = await import("./core.ts"); await gardeDepense(true); } // plafond de dépense du jour, avatars compris
   const h = { "X-Api-Key": cle, "content-type": "application/json", accept: "application/json" };
   // API v3 de HeyGen (les routes v2 sont retirées) : un « look » d'avatar en portrait et une voix française

@@ -15,7 +15,7 @@ function Script({ v, avatarDispo, avatars, onAvatar }) {
       <span className="min-w-0 flex-1">
         <span className="block text-[15px] font-bold text-[#10243E]">{s.titre ?? "Vidéo UGC"}</span>
         <span className="mt-0.5 block text-[14px] text-[#26476F]">« {s.accroche} »</span>
-        <span className="mt-1 block text-[12px] text-[#7A8AA0]">{v.statut === "pret" ? "Vidéo avatar prête" : v.statut === "rendu_en_cours" ? "Vidéo avatar en cours de rendu…" : v.statut === "erreur" ? "Rendu avatar échoué" : "Script prêt à tourner"} · {new Date(v.cree).toLocaleDateString("fr-FR")}</span>
+        <span className="mt-1 block text-[12px] text-[#7A8AA0]">{s.presentateur?.nom ? `Présenté par ${s.presentateur.nom} · ` : ""}{v.statut === "pret" ? "Vidéo avatar prête" : v.statut === "rendu_en_cours" ? "Vidéo avatar en cours de rendu…" : v.statut === "erreur" ? "Rendu avatar échoué" : "Script prêt à tourner"} · {new Date(v.cree).toLocaleDateString("fr-FR")}</span>
       </span>
       <ChevronDown size={18} className={`mt-1 shrink-0 text-[#7A8AA0] ${ouvert ? "rotate-180" : ""}`}/>
     </button>
