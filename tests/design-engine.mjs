@@ -1,0 +1,30 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+// Execute the real templates, preserving literal markup and resolved attributes.
+// This checks the emitted HTML contract, not browser measurements (those belong to the visual bank).
+const source = fs.readFileSync("modeles/_pro.js", "utf8");
+const { COMMUN } = await import("../src/lib/composantsPro.js");
+assert.equal(COMMUN, source + "\n", "Le moteur doit charger exactement cette version des composants");
+assert.equal(fs.readFileSync("src/lib/composantsPro.js", "utf8"), fs.readFileSync("supabase/functions/_shared/modeles-commun.ts", "utf8"));
+const html = (parts, ...values) => parts.reduce((s, p, i) => s + p + (i < values.length ? Array.isArray(values[i]) ? values[i].join("") : typeof values[i] === "function" ? "[handler]" : values[i] ?? "" : ""), "");
+const C = new Function("html", "Icone", source + "\nreturn { Onglets, Segments, Recherche, Kpi, Entete, Carte, TitreCarte, Bouton };")(html, () => "");
+const tabs = C.Onglets({ valeur: "a", onChange() {}, options: [["a", "Disponibilités"], ["b", "Congés et fermetures"], ["c", "Règles de réservation"]] });
+assert.match(tabs, /role="tablist"[^>]*flex-wrap/, "Les onglets doivent passer à la ligne sur mobile");
+assert.match(tabs, /min-h-\[44px\]/, "La cible tactile des onglets doit mesurer au moins 44 px");
+const segments = C.Segments({ valeur: "a", onChange() {}, options: [["a", "Toutes les équipes"], ["b", "À confirmer"]] });
+assert.match(segments, /flex-wrap/, "Les segments doivent accepter plusieurs lignes");
+assert.match(segments, /min-h-\[44px\]/);
+const search = C.Recherche({ valeur: "", onInput() {}, placeholder: "Rechercher un rendez-vous" });
+assert.match(search, /min-w-0/);
+assert.match(search, /w-full.*sm:w-44/, "La largeur du champ de recherche doit rester flexible sur mobile");
+const kpi = C.Kpi({ icone: "graphique", label: "Chiffre d'affaires des trente derniers jours", valeur: "123 456 789 €", sous: "Comparaison du mois précédent" });
+assert.doesNotMatch(kpi, /\btruncate\b/, "Un indicateur métier ne doit pas masquer son montant ou son libellé");
+assert.match(kpi, /break-words/);
+const button = C.Bouton({ onClick() {}, children: "Nouveau rendez-vous" });
+assert.match(button, /min-h-\[44px\]/);
+assert.match(button, /focus-visible:/);
+assert.match(button, /cursor-pointer/);
+const header = C.Entete({ titre: "Agenda et réservations", sous: "Gérez vos réservations", children: "" });
+assert.match(header, /\[font-family:var\(--fh\)\]/, "Le titre doit employer la véritable police de la direction artistique");
+assert.match(header, /break-words/);
+console.log("design-engine : contrats de composants validés");
