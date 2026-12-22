@@ -24,7 +24,7 @@ export default function MesProjetsV1({ onOuvrir, onNouveau }) {
   return <section aria-label="Mes projets" className="rounded-2xl border border-[#E3E8F0] bg-white p-5 text-[#10243E]">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 className="flex items-center gap-2 text-[20px] font-bold"><FolderOpen size={20} className="text-[#1765E8]"/> Mes projets</h2>
-      {limite > 0 && <span className={`rounded-full px-3 py-1 text-[13px] font-semibold ${plein ? "bg-[#FFF6E5] text-[#8A5A00]" : "bg-[#EEF2F7] text-[#52647B]"}`}>{projets.length} / {limite} projets</span>}
+      {limite > 0 && <span className={`rounded-full px-3 py-1 text-[13px] font-semibold ${plein ? "bg-[#FFF6E5] text-[#8A5A00]" : "bg-[#EEF2F7] text-[#52647B]"}`}>{projets.length} / {limite} projet{limite > 1 ? "s" : ""}</span>}
     </div>
     {erreur && <p role="alert" className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{erreur}</p>}
     {!projets.length && !erreur && <p className="mt-3 text-sm text-[#52647B]">Pas encore de projet. Choisis un SaaS dans Explorer et clique sur « Créer le mien ».</p>}
@@ -41,7 +41,7 @@ export default function MesProjetsV1({ onOuvrir, onNouveau }) {
           : <button onClick={() => setConfirmer(p.id)} aria-label={`Supprimer ${p.nom}`} className="inline-flex items-center gap-1.5 rounded-lg border border-[#F1D4D0] px-3 py-2 text-[13px] font-semibold text-[#B42318]"><Trash2 size={14}/> Supprimer</button>)}
       </div>
     </li>)}</ul>
-    {plein ? <p className="mt-3 text-[13px] text-[#8A5A00]">Tes {limite} places sont utilisées : supprime un projet sans SaaS pour en lancer un nouveau.</p>
+    {plein ? <p className="mt-3 text-[13px] text-[#8A5A00]">{limite === 1 ? "Tu as 1 projet à la fois : en choisir un autre dans Explorer remplace celui-ci, tant que son SaaS n'est pas construit." : `Tes ${limite} places sont utilisées : supprime un projet sans SaaS pour en lancer un nouveau.`}</p>
       : <button onClick={onNouveau} className="mt-3 inline-flex items-center gap-2 text-[14px] font-semibold text-[#1765E8]">Nouveau projet depuis Explorer <ArrowRight size={15}/></button>}
   </section>;
 }

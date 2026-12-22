@@ -204,6 +204,13 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
   const memeProjet = d?.conception?.pour === empreinte || (d?.conception?.pour === undefined && !!d?.conception);
   // Bingoo Build ne réutilise jamais une conception par règles (faite quand le compte était Gratuit ou Pro, ou IA indisponible)
   let conception: Conception | null = !refaire && memeProjet && d?.conception?.ecrans?.length && !conceptionAReprendre(d.conception, regimeV1(ws)) ? d.conception : null;
+  // Offre gratuite (1 projet) : changer d'avis remplace le projet, tant qu'aucun SaaS n'a été construit dessus. Sinon le membre restait bloqué.
+  let remplacable: string | undefined;
+  if (regimeV1(ws) === "free") {
+    const { data: seuls } = await admin.from("dossiers_projet").select("id, app_id, reference").eq("workspace_id", ws.id).eq("origine", "explorer").order("created_at", { ascending: false }).limit(1);
+    const x = (seuls as any)?.[0];
+    if (x && !x.app_id && x.reference !== domaine.slice(0, 300)) remplacable = x.id;
+  }
   if (!conception) {
     // Bingoo construit : jamais d'analyse ni de construction pour un projet qu'il ne sait pas livrer
     let adaptation = "";
@@ -216,7 +223,7 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
     }
     // Nouveau projet au-delà de l'offre : on le dit avant de concevoir, avec la marche à suivre
     const { data: deja } = await admin.from("dossiers_projet").select("id").eq("workspace_id", ws.id).eq("origine", "explorer").eq("reference", domaine.slice(0, 300)).limit(1);
-    if (!deja?.length) {
+    if (!deja?.length && !remplacable) {
       const { data: plaf } = await admin.rpc("bingoo_v1_plafonds", { p_formule: regimeV1(ws) });
       const { count } = await admin.from("dossiers_projet").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id);
       const max = Number((plaf as any)?.projets ?? 0);
@@ -299,7 +306,7 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
   const brouillon = { ...d, conception };
   const contenu = { workspace_id: ws.id, origine: "explorer", reference: domaine.slice(0, 300), ...dossierDepuisConception(conception, nom), brouillon, maj: new Date().toISOString() };
   const { data: existant } = await admin.from("dossiers_projet").select("id").eq("workspace_id", ws.id).eq("origine", "explorer").eq("reference", contenu.reference).order("created_at", { ascending: false }).limit(1);
-  let dossierId = (existant as any)?.[0]?.id as string | undefined;
+  let dossierId = ((existant as any)?.[0]?.id ?? remplacable) as string | undefined;
   if (dossierId) {
     const { error } = await admin.from("dossiers_projet").update(contenu).eq("id", dossierId);
     if (error) throw new HttpError(503, "Ton dossier n'a pas pu être mis à jour.");

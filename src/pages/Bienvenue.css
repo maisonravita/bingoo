@@ -473,8 +473,8 @@
 .v1-workspace-ciel .v1-side .v1-bureau-nav button[aria-current="page"]{background:rgba(255,255,255,.12);box-shadow:inset 3px 0 0 #5b9bff}
 .v1-workspace-ciel .v1-side .v1-bureau-nav button:hover{background:rgba(255,255,255,.08)}
 .v1-workspace-ciel .v1-side .v1-bureau-nav .v1-bureau-home{border-bottom:1px solid rgba(255,255,255,.1);border-radius:0;margin-bottom:6px;padding-bottom:14px}
-.v1-side-bas{margin-top:auto;display:grid;gap:12px;padding-top:16px}
-.v1-side-upsell{display:flex;gap:12px;align-items:flex-start;text-align:left;padding:16px;border-radius:16px;color:#fff;background:linear-gradient(135deg,#225ac7,#3b7bff);box-shadow:0 10px 30px rgba(34,90,199,.35)}
+.v1-side-bas{margin-top:auto;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding-top:16px}
+.v1-side-upsell{min-width:0;white-space:normal;display:flex;gap:12px;align-items:flex-start;text-align:left;padding:16px;border-radius:16px;color:#fff;background:linear-gradient(135deg,#225ac7,#3b7bff);box-shadow:0 10px 30px rgba(34,90,199,.35)}
 .v1-side-upsell strong{display:block;font-size:16px;line-height:1.25}
 .v1-side-upsell small{display:block;margin-top:4px;font-size:13px;color:#dbe8ff}
 .v1-side-compte{border-top:1px solid rgba(255,255,255,.1);padding-top:12px;position:relative}
