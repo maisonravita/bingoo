@@ -119,7 +119,7 @@ export default function MingooVisiteur() {
           lancer={domaine => lancer(() => connexion("signup", VERS_EXPLORER, preparerEntreeV7(domaine, "adresse")))} />
         <details className="mx-auto mb-10 max-w-2xl rounded-2xl bg-white/90 px-5 py-4">
           <summary className="cursor-pointer font-semibold">Comment ça marche ?</summary>
-          <p className="mt-3 text-sm leading-relaxed">Choisis un SaaS pour étudier son marché dans Explorer. Avec ChatGPT ou Claude, adapte le concept à ta clientèle et construis ta version. Tu pourras ensuite préparer tes publicités avec Mingoo Ads. La construction par Bingoo Build et la diffusion automatique ne sont pas encore disponibles.</p>
+          <p className="mt-3 text-sm leading-relaxed">Découvre une opportunité adaptée à ton profil. Premium permet de lancer la construction de ton propre SaaS, de préparer ton acquisition et de vérifier ton produit avant de le publier.</p>
           <div className="mt-3 flex flex-wrap gap-4 text-sm font-semibold text-[#0B579B]">
             <button type="button" disabled={occupe} onClick={() => lancer(() => connexion("signup", "/explorer/connecteur"))}>Découvrir le connecteur</button>
             <Link to="/realisations">Voir les réalisations</Link>
@@ -135,14 +135,14 @@ export default function MingooVisiteur() {
   );
 }
 
-// Les offres (Free, Student Entrepreneur, Entrepreneur, Business, Max), en fenêtre comme sur ChatGPT
+// Les deux offres Bingoo, en fenêtre
 function Offres({ onClose, onInscription }) {
   useEffect(() => { const k = (e) => e.key === "Escape" && onClose(); document.addEventListener("keydown", k); return () => document.removeEventListener("keydown", k); }, [onClose]);
   return (
     <div className="fixed inset-0 z-[60] overflow-y-auto bg-[#0B1B33]/40 p-3 backdrop-blur-sm sm:p-6" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-label="Offres et tarifs" className="mx-auto mt-[3vh] w-full max-w-[1280px] rounded-[26px] bg-white p-5 shadow-[0_30px_80px_-20px_rgba(0,20,60,.5)] sm:p-8">
+      <div role="dialog" aria-label="Offres et tarifs" className="mx-auto mt-[3vh] w-full max-w-[820px] rounded-[26px] bg-white p-5 shadow-[0_30px_80px_-20px_rgba(0,20,60,.5)] sm:p-8">
         <div className="mb-6 flex items-start justify-between gap-4">
-          <div><h2 className="text-[28px] font-medium tracking-[-.03em] text-[#0D0D0D] sm:text-[34px]">Choisissez votre offre</h2><p className="mt-1 text-[14.5px] text-[#5D5D5D]">La même intelligence dans toutes les offres : seule la capacité de travail change.</p></div>
+          <div><h2 className="text-[28px] font-medium tracking-[-.03em] text-[#0D0D0D] sm:text-[34px]">Choisissez votre offre</h2><p className="mt-1 text-[14.5px] text-[#5D5D5D]">Découvre ton projet gratuitement, puis lance-le avec Premium.</p></div>
           <button onClick={onClose} aria-label="Fermer" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-[#3D3D3D] hover:bg-[#F1F4F8]">✕</button>
         </div>
         <GrilleOffres onChoisir={() => onInscription()} />

@@ -168,9 +168,13 @@ async function tours(jobId: string, wsId: string) {
         reponse = await iaMessages({ system: [{ type: "text", text: systeme, cache_control: { type: "ephemeral" } }], tools, messages: alleger(messages), max_tokens: 20000 });
       } catch (e) {
         const msg = (e as Error)?.message ?? String(e);
-        // IA indisponible : on rend la main, la minute suivante réessaie
-        await admin.from("build_v1_jobs").update({ verrou: new Date(Date.now() + 60_000).toISOString(), erreur: msg.slice(0, 300), maj: new Date().toISOString() }).eq("id", jobId);
-        return { pause: msg };
+        // Une panne de facturation ou de quota ne doit pas marteler le fournisseur chaque minute.
+        // On garde la conversation et l'app intactes ; aucune nouvelle construction n'est créée.
+        const creditBloque = (e instanceof HttpError && e.status === 402) || /credit balance|insufficient credit|insufficient_quota|billing|authentication|x-api-key|ANTHROPIC_API_KEY manquante/i.test(msg);
+        const delai = creditBloque ? 30 * 60_000 : 5 * 60_000;
+        const erreur = creditBloque ? "Construction en pause : le crédit ou le quota IA est indisponible. Ton projet est conservé." : "Construction en pause temporaire : Bingoo réessaiera automatiquement.";
+        await admin.from("build_v1_jobs").update({ verrou: new Date(Date.now() + delai).toISOString(), erreur, maj: new Date().toISOString() }).eq("id", jobId).eq("statut", "en_cours");
+        return { pause: erreur };
       }
       // Les blocs de réflexion signés ne se renvoient pas dans une conversation allégée (l'API les refuse) : on ne garde que texte et outils
       const contenu = (reponse!.content ?? []).filter((b: Record<string, unknown>) => b.type !== "thinking" && b.type !== "redacted_thinking");
