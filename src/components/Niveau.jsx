@@ -32,7 +32,7 @@ const TXT = {
   non_constructible: ["Projet avancé", "bg-[#FFEDD5] text-[#8A4B00]", "Il demande des briques que Bingoo ne fournit pas : à créer avec ton IA et un outil de code, hors de Bingoo."],
   inspiration: ["Inspiration", "bg-[#EEF2F7] text-[#52647B]", "Pour étudier le marché. Vérifie en un clic si Bingoo peut construire ta version."],
 };
-export const STATUTS = [["", "Tous les statuts"], ["constructible", "Bingoo Build"], ["adaptable", "Version simplifiée"], ["inspiration", "Inspiration"], ["non_constructible", "Projet avancé"]];
+export const STATUTS = [["", "Tous les statuts"], ["bingoo", "Constructible par Bingoo"], ["constructible", "Bingoo Build"], ["adaptable", "Version simplifiée"], ["inspiration", "Inspiration"], ["non_constructible", "Projet avancé"]];
 export function Niveau({ n, detail = false }) {
   const t = TXT[n?.niveau]; if (!t) return null;
   const phrase = n.adaptation ? `Version proposée : ${n.adaptation}` : t[2];

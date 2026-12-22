@@ -9,3 +9,6 @@ const e = lireEtude(ok, C); assert.equal(e.categorie, "Autre"); assert.equal(e.d
 assert.equal(lireEtude({ ...ok, niveau: "facile" }, C), null); assert.equal(lireEtude(null, C), null); assert.deepEqual(lireEtude({ est_saas: false }, C), { est_saas: false });
 assert.equal(lireEtude({ ...ok, niveau: "adaptable", adaptation: "" }, C).niveau, "non_constructible");
 console.log("étude d'une adresse : ok");
+const { lireTraductions } = await import("../supabase/functions/_shared/etude-regles.mjs");
+assert.deepEqual(lireTraductions({ textes: [{ i: 0, fait: "Gère les rendez-vous." }, { i: 0, fait: "Doublon à ignorer." }, { i: 9, fait: "Numéro inconnu." }, { i: 1, fait: "<b>non, balise</b>" }, { i: 1, fait: "court" }] }, 2), [{ i: 0, fait: "Gère les rendez-vous." }]);
+assert.deepEqual(lireTraductions(null, 3), []);

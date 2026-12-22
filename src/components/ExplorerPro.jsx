@@ -1,5 +1,5 @@
 import Preuve from "./Preuve";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Bookmark, ChevronLeft, ChevronRight, Clock, Database, ExternalLink, FileText, Flame, Lock, Megaphone, ShieldCheck, TrendingUp, X } from "lucide-react";
 import { IA_CONSTRUCTION } from "../lib/construireV1.js";
 import { copierEtOuvrir, demandeAdapterPub, joursDiffusion } from "../lib/presse.js";
@@ -42,7 +42,7 @@ function Carte({ c, favori, onFavori, onFiche, onCreer, busy }) {
     <div className="flex flex-1 flex-col gap-3 p-4">
       <div className="flex items-center gap-2"><CompanyLogo name={c.nom} url={"https://" + c.domaine} className="h-10 w-10 shrink-0 rounded-xl" pad="p-0.5"/><div className="min-w-0 flex-1"><h3 className="truncate text-base font-bold text-[#10243E]">{c.nom}</h3><span className="block truncate text-xs text-[#52647B]">{c.domaine}</span></div>
         <button type="button" title={favori ? "Retirer des favoris" : "Ajouter aux favoris"} aria-pressed={favori} onClick={() => onFavori(c)} className="grid h-9 w-9 place-items-center rounded-lg border border-[#E1E9F3] text-[#1765E8]"><Bookmark size={18} fill={favori ? "currentColor" : "none"}/></button></div>
-      <div className="flex flex-wrap gap-1.5">{[c.categorie, c.pays].filter(Boolean).map((t) => <span key={t} className="rounded-md bg-[#EFF4FB] px-2 py-1 text-xs text-[#426082]">{t}</span>)}<Niveau n={n}/></div>
+      <div className="flex flex-wrap gap-1.5">{c.pour_toi && <span className="rounded-md bg-[#1765E8] px-2 py-1 text-xs font-bold text-white">Pour ton profil</span>}{[c.categorie, c.pays].filter(Boolean).map((t) => <span key={t} className="rounded-md bg-[#EFF4FB] px-2 py-1 text-xs text-[#426082]">{t}</span>)}<Niveau n={n}/></div>
       <Preuve c={c}/>
       {c.fait && <p className="line-clamp-3 text-sm leading-relaxed text-[#52647B]"><Texte t={c.fait}/></p>}
       <div className="mt-auto grid gap-2 pt-2">{pret ? <><button type="button" onClick={() => onCreer(c)} disabled={busy} className={primary}>Créer le mien <ArrowRight size={16}/></button><button type="button" onClick={() => onFiche(c)} className={outline}>Voir la fiche</button></> : <button type="button" onClick={() => onFiche(c)} className={outline}>{n.niveau === "inspiration" ? "Étudier ce SaaS" : "Voir la fiche"}</button>}</div>
@@ -177,23 +177,30 @@ export default function ExplorerPro({ ws, userId, draft: initial, onCreate }) {
   const [page, setPage] = useState(0), [res, setRes] = useState(null), [count, setCount] = useState(null), [categories, setCategories] = useState([]);
   const [pubs, setPubs] = useState(null), [pubsCat, setPubsCat] = useState(""), [pubsPage, setPubsPage] = useState(0);
   const [tendances, setTendances] = useState(null), [fiche, setFiche] = useState(null), [busy, setBusy] = useState(false), [erreur, setErreur] = useState("");
+  const traductionEnPause = useRef(false);
   const cle = "bingoo-explorer-pro-favoris:" + userId + ":" + ws.id;
   const [favoris, setFavoris] = useState(() => { try { const v = JSON.parse(localStorage.getItem(cle) || "[]"); return Array.isArray(v) ? v.filter((x) => x && typeof x.domaine === "string").slice(0, 60) : []; } catch { return []; } });
   useEffect(() => {
     if (tab !== "catalogue") return;
     let a = true; setRes(null);
     const { revenu, ...autres } = filtres;
-    const p = Object.fromEntries(Object.entries({ ...autres, ...paramsRevenu(revenu), offset: String(page * 12) }).filter(([, v]) => v !== ""));
+    const p = Object.fromEntries(Object.entries({ ...autres, profil_objectif: String(Math.round(draft.goal)), profil_categorie: draft.category, ...paramsRevenu(revenu), offset: String(page * 12) }).filter(([, v]) => v !== ""));
     supabase.rpc("explorer_catalogue_v7", { ws: ws.id, p }).then(({ data, error }) => {
       if (!a) return;
       if (error) { setRes({ erreur: error.message || "Catalogue indisponible." }); return; }
       setRes(data);
+      // Fiches en anglais : traduites à l'affichage, une fois pour tous. Sans réponse, le texte d'origine reste (et on ne redemande pas).
+      const anglais = traductionEnPause.current ? [] : (data?.cartes ?? []).filter((c) => c.verifie === false && estAnglais(c.fait)).map((c) => c.domaine);
+      if (anglais.length) fn("v/fiches-fr-v1", { workspace_id: ws.id, domaines: anglais }).then((r) => {
+        if (r?.pause) traductionEnPause.current = true;
+        if (a && r?.fiches) setRes((x) => x?.cartes ? { ...x, cartes: x.cartes.map((c) => r.fiches[c.domaine] ? { ...c, fait: r.fiches[c.domaine] } : c) } : x);
+      }, () => { traductionEnPause.current = true; });
       // Compteur d'en-tête : ce que l'abonné peut réellement parcourir (le chiffre public compte aussi les fiches non vérifiées masquées)
       if (!Object.values(filtres).some(Boolean) && Number.isFinite(Number(data?.total))) setCount(Number(data.total));
       if (Array.isArray(data?.categories) && data.categories.length) setCategories(data.categories);
     });
     return () => { a = false; };
-  }, [tab, ws.id, filtres, page]);
+  }, [tab, ws.id, filtres, page, draft.goal, draft.category]);
   // Secteurs du filtre des pubs, si l'abonné arrive directement sur cet onglet
   useEffect(() => {
     if (tab !== "pubs" || categories.length) return;
@@ -239,6 +246,9 @@ export default function ExplorerPro({ ws, userId, draft: initial, onCreate }) {
       {TABS.map(([id, label, Icon]) => <button type="button" key={id} aria-pressed={tab === id} onClick={() => setTab(id)} className={"inline-flex min-h-11 items-center gap-2 border-b-2 px-3 text-sm font-semibold sm:px-4 " + (tab === id ? "border-[#1765E8] text-[#1765E8]" : "border-transparent text-[#52647B] hover:text-[#1765E8]")}><Icon size={17}/>{label}{id === "favoris" && favoris.length ? ` (${favoris.length})` : ""}</button>)}
     </div>
     <QuotaBingoo workspaceId={ws.id} fields={["fiches", "rapports", "publicites"]}/>
+    {tab === "catalogue" && <div className="flex flex-wrap gap-2" role="group" aria-label="Ce que Bingoo sait construire">
+      {[["", "Tout le catalogue", Object.values(res?.niveaux ?? {}).reduce((a, n) => a + n, 0)], ["bingoo", "Constructible par Bingoo", (res?.niveaux?.constructible ?? 0) + (res?.niveaux?.adaptable ?? 0)]].map(([v, l, n]) => <button key={l} type="button" aria-pressed={filtres.niveau === v} onClick={() => changer("niveau", v)} className={"inline-flex min-h-10 items-center gap-2 rounded-xl border px-4 text-sm font-semibold " + (filtres.niveau === v ? "border-[#1765E8] bg-[#1765E8] text-white" : "border-[#D7E2EE] bg-white text-[#163252] hover:bg-[#EEF5FF]")}>{l}{n > 0 && <span className="tabular-nums opacity-75">{montant(n)}</span>}</button>)}
+    </div>}
     {tab === "catalogue" && <div className="flex flex-wrap gap-2">
       <select aria-label="Secteur" className={select} value={filtres.categorie} onChange={(e) => changer("categorie", e.target.value)}><option value="">Tous les secteurs</option>{categories.map((x) => <option key={x} value={x}>{x}</option>)}</select>
       <select aria-label="Statut" className={select} value={filtres.niveau} onChange={(e) => changer("niveau", e.target.value)}>{STATUTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>

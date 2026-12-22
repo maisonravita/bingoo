@@ -286,6 +286,11 @@ Deno.serve(wrap(async (req) => {
     const { etudierAdresse } = await import("../_shared/etude-url.ts");
     return json(await etudierAdresse(ws, b.adresse));
   }
+  if (name === "fiches-fr-v1") {
+    const { ws } = await requireMember(req, b.workspace_id);
+    const { traduireFiches } = await import("../_shared/fiches-fr.ts");
+    return json(await traduireFiches(ws, b.domaines));
+  }
   if (name === "opportunite-v1") {
     // Score d'opportunité d'un SaaS de l'Explorer (sans IA, compte requis)
     await requireMember(req, b.workspace_id);

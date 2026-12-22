@@ -29,3 +29,13 @@ export function lireEtude(r, categories) {
   const liste = (x, n) => (Array.isArray(x) ? x : []).map((t) => texte(t, 200)).filter((t) => t.length > 5).slice(0, n);
   return { est_saas: true, nom: texte(r.nom, 60), fait, pour_qui, categorie: categories.includes(r.categorie) ? r.categorie : "Autre", probleme: texte(r.probleme, 240), modele: texte(r.modele, 200), differenciation: liste(r.differenciation, 3), risques: liste(r.risques, 2), ...v };
 }
+/** Traductions rendues par l'IA : numéro connu, une fois, texte propre et court. */
+export function lireTraductions(r, n) {
+  const vus = new Set(), l = [];
+  for (const x of Array.isArray(r?.textes) ? r.textes : []) {
+    const i = Number(x?.i), fait = texte(x?.fait, 280);
+    if (!Number.isInteger(i) || i < 0 || i >= n || vus.has(i) || fait.length < 10 || /[<>]|https?:/i.test(fait)) continue;
+    vus.add(i); l.push({ i, fait });
+  }
+  return l;
+}

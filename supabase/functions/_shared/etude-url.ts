@@ -17,7 +17,7 @@ export async function etudierAdresse(ws: Workspace, adresse: unknown): Promise<a
   const d = domaineEtude(adresse);
   if (!d) throw new HttpError(400, "Entre l'adresse publique d'un SaaS, par exemple tally.so.");
   const [{ data: saas }, { data: cat }, { data: garde }] = await Promise.all([
-    admin.from("saas").select("id, nom, description, cible, categorie, image, prix_affiche, statut, source").eq("domaine", d).maybeSingle(),
+    admin.from("saas").select("id, nom, description, cible, categorie, image, prix_affiche, statut, source, pitch_fr").eq("domaine", d).maybeSingle(),
     admin.from("explorer_reussites_v2").select("nom, fait, pour_qui, categorie, montant_affiche, preuve, date_chiffre, source, revenu_30j, verifie_at").eq("domaine", d).maybeSingle(),
     admin.from("faisabilite").select("niveau, raison, adaptation, etude, at").eq("cle", "d:" + d).maybeSingle(),
   ]);
@@ -71,6 +71,7 @@ Réponds en JSON, en français simple, avec tutoiement, sans aucun chiffre absen
   await admin.from("faisabilite").upsert({ cle: "d:" + d, ok: v.niveau !== "non_constructible", niveau: v.niveau, raison: v.raison, adaptation: v.adaptation, etude: e, at: new Date().toISOString() });
   // La conception lit cette fiche ; un SaaS ajouté par un membre n'entre pas dans le catalogue des autres
   if (!s) await admin.from("saas").insert({ domaine: d, nom: e.nom || d, statut: "ok", source: "ajout:url", est_saas: true, description: e.fait, cible: e.pour_qui, categorie: e.categorie, image: entete.image, constructible: v.niveau !== "non_constructible" }).then(() => null, () => null);
+  else if (!s.pitch_fr?.fait) await admin.from("saas").update({ pitch_fr: { ...(s.pitch_fr ?? {}), fait: e.fait, pour_qui: e.pour_qui, verifie: new Date().toISOString() } }).eq("id", s.id).then(() => null, () => null);
   await log(ws.id, "etude_url", d);
   return rendre(e, v, { nom: e.nom, image: entete.image });
 }
