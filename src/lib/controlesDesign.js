@@ -99,12 +99,21 @@ export function controlesDesign(zone, page = false, lint = null) {
 
   // Textes et badges coupés (texte qui dépasse de sa boîte sans retour à la ligne)
   // Un texte tronqué volontairement qui montre le texte entier au survol (title) n'est pas une panne
-  const coupes = textes.filter((el) => { const cs = getComputedStyle(el); return !el.closest("[title]") && el.scrollWidth > el.clientWidth + 2 && (cs.overflowX === "hidden" || cs.overflowX === "clip" || cs.textOverflow === "ellipsis") && el.clientWidth > 0; });
+  const coupes = textes.filter((el) => {
+    const cs = getComputedStyle(el);
+    if (el.closest("[title]")) return false;
+    const horizontal = el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 2 && (cs.overflowX === "hidden" || cs.overflowX === "clip" || cs.textOverflow === "ellipsis");
+    const vertical = el.clientHeight > 0 && el.scrollHeight > el.clientHeight + 2 && (cs.overflowY === "hidden" || cs.overflowY === "clip");
+    return horizontal || vertical;
+  });
   if (coupes.length) pbs.push("Texte coupé : « " + court(coupes[0]) + " ».");
 
   // Images sans texte alternatif, champs sans libellé
   const sansAlt = tous.filter((el) => el.tagName === "IMG" && !el.hasAttribute("alt"));
   if (sansAlt.length) pbs.push("Image sans texte alternatif (" + sansAlt.length + ").");
+  const cassees = tous.filter((el) => el.tagName === "IMG" && el.complete && el.naturalWidth === 0 && (el.currentSrc || el.getAttribute("src")));
+  if (cassees.length) pbs.push("Image non chargée (" + cassees.length + ") : « " + (court(cassees[0]) || "image") + " ».");
+
   // (le piège à robots caché, aria-hidden ou hors tabulation, ne compte pas)
   const champs = tous.filter((el) => el.matches("input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=checkbox]):not([type=radio]), select, textarea") && el.getAttribute("aria-hidden") !== "true" && el.getAttribute("tabindex") !== "-1");
   const sansLabel = champs.filter((el) => !(el.id && zone.ownerDocument.querySelector('label[for="' + el.id + '"]')) && !el.closest("label") && !el.getAttribute("aria-label") && !el.getAttribute("aria-labelledby") && !el.getAttribute("title"));
@@ -128,7 +137,7 @@ export function controlesDesign(zone, page = false, lint = null) {
   if (chevauche) pbs.push("Éléments qui se chevauchent : " + chevauche + ".");
 
   // Contenu qui dépasse de la largeur de l'écran
-  const deborde = tous.find((el) => { const r = el.getBoundingClientRect(); return r.right > W + 2 && getComputedStyle(el).position !== "fixed" && !el.closest("[class*=overflow-x-auto], [class*=overflow-auto], [style*=overflow]"); });
+  const deborde = tous.find((el) => { const r = el.getBoundingClientRect(); return (r.right > W + 2 || (r.left < -2 && r.right > 0 && el.matches("h1, h2, h3, p, button, a[href], label, input, select, textarea"))) && getComputedStyle(el).position !== "fixed" && !el.closest("[class*=overflow-x-auto], [class*=overflow-auto], [style*=overflow]"); });
   if (deborde || (page && document.documentElement.scrollWidth > W + 2)) pbs.push("Du contenu dépasse de l'écran à " + W + " px" + (deborde ? " : « " + (court(deborde) || deborde.tagName.toLowerCase()) + " »" : "") + ".");
 
   if (page) {
