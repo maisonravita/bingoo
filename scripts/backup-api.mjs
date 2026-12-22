@@ -18,7 +18,7 @@ for (const t of tables) {
   let n = 0;
   // Pages de 2 000 lignes, dans l'ordre physique (stable pendant la lecture)
   for (let k = 0; ; k++) {
-    const rows = await q(`select row_to_json(x)::text j from (select * from public."${t.replace(/"/g, '""')}" order by ctid limit 2000 offset ${k * 2000}) x`);
+    const rows = await q(`select translate(row_to_json(x)::text, chr(10) || chr(13), '  ') j from (select * from public."${t.replace(/"/g, '""')}" order by ctid limit 2000 offset ${k * 2000}) x`);
     if (!rows.length) break;
     appendFileSync(f, rows.map((r) => r.j).join("\n") + "\n"); n += rows.length;
     if (rows.length < 2000) break;
@@ -38,4 +38,11 @@ await ecrire("4-contraintes", `select format('alter table public.%I add constrai
 await ecrire("5-index", `select pg_get_indexdef(i.indexrelid) || ';' d from pg_index i join pg_class c on c.oid = i.indrelid where ${T} and not exists (select 1 from pg_constraint k where k.conindid = i.indexrelid)`);
 await ecrire("6-politiques", `select format('alter table public.%I enable row level security;', c.relname) d from pg_class c where ${T} and c.relrowsecurity union all select format('create policy %I on public.%I as %s for %s to %s%s%s;', policyname, tablename, permissive, cmd, array_to_string(roles, ', '), coalesce(' using (' || qual || ')', ''), coalesce(' with check (' || with_check || ')', '')) from pg_policies where schemaname = 'public'`);
 await ecrire("7-declencheurs", `select pg_get_triggerdef(t.oid) || ';' d from pg_trigger t join pg_class c on c.oid = t.tgrelid where ${T} and not t.tgisinternal`);
+await ecrire("8-vues", "select format('create %sview public.%I%s as %s', case c.relkind when 'm' then 'materialized ' else '' end, c.relname, coalesce(' with (' || array_to_string(c.reloptions, ', ') || ')', ''), pg_get_viewdef(c.oid)) d from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('v','m') order by c.oid");
+// Droits : une base restaurée ne doit jamais être plus ouverte que l'originale
+await ecrire("9-droits", `select format('revoke all on function %s from public;', p.oid::regprocedure) d from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proacl is not null and not exists (select 1 from pg_depend x where x.objid = p.oid and x.deptype = 'e')
+ union all select format('grant execute on function %s to %s;', p.oid::regprocedure, case when a.grantee = 0 then 'public' else quote_ident(a.grantee::regrole::text) end) from pg_proc p, aclexplode(p.proacl) a where p.pronamespace = 'public'::regnamespace and (a.grantee = 0 or a.grantee::regrole::text in ('anon','authenticated','service_role')) and not exists (select 1 from pg_depend x where x.objid = p.oid and x.deptype = 'e')
+ union all select format('grant %s on public.%I to %I;', a.privilege_type, c.relname, a.grantee::regrole::text) from pg_class c, aclexplode(c.relacl) a where c.relnamespace = 'public'::regnamespace and c.relkind in ('r','v','m','S') and a.grantee <> 0 and a.grantee::regrole::text in ('anon','authenticated','service_role')`);
+// Tâches programmées : gardées pour mémoire, à relancer à la main (jamais pendant un essai de restauration)
+await ecrire("taches-programmees", "select '-- ' || jobname || ' [' || schedule || ']' || chr(10) || command d from cron.job order by jobname");
 console.log(`\n${tables.length} tables, ${total} lignes`);
