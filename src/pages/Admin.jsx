@@ -93,7 +93,7 @@ function CreditIa() {
       <div className="mt-4 grid gap-4 sm:grid-cols-4">
         <div><p className="text-xs text-ink-soft">Reste (estimé)</p><p className={cx("text-2xl font-bold tabular-nums", restant <= 1 && "text-bad")}>{d.epuise ? "0,00 €" : eur(restant)}</p></div>
         <div><p className="text-xs text-ink-soft">Consommé depuis la recharge</p><p className="text-2xl font-bold tabular-nums">{eur(d.depense_reelle)}</p><p className="text-xs text-ink-faint">sur {eur(credit)}</p></div>
-        <div><p className="text-xs text-ink-soft">Aujourd'hui</p><p className="text-2xl font-bold tabular-nums">{eur(d.aujourdhui)}</p>{d.plafond_jour != null && <p className="text-xs text-ink-faint">plafond plateforme {eur(d.plafond_jour)}{d.sans_limite ? " (ne bloque pas les clients)" : ""}</p>}</div>
+        <div><p className="text-xs text-ink-soft">Aujourd'hui</p><p className="text-2xl font-bold tabular-nums">{eur(d.aujourdhui)}</p>{d.plafond_jour != null && <p className="text-xs text-ink-faint">plafond plateforme {eur(d.plafond_jour)} (au plafond, toute l'IA est en pause)</p>}</div>
         <div><p className="text-xs text-ink-soft">Compteur prudent (+30 %)</p><p className="text-2xl font-bold tabular-nums text-ink-soft">{eur(d.restant_compteur)}</p><p className="text-xs text-ink-faint">sous 0,50 € : tâches de fond en pause</p></div>
       </div>
       <div className="mt-3 h-2.5 rounded-full bg-paper overflow-hidden"><div className={cx("h-full rounded-full", couleur)} style={{ width: `${d.epuise ? 0 : pct}%` }} /></div>
@@ -118,7 +118,7 @@ function CreditIa() {
         <label className="text-sm"><span className="block text-xs text-ink-soft mb-1">J'ai rechargé : montant disponible maintenant sur Anthropic (€)</span>
           <input type="number" min="1" step="0.01" value={montant} onChange={(e) => setMontant(e.target.value)} placeholder="Ex. 10" className="w-40 rounded-lg border border-line px-3 py-1.5" /></label>
         <Button disabled={occupe || !(Number(montant) > 0)} onClick={() => appel("admin_ia_recharge", { p_montant: Number(montant) }).then(() => setMontant(""))}>Enregistrer la recharge</Button>
-        <label className="ml-auto flex items-center gap-2 text-sm"><input type="checkbox" checked={!!d.sans_limite} disabled={occupe} onChange={(e) => appel("admin_ia_sans_limite", { p_actif: e.target.checked })} />Ne jamais bloquer les clients (seules leurs propres limites comptent)</label>
+        <label className="ml-auto flex items-center gap-2 text-sm"><input type="checkbox" checked={!!d.sans_limite} disabled={occupe} onChange={(e) => appel("admin_ia_sans_limite", { p_actif: e.target.checked })} />Compteur estimé bas : laisser passer les clients jusqu'au vrai solde (le plafond du jour s'applique toujours)</label>
       </div>
       {err && <p className="mt-2 text-sm text-bad">{err}</p>}
     </Card>
@@ -131,7 +131,7 @@ function AiCosts({ rows }) {
   const total = rows.reduce((s, r) => s + Number(r.spent), 0);
   return (
     <Card className="p-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="font-semibold text-lg">Coût IA réel du mois</h2><p className="text-sm text-ink-soft">Total : <b className="text-ink">{eur(total)}</b> · plafond de sécurité 12 € par jour pour toute la plateforme</p></div>
+      <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="font-semibold text-lg">Coût IA réel du mois</h2><p className="text-sm text-ink-soft">Total : <b className="text-ink">{eur(total)}</b> · plafond de sécurité du jour : voir « Crédit IA »</p></div>
       {!rows.length ? <p className="text-sm text-ink-soft mt-2">La mesure démarre : les premiers chiffres arrivent avec les prochains appels.</p> : (
         <div className="mt-3 overflow-x-auto"><table className="w-full text-sm min-w-[720px]">
           <thead><tr className="text-left text-xs text-ink-soft border-b border-line"><th className="py-2 font-medium">Espace</th><th className="font-medium text-right">Dépensé</th><th className="font-medium text-right">Budget</th><th className="font-medium w-40">Utilisation</th><th className="font-medium text-right">Marge brute</th><th className="font-medium pl-4">Ce qui coûte le plus</th></tr></thead>

@@ -9,7 +9,7 @@ const id = "12345678-1234-1234-1234-123456789012";
 const owner = { ws: { id: "w" }, role: "owner", userId: "u" };
 const user = { email: "jean@example.org", email_confirmed_at: "2026" };
 const tables = {
-  saas_apps: [{ id, workspace_id: "w", spec: { ecrans: [{ code: "été" }] }, brouillon: { ecrans: [] } }],
+  saas_apps: [{ id, workspace_id: "w", spec: { formules: [{ nom: "Pro", prix: 39 }], ecrans: [{ id: "accueil", code: "été" }] }, brouillon: { ecrans: [] } }],
   saas_app_users: [{ id: "u", app_id: id, email: user.email, role: "admin" }],
   saas_app_rows: ["u","client","u"].map((espace_id,i) => ({ id: String(i), espace_id, app_id: id, data: { _ip: "secret", i } })),
   dossiers_projet: [{ id: "d", workspace_id: "w", app_id: id }, { id: "z", workspace_id: "w", app_id: "autre" }],
@@ -28,10 +28,12 @@ async function lire() {
   const reponse = await exporterProjet(db,owner,id);
   assert.match(reponse.headers.get("cache-control"), /no-store/);
   const zip = unzipSync(new Uint8Array(await reponse.arrayBuffer()));
-  return Object.fromEntries(Object.entries(zip).map(([k,v]) => [k,JSON.parse(strFromU8(v))]));
+  return Object.fromEntries(Object.entries(zip).map(([k,v]) => [k,k.endsWith(".json") ? JSON.parse(strFromU8(v)) : strFromU8(v)]));
 }
 const archive = await lire();
 assert.equal(archive["publication.json"].ecrans[0].code,"été");
+assert.equal(archive["code/publication/accueil.js"],"été");
+assert.equal(archive["publication.json"].formules[0].prix,39);
 assert.deepEqual(archive["brouillon.json"].ecrans,[]);
 assert.equal(archive["projet.json"].dossiers,1);
 assert.equal(archive["projet.json"].decisions,1);

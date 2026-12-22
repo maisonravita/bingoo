@@ -44,9 +44,11 @@ jobs:
             if bash scripts/backup-verifier.sh "$f" avant.txt 2>&1 | tee verif.txt; then verifiee=oui; fi
             { echo '```'; cat verif.txt; echo '```'; } >> $GITHUB_STEP_SUMMARY
           else
-            echo "pg_dump impossible : sauvegarde de secours par l'API (données du schéma public en JSON), non restaurable directement" | tee -a $GITHUB_STEP_SUMMARY
+            echo "pg_dump impossible : sauvegarde de secours par l'API (schéma public complet ; SANS les comptes de connexion du schéma auth). À faire : mettre SUPABASE_DB_URL à jour" | tee -a $GITHUB_STEP_SUMMARY
             [ -n "$SUPABASE_ACCESS_TOKEN" ] || exit 1
             node scripts/backup-api.mjs > /dev/null
+            if bash scripts/restaurer-json.sh sauvegarde 2>&1 | tee verif.txt; then verifiee=oui; fi
+            { echo '```'; cat verif.txt; echo '```'; } >> $GITHUB_STEP_SUMMARY
             f="bingoo-$(date -u +%Y-%m-%d)-json.tar.gz"; tar czf "$f" sauvegarde; rm -rf sauvegarde
           fi
           openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in "$f" -out "$f.enc" -pass env:PASS

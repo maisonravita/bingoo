@@ -25,6 +25,17 @@ for (const t of tables) {
   }
   total += n; console.log(`${t} : ${n}`);
 }
-const fns = await q("select string_agg(pg_get_functiondef(p.oid), E';\\n\\n') d from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind = 'f'");
-writeFileSync("sauvegarde/fonctions.sql", fns[0]?.d ?? "");
+const fns = await q("select string_agg(pg_get_functiondef(p.oid), E';\n\n' order by p.proname) d from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' and not exists (select 1 from pg_depend x where x.objid = p.oid and x.deptype = 'e')");
+writeFileSync("sauvegarde/fonctions.sql", "set check_function_bodies = off;\n" + (fns[0]?.d ?? "") + ";\n");
+// Définition des tables : la copie se restaure seule, avec scripts/restaurer-json.sh
+mkdirSync("sauvegarde/schema", { recursive: true });
+const ecrire = async (f, sql) => writeFileSync(`sauvegarde/schema/${f}.sql`, (await q(sql)).map((x) => x.d).filter(Boolean).join("\n") + "\n");
+const T = "c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and not exists (select 1 from pg_depend x where x.objid = c.oid and x.deptype = 'e')";
+await ecrire("1-types", "select format('create type public.%I as enum (%s);', t.typname, (select string_agg(quote_literal(enumlabel), ', ' order by enumsortorder) from pg_enum e where e.enumtypid = t.oid)) d from pg_type t where t.typnamespace = 'public'::regnamespace and t.typtype = 'e' union all select format('create sequence if not exists public.%I;', c.relname) from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'S'");
+await ecrire("2-tables", `select format('create table public.%I (%s);', c.relname, string_agg(format('%I %s%s%s', a.attname, format_type(a.atttypid, a.atttypmod), case when a.attgenerated = 's' then ' generated always as (' || pg_get_expr(d.adbin, d.adrelid) || ') stored' when a.attidentity <> '' then ' generated ' || case a.attidentity when 'a' then 'always' else 'by default' end || ' as identity' else '' end, case when a.attnotnull then ' not null' else '' end), ', ' order by a.attnum)) d from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped left join pg_attrdef d on d.adrelid = c.oid and d.adnum = a.attnum where ${T} group by c.oid, c.relname order by c.relname`);
+await ecrire("3-defauts", `select format('alter table public.%I alter column %I set default %s;', c.relname, a.attname, pg_get_expr(d.adbin, d.adrelid)) d from pg_class c join pg_attrdef d on d.adrelid = c.oid join pg_attribute a on a.attrelid = c.oid and a.attnum = d.adnum where ${T} and a.attgenerated = ''`);
+await ecrire("4-contraintes", `select format('alter table public.%I add constraint %I %s;', c.relname, k.conname, pg_get_constraintdef(k.oid)) d from pg_constraint k join pg_class c on c.oid = k.conrelid where ${T} and k.contype in ('p','u','c','f','x') and not (k.contype = 'f' and k.confrelid <> 0 and (select relnamespace from pg_class where oid = k.confrelid) <> 'public'::regnamespace) order by array_position(array['p','u','x','c','f'], k.contype::text), 1`);
+await ecrire("5-index", `select pg_get_indexdef(i.indexrelid) || ';' d from pg_index i join pg_class c on c.oid = i.indrelid where ${T} and not exists (select 1 from pg_constraint k where k.conindid = i.indexrelid)`);
+await ecrire("6-politiques", `select format('alter table public.%I enable row level security;', c.relname) d from pg_class c where ${T} and c.relrowsecurity union all select format('create policy %I on public.%I as %s for %s to %s%s%s;', policyname, tablename, permissive, cmd, array_to_string(roles, ', '), coalesce(' using (' || qual || ')', ''), coalesce(' with check (' || with_check || ')', '')) from pg_policies where schemaname = 'public'`);
+await ecrire("7-declencheurs", `select pg_get_triggerdef(t.oid) || ';' d from pg_trigger t join pg_class c on c.oid = t.tgrelid where ${T} and not t.tgisinternal`);
 console.log(`\n${tables.length} tables, ${total} lignes`);
