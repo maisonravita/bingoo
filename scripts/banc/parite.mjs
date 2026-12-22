@@ -102,6 +102,7 @@ for (const c of CAS) {
 
 // Parité de capacité : Mingoo ne doit pas devenir plus puissant que l'édition manuelle du Studio.
 const sansUI = CAS.filter((x) => x.ui !== true);
+const ok = (v, m, d) => { console.log(`${v ? "✓" : "✗"} ${m}${v ? "" : " : " + d}`); if (!v) ko++; };
 ok(sansUI.length === 0, "toutes les capacités Web Design de Mingoo ont un équivalent manuel dans le Studio", sansUI.map((x) => x.nom).join(", "));
 await banc.fermer();
 console.log(`\nPARITÉ : ${n - ko}/${n} opérations identiques entre le chat et le geste manuel${ecarts.length ? ` — écarts : ${ecarts.join(", ")}` : ""}`);

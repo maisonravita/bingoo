@@ -8,7 +8,7 @@ import { appelerConstruire } from "./mcp-construire.ts";
 import { DOC, DOC_PUBLIC, ICONES } from "./app-build.ts";
 import { FAMILLES } from "./familles.ts";
 import { SPEC as BIBLIOTHEQUE } from "./modeles.ts";
-import { COMMUN } from "./modeles-commun.ts";
+import { PRELUDE } from "./modeles-prelude.ts";
 import { alignerCode } from "./contrat-donnees.ts";
 import { nettoyerPage, structureOrigine, textesDePage, textesOrigine, tropProches } from "./page-plan.ts";
 // @ts-ignore module JS partagé
@@ -27,7 +27,7 @@ const VERROU_MS = 3 * 60_000;
 
 const biblio = new Map<string, any>();
 const modele = (m: string) => { if (!biblio.has(m)) { try { biblio.set(m, BIBLIOTHEQUE[m]?.({}) ?? null); } catch { biblio.set(m, null); } } return biblio.get(m); };
-const referenceDe = (id: string) => { const [m, e] = String(id ?? "").split("/"); const x = modele(m)?.ecrans?.find((y: any) => y.id === e); return x ? String(x.code).replace(COMMUN, "").trim() : ""; };
+const referenceDe = (id: string) => { const [m, e] = String(id ?? "").split("/"); const x = modele(m)?.ecrans?.find((y: any) => y.id === e); return x ? String(x.code).replace(PRELUDE, "").trim() : ""; };
 const catalogueEcrans = () => Object.keys(BIBLIOTHEQUE).flatMap((m) => (modele(m)?.ecrans ?? []).map((e: any) => `${m}/${e.id}${e.public ? " (page publique)" : ""} : ${String(e.but ?? e.titre).slice(0, 110)}`)).join("\n");
 
 const KIT = `${DOC}
@@ -60,9 +60,12 @@ const OUTIL_VITRINE = { name: "poser_la_direction", description: "Direction arti
   atouts: { type: "array", items: { type: "object", properties: { titre: { type: "string" }, texte: { type: "string" } } } },
   faq: { type: "array", items: { type: "object", properties: { q: { type: "string" }, r: { type: "string" } } } } }, required: ["direction", "couleur", "slogan", "sections", "atouts", "faq"] } };
 
-async function parOutil(outil: any, system: string, contenu: string, echeance: number, max_tokens: number) {
-  const r = await iaMessages({ system, tools: [outil], tool_choice: { type: "tool", name: outil.name }, messages: [{ role: "user", content: contenu }], max_tokens }, echeance);
+// Sonnet 5.5 refuse qu'on impose un outil (erreur 400) : la consigne le demande, et une réponse sans outil est rejetée ici
+async function parOutil(outil: any, consigneBase: string, contenu: string, echeance: number, max_tokens: number) {
+  const system = `${consigneBase}\nTu réponds uniquement en appelant l'outil ${outil.name}, une seule fois, avec tous ses champs remplis. Aucun texte autour.`;
+  const r = await iaMessages({ system, tools: [outil], messages: [{ role: "user", content: contenu }], max_tokens }, echeance);
   const x = (r.content ?? []).find((b: any) => b.type === "tool_use")?.input;
+  if (x && (outil.input_schema.required as string[]).some((k) => x[k] == null)) throw new Error("Réponse incomplète : " + outil.name);
   if (!x || r.stop_reason === "max_tokens" || r.coupe) throw new Error("Réponse coupée : " + outil.name);
   return x;
 }
@@ -72,11 +75,21 @@ const SYSTEME = [{ type: "text", text: "Tu es l'équipe produit de Bingoo : tu �
 /** Étape 1 : direction artistique et structure, en parallèle ; le serveur crée ensuite le SaaS à partir de la conception validée. */
 async function fondations(job: any, wsId: string, c: any, nom: string, domaine: string | null, echeance: number) {
   const metier = [c.concept, c.clientele, c.qui_paie, ...(c.fonctions_cles ?? [])].join(" ");
-  const univers = candidats(metier, nom), socle = socleDuDomaine(domaine);
+  const { data: derniers } = await admin.from("saas_apps").select("id:spec->direction->>id, couleur:spec->>couleur").not("spec->direction", "is", null).order("at", { ascending: false }).limit(12);
+  const recents = (derniers ?? []) as { id: string; couleur: string }[];
+  const univers = candidats(metier, nom, recents), socle = socleDuDomaine(domaine);
   const origine = domaine ? await structureOrigine(domaine).catch(() => null) : null;
   const produit = JSON.stringify({ nom, concept: c.concept, clientele: c.clientele, qui_paie: c.qui_paie, formules: c.formules, ecrans: c.ecrans, pages_publiques: c.pages_publiques, donnees: c.donnees, fonctions_cles: c.fonctions_cles, ameliorations: c.ameliorations });
-  const [archi, vitrine] = await Promise.all([
-    parOutil(OUTIL_ARCHI, "Tu es l'architecte produit de Bingoo. Tu complètes une conception validée, sans la changer.",
+  // Chaque moitié payée est gardée tout de suite : si l'autre échoue, on ne la repaie pas au passage suivant
+  const garde: any = { archi: job.plan?.archi ?? null, vitrine: job.plan?.vitrine ?? null };
+  const moitie = async (k: "archi" | "vitrine", faire: () => Promise<any>) => {
+    if (garde[k]) return garde[k];
+    garde[k] = await faire();
+    await admin.from("build_v1_jobs").update({ plan: { ...(job.plan ?? { methode: 2 }), ...garde } }).eq("id", job.id);
+    return garde[k];
+  };
+  const fins = await Promise.allSettled([
+    moitie("archi", () => parOutil(OUTIL_ARCHI, "Tu es l'architecte produit de Bingoo. Tu complètes une conception validée, sans la changer.",
       `Conception validée : ${produit}
 
 Bibliothèque d'écrans professionnels de Bingoo :
@@ -86,8 +99,8 @@ Rends :
 - ecrans et pages_publiques : exactement ceux de la conception (mêmes id). reference = l'écran de la bibliothèque dont la composition convient le mieux (deux écrans du SaaS ne partagent pas la même référence). intention = 2 phrases : ce que la personne voit en premier, et l'élément propre à ce métier qui le distingue d'un logiciel générique.
 - pages_publiques : lecture = les collections que le visiteur doit voir (jamais une collection qui contient les coordonnées d'autres clients) ; ecriture = la seule collection où il envoie sa demande.
 - collections : SEULEMENT ce qui manque pour que chaque écran marche vraiment (collection entière, ou champs à ajouter à une collection existante). Tableau vide si rien ne manque. Une réservation a debut (date-heure, type texte), duree (nombre) et statut (choix).
-- demo : 5 à 8 lignes réalistes pour chaque collection principale, 3 à 5 pour les autres, noms français, dates autour du ${new Date().toISOString().slice(0, 10)} (passé et à venir), chaque statut représenté, montants plausibles, mêmes noms d'une collection à l'autre. Pour relier deux collections, mets ref: "x1" sur la ligne visée et "x1" dans le champ qui la désigne.`, echeance, 9000),
-    parOutil(OUTIL_VITRINE, "Tu es le directeur artistique et le rédacteur de Bingoo. Chaque SaaS doit avoir sa personnalité, sans ressembler aux autres.",
+- demo : 5 à 8 lignes réalistes pour chaque collection principale, 3 à 5 pour les autres, noms français, dates autour du ${new Date().toISOString().slice(0, 10)} (passé et à venir), chaque statut représenté, montants plausibles, mêmes noms d'une collection à l'autre. Pour relier deux collections, mets ref: "x1" sur la ligne visée et "x1" dans le champ qui la désigne.`, echeance, 9000)),
+    moitie("vitrine", () => parOutil(OUTIL_VITRINE, "Tu es le directeur artistique et le rédacteur de Bingoo. Chaque SaaS doit avoir sa personnalité, sans ressembler aux autres.",
       `Produit : ${JSON.stringify({ nom, concept: c.concept, clientele: c.clientele, formules: c.formules, fonctions_cles: c.fonctions_cles, ameliorations: c.ameliorations })}
 
 Univers possibles (choisis-en UN, celui que cette clientèle reconnaîtrait comme fait pour elle, et une de ses couleurs) :
@@ -98,10 +111,13 @@ Types : hero, probleme, fonctions, etapes, avant_apres, cas_usage, tarifs, faq, 
 - Écris dans le ton de l'univers choisi, en vouvoyant. Phrases concrètes. Titre du hero : 9 mots au plus. surtitre : 4 mots au plus.
 - avant_apres : chaque item est une paire, titre = la situation d'avant, texte = la situation avec le produit. Jamais « Avant » ou « Après » comme texte.
 - Interdits : témoignage, logo client, chiffre ou résultat inventé, promesse de conformité, majuscules d'étiquette, « révolutionnaire », « tout-en-un », « boostez ».
-- atouts : 4 ; faq : 5, réponses vraies d'après la conception.`, echeance, 6000),
+- atouts : 4 ; faq : 5, réponses vraies d'après la conception.`, echeance, 6000)),
     // Le mode d'emploi est mis en cache pendant ce temps : les écrans, écrits ensemble, le lisent au dixième du prix
     iaMessages({ system: SYSTEME, messages: [{ role: "user", content: "Prêt ?" }], max_tokens: 1 }, echeance).catch(() => null),
   ]);
+  const rate = fins.find((f) => f.status === "rejected") as PromiseRejectedResult | undefined;
+  if (rate) throw rate.reason;
+  const { archi, vitrine } = garde;
   const page = nettoyerPage({ sections: vitrine.sections?.[0]?.type === "hero" ? vitrine.sections : [{ type: "hero", titre: vitrine.slogan, texte: c.concept }, ...(vitrine.sections ?? [])] });
   if (page && domaine) {
     const proches = tropProches(textesDePage(page), await textesOrigine(domaine));
@@ -111,7 +127,7 @@ Types : hero, probleme, fonctions, etapes, avant_apres, cas_usage, tarifs, faq, 
   const cree: any = await appelerConstruire(wsId, "creer_saas", a);
   // La direction est posée une fois pour toutes sur la coque : aucun écran n'a à s'occuper des couleurs ni des polices
   const { data: app } = await admin.from("saas_apps").select("brouillon").eq("id", cree.app_id).single();
-  const choix = choisir({ texte: metier, nom, id: vitrine.direction, couleur: vitrine.couleur });
+  const choix = choisir({ texte: metier, nom, id: vitrine.direction, couleur: vitrine.couleur, recents });
   await admin.from("saas_apps").update({ brouillon: { ...appliquer(app!.brouillon, choix), composants: "pro", demo_ancre: new Date().toISOString().slice(0, 10) } }).eq("id", cree.app_id);
   const plan = { methode: 2, direction: choix.direction.id, essais: {}, ecrans: Object.fromEntries([...(archi.ecrans ?? []).map((e: any) => [cle(e.id), e]), ...(archi.pages_publiques ?? []).map((e: any) => ["pub_" + cle(e.id).replace(/^pub_/, ""), e])].map(([k, e]: any) => [k, { reference: String(e.reference ?? ""), intention: String(e.intention ?? "").slice(0, 500) }])) };
   await admin.from("build_v1_jobs").update({ app_id: cree.app_id, plan, etape: "Écriture des écrans", maj: new Date().toISOString() }).eq("id", job.id);
@@ -184,6 +200,7 @@ export async function toursV2(jobId: string, wsId: string): Promise<{ fini?: boo
 
   let app = await lire();
   if (!app) {
+    const relire = async () => { const { data } = await admin.from("build_v1_jobs").select("plan").eq("id", jobId).single(); plan = { ...plan, ...((data as any)?.plan ?? {}) }; };
     const { data: d } = await admin.from("dossiers_projet").select("brouillon, reference, origine").eq("id", job.dossier_id).eq("workspace_id", wsId).maybeSingle();
     const c = (d as any)?.brouillon?.conception;
     if (!c) { await garder({ statut: "erreur", erreur: "Conception introuvable." }); return { fini: true }; }
@@ -192,6 +209,7 @@ export async function toursV2(jobId: string, wsId: string): Promise<{ fini?: boo
       const r = await fondations(job, wsId, c, String(plan.nom ?? (d as any).brouillon?.projectName ?? "Mon SaaS").slice(0, 40), (d as any).origine === "explorer" ? String((d as any).reference ?? "") || null : null, echeance);
       plan = { ...plan, ...r.plan }; appId = r.appId; noter({ outil: "creer_saas", ok: true, ms: Date.now() - debut, direction: plan.direction });
     } catch (e) {
+      await relire();
       if (estPause(e)) return await enPause(e);
       plan.rates = (plan.rates ?? 0) + 1; noter({ outil: "creer_saas", ok: false, erreur: String((e as Error)?.message ?? e).slice(0, 200) });
       await garder(plan.rates >= 3 ? { statut: "erreur", erreur: String((e as Error)?.message ?? e).slice(0, 400) } : {});

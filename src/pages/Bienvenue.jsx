@@ -27,6 +27,7 @@ import QuotaBingoo from "../components/QuotaBingoo";
 import ExplorerPro from "../components/ExplorerPro";
 import MesProjetsV1 from "../components/MesProjetsV1";
 import { constructionOuverte } from "../lib/construireV1.js";
+import ChoixPresentateur from "../components/ChoixPresentateur";
 import { ICONES_REPONSES, iconeSecteur, modeleProche, nomPays } from "../lib/tunnel.js";
 import CompanyLogo from "../components/CompanyLogo";
 import "./Bienvenue.css";
@@ -56,6 +57,7 @@ const TITRES = {
   opportunites: ["Ta sélection", "Ta sélection d’entreprises", "Des entreprises qui gagnent déjà de l’argent. Choisis celle qui t’inspire pour créer la tienne."],
   projet: ["Ton futur business", "Ton futur business", "Même besoin, même clientèle : donne une identité à ton propre produit."],
   apercu: ["Ton aperçu", "Voici à quoi pourrait ressembler ton SaaS", "Une prévisualisation de ton futur produit, à partir de ton concept. Il n'est pas encore construit."],
+  presentateur: ["Tes vidéos", "Qui présentera ton SaaS ?", "Ce présentateur apparaîtra dans tes deux vidéos de lancement. Bingoo écrit le texte et montre les vrais écrans de ton produit."],
   offres: ["Ton lancement", "Débloque ton business", "Ton SaaS, ta stratégie de lancement et tes vidéos. Tout dans un seul abonnement."],
 };
 function ApercuSaas({ c }) {
@@ -266,6 +268,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
   const info = questionProfil ? [questionProfil.titre,questionProfil.question,questionProfil.aide] : (TITRES[page] || TITRES.intention);
   const nouvelleDecouverte=draft.intent==="tendances"||draft.intent==="idee_personnelle";
   const creation = isCreation(draft.intent);
+  const versOffres = stages.includes("presentateur") ? "presentateur" : "offres";
   const set = (key, value) => setDraft(prev => ({ ...prev, [key]: value }));
   // Le son démarre uniquement après un geste utilisateur, jamais à l’ouverture.
   const audioContext = () => {
@@ -307,7 +310,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
   },[page]);
   const ouvrirProjet = async c => {
     if(choosing.current||busy!==null||!workspaceId)return;
-    if(nouvelleDecouverte){setDraft(prev=>preparerProjet(prev,c));aller(draft.intent==="tendances"?"projet":"offres");return;}
+    if(nouvelleDecouverte){setDraft(prev=>preparerProjet(prev,c));aller(draft.intent==="tendances"?"projet":versOffres);return;}
     // Réveille l’audio avant la requête asynchrone, pendant le clic.
     const ctx=audioContext(); if(ctx?.state!=="running")ctx?.resume().catch(()=>{});
     choosing.current=true;setBusy(c.domaine);setStatus("");
@@ -472,7 +475,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
               ["Dossier de construction","Cahier des charges, parcours utilisateur, écrans et étapes de développement."]
             ].map(([label,detail])=><Verrou key={label} label={label} detail={detail+" · Premium"}/>)}</div></div>
           </>:<div className="v1-dossier v1-project-summary"><div><h2>Les autres SaaS sont verrouillés</h2><p>Accède au reste du catalogue avec Bingoo Premium.</p><div className="v1-locked-grid">{Array.from({length:3},(_,i)=><Verrou key={i} label="SaaS à débloquer" detail="Fiche réservée aux abonnés"/>)}</div></div></div>}
-          <button className="v7-primary w-full v1-next" onClick={()=>aller("offres")}>{page==="idee_resultats"?"Construire mon SaaS":"Débloquer le catalogue"} <ArrowRight size={17}/></button>
+          <button className="v7-primary w-full v1-next" onClick={()=>aller(page==="idee_resultats"?versOffres:"offres")}>{page==="idee_resultats"?"Construire mon SaaS":"Débloquer le catalogue"} <ArrowRight size={17}/></button>
           <p className="v7-source-note">Chaque chiffre vient d’une source publique : ce n’est ni un bénéfice, ni une prévision pour toi.</p>
         </>}
         {page === "ambition" && <div className="v7-goal v1-goal">
@@ -526,7 +529,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
           <section className="t-reserve"><h2>Ce que Bingoo prépare avec Premium</h2><ul>
             {[["Son nom et son identité","Un produit original, à ton image."],["L’analyse de "+source.nom,"Ce qu’il fait, comment créer ta version, et les pistes pour faire mieux."],["Ton offre et ta clientèle","À qui vendre, à quel prix, avec quelle promesse."],["Ton dossier de lancement","Fonctionnalités, design, stratégie et cahier des charges."]].map(([t,d])=><li key={t}><Lock size={17}/><div><strong>{t}</strong><span>{d}</span></div></li>)}
           </ul></section>
-          <div className="t-bas"><button className="v7-primary w-full" disabled={busy!==null} onClick={()=>{set("projectName",draft.projectName.trim()||proposerNomProjet(source)||"Mon nouveau SaaS");aller("offres");}}>Débloquer mon business <ArrowRight size={17}/></button></div>
+          <div className="t-bas"><button className="v7-primary w-full" disabled={busy!==null} onClick={()=>{set("projectName",draft.projectName.trim()||proposerNomProjet(source)||"Mon nouveau SaaS");aller(versOffres);}}>Débloquer mon business <ArrowRight size={17}/></button></div>
         </>}
         {page === "projet" && (paid || !source) && <>
           <div className="v1-comparison">
@@ -549,9 +552,10 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
               <span><Check size={16}/> Mon plan d’acquisition sur 30 jours</span>
               <span><Check size={16}/> Mes 2 vidéos UGC de lancement</span>
             </div>}
-            <button className="v7-primary w-full" disabled={busy!==null} onClick={()=>{const nom=draft.projectName.trim()||proposerNomProjet(source)||"Mon nouveau SaaS";if(paid){onFinish({...draft,projectName:nom});return;}set("projectName",nom);aller("offres");}}>{paid?"Lancer la conception de mon SaaS":"Débloquer mon business"} <ArrowRight size={17}/></button>
+            <button className="v7-primary w-full" disabled={busy!==null} onClick={()=>{const nom=draft.projectName.trim()||proposerNomProjet(source)||"Mon nouveau SaaS";if(paid){onFinish({...draft,projectName:nom});return;}set("projectName",nom);aller(versOffres);}}>{paid?"Lancer la conception de mon SaaS":"Débloquer mon business"} <ArrowRight size={17}/></button>
           </div>
         </>}
+        {page === "presentateur" && <ChoixPresentateur workspaceId={workspaceId} choix={draft.avatarUgc??null} onChoix={a=>set("avatarUgc",a)} onSuite={()=>aller("offres")}/>}
         {page === "apercu" && <ApercuFutur draft={draft} source={source} paid={paid} onSuite={()=>aller("offres")} onGratuit={()=>onFinish(draft)} busy={busy}/>}
         {page === "offres" && <>
           <PlanCards onChoose={choose} selected={draft.selectedPlan} busy={busy} status={status} paid={paid}/>

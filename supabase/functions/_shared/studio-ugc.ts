@@ -162,15 +162,18 @@ export async function rendreAvatar(wsId: string, id: string, choix: string | nul
 }
 
 // Les présentateurs proposés au membre : looks en portrait, prêts, avec leur image d'aperçu
+let AVATARS: { liste: unknown[]; at: number } = { liste: [], at: 0 }; // une heure : la liste bouge peu
 export async function listerAvatars() {
   const cle = await secret("heygen_api_key");
   if (!cle) return { avatars: [] };
   // Les présentateurs (groupes d'avatars) : 12, en alternant femmes et hommes ; la tenue en portrait est choisie au rendu
+  if (AVATARS.liste.length && Date.now() - AVATARS.at < 3600e3) return { avatars: AVATARS.liste };
   const r = await fetch("https://api.heygen.com/v3/avatars?limit=50", { headers: { "X-Api-Key": cle } }).then((x) => x.json()).catch(() => null);
-  const tous = (r?.data ?? []).filter((x: Record<string, unknown>) => x.preview_image_url && x.id).map((x: Record<string, unknown>) => ({ id: `groupe:${x.id}`, nom: String(x.name ?? "").split(/\s+/)[0], genre: /^(f|w)/i.test(String(x.gender ?? "")) ? "femme" : "homme", image: x.preview_image_url }));
+  const tous = (r?.data ?? []).filter((x: Record<string, unknown>) => x.preview_image_url && x.id).map((x: Record<string, unknown>) => ({ id: `groupe:${x.id}`, nom: String(x.name ?? "").split(/\s+/)[0], genre: /^(f|w)/i.test(String(x.gender ?? "")) ? "femme" : "homme", image: x.preview_image_url, video: typeof x.preview_video_url === "string" ? x.preview_video_url : null }));
   const f = tous.filter((x: { genre: string }) => x.genre === "femme"), h = tous.filter((x: { genre: string }) => x.genre === "homme");
   const avatars = [];
   for (let i = 0; avatars.length < 12 && (i < f.length || i < h.length); i++) { if (f[i]) avatars.push(f[i]); if (h[i] && avatars.length < 12) avatars.push(h[i]); }
+  if (avatars.length) AVATARS = { liste: avatars, at: Date.now() };
   return { avatars };
 }
 

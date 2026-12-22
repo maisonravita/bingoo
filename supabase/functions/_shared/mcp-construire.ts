@@ -2,6 +2,8 @@
 // Bingoo! fournit le dossier (produit d'origine, famille, kit, règles), héberge, enregistre chaque écran, vérifie et met en ligne.
 // Aucun appel d'IA côté Bingoo! : l'IA du membre conçoit et écrit le code ; Bingoo! contrôle la syntaxe et l'identité, puis son robot vérifie.
 // deno-lint-ignore-file no-explicit-any
+// @ts-ignore module JS partagé
+import { coupeAuMot } from "./methode-v2.mjs";
 import { alignerCode } from "./contrat-donnees.ts";
 import { admin, limitesDe, limiteMois } from "./core.ts";
 import { HttpError } from "./http.ts";
@@ -228,12 +230,12 @@ export async function appelerConstruire(wsId: string, nom: string, a: any) {
     const collections = (Array.isArray(a?.collections) ? a.collections : []).slice(0, 10).map(colDe);
     if (!collections.length) throw new Error("Il faut au moins une collection de données.");
     const cols = new Set(collections.map((c: any) => c.nom));
-    const ecrans: any[] = (Array.isArray(a?.ecrans) ? a.ecrans : []).slice(0, 12).map((e: any, i: number) => ({ id: snake(e?.id ?? e?.titre, `ecran_${i + 1}`), titre: String(e?.titre ?? `Écran ${i + 1}`).slice(0, 24), icone: ICONES.includes(e?.icone) ? e.icone : "liste", but: String(e?.but ?? "").slice(0, 300) }));
+    const ecrans: any[] = (Array.isArray(a?.ecrans) ? a.ecrans : []).slice(0, 12).map((e: any, i: number) => ({ id: snake(e?.id ?? e?.titre, `ecran_${i + 1}`), titre: coupeAuMot(e?.titre ?? `Écran ${i + 1}`, 28), icone: ICONES.includes(e?.icone) ? e.icone : "liste", but: String(e?.but ?? "").slice(0, 300) }));
     if (!ecrans.length) throw new Error("Il faut au moins un écran.");
     for (const x of (Array.isArray(a?.pages_publiques) ? a.pages_publiques : []).slice(0, 3)) {
       const ecriture = cols.has(snake(x?.ecriture, "")) ? snake(x.ecriture, "") : null;
       const lecture = [...new Set([...(Array.isArray(x?.lecture) ? x.lecture : []).map((c: any) => snake(c, "")).filter((c: string) => cols.has(c)), ...(ecriture ? [ecriture] : [])])].slice(0, 4);
-      ecrans.push({ id: `pub_${snake(x?.id ?? x?.titre, "page")}`, titre: String(x?.titre ?? "Page publique").slice(0, 30), icone: "carte", but: String(x?.but ?? "").slice(0, 300), public: true, lecture, ecriture, ...(x?.ia === true ? { ia: true } : {}) });
+      ecrans.push({ id: `pub_${snake(x?.id ?? x?.titre, "page")}`, titre: coupeAuMot(x?.titre ?? "Page publique", 44), icone: "carte", but: String(x?.but ?? "").slice(0, 300), public: true, lecture, ecriture, ...(x?.ia === true ? { ia: true } : {}) });
     }
     const vus = new Set<string>(); for (const e of ecrans) { while (vus.has(e.id)) e.id += "_2"; vus.add(e.id); }
     const cleO = String(a?.saas_id ?? "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "");

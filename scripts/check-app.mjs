@@ -40,7 +40,8 @@ for (const [label, opt] of [["téléphone", devices["iPhone 13"]], ["ordinateur"
     const J = (o) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(o), headers: { ...H, "content-range": `0-0/${Array.isArray(o) ? o.length : 1}` } });
     if (m === "HEAD") return route.fulfill({ status: 200, body: "", headers: { ...H, "content-range": "*/1" } });
     if (u.includes("/rest/v1/workspaces")) return J([ws]);
-    if (u.includes("/rest/v1/saas_app_operations")) return J(OPS);\n    if (u.includes("/rest/v1/saas_apps")) return J(u.includes("id=eq.a1") || u.includes("projet_id=eq.sp1") ? APP : []);
+    if (u.includes("/rest/v1/saas_app_operations")) return J(OPS);
+    if (u.includes("/rest/v1/saas_apps")) return J(u.includes("id=eq.a1") || u.includes("projet_id=eq.sp1") ? APP : []);
     if (u.includes("/rest/v1/videos_membre")) return J([]);
     if (u.includes("/rest/v1/saas_projets")) return J(u.includes("id=eq.sp1") ? PROJET_SITE : []);
     if (u.includes("/rest/v1/messages")) return J(msgs);
@@ -109,7 +110,7 @@ for (const [label, opt] of [["téléphone", devices["iPhone 13"]], ["ordinateur"
   // sa version publiée distincte et son historique, même après rechargement.
   const zero = await ctx.newPage();
   const zerrors = []; zero.on("pageerror", (e) => zerrors.push(e.message));
-  await zero.evaluateOnNewDocument(() => localStorage.setItem("bingoo-projet-choisi", JSON.stringify({ ws:"w1", id:"a1" })));
+  await zero.addInitScript(() => localStorage.setItem("bingoo-projet-choisi", JSON.stringify({ ws:"w1", id:"a1" })));
   await zero.goto(`${SITE_LOCAL.url}/index.html#/explorer/atelier`); await zero.waitForTimeout(2200);
   const zbody = (await zero.textContent("body")) ?? "";
   if (zerrors.length) { failed++; console.log(`  ✗ zéro perte (${label}) : ${zerrors[0]}`); }
@@ -151,7 +152,7 @@ for (const [label, opt] of [["téléphone", devices["iPhone 13"]], ["ordinateur"
   // Parcours client brutal : un commerce local doit pouvoir utiliser les outils essentiels sans connaître le jargon interne.
   if (label === "ordinateur") {
     const brutal = await ctx.newPage();
-    await brutal.evaluateOnNewDocument(() => localStorage.setItem("bingoo-projet-choisi", JSON.stringify({ ws:"w1", id:"a1" })));
+    await brutal.addInitScript(() => localStorage.setItem("bingoo-projet-choisi", JSON.stringify({ ws:"w1", id:"a1" })));
     await brutal.goto(`${SITE_LOCAL.url}/index.html#/explorer/atelier`); await brutal.waitForTimeout(1800);
     let okBrutal = /Atelier Horizon/i.test((await brutal.textContent("body")) ?? "");
     const tel = brutal.getByRole("button", { name: "Téléphone", exact: true }).first();

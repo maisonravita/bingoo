@@ -29,7 +29,7 @@ function champsConnus(spec: Spec) {
   const ajouteVal = (c: string, v: unknown) => { if (typeof v !== "string" || !v || v.length > 40) return; (valeurs.get(c) ?? valeurs.set(c, new Set()).get(c)!).add(v); };
   for (const col of spec.collections ?? []) for (const ch of col.champs ?? []) {
     (champs.get(ch.nom) ?? champs.set(ch.nom, new Set()).get(ch.nom)!).add(col.nom);
-    for (const o of Array.isArray(ch.options) ? ch.options : []) ajouteVal(ch.nom, typeof o === "object" && o ? (o as any).valeur ?? (o as any).value : o);
+    for (const o of [...(Array.isArray(ch.options) ? ch.options : []), ...(Array.isArray((ch as any).valeurs) ? (ch as any).valeurs : [])]) ajouteVal(ch.nom, typeof o === "object" && o ? (o as any).valeur ?? (o as any).value : o);
   }
   for (const [col, rows] of Object.entries(spec.demo ?? {})) for (const r of Array.isArray(rows) ? rows : []) {
     if (!r || typeof r !== "object") continue;

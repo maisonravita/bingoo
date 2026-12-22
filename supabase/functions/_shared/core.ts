@@ -276,6 +276,8 @@ export async function quota(workspaceId: string, kind: string, max: number, want
 }
 
 // ---------------------------------------------------------------- Claude
+// @ts-ignore module JS partagé
+import { sansReflexion } from "./reflexion-ia.mjs";
 const WRITE_MODEL = () => env("ANTHROPIC_MODEL", "claude-sonnet-5-5");
 const FAST_MODEL = () => env("ANTHROPIC_FAST_MODEL", "claude-haiku-5-5");
 const DESIGN_MODEL = () => env("ANTHROPIC_DESIGN_MODEL", "claude-opus-5-5");
@@ -774,7 +776,7 @@ export async function ask(prompt: string, opts: AskOpts = {}): Promise<string> {
   if (opts.tools?.length) base.tools = opts.tools;
   const text = (d: { content?: Block[] }) => (d.content ?? []).filter((b) => b.type === "text").map((b) => b.text ?? "").join("").trim();
   // Pas de réflexion étendue : elle consomme le budget de sortie et peut couper la réponse
-  base.thinking = { type: "disabled" };
+  base.thinking = sansReflexion(String(base.model));
   // Les adresses réellement renvoyées par la recherche web (pour écarter un lien qui n'en vient pas)
   // deno-lint-ignore no-explicit-any
   const garder = (d: any) => { if (!opts.sources) return; for (const b of d?.content ?? []) {
@@ -839,14 +841,16 @@ export async function iaMessages(body: Record<string, any>, echeance = 0): Promi
   const key = env("ANTHROPIC_API_KEY");
   if (!key) throw new HttpError(500, "Clé ANTHROPIC_API_KEY manquante dans les secrets Supabase");
   await aiGuard();
-  const corps = { model: WRITE_MODEL(), thinking: { type: "disabled" }, ...body };
+  const corps: Record<string, unknown> = { model: WRITE_MODEL(), ...body };
+  corps.thinking ??= sansReflexion(String(corps.model));
   let r: { ok: boolean; status: number; data: any } = await appel(corps, key);
   if (!r.ok && r.status === 400 && /thinking/i.test(r.data?.error?.message ?? "")) { delete (corps as Record<string, unknown>).thinking; r = await appel(corps, key); }
   if (!r.ok) {
     const msg = r.data?.error?.message ?? `erreur ${r.status}`;
     if (/credit balance/i.test(msg) || r.status === 401 || r.status >= 500 || /overloaded/i.test(msg)) await noterPanne(true);
     if (/credit balance/i.test(msg)) await noterCreditVide();
-    throw new HttpError(/credit balance|overloaded/i.test(msg) || r.status >= 500 ? 503 : 502, "IA : " + msg);
+    // Demande refusée telle quelle (400) : réessayer à l'identique ne sert à rien, ce n'est pas une panne passagère
+    throw new HttpError(/credit balance|overloaded/i.test(msg) || r.status >= 500 ? 503 : r.status === 400 ? 422 : 502, "IA : " + msg);
   }
   if (panneCache.val) await noterPanne(false);
   await finCreditVide();

@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { controlesDesign } from "../src/lib/controlesDesign.js";
-const { chromium } = createRequire(import.meta.url)("playwright");
-const browser = await chromium.launch();
+// La machine d'intégration n'a pas les navigateurs de Playwright, mais elle a Chrome
+const req = createRequire(import.meta.url);
+let chromium; try { ({ chromium } = req("playwright")); } catch { ({ chromium } = req("playwright-core")); }
+const browser = await chromium.launch().catch(() => chromium.launch({ channel: "chrome" }));
 try {
   for (const width of [320, 390, 768, 1440]) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });

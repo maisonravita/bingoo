@@ -19,6 +19,8 @@ assert.equal(codeDe("Voici\n```js\nfunction Ecran(){}\n```"), "function Ecran(){
 assert.equal(prochaine({}, null).faire, "fondations"); assert.equal(prochaine({ essais: { a: 4 } }, { ecrans: [{ id: "a" }] }).faire, "echec"); assert.equal(prochaine({}, { ecrans: [{ id: "a", code: "x" }] }).faire, "fini");
 for (const d of DIRECTIONS) for (const c of d.couleurs) { const k = appliquer({}, { direction: d, couleur: c }).design.couleurs; assert.ok(contraste(k.primary, "#FFFFFF") >= 4.5 && contraste(k.muted_foreground, k.muted) >= 4.5 && contraste(k.primary, k.background) >= 4.4, d.id + c); }
 assert.equal(candidats("salon de coiffure et beauté", "X")[0].id, "salon"); assert.ok(choisir({ texte: "x", nom: "Y", id: "n'existe pas" }).direction);
+{ const t = "tableau de bord des ventes, prospects et statistiques", a = choisir({ texte: t, nom: "Un" }), b = choisir({ texte: t, nom: "Un", recents: [{ id: a.direction.id, couleur: a.couleur }, { id: a.direction.id, couleur: a.couleur }] });
+  assert.notEqual(a.direction.id + a.couleur, b.direction.id + b.couleur, "deux SaaS du même métier n'ont pas la même identité"); }
 const spec = { collections: [{ nom: "clients" }], ecrans: [{ id: "agenda" }] };
 const q = (c, e = { id: "x" }) => controlerEcran("function Ecran(){" + c + "}", e, spec).bloquant.length;
 assert.equal(q('const C=useCollection("clients"); return html`<${Entete} titre="A"/><${Kpi}/>`'), 0);

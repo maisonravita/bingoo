@@ -59,7 +59,9 @@ export function controlesDesign(zone, page = false, lint = null) {
   // Fond réel : la première couleur opaque en remontant ; un dégradé compte pour toutes ses couleurs (on garde la pire) ;
   // une image de fond n'est pas mesurable ici
   const fondsDe = (el) => { for (let n = el; n && n.nodeType === 1; n = n.parentElement) { const cs = getComputedStyle(n); const bi = cs.backgroundImage; if (bi && bi !== "none") { if (/url\(/.test(bi)) return null; const stops = [...bi.matchAll(/rgba?\([^)]*\)/g)].map((m) => rgb(m[0])).filter((c) => c && c[3] > 0.5); if (stops.length) return stops; } const c = rgb(cs.backgroundColor); if (c && c[3] > 0.9) return [c]; } return [[255, 255, 255, 1]]; };
-  const tous = [...zone.querySelectorAll("*")].filter(vis);
+  // Un aperçu inerte (écran du produit montré en réduction sur la page de vente) n'est ni cliquable ni lu : il se juge dans l'application
+  const inerte = (el) => { const r = el.closest("[inert]"); return !!r && r !== el; };
+  const tous = [...zone.querySelectorAll("*")].filter((el) => vis(el) && !inerte(el));
   const textes = tous.filter((el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim().length > 1));
 
   // Contraste du texte : 4,5:1 (3:1 pour le grand texte), le texte sur image ou dégradé n'est pas mesurable ici
@@ -142,7 +144,7 @@ export function controlesDesign(zone, page = false, lint = null) {
 
   if (page) {
     // Ordre des titres (pas de saut de niveau, un seul h1)
-    const titres = [...zone.querySelectorAll("h1, h2, h3, h4")].filter(vis).map((h) => +h.tagName[1]);
+    const titres = [...zone.querySelectorAll("h1, h2, h3, h4")].filter((h) => vis(h) && !inerte(h)).map((h) => +h.tagName[1]);
     const h1 = titres.filter((n) => n === 1).length;
     if (h1 !== 1) pbs.push("La page doit avoir un seul grand titre (h1), elle en a " + h1 + ".");
     else for (let k = 1; k < titres.length; k++) if (titres[k] > titres[k - 1] + 1) { pbs.push("Ordre des titres : un h" + titres[k] + " suit un h" + titres[k - 1] + "."); break; }
@@ -154,7 +156,7 @@ export function controlesDesign(zone, page = false, lint = null) {
     }
     // Zone vide : plus de la moitié de la hauteur de l'écran sans rien
     const H = innerHeight, pas = 8, occupe = new Set();
-    for (const el of tous) { if (!el.matches("h1,h2,h3,h4,p,li,a,button,img,svg,input,textarea,select,video,canvas,picture") && ![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && !/url\(/.test(getComputedStyle(el).backgroundImage)) continue; /* une photo en fond (en-tête plein cadre) n'est pas du vide */ const r = el.getBoundingClientRect(); for (let y = Math.max(0, Math.floor((r.top + scrollY) / pas)); y <= Math.floor((r.bottom + scrollY) / pas); y++) occupe.add(y); }
+    for (const el of tous) { if (!el.hasAttribute("inert") && !el.matches("h1,h2,h3,h4,p,li,a,button,img,svg,input,textarea,select,video,canvas,picture") && ![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && !/url\(/.test(getComputedStyle(el).backgroundImage)) continue; /* une photo en fond (en-tête plein cadre) n'est pas du vide */ const r = el.getBoundingClientRect(); for (let y = Math.max(0, Math.floor((r.top + scrollY) / pas)); y <= Math.floor((r.bottom + scrollY) / pas); y++) occupe.add(y); }
     /* seulement la hauteur de la page contrôlée (pas ce que la vérification ajoute autour) */ const rz = zone.getBoundingClientRect(), debutZ = Math.floor((rz.top + scrollY) / pas), fin = Math.floor((rz.bottom + scrollY) / pas); let vide = 0, max = 0;
     let finVide = 0; for (let y = debutZ; y < fin; y++) { if (occupe.has(y)) vide = 0; else { vide++; if (vide > max) { max = vide; finVide = y; } } }
     if (max * pas > 0.5 * H) {

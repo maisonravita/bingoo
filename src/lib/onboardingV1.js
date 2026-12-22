@@ -103,13 +103,13 @@ export function lireCartesDecouverte(raw,mode) {
   return cartes;
 }
 export function parcoursPour(intent) {
-  if(intent==="tendances")return ["intention","tendances","projet","offres"];
-  if(intent==="idee_personnelle")return ["intention","idee","idee_resultats","offres"];
+  if(intent==="tendances")return ["intention","tendances","projet","presentateur","offres"];
+  if(intent==="idee_personnelle")return ["intention","idee","idee_resultats","presentateur","offres"];
   return ["concurrents", "publicites"].includes(intent)
     ? ["intention", "marche", "opportunites", "offres"]
     // 21 déc. 2026 : parcours par défaut sans écran de choix d'intention (accessible par « Modifier mon parcours »)
-    : intent && !["idee","validation"].includes(intent) ? ["intention", "ambition", "marche", "opportunites", "projet", "offres"]
-    : [...QUESTIONS_PROFIL.map(q=>q.id), "ambition", "marche", "opportunites", "projet", "offres"];
+    : intent && !["idee","validation"].includes(intent) ? ["intention", "ambition", "marche", "opportunites", "projet", "presentateur", "offres"]
+    : [...QUESTIONS_PROFIL.map(q=>q.id), "ambition", "marche", "opportunites", "projet", "presentateur", "offres"];
 }
 export function nombreClients(goal, price) {
   return Number.isFinite(Number(goal)) && Number(price) > 0 && Number.isFinite(Number(price))
@@ -165,6 +165,11 @@ export function preparerProjet(raw, source) {
   return normaliserBrouillon({...precedent,inspiration:carte,miniAnalyse:meme?precedent.miniAnalyse:null,projectName:meme?precedent.projectName:proposerNomProjet(carte),clientele:carte.pour_qui||(meme?precedent.clientele:""),difference:meme?precedent.difference:""});
 }
 
+const lienSur = v => { try { const u = new URL(v); return u.protocol==="https:"&&!u.username&&!u.password&&u.href.length<=2000 ? u.href : null; } catch { return null; } };
+export function lirePresentateur(raw) {
+  const id = typeof raw?.id === "string" && /^groupe:[a-z0-9]{6,64}$/i.test(raw.id) ? raw.id : null, nom = text(raw?.nom, 40);
+  return id && nom ? { id, nom, genre: raw.genre === "homme" ? "homme" : "femme", image: lienSur(raw.image), video: lienSur(raw.video) } : null;
+}
 export function normaliserBrouillon(raw = {}) {
   raw = raw && typeof raw === "object" ? raw : {};
   const inspiration=lireCarteSaas(raw.inspiration);
@@ -185,6 +190,8 @@ export function normaliserBrouillon(raw = {}) {
     // L'offre du membre, avec ses mots (ce qu'il vend, à qui, à quel prix, ce que son SaaS doit faire) : Bingoo et son IA la suivent
     offre: text(raw.offre,1500),
     // Qui construit : Bingoo (par défaut) ou l'IA du membre, par le connecteur
+    // Présentateur des deux vidéos de lancement (avatar HeyGen) ; absent = Bingoo choisit
+    ...(lirePresentateur(raw.avatarUgc) ? { avatarUgc: lirePresentateur(raw.avatarUgc) } : {}),
     ...(raw.mode === "ia" ? { mode: "ia" } : {}),
     selectedPlan: OFFRES_V1.some(x => x.key === raw.selectedPlan) ? raw.selectedPlan : null,
   };

@@ -47,6 +47,21 @@
 .t-reponse[aria-pressed=true] .t-icone{color:#fff;background:rgba(255,255,255,.2)}
 .t-coche{position:absolute;top:20px;right:18px}
 
+/* Présentateur des vidéos de lancement */
+.t-auto{position:relative;display:flex;align-items:center;gap:16px;width:100%;margin-bottom:14px;padding:16px 52px 16px 16px;border:1px solid var(--trait);border-radius:20px;background:var(--verre);color:var(--clair);text-align:left;transition:background .18s ease,border-color .18s ease}
+.t-auto strong,.t-auto small{display:block}.t-auto strong{font-size:17px;font-weight:600}.t-auto small{margin-top:3px;color:var(--doux);font-size:14px}
+.t-auto:hover{background:var(--verre-fort)}.t-auto .t-coche{top:50%;translate:0 -50%}
+.t-auto[aria-pressed=true]{background:var(--bleu);border-color:#8fbaff;color:#fff}.t-auto[aria-pressed=true] small{color:#fff}.t-auto[aria-pressed=true] .t-icone{color:#fff;background:rgba(255,255,255,.2)}
+.t-visages{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.t-visage{position:relative;overflow:hidden;aspect-ratio:4/5;padding:0;border:1px solid var(--trait);border-radius:20px;background:var(--verre);color:#fff}
+.t-visage img,.t-visage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 18%}
+.t-visage video{opacity:0;transition:opacity .25s ease}.t-visage:is(:hover,:focus-visible,[aria-pressed=true]) video{opacity:1}
+.t-visage strong{position:absolute;left:0;right:0;bottom:0;padding:34px 14px 12px;background:linear-gradient(transparent,rgba(5,14,38,.82));font-size:15px;font-weight:600;text-align:left}
+.t-visage[aria-pressed=true]{border-color:#8fbaff;box-shadow:0 0 0 3px #8fbaff}
+.t-visage .t-coche{top:10px;right:10px;box-sizing:content-box;padding:5px;border-radius:50%;background:var(--bleu)}
+.t-visage-nom{display:grid;place-items:center;position:absolute;inset:0;font-size:44px;font-weight:700;color:#9cc7ff}
+.t-visage-attente{animation:t-pouls 1.3s ease-in-out infinite alternate}@keyframes t-pouls{to{opacity:.45}}
+
 /* Objectif */
 .v1-tunnel .v1-goal{padding:clamp(20px,3.4vw,34px);border:1px solid var(--trait);border-radius:24px;background:var(--verre);box-shadow:none}
 .v1-tunnel .v7-goal-head{padding:0}
@@ -219,6 +234,7 @@
   .t-reperes ul{margin-left:0}
 }
 @media(max-width:600px){
+  .t-visages{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.t-visage{border-radius:14px}.t-visage strong{padding:24px 9px 8px;font-size:13px}.t-auto{padding:12px 46px 12px 12px}
   .t-tete{grid-template-columns:auto minmax(0,1fr);gap:14px;padding:12px 16px 10px}
   .t-tete::after{display:none}
   .t-progres p{margin-bottom:6px;font-size:12px}
@@ -246,7 +262,7 @@
   .t-premium{padding:22px;border-radius:22px}
 }
 @media(prefers-reduced-motion:reduce){
-  .t-entree,.t-reponse,.t-saas,.t-mien,.t-ecrans img,.t-defile>div,.t-recherche li{animation:none}
+  .t-entree,.t-reponse,.t-saas,.t-mien,.t-ecrans img,.t-defile>div,.t-recherche li,.t-visage-attente{animation:none}
   .v1-tunnel .bingoo-night-clouds,.v1-tunnel .bingoo-night-sky::after,.t-progres i{transition:none}
 }
 .t-message{margin:0 0 14px;padding:14px 16px;border-radius:14px;background:#fff4dd;color:#5c3b00;font-size:14px;line-height:1.5}

@@ -243,6 +243,12 @@ Deno.serve(wrap(async (req) => {
     if (b.action === "supprimer") return json(await m.supprimerProjet(ws, b.id));
     return json(await m.mesProjets(ws));
   }
+  if (name === "presentateurs") {
+    // Questionnaire, avant le paiement : les présentateurs HeyGen avec leur aperçu. Lecture seule, sans crédit ; aucun rendu possible ici.
+    await requireMember(req, b.workspace_id);
+    const { listerAvatars } = await import("../_shared/studio-ugc.ts");
+    return json(await listerAvatars());
+  }
   if (name === "studio-ugc") {
     // Bingoo Studio : vidéos UGC (scripts à tourner, ou rendu avatar quand le service est branché)
     const { ws } = await requireMember(req, b.workspace_id);

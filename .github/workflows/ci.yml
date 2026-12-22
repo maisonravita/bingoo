@@ -24,6 +24,8 @@ jobs:
         with: { node-version: 22, cache: npm }
       - name: Installer
         run: npm ci
+      - name: Navigateur des contrôles visuels (Chrome déjà installé sur la machine)
+        run: npm install --no-save --no-audit --no-fund playwright-core@1.56.1
       - name: Tests automatiques
         run: node scripts/test.mjs && for f in tests/*.mjs; do node "$f" || exit 1; done
       - name: Contrôler le catalogue et la limite des deux fiches en PostgreSQL isolé

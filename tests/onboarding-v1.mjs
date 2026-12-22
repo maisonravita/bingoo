@@ -5,7 +5,7 @@ import { lireApercu, nombreClients, parcoursPour, normaliserBrouillon, requeteAp
 import { apercuOnboarding, selectionOnboarding } from "../supabase/functions/_shared/onboarding-apercu.ts";
 
 test("parcours Premium : profil, objectif, niche, opportunité, concept et offre directe ; parcours direct pour ads/concurrents", () => {
-  assert.deepEqual(parcoursPour("idee"), ["experience","motivation","disponibilite","technique","ambition","marche","opportunites","projet","offres"]);
+  assert.deepEqual(parcoursPour("idee"), ["experience","motivation","disponibilite","technique","ambition","marche","opportunites","projet","presentateur","offres"]);
   assert.deepEqual(parcoursPour(""), parcoursPour("idee"));
   assert.deepEqual(parcoursPour("validation"), parcoursPour("idee"));
   assert.deepEqual(parcoursPour("concurrents"), ["intention","marche","opportunites","offres"]);
@@ -124,8 +124,8 @@ test("mini-analyse limitée aux deux cartes réservées, jamais aux autres donn�
 import { INTENTIONS_ACCUEIL, lireCartesDecouverte } from "../src/lib/onboardingV1.js";
 test("trois entrées et chemins dédiés, sans ancien bouton publicités",()=>{
  assert.deepEqual(INTENTIONS_ACCUEIL.map(i=>i.id),["idee","tendances","idee_personnelle"]);
- assert.deepEqual(parcoursPour("tendances"),["intention","tendances","projet","offres"]);
- assert.deepEqual(parcoursPour("idee_personnelle"),["intention","idee","idee_resultats","offres"]);
+ assert.deepEqual(parcoursPour("tendances"),["intention","tendances","projet","presentateur","offres"]);
+ assert.deepEqual(parcoursPour("idee_personnelle"),["intention","idee","idee_resultats","presentateur","offres"]);
  assert.equal(normaliserBrouillon({intent:"idee_personnelle",idea:"Une idée de SaaS"}).idea,"Une idée de SaaS");
  const cartes=Array.from({length:8},(_,i)=>({nom:"Test"+i,domaine:"test"+i+".example",revenu_30j:1000,verifie_at:"2026-12-15T00:00:00Z",g:10,rapport:"secret"}));
  assert.equal(lireCartesDecouverte({cartes},"tendances").length,5);

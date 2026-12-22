@@ -1,0 +1,56 @@
+// Construction v2 de bout en bout, sans crédit : base et IA remplacées, tout le reste est le vrai code.
+// La fausse IA refuse ce que l'API refuse vraiment (outil imposé, réflexion « disabled ») : la v2 livrée le 22 déc. 2026 échouait là-dessus.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { build } from "esbuild";
+const H = globalThis.__B2 = { job: null, app: null, dossier: null, appels: [], enCours: 0, max: 0, rates: {} };
+const faux = {
+  "core.ts": `const H=globalThis.__B2; const copie=(x)=>JSON.parse(JSON.stringify(x??null));
+    export const admin={from:(t)=>{const q={op:null,v:null,select(){return q},eq(){return q},neq(){return q},not(){return q},is(){return q},gte(){return q},like(){return q},order(){return q},limit(){return q},insert(v){q.op="i";q.v=v;return q},update(v){q.op="u";q.v=v;return q},
+      lire(){const l=t==="build_v1_jobs"?H.job:t==="saas_apps"?H.app:t==="dossiers_projet"?H.dossier:null; if(q.op==="u"&&l)Object.assign(l,copie(q.v)); return copie(l)},
+      async single(){return{data:q.lire()}},async maybeSingle(){return{data:q.lire()}},then(ok,ko){return Promise.resolve({data:q.op?q.lire():[]}).then(ok,ko)}};return q}};
+    export const iaMessages=(b)=>H.ia(b);`,
+  "mcp-construire.ts": `const H=globalThis.__B2; export const appelerConstruire=async function(ws,nom,a){ if(nom==="creer_saas"){H.cree=a;const ecrans=[...a.ecrans,...a.pages_publiques.map(p=>({...p,id:"pub_"+p.id,public:true}))];H.app={statut:"en_cours",attente_validation:true,brouillon:{nom:a.nom,pitch:a.pitch,cible:a.cible,famille:a.famille,collections:a.collections,ecrans,demo:a.demo,page:a.page}};return{app_id:"app1"}}
+    const s=H.app.brouillon;s.ecrans.find(e=>e.id===a.ecran_id).code=a.code;if(s.ecrans.every(e=>e.code)){H.app.spec=s;H.app.brouillon=null;H.app.statut="pret"}return{} };`,
+  "plafond-ia.mjs": `export const estPauseIA=()=>false, MSG_PLAFOND_IA="x";`,
+};
+const r = await build({ stdin: { contents: 'export { toursV2 } from "./supabase/functions/_shared/build-v2.ts"; export { SPEC } from "./supabase/functions/_shared/modeles.ts";', resolveDir: process.cwd(), loader: "ts" }, bundle: true, write: false, format: "esm", platform: "node", logLevel: "error", external: ["npm:*"],
+  plugins: [{ name: "faux", setup(b) { b.onLoad({ filter: /_shared\/(core\.ts|mcp-construire\.ts|plafond-ia\.mjs)$/ }, (a) => {
+      // Les autres exports du vrai fichier existent encore, vides : rien d'autre ne doit être appelé
+      const c = faux[a.path.split("/").pop()], noms = [...fs.readFileSync(a.path, "utf8").matchAll(/^export (?:async )?(?:const|let|function|class) (\w+)/gm)].map((x) => x[1]).filter((x) => !new RegExp("\\b" + x + "\\s*=").test(c));
+      return { contents: c + (/core/.test(a.path) ? "\nexport const setAi = undefined;" : "") + "\n" + noms.map((x) => `export const ${x} = undefined;`).join("\n"), loader: "js" };
+    }); } }] });
+globalThis.Deno ??= { env: { get: () => undefined } };
+const m = await import("data:text/javascript;base64," + Buffer.from(r.outputFiles[0].text).toString("base64"));
+const ref = m.SPEC.crm({}), prives = ref.ecrans.filter((e) => !e.public), pub = ref.ecrans.find((e) => e.public);
+const conception = { concept: "Un suivi commercial simple pour les artisans.", clientele: "Artisans", qui_paie: "L'entreprise", famille: "crm", formules: [{ nom: "Solo", prix: 19, pour: "Seul", inclus: ["Tout"] }], fonctions_cles: ["Pipeline"], ameliorations: [],
+  ecrans: prives.map((e) => ({ id: e.id, titre: e.titre, but: e.but })), pages_publiques: [{ id: pub.id.replace("pub_", ""), titre: pub.titre, but: pub.but }], donnees: ref.collections };
+const codeSans = (c) => c.slice(c.lastIndexOf("function Ecran"));
+const lancer = async (options = {}) => {
+  Object.assign(H, { app: null, cree: null, appels: [], enCours: 0, max: 0, dossier: { brouillon: { projectName: "Relevia", conception }, origine: "libre" }, job: { id: "j", statut: "en_cours", app_id: null, dossier_id: "d", plan: { methode: 2, nom: "Relevia" }, journal: [], tours: 0 } });
+  let casse = options.casse ?? 0, refus = options.refusVitrine ?? 0;
+  H.ia = async (b) => {
+    assert.ok(!b.tool_choice, "outil imposé : refusé par Sonnet 5.5 (400)"); assert.notEqual(b.thinking?.type, "disabled");
+    H.enCours++; H.max = Math.max(H.max, H.enCours); await new Promise((ok) => setTimeout(ok, 5)); H.enCours--;
+    const t = b.messages[0].content, outil = b.tools?.[0]?.name; H.appels.push({ outil: outil ?? (b.max_tokens === 1 ? "cache" : "ecran"), entree: JSON.stringify(b.messages).length, systeme: JSON.stringify(b.system).length });
+    if (outil === "poser_la_structure") return { stop_reason: "tool_use", content: [{ type: "tool_use", input: { ecrans: prives.map((e) => ({ id: e.id, icone: e.icone, reference: "crm/" + e.id, intention: "Voir l'essentiel." })), pages_publiques: [{ id: "contact", lecture: [], ecriture: "contacts", reference: "crm/pub_contact", intention: "Écrire." }], collections: [], demo: { contacts: [{ nom: "Claire Martin", statut: "prospect" }] } } }] };
+    if (outil === "poser_la_direction") { if (refus-- > 0) throw new Error("coupure"); return { stop_reason: "tool_use", content: [{ type: "tool_use", input: { direction: "atelier", couleur: "#C2410C", slogan: "Vos devis suivis", sections: [{ type: "hero", titre: "Vos devis ne dorment plus", texte: "Relancez à temps." }], atouts: [], faq: [] } }] }; }
+    if (b.max_tokens === 1) return { stop_reason: "max_tokens", content: [] };
+    assert.ok(!t.includes("partagés par tous les modèles"), "le début commun de la bibliothèque n'est pas envoyé à l'IA");
+    const id = /ÉCRAN À ÉCRIRE : (\w+)/.exec(t)[1], code = codeSans(ref.ecrans.find((e) => e.id === id).code);
+    return { stop_reason: "end_turn", content: [{ type: "text", text: "```js\n" + (casse-- > 0 ? "function Ecran( {" : code) + "\n```" }] };
+  };
+  let n = 0; while (H.job.statut === "en_cours" && n++ < 8) await m.toursV2("j", "w");
+  return n;
+};
+let n = await lancer();
+assert.equal(H.job.statut, "fini", H.job.erreur + JSON.stringify(H.job.journal)); assert.equal(n, 1, "un seul passage");
+assert.ok(H.app.spec.ecrans.every((e) => e.code)); assert.equal(H.app.spec.direction.id, "atelier"); assert.equal(H.app.spec.composants, "pro"); assert.ok(H.max >= 3, "écrans écrits ensemble");
+if (process.env.VOIR) console.log(JSON.stringify(H.job.journal.filter((x) => x.corrige || x.erreur), null, 1));
+const base = H.appels.length; assert.ok(base <= 3 + H.app.spec.ecrans.length, "aucun appel superflu : " + base);
+const moy = (k, f) => Math.round(H.appels.filter(f).reduce((a, x) => a + x[k], 0) / H.appels.filter(f).length);
+console.log(`construction simulée : ${base} appels pour ${H.app.spec.ecrans.length} écrans, ${H.max} ensemble, demande moyenne d'un écran ${moy("entree", (x) => x.outil === "ecran")} caractères (+ ${moy("systeme", (x) => x.outil === "ecran")} en cache)`);
+await lancer({ casse: 2 }); assert.equal(H.job.statut, "fini", "un écran cassé est réécrit, jamais enregistré");
+await lancer({ refusVitrine: 1 }); assert.equal(H.job.statut, "fini"); assert.equal(H.appels.filter((x) => x.outil === "poser_la_structure").length, 1, "la moitié déjà payée n'est pas repayée");
+await lancer({ refusVitrine: 99 }); assert.equal(H.job.statut, "erreur", "un échec répété s'arrête et alerte, au lieu de tourner sans fin");
+console.log("build-v2-simule : ok");

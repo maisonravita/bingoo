@@ -22,9 +22,9 @@ export const DIRECTIONS = [
   D({ id: "cabinet", nom: "Cabinet", pour: /avocat|notaire|comptab|juridi|conseil|assurance|finance|audit|conformit|contrat|cabinet/i, couleurs: ["#1E3A5F", "#234E52", "#3B2F63"], fond: "#F7F7F4", encre: "#161D26", titres: "Playfair Display", texte: "Inter", style: "elegant", forme: "carre", hero: 0, ton: "sobre, précis, rassurant ; phrases courtes" }),
   D({ id: "clinique", nom: "Clinique", pour: /sant[ée]|m[ée]dic|patient|praticien|th[ée]rap|kin[ée]|psy|dentaire|soin|qualit[ée]/i, couleurs: ["#0F766E", "#0E7490", "#1D6F8A"], fond: "#F3F9F9", encre: "#0F2A2E", titres: "Figtree", texte: "Figtree", style: "doux", forme: "arrondi", hero: 1, ton: "calme et clair, sans jargon" }),
   D({ id: "terroir", nom: "Table", pour: /restaurant|table|cuisine|traiteur|caf[ée]|food|boulang|h[ôo]tel|g[îi]te|r[ée]servation de table/i, couleurs: ["#7C2D12", "#14532D", "#92400E"], fond: "#FBF7EF", encre: "#2B1D12", titres: "DM Serif Display", texte: "DM Sans", style: "editorial", forme: "arrondi", hero: 0, ton: "gourmand et simple, l'accueil d'une bonne maison" }),
-  D({ id: "studio", nom: "Studio", pour: /cr[ée]ateur|vid[ée]o|youtube|contenu|r[ée]seaux sociaux|podcast|design|photo|script|[ée]criture/i, couleurs: ["#5B21B6", "#BE123C", "#1D4ED8"], fond: "#F8F7FB", encre: "#17131F", titres: "Bricolage Grotesque", texte: "Inter", style: "vif", forme: "arrondi", hero: 2, ton: "vif et complice, une idée par phrase" }),
+  D({ id: "studio", nom: "Studio", pour: /reddit|discussions?|marketing|publicit|audience|cr[ée]ateur|vid[ée]o|youtube|contenu|r[ée]seaux sociaux|podcast|design|photo|script|[ée]criture/i, couleurs: ["#5B21B6", "#BE123C", "#1D4ED8"], fond: "#F8F7FB", encre: "#17131F", titres: "Bricolage Grotesque", texte: "Inter", style: "vif", forme: "arrondi", hero: 2, ton: "vif et complice, une idée par phrase" }),
   D({ id: "campus", nom: "Campus", pour: /formation|[ée]cole|cours|[ée]l[èe]ve|stagiaire|apprenti|[ée]tudiant|p[ée]dagog/i, couleurs: ["#1D4ED8", "#15803D", "#7E22CE"], fond: "#F6F8FD", encre: "#141B2D", titres: "Lexend", texte: "Lexend", style: "rond", forme: "arrondi", hero: 1, ton: "encourageant et limpide" }),
-  D({ id: "club", nom: "Club", pour: /sport|club|association|adh[ée]rent|licenci|match|fitness|b[ée]n[ée]vole/i, couleurs: ["#B91C1C", "#166534", "#1E40AF"], fond: "#F7F8F8", encre: "#14181B", titres: "Barlow Condensed", texte: "Barlow", style: "sport", forme: "carre", hero: 2, ton: "énergique et collectif, on parle à une équipe" }),
+  D({ id: "club", nom: "Club", pour: /sport|club|association|adh[ée]rent|licenci|\\bmatchs?\\b|fitness|b[ée]n[ée]vole/i, couleurs: ["#B91C1C", "#166534", "#1E40AF"], fond: "#F7F8F8", encre: "#14181B", titres: "Barlow Condensed", texte: "Barlow", style: "sport", forme: "carre", hero: 2, ton: "énergique et collectif, on parle à une équipe" }),
   D({ id: "pilotage", nom: "Pilotage", pour: /crm|vente|prospect|commercial|recrut|candidat|agence|consultant|rh\b|paie|cong[ée]/i, couleurs: ["#3730A3", "#0F766E", "#9D174D"], fond: "#F6F6F9", encre: "#15162B", titres: "Manrope", texte: "Manrope", style: "geometrique", forme: "arrondi", hero: 0, ton: "efficace et orienté résultat, sans superlatif" }),
   D({ id: "logis", nom: "Logis", pour: /immobil|loyer|locati|bailleur|propri[ée]taire|logement|syndic|conciergerie/i, couleurs: ["#1F5F4A", "#9A3412", "#334E68"], fond: "#F8F6F1", encre: "#1C2420", titres: "Outfit", texte: "Outfit", style: "nature", forme: "arrondi", hero: 0, ton: "posé et pratique, on tranquillise" }),
   D({ id: "signal", nom: "Signal", pour: /donn[ée]e|analy|statist|surveill|s[ée]curit|risque|technique|d[ée]velopp|api|automat|machine|industri/i, couleurs: ["#0369A1", "#4338CA", "#047857"], fond: "#F4F6F8", encre: "#0E1720", titres: "Space Grotesk", texte: "Inter", style: "tech", forme: "carre", hero: 2, ton: "factuel, chiffré quand c'est vrai, jamais bavard" }),
@@ -33,15 +33,18 @@ export const DIRECTIONS = [
 const graine = (t) => { let h = 7; for (const c of String(t ?? "")) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 
 /** Les quatre univers proposés à l'IA : les plus proches du métier d'abord, puis d'autres pour garder un vrai choix. */
-export function candidats(texte, nom) {
+/** recents : [{ id, couleur }] des derniers SaaS construits ; un univers déjà servi recule, pour que deux membres n'aient pas le même. */
+export function candidats(texte, nom, recents = []) {
   const t = String(texte ?? ""), g = graine(nom);
   const note = (d) => (t.match(new RegExp(d.pour.source, "gi")) ?? []).length;
-  return DIRECTIONS.map((d, i) => ({ d, n: note(d), r: (g + i * 7) % DIRECTIONS.length })).sort((a, b) => b.n - a.n || a.r - b.r).slice(0, 4).map((x) => x.d);
+  return DIRECTIONS.map((d, i) => ({ d, n: note(d) - 1.5 * recents.filter((x) => x?.id === d.id).length, r: (g + i * 7) % DIRECTIONS.length })).sort((a, b) => b.n - a.n || a.r - b.r).slice(0, 4).map((x) => x.d);
 }
 /** Univers retenu (celui de l'IA s'il est dans la liste, sinon le premier) et sa couleur, différente d'un membre à l'autre. */
-export function choisir({ texte, nom, id, couleur }) {
-  const liste = candidats(texte, nom), d = liste.find((x) => x.id === id) ?? liste[0];
-  const c = d.couleurs.includes(String(couleur ?? "").toUpperCase()) ? String(couleur).toUpperCase() : d.couleurs[graine(nom) % d.couleurs.length];
+export function choisir({ texte, nom, id, couleur, recents = [] }) {
+  const liste = candidats(texte, nom, recents), d = liste.find((x) => x.id === id) ?? liste[0];
+  // La même couleur dans le même univers n'est resservie que si les autres l'ont déjà été autant
+  const servie = (x) => recents.filter((y) => y?.id === d.id && y?.couleur === lisible(x)).length, voulue = String(couleur ?? "").toUpperCase(), g = graine(nom);
+  const c = d.couleurs.map((x, i) => ({ x, n: servie(x) - (x === voulue ? 0.5 : 0), r: (i - g % d.couleurs.length + d.couleurs.length) % d.couleurs.length })).sort((a, b) => a.n - b.n || a.r - b.r)[0].x;
   return { direction: d, couleur: c };
 }
 /** Pose l'univers sur le SaaS : la coque, les composants et la page de vente en héritent. */
