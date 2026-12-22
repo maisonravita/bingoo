@@ -9,9 +9,26 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2.45.4";
 
 const LIM = { inscriptionsParHeure: 15, rows: 20000, taille: 20000, mailsJourEspace: 100, mailsJourApp: 1000, fichiersEspace: 500, octetsFichier: 4_500_000 };
 // Appels à l'IA intégrée inclus chaque mois par application, selon la formule du créateur (au-delà : sa propre clé)
-const IA_INCLUSE: Record<string, number> = { explorer_pro: 300, lancer_pro: 1000, business: 3000, fondateur: 3000, site: 100, student: 300, entrepreneur: 600, biz: 1500, max: 3000 };
+// Requêtes IA comprises par mois et par créateur, tous ses SaaS ensemble. Au-delà : sa propre clé, facturée à lui, jamais à Bingoo.
+const IA_JOUR_APP = 60; // sans clé : un seul SaaS ne vide pas l'enveloppe commune
+const IA_INCLUSE: Record<string, number> = { bingoo_premium: 300, bingoo_build: 300, bingoo_pro: 300, explorer_pro: 300, lancer_pro: 1000, business: 3000, fondateur: 3000, site: 100, student: 300, entrepreneur: 600, biz: 1500, max: 3000 };
 const emailOk = (e: unknown) => /^[^@\s<>"]+@[^@\s<>"]+\.[a-z]{2,}$/i.test(String(e ?? "").trim());
 const hex32 = () => hex(crypto.getRandomValues(new Uint8Array(16)));
+
+const cleCreateur = async (admin: SupabaseClient, appId: string): Promise<string | null> => {
+  const { data } = await admin.from("saas_app_secrets").select("ia_cle").eq("app_id", appId).maybeSingle();
+  return data?.ia_cle && /^sk-ant-[A-Za-z0-9_-]{20,}$/.test(data.ia_cle) ? data.ia_cle : null;
+};
+/** Appel sur la clé du créateur : rien n'est imputé à Bingoo!. */
+async function iaSurSaCle(cle: string, prompt: string, json: boolean, max: number): Promise<unknown> {
+  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": cle, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: Deno.env.get("ANTHROPIC_FAST_MODEL") ?? "claude-haiku-5-5", max_tokens: max, messages: [{ role: "user", content: prompt + (json ? "\nRéponds uniquement en JSON valide." : "") }] }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Err(502, r.status === 401 ? "La clé de l'assistant de l'application n'est plus valable : préviens l'éditeur" : "L'assistant ne répond pas, réessaie dans un instant");
+  const t = String(j.content?.[0]?.text ?? "").trim();
+  if (!json) return t;
+  try { return JSON.parse(t.replace(/^```(?:json)?\s*|\s*```$/g, "")); } catch { throw new Err(502, "Réponse illisible, réessaie"); }
+}
 
 /** Un e-mail vers un client final (tout de suite ou plus tard), dans les plafonds anti-abus. */
 async function programmerMail(admin: SupabaseClient, app: any, espace: string, m: any, signature: { nom?: string | null; email?: string | null }) {
@@ -382,18 +399,20 @@ export async function appApi(admin: SupabaseClient, req: Request, slug: string, 
         const consigne = String(b.consigne ?? "").trim().slice(0, 1500);
         const texte = String(b.texte ?? "").slice(0, 6000);
         if (!consigne) throw new Err(400, "Consigne vide");
+        const cle = await cleCreateur(admin, app.id);
         const { data: w } = await admin.from("workspaces").select("plan").eq("id", app.workspace_id).maybeSingle();
-        const mois = (await admin.rpc("saas_app_ia_mois", { p_app: app.id })).data ?? 0;
-        if (mois >= (IA_INCLUSE[w?.plan ?? ""] ?? 300)) throw new Err(429, "L'outil a atteint sa limite du mois, revenez bientôt.");
+        const mois = cle ? 0 : (await admin.rpc("saas_app_ia_mois", { p_app: app.id })).data ?? 0;
+        if (!cle && mois >= (IA_INCLUSE[w?.plan ?? ""] ?? 300)) throw new Err(429, "L'outil a atteint sa limite du mois, revenez bientôt.");
         const h = await sha(`${app.id}:ia:${(req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim()}`);
         const visiteur = `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
-        const ok = (await admin.rpc("saas_app_ia_compter", { p_app: app.id, p_user: visiteur, p_max_user: 8, p_max_app: 300 })).data;
+        const ok = (await admin.rpc("saas_app_ia_compter", { p_app: app.id, p_user: visiteur, p_max_user: 8, p_max_app: cle ? 5000 : IA_JOUR_APP })).data;
         if (!ok) throw new Err(429, "Limite d'utilisation atteinte pour aujourd'hui : créez un compte pour continuer.");
         const { ask, askJson } = await import("./core.ts");
         const { aiCtx } = await import("./ai-ctx.ts");
         const prompt = `Tu es l'outil en ligne « ${String((app.spec as any)?.nom ?? "").slice(0, 60)} » (${String((app.spec as any)?.pitch ?? "").slice(0, 200)}), page « ${String(page.titre ?? "").slice(0, 40)} ».
 Réponds en français, directement, sans préambule. Refuse poliment toute demande sans rapport avec cet outil.
 Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\n"""` : ""}`;
+        if (cle) return { status: 200, body: { resultat: await iaSurSaCle(cle, prompt, !!b.json, 1800) } };
         const ctxIa = { ws: null, feature: `app/ia-public/${slug}`.slice(0, 60), live: true };
         if (b.json) return { status: 200, body: { resultat: await aiCtx.run(ctxIa, () => askJson<unknown>(prompt + "\nRéponds uniquement en JSON valide.", { fast: true, maxTokens: 1800 })) } };
         return { status: 200, body: { resultat: (await aiCtx.run(ctxIa, () => ask(prompt, { fast: true, maxTokens: 1800 }))).trim() } };
@@ -1078,31 +1097,21 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       const texte = String(b.texte ?? "").slice(0, 12000);
       if (!consigne) throw new Err(400, "Consigne vide");
       // Quota inclus chaque mois selon la formule du créateur ; au-delà, sa propre clé d'IA (s'il l'a branchée)
-      const { data: sec } = await admin.from("saas_app_secrets").select("ia_cle").eq("app_id", app.id).maybeSingle();
-      const cle = sec?.ia_cle && /^sk-ant-[A-Za-z0-9_-]{20,}$/.test(sec.ia_cle) ? sec.ia_cle : null;
+      const cle = await cleCreateur(admin, app.id);
       if (!cle) {
         const { data: w } = await admin.from("workspaces").select("plan").eq("id", app.workspace_id).maybeSingle();
         const inclus = IA_INCLUSE[w?.plan ?? ""] ?? 300;
         const mois = (await admin.rpc("saas_app_ia_mois", { p_app: app.id })).data ?? 0;
         if (mois >= inclus) throw new Err(429, "L'assistant a atteint son quota du mois. L'éditeur de l'application peut le prolonger.");
       }
-      const ok = (await admin.rpc("saas_app_ia_compter", { p_app: app.id, p_user: u0.id, p_max_user: estDemo(u0.email) ? 5 : cle ? 500 : 40, p_max_app: cle ? 20000 : 400 })).data;
+      const ok = (await admin.rpc("saas_app_ia_compter", { p_app: app.id, p_user: u0.id, p_max_user: estDemo(u0.email) ? 5 : cle ? 500 : 40, p_max_app: cle ? 20000 : IA_JOUR_APP })).data;
       if (!ok) throw new Err(429, "Limite d'utilisation de l'assistant atteinte pour aujourd'hui, réessaie demain");
       const { ask, askJson } = await import("./core.ts");
       const { aiCtx } = await import("./ai-ctx.ts");
       const prompt = `Tu es l'assistant intégré de l'application « ${String(app.spec?.nom ?? "").slice(0, 60)} » (${String(app.spec?.pitch ?? "").slice(0, 200)}).
 Réponds en français, directement, sans préambule ni commentaire sur toi-même.
 Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\n"""` : ""}`;
-      if (cle) {
-        // Clé du créateur : appel direct, rien n'est imputé à Bingoo!
-        const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": cle, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-          body: JSON.stringify({ model: Deno.env.get("ANTHROPIC_FAST_MODEL") ?? "claude-haiku-5-5", max_tokens: 2500, messages: [{ role: "user", content: prompt + (b.json ? "\nRéponds uniquement en JSON valide." : "") }] }) });
-        const j = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Err(502, r.status === 401 ? "La clé de l'assistant de l'application n'est plus valable : préviens l'éditeur" : "L'assistant ne répond pas, réessaie dans un instant");
-        const t = String(j.content?.[0]?.text ?? "").trim();
-        if (!b.json) return { status: 200, body: { resultat: t } };
-        try { return { status: 200, body: { resultat: JSON.parse(t.replace(/^```(?:json)?\s*|\s*```$/g, "")) } }; } catch { throw new Err(502, "Réponse illisible, réessaie"); }
-      }
+      if (cle) return { status: 200, body: { resultat: await iaSurSaCle(cle, prompt, !!b.json, 2500) } };
       const ctxIa = { ws: null, feature: `app/ia/${slug}`.slice(0, 60), live: true };
       if (b.json) return { status: 200, body: { resultat: await aiCtx.run(ctxIa, () => askJson<unknown>(prompt + "\nRéponds uniquement en JSON valide.", { fast: true, maxTokens: 2500 })) } };
       return { status: 200, body: { resultat: (await aiCtx.run(ctxIa, () => ask(prompt, { fast: true, maxTokens: 2500 }))).trim() } };

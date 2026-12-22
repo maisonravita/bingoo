@@ -557,7 +557,7 @@ export async function aiGuard() {
     if ((await dailyPool("verify")) >= capV) throw new HttpError(503, "Vérification des SaaS en pause jusqu'à demain (enveloppe du jour atteinte).");
     return;
   }
-  if (!ws && String(ctx.feature ?? "").startsWith("explorer/") && reg("catalogue_ia") !== 1) {
+  if (!ws && String(ctx.feature ?? "").startsWith("explorer/") && ctx.feature !== "explorer/traduction" && reg("catalogue_ia") !== 1) {
     // Ajout de nouveaux SaaS au catalogue (lecture des sites, amorçage, niches, sous-niches, enrichissements) : SANS IA.
     // Chaque étape bascule sur sa version sans IA (mots-clés, prix affichés, signes d'un SaaS). Rallumer : app_secrets catalogue_ia = 1.
     throw new HttpError(503, "Catalogue : lecture simplifiée");

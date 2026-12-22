@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { BarChart3, Check, CreditCard, Download, ExternalLink, FileText, Lightbulb, Loader2, Tag } from "lucide-react";
+import { BarChart3, Bot, Check, CreditCard, Download, ExternalLink, FileText, Lightbulb, Loader2, Tag } from "lucide-react";
 import { fn, supabase } from "../lib/supabase";
 
 // Réglages d'un SaaS hébergé, côté créateur (Bingoo Pro / Build) : ce qui relève de l'hébergement, sans IA.
@@ -11,6 +11,8 @@ const ONGLETS = [
   { id: "prix", label: "Prix", Icon: Tag },
   { id: "legal", label: "Infos légales", Icon: FileText },
 ];
+// Seulement pour un SaaS dont un écran appelle l'IA
+const utiliseIA = (app) => /\bia\s*\(|"ia"\s*:\s*true/.test(JSON.stringify(app?.spec ?? {}));
 const CHAMPS_LEGAUX = [
   ["editeur", "Nom ou raison sociale", "Ex. MVJ Conciergerie SAS"],
   ["forme", "Forme juridique", "Ex. SAS, micro-entreprise"],
@@ -40,7 +42,7 @@ export default function MonSaasV1({ app, workspaceId, onChange, onglet: ongletDe
   const reglage = useCallback((quoi, extra = {}) => fn("r/saas-app-reglages", { workspace_id: workspaceId, app_id: app.id, quoi, ...extra }), [workspaceId, app.id]);
   return <div className="mt-4 rounded-xl border border-[#E3E8F0] bg-[#F8FAFD]">
     <div className="flex flex-wrap gap-1 border-b border-[#E3E8F0] p-2">
-      {ONGLETS.map(({ id, label, Icon }) => <button key={id} onClick={() => setOnglet(id)} aria-current={onglet === id ? "page" : undefined}
+      {(utiliseIA(app) ? [...ONGLETS, { id: "ia", label: "Assistant IA", Icon: Bot }] : ONGLETS).map(({ id, label, Icon }) => <button key={id} onClick={() => setOnglet(id)} aria-current={onglet === id ? "page" : undefined}
         className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-[14px] font-semibold ${onglet === id ? "bg-white text-[#1765E8] shadow-sm" : "text-[#52647B]"}`}><Icon size={16}/> {label}</button>)}
     </div>
     <div className="p-4 sm:p-5">
@@ -48,6 +50,7 @@ export default function MonSaasV1({ app, workspaceId, onChange, onglet: ongletDe
       {onglet === "chiffres" && <Chiffres app={app} reglage={reglage} onOnglet={setOnglet}/>}
       {onglet === "prix" && <Prix app={app} reglage={reglage} onChange={onChange}/>}
       {onglet === "legal" && <Legal app={app} reglage={reglage} onChange={onChange}/>}
+      {onglet === "ia" && <AssistantIA reglage={reglage}/>}
     </div>
     <Exporter app={app} workspaceId={workspaceId}/>
   </div>;
@@ -71,6 +74,31 @@ function Exporter({ app, workspaceId }) {
     <p className="text-[13px] text-[#52647B]">Ton SaaS t'appartient : le code de ses écrans, ses textes, ses formules et les données de ton propre espace. Les espaces privés de tes clients n'y sont pas.</p>
     <button onClick={telecharger} disabled={etat === "…"} className="inline-flex items-center gap-2 rounded-lg border border-[#D5E3F2] bg-white px-3 py-2 text-[13px] font-semibold text-[#164781] disabled:opacity-50">{etat === "…" ? <Loader2 size={15} className="animate-spin"/> : <Download size={15}/>} Télécharger mon SaaS (ZIP)</button>
     {etat && etat !== "…" && <p className="w-full text-[13px] text-[#B42318]">{etat}</p>}
+  </div>;
+}
+
+// Qui paie l'IA du SaaS : un volume compris, puis la clé du créateur (facturée à lui par Anthropic)
+function AssistantIA({ reglage }) {
+  const [e, setE] = useState(null), [cle, setCle] = useState(""), [note, setNote] = useState(null), [charge, setCharge] = useState(false);
+  const lire = useCallback(() => reglage("ia-etat").then(setE, (x) => setNote({ ok: false, t: x?.message ?? "Indisponible pour le moment." })), [reglage]);
+  useEffect(() => { lire(); }, [lire]);
+  const enregistrer = async (valeur) => {
+    setCharge(true); setNote(null);
+    try { await reglage("ia-cle", { cle: valeur }); setCle(""); setNote({ ok: true, t: valeur ? "Clé vérifiée et branchée." : "Clé retirée." }); await lire(); }
+    catch (x) { setNote({ ok: false, t: x?.message ?? "La clé n'a pas pu être enregistrée." }); }
+    finally { setCharge(false); }
+  };
+  if (!e) return note ? <Note>{note.t}</Note> : <p className="flex items-center gap-2 text-[14px] text-[#7A8AA0]"><Loader2 size={16} className="animate-spin"/> Chargement…</p>;
+  return <div>
+    <p className="text-[16px] font-bold text-[#10243E]">{e.cle ? "Ton SaaS utilise ta clé" : `${e.mois} requête${e.mois > 1 ? "s" : ""} IA sur ${e.inclus} ce mois-ci`}</p>
+    <p className="mt-1 text-[14px] leading-relaxed text-[#52647B]">{e.cle ? `Clé ${e.cle}. Anthropic te facture directement ce que tes clients consomment.` : `Ton abonnement comprend ${e.inclus} requêtes par mois, pour tous tes SaaS : assez pour tester et accueillir tes premiers clients. Au-delà, l'assistant s'arrête jusqu'au mois suivant. Avec ta propre clé Anthropic, il continue et tu paies ta consommation : prévois-la dans le prix de tes formules.`}</p>
+    <form className="mt-4 flex flex-wrap gap-2" onSubmit={(x) => { x.preventDefault(); if (cle.trim()) enregistrer(cle.trim()); }}>
+      <input type="password" autoComplete="off" aria-label="Clé Anthropic" placeholder="sk-ant-…" value={cle} onChange={(x) => setCle(x.target.value)} className={champ + " min-w-0 flex-1 basis-60"}/>
+      <button className={boutonPrincipal} disabled={charge || !cle.trim()}>{charge ? <Loader2 size={16} className="animate-spin"/> : <Check size={16}/>} {e.cle ? "Remplacer la clé" : "Brancher ma clé"}</button>
+      {e.cle && <button type="button" className={boutonSecondaire} disabled={charge} onClick={() => enregistrer("")}>Retirer</button>}
+    </form>
+    <p className="mt-2 text-[13px] text-[#52647B]">Crée-la sur <a className="text-[#1765E8] underline" href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">console.anthropic.com</a> et fixe-y une limite de dépense.</p>
+    {note && <Note ok={note.ok}>{note.t}</Note>}
   </div>;
 }
 

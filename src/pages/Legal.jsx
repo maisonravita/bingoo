@@ -219,7 +219,7 @@ export function Conditions() {
         <li><b>Précommandes.</b> Une précommande engage à livrer : si le logiciel n'ouvre pas, ou si vos clients sont des consommateurs qui exercent leur droit de rétractation, vous devez les rembourser.</li>
         <li><b>Hébergement.</b> L'application est hébergée par {brand.name} pendant votre abonnement. Vous pouvez en télécharger le code à tout moment (onglet Code) pour l'héberger ailleurs. Il est mis en pause dans les cas prévus aux articles 3 (paiement refusé) et 4 (fin d'abonnement) ; en dehors de ces cas, nous vous prévenons avant toute mise hors ligne.</li>
         <li><b>Données de vos clients.</b> Pour les données saisies par vos clients dans votre application, vous êtes responsable de traitement et {brand.name} agit comme sous-traitant (article 9 ci-dessous).</li>
-        <li><b>Assistant d'intelligence artificielle intégré.</b> Son usage est plafonné chaque jour par compte et par application ; ses réponses peuvent contenir des erreurs et doivent être relues par vos clients.</li>
+        <li><b>Assistant d'intelligence artificielle intégré.</b> Votre abonnement comprend 300 requêtes par mois, tous vos logiciels réunis, et l'usage est plafonné chaque jour par compte et par application. Au-delà, l'assistant s'arrête jusqu'au mois suivant, sauf si vous branchez votre propre clé Anthropic : sa consommation vous est alors facturée directement par Anthropic ; ses réponses peuvent contenir des erreurs et doivent être relues par vos clients.</li>
         <li><b>Contrôle avant livraison.</b> {brand.name} ouvre chaque écran avec des données d'exemple et répare ceux qui ne fonctionnent pas, sans garantir l'absence de toute erreur : testez votre application avant de la proposer.</li>
       </ul>
 
