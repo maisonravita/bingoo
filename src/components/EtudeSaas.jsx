@@ -1,10 +1,9 @@
 import { useState } from "react";
-import { ArrowRight, Check, Copy, Loader2, Search, Sparkles } from "lucide-react";
+import { ArrowRight, Loader2, Search } from "lucide-react";
 import { fn } from "../lib/supabase";
 import { noterNiveau } from "./Niveau.jsx";
 
 const primary = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#1765E8] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1256c7] disabled:opacity-50";
-const outline = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#D7E2EE] bg-white px-4 py-2.5 text-sm font-semibold text-[#163252] hover:bg-[#EEF5FF] disabled:opacity-50";
 
 /** Lecture d'un SaaS par Bingoo : faisabilité, problème résolu, façons de se différencier. */
 export async function etudier(workspaceId, adresse) {
@@ -20,15 +19,17 @@ function briefAvance(e) {
     "N'utilise ni son nom, ni son logo, ni ses textes, ni son design. Commence par me dire ce qui est réaliste pour un débutant, puis propose une première version en 5 fonctions maximum."].filter(Boolean).join("\n");
 }
 
-/** Deux façons de construire, seulement quand Bingoo sait livrer. */
-export function ChoixConstruction({ e, onCreer, busy }) {
+/** Une seule action : le membre choisit son business, Bingoo s'occupe du reste. Sa propre IA reste possible, en second plan. */
+export function ChoixConstruction({ e, onCreer, onAutres, busy }) {
   const [copie, setCopie] = useState(false);
-  if (e.niveau === "non_constructible") return <div className="mt-4"><button className={outline + " w-full"} onClick={async () => { try { await navigator.clipboard.writeText(briefAvance(e)); setCopie(true); } catch { setCopie(false); } }}>{copie ? <><Check size={16}/> Brief copié : colle-le dans ton IA</> : <><Copy size={16}/> Copier le brief pour mon IA</>}</button>
-    <p className="mt-2 text-xs text-[#52647B]">Ce projet se construit hors de Bingoo : il ne sera ni hébergé ni publié ici.</p></div>;
+  const lien = "mt-3 w-full text-center text-[13px] font-medium text-[#52647B] underline underline-offset-2 hover:text-[#1765E8] disabled:opacity-50";
+  if (e.niveau === "non_constructible") return <div className="mt-4">
+    <button className={primary + " w-full"} onClick={onAutres}>Voir les projets que Bingoo construit <ArrowRight size={16}/></button>
+    <button className={lien} onClick={async () => { try { await navigator.clipboard.writeText(briefAvance(e)); setCopie(true); } catch { setCopie(false); } }}>{copie ? "Brief copié : colle-le dans ton IA" : "Tu sais coder ? Copie le brief pour le faire hors de Bingoo"}</button></div>;
   if (!["constructible", "adaptable"].includes(e.niveau)) return null;
-  return <div className="mt-4 grid gap-2 sm:grid-cols-2">
-    <button className={primary} disabled={busy} onClick={() => onCreer(e, "bingoo")}>Bingoo le construit <ArrowRight size={16}/></button>
-    <button className={outline} disabled={busy} onClick={() => onCreer(e, "ia")}><Sparkles size={16}/> Je le construis avec mon IA</button>
+  return <div className="mt-4">
+    <button className={primary + " w-full"} disabled={busy} onClick={() => onCreer(e, "bingoo")}>{e.niveau === "adaptable" ? "Créer cette version" : "Créer le mien"} <ArrowRight size={16}/></button>
+    <button className={lien} disabled={busy} onClick={() => onCreer(e, "ia")}>Tu préfères utiliser ta propre IA ?</button>
   </div>;
 }
 
@@ -47,7 +48,7 @@ export function AdresseSaas({ workspaceId, onEtude }) {
   const [v, setV] = useState(""), [charge, setCharge] = useState(false), [erreur, setErreur] = useState("");
   return <form className="rounded-2xl border border-[#BFD6F6] bg-[#F5F9FF] p-4" onSubmit={async (ev) => { ev.preventDefault(); if (charge || !v.trim()) return; setCharge(true); setErreur(""); try { onEtude(await etudier(workspaceId, v.trim())); setV(""); } catch (x) { setErreur(x?.message || "Analyse indisponible pour le moment."); } finally { setCharge(false); } }}>
     <label htmlFor="adresse-saas" className="block text-sm font-bold text-[#10243E]">Un SaaS vu ailleurs ? Colle son adresse</label>
-    <p className="mt-0.5 text-xs text-[#52647B]">Bingoo te dit s’il peut construire ta version, et comment te différencier.</p>
+    <p className="mt-0.5 text-xs text-[#52647B]">Bingoo te montre la version qu’il peut créer pour toi, et comment te différencier.</p>
     <div className="mt-3 flex flex-wrap gap-2"><input id="adresse-saas" value={v} onChange={(x) => setV(x.target.value)} maxLength={300} inputMode="url" autoCapitalize="none" autoCorrect="off" placeholder="exemple.com" className="min-h-11 min-w-0 flex-1 basis-52 rounded-xl border border-[#D7E2EE] bg-white px-3 text-[15px] outline-none focus:border-[#1765E8]"/>
       <button className={primary} disabled={charge || !v.trim()}>{charge ? <><Loader2 size={16} className="animate-spin"/> Lecture du site…</> : <><Search size={16}/> Analyser</>}</button></div>
     {erreur && <p role="alert" className="mt-2 text-sm text-[#9B1C1C]">{erreur}</p>}

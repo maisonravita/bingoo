@@ -29,10 +29,9 @@ export function noterNiveau(domaine, v) { connus.set(domaine, { domaine, niveau:
 const TXT = {
   constructible: ["Bingoo Build", "bg-[#DCFCE7] text-[#14672F]", "Bingoo peut construire ta version tout seul."],
   adaptable: ["Version simplifiée", "bg-[#DBEAFE] text-[#1D4ED8]", "Bingoo te proposera une version plus simple et originale, décrite avant tout paiement."],
-  non_constructible: ["Projet avancé", "bg-[#FFEDD5] text-[#8A4B00]", "Il demande des briques que Bingoo ne fournit pas : à créer avec ton IA et un outil de code, hors de Bingoo."],
-  inspiration: ["Inspiration", "bg-[#EEF2F7] text-[#52647B]", "Pour étudier le marché. Vérifie en un clic si Bingoo peut construire ta version."],
+  non_constructible: ["Projet avancé", "bg-[#FFEDD5] text-[#8A4B00]", "Bingoo ne sait pas encore livrer ce projet : il t’en propose d’autres, prêts à construire."],
+  inspiration: ["Inspiration", "bg-[#EEF2F7] text-[#52647B]", "Bingoo vérifie ce qu’il peut te livrer et te le montre avant de commencer."],
 };
-export const STATUTS = [["", "Tous les statuts"], ["bingoo", "Constructible par Bingoo"], ["constructible", "Bingoo Build"], ["adaptable", "Version simplifiée"], ["inspiration", "Inspiration"], ["non_constructible", "Projet avancé"]];
 export function Niveau({ n, detail = false }) {
   const t = TXT[n?.niveau]; if (!t) return null;
   const phrase = n.adaptation ? `Version proposée : ${n.adaptation}` : t[2];

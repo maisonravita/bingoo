@@ -6,7 +6,7 @@ import { copierEtOuvrir, demandeAdapterPub, joursDiffusion } from "../lib/presse
 import CompanyLogo from "./CompanyLogo";
 import QuotaBingoo, { actualiserQuotas } from "./QuotaBingoo";
 import BibliothequesPubs from "./BibliothequesPubs.jsx";
-import { Niveau, STATUTS, useNiveau } from "./Niveau.jsx";
+import { Niveau, useNiveau } from "./Niveau.jsx";
 import { AdresseSaas, ChoixConstruction, Etude, etudier } from "./EtudeSaas.jsx";
 import ScoreOpportunite from "./ScoreOpportunite.jsx";
 import { REVENUS, paramsRevenu } from "../lib/filtresExplorer.js";
@@ -45,7 +45,7 @@ function Carte({ c, favori, onFavori, onFiche, onCreer, busy }) {
       <div className="flex flex-wrap gap-1.5">{c.pour_toi && <span className="rounded-md bg-[#1765E8] px-2 py-1 text-xs font-bold text-white">Pour ton profil</span>}{[c.categorie, c.pays].filter(Boolean).map((t) => <span key={t} className="rounded-md bg-[#EFF4FB] px-2 py-1 text-xs text-[#426082]">{t}</span>)}<Niveau n={n}/></div>
       <Preuve c={c}/>
       {c.fait && <p className="line-clamp-3 text-sm leading-relaxed text-[#52647B]"><Texte t={c.fait}/></p>}
-      <div className="mt-auto grid gap-2 pt-2">{pret ? <><button type="button" onClick={() => onCreer(c)} disabled={busy} className={primary}>Créer le mien <ArrowRight size={16}/></button><button type="button" onClick={() => onFiche(c)} className={outline}>Voir la fiche</button></> : <button type="button" onClick={() => onFiche(c)} className={outline}>{n.niveau === "inspiration" ? "Étudier ce SaaS" : "Voir la fiche"}</button>}</div>
+      <div className="mt-auto grid gap-2 pt-2">{n.niveau !== "non_constructible" && <button type="button" onClick={() => pret ? onCreer(c) : onFiche({ ...c, lancer: true })} disabled={busy} className={primary}>Créer le mien <ArrowRight size={16}/></button>}<button type="button" onClick={() => onFiche(c)} className={outline}>Voir la fiche</button></div>
     </div>
   </article>;
 }
@@ -92,7 +92,7 @@ function Ligne({ label, children }) {
   if (children == null || children === "" || (Array.isArray(children) && !children.length)) return null;
   return <div className="grid gap-1 border-b border-[#EEF2F7] py-2.5 sm:grid-cols-[180px_1fr]"><dt className="text-sm font-semibold text-[#52647B]">{label}</dt><dd className="text-sm text-[#10243E]">{children}</dd></div>;
 }
-function Fiche({ c, ws, onClose, onCreer, busy, projet }) {
+function Fiche({ c, ws, onClose, onCreer, onAutres, busy, projet }) {
   const [vue, setVue] = useState("fiche"), vu = useNiveau(c.domaine), [etude, setEtude] = useState(c.etude ?? null);
   const n = etude ?? vu ?? { niveau: c.niveau ?? "inspiration", adaptation: c.adaptation };
   const [fiche, setFiche] = useState(null), [rapport, setRapport] = useState(null), [pubs, setPubs] = useState(null);
@@ -108,6 +108,10 @@ function Fiche({ c, ws, onClose, onCreer, busy, projet }) {
   // Inspiration : pas de fiche serveur ni de rapport (rien à décompter), on montre ce que le catalogue connaît
   const nonVerifie = c.verifie === false;
   useEffect(() => { if (nonVerifie) { setFiche({}); return; } appel("fiche", async () => setFiche(await fn("v/explorer-detail", { workspace_id: ws.id, domaine: c.domaine }))); }, [appel, ws.id, c.domaine, nonVerifie]);
+  // « Créer le mien » sur une inspiration : Bingoo vérifie lui-même ce qu'il peut livrer, le membre n'a rien à demander
+  const preparer = useCallback(() => appel("etude", async () => setEtude(await etudier(ws.id, c.domaine))), [appel, ws.id, c.domaine]);
+  const lance = useRef(false);
+  useEffect(() => { if (c.lancer && !lance.current) { lance.current = true; preparer(); } }, [c.lancer, preparer]);
   const ouvrirRapport = () => { setVue("rapport"); if (nonVerifie) return; if (!rapport) appel("rapport", async () => setRapport(await fn("v/explorer-fiche", { workspace_id: ws.id, domaine: c.domaine }))); };
   const ouvrirPubs = () => { setVue("pubs"); if (!pubs) appel("pubs", async () => { const { data, error } = await supabase.rpc("bingoo_v1_publicites", { p_ws: ws.id, p_domaine: c.domaine, p_offset: 0 }); if (error) throw error; setPubs(Array.isArray(data?.pubs) ? data.pubs : []); }); };
   const f = { ...c, ...(fiche ?? {}), ...(rapport ?? {}) };
@@ -126,9 +130,9 @@ function Fiche({ c, ws, onClose, onCreer, busy, projet }) {
       </div>
       {!nonVerifie && <QuotaBingoo workspaceId={ws.id} fields={vue === "pubs" ? ["publicites"] : ["fiches", "rapports"]}/>}
       {erreur && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{erreur}</p>}
-      {charge && <p className="py-6 text-center text-sm text-[#52647B]">Chargement…</p>}
+      {charge && charge !== "etude" && <p className="py-6 text-center text-sm text-[#52647B]">Chargement…</p>}
 
-      {vue === "fiche" && !charge && fiche && <>
+      {vue === "fiche" && (!charge || charge === "etude") && fiche && <>
         <div className="mt-2 overflow-hidden rounded-xl"><Vignette c={f}/></div>
         <div className="mt-4"><Preuve c={f}/></div>
         <dl className="mt-3">
@@ -164,8 +168,8 @@ function Fiche({ c, ws, onClose, onCreer, busy, projet }) {
       {vue === "pubs" && !charge && <div className="mt-3"><BibliothequesPubs saas={c}/></div>}
 
       {vue === "fiche" && etude && <Etude e={etude}/>}
-      {vue === "fiche" && !etude && <div className="mt-4 rounded-xl border border-[#BFD6F6] bg-[#F5F9FF] p-4"><p className="text-sm font-semibold text-[#10243E]">{n.niveau === "inspiration" ? "Bingoo peut-il construire ta version ?" : "Comment te différencier ?"}</p><p className="mt-1 text-xs text-[#52647B]">Bingoo lit sa page publique : faisabilité, problème résolu, façons de faire un produit à toi.</p><button className={outline + " mt-3 w-full"} disabled={!!charge} onClick={() => appel("etude", async () => setEtude(await etudier(ws.id, c.domaine)))}>{charge === "etude" ? "Lecture du site…" : n.niveau === "inspiration" ? "Vérifier la faisabilité" : "Lancer l’étude"}</button></div>}
-      <ChoixConstruction e={{ ...f, ...n, domaine: c.domaine }} onCreer={onCreer} busy={busy}/>
+      {vue === "fiche" && !etude && <div className="mt-4 rounded-xl border border-[#BFD6F6] bg-[#F5F9FF] p-4"><p className="text-sm font-semibold text-[#10243E]">{n.niveau === "inspiration" ? "Crée ta version" : "Comment te différencier ?"}</p><p className="mt-1 text-xs text-[#52647B]">{n.niveau === "inspiration" ? "Bingoo te montre d’abord ce qu’il peut te livrer. Si ce projet ne convient pas, il t’en propose d’autres." : "Bingoo lit sa page publique : problème résolu, façons de faire un produit à toi."}</p><button className={(n.niveau === "inspiration" ? primary : outline) + " mt-3 w-full"} disabled={!!charge} onClick={preparer}>{charge === "etude" ? "Bingoo prépare ta version…" : n.niveau === "inspiration" ? "Créer le mien" : "Lancer l’étude"}</button></div>}
+      <ChoixConstruction e={{ ...f, ...n, domaine: c.domaine }} onCreer={onCreer} onAutres={onAutres} busy={busy}/>
     </section>
   </div>;
 }
@@ -251,7 +255,6 @@ export default function ExplorerPro({ ws, userId, draft: initial, onCreate }) {
     </div>}
     {tab === "catalogue" && <div className="flex flex-wrap gap-2">
       <select aria-label="Secteur" className={select} value={filtres.categorie} onChange={(e) => changer("categorie", e.target.value)}><option value="">Tous les secteurs</option>{categories.map((x) => <option key={x} value={x}>{x}</option>)}</select>
-      <select aria-label="Statut" className={select} value={filtres.niveau} onChange={(e) => changer("niveau", e.target.value)}>{STATUTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
       <select aria-label="Preuve des revenus" className={select} value={filtres.preuve} onChange={(e) => changer("preuve", e.target.value)}>{PREUVES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
       <select aria-label="Taille des revenus" className={select} value={filtres.revenu} onChange={(e) => changer("revenu", e.target.value)}>{REVENUS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
       <select aria-label="Pays" className={select} value={filtres.pays} onChange={(e) => changer("pays", e.target.value)}>{PAYS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
@@ -282,6 +285,6 @@ export default function ExplorerPro({ ws, userId, draft: initial, onCreate }) {
       <button className={outline} disabled={page + 1 >= pages} onClick={() => setPage((p) => p + 1)} aria-label="Page suivante"><ChevronRight size={16}/></button>
     </div>}
     <p className="text-xs text-[#52647B]">Chaque chiffre vient d’une source publique, à la date indiquée. Le chiffre d’affaires d’une entreprise n’est ni son bénéfice, ni une prévision pour toi. Ouvrir une fiche utilise 1 fiche de ton quota du mois, un rapport 1 rapport (une fiche déjà ouverte ce mois-ci ne recompte pas).</p>
-    {fiche && <Fiche key={fiche.domaine} c={fiche} ws={ws} onClose={() => setFiche(null)} onCreer={creer} busy={busy} projet={draft.projectName}/>}
+    {fiche && <Fiche key={fiche.domaine} c={fiche} ws={ws} onClose={() => setFiche(null)} onCreer={creer} onAutres={() => { setFiche(null); setTab("catalogue"); setQuery(""); setPage(0); setFiltres({ q: "", categorie: "", pays: "", revenu: "", niveau: "bingoo", preuve: "" }); }} busy={busy} projet={draft.projectName}/>}
   </section>;
 }
