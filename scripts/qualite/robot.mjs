@@ -101,7 +101,7 @@ export async function jouerParcours({ spec, navigateur, appHtml, contrat = null,
   const cols = liste(spec.collections), def = (n) => cols.find((c) => c.nom === n), plat = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const motsDe = (n) => [...new Set((n.replace(/_/g, " ") + " " + (def(n)?.label ?? "")).split(/\s+/).map((m) => plat(m).replace(/(aux|x|s)$/, "")).filter((m) => m.length > 3))];
   const prives = liste(spec.ecrans).filter((e) => !e.public && e.code);
-  const noter = (p, ok, erreur = null, preuve = null, ms = 0) => { res.push({ id: p.id, ok, ...(erreur ? { erreur } : {}), ...(preuve ? { preuve } : {}), ms }); voir?.(p, ok, erreur, preuve, ms); };
+  const noter = (p, ok, erreur = null, preuve = null, ms = 0, reel = false) => { res.push({ id: p.id, ok, ...(reel ? { reel } : {}), ...(erreur ? { erreur } : {}), ...(preuve ? { preuve } : {}), ms }); voir?.(p, ok, erreur, preuve, ms); };
 
   const ouvrirPage = async (boot, vue = { width: 1366, height: 900 }) => {
     const ctx = await navigateur.newContext({ viewport: vue, locale: "fr-FR" }), p = await ctx.newPage(); p.setDefaultTimeout(4000);
@@ -118,6 +118,7 @@ export async function jouerParcours({ spec, navigateur, appHtml, contrat = null,
         const x = await S.appeler(action, JSON.parse(r.request().postData() || "{}"), r.request().headers()["x-app-token"] ?? null);
         return r.fulfill({ status: x.status, headers: { ...h, "content-type": "application/json" }, body: JSON.stringify(x.body) });
       }
+      if (/^https:\/\/([\w-]+\.)*stripe\.(com|network)\//.test(u)) return r.continue();
       if (u.startsWith("https://checkout.stripe.test/")) return r.fulfill({ contentType: "text/html", body: "<h1>Paiement d'essai</h1>" });
       if (servir && (await servir(r, u))) return;
       return /^https:\/\/(esm\.sh|cdn\.jsdelivr\.net|fonts\.(googleapis|gstatic)\.com)\//.test(u) ? r.continue() : r.abort(); // aucun autre site n'est jamais contacté
@@ -368,7 +369,7 @@ export async function jouerParcours({ spec, navigateur, appHtml, contrat = null,
         return [true, `Déconnecté, reconnecté par mot de passe, ${avant} données retrouvées ; l'ancienne session est refusée`];
       } finally { await p.fermer(); }
     },
-    // Abonnement de bout en bout, avec le code de paiement de production et un Stripe d'essai en mémoire
+    // Abonnement de bout en bout, avec le code de paiement de production : Stripe imité en mémoire (« simulé » dans la note), ou le vrai Stripe en mode test avec STRIPE_TEST_KEY
     async paiement() {
       const K = S.stripe(), mail = `payeur${Math.random().toString(36).slice(2, 7)}@essai-bingoo.fr`, compte = async (email) => { const r = (await S.appeler("signup", { email, password: "Robot-Essai-9", nom: "Payeur Essai" })).body; S.base.tables.saas_app_users.find((u) => u.email === email).at = new Date(Date.now() - 20 * 864e5).toISOString(); return r.token; };
       const c = cols.find((x) => !x.partage), ecrire = async (t) => (await S.appeler("add", { col: c.nom, data: Object.fromEntries(liste(c.champs).filter((f) => f.type === "texte").slice(0, 1).map((f) => [f.nom, "Essai abonnement"])) }, t)).status, relire = (t) => S.appeler("me", { verifier: true }, t);
@@ -376,17 +377,19 @@ export async function jouerParcours({ spec, navigateur, appHtml, contrat = null,
         const t = await compte(mail), autre = await compte("autre-" + mail); if ((await ecrire(t)) !== 402) return [false, "Essai terminé, sans abonnement : l'accès reste ouvert."];
         p = await ouvrirPage({ token: t, paiement: S.app.paiement }); if (!/essai est termin/i.test(await p.locator("body").innerText())) return [false, "À la fin de l'essai, aucune page ne propose de s'abonner."];
         const i = Math.max(0, liste(spec.formules).findLastIndex((f) => Number(f.prix) > 0)), f = spec.formules[i], b = p.locator("button").filter({ hasText: /choisir|abonner|passer|souscrire/i }); if ((await b.count()) < spec.formules.length) return [false, "Une formule n'a pas de bouton pour la choisir."];
-        await b.nth(i).click(); await p.waitForURL(/checkout\.stripe\.test/, { timeout: 5000 }).catch(() => {}); const s = K.sessions.at(-1); if (!s) return [false, "Choisir une formule n'ouvre pas le paiement."];
+        await b.nth(i).click(); await p.waitForURL(/checkout\.stripe\./, { timeout: K.reel ? 15000 : 5000 }).catch(() => {}); const s = K.sessions.at(-1); if (!s) return [false, "Choisir une formule n'ouvre pas le paiement."];
         if (Number(s.params["line_items[0][price_data][unit_amount]"]) !== Math.round(f.prix * 100) || s.params["line_items[0][price_data][currency]"] !== "eur") return [false, `Le montant demandé n'est pas celui affiché (${f.prix} €).`];
+        if (K.reel) { const x = await K.session(s); if (x.amount_total !== Math.round(f.prix * 100) && x.amount_subtotal !== Math.round(f.prix * 100)) return [false, `Stripe affiche ${x.amount_total / 100} €, pas ${f.prix} €.`]; }
         await relire(t); if ((await ecrire(t)) !== 402) return [false, "Le paiement abandonné ouvre quand même l'accès."];
-        const a = K.payer(s); await p.recharger({ token: t, paiement: S.app.paiement, retourPaiement: true }); await attendre(500);
+        if (K.reel) { await K.refuser(s); await relire(t); if ((await ecrire(t)) !== 402) return [false, "Une carte refusée ouvre quand même l'accès."]; }
+        const a = await K.payer(s); await p.recharger({ token: t, paiement: S.app.paiement, retourPaiement: true }); await attendre(500);
         const e = (await relire(t)).body; if (!e.acces || e.abonnement?.formule !== f.nom || (await ecrire(t)) !== 200) return [false, "Le paiement est passé, mais l'accès ne s'ouvre pas."];
         if (/essai est termin/i.test(await p.locator("body").innerText())) return [false, "Le paiement est passé, mais l'écran le réclame encore."];
         if ((await ecrire(autre)) !== 402) return [false, "Le paiement d'un client ouvre l'accès à un autre."];
-        a.status = "canceled"; await relire(t); if ((await ecrire(t)) !== 402) return [false, "Après résiliation, l'accès reste ouvert."];
+        await K.resilier(a); await relire(t); if ((await ecrire(t)) !== 402) return [false, "Après résiliation, l'accès reste ouvert."];
         const moiP = S.base.tables.saas_app_users.find((u) => u.email === mail); if (!S.lignes(c.nom, moiP.id).length) return [false, "La résiliation efface les données du client."];
-        return [true, `« ${f.nom} » à ${f.prix} € par mois : essai fini, paiement abandonné puis réussi, accès rouvert, résiliation, données gardées (Stripe d'essai en mémoire)`];
-      } finally { await p?.fermer(); K.debrancher(); }
+        return [true, `« ${f.nom} » à ${f.prix} € par mois : essai fini, paiement abandonné puis réussi, accès rouvert, résiliation, données gardées (${K.reel ? "vrai Stripe en mode test, carte refusée comprise" : "Stripe imité, à prouver en réel"})`, null, K.reel];
+      } finally { await p?.fermer(); await K.debrancher(); }
     },
     ordinateur: () => regarder("ordinateur", { width: 1366, height: 900 }),
     telephone: () => regarder("telephone", { width: 390, height: 844 }),
@@ -421,7 +424,7 @@ export async function jouerParcours({ spec, navigateur, appHtml, contrat = null,
     const t = Date.now(), e0 = erreursJs.length; let r; await page.recharger({ token }).catch(() => {}); try { r = await jouer[type](p); } catch (e) { r = [false, "Parcours interrompu : " + String(e?.message ?? e).split("\n")[0].slice(0, 140)]; await page.recharger({ token }).catch(() => {}); }
     if (r[0] && erreursJs.length > e0) r = [false, "Une erreur survient pendant ce parcours : " + erreursJs[e0]];
     // null : le robot n'a pas pu conclure. Sur un parcours essentiel, un doute bloque ; l'e-mail non déclenché est signalé sans bloquer.
-    if (r[0] === null) { p.essentiel = false; noter(p, null, r[1], null, Date.now() - t); } else noter(p, r[0], r[0] ? null : r[1], r[0] ? r[1] : null, Date.now() - t);
+    if (r[0] === null) { if (p.type === "email") p.essentiel = false; noter(p, null, r[1], null, Date.now() - t); } else noter(p, r[0], r[0] ? null : r[1], r[0] ? r[1] : null, Date.now() - t, !!r[3]);
     if (r[2]) res.push({ id: r[2], ok: false });
   }
   for (const p of C.filter((x) => x.type === "metier")) { const rates = p.suite.filter((id) => res.find((r) => r.id === id)?.ok !== true); noter(p, !rates.length, rates.length ? "Étape(s) en échec : " + rates.map((id) => C.find((x) => x.id === id)?.titre ?? id).join(", ") : null, rates.length ? null : `${p.suite.length} étape(s) enchaînées avec succès`); }

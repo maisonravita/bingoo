@@ -68,10 +68,17 @@ const vraiServeur = () => charge ??= (async () => {
 })();
 
 // Stripe d'essai, en mémoire : mêmes adresses, mêmes champs exigés, mêmes réponses que l'API pour ce qu'un abonnement utilise. Aucun argent, aucun réseau.
-// shortcut: Stripe est imité, pas appelé ; à rejouer une fois avec une clé sk_test_ avant le premier encaissement réel.
+// Avec STRIPE_TEST_KEY (clé de test uniquement), le même parcours appelle le vrai Stripe : c'est la seule preuve qui compte dans la note.
+export const CLE_STRIPE = (() => { const k = String(process.env.STRIPE_TEST_KEY ?? "").trim(); if (k && !/^(sk|rk)_test_[A-Za-z0-9]{20,}$/.test(k)) throw new Error("STRIPE_TEST_KEY : seule une clé de test (sk_test_ ou rk_test_) est acceptée, jamais une clé réelle."); return k; })();
 const vraiFetch = globalThis.fetch, comptes = new Map();
 globalThis.fetch = async (u, o = {}) => {
   const url = new URL(typeof u === "string" ? u : u.url); if (url.hostname !== "api.stripe.com") return vraiFetch(u, o);
+  if (CLE_STRIPE && String(new Headers(o.headers).get("authorization") ?? "").endsWith(CLE_STRIPE)) {
+    const r = await vraiFetch(u, o), d = await r.clone().json().catch(() => ({}));
+    if (d.livemode === true) throw new Error("Stripe a répondu en mode réel : essai arrêté.");
+    if (r.ok && url.pathname === "/v1/checkout/sessions" && o.method === "POST") comptes.get(CLE_STRIPE)?.sessions.push({ ...d, params: Object.fromEntries(new URLSearchParams(String(o.body ?? ""))) });
+    return r;
+  }
   const rendre = (d, status = 200) => new Response(JSON.stringify(d), { status }), refuser = (message, status = 400) => rendre({ error: { message } }, status);
   const K = comptes.get(String(new Headers(o.headers).get("authorization") ?? "").replace("Bearer ", "")); if (!K) return refuser("Invalid API Key provided", 401);
   const chemin = url.pathname.replace("/v1/", ""), p = Object.fromEntries(new URLSearchParams(o.method === "GET" ? url.search : String(o.body ?? "")));
@@ -85,10 +92,21 @@ globalThis.fetch = async (u, o = {}) => {
   if (chemin === "subscriptions") return rendre({ data: K.abonnements.filter((a) => a.customer === p.customer) });
   return refuser("Unrecognized request URL: " + chemin, 404);
 };
+/** Vrai Stripe, mode test : la carte de test officielle (pm_card_visa) paie la formule de la session ouverte par le SaaS. Aucun argent. */
+function stripeReel(app, rpc) {
+  const K = { clients: [], sessions: [], abonnements: [] }; comptes.set(CLE_STRIPE, K); rpc.saas_cle_lire = CLE_STRIPE; app.paiement = { actif: true, essai_jours: 14 };
+  const api = async (methode, chemin, p) => { const r = await vraiFetch("https://api.stripe.com/v1/" + chemin, { method: methode, headers: { authorization: `Bearer ${CLE_STRIPE}`, "content-type": "application/x-www-form-urlencoded" }, body: p ? new URLSearchParams(p) : undefined }), d = await r.json(); if (!r.ok) throw Object.assign(new Error("Stripe : " + (d.error?.message ?? r.status)), { code: d.error?.code }); if (d.livemode === true) throw new Error("Stripe a répondu en mode réel : essai arrêté."); return d; };
+  const abonner = async ({ params: p }, carte) => {
+    const pm = await api("POST", `payment_methods/${carte}/attach`, { customer: p.customer }), produit = await api("POST", "products", { name: "Essai Bingoo, " + p["line_items[0][price_data][product_data][name]"] });
+    return await api("POST", "subscriptions", { customer: p.customer, default_payment_method: pm.id, payment_behavior: "allow_incomplete", "items[0][price_data][currency]": "eur", "items[0][price_data][product]": produit.id, "items[0][price_data][unit_amount]": p["line_items[0][price_data][unit_amount]"], "items[0][price_data][recurring][interval]": p["line_items[0][price_data][recurring][interval]"], ...Object.fromEntries(Object.entries(p).filter(([k]) => k.startsWith("subscription_data[metadata]")).map(([k, v]) => [k.replace("subscription_data", ""), v]).map(([k, v]) => ["metadata" + k.slice("[metadata]".length), v])) });
+  };
+  return { ...K, reel: true, payer: (s) => abonner(s, "pm_card_visa"), refuser: (s) => abonner(s, "pm_card_chargeCustomerFail"), resilier: (a) => api("DELETE", "subscriptions/" + a.id), session: (s) => api("GET", "checkout/sessions/" + s.id),
+    debrancher: async () => { for (const c of new Set(K.sessions.map((s) => s.params.customer))) await api("DELETE", "customers/" + c).catch(() => null); comptes.delete(CLE_STRIPE); delete rpc.saas_cle_lire; app.paiement = null; } };
+}
 /** Branche le paiement d'essai sur un SaaS en mémoire. payer(session) : ce que Stripe ferait quand la carte passe. */
 function stripeEssai(app, rpc) {
   const cle = "sk_test_" + crypto.randomUUID().replace(/-/g, ""), K = { clients: [], sessions: [], abonnements: [] }; comptes.set(cle, K); rpc.saas_cle_lire = cle; app.paiement = { actif: true, essai_jours: 14 };
-  return { ...K, payer: ({ params: p }) => { const jour = Math.floor(Date.now() / 1000), a = { id: "sub_" + crypto.randomUUID().slice(0, 14), customer: p.customer, status: "active", metadata: { formule: p["subscription_data[metadata][formule]"] }, start_date: jour, current_period_end: jour + 30 * 86400, cancel_at_period_end: false, items: { data: [{ price: { unit_amount: Number(p["line_items[0][price_data][unit_amount]"]), recurring: { interval: "month" } } }] } }; K.abonnements.push(a); return a; },
+  return { ...K, payer: ({ params: p }) => { const jour = Math.floor(Date.now() / 1000), a = { id: "sub_" + crypto.randomUUID().slice(0, 14), customer: p.customer, status: "active", metadata: { formule: p["subscription_data[metadata][formule]"] }, start_date: jour, current_period_end: jour + 30 * 86400, cancel_at_period_end: false, items: { data: [{ price: { unit_amount: Number(p["line_items[0][price_data][unit_amount]"]), recurring: { interval: "month" } } }] } }; K.abonnements.push(a); return a; }, resilier: (a) => { a.status = "canceled"; },
     debrancher: () => { comptes.delete(cle); delete rpc.saas_cle_lire; app.paiement = null; } };
 }
 
@@ -104,5 +122,5 @@ export async function serveurMemoire(spec, { slug = "essai-qualite", paiement = 
     journal.push({ action, corps, status: r.status, body: r.body, jeton });
     return r;
   };
-  return { app, base, journal, appeler, stripe: () => stripeEssai(app, rpc), lignes: (col, espace) => (base.tables.saas_app_rows ?? []).filter((l) => (!col || l.col === col) && (!espace || l.espace_id === espace)) };
+  return { app, base, journal, appeler, stripe: () => (CLE_STRIPE ? stripeReel : stripeEssai)(app, rpc), lignes: (col, espace) => (base.tables.saas_app_rows ?? []).filter((l) => (!col || l.col === col) && (!espace || l.espace_id === espace)) };
 }

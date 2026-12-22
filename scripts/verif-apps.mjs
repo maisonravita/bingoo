@@ -235,7 +235,7 @@ async function jouerContrat(a) {
     console.log(`  parcours : ${r.verdict.reussis}/${r.verdict.total}${r.verdict.ok ? "" : ", livraison refusée"} en ${Math.round(r.ms / 1000)} s`);
     const urls = [], cle = BLANC || r.note.bloquants.length ? null : await cleService();
     if (cle) for (const [nom, img] of prises) { const chemin = `revue/${a.id}-${nom}-${a.version}.jpg`, up = await fetch(`https://${REF}.supabase.co/storage/v1/object/apps/${chemin}`, { method: "POST", headers: { Authorization: `Bearer ${cle}`, apikey: cle, "content-type": "image/jpeg", "x-upsert": "true" }, body: img }); if (up.ok) urls.push({ titre: VUES[nom], url: `https://${REF}.supabase.co/storage/v1/object/public/apps/${chemin}` }); }
-    console.log(`  note : ${r.note.total}/100 avant la revue visuelle${r.note.bloquants.length ? " ; bloquant : " + r.note.bloquants.slice(0, 3).join(", ") : ""}`);
+    console.log(`  technique : ${r.note.technique}/100 ; à prouver en réel : ${r.note.a_verifier.map((x) => x.titre).join(", ") || "rien"}${r.note.bloquants.length ? " ; bloquant : " + r.note.bloquants.slice(0, 3).join(", ") : ""}`);
     return { contrat: r.contrat, resultats: r.resultats, corrige, mesures: { vues: r.mesures.vues.map(({ detail: _d, ...v }) => v), erreursJs: r.mesures.erreursJs }, captures: urls, ...(spec.complements ? { complements: spec.complements } : {}) };
   } catch (e) { console.log("  parcours impossibles à jouer :", String(e?.stack ?? e).slice(0, 400)); return null; }
 }

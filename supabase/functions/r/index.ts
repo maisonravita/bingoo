@@ -27,6 +27,13 @@ import { resolveCompetitor, spyCron, spyDigest, spyDiscover, spyFollow, spyNeeds
 import { studioGenerate } from "../_shared/studio.ts";
 import { growthReco } from "../_shared/reco.ts";
 import { regimeV1 } from "../_shared/bingoo-v1-access.mjs";
+/** Une correction automatique d'un SaaS construit en v2 dépense dans le plafond de son projet. */
+async function contexteReparation(appId: string) {
+  const { data: j } = await admin.from("build_v1_jobs").select("id, plan->methode").eq("app_id", appId).order("cree").limit(1).maybeSingle();
+  if (!j) return undefined;
+  const { plafondProjet } = await import("../_shared/core.ts"), v2 = Number((j as any).methode) === 2;
+  return { projet: j.id, phase: "reparation", cible: appId, plafond: v2 ? await plafondProjet() : null, strict: v2 };
+}
 
 // Secrets gardés 5 min en mémoire : chaque tâche planifiée relisait la table (≈ 4 000 lectures par jour, autant de journaux)
 const SECRETS_CACHE = new Map<string, { v: unknown; t: number }>();
@@ -1137,12 +1144,12 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
         const noter100 = (revue: any) => noteLivraison({ spec, contrat, resultats: q.resultats, mesures: q.mesures ?? null, revue });
         let revue = dejaVue, note = noter100(revue);
         const { data: jobN } = await admin.from("build_v1_jobs").select("id, app_id, dossier_id, statut, cree, maj, workspace_id").eq("app_id", app.id).order("cree").limit(1).maybeSingle();
-        if (!revue && !note.bloquants.length && note.total + 10 >= SEUIL && Array.isArray(q.captures)) {
+        if (!revue && !note.bloquants.length && note.technique >= SEUIL - 5 && Array.isArray(q.captures)) {
           const { revueVisuelle } = await import("../_shared/revue-visuelle.ts");
-          revue = await revueVisuelle({ ws: ws.id, projet: jobN?.id ?? null, spec, captures: q.captures }).catch((e) => { console.warn("revue visuelle", (e as Error)?.message); return null; });
+          revue = await revueVisuelle({ ws: ws.id, projet: jobN?.id ?? `app:${app.id}`, plafond: await (await import("../_shared/core.ts")).plafondProjet(), spec, captures: q.captures }).catch((e) => { console.warn("revue visuelle", (e as Error)?.message); return null; });
           if (revue) { revue = { ...revue, version: app.version }; note = noter100(revue); }
         }
-        parcours.note = { total: note.total, parties: note.parties, detail: note.detail, bloquants: note.bloquants.slice(0, 8), revue_faite: note.revue_faite, livrable: note.livrable };
+        parcours.note = { technique: note.technique, visuelle: note.visuelle, total: note.total, statut: note.statut, a_verifier: note.a_verifier.slice(0, 12), compte: note.compte, parties: note.parties, detail: note.detail, bloquants: note.bloquants.slice(0, 8), revue_faite: note.revue_faite, livrable: note.livrable };
         if (revue) avant.revue = revue;
         if (jobN) { const { depenseDe } = await import("../_shared/build-v2.ts"); const d = await depenseDe(jobN); if (d.cout) avant.cout = { ...d.cout, plafond: d.plafond }; }
         // Un parcours raté devient un défaut de son écran : la boucle de correction existante s'en occupe, dans son budget
@@ -1184,10 +1191,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
     const ko = resultats.filter((r: any) => !r.ok && !enRep.includes(r.id));
     const { data: u } = await admin.from("ai_usage").select("cost_eur").eq("feature", `construire/reparer/${app.id}`);
     const cout = Math.round((u ?? []).reduce((t: number, x: any) => t + Number(x.cost_eur ?? 0), 0) * 1000) / 1000;
-    const { RESERVE_APPEL } = await import("../_shared/cout-projet.mjs");
-    // Projet mesuré de bout en bout : les corrections entrent aussi dans son plafond, jamais en plus
-    const place = avant.cout?.precis ? Math.max(0, Math.floor((avant.cout.plafond - avant.cout.total) / RESERVE_APPEL + 1e-9)) : 6;
-    const budgetAtteint = cout >= BUDGET || !place;
+    const budgetAtteint = cout >= BUDGET; // méthode v2 : la caisse du projet refuse en plus tout appel qui dépasserait son plafond
     // Un écran de modèle fait main n'est jamais réécrit par l'IA : un souci y vient des données, il est signalé
     // Un écran qui retombe exactement sur la même panne après une réécriture n'est plus réécrit : la cause n'est pas dans son code
     // (données, contrôle trop strict) et chaque essai coûte ; il est signalé à l'équipe comme les autres écrans non réparés
@@ -1196,7 +1200,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
     const bloque = (r: any) => (essais[r.id] ?? 0) >= 1 && dernieres[r.id] === cle(r.erreur);
     const reparable = (r: any) => !ecrans.find((e) => e.id === r.id)?.modele && (essais[r.id] ?? 0) < ESSAIS && !bloque(r);
     for (const r of ko) if (bloque(r)) console.log("même panne après réécriture, on arrête", app.id, r.id);
-    const aReparer = (boucle || filet) && !budgetAtteint ? ko.filter(reparable).slice(0, Math.min(6, place)) : [];
+    const aReparer = (boucle || filet) && !budgetAtteint ? ko.filter(reparable).slice(0, 6) : [];
     for (const r of aReparer) essais[r.id] = (essais[r.id] ?? 0) + 1;
     const pageEnRep = enRep.includes("__page");
     const reparerPage = !!defautPage && !pageEnRep && (boucle || filet) && !budgetAtteint && (essais.__page ?? 0) < 2;
@@ -1368,7 +1372,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
   async "saas-app-reparer-page"(req, b) {
     await cron(req);
     const appId = String(b.app_id ?? ""), defaut = String(b.defaut ?? "").slice(0, 600);
-    setAi({ ws: String(b.ws ?? ""), live: true, feature: `construire/reparer/${appId}` });
+    setAi({ ws: String(b.ws ?? ""), live: true, feature: `construire/reparer/${appId}`, contexte: await contexteReparation(appId) });
     const travail = (async () => {
       let ok = false;
       try {
@@ -1396,7 +1400,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
     await cron(req);
     const appId = String(b.app_id ?? ""), ecranId = String(b.ecran ?? "");
     // Coût noté par SaaS : c'est lui qui borne le budget de corrections de la construction (jamais facturé au membre)
-    setAi({ ws: String(b.ws ?? ""), live: true, feature: `construire/reparer/${appId}` });
+    setAi({ ws: String(b.ws ?? ""), live: true, feature: `construire/reparer/${appId}`, contexte: await contexteReparation(appId) });
     const { saasReparerEcran } = await import("../_shared/app-build.ts");
     const travail = (async () => {
       let ok = false;

@@ -19,10 +19,14 @@ assert.deepEqual(P.accorderLectures(ouvert).poses, []); assert.equal(P.refus(ouv
 const contrat = P.contratParcours(acces.spec), tous = (ok) => contrat.map((p) => ({ id: p.id, ok }));
 const mesures = { vues: ["ordinateur", "telephone"].map((vue) => ({ ecran: "a", vue, debord: 0, ecrase: 0, contraste: 0, sansNom: 0 })), erreursJs: [] };
 const n = (ok, revue, s = acces.spec) => noteLivraison({ spec: s, contrat, resultats: tous(ok), mesures, revue });
-assert.equal(n(true).parties.fonctions, 35); assert.equal(n(null).parties.fonctions, 17.5); assert.equal(n(false).parties.fonctions, 0);
-assert.equal(n(true).livrable, false, "sans revue visuelle"); assert.ok(n(false, { note: 10 }).bloquants.length); assert.ok(n(true, { note: 10, bloquant: "page vide" }).bloquants.some((b) => b.includes("page vide")));
-assert.equal(Math.round((n(true, { note: 10 }).total - n(true).total) * 10) / 10, 10);
-assert.ok(n(true, { note: 4 }).bloquants.some((b) => b.startsWith("Design insuffisant"))); assert.ok(!n(true, { note: 6 }).bloquants.some((b) => b.startsWith("Design insuffisant")));
+assert.equal(n(true).parties.fonctions, 35); assert.equal(n(null).parties.fonctions, 0, "non vérifié = rien"); assert.equal(n(false).parties.fonctions, 0); assert.ok(n(null, { note: 10 }).bloquants.length, "un essentiel non vérifié bloque");
+assert.equal(n(true).livrable, false, "sans revue visuelle"); assert.equal(n(true).total, null); assert.equal(n(true).statut, "a_verifier"); assert.ok(n(false, { note: 10 }).bloquants.length); assert.ok(n(true, { note: 10, bloquant: "page vide" }).bloquants.some((b) => b.includes("page vide")));
+// Banal ne peut pas valoir 95 : sous 8/10, la note globale ne dépasse pas le design, et la note technique ne bouge pas
+assert.equal(n(true, { note: 6 }).total, 60); assert.equal(n(true, { note: 7.9 }).total <= 79, true); assert.equal(n(true, { note: 6 }).statut, "refuse"); assert.equal(n(true, { note: 6 }).technique, n(true, { note: 9 }).technique);
+// Un paiement ou un e-mail simulé ne rapporte aucun point et empêche « commercialisable » ; prouvé en réel, il compte
+{ const c = [...contrat.filter((p) => !["paiement", "email"].includes(p.type)), { id: "paiement", type: "paiement", titre: "Payer", essentiel: true }], j = (reel) => noteLivraison({ spec: acces.spec, contrat: c, resultats: c.map((p) => ({ id: p.id, ok: true, ...(p.type === "paiement" && reel ? { reel } : {}) })), mesures, revue: { note: 9 } });
+  assert.equal(j(false).detail.commercial["Paiement de l'abonnement"][0], 0); assert.notEqual(j(false).statut, "commercialisable"); assert.deepEqual(j(false).a_verifier.map((x) => x.etat), ["simule"]); assert.equal(j(true).detail.commercial["Paiement de l'abonnement"][0], 5); assert.equal(j(true).a_verifier.length, 0); }
+assert.ok(n(true, { note: 7.5 }).bloquants.some((b) => b.startsWith("Design insuffisant"))); assert.ok(!n(true, { note: 8 }).bloquants.some((b) => b.startsWith("Design insuffisant")));
 // Le verrou : une bonne exécution avec une note trop basse reste retenue ; les SaaS d'avant (sans note) gardent leur règle
 const app = (note) => ({ version: 2, spec: { parcours: contrat }, verif: { parcours: { version: 2, ok: true, echecs: [], note } } });
 assert.equal(P.refusDeLivraison(app()), null); assert.equal(P.refusDeLivraison(app({ total: 93, livrable: true, revue_faite: true })), null);

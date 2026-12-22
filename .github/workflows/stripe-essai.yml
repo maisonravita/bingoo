@@ -1,0 +1,20 @@
+# Abonnement joué contre le VRAI Stripe, en mode test : aucun argent. Demande le secret STRIPE_TEST_KEY (sk_test_… ou rk_test_…) ; une clé réelle est refusée.
+name: Paiement Stripe en mode test
+on:
+  workflow_dispatch:
+  push: { branches: [qualite/mobile-et-porte-livraison], paths: [".github/workflows/stripe-essai.yml"] }
+permissions: { contents: read }
+jobs:
+  paiement:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env: { STRIPE_TEST_KEY: "${{ secrets.STRIPE_TEST_KEY }}" }
+    steps:
+      - name: Clé de test présente ?
+        run: if [ -z "$STRIPE_TEST_KEY" ]; then echo "Secret STRIPE_TEST_KEY absent, rien n'est joué contre Stripe." | tee -a "$GITHUB_STEP_SUMMARY"; exit 1; fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npm install --no-save --no-audit --no-fund playwright-core@1.56.1
+      - run: timeout 420 node scripts/qualite/rejouer.mjs exemple --exiger | tee sortie.txt
+      - run: grep "vrai Stripe en mode test" sortie.txt | tee -a "$GITHUB_STEP_SUMMARY"

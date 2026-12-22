@@ -5,7 +5,8 @@ import { AsyncLocalStorage } from "node:async_hooks";
 // live : demande faite par un utilisateur connecté (prioritaire sur les tâches de fond quand le plafond approche)
 // compteur : cumul des appels d'une construction (moteur de pages : coût, jetons et modèle notés, plafond 0,50 €)
 export type Compteur = { cout: number; entree: number; sortie: number; appels: number; modeles: Record<string, number> };
-export type Contexte = { projet?: string; phase?: string; cible?: string };
+// plafond : € au plus pour ce projet (absent : dépense comptée, non limitée) ; strict : rien ne part si le compteur est illisible
+export type Contexte = { projet?: string; phase?: string; cible?: string | null; plafond?: number | null; strict?: boolean };
 export type AiCtx = { contexte?: Contexte; missionId?: string; ws?: string | null; feature?: string; essential?: boolean; live?: boolean; compteur?: Compteur };
 export const aiCtx = new AsyncLocalStorage<AiCtx>();
 

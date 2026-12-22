@@ -2,7 +2,7 @@
 // Le dossier de lancement tranche : qui paie, les formules, les écrans, les données, les pages publiques,
 // ce que Bingoo! fournit déjà et ce qui n'est pas dans la V1. L'IA du membre n'a plus qu'à construire.
 // Une conception sur mesure par l'IA de Bingoo! (Pro/Build), avec un repli par règles si l'IA ne répond pas.
-import { admin, askJson, estPanneIA, setAi, type Workspace } from "./core.ts";
+import { admin, askJson, estPanneIA, setAi, type Workspace, cleAvant, plafondProjet } from "./core.ts";
 import { HttpError } from "./http.ts";
 import { regimeV1 } from "./bingoo-v1-access.mjs";
 import { scoreOpportunite } from "./opportunite.mjs";
@@ -275,7 +275,7 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
     // Bingoo Pro : Bingoo ne fait pas travailler son IA (c'est l'IA du membre qui construit) ; seule l'offre Build a la conception par l'IA de Bingoo
     // Deux essais au plus : une réponse sans correspondance avec l'original (ou un modèle type) est refusée et redemandée
     if (regimeV1(ws) === "build") for (let essai = 0; essai < 2 && !valide; essai++) try {
-      setAi({ ws: ws.id, feature: "build/conception", live: true, contexte: { ...(domaine ? { projet: "domaine:" + domaine } : {}), phase: "conception", cible: domaine } });
+      setAi({ ws: ws.id, feature: "build/conception", live: true, contexte: { projet: cleAvant(ws.id, domaine), plafond: await plafondProjet(), phase: "conception", cible: domaine } });
       const ia = await askJson<any>(
         "Tu es le directeur produit de Bingoo!. Conçois la V1 d'un SaaS original qui répond au même besoin que l'entreprise d'inspiration (jamais sa marque, ses textes ni son design), pour un fondateur non développeur. " +
         "Tranche toi-même, il ne doit plus rien avoir à décider : QUI PAIE (le client payant n'est pas forcément l'utilisateur final : sur une place de marché, ce sont généralement les professionnels qui paient), les formules en euros par mois, 3 à 5 écrans (le premier est l'accueil de l'outil), les pages publiques ouvertes sans compte si les clients du membre doivent consulter ou demander quelque chose, les données (collections et champs typés), les fonctions clés, 2 à 4 améliorations par rapport à l'existant (en priorité sur ses points faibles relevés) et ce qui n'est PAS dans la V1. " +

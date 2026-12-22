@@ -2,11 +2,13 @@
 // d'écrans professionnels de la bibliothèque, contrôle avant enregistrement. Mesuré avant : 17 appels à la suite, 1,49 €, 9 min.
 // Les corrections, les imports et « l'offre du membre » gardent la méthode conversationnelle (build-v1.ts).
 // deno-lint-ignore-file no-explicit-any
-import { admin, iaMessages } from "./core.ts";
+import { admin, cleAvant, iaMessages, plafondProjet } from "./core.ts";
 import { HttpError } from "./http.ts";
-import { pourProjet } from "./ai-ctx.ts";
+import { pourProjet, setAi } from "./ai-ctx.ts";
 // @ts-ignore module JS partagé
-import { coutProjet, peutLancer, PLAFOND_PROJET } from "./cout-projet.mjs";
+import { coutProjet } from "./cout-projet.mjs";
+// @ts-ignore module JS partagé
+import { MSG_PLAFOND_PROJET } from "./caisse-projet.mjs";
 import { appelerConstruire } from "./mcp-construire.ts";
 import { DOC, DOC_PUBLIC, ICONES } from "./app-build.ts";
 import { FAMILLES } from "./familles.ts";
@@ -97,15 +99,13 @@ async function parOutil(outil: any, consigneBase: string, contenu: string, echea
   if (!x || r.stop_reason === "max_tokens" || r.coupe) throw new Error("Réponse coupée : " + outil.name);
   return x;
 }
-/** Dépense du projet jusqu'ici (analyse et conception comprises) et son plafond. Compteur illisible : NaN, et plus rien ne part. */
+/** Dépense réelle du projet (analyse et conception comprises) et son plafond, pour l'affichage : la limite est tenue par la caisse. */
 export async function depenseDe(job: any) {
   const { data: dp } = await admin.from("dossiers_projet").select("reference, origine").eq("id", job.dossier_id).eq("workspace_id", job.workspace_id).maybeSingle();
-  const domaine = (dp as any)?.origine === "explorer" ? String((dp as any).reference ?? "").toLowerCase() || null : null;
-  const [{ data: usage, error }, { data: p }] = await Promise.all([
-    admin.from("ai_usage").select("*").eq("workspace_id", job.workspace_id).gte("at", new Date(Date.parse(job.cree) - 36e5).toISOString()).limit(2000),
-    admin.from("app_secrets").select("value").eq("name", "build_plafond_eur").maybeSingle()]);
-  const plafond = Number(String((p as any)?.value ?? "").replace(",", ".")) || PLAFOND_PROJET;
-  return { cout: error ? null : coutProjet({ job: { ...job, maj: job.statut === "fini" ? job.maj : new Date().toISOString() }, domaine, usage: usage ?? [] }), plafond };
+  const avant = cleAvant(job.workspace_id, (dp as any)?.origine === "explorer" ? (dp as any).reference : null);
+  const [{ data: usage, error }, plafond] = await Promise.all([
+    admin.from("ai_usage").select("*").eq("workspace_id", job.workspace_id).gte("at", new Date(Date.parse(job.cree) - 24 * 36e5).toISOString()).limit(2000), plafondProjet()]);
+  return { cout: error ? null : coutProjet({ job: { ...job, maj: job.statut === "fini" ? job.maj : new Date().toISOString() }, avant, usage: usage ?? [] }), plafond };
 }
 const texteDe = (r: any) => (r.content ?? []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("");
 const SYSTEME = [{ type: "text", text: "Tu es l'équipe produit de Bingoo : tu écris les écrans d'un SaaS français vendu à de vrais clients.\n\n" + KIT, cache_control: { type: "ephemeral" } }];
@@ -195,7 +195,7 @@ ${s.collections.map((c: any) => `- ${c.nom} : ${c.champs.map((f: any) => f.nom +
 }
 
 /** Étape 2 : un écran, de l'écriture à l'enregistrement. Rend la liste de ce qui a été corrigé. */
-async function ecrireUn(wsId: string, appId: string, spec: any, plan: any, e: any, echeance: number, permis: () => boolean) {
+async function ecrireUn(wsId: string, appId: string, spec: any, plan: any, e: any, echeance: number) {
   const p = plan.ecrans?.[e.id] ?? {}, ref = referenceDe(p.reference);
   const demande = `${resumeSpec(spec)}
 
@@ -206,7 +206,10 @@ ${ref ? `\nÉCRAN DE RÉFÉRENCE (bibliothèque Bingoo) : garde son niveau de fi
 
 Réponds avec le code seul, dans un bloc \`\`\`js.`;
   const messages: any[] = [{ role: "user", content: demande }];
-  const ecrire = async (m: any[], max = 12000) => { const phase = max < 12000 ? "retouche" : plan.essais?.[e.id] ? "reprise" : "ecran", r = await pourProjet({ phase, cible: e.id }, () => iaMessages({ system: SYSTEME, messages: m, max_tokens: max }, echeance)); if (r.stop_reason === "max_tokens" || r.coupe) throw new Error("coupe"); return texteDe(r); };
+  const ecrire = async (m: any[], max = 12000) => { const phase = max < 12000 ? "retouche" : plan.essais?.[e.id] ? "reprise" : "ecran", appel = (max_tokens: number) => pourProjet({ phase, cible: e.id }, () => iaMessages({ system: SYSTEME, messages: m, max_tokens }, echeance));
+    // Fin de budget : une réponse plus courte réserve moins. Un écran fait 3 000 à 6 000 jetons, 7 500 suffisent presque toujours
+    const r = await appel(max).catch((x) => { if (x?.message !== MSG_PLAFOND_PROJET || max < 12000) throw x; return appel(7500); });
+    if (r.stop_reason === "max_tokens" || r.coupe) throw new Error("coupe"); return texteDe(r); };
   const controler = (code: string) => {
     if (/\bfetch\s*\(|localStorage|window\.parent|document\.cookie|\beval\s*\(/.test(code)) return { bloquant: ["Interdit : fetch, localStorage, window.parent, document.cookie, eval."], finition: [] };
     let syntaxe: string | null = null;
@@ -217,10 +220,9 @@ Réponds avec le code seul, dans un bloc \`\`\`js.`;
   };
   let code = codeDe(await ecrire(messages)), q = controler(code), corrige: string[] = [];
   const defauts = [...q.bloquant, ...q.finition];
-  if (q.bloquant.length && !permis()) throw new Error("plafond");
-  if (defauts.length && permis()) {
+  if (defauts.length) {
     corrige = defauts;
-    const rep = await ecrire([...messages, { role: "assistant", content: "```js\n" + code + "\n```" }, { role: "user", content: `Contrôle avant enregistrement :\n- ${defauts.join("\n- ")}\n\nCorrige seulement cela. Réponds en JSON : [{"cherche": "extrait exact et unique du code", "remplace": "nouveau texte"}], sans rien d'autre.` }], 4000).catch(() => "");
+    const rep = await ecrire([...messages, { role: "assistant", content: "```js\n" + code + "\n```" }, { role: "user", content: `Contrôle avant enregistrement :\n- ${defauts.join("\n- ")}\n\nCorrige seulement cela. Réponds en JSON : [{"cherche": "extrait exact et unique du code", "remplace": "nouveau texte"}], sans rien d'autre.` }], 4000).catch((x) => { if (x?.message === MSG_PLAFOND_PROJET && q.bloquant.length) throw x; return ""; });
     let r: unknown = null; try { r = JSON.parse(rep.slice(rep.indexOf("["), rep.lastIndexOf("]") + 1)); } catch { /* retouche illisible */ }
     const essai = retoucher(code, r);
     if (essai) { const q2 = controler(essai); if (q2.bloquant.length <= q.bloquant.length && q2.bloquant.length + q2.finition.length <= defauts.length) { code = essai; q = q2; } }
@@ -250,13 +252,17 @@ export async function toursV2(jobId: string, wsId: string): Promise<{ fini?: boo
   const estPause = (e: unknown) => e instanceof HttpError && [402, 429, 502, 503].includes(e.status);
   const lire = async () => appId ? ((await admin.from("saas_apps").select("brouillon, spec, statut, attente_validation").eq("id", appId).eq("workspace_id", wsId).maybeSingle()).data as any) : null;
 
-  let { cout, plafond } = await depenseDe(job), enVol = 0;
-  const permis = () => peutLancer({ depense: cout?.total ?? NaN, enVol, plafond });
-  const auPlafond = async () => { noter({ outil: "plafond", ok: false, cout: cout?.total ?? null, plafond }); await garder({ statut: "erreur", erreur: cout ? `Construction arrêtée à ${cout.total.toFixed(2).replace(".", ",")} € : le plafond de ${plafond.toFixed(2).replace(".", ",")} € par projet est atteint. Ce qui est écrit est gardé.` : "Construction arrêtée : le compteur de dépenses est illisible." }); return { fini: true }; };
+  const plafond = await plafondProjet(); let cout: any = null, enVol = 0;
+  // Ce que l'analyse et la conception ont coûté entre dans le plafond de cette construction ; ensuite, chaque appel réserve son prix (caisse-projet.mjs)
+  const { data: dp, error: sansDossier } = await admin.from("dossiers_projet").select("reference, origine").eq("id", job.dossier_id).eq("workspace_id", wsId).maybeSingle();
+  const { error: sansCaisse } = sansDossier ? { error: sansDossier } : await admin.rpc("ia_rattacher", { p_ws: wsId, p_de: cleAvant(wsId, (dp as any)?.origine === "explorer" ? (dp as any).reference : null), p_vers: jobId });
+  const estPlafond = (e: unknown) => (e as Error)?.message === MSG_PLAFOND_PROJET;
+  const auPlafond = async () => { ({ cout } = await depenseDe(job)); noter({ outil: "plafond", ok: false, cout: cout?.total ?? null, plafond }); await garder({ statut: "erreur", erreur: cout ? `Construction arrêtée à ${cout.total.toFixed(2).replace(".", ",")} € : le plafond de ${plafond.toFixed(2).replace(".", ",")} € par projet est atteint. Ce qui est écrit est gardé.` : "Construction arrêtée : le compteur de dépenses est illisible." }); return { fini: true }; };
+  if (sansCaisse) return await enPause(new HttpError(503, "compteur de dépenses indisponible"));
+  setAi({ contexte: { projet: jobId, phase: "ecran", plafond, strict: true } });
 
   let app = await lire();
   if (!app) {
-    if (!peutLancer({ depense: cout?.total ?? NaN, enVol: 2, plafond })) return await auPlafond(); // structure et direction partent ensemble, la structure est l'appel le plus long
     const relire = async () => { const { data } = await admin.from("build_v1_jobs").select("plan").eq("id", jobId).single(); plan = { ...plan, ...((data as any)?.plan ?? {}) }; };
     const { data: d } = await admin.from("dossiers_projet").select("brouillon, reference, origine").eq("id", job.dossier_id).eq("workspace_id", wsId).maybeSingle();
     const c = (d as any)?.brouillon?.conception;
@@ -267,6 +273,7 @@ export async function toursV2(jobId: string, wsId: string): Promise<{ fini?: boo
       plan = { ...plan, ...r.plan }; appId = r.appId; noter({ outil: "creer_saas", ok: true, ms: Date.now() - debut, direction: plan.direction });
     } catch (e) {
       await relire();
+      if (estPlafond(e)) return await auPlafond();
       if (estPause(e)) return await enPause(e);
       plan.rates = (plan.rates ?? 0) + 1; noter({ outil: "creer_saas", ok: false, erreur: String((e as Error)?.message ?? e).slice(0, 200) });
       await garder(plan.rates >= 3 ? { statut: "erreur", erreur: String((e as Error)?.message ?? e).slice(0, 400) } : {});
@@ -280,20 +287,19 @@ export async function toursV2(jobId: string, wsId: string): Promise<{ fini?: boo
   if (suite.faire === "ecrans") {
     const file = [...suite.ecrans], total = spec.ecrans.length;
     let faits = total - file.length, stop = false;
-    ({ cout } = await depenseDe(job));
     const ouvrier = async () => {
-      while (file.length && !pause && Date.now() - debut < DERNIER_DEPART_MS) {
-        if (!permis()) { stop = true; return; }
+      while (file.length && !pause && !stop && Date.now() - debut < DERNIER_DEPART_MS) {
         const e = file.shift(), t0 = Date.now(); enVol++;
         try {
-          const corrige = await ecrireUn(wsId, appId!, spec, plan, e, echeance, permis);
+          const corrige = await ecrireUn(wsId, appId!, spec, plan, e, echeance);
           faits++; noter({ outil: "ecrire_ecran", ecran: e.id, ok: true, ms: Date.now() - t0, ...(corrige.length ? { corrige } : {}) });
         } catch (x) {
+          // Plus de place pour cet appel : d'autres en cours peuvent rendre de leur réserve, l'écran leur est laissé ; seul en lice, on s'arrête
+          if (estPlafond(x)) { file.unshift(e); if (enVol <= 1) stop = true; return; }
           if (estPause(x)) { pause = x; return; }
           plan.essais = { ...(plan.essais ?? {}), [e.id]: (plan.essais?.[e.id] ?? 0) + 1 };
           noter({ outil: "ecrire_ecran", ecran: e.id, ok: false, ms: Date.now() - t0, erreur: String((x as Error)?.message ?? x).slice(0, 200) });
         } finally { enVol--; }
-        ({ cout } = await depenseDe(job));
         await admin.from("build_v1_jobs").update({ etape: `Écriture des écrans (${faits}/${total})`, journal, plan, maj: new Date().toISOString() }).eq("id", jobId).eq("statut", "en_cours");
       }
     };

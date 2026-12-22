@@ -172,7 +172,7 @@ export function refusDeLivraison(app) {
   const c = liste(app?.spec?.parcours); if (!c.length) return null;
   const v = app?.verif?.parcours;
   if (!v || Number(v.version) !== Number(app.version)) return "Bingoo joue encore les parcours de tes futurs clients. La mise en ligne s'ouvre dès qu'ils passent tous.";
-  if (v.note && v.ok && !v.note.livrable) return v.note.revue_faite ? `Mise en ligne retenue : ${String(v.note.total).replace(".", ",")}/100, il en faut 90. Bingoo reprend ce qui manque.` : "Bingoo termine la revue visuelle de ton SaaS. La mise en ligne s'ouvre juste après.";
+  if (v.note && v.ok && !v.note.livrable) return v.note.revue_faite ? `Mise en ligne retenue : ${v.note.bloquants?.[0] ?? String(v.note.total).replace(".", ",") + "/100, il en faut 90"}. Bingoo reprend ce qui manque.` : "Bingoo termine la revue visuelle de ton SaaS. La mise en ligne s'ouvre juste après.";
   if (!v.ok) return `Mise en ligne retenue : ${v.echecs.length > 1 ? v.echecs.length + " parcours essentiels ne fonctionnent" : "un parcours essentiel ne fonctionne"} pas encore (${v.echecs.slice(0, 3).map((e) => e.titre).join(", ")}). Bingoo les corrige.`;
   return null;
 }
