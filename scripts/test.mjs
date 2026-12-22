@@ -1315,22 +1315,18 @@ await test("audit : site sans défaut mesuré, pas de problème inventé", () =>
 console.log("Offres (prompt master)");
 await test("offres : mêmes prix et volumes au serveur et à l'écran, marge visée tenue", () => {
   const eur = (n) => n.toFixed(2).replace(".", ",") + " €";
-  assert.deepEqual(T.VENTE, ["bingoo_premium", "student", "entrepreneur", "biz", "max"]);
-  // 21 déc. 2026 : Premium (29,99 €) seule offre V1 en vente ; Pro et Build restent pour les abonnés existants
-  // Offres V1 (20 déc. 2026) : prix au mois identiques à l'écran, plafond IA dans la marge visée
-  for (const k of ["bingoo_premium", "bingoo_pro", "bingoo_build"]) {
+  assert.deepEqual(T.VENTE, ["bingoo_premium"]);
+  assert.deepEqual(T.OFFRES.map(o => o.key), ["essai", "bingoo_premium"]);
+  const premium = T.OFFRES.find(o => o.key === "bingoo_premium");
+  assert.equal(premium.prix, eur(T.PLANS.bingoo_premium.price));
+  assert.equal(T.PROJETS_COMPRIS.bingoo_premium, 3);
+  assert.ok(premium.points.some(p => p.includes("4 vidéos UGC")));
+  // Les anciens abonnés gardent leur prix, leurs plafonds et leurs droits.
+  for (const k of ["bingoo_premium", "bingoo_pro", "bingoo_build", "student", "entrepreneur", "biz", "max"]) {
     assert.equal(T.periodesDe(k).mois.parMois, T.PLANS[k].price, k);
-    assert.ok(T.PLANS[k].ai <= (T.PLANS[k].price * 0.985 - 0.25) * 0.3 + 0.01, k);
-  }
-  for (const k of T.VENTE.filter((x) => !x.startsWith("bingoo_"))) {
-    const o = T.OFFRES.find((x) => x.key === k); assert.ok(o, k);
-    assert.equal(o.prix, eur(T.PLANS[k].price), k);
-    assert.equal(T.periodesDe(k).mois.parMois, T.PLANS[k].price, k);
-    assert.equal(T.PROJETS_COMPRIS[k], T.LIMITES[k].projets, k);
-    assert.ok(o.points.some((p) => p.includes(String(T.LIMITES[k].modifier))), k + " modifications");
-    // Plafond IA ≤ 30 % du prix net des frais Stripe (1,5 % + 0,25 €) : objectif de marge brute de 70 %
     const net = T.PLANS[k].price * 0.985 - 0.25;
-    assert.ok(T.PLANS[k].ai <= net * 0.3 + 0.01, `${k} : ${T.PLANS[k].ai} € > ${(net * 0.3).toFixed(2)} €`);
+    assert.ok(T.PLANS[k].ai <= net * 0.3 + 0.01, k);
+    if (!k.startsWith("bingoo_")) assert.equal(T.PROJETS_COMPRIS[k], T.LIMITES[k].projets, k);
   }
   for (const k of T.SANS_BADGE) assert.ok(T.MARQUE_BLANCHE.includes(k), k);
   assert.equal(T.PLANS.biz.seats, 3); assert.equal(T.PLANS.max.seats, 10);
