@@ -1126,12 +1126,25 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       if (q) {
         const contrat = Array.isArray(q.contrat) && q.contrat.length >= spec.parcours.length * 0.8 ? q.contrat : spec.parcours, par = Object.fromEntries(q.resultats.map((r: any) => [r.id, r.ok]));
         const complements = q.complements && typeof q.complements === "object" ? q.complements : spec.complements;
-        const net = P.retirerPromesses({ ...spec, ...(complements ? { complements } : {}) }, contrat, par), neuf = { ...net.spec, parcours: contrat };
+        const net = P.retirerPromesses({ ...P.accorderLectures(spec).spec, ...(complements ? { complements } : {}) }, contrat, par), neuf = { ...net.spec, parcours: contrat };
         if (JSON.stringify(neuf) !== JSON.stringify(spec)) {
           await admin.from("saas_apps").update({ spec: neuf, version: (app.version ?? 1) + 1, maj: new Date().toISOString() }).eq("id", app.id);
           app.version = (app.version ?? 1) + 1; Object.assign(spec, neuf);
         }
         parcours = { ...P.verdict(contrat, q.resultats, app.version), liste: q.resultats.map((r: any) => ({ id: r.id, titre: contrat.find((p: any) => p.id === r.id)?.titre ?? r.id, ok: r.ok, note: String(r.preuve ?? r.erreur ?? "").slice(0, 200) })).slice(0, 60), corrige: q.corrige ?? [], promesses_retirees: net.retires.slice(0, 12) };
+        // Note sur 100. La revue visuelle est payante : une fois par version, et seulement si le reste peut déjà atteindre le seuil
+        const { noteLivraison, SEUIL } = await import("../_shared/note-livraison.mjs"), dejaVue = Number(avant.revue?.version) === Number(app.version) ? avant.revue : null;
+        const noter100 = (revue: any) => noteLivraison({ spec, contrat, resultats: q.resultats, mesures: q.mesures ?? null, revue });
+        let revue = dejaVue, note = noter100(revue);
+        const { data: jobN } = await admin.from("build_v1_jobs").select("id, app_id, dossier_id, statut, cree, maj, workspace_id").eq("app_id", app.id).order("cree").limit(1).maybeSingle();
+        if (!revue && !note.bloquants.length && note.total + 10 >= SEUIL && Array.isArray(q.captures)) {
+          const { revueVisuelle } = await import("../_shared/revue-visuelle.ts");
+          revue = await revueVisuelle({ ws: ws.id, projet: jobN?.id ?? null, spec, captures: q.captures }).catch((e) => { console.warn("revue visuelle", (e as Error)?.message); return null; });
+          if (revue) { revue = { ...revue, version: app.version }; note = noter100(revue); }
+        }
+        parcours.note = { total: note.total, parties: note.parties, detail: note.detail, bloquants: note.bloquants.slice(0, 8), revue_faite: note.revue_faite, livrable: note.livrable };
+        if (revue) avant.revue = revue;
+        if (jobN) { const { depenseDe } = await import("../_shared/build-v2.ts"); const d = await depenseDe(jobN); if (d.cout) avant.cout = { ...d.cout, plafond: d.plafond }; }
         // Un parcours raté devient un défaut de son écran : la boucle de correction existante s'en occupe, dans son budget
         b.resultats = (Array.isArray(b.resultats) ? b.resultats : []).map((r: any) => { const l = parcours.echecs.filter((e: any) => e.ecran === r.id && !/^metier:/.test(e.id)); return l.length ? { ...r, ok: false, erreur: [r.ok ? "" : r.erreur, ...l.map((e: any) => `Parcours « ${e.titre} » : ${e.erreur}`)].filter(Boolean).join(" ").slice(0, 700) } : r; });
       } else parcours = Number(avant.parcours?.version) === Number(app.version) ? avant.parcours : { version: app.version, ok: false, total: spec.parcours.length, reussis: 0, echecs: [{ id: "robot", titre: "Parcours non joués", ecran: null, erreur: "Le robot n'a pas pu jouer les parcours." }], liste: [] };
@@ -1171,7 +1184,10 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
     const ko = resultats.filter((r: any) => !r.ok && !enRep.includes(r.id));
     const { data: u } = await admin.from("ai_usage").select("cost_eur").eq("feature", `construire/reparer/${app.id}`);
     const cout = Math.round((u ?? []).reduce((t: number, x: any) => t + Number(x.cost_eur ?? 0), 0) * 1000) / 1000;
-    const budgetAtteint = cout >= BUDGET;
+    const { RESERVE_APPEL } = await import("../_shared/cout-projet.mjs");
+    // Projet mesuré de bout en bout : les corrections entrent aussi dans son plafond, jamais en plus
+    const place = avant.cout?.precis ? Math.max(0, Math.floor((avant.cout.plafond - avant.cout.total) / RESERVE_APPEL + 1e-9)) : 6;
+    const budgetAtteint = cout >= BUDGET || !place;
     // Un écran de modèle fait main n'est jamais réécrit par l'IA : un souci y vient des données, il est signalé
     // Un écran qui retombe exactement sur la même panne après une réécriture n'est plus réécrit : la cause n'est pas dans son code
     // (données, contrôle trop strict) et chaque essai coûte ; il est signalé à l'équipe comme les autres écrans non réparés
@@ -1180,7 +1196,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
     const bloque = (r: any) => (essais[r.id] ?? 0) >= 1 && dernieres[r.id] === cle(r.erreur);
     const reparable = (r: any) => !ecrans.find((e) => e.id === r.id)?.modele && (essais[r.id] ?? 0) < ESSAIS && !bloque(r);
     for (const r of ko) if (bloque(r)) console.log("même panne après réécriture, on arrête", app.id, r.id);
-    const aReparer = (boucle || filet) && !budgetAtteint ? ko.filter(reparable).slice(0, 6) : [];
+    const aReparer = (boucle || filet) && !budgetAtteint ? ko.filter(reparable).slice(0, Math.min(6, place)) : [];
     for (const r of aReparer) essais[r.id] = (essais[r.id] ?? 0) + 1;
     const pageEnRep = enRep.includes("__page");
     const reparerPage = !!defautPage && !pageEnRep && (boucle || filet) && !budgetAtteint && (essais.__page ?? 0) < 2;

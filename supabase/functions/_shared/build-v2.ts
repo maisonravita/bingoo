@@ -4,6 +4,9 @@
 // deno-lint-ignore-file no-explicit-any
 import { admin, iaMessages } from "./core.ts";
 import { HttpError } from "./http.ts";
+import { pourProjet } from "./ai-ctx.ts";
+// @ts-ignore module JS partagé
+import { coutProjet, peutLancer, PLAFOND_PROJET } from "./cout-projet.mjs";
 import { appelerConstruire } from "./mcp-construire.ts";
 import { DOC, DOC_PUBLIC, ICONES } from "./app-build.ts";
 import { FAMILLES } from "./familles.ts";
@@ -13,7 +16,7 @@ import { METIERS_ECRANS } from "./modeles-metiers.ts";
 import { alignerCode } from "./contrat-donnees.ts";
 import { nettoyerPage, structureOrigine, textesDePage, textesOrigine, tropProches } from "./page-plan.ts";
 // @ts-ignore module JS partagé
-import { appliquer, candidats, choisir } from "./direction-artistique.mjs";
+import { appliquer, candidats, choisir, emblemeDe, epurer, PRINCIPES_ECRANS, PRINCIPES_VITRINE } from "./direction-artistique.mjs";
 // @ts-ignore module JS partagé
 import { controlerEcran } from "./qualite-ecran.mjs";
 // @ts-ignore module JS partagé
@@ -47,6 +50,8 @@ COMPOSANTS PROFESSIONNELS BINGOO (déjà fournis, à utiliser en priorité ; ne 
 - <\${Pill} ton="vert|orange|rouge|bleu|violet|gris">…</\${Pill}> : tout statut. <\${Avatar} nom/> : initiales d'une personne. <\${Menu} actions=\${[["Modifier", () => …], ["Supprimer", () => …]]}/> : actions d'une ligne.
 - <\${Segments} valeur onChange options=\${[[valeur, libellé]]}/> : filtre court. <\${Onglets} valeur onChange options/> : vues d'un écran. <\${Recherche} valeur onInput placeholder/> : recherche.
 - <\${Vide} icone titre texte action=\${html\`<\${Bouton} …>\`}/> : état vide. ilya(date), jourISO(date), decale(nJours) : aides de date.
+- <\${ChoixRecherche} label valeur onChange options=\${[[valeur, libellé]]}/> : choisir parmi plus de 8 éléments (client, produit). <\${Panneau} ouvert onFermer titre actions>…</\${Panneau}> : fiche ouverte sur le côté, la liste reste visible.
+- <\${Courbe} titre donnees=\${[{ label, valeur, compare? }]} format=\${fmt.eur} compare="Mois dernier"/> : évolution dans le temps, calculée sur les vraies données. À préférer à ui.Ligne.
 
 ESPACES DE TRAVAIL (déjà fournis, adaptés au téléphone : ils donnent au logiciel la forme du métier) :
 - <\${Etapes} etapes=\${[[valeur, libellé]]} lignes champ="etape" rendu=\${(l) => …} onDeplacer=\${(id, valeur) => …} onOuvrir somme/> : suivi par étapes, toutes visibles, les vides repliées.
@@ -58,6 +63,8 @@ ESPACES DE TRAVAIL (déjà fournis, adaptés au téléphone : ils donnent au log
 
 - Page ouverte par un lien privé (un client ne voit que ce qui le concerne) : la collection a un champ « jeton ». L'écran interne crée jeton: crypto.randomUUID().slice(0, 13) et propose « Copier le lien » : navigator.clipboard.writeText(lienPublic("pub_…", ligne.jeton)). La page publique lit la collection normalement : le serveur n'envoie que les lignes de ce lien (props.jeton dit s'il y en a un). Jamais window.location.
 - E-mail écrit par l'utilisateur : une ui.Modal avec objet et message à relire avant email(). Jamais un message vide ou à trous.
+
+${PRINCIPES_ECRANS}
 
 EXIGENCES DE FINITION (contrôlées avant enregistrement) :
 - Un robot joue chaque parcours comme un utilisateur, recharge la page et vérifie. Le bouton qui ajoute s'appelle « Ajouter … », « Nouveau … » ou « Créer … » ; il ouvre une ui.Modal avec des champs étiquetés et un bouton « Enregistrer ». Ce qui est créé est aussitôt visible, même en brouillon. Jamais de geste caché (double-clic, survol).
@@ -76,8 +83,8 @@ const OUTIL_ARCHI = { name: "poser_la_structure", description: "Structure compl�
   parcours: { type: "array", description: "ce que les utilisateurs viennent accomplir", items: { type: "object", properties: { fonction: { type: "string", description: "fonction clé de la conception, mot pour mot" }, titre: { type: "string" }, etapes: { type: "array", items: { type: "object", properties: { faire: { type: "string", enum: ["creer", "changer", "recevoir", "partager"] }, collection: { type: "string" } }, required: ["faire", "collection"] } } }, required: ["fonction", "titre", "etapes"] } },
   demo: { type: "object", description: "{ collection: [lignes] }" } }, required: ["ecrans", "pages_publiques", "collections", "demo"] } };
 const OUTIL_VITRINE = { name: "poser_la_direction", description: "Direction artistique et page de vente", input_schema: { type: "object", properties: {
-  direction: { type: "string" }, couleur: { type: "string" }, raison: { type: "string" }, slogan: { type: "string" },
-  sections: { type: "array", items: { type: "object", properties: { type: { type: "string" }, variante: { type: "integer" }, surtitre: { type: "string" }, titre: { type: "string" }, texte: { type: "string" }, bouton: { type: "string" }, items: { type: "array", items: { type: "object", properties: { titre: { type: "string" }, texte: { type: "string" } } } } }, required: ["type", "titre"] } },
+  direction: { type: "string" }, embleme: { type: "string", enum: ICONES, description: "icône du logo : l'objet que ce métier reconnaît tout de suite" }, couleur: { type: "string" }, raison: { type: "string" }, slogan: { type: "string" },
+  sections: { type: "array", items: { type: "object", properties: { type: { type: "string" }, variante: { type: "integer" }, titre: { type: "string" }, texte: { type: "string" }, bouton: { type: "string" }, items: { type: "array", items: { type: "object", properties: { titre: { type: "string" }, texte: { type: "string" } } } } }, required: ["type", "titre"] } },
   atouts: { type: "array", items: { type: "object", properties: { titre: { type: "string" }, texte: { type: "string" } } } },
   faq: { type: "array", items: { type: "object", properties: { q: { type: "string" }, r: { type: "string" } } } } }, required: ["direction", "couleur", "slogan", "sections", "atouts", "faq"] } };
 
@@ -89,6 +96,16 @@ async function parOutil(outil: any, consigneBase: string, contenu: string, echea
   if (x && (outil.input_schema.required as string[]).some((k) => x[k] == null)) throw new Error("Réponse incomplète : " + outil.name);
   if (!x || r.stop_reason === "max_tokens" || r.coupe) throw new Error("Réponse coupée : " + outil.name);
   return x;
+}
+/** Dépense du projet jusqu'ici (analyse et conception comprises) et son plafond. Compteur illisible : NaN, et plus rien ne part. */
+export async function depenseDe(job: any) {
+  const { data: dp } = await admin.from("dossiers_projet").select("reference, origine").eq("id", job.dossier_id).eq("workspace_id", job.workspace_id).maybeSingle();
+  const domaine = (dp as any)?.origine === "explorer" ? String((dp as any).reference ?? "").toLowerCase() || null : null;
+  const [{ data: usage, error }, { data: p }] = await Promise.all([
+    admin.from("ai_usage").select("*").eq("workspace_id", job.workspace_id).gte("at", new Date(Date.parse(job.cree) - 36e5).toISOString()).limit(2000),
+    admin.from("app_secrets").select("value").eq("name", "build_plafond_eur").maybeSingle()]);
+  const plafond = Number(String((p as any)?.value ?? "").replace(",", ".")) || PLAFOND_PROJET;
+  return { cout: error ? null : coutProjet({ job: { ...job, maj: job.statut === "fini" ? job.maj : new Date().toISOString() }, domaine, usage: usage ?? [] }), plafond };
 }
 const texteDe = (r: any) => (r.content ?? []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("");
 const SYSTEME = [{ type: "text", text: "Tu es l'équipe produit de Bingoo : tu écris les écrans d'un SaaS français vendu à de vrais clients.\n\n" + KIT, cache_control: { type: "ephemeral" } }];
@@ -105,7 +122,7 @@ async function fondations(job: any, wsId: string, c: any, nom: string, domaine: 
   const garde: any = { archi: job.plan?.archi ?? null, vitrine: job.plan?.vitrine ?? null };
   const moitie = async (k: "archi" | "vitrine", faire: () => Promise<any>) => {
     if (garde[k]) return garde[k];
-    garde[k] = await faire();
+    garde[k] = await pourProjet({ phase: "fondations", cible: k }, faire);
     await admin.from("build_v1_jobs").update({ plan: { ...(job.plan ?? { methode: 2 }), ...garde } }).eq("id", job.id);
     return garde[k];
   };
@@ -132,17 +149,19 @@ ${univers.map((d: any) => `- ${d.id} : ${d.nom}, titres ${d.titres}, couleurs ${
 
 ${origine?.sections?.length ? `Déroulé à suivre pour la page de vente (rôle des sections, dans cet ordre) : ${origine.sections.map((s: any) => s.type + (s.n_items ? ` (${s.n_items})` : "")).join(", ")}.` : "Déroulé : 6 à 8 sections choisies pour ce produit, en commençant par hero."}
 Types : hero, probleme, fonctions, etapes, avant_apres, cas_usage, tarifs, faq, cta. variante : 0, 1 ou 2, varie-les.
-- Écris dans le ton de l'univers choisi, en vouvoyant. Phrases concrètes. Titre du hero : 9 mots au plus. surtitre : 4 mots au plus.
+- Écris dans le ton de l'univers choisi, en vouvoyant. Phrases concrètes. Titre du hero : 9 mots au plus.
 - avant_apres : chaque item est une paire, titre = la situation d'avant, texte = la situation avec le produit. Jamais « Avant » ou « Après » comme texte.
 - Interdits : témoignage, logo client, chiffre ou résultat inventé, promesse de conformité, majuscules d'étiquette, « révolutionnaire », « tout-en-un », « boostez ».
-- atouts : 4 ; faq : 5, réponses vraies d'après la conception.`, echeance, 9000)),
+- atouts : 4 ; faq : 5, réponses vraies d'après la conception.
+
+${PRINCIPES_VITRINE}`, echeance, 9000)),
     // Le mode d'emploi est mis en cache pendant ce temps : les écrans, écrits ensemble, le lisent au dixième du prix
     iaMessages({ system: SYSTEME, messages: [{ role: "user", content: "Prêt ?" }], max_tokens: 1 }, echeance).catch(() => null),
   ]);
   const rate = fins.find((f) => f.status === "rejected") as PromiseRejectedResult | undefined;
   if (rate) throw rate.reason;
   const { archi, vitrine } = garde;
-  const page = nettoyerPage({ sections: vitrine.sections?.[0]?.type === "hero" ? vitrine.sections : [{ type: "hero", titre: vitrine.slogan, texte: c.concept }, ...(vitrine.sections ?? [])] });
+  const page = nettoyerPage({ sections: epurer(vitrine.sections?.[0]?.type === "hero" ? vitrine.sections : [{ type: "hero", titre: vitrine.slogan, texte: c.concept }, ...(vitrine.sections ?? [])]) });
   if (page && domaine) {
     const proches = tropProches(textesDePage(page), await textesOrigine(domaine));
     if (proches.length) page.sections = sansReprise(page.sections, proches, { titre: nom, texte: coupeAuMot(c.concept, 300) });
@@ -152,7 +171,7 @@ Types : hero, probleme, fonctions, etapes, avant_apres, cas_usage, tarifs, faq, 
   // La direction est posée une fois pour toutes sur la coque : aucun écran n'a à s'occuper des couleurs ni des polices
   const { data: app } = await admin.from("saas_apps").select("brouillon").eq("id", cree.app_id).single();
   const choix = choisir({ texte: metier, nom, id: vitrine.direction, couleur: vitrine.couleur, recents });
-  await admin.from("saas_apps").update({ brouillon: { ...appliquer(app!.brouillon, choix), composants: "pro", demo_ancre: new Date().toISOString().slice(0, 10) } }).eq("id", cree.app_id);
+  await admin.from("saas_apps").update({ brouillon: { ...appliquer(app!.brouillon, choix), composants: "pro", embleme: ICONES.includes(vitrine.embleme) ? vitrine.embleme : emblemeDe(metier), demo_ancre: new Date().toISOString().slice(0, 10) } }).eq("id", cree.app_id);
   const plan = { methode: 2, direction: choix.direction.id, essais: {}, ecrans: Object.fromEntries([...(archi.ecrans ?? []).map((e: any) => [cle(e.id), e]), ...(archi.pages_publiques ?? []).map((e: any) => ["pub_" + cle(e.id).replace(/^pub_/, ""), e])].map(([k, e]: any) => [k, { reference: String(e.reference ?? ""), intention: String(e.intention ?? "").slice(0, 500) }])) };
   // Chaque donnée a un écran responsable, décidé ici : celui de l'IA s'il est cohérent, sinon le plus proche par son sujet
   { const { data: cree2 } = await admin.from("saas_apps").select("brouillon").eq("id", cree.app_id).single();
@@ -176,7 +195,7 @@ ${s.collections.map((c: any) => `- ${c.nom} : ${c.champs.map((f: any) => f.nom +
 }
 
 /** Étape 2 : un écran, de l'écriture à l'enregistrement. Rend la liste de ce qui a été corrigé. */
-async function ecrireUn(wsId: string, appId: string, spec: any, plan: any, e: any, echeance: number) {
+async function ecrireUn(wsId: string, appId: string, spec: any, plan: any, e: any, echeance: number, permis: () => boolean) {
   const p = plan.ecrans?.[e.id] ?? {}, ref = referenceDe(p.reference);
   const demande = `${resumeSpec(spec)}
 
@@ -187,7 +206,7 @@ ${ref ? `\nÉCRAN DE RÉFÉRENCE (bibliothèque Bingoo) : garde son niveau de fi
 
 Réponds avec le code seul, dans un bloc \`\`\`js.`;
   const messages: any[] = [{ role: "user", content: demande }];
-  const ecrire = async (m: any[], max = 12000) => { const r = await iaMessages({ system: SYSTEME, messages: m, max_tokens: max }, echeance); if (r.stop_reason === "max_tokens" || r.coupe) throw new Error("coupe"); return texteDe(r); };
+  const ecrire = async (m: any[], max = 12000) => { const phase = max < 12000 ? "retouche" : plan.essais?.[e.id] ? "reprise" : "ecran", r = await pourProjet({ phase, cible: e.id }, () => iaMessages({ system: SYSTEME, messages: m, max_tokens: max }, echeance)); if (r.stop_reason === "max_tokens" || r.coupe) throw new Error("coupe"); return texteDe(r); };
   const controler = (code: string) => {
     if (/\bfetch\s*\(|localStorage|window\.parent|document\.cookie|\beval\s*\(/.test(code)) return { bloquant: ["Interdit : fetch, localStorage, window.parent, document.cookie, eval."], finition: [] };
     let syntaxe: string | null = null;
@@ -198,7 +217,8 @@ Réponds avec le code seul, dans un bloc \`\`\`js.`;
   };
   let code = codeDe(await ecrire(messages)), q = controler(code), corrige: string[] = [];
   const defauts = [...q.bloquant, ...q.finition];
-  if (defauts.length) {
+  if (q.bloquant.length && !permis()) throw new Error("plafond");
+  if (defauts.length && permis()) {
     corrige = defauts;
     const rep = await ecrire([...messages, { role: "assistant", content: "```js\n" + code + "\n```" }, { role: "user", content: `Contrôle avant enregistrement :\n- ${defauts.join("\n- ")}\n\nCorrige seulement cela. Réponds en JSON : [{"cherche": "extrait exact et unique du code", "remplace": "nouveau texte"}], sans rien d'autre.` }], 4000).catch(() => "");
     let r: unknown = null; try { r = JSON.parse(rep.slice(rep.indexOf("["), rep.lastIndexOf("]") + 1)); } catch { /* retouche illisible */ }
@@ -213,7 +233,7 @@ Réponds avec le code seul, dans un bloc \`\`\`js.`;
 /** Fait avancer une construction v2 d'un passage. Tout l'état est en base : une coupure ne perd que l'écran en cours. */
 export async function toursV2(jobId: string, wsId: string): Promise<{ fini?: boolean; suite?: boolean; pause?: string }> {
   const debut = Date.now(), echeance = debut + ECHEANCE_MS;
-  const { data: job } = await admin.from("build_v1_jobs").select("id, statut, app_id, dossier_id, plan, journal, tours").eq("id", jobId).single();
+  const { data: job } = await admin.from("build_v1_jobs").select("id, statut, app_id, dossier_id, plan, journal, tours, cree, maj, workspace_id").eq("id", jobId).single();
   if (!job || job.statut !== "en_cours") return { fini: true };
   const journal: any[] = [...(job.journal ?? [])];
   let plan: any = job.plan ?? { methode: 2 }, appId = job.app_id as string | null;
@@ -230,8 +250,13 @@ export async function toursV2(jobId: string, wsId: string): Promise<{ fini?: boo
   const estPause = (e: unknown) => e instanceof HttpError && [402, 429, 502, 503].includes(e.status);
   const lire = async () => appId ? ((await admin.from("saas_apps").select("brouillon, spec, statut, attente_validation").eq("id", appId).eq("workspace_id", wsId).maybeSingle()).data as any) : null;
 
+  let { cout, plafond } = await depenseDe(job), enVol = 0;
+  const permis = () => peutLancer({ depense: cout?.total ?? NaN, enVol, plafond });
+  const auPlafond = async () => { noter({ outil: "plafond", ok: false, cout: cout?.total ?? null, plafond }); await garder({ statut: "erreur", erreur: cout ? `Construction arrêtée à ${cout.total.toFixed(2).replace(".", ",")} € : le plafond de ${plafond.toFixed(2).replace(".", ",")} € par projet est atteint. Ce qui est écrit est gardé.` : "Construction arrêtée : le compteur de dépenses est illisible." }); return { fini: true }; };
+
   let app = await lire();
   if (!app) {
+    if (!peutLancer({ depense: cout?.total ?? NaN, enVol: 2, plafond })) return await auPlafond(); // structure et direction partent ensemble, la structure est l'appel le plus long
     const relire = async () => { const { data } = await admin.from("build_v1_jobs").select("plan").eq("id", jobId).single(); plan = { ...plan, ...((data as any)?.plan ?? {}) }; };
     const { data: d } = await admin.from("dossiers_projet").select("brouillon, reference, origine").eq("id", job.dossier_id).eq("workspace_id", wsId).maybeSingle();
     const c = (d as any)?.brouillon?.conception;
@@ -254,23 +279,27 @@ export async function toursV2(jobId: string, wsId: string): Promise<{ fini?: boo
   let suite = prochaine(plan, spec), pause: unknown = null;
   if (suite.faire === "ecrans") {
     const file = [...suite.ecrans], total = spec.ecrans.length;
-    let faits = total - file.length;
+    let faits = total - file.length, stop = false;
+    ({ cout } = await depenseDe(job));
     const ouvrier = async () => {
       while (file.length && !pause && Date.now() - debut < DERNIER_DEPART_MS) {
-        const e = file.shift(), t0 = Date.now();
+        if (!permis()) { stop = true; return; }
+        const e = file.shift(), t0 = Date.now(); enVol++;
         try {
-          const corrige = await ecrireUn(wsId, appId!, spec, plan, e, echeance);
+          const corrige = await ecrireUn(wsId, appId!, spec, plan, e, echeance, permis);
           faits++; noter({ outil: "ecrire_ecran", ecran: e.id, ok: true, ms: Date.now() - t0, ...(corrige.length ? { corrige } : {}) });
         } catch (x) {
           if (estPause(x)) { pause = x; return; }
           plan.essais = { ...(plan.essais ?? {}), [e.id]: (plan.essais?.[e.id] ?? 0) + 1 };
           noter({ outil: "ecrire_ecran", ecran: e.id, ok: false, ms: Date.now() - t0, erreur: String((x as Error)?.message ?? x).slice(0, 200) });
-        }
+        } finally { enVol--; }
+        ({ cout } = await depenseDe(job));
         await admin.from("build_v1_jobs").update({ etape: `Écriture des écrans (${faits}/${total})`, journal, plan, maj: new Date().toISOString() }).eq("id", jobId).eq("statut", "en_cours");
       }
     };
     await Promise.all(Array.from({ length: EN_PARALLELE }, ouvrier));
     if (pause) return await enPause(pause);
+    if (stop) return await auPlafond();
     app = await lire(); suite = prochaine(plan, app.brouillon ?? app.spec);
   }
   if (suite.faire === "fini") {
@@ -283,6 +312,7 @@ export async function toursV2(jobId: string, wsId: string): Promise<{ fini?: boo
       const r = completer(fini, contrat.filter((p: any) => ["creer", "recevoir"].includes(p.type) && seules.includes(p.collection)).map((p: any) => p.id), contrat);
       fini = r.spec; noter({ outil: "couverture", ok: true, complete_sans_ia: r.poses });
     }
+    ({ cout } = await depenseDe(job)); noter({ outil: "cout", ok: true, ...cout });
     const tenues = retirerPromesses(fini, contrat);
     if (tenues.retires.length) noter({ outil: "promesses", ok: true, retirees: tenues.retires.slice(0, 12) });
     await admin.from("saas_apps").update({ spec: { ...tenues.spec, qualite: q, parcours: contrat }, maj: new Date().toISOString() }).eq("id", appId);

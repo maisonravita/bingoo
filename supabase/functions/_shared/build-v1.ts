@@ -187,7 +187,7 @@ export async function avancerBuild(id: string | null = null) {
   const { data: pris } = await admin.from("build_v1_jobs").update({ verrou: new Date(Date.now() + VERROU_MS).toISOString() })
     .eq("id", cand.id).eq("statut", "en_cours").or(`verrou.is.null,verrou.lt.${maintenant}`).select("id, workspace_id, plan").maybeSingle();
   if (!pris) return { rien: true };
-  return await aiCtx.run({ ws: pris.workspace_id, feature: "build/v1", live: true }, async () => {
+  return await aiCtx.run({ ws: pris.workspace_id, feature: "build/v1", live: true, contexte: { projet: pris.id, phase: "ecran" } }, async () => {
     if ((pris as any).plan?.methode !== 2) return await tours(pris.id, pris.workspace_id);
     const { toursV2 } = await import("./build-v2.ts");
     const r = await toursV2(pris.id, pris.workspace_id);

@@ -219,18 +219,24 @@ async function testerMobile(a) {
 // puis TOUT est rejoué depuis zéro ; seul le dernier passage compte.
 async function jouerContrat(a) {
   if (!a.spec?.parcours?.length || a.apercu) return null;
+  // Cinq vues pour la revue visuelle ; les autres captures restent sur la machine du robot
+  const premier = a.spec.ecrans?.find((e) => !e.public)?.id, second = a.spec.ecrans?.filter((e) => !e.public)[1]?.id, VUES = { "ordinateur-_vente": "page de vente, ordinateur", [`ordinateur-${premier}`]: "écran principal, ordinateur", [`ordinateur-${second}`]: "deuxième écran, ordinateur", "telephone-_vente": "page de vente, téléphone", [`telephone-${premier}`]: "écran principal, téléphone" }, prises = new Map();
+  const captures = async (nom, img) => { if (VUES[nom]) prises.set(nom, img); };
   try {
     const { jouerParcours } = await import("./qualite/robot.mjs"), { completer, contratParcours } = await import("../supabase/functions/_shared/parcours.mjs");
     const voir = (p, ok, e, pr) => console.log(`    ${ok ? "✓" : ok === null ? "?" : "✗"} ${p.titre}${ok ? "" : " : " + e}`), corrige = [];
-    let spec = a.spec, r = await jouerParcours({ spec, contrat: contratParcours(spec, spec.qualite ?? {}), navigateur: browser, appHtml, version: a.version, voir });
+    let spec = a.spec, r = await jouerParcours({ spec, contrat: contratParcours(spec, spec.qualite ?? {}), navigateur: browser, appHtml, version: a.version, voir, captures });
     for (let k = 0; k < 2 && !r.verdict.ok; k++) {
       const c = completer(spec, r.resultats.filter((x) => x.ok === false).map((x) => x.id), r.contrat); if (!c.poses.length) break;
       corrige.push(...c.poses); spec = c.spec; console.log("    corrigé sans IA :", c.poses.map((x) => x.collection).join(", "));
-      r = await jouerParcours({ spec, contrat: r.contrat.map((p) => ({ ...p, essentiel: true })), navigateur: browser, appHtml, version: a.version, voir });
+      r = await jouerParcours({ spec, contrat: r.contrat.map((p) => ({ ...p, essentiel: true })), navigateur: browser, appHtml, version: a.version, voir, captures });
     }
     const reel = await isolationReelle(a); if (reel) r.resultats = r.resultats.map((x) => x.id === "isolation" ? { ...x, ok: x.ok && reel.ok, ...(reel.ok ? { preuve: `${x.preuve ?? ""} ; confirmé sur le serveur en ligne` } : { erreur: reel.erreur }) } : x);
     console.log(`  parcours : ${r.verdict.reussis}/${r.verdict.total}${r.verdict.ok ? "" : ", livraison refusée"} en ${Math.round(r.ms / 1000)} s`);
-    return { contrat: r.contrat, resultats: r.resultats, corrige, ...(spec.complements ? { complements: spec.complements } : {}) };
+    const urls = [], cle = BLANC || r.note.bloquants.length ? null : await cleService();
+    if (cle) for (const [nom, img] of prises) { const chemin = `revue/${a.id}-${nom}-${a.version}.jpg`, up = await fetch(`https://${REF}.supabase.co/storage/v1/object/apps/${chemin}`, { method: "POST", headers: { Authorization: `Bearer ${cle}`, apikey: cle, "content-type": "image/jpeg", "x-upsert": "true" }, body: img }); if (up.ok) urls.push({ titre: VUES[nom], url: `https://${REF}.supabase.co/storage/v1/object/public/apps/${chemin}` }); }
+    console.log(`  note : ${r.note.total}/100 avant la revue visuelle${r.note.bloquants.length ? " ; bloquant : " + r.note.bloquants.slice(0, 3).join(", ") : ""}`);
+    return { contrat: r.contrat, resultats: r.resultats, corrige, mesures: { vues: r.mesures.vues.map(({ detail: _d, ...v }) => v), erreursJs: r.mesures.erreursJs }, captures: urls, ...(spec.complements ? { complements: spec.complements } : {}) };
   } catch (e) { console.log("  parcours impossibles à jouer :", String(e?.stack ?? e).slice(0, 400)); return null; }
 }
 /** Le vrai serveur et la vraie base : deux comptes de démonstration, l'un écrit, l'autre ne doit rien voir. Tout est effacé ensuite. */

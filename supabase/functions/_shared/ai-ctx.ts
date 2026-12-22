@@ -5,7 +5,8 @@ import { AsyncLocalStorage } from "node:async_hooks";
 // live : demande faite par un utilisateur connecté (prioritaire sur les tâches de fond quand le plafond approche)
 // compteur : cumul des appels d'une construction (moteur de pages : coût, jetons et modèle notés, plafond 0,50 €)
 export type Compteur = { cout: number; entree: number; sortie: number; appels: number; modeles: Record<string, number> };
-export type AiCtx = { missionId?: string; ws?: string | null; feature?: string; essential?: boolean; live?: boolean; compteur?: Compteur };
+export type Contexte = { projet?: string; phase?: string; cible?: string };
+export type AiCtx = { contexte?: Contexte; missionId?: string; ws?: string | null; feature?: string; essential?: boolean; live?: boolean; compteur?: Compteur };
 export const aiCtx = new AsyncLocalStorage<AiCtx>();
 
 /** Précise l'espace (ou la fonction) pour la suite de la requête. Les boucles des tâches planifiées l'appellent à chaque espace. */
@@ -22,4 +23,10 @@ export function withMissionCost<T>(ws:string, missionId:string, action:()=>Promi
   const parent=aiCtx.getStore();
   if (parent?.ws && parent.ws!==ws) throw new Error("Contexte de mission incohérent");
   return aiCtx.run({...parent,ws,missionId},action);
+}
+
+/** Étiquette les appels IA de cette branche seulement (les écrans s'écrivent en parallèle) : projet, étape, écran. Voir cout-projet.mjs. */
+export function pourProjet<T>(contexte: Contexte, action: () => Promise<T>) {
+  const parent = aiCtx.getStore();
+  return aiCtx.run({ ...parent, contexte: { ...parent?.contexte, ...contexte } }, action);
 }

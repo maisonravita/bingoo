@@ -11,8 +11,9 @@ import { couvrirDemo } from "./gen-demo.ts";
 import { alignerCode, alignerCollectionsDemo, couvrirDemo as couvrirStatutsDemo, laisserAFaire } from "./contrat-donnees.ts";
 import { admin, ask, askJson } from "./core.ts";
 import { sansIdentite } from "./identite.ts";
+import { ICONES } from "./icones.ts";
 
-export const ICONES = ["accueil", "liste", "contacts", "agenda", "graphique", "reglages", "fichier", "boite", "mail", "carte", "tag", "etoile", "horloge", "panier", "message"];
+export { ICONES };
 
 export const DOC = `Tu écris UN écran d'une application web en Preact avec htm (pas de JSX, pas de build). Le code est évalué tel quel.
 Écris exactement une fonction nommée Ecran (function Ecran(props) { ... }) et, si besoin, de petites fonctions d'aide au-dessus. Pas d'import, pas d'export.

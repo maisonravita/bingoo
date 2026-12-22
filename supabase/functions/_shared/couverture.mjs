@@ -30,7 +30,9 @@ export function repartir(spec, archi = []) {
   if (!prives.length) return out;
   const demande = new Map(liste(archi).map((e) => [e.id, new Set(liste(e.gere))])), envoyees = new Set(publics.map((e) => e.ecriture).filter(Boolean));
   for (const col of liste(spec.collections)) {
-    const m = mots(col.nom + " " + (col.label ?? "")), note = (e, i) => (demande.get(e.id)?.has(col.nom) ? 10 : 0) + [...mots(e.titre + " " + e.id)].filter((x) => m.has(x)).length * 4 + [...mots(e.but)].filter((x) => m.has(x)).length - (i === 0 && prives.length > 1 ? 0.9 : 0) - out[e.id].gere.length * 0.4;
+    const m = mots(col.nom + " " + (col.label ?? "")), note = (e, i) => (demande.get(e.id)?.has(col.nom) ? 10 : 0) + [...mots(e.titre + " " + e.id)].filter((x) => m.has(x)).length * 4 + [...mots(e.but)].filter((x) => m.has(x)).length - (i === 0 && prives.length > 1 ? 0.9 : 0) - out[e.id].gere.length * 0.4
+      // Une demande qui porte le code d'une autre fiche (annuler ce rendez-vous) se traite là où cette fiche se modifie
+      + (champJeton(col) && liste(spec.collections).some((c) => c !== col && champJeton(c) && usages(e.code).modifie.has(c.nom)) ? 5 : 0);
     const choisi = prives.map((e, i) => ({ e, n: note(e, i), i })).sort((a, b) => b.n - a.n || a.i - b.i)[0].e;
     out[choisi.id][envoyees.has(col.nom) ? "suit" : "gere"].push(col.nom);
   }

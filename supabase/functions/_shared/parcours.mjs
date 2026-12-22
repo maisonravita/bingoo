@@ -43,6 +43,7 @@ export function contratParcours(spec, { roles = null, metier = [], fonctions = [
   for (const n of ordreNaturel(spec)) {
     const c = cols.find((x) => x.nom === n), ecran = responsable(n), recu = publics.find((e) => e.ecriture === n);
     if (recu) ajouter({ id: "recevoir:" + n, type: "recevoir", titre: `Recevoir et traiter : ${nomCol(c)}`, collection: n, page: recu.id, ecran, etapes: [`Un visiteur remplit « ${titre(recu.id)} »`, `L'équipe retrouve son envoi dans « ${titre(ecran)} »`] });
+    for (const e of publics.filter((x) => x.ecriture === n && x.id !== recu?.id)) ajouter({ id: `recevoir:${n}:${e.id}`, type: "recevoir", titre: `Recevoir depuis « ${e.titre} »`, collection: n, page: e.id, ecran, etapes: [`Un visiteur remplit « ${e.titre} »`, `L'équipe retrouve son envoi dans « ${titre(ecran)} »`] });
     // Réglage unique (profil de l'entreprise, préférences) : une seule fiche, qu'on modifie
     const seule = !recu && !c.partage && (unique(c) || (liste(spec.demo?.[n]).length === 1 && liste(spec.ecrans).some((e) => new RegExp(`useCollection\\(\\s*["']${n}["']`).test(e.code ?? "") && /\.rows(?:\?\.)?\[0\]/.test(e.code))));
     if (seule) ajouter({ id: "regler:" + n, type: "regler", titre: `Régler : ${nomCol(c)}`, collection: n, ecran, etapes: [`Modifier ${nomCol(c)}`, "Enregistrer et relire"] });
@@ -54,6 +55,9 @@ export function contratParcours(spec, { roles = null, metier = [], fonctions = [
   for (const e of prives) if (/\bemail\s*\(/.test(e.code ?? "")) ajouter({ id: "email:" + e.id, type: "email", titre: `Écrire à quelqu'un depuis « ${e.titre} »`, ecran: e.id, etapes: ["Ouvrir une fiche", "Lancer l'e-mail", "Vérifier qu'il a un vrai contenu"] });
   ajouter({ id: "isolation", type: "isolation", titre: "Un client ne voit jamais les données d'un autre", etapes: ["Créer un deuxième compte", "Tenter de lire, modifier et supprimer les données du premier"] });
   ajouter({ id: "permissions", type: "permissions", titre: "Chacun n'a que ses droits", etapes: ["Un membre en lecture seule tente d'écrire", "Un visiteur sans compte tente de lire", "Une page publique tente de lire une donnée non prévue"] });
+  ajouter({ id: "reconnexion", type: "reconnexion", titre: "Revenir plus tard et tout retrouver", etapes: ["Se déconnecter", "Se reconnecter avec son mot de passe", "Retrouver ses données"] });
+  if (liste(spec.formules).some((f) => Number(f?.prix) > 0)) ajouter({ id: "paiement", type: "paiement", titre: "Payer son abonnement", etapes: ["Finir son essai", "Choisir une formule et payer", "Retrouver l'accès", "Résilier et perdre l'accès, sans perdre ses données"] });
+  ajouter({ id: "ordinateur", type: "ordinateur", titre: "Tout tient sur un ordinateur", etapes: ["Ouvrir chaque écran à 1366 px de large", "Vérifier que rien ne dépasse et que rien n'est écrasé"] });
   ajouter({ id: "telephone", type: "telephone", titre: "Tout tient sur un téléphone", etapes: ["Ouvrir chaque écran à 390 px de large", "Vérifier que rien ne dépasse, que rien n'est écrasé et que chaque bouton a un nom"] });
   // Parcours métier : une suite d'étapes prouvables. Une étape qui ne mène à rien de vérifiable est écartée, jamais supposée réussie.
   const connus = new Map(P.map((p) => [p.id, p])), FAIRE = { creer: "creer", changer: "changer", recevoir: "recevoir", partager: "lien" };
@@ -127,15 +131,28 @@ export function retirerPromesses(spec, contrat, resultats = null) {
   return { retires, spec: { ...spec, ...(spec.page ? { page: { ...spec.page, sections } } : {}), atouts: liste(spec.atouts).map((x) => item(x, "titre", "texte")).filter(Boolean), faq: liste(spec.faq).map((x) => ({ ...x, r: phrases(x.r) })).filter((x) => x.r), formules: liste(spec.formules).map((f) => ({ ...f, inclus: garde(f.inclus, (x) => x, "formule") })) } };
 }
 
+/** Une page où le client retrouve SA fiche par un code la lit sans que ce soit déclaré : « Recherche impossible ». L'accès est accordé seulement
+ *  aux données protégées par un code (le serveur ne rend alors que la fiche de ce code) ; toute autre lecture reste refusée. */
+const nonDeclarees = (spec) => liste(spec?.ecrans).filter((e) => e.public).flatMap((e) => [...new Set([...String(e.code ?? "").matchAll(/\b(?:db\.(?:list|get)|useCollection)\(\s*["'](\w+)["']/g)].map((m) => m[1]))].filter((n) => !liste(e.lecture).includes(n)).map((n) => ({ page: e.id, collection: n, code: !!champJeton(liste(spec.collections).find((c) => c.nom === n)) })));
+export function accorderLectures(spec) {
+  const poses = nonDeclarees(spec).filter((x) => x.code).map((x) => ({ ...x, ecran: x.page }));
+  return !poses.length ? { spec, poses } : { poses, spec: { ...spec, ecrans: spec.ecrans.map((e) => { const l = poses.filter((x) => x.page === e.id); return l.length ? { ...e, lecture: [...liste(e.lecture), ...l.map((x) => x.collection)] } : e; }) } };
+}
+/** Ce qu'aucun SaaS livré ne doit contenir : bloquant, sans IA. */
+export function refus(spec) {
+  return [...liste(spec?.ecrans).filter((e) => /\bfetch\s*\(|localStorage|window\.parent|document\.cookie|\beval\s*\(/.test(e.code ?? "")).map((e) => `« ${e.titre} » utilise un accès interdit`),
+    ...nonDeclarees(spec).map((x) => `La page « ${liste(spec.ecrans).find((e) => e.id === x.page)?.titre} » lit « ${x.collection} » sans y avoir droit`)];
+}
+
 /**
  * Correction sans IA : une donnée que l'écran responsable ne sait pas créer, traiter ou partager y reçoit un onglet de gestion complet
  * (composant Gestion du kit, dessiné comme le reste du SaaS). Gratuit, immédiat, toujours identique. L'IA n'intervient que pour ce qui reste.
  */
 export function completer(spec, echecs, contrat) {
-  const complements = structuredClone(spec.complements ?? {}), poses = [];
+  const complements = structuredClone(spec.complements ?? {}), acces = accorderLectures(spec), poses = [...acces.poses]; spec = acces.spec;
   for (const id of echecs) {
     const p = liste(contrat).find((x) => x.id === id); if (!p?.collection || !p.ecran || !["creer", "changer", "recevoir", "lien"].includes(p.type)) continue;
-    if (p.type === "recevoir" && liste(echecs).includes("envoi:" + p.collection)) continue;
+    if (p.type === "recevoir" && liste(echecs).includes("envoi:" + p.id)) continue;
     const l = (complements[p.ecran] ??= []), deja = l.find((x) => x.col === p.collection), recu = contrat.some((x) => x.id === "recevoir:" + p.collection);
     if (Object.values(complements).flat().some((x) => x.col === p.collection && x !== deja)) continue;
     if (!deja) { l.push({ col: p.collection, recu }); poses.push({ ecran: p.ecran, collection: p.collection }); }
@@ -155,6 +172,7 @@ export function refusDeLivraison(app) {
   const c = liste(app?.spec?.parcours); if (!c.length) return null;
   const v = app?.verif?.parcours;
   if (!v || Number(v.version) !== Number(app.version)) return "Bingoo joue encore les parcours de tes futurs clients. La mise en ligne s'ouvre dès qu'ils passent tous.";
+  if (v.note && v.ok && !v.note.livrable) return v.note.revue_faite ? `Mise en ligne retenue : ${String(v.note.total).replace(".", ",")}/100, il en faut 90. Bingoo reprend ce qui manque.` : "Bingoo termine la revue visuelle de ton SaaS. La mise en ligne s'ouvre juste après.";
   if (!v.ok) return `Mise en ligne retenue : ${v.echecs.length > 1 ? v.echecs.length + " parcours essentiels ne fonctionnent" : "un parcours essentiel ne fonctionne"} pas encore (${v.echecs.slice(0, 3).map((e) => e.titre).join(", ")}). Bingoo les corrige.`;
   return null;
 }

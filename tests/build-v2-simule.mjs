@@ -8,7 +8,7 @@ const faux = {
   "core.ts": `const H=globalThis.__B2; const copie=(x)=>JSON.parse(JSON.stringify(x??null));
     export const admin={from:(t)=>{const q={op:null,v:null,select(){return q},eq(){return q},neq(){return q},not(){return q},is(){return q},gte(){return q},like(){return q},order(){return q},limit(){return q},insert(v){q.op="i";q.v=v;return q},update(v){q.op="u";q.v=v;return q},
       lire(){const l=t==="build_v1_jobs"?H.job:t==="saas_apps"?H.app:t==="dossiers_projet"?H.dossier:null; if(q.op==="u"&&l)Object.assign(l,copie(q.v)); return copie(l)},
-      async single(){return{data:q.lire()}},async maybeSingle(){return{data:q.lire()}},then(ok,ko){return Promise.resolve({data:q.op?q.lire():[]}).then(ok,ko)}};return q}};
+      async single(){return{data:q.lire()}},async maybeSingle(){return{data:q.lire()}},then(ok,ko){return Promise.resolve({data:q.op?q.lire():t==="ai_usage"?(H.usage??[]):[]}).then(ok,ko)}};return q}};
     export const iaMessages=(b)=>H.ia(b);`,
   "mcp-construire.ts": `const H=globalThis.__B2; export const appelerConstruire=async function(ws,nom,a){ if(nom==="creer_saas"){H.cree=a;const ecrans=[...a.ecrans,...a.pages_publiques.map(p=>({...p,id:"pub_"+p.id,public:true}))];H.app={statut:"en_cours",attente_validation:true,brouillon:{nom:a.nom,pitch:a.pitch,cible:a.cible,famille:a.famille,collections:a.collections,ecrans,demo:a.demo,page:a.page}};return{app_id:"app1"}}
     const s=H.app.brouillon;s.ecrans.find(e=>e.id===a.ecran_id).code=a.code;if(s.ecrans.every(e=>e.code)){H.app.spec=s;H.app.brouillon=null;H.app.statut="pret"}return{} };`,
@@ -27,7 +27,7 @@ const conception = { concept: "Un suivi commercial simple pour les artisans.", c
   ecrans: prives.map((e) => ({ id: e.id, titre: e.titre, but: e.but })), pages_publiques: [{ id: pub.id.replace("pub_", ""), titre: pub.titre, but: pub.but }], donnees: ref.collections };
 const codeSans = (c) => c.slice(c.lastIndexOf("function Ecran"));
 const lancer = async (options = {}) => {
-  Object.assign(H, { app: null, cree: null, appels: [], enCours: 0, max: 0, dossier: { brouillon: { projectName: "Relevia", conception }, origine: "libre" }, job: { id: "j", statut: "en_cours", app_id: null, dossier_id: "d", plan: { methode: 2, nom: "Relevia" }, journal: [], tours: 0 } });
+  Object.assign(H, { app: null, cree: null, appels: [], enCours: 0, max: 0, dossier: { brouillon: { projectName: "Relevia", conception }, origine: "libre" }, job: { id: "j", statut: "en_cours", app_id: null, dossier_id: "d", plan: { methode: 2, nom: "Relevia" }, journal: [], tours: 0, workspace_id: "w", cree: new Date().toISOString(), maj: new Date().toISOString() } });
   let casse = options.casse ?? 0, refus = options.refusVitrine ?? 0;
   H.ia = async (b) => {
     assert.ok(!b.tool_choice, "outil imposé : refusé par Sonnet 5.5 (400)"); assert.notEqual(b.thinking?.type, "disabled");
@@ -57,4 +57,9 @@ assert.ok(H.app.spec.parcours.some((p) => p.id === "creer:affaires") && H.app.sp
 await lancer({ casse: 2 }); assert.equal(H.job.statut, "fini", "un écran cassé est réécrit, jamais enregistré");
 await lancer({ refusVitrine: 1 }); assert.equal(H.job.statut, "fini"); assert.equal(H.appels.filter((x) => x.outil === "poser_la_structure").length, 1, "la moitié déjà payée n'est pas repayée");
 await lancer({ refusVitrine: 99 }); assert.equal(H.job.statut, "erreur", "un échec répété s'arrête et alerte, au lieu de tourner sans fin");
+// Plafond par projet : 1,45 € déjà dépensés, plus un seul appel ne part ; à mi-chemin, ce qui est écrit est gardé
+const paye = (cost_eur) => [{ at: new Date().toISOString(), feature: "build/v1", cost_eur, contexte: { projet: "j", phase: "ecran", cible: "x" } }];
+H.usage = paye(1.45); await lancer(); assert.equal(H.appels.length, 0, "aucun appel au-delà du plafond"); assert.equal(H.job.statut, "erreur"); assert.match(H.job.erreur, /1,45 €.*plafond de 1,50 €/);
+H.usage = paye(0.9); await lancer(); const partis = H.appels.filter((x) => x.outil === "ecran").length; assert.ok(partis > 0 && H.max * 0.2 + 0.9 <= 1.5 + 1e-9, "jamais plus d'appels ensemble que le reste du budget n'en paie : " + H.max);
+H.usage = [];
 console.log("build-v2-simule : ok");

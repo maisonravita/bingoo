@@ -298,19 +298,23 @@ export function aiCost(model: string, u: Usage) {
   const usd = (input * pin + (u.output_tokens ?? 0) * pout) / 1e6 + (u.server_tool_use?.web_search_requests ?? 0) * Number(env("AI_SEARCH_USD", "0.01"));
   return Math.round(usd * USD_EUR() * 1e5) / 1e5;
 }
-export async function aiRecord(model: string, u: Usage) {
+export async function aiRecord(model: string, u: Usage, coupe = false) {
   const ctx = aiCtx.getStore() ?? {};
   if (ctx.compteur) {
     const k = ctx.compteur; k.cout += aiCost(model, u); k.appels++;
     k.entree += (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0); k.sortie += u.output_tokens ?? 0;
     k.modeles[model] = (k.modeles[model] ?? 0) + 1;
   }
-  await admin.from("ai_usage").insert({
+  const ligne = {
     workspace_id: ctx.ws ?? null, ...(ctx.missionId ? {mission_id:ctx.missionId} : {}), feature: (ctx.feature ?? "autre").slice(0, 80), model,
     input_tokens: (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0), output_tokens: u.output_tokens ?? 0,
     searches: u.server_tool_use?.web_search_requests ?? 0, cost_eur: aiCost(model, u),
     cache_lu: u.cache_read_input_tokens ?? 0, cache_ecrit: u.cache_creation_input_tokens ?? 0,
-  }).then(({error})=>{ if(error) console.error("ai_usage",error.code); }, (e: unknown) => console.error("ai_usage", e));
+  };
+  // Tant que la colonne contexte n'existe pas (migration pas encore passée), la dépense est notée sans elle : jamais perdue
+  let r = ctx.contexte ? await admin.from("ai_usage").insert({ ...ligne, contexte: { ...ctx.contexte, ...(coupe ? { coupe } : {}) } }) : null;
+  if (!r || ["42703", "PGRST204"].includes(r.error?.code ?? "")) r = null;
+  await (r ? Promise.resolve(r) : admin.from("ai_usage").insert(ligne)).then(({error})=>{ if(error) console.error("ai_usage",error.code); }, (e: unknown) => console.error("ai_usage", e));
 }
 export const monthStart = () => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString(); };
 const dayStart = () => { const d = new Date(); d.setUTCHours(0, 0, 0, 0); return d.toISOString(); };
@@ -672,7 +676,7 @@ async function callFlux(body: Record<string, unknown>, key: string, echeance: nu
     try { for (;;) { const { done, value } = await lecteur.read(); if (done) break; flux.lire(value); } }
     catch (e) { if (!stop.signal.aborted) console.warn("IA : flux interrompu", (e as Error)?.message); }
     const data = flux.resultat();
-    await aiRecord(String(body.model), data.usage);
+    await aiRecord(String(body.model), data.usage, data.coupe || data.stop_reason === "max_tokens");
     if (data.erreur && !data.content.length) return { ok: false, status: 529, data: { error: { message: data.erreur } } };
     return { ok: true, status: 200, data };
   } catch (e) {
@@ -699,7 +703,7 @@ async function call(body: Record<string, unknown>, key: string) {
     await new Promise((r) => setTimeout(r, pause));
   }
   const data = await res!.json().catch(() => ({}));
-  if (res!.ok && data?.usage) await aiRecord(String(body.model), data.usage);
+  if (res!.ok && data?.usage) await aiRecord(String(body.model), data.usage, data.stop_reason === "max_tokens");
   return { ok: res!.ok, status: res!.status, data };
 }
 

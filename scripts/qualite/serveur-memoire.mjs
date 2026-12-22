@@ -67,11 +67,36 @@ const vraiServeur = () => charge ??= (async () => {
   return await import("data:text/javascript;base64," + Buffer.from(r.outputFiles[0].text).toString("base64"));
 })();
 
+// Stripe d'essai, en mémoire : mêmes adresses, mêmes champs exigés, mêmes réponses que l'API pour ce qu'un abonnement utilise. Aucun argent, aucun réseau.
+// shortcut: Stripe est imité, pas appelé ; à rejouer une fois avec une clé sk_test_ avant le premier encaissement réel.
+const vraiFetch = globalThis.fetch, comptes = new Map();
+globalThis.fetch = async (u, o = {}) => {
+  const url = new URL(typeof u === "string" ? u : u.url); if (url.hostname !== "api.stripe.com") return vraiFetch(u, o);
+  const rendre = (d, status = 200) => new Response(JSON.stringify(d), { status }), refuser = (message, status = 400) => rendre({ error: { message } }, status);
+  const K = comptes.get(String(new Headers(o.headers).get("authorization") ?? "").replace("Bearer ", "")); if (!K) return refuser("Invalid API Key provided", 401);
+  const chemin = url.pathname.replace("/v1/", ""), p = Object.fromEntries(new URLSearchParams(o.method === "GET" ? url.search : String(o.body ?? "")));
+  if (chemin === "customers") { if (!p.email) return refuser("Missing email"); const c = { id: "cus_" + crypto.randomUUID().slice(0, 14), ...p }; K.clients.push(c); return rendre(c); }
+  if (p.customer && !K.clients.some((c) => c.id === p.customer)) return refuser("No such customer: " + p.customer);
+  if (chemin === "checkout/sessions") {
+    for (const c of ["mode", "customer", "success_url", "cancel_url", "line_items[0][quantity]", "line_items[0][price_data][currency]", "line_items[0][price_data][unit_amount]", "line_items[0][price_data][product_data][name]", ...(p.mode === "subscription" ? ["line_items[0][price_data][recurring][interval]"] : [])]) if (!p[c]) return refuser("Missing required param: " + c);
+    const s = { id: "cs_test_" + crypto.randomUUID().slice(0, 14), url: "https://checkout.stripe.test/" + K.sessions.length, params: p }; K.sessions.push(s); return rendre(s);
+  }
+  if (chemin === "billing_portal/sessions") return rendre({ url: "https://checkout.stripe.test/portail" });
+  if (chemin === "subscriptions") return rendre({ data: K.abonnements.filter((a) => a.customer === p.customer) });
+  return refuser("Unrecognized request URL: " + chemin, 404);
+};
+/** Branche le paiement d'essai sur un SaaS en mémoire. payer(session) : ce que Stripe ferait quand la carte passe. */
+function stripeEssai(app, rpc) {
+  const cle = "sk_test_" + crypto.randomUUID().replace(/-/g, ""), K = { clients: [], sessions: [], abonnements: [] }; comptes.set(cle, K); rpc.saas_cle_lire = cle; app.paiement = { actif: true, essai_jours: 14 };
+  return { ...K, payer: ({ params: p }) => { const jour = Math.floor(Date.now() / 1000), a = { id: "sub_" + crypto.randomUUID().slice(0, 14), customer: p.customer, status: "active", metadata: { formule: p["subscription_data[metadata][formule]"] }, start_date: jour, current_period_end: jour + 30 * 86400, cancel_at_period_end: false, items: { data: [{ price: { unit_amount: Number(p["line_items[0][price_data][unit_amount]"]), recurring: { interval: "month" } } }] } }; K.abonnements.push(a); return a; },
+    debrancher: () => { comptes.delete(cle); delete rpc.saas_cle_lire; app.paiement = null; } };
+}
+
 /** Un SaaS servi par le vrai code, en mémoire. appeler(action, corps, jeton) → { status, body } ; journal = tout ce qui est passé. */
 export async function serveurMemoire(spec, { slug = "essai-qualite", paiement = null } = {}) {
   const { appApi } = await vraiServeur();
   const app = { id: crypto.randomUUID(), slug, workspace_id: crypto.randomUUID(), spec, statut: "pret", paiement, domaine: null, domaine_statut: null, ab: null, email_dom: null, emails: null, validation: null, connexions: null, attente_validation: false };
-  const base = baseMemoire({ saas_apps: [app] }, { saas_proprio_suspendu: false, saas_app_verrouille: false });
+  const rpc = { saas_proprio_suspendu: false, saas_app_verrouille: false, saas_app_ia_compter: true, saas_ia_budget: { mois: 0, eur: 0, budget: 2 } }, base = baseMemoire({ saas_apps: [app] }, rpc);
   const journal = []; let ip = 0;
   const appeler = async (action, corps = {}, jeton = null, o = {}) => {
     const req = new Request("https://serveur.test/api", { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": o.ip ?? `10.0.0.${++ip % 250}`, ...(jeton ? { "x-app-token": jeton } : {}) }, body: JSON.stringify(corps) });
@@ -79,5 +104,5 @@ export async function serveurMemoire(spec, { slug = "essai-qualite", paiement = 
     journal.push({ action, corps, status: r.status, body: r.body, jeton });
     return r;
   };
-  return { app, base, journal, appeler, lignes: (col, espace) => (base.tables.saas_app_rows ?? []).filter((l) => (!col || l.col === col) && (!espace || l.espace_id === espace)) };
+  return { app, base, journal, appeler, stripe: () => stripeEssai(app, rpc), lignes: (col, espace) => (base.tables.saas_app_rows ?? []).filter((l) => (!col || l.col === col) && (!espace || l.espace_id === espace)) };
 }
