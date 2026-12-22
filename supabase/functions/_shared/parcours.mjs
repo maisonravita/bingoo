@@ -54,6 +54,7 @@ export function contratParcours(spec, { roles = null, metier = [], fonctions = [
   for (const e of prives) if (/\bemail\s*\(/.test(e.code ?? "")) ajouter({ id: "email:" + e.id, type: "email", titre: `Écrire à quelqu'un depuis « ${e.titre} »`, ecran: e.id, etapes: ["Ouvrir une fiche", "Lancer l'e-mail", "Vérifier qu'il a un vrai contenu"] });
   ajouter({ id: "isolation", type: "isolation", titre: "Un client ne voit jamais les données d'un autre", etapes: ["Créer un deuxième compte", "Tenter de lire, modifier et supprimer les données du premier"] });
   ajouter({ id: "permissions", type: "permissions", titre: "Chacun n'a que ses droits", etapes: ["Un membre en lecture seule tente d'écrire", "Un visiteur sans compte tente de lire", "Une page publique tente de lire une donnée non prévue"] });
+  ajouter({ id: "telephone", type: "telephone", titre: "Tout tient sur un téléphone", etapes: ["Ouvrir chaque écran à 390 px de large", "Vérifier que rien ne dépasse, que rien n'est écrasé et que chaque bouton a un nom"] });
   // Parcours métier : une suite d'étapes prouvables. Une étape qui ne mène à rien de vérifiable est écartée, jamais supposée réussie.
   const connus = new Map(P.map((p) => [p.id, p])), FAIRE = { creer: "creer", changer: "changer", recevoir: "recevoir", partager: "lien" };
   for (const [i, m] of liste(metier).slice(0, 8).entries()) {

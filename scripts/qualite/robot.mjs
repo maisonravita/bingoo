@@ -330,9 +330,26 @@ export async function jouerParcours({ spec, navigateur, appHtml, contrat = null,
       for (const pub of liste(spec.ecrans).filter((e) => e.public)) for (const x of cols.filter((x) => !liste(pub.lecture).includes(x.nom))) if ((await S.appeler("public-list", { page: pub.id, espace, col: x.nom })).status === 200) return [false, `La page publique « ${pub.titre} » donne accès à « ${x.label ?? x.nom} ».`];
       return [true, "Lecture seule respectée, visiteur sans compte refusé, pages publiques limitées à leurs données"];
     },
+    /** Chaque écran privé et la page de vente à 390 px. Kelvo passait 25 parcours sur 25 alors qu'un bandeau écrasé remplissait l'écran du téléphone. */
+    async telephone() {
+      const defauts = [], voirIci = async (q, titre) => {
+        await attendre(500); const d = await q.evaluate(() => {
+          const W = innerWidth, vu = (e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 1 && r.height > 1 && s.visibility !== "hidden"; }, out = [], dit = (e) => String(e.textContent || e.tagName).replace(/\s+/g, " ").trim().slice(0, 40);
+          const l = document.documentElement.scrollWidth; if (l > W + 4) out.push(`la page s'élargit à ${l} px au lieu de ${W}`);
+          for (const e of document.querySelectorAll("p,span,h1,h2,h3,li,td")) { if (!vu(e) || e.childElementCount || e.textContent.trim().length < 25) continue; const r = e.getBoundingClientRect(); if (r.width < 70 && r.height > 160) { out.push(`texte écrasé en colonne : « ${dit(e)} »`); break; } }
+          const muet = [...document.querySelectorAll("button,a[href]")].find((e) => vu(e) && !e.textContent.trim() && !e.getAttribute("aria-label") && !e.getAttribute("title") && !e.getAttribute("aria-labelledby") && !e.querySelector("img[alt]:not([alt=''])")); if (muet) out.push("un bouton sans nom (illisible par un lecteur d'écran)");
+          return out; });
+        for (const x of d) defauts.push([titre, x]); };
+      const v = await ouvrirPage({}); await v.setViewportSize({ width: 390, height: 844 }); await v.recharger(); await voirIci(v, "Page de vente"); await v.fermer();
+      await page.setViewportSize({ width: 390, height: 844 });
+      try { await page.recharger(); for (const e of prives) { await aller(page, e.id); await voirIci(page, e.titre); } } finally { await page.setViewportSize({ width: 1366, height: 900 }); }
+      if (!defauts.length) return [true, `${prives.length + 1} écrans ouverts à 390 px : rien ne dépasse, rien n'est écrasé, chaque bouton a un nom`];
+      const par = new Map(); for (const [t, x] of defauts) par.set(x, [...(par.get(x) ?? []), t]);
+      return [false, "Au téléphone, " + [...par].slice(0, 5).map(([x, t]) => `${x} (${t.length > 2 ? t.length + " écrans" : t.join(", ")})`).join(" ; ")];
+    },
   };
   const depart = JSON.stringify(S.base.tables.saas_app_rows ?? []);
-  const ordre = ["regler", "changer", "creer", "recevoir", "lien", "email", "isolation", "permissions"];
+  const ordre = ["regler", "changer", "creer", "recevoir", "lien", "email", "isolation", "permissions", "telephone"];
   for (const type of ordre) for (const p of C.filter((x) => x.type === type)) {
     const t = Date.now(), e0 = erreursJs.length; let r; await page.recharger({ token }).catch(() => {}); try { r = await jouer[type](p); } catch (e) { r = [false, "Parcours interrompu : " + String(e?.message ?? e).split("\n")[0].slice(0, 140)]; await page.recharger({ token }).catch(() => {}); }
     if (r[0] && erreursJs.length > e0) r = [false, "Une erreur survient pendant ce parcours : " + erreursJs[e0]];
