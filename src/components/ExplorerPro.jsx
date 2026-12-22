@@ -132,9 +132,9 @@ function Fiche({ c, ws, onClose, onCreer, busy, projet }) {
         <div className="mt-2 overflow-hidden rounded-xl"><Vignette c={f}/></div>
         <div className="mt-4"><Preuve c={f}/></div>
         <dl className="mt-3">
-          <Ligne label="Ce qu’il fait"><Texte t={f.fait}/></Ligne>
-          <Ligne label="Pour qui"><Texte t={f.pour_qui}/></Ligne>
-          <Ligne label="Prix"><Texte t={f.prix}/></Ligne>
+          <Ligne label="Ce qu’il fait">{!etude && f.fait ? <Texte t={f.fait}/> : null}</Ligne>
+          <Ligne label="Pour qui">{!etude && f.pour_qui ? <Texte t={{ B2B: "Professionnels", B2C: "Particuliers" }[f.pour_qui] ?? f.pour_qui}/> : null}</Ligne>
+          <Ligne label="Prix">{f.prix ? <Texte t={f.prix}/> : null}</Ligne>
           <Ligne label="Catégorie">{f.categorie}</Ligne>
           <Ligne label="Pays">{f.pays}</Ligne>
           <Ligne label="Lancé le">{f.fonde ? new Date(f.fonde).toLocaleDateString("fr-FR") : null}</Ligne>
