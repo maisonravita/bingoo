@@ -9,6 +9,7 @@ import { DEMANDE_TEST_CONNEXION } from "../lib/presse.js";
 import ApercuSaasV1 from "./ApercuSaasV1.jsx";
 import VerifRobot from "./VerifRobot.jsx";
 import { auditStructure } from "../../supabase/functions/_shared/qualite-v1.mjs";
+import { refusDeLivraison } from "../../supabase/functions/_shared/parcours.mjs";
 import { etatVerif } from "../lib/verifRobot.js";
 import ScoreOpportunite from "./ScoreOpportunite.jsx";
 import ApresMiseEnLigne from "./ApresMiseEnLigne.jsx";
@@ -66,8 +67,20 @@ function RapportQualite({ app }) {
     </div>
   </div>;
 }
+// Ce que le robot a fait à la place des futurs clients (saas_apps.verif.parcours) : la mise en ligne s'ouvre quand tout passe
+function ParcoursJoues({ app }) {
+  const v = app.verif?.parcours, frais = v && Number(v.version) === Number(app.version), n = app.spec?.parcours?.length;
+  if (!n) return null;
+  const l = frais ? (v.liste ?? []).filter((x) => !/^envoi:/.test(x.id)) : [];
+  return <div className="mt-3 rounded-xl border border-[#D7E4F2] bg-white p-4">
+    <p className="font-bold text-[#10243E]">{!frais ? "Bingoo joue les parcours de tes futurs clients" : v.ok ? `${v.reussis} parcours sur ${v.total} réussis` : `${v.reussis} parcours sur ${v.total} réussis, le reste est en correction`}</p>
+    <p className="mt-1 text-[14px] text-[#52647B]">{!frais ? "Inscription, création, partage, modification : chaque geste est essayé, puis relu après rechargement." : "Chaque geste a été fait par un robot sur des données fictives, puis relu après rechargement."}</p>
+    {l.length > 0 && <details className="mt-2 text-[14px] text-[#26476F]" open={!v.ok}><summary className="cursor-pointer font-semibold">Voir le détail</summary><ul className="mt-2 space-y-1.5">{[...l].sort((a, b) => (a.ok === true) - (b.ok === true)).map((x) => <li key={x.id} className="flex items-start gap-2"><span aria-hidden="true" className={x.ok ? "text-[#167A3E]" : x.ok === false ? "text-[#B42318]" : "text-[#7A8AA0]"}>{x.ok ? "✓" : x.ok === false ? "✗" : "–"}</span><span><strong>{x.titre}</strong>{x.note ? <span className="block text-[13px] text-[#52647B]">{x.note}</span> : null}</span></li>)}</ul></details>}
+  </div>;
+}
 function ValiderPublication({ app, nom, workspaceId, onPublie }) {
   const [busy, setBusy] = useState(false), [err, setErr] = useState("");
+  const refus = refusDeLivraison(app);
   const publier = async () => {
     setBusy(true); setErr("");
     try { await fn("v/publier-v1", { workspace_id: workspaceId, app_id: app.id }); await onPublie?.(); }
@@ -80,8 +93,8 @@ function ValiderPublication({ app, nom, workspaceId, onPublie }) {
     <p className="mt-1 text-[15px] text-[#26476F]">Regarde-le juste en dessous, sur ordinateur et sur téléphone. Rien n'est public tant que tu ne l'as pas publié : personne ne peut s'inscrire ni payer avant.</p>
     <ul className="mt-3 space-y-1 text-[14px] text-[#26476F]">{["Les écrans font ce que tu attends", "Les textes parlent à ta clientèle", "Les prix sont les bons"].map((t) => <li key={t} className="flex items-start gap-2"><Check size={16} className="mt-0.5 shrink-0 text-[#1765E8]"/>{t}</li>)}</ul>
     <div className="mt-4 flex flex-wrap items-center gap-3">
-      <button onClick={publier} disabled={busy} className="inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-5 py-3 text-[15px] font-semibold text-white disabled:opacity-60">{busy ? <Loader2 size={17} className="animate-spin"/> : <Rocket size={17}/>} Publier {nom}</button>
-      <span className="text-[13px] text-[#52647B]">Un écran à revoir ? Demande la correction plus bas avant de publier.</span>
+      <button onClick={publier} disabled={busy || !!refus} className="inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-5 py-3 text-[15px] font-semibold text-white disabled:opacity-60">{busy ? <Loader2 size={17} className="animate-spin"/> : <Rocket size={17}/>} Publier {nom}</button>
+      <span className="text-[13px] text-[#52647B]">{refus ?? "Un écran à revoir ? Demande la correction plus bas avant de publier."}</span>
     </div>
     {err && <p role="alert" className="mt-2 text-[14px] text-[#B42318]">{err}</p>}
   </div>;
@@ -444,6 +457,7 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
               {x.statut === "pret" && !gratuit && !x.attente_validation && <a href={`https://www.bingoo.fr/#/app/${x.slug}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-4 py-2.5 text-[14px] font-semibold text-white"><Link2 size={16}/> Ouvrir mon SaaS</a>}
             </div>
             {x.statut === "pret" && <RapportQualite app={x}/>}
+            {x.statut === "pret" && <ParcoursJoues app={x}/>}
              {x.statut === "pret" && x.attente_validation && !gratuit && <ValiderPublication app={x} nom={nom} workspaceId={workspaceId} onPublie={chargerSaas}/>}
             {x.statut === "pret" && <VerifRobot app={x} nom={nom} onBingoo={build ? (enCoursBingoo ? "encours" : () => lancerBingoo("robot")) : null}/>}
             {x.statut === "pret" && <ApercuSaasV1 app={x} prive={gratuit || !!x.attente_validation}/>}

@@ -316,9 +316,11 @@ Deno.serve(wrap(async (req) => {
     const { ws } = await requireMember(req, b.workspace_id);
     const { regimeV1 } = await import("../_shared/bingoo-v1-access.mjs");
     if (!["pro", "build"].includes(regimeV1(ws))) throw new HttpError(402, "La mise en ligne est incluse dans Bingoo Premium.");
-    const { data: app } = await admin.from("saas_apps").select("id, statut, attente_validation, slug, spec").eq("id", String(b.app_id ?? "")).eq("workspace_id", ws.id).maybeSingle();
+    const { data: app } = await admin.from("saas_apps").select("id, statut, attente_validation, slug, spec, version, verif").eq("id", String(b.app_id ?? "")).eq("workspace_id", ws.id).maybeSingle();
     if (!app) throw new HttpError(404, "SaaS introuvable.");
     if ((app as any).statut !== "pret") throw new HttpError(409, "Ton SaaS n'est pas encore fini de construire.");
+    // Un parcours essentiel qui échoue (ou pas encore joué) interdit la mise en ligne : vérifié ici, pas seulement dans l'écran
+    { const { refusDeLivraison } = await import("../_shared/parcours.mjs"); const refus = refusDeLivraison(app); if (refus && (app as any).attente_validation) throw new HttpError(409, refus); }
     if ((app as any).attente_validation) {
       const { error } = await admin.from("saas_apps").update({ attente_validation: false, maj: new Date().toISOString() }).eq("id", (app as any).id);
       if (error) throw new HttpError(503, "La mise en ligne n'a pas abouti. Réessaie.");

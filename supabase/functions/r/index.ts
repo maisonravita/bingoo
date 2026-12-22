@@ -1107,7 +1107,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
     const avant = (app.verif ?? {}) as any;
     // Résultats d'une ancienne version (une correction est arrivée entre-temps) : ignorés, le robot repassera sur la nouvelle
     if (b.version != null && Number(b.version) !== Number(app.version)) return avant;
-    const spec = (app.spec ?? {}) as any;
+    const spec = structuredClone(app.spec ?? {}) as any;
     const ecrans: any[] = spec.ecrans ?? [];
     const titre = (id: string) => ecrans.find((e) => e.id === id)?.titre ?? id;
     const ids = new Set(ecrans.map((e) => e.id));
@@ -1118,6 +1118,24 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       const reste = String(r.erreur ?? "").replace(/\s*Emoji utilisé comme icône \(\d+\) : « [^»]*» ; utiliser une icône SVG\./g, "").replace(/^Finition :\s*$/, "").trim();
       return reste ? { ...r, erreur: reste } : { ...r, ok: true, erreur: null };
     };
+    // Bingoo Quality Engine : parcours joués par le robot. Ses corrections sans IA (onglets de gestion) et le retrait des promesses non tenues
+    // sont enregistrés avec leurs résultats ; ce qui reste en échec part en réparation, puis bloque la livraison.
+    let parcours: any = null;
+    if (spec.parcours?.length) {
+      const P = await import("../_shared/parcours.mjs"), q = b.qualite && Array.isArray(b.qualite.resultats) ? b.qualite : null;
+      if (q) {
+        const contrat = Array.isArray(q.contrat) && q.contrat.length >= spec.parcours.length * 0.8 ? q.contrat : spec.parcours, par = Object.fromEntries(q.resultats.map((r: any) => [r.id, r.ok]));
+        const complements = q.complements && typeof q.complements === "object" ? q.complements : spec.complements;
+        const net = P.retirerPromesses({ ...spec, ...(complements ? { complements } : {}) }, contrat, par), neuf = { ...net.spec, parcours: contrat };
+        if (JSON.stringify(neuf) !== JSON.stringify(spec)) {
+          await admin.from("saas_apps").update({ spec: neuf, version: (app.version ?? 1) + 1, maj: new Date().toISOString() }).eq("id", app.id);
+          app.version = (app.version ?? 1) + 1; Object.assign(spec, neuf);
+        }
+        parcours = { ...P.verdict(contrat, q.resultats, app.version), liste: q.resultats.map((r: any) => ({ id: r.id, titre: contrat.find((p: any) => p.id === r.id)?.titre ?? r.id, ok: r.ok, note: String(r.preuve ?? r.erreur ?? "").slice(0, 200) })).slice(0, 60), corrige: q.corrige ?? [], promesses_retirees: net.retires.slice(0, 12) };
+        // Un parcours raté devient un défaut de son écran : la boucle de correction existante s'en occupe, dans son budget
+        b.resultats = (Array.isArray(b.resultats) ? b.resultats : []).map((r: any) => { const l = parcours.echecs.filter((e: any) => e.ecran === r.id && !/^metier:/.test(e.id)); return l.length ? { ...r, ok: false, erreur: [r.ok ? "" : r.erreur, ...l.map((e: any) => `Parcours « ${e.titre} » : ${e.erreur}`)].filter(Boolean).join(" ").slice(0, 700) } : r; });
+      } else parcours = Number(avant.parcours?.version) === Number(app.version) ? avant.parcours : { version: app.version, ok: false, total: spec.parcours.length, reussis: 0, echecs: [{ id: "robot", titre: "Parcours non joués", ecran: null, erreur: "Le robot n'a pas pu jouer les parcours." }], liste: [] };
+    }
     let resultats = (Array.isArray(b.resultats) ? b.resultats : []).filter((r: any) => ids.has(r?.id)).map((r: any) => sansEmojiModele({ id: String(r.id), ok: !!r.ok, erreur: r.erreur ? String(r.erreur).slice(0, 700) : null }));
     if (!resultats.length) return avant; // aucun écran testé : rien à conclure (jamais « tout est propre » sans test)
     // Même standard que le Studio : les défauts visuels structurés font partie du verdict de construction.
@@ -1217,11 +1235,15 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
         if (equipe.length) noter(`${equipe.map((r: any) => `« ${titre(r.id)} »`).join(", ")} : un souci de données que je ne peux pas corriger seul. L'équipe Bingoo! est prévenue et le corrige sous 24 h.`, "reste");
         for (const r of equipe) await admin.from("admin_alertes").insert({ workspace_id: ws.id, app_id: app.id, ecran: r.id, texte: `Écran fait main « ${titre(r.id)} » (${spec.modele ?? "?"}) en échec à la livraison : ${String(r.erreur ?? "").slice(0, 400)}` }).then(() => null, () => null);
       }
-      mesure.fin = new Date().toISOString(); mesure.ok = !restants.length;
+      if (parcours && !parcours.ok) {
+        noter(`Livraison retenue : ${parcours.echecs.length} parcours essentiel${parcours.echecs.length > 1 ? "s" : ""} en échec (${parcours.echecs.slice(0, 4).map((e: any) => e.titre).join(", ")}). L'équipe Bingoo! est prévenue.`, "reste");
+        await admin.from("admin_alertes").insert({ workspace_id: ws.id, app_id: app.id, ecran: "parcours", texte: `${spec.nom ?? "SaaS"} : livraison retenue. ${parcours.echecs.map((e: any) => e.titre + " : " + e.erreur).join(" ; ")}`.slice(0, 900) }).then(() => null, () => null);
+      } else if (parcours) noter(`${parcours.reussis} parcours sur ${parcours.total} joués de bout en bout : tout ce que tes clients viennent faire fonctionne.`, "ok");
+      mesure.fin = new Date().toISOString(); mesure.ok = !restants.length && parcours?.ok !== false;
       // Le membre a pu fermer la page : un e-mail lui dit que c'est fini (une seule fois par construction)
       try {
         const { data: m } = await admin.from("members").select("email").eq("workspace_id", ws.id).eq("role", "owner").limit(1).maybeSingle();
-        if (m?.email) {
+        if (m?.email && parcours?.ok !== false) {
           const nom = spec.nom ?? "Ton SaaS";
           const lien = "https://www.bingoo.fr/#/explorer/mon-saas";
           const { sendSystem } = await import("../_shared/mail.ts");
@@ -1242,7 +1264,8 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       // Version remise : ses écrans en souci sont ceux d'avant la modification, pas ceux que la modification avait cassés
       ...(retour ? { reste_force: atelier.reste_avant ?? [] } : {}),
       en_reparation: [...enRep, ...aReparer.map((r: any) => r.id), ...(reparerPage ? ["__page"] : [])], repare: aReparer.map((r: any) => r.id),
-      phase: boucle ? (fini ? "fini" : "en_cours") : (avant.phase ?? "fini"), ok: ids.size > 0 && new Set(resultats.map((r: any) => r.id)).size === ids.size && resultats.every((r: any) => r.ok), reste: fini ? restants.map((r: any) => r.id) : (avant.reste ?? []).filter((id: string) => !resultats.some((r: any) => r.id === id && r.ok)) };
+      ...(parcours ? { parcours } : {}),
+      phase: boucle ? (fini ? "fini" : "en_cours") : (avant.phase ?? "fini"), ok: parcours?.ok !== false && ids.size > 0 && new Set(resultats.map((r: any) => r.id)).size === ids.size && resultats.every((r: any) => r.ok), reste: fini ? restants.map((r: any) => r.id) : (avant.reste ?? []).filter((id: string) => !resultats.some((r: any) => r.id === id && r.ok)) };
     if ((verif as any).reste_force) { (verif as any).reste = (verif as any).reste_force; (verif as any).ok = !(verif as any).reste.length; delete (verif as any).reste_force; }
     await admin.from("saas_apps").update({ verif }).eq("id", app.id);
     if (aReparer.length) {

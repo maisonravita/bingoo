@@ -9,6 +9,7 @@ import { DOC, DOC_PUBLIC, ICONES } from "./app-build.ts";
 import { FAMILLES } from "./familles.ts";
 import { SPEC as BIBLIOTHEQUE } from "./modeles.ts";
 import { PRELUDE } from "./modeles-prelude.ts";
+import { METIERS_ECRANS } from "./modeles-metiers.ts";
 import { alignerCode } from "./contrat-donnees.ts";
 import { nettoyerPage, structureOrigine, textesDePage, textesOrigine, tropProches } from "./page-plan.ts";
 // @ts-ignore module JS partagé
@@ -16,7 +17,11 @@ import { appliquer, candidats, choisir } from "./direction-artistique.mjs";
 // @ts-ignore module JS partagé
 import { controlerEcran } from "./qualite-ecran.mjs";
 // @ts-ignore module JS partagé
-import { champJeton, manquesEcran, orphelines, promessesTenues, repartir } from "./couverture.mjs";
+import { champJeton, manquesEcran, orphelines, repartir } from "./couverture.mjs";
+// @ts-ignore module JS partagé
+import { completer, contratParcours, retirerPromesses } from "./parcours.mjs";
+// @ts-ignore module JS partagé
+import { consigneMetier } from "./metiers.mjs";
 // @ts-ignore module JS partagé
 import { socleDuDomaine } from "./modele-proche.mjs";
 // @ts-ignore module JS partagé
@@ -29,8 +34,8 @@ const VERROU_MS = 3 * 60_000;
 
 const biblio = new Map<string, any>();
 const modele = (m: string) => { if (!biblio.has(m)) { try { biblio.set(m, BIBLIOTHEQUE[m]?.({}) ?? null); } catch { biblio.set(m, null); } } return biblio.get(m); };
-const referenceDe = (id: string) => { const [m, e] = String(id ?? "").split("/"); const x = modele(m)?.ecrans?.find((y: any) => y.id === e); return x ? String(x.code).replace(PRELUDE, "").trim() : ""; };
-const catalogueEcrans = () => Object.keys(BIBLIOTHEQUE).flatMap((m) => (modele(m)?.ecrans ?? []).map((e: any) => `${m}/${e.id}${e.public ? " (page publique)" : ""} : ${String(e.but ?? e.titre).slice(0, 110)}`)).join("\n");
+const referenceDe = (id: string) => { const [m, e] = String(id ?? "").split("/"); if (m === "metier") return METIERS_ECRANS[e] ?? ""; const x = modele(m)?.ecrans?.find((y: any) => y.id === e); return x ? String(x.code).replace(PRELUDE, "").trim() : ""; };
+const catalogueEcrans = () => Object.entries(METIERS_ECRANS).map(([k, c]) => `metier/${k}${k.startsWith("pub_") ? " (page publique)" : ""} : ${c.split("\n")[0].replace(/^\/\/ /, "")} (à préférer)`).join("\n") + "\n" + Object.keys(BIBLIOTHEQUE).flatMap((m) => (modele(m)?.ecrans ?? []).map((e: any) => `${m}/${e.id}${e.public ? " (page publique)" : ""} : ${String(e.but ?? e.titre).slice(0, 110)}`)).join("\n");
 
 const KIT = `${DOC}
 
@@ -43,10 +48,20 @@ COMPOSANTS PROFESSIONNELS BINGOO (déjà fournis, à utiliser en priorité ; ne 
 - <\${Segments} valeur onChange options=\${[[valeur, libellé]]}/> : filtre court. <\${Onglets} valeur onChange options/> : vues d'un écran. <\${Recherche} valeur onInput placeholder/> : recherche.
 - <\${Vide} icone titre texte action=\${html\`<\${Bouton} …>\`}/> : état vide. ilya(date), jourISO(date), decale(nJours) : aides de date.
 
+ESPACES DE TRAVAIL (déjà fournis, adaptés au téléphone : ils donnent au logiciel la forme du métier) :
+- <\${Etapes} etapes=\${[[valeur, libellé]]} lignes champ="etape" rendu=\${(l) => …} onDeplacer=\${(id, valeur) => …} onOuvrir somme/> : suivi par étapes, toutes visibles, les vides repliées.
+- <\${Semaine} lignes debut="date_debut" fin="date_fin" ressource="formateur" ressources=\${[noms]} libelleRessource="Formateur" rendu onOuvrir onCreer=\${(jourISO, ressource) => …}/> : planning, une ligne par personne, salle ou véhicule.
+- <\${AFaire} titre taches=\${[{ id, titre, detail, date, action: ["Relancer", () => …] }]}/> : ce qui attend quelqu'un aujourd'hui, les retards d'abord. Le meilleur début d'un tableau de bord.
+- <\${Fiche} titre sous statut infos=\${[["E-mail", v]]} actions=\${html\`…\`} onRetour>…</\${Fiche}> : page complète d'un dossier, d'une personne, d'une session (identité à gauche, travail à droite). Remplace Entete sur cette vue.
+- <\${Frise} evenements=\${[{ date, titre, texte }]}/> : historique. <\${Appel} personnes=\${[{ id, nom }]} presents=\${[ids]} onChange=\${(ids, id, present) => …}/> : feuille de présence. <\${Remplissage} pris total libelle="places"/> : places prises.
+- <\${Gestion} col="relances"/> : gestion COMPLÈTE d'une donnée secondaire en une ligne (liste, recherche, ajout, modification, statut, suppression, lien privé), avec son propre Entete ; recu=\${true} pour ce que les visiteurs envoient. À mettre dans un onglet de l'écran responsable, jamais pour le cœur du métier.
+
 - Page ouverte par un lien privé (un client ne voit que ce qui le concerne) : la collection a un champ « jeton ». L'écran interne crée jeton: crypto.randomUUID().slice(0, 13) et propose « Copier le lien » : navigator.clipboard.writeText(lienPublic("pub_…", ligne.jeton)). La page publique lit la collection normalement : le serveur n'envoie que les lignes de ce lien (props.jeton dit s'il y en a un). Jamais window.location.
 - E-mail écrit par l'utilisateur : une ui.Modal avec objet et message à relire avant email(). Jamais un message vide ou à trous.
 
 EXIGENCES DE FINITION (contrôlées avant enregistrement) :
+- Un robot joue chaque parcours comme un utilisateur, recharge la page et vérifie. Le bouton qui ajoute s'appelle « Ajouter … », « Nouveau … » ou « Créer … » ; il ouvre une ui.Modal avec des champs étiquetés et un bouton « Enregistrer ». Ce qui est créé est aussitôt visible, même en brouillon. Jamais de geste caché (double-clic, survol).
+- Un écran qui s'ouvre sur un élément choisit le plus rempli, jamais un vide. Un champ qui désigne une autre donnée est une liste de vrais éléments, pas un nom à retaper.
 - Le produit a SA forme : l'écran principal montre le cœur du métier (planning, pipeline, éditeur, plan de salle…), jamais une simple liste avec un bouton « Ajouter ». ui.Fiches et ui.Table seulement pour des réglages ou un écran secondaire.
 - Hiérarchie nette : ce qui demande une action aujourd'hui en premier, puis le reste. Une rangée de Kpi seulement si elle aide à décider, et quatre au plus.
 - Liste métier : des lignes composées (Avatar, titre, détail, Pill, Menu) plutôt qu'un tableau brut ; sur téléphone tout tient sans défilement horizontal.
@@ -58,6 +73,7 @@ const OUTIL_ARCHI = { name: "poser_la_structure", description: "Structure compl�
   ecrans: { type: "array", items: { type: "object", properties: { id: { type: "string" }, titre_menu: { type: "string" }, icone: { type: "string", enum: ICONES }, reference: { type: "string", description: "modele/ecran de la bibliothèque" }, intention: { type: "string" }, gere: { type: "array", items: { type: "string" }, description: "collections que CET écran permet de créer et de modifier" } }, required: ["id", "icone", "reference", "intention", "gere"] } },
   pages_publiques: { type: "array", items: { type: "object", properties: { id: { type: "string" }, lecture: { type: "array", items: { type: "string" } }, ecriture: { type: "string" }, reference: { type: "string" }, intention: { type: "string" } }, required: ["id", "lecture", "reference", "intention"] } },
   collections: { type: "array", items: { type: "object", properties: { nom: { type: "string" }, label: { type: "string" }, champs: CHAMPS }, required: ["nom", "champs"] } },
+  parcours: { type: "array", description: "ce que les utilisateurs viennent accomplir", items: { type: "object", properties: { fonction: { type: "string", description: "fonction clé de la conception, mot pour mot" }, titre: { type: "string" }, etapes: { type: "array", items: { type: "object", properties: { faire: { type: "string", enum: ["creer", "changer", "recevoir", "partager"] }, collection: { type: "string" } }, required: ["faire", "collection"] } } }, required: ["fonction", "titre", "etapes"] } },
   demo: { type: "object", description: "{ collection: [lignes] }" } }, required: ["ecrans", "pages_publiques", "collections", "demo"] } };
 const OUTIL_VITRINE = { name: "poser_la_direction", description: "Direction artistique et page de vente", input_schema: { type: "object", properties: {
   direction: { type: "string" }, couleur: { type: "string" }, raison: { type: "string" }, slogan: { type: "string" },
@@ -99,13 +115,14 @@ async function fondations(job: any, wsId: string, c: any, nom: string, domaine: 
 
 Bibliothèque d'écrans professionnels de Bingoo :
 ${catalogueEcrans()}
-${socle ? `\nLe modèle « ${socle} » est du même métier : prends-y tes références en priorité.\n` : ""}
+${consigneMetier(metier) ? "\n" + consigneMetier(metier) + "\n" : ""}${socle ? `\nLe modèle « ${socle} » est du même métier : prends-y tes références en priorité.\n` : ""}
 Rends :
 - ecrans et pages_publiques : exactement ceux de la conception (mêmes id). reference = l'écran de la bibliothèque dont la composition convient le mieux (deux écrans du SaaS ne partagent pas la même référence). intention = 2 phrases : ce que la personne voit en premier, et l'élément propre à ce métier qui le distingue d'un logiciel générique.
 - gere : chaque collection (existante ou ajoutée) est gérée par UN écran, celui où l'utilisateur la crée naturellement. Aucune collection sans écran : sinon la fonction est inutilisable.
 - Une page publique réservée à un client précis (lien privé) : sa collection lue doit avoir un champ « jeton » (texte) ; ajoute-le.
 - pages_publiques : lecture = les collections que le visiteur doit voir (jamais une collection qui contient les coordonnées d'autres clients) ; ecriture = la seule collection où il envoie sa demande.
 - collections : SEULEMENT ce qui manque pour que chaque écran marche vraiment (collection entière, ou champs à ajouter à une collection existante). Tableau vide si rien ne manque. Une réservation a debut (date-heure, type texte), duree (nombre) et statut (choix).
+- parcours : un par fonction clé, dans l'ordre où l'utilisateur agit. creer = ajouter une ligne, changer = faire avancer son statut, recevoir = un visiteur l'envoie depuis une page publique, partager = lien privé vers une page publique. Un robot les jouera avant la livraison : une fonction sans parcours ne sera pas vendue.
 - demo : 10 à 14 lignes pour la collection affichée par l'écran principal (assez pour que le premier élément ouvert soit bien rempli, chaque étape occupée), 5 à 7 pour les autres, noms français, dates autour du ${new Date().toISOString().slice(0, 10)} (passé et à venir), chaque statut représenté, montants plausibles, mêmes noms d'une collection à l'autre. Pour relier deux collections, mets ref: "x1" sur la ligne visée et "x1" dans le champ qui la désigne.`, echeance, 13000)),
     moitie("vitrine", () => parOutil(OUTIL_VITRINE, "Tu es le directeur artistique et le rédacteur de Bingoo. Chaque SaaS doit avoir sa personnalité, sans ressembler aux autres.",
       `Produit : ${JSON.stringify({ nom, concept: c.concept, clientele: c.clientele, formules: c.formules, fonctions_cles: c.fonctions_cles, ameliorations: c.ameliorations })}
@@ -140,7 +157,11 @@ Types : hero, probleme, fonctions, etapes, avant_apres, cas_usage, tarifs, faq, 
   // Chaque donnée a un écran responsable, décidé ici : celui de l'IA s'il est cohérent, sinon le plus proche par son sujet
   { const { data: cree2 } = await admin.from("saas_apps").select("brouillon").eq("id", cree.app_id).single();
     const roles = repartir(cree2!.brouillon, (archi.ecrans ?? []).map((e: any) => ({ id: cle(e.id), gere: (e.gere ?? []).map(cle) })));
-    for (const [id, r] of Object.entries(roles)) (plan.ecrans as any)[id] = { ...((plan.ecrans as any)[id] ?? { reference: "", intention: "" }), ...(r as any) }; }
+    for (const [id, r] of Object.entries(roles)) (plan.ecrans as any)[id] = { ...((plan.ecrans as any)[id] ?? { reference: "", intention: "" }), ...(r as any) };
+    // Contrat de parcours, posé AVANT d'écrire le moindre écran : il guide l'écriture, puis le robot le joue et la livraison en dépend
+    const metierP = (archi.parcours ?? []).map((p: any) => ({ titre: p.titre, fonction: p.fonction, etapes: (p.etapes ?? []).map((x: any) => ({ faire: x.faire, collection: cle(x.collection) })) }));
+    const qualite = { roles, metier: metierP, fonctions: (c.fonctions_cles ?? []).slice(0, 8) };
+    await admin.from("saas_apps").update({ brouillon: { ...cree2!.brouillon, qualite, parcours: contratParcours(cree2!.brouillon, qualite) } }).eq("id", cree.app_id); }
   await admin.from("build_v1_jobs").update({ app_id: cree.app_id, plan, etape: "Écriture des écrans", maj: new Date().toISOString() }).eq("id", job.id);
   return { appId: String(cree.app_id), plan };
 }
@@ -161,7 +182,7 @@ async function ecrireUn(wsId: string, appId: string, spec: any, plan: any, e: an
 
 ÉCRAN À ÉCRIRE : ${e.id} « ${e.titre} »
 But : ${e.but}
-${p.intention ? `Intention : ${p.intention}\n` : ""}${p.gere?.length ? `CET ÉCRAN EST LE SEUL À PERMETTRE DE CRÉER, MODIFIER ET SUPPRIMER : ${p.gere.map((n: string) => n + (champJeton(spec.collections.find((c: any) => c.nom === n)) ? " (avec son lien privé à copier)" : "")).join(", ")}. Sans cela, la fonction n'existe pas.\n` : ""}${p.suit?.length ? `CET ÉCRAN AFFICHE ET TRAITE ce que les visiteurs envoient : ${p.suit.join(", ")}.\n` : ""}${e.public ? DOC_PUBLIC(e) : `\n${FAMILLES[spec.famille]?.guide ?? ""}`}
+${p.intention ? `Intention : ${p.intention}\n` : ""}${p.gere?.length ? `CET ÉCRAN EST LE SEUL À PERMETTRE DE CRÉER, MODIFIER ET SUPPRIMER : ${p.gere.map((n: string) => n + (champJeton(spec.collections.find((c: any) => c.nom === n)) ? " (avec son lien privé à copier)" : "")).join(", ")}. Sans cela, la fonction n'existe pas.\n` : ""}${p.suit?.length ? `CET ÉCRAN AFFICHE ET TRAITE ce que les visiteurs envoient : ${p.suit.join(", ")}.\n` : ""}${(() => { const l = (spec.parcours ?? []).filter((x: any) => x.collection && (x.ecran === e.id || x.page === e.id)); return l.length ? `PARCOURS QUE LE ROBOT JOUERA SUR CET ÉCRAN (la livraison en dépend) :\n${l.map((x: any) => `- ${x.titre} : ${x.etapes.join(" → ")}`).join("\n")}\n` : ""; })()}${e.public ? "" : consigneMetier([spec.pitch, spec.cible, spec.collections.map((c: any) => c.label ?? c.nom).join(" ")].join(" ")) + "\n"}${e.public ? DOC_PUBLIC(e) : `\n${FAMILLES[spec.famille]?.guide ?? ""}`}
 ${ref ? `\nÉCRAN DE RÉFÉRENCE (bibliothèque Bingoo) : garde son niveau de finition, sa composition et ses gestes ; adapte-les à CE produit, à ses données et à son vocabulaire. Ne garde aucun champ, aucun mot ni aucun écran qui n'existe pas ici.\n\`\`\`js\n${ref}\n\`\`\`` : ""}
 
 Réponds avec le code seul, dans un bloc \`\`\`js.`;
@@ -253,22 +274,19 @@ export async function toursV2(jobId: string, wsId: string): Promise<{ fini?: boo
     app = await lire(); suite = prochaine(plan, app.brouillon ?? app.spec);
   }
   if (suite.faire === "fini") {
-    // Dernier regard d'ensemble, sans IA : une donnée que personne ne peut créer renvoie l'écran responsable à l'écriture (une fois)
-    const complet = app.spec?.ecrans?.length ? app.spec : app.brouillon, seules = orphelines(complet);
-    if (seules.length && !plan.complete) {
-      plan.complete = true; noter({ outil: "couverture", ok: false, erreur: "Sans écran pour les créer : " + seules.join(", ") });
-      for (const e of complet.ecrans.filter((x: any) => !x.public && [...(plan.ecrans?.[x.id]?.gere ?? []), ...(plan.ecrans?.[x.id]?.suit ?? [])].some((n: string) => seules.includes(n))).slice(0, 3)) {
-        if (Date.now() - debut > DERNIER_DEPART_MS) { plan.complete = false; break; }
-        await ecrireUn(wsId, appId!, complet, plan, e, echeance).then(() => noter({ outil: "ecrire_ecran", ecran: e.id, ok: true, complete: true }), (x) => noter({ outil: "ecrire_ecran", ecran: e.id, ok: false, erreur: String(x?.message ?? x).slice(0, 200) }));
-      }
-      if (!plan.complete) { await garder({}); return { suite: true }; }
-      app = await lire();
+    // Dernier regard d'ensemble, sans IA : le contrat est recalculé sur le vrai code ; une donnée oubliée reçoit son onglet de gestion (gratuit) ;
+    // une promesse que rien ne tient quitte la page de vente. Le robot joue ensuite chaque parcours : c'est lui qui autorise la livraison.
+    let fini = app.spec?.ecrans?.length ? app.spec : app.brouillon;
+    const q = fini.qualite ?? { roles: Object.fromEntries(Object.entries(plan.ecrans ?? {}).map(([k, v]: any) => [k, { gere: v.gere ?? [], suit: v.suit ?? [] }])) }, contrat = contratParcours(fini, q);
+    const seules = orphelines(fini);
+    if (seules.length) {
+      const r = completer(fini, contrat.filter((p: any) => ["creer", "recevoir"].includes(p.type) && seules.includes(p.collection)).map((p: any) => p.id), contrat);
+      fini = r.spec; noter({ outil: "couverture", ok: true, complete_sans_ia: r.poses });
     }
-    const reste = orphelines(app.spec ?? complet);
-    if (reste.length) { await garder({ statut: "erreur", erreur: "Fonctions incomplètes : " + reste.join(", ") }); return { fini: true }; } // jamais livré comme terminé
-    const tenues = promessesTenues(app.spec ?? complet);
-    if (tenues.retires.length) { noter({ outil: "promesses", ok: true, retirees: tenues.retires.slice(0, 12) }); await admin.from("saas_apps").update({ spec: tenues.spec, maj: new Date().toISOString() }).eq("id", appId); }
-    await garder({ statut: "fini", etape: app.attente_validation ? "Construit : à vérifier puis publier" : "En ligne", erreur: null });
+    const tenues = retirerPromesses(fini, contrat);
+    if (tenues.retires.length) noter({ outil: "promesses", ok: true, retirees: tenues.retires.slice(0, 12) });
+    await admin.from("saas_apps").update({ spec: { ...tenues.spec, qualite: q, parcours: contrat }, maj: new Date().toISOString() }).eq("id", appId);
+    await garder({ statut: "fini", etape: app.attente_validation ? "Construit : Bingoo joue les parcours de tes futurs clients" : "En ligne", erreur: null });
     // Le robot ouvre et clique chaque écran tout de suite ; il fait corriger seul ce qui échoue (le passage planifié reste le secours)
     { const { lancerRobotVerif } = await import("./robots.ts"); await lancerRobotVerif(5).catch(() => null); }
     return { fini: true };

@@ -215,6 +215,37 @@ async function testerMobile(a) {
   finally { if (ctx) await ctx.close().catch(() => {}); }
   return resultat?.resultats ?? null;
 }
+// Bingoo Quality Engine : les parcours du contrat (spec.parcours), joués de bout en bout. Ce qui peut se corriger sans IA l'est tout de suite,
+// puis TOUT est rejoué depuis zéro ; seul le dernier passage compte.
+async function jouerContrat(a) {
+  if (!a.spec?.parcours?.length || a.apercu) return null;
+  try {
+    const { jouerParcours } = await import("./qualite/robot.mjs"), { completer, contratParcours } = await import("../supabase/functions/_shared/parcours.mjs");
+    const voir = (p, ok, e, pr) => console.log(`    ${ok ? "✓" : ok === null ? "?" : "✗"} ${p.titre}${ok ? "" : " : " + e}`), corrige = [];
+    let spec = a.spec, r = await jouerParcours({ spec, contrat: contratParcours(spec, spec.qualite ?? {}), navigateur: browser, appHtml, version: a.version, voir });
+    for (let k = 0; k < 2 && !r.verdict.ok; k++) {
+      const c = completer(spec, r.resultats.filter((x) => x.ok === false).map((x) => x.id), r.contrat); if (!c.poses.length) break;
+      corrige.push(...c.poses); spec = c.spec; console.log("    corrigé sans IA :", c.poses.map((x) => x.collection).join(", "));
+      r = await jouerParcours({ spec, contrat: r.contrat.map((p) => ({ ...p, essentiel: true })), navigateur: browser, appHtml, version: a.version, voir });
+    }
+    const reel = await isolationReelle(a); if (reel) r.resultats = r.resultats.map((x) => x.id === "isolation" ? { ...x, ok: x.ok && reel.ok, ...(reel.ok ? { preuve: `${x.preuve ?? ""} ; confirmé sur le serveur en ligne` } : { erreur: reel.erreur }) } : x);
+    console.log(`  parcours : ${r.verdict.reussis}/${r.verdict.total}${r.verdict.ok ? "" : ", livraison refusée"} en ${Math.round(r.ms / 1000)} s`);
+    return { contrat: r.contrat, resultats: r.resultats, corrige, ...(spec.complements ? { complements: spec.complements } : {}) };
+  } catch (e) { console.log("  parcours impossibles à jouer :", String(e?.stack ?? e).slice(0, 400)); return null; }
+}
+/** Le vrai serveur et la vraie base : deux comptes de démonstration, l'un écrit, l'autre ne doit rien voir. Tout est effacé ensuite. */
+async function isolationReelle(a) {
+  const col = a.spec.collections?.find((c) => !c.partage && c.champs?.some((f) => f.type === "texte")), champ = col?.champs.find((f) => f.type === "texte")?.nom, ids = []; if (!col) return null;
+  const api = async (action, corps, jeton) => { const r = await fetch(`https://${REF}.supabase.co/functions/v1/t/app/${a.slug}/${action}`, { method: "POST", headers: { "content-type": "application/json", ...(jeton ? { "x-app-token": jeton } : {}) }, body: JSON.stringify(corps ?? {}), signal: AbortSignal.timeout(20000) }); return { status: r.status, body: await r.json().catch(() => null) }; };
+  try {
+    const [A, B] = [(await api("demo")).body, (await api("demo")).body]; if (!A?.token || !B?.token) return null; ids.push(A.user.id, B.user.id);
+    const x = (await api("add", { col: col.nom, data: { [champ]: "Essai isolation" } }, A.token)).body; if (!x?.id) return { ok: false, erreur: "Le serveur en ligne n'enregistre pas." };
+    if ((await api("get", { col: col.nom, id: x.id }, A.token)).body?.[champ] !== "Essai isolation") return { ok: false, erreur: "Une donnée enregistrée en ligne n'est pas retrouvée." };
+    if ((await api("get", { col: col.nom, id: x.id }, B.token)).status === 200 || (await api("list", { col: col.nom }, B.token)).body?.some?.((l) => l.id === x.id)) return { ok: false, erreur: "Sur le serveur en ligne, un client voit les données d'un autre." };
+    return { ok: true };
+  } catch (e) { console.log("  contrôle en ligne impossible :", String(e?.message ?? e).slice(0, 100)); return null; }
+  finally { for (const id of ids.filter((i) => /^[0-9a-f-]{36}$/.test(i))) await q(`with r as (delete from saas_app_rows where user_id = ${lit(id)} and app_id = ${lit(a.id)} returning 1) delete from saas_app_users where id = ${lit(id)} and app_id = ${lit(a.id)} and email like '%@demo.local'`).catch(() => null); }
+}
 for (const a of apps) {
   const t0 = Date.now();
   let resultats = null, mobilePromise = null;
@@ -340,6 +371,7 @@ for (const a of apps) {
       if (j?.encore && (a._tours ?? 0) < 3) { const [n] = await q(`select id, workspace_id, slug, version, spec from saas_apps where id = ${lit(a.id)}`); if (n) apps.push({ ...n, _tours: (a._tours ?? 0) + 1 }); }
     } catch (e) { console.log("  œil impossible :", String(e?.message ?? e).slice(0, 160)); }
   }
+  const qualite = await jouerContrat(a);
   // Envoi à Bingoo! (clé interne lue dans la base, jamais affichée) : enregistre le résultat et lance la réparation
   if (BLANC) continue;
   // Même contrat que le robot ouvert dans l'Atelier : le serveur transmet aussi les défauts visuels structurés.
@@ -353,7 +385,7 @@ for (const a of apps) {
   };
   const corps = JSON.stringify(a.apercu
     ? { workspace_id: a.workspace_id, app_id: a.id, passage: a.passage, resultats: tous, visuel }
-    : { workspace_id: a.workspace_id, app_id: a.id, version: a.version, resultats: tous, visuel, ...(Array.isArray(mobile) ? { mobile } : {}) });
+    : { workspace_id: a.workspace_id, app_id: a.id, version: a.version, resultats: tous, visuel, ...(Array.isArray(mobile) ? { mobile } : {}), ...(qualite ? { qualite } : {}) });
   if (a.apercu) console.log("    (version d'aperçu d'une modification de l'atelier)");
   await q(`select net.http_post(url := 'https://${REF}.supabase.co/functions/v1/r/${a.apercu ? "saas-app-verif-brouillon" : "saas-app-verif"}', body := ${lit(corps)}::jsonb,
     headers := jsonb_build_object('content-type', 'application/json', 'x-cron-key', (select value from app_secrets where name = 'cron_key')), timeout_milliseconds := 60000)`);

@@ -214,7 +214,7 @@ async function call(action, body = {}) {
   const d = await r.json().catch(() => ({}));
   if (r.status === 401 && action !== "login") { persist(null); bus.emit("auth"); }
   if (r.status === 402) bus.emit("acces");
-  if (!r.ok) throw new Error(d.error || "Erreur " + r.status);
+  if (!r.ok) throw Object.assign(new Error(d.error || "Erreur " + r.status), { serveur: true });
   return d;
 }
 const ACTIONS_PAGE = new Set(["vue", "me", "login", "logout", "demo", "paye-membre"]);
@@ -419,8 +419,14 @@ const useCollection = mkUseCollection(db);
 // Pages publiques : lecture et envoi limités à ce que la page déclare, pour l'espace de l'utilisateur qui la partage
 const PAGE = B.page && /^[a-z0-9_]{1,60}$/.test(B.page.id ?? "") ? B.page : null;
 const refuse = () => Promise.reject(new Error("Action impossible sur une page publique"));
+// Page où le client retrouve SON dossier avec un code (rendez-vous, commande) : le code tapé part au serveur, qui ne rend que cette fiche
+const codeSaisi = (col) => {
+  if (!(S.collections ?? []).find((x) => x.nom === col)?.champs?.some((f) => /^(jeton|token|code_acces|cle_acces)(_|$)/.test(f.nom))) return null;
+  const el = [...document.querySelectorAll("input")].find((x) => /\\bcode\\b|r[ée]f[ée]rence|num[ée]ro/i.test((x.closest("label")?.innerText ?? "") + " " + x.placeholder + " " + (x.getAttribute("aria-label") ?? "")) && x.value.trim().length >= 6);
+  return el ? el.value.trim().slice(0, 80) : null;
+};
 const dbPublic = {
-  list: (col) => call("public-list", { page: PAGE?.id, espace: PAGE?.espace, col, jeton: PAGE?.jeton ?? undefined }),
+  list: async (col) => { const c = PAGE?.jeton ? null : codeSaisi(col), lire = (jeton) => call("public-list", { page: PAGE?.id, espace: PAGE?.espace, col, jeton: jeton ?? undefined }); const l = await lire(PAGE?.jeton ?? c); return c && !l.length && c !== c.toUpperCase() ? lire(c.toUpperCase()) : l; },
   get: (col, id) => call("public-list", { page: PAGE?.id, espace: PAGE?.espace, col, jeton: PAGE?.jeton ?? undefined }).then((r) => r.find((x) => x.id === id) ?? null),
   add: async (col, data, o = {}) => { const r = await call("public-add", { page: PAGE?.id, espace: PAGE?.espace, col, data, mails: [o.confirmation, ...(o.rappels ?? (o.rappel ? [o.rappel] : []))].filter(Boolean) }); bus.emit("col:" + col); return r; },
   update: refuse, remove: refuse,
@@ -690,7 +696,18 @@ let nav = () => {};
 const go = (id, params) => { if (B.verif) VAPPELS.autre++; return nav(id, params); };
 // IA intégrée : ia("Résume ce texte", { texte }) → texte ; { json: true } → objet
 // E-mails aux clients de l'utilisateur : tout de suite, ou à une date (quand), éventuellement répétés (repeter : jour, semaine, mois)
-const email = (m) => call("mail", m ?? {}).then((r) => { if (r?.demo) toast("Démo : l'e-mail est simulé, rien n'est envoyé. Dans votre vrai compte, il part vraiment."); return r; });
+// Un e-mail vide ou à trous ne part jamais tel quel : la personne relit et complète son message avant l'envoi
+const mailVide = (m) => String(m?.texte ?? "").trim().replace(/^bonjour[^\\n]*/i, "").replace(/cordialement[\\s\\S]*$/i, "").trim().length < 20;
+// Un refus du serveur que l'écran a oublié de traiter est toujours dit à la personne (avant : le bouton semblait ne rien faire)
+addEventListener("unhandledrejection", (e) => { if (e.reason?.message === "Envoi annulé") e.preventDefault(); else if (e.reason?.serveur) { e.preventDefault(); bus.emit("toast", { msg: e.reason.message, type: "bad", id: Math.random() }); } });
+const relire = (m) => new Promise((ok) => bus.emit("relire-mail", { m, ok }));
+const email = async (m) => { if (!B.verif && !m?.quand && mailVide(m)) { m = await relire(m ?? {}); if (!m) throw new Error("Envoi annulé"); } return envoyerMail(m); };
+function RelireMail() {
+  const [x, setX] = useState(null); useEffect(() => bus.on("relire-mail", (d) => setX({ ...d, sujet: d.m.sujet ?? "", texte: d.m.texte ?? "" })), []);
+  const finir = (r) => { x.ok(r); setX(null); };
+  return html\`<\${ui.Modal} open=\${!!x} onClose=\${() => finir(null)} titre=\${"Message à " + (x?.m.a ?? "")} actions=\${html\`<\${ui.Button} variant="secondary" onClick=\${() => finir(null)}>Annuler</\${ui.Button}><\${ui.Button} disabled=\${!x?.sujet.trim() || mailVide(x)} onClick=\${() => finir({ ...x.m, sujet: x.sujet, texte: x.texte })}>Envoyer</\${ui.Button}>\`}>\${x && html\`<div class="grid gap-3"><\${ui.Input} label="Objet" value=\${x.sujet} onInput=\${(v) => setX({ ...x, sujet: v })}/><\${ui.Textarea} label="Message" rows=\${8} value=\${x.texte} onInput=\${(v) => setX({ ...x, texte: v })}/></div>\`}</\${ui.Modal}>\`;
+}
+const envoyerMail = (m) => call("mail", m ?? {}).then((r) => { if (r?.demo) toast("Démo : l'e-mail est simulé, rien n'est envoyé. Dans votre vrai compte, il part vraiment."); return r; });
 const annulerEmail = (id) => call("mail-annuler", { id });
 const emailsEnvoyes = () => call("mails");
 // Lien d'abonnement à l'agenda de l'espace (Google Agenda, Outlook, Apple)
@@ -734,7 +751,7 @@ const ia = (consigne, o = {}) => call("ia", { consigne, texte: o.texte ?? "", js
 // Page partagée par un lien privé : adresse complète pour un client précis (le serveur ne renvoie que ses lignes)
 const lienPublic = (page, jeton) => (B.retour || location.href.split("?")[0]).split("?")[0] + "?page=" + encodeURIComponent(page) + "&e=" + (ETAT_ME?.espace ?? "exemple") + (jeton ? "&jeton=" + encodeURIComponent(jeton) : "");
 const JETON_PAGE = PAGE?.jeton ?? (B.verif || B.essai ? Object.values(S.demo ?? {}).flat().map((x) => x?.[Object.keys(x ?? {}).find((k) => /^(jeton|token|code_acces|cle_acces)(_|$)/.test(k))]).find(Boolean) : "") ?? "";
-const ctx = { lienPublic, html, h, Fragment, useState, useEffect, useMemo, useRef, useCallback, ui, fmt, db, useCollection, toast, go, Icone, ia, email, annulerEmail, emailsEnvoyes, pdf, lienAgenda };
+const ctx = { lienPublic, defs: S.collections ?? [], pages: (S.ecrans ?? []).filter((e) => e.public), html, h, Fragment, useState, useEffect, useMemo, useRef, useCallback, ui, fmt, db, useCollection, toast, go, Icone, ia, email, annulerEmail, emailsEnvoyes, pdf, lienAgenda };
 const iaPublic = (consigne, o = {}) => call("public-ia", { page: PAGE?.id, espace: PAGE?.espace, consigne, texte: o.texte ?? "", json: !!o.json }).then((r) => r.resultat);
 const ctxPublic = { ...ctx, db: dbPublic, useCollection: mkUseCollection(dbPublic), ia: refuse, email: refuse, annulerEmail: refuse, emailsEnvoyes: refuse, lienAgenda: refuse, go: () => {} };
 // Outil ou jeu (troisième type de projet) : une page ouverte directement, sans compte ni serveur.
@@ -752,11 +769,20 @@ const dbOutil = { list: async () => [], get: async () => null, add: horsOutil, u
 const ctxOutil = { ...ctx, useMemoire, db: dbOutil, useCollection: mkUseCollection(dbOutil), ia: horsOutil, email: horsOutil, annulerEmail: horsOutil, emailsEnvoyes: horsOutil, lienAgenda: horsOutil, pdf: () => {}, go: () => {} };
 // Composants professionnels fournis aux écrans écrits par l'IA (méthode v2) : une seule copie dans la page, pas une par écran
 const PRO = S.composants === "pro" ? ${JSON.stringify(COMMUN).replace(/</g, "\\u003c")} : "";
+// Tableau par étapes du kit : une étape vide se replie, une étape à la fois au téléphone (l'ancien laissait un grand vide)
+const ENTETE_PRO = "const lienPublic=ctx.lienPublic,DEFS=ctx.defs,PAGES=ctx.pages;\\n";
+const KIT = PRO ? (() => { try { return new Function("ctx", "const {html,h,Fragment,useState,useEffect,useMemo,useRef,useCallback,ui,fmt,db,useCollection,toast,go,Icone}=ctx;\\n" + ENTETE_PRO + PRO + "\\nreturn { Etapes, Gestion, Onglets };")(ctx); } catch (e) { console.error("kit", e); return null; } })() : null;
+if (KIT) ui.Kanban = KIT.Etapes;
+// Complément posé par le contrôle qualité : une donnée que l'écran avait oublié de gérer a son onglet, au même endroit (spec.complements)
+function AvecComplements({ E, liste, enfant }) {
+  const [vue, setVue] = useState("_"), nom = (c) => (S.collections ?? []).find((x) => x.nom === c)?.label ?? c;
+  return html\`<div><div class="mb-5"><\${KIT.Onglets} valeur=\${vue} onChange=\${setVue} options=\${[["_", E.titre], ...liste.map((x) => [x.col, nom(x.col)])]}/></div>\${vue === "_" ? enfant : html\`<\${KIT.Gestion} key=\${vue} col=\${vue} recu=\${!!liste.find((x) => x.col === vue)?.recu}/>\`}</div>\`;
+}
 const ECRANS = (S.ecrans ?? []).filter((e) => e.code).map((e) => {
   let Comp, f;
   try {
-    f = new Function("ctx", "const {html,h,Fragment,useState,useEffect,useMemo,useRef,useCallback,useMemoire,ui,fmt,db,useCollection,toast,go,Icone,ia,email,annulerEmail,emailsEnvoyes,pdf,lienAgenda,user,params}=ctx;\\n" + (PRO && !e.modele ? "const lienPublic=ctx.lienPublic;\\n" + PRO + "\\nreturn (function(){\\n" + e.code + "\\n;return typeof Ecran==='function'?Ecran:null;})();" : e.code) + "\\n;return typeof Ecran==='function'?Ecran:null;");
-    Comp = (props) => { const C = useMemo(() => f({ ...(OUTIL ? ctxOutil : e.public ? { ...ctxPublic, ia: e.ia ? iaPublic : refuse } : ctx), user: e.public || OUTIL ? null : props.user, params: props.params }), [props.params]); return C ? h(C, e.public ? { jeton: JETON_PAGE, ...props } : props) : html\`<\${Casse} titre=\${e.titre}/>\`; };
+    f = new Function("ctx", "const {html,h,Fragment,useState,useEffect,useMemo,useRef,useCallback,useMemoire,ui,fmt,db,useCollection,toast,go,Icone,ia,email,annulerEmail,emailsEnvoyes,pdf,lienAgenda,user,params}=ctx;\\n" + (PRO && !e.modele ? ENTETE_PRO + PRO + "\\nreturn (function(){\\n" + e.code + "\\n;return typeof Ecran==='function'?Ecran:null;})();" : e.code) + "\\n;return typeof Ecran==='function'?Ecran:null;");
+    Comp = (props) => { const C = useMemo(() => f({ ...(OUTIL ? ctxOutil : e.public ? { ...ctxPublic, ia: e.ia ? iaPublic : refuse } : ctx), user: e.public || OUTIL ? null : props.user, params: props.params }), [props.params]); const plus = !e.public && KIT && S.complements?.[e.id]; if (C && plus?.length) return h(AvecComplements, { E: e, liste: plus, enfant: h(C, props) }); return C ? h(C, e.public ? { jeton: JETON_PAGE, ...props } : props) : html\`<\${Casse} titre=\${e.titre}/>\`; };
   } catch (err) { console.error(e.id, err); Comp = () => html\`<\${Casse} titre=\${e.titre}/>\`; }
   return { ...e, Comp, f };
 });
@@ -2028,7 +2054,7 @@ function BandeauExemples({ n }) {
   </div>\`;
 }
 function Appli({ user, etat, onLogout, tour, onFinTour }) {
-  const PRIVES = ECRANS.filter((e) => !e.public), PUBLIQUES = ECRANS.filter((e) => e.public);
+  const PRIVES = ECRANS.filter((e) => !e.public), PUBLIQUES = ECRANS.filter((e) => e.public && !(S.composants === "pro" && (e.lecture ?? []).some((n) => { const c = (S.collections ?? []).find((x) => x.nom === n); return c && n !== e.ecriture && c.champs?.some((f) => /^(jeton|token|code_acces|cle_acces)(_|$)/.test(f.nom)) && !c.champs.some((f) => f.type === "booleen" && /publi|en_ligne|visible/.test(f.nom)); })));
   const [cur, setCur] = useState({ id: PRIVES.some((e) => e.id === B.ecran) ? B.ecran : PRIVES[0]?.id, params: null }), [menu, setMenu] = useState(false), [toasts, setToasts] = useState([]);
   nav = (id, params = null) => { if (id === "_abonnement" || id === "_equipe" || id === "_compte" || id === "_donnees" || PRIVES.some((e) => e.id === id)) { setCur({ id, params }); setMenu(false); } };
   useEffect(() => bus.on("toast", (t) => { setToasts((x) => [...x, t]); setTimeout(() => setToasts((x) => x.filter((y) => y.id !== t.id)), 3000); }), []);
@@ -2063,7 +2089,7 @@ function Appli({ user, etat, onLogout, tour, onFinTour }) {
       \${etat.exemples > 0 && !B.verif && !B.capture && html\`<\${BandeauExemples} n=\${etat.exemples}/>\`}
       <div class="max-w-6xl mx-auto p-5 sm:p-8">\${!tour && E?.id === PRIVES[0]?.id && html\`<\${PremiersPas} user=\${user} publiques=\${PUBLIQUES} lien=\${lienPage}/>\`}\${E ? html\`<\${Garde} k=\${E.id} titre=\${E.titre}><\${E.Comp} key=\${E.id + JSON.stringify(cur.params)} user=\${user} params=\${cur.params} etat=\${etat}/></\${Garde}>\` : null}</div></main>
     <\${Onglets}/>
-    \${tour && html\`<\${Tour} onFin=\${onFinTour}/>\`}
+    \${tour && html\`<\${Tour} onFin=\${onFinTour}/>\`}<\${RelireMail}/>
     <div class="fixed bottom-24 md:bottom-4 right-4 z-50 space-y-2">\${toasts.map((t) => html\`<div class=\${cls("anim rounded-xl px-4 py-2.5 text-sm text-white shadow-lg", t.type === "bad" ? "bg-red-600" : "bg-slate-900")}>\${t.msg}</div>\`)}</div>
   </div>\`;
 }
@@ -2153,6 +2179,8 @@ function Verif() {
       if (!erreur && zone) { try { const pbs = await gestesEcran(zone); gestes = pbs.length ? pbs : []; if (pbs.length) erreur = "En testant l'écran comme un utilisateur : " + pbs.join(" "); } catch (x) { gestes = null; } }
       // Finition (projets construits avec un système de design seulement) : un échec passe par la même boucle de correction
       if (!erreur && S.design && zone) { try { const pbs = controlesDesign(zone, false, lintFr); if (pbs.length) erreur = "Finition : " + pbs.join(" "); } catch (x) {} }
+      // Nom écrasé en colonne d'une syllabe par ligne (fréquent au téléphone) : illisible, donc refusé
+      if (!erreur && S.composants === "pro" && zone) { const e = [...zone.querySelectorAll("p,b,span,h2,h3,td")].find((el) => { const t = el.textContent.trim(), r = el.getBoundingClientRect(); return !el.querySelector("p,b,span,svg") && t.length > 7 && r.width > 0 && r.width < 64 && r.height > 5 * parseFloat(getComputedStyle(el).fontSize); }); if (e) erreur = "Texte écrasé : « " + e.textContent.trim().slice(0, 40) + " » s'affiche sur une colonne trop étroite. Donne une largeur minimale au texte (min-w-[min(70%,11rem)]) et laisse la ligne passer à la suivante (flex-wrap)."; }
       res.current.push({ id: E.id, ok: !erreur, erreur: erreur && String(erreur).slice(0, 700), gestes: gestes != null });
       VERRS.length = 0;
       setI(i + 1);

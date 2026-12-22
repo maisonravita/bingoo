@@ -7,15 +7,22 @@ export const champJeton = (col) => liste(col?.champs).find((c) => JETON.test(c.n
 
 /** Ce qu'un écran fait de chaque collection : { cree, lit }. */
 export function usages(code) {
-  const c = String(code ?? ""), cree = new Set(), lit = new Set();
+  const c = String(code ?? ""), cree = new Set(), lit = new Set(), modifie = new Set();
   for (const m of c.matchAll(/(\w+)\s*=\s*useCollection\(\s*["'](\w+)["']/g)) { lit.add(m[2]); if (new RegExp(`\\b${m[1]}\\.add\\(`).test(c)) cree.add(m[2]); }
   for (const m of c.matchAll(/\{([^}]*)\}\s*=\s*useCollection\(\s*["'](\w+)["']/g)) { lit.add(m[2]); if (/\badd\b/.test(m[1]) && /\b\w*add\w*\(/i.test(c)) cree.add(m[2]); }
   for (const m of c.matchAll(/\bdb\.(add|list|get)\(\s*["'](\w+)["']/g)) (m[1] === "add" ? cree : lit).add(m[2]);
   for (const m of c.matchAll(/ui\.Fiches[^>]*?\bcol=(?:\$\{)?["'](\w+)["']/g)) { cree.add(m[1]); lit.add(m[1]); }
+  // Bloc réutilisé pour plusieurs données : function Liste({ col }) { const c = useCollection(col) … } puis <Liste col="produits">
+  if (/useCollection\(\s*[a-z_]\w*\s*[,)]/.test(c)) for (const m of c.matchAll(/\b(?:col|collection|nom)\s*[=:]\s*(?:\$\{)?\s*["'](\w+)["']/g)) { lit.add(m[1]); if (/\.add\(/.test(c)) cree.add(m[1]); if (/\.update\(/.test(c)) modifie.add(m[1]); }
   // Ajout indirect (« const c = type === "a" ? A : B; c.add(…) ») : on ne sait pas lequel, on ne condamne pas un écran qui marche
   const lies = new Set([...c.matchAll(/(\w+)\s*=\s*useCollection\(/g)].map((m) => m[1]));
-  if ([...c.matchAll(/\b(\w+)\.add\(/g)].some((m) => m[1] !== "db" && !lies.has(m[1]) && new RegExp(`\\b${m[1]}\\s*=[^=;\\n]*\\b(?:${[...lies].join("|") || "-"})\\b`).test(c)) || /\bdb\.add\(\s*[a-z_]\w*\s*,/.test(c)) for (const n of lit) cree.add(n);
-  return { cree, lit };
+  if ([...c.matchAll(/\b(\w+)\.add\(/g)].some((m) => m[1] !== "db" && !lies.has(m[1]) && new RegExp(`\\b${m[1]}\\s*=[^;\\n]*\\b(?:${[...lies].join("|") || "-"})\\b`).test(c)) || /\bdb\.add\(\s*[a-z_]\w*\s*,/.test(c)) for (const n of lit) cree.add(n);
+  for (const m of c.matchAll(/(\w+)\s*=\s*useCollection\(\s*["'](\w+)["']/g)) if (new RegExp(`\\b${m[1]}\\.update\\(`).test(c)) modifie.add(m[2]);
+  for (const m of c.matchAll(/\{([^}]*)\}\s*=\s*useCollection\(\s*["'](\w+)["']/g)) if (/\bupdate\b/.test(m[1])) modifie.add(m[2]);
+  for (const m of c.matchAll(/\bdb\.update\(\s*["'](\w+)["']/g)) modifie.add(m[1]);
+  for (const m of c.matchAll(/(?:ui\.Fiches|\bGestion\b)[^>]*?\bcol=(?:\$\{)?["'](\w+)["']/g)) { modifie.add(m[1]); cree.add(m[1]); lit.add(m[1]); }
+  if (!modifie.size && /\.update\(/.test(c)) for (const n of lit) modifie.add(n); // modification indirecte : on ne condamne pas sans preuve
+  return { cree, lit, modifie };
 }
 /** Attribue chaque collection à un écran privé : gere (la créer et la modifier) ou suit (traiter ce que les visiteurs envoient). */
 export function repartir(spec, archi = []) {
@@ -23,7 +30,7 @@ export function repartir(spec, archi = []) {
   if (!prives.length) return out;
   const demande = new Map(liste(archi).map((e) => [e.id, new Set(liste(e.gere))])), envoyees = new Set(publics.map((e) => e.ecriture).filter(Boolean));
   for (const col of liste(spec.collections)) {
-    const m = mots(col.nom + " " + (col.label ?? "")), note = (e, i) => (demande.get(e.id)?.has(col.nom) ? 10 : 0) + [...mots(e.titre + " " + e.id)].filter((x) => m.has(x)).length * 4 + [...mots(e.but)].filter((x) => m.has(x)).length - (i === 0 && prives.length > 1 ? 1.5 : 0) - out[e.id].gere.length * 0.4;
+    const m = mots(col.nom + " " + (col.label ?? "")), note = (e, i) => (demande.get(e.id)?.has(col.nom) ? 10 : 0) + [...mots(e.titre + " " + e.id)].filter((x) => m.has(x)).length * 4 + [...mots(e.but)].filter((x) => m.has(x)).length - (i === 0 && prives.length > 1 ? 0.9 : 0) - out[e.id].gere.length * 0.4;
     const choisi = prives.map((e, i) => ({ e, n: note(e, i), i })).sort((a, b) => b.n - a.n || a.i - b.i)[0].e;
     out[choisi.id][envoyees.has(col.nom) ? "suit" : "gere"].push(col.nom);
   }
@@ -34,7 +41,7 @@ export function manquesEcran(code, role, spec) {
   const u = usages(code), pbs = [];
   for (const n of liste(role?.gere)) if (!u.cree.has(n)) pbs.push(`Aucun moyen de créer « ${n} » : c'est cet écran qui doit le permettre (bouton, formulaire, .add).`);
   for (const n of liste(role?.suit)) if (!u.lit.has(n)) pbs.push(`Les « ${n} » envoyées par les visiteurs ne sont visibles nulle part : cet écran doit les afficher et les traiter.`);
-  for (const n of liste(role?.gere)) if (champJeton(liste(spec?.collections).find((c) => c.nom === n)) && !/lienPublic\(/.test(code)) pbs.push(`« ${n} » s'ouvre par un lien privé : propose « Copier le lien » avec lienPublic(page, jeton).`);
+  for (const n of liste(role?.gere)) if (champJeton(liste(spec?.collections).find((c) => c.nom === n)) && !/lienPublic\(/.test(code) && !new RegExp(`Gestion[^>]*col=(?:\\$\\{)?["']${n}["']`).test(code)) pbs.push(`« ${n} » s'ouvre par un lien privé : propose « Copier le lien » avec lienPublic(page, jeton).`);
   return pbs;
 }
 /** Vue d'ensemble, une fois tout écrit : ce que personne ne peut créer, ce que personne ne voit. */
@@ -43,8 +50,8 @@ export function orphelines(spec) {
   return liste(spec.collections).filter((c) => envoyees.has(c.nom) ? !P.some((u) => u.lit.has(c.nom)) : !P.some((u) => u.cree.has(c.nom))).map((c) => c.nom);
 }
 // Promesses de la page de vente vérifiables dans le code : si rien ne les tient, la phrase est retirée (jamais une fonction annoncée et absente)
-const PREUVES = [
-  [/\brappels?\b|relances? automatiques?|vous pr[ée]vient|alertes? (?:par )?e-?mail/i, /\bquand\s*:|rappels?\s*:\s*\[|url_surveillee/],
+export const PREUVES = [
+  [/\brappels?\b|relances? automatiques?|vous pr[ée]vient/i, /\bquand\s*:|rappels?\s*:\s*\[|url_surveillee/], [/alertes? (?:par )?e-?mail/i, /\bemail\s*\(|url_surveillee/],
   [/\bpdf\b/i, /\bpdf\s*\(/], [/\bIA\b|intelligence artificielle/, /\bia\s*\(/], [/\bsms\b|whatsapp/i, /(?!)/],
   [/signature [ée]lectronique/i, /(?!)/], [/par (?:consultant|collaborateur|commercial|utilisateur)\b|attribu\w+ .{0,30}(?:consultant|collaborateur)/i, /consultant|collaborateur|responsable|assigne/],
 ];

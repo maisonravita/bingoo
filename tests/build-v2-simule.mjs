@@ -51,6 +51,9 @@ const base = H.appels.length; assert.ok(base <= 3 + H.app.spec.ecrans.length, "a
 const moy = (k, f) => Math.round(H.appels.filter(f).reduce((a, x) => a + x[k], 0) / H.appels.filter(f).length);
 console.log(`construction simulée : ${base} appels pour ${H.app.spec.ecrans.length} écrans, ${H.max} ensemble, demande moyenne d'un écran ${moy("entree", (x) => x.outil === "ecran")} caractères (+ ${moy("systeme", (x) => x.outil === "ecran")} en cache)`);
 assert.deepEqual(H.job.plan.ecrans.contacts.suit, ["contacts"], "les demandes des visiteurs arrivent à l'écran Contacts");
+// Bingoo Quality Engine : le contrat est posé avant l'écriture, présent dans chaque demande, et la mise en ligne reste fermée tant que le robot n'a pas joué
+assert.ok(H.app.spec.parcours.some((p) => p.id === "creer:affaires") && H.app.spec.parcours.some((p) => p.type === "metier"), "contrat de parcours dans le SaaS livré"); assert.ok(H.app.spec.qualite?.roles);
+{ const { refusDeLivraison } = await import("../supabase/functions/_shared/parcours.mjs"); assert.ok(refusDeLivraison({ version: 1, spec: H.app.spec, verif: { ok: true, version: 1 } }), "un robot d'écrans content ne suffit plus"); }
 await lancer({ casse: 2 }); assert.equal(H.job.statut, "fini", "un écran cassé est réécrit, jamais enregistré");
 await lancer({ refusVitrine: 1 }); assert.equal(H.job.statut, "fini"); assert.equal(H.appels.filter((x) => x.outil === "poser_la_structure").length, 1, "la moitié déjà payée n'est pas repayée");
 await lancer({ refusVitrine: 99 }); assert.equal(H.job.statut, "erreur", "un échec répété s'arrête et alerte, au lieu de tourner sans fin");

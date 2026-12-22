@@ -22,3 +22,7 @@ fs.writeFileSync(new URL("../supabase/functions/_shared/modeles-commun.ts", impo
 fs.writeFileSync(new URL("../src/lib/composantsPro.js", import.meta.url).pathname, "// Généré par scripts/modeles.mjs (modeles/_pro.js) : composants professionnels donnés aux écrans écrits par l'IA\nexport const COMMUN = " + JSON.stringify(pro) + ";\n");
 fs.writeFileSync(new URL("../src/lib/siteProCode.js", import.meta.url).pathname, "// Généré par scripts/modeles.mjs (modeles/_site.js) : page de vente du Design Engine\nexport const CODE_SITE_PRO = " + JSON.stringify(fs.readFileSync(path.join(racine, "_site.js"), "utf8")) + ";\n");
 console.log(Object.entries(out).map(([k, v]) => `${k}: ${Object.keys(v).length} écrans`).join(", "));
+
+// Écrans de référence par métier, écrits avec le kit professionnel : donnés en exemple à l'IA, et joués par le robot (scripts/qualite/exemple.mjs)
+{ const d = path.join(racine, "_metiers"), o = Object.fromEntries(fs.readdirSync(d).filter((f) => f.endsWith(".js")).sort().map((f) => [f.replace(/\.js$/, ""), fs.readFileSync(path.join(d, f), "utf8")]));
+  fs.writeFileSync(new URL("../supabase/functions/_shared/modeles-metiers.ts", import.meta.url).pathname, "// Généré par scripts/modeles.mjs (modeles/_metiers)\nexport const METIERS_ECRANS: Record<string, string> = " + JSON.stringify(o) + ";\n"); }
