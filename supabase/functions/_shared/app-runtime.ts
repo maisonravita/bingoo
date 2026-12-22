@@ -5,6 +5,8 @@
 // - Abonnements : encaissés sur le compte Stripe du créateur (sa clé, gardée côté serveur) ; l'abonnement vaut pour tout l'espace.
 // - Pas de nombre maximal de comptes ; les inscriptions sont limitées par adresse IP (anti-abus).
 // deno-lint-ignore-file no-explicit-any
+// @ts-ignore module JS partagé
+import { JETON } from "./couverture.mjs";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.45.4";
 
 const LIM = { inscriptionsParHeure: 15, rows: 20000, taille: 20000, mailsJourEspace: 100, mailsJourApp: 1000, fichiersEspace: 500, octetsFichier: 4_500_000 };
@@ -436,14 +438,19 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       if (action === "public-list") {
         if (!(page.lecture ?? []).includes(col)) throw new Err(403, "Lecture non autorisée");
         const champs = (def.champs ?? []) as any[];
-        const drapeau = champs.find((c) => c.type === "booleen" && /^(publie|publiee|visible|publique|en_ligne|affiche|approuve)$/.test(c.nom))?.nom;
+        const drapeau = champs.find((c) => c.type === "booleen" && /^(publie|publiee|visible|publique|en_ligne|publiee?_en_ligne|visible_en_ligne|affiche|approuve)$/.test(c.nom))?.nom;
         let q = admin.from("saas_app_rows").select("id, data, at, maj").eq("app_id", app.id).eq("espace_id", espace).eq("col", col);
-        if (drapeau) q = q.eq(`data->>${drapeau}`, "true");
+        // Lien privé (dossier, sélection, devis d'UN client) : le tri se fait ici. Avant, tout partait et le navigateur cachait le reste.
+        const chJeton = champs.find((c) => JETON.test(c.nom))?.nom, jeton = String(b.jeton ?? "").slice(0, 80);
+        const parLien = !!chJeton && jeton.length >= 6;
+        if (chJeton && !parLien && !drapeau) return { status: 200, body: [] };
+        if (parLien) q = q.eq(`data->>${chJeton}`, jeton);
+        else if (drapeau) q = q.eq(`data->>${drapeau}`, "true");
         const { data } = await q.order("at", { ascending: false }).limit(300);
         // Ce que d'autres visiteurs ont envoyé (réservations…) : seulement les champs utiles au calcul (dates, durées, statut), jamais leurs coordonnées
         const prive = new Set(champs.filter((c) => ["email", "telephone"].includes(c.type)).map((c) => c.nom));
-        const recu = col === page.ecriture && !drapeau;
-        const garde = (k: string) => !prive.has(k) && !/^_/.test(k) && (!recu || /date|heure|debut|fin|duree|creneau|statut|type|jour|_id$/.test(k));
+        const recu = col === page.ecriture && !drapeau && !parLien;
+        const garde = (k: string) => !prive.has(k) && (parLien || !JETON.test(k)) && !/^_/.test(k) && (!recu || /date|heure|debut|fin|duree|creneau|statut|type|jour|_id$/.test(k));
         return { status: 200, body: (data ?? []).map((r: any) => ({ ...Object.fromEntries(Object.entries(r.data ?? {}).filter(([k]) => garde(k))), id: r.id, created_at: r.at })) };
       }
       if (col !== page.ecriture) throw new Err(403, "Envoi non autorisé");

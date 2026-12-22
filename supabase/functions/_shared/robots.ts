@@ -2,7 +2,9 @@
 // (1er déc. 2026). Clé GITHUB_ACTIONS_TOKEN ajoutée par Jean (droit « Actions » sur le dépôt bingoo seulement).
 // Jamais deux robots de test en même temps : s'il en tourne déjà un, il reprendra le site au passage suivant.
 export async function lancerRobotVerif(max = 15): Promise<{ lance: boolean; raison?: string }> {
-  const jeton = Deno.env.get("GITHUB_ACTIONS_TOKEN");
+  // Même clé de secours que les autres tâches : sans elle, le robot n'est jamais parti après la construction de Kelvo (22 déc. 2026)
+  const { admin } = await import("./core.ts");
+  const jeton = Deno.env.get("GITHUB_ACTIONS_TOKEN") || (await admin.from("app_secrets").select("value").eq("name", "github_dispatch_token").maybeSingle()).data?.value;
   if (!jeton) return { lance: false, raison: "clé GitHub absente" };
   const h = { authorization: `Bearer ${jeton}`, accept: "application/vnd.github+json", "user-agent": "bingoo" };
   const base = "https://api.github.com/repos/maisonravita/bingoo/actions";

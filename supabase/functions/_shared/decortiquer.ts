@@ -64,7 +64,7 @@ integrations (liste de noms d'outils connectés, si visibles),
 technologies (liste courte de noms de technologies, ex. React, Next.js, Stripe, d'après le relevé REA ; jamais de libellé interne de l'outil comme vendor_fingerprint, ni de route ; liste vide si rien de sûr),
 plan (objet {indispensables : 5 à 7 fonctions pour une première version, pour_faire_mieux : 3 à 5 idées pour te démarquer}),
 pages (une entrée par page lue, dans l'ordre : {url, role (accueil, tarifs, fonctionnalité, documentation, aide, intégrations, autre), apprend (une phrase : ce que cette page révèle du logiciel, de ses écrans ou de ses réglages)}),
-points_faibles (2 à 5 limites ou manques visibles de l'original, chacun appuyé sur ce que montrent les pages ; liste vide si rien de sûr).`, { maxTokens: 6000 });
+points_faibles (2 à 5 limites ou manques visibles de l'original, chacun appuyé sur ce que montrent les pages ; liste vide si rien de sûr).`, { maxTokens: 9000 });
   if (!Array.isArray(r?.fonctionnalites) || !r.fonctionnalites.some((f: any) => f?.nom && f?.detail && f?.preuve)) {
     throw new Error("La synthèse REA ne contient aucune fonctionnalité documentée");
   }

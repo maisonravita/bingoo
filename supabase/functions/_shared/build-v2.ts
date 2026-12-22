@@ -16,6 +16,8 @@ import { appliquer, candidats, choisir } from "./direction-artistique.mjs";
 // @ts-ignore module JS partagé
 import { controlerEcran } from "./qualite-ecran.mjs";
 // @ts-ignore module JS partagé
+import { champJeton, manquesEcran, orphelines, promessesTenues, repartir } from "./couverture.mjs";
+// @ts-ignore module JS partagé
 import { socleDuDomaine } from "./modele-proche.mjs";
 // @ts-ignore module JS partagé
 import { cle, codeDe, coupeAuMot, prochaine, retoucher, sansReprise, squelette } from "./methode-v2.mjs";
@@ -41,6 +43,9 @@ COMPOSANTS PROFESSIONNELS BINGOO (déjà fournis, à utiliser en priorité ; ne 
 - <\${Segments} valeur onChange options=\${[[valeur, libellé]]}/> : filtre court. <\${Onglets} valeur onChange options/> : vues d'un écran. <\${Recherche} valeur onInput placeholder/> : recherche.
 - <\${Vide} icone titre texte action=\${html\`<\${Bouton} …>\`}/> : état vide. ilya(date), jourISO(date), decale(nJours) : aides de date.
 
+- Page ouverte par un lien privé (un client ne voit que ce qui le concerne) : la collection a un champ « jeton ». L'écran interne crée jeton: crypto.randomUUID().slice(0, 13) et propose « Copier le lien » : navigator.clipboard.writeText(lienPublic("pub_…", ligne.jeton)). La page publique lit la collection normalement : le serveur n'envoie que les lignes de ce lien (props.jeton dit s'il y en a un). Jamais window.location.
+- E-mail écrit par l'utilisateur : une ui.Modal avec objet et message à relire avant email(). Jamais un message vide ou à trous.
+
 EXIGENCES DE FINITION (contrôlées avant enregistrement) :
 - Le produit a SA forme : l'écran principal montre le cœur du métier (planning, pipeline, éditeur, plan de salle…), jamais une simple liste avec un bouton « Ajouter ». ui.Fiches et ui.Table seulement pour des réglages ou un écran secondaire.
 - Hiérarchie nette : ce qui demande une action aujourd'hui en premier, puis le reste. Une rangée de Kpi seulement si elle aide à décider, et quatre au plus.
@@ -50,7 +55,7 @@ EXIGENCES DE FINITION (contrôlées avant enregistrement) :
 
 const CHAMPS = { type: "array", items: { type: "object", properties: { nom: { type: "string" }, type: { type: "string", enum: ["texte", "nombre", "montant", "date", "choix", "booleen", "email", "telephone", "lien", "json"] }, valeurs: { type: "array", items: { type: "string" } } }, required: ["nom", "type"] } };
 const OUTIL_ARCHI = { name: "poser_la_structure", description: "Structure complète du SaaS", input_schema: { type: "object", properties: {
-  ecrans: { type: "array", items: { type: "object", properties: { id: { type: "string" }, titre_menu: { type: "string" }, icone: { type: "string", enum: ICONES }, reference: { type: "string", description: "modele/ecran de la bibliothèque" }, intention: { type: "string" } }, required: ["id", "icone", "reference", "intention"] } },
+  ecrans: { type: "array", items: { type: "object", properties: { id: { type: "string" }, titre_menu: { type: "string" }, icone: { type: "string", enum: ICONES }, reference: { type: "string", description: "modele/ecran de la bibliothèque" }, intention: { type: "string" }, gere: { type: "array", items: { type: "string" }, description: "collections que CET écran permet de créer et de modifier" } }, required: ["id", "icone", "reference", "intention", "gere"] } },
   pages_publiques: { type: "array", items: { type: "object", properties: { id: { type: "string" }, lecture: { type: "array", items: { type: "string" } }, ecriture: { type: "string" }, reference: { type: "string" }, intention: { type: "string" } }, required: ["id", "lecture", "reference", "intention"] } },
   collections: { type: "array", items: { type: "object", properties: { nom: { type: "string" }, label: { type: "string" }, champs: CHAMPS }, required: ["nom", "champs"] } },
   demo: { type: "object", description: "{ collection: [lignes] }" } }, required: ["ecrans", "pages_publiques", "collections", "demo"] } };
@@ -97,9 +102,11 @@ ${catalogueEcrans()}
 ${socle ? `\nLe modèle « ${socle} » est du même métier : prends-y tes références en priorité.\n` : ""}
 Rends :
 - ecrans et pages_publiques : exactement ceux de la conception (mêmes id). reference = l'écran de la bibliothèque dont la composition convient le mieux (deux écrans du SaaS ne partagent pas la même référence). intention = 2 phrases : ce que la personne voit en premier, et l'élément propre à ce métier qui le distingue d'un logiciel générique.
+- gere : chaque collection (existante ou ajoutée) est gérée par UN écran, celui où l'utilisateur la crée naturellement. Aucune collection sans écran : sinon la fonction est inutilisable.
+- Une page publique réservée à un client précis (lien privé) : sa collection lue doit avoir un champ « jeton » (texte) ; ajoute-le.
 - pages_publiques : lecture = les collections que le visiteur doit voir (jamais une collection qui contient les coordonnées d'autres clients) ; ecriture = la seule collection où il envoie sa demande.
 - collections : SEULEMENT ce qui manque pour que chaque écran marche vraiment (collection entière, ou champs à ajouter à une collection existante). Tableau vide si rien ne manque. Une réservation a debut (date-heure, type texte), duree (nombre) et statut (choix).
-- demo : 5 à 8 lignes réalistes pour chaque collection principale, 3 à 5 pour les autres, noms français, dates autour du ${new Date().toISOString().slice(0, 10)} (passé et à venir), chaque statut représenté, montants plausibles, mêmes noms d'une collection à l'autre. Pour relier deux collections, mets ref: "x1" sur la ligne visée et "x1" dans le champ qui la désigne.`, echeance, 13000)),
+- demo : 10 à 14 lignes pour la collection affichée par l'écran principal (assez pour que le premier élément ouvert soit bien rempli, chaque étape occupée), 5 à 7 pour les autres, noms français, dates autour du ${new Date().toISOString().slice(0, 10)} (passé et à venir), chaque statut représenté, montants plausibles, mêmes noms d'une collection à l'autre. Pour relier deux collections, mets ref: "x1" sur la ligne visée et "x1" dans le champ qui la désigne.`, echeance, 13000)),
     moitie("vitrine", () => parOutil(OUTIL_VITRINE, "Tu es le directeur artistique et le rédacteur de Bingoo. Chaque SaaS doit avoir sa personnalité, sans ressembler aux autres.",
       `Produit : ${JSON.stringify({ nom, concept: c.concept, clientele: c.clientele, formules: c.formules, fonctions_cles: c.fonctions_cles, ameliorations: c.ameliorations })}
 
@@ -130,6 +137,10 @@ Types : hero, probleme, fonctions, etapes, avant_apres, cas_usage, tarifs, faq, 
   const choix = choisir({ texte: metier, nom, id: vitrine.direction, couleur: vitrine.couleur, recents });
   await admin.from("saas_apps").update({ brouillon: { ...appliquer(app!.brouillon, choix), composants: "pro", demo_ancre: new Date().toISOString().slice(0, 10) } }).eq("id", cree.app_id);
   const plan = { methode: 2, direction: choix.direction.id, essais: {}, ecrans: Object.fromEntries([...(archi.ecrans ?? []).map((e: any) => [cle(e.id), e]), ...(archi.pages_publiques ?? []).map((e: any) => ["pub_" + cle(e.id).replace(/^pub_/, ""), e])].map(([k, e]: any) => [k, { reference: String(e.reference ?? ""), intention: String(e.intention ?? "").slice(0, 500) }])) };
+  // Chaque donnée a un écran responsable, décidé ici : celui de l'IA s'il est cohérent, sinon le plus proche par son sujet
+  { const { data: cree2 } = await admin.from("saas_apps").select("brouillon").eq("id", cree.app_id).single();
+    const roles = repartir(cree2!.brouillon, (archi.ecrans ?? []).map((e: any) => ({ id: cle(e.id), gere: (e.gere ?? []).map(cle) })));
+    for (const [id, r] of Object.entries(roles)) (plan.ecrans as any)[id] = { ...((plan.ecrans as any)[id] ?? { reference: "", intention: "" }), ...(r as any) }; }
   await admin.from("build_v1_jobs").update({ app_id: cree.app_id, plan, etape: "Écriture des écrans", maj: new Date().toISOString() }).eq("id", job.id);
   return { appId: String(cree.app_id), plan };
 }
@@ -150,7 +161,7 @@ async function ecrireUn(wsId: string, appId: string, spec: any, plan: any, e: an
 
 ÉCRAN À ÉCRIRE : ${e.id} « ${e.titre} »
 But : ${e.but}
-${p.intention ? `Intention : ${p.intention}\n` : ""}${e.public ? DOC_PUBLIC(e) : `\n${FAMILLES[spec.famille]?.guide ?? ""}`}
+${p.intention ? `Intention : ${p.intention}\n` : ""}${p.gere?.length ? `CET ÉCRAN EST LE SEUL À PERMETTRE DE CRÉER, MODIFIER ET SUPPRIMER : ${p.gere.map((n: string) => n + (champJeton(spec.collections.find((c: any) => c.nom === n)) ? " (avec son lien privé à copier)" : "")).join(", ")}. Sans cela, la fonction n'existe pas.\n` : ""}${p.suit?.length ? `CET ÉCRAN AFFICHE ET TRAITE ce que les visiteurs envoient : ${p.suit.join(", ")}.\n` : ""}${e.public ? DOC_PUBLIC(e) : `\n${FAMILLES[spec.famille]?.guide ?? ""}`}
 ${ref ? `\nÉCRAN DE RÉFÉRENCE (bibliothèque Bingoo) : garde son niveau de finition, sa composition et ses gestes ; adapte-les à CE produit, à ses données et à son vocabulaire. Ne garde aucun champ, aucun mot ni aucun écran qui n'existe pas ici.\n\`\`\`js\n${ref}\n\`\`\`` : ""}
 
 Réponds avec le code seul, dans un bloc \`\`\`js.`;
@@ -162,7 +173,7 @@ Réponds avec le code seul, dans un bloc \`\`\`js.`;
     try { new Function("ctx", code); } catch (x) { if (x instanceof SyntaxError) syntaxe = x.message; }
     if (syntaxe) return { bloquant: ["Erreur de syntaxe : " + syntaxe], finition: [] };
     const ct = alignerCode(code, spec), q = controlerEcran(ct.code, e, spec);
-    return { bloquant: q.bloquant, finition: [...q.finition, ...ct.alertes] };
+    return { bloquant: [...q.bloquant, ...(e.public ? [] : manquesEcran(ct.code, p, spec))], finition: [...q.finition, ...ct.alertes] };
   };
   let code = codeDe(await ecrire(messages)), q = controler(code), corrige: string[] = [];
   const defauts = [...q.bloquant, ...q.finition];
@@ -242,6 +253,21 @@ export async function toursV2(jobId: string, wsId: string): Promise<{ fini?: boo
     app = await lire(); suite = prochaine(plan, app.brouillon ?? app.spec);
   }
   if (suite.faire === "fini") {
+    // Dernier regard d'ensemble, sans IA : une donnée que personne ne peut créer renvoie l'écran responsable à l'écriture (une fois)
+    const complet = app.spec?.ecrans?.length ? app.spec : app.brouillon, seules = orphelines(complet);
+    if (seules.length && !plan.complete) {
+      plan.complete = true; noter({ outil: "couverture", ok: false, erreur: "Sans écran pour les créer : " + seules.join(", ") });
+      for (const e of complet.ecrans.filter((x: any) => !x.public && [...(plan.ecrans?.[x.id]?.gere ?? []), ...(plan.ecrans?.[x.id]?.suit ?? [])].some((n: string) => seules.includes(n))).slice(0, 3)) {
+        if (Date.now() - debut > DERNIER_DEPART_MS) { plan.complete = false; break; }
+        await ecrireUn(wsId, appId!, complet, plan, e, echeance).then(() => noter({ outil: "ecrire_ecran", ecran: e.id, ok: true, complete: true }), (x) => noter({ outil: "ecrire_ecran", ecran: e.id, ok: false, erreur: String(x?.message ?? x).slice(0, 200) }));
+      }
+      if (!plan.complete) { await garder({}); return { suite: true }; }
+      app = await lire();
+    }
+    const reste = orphelines(app.spec ?? complet);
+    if (reste.length) { await garder({ statut: "erreur", erreur: "Fonctions incomplètes : " + reste.join(", ") }); return { fini: true }; } // jamais livré comme terminé
+    const tenues = promessesTenues(app.spec ?? complet);
+    if (tenues.retires.length) { noter({ outil: "promesses", ok: true, retirees: tenues.retires.slice(0, 12) }); await admin.from("saas_apps").update({ spec: tenues.spec, maj: new Date().toISOString() }).eq("id", appId); }
     await garder({ statut: "fini", etape: app.attente_validation ? "Construit : à vérifier puis publier" : "En ligne", erreur: null });
     // Le robot ouvre et clique chaque écran tout de suite ; il fait corriger seul ce qui échoue (le passage planifié reste le secours)
     { const { lancerRobotVerif } = await import("./robots.ts"); await lancerRobotVerif(5).catch(() => null); }

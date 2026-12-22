@@ -33,7 +33,7 @@ const lancer = async (options = {}) => {
     assert.ok(!b.tool_choice, "outil imposé : refusé par Sonnet 5.5 (400)"); assert.notEqual(b.thinking?.type, "disabled");
     H.enCours++; H.max = Math.max(H.max, H.enCours); await new Promise((ok) => setTimeout(ok, 5)); H.enCours--;
     const t = b.messages[0].content, outil = b.tools?.[0]?.name; H.appels.push({ outil: outil ?? (b.max_tokens === 1 ? "cache" : "ecran"), entree: JSON.stringify(b.messages).length, systeme: JSON.stringify(b.system).length });
-    if (outil === "poser_la_structure") return { stop_reason: "tool_use", content: [{ type: "tool_use", input: { ecrans: prives.map((e) => ({ id: e.id, icone: e.icone, reference: "crm/" + e.id, intention: "Voir l'essentiel." })), pages_publiques: [{ id: "contact", lecture: [], ecriture: "contacts", reference: "crm/pub_contact", intention: "Écrire." }], collections: [], demo: { contacts: [{ nom: "Claire Martin", statut: "prospect" }] } } }] };
+    if (outil === "poser_la_structure") return { stop_reason: "tool_use", content: [{ type: "tool_use", input: { ecrans: prives.map((e) => ({ id: e.id, icone: e.icone, reference: "crm/" + e.id, intention: "Voir l'essentiel.", gere: { contacts: ["contacts"], pipeline: ["affaires"], taches: ["taches"] }[e.id] ?? [] })), pages_publiques: [{ id: "contact", lecture: [], ecriture: "contacts", reference: "crm/pub_contact", intention: "Écrire." }], collections: [], demo: { contacts: [{ nom: "Claire Martin", statut: "prospect" }] } } }] };
     if (outil === "poser_la_direction") { if (refus-- > 0) throw new Error("coupure"); return { stop_reason: "tool_use", content: [{ type: "tool_use", input: { direction: "atelier", couleur: "#C2410C", slogan: "Vos devis suivis", sections: [{ type: "hero", titre: "Vos devis ne dorment plus", texte: "Relancez à temps." }], atouts: [], faq: [] } }] }; }
     if (b.max_tokens === 1) return { stop_reason: "max_tokens", content: [] };
     assert.ok(!t.includes("partagés par tous les modèles"), "le début commun de la bibliothèque n'est pas envoyé à l'IA");
@@ -50,6 +50,7 @@ if (process.env.VOIR) console.log(JSON.stringify(H.job.journal.filter((x) => x.c
 const base = H.appels.length; assert.ok(base <= 3 + H.app.spec.ecrans.length, "aucun appel superflu : " + base);
 const moy = (k, f) => Math.round(H.appels.filter(f).reduce((a, x) => a + x[k], 0) / H.appels.filter(f).length);
 console.log(`construction simulée : ${base} appels pour ${H.app.spec.ecrans.length} écrans, ${H.max} ensemble, demande moyenne d'un écran ${moy("entree", (x) => x.outil === "ecran")} caractères (+ ${moy("systeme", (x) => x.outil === "ecran")} en cache)`);
+assert.deepEqual(H.job.plan.ecrans.contacts.suit, ["contacts"], "les demandes des visiteurs arrivent à l'écran Contacts");
 await lancer({ casse: 2 }); assert.equal(H.job.statut, "fini", "un écran cassé est réécrit, jamais enregistré");
 await lancer({ refusVitrine: 1 }); assert.equal(H.job.statut, "fini"); assert.equal(H.appels.filter((x) => x.outil === "poser_la_structure").length, 1, "la moitié déjà payée n'est pas repayée");
 await lancer({ refusVitrine: 99 }); assert.equal(H.job.statut, "erreur", "un échec répété s'arrête et alerte, au lieu de tourner sans fin");

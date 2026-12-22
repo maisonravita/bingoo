@@ -26,6 +26,8 @@ export function controlerEcran(code, ecran, spec) {
   } else if (!/\$\{Entete\}|\$\{ui\.Page\}/.test(c)) finition.push("Commence l'écran par Entete (titre, phrase, actions).");
   if (/\balert\s*\(/.test(c)) bloquant.push("Pas de alert : avertir().");
   if (/onClick=\$\{\(\)\s*=>\s*(?:\{\s*\}|null|undefined|void 0)\s*\}/.test(c)) bloquant.push("Un bouton ne fait rien : chaque bouton agit vraiment.");
+  if (/\bemail\(\{[^}]*texte:[^}]*(?:,|:)\s*(?:\\n)+["'`]/.test(c)) bloquant.push("Un e-mail partirait vide : ouvre une fenêtre avec objet et message à relire avant l'envoi.");
+  if (ecran?.public && /location\.(?:search|hash|href)/.test(c)) bloquant.push("Page publique : pas de window.location, le lien privé arrive dans props.jeton.");
   if (/href=["']#["']/.test(c)) bloquant.push("Un lien ne mène nulle part (href=\"#\").");
   if (/lorem ipsum|bient[ôo]t disponible|coming soon|à venir prochainement/i.test(c) || /\bTODO\b/.test(c)) bloquant.push("Aucune fonction « bientôt disponible » ni texte de remplissage.");
   const recherche = /\$\{Recherche\}/.test(c) || /placeholder=(?:\$\{)?["'][^"']*recherch/i.test(c);

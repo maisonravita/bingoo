@@ -1,0 +1,58 @@
+// Couverture fonctionnelle d'un SaaS (22 déc. 2026). Kelvo, premier SaaS de la méthode v2, était beau mais on ne pouvait pas y créer un
+// poste : chaque écran, écrit en parallèle, supposait qu'un autre s'en chargeait. Ici : qui crée quoi, décidé AVANT, vérifié APRÈS. Sans IA.
+const liste = (x) => Array.isArray(x) ? x : [];
+const mots = (t) => new Set(String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter((m) => m.length > 3).map((m) => m.replace(/s$/, "")));
+export const JETON = /^(jeton|token|code_acces|cle_acces)(_|$)/;
+export const champJeton = (col) => liste(col?.champs).find((c) => JETON.test(c.nom))?.nom ?? null;
+
+/** Ce qu'un écran fait de chaque collection : { cree, lit }. */
+export function usages(code) {
+  const c = String(code ?? ""), cree = new Set(), lit = new Set();
+  for (const m of c.matchAll(/(\w+)\s*=\s*useCollection\(\s*["'](\w+)["']/g)) { lit.add(m[2]); if (new RegExp(`\\b${m[1]}\\.add\\(`).test(c)) cree.add(m[2]); }
+  for (const m of c.matchAll(/\{([^}]*)\}\s*=\s*useCollection\(\s*["'](\w+)["']/g)) { lit.add(m[2]); if (/\badd\b/.test(m[1]) && /\b\w*add\w*\(/i.test(c)) cree.add(m[2]); }
+  for (const m of c.matchAll(/\bdb\.(add|list|get)\(\s*["'](\w+)["']/g)) (m[1] === "add" ? cree : lit).add(m[2]);
+  for (const m of c.matchAll(/ui\.Fiches[^>]*?\bcol=(?:\$\{)?["'](\w+)["']/g)) { cree.add(m[1]); lit.add(m[1]); }
+  // Ajout indirect (« const c = type === "a" ? A : B; c.add(…) ») : on ne sait pas lequel, on ne condamne pas un écran qui marche
+  const lies = new Set([...c.matchAll(/(\w+)\s*=\s*useCollection\(/g)].map((m) => m[1]));
+  if ([...c.matchAll(/\b(\w+)\.add\(/g)].some((m) => m[1] !== "db" && !lies.has(m[1]) && new RegExp(`\\b${m[1]}\\s*=[^=;\\n]*\\b(?:${[...lies].join("|") || "-"})\\b`).test(c)) || /\bdb\.add\(\s*[a-z_]\w*\s*,/.test(c)) for (const n of lit) cree.add(n);
+  return { cree, lit };
+}
+/** Attribue chaque collection à un écran privé : gere (la créer et la modifier) ou suit (traiter ce que les visiteurs envoient). */
+export function repartir(spec, archi = []) {
+  const prives = liste(spec.ecrans).filter((e) => !e.public), publics = liste(spec.ecrans).filter((e) => e.public), out = Object.fromEntries(prives.map((e) => [e.id, { gere: [], suit: [] }]));
+  if (!prives.length) return out;
+  const demande = new Map(liste(archi).map((e) => [e.id, new Set(liste(e.gere))])), envoyees = new Set(publics.map((e) => e.ecriture).filter(Boolean));
+  for (const col of liste(spec.collections)) {
+    const m = mots(col.nom + " " + (col.label ?? "")), note = (e, i) => (demande.get(e.id)?.has(col.nom) ? 10 : 0) + [...mots(e.titre + " " + e.id)].filter((x) => m.has(x)).length * 4 + [...mots(e.but)].filter((x) => m.has(x)).length - (i === 0 && prives.length > 1 ? 1.5 : 0) - out[e.id].gere.length * 0.4;
+    const choisi = prives.map((e, i) => ({ e, n: note(e, i), i })).sort((a, b) => b.n - a.n || a.i - b.i)[0].e;
+    out[choisi.id][envoyees.has(col.nom) ? "suit" : "gere"].push(col.nom);
+  }
+  return out;
+}
+/** Un écran remplit-il son rôle ? Rend les défauts bloquants. */
+export function manquesEcran(code, role, spec) {
+  const u = usages(code), pbs = [];
+  for (const n of liste(role?.gere)) if (!u.cree.has(n)) pbs.push(`Aucun moyen de créer « ${n} » : c'est cet écran qui doit le permettre (bouton, formulaire, .add).`);
+  for (const n of liste(role?.suit)) if (!u.lit.has(n)) pbs.push(`Les « ${n} » envoyées par les visiteurs ne sont visibles nulle part : cet écran doit les afficher et les traiter.`);
+  for (const n of liste(role?.gere)) if (champJeton(liste(spec?.collections).find((c) => c.nom === n)) && !/lienPublic\(/.test(code)) pbs.push(`« ${n} » s'ouvre par un lien privé : propose « Copier le lien » avec lienPublic(page, jeton).`);
+  return pbs;
+}
+/** Vue d'ensemble, une fois tout écrit : ce que personne ne peut créer, ce que personne ne voit. */
+export function orphelines(spec) {
+  const prives = liste(spec.ecrans).filter((e) => !e.public), publics = liste(spec.ecrans).filter((e) => e.public), P = prives.map((e) => usages(e.code)), envoyees = new Set(publics.map((e) => e.ecriture).filter(Boolean));
+  return liste(spec.collections).filter((c) => envoyees.has(c.nom) ? !P.some((u) => u.lit.has(c.nom)) : !P.some((u) => u.cree.has(c.nom))).map((c) => c.nom);
+}
+// Promesses de la page de vente vérifiables dans le code : si rien ne les tient, la phrase est retirée (jamais une fonction annoncée et absente)
+const PREUVES = [
+  [/\brappels?\b|relances? automatiques?|vous pr[ée]vient|alertes? (?:par )?e-?mail/i, /\bquand\s*:|rappels?\s*:\s*\[|url_surveillee/],
+  [/\bpdf\b/i, /\bpdf\s*\(/], [/\bIA\b|intelligence artificielle/, /\bia\s*\(/], [/\bsms\b|whatsapp/i, /(?!)/],
+  [/signature [ée]lectronique/i, /(?!)/], [/par (?:consultant|collaborateur|commercial|utilisateur)\b|attribu\w+ .{0,30}(?:consultant|collaborateur)/i, /consultant|collaborateur|responsable|assigne/],
+];
+export function promessesTenues(spec) {
+  const code = liste(spec.ecrans).map((e) => e.code ?? "").join("\n"), faux = PREUVES.filter(([, p]) => !p.test(code)).map(([r]) => r), ment = (...t) => faux.some((r) => r.test(t.filter(Boolean).join(" "))), retires = [];
+  const garde = (xs, f) => liste(xs).filter((x) => { const m = ment(...f(x)); if (m) retires.push(f(x).filter(Boolean).join(" : ").slice(0, 140)); return !m; });
+  const phrase = (t) => { if (!t || !ment(t)) return t; const p = String(t).split(/(?<=[.!?])\s+/).filter((x) => { if (ment(x)) { retires.push(x.slice(0, 140)); return false; } return true; }); return p.join(" "); };
+  const sections = liste(spec.page?.sections).map((s, i) => { const items = s.items ? garde(s.items, (x) => [x.titre, x.texte]) : undefined; return { ...s, ...(s.texte ? { texte: phrase(s.texte) } : {}), ...(s.titre && i && ment(s.titre) ? { titre: "" } : {}), ...(items ? { items } : {}) }; })
+    .filter((s, i) => !i || !("items" in s) || s.items.length || s.texte).filter((s, i) => !i || s.titre || ["tarifs", "faq", "cta"].includes(s.type));
+  return { retires, spec: { ...spec, ...(spec.page ? { page: { ...spec.page, sections } } : {}), atouts: garde(spec.atouts, (x) => [x.titre, x.texte]), faq: garde(spec.faq, (x) => [x.q, x.r]), formules: liste(spec.formules).map((f) => ({ ...f, inclus: garde(f.inclus, (x) => [x]) })) } };
+}

@@ -1015,8 +1015,6 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
   },
   async "oeil-relance"(req) {
     await cron(req);
-    const jeton = Deno.env.get("GITHUB_ACTIONS_TOKEN");
-    if (!jeton) return { ignore: "clé GitHub absente" };
     const { data: sites } = await admin.from("saas_apps").select("id, version, spec->site->oeil").eq("statut", "pret").eq("spec->>type", "site").gte("maj", new Date(Date.now() - 2 * 864e5).toISOString()).limit(50);
     // Aussi le tour quotidien (1er déc. 2026) : tout SaaS ou site dont la dernière vérification a plus d'un jour
     const { data: aVerifier } = await admin.from("saas_apps").select("id, version, vv:verif->>version, va:verif->>at").eq("statut", "pret").not("slug", "like", "%-modele").limit(500);

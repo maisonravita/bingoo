@@ -173,7 +173,7 @@ export function appHtml({ spec, slug, api, token = null, apercu = false, paiemen
 .fond-sombre [class~="text-slate-900"],.fond-sombre [class~="text-slate-800"]{color:#F1F5F9}.fond-sombre [class~="text-slate-700"],.fond-sombre [class~="text-slate-600"]{color:#CBD5E1}.fond-sombre [class~="text-slate-500"],.fond-sombre [class~="text-slate-400"]{color:#94A3B8}
 .fond-sombre [class*="bg-white/"]{background:rgba(22,26,34,.92)}.fond-sombre [class*="hover:bg-slate-100"]:hover{background:#222836}
 .fond-sombre input,.fond-sombre select,.fond-sombre textarea{background:#0E1116;color:#F1F5F9;border-color:#2B3240}.fond-sombre [class~="hover:bg-slate-50"]:hover,.fond-sombre [class~="hover:bg-slate-100"]:hover{background:#222836}
-main section{max-width:100%;overflow-x:auto}@media (max-width:640px){.liste-actions,.liste-actions>*{display:flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:100%}}
+main section{max-width:100%;overflow-x:auto}main select{max-width:100%}@media (max-width:640px){.liste-actions,.liste-actions>*{display:flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:100%}}
 @media (max-width:640px){main table,main thead,main tbody,main tr,main td{display:block;width:100%}main thead{display:none}main tr{border:1px solid rgba(100,116,139,.22)!important;border-radius:14px;margin:0 0 10px;padding:4px 14px}main td{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:7px 0!important;border:0!important;text-align:right;min-height:0}main td:empty{display:none}main table{min-width:0!important;width:100%!important;table-layout:auto!important}main td,main td *{white-space:normal!important}main td>*{min-width:0;max-width:62%;margin-left:auto;text-align:right}main td:first-child>*{max-width:100%;margin-left:0;text-align:left}main td>div,main td>span{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:6px}main td:first-child>div,main td:first-child>span{justify-content:flex-start}main td[data-label]::before{content:attr(data-label);font-size:12px;font-weight:600;color:#64748B;text-align:left;flex-shrink:0;max-width:45%}main td:first-child{font-weight:600;text-align:left}main td:first-child::before{display:none}main .overflow-x-auto{margin-left:0!important;margin-right:0!important;overflow:visible}main section{overflow-x:visible}}@media (max-width:480px){button:not(label button),[role=button]:not(label [role=button]){min-height:44px;min-width:44px}input:not([type=checkbox]):not([type=radio]):not(label input),select{min-height:44px}}.anim{animation:a .18s ease-out}@keyframes barre{from{width:0}to{width:100%}}@keyframes a{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}</style>
 <style>${CSS_FINITION}${cssDesign(spec)}${cssDirection(spec)}${cssTaste(spec)}${CSS_LISIBILITE}</style>${(apercu || essai) && !capture ? '<style id="bg-voile">#root{visibility:hidden}</style><script>setTimeout(function(){var v=document.getElementById("bg-voile");if(v)v.remove()},6000)</script>' : ""}</head><body><div id="root"><div style="min-height:100vh;display:grid;place-items:center;color:#94A3B8;font-size:14px">Chargement…</div></div>
 <script>window.__BOOT=${safe(boot)};</script>
@@ -420,8 +420,8 @@ const useCollection = mkUseCollection(db);
 const PAGE = B.page && /^[a-z0-9_]{1,60}$/.test(B.page.id ?? "") ? B.page : null;
 const refuse = () => Promise.reject(new Error("Action impossible sur une page publique"));
 const dbPublic = {
-  list: (col) => call("public-list", { page: PAGE?.id, espace: PAGE?.espace, col }),
-  get: (col, id) => call("public-list", { page: PAGE?.id, espace: PAGE?.espace, col }).then((r) => r.find((x) => x.id === id) ?? null),
+  list: (col) => call("public-list", { page: PAGE?.id, espace: PAGE?.espace, col, jeton: PAGE?.jeton ?? undefined }),
+  get: (col, id) => call("public-list", { page: PAGE?.id, espace: PAGE?.espace, col, jeton: PAGE?.jeton ?? undefined }).then((r) => r.find((x) => x.id === id) ?? null),
   add: async (col, data, o = {}) => { const r = await call("public-add", { page: PAGE?.id, espace: PAGE?.espace, col, data, mails: [o.confirmation, ...(o.rappels ?? (o.rappel ? [o.rappel] : []))].filter(Boolean) }); bus.emit("col:" + col); return r; },
   update: refuse, remove: refuse,
 };
@@ -731,7 +731,10 @@ async function pdf(d = {}) {
   a.href = url; a.download = nomF + ".pdf"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 const ia = (consigne, o = {}) => call("ia", { consigne, texte: o.texte ?? "", json: !!o.json }).then((r) => r.resultat);
-const ctx = { html, h, Fragment, useState, useEffect, useMemo, useRef, useCallback, ui, fmt, db, useCollection, toast, go, Icone, ia, email, annulerEmail, emailsEnvoyes, pdf, lienAgenda };
+// Page partagée par un lien privé : adresse complète pour un client précis (le serveur ne renvoie que ses lignes)
+const lienPublic = (page, jeton) => (B.retour || location.href.split("?")[0]).split("?")[0] + "?page=" + encodeURIComponent(page) + "&e=" + (ETAT_ME?.espace ?? "exemple") + (jeton ? "&jeton=" + encodeURIComponent(jeton) : "");
+const JETON_PAGE = PAGE?.jeton ?? (B.verif || B.essai ? Object.values(S.demo ?? {}).flat().map((x) => x?.[Object.keys(x ?? {}).find((k) => /^(jeton|token|code_acces|cle_acces)(_|$)/.test(k))]).find(Boolean) : "") ?? "";
+const ctx = { lienPublic, html, h, Fragment, useState, useEffect, useMemo, useRef, useCallback, ui, fmt, db, useCollection, toast, go, Icone, ia, email, annulerEmail, emailsEnvoyes, pdf, lienAgenda };
 const iaPublic = (consigne, o = {}) => call("public-ia", { page: PAGE?.id, espace: PAGE?.espace, consigne, texte: o.texte ?? "", json: !!o.json }).then((r) => r.resultat);
 const ctxPublic = { ...ctx, db: dbPublic, useCollection: mkUseCollection(dbPublic), ia: refuse, email: refuse, annulerEmail: refuse, emailsEnvoyes: refuse, lienAgenda: refuse, go: () => {} };
 // Outil ou jeu (troisième type de projet) : une page ouverte directement, sans compte ni serveur.
@@ -752,8 +755,8 @@ const PRO = S.composants === "pro" ? ${JSON.stringify(COMMUN).replace(/</g, "\\u
 const ECRANS = (S.ecrans ?? []).filter((e) => e.code).map((e) => {
   let Comp, f;
   try {
-    f = new Function("ctx", "const {html,h,Fragment,useState,useEffect,useMemo,useRef,useCallback,useMemoire,ui,fmt,db,useCollection,toast,go,Icone,ia,email,annulerEmail,emailsEnvoyes,pdf,lienAgenda,user,params}=ctx;\\n" + (PRO && !e.modele ? PRO + "\\nreturn (function(){\\n" + e.code + "\\n;return typeof Ecran==='function'?Ecran:null;})();" : e.code) + "\\n;return typeof Ecran==='function'?Ecran:null;");
-    Comp = (props) => { const C = useMemo(() => f({ ...(OUTIL ? ctxOutil : e.public ? { ...ctxPublic, ia: e.ia ? iaPublic : refuse } : ctx), user: e.public || OUTIL ? null : props.user, params: props.params }), [props.params]); return C ? h(C, props) : html\`<\${Casse} titre=\${e.titre}/>\`; };
+    f = new Function("ctx", "const {html,h,Fragment,useState,useEffect,useMemo,useRef,useCallback,useMemoire,ui,fmt,db,useCollection,toast,go,Icone,ia,email,annulerEmail,emailsEnvoyes,pdf,lienAgenda,user,params}=ctx;\\n" + (PRO && !e.modele ? "const lienPublic=ctx.lienPublic;\\n" + PRO + "\\nreturn (function(){\\n" + e.code + "\\n;return typeof Ecran==='function'?Ecran:null;})();" : e.code) + "\\n;return typeof Ecran==='function'?Ecran:null;");
+    Comp = (props) => { const C = useMemo(() => f({ ...(OUTIL ? ctxOutil : e.public ? { ...ctxPublic, ia: e.ia ? iaPublic : refuse } : ctx), user: e.public || OUTIL ? null : props.user, params: props.params }), [props.params]); return C ? h(C, e.public ? { jeton: JETON_PAGE, ...props } : props) : html\`<\${Casse} titre=\${e.titre}/>\`; };
   } catch (err) { console.error(e.id, err); Comp = () => html\`<\${Casse} titre=\${e.titre}/>\`; }
   return { ...e, Comp, f };
 });

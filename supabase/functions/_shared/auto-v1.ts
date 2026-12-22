@@ -125,6 +125,8 @@ async function etapeAuto(ws: Workspace): Promise<string> {
   } catch (e) {
     // IA en pause : les vidéos restent à faire, la minute suivante réessaie sans rien dépenser
     if (estPanneIA(e)) { if (auto.etat !== "videos") await noter(ws, { etat: "videos" }); return "videos"; }
+    // Vidéos du mois déjà utilisées (2e projet) : le SaaS est livré, ce n'est pas un échec
+    if ((e as any)?.status === 402) { await noter(ws, { etat: "fini", erreur: null, info: "Tes vidéos UGC du mois sont déjà utilisées : crée celles de ce projet le mois prochain dans Studio UGC." }); return "fini"; }
     await noter(ws, { etat: "erreur", erreur: ((e as Error)?.message ?? "").slice(0, 200) });
     return "erreur";
   }
