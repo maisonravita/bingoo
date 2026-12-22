@@ -25,6 +25,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }   # dépendances gardées en cache entre deux passages
       - run: npm install --no-audit --no-fund
+      - name: Navigateur des contrôles visuels (Chrome déjà installé sur la machine)
+        run: npm install --no-save --no-audit --no-fund playwright-core@1.56.1
       - name: Tests automatiques
         run: node scripts/test.mjs && for f in tests/*.mjs; do node "$f" || exit 1; done
       - name: Test du catalogue PostgreSQL isolé
