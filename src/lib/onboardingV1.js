@@ -236,3 +236,13 @@ export function resumeProjet(raw) {
   return ligne.join("\n");
 }
 
+
+/** Premium : le lancement automatique suit le membre. Même projet : gardé tel quel. Autre projet : il repart, sauf s'il a déjà servi (SaaS construit ou en construction). */
+export function avecLancementAuto(ancien, nouveau) {
+  const auto = ancien?.auto;
+  if (!auto?.demande) return nouveau;
+  const cle = (d) => String(d?.inspiration?.domaine || d?.idea || "").trim().toLowerCase();
+  if (cle(ancien) === cle(nouveau)) return { ...nouveau, auto };
+  if (["fini", "construction", "videos", "rendus", "stop"].includes(auto.etat)) return nouveau;
+  return { ...nouveau, auto: { demande: auto.demande, etat: "attente", refus: auto.refus ?? null } };
+}

@@ -24,7 +24,7 @@ export function etatProjet(f) {
   if (!f.projet) {
     etape = "decouverte";
     action = { titre: "Trouve ton opportunité de business", texte: "Choisis une opportunité adaptée à ton profil et à tes ambitions.", bouton: "Trouver mon business", cible: { module: "explorer" } };
-  } else if (f.auto?.etat === "projet_a_choisir" && f.auto.refus && !f.app && !f.job) {
+  } else if (f.auto?.etat === "projet_a_choisir" && f.auto.refus && (!f.app || f.app.statut === "erreur") && f.job?.statut !== "en_cours") {
     etape = "decouverte";
     action = { titre: "Choisis une autre opportunité", texte: f.auto.erreur || "Bingoo ne sait pas encore livrer une version complète de ce SaaS. Rien n'a été décompté.", bouton: "Voir les opportunités", cible: { module: "explorer" } };
   } else if (f.app?.statut === "pret" && f.app.qualite === "a_corriger") {

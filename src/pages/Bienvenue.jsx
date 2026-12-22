@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import {
   INTENTIONS, INTENTIONS_ACCUEIL, lireCartesDecouverte, QUESTIONS_PROFIL, OBJECTIFS, OFFRES_V1, OFFRE_GRATUITE, SECTEURS_DEFAUT, STRATEGIES,
-  lireApercu, lireSelection, lireVitrine, lireCompteurCatalogue, nombreClients, normaliserBrouillon, offreDisponible, estAnglais, parcoursPour, requeteApercu, preparerProjet, proposerNomProjet, pistesProjet, appliquerMiniAnalyse, detailsApercuProjet
+  lireApercu, lireSelection, lireVitrine, lireCompteurCatalogue, nombreClients, avecLancementAuto, normaliserBrouillon, offreDisponible, estAnglais, parcoursPour, requeteApercu, preparerProjet, proposerNomProjet, pistesProjet, appliquerMiniAnalyse, detailsApercuProjet
 } from "../lib/onboardingV1";
 import { MODULES_BINGOO, ModuleBingoo } from "../components/ModulesBingoo";
 import { ExplorerApercu } from "../components/ExplorerWorkspace";
@@ -561,7 +561,7 @@ export default function Bienvenue({ initialPage, initialDraft, onFinished }) {
     const propre=normaliserBrouillon(draft);
     const { data: current, error: lecture } = await supabase.from("workspaces").select("profile").eq("id",workspace).single();
     if(lecture)throw lecture;
-    const profile={...current?.profile,mode:"explorer",type:current?.profile?.type||"saas",apparence:"ciel",onboarding_v1:propre,objectif:propre.intent==="concurrents"||propre.intent==="publicites"?"vendre":["validation","idee_personnelle"].includes(propre.intent)?"creer":"idee"};
+    const profile={...current?.profile,mode:"explorer",type:current?.profile?.type||"saas",apparence:"ciel",onboarding_v1:avecLancementAuto(current?.profile?.onboarding_v1,propre),objectif:propre.intent==="concurrents"||propre.intent==="publicites"?"vendre":["validation","idee_personnelle"].includes(propre.intent)?"creer":"idee"};
     const {error:e}=await supabase.from("workspaces").update({profile,...(terminer?{onboarded:true}:{})}).eq("id",workspace).select("id").single();
     if(e)throw e;
     return workspace;

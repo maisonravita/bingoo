@@ -27,6 +27,10 @@ export async function demarrerAuto(ws: Workspace): Promise<string> {
   if (regimeV1(ws) !== "build") return "hors_offre";
   if (!(d.inspiration || d.idea)) { await noter(ws, { etat: "projet_a_choisir" }); return "projet_a_choisir"; }
 
+  // Projet déjà refusé (non livrable) : on attend que le membre en choisisse un autre, sans rien dépenser
+  const { cleProjet } = await import("./faisabilite-regles.mjs");
+  const cle = cleProjet(d);
+  if (auto.etat === "projet_a_choisir" && auto.refus && auto.refus === cle) return "projet_a_choisir";
   const { projetActif } = await import("./projet-actif.mjs");
   const { job, app } = await projetActif(admin, ws.id, d);
   // 1. Construction : jamais deux fois (une construction existe déjà, quelle que soit son issue)
@@ -35,10 +39,6 @@ export async function demarrerAuto(ws: Workspace): Promise<string> {
     // IA indisponible : on attend sans rien tenter (vérifié au plus toutes les 10 minutes), jamais une erreur définitive
     if (auto.etat === "pause" && Date.now() - new Date(String(auto.maj ?? 0)).getTime() < 10 * 60e3) return "pause";
     if (!(await iaDisponible(ws.id))) { await noter(ws, { etat: "pause" }); return "pause"; }
-    // Projet déjà refusé (non livrable) : on attend que le membre en choisisse un autre, sans rien dépenser
-    const { cleProjet } = await import("./faisabilite-regles.mjs");
-    const cle = cleProjet(d);
-    if (auto.etat === "projet_a_choisir" && auto.refus && auto.refus === cle) return "projet_a_choisir";
     try {
       const { verifierProjet } = await import("./faisabilite.ts");
       // Une conception déjà validée par l'IA vaut accord ; sinon on vérifie avant d'analyser et de construire

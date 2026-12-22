@@ -20,3 +20,11 @@ assert.equal(etatProjet({ ...base, auto: { etat: "projet_a_choisir", refus: "d:x
 assert.equal(etatProjet({ ...base, job: { statut: "erreur", reprise: "auto" } }).action.enCours, true);
 assert.match(etatProjet({ ...base, job: { statut: "erreur", reprise: "equipe" } }).action.titre, /équipe/);
 console.log("faisabilité et reprises : ok");
+// Le lancement automatique suit le membre qui change de projet, une seule fois
+const { avecLancementAuto } = await import("../src/lib/onboardingV1.js");
+const refuse = { inspiration: { domaine: "usemirage.io" }, auto: { demande: "t", etat: "projet_a_choisir", refus: "d:usemirage.io", erreur: "x" } };
+assert.deepEqual(avecLancementAuto(refuse, { inspiration: { domaine: "yuuna.app" } }).auto, { demande: "t", etat: "attente", refus: "d:usemirage.io" });
+assert.equal(avecLancementAuto(refuse, { inspiration: { domaine: "usemirage.io" } }).auto.etat, "projet_a_choisir");
+assert.equal(avecLancementAuto({ ...refuse, auto: { demande: "t", etat: "fini" } }, { idea: "autre" }).auto, undefined);
+assert.equal(avecLancementAuto({}, { idea: "a" }).auto, undefined);
+assert.equal(etatProjet({ ...base, app: { statut: "erreur" }, job: { statut: "arrete" }, auto: { etat: "projet_a_choisir", refus: "d:x", erreur: "non" } }).action.cible.module, "explorer");
