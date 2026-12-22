@@ -7,3 +7,5 @@ export function decisionLecteur({ demande, dernier, maintenant }) {
   if (!lancePourLui || maintenant - l > RELANCE) return "lancer";
   return "attendre";
 }
+/** Refus du service d'avatar faute de crédit (et non une vidéo ratée). */
+export const sansCreditAvatar = (e) => /balance|insufficient|credit|payment|402/i.test(String(e ?? ""));

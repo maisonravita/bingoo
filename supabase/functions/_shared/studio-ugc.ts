@@ -92,7 +92,7 @@ Rends un objet JSON :
 - legende : la légende de la publication (2 phrases + appel à l'action)
 - hashtags : 5 hashtags en français
 - tournage : { lieu, cadrage, lumiere, materiel } en mots simples (un téléphone suffit)
-- appel_action : la dernière phrase dite`, { maxTokens: 3000, fort: true }))).catch((e) => {
+- appel_action : la dernière phrase dite`, { maxTokens: 7000, fort: true }))).catch((e) => {
     // Pause du service : un message propre au Studio, et rien n'est décompté (la vidéo n'est enregistrée qu'une fois écrite)
     if ((e as { status?: number })?.status === 503) throw new HttpError(503, "Bingoo est en pause quelques instants : réessaie dans quelques minutes. Rien n'a été décompté de tes vidéos du mois.");
     throw e;
@@ -147,6 +147,8 @@ export async function rendreAvatar(wsId: string, id: string, choix: string | nul
     // Solde du service vide : c'est à Bingoo de recharger, pas au membre ; le script reste tel quel (rien n'a échoué de son côté)
     if (/balance|insufficient|credit|payment|402/i.test(msg + r.status)) {
       await admin.from("ugc_videos").update({ erreur: msg.slice(0, 300), maj: new Date().toISOString() }).eq("id", id);
+      { const jour = new Date().toISOString().slice(0, 10), { data: dit } = await admin.from("admin_alertes").select("id").gte("at", jour).like("texte", "HeyGen sans crédit%").limit(1);
+        if (!dit?.length) await admin.from("admin_alertes").insert({ texte: "HeyGen sans crédit : les vidéos avec avatar des membres attendent. Elles repartent seules après la recharge." }).then(() => null, () => null); }
       await admin.from("activity").insert({ workspace_id: wsId, kind: "studio_avatar_solde", summary: "Vidéo avatar refusée : solde HeyGen de Bingoo vide" }).then(() => null, () => null);
       throw new HttpError(503, "La vidéo avec avatar est momentanément indisponible. Ton script reste prêt à tourner.");
     }

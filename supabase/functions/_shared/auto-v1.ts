@@ -32,6 +32,18 @@ const rendreVerrou = (id: string) => admin.from("app_secrets").delete().eq("name
 
 /** Fait avancer le lancement automatique d'un espace d'un cran ; renvoie l'état. */
 export async function demarrerAuto(ws: Workspace): Promise<string> {
+  const etat = (ws.profile as any)?.onboarding_v1?.auto as Auto | undefined;
+  if (!etat?.demande || ["fini", "erreur", "stop"].includes(String(etat.etat))) return String(etat?.etat ?? "aucun");
+  // Le bureau ouvert et la minute arrivent ensemble : sans verrou, conception et scripts étaient faits et payés deux fois (22 déc. 2026).
+  // L'espace est relu une fois le verrou pris : l'autre tâche vient peut-être de le faire avancer.
+  if (!(await prendreVerrou(ws.id))) return String(etat.etat ?? "analyse");
+  try {
+    const { data: frais } = await admin.from("workspaces").select("*").eq("id", ws.id).single();
+    return await etapeAuto((frais ?? ws) as Workspace);
+  } finally { await rendreVerrou(ws.id); }
+}
+
+async function etapeAuto(ws: Workspace): Promise<string> {
   const d = ((ws.profile as any)?.onboarding_v1 ?? {}) as any;
   const auto: Auto = d.auto ?? {};
   if (!auto.demande || ["fini", "erreur", "stop"].includes(String(auto.etat))) return String(auto.etat ?? "aucun");
@@ -50,8 +62,6 @@ export async function demarrerAuto(ws: Workspace): Promise<string> {
     // IA indisponible : on attend sans rien tenter (vérifié au plus toutes les 10 minutes), jamais une erreur définitive
     if (auto.etat === "pause" && Date.now() - new Date(String(auto.maj ?? 0)).getTime() < 10 * 60e3) return "pause";
     if (!(await iaDisponible(ws.id))) { await noter(ws, { etat: "pause" }); return "pause"; }
-    // Le bureau ouvert et la minute arrivent ensemble : sans verrou, la conception était faite et payée deux fois (22 déc. 2026)
-    if (!(await prendreVerrou(ws.id))) return String(auto.etat ?? "analyse");
     try {
       const { verifierProjet } = await import("./faisabilite.ts");
       // Une conception déjà validée par l'IA vaut accord ; sinon on vérifie avant d'analyser et de construire
@@ -76,7 +86,7 @@ export async function demarrerAuto(ws: Workspace): Promise<string> {
       await noter(ws, { etat: "erreur", essais, erreur: msg.slice(0, 300) });
       await admin.from("admin_alertes").insert({ workspace_id: ws.id, texte: `Lancement arrêté avant la construction : « ${String(d.projectName ?? "projet").slice(0, 60)} ». ${msg.slice(0, 200)}` }).then(() => null, () => null);
       return "erreur";
-    } finally { await rendreVerrou(ws.id); }
+    }
   }
   if (job?.statut === "en_cours" || app?.statut === "en_cours") { if (auto.etat !== "construction") await noter(ws, { etat: "construction" }); return "construction"; }
   if ((job && job.statut !== "fini") || app?.statut !== "pret") { await noter(ws, { etat: "erreur", erreur: "La construction s'est arrêtée : relance-la depuis Mon bureau." }); return "erreur"; }
@@ -87,8 +97,17 @@ export async function demarrerAuto(ws: Workspace): Promise<string> {
   if (faites.length >= VIDEOS_LANCEMENT) {
     // Les rendus avatar se terminent chez HeyGen : on les relève ici (membre absent) ; le montage avec les vrais écrans suit (GitHub Actions)
     await suivreRendus(ws.id).catch(() => {});
-    const { data: rendus, error } = await admin.from("ugc_videos").select("id, statut, montage_url, montage_erreur").eq("workspace_id", ws.id).in("id", faites).eq("script->>projet_app_id", app.id);
+    const { data: rendus, error } = await admin.from("ugc_videos").select("id, statut, montage_url, montage_erreur, erreur, maj").eq("workspace_id", ws.id).in("id", faites).eq("script->>projet_app_id", app.id);
     if (error || (rendus ?? []).length !== VIDEOS_LANCEMENT) { await noter(ws, { etat: "erreur", erreur: "Vidéos de lancement à vérifier dans Studio UGC." }); return "erreur"; }
+    if ((rendus ?? []).some((v: any) => v.statut === "pret" && !v.montage_url && !v.montage_erreur)) { const { lancerTache } = await import("./robots.ts"); await lancerTache(admin, "ugc-montage.yml", 10).catch(() => null); }
+    // Service d'avatar sans crédit : le script est gardé et le rendu retenté chaque heure. C'est à Bingoo de recharger, pas au membre d'intervenir.
+    const { sansCreditAvatar } = await import("./lecteur-pages.mjs");
+    const attente = (rendus ?? []).filter((v: any) => v.statut === "script" && sansCreditAvatar(v.erreur));
+    if (attente.length) {
+      for (const v of attente as any[]) if (Date.now() - Date.parse(v.maj ?? 0) > 3600e3) await rendreAvatar(ws.id, String(v.id)).catch(() => null);
+      if (auto.etat !== "rendus") await noter(ws, { etat: "rendus" });
+      return "rendus";
+    }
     if ((rendus ?? []).some((v: any) => v.statut === "rendu_en_cours" || (v.statut === "pret" && !v.montage_url && !v.montage_erreur))) { if (auto.etat !== "rendus") await noter(ws, { etat: "rendus" }); return "rendus"; }
     if (!(rendus ?? []).every((v: any) => v.statut === "pret" && v.montage_url)) { await noter(ws, { etat: "erreur", erreur: "Certaines vidéos nécessitent une intervention dans Studio UGC." }); return "erreur"; }
     await noter(ws, { etat: "fini" }); return "fini";
