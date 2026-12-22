@@ -25,7 +25,8 @@ export function segmentsEcrans(plans, spec, duree) {
     const quoi = norm(p?.a_montrer);
     // Le titre le plus long qui apparaît (« Brouillon de réponse » avant « Réponse »)
     let e = [...ecrans].sort((x, y) => y.titre.length - x.titre.length).find((x) => norm(x.titre).length >= 4 && quoi.includes(norm(x.titre)));
-    if (!e && nomSaas && quoi.includes(nomSaas) && /\becran\b|enregistrement/.test(quoi)) e = ecrans[0];
+    // Sans titre : seulement « l'écran de <nom> » ou un enregistrement d'écran (pas « le haut de l'écran », ni un texte à l'écran)
+    if (!e && nomSaas && (quoi.includes(`ecran de ${nomSaas}`) || quoi.includes(`ecran d ${nomSaas}`) || (/enregistrement d (l )?ecran/.test(quoi) && quoi.includes(nomSaas)))) e = ecrans[0];
     if (!e) continue;
     const debut = Math.max(0, b[0] * k), finSeg = Math.min(duree || Infinity, b[1] * k);
     if (finSeg - debut >= 1) out.push({ debut: Math.round(debut * 10) / 10, fin: Math.round(finSeg * 10) / 10, ecran: e.id, titre: e.titre });

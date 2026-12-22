@@ -2883,10 +2883,13 @@ JSON seul : { "objets": ["description anglaise courte et précise de l'objet 1 (
       }
     } catch (e) { console.error("taille base", e); }
     // Constructions bloquées (invocation coupée en route) : relancées une fois, puis signalées
-    const { data: bloquees } = await admin.from("saas_apps").select("id, projet_id, workspace_id, etape").eq("statut", "en_cours").not("etape", "like", "En pause%").lt("maj", new Date(Date.now() - 11 * 60e3).toISOString()).limit(5);
+    // Jamais les SaaS construits par Bingoo Build ou l'IA du membre : l'ancien moteur repartait de zéro et effaçait leur brouillon
+    // (Travita, 21 déc. 16 h 50 : Build en pause faute de crédit, relancé ici, brouillon effacé). Build a sa propre reprise.
+    const horsBuild = "brouillon.is.null,brouillon->>construit_par.is.null,brouillon->>construit_par.neq.ia_membre";
+    const { data: bloquees } = await admin.from("saas_apps").select("id, projet_id, workspace_id, etape").eq("statut", "en_cours").not("etape", "like", "En pause%").or(horsBuild).lt("maj", new Date(Date.now() - 11 * 60e3).toISOString()).limit(5);
     const cle = await secret("cron_key");
     // Constructions en pause (plafond d'IA atteint) : on relance les écrans encore vides toutes les 15 minutes ; s'il est encore atteint, elles restent en pause
-    const { data: pauses } = await admin.from("saas_apps").select("id, workspace_id, brouillon, etape").eq("statut", "en_cours").like("etape", "En pause%").lt("maj", new Date(Date.now() - 15 * 60e3).toISOString()).limit(5);
+    const { data: pauses } = await admin.from("saas_apps").select("id, workspace_id, brouillon, etape").eq("statut", "en_cours").like("etape", "En pause%").or(horsBuild).lt("maj", new Date(Date.now() - 15 * 60e3).toISOString()).limit(5);
     // L'IA est-elle disponible ? (plafond du jour atteint ou compte vide : on attend sans relancer, sans compter de tour)
     const { iaSolde } = await import("../_shared/core.ts");
     const { data: plaf } = await admin.from("app_secrets").select("value").eq("name", "ia_plafond_jour").maybeSingle();

@@ -13,7 +13,7 @@ const plans = [
   { temps: "11-21 s", a_montrer: "Enregistrement d'écran de l'écran « Opportunités du jour » : liste des discussions classées." },
   { temps: "21-30 s", a_montrer: "Écran « Brouillon de réponse » : discussion d'origine, règles du subreddit, brouillon." },
   { temps: "30-36 s", a_montrer: "Retour face caméra, ton détendu." },
-  { temps: "36-38 s", a_montrer: "Face caméra, il pointe vers le haut." },
+  { temps: "36-38 s", a_montrer: "Face caméra, il pointe vers le haut de l'écran. Texte à l'écran : « Temera · lien en bio »." },
 ];
 // Vidéo rendue plus courte que prévu (34,2 s au lieu de 38) : les temps sont recalés
 const s = segmentsEcrans(plans, spec, 34.2);

@@ -90,7 +90,7 @@ ${liste.map((f) => `- ${f.chemin} (${f.contenu.length} caractères)`).join("\n")
     const { data: plaf } = await admin.rpc("bingoo_v1_plafonds", { p_formule: regimeV1(ws) });
     const max = Number((plaf as any)?.constructions ?? 0);
     const debut = new Date(); debut.setUTCDate(1); debut.setUTCHours(0, 0, 0, 0);
-    const { count } = await admin.from("saas_apps").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).gte("at", debut.toISOString());
+    const { count } = await admin.from("saas_apps").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).neq("statut", "remplace").gte("at", debut.toISOString());
     if (max && (count ?? 0) >= max) throw new HttpError(402, `Ton offre comprend ${max} constructions complètes par mois et elles sont utilisées : fais évoluer ton SaaS avec une correction, ou attends le 1er du mois.`);
   }
   // Précharge le dossier avec le même outil : un tour IA de moins, sans retirer une donnée.
@@ -224,6 +224,8 @@ async function tours(jobId: string, wsId: string) {
             // Reprise sans doublon : un SaaS déjà créé par cette construction n'est jamais recréé (un 2e SaaS coûtait un hébergement et des jetons)
             if (nom === "creer_saas" && appId) {
               const { data: deja } = await admin.from("saas_apps").select("statut").eq("id", appId).maybeSingle();
+              // SaaS laissé vide par une panne (crédit IA, coupure) : il est remplacé par le nouveau, pas dupliqué ni compté deux fois
+              if (deja?.statut === "erreur") await admin.from("saas_apps").update({ statut: "remplace", public: false }).eq("id", appId).eq("statut", "erreur");
               if (deja && deja.statut !== "erreur") throw new Error(`Le SaaS est déjà créé (app_id ${appId}) : ne le recrée pas. Écris les écrans qui manquent avec ecrire_ecran (voir_saas pour la liste), ou change sa structure avec modifier_saas.`);
             }
             if (nom === "creer_saas" && plan) {
