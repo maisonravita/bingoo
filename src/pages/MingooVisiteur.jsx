@@ -142,7 +142,7 @@ function Offres({ onClose, onInscription }) {
     <div className="fixed inset-0 z-[60] overflow-y-auto bg-[#0B1B33]/40 p-3 backdrop-blur-sm sm:p-6" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-label="Offres et tarifs" className="mx-auto mt-[3vh] w-full max-w-[820px] rounded-[26px] bg-white p-5 shadow-[0_30px_80px_-20px_rgba(0,20,60,.5)] sm:p-8">
         <div className="mb-6 flex items-start justify-between gap-4">
-          <div><h2 className="text-[28px] font-medium tracking-[-.03em] text-[#0D0D0D] sm:text-[34px]">Choisissez votre offre</h2><p className="mt-1 text-[14.5px] text-[#5D5D5D]">Découvre ton projet gratuitement, puis lance-le avec Premium.</p></div>
+          <div><h2 className="text-[28px] font-medium tracking-[-.03em] text-[#0D0D0D] sm:text-[34px]">Choisis ton offre</h2><p className="mt-1 text-[14.5px] text-[#5D5D5D]">Découvre ton projet gratuitement, puis lance-le avec Premium.</p></div>
           <button onClick={onClose} aria-label="Fermer" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-[#3D3D3D] hover:bg-[#F1F4F8]">✕</button>
         </div>
         <GrilleOffres onChoisir={() => onInscription()} />

@@ -115,10 +115,10 @@ export async function limiteMois(wsId: string, plan: string | null | undefined, 
   if (max <= 0) {
     const construction = k === "construire" || k === "modifier";
     const message = plan === "video"
-      ? "Ta formule Vidéo comprend les vidéos. Pour construire ou faire modifier un site ou un SaaS par Bingoo!, choisis une offre dans Abonnement (dès 9,99 € par mois)."
+      ? "Ta formule Vidéo comprend les vidéos. Pour construire ou faire modifier un site ou un SaaS par Bingoo!, choisis une offre dans Abonnement (Bingoo Premium, 29,99 € par mois)."
       : construction
-        ? "Pour que Bingoo! construise ou modifie ton site ou SaaS, choisis une offre dans Abonnement (dès 9,99 € par mois)."
-        : "Cette fonction est comprise dans les offres payantes (dès 9,99 € par mois).";
+        ? "Pour que Bingoo! construise ou modifie ton site ou SaaS, choisis une offre dans Abonnement (Bingoo Premium, 29,99 € par mois)."
+        : "Cette fonction est comprise dans les offres payantes (Bingoo Premium, 29,99 € par mois).";
     throw new HttpError(402, message);
   }
   if (utilise >= max) throw new HttpError(402, `Tu as utilisé tes ${max} ${NOMS_LIMITE[k]} du mois. Ça repart le 1er du mois${k === "modifier" || k === "construire" ? ", ou continue avec tes crédits" : ""}.`);
@@ -362,7 +362,7 @@ export const COUT_CREDITS = { modification: 1, video: 2, video_retouche: 1, saas
  *  au-delà, 1 crédit (COUT_CREDITS.retouches) les RETOUCHES_PAR_CREDIT suivantes. */
 /** 4 déc. 2026 (Jean) : recharges réservées aux abonnés ; un compte gratuit est envoyé vers Essentiel ou Pro. */
 export const estGratuit = (plan: string | null | undefined) => ["essai", "explorer", ""].includes(String(plan ?? ""));
-export const SUITE_GRATUIT = "Choisis une offre dans Abonnement pour continuer (dès 9,99 € par mois).";
+export const SUITE_GRATUIT = "Choisis une offre dans Abonnement pour continuer (Bingoo Premium, 29,99 € par mois).";
 async function planDe(wsId: string) { const { data } = await admin.from("workspaces").select("plan").eq("id", wsId).maybeSingle(); return (data as { plan?: string } | null)?.plan ?? ""; }
 export const RETOUCHES_MOIS: Record<string, number> = { explorer: 30, explorer_pro: 100, site: 100, lancer_pro: 300, business: 300, video: 30, fondateur: 1000, student: 100, entrepreneur: 200, biz: 400, max: 1000 };
 export const RETOUCHES_PAR_CREDIT = 10;
@@ -579,14 +579,14 @@ export async function aiGuard() {
   if (ctx.feature === "build/v1" || ctx.feature === "studio/ugc") {
     const { data: regime, error: e } = await admin.rpc("bingoo_v1_plan", { p_ws: ws });
     if (e) throw new HttpError(503, "Abonnement indisponible.");
-    if (regime !== "build") throw new HttpError(402, ctx.feature === "studio/ugc" ? "Les vidéos UGC sont comprises dans Bingoo Build." : "La construction par Bingoo est comprise dans Bingoo Build.");
+    if (regime !== "build") throw new HttpError(402, ctx.feature === "studio/ugc" ? "Les vidéos UGC sont comprises dans Bingoo Premium." : "La construction par Bingoo est comprise dans Bingoo Premium.");
     return;
   }
   const v1Payant = /^(build\/conception|onboarding\/amplifier)$/.test(String(ctx.feature ?? ""));
   if (v1Payant) {
     const { data: regime, error: e } = await admin.rpc("bingoo_v1_plan", { p_ws: ws });
     if (e) throw new HttpError(503, "Abonnement indisponible.");
-    if (regime !== "pro" && regime !== "build") throw new HttpError(402, "Cette fonction est incluse dans Bingoo Pro et Build.");
+    if (regime !== "pro" && regime !== "build") throw new HttpError(402, "Cette fonction est incluse dans Bingoo Premium.");
   } else
   // Offre gratuite : seuls les aperçus d'idée appellent l'IA, et jamais plus de 2 centimes par mois (vérifié ici, côté serveur)
   {

@@ -169,7 +169,7 @@ Deno.serve(wrap(async (req) => {
       if (!analyse) message = "Mingoo n'a pas pu terminer l'analyse détaillée de cette page pour le moment. Voici ce que la page montre.";
     } catch (e) {
       if ((e as { status?: number })?.status !== 402) throw e;
-      message = "L'analyse détaillée par Mingoo (modèle économique, forces, budget…) fait partie des offres payantes, dès 9,99 € par mois. Voici ce que la page montre.";
+      message = "L'analyse détaillée par Mingoo (modèle économique, forces, budget…) fait partie des offres payantes, Bingoo Premium, 29,99 € par mois. Voici ce que la page montre.";
     }
     await log(ws.id, "business_lens", domaine);
     return json({ url: page.url, domaine, nom, verifie: v ? { revenu_30j: v.revenu_30j, croissance_30j: v.croissance_30j, fonde: v.fonde, categorie: v.categorie } : null,
@@ -226,7 +226,7 @@ Deno.serve(wrap(async (req) => {
     const { ws } = await requireMember(req,b.workspace_id);
     const { decouvrir, amplifier } = await import("../_shared/onboarding-decouverte.ts");
     if (name === "onboarding-amplifier") {
-      if (!["pro","build"].includes(regimeV1(ws))) throw new HttpError(402,"L’amélioration de ton idée est réservée à Bingoo Pro et Build.");
+      if (!["pro","build"].includes(regimeV1(ws))) throw new HttpError(402,"L’amélioration de ton idée est réservée à Bingoo Premium.");
       return json(await amplifier(ws));
     }
     return json(await decouvrir(ws,b.mode,b.idee));
@@ -247,7 +247,7 @@ Deno.serve(wrap(async (req) => {
     // Bingoo Studio : vidéos UGC (scripts à tourner, ou rendu avatar quand le service est branché)
     const { ws } = await requireMember(req, b.workspace_id);
     const m = await import("../_shared/studio-ugc.ts");
-    if (regimeV1(ws) !== "build") throw new HttpError(402, "Les vidéos UGC sont comprises dans Bingoo Build.");
+    if (regimeV1(ws) !== "build") throw new HttpError(402, "Les vidéos UGC sont comprises dans Bingoo Premium.");
     if (b.action === "script") return json(await m.ecrireScript(ws, b));
     if (b.action === "avatars") return json(await m.listerAvatars());
     if (b.action === "avatar") return json(await m.rendreAvatar(ws.id, String(b.id ?? ""), typeof b.avatar_id === "string" ? b.avatar_id.slice(0, 64) : null));
@@ -259,7 +259,7 @@ Deno.serve(wrap(async (req) => {
     const { ws } = await requireMember(req, b.workspace_id);
     const m = await import("../_shared/import-zip.ts");
     if (b.action === "lister") return json(await m.listerImports(ws.id));
-    if (regimeV1(ws) !== "build") throw new HttpError(402, "L'import d'un projet en ZIP est compris dans Bingoo Build.");
+    if (regimeV1(ws) !== "build") throw new HttpError(402, "L'import d'un projet en ZIP est compris dans Bingoo Premium.");
     if (b.action === "preparer") return json(await m.preparerSite(ws.id, b));
     if (b.action === "terminer") return json(await m.terminerSite(ws.id, String(b.id ?? "")));
     if (b.action === "retirer") return json(await m.retirerImport(ws.id, String(b.id ?? "")));
@@ -276,7 +276,7 @@ Deno.serve(wrap(async (req) => {
     const { ws } = await requireMember(req, b.workspace_id);
     const m = await import("../_shared/build-v1.ts");
     if (b.action === "etat") return json(await m.etatBuild(ws.id));
-    if (regimeV1(ws) !== "build") throw new HttpError(402, "La construction par Bingoo est comprise dans Bingoo Build.");
+    if (regimeV1(ws) !== "build") throw new HttpError(402, "La construction par Bingoo est comprise dans Bingoo Premium.");
     if (b.action === "arreter") return json(await m.arreterBuild(ws.id));
     return json(await m.lancerBuild(ws, b));
   }
@@ -290,7 +290,7 @@ Deno.serve(wrap(async (req) => {
     // Validation du créateur : son SaaS construit (aperçu privé) passe en ligne
     const { ws } = await requireMember(req, b.workspace_id);
     const { regimeV1 } = await import("../_shared/bingoo-v1-access.mjs");
-    if (!["pro", "build"].includes(regimeV1(ws))) throw new HttpError(402, "La mise en ligne est incluse dans Bingoo Pro et Build.");
+    if (!["pro", "build"].includes(regimeV1(ws))) throw new HttpError(402, "La mise en ligne est incluse dans Bingoo Premium.");
     const { data: app } = await admin.from("saas_apps").select("id, statut, attente_validation, slug, spec").eq("id", String(b.app_id ?? "")).eq("workspace_id", ws.id).maybeSingle();
     if (!app) throw new HttpError(404, "SaaS introuvable.");
     if ((app as any).statut !== "pret") throw new HttpError(409, "Ton SaaS n'est pas encore fini de construire.");

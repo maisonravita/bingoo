@@ -107,7 +107,7 @@ export function planGrowth(e: { nom: string; inspiration: string | null; cliente
 
 export async function premiersClients(ws: Workspace, b: any) {
   const { projetActif } = await import("./projet-actif.mjs");
-  if (!["pro", "build"].includes(regimeV1(ws))) throw new HttpError(402, "Ce plan est inclus dans Bingoo Pro et Build.");
+  if (!["pro", "build"].includes(regimeV1(ws))) throw new HttpError(402, "Ce plan est inclus dans Bingoo Premium.");
   const d = (ws.profile as any)?.onboarding_v1 ?? {};
   let coches: string[] = Array.isArray(d?.premiers_clients?.coches) ? d.premiers_clients.coches.filter((x: unknown) => typeof x === "string").slice(0, 30) : [];
   if (b?.action === "cocher" && typeof b?.id === "string" && b.id.length <= 40) {

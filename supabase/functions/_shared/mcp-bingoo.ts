@@ -156,7 +156,7 @@ export async function mcpBingoo(req: Request, admin: SupabaseClient, cleChemin: 
   const v1 = regime === "pro" || regime === "build";
   // V1 gratuit : construire son SaaS avec son IA est gratuit (outils de construction seulement) ; la mise en ligne demande Pro
   const v1Gratuit = regime === "free";
-  if (droitsErreur || (regime !== "legacy" && !v1 && !v1Gratuit)) return json({ jsonrpc: "2.0", id: null, error: { code: -32001, message: droitsErreur ? "Droits indisponibles." : `Le connecteur Bingoo! est inclus dans Bingoo Pro et Build : ${SITE}/#/explorer/bureau` } }, droitsErreur ? 503 : 402, cors);
+  if (droitsErreur || (regime !== "legacy" && !v1 && !v1Gratuit)) return json({ jsonrpc: "2.0", id: null, error: { code: -32001, message: droitsErreur ? "Droits indisponibles." : `Le connecteur Bingoo! est inclus dans Bingoo Premium : ${SITE}/#/explorer/bureau` } }, droitsErreur ? 503 : 402, cors);
   let corps: any; try { corps = await req.json(); } catch { return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "JSON invalide" } }, 400, cors); }
   const { data: microListe } = await admin.from("saas_micro").select("slug").order("ordre");
   const niches = (microListe ?? []).map((x: any) => x.slug);
@@ -171,11 +171,11 @@ export async function mcpBingoo(req: Request, admin: SupabaseClient, cleChemin: 
         if (v1Gratuit) {
           const { OUTILS_CONSTRUIRE_NOMS, appelerConstruire } = await import("./mcp-construire.ts");
           const nomOutil = String(m.params?.name ?? "");
-          if (!OUTILS_CONSTRUIRE_NOMS.has(nomOutil) || nomOutil === "publicite_a_adapter") throw new Error(`Cet outil est inclus dans Bingoo Pro (9,99 € par mois). Avec l'offre gratuite, ton IA peut construire ton SaaS dans Bingoo ; sa mise en ligne et les données du catalogue demandent Bingoo Pro : ${SITE}/#/explorer/bureau`);
+          if (!OUTILS_CONSTRUIRE_NOMS.has(nomOutil) || nomOutil === "publicite_a_adapter") throw new Error(`Cet outil est inclus dans Bingoo Premium (29,99 € par mois). Avec l'offre gratuite, ton IA peut construire ton SaaS dans Bingoo ; sa mise en ligne et les données du catalogue demandent Bingoo Premium : ${SITE}/#/explorer/bureau`);
           const mois = new Date().toISOString().slice(0, 7);
           const { data: cles } = await admin.from("saas_api_cles").select("appels_mois, mois").eq("workspace_id", k.workspace_id);
           const total = (cles ?? []).reduce((t: number, c: any) => t + (c.mois === mois ? c.appels_mois ?? 0 : 0), 0);
-          if (total >= QUOTA_CONSTRUIRE_GRATUIT) throw new Error(`Les ${QUOTA_CONSTRUIRE_GRATUIT} appels gratuits de ce mois sont utilisés. Ils reviennent le 1er du mois prochain, ou tout de suite avec Bingoo Pro : ${SITE}/#/explorer/bureau`);
+          if (total >= QUOTA_CONSTRUIRE_GRATUIT) throw new Error(`Les ${QUOTA_CONSTRUIRE_GRATUIT} appels gratuits de ce mois sont utilisés. Ils reviennent le 1er du mois prochain, ou tout de suite avec Bingoo Premium : ${SITE}/#/explorer/bureau`);
           const ceMois = k.mois === mois ? (k.appels_mois ?? 0) : 0;
           await admin.from("saas_api_cles").update({ appels: (k.appels ?? 0) + 1, appels_mois: ceMois + 1, mois, dernier_usage: new Date().toISOString() }).eq("id", k.id);
           const rc = masquer(await appelerConstruire(k.workspace_id, nomOutil, m.params?.arguments ?? {}));

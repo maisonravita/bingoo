@@ -44,7 +44,7 @@ function MettreEnLigne({ nom, onOffres }) {
     <ul className="mt-3 space-y-1.5 text-[15px] text-[#D6E6FF]">
       {["Ton adresse publique à partager", "Ton Stripe connecté : tu encaisses tes abonnés", "Tes prix, tes chiffres et tes infos légales", "Ton plan pour tes 10 premiers clients"].map((t) => <li key={t} className="flex items-start gap-2"><Check size={17} className="mt-0.5 shrink-0 text-[#7FE0A8]"/>{t}</li>)}
     </ul>
-    <button onClick={onOffres} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-[15px] font-semibold text-[#0E2546]"><Rocket size={17}/> Mettre en ligne avec Bingoo Pro · 9,99 € / mois</button>
+    <button onClick={onOffres} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-[15px] font-semibold text-[#0E2546]"><Rocket size={17}/> Mettre en ligne avec Bingoo Premium · 29,99 € / mois</button>
     <p className="mt-2 text-[13px] text-[#9CC3FF]">Ton SaaS et ses données restent tels quels : rien n'est à refaire.</p>
   </div>;
 }
@@ -275,7 +275,7 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
     { n: 2, court: "Ton IA", fait: build || (aCle && utilisee), resume: build ? (aCle && utilisee ? "Branché : ton IA voit Bingoo" : "Facultatif : avec Build, Bingoo construit pour toi") : aCle && utilisee ? "Branché : ton IA voit Bingoo" : aCle ? "Adresse créée, pas encore utilisée par ton IA" : "Une seule fois, 2 minutes" },
     { n: 3, court: "Construction", fait: !enCoursBingoo && (!!envoye?.ok || !!saas?.length || job?.statut === "fini"), resume: enCoursBingoo ? `Bingoo construit · ${job.etape ?? "en cours"}` : job?.statut === "erreur" ? "Arrêtée : relance-la" : saas?.length ? (build ? "Construite" : "Lancée : ton IA construit") : envoye ? `Demande copiée pour ${envoye.nom}` : build ? "Un clic : Bingoo construit tout" : "Un clic : ton IA fait le reste" },
     { n: 4, court: "Ton SaaS", fait: !!enLigne, resume: enLigne ? `${nomSaas} · ${gratuit ? "prêt, visible par toi seul" : "en ligne"}` : aValider && !gratuit ? `${(aValider.spec ?? aValider.brouillon)?.nom ?? "Ton SaaS"} · construit, à valider puis publier` : saas?.length ? `${nomSaas ?? "Ton SaaS"} · en construction` : "Il apparaît ici pendant la construction" },
-    { n: 5, court: "Acquisition", fait: false, resume: gratuit ? "Inclus dans Bingoo Pro" : "Cibles, messages, calendrier de tests à valider" },
+    { n: 5, court: "Acquisition", fait: false, resume: gratuit ? "Inclus dans Bingoo Premium" : "Cibles, messages, calendrier de tests à valider" },
   ];
   const premiere = etapes.find((e) => !e.fait)?.n ?? 4;
   const estOuverte = (n) => ouvertes ? ouvertes.has(n) : n === premiere || (n === 4 && !!saas?.length);
@@ -313,7 +313,7 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
     </section>
 
     {gratuit && <p className="rounded-xl border border-[#D5E3F2] bg-white px-4 py-3 text-[14px] leading-relaxed text-[#26476F]">
-      <strong>Offre gratuite :</strong> ton IA construit ton SaaS dans Bingoo et tu le vois en vrai. Il reste visible par toi seul jusqu'à sa mise en ligne, avec Bingoo Pro (9,99 € par mois).
+      <strong>Offre gratuite :</strong> ton IA construit ton SaaS dans Bingoo et tu le vois en vrai. Il reste visible par toi seul jusqu'à sa mise en ligne, avec Bingoo Premium (29,99 € par mois).
     </p>}
 
 
@@ -360,7 +360,7 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
       {erreurDossier && <Message ok={false}>{erreurDossier}</Message>}
     </Etape>
 
-    <Etape {...props(2)} titre={build ? "Branche ton IA (facultatif)" : "Branche Bingoo à ton IA"} sousTitre={build ? "Avec Bingoo Build, tu n'en as pas besoin : Bingoo construit pour toi. Branche ton IA seulement si tu veux aussi modifier ton SaaS depuis ChatGPT, Claude ou Le Chat." : "Une seule fois : ton IA pourra lire ton dossier et construire ton SaaS directement dans Bingoo."}>
+    <Etape {...props(2)} titre={build ? "Branche ton IA (facultatif)" : "Branche Bingoo à ton IA"} sousTitre={build ? "Avec ton offre, tu n'en as pas besoin : Bingoo construit pour toi. Branche ton IA seulement si tu veux aussi modifier ton SaaS depuis ChatGPT, Claude ou Le Chat." : "Une seule fois : ton IA pourra lire ton dossier et construire ton SaaS directement dans Bingoo."}>
       <p className="mb-2 text-[14px] font-semibold text-[#26476F]">Quelle IA utilises-tu ?</p>
       <div className="mb-3 flex flex-wrap gap-2">
         {IAS.filter((x) => ["claude", "chatgpt", "lechat"].includes(x.id)).map((x) => <button key={x.id} onClick={() => setIa(x.id)} aria-pressed={ia === x.id} className={`rounded-xl border px-4 py-2.5 text-left text-[14px] font-semibold ${ia === x.id ? "border-[#1765E8] bg-[#F5F9FF] text-[#10243E]" : "border-[#D5E3F2] bg-white text-[#52647B]"}`}>
@@ -395,7 +395,7 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
       <p className="mt-3 text-[13px] text-[#7A8AA0]">{ia === "chatgpt" ? "ChatGPT : les connecteurs personnalisés dépendent de ton offre et du mode développeur." : ia === "lechat" ? "Le Chat : les connecteurs personnalisés sont inclus dans l'offre gratuite." : "Claude : l'offre gratuite accepte un connecteur personnalisé."} Si ça bloque, prends Le Chat de Mistral : il est gratuit.</p>
     </Etape>
 
-    <Etape {...props(3)} titre="Lance la construction" sousTitre={build ? "Avec Bingoo Build, la construction démarre toute seule dès que ta conception est prête : Bingoo construit ton SaaS écran par écran, sans rien te redemander. Compte une vingtaine de minutes : tu peux fermer la page, on te prévient par e-mail." : "Bingoo copie ta demande et ouvre ton IA : colle, envoie. Elle construit ton SaaS écran par écran, sans rien te redemander."}>
+    <Etape {...props(3)} titre="Lance la construction" sousTitre={build ? "La construction démarre toute seule dès que ta conception est prête : Bingoo construit ton SaaS écran par écran, sans rien te redemander. Compte une vingtaine de minutes : tu peux fermer la page, on te prévient par e-mail." : "Bingoo copie ta demande et ouvre ton IA : colle, envoie. Elle construit ton SaaS écran par écran, sans rien te redemander."}>
       {build && <div className="mb-5 rounded-2xl border border-[#BFD6F6] bg-[#F5F9FF] p-5">
         {enCoursBingoo ? <>
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -455,8 +455,8 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
 
     <Etape {...props(5)} titre="Ton plan d'acquisition" sousTitre={gratuit ? "Dès que ton SaaS est en ligne : où trouver tes premiers clients." : "Cibles, canaux, messages et calendrier de tests, tirés de ce qui marche pour le SaaS d'origine. Tu valides, puis tu testes."}>
       {gratuit ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#D5E3F2] bg-[#F8FAFD] p-4">
-        <p className="flex items-start gap-2 text-[15px] text-[#26476F]"><Lock size={18} className="mt-0.5 shrink-0 text-[#52647B]"/> Ton plan pour tes 10 premiers clients (vidéos, publicités qui marchent, canaux du SaaS d'origine) est inclus dans Bingoo Pro.</p>
-        <button onClick={onOffres} className="rounded-xl border border-[#1765E8] px-4 py-2.5 text-[14px] font-semibold text-[#1765E8]">Voir Bingoo Pro</button>
+        <p className="flex items-start gap-2 text-[15px] text-[#26476F]"><Lock size={18} className="mt-0.5 shrink-0 text-[#52647B]"/> Ton plan pour tes 10 premiers clients (vidéos, publicités qui marchent, canaux du SaaS d'origine) est inclus dans Bingoo Premium.</p>
+        <button onClick={onOffres} className="rounded-xl border border-[#1765E8] px-4 py-2.5 text-[14px] font-semibold text-[#1765E8]">Voir Bingoo Premium</button>
       </div> : <PremiersClientsV1 workspaceId={workspaceId} onPubs={onPubs} onStudio={regime === "build" ? onStudio : null}/>}
     </Etape>
 

@@ -219,10 +219,10 @@ export async function appelerConstruire(wsId: string, nom: string, a: any) {
       const { data: plafonds } = await admin.rpc("bingoo_v1_plafonds", { p_formule: regime });
       const max = Number((plafonds as any)?.hebergements ?? 0);
       const { count } = await admin.from("saas_apps").select("id", { count: "exact", head: true }).eq("workspace_id", wsId).not("statut", "in", "(remplace,retire)");
-      if ((count ?? 0) >= max) throw new Error(`${regime === "free" ? "L'offre gratuite" : `Ton offre ${regime === "pro" ? "Bingoo Pro" : "Bingoo Build"}`} comprend ${max} SaaS : fais évoluer le SaaS existant avec modifier_saas (mes_saas pour le retrouver).`);
+      if ((count ?? 0) >= max) throw new Error(`${regime === "free" ? "L'offre gratuite" : "Ton offre"} comprend ${max} SaaS : fais évoluer le SaaS existant avec modifier_saas (mes_saas pour le retrouver).`);
     } else if (regime !== "legacy") {
-      throw new Error(`Construire un SaaS avec Bingoo! est inclus dans Bingoo Pro et Build : ${SITE}/#/explorer/bureau`);
-    } else if (!(limitesDe(ws?.plan).construire > 0) && ws?.plan !== "fondateur") throw new Error(`Construire un SaaS demande une offre Bingoo! payante (dès 9,99 € par mois) : ${SITE}/#/abonnement`);
+      throw new Error(`Construire un SaaS avec Bingoo! est inclus dans Bingoo Premium : ${SITE}/#/explorer/bureau`);
+    } else if (!(limitesDe(ws?.plan).construire > 0) && ws?.plan !== "fondateur") throw new Error(`Construire un SaaS demande une offre Bingoo! payante (Bingoo Premium, 29,99 € par mois) : ${SITE}/#/abonnement`);
     const famille = FAMILLES[a?.famille] ? a.famille : familleParDefaut(`${a?.pitch ?? ""} ${a?.cible ?? ""}`);
     const F = FAMILLES[famille];
     const collections = (Array.isArray(a?.collections) ? a.collections : []).slice(0, 10).map(colDe);
@@ -295,7 +295,7 @@ export async function appelerConstruire(wsId: string, nom: string, a: any) {
         const { data: verrou } = await admin.rpc("saas_app_verrouille", { p_ws: wsId });
         // V1 : le créateur regarde son SaaS en aperçu puis clique « Publier » (rien n'est public avant)
         if (!verrou && app.attente_validation) return { ...aVerifier, statut: "pret_a_valider", apercu: `${SITE}/#/explorer/bureau`, suite: "Le SaaS est construit. Le robot de Bingoo! doit encore vérifier ses écrans. Dis à l'utilisateur de l'ouvrir dans son bureau Bingoo! (étape « Ton SaaS ») : il le voit en aperçu, sur ordinateur et téléphone, puis clique « Publier » pour le mettre en ligne. Rien n'est public avant. Appelle voir_saas pour corriger ce que le robot signale." };
-        if (verrou) return { ...aVerifier, statut: "pret_a_mettre_en_ligne", apercu: `${SITE}/#/explorer/bureau`, suite: `Le SaaS est construit. Dis à l'utilisateur qu'il peut le voir dans son bureau Bingoo! (étape « Ton SaaS ») : il est visible par lui seul. Pour le mettre en ligne, le connecter à son Stripe et le partager, il doit passer à Bingoo Pro (9,99 € par mois) depuis son bureau. Le robot de Bingoo! vérifie chaque écran dans les 10 minutes : appelle voir_saas ensuite pour corriger ce qu'il signale.` };
+        if (verrou) return { ...aVerifier, statut: "pret_a_mettre_en_ligne", apercu: `${SITE}/#/explorer/bureau`, suite: `Le SaaS est construit. Dis à l'utilisateur qu'il peut le voir dans son bureau Bingoo! (étape « Ton SaaS ») : il est visible par lui seul. Pour le mettre en ligne, le connecter à son Stripe et le partager, il doit passer à Bingoo Premium (29,99 € par mois) depuis son bureau. Le robot de Bingoo! vérifie chaque écran dans les 10 minutes : appelle voir_saas ensuite pour corriger ce qu'il signale.` };
       }
       return fin === "pret" ? { ...aVerifier, statut: "en_ligne", adresse: adresse(app.slug), suite: "Le SaaS est en ligne. Le robot de Bingoo! vérifie chaque écran dans les 10 minutes : appelle voir_saas ensuite pour corriger ce qu'il signale." } : { ...aVerifier, statut: "en_cours", ecrans_restants: restants };
     }

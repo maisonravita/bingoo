@@ -435,10 +435,10 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
           </>}
           {page==="idee_resultats"?<>
             <div className="v1-dossier v1-project-summary"><div>
-              <h2>Deux façons de construire ton SaaS</h2>
+              <h2>Construire ton SaaS avec Bingoo Premium · 29,99 € / mois</h2>
               <div className="v1-comparison">
-                <div className="v1-locked"><span className="v7-badge"><Code size={22}/></span><div><strong>Bingoo Pro · 9,99 € / mois</strong><small>Construis ton produit avec ChatGPT ou Claude à partir de ton dossier de lancement.</small></div></div>
-                <div className="v1-locked"><span className="v7-badge"><Rocket size={22}/></span><div><strong>Bingoo Build · 34,99 € / mois</strong><small>Confie la construction de ton produit à Bingoo, selon les fonctionnalités disponibles de l’offre.</small></div></div>
+                <div className="v1-locked"><span className="v7-badge"><Code size={22}/></span><div><strong>Avec ton IA</strong><small>Construis ton produit avec ChatGPT ou Claude à partir de ton dossier de lancement.</small></div></div>
+                <div className="v1-locked"><span className="v7-badge"><Rocket size={22}/></span><div><strong>Par Bingoo</strong><small>Confie la construction de ton produit à Bingoo : elle démarre toute seule après l’activation.</small></div></div>
               </div>
             </div></div>
             <div className="v1-dossier v1-project-summary"><div><h2>Ce que Bingoo prépare pour ton projet</h2>{[
@@ -446,8 +446,8 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
               ["Clientèle et fonctionnalités","Clients cibles, problèmes à résoudre et fonctionnalités prioritaires."],
               ["Positionnement et modèle économique","Proposition de valeur, offre et stratégie de revenus."],
               ["Dossier de construction","Cahier des charges, parcours utilisateur, écrans et étapes de développement."]
-            ].map(([label,detail])=><Verrou key={label} label={label} detail={detail+" · Pro et Build"}/>)}</div></div>
-          </>:<div className="v1-dossier v1-project-summary"><div><h2>Les autres SaaS sont verrouillés</h2><p>Accède au reste du catalogue avec Bingoo Pro ou Build.</p><div className="v1-locked-grid">{Array.from({length:3},(_,i)=><Verrou key={i} label="SaaS à débloquer" detail="Encaissements et fiche réservés aux abonnés"/>)}</div></div></div>}
+            ].map(([label,detail])=><Verrou key={label} label={label} detail={detail+" · Premium"}/>)}</div></div>
+          </>:<div className="v1-dossier v1-project-summary"><div><h2>Les autres SaaS sont verrouillés</h2><p>Accède au reste du catalogue avec Bingoo Premium.</p><div className="v1-locked-grid">{Array.from({length:3},(_,i)=><Verrou key={i} label="SaaS à débloquer" detail="Encaissements et fiche réservés aux abonnés"/>)}</div></div></div>}
           <button className="v7-primary w-full v1-next" onClick={()=>aller("offres")}>{page==="idee_resultats"?"Construire mon SaaS":"Débloquer le catalogue"} <ArrowRight size={17}/></button>
           <p className="v7-source-note">Les encaissements historiques ne sont ni des bénéfices ni des prévisions.</p>
         </>}

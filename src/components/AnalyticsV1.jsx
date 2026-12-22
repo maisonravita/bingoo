@@ -31,7 +31,7 @@ export default function AnalyticsV1({ workspaceId, regime, onBuild, onOffres }) 
       <p className="mt-1 max-w-2xl text-[15px] leading-relaxed text-[#D6E6FF]">Visiteurs, inscriptions, paiements et revenu de tes SaaS en ligne, semaine par semaine. Compare-les à ton calendrier de tests pour garder le message et le canal qui marchent.</p>
     </div>
     {!["pro", "build"].includes(regime) ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D5E3F2] bg-white p-5">
-      <p className="text-[15px] text-[#26476F]">Le suivi de tes chiffres commence quand ton SaaS est en ligne, avec Bingoo Pro ou Build.</p>
+      <p className="text-[15px] text-[#26476F]">Le suivi de tes chiffres commence quand ton SaaS est en ligne, avec Bingoo Premium.</p>
       <button onClick={onOffres} className="rounded-xl bg-[#1765E8] px-4 py-2.5 text-[14px] font-semibold text-white">Voir les offres</button>
     </div> : err ? <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{err}</p>
       : apps === null ? <p className="flex items-center gap-2 text-[14px] text-[#52647B]"><Loader2 size={16} className="animate-spin"/> Chargement…</p>

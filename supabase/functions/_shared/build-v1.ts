@@ -58,6 +58,11 @@ export async function lancerBuild(ws: any, b: any) {
   const correction = typeof b.correction === "string" && b.correction.trim() ? b.correction.trim().slice(0, 600) : null;
   const dossierId = typeof b.dossier_id === "string" && b.dossier_id ? b.dossier_id.slice(0, 80) : null;
   const importId = typeof b.import_id === "string" && /^[0-9a-f-]{36}$/i.test(b.import_id) ? b.import_id : null;
+  // Enveloppe IA du mois du membre (corrections comprises : elles sont illimitées en nombre). Vérifiée au lancement seulement :
+  // une construction commencée va toujours au bout.
+  { const { aiBalance, aiBudget, aiSpent } = await import("./core.ts");
+    const [depense, budget, recharge] = await Promise.all([aiSpent(ws.id), aiBudget(ws.id), aiBalance(ws.id)]);
+    if (depense >= budget + recharge) throw new HttpError(402, "Tu as atteint la limite d'utilisation de ce mois (constructions et corrections). Ton SaaS reste en ligne ; la limite repart le 1er du mois."); }
   let contenu: string;
   let dossier = dossierId;
   if (importId) {

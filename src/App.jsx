@@ -14,7 +14,6 @@ const Aide = lazy(() => charger(() => import("./pages/Aide")));
 const Abonnement = lazy(() => charger(() => import("./pages/Abonnement")));
 import Join, { JOIN_KEY } from "./pages/Join";
 const PublicRetrait = lazy(() => charger(() => import("./pages/PublicRetrait")));
-import Landing from "./pages/Landing";
 import MingooVisiteur from "./pages/MingooVisiteur";
 const Realisations = lazy(() => import("./pages/Realisations"));
 const DesignSystem = lazy(() => charger(() => import("./pages/DesignSystem")));
@@ -43,7 +42,7 @@ function Gate() {
     if (ws.app_url !== url && /^https:/.test(url)) supabase.from("workspaces").update({ app_url: url }).eq("id", ws.id).then(() => {});
   }, [ws?.id, ws?.app_url]);
   if (loc.pathname === "/retrait") return <PublicRetrait />;
-  if (loc.pathname === "/accueil") return <Landing />;
+  if (loc.pathname === "/accueil") return <Navigate to="/" replace />; // ancienne présentation, avec des offres qui ne sont plus vendues
   // Toutes les réalisations (« Afficher plus » de l'accueil), dans l'allure de l'accueil
   if (loc.pathname === "/realisations") return <Suspense fallback={<Splash />}><Realisations /></Suspense>;
   // Le design system de Bingoo! : tous les composants communs, en vrai, en clair et en sombre

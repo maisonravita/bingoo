@@ -209,7 +209,7 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
       const { data: plaf } = await admin.rpc("bingoo_v1_plafonds", { p_formule: regimeV1(ws) });
       const { count } = await admin.from("dossiers_projet").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id);
       const max = Number((plaf as any)?.projets ?? 0);
-      if (max && (count ?? 0) >= max) throw new HttpError(402, regimeV1(ws) === "free" ? "L'offre gratuite comprend 1 projet et il est déjà utilisé : supprime-le dans « Mes projets » (sur ton bureau), ou passe à Bingoo Pro pour en avoir 2." : `Ton offre comprend ${max} projets et ils sont déjà utilisés : supprime un projet dans « Mes projets » (sur ton bureau), puis reviens ici.`);
+      if (max && (count ?? 0) >= max) throw new HttpError(402, regimeV1(ws) === "free" ? "L'offre gratuite comprend 1 projet et il est déjà utilisé : supprime-le dans « Mes projets » (sur ton bureau), ou passe à Bingoo Premium pour en avoir plus." : `Ton offre comprend ${max} projets et ils sont déjà utilisés : supprime un projet dans « Mes projets » (sur ton bureau), puis reviens ici.`);
     }
     const [{ data: saas }, { data: dec }, fiche] = await Promise.all([
       domaine ? admin.from("saas").select("nom, domaine, categorie, cible, description, formules, prix_entree_eur, micro, niche").eq("domaine", domaine).maybeSingle() : Promise.resolve({ data: null }),

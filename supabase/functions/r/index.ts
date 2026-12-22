@@ -492,7 +492,7 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
   },
   async "saas-lancer"(req, b) {
     const { ws } = await requireMember(req, b.workspace_id);
-    if (ws.plan === "explorer" || ws.plan === "site") throw new HttpError(402, "« Lancer le même » fait partie des offres payantes (dès 9,99 € par mois).");
+    if (ws.plan === "explorer" || ws.plan === "site") throw new HttpError(402, "« Lancer le même » fait partie des offres payantes (Bingoo Premium, 29,99 € par mois).");
     // Déjà un SaaS construit : pas de préparation (payante en IA) sans le droit d'en construire un autre
     const au = await autreSaas(ws as { id: string; periode?: string; plan?: string });
     if (au.deja && !au.changement) { const solde = await creditsSolde(ws.id); if (solde < coutAutre(b.type)) throw new HttpError(402, MSG_AUTRE(solde, b.type, ws.plan)); }
@@ -794,7 +794,7 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     const gratuit = ws.plan === "essai";
     if (gratuit) {
       const { count } = await admin.from("activity").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).in("kind", ["idee_apercu", "site_apercu", "outil_apercu"]);
-      if ((count ?? 0) >= APERCUS_GRATUITS) throw new HttpError(402, "Tu as déjà vu l'aperçu gratuit de ton idée. Pour en voir d'autres et construire ton projet, choisis une offre payante (dès 9,99 € par mois).");
+      if ((count ?? 0) >= APERCUS_GRATUITS) throw new HttpError(402, "Tu as déjà vu l'aperçu gratuit de ton idée. Pour en voir d'autres et construire ton projet, choisis une offre payante (Bingoo Premium, 29,99 € par mois).");
     }
     const { ideeApercu } = await import("../_shared/idee.ts");
     const r = await ideeApercu(ws.id, String(b.texte ?? ""), String(b.type ?? "saas"), Array.isArray(b.reponses) ? b.reponses : [], { sansImages: gratuit, modeleSite: b.modele_site ? String(b.modele_site) : null });
@@ -820,10 +820,10 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
   // Le projet né d'une idée (même suite qu'un projet « concurrent » : questions, paiement, construction, vérification)
   async "saas-lancer-idee"(req, b) {
     const { ws } = await requireMember(req, b.workspace_id);
-    if (ws.plan === "explorer") throw new HttpError(402, "« Construire mon idée » fait partie des offres payantes (dès 9,99 € par mois).");
+    if (ws.plan === "explorer") throw new HttpError(402, "« Construire mon idée » fait partie des offres payantes (Bingoo Premium, 29,99 € par mois).");
     // Compte gratuit : son premier outil ou jeu est offert ; tout le reste demande une offre
     const offert = ws.plan === "essai" && await outilOffert(ws.id, b.type);
-    if (ws.plan === "essai" && !offert) throw new HttpError(402, String(b.type ?? "") === "outil" ? "La construction fait partie des offres payantes : choisis-en une dans Abonnement pour que Bingoo! construise ton projet." : "Ton premier outil ou jeu est offert. Un site ou un logiciel fait partie des offres payantes : choisis-en une dans Abonnement (dès 9,99 € par mois).");
+    if (ws.plan === "essai" && !offert) throw new HttpError(402, String(b.type ?? "") === "outil" ? "La construction fait partie des offres payantes : choisis-en une dans Abonnement pour que Bingoo! construise ton projet." : "Ton premier outil ou jeu est offert. Un site ou un logiciel fait partie des offres payantes : choisis-en une dans Abonnement (Bingoo Premium, 29,99 € par mois).");
     // La formule Site construit des sites, pas des SaaS
     if (ws.plan === "site" && !["site", "outil"].includes(String(b.type ?? "saas"))) throw new HttpError(402, "Ta formule Site construit des sites web, des outils et des jeux. Pour un SaaS, passe à l'offre Student ou Entrepreneur.");
     const au = await autreSaas(ws as { id: string; periode?: string; plan?: string });
@@ -870,7 +870,7 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     const { ws } = await requireMember(req, b.workspace_id);
     // 15 déc. 2026 (vision V7) : l'offre gratuite sert à explorer ; un projet en ligne demande une offre payante.
     // Les projets gratuits déjà en ligne restent en ligne (aucune donnée touchée).
-    throw new HttpError(402, "L'offre gratuite sert à explorer les business qui marchent. Pour mettre ton projet en ligne, choisis une offre dès 9,99 € par mois.");
+    throw new HttpError(402, "L'offre gratuite sert à explorer les business qui marchent. Pour mettre ton projet en ligne, choisis une offre Bingoo Premium, 29,99 € par mois.");
     await quota(ws.id, "projet_gratuit", 3, 1, true);
     const { count } = await admin.from("saas_apps").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).not("statut", "in", "(remplace,erreur,validation,retire)");
     if ((count ?? 0) >= 1) throw new HttpError(402, "L'offre gratuite comprend 1 projet, et tu l'as déjà. Pour en créer d'autres : Entrepreneur (3 projets), Business ou Max dans Abonnement.");
@@ -883,7 +883,7 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     const { ws } = await requireMember(req, b.workspace_id);
     const cle = Deno.env.get("ELEVENLABS_API_KEY");
     if (!cle) throw new HttpError(503, "La voix off arrive très bientôt sur Bingoo!.");
-    if ((ws.plan ?? "essai") === "essai") throw new HttpError(402, "La voix off est comprise dans les offres payantes (dès 9,99 € par mois).");
+    if ((ws.plan ?? "essai") === "essai") throw new HttpError(402, "La voix off est comprise dans les offres payantes (Bingoo Premium, 29,99 € par mois).");
     await quota(ws.id, "video_voix", 30);
     const texte = String(b.texte ?? "").replace(/\s+/g, " ").trim().slice(0, 600);
     if (texte.length < 3) throw new HttpError(400, "Écris le texte que la voix doit dire.");
@@ -926,11 +926,11 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
   },
   async "saas-construire"(req, b) {
     const { ws } = await membreOuCron(req, b.workspace_id);
-    if (ws.plan === "explorer") throw new HttpError(402, "« Construire mon SaaS » fait partie des offres payantes (dès 9,99 € par mois).");
+    if (ws.plan === "explorer") throw new HttpError(402, "« Construire mon SaaS » fait partie des offres payantes (Bingoo Premium, 29,99 € par mois).");
     const { data: pr } = await admin.from("saas_projets").select("id, data, statut").eq("id", String(b.projet_id ?? "")).eq("workspace_id", ws.id).maybeSingle();
     // Compte gratuit : seul le projet offert (premier outil ou jeu) se construit
     const offert = ws.plan === "essai" && (pr?.data as any)?.offert === true && (pr?.data as any)?.idee?.type === "outil";
-    if (ws.plan === "essai" && !offert) throw new HttpError(402, "La construction fait partie des offres payantes : choisis une offre dans Abonnement (dès 9,99 € par mois) pour que Bingoo! construise ton projet.");
+    if (ws.plan === "essai" && !offert) throw new HttpError(402, "La construction fait partie des offres payantes : choisis une offre dans Abonnement (Bingoo Premium, 29,99 € par mois) pour que Bingoo! construise ton projet.");
     if (!pr || pr.statut !== "pret") throw new HttpError(404, "Projet introuvable");
     if (ws.plan === "site" && !["site", "outil"].includes((pr.data as any)?.idee?.type)) throw new HttpError(402, "Ta formule Site construit des sites web, des outils et des jeux. Pour un SaaS, passe à l'offre Student ou Entrepreneur.");
     const { data: ex } = await admin.from("saas_apps").select("id, statut, maj, etape, paiement_modif").eq("projet_id", pr.id).maybeSingle();
@@ -1548,7 +1548,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
     }
     // Code sur le dépôt GitHub du membre (sens unique, un commit par envoi). Voir _shared/github.ts
     if (["github-brancher", "github-debrancher", "github-envoyer"].includes(b.quoi)) {
-      if (ws.plan === "essai") throw new HttpError(402, "L'envoi du code sur GitHub fait partie des offres payantes (dès 9,99 € par mois)");
+      if (ws.plan === "essai") throw new HttpError(402, "L'envoi du code sur GitHub fait partie des offres payantes (Bingoo Premium, 29,99 € par mois)");
       const g = await import("../_shared/github.ts");
       const dire = (e: unknown) => new HttpError(400, String((e as Error)?.message ?? e).slice(0, 240));
       if (b.quoi === "github-debrancher") {
@@ -1589,7 +1589,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
     }
     // Connexions sortantes (Zapier, Make, n8n…) : adresses prévenues à chaque demande ou fiche. Voir _shared/connexions.ts
     if (["connexion-ajouter", "connexion-supprimer", "connexion-tester"].includes(b.quoi)) {
-      if (ws.plan === "essai") throw new HttpError(402, "Les connexions font partie des offres payantes (dès 9,99 € par mois)");
+      if (ws.plan === "essai") throw new HttpError(402, "Les connexions font partie des offres payantes (Bingoo Premium, 29,99 € par mois)");
       const cx = await import("../_shared/connexions.ts");
       const { data: a } = await admin.from("saas_apps").select("slug, spec, connexions").eq("id", app.id).single();
       const liste: any[] = Array.isArray((a?.connexions as any)?.liste) ? (a!.connexions as any).liste : [];
@@ -2057,7 +2057,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
         if (titre.length < 2) throw new HttpError(400, "Donne un titre à la page (« À propos », « Tarifs »…)");
         if (consigne.length < 10) throw new HttpError(400, "Dis en une ou deux phrases ce que la page doit contenir");
         if (pages.length >= 8) throw new HttpError(400, "8 pages supplémentaires au plus");
-        if (ws.plan === "essai") throw new HttpError(402, "Les pages supplémentaires font partie des offres payantes (dès 9,99 € par mois)");
+        if (ws.plan === "essai") throw new HttpError(402, "Les pages supplémentaires font partie des offres payantes (Bingoo Premium, 29,99 € par mois)");
         await quota(ws.id, "page_site", 10);
         setAi({ ws: ws.id, live: true, feature: "construire/page" });
         const { ecrirePageSite } = await import("../_shared/site-gen.ts");
@@ -2375,12 +2375,13 @@ Clés JSON : resume (une phrase), etapes (2 à 6 étapes courtes et concrètes, 
     setAi({ ws: ws.id, live: true, feature: "support" });
     const { ask } = await import("../_shared/core.ts");
     const reponse = await ask(`Question du membre : « ${question} »\n\nSon compte : ${contexte}`, { fast: true, maxTokens: 500, cacheSystem: true, system: `Tu es l'assistance de Bingoo! (bingoo.fr), en français, en tutoyant, en 2 à 5 phrases simples, concrètes, sans jargon.
-Bingoo! crée pour des commerçants, artisans et indépendants : des sites, des SaaS et apps, des vidéos motion design, et aide à trouver les premiers clients.
-Offres (prix TTC, sans engagement) : Free (1 site à partir d'un modèle, à son nom et sa couleur, modifié à la main dans l'atelier, avec le badge Bingoo! ; pas de vidéo gratuite) ; Student Entrepreneur 9,99 €/mois avec l'e-mail de son école (1 site, app ou SaaS en ligne, 30 modifications, 5 vidéos par mois) ; Entrepreneur 19,99 €/mois (jusqu'à 3 projets, nom de domaine, sans badge, 60 modifications, 10 vidéos) ; Business 39,99 €/mois (5 projets, 3 membres, 120 modifications, 25 vidéos) ; Max 99,99 €/mois (15 projets, 10 membres, 300 modifications, 60 vidéos). Crédits : 1 par modification en plus, 2 par vidéo en plus, 30 un autre site, 60 un autre SaaS. Les anciennes formules (Essentiel, Pro, Site, Lancer, Vidéo) restent valables pour ceux qui les ont.
+Bingoo! aide un débutant à lancer un SaaS : choisir une opportunité à partir de SaaS aux revenus vérifiés, concevoir une version originale, la construire, la mettre en ligne, encaisser avec son propre Stripe et trouver ses premiers clients. Aucun revenu n'est garanti.
+Offres en vente (prix TTC, sans engagement) : Gratuit 0 € (questionnaire, opportunité recommandée, concept et aperçu, sélection limitée d'Explorer) ; Bingoo Premium 29,99 €/mois (construction par Bingoo! ou avec sa propre IA, plan d'acquisition sur 30 jours ; par mois : 3 constructions complètes, 3 SaaS hébergés, 4 vidéos UGC dont 2 au lancement, 200 fiches, 50 rapports et 150 publicités dans Explorer). Les anciennes offres (Bingoo Pro, Bingoo Build, Student, Entrepreneur, Business, Max, Essentiel, Pro, Site, Lancer, Vidéo) ne sont plus vendues mais restent valables, à leur prix, pour ceux qui les ont.
 Ce qu'il faut savoir :
-- L'atelier (menu Mon SaaS ou Atelier) : on écrit ce qu'on veut changer, Bingoo! le fait. Gratuit et sans limite : modifier un texte (clic sur le texte), remplacer une image (outil Image), choisir les polices (outil Police), réordonner les sections (outil Sections). Les autres demandes comptent dans les modifications du mois (30 en Student, 60 en Entrepreneur, 120 en Business, 300 en Max), puis 25 crédits chacune (une vidéo en plus : 50 crédits).
-- Tu ne paies jamais nos erreurs : un défaut trouvé par le test de Bingoo! est corrigé gratuitement, et une modification annulée dans les 48 h (« Pas ce que tu voulais ? Annule ») est rendue.
-- Crédits : chaque offre payante comprend des crédits d'usage chaque mois (le détail est dans Abonnement, « Ton mois ») ; recharges réservées aux abonnés (500 crédits 9,99 €, 1 500 crédits 24,99 €, 3 750 crédits 49,99 €) dans Abonnement. Vidéo pub : dans Vidéos. Nom de domaine et retrait du badge « Built by Bingoo! » : offres Entrepreneur, Business et Max.
+- Après le paiement, l'analyse, la construction puis les 2 vidéos de lancement s'enchaînent seules ; on peut fermer la page. Rien n'est public avant que le membre clique « Publier ».
+- Mon bureau montre où en est le projet et la prochaine action.
+- Corriger un SaaS déjà construit ne compte pas dans les constructions du mois.
+- Le code et les données du projet se téléchargent en ZIP depuis Mon bureau.
 - Paiements des clients du membre : sur son propre compte Stripe, Bingoo! ne prend aucune commission.
 - Arrêter l'abonnement : Abonnement, en un clic.
 Si tu ne sais pas, si c'est un bug que tu ne peux pas régler, un remboursement, une facture ou une question sensible : dis-le franchement et invite à cliquer sur le bouton « Parler à un humain » sous la conversation (réponse par e-mail sous 48 h ouvrées). N'invente jamais une fonction, un prix ni une gratuité : seuls sont gratuits les points listés ci-dessus.` });
@@ -2662,7 +2663,7 @@ JSON : {
   // Vitrine 3D : les objets du métier qui flottent autour du site (créés une fois par métier, gardés, environ 0,17 €)
   async "video-objets"(req, b) {
     const { ws } = await requireMember(req, b.workspace_id);
-    if (ws.plan === "essai") throw new HttpError(402, "Les vidéos motion design sont comprises dans les offres payantes (dès 9,99 € par mois). Choisis une offre dans Abonnement.");
+    if (ws.plan === "essai") throw new HttpError(402, "Les vidéos motion design sont comprises dans les offres payantes (Bingoo Premium, 29,99 € par mois). Choisis une offre dans Abonnement.");
     const { data: app } = await admin.from("saas_apps").select("spec").eq("id", String(b.app_id ?? "")).eq("workspace_id", ws.id).maybeSingle();
     const s: any = (app as any)?.spec ?? {};
     const libelle = String(s.site?.metier || s.cible_courte || s.cible || s.nom || "commerce").slice(0, 80);
@@ -2812,7 +2813,7 @@ JSON seul : { "objets": ["description anglaise courte et précise de l'objet 1 (
   },
   async "saas-clients"(req, b) {
     const { ws } = await requireMember(req, b.workspace_id);
-    if (ws.plan === "explorer" || ws.plan === "site") throw new HttpError(402, "« Qui démarcher » fait partie des offres payantes (dès 9,99 € par mois).");
+    if (ws.plan === "explorer" || ws.plan === "site") throw new HttpError(402, "« Qui démarcher » fait partie des offres payantes (Bingoo Premium, 29,99 € par mois).");
     await quota(ws.id, "recherche", 200);
     const { saasClients } = await import("../_shared/saas-base.ts");
     return await saasClients({ domaine: b.domaine ? String(b.domaine) : null, categorie: b.categorie ? String(b.categorie) : null, tag: b.tag ? String(b.tag) : null });
