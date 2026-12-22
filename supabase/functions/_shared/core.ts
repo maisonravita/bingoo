@@ -133,9 +133,9 @@ export const PERIODES: Record<string, { label: string; mois: number; parMois: nu
   an: { label: "12 mois", mois: 12, parMois: 149.9 / 12, inclus: ["Tout ce qu'il y a dans 1 mois", "149,90 € HT facturés une fois par an : 2 mois offerts"] },
 };
 // 12 déc. 2026 (Jean, prompt master) : Free + 4 offres payantes. Essentiel, Pro, Site et Vidéo ne sont plus vendues, gardées pour leurs abonnés
-export const VENTE = ["bingoo_premium", "student", "entrepreneur", "biz", "max"];
+export const VENTE = ["bingoo_premium"];
 /** Anciennes formules en vente jusqu'au 12 déc. 2026 : leurs abonnés peuvent passer directement à une nouvelle offre */
-export const VENTE_AVANT = ["explorer_pro", "lancer_pro", "bingoo_pro", "bingoo_build"];
+export const VENTE_AVANT = ["explorer_pro", "lancer_pro", "bingoo_pro", "bingoo_build", "student", "entrepreneur", "biz", "max"];
 /** Prix affichés TTC (le prix payé) pour les offres de 2026-12 ; les anciennes restent HT */
 export const PRIX_TTC = ["bingoo_premium", "bingoo_pro", "bingoo_build", "student", "entrepreneur", "biz", "max"];
 /** « Trouver » : seulement les chiffres (pas de construction), au mois, sans engagement. Les autres formules suivent PERIODES. */
@@ -561,7 +561,7 @@ export async function aiGuard() {
       if (!GRATUIT_IA.test(String(ctx.feature ?? ""))) throw new HttpError(402, "Ça fait partie des offres payantes : choisis une offre dans Abonnement pour que Bingoo! s'en occupe.");
       // Garde-fou contre les visiteurs en série : au-delà de 4 € d'aperçus gratuits dans la journée (toute la plateforme), on demande un compte
       if ((await dailyPool("previews")) >= Number(env("APERCUS_GRATUITS_JOUR_EUR", "4"))) throw new HttpError(403, "Beaucoup de monde aujourd'hui : crée ton compte gratuit pour voir l'aperçu de ton idée.");
-      if ((await aiSpent(ws)) + 0.008 > PLANS.essai.ai) throw new HttpError(402, "Tu as déjà vu l'aperçu gratuit de ton idée. Pour en voir d'autres et construire ton projet, choisis une offre payante (dès 9,99 € par mois).");
+      if ((await aiSpent(ws)) + 0.008 > PLANS.essai.ai) throw new HttpError(402, "Tu as déjà vu l'aperçu gratuit de ton idée. Pour en voir d'autres et construire ton projet, choisis Bingoo Premium (29,99 € par mois).");
     }
   }
   if (!ctx.live) {
