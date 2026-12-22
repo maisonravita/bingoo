@@ -159,6 +159,17 @@ const membreOuCron = async (req: Request, wsId: string) => {
   if (!data) throw new HttpError(404, "Espace introuvable");
   return { ws: data };
 };
+/** La minuterie de la base raccroche au bout de 10 secondes, et une tâche encore attachée à l'appel est alors tuée : la construction
+ *  mourait en pleine écriture, tout était repayé (22 déc. 2026). On répond tout de suite et le travail continue en arrière-plan. */
+// deno-lint-ignore no-explicit-any
+async function enArrierePlan(nom: string, travail: Promise<any>) {
+  // deno-lint-ignore no-explicit-any
+  const rt = (globalThis as any).EdgeRuntime;
+  const suivi = travail.catch((e) => { console.error(nom, e); return { erreur: String((e as Error)?.message ?? e).slice(0, 200) }; });
+  if (!rt?.waitUntil) return await suivi;
+  rt.waitUntil(suivi); return { lance: true };
+}
+
 const cron = async (req: Request) => { if ((req.headers.get("x-cron-key") ?? "") !== await secret("cron_key")) throw new HttpError(401, "Clé invalide"); };
 
 // Vérifie « Bingoo! sait-il le construire ? » pour un lot de SaaS (fiche « fait / pour qui » en français comprise)
@@ -550,13 +561,12 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
   async "v1-auto"(req) {
     await cron(req);
     const { autoCron } = await import("../_shared/auto-v1.ts");
-    return await autoCron();
+    return await enArrierePlan("v1-auto", autoCron());
   },
   async "build-v1-tour"(req) {
     await cron(req);
     const { avancerBuild, reprendreEchecs } = await import("../_shared/build-v1.ts");
-    const reprises = await reprendreEchecs().catch((e) => { console.error("reprises", e); return 0; });
-    return { ...(await avancerBuild(null)), reprises };
+    return await enArrierePlan("build-v1-tour", (async () => { await reprendreEchecs().catch((e) => console.error("reprises", e)); return await avancerBuild(null); })());
   },
   async "saas-lancement-cron"(req) {
     await cron(req);
