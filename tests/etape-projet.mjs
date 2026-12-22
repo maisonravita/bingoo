@@ -24,6 +24,9 @@ assert.equal(cas({ app: { statut: "pret", public: true, encaisse: true }, plan_v
 // Une seule action, toujours
 for (const x of [{ projet: false }, {}, { app: { statut: "pret", a_valider: true } }]) assert.equal(typeof cas(x).action.titre, "string");
 assert.equal(cas({ auto: { etat: "erreur", erreur: "Plafond atteint" } }).action.texte, "Plafond atteint");
+// Crédit ou plafond IA atteint (Travita, 21 déc.) : le bureau dit « en pause », jamais « Bingoo construit » ni « arrêtée »
+assert.equal(cas({ job: { statut: "en_cours", etape: "Relecture du SaaS", pause: true }, app: { statut: "erreur" } }).action.titre, "Temera est en pause");
+assert.equal(cas({ conception: null, auto: { etat: "pause" } }).etape, "conception");
 console.log("etape-projet : ok");
 
 const prive={statut:"pret",public:false,a_valider:true};

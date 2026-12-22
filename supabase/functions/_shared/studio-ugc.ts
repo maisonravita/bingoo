@@ -111,6 +111,7 @@ export async function rendreAvatar(wsId: string, id: string, choix: string | nul
   const { data: v } = await admin.from("ugc_videos").select("id, statut, script").eq("id", id).eq("workspace_id", wsId).maybeSingle();
   if (!v) throw new HttpError(404, "Vidéo introuvable.");
   if (v.statut === "rendu_en_cours" || v.statut === "pret") return { statut: v.statut };
+  { const { gardeDepense } = await import("./core.ts"); await gardeDepense(true); } // plafond de dépense du jour, avatars compris
   const h = { "X-Api-Key": cle, "content-type": "application/json", accept: "application/json" };
   // API v3 de HeyGen (les routes v2 sont retirées) : un « look » d'avatar en portrait et une voix française
   let avatar = await secret("heygen_avatar_id"), voix = await secret("heygen_voice_id"), genre = "", moteur = await secret("heygen_engine");
@@ -153,6 +154,8 @@ export async function rendreAvatar(wsId: string, id: string, choix: string | nul
     throw new HttpError(502, "La vidéo avec avatar n'a pas pu démarrer. Réessaie plus tard.");
   }
   await admin.from("ugc_videos").update({ statut: "rendu_en_cours", fournisseur_id: vid, erreur: null, maj: new Date().toISOString() }).eq("id", id);
+  // Coût estimé (environ 1 $ la minute d'après HeyGen, 15 caractères par seconde) : compte dans le plafond du jour. À recaler sur la facture HeyGen.
+  await admin.from("ai_usage").insert({ workspace_id: wsId, feature: "studio/avatar", model: "heygen", input_tokens: 0, output_tokens: 0, searches: 0, cost_eur: Math.round((texte.length / 15 / 60) * 0.92 * 1000) / 1000 }).then(() => null, () => null);
   return { statut: "rendu_en_cours" };
 }
 

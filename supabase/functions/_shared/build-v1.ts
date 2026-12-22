@@ -170,9 +170,10 @@ async function tours(jobId: string, wsId: string) {
         const msg = (e as Error)?.message ?? String(e);
         // Une panne de facturation ou de quota ne doit pas marteler le fournisseur chaque minute.
         // On garde la conversation et l'app intactes ; aucune nouvelle construction n'est créée.
-        const creditBloque = (e instanceof HttpError && e.status === 402) || /credit balance|insufficient credit|insufficient_quota|billing|authentication|x-api-key|ANTHROPIC_API_KEY manquante/i.test(msg);
+        const { estPauseIA, MSG_PLAFOND_IA } = await import("./plafond-ia.mjs");
+        const creditBloque = (e instanceof HttpError && e.status === 402) || estPauseIA(msg);
         const delai = creditBloque ? 30 * 60_000 : 5 * 60_000;
-        const erreur = creditBloque ? "Construction en pause : le crédit ou le quota IA est indisponible. Ton projet est conservé." : "Construction en pause temporaire : Bingoo réessaiera automatiquement.";
+        const erreur = msg === MSG_PLAFOND_IA ? "Construction en pause : le budget IA du jour de Bingoo est atteint. Ton projet est conservé et reprend tout seul." : creditBloque ? "Construction en pause : le crédit ou le quota IA est indisponible. Ton projet est conservé." : "Construction en pause temporaire : Bingoo réessaiera automatiquement.";
         await admin.from("build_v1_jobs").update({ verrou: new Date(Date.now() + delai).toISOString(), erreur, maj: new Date().toISOString() }).eq("id", jobId).eq("statut", "en_cours");
         return { pause: erreur };
       }

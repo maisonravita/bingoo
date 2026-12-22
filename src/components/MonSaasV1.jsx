@@ -68,7 +68,7 @@ function Exporter({ app, workspaceId }) {
     } catch (e) { setEtat(e?.message || "Le téléchargement a échoué. Réessaie."); }
   };
   return <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E3E8F0] px-4 py-3 sm:px-5">
-    <p className="text-[13px] text-[#52647B]">Ton SaaS t'appartient : ses écrans, ses textes et les données de tes clients.</p>
+    <p className="text-[13px] text-[#52647B]">Ton SaaS t'appartient : le code de ses écrans, ses textes, ses formules et les données de ton propre espace. Les espaces privés de tes clients n'y sont pas.</p>
     <button onClick={telecharger} disabled={etat === "…"} className="inline-flex items-center gap-2 rounded-lg border border-[#D5E3F2] bg-white px-3 py-2 text-[13px] font-semibold text-[#164781] disabled:opacity-50">{etat === "…" ? <Loader2 size={15} className="animate-spin"/> : <Download size={15}/>} Télécharger mon SaaS (ZIP)</button>
     {etat && etat !== "…" && <p className="w-full text-[13px] text-[#B42318]">{etat}</p>}
   </div>;

@@ -2,7 +2,7 @@
 // Le dossier de lancement tranche : qui paie, les formules, les écrans, les données, les pages publiques,
 // ce que Bingoo! fournit déjà et ce qui n'est pas dans la V1. L'IA du membre n'a plus qu'à construire.
 // Une conception sur mesure par l'IA de Bingoo! (Pro/Build), avec un repli par règles si l'IA ne répond pas.
-import { admin, askJson, setAi, type Workspace } from "./core.ts";
+import { admin, askJson, estPanneIA, setAi, type Workspace } from "./core.ts";
 import { HttpError } from "./http.ts";
 import { regimeV1 } from "./bingoo-v1-access.mjs";
 import { scoreOpportunite } from "./opportunite.mjs";
@@ -187,6 +187,8 @@ export function dossierDepuisConception(c: Conception, nom: string) {
   };
 }
 
+// IA en pause (plafond du jour, crédit vide, panne) : en Premium, on attend. Le modèle type de secours donnait un SaaS hors sujet.
+export const MSG_IA_EN_PAUSE = "L'IA de Bingoo est en pause un moment. Ton projet est gardé : la conception reprend toute seule.";
 export type AnalyseEnCours = { statut: string; pages: number; nom: string };
 export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ conception: Conception; dossier_id: string; analyse?: undefined } | { conception: null; dossier_id: null; analyse: AnalyseEnCours }> {
   if (!["free", "pro", "build"].includes(regimeV1(ws))) throw new HttpError(402, "La conception de ton SaaS n'est pas disponible pour ce compte.");
@@ -233,7 +235,7 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
       }
       else if (st === "analyse") {
         // Pages relevées : la synthèse se fait tout de suite (l'IA lit chaque page)
-        try { const { synthese } = await import("./decortiquer.ts"); r = await synthese(domaine); } catch (e) { console.warn("synthèse de l'analyse :", (e as Error)?.message); }
+        try { const { synthese } = await import("./decortiquer.ts"); r = await synthese(domaine); } catch (e) { if (estPanneIA(e)) throw new HttpError(503, MSG_IA_EN_PAUSE); console.warn("synthèse de l'analyse :", (e as Error)?.message); }
       } else if (st === "erreur" && Number((dec as any)?.essais ?? 0) < 3) await admin.from("saas_decortique").update({ statut: "attente", demande_par: ws.id }).eq("domaine", domaine);
       if (!r && (!dec || st === "attente" || (st === "en_cours" && !coince) || (st === "erreur" && Number((dec as any)?.essais ?? 0) < 3))) {
         return { conception: null, dossier_id: null, analyse: { statut: st ?? "attente", pages: ((dec as any)?.rea?.pages ?? []).length, nom: court((saas as any)?.nom, 60) || domaine } };
@@ -265,7 +267,7 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
         { maxTokens: 3000 });
       valide = valider(ia, base);
       if (!valide) console.warn("conception IA refusée (pas de correspondance avec l'original ou modèle type), essai", essai + 1);
-    } catch (e) { console.warn("conception IA indisponible, repli par règles :", (e as Error)?.message); }
+    } catch (e) { if (estPanneIA(e)) throw new HttpError(503, MSG_IA_EN_PAUSE); console.warn("conception IA indisponible, repli par règles :", (e as Error)?.message); }
     const choisie = valide ?? base;
     const opportunite = fiche ? scoreOpportunite({ fiche, famille: choisie.famille, mieux: Array.isArray(r?.plan?.pour_faire_mieux) ? r.plan.pour_faire_mieux : [], concurrents: await concurrentsDe(fiche?.categorie) }) : null;
     const lecture = r?.pages?.length ? { pages: (r.pages as any[]).slice(0, 20).map((x) => ({ url: court(x?.url, 200), role: court(x?.role, 30), apprend: court(x?.apprend, 220) })).filter((x) => x.url), points_faibles: (Array.isArray(r.points_faibles) ? r.points_faibles : []).slice(0, 5).map((x: unknown) => court(x, 200)).filter(Boolean) } : null;

@@ -2,7 +2,7 @@
 //   analyse de l'original page par page → conception → construction → 2 vidéos UGC de lancement (sur le SaaS construit).
 // Une seule fois par projet, sans doublon : chaque étape vérifie ce qui existe déjà avant de dépenser de l'IA.
 // Appelé par la minute (workspaces marqués « auto » au paiement) et à l'ouverture de Mon bureau.
-import { admin, type Workspace } from "./core.ts";
+import { admin, estPanneIA, iaDisponible, type Workspace } from "./core.ts";
 import { regimeV1 } from "./bingoo-v1-access.mjs";
 
 type Auto = { demande?: string; etat?: string; videos?: string[]; maj?: string; erreur?: string };
@@ -32,15 +32,19 @@ export async function demarrerAuto(ws: Workspace): Promise<string> {
   // 1. Construction : jamais deux fois (une construction existe déjà, quelle que soit son issue)
   if (!job && !app) {
     if (["construction", "videos", "rendus"].includes(String(auto.etat))) { await noter(ws, { etat: "erreur", erreur: "Impossible de retrouver le SaaS lié à ce projet. Vérifie ton dossier avant une nouvelle construction." }); return "erreur"; }
-    const { conceptionV1 } = await import("./conception-v1.ts");
-    const res = await conceptionV1(ws);
-    if (res.analyse) { await noter(ws, { etat: "analyse" }); return "analyse"; }
+    // IA indisponible : on attend sans rien tenter (vérifié au plus toutes les 10 minutes), jamais une erreur définitive
+    if (auto.etat === "pause" && Date.now() - new Date(String(auto.maj ?? 0)).getTime() < 10 * 60e3) return "pause";
+    if (!(await iaDisponible(ws.id))) { await noter(ws, { etat: "pause" }); return "pause"; }
     try {
+      const { conceptionV1 } = await import("./conception-v1.ts");
+      const res = await conceptionV1(ws);
+      if (res.analyse) { await noter(ws, { etat: "analyse" }); return "analyse"; }
       const { lancerBuild } = await import("./build-v1.ts");
       await lancerBuild(ws, { dossier_id: res.dossier_id });
       await noter(ws, { etat: "construction" });
       return "construction";
     } catch (e) {
+      if (estPanneIA(e)) { await noter(ws, { etat: "pause" }); return "pause"; }
       const msg = (e as Error)?.message ?? String(e);
       // Conception pas assez fidèle, plafond du mois… : on s'arrête et Mon bureau dit quoi faire (pas de nouvel essai payant en boucle)
       await noter(ws, { etat: "erreur", erreur: msg.slice(0, 300) });
@@ -71,7 +75,8 @@ export async function demarrerAuto(ws: Workspace): Promise<string> {
     await rendreAvatar(ws.id, String(video.id)).catch((e) => console.warn("avatar lancement :", (e as Error)?.message));
     return ids.length >= VIDEOS_LANCEMENT ? "rendus" : "videos";
   } catch (e) {
-    // Plafond UGC du mois atteint ou IA en pause : le lancement est terminé, les vidéos se feront depuis Studio UGC
+    // IA en pause : les vidéos restent à faire, la minute suivante réessaie sans rien dépenser
+    if (estPanneIA(e)) { if (auto.etat !== "videos") await noter(ws, { etat: "videos" }); return "videos"; }
     await noter(ws, { etat: "erreur", erreur: ((e as Error)?.message ?? "").slice(0, 200) });
     return "erreur";
   }
@@ -82,7 +87,8 @@ export async function autoCron() {
   const { data } = await admin.from("workspaces").select("*")
     .not("profile->onboarding_v1->auto->>demande", "is", null)
     .not("profile->onboarding_v1->auto->>etat", "in", "(fini,erreur,stop,hors_offre,projet_a_choisir)")
-    .limit(5);
+    // Les moins récemment suivis d'abord, et assez large : cinq projets en attente ne bloquent plus le sixième
+    .order("profile->onboarding_v1->auto->>maj", { ascending: true, nullsFirst: true }).limit(25);
   const out: Record<string, string> = {};
   for (const ws of (data ?? []) as Workspace[]) {
     try { out[ws.id] = await demarrerAuto(ws); } catch (e) { out[ws.id] = "erreur: " + String((e as Error)?.message).slice(0, 80); }

@@ -890,6 +890,7 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     // Voix prêtes à l'emploi d'ElevenLabs, qui parlent français avec le modèle multilingue
     const VOIX: Record<string, string> = { femme: "21m00Tcm4TlvDq8ikWAM", homme: "pNInz6obpgDQGcFmaJgB", jeune: "EXAVITQu4vr4xnSDxMaL", grave: "VR6AewLTigWG4xSOukaG" };
     const id = VOIX[String(b.voix ?? "femme")] ?? VOIX.femme;
+    { const { gardeDepense } = await import("../_shared/core.ts"); await gardeDepense(true); }
     const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${id}?output_format=mp3_44100_128`, {
       method: "POST", headers: { "xi-api-key": cle, "content-type": "application/json", accept: "audio/mpeg" },
       body: JSON.stringify({ text: texte, model_id: "eleven_multilingual_v2", voice_settings: { stability: 0.5, similarity_boost: 0.75 } }),
@@ -2893,8 +2894,9 @@ JSON seul : { "objets": ["description anglaise courte et précise de l'objet 1 (
     // L'IA est-elle disponible ? (plafond du jour atteint ou compte vide : on attend sans relancer, sans compter de tour)
     const { iaSolde } = await import("../_shared/core.ts");
     const { data: plaf } = await admin.from("app_secrets").select("value").eq("name", "ia_plafond_jour").maybeSingle();
-    const plafond = Number(plaf?.value ?? 0), soldeIa = await iaSolde().catch(() => null);
-    const iaBloquee = (plafond > 0 && (await aiSpent(null)) >= plafond) || (soldeIa != null && soldeIa.restant <= 0);
+    const { lirePlafond } = await import("../_shared/plafond-ia.mjs");
+    const plafond = lirePlafond(plaf?.value), soldeIa = await iaSolde().catch(() => null);
+    const iaBloquee = ((await aiSpent(null)) >= plafond) || (soldeIa != null && soldeIa.restant <= 0);
     for (const a of (pauses ?? []) as any[]) {
       const vides = ((a.brouillon?.ecrans ?? []) as any[]).filter((e) => !e.code).map((e) => e.id);
       if (iaBloquee) { await admin.from("saas_apps").update({ maj: new Date().toISOString() }).eq("id", a.id); continue; }

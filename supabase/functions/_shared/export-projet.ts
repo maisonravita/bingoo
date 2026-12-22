@@ -14,8 +14,8 @@ export async function exporterProjet(db: any, membre: { ws: { id: string }; role
 
   const fichiers: Record<string, Uint8Array> = {};
   let taille = 0;
-  function ajouter(nom: string, contenu: unknown) {
-    const octets = strToU8(JSON.stringify(contenu, (k, v) => k === "_ip" ? undefined : v));
+  function ajouter(nom: string, contenu: unknown, texte = false) {
+    const octets = strToU8(texte ? String(contenu) : JSON.stringify(contenu, (k, v) => k === "_ip" ? undefined : v));
     taille += octets.length;
     if (taille > 8 * 1024 * 1024) throw new HttpError(413, "Le projet dépasse 8 Mio avant compression. Contacte le support pour un export complet.");
     fichiers[nom] = octets;
@@ -37,7 +37,10 @@ export async function exporterProjet(db: any, membre: { ws: { id: string }; role
     return total;
   }
   for (const [nom, spec] of [["publication", app.spec], ["brouillon", app.brouillon]] as const) {
-    if (spec) ajouter(nom + ".json", { nom: spec.nom, ecrans: spec.ecrans ?? [], collections: spec.collections ?? [] });
+    if (!spec) continue;
+    ajouter(nom + ".json", { nom: spec.nom, slogan: spec.slogan, pitch: spec.pitch, couleur: spec.couleur, famille: spec.famille, formules: spec.formules ?? [], page: spec.page ?? null, faq: spec.faq ?? null, legal: spec.legal ?? null, ecrans: spec.ecrans ?? [], collections: spec.collections ?? [] });
+    // Le code de chaque écran, lisible tel quel (un fichier par écran)
+    for (const e of spec.ecrans ?? []) if (typeof e?.code === "string" && e.code) ajouter("code/" + nom + "/" + String(e.id ?? "ecran").replace(/[^a-z0-9_-]/gi, "_").slice(0, 60) + ".js", e.code, true);
   }
   let decisions = 0;
   const dossiers = await pages("dossiers", () => db.from("dossiers_projet")

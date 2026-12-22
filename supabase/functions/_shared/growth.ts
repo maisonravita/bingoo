@@ -547,10 +547,17 @@ export async function stripeWebhook(req: Request) {
   await verifyStripe(raw, req.headers.get("stripe-signature") ?? "");
   const ev = JSON.parse(raw);
   const o = ev.data?.object ?? {};
-  const wsId = o.metadata?.workspace_id ?? o.subscription_details?.metadata?.workspace_id ?? "";
+  const { abonnementFacture, autreAbonnement, espaceEvenement, finPeriode } = await import("./stripe-evenements.mjs");
+  const wsId = espaceEvenement(o);
   const byCustomer = async () => (await admin.from("workspaces").select("id").eq("stripe_customer", String(o.customer ?? "")).maybeSingle()).data?.id ?? "";
   const id = wsId || await byCustomer();
   if (!id) return { skipped: "espace inconnu" };
+  // Abonnement visé par l'événement (abonnement lui-même, ou facture) : un ancien abonnement ne touche jamais à l'offre en cours
+  const subFacture = ev.type.startsWith("invoice.") ? abonnementFacture(o) : null;
+  if (ev.type.startsWith("customer.subscription.") || subFacture) {
+    const { data: w } = await admin.from("workspaces").select("stripe_subscription, plan_status").eq("id", id).maybeSingle();
+    if (autreAbonnement({ courant: w?.stripe_subscription, statut: w?.plan_status, recu: subFacture ?? String(o.id ?? "") })) return { skipped: "autre abonnement que celui en cours" };
+  }
   if (ev.type === "checkout.session.completed" && o.metadata?.kind === "demarrage") {
     // Pack de démarrage : une seule fois par paiement réglé (ref unique = session Stripe)
     if (o.payment_status !== "paid") return { skipped: "pack non réglé" };
@@ -595,6 +602,8 @@ export async function stripeWebhook(req: Request) {
       return { ok: true, pending: true };
     }
     await admin.from("workspaces").update({ plan, plan_status: "active", stripe_subscription: String(o.subscription ?? ""), stripe_customer: String(o.customer ?? ""), trial_ends: null, pack_ends: null, ...(["mois", "trimestre", "an"].includes(String(o.metadata?.periode ?? "")) ? { periode: String(o.metadata.periode) } : {}), ...(o.metadata?.fondateur === "1" ? { founder_price: true } : {}) }).eq("id", id);
+    // Fin de période lue chez Stripe : les droits Premium en dépendent et l'événement « subscription » peut arriver avant ou être ignoré
+    if (o.subscription) await stripe(`/subscriptions/${String(o.subscription)}`, undefined, "GET").then(async (s: any) => { const fin = finPeriode(s); if (fin) await admin.from("workspaces").update({ period_end: fin }).eq("id", id); }).catch((e: unknown) => console.error("période", e));
     await log(id, "abonnement", `Abonnement ${PLANS[o.metadata?.plan]?.label ?? ""} activé`);
     // Bingoo Premium (et Build) : analyse, conception, construction puis vidéos de lancement s'enchaînent seules
     if (["bingoo_premium", "bingoo_build"].includes(plan)) await import("./auto-v1.ts").then((m) => m.demanderAuto(id)).catch((e) => console.error("auto v1", e));
@@ -615,11 +624,11 @@ export async function stripeWebhook(req: Request) {
   } else if (ev.type === "checkout.session.async_payment_failed") {
     await admin.from("workspaces").update({ plan_status: "incomplete_expired" }).eq("id", id).neq("plan", "fondateur");
     await log(id, "abonnement", "Le paiement n'a pas abouti : choisis à nouveau ta formule");
-  } else if (ev.type === "invoice.payment_failed" && o.subscription) {
+  } else if (ev.type === "invoice.payment_failed" && subFacture) {
     await admin.from("workspaces").update({ plan_status: "past_due" }).eq("id", id);
     await log(id, "abonnement", "Paiement refusé : carte à mettre à jour");
     await relancesImpayes(id).catch((e) => console.error("relance impayé", e));
-  } else if (ev.type === "invoice.paid" && o.subscription) {
+  } else if (ev.type === "invoice.paid" && subFacture) {
     await admin.from("workspaces").update({ plan_status: "active" }).eq("id", id).neq("plan", "fondateur");
     // 30 nov. 2026 (Jean) : Pro comprend 30 crédits chaque mois (360 d'un coup pour un an payé), une seule fois par facture
     const { data: w } = await admin.from("workspaces").select("plan, periode").eq("id", id).maybeSingle();

@@ -5,7 +5,7 @@ export async function projetActif(admin, wsId, draft) {
   const {data:dossier,error:de} = await admin.from("dossiers_projet").select("id, app_id, brouillon, reference").eq("workspace_id",wsId).eq("origine","explorer").eq("reference",domaine).order("created_at",{ascending:false}).limit(1).maybeSingle();
   if (de) throw new Error("Dossier du projet indisponible");
   if (!dossier) return { dossier:null, app:null, job:null };
-  const {data:job,error:je} = await admin.from("build_v1_jobs").select("id, statut, etape, app_id, dossier_id").eq("workspace_id",wsId).eq("dossier_id",dossier.id).order("cree",{ascending:false}).limit(1).maybeSingle();
+  const {data:job,error:je} = await admin.from("build_v1_jobs").select("id, statut, etape, erreur, app_id, dossier_id").eq("workspace_id",wsId).eq("dossier_id",dossier.id).order("cree",{ascending:false}).limit(1).maybeSingle();
   if (je) throw new Error("Construction du projet indisponible");
   const appId = dossier.app_id ?? job?.app_id;
   if (!appId) return {dossier,app:null,job};

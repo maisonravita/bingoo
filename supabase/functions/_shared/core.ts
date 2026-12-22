@@ -2,6 +2,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { HttpError } from "./http.ts";
 import { regimeV1, autoriseRouteV1 } from "./bingoo-v1-access.mjs";
+// @ts-ignore module JS partagé (testé dans tests/plafond-ia.mjs)
+import { decisionPlafond, dejaAlerte, lirePlafond, MSG_PLAFOND_IA } from "./plafond-ia.mjs";
 import { aiCtx, setAi } from "./ai-ctx.ts";
 export { setAi } from "./ai-ctx.ts";
 
@@ -467,6 +469,26 @@ async function alerteSolde(niveau: string, restant: number) {
   await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${key}`, "content-type": "application/json" },
     body: JSON.stringify({ from: `Bingoo! <alertes@${dom}>`, to: [to.value], subject: niveau === "bas" ? "Bingoo! : moins d'1 € de crédit IA, pense à recharger" : niveau === "stop" ? "Bingoo! : crédit IA presque vide, IA en pause" : "Bingoo! : crédit IA bas, tâches de fond en pause", text: texte }) }).catch(() => null);
 }
+// Le vrai solde Anthropic fait foi. L'alerte part au plus une fois par jour (avant : une seule fois par recharge déclarée,
+// donc plus jamais depuis le 1er décembre ; le crédit s'est vidé le 21 sans que personne ne soit prévenu).
+async function noterCreditVide() {
+  try {
+    const maintenant = new Date().toISOString();
+    const { data } = await admin.from("app_secrets").select("value").eq("name", "ia_alerte_vide").maybeSingle();
+    await admin.from("app_secrets").upsert({ name: "ia_credit_epuise_at", value: maintenant });
+    soldeCache = { at: Date.now(), restant: 0 };
+    if (dejaAlerte(data?.value, maintenant)) return;
+    await admin.from("app_secrets").upsert({ name: "ia_alerte_vide", value: maintenant });
+    await admin.from("admin_alertes").insert({ texte: "Crédit Anthropic épuisé : IA en pause jusqu'à la recharge" }).then(() => null, () => null);
+    await alerteJean("Bingoo! : crédit IA épuisé, IA en pause", "Anthropic refuse les demandes : le crédit du compte est à zéro. Les constructions en cours sont en pause, sans perte. Recharge sur console.anthropic.com (Billing) : Bingoo! réessaie toutes les 30 minutes et reprend tout seul.");
+  } catch (_) { /* une alerte ratée ne doit rien casser */ }
+}
+/** L'IA répond : la recharge est passée, le marqueur « épuisé » est levé (sinon les tâches de fond restaient bloquées). */
+async function finCreditVide() {
+  if (soldeCache.restant !== 0) return;
+  await admin.from("app_secrets").delete().eq("name", "ia_credit_epuise_at").then(() => null, () => null);
+  soldeCache = { at: 0, restant: null };
+}
 async function gardeCredit(live: boolean) {
   if (Date.now() - soldeCache.at > 30000) soldeCache = { at: Date.now(), restant: (await iaSolde().catch(() => null))?.restant ?? null };
   const r = soldeCache.restant;
@@ -485,15 +507,42 @@ async function gardeCredit(live: boolean) {
   if (r <= reserve && !live) { await alerteSolde("reserve", r); throw new HttpError(503, "Tâches de fond en pause : capacité réservée aux utilisateurs."); }
 }
 
+// ── Protection globale des dépenses IA (22 déc. 2026, Jean) ─────────────────────────────────────────────────────
+// Un seul plafond par jour pour TOUT ce qui coûte (Anthropic, images, avatars, voix) : construction Bingoo Build et vidéos UGC
+// comprises, alors qu'elles passaient à côté. Au plafond : tout s'arrête, même les demandes des membres, et Jean est prévenu
+// par e-mail (à 80 %, puis à l'arrêt ; une fois par jour chacun). Reprise automatique à minuit UTC.
+export async function gardeDepense(live = !!(aiCtx.getStore() ?? {}).live) {
+  const { data, error } = await admin.from("app_secrets").select("name, value").in("name", ["ia_plafond_jour", "ia_plafond_alerte_80", "ia_plafond_alerte_stop"]);
+  if (error || !data) throw new HttpError(503, "Plafonds IA indisponibles.");
+  const v = (k: string) => (data as { name: string; value: string }[]).find((x) => x.name === k)?.value ?? null;
+  const plafond = lirePlafond(v("ia_plafond_jour")), depense = await aiSpent(null);
+  const { bloque, alerte } = decisionPlafond({ depense, plafond, live });
+  const maintenant = new Date().toISOString();
+  if (alerte && !dejaAlerte(v(`ia_plafond_alerte_${alerte}`), maintenant)) {
+    await admin.from("app_secrets").upsert({ name: `ia_plafond_alerte_${alerte}`, value: maintenant }).then(() => null, () => null);
+    await admin.from("admin_alertes").insert({ texte: alerte === "stop" ? `IA en pause : ${depense.toFixed(2)} € dépensés aujourd'hui, plafond ${plafond.toFixed(2)} €` : `IA à 80 % du plafond du jour : ${depense.toFixed(2)} € sur ${plafond.toFixed(2)} €` }).then(() => null, () => null);
+    await alerteJean(alerte === "stop" ? `Bingoo! : IA en pause, plafond de ${plafond.toFixed(2)} € atteint` : `Bingoo! : 80 % du budget IA du jour utilisé`,
+      alerte === "stop"
+        ? `Bingoo! a dépensé ${depense.toFixed(2)} € d'IA aujourd'hui, pour un plafond de ${plafond.toFixed(2)} €. Toute l'IA est en pause, constructions comprises. Aucun projet n'est perdu : tout reprend seul à minuit UTC (1 h à Paris en hiver).\n\nPour reprendre plus tôt : augmente « ia_plafond_jour » dans Supabase (table app_secrets), en euros par jour.`
+        : `Bingoo! a dépensé ${depense.toFixed(2)} € d'IA aujourd'hui, sur un plafond de ${plafond.toFixed(2)} €. À ${plafond.toFixed(2)} €, toute l'IA se mettra en pause jusqu'à minuit UTC.\n\nPlafond réglable : « ia_plafond_jour » dans Supabase (table app_secrets), en euros par jour.`);
+  }
+  if (bloque) throw new HttpError(503, live ? MSG_PLAFOND_IA : "Pause de sécurité : les tâches de fond s'arrêtent avant le plafond IA du jour.");
+}
+/** Vrai si l'IA peut travailler maintenant (plafond, coupure, panne récente). Ne dépense rien. */
+export async function iaDisponible(wsId?: string | null): Promise<boolean> {
+  if (await iaEnPanne(wsId)) return false;
+  return await gardeDepense(true).then(() => true, () => false);
+}
+
 export async function aiGuard() {
   const ctx = aiCtx.getStore() ?? {};
+  await gardeDepense(!!ctx.live);
   await gardeCredit(!!ctx.live);
   if (ctx.essential) return; // réponses de prospects : toujours traitées (plafond par prospect dans pro.ts)
   // Plafonds réglables sans redéploiement (app_secrets « ia_plafond_jour », « ia_plafond_explorer », en euros par jour)
   const { data: regl, error: settingsError } = await admin.from("app_secrets").select("name, value").in("name", ["ia_plafond_jour", "ia_plafond_explorer", "ia_plafond_verif", "catalogue_ia", "ia_plafond_apps"]);
   if (settingsError || !regl) throw new HttpError(503,"Plafonds IA indisponibles.");
   const reg = (k: string) => { const v = (regl ?? []).find((x: { name: string }) => x.name === k)?.value; return v != null && v !== "" && !isNaN(Number(v)) ? Number(v) : null; };
-  const cap = reg("ia_plafond_jour") ?? Number(env("AI_DAILY_CAP_EUR", "12"));
   const ws = ctx.ws;
   if (!ws && String(ctx.feature ?? "").startsWith("app/")) {
     // IA des SaaS construits par Bingoo! (utilisée par leurs clients) : enveloppe à part, plafonnée aussi par application et par compte
@@ -573,15 +622,6 @@ export async function aiGuard() {
       const { data: w } = await admin.from("workspaces").select("plan").eq("id", ws).maybeSingle();
       if (w && isTestSpace(w)) throw new HttpError(503, "Automatisations en pause sur les espaces de test.");
     }
-  }
-  if (cap > 0) {
-    // Les tâches de fond s'arrêtent à 70 % du plafond pour laisser la place aux demandes des utilisateurs connectés
-    const spent = await aiSpent(null);
-    // « ia_sans_limite » = 1 : les demandes des utilisateurs ne sont plus arrêtées par le plafond de la plateforme
-    // (leur seule limite est la leur : modifications du mois, crédits, budget IA de leur formule). Les tâches de fond, si.
-    let sansLimite = false;
-    if (ctx.live && spent >= cap) { const { data: sl } = await admin.from("app_secrets").select("value").eq("name", "ia_sans_limite").maybeSingle(); sansLimite = sl?.value === "1"; }
-    if ((spent >= cap && !sansLimite) || (!ctx.live && spent >= cap * 0.7)) throw new HttpError(503, "Pause de sécurité : le plafond quotidien de la plateforme est atteint. Reprise automatique dans la nuit (à minuit UTC).");
   }
   // Construire, réparer, modifier un SaaS : déjà limités par les quotas mensuels de la formule
   // (3 ou 10 constructions, 30 ou 100 modifications) ; ils ne doivent pas s'arrêter à mi-chemin faute d'enveloppe.
@@ -736,14 +776,12 @@ export async function ask(prompt: string, opts: AskOpts = {}): Promise<string> {
     r = await run();
   }
   if (r.ok && panneCache.val) await noterPanne(false); // l'IA répond de nouveau : fin du mode secours
+  if (r.ok) await finCreditVide();
   if (!r.ok) {
     const msg = r.data?.error?.message ?? `erreur ${r.status}`;
     if (/credit balance/i.test(msg) || r.status === 401 || r.status === 402 || r.status === 429 || r.status >= 500 || /overloaded|x-api-key|authentication/i.test(msg)) await noterPanne(true);
     if (/credit balance/i.test(msg)) {
-      // Le vrai solde Anthropic fait foi : on note l'épuisement (compteur à zéro jusqu'à la prochaine recharge) et on prévient Jean une fois
-      await admin.from("app_secrets").upsert({ name: "ia_credit_epuise_at", value: new Date().toISOString() }).then(() => null, () => null);
-      soldeCache = { at: Date.now(), restant: 0 };
-      await alerteSolde("stop", 0).catch(() => null);
+      await noterCreditVide();
       throw new HttpError(503, MSG_PAUSE_IA); // Jean est prévenu par e-mail
     }
     if (r.status === 401 || /x-api-key|authentication/i.test(msg)) {
@@ -775,9 +813,11 @@ export async function iaMessages(body: Record<string, any>): Promise<any> {
   if (!r.ok) {
     const msg = r.data?.error?.message ?? `erreur ${r.status}`;
     if (/credit balance/i.test(msg) || r.status === 401 || r.status >= 500 || /overloaded/i.test(msg)) await noterPanne(true);
+    if (/credit balance/i.test(msg)) await noterCreditVide();
     throw new HttpError(/credit balance|overloaded/i.test(msg) || r.status >= 500 ? 503 : 502, "IA : " + msg);
   }
   if (panneCache.val) await noterPanne(false);
+  await finCreditVide();
   return r.data;
 }
 

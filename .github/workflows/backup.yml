@@ -6,7 +6,7 @@ name: Sauvegarde de la base
 #   SUPABASE_DB_URL     adresse de connexion (Supabase → Connect → Session pooler)
 #   BACKUP_PASSPHRASE   phrase secrète pour chiffrer la copie (à garder précieusement : sans elle, la copie est illisible)
 #   R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET   accès Cloudflare R2 (jeton limité à ce seul bucket)
-# Sans les accès R2, la sauvegarde ne se fait pas (elle n'est jamais publiée ailleurs).
+# Sans les accès R2 : copie d'appoint, chiffrée elle aussi, dans un seau PRIVÉ de Supabase (jamais dans GitHub), et un avertissement.
 on:
   schedule: [{ cron: "0 3 * * 0" }]
   workflow_dispatch: {}
@@ -29,24 +29,37 @@ jobs:
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
         run: |
+          set -euo pipefail
           # Une sauvegarde qui ne se fait pas doit apparaître en échec (rouge), jamais en succès : sinon on croit avoir une copie qui n'existe pas.
-          if [ -z "$DB_URL" ] || [ -z "$PASS" ]; then echo "Secrets absents : AUCUNE sauvegarde faite" >> $GITHUB_STEP_SUMMARY; exit 1; fi
-          if [ -z "$R2_ACCOUNT_ID" ] || [ -z "$R2_ACCESS_KEY_ID" ] || [ -z "$R2_SECRET_ACCESS_KEY" ] || [ -z "$R2_BUCKET" ]; then echo "Accès Cloudflare R2 absents : AUCUNE sauvegarde faite" >> $GITHUB_STEP_SUMMARY; exit 1; fi
+          if [ -z "$DB_URL" ] || [ -z "$PASS" ]; then echo "Secrets absents : AUCUNE sauvegarde faite" | tee -a $GITHUB_STEP_SUMMARY; exit 1; fi
           sudo install -d /usr/share/postgresql-common/pgdg
           sudo curl -fsSo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
           echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
           sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-17 >/dev/null
-          f="bingoo-$(date -u +%Y-%m-%d).dump"
-          if ! pg_dump "$DB_URL" --format=custom --no-owner --no-privileges --schema=public --schema=auth -f "$f"; then
-            echo "pg_dump impossible : sauvegarde de secours par l'API (données du schéma public en JSON)" >> $GITHUB_STEP_SUMMARY
+          export PATH="/usr/lib/postgresql/17/bin:$PATH"
+          f="bingoo-$(date -u +%Y-%m-%d).dump"; verifiee=non
+          psql "$DB_URL" -qAtF' ' -c "select format('select %L, count(*) from %I.%I;', schemaname||'.'||tablename, schemaname, tablename) from pg_tables where schemaname in ('public','auth') order by 1" 2>/dev/null | psql "$DB_URL" -qAtF' ' > avant.txt 2>/dev/null || true
+          if pg_dump "$DB_URL" --format=custom --no-owner --no-privileges --schema=public --schema=auth -f "$f"; then
+            # Une copie qu'on n'a jamais restaurée n'est pas une sauvegarde : restauration réelle dans une base jetable, à chaque fois
+            if bash scripts/backup-verifier.sh "$f" avant.txt 2>&1 | tee verif.txt; then verifiee=oui; fi
+            { echo '```'; cat verif.txt; echo '```'; } >> $GITHUB_STEP_SUMMARY
+          else
+            echo "pg_dump impossible : sauvegarde de secours par l'API (données du schéma public en JSON), non restaurable directement" | tee -a $GITHUB_STEP_SUMMARY
             [ -n "$SUPABASE_ACCESS_TOKEN" ] || exit 1
-            node scripts/backup-api.mjs
+            node scripts/backup-api.mjs > /dev/null
             f="bingoo-$(date -u +%Y-%m-%d)-json.tar.gz"; tar czf "$f" sauvegarde; rm -rf sauvegarde
           fi
           openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in "$f" -out "$f.enc" -pass env:PASS
+          # Le fichier chiffré se déchiffre à l'identique avec la phrase secrète
+          [ "$(sha256sum < "$f")" = "$(openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in "$f.enc" -pass env:PASS | sha256sum)" ] || { echo "déchiffrement non conforme"; exit 1; }
           rm "$f"
-          # Envoi vers Cloudflare R2 (API compatible S3) ; le fichier ne quitte le robot que chiffré
-          AWS_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" AWS_DEFAULT_REGION=auto \
-            aws s3 cp "$f.enc" "s3://$R2_BUCKET/bingoo/$f.enc" --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com" --only-show-errors
-          echo "- $f.enc ($(du -h "$f.enc" | cut -f1)) rangée dans Cloudflare R2" >> $GITHUB_STEP_SUMMARY
-          rm "$f.enc"
+          if [ -n "$R2_ACCOUNT_ID" ] && [ -n "$R2_ACCESS_KEY_ID" ] && [ -n "$R2_SECRET_ACCESS_KEY" ] && [ -n "$R2_BUCKET" ]; then
+            AWS_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" AWS_DEFAULT_REGION=auto \
+              aws s3 cp "$f.enc" "s3://$R2_BUCKET/bingoo/$f.enc" --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com" --only-show-errors
+            echo "- $f.enc ($(du -h "$f.enc" | cut -f1)) rangée dans Cloudflare R2" | tee -a $GITHUB_STEP_SUMMARY
+          else
+            node scripts/backup-supabase.mjs "$f.enc" | tee -a $GITHUB_STEP_SUMMARY
+            echo "::warning::Accès Cloudflare R2 absents : copie chiffrée gardée dans Supabase seulement. Aucune protection si le projet Supabase est perdu."
+          fi
+          rm -f "$f.enc"
+          [ "$verifiee" = oui ] || { echo "Copie faite mais restauration NON vérifiée"; exit 1; }
