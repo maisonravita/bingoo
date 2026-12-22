@@ -27,7 +27,7 @@ const BOUTON = "mt-6 w-full rounded-full bg-white px-5 py-3 text-[15px] font-med
 // Affichées tout de suite au chargement, remplacées par celles du serveur dès qu'elles arrivent (mêmes prix, mêmes clés)
 // Formules qui ne sont plus vendues mais qu'un code promo ou un ancien abonnement peut donner (3 déc. 2026 : un compte
 // « Lancer à plusieurs » obtenu par code promo voyait « Ta formule : Aucune »)
-const NOMS_FORMULE = { business: "Lancer à plusieurs", site: "Site", video: "Vidéo", explorer: "Trouver", explorer_pro: "Essentiel", lancer_pro: "Pro", student: "Student Entrepreneur", entrepreneur: "Entrepreneur", biz: "Business", max: "Max", essai: "Free" };
+const NOMS_FORMULE = { bingoo_premium: "Bingoo Premium", bingoo_pro: "Bingoo Pro", bingoo_build: "Bingoo Build", business: "Lancer à plusieurs", site: "Site", video: "Vidéo", explorer: "Trouver", explorer_pro: "Essentiel", lancer_pro: "Pro", student: "Student Entrepreneur", entrepreneur: "Entrepreneur", biz: "Business", max: "Max", essai: "Gratuit" };
 const PLANS_DEFAUT = [
   { key: "explorer_pro", label: "Essentiel", price: 14.99, periodes: [{ key: "mois", parMois: 14.99, inclus: ["1 site ou SaaS en ligne, à ton nom", "Comptes clients et paiements sur ton Stripe", "1 000 crédits d'usage par mois : 30 modifications et 5 vidéos", "Ton plan pour tes 10 premiers clients", "L'assistant intégré de ton site ou SaaS"] }, { key: "an", total: 99.9 }] },
   { key: "lancer_pro", label: "Pro", price: 39.99, periodes: [{ key: "mois", parMois: 39.99, inclus: ["Jusqu'à 3 sites ou SaaS en ligne", "Sur ton nom de domaine", "Sans le badge « Built by Bingoo! » ni le « Fait avec Bingoo! » des vidéos", "4 250 crédits d'usage par mois : 100 modifications, 20 vidéos et 750 crédits en plus", "1 000 réponses de l'assistant intégré par mois"] }, { key: "an", total: 249.9 }] },
@@ -341,7 +341,7 @@ export default function Abonnement() {
     {saas ? <CreditsBingoo c={credits} packs={cPacks} payments={payments} busy={busy} gratuit={["essai", "explorer", "", null, undefined].includes(ws.plan)} onBuy={(k) => go("billing-recharge", undefined, k)} />
       : <Credits saas={saas} ai={ai} packs={packs.filter((p) => !p.prospects)} busy={busy} onBuy={(k) => go("billing-recharge", undefined, k)} />}
   </>);
-  const nomFormule = ws.plan === "fondateur" ? "Fondateur (offerte)" : plans.find((p) => p.key === ws.plan)?.label ?? NOMS_FORMULE[ws.plan] ?? "Free";
+  const nomFormule = ws.plan === "fondateur" ? "Fondateur (offerte)" : plans.find((p) => p.key === ws.plan)?.label ?? NOMS_FORMULE[ws.plan] ?? "Gratuit";
   return (
     <div className="pb-10">
       {/* 12 déc. 2026 : page au design de Mingoo (clair, aéré) ; le suivi du mois reste dans son panneau sombre plus bas */}
@@ -349,7 +349,7 @@ export default function Abonnement() {
         <div>
           <h1 className="!text-[32px] !font-medium !tracking-[-.03em] text-[#0D0D0D] sm:!text-[40px]" style={{ fontFamily: "\"Plus Jakarta Sans\", Geist, system-ui, sans-serif" }}>Mon abonnement</h1>
           <p className="text-sm text-[#0B1B33]">Besoin d’aide ? <a className="underline break-all" href={`mailto:${CONTACT}`}>{CONTACT}</a></p>
-          <p className="!mt-1 !text-[15px] text-[#5D5D5D]">La même intelligence dans toutes les offres : seule la capacité de travail change.</p>
+          <p className="!mt-1 !text-[15px] text-[#5D5D5D]">Découvre ton opportunité gratuitement, puis lance ton projet avec Premium.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 rounded-full border border-[#E3ECF7] bg-white p-1.5 pl-4 shadow-[0_1px_0_rgba(0,0,0,.04)]">
           <span className="text-[13px] text-[#5D5D5D]">Ton offre</span>
@@ -363,9 +363,9 @@ export default function Abonnement() {
       <div id="offres" className="mt-8">
         <GrilleOffres
           actuel={actifSub || ws.plan === "fondateur" ? ws.plan : ws.plan === "essai" ? "essai" : null}
-          busy={busy} ctaFree="Rester sur Free" quatre="min-[1600px]:grid-cols-4"
-          onChoisir={(k) => { if (k === "essai") { toast("Tu es déjà sur Free. Pour arrêter un abonnement, utilise « Factures et carte »."); return; } if (!payments) { toast("Les paiements ouvrent très bientôt.", "bad"); return; } go("billing-checkout", k, undefined, "mois"); }} />
-        {actifSub && !["student", "entrepreneur", "biz", "max"].includes(ws.plan) && <p className="mt-3 text-center text-[13px] text-[#5D5D5D]">Ton offre actuelle ({NOMS_FORMULE[ws.plan] ?? ws.plan}) reste à son prix tant que tu la gardes.</p>}
+          busy={busy} ctaFree="Rester en gratuit"
+          onChoisir={(k) => { if (k === "essai") { toast("Pour revenir à l'offre gratuite, utilise « Factures et carte »."); return; } if (!payments) { toast("Les paiements ouvrent très bientôt.", "bad"); return; } go("billing-checkout", k, undefined, "mois"); }} />
+        {actifSub && ws.plan !== "bingoo_premium" && <p className="mt-3 text-center text-[13px] text-[#5D5D5D]">Ton offre actuelle ({NOMS_FORMULE[ws.plan] ?? ws.plan}) reste à son prix tant que tu la gardes.</p>}
       </div>
       <p className="mt-4 text-[12.5px] text-[#8F8F8F]">En payant, tu acceptes les <a href="#/conditions" className="underline">conditions générales</a> et tu demandes l'accès immédiat. Particulier : tu peux te rétracter sous 14 jours, seul le temps déjà utilisé est retenu.</p>
 
