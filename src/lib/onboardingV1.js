@@ -53,11 +53,13 @@ const finite = (v, fallback, min, max) => {
 export function lireCarteSaas(raw) {
   const domaine = text(raw?.domaine,120).toLowerCase().replace(/^www\./,"");
   const nom = text(raw?.nom,100), revenu = raw?.revenu_30j;
-  if (!nom || !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domaine) || !Number.isFinite(revenu) || revenu <= 0 ||
+  // Une inspiration (Explorer ou adresse collée) n'a pas de revenu connu : on le dit, on n'invente rien
+  const inconnu = raw?.preuve === "inconnu" && !(revenu > 0);
+  if (!nom || !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domaine) || (!inconnu && (!Number.isFinite(revenu) || revenu <= 0)) ||
       !Number.isFinite(Date.parse(raw?.verifie_at))) return null;
   let vignette = null;
   try { const u = new URL(raw.vignette); if(u.protocol==="https:"&&!u.username&&!u.password&&u.href.length<=2000)vignette=u.href; } catch {}
-  return {domaine,nom,revenu_30j:revenu,verifie_at:raw.verifie_at,vignette,
+  return {domaine,nom,revenu_30j:inconnu?0:revenu,verifie_at:raw.verifie_at,vignette,
     categorie:text(raw.categorie,60),pays:text(raw.pays,3),fait:text(raw.fait,280),
     pour_qui:text(raw.pour_qui,180),g:Number.isFinite(raw.g)?raw.g:null,
     montant_affiche:text(raw.montant_affiche,60),preuve:text(raw.preuve,20),date_chiffre:text(raw.date_chiffre,30),source:text(raw.source??raw.source_url,500)};
@@ -182,6 +184,8 @@ export function normaliserBrouillon(raw = {}) {
     difference: text(raw.difference,280),
     // L'offre du membre, avec ses mots (ce qu'il vend, à qui, à quel prix, ce que son SaaS doit faire) : Bingoo et son IA la suivent
     offre: text(raw.offre,1500),
+    // Qui construit : Bingoo (par défaut) ou l'IA du membre, par le connecteur
+    ...(raw.mode === "ia" ? { mode: "ia" } : {}),
     selectedPlan: OFFRES_V1.some(x => x.key === raw.selectedPlan) ? raw.selectedPlan : null,
   };
 }
@@ -242,6 +246,10 @@ export function avecLancementAuto(ancien, nouveau) {
   const auto = ancien?.auto;
   if (!auto?.demande) return nouveau;
   const cle = (d) => String(d?.inspiration?.domaine || d?.idea || "").trim().toLowerCase();
+  const servi = ["fini", "construction", "videos", "rendus"].includes(auto.etat);
+  // Construction avec l'IA du membre : Bingoo ne lance rien tout seul. Il repart si le membre revient à « Bingoo le construit ».
+  if (nouveau?.mode === "ia") return servi ? (cle(ancien) === cle(nouveau) ? { ...nouveau, auto } : nouveau) : { ...nouveau, auto: { demande: auto.demande, etat: "stop" } };
+  if (ancien?.mode === "ia" && auto.etat === "stop") return { ...nouveau, auto: { demande: auto.demande, etat: "attente", refus: null } };
   if (cle(ancien) === cle(nouveau)) return { ...nouveau, auto };
   if (["fini", "construction", "videos", "rendus", "stop"].includes(auto.etat)) return nouveau;
   return { ...nouveau, auto: { demande: auto.demande, etat: "attente", refus: auto.refus ?? null } };

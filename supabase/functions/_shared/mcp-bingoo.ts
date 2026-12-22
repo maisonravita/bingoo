@@ -10,7 +10,7 @@ const INSTRUCTIONS = `Bingoo! sert aussi à CONSTRUIRE et mettre en ligne un Saa
 Bingoo! propose un catalogue court de SaaS qu'il sait construire, chacun avec un revenu à preuve publique : soit le chiffre d'affaires de l'entreprise (comptes déposés), soit un montant publié par le fondateur. Donne toujours le montant tel quel (champ revenu), sa date, sa preuve et le lien source.
 Le chiffre d'affaires d'une entreprise peut couvrir d'autres activités et n'est pas un bénéfice : dis-le. Ne le convertis pas en revenu mensuel et n'invente jamais de croissance.
 « niveau » : constructible (Bingoo! le livre en entier) ou adaptable (version simplifiée, décrite dans « version_simplifiee »).
-Pour « trouve-moi un SaaS dans X » : appelle chercher_saas avec le métier ou le secteur. S'il n'y a rien, dis-le, puis propose valider_idee.
+Pour « trouve-moi un SaaS dans X » : appelle chercher_saas avec le métier ou le secteur. S'il n'y a rien, dis-le, puis propose valider_idee. Les « inspirations » servent à étudier un marché : revenus inconnus, faisabilité à vérifier dans Bingoo! avant de construire. Dis-le toujours.
 Pour suivre un SaaS (alerte chaque lundi quand ses prix, son recrutement ou ses nouveautés bougent) : suivre_saas.
 N'emploie jamais les mots « copie » ou « copier » : on parle de « lancer sa version » d'un SaaS (mêmes fonctionnalités, son nom, ses mots, son design).
 Si une réponse contient « offre: gratuite », les chiffres marqués « réservé aux abonnés Bingoo! » sont masqués : ne les invente jamais, dis-le à l'utilisateur et donne-lui le lien d'abonnement.`;
@@ -73,7 +73,11 @@ async function appeler(admin: SupabaseClient, ws: string, nom: string, a: any) {
     const { data, error } = await admin.rpc("explorer_reussites_chercher_v2", { q: String(a?.texte ?? "").slice(0, 200), lim: 20 });
     if (error) throw new Error("Catalogue indisponible pour le moment.");
     const lignes = (data ?? []).filter((x: any) => !cat || String(x.categorie).toLowerCase().includes(cat)).slice(0, n);
-    return { total: lignes.length, saas: await avecNiveau(admin, lignes) };
+    const saas = await avecNiveau(admin, lignes);
+    // Peu de résultats vérifiés : on complète avec les inspirations (revenus inconnus, faisabilité à vérifier)
+    const texte = String(a?.texte ?? "").trim();
+    const { data: insp } = texte && saas.length < n ? await admin.rpc("explorer_inspirations_chercher", { q: texte.slice(0, 100), lim: n - saas.length }) : { data: [] };
+    return { total: saas.length, saas, inspirations: (insp ?? []).filter((x: any) => !cat || String(x.categorie).toLowerCase().includes(cat)).map((x: any) => ({ nom: x.nom, domaine: x.domaine, categorie: x.categorie, fait: x.fait, prix_affiche: x.prix, revenu: null, niveau: "à vérifier dans Bingoo! avant de construire", lien_bingoo: lien(x.domaine) })) };
   }
   if (nom === "fiche_saas") {
     const d = String(a?.domaine ?? "").trim().replace(/^https?:\/\//i, "").replace(/^www\./i, "").split(/[/?#]/)[0].toLowerCase();

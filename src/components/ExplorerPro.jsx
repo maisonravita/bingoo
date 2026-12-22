@@ -6,7 +6,8 @@ import { copierEtOuvrir, demandeAdapterPub, joursDiffusion } from "../lib/presse
 import CompanyLogo from "./CompanyLogo";
 import QuotaBingoo, { actualiserQuotas } from "./QuotaBingoo";
 import BibliothequesPubs from "./BibliothequesPubs.jsx";
-import { Niveau, useNiveau } from "./Niveau.jsx";
+import { Niveau, STATUTS, useNiveau } from "./Niveau.jsx";
+import { AdresseSaas, ChoixConstruction, Etude, etudier } from "./EtudeSaas.jsx";
 import ScoreOpportunite from "./ScoreOpportunite.jsx";
 import { REVENUS, paramsRevenu } from "../lib/filtresExplorer.js";
 import { ExplorerHeader, EXPLORER_GRID } from "./ExplorerWorkspace";
@@ -21,7 +22,7 @@ const primary = "inline-flex min-h-10 items-center justify-center gap-2 rounded-
 const outline = "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[#D7E2EE] bg-white px-4 py-2.5 text-sm font-semibold text-[#163252] hover:bg-[#EEF5FF] disabled:opacity-50";
 const select = "min-h-10 rounded-xl border border-[#D7E2EE] bg-white px-3 text-sm text-[#163252]";
 const PAYS = [["", "Tous les pays"], ["FR", "France"], ["US", "États-Unis"], ["GB", "Royaume-Uni"], ["DE", "Allemagne"], ["ES", "Espagne"], ["IT", "Italie"], ["NL", "Pays-Bas"], ["CA", "Canada"], ["IN", "Inde"], ["AU", "Australie"]];
-const ANCIENNETE = [["", "Toutes les dates"], ["moins1", "Moins d'un an"], ["1a3", "1 à 3 ans"], ["plus3", "Plus de 3 ans"]];
+const PREUVES = [["", "Tous les types de revenus"], ["comptes", "Comptes déposés"], ["fondateur", "Déclarés par le fondateur"], ["inconnu", "Revenus inconnus"]];
 const croissance = (c) => { const m = /^([+-]?\d+(?:\.\d+)?)%$/.exec(String(c?.croissance_30j ?? "")); return Number.isFinite(c?.g) ? c.g : m ? Number(m[1]) : null; };
 const TABS = [["catalogue", "Catalogue", Database], ["pubs", "Pubs qui marchent", Flame], ["tendances", "À découvrir", TrendingUp], ["favoris", "Favoris", Bookmark]];
 
@@ -35,7 +36,7 @@ function Vignette({ c }) {
     <div className="grid h-36 place-items-center bg-gradient-to-br from-[#E5F0FF] to-[#F8FAFE]"><CompanyLogo name={c.nom} url={"https://" + c.domaine} className="h-16 w-16 rounded-2xl" pad="p-1"/></div>;
 }
 function Carte({ c, favori, onFavori, onFiche, onCreer, busy }) {
-  const n = useNiveau(c.domaine), non = n?.niveau === "non_constructible";
+  const vu = useNiveau(c.domaine), n = vu ?? { niveau: c.niveau ?? "inspiration", adaptation: c.adaptation }, pret = ["constructible", "adaptable"].includes(n.niveau);
   return <article className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#DFE8F3] bg-white shadow-sm">
     <button type="button" onClick={() => onFiche(c)} aria-label={"Voir la fiche de " + c.nom} className="block w-full overflow-hidden text-left"><Vignette c={c}/></button>
     <div className="flex flex-1 flex-col gap-3 p-4">
@@ -44,7 +45,7 @@ function Carte({ c, favori, onFavori, onFiche, onCreer, busy }) {
       <div className="flex flex-wrap gap-1.5">{[c.categorie, c.pays].filter(Boolean).map((t) => <span key={t} className="rounded-md bg-[#EFF4FB] px-2 py-1 text-xs text-[#426082]">{t}</span>)}<Niveau n={n}/></div>
       <Preuve c={c}/>
       {c.fait && <p className="line-clamp-3 text-sm leading-relaxed text-[#52647B]"><Texte t={c.fait}/></p>}
-      <div className="mt-auto grid gap-2 pt-2">{non ? <p className="rounded-xl bg-[#F4F6FA] px-3 py-2 text-center text-xs text-[#52647B]">À étudier : Bingoo ne sait pas en livrer une bonne version</p> : c.verifie !== false ? <button type="button" onClick={() => onCreer(c)} disabled={busy} className={primary}>Créer le mien <ArrowRight size={16}/></button> : <p className="rounded-xl bg-[#F4F6FA] px-3 py-2 text-center text-xs text-[#52647B]">« Créer le mien » : réservé au catalogue de Bingoo</p>}<button type="button" onClick={() => onFiche(c)} className={outline}>Voir la fiche</button></div>
+      <div className="mt-auto grid gap-2 pt-2">{pret ? <><button type="button" onClick={() => onCreer(c)} disabled={busy} className={primary}>Créer le mien <ArrowRight size={16}/></button><button type="button" onClick={() => onFiche(c)} className={outline}>Voir la fiche</button></> : <button type="button" onClick={() => onFiche(c)} className={outline}>{n.niveau === "inspiration" ? "Étudier ce SaaS" : "Voir la fiche"}</button>}</div>
     </div>
   </article>;
 }
@@ -92,7 +93,8 @@ function Ligne({ label, children }) {
   return <div className="grid gap-1 border-b border-[#EEF2F7] py-2.5 sm:grid-cols-[180px_1fr]"><dt className="text-sm font-semibold text-[#52647B]">{label}</dt><dd className="text-sm text-[#10243E]">{children}</dd></div>;
 }
 function Fiche({ c, ws, onClose, onCreer, busy, projet }) {
-  const [vue, setVue] = useState("fiche"), n = useNiveau(c.domaine), non = n?.niveau === "non_constructible";
+  const [vue, setVue] = useState("fiche"), vu = useNiveau(c.domaine), [etude, setEtude] = useState(c.etude ?? null);
+  const n = etude ?? vu ?? { niveau: c.niveau ?? "inspiration", adaptation: c.adaptation };
   const [fiche, setFiche] = useState(null), [rapport, setRapport] = useState(null), [pubs, setPubs] = useState(null);
   const [erreur, setErreur] = useState(""), [charge, setCharge] = useState(""), [score, setScore] = useState(null);
   useEffect(() => { if (c.verifie === false) return; let vivant = true; fn("v/opportunite-v1", { workspace_id: ws.id, domaine: c.domaine }).then((r) => vivant && setScore(r)).catch(() => null); return () => { vivant = false; }; }, [ws.id, c.domaine, c.verifie]);
@@ -103,7 +105,7 @@ function Fiche({ c, ws, onClose, onCreer, busy, projet }) {
     catch (e) { setErreur(e?.message || "Indisponible pour le moment."); }
     finally { setCharge(""); }
   }, []);
-  // SaaS sans revenus vérifiés : pas de fiche serveur ni de rapport (rien à décompter), on montre ce que le catalogue connaît
+  // Inspiration : pas de fiche serveur ni de rapport (rien à décompter), on montre ce que le catalogue connaît
   const nonVerifie = c.verifie === false;
   useEffect(() => { if (nonVerifie) { setFiche({}); return; } appel("fiche", async () => setFiche(await fn("v/explorer-detail", { workspace_id: ws.id, domaine: c.domaine }))); }, [appel, ws.id, c.domaine, nonVerifie]);
   const ouvrirRapport = () => { setVue("rapport"); if (nonVerifie) return; if (!rapport) appel("rapport", async () => setRapport(await fn("v/explorer-fiche", { workspace_id: ws.id, domaine: c.domaine }))); };
@@ -119,7 +121,7 @@ function Fiche({ c, ws, onClose, onCreer, busy, projet }) {
       <Niveau n={n} detail/>
       <div className="mt-4 flex flex-wrap gap-1 rounded-xl bg-[#EEF2F7] p-1">
         <button className={onglet("fiche")} onClick={() => setVue("fiche")}><Database size={16}/> Fiche</button>
-        <button className={onglet("rapport")} onClick={ouvrirRapport}><FileText size={16}/> Rapport complet</button>
+        {!nonVerifie && <button className={onglet("rapport")} onClick={ouvrirRapport}><FileText size={16}/> Rapport complet</button>}
         <button className={onglet("pubs")} onClick={ouvrirPubs}><Megaphone size={16}/> Publicités</button>
       </div>
       {!nonVerifie && <QuotaBingoo workspaceId={ws.id} fields={vue === "pubs" ? ["publicites"] : ["fiches", "rapports"]}/>}
@@ -138,11 +140,10 @@ function Fiche({ c, ws, onClose, onCreer, busy, projet }) {
           <Ligne label="Lancé le">{f.fonde ? new Date(f.fonde).toLocaleDateString("fr-FR") : null}</Ligne>
           <Ligne label="Équipe">{f.equipe}</Ligne>
         </dl>
-        {nonVerifie ? <p className="mt-4 rounded-xl bg-[#FFF6E5] p-3 text-sm text-[#8A5A00]">Ce SaaS n’est plus au catalogue de Bingoo. Pour lancer ta version, choisis-en un dans l’onglet Catalogue.</p> :
+        {!nonVerifie &&
         <p className="mt-4 rounded-xl bg-[#F0F6FE] p-3 text-sm text-[#26476F]">Le rapport complet ajoute l’offre détaillée, la clientèle et le score d’opportunité (1 rapport sur ton quota du mois).</p>}
       </>}
 
-      {vue === "rapport" && nonVerifie && <p className="mt-3 rounded-xl bg-[#F4F6FA] p-4 text-sm text-[#52647B]">Pas de rapport : ce SaaS n’est plus au catalogue. Rien n’est décompté de ton quota.</p>}
       {vue === "rapport" && !charge && rapport && <>
         <dl className="mt-2">
           <Ligne label="Proposition"><Texte t={f.proposition || f.description}/></Ligne>
@@ -162,7 +163,9 @@ function Fiche({ c, ws, onClose, onCreer, busy, projet }) {
         : <p className="mt-3 rounded-xl bg-[#F4F6FA] p-4 text-sm text-[#52647B]">Bingoo n’a pas encore relevé de publicité de ce SaaS. En attendant, ouvre ses pubs en cours ci-dessous.</p>)}
       {vue === "pubs" && !charge && <div className="mt-3"><BibliothequesPubs saas={c}/></div>}
 
-      <button className={primary + " mt-5 w-full"} disabled={busy || nonVerifie || non} title={non ? "Bingoo ne sait pas en livrer une bonne version" : nonVerifie ? "Ce SaaS n’est plus au catalogue" : undefined} onClick={() => onCreer(f)}>Créer le mien <ArrowRight size={16}/></button>
+      {vue === "fiche" && etude && <Etude e={etude}/>}
+      {vue === "fiche" && !etude && <div className="mt-4 rounded-xl border border-[#BFD6F6] bg-[#F5F9FF] p-4"><p className="text-sm font-semibold text-[#10243E]">{n.niveau === "inspiration" ? "Bingoo peut-il construire ta version ?" : "Comment te différencier ?"}</p><p className="mt-1 text-xs text-[#52647B]">Bingoo lit sa page publique : faisabilité, problème résolu, façons de faire un produit à toi.</p><button className={outline + " mt-3 w-full"} disabled={!!charge} onClick={() => appel("etude", async () => setEtude(await etudier(ws.id, c.domaine)))}>{charge === "etude" ? "Lecture du site…" : n.niveau === "inspiration" ? "Vérifier la faisabilité" : "Lancer l’étude"}</button></div>}
+      <ChoixConstruction e={{ ...f, ...n, domaine: c.domaine }} onCreer={onCreer} busy={busy}/>
     </section>
   </div>;
 }
@@ -170,7 +173,7 @@ function Fiche({ c, ws, onClose, onCreer, busy, projet }) {
 export default function ExplorerPro({ ws, userId, draft: initial, onCreate }) {
   const draft = normaliserBrouillon(initial);
   const [tab, setTab] = useState(() => { try { const t = sessionStorage.getItem("bingoo-explorer-onglet"); sessionStorage.removeItem("bingoo-explorer-onglet"); return TABS.some(([id]) => id === t) ? t : "catalogue"; } catch { return "catalogue"; } });
-  const [query, setQuery] = useState(""), [filtres, setFiltres] = useState({ q: "", categorie: "", pays: "", revenu: "", verifies: "", anciennete: "" });
+  const [query, setQuery] = useState(""), [filtres, setFiltres] = useState({ q: "", categorie: "", pays: "", revenu: "", niveau: "", preuve: "" });
   const [page, setPage] = useState(0), [res, setRes] = useState(null), [count, setCount] = useState(null), [categories, setCategories] = useState([]);
   const [pubs, setPubs] = useState(null), [pubsCat, setPubsCat] = useState(""), [pubsPage, setPubsPage] = useState(0);
   const [tendances, setTendances] = useState(null), [fiche, setFiche] = useState(null), [busy, setBusy] = useState(false), [erreur, setErreur] = useState("");
@@ -179,8 +182,8 @@ export default function ExplorerPro({ ws, userId, draft: initial, onCreate }) {
   useEffect(() => {
     if (tab !== "catalogue") return;
     let a = true; setRes(null);
-    const { revenu, verifies, ...autres } = filtres;
-    const p = Object.fromEntries(Object.entries({ ...autres, ...paramsRevenu(revenu, verifies), offset: String(page * 12) }).filter(([, v]) => v !== ""));
+    const { revenu, ...autres } = filtres;
+    const p = Object.fromEntries(Object.entries({ ...autres, ...paramsRevenu(revenu), offset: String(page * 12) }).filter(([, v]) => v !== ""));
     supabase.rpc("explorer_catalogue_v7", { ws: ws.id, p }).then(({ data, error }) => {
       if (!a) return;
       if (error) { setRes({ erreur: error.message || "Catalogue indisponible." }); return; }
@@ -214,16 +217,16 @@ export default function ExplorerPro({ ws, userId, draft: initial, onCreate }) {
   const changer = (k, v) => { setPage(0); setFiltres((f) => ({ ...f, [k]: v })); };
   const basculer = (c) => setFavoris((prev) => {
     const deja = prev.some((x) => x.domaine === c.domaine);
-    const garde = { domaine: c.domaine, nom: c.nom, categorie: c.categorie, pays: c.pays, fait: c.fait, revenu_30j: c.revenu_30j, croissance_30j: c.croissance_30j, montant_affiche: c.montant_affiche, preuve: c.preuve, date_chiffre: c.date_chiffre, source: c.source ?? c.source_url, g: null, verifie: c.verifie !== false, vignette: c.vignette, verifie_at: c.verifie_at };
+    const garde = { domaine: c.domaine, nom: c.nom, categorie: c.categorie, pays: c.pays, fait: c.fait, prix: c.prix, niveau: c.niveau, revenu_30j: c.revenu_30j, croissance_30j: c.croissance_30j, montant_affiche: c.montant_affiche, preuve: c.preuve, date_chiffre: c.date_chiffre, source: c.source ?? c.source_url, g: null, verifie: c.verifie !== false, vignette: c.vignette, verifie_at: c.verifie_at };
     const next = deja ? prev.filter((x) => x.domaine !== c.domaine) : [garde, ...prev].slice(0, 60);
     try { localStorage.setItem(cle, JSON.stringify(next)); } catch { /* stockage indisponible */ }
     return next;
   });
-  const creer = (c) => {
+  const creer = (c, mode = "bingoo") => {
     if (busy) return; setErreur("");
-    const carte = { ...c, g: croissance(c), verifie_at: c.verifie_at || new Date().toISOString(), revenu_30j: Number(c.revenu_30j) || 0 };
-    const projet = preparerProjet({ ...draft, intent: draft.intent || "idee" }, carte);
-    if (projet.inspiration?.domaine !== c.domaine) { setErreur("Ce SaaS n’est plus au catalogue : choisis-en un autre pour lancer ta version."); setFiche(null); return; }
+    const carte = { ...c, g: croissance(c), verifie_at: c.verifie_at || new Date().toISOString(), revenu_30j: Number(c.revenu_30j) || 0, preuve: Number(c.revenu_30j) > 0 ? c.preuve : "inconnu" };
+    const projet = preparerProjet({ ...draft, intent: draft.intent || "idee", mode }, carte);
+    if (projet.inspiration?.domaine !== c.domaine) { setErreur("Ce SaaS ne peut pas être ouvert pour le moment : choisis-en un autre."); setFiche(null); return; }
     setBusy(true); onCreate(projet, "projet");
   };
   const cartes = useMemo(() => tab === "catalogue" ? (Array.isArray(res?.cartes) ? res.cartes.filter((c) => !c.verrouille) : []) : tab === "tendances" ? tendances?.cartes ?? [] : favoris, [tab, res, tendances, favoris]);
@@ -238,12 +241,15 @@ export default function ExplorerPro({ ws, userId, draft: initial, onCreate }) {
     <QuotaBingoo workspaceId={ws.id} fields={["fiches", "rapports", "publicites"]}/>
     {tab === "catalogue" && <div className="flex flex-wrap gap-2">
       <select aria-label="Secteur" className={select} value={filtres.categorie} onChange={(e) => changer("categorie", e.target.value)}><option value="">Tous les secteurs</option>{categories.map((x) => <option key={x} value={x}>{x}</option>)}</select>
+      <select aria-label="Statut" className={select} value={filtres.niveau} onChange={(e) => changer("niveau", e.target.value)}>{STATUTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+      <select aria-label="Preuve des revenus" className={select} value={filtres.preuve} onChange={(e) => changer("preuve", e.target.value)}>{PREUVES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
       <select aria-label="Taille des revenus" className={select} value={filtres.revenu} onChange={(e) => changer("revenu", e.target.value)}>{REVENUS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
       <select aria-label="Pays" className={select} value={filtres.pays} onChange={(e) => changer("pays", e.target.value)}>{PAYS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-      {(filtres.q || filtres.categorie || filtres.pays || filtres.revenu || filtres.verifies || filtres.anciennete) && <button className={outline} onClick={() => { setQuery(""); setPage(0); setFiltres({ q: "", categorie: "", pays: "", revenu: "", verifies: "", anciennete: "" }); }}>Effacer les filtres</button>}
+      {(filtres.q || filtres.categorie || filtres.pays || filtres.revenu || filtres.niveau || filtres.preuve) && <button className={outline} onClick={() => { setQuery(""); setPage(0); setFiltres({ q: "", categorie: "", pays: "", revenu: "", niveau: "", preuve: "" }); }}>Effacer les filtres</button>}
     </div>}
+    {tab === "catalogue" && <AdresseSaas workspaceId={ws.id} onEtude={(e) => setFiche({ ...e, etude: e })}/>}
     {erreur && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{erreur}</p>}
-    {tab === "catalogue" && res && !res.erreur && <p className="text-sm text-[#52647B]"><strong className="text-[#10243E]">{montant(total)}</strong> résultat{total > 1 ? "s" : ""}{filtres.q ? ` pour « ${filtres.q} »` : ""} · ceux que Bingoo livre en entier d’abord</p>
+    {tab === "catalogue" && res && !res.erreur && <p className="text-sm text-[#52647B]"><strong className="text-[#10243E]">{montant(total)}</strong> résultat{total > 1 ? "s" : ""}{filtres.q ? ` pour « ${filtres.q} »` : ""} · ceux que Bingoo construit tout seul d’abord</p>
     }
     </div>
     {res?.erreur && tab === "catalogue" && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{res.erreur}</p>}
@@ -266,6 +272,6 @@ export default function ExplorerPro({ ws, userId, draft: initial, onCreate }) {
       <button className={outline} disabled={page + 1 >= pages} onClick={() => setPage((p) => p + 1)} aria-label="Page suivante"><ChevronRight size={16}/></button>
     </div>}
     <p className="text-xs text-[#52647B]">Chaque chiffre vient d’une source publique, à la date indiquée. Le chiffre d’affaires d’une entreprise n’est ni son bénéfice, ni une prévision pour toi. Ouvrir une fiche utilise 1 fiche de ton quota du mois, un rapport 1 rapport (une fiche déjà ouverte ce mois-ci ne recompte pas).</p>
-    {fiche && <Fiche c={fiche} ws={ws} onClose={() => setFiche(null)} onCreer={creer} busy={busy} projet={draft.projectName}/>}
+    {fiche && <Fiche key={fiche.domaine} c={fiche} ws={ws} onClose={() => setFiche(null)} onCreer={creer} busy={busy} projet={draft.projectName}/>}
   </section>;
 }

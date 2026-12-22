@@ -38,3 +38,12 @@ assert.equal(ad.niveau, "adaptable"); assert.match(texteAdaptation({ ...ad, nom:
 const { scoreOpportunite } = await import("../supabase/functions/_shared/opportunite.mjs");
 const note = (niveau) => scoreOpportunite({ fiche: { revenu_30j: 5000 }, famille: "gestion", niveau }).axes.find((a) => a.id === "faisabilite").note;
 assert.ok(note("non_constructible") < 20 && note("adaptable") <= 55 && note(null) > 80);
+// Construction avec l'IA du membre : aucun lancement automatique, et retour possible à Bingoo
+const pre = { inspiration: { domaine: "a.fr" }, auto: { demande: "t", etat: "attente" } };
+assert.equal(avecLancementAuto(pre, { inspiration: { domaine: "a.fr" }, mode: "ia" }).auto.etat, "stop");
+assert.equal(avecLancementAuto({ ...pre, mode: "ia", auto: { demande: "t", etat: "stop" } }, { inspiration: { domaine: "a.fr" } }).auto.etat, "attente");
+assert.equal(avecLancementAuto({ ...pre, auto: { demande: "t", etat: "stop" } }, { inspiration: { domaine: "a.fr" } }).auto.etat, "stop");
+const { lireCarteSaas, normaliserBrouillon } = await import("../src/lib/onboardingV1.js");
+const insp = { domaine: "b.fr", nom: "B", revenu_30j: null, preuve: "inconnu", verifie_at: "2026-12-22" };
+assert.equal(lireCarteSaas(insp).revenu_30j, 0); assert.equal(lireCarteSaas({ ...insp, preuve: "comptes" }), null);
+assert.equal(normaliserBrouillon({ inspiration: insp, mode: "ia" }).mode, "ia"); assert.equal(normaliserBrouillon({ mode: "x" }).mode, undefined);

@@ -24,14 +24,18 @@ export function useNiveau(domaine) {
   }, [domaine]);
   return n;
 }
+/** Un verdict tout juste rendu met à jour les cartes suivantes. */
+export function noterNiveau(domaine, v) { connus.set(domaine, { domaine, niveau: v.niveau, confirme: true, adaptation: v.adaptation || null }); }
 const TXT = {
-  constructible: ["Constructible", "bg-[#DCFCE7] text-[#14672F]", "Bingoo sait en construire une version complète et originale."],
-  adaptable: ["Version simplifiée", "bg-[#FFEDD5] text-[#8A4B00]", "Bingoo te proposera une version plus simple et originale, décrite avant tout paiement."],
-  non_constructible: ["Non constructible", "bg-[#FEE2E2] text-[#9B1C1C]", "Bingoo ne sait pas en livrer une bonne version : à étudier, pas à construire."],
+  constructible: ["Bingoo Build", "bg-[#DCFCE7] text-[#14672F]", "Bingoo peut construire ta version tout seul."],
+  adaptable: ["Version simplifiée", "bg-[#DBEAFE] text-[#1D4ED8]", "Bingoo te proposera une version plus simple et originale, décrite avant tout paiement."],
+  non_constructible: ["Projet avancé", "bg-[#FFEDD5] text-[#8A4B00]", "Il demande des briques que Bingoo ne fournit pas : à créer avec ton IA et un outil de code, hors de Bingoo."],
+  inspiration: ["Inspiration", "bg-[#EEF2F7] text-[#52647B]", "Pour étudier le marché. Vérifie en un clic si Bingoo peut construire ta version."],
 };
+export const STATUTS = [["", "Tous les statuts"], ["constructible", "Bingoo Build"], ["adaptable", "Version simplifiée"], ["inspiration", "Inspiration"], ["non_constructible", "Projet avancé"]];
 export function Niveau({ n, detail = false }) {
   const t = TXT[n?.niveau]; if (!t) return null;
-  const phrase = (n.adaptation ? `Version proposée : ${n.adaptation}` : t[2]) + (n.confirme ? "" : " Estimation : vérifiée avant tout paiement.");
+  const phrase = n.adaptation ? `Version proposée : ${n.adaptation}` : t[2];
   return detail ? <p className={"mt-4 rounded-xl p-3 text-sm " + t[1]}><strong>{t[0]}.</strong> {phrase}</p>
     : <span title={phrase} className={"rounded-md px-2 py-1 text-xs font-bold " + t[1]}>{t[0]}</span>;
 }

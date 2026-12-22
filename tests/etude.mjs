@@ -1,0 +1,11 @@
+import assert from "node:assert/strict";
+import { domaineEtude, lireEntete, lireEtude } from "../supabase/functions/_shared/etude-regles.mjs";
+assert.equal(domaineEtude("https://www.Tally.so/pricing?x=1"), "tally.so"); assert.equal(domaineEtude(" notion.so "), "notion.so");
+for (const v of ["", "bonjour", "javascript:alert(1)", "http://127.0.0.1", "http://localhost:3000", "https://a:b@x.com", "ftp://x.com", "https://www.bingoo.fr", "https://youtube.com/x", "https://trustmrr.com/startup/a", "https://x.com:8080"]) assert.equal(domaineEtude(v), "", v);
+const h = lireEntete(`<title>Toto &amp; Co</title><meta content='Gère tes devis' name="description"><meta property="og:image" content="https://a.b/i.png">`);
+assert.deepEqual(h, { titre: "Toto & Co", description: "Gère tes devis", image: "https://a.b/i.png" }); assert.equal(lireEntete(`<meta property="og:image" content="javascript:x">`).image, null);
+const C = ["CRM et ventes"], ok = { est_saas: true, nom: "Toto", fait: "Suit les prospects.", pour_qui: "PME", categorie: "Inventée", niveau: "constructible", differenciation: ["Pour les plombiers", "", 3], risques: [] };
+const e = lireEtude(ok, C); assert.equal(e.categorie, "Autre"); assert.equal(e.differenciation.length, 1); assert.equal(e.niveau, "constructible");
+assert.equal(lireEtude({ ...ok, niveau: "facile" }, C), null); assert.equal(lireEtude(null, C), null); assert.deepEqual(lireEtude({ est_saas: false }, C), { est_saas: false });
+assert.equal(lireEtude({ ...ok, niveau: "adaptable", adaptation: "" }, C).niveau, "non_constructible");
+console.log("étude d'une adresse : ok");

@@ -280,6 +280,12 @@ Deno.serve(wrap(async (req) => {
     if (b.action === "arreter") return json(await m.arreterBuild(ws.id));
     return json(await m.lancerBuild(ws, b));
   }
+  if (name === "etude-url-v1") {
+    // Analyse d'un SaaS depuis son adresse, ou vérification d'une inspiration d'Explorer (Premium, une lecture IA gardée)
+    const { ws } = await requireMember(req, b.workspace_id);
+    const { etudierAdresse } = await import("../_shared/etude-url.ts");
+    return json(await etudierAdresse(ws, b.adresse));
+  }
   if (name === "opportunite-v1") {
     // Score d'opportunité d'un SaaS de l'Explorer (sans IA, compte requis)
     await requireMember(req, b.workspace_id);
