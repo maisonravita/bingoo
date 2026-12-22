@@ -16,4 +16,6 @@ assert.equal(presentateurProjet({ onboarding_v1: normaliserBrouillon({ inspirati
 // Réglages IA refusés par le modèle : ils faisaient échouer ou payer deux fois
 assert.deepEqual(sansReflexion("claude-sonnet-5-5"), { type: "between_tools" }); assert.equal(sansReflexion("claude-sonnet-5-6"), undefined);
 for (const f of ["build-v2.ts", "build-v1.ts", "core.ts"]) assert.ok(!/tool_choice/.test(fs.readFileSync("supabase/functions/_shared/" + f, "utf8")), f + " : aucun outil imposé");
+const { autoriseRouteV1 } = await import("../supabase/functions/_shared/bingoo-v1-access.mjs");
+for (const r of ["free", "build"]) assert.ok(autoriseRouteV1(r, "/v/presentateurs"), "la liste des présentateurs s'ouvre avant le paiement (" + r + ")");
 console.log("presentateur-ugc : ok");
