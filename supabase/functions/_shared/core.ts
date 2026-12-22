@@ -650,6 +650,35 @@ export async function aiGuard() {
   }
 }
 
+/** Même appel, lu au fil de l'eau : à l'échéance, les blocs déjà terminés sont gardés et la dépense est notée. */
+async function callFlux(body: Record<string, unknown>, key: string, echeance: number) {
+  const { creerFlux } = await import("./flux-ia.mjs");
+  const stop = new AbortController(), minuterie = setTimeout(() => stop.abort(), Math.max(1000, echeance - Date.now()));
+  const flux = creerFlux();
+  try {
+    let res: Response | null = null;
+    for (let essai = 0; ; essai++) {
+      try {
+        res = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: stop.signal, headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" }, body: JSON.stringify({ ...body, stream: true }) });
+        if (![429, 500, 502, 503, 504, 529].includes(res.status) || essai >= 2) break;
+        await res.body?.cancel().catch(() => null);
+      } catch (e) { if (stop.signal.aborted || essai >= 2) throw e; }
+      await new Promise((r) => setTimeout(r, [2000, 5000][essai] ?? 5000));
+    }
+    if (!res!.ok) return { ok: false, status: res!.status, data: await res!.json().catch(() => ({})) };
+    const lecteur = res!.body!.pipeThrough(new TextDecoderStream()).getReader();
+    try { for (;;) { const { done, value } = await lecteur.read(); if (done) break; flux.lire(value); } }
+    catch (e) { if (!stop.signal.aborted) console.warn("IA : flux interrompu", (e as Error)?.message); }
+    const data = flux.resultat();
+    await aiRecord(String(body.model), data.usage);
+    if (data.erreur && !data.content.length) return { ok: false, status: 529, data: { error: { message: data.erreur } } };
+    return { ok: true, status: 200, data };
+  } catch (e) {
+    if (stop.signal.aborted) return { ok: true, status: 200, data: { ...flux.resultat(), coupe: true } };
+    throw e;
+  } finally { clearTimeout(minuterie); }
+}
+
 async function call(body: Record<string, unknown>, key: string) {
   // L'IA surchargée ou une coupure réseau ne fait pas échouer l'action : jusqu'à 3 nouveaux essais, espacés (2 s, 5 s, 10 s)
   let res: Response | null = null;
@@ -804,14 +833,15 @@ export async function ask(prompt: string, opts: AskOpts = {}): Promise<string> {
 
 /** Un tour de conversation avec outils (Bingoo Build : Bingoo construit le SaaS comme l'IA connectée du membre). Renvoie la réponse brute. */
 // deno-lint-ignore no-explicit-any
-export async function iaMessages(body: Record<string, any>): Promise<any> {
+export async function iaMessages(body: Record<string, any>, echeance = 0): Promise<any> {
+  const appel = (c: Record<string, unknown>, k: string) => echeance ? callFlux(c, k, echeance) : call(c, k);
   if (await iaCoupee()) throw new HttpError(503, MSG_PAUSE_IA);
   const key = env("ANTHROPIC_API_KEY");
   if (!key) throw new HttpError(500, "Clé ANTHROPIC_API_KEY manquante dans les secrets Supabase");
   await aiGuard();
   const corps = { model: WRITE_MODEL(), thinking: { type: "disabled" }, ...body };
-  let r = await call(corps, key);
-  if (!r.ok && r.status === 400 && /thinking/i.test(r.data?.error?.message ?? "")) { delete (corps as Record<string, unknown>).thinking; r = await call(corps, key); }
+  let r: { ok: boolean; status: number; data: any } = await appel(corps, key);
+  if (!r.ok && r.status === 400 && /thinking/i.test(r.data?.error?.message ?? "")) { delete (corps as Record<string, unknown>).thinking; r = await appel(corps, key); }
   if (!r.ok) {
     const msg = r.data?.error?.message ?? `erreur ${r.status}`;
     if (/credit balance/i.test(msg) || r.status === 401 || r.status >= 500 || /overloaded/i.test(msg)) await noterPanne(true);

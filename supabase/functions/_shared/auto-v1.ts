@@ -19,6 +19,17 @@ async function noter(ws: Workspace, auto: Auto) {
   (ws as any).profile = profil;
 }
 
+const cleVerrou = (id: string) => `verrou_auto_${id}`;
+async function prendreVerrou(id: string): Promise<boolean> {
+  const name = cleVerrou(id), value = new Date().toISOString();
+  const { error } = await admin.from("app_secrets").insert({ name, value });
+  if (!error) return true;
+  // Verrou oublié par une tâche coupée : repris au bout de 4 minutes
+  const { data } = await admin.from("app_secrets").update({ value }).eq("name", name).lt("value", new Date(Date.now() - 4 * 60e3).toISOString()).select("name").maybeSingle();
+  return !!data;
+}
+const rendreVerrou = (id: string) => admin.from("app_secrets").delete().eq("name", cleVerrou(id)).then(() => null, () => null);
+
 /** Fait avancer le lancement automatique d'un espace d'un cran ; renvoie l'état. */
 export async function demarrerAuto(ws: Workspace): Promise<string> {
   const d = ((ws.profile as any)?.onboarding_v1 ?? {}) as any;
@@ -39,6 +50,8 @@ export async function demarrerAuto(ws: Workspace): Promise<string> {
     // IA indisponible : on attend sans rien tenter (vérifié au plus toutes les 10 minutes), jamais une erreur définitive
     if (auto.etat === "pause" && Date.now() - new Date(String(auto.maj ?? 0)).getTime() < 10 * 60e3) return "pause";
     if (!(await iaDisponible(ws.id))) { await noter(ws, { etat: "pause" }); return "pause"; }
+    // Le bureau ouvert et la minute arrivent ensemble : sans verrou, la conception était faite et payée deux fois (22 déc. 2026)
+    if (!(await prendreVerrou(ws.id))) return String(auto.etat ?? "analyse");
     try {
       const { verifierProjet } = await import("./faisabilite.ts");
       // Une conception déjà validée par l'IA vaut accord ; sinon on vérifie avant d'analyser et de construire
@@ -63,7 +76,7 @@ export async function demarrerAuto(ws: Workspace): Promise<string> {
       await noter(ws, { etat: "erreur", essais, erreur: msg.slice(0, 300) });
       await admin.from("admin_alertes").insert({ workspace_id: ws.id, texte: `Lancement arrêté avant la construction : « ${String(d.projectName ?? "projet").slice(0, 60)} ». ${msg.slice(0, 200)}` }).then(() => null, () => null);
       return "erreur";
-    }
+    } finally { await rendreVerrou(ws.id); }
   }
   if (job?.statut === "en_cours" || app?.statut === "en_cours") { if (auto.etat !== "construction") await noter(ws, { etat: "construction" }); return "construction"; }
   if ((job && job.statut !== "fini") || app?.statut !== "pret") { await noter(ws, { etat: "erreur", erreur: "La construction s'est arrêtée : relance-la depuis Mon bureau." }); return "erreur"; }

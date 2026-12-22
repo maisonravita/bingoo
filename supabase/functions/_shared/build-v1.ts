@@ -15,6 +15,8 @@ const OUTILS_BUILD = ["ouvrir_dossier", "noter_decision", "creer_saas", "ecrire_
 const TOURS_MAX = 45;
 const BUDGET_MS = 45_000; // on n'entame plus de tour après 45 s : un tour (un écran écrit) peut prendre plus d'une minute
 const VERROU_MS = 4 * 60_000;
+const ECHEANCE_MS = 118_000; // une tâche serveur est coupée vers 150 s : au-delà, on garde ce qui est écrit et la suite part au tour suivant
+const COUPES_MAX = 4;
 
 // deno-lint-ignore no-explicit-any
 type Msg = { role: "user" | "assistant"; content: any };
@@ -30,7 +32,7 @@ async function consigne(wsId: string) {
 Règles propres à Bingoo Build :
 - Tu ne poses AUCUNE question : le membre n'est pas là. Quand une décision manque, prends la plus raisonnable pour sa clientèle et note-la avec noter_decision.
 - La conception du dossier est validée par le membre : construis-la telle quelle (collections, écrans, pages publiques, formules), sans en retirer.
-- Écris chaque écran et chaque page publique avec ecrire_ecran jusqu'à la mise en ligne, avec le même soin qu'un produit vendu : chaque bouton fait quelque chose de réel. Regroupe deux ou trois écrans indépendants dans un même tour d’outils lorsqu’ils tiennent dans la réponse ; ne fais pas de tour de commentaire entre deux écritures. Consulte voir_saas quand il manque une information ou pour vérifier le résultat final.
+- Écris chaque écran et chaque page publique avec ecrire_ecran jusqu'à la mise en ligne, avec le même soin qu'un produit vendu : chaque bouton fait quelque chose de réel. Écris UN écran par réponse (deux seulement s’ils sont courts) : une réponse trop longue est coupée. Ne fais pas de tour de commentaire entre deux écritures. Consulte voir_saas quand il manque une information ou pour vérifier le résultat final.
 - Si ecrire_ecran renvoie une erreur, corrige et renvoie l'écran. Ne t'arrête que quand le SaaS est en ligne (ou si c'est techniquement impossible : dis pourquoi en une phrase).
 - À la fin, résume en 3 phrases simples, en français, ce qui a été construit. Jamais le nom ni les textes du produit d'origine.
 
@@ -111,11 +113,7 @@ ${liste.map((f) => `- ${f.chemin} (${f.contenu.length} caractères)`).join("\n")
   if (importId && job) await admin.from("imports_zip").update({ job_id: job.id }).eq("id", importId);
   if (error) throw new HttpError(500, error.message);
   await admin.from("activity").insert({ workspace_id: ws.id, kind: "build_v1", summary: correction ? `Bingoo corrige « ${nom} »` : `Bingoo construit « ${nom} »` }).then(() => null, () => null);
-  // Premier lot de tours tout de suite, la suite par la minute
-  // deno-lint-ignore no-explicit-any
-  const rt = (globalThis as any).EdgeRuntime;
-  const travail = avancerBuild(job!.id).catch((e) => console.error("build v1", e));
-  if (rt?.waitUntil) rt.waitUntil(travail);
+  // La construction avance dans sa propre tâche, chaque minute : ici, la conception a déjà consommé une partie du temps permis
   return { id: job!.id };
 }
 
@@ -214,7 +212,7 @@ async function tours(jobId: string, wsId: string) {
     let reponse: { content: Record<string, unknown>[]; stop_reason: string } | null = null;
     if (!aRejouer) {
       try {
-        reponse = await iaMessages({ system: [{ type: "text", text: systeme, cache_control: { type: "ephemeral" } }], tools, messages: alleger(messages), max_tokens: 20000 });
+        reponse = await iaMessages({ system: [{ type: "text", text: systeme, cache_control: { type: "ephemeral" } }], tools, messages: alleger(messages), max_tokens: 14000 }, debut + ECHEANCE_MS);
       } catch (e) {
         const msg = (e as Error)?.message ?? String(e);
         // Une panne de facturation ou de quota ne doit pas marteler le fournisseur chaque minute.
@@ -227,6 +225,17 @@ async function tours(jobId: string, wsId: string) {
         return { pause: erreur };
       }
       // Les blocs de réflexion signés ne se renvoient pas dans une conversation allégée (l'API les refuse) : on ne garde que texte et outils
+      // Rien d'entier avant l'échéance (ou outil tronqué) : on redemande plus court, un nombre limité de fois, au lieu de tourner sans fin
+      const r = reponse as any;
+      if ((r?.coupe || r?.stop_reason === "max_tokens") && !(r.content ?? []).some((b: Record<string, unknown>) => b.type === "tool_use")) {
+        const coupes = journal.filter((x) => (x as Record<string, unknown>)?.coupe).length + 1;
+        const trop = coupes >= COUPES_MAX;
+        const { data: frais } = await admin.from("build_v1_jobs").select("journal").eq("id", jobId).single();
+        await admin.from("build_v1_jobs").update({ messages: [...messages, { role: "user", content: "Ta réponse était trop longue : elle a été coupée et rien n'a été enregistré. Fais une seule action maintenant, avec un code plus court (un seul écran, sans commentaire)." }],
+          journal: [...((frais?.journal ?? journal) as unknown[]), { t: Date.now(), coupe: true }].slice(-200), tours: job.tours + 1, verrou: null, maj: new Date().toISOString(),
+          ...(trop ? { statut: "erreur", erreur: "Un écran est trop long à écrire d'un seul coup. Bingoo reprend la construction." } : {}) }).eq("id", jobId).eq("statut", "en_cours");
+        return trop ? { fini: true } : { suite: true };
+      }
       const contenu = (reponse!.content ?? []).filter((b: Record<string, unknown>) => b.type !== "thinking" && b.type !== "redacted_thinking");
       messages = [...messages, { role: "assistant", content: contenu.length ? contenu : [{ type: "text", text: "…" }] }];
       await admin.from("build_v1_jobs").update({ messages, tours: job.tours + 1, erreur: null, verrou: new Date(Date.now() + VERROU_MS).toISOString(), maj: new Date().toISOString() }).eq("id", jobId);
