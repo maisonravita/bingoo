@@ -10,7 +10,7 @@ const API = "http://127.0.0.1:8787", SITE = "http://127.0.0.1:8788", vrai = glob
 const journal = [], dire = (quoi, x = "") => { const l = { s: Math.round((Date.now() - T0) / 1000), quoi, x: typeof x === "string" ? x : JSON.stringify(x) }; journal.push(l); console.log(`[${l.s} s] ${quoi}${l.x ? " : " + l.x.slice(0, 700) : ""}`); };
 // ---------------------------------------------------------------- Caisse indépendante
 const TARIF = (m) => /opus/.test(m) ? { e: 4, s: 20, l: 0.2 } : /haiku/.test(m) ? { e: 0.1, s: 0.5, l: 0.01 } : { e: 2, s: 10, l: 0.1 }, EUR = 0.94;
-const appels = [], prix = (m, u = {}) => { const t = TARIF(m); return ((u.input_tokens ?? 0) * t.e + (u.cache_creation_input_tokens ?? 0) * t.e * 1.25 + (u.cache_read_input_tokens ?? 0) * t.l + (u.output_tokens ?? 0) * t.s) / 1e6 * EUR + (u.server_tool_use?.web_search_requests ?? 0) * 0.01 * EUR; };
+const appels = [], prix = (m, u = {}) => { const t = TARIF(m), long = /haiku/.test(m) && (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) > 1e5 ? 5 : 1; /* Haiku 5.5 : tarif × 5 au-delà de 100 000 jetons */ return long * ((u.input_tokens ?? 0) * t.e + (u.cache_creation_input_tokens ?? 0) * t.e * 1.25 + (u.cache_read_input_tokens ?? 0) * t.l + (u.output_tokens ?? 0) * t.s) / 1e6 * EUR + (u.server_tool_use?.web_search_requests ?? 0) * 0.01 * EUR; };
 const depense = () => appels.reduce((t, a) => t + (a.eur ?? a.max), 0);
 async function ia(o) {
   const b = JSON.parse(o.body), brut = JSON.stringify(b), max = prix(b.model, { cache_creation_input_tokens: Math.ceil(brut.length / 3), output_tokens: b.max_tokens });
