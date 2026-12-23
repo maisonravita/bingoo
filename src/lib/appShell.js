@@ -282,6 +282,8 @@ const UNIQUE = PAY.modele === "unique"; // appli web : paiement unique, accès �
 // Test de prix : la variante B affiche les prix augmentés (ou baissés) de l'écart choisi par le créateur
 let VARIANTE = B.ab?.actif && B.variante === "B" ? "B" : "A";
 // Test sur la durée d'essai : la variante B affiche sa propre durée
+// Pendant l'essai, le visiteur dispose des fonctions de la formule du milieu (réglable) : même choix que le serveur
+const FORMULE_ESSAI = (() => { const p = [...(S.formules ?? [])].filter((x) => Number(x.prix) > 0).sort((a, b) => a.prix - b.prix); return Number(S.metier?.version) >= 3 && p.length > 1 && p.length === (S.formules ?? []).length ? p.find((x) => x.nom === PAY.essai_formule) ?? p[Math.floor(p.length / 2)] : null; })();
 const ESSAI = VARIANTE === "B" && B.ab?.type === "essai" && B.ab?.essai_b != null ? Number(B.ab.essai_b) : Number(PAY.essai_jours ?? 14);
 const prixDe = (p) => VARIANTE === "B" && B.ab?.actif && B.ab?.type !== "essai" ? Math.round(Number(p) * (1 + Number(B.ab.ecart ?? 20) / 100)) : Number(p);
 const RETOUR = () => B.retour || location.href.split("?")[0];
@@ -2069,6 +2071,7 @@ function Abonnement({ etat }) {
   return html\`<\${ui.Page} titre="Mon abonnement" sous=\${actif ? "Formule " + (ab.formule ?? "") + (ab.fin_periode ? (ab.annule ? " · se termine le " : " · prochain paiement le ") + fmt.date(ab.fin_periode) : "") : etat.acces ? "Essai gratuit : " + jours(etat.essai_fin) + " jour(s) restant(s)" : "Votre essai est terminé"}>
     \${ab?.statut === "past_due" && html\`<div class="mb-4 rounded-xl bg-amber-50 text-amber-800 px-4 py-3 text-sm">Le dernier paiement n'est pas passé : mettez à jour votre carte pour garder l'accès.</div>\`}
     \${actif && html\`<div class="mb-6"><\${ui.Button} variant="secondary" icone="carte" disabled=\${busy} onClick=\${portail}>Factures, carte et résiliation</\${ui.Button}></div>\`}
+    \${!actif && etat.acces && FORMULE_ESSAI && html\`<p class="mb-5 max-w-2xl text-slate-600">Votre essai vous donne les fonctions de la formule \${FORMULE_ESSAI.nom}, avec un nombre de fiches limité. Choisissez une formule quand vous êtes prêt : rien n'est perdu.</p>\`}
     <\${Formules} courante=\${actif ? ab.formule : null}/>
     <p class="mt-4 text-xs text-slate-400">Paiement sécurisé par Stripe. Sans engagement : vous pouvez résilier à tout moment.</p>
   </\${ui.Page}>\`;

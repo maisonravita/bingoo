@@ -2,7 +2,7 @@
 // Chaque univers règle palette complète, polices, menu, formes, page de vente et ton. L'IA en choisit un parmi quatre adaptés au métier ;
 // Bingoo l'applique partout, sans qu'aucun écran ait à s'en occuper.
 import { signe } from "./signe.mjs";
-import { PALETTES } from "./art.mjs";
+import { PALETTES, proches } from "./art.mjs";
 import { composer, nuancer, paireDe, seconde } from "./composition.mjs";
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const hex = (a) => "#" + a.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
@@ -58,7 +58,7 @@ export function choisir({ texte, nom, id, couleur, recents = [] }) {
   const voulu = liste.find((x) => x.id === id), d = voulu && force(voulu) * 2 >= force(liste[0]) ? voulu : liste[0];
   // La même couleur dans le même univers n'est resservie que si les autres l'ont déjà été autant
   const servie = (x) => recents.filter((y) => y?.id === d.id && y?.couleur === lisible(x)).length, voulue = String(couleur ?? "").toUpperCase(), g = graine(nom);
-  const c = d.couleurs.map((x, i) => ({ x, n: servie(x) - (x === voulue ? 0.5 : 0), r: (i - g % d.couleurs.length + d.couleurs.length) % d.couleurs.length })).sort((a, b) => a.n - b.n || a.r - b.r)[0].x;
+  const c = d.couleurs.map((x, i) => ({ x, n: servie(x) + 0.4 * recents.slice(0, 4).filter((y) => /^#[0-9a-f]{6}$/i.test(y?.couleur ?? "") && proches(y.couleur, x, 25)).length - (x === voulue ? 0.5 : 0), r: (i - g % d.couleurs.length + d.couleurs.length) % d.couleurs.length })).sort((a, b) => a.n - b.n || a.r - b.r)[0].x;
   return { direction: d, couleur: c };
 }
 /** Charpente de l'espace connecté : un salon, un outil d'écriture et un parc locatif ne s'ouvrent pas sur le même menu. */

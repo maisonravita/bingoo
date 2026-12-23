@@ -75,7 +75,7 @@ async function programmerMail(admin: SupabaseClient, app: any, espace: string, m
   // Sans domaine d'envoi à lui, l'app envoie depuis l'adresse partagée de Bingoo! : plafonds plus bas, pour qu'un seul abus
   // n'abîme pas la réputation d'envoi de toutes les applications
   const domPropre = app.email_dom?.statut === "ok";
-  const limEspace = domPropre ? LIM.mailsJourEspace : 30, limApp = domPropre ? LIM.mailsJourApp : 200;
+  const limEspace = Math.min(domPropre ? LIM.mailsJourEspace : 30, await essaiEspace(admin, app, espace) ? ESSAI_MAILS : Infinity), limApp = domPropre ? LIM.mailsJourApp : 200;
   if ((ce ?? 0) >= limEspace || (ca ?? 0) >= limApp) throw new Err(429, domPropre ? "Limite d'e-mails atteinte pour aujourd'hui" : "Limite d'e-mails atteinte pour aujourd'hui, réessayez demain");
   const repeter = ["jour", "semaine", "mois"].includes(m?.repeter) ? m.repeter : null;
   const payload = { texte, bouton: String(m?.bouton ?? "").slice(0, 60), lien: /^https?:\/\//.test(String(m?.lien ?? "")) ? String(m.lien).slice(0, 500) : "", signature: String(signature.nom ?? "").slice(0, 80), repondre: emailOk(signature.email) && !/@demo\.local$/.test(String(signature.email)) ? signature.email : null, repeter };
@@ -296,6 +296,7 @@ async function proprioSite(admin: SupabaseClient, appId: string) {
 // ---------------------------------------------------------------- Équipes : places selon la formule
 /** Nombre de places de la formule (« 5 utilisateurs » dans ses avantages) ; null = sans limite. */
 function places(app: any, titulaire: any): number | null {
+  if (enEssai(app, titulaire)) return ESSAI_PLACES;
   if (!app.paiement?.actif || !["active", "trialing", "past_due"].includes(titulaire.abonnement?.statut)) return null;
   const f = (app.spec?.formules ?? []).find((x: any) => x.nom === titulaire.abonnement?.formule);
   for (const t0 of f?.inclus ?? []) {
@@ -310,15 +311,20 @@ function places(app: any, titulaire: any): number | null {
 }
 const ROLES = ["admin", "membre", "lecture"];
 
+async function essaiEspace(admin: SupabaseClient, app: any, espace: string) { if (!app.paiement?.actif || !essaiReglable(app)) return false; const { data } = await admin.from("saas_app_users").select("abonnement").eq("id", espace).maybeSingle(); return enEssai(app, data ?? {}); }
 // ---------------------------------------------------------------- Quotas : « 10 témoignages », « 40 000 mots par mois »…
 const sansAccent = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const racine = (s: string) => sansAccent(s).replace(/[^a-z]/g, "").replace(/(aux|eaux|s|x)$/, "");
+/** Essai des SaaS construits avec les règles métier : les fonctions de la formule du milieu, dans les volumes de la première. Le créateur choisit une autre formule ou un autre volume dans ses réglages de paiement. */
+const essaiReglable = (app: any) => Number(app.spec?.metier?.version) >= 3, abonne = (t: any) => ["active", "trialing", "past_due"].includes(t?.abonnement?.statut), payantes = (fs: any[]) => [...(fs ?? [])].filter((x) => Number(x.prix) > 0).sort((a, b) => Number(a.prix) - Number(b.prix));
+const formuleEssai = (fs: any[], pay: any) => { const p = payantes(fs); return p.find((x) => x.nom === pay?.essai_formule) ?? p[Math.floor(p.length / 2)] ?? null; };
+const enEssai = (app: any, t: any) => !!app.paiement?.actif && essaiReglable(app) && !abonne(t) && !(app.spec?.formules ?? []).some((x: any) => Number(x.prix) === 0);
+const ESSAI_FICHES = 200, ESSAI_PLACES = 3, ESSAI_MAILS = 20, ESSAI_IA = 15; // ce qui coûte à chaque usage reste borné tant que personne ne paie
 /** La formule qui s'applique : celle de l'abonnement, sinon la formule gratuite (prix 0) s'il y en a une. */
 function formuleDe(app: any, titulaire: any) {
   const fs = (app.spec?.formules ?? []) as any[];
   if (["active", "trialing", "past_due"].includes(titulaire?.abonnement?.statut)) return fs.find((x) => x.nom === titulaire.abonnement?.formule) ?? null;
-  // Pendant l'essai, les limites de la première formule payante s'appliquent : sinon la formule choisie serait déjà dépassée au premier paiement
-  return fs.find((x) => Number(x.prix) === 0) ?? (Number(app.spec?.metier?.version) >= 3 ? [...fs].filter((x) => Number(x.prix) > 0).sort((a, b) => Number(a.prix) - Number(b.prix))[0] ?? null : null);
+  return fs.find((x) => Number(x.prix) === 0) ?? (essaiReglable(app) ? formuleEssai(fs, app.paiement) : null);
 }
 /** Une fonction vendue avec une formule supérieure (« responsable par tâche ») : le champ ou la donnée qui la porte est réservé. Rend la phrase à montrer, ou null. */
 function horsFormule(app: any, titulaire: any, col: string, data: Record<string, unknown>, avant: Record<string, unknown> | null = null): string | null {
@@ -333,9 +339,15 @@ function horsFormule(app: any, titulaire: any, col: string, data: Record<string,
   return null;
 }
 /** Limite de la formule pour une collection (le nom de la limite ressemble au nom ou au libellé de la collection). */
-function quota(app: any, titulaire: any, col: string): { max: number; mot: string; mois: boolean; formule: string } | null {
+type Quota = { max: number; mot: string; mois: boolean; formule: string };
+function quota(app: any, titulaire: any, col: string): Quota | null {
   if (!app.paiement?.actif) return null;
-  const f = formuleDe(app, titulaire);
+  const f = formuleDe(app, titulaire), q = quotaDe(app, f, col); if (!enEssai(app, titulaire)) return q;
+  const label = String((app.spec.collections ?? []).find((c: any) => c.nom === col)?.label ?? col).toLowerCase(), petit = quotaDe(app, payantes(app.spec.formules)[0], col), choisi = Number(app.paiement.essai_fiches) || 0;
+  const max = Math.min(choisi || Math.max(3, petit?.max ?? ESSAI_FICHES), q?.max ?? Infinity);
+  return { max, mot: q?.mot ?? label, mois: !choisi && !!(q ?? petit)?.mois, formule: "" };
+}
+function quotaDe(app: any, f: any, col: string): Quota | null {
   const def = ((app.spec?.collections ?? []) as any[]).find((c) => c.nom === col);
   if (!f || !def) return null;
   const noms = [col, ...String(col).split("_"), ...String(def.label ?? "").split(/\s+/)].map(racine).filter((x) => x.length >= 3);
@@ -424,9 +436,10 @@ async function verifierQuota(admin: SupabaseClient, app: any, titulaire: any, es
   if (!q) return;
   let r = admin.from("saas_app_rows").select("id", { count: "exact", head: true }).eq("app_id", app.id).eq("espace_id", espace).eq("col", col);
   if (q.mois) { const d = new Date(); r = r.gte("at", new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString()); }
-  const { count } = await r;
+  const { count } = await (essaiReglable(app) ? r.is("data->>_exemple", null) : r); // les exemples offerts ne mangent pas la limite
   if ((count ?? 0) < q.max) return;
   if (publicPage) throw new Err(403, "Cette page n'accepte plus d'envois pour le moment");
+  if (!q.formule) throw new Err(403, `Votre essai va jusqu'à ${q.max.toLocaleString("fr-FR")} ${q.mot}${q.mois ? " par mois" : ""} : choisissez une formule pour continuer.`);
   throw new Err(403, `Votre formule ${q.formule} compte ${q.max.toLocaleString("fr-FR")} ${q.mot}${q.mois ? " par mois" : ""} : passez à la formule supérieure pour en ajouter.`);
 }
 
@@ -1234,7 +1247,7 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       // Quota inclus chaque mois selon la formule du créateur ; au-delà, sa propre clé d'IA (s'il l'a branchée)
       const cle = await cleCreateur(admin, app.id);
       if (!cle) await volumeCompris(admin, app, IA_FERMEE);
-      const ok = (await admin.rpc("saas_app_ia_compter", { p_app: app.id, p_user: u0.id, p_max_user: estDemo(u0.email) ? 5 : cle ? 500 : 40, p_max_app: cle ? 20000 : IA_JOUR_APP })).data;
+      const ok = (await admin.rpc("saas_app_ia_compter", { p_app: app.id, p_user: u0.id, p_max_user: estDemo(u0.email) ? 5 : enEssai(app, titulaire) ? ESSAI_IA : cle ? 500 : 40, p_max_app: cle ? 20000 : IA_JOUR_APP })).data;
       if (!ok) throw new Err(429, "Limite d'utilisation de l'assistant atteinte pour aujourd'hui, réessaie demain");
       const { ask, askJson } = await import("./core.ts");
       const { aiCtx } = await import("./ai-ctx.ts");

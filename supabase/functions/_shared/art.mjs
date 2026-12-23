@@ -6,19 +6,19 @@ const graine = (t) => { let h = 2166136261; for (const c of String(t ?? "").toLo
 
 /** [principale, vive]. La principale porte les gestes et le texte blanc ; la vive ne porte que de l'encre et signale ce qui compte. Aucun violet de série : chaque paire vient du monde du métier. */
 export const PALETTES = {
-  atelier: [["#1F4B6E", "#F5B02E"], ["#8A3D14", "#A9D3E4"], ["#2F5233", "#FFA25C"], ["#38424C", "#FFC928"]],
-  salon: [["#8A2A4E", "#F7BFAE"], ["#3D5C4C", "#F4C8D7"], ["#1D5663", "#FFC7B2"], ["#A03A2C", "#CFE5D6"]],
-  cabinet: [["#17365A", "#DDBB62"], ["#1E4E46", "#E9CC95"], ["#6A2333", "#C5D8E2"], ["#2C3850", "#A5CCBF"]],
-  clinique: [["#0B6B6C", "#FFBCA6"], ["#165F86", "#BFE9C8"], ["#2C6B4E", "#FFD794"], ["#2A5BA6", "#FFC6CB"]],
-  terroir: [["#1F5638", "#F3BC54"], ["#7C2536", "#F1CDA6"], ["#1E4D60", "#FFA277"], ["#6D4A10", "#C3DBA6"]],
-  studio: [["#1B4DD8", "#FF8261"], ["#17255A", "#FFAE57"], ["#0A5D46", "#FF97BD"], ["#0E4070", "#FACB1A"]],
-  campus: [["#1A5EC2", "#FFD056"], ["#0E774D", "#FFB6C4"], ["#B8430F", "#AEE2E1"], ["#14607A", "#FFD36B"]],
-  club: [["#0B4F6C", "#FF9064"], ["#0E5B3A", "#FFE670"], ["#1C43AD", "#FF8762"], ["#15234F", "#92E3AB"]],
-  pilotage: [["#0E6A5B", "#FFCB74"], ["#1C5294", "#A3E8C6"], ["#97380F", "#C1D9FF"], ["#26405A", "#FFA584"]],
-  compagnon: [["#17527F", "#FFB95F"], ["#1B6A4A", "#FFC8A8"], ["#A33C2C", "#C3E3F3"], ["#0D6877", "#FFDA74"]],
-  logis: [["#1D5062", "#F5B88D"], ["#3B5B2A", "#F7D592"], ["#8A3D20", "#BFDFEA"], ["#2A416F", "#F3C558"]],
-  signal: [["#12385F", "#67E3C8"], ["#0D5D4A", "#FFDA57"], ["#AC2A37", "#C2E5F9"], ["#22303F", "#FFAE56"]],
-  carnet: [["#2D4A5B", "#F8C9A5"], ["#5B3E20", "#BBDACB"], ["#782C3A", "#DAE4BC"], ["#1B4E50", "#F5C9D3"]],
+  atelier: [["#1F4B6E", "#F5B02E"], ["#8A3D14", "#A9D3E4"], ["#2F5233", "#D5E3A1"], ["#38424C", "#9FD8D0"]],
+  salon: [["#8A2A4E", "#F3B9CB"], ["#3D5C4C", "#F4C8D7"], ["#1D5663", "#BFE3DD"], ["#A03A2C", "#CFE5D6"]],
+  cabinet: [["#17365A", "#B9CDEB"], ["#1E4E46", "#E9CC95"], ["#6A2333", "#C5D8E2"], ["#2C3850", "#A5CCBF"]],
+  clinique: [["#0B6B6C", "#FFBCA6"], ["#165F86", "#BFE9C8"], ["#2C6B4E", "#C9E3F7"], ["#2A5BA6", "#FFC6CB"]],
+  terroir: [["#1F5638", "#F3BC54"], ["#7C2536", "#EFC4CD"], ["#1E4D60", "#B5DCC4"], ["#6D4A10", "#C3DBA6"]],
+  studio: [["#1B4DD8", "#FF8261"], ["#17255A", "#8FE3F0"], ["#0A5D46", "#FF97BD"], ["#0E4070", "#B6E86B"]],
+  campus: [["#1A5EC2", "#FFD056"], ["#0E774D", "#FFB6C4"], ["#B8430F", "#AEE2E1"], ["#14607A", "#BFD9FF"]],
+  club: [["#0B4F6C", "#FF9064"], ["#0E5B3A", "#B9EE8A"], ["#1C43AD", "#7FE0EA"], ["#15234F", "#92E3AB"]],
+  pilotage: [["#0E6A5B", "#B7E5F5"], ["#1C5294", "#A3E8C6"], ["#97380F", "#C1D9FF"], ["#26405A", "#FFA584"]],
+  compagnon: [["#17527F", "#F9C3D2"], ["#1B6A4A", "#FFC8A8"], ["#A33C2C", "#C3E3F3"], ["#0D6877", "#CDE98F"]],
+  logis: [["#1D5062", "#F5B88D"], ["#3B5B2A", "#CBE0B4"], ["#8A3D20", "#BFDFEA"], ["#2A416F", "#A9DCD4"]],
+  signal: [["#12385F", "#67E3C8"], ["#0D5D4A", "#FFDA57"], ["#AC2A37", "#C2E5F9"], ["#22303F", "#FF9A9A"]],
+  carnet: [["#2D4A5B", "#C7D8F0"], ["#5B3E20", "#BBDACB"], ["#782C3A", "#DAE4BC"], ["#1B4E50", "#F5C9D3"]],
 };
 /** La couleur vive qui va avec la principale choisie (elle a pu être nuancée d'un rien). */
 export function viveDe(univers, couleur) { const L = PALETTES[univers] ?? PALETTES.pilotage, v = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), c = v(couleur); return [...L].sort((a, b) => v(a[0]).reduce((t, x, i) => t + (x - c[i]) ** 2, 0) - v(b[0]).reduce((t, x, i) => t + (x - c[i]) ** 2, 0))[0][1]; }
@@ -46,9 +46,13 @@ export function resserrer(sections) {
   if (a("probleme") && a("avant_apres")) hors.add("probleme"); if (a("journee") && a("etapes")) hors.add("etapes"); if (a("journee") && a("cas_usage")) hors.add("cas_usage");
   return S.filter((s) => !hors.has(s.type));
 }
+export const teinteDe = (h) => { const [r, v, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), a = Math.max(r, v, b), d = a - Math.min(r, v, b); return !d ? 0 : ((a === r ? ((v - b) / d) % 6 : a === v ? (b - r) / d + 2 : (r - v) / d + 4) * 60 + 360) % 360; };
+export const proches = (a, b, ecart) => { const d = Math.abs(teinteDe(a) - teinteDe(b)); return Math.min(d, 360 - d) < ecart; };
+/** Si deux des quatre derniers SaaS portent déjà cette famille de couleur vive, celui-ci reste dans sa propre teinte, en clair. */
+const viveLibre = (vive, couleur, recents) => recents.slice(0, 4).filter((r) => r?.art?.vive && proches(r.art.vive, vive, 30)).length < 2 ? vive : "#" + [1, 3, 5].map((i) => Math.round(parseInt(couleur.slice(i, i + 2), 16) * 0.25 + 255 * 0.75).toString(16).padStart(2, "0")).join("").toUpperCase();
 /** Tout ce que la coque a besoin de savoir pour habiller ce SaaS. recents : les derniers livrés, pour ne pas resservir la même scène. */
 export function artDe(spec, { voulu = null, recents = [] } = {}) {
   const u = spec?.direction?.id, g = u && gesteDe(spec, voulu ?? spec.art?.voulu); if (!g || !spec.design?.couleurs) return null; const S = (SCENES[u] ?? "panneau colonne mur").split(" "), pris = recents.map((r) => r?.art?.scene).filter(Boolean), n = graine(spec.nom + "|scene");
   const scene = S.map((x, i) => ({ x, n: pris.filter((p) => p === x).length, r: (i + n) % S.length })).sort((a, b) => a.n - b.n || a.r - b.r)[0].x, [poids, serre, ligne] = VOIX[spec.design.polices?.titres] ?? [700, -0.035, 1];
-  return { v: 1, ...g, scene, vive: viveDe(u, spec.couleur), titre: { poids, serre, ligne } };
+  return { v: 1, ...g, scene, vive: viveLibre(viveDe(u, spec.couleur), spec.couleur, recents), titre: { poids, serre, ligne } };
 }

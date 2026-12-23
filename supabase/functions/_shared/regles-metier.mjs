@@ -66,6 +66,19 @@ export function deriverExigences(metier, col, { avant = null, apres }) {
   if (k?.col === col && k.envoi && l[k.statut] === k.attente && (!avant || avant[k.statut] !== k.attente)) l[k.envoi] = auj;
   return l;
 }
+/** Les exemples respectent les mêmes règles que les fiches des clients : aucun n'est dans un état que le serveur refuserait, ni daté à l'envers. Modifie demo, rend ce qui a été corrigé. */
+export function accorderRegles(demo, metier, auj = new Date().toISOString().slice(0, 10)) {
+  const corrige = [], F = metier?.familles ?? {}, k = F.contenus, a = F.affaires, r = F.rendezvous, v = metier?.conversion, plus = (n) => new Date(Date.parse(auj) + n * 864e5).toISOString().slice(0, 10), L = (c) => liste(demo?.[c]);
+  const recule = (col, l) => { const cy = metier.cycles[col], b = cy?.retours?.[l[cy.champ]]?.[0]; if (b) l[cy.champ] = b; return b; };
+  for (const x of liste(metier?.exigences)) for (const l of L(x.col)) { if (!x.vaut.includes(l[x.champ])) continue;
+    if (x.exige.some((c) => vide(l[c])) && recule(x.col, l)) { corrige.push(`${x.col} : exemple incomplet ramené à « ${l[x.champ]} »`); continue; }
+    if (x.enfants) for (const e of L(x.enfants.col)) { const lien = e[x.enfants.lien.champ]; if (lien && [l.ref, l.id, l[x.enfants.lien.nom]].includes(lien) && e[x.enfants.champ] !== x.enfants.vaut && !NEG.test(plat(e[x.enfants.champ]))) { e[x.enfants.champ] = x.enfants.vaut; corrige.push(`${x.enfants.col} : terminé avec son dossier`); } } }
+  if (v) { const noms = new Set(L(v.vers).map((c) => plat(c[v.nom]))); for (const l of L(v.de)) if (l[v.champ] === v.gagne && !noms.has(plat(l[v.champs[v.nom]])) && recule(v.de, l)) corrige.push(`${v.de} : gagné sans fiche client`); }
+  if (a?.relance) for (const l of L(a.col)) { const clos = l[a.etape] === a.gagne || NEG.test(plat(l[a.etape])); if (clos && l[a.relance]) { l[a.relance] = ""; corrige.push(`${a.col} : relance d'une affaire close`); } else if (!clos && !jour(l[a.relance]) && metier.relance_due) { l[a.relance] = plus(3); corrige.push(`${a.col} : relance manquante`); } }
+  if (k?.date) L(k.col).forEach((l, i) => { const d = jour(l[k.date]); if (!d) return; if (l[k.statut] === k.publie && d > auj) { l[k.date] = plus(-1 - (i % 6)); corrige.push(`${k.col} : publié dans le futur`); } else if (k.programme && l[k.statut] === k.programme && d < auj) { l[k.date] = plus(1 + (i % 6)); corrige.push(`${k.col} : programmé dans le passé`); } });
+  if (r && metier.cycles?.[r.col]) { const s = metier.cycles[r.col].suites, fin = (x) => s[x] && !s[x].length && !NEG.test(plat(x)); for (const l of L(r.col)) { const d = jour(l[r.date]); if (d > auj && fin(l[r.statut])) { recule(r.col, l); corrige.push(`${r.col} : terminé avant d'avoir eu lieu`); } else if (d && d < auj && !fin(l[r.statut])) { const f = liste(s[l[r.statut]]).find(fin); if (f) { l[r.statut] = f; corrige.push(`${r.col} : passé, donc terminé`); } } } }
+  return [...new Set(corrige)];
+}
 /** Saisir deux fois le même indicateur le même mois corrige la valeur : l'enregistrement à remplacer, ou null. */
 export function aRemplacer(metier, col, data, memes) { const f = metier?.familles?.mesures; if (!metier?.mois || f?.col !== col) return null; const m = (x) => String(x ?? "").slice(0, 7); return liste(memes).find((x) => x.data[f.indicateur] === data[f.indicateur] && m(x.data[f.date]) === m(data[f.date]) && (!f.sujet || String(x.data[f.sujet.champ] ?? "") === String(data[f.sujet.champ] ?? "")))?.id ?? null; }
 

@@ -3,7 +3,7 @@
 // propre idée du métier. Ici : une seule description, déduite des données (ou donnée par la conception), appliquée partout. Sans IA.
 import { colsDe, controlerFamille, cycleFamille, accorderExemples, completerStructure, DITS, famillesDe } from "./metier-familles.mjs";
 import { artDe, resserrer } from "./art.mjs";
-import { compilerRegles, controlerExigences, conversionDe } from "./regles-metier.mjs";
+import { accorderRegles, compilerRegles, controlerExigences, conversionDe } from "./regles-metier.mjs";
 const liste = (x) => Array.isArray(x) ? x : [];
 const plat = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(), rac = (t) => plat(t).replace(/(aux|x|s)$/, "");
 const champ = (c, r, types) => liste(c?.champs).find((f) => r.test(f.nom) && (!types || types.includes(f.type)))?.nom ?? null;
@@ -73,7 +73,7 @@ export function metierDe(spec, transitions = null, regles = null) {
 export function preparer(brouillon, conception = {}, { recents = [] } = {}) {
   const { spec, ajouts } = completer(brouillon), metier = metierDe(spec, conception?.transitions, conception?.regles), { demo, corrige } = accorderDemo(spec, metier), neuves = [];
   for (const f of Object.values(metier.familles)) for (const x of [f.mouvements, f.progression, f.validation]) if (x && !liste(brouillon.collections).some((c) => c.nom === x.col)) neuves.push({ col: x.col, avec: f.col, ...(x === f.validation ? { recu: true } : {}) });
-  corrige.push(...accorderExemples(demo, metier.familles));
+  corrige.push(...accorderExemples(demo, metier.familles), ...accorderRegles(demo, metier));
   const roles = structuredClone(spec.qualite?.roles ?? {}), prives = liste(spec.ecrans).filter((e) => !e.public), un = prives[0], r1 = roles[un?.id];
   // Le premier écran dit quoi faire aujourd'hui : ce qu'on lui avait confié passe à l'écran de la même famille, sinon il n'en montrerait qu'une
   if (r1 && prives.length > 2 && /aujourd'hui|accueil|tableau de bord|que (?:dois|faire)|ce matin/.test(plat(un.titre + " " + un.but).replace(/’/g, "'"))) for (const cle of ["gere", "suit"]) for (const n of [...liste(r1[cle])]) { const f = Object.values(metier.familles).find((x) => colsDe(x).includes(n)), ailleurs = f && prives.slice(1).find((e) => liste(roles[e.id]?.gere).some((x) => colsDe(f).includes(x))); if (ailleurs) { r1[cle] = r1[cle].filter((x) => x !== n); (roles[ailleurs.id][cle] ??= []).push(n); } }

@@ -106,7 +106,8 @@ function AssistantIA({ reglage }) {
 function Encaisser({ app, reglage, onChange }) {
   const pay = app.paiement ?? {};
   const [cle, setCle] = useState("");
-  const [essai, setEssai] = useState(String(pay.essai_jours ?? 14));
+  const [essai, setEssai] = useState(String(pay.essai_jours ?? 14)), [formule, setFormule] = useState(pay.essai_formule ?? ""), [fiches, setFiches] = useState(String(pay.essai_fiches || ""));
+  const payantes = (app.spec?.formules ?? []).filter((f) => Number(f.prix) > 0);
   const [etat, setEtat] = useState(null);
   const [charge, setCharge] = useState("");
   const retour = retourStripe();
@@ -146,7 +147,12 @@ function Encaisser({ app, reglage, onChange }) {
     <div className="mt-4 flex flex-wrap items-end gap-2">
       <label className="text-[14px] font-semibold text-[#26476F]">Essai gratuit pour tes clients (jours)
         <input className={`${champ} mt-1 block w-28`} type="number" min="0" max="60" value={essai} onChange={(e) => setEssai(e.target.value)}/></label>
-      <button className={boutonSecondaire} disabled={!!charge} onClick={() => agir("paiement", { essai_jours: Number(essai) }, "Durée d'essai enregistrée.")}>Enregistrer</button>
+      {Number(app.spec?.metier?.version) >= 3 && payantes.length > 1 && <>
+        <label className="text-[14px] font-semibold text-[#26476F]">Fonctions offertes pendant l'essai
+          <select className={`${champ} mt-1 block`} value={formule} onChange={(e) => setFormule(e.target.value)}><option value="">Formule du milieu (conseillé)</option>{payantes.map((f) => <option key={f.nom} value={f.nom}>{f.nom}</option>)}</select></label>
+        <label className="text-[14px] font-semibold text-[#26476F]">Fiches par type pendant l'essai
+          <input className={`${champ} mt-1 block w-44`} type="number" min="0" max="5000" placeholder="Automatique" value={fiches} onChange={(e) => setFiches(e.target.value)}/></label></>}
+      <button className={boutonSecondaire} disabled={!!charge} onClick={() => agir("paiement", { essai_jours: Number(essai), essai_formule: formule, essai_fiches: Number(fiches) || 0 }, "Essai gratuit enregistré.")}>Enregistrer</button>
     </div>
     {etat && <Note ok={etat.ok}>{etat.texte}</Note>}
   </div>;

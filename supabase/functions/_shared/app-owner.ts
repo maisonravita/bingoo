@@ -46,6 +46,9 @@ export async function appPaiement(appId: string, b: any) {
   if (b.membres !== undefined) pay.membres = !!b.membres;
   if (b.commission !== undefined) pay.commission = Math.max(0, Math.min(50, Math.round((Number(b.commission) || 0) * 10) / 10));
   if (b.essai_jours !== undefined) pay.essai_jours = Math.max(0, Math.min(60, Math.round(Number(b.essai_jours) || 0)));
+  // Ce que l'essai ouvre : une formule nommée (vide : celle du milieu) et un nombre de fiches par type (0 : le volume de la première formule)
+  if (b.essai_formule !== undefined) pay.essai_formule = String(b.essai_formule ?? "").slice(0, 60);
+  if (b.essai_fiches !== undefined) pay.essai_fiches = Math.max(0, Math.min(5000, Math.round(Number(b.essai_fiches) || 0)));
   await admin.from("saas_apps").update({ paiement: pay }).eq("id", appId);
   return pay;
 }
