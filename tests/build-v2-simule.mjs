@@ -66,7 +66,7 @@ await lancer({ refusVitrine: 1 }); assert.equal(H.job.statut, "fini"); assert.eq
 await lancer({ refusVitrine: 99 }); assert.equal(H.job.statut, "erreur", "un échec répété s'arrête et alerte, au lieu de tourner sans fin");
 // Plafond par projet : au bout du budget rien ne part ; à mi-chemin, la construction se resserre (moins d'appels ensemble) au lieu de dépasser, et garde ce qui est écrit
 H.usage = [{ at: new Date().toISOString(), feature: "build/v1", cost_eur: 1.45, contexte: { projet: "j", phase: "ecran", cible: "x" } }];
-await lancer({ depense: 1.36 }); assert.equal(H.appels.length, 0, "aucun appel au-delà du plafond"); assert.equal(H.job.statut, "erreur"); assert.match(H.job.erreur, /1,45 €.*plafond de 1,50 €/);
+await lancer({ depense: 1.36 }); assert.equal(H.appels.length, 0, "aucun appel au-delà du plafond"); assert.equal(H.job.statut, "erreur"); assert.match(H.job.erreur, /plafond de 1,50 €.*1,45 €/);
 await lancer({ depense: 0.7 }); assert.equal(H.job.statut, "fini", "assez pour finir en se resserrant : " + H.job.erreur); assert.ok(H.pic <= 1.38 && H.max < 4, `réservé au plus haut ${H.pic}, ${H.max} ensemble`);
 await lancer({ depense: 0.93 }); assert.equal(H.job.statut, "erreur"); assert.ok(H.pic <= 1.38); assert.ok(H.app.brouillon.ecrans.some((e) => e.code), "ce qui est écrit est gardé");
 // Compteur illisible : la construction attend, elle n'appelle jamais l'IA sans compter

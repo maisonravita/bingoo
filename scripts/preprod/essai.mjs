@@ -118,4 +118,5 @@ if (STRIPE) {
     } finally { await api("DELETE", "test_helpers/test_clocks/" + horloge.id).catch(() => null); }
   });
 } else console.log("– Vrai Stripe : NON JOUÉ, secret STRIPE_TEST_KEY absent.");
-writeFileSync("preprod-rapport.json", JSON.stringify({ le: new Date().toISOString(), rapport, courriers: courriers.map(({ from, to, subject, text, html }) => ({ from, to, subject, text, html })) }, null, 1)); console.log(`\n${rapport.length - ko} preuves réussies, ${ko} en échec`); process.exit(ko ? 1 : 0);
+writeFileSync("preprod-rapport.json", JSON.stringify({ le: new Date().toISOString(), rapport, courriers: courriers.map(({ from, to, subject, text, html }) => ({ from, to, subject, text, html })) }, null, 1)); for (const c of courriers) console.log("COURRIER " + Buffer.from(JSON.stringify({ from: c.from, to: c.to, subject: c.subject, text: c.text, html: c.html, reply_to: c.reply_to })).toString("base64")); // adresses d'essai uniquement
+console.log(`\n${rapport.length - ko} preuves réussies, ${ko} en échec`); process.exit(ko ? 1 : 0);
