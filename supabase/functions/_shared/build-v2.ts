@@ -174,8 +174,6 @@ Types : hero, probleme, fonctions, etapes, avant_apres, cas_usage, journee, simu
 - atouts : 4 ; faq : 5, réponses vraies d'après la conception.
 
 ${PRINCIPES_VITRINE}`, echeance, 9000)),
-    // Le mode d'emploi est mis en cache pendant ce temps : les écrans, écrits ensemble, le lisent au dixième du prix
-    iaMessages({ system: SYSTEME, messages: [{ role: "user", content: "Prêt ?" }], max_tokens: 1 }, echeance).catch(() => null),
   ]);
   const rate = fins.find((f) => f.status === "rejected") as PromiseRejectedResult | undefined;
   if (rate) throw rate.reason;
@@ -317,8 +315,13 @@ export async function toursV2(jobId: string, wsId: string): Promise<{ fini?: boo
   if (!(app.brouillon ?? app.spec).metier) {
     const b = app.brouillon ?? app.spec, { data: d } = await admin.from("dossiers_projet").select("brouillon").eq("id", job.dossier_id).eq("workspace_id", wsId).maybeSingle();
     const pret = preparer(b, (d as any)?.brouillon?.conception);
+    // Les rôles ont pu changer (l'accueil réunit au lieu de gérer) : le plan suit, sinon l'écran serait écrit pour l'ancien
+    for (const [id, r] of Object.entries(pret.spec.qualite?.roles ?? {}) as [string, any][]) if (plan.ecrans?.[id]) { plan.ecrans[id].gere = r.gere ?? []; plan.ecrans[id].suit = r.suit ?? []; }
     for (const n of pret.neuves) for (const e of Object.values(plan.ecrans ?? {}) as any[]) if (e.gere?.includes(n.avec) && !e.gere.includes(n.col)) e.gere.push(n.col);
-    await admin.from("saas_apps").update({ brouillon: pret.spec }).eq("id", appId); noter({ outil: "metier", ok: true, familles: [...(pret.metier.periode ? ["reservations"] : []), ...Object.keys(pret.metier.familles)], ajouts: pret.ajouts, exemples_corriges: pret.corrige.length });
+    await admin.from("saas_apps").update({ brouillon: pret.spec }).eq("id", appId); noter({ outil: "metier", ok: true, familles: [...(pret.metier.periode ? ["reservations"] : []), ...Object.keys(pret.metier.familles)], ajouts: pret.ajouts, exemples_corriges: pret.corrige.length, regles: pret.metier.exigences?.length ?? 0, ...(pret.metier.regles_libres?.length ? { regles_non_tenues: pret.metier.regles_libres } : {}) });
+    // Mode d'emploi mis en cache seulement si l'IA écrit au moins deux écrans : Agencia l'avait payé 0,025 € pour rien, tous ses écrans venaient du kit
+    { const sp = pret.spec, un = Object.entries(plan.ecrans ?? {}).find(([, x]: any) => x.sur_mesure)?.[0], ecrits = sp.ecrans.filter((e: any) => !e.code && (e.id === un || !composerEcran(sp, e, plan.ecrans?.[e.id]))).length;
+      if (ecrits > 1) await pourProjet({ phase: "cache", cible: "ecrans" }, () => iaMessages({ system: SYSTEME, messages: [{ role: "user", content: "Prêt ?" }], max_tokens: 1 }, echeance)).catch(() => null); }
     app = await lire();
   }
   const spec = app.brouillon ?? app.spec;
