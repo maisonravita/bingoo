@@ -82,6 +82,13 @@ function cssDirection(spec) {
 .dir .u-titre,.dir main h1{font-family:var(--fh);font-size:clamp(1.6rem,1.3rem + 1vw,2.15rem);font-weight:${serif ? 500 : 700};line-height:1.15;letter-spacing:-.015em}
 .dir .u-stat-v{font-family:var(--fh);font-size:1.9rem;font-weight:${serif ? 500 : 700}}.dir .u-stat p.text-xs{font-size:.8125rem;white-space:normal}.dir .u-stat{align-items:center}
 .dir .u-card,.dir .u-stat,.dir main [class*="shadow-[0_1px"]{box-shadow:none}
+/* Les chiffres d'un tableau de bord suivent la charpente du métier : plus la même rangée de tuiles pour tous */
+:is(.cadre-registre,.cadre-bandeau,.cadre-console,.cadre-rail) .u-stat-i{display:none}
+.cadre-registre .u-stat{background:none!important;border:0;border-top:2px solid var(--ds-fg);border-radius:0!important;padding:12px 0 4px}.cadre-registre .u-stat-v{font-size:2.2rem}
+.cadre-registre .grid>.u-kpi{background:none!important;border:0;border-top:2px solid var(--ds-fg);border-radius:0!important;padding:12px 0 4px}.cadre-registre .grid>.u-kpi>span:first-child{display:none}
+.cadre-bandeau .u-stat{background:none!important;border:0;border-bottom:1px solid var(--ds-border);border-radius:0!important;padding:4px 0 16px}.cadre-bandeau .u-stat-v{font-size:2.5rem;color:var(--c)}
+.cadre-console .grid:has(>.u-stat){gap:0!important;border:1px solid var(--ds-border);border-radius:10px;overflow:hidden;background:#fff}.cadre-console .grid>.u-stat{border:0;border-radius:0!important;box-shadow:1px 0 0 var(--ds-border),0 1px 0 var(--ds-border)!important;padding:14px 18px}.cadre-console .u-stat-v{font-size:1.65rem}
+.cadre-rail .u-stat{background:color-mix(in srgb,var(--c) 7%,#fff)!important;border:0;padding:18px 20px}.cadre-rail .u-stat-v{font-size:2.3rem}.cadre-rail .grid>.u-stat:first-child{background:var(--c)!important;color:#fff}.cadre-rail .grid>.u-stat:first-child :is(p,span){color:#fff!important}
 .dir .u-stat-v,.sp .tabular-nums,.dir .u-kpi{font-variant-numeric:lining-nums tabular-nums}
 @media (max-width:640px){.dir main .grid:has(>.u-stat),.dir main .grid:has(>.u-kpi){grid-template-columns:1fr 1fr!important;gap:10px}.dir main .grid>:is(.u-stat,.u-kpi){padding:12px 14px}.dir main .grid>.u-stat .u-stat-i,.dir main .grid>.u-kpi>span:first-child{display:none}.dir main .grid>:is(.u-stat,.u-kpi):last-child:nth-child(odd){grid-column:1/-1}}
 .dir main [class~="opacity-60"],.dir main [class~="opacity-70"]{opacity:.88}.dir main :is([class*="bg-[var(--c)]"],[style*="var(--c)"]) [class*="opacity-"]{opacity:1}.dir main thead tr{color:var(--ds-mfg)}.dir aside nav button{min-height:40px}
@@ -448,7 +455,9 @@ const fmt = {
   num: (n) => n == null || isNaN(Number(n)) ? "—" : new Intl.NumberFormat("fr-FR").format(Number(n)),
   date: (s) => { if (!s) return "—"; const d = new Date(s); return isNaN(d) ? String(s) : d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }); },
   dateHeure: (s) => { if (!s) return "—"; const d = new Date(s); return isNaN(d) ? String(s) : d.toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); },
-  pct: (n) => n == null || isNaN(Number(n)) ? "—" : Math.round(Number(n)) + " %",
+  // Une part entre 0 et 1 (3 loués sur 8 = 0,375) se lit 38 %, pas 0 %
+  pct: (n) => n == null || isNaN(Number(n)) ? "—" : Math.round(Math.abs(Number(n)) < 1 ? Number(n) * 100 : Number(n)) + " %",
+  jour: (s) => { const d = new Date(s); return !s || isNaN(d) ? "—" : d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }); },
 };
 
 // ---------------------------------------------------------------- Icônes
@@ -503,7 +512,7 @@ ui.Empty = ({ texte = "Rien pour l'instant.", action }) => html\`<div data-vide=
 // Chargement : la forme de la page plutôt qu'une roue (Skeleton, shadcn/ui)
 ui.Loading = () => html\`<div role="status" aria-label="Chargement" class="space-y-4 motion-safe:animate-pulse"><div class="h-8 w-56 max-w-full rounded-lg bg-slate-200/70"/><div class="h-4 w-80 max-w-full rounded bg-slate-200/70"/><div class="h-40 rounded-2xl bg-slate-200/50"/></div>\`;
 ui.Tabs = ({ valeur, onChange, onglets = [] }) => html\`<div role="tablist" class="inline-flex flex-wrap rounded-[22px] bg-slate-100 p-1 text-sm">\${onglets.map((o) => { const [v, l] = Array.isArray(o) ? o : [o, o]; return html\`<button role="tab" aria-selected=\${valeur === v ? "true" : "false"} onClick=\${() => onChange?.(v)} class=\${cls("px-3.5 py-1.5 rounded-full font-medium transition", valeur === v ? "bg-[var(--c)] text-white shadow-sm" : "text-slate-600 hover:text-slate-900")}>\${l}</button>\`; })}</div>\`;
-ui.Bar = ({ donnees = [] }) => { const m = Math.max(1, ...donnees.map((d) => Number(d.valeur) || 0)); const vide = !donnees.some((d) => Number(d.valeur) > 0); return html\`<div data-vide=\${vide ? "1" : null} class="flex gap-2 h-44">\${donnees.map((d) => html\`<div class="flex-1 min-w-0 flex flex-col items-center gap-1"><div class="w-full flex-1 flex items-end"><div class=\${"w-full rounded-t-lg " + ((Number(d.valeur) || 0) === m && !vide ? "bg-[var(--c)]" : "bg-[var(--c)]/35")} style=\${"height:" + Math.max(2, (Number(d.valeur) || 0) / m * 100) + "%"} title=\${d.valeur}/></div><span class="text-[11px] text-slate-500 truncate max-w-full">\${d.label}</span></div>\`)}</div>\`; };
+ui.Bar = ({ donnees = [] }) => { const m = Math.max(1, ...donnees.map((d) => Number(d.valeur) || 0)); const vide = !donnees.some((d) => Number(d.valeur) > 0); return html\`<div data-vide=\${vide ? "1" : null} class="flex justify-around gap-2 h-44">\${donnees.map((d) => html\`<div class="flex-1 min-w-0 max-w-[140px] flex flex-col items-center gap-1"><div class="w-full flex-1 flex items-end"><div class=\${"w-full rounded-t-lg " + ((Number(d.valeur) || 0) === m && !vide ? "bg-[var(--c)]" : "bg-[var(--c)]/35")} style=\${"height:" + Math.max(2, (Number(d.valeur) || 0) / m * 100) + "%"} title=\${d.valeur}/></div><span class="text-[11px] text-slate-500 truncate max-w-full">\${d.label}</span></div>\`)}</div>\`; };
 ui.Fichier = ({ label, value, onChange, accept = "image/*,application/pdf" }) => {
   const [busy, setBusy] = useState(false);
   const choisir = async (e) => {
@@ -527,6 +536,7 @@ const joli = (v) => {
   if (typeof v === "boolean") return v ? "Oui" : "Non";
   if (typeof v === "number") return v.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
   if (typeof v !== "string") return "—";
+  if (/^0[1-9]\\d{8}$/.test(v)) return v.replace(/(\\d{2})(?=\\d)/g, "$1 ");
   if (/^\\d{4}-\\d{2}-\\d{2}$/.test(v)) return new Date(v + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
   if (/^\\d{4}-\\d{2}-\\d{2}T/.test(v)) return new Date(v).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   if (/^[a-z]+(_[a-z]+)+$|^[a-z]+$/.test(v) && v.length < 30) { const t = v.replace(/_/g, " ").replace(/ee\\b/g, "ée"); return t.charAt(0).toUpperCase() + t.slice(1); }
@@ -829,9 +839,11 @@ const GAB_TASTE = S.gabarit_app === "taste";
 // Cadre de l'espace connecté (23 déc. 2026) : la charpente change avec le métier, pas seulement la couleur. Absent : les SaaS d'avant gardent leur menu.
 const CADRE = S.direction?.id && ["registre", "rail", "bandeau", "console", "couverture"].includes(S.cadre) ? S.cadre : null, EN_HAUT = ["bandeau", "console", "couverture"].includes(CADRE);
 const MENU_FONCE = !GAB_TASTE && (STY.menu === "sombre" || STY.menu === "couleur");
-// Logo du SaaS : l'image choisie par le créateur, sinon l'initiale sur sa couleur
+// Logo du SaaS : l'image choisie par le créateur, sinon le signe dessiné pour son nom (posé en masque : aucun code ne peut s'y cacher), sinon l'initiale
+const SIGNE = S.signe ? 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 4 40 40">' + S.signe + "</svg>") + '") center/contain no-repeat' : "";
 const Logo = ({ taille = "w-8 h-8", clair = false }) => S.logo
   ? html\`<img src=\${S.logo} alt=\${S.nom} class=\${cls(taille, "rounded-xl object-contain", clair ? "bg-white p-0.5" : "")}/>\`
+  : S.signe ? html\`<span aria-hidden="true" class=\${cls(taille, "inline-block shrink-0", clair ? "text-white" : "text-[var(--c)]")} style=\${"background:currentColor;-webkit-mask:" + SIGNE + ";mask:" + SIGNE}></span>\`
   : html\`<span class=\${cls(taille, "rounded-xl grid place-items-center font-bold", clair ? "bg-white text-[var(--c)]" : "bg-[var(--c)] text-white", S.embleme && { carre: "!rounded-md", pilule: "!rounded-full" }[S.forme])}>\${S.embleme ? html\`<\${Icone} nom=\${S.embleme} class="h-[58%] w-[58%]"/>\` : (S.nom ?? "S")[0]}</span>\`;
 // Icône d'une fonctionnalité, devinée d'après ses mots
 const ICONE_MOTS = [["agenda", "planning|agenda|rendez|réserv|calend|créneau|séance"], ["graphique", "tableau de bord|statist|chiffre|analy|rapport|suivi"], ["contacts", "client|équipe|membre|contact|patient|élève|candidat"], ["mail", "e-mail|mail|relance|newsletter|notif"], ["fichier", "facture|devis|pdf|document|contrat|attestation"], ["panier", "paiement|vente|commande|boutique|encaiss|stripe"], ["message", "message|chat|avis|commentaire|support|réponse|assistant|question|conversation|échange|discussion"], ["reglages", "limite|règle|paramètr|contrôle|effac|supprim|confidenti|sécur|privé|accès|droit|légal"], ["horloge", "temps|heure|récurr|automati|rappel"], ["etoile", "avis|note|qualité|premium"], ["carte", "lien|page|site|en ligne|partag"], ["tag", "prix|tarif|prestation|catalogue|produit"]];

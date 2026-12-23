@@ -3,6 +3,8 @@
 // Aucun appel d'IA côté Bingoo! : l'IA du membre conçoit et écrit le code ; Bingoo! contrôle la syntaxe et l'identité, puis son robot vérifie.
 // deno-lint-ignore-file no-explicit-any
 // @ts-ignore module JS partagé
+// @ts-ignore module JS partagé (testé dans tests/signe.mjs)
+import { soignerCode } from "./direction-artistique.mjs";
 import { coupeAuMot } from "./methode-v2.mjs";
 import { alignerCode } from "./contrat-donnees.ts";
 import { admin, limitesDe, limiteMois } from "./core.ts";
@@ -97,7 +99,7 @@ const adresse = (slug: string) => `${SITE}/#/app/${slug}`;
 
 // Contrôle de tout code d'écran envoyé par l'IA du membre : forme, syntaxe, appels interdits, puis retrait de toute trace du produit d'origine
 async function codeControle(app: any, spec: any, brut: unknown, id: string) {
-  const code = String(brut ?? "").replace(/^```(?:js|javascript|jsx)?\s*|```\s*$/g, "").trim();
+  const code = soignerCode(String(brut ?? "").replace(/^```(?:js|javascript|jsx)?\s*|```\s*$/g, "").trim());
   if (code.length > 60000) throw new Error(`Écran ${id} trop long (60 000 caractères au plus) : découpe-le en plusieurs écrans ou factorise.`);
   if (!/function\s+Ecran\s*\(/.test(code)) throw new Error(`L'écran ${id} doit définir function Ecran(props) { … } (voir guide_construction).`);
   const err = erreurSyntaxe(code);

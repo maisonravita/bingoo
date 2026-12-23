@@ -8,6 +8,8 @@
 // @ts-ignore module JS partagé
 // @ts-ignore module JS partagé
 import { finPeriode } from "./stripe-evenements.mjs";
+// @ts-ignore module JS partagé (testé dans tests/signe.mjs)
+import { signeSur } from "./signe.mjs";
 import { JETON } from "./couverture.mjs";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.45.4";
 
@@ -342,6 +344,8 @@ export async function appFichier(admin: SupabaseClient, slug: string, quoi: stri
   const couleur = /^#[0-9a-f]{6}$/i.test(s.couleur ?? "") ? s.couleur : "#4F46E5";
   const base = `${Deno.env.get("SUPABASE_URL")}/functions/v1/t/app/${slug}`;
   if (quoi === "icone.svg") {
+    const dessin = signeSur(s.signe);
+    if (dessin) return { status: 200, type: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" color="#fff" fill="#fff"><rect width="512" height="512" rx="112" fill="${couleur}"/><g transform="translate(88 88) scale(7)">${dessin}</g></svg>` };
     return { status: 200, type: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="${couleur}"/><text x="256" y="340" font-family="Inter,Arial,sans-serif" font-size="280" font-weight="800" fill="#fff" text-anchor="middle">${echap(String(s.nom ?? "S").slice(0, 1).toUpperCase())}</text></svg>` };
   }
   // Badge « revenu vérifié par Bingoo! » à poser sur son site (seulement si le créateur affiche son SaaS dans le monde)

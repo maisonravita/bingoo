@@ -1,6 +1,7 @@
 // Direction artistique d'un SaaS, décidée AVANT la construction (22 déc. 2026). Avant : une couleur et la même coque blanche pour tous.
 // Chaque univers règle palette complète, polices, menu, formes, page de vente et ton. L'IA en choisit un parmi quatre adaptés au métier ;
 // Bingoo l'applique partout, sans qu'aucun écran ait à s'en occuper.
+import { signe } from "./signe.mjs";
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const hex = (a) => "#" + a.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
 export const melange = (a, b, t) => { const x = rgb(a), y = rgb(b); return hex(x.map((v, i) => v + (y[i] - v) * t)); };
@@ -52,7 +53,7 @@ export const CADRES = { cabinet: "registre", carnet: "registre", studio: "rail",
 /** Pose l'univers sur le SaaS : la coque, les composants et la page de vente en héritent. */
 export function appliquer(spec, { direction: d, couleur }) {
   const couleurs = palette(couleur, d.fond, d.encre);
-  return { ...spec, couleur: couleurs.primary, style: d.style, forme: d.forme, fond: "gris", direction: { id: d.id, nom: d.nom }, cadre: CADRES[d.id] ?? null,
+  return { ...spec, couleur: couleurs.primary, style: d.style, forme: d.forme, fond: "gris", direction: { id: d.id, nom: d.nom }, cadre: CADRES[d.id] ?? null, signe: signe(d.id, spec.nom),
     design: { mode: "light", couleurs, polices: { titres: d.titres, texte: d.texte } },
     ...(spec.page?.sections?.length ? { page: { ...spec.page, sections: spec.page.sections.map((s, i) => i === 0 ? { ...s, variante: d.hero } : s) } } : {}) };
 }
@@ -86,3 +87,7 @@ export function pageDepuis(spec) {
     ...(prives.length > 2 ? [{ type: "cas_usage", titre: "Dans votre espace", items: prives.slice(0, 6).map((e) => ({ titre: e.titre, texte: String(e.but).replace(/\.?$/, ".") })) }] : []),
     { type: "tarifs", titre: "Tarifs" }, ...(l(spec.faq).length ? [{ type: "faq", titre: "Vos questions" }] : []), { type: "cta", titre: "Essayez " + spec.nom, texte: spec.slogan && spec.slogan !== spec.pitch ? spec.pitch : "" }]) };
 }
+/** Petites fautes de finition que l'IA refait d'un écran à l'autre, corrigées sans la repayer : « 14 dé » (date coupée), « 1 leçon(s) ». */
+export const soignerCode = (code) => String(code ?? "")
+  .replace(/\bfmt\.date\(((?:[^()]|\([^()]*\))*)\)\.slice\(0, ?[5-7]\)/g, "fmt.jour($1)")
+  .replace(/\$\{([\w.?[\]]+)\}((?: [a-zà-ÿ]+(?:\(s\))?){1,3})/gi, (tout, n, mots) => mots.includes("(s)") ? "${" + n + "}" + mots.replace(/\(s\)/g, () => "${" + n + ' > 1 ? "s" : ""}') : tout);

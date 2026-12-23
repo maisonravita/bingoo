@@ -26,7 +26,7 @@ export function noteLivraison({ spec, contrat, resultats, mesures = null, revue 
   const detail = {
     fonctions: { "Parcours métier joués": [points(35, ...METIER), 35] },
     design: {
-      "Direction artistique et polices": [spec?.direction?.id && spec?.design?.polices ? 2 : 0, 2], "Logo ou emblème du métier": [spec?.logo || spec?.embleme ? 1 : 0, 1],
+      "Direction artistique et polices": [spec?.direction?.id && spec?.design?.polices ? 2 : 0, 2], "Logo ou emblème du métier": [spec?.logo || spec?.signe || spec?.embleme ? 1 : 0, 1],
       "Contrastes lisibles": [4 * part(vues, (v) => !v.contraste), 4], "Finition des écrans": [3 * part(controles, (q) => !q.bloquant.length && !q.finition.length), 3],
       "Revue visuelle": [visuelle == null ? 0 : visuelle / 10 * POIDS_VISUEL, POIDS_VISUEL] },
     experience: { "Téléphone": [7 * part(tel, propre), 7], "Ordinateur": [3 * part(ordi, propre), 3], "Boutons et champs nommés": [3 * part(vues, (v) => !v.sansNom), 3], "États vides utiles": [2 * part(prives, (e) => /\$\{(?:ui\.Empty|Vide|Gestion|ui\.Fiches|ui\.Table)\}|\bvide=/.test(e.code)), 2] },
