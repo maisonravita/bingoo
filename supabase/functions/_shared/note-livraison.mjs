@@ -1,12 +1,13 @@
 // Note de livraison (23 déc. 2026) : la même règle pour le robot, le serveur et les tests. Trois réponses séparées, jamais mélangées :
 // - technique (/100) : seulement ce que le robot a vraiment constaté. Un contrôle non vérifié ou simulé vaut zéro et s'affiche comme tel ;
-// - visuelle (/10) : un regard humain ou une seule revue par version. Il faut 8 ; en dessous, la note globale est plafonnée au design (6/10 → 60 au plus) ;
+// - visuelle (/10) : un regard humain ou une seule revue par version. 8 est l'objectif, 6 le minimum pour mettre en ligne ; sous 8, la note globale est plafonnée au design (6/10 → 60 au plus) ;
 // - statut : « refuse », « a_verifier » (peut être mis en ligne, mais une preuve réelle manque avant de vendre) ou « commercialisable ».
 import { refus as regardes, relierPromesses } from "./parcours.mjs";
 import { controlerEcran } from "./qualite-ecran.mjs";
 const liste = (x) => Array.isArray(x) ? x : [], part = (xs, f) => xs.length ? xs.reduce((t, x) => t + Number(f(x)), 0) / xs.length : 0, arrondi = (n) => Math.round(n * 10) / 10;
 export const SEUIL = 90;
 export const SEUIL_VISUEL = 8;
+export const PLANCHER_VISUEL = 6; // entre 6 et 8 : un défaut esthétique ne retient plus un SaaS qui marche, il est signalé et le SaaS n'est jamais dit « commercialisable »
 export const BAREME = { fonctions: 35, design: 25, experience: 15, securite: 15, commercial: 10 };
 const POIDS_VISUEL = 15; // des 25 points de design ; les 10 autres sont mesurés
 const METIER = ["creer", "changer", "regler", "recevoir", "lien", "metier", "email", "reconnexion"];
@@ -37,9 +38,9 @@ export function noteLivraison({ spec, contrat, resultats, mesures = null, revue 
   const technique = arrondi((somme - detail.design["Revue visuelle"][0]) / (100 - POIDS_VISUEL) * 100);
   // Sans revue, pas de note globale ; sous le seuil visuel, elle ne dépasse jamais ce que vaut le design
   const total = visuelle == null ? null : arrondi(visuelle < SEUIL_VISUEL ? Math.min(somme, visuelle * 10) : somme);
-  const bloquants = [...C.filter((p) => p.essentiel && !["reussi", "simule"].includes(etat(p))).map((p) => p.titre + (etat(p) === "non_verifie" ? " (non vérifié)" : "")), ...liste(mesures?.erreursJs).map((e) => "Erreur dans la page : " + e), ...regardes(spec), ...(revue?.bloquant ? ["Revue visuelle : " + revue.bloquant] : []), ...(visuelle != null && visuelle < SEUIL_VISUEL ? [`Design insuffisant : ${String(visuelle).replace(".", ",")}/10, il en faut ${SEUIL_VISUEL}`] : [])];
+  const bloquants = [...C.filter((p) => p.essentiel && !["reussi", "simule"].includes(etat(p))).map((p) => p.titre + (etat(p) === "non_verifie" ? " (non vérifié)" : "")), ...liste(mesures?.erreursJs).map((e) => "Erreur dans la page : " + e), ...regardes(spec), ...(revue?.bloquant ? ["Revue visuelle : " + revue.bloquant] : []), ...(visuelle != null && visuelle < PLANCHER_VISUEL ? [`Design insuffisant : ${String(visuelle).replace(".", ",")}/10, il en faut ${PLANCHER_VISUEL}`] : [])];
   const a_verifier = C.filter((p) => ["simule", "non_verifie"].includes(etat(p))).map((p) => ({ id: p.id, titre: p.titre, etat: etat(p) }));
-  const livrable = visuelle != null && total >= SEUIL && !bloquants.length;
-  return { technique, visuelle, total, statut: bloquants.length || (total != null && total < SEUIL) ? "refuse" : !livrable || a_verifier.length ? "a_verifier" : "commercialisable", parties, a_verifier, compte: C.reduce((t, p) => ({ ...t, [etat(p)]: (t[etat(p)] ?? 0) + 1 }), {}),
+  const assez = visuelle != null && (total >= SEUIL || (visuelle < SEUIL_VISUEL && technique >= SEUIL)), livrable = assez && !bloquants.length;
+  return { technique, visuelle, total, statut: bloquants.length || (total != null && !assez) ? "refuse" : !livrable || a_verifier.length || visuelle < SEUIL_VISUEL ? "a_verifier" : "commercialisable", parties, a_verifier, compte: C.reduce((t, p) => ({ ...t, [etat(p)]: (t[etat(p)] ?? 0) + 1 }), {}),
     detail: Object.fromEntries(Object.entries(detail).map(([k, d]) => [k, Object.fromEntries(Object.entries(d).map(([n, [v, m]]) => [n, [arrondi(v), m]]))])), bloquants, revue_faite: visuelle != null, livrable };
 }
