@@ -1,6 +1,6 @@
 import { LANGUES, langueActuelle, choisirLangue } from "../lib/langue";
-import { OFFRES } from "../lib/formules.js";
 import { commencer, memoriserMingoo } from "../lib/invite";
+import { preparerInscriptionV1, VERS_INSCRIPTION_V1 } from "../lib/entreeV7";
 import { useEffect, useRef, useState } from "react";
 import { NOM_MASCOTTE } from "../lib/mascotte";
 import { createPortal } from "react-dom";
@@ -62,9 +62,9 @@ const FAQ = [
   ["Je ne sais pas coder, ça marche quand même ?", "Oui. Tu décris ton idée en une phrase (ou tu colles l'adresse d'un site qui te plaît), et Bingoo! construit tout. Pour un logiciel : les écrans, les comptes de tes clients, les paiements avec ton Stripe, la page de présentation. Pour un site : tes textes, tes pages, tes photos, ton formulaire ou la prise de rendez-vous. Tu n'écris pas une ligne de code."],
   ["Qu'est-ce que Bingoo! peut construire ?", "Cinq choses. Un site web pour ton activité, avec ses pages et son formulaire. Une vidéo en motion design pour le présenter. Un logiciel en ligne (SaaS) avec ses comptes clients et ses abonnements. Une app web qu'on ouvre et qu'on utilise tout de suite, sans compte (simulateur, calculateur de devis, convertisseur). Un blog, avec ses articles. Tout marche aussi sur téléphone, dans le navigateur. Bingoo! ne crée pas de jeux ni d'applis à publier sur l'App Store ou Google Play. Si une partie de ton idée ne peut pas marcher telle quelle, Bingoo! te le dit avant de construire et propose une autre façon de faire."],
   ["Que se passe-t-il après mon idée ?", "Mingoo comprend le bon format, prend les décisions raisonnables et lance la construction. Tu arrives ensuite dans le Studio pour modifier à la main ou simplement lui demander des changements. S'il manque une information réellement indispensable, Mingoo te la demande."],
-  ["Combien ça coûte ?", "Gratuit : un site à partir d'un modèle, que tu modifies toi-même (avec le badge Bingoo!). Pour que Bingoo! construise et modifie pour toi, quatre offres sans engagement (prix TTC, au mois) : Student Entrepreneur à 9,99 € avec l'e-mail de ton école (1 projet en ligne, 30 modifications et 5 vidéos), Entrepreneur à 19,99 € (jusqu'à 3 projets, ton nom de domaine, sans badge Bingoo!, 60 modifications et 10 vidéos), Business à 39,99 € (5 projets, 3 membres) et Max à 99,99 € (15 projets, 10 membres). Tes clients te paient directement sur ton Stripe : Bingoo! ne prend rien sur tes ventes."],
+  ["Puis-je choisir mon présentateur IA ?", "Pour les vidéos UGC de lancement d'un SaaS, tu peux sélectionner un avatar parmi les présentateurs disponibles, ou laisser Bingoo choisir."],
   ["Comment savoir où en est la construction ?", "Bingoo! affiche l'étape réellement en cours : construction, vérification ou correction. Dès que le projet est prêt, le Studio s'ouvre et tu peux tout modifier avec Mingoo ou directement dans la page."],
-  ["« Un site qui te plaît » : c'est légal ?", "Bingoo! reprend l'ambiance d'un site (ses couleurs, ses polices, l'organisation de ses pages), qui ne se protègent pas. Il ne reprend jamais ses textes, ses images, son nom ni son logo : ta version porte ton nom, ton logo et tes propres textes."],
+  ["Puis-je m'inspirer d'un business existant ?", "Oui, tu peux partir d'une idée ou d'un marché existant et développer ton propre produit, avec ta marque, tes textes et tes visuels. L'objectif est de créer une version originale, adaptée à ton public."],
   ["Mon projet est à moi ?", "Oui. Il est à ton nom (et sur ton propre nom de domaine avec l'abonnement Pro), et l'argent de tes clients arrive sur ton compte Stripe. Tu peux télécharger son code à tout moment, ou l'envoyer sur ton dépôt GitHub."],
   ["Bingoo! garantit que ça va marcher ?", "Non, et personne ne peut le garantir. Bingoo! construit un produit qui fonctionne et t'aide ensuite à trouver tes premiers clients ; le reste dépend du marché et de ce que tu fais chaque jour."],
   ["Et si j'arrête mon abonnement ?", "Tu arrêtes quand tu veux. Ton projet est hébergé par Bingoo! tant que tu es abonné : avant d'arrêter, tu télécharges son code (ou tu l'envoies sur ton dépôt GitHub) pour l'héberger ailleurs, et Bingoo! te prévient avant toute mise hors ligne."],
@@ -641,33 +641,7 @@ function useVisiteComptee() {
 }
 /** Tarifs de l'accueil (30 nov. 2026) : le thème de la page Abonnement (noir profond, ruban de lumière, cartes en verre),
  * posé sur le ciel ; bascule mois / année ; chaque carte mène au champ d'idée */
-function TarifsVerre({ versIdee }) {
-  // 13 déc. 2026 : les offres viennent de src/lib/formules.js (Free, Student, Entrepreneur, Business, Max), au mois, TTC.
-  // L'ancienne grille (Essentiel 14,99 € / Pro 39,99 €, HT, à l'année) n'est plus vendue.
-  const VERRE = "relative flex flex-col overflow-hidden rounded-[30px] border border-white/15 bg-[linear-gradient(160deg,rgba(255,255,255,.08),rgba(255,255,255,.015))] p-6 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,.12)]";
-  const LUEUR = "border-[#BFE3FF]/60 shadow-[0_0_0_1px_rgba(160,210,255,.25),0_0_42px_rgba(90,170,255,.35),inset_0_0_36px_rgba(140,200,255,.18)]";
-  return (
-    <div className="relative isolate mt-12 overflow-hidden rounded-[36px] bg-[#030303] px-5 pb-10 pt-24 text-white shadow-[0_50px_100px_-50px_rgba(11,27,51,.8)] sm:px-10 sm:pt-32">
-      <img src="/accueil/tarifs-ruban.jpg" alt="" aria-hidden="true" className="pointer-events-none absolute -right-[20%] top-0 -z-10 w-[125%] max-w-none select-none opacity-90 sm:-right-[6%] sm:w-[92%]" style={{ maskImage: "radial-gradient(75% 70% at 55% 45%, #000 55%, transparent 100%)", WebkitMaskImage: "radial-gradient(75% 70% at 55% 45%, #000 55%, transparent 100%)" }} loading="lazy" />
-      <p aria-hidden="true" className="pointer-events-none absolute left-1/2 top-[10px] -z-10 -translate-x-1/2 select-none whitespace-nowrap text-[110px] font-bold leading-none tracking-[-.06em] text-transparent sm:top-[-6px] sm:text-[210px]" style={{ backgroundImage: "linear-gradient(180deg,rgba(60,120,255,.55),rgba(40,90,200,.06))", WebkitBackgroundClip: "text", backgroundClip: "text" }}>Tarifs</p>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-        {OFFRES.map((o) => (
-          <div key={o.key} className={cx(VERRE, o.vedette && LUEUR)}>
-            <p className="text-[22px] font-normal leading-tight tracking-[-.02em]">{o.court ?? o.nom}</p>
-            {o.vedette && <p className="mt-1 text-[12.5px] font-semibold text-[#BFE3FF]">Recommandé</p>}
-            <p className="mt-3 flex flex-wrap items-baseline gap-x-1.5 whitespace-nowrap"><span className="text-[40px] font-medium leading-none tracking-[-.05em] tnum">{o.prix}</span>{o.key !== "essai" && <span className="text-[17px] text-white/55">/mois</span>}</p>
-            <p className="mt-2 min-h-[36px] text-[13px] text-white/50">{o.key === "essai" ? o.sous : o.note ?? "TTC, sans engagement"}</p>
-            <ul className="mt-4 flex-1 space-y-3">{o.points.map((x) => <li key={x} className="flex items-start gap-2.5 text-[14px] leading-snug text-white/85"><span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white/[.12]"><Check className="h-3 w-3 text-white" /></span>{x}</li>)}</ul>
-            <button onClick={versIdee} className="mt-6 w-full rounded-full bg-white px-5 py-3 text-[15px] font-medium text-black transition hover:bg-white/85">{o.key === "essai" ? "Commencer gratuitement" : `Choisir ${o.court ?? o.nom}`}</button>
-          </div>))}
-      </div>
-      <p className="mt-6 text-[13.5px] text-white/55">Prix TTC, au mois, sans engagement. Tes clients te paient directement sur ton Stripe : Bingoo! ne prend rien sur tes ventes.</p>
-    </div>
-  );
-}
 
-
-/** Le film « Lancement » fait par Bingoo! (une idée tapée qui devient un site en ligne), en lecture automatique et en grand */
 function VideoMotion({ versVideo }) {
   const ref = useRef(null);
   useLectureAuto(ref);
@@ -765,6 +739,50 @@ function StudioVideos({ nav }) {
   );
 }
 
+
+const QUESTIONS_APERCU = [
+  { title: "Comment veux-tu lancer ton business ?", items: ["M'inspirer d'un business existant", "Partir de ma propre idée", "Découvrir des opportunités"] },
+  { title: "Dans quel domaine veux-tu te lancer ?", items: ["Marketing et création", "Commerce et services", "Productivité et gestion", "Je ne sais pas encore"] },
+  { title: "Combien aimerais-tu générer chaque mois ?", items: ["1 000 €", "5 000 €", "10 000 €", "20 000 € et plus"] },
+];
+function QuestionnaireAccueil({ onStart }) {
+  const [answers, setAnswers] = useState([]);
+  const step = answers.length;
+  const question = QUESTIONS_APERCU[step];
+  return <div className="relative overflow-hidden rounded-[30px] bg-[#0A1B38] p-5 text-white shadow-[0_35px_80px_-40px_rgba(9,35,86,.65)] sm:p-9" style={{backgroundImage:"radial-gradient(ellipse at 100% 100%,#175C9C 0%,transparent 65%)"}}>
+    <div className="flex items-center justify-between gap-3"><span className="flex items-center gap-2 text-sm font-medium"><img src={mascotte} alt="" className="h-7 w-auto"/> Aperçu du questionnaire</span><span className="text-sm text-white/65">{Math.min(step+1, 3)}/3</span></div>
+    <div className="mt-5 flex gap-1.5" aria-hidden="true">{QUESTIONS_APERCU.map((_,i)=><span key={i} className={cx("h-1 flex-1 rounded-full", i<=step ? "bg-[#9FC9FF]" : "bg-white/15")}/>)}</div>
+    <div className="mt-8 min-h-[310px]" aria-live="polite">
+      {question ? <><h3 className="max-w-[440px] text-[24px] sm:text-[30px] font-semibold leading-tight tracking-tight">{question.title}</h3><div className="mt-6 grid gap-2.5">{question.items.map((item)=><button key={item} type="button" onClick={()=>setAnswers(prev=>[...prev,item])} className="group flex items-center justify-between gap-3 rounded-xl border border-white/15 bg-white/[.07] px-4 py-3.5 text-left text-[15px] font-medium transition hover:border-[#9FC9FF] hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#9FC9FF]">{item}<Arrow className="h-4 w-4 shrink-0 text-[#9FC9FF] transition group-hover:translate-x-1"/></button>)}</div></> : <><h3 className="text-[30px] font-semibold leading-tight tracking-tight">À toi de jouer.</h3><p className="mt-3 text-white/75">Tes choix donnent un point de départ. Dans le vrai questionnaire, Bingoo affine les suggestions selon tes réponses.</p><ul className="mt-6 grid gap-2">{answers.map((answer,i)=><li key={i} className="flex items-center gap-2 rounded-xl bg-white/[.08] px-4 py-3"><Check className="h-4 w-4 shrink-0 text-[#D9F96B]"/>{answer}</li>)}</ul><button onClick={onStart} className="mt-5 inline-flex items-center gap-2 rounded-full bg-[#D9F96B] px-5 py-3 font-semibold text-[#0B1B33]">Commencer mon questionnaire <Arrow/></button></>}
+    </div>
+    <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-4"><button type="button" disabled={!step} onClick={()=>setAnswers(prev=>prev.slice(0,-1))} className="text-sm text-white/80 hover:text-white disabled:invisible">← Retour</button><button type="button" onClick={()=>setAnswers([])} className="text-sm text-white/65 hover:text-white">Recommencer</button></div>
+  </div>;
+}
+const ETAPES_ACCUEIL = [
+  { title: "Trouve ton idée", desc: "Pars de ton idée ou découvre des business existants pour t'en inspirer. Bingoo t'aide à trouver une direction adaptée à tes objectifs.", img:"/accueil/decouvrir.jpg", alt:"Écran de découverte des opportunités Bingoo" },
+  { title: "Construis ton produit", desc: "Bingoo crée ton site ou ton SaaS à partir de ton projet. Suis sa construction, découvre les écrans et ajuste le résultat avec Mingoo.", img:"/accueil/construit-fini-v2.jpg", alt:"Aperçu d'un projet construit par Bingoo" },
+  { title: "Prépare ton lancement", desc: "Prépare ta présentation, tes contenus et tes vidéos de lancement. Tu peux choisir un avatar IA pour présenter ton SaaS.", img:"/accueil/atelier-v4.jpg", alt:"Aperçu de l'atelier Bingoo" },
+  { title: "Développe ton business", desc: "Partage ton produit, trouve tes premiers clients et suis les résultats pour améliorer ton offre au fil du temps.", img:"/accueil/clients-v3.jpg", alt:"Écran de suivi des clients dans Bingoo" },
+];
+function FonctionnementAccueil() {
+  const [active,setActive] = useState(0);
+  const selected = ETAPES_ACCUEIL[active];
+  return <div className="mt-10 grid gap-4 lg:grid-cols-[minmax(0,.8fr)_minmax(0,1.35fr)]">
+    <div className="grid gap-2.5" aria-label="Étapes de fonctionnement">{ETAPES_ACCUEIL.map((item,i)=><button type="button" key={item.title} onClick={()=>setActive(i)} aria-pressed={i===active} className={cx("flex items-start gap-4 rounded-[18px] border p-5 text-left transition", active===i?"border-[#1765E8]/30 bg-white shadow-sm":"border-transparent bg-white/45 hover:bg-white/80")}><span className={cx("grid h-10 w-10 shrink-0 place-items-center rounded-xl text-sm font-semibold",active===i?"bg-[#1765E8] text-white":"bg-[#E3ECF9] text-[#315D98]")}>{i+1}</span><span><span className="block text-[19px] font-semibold tracking-tight text-ink">{item.title}</span><span className="mt-1.5 block text-[14.5px] leading-relaxed text-ink-soft">{item.desc}</span></span></button>)}</div>
+    <figure className="flex min-w-0 flex-col justify-center overflow-hidden rounded-[24px] border border-white/70 bg-[#DDEBFA] p-3 sm:p-5"><div className="overflow-hidden rounded-[15px] bg-white shadow-[0_20px_40px_-25px_rgba(11,27,51,.6)]"><img key={selected.img} src={selected.img} alt={selected.alt} loading="lazy" className="block w-full"/></div><figcaption className="mt-3 px-1 text-[13px] text-ink-soft">{selected.alt}</figcaption></figure>
+  </div>;
+}
+function UgcAccueil() {
+  return <div className="mt-10 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+    <div className="flex flex-col justify-center gap-3 rounded-[26px] border border-white/80 bg-white/70 p-5 sm:p-8">
+      {[["Choisis ton présentateur", "Sélectionne l'avatar IA qui correspond à l'univers de ton SaaS, ou laisse Bingoo choisir."],["Un script pour ton produit", "Bingoo prépare un texte qui explique ce que ton produit apporte à ses futurs clients."],["Montre le vrai résultat", "La vidéo associe le présentateur aux écrans de ton propre SaaS pour expliquer son utilisation."]].map(([title,desc],i)=><div key={title} className="flex gap-4 rounded-[16px] border border-[#0B1B33]/[.07] bg-white p-4"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#E4EEFF] text-[#1765E8]">{[ICONES.oeil, ICONES.pub, ICONES.verifie][i]}</span><div><h3 className="text-[17px] font-semibold text-ink">{title}</h3><p className="mt-1 text-[14.5px] leading-relaxed text-ink-soft">{desc}</p></div></div>)}
+    </div>
+    <div className="relative flex min-h-[390px] items-center justify-center overflow-hidden rounded-[26px] bg-[#081A35] p-6 text-white sm:p-10" style={{backgroundImage:"radial-gradient(ellipse at 100% 80%,#1F5E9F 0%,transparent 68%)"}}>
+      <div className="relative w-full max-w-[410px]"><p className="mb-4 text-sm font-medium text-[#AAC9F0]">Exemple de préparation vidéo</p><div className="rounded-2xl border border-white/15 bg-white/10 p-4"><div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-full bg-[#D9F96B] text-[#0B1B33]">{ICONES.pub}</span><div><p className="font-semibold">Script de lancement</p><p className="text-sm text-white/60">Accroche · démonstration · action</p></div></div><div className="mt-4 rounded-xl bg-[#0B1B33]/70 p-4 text-[15px] leading-relaxed text-white/90">« Voici comment tu peux simplifier ton quotidien avec ton nouveau logiciel. Je te montre. »</div><div className="mt-4 overflow-hidden rounded-xl border border-white/15"><img src="/accueil/construit-fini-v2.jpg" alt="Exemple de produit construit, à intégrer à une vidéo" loading="lazy" className="block w-full"/></div><p className="mt-3 text-xs text-white/65">Storyboard illustratif, pas une vidéo générée.</p></div></div>
+    </div>
+  </div>;
+}
+
 export default function Landing() {
   const nav = useNavigate();
   useVisiteComptee();
@@ -773,10 +791,11 @@ export default function Landing() {
   // Déjà connecté (vrai compte) : « Mon espace » au lieu de « Se connecter »
   const [connecte, setConnecte] = useState(false);
   useEffect(() => { supabase.auth.getSession().then(({ data }) => setConnecte(!!data.session && !data.session.user?.is_anonymous)).catch(() => {}); }, []);
+  const versQuestionnaire = () => { if (connecte) { nav("/explorer/projets"); return; } let destination = VERS_INSCRIPTION_V1; try { destination = preparerInscriptionV1(localStorage); } catch {} nav(destination); };
   const nb = useNbSaas();
   const [defile, setDefile] = useState(false);
   useEffect(() => { const f = () => setDefile(window.scrollY > 8); f(); window.addEventListener("scroll", f, { passive: true }); return () => window.removeEventListener("scroll", f); }, []);
-  const versIdee = () => { window.scrollTo({ top: 0, behavior: "smooth" }); setTimeout(() => document.getElementById("idee")?.focus(), 500); };
+
   // Un titre de section : numéro, rubrique, grand titre, chapeau. Toujours aligné à gauche, même rythme partout.
   const Tete = ({ n, rub, titre, children }) => (
     <header className="max-w-[860px]">
@@ -800,14 +819,17 @@ export default function Landing() {
       <header className={cx("fixed inset-x-0 top-0 z-30 px-3 sm:px-6 pt-3 transition-colors", defile && "pt-2")}>
         <div className={cx("mx-auto flex h-[58px] max-w-[1240px] items-center justify-between gap-3 rounded-full pl-5 pr-2 text-white transition-all", defile ? "bg-[#0B3F8F]/90 backdrop-blur shadow-[0_18px_40px_-20px_rgba(0,20,60,.6)]" : "bg-transparent")}>
           <button onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} aria-label="Bingoo!, haut de page" className="shrink-0"><img src={mascotte} alt="Bingoo!" className="h-8 w-auto select-none" draggable={false} /></button>
-          <nav aria-label="Navigation principale" className="ciel-mono hidden lg:flex items-center gap-1 text-[11.5px] tracking-[.12em] uppercase whitespace-nowrap">
-            {[["Réalisations", "/realisations"]].map(([t, id]) => <a key={id} href={`#${id}`} onClick={id === "prix" ? scrollTo("prix") : (e) => { e.preventDefault(); nav(id); }} className="rounded-full px-3.5 py-2 text-white/90 hover:bg-white/15 hover:text-white transition">{t}</a>)}
+          <nav aria-label="Navigation principale" className="ciel-mono hidden xl:flex items-center gap-1 text-[11.5px] tracking-[.12em] uppercase whitespace-nowrap">
+            {[["Réalisations", "/realisations"]].map(([t, id]) => <a key={id} href={`#${id}`} onClick={(e) => { e.preventDefault(); nav(id); }} className="rounded-full px-3.5 py-2 text-white/90 hover:bg-white/15 hover:text-white transition">{t}</a>)}
             <div className="group relative">
               <button type="button" aria-haspopup="true" className="flex items-center gap-1.5 rounded-full px-3.5 py-2 uppercase tracking-[.12em] text-white/90 hover:bg-white/15 hover:text-white transition">Comparer<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden><path d="m6 9 6 6 6-6" /></svg></button>
               <div className="invisible absolute left-0 top-full pt-2 opacity-0 transition group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
                 <div className="w-56 rounded-2xl border border-white/10 bg-[#0B3F8F] p-1.5 shadow-2xl normal-case tracking-normal">{COMPARER.map(([t, href]) => <a key={href} href={href} className="block rounded-xl px-3 py-2.5 text-[14px] text-white/85 hover:bg-white/10 hover:text-white" style={JK}>{t}</a>)}</div>
               </div>
             </div>
+            <a href="#questionnaire" onClick={scrollTo("questionnaire")} className="rounded-full px-3 py-2 text-white/90 hover:bg-white/15 hover:text-white transition">Questionnaire</a>
+            <a href="#fonctionnement" onClick={scrollTo("fonctionnement")} className="rounded-full px-3 py-2 text-white/90 hover:bg-white/15 hover:text-white transition">Comment ça marche</a>
+            <a href="#ugc" onClick={scrollTo("ugc")} className="rounded-full px-3 py-2 text-white/90 hover:bg-white/15 hover:text-white transition">UGC IA</a>
             <a href="#faq" onClick={scrollTo("faq")} className="rounded-full px-3.5 py-2 text-white/90 hover:bg-white/15 hover:text-white transition">FAQ</a>
           </nav>
           <div className="ciel-mono flex items-center gap-1.5 sm:gap-2 text-[11.5px] tracking-[.12em] uppercase whitespace-nowrap">
@@ -871,80 +893,22 @@ export default function Landing() {
         </div>
 
         <div className="mx-auto max-w-[1200px]">
-          {/* De la phrase au site : une vraie demande et le vrai site obtenu (capture réelle, 1er déc. 2026) */}
-          <section id="phrase" className={SECTION}>
-            <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)] lg:gap-16">
-              <div>
-                <Tete rub="De la phrase au site" titre="Tu écris une phrase. Tu reçois ton site." />
-                <blockquote className="mt-8 border-l-2 border-ink pl-5 text-[19px] sm:text-[21px] leading-[1.45] tracking-[-.01em] text-ink">« Mon atelier d'architecture et d'intérieur : maisons contemporaines et rénovations. Je veux montrer mes projets et recevoir des demandes de rendez-vous. »</blockquote>
-                <p className="mt-6 text-[16px] leading-relaxed text-ink-soft">Bingoo! part d'un modèle dessiné pour ton métier, comme « Ligne » ici, et le remplit avec tes textes, tes projets, tes prix et tes horaires. Puis il le met en ligne.</p>
-                <button onClick={versIdee} className="ciel-mono mt-8 inline-flex items-center gap-3 rounded-full bg-[#0B1B33] py-1.5 pl-5 pr-1.5 text-[11.5px] uppercase tracking-[.14em] text-white hover:bg-[#13294a]">Écrire ma phrase<span className="grid h-9 w-9 place-items-center rounded-full bg-[#D9F96B] text-[#0B1B33]"><Arrow /></span></button>
-              </div>
-              <Capture src="/accueil/phrase-site.jpg" tel="/accueil/phrase-site-tel.jpg" alt="Ligne, un site d'atelier d'architecture fait par Bingoo! : « Une architecture qui élève le quotidien », une maison en béton et bois avec un olivier." legende="« Ligne », un des modèles de Bingoo!, en ligne." />
+          <section id="questionnaire" className={SECTION}>
+            <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,.85fr)_minmax(0,1.15fr)] lg:gap-16">
+              <div><Tete rub="Ton point de départ" titre="Quelques questions. Une direction claire.">Tu n'as pas besoin d'avoir déjà tout décidé. Dis-nous ce qui t'intéresse et où tu veux aller : Bingoo t'aide à trouver le projet qui te correspond.</Tete>
+                <ul className="mt-7 grid gap-3 text-[16px] text-ink-soft">{["Ton idée ou une source d'inspiration","Ton marché et tes ambitions","Des suggestions adaptées à ton profil"].map(item=><li key={item} className="flex items-center gap-3"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#D9F96B] text-[#0B1B33]"><Check/></span>{item}</li>)}</ul>
+                <button onClick={versQuestionnaire} className="mt-8 inline-flex items-center gap-3 rounded-full bg-[#0B1B33] py-1.5 pl-5 pr-1.5 text-[14px] font-semibold text-white hover:bg-[#13294a]">Commencer le questionnaire<span className="grid h-9 w-9 place-items-center rounded-full bg-[#D9F96B] text-[#0B1B33]"><Arrow/></span></button>
+              </div><QuestionnaireAccueil onStart={versQuestionnaire}/>
             </div>
           </section>
-
-          {/* Ton site, et sa vidéo (1er déc. 2026, demande de Jean : une partie qui parle aussi du motion design) */}
-          <section id="recois" className={SECTION}>
-            <Tete rub="Ce que tu reçois" titre="Ton site. Et sa vidéo." />
-            <div className="mt-12 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
-              <div className="flex flex-col rounded-[22px] bg-white/75 p-7 sm:p-10 backdrop-blur-sm shadow-[0_24px_50px_-40px_rgba(11,27,51,.5)]">
-                <p className="ciel-mono text-[11px] uppercase tracking-[.16em] text-ink-faint">Le site</p>
-                <p className="mt-4 text-[28px] sm:text-[34px] font-medium leading-[1.1] tracking-[-.035em] text-ink">Un vrai site, pas une page de démo.</p>
-                <ul className="mt-8 grid gap-0 text-[16px] text-ink-soft">
-                  {[["Plusieurs pages", "l'accueil, tes prestations, tes infos pratiques"], ["Rendez-vous et plan", "tes clients choisissent leur jour et trouvent ton adresse"], ["Vérifié chaque jour", "Bingoo! l'ouvre comme un client et corrige ce qui ne va pas"], ["À ton nom", "tes couleurs et, si tu en as un, ton nom de domaine"]].map(([t, d]) => (
-                    <li key={t} className="border-t border-ink/10 py-4"><b className="font-medium text-ink">{t}</b> : {d}</li>
-                  ))}
-                </ul>
-              </div>
-              <div className="flex flex-col overflow-hidden rounded-[22px] bg-[#0B1B33] p-7 sm:p-10 text-white shadow-[0_24px_50px_-30px_rgba(11,27,51,.7)]">
-                <p className="ciel-mono text-[11px] uppercase tracking-[.16em] text-white/55">La vidéo motion design</p>
-                <p className="mt-4 text-[28px] sm:text-[34px] font-medium leading-[1.1] tracking-[-.035em]">Ton site devient une pub animée.</p>
-                <p className="mt-4 max-w-[520px] text-[16px] leading-relaxed text-white/75">Une vidéo de 20 à 30 secondes faite à partir de ton site, à tes couleurs, prête pour TikTok, Reels et ta page d'accueil.</p>
-                <button onClick={() => nav("/explorer/motion")} className="mt-7 block overflow-hidden rounded-[16px] text-left ring-1 ring-white/10" aria-label="Créer une vidéo dans ce style">
-                  <video src="/videos/paysage/atelio.mp4" poster="/videos/paysage/atelio.jpg" autoPlay muted loop playsInline preload="metadata" className="block aspect-video w-full object-cover" aria-label="Vidéo Atelio, assistant IA pour salons, style Lueur, faite par Bingoo!" />
-                </button>
-                <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
-                  <p className="text-[13.5px] text-white/60">Atelio · réservation en ligne pour salons · style Lueur</p>
-                  <button onClick={() => nav("/explorer/motion")} className="ciel-mono inline-flex items-center gap-3 rounded-full bg-white py-1.5 pl-5 pr-1.5 text-[11.5px] uppercase tracking-[.14em] text-[#0B1B33] hover:bg-white/90">Créer ma vidéo<span className="grid h-9 w-9 place-items-center rounded-full bg-[#D9F96B] text-[#0B1B33]"><Arrow /></span></button>
-                </div>
-              </div>
-            </div>
+          <section id="fonctionnement" className={SECTION}>
+            <Tete rub="Comment ça marche" titre="De ton idée à ton premier client.">Bingoo t'accompagne de la découverte d'une opportunité à la création de ton produit, puis à son lancement. Sans avoir à coder.</Tete>
+            <FonctionnementAccueil/>
           </section>
-
-          {/* Mingoo (7 déc. 2026, Jean : « demande ce que tu veux, Mingoo le réalise, avec de vraies images de Mingoo en action ») :
-              vraies captures du robot dans l'atelier, le 7 déc. ; le mot « IA » n'apparaît pas */}
-          <section id="atelier" className={SECTION}>
-            <div className="grid items-start gap-12 lg:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)] lg:gap-16">
-              <div>
-                <Tete rub={`Rencontre ${NOM_MASCOTTE}`} titre={`Demande ce que tu veux, ${NOM_MASCOTTE} le réalise.`}>{NOM_MASCOTTE}, c'est le renard de Bingoo!. Il construit ton site, puis le modifie à ta place : tu écris ce que tu veux changer, en une phrase, il te propose, tu choisis, et tu vois le résultat tout de suite. Chaque changement est vérifié avant d'être publié : tes clients ne voient jamais une version cassée.</Tete>
-                <ul className="mt-8 grid gap-0 text-[15.5px] text-ink-soft">
-                  {ATELIER_GESTES.map(([t, d]) => <li key={t} className="border-t border-ink/10 py-3.5"><b className="font-medium text-ink">{t}</b> : {d}</li>)}
-                </ul>
-              </div>
-              <div className="grid gap-6">
-                <Capture src="/accueil/mingoo-propose.jpg" alt={`${NOM_MASCOTTE} dans l'atelier : à gauche la demande « Rends l'accroche plus chaleureuse » et ses trois propositions, à droite le site.`} legende="1 · Tu demandes, il propose." />
-                <Capture src="/accueil/mingoo-fait.jpg" alt={`${NOM_MASCOTTE} dans l'atelier : le choix est fait, « Fait. Accroche remplacée par Bienvenue chez Apaise », et le titre du site a changé à droite.`} legende="2 · Tu choisis, il le fait." />
-              </div>
-            </div>
+          <section id="ugc" className={SECTION}>
+            <Tete rub="Créateurs UGC IA" titre="Donne un visage à ton business.">Prépare tes vidéos de lancement avec des présentateurs virtuels. Choisis l'avatar qui représentera ton SaaS : Bingoo adapte le script à ton produit et montre ses vrais écrans.</Tete>
+            <UgcAccueil/>
           </section>
-
-          {/* Le studio vidéo (7 déc. 2026) */}
-          <section id="studio" className={SECTION}>
-            <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-16">
-              <div className="order-2 lg:order-1"><StudioVideos nav={nav} /></div>
-              <div className="order-1 lg:order-2">
-                <Tete rub="Le studio vidéo" titre="Des vidéos motion design, sans logiciel de montage.">Tu décris la vidéo que tu veux, ou tu pars de ton site : Bingoo! écrit le scénario, anime chaque scène et te la donne en MP4, prête à publier.</Tete>
-                <ul className="mt-8 grid gap-0 text-[15.5px] text-ink-soft">
-                  {STUDIO_POINTS.map(([t, d]) => <li key={t} className="border-t border-ink/10 py-3.5"><b className="font-medium text-ink">{t}</b> : {d}</li>)}
-                </ul>
-                <button onClick={() => remplirIdee("", "video")} className="ciel-mono mt-8 inline-flex items-center gap-3 rounded-full bg-[#0B1B33] py-1.5 pl-5 pr-1.5 text-[11.5px] uppercase tracking-[.14em] text-white hover:bg-[#13294a]">Créer ma vidéo<span className="grid h-9 w-9 place-items-center rounded-full bg-[#D9F96B] text-[#0B1B33]"><Arrow /></span></button>
-              </div>
-            </div>
-          </section>
-
-
-
           {/* Questions */}
           <section id="faq" className={SECTION}>
             <div className="grid gap-10 lg:grid-cols-[minmax(0,.7fr)_minmax(0,1.3fr)] lg:gap-16">
@@ -966,8 +930,8 @@ export default function Landing() {
           <div className="rounded-[22px] px-5 sm:px-10 py-24 sm:py-32 text-center text-white" style={{ background: "url(https://fbsjbnnmzazylmquzryo.supabase.co/storage/v1/object/public/apps/gen/1c733c20-b282-410b-b2f3-73868a74d9ce.jpg) center 40% / cover, #1E7FD6" }}>
             <img src={mascotte} alt="" className="mx-auto h-12 w-auto" draggable={false} />
             <p className="mx-auto mt-6 max-w-[820px] text-[40px] sm:text-[64px] font-medium leading-[1.02] tracking-[-.045em]">Ton idée mérite d'exister.</p>
-            <p className="mx-auto mt-5 max-w-[560px] text-[18px] text-white/90">Écris-la en une phrase : Bingoo! te montre ce qu'il va construire, gratuitement.</p>
-            <button onClick={versIdee} className="ciel-mono mt-9 inline-flex items-center gap-3 rounded-full bg-[#D9F96B] py-2 pl-6 pr-2 text-[12px] uppercase tracking-[.14em] text-[#0B1B33] hover:bg-[#E6FB92] transition">Décrire mon idée <span className="grid h-9 w-9 place-items-center rounded-full bg-[#0B1B33] text-[#D9F96B]"><Arrow className="h-4 w-4" /></span></button>
+            <p className="mx-auto mt-5 max-w-[560px] text-[18px] text-white/90">Découvre ce qui te correspond et commence à construire ton propre business.</p>
+            <button onClick={versQuestionnaire} className="ciel-mono mt-9 inline-flex items-center gap-3 rounded-full bg-[#D9F96B] py-2 pl-6 pr-2 text-[12px] uppercase tracking-[.14em] text-[#0B1B33] hover:bg-[#E6FB92] transition">Commencer mon projet <span className="grid h-9 w-9 place-items-center rounded-full bg-[#0B1B33] text-[#D9F96B]"><Arrow className="h-4 w-4" /></span></button>
           </div>
         </section>
       </main>
@@ -975,7 +939,7 @@ export default function Landing() {
       <footer className="bg-white/70 backdrop-blur-sm">
         <div className="mx-auto grid max-w-[1200px] grid-cols-2 gap-8 px-5 sm:px-10 py-14 text-[15px] md:grid-cols-4">
           <div className="col-span-2 md:col-span-1"><span className="inline-grid h-11 w-11 place-items-center rounded-[12px] bg-[#1765E8]"><img src={mascotte} alt="Bingoo!" className="h-7 w-auto" /></span><p className="mt-4 text-[14px] text-ink-soft">Donne ton idée, Bingoo! la construit.</p></div>
-          <div><p className="font-semibold">Produit</p><ul className="mt-3 space-y-0.5 text-ink-soft [&_a]:inline-block [&_a]:py-1.5">{[["/realisations", "Réalisations"]].map(([id, l]) => <li key={id}><a href={`#${id}`} onClick={id === "prix" ? scrollTo("prix") : (e) => { e.preventDefault(); nav(id); }} className="hover:text-ink">{l}</a></li>)}</ul></div>
+          <div><p className="font-semibold">Produit</p><ul className="mt-3 space-y-0.5 text-ink-soft [&_a]:inline-block [&_a]:py-1.5">{[["/realisations", "Réalisations"]].map(([id, l]) => <li key={id}><a href={`#${id}`} onClick={(e) => { e.preventDefault(); nav(id); }} className="hover:text-ink">{l}</a></li>)}{[["questionnaire","Questionnaire"],["fonctionnement","Comment ça marche"],["ugc","Créateurs UGC IA"],["faq","FAQ"]].map(([id,l])=><li key={id}><a href={"#"+id} onClick={scrollTo(id)} className="hover:text-ink">{l}</a></li>)}</ul></div>
           <div><p className="font-semibold">Comparer et explorer</p><ul className="mt-3 space-y-0.5 text-ink-soft [&_a]:inline-block [&_a]:py-1.5"><li><a href="/comparer/codunk/" className="hover:text-ink">Bingoo! ou Codunk</a></li><li><a href="/comparer/wix/" className="hover:text-ink">Bingoo! ou Wix</a></li><li><a href="/comparer/webflow/" className="hover:text-ink">Bingoo! ou Webflow</a></li><li><a href="/saas" className="hover:text-ink">Tous les SaaS suivis</a></li><li><a href={`mailto:bingoo@maisonravita.fr?subject=${encodeURIComponent("Corriger ou retirer une fiche")}`} title="Écris-nous depuis une adresse de ton domaine : correction ou retrait sous 72 heures." className="hover:text-ink">Corriger ou retirer une fiche</a></li></ul></div>
           <div><p className="font-semibold">Compte et légal</p><ul className="mt-3 space-y-0.5 text-ink-soft [&_a]:inline-block [&_a]:py-1.5 [&_button]:py-1.5"><li><button onClick={() => nav("/connexion?mode=login")} className="hover:text-ink">Connexion</button></li><li><button onClick={go} className="hover:text-ink">Créer un compte</button></li>{legalReady && <><li><a href="#/mentions-legales" className="hover:text-ink">Mentions légales</a></li><li><a href="#/confidentialite" className="hover:text-ink">Confidentialité</a></li><li><a href="#/conditions" className="hover:text-ink">Conditions</a></li></>}<li><a href="#/opposition" className="hover:text-ink">Ne plus être contacté</a></li></ul></div>
         </div>
