@@ -249,7 +249,7 @@ export async function jouerParcours({ spec, navigateur, appHtml, contrat = null,
         await aller(page, id); if (vue) await onglet(vue); await page.R("remplir", marque, [], false);
         for (let i = 0; i < 4; i++) { const v = await page.R("marquer", "valider"); if (i >= v.length) break; await cliquer(page, i); await attendre(200); if (tenu()) return [true, `Réglé dans « ${nomEcran(id)} », enregistré et relu par le serveur`]; }
       }
-      return [false, `« ${def(n)?.label ?? n} » ne peut pas être modifié : le réglage n'est jamais enregistré.`];
+      return [false, `« ${def(n)?.label ?? n} » ne peut pas être modifié : ${/ne s'affiche pas/.test(await page.R("texte")) ? "l'écran plante à l'ouverture." : "le réglage n'est jamais enregistré."}`];
     },
     async changer(p) {
       S.base.tables.saas_app_rows = JSON.parse(depart); await page.recharger({ token }); // chaque essai part des mêmes données : le précédent a pu tout faire avancer

@@ -34,5 +34,9 @@ assert.equal(new Set(Object.values(T).map((t) => [t.spec.direction.id, t.spec.co
 { // Adhérents : une adresse, une fiche
   const { add, lire } = await ouvrir("membres"), x = (await lire("adherents"))[0]; assert.match((await add("adherents", { nom: "Autre", email: x.email.toUpperCase(), date_debut: jour(0), date_fin: jour(365) })).erreur ?? "", /déjà/); assert.match((await add("adherents", { nom: "Zoé", email: "zoe@example.fr", date_debut: jour(10), date_fin: jour(0) })).erreur ?? "", /./); assert.equal((await add("adherents", { nom: "Ali", email: " Ali@Example.FR ", date_debut: jour(0), date_fin: jour(365) })).email, "ali@example.fr");
 }
+{ // Le kit voyage dès qu'un écran l'emploie : sans famille mais avec « Reglages », Pensio ouvrait un écran cassé
+  const { build } = await import("esbuild"), r = await build({ entryPoints: ["src/lib/appShell.js"], bundle: true, write: false, format: "esm", platform: "neutral", logLevel: "error" }), { utiliseFamilles } = await import("data:text/javascript;base64," + Buffer.from(r.outputFiles[0].text).toString("base64"));
+  assert.ok(utiliseFamilles({ ecrans: [{ code: "html`<${Reglages} col=\"x\"/>`" }] })); assert.ok(!utiliseFamilles({ ecrans: [{ code: "html`<${Reservations}/>`" }] })); for (const t of Object.values(T)) assert.ok(utiliseFamilles(t.spec), t.cle);
+}
 assert.ok(usages(T.formation.spec.ecrans.find((e) => e.id === "cours").code).cree.has("progressions"));
 console.log("familles : ok"); process.exit(0);

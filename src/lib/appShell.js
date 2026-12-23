@@ -16,6 +16,9 @@ import { COMMUN } from "./composantsPro";
 import { CODE_SITE_PRO } from "./siteProCode";
 import { CODE_SOCLE } from "./socleCode";
 import { ICONES, TRACES } from "./iconesLucide";
+// Le kit des familles ne voyage que si un écran l'emploie. Le nom du composant fait foi, pas la famille : « Reglages » sert aussi à un SaaS sans famille
+const COMPOSANTS_FAMILLES = new RegExp("\\b(?:" + [...(COMMUN.split("//@familles")[1] ?? "").matchAll(/^function ([A-Z]\w+)/gm)].map((m) => m[1]).join("|") + ")\\b");
+export const utiliseFamilles = (spec) => (spec?.ecrans ?? []).some((e) => COMPOSANTS_FAMILLES.test(e.code ?? ""));
 
 const safe = (o) => JSON.stringify(o).replace(/</g, "\\u003c").replaceAll("\u2028", "\\u2028").replaceAll("\u2029", "\\u2029");
 
@@ -839,7 +842,7 @@ const horsOutil = () => Promise.reject(new Error("Indisponible dans un outil san
 const dbOutil = { list: async () => [], get: async () => null, add: horsOutil, update: horsOutil, remove: horsOutil };
 const ctxOutil = { ...ctx, useMemoire, db: dbOutil, useCollection: mkUseCollection(dbOutil), ia: horsOutil, email: horsOutil, annulerEmail: horsOutil, emailsEnvoyes: horsOutil, lienAgenda: horsOutil, pdf: () => {}, go: () => {} };
 // Composants professionnels fournis aux écrans écrits par l'IA (méthode v2) : une seule copie dans la page, pas une par écran
-const COMMUN_PRO = ${JSON.stringify(spec?.metier?.familles && Object.keys(spec.metier.familles).length ? COMMUN : COMMUN.split("//@familles")[0]).replace(/</g, "\\u003c")}, PRO = S.composants === "pro" ? COMMUN_PRO : "";
+const COMMUN_PRO = ${JSON.stringify(utiliseFamilles(spec) ? COMMUN : COMMUN.split("//@familles")[0]).replace(/</g, "\\u003c")}, PRO = S.composants === "pro" ? COMMUN_PRO : "";
 // Tableau par étapes du kit : une étape vide se replie, une étape à la fois au téléphone (l'ancien laissait un grand vide)
 const ENTETE_PRO = "const lienPublic=ctx.lienPublic,DEFS=ctx.defs,PAGES=ctx.pages,METIER=ctx.metier,ECRANS_DE=ctx.ecransDe;\\n";
 // Une correction sans IA (spec.complements) apporte le kit avec elle : les SaaS d'avant la méthode v2 ne l'ont pas, et leur onglet restait invisible
