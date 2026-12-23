@@ -262,7 +262,7 @@ export async function toursV2(jobId: string, wsId: string): Promise<{ fini?: boo
   const { data: dp, error: sansDossier } = await admin.from("dossiers_projet").select("reference, origine").eq("id", job.dossier_id).eq("workspace_id", wsId).maybeSingle();
   const { error: sansCaisse } = sansDossier ? { error: sansDossier } : await admin.rpc("ia_rattacher", { p_ws: wsId, p_de: cleAvant(wsId, (dp as any)?.origine === "explorer" ? (dp as any).reference : null), p_vers: jobId });
   const estPlafond = (e: unknown) => (e as Error)?.message === MSG_PLAFOND_PROJET;
-  const auPlafond = async () => { ({ cout } = await depenseDe(job)); noter({ outil: "plafond", ok: false, cout: cout?.total ?? null, plafond }); await garder({ statut: "erreur", erreur: cout ? `Construction arrêtée à ${cout.total.toFixed(2).replace(".", ",")} € : le plafond de ${plafond.toFixed(2).replace(".", ",")} € par projet est atteint. Ce qui est écrit est gardé.` : "Construction arrêtée : le compteur de dépenses est illisible." }); return { fini: true }; };
+  const auPlafond = async () => { ({ cout } = await depenseDe(job)); noter({ outil: "plafond", ok: false, cout: cout?.total ?? null, plafond }); await garder({ statut: "erreur", erreur: cout ? `Construction arrêtée : l'étape suivante aurait fait dépasser le plafond de ${plafond.toFixed(2).replace(".", ",")} € de ce projet (${cout.total.toFixed(2).replace(".", ",")} € déjà dépensés). Ce qui est écrit est gardé.` : "Construction arrêtée : le compteur de dépenses est illisible." }); return { fini: true }; };
   if (sansCaisse) return await enPause(new HttpError(503, "compteur de dépenses indisponible"));
   setAi({ contexte: { projet: jobId, phase: "ecran", plafond, strict: true } });
 

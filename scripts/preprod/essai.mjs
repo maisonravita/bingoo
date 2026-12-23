@@ -56,9 +56,9 @@ await preuve("E-mails écrits par le vrai code", RESEND ? "RÉEL" : "SIMULÉ", a
   await V.appEnvoisCron(); const lignes = await bien(base.from("saas_app_envois").select("sujet, statut, erreur").eq("app_id", appId)); assert.equal(lignes.find((x) => /confirm/.test(x.sujet)).statut, "envoye", JSON.stringify(lignes)); assert.equal(lignes.find((x) => /Rappel/.test(x.sujet)).statut, "attente", "un rappel attend son heure");
   await appeler("inviter", { email: adr("invite"), role: "membre", retour: "https://preprod.test/" }, alice);
   // Fin d'essai, paiement confirmé et paiement refusé : dates et états posés en base, envois décidés par la tâche de production
-  await bien(base.from("saas_app_users").update({ at: new Date(Date.now() - 11.5 * 864e5).toISOString() }).eq("email", adr("alice")));
+  await bien(base.from("saas_app_users").update({ at: new Date(Date.now() - 10.5 * 864e5).toISOString() }).eq("email", adr("alice")));
   await V.appMailsCron(); await bien(base.from("saas_app_users").update({ abonnement: { statut: "active", formule: "Pro" } }).eq("email", adr("alice"))); await V.appMailsCron(); await bien(base.from("saas_app_users").update({ abonnement: { statut: "past_due", formule: "Pro" } }).eq("email", adr("alice"))); await V.appMailsCron();
-  const n = courriers.length; await V.appMailsCron(); assert.equal(courriers.length, n, "aucun e-mail en double"); for (const c of courriers) { assert.ok(c.subject && c.html && c.text, "e-mail incomplet"); assert.ok(!/\{\w+\}|undefined|null/.test(c.subject + c.text), "trou dans le texte : " + c.subject); assert.ok(c.to.every((x) => /^robot-/.test(x)), "destinataire inattendu"); }
+  assert.ok(courriers.some((c) => /essai/i.test(c.subject)), "fin d'essai annoncée : " + courriers.map((c) => c.subject)); const n = courriers.length; await V.appMailsCron(); assert.equal(courriers.length, n, "aucun e-mail en double"); for (const c of courriers) { assert.ok(c.subject && c.html && c.text, "e-mail incomplet"); assert.ok(!/\{\w+\}|undefined|null/.test(c.subject + c.text), "trou dans le texte : " + c.subject); assert.ok(c.to.every((x) => /^robot-/.test(x)), "destinataire inattendu"); }
   await bien(base.from("saas_app_users").update({ abonnement: null }).eq("email", adr("alice"))); return `${courriers.length} e-mails, sans doublon ni texte à trou : ${courriers.map((c) => c.subject).join(" | ")}`;
 });
 
@@ -68,7 +68,7 @@ await preuve("Budget : erreurs, coupures et reprises", "RÉEL sur la base, IA fa
   repondreIA = () => ({ stop_reason: "end_turn", content: [{ type: "text", text: "Réponse d'essai. ".repeat(120) }] }); const p = randomUUID(); ia.facture = 0;
   const appel = (suite, echeance = 0) => { ia.suite = suite; return V.aiCtx.run({ ws, feature: "build/v1", live: true, contexte: { projet: p, phase: "ecran", cible: "a", plafond: 1.5, strict: true } }, () => V.iaMessages({ system: "s", messages: [{ role: "user", content: "x".repeat(4000) }], max_tokens: 2000 }, echeance ? Date.now() + echeance : 0)).catch((e) => { refus.push(String(e.message)); return e; }); }, refus = [];
   for (const [s, d] of [[[]], [["surcharge"]], [["reseau"]], [["limite"]], [[], 60e3], [["coupure"], 60e3], [["reseau"], 60e3], [["surcharge"], 60e3]]) await appel(s, d);
-  const l = await engages(p), t = somme(l); assert.ok(t >= ia.facture, `compté ${t}, facturé ${ia.facture}`); assert.equal(l.filter((x) => x.cout_eur == null).length, 2, "les deux réponses perdues restent au prix maximal " + JSON.stringify({ l, refus }));
+  const l = await engages(p), t = somme(l); assert.ok(t >= ia.facture, `compté ${t}, facturé ${ia.facture}`); assert.equal(l.filter((x) => x.cout_eur == null).length, 3, "les réponses perdues ou coupées restent au prix maximal " + JSON.stringify({ l, refus }));
   return `8 situations, ${l.length} réserves : ${t.toFixed(4)} € comptés pour ${ia.facture.toFixed(4)} € qui auraient été facturés`;
 });
 const construire = async (depenseAvant, pannes = []) => {
