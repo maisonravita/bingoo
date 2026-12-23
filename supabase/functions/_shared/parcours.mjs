@@ -142,6 +142,7 @@ export function completude(spec, contrat = liste(spec?.parcours)) {
     if (!e.code) manques.push({ quoi: `L'écran « ${e.titre} »`, pourquoi: "Il n'est pas écrit", ecran: e.id });
     else if (/Écran de secours composé/.test(e.code)) manques.push({ quoi: `L'écran « ${e.titre} »`, pourquoi: "Il n'a que sa gestion de base, pas ce qui était prévu", ecran: e.id });
   }
+  for (const id of Object.keys(spec?.qualite?.roles ?? {})) if (!liste(spec.ecrans).some((e) => e.id === id)) manques.push({ quoi: `L'écran « ${id} »`, pourquoi: "Prévu à la conception, absent du SaaS", ecran: id });
   for (const n of orphelines(spec ?? {})) manques.push({ quoi: `Gérer « ${liste(spec.collections).find((c) => c.nom === n)?.label ?? n} »`, pourquoi: "Aucun écran ne le permet", ecran: null });
   return { complet: !manques.length, prouvees: fonctions.length - manques.filter((m) => fonctions.some((f) => String(f).startsWith(m.quoi.slice(0, 80)))).length, fonctions: fonctions.length, manques };
 }

@@ -8,7 +8,7 @@ export const SIGNATURE: Record<string, [RegExp, string]> = {
   projets: [/ui\.(Kanban|Tableau)\b/, "un tableau de colonnes personnalisables et de cartes déplaçables (ui.Kanban avec les colonnes du tableau ouvert)"],
   communaute: [/ui\.Fil/, "un fil de publications des membres (ui.Fil) avec une zone pour publier"],
   contenu: [/ui\.(Galerie|EditeurVitrine|Vitrine)\b/, "une galerie de cartes (ui.Galerie) avec recherche et filtres"],
-  reservation: [/ui\.Calendrier|ui\.Creneaux/, "un vrai calendrier des réservations (ui.Calendrier)"],
+  reservation: [/ui\.Calendrier|ui\.Creneaux|\$\{Reservations\}|\$\{Occupation\}/, "un vrai calendrier des réservations (ui.Calendrier)"],
 };
 /** L'écran qui porte le calendrier (agenda, planning, réservations, disponibilités) : un seul par logiciel. */
 export function ecranCalendrier(spec: any): string | null {
