@@ -25,11 +25,12 @@ export function viveDe(univers, couleur) { const L = PALETTES[univers] ?? PALETT
 
 // Le geste de chaque famille et les mots qui le désignent dans l'accroche. L'ordre départage deux gestes également cités : le plus propre au métier d'abord
 const GESTES = [
+  ["accepter", "travaux", /devis|repar|retouch|atelier|restitu|remis|diagnos/],
   ["validation", "contenus", /valid|approuv|accord|relu/], ["sejour", "periode", /sejour|pension|location|reserv|box|chambre|nuit|place/], ["rendezvous", "rendezvous", /rendez-vous|agenda|seance|soin|intervention|creneau/], ["encaisser", "factures", /factur|encaiss|pay|devis/], ["seuil", "stock", /stock|rupture|manque|reserve|cave/],
   ["remplir", "sessions", /session|place|inscri|complet|rempli/], ["apprendre", "lecons", /lecon|cours|progress|appren|avanc/], ["conclure", "affaires", /prospect|affaire|candidat|signat|relance|premier appel|vente/], ["livrer", "projets", /projet|chantier|livr|remise|cles|tache/], ["publier", "contenus", /publi|ecri|contenu|semaine/], ["progresser", "mesures", /chiffre|resultat|indicateur|vaut|semaine|performance/], ["renouveler", "membres", /adher|club|cotis|renouvel|membre|a jour/],
 ];
 export const NOMS_GESTES = GESTES.map((g) => g[0]);
-const RANG = ["contenus", "projets", "affaires", "mesures", "factures", "rendezvous", "sessions", "stock", "membres", "lecons", "devis"];
+const RANG = ["travaux", "contenus", "projets", "affaires", "mesures", "factures", "rendezvous", "sessions", "stock", "membres", "lecons", "devis"];
 /** Le geste du SaaS et les objets montrés avec lui, du plus parlant au moins parlant. voulu : proposé par l'IA, gardé seulement si ses données existent. */
 export function gesteDe(spec, voulu = null) {
   const F = spec?.metier?.familles ?? {}, a = (k, g) => k === "periode" ? !!spec?.metier?.periode : !!F[k] && (g !== "validation" || !!F[k].validation), hero = plat([liste(spec?.page?.sections)[0]?.titre, spec?.slogan].join(" ")), corps = plat([spec?.pitch, ...liste(spec?.qualite?.fonctions)].join(" "));

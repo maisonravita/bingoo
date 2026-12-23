@@ -4,7 +4,7 @@ const T = Object.fromEntries(temoins().map((t) => [t.cle, t])), jour = (n) => ne
 const ouvrir = async (cle) => { const S = await serveurMemoire(T[cle].spec), tok = (await S.appeler("demo", {}, null)).body.token, a = async (n, b) => { const r = await S.appeler(n, b, tok); return r.status === 200 ? r.body : { erreur: r.body?.error ?? String(r.status) }; }; return { a, add: (col, data) => a("add", { col, data }), maj: (col, id, data) => a("update", { col, id, data }), lire: (col) => a("list", { col }), oter: (col, id) => a("remove", { col, id }) }; };
 // Assemblage : chaque écran a un code et rien de vrai n'est retiré de la page de vente
 for (const t of Object.values(T)) { assert.ok(t.spec.ecrans.every((e) => e.code), t.cle + " : écran sans code"); assert.deepEqual(t.retires, [], t.cle); }
-assert.equal(new Set(Object.values(T).map((t) => [t.spec.direction.id, t.spec.compo.cadre, t.spec.compo.ouverture, t.spec.couleur].join())).size, 9, "neuf identités distinctes");
+assert.equal(new Set(Object.values(T).map((t) => [t.spec.direction.id, t.spec.compo.cadre, t.spec.compo.ouverture, t.spec.couleur].join())).size, 10, "dix identités distinctes");
 { // Rendez-vous
   const { add, maj } = await ouvrir("rendezvous"), r = { patient: "Test", soin: "Séance", date: jour(40), heure: "10:00", duree: 45, statut: "Confirmé", praticien: "Julie Perrin" }, un = await add("rendez_vous", r); assert.ok(un.id, un.erreur);
   assert.match((await add("rendez_vous", { ...r, heure: "10:30" })).erreur ?? "", /déjà/); assert.ok((await add("rendez_vous", { ...r, heure: "10:45" })).id, "juste après : libre"); assert.ok((await add("rendez_vous", { ...r, praticien: "Karim Haddad" })).id, "autre praticien : libre");

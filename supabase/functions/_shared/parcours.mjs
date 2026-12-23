@@ -92,7 +92,7 @@ const TOUJOURS = /(?!)/, CAPACITES = [
   ["Import de fichier", /\bimport/i, /import(er|ation)?\b[\s\S]{0,1500}\.add\(/i], ["Aux couleurs du client", /aux couleurs|votre logo|marque blanche|personnalis[ée]e? (?:à|avec|aux)/i, /logo|couleur_/i],
   ["Application à installer depuis un magasin", /app store|google play|application mobile native|hors[- ]ligne|hors connexion/i, TOUJOURS],
   ["Connexion à un autre logiciel", /\bapi\b|webhook|zapier|\bmake\b|slack|teams\b|salesforce|hubspot|\bsage\b|quickbooks|pennylane/i, TOUJOURS],
-  ["Messagerie instantanée ou visio", /temps r[ée]el|messagerie instantan|visio|appel vid[ée]o/i, TOUJOURS],
+  ["Messagerie instantanée ou visio", /temps r[ée]el|messagerie instantan|\bvisio(?:conf\w*)?\b|appel vid[ée]o/i, TOUJOURS],
 ["Conformité garantie", /conforme (?:à|aux?) |mise en conformit|garantit? (?:la|votre) conformit/i, TOUJOURS], ["Qualiopi ou certification", /qualiopi|certifi[ée]|agr[ée]ment/i, /qualiopi|certif/i],
   ["Statistiques", /statistiq|graphique|courbe|moyenne|calcul|score|not[ée]e? selon|tableau de bord/i, /\bKpi\b|ui\.(?:Stat|Bar|Ligne|Donut|Anneau)|\.reduce\(/], ["Export", /export|t[ée]l[ée]charg/i, /[\s\S]/],
   ["Personnalisation", /personnalis|logo|couleur/i, /logo|couleur/i], ["Choix d'une personne", /choix d(?:u|e la|'un)|au choix/i, /ui\.Select|<select|Segments/],

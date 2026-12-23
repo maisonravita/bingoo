@@ -5,7 +5,7 @@ import { colsDe, controlerFamille, cycleFamille, accorderExemples, completerStru
 import { artDe, resserrer } from "./art.mjs";
 import { accorderRegles, compilerRegles, controlerExigences, conversionDe } from "./regles-metier.mjs";
 const liste = (x) => Array.isArray(x) ? x : [];
-const plat = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(), rac = (t) => plat(t).replace(/(aux|x|s)$/, "");
+const plat = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(), rac = (t) => plat(t).split(/[_\s]+/).map((m) => m.replace(/(aux|x|s)$/, "")).join("_");
 const champ = (c, r, types) => liste(c?.champs).find((f) => r.test(f.nom) && (!types || types.includes(f.type)))?.nom ?? null;
 const NB = ["nombre", "montant"], REGLAGE = /reglage|parametre|preference|profil/;
 export const REFUS = /refus|rejet|decline/, ABANDON = /annul|abandon|perdu|sans suite|absent/, COURS = /en cours|sur place|present|arrive|loue|sorti/, FINI = /termin|clos|fini|parti|rendu|livr|traite|paye|gagn/, ACCEPTE = /confirm|accept|valid|reserve/;
@@ -64,15 +64,17 @@ export function metierDe(spec, transitions = null, regles = null) {
   for (const [k, f] of Object.entries(familles)) if (cycles[f.col] && !liste(transitions).some((t) => t?.collection === f.col)) cycles[f.col] = { ...cycleFamille(k, f, cycles[f.col]), strict: k === "factures" || k === "devis" };
   { const i = familles.sessions?.inscriptions?.col; if (i && cycles[i] && !liste(transitions).some((t) => t?.collection === i)) cycles[i] = { ...cycleFamille("sessions", familles.sessions, cycles[i]), strict: false }; }
   const m = { version: 3, cycles, periode, familles, validites: validitesDe(cols) }, { exigences, poses, libres } = compilerRegles(regles, spec, m), k = familles.contenus, conversion = conversionDe(spec, familles);
+  // Les dates que le serveur pose lui-même (devis envoyé, accepté) ne sont jamais réclamées à la personne
+  { const w = familles.travaux; if (w) for (const x of exigences) if (x.col === w.col) x.exige = x.exige.filter((n) => n !== w.envoye_le && n !== w.accepte_le); }
   // « Programmé seulement si le client l'a validé » : l'état ne se choisit plus à la main, il vient de l'accord enregistré
   if (poses.accord_requis && k?.validation && cycles[k.col]) { const cy = cycles[k.col]; for (const v of Object.keys(cy.suites)) cy.suites[v] = cy.suites[v].filter((x) => x !== k.valide); cy.strict = true; }
   const phrases = liste(regles).map((x) => String(x?.texte ?? x)).slice(0, 6);
-  return { ...m, exigences, ...poses, ...(conversion ? { conversion } : {}), ...(phrases.length ? { regles: phrases } : {}), ...(libres.length ? { regles_libres: libres } : {}) };
+  return { ...m, exigences: exigences.filter((x) => x.exige.length || x.enfants || x.existe), ...poses, ...(conversion ? { conversion } : {}), ...(phrases.length ? { regles: phrases } : {}), ...(libres.length ? { regles_libres: libres } : {}) };
 }
 /** Tout ce que le moteur fait avant le premier écran : structure complétée, règles posées, exemples cohérents. neuves : données ajoutées et l'écran qui les porte. */
 export function preparer(brouillon, conception = {}, { recents = [] } = {}) {
   const { spec, ajouts } = completer(brouillon), metier = metierDe(spec, conception?.transitions, conception?.regles), { demo, corrige } = accorderDemo(spec, metier), neuves = [];
-  for (const f of Object.values(metier.familles)) for (const x of [f.mouvements, f.progression, f.validation]) if (x && !liste(brouillon.collections).some((c) => c.nom === x.col)) neuves.push({ col: x.col, avec: f.col, ...(x === f.validation ? { recu: true } : {}) });
+  for (const f of Object.values(metier.familles)) for (const x of [f.mouvements, f.progression, f.validation, f.reponse]) if (x && !liste(brouillon.collections).some((c) => c.nom === x.col)) neuves.push({ col: x.col, avec: f.col, ...(x === f.validation || x === f.reponse ? { recu: true } : {}) });
   corrige.push(...accorderExemples(demo, metier.familles), ...accorderRegles(demo, metier));
   const roles = structuredClone(spec.qualite?.roles ?? {}), prives = liste(spec.ecrans).filter((e) => !e.public), un = prives[0], r1 = roles[un?.id];
   // Le premier écran dit quoi faire aujourd'hui : ce qu'on lui avait confié passe à l'écran de la même famille, sinon il n'en montrerait qu'une

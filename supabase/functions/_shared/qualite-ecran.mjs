@@ -3,7 +3,7 @@
 export const COMPOSANTS = ["Accueil", "FicheRapide", "Barres", "Anneau", "Entonnoir", "Chaleur", "FormulaireEtapes", "Onglets", "TitreCarte", "Avatar", "Tendance", "Kpi", "Segments", "Pastille", "Menu", "Carte", "Entete", "Recherche", "Pill", "Vide", "Bouton", "ChoixRecherche", "Panneau", "Courbe",
   // Espaces de travail : annoncés à l'IA mais oubliés ici, chaque écran qui s'en servait était refusé puis réécrit (et repayé)
   "Etapes", "Semaine", "AFaire", "Fiche", "Frise", "Appel", "Remplissage", "Gestion",
-  "Journee", "Boite", "Score", "Occupation", "Chemin", "Indicateurs", "Allure", "Couloirs", "Reservations", "Dossiers", "OccupationJours", "Rendezvous", "Affaires", "Stock", "Factures", "Sessions", "Lecons", "Contenus", "Membres", "Mesures", "Projets", "EspacePrive", "Reglages", "Barre", "Liste", "Chiffres", "Chiffre", "SaisieFamille", "ChampSaisie"];
+  "Journee", "Boite", "Score", "Occupation", "Chemin", "Indicateurs", "Allure", "Couloirs", "Reservations", "Dossiers", "OccupationJours", "Rendezvous", "Affaires", "Stock", "Factures", "Sessions", "Lecons", "Contenus", "Membres", "Mesures", "Projets", "Travaux", "EspacePrive", "Reglages", "Barre", "Liste", "Chiffres", "Chiffre", "SaisieFamille", "ChampSaisie"];
 const FOURNIS = new Set([...COMPOSANTS, "Icone", "Fragment"]);
 export const UI = new Set(["Page", "Card", "Stat", "Badge", "Button", "Input", "Textarea", "Select", "Modal", "Table", "Empty", "Loading", "Tabs", "Bar", "Ligne", "Donut", "Progress", "Calendrier", "Kanban", "Icone", "Creneaux", "Editeur", "Chat", "ConstructeurFormulaire", "Questionnaire", "Vitrine", "EditeurVitrine", "Toile", "Tableau", "Fiches", "Formulaire", "Chrono", "Liste", "Galerie", "Fil", "Anneau", "Classement", "Fichier", "BoutonPayer"]);
 const tous = (re, t) => [...t.matchAll(re)];
@@ -69,7 +69,7 @@ export function controlerEcran(code, ecran, spec) {
 /** Défauts avec lesquels l'écran ne s'ouvrirait pas ou toucherait à ce qu'il ne doit pas. Les autres se corrigent après, par le robot : ils ne coûtent plus le SaaS. */
 export const estDur = (d) => /syntaxe|^Interdit|n'existe pas|Il manque function|déjà fourni|^Page publique|^Pas de alert|bientôt disponible/.test(d);
 /** Écran de secours, sans IA : la gestion complète (liste, recherche, ajout, modification, suppression) de chaque donnée dont l'écran est responsable. */
-const COMPOSE = /\$\{(?:Accueil|Reservations|Dossiers|Rendezvous|Affaires|Stock|Factures|Sessions|Lecons|Contenus|Membres|Mesures|Projets|EspacePrive|Reglages)\}/; // un composant entier apporte son titre, ses actions et ses états vides
+const COMPOSE = /\$\{(?:Accueil|Reservations|Dossiers|Rendezvous|Affaires|Stock|Factures|Sessions|Lecons|Contenus|Membres|Mesures|Projets|Travaux|EspacePrive|Reglages)\}/; // un composant entier apporte son titre, ses actions et ses états vides
 export function codeSecours(role, spec) {
   const cols = [...(role?.gere ?? []).map((n) => [n, false]), ...(role?.suit ?? []).map((n) => [n, true])], nom = (n) => (spec?.collections ?? []).find((c) => c.nom === n)?.label ?? n;
   if (!cols.length) return null;

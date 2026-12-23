@@ -391,6 +391,8 @@ async function numeroUnique(admin: SupabaseClient, app: any, espace: string, col
 /** Page ouverte par le lien d'un client : les lignes qui lui appartiennent, retrouvées par les liens entre données. null : la donnée n'est pas privée. rend : le champ voulu à la place de l'identifiant. */
 async function lignesPrivees(admin: SupabaseClient, app: any, espace: string, page: any, col: string, jeton: string, rend: string | null = null): Promise<string[] | null> {
   if (!app.spec?.metier) return null; // SaaS livrés avant les règles métier : inchangés
+  // Un vélo prêté, une chambre : le client ne voit que ce qui figure dans SES réservations, jamais tout le parc
+  { const p = app.spec.metier.familles?.travaux && app.spec.metier.periode; if (p && col === p.ressource.col && p.ressource.parId && (page.lecture ?? []).includes(p.col)) { const x = await lignesPrivees(admin, app, espace, page, p.col, jeton, p.ressource.champ); if (x) return x.filter(Boolean); } }
   const { cheminPrive, cleFiche } = await import("./metier-familles.mjs"), fiche = cleFiche(app.spec, page, col) as string | null, { champActif, lienOuvert } = await import("./regles-metier.mjs"), chemin = (fiche ? [{ col, jeton: fiche, actif: champActif((app.spec.collections ?? []).find((c: any) => c.nom === col)) }] : cheminPrive(app.spec, page, col)) as any[] | null; if (!chemin) return null; if (jeton.length < 6) return [];
   const lire = (c: string) => admin.from("saas_app_rows").select("id, data").eq("app_id", app.id).eq("espace_id", espace).eq("col", c), bout = chemin.at(-1);
   let L = ((await lire(bout.col).eq(`data->>${bout.jeton}`, jeton).limit(20)).data ?? []) as any[];
@@ -403,9 +405,31 @@ async function lignesPrivees(admin: SupabaseClient, app: any, espace: string, pa
 }
 /** La réponse d'un client à un contenu qui l'attendait. */
 async function appliquerValidation(admin: SupabaseClient, app: any, espace: string, col: string, ligne: Record<string, unknown>) {
-  if (!app.spec?.metier?.familles?.contenus?.validation) return; const { effetValidation } = await import("./metier-familles.mjs"), e = effetValidation(app.spec.metier, col, ligne) as any; if (!e) return;
+  const FM = app.spec?.metier?.familles; if (!FM?.contenus?.validation && !FM?.travaux?.reponse) return; const { effetValidation } = await import("./metier-familles.mjs"), e = effetValidation(app.spec.metier, col, ligne) as any; if (!e) return;
   let q = admin.from("saas_app_rows").select("id, data").eq("app_id", app.id).eq("espace_id", espace).eq("col", e.col); q = e.id ? q.eq("id", e.id) : q.eq(`data->>${e.champ}`, e.valeur);
-  const x = ((await q.limit(1)).data as any)?.[0]; if (x && x.data[e.statut] === e.si) await admin.from("saas_app_rows").update({ data: { ...x.data, [e.statut]: e.vers }, maj: new Date().toISOString() }).eq("id", x.id).eq(`data->>${e.statut}`, e.si);
+  const x = ((await q.limit(1)).data as any)?.[0]; if (!x || x.data[e.statut] !== e.si) return;
+  const neuf = { ...x.data, [e.statut]: e.vers, ...(e.plus ?? {}) }, { data: fait } = await admin.from("saas_app_rows").update({ data: neuf, maj: new Date().toISOString() }).eq("id", x.id).eq(`data->>${e.statut}`, e.si).select("id");
+  if (fait?.length) await suiteTravaux(admin, app, espace, espace, e.col, x.data, { id: x.id, data: neuf }); // une seule des deux réponses simultanées passe ici
+}
+/** Travail chiffré : une ligne ajoutée ou retirée refait le total ; un devis accepté sort ses pièces du stock, une seule fois. */
+async function suiteTravaux(admin: SupabaseClient, app: any, espace: string, userId: string, col: string, avant: any, ligne: any) {
+  const f = app.spec?.metier?.familles?.travaux, s = app.spec?.metier?.familles?.stock; if (!f || ![f.col, f.postes.col].includes(col)) return;
+  const p = f.postes, lire = (c: string) => admin.from("saas_app_rows").select("id, data").eq("app_id", app.id).eq("espace_id", espace).eq("col", c), postes = async (v: string) => ((await lire(p.col).eq(`data->>${p.lien.champ}`, v).limit(500)).data ?? []) as any[];
+  if (col === p.col) { const { totalPostes } = await import("./metier-familles.mjs"); for (const v of new Set([avant?.[p.lien.champ], ligne?.data?.[p.lien.champ]].filter(Boolean).map(String))) { const x = ((await (p.lien.parId ? lire(f.col).eq("id", v) : lire(f.col).eq(`data->>${f.nom}`, v)).limit(1)).data as any)?.[0]; if (x) await admin.from("saas_app_rows").update({ data: { ...x.data, [f.total]: totalPostes(f, (await postes(v)).map((y) => y.data)) }, maj: new Date().toISOString() }).eq("id", x.id); } return; }
+  if (ligne.data[f.statut] !== f.accepte || avant?.[f.statut] === f.accepte || avant?.[f.accepte_le] || !p.piece || !s?.mouvements || p.piece.col !== s.col) return;
+  const m = s.mouvements, auj = new Date().toISOString().slice(0, 10);
+  for (const y of await postes(p.lien.parId ? ligne.id : String(ligne.data[f.nom]))) { const v = String(y.data[p.piece.champ] ?? ""), n = Number(y.data[p.quantite]) || 0; if (!v || n <= 0) continue;
+    const art = ((await (p.piece.parId ? lire(s.col).eq("id", v) : lire(s.col).eq(`data->>${s.nom}`, v)).limit(1)).data as any)?.[0]; if (!art) continue; const q = Math.min(n, Math.max(0, Number(art.data[s.quantite]) || 0)), motif = `Devis accepté : ${ligne.data[f.nom]}${q < n ? ` (il manque ${n - q})` : ""}`; if (!q) continue;
+    const mvt = { [m.lien.champ]: m.lien.parId ? art.id : art.data[s.nom], [m.type]: m.sortie, [m.quantite]: q, ...(m.date ? { [m.date]: auj } : {}), ...(m.motif ? { [m.motif]: motif } : {}) };
+    try { await appliquerEffet(admin, app, espace, m.col, mvt); await admin.from("saas_app_rows").insert({ app_id: app.id, user_id: userId, espace_id: espace, col: m.col, data: mvt }); } catch (e) { console.error("sortie de stock", (e as Error).message); } } // l'accord du client n'est jamais perdu pour un article manquant
+}
+/** Un visiteur laisse son nom et son adresse avec sa demande : sa fiche est retrouvée ou créée, et la demande y est rattachée. */
+async function rattacherVisiteur(admin: SupabaseClient, app: any, titulaire: any, espace: string, col: string, data: Record<string, unknown>) {
+  const f = Object.values(app.spec?.metier?.familles ?? {}).find((x: any) => x.col === col) as any, k = f?.client; if (!k?.col || !k.email || String(data[k.champ] ?? "").trim()) return;
+  const lu = (r: RegExp) => String(Object.entries(data).find(([n, v]) => r.test(n) && typeof v === "string" && v.trim())?.[1] ?? "").trim().slice(0, 200), mail = lu(/^(client_|contact_|votre_)?e?-?mail$/i).toLowerCase(), nom = lu(/^(client_|contact_|votre_)?nom(_complet)?$/i); if (!emailOk(mail)) return;
+  const lire = () => admin.from("saas_app_rows").select("id, data").eq("app_id", app.id).eq("espace_id", espace).eq("col", k.col); let c = ((await lire().eq(`data->>${k.email}`, mail).limit(1)).data as any)?.[0];
+  if (!c) { try { await verifierQuota(admin, app, titulaire, espace, k.col, true); } catch { return; } const def = (app.spec.collections ?? []).find((x: any) => x.nom === k.col), jeton = (def?.champs ?? []).find((x: any) => /^(jeton|token|code_acces|cle_acces)(_|$)/.test(x.nom))?.nom; c = (await admin.from("saas_app_rows").insert({ app_id: app.id, user_id: espace, espace_id: espace, col: k.col, data: { [k.nom]: nom || mail, [k.email]: mail, ...(k.telephone ? { [k.telephone]: lu(/telephone|portable/i) } : {}), ...(jeton ? { [jeton]: crypto.randomUUID().replace(/-/g, "").slice(0, 24) } : {}) } }).select("id, data").single()).data; }
+  if (c) data[k.champ] = k.parId ? (c as any).id : (c as any).data[k.nom];
 }
 /** Une affaire gagnée devient un client, une seule fois : même adresse ou même nom, la fiche existante est gardée. */
 async function convertirAffaire(admin: SupabaseClient, app: any, titulaire: any, userId: string, espace: string, col: string, avant: any, ligne: any) {
@@ -588,7 +612,7 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       if (ru && RGp.conflitUnique(rgp, col, propre(b.data), await memes())) throw new Err(409, "Ce créneau vient d'être pris, choisissez-en un autre.");
       const { data: r } = await admin.from("saas_app_rows").insert({ app_id: app.id, user_id: espace, espace_id: espace, col, data: { ...propre(b.data), _public: true, _ip: ip } }).select("id, data, at, maj").single();
       if (ru && r && RGp.perdantSimultane(rgp, col, r as any, await memes())) { await admin.from("saas_app_rows").delete().eq("id", (r as any).id); throw new Err(409, "Ce créneau vient d'être pris, choisissez-en un autre."); }
-      if (r) await appliquerValidation(admin, app, espace, col, (r as any).data);
+      if (r) { const d = { ...(r as any).data }; await rattacherVisiteur(admin, app, t, espace, col, d); if (JSON.stringify(d) !== JSON.stringify((r as any).data)) { await admin.from("saas_app_rows").update({ data: d }).eq("id", (r as any).id); (r as any).data = d; } await appliquerValidation(admin, app, espace, col, d); }
       await mesurer(admin, app, "premiere_valeur", espace); // un client a écrit au compte : le SaaS a servi
       const { mailRecu } = await import("./app-mails.ts");
       await mailRecu(app, slug, t, page, r!.id, (r!.data ?? {}) as Record<string, unknown>).catch((e) => console.error("recu", e));
@@ -1345,7 +1369,7 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
         const annuler = async (m: string) => { await admin.from("saas_app_rows").delete().eq("id", (data as any).id); throw new Err(409, m); };
         const m = await regleMetier(admin, app, espace, col, null, donnees, data as any); if (m.erreur) await annuler(m.erreur);
         await appliquerValidation(admin, app, espace, col, donnees); // accord reçu au téléphone et noté par le professionnel : même effet que celui du client
-        cree = await convertirAffaire(admin, app, titulaire, user.id, espace, col, null, donnees);
+        cree = await convertirAffaire(admin, app, titulaire, user.id, espace, col, null, donnees); await suiteTravaux(admin, app, espace, user.id, col, null, data);
         await appliquerEffet(admin, app, espace, col, donnees).catch((e) => annuler(e instanceof Err ? e.message : "Le stock n'a pas pu être mis à jour."));
         Object.assign(data as any, await numeroUnique(admin, app, espace, col, data));
       }
@@ -1371,15 +1395,16 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       const garde = { ...(parties(col) ? { _pour: (cur.data as any)?._pour } : {}), ...gp.garde };
       const { data } = await admin.from("saas_app_rows").update({ data: { ...sansCalcul(propre({ ...(cur.data as object), ...gp.nouv })), ...garde }, maj: new Date().toISOString() }).eq("id", cur.id).select("id, data, at, maj").single();
       if (data) Object.assign(data as any, await numeroUnique(admin, app, espace, col, data));
-      const cree = data ? await convertirAffaire(admin, app, titulaire, user.id, espace, col, cur.data, (data as any).data) : null;
+      const cree = data ? await convertirAffaire(admin, app, titulaire, user.id, espace, col, cur.data, (data as any).data) : null; if (data) await suiteTravaux(admin, app, espace, user.id, col, cur.data, data);
       if (data && ((app.spec as any)?.automatisations ?? []).length) (data as any).data = await autos("fiche_modifiee", col, data as any, cur.data as any);
       if ((app as any).connexions?.liste?.length) { const { prevenir } = await import("./connexions.ts"); prevenir(admin, app as any, "fiche_modifiee", { id: data?.id, ...((data?.data as object) ?? {}) }, col); }
       return { status: 200, body: { ...ligne(data), ...(cree ? { _cree: cree } : {}) } };
     }
     if (action === "remove") {
+      let effacee: any = null;
       { const f = droitsDe(colOk(b.col)); if (f) { const { data: cur } = await rows().eq("col", colOk(b.col)).eq("id", String(b.id)).maybeSingle(); if (!cur || !RG.peutVoir(f, (cur as any).data)) throw new Err(404, "Élément introuvable"); } }
-      if ((app.spec as any)?.metier) { const { data: cur } = await rows().eq("col", colOk(b.col)).eq("id", String(b.id)).maybeSingle(), { refusSuppression } = await import("./metier-familles.mjs"), m = cur && (cur as any).data?._exemple !== true ? refusSuppression((app.spec as any).metier, colOk(b.col), (cur as any).data) : null; if (m) throw new Err(409, m); }
-      await admin.from("saas_app_rows").delete().eq("app_id", app.id).eq("espace_id", espace).eq("col", colOk(b.col)).eq("id", String(b.id));
+      if ((app.spec as any)?.metier) { const { data: cur } = await rows().eq("col", colOk(b.col)).eq("id", String(b.id)).maybeSingle(), { refusSuppression } = await import("./metier-familles.mjs"), m = cur && (cur as any).data?._exemple !== true ? refusSuppression((app.spec as any).metier, colOk(b.col), (cur as any).data) : null; if (m) throw new Err(409, m); effacee = (cur as any)?.data; if (effacee && colOk(b.col) === (app.spec as any).metier.familles?.travaux?.postes.col) { const v = await regleMetier(admin, app, espace, colOk(b.col), effacee, effacee, { id: String(b.id) }); if (/devis/.test(v.erreur ?? "")) throw new Err(409, v.erreur!); } }
+      await admin.from("saas_app_rows").delete().eq("app_id", app.id).eq("espace_id", espace).eq("col", colOk(b.col)).eq("id", String(b.id)); if (effacee) await suiteTravaux(admin, app, espace, user.id, colOk(b.col), effacee, null);
       return { status: 200, body: { ok: true } };
     }
     throw new Err(404, "Action inconnue");
