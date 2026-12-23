@@ -28,6 +28,8 @@ const SIGNES = {
   club: [() => p("M8 12h10l12 12-12 12H8l12-12z") + p("M24 12h6l12 12-12 12h-6l12-12z", P), () => p("M24 6l16 5v13c0 9-7 14-16 18z") + p("M24 6L8 11v13c0 9 7 14 16 18z", P), (v) => autour(3, "M24 21C20 14 24 6 34 7c-1 8-4 13-10 14z", (i) => [1, 0.7, P][i], v * 60)],
   // La trajectoire, la rencontre, l'étape suivante
   pilotage: [() => p("M6 8h36l-5 10H11z") + p("M13 21h22l-5 10H18z", P) + p("M20 34h8v8h-8z"), () => p("M8 8a16 16 0 0 1 16 16v16A16 16 0 0 1 8 24z") + p("M40 8a16 16 0 0 0-16 16v16a16 16 0 0 0 16-16z", P), () => p("M8 8h14a18 18 0 0 1 18 18v14H28V28a8 8 0 0 0-8-8H8z") + c(14, 34, 6, P)],
+  // La médaille et son anneau, deux qui marchent ensemble, la main qui tient
+  compagnon: [(v) => c(24, 28, 14) + c(24, 8.500, 4.500 + v, P), () => p("M8 40V24a10 10 0 0 1 20 0v16z") + p("M28 40V28a6 6 0 0 1 12 0v12z", P) + c(34, 14, 4.500, P), () => p("M24 41C12 33 7 27 7 20a9 9 0 0 1 17-4 9 9 0 0 1 17 4c0 7-5 13-17 21z", P) + c(24, 23, 6.500)],
   // Le toit, la fenêtre, la clé
   logis: [() => p("M8 40V21L24 8l16 13v19H28V29a4 4 0 0 0-8 0v11z"), (v) => p("M8 40V20A12 12 0 0 1 23 9v31z") + r(26, 9 + v * 3, 14, 13, 0, P) + r(26, 26 + v * 2, 14, 14 - v * 2), () => p("M24 6 41 20v7L24 14 7 27v-7z") + p("M13 27l11-9 11 9v13H13z", P)],
   // Le radar, la grille, le relais

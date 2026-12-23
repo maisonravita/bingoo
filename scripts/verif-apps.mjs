@@ -245,7 +245,7 @@ async function jouerContrat(a) {
 }
 /** Le vrai serveur et la vraie base : deux comptes de démonstration, l'un écrit, l'autre ne doit rien voir. Tout est effacé ensuite. */
 async function isolationReelle(a) {
-  const col = a.spec.collections?.find((c) => !c.partage && c.champs?.some((f) => f.type === "texte")), champ = col?.champs.find((f) => f.type === "texte")?.nom, ids = []; if (!col) return null;
+  const col = a.spec.collections?.find((c) => !c.partage && c.nom !== a.spec.metier?.periode?.col && c.champs?.some((f) => f.type === "texte")), champ = col?.champs.find((f) => f.type === "texte")?.nom, ids = []; if (!col) return null;
   const api = async (action, corps, jeton) => { const r = await fetch(`https://${REF}.supabase.co/functions/v1/t/app/${a.slug}/${action}`, { method: "POST", headers: { "content-type": "application/json", ...(jeton ? { "x-app-token": jeton } : {}) }, body: JSON.stringify(corps ?? {}), signal: AbortSignal.timeout(20000) }); return { status: r.status, body: await r.json().catch(() => null) }; };
   try {
     const [A, B] = [(await api("demo")).body, (await api("demo")).body]; if (!A?.token || !B?.token) return null; ids.push(A.user.id, B.user.id);

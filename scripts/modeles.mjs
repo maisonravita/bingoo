@@ -18,7 +18,7 @@ fs.writeFileSync(new URL("../supabase/functions/_shared/modeles-code.ts", import
 fs.writeFileSync(new URL("../supabase/functions/_shared/modeles-prelude.ts", import.meta.url).pathname, "// Généré par scripts/modeles.mjs (modeles/_commun.js)\nexport const PRELUDE = " + JSON.stringify(global) + ";\n");
 // Le moteur Build v2 dispose de ses propres primitives : les anciens modèles gardent
 // leur rendu historique tandis que les nouveaux SaaS bénéficient des améliorations.
-const pro = fs.readFileSync(path.join(racine, "_pro.js"), "utf8") + "\n";
+const pro = fs.readFileSync(path.join(racine, "_pro.js"), "utf8") + "\n" + fs.readFileSync(path.join(racine, "_periode.js"), "utf8") + "\n";
 fs.writeFileSync(new URL("../supabase/functions/_shared/modeles-commun.ts", import.meta.url).pathname, "// Généré par scripts/modeles.mjs (modeles/_pro.js) : composants professionnels donnés aux écrans écrits par l'IA\nexport const COMMUN = " + JSON.stringify(pro) + ";\n");
 fs.writeFileSync(new URL("../src/lib/composantsPro.js", import.meta.url).pathname, "// Généré par scripts/modeles.mjs (modeles/_pro.js) : composants professionnels donnés aux écrans écrits par l'IA\nexport const COMMUN = " + JSON.stringify(pro) + ";\n");
 fs.writeFileSync(new URL("../src/lib/socleCode.js", import.meta.url).pathname, "// Généré par scripts/modeles.mjs (modeles/_socle.js)\nexport const CODE_SOCLE = " + JSON.stringify(fs.readFileSync(path.join(racine, "_socle.js"), "utf8")) + ";\n");

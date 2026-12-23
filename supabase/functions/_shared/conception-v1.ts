@@ -28,7 +28,7 @@ export type Conception = {
   ecrans: { id: string; titre: string; but: string }[];
   pages_publiques: { id: string; titre: string; but: string }[];
   donnees: { nom: string; label: string; champs: { nom: string; type: string; valeurs?: string[] }[] }[];
-  fonctions_cles: string[]; ameliorations: string[]; hors_v1: string[];
+  fonctions_cles: string[]; ameliorations: string[]; hors_v1: string[]; transitions?: { collection: string; de: string; vers: string }[]; regles?: string[];
   fourni_par_bingoo: string[]; source: "ia" | "regles"; at: string; canaux_origine?: string[]; opportunite?: unknown;
   correspondance?: { original: string; chez_nous: string }[];
   lecture?: { pages: { url: string; role?: string; apprend?: string }[]; points_faibles: string[] };
@@ -147,7 +147,8 @@ function valider(raw: any, base: Omit<Conception, "source" | "at">): Omit<Concep
     famille: FAMILLES[raw.famille] ? raw.famille : base.famille,
     formules, ecrans,
     pages_publiques: (Array.isArray(raw.pages_publiques) ? raw.pages_publiques : []).slice(0, 3).map((e: any) => ({ id: slug(court(e?.id || e?.titre, 30)), titre: court(e?.titre, 40), but: court(e?.but, 220) })).filter((e: any) => e.titre),
-    donnees, fonctions_cles: liste(raw.fonctions_cles, 8), ameliorations: liste(raw.ameliorations, 5), hors_v1: liste(raw.hors_v1, 5),
+    donnees, fonctions_cles: liste(raw.fonctions_cles, 8), ameliorations: liste(raw.ameliorations, 5), hors_v1: liste(raw.hors_v1, 5), ...(Array.isArray(raw.regles) ? { regles: liste(raw.regles, 6) } : {}),
+    ...(Array.isArray(raw.transitions) ? { transitions: raw.transitions.slice(0, 40).map((t: any) => ({ collection: slug(court(t?.collection, 30)), de: court(t?.de, 30), vers: court(t?.vers, 30) })).filter((t: any) => t.de && t.vers && donnees.some((d: any) => d.nom === t.collection)) } : {}),
     fourni_par_bingoo: FOURNI_PAR_BINGOO, correspondance,
   };
 }
@@ -210,7 +211,7 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
     if (regimeV1(ws) === "build") {
       const { verifierProjet } = await import("./faisabilite.ts");
       const { refusProjet } = await import("./faisabilite-regles.mjs");
-      const v = await verifierProjet(d);
+      const v = await verifierProjet(d, cleAvant(ws.id, domaine));
       if (v && !v.ok) throw new HttpError(409, refusProjet(v, false));
       adaptation = v?.adaptation ?? "";
     }
@@ -283,6 +284,8 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
         "Dans formules.inclus, cite seulement des fonctions présentes dans tes écrans et des limites de volume (« Jusqu'à 300 candidats ») : jamais une fonction absente de la V1. Cinq fonctions clés au plus, toutes réellement opérationnelles : jamais une fonction décorative, simulée ou « bientôt disponible ». Si version_simplifiee_a_construire est présent, construis exactement cette version et ne promets rien d'autre. " +
         "Ne prévois jamais ce que Bingoo! fournit déjà (fourni_par_bingoo). Reste simple et réaliste : une V1 qui marche vaut mieux qu'une V1 complète. Tout en français, vouvoiement pour les utilisateurs finaux. N'invente aucun chiffre de marché. " +
         "Réponds en JSON avec exactement : concept (2 phrases), qui_paie, clientele, famille (une clé de familles_possibles), formules [{nom, prix, pour, inclus[]}], ecrans [{id, titre, but}], pages_publiques [{id, titre, but}], donnees [{nom, label, champs [{nom, type (" + TYPES.join("|") + "), valeurs?[]}]}], fonctions_cles [], ameliorations [], hors_v1 [], correspondance [{original (une fonction réelle de l'original), chez_nous (l'écran ou la fonction de ta V1 qui la couvre)}] avec 3 à 6 lignes. " +
+        // Le métier d'abord : ce qui coûte cher quand on se trompe, dans quel ordre les choses arrivent. Même appel, quelques lignes de plus
+        "AVANT d'écrire les écrans, comprends la journée de travail : ce que la personne regarde en arrivant, ce qui change d'état et dans quel ordre, l'erreur qui lui coûte un client. Traduis-le en deux champs : transitions [{collection, de, vers}] = tous les passages autorisés entre les valeurs de statut (jamais d'un état final vers un autre ; les valeurs exactes de donnees), et regles [] = 3 à 6 règles métier vérifiables, une phrase chacune (« un box ne reçoit qu'un chien à la fois »). Le premier écran répond à : que dois-je faire aujourd'hui ? " +
         // Projet parti d'une idée : il n'y a pas d'entreprise d'origine, et le parcours ne demande aucun nom
         (domaine ? "" : "Il n'y a PAS d'entreprise d'inspiration ici : pars de projet.idee. Dans correspondance, original = un besoin écrit dans cette idée. ") +
         (court(d?.projectName, 80) ? "" : "Ajoute aussi nom : un nom de produit inventé, court (1 ou 2 mots), facile à dire en français, propre à ce métier, jamais une marque connue. ") +

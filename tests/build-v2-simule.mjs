@@ -6,7 +6,7 @@ import { build } from "esbuild";
 const H = globalThis.__B2 = { job: null, app: null, dossier: null, appels: [], enCours: 0, max: 0, rates: {} };
 const faux = {
   "core.ts": `const H=globalThis.__B2; const copie=(x)=>JSON.parse(JSON.stringify(x??null));
-    export const admin={from:(t)=>{const q={op:null,v:null,select(){return q},eq(){return q},neq(){return q},not(){return q},is(){return q},gte(){return q},like(){return q},order(){return q},limit(){return q},insert(v){q.op="i";q.v=v;return q},update(v){q.op="u";q.v=v;return q},
+    export const admin={from:(t)=>{const q={op:null,v:null,select(){return q},eq(){return q},neq(){return q},not(){return q},is(){return q},gte(){return q},or(){return q},like(){return q},order(){return q},limit(){return q},insert(v){q.op="i";q.v=v;return q},update(v){q.op="u";q.v=v;return q},
       lire(){const l=t==="build_v1_jobs"?H.job:t==="saas_apps"?H.app:t==="dossiers_projet"?H.dossier:null; if(q.op==="u"&&l)Object.assign(l,copie(q.v)); return copie(l)},
       async single(){return{data:q.lire()}},async maybeSingle(){return{data:q.lire()}},then(ok,ko){return Promise.resolve({data:q.op?q.lire():t==="ai_usage"?(H.usage??[]):[]}).then(ok,ko)}};return q}};
     admin.rpc=async()=>H.compteurEnPanne?{error:{code:"X"}}:{data:0,error:null};

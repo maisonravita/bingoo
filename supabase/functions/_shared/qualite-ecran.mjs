@@ -3,7 +3,7 @@
 export const COMPOSANTS = ["Accueil", "FicheRapide", "Barres", "Anneau", "Entonnoir", "Chaleur", "FormulaireEtapes", "Onglets", "TitreCarte", "Avatar", "Tendance", "Kpi", "Segments", "Pastille", "Menu", "Carte", "Entete", "Recherche", "Pill", "Vide", "Bouton", "ChoixRecherche", "Panneau", "Courbe",
   // Espaces de travail : annoncés à l'IA mais oubliés ici, chaque écran qui s'en servait était refusé puis réécrit (et repayé)
   "Etapes", "Semaine", "AFaire", "Fiche", "Frise", "Appel", "Remplissage", "Gestion",
-  "Journee", "Boite", "Score", "Occupation", "Chemin", "Indicateurs", "Allure", "Couloirs"];
+  "Journee", "Boite", "Score", "Occupation", "Chemin", "Indicateurs", "Allure", "Couloirs", "Reservations", "Dossiers", "OccupationJours"];
 const FOURNIS = new Set([...COMPOSANTS, "Icone", "Fragment"]);
 export const UI = new Set(["Page", "Card", "Stat", "Badge", "Button", "Input", "Textarea", "Select", "Modal", "Table", "Empty", "Loading", "Tabs", "Bar", "Ligne", "Donut", "Progress", "Calendrier", "Kanban", "Icone", "Creneaux", "Editeur", "Chat", "ConstructeurFormulaire", "Questionnaire", "Vitrine", "EditeurVitrine", "Toile", "Tableau", "Fiches", "Formulaire", "Chrono", "Liste", "Galerie", "Fil", "Anneau", "Classement", "Fichier", "BoutonPayer"]);
 const tous = (re, t) => [...t.matchAll(re)];
@@ -45,7 +45,7 @@ export function controlerEcran(code, ecran, spec) {
     for (const n of ecrites) if (n !== ecran.ecriture) bloquant.push(`Page publique : écriture possible seulement dans « ${ecran.ecriture ?? "aucune"} ».`);
     if (/\bdb\.(update|remove)\(|\.(update|remove)\(/.test(c)) bloquant.push("Page publique : ni update ni remove, seulement db.add.");
     if (/[^.\w]go\(/.test(c)) bloquant.push("Page publique : pas de go(), tout se passe sur la page.");
-  } else if (!/\$\{Entete\}|\$\{ui\.Page\}/.test(c)) finition.push("Commence l'écran par Entete (titre, phrase, actions).");
+  } else if (!COMPOSE.test(c) && !/\$\{Entete\}|\$\{ui\.Page\}/.test(c)) finition.push("Commence l'écran par Entete (titre, phrase, actions).");
   // Toute la page glissée dans l'en-tête, sans actions= : elle se tasserait dans la zone des boutons
   if (pageDansEntete(c)) finition.push("La page est à l'intérieur de Entete : ferme Entete après les boutons.");
   if (/\balert\s*\(/.test(c)) bloquant.push("Pas de alert : avertir().");
@@ -62,13 +62,14 @@ export function controlerEcran(code, ecran, spec) {
   const couleurs = new Set(tous(/(?:bg|text|border)-\[#([0-9a-fA-F]{3,6})\]/g, c).map((m) => m[1].toLowerCase()));
   if (couleurs.size > 3) finition.push("Trop de couleurs écrites à la main : bg-[var(--c)], slate et les Pill suffisent.");
   if (/bg-(?:red|green)-(?:500|600|700)/.test(c)) finition.push("Pas de gros boutons rouges ou verts : Bouton secondaire, et Pill pour les statuts.");
-  if (!ecran?.public && c.length < 900) finition.push("Écran trop pauvre : état vide utile, actions et mise en forme attendus.");
+  if (!ecran?.public && c.length < 900 && !COMPOSE.test(c)) finition.push("Écran trop pauvre : état vide utile, actions et mise en forme attendus.");
   return { bloquant: [...new Set(bloquant)], finition: [...new Set(finition)] };
 }
 
 /** Défauts avec lesquels l'écran ne s'ouvrirait pas ou toucherait à ce qu'il ne doit pas. Les autres se corrigent après, par le robot : ils ne coûtent plus le SaaS. */
 export const estDur = (d) => /syntaxe|^Interdit|n'existe pas|Il manque function|déjà fourni|^Page publique|^Pas de alert|bientôt disponible/.test(d);
 /** Écran de secours, sans IA : la gestion complète (liste, recherche, ajout, modification, suppression) de chaque donnée dont l'écran est responsable. */
+const COMPOSE = /\$\{(?:Accueil|Reservations|Dossiers)\}/; // un composant entier apporte son titre, ses actions et ses états vides
 export function codeSecours(role, spec) {
   const cols = [...(role?.gere ?? []).map((n) => [n, false]), ...(role?.suit ?? []).map((n) => [n, true])], nom = (n) => (spec?.collections ?? []).find((c) => c.nom === n)?.label ?? n;
   if (!cols.length) return null;

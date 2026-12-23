@@ -34,6 +34,7 @@ const G = {
   campus: { ouverture: "scene cote telephone mosaique vitrine", page: "classique centre pleine", fonctions: "onglets alterne bande collant", cadre: "rail couverture bandeau", matiere: "aplat carte relief", teinte: "duo bain accent", barre: "simple flottante centree", titre: "ample calme", rayon: "rond doux", champ: "plein contour" },
   club: { ouverture: "affiche bloc telephone loupe mosaique", page: "pleine cadre classique", fonctions: "mosaique alterne bande onglets", cadre: "couverture console rail", matiere: "aplat trait", teinte: "contraste duo", barre: "double simple", titre: "affiche ample", rayon: "vif net", champ: "contour plein" },
   pilotage: { ouverture: "scene mosaique nuit registre loupe", page: "classique cadre pleine", fonctions: "collant onglets mosaique alterne", cadre: "console registre rail", matiere: "carte trait relief", teinte: "accent contraste duo", barre: "simple flottante double", titre: "ample calme", rayon: "net doux", champ: "contour plein" },
+  compagnon: { ouverture: "mosaique scene vitrine loupe telephone", page: "classique pleine centre", fonctions: "alterne collant onglets mosaique", cadre: "rail bandeau couverture", matiere: "carte aplat relief", teinte: "duo", barre: "simple flottante", titre: "ample", rayon: "doux rond", champ: "contour plein" },
   logis: { ouverture: "bloc loupe vitrine cote mosaique registre", page: "classique marge pleine", fonctions: "alterne collant index onglets", cadre: "couverture registre bandeau", matiere: "carte aplat trait", teinte: "bain accent duo", barre: "simple centree", titre: "ample calme", rayon: "doux net rond", champ: "contour plein" },
   signal: { ouverture: "nuit registre loupe scene mosaique", page: "cadre pleine marge", fonctions: "collant index onglets mosaique", cadre: "console rail registre", matiere: "trait carte", teinte: "contraste accent", barre: "double simple", titre: "calme ample", rayon: "vif net", champ: "contour souligne" },
   carnet: { ouverture: "journal cote registre vitrine scene", page: "marge centre cadre", fonctions: "index alterne bande", cadre: "registre bandeau rail", matiere: "trait relief carte", teinte: "bain accent contraste", barre: "centree double simple", titre: "ample calme", rayon: "net doux vif", champ: "souligne plein" },
@@ -55,10 +56,11 @@ export const distance = (a, b) => Object.entries(AXES).reduce((t, [k, x]) => t +
 export const DISTANCE_MAX = Object.values(AXES).reduce((t, x) => t + x.poids, 0);
 
 /** Composition d'un SaaS. recents : [{ compo }] des derniers livrés. avec : { mobile } = une vraie capture de téléphone existe. */
-export function composer({ univers, nom, recents = [], avec = {} }) {
+export function composer({ univers, nom, recents = [], avec = {}, evite = {} }) {
   const g = G[univers] ?? G.pilotage, passes = recents.map((r) => r?.compo).filter(Boolean);
   const tirer = (essai) => ACCORDS(Object.fromEntries(Object.entries(AXES).map(([k, x]) => {
     let l = g[k]?.split(" ") ?? x.choix; if (k === "ouverture" && !avec.mobile) l = l.filter((o) => o !== "telephone");
+    { const ok = l.filter((o) => !evite[k]?.includes(o)); if (ok.length) l = ok; } // ce qui gênerait ce public, sauf s'il ne restait rien
     return [k, l[graine(`${nom}|${k}|${essai}`) % l.length]];
   })));
   // Le plus éloigné de ses voisins parmi 48 tirages ; sans voisin, le premier. Les plus récents comptent davantage.
@@ -79,6 +81,7 @@ export const PAIRES = {
   terroir: [["DM Serif Display", "DM Sans"], ["Fraunces", "Work Sans"], ["Bricolage Grotesque", "DM Sans"]], studio: [["Bricolage Grotesque", "Public Sans"], ["Space Grotesk", "DM Sans"], ["Outfit", "Outfit"]],
   campus: [["Lexend", "Lexend"], ["Nunito", "Nunito"], ["Bricolage Grotesque", "Figtree"]], club: [["Barlow Condensed", "Barlow"], ["Archivo", "Archivo"], ["Space Grotesk", "Work Sans"]],
   pilotage: [["Manrope", "Manrope"], ["Plus Jakarta Sans", "Plus Jakarta Sans"], ["Figtree", "Inter"]], logis: [["Outfit", "Outfit"], ["Work Sans", "Work Sans"], ["Fraunces", "Public Sans"]],
+  compagnon: [["Bricolage Grotesque", "Nunito"], ["Nunito", "Nunito"], ["Outfit", "Figtree"]],
   signal: [["Space Grotesk", "Inter"], ["Archivo", "Inter"], ["Manrope", "Inter"]], carnet: [["Newsreader", "Source Sans 3"], ["Fraunces", "Source Sans 3"], ["Playfair Display", "Work Sans"]],
 };
 export const paireDe = (univers, nom) => { const l = PAIRES[univers] ?? PAIRES.pilotage, [titres, texte] = l[graine("police|" + nom) % l.length]; return { titres, texte }; };

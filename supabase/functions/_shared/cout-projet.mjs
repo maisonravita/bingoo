@@ -13,6 +13,8 @@ export function coutProjet({ job, avant = null, usage }) {
   });
   const eur = (xs) => Math.round(xs.reduce((s, u) => s + Number(u.cost_eur || 0), 0) * 1e4) / 1e4, poste = (u) => POSTE[u.contexte?.phase] ?? legende(u.feature) ?? "autre";
   const vus = new Map(), refaits = siens.filter((u) => { const c = u.contexte; if (!c?.cible) return false; const k = c.phase + ":" + c.cible, n = vus.get(k) ?? 0; vus.set(k, n + 1); return n > 0 || c.phase === "reprise"; }), coupes = siens.filter((u) => u.contexte?.coupe);
-  return { analyse: eur(siens.filter((u) => poste(u) === "analyse")), conception: eur(siens.filter((u) => poste(u) === "conception")), generation: eur(siens.filter((u) => poste(u) === "generation")), corrections: eur(siens.filter((u) => poste(u) === "corrections")), controle: eur(siens.filter((u) => poste(u) === "controle")),
+  // Par écran ou étape : combien d'essais, combien d'euros, refus compris
+  const par = {}; for (const u of siens) { const k = u.contexte?.cible ?? u.feature, x = (par[k] ??= { appels: 0, eur: 0 }); x.appels++; x.eur = Math.round((x.eur + Number(u.cost_eur || 0)) * 1e4) / 1e4; }
+  return { par_cible: par, analyse: eur(siens.filter((u) => poste(u) === "analyse")), conception: eur(siens.filter((u) => poste(u) === "conception")), generation: eur(siens.filter((u) => poste(u) === "generation")), corrections: eur(siens.filter((u) => poste(u) === "corrections")), controle: eur(siens.filter((u) => poste(u) === "controle")),
     total: eur(siens), appels: siens.length, dont_refaits: { appels: refaits.length, eur: eur(refaits) }, dont_coupes: { appels: coupes.length, eur: eur(coupes) }, minutes: Math.round((Date.parse(job.maj) - debut) / 6e3) / 10, precis: siens.length > 0 && siens.every((u) => u.contexte?.projet || /^construire\/reparer/.test(u.feature)) };
 }

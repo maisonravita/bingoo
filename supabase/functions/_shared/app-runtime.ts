@@ -338,6 +338,17 @@ function quota(app: any, titulaire: any, col: string): { max: number; mot: strin
   }
   return null;
 }
+/** Règles du métier (spec.metier, metier.mjs) : la phrase à montrer si l'enregistrement les contredit. Les SaaS livrés avant n'ont pas de spec.metier. */
+async function refusMetier(admin: SupabaseClient, app: any, espace: string, col: string, avant: Record<string, unknown> | null, apres: Record<string, unknown>, moi: { id: string; at?: string } | null = null) {
+  const metier = app.spec?.metier; if (!metier?.cycles?.[col] && metier?.periode?.col !== col) return null;
+  const { controler } = await import("./metier.mjs"), p = metier.periode?.col === col ? metier.periode : null, lieu = p && String(apres[p.ressource.champ] ?? "");
+  const lire = (c: string) => admin.from("saas_app_rows").select("id, data, at").eq("app_id", app.id).eq("espace_id", espace).eq("col", c);
+  // shortcut: 1 000 périodes par ressource relues à chaque enregistrement, à borner par date si un client dépasse ce volume
+  const [v, l] = lieu ? await Promise.all([lire(col).eq(`data->>${p.ressource.champ}`, lieu).limit(1000), p.ressource.parId ? lire(p.ressource.col).eq("id", lieu).limit(1) : lire(p.ressource.col).eq(`data->>${p.ressource.nom}`, lieu).limit(1)]) : [{ data: [] }, { data: [] }];
+  // Après coup (deux enregistrements au même instant) : seules les fiches plus anciennes comptent, une des deux reste donc toujours
+  const voisins = ((v.data ?? []) as any[]).filter((x) => !moi?.at || x.at < moi.at || (x.at === moi.at && x.id < moi.id));
+  return controler(metier, col, { avant, apres, id: moi?.id ?? null, voisins, ressource: ((l.data ?? []) as any[])[0]?.data ?? null }) as string | null;
+}
 async function verifierQuota(admin: SupabaseClient, app: any, titulaire: any, espace: string, col: string, publicPage = false) {
   const q = quota(app, titulaire, col);
   if (!q) return;
@@ -486,6 +497,7 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       // Règle d'unicité (un créneau = une réservation) : vérifiée avant, puis après l'enregistrement (deux visiteurs au même instant)
       const RGp = await import("./regles-donnees.ts"), rgp = RGp.reglesDe(app.spec), ru = (rgp.uniques ?? []).find((x) => x.col === col);
       const memes = async () => { if (!ru) return []; let q = admin.from("saas_app_rows").select("id, data, at").eq("app_id", app.id).eq("espace_id", espace).eq("col", col); for (const c of ru.champs.slice(0, 4)) q = q.eq(`data->>${c}`, String((b.data as any)?.[c] ?? "")); return ((await q.limit(20)).data ?? []) as any[]; };
+      { const m = await refusMetier(admin, app, espace, col, null, propre(b.data)); if (m) throw new Err(409, m.replace(/ \([^)]*\)\.$/, ".")); } // un visiteur ne voit jamais le nom d'un autre client
       if (ru && RGp.conflitUnique(rgp, col, propre(b.data), await memes())) throw new Err(409, "Ce créneau vient d'être pris, choisissez-en un autre.");
       const { data: r } = await admin.from("saas_app_rows").insert({ app_id: app.id, user_id: espace, espace_id: espace, col, data: { ...propre(b.data), _public: true, _ip: ip } }).select("id, data, at, maj").single();
       if (ru && r && RGp.perdantSimultane(rgp, col, r as any, await memes())) { await admin.from("saas_app_rows").delete().eq("id", (r as any).id); throw new Err(409, "Ce créneau vient d'être pris, choisissez-en un autre."); }
@@ -1235,7 +1247,9 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
         donnees = { ...donnees, _pour: (cible as any).espace_id };
       }
       { const c = await unique(col, donnees); if (c) throw new Err(409, `Déjà pris : une autre fiche a les mêmes ${c.regle.champs.join(" et ")}.`); }
+      { const m = await refusMetier(admin, app, espace, col, null, donnees); if (m) throw new Err(409, m); }
       const { data } = await admin.from("saas_app_rows").insert({ app_id: app.id, user_id: user.id, espace_id: espace, col, data: donnees }).select("id, data, at, maj, espace_id, user_id").single();
+      if (data && (app.spec as any)?.metier?.periode?.col === col) { const m = await refusMetier(admin, app, espace, col, null, donnees, data as any); if (m) { await admin.from("saas_app_rows").delete().eq("id", (data as any).id); throw new Err(409, m); } }
       // Deux enregistrements au même instant : la fiche la plus ancienne reste, l'autre est retirée et refusée
       if (data && (regles.uniques ?? []).some((x) => x.col === col)) { const r = (regles.uniques ?? []).find((x) => x.col === col)!; let q = rows().eq("col", col); for (const c of r.champs.slice(0, 4)) q = q.eq(`data->>${c}`, String((donnees as any)[c] ?? "")); const { data: L } = await q.limit(20);
         if (RG.perdantSimultane(regles, col, data as any, (L ?? []) as any)) { await admin.from("saas_app_rows").delete().eq("id", (data as any).id); throw new Err(409, `Déjà pris : une autre fiche vient d'être enregistrée avec les mêmes ${r.champs.join(" et ")}.`); } }
@@ -1253,6 +1267,7 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       if (!cur || !RG.peutVoir(droitsDe(col), cur.data as any)) throw new Err(404, "Élément introuvable");
       { const c = await unique(col, { ...(cur.data as object), ...propre(b.data) }, cur.id); if (c) throw new Err(409, `Déjà pris : une autre fiche a les mêmes ${c.regle.champs.join(" et ")}.`); }
       const gp = gardePaye(cur.data, propre(b.data));
+      { const m = await refusMetier(admin, app, espace, col, cur.data as any, { ...(cur.data as object), ...gp.nouv }, { id: cur.id }); if (m) throw new Err(409, m); }
       const garde = { ...(parties(col) ? { _pour: (cur.data as any)?._pour } : {}), ...gp.garde };
       const { data } = await admin.from("saas_app_rows").update({ data: { ...sansCalcul(propre({ ...(cur.data as object), ...gp.nouv })), ...garde }, maj: new Date().toISOString() }).eq("id", cur.id).select("id, data, at, maj").single();
       if (data && ((app.spec as any)?.automatisations ?? []).length) (data as any).data = await autos("fiche_modifiee", col, data as any, cur.data as any);

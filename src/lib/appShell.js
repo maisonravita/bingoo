@@ -383,7 +383,7 @@ const lisible = (() => {
       if (el.closest(".hero-cine, .hero-mot, .hero-hublot, .hero-lueur, .hero-galerie, .hero-bento, .hero-affiche, .hero-carte, .hero-ruban, .hero-moitie, .hero-arche, .hero-bandeau, .hero-mosaique, .hero-paysage, .hero-horizon, .hero-immersif, .s-recit, .s-clair") || (window.__bingooNavHaut && el.closest(".nav"))) continue;
       // Un bouton plein (fond de couleur, dégradé) garde ses couleurs : seuls les liens et boutons sans fond sont corrigés
       const btn = el.closest("a, button, [role=button]");
-      if (btn) { const cb = getComputedStyle(btn), bg = num(cb.backgroundColor); if ((bg && bg[3] > 0.1) || (cb.backgroundImage && cb.backgroundImage !== "none") || /\\bbtn\\b/.test(btn.className)) continue; }
+      if (btn) { const cb = getComputedStyle(btn), bg = num(cb.backgroundColor); if ((bg && bg[3] > 0.1) || (cb.backgroundImage && cb.backgroundImage !== "none") || /\\bbtn\\b/.test(btn.className) || (" " + btn.className + " ").includes(" bg-[var(--c)] ")) continue; } // plein même si sa couleur de fond n'est pas encore chargée
       let texte = false; for (const k of el.childNodes) if (k.nodeType === 3 && k.textContent.trim().length > 1) { texte = true; break; }
       if (!texte) continue; n++;
       const cs = getComputedStyle(el), c = num(cs.color); if (!c || c[3] < 0.5) continue;
@@ -820,7 +820,7 @@ const ia = (consigne, o = {}) => call("ia", { consigne, texte: o.texte ?? "", js
 // Page partagée par un lien privé : adresse complète pour un client précis (le serveur ne renvoie que ses lignes)
 const lienPublic = (page, jeton) => (B.retour || location.href.split("?")[0]).split("?")[0] + "?page=" + encodeURIComponent(page) + "&e=" + (ETAT_ME?.espace ?? "exemple") + (jeton ? "&jeton=" + encodeURIComponent(jeton) : "");
 const JETON_PAGE = PAGE?.jeton ?? (B.verif || B.essai ? Object.values(S.demo ?? {}).flat().map((x) => x?.[Object.keys(x ?? {}).find((k) => /^(jeton|token|code_acces|cle_acces)(_|$)/.test(k))]).find(Boolean) : "") ?? "";
-const ctx = { lienPublic, defs: S.collections ?? [], pages: (S.ecrans ?? []).filter((e) => e.public), html, h, Fragment, useState, useEffect, useMemo, useRef, useCallback, ui, fmt, db, useCollection, toast, go, Icone, ia, email, annulerEmail, emailsEnvoyes, pdf, lienAgenda };
+const ctx = { lienPublic, metier: S.metier ?? null, defs: S.collections ?? [], pages: (S.ecrans ?? []).filter((e) => e.public), html, h, Fragment, useState, useEffect, useMemo, useRef, useCallback, ui, fmt, db, useCollection, toast, go, Icone, ia, email, annulerEmail, emailsEnvoyes, pdf, lienAgenda };
 const iaPublic = (consigne, o = {}) => call("public-ia", { page: PAGE?.id, espace: PAGE?.espace, consigne, texte: o.texte ?? "", json: !!o.json }).then((r) => r.resultat);
 const ctxPublic = { ...ctx, db: dbPublic, useCollection: mkUseCollection(dbPublic), ia: refuse, email: refuse, annulerEmail: refuse, emailsEnvoyes: refuse, lienAgenda: refuse, go: () => {} };
 // Outil ou jeu (troisième type de projet) : une page ouverte directement, sans compte ni serveur.
@@ -839,7 +839,7 @@ const ctxOutil = { ...ctx, useMemoire, db: dbOutil, useCollection: mkUseCollecti
 // Composants professionnels fournis aux écrans écrits par l'IA (méthode v2) : une seule copie dans la page, pas une par écran
 const COMMUN_PRO = ${JSON.stringify(COMMUN).replace(/</g, "\\u003c")}, PRO = S.composants === "pro" ? COMMUN_PRO : "";
 // Tableau par étapes du kit : une étape vide se replie, une étape à la fois au téléphone (l'ancien laissait un grand vide)
-const ENTETE_PRO = "const lienPublic=ctx.lienPublic,DEFS=ctx.defs,PAGES=ctx.pages;\\n";
+const ENTETE_PRO = "const lienPublic=ctx.lienPublic,DEFS=ctx.defs,PAGES=ctx.pages,METIER=ctx.metier;\\n";
 // Une correction sans IA (spec.complements) apporte le kit avec elle : les SaaS d'avant la méthode v2 ne l'ont pas, et leur onglet restait invisible
 const SOURCE_KIT = PRO || (Object.keys(S.complements ?? {}).length ? COMMUN_PRO : "");
 const KIT = SOURCE_KIT ? (() => { try { return new Function("ctx", "const {html,h,Fragment,useState,useEffect,useMemo,useRef,useCallback,ui,fmt,db,useCollection,toast,go,Icone}=ctx;\\n" + ENTETE_PRO + SOURCE_KIT + "\\nreturn { Etapes, Gestion, Onglets };")(ctx); } catch (e) { console.error("kit", e); return null; } })() : null;

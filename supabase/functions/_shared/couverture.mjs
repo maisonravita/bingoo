@@ -21,6 +21,8 @@ export function usages(code) {
   for (const m of c.matchAll(/\{([^}]*)\}\s*=\s*useCollection\(\s*["'](\w+)["']/g)) if (/\bupdate\b/.test(m[1])) modifie.add(m[2]);
   for (const m of c.matchAll(/\bdb\.update\(\s*["'](\w+)["']/g)) modifie.add(m[1]);
   for (const m of c.matchAll(/(?:ui\.Fiches|\bGestion\b)[^>]*?\bcol=(?:\$\{)?["'](\w+)["']/g)) { modifie.add(m[1]); cree.add(m[1]); lit.add(m[1]); }
+  for (const m of c.matchAll(/\bReservations\b[^>]*?\bcree="(\w+)"(?:\s+traite="(\w+)")?/g)) { for (const n of [m[1], m[2]].filter(Boolean)) { lit.add(n); modifie.add(n); } cree.add(m[1]); }
+  for (const m of c.matchAll(/\bDossiers\b[^>]*?\bcol="(\w+)"(?:\s+lie="(\w+)")?/g)) for (const n of [m[1], m[2]].filter(Boolean)) { cree.add(n); lit.add(n); modifie.add(n); }
   if (!modifie.size && /\.update\(/.test(c)) for (const n of lit) modifie.add(n); // modification indirecte : on ne condamne pas sans preuve
   return { cree, lit, modifie };
 }
@@ -53,12 +55,24 @@ export function orphelines(spec) {
 }
 // Promesses de la page de vente vérifiables dans le code : si rien ne les tient, la phrase est retirée (jamais une fonction annoncée et absente)
 export const PREUVES = [
+  // Règles du métier : la preuve est la règle que le serveur applique, ou le composant du kit qui la montre (codeProuve)
+  [/en double|double r[ée]servation|surbook|d[ée]j[àa] pris|vraiment libre|places? libres?/i, /REGLE_DOUBLE/], [/vaccins?|p[ée]rim[ée]|date de validit[ée]|expir/i, /REGLE_VALIDITE/],
+  [/se calcule|calcul[ée]?\b.{0,40}(?:acompte|prix|montant|s[ée]jour|tarif)|(?:acompte|prix|montant).{0,40}\bcalcul/i, /REGLE_PRIX|tarif\w*\s*[)*]|\*\s*\(?\s*(?:pct|taux|prix|tarif)/i], [/reconna[iî]t|d[ée]j[àa] (?:client|connu|enregistr[ée])/i, /REGLE_RECONNAIT/],
+  [/e-?mail.{0,60}(?:part|envoy|confirm|refus)|(?:confirmation|refus|r[ée]ponse).{0,40}par e-?mail/i, /\bemail\s*\(|confirmation\s*:/],
   [/\brappels?\b|relances? automatiques?|vous pr[ée]vient/i, /\bquand\s*:|rappels?\s*:\s*\[|url_surveillee/], [/alertes? (?:par )?e-?mail/i, /\bemail\s*\(|url_surveillee/],
   [/\bpdf\b/i, /\bpdf\s*\(/], [/\bIA\b|intelligence artificielle/, /\bia\s*\(/], [/\bsms\b|whatsapp/i, /(?!)/],
   [/signature [ée]lectronique/i, /(?!)/], [/par (?:consultant|collaborateur|commercial|utilisateur)\b|attribu\w+ .{0,30}(?:consultant|collaborateur)/i, /consultant|collaborateur|responsable|assigne/],
 ];
+/** Ce que le code et les règles du serveur prouvent ensemble : un composant du kit apporte ses capacités, une règle aussi. */
+export function codeProuve(spec) {
+  const c = liste(spec.ecrans).map((e) => e.code ?? "").join("\n"), m = spec.metier, kit = [];
+  if (m?.periode) kit.push("REGLE_DOUBLE");
+  if (Object.keys(m?.validites ?? {}).length && (/\b(Reservations|Dossiers)\b|"forme":"periode"/.test(c) || Object.values(m.validites).flat().some((v) => c.includes(v.champ)))) kit.push("REGLE_VALIDITE");
+  if (/\bReservations\b/.test(c)) kit.push("email( pdf( .reduce( REGLE_PRIX", m?.periode?.demandes ? "REGLE_RECONNAIT" : "");
+  return c + "\n" + kit.join(" ");
+}
 export function promessesTenues(spec) {
-  const code = liste(spec.ecrans).map((e) => e.code ?? "").join("\n"), faux = PREUVES.filter(([, p]) => !p.test(code)).map(([r]) => r), ment = (...t) => faux.some((r) => r.test(t.filter(Boolean).join(" "))), retires = [];
+  const code = codeProuve(spec), faux = PREUVES.filter(([, p]) => !p.test(code)).map(([r]) => r), ment = (...t) => faux.some((r) => r.test(t.filter(Boolean).join(" "))), retires = [];
   const garde = (xs, f) => liste(xs).filter((x) => { const m = ment(...f(x)); if (m) retires.push(f(x).filter(Boolean).join(" : ").slice(0, 140)); return !m; });
   const phrase = (t) => { if (!t || !ment(t)) return t; const p = String(t).split(/(?<=[.!?])\s+/).filter((x) => { if (ment(x)) { retires.push(x.slice(0, 140)); return false; } return true; }); return p.join(" "); };
   const sections = liste(spec.page?.sections).map((s, i) => { const items = s.items ? garde(s.items, (x) => [x.titre, x.texte]) : undefined; return { ...s, ...(s.texte ? { texte: phrase(s.texte) } : {}), ...(s.titre && i && ment(s.titre) ? { titre: "" } : {}), ...(items ? { items } : {}) }; })

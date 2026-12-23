@@ -1,7 +1,7 @@
 // Bingoo Quality Engine (22 déc. 2026) : le contrat de parcours d'un SaaS. Décidé AVANT la construction, joué APRÈS par le robot
 // (scripts/qualite/robot.mjs), exigé avant toute mise en ligne. Kelvo était validé « 7 écrans sur 7 » alors qu'on ne pouvait pas y créer
 // un poste : le robot regardait des écrans, pas ce que l'utilisateur vient y faire. Fonctions pures, sans IA.
-import { champJeton, repartir, usages, PREUVES } from "./couverture.mjs";
+import { champJeton, codeProuve, orphelines, repartir, usages, PREUVES } from "./couverture.mjs";
 const liste = (x) => Array.isArray(x) ? x : [];
 const plat = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const racine = (m) => m.replace(/(aux|x|s|es)$/, "");
@@ -100,7 +100,7 @@ const GENERAL = /^tout (?:ce qui|essentiel|solo|le|de)|inclus dans|support|assis
  * → [{ texte, ou, preuve: "parcours"|"code"|"general"|null, parcours?, tenue }]. tenue === false : la phrase ne doit pas être publiée.
  */
 export function relierPromesses(spec, contrat, resultats = null) {
-  const code = liste(spec.ecrans).map((e) => e.code ?? "").join("\n") + (liste(spec.automatisations).length ? "\nAUTOMATISATION" : ""), out = [], pleine = liste(spec.ecrans).some((e) => e.code);
+  const code = codeProuve(spec) + (liste(spec.automatisations).length ? "\nAUTOMATISATION" : ""), out = [], pleine = liste(spec.ecrans).some((e) => e.code);
   const absent = [...PREUVES.map(([r, p]) => ["", r, p]), ...CAPACITES].filter(([, , p]) => pleine ? !p.test(code) : p === TOUJOURS || String(p) === "/(?!)/");
   const juger = (texte, ou) => {
     const t = String(texte ?? "").trim(); if (t.length < 4) return;
@@ -131,6 +131,21 @@ export function retirerPromesses(spec, contrat, resultats = null) {
   return { retires, spec: { ...spec, ...(spec.page ? { page: { ...spec.page, sections } } : {}), atouts: liste(spec.atouts).map((x) => item(x, "titre", "texte")).filter(Boolean), faq: liste(spec.faq).map((x) => ({ ...x, r: phrases(x.r) })).filter((x) => x.r), formules: liste(spec.formules).map((f) => ({ ...f, inclus: garde(f.inclus, (x) => x, "formule") })) } };
 }
 
+/**
+ * Un SaaS est complet quand chacune de ses fonctions clés est prouvée. Sinon : ce qui manque, en clair, et l'écran concerné.
+ * Rien n'est supposé : une fonction que ni une règle, ni un composant, ni un parcours ne porte compte comme manquante.
+ */
+export function completude(spec, contrat = liste(spec?.parcours)) {
+  const seule = (t, ou) => relierPromesses({ ...spec, page: null, atouts: [], faq: [], formules: [{ nom: ou, inclus: [t] }] }, contrat)[0], manques = [], fonctions = liste(spec?.qualite?.fonctions);
+  for (const f of fonctions) { const p = seule(String(f), "cle"); if (p && !p.tenue) manques.push({ quoi: String(f).slice(0, 160), pourquoi: p.manque ?? "Rien ne le prouve", ecran: null }); }
+  for (const e of liste(spec?.ecrans)) {
+    if (!e.code) manques.push({ quoi: `L'écran « ${e.titre} »`, pourquoi: "Il n'est pas écrit", ecran: e.id });
+    else if (/Écran de secours composé/.test(e.code)) manques.push({ quoi: `L'écran « ${e.titre} »`, pourquoi: "Il n'a que sa gestion de base, pas ce qui était prévu", ecran: e.id });
+  }
+  for (const n of orphelines(spec ?? {})) manques.push({ quoi: `Gérer « ${liste(spec.collections).find((c) => c.nom === n)?.label ?? n} »`, pourquoi: "Aucun écran ne le permet", ecran: null });
+  return { complet: !manques.length, prouvees: fonctions.length - manques.filter((m) => fonctions.some((f) => String(f).startsWith(m.quoi.slice(0, 80)))).length, fonctions: fonctions.length, manques };
+}
+
 /** Une page où le client retrouve SA fiche par un code la lit sans que ce soit déclaré : « Recherche impossible ». L'accès est accordé seulement
  *  aux données protégées par un code (le serveur ne rend alors que la fiche de ce code) ; toute autre lecture reste refusée. */
 const nonDeclarees = (spec) => liste(spec?.ecrans).filter((e) => e.public).flatMap((e) => [...new Set([...String(e.code ?? "").matchAll(/\b(?:db\.(?:list|get)|useCollection)\(\s*["'](\w+)["']/g)].map((m) => m[1]))].filter((n) => !liste(e.lecture).includes(n)).map((n) => ({ page: e.id, collection: n, code: !!champJeton(liste(spec.collections).find((c) => c.nom === n)) })));
@@ -153,6 +168,7 @@ export function completer(spec, echecs, contrat) {
   for (const id of echecs) {
     const p = liste(contrat).find((x) => x.id === id); if (!p?.collection || !p.ecran || !["creer", "changer", "recevoir", "lien"].includes(p.type)) continue;
     if (p.type === "recevoir" && liste(echecs).includes("envoi:" + p.id)) continue;
+    if (p.type === "creer" && usages(liste(spec.ecrans).find((e) => e.id === p.ecran)?.code).cree.has(p.collection) && spec.metier) continue; // l'écran sait déjà le faire : un second onglet cacherait le défaut au lieu de le corriger
     const l = (complements[p.ecran] ??= []), deja = l.find((x) => x.col === p.collection), recu = contrat.some((x) => x.id === "recevoir:" + p.collection);
     if (Object.values(complements).flat().some((x) => x.col === p.collection && x !== deja)) continue;
     if (!deja) { l.push({ col: p.collection, recu }); poses.push({ ecran: p.ecran, collection: p.collection }); }
@@ -170,7 +186,8 @@ export function verdict(contrat, resultats, version) {
 /** Peut-on mettre en ligne ? Ne concerne que les SaaS construits avec un contrat de parcours : les autres gardent leur règle. */
 export function refusDeLivraison(app) {
   const c = liste(app?.spec?.parcours); if (!c.length) return null;
-  const v = app?.verif?.parcours;
+  const v = app?.verif?.parcours, plein = app.spec.metier ? completude(app.spec, c) : null; // recalculé à chaque fois : corriger le manque suffit à lever le refus
+  if (plein && !plein.complet) return `Ton SaaS n'est pas complet : ${plein.manques.slice(0, 2).map((m) => m.quoi.replace(/\.$/, "")).join(" ; ")}. La mise en ligne s'ouvre quand c'est fait.`;
   if (!v || Number(v.version) !== Number(app.version)) return "Bingoo joue encore les parcours de tes futurs clients. La mise en ligne s'ouvre dès qu'ils passent tous.";
   if (v.note && v.ok && !v.note.livrable) return v.note.revue_faite ? `Mise en ligne retenue : ${v.note.bloquants?.[0] ?? String(v.note.total).replace(".", ",") + "/100, il en faut 90"}. Bingoo reprend ce qui manque.` : "Bingoo termine la revue visuelle de ton SaaS. La mise en ligne s'ouvre juste après.";
   if (!v.ok) return `Mise en ligne retenue : ${v.echecs.length > 1 ? v.echecs.length + " parcours essentiels ne fonctionnent" : "un parcours essentiel ne fonctionne"} pas encore (${v.echecs.slice(0, 3).map((e) => e.titre).join(", ")}). Bingoo les corrige.`;

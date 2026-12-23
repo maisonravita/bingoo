@@ -19,7 +19,7 @@ import { alignerCode } from "./contrat-donnees.ts";
 import { nettoyerPage, structureOrigine, textesDePage, textesOrigine, tropProches } from "./page-plan.ts";
 // @ts-ignore module JS partagé
 // @ts-ignore module JS partagé (testé dans tests/composition.mjs)
-import { codeAccueil, planAccueil } from "./accueil-metier.mjs";
+import { codeAccueil, composerEcran, planAccueil } from "./accueil-metier.mjs";
 // @ts-ignore module JS partagé
 import { appliquer, candidats, choisir, emblemeDe, epurer, PRINCIPES_ECRANS, PRINCIPES_VITRINE } from "./direction-artistique.mjs";
 // @ts-ignore module JS partagé
@@ -27,12 +27,14 @@ import { codeSecours, controlerEcran, estDur } from "./qualite-ecran.mjs";
 // @ts-ignore module JS partagé
 import { champJeton, manquesEcran, orphelines, repartir } from "./couverture.mjs";
 // @ts-ignore module JS partagé
-import { completer, contratParcours, retirerPromesses } from "./parcours.mjs";
+import { completer, completude, contratParcours, retirerPromesses } from "./parcours.mjs";
 // @ts-ignore module JS partagé
 import { consigneMetier } from "./metiers.mjs";
 // @ts-ignore module JS partagé
 import { socleDuDomaine } from "./modele-proche.mjs";
 // @ts-ignore module JS partagé
+// @ts-ignore module JS partagé
+import { accorderDemo, consigneRegles, metierDe } from "./metier.mjs";
 import { cle, codeDe, coupeAuMot, prochaine, retoucher, sansReprise, squelette } from "./methode-v2.mjs";
 
 const EN_PARALLELE = 4;
@@ -115,7 +117,7 @@ export async function depenseDe(job: any) {
   const { data: dp } = await admin.from("dossiers_projet").select("reference, origine").eq("id", job.dossier_id).eq("workspace_id", job.workspace_id).maybeSingle();
   const avant = cleAvant(job.workspace_id, (dp as any)?.origine === "explorer" ? (dp as any).reference : null);
   const [{ data: usage, error }, plafond] = await Promise.all([
-    admin.from("ai_usage").select("*").eq("workspace_id", job.workspace_id).gte("at", new Date(Date.parse(job.cree) - 24 * 36e5).toISOString()).limit(2000), plafondProjet()]);
+    admin.from("ai_usage").select("*").or(`workspace_id.eq.${job.workspace_id},and(workspace_id.is.null,contexte->>projet.eq."${avant}")`).gte("at", new Date(Date.parse(job.cree) - 24 * 36e5).toISOString()).limit(2000), plafondProjet()]);
   return { cout: error ? null : coutProjet({ job: { ...job, maj: job.statut === "fini" ? job.maj : new Date().toISOString() }, avant, usage: usage ?? [] }), plafond };
 }
 const texteDe = (r: any) => (r.content ?? []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("");
@@ -128,7 +130,7 @@ async function fondations(job: any, wsId: string, c: any, nom: string, domaine: 
   const recents = (derniers ?? []) as { id: string; couleur: string; compo?: unknown }[];
   const univers = candidats(metier, nom, recents), socle = socleDuDomaine(domaine);
   const origine = domaine ? await structureOrigine(domaine).catch(() => null) : null;
-  const produit = JSON.stringify({ nom, concept: c.concept, clientele: c.clientele, qui_paie: c.qui_paie, formules: c.formules, ecrans: c.ecrans, pages_publiques: c.pages_publiques, donnees: c.donnees, fonctions_cles: c.fonctions_cles, ameliorations: c.ameliorations });
+  const produit = JSON.stringify({ nom, concept: c.concept, clientele: c.clientele, qui_paie: c.qui_paie, formules: c.formules, ecrans: c.ecrans, pages_publiques: c.pages_publiques, donnees: c.donnees, fonctions_cles: c.fonctions_cles, ameliorations: c.ameliorations, ...(c.regles?.length ? { regles_du_metier: c.regles } : {}) });
   // Chaque moitié payée est gardée tout de suite : si l'autre échoue, on ne la repaie pas au passage suivant
   const garde: any = { archi: job.plan?.archi ?? null, vitrine: job.plan?.vitrine ?? null };
   const moitie = async (k: "archi" | "vitrine", faire: () => Promise<any>) => {
@@ -213,21 +215,21 @@ ${s.collections.map((c: any) => `- ${c.nom} : ${c.champs.map((f: any) => f.nom +
 async function ecrireUn(wsId: string, appId: string, spec: any, plan: any, e: any, echeance: number) {
   const p = plan.ecrans?.[e.id] ?? {}, ref = referenceDe(p.reference);
   // Accueil sans donnée à gérer : la forme des données donne le poste de travail du métier. Écrit sans IA, donc sans coût ni aléa.
-  if (e.id === spec.ecrans.find((x: any) => !x.public)?.id && !p.gere?.length && !p.suit?.length) {
-    const accueil = planAccueil(spec);
-    if (accueil) { await appelerConstruire(wsId, "ecrire_ecran", { app_id: appId, ecran_id: e.id, code: codeAccueil(accueil) }); return []; }
-  }
+  const accueil = e.id === spec.ecrans.find((x: any) => !x.public)?.id && !p.gere?.length && !p.suit?.length ? planAccueil(spec) : null;
+  // Métier reconnu : planning, suivi et fiches viennent du kit, avec les règles que le serveur applique
+  const compose = accueil ? codeAccueil(accueil) : composerEcran(spec, e, p);
+  if (compose) { await appelerConstruire(wsId, "ecrire_ecran", { app_id: appId, ecran_id: e.id, code: compose }); return []; }
   const demande = `${resumeSpec(spec)}
 
 ÉCRAN À ÉCRIRE : ${e.id} « ${e.titre} »
 But : ${e.but}
-${p.intention ? `Intention : ${p.intention}\n` : ""}${p.gere?.length ? `CET ÉCRAN EST LE SEUL À PERMETTRE DE CRÉER, MODIFIER ET SUPPRIMER : ${p.gere.map((n: string) => n + (champJeton(spec.collections.find((c: any) => c.nom === n)) ? " (avec son lien privé à copier)" : "")).join(", ")}. Sans cela, la fonction n'existe pas.\n` : ""}${p.suit?.length ? `CET ÉCRAN AFFICHE ET TRAITE ce que les visiteurs envoient : ${p.suit.join(", ")}.\n` : ""}${(() => { const l = (spec.parcours ?? []).filter((x: any) => x.collection && (x.ecran === e.id || x.page === e.id)); return l.length ? `PARCOURS QUE LE ROBOT JOUERA SUR CET ÉCRAN (la livraison en dépend) :\n${l.map((x: any) => `- ${x.titre} : ${x.etapes.join(" → ")}`).join("\n")}\n` : ""; })()}${e.public ? "" : consigneMetier([spec.pitch, spec.cible, spec.collections.map((c: any) => c.label ?? c.nom).join(" ")].join(" ")) + "\n"}${e.public ? DOC_PUBLIC(e) : `\n${FAMILLES[spec.famille]?.guide ?? ""}`}
+${p.intention ? `Intention : ${p.intention}\n` : ""}${p.gere?.length ? `CET ÉCRAN EST LE SEUL À PERMETTRE DE CRÉER, MODIFIER ET SUPPRIMER : ${p.gere.map((n: string) => n + (champJeton(spec.collections.find((c: any) => c.nom === n)) ? " (avec son lien privé à copier)" : "")).join(", ")}. Sans cela, la fonction n'existe pas.\n` : ""}${p.suit?.length ? `CET ÉCRAN AFFICHE ET TRAITE ce que les visiteurs envoient : ${p.suit.join(", ")}.\n` : ""}${(() => { const l = (spec.parcours ?? []).filter((x: any) => x.collection && (x.ecran === e.id || x.page === e.id)); return l.length ? `PARCOURS QUE LE ROBOT JOUERA SUR CET ÉCRAN (la livraison en dépend) :\n${l.map((x: any) => `- ${x.titre} : ${x.etapes.join(" → ")}`).join("\n")}\n` : ""; })()}${e.public ? "" : consigneRegles(spec.metier)}${e.public ? "" : consigneMetier([spec.pitch, spec.cible, spec.collections.map((c: any) => c.label ?? c.nom).join(" ")].join(" ")) + "\n"}${e.public ? DOC_PUBLIC(e) : `\n${FAMILLES[spec.famille]?.guide ?? ""}`}
 ${ref ? `\nÉCRAN DE RÉFÉRENCE (bibliothèque Bingoo) : garde son niveau de finition, sa composition et ses gestes ; adapte-les à CE produit, à ses données et à son vocabulaire. Ne garde aucun champ, aucun mot ni aucun écran qui n'existe pas ici.\n\`\`\`js\n${ref}\n\`\`\`` : ""}
 
 Réponds avec le code seul, dans un bloc \`\`\`js.`;
   // Un nouvel essai sait pourquoi le précédent a été refusé : sans cela, il payait la même erreur
-  const refus = plan.refus?.[e.id];
-  const messages: any[] = [{ role: "user", content: demande + (refus ? `\n\nUne première version a été refusée : ${refus} Évite cela.` : "") }];
+  const refus = plan.refus?.[e.id], rejet = [...(plan.rejets?.[e.id] ?? [])].reverse().find((x: any) => x.code);
+  const messages: any[] = [{ role: "user", content: demande + (refus && !rejet ? `\n\nUne première version a été refusée : ${refus} Évite cela.` : "") }];
   const ecrire = async (m: any[], max = 12000) => { const phase = max < 12000 ? "retouche" : plan.essais?.[e.id] ? "reprise" : "ecran", appel = (max_tokens: number) => pourProjet({ phase, cible: e.id }, () => iaMessages({ system: SYSTEME, messages: m, max_tokens }, echeance));
     // Fin de budget : une réponse plus courte réserve moins. Un écran fait 3 000 à 6 000 jetons, 7 500 suffisent presque toujours
     const r = await appel(max).catch((x) => { if (x?.message !== MSG_PLAFOND_PROJET || max < 12000) throw x; return appel(7500); });
@@ -240,7 +242,11 @@ Réponds avec le code seul, dans un bloc \`\`\`js.`;
     const ct = alignerCode(code, spec), q = controlerEcran(ct.code, e, spec);
     return { bloquant: [...q.bloquant, ...(e.public ? [] : manquesEcran(ct.code, p, spec))], finition: [...q.finition, ...ct.alertes] };
   };
-  let code = codeDe(await ecrire(messages)), q = controler(code), corrige: string[] = [];
+  // Le code refusé reste dans le plan : on relit d'abord ce qui est déjà payé (la règle a pu être corrigée depuis), et on ne repart de zéro que s'il est inutilisable
+  let code = rejet?.code ?? "", q = code ? controler(code) : null as any, corrige: string[] = [];
+  if (code && !q.bloquant.length) { await appelerConstruire(wsId, "ecrire_ecran", { app_id: appId, ecran_id: e.id, code }); return ["Refus levé sans nouvel appel IA : " + rejet.raison]; }
+  if (code && (/Erreur de syntaxe/.test(q.bloquant[0]) || (plan.essais?.[e.id] ?? 0) > 1)) code = "";
+  if (!code) { code = codeDe(await ecrire(messages)); q = controler(code); }
   const defauts = [...q.bloquant, ...q.finition];
   if (defauts.length) {
     corrige = defauts;
@@ -249,7 +255,7 @@ Réponds avec le code seul, dans un bloc \`\`\`js.`;
     const essai = retoucher(code, r);
     if (essai) { const q2 = controler(essai); if (q2.bloquant.length <= q.bloquant.length && q2.bloquant.length + q2.finition.length <= defauts.length) { code = essai; q = q2; } }
     // Réécrit une fois ; ensuite, un écran qui s'ouvre est gardé et le robot fait corriger le reste. Un écran qui ne s'ouvrirait pas n'est jamais enregistré.
-    if (q.bloquant.some(estDur) || (q.bloquant.length && !plan.essais?.[e.id])) throw new Error(q.bloquant.join(" ").slice(0, 300));
+    if (q.bloquant.some(estDur) || (q.bloquant.length && !plan.essais?.[e.id])) throw Object.assign(new Error(q.bloquant.join(" ").slice(0, 300)), { code });
   }
   await appelerConstruire(wsId, "ecrire_ecran", { app_id: appId, ecran_id: e.id, code });
   return corrige;
@@ -305,6 +311,13 @@ export async function toursV2(jobId: string, wsId: string): Promise<{ fini?: boo
     await admin.from("build_v1_jobs").update({ journal, plan, verrou: new Date(Date.now() + VERROU_MS).toISOString(), maj: new Date().toISOString() }).eq("id", jobId);
     app = await lire();
   }
+  // Le métier est posé une fois, avant le premier écran : tous s'y réfèrent, et le serveur l'applique
+  if (!(app.brouillon ?? app.spec).metier) {
+    const b = app.brouillon ?? app.spec, { data: d } = await admin.from("dossiers_projet").select("brouillon").eq("id", job.dossier_id).eq("workspace_id", wsId).maybeSingle();
+    const metier = metierDe(b, (d as any)?.brouillon?.conception?.transitions, (d as any)?.brouillon?.conception?.regles), { demo, corrige } = accorderDemo(b, metier);
+    await admin.from("saas_apps").update({ brouillon: { ...b, metier, demo } }).eq("id", appId); noter({ outil: "metier", ok: true, regles: Object.keys(metier.cycles).length + (metier.periode ? 1 : 0) + Object.keys(metier.validites).length, exemples_corriges: corrige.length });
+    app = await lire();
+  }
   const spec = app.brouillon ?? app.spec;
   let suite = prochaine(plan, spec), pause: unknown = null;
   if (suite.faire === "ecrans") {
@@ -321,7 +334,8 @@ export async function toursV2(jobId: string, wsId: string): Promise<{ fini?: boo
           if (estPlafond(x)) { file.unshift(e); if (enVol <= 1) stop = true; return; }
           if (estPause(x)) { pause = x; return; }
           plan.essais = { ...(plan.essais ?? {}), [e.id]: (plan.essais?.[e.id] ?? 0) + 1 }; plan.refus = { ...(plan.refus ?? {}), [e.id]: String((x as Error)?.message ?? x).slice(0, 300) };
-          noter({ outil: "ecrire_ecran", ecran: e.id, ok: false, ms: Date.now() - t0, erreur: String((x as Error)?.message ?? x).slice(0, 200) });
+          if ((x as any)?.code) plan.rejets = { ...(plan.rejets ?? {}), [e.id]: [...(plan.rejets?.[e.id] ?? []), { le: new Date().toISOString(), raison: String((x as Error).message).slice(0, 300), code: String((x as any).code).slice(0, 60000) }].slice(-3) };
+          noter({ outil: "ecrire_ecran", ecran: e.id, ok: false, ...((x as any)?.code ? { code_garde: true } : {}), ms: Date.now() - t0, erreur: String((x as Error)?.message ?? x).slice(0, 200) });
         } finally { enVol--; }
         await admin.from("build_v1_jobs").update({ etape: `Écriture des écrans (${faits}/${total})`, journal, plan, maj: new Date().toISOString() }).eq("id", jobId).eq("statut", "en_cours");
       }
@@ -350,7 +364,8 @@ export async function toursV2(jobId: string, wsId: string): Promise<{ fini?: boo
     const tenues = retirerPromesses(fini, contrat);
     if (tenues.retires.length) noter({ outil: "promesses", ok: true, retirees: tenues.retires.slice(0, 12) });
     await admin.from("saas_apps").update({ spec: { ...tenues.spec, qualite: q, parcours: contrat }, maj: new Date().toISOString() }).eq("id", appId);
-    await garder({ statut: "fini", etape: app.attente_validation ? "Construit : Bingoo joue les parcours de tes futurs clients" : "En ligne", erreur: null });
+    const plein = completude({ ...tenues.spec, qualite: q }, contrat); noter({ outil: "completude", ok: plein.complet, manques: plein.manques.slice(0, 8) });
+    await garder({ statut: "fini", etape: !plein.complet ? `Construit, mais incomplet : ${plein.manques[0].quoi.slice(0, 120)}` : app.attente_validation ? "Construit : Bingoo joue les parcours de tes futurs clients" : "En ligne", erreur: null });
     // Le robot ouvre et clique chaque écran tout de suite ; il fait corriger seul ce qui échoue (le passage planifié reste le secours)
     { const { lancerRobotVerif } = await import("./robots.ts"); await lancerRobotVerif(5).catch(() => null); }
     return { fini: true };

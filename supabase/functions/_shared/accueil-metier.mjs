@@ -8,6 +8,8 @@ const statutDe = (c) => (c.champs ?? []).find((f) => f.type === "choix" && /^(st
 const enfants = (cols, p) => cols.filter((c) => c !== p).map((c) => ({ c, lien: champ(c, new RegExp("^" + rac(p.nom) + "s?_id$")), nom: champ(c, new RegExp("^" + rac(p.nom) + "s?_nom$")) })).filter((x) => x.lien || x.nom);
 
 const FORMES = [
+  // Une place occupée d'une date à une autre : la journée se lit en arrivées, départs et places libres
+  (cols, demo, metier) => metier?.periode ? { forme: "periode", col: metier.periode.col, date: metier.periode.debut } : null,
   // Rendez-vous, interventions, séances : une date et une heure
   (cols) => { for (const c of cols) { const date = champ(c, /^(date|jour|debut)$/, DATE), heure = champ(c, /^heure/, TEXTE), iso = !date && champ(c, /^debut$/, TEXTE) && champ(c, /^duree/, NB) ? "debut" : null; if ((date && heure && !champ(c, /^(places|capacite|jauge)/, NB)) || iso) return { forme: "journee", col: c.nom, date: date ?? iso, heure: iso ? null : heure, duree: champ(c, /^(duree|temps)/, NB), qui: champ(c, /^(technicien|intervenant|praticien|membre|coach|formateur|employe|collaborateur|ressource|salle)/, TEXTE) }; } },
   // Dates à remplir : des places, et des inscrits
@@ -27,7 +29,7 @@ const FORMES = [
 ];
 /** Le plan de l'accueil, ou null quand aucune forme n'est sûre : l'écran reste alors à écrire. */
 export function planAccueil(spec) {
-  const cols = (spec?.collections ?? []).filter((c) => c?.champs?.length && !/reglage|parametre|disponibilite|horaire|entreprise|profil/.test(c.nom)); let plan = null; for (const f of FORMES) if ((plan = f(cols, spec.demo) ?? null)) break;
+  const cols = (spec?.collections ?? []).filter((c) => c?.champs?.length && !/reglage|parametre|disponibilite|horaire|entreprise|profil/.test(c.nom)); let plan = null; for (const f of FORMES) if ((plan = f(cols, spec.demo, spec.metier) ?? null)) break;
   if (!plan) return null;
   const c = cols.find((x) => x.nom === plan.col), prives = (spec.ecrans ?? []).filter((e) => !e.public), ecranDe = (n) => prives.find((e, i) => i && (rac(e.id) === rac(n) || rac(e.titre).includes(rac(n)) || rac(n).includes(rac(e.id))))?.id ?? null;
   // La courbe du bas : l'argent s'il y en a, sinon l'activité, sur la donnée la plus datée
@@ -35,3 +37,16 @@ export function planAccueil(spec) {
   return { ...plan, nom: champ(c, NOM) ?? champ(c, /_nom$|_titre$/) ?? c.champs[0].nom, label: c.label ?? null, ecran: ecranDe(plan.col) ?? (plan.enfant && ecranDe(plan.enfant)) ?? prives[1]?.id ?? null, ...(courbes[0] ? { courbe: { col: courbes[0].col, date: courbes[0].date, valeur: courbes[0].valeur ?? null } } : {}), disposition: spec.compo?.accueil ?? "marge" };
 }
 export const codeAccueil = (plan) => `// Accueil composé par Bingoo d'après la forme des données (accueil-metier.mjs)\nconst PLAN = ${JSON.stringify(plan)};\nfunction Ecran({ user }) { return html\`<\${Accueil} plan=\${PLAN} user=\${user}/>\`; }`;
+
+/** Écrans que le kit sait faire mieux que l'IA parce que le métier est reconnu : planning, suivi, fiches liées. Écrits sans IA, null sinon. */
+export function composerEcran(spec, e, role = {}) {
+  const p = spec?.metier?.periode; if (e?.public || !p) return null;
+  const gere = role.gere ?? [], suit = role.suit ?? [], tous = [...gere, ...suit], nom = plat(e.titre), prives = (spec.ecrans ?? []).filter((x) => !x.public), titre = String(e.titre ?? "").replace(/["`$<>\\]/g, "");
+  if (prives[0]?.id === e.id && !tous.length) return codeAccueil(planAccueil(spec));
+  const bloc = (vue) => `// Écran composé par Bingoo : règles et données du métier (metier.mjs), sans IA\nfunction Ecran() { return html\`<\${Reservations} vue="${vue}" titre="${titre}" cree="${p.col}"${p.demandes ? ` traite="${p.demandes.col}"` : ""}/>\`; }`, siens = [p.col, p.demandes?.col];
+  if (tous.every((n) => siens.includes(n)) && (tous.length || nom.includes(rac(plat(p.label))))) return bloc(/planning|calendrier|occupation|agenda|disponib/.test(nom) ? "planning" : "suivi");
+  // Fiches rattachées à la période (le chien et son propriétaire, le véhicule et son client) : liste, validités, historique
+  const lies = [p.sujet?.col, p.contact?.col].filter(Boolean);
+  if (gere.length && gere.length < 3 && !suit.length && gere.every((n) => lies.includes(n))) { const [a, b] = [...gere].sort((x, y) => lies.indexOf(x) - lies.indexOf(y)); return `// Écran composé par Bingoo : fiches liées, validités et historique, sans IA\nfunction Ecran() { return html\`<\${Dossiers} col="${a}"${b ? ` lie="${b}"` : ""} titre="${titre}"/>\`; }`; }
+  return null;
+}

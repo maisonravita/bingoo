@@ -28,10 +28,18 @@ export const DIRECTIONS = [
   D({ id: "campus", nom: "Campus", pour: /formation|[ée]cole|cours|[ée]l[èe]ve|stagiaire|apprenti|[ée]tudiant|p[ée]dagog/i, couleurs: ["#1D4ED8", "#15803D", "#7E22CE"], fond: "#F6F8FD", encre: "#141B2D", titres: "Lexend", texte: "Lexend", style: "rond", forme: "arrondi", hero: 1, ton: "encourageant et limpide" }),
   D({ id: "club", nom: "Club", pour: /sport|club|association|adh[ée]rent|licenci|\bmatchs?\b|fitness|b[ée]n[ée]vole/i, couleurs: ["#B91C1C", "#166534", "#1E40AF"], fond: "#F7F8F8", encre: "#14181B", titres: "Barlow Condensed", texte: "Barlow", style: "sport", forme: "carre", hero: 2, ton: "énergique et collectif, on parle à une équipe" }),
   D({ id: "pilotage", nom: "Pilotage", pour: /crm|vente|prospect|commercial|recrut|candidat|agence|consultant|rh\b|paie|cong[ée]/i, couleurs: ["#3730A3", "#0F766E", "#9D174D"], fond: "#F6F6F9", encre: "#15162B", titres: "Manrope", texte: "Manrope", style: "geometrique", forme: "arrondi", hero: 0, ton: "efficace et orienté résultat, sans superlatif" }),
+  D({ id: "compagnon", nom: "Compagnon", pour: /chiens?\b|chats?\b|canin|f[ée]lin|anima(?:l|ux)|toilett|v[ée]t[ée]rinaire|[ée]levage|cheva(?:l|ux)|[ée]questre|cr[èe]che|garde d.enfants|nounou|pension/i, couleurs: ["#155E75", "#7C2D5E", "#1E4E8C"], seconde: "#B45F06", fond: "#F5F8FA", encre: "#14222B", titres: "Bricolage Grotesque", texte: "Nunito", style: "doux", forme: "arrondi", hero: 1, ton: "chaleureux et attentif, comme quelqu'un à qui on confie un proche" }),
   D({ id: "logis", nom: "Logis", pour: /immobil|loyer|locati|bailleur|propri[ée]taire|logement|syndic|conciergerie/i, couleurs: ["#1F5F4A", "#9A3412", "#334E68"], fond: "#F4F7F5", encre: "#1C2420", titres: "Outfit", texte: "Outfit", style: "nature", forme: "arrondi", hero: 0, ton: "posé et pratique, on tranquillise" }),
   D({ id: "signal", nom: "Signal", pour: /donn[ée]e|analy|statist|surveill|s[ée]curit|risque|technique|d[ée]velopp|api|automat|machine|industri/i, couleurs: ["#0369A1", "#4338CA", "#047857"], fond: "#F4F6F8", encre: "#0E1720", titres: "Space Grotesk", texte: "Inter", style: "tech", forme: "carre", hero: 2, ton: "factuel, chiffré quand c'est vrai, jamais bavard" }),
   D({ id: "carnet", nom: "Carnet", pour: /note|journal|[ée]crire|connaissance|document|wiki|lecture|habitude|question|formulaire|sondage|avis/i, couleurs: ["#1F3A5F", "#7A4E00", "#3F5B3A"], fond: "#F5F7FA", encre: "#1A2433", titres: "Newsreader", texte: "Source Sans 3", style: "editorial", forme: "arrondi", hero: 1, ton: "calme et personnel, peu de mots" }),
 ];
+/** À qui l'outil s'adresse, d'après la clientèle décrite : ce qui la gênerait est écarté avant tout choix esthétique. */
+const PUBLICS = [
+  { id: "terrain", dit: "mains prises, souvent debout ou au téléphone", r: /ind[ée]pendant|artisan|petite (?:structure|entreprise|[ée]quipe)|seule? |1 [àa] [2-5] personnes|terrain|chantier|commer[çc]ant/i, evite: { cadre: ["console", "registre"], matiere: ["trait"], ouverture: ["journal", "registre", "nuit"], titre: ["calme"] } },
+  { id: "public", dit: "particuliers, usage occasionnel", r: /particulier|famille|parents?\b|[ée]l[èe]ves?|grand public|adh[ée]rents?|passionn/i, evite: { cadre: ["console"], matiere: ["trait"], ouverture: ["registre", "nuit"] } },
+  { id: "expert", dit: "au bureau, toute la journée, beaucoup de données", r: /cabinet|direction|analyste|juriste|comptab|financi|responsable|ing[ée]nieur|d[ée]veloppeur|consultant/i, evite: { rayon: ["rond"], ouverture: ["telephone", "affiche"], champ: ["souligne"] } },
+];
+export const publicDe = (texte) => PUBLICS.map((p) => ({ p, n: (String(texte ?? "").match(new RegExp(p.r.source, "gi")) ?? []).length })).filter((x) => x.n).sort((a, b) => b.n - a.n)[0]?.p ?? { id: "tous", dit: "", evite: {} };
 const graine = (t) => { let h = 7; for (const c of String(t ?? "")) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 
 /** Les quatre univers proposés à l'IA : les plus proches du métier d'abord, puis d'autres pour garder un vrai choix. */
@@ -43,19 +51,21 @@ export function candidats(texte, nom, recents = []) {
 }
 /** Univers retenu (celui de l'IA s'il est dans la liste, sinon le premier) et sa couleur, différente d'un membre à l'autre. */
 export function choisir({ texte, nom, id, couleur, recents = [] }) {
-  const liste = candidats(texte, nom, recents), d = liste.find((x) => x.id === id) ?? liste[0];
+  const liste = candidats(texte, nom, recents), force = (x) => (String(texte ?? "").match(new RegExp(x.pour.source, "gi")) ?? []).length;
+  // L'IA choisit parmi les univers proches ; un univers deux fois moins parlant que le premier n'est pas le métier (Pensio avait reçu celui des loueurs)
+  const voulu = liste.find((x) => x.id === id), d = voulu && force(voulu) * 2 >= force(liste[0]) ? voulu : liste[0];
   // La même couleur dans le même univers n'est resservie que si les autres l'ont déjà été autant
   const servie = (x) => recents.filter((y) => y?.id === d.id && y?.couleur === lisible(x)).length, voulue = String(couleur ?? "").toUpperCase(), g = graine(nom);
   const c = d.couleurs.map((x, i) => ({ x, n: servie(x) - (x === voulue ? 0.5 : 0), r: (i - g % d.couleurs.length + d.couleurs.length) % d.couleurs.length })).sort((a, b) => a.n - b.n || a.r - b.r)[0].x;
   return { direction: d, couleur: c };
 }
 /** Charpente de l'espace connecté : un salon, un outil d'écriture et un parc locatif ne s'ouvrent pas sur le même menu. */
-export const CADRES = { cabinet: "registre", carnet: "registre", studio: "rail", campus: "rail", clinique: "rail", salon: "bandeau", terroir: "bandeau", pilotage: "console", signal: "console", logis: "couverture", club: "couverture" };
+export const CADRES = { compagnon: "rail", cabinet: "registre", carnet: "registre", studio: "rail", campus: "rail", clinique: "rail", salon: "bandeau", terroir: "bandeau", pilotage: "console", signal: "console", logis: "couverture", club: "couverture" };
 /** Pose l'univers sur le SaaS : la coque, les composants et la page de vente en héritent. */
 export function appliquer(spec, { direction: d, couleur, recents = [] }) {
-  const compo = composer({ univers: d.id, nom: spec.nom, recents, avec: { mobile: true } }), teinte = nuancer(couleur, spec.nom);
+  const compo = composer({ univers: d.id, nom: spec.nom, recents, avec: { mobile: true }, evite: publicDe([spec.pitch, spec.cible].join(" ")).evite }), teinte = nuancer(couleur, spec.nom);
   // Le fond et l'encre prennent un soupçon de la couleur propre au SaaS : la page entière lui appartient, pas seulement ses boutons
-  const couleurs = { ...palette(teinte, melange(d.fond, teinte, compo.teinte === "bain" ? 0.05 : 0.015), melange(d.encre, teinte, 0.12)), seconde: lisible(seconde(teinte, spec.nom)) };
+  const couleurs = { ...palette(teinte, melange(d.fond, teinte, compo.teinte === "bain" ? 0.05 : 0.015), melange(d.encre, teinte, 0.12)), seconde: lisible(d.seconde ?? seconde(teinte, spec.nom)) };
   return { ...spec, couleur: couleurs.primary, style: d.style, forme: { vif: "carre", net: "carre", doux: "arrondi", rond: "pilule" }[compo.rayon], fond: "gris", direction: { id: d.id, nom: d.nom }, cadre: compo.cadre, compo, signe: signe(d.id, spec.nom),
     design: { mode: "light", couleurs, polices: paireDe(d.id, spec.nom) },
     ...(spec.page?.sections?.length ? { page: { ...spec.page, sections: spec.page.sections.map((s, i) => i === 0 ? { ...s, variante: d.hero } : s) } } : {}) };
