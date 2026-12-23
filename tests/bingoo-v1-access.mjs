@@ -37,3 +37,5 @@ assert.equal(premiumActivationConfirmee(premium,now),true);
 for(const ws of [undefined,free,pro,build,{...premium,plan_status:'past_due'},{...premium,plan_status:'trialing'},{...premium,stripe_subscription:''},{...premium,period_end:'2026-12-16'}])assert.equal(premiumActivationConfirmee(ws,now),false);
 // Un membre bloqué doit pouvoir écrire : la page Aide appelait une route fermée à toutes les offres (23 déc. 2026)
 for (const r of ['free','pro','build']) assert.equal(autoriseRouteV1(r,'/functions/v1/r/support'),true,r);
+// Deux fonctions Premium affichées dans Explorer étaient refusées à leurs propres abonnés
+for (const r of ['v/etude-url-v1','v/fiches-fr-v1']) { assert.equal(autoriseRouteV1('build','/functions/v1/'+r),true,r); assert.equal(autoriseRouteV1('free','/functions/v1/'+r),false,r); }
