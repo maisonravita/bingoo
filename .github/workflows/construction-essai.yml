@@ -1,0 +1,36 @@
+# Une construction par le parcours d'un membre, sur une base vide ouverte puis effacée ici. scripts/preprod/construction.json : « repetition » (IA fausse, 0 €) ou « reel » (plafond absolu 1,50 €).
+name: Construction d'essai en préproduction
+on:
+  push: { branches: [qualite/mobile-et-porte-livraison], paths: [".github/workflows/construction-essai.yml", "scripts/preprod/construction.json", "scripts/preprod/membre.mjs", "scripts/preprod/redirection.mjs"] }
+concurrency: { group: construction-essai, cancel-in-progress: false }
+permissions: { contents: read }
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npm install --no-save --no-audit --no-fund --ignore-scripts playwright@1.48.2 axe-core@4.14.1 pg@8 && npx playwright install --with-deps chromium
+      - uses: supabase/setup-cli@v1
+        with: { version: 3.1.0 }
+      - name: Supabase vide sur cette machine
+        run: mkdir -p /tmp/pp && cd /tmp/pp && supabase init --force && supabase start -x studio,imgproxy,vector,logflare,realtime,edge-runtime,inbucket && supabase status -o env > /tmp/pp/env
+      - name: Structure de la production, sans données
+        env: { SUPABASE_ACCESS_TOKEN: "${{ secrets.SUPABASE_ACCESS_TOKEN2 || secrets.SUPABASE_ACCESS_TOKEN }}" }
+        run: node -e 'import("./scripts/preprod/schema.mjs").then(async (m) => require("fs").writeFileSync("/tmp/pp/schema.sql", m.enSql(await m.lireStructure({ ref:"fbsjbnnmzazylmquzryo", jeton:process.env.SUPABASE_ACCESS_TOKEN })).join(";\n") + ";\n"))'
+      - name: Charger la structure (la moindre erreur SQL arrête tout), puis la migration, son retour arrière, et la migration de nouveau
+        run: |
+          source /tmp/pp/env
+          psql "$DB_URL" -qX -v ON_ERROR_STOP=1 -c "create extension if not exists btree_gist schema extensions; create extension if not exists pg_trgm schema extensions; create extension if not exists pg_net; create extension if not exists pg_cron;"
+          psql "$DB_URL" -qAtX -v ON_ERROR_STOP=1 -f /tmp/pp/schema.sql
+          for M in 20261223090000_cout_par_projet.sql 20261223120000_mesure_conversion.sql; do for f in migrations rollback migrations; do psql "$DB_URL" -qX -v ON_ERROR_STOP=1 -f supabase/$f/$M; done; done
+          psql "$DB_URL" -qX -v ON_ERROR_STOP=1 -c "select vault.create_secret(encode(extensions.gen_random_bytes(32),'hex'),'bingoo_cles_membres')" >/dev/null # clé tirée au sort, pour cette base seulement
+          psql "$DB_URL" -qX -v ON_ERROR_STOP=1 -c "grant usage on schema public to anon, authenticated, service_role; grant all on all tables in schema public to service_role; grant all on all sequences in schema public to service_role; grant execute on all functions in schema public to service_role; notify pgrst, 'reload schema'"
+          echo "Structure : $(grep -c ';$' /tmp/pp/schema.sql) lignes d'instructions, aucune erreur" | tee -a "$GITHUB_STEP_SUMMARY"; sleep 3
+      - name: Le vrai site Bingoo, branché sur cette base
+        run: source /tmp/pp/env; VITE_SUPABASE_URL=http://127.0.0.1:8787 VITE_SUPABASE_ANON_KEY="$ANON_KEY" npx vite build --outDir /tmp/site --emptyOutDir 2>&1 | tail -3
+      - name: Parcours du membre
+        env: { ANTHROPIC_ESSAI: "${{ secrets.ANTHROPIC_ESSAI }}" }
+        run: source /tmp/pp/env; SUPABASE_URL="$API_URL" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" ANON_KEY="$ANON_KEY" DB_URL="$DB_URL" node scripts/preprod/membre.mjs
