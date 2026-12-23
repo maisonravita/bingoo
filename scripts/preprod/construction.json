@@ -1,6 +1,4 @@
 {
-  "mode": "repetition",
-  "idee": "Un logiciel pour gérer un atelier de réparation de vélos : prendre les rendez-vous de dépôt sans surcharger la journée, suivre chaque réparation du diagnostic à la restitution avec un devis que le client accepte avant les travaux, tenir le stock des pièces détachées et savoir quoi recommander, prêter des vélos de remplacement sans jamais en promettre un deux fois, facturer à la remise du vélo, et donner à chaque client un lien privé où il voit où en est sa réparation.",
-  "temoin": "multi",
-  "lot": "voisins"
+  "mode": "reel",
+  "idee": "Un logiciel pour gérer un atelier de réparation de vélos : prendre les rendez-vous de dépôt sans surcharger la journée, suivre chaque réparation du diagnostic à la restitution avec un devis que le client accepte avant les travaux, tenir le stock des pièces détachées et savoir quoi recommander, prêter des vélos de remplacement sans jamais en promettre un deux fois, facturer à la remise du vélo, et donner à chaque client un lien privé où il voit où en est sa réparation."
 }
