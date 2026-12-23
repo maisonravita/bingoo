@@ -2,6 +2,7 @@
 // (scripts/qualite/robot.mjs), exigé avant toute mise en ligne. Kelvo était validé « 7 écrans sur 7 » alors qu'on ne pouvait pas y créer
 // un poste : le robot regardait des écrans, pas ce que l'utilisateur vient y faire. Fonctions pures, sans IA.
 import { champJeton, codeProuve, orphelines, repartir, usages, PREUVES, PREUVES_KIT } from "./couverture.mjs";
+import { engagementDe, engagementsAJouer } from "./regles-metier.mjs";
 const liste = (x) => Array.isArray(x) ? x : [];
 const plat = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const racine = (m) => m.replace(/(aux|x|s|es)$/, "");
@@ -53,6 +54,9 @@ export function contratParcours(spec, { roles = null, metier = [], fonctions = [
     if (page) ajouter({ id: "lien:" + n, type: "lien", titre: `Partager par lien privé : ${nomCol(c)}`, collection: n, page: page.id, ecran, etapes: ["Copier le lien privé", `Ouvrir « ${titre(page.id)} » comme le client`, "Vérifier qu'un autre lien ne montre rien de ce client"] });
   }
   for (const e of prives) if (/\bemail\s*\(/.test(e.code ?? "")) ajouter({ id: "email:" + e.id, type: "email", titre: `Écrire à quelqu'un depuis « ${e.titre} »`, ecran: e.id, etapes: ["Ouvrir une fiche", "Lancer l'e-mail", "Vérifier qu'il a un vrai contenu"] });
+  // Ce que la page de vente promet au-delà des écrans : un geste joué contre le serveur, et qui bloque la mise en ligne s'il échoue
+  for (const e of engagementsAJouer(spec)) ajouter({ id: "engagement:" + e.id, type: "engagement", titre: e.titre, etapes: [e.titre, "Faire le geste, puis relire ce qui a changé"] });
+  if (Number(spec.metier?.version) >= 3 && liste(spec.formules).some((f) => Number(f?.prix) > 0 && liste(f.inclus).some((t) => !/illimit|plus de/i.test(t) && cols.some((c) => { const m = /(\d[\d\s\u202f.]*)\s+([a-zà-ÿ'’-]+)/i.exec(t); return m && motsCles(m[2]).size && commun(motsCles(m[2]), motsCles(c.nom.replace(/_/g, " ") + " " + (c.label ?? ""))); })))) ajouter({ id: "engagement:limites", type: "engagement", titre: "Les limites de chaque formule sont appliquées", etapes: ["Atteindre la limite", "Vérifier que la fiche suivante est refusée"] });
   ajouter({ id: "isolation", type: "isolation", titre: "Un client ne voit jamais les données d'un autre", etapes: ["Créer un deuxième compte", "Tenter de lire, modifier et supprimer les données du premier"] });
   ajouter({ id: "permissions", type: "permissions", titre: "Chacun n'a que ses droits", etapes: ["Un membre en lecture seule tente d'écrire", "Un visiteur sans compte tente de lire", "Une page publique tente de lire une donnée non prévue"] });
   ajouter({ id: "reconnexion", type: "reconnexion", titre: "Revenir plus tard et tout retrouver", etapes: ["Se déconnecter", "Se reconnecter avec son mot de passe", "Retrouver ses données"] });
@@ -80,7 +84,7 @@ function parcoursDe(texte, parcours, spec) {
   const pages = liste(spec.ecrans).filter((e) => e.public && commun(motsCles(e.titre), m) >= 2).map((e) => e.id), partage = /lien priv|page publique|en ligne|sans (?:cr[ée]er de )?compte|r[ée]pond/i.test(texte);
   // À défaut d'une donnée citée, l'écran que la phrase nomme (« Pipeline », « Planning »)
   const ecrans = cols.length || pages.length ? [] : liste(spec.ecrans).filter((e) => !e.public && commun(motsCles(e.titre), m) >= 1).map((e) => e.id);
-  return parcours.filter((p) => ecrans.includes(p.ecran) && ["creer", "changer", "regler"].includes(p.type) || !["metier", "compte", "isolation", "permissions", "email"].includes(p.type) && ((cols.includes(p.collection) && (p.type !== "lien" || partage)) || (p.page && pages.includes(p.page)))).map((p) => p.id).slice(0, 6);
+  return parcours.filter((p) => ecrans.includes(p.ecran) && ["creer", "changer", "regler"].includes(p.type) || !["metier", "compte", "isolation", "permissions", "email", "engagement"].includes(p.type) && ((cols.includes(p.collection) && (p.type !== "lien" || partage)) || (p.page && pages.includes(p.page)))).map((p) => p.id).slice(0, 6);
 }
 
 // Fonctions annoncées qui ne se voient pas dans les données : la preuve est dans le code, ou n'existe pas
@@ -104,6 +108,10 @@ export function relierPromesses(spec, contrat, resultats = null) {
   const absent = [...PREUVES.map(([r, p]) => ["", r, p]), ...CAPACITES].filter(([, , p]) => pleine ? !p.test(code) : p === TOUJOURS || String(p) === "/(?!)/");
   const juger = (texte, ou) => {
     const t = String(texte ?? "").trim(); if (t.length < 4) return;
+    // Un engagement précis se juge sur le comportement, pas sur l'écran qui porte le même nom
+    const g = spec.metier?.exigences ? engagementDe(t, spec) : null;
+    if (g && (!g.tenu || resultats?.["engagement:" + g.id] === false)) { out.push({ texte: t, ou, preuve: "engagement", engagement: g.id, manque: g.titre, tenue: false }); return; }
+    if (g) { out.push({ texte: t, ou, preuve: "engagement", engagement: g.id, tenue: true }); return; }
     const faux = absent.find(([, r]) => r.test(t)); if (faux) { out.push({ texte: t, ou, preuve: "code", manque: faux[0] || "Fonction absente du code", tenue: false }); return; }
     const ids = parcoursDe(t, contrat, spec);
     if (ids.length) { const rates = resultats ? ids.filter((i) => resultats[i] === false) : []; out.push({ texte: t, ou, preuve: "parcours", parcours: ids, tenue: !rates.length, ...(rates.length ? { rates } : {}) }); return; }
@@ -169,7 +177,7 @@ export function completer(spec, echecs, contrat) {
   for (const id of echecs) {
     const p = liste(contrat).find((x) => x.id === id); if (!p?.collection || !p.ecran || !["creer", "changer", "recevoir", "lien"].includes(p.type)) continue;
     if (p.type === "recevoir" && liste(echecs).includes("envoi:" + p.id)) continue;
-    if (p.type === "creer" && usages(liste(spec.ecrans).find((e) => e.id === p.ecran)?.code).cree.has(p.collection) && spec.metier) continue; // l'écran sait déjà le faire : un second onglet cacherait le défaut au lieu de le corriger
+    if (["creer", "lien"].includes(p.type) && usages(liste(spec.ecrans).find((e) => e.id === p.ecran)?.code).cree.has(p.collection) && spec.metier) continue; // l'écran sait déjà le faire : un second onglet cacherait le défaut au lieu de le corriger
     const l = (complements[p.ecran] ??= []), deja = l.find((x) => x.col === p.collection), recu = contrat.some((x) => x.id === "recevoir:" + p.collection);
     if (Object.values(complements).flat().some((x) => x.col === p.collection && x !== deja)) continue;
     if (!deja) { l.push({ col: p.collection, recu }); poses.push({ ecran: p.ecran, collection: p.collection }); }

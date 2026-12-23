@@ -317,7 +317,20 @@ const racine = (s: string) => sansAccent(s).replace(/[^a-z]/g, "").replace(/(aux
 function formuleDe(app: any, titulaire: any) {
   const fs = (app.spec?.formules ?? []) as any[];
   if (["active", "trialing", "past_due"].includes(titulaire?.abonnement?.statut)) return fs.find((x) => x.nom === titulaire.abonnement?.formule) ?? null;
-  return fs.find((x) => Number(x.prix) === 0) ?? null;
+  // Pendant l'essai, les limites de la première formule payante s'appliquent : sinon la formule choisie serait déjà dépassée au premier paiement
+  return fs.find((x) => Number(x.prix) === 0) ?? (Number(app.spec?.metier?.version) >= 3 ? [...fs].filter((x) => Number(x.prix) > 0).sort((a, b) => Number(a.prix) - Number(b.prix))[0] ?? null : null);
+}
+/** Une fonction vendue avec une formule supérieure (« responsable par tâche ») : le champ ou la donnée qui la porte est réservé. Rend la phrase à montrer, ou null. */
+function horsFormule(app: any, titulaire: any, col: string, data: Record<string, unknown>, avant: Record<string, unknown> | null = null): string | null {
+  if (!app.paiement?.actif || !(Number(app.spec?.metier?.version) >= 3)) return null;
+  const f = formuleDe(app, titulaire), def = ((app.spec.collections ?? []) as any[]).find((c) => c.nom === col); if (!f || !def) return null;
+  const parts = (x: any) => ((x.inclus ?? []) as string[]).flatMap((t) => String(t).split(/,| et |:/)).map((t) => t.trim()).filter((t) => t && !/\d|illimit/i.test(t)), mots = new Set(((f.inclus ?? []) as string[]).flatMap((t) => String(t).split(/[^\p{L}]+/u)).map(racine));
+  for (const g of ((app.spec.formules ?? []) as any[]).filter((x) => Number(x.prix) > Number(f.prix)).sort((a, b) => Number(a.prix) - Number(b.prix))) for (const t of parts(g)) {
+    const m = racine(t.split(/\s+/)[0]); if (m.length < 5 || mots.has(m)) continue;
+    if (!avant && racine(col) === m) return `« ${def.label ?? col} » fait partie de la formule ${g.nom}.`;
+    const c = (def.champs ?? []).find((x: any) => racine(x.nom) === m); if (c && String(data[c.nom] ?? "").trim() && String(data[c.nom]) !== String(avant?.[c.nom] ?? "")) return `« ${t.replace(/^./, (y) => y.toUpperCase())} » fait partie de la formule ${g.nom}.`;
+  }
+  return null;
 }
 /** Limite de la formule pour une collection (le nom de la limite ressemble au nom ou au libellé de la collection). */
 function quota(app: any, titulaire: any, col: string): { max: number; mot: string; mois: boolean; formule: string } | null {
@@ -341,16 +354,16 @@ function quota(app: any, titulaire: any, col: string): { max: number; mot: strin
 /** Règles du métier (spec.metier) : la phrase à montrer si l'enregistrement les contredit, sinon les données complétées par le serveur (montants, numéro, histoire). Les SaaS livrés avant n'ont pas de spec.metier. */
 async function regleMetier(admin: SupabaseClient, app: any, espace: string, col: string, avant: Record<string, unknown> | null, apres: Record<string, unknown>, moi: { id: string; at?: string } | null = null): Promise<{ erreur: string | null; donnees: Record<string, unknown> }> {
   const metier = app.spec?.metier; if (!metier) return { erreur: null, donnees: apres };
-  const [{ controler }, { deriverFamille, lecturesFamille }] = await Promise.all([import("./metier.mjs"), import("./metier-familles.mjs")]), p = metier.periode?.col === col ? metier.periode : null, lieu = p && String(apres[p.ressource.champ] ?? "");
+  const [{ controler }, { deriverFamille, lecturesFamille }, { deriverExigences, lecturesExigences }] = await Promise.all([import("./metier.mjs"), import("./metier-familles.mjs"), import("./regles-metier.mjs")]), p = metier.periode?.col === col ? metier.periode : null, lieu = p && String(apres[p.ressource.champ] ?? "");
   const lire = (c: string) => admin.from("saas_app_rows").select("id, data, at").eq("app_id", app.id).eq("espace_id", espace).eq("col", c);
   // shortcut: 1 000 lignes relues à chaque enregistrement, à borner par date si un client dépasse ce volume
   const [v, l] = lieu ? await Promise.all([lire(col).eq(`data->>${p.ressource.champ}`, lieu).limit(1000), p.ressource.parId ? lire(p.ressource.col).eq("id", lieu).limit(1) : lire(p.ressource.col).eq(`data->>${p.ressource.nom}`, lieu).limit(1)]) : [{ data: [] }, { data: [] }];
-  const lus = Object.fromEntries(await Promise.all((lecturesFamille(metier, col, apres) as any[]).map(async (x) => { let q = lire(x.col); if (x.id) { if (!/^[0-9a-f-]{36}$/.test(x.id)) return [x.cle, []]; q = q.eq("id", x.id); } else if (x.champ) q = q.eq(`data->>${x.champ}`, x.valeur); return [x.cle, (await q.order("at", { ascending: false }).limit(1000)).data ?? []]; })));
+  const lus = Object.fromEntries(await Promise.all(([...lecturesFamille(metier, col, apres), ...lecturesExigences(metier, col, apres, moi?.id ?? null)] as any[]).map(async (x) => { let q = lire(x.col); if (x.id) { if (!/^[0-9a-f-]{36}$/.test(x.id)) return [x.cle, []]; q = q.eq("id", x.id); } else if (x.champ) q = q.eq(`data->>${x.champ}`, x.valeur); return [x.cle, (await q.order("at", { ascending: false }).limit(1000)).data ?? []]; })));
   // Après coup (deux enregistrements au même instant) : seules les fiches plus anciennes comptent, une des deux reste donc toujours
   const anciens = (xs: any[]) => xs.filter((x) => !moi?.at || x.at < moi.at || (x.at === moi.at && x.id < moi.id));
   if (lus.memes) lus.memes = anciens(lus.memes);
   const erreur = controler(metier, col, { avant, apres, id: moi?.id ?? null, voisins: anciens((v.data ?? []) as any[]), ressource: ((l.data ?? []) as any[])[0]?.data ?? null, lus }) as string | null;
-  return { erreur, donnees: erreur ? apres : deriverFamille(metier, col, { avant, apres, lus }) as Record<string, unknown> };
+  return { erreur, donnees: erreur ? apres : deriverExigences(metier, col, { avant, apres: deriverFamille(metier, col, { avant, apres, lus }) }) as Record<string, unknown> };
 }
 /** Deux factures émises au même instant auraient le même numéro : la plus récente prend le suivant. */
 async function numeroUnique(admin: SupabaseClient, app: any, espace: string, col: string, ligne: any) {
@@ -366,9 +379,10 @@ async function numeroUnique(admin: SupabaseClient, app: any, espace: string, col
 /** Page ouverte par le lien d'un client : les lignes qui lui appartiennent, retrouvées par les liens entre données. null : la donnée n'est pas privée. rend : le champ voulu à la place de l'identifiant. */
 async function lignesPrivees(admin: SupabaseClient, app: any, espace: string, page: any, col: string, jeton: string, rend: string | null = null): Promise<string[] | null> {
   if (!app.spec?.metier) return null; // SaaS livrés avant les règles métier : inchangés
-  const { cheminPrive, cleFiche } = await import("./metier-familles.mjs"), fiche = cleFiche(app.spec, page, col) as string | null, chemin = (fiche ? [{ col, jeton: fiche }] : cheminPrive(app.spec, page, col)) as any[] | null; if (!chemin) return null; if (jeton.length < 6) return [];
+  const { cheminPrive, cleFiche } = await import("./metier-familles.mjs"), fiche = cleFiche(app.spec, page, col) as string | null, { champActif, lienOuvert } = await import("./regles-metier.mjs"), chemin = (fiche ? [{ col, jeton: fiche, actif: champActif((app.spec.collections ?? []).find((c: any) => c.nom === col)) }] : cheminPrive(app.spec, page, col)) as any[] | null; if (!chemin) return null; if (jeton.length < 6) return [];
   const lire = (c: string) => admin.from("saas_app_rows").select("id, data").eq("app_id", app.id).eq("espace_id", espace).eq("col", c), bout = chemin.at(-1);
   let L = ((await lire(bout.col).eq(`data->>${bout.jeton}`, jeton).limit(20)).data ?? []) as any[];
+  L = L.filter((y) => lienOuvert(y.data, bout.actif)); // espace fermé par le professionnel : son lien ne montre plus rien et n'envoie plus rien
   for (const x of chemin.slice(0, -1).reverse()) { if (!L.length) return []; const l = x.lien, v = [...new Set(L.map((y) => l.parId ? y.id : String(y.data[l.nom] ?? "")).filter(Boolean))] as string[];
     // Deux clients du même nom, reliés par leur nom : impossible de savoir à qui est la ligne, elle n'est montrée à personne
     if (!l.parId && (((await lire(l.col).in(`data->>${l.nom}`, v).limit(v.length + 1)).data ?? []) as any[]).length > v.length) return [];
@@ -380,6 +394,17 @@ async function appliquerValidation(admin: SupabaseClient, app: any, espace: stri
   if (!app.spec?.metier?.familles?.contenus?.validation) return; const { effetValidation } = await import("./metier-familles.mjs"), e = effetValidation(app.spec.metier, col, ligne) as any; if (!e) return;
   let q = admin.from("saas_app_rows").select("id, data").eq("app_id", app.id).eq("espace_id", espace).eq("col", e.col); q = e.id ? q.eq("id", e.id) : q.eq(`data->>${e.champ}`, e.valeur);
   const x = ((await q.limit(1)).data as any)?.[0]; if (x && x.data[e.statut] === e.si) await admin.from("saas_app_rows").update({ data: { ...x.data, [e.statut]: e.vers }, maj: new Date().toISOString() }).eq("id", x.id).eq(`data->>${e.statut}`, e.si);
+}
+/** Une affaire gagnée devient un client, une seule fois : même adresse ou même nom, la fiche existante est gardée. */
+async function convertirAffaire(admin: SupabaseClient, app: any, titulaire: any, userId: string, espace: string, col: string, avant: any, ligne: any) {
+  const c = app.spec?.metier?.conversion; if (!c || c.de !== col || ligne[c.champ] !== c.gagne || avant?.[c.champ] === c.gagne) return null;
+  const d: Record<string, unknown> = Object.fromEntries(Object.entries(c.champs as Record<string, string>).map(([a, b]) => [a, ligne[b] ?? ""])); if (!String(d[c.nom] ?? "").trim()) d[c.nom] = d[c.email] ?? ""; if (!String(d[c.nom] ?? "").trim()) return null;
+  const lire = () => admin.from("saas_app_rows").select("id, data").eq("app_id", app.id).eq("espace_id", espace).eq("col", c.vers);
+  for (const k of [c.email, c.nom]) if (k && String(d[k] ?? "").trim()) { const deja = ((await lire().eq(`data->>${k}`, String(d[k])).limit(1)).data as any)?.[0]; if (deja) return { id: deja.id, nom: String(deja.data[c.nom]), deja: true }; }
+  try { await verifierQuota(admin, app, titulaire, espace, c.vers); } catch (e) { return { refus: (e as Error).message }; } // l'affaire reste gagnée, le message dit pourquoi la fiche manque
+  if (c.jeton) d[c.jeton] = crypto.randomUUID().replace(/-/g, "").slice(0, 24); if (c.actif) d[c.actif] = true; if (c.depuis) d[c.depuis] = new Date().toISOString().slice(0, 10);
+  const { data } = await admin.from("saas_app_rows").insert({ app_id: app.id, user_id: userId, espace_id: espace, col: c.vers, data: d }).select("id").single();
+  return data ? { id: (data as any).id, nom: String(d[c.nom]) } : null;
 }
 /** Un mouvement de stock change la quantité de l'article, sans perdre celui qu'un collègue enregistre au même instant. */
 async function appliquerEffet(admin: SupabaseClient, app: any, espace: string, col: string, ligne: Record<string, unknown>) {
@@ -402,7 +427,7 @@ async function verifierQuota(admin: SupabaseClient, app: any, titulaire: any, es
   const { count } = await r;
   if ((count ?? 0) < q.max) return;
   if (publicPage) throw new Err(403, "Cette page n'accepte plus d'envois pour le moment");
-  throw new Err(403, `Votre formule ${q.formule} compte ${q.max.toLocaleString("fr-FR")} ${q.mot}${q.mois ? " par mois" : ""} : passe à une formule supérieure pour en ajouter`);
+  throw new Err(403, `Votre formule ${q.formule} compte ${q.max.toLocaleString("fr-FR")} ${q.mot}${q.mois ? " par mois" : ""} : passez à la formule supérieure pour en ajouter.`);
 }
 
 // ---------------------------------------------------------------- Application installable (manifeste et icône)
@@ -525,7 +550,8 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
         const prives = parLien ? null : await lignesPrivees(admin, app, espace, page, col, jeton); if (prives) q = q.in("id", prives.length ? prives : ["00000000-0000-0000-0000-000000000000"]);
         if (parLien) q = q.eq(`data->>${chJeton}`, jeton);
         else if (drapeau) q = q.eq(`data->>${drapeau}`, "true");
-        const { data } = await q.order("at", { ascending: false }).limit(300);
+        let { data } = await q.order("at", { ascending: false }).limit(300);
+        if (parLien) { const { champActif, lienOuvert } = await import("./regles-metier.mjs"), a = champActif(def, !!app.spec?.metier); data = (data ?? []).filter((r: any) => lienOuvert(r.data, a)); }
         // Ce que d'autres visiteurs ont envoyé (réservations…) : seulement les champs utiles au calcul (dates, durées, statut), jamais leurs coordonnées
         const prive = new Set(champs.filter((c) => ["email", "telephone"].includes(c.type)).map((c) => c.nom));
         const recu = col === page.ecriture && !drapeau && !parLien;
@@ -1280,6 +1306,8 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
     };
     if (action === "add") {
       const col = colOk(b.col);
+      // Même indicateur, même client, même mois : la saisie corrige la valeur au lieu d'en ajouter une seconde
+      if ((app.spec as any)?.metier?.mois) { const f = (app.spec as any).metier.familles.mesures; if (f?.col === col) { const { aRemplacer } = await import("./regles-metier.mjs"), x = propre(b.data), id = aRemplacer((app.spec as any).metier, col, x, ((await rows().eq("col", col).eq(`data->>${f.indicateur}`, String((x as any)[f.indicateur] ?? "")).limit(1000)).data ?? []) as any[]); if (id) { const { data } = await admin.from("saas_app_rows").update({ data: sansCalcul(x), maj: new Date().toISOString() }).eq("id", id).select("id, data, at, maj").single(); return { status: 200, body: ligne(data) }; } } }
       const { count } = await admin.from("saas_app_rows").select("id", { count: "exact", head: true }).eq("app_id", app.id).eq("espace_id", espace);
       if ((count ?? 0) >= LIM.rows) throw new Err(403, "Limite de données atteinte pour cet espace");
       await verifierQuota(admin, app, titulaire, espace, col);
@@ -1296,11 +1324,15 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
         donnees = { ...donnees, _pour: (cible as any).espace_id };
       }
       { const c = await unique(col, donnees); if (c) throw new Err(409, `Déjà pris : une autre fiche a les mêmes ${c.regle.champs.join(" et ")}.`); }
+      { const h = horsFormule(app, titulaire, col, donnees); if (h) throw new Err(403, h); }
       { const m = await regleMetier(admin, app, espace, col, null, donnees); if (m.erreur) throw new Err(409, m.erreur); donnees = m.donnees; }
       const { data } = await admin.from("saas_app_rows").insert({ app_id: app.id, user_id: user.id, espace_id: espace, col, data: donnees }).select("id, data, at, maj, espace_id, user_id").single();
+      let cree: any = null;
       if (data && (app.spec as any)?.metier) {
         const annuler = async (m: string) => { await admin.from("saas_app_rows").delete().eq("id", (data as any).id); throw new Err(409, m); };
         const m = await regleMetier(admin, app, espace, col, null, donnees, data as any); if (m.erreur) await annuler(m.erreur);
+        await appliquerValidation(admin, app, espace, col, donnees); // accord reçu au téléphone et noté par le professionnel : même effet que celui du client
+        cree = await convertirAffaire(admin, app, titulaire, user.id, espace, col, null, donnees);
         await appliquerEffet(admin, app, espace, col, donnees).catch((e) => annuler(e instanceof Err ? e.message : "Le stock n'a pas pu être mis à jour."));
         Object.assign(data as any, await numeroUnique(admin, app, espace, col, data));
       }
@@ -1312,7 +1344,7 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       // Première ligne à lui (les données d'exemple ne passent pas par ici) : il a quitté l'accueil
       await mesurer(admin, app, "accueil_termine", espace);
       if (col === colValeur(app)) await mesurer(admin, app, "premiere_valeur", espace);
-      return { status: 200, body: partagee(col) ? (await auteurs([data]))[0] : parties(col) ? (await avecRecu([data]))[0] : ligne(data) };
+      return { status: 200, body: partagee(col) ? (await auteurs([data]))[0] : parties(col) ? (await avecRecu([data]))[0] : { ...ligne(data), ...(cree ? { _cree: cree } : {}) } };
     }
     if (action === "update") {
       const col = colOk(b.col);
@@ -1321,13 +1353,15 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       if (!cur || !RG.peutVoir(droitsDe(col), cur.data as any)) throw new Err(404, "Élément introuvable");
       { const c = await unique(col, { ...(cur.data as object), ...propre(b.data) }, cur.id); if (c) throw new Err(409, `Déjà pris : une autre fiche a les mêmes ${c.regle.champs.join(" et ")}.`); }
       const gp = gardePaye(cur.data, propre(b.data));
+      { const h = horsFormule(app, titulaire, col, gp.nouv as any, cur.data as any); if (h) throw new Err(403, h); }
       { const m = await regleMetier(admin, app, espace, col, cur.data as any, { ...(cur.data as object), ...gp.nouv }, { id: cur.id }); if (m.erreur) throw new Err(409, m.erreur); gp.nouv = m.donnees; }
       const garde = { ...(parties(col) ? { _pour: (cur.data as any)?._pour } : {}), ...gp.garde };
       const { data } = await admin.from("saas_app_rows").update({ data: { ...sansCalcul(propre({ ...(cur.data as object), ...gp.nouv })), ...garde }, maj: new Date().toISOString() }).eq("id", cur.id).select("id, data, at, maj").single();
       if (data) Object.assign(data as any, await numeroUnique(admin, app, espace, col, data));
+      const cree = data ? await convertirAffaire(admin, app, titulaire, user.id, espace, col, cur.data, (data as any).data) : null;
       if (data && ((app.spec as any)?.automatisations ?? []).length) (data as any).data = await autos("fiche_modifiee", col, data as any, cur.data as any);
       if ((app as any).connexions?.liste?.length) { const { prevenir } = await import("./connexions.ts"); prevenir(admin, app as any, "fiche_modifiee", { id: data?.id, ...((data?.data as object) ?? {}) }, col); }
-      return { status: 200, body: ligne(data) };
+      return { status: 200, body: { ...ligne(data), ...(cree ? { _cree: cree } : {}) } };
     }
     if (action === "remove") {
       { const f = droitsDe(colOk(b.col)); if (f) { const { data: cur } = await rows().eq("col", colOk(b.col)).eq("id", String(b.id)).maybeSingle(); if (!cur || !RG.peutVoir(f, (cur as any).data)) throw new Err(404, "Élément introuvable"); } }

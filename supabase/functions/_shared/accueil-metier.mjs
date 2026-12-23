@@ -63,9 +63,11 @@ export function composerEcran(spec, e, role = {}) {
   for (const n of [...reste]) if (REGLAGE.test(n) && col(n) && gere.includes(n)) prendre(`Reglages} col="${n}"${tous.length === 1 ? dit : ` titre="${label(n)}"`} cree="${n}"`, n);
   // Une donnée secondaire a sa gestion complète en onglet ; au-delà d'une, l'écran mérite d'être pensé
   if (blocs.length && [...reste].length <= 1) for (const n of [...reste]) prendre(`Gestion} col="${n}"${suit.includes(n) ? " recu=${true}" : ""}`, n);
+  // Les onglets suivent l'ordre de la conception (« Clients et projets » s'ouvre sur les clients)
+  blocs.sort((a, b) => ((x) => x < 0 ? 99 : x)(tous.indexOf(a[0])) - ((x) => x < 0 ? 99 : x)(tous.indexOf(b[0])));
   if (!blocs.length || reste.size || blocs.length > 4) return null;
   const tete = "// Écran composé par Bingoo : règles et données du métier (metier.mjs), sans IA\n", rendre = (c) => "<${" + c + "/>";
-  blocs.forEach((b, i) => { if (i) b[1] = b[1].replace(` titre="${titre}"`, ` titre="${label(b[0])}"`); }); // un onglet porte le nom de sa donnée
+  blocs.forEach((b, i) => { if (blocs.length > 1) b[1] = b[1].replace(` titre="${titre}"`, ` titre="${label(b[0])}"`); }); // un onglet porte le nom de sa donnée
   if (blocs.length === 1) return tete + "function Ecran() { return html`" + rendre(blocs[0][1]) + "`; }";
   return tete + "function Ecran() {\n  const [vue, setVue] = useState(" + JSON.stringify(blocs[0][0]) + ");\n  return html`<div><div class=\"u-vues mb-5\"><${Onglets} valeur=${vue} onChange=${setVue} options=${" + JSON.stringify(blocs.map(([n]) => [n, label(n)])) + "}/></div>" + blocs.map(([n, c]) => "${vue === " + JSON.stringify(n) + " && html`" + rendre(c) + "`}").join("") + "</div>`;\n}";
 }

@@ -432,11 +432,13 @@ addEventListener("load", () => {
   } catch (e) {}
 });
 const bus = { l: {}, on(e, f) { (this.l[e] ??= new Set()).add(f); return () => this.l[e].delete(f); }, emit(e, x) { (this.l[e] ?? []).forEach((f) => f(x)); } };
+// Ce que le serveur a fait en plus du geste (une affaire gagnée a créé son client) : dit et rechargé
+const suiteDe = (r) => { const c = r?._cree, v = S.metier?.conversion?.vers; if (S.metier?.familles?.contenus?.validation) bus.emit("col:" + S.metier.familles.contenus.col); if (!c) return; if (c.refus) return toast(c.refus, "bad"); if (v) bus.emit("col:" + v); toast(c.deja ? c.nom + " a déjà sa fiche client" : "Fiche client créée : " + c.nom); };
 const db = {
   list: (col, where) => call("list", { col, where }),
   get: (col, id) => call("get", { col, id }),
-  add: async (col, data) => { const r = await call("add", { col, data }); bus.emit("col:" + col); return r; },
-  update: async (col, id, data) => { const r = await call("update", { col, id, data }); bus.emit("col:" + col); return r; },
+  add: async (col, data) => { const r = await call("add", { col, data }); bus.emit("col:" + col); suiteDe(r); return r; },
+  update: async (col, id, data) => { const r = await call("update", { col, id, data }); bus.emit("col:" + col); suiteDe(r); return r; },
   remove: async (col, id) => { const r = await call("remove", { col, id }); bus.emit("col:" + col); return r; },
   // Place de marché : régler une fiche (réservation, commande…) à l'autre membre, par carte ; l'argent va directement chez lui
   payer: async (col, id) => { const r = await call("payer-membre", { col, id, retour: RETOUR() }); if (r?.url) allerVers(r.url); else toast("Paiement simulé (aperçu)"); return r; },

@@ -1,6 +1,7 @@
 // Bingoo Quality Engine : joue le contrat de parcours d'un SaaS comme de vrais utilisateurs, dans un vrai navigateur, sur le vrai serveur
 // (serveur-memoire.mjs). Chaque réussite est prouvée deux fois : dans la base, puis à l'écran après rechargement complet de la page.
 // Aucun crédit IA, aucun e-mail, aucune donnée réelle. Un doute compte comme un échec : ce qui n'est pas prouvé n'est pas livré.
+import { jouerEngagement } from "./engagements.mjs";
 import { serveurMemoire } from "./serveur-memoire.mjs";
 import { champJeton, usages } from "../../supabase/functions/_shared/couverture.mjs";
 import { contratParcours, relations, verdict } from "../../supabase/functions/_shared/parcours.mjs";
@@ -322,7 +323,7 @@ export async function jouerParcours({ spec, navigateur, appHtml, contrat = null,
       const n = p.collection, ch = champJeton(def(n)), pub = spec.ecrans.find((e) => e.id === p.page), fin = Date.now() + 30000; let url = null, ou = null; await page.evaluate(() => { window.__copies = []; window.__ouverts = []; });
       const mots = motsDe(n), prendre = async () => { for (const t of (await page.R("marquer", "lien", mots)).slice(0, 3)) { const i = (await page.R("marquer", "lien", mots)).indexOf(t); if (i < 0) continue; await cliquer(page, i); const u = (await page.evaluate(() => [...window.__copies, ...window.__ouverts])).find((x) => x.includes("page=" + p.page) && /jeton=[^&]{6,}/.test(x)); if (u) return u; } return null; };
       for (const id of createurs(n, p.ecran)) { if (url || Date.now() > fin) break; const c = prives.find((e) => e.id === id).code, compl = liste(spec.complements?.[id]).some((x) => x.col === n); if (!compl && !/lienPublic\(|\?page=|clipboard|\bDossiers\b/.test(c)) continue;
-        for (let r = 0; r < 4 && !url && Date.now() < fin; r++) for (const genre of [null, "ouvrir", "menus"]) { await aller(page, id); if (compl) await onglet(def(n)?.label ?? n); if (genre) { const o = await page.R("marquer", genre, [plat(crees[n]?.marque ?? "\u0000")]); if (r >= o.length) continue; await cliquer(page, r); } else if (r) continue; url = await prendre(); if (url) { ou = id; break; } } }
+        for (let r = 0; r < 4 && !url && Date.now() < fin; r++) for (const genre of [null, "ouvrir", "menus"]) { await aller(page, id); if (compl || await page.locator("main [role=tab]").filter({ hasText: def(n)?.label ?? n }).count()) await onglet(def(n)?.label ?? n); if (genre) { const o = await page.R("marquer", genre, [plat(crees[n]?.marque ?? "\u0000")]); if (r >= o.length) continue; await cliquer(page, r); } else if (r) continue; url = await prendre(); if (url) { ou = id; break; } } }
       if (!url) return [false, `Aucun bouton ne donne le lien privé vers « ${pub.titre} » : la page existe, mais personne ne peut l'envoyer au bon client.`];
       const j = new URL(url).searchParams.get("jeton"), miennes = S.lignes(n, espace).filter((l) => l.data[ch] === j); if (!miennes.length) return [false, "Le lien copié ne correspond à aucune fiche."];
       const autre = (await S.appeler("public-list", { page: p.page, espace, col: n, jeton: "jeton-inconnu-000" })).body, sans = (await S.appeler("public-list", { page: p.page, espace, col: n })).body, bon = (await S.appeler("public-list", { page: p.page, espace, col: n, jeton: j })).body, drapeau = liste(def(n).champs).some((c) => c.type === "booleen" && /publi|en_ligne|visible/.test(c.nom));
@@ -344,6 +345,8 @@ export async function jouerParcours({ spec, navigateur, appHtml, contrat = null,
       const v = m.find(vide); if (v) return [false, `« ${[...lus].pop()} » envoie un e-mail vide à ${v.corps.a || "personne"} : « ${String(v.corps.texte ?? "").replace(/\s+/g, " ").trim().slice(0, 60)} ». L'utilisateur doit pouvoir écrire son message avant.`];
       return [true, `E-mail préparé avec un vrai contenu (${String(m[0].corps.texte).length} caractères), envoi simulé`];
     },
+    // Compte neuf, vrai serveur, sans navigateur : le comportement promis est joué puis relu
+    engagement: (p) => jouerEngagement(p.id.slice(11), { S, spec }),
     async isolation() {
       const b = (await S.appeler("signup", { email: "autre@essai-bingoo.fr", password: "Robot-Essai-9", nom: "Autre Client" })).body.token; let n = 0;
       for (const c of cols) {
@@ -428,7 +431,7 @@ export async function jouerParcours({ spec, navigateur, appHtml, contrat = null,
     return [false, lieu + ", " + [...par].slice(0, 5).map(([x, t]) => `${x} (${t.length > 2 ? t.length + " écrans" : t.join(", ")})`).join(" ; ")];
   }
   const depart = JSON.stringify(S.base.tables.saas_app_rows ?? []);
-  const ordre = ["regler", "changer", "creer", "recevoir", "lien", "email", "isolation", "permissions", "paiement", "reconnexion", "ordinateur", "telephone"];
+  const ordre = ["engagement", "regler", "changer", "creer", "recevoir", "lien", "email", "isolation", "permissions", "paiement", "reconnexion", "ordinateur", "telephone"];
   for (const type of ordre) for (const p of C.filter((x) => x.type === type)) {
     const t = Date.now(), e0 = erreursJs.length; let r; await page.recharger({ token }).catch(() => {}); try { r = await jouer[type](p); } catch (e) { r = [false, "Parcours interrompu : " + String(e?.message ?? e).split("\n")[0].slice(0, 140)]; await page.recharger({ token }).catch(() => {}); }
     if (r[0] && erreursJs.length > e0) r = [false, "Une erreur survient pendant ce parcours : " + erreursJs[e0]];
