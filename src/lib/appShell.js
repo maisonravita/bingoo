@@ -267,7 +267,7 @@ async function call(action, body = {}) {
   if (!r.ok) throw Object.assign(new Error(d.error || "Erreur " + r.status), { serveur: true });
   return d;
 }
-const ACTIONS_PAGE = new Set(["vue", "me", "login", "logout", "demo", "paye-membre"]);
+const ACTIONS_PAGE = new Set(["vue", "me", "login", "signup", "logout", "demo", "paye-membre"]);
 let VITRINE_ACTIVE = false; // page de vente affichée : les écrans montrés lisent les données d'exemple, jamais le serveur
 // Vérification avant livraison : données d'exemple en mémoire, aucune requête au serveur
 const VSTORE = {}; let VSEQ = 0;
