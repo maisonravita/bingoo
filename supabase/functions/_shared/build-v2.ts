@@ -318,8 +318,7 @@ export async function toursV2(jobId: string, wsId: string): Promise<{ fini?: boo
     const { data: voisins } = await admin.from("saas_apps").select("art:spec->art").not("spec->art", "is", null).order("at", { ascending: false }).limit(12);
     const pret = preparer(b, (d as any)?.brouillon?.conception, { recents: (voisins ?? []) as any[] });
     // Les rôles ont pu changer (l'accueil réunit au lieu de gérer) : le plan suit, sinon l'écran serait écrit pour l'ancien
-    for (const [id, r] of Object.entries(pret.spec.qualite?.roles ?? {}) as [string, any][]) if (plan.ecrans?.[id]) { plan.ecrans[id].gere = r.gere ?? []; plan.ecrans[id].suit = r.suit ?? []; }
-    for (const n of pret.neuves) for (const e of Object.values(plan.ecrans ?? {}) as any[]) if (e.gere?.includes(n.avec) && !e.gere.includes(n.col)) e.gere.push(n.col);
+    for (const [id, r] of Object.entries(pret.spec.qualite?.roles ?? {}) as [string, any][]) if (plan.ecrans?.[id]) { plan.ecrans[id].gere = [...(r.gere ?? [])]; plan.ecrans[id].suit = [...(r.suit ?? [])]; }
     await admin.from("saas_apps").update({ brouillon: pret.spec }).eq("id", appId); noter({ outil: "metier", ok: true, familles: [...(pret.metier.periode ? ["reservations"] : []), ...Object.keys(pret.metier.familles)], ajouts: pret.ajouts, exemples_corriges: pret.corrige.length, regles: pret.metier.exigences?.length ?? 0, ...(pret.metier.regles_libres?.length ? { regles_non_tenues: pret.metier.regles_libres } : {}) });
     // Mode d'emploi mis en cache seulement si l'IA écrit au moins deux écrans : Agencia l'avait payé 0,025 € pour rien, tous ses écrans venaient du kit
     { const sp = pret.spec, un = Object.entries(plan.ecrans ?? {}).find(([, x]: any) => x.sur_mesure)?.[0], ecrits = sp.ecrans.filter((e: any) => !e.code && (e.id === un || !composerEcran(sp, e, plan.ecrans?.[e.id]))).length;
