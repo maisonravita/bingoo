@@ -906,8 +906,8 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
       signal: AbortSignal.timeout(45000),
     });
     if (!r.ok) { console.error("elevenlabs", r.status); throw new HttpError(502, "La voix n'a pas pu être créée, réessaie dans un instant."); }
-    // Comptée dans le plafond du jour. shortcut: prix supposé (0,30 $ les 1 000 signes), à régler avec le secret ELEVEN_PRIX_USD
-    await admin.from("ai_usage").insert({ workspace_id: ws.id, feature: "video/voix", model: "elevenlabs", input_tokens: 0, output_tokens: 0, searches: 0, cost_eur: texte.length / 1000 * (Number(Deno.env.get("ELEVEN_PRIX_USD") ?? "0.3") || 0.3) * 0.92 }).then(() => null, () => null);
+    // Comptée dans le plafond du jour : 0,10 $ les 1 000 signes (elevenlabs.io/pricing/api, Multilingual v2, 23 déc. 2026), réglable par ELEVEN_PRIX_USD
+    await admin.from("ai_usage").insert({ workspace_id: ws.id, feature: "video/voix", model: "elevenlabs", input_tokens: 0, output_tokens: 0, searches: 0, cost_eur: texte.length / 1000 * (Number(Deno.env.get("ELEVEN_PRIX_USD") ?? "0.1") || 0.1) * 0.94 }).then(() => null, () => null);
     const buf = new Uint8Array(await r.arrayBuffer());
     let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
     await log(ws.id, "video_voix", `Voix off : ${texte.slice(0, 60)}`);
@@ -1135,7 +1135,8 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       if (q) {
         const contrat = Array.isArray(q.contrat) && q.contrat.length >= spec.parcours.length * 0.8 ? q.contrat : spec.parcours, par = Object.fromEntries(q.resultats.map((r: any) => [r.id, r.ok]));
         const complements = q.complements && typeof q.complements === "object" ? q.complements : spec.complements;
-        const net = P.retirerPromesses({ ...P.accorderLectures(spec).spec, ...(complements ? { complements } : {}) }, contrat, par), neuf = { ...net.spec, parcours: contrat };
+        const net = P.retirerPromesses({ ...P.accorderLectures(spec).spec, ...(complements ? { complements } : {}) }, contrat, par), vues = Object.entries(q.vues && typeof q.vues === "object" ? q.vues : {}).filter(([id, u]) => (spec.ecrans ?? []).some((e: any) => e.id === id) && u === `${Deno.env.get("SUPABASE_URL")}/storage/v1/object/public/apps/vues/${app.id}-${id}.jpg`),
+          neuf = { ...net.spec, parcours: contrat, ...(vues.length ? { vues: Object.fromEntries(vues) } : {}) };
         if (JSON.stringify(neuf) !== JSON.stringify(spec)) {
           await admin.from("saas_apps").update({ spec: neuf, version: (app.version ?? 1) + 1, maj: new Date().toISOString() }).eq("id", app.id);
           app.version = (app.version ?? 1) + 1; Object.assign(spec, neuf);
@@ -2091,6 +2092,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
     }
     if (b.quoi === "identite") { await log(ws.id, "app_reglage", "Logo, couleur ou style modifiés"); return await o.appIdentite(app.id, b); }
     if (b.quoi === "ab-resultats") return await o.appAbResultats(app.id);
+    if (b.quoi === "entonnoir") return await o.appEntonnoir(app.id, Number(b.jours) || 30);
     if (b.quoi === "lancement-fait") return await o.appLancementFait(app.id, String(b.cle ?? ""), !!b.fait);
     if (b.quoi === "jumeau") { await quota(ws.id, "jumeau", 5); await log(ws.id, "jumeau", "Vérification du jumeau"); setAi({ ws: ws.id, live: true, feature: "construire/jumeau" }); return await o.appJumeau(app.id); }
     // Sites de plusieurs pages : ajouter une page (écrite par l'IA dans le style du site), la renommer, la supprimer

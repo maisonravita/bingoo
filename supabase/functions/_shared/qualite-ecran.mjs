@@ -1,6 +1,6 @@
 // Contrôle d'un écran AVANT de l'enregistrer, sans IA et en quelques millisecondes (22 déc. 2026). Avant, ces défauts n'étaient vus
 // qu'après livraison, par le robot ou par le membre. « bloquant » : l'écran ne marcherait pas ; « finition » : il ferait brouillon.
-export const COMPOSANTS = ["Onglets", "TitreCarte", "Avatar", "Tendance", "Kpi", "Segments", "Pastille", "Menu", "Carte", "Entete", "Recherche", "Pill", "Vide", "Bouton", "ChoixRecherche", "Panneau", "Courbe",
+export const COMPOSANTS = ["Accueil", "FicheRapide", "Barres", "Anneau", "Entonnoir", "Chaleur", "FormulaireEtapes", "Onglets", "TitreCarte", "Avatar", "Tendance", "Kpi", "Segments", "Pastille", "Menu", "Carte", "Entete", "Recherche", "Pill", "Vide", "Bouton", "ChoixRecherche", "Panneau", "Courbe",
   // Espaces de travail : annoncés à l'IA mais oubliés ici, chaque écran qui s'en servait était refusé puis réécrit (et repayé)
   "Etapes", "Semaine", "AFaire", "Fiche", "Frise", "Appel", "Remplissage", "Gestion",
   "Journee", "Boite", "Score", "Occupation", "Chemin", "Indicateurs", "Allure", "Couloirs"];

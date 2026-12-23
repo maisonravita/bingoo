@@ -14,6 +14,7 @@ import { CODE_KIT_FAMILLES } from "./kitFamilles";
 import { CODE_VERIF_GESTES } from "./verifGestes";
 import { COMMUN } from "./composantsPro";
 import { CODE_SITE_PRO } from "./siteProCode";
+import { CODE_SOCLE } from "./socleCode";
 import { ICONES, TRACES } from "./iconesLucide";
 
 const safe = (o) => JSON.stringify(o).replace(/</g, "\\u003c").replaceAll("\u2028", "\\u2028").replaceAll("\u2029", "\\u2029");
@@ -76,8 +77,41 @@ function cssDirection(spec) {
   return `.sp-h1,.sp-h2{letter-spacing:${serif || etroit ? "-.012em" : "-.028em"};text-wrap:balance;font-weight:${serif ? 500 : 700}}
 .sp-h1{font-size:clamp(2.5rem,1.3rem + 4.6vw,${etroit ? "5.6rem" : "4.6rem"});line-height:${etroit ? ".95" : "1.03"}}.sp-h1-court{font-size:clamp(2.4rem,1.5rem + 2.7vw,3.7rem)}
 .sp-h2{font-size:clamp(1.9rem,1.35rem + 1.9vw,2.9rem);line-height:1.1}.sp-h2-court{font-size:clamp(1.8rem,1.4rem + 1.2vw,2.3rem)}
-.sp-doux{color:var(--ds-mfg)}.sp-fondu{background:var(--ds-muted)}.sp-lignes>*{border-top:1px solid var(--ds-border)}.sp-lignes>:last-child{border-bottom:1px solid var(--ds-border)}
-.sp button.sp-btn{min-height:50px}.sp header button{min-height:44px}.sp.forme-carre .sp-btn{border-radius:.3rem}.sp.forme-pilule .sp-btn{border-radius:999px}
+.sp button.sp-btn{min-height:50px}.sp header button.sp-btn,.sp header button{min-height:44px}.cadre-couverture .cadre-page:not(:has(.u-tete)){padding-top:26px}
+.sp-doux{color:var(--doux,var(--ds-mfg))}.sp-lignes>*{border-top:1px solid var(--trait,var(--ds-border))}.sp-lignes>:last-child{border-bottom:1px solid var(--trait,var(--ds-border))}
+.ray-vif{--r:0px;--rb:0px}.ray-net{--r:8px;--rb:6px}.ray-doux{--r:18px;--rb:12px}.ray-rond{--r:30px;--rb:999px}
+.titre-calme .sp-h1{font-size:clamp(2.2rem,1.5rem + 2.6vw,3.5rem);line-height:1.08}.titre-calme .sp-h2{font-size:clamp(1.7rem,1.4rem + 1.2vw,2.3rem)}
+.sp-h1-affiche{font-size:clamp(2.9rem,1rem + 8.6vw,${etroit ? "10.5rem" : "8.2rem"})!important;line-height:${etroit ? ".88" : ".94"}!important;letter-spacing:${serif ? "-.02em" : etroit ? "-.01em" : "-.045em"}!important;max-width:15ch}
+.sp .sp-h1-case{font-size:clamp(2.6rem,1.2rem + 4.6vw,5.4rem);line-height:.99}.sp .sp-h2-marge{font-size:clamp(1.5rem,1.3rem + .6vw,1.85rem);line-height:1.18}.sp .sp-h2-plein{font-size:clamp(2.2rem,1.2rem + 3.8vw,4.4rem);line-height:1.02}.sp .sp-h2-mot{font-size:clamp(2.6rem,1rem + 6.4vw,6.4rem);line-height:.98}
+.sp-h3{font-size:clamp(1.3rem,1.15rem + .6vw,1.65rem);font-weight:${serif ? 500 : 650};line-height:1.2;letter-spacing:-.012em}.sp-enonce{font-size:clamp(1.45rem,1.2rem + 1.2vw,2.2rem);font-weight:${serif ? 500 : 650};line-height:1.16;letter-spacing:-.018em;text-wrap:balance}
+.sp-produit{border:1px solid var(--trait,var(--ds-border));border-radius:var(--r);background:var(--ds-bg)}.sp-case{border-radius:var(--r)}
+.sp-carte{padding:1.5rem;border-radius:var(--r);background:var(--carte);border:1px solid var(--trait)}.mat-aplat .sp-carte{border-color:transparent;background:color-mix(in srgb,var(--acc) 8%,var(--carte))}.mat-relief .sp-carte{border-color:transparent;box-shadow:0 1px 2px rgba(15,23,42,.05),0 24px 48px -28px color-mix(in srgb,var(--ds-fg) 45%,transparent)}.mat-trait .sp-carte{background:transparent;border-radius:min(var(--r),8px)}
+.sp-btn{border-radius:var(--rb);transition:transform .14s ease,filter .14s ease}.sp-btn:hover{filter:brightness(1.08)}.sp-btn:active{transform:scale(.975)}
+.sp-lien{text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:5px}.sp-lien:hover{text-decoration-thickness:3px}.sp-lien-nav:hover{text-decoration:underline;text-underline-offset:6px}
+.sp :is(button,a,summary,input,[tabindex="0"]):focus-visible{outline:2px solid var(--acc,var(--c));outline-offset:3px}
+.sp-onglet{border-radius:calc(var(--r)*.7);transition:background .16s ease}.sp-onglet:hover{background:color-mix(in srgb,var(--acc) 6%,transparent)}.sp-onglet:is([aria-selected=true],[aria-pressed=true]){background:var(--carte);box-shadow:inset 3px 0 0 var(--acc)}
+.sp-puce{border-radius:var(--rb);border:1px solid var(--trait);transition:background .16s ease}.sp-puce[aria-selected=true]{background:var(--c);color:var(--ds-onc);border-color:var(--c)}
+.sp-bascule{border-radius:var(--rb);background:color-mix(in srgb,currentColor 9%,transparent)}.sp-bascule button{border-radius:var(--rb)}.sp-bascule [aria-pressed=true]{background:var(--c);color:var(--ds-onc)}
+.sp-croix{position:relative;width:18px;height:18px}.sp-croix::before,.sp-croix::after{content:"";position:absolute;left:0;right:0;top:8px;height:2px;background:var(--acc);transition:transform .2s ease}.sp-croix::after{transform:rotate(90deg)}:is(details[open]>summary .sp-croix,.sp-croix.ouvert)::after{transform:rotate(0)}
+.sp-bande{scrollbar-width:thin;scrollbar-color:var(--trait) transparent}.sp-flottante{border-radius:calc(var(--rb) + 6px);border:1px solid var(--trait);box-shadow:0 14px 34px -22px rgba(15,23,42,.45)}
+.sp-tel{border-radius:34px;border:9px solid var(--ds-fg);background:var(--ds-fg);box-shadow:0 30px 60px -34px rgba(15,23,42,.6)}.sp-tel img{border-radius:25px}
+.sp-curseur{appearance:none;height:28px;background:linear-gradient(var(--c),var(--c)) left center/var(--p) 6px no-repeat,linear-gradient(var(--trait),var(--trait)) center/100% 6px no-repeat;cursor:pointer}.sp-curseur::-webkit-slider-thumb{appearance:none;width:26px;height:26px;border-radius:max(var(--rb),4px);background:var(--c);border:3px solid var(--ds-card);box-shadow:0 1px 5px rgba(15,23,42,.35)}.sp-curseur::-moz-range-thumb{width:20px;height:20px;border-radius:max(var(--rb),4px);background:var(--c);border:3px solid var(--ds-card)}
+@media (min-width:1024px){.sp-marche{margin-top:calc(var(--k)*2.6rem)}}
+.sp-colle .sp-btn{box-shadow:0 12px 28px -10px rgba(15,23,42,.55)}
+@keyframes sp-arrive{from{opacity:0;transform:translateY(8px)}}@media (prefers-reduced-motion:no-preference){.sp-apparait{animation:sp-arrive .32s cubic-bezier(.2,.7,.2,1)}.sp{scroll-behavior:smooth}}
+/* Matière de l'espace connecté : la même donnée posée sur un trait, un aplat, une carte ou en relief */
+.mat-trait :is(main,.cadre-page) :is(.u-card,.rounded-2xl.border.bg-white){background:transparent;border-width:1px 0 0;border-color:var(--ds-fg);border-radius:0!important}.mat-trait :is(main,.cadre-page) .u-card{padding-inline:0}
+.mat-aplat :is(main,.cadre-page) :is(.u-card,.rounded-2xl.border.bg-white){background:color-mix(in srgb,var(--c) 6%,var(--ds-card));border-color:transparent}
+.mat-relief :is(main,.cadre-page) :is(.u-card,.rounded-2xl.border.bg-white){border-color:transparent;box-shadow:0 1px 2px rgba(15,23,42,.06),0 18px 36px -26px color-mix(in srgb,var(--ds-fg) 50%,transparent)!important}
+/* Saisie : trois écritures, une seule règle d'usage (cible de 44 px, erreur dite en toutes lettres) */
+.dir :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color]),select,textarea){min-height:44px;transition:border-color .14s ease,box-shadow .14s ease,background .14s ease}
+.dir.champ-plein :is(.u-champ,select.rounded-xl){background:color-mix(in srgb,var(--ds-fg) 5%,var(--ds-card));border-color:transparent}.dir.champ-plein .u-champ:focus{background:var(--ds-card)}
+.dir.champ-souligne .u-champ{background:transparent;border-width:0 0 1.5px;border-color:var(--ds-mfg);border-radius:0!important;padding-inline:2px;box-shadow:none!important}.dir.champ-souligne .u-champ:focus{border-color:var(--c);border-bottom-width:2px}
+.u-champ[aria-invalid=true]{border-color:#BE123C!important}.u-bulle{background:var(--ds-fg);color:var(--ds-bg);border-radius:8px}
+@media (max-width:640px){.dir main table.u-grille{display:table;min-width:440px!important}.dir main .u-grille thead{display:table-header-group}.dir main .u-grille tbody{display:table-row-group}.dir main .u-grille tr{display:table-row;border:0!important}.dir main .u-grille td{display:table-cell;padding:3px!important}.dir main .u-grille td::before{display:none}.dir main .u-grille td>*{max-width:none;width:100%;display:flex;justify-content:center;min-width:0}.dir main .u-grille th{padding:6px 4px;font-size:13px}.dir main .overflow-x-auto:has(>.u-grille){overflow-x:auto}}
+.u-choix [role=radio]{border-color:var(--ds-border);background:var(--ds-card);transition:background .14s ease,border-color .14s ease}.u-choix [role=radio][aria-checked=true]{border-color:var(--c);background:color-mix(in srgb,var(--c) 11%,var(--ds-card));box-shadow:inset 0 0 0 1px var(--c)}
+.u-barre,.u-barre-v{transition:background .16s ease}.u-barre-v{border-radius:min(var(--rb,8px),10px) min(var(--rb,8px),10px) 0 0}.u-os{border-radius:12px;background:color-mix(in srgb,var(--ds-fg) 7%,var(--ds-bg))}@media (prefers-reduced-motion:no-preference){.u-os{animation:u-respire 1.5s ease-in-out infinite}.u-barre{animation:u-pousse .5s cubic-bezier(.2,.7,.2,1);transform-origin:left}}@keyframes u-respire{50%{opacity:.5}}@keyframes u-pousse{from{transform:scaleX(0)}}
+.dir main :is(button,[role=button]):not(:disabled):active{transform:scale(.98)}
 .sp main section{overflow-x:visible}.sp-ecran-in>div{overflow-wrap:break-word}
 .dir .u-titre,.dir main h1{font-family:var(--fh);font-size:clamp(1.6rem,1.3rem + 1vw,2.15rem);font-weight:${serif ? 500 : 700};line-height:1.15;letter-spacing:-.015em}
 .dir .u-stat-v{font-family:var(--fh);font-size:1.9rem;font-weight:${serif ? 500 : 700}}.dir .u-stat p.text-xs{font-size:.8125rem;white-space:normal}.dir .u-stat{align-items:center}
@@ -93,7 +127,7 @@ function cssDirection(spec) {
 @media (max-width:640px){.dir main .grid:has(>.u-stat),.dir main .grid:has(>.u-kpi){grid-template-columns:1fr 1fr!important;gap:10px}.dir main .grid>:is(.u-stat,.u-kpi){padding:12px 14px}.dir main .grid>.u-stat .u-stat-i,.dir main .grid>.u-kpi>span:first-child{display:none}.dir main .grid>:is(.u-stat,.u-kpi):last-child:nth-child(odd){grid-column:1/-1}}
 .dir main [class~="opacity-60"],.dir main [class~="opacity-70"]{opacity:.88}.dir main :is([class*="bg-[var(--c)]"],[style*="var(--c)"]) [class*="opacity-"]{opacity:1}.dir main thead tr{color:var(--ds-mfg)}.dir aside nav button{min-height:40px}
 .cadre-registre .cadre-page .u-tete{border-bottom:1px solid var(--ds-fg);padding-bottom:18px}.cadre-registre aside.w-60{width:16rem;background:transparent!important}
-.cadre-console .cadre-page{padding-top:22px}.cadre-console .cadre-page .u-tete{margin-bottom:18px}
+.cadre-couverture .cadre-page .u-marge{background:var(--ds-card);border:1px solid var(--ds-border);border-radius:1rem;padding:1.25rem 1.4rem}.cadre-console .cadre-page{padding-top:22px}.cadre-console .cadre-page .u-tete{margin-bottom:18px}
 .cadre-couverture main{overflow-x:clip}.cadre-couverture .cadre-page{padding-top:0}
 .cadre-couverture .cadre-page :is(.u-tete,.u-vues){background:var(--c);box-shadow:0 0 0 100vmax var(--c);clip-path:inset(0 -100vmax)}.cadre-couverture .cadre-page .u-tete{padding:26px 0 76px;margin-bottom:-52px}.cadre-couverture .cadre-page .u-tete+*{position:relative;z-index:1}.cadre-couverture .cadre-page .u-vues{margin:0;padding-top:10px}
 .cadre-couverture .cadre-page .u-tete :is(h1,p){color:#fff}.cadre-couverture .cadre-page .u-tete button{background:#fff;color:var(--c)}.cadre-couverture .cadre-page .u-tete [aria-pressed=false]{background:transparent;color:#fff}.cadre-couverture .cadre-page .u-tete .bg-slate-100{background:color-mix(in srgb,var(--c) 78%,#000)}
@@ -719,6 +753,7 @@ function PremiersPas({ user, publiques, lien }) {
   const [n0, setN0] = useState(null);
   const c0 = (S.collections ?? [])[0];
   useEffect(() => { if (c0) db.list(c0.nom).then((r) => setN0(r.length), () => setN0(0)); }, []);
+  useEffect(() => { if (n0 === 0) etapeVue("accueil_commence"); if (n0 > 0) etapeVue("accueil_termine"); }, [n0]);
   if (cache || S.type === "site" || /@demo\\.local$/.test(user.email ?? "") || !c0) return null;
   const cacher = () => { setCache(true); try { localStorage.setItem(cle, "1"); } catch (e) {} };
   const etapes = [[n0 > 0, "Remplissez « " + c0.label + " »", "À la main, ou depuis un fichier Excel.", () => nav("_donnees")], [false, "Invitez votre équipe", "Chacun a son accès, vous choisissez ce qu'il peut faire.", () => nav("_equipe")], ...(publiques[0] ? [[false, "Partagez « " + publiques[0].titre + " »", "Envoyez ce lien à vos clients.", () => { try { navigator.clipboard.writeText(lien(publiques[0])); toast("Lien copié"); } catch (e) {} }]] : [])];
@@ -822,11 +857,11 @@ const ECRANS = (S.ecrans ?? []).filter((e) => e.code).map((e) => {
   } catch (err) { console.error(e.id, err); Comp = () => html\`<\${Casse} titre=\${e.titre}/>\`; }
   return { ...e, Comp, f };
 });
-function Casse({ titre }) { return html\`<\${ui.Card}><p class="font-semibold">\${titre}</p><p class="text-slate-500 text-sm mt-1">Cet écran n'a pas pu être chargé. Demandez sa correction depuis Bingoo!.</p></\${ui.Card}>\`; }
+let Casse = function ({ titre }) { return html\`<\${ui.Card}><p class="font-semibold">\${titre}</p><p class="text-slate-500 text-sm mt-1">Cet écran n'a pas pu être chargé. Demandez sa correction depuis Bingoo!.</p></\${ui.Card}>\`; };
 class Garde extends Component {
   componentDidCatch(err) { console.error(err); this.setState({ err: true }); }
   componentDidUpdate(p) { if (p.k !== this.props.k && this.state.err) this.setState({ err: false }); }
-  render() { return this.state.err ? html\`<\${Casse} titre=\${this.props.titre}/>\` : this.props.children; }
+  render() { return this.state.err ? html\`<\${Casse} titre=\${this.props.titre} onReessayer=\${() => this.setState({ err: false })}/>\` : this.props.children; }
 }
 
 // ---------------------------------------------------------------- Site public
@@ -838,7 +873,7 @@ if (S.direction?.id) STY.menu = { salon: "teinte", terroir: "teinte", carnet: "t
 const GAB_TASTE = S.gabarit_app === "taste";
 // Cadre de l'espace connecté (23 déc. 2026) : la charpente change avec le métier, pas seulement la couleur. Absent : les SaaS d'avant gardent leur menu.
 const CADRE = S.direction?.id && ["registre", "rail", "bandeau", "console", "couverture"].includes(S.cadre) ? S.cadre : null, EN_HAUT = ["bandeau", "console", "couverture"].includes(CADRE);
-const MENU_FONCE = !GAB_TASTE && (STY.menu === "sombre" || STY.menu === "couleur");
+const MENU_FONCE = !GAB_TASTE && CADRE !== "registre" && !(S.compo && CADRE === "rail" && !["contraste", "duo"].includes(S.compo.teinte)) && (STY.menu === "sombre" || STY.menu === "couleur");
 // Logo du SaaS : l'image choisie par le créateur, sinon le signe dessiné pour son nom (posé en masque : aucun code ne peut s'y cacher), sinon l'initiale
 const SIGNE = S.signe ? 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 4 40 40">' + S.signe + "</svg>") + '") center/contain no-repeat' : "";
 const Logo = ({ taille = "w-8 h-8", clair = false }) => S.logo
@@ -1171,6 +1206,7 @@ const paires = (xs) => {
   return av?.texte && ap?.texte ? [{ titre: av.texte, texte: ap.texte }, ...reste] : reste;
 };
 ${CODE_SITE_PRO}
+${CODE_SOCLE}
 function Site({ onAuth }) {
   if (S.direction?.id && (S.page?.sections ?? []).length) return html\`<\${SitePro} onAuth=\${onAuth}/>\`;
   if ((S.page?.sections ?? []).length) return html\`<\${SiteSections} onAuth=\${onAuth}/>\`;
@@ -1920,6 +1956,7 @@ function Auth({ mode: m0, onDone, onBack }) {
   const [mode, setMode] = useState(m0 === "login" ? "login" : "signup");
   const [f, setF] = useState({ email: "", password: "", nom: "" }), [err, setErr] = useState(""), [busy, setBusy] = useState(false);
   const submit = async (e) => { e.preventDefault(); setBusy(true); setErr(""); try { onDone(await call(mode, { ...f, variante: VARIANTE, source: B.source, invite: mode === "signup" ? B.invite : null })); } catch (x) { setErr(x.message); } finally { setBusy(false); } };
+  if (S.direction?.id && S.type !== "site") return html\`<\${AuthPro} mode=\${mode} setMode=\${setMode} f=\${f} setF=\${setF} err=\${err} busy=\${busy} submit=\${submit} onBack=\${onBack}/>\`;
   return html\`<div class="min-h-screen grid place-items-center p-5 bg-slate-50"><form onSubmit=\${submit} class="anim w-full max-w-sm bg-white rounded-2xl border border-slate-200 p-6 space-y-3">
     <button type="button" onClick=\${onBack} class=\${(S.design ? "inline-flex min-h-11 md:min-h-6 items-center text-slate-500 " : "text-slate-400 ") + "text-sm hover:text-slate-700"}>← \${S.nom}</button>
     <h1 class="text-xl font-bold">\${S.type === "site" && !B.invite ? (mode === "signup" ? "Créer votre accès gérant" : "Espace gérant") : mode === "signup" ? (B.invite ? "Rejoignez votre équipe" : "Créez votre compte") : "Content de vous revoir"}</h1>
@@ -1972,7 +2009,10 @@ function Formules({ courante }) {
   return html\`<div class=\${"grid gap-4 " + (f.length > 2 ? "md:grid-cols-3" : "md:grid-cols-2")}>\${f.map((x, i) => html\`<div class=\${cls("rounded-2xl p-5 border bg-white", courante === x.nom ? "border-[var(--c)] ring-2 ring-[var(--c)]/20" : "border-slate-200")}><p class="font-semibold">\${x.nom}</p><p class="mt-1 text-3xl font-extrabold">\${fmt.eur(prixDe(x.prix))}<span class="text-sm font-normal text-slate-400">\${UNIQUE ? " une fois" : " /mois"}</span></p><p class="text-sm text-slate-500">\${x.pour}</p><ul class="mt-3 space-y-1.5 text-sm">\${(x.inclus ?? []).map((t) => html\`<li class="flex gap-2"><span class="text-[var(--c)]"><\${Icone} nom="check" class="w-4 h-4"/></span>\${t}</li>\`)}</ul><\${ui.Button} class="w-full mt-5" disabled=\${busy !== null || courante === x.nom} onClick=\${() => payer(i)}>\${courante === x.nom ? "Votre formule" : busy === i ? "Redirection…" : "Choisir"}</\${ui.Button}></div>\`)}</div>\`;
 }
 const jours = (iso) => Math.max(0, Math.ceil((new Date(iso) - Date.now()) / 864e5));
+// Étape vue par l'écran seulement (accueil, offre) : une fois par ouverture, jamais bloquant
+const ETAPES_DITES = new Set(), etapeVue = (e) => { if (B.verif || B.apercu || !token || ETAPES_DITES.has(e)) return; ETAPES_DITES.add(e); call("etape", { etape: e }).catch(() => {}); };
 function Abonnement({ etat }) {
+  useEffect(() => { etapeVue("offre_vue"); }, []);
   const ab = etat.abonnement, actif = ["active", "trialing", "past_due"].includes(ab?.statut);
   const [busy, setBusy] = useState(false);
   const portail = async () => { setBusy(true); try { allerVers((await call("portail", { retour: RETOUR() })).url); } catch (x) { toast(x.message, "bad"); setBusy(false); } };
@@ -1985,6 +2025,7 @@ function Abonnement({ etat }) {
   </\${ui.Page}>\`;
 }
 function Paywall({ etat, onLogout }) {
+  useEffect(() => { etapeVue("offre_vue"); }, []);
   return html\`<div class="min-h-screen bg-slate-50 p-5 sm:p-10"><div class="max-w-4xl mx-auto"><div class="flex items-center justify-between mb-8"><div class="flex items-center gap-2 font-bold"><span class="w-8 h-8 rounded-xl bg-[var(--c)] text-white grid place-items-center">\${(S.nom ?? "S")[0]}</span>\${S.nom}</div><\${ui.Button} variant="ghost" icone="sortie" onClick=\${onLogout}>Se déconnecter</\${ui.Button}></div>
     <h1 class="text-3xl font-extrabold tracking-tight">Votre essai est terminé</h1><p class="text-slate-500 mt-1 mb-8">Vos données vous attendent : choisissez une formule pour continuer à utiliser \${S.nom}.</p>
     <\${Formules}/></div></div>\`;
@@ -2127,7 +2168,7 @@ function Appli({ user, etat, onLogout, tour, onFinTour }) {
       <div class="ml-auto flex items-center gap-2 py-1.5"><\${Plus} class=\${cls("rounded-full px-3", fonce ? "text-white hover:bg-white/15" : "hover:bg-white/60")}/><\${Moi} clair=\${fonce}/></div>
     </div></header>\`; };
   const Onglets = () => html\`<nav class="md:hidden fixed inset-x-0 bottom-0 z-30 grid border-t border-slate-200 bg-white/95 backdrop-blur" style=\${"grid-template-columns:repeat(" + (Math.min(4, PRIVES.length) + 1) + ",1fr);padding-bottom:env(safe-area-inset-bottom)"}>\${PRIVES.slice(0, 4).map((e) => html\`<button onClick=\${() => nav(e.id)} class=\${cls("flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium", e.id === E?.id ? "text-[var(--c)]" : "text-slate-500")}><\${Icone} nom=\${e.icone} class="w-5 h-5"/><span class="max-w-full px-0.5 text-center leading-tight line-clamp-2">\${String(e.titre).replace(/^(Mes|Mon|Ma) /, "").replace(/^./, (x) => x.toUpperCase())}</span></button>\`)}<button onClick=\${() => setMenu(true)} class="flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium text-slate-500"><\${Icone} nom="menu" class="w-5 h-5"/>Plus</button></nav>\`;
-  return html\`<div class=\${cls("min-h-screen", GAB_TASTE && "gab-taste", S.direction?.id && "dir", CADRE && "cadre-" + CADRE, ["barre", "rail"].includes(DISPO) && "lg:flex", "forme-" + (["carre", "pilule"].includes(S.forme) ? S.forme : "arrondi"), ["creme", "gris", "sombre"].includes(S.fond) && "fond-" + S.fond)}>
+  return html\`<div class=\${cls("min-h-screen", GAB_TASTE && "gab-taste", S.direction?.id && "dir", CADRE && "cadre-" + CADRE, S.compo && "mat-" + S.compo.matiere + " champ-" + S.compo.champ, ["barre", "rail"].includes(DISPO) && "lg:flex", "forme-" + (["carre", "pilule"].includes(S.forme) ? S.forme : "arrondi"), ["creme", "gris", "sombre"].includes(S.fond) && "fond-" + S.fond)}>
     \${CADRE && etat.exemples > 0 && !B.verif && !B.capture && EN_HAUT && html\`<\${BandeauExemples} n=\${etat.exemples}/>\`}
     \${EN_HAUT ? html\`<\${Haut}/>\` : DISPO === "rail" ? html\`<\${Rail}/>\` : DISPO !== "barre" && html\`<\${Entete}/>\`}
     <aside class=\${cls("w-60 shrink-0 p-4 flex-col gap-6", DISPO === "barre" && "lg:flex lg:sticky lg:top-0 lg:h-screen", MENU_FONCE ? "menu-fonce" : "", GAB_TASTE ? "u-aside border-r border-slate-200" : STY.menu === "sombre" ? "bg-slate-900 text-slate-200" : STY.menu === "couleur" ? "bg-[var(--c)] text-white" : STY.menu === "teinte" ? "border-r border-slate-200" : "bg-white border-r border-slate-200", menu ? "flex fixed inset-y-0 left-0 z-40 overflow-y-auto" : "hidden")} style=\${S.direction?.id && STY.menu === "sombre" ? "background:var(--ds-fg);color:var(--ds-bg)" : !GAB_TASTE && STY.menu === "teinte" ? "background:" + (S.direction?.id ? "var(--ds-bg)" : "color-mix(in srgb,var(--c) 6%,white)") : ""}>

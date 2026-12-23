@@ -10,6 +10,8 @@
 import { finPeriode } from "./stripe-evenements.mjs";
 // @ts-ignore module JS partagé (testé dans tests/signe.mjs)
 import { signeSur } from "./signe.mjs";
+// @ts-ignore module JS partagé (testé dans tests/conversion.mjs)
+import { etapesAbonnement } from "./conversion.mjs";
 import { JETON } from "./couverture.mjs";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.45.4";
 
@@ -154,6 +156,16 @@ function etat(app: any, titulaire: any) {
   return { acces, payant: !!pay.actif && !demo, essai_fin: essaiFin, abonnement: ab };
 }
 
+// Mesure des conversions : ne bloque et ne ralentit jamais une action. Une étape déjà comptée par cette tâche n'est pas renvoyée ; la base garantit l'unicité.
+const DEJA_MESURE = new Set<string>();
+async function mesurer(admin: SupabaseClient, app: any, etape: string, user: string | null, o: { source?: string; variante?: string; cle?: string | null } = {}) {
+  const k = `${user}|${o.cle ?? etape}`; if (user && DEJA_MESURE.has(k)) return;
+  const { error } = await admin.rpc("saas_app_etape", { p_app: app.id, p_etape: etape, p_user: user, p_source: o.source ?? "direct", p_variante: o.variante ?? "A", p_cle: o.cle ?? null }).then((r) => r, (e) => ({ error: e }));
+  if (!error && user) { if (DEJA_MESURE.size > 5000) DEJA_MESURE.clear(); DEJA_MESURE.add(k); }
+}
+/** La donnée qui prouve que le SaaS a servi : celle choisie à la conception, sinon celle que l'écran d'accueil montre, sinon la première. */
+const colValeur = (app: any) => { const s = (app.spec ?? {}) as any; return s.valeur?.collection ?? s.accueil?.col ?? (s.collections ?? [])[0]?.nom ?? null; };
+
 /** Premier paiement réussi d'un abonné : le créateur est prévenu (une seule fois par SaaS, voir createur-alertes.ts). */
 async function premierPaiement(app: any, u: any, abonnement: any) {
   if (abonnement?.statut !== "active" || u.abonnement?.statut === "active" || estDemo(u.email)) return;
@@ -178,6 +190,7 @@ async function rafraichir(admin: SupabaseClient, app: any, u: any, force = false
       const abonnement = pi ? { statut: "active", formule: pi.metadata?.formule ?? null, montant: pi.amount_received / 100, unique: true, fin_periode: null, annule: false, depuis: pi.created ? new Date(pi.created * 1000).toISOString() : null } : u.abonnement ?? null;
       await admin.from("saas_app_users").update({ abonnement, verifie_at: new Date().toISOString() }).eq("id", u.id);
       await premierPaiement(app, u, abonnement);
+      for (const [e, cle] of etapesAbonnement(u.abonnement, abonnement)) await mesurer(admin, app, e, u.id, { cle });
       return { ...u, abonnement };
     } catch (e) { console.error("stripe", e); return u; }
   }
@@ -190,6 +203,7 @@ async function rafraichir(admin: SupabaseClient, app: any, u: any, force = false
     const abonnement = s ? { statut: s.status, formule: s.metadata?.formule ?? null, montant, fin_periode: finPeriode(s), annule: !!s.cancel_at_period_end, depuis: s.start_date ? new Date(s.start_date * 1000).toISOString() : null } : null;
     await admin.from("saas_app_users").update({ abonnement, verifie_at: new Date().toISOString() }).eq("id", u.id);
     await premierPaiement(app, u, abonnement);
+    for (const [e, cle] of etapesAbonnement(u.abonnement, abonnement)) await mesurer(admin, app, e, u.id, { cle });
     return { ...u, abonnement };
   } catch (e) { console.error("stripe", e); return u; }
 }
@@ -404,6 +418,7 @@ export async function appApi(admin: SupabaseClient, req: Request, slug: string, 
     const source = String(b.source ?? "direct").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 30) || "direct";
     if (action === "vue") {
       await admin.rpc("saas_app_visite", { p_app: app.id, p_source: source });
+      await mesurer(admin, app, "visite", null, { source, variante });
       if ((app.ab as any)?.actif) await admin.rpc("saas_app_vue", { p_app: app.id, p_var: variante });
       return { status: 200, body: { ok: true } };
     }
@@ -474,6 +489,7 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       if (ru && RGp.conflitUnique(rgp, col, propre(b.data), await memes())) throw new Err(409, "Ce créneau vient d'être pris, choisissez-en un autre.");
       const { data: r } = await admin.from("saas_app_rows").insert({ app_id: app.id, user_id: espace, espace_id: espace, col, data: { ...propre(b.data), _public: true, _ip: ip } }).select("id, data, at, maj").single();
       if (ru && r && RGp.perdantSimultane(rgp, col, r as any, await memes())) { await admin.from("saas_app_rows").delete().eq("id", (r as any).id); throw new Err(409, "Ce créneau vient d'être pris, choisissez-en un autre."); }
+      await mesurer(admin, app, "premiere_valeur", espace); // un client a écrit au compte : le SaaS a servi
       const { mailRecu } = await import("./app-mails.ts");
       await mailRecu(app, slug, t, page, r!.id, (r!.data ?? {}) as Record<string, unknown>).catch((e) => console.error("recu", e));
       // Confirmation et rappels au visiteur : seulement à l'adresse qu'il vient de saisir
@@ -807,6 +823,7 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
         }
       }
       if (action === "signup" && !invite) {
+        await mesurer(admin, app, "inscription", u.id);
         // Premier vrai inscrit (hors comptes de démo) : le créateur est prévenu
         const { count } = await admin.from("saas_app_users").select("id", { count: "exact", head: true }).eq("app_id", app.id).not("email", "like", "demo-%@demo.local");
         if (count === 1) { const { alerterCreateur } = await import("./createur-alertes.ts"); await alerterCreateur(app.id, "premier_inscrit"); }
@@ -845,6 +862,9 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
         return { ...ligne(r), _auteur: ex ? VOISINS[i % VOISINS.length] : noms.get(r.user_id) ?? "Membre", _auteur_id: ex ? `exemple-${i % VOISINS.length}` : r.user_id, _moi: r.espace_id === espace && !ex }; });
     };
     if (!u0.vu_at || Date.now() - new Date(u0.vu_at).getTime() > 3600e3) await admin.from("saas_app_users").update({ vu_at: new Date().toISOString() }).eq("id", u0.id);
+    // Étapes que seul l'écran connaît : accueil et offre. Tout le reste est constaté par le serveur.
+    if (action === "etape") { const e = String(b.etape ?? ""); if (["accueil_commence", "accueil_termine", "offre_vue"].includes(e) && espace === u0.id) await mesurer(admin, app, e, u0.id); return { status: 200, body: { ok: true } }; }
+    if (espace === u0.id) { const j = (Date.now() - new Date(u0.at).getTime()) / 864e5; for (const n of [1, 7, 30]) if (j >= n && j < n + 60) await mesurer(admin, app, `retour_${n}`, u0.id); }
 
     if (action === "me") {
       // Données d'exemple encore présentes dans l'espace : l'application l'affiche (et propose de les vider) à l'administrateur
@@ -866,6 +886,7 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       if (!key) throw new Err(400, "Le paiement n'est pas encore configuré");
       const retour = retourOk(String(b.retour ?? ""));
       if (!retour) throw new Err(400, "Adresse de retour invalide");
+      if (action !== "portail") await mesurer(admin, app, "paiement_ouvert", titulaire.id);
       let customer = titulaire.stripe_customer;
       if (!customer) {
         customer = (await stripe(key, "customers", { email: titulaire.email, name: titulaire.nom ?? "", "metadata[app]": slug, "metadata[compte]": titulaire.id })).id;
@@ -1220,6 +1241,7 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
         if (RG.perdantSimultane(regles, col, data as any, (L ?? []) as any)) { await admin.from("saas_app_rows").delete().eq("id", (data as any).id); throw new Err(409, `Déjà pris : une autre fiche vient d'être enregistrée avec les mêmes ${r.champs.join(" et ")}.`); } }
       if (data && ((app.spec as any)?.automatisations ?? []).length) (data as any).data = await autos("fiche_creee", col, data as any);
       if ((app as any).connexions?.liste?.length) { const { prevenir } = await import("./connexions.ts"); prevenir(admin, app as any, "fiche_creee", { id: data?.id, ...((data?.data as object) ?? {}) }, col); }
+      if (col === colValeur(app)) await mesurer(admin, app, "premiere_valeur", espace);
       return { status: 200, body: partagee(col) ? (await auteurs([data]))[0] : parties(col) ? (await avecRecu([data]))[0] : ligne(data) };
     }
     if (action === "update") {

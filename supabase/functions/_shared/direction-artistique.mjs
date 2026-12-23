@@ -2,6 +2,7 @@
 // Chaque univers règle palette complète, polices, menu, formes, page de vente et ton. L'IA en choisit un parmi quatre adaptés au métier ;
 // Bingoo l'applique partout, sans qu'aucun écran ait à s'en occuper.
 import { signe } from "./signe.mjs";
+import { composer, nuancer, paireDe, seconde } from "./composition.mjs";
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const hex = (a) => "#" + a.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
 export const melange = (a, b, t) => { const x = rgb(a), y = rgb(b); return hex(x.map((v, i) => v + (y[i] - v) * t)); };
@@ -51,10 +52,12 @@ export function choisir({ texte, nom, id, couleur, recents = [] }) {
 /** Charpente de l'espace connecté : un salon, un outil d'écriture et un parc locatif ne s'ouvrent pas sur le même menu. */
 export const CADRES = { cabinet: "registre", carnet: "registre", studio: "rail", campus: "rail", clinique: "rail", salon: "bandeau", terroir: "bandeau", pilotage: "console", signal: "console", logis: "couverture", club: "couverture" };
 /** Pose l'univers sur le SaaS : la coque, les composants et la page de vente en héritent. */
-export function appliquer(spec, { direction: d, couleur }) {
-  const couleurs = palette(couleur, d.fond, d.encre);
-  return { ...spec, couleur: couleurs.primary, style: d.style, forme: d.forme, fond: "gris", direction: { id: d.id, nom: d.nom }, cadre: CADRES[d.id] ?? null, signe: signe(d.id, spec.nom),
-    design: { mode: "light", couleurs, polices: { titres: d.titres, texte: d.texte } },
+export function appliquer(spec, { direction: d, couleur, recents = [] }) {
+  const compo = composer({ univers: d.id, nom: spec.nom, recents, avec: { mobile: true } }), teinte = nuancer(couleur, spec.nom);
+  // Le fond et l'encre prennent un soupçon de la couleur propre au SaaS : la page entière lui appartient, pas seulement ses boutons
+  const couleurs = { ...palette(teinte, melange(d.fond, teinte, compo.teinte === "bain" ? 0.05 : 0.015), melange(d.encre, teinte, 0.12)), seconde: lisible(seconde(teinte, spec.nom)) };
+  return { ...spec, couleur: couleurs.primary, style: d.style, forme: { vif: "carre", net: "carre", doux: "arrondi", rond: "pilule" }[compo.rayon], fond: "gris", direction: { id: d.id, nom: d.nom }, cadre: compo.cadre, compo, signe: signe(d.id, spec.nom),
+    design: { mode: "light", couleurs, polices: paireDe(d.id, spec.nom) },
     ...(spec.page?.sections?.length ? { page: { ...spec.page, sections: spec.page.sections.map((s, i) => i === 0 ? { ...s, variante: d.hero } : s) } } : {}) };
 }
 

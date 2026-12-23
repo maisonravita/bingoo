@@ -6,13 +6,13 @@ const STRIPE = String(process.env.STRIPE_TEST_KEY ?? "").trim(); if (STRIPE && !
 const RESEND = String(process.env.RESEND_ESSAI ?? "").trim(), SECRET = "whsec_preprod_essai"; // secret local, inventé pour cette base
 const E = { SUPABASE_URL: url, SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY, ANTHROPIC_API_KEY: "fausse", RESEND_API_KEY: RESEND || "fausse", STRIPE_SECRET_KEY: STRIPE || "sk_test_fausse", STRIPE_WEBHOOK_SECRET: SECRET, ROBOT_EMAILS: "oui" };
 globalThis.Deno = { env: { get: (k) => E[k] } }; globalThis.EdgeRuntime = { waitUntil: (p) => p?.catch?.(() => null) };
-const vrai = globalThis.fetch, courriers = [], ia = { suite: [], facture: 0, demandes: 0, enVol: 0, pic: 0 }; let repondreIA = null, abonnementsStripe = {};
-const js = (d, status = 200) => new Response(JSON.stringify(d), { status, headers: { "content-type": "application/json" } }), PRIX = (u) => ((u.input_tokens ?? 0) * 3 + (u.output_tokens ?? 0) * 15) / 1e6 * 0.92;
+const vrai = globalThis.fetch, courriers = [], ia = { suite: [], facture: 0, demandes: 0, enVol: 0, pic: 0 }; let repondreIA = null, abonnementsStripe = {}, listeStripe = null;
+const js = (d, status = 200) => new Response(JSON.stringify(d), { status, headers: { "content-type": "application/json" } }), PRIX = (u) => ((u.input_tokens ?? 0) * 2 + (u.output_tokens ?? 0) * 10) / 1e6 * 0.94;
 globalThis.fetch = async (u, o = {}) => {
   const a = String(u?.url ?? u);
   if (a.startsWith("https://api.anthropic.com/")) return await fausseIA(JSON.parse(o.body), o.signal);
   if (a.startsWith("https://api.resend.com/")) { const c = JSON.parse(o.body ?? "{}"); if (o.method === "POST" && a.endsWith("/emails")) courriers.push(c); return RESEND ? vrai(u, o) : js({ id: randomUUID() }); }
-  if (a.startsWith("https://api.stripe.com/")) { if (STRIPE) return vrai(u, o); const s = /subscriptions\/([^?]+)/.exec(a)?.[1]; return s && abonnementsStripe[s] ? js(abonnementsStripe[s]) : js({ data: [] }); }
+  if (a.startsWith("https://api.stripe.com/")) { if (listeStripe) return js({ data: listeStripe }); if (STRIPE) return vrai(u, o); const s = /subscriptions\/([^?]+)/.exec(a)?.[1]; return s && abonnementsStripe[s] ? js(abonnementsStripe[s]) : js({ data: [] }); }
   if (a.startsWith(url)) return vrai(u, o);
   return js({ message: "hors préproduction : " + new URL(a).host }, 503);
 };
@@ -21,6 +21,7 @@ async function fausseIA(corps, signal) {
   ia.demandes++; ia.enVol++; ia.pic = Math.max(ia.pic, ia.enVol); await new Promise((r) => setTimeout(r, 25)); ia.enVol--;
   const panne = ia.suite.shift(), usage = { input_tokens: Math.ceil(JSON.stringify(corps).length / 3.5), output_tokens: 0 };
   if (panne === "surcharge") return js({ error: { message: "Overloaded" } }, 529);
+  if (panne === "injoignable") throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED", message: "connect ECONNREFUSED" } }); // jamais partie : rien à payer
   if (panne === "reseau") { ia.facture += PRIX({ ...usage, output_tokens: 1500 }); throw new TypeError("fetch failed"); } // la réponse s'est perdue, mais elle est payée
   const m = panne === "limite" ? { stop_reason: "max_tokens", content: [{ type: "text", text: "a".repeat(200) }] } : repondreIA(corps), texte = JSON.stringify(m.content);
   usage.output_tokens = panne === "limite" ? corps.max_tokens : Math.min(corps.max_tokens, Math.ceil(texte.length / 3.5));
@@ -32,7 +33,7 @@ async function fausseIA(corps, signal) {
   return new Response(new ReadableStream({ start(c) { for (const e of vus) c.enqueue(new TextEncoder().encode("data: " + JSON.stringify(e) + "\n\n")); panne === "coupure" ? c.error(new Error("connexion coupée")) : c.close(); } }), { status: 200 });
 }
 const { charger } = await import("./serveur.mjs"), { exemple } = await import("../qualite/exemple.mjs");
-const V = await charger(`export { admin, iaMessages, askJson, plafondProjet, cleAvant } from "./supabase/functions/_shared/core.ts"; export { aiCtx } from "./supabase/functions/_shared/ai-ctx.ts"; export { appApi } from "./supabase/functions/_shared/app-runtime.ts"; export { appEnvoisCron, appMailsCron } from "./supabase/functions/_shared/app-mails.ts"; export { stripeWebhook } from "./supabase/functions/_shared/growth.ts"; export { avancerBuild } from "./supabase/functions/_shared/build-v1.ts"; export { SPEC } from "./supabase/functions/_shared/modeles.ts";`);
+const V = await charger(`export { admin, iaMessages, askJson, plafondProjet, cleAvant } from "./supabase/functions/_shared/core.ts"; export { aiCtx } from "./supabase/functions/_shared/ai-ctx.ts"; export { appEntonnoir } from "./supabase/functions/_shared/app-owner.ts"; export { appApi } from "./supabase/functions/_shared/app-runtime.ts"; export { appEnvoisCron, appMailsCron } from "./supabase/functions/_shared/app-mails.ts"; export { stripeWebhook } from "./supabase/functions/_shared/growth.ts"; export { avancerBuild } from "./supabase/functions/_shared/build-v1.ts"; export { SPEC } from "./supabase/functions/_shared/modeles.ts";`);
 const base = V.admin, bien = async (r) => { const x = await r; if (x.error) throw new Error(JSON.stringify(x.error)); return x.data; }, rapport = []; let ko = 0;
 const preuve = async (titre, nature, f) => { const t = Date.now(); try { const d = await f(); rapport.push({ titre, nature, ok: true, detail: d }); console.log(`✓ [${nature}] ${titre} : ${d} (${((Date.now() - t) / 1000).toFixed(1)} s)`); } catch (e) { ko++; rapport.push({ titre, nature, ok: false, detail: String(e?.message ?? e).slice(0, 400) }); console.log(`✗ [${nature}] ${titre} : ${String(e?.stack ?? e).slice(0, 900)}`); } };
 const espace = async (x = {}) => (await bien(base.from("workspaces").insert({ name: "Préproduction", plan: "bingoo_build", plan_status: "active", stripe_subscription: "sub_" + randomUUID().slice(0, 8), period_end: new Date(Date.now() + 30 * 864e5).toISOString(), ...x }).select("id").single())).id;
@@ -71,6 +72,12 @@ await preuve("Budget : erreurs, coupures et reprises", "RÉEL sur la base, IA fa
   const l = await engages(p), t = somme(l); assert.ok(t >= ia.facture, `compté ${t}, facturé ${ia.facture}`); assert.equal(l.filter((x) => x.cout_eur == null).length, 3, "les réponses perdues ou coupées restent au prix maximal " + JSON.stringify({ l, refus }));
   return `8 situations, ${l.length} réserves : ${t.toFixed(4)} € comptés pour ${ia.facture.toFixed(4)} € qui auraient été facturés`;
 });
+await preuve("Plafond du jour : réponses perdues comptées, demandes jamais parties gratuites", "RÉEL sur la base, IA fausse", async () => {
+  const p = randomUUID(), f = "essai/jour-" + p.slice(0, 6), jour = async () => bien(base.from("ai_usage").select("feature, cost_eur").like("feature", f + "%")); repondreIA = () => ({ stop_reason: "end_turn", content: [{ type: "text", text: "Bien reçu." }] }); ia.facture = 0; ia.suite = ["reseau"];
+  const dire = () => V.aiCtx.run({ ws, feature: f, live: true, contexte: { projet: p, phase: "ecran" } }, () => V.iaMessages({ system: "s", messages: [{ role: "user", content: "x".repeat(4000) }], max_tokens: 2000 })); await dire();
+  const l = await jour(), t = l.reduce((a, x) => a + Number(x.cost_eur), 0), perdus = l.filter((x) => /perdu/.test(x.feature)); assert.equal(perdus.length, 1, JSON.stringify(l)); assert.ok(t >= ia.facture, `jour ${t}, facturé ${ia.facture}`);
+  const avant = l.length, f0 = ia.facture; ia.suite = ["injoignable"]; await dire(); const l2 = await jour(); assert.equal(l2.length, avant + 1, "la demande jamais partie n'est pas comptée"); return `${t.toFixed(4)} € comptés dans la journée pour ${f0.toFixed(4)} € facturés ; une demande jamais partie ajoute 0 €`;
+});
 const construire = async (depenseAvant, pannes = []) => {
   const w = await espace(), ref = V.SPEC.crm({}), prives = ref.ecrans.filter((e) => !e.public), pub = ref.ecrans.find((e) => e.public), propre = (c) => c.slice(c.lastIndexOf("function Ecran"));
   const conception = { concept: "Un suivi commercial simple pour les artisans.", clientele: "Artisans", qui_paie: "L'entreprise", famille: "crm", formules: [{ nom: "Solo", prix: 19, pour: "Seul", inclus: ["Tout"] }], fonctions_cles: ["Pipeline"], ameliorations: [], ecrans: prives.map((e) => ({ id: e.id, titre: e.titre, but: e.but })), pages_publiques: [{ id: pub.id.replace("pub_", ""), titre: pub.titre, but: pub.but }], donnees: ref.collections };
@@ -86,7 +93,37 @@ const construire = async (depenseAvant, pannes = []) => {
 };
 await preuve("Construction complète, nouvelle méthode", "RÉEL sur la base, IA fausse", async () => { const r = await construire(0.4); assert.equal(r.statut, "fini", r.erreur + JSON.stringify(r.journal)); assert.ok(r.app.spec.ecrans.every((e) => e.code)); assert.ok(r.compte <= 1.5 && r.compte >= 0.4 + ia.facture - 1e-6, `${r.compte} / ${ia.facture}`); return `${r.app.spec.ecrans.length} écrans écrits en ${r.passages} passage, ${ia.demandes} appels, ${ia.pic} ensemble, ${r.compte.toFixed(3)} € comptés (dont 0,40 € d'analyse)`; });
 await preuve("Construction avec pannes de l'IA", "RÉEL sur la base, IA fausse", async () => { const r = await construire(0.3, ["surcharge", null, null, "coupure", "reseau", "surcharge"]); assert.equal(r.statut, "fini", r.erreur + JSON.stringify(r.journal)); assert.ok(r.compte <= 1.5 && r.compte >= 0.3 + ia.facture - 1e-6); return `finie malgré 4 pannes en ${r.passages} passage(s), ${r.compte.toFixed(3)} € comptés, ${ia.facture.toFixed(3)} € facturables`; });
+await preuve("Ancienne méthode : plafond réglable, arrêt propre", "RÉEL sur la base, IA fausse", async () => {
+  await bien(base.from("app_secrets").upsert({ name: "build_v1_plafond_eur", value: "0.02" })); const w = await espace(), dossier = (await bien(base.from("dossiers_projet").insert({ workspace_id: w, origine: "lens", concept: "Suivi de chantier", brouillon: { projectName: "Ancienne", conception: { ecrans: [], concept: "Suivi de chantier" } } }).select("id").single())).id;
+  const job = (await bien(base.from("build_v1_jobs").insert({ workspace_id: w, dossier_id: dossier, statut: "en_cours", plan: { nom: "Ancienne", ecrans: [] }, messages: [{ role: "user", content: "Construis. " + "x".repeat(6000) }] }).select("id").single())).id; repondreIA = () => ({ stop_reason: "end_turn", content: [{ type: "text", text: "Je continue. ".repeat(300) }] }); Object.assign(ia, { facture: 0, suite: [], demandes: 0 });
+  let j, n = 0; do { await bien(base.from("build_v1_jobs").update({ verrou: null }).eq("id", job)); await V.avancerBuild(job); j = await bien(base.from("build_v1_jobs").select("statut, erreur").eq("id", job).single()); } while (j.statut === "en_cours" && ++n < 12);
+  await base.from("app_secrets").delete().eq("name", "build_v1_plafond_eur"); const t = somme(await engages(job)); assert.equal(j.statut, "erreur"); assert.match(j.erreur ?? "", /plafond/i); assert.ok(t <= 0.02 + 1e-6 && ia.facture <= 0.02, `${t} / ${ia.facture}`); return `plafond d'essai 0,02 € : ${t.toFixed(4)} € comptés, « ${j.erreur} »`;
+});
 await preuve("Arrêt au plafond, travail gardé", "RÉEL sur la base, IA fausse", async () => { const r = await construire(1.12); assert.equal(r.statut, "erreur"); assert.match(r.erreur, /plafond/); assert.ok(r.compte <= 1.5); return `« ${r.erreur} » ; ${r.compte.toFixed(3)} € comptés`; });
+
+// ---------------------------------------------------------------- 2 bis. Mesure des conversions : une vraie personne parcourt tout, chaque compteur vaut 1
+await preuve("Entonnoir : chaque étape comptée une seule fois", "RÉEL (abonnement lu dans un Stripe imité)", async () => {
+  const mail = "delivered+lot1@resend.dev", c = {}, lire = async () => { for (const k in c) delete c[k]; for (const x of await bien(base.from("saas_app_etapes").select("etape, source, essai, variante, n").eq("app_id", appId))) c[x.etape] = (c[x.etape] ?? 0) + x.n; return { ...c }; }; await bien(base.from("saas_app_etapes").delete().eq("app_id", appId));
+  await appeler("vue", { source: "tiktok" }); const s = await appeler("signup", { email: mail, password: "Robot-Essai-9", nom: "Nora", source: "tiktok" }); assert.equal(s.status, 200, JSON.stringify(s.body)); const j = s.body.token, u = s.body.user?.id ?? (await bien(base.from("saas_app_users").select("id").eq("email", mail).single())).id;
+  for (let k = 0; k < 2; k++) for (const e of ["accueil_commence", "accueil_termine", "offre_vue"]) await appeler("etape", { etape: e }, j); await appeler("etape", { etape: "abonnement" }, j); assert.equal((await lire()).abonnement, undefined, "le navigateur ne peut pas déclarer un abonnement");
+  for (let k = 0; k < 2; k++) { const r = await appeler("add", { col: spec.accueil?.col ?? col, data: { [champ]: "Premier " + k } }, j); assert.equal(r.status, 200, JSON.stringify(r.body)); }
+  await bien(base.from("saas_app_users").update({ at: new Date(Date.now() - 8 * 864e5).toISOString() }).eq("id", u)); await appeler("me", {}, j); await appeler("me", {}, j);
+  // Comptes d'essai et robots : jamais comptés
+  const d = await appeler("demo"); await appeler("etape", { etape: "offre_vue" }, d.body.token); await appeler("etape", { etape: "offre_vue" }, bruno);
+  // Le même geste envoyé dix fois au même instant ne compte qu'une fois
+  await Promise.all(Array.from({ length: 10 }, () => base.rpc("saas_app_etape", { p_app: appId, p_etape: "paiement_ouvert", p_user: u })));
+  // Stripe imité : abonné, renouvelé, résilié, relus par le vrai code
+  await bien(base.rpc("saas_cle_ecrire", { p_app: appId, p_champ: "stripe_key", p_valeur: "sk_test_imitee" }).then((r) => r.error ? base.from("saas_app_secrets").upsert({ app_id: appId, stripe_key: "sk_test_imitee" }) : r));
+  await bien(base.from("saas_app_users").update({ stripe_customer: "cus_lot1" }).eq("id", u)); const t = Math.floor(Date.now() / 1000), sub = (x) => ({ id: "sub_l", status: "active", start_date: t, current_period_end: t + 30 * 86400, items: { data: [{ current_period_end: t + 30 * 86400, price: { unit_amount: 1900, recurring: { interval: "month" } } }] }, metadata: { formule: "Pro" }, ...x });
+  const lireStripe = async (x) => { listeStripe = [sub(x)]; await appeler("me", { verifier: true }, j); await appeler("me", { verifier: true }, j); }; await lireStripe({}); await lireStripe({ current_period_end: t + 60 * 86400, items: { data: [{ current_period_end: t + 60 * 86400, price: { unit_amount: 1900, recurring: { interval: "month" } } }] } }); await lireStripe({ current_period_end: t + 60 * 86400, items: { data: [{ current_period_end: t + 60 * 86400, price: { unit_amount: 1900, recurring: { interval: "month" } } }] }, cancel_at_period_end: true }); listeStripe = null;
+  const attendu = Object.fromEntries(["visite", "inscription", "accueil_commence", "accueil_termine", "premiere_valeur", "offre_vue", "paiement_ouvert", "abonnement", "renouvellement", "resiliation", "retour_1", "retour_7"].map((e) => [e, 1])); assert.deepEqual(await lire(), attendu);
+  const src = await bien(base.from("saas_app_etapes").select("source, essai").eq("app_id", appId)); assert.ok(src.every((x) => x.source === "tiktok" && x.essai === ""), JSON.stringify(src));
+  // Un test A/B ouvert : ses chiffres sont rangés à part
+  await bien(base.from("saas_apps").update({ ab: { actif: true, type: "prix", debut: "2026-12-23T00:00:00Z", ecart: 10 } }).eq("id", appId)); await appeler("vue", { variante: "B" }); await bien(base.from("saas_apps").update({ ab: null }).eq("id", appId));
+  const e = await V.appEntonnoir(appId); assert.equal(e.essais[0].B[0].n, 1); assert.equal(e.essais[0].A[0].n, 0); assert.equal(e.frein, null, "avec une personne, aucune conclusion"); return "12 étapes à 1, doublons et robots écartés, source gardée, test A/B rangé à part, aucune conclusion sur un trop petit nombre";
+});
+await preuve("Compteurs fermés au public", "RÉEL", async () => { const cle = process.env.ANON_KEY; if (!cle) throw new Error("ANON_KEY absente"); const h = { apikey: cle, authorization: "Bearer " + cle, "content-type": "application/json" };
+  const r = await vrai(url + "/rest/v1/saas_app_etapes?select=*", { headers: h }), w = await vrai(url + "/rest/v1/rpc/saas_app_etape", { method: "POST", headers: h, body: JSON.stringify({ p_app: appId, p_etape: "visite" }) }); assert.ok(!r.ok || !(await r.json()).length, "lecture ouverte"); assert.ok(!w.ok, "écriture ouverte"); return `lecture ${r.status}, écriture ${w.status}`; });
 
 // ---------------------------------------------------------------- 3. Stripe : webhook de Bingoo, droits d'accès, renouvellement
 const signer = (ev, secret = SECRET, t = Math.floor(Date.now() / 1000)) => { const brut = JSON.stringify(ev); return new Request("https://preprod.test/stripe", { method: "POST", headers: { "stripe-signature": `t=${t},v1=${createHmac("sha256", secret).update(`${t}.${brut}`).digest("hex")}` }, body: brut }); };

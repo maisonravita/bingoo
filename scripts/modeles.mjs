@@ -1,6 +1,7 @@
 // Génère supabase/functions/_shared/modeles-code.ts à partir des écrans écrits à la main (modeles/<modele>/*.js)
 import fs from "fs";
 import path from "path";
+import { calculer } from "../supabase/functions/_shared/composition.mjs"; // le même calcul est vérifié au serveur et joué dans la page
 const racine = new URL("../modeles/", import.meta.url).pathname;
 const out = {};
 // modeles/_commun.js : éléments de design partagés par TOUS les modèles (cartes d'indicateurs, avatars, menus « ⋯ »…)
@@ -20,7 +21,8 @@ fs.writeFileSync(new URL("../supabase/functions/_shared/modeles-prelude.ts", imp
 const pro = fs.readFileSync(path.join(racine, "_pro.js"), "utf8") + "\n";
 fs.writeFileSync(new URL("../supabase/functions/_shared/modeles-commun.ts", import.meta.url).pathname, "// Généré par scripts/modeles.mjs (modeles/_pro.js) : composants professionnels donnés aux écrans écrits par l'IA\nexport const COMMUN = " + JSON.stringify(pro) + ";\n");
 fs.writeFileSync(new URL("../src/lib/composantsPro.js", import.meta.url).pathname, "// Généré par scripts/modeles.mjs (modeles/_pro.js) : composants professionnels donnés aux écrans écrits par l'IA\nexport const COMMUN = " + JSON.stringify(pro) + ";\n");
-fs.writeFileSync(new URL("../src/lib/siteProCode.js", import.meta.url).pathname, "// Généré par scripts/modeles.mjs (modeles/_site.js) : page de vente du Design Engine\nexport const CODE_SITE_PRO = " + JSON.stringify(fs.readFileSync(path.join(racine, "_site.js"), "utf8")) + ";\n");
+fs.writeFileSync(new URL("../src/lib/socleCode.js", import.meta.url).pathname, "// Généré par scripts/modeles.mjs (modeles/_socle.js)\nexport const CODE_SOCLE = " + JSON.stringify(fs.readFileSync(path.join(racine, "_socle.js"), "utf8")) + ";\n");
+fs.writeFileSync(new URL("../src/lib/siteProCode.js", import.meta.url).pathname, "// Généré par scripts/modeles.mjs (modeles/_site.js) : page de vente du Design Engine\nexport const CODE_SITE_PRO = " + JSON.stringify("const calculer = " + calculer.toString() + ";\n" + fs.readFileSync(path.join(racine, "_site.js"), "utf8")) + ";\n");
 console.log(Object.entries(out).map(([k, v]) => `${k}: ${Object.keys(v).length} écrans`).join(", "));
 
 // Écrans de référence par métier, écrits avec le kit professionnel : donnés en exemple à l'IA, et joués par le robot (scripts/qualite/exemple.mjs)

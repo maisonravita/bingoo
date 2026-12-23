@@ -221,7 +221,8 @@ async function jouerContrat(a) {
   if (!a.spec?.parcours?.length || a.apercu) return null;
   // Cinq vues pour la revue visuelle ; les autres captures restent sur la machine du robot
   const premier = a.spec.ecrans?.find((e) => !e.public)?.id, second = a.spec.ecrans?.filter((e) => !e.public)[1]?.id, VUES = { "ordinateur-_vente": "page de vente, ordinateur", [`ordinateur-${premier}`]: "écran principal, ordinateur", [`ordinateur-${second}`]: "deuxième écran, ordinateur", "telephone-_vente": "page de vente, téléphone", [`telephone-${premier}`]: "écran principal, téléphone" }, prises = new Map();
-  const captures = async (nom, img) => { if (VUES[nom]) prises.set(nom, img); };
+  const tels = new Map([premier, second].filter(Boolean).map((id) => [`telephone-${id}`, id]));
+  const captures = async (nom, img) => { if (VUES[nom] || tels.has(nom)) prises.set(nom, img); };
   try {
     const { jouerParcours } = await import("./qualite/robot.mjs"), { completer, contratParcours } = await import("../supabase/functions/_shared/parcours.mjs");
     const voir = (p, ok, e, pr) => console.log(`    ${ok ? "✓" : ok === null ? "?" : "✗"} ${p.titre}${ok ? "" : " : " + e}`), corrige = [];
@@ -234,9 +235,12 @@ async function jouerContrat(a) {
     const reel = await isolationReelle(a); if (reel) r.resultats = r.resultats.map((x) => x.id === "isolation" ? { ...x, ok: x.ok && reel.ok, ...(reel.ok ? { preuve: `${x.preuve ?? ""} ; confirmé sur le serveur en ligne` } : { erreur: reel.erreur }) } : x);
     console.log(`  parcours : ${r.verdict.reussis}/${r.verdict.total}${r.verdict.ok ? "" : ", livraison refusée"} en ${Math.round(r.ms / 1000)} s`);
     const urls = [], cle = BLANC || r.note.bloquants.length ? null : await cleService();
-    if (cle) for (const [nom, img] of prises) { const chemin = `revue/${a.id}-${nom}-${a.version}.jpg`, up = await fetch(`https://${REF}.supabase.co/storage/v1/object/apps/${chemin}`, { method: "POST", headers: { Authorization: `Bearer ${cle}`, apikey: cle, "content-type": "image/jpeg", "x-upsert": "true" }, body: img }); if (up.ok) urls.push({ titre: VUES[nom], url: `https://${REF}.supabase.co/storage/v1/object/public/apps/${chemin}` }); }
+    if (cle) for (const [nom, img] of prises) { if (!VUES[nom]) continue; const chemin = `revue/${a.id}-${nom}-${a.version}.jpg`, up = await fetch(`https://${REF}.supabase.co/storage/v1/object/apps/${chemin}`, { method: "POST", headers: { Authorization: `Bearer ${cle}`, apikey: cle, "content-type": "image/jpeg", "x-upsert": "true" }, body: img }); if (up.ok) urls.push({ titre: VUES[nom], url: `https://${REF}.supabase.co/storage/v1/object/public/apps/${chemin}` }); }
+    // Les vrais écrans au téléphone, pour la page de vente : adresse fixe, remplacée à chaque passage (données d'exemple seulement)
+    const vues = {};
+    if (cle && spec.direction?.id) for (const [nom, id] of tels) { if (!prises.has(nom)) continue; const chemin = `vues/${a.id}-${id}.jpg`, up = await fetch(`https://${REF}.supabase.co/storage/v1/object/apps/${chemin}`, { method: "POST", headers: { Authorization: `Bearer ${cle}`, apikey: cle, "content-type": "image/jpeg", "x-upsert": "true" }, body: prises.get(nom) }); if (up.ok) vues[id] = `https://${REF}.supabase.co/storage/v1/object/public/apps/${chemin}`; }
     console.log(`  technique : ${r.note.technique}/100 ; à prouver en réel : ${r.note.a_verifier.map((x) => x.titre).join(", ") || "rien"}${r.note.bloquants.length ? " ; bloquant : " + r.note.bloquants.slice(0, 3).join(", ") : ""}`);
-    return { contrat: r.contrat, resultats: r.resultats, corrige, mesures: { vues: r.mesures.vues.map(({ detail: _d, ...v }) => v), erreursJs: r.mesures.erreursJs }, captures: urls, ...(spec.complements ? { complements: spec.complements } : {}) };
+    return { contrat: r.contrat, resultats: r.resultats, corrige, mesures: { vues: r.mesures.vues.map(({ detail: _d, ...v }) => v), erreursJs: r.mesures.erreursJs }, captures: urls, vues, ...(spec.complements ? { complements: spec.complements } : {}) };
   } catch (e) { console.log("  parcours impossibles à jouer :", String(e?.stack ?? e).slice(0, 400)); return null; }
 }
 /** Le vrai serveur et la vraie base : deux comptes de démonstration, l'un écrit, l'autre ne doit rien voir. Tout est effacé ensuite. */

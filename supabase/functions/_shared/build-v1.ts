@@ -2,6 +2,8 @@
 // d'un membre Pro (creer_saas, ecrire_ecran…). Même contrôle du code, même hébergement, même robot de vérification :
 // la seule différence est qui tient le clavier. La conversation est gardée en base et avance par tours
 // (r/build-v1-tour, relancé chaque minute par cron_minute tant qu'une construction est en cours).
+// @ts-ignore module JS partagé
+import { MSG_PLAFOND_PROJET } from "./caisse-projet.mjs";
 import { admin, iaMessages } from "./core.ts";
 import { HttpError } from "./http.ts";
 import { aiCtx } from "./ai-ctx.ts";
@@ -176,6 +178,11 @@ export async function reprendreEchecs() {
   return n;
 }
 
+/** Plafond de l'ancienne méthode, en euros : app_secrets « build_v1_plafond_eur », 2 € par défaut (mesuré : 0,80 à 1,26 € aux tarifs officiels). 0 = sans plafond. */
+async function plafondAncien(): Promise<number | undefined> {
+  const { data } = await admin.from("app_secrets").select("value").eq("name", "build_v1_plafond_eur").maybeSingle();
+  const v = data?.value == null ? 2 : Number(String(data.value).replace(",", ".")); return v > 0 ? v : undefined;
+}
 /** Fait avancer une construction (celle donnée, sinon la plus ancienne en attente). Appelé par la minute et au lancement. */
 export async function avancerBuild(id: string | null = null) {
   const maintenant = new Date().toISOString();
@@ -187,7 +194,7 @@ export async function avancerBuild(id: string | null = null) {
   const { data: pris } = await admin.from("build_v1_jobs").update({ verrou: new Date(Date.now() + VERROU_MS).toISOString() })
     .eq("id", cand.id).eq("statut", "en_cours").or(`verrou.is.null,verrou.lt.${maintenant}`).select("id, workspace_id, plan").maybeSingle();
   if (!pris) return { rien: true };
-  return await aiCtx.run({ ws: pris.workspace_id, feature: "build/v1", live: true, contexte: { projet: pris.id, phase: "ecran" } }, async () => {
+  return await aiCtx.run({ ws: pris.workspace_id, feature: "build/v1", live: true, contexte: { projet: pris.id, phase: "ecran", plafond: (pris as any).plan?.methode === 2 ? undefined : await plafondAncien() } }, async () => {
     if ((pris as any).plan?.methode !== 2) return await tours(pris.id, pris.workspace_id);
     const { toursV2 } = await import("./build-v2.ts");
     const r = await toursV2(pris.id, pris.workspace_id);
@@ -236,6 +243,11 @@ async function tours(jobId: string, wsId: string) {
         // Une panne de facturation ou de quota ne doit pas marteler le fournisseur chaque minute.
         // On garde la conversation et l'app intactes ; aucune nouvelle construction n'est créée.
         const { estPauseIA, MSG_PLAFOND_IA } = await import("./plafond-ia.mjs");
+        // Plafond du projet : attendre n'y changerait rien. On s'arrête net, avec ce qui est déjà écrit.
+        if (msg === MSG_PLAFOND_PROJET) {
+          await admin.from("build_v1_jobs").update({ statut: "erreur", erreur: "Construction arrêtée : l'étape suivante aurait dépassé le budget de ce projet. Ce qui est écrit est gardé.", verrou: null, maj: new Date().toISOString() }).eq("id", jobId).eq("statut", "en_cours");
+          return { fini: true };
+        }
         const creditBloque = (e instanceof HttpError && e.status === 402) || estPauseIA(msg);
         const delai = creditBloque ? 30 * 60_000 : 5 * 60_000;
         const erreur = msg === MSG_PLAFOND_IA ? "Construction en pause : le budget IA du jour de Bingoo est atteint. Ton projet est conservé et reprend tout seul." : creditBloque ? "Construction en pause : le crédit ou le quota IA est indisponible. Ton projet est conservé." : "Construction en pause temporaire : Bingoo réessaiera automatiquement.";

@@ -1,6 +1,8 @@
 // Réglages d'un SaaS construit par Bingoo!, côté créateur : encaissement (Stripe), nom de domaine (Vercel), chiffres.
 // deno-lint-ignore-file no-explicit-any
 // @ts-ignore module JS partagé
+// @ts-ignore module JS partagé (testé dans tests/conversion.mjs)
+import { entonnoir } from "./conversion.mjs";
 import { finPeriode } from "./stripe-evenements.mjs";
 import { garderApparence, revenirApparence, resumeApparences } from "./apparence.ts";
 import { admin, ask, askJson } from "./core.ts";
@@ -427,6 +429,13 @@ export async function appliquerAb(appId: string, gagnant: "A" | "B") {
   return appAbResultats(appId);
 }
 
+/** Entonnoir des 30 derniers jours (ou depuis une date) : visites, inscription, première valeur, paiement, fidélité, par source et par test. */
+export async function appEntonnoir(appId: string, jours = 30) {
+  const depuis = new Date(Date.now() - Math.min(365, Math.max(1, jours)) * 864e5).toISOString().slice(0, 10);
+  const { data, error } = await admin.from("saas_app_etapes").select("etape, source, essai, variante, n").eq("app_id", appId).gte("jour", depuis).limit(20000);
+  if (error) throw new HttpError(503, "La mesure n'est pas encore disponible.");
+  return { depuis, ...entonnoir((data ?? []) as any[]) };
+}
 export async function appAbResultats(appId: string) {
   const { data: app } = await admin.from("saas_apps").select("ab, spec").eq("id", appId).single();
   const ab = (app?.ab ?? {}) as any;

@@ -18,6 +18,9 @@ import { METIERS_ECRANS } from "./modeles-metiers.ts";
 import { alignerCode } from "./contrat-donnees.ts";
 import { nettoyerPage, structureOrigine, textesDePage, textesOrigine, tropProches } from "./page-plan.ts";
 // @ts-ignore module JS partagé
+// @ts-ignore module JS partagé (testé dans tests/composition.mjs)
+import { codeAccueil, planAccueil } from "./accueil-metier.mjs";
+// @ts-ignore module JS partagé
 import { appliquer, candidats, choisir, emblemeDe, epurer, PRINCIPES_ECRANS, PRINCIPES_VITRINE } from "./direction-artistique.mjs";
 // @ts-ignore module JS partagé
 import { controlerEcran } from "./qualite-ecran.mjs";
@@ -53,7 +56,10 @@ COMPOSANTS PROFESSIONNELS BINGOO (déjà fournis, à utiliser en priorité ; ne 
 - <\${Segments} valeur onChange options=\${[[valeur, libellé]]}/> : filtre court. <\${Onglets} valeur onChange options/> : vues d'un écran. <\${Recherche} valeur onInput placeholder/> : recherche.
 - <\${Vide} icone titre texte action=\${html\`<\${Bouton} …>\`}/> : état vide. ilya(date), jourISO(date), decale(nJours) : aides de date.
 - <\${ChoixRecherche} label valeur onChange options=\${[[valeur, libellé]]}/> : choisir parmi plus de 8 éléments (client, produit). <\${Panneau} ouvert onFermer titre actions>…</\${Panneau}> : fiche ouverte sur le côté, la liste reste visible.
-- <\${Courbe} titre donnees=\${[{ label, valeur, compare? }]} format=\${fmt.eur} compare="Mois dernier"/> : évolution dans le temps, calculée sur les vraies données. À préférer à ui.Ligne.
+- <\${Courbe} titre donnees=\${[{ label, valeur, compare? }]} format=\${fmt.eur} compare="Mois dernier"/> : évolution dans le temps, calculée sur les vraies données.
+- <\${Barres} titre donnees=\${[{ label, valeur }]} format onChoisir/> : comparaison (les noms longs se couchent seuls). <\${Anneau} donnees/> : répartition en 6 parts au plus. <\${Entonnoir} donnees/> : pertes d'une étape à l'autre. <\${Chaleur} donnees=\${[{ date, valeur }]} libelle="séances"/> : régularité jour par jour. Tous s'explorent au doigt et au clavier. Un graphique seulement s'il répond à une question du métier.
+- <\${FormulaireEtapes} etapes=\${[{ titre, aide, champs: [{ nom, label, type: "email|telephone|date|nombre|long", options, requis }] }]} onEnvoyer=\${async (valeurs) => …} envoyer="Demander un devis" merci="…"/> : formulaire en étapes. À prendre pour une page publique de plus de 4 champs.
+- ui.Input accepte aide et suffixe ; il vérifie seul e-mail, téléphone et champ obligatoire. ui.Select montre 2 à 4 choix courts en boutons.
 
 ESPACES DE TRAVAIL (déjà fournis, adaptés au téléphone : ils donnent au logiciel la forme du métier) :
 - <\${Etapes} etapes=\${[[valeur, libellé]]} lignes champ="etape" rendu=\${(l) => …} onDeplacer=\${(id, valeur) => …} onOuvrir somme/> : suivi par étapes, toutes visibles, les vides repliées.
@@ -91,7 +97,7 @@ const OUTIL_ARCHI = { name: "poser_la_structure", description: "Structure compl�
   demo: { type: "object", description: "{ collection: [lignes] }" } }, required: ["ecrans", "pages_publiques", "collections", "demo"] } };
 const OUTIL_VITRINE = { name: "poser_la_direction", description: "Direction artistique et page de vente", input_schema: { type: "object", properties: {
   direction: { type: "string" }, embleme: { type: "string", enum: ICONES, description: "icône du logo : l'objet que ce métier reconnaît tout de suite" }, couleur: { type: "string" }, raison: { type: "string" }, slogan: { type: "string" },
-  sections: { type: "array", items: { type: "object", properties: { type: { type: "string" }, variante: { type: "integer" }, titre: { type: "string" }, texte: { type: "string" }, bouton: { type: "string" }, items: { type: "array", items: { type: "object", properties: { titre: { type: "string" }, texte: { type: "string" } } } } }, required: ["type", "titre"] } },
+  sections: { type: "array", items: { type: "object", properties: { type: { type: "string" }, variante: { type: "integer" }, titre: { type: "string" }, texte: { type: "string" }, bouton: { type: "string" }, calcul: { type: "object", description: "simulateur seulement", properties: { entrees: { type: "array", items: { type: "object" } }, resultats: { type: "array", items: { type: "object" } } } }, items: { type: "array", items: { type: "object", properties: { titre: { type: "string" }, texte: { type: "string" } } } } }, required: ["type", "titre"] } },
   atouts: { type: "array", items: { type: "object", properties: { titre: { type: "string" }, texte: { type: "string" } } } },
   faq: { type: "array", items: { type: "object", properties: { q: { type: "string" }, r: { type: "string" } } } } }, required: ["direction", "couleur", "slogan", "sections", "atouts", "faq"] } };
 
@@ -118,8 +124,8 @@ const SYSTEME = [{ type: "text", text: "Tu es l'équipe produit de Bingoo : tu �
 /** Étape 1 : direction artistique et structure, en parallèle ; le serveur crée ensuite le SaaS à partir de la conception validée. */
 async function fondations(job: any, wsId: string, c: any, nom: string, domaine: string | null, echeance: number) {
   const metier = [c.concept, c.clientele, c.qui_paie, ...(c.fonctions_cles ?? [])].join(" ");
-  const { data: derniers } = await admin.from("saas_apps").select("id:spec->direction->>id, couleur:spec->>couleur").not("spec->direction", "is", null).order("at", { ascending: false }).limit(12);
-  const recents = (derniers ?? []) as { id: string; couleur: string }[];
+  const { data: derniers } = await admin.from("saas_apps").select("id:spec->direction->>id, couleur:spec->>couleur, compo:spec->compo").not("spec->direction", "is", null).order("at", { ascending: false }).limit(12);
+  const recents = (derniers ?? []) as { id: string; couleur: string; compo?: unknown }[];
   const univers = candidats(metier, nom, recents), socle = socleDuDomaine(domaine);
   const origine = domaine ? await structureOrigine(domaine).catch(() => null) : null;
   const produit = JSON.stringify({ nom, concept: c.concept, clientele: c.clientele, qui_paie: c.qui_paie, formules: c.formules, ecrans: c.ecrans, pages_publiques: c.pages_publiques, donnees: c.donnees, fonctions_cles: c.fonctions_cles, ameliorations: c.ameliorations });
@@ -153,7 +159,11 @@ Univers possibles (choisis-en UN, celui que cette clientèle reconnaîtrait comm
 ${univers.map((d: any) => `- ${d.id} : ${d.nom}, titres ${d.titres}, couleurs ${d.couleurs.join(" ")}, ton ${d.ton}`).join("\n")}
 
 ${origine?.sections?.length ? `Déroulé à suivre pour la page de vente (rôle des sections, dans cet ordre) : ${origine.sections.map((s: any) => s.type + (s.n_items ? ` (${s.n_items})` : "")).join(", ")}.` : "Déroulé : 6 à 8 sections choisies pour ce produit, en commençant par hero."}
-Types : hero, probleme, fonctions, etapes, avant_apres, cas_usage, tarifs, faq, cta. variante : 0, 1 ou 2, varie-les.
+Types : hero, probleme, fonctions, etapes, avant_apres, cas_usage, journee, simulateur, tarifs, faq, cta. La mise en page est décidée par Bingoo : occupe-toi du sens.
+- La page mène à l'essai : le hero dit le résultat pour cette clientèle, une section lève la première objection avant les tarifs, la faq répond aux raisons de ne pas s'inscrire.
+- fonctions : 3 à 5 items, chacun lié à un écran réel du produit (il sera montré à côté). titre = ce que la personne obtient.
+- journee (si le métier se vit à l'heure) : 3 à 4 items, titre = « 8 h 30, l'ouverture ». Jamais un client nommé.
+- simulateur (seulement si le visiteur connaît ses propres chiffres et qu'ils disent quelque chose) : calcul = { entrees: [{ cle, label, min, max, pas, defaut, unite }], resultats: [{ label, formule, unite }] }. formule : clés, nombres, + - * / et parenthèses. Le résultat est un constat sur SA situation (temps ou argent en jeu), jamais un gain promis par le logiciel.
 - Écris dans le ton de l'univers choisi, en vouvoyant. Phrases concrètes. Titre du hero : 9 mots au plus.
 - avant_apres : chaque item est une paire, titre = la situation d'avant, texte = la situation avec le produit. Jamais « Avant » ou « Après » comme texte.
 - Interdits : témoignage, logo client, chiffre ou résultat inventé, promesse de conformité, majuscules d'étiquette, « révolutionnaire », « tout-en-un », « boostez ».
@@ -176,7 +186,7 @@ ${PRINCIPES_VITRINE}`, echeance, 9000)),
   // La direction est posée une fois pour toutes sur la coque : aucun écran n'a à s'occuper des couleurs ni des polices
   const { data: app } = await admin.from("saas_apps").select("brouillon").eq("id", cree.app_id).single();
   const choix = choisir({ texte: metier, nom, id: vitrine.direction, couleur: vitrine.couleur, recents });
-  await admin.from("saas_apps").update({ brouillon: { ...appliquer(app!.brouillon, choix), composants: "pro", embleme: ICONES.includes(vitrine.embleme) ? vitrine.embleme : emblemeDe(metier), demo_ancre: new Date().toISOString().slice(0, 10) } }).eq("id", cree.app_id);
+  await admin.from("saas_apps").update({ brouillon: { ...appliquer(app!.brouillon, { ...choix, recents }), composants: "pro", embleme: ICONES.includes(vitrine.embleme) ? vitrine.embleme : emblemeDe(metier), demo_ancre: new Date().toISOString().slice(0, 10) } }).eq("id", cree.app_id);
   const plan = { methode: 2, direction: choix.direction.id, essais: {}, ecrans: Object.fromEntries([...(archi.ecrans ?? []).map((e: any) => [cle(e.id), e]), ...(archi.pages_publiques ?? []).map((e: any) => ["pub_" + cle(e.id).replace(/^pub_/, ""), e])].map(([k, e]: any) => [k, { reference: String(e.reference ?? ""), intention: String(e.intention ?? "").slice(0, 500) }])) };
   // Chaque donnée a un écran responsable, décidé ici : celui de l'IA s'il est cohérent, sinon le plus proche par son sujet
   { const { data: cree2 } = await admin.from("saas_apps").select("brouillon").eq("id", cree.app_id).single();
@@ -202,6 +212,11 @@ ${s.collections.map((c: any) => `- ${c.nom} : ${c.champs.map((f: any) => f.nom +
 /** Étape 2 : un écran, de l'écriture à l'enregistrement. Rend la liste de ce qui a été corrigé. */
 async function ecrireUn(wsId: string, appId: string, spec: any, plan: any, e: any, echeance: number) {
   const p = plan.ecrans?.[e.id] ?? {}, ref = referenceDe(p.reference);
+  // Accueil sans donnée à gérer : la forme des données donne le poste de travail du métier. Écrit sans IA, donc sans coût ni aléa.
+  if (e.id === spec.ecrans.find((x: any) => !x.public)?.id && !p.gere?.length && !p.suit?.length) {
+    const accueil = planAccueil(spec);
+    if (accueil) { await appelerConstruire(wsId, "ecrire_ecran", { app_id: appId, ecran_id: e.id, code: codeAccueil(accueil) }); return []; }
+  }
   const demande = `${resumeSpec(spec)}
 
 ÉCRAN À ÉCRIRE : ${e.id} « ${e.titre} »

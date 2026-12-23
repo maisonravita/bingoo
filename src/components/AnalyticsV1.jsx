@@ -3,6 +3,22 @@ import { ArrowRight, BarChart3, Loader2 } from "lucide-react";
 import { fn, supabase } from "../lib/supabase";
 import { Chiffres } from "./MonSaasV1.jsx";
 
+// Où les visiteurs s'arrêtent : chaque barre est comparée à l'étape d'avant. Sous 30 personnes, on montre sans conclure.
+function Entonnoir({ reglage }) {
+  const [d, setD] = useState(null);
+  useEffect(() => { reglage("entonnoir").then(setD, () => setD(false)); }, [reglage]);
+  if (!d?.etapes?.some((e) => e.n)) return null;
+  const max = Math.max(...d.etapes.map((e) => e.n));
+  return <div className="mt-4 rounded-2xl border border-[#E3E8F0] bg-white p-4 sm:p-5">
+    <p className="text-[16px] font-bold text-[#10243E]">De la visite à l'abonnement, 30 derniers jours</p>
+    <ol className="mt-3 grid gap-2">{d.etapes.map((e) => <li key={e.etape} className="grid items-center gap-x-3 gap-y-1 text-[14px] sm:grid-cols-[140px_minmax(0,1fr)_110px]">
+      <span className="font-medium text-[#26476F]">{e.label}</span>
+      <span className="block h-6 rounded-md bg-[#1765E8]" style={{ width: `${Math.max(1, (e.n / max) * 100)}%`, opacity: e.n ? 1 : 0.15 }}/>
+      <span className="tabular-nums text-[#10243E]"><b>{e.n}</b>{e.taux !== null && <span className="ml-2 text-[#52647B]">{String(e.taux).replace(".", ",")} %</span>}</span></li>)}</ol>
+    <p className="mt-3 text-[14px] leading-relaxed text-[#26476F]">{d.frein ? <><b>À travailler : {d.frein.label.toLowerCase()}.</b> {d.frein.conseil}</> : `Moins de ${d.minimum} personnes par étape : trop tôt pour conclure.`}</p>
+  </div>;
+}
+
 // Bingoo Analytics : les chiffres de tous les SaaS en ligne du membre au même endroit (visiteurs, inscriptions, paiements,
 // revenu mensuel, semaine par semaine). Mêmes données que l'onglet « Tableau de bord » de chaque SaaS.
 function UnSaas({ app, workspaceId }) {
@@ -14,6 +30,7 @@ function UnSaas({ app, workspaceId }) {
       <a href={`https://www.bingoo.fr/#/app/${app.slug}`} target="_blank" rel="noopener noreferrer" className="text-[14px] font-semibold text-[#1765E8]">Ouvrir le SaaS →</a>
     </div>
     <Chiffres app={app} reglage={reglage}/>
+    <Entonnoir reglage={reglage}/>
   </div>;
 }
 
