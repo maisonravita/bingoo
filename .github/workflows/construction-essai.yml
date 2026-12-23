@@ -7,7 +7,7 @@ permissions: { contents: read }
 jobs:
   essai:
     runs-on: ubuntu-latest
-    timeout-minutes: 70
+    timeout-minutes: 58
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -31,6 +31,18 @@ jobs:
           echo "Structure : $(grep -c ';$' /tmp/pp/schema.sql) lignes d'instructions, aucune erreur" | tee -a "$GITHUB_STEP_SUMMARY"; sleep 3
       - name: Le vrai site Bingoo, branché sur cette base
         run: source /tmp/pp/env; VITE_SUPABASE_URL=http://127.0.0.1:8787 VITE_SUPABASE_ANON_KEY="$ANON_KEY" npx vite build --outDir /tmp/site --emptyOutDir 2>&1 | tail -3
+      - name: Relais temporaire vers la clé IA (la clé reste dans Supabase, jamais lue ici)
+        if: ${{ github.run_attempt == 1 }}
+        env: { SUPABASE_ACCESS_TOKEN: "${{ secrets.SUPABASE_ACCESS_TOKEN2 || secrets.SUPABASE_ACCESS_TOKEN }}" }
+        run: |
+          [ "$(node -p 'require("./scripts/preprod/construction.json").mode')" = reel ] || exit 0
+          J=$(openssl rand -hex 32); echo "::add-mask::$J"; E=$(printf %s "$J" | sha256sum | cut -d' ' -f1)
+          mkdir -p /tmp/relais/supabase/functions/essai-ia; sed "s/__EMPREINTE__/$E/; s/__FIN__/$(( ($(date +%s) + 3600) * 1000 ))/" scripts/preprod/relais/index.ts > /tmp/relais/supabase/functions/essai-ia/index.ts
+          cd /tmp/relais && supabase functions deploy essai-ia --project-ref fbsjbnnmzazylmquzryo --no-verify-jwt --use-api --yes
+          echo "RELAIS_JETON=$J" >> "$GITHUB_ENV"; echo "RELAIS_URL=https://fbsjbnnmzazylmquzryo.supabase.co/functions/v1/essai-ia" >> "$GITHUB_ENV"
       - name: Parcours du membre
-        env: { ANTHROPIC_ESSAI: "${{ secrets.ANTHROPIC_ESSAI }}" }
         run: source /tmp/pp/env; SUPABASE_URL="$API_URL" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" ANON_KEY="$ANON_KEY" DB_URL="$DB_URL" node scripts/preprod/membre.mjs
+      - name: Suppression du relais
+        if: always()
+        env: { SUPABASE_ACCESS_TOKEN: "${{ secrets.SUPABASE_ACCESS_TOKEN2 || secrets.SUPABASE_ACCESS_TOKEN }}" }
+        run: '[ -z "$RELAIS_URL" ] || supabase functions delete essai-ia --project-ref fbsjbnnmzazylmquzryo --yes'
