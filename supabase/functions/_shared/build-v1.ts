@@ -52,6 +52,15 @@ const etapeDe = (nom: string, input: Record<string, unknown>) =>
   nom === "creer_saas" ? "Création du SaaS et de ses données" : nom === "ecrire_ecran" ? `Écriture de l'écran ${String(input?.ecran_id ?? "").replace(/^pub_/, "public · ")}` :
   nom === "lire_fichier_import" ? "Lecture de ton projet importé" : nom === "modifier_saas" ? "Ajustements du SaaS" : nom === "voir_saas" || nom === "mes_saas" ? "Relecture du SaaS" : nom === "ouvrir_dossier" ? "Lecture de ta conception" : "Construction";
 
+/** Réglage d'ouverture lu en base : bêta privée, pause d'urgence. */
+export async function accesBuild(wsId: string | null, correction = false) {
+  const { decisionAcces } = await import("./acces-build.mjs"), { data, error } = await admin.from("app_secrets").select("name, value").in("name", ["build_acces", "build_beta"]);
+  if (error) throw new HttpError(503, "Vérification impossible pour l'instant, réessaie dans une minute.");
+  const v = (n: string) => (data ?? []).find((x: any) => x.name === n)?.value, emails: string[] = [];
+  // L'adresse du compte de connexion, jamais celle qu'un membre peut écrire lui-même
+  if (wsId && v("build_acces") === "beta") { const { data: w } = await admin.from("workspaces").select("created_by").eq("id", wsId).maybeSingle(), u = w?.created_by ? (await admin.auth.admin.getUserById(w.created_by)).data?.user : null; if (u?.email) emails.push(u.email); }
+  return decisionAcces({ mode: v("build_acces"), liste: v("build_beta"), emails, correction }) as { ok: boolean; neuf: boolean; message: string | null };
+}
 /** Le membre lance la construction par Bingoo (ou une correction d'un SaaS déjà construit). */
 // deno-lint-ignore no-explicit-any
 export async function lancerBuild(ws: any, b: any) {
@@ -61,6 +70,7 @@ export async function lancerBuild(ws: any, b: any) {
   const nom = String(d.projectName || d.conception?.nom || "Mon SaaS").slice(0, 60);
   const correction = typeof b.correction === "string" && b.correction.trim() ? b.correction.trim().slice(0, 600) : null;
   const dossierId = typeof b.dossier_id === "string" && b.dossier_id ? b.dossier_id.slice(0, 80) : null;
+  const acces = await accesBuild(ws.id, !!correction); if (!acces.ok) throw new HttpError(403, acces.message!);
   const importId = typeof b.import_id === "string" && /^[0-9a-f-]{36}$/i.test(b.import_id) ? b.import_id : null;
   // Enveloppe IA du mois du membre (corrections comprises : elles sont illimitées en nombre). Vérifiée au lancement seulement :
   // une construction commencée va toujours au bout.
@@ -107,7 +117,7 @@ ${liste.map((f) => `- ${f.chemin} (${f.contenu.length} caractères)`).join("\n")
   // Méthode v2 : construction neuve d'une conception validée. Offre réécrite par le membre, import ou correction : conversation.
   // Interrupteur (app_secrets.build_methode) : « 2 » pour tous, « essai:<espace> » pour un seul, coupée par défaut, on revient à la méthode conversationnelle sans redéployer.
   const { data: methode } = await admin.from("app_secrets").select("value").eq("name", "build_methode").maybeSingle();
-  const v2 = (methode?.value === "2" || methode?.value === `essai:${ws.id}`) && !correction && !importId && !!dossier && !String(d.offre ?? "").trim();
+  const v2 = (acces.neuf || methode?.value === "2" || methode?.value === `essai:${ws.id}`) && !correction && !importId && !!dossier && !String(d.offre ?? "").trim();
   if (!v2 && !correction && !importId && dossier) {
     const resultat = await appelerConstruire(ws.id,"ouvrir_dossier",{dossier_id:dossier});
     const outilId = "toolu_bingoo_dossier_initial";
@@ -137,6 +147,7 @@ export async function arreterBuild(wsId: string) {
 /** Constructions en échec : Bingoo les reprend seul (2 fois), puis prévient l'administrateur. Jamais décomptées du mois du membre. */
 export async function reprendreEchecs() {
   const { decisionReprise, messagesReprise } = await import("./faisabilite-regles.mjs");
+  const { MSG_PAUSE } = await import("./acces-build.mjs"); if ((await accesBuild(null)).message === MSG_PAUSE) return 0;
   const avant = new Date(Date.now() - 2 * 60_000).toISOString(), depuis = new Date(Date.now() - 14 * 86_400_000).toISOString();
   const { data } = await admin.from("build_v1_jobs").select("id, workspace_id, dossier_id, messages, erreur, reprises, reprise_demandee, alerte_at, cree, plan")
     .eq("statut", "erreur").is("alerte_at", null).lt("maj", avant).gt("cree", depuis).order("maj").limit(3);
@@ -186,6 +197,9 @@ async function plafondAncien(): Promise<number | undefined> {
 /** Fait avancer une construction (celle donnée, sinon la plus ancienne en attente). Appelé par la minute et au lancement. */
 export async function avancerBuild(id: string | null = null) {
   const maintenant = new Date().toISOString();
+  // Arrêt d'urgence : rien n'avance, chaque projet garde ce qui est déjà payé et repart à la réouverture
+  { const { MSG_PAUSE } = await import("./acces-build.mjs"); if ((await accesBuild(null)).message === MSG_PAUSE) { await admin.from("build_v1_jobs").update({ erreur: MSG_PAUSE }).eq("statut", "en_cours").is("erreur", null); return { pause: true }; }
+    await admin.from("build_v1_jobs").update({ erreur: null }).eq("statut", "en_cours").eq("erreur", MSG_PAUSE); }
   let q = admin.from("build_v1_jobs").select("id").eq("statut", "en_cours").or(`verrou.is.null,verrou.lt.${maintenant}`).order("maj").limit(1);
   if (id) q = q.eq("id", id);
   const { data: cand } = await q.maybeSingle();

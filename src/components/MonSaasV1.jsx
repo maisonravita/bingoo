@@ -52,8 +52,27 @@ export default function MonSaasV1({ app, workspaceId, onChange, onglet: ongletDe
       {onglet === "legal" && <Legal app={app} reglage={reglage} onChange={onChange}/>}
       {onglet === "ia" && <AssistantIA reglage={reglage}/>}
     </div>
+    <Avis workspaceId={workspaceId}/>
     <Exporter app={app} workspaceId={workspaceId}/>
   </div>;
+}
+
+// Le retour du membre sur ce que Bingoo vient de lui livrer : trois questions, lues par l'équipe le jour même
+function Avis({ workspaceId }) {
+  const [note, setNote] = useState(0), [paierait, setPaierait] = useState(""), [texte, setTexte] = useState(""), [etat, setEtat] = useState(null), [charge, setCharge] = useState(false);
+  const envoyer = async (e) => { e.preventDefault(); if (!note) return setEtat({ ok: false, t: "Choisis une note de 1 à 5." }); setCharge(true);
+    try { await fn("r/support", { workspace_id: workspaceId, question: texte, avis: { note, paierait } }); setEtat({ ok: true, t: "Merci, ton avis est arrivé. On le lit et on te répond si besoin." }); }
+    catch (x) { setEtat({ ok: false, t: x?.message ?? "Ton avis n'est pas parti, réessaie." }); } setCharge(false); };
+  if (etat?.ok) return <div className="border-t border-[#E3E8F0] p-4 sm:p-5"><Note ok>{etat.t}</Note></div>;
+  const choix = (actif) => `min-h-[44px] rounded-xl border px-4 text-[14px] font-semibold ${actif ? "border-[#1765E8] bg-[#1765E8] text-white" : "border-[#D5E3F2] bg-white text-[#26476F]"}`;
+  return <form onSubmit={envoyer} className="border-t border-[#E3E8F0] p-4 sm:p-5">
+    <p className="text-[16px] font-bold text-[#0B1B33]">Que penses-tu de ce SaaS ?</p>
+    <fieldset className="mt-3"><legend className="text-[14px] font-semibold text-[#26476F]">Ta note, de 1 à 5</legend><div className="mt-1.5 flex flex-wrap gap-2">{[1, 2, 3, 4, 5].map((n) => <button type="button" key={n} aria-pressed={note === n} onClick={() => setNote(n)} className={choix(note === n)}>{n}</button>)}</div></fieldset>
+    <fieldset className="mt-3"><legend className="text-[14px] font-semibold text-[#26476F]">Le vendrais-tu à tes clients dès aujourd'hui ?</legend><div className="mt-1.5 flex flex-wrap gap-2">{["oui", "peut-être", "non"].map((v) => <button type="button" key={v} aria-pressed={paierait === v} onClick={() => setPaierait(v)} className={choix(paierait === v)}>{v.replace(/^./, (c) => c.toUpperCase())}</button>)}</div></fieldset>
+    <label className="mt-3 block text-[14px] font-semibold text-[#26476F]">Qu'est-ce qui te manque pour le vendre ?<textarea rows={3} maxLength={2000} value={texte} onChange={(e) => setTexte(e.target.value)} className={`${champ} mt-1.5`}/></label>
+    <button className={`${boutonPrincipal} mt-3`} disabled={charge}>{charge && <Loader2 size={16} className="animate-spin"/>} Envoyer mon avis</button>
+    {etat && <Note>{etat.t}</Note>}
+  </form>;
 }
 
 // Le SaaS reste au membre : écrans, textes, données de ses clients, en un ZIP (aussi après une résiliation, pendant le délai de récupération)

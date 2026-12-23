@@ -1263,6 +1263,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       if (parcours && !parcours.ok) {
         noter(`Livraison retenue : ${parcours.echecs.length} parcours essentiel${parcours.echecs.length > 1 ? "s" : ""} en échec (${parcours.echecs.slice(0, 4).map((e: any) => e.titre).join(", ")}). L'équipe Bingoo! est prévenue.`, "reste");
         await admin.from("admin_alertes").insert({ workspace_id: ws.id, app_id: app.id, ecran: "parcours", texte: `${spec.nom ?? "SaaS"} : livraison retenue. ${parcours.echecs.map((e: any) => e.titre + " : " + e.erreur).join(" ; ")}`.slice(0, 900) }).then(() => null, () => null);
+        await (await import("../_shared/core.ts")).alerteJean(`Bingoo! : livraison retenue pour « ${spec.nom ?? "un SaaS"} »`, `Le contrôle a trouvé ${parcours.echecs.length} parcours en échec, le membre ne peut pas publier.\n\n${parcours.echecs.slice(0, 6).map((e: any) => `- ${e.titre} : ${e.erreur}`).join("\n").slice(0, 1200)}\n\nAdministration : bingoo.fr/#/admin`);
       } else if (parcours) noter(`${parcours.reussis} parcours sur ${parcours.total} joués de bout en bout : tout ce que tes clients viennent faire fonctionne.`, "ok");
       mesure.fin = new Date().toISOString(); mesure.ok = !restants.length && parcours?.ok !== false;
       // Le membre a pu fermer la page : un e-mail lui dit que c'est fini (une seule fois par construction)
@@ -2411,6 +2412,15 @@ Clés JSON : resume (une phrase), etapes (2 à 6 étapes courtes et concrètes, 
     const { ws, userId } = await requireMember(req, b.workspace_id);
     const user = (await admin.auth.admin.getUserById(userId).catch(() => null))?.data?.user ?? null;
     const question = String(b.question ?? "").trim().slice(0, 2000);
+    // Avis d'un membre sur son SaaS livré : une note, ce qui manque, et le vendrait-il dès aujourd'hui
+    if (b.avis) {
+      const note = Math.round(Number(b.avis.note)), paierait = ["oui", "non", "peut-être"].includes(b.avis.paierait) ? b.avis.paierait : "";
+      if (!(note >= 1 && note <= 5)) throw new HttpError(400, "Choisis une note de 1 à 5");
+      await quota(ws.id, "support", 40);
+      const { error } = await admin.from("feedback").insert({ workspace_id: ws.id, user_id: user?.id ?? null, score: note, would_pay: paierait, message: question, page: "saas-livre" }); if (error) throw new HttpError(500, "Avis non enregistré, réessaie.");
+      const { alerteJean } = await import("../_shared/core.ts"); await alerteJean(`Bingoo! : avis d'un membre, ${note} sur 5`, `${user?.email ?? "Un membre"}\nLe vendrait dès aujourd'hui : ${paierait || "non précisé"}\n\n${question || "Sans commentaire."}`);
+      return { ok: true };
+    }
     if (question.length < 3) throw new HttpError(400, "Écris ta question en quelques mots");
     await quota(ws.id, "support", 40);
     const { data: apps } = await admin.from("saas_apps").select("slug, statut, erreur, spec->>nom, spec->>type, maj").eq("workspace_id", ws.id).order("maj", { ascending: false }).limit(5);

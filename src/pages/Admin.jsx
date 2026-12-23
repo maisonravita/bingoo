@@ -73,6 +73,40 @@ function Constructions({ liste, bloques, recharger }) {
   );
 }
 
+const MODES = { ouvert: ["Ouvert à tous les Premium", "warn"], beta: ["Bêta privée", "good"], pause: ["Tout est en pause", "bad"] };
+// Ouverture progressive : la liste des membres invités, l'arrêt d'urgence, ce que chaque construction a coûté et ce qu'ils en pensent
+function Beta() {
+  const [d, setD] = useState(null), [err, setErr] = useState(""), [emails, setEmails] = useState(""), [occupe, setOccupe] = useState(false);
+  const recevoir = ({ data, error }) => { if (error) setErr(error.message); else { setErr(""); setD(data); setEmails(data.emails); } };
+  useEffect(() => { supabase.rpc("admin_beta").then(recevoir); }, []);
+  const regler = async (mode) => { setOccupe(true); recevoir(await supabase.rpc("admin_beta_regler", { p_mode: mode, p_emails: emails })); setOccupe(false); };
+  if (!d) return <Card className="p-5">{err ? <p role="alert" className="text-sm text-bad">{err}</p> : <Spinner />}</Card>;
+  const couts = d.constructions.map((c) => Number(c.cout)).filter((x) => x > 0), finies = d.constructions.filter((c) => c.statut !== "en_cours"), ok = finies.filter((c) => c.livrable), notes = d.avis.map((a) => Number(a.note));
+  const moyenne = (xs) => xs.reduce((t, x) => t + x, 0) / xs.length;
+  return (
+    <Card className="p-5">
+      <Titre droite={<Badge tone={(MODES[d.mode] ?? MODES.pause)[1]}>{(MODES[d.mode] ?? MODES.pause)[0]}</Badge>}>Qui peut construire</Titre>
+      <label className="mt-4 block text-sm font-medium" htmlFor="adm-beta">Membres invités (une adresse par ligne)</label>
+      <textarea id="adm-beta" rows={4} value={emails} onChange={(e) => setEmails(e.target.value)} className="mt-1 w-full rounded-lg border border-line px-3 py-2 text-sm" />
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button disabled={occupe} onClick={() => regler("beta")}>{d.mode === "beta" ? "Enregistrer la liste" : "Ouvrir la bêta privée"}</Button>
+        {d.mode !== "pause" && <Button variant="secondary" disabled={occupe} onClick={() => regler("pause")}>Suspendre toutes les constructions</Button>}
+        {d.mode !== "ouvert" && <Button variant="secondary" disabled={occupe} onClick={() => { if (window.confirm("Ouvrir la construction à tous les abonnés Premium ?")) regler("ouvert"); }}>Ouvrir à tous</Button>}
+      </div>
+      <p className="mt-2 text-[12.5px] text-ink-soft">En bêta, seuls ces membres peuvent prendre Premium et construire, avec le nouveau moteur. En pause, rien ne démarre ni n'avance, et chaque projet reprend à la réouverture.</p>
+      <div className="mt-5 grid grid-cols-2 gap-4 border-t border-line pt-4 lg:grid-cols-4">
+        <Chiffre label="Livrées" valeur={finies.length ? `${ok.length} sur ${finies.length}` : "0"} detail="nouveau moteur" alerte={finies.length > 0 && ok.length < finies.length} />
+        <Chiffre label="Coût moyen" valeur={couts.length ? eur(moyenne(couts)) : "à venir"} detail="par construction" />
+        <Chiffre label="La plus chère" valeur={couts.length ? eur(Math.max(...couts)) : "à venir"} detail="plafond 1,50 €" />
+        <Chiffre label="Note des membres" valeur={notes.length ? `${moyenne(notes).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} sur 5` : "à venir"} detail={`${notes.length} avis`} />
+      </div>
+      {d.constructions.length > 0 && <ul className="mt-4 divide-y divide-line border-t border-line text-sm">{d.constructions.map((c) => <li key={c.id} className="flex flex-wrap justify-between gap-x-4 py-2"><span className="min-w-0 break-words"><b>{c.nom ?? "Projet"}</b> <span className="text-ink-soft">{c.email} · {quand(c.cree)}</span></span><span className="tabular-nums">{c.livrable ? "Livrable" : c.statut === "en_cours" ? "En cours" : "Retenue"} · {c.cout == null ? "coût inconnu" : eur(c.cout)} · {c.minutes} min</span></li>)}</ul>}
+      {d.avis.length > 0 && <ul className="mt-4 divide-y divide-line border-t border-line text-sm">{d.avis.map((a, i) => <li key={i} className="py-2"><b>{a.note} sur 5</b>{a.paierait && ` · le vendrait : ${a.paierait}`} <span className="text-ink-soft">{a.email} · {quand(a.at)}</span>{a.texte && <p className="mt-0.5 whitespace-pre-line break-words">{a.texte}</p>}</li>)}</ul>}
+      {err && <p role="alert" className="mt-2 text-sm text-bad">{err}</p>}
+    </Card>
+  );
+}
+
 const marge = (m, s) => Number(s?.encaisse ?? 0) - Number(s?.frais ?? 0) - Number(m.cout ?? 0) - Number(m.cout_saas ?? 0);
 
 // Marge du mois : argent réellement encaissé chez Stripe, moins ses frais, moins l'IA mesurée (la sienne et celle de ses SaaS)
@@ -156,6 +190,7 @@ export default function Admin() {
     <div className="space-y-5">
       <PageHead title="Administration" sub={`Tout Bingoo en une page · ${quand(d.at)}`}><Button onClick={charger}>Actualiser</Button></PageHead>
       {err && <p role="alert" className="text-sm text-bad">{err}</p>}
+      <Beta />
       <Depenses />
       <Constructions liste={d.constructions ?? []} bloques={d.bloques ?? []} recharger={charger} />
       <Marges liste={d.membres ?? []} />

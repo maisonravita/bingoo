@@ -27,7 +27,7 @@ jobs:
           source /tmp/pp/env
           psql "$DB_URL" -qX -v ON_ERROR_STOP=1 -c "create extension if not exists btree_gist schema extensions; create extension if not exists pg_trgm schema extensions; create extension if not exists pg_net; create extension if not exists pg_cron;"
           psql "$DB_URL" -qAtX -v ON_ERROR_STOP=1 -f /tmp/pp/schema.sql
-          for M in 20261223090000_cout_par_projet.sql 20261223120000_mesure_conversion.sql; do for f in migrations rollback migrations; do psql "$DB_URL" -qX -v ON_ERROR_STOP=1 -f supabase/$f/$M; done; done
+          for M in 20261223090000_cout_par_projet.sql 20261223120000_mesure_conversion.sql 20261223160000_beta_privee.sql; do for f in migrations rollback migrations; do psql "$DB_URL" -qX -v ON_ERROR_STOP=1 -f supabase/$f/$M; done; done
           psql "$DB_URL" -qX -v ON_ERROR_STOP=1 -c "select vault.create_secret(encode(extensions.gen_random_bytes(32),'hex'),'bingoo_cles_membres')" >/dev/null # clé tirée au sort, pour cette base seulement
           psql "$DB_URL" -qX -v ON_ERROR_STOP=1 -c "grant usage on schema public to anon, authenticated, service_role; grant all on all tables in schema public to service_role; grant all on all sequences in schema public to service_role; grant execute on all functions in schema public to service_role; notify pgrst, 'reload schema'"
           echo "Structure : $(grep -c ';$' /tmp/pp/schema.sql) lignes d'instructions, aucune erreur" | tee -a "$GITHUB_STEP_SUMMARY"; sleep 3
