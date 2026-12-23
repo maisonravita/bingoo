@@ -4,7 +4,8 @@ const EMPREINTE = "__EMPREINTE__", FIN = Number("__FIN__"), MODELES = ["claude-s
 const hex = async (t: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map((x) => x.toString(16).padStart(2, "0")).join("");
 Deno.serve(async (req) => {
   if (Date.now() > FIN || await hex(req.headers.get("x-essai") ?? "") !== EMPREINTE) return new Response("{}", { status: 404 });
-  const cle = Deno.env.get("ANTHROPIC_API_KEY"); if (!cle) return new Response('{"error":{"message":"clé absente"}}', { status: 500 });
+  const cle = Deno.env.get("ANTHROPIC_API_KEY") || Deno.env.get("ANTHROPIC_API_KEY_KAIRO"); // même lecture que core.ts
+  if (!cle) return new Response('{"error":{"message":"clé absente"}}', { status: 500 });
   const entetes = { "x-api-key": cle, "anthropic-version": "2023-06-01", "content-type": "application/json" };
   // Gratuit : la clé est-elle acceptée ?
   if (req.method === "GET") { const r = await fetch("https://api.anthropic.com/v1/models?limit=100", { headers: entetes }); return new Response(await r.text(), { status: r.status }); }
