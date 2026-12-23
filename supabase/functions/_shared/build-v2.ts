@@ -2,6 +2,7 @@
 // d'écrans professionnels de la bibliothèque, contrôle avant enregistrement. Mesuré avant : 17 appels à la suite, 1,49 €, 9 min.
 // Les corrections, les imports et « l'offre du membre » gardent la méthode conversationnelle (build-v1.ts).
 // deno-lint-ignore-file no-explicit-any
+import { NOMS_GESTES } from "./art.mjs";
 import { admin, cleAvant, iaMessages, plafondProjet } from "./core.ts";
 import { HttpError } from "./http.ts";
 import { pourProjet, setAi } from "./ai-ctx.ts";
@@ -99,7 +100,7 @@ const OUTIL_ARCHI = { name: "poser_la_structure", description: "Structure compl�
   parcours: { type: "array", description: "ce que les utilisateurs viennent accomplir", items: { type: "object", properties: { fonction: { type: "string", description: "fonction clé de la conception, mot pour mot" }, titre: { type: "string" }, etapes: { type: "array", items: { type: "object", properties: { faire: { type: "string", enum: ["creer", "changer", "recevoir", "partager"] }, collection: { type: "string" } }, required: ["faire", "collection"] } } }, required: ["fonction", "titre", "etapes"] } },
   demo: { type: "object", description: "{ collection: [lignes] }" } }, required: ["ecrans", "pages_publiques", "collections", "demo"] } };
 const OUTIL_VITRINE = { name: "poser_la_direction", description: "Direction artistique et page de vente", input_schema: { type: "object", properties: {
-  direction: { type: "string" }, embleme: { type: "string", enum: ICONES, description: "icône du logo : l'objet que ce métier reconnaît tout de suite" }, couleur: { type: "string" }, raison: { type: "string" }, slogan: { type: "string" },
+  direction: { type: "string" }, geste: { type: "string", enum: NOMS_GESTES, description: "le geste que ce produit rend simple, montré en haut de la page avec ses vraies données" }, embleme: { type: "string", enum: ICONES, description: "icône du logo : l'objet que ce métier reconnaît tout de suite" }, couleur: { type: "string" }, raison: { type: "string" }, slogan: { type: "string" },
   sections: { type: "array", items: { type: "object", properties: { type: { type: "string" }, variante: { type: "integer" }, titre: { type: "string" }, texte: { type: "string" }, bouton: { type: "string" }, calcul: { type: "object", description: "simulateur seulement", properties: { entrees: { type: "array", items: { type: "object" } }, resultats: { type: "array", items: { type: "object" } } } }, items: { type: "array", items: { type: "object", properties: { titre: { type: "string" }, texte: { type: "string" } } } } }, required: ["type", "titre"] } },
   atouts: { type: "array", items: { type: "object", properties: { titre: { type: "string" }, texte: { type: "string" } } } },
   faq: { type: "array", items: { type: "object", properties: { q: { type: "string" }, r: { type: "string" } } } } }, required: ["direction", "couleur", "slogan", "sections", "atouts", "faq"] } };
@@ -127,7 +128,7 @@ const SYSTEME = [{ type: "text", text: "Tu es l'équipe produit de Bingoo : tu �
 /** Étape 1 : direction artistique et structure, en parallèle ; le serveur crée ensuite le SaaS à partir de la conception validée. */
 async function fondations(job: any, wsId: string, c: any, nom: string, domaine: string | null, echeance: number) {
   const metier = [c.concept, c.clientele, c.qui_paie, ...(c.fonctions_cles ?? [])].join(" ");
-  const { data: derniers } = await admin.from("saas_apps").select("id:spec->direction->>id, couleur:spec->>couleur, compo:spec->compo").not("spec->direction", "is", null).order("at", { ascending: false }).limit(12);
+  const { data: derniers } = await admin.from("saas_apps").select("id:spec->direction->>id, couleur:spec->>couleur, compo:spec->compo, art:spec->art").not("spec->direction", "is", null).order("at", { ascending: false }).limit(12);
   const recents = (derniers ?? []) as { id: string; couleur: string; compo?: unknown }[];
   const univers = candidats(metier, nom, recents), socle = socleDuDomaine(domaine);
   const origine = domaine ? await structureOrigine(domaine).catch(() => null) : null;
@@ -162,7 +163,7 @@ Rends :
 Univers possibles (choisis-en UN, celui que cette clientèle reconnaîtrait comme fait pour elle, et une de ses couleurs) :
 ${univers.map((d: any) => `- ${d.id} : ${d.nom}, titres ${d.titres}, couleurs ${d.couleurs.join(" ")}, ton ${d.ton}`).join("\n")}
 
-${origine?.sections?.length ? `Déroulé à suivre pour la page de vente (rôle des sections, dans cet ordre) : ${origine.sections.map((s: any) => s.type + (s.n_items ? ` (${s.n_items})` : "")).join(", ")}.` : "Déroulé : 6 à 8 sections choisies pour ce produit, en commençant par hero."}
+${origine?.sections?.length ? `Déroulé à suivre pour la page de vente (rôle des sections, dans cet ordre) : ${origine.sections.map((s: any) => s.type + (s.n_items ? ` (${s.n_items})` : "")).join(", ")}.` : "Déroulé : 5 à 7 sections choisies pour ce produit, en commençant par hero."}
 Types : hero, probleme, fonctions, etapes, avant_apres, cas_usage, journee, simulateur, tarifs, faq, cta. La mise en page est décidée par Bingoo : occupe-toi du sens.
 - La page mène à l'essai : le hero dit le résultat pour cette clientèle, une section lève la première objection avant les tarifs, la faq répond aux raisons de ne pas s'inscrire.
 - fonctions : 3 à 5 items, chacun lié à un écran réel du produit (il sera montré à côté). titre = ce que la personne obtient.
@@ -188,7 +189,7 @@ ${PRINCIPES_VITRINE}`, echeance, 9000)),
   // La direction est posée une fois pour toutes sur la coque : aucun écran n'a à s'occuper des couleurs ni des polices
   const { data: app } = await admin.from("saas_apps").select("brouillon").eq("id", cree.app_id).single();
   const choix = choisir({ texte: metier, nom, id: vitrine.direction, couleur: vitrine.couleur, recents });
-  await admin.from("saas_apps").update({ brouillon: { ...appliquer(app!.brouillon, { ...choix, recents }), composants: "pro", embleme: ICONES.includes(vitrine.embleme) ? vitrine.embleme : emblemeDe(metier), demo_ancre: new Date().toISOString().slice(0, 10) } }).eq("id", cree.app_id);
+  await admin.from("saas_apps").update({ brouillon: { ...appliquer(app!.brouillon, { ...choix, recents }), composants: "pro", art: { voulu: vitrine.geste ?? null }, embleme: ICONES.includes(vitrine.embleme) ? vitrine.embleme : emblemeDe(metier), demo_ancre: new Date().toISOString().slice(0, 10) } }).eq("id", cree.app_id);
   const plan = { methode: 2, direction: choix.direction.id, essais: {}, ecrans: Object.fromEntries([...(archi.ecrans ?? []).map((e: any) => [cle(e.id), e]), ...(archi.pages_publiques ?? []).map((e: any) => ["pub_" + cle(e.id).replace(/^pub_/, ""), e])].map(([k, e]: any) => [k, { ...(e.sur_mesure === true ? { sur_mesure: true } : {}), reference: String(e.reference ?? ""), intention: String(e.intention ?? "").slice(0, 500) }])) };
   // Chaque donnée a un écran responsable, décidé ici : celui de l'IA s'il est cohérent, sinon le plus proche par son sujet
   { const { data: cree2 } = await admin.from("saas_apps").select("brouillon").eq("id", cree.app_id).single();
@@ -314,7 +315,8 @@ export async function toursV2(jobId: string, wsId: string): Promise<{ fini?: boo
   // Le métier est posé une fois, avant le premier écran : tous s'y réfèrent, et le serveur l'applique
   if (!(app.brouillon ?? app.spec).metier) {
     const b = app.brouillon ?? app.spec, { data: d } = await admin.from("dossiers_projet").select("brouillon").eq("id", job.dossier_id).eq("workspace_id", wsId).maybeSingle();
-    const pret = preparer(b, (d as any)?.brouillon?.conception);
+    const { data: voisins } = await admin.from("saas_apps").select("art:spec->art").not("spec->art", "is", null).order("at", { ascending: false }).limit(12);
+    const pret = preparer(b, (d as any)?.brouillon?.conception, { recents: (voisins ?? []) as any[] });
     // Les rôles ont pu changer (l'accueil réunit au lieu de gérer) : le plan suit, sinon l'écran serait écrit pour l'ancien
     for (const [id, r] of Object.entries(pret.spec.qualite?.roles ?? {}) as [string, any][]) if (plan.ecrans?.[id]) { plan.ecrans[id].gere = r.gere ?? []; plan.ecrans[id].suit = r.suit ?? []; }
     for (const n of pret.neuves) for (const e of Object.values(plan.ecrans ?? {}) as any[]) if (e.gere?.includes(n.avec) && !e.gere.includes(n.col)) e.gere.push(n.col);

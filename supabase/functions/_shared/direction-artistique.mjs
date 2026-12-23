@@ -2,6 +2,7 @@
 // Chaque univers règle palette complète, polices, menu, formes, page de vente et ton. L'IA en choisit un parmi quatre adaptés au métier ;
 // Bingoo l'applique partout, sans qu'aucun écran ait à s'en occuper.
 import { signe } from "./signe.mjs";
+import { PALETTES } from "./art.mjs";
 import { composer, nuancer, paireDe, seconde } from "./composition.mjs";
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const hex = (a) => "#" + a.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
@@ -24,7 +25,7 @@ export const DIRECTIONS = [
   D({ id: "cabinet", nom: "Cabinet", pour: /avocat|notaire|comptab|juridi|conseil|assurance|finance|audit|conformit|contrat|cabinet/i, couleurs: ["#1E3A5F", "#234E52", "#3B2F63"], fond: "#F5F7F8", encre: "#161D26", titres: "Playfair Display", texte: "Source Sans 3", style: "elegant", forme: "carre", hero: 0, ton: "sobre, précis, rassurant ; phrases courtes" }),
   D({ id: "clinique", nom: "Clinique", pour: /sant[ée]|m[ée]dic|patient|praticien|th[ée]rap|kin[ée]|psy|dentaire|soin|qualit[ée]/i, couleurs: ["#0F766E", "#0E7490", "#1D6F8A"], fond: "#F3F9F9", encre: "#0F2A2E", titres: "Figtree", texte: "Figtree", style: "doux", forme: "arrondi", hero: 1, ton: "calme et clair, sans jargon" }),
   D({ id: "terroir", nom: "Table", pour: /restaurant|\btables?\b(?! de bord)|cuisine|traiteur|caf[ée]|food|boulang|h[ôo]tel|g[îi]te|\bcaves?\b|\bvins?\b|cavist|r[ée]servation de table/i, couleurs: ["#14532D", "#6B2737", "#7A4B00"], fond: "#F5F8F2", encre: "#1C2A1E", titres: "DM Serif Display", texte: "DM Sans", style: "editorial", forme: "arrondi", hero: 0, ton: "gourmand et simple, l'accueil d'une bonne maison" }),
-  D({ id: "studio", nom: "Studio", pour: /reddit|discussions?|marketing|publicit|audience|cr[ée]ateur|vid[ée]o|youtube|contenu|r[ée]seaux sociaux|podcast|design|photo|script|[ée]criture/i, couleurs: ["#5B21B6", "#BE123C", "#1D4ED8"], fond: "#F8F7FB", encre: "#17131F", titres: "Bricolage Grotesque", texte: "Public Sans", style: "vif", forme: "arrondi", hero: 2, ton: "vif et complice, une idée par phrase" }),
+  D({ id: "studio", nom: "Studio", pour: /reddit|discussions?|marketing|publicit|audience|cr[ée]ateur|vid[ée]o|youtube|contenu|r[ée]seaux sociaux|podcast|design|photo|script|[ée]criture/i, couleurs: ["#5B21B6", "#BE123C", "#1D4ED8"], fond: "#F7F8F9", encre: "#14171F", titres: "Bricolage Grotesque", texte: "Public Sans", style: "vif", forme: "arrondi", hero: 2, ton: "vif et complice, une idée par phrase" }),
   D({ id: "campus", nom: "Campus", pour: /formation|[ée]cole|cours|[ée]l[èe]ve|stagiaire|apprenti|[ée]tudiant|p[ée]dagog/i, couleurs: ["#1D4ED8", "#15803D", "#7E22CE"], fond: "#F6F8FD", encre: "#141B2D", titres: "Lexend", texte: "Lexend", style: "rond", forme: "arrondi", hero: 1, ton: "encourageant et limpide" }),
   D({ id: "club", nom: "Club", pour: /sport|club|association|adh[ée]rent|licenci|\bmatchs?\b|fitness|b[ée]n[ée]vole/i, couleurs: ["#B91C1C", "#166534", "#1E40AF"], fond: "#F7F8F8", encre: "#14181B", titres: "Barlow Condensed", texte: "Barlow", style: "sport", forme: "carre", hero: 2, ton: "énergique et collectif, on parle à une équipe" }),
   D({ id: "pilotage", nom: "Pilotage", pour: /crm|vente|prospect|commercial|recrut|candidat|agence|consultant|rh\b|paie|cong[ée]|factur|devis/i, couleurs: ["#3730A3", "#0F766E", "#9D174D"], fond: "#F6F6F9", encre: "#15162B", titres: "Manrope", texte: "Manrope", style: "geometrique", forme: "arrondi", hero: 0, ton: "efficace et orienté résultat, sans superlatif" }),
@@ -34,6 +35,7 @@ export const DIRECTIONS = [
   D({ id: "carnet", nom: "Carnet", pour: /note|journal|[ée]crire|connaissance|document|wiki|lecture|habitude|question|formulaire|sondage|avis/i, couleurs: ["#1F3A5F", "#7A4E00", "#3F5B3A"], fond: "#F5F7FA", encre: "#1A2433", titres: "Newsreader", texte: "Source Sans 3", style: "editorial", forme: "arrondi", hero: 1, ton: "calme et personnel, peu de mots" }),
 ];
 /** À qui l'outil s'adresse, d'après la clientèle décrite : ce qui la gênerait est écarté avant tout choix esthétique. */
+for (const d of DIRECTIONS) d.couleurs = PALETTES[d.id]?.map(([c]) => c) ?? d.couleurs; // une seule source : les paires de art.mjs
 const PUBLICS = [
   { id: "terrain", dit: "mains prises, souvent debout ou au téléphone", r: /ind[ée]pendant|artisan|petite (?:structure|entreprise|[ée]quipe)|seule? |1 [àa] [2-5] personnes|terrain|chantier|commer[çc]ant/i, evite: { cadre: ["console", "registre"], matiere: ["trait"], ouverture: ["journal", "registre", "nuit"], titre: ["calme"] } },
   { id: "public", dit: "particuliers, usage occasionnel", r: /particulier|famille|parents?\b|[ée]l[èe]ves?|grand public|adh[ée]rents?|passionn/i, evite: { cadre: ["console"], matiere: ["trait"], ouverture: ["registre", "nuit"] } },
