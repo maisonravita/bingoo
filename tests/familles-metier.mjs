@@ -52,5 +52,10 @@ assert.equal(new Set(Object.values(T).map((t) => [t.spec.direction.id, t.spec.co
   assert.equal((await dire(k2.id, "Validé", "cle-un-123456")).statut, 403, "le contenu d'un autre client"); assert.equal((await dire(k1.id, "Validé")).statut, 403, "sans lien"); assert.ok((await dire(k1.id, "Validé", "cle-un-123456")).id); assert.ok((await dire(k2.id, "À revoir", "cle-deux-12345")).id);
   const P = await a("list", { col: "publications" }); assert.equal(P.find((x) => x.id === k1.id).statut, "Programmé"); assert.equal(P.find((x) => x.id === k2.id).statut, "Brouillon");
 }
+{ // Une offre publiée reste ouverte à tous : on postule sans lien privé (cas de Kelvo)
+  const { cheminPrive, liensPrives } = await import("../supabase/functions/_shared/metier-familles.mjs"), C = (nom, ...f) => ({ nom, champs: f.map(([n, type]) => ({ nom: n, type })) }), page = { lecture: ["postes", "candidatures"], ecriture: "candidatures" };
+  const spec = (en_ligne) => ({ collections: [C("postes", ["intitule", "texte"], ["jeton_client", "texte"], ...(en_ligne ? [["publie_en_ligne", "booleen"]] : [])), C("candidatures", ["poste", "texte"], ["nom", "texte"])] });
+  assert.equal(cheminPrive(spec(true), page, "candidatures"), null); assert.deepEqual(liensPrives(spec(true), page, "candidatures"), []); assert.equal(liensPrives(spec(false), page, "candidatures").length, 1);
+}
 assert.ok(usages(T.formation.spec.ecrans.find((e) => e.id === "cours").code).cree.has("progressions"));
 console.log("familles : ok"); process.exit(0);

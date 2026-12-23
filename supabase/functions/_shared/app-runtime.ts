@@ -365,6 +365,7 @@ async function numeroUnique(admin: SupabaseClient, app: any, espace: string, col
 }
 /** Page ouverte par le lien d'un client : les lignes qui lui appartiennent, retrouvées par les liens entre données. null : la donnée n'est pas privée. rend : le champ voulu à la place de l'identifiant. */
 async function lignesPrivees(admin: SupabaseClient, app: any, espace: string, page: any, col: string, jeton: string, rend: string | null = null): Promise<string[] | null> {
+  if (!app.spec?.metier) return null; // SaaS livrés avant les règles métier : inchangés
   const { cheminPrive, cleFiche } = await import("./metier-familles.mjs"), fiche = cleFiche(app.spec, page, col) as string | null, chemin = (fiche ? [{ col, jeton: fiche }] : cheminPrive(app.spec, page, col)) as any[] | null; if (!chemin) return null; if (jeton.length < 6) return [];
   const lire = (c: string) => admin.from("saas_app_rows").select("id, data").eq("app_id", app.id).eq("espace_id", espace).eq("col", c), bout = chemin.at(-1);
   let L = ((await lire(bout.col).eq(`data->>${bout.jeton}`, jeton).limit(20)).data ?? []) as any[];
@@ -540,7 +541,7 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       const { count: parIp } = await admin.from("saas_app_rows").select("id", { count: "exact", head: true }).eq("app_id", app.id).eq("data->>_ip", ip).gte("at", depuis);
       if ((parIp ?? 0) >= 10) throw new Err(429, "Trop d'envois depuis cette connexion, réessaie dans une heure");
       await verifierQuota(admin, app, t, espace, col, true);
-      { const { liensPrives } = await import("./metier-familles.mjs"); for (const l of liensPrives(app.spec, page, col) as any[]) { const miens = await lignesPrivees(admin, app, espace, page, l.col, String(b.jeton ?? ""), l.parId ? null : l.nom); if (miens && !miens.includes(String((b.data as any)?.[l.champ] ?? ""))) { if (l.fiche && miens.length === 1) (b.data as any)[l.champ] = miens[0]; else throw new Err(403, "Cet élément n'est pas dans votre espace"); } } }
+      { const { liensPrives } = await import("./metier-familles.mjs"); if (app.spec?.metier) for (const l of liensPrives(app.spec, page, col) as any[]) { const miens = await lignesPrivees(admin, app, espace, page, l.col, String(b.jeton ?? ""), l.parId ? null : l.nom); if (miens && !miens.includes(String((b.data as any)?.[l.champ] ?? ""))) { if (l.fiche && miens.length === 1) (b.data as any)[l.champ] = miens[0]; else throw new Err(403, "Cet élément n'est pas dans votre espace"); } } }
       // Règle d'unicité (un créneau = une réservation) : vérifiée avant, puis après l'enregistrement (deux visiteurs au même instant)
       const RGp = await import("./regles-donnees.ts"), rgp = RGp.reglesDe(app.spec), ru = (rgp.uniques ?? []).find((x) => x.col === col);
       const memes = async () => { if (!ru) return []; let q = admin.from("saas_app_rows").select("id, data, at").eq("app_id", app.id).eq("espace_id", espace).eq("col", col); for (const c of ru.champs.slice(0, 4)) q = q.eq(`data->>${c}`, String((b.data as any)?.[c] ?? "")); return ((await q.limit(20)).data ?? []) as any[]; };

@@ -3,7 +3,7 @@
 // pour fonctionner, et tenue par le serveur. Aucune IA. Le composant du même nom (modeles/_familles.js) lit la même description.
 const liste = (x) => Array.isArray(x) ? x : [], plat = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(), rac = (t) => plat(t).replace(/(aux|x|s)$/, "");
 const F = (c, r, types) => liste(c?.champs).find((f) => r.test(f.nom) && (!types || types.includes(f.type))) ?? null, ch = (...a) => F(...a)?.nom ?? null;
-const NB = ["nombre", "montant"], T = ["texte"], D = ["date"], B = ["booleen"], JETON = /^(jeton|token|code_acces|cle_acces)(_|$)/, REGLAGE = /reglage|parametre|preference|profil|entreprise$/;
+const NB = ["nombre", "montant"], T = ["texte"], D = ["date"], B = ["booleen"], JETON = /^(jeton|token|code_acces|cle_acces)(_|$)/, EN_LIGNE = /^(publie|publiee|visible|publique|en_ligne|publiee?_en_ligne|visible_en_ligne|affiche|approuve)$/, REGLAGE = /reglage|parametre|preference|profil|entreprise$/;
 const statutDe = (c) => liste(c?.champs).find((f) => f.type === "choix" && /^(statut|etape|etat|avancement|phase)/.test(f.nom) && liste(f.valeurs).length > 1) ?? null;
 const NEG = /refus|rejet|annul|abandon|perdu|absent|expire|desist/, val = (s, r) => liste(s?.valeurs).find((v) => r.test(plat(v))) ?? null;
 const nomDe = (c) => ch(c, /^(nom|nom_complet|titre|intitule|libelle|reference|designation)$/) ?? ch(c, /^nom_|_nom$/) ?? c?.champs?.[0]?.nom ?? null;
@@ -147,7 +147,8 @@ export function accorderExemples(demo, familles) {
 }
 /** Chemin d'une donnée jusqu'à la fiche dont le lien privé ouvre la page : [{ col, lien }…, { col, jeton }], ou null quand la page n'est pas privée. */
 export function cheminPrive(spec, page, nom, malgre = false) {
-  const cols = liste(spec?.collections), col = (n) => cols.find((c) => c.nom === n), racines = liste(page?.lecture).filter((n) => ch(col(n), JETON)); let file = [[{ col: nom }]]; const vus = new Set([nom]);
+  const cols = liste(spec?.collections), col = (n) => cols.find((c) => c.nom === n), racines = liste(page?.lecture).filter((n) => ch(col(n), JETON) && !F(col(n), EN_LIGNE, B)); // une fiche publiée en ligne (offre, annonce) est publique, même si elle a aussi une clé
+  let file = [[{ col: nom }]]; const vus = new Set([nom]);
   if (!col(nom) || (!malgre && ch(col(nom), JETON))) return null;
   for (let k = 0; k < 3; k++) { const suite = []; for (const c of file) for (const l of liens(col(c.at(-1).col), cols)) { if (vus.has(l.col)) continue; vus.add(l.col); const n = [...c.slice(0, -1), { col: c.at(-1).col, lien: l }, { col: l.col }]; if (racines.includes(l.col)) return [...n.slice(0, -1), { col: l.col, jeton: ch(col(l.col), JETON) }]; suite.push(n); } file = suite; }
   return null;
