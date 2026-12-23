@@ -38,7 +38,7 @@ const preuve = async (titre, nature, f) => { const t = Date.now(); try { const d
 const espace = async (x = {}) => (await bien(base.from("workspaces").insert({ name: "Préproduction", plan: "bingoo_build", plan_status: "active", ...x }).select("id").single())).id;
 
 // ---------------------------------------------------------------- 1. Un SaaS livré : comptes, données, e-mails
-const ws = await espace(), projet = (await bien(base.from("saas_projets").insert({ workspace_id: ws }).select("id").single())).id, slug = "preprod-" + randomUUID().slice(0, 6), spec = exemple();
+const ws = await espace(), modele = (await bien(base.from("saas").insert({ domaine: "preprod.test", nom: "Préproduction", source: "preprod" }).select("id").single())).id, projet = (await bien(base.from("saas_projets").insert({ workspace_id: ws, saas_id: modele }).select("id").single())).id, slug = "preprod-" + randomUUID().slice(0, 6), spec = exemple();
 const appId = (await bien(base.from("saas_apps").insert({ projet_id: projet, workspace_id: ws, slug, statut: "pret", spec, version: 1, paiement: { actif: true, essai_jours: 14 } }).select("id").single())).id; let ip = 0;
 const appeler = (action, corps = {}, jeton) => V.appApi(base, new Request("https://preprod.test/api", { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": `10.1.0.${++ip}`, ...(jeton ? { "x-app-token": jeton } : {}) }, body: JSON.stringify(corps) }), slug, action);
 const adr = (n) => `robot-${n}@maisonravita.fr`, compte = async (n) => { const r = await appeler("signup", { email: adr(n), password: "Robot-Essai-9", nom: n }); assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body.token; };
