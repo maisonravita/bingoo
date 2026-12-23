@@ -138,7 +138,7 @@ function valider(brut: any, base: Omit<Conception, "source" | "at">, defauts: st
     nom: slug(court(c?.nom || c?.label, 30)), label: court(c?.label || c?.nom, 40),
     champs: (Array.isArray(c?.champs) ? c.champs : []).slice(0, 14).map((f: any) => ({ nom: slug(court(f?.nom, 30)), type: TYPES.includes(f?.type) ? f.type : "texte", ...(Array.isArray(f?.valeurs) && f.valeurs.length ? { valeurs: f.valeurs.slice(0, 8).map((v: any) => court(v, 30)).filter(Boolean) } : {}) })).filter((f: any) => f.nom),
   })).filter((c: any) => c.nom && c.champs.length);
-  const formules = (Array.isArray(raw.formules) ? raw.formules : []).slice(0, 3).map((f: any) => ({ nom: court(f?.nom, 30), prix: Math.round(Number(f?.prix)), pour: court(f?.pour, 120), inclus: (Array.isArray(f?.inclus) ? f.inclus : []).slice(0, 6).map((x: any) => court(x, 80)).filter(Boolean) })).filter((f: any) => f.nom && f.prix > 0 && f.prix < 10000);
+  const formules = (Array.isArray(raw.formules) ? raw.formules : []).slice(0, 3).map((f: any) => ({ nom: court(f?.nom, 30), prix: Math.round(Number(f?.prix)), pour: court(f?.pour, 120), inclus: (Array.isArray(f?.inclus) ? f.inclus : []).slice(0, 8).map((x: any) => court(x, 80)).filter(Boolean) })).filter((f: any) => f.nom && f.prix > 0 && f.prix < 10000);
   const liste = (v: any, n: number, m = 160) => (Array.isArray(v) ? v : []).slice(0, n).map((x: any) => court(x, m)).filter(Boolean);
   defauts.push(...defautsConception({ ecrans, donnees, formules, qui_paie: court(raw.qui_paie, 10), correspondance: raw.correspondance }, MODELES));
   if (defauts.length) return null;
