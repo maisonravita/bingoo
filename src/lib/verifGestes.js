@@ -136,7 +136,7 @@ async function gestesEcran(zone) {
   const morts = [];
   for (const b of boutons().slice(0, 12)) {
     const nom = gLibelle(b);
-    if (!nom || teste.has(nom) || gGroupe(b) || b.getAttribute("role") === "tab" || b.closest("form") || b.getAttribute("aria-pressed") === "true" || b.getAttribute("aria-selected") === "true") continue;
+    if (!nom || teste.has(nom) || gGroupe(b) || b.getAttribute("role") === "tab" || b.closest("form") || b.getAttribute("aria-pressed") === "true" || b.getAttribute("aria-selected") === "true" || !["", "false", null].includes(b.getAttribute("aria-current"))) continue; // déjà ouvert : cliquer dessus ne change rien, et c'est normal
     if (!b.isConnected) continue;
     teste.add(nom);
     const r = await gCliquer(b, 350);
