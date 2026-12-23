@@ -2433,6 +2433,8 @@ Clés JSON : resume (une phrase), etapes (2 à 6 étapes courtes et concrètes, 
       await log(ws.id, "support_humain", `Demande d'aide humaine : ${question.slice(0, 120)}`);
       return { ok: true };
     }
+    // Écrire à l'équipe est ouvert à tous ; la réponse par l'IA, payante pour Bingoo, aux abonnés
+    if ((await import("../_shared/bingoo-v1-access.mjs")).regimeV1(ws) === "free") throw new HttpError(402, "Écris-nous depuis la page Aide : on te répond par e-mail.");
     setAi({ ws: ws.id, live: true, feature: "support" });
     const { ask } = await import("../_shared/core.ts");
     const reponse = await ask(`Question du membre : « ${question} »\n\nSon compte : ${contexte}`, { fast: true, maxTokens: 500, cacheSystem: true, system: `Tu es l'assistance de Bingoo! (bingoo.fr), en français, en tutoyant, en 2 à 5 phrases simples, concrètes, sans jargon.

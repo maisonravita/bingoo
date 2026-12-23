@@ -28,7 +28,7 @@ export function regimeV1(ws, now = Date.now()) {
 // ancienne route par simple égalité de tarif.
 const COMPTE = new Set([
   'v/explorer-apercu','v/export','v/onboarding-mini','v/onboarding-decouverte','r/compte-supprimer','r/parrain',
-  'k/billing-portal','k/billing-checkout','k/plans','k/abonnement-arret','k/quota','k/garantie','r/credits','r/limites'
+  'k/billing-portal','k/billing-checkout','k/plans','k/abonnement-arret','k/quota','k/garantie','r/credits','r/limites','r/support'
 ]);
 // Construire gratuitement, payer pour mettre en ligne : la conception (par règles, sans IA Bingoo) et « Mes projets »
 // sont ouverts à l'offre gratuite V1 (1 projet, 1 SaaS construit par l'IA du membre, non publié).

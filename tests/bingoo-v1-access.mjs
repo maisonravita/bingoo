@@ -35,3 +35,5 @@ console.log('Droits V1 côté Edge et affichage : Free, Pro, Build, héritage, r
 const premium={...build,plan:'bingoo_premium'};
 assert.equal(premiumActivationConfirmee(premium,now),true);
 for(const ws of [undefined,free,pro,build,{...premium,plan_status:'past_due'},{...premium,plan_status:'trialing'},{...premium,stripe_subscription:''},{...premium,period_end:'2026-12-16'}])assert.equal(premiumActivationConfirmee(ws,now),false);
+// Un membre bloqué doit pouvoir écrire : la page Aide appelait une route fermée à toutes les offres (23 déc. 2026)
+for (const r of ['free','pro','build']) assert.equal(autoriseRouteV1(r,'/functions/v1/r/support'),true,r);
