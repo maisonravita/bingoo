@@ -175,7 +175,9 @@ export async function jouerParcours({ spec, navigateur, appHtml, contrat = null,
   };
   const retenir = (x, marque) => { const n = x.corps.col; if (crees[n]) return; const v = Object.values(x.corps.data ?? {}).filter((y) => typeof y === "string"); crees[n] = { id: x.body.id, marque: v.find((y) => y.startsWith("Essai ") && y.length > 7) ?? marque, data: x.corps.data }; };
   /** Cherche, comme un utilisateur, le moyen d'ajouter une ligne dans « n » sur l'écran ouvert. */
-  const creerIci = async (n, marque, fin, profondeur = 0) => {
+  // Dans une fiche ouverte, les onglets posés autour de l'écran par le contrôle qualité en feraient sortir
+  const autour = new Set(Object.entries(spec.complements ?? {}).flatMap(([id, l]) => [prives.find((e) => e.id === id)?.titre, ...liste(l).map((x) => def(x.col)?.label ?? x.col)]).map(plat));
+  const creerIci = async (n, marque, fin, profondeur = 0, dansFiche = false) => {
     const mots = motsDe(n), essayer = async () => {
       const noms = await page.R("marquer", "creer", mots), clics = noms.map((t, i) => ({ t, i })).sort((a, b) => mots.filter((m) => plat(b.t).includes(m)).length - mots.filter((m) => plat(a.t).includes(m)).length).slice(0, 5);
       for (const { t } of clics) {
@@ -190,13 +192,13 @@ export async function jouerParcours({ spec, navigateur, appHtml, contrat = null,
     };
     if (await essayer()) return true;
     if (profondeur) return false;
-    for (const t of (await page.R("marquer", "onglets", mots)).slice(0, 5)) { if (Date.now() > fin) return false; const i = (await page.R("marquer", "onglets", mots)).indexOf(t); if (i < 0) continue; await cliquer(page, i); if (await essayer()) return true; }
+    for (const t of (await page.R("marquer", "onglets", mots)).filter((t) => !dansFiche || !autour.has(plat(t))).slice(0, 5)) { if (Date.now() > fin) return false; const i = (await page.R("marquer", "onglets", mots)).indexOf(t); if (i < 0) continue; await cliquer(page, i); if (await essayer()) return true; }
     return false;
   };
   const creerDepuisFiche = async (n, marque, fin, id) => {
     for (let r = 0; r < 3 && Date.now() < fin; r++) {
       await page.recharger(); await aller(page, id); const o = await page.R("marquer", "ouvrir", motsDe(n)); if (r >= o.length) return false;
-      await cliquer(page, r); if (await creerIci(n, marque, fin, 1)) return true;
+      await cliquer(page, r); if (await creerIci(n, marque, fin, 0, true)) return true;
       await aller(page, id); const m = await page.R("marquer", "menus"); if (r < m.length) { await cliquer(page, r); if (await creerIci(n, marque, fin, 1)) return true; }
     }
     return false;
@@ -252,6 +254,8 @@ export async function jouerParcours({ spec, navigateur, appHtml, contrat = null,
       const n = p.collection, marque = `Essai ${motsDe(n)[0] ?? n} ${Math.floor(1000 + Math.random() * 9000)}`, tenu = () => S.lignes(n, espace).find((l) => Object.values(l.data).some((x) => typeof x === "string" && x.includes(marque)));
       for (const id of createurs(n, p.ecran).filter((id) => { const u = usages(prives.find((e) => e.id === id).code); return u.cree.has(n) || u.modifie.has(n); })) for (const vue of [null, ...(await (async () => { await aller(page, id); return page.R("marquer", "onglets"); })())].slice(0, 5)) {
         await aller(page, id); if (vue) await onglet(vue); await page.R("remplir", marque, [], false);
+        // Réglages présentés en fiche : « Modifier » ouvre le formulaire
+        if (await page.evaluate(() => { document.querySelectorAll("[data-r]").forEach((x) => x.removeAttribute("data-r")); const b = [...document.querySelectorAll("main button")].find((x) => /^(modifier|[ée]diter|mettre [àa] jour)/i.test(x.innerText.trim()) && x.offsetParent); b?.setAttribute("data-r", 0); return !!b; })) { await cliquer(page, 0); await page.R("remplir", marque, [], true); }
         for (let i = 0; i < 4; i++) { const v = await page.R("marquer", "valider"); if (i >= v.length) break; await cliquer(page, i); await attendre(200); if (tenu()) return [true, `Réglé dans « ${nomEcran(id)} », enregistré et relu par le serveur`]; }
       }
       return [false, `« ${def(n)?.label ?? n} » ne peut pas être modifié : ${/ne s'affiche pas/.test(await page.R("texte")) ? "l'écran plante à l'ouverture." : "le réglage n'est jamais enregistré."}`];

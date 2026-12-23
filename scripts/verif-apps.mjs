@@ -2,6 +2,7 @@
 // dans un vrai navigateur, écran par écran, avec ses données d'exemple. Les résultats partent à « saas-app-verif »,
 // qui fait réécrire automatiquement les écrans cassés (2 essais par écran) ; la version réparée est revérifiée au passage suivant.
 // Avant, la vérification n'avait lieu que si le membre ouvrait la page de son SaaS dans Bingoo! et la laissait ouverte.
+import { liensMorts } from "../supabase/functions/_shared/qualite-ecran.mjs";
 import { createRequire } from "node:module";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -361,6 +362,7 @@ for (const a of apps) {
   }
   // Un écran qui s'affiche bien mais trahit sa famille est aussi à reprendre
   const fid = fidelite(a.spec);
+  for (const e of a.spec?.metier ? a.spec.ecrans ?? [] : []) { const m = liensMorts(e.code, a.spec); if (m.length) fid[e.id] = m.join(" "); }
   resultats.resultats = resultats.resultats.map((r) => r.ok && fid[r.id] ? { ...r, ok: false, erreur: fid[r.id] } : r);
   const ko = resultats.resultats.filter((r) => !r.ok);
   total++; if (ko.length) casses++;

@@ -26,6 +26,9 @@ function pageDansEntete(c) {
   }
   return false;
 }
+/** Un bouton « Copier le lien » vers une page publique qui n'existe pas : le client du client tombe sur une erreur (Elsa, 23 déc. 2026). */
+export const liensMorts = (code, spec) => [...new Set([...String(code ?? "").matchAll(/["'](pub_\w+)["']/g)].map((m) => m[1]))].filter((id) => !(spec?.ecrans ?? []).some((e) => e.id === id))
+  .map((id) => `Un lien envoyé au client ouvre « ${id} », une page qui n'existe pas (pages : ${(spec?.ecrans ?? []).filter((e) => e.public).map((e) => e.id).join(", ") || "aucune"}). Retire ce lien et son bouton ; si une réponse du client était attendue, l'utilisateur la saisit lui-même ici, dans une fenêtre avec tous les champs de cette donnée.`);
 export function controlerEcran(code, ecran, spec) {
   const c = String(code ?? ""), bloquant = [], finition = [];
   if (!/function\s+Ecran\s*\(/.test(c)) return { bloquant: ["Il manque function Ecran(props) { … }."], finition };
@@ -40,6 +43,7 @@ export function controlerEcran(code, ecran, spec) {
   for (const n of new Set([...lues, ...ecrites, ...tous(/\bcol=(?:\$\{)?["'](\w+)["']/g, c).map((m) => m[1])])) if (!cols.has(n)) bloquant.push(`La collection « ${n} » n'existe pas (collections : ${[...cols].join(", ")}).`);
   const ids = new Set((spec?.ecrans ?? []).map((e) => e.id));
   for (const m of tous(/\bgo\(\s*["'](\w+)["']/g, c)) if (!ids.has(m[1])) bloquant.push(`go("${m[1]}") ouvre un écran qui n'existe pas.`);
+  bloquant.push(...liensMorts(c, spec));
   if (ecran?.public) {
     for (const n of lues) if (cols.has(n) && !(ecran.lecture ?? []).includes(n)) bloquant.push(`Page publique : la collection « ${n} » n'est pas lisible ici (lisibles : ${(ecran.lecture ?? []).join(", ")}).`);
     for (const n of ecrites) if (n !== ecran.ecriture) bloquant.push(`Page publique : écriture possible seulement dans « ${ecran.ecriture ?? "aucune"} ».`);

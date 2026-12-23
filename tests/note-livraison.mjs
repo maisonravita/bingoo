@@ -40,3 +40,7 @@ assert.deepEqual(s, { type: "hero", titre: "Vos devis : suivis", bouton: "Essaye
 for (const t of ["suivi de chantier", "réservation de coiffeur", "loyers d'un immeuble"]) { const e = emblemeDe(t); assert.ok(e && (Array.isArray(ICONES) ? ICONES.includes(e) : e in ICONES), t + " → " + e); }
 assert.ok(pageDepuis({ nom: "Essai", pitch: "Un pitch.", ecrans: [] }).sections.some((x) => x.type === "tarifs"));
 console.log("note de livraison : OK");
+{ // 23 déc. 2026 (Elsa) : un geste que le robot n'a pas su faire ne donne ni ne retire de points ; un vrai échec en retire et bloque
+  const c = ["creer", "creer", "creer", "creer", "compte", "isolation", "permissions"].map((type, i) => ({ id: "p" + i, titre: "P" + i, type, essentiel: true })), s = { ecrans: [], collections: [] };
+  const n = (nature) => noteLivraison({ spec: s, contrat: c, resultats: c.map((p, i) => i ? { id: p.id, ok: true } : { id: p.id, ok: false, erreur: "x", ...(nature ? { nature } : {}) }) });
+  const l = n("limite"), d = n("defaillance"); assert.equal(l.bloquants.length, 0); assert.ok(l.a_verifier.some((x) => x.id === "p0")); assert.notEqual(l.statut, "commercialisable"); assert.equal(d.bloquants.length, 1); assert.ok(l.technique > d.technique); }

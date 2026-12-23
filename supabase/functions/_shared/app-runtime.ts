@@ -513,6 +513,7 @@ export async function appFichier(admin: SupabaseClient, slug: string, quoi: stri
 // ---------------------------------------------------------------- API
 // Actions permises tant que le SaaS n'est pas en ligne (offre gratuite) : la démo animée et la lecture/écriture de ses
 // données d'exemple (compte de démo jetable). Tout le reste (inscription, paiement, IA, e-mails, fichiers) attend l'abonnement.
+const PERSONNES = /^(stagiaire|client|patient|eleve|apprenant|adherent|membre|candidat|locataire|participant|inscrit|contact|salarie|beneficiaire|parent)/;
 export const ACTIONS_APERCU = new Set(["demo", "me", "list", "get", "add", "update", "remove", "logout", "vue", "site-info", "public-info", "public-list", "agenda", "tableur", "vider-exemples", "equipe"]);
 export async function appApi(admin: SupabaseClient, req: Request, slug: string, action: string): Promise<{ status: number; body: unknown }> {
   try {
@@ -578,6 +579,8 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
         if (!(page.lecture ?? []).includes(col)) throw new Err(403, "Lecture non autorisée");
         const champs = (def.champs ?? []) as any[];
         const drapeau = champs.find((c) => c.type === "booleen" && /^(publie|publiee|visible|publique|en_ligne|publiee?_en_ligne|visible_en_ligne|affiche|approuve)$/.test(c.nom))?.nom;
+        // Fichier de personnes (stagiaires, clients, patients…) sur une page ouverte à tous : leurs noms ne sortent pas (Elsa, 23 déc. 2026)
+        if (app.spec?.metier && !drapeau && !champs.some((c) => JETON.test(c.nom)) && PERSONNES.test(col) && champs.some((c) => ["email", "telephone"].includes(c.type))) return { status: 200, body: [] };
         let q = admin.from("saas_app_rows").select("id, data, at, maj").eq("app_id", app.id).eq("espace_id", espace).eq("col", col);
         // Lien privé (dossier, sélection, devis d'UN client) : le tri se fait ici. Avant, tout partait et le navigateur cachait le reste.
         const chJeton = champs.find((c) => JETON.test(c.nom))?.nom, jeton = String(b.jeton ?? "").slice(0, 80);

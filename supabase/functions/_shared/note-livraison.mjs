@@ -19,7 +19,7 @@ export const etatControle = (p, r) => !r || r.ok == null ? "non_verifie" : r.ok 
 /** mesures : { vues: [{ ecran, vue: "ordinateur"|"telephone", debord, ecrase, contraste, sansNom }], erreursJs: [] } ; revue : { note: 0-10, defauts, bloquant } ou null. */
 export function noteLivraison({ spec, contrat, resultats, mesures = null, revue = null }) {
   const R = new Map(liste(resultats).map((r) => [r.id, r])), C = liste(contrat), etat = (p) => etatControle(p, R.get(p.id)), ok = (p) => etat(p) === "reussi" ? 1 : 0, par = new Map(liste(resultats).map((r) => [r.id, r.ok]));
-  const de = (...types) => C.filter((p) => types.includes(p.type)), points = (max, ...types) => max * part(de(...types), ok);
+  const de = (...types) => C.filter((p) => types.includes(p.type)), limite = new Set(verdict(C, resultats, 0).limites.map((x) => x.id)), points = (max, ...types) => max * part(de(...types).filter((p) => !limite.has(p.id)), ok); // ce que le robot n'a pas su jouer ne donne ni ne retire de points
   const vues = liste(mesures?.vues), tel = vues.filter((v) => v.vue === "telephone"), ordi = vues.filter((v) => v.vue === "ordinateur"), propre = (v) => !v.debord && !v.ecrase;
   const prives = liste(spec?.ecrans).filter((e) => !e.public && e.code), controles = liste(spec?.ecrans).filter((e) => e.code).map((e) => controlerEcran(e.code, e, spec));
   const liens = de("lien"), tenues = relierPromesses(spec, C, Object.fromEntries(par)).filter((p) => !p.tenue);
@@ -38,9 +38,8 @@ export function noteLivraison({ spec, contrat, resultats, mesures = null, revue 
   const technique = arrondi((somme - detail.design["Revue visuelle"][0]) / (100 - POIDS_VISUEL) * 100);
   // Sans revue, pas de note globale ; sous le seuil visuel, elle ne dépasse jamais ce que vaut le design
   const total = visuelle == null ? null : arrondi(visuelle < SEUIL_VISUEL ? Math.min(somme, visuelle * 10) : somme);
-  // Une limite du robot, admise par le verdict, ne bloque pas : elle est à essayer, vaut zéro point et empêche « commercialisable »
-  const admises = new Set(verdict(C, resultats, 0).limites.map((x) => x.id));
-  const bloquants = [...C.filter((p) => p.essentiel && !["reussi", "simule"].includes(etat(p)) && !admises.has(p.id)).map((p) => p.titre + (etat(p) === "non_verifie" ? " (non vérifié)" : "")), ...liste(mesures?.erreursJs).map((e) => "Erreur dans la page : " + e), ...regardes(spec), ...(revue?.bloquant ? ["Revue visuelle : " + revue.bloquant] : []), ...(visuelle != null && visuelle < PLANCHER_VISUEL ? [`Design insuffisant : ${String(visuelle).replace(".", ",")}/10, il en faut ${PLANCHER_VISUEL}`] : [])];
+  // Une limite du robot, admise par le verdict, ne bloque pas : elle est à essayer et empêche « commercialisable »
+  const bloquants = [...C.filter((p) => p.essentiel && !["reussi", "simule"].includes(etat(p)) && !limite.has(p.id)).map((p) => p.titre + (etat(p) === "non_verifie" ? " (non vérifié)" : "")), ...liste(mesures?.erreursJs).map((e) => "Erreur dans la page : " + e), ...regardes(spec), ...(revue?.bloquant ? ["Revue visuelle : " + revue.bloquant] : []), ...(visuelle != null && visuelle < PLANCHER_VISUEL ? [`Design insuffisant : ${String(visuelle).replace(".", ",")}/10, il en faut ${PLANCHER_VISUEL}`] : [])];
   const a_verifier = C.filter((p) => ["simule", "non_verifie", "limite"].includes(etat(p))).map((p) => ({ id: p.id, titre: p.titre, etat: etat(p) }));
   const assez = visuelle != null && (total >= SEUIL || (visuelle < SEUIL_VISUEL && technique >= SEUIL)), livrable = assez && !bloquants.length;
   return { technique, visuelle, total, statut: bloquants.length || (total != null && !assez) ? "refuse" : !livrable || a_verifier.length || visuelle < SEUIL_VISUEL ? "a_verifier" : "commercialisable", parties, a_verifier, compte: C.reduce((t, p) => ({ ...t, [etat(p)]: (t[etat(p)] ?? 0) + 1 }), {}),

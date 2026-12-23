@@ -6,3 +6,5 @@ assert.equal(dedans('<${Entete} titre="A"><${Bouton}>x</${Bouton}></${Entete}><$
 assert.ok(estDur("Erreur de syntaxe : x") && estDur("ui.Zut n'existe pas.") && !estDur("Aucun moyen de créer « chiens »"));
 const role = { gere: ["proprietaires", "chiens"], suit: [] }, code = codeSecours(role, spec); new Function("html", "useState", "Onglets", "Gestion", code); assert.deepEqual(controlerEcran(code, e, spec).bloquant, []); assert.deepEqual(manquesEcran(code, role, spec), [], "le secours permet de tout gérer"); assert.equal(codeSecours({ gere: [] }, spec), null);
 console.log("contrôle d'écran : ok");
+{ const { liensMorts } = await import("../supabase/functions/_shared/qualite-ecran.mjs"), s = { ecrans: [{ id: "pub_suivi", public: true }] };
+  assert.equal(liensMorts('lienPublic("pub_suivi", j)', s).length, 0); assert.match(liensMorts('copier(a.jeton, "pub_avis")', s)[0], /pub_avis.*n'existe pas/); }
