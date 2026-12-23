@@ -906,6 +906,8 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
       signal: AbortSignal.timeout(45000),
     });
     if (!r.ok) { console.error("elevenlabs", r.status); throw new HttpError(502, "La voix n'a pas pu être créée, réessaie dans un instant."); }
+    // Comptée dans le plafond du jour. shortcut: prix supposé (0,30 $ les 1 000 signes), à régler avec le secret ELEVEN_PRIX_USD
+    await admin.from("ai_usage").insert({ workspace_id: ws.id, feature: "video/voix", model: "elevenlabs", input_tokens: 0, output_tokens: 0, searches: 0, cost_eur: texte.length / 1000 * (Number(Deno.env.get("ELEVEN_PRIX_USD") ?? "0.3") || 0.3) * 0.92 }).then(() => null, () => null);
     const buf = new Uint8Array(await r.arrayBuffer());
     let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
     await log(ws.id, "video_voix", `Voix off : ${texte.slice(0, 60)}`);
