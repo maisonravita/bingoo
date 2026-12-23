@@ -2,7 +2,7 @@
 //   analyse de l'original page par page → conception → construction → 2 vidéos UGC de lancement (sur le SaaS construit).
 // Une seule fois par projet, sans doublon : chaque étape vérifie ce qui existe déjà avant de dépenser de l'IA.
 // Appelé par la minute (workspaces marqués « auto » au paiement) et à l'ouverture de Mon bureau.
-import { admin, estPanneIA, iaDisponible, type Workspace } from "./core.ts";
+import { admin, alerteJean, estPanneIA, iaDisponible, type Workspace } from "./core.ts";
 import { regimeV1 } from "./bingoo-v1-access.mjs";
 
 type Auto = { conceptions?: { cle: string; n: number }; refus?: string | null; essais?: number; demande?: string; etat?: string; videos?: string[]; maj?: string; erreur?: string };
@@ -61,6 +61,7 @@ async function etapeAuto(ws: Workspace): Promise<string> {
     if (["construction", "videos", "rendus"].includes(String(auto.etat))) { await noter(ws, { etat: "erreur", erreur: "Impossible de retrouver le SaaS lié à ce projet. Vérifie ton dossier avant une nouvelle construction." }); return "erreur"; }
     // IA indisponible : on attend sans rien tenter (vérifié au plus toutes les 10 minutes), jamais une erreur définitive
     if (auto.etat === "pause" && Date.now() - new Date(String(auto.maj ?? 0)).getTime() < 10 * 60e3) return "pause";
+    { const { accesBuild } = await import("./build-v1.ts"), a = await accesBuild(ws.id); if (!a.ok) { await noter(ws, { etat: "pause", erreur: a.message! }); return "pause"; } }
     if (!(await iaDisponible(ws.id))) { await noter(ws, { etat: "pause" }); return "pause"; }
     const n = auto.conceptions?.cle === cle ? auto.conceptions.n : 0;
     try {
@@ -91,6 +92,7 @@ async function etapeAuto(ws: Workspace): Promise<string> {
       if ((e as any)?.status !== 402 && essais < 2) { await noter(ws, { etat: "pause", essais }); return "pause"; }
       await noter(ws, { etat: "erreur", essais, erreur: msg.slice(0, 300) });
       await admin.from("admin_alertes").insert({ workspace_id: ws.id, texte: `Lancement arrêté avant la construction : « ${String(d.projectName ?? "projet").slice(0, 60)} ». ${msg.slice(0, 200)}` }).then(() => null, () => null);
+      await alerteJean(`Bingoo! : un lancement s'est arrêté`, `« ${String(d.projectName ?? "projet").slice(0, 60)} » s'est arrêté avant la construction.\n\n${msg.slice(0, 300)}\n\nAdministration : bingoo.fr/#/admin`);
       return "erreur";
     }
   }

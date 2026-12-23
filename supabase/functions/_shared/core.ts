@@ -6,6 +6,8 @@ import { regimeV1, autoriseRouteV1 } from "./bingoo-v1-access.mjs";
 import { enveloppeApps } from "./quota-ia.mjs";
 import { decisionPlafond, dejaAlerte, lirePlafond, MSG_PLAFOND_IA } from "./plafond-ia.mjs";
 import { aiCtx, setAi } from "./ai-ctx.ts";
+// @ts-ignore module JS partagé
+import { ouvrirCaisse, PLAFOND_PROJET } from "./caisse-projet.mjs";
 export { setAi } from "./ai-ctx.ts";
 
 export const admin = createClient(
@@ -285,32 +287,58 @@ type Block = { type: string; text?: string };
 export type AskOpts = { fast?: boolean; fort?: boolean; maxTokens?: number; system?: string; cacheSystem?: boolean; tools?: unknown[]; sources?: string[]; images?: string[]; maxImages?: number };
 
 // ---------------------------------------------------------------- Coût IA : mesure, budgets, garde-fous
-// Prix en dollars par million de jetons (entrée, sortie), modifiables via le secret AI_PRICES (JSON). Recherche web : par requête.
+// Prix en dollars par million de jetons (entrée, sortie), relevés le 23 déc. 2026 sur platform.claude.com/docs/en/about-claude/pricing.
+// Modifiables via le secret AI_PRICES (JSON). Recherche web : 10 $ les 1 000. Avant : Opus 5/25, Sonnet 3/15, Haiku 1/5, trop hauts.
+const TARIFS: Record<string, [number, number]> = { opus: [4, 20], sonnet: [2, 10], haiku: [0.1, 0.5] };
 const PRICES = (): Record<string, [number, number]> => {
-  try { return { opus: [5, 25], sonnet: [3, 15], haiku: [1, 5], ...JSON.parse(env("AI_PRICES", "{}")) }; } catch { return { opus: [5, 25], sonnet: [3, 15], haiku: [1, 5] }; }
+  try { return { ...TARIFS, ...JSON.parse(env("AI_PRICES", "{}")) }; } catch { return TARIFS; }
 };
-const USD_EUR = () => Number(env("USD_EUR", "0.92")) || 0.92;
+const USD_EUR = () => Number(env("USD_EUR", "0.94")) || 0.94; // BCE, 18 déc. 2026 : 1 € = 1,0704 $
 type Usage = { input_tokens?: number; output_tokens?: number; cache_creation_input_tokens?: number; cache_read_input_tokens?: number; server_tool_use?: { web_search_requests?: number } };
 export function aiCost(model: string, u: Usage) {
   const p = PRICES(), fam = Object.keys(p).find((k) => model.includes(k)) ?? "sonnet";
-  const [pin, pout] = p[fam];
-  const input = (u.input_tokens ?? 0) + 1.25 * (u.cache_creation_input_tokens ?? 0) + 0.1 * (u.cache_read_input_tokens ?? 0);
+  const entree = (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0);
+  // Haiku coûte cinq fois plus dès que la demande dépasse 100 000 jetons ; la relecture du cache vaut 5 % de l'entrée, 10 % chez Haiku
+  const long = fam === "haiku" && entree > 100_000 ? 5 : 1, pin = p[fam][0] * long, pout = p[fam][1] * long;
+  const input = (u.input_tokens ?? 0) + 1.25 * (u.cache_creation_input_tokens ?? 0) + (fam === "haiku" ? 0.1 : 0.05) * (u.cache_read_input_tokens ?? 0);
   const usd = (input * pin + (u.output_tokens ?? 0) * pout) / 1e6 + (u.server_tool_use?.web_search_requests ?? 0) * Number(env("AI_SEARCH_USD", "0.01"));
   return Math.round(usd * USD_EUR() * 1e5) / 1e5;
 }
-export async function aiRecord(model: string, u: Usage) {
+const caisse = ouvrirCaisse({ rpc: (n: string, a: unknown) => admin.rpc(n, a as never) as any, prix: aiCost, refuser: (s: number, m: string) => new HttpError(s, m) });
+const reserver = (body: Record<string, unknown>) => { const c = aiCtx.getStore() ?? {}; return caisse.engager(body, c.ws, c.contexte); };
+/** Une demande partie dont la réponse s'est perdue est sans doute facturée : elle entre dans le plafond du JOUR à son prix maximal.
+ *  Une demande jamais partie (serveur injoignable) ne coûte rien : ni le projet ni la journée ne la paient. */
+const JAMAIS_PARTIE = /ECONNREFUSED|ENOTFOUND|EAI_AGAIN|dns error|client error \(Connect\)|error trying to connect/i;
+async function noterPerdu(body: Record<string, unknown>, e: unknown, engage: string | null) {
+  const x = e as { message?: string; cause?: { code?: string; message?: string } };
+  if (JAMAIS_PARTIE.test([x?.message, x?.cause?.code, x?.cause?.message].join(" "))) { await caisse.regler(engage, 0); return; }
+  const texte = JSON.stringify(body, (_k, v) => v?.type === "image" ? "" : v), ctx = aiCtx.getStore() ?? {};
+  await aiCtx.run({ ...ctx, feature: `${String(ctx.feature ?? "autre")}/perdu`.slice(0, 80) }, () => aiRecord(String(body.model), { input_tokens: Math.ceil(texte.length / 2.5), output_tokens: Number(body.max_tokens) || 0 }, true));
+}
+/** Plafond d'un projet, en euros : le même pour l'analyse, la conception, l'écriture, les corrections et la revue visuelle. */
+export async function plafondProjet() {
+  const { data } = await admin.from("app_secrets").select("value").eq("name", "build_plafond_eur").maybeSingle();
+  return Number(String(data?.value ?? "").replace(",", ".")) || PLAFOND_PROJET;
+}
+/** Avant la construction, l'analyse et la conception dépensent sur cette clé ; elle est rattachée au projet au démarrage. */
+export const cleAvant = (ws: string | null | undefined, domaine: string | null | undefined) => `avant:${ws ?? "-"}:${String(domaine ?? "idee").toLowerCase()}`;
+export async function aiRecord(model: string, u: Usage, coupe = false) {
   const ctx = aiCtx.getStore() ?? {};
   if (ctx.compteur) {
     const k = ctx.compteur; k.cout += aiCost(model, u); k.appels++;
     k.entree += (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0); k.sortie += u.output_tokens ?? 0;
     k.modeles[model] = (k.modeles[model] ?? 0) + 1;
   }
-  await admin.from("ai_usage").insert({
+  const ligne = {
     workspace_id: ctx.ws ?? null, ...(ctx.missionId ? {mission_id:ctx.missionId} : {}), feature: (ctx.feature ?? "autre").slice(0, 80), model,
     input_tokens: (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0), output_tokens: u.output_tokens ?? 0,
     searches: u.server_tool_use?.web_search_requests ?? 0, cost_eur: aiCost(model, u),
     cache_lu: u.cache_read_input_tokens ?? 0, cache_ecrit: u.cache_creation_input_tokens ?? 0,
-  }).then(({error})=>{ if(error) console.error("ai_usage",error.code); }, (e: unknown) => console.error("ai_usage", e));
+  };
+  // Tant que la colonne contexte n'existe pas (migration pas encore passée), la dépense est notée sans elle : jamais perdue
+  let r = ctx.contexte ? await admin.from("ai_usage").insert({ ...ligne, contexte: { projet: ctx.contexte.projet, phase: ctx.contexte.phase, cible: ctx.contexte.cible, ...(coupe ? { coupe } : {}) } }) : null;
+  if (!r || ["42703", "PGRST204"].includes(r.error?.code ?? "")) r = null;
+  await (r ? Promise.resolve(r) : admin.from("ai_usage").insert(ligne)).then(({error})=>{ if(error) console.error("ai_usage",error.code); }, (e: unknown) => console.error("ai_usage", e));
 }
 export const monthStart = () => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString(); };
 const dayStart = () => { const d = new Date(); d.setUTCHours(0, 0, 0, 0); return d.toISOString(); };
@@ -657,6 +685,7 @@ async function callFlux(body: Record<string, unknown>, key: string, echeance: nu
   const { creerFlux } = await import("./flux-ia.mjs");
   const stop = new AbortController(), minuterie = setTimeout(() => stop.abort(), Math.max(1000, echeance - Date.now()));
   const flux = creerFlux();
+  let engage = await reserver(body).catch((e) => { clearTimeout(minuterie); throw e; });
   try {
     let res: Response | null = null;
     for (let essai = 0; ; essai++) {
@@ -664,26 +693,27 @@ async function callFlux(body: Record<string, unknown>, key: string, echeance: nu
         res = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: stop.signal, headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" }, body: JSON.stringify({ ...body, stream: true }) });
         if (![429, 500, 502, 503, 504, 529].includes(res.status) || essai >= 2) break;
         await res.body?.cancel().catch(() => null);
-      } catch (e) { if (stop.signal.aborted || essai >= 2) throw e; }
+      } catch (e) { if (stop.signal.aborted) throw e; await noterPerdu(body, e, engage); if (essai >= 2) throw e; engage = await reserver(body); } // coupure réseau : l'essai perdu reste compté au maximum
       await new Promise((r) => setTimeout(r, [2000, 5000][essai] ?? 5000));
     }
-    if (!res!.ok) return { ok: false, status: res!.status, data: await res!.json().catch(() => ({})) };
+    if (!res!.ok) { await caisse.regler(engage, 0); return { ok: false, status: res!.status, data: await res!.json().catch(() => ({})) }; }
     const lecteur = res!.body!.pipeThrough(new TextDecoderStream()).getReader();
     try { for (;;) { const { done, value } = await lecteur.read(); if (done) break; flux.lire(value); } }
     catch (e) { if (!stop.signal.aborted) console.warn("IA : flux interrompu", (e as Error)?.message); }
     const data = flux.resultat();
-    await aiRecord(String(body.model), data.usage);
+    await aiRecord(String(body.model), data.usage, data.coupe || data.stop_reason === "max_tokens");
+    if (data.usage?.input_tokens != null) await caisse.regler(engage, aiCost(String(body.model), data.usage), data.coupe || data.stop_reason === "max_tokens"); // sinon : prix inconnu, la réserve reste
     if (data.erreur && !data.content.length) return { ok: false, status: 529, data: { error: { message: data.erreur } } };
     return { ok: true, status: 200, data };
   } catch (e) {
-    if (stop.signal.aborted) return { ok: true, status: 200, data: { ...flux.resultat(), coupe: true } };
+    if (stop.signal.aborted) { await noterPerdu(body, e, engage); return { ok: true, status: 200, data: { ...flux.resultat(), coupe: true } }; }
     throw e;
   } finally { clearTimeout(minuterie); }
 }
 
 async function call(body: Record<string, unknown>, key: string) {
   // L'IA surchargée ou une coupure réseau ne fait pas échouer l'action : jusqu'à 3 nouveaux essais, espacés (2 s, 5 s, 10 s)
-  let res: Response | null = null;
+  let res: Response | null = null, engage = await reserver(body);
   for (let essai = 0; ; essai++) {
     try {
       res = await fetch("https://api.anthropic.com/v1/messages", {
@@ -692,14 +722,15 @@ async function call(body: Record<string, unknown>, key: string) {
         body: JSON.stringify(body),
       });
       if (![429, 500, 502, 503, 504, 529].includes(res.status) || essai >= 3) break;
-    } catch (e) { if (essai >= 3) throw e; }
+    } catch (e) { await noterPerdu(body, e, engage); if (essai >= 3) throw e; engage = await reserver(body); }
     const pause = [2000, 5000, 10000][essai] ?? 10000;
     console.warn(`IA ${res?.status ?? "réseau"} : nouvel essai dans ${pause / 1000} s`);
     await res?.body?.cancel().catch(() => null);
     await new Promise((r) => setTimeout(r, pause));
   }
   const data = await res!.json().catch(() => ({}));
-  if (res!.ok && data?.usage) await aiRecord(String(body.model), data.usage);
+  if (res!.ok && data?.usage) await aiRecord(String(body.model), data.usage, data.stop_reason === "max_tokens");
+  if (!res!.ok || data?.usage) await caisse.regler(engage, res!.ok ? aiCost(String(body.model), data.usage) : 0, data?.stop_reason === "max_tokens");
   return { ok: res!.ok, status: res!.status, data };
 }
 

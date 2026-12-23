@@ -81,6 +81,9 @@ export async function imagesPage(demandes: { id: string; pour: string; prompt: s
       }
       throw new Error(`fal ${r.status} : ${t}`);
     }
+    // Image faite = image payée : notée tout de suite, même si la copie échoue ensuite
+    cout += PRIX_EUR();
+    await admin.from("ai_usage").insert({ workspace_id: ctx.ws ?? null, feature: o.apercu ? "idee/images" : "construire/images", model: MODELE(), input_tokens: 0, output_tokens: 0, searches: 0, cost_eur: PRIX_EUR() }).then(() => null, () => null);
     const url = (await r.json())?.images?.[0]?.url;
     if (!url) return;
     // Copie chez Bingoo! (l'adresse fal est temporaire)
@@ -89,8 +92,6 @@ export async function imagesPage(demandes: { id: string; pour: string; prompt: s
     const { error } = await admin.storage.from("apps").upload(chemin, bin, { contentType: "image/jpeg", cacheControl: "31536000" });
     if (error) throw new Error(`Stockage : ${error.message}`);
     images[id] = { url: admin.storage.from("apps").getPublicUrl(chemin).data.publicUrl, prompt: d.prompt };
-    cout += PRIX_EUR();
-    await admin.from("ai_usage").insert({ workspace_id: ctx.ws ?? null, feature: o.apercu ? "idee/images" : "construire/images", model: MODELE(), input_tokens: 0, output_tokens: 0, searches: 0, cost_eur: PRIX_EUR() }).then(() => null, () => null);
   }));
   return { images, cout };
 }
@@ -115,13 +116,13 @@ export async function detourer(image: string): Promise<{ url: string; cout: numb
     signal: AbortSignal.timeout(90_000),
   });
   if (!r.ok) throw new Error(`fal détourage ${r.status} : ${(await r.text()).slice(0, 160)}`);
+  const ctx = aiCtx.getStore() ?? {};
+  await admin.from("ai_usage").insert({ workspace_id: ctx.ws ?? null, feature: "construire/detourage", model: MODELE_DETOURAGE(), input_tokens: 0, output_tokens: 0, searches: 0, cost_eur: PRIX_DETOURAGE_EUR() }).then(() => null, () => null);
   const url = (await r.json())?.image?.url; if (!url) return null;
   const bin = new Uint8Array(await (await fetch(url, { signal: AbortSignal.timeout(30_000) })).arrayBuffer());
   const chemin = `gen/${crypto.randomUUID()}.png`;
   const { error } = await admin.storage.from("apps").upload(chemin, bin, { contentType: "image/png", cacheControl: "31536000" });
   if (error) throw new Error(`Stockage : ${error.message}`);
-  const ctx = aiCtx.getStore() ?? {};
-  await admin.from("ai_usage").insert({ workspace_id: ctx.ws ?? null, feature: "construire/detourage", model: MODELE_DETOURAGE(), input_tokens: 0, output_tokens: 0, searches: 0, cost_eur: PRIX_DETOURAGE_EUR() }).then(() => null, () => null);
   return { url: admin.storage.from("apps").getPublicUrl(chemin).data.publicUrl, cout: PRIX_DETOURAGE_EUR(), haut: await hautDuSujet(bin) };
 }
 

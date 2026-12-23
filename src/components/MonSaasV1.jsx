@@ -52,8 +52,27 @@ export default function MonSaasV1({ app, workspaceId, onChange, onglet: ongletDe
       {onglet === "legal" && <Legal app={app} reglage={reglage} onChange={onChange}/>}
       {onglet === "ia" && <AssistantIA reglage={reglage}/>}
     </div>
+    <Avis workspaceId={workspaceId}/>
     <Exporter app={app} workspaceId={workspaceId}/>
   </div>;
+}
+
+// Le retour du membre sur ce que Bingoo vient de lui livrer : trois questions, lues par l'équipe le jour même
+function Avis({ workspaceId }) {
+  const [note, setNote] = useState(0), [paierait, setPaierait] = useState(""), [texte, setTexte] = useState(""), [etat, setEtat] = useState(null), [charge, setCharge] = useState(false);
+  const envoyer = async (e) => { e.preventDefault(); if (!note) return setEtat({ ok: false, t: "Choisis une note de 1 à 5." }); setCharge(true);
+    try { await fn("r/support", { workspace_id: workspaceId, question: texte, avis: { note, paierait } }); setEtat({ ok: true, t: "Merci, ton avis est arrivé. On le lit et on te répond si besoin." }); }
+    catch (x) { setEtat({ ok: false, t: x?.message ?? "Ton avis n'est pas parti, réessaie." }); } setCharge(false); };
+  if (etat?.ok) return <div className="border-t border-[#E3E8F0] p-4 sm:p-5"><Note ok>{etat.t}</Note></div>;
+  const choix = (actif) => `min-h-[44px] rounded-xl border px-4 text-[14px] font-semibold ${actif ? "border-[#1765E8] bg-[#1765E8] text-white" : "border-[#D5E3F2] bg-white text-[#26476F]"}`;
+  return <form onSubmit={envoyer} className="border-t border-[#E3E8F0] p-4 sm:p-5">
+    <p className="text-[16px] font-bold text-[#0B1B33]">Que penses-tu de ce SaaS ?</p>
+    <fieldset className="mt-3"><legend className="text-[14px] font-semibold text-[#26476F]">Ta note, de 1 à 5</legend><div className="mt-1.5 flex flex-wrap gap-2">{[1, 2, 3, 4, 5].map((n) => <button type="button" key={n} aria-pressed={note === n} onClick={() => setNote(n)} className={choix(note === n)}>{n}</button>)}</div></fieldset>
+    <fieldset className="mt-3"><legend className="text-[14px] font-semibold text-[#26476F]">Le vendrais-tu à tes clients dès aujourd'hui ?</legend><div className="mt-1.5 flex flex-wrap gap-2">{["oui", "peut-être", "non"].map((v) => <button type="button" key={v} aria-pressed={paierait === v} onClick={() => setPaierait(v)} className={choix(paierait === v)}>{v.replace(/^./, (c) => c.toUpperCase())}</button>)}</div></fieldset>
+    <label className="mt-3 block text-[14px] font-semibold text-[#26476F]">Qu'est-ce qui te manque pour le vendre ?<textarea rows={3} maxLength={2000} value={texte} onChange={(e) => setTexte(e.target.value)} className={`${champ} mt-1.5`}/></label>
+    <button className={`${boutonPrincipal} mt-3`} disabled={charge}>{charge && <Loader2 size={16} className="animate-spin"/>} Envoyer mon avis</button>
+    {etat && <Note>{etat.t}</Note>}
+  </form>;
 }
 
 // Le SaaS reste au membre : écrans, textes, données de ses clients, en un ZIP (aussi après une résiliation, pendant le délai de récupération)
@@ -106,7 +125,8 @@ function AssistantIA({ reglage }) {
 function Encaisser({ app, reglage, onChange }) {
   const pay = app.paiement ?? {};
   const [cle, setCle] = useState("");
-  const [essai, setEssai] = useState(String(pay.essai_jours ?? 14));
+  const [essai, setEssai] = useState(String(pay.essai_jours ?? 14)), [formule, setFormule] = useState(pay.essai_formule ?? ""), [fiches, setFiches] = useState(String(pay.essai_fiches || ""));
+  const payantes = (app.spec?.formules ?? []).filter((f) => Number(f.prix) > 0);
   const [etat, setEtat] = useState(null);
   const [charge, setCharge] = useState("");
   const retour = retourStripe();
@@ -146,7 +166,12 @@ function Encaisser({ app, reglage, onChange }) {
     <div className="mt-4 flex flex-wrap items-end gap-2">
       <label className="text-[14px] font-semibold text-[#26476F]">Essai gratuit pour tes clients (jours)
         <input className={`${champ} mt-1 block w-28`} type="number" min="0" max="60" value={essai} onChange={(e) => setEssai(e.target.value)}/></label>
-      <button className={boutonSecondaire} disabled={!!charge} onClick={() => agir("paiement", { essai_jours: Number(essai) }, "Durée d'essai enregistrée.")}>Enregistrer</button>
+      {Number(app.spec?.metier?.version) >= 3 && payantes.length > 1 && <>
+        <label className="text-[14px] font-semibold text-[#26476F]">Fonctions offertes pendant l'essai
+          <select className={`${champ} mt-1 block`} value={formule} onChange={(e) => setFormule(e.target.value)}><option value="">Formule du milieu (conseillé)</option>{payantes.map((f) => <option key={f.nom} value={f.nom}>{f.nom}</option>)}</select></label>
+        <label className="text-[14px] font-semibold text-[#26476F]">Fiches par type pendant l'essai
+          <input className={`${champ} mt-1 block w-44`} type="number" min="0" max="5000" placeholder="Automatique" value={fiches} onChange={(e) => setFiches(e.target.value)}/></label></>}
+      <button className={boutonSecondaire} disabled={!!charge} onClick={() => agir("paiement", { essai_jours: Number(essai), essai_formule: formule, essai_fiches: Number(fiches) || 0 }, "Essai gratuit enregistré.")}>Enregistrer</button>
     </div>
     {etat && <Note ok={etat.ok}>{etat.texte}</Note>}
   </div>;

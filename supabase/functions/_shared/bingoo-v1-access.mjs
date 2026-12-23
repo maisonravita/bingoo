@@ -28,12 +28,12 @@ export function regimeV1(ws, now = Date.now()) {
 // ancienne route par simple égalité de tarif.
 const COMPTE = new Set([
   'v/explorer-apercu','v/export','v/onboarding-mini','v/onboarding-decouverte','r/compte-supprimer','r/parrain',
-  'k/billing-portal','k/billing-checkout','k/plans','k/abonnement-arret','k/quota','k/garantie','r/credits','r/limites'
+  'k/billing-portal','k/billing-checkout','k/plans','k/abonnement-arret','k/quota','k/garantie','r/credits','r/limites','r/support'
 ]);
 // Construire gratuitement, payer pour mettre en ligne : la conception (par règles, sans IA Bingoo) et « Mes projets »
 // sont ouverts à l'offre gratuite V1 (1 projet, 1 SaaS construit par l'IA du membre, non publié).
 const GRATUIT = new Set(['v/conception-v1','v/bureau-v1','v/projets-v1','v/opportunite-v1','v/presentateurs']);
-const PAYANT = new Set(['v/publier-v1','v/build-v1','v/import-zip','v/studio-ugc','v/onboarding-amplifier','v/premiers-clients-v1','v/explorer-accueil','v/explorer-detail','v/explorer-fiche','v/connecteurs','r/saas-app-reglages']);
+const PAYANT = new Set(['v/publier-v1','v/build-v1','v/import-zip','v/studio-ugc','v/onboarding-amplifier','v/premiers-clients-v1','v/explorer-accueil','v/explorer-detail','v/explorer-fiche','v/connecteurs','v/etude-url-v1','v/fiches-fr-v1','r/saas-app-reglages']);
 export function autoriseRouteV1(regime, pathname) {
   if (regime === 'legacy') return true;
   const route=String(pathname).replace(/^\/functions\/v1\//,'').replace(/^\//,'');

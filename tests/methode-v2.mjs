@@ -16,7 +16,7 @@ assert.equal(coupeAuMot("Pensé pour les métiers de la beauté et du soin", 22)
 assert.equal(sansReprise([{ titre: "A", items: [] }, { titre: "B" }, { titre: "C" }], ["B"], {}).length, 2);
 assert.equal(retoucher("abc", [{ cherche: "b", remplace: "x" }]), "axc"); assert.equal(retoucher("abb", [{ cherche: "b", remplace: "x" }]), null);
 assert.equal(codeDe("Voici\n```js\nfunction Ecran(){}\n```"), "function Ecran(){}");
-assert.equal(prochaine({}, null).faire, "fondations"); assert.equal(prochaine({ essais: { a: 4 } }, { ecrans: [{ id: "a" }] }).faire, "echec"); assert.equal(prochaine({}, { ecrans: [{ id: "a", code: "x" }] }).faire, "fini");
+assert.equal(prochaine({}, null).faire, "fondations"); assert.equal(prochaine({ essais: { a: 3 } }, { ecrans: [{ id: "a" }] }).faire, "echec"); assert.equal(prochaine({}, { ecrans: [{ id: "a", code: "x" }] }).faire, "fini");
 for (const d of DIRECTIONS) for (const c of d.couleurs) { const k = appliquer({}, { direction: d, couleur: c }).design.couleurs; assert.ok(contraste(k.primary, "#FFFFFF") >= 4.5 && contraste(k.muted_foreground, k.muted) >= 4.5 && contraste(k.primary, k.background) >= 4.4, d.id + c); }
 assert.equal(candidats("salon de coiffure et beauté", "X")[0].id, "salon"); assert.ok(choisir({ texte: "x", nom: "Y", id: "n'existe pas" }).direction);
 { const t = "tableau de bord des ventes, prospects et statistiques", a = choisir({ texte: t, nom: "Un" }), b = choisir({ texte: t, nom: "Un", recents: [{ id: a.direction.id, couleur: a.couleur }, { id: a.direction.id, couleur: a.couleur }] });

@@ -42,10 +42,9 @@ export async function* sse(body: ReadableStream<Uint8Array>) {
 
 /** Reconstitue la réponse complète de l'API à partir des événements, en signalant le texte au fil de l'eau. */
 // deno-lint-ignore no-explicit-any
-export async function assemble(events: AsyncIterable<{ event: string; data: any }>, onText: (t: string) => void, onBlock: (b: Block) => void) {
+export async function assemble(events: AsyncIterable<{ event: string; data: any }>, onText: (t: string) => void, onBlock: (b: Block) => void, usage: Usage = {}) {
   const content: Block[] = [];
   let stop_reason: string | null = null;
-  const usage: Usage = {};
   for await (const { data } of events) {
     switch (data?.type) {
       case "message_start": Object.assign(usage, data.message?.usage ?? {}); break;
@@ -91,9 +90,11 @@ async function claudeStream(body: Record<string, unknown>, onText: (t: string) =
       body: JSON.stringify(b),
     });
     if (r.ok && r.body) {
-      const res = await assemble(sse(r.body), onText, onBlock);
-      await aiRecord(String(body.model), res.usage);
-      return res;
+      // Réponse interrompue (membre parti, réseau coupé) : ce qui a été écrit est payé, donc noté (environ 3 signes par jeton)
+      const usage: Usage = {}; let signes = 0;
+      try { return await assemble(sse(r.body), (t) => { signes += t.length; onText(t); }, onBlock, usage); }
+      catch (e) { usage.output_tokens = Math.max(usage.output_tokens ?? 0, Math.ceil(signes / 3)); throw e; }
+      finally { await aiRecord(String(body.model), usage); }
     }
     const data = await r.json().catch(() => ({}));
     const msg = data?.error?.message ?? `erreur ${r.status}`;

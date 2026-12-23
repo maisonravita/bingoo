@@ -114,8 +114,9 @@ async function gestesEcran(zone) {
       const nouveaux = lesCadres().filter((f) => !cadres0.has(f));
       const racine = nouveaux.length ? nouveaux[nouveaux.length - 1] : null;
       if (racine && await gRemplir(racine)) {
-        const cands = [...racine.querySelectorAll("button, [type=submit]")].filter((b) => b !== creer && gVisible(b) && !b.disabled && !G_EVITER.test(gLibelle(b)) && gLibelle(b).length <= 30).reverse();
-        const ok = cands.find((b) => G_VALIDER.test(gLibelle(b))) || cands.find((b) => b.type === "submit" && gLibelle(b).length > 1);
+        // Le bouton qui enregistre vit souvent au pied de la fenêtre, hors du formulaire ; « Ajouter des détails » n'enregistre rien
+        const fenetre = racine.closest("[role=dialog], [aria-modal=true]") || racine, cands = [...fenetre.querySelectorAll("button, [type=submit]")].filter((b) => b !== creer && gVisible(b) && !b.disabled && !G_EVITER.test(gLibelle(b)) && gLibelle(b).length <= 30).reverse();
+        const ok = cands.find((b) => /^(enregistrer|valider|envoyer|confirmer|sauvegarder)/i.test(gLibelle(b))) || cands.find((b) => G_VALIDER.test(gLibelle(b)) && !/d[ée]tail/i.test(gLibelle(b))) || cands.find((b) => b.type === "submit" && gLibelle(b).length > 1);
         const form = racine.tagName === "FORM" ? racine : racine.querySelector("form");
         if (ok && !(form && form.checkValidity && !form.checkValidity())) {
           // Refus de l'écran (message en rouge, alerte, mot « obligatoire »…) : nos valeurs d'essai ne conviennent pas, ce n'est pas une panne
@@ -136,7 +137,7 @@ async function gestesEcran(zone) {
   const morts = [];
   for (const b of boutons().slice(0, 12)) {
     const nom = gLibelle(b);
-    if (!nom || teste.has(nom) || gGroupe(b) || b.getAttribute("role") === "tab" || b.closest("form") || b.getAttribute("aria-pressed") === "true" || b.getAttribute("aria-selected") === "true") continue;
+    if (!nom || teste.has(nom) || gGroupe(b) || b.getAttribute("role") === "tab" || b.closest("form") || b.getAttribute("aria-pressed") === "true" || b.getAttribute("aria-selected") === "true" || b.getAttribute("aria-checked") === "true" || !["", "false", null].includes(b.getAttribute("aria-current"))) continue; // déjà ouvert : cliquer dessus ne change rien, et c'est normal
     if (!b.isConnected) continue;
     teste.add(nom);
     const r = await gCliquer(b, 350);

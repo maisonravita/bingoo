@@ -27,6 +27,13 @@ import { resolveCompetitor, spyCron, spyDigest, spyDiscover, spyFollow, spyNeeds
 import { studioGenerate } from "../_shared/studio.ts";
 import { growthReco } from "../_shared/reco.ts";
 import { regimeV1 } from "../_shared/bingoo-v1-access.mjs";
+/** Une correction automatique d'un SaaS construit en v2 dépense dans le plafond de son projet. */
+async function contexteReparation(appId: string) {
+  const { data: j } = await admin.from("build_v1_jobs").select("id, plan->methode").eq("app_id", appId).order("cree").limit(1).maybeSingle();
+  if (!j) return undefined;
+  const { plafondProjet } = await import("../_shared/core.ts"), v2 = Number((j as any).methode) === 2;
+  return { projet: j.id, phase: "reparation", cible: appId, plafond: v2 ? await plafondProjet() : null, strict: v2 };
+}
 
 // Secrets gardés 5 min en mémoire : chaque tâche planifiée relisait la table (≈ 4 000 lectures par jour, autant de journaux)
 const SECRETS_CACHE = new Map<string, { v: unknown; t: number }>();
@@ -899,6 +906,8 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
       signal: AbortSignal.timeout(45000),
     });
     if (!r.ok) { console.error("elevenlabs", r.status); throw new HttpError(502, "La voix n'a pas pu être créée, réessaie dans un instant."); }
+    // Comptée dans le plafond du jour : 0,10 $ les 1 000 signes (elevenlabs.io/pricing/api, Multilingual v2, 23 déc. 2026), réglable par ELEVEN_PRIX_USD
+    await admin.from("ai_usage").insert({ workspace_id: ws.id, feature: "video/voix", model: "elevenlabs", input_tokens: 0, output_tokens: 0, searches: 0, cost_eur: texte.length / 1000 * (Number(Deno.env.get("ELEVEN_PRIX_USD") ?? "0.1") || 0.1) * 0.94 }).then(() => null, () => null);
     const buf = new Uint8Array(await r.arrayBuffer());
     let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
     await log(ws.id, "video_voix", `Voix off : ${texte.slice(0, 60)}`);
@@ -1126,12 +1135,26 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       if (q) {
         const contrat = Array.isArray(q.contrat) && q.contrat.length >= spec.parcours.length * 0.8 ? q.contrat : spec.parcours, par = Object.fromEntries(q.resultats.map((r: any) => [r.id, r.ok]));
         const complements = q.complements && typeof q.complements === "object" ? q.complements : spec.complements;
-        const net = P.retirerPromesses({ ...spec, ...(complements ? { complements } : {}) }, contrat, par), neuf = { ...net.spec, parcours: contrat };
+        const net = P.retirerPromesses({ ...P.accorderLectures(spec).spec, ...(complements ? { complements } : {}) }, contrat, par), vues = Object.entries(q.vues && typeof q.vues === "object" ? q.vues : {}).filter(([id, u]) => (spec.ecrans ?? []).some((e: any) => e.id === id) && u === `${Deno.env.get("SUPABASE_URL")}/storage/v1/object/public/apps/vues/${app.id}-${id}.jpg`),
+          neuf = { ...net.spec, parcours: contrat, ...(vues.length ? { vues: Object.fromEntries(vues) } : {}) };
         if (JSON.stringify(neuf) !== JSON.stringify(spec)) {
           await admin.from("saas_apps").update({ spec: neuf, version: (app.version ?? 1) + 1, maj: new Date().toISOString() }).eq("id", app.id);
           app.version = (app.version ?? 1) + 1; Object.assign(spec, neuf);
         }
         parcours = { ...P.verdict(contrat, q.resultats, app.version), liste: q.resultats.map((r: any) => ({ id: r.id, titre: contrat.find((p: any) => p.id === r.id)?.titre ?? r.id, ok: r.ok, note: String(r.preuve ?? r.erreur ?? "").slice(0, 200) })).slice(0, 60), corrige: q.corrige ?? [], promesses_retirees: net.retires.slice(0, 12) };
+        // Note sur 100. La revue visuelle est payante : une fois par version, et seulement si le reste peut déjà atteindre le seuil
+        const { noteLivraison, SEUIL } = await import("../_shared/note-livraison.mjs"), dejaVue = Number(avant.revue?.version) === Number(app.version) ? avant.revue : null;
+        const noter100 = (revue: any) => noteLivraison({ spec, contrat, resultats: q.resultats, mesures: q.mesures ?? null, revue });
+        let revue = dejaVue, note = noter100(revue);
+        const { data: jobN } = await admin.from("build_v1_jobs").select("id, app_id, dossier_id, statut, cree, maj, workspace_id").eq("app_id", app.id).order("cree").limit(1).maybeSingle();
+        if (!revue && !note.bloquants.length && note.technique >= SEUIL - 5 && Array.isArray(q.captures)) {
+          const { revueVisuelle } = await import("../_shared/revue-visuelle.ts");
+          revue = await revueVisuelle({ ws: ws.id, projet: jobN?.id ?? `app:${app.id}`, plafond: await (await import("../_shared/core.ts")).plafondProjet(), spec, captures: q.captures }).catch((e) => { console.warn("revue visuelle", (e as Error)?.message); return null; });
+          if (revue) { revue = { ...revue, version: app.version }; note = noter100(revue); }
+        }
+        parcours.note = { technique: note.technique, visuelle: note.visuelle, total: note.total, statut: note.statut, a_verifier: note.a_verifier.slice(0, 12), compte: note.compte, parties: note.parties, detail: note.detail, bloquants: note.bloquants.slice(0, 8), revue_faite: note.revue_faite, livrable: note.livrable };
+        if (revue) avant.revue = revue;
+        if (jobN) { const { depenseDe } = await import("../_shared/build-v2.ts"); const d = await depenseDe(jobN); if (d.cout) avant.cout = { ...d.cout, plafond: d.plafond }; }
         // Un parcours raté devient un défaut de son écran : la boucle de correction existante s'en occupe, dans son budget
         b.resultats = (Array.isArray(b.resultats) ? b.resultats : []).map((r: any) => { const l = parcours.echecs.filter((e: any) => e.ecran === r.id && !/^metier:/.test(e.id)); return l.length ? { ...r, ok: false, erreur: [r.ok ? "" : r.erreur, ...l.map((e: any) => `Parcours « ${e.titre} » : ${e.erreur}`)].filter(Boolean).join(" ").slice(0, 700) } : r; });
       } else parcours = Number(avant.parcours?.version) === Number(app.version) ? avant.parcours : { version: app.version, ok: false, total: spec.parcours.length, reussis: 0, echecs: [{ id: "robot", titre: "Parcours non joués", ecran: null, erreur: "Le robot n'a pas pu jouer les parcours." }], liste: [] };
@@ -1171,14 +1194,16 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
     const ko = resultats.filter((r: any) => !r.ok && !enRep.includes(r.id));
     const { data: u } = await admin.from("ai_usage").select("cost_eur").eq("feature", `construire/reparer/${app.id}`);
     const cout = Math.round((u ?? []).reduce((t: number, x: any) => t + Number(x.cost_eur ?? 0), 0) * 1000) / 1000;
-    const budgetAtteint = cout >= BUDGET;
+    const budgetAtteint = cout >= BUDGET; // méthode v2 : la caisse du projet refuse en plus tout appel qui dépasserait son plafond
     // Un écran de modèle fait main n'est jamais réécrit par l'IA : un souci y vient des données, il est signalé
     // Un écran qui retombe exactement sur la même panne après une réécriture n'est plus réécrit : la cause n'est pas dans son code
     // (données, contrôle trop strict) et chaque essai coûte ; il est signalé à l'équipe comme les autres écrans non réparés
     const cle = (x: unknown) => String(x ?? "").replace(/\s+/g, " ").slice(0, 160);
     const dernieres: Record<string, string> = { ...(avant.dernieres ?? {}) };
+    // Même chose pour un écran assemblé par Bingoo : son code tient en une ligne, l'IA n'a rien à y corriger et chaque essai coûterait
+    const duKit = (id: string) => { const e = ecrans.find((x) => x.id === id) as any; return !!e?.modele || /^\/\/ (?:Écran|Accueil|Espace privé) composé par Bingoo/.test(e?.code ?? ""); };
     const bloque = (r: any) => (essais[r.id] ?? 0) >= 1 && dernieres[r.id] === cle(r.erreur);
-    const reparable = (r: any) => !ecrans.find((e) => e.id === r.id)?.modele && (essais[r.id] ?? 0) < ESSAIS && !bloque(r);
+    const reparable = (r: any) => !duKit(r.id) && (essais[r.id] ?? 0) < ESSAIS && !bloque(r);
     for (const r of ko) if (bloque(r)) console.log("même panne après réécriture, on arrête", app.id, r.id);
     const aReparer = (boucle || filet) && !budgetAtteint ? ko.filter(reparable).slice(0, 6) : [];
     for (const r of aReparer) essais[r.id] = (essais[r.id] ?? 0) + 1;
@@ -1204,7 +1229,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
     const couvertureComplete = ids.size > 0 && new Set(resultats.map((r: any) => r.id)).size === ids.size;
     const fini = boucle && couvertureComplete && !aReparer.length && !enRep.length && !reparerPage;
     // Écrans de modèles faits main en échec : ni l'IA ni le membre ne peuvent les réparer, l'équipe s'en charge (alerte admin, sous 24 h)
-    const parEquipe = (r: any) => !!ecrans.find((e) => e.id === r.id)?.modele;
+    const parEquipe = (r: any) => duKit(r.id);
     // Robot de l'atelier : une modification qui casse un écran qui marchait est annulée toute seule, et rendue au membre
     const atelier = fini ? (avant.atelier ?? null) : null;
     let retour = false;
@@ -1238,6 +1263,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       if (parcours && !parcours.ok) {
         noter(`Livraison retenue : ${parcours.echecs.length} parcours essentiel${parcours.echecs.length > 1 ? "s" : ""} en échec (${parcours.echecs.slice(0, 4).map((e: any) => e.titre).join(", ")}). L'équipe Bingoo! est prévenue.`, "reste");
         await admin.from("admin_alertes").insert({ workspace_id: ws.id, app_id: app.id, ecran: "parcours", texte: `${spec.nom ?? "SaaS"} : livraison retenue. ${parcours.echecs.map((e: any) => e.titre + " : " + e.erreur).join(" ; ")}`.slice(0, 900) }).then(() => null, () => null);
+        await (await import("../_shared/core.ts")).alerteJean(`Bingoo! : livraison retenue pour « ${spec.nom ?? "un SaaS"} »`, `Le contrôle a trouvé ${parcours.echecs.length} parcours en échec, le membre ne peut pas publier.\n\n${parcours.echecs.slice(0, 6).map((e: any) => `- ${e.titre} : ${e.erreur}`).join("\n").slice(0, 1200)}\n\nAdministration : bingoo.fr/#/admin`);
       } else if (parcours) noter(`${parcours.reussis} parcours sur ${parcours.total} joués de bout en bout : tout ce que tes clients viennent faire fonctionne.`, "ok");
       mesure.fin = new Date().toISOString(); mesure.ok = !restants.length && parcours?.ok !== false;
       // Le membre a pu fermer la page : un e-mail lui dit que c'est fini (une seule fois par construction)
@@ -1352,7 +1378,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
   async "saas-app-reparer-page"(req, b) {
     await cron(req);
     const appId = String(b.app_id ?? ""), defaut = String(b.defaut ?? "").slice(0, 600);
-    setAi({ ws: String(b.ws ?? ""), live: true, feature: `construire/reparer/${appId}` });
+    setAi({ ws: String(b.ws ?? ""), live: true, feature: `construire/reparer/${appId}`, contexte: await contexteReparation(appId) });
     const travail = (async () => {
       let ok = false;
       try {
@@ -1380,7 +1406,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
     await cron(req);
     const appId = String(b.app_id ?? ""), ecranId = String(b.ecran ?? "");
     // Coût noté par SaaS : c'est lui qui borne le budget de corrections de la construction (jamais facturé au membre)
-    setAi({ ws: String(b.ws ?? ""), live: true, feature: `construire/reparer/${appId}` });
+    setAi({ ws: String(b.ws ?? ""), live: true, feature: `construire/reparer/${appId}`, contexte: await contexteReparation(appId) });
     const { saasReparerEcran } = await import("../_shared/app-build.ts");
     const travail = (async () => {
       let ok = false;
@@ -2069,6 +2095,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
     }
     if (b.quoi === "identite") { await log(ws.id, "app_reglage", "Logo, couleur ou style modifiés"); return await o.appIdentite(app.id, b); }
     if (b.quoi === "ab-resultats") return await o.appAbResultats(app.id);
+    if (b.quoi === "entonnoir") return await o.appEntonnoir(app.id, Number(b.jours) || 30);
     if (b.quoi === "lancement-fait") return await o.appLancementFait(app.id, String(b.cle ?? ""), !!b.fait);
     if (b.quoi === "jumeau") { await quota(ws.id, "jumeau", 5); await log(ws.id, "jumeau", "Vérification du jumeau"); setAi({ ws: ws.id, live: true, feature: "construire/jumeau" }); return await o.appJumeau(app.id); }
     // Sites de plusieurs pages : ajouter une page (écrite par l'IA dans le style du site), la renommer, la supprimer
@@ -2385,6 +2412,15 @@ Clés JSON : resume (une phrase), etapes (2 à 6 étapes courtes et concrètes, 
     const { ws, userId } = await requireMember(req, b.workspace_id);
     const user = (await admin.auth.admin.getUserById(userId).catch(() => null))?.data?.user ?? null;
     const question = String(b.question ?? "").trim().slice(0, 2000);
+    // Avis d'un membre sur son SaaS livré : une note, ce qui manque, et le vendrait-il dès aujourd'hui
+    if (b.avis) {
+      const note = Math.round(Number(b.avis.note)), paierait = ["oui", "non", "peut-être"].includes(b.avis.paierait) ? b.avis.paierait : "";
+      if (!(note >= 1 && note <= 5)) throw new HttpError(400, "Choisis une note de 1 à 5");
+      await quota(ws.id, "support", 40);
+      const { error } = await admin.from("feedback").insert({ workspace_id: ws.id, user_id: user?.id ?? null, score: note, would_pay: paierait, message: question, page: "saas-livre" }); if (error) throw new HttpError(500, "Avis non enregistré, réessaie.");
+      const { alerteJean } = await import("../_shared/core.ts"); await alerteJean(`Bingoo! : avis d'un membre, ${note} sur 5`, `${user?.email ?? "Un membre"}\nLe vendrait dès aujourd'hui : ${paierait || "non précisé"}\n\n${question || "Sans commentaire."}`);
+      return { ok: true };
+    }
     if (question.length < 3) throw new HttpError(400, "Écris ta question en quelques mots");
     await quota(ws.id, "support", 40);
     const { data: apps } = await admin.from("saas_apps").select("slug, statut, erreur, spec->>nom, spec->>type, maj").eq("workspace_id", ws.id).order("maj", { ascending: false }).limit(5);
@@ -2397,6 +2433,8 @@ Clés JSON : resume (une phrase), etapes (2 à 6 étapes courtes et concrètes, 
       await log(ws.id, "support_humain", `Demande d'aide humaine : ${question.slice(0, 120)}`);
       return { ok: true };
     }
+    // Écrire à l'équipe est ouvert à tous ; la réponse par l'IA, payante pour Bingoo, aux abonnés
+    if ((await import("../_shared/bingoo-v1-access.mjs")).regimeV1(ws) === "free") throw new HttpError(402, "Écris-nous depuis la page Aide : on te répond par e-mail.");
     setAi({ ws: ws.id, live: true, feature: "support" });
     const { ask } = await import("../_shared/core.ts");
     const reponse = await ask(`Question du membre : « ${question} »\n\nSon compte : ${contexte}`, { fast: true, maxTokens: 500, cacheSystem: true, system: `Tu es l'assistance de Bingoo! (bingoo.fr), en français, en tutoyant, en 2 à 5 phrases simples, concrètes, sans jargon.

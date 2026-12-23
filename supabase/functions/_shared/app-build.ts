@@ -11,8 +11,9 @@ import { couvrirDemo } from "./gen-demo.ts";
 import { alignerCode, alignerCollectionsDemo, couvrirDemo as couvrirStatutsDemo, laisserAFaire } from "./contrat-donnees.ts";
 import { admin, ask, askJson } from "./core.ts";
 import { sansIdentite } from "./identite.ts";
+import { ICONES } from "./icones.ts";
 
-export const ICONES = ["accueil", "liste", "contacts", "agenda", "graphique", "reglages", "fichier", "boite", "mail", "carte", "tag", "etoile", "horloge", "panier", "message"];
+export { ICONES };
 
 export const DOC = `Tu écris UN écran d'une application web en Preact avec htm (pas de JSX, pas de build). Le code est évalué tel quel.
 Écris exactement une fonction nommée Ecran (function Ecran(props) { ... }) et, si besoin, de petites fonctions d'aide au-dessus. Pas d'import, pas d'export.
@@ -31,7 +32,7 @@ Variables déjà disponibles (ne les redéclare pas) :
 - SURVEILLANCE DE PAGES WEB (veille de prix, de concurrents, d'offres d'emploi, de disponibilité, de mises à jour) : un élément dont la collection a un champ « url_surveillee » (texte, adresse https) est visité par Bingoo! chaque jour (ou chaque heure si son champ « frequence » vaut "heure"). Bingoo! remplit tout seul dans l'élément : derniere_verif (date ISO), dernier_changement (date ISO), statut_surveillance ("ok" | "change" | "erreur"), extrait (le texte nouveau, 600 caractères), nb_changements, erreur_surveillance ; et envoie un e-mail à son champ « email_alerte » à chaque changement. L'écran ne fait AUCUNE lecture de page lui-même : il affiche ces champs (badge de statut, date du dernier changement, extrait) et permet d'ajouter, modifier ou retirer des pages à surveiller.
 - lienAgenda() → Promise<url> : lien d'abonnement à ajouter dans Google Agenda ou Outlook (le menu de l'application propose déjà « Ajouter à mon agenda » ; ne refais pas ce bouton).
 - ia(consigne, { texte?, json? }) → Promise : l'IA intégrée de l'application (rédiger, reformuler, résumer, traduire, analyser, classer, générer des idées ou un document). Renvoie du texte, ou un objet si json: true (décris alors la forme attendue dans la consigne). Pendant l'appel, désactive le bouton et affiche « … en cours » ; en cas d'erreur, toast(e.message, "bad"). Enregistre le résultat dans une collection quand l'utilisateur voudra le retrouver. N'utilise ia que si la fonctionnalité en a vraiment besoin.
-- fmt.eur(n), fmt.num(n), fmt.date(iso), fmt.dateHeure(iso), fmt.pct(n).
+- fmt.eur(n), fmt.num(n), fmt.date(iso), fmt.jour(iso) (« 14 déc. », pour les axes de graphique), fmt.dateHeure(iso), fmt.pct(n).
 - ui.Page({ titre, sous, actions }) : en-tête d'écran + contenu (toujours l'élément racine de l'écran).
 - ui.Card({ titre, actions, class }), ui.Stat({ label, valeur, sous, icone }), ui.Badge({ couleur: "vert"|"rouge"|"orange"|"bleu"|"violet"|"gris" }),
   ui.Button({ variant: "primary"|"secondary"|"danger"|"ghost", onClick, type, disabled, icone }), ui.Input({ label, value, onInput(v), type, placeholder, required }) (type "number" renvoie un nombre),
@@ -347,7 +348,7 @@ ${CONSIGNE_TEXTES_FR}`, { maxTokens: 16000 });
     faq: (Array.isArray(s.faq) ? s.faq : []).filter((x: any) => x?.q && x?.r).slice(0, 6).map((x: any) => ({ q: String(x.q).slice(0, 140), r: String(x.r).slice(0, 400) })),
     // Formules du site : avantages réécrits pour ne promettre que ce qui est construit (sinon celles du projet)
     formules: (Array.isArray(s.formules) && s.formules.length === Math.min(3, (p.formules ?? []).length) && s.formules.every((f: any) => f?.nom && Number.isFinite(Number(f.prix)) && Array.isArray(f.inclus) && f.inclus.length)
-      ? s.formules.slice(0, 3).map((f: any) => ({ nom: String(f.nom).slice(0, 40), prix: Number(f.prix), pour: String(f.pour ?? "").slice(0, 120), inclus: f.inclus.slice(0, 5).map((x: unknown) => String(x).slice(0, 90)).filter((x: string) => !/dès disponible|api\b|chiffr|image|vidéo|import/i.test(x)) }))
+      ? s.formules.slice(0, 3).map((f: any) => ({ nom: String(f.nom).slice(0, 40), prix: Number(f.prix), pour: String(f.pour ?? "").slice(0, 120), inclus: f.inclus.slice(0, 8).map((x: unknown) => String(x).slice(0, 90)).filter((x: string) => !/dès disponible|api\b|chiffr|image|vidéo|import/i.test(x)) }))
       : (p.formules ?? []).slice(0, 3)),
     collections: (s.collections ?? []).slice(0, 8),
     ecrans: (s.ecrans ?? []).slice(0, 8).map((e: any, i: number) => ({ id: slugify(String(e.id ?? `ecran-${i}`)).replace(/-/g, "_") || `ecran_${i}`, titre: String(e.titre ?? `Écran ${i + 1}`).slice(0, 24), icone: ICONES.includes(e.icone) ? e.icone : "liste", but: e.but, fonctions: e.fonctions })),
@@ -898,7 +899,7 @@ Direction artistique senior : recompose cette section si nécessaire. Corrige hi
   if (typeof S.probleme === "string" && S.probleme.trim() && S.probleme.trim().slice(0, 320) !== spec.probleme) { spec.probleme = S.probleme.trim().slice(0, 320); faits.push("texte du site"); }
   if (Array.isArray(S.atouts) && S.atouts.length && JSON.stringify(S.atouts) !== JSON.stringify(spec.atouts)) { spec.atouts = S.atouts.filter((x: any) => x?.titre).slice(0, 6).map((x: any) => ({ titre: String(x.titre).slice(0, 60), texte: String(x.texte ?? "").slice(0, 200) })); faits.push("atouts"); }
   if (Array.isArray(S.faq) && S.faq.length && JSON.stringify(S.faq) !== JSON.stringify(spec.faq)) { spec.faq = S.faq.filter((x: any) => x?.q && x?.r).slice(0, 8).map((x: any) => ({ q: String(x.q).slice(0, 140), r: String(x.r).slice(0, 400) })); faits.push("questions fréquentes"); }
-  if (Array.isArray(S.formules) && S.formules.length) { const f = S.formules.filter((x: any) => x?.nom && Number.isFinite(Number(x.prix))).slice(0, 3).map((x: any) => ({ nom: String(x.nom).slice(0, 40), prix: Math.max(0, Number(x.prix)), pour: String(x.pour ?? "").slice(0, 120), inclus: (Array.isArray(x.inclus) ? x.inclus : []).slice(0, 5).map((y: unknown) => String(y).slice(0, 90)) })); const cle = (xs: any[]) => JSON.stringify((xs ?? []).map((x: any) => [x.nom, Number(x.prix), x.pour ?? "", x.inclus ?? []])); if (f.length && cle(f) !== cle(spec.formules)) { spec.formules = f; faits.push("formules et prix"); } }
+  if (Array.isArray(S.formules) && S.formules.length) { const f = S.formules.filter((x: any) => x?.nom && Number.isFinite(Number(x.prix))).slice(0, 3).map((x: any) => ({ nom: String(x.nom).slice(0, 40), prix: Math.max(0, Number(x.prix)), pour: String(x.pour ?? "").slice(0, 120), inclus: (Array.isArray(x.inclus) ? x.inclus : []).slice(0, 8).map((y: unknown) => String(y).slice(0, 90)) })); const cle = (xs: any[]) => JSON.stringify((xs ?? []).map((x: any) => [x.nom, Number(x.prix), x.pour ?? "", x.inclus ?? []])); if (f.length && cle(f) !== cle(spec.formules)) { spec.formules = f; faits.push("formules et prix"); } }
   // 2 bis. Site web : ses textes propres (bouton, points forts, étapes, à propos)
   const W = spec.type === "site" && plan?.site_web && typeof plan.site_web === "object" ? plan.site_web : null;
   if (W) {

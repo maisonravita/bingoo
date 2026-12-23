@@ -10,7 +10,7 @@ const coeur = `const H=globalThis.__C1;
     if(k==="single"||k==="maybeSingle")return async()=>({data:t==="workspaces"?H.ws:t==="dossiers_projet"?{id:"d"}:null});
     if(k==="then")return(ok)=>Promise.resolve({data:[],count:0}).then(ok);
     return()=>q}});return q}};
-  export const setAi=()=>{}; export const estPanneIA=()=>false;
+  export const setAi=()=>{}; export const cleAvant=()=>"avant:x"; export const plafondProjet=async()=>1.5; export const estPanneIA=()=>false;
   export const askJson=async(p)=>{if(!p.includes("directeur produit de Bingoo"))return{niveau:"constructible"};H.demandes.push(p);return H.reponses.shift()};`;
 const r = await build({ entryPoints: ["supabase/functions/_shared/conception-v1.ts"], bundle: true, write: false, format: "esm", platform: "node", logLevel: "error",
   plugins: [{ name: "faux", setup(b) { b.onLoad({ filter: /_shared\/core\.ts$/ }, (a) => {

@@ -6,6 +6,12 @@
 // - Pas de nombre maximal de comptes ; les inscriptions sont limitées par adresse IP (anti-abus).
 // deno-lint-ignore-file no-explicit-any
 // @ts-ignore module JS partagé
+// @ts-ignore module JS partagé
+import { finPeriode } from "./stripe-evenements.mjs";
+// @ts-ignore module JS partagé (testé dans tests/signe.mjs)
+import { signeSur } from "./signe.mjs";
+// @ts-ignore module JS partagé (testé dans tests/conversion.mjs)
+import { etapesAbonnement } from "./conversion.mjs";
 import { JETON } from "./couverture.mjs";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.45.4";
 
@@ -69,7 +75,7 @@ async function programmerMail(admin: SupabaseClient, app: any, espace: string, m
   // Sans domaine d'envoi à lui, l'app envoie depuis l'adresse partagée de Bingoo! : plafonds plus bas, pour qu'un seul abus
   // n'abîme pas la réputation d'envoi de toutes les applications
   const domPropre = app.email_dom?.statut === "ok";
-  const limEspace = domPropre ? LIM.mailsJourEspace : 30, limApp = domPropre ? LIM.mailsJourApp : 200;
+  const limEspace = Math.min(domPropre ? LIM.mailsJourEspace : 30, await essaiEspace(admin, app, espace) ? ESSAI_MAILS : Infinity), limApp = domPropre ? LIM.mailsJourApp : 200;
   if ((ce ?? 0) >= limEspace || (ca ?? 0) >= limApp) throw new Err(429, domPropre ? "Limite d'e-mails atteinte pour aujourd'hui" : "Limite d'e-mails atteinte pour aujourd'hui, réessayez demain");
   const repeter = ["jour", "semaine", "mois"].includes(m?.repeter) ? m.repeter : null;
   const payload = { texte, bouton: String(m?.bouton ?? "").slice(0, 60), lien: /^https?:\/\//.test(String(m?.lien ?? "")) ? String(m.lien).slice(0, 500) : "", signature: String(signature.nom ?? "").slice(0, 80), repondre: emailOk(signature.email) && !/@demo\.local$/.test(String(signature.email)) ? signature.email : null, repeter };
@@ -150,6 +156,16 @@ function etat(app: any, titulaire: any) {
   return { acces, payant: !!pay.actif && !demo, essai_fin: essaiFin, abonnement: ab };
 }
 
+// Mesure des conversions : ne bloque et ne ralentit jamais une action. Une étape déjà comptée par cette tâche n'est pas renvoyée ; la base garantit l'unicité.
+const DEJA_MESURE = new Set<string>();
+async function mesurer(admin: SupabaseClient, app: any, etape: string, user: string | null, o: { source?: string; variante?: string; cle?: string | null } = {}) {
+  const k = `${user}|${o.cle ?? etape}`; if (user && DEJA_MESURE.has(k)) return;
+  const { error } = await admin.rpc("saas_app_etape", { p_app: app.id, p_etape: etape, p_user: user, p_source: o.source ?? "direct", p_variante: o.variante ?? "A", p_cle: o.cle ?? null }).then((r) => r, (e) => ({ error: e }));
+  if (!error && user) { if (DEJA_MESURE.size > 5000) DEJA_MESURE.clear(); DEJA_MESURE.add(k); }
+}
+/** La donnée qui prouve que le SaaS a servi : celle choisie à la conception, sinon celle que l'écran d'accueil montre, sinon la première. */
+const colValeur = (app: any) => { const s = (app.spec ?? {}) as any; return s.valeur?.collection ?? s.accueil?.col ?? (s.collections ?? [])[0]?.nom ?? null; };
+
 /** Premier paiement réussi d'un abonné : le créateur est prévenu (une seule fois par SaaS, voir createur-alertes.ts). */
 async function premierPaiement(app: any, u: any, abonnement: any) {
   if (abonnement?.statut !== "active" || u.abonnement?.statut === "active" || estDemo(u.email)) return;
@@ -174,6 +190,7 @@ async function rafraichir(admin: SupabaseClient, app: any, u: any, force = false
       const abonnement = pi ? { statut: "active", formule: pi.metadata?.formule ?? null, montant: pi.amount_received / 100, unique: true, fin_periode: null, annule: false, depuis: pi.created ? new Date(pi.created * 1000).toISOString() : null } : u.abonnement ?? null;
       await admin.from("saas_app_users").update({ abonnement, verifie_at: new Date().toISOString() }).eq("id", u.id);
       await premierPaiement(app, u, abonnement);
+      for (const [e, cle] of etapesAbonnement(u.abonnement, abonnement)) await mesurer(admin, app, e, u.id, { cle });
       return { ...u, abonnement };
     } catch (e) { console.error("stripe", e); return u; }
   }
@@ -183,9 +200,10 @@ async function rafraichir(admin: SupabaseClient, app: any, u: any, force = false
     const s = subs.find((x) => ACTIF.includes(x.status)) ?? subs[0];
     const it = s?.items?.data?.[0]?.price;
     const montant = it?.unit_amount != null ? (it.unit_amount / 100) * (it.recurring?.interval === "year" ? 1 / 12 : 1) : null;
-    const abonnement = s ? { statut: s.status, formule: s.metadata?.formule ?? null, montant, fin_periode: s.current_period_end ? new Date(s.current_period_end * 1000).toISOString() : null, annule: !!s.cancel_at_period_end, depuis: s.start_date ? new Date(s.start_date * 1000).toISOString() : null } : null;
+    const abonnement = s ? { statut: s.status, formule: s.metadata?.formule ?? null, montant, fin_periode: finPeriode(s), annule: !!s.cancel_at_period_end, depuis: s.start_date ? new Date(s.start_date * 1000).toISOString() : null } : null;
     await admin.from("saas_app_users").update({ abonnement, verifie_at: new Date().toISOString() }).eq("id", u.id);
     await premierPaiement(app, u, abonnement);
+    for (const [e, cle] of etapesAbonnement(u.abonnement, abonnement)) await mesurer(admin, app, e, u.id, { cle });
     return { ...u, abonnement };
   } catch (e) { console.error("stripe", e); return u; }
 }
@@ -278,6 +296,7 @@ async function proprioSite(admin: SupabaseClient, appId: string) {
 // ---------------------------------------------------------------- Équipes : places selon la formule
 /** Nombre de places de la formule (« 5 utilisateurs » dans ses avantages) ; null = sans limite. */
 function places(app: any, titulaire: any): number | null {
+  if (enEssai(app, titulaire)) return ESSAI_PLACES;
   if (!app.paiement?.actif || !["active", "trialing", "past_due"].includes(titulaire.abonnement?.statut)) return null;
   const f = (app.spec?.formules ?? []).find((x: any) => x.nom === titulaire.abonnement?.formule);
   for (const t0 of f?.inclus ?? []) {
@@ -292,19 +311,43 @@ function places(app: any, titulaire: any): number | null {
 }
 const ROLES = ["admin", "membre", "lecture"];
 
+async function essaiEspace(admin: SupabaseClient, app: any, espace: string) { if (!app.paiement?.actif || !essaiReglable(app)) return false; const { data } = await admin.from("saas_app_users").select("abonnement").eq("id", espace).maybeSingle(); return enEssai(app, data ?? {}); }
 // ---------------------------------------------------------------- Quotas : « 10 témoignages », « 40 000 mots par mois »…
 const sansAccent = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const racine = (s: string) => sansAccent(s).replace(/[^a-z]/g, "").replace(/(aux|eaux|s|x)$/, "");
+/** Essai des SaaS construits avec les règles métier : les fonctions de la formule du milieu, dans les volumes de la première. Le créateur choisit une autre formule ou un autre volume dans ses réglages de paiement. */
+const essaiReglable = (app: any) => Number(app.spec?.metier?.version) >= 3, abonne = (t: any) => ["active", "trialing", "past_due"].includes(t?.abonnement?.statut), payantes = (fs: any[]) => [...(fs ?? [])].filter((x) => Number(x.prix) > 0).sort((a, b) => Number(a.prix) - Number(b.prix));
+const formuleEssai = (fs: any[], pay: any) => { const p = payantes(fs); return p.find((x) => x.nom === pay?.essai_formule) ?? p[Math.floor(p.length / 2)] ?? null; };
+const enEssai = (app: any, t: any) => !!app.paiement?.actif && essaiReglable(app) && !abonne(t) && !(app.spec?.formules ?? []).some((x: any) => Number(x.prix) === 0);
+const ESSAI_FICHES = 200, ESSAI_PLACES = 3, ESSAI_MAILS = 20, ESSAI_IA = 15; // ce qui coûte à chaque usage reste borné tant que personne ne paie
 /** La formule qui s'applique : celle de l'abonnement, sinon la formule gratuite (prix 0) s'il y en a une. */
 function formuleDe(app: any, titulaire: any) {
   const fs = (app.spec?.formules ?? []) as any[];
   if (["active", "trialing", "past_due"].includes(titulaire?.abonnement?.statut)) return fs.find((x) => x.nom === titulaire.abonnement?.formule) ?? null;
-  return fs.find((x) => Number(x.prix) === 0) ?? null;
+  return fs.find((x) => Number(x.prix) === 0) ?? (essaiReglable(app) ? formuleEssai(fs, app.paiement) : null);
+}
+/** Une fonction vendue avec une formule supérieure (« responsable par tâche ») : le champ ou la donnée qui la porte est réservé. Rend la phrase à montrer, ou null. */
+function horsFormule(app: any, titulaire: any, col: string, data: Record<string, unknown>, avant: Record<string, unknown> | null = null): string | null {
+  if (!app.paiement?.actif || !(Number(app.spec?.metier?.version) >= 3)) return null;
+  const f = formuleDe(app, titulaire), def = ((app.spec.collections ?? []) as any[]).find((c) => c.nom === col); if (!f || !def) return null;
+  const parts = (x: any) => ((x.inclus ?? []) as string[]).flatMap((t) => String(t).split(/,| et |:/)).map((t) => t.trim()).filter((t) => t && !/\d|illimit/i.test(t)), mots = new Set(((f.inclus ?? []) as string[]).flatMap((t) => String(t).split(/[^\p{L}]+/u)).map(racine));
+  for (const g of ((app.spec.formules ?? []) as any[]).filter((x) => Number(x.prix) > Number(f.prix)).sort((a, b) => Number(a.prix) - Number(b.prix))) for (const t of parts(g)) {
+    const m = racine(t.split(/\s+/)[0]); if (m.length < 5 || mots.has(m)) continue;
+    if (!avant && racine(col) === m) return `« ${def.label ?? col} » fait partie de la formule ${g.nom}.`;
+    const c = (def.champs ?? []).find((x: any) => racine(x.nom) === m); if (c && String(data[c.nom] ?? "").trim() && String(data[c.nom]) !== String(avant?.[c.nom] ?? "")) return `« ${t.replace(/^./, (y) => y.toUpperCase())} » fait partie de la formule ${g.nom}.`;
+  }
+  return null;
 }
 /** Limite de la formule pour une collection (le nom de la limite ressemble au nom ou au libellé de la collection). */
-function quota(app: any, titulaire: any, col: string): { max: number; mot: string; mois: boolean; formule: string } | null {
+type Quota = { max: number; mot: string; mois: boolean; formule: string };
+function quota(app: any, titulaire: any, col: string): Quota | null {
   if (!app.paiement?.actif) return null;
-  const f = formuleDe(app, titulaire);
+  const f = formuleDe(app, titulaire), q = quotaDe(app, f, col); if (!enEssai(app, titulaire)) return q;
+  const label = String((app.spec.collections ?? []).find((c: any) => c.nom === col)?.label ?? col).toLowerCase(), petit = quotaDe(app, payantes(app.spec.formules)[0], col), choisi = Number(app.paiement.essai_fiches) || 0;
+  const max = Math.min(choisi || Math.max(3, petit?.max ?? ESSAI_FICHES), q?.max ?? Infinity);
+  return { max, mot: q?.mot ?? label, mois: !choisi && !!(q ?? petit)?.mois, formule: "" };
+}
+function quotaDe(app: any, f: any, col: string): Quota | null {
   const def = ((app.spec?.collections ?? []) as any[]).find((c) => c.nom === col);
   if (!f || !def) return null;
   const noms = [col, ...String(col).split("_"), ...String(def.label ?? "").split(/\s+/)].map(racine).filter((x) => x.length >= 3);
@@ -320,15 +363,108 @@ function quota(app: any, titulaire: any, col: string): { max: number; mot: strin
   }
   return null;
 }
+/** Règles du métier (spec.metier) : la phrase à montrer si l'enregistrement les contredit, sinon les données complétées par le serveur (montants, numéro, histoire). Les SaaS livrés avant n'ont pas de spec.metier. */
+async function regleMetier(admin: SupabaseClient, app: any, espace: string, col: string, avant: Record<string, unknown> | null, apres: Record<string, unknown>, moi: { id: string; at?: string } | null = null): Promise<{ erreur: string | null; donnees: Record<string, unknown> }> {
+  const metier = app.spec?.metier; if (!metier) return { erreur: null, donnees: apres };
+  const [{ controler }, { deriverFamille, lecturesFamille }, { deriverExigences, lecturesExigences }] = await Promise.all([import("./metier.mjs"), import("./metier-familles.mjs"), import("./regles-metier.mjs")]), p = metier.periode?.col === col ? metier.periode : null, lieu = p && String(apres[p.ressource.champ] ?? "");
+  const lire = (c: string) => admin.from("saas_app_rows").select("id, data, at").eq("app_id", app.id).eq("espace_id", espace).eq("col", c);
+  // shortcut: 1 000 lignes relues à chaque enregistrement, à borner par date si un client dépasse ce volume
+  const [v, l] = lieu ? await Promise.all([lire(col).eq(`data->>${p.ressource.champ}`, lieu).limit(1000), p.ressource.parId ? lire(p.ressource.col).eq("id", lieu).limit(1) : lire(p.ressource.col).eq(`data->>${p.ressource.nom}`, lieu).limit(1)]) : [{ data: [] }, { data: [] }];
+  const lus = Object.fromEntries(await Promise.all(([...lecturesFamille(metier, col, apres), ...lecturesExigences(metier, col, apres, moi?.id ?? null)] as any[]).map(async (x) => { let q = lire(x.col); if (x.id) { if (!/^[0-9a-f-]{36}$/.test(x.id)) return [x.cle, []]; q = q.eq("id", x.id); } else if (x.champ) q = q.eq(`data->>${x.champ}`, x.valeur); return [x.cle, (await q.order("at", { ascending: false }).limit(1000)).data ?? []]; })));
+  // Après coup (deux enregistrements au même instant) : seules les fiches plus anciennes comptent, une des deux reste donc toujours
+  const anciens = (xs: any[]) => xs.filter((x) => !moi?.at || x.at < moi.at || (x.at === moi.at && x.id < moi.id));
+  if (lus.memes) lus.memes = anciens(lus.memes);
+  const erreur = controler(metier, col, { avant, apres, id: moi?.id ?? null, voisins: anciens((v.data ?? []) as any[]), ressource: ((l.data ?? []) as any[])[0]?.data ?? null, lus }) as string | null;
+  return { erreur, donnees: erreur ? apres : deriverExigences(metier, col, { avant, apres: deriverFamille(metier, col, { avant, apres, lus }) }) as Record<string, unknown> };
+}
+/** Deux factures émises au même instant auraient le même numéro : la plus récente prend le suivant. */
+async function numeroUnique(admin: SupabaseClient, app: any, espace: string, col: string, ligne: any) {
+  const f = Object.values(app.spec?.metier?.familles ?? {}).find((x: any) => x.col === col && x.lignes && x.numero) as any; if (!f || !ligne?.data?.[f.numero]) return ligne;
+  for (let k = 0; k < 5; k++) {
+    const { data } = await admin.from("saas_app_rows").select("id").eq("app_id", app.id).eq("espace_id", espace).eq("col", col).eq(`data->>${f.numero}`, String(ligne.data[f.numero])).order("id").limit(2);
+    if ((data ?? []).length < 2 || (data as any)[0].id === ligne.id) return ligne;
+    const m = await regleMetier(admin, app, espace, col, null, { ...ligne.data, [f.numero]: "" }), neuf = { ...ligne.data, [f.numero]: m.donnees[f.numero] };
+    await admin.from("saas_app_rows").update({ data: neuf }).eq("id", ligne.id); ligne = { ...ligne, data: neuf };
+  }
+  return ligne;
+}
+/** Page ouverte par le lien d'un client : les lignes qui lui appartiennent, retrouvées par les liens entre données. null : la donnée n'est pas privée. rend : le champ voulu à la place de l'identifiant. */
+async function lignesPrivees(admin: SupabaseClient, app: any, espace: string, page: any, col: string, jeton: string, rend: string | null = null): Promise<string[] | null> {
+  if (!app.spec?.metier) return null; // SaaS livrés avant les règles métier : inchangés
+  // Un vélo prêté, une chambre : le client ne voit que ce qui figure dans SES réservations, jamais tout le parc
+  { const p = app.spec.metier.familles?.travaux && app.spec.metier.periode; if (p && col === p.ressource.col && p.ressource.parId && (page.lecture ?? []).includes(p.col)) { const x = await lignesPrivees(admin, app, espace, page, p.col, jeton, p.ressource.champ); if (x) return x.filter(Boolean); } }
+  const { cheminPrive, cleFiche } = await import("./metier-familles.mjs"), fiche = cleFiche(app.spec, page, col) as string | null, { champActif, lienOuvert } = await import("./regles-metier.mjs"), chemin = (fiche ? [{ col, jeton: fiche, actif: champActif((app.spec.collections ?? []).find((c: any) => c.nom === col)) }] : cheminPrive(app.spec, page, col)) as any[] | null; if (!chemin) return null; if (jeton.length < 6) return [];
+  const lire = (c: string) => admin.from("saas_app_rows").select("id, data").eq("app_id", app.id).eq("espace_id", espace).eq("col", c), bout = chemin.at(-1);
+  let L = ((await lire(bout.col).eq(`data->>${bout.jeton}`, jeton).limit(20)).data ?? []) as any[];
+  L = L.filter((y) => lienOuvert(y.data, bout.actif)); // espace fermé par le professionnel : son lien ne montre plus rien et n'envoie plus rien
+  for (const x of chemin.slice(0, -1).reverse()) { if (!L.length) return []; const l = x.lien, v = [...new Set(L.map((y) => l.parId ? y.id : String(y.data[l.nom] ?? "")).filter(Boolean))] as string[];
+    // Deux clients du même nom, reliés par leur nom : impossible de savoir à qui est la ligne, elle n'est montrée à personne
+    if (!l.parId && (((await lire(l.col).in(`data->>${l.nom}`, v).limit(v.length + 1)).data ?? []) as any[]).length > v.length) return [];
+    L = v.length ? ((await lire(x.col).in(`data->>${l.champ}`, v).limit(1000)).data ?? []) as any[] : []; }
+  return L.map((y) => rend ? String(y.data[rend] ?? "") : y.id);
+}
+/** La réponse d'un client à un contenu qui l'attendait. */
+async function appliquerValidation(admin: SupabaseClient, app: any, espace: string, col: string, ligne: Record<string, unknown>) {
+  const FM = app.spec?.metier?.familles; if (!FM?.contenus?.validation && !FM?.travaux?.reponse) return; const { effetValidation } = await import("./metier-familles.mjs"), e = effetValidation(app.spec.metier, col, ligne) as any; if (!e) return;
+  let q = admin.from("saas_app_rows").select("id, data").eq("app_id", app.id).eq("espace_id", espace).eq("col", e.col); q = e.id ? q.eq("id", e.id) : q.eq(`data->>${e.champ}`, e.valeur);
+  const x = ((await q.limit(1)).data as any)?.[0]; if (!x || x.data[e.statut] !== e.si) return;
+  const neuf = { ...x.data, [e.statut]: e.vers, ...(e.plus ?? {}) }, { data: fait } = await admin.from("saas_app_rows").update({ data: neuf, maj: new Date().toISOString() }).eq("id", x.id).eq(`data->>${e.statut}`, e.si).select("id");
+  if (fait?.length) await suiteTravaux(admin, app, espace, espace, e.col, x.data, { id: x.id, data: neuf }); // une seule des deux réponses simultanées passe ici
+}
+/** Travail chiffré : une ligne ajoutée ou retirée refait le total ; un devis accepté sort ses pièces du stock, une seule fois. */
+async function suiteTravaux(admin: SupabaseClient, app: any, espace: string, userId: string, col: string, avant: any, ligne: any) {
+  const f = app.spec?.metier?.familles?.travaux, s = app.spec?.metier?.familles?.stock; if (!f || ![f.col, f.postes.col].includes(col)) return;
+  const p = f.postes, lire = (c: string) => admin.from("saas_app_rows").select("id, data").eq("app_id", app.id).eq("espace_id", espace).eq("col", c), postes = async (v: string) => ((await lire(p.col).eq(`data->>${p.lien.champ}`, v).limit(500)).data ?? []) as any[];
+  if (col === p.col) { const { totalPostes } = await import("./metier-familles.mjs"); for (const v of new Set([avant?.[p.lien.champ], ligne?.data?.[p.lien.champ]].filter(Boolean).map(String))) { const x = ((await (p.lien.parId ? lire(f.col).eq("id", v) : lire(f.col).eq(`data->>${f.nom}`, v)).limit(1)).data as any)?.[0]; if (x) await admin.from("saas_app_rows").update({ data: { ...x.data, [f.total]: totalPostes(f, (await postes(v)).map((y) => y.data)) }, maj: new Date().toISOString() }).eq("id", x.id); } return; }
+  if (ligne.data[f.statut] !== f.accepte || avant?.[f.statut] === f.accepte || avant?.[f.accepte_le] || !p.piece || !s?.mouvements || p.piece.col !== s.col) return;
+  const m = s.mouvements, auj = new Date().toISOString().slice(0, 10);
+  for (const y of await postes(p.lien.parId ? ligne.id : String(ligne.data[f.nom]))) { const v = String(y.data[p.piece.champ] ?? ""), n = Number(y.data[p.quantite]) || 0; if (!v || n <= 0) continue;
+    const art = ((await (p.piece.parId ? lire(s.col).eq("id", v) : lire(s.col).eq(`data->>${s.nom}`, v)).limit(1)).data as any)?.[0]; if (!art) continue; const q = Math.min(n, Math.max(0, Number(art.data[s.quantite]) || 0)), motif = `Devis accepté : ${ligne.data[f.nom]}${q < n ? ` (il manque ${n - q})` : ""}`; if (!q) continue;
+    const mvt = { [m.lien.champ]: m.lien.parId ? art.id : art.data[s.nom], [m.type]: m.sortie, [m.quantite]: q, ...(m.date ? { [m.date]: auj } : {}), ...(m.motif ? { [m.motif]: motif } : {}) };
+    try { await appliquerEffet(admin, app, espace, m.col, mvt); await admin.from("saas_app_rows").insert({ app_id: app.id, user_id: userId, espace_id: espace, col: m.col, data: mvt }); } catch (e) { console.error("sortie de stock", (e as Error).message); } } // l'accord du client n'est jamais perdu pour un article manquant
+}
+/** Un visiteur laisse son nom et son adresse avec sa demande : sa fiche est retrouvée ou créée, et la demande y est rattachée. */
+async function rattacherVisiteur(admin: SupabaseClient, app: any, titulaire: any, espace: string, col: string, data: Record<string, unknown>) {
+  const f = Object.values(app.spec?.metier?.familles ?? {}).find((x: any) => x.col === col) as any, k = f?.client; if (!k?.col || !k.email || String(data[k.champ] ?? "").trim()) return;
+  const lu = (r: RegExp) => String(Object.entries(data).find(([n, v]) => r.test(n) && typeof v === "string" && v.trim())?.[1] ?? "").trim().slice(0, 200), mail = lu(/^(client_|contact_|votre_)?e?-?mail$/i).toLowerCase(), nom = lu(/^(client_|contact_|votre_)?nom(_complet)?$/i); if (!emailOk(mail)) return;
+  const lire = () => admin.from("saas_app_rows").select("id, data").eq("app_id", app.id).eq("espace_id", espace).eq("col", k.col); let c = ((await lire().eq(`data->>${k.email}`, mail).limit(1)).data as any)?.[0];
+  if (!c) { try { await verifierQuota(admin, app, titulaire, espace, k.col, true); } catch { return; } const def = (app.spec.collections ?? []).find((x: any) => x.nom === k.col), jeton = (def?.champs ?? []).find((x: any) => /^(jeton|token|code_acces|cle_acces)(_|$)/.test(x.nom))?.nom; c = (await admin.from("saas_app_rows").insert({ app_id: app.id, user_id: espace, espace_id: espace, col: k.col, data: { [k.nom]: nom || mail, [k.email]: mail, ...(k.telephone ? { [k.telephone]: lu(/telephone|portable/i) } : {}), ...(jeton ? { [jeton]: crypto.randomUUID().replace(/-/g, "").slice(0, 24) } : {}) } }).select("id, data").single()).data; }
+  if (c) data[k.champ] = k.parId ? (c as any).id : (c as any).data[k.nom];
+}
+/** Une affaire gagnée devient un client, une seule fois : même adresse ou même nom, la fiche existante est gardée. */
+async function convertirAffaire(admin: SupabaseClient, app: any, titulaire: any, userId: string, espace: string, col: string, avant: any, ligne: any) {
+  const c = app.spec?.metier?.conversion; if (!c || c.de !== col || ligne[c.champ] !== c.gagne || avant?.[c.champ] === c.gagne) return null;
+  const d: Record<string, unknown> = Object.fromEntries(Object.entries(c.champs as Record<string, string>).map(([a, b]) => [a, ligne[b] ?? ""])); if (!String(d[c.nom] ?? "").trim()) d[c.nom] = d[c.email] ?? ""; if (!String(d[c.nom] ?? "").trim()) return null;
+  const lire = () => admin.from("saas_app_rows").select("id, data").eq("app_id", app.id).eq("espace_id", espace).eq("col", c.vers);
+  for (const k of [c.email, c.nom]) if (k && String(d[k] ?? "").trim()) { const deja = ((await lire().eq(`data->>${k}`, String(d[k])).limit(1)).data as any)?.[0]; if (deja) return { id: deja.id, nom: String(deja.data[c.nom]), deja: true }; }
+  try { await verifierQuota(admin, app, titulaire, espace, c.vers); } catch (e) { return { refus: (e as Error).message }; } // l'affaire reste gagnée, le message dit pourquoi la fiche manque
+  if (c.jeton) d[c.jeton] = crypto.randomUUID().replace(/-/g, "").slice(0, 24); if (c.actif) d[c.actif] = true; if (c.depuis) d[c.depuis] = new Date().toISOString().slice(0, 10);
+  const { data } = await admin.from("saas_app_rows").insert({ app_id: app.id, user_id: userId, espace_id: espace, col: c.vers, data: d }).select("id").single();
+  return data ? { id: (data as any).id, nom: String(d[c.nom]) } : null;
+}
+/** Un mouvement de stock change la quantité de l'article, sans perdre celui qu'un collègue enregistre au même instant. */
+async function appliquerEffet(admin: SupabaseClient, app: any, espace: string, col: string, ligne: Record<string, unknown>) {
+  if (!app.spec?.metier?.familles?.stock) return;
+  const { effetFamille } = await import("./metier-familles.mjs"), e = effetFamille(app.spec.metier, col, ligne) as any; if (!e) return;
+  for (let k = 0; k < 6; k++) {
+    let q = admin.from("saas_app_rows").select("id, data").eq("app_id", app.id).eq("espace_id", espace).eq("col", e.col); q = e.id ? q.eq("id", e.id) : q.eq(`data->>${e.champ}`, e.valeur);
+    const { data } = await q.limit(1), x = (data as any)?.[0]; if (!x) throw new Err(409, "Cet article n'existe plus.");
+    const avant = Number(x.data[e.quantite]) || 0, apres = Math.round((avant + e.delta) * 1000) / 1000; if (apres < 0) throw new Err(409, `Il ne reste que ${avant} en stock.`);
+    let w = admin.from("saas_app_rows").update({ data: { ...x.data, [e.quantite]: apres }, maj: new Date().toISOString() }).eq("id", x.id); w = x.data[e.quantite] == null ? w.is(`data->>${e.quantite}`, null) : w.eq(`data->>${e.quantite}`, String(x.data[e.quantite]));
+    const { data: ok } = await w.select("id"); if (ok?.length) return;
+  }
+  throw new Err(409, "Cet article change en même temps ailleurs : réessayez.");
+}
 async function verifierQuota(admin: SupabaseClient, app: any, titulaire: any, espace: string, col: string, publicPage = false) {
   const q = quota(app, titulaire, col);
   if (!q) return;
   let r = admin.from("saas_app_rows").select("id", { count: "exact", head: true }).eq("app_id", app.id).eq("espace_id", espace).eq("col", col);
   if (q.mois) { const d = new Date(); r = r.gte("at", new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString()); }
-  const { count } = await r;
+  const { count } = await (essaiReglable(app) ? r.is("data->>_exemple", null) : r); // les exemples offerts ne mangent pas la limite
   if ((count ?? 0) < q.max) return;
   if (publicPage) throw new Err(403, "Cette page n'accepte plus d'envois pour le moment");
-  throw new Err(403, `Votre formule ${q.formule} compte ${q.max.toLocaleString("fr-FR")} ${q.mot}${q.mois ? " par mois" : ""} : passe à une formule supérieure pour en ajouter`);
+  if (!q.formule) throw new Err(403, `Votre essai va jusqu'à ${q.max.toLocaleString("fr-FR")} ${q.mot}${q.mois ? " par mois" : ""} : choisissez une formule pour continuer.`);
+  throw new Err(403, `Votre formule ${q.formule} compte ${q.max.toLocaleString("fr-FR")} ${q.mot}${q.mois ? " par mois" : ""} : passez à la formule supérieure pour en ajouter.`);
 }
 
 // ---------------------------------------------------------------- Application installable (manifeste et icône)
@@ -340,6 +476,8 @@ export async function appFichier(admin: SupabaseClient, slug: string, quoi: stri
   const couleur = /^#[0-9a-f]{6}$/i.test(s.couleur ?? "") ? s.couleur : "#4F46E5";
   const base = `${Deno.env.get("SUPABASE_URL")}/functions/v1/t/app/${slug}`;
   if (quoi === "icone.svg") {
+    const dessin = signeSur(s.signe);
+    if (dessin) return { status: 200, type: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" color="#fff" fill="#fff"><rect width="512" height="512" rx="112" fill="${couleur}"/><g transform="translate(88 88) scale(7)">${dessin}</g></svg>` };
     return { status: 200, type: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="${couleur}"/><text x="256" y="340" font-family="Inter,Arial,sans-serif" font-size="280" font-weight="800" fill="#fff" text-anchor="middle">${echap(String(s.nom ?? "S").slice(0, 1).toUpperCase())}</text></svg>` };
   }
   // Badge « revenu vérifié par Bingoo! » à poser sur son site (seulement si le créateur affiche son SaaS dans le monde)
@@ -398,6 +536,7 @@ export async function appApi(admin: SupabaseClient, req: Request, slug: string, 
     const source = String(b.source ?? "direct").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 30) || "direct";
     if (action === "vue") {
       await admin.rpc("saas_app_visite", { p_app: app.id, p_source: source });
+      await mesurer(admin, app, "visite", null, { source, variante });
       if ((app.ab as any)?.actif) await admin.rpc("saas_app_vue", { p_app: app.id, p_var: variante });
       return { status: 200, body: { ok: true } };
     }
@@ -444,9 +583,12 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
         const chJeton = champs.find((c) => JETON.test(c.nom))?.nom, jeton = String(b.jeton ?? "").slice(0, 80);
         const parLien = !!chJeton && jeton.length >= 6;
         if (chJeton && !parLien && !drapeau) return { status: 200, body: [] };
+        // Donnée rattachée à la fiche du client (ses projets, ses résultats) : seulement les siennes, et rien sans son lien
+        const prives = parLien ? null : await lignesPrivees(admin, app, espace, page, col, jeton); if (prives) q = q.in("id", prives.length ? prives : ["00000000-0000-0000-0000-000000000000"]);
         if (parLien) q = q.eq(`data->>${chJeton}`, jeton);
         else if (drapeau) q = q.eq(`data->>${drapeau}`, "true");
-        const { data } = await q.order("at", { ascending: false }).limit(300);
+        let { data } = await q.order("at", { ascending: false }).limit(300);
+        if (parLien) { const { champActif, lienOuvert } = await import("./regles-metier.mjs"), a = champActif(def, !!app.spec?.metier); data = (data ?? []).filter((r: any) => lienOuvert(r.data, a)); }
         // Ce que d'autres visiteurs ont envoyé (réservations…) : seulement les champs utiles au calcul (dates, durées, statut), jamais leurs coordonnées
         const prive = new Set(champs.filter((c) => ["email", "telephone"].includes(c.type)).map((c) => c.nom));
         const recu = col === page.ecriture && !drapeau && !parLien;
@@ -462,12 +604,16 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       const { count: parIp } = await admin.from("saas_app_rows").select("id", { count: "exact", head: true }).eq("app_id", app.id).eq("data->>_ip", ip).gte("at", depuis);
       if ((parIp ?? 0) >= 10) throw new Err(429, "Trop d'envois depuis cette connexion, réessaie dans une heure");
       await verifierQuota(admin, app, t, espace, col, true);
+      { const { liensPrives } = await import("./metier-familles.mjs"); if (app.spec?.metier) for (const l of liensPrives(app.spec, page, col) as any[]) { const miens = await lignesPrivees(admin, app, espace, page, l.col, String(b.jeton ?? ""), l.parId ? null : l.nom); if (miens && !miens.includes(String((b.data as any)?.[l.champ] ?? ""))) { if (l.fiche && miens.length === 1) (b.data as any)[l.champ] = miens[0]; else throw new Err(403, "Cet élément n'est pas dans votre espace"); } } }
       // Règle d'unicité (un créneau = une réservation) : vérifiée avant, puis après l'enregistrement (deux visiteurs au même instant)
       const RGp = await import("./regles-donnees.ts"), rgp = RGp.reglesDe(app.spec), ru = (rgp.uniques ?? []).find((x) => x.col === col);
       const memes = async () => { if (!ru) return []; let q = admin.from("saas_app_rows").select("id, data, at").eq("app_id", app.id).eq("espace_id", espace).eq("col", col); for (const c of ru.champs.slice(0, 4)) q = q.eq(`data->>${c}`, String((b.data as any)?.[c] ?? "")); return ((await q.limit(20)).data ?? []) as any[]; };
+      { const m = await regleMetier(admin, app, espace, col, null, propre(b.data)); if (m.erreur) throw new Err(409, m.erreur.replace(/ \([^)]*\)\.$/, ".")); b.data = m.donnees; } // un visiteur ne voit jamais le nom d'un autre client
       if (ru && RGp.conflitUnique(rgp, col, propre(b.data), await memes())) throw new Err(409, "Ce créneau vient d'être pris, choisissez-en un autre.");
       const { data: r } = await admin.from("saas_app_rows").insert({ app_id: app.id, user_id: espace, espace_id: espace, col, data: { ...propre(b.data), _public: true, _ip: ip } }).select("id, data, at, maj").single();
       if (ru && r && RGp.perdantSimultane(rgp, col, r as any, await memes())) { await admin.from("saas_app_rows").delete().eq("id", (r as any).id); throw new Err(409, "Ce créneau vient d'être pris, choisissez-en un autre."); }
+      if (r) { const d = { ...(r as any).data }; await rattacherVisiteur(admin, app, t, espace, col, d); if (JSON.stringify(d) !== JSON.stringify((r as any).data)) { await admin.from("saas_app_rows").update({ data: d }).eq("id", (r as any).id); (r as any).data = d; } await appliquerValidation(admin, app, espace, col, d); }
+      await mesurer(admin, app, "premiere_valeur", espace); // un client a écrit au compte : le SaaS a servi
       const { mailRecu } = await import("./app-mails.ts");
       await mailRecu(app, slug, t, page, r!.id, (r!.data ?? {}) as Record<string, unknown>).catch((e) => console.error("recu", e));
       // Confirmation et rappels au visiteur : seulement à l'adresse qu'il vient de saisir
@@ -801,6 +947,7 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
         }
       }
       if (action === "signup" && !invite) {
+        await mesurer(admin, app, "inscription", u.id);
         // Premier vrai inscrit (hors comptes de démo) : le créateur est prévenu
         const { count } = await admin.from("saas_app_users").select("id", { count: "exact", head: true }).eq("app_id", app.id).not("email", "like", "demo-%@demo.local");
         if (count === 1) { const { alerterCreateur } = await import("./createur-alertes.ts"); await alerterCreateur(app.id, "premier_inscrit"); }
@@ -839,6 +986,9 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
         return { ...ligne(r), _auteur: ex ? VOISINS[i % VOISINS.length] : noms.get(r.user_id) ?? "Membre", _auteur_id: ex ? `exemple-${i % VOISINS.length}` : r.user_id, _moi: r.espace_id === espace && !ex }; });
     };
     if (!u0.vu_at || Date.now() - new Date(u0.vu_at).getTime() > 3600e3) await admin.from("saas_app_users").update({ vu_at: new Date().toISOString() }).eq("id", u0.id);
+    // Étapes que seul l'écran connaît : accueil et offre. Tout le reste est constaté par le serveur.
+    if (action === "etape") { const e = String(b.etape ?? ""); if (["accueil_commence", "offre_vue"].includes(e) && espace === u0.id) await mesurer(admin, app, e, u0.id); return { status: 200, body: { ok: true } }; }
+    if (espace === u0.id) { const j = (Date.now() - new Date(u0.at).getTime()) / 864e5; for (const n of [1, 7, 30]) if (j >= n && j < n + 60) await mesurer(admin, app, `retour_${n}`, u0.id); }
 
     if (action === "me") {
       // Données d'exemple encore présentes dans l'espace : l'application l'affiche (et propose de les vider) à l'administrateur
@@ -860,6 +1010,7 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       if (!key) throw new Err(400, "Le paiement n'est pas encore configuré");
       const retour = retourOk(String(b.retour ?? ""));
       if (!retour) throw new Err(400, "Adresse de retour invalide");
+      if (action !== "portail") await mesurer(admin, app, "paiement_ouvert", titulaire.id);
       let customer = titulaire.stripe_customer;
       if (!customer) {
         customer = (await stripe(key, "customers", { email: titulaire.email, name: titulaire.nom ?? "", "metadata[app]": slug, "metadata[compte]": titulaire.id })).id;
@@ -1120,7 +1271,7 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       // Quota inclus chaque mois selon la formule du créateur ; au-delà, sa propre clé d'IA (s'il l'a branchée)
       const cle = await cleCreateur(admin, app.id);
       if (!cle) await volumeCompris(admin, app, IA_FERMEE);
-      const ok = (await admin.rpc("saas_app_ia_compter", { p_app: app.id, p_user: u0.id, p_max_user: estDemo(u0.email) ? 5 : cle ? 500 : 40, p_max_app: cle ? 20000 : IA_JOUR_APP })).data;
+      const ok = (await admin.rpc("saas_app_ia_compter", { p_app: app.id, p_user: u0.id, p_max_user: estDemo(u0.email) ? 5 : enEssai(app, titulaire) ? ESSAI_IA : cle ? 500 : 40, p_max_app: cle ? 20000 : IA_JOUR_APP })).data;
       if (!ok) throw new Err(429, "Limite d'utilisation de l'assistant atteinte pour aujourd'hui, réessaie demain");
       const { ask, askJson } = await import("./core.ts");
       const { aiCtx } = await import("./ai-ctx.ts");
@@ -1192,6 +1343,8 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
     };
     if (action === "add") {
       const col = colOk(b.col);
+      // Même indicateur, même client, même mois : la saisie corrige la valeur au lieu d'en ajouter une seconde
+      if ((app.spec as any)?.metier?.mois) { const f = (app.spec as any).metier.familles.mesures; if (f?.col === col) { const { aRemplacer } = await import("./regles-metier.mjs"), x = propre(b.data), id = aRemplacer((app.spec as any).metier, col, x, ((await rows().eq("col", col).eq(`data->>${f.indicateur}`, String((x as any)[f.indicateur] ?? "")).limit(1000)).data ?? []) as any[]); if (id) { const { data } = await admin.from("saas_app_rows").update({ data: sansCalcul(x), maj: new Date().toISOString() }).eq("id", id).select("id, data, at, maj").single(); return { status: 200, body: ligne(data) }; } } }
       const { count } = await admin.from("saas_app_rows").select("id", { count: "exact", head: true }).eq("app_id", app.id).eq("espace_id", espace);
       if ((count ?? 0) >= LIM.rows) throw new Err(403, "Limite de données atteinte pour cet espace");
       await verifierQuota(admin, app, titulaire, espace, col);
@@ -1208,13 +1361,27 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
         donnees = { ...donnees, _pour: (cible as any).espace_id };
       }
       { const c = await unique(col, donnees); if (c) throw new Err(409, `Déjà pris : une autre fiche a les mêmes ${c.regle.champs.join(" et ")}.`); }
+      { const h = horsFormule(app, titulaire, col, donnees); if (h) throw new Err(403, h); }
+      { const m = await regleMetier(admin, app, espace, col, null, donnees); if (m.erreur) throw new Err(409, m.erreur); donnees = m.donnees; }
       const { data } = await admin.from("saas_app_rows").insert({ app_id: app.id, user_id: user.id, espace_id: espace, col, data: donnees }).select("id, data, at, maj, espace_id, user_id").single();
+      let cree: any = null;
+      if (data && (app.spec as any)?.metier) {
+        const annuler = async (m: string) => { await admin.from("saas_app_rows").delete().eq("id", (data as any).id); throw new Err(409, m); };
+        const m = await regleMetier(admin, app, espace, col, null, donnees, data as any); if (m.erreur) await annuler(m.erreur);
+        await appliquerValidation(admin, app, espace, col, donnees); // accord reçu au téléphone et noté par le professionnel : même effet que celui du client
+        cree = await convertirAffaire(admin, app, titulaire, user.id, espace, col, null, donnees); await suiteTravaux(admin, app, espace, user.id, col, null, data);
+        await appliquerEffet(admin, app, espace, col, donnees).catch((e) => annuler(e instanceof Err ? e.message : "Le stock n'a pas pu être mis à jour."));
+        Object.assign(data as any, await numeroUnique(admin, app, espace, col, data));
+      }
       // Deux enregistrements au même instant : la fiche la plus ancienne reste, l'autre est retirée et refusée
       if (data && (regles.uniques ?? []).some((x) => x.col === col)) { const r = (regles.uniques ?? []).find((x) => x.col === col)!; let q = rows().eq("col", col); for (const c of r.champs.slice(0, 4)) q = q.eq(`data->>${c}`, String((donnees as any)[c] ?? "")); const { data: L } = await q.limit(20);
         if (RG.perdantSimultane(regles, col, data as any, (L ?? []) as any)) { await admin.from("saas_app_rows").delete().eq("id", (data as any).id); throw new Err(409, `Déjà pris : une autre fiche vient d'être enregistrée avec les mêmes ${r.champs.join(" et ")}.`); } }
       if (data && ((app.spec as any)?.automatisations ?? []).length) (data as any).data = await autos("fiche_creee", col, data as any);
       if ((app as any).connexions?.liste?.length) { const { prevenir } = await import("./connexions.ts"); prevenir(admin, app as any, "fiche_creee", { id: data?.id, ...((data?.data as object) ?? {}) }, col); }
-      return { status: 200, body: partagee(col) ? (await auteurs([data]))[0] : parties(col) ? (await avecRecu([data]))[0] : ligne(data) };
+      // Première ligne à lui (les données d'exemple ne passent pas par ici) : il a quitté l'accueil
+      await mesurer(admin, app, "accueil_termine", espace);
+      if (col === colValeur(app)) await mesurer(admin, app, "premiere_valeur", espace);
+      return { status: 200, body: partagee(col) ? (await auteurs([data]))[0] : parties(col) ? (await avecRecu([data]))[0] : { ...ligne(data), ...(cree ? { _cree: cree } : {}) } };
     }
     if (action === "update") {
       const col = colOk(b.col);
@@ -1223,15 +1390,21 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       if (!cur || !RG.peutVoir(droitsDe(col), cur.data as any)) throw new Err(404, "Élément introuvable");
       { const c = await unique(col, { ...(cur.data as object), ...propre(b.data) }, cur.id); if (c) throw new Err(409, `Déjà pris : une autre fiche a les mêmes ${c.regle.champs.join(" et ")}.`); }
       const gp = gardePaye(cur.data, propre(b.data));
+      { const h = horsFormule(app, titulaire, col, gp.nouv as any, cur.data as any); if (h) throw new Err(403, h); }
+      { const m = await regleMetier(admin, app, espace, col, cur.data as any, { ...(cur.data as object), ...gp.nouv }, { id: cur.id }); if (m.erreur) throw new Err(409, m.erreur); gp.nouv = m.donnees; }
       const garde = { ...(parties(col) ? { _pour: (cur.data as any)?._pour } : {}), ...gp.garde };
       const { data } = await admin.from("saas_app_rows").update({ data: { ...sansCalcul(propre({ ...(cur.data as object), ...gp.nouv })), ...garde }, maj: new Date().toISOString() }).eq("id", cur.id).select("id, data, at, maj").single();
+      if (data) Object.assign(data as any, await numeroUnique(admin, app, espace, col, data));
+      const cree = data ? await convertirAffaire(admin, app, titulaire, user.id, espace, col, cur.data, (data as any).data) : null; if (data) await suiteTravaux(admin, app, espace, user.id, col, cur.data, data);
       if (data && ((app.spec as any)?.automatisations ?? []).length) (data as any).data = await autos("fiche_modifiee", col, data as any, cur.data as any);
       if ((app as any).connexions?.liste?.length) { const { prevenir } = await import("./connexions.ts"); prevenir(admin, app as any, "fiche_modifiee", { id: data?.id, ...((data?.data as object) ?? {}) }, col); }
-      return { status: 200, body: ligne(data) };
+      return { status: 200, body: { ...ligne(data), ...(cree ? { _cree: cree } : {}) } };
     }
     if (action === "remove") {
+      let effacee: any = null;
       { const f = droitsDe(colOk(b.col)); if (f) { const { data: cur } = await rows().eq("col", colOk(b.col)).eq("id", String(b.id)).maybeSingle(); if (!cur || !RG.peutVoir(f, (cur as any).data)) throw new Err(404, "Élément introuvable"); } }
-      await admin.from("saas_app_rows").delete().eq("app_id", app.id).eq("espace_id", espace).eq("col", colOk(b.col)).eq("id", String(b.id));
+      if ((app.spec as any)?.metier) { const { data: cur } = await rows().eq("col", colOk(b.col)).eq("id", String(b.id)).maybeSingle(), { refusSuppression } = await import("./metier-familles.mjs"), m = cur && (cur as any).data?._exemple !== true ? refusSuppression((app.spec as any).metier, colOk(b.col), (cur as any).data) : null; if (m) throw new Err(409, m); effacee = (cur as any)?.data; if (effacee && colOk(b.col) === (app.spec as any).metier.familles?.travaux?.postes.col) { const v = await regleMetier(admin, app, espace, colOk(b.col), effacee, effacee, { id: String(b.id) }); if (/devis/.test(v.erreur ?? "")) throw new Err(409, v.erreur!); } }
+      await admin.from("saas_app_rows").delete().eq("app_id", app.id).eq("espace_id", espace).eq("col", colOk(b.col)).eq("id", String(b.id)); if (effacee) await suiteTravaux(admin, app, espace, user.id, colOk(b.col), effacee, null);
       return { status: 200, body: { ok: true } };
     }
     throw new Err(404, "Action inconnue");
