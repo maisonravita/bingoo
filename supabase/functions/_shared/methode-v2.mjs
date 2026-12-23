@@ -65,7 +65,7 @@ export function prochaine(plan, spec) {
   if (!spec) return { faire: "fondations" };
   const restants = liste(spec.ecrans).filter((e) => !e.code), essais = plan?.essais ?? {};
   if (!restants.length) return { faire: "fini" };
-  const perdus = restants.filter((e) => (essais[e.id] ?? 0) >= 4);
+  const perdus = restants.filter((e) => (essais[e.id] ?? 0) >= 3);
   if (perdus.length) return { faire: "echec", ecrans: perdus.map((e) => e.id) };
   return { faire: "ecrans", ecrans: restants };
 }

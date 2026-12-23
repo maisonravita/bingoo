@@ -1,7 +1,7 @@
 # Une construction par le parcours d'un membre, sur une base vide ouverte puis effacée ici. scripts/preprod/construction.json : « repetition » (IA fausse, 0 €) ou « reel » (plafond absolu 1,50 €).
 name: Construction d'essai en préproduction
 on:
-  push: { branches: [qualite/mobile-et-porte-livraison], paths: [".github/workflows/construction-essai.yml", "scripts/preprod/construction.json", "scripts/preprod/membre.mjs", "scripts/preprod/redirection.mjs", "scripts/preprod/relais/**"] }
+  push: { branches: [qualite/mobile-et-porte-livraison], paths: [".github/workflows/construction-essai.yml", "scripts/preprod/construction.json", "scripts/preprod/reprise.json", "scripts/preprod/membre.mjs", "scripts/preprod/redirection.mjs", "scripts/preprod/relais/**"] }
 concurrency: { group: construction-essai, cancel-in-progress: false }
 permissions: { contents: read }
 jobs:

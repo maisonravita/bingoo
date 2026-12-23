@@ -7,6 +7,25 @@ export const COMPOSANTS = ["Accueil", "FicheRapide", "Barres", "Anneau", "Entonn
 const FOURNIS = new Set([...COMPOSANTS, "Icone", "Fragment"]);
 export const UI = new Set(["Page", "Card", "Stat", "Badge", "Button", "Input", "Textarea", "Select", "Modal", "Table", "Empty", "Loading", "Tabs", "Bar", "Ligne", "Donut", "Progress", "Calendrier", "Kanban", "Icone", "Creneaux", "Editeur", "Chat", "ConstructeurFormulaire", "Questionnaire", "Vitrine", "EditeurVitrine", "Toile", "Tableau", "Fiches", "Formulaire", "Chrono", "Liste", "Galerie", "Fil", "Anneau", "Classement", "Fichier", "BoutonPayer"]);
 const tous = (re, t) => [...t.matchAll(re)];
+/** Fin d'une balise ouvrante, en sautant ses attributs \${…} et ses textes. seule : la balise se ferme elle-même (/>). */
+function finBalise(c, i) {
+  let prof = 0, q = null;
+  for (; i < c.length; i++) {
+    const x = c[i];
+    if (q) { if (x === "\\") i++; else if (x === q) q = null; continue; }
+    if (x === '"' || x === "'") q = x; else if (x === "{") prof++; else if (x === "}") prof--;
+    else if (x === ">" && prof <= 0) return { fin: i + 1, seule: c[i - 1] === "/" };
+  }
+  return null;
+}
+// Une vue fiche (en-tête fermé seul) suivie d'une vue liste est correcte : l'ancienne règle la refusait et a fait perdre un SaaS entier (23 déc. 2026)
+function pageDansEntete(c) {
+  for (const m of tous(/<\$\{Entete\}/g, c)) {
+    const b = finBalise(c, m.index + m[0].length); if (!b || b.seule || /\bactions=/.test(c.slice(m.index, b.fin))) continue;
+    const f = c.indexOf("</${Entete}>", b.fin); if (f > 0 && /\$\{(?:Kpi|Carte|ui\.Card|ui\.Table|ui\.Kanban|Recherche)\}/.test(c.slice(b.fin, f))) return true;
+  }
+  return false;
+}
 export function controlerEcran(code, ecran, spec) {
   const c = String(code ?? ""), bloquant = [], finition = [];
   if (!/function\s+Ecran\s*\(/.test(c)) return { bloquant: ["Il manque function Ecran(props) { … }."], finition };
@@ -28,7 +47,7 @@ export function controlerEcran(code, ecran, spec) {
     if (/[^.\w]go\(/.test(c)) bloquant.push("Page publique : pas de go(), tout se passe sur la page.");
   } else if (!/\$\{Entete\}|\$\{ui\.Page\}/.test(c)) finition.push("Commence l'écran par Entete (titre, phrase, actions).");
   // Toute la page glissée dans l'en-tête, sans actions= : elle se tasserait dans la zone des boutons
-  { const m = /<\$\{Entete\}([^>]*(?:=>[^>]*)*)>([\s\S]*?)<\/\$\{Entete\}>/.exec(c); if (m && !/\bactions=/.test(m[0].slice(0, 900)) && /\$\{(?:Kpi|Carte|ui\.Card|ui\.Table|ui\.Kanban|Recherche)\}/.test(m[2])) bloquant.push("La page est à l'intérieur de Entete : ferme Entete après les boutons."); }
+  if (pageDansEntete(c)) finition.push("La page est à l'intérieur de Entete : ferme Entete après les boutons.");
   if (/\balert\s*\(/.test(c)) bloquant.push("Pas de alert : avertir().");
   if (/onClick=\$\{\(\)\s*=>\s*(?:\{\s*\}|null|undefined|void 0)\s*\}/.test(c)) bloquant.push("Un bouton ne fait rien : chaque bouton agit vraiment.");
   if (/\bemail\(\{[^}]*texte:[^}]*(?:,|:)\s*(?:\\n)+["'`]/.test(c)) bloquant.push("Un e-mail partirait vide : ouvre une fenêtre avec objet et message à relire avant l'envoi.");
@@ -45,4 +64,15 @@ export function controlerEcran(code, ecran, spec) {
   if (/bg-(?:red|green)-(?:500|600|700)/.test(c)) finition.push("Pas de gros boutons rouges ou verts : Bouton secondaire, et Pill pour les statuts.");
   if (!ecran?.public && c.length < 900) finition.push("Écran trop pauvre : état vide utile, actions et mise en forme attendus.");
   return { bloquant: [...new Set(bloquant)], finition: [...new Set(finition)] };
+}
+
+/** Défauts avec lesquels l'écran ne s'ouvrirait pas ou toucherait à ce qu'il ne doit pas. Les autres se corrigent après, par le robot : ils ne coûtent plus le SaaS. */
+export const estDur = (d) => /syntaxe|^Interdit|n'existe pas|Il manque function|déjà fourni|^Page publique|^Pas de alert|bientôt disponible/.test(d);
+/** Écran de secours, sans IA : la gestion complète (liste, recherche, ajout, modification, suppression) de chaque donnée dont l'écran est responsable. */
+export function codeSecours(role, spec) {
+  const cols = [...(role?.gere ?? []).map((n) => [n, false]), ...(role?.suit ?? []).map((n) => [n, true])], nom = (n) => (spec?.collections ?? []).find((c) => c.nom === n)?.label ?? n;
+  if (!cols.length) return null;
+  const vue = ([n, recu]) => "<${Gestion} col=\"" + n + "\"" + (recu ? " recu=${true}" : "") + "/>";
+  if (cols.length === 1) return "// Écran de secours composé par Bingoo, sans IA\nfunction Ecran() { return html`" + vue(cols[0]) + "`; }";
+  return "// Écran de secours composé par Bingoo, sans IA\nfunction Ecran() {\n  const [vue, setVue] = useState(" + JSON.stringify(cols[0][0]) + ");\n  return html`<div><div class=\"mb-5\"><${Onglets} valeur=${vue} onChange=${setVue} options=${" + JSON.stringify(cols.map(([n]) => [n, nom(n)])) + "}/></div>" + cols.map((c) => "${vue === " + JSON.stringify(c[0]) + " && html`" + vue(c) + "`}").join("") + "</div>`;\n}";
 }

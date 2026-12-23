@@ -23,7 +23,7 @@ import { codeAccueil, planAccueil } from "./accueil-metier.mjs";
 // @ts-ignore module JS partagé
 import { appliquer, candidats, choisir, emblemeDe, epurer, PRINCIPES_ECRANS, PRINCIPES_VITRINE } from "./direction-artistique.mjs";
 // @ts-ignore module JS partagé
-import { controlerEcran } from "./qualite-ecran.mjs";
+import { codeSecours, controlerEcran, estDur } from "./qualite-ecran.mjs";
 // @ts-ignore module JS partagé
 import { champJeton, manquesEcran, orphelines, repartir } from "./couverture.mjs";
 // @ts-ignore module JS partagé
@@ -225,7 +225,9 @@ ${p.intention ? `Intention : ${p.intention}\n` : ""}${p.gere?.length ? `CET ÉCR
 ${ref ? `\nÉCRAN DE RÉFÉRENCE (bibliothèque Bingoo) : garde son niveau de finition, sa composition et ses gestes ; adapte-les à CE produit, à ses données et à son vocabulaire. Ne garde aucun champ, aucun mot ni aucun écran qui n'existe pas ici.\n\`\`\`js\n${ref}\n\`\`\`` : ""}
 
 Réponds avec le code seul, dans un bloc \`\`\`js.`;
-  const messages: any[] = [{ role: "user", content: demande }];
+  // Un nouvel essai sait pourquoi le précédent a été refusé : sans cela, il payait la même erreur
+  const refus = plan.refus?.[e.id];
+  const messages: any[] = [{ role: "user", content: demande + (refus ? `\n\nUne première version a été refusée : ${refus} Évite cela.` : "") }];
   const ecrire = async (m: any[], max = 12000) => { const phase = max < 12000 ? "retouche" : plan.essais?.[e.id] ? "reprise" : "ecran", appel = (max_tokens: number) => pourProjet({ phase, cible: e.id }, () => iaMessages({ system: SYSTEME, messages: m, max_tokens }, echeance));
     // Fin de budget : une réponse plus courte réserve moins. Un écran fait 3 000 à 6 000 jetons, 7 500 suffisent presque toujours
     const r = await appel(max).catch((x) => { if (x?.message !== MSG_PLAFOND_PROJET || max < 12000) throw x; return appel(7500); });
@@ -246,7 +248,8 @@ Réponds avec le code seul, dans un bloc \`\`\`js.`;
     let r: unknown = null; try { r = JSON.parse(rep.slice(rep.indexOf("["), rep.lastIndexOf("]") + 1)); } catch { /* retouche illisible */ }
     const essai = retoucher(code, r);
     if (essai) { const q2 = controler(essai); if (q2.bloquant.length <= q.bloquant.length && q2.bloquant.length + q2.finition.length <= defauts.length) { code = essai; q = q2; } }
-    if (q.bloquant.length) throw new Error(q.bloquant.join(" ").slice(0, 300)); // réécrit au prochain essai, jamais enregistré cassé
+    // Réécrit une fois ; ensuite, un écran qui s'ouvre est gardé et le robot fait corriger le reste. Un écran qui ne s'ouvrirait pas n'est jamais enregistré.
+    if (q.bloquant.some(estDur) || (q.bloquant.length && !plan.essais?.[e.id])) throw new Error(q.bloquant.join(" ").slice(0, 300));
   }
   await appelerConstruire(wsId, "ecrire_ecran", { app_id: appId, ecran_id: e.id, code });
   return corrige;
@@ -317,7 +320,7 @@ export async function toursV2(jobId: string, wsId: string): Promise<{ fini?: boo
           // Plus de place pour cet appel : d'autres en cours peuvent rendre de leur réserve, l'écran leur est laissé ; seul en lice, on s'arrête
           if (estPlafond(x)) { file.unshift(e); if (enVol <= 1) stop = true; return; }
           if (estPause(x)) { pause = x; return; }
-          plan.essais = { ...(plan.essais ?? {}), [e.id]: (plan.essais?.[e.id] ?? 0) + 1 };
+          plan.essais = { ...(plan.essais ?? {}), [e.id]: (plan.essais?.[e.id] ?? 0) + 1 }; plan.refus = { ...(plan.refus ?? {}), [e.id]: String((x as Error)?.message ?? x).slice(0, 300) };
           noter({ outil: "ecrire_ecran", ecran: e.id, ok: false, ms: Date.now() - t0, erreur: String((x as Error)?.message ?? x).slice(0, 200) });
         } finally { enVol--; }
         await admin.from("build_v1_jobs").update({ etape: `Écriture des écrans (${faits}/${total})`, journal, plan, maj: new Date().toISOString() }).eq("id", jobId).eq("statut", "en_cours");
@@ -326,6 +329,11 @@ export async function toursV2(jobId: string, wsId: string): Promise<{ fini?: boo
     await Promise.all(Array.from({ length: EN_PARALLELE }, ouvrier));
     if (pause) return await enPause(pause);
     if (stop) return await auPlafond();
+    app = await lire(); suite = prochaine(plan, app.brouillon ?? app.spec);
+  }
+  // Un écran que l'IA n'a pas réussi ne fait plus perdre les autres : la gestion complète de ses données prend sa place, sans IA
+  if (suite.faire === "echec") {
+    for (const id of suite.ecrans) { const code = codeSecours(plan.ecrans?.[id], app.brouillon ?? app.spec); if (!code) continue; await appelerConstruire(wsId, "ecrire_ecran", { app_id: appId, ecran_id: id, code }); noter({ outil: "secours", ecran: id, ok: true, erreur: plan.refus?.[id] }); }
     app = await lire(); suite = prochaine(plan, app.brouillon ?? app.spec);
   }
   if (suite.faire === "fini") {
