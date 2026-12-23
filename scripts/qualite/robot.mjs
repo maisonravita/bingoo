@@ -267,7 +267,7 @@ export async function jouerParcours({ spec, navigateur, appHtml, contrat = null,
       };
       let large = false;
       // Ce qui porte le nom d'une fiche de cette donnée est ouvert en premier
-      const cherche = [...new Set(S.lignes(n, espace).sort((a, b) => valeurs.indexOf(a.data[champ]) - valeurs.indexOf(b.data[champ])).slice(0, 8).flatMap((l) => Object.values(l.data).filter((x) => typeof x === "string" && x.length > 4 && x.length < 60 && !/^\d|@/.test(x) && !valeurs.includes(x)).slice(0, 2)).map(plat))].slice(0, 12).concat( Object.values(crees).map((x) => plat(x.marque)));
+      const cherche = [...new Set(S.lignes(n, espace).sort((a, b) => valeurs.indexOf(a.data[champ]) - valeurs.indexOf(b.data[champ])).slice(0, 8).flatMap((l) => Object.entries(l.data).filter(([c]) => liste(def(n)?.champs).find((f) => f.nom === c)?.type !== "choix").sort(([a], [b]) => /^(nom|titre|objet|sujet)/.test(b) - /^(nom|titre|objet|sujet)/.test(a)).map(([, x]) => x).filter((x) => typeof x === "string" && x.length > 4 && x.length < 60 && !/^\d|@/.test(x) && !valeurs.includes(x)).slice(0, 2)).map(plat))].slice(0, 12).concat( Object.values(crees).map((x) => plat(x.marque)));
       for (const id of createurs(n, p.ecran)) {
         if (Date.now() > fin || ok) break; const code = prives.find((e) => e.id === id).code, compl = liste(spec.complements?.[id]).some((x) => x.col === n);
         if (id !== p.ecran && !compl && !usages(code).lit.has(n)) continue;

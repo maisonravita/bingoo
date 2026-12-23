@@ -1200,8 +1200,10 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
     // (données, contrôle trop strict) et chaque essai coûte ; il est signalé à l'équipe comme les autres écrans non réparés
     const cle = (x: unknown) => String(x ?? "").replace(/\s+/g, " ").slice(0, 160);
     const dernieres: Record<string, string> = { ...(avant.dernieres ?? {}) };
+    // Même chose pour un écran assemblé par Bingoo : son code tient en une ligne, l'IA n'a rien à y corriger et chaque essai coûterait
+    const duKit = (id: string) => { const e = ecrans.find((x) => x.id === id) as any; return !!e?.modele || /^\/\/ (?:Écran|Accueil|Espace privé) composé par Bingoo/.test(e?.code ?? ""); };
     const bloque = (r: any) => (essais[r.id] ?? 0) >= 1 && dernieres[r.id] === cle(r.erreur);
-    const reparable = (r: any) => !ecrans.find((e) => e.id === r.id)?.modele && (essais[r.id] ?? 0) < ESSAIS && !bloque(r);
+    const reparable = (r: any) => !duKit(r.id) && (essais[r.id] ?? 0) < ESSAIS && !bloque(r);
     for (const r of ko) if (bloque(r)) console.log("même panne après réécriture, on arrête", app.id, r.id);
     const aReparer = (boucle || filet) && !budgetAtteint ? ko.filter(reparable).slice(0, 6) : [];
     for (const r of aReparer) essais[r.id] = (essais[r.id] ?? 0) + 1;
@@ -1227,7 +1229,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
     const couvertureComplete = ids.size > 0 && new Set(resultats.map((r: any) => r.id)).size === ids.size;
     const fini = boucle && couvertureComplete && !aReparer.length && !enRep.length && !reparerPage;
     // Écrans de modèles faits main en échec : ni l'IA ni le membre ne peuvent les réparer, l'équipe s'en charge (alerte admin, sous 24 h)
-    const parEquipe = (r: any) => !!ecrans.find((e) => e.id === r.id)?.modele;
+    const parEquipe = (r: any) => duKit(r.id);
     // Robot de l'atelier : une modification qui casse un écran qui marchait est annulée toute seule, et rendue au membre
     const atelier = fini ? (avant.atelier ?? null) : null;
     let retour = false;
