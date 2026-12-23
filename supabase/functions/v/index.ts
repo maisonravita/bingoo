@@ -336,7 +336,7 @@ Deno.serve(wrap(async (req) => {
   if (name === "conception-v1") {
     // Pro / Build : Bingoo! tranche la conception du SaaS avant que le membre parle à son IA
     const { ws } = await requireMember(req, b.workspace_id);
-    const { conceptionV1 } = await import("../_shared/conception-v1.ts");
+    const { conceptionLue, conceptionV1 } = await import("../_shared/conception-v1.ts");
     // L'offre écrite par le membre (ce qu'il vend, à qui, à quel prix) : enregistrée dans son parcours, suivie à la construction
     if (typeof b.offre === "string") {
       const offre = b.offre.replace(/\s+/g, " ").trim().slice(0, 1500);
@@ -345,20 +345,12 @@ Deno.serve(wrap(async (req) => {
       if (error) throw new HttpError(503, "Ton offre n'a pas pu être enregistrée. Réessaie.");
       return json({ offre });
     }
-    const res = await conceptionV1(ws, b.refaire === true);
-    // Bingoo Build : après le paiement, la construction démarre seule dès que la conception (faite sur l'analyse page par page) est prête.
-    // Une seule fois : jamais si le membre a déjà un SaaS ou une construction (même arrêtée), ni quand il redemande une conception.
-    if (res.conception && res.conception.source === "ia" && regimeV1(ws) === "build" && b.refaire !== true) {
-      const [{ count: apps }, { count: jobs }] = await Promise.all([
-        admin.from("saas_apps").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).not("statut", "in", "(remplace,retire)"),
-        admin.from("build_v1_jobs").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id),
-      ]);
-      if (!apps && !jobs) {
-        try { const { lancerBuild } = await import("../_shared/build-v1.ts"); const job = await lancerBuild(ws, { dossier_id: res.dossier_id }); return json({ ...res, build_auto: job.id }); }
-        catch (e) { console.warn("construction automatique :", (e as Error)?.message); }
-      }
+    if (b.refaire === true) return json(await conceptionV1(ws, true)); // bouton « Proposer une autre conception »
+    if (b.lancer === true && regimeV1(ws) === "build") { // bouton « Lancer » : la suite (conception, construction) avance sur le serveur
+      const { relancerAuto } = await import("../_shared/auto-v1.ts"); await relancerAuto(ws);
+      const { data: frais } = await admin.from("workspaces").select("*").eq("id", ws.id).single(); return json(await conceptionLue(frais as any));
     }
-    return json(res);
+    return json(await conceptionLue(ws));
   }
   if (name === "onboarding-mini") {
     const { ws } = await requireMember(req,b.workspace_id);

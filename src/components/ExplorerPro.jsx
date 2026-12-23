@@ -181,7 +181,6 @@ export default function ExplorerPro({ ws, userId, draft: initial, onCreate }) {
   const [page, setPage] = useState(0), [res, setRes] = useState(null), [count, setCount] = useState(null), [categories, setCategories] = useState([]);
   const [pubs, setPubs] = useState(null), [pubsCat, setPubsCat] = useState(""), [pubsPage, setPubsPage] = useState(0);
   const [tendances, setTendances] = useState(null), [fiche, setFiche] = useState(null), [busy, setBusy] = useState(false), [erreur, setErreur] = useState("");
-  const traductionEnPause = useRef(false);
   const cle = "bingoo-explorer-pro-favoris:" + userId + ":" + ws.id;
   const [favoris, setFavoris] = useState(() => { try { const v = JSON.parse(localStorage.getItem(cle) || "[]"); return Array.isArray(v) ? v.filter((x) => x && typeof x.domaine === "string").slice(0, 60) : []; } catch { return []; } });
   useEffect(() => {
@@ -193,12 +192,6 @@ export default function ExplorerPro({ ws, userId, draft: initial, onCreate }) {
       if (!a) return;
       if (error) { setRes({ erreur: error.message || "Catalogue indisponible." }); return; }
       setRes(data);
-      // Fiches en anglais : traduites à l'affichage, une fois pour tous. Sans réponse, le texte d'origine reste (et on ne redemande pas).
-      const anglais = traductionEnPause.current ? [] : (data?.cartes ?? []).filter((c) => c.verifie === false && estAnglais(c.fait)).map((c) => c.domaine);
-      if (anglais.length) fn("v/fiches-fr-v1", { workspace_id: ws.id, domaines: anglais }).then((r) => {
-        if (r?.pause) traductionEnPause.current = true;
-        if (a && r?.fiches) setRes((x) => x?.cartes ? { ...x, cartes: x.cartes.map((c) => r.fiches[c.domaine] ? { ...c, fait: r.fiches[c.domaine] } : c) } : x);
-      }, () => { traductionEnPause.current = true; });
       // Compteur d'en-tête : ce que l'abonné peut réellement parcourir (le chiffre public compte aussi les fiches non vérifiées masquées)
       if (!Object.values(filtres).some(Boolean) && Number.isFinite(Number(data?.total))) setCount(Number(data.total));
       if (Array.isArray(data?.categories) && data.categories.length) setCategories(data.categories);

@@ -3,7 +3,7 @@
 // Aucun crédit IA, aucun e-mail, aucune donnée réelle. Un doute compte comme un échec : ce qui n'est pas prouvé n'est pas livré.
 import { serveurMemoire } from "./serveur-memoire.mjs";
 import { champJeton, usages } from "../../supabase/functions/_shared/couverture.mjs";
-import { contratParcours, relations, verdict } from "../../supabase/functions/_shared/parcours.mjs";
+import { contratParcours, natureEchec, relations, verdict } from "../../supabase/functions/_shared/parcours.mjs";
 const liste = (x) => Array.isArray(x) ? x : [], attendre = (ms) => new Promise((r) => setTimeout(r, ms));
 const ORIGINE = "https://saas.test/", API = "https://serveur.test/api";
 
@@ -97,7 +97,7 @@ export async function jouerParcours({ spec, navigateur, appHtml, contrat = null,
   const cols = liste(spec.collections), def = (n) => cols.find((c) => c.nom === n), plat = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const motsDe = (n) => [...new Set((n.replace(/_/g, " ") + " " + (def(n)?.label ?? "")).split(/\s+/).map((m) => plat(m).replace(/(aux|x|s)$/, "")).filter((m) => m.length > 3))];
   const prives = liste(spec.ecrans).filter((e) => !e.public && e.code);
-  const noter = (p, ok, erreur = null, preuve = null, ms = 0) => { res.push({ id: p.id, ok, ...(erreur ? { erreur } : {}), ...(preuve ? { preuve } : {}), ms }); voir?.(p, ok, erreur, preuve, ms); };
+  const noter = (p, ok, erreur = null, preuve = null, ms = 0, nature = null) => { res.push({ id: p.id, ok, ...(nature ? { nature } : {}), ...(erreur ? { erreur } : {}), ...(preuve ? { preuve } : {}), ms }); voir?.(p, ok, erreur, preuve, ms); };
 
   const ouvrirPage = async (boot, vue = { width: 1366, height: 900 }) => {
     const ctx = await navigateur.newContext({ viewport: vue, locale: "fr-FR" }), p = await ctx.newPage(); p.setDefaultTimeout(4000);
@@ -145,6 +145,9 @@ export async function jouerParcours({ spec, navigateur, appHtml, contrat = null,
   const moi = (await S.appeler("me", {}, token)).body, espace = moi.espace, page = await ouvrirPage({ token });
   const liensPour = (n) => relations(def(n), cols).filter((r) => crees[r.vers]).map((r) => ({ mots: [plat(r.champ).replace(/_(id|nom|ref)$/, "")], valeur: crees[r.vers].marque, id: crees[r.vers].id })).concat(Object.entries(crees).map(([k, x]) => ({ mots: ["\u0000" + k], valeur: x.marque })));
 
+  // L'écran fait comme si c'était enregistré (formulaire refermé, « Merci ») alors que rien n'est parti : jamais une limite du robot
+  let muet = false; const champs = (p) => p.evaluate(() => [...(window.__R.dialogue() ?? document.querySelector("main") ?? document.body).querySelectorAll("input,textarea,select")].filter((x) => x.offsetParent).length + (window.__R.dialogue() ? 1000 : 0));
+  const MERCI = /\bmerci\b|bien (été )?(envoyé|reçu|enregistré)|(demande|inscription|réservation|commande|réponse)s? (envoyée|reçue|enregistrée)/gi, mercis = async (p) => ((await p.R("texte")).match(MERCI) ?? []).length;
   /** Remplit et valide ce qui est ouvert. → vrai si « n » a reçu une ligne. */
   const soumettre = async (n, marque) => {
     const f = await page.R("remplir", marque, liensPour(n), false); let k = repere();
@@ -152,7 +155,7 @@ export async function jouerParcours({ spec, navigateur, appHtml, contrat = null,
     for (const tout of [false, true]) {
       if (tout) await page.R("remplir", marque, liensPour(n), true);
       const v = await page.R("marquer", "valider"); if (!v.length) return false;
-      for (let i = 0; i < Math.min(2, v.length); i++) { await cliquer(page, i); await attendre(150); const a = depuis(k, "add"); for (const x of a.filter((x) => x.status === 200)) retenir(x, marque); if (a.some((x) => x.corps.col === n && x.status === 200)) return true; if (a.length) return false; if (!(await page.R("marquer", "valider")).length) return false; }
+      for (let i = 0; i < Math.min(2, v.length); i++) { const c0 = await champs(page), k1 = S.journal.length; await cliquer(page, i); await attendre(150); if (f.n && c0 >= 1000 && await champs(page) < 1000 && S.journal.length === k1) muet = true; const a = depuis(k, "add"); for (const x of a.filter((x) => x.status === 200)) retenir(x, marque); if (a.some((x) => x.corps.col === n && x.status === 200)) return true; if (a.length) return false; if (!(await page.R("marquer", "valider")).length) return false; }
       if (!f.n) return false;
     }
     return false;
@@ -269,12 +272,12 @@ export async function jouerParcours({ spec, navigateur, appHtml, contrat = null,
         const v = await ouvrirPage({ page: { id: pub.id, espace, ...(jeton ? { jeton } : {}) } }, { width: 390, height: 844 }), deja = new Set(), codes = jeton || miens[0] ? [{ code: true, mots: ["\u0000"], valeur: jeton ?? miens[0].data[chJ] }] : []; let avant = [];
         try {
           // Un geste à la fois, comme un visiteur : remplir ce qui est visible, puis le bouton le plus prometteur (envoyer > continuer > un choix nouveau)
-          const fois = new Map(), note = (t) => { const x = plat(t), n = fois.get(t) ?? 0; return (/envoy|confirm|command|reserv|postul|valid|demand|recevoir|contact|termin|inscri|payer|retrouver|obtenir|calcul/.test(x) ? 30 : /continu|suivant|panier|etape/.test(x) ? 24 : /ajout|choisir|voir|\+/.test(x) ? 14 : 8) + (avant.includes(t) ? 0 : 9) - n * (/continu|suivant/.test(x) ? 3 : 13); };
+          const fois = new Map(), m0 = await mercis(v), note = (t) => { const x = plat(t), n = fois.get(t) ?? 0; return (/envoy|confirm|command|reserv|postul|valid|demand|recevoir|contact|termin|inscri|payer|retrouver|obtenir|calcul/.test(x) ? 30 : /continu|suivant|panier|etape/.test(x) ? 24 : /ajout|choisir|voir|\+/.test(x) ? 14 : 8) + (avant.includes(t) ? 0 : 9) - n * (/continu|suivant/.test(x) ? 3 : 13); };
           for (let tour = 0; tour < 26 && !ok; tour++) {
             await v.R("remplir", marque, codes, tour % 3 === 2);
             const c = await v.R("marquer", "visiteur"); if (!c.length) break;
             const i = c.map((t, i) => [note(t), i]).sort((x, y) => y[0] - x[0] || x[1] - y[1])[0]; if (i[0] < -8) break;
-            fois.set(c[i[1]], (fois.get(c[i[1]]) ?? 0) + 1); avant = c; await cliquer(v, i[1]); await attendre(80); ok = depuis(k, "public-add").find((x) => x.status === 200);
+            fois.set(c[i[1]], (fois.get(c[i[1]]) ?? 0) + 1); avant = c; await cliquer(v, i[1]); await attendre(80); ok = depuis(k, "public-add").find((x) => x.status === 200); if (!ok && await mercis(v) > m0) { muet = true; break; }
           }
         } finally { await v.fermer(); }
         if (ok) break;
@@ -332,15 +335,23 @@ export async function jouerParcours({ spec, navigateur, appHtml, contrat = null,
     },
   };
   const depart = JSON.stringify(S.base.tables.saas_app_rows ?? []);
+  // Raté : vraie panne, ou geste que le robot n'a pas su faire ? Le même enregistrement est demandé directement au serveur.
+  const nature = async (p, erreur, j0, e0) => {
+    const n = p.collection, u = (e) => usages(e.code), pub = spec.ecrans.find((e) => e.id === p.page), journal = S.journal.slice(j0);
+    const dansLeCode = p.type === "recevoir" ? !!pub && u(pub).cree.has(n) : p.type === "lien" ? prives.some((e) => /lienPublic\(/.test(e.code) && u(e).lit.has(n)) : prives.some((e) => p.type === "creer" ? u(e).cree.has(n) : u(e).modifie.has(n));
+    let serveurAccepte = false; const l = S.lignes(n, espace)[0];
+    if (l) { const x = p.type === "creer" ? await S.appeler("add", { col: n, data: l.data }, token) : p.type === "recevoir" ? await S.appeler("public-add", { page: p.page, espace, col: n, data: l.data }) : await S.appeler("update", { col: n, id: l.id, data: l.data }, token); serveurAccepte = x.status === 200; }
+    return natureEchec({ type: p.type, erreur, dansLeCode, serveurAccepte, refus: muet || journal.some((x) => x.status >= 400), erreurPage: erreursJs.length > e0 });
+  };
   const ordre = ["regler", "changer", "creer", "recevoir", "lien", "email", "isolation", "permissions"];
   for (const type of ordre) for (const p of C.filter((x) => x.type === type)) {
-    const t = Date.now(), e0 = erreursJs.length; let r; await page.recharger({ token }).catch(() => {}); try { r = await jouer[type](p); } catch (e) { r = [false, "Parcours interrompu : " + String(e?.message ?? e).split("\n")[0].slice(0, 140)]; await page.recharger({ token }).catch(() => {}); }
+    const t = Date.now(), e0 = erreursJs.length, j0 = repere(); muet = false; let r; await page.recharger({ token }).catch(() => {}); try { r = await jouer[type](p); } catch (e) { r = [false, "Parcours interrompu : " + String(e?.message ?? e).split("\n")[0].slice(0, 140)]; await page.recharger({ token }).catch(() => {}); }
     if (r[0] && erreursJs.length > e0) r = [false, "Une erreur survient pendant ce parcours : " + erreursJs[e0]];
     // null : le robot n'a pas pu conclure. Sur un parcours essentiel, un doute bloque ; l'e-mail non déclenché est signalé sans bloquer.
-    if (r[0] === null) { p.essentiel = false; noter(p, null, r[1], null, Date.now() - t); } else noter(p, r[0], r[0] ? null : r[1], r[0] ? r[1] : null, Date.now() - t);
-    if (r[2]) res.push({ id: r[2], ok: false });
+    if (r[0] === null) { p.essentiel = false; noter(p, null, r[1], null, Date.now() - t); } else noter(p, r[0], r[0] ? null : r[1], r[0] ? r[1] : null, Date.now() - t, r[0] ? null : await nature(p, r[1], j0, e0));
+    if (r[2]) res.push({ id: r[2], ok: false, nature: res.at(-1).nature });
   }
-  for (const p of C.filter((x) => x.type === "metier")) { const rates = p.suite.filter((id) => res.find((r) => r.id === id)?.ok !== true); noter(p, !rates.length, rates.length ? "Étape(s) en échec : " + rates.map((id) => C.find((x) => x.id === id)?.titre ?? id).join(", ") : null, rates.length ? null : `${p.suite.length} étape(s) enchaînées avec succès`); }
+  for (const p of C.filter((x) => x.type === "metier")) { const rates = p.suite.filter((id) => res.find((r) => r.id === id)?.ok !== true); noter(p, !rates.length, rates.length ? "Étape(s) en échec : " + rates.map((id) => C.find((x) => x.id === id)?.titre ?? id).join(", ") : null, rates.length ? null : `${p.suite.length} étape(s) enchaînées avec succès`, 0, rates.length ? (rates.every((id) => res.find((r) => r.id === id)?.nature === "limite") ? "limite" : "defaillance") : null); }
   await page.fermer();
   return { contrat: C, resultats: res, verdict: verdict(C, res, version), ms: Date.now() - t0, erreursJs: [...new Set(erreursJs)], ia: (globalThis.__DEHORS ?? []).filter((x) => /core/.test(x)).length };
 }

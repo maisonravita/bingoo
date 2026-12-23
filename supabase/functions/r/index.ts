@@ -1131,7 +1131,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
           await admin.from("saas_apps").update({ spec: neuf, version: (app.version ?? 1) + 1, maj: new Date().toISOString() }).eq("id", app.id);
           app.version = (app.version ?? 1) + 1; Object.assign(spec, neuf);
         }
-        parcours = { ...P.verdict(contrat, q.resultats, app.version), liste: q.resultats.map((r: any) => ({ id: r.id, titre: contrat.find((p: any) => p.id === r.id)?.titre ?? r.id, ok: r.ok, note: String(r.preuve ?? r.erreur ?? "").slice(0, 200) })).slice(0, 60), corrige: q.corrige ?? [], promesses_retirees: net.retires.slice(0, 12) };
+        parcours = { ...P.verdict(contrat, q.resultats, app.version), liste: q.resultats.map((r: any) => ({ id: r.id, titre: contrat.find((p: any) => p.id === r.id)?.titre ?? r.id, ok: r.ok, ...(r.nature ? { nature: r.nature } : {}), note: String(r.preuve ?? r.erreur ?? "").slice(0, 200) })).slice(0, 60), corrige: q.corrige ?? [], promesses_retirees: net.retires.slice(0, 12) };
         // Un parcours raté devient un défaut de son écran : la boucle de correction existante s'en occupe, dans son budget
         b.resultats = (Array.isArray(b.resultats) ? b.resultats : []).map((r: any) => { const l = parcours.echecs.filter((e: any) => e.ecran === r.id && !/^metier:/.test(e.id)); return l.length ? { ...r, ok: false, erreur: [r.ok ? "" : r.erreur, ...l.map((e: any) => `Parcours « ${e.titre} » : ${e.erreur}`)].filter(Boolean).join(" ").slice(0, 700) } : r; });
       } else parcours = Number(avant.parcours?.version) === Number(app.version) ? avant.parcours : { version: app.version, ok: false, total: spec.parcours.length, reussis: 0, echecs: [{ id: "robot", titre: "Parcours non joués", ecran: null, erreur: "Le robot n'a pas pu jouer les parcours." }], liste: [] };
@@ -1149,6 +1149,13 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       return id ? { id, ok: false, erreur: `Page publique : ${genre}${detail ? ` — ${detail}` : ""}` } : null;
     }).filter(Boolean));
     resultats = [...resultats, ...visuels];
+    // Défaut purement visuel sur un SaaS à parcours : signalé au créateur, il ne bloque pas et ne coûte pas une réécriture par l'IA
+    let esthetiques: { id: string; erreur: string }[] = [];
+    if (spec.parcours?.length) {
+      const { esthetique } = await import("../_shared/parcours.mjs");
+      esthetiques = resultats.filter((r: any) => !r.ok && esthetique(r.erreur)).map((r: any) => ({ id: r.id, erreur: r.erreur })).slice(0, 20);
+      resultats = resultats.map((r: any) => !r.ok && esthetique(r.erreur) ? { ...r, ok: true, erreur: null } : r);
+    }
     // Page sur mesure d'un site : ses défauts d'affichage (chevauchement, débordement) ne viennent pas de l'écran testé
     // (souvent un écran fait main) mais de la page écrite par le moteur : c'est elle qui est corrigée, par le moteur de pages
     let defautPage = "";
@@ -1238,7 +1245,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       if (parcours && !parcours.ok) {
         noter(`Livraison retenue : ${parcours.echecs.length} parcours essentiel${parcours.echecs.length > 1 ? "s" : ""} en échec (${parcours.echecs.slice(0, 4).map((e: any) => e.titre).join(", ")}). L'équipe Bingoo! est prévenue.`, "reste");
         await admin.from("admin_alertes").insert({ workspace_id: ws.id, app_id: app.id, ecran: "parcours", texte: `${spec.nom ?? "SaaS"} : livraison retenue. ${parcours.echecs.map((e: any) => e.titre + " : " + e.erreur).join(" ; ")}`.slice(0, 900) }).then(() => null, () => null);
-      } else if (parcours) noter(`${parcours.reussis} parcours sur ${parcours.total} joués de bout en bout : tout ce que tes clients viennent faire fonctionne.`, "ok");
+      } else if (parcours) noter(`${parcours.reussis} parcours sur ${parcours.total} joués de bout en bout${parcours.limites?.length ? `. À essayer toi-même, le robot n'a pas su les jouer : ${parcours.limites.map((e: any) => e.titre).join(", ")}.` : " : tout ce que tes clients viennent faire fonctionne."}`, "ok");
       mesure.fin = new Date().toISOString(); mesure.ok = !restants.length && parcours?.ok !== false;
       // Le membre a pu fermer la page : un e-mail lui dit que c'est fini (une seule fois par construction)
       try {
@@ -1264,7 +1271,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       // Version remise : ses écrans en souci sont ceux d'avant la modification, pas ceux que la modification avait cassés
       ...(retour ? { reste_force: atelier.reste_avant ?? [] } : {}),
       en_reparation: [...enRep, ...aReparer.map((r: any) => r.id), ...(reparerPage ? ["__page"] : [])], repare: aReparer.map((r: any) => r.id),
-      ...(parcours ? { parcours } : {}),
+      ...(parcours ? { parcours, esthetiques } : {}),
       phase: boucle ? (fini ? "fini" : "en_cours") : (avant.phase ?? "fini"), ok: parcours?.ok !== false && ids.size > 0 && new Set(resultats.map((r: any) => r.id)).size === ids.size && resultats.every((r: any) => r.ok), reste: fini ? restants.map((r: any) => r.id) : (avant.reste ?? []).filter((id: string) => !resultats.some((r: any) => r.id === id && r.ok)) };
     if ((verif as any).reste_force) { (verif as any).reste = (verif as any).reste_force; (verif as any).ok = !(verif as any).reste.length; delete (verif as any).reste_force; }
     await admin.from("saas_apps").update({ verif }).eq("id", app.id);

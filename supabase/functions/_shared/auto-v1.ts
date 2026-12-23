@@ -160,3 +160,11 @@ export async function demanderAuto(wsId: string) {
   const profil = { ...p, onboarding_v1: { ...(p.onboarding_v1 ?? {}), auto: { demande: new Date().toISOString(), etat: "attente" } } };
   await admin.from("workspaces").update({ profile: profil }).eq("id", wsId);
 }
+
+/** Bouton « Lancer » du membre : le lancement automatique reprend là où il en est (analyse et conception déjà payées gardées). */
+export async function relancerAuto(ws: Workspace) {
+  const p = (ws.profile ?? {}) as any, etat = p.onboarding_v1?.auto;
+  if (etat?.demande && !["fini", "erreur", "stop", "hors_offre", "projet_a_choisir"].includes(String(etat.etat ?? ""))) return;
+  const { error } = await admin.from("workspaces").update({ profile: { ...p, onboarding_v1: { ...(p.onboarding_v1 ?? {}), auto: { demande: new Date().toISOString(), etat: "attente" } } } }).eq("id", ws.id);
+  if (error) throw error;
+}

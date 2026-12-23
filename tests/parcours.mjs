@@ -33,3 +33,14 @@ assert.equal((await S.appeler("public-list", { page: "pub_avis", espace: e, col:
 // Le verrou est posé côté serveur, et la nouvelle méthode reste réservée au compte d'essai tant qu'elle n'est pas prouvée
 assert.match(fs.readFileSync("supabase/functions/v/index.ts", "utf8"), /refusDeLivraison\(app\)/); assert.match(fs.readFileSync("scripts/verif-apps.mjs", "utf8"), /jouerContrat\(a\)/);
 console.log("parcours : ok");
+
+// 23 déc. 2026 : vraie panne, limite du robot, défaut esthétique
+import { esthetique, natureEchec } from "../supabase/functions/_shared/parcours.mjs";
+const cas = { type: "creer", erreur: "Personne ne peut créer « Sessions » : aucun bouton ni formulaire ne l'enregistre, sur aucun écran.", dansLeCode: true, serveurAccepte: true, refus: false, erreurPage: false };
+assert.equal(natureEchec(cas), "limite");
+for (const x of [{ dansLeCode: false }, { serveurAccepte: false }, { refus: true }, { erreurPage: true }, { type: "isolation" }, { type: "permissions" }, { erreur: "« Sessions » est enregistré, mais introuvable à l'écran après rechargement de la page." }, { erreur: "Le lien d'un client montre les fiches d'un autre." }]) assert.equal(natureEchec({ ...cas, ...x }), "defaillance", JSON.stringify(x));
+{ const avec = (ids, nature) => verdict(c, c.map((p) => ({ id: p.id, ok: !ids.includes(p.id), ...(ids.includes(p.id) ? { nature } : {}) })), 3), un = c.find((p) => p.essentiel && p.type === "creer").id;
+  const l = avec([un], "limite"); assert.equal(l.ok, true); assert.equal(l.limites.length, 1, "jamais caché"); assert.equal(refusDeLivraison(app({ parcours: l })), null);
+  assert.equal(avec([un], "defaillance").ok, false); assert.equal(avec(c.map((p) => p.id), "limite").ok, false, "trop de doutes : la livraison reste fermée"); }
+assert.equal(esthetique("Finition : contraste trop faible."), true); assert.equal(esthetique("Page publique : contraste insuffisant — Titre"), true); assert.equal(esthetique("Finition : petit ; Téléphone : L'écran est presque vide"), false); assert.equal(esthetique("Un clic provoque une erreur : x"), false); assert.equal(esthetique(null), false);
+console.log("nature des défauts : ok");

@@ -2,7 +2,7 @@
 // d'écrans professionnels de la bibliothèque, contrôle avant enregistrement. Mesuré avant : 17 appels à la suite, 1,49 €, 9 min.
 // Les corrections, les imports et « l'offre du membre » gardent la méthode conversationnelle (build-v1.ts).
 // deno-lint-ignore-file no-explicit-any
-import { admin, iaMessages } from "./core.ts";
+import { admin, garderRefus, iaMessages, MSG_BUDGET_PROJET } from "./core.ts";
 import { HttpError } from "./http.ts";
 import { appelerConstruire } from "./mcp-construire.ts";
 import { DOC, DOC_PUBLIC, ICONES } from "./app-build.ts";
@@ -82,12 +82,12 @@ const OUTIL_VITRINE = { name: "poser_la_direction", description: "Direction arti
   faq: { type: "array", items: { type: "object", properties: { q: { type: "string" }, r: { type: "string" } } } } }, required: ["direction", "couleur", "slogan", "sections", "atouts", "faq"] } };
 
 // Sonnet 5.5 refuse qu'on impose un outil (erreur 400) : la consigne le demande, et une réponse sans outil est rejetée ici
-async function parOutil(outil: any, consigneBase: string, contenu: string, echeance: number, max_tokens: number) {
+async function parOutil(wsId: string, outil: any, consigneBase: string, contenu: string, echeance: number, max_tokens: number) {
   const system = `${consigneBase}\nTu réponds uniquement en appelant l'outil ${outil.name}, une seule fois, avec tous ses champs remplis. Aucun texte autour.`;
   const r = await iaMessages({ system, tools: [outil], messages: [{ role: "user", content: contenu }], max_tokens }, echeance);
   const x = (r.content ?? []).find((b: any) => b.type === "tool_use")?.input;
-  if (x && (outil.input_schema.required as string[]).some((k) => x[k] == null)) throw new Error("Réponse incomplète : " + outil.name);
-  if (!x || r.stop_reason === "max_tokens" || r.coupe) throw new Error("Réponse coupée : " + outil.name);
+  const refus = x && (outil.input_schema.required as string[]).some((k) => x[k] == null) ? "Réponse incomplète : " + outil.name : !x || r.stop_reason === "max_tokens" || r.coupe ? "Réponse coupée : " + outil.name : null;
+  if (refus) { await garderRefus(wsId, outil.name, refus, x ?? r.content); throw new Error(refus); }
   return x;
 }
 const texteDe = (r: any) => (r.content ?? []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("");
@@ -110,7 +110,7 @@ async function fondations(job: any, wsId: string, c: any, nom: string, domaine: 
     return garde[k];
   };
   const fins = await Promise.allSettled([
-    moitie("archi", () => parOutil(OUTIL_ARCHI, "Tu es l'architecte produit de Bingoo. Tu complètes une conception validée, sans la changer.",
+    moitie("archi", () => parOutil(wsId, OUTIL_ARCHI, "Tu es l'architecte produit de Bingoo. Tu complètes une conception validée, sans la changer.",
       `Conception validée : ${produit}
 
 Bibliothèque d'écrans professionnels de Bingoo :
@@ -124,7 +124,7 @@ Rends :
 - collections : SEULEMENT ce qui manque pour que chaque écran marche vraiment (collection entière, ou champs à ajouter à une collection existante). Tableau vide si rien ne manque. Une réservation a debut (date-heure, type texte), duree (nombre) et statut (choix).
 - parcours : un par fonction clé, dans l'ordre où l'utilisateur agit. creer = ajouter une ligne, changer = faire avancer son statut, recevoir = un visiteur l'envoie depuis une page publique, partager = lien privé vers une page publique. Un robot les jouera avant la livraison : une fonction sans parcours ne sera pas vendue.
 - demo : 10 à 14 lignes pour la collection affichée par l'écran principal (assez pour que le premier élément ouvert soit bien rempli, chaque étape occupée), 5 à 7 pour les autres, noms français, dates autour du ${new Date().toISOString().slice(0, 10)} (passé et à venir), chaque statut représenté, montants plausibles, mêmes noms d'une collection à l'autre. Pour relier deux collections, mets ref: "x1" sur la ligne visée et "x1" dans le champ qui la désigne.`, echeance, 13000)),
-    moitie("vitrine", () => parOutil(OUTIL_VITRINE, "Tu es le directeur artistique et le rédacteur de Bingoo. Chaque SaaS doit avoir sa personnalité, sans ressembler aux autres.",
+    moitie("vitrine", () => parOutil(wsId, OUTIL_VITRINE, "Tu es le directeur artistique et le rédacteur de Bingoo. Chaque SaaS doit avoir sa personnalité, sans ressembler aux autres.",
       `Produit : ${JSON.stringify({ nom, concept: c.concept, clientele: c.clientele, formules: c.formules, fonctions_cles: c.fonctions_cles, ameliorations: c.ameliorations })}
 
 Univers possibles (choisis-en UN, celui que cette clientèle reconnaîtrait comme fait pour elle, et une de ses couleurs) :
@@ -187,7 +187,7 @@ ${ref ? `\nÉCRAN DE RÉFÉRENCE (bibliothèque Bingoo) : garde son niveau de fi
 
 Réponds avec le code seul, dans un bloc \`\`\`js.`;
   const messages: any[] = [{ role: "user", content: demande }];
-  const ecrire = async (m: any[], max = 12000) => { const r = await iaMessages({ system: SYSTEME, messages: m, max_tokens: max }, echeance); if (r.stop_reason === "max_tokens" || r.coupe) throw new Error("coupe"); return texteDe(r); };
+  const ecrire = async (m: any[], max = 12000) => { const r = await iaMessages({ system: SYSTEME, messages: m, max_tokens: max }, echeance); if (r.stop_reason === "max_tokens" || r.coupe) { await garderRefus(wsId, "ecran " + e.id, "Réponse coupée", r.content); throw new Error("coupe"); } return texteDe(r); };
   const controler = (code: string) => {
     if (/\bfetch\s*\(|localStorage|window\.parent|document\.cookie|\beval\s*\(/.test(code)) return { bloquant: ["Interdit : fetch, localStorage, window.parent, document.cookie, eval."], finition: [] };
     let syntaxe: string | null = null;
@@ -204,6 +204,7 @@ Réponds avec le code seul, dans un bloc \`\`\`js.`;
     let r: unknown = null; try { r = JSON.parse(rep.slice(rep.indexOf("["), rep.lastIndexOf("]") + 1)); } catch { /* retouche illisible */ }
     const essai = retoucher(code, r);
     if (essai) { const q2 = controler(essai); if (q2.bloquant.length <= q.bloquant.length && q2.bloquant.length + q2.finition.length <= defauts.length) { code = essai; q = q2; } }
+    if (q.bloquant.length) await garderRefus(wsId, "ecran " + e.id, q.bloquant.join(" "), code);
     if (q.bloquant.length) throw new Error(q.bloquant.join(" ").slice(0, 300)); // réécrit au prochain essai, jamais enregistré cassé
   }
   await appelerConstruire(wsId, "ecrire_ecran", { app_id: appId, ecran_id: e.id, code });
@@ -223,7 +224,7 @@ export async function toursV2(jobId: string, wsId: string): Promise<{ fini?: boo
     const msg = (e as Error)?.message ?? String(e);
     const { estPauseIA, MSG_PLAFOND_IA } = await import("./plafond-ia.mjs");
     const credit = (e instanceof HttpError && e.status === 402) || estPauseIA(msg);
-    const erreur = msg === MSG_PLAFOND_IA ? "Construction en pause : le budget IA du jour de Bingoo est atteint. Ton projet est conservé et reprend tout seul." : credit ? "Construction en pause : le crédit ou le quota IA est indisponible. Ton projet est conservé." : "Construction en pause temporaire : Bingoo réessaiera automatiquement.";
+    const erreur = msg === MSG_BUDGET_PROJET ? msg : msg === MSG_PLAFOND_IA ? "Construction en pause : le budget IA du jour de Bingoo est atteint. Ton projet est conservé et reprend tout seul." : credit ? "Construction en pause : le crédit ou le quota IA est indisponible. Ton projet est conservé." : "Construction en pause temporaire : Bingoo réessaiera automatiquement.";
     await garder({ erreur, verrou: new Date(Date.now() + (credit ? 30 : 2) * 60_000).toISOString() });
     return { pause: erreur };
   };

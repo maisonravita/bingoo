@@ -9,7 +9,7 @@ const faux = {
     export const admin={from:(t)=>{const q={op:null,v:null,select(){return q},eq(){return q},neq(){return q},not(){return q},is(){return q},gte(){return q},like(){return q},order(){return q},limit(){return q},insert(v){q.op="i";q.v=v;return q},update(v){q.op="u";q.v=v;return q},
       lire(){const l=t==="build_v1_jobs"?H.job:t==="saas_apps"?H.app:t==="dossiers_projet"?H.dossier:null; if(q.op==="u"&&l)Object.assign(l,copie(q.v)); return copie(l)},
       async single(){return{data:q.lire()}},async maybeSingle(){return{data:q.lire()}},then(ok,ko){return Promise.resolve({data:q.op?q.lire():[]}).then(ok,ko)}};return q}};
-    export const iaMessages=(b)=>H.ia(b);`,
+    export const iaMessages=(b)=>H.ia(b); export const garderRefus=async(ws,etape,motif,reponse)=>{(H.refus??=[]).push({etape,motif,reponse})};`,
   "mcp-construire.ts": `const H=globalThis.__B2; export const appelerConstruire=async function(ws,nom,a){ if(nom==="creer_saas"){H.cree=a;const ecrans=[...a.ecrans,...a.pages_publiques.map(p=>({...p,id:"pub_"+p.id,public:true}))];H.app={statut:"en_cours",attente_validation:true,brouillon:{nom:a.nom,pitch:a.pitch,cible:a.cible,famille:a.famille,collections:a.collections,ecrans,demo:a.demo,page:a.page}};return{app_id:"app1"}}
     const s=H.app.brouillon;s.ecrans.find(e=>e.id===a.ecran_id).code=a.code;if(s.ecrans.every(e=>e.code)){H.app.spec=s;H.app.brouillon=null;H.app.statut="pret"}return{} };`,
   "plafond-ia.mjs": `export const estPauseIA=()=>false, MSG_PLAFOND_IA="x";`,
@@ -57,4 +57,12 @@ assert.ok(H.app.spec.parcours.some((p) => p.id === "creer:affaires") && H.app.sp
 await lancer({ casse: 2 }); assert.equal(H.job.statut, "fini", "un écran cassé est réécrit, jamais enregistré");
 await lancer({ refusVitrine: 1 }); assert.equal(H.job.statut, "fini"); assert.equal(H.appels.filter((x) => x.outil === "poser_la_structure").length, 1, "la moitié déjà payée n'est pas repayée");
 await lancer({ refusVitrine: 99 }); assert.equal(H.job.statut, "erreur", "un échec répété s'arrête et alerte, au lieu de tourner sans fin");
+assert.ok(H.refus.some((x) => /^ecran /.test(x.etape) && /syntaxe/i.test(x.motif) && x.reponse.includes("function Ecran(")), "écran refusé : code et motif gardés");
+// Coupure brutale : la tâche meurt pendant l'écriture. La suivante n'écrit que ce qui manque ; la structure et les écrans faits ne sont pas repayés.
+{ Object.assign(H, { app: null, appels: [] }); await lancer({}); const total = H.appels.filter((x) => x.outil === "ecran").length, ia = H.ia;
+  Object.assign(H, { app: null, cree: null, appels: [], dossier: { brouillon: { projectName: "Relevia", conception }, origine: "libre" }, job: { id: "j", statut: "en_cours", app_id: null, dossier_id: "d", plan: { methode: 2, nom: "Relevia" }, journal: [], tours: 0 } });
+  let k = 0; H.ia = (b) => !b.tools && b.max_tokens > 1 && ++k > 2 ? new Promise(() => {}) : ia(b); // les écrans suivants ne répondent jamais
+  m.toursV2("j", "w"); await new Promise((ok) => setTimeout(ok, 400)); const faits = H.app.brouillon.ecrans.filter((e) => e.code).length; assert.ok(faits >= 1 && faits < total, "coupé en plein travail : " + faits);
+  H.ia = ia; H.appels = []; H.job.verrou = null; for (let n = 0; H.job.statut === "en_cours" && n < 8; n++) await m.toursV2("j", "w");
+  assert.equal(H.job.statut, "fini"); assert.equal(H.appels.filter((x) => /^poser_/.test(x.outil)).length, 0, "structure et direction gardées"); assert.equal(H.appels.filter((x) => x.outil === "ecran").length, total - faits, "seuls les écrans manquants sont écrits"); }
 console.log("build-v2-simule : ok");

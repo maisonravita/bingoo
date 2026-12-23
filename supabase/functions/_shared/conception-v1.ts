@@ -2,7 +2,7 @@
 // Le dossier de lancement tranche : qui paie, les formules, les écrans, les données, les pages publiques,
 // ce que Bingoo! fournit déjà et ce qui n'est pas dans la V1. L'IA du membre n'a plus qu'à construire.
 // Une conception sur mesure par l'IA de Bingoo! (Pro/Build), avec un repli par règles si l'IA ne répond pas.
-import { admin, askJson, estPanneIA, setAi, type Workspace } from "./core.ts";
+import { admin, askJson, estPanneIA, garderRefus, setAi, type Workspace } from "./core.ts";
 import { HttpError } from "./http.ts";
 import { regimeV1 } from "./bingoo-v1-access.mjs";
 import { scoreOpportunite } from "./opportunite.mjs";
@@ -185,6 +185,18 @@ export function dossierDepuisConception(c: Conception, nom: string) {
 // IA en pause (plafond du jour, crédit vide, panne) : en Premium, on attend. Le modèle type de secours donnait un SaaS hors sujet.
 export const MSG_IA_EN_PAUSE = "L'IA de Bingoo est en pause un moment. Ton projet est gardé : la conception reprend toute seule.";
 export type AnalyseEnCours = { statut: string; pages: number; nom: string };
+/** Ouvrir ou recharger un écran ne paie jamais l'IA : la conception enregistrée, ou où on en est. Les appels payants partent du
+ *  lancement automatique (paiement) ou d'un bouton. Le 23 déc. 2026, ouvrir l'écran Construire avait payé une conception. */
+export async function conceptionLue(ws: Workspace) {
+  const d = (ws.profile as any)?.onboarding_v1 ?? {}, domaine = court(d?.inspiration?.domaine, 120).toLowerCase(), nom = court(d?.projectName, 80) || "Mon SaaS";
+  const memeProjet = !!d.conception && (d.conception.pour === undefined || d.conception.pour === `${domaine}|${nom}`);
+  // Conception déjà faite par l'IA pour ce projet, ou offre dont la conception se fait par règles : aucun appel payant
+  if (regimeV1(ws) !== "build" || (!domaine && !court(d?.idea, 20)) || (memeProjet && !conceptionAReprendre(d.conception, "build"))) return await conceptionV1(ws);
+  const actif = d.auto?.demande && !["fini", "erreur", "stop", "hors_offre", "projet_a_choisir"].includes(String(d.auto.etat ?? ""));
+  if (!actif) return { conception: null, dossier_id: null, a_lancer: true };
+  const { data } = domaine ? await admin.from("saas_decortique").select("statut, pages:rea->pages").eq("domaine", domaine).maybeSingle() : { data: null };
+  return { conception: null, dossier_id: null, analyse: { statut: String((data as any)?.statut ?? "attente"), pages: ((data as any)?.pages ?? []).length, nom: court(d?.inspiration?.nom, 60) || domaine || nom } };
+}
 export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ conception: Conception; dossier_id: string; analyse?: undefined } | { conception: null; dossier_id: null; analyse: AnalyseEnCours }> {
   if (!["free", "pro", "build"].includes(regimeV1(ws))) throw new HttpError(402, "La conception de ton SaaS n'est pas disponible pour ce compte.");
   const d = (ws.profile as any)?.onboarding_v1 ?? {};
@@ -290,6 +302,7 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
       const defauts: string[] = [];
       valide = valider(ia, base, defauts);
       if (!valide) {
+        await garderRefus(ws.id, "conception", defauts.join(" ; "), ia);
         console.warn(`conception IA refusée, essai ${essai + 1} : ${defauts.join(" ; ")} | reçu : ${JSON.stringify(ia).slice(0, 1500)}`);
         suite = `\n\nTa réponse précédente a été refusée : ${defauts.join(" ; ")}. La voici : corrige uniquement cela et rends le JSON complet. ${JSON.stringify(ia).slice(0, 14000)}`;
       }

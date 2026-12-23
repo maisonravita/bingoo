@@ -73,9 +73,10 @@ function ParcoursJoues({ app }) {
   if (!n) return null;
   const l = frais ? (v.liste ?? []).filter((x) => !/^envoi:/.test(x.id)) : [];
   return <div className="mt-3 rounded-xl border border-[#D7E4F2] bg-white p-4">
-    <p className="font-bold text-[#10243E]">{!frais ? "Bingoo joue les parcours de tes futurs clients" : v.ok ? `${v.reussis} parcours sur ${v.total} réussis` : `${v.reussis} parcours sur ${v.total} réussis, le reste est en correction`}</p>
+    <p className="font-bold text-[#10243E]">{!frais ? "Bingoo joue les parcours de tes futurs clients" : v.ok ? `${v.reussis} parcours sur ${v.total} réussis${v.limites?.length ? `, ${v.limites.length} à essayer toi-même` : ""}` : `${v.reussis} parcours sur ${v.total} réussis, le reste est en correction`}</p>
     <p className="mt-1 text-[14px] text-[#52647B]">{!frais ? "Inscription, création, partage, modification : chaque geste est essayé, puis relu après rechargement." : "Chaque geste a été fait par un robot sur des données fictives, puis relu après rechargement."}</p>
-    {l.length > 0 && <details className="mt-2 text-[14px] text-[#26476F]" open={!v.ok}><summary className="cursor-pointer font-semibold">Voir le détail</summary><ul className="mt-2 space-y-1.5">{[...l].sort((a, b) => (a.ok === true) - (b.ok === true)).map((x) => <li key={x.id} className="flex items-start gap-2"><span aria-hidden="true" className={x.ok ? "text-[#167A3E]" : x.ok === false ? "text-[#B42318]" : "text-[#7A8AA0]"}>{x.ok ? "✓" : x.ok === false ? "✗" : "–"}</span><span><strong>{x.titre}</strong>{x.note ? <span className="block text-[13px] text-[#52647B]">{x.note}</span> : null}</span></li>)}</ul></details>}
+    {l.length > 0 && <details className="mt-2 text-[14px] text-[#26476F]" open={!v.ok}><summary className="cursor-pointer font-semibold">Voir le détail</summary><ul className="mt-2 space-y-1.5">{[...l].sort((a, b) => (a.ok === true) - (b.ok === true)).map((x) => <li key={x.id} className="flex items-start gap-2"><span aria-hidden="true" className={x.ok ? "text-[#167A3E]" : x.nature === "limite" ? "text-[#8A5A00]" : x.ok === false ? "text-[#B42318]" : "text-[#7A8AA0]"}>{x.ok ? "✓" : x.nature === "limite" ? "?" : x.ok === false ? "✗" : "–"}</span><span><strong>{x.titre}</strong>{x.nature === "limite" ? <span className="block text-[13px] text-[#8A5A00]">Le robot n'a pas su faire ce geste. L'écran le propose et le serveur l'accepte : essaie-le avant de publier.</span> : x.note ? <span className="block text-[13px] text-[#52647B]">{x.note}</span> : null}</span></li>)}</ul></details>}
+    {frais && app.verif?.esthetiques?.length > 0 && <p className="mt-2 text-[13px] text-[#52647B]">{app.verif.esthetiques.length} détail{app.verif.esthetiques.length > 1 ? "s" : ""} d'affichage à peaufiner, sans effet sur le fonctionnement.</p>}
   </div>;
 }
 function ValiderPublication({ app, nom, workspaceId, onPublie }) {
@@ -165,7 +166,7 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
   const [test, setTest] = useState(null);
   // Étape 3 : le dossier partagé avec l'IA, puis la demande à lui envoyer
   const [dossierId, setDossierId] = useState(null), [erreurDossier, setErreurDossier] = useState(""), [envoye, setEnvoye] = useState(null);
-  const [buildAuto, setBuildAuto] = useState(null);
+  const [aLancer, setALancer] = useState(false); // rien n'est payé à l'ouverture : c'est le membre qui lance
   const [analyse, setAnalyse] = useState(null);
   const [conception, setConception] = useState(draft.conception ?? null), [busyConception, setBusyConception] = useState(false);
   const [secours, setSecours] = useState(false), [copieSecours, setCopieSecours] = useState(false);
@@ -199,13 +200,12 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
     setSaas(suivant);
   }, [workspaceId]);
   // Conception tranchée par Bingoo (qui paie, formules, écrans, données) et dossier partagé avec l'IA, préparés côté serveur
-  const preparerDossier = useCallback(async (refaire = false) => {
+  const preparerDossier = useCallback(async (refaire = false, lancer = false) => {
     if (!workspaceId) return;
     setBusyConception(true); setErreurDossier("");
     try {
-      const r = await fn("v/conception-v1", { workspace_id: workspaceId, refaire });
-      setAnalyse(r?.analyse ?? null);
-      if (r?.build_auto) setBuildAuto(r.build_auto);
+      const r = await fn("v/conception-v1", { workspace_id: workspaceId, refaire, lancer });
+      setAnalyse(r?.analyse ?? null); setALancer(!!r?.a_lancer);
       setConception(r?.conception ?? null); setDossierId(r?.dossier_id ?? null);
     } catch (e) { setErreurDossier(e?.message || "Ta conception n'a pas pu être préparée. Recharge la page pour réessayer."); }
     finally { setBusyConception(false); }
@@ -259,10 +259,9 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
     const { data } = await supabase.from("build_v1_jobs").select("id, statut, tours, etape, app_id, erreur, cree, maj, journal").eq("workspace_id", workspaceId).order("cree", { ascending: false }).limit(1).maybeSingle();
     setJob(data ?? null);
   }, [workspaceId, build]);
-  useEffect(() => { chargerJob(); }, [chargerJob, buildAuto]);
+  useEffect(() => { chargerJob(); }, [chargerJob, conception]);
   useEffect(() => {
-    if (job?.statut !== "en_cours") return;
-    const t = setInterval(() => { if (!document.hidden) { chargerJob(); chargerSaas(); } }, 5000);
+    const t = setInterval(() => { if (!document.hidden) { chargerJob(); if (job?.statut === "en_cours") chargerSaas(); } }, job?.statut === "en_cours" ? 5000 : 20000);
     return () => clearInterval(t);
   }, [job?.statut, chargerJob, chargerSaas]);
   const lancerBingoo = async (correction = null) => {
@@ -345,6 +344,11 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
       {analyse && !conception && <div className="rounded-2xl border border-[#BFD6F6] bg-[#F5F9FF] p-4 sm:p-5">
         <p className="flex items-center gap-2 text-[16px] font-bold text-[#10243E]"><Loader2 size={18} className="animate-spin text-[#1765E8]"/> Bingoo analyse {analyse.nom} page par page</p>
         <p className="mt-1 text-[14px] leading-relaxed text-[#52647B]">{analyse.pages ? `${analyse.pages} pages lues. ` : ""}Bingoo lit l'accueil, les tarifs, les fonctionnalités, la documentation et l'aide, puis repère ce qu'il fait et ce qu'il fait mal. Ta conception part de cette analyse, pas d'un modèle type. Compte quelques minutes : cette page se met à jour toute seule.</p>
+      </div>}
+      {aLancer && !conception && !busyConception && <div className="rounded-2xl border border-[#BFD6F6] bg-[#F5F9FF] p-4 sm:p-5">
+        <p className="text-[16px] font-bold text-[#10243E]">Ton SaaS n'est pas encore conçu</p>
+        <p className="mt-1 text-[14px] leading-relaxed text-[#52647B]">Bingoo étudie l'original, conçoit ta version puis la construit, sans rien te redemander.</p>
+        <button onClick={() => preparerDossier(false, true)} className="mt-3 inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-5 py-3 text-[15px] font-semibold text-white"><Rocket size={18}/> Concevoir et construire mon SaaS</button>
       </div>}
       {busyConception && !conception && !analyse && <p className="flex items-center gap-2 text-[15px] text-[#52647B]"><Loader2 size={17} className="animate-spin"/> Bingoo conçoit ton SaaS…</p>}
       {conception && build && conception.source !== "ia" && <p className="mb-3 rounded-xl border border-[#F3D19C] bg-[#FFF8EC] px-4 py-3 text-[14px] leading-relaxed text-[#7A4B00]"><strong>Conception provisoire :</strong> elle part d'un modèle type, pas encore de l'original. Bingoo la refait automatiquement avant de construire.</p>}

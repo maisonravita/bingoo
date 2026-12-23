@@ -146,9 +146,19 @@ export function completer(spec, echecs, contrat) {
 /** Verdict de livraison : un seul parcours essentiel en échec ou non joué suffit à refuser. */
 export function verdict(contrat, resultats, version) {
   const par = new Map(liste(resultats).map((r) => [r.id, r])), ess = liste(contrat).filter((p) => p.essentiel);
-  const echecs = ess.filter((p) => par.get(p.id)?.ok !== true).map((p) => ({ id: p.id, titre: p.titre, ecran: p.ecran ?? null, erreur: par.get(p.id)?.erreur ?? "Parcours non joué" }));
-  return { version, ok: ess.length > 0 && !echecs.length, total: ess.length, reussis: ess.length - echecs.length, echecs };
+  const rates = ess.filter((p) => par.get(p.id)?.ok !== true).map((p) => ({ id: p.id, titre: p.titre, ecran: p.ecran ?? null, erreur: par.get(p.id)?.erreur ?? "Parcours non joué", nature: par.get(p.id)?.nature === "limite" ? "limite" : "defaillance" }));
+  // Au-delà d'un parcours sur quatre que le robot n'a pas su jouer, il n'y a plus assez de preuves : tout compte comme un échec
+  const doutes = rates.filter((x) => x.nature === "limite"), limites = doutes.length <= Math.max(1, Math.floor(ess.length / 4)) ? doutes : [], echecs = rates.filter((x) => !limites.includes(x));
+  return { version, ok: ess.length > 0 && !echecs.length, total: ess.length, reussis: ess.length - rates.length, echecs, limites };
 }
+const GESTES = ["creer", "changer", "regler", "recevoir", "lien"], PAS_TROUVE = /^(Personne ne peut créer|Le champ .* ne peut être changé nulle part|.* ne peut pas être modifié : le réglage|Sur « .* », un visiteur ne peut rien envoyer|Aucun bouton ne donne le lien|Parcours interrompu)/;
+/** Un parcours raté est-il une vraie panne, ou un geste que le robot n'a pas su faire ? « limite » seulement avec des preuves : le geste est dans le code,
+ *  le serveur l'accepte, et rien n'a échoué pendant l'essai (ni refus du serveur, ni erreur de la page). Dans le doute : défaillance. */
+export function natureEchec({ type, erreur, dansLeCode, serveurAccepte, refus, erreurPage }) {
+  return GESTES.includes(type) && PAS_TROUVE.test(String(erreur ?? "")) && dansLeCode === true && serveurAccepte === true && !refus && !erreurPage ? "limite" : "defaillance";
+}
+/** Défaut d'écran purement visuel (contraste, finition) : signalé, ni bloquant ni réécrit par l'IA. */
+export const esthetique = (erreur) => { const l = String(erreur ?? "").split(/(?:^| ; )Téléphone : /).filter((x) => x.trim()); return l.length > 0 && l.every((x) => /^(Finition : |Page publique : (contraste insuffisant|texte coupé))/.test(x.trim())); };
 /** Peut-on mettre en ligne ? Ne concerne que les SaaS construits avec un contrat de parcours : les autres gardent leur règle. */
 export function refusDeLivraison(app) {
   const c = liste(app?.spec?.parcours); if (!c.length) return null;

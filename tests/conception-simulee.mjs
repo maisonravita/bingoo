@@ -10,7 +10,7 @@ const coeur = `const H=globalThis.__C1;
     if(k==="single"||k==="maybeSingle")return async()=>({data:t==="workspaces"?H.ws:t==="dossiers_projet"?{id:"d"}:null});
     if(k==="then")return(ok)=>Promise.resolve({data:[],count:0}).then(ok);
     return()=>q}});return q}};
-  export const setAi=()=>{}; export const estPanneIA=()=>false;
+  export const setAi=()=>{}; export const garderRefus=async(ws,etape,motif,reponse)=>{H.refus.push({ws,etape,motif,reponse})}; export const estPanneIA=()=>false;
   export const askJson=async(p)=>{if(!p.includes("directeur produit de Bingoo"))return{niveau:"constructible"};H.demandes.push(p);return H.reponses.shift()};`;
 const r = await build({ entryPoints: ["supabase/functions/_shared/conception-v1.ts"], bundle: true, write: false, format: "esm", platform: "node", logLevel: "error",
   plugins: [{ name: "faux", setup(b) { b.onLoad({ filter: /_shared\/core\.ts$/ }, (a) => {
@@ -18,13 +18,13 @@ const r = await build({ entryPoints: ["supabase/functions/_shared/conception-v1.
     return { contents: coeur + "\n" + noms.map((x) => `export const ${x} = undefined;`).join("\n"), loader: "js" };
   }); } }] });
 globalThis.Deno ??= { env: { get: () => undefined } };
-const { conceptionV1 } = await import("data:text/javascript;base64," + Buffer.from(r.outputFiles[0].text).toString("base64"));
+const { conceptionLue, conceptionV1 } = await import("data:text/javascript;base64," + Buffer.from(r.outputFiles[0].text).toString("base64"));
 const bonne = { concept: "Un outil pour les organismes de formation.", qui_paie: "L'organisme de formation", clientele: "Organismes de formation", famille: "gestion",
   formules: [{ nom: "Solo", prix: 39, pour: "Un formateur", inclus: ["Jusqu'à 100 stagiaires"] }], ecrans: [{ id: "sessions", titre: "Sessions", but: "Planifier" }, { id: "stagiaires", titre: "Stagiaires", but: "Suivre" }],
   donnees: [{ nom: "sessions", label: "Sessions", champs: [{ nom: "intitule", type: "texte" }] }], fonctions_cles: ["Émargement"],
   correspondance: [{ original: "Émargement", chez_nous: "Feuille de présence" }, { original: "Catalogue", chez_nous: "Page des sessions" }, { original: "Conventions", chez_nous: "Écran Sessions" }] };
 const concevoir = async (...reponses) => {
-  Object.assign(H, { ws: { id: "w", plan: "bingoo_premium", bingoo_generation: "v1", plan_status: "active", stripe_subscription: "s", period_end: "2099-01-01", profile: { onboarding_v1: { projectName: "Essai", idea: "Gérer un organisme de formation" } } }, dossier: null, demandes: [], reponses });
+  Object.assign(H, { ws: { id: "w", plan: "bingoo_premium", bingoo_generation: "v1", plan_status: "active", stripe_subscription: "s", period_end: "2099-01-01", profile: { onboarding_v1: { projectName: "Essai", idea: "Gérer un organisme de formation" } } }, dossier: null, demandes: [], refus: [], reponses });
   const avant = console.warn; H.alertes = []; console.warn = (...a) => H.alertes.push(a.join(" "));
   try { return (await conceptionV1(H.ws)).conception; } finally { console.warn = avant; }
 };
@@ -37,4 +37,14 @@ assert.equal(c.source, "ia"); assert.match(H.demandes[1], /refusée : correspond
 assert.ok(H.alertes.some((x) => /refusée, essai 1 : correspondance/.test(x)), "le motif est écrit dans les journaux");
 c = await concevoir({ ...bonne, correspondance: [] }, { ...bonne, ecrans: [] });
 assert.equal(c.source, "regles", "une conception infidèle reste refusée"); assert.equal(H.demandes.length, 2);
+assert.deepEqual(H.refus.map((x) => x.etape), ["conception", "conception"]); assert.match(H.refus[0].motif, /correspondance/); assert.equal(H.refus[0].reponse.qui_paie, bonne.qui_paie, "la réponse payée est gardée en entier avec son motif");
+
+// Ouvrir ou recharger un écran ne paie jamais, quel que soit l'état du projet
+const ouvrir = async (extra) => { Object.assign(H, { demandes: [], reponses: [bonne, bonne] }); H.ws.profile.onboarding_v1 = { projectName: "Essai", idea: "Gérer un organisme de formation", ...extra }; const r = [await conceptionLue(H.ws), await conceptionLue(H.ws)][1]; assert.equal(H.demandes.length, 0, "aucun appel payant à l'ouverture"); return r; };
+assert.equal((await ouvrir({})).a_lancer, true); assert.equal((await ouvrir({ auto: { demande: "x", etat: "stop" } })).a_lancer, true); assert.equal((await ouvrir({ auto: { demande: "x", etat: "analyse" } })).analyse.statut, "attente");
+assert.equal((await ouvrir({ conception: { ...c, source: "regles" } })).a_lancer, true, "une conception provisoire n'est pas refaite toute seule à l'ouverture");
+const faite = await concevoir(bonne); assert.equal(faite.source, "ia"); assert.equal((await ouvrir({ conception: faite, auto: { demande: "x", etat: "stop" } })).conception.concept, bonne.concept, "la conception payée est relue");
+// Reprise : la conception déjà payée sert telle quelle à la construction
+Object.assign(H, { demandes: [], reponses: [] }); assert.equal((await conceptionV1(H.ws)).conception.concept, bonne.concept); assert.equal(H.demandes.length, 0);
+for (const f of ["supabase/functions/_shared/bureau-v1.ts"]) assert.doesNotMatch(fs.readFileSync(f, "utf8"), /demarrerAuto/, "le bureau ne fait pas avancer un travail payant en s'ouvrant");
 console.log("conception-simulee : ok");

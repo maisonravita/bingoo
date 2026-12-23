@@ -9,12 +9,7 @@ import { etatResultats } from "./qualite-v1.mjs";
 const court = (v: unknown, n: number) => typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, n) : "";
 
 export async function bureauV1(ws: Workspace) {
-  // Lancement automatique après le paiement : on le fait avancer en arrière-plan, sans faire attendre l'affichage
-  if ((ws.profile as any)?.onboarding_v1?.auto?.demande) {
-    const travail = import("./auto-v1.ts").then((m) => m.demarrerAuto(ws)).catch((e) => console.warn("auto v1", (e as Error)?.message));
-    // deno-lint-ignore no-explicit-any
-    const rt = (globalThis as any).EdgeRuntime; if (rt?.waitUntil) rt.waitUntil(travail);
-  }
+  // Le lancement automatique avance avec la minute planifiée, jamais parce qu'un écran s'ouvre
   const d = ((ws.profile as any)?.onboarding_v1 ?? {}) as any;
   const regime = regimeV1(ws);
   const domaine = court(d?.inspiration?.domaine, 120).toLowerCase();
