@@ -16,7 +16,10 @@ jobs:
       - uses: supabase/setup-cli@v1
         with: { version: 3.1.0 }
       - name: Supabase vide sur cette machine
-        run: mkdir -p /tmp/pp && cd /tmp/pp && supabase init --force && supabase start -x studio,imgproxy,vector,logflare,realtime,edge-runtime,inbucket && supabase status -o env > /tmp/pp/env
+        run: |
+          mkdir -p /tmp/pp && cd /tmp/pp && supabase init --force
+          # Un port pris au démarrage de la machine : une seconde tentative, avant tout relais et tout appel IA
+          D="supabase start -x studio,imgproxy,vector,logflare,realtime,edge-runtime,inbucket"; $D || { supabase stop --no-backup; sleep 5; $D; } && supabase status -o env > /tmp/pp/env
       - name: Structure de la production, sans données
         env: { SUPABASE_ACCESS_TOKEN: "${{ secrets.SUPABASE_ACCESS_TOKEN2 || secrets.SUPABASE_ACCESS_TOKEN }}" }
         run: node -e 'import("./scripts/preprod/schema.mjs").then(async (m) => require("fs").writeFileSync("/tmp/pp/schema.sql", m.enSql(await m.lireStructure({ ref:"fbsjbnnmzazylmquzryo", jeton:process.env.SUPABASE_ACCESS_TOKEN })).join(";\n") + ";\n"))'
