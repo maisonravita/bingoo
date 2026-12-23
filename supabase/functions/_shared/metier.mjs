@@ -1,6 +1,7 @@
 // Règles du métier (23 déc. 2026), partagées par le serveur, l'accueil, les écrans, le robot et la page de vente. Pensio, premier SaaS
 // construit de bout en bout, laissait passer un séjour « Terminé » à « Refusé » et deux chiens dans le même box : chaque écran avait sa
 // propre idée du métier. Ici : une seule description, déduite des données (ou donnée par la conception), appliquée partout. Sans IA.
+import { controlerFamille, cycleFamille, accorderExemples, completerStructure, DITS, famillesDe } from "./metier-familles.mjs";
 const liste = (x) => Array.isArray(x) ? x : [];
 const plat = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(), rac = (t) => plat(t).replace(/(aux|x|s)$/, "");
 const champ = (c, r, types) => liste(c?.champs).find((f) => r.test(f.nom) && (!types || types.includes(f.type)))?.nom ?? null;
@@ -47,6 +48,9 @@ function periodeDe(cols, publics) {
 const validitesDe = (cols) => Object.fromEntries(cols.map((c) => [c.nom, liste(c.champs).filter((f) => f.type === "date" && /valid|expir|peremption|echeance_(controle|assurance)/.test(f.nom)).map((f) => ({ champ: f.nom, label: libelleValidite(f.nom) }))]).filter(([, l]) => l.length));
 const libelleValidite = (n) => { const t = n.replace(/_?(date_)?(valide|validite|expire|expiration|peremption)(_(jusqu_?au?|j|le|au|fin))*(_|$)/g, " ").replace(/_/g, " ").trim(); return (t || "validité").replace(/^./, (c) => c.toUpperCase()).replace(/\bcppl\b/i, "CPPL"); };
 
+const prisesDe = (p) => p ? [p.col, p.ressource.col, p.demandes?.col].filter(Boolean) : [];
+/** Structure complétée de ce que ses familles exigent (metier-familles.mjs), sans toucher à une période déjà reconnue. */
+const completer = (spec) => completerStructure(spec, prisesDe(periodeDe(liste(spec?.collections), liste(spec?.ecrans).filter((e) => e.public))));
 /** La description complète, posée une fois dans spec.metier. transitions : celles données par la conception, prioritaires et strictes. */
 export function metierDe(spec, transitions = null, regles = null) {
   const cols = liste(spec?.collections), publics = liste(spec?.ecrans).filter((e) => e.public), periode = periodeDe(cols, publics), cycles = {};
@@ -54,7 +58,18 @@ export function metierDe(spec, transitions = null, regles = null) {
     const dit = liste(transitions).filter((t) => t?.collection === c.nom && s.valeurs.includes(t.de) && s.valeurs.includes(t.vers)), cy = cycleDe(s.valeurs);
     if (dit.length) for (const v of s.valeurs) cy.suites[v] = dit.filter((t) => t.de === v).map((t) => t.vers);
     cycles[c.nom] = { champ: s.nom, ...cy, strict: dit.length > 0 || periode?.col === c.nom }; }
-  return { version: 1, cycles, periode, validites: validitesDe(cols), ...(liste(regles).length ? { regles: liste(regles).map(String).slice(0, 6) } : {}) };
+  const familles = famillesDe(spec, prisesDe(periode));
+  for (const [k, f] of Object.entries(familles)) if (cycles[f.col] && !liste(transitions).some((t) => t?.collection === f.col)) cycles[f.col] = { ...cycleFamille(k, f, cycles[f.col]), strict: k === "factures" || k === "devis" };
+  { const i = familles.sessions?.inscriptions?.col; if (i && cycles[i] && !liste(transitions).some((t) => t?.collection === i)) cycles[i] = { ...cycleFamille("sessions", familles.sessions, cycles[i]), strict: false }; }
+  return { version: 2, cycles, periode, familles, validites: validitesDe(cols), ...(liste(regles).length ? { regles: liste(regles).map(String).slice(0, 6) } : {}) };
+}
+/** Tout ce que le moteur fait avant le premier écran : structure complétée, règles posées, exemples cohérents. neuves : données ajoutées et l'écran qui les porte. */
+export function preparer(brouillon, conception = {}) {
+  const { spec, ajouts } = completer(brouillon), metier = metierDe(spec, conception?.transitions, conception?.regles), { demo, corrige } = accorderDemo(spec, metier), neuves = [];
+  for (const f of Object.values(metier.familles)) for (const x of [f.mouvements, f.progression]) if (x && !liste(brouillon.collections).some((c) => c.nom === x.col)) neuves.push({ col: x.col, avec: f.col });
+  corrige.push(...accorderExemples(demo, metier.familles));
+  const roles = structuredClone(spec.qualite?.roles ?? {}); for (const n of neuves) for (const r of Object.values(roles)) if (liste(r?.gere).includes(n.avec) && !r.gere.includes(n.col)) r.gere.push(n.col);
+  return { spec: { ...spec, demo, metier, ...(spec.qualite ? { qualite: { ...spec.qualite, roles } } : {}) }, metier, ajouts, corrige, neuves };
 }
 /** États proposés depuis v : lui-même, ses suites, puis la correction d'un pas. */
 export const etatsPossibles = (cycle, v) => !cycle || !v ? null : [...new Set([v, ...liste(cycle.suites[v]), ...liste(cycle.retours?.[v])])];
@@ -63,14 +78,14 @@ const jour = (x) => String(x ?? "").slice(0, 10), fr = (x) => { const [a, m, j] 
 export const chevauche = (p, a, b) => p.nuits ? jour(a[p.debut]) < jour(b[p.fin]) && jour(b[p.debut]) < jour(a[p.fin]) : jour(a[p.debut]) <= jour(b[p.fin]) && jour(b[p.debut]) <= jour(a[p.fin]);
 const bloque = (p, l) => { const v = l[p.statut]; return !negatif(v) && v !== p.demande; };
 /** Un enregistrement respecte-t-il le métier ? null si oui, sinon la phrase à montrer. voisins : [{ id, data }] ; ressource : sa fiche (data). */
-export function controler(metier, col, { avant = null, apres, id = null, voisins = [], ressource = null }) {
+export function controler(metier, col, { avant = null, apres, id = null, voisins = [], ressource = null, lus = {} }) {
   const cy = metier?.cycles?.[col], p = metier?.periode?.col === col ? metier.periode : null;
   if (cy && avant) {
     const a = avant[cy.champ], b = apres[cy.champ];
     // Hors cycle strict, on ne bloque que l'absurde : ressusciter autrement que d'un pas ce qui est refusé, annulé ou terminé
     if (a && b && a !== b && cy.suites[a] && (cy.strict || !cy.suites[a].length) && !etatsPossibles(cy, a).includes(b)) return `« ${a} » ne peut pas passer à « ${b} ». Suite possible : ${etatsPossibles(cy, a).slice(1).map((x) => `« ${x} »`).join(", ") || "aucune"}.`;
   }
-  if (!p) return null;
+  if (!p) return controlerFamille(metier, col, { avant, apres, id, lus });
   const change = !avant || [p.debut, p.fin, p.statut, p.ressource.champ].some((k) => String(avant[k] ?? "") !== String(apres[k] ?? "")); // corriger une remarque ne rejuge pas les dates
   if (!change || negatif(apres[p.statut])) return null;
   if (!jour(apres[p.debut]) || !jour(apres[p.fin])) return avant ? null : "Indiquez la date de début et la date de fin.";
@@ -113,6 +128,7 @@ export function consigneRegles(metier) {
   const l = [], p = metier.periode;
   for (const [n, c] of Object.entries(metier.cycles)) l.push(`- ${n}.${c.champ} : ${Object.entries(c.suites).map(([a, b]) => `${a} → ${b.join(" ou ") || "fin"}`).join(" ; ")}. Ne propose que ces suites (suitesDe("${n}", valeur) les donne).`);
   if (p) l.push(`- ${p.col} : une même valeur de ${p.ressource.champ} ne peut pas être prise deux fois entre ${p.debut} et ${p.fin} ; le serveur refuse et renvoie la phrase à afficher (toast(e.message, "bad")).`);
+  for (const [k, f] of Object.entries(metier.familles ?? {})) l.push(`- ${f.col} : ${DITS[k]}.`);
   for (const [n, v] of Object.entries(metier.validites)) l.push(`- ${n} : ${v.map((x) => x.champ).join(", ")} sont des dates de validité ; montre ce qui expire.`);
   for (const r of liste(metier.regles)) l.push(`- ${r}`);
   return l.length ? `RÈGLES DU MÉTIER, appliquées par le serveur :\n${l.join("\n")}\n` : "";

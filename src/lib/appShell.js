@@ -101,7 +101,7 @@ function cssDirection(spec) {
 @keyframes sp-arrive{from{opacity:0;transform:translateY(8px)}}@media (prefers-reduced-motion:no-preference){.sp-apparait{animation:sp-arrive .32s cubic-bezier(.2,.7,.2,1)}.sp{scroll-behavior:smooth}}
 /* Matière de l'espace connecté : la même donnée posée sur un trait, un aplat, une carte ou en relief */
 .mat-trait :is(main,.cadre-page) :is(.u-card,.rounded-2xl.border.bg-white){background:transparent;border-width:1px 0 0;border-color:var(--ds-fg);border-radius:0!important}.mat-trait :is(main,.cadre-page) .u-card{padding-inline:0}
-.mat-aplat :is(main,.cadre-page) :is(.u-card,.rounded-2xl.border.bg-white){background:color-mix(in srgb,var(--c) 6%,var(--ds-card));border-color:transparent}
+.mat-aplat :is(main,.cadre-page) :is(.u-card,.rounded-2xl.border.bg-white){background:color-mix(in srgb,var(--c) 8%,var(--ds-bg));border-color:transparent}
 .mat-relief :is(main,.cadre-page) :is(.u-card,.rounded-2xl.border.bg-white){border-color:transparent;box-shadow:0 1px 2px rgba(15,23,42,.06),0 18px 36px -26px color-mix(in srgb,var(--ds-fg) 50%,transparent)!important}
 /* Saisie : trois écritures, une seule règle d'usage (cible de 44 px, erreur dite en toutes lettres) */
 .dir :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color]),select,textarea){min-height:44px;transition:border-color .14s ease,box-shadow .14s ease,background .14s ease}
@@ -820,7 +820,9 @@ const ia = (consigne, o = {}) => call("ia", { consigne, texte: o.texte ?? "", js
 // Page partagée par un lien privé : adresse complète pour un client précis (le serveur ne renvoie que ses lignes)
 const lienPublic = (page, jeton) => (B.retour || location.href.split("?")[0]).split("?")[0] + "?page=" + encodeURIComponent(page) + "&e=" + (ETAT_ME?.espace ?? "exemple") + (jeton ? "&jeton=" + encodeURIComponent(jeton) : "");
 const JETON_PAGE = PAGE?.jeton ?? (B.verif || B.essai ? Object.values(S.demo ?? {}).flat().map((x) => x?.[Object.keys(x ?? {}).find((k) => /^(jeton|token|code_acces|cle_acces)(_|$)/.test(k))]).find(Boolean) : "") ?? "";
-const ctx = { lienPublic, metier: S.metier ?? null, defs: S.collections ?? [], pages: (S.ecrans ?? []).filter((e) => e.public), html, h, Fragment, useState, useEffect, useMemo, useRef, useCallback, ui, fmt, db, useCollection, toast, go, Icone, ia, email, annulerEmail, emailsEnvoyes, pdf, lienAgenda };
+// Quel écran porte quelle donnée : le contrat de rôles posé avant la construction, pour que l'accueil mène au bon endroit
+const ECRANS_DE = Object.fromEntries(Object.entries(S.qualite?.roles ?? {}).flatMap(([id, r]) => [...(r?.gere ?? []), ...(r?.suit ?? [])].map((c) => [c, id])));
+const ctx = { lienPublic, metier: S.metier ?? null, ecransDe: ECRANS_DE, defs: S.collections ?? [], pages: (S.ecrans ?? []).filter((e) => e.public), html, h, Fragment, useState, useEffect, useMemo, useRef, useCallback, ui, fmt, db, useCollection, toast, go, Icone, ia, email, annulerEmail, emailsEnvoyes, pdf, lienAgenda };
 const iaPublic = (consigne, o = {}) => call("public-ia", { page: PAGE?.id, espace: PAGE?.espace, consigne, texte: o.texte ?? "", json: !!o.json }).then((r) => r.resultat);
 const ctxPublic = { ...ctx, db: dbPublic, useCollection: mkUseCollection(dbPublic), ia: refuse, email: refuse, annulerEmail: refuse, emailsEnvoyes: refuse, lienAgenda: refuse, go: () => {} };
 // Outil ou jeu (troisième type de projet) : une page ouverte directement, sans compte ni serveur.
@@ -837,9 +839,9 @@ const horsOutil = () => Promise.reject(new Error("Indisponible dans un outil san
 const dbOutil = { list: async () => [], get: async () => null, add: horsOutil, update: horsOutil, remove: horsOutil };
 const ctxOutil = { ...ctx, useMemoire, db: dbOutil, useCollection: mkUseCollection(dbOutil), ia: horsOutil, email: horsOutil, annulerEmail: horsOutil, emailsEnvoyes: horsOutil, lienAgenda: horsOutil, pdf: () => {}, go: () => {} };
 // Composants professionnels fournis aux écrans écrits par l'IA (méthode v2) : une seule copie dans la page, pas une par écran
-const COMMUN_PRO = ${JSON.stringify(COMMUN).replace(/</g, "\\u003c")}, PRO = S.composants === "pro" ? COMMUN_PRO : "";
+const COMMUN_PRO = ${JSON.stringify(spec?.metier?.familles && Object.keys(spec.metier.familles).length ? COMMUN : COMMUN.split("//@familles")[0]).replace(/</g, "\\u003c")}, PRO = S.composants === "pro" ? COMMUN_PRO : "";
 // Tableau par étapes du kit : une étape vide se replie, une étape à la fois au téléphone (l'ancien laissait un grand vide)
-const ENTETE_PRO = "const lienPublic=ctx.lienPublic,DEFS=ctx.defs,PAGES=ctx.pages,METIER=ctx.metier;\\n";
+const ENTETE_PRO = "const lienPublic=ctx.lienPublic,DEFS=ctx.defs,PAGES=ctx.pages,METIER=ctx.metier,ECRANS_DE=ctx.ecransDe;\\n";
 // Une correction sans IA (spec.complements) apporte le kit avec elle : les SaaS d'avant la méthode v2 ne l'ont pas, et leur onglet restait invisible
 const SOURCE_KIT = PRO || (Object.keys(S.complements ?? {}).length ? COMMUN_PRO : "");
 const KIT = SOURCE_KIT ? (() => { try { return new Function("ctx", "const {html,h,Fragment,useState,useEffect,useMemo,useRef,useCallback,ui,fmt,db,useCollection,toast,go,Icone}=ctx;\\n" + ENTETE_PRO + SOURCE_KIT + "\\nreturn { Etapes, Gestion, Onglets };")(ctx); } catch (e) { console.error("kit", e); return null; } })() : null;

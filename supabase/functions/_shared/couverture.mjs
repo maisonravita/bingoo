@@ -22,6 +22,7 @@ export function usages(code) {
   for (const m of c.matchAll(/\bdb\.update\(\s*["'](\w+)["']/g)) modifie.add(m[1]);
   for (const m of c.matchAll(/(?:ui\.Fiches|\bGestion\b)[^>]*?\bcol=(?:\$\{)?["'](\w+)["']/g)) { modifie.add(m[1]); cree.add(m[1]); lit.add(m[1]); }
   for (const m of c.matchAll(/\bReservations\b[^>]*?\bcree="(\w+)"(?:\s+traite="(\w+)")?/g)) { for (const n of [m[1], m[2]].filter(Boolean)) { lit.add(n); modifie.add(n); } cree.add(m[1]); }
+  for (const m of c.matchAll(/\b(?:Rendezvous|Affaires|Stock|Factures|Sessions|Lecons|Contenus|Membres|Mesures|Reglages)\b[^`]*?\bcree="([\w ]+)"/g)) for (const n of m[1].split(" ")) { cree.add(n); lit.add(n); modifie.add(n); }
   for (const m of c.matchAll(/\bDossiers\b[^>]*?\bcol="(\w+)"(?:\s+lie="(\w+)")?/g)) for (const n of [m[1], m[2]].filter(Boolean)) { cree.add(n); lit.add(n); modifie.add(n); }
   if (!modifie.size && /\.update\(/.test(c)) for (const n of lit) modifie.add(n); // modification indirecte : on ne condamne pas sans preuve
   return { cree, lit, modifie };
@@ -63,12 +64,17 @@ export const PREUVES = [
   [/\bpdf\b/i, /\bpdf\s*\(/], [/\bIA\b|intelligence artificielle/, /\bia\s*\(/], [/\bsms\b|whatsapp/i, /(?!)/],
   [/signature [ée]lectronique/i, /(?!)/], [/par (?:consultant|collaborateur|commercial|utilisateur)\b|attribu\w+ .{0,30}(?:consultant|collaborateur)/i, /consultant|collaborateur|responsable|assigne/],
 ];
+// Ce que les composants des familles prouvent quand ils sont là. Leur absence ne condamne rien : un autre écran peut tenir la même promesse autrement
+export const PREUVES_KIT = [[/relances?\b(?!.{0,12}automatique)|histoire|historique/i, /REGLE_RELANCE/], [/e-?mail/i, /\bemail\s*\(/], [/seuil|rupture|r[ée]approvision|mouvements?|inventaire|stock/i, /REGLE_STOCK/], [/places?\b|capacit[ée]|complet/i, /REGLE_PLACES/], [/pr[ée]sences?|[ée]margement/i, /REGLE_PRESENCE/], [/progression|avanc|le[çc]ons?\b/i, /REGLE_PROGRESSION/], [/calendrier|publi|choix de sa date|programm/i, /REGLE_CALENDRIER/], [/renouvel|cotisation|adh[ée]sion/i, /REGLE_RENOUVELLEMENT/], [/courbe|[ée]volution|compar|objectif/i, /REGLE_COURBE/], [/num[ée]rot|tva|[ée]ch[ée]ance|encaiss|retard/i, /REGLE_FACTURE/]];
+// Ce que chaque composant du kit sait réellement faire, dit une fois : la page de vente ne peut promettre que cela
+const CAPACITE_KIT = [[/\bFactures\b/, "email( pdf( .reduce( REGLE_PRIX REGLE_FACTURE"], [/\bAffaires\b/, "email( .reduce( ui.Select REGLE_RELANCE"], [/\bStock\b/, "email( .reduce( REGLE_STOCK"], [/\bRendezvous\b/, "email( quand: REGLE_DOUBLE"], [/\bSessions\b/, "REGLE_PLACES REGLE_PRESENCE"], [/\bLecons\b/, "REGLE_PROGRESSION"], [/\bContenus\b/, "REGLE_CALENDRIER"], [/\bMembres\b/, "email( .reduce( REGLE_VALIDITE REGLE_RENOUVELLEMENT"], [/\bMesures\b/, "pdf( .reduce( ui.Ligne REGLE_COURBE"]];
 /** Ce que le code et les règles du serveur prouvent ensemble : un composant du kit apporte ses capacités, une règle aussi. */
 export function codeProuve(spec) {
   const c = liste(spec.ecrans).map((e) => e.code ?? "").join("\n"), m = spec.metier, kit = [];
   if (m?.periode) kit.push("REGLE_DOUBLE");
   if (Object.keys(m?.validites ?? {}).length && (/\b(Reservations|Dossiers)\b|"forme":"periode"/.test(c) || Object.values(m.validites).flat().some((v) => c.includes(v.champ)))) kit.push("REGLE_VALIDITE");
   if (/\bReservations\b/.test(c)) kit.push("email( pdf( .reduce( REGLE_PRIX", m?.periode?.demandes ? "REGLE_RECONNAIT" : "");
+  for (const [r, x] of CAPACITE_KIT) if (r.test(c)) kit.push(x);
   return c + "\n" + kit.join(" ");
 }
 export function promessesTenues(spec) {

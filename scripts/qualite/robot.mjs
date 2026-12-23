@@ -202,7 +202,7 @@ export async function jouerParcours({ spec, navigateur, appHtml, contrat = null,
       await page.recharger(); await aller(page, id); if (r >= 0) { const o = await page.R("marquer", "ouvrir", motsDe(n)); if (r >= o.length) return false; await cliquer(page, r); }
       const k = repere(), fois = new Map(); let avant = [];
       for (let g = 0; g < 24 && Date.now() < fin && (g < 6 || [...fois.keys()].some((t) => /suivant|continuer|commencer/.test(plat(t)))); g++) {
-        const c = await page.R("marquer", "visiteur"), note = (t) => { const x = plat(t); return (/\bgenerer|commencer|demarrer|suivant|continuer|terminer|valider|voir mon|calculer|activer|preparer/.test(x) ? 30 : /abandon|retour|ignorer|tous|modifier|marquer|regenerer|recontroler|copier/.test(x) ? -20 : 6) + (avant.includes(t) ? 0 : 9) - (fois.get(t) ?? 0) * (/suivant|continuer/.test(x) ? 2 : 14); };
+        const c = await page.R("marquer", "visiteur"), note = (t) => { const x = plat(t); return (/\bgenerer|j.ai termine|commencer|demarrer|suivant|continuer|terminer|valider|voir mon|calculer|activer|preparer/.test(x) ? 30 : /abandon|retour|ignorer|tous|modifier|marquer|regenerer|recontroler|copier/.test(x) ? -20 : 6) + (avant.includes(t) ? 0 : 9) - (fois.get(t) ?? 0) * (/suivant|continuer/.test(x) ? 2 : 14); };
         const m = c.map((t, i) => [note(t), i]).sort((a, b) => b[0] - a[0] || a[1] - b[1])[0]; if (!m || m[0] < -6) break;
         fois.set(c[m[1]], (fois.get(c[m[1]]) ?? 0) + 1); avant = c; await cliquer(page, m[1]); await attendre(120);
         const x = depuis(k, "add").find((y) => y.status === 200 && y.corps.col === n); if (x) { retenir(x, marque); return true; }
@@ -230,6 +230,8 @@ export async function jouerParcours({ spec, navigateur, appHtml, contrat = null,
     async creer(p) {
       const n = p.collection, marque = `Essai ${motsDe(n)[0] ?? n} ${Math.floor(1000 + Math.random() * 9000)}`, fin = Date.now() + 40000; let ou = null;
       const possible = prives.some((e) => usages(e.code).cree.has(n) || liste(spec.complements?.[e.id]).some((x) => x.col === n)); // aucun code ne l'ajoute : inutile de chercher 40 s
+      // La progression d'un cours ne se saisit pas : elle naît en terminant une leçon
+      if (!crees[n] && spec.metier?.familles?.lecons?.progression?.col === n) for (const id of createurs(n, p.ecran)) if (await creerEnUtilisant(n, marque, Date.now() + 20000, id)) { ou = id; break; }
       if (!crees[n] && possible) for (const id of createurs(n, p.ecran)) { if (Date.now() > fin) break; await aller(page, id); if (liste(spec.complements?.[id]).some((x) => x.col === n)) await onglet(def(n)?.label ?? n); if (await creerIci(n, marque, fin) || (usages(prives.find((e) => e.id === id).code).cree.has(n) && await creerDepuisFiche(n, marque, fin, id))) { ou = id; break; } }
       if (!crees[n] && possible) { const f2 = Date.now() + 45000; for (const id of createurs(n, p.ecran)) if (usages(prives.find((e) => e.id === id).code).cree.has(n) && await creerEnUtilisant(n, marque, f2, id)) { ou = id; break; } }
       if (!crees[n]) return [false, `Personne ne peut créer « ${def(n)?.label ?? n} » : aucun bouton ni formulaire ne l'enregistre, sur aucun écran.`];

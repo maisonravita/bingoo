@@ -1,7 +1,7 @@
 // Bingoo Quality Engine (22 déc. 2026) : le contrat de parcours d'un SaaS. Décidé AVANT la construction, joué APRÈS par le robot
 // (scripts/qualite/robot.mjs), exigé avant toute mise en ligne. Kelvo était validé « 7 écrans sur 7 » alors qu'on ne pouvait pas y créer
 // un poste : le robot regardait des écrans, pas ce que l'utilisateur vient y faire. Fonctions pures, sans IA.
-import { champJeton, codeProuve, orphelines, repartir, usages, PREUVES } from "./couverture.mjs";
+import { champJeton, codeProuve, orphelines, repartir, usages, PREUVES, PREUVES_KIT } from "./couverture.mjs";
 const liste = (x) => Array.isArray(x) ? x : [];
 const plat = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const racine = (m) => m.replace(/(aux|x|s|es)$/, "");
@@ -107,7 +107,7 @@ export function relierPromesses(spec, contrat, resultats = null) {
     const faux = absent.find(([, r]) => r.test(t)); if (faux) { out.push({ texte: t, ou, preuve: "code", manque: faux[0] || "Fonction absente du code", tenue: false }); return; }
     const ids = parcoursDe(t, contrat, spec);
     if (ids.length) { const rates = resultats ? ids.filter((i) => resultats[i] === false) : []; out.push({ texte: t, ou, preuve: "parcours", parcours: ids, tenue: !rates.length, ...(rates.length ? { rates } : {}) }); return; }
-    if ([...PREUVES, ...CAPACITES.map(([, r, p]) => [r, p])].some(([r, p]) => r.test(t) && p.test(code))) { out.push({ texte: t, ou, preuve: "code", tenue: true }); return; }
+    if ([...PREUVES, ...PREUVES_KIT, ...CAPACITES.map(([, r, p]) => [r, p])].some(([r, p]) => r.test(t) && p.test(code))) { out.push({ texte: t, ou, preuve: "code", tenue: true }); return; }
     // Une fonction vendue (liste des fonctions, formules) que ni un parcours ni le code ne prouve n'est pas annoncée ; ailleurs, c'est un texte
     const vendue = pleine && !GENERAL.test(t) && /^(page:fonctions|formule:)/.test(ou);
     out.push({ texte: t, ou, preuve: GENERAL.test(t) ? "general" : null, ...(vendue ? { manque: "Aucun parcours ni code ne le prouve" } : {}), tenue: !vendue });

@@ -25,7 +25,7 @@ for (const a of L) for (const b of L) assert.ok(a === b || a.box !== b.box || !c
 assert.equal(demo.reglages_pension[0].lien_page_publique, ""); assert.ok(L.every((x) => demo.box.find((b) => b.nom === x.box).actif !== false));
 // Écrans composés sans IA, reconnus par le contrôle de couverture
 const spec = { ...P, metier: m, demo }, roles = P.qualite.roles, code = (id) => composerEcran(spec, P.ecrans.find((e) => e.id === id), roles[id]);
-assert.equal(planAccueil(spec).forme, "periode"); assert.match(code("planning"), /vue="planning"/); assert.match(code("sejours"), /vue="suivi"/); assert.match(code("chiens"), /Dossiers} col="chiens" lie="proprietaires"/); assert.equal(code("reglages"), null); assert.equal(code("pub_demande_sejour"), null);
+assert.equal(planAccueil(spec).forme, "periode"); assert.match(code("planning"), /vue="planning"/); assert.match(code("sejours"), /vue="suivi"/); assert.match(code("chiens"), /Dossiers} col="chiens" lie="proprietaires"/); assert.match(code("reglages"), /Dossiers} col="box"[\s\S]*Reglages} col="reglages_pension"/); assert.equal(code("pub_demande_sejour"), null);
 assert.ok(usages(code("chiens")).cree.has("proprietaires")); assert.ok(usages(code("sejours")).lit.has("demandes_sejour"));
 const fini = { ...spec, ecrans: P.ecrans.map((e) => ({ ...e, code: code(e.id) ?? e.code })) }; fini.ecrans[0].code = codeAccueil(planAccueil(spec)); const contrat = contratParcours(fini, P.qualite);
 assert.deepEqual(completude(fini, contrat).manques, []); assert.equal(completude({ ...fini, ecrans: fini.ecrans.map((e) => e.id === "chiens" ? { ...e, code: "// Écran de secours composé par Bingoo, sans IA\n" + e.code } : e) }, contrat).manques[0].ecran, "chiens");

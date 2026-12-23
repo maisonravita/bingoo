@@ -34,7 +34,7 @@ import { consigneMetier } from "./metiers.mjs";
 import { socleDuDomaine } from "./modele-proche.mjs";
 // @ts-ignore module JS partagé
 // @ts-ignore module JS partagé
-import { accorderDemo, consigneRegles, metierDe } from "./metier.mjs";
+import { consigneRegles, preparer } from "./metier.mjs";
 import { cle, codeDe, coupeAuMot, prochaine, retoucher, sansReprise, squelette } from "./methode-v2.mjs";
 
 const EN_PARALLELE = 4;
@@ -73,6 +73,7 @@ ESPACES DE TRAVAIL (déjà fournis, adaptés au téléphone : ils donnent au log
 - <\${Boite} lignes choisi=\${id} onChoisir=\${setId} titre=\${(l) => …} detail repere=\${(l) => html\`<\${Score} valeur=\${l.score}/>\`} marque filtres>élément ouvert</\${Boite}> : tri d'une file (messages, demandes, tickets, avis) sans changer d'écran.
 - <\${Occupation} biens=\${[{ id, titre, sous, image }]} sejours=\${[{ id, bien, debut, fin, libelle, etat: "ferme|option|demande" }]} libelle="Logement" onBien onSejour/> : ce qui est loué ou réservé, mois par mois.
 - <\${Indicateurs} lignes=\${[{ nom, valeurs: [nombres], inverse, alerte }]} choisi onChoisir>détail de l'indicateur, avec Courbe</\${Indicateurs}> : pilotage par les chiffres.
+- ÉCRANS COMPLETS PAR MÉTIER (liste, saisie, fiche, règles, e-mails ; à placer tels quels, seuls ou dans un onglet, dès que spec.metier connaît la famille) : <\${Reservations} vue="planning|suivi"/>, <\${Rendezvous}/>, <\${Affaires}/>, <\${Stock}/>, <\${Factures} type="factures|devis"/>, <\${Sessions}/>, <\${Lecons}/>, <\${Contenus}/>, <\${Membres}/>, <\${Mesures}/>, <\${Dossiers} col="clients" lie="contrats"/> (fiches liées et leur histoire), <\${Reglages} col="reglages"/>. Tous acceptent titre et sous. Ne réécris jamais ce qu'ils font déjà.
 - <\${Couloirs} rangs=\${[{ id, titre, sous }]} etapes lignes rang="poste" champ="etape" nom detail onOuvrir onDeplacer/> : plusieurs dossiers à la fois, une ligne chacun, les personnes à leur étape. <\${Chemin} etapes=\${[{ id, titre, detail, etat: "fait|encours|avenir" }]} onOuvrir/> : avancement pas à pas.
 - <\${Gestion} col="relances"/> : gestion COMPLÈTE d'une donnée secondaire en une ligne (liste, recherche, ajout, modification, statut, suppression, lien privé), avec son propre Entete ; recu=\${true} pour ce que les visiteurs envoient. À mettre dans un onglet de l'écran responsable, jamais pour le cœur du métier.
 
@@ -92,7 +93,7 @@ EXIGENCES DE FINITION (contrôlées avant enregistrement) :
 
 const CHAMPS = { type: "array", items: { type: "object", properties: { nom: { type: "string" }, type: { type: "string", enum: ["texte", "nombre", "montant", "date", "choix", "booleen", "email", "telephone", "lien", "json"] }, valeurs: { type: "array", items: { type: "string" } } }, required: ["nom", "type"] } };
 const OUTIL_ARCHI = { name: "poser_la_structure", description: "Structure complète du SaaS", input_schema: { type: "object", properties: {
-  ecrans: { type: "array", items: { type: "object", properties: { id: { type: "string" }, titre_menu: { type: "string" }, icone: { type: "string", enum: ICONES }, reference: { type: "string", description: "modele/ecran de la bibliothèque" }, intention: { type: "string" }, gere: { type: "array", items: { type: "string" }, description: "collections que CET écran permet de créer et de modifier" } }, required: ["id", "icone", "reference", "intention", "gere"] } },
+  ecrans: { type: "array", items: { type: "object", properties: { id: { type: "string" }, titre_menu: { type: "string" }, icone: { type: "string", enum: ICONES }, reference: { type: "string", description: "modele/ecran de la bibliothèque" }, intention: { type: "string" }, sur_mesure: { type: "boolean", description: "true seulement si le cœur de CE produit est un geste qu'aucune forme connue ne couvre ; un écran au plus" }, gere: { type: "array", items: { type: "string" }, description: "collections que CET écran permet de créer et de modifier" } }, required: ["id", "icone", "reference", "intention", "gere"] } },
   pages_publiques: { type: "array", items: { type: "object", properties: { id: { type: "string" }, lecture: { type: "array", items: { type: "string" } }, ecriture: { type: "string" }, reference: { type: "string" }, intention: { type: "string" } }, required: ["id", "lecture", "reference", "intention"] } },
   collections: { type: "array", items: { type: "object", properties: { nom: { type: "string" }, label: { type: "string" }, champs: CHAMPS }, required: ["nom", "champs"] } },
   parcours: { type: "array", description: "ce que les utilisateurs viennent accomplir", items: { type: "object", properties: { fonction: { type: "string", description: "fonction clé de la conception, mot pour mot" }, titre: { type: "string" }, etapes: { type: "array", items: { type: "object", properties: { faire: { type: "string", enum: ["creer", "changer", "recevoir", "partager"] }, collection: { type: "string" } }, required: ["faire", "collection"] } } }, required: ["fonction", "titre", "etapes"] } },
@@ -148,6 +149,7 @@ ${catalogueEcrans()}
 ${consigneMetier(metier) ? "\n" + consigneMetier(metier) + "\n" : ""}${socle ? `\nLe modèle « ${socle} » est du même métier : prends-y tes références en priorité.\n` : ""}
 Rends :
 - ecrans et pages_publiques : exactement ceux de la conception (mêmes id). reference = l'écran de la bibliothèque dont la composition convient le mieux (deux écrans du SaaS ne partagent pas la même référence). intention = 2 phrases : ce que la personne voit en premier, et l'élément propre à ce métier qui le distingue d'un logiciel générique.
+- sur_mesure : laisse false quand l'écran sert une réservation, un rendez-vous, une affaire, un stock, un devis ou une facture, une session, un cours, un contenu, un membre ou un chiffre suivi : Bingoo a déjà cet écran, complet et testé, et l'adapte à tes noms, tes champs et tes états. true pour UN écran au plus, si ce produit se distingue par un geste vraiment à lui.
 - gere : chaque collection (existante ou ajoutée) est gérée par UN écran, celui où l'utilisateur la crée naturellement. Aucune collection sans écran : sinon la fonction est inutilisable.
 - Une page publique réservée à un client précis (lien privé) : sa collection lue doit avoir un champ « jeton » (texte) ; ajoute-le.
 - pages_publiques : lecture = les collections que le visiteur doit voir (jamais une collection qui contient les coordonnées d'autres clients) ; ecriture = la seule collection où il envoie sa demande.
@@ -189,7 +191,7 @@ ${PRINCIPES_VITRINE}`, echeance, 9000)),
   const { data: app } = await admin.from("saas_apps").select("brouillon").eq("id", cree.app_id).single();
   const choix = choisir({ texte: metier, nom, id: vitrine.direction, couleur: vitrine.couleur, recents });
   await admin.from("saas_apps").update({ brouillon: { ...appliquer(app!.brouillon, { ...choix, recents }), composants: "pro", embleme: ICONES.includes(vitrine.embleme) ? vitrine.embleme : emblemeDe(metier), demo_ancre: new Date().toISOString().slice(0, 10) } }).eq("id", cree.app_id);
-  const plan = { methode: 2, direction: choix.direction.id, essais: {}, ecrans: Object.fromEntries([...(archi.ecrans ?? []).map((e: any) => [cle(e.id), e]), ...(archi.pages_publiques ?? []).map((e: any) => ["pub_" + cle(e.id).replace(/^pub_/, ""), e])].map(([k, e]: any) => [k, { reference: String(e.reference ?? ""), intention: String(e.intention ?? "").slice(0, 500) }])) };
+  const plan = { methode: 2, direction: choix.direction.id, essais: {}, ecrans: Object.fromEntries([...(archi.ecrans ?? []).map((e: any) => [cle(e.id), e]), ...(archi.pages_publiques ?? []).map((e: any) => ["pub_" + cle(e.id).replace(/^pub_/, ""), e])].map(([k, e]: any) => [k, { ...(e.sur_mesure === true ? { sur_mesure: true } : {}), reference: String(e.reference ?? ""), intention: String(e.intention ?? "").slice(0, 500) }])) };
   // Chaque donnée a un écran responsable, décidé ici : celui de l'IA s'il est cohérent, sinon le plus proche par son sujet
   { const { data: cree2 } = await admin.from("saas_apps").select("brouillon").eq("id", cree.app_id).single();
     const roles = repartir(cree2!.brouillon, (archi.ecrans ?? []).map((e: any) => ({ id: cle(e.id), gere: (e.gere ?? []).map(cle) })));
@@ -217,14 +219,14 @@ async function ecrireUn(wsId: string, appId: string, spec: any, plan: any, e: an
   // Accueil sans donnée à gérer : la forme des données donne le poste de travail du métier. Écrit sans IA, donc sans coût ni aléa.
   const accueil = e.id === spec.ecrans.find((x: any) => !x.public)?.id && !p.gere?.length && !p.suit?.length ? planAccueil(spec) : null;
   // Métier reconnu : planning, suivi et fiches viennent du kit, avec les règles que le serveur applique
-  const compose = accueil ? codeAccueil(accueil) : composerEcran(spec, e, p);
-  if (compose) { await appelerConstruire(wsId, "ecrire_ecran", { app_id: appId, ecran_id: e.id, code: compose }); return []; }
+  const compose = accueil ? codeAccueil(accueil) : composerEcran(spec, e, p), premierSurMesure = Object.entries(plan.ecrans ?? {}).find(([, x]: any) => x.sur_mesure)?.[0];
+  if (compose && premierSurMesure !== e.id) { await appelerConstruire(wsId, "ecrire_ecran", { app_id: appId, ecran_id: e.id, code: compose }); return []; }
   const demande = `${resumeSpec(spec)}
 
 ÉCRAN À ÉCRIRE : ${e.id} « ${e.titre} »
 But : ${e.but}
 ${p.intention ? `Intention : ${p.intention}\n` : ""}${p.gere?.length ? `CET ÉCRAN EST LE SEUL À PERMETTRE DE CRÉER, MODIFIER ET SUPPRIMER : ${p.gere.map((n: string) => n + (champJeton(spec.collections.find((c: any) => c.nom === n)) ? " (avec son lien privé à copier)" : "")).join(", ")}. Sans cela, la fonction n'existe pas.\n` : ""}${p.suit?.length ? `CET ÉCRAN AFFICHE ET TRAITE ce que les visiteurs envoient : ${p.suit.join(", ")}.\n` : ""}${(() => { const l = (spec.parcours ?? []).filter((x: any) => x.collection && (x.ecran === e.id || x.page === e.id)); return l.length ? `PARCOURS QUE LE ROBOT JOUERA SUR CET ÉCRAN (la livraison en dépend) :\n${l.map((x: any) => `- ${x.titre} : ${x.etapes.join(" → ")}`).join("\n")}\n` : ""; })()}${e.public ? "" : consigneRegles(spec.metier)}${e.public ? "" : consigneMetier([spec.pitch, spec.cible, spec.collections.map((c: any) => c.label ?? c.nom).join(" ")].join(" ")) + "\n"}${e.public ? DOC_PUBLIC(e) : `\n${FAMILLES[spec.famille]?.guide ?? ""}`}
-${ref ? `\nÉCRAN DE RÉFÉRENCE (bibliothèque Bingoo) : garde son niveau de finition, sa composition et ses gestes ; adapte-les à CE produit, à ses données et à son vocabulaire. Ne garde aucun champ, aucun mot ni aucun écran qui n'existe pas ici.\n\`\`\`js\n${ref}\n\`\`\`` : ""}
+${compose ? `\nPOINT DE DÉPART, complet et déjà tenu par le serveur : garde ce composant et ajoute autour ce qui rend CE produit unique.\n\`\`\`js\n${compose}\n\`\`\`` : ref ? `\nÉCRAN DE RÉFÉRENCE (bibliothèque Bingoo) : garde son niveau de finition, sa composition et ses gestes ; adapte-les à CE produit, à ses données et à son vocabulaire. Ne garde aucun champ, aucun mot ni aucun écran qui n'existe pas ici.\n\`\`\`js\n${ref}\n\`\`\`` : ""}
 
 Réponds avec le code seul, dans un bloc \`\`\`js.`;
   // Un nouvel essai sait pourquoi le précédent a été refusé : sans cela, il payait la même erreur
@@ -314,8 +316,9 @@ export async function toursV2(jobId: string, wsId: string): Promise<{ fini?: boo
   // Le métier est posé une fois, avant le premier écran : tous s'y réfèrent, et le serveur l'applique
   if (!(app.brouillon ?? app.spec).metier) {
     const b = app.brouillon ?? app.spec, { data: d } = await admin.from("dossiers_projet").select("brouillon").eq("id", job.dossier_id).eq("workspace_id", wsId).maybeSingle();
-    const metier = metierDe(b, (d as any)?.brouillon?.conception?.transitions, (d as any)?.brouillon?.conception?.regles), { demo, corrige } = accorderDemo(b, metier);
-    await admin.from("saas_apps").update({ brouillon: { ...b, metier, demo } }).eq("id", appId); noter({ outil: "metier", ok: true, regles: Object.keys(metier.cycles).length + (metier.periode ? 1 : 0) + Object.keys(metier.validites).length, exemples_corriges: corrige.length });
+    const pret = preparer(b, (d as any)?.brouillon?.conception);
+    for (const n of pret.neuves) for (const e of Object.values(plan.ecrans ?? {}) as any[]) if (e.gere?.includes(n.avec) && !e.gere.includes(n.col)) e.gere.push(n.col);
+    await admin.from("saas_apps").update({ brouillon: pret.spec }).eq("id", appId); noter({ outil: "metier", ok: true, familles: [...(pret.metier.periode ? ["reservations"] : []), ...Object.keys(pret.metier.familles)], ajouts: pret.ajouts, exemples_corriges: pret.corrige.length });
     app = await lire();
   }
   const spec = app.brouillon ?? app.spec;
@@ -347,7 +350,7 @@ export async function toursV2(jobId: string, wsId: string): Promise<{ fini?: boo
   }
   // Un écran que l'IA n'a pas réussi ne fait plus perdre les autres : la gestion complète de ses données prend sa place, sans IA
   if (suite.faire === "echec") {
-    for (const id of suite.ecrans) { const code = codeSecours(plan.ecrans?.[id], app.brouillon ?? app.spec); if (!code) continue; await appelerConstruire(wsId, "ecrire_ecran", { app_id: appId, ecran_id: id, code }); noter({ outil: "secours", ecran: id, ok: true, erreur: plan.refus?.[id] }); }
+    for (const id of suite.ecrans) { const sp = app.brouillon ?? app.spec, code = composerEcran(sp, sp.ecrans.find((e: any) => e.id === id), plan.ecrans?.[id]) ?? codeSecours(plan.ecrans?.[id], sp); if (!code) continue; await appelerConstruire(wsId, "ecrire_ecran", { app_id: appId, ecran_id: id, code }); noter({ outil: "secours", ecran: id, ok: true, erreur: plan.refus?.[id] }); }
     app = await lire(); suite = prochaine(plan, app.brouillon ?? app.spec);
   }
   if (suite.faire === "fini") {

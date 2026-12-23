@@ -7,6 +7,8 @@ import { HttpError } from "./http.ts";
 import { regimeV1 } from "./bingoo-v1-access.mjs";
 import { scoreOpportunite } from "./opportunite.mjs";
 import { FAMILLES, familleParDefaut } from "./familles.ts";
+// @ts-ignore module JS partagé
+import { FORMES_CONNUES } from "./metier-familles.mjs";
 import { correspondanceValide, defautsConception, lireConception, conceptionAReprendre } from "./conformite-conception.mjs";
 
 const court = (v: unknown, n: number) => typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, n) : "";
@@ -286,6 +288,7 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
         "Dans formules.inclus, cite seulement des fonctions présentes dans tes écrans et des limites de volume (« Jusqu'à 300 candidats ») : jamais une fonction absente de la V1. Cinq fonctions clés au plus, toutes réellement opérationnelles : jamais une fonction décorative, simulée ou « bientôt disponible ». Si version_simplifiee_a_construire est présent, construis exactement cette version et ne promets rien d'autre. " +
         "Ne prévois jamais ce que Bingoo! fournit déjà (fourni_par_bingoo). Reste simple et réaliste : une V1 qui marche vaut mieux qu'une V1 complète. Tout en français, vouvoiement pour les utilisateurs finaux. N'invente aucun chiffre de marché. " +
         "Réponds en JSON avec exactement : concept (2 phrases), qui_paie, clientele, famille (une clé de familles_possibles), formules [{nom, prix, pour, inclus[]}], ecrans [{id, titre, but}], pages_publiques [{id, titre, but}], donnees [{nom, label, champs [{nom, type (" + TYPES.join("|") + "), valeurs?[]}]}], fonctions_cles [], ameliorations [], hors_v1 [], correspondance [{original (une fonction réelle de l'original), chez_nous (l'écran ou la fonction de ta V1 qui la couvre)}] avec 3 à 6 lignes. " +
+        FORMES_CONNUES + " " +
         // Le métier d'abord : ce qui coûte cher quand on se trompe, dans quel ordre les choses arrivent. Même appel, quelques lignes de plus
         "AVANT d'écrire les écrans, comprends la journée de travail : ce que la personne regarde en arrivant, ce qui change d'état et dans quel ordre, l'erreur qui lui coûte un client. Traduis-le en deux champs : transitions [{collection, de, vers}] = tous les passages autorisés entre les valeurs de statut (jamais d'un état final vers un autre ; les valeurs exactes de donnees), et regles [] = 3 à 6 règles métier vérifiables, une phrase chacune (« un box ne reçoit qu'un chien à la fois »). Le premier écran répond à : que dois-je faire aujourd'hui ? " +
         // Projet parti d'une idée : il n'y a pas d'entreprise d'origine, et le parcours ne demande aucun nom

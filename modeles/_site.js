@@ -10,7 +10,7 @@ let VITRINE = null;
 const donneesVitrine = () => {
   if (VITRINE) return VITRINE;
   const refs = new Map(), out = {}; let n = 0;
-  for (const [col, xs] of Object.entries(recaler(S.demo ?? {}, S.demo_ancre))) out[col] = (Array.isArray(xs) ? xs : []).slice(0, 40).map((x, i) => { const id = "d" + (++n); if (x?.ref != null) refs.set(String(x.ref), id); return { ...FICTIF("", x), id, created_at: new Date(Date.now() - i * 5e7).toISOString() }; });
+  for (const [col, xs] of Object.entries(recaler(S.demo ?? {}, S.demo_ancre))) out[col] = (Array.isArray(xs) ? xs : []).slice(0, 150).map((x, i) => { const id = "d" + (++n); if (x?.ref != null) refs.set(String(x.ref), id); return { ...FICTIF("", x), id, created_at: new Date(Date.now() - i * 5e7).toISOString() }; });
   for (const xs of Object.values(out)) for (const x of xs) for (const k of Object.keys(x)) if (k !== "ref" && /_id$/.test(k) && refs.has(String(x[k]))) x[k] = refs.get(String(x[k]));
   return (VITRINE = out);
 };

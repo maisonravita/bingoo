@@ -338,16 +338,43 @@ function quota(app: any, titulaire: any, col: string): { max: number; mot: strin
   }
   return null;
 }
-/** Règles du métier (spec.metier, metier.mjs) : la phrase à montrer si l'enregistrement les contredit. Les SaaS livrés avant n'ont pas de spec.metier. */
-async function refusMetier(admin: SupabaseClient, app: any, espace: string, col: string, avant: Record<string, unknown> | null, apres: Record<string, unknown>, moi: { id: string; at?: string } | null = null) {
-  const metier = app.spec?.metier; if (!metier?.cycles?.[col] && metier?.periode?.col !== col) return null;
-  const { controler } = await import("./metier.mjs"), p = metier.periode?.col === col ? metier.periode : null, lieu = p && String(apres[p.ressource.champ] ?? "");
+/** Règles du métier (spec.metier) : la phrase à montrer si l'enregistrement les contredit, sinon les données complétées par le serveur (montants, numéro, histoire). Les SaaS livrés avant n'ont pas de spec.metier. */
+async function regleMetier(admin: SupabaseClient, app: any, espace: string, col: string, avant: Record<string, unknown> | null, apres: Record<string, unknown>, moi: { id: string; at?: string } | null = null): Promise<{ erreur: string | null; donnees: Record<string, unknown> }> {
+  const metier = app.spec?.metier; if (!metier) return { erreur: null, donnees: apres };
+  const [{ controler }, { deriverFamille, lecturesFamille }] = await Promise.all([import("./metier.mjs"), import("./metier-familles.mjs")]), p = metier.periode?.col === col ? metier.periode : null, lieu = p && String(apres[p.ressource.champ] ?? "");
   const lire = (c: string) => admin.from("saas_app_rows").select("id, data, at").eq("app_id", app.id).eq("espace_id", espace).eq("col", c);
-  // shortcut: 1 000 périodes par ressource relues à chaque enregistrement, à borner par date si un client dépasse ce volume
+  // shortcut: 1 000 lignes relues à chaque enregistrement, à borner par date si un client dépasse ce volume
   const [v, l] = lieu ? await Promise.all([lire(col).eq(`data->>${p.ressource.champ}`, lieu).limit(1000), p.ressource.parId ? lire(p.ressource.col).eq("id", lieu).limit(1) : lire(p.ressource.col).eq(`data->>${p.ressource.nom}`, lieu).limit(1)]) : [{ data: [] }, { data: [] }];
+  const lus = Object.fromEntries(await Promise.all((lecturesFamille(metier, col, apres) as any[]).map(async (x) => { let q = lire(x.col); if (x.id) { if (!/^[0-9a-f-]{36}$/.test(x.id)) return [x.cle, []]; q = q.eq("id", x.id); } else if (x.champ) q = q.eq(`data->>${x.champ}`, x.valeur); return [x.cle, (await q.order("at", { ascending: false }).limit(1000)).data ?? []]; })));
   // Après coup (deux enregistrements au même instant) : seules les fiches plus anciennes comptent, une des deux reste donc toujours
-  const voisins = ((v.data ?? []) as any[]).filter((x) => !moi?.at || x.at < moi.at || (x.at === moi.at && x.id < moi.id));
-  return controler(metier, col, { avant, apres, id: moi?.id ?? null, voisins, ressource: ((l.data ?? []) as any[])[0]?.data ?? null }) as string | null;
+  const anciens = (xs: any[]) => xs.filter((x) => !moi?.at || x.at < moi.at || (x.at === moi.at && x.id < moi.id));
+  if (lus.memes) lus.memes = anciens(lus.memes);
+  const erreur = controler(metier, col, { avant, apres, id: moi?.id ?? null, voisins: anciens((v.data ?? []) as any[]), ressource: ((l.data ?? []) as any[])[0]?.data ?? null, lus }) as string | null;
+  return { erreur, donnees: erreur ? apres : deriverFamille(metier, col, { avant, apres, lus }) as Record<string, unknown> };
+}
+/** Deux factures émises au même instant auraient le même numéro : la plus récente prend le suivant. */
+async function numeroUnique(admin: SupabaseClient, app: any, espace: string, col: string, ligne: any) {
+  const f = Object.values(app.spec?.metier?.familles ?? {}).find((x: any) => x.col === col && x.lignes && x.numero) as any; if (!f || !ligne?.data?.[f.numero]) return ligne;
+  for (let k = 0; k < 5; k++) {
+    const { data } = await admin.from("saas_app_rows").select("id").eq("app_id", app.id).eq("espace_id", espace).eq("col", col).eq(`data->>${f.numero}`, String(ligne.data[f.numero])).order("id").limit(2);
+    if ((data ?? []).length < 2 || (data as any)[0].id === ligne.id) return ligne;
+    const m = await regleMetier(admin, app, espace, col, null, { ...ligne.data, [f.numero]: "" }), neuf = { ...ligne.data, [f.numero]: m.donnees[f.numero] };
+    await admin.from("saas_app_rows").update({ data: neuf }).eq("id", ligne.id); ligne = { ...ligne, data: neuf };
+  }
+  return ligne;
+}
+/** Un mouvement de stock change la quantité de l'article, sans perdre celui qu'un collègue enregistre au même instant. */
+async function appliquerEffet(admin: SupabaseClient, app: any, espace: string, col: string, ligne: Record<string, unknown>) {
+  if (!app.spec?.metier?.familles?.stock) return;
+  const { effetFamille } = await import("./metier-familles.mjs"), e = effetFamille(app.spec.metier, col, ligne) as any; if (!e) return;
+  for (let k = 0; k < 6; k++) {
+    let q = admin.from("saas_app_rows").select("id, data").eq("app_id", app.id).eq("espace_id", espace).eq("col", e.col); q = e.id ? q.eq("id", e.id) : q.eq(`data->>${e.champ}`, e.valeur);
+    const { data } = await q.limit(1), x = (data as any)?.[0]; if (!x) throw new Err(409, "Cet article n'existe plus.");
+    const avant = Number(x.data[e.quantite]) || 0, apres = Math.round((avant + e.delta) * 1000) / 1000; if (apres < 0) throw new Err(409, `Il ne reste que ${avant} en stock.`);
+    let w = admin.from("saas_app_rows").update({ data: { ...x.data, [e.quantite]: apres }, maj: new Date().toISOString() }).eq("id", x.id); w = x.data[e.quantite] == null ? w.is(`data->>${e.quantite}`, null) : w.eq(`data->>${e.quantite}`, String(x.data[e.quantite]));
+    const { data: ok } = await w.select("id"); if (ok?.length) return;
+  }
+  throw new Err(409, "Cet article change en même temps ailleurs : réessayez.");
 }
 async function verifierQuota(admin: SupabaseClient, app: any, titulaire: any, espace: string, col: string, publicPage = false) {
   const q = quota(app, titulaire, col);
@@ -497,7 +524,7 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       // Règle d'unicité (un créneau = une réservation) : vérifiée avant, puis après l'enregistrement (deux visiteurs au même instant)
       const RGp = await import("./regles-donnees.ts"), rgp = RGp.reglesDe(app.spec), ru = (rgp.uniques ?? []).find((x) => x.col === col);
       const memes = async () => { if (!ru) return []; let q = admin.from("saas_app_rows").select("id, data, at").eq("app_id", app.id).eq("espace_id", espace).eq("col", col); for (const c of ru.champs.slice(0, 4)) q = q.eq(`data->>${c}`, String((b.data as any)?.[c] ?? "")); return ((await q.limit(20)).data ?? []) as any[]; };
-      { const m = await refusMetier(admin, app, espace, col, null, propre(b.data)); if (m) throw new Err(409, m.replace(/ \([^)]*\)\.$/, ".")); } // un visiteur ne voit jamais le nom d'un autre client
+      { const m = await regleMetier(admin, app, espace, col, null, propre(b.data)); if (m.erreur) throw new Err(409, m.erreur.replace(/ \([^)]*\)\.$/, ".")); b.data = m.donnees; } // un visiteur ne voit jamais le nom d'un autre client
       if (ru && RGp.conflitUnique(rgp, col, propre(b.data), await memes())) throw new Err(409, "Ce créneau vient d'être pris, choisissez-en un autre.");
       const { data: r } = await admin.from("saas_app_rows").insert({ app_id: app.id, user_id: espace, espace_id: espace, col, data: { ...propre(b.data), _public: true, _ip: ip } }).select("id, data, at, maj").single();
       if (ru && r && RGp.perdantSimultane(rgp, col, r as any, await memes())) { await admin.from("saas_app_rows").delete().eq("id", (r as any).id); throw new Err(409, "Ce créneau vient d'être pris, choisissez-en un autre."); }
@@ -1247,9 +1274,14 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
         donnees = { ...donnees, _pour: (cible as any).espace_id };
       }
       { const c = await unique(col, donnees); if (c) throw new Err(409, `Déjà pris : une autre fiche a les mêmes ${c.regle.champs.join(" et ")}.`); }
-      { const m = await refusMetier(admin, app, espace, col, null, donnees); if (m) throw new Err(409, m); }
+      { const m = await regleMetier(admin, app, espace, col, null, donnees); if (m.erreur) throw new Err(409, m.erreur); donnees = m.donnees; }
       const { data } = await admin.from("saas_app_rows").insert({ app_id: app.id, user_id: user.id, espace_id: espace, col, data: donnees }).select("id, data, at, maj, espace_id, user_id").single();
-      if (data && (app.spec as any)?.metier?.periode?.col === col) { const m = await refusMetier(admin, app, espace, col, null, donnees, data as any); if (m) { await admin.from("saas_app_rows").delete().eq("id", (data as any).id); throw new Err(409, m); } }
+      if (data && (app.spec as any)?.metier) {
+        const annuler = async (m: string) => { await admin.from("saas_app_rows").delete().eq("id", (data as any).id); throw new Err(409, m); };
+        const m = await regleMetier(admin, app, espace, col, null, donnees, data as any); if (m.erreur) await annuler(m.erreur);
+        await appliquerEffet(admin, app, espace, col, donnees).catch((e) => annuler(e instanceof Err ? e.message : "Le stock n'a pas pu être mis à jour."));
+        Object.assign(data as any, await numeroUnique(admin, app, espace, col, data));
+      }
       // Deux enregistrements au même instant : la fiche la plus ancienne reste, l'autre est retirée et refusée
       if (data && (regles.uniques ?? []).some((x) => x.col === col)) { const r = (regles.uniques ?? []).find((x) => x.col === col)!; let q = rows().eq("col", col); for (const c of r.champs.slice(0, 4)) q = q.eq(`data->>${c}`, String((donnees as any)[c] ?? "")); const { data: L } = await q.limit(20);
         if (RG.perdantSimultane(regles, col, data as any, (L ?? []) as any)) { await admin.from("saas_app_rows").delete().eq("id", (data as any).id); throw new Err(409, `Déjà pris : une autre fiche vient d'être enregistrée avec les mêmes ${r.champs.join(" et ")}.`); } }
@@ -1267,15 +1299,17 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       if (!cur || !RG.peutVoir(droitsDe(col), cur.data as any)) throw new Err(404, "Élément introuvable");
       { const c = await unique(col, { ...(cur.data as object), ...propre(b.data) }, cur.id); if (c) throw new Err(409, `Déjà pris : une autre fiche a les mêmes ${c.regle.champs.join(" et ")}.`); }
       const gp = gardePaye(cur.data, propre(b.data));
-      { const m = await refusMetier(admin, app, espace, col, cur.data as any, { ...(cur.data as object), ...gp.nouv }, { id: cur.id }); if (m) throw new Err(409, m); }
+      { const m = await regleMetier(admin, app, espace, col, cur.data as any, { ...(cur.data as object), ...gp.nouv }, { id: cur.id }); if (m.erreur) throw new Err(409, m.erreur); gp.nouv = m.donnees; }
       const garde = { ...(parties(col) ? { _pour: (cur.data as any)?._pour } : {}), ...gp.garde };
       const { data } = await admin.from("saas_app_rows").update({ data: { ...sansCalcul(propre({ ...(cur.data as object), ...gp.nouv })), ...garde }, maj: new Date().toISOString() }).eq("id", cur.id).select("id, data, at, maj").single();
+      if (data) Object.assign(data as any, await numeroUnique(admin, app, espace, col, data));
       if (data && ((app.spec as any)?.automatisations ?? []).length) (data as any).data = await autos("fiche_modifiee", col, data as any, cur.data as any);
       if ((app as any).connexions?.liste?.length) { const { prevenir } = await import("./connexions.ts"); prevenir(admin, app as any, "fiche_modifiee", { id: data?.id, ...((data?.data as object) ?? {}) }, col); }
       return { status: 200, body: ligne(data) };
     }
     if (action === "remove") {
       { const f = droitsDe(colOk(b.col)); if (f) { const { data: cur } = await rows().eq("col", colOk(b.col)).eq("id", String(b.id)).maybeSingle(); if (!cur || !RG.peutVoir(f, (cur as any).data)) throw new Err(404, "Élément introuvable"); } }
+      if ((app.spec as any)?.metier) { const { data: cur } = await rows().eq("col", colOk(b.col)).eq("id", String(b.id)).maybeSingle(), { refusSuppression } = await import("./metier-familles.mjs"), m = cur && (cur as any).data?._exemple !== true ? refusSuppression((app.spec as any).metier, colOk(b.col), (cur as any).data) : null; if (m) throw new Err(409, m); }
       await admin.from("saas_app_rows").delete().eq("app_id", app.id).eq("espace_id", espace).eq("col", colOk(b.col)).eq("id", String(b.id));
       return { status: 200, body: { ok: true } };
     }
