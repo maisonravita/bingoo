@@ -2,7 +2,8 @@
 // qu'après livraison, par le robot ou par le membre. « bloquant » : l'écran ne marcherait pas ; « finition » : il ferait brouillon.
 export const COMPOSANTS = ["Onglets", "TitreCarte", "Avatar", "Tendance", "Kpi", "Segments", "Pastille", "Menu", "Carte", "Entete", "Recherche", "Pill", "Vide", "Bouton", "ChoixRecherche", "Panneau", "Courbe",
   // Espaces de travail : annoncés à l'IA mais oubliés ici, chaque écran qui s'en servait était refusé puis réécrit (et repayé)
-  "Etapes", "Semaine", "AFaire", "Fiche", "Frise", "Appel", "Remplissage", "Gestion"];
+  "Etapes", "Semaine", "AFaire", "Fiche", "Frise", "Appel", "Remplissage", "Gestion",
+  "Journee", "Boite", "Score", "Occupation", "Chemin", "Indicateurs", "Allure", "Couloirs"];
 const FOURNIS = new Set([...COMPOSANTS, "Icone", "Fragment"]);
 export const UI = new Set(["Page", "Card", "Stat", "Badge", "Button", "Input", "Textarea", "Select", "Modal", "Table", "Empty", "Loading", "Tabs", "Bar", "Ligne", "Donut", "Progress", "Calendrier", "Kanban", "Icone", "Creneaux", "Editeur", "Chat", "ConstructeurFormulaire", "Questionnaire", "Vitrine", "EditeurVitrine", "Toile", "Tableau", "Fiches", "Formulaire", "Chrono", "Liste", "Galerie", "Fil", "Anneau", "Classement", "Fichier", "BoutonPayer"]);
 const tous = (re, t) => [...t.matchAll(re)];

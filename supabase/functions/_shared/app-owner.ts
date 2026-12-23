@@ -1,5 +1,7 @@
 // Réglages d'un SaaS construit par Bingoo!, côté créateur : encaissement (Stripe), nom de domaine (Vercel), chiffres.
 // deno-lint-ignore-file no-explicit-any
+// @ts-ignore module JS partagé
+import { finPeriode } from "./stripe-evenements.mjs";
 import { garderApparence, revenirApparence, resumeApparences } from "./apparence.ts";
 import { admin, ask, askJson } from "./core.ts";
 import { HttpError } from "./http.ts";
@@ -515,7 +517,7 @@ export async function appStripeSync(appId: string) {
     if (!s) continue;
     const it = s.items?.data?.[0]?.price;
     const montant = it?.unit_amount != null ? Math.round((it.unit_amount / 100) * (it.recurring?.interval === "year" ? 1 / 12 : 1) * 100) / 100 : null;
-    await admin.from("saas_app_users").update({ verifie_at: maintenant, abonnement: { statut: s.status, formule: s.metadata?.formule ?? null, montant, fin_periode: s.current_period_end ? new Date(s.current_period_end * 1000).toISOString() : null, annule: !!s.cancel_at_period_end, depuis: s.start_date ? new Date(s.start_date * 1000).toISOString() : null } }).eq("id", u.id);
+    await admin.from("saas_app_users").update({ verifie_at: maintenant, abonnement: { statut: s.status, formule: s.metadata?.formule ?? null, montant, fin_periode: finPeriode(s), annule: !!s.cancel_at_period_end, depuis: s.start_date ? new Date(s.start_date * 1000).toISOString() : null } }).eq("id", u.id);
   }
   await admin.from("saas_apps").update({ stripe_sync_at: maintenant }).eq("id", appId);
   return { synchro: true, abonnements: subs.length };

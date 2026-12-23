@@ -129,7 +129,7 @@ export async function jouerParcours({ spec, navigateur, appHtml, contrat = null,
     await p.recharger(); return p;
   };
   const cliquer = async (p, i) => {  if (process.env.TRACE) console.log("   clic", await p.locator(`[data-r="${i}"]`).first().innerText().then((t) => t.replace(/\s+/g, " ").slice(0, 60)).catch(() => "?")); const el = p.locator(`[data-r="${i}"]`).first(); try { await el.click({ timeout: 1500 }); } catch { await el.evaluate((x) => x.click()).catch(() => {}); } await attendre(230); };
-  const aller = async (p, id) => { const i = prives.findIndex((e) => e.id === id), n = spec.disposition && ["haut", "onglets"].includes(spec.disposition) ? "header nav button" : "aside nav button"; for (let k = 0; k < 3 && await p.R("dialogue").catch(() => null); k++) { await p.keyboard.press("Escape"); await attendre(120); } await p.locator(n).nth(Math.max(0, i)).evaluate((b) => b.click()); await attendre(420); if (spec.complements?.[id]) await onglet(prives[i].titre); };
+  const aller = async (p, id) => { const i = prives.findIndex((e) => e.id === id), n = (spec.cadre ? ["bandeau", "console", "couverture"].includes(spec.cadre) : ["haut", "onglets"].includes(spec.disposition)) ? "header nav button" : "aside nav button"; for (let k = 0; k < 3 && await p.R("dialogue").catch(() => null); k++) { await p.keyboard.press("Escape"); await attendre(120); } await p.locator(n).nth(Math.max(0, i)).evaluate((b) => b.click()); await attendre(420); if (spec.complements?.[id]) await onglet(prives[i].titre); };
   // Onglet par son nom exact : l'écran lui-même, ou une donnée ajoutée par le contrôle qualité
   const onglet = async (t) => { await page.locator('main [role=tab]').filter({ hasText: new RegExp('^\\s*' + String(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*$', 'i') }).first().evaluate((b) => b.click()).catch(() => {}); await attendre(200); };
   const repere = () => S.journal.length, depuis = (k, ...actions) => S.journal.slice(k).filter((x) => actions.includes(x.action));
@@ -383,7 +383,7 @@ export async function jouerParcours({ spec, navigateur, appHtml, contrat = null,
         await relire(t); if ((await ecrire(t)) !== 402) return [false, "Le paiement abandonné ouvre quand même l'accès."];
         if (K.reel) { await K.refuser(s); await relire(t); if ((await ecrire(t)) !== 402) return [false, "Une carte refusée ouvre quand même l'accès."]; }
         const a = await K.payer(s); await p.recharger({ token: t, paiement: S.app.paiement, retourPaiement: true }); await attendre(500);
-        const e = (await relire(t)).body; if (!e.acces || e.abonnement?.formule !== f.nom || (await ecrire(t)) !== 200) return [false, "Le paiement est passé, mais l'accès ne s'ouvre pas."];
+        const e = (await relire(t)).body; if (!e.acces || e.abonnement?.formule !== f.nom || (await ecrire(t)) !== 200) return [false, "Le paiement est passé, mais l'accès ne s'ouvre pas."]; if (!e.abonnement.fin_periode) return [false, "La date du prochain paiement manque sur la page d'abonnement."];
         if (/essai est termin/i.test(await p.locator("body").innerText())) return [false, "Le paiement est passé, mais l'écran le réclame encore."];
         if ((await ecrire(autre)) !== 402) return [false, "Le paiement d'un client ouvre l'accès à un autre."];
         await K.resilier(a); await relire(t); if ((await ecrire(t)) !== 402) return [false, "Après résiliation, l'accès reste ouvert."];

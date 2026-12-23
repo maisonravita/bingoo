@@ -1,0 +1,17 @@
+// Préproduction isolée : le vrai code des SaaS sur un vrai Supabase vide (Docker, sur la machine de GitHub). Aucune donnée, aucun secret, aucun SaaS de la production.
+// Joue ce que la base en mémoire ne peut pas prouver : comptes étanches, données gardées, plafond IA sous appels parallèles. Lancé par .github/workflows/preprod.yml.
+import assert from "node:assert/strict"; import { randomUUID } from "node:crypto"; import { createClient } from "@supabase/supabase-js";
+import { vraiServeur } from "../qualite/serveur-memoire.mjs"; import { exemple } from "../qualite/exemple.mjs"; import { ouvrirCaisse, PLAFOND_PROJET } from "../../supabase/functions/_shared/caisse-projet.mjs";
+const url = process.env.PREPROD_URL, cle = process.env.PREPROD_CLE; if (!/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(url ?? "")) throw new Error("Préproduction locale uniquement : " + url);
+const base = createClient(url, cle, { auth: { persistSession: false } }), dire = (t) => console.log("✓ " + t), bien = async (r) => { const x = await r; if (x.error) throw new Error(JSON.stringify(x.error)); return x.data; };
+const ws = randomUUID(), id = randomUUID(), slug = "preprod-" + id.slice(0, 6), spec = exemple();
+await bien(base.from("workspaces").insert({ id: ws, name: "Préproduction" })); await bien(base.from("saas_apps").insert({ id, workspace_id: ws, slug, statut: "pret", spec, version: 1 }));
+const { appApi } = await vraiServeur(); let ip = 0;
+const appeler = (action, corps = {}, jeton) => appApi(base, new Request("https://preprod.test/api", { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": `10.1.0.${++ip}`, ...(jeton ? { "x-app-token": jeton } : {}) }, body: JSON.stringify(corps) }), slug, action);
+const compte = async (n) => { const r = await appeler("signup", { email: n + "@essai-bingoo.fr", password: "Robot-Essai-9", nom: n }); assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body.token; };
+const a = await compte("alice"), b = await compte("bruno"), col = spec.collections[0].nom, champ = spec.collections[0].champs[0].nom;
+const l = await appeler("add", { col, data: { [champ]: "Réservé à Alice" } }, a); assert.equal(l.status, 200, JSON.stringify(l.body));
+const voit = async (t) => (await appeler("list", { col }, t)).body.some((x) => x.id === l.body.id); assert.ok(await voit(a)); assert.ok(!(await voit(b))); assert.notEqual((await appeler("update", { col, id: l.body.id, data: { [champ]: "Volé" } }, b)).status, 200); dire("Deux comptes étanches sur PostgreSQL");
+await appeler("logout", {}, a); const a2 = (await appeler("login", { email: "alice@essai-bingoo.fr", password: "Robot-Essai-9" })).body.token; assert.ok(await voit(a2)); dire("Données retrouvées après reconnexion");
+const caisse = ouvrirCaisse({ rpc: (n, x) => base.rpc(n, x), prix: () => 0.2, refuser: (s, m) => Object.assign(new Error(m), { status: s }) }), p = randomUUID(), r = await Promise.allSettled([...Array(20)].map(() => caisse.engager({ model: "x", max_tokens: 1, messages: [] }, ws, { projet: p, phase: "ecran", plafond: PLAFOND_PROJET, strict: true })));
+const total = (await bien(base.from("ia_engagements").select("reserve_eur").eq("projet", p))).reduce((t, x) => t + Number(x.reserve_eur), 0); assert.ok(r.some((x) => x.status === "rejected") && total <= PLAFOND_PROJET); dire(`Plafond tenu sous 20 appels parallèles : ${total.toFixed(2)} € réservés au plus`);

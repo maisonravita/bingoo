@@ -1,0 +1,31 @@
+# Préproduction isolée, sans abonnement : un Supabase complet et vide, ouvert dans Docker le temps de l'essai, puis effacé.
+# La production n'est touchée qu'en LECTURE, et seulement pour sa structure (tables, règles, fonctions) : ni donnée, ni clé. Lancement manuel.
+name: Préproduction isolée
+on: { workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npm install --no-save --no-audit --no-fund playwright-core@1.56.1
+      - uses: supabase/setup-cli@v1
+        with: { version: 3.1.0 }
+      - name: Supabase vide sur cette machine
+        run: mkdir -p /tmp/pp && cd /tmp/pp && supabase init --force && supabase start -x studio,imgproxy,vector,logflare,realtime,edge-runtime,inbucket && supabase status -o env > /tmp/pp/env
+      - name: Structure de la production, sans données
+        env: { SUPABASE_ACCESS_TOKEN: "${{ secrets.SUPABASE_ACCESS_TOKEN2 || secrets.SUPABASE_ACCESS_TOKEN }}" }
+        run: node -e 'import("./scripts/preprod/schema.mjs").then(async (m) => require("fs").writeFileSync("/tmp/pp/schema.sql", m.enSql(await m.lireStructure({ ref:"fbsjbnnmzazylmquzryo", jeton:process.env.SUPABASE_ACCESS_TOKEN })).join(";\n") + ";\n"))'
+      - name: Charger la structure, puis les migrations de la branche
+        run: |
+          source /tmp/pp/env
+          psql "$DB_URL" -qAtX -f /tmp/pp/schema.sql 2>&1 | grep -c ERROR || true
+          psql "$DB_URL" -qX -v ON_ERROR_STOP=1 -c "grant all on all tables in schema public to service_role; grant all on all sequences in schema public to service_role;"
+          psql "$DB_URL" -qX -v ON_ERROR_STOP=1 -f supabase/migrations/20261223090000_cout_par_projet.sql -c "notify pgrst, 'reload schema'"
+      - name: Vrai code, vraie base, aucun SaaS existant
+        run: source /tmp/pp/env && PREPROD_URL="$API_URL" PREPROD_CLE="$SERVICE_ROLE_KEY" node scripts/preprod/essai.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Construction v2 simulée et plafond
+        run: node tests/build-v2-simule.mjs && node tests/caisse-projet.mjs

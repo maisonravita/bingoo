@@ -47,10 +47,12 @@ export function choisir({ texte, nom, id, couleur, recents = [] }) {
   const c = d.couleurs.map((x, i) => ({ x, n: servie(x) - (x === voulue ? 0.5 : 0), r: (i - g % d.couleurs.length + d.couleurs.length) % d.couleurs.length })).sort((a, b) => a.n - b.n || a.r - b.r)[0].x;
   return { direction: d, couleur: c };
 }
+/** Charpente de l'espace connecté : un salon, un outil d'écriture et un parc locatif ne s'ouvrent pas sur le même menu. */
+export const CADRES = { cabinet: "registre", carnet: "registre", studio: "rail", campus: "rail", clinique: "rail", salon: "bandeau", terroir: "bandeau", pilotage: "console", signal: "console", logis: "couverture", club: "couverture" };
 /** Pose l'univers sur le SaaS : la coque, les composants et la page de vente en héritent. */
 export function appliquer(spec, { direction: d, couleur }) {
   const couleurs = palette(couleur, d.fond, d.encre);
-  return { ...spec, couleur: couleurs.primary, style: d.style, forme: d.forme, fond: "gris", direction: { id: d.id, nom: d.nom },
+  return { ...spec, couleur: couleurs.primary, style: d.style, forme: d.forme, fond: "gris", direction: { id: d.id, nom: d.nom }, cadre: CADRES[d.id] ?? null,
     design: { mode: "light", couleurs, polices: { titres: d.titres, texte: d.texte } },
     ...(spec.page?.sections?.length ? { page: { ...spec.page, sections: spec.page.sections.map((s, i) => i === 0 ? { ...s, variante: d.hero } : s) } } : {}) };
 }

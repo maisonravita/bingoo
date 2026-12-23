@@ -16,8 +16,8 @@ const EN_TRACE = {
   // Mis bout à bout, un tracé qui commence par « m » (relatif) partirait de la fin du précédent : son départ est rendu absolu
   path: (a) => a.d.replace(/^m\s*(-?[\d.]+)[ ,]?(-?[\d.]+)\s*(?=(-?[\d.])?)/, (_t, x, y, suite) => `M${x} ${y}${suite ? "l" : ""}`),
   line: (a) => `M${a.x1} ${a.y1}L${a.x2} ${a.y2}`,
-  polyline: (a) => "M" + a.points.trim().replace(/\s+/g, "L").replace(/,/g, " "),
-  polygon: (a) => "M" + a.points.trim().replace(/\s+/g, "L").replace(/,/g, " ") + "z",
+  polyline: (a) => "M" + a.points.trim().split(/[\s,]+/).reduce((t, n, i) => t + (i ? (i % 2 ? " " : "L") : "") + n, ""),
+  polygon: (a) => "M" + a.points.trim().split(/[\s,]+/).reduce((t, n, i) => t + (i ? (i % 2 ? " " : "L") : "") + n, "") + "z",
   circle: ({ cx, cy, r: q }) => `M${r(cx - q)} ${cy}a${q} ${q} 0 1 0 ${2 * q} 0a${q} ${q} 0 1 0 ${-2 * q} 0`,
   ellipse: ({ cx, cy, rx, ry }) => `M${r(cx - rx)} ${cy}a${rx} ${ry} 0 1 0 ${2 * rx} 0a${rx} ${ry} 0 1 0 ${-2 * rx} 0`,
   rect: ({ x = 0, y = 0, width: w, height: h, rx }) => { const q = Number(rx ?? 0), [X, Y, W, H] = [x, y, w, h].map(Number); return `M${X + q} ${Y}h${W - 2 * q}a${q} ${q} 0 0 1 ${q} ${q}v${H - 2 * q}a${q} ${q} 0 0 1 ${-q} ${q}h${-(W - 2 * q)}a${q} ${q} 0 0 1 ${-q} ${-q}v${-(H - 2 * q)}a${q} ${q} 0 0 1 ${q} ${-q}z`; },

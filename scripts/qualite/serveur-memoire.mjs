@@ -52,7 +52,7 @@ export function baseMemoire(tables = {}, rpc = {}) {
 // Réponse d'essai de l'IA d'un SaaS : la forme demandée dans la consigne, remplie de valeurs d'essai (aucun appel, aucun crédit)
 globalThis.__IA_ESSAI = (p) => { const o = {}, t = String(p ?? ""), bloc = /\{[\s\S]*\}/.exec(t)?.[0] ?? t; for (const m of bloc.matchAll(/["']?([a-z_][a-z0-9_]{1,30})["']?\s*:\s*([^,}\n]{0,80})/gi)) { const d = m[2]; o[m[1]] ??= /^\s*\[/.test(d) ? [] : /nombre|\b0\b|\d+\s*(?:à|-)\s*\d+|number|score/i.test(d + m[1]) ? 70 : /true|false|bool/i.test(d) ? true : "Texte d'essai rédigé par le robot."; } return o; };
 let charge = null;
-const vraiServeur = () => charge ??= (async () => {
+export const vraiServeur = () => charge ??= (async () => {
   const r = await build({ entryPoints: [join(RACINE, "supabase/functions/_shared/app-runtime.ts")], bundle: true, write: false, format: "esm", platform: "node", logLevel: "error", external: ["npm:*"],
     plugins: [{ name: "dehors", setup(b) {
       // E-mails, IA, paiement, messagerie : remplacés par une trace. Le reste du serveur est le vrai code.
@@ -106,7 +106,7 @@ function stripeReel(app, rpc) {
 /** Branche le paiement d'essai sur un SaaS en mémoire. payer(session) : ce que Stripe ferait quand la carte passe. */
 function stripeEssai(app, rpc) {
   const cle = "sk_test_" + crypto.randomUUID().replace(/-/g, ""), K = { clients: [], sessions: [], abonnements: [] }; comptes.set(cle, K); rpc.saas_cle_lire = cle; app.paiement = { actif: true, essai_jours: 14 };
-  return { ...K, payer: ({ params: p }) => { const jour = Math.floor(Date.now() / 1000), a = { id: "sub_" + crypto.randomUUID().slice(0, 14), customer: p.customer, status: "active", metadata: { formule: p["subscription_data[metadata][formule]"] }, start_date: jour, current_period_end: jour + 30 * 86400, cancel_at_period_end: false, items: { data: [{ price: { unit_amount: Number(p["line_items[0][price_data][unit_amount]"]), recurring: { interval: "month" } } }] } }; K.abonnements.push(a); return a; }, resilier: (a) => { a.status = "canceled"; },
+  return { ...K, payer: ({ params: p }) => { const jour = Math.floor(Date.now() / 1000), a = { id: "sub_" + crypto.randomUUID().slice(0, 14), customer: p.customer, status: "active", metadata: { formule: p["subscription_data[metadata][formule]"] }, start_date: jour, cancel_at_period_end: false, items: { data: [{ current_period_end: jour + 30 * 86400, price: { unit_amount: Number(p["line_items[0][price_data][unit_amount]"]), recurring: { interval: "month" } } }] } }; K.abonnements.push(a); return a; }, resilier: (a) => { a.status = "canceled"; },
     debrancher: () => { comptes.delete(cle); delete rpc.saas_cle_lire; app.paiement = null; } };
 }
 

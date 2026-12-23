@@ -6,6 +6,8 @@
 // - Pas de nombre maximal de comptes ; les inscriptions sont limitées par adresse IP (anti-abus).
 // deno-lint-ignore-file no-explicit-any
 // @ts-ignore module JS partagé
+// @ts-ignore module JS partagé
+import { finPeriode } from "./stripe-evenements.mjs";
 import { JETON } from "./couverture.mjs";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.45.4";
 
@@ -183,7 +185,7 @@ async function rafraichir(admin: SupabaseClient, app: any, u: any, force = false
     const s = subs.find((x) => ACTIF.includes(x.status)) ?? subs[0];
     const it = s?.items?.data?.[0]?.price;
     const montant = it?.unit_amount != null ? (it.unit_amount / 100) * (it.recurring?.interval === "year" ? 1 / 12 : 1) : null;
-    const abonnement = s ? { statut: s.status, formule: s.metadata?.formule ?? null, montant, fin_periode: s.current_period_end ? new Date(s.current_period_end * 1000).toISOString() : null, annule: !!s.cancel_at_period_end, depuis: s.start_date ? new Date(s.start_date * 1000).toISOString() : null } : null;
+    const abonnement = s ? { statut: s.status, formule: s.metadata?.formule ?? null, montant, fin_periode: finPeriode(s), annule: !!s.cancel_at_period_end, depuis: s.start_date ? new Date(s.start_date * 1000).toISOString() : null } : null;
     await admin.from("saas_app_users").update({ abonnement, verifie_at: new Date().toISOString() }).eq("id", u.id);
     await premierPaiement(app, u, abonnement);
     return { ...u, abonnement };
