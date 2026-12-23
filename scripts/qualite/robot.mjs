@@ -23,7 +23,7 @@ function outils() {
   const menu = (el) => { const m = el.closest("nav,aside"); return !!m && !m.closest("main"); }; // le menu du logiciel, pas une colonne de la page
   const nom = (el) => String(el.innerText || el.getAttribute("aria-label") || el.getAttribute("title") || "").replace(/\s+/g, " ").trim();
   const NON = /supprim|effac|deconnex|quitter|annuler|fermer|recommencer|vider|imprim|telecharg|export|pdf|csv|stripe|abonn|importer|^plus tard$|^masquer$|^(?:✓|\d) |^←|^✕$|^×$|^x$/;
-  const CREER = /^\+|ajout|nouveau|nouvel|creer|enregistrer un|inviter|activer|planifier|programmer|presenter|proposer|inscrire|deposer|noter/;
+  const CREER = /^\+|ajout|\bsaisir|nouveau|nouvel|creer|enregistrer un|inviter|activer|planifier|programmer|presenter|proposer|inscrire|deposer|noter/;
   const VALIDER = /enregistr|ajout|creer|valider|envoyer|confirmer|reserver|sauvegard|publier|terminer|activer|continuer|suivant|postuler|inscrire|demander|deposer|presenter|programmer|planifier|^ok$/;
   R.dialogue = () => [...document.querySelectorAll("[role=dialog],[role=alertdialog],[aria-modal=true]")].filter(vu).pop() ?? null;
   const main = () => document.querySelector("main") ?? document.getElementById("root");

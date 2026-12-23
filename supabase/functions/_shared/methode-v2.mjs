@@ -1,7 +1,7 @@
 // Méthode de construction v2 (22 déc. 2026) : fonctions pures, testées dans tests/methode-v2.mjs.
 const liste = (x) => Array.isArray(x) ? x : [];
 export const cle = (x) => String(x ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 30);
-const mots = (v, n) => { const t = String(v ?? "").replace(/\s+/g, " ").trim(); if (t.length <= n) return t; const c = t.slice(0, n + 1); return c.slice(0, Math.max(c.lastIndexOf(" "), Math.floor(n * 0.6))).replace(/[\s,;:]+$/, ""); };
+const mots = (v, n) => { const t = String(v ?? "").replace(/\s+/g, " ").trim(); if (t.length <= n) return t; const c = t.slice(0, n + 1); return c.slice(0, Math.max(c.lastIndexOf(" "), Math.floor(n * 0.6))).replace(/[\s,;:]+$/, "").replace(/(?:\s+(?:et|ou|de|du|des|la|le|les|un|une|à|au|aux|pour|par|avec|en|sur))+$/i, ""); };
 export const coupeAuMot = mots;
 
 /** Paramètres de creer_saas : la conception est reprise par le serveur au mot près (avant, l'IA la retapait : 13 494 jetons, et des oublis). */

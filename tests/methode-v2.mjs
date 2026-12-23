@@ -28,3 +28,4 @@ assert.ok(q("return html`<${Inconnu}/>`")); assert.ok(q('useCollection("factures
 assert.ok(q('useCollection("clients")', { id: "p", public: true, lecture: [] }), "page publique : données non ouvertes refusées");
 for (const f of ["modeles-commun.ts"]) assert.equal(fs.readFileSync("supabase/functions/_shared/" + f, "utf8"), fs.readFileSync("src/lib/composantsPro.js", "utf8"));
 console.log("methode-v2 : ok");
+{ const { coupeAuMot } = await import('../supabase/functions/_shared/methode-v2.mjs'); assert.equal(coupeAuMot('Stagiaires et entreprises clientes', 24), 'Stagiaires'); assert.equal(coupeAuMot('Sessions', 24), 'Sessions'); }
