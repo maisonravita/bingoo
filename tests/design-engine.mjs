@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 // Execute the real templates, preserving literal markup and resolved attributes.
 // This checks the emitted HTML contract, not browser measurements (those belong to the visual bank).
-const source = fs.readFileSync("modeles/_pro.js", "utf8");
+const source = fs.readFileSync("modeles/_pro.js", "utf8") + "\n" + fs.readFileSync("modeles/_periode.js", "utf8") + "\n//@familles\n" + fs.readFileSync("modeles/_familles.js", "utf8") + "\n" + fs.readFileSync("modeles/_objets.js", "utf8");
 const { COMMUN } = await import("../src/lib/composantsPro.js");
 assert.equal(COMMUN, source + "\n", "Le moteur doit charger exactement cette version des composants");
 assert.equal(fs.readFileSync("src/lib/composantsPro.js", "utf8"), fs.readFileSync("supabase/functions/_shared/modeles-commun.ts", "utf8"));

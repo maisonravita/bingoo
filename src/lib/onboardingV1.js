@@ -182,7 +182,7 @@ export function normaliserBrouillon(raw = {}) {
     price: finite(raw.price, 39, 0.01, 100000),
     category: text(raw.category, 60),
     strategy: STRATEGIES.some(x => x.id === raw.strategy) ? raw.strategy : "prouve",
-    idea: text(raw.idea, 400),
+    idea: text(raw.idea, 600),
     projectName: text(raw.projectName, 100)||proposerNomProjet(inspiration),
     inspiration, miniAnalyse,
     clientele: inspiration?.pour_qui||text(raw.clientele,180)||miniAnalyse?.clientele||"",

@@ -452,7 +452,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
             <span className={"t-icone t-teinte-"+i%4}><Icone size={26} strokeWidth={1.75}/></span><strong>{c.label}</strong>{active&&<Check className="t-coche" size={18}/>}
           </button>;})}
         </div>}
-        {page==="idee"&&<div className="v7-goal v1-goal"><label className="v7-field">Mon idée de business<textarea rows={5} maxLength={400} value={draft.idea} onChange={e=>set("idea",e.target.value)} placeholder="Ex. Un outil de réservation pour les restaurants qui permet de réduire les absences…"/></label><small>{draft.idea.length}/400</small><button className="v7-primary w-full" disabled={draft.idea.trim().length<15} onClick={()=>aller("idee_resultats")}>Rechercher des SaaS similaires <ArrowRight size={17}/></button></div>}
+        {page==="idee"&&<div className="v7-goal v1-goal"><label className="v7-field">Mon idée de business<textarea rows={5} maxLength={600} value={draft.idea} onChange={e=>set("idea",e.target.value)} placeholder="Ex. Un outil de réservation pour les restaurants qui permet de réduire les absences…"/></label><small>{draft.idea.length}/600</small><button className="v7-primary w-full" disabled={draft.idea.trim().length<15} onClick={()=>aller("idee_resultats")}>Rechercher des SaaS similaires <ArrowRight size={17}/></button></div>}
         {["tendances","idee_resultats"].includes(page)&&<>
           {page==="idee_resultats"&&<div className="v1-dossier"><span className="v7-badge"><Rocket size={22}/></span><div><strong>Ton idée</strong><small>{draft.idea}</small></div></div>}
           {decouverte.error?<p className="v1-status" role="status">{decouverte.message||"Recherche indisponible."} <button className="v7-secondary" onClick={()=>setRetry(x=>x+1)}>Réessayer</button></p>:decouverte.key!==cleDecouverte||decouverte.cartes===null?<p className="v1-status" role="status">Recherche dans le catalogue…</p>:<>
@@ -479,7 +479,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
           <p className="v7-source-note">Chaque chiffre vient d’une source publique : ce n’est ni un bénéfice, ni une prévision pour toi.</p>
         </>}
         {page === "ambition" && <div className="v7-goal v1-goal">
-          {draft.intent === "validation" && <label className="v7-field">Ton idée<textarea rows={2} maxLength={400} value={draft.idea} onChange={e=>set("idea",e.target.value)} placeholder="Décris ton concept…"/></label>}
+          {draft.intent === "validation" && <label className="v7-field">Ton idée<textarea rows={2} maxLength={600} value={draft.idea} onChange={e=>set("idea",e.target.value)} placeholder="Décris ton concept…"/></label>}
           <div className="v7-goal-head"><small>Ton objectif de chiffre d'affaires</small><output htmlFor="v1-goal">{format(draft.goal)} <small>€ / mois</small></output></div>
           <input id="v1-goal" type="range" min="0" max={OBJECTIFS.length-1} value={Math.max(0,OBJECTIFS.indexOf(draft.goal))} onChange={e=>set("goal",OBJECTIFS[Number(e.target.value)])} aria-label="Objectif mensuel" aria-valuetext={format(draft.goal)+" euros par mois"} style={{"--v7-fill":(Math.max(0,OBJECTIFS.indexOf(draft.goal))/(OBJECTIFS.length-1)*100)+"%"}}/>
           <div className="v7-range-labels"><span>500 €</span><span>1 000 000 €</span></div>
@@ -488,7 +488,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
           <button className="v7-primary w-full" disabled={nombreClients(draft.goal,draft.price)===null || draft.price<.01 || draft.price>100000} onClick={()=>aller("marche")}>Continuer <ArrowRight size={17}/></button>
         </div>}
         {page === "marche" && <>
-          {draft.intent === "concurrents" && <label className="v7-field v1-market-input">Ton activité ou un concurrent à étudier<textarea rows={2} maxLength={400} value={draft.idea} onChange={e=>set("idea",e.target.value)}/></label>}
+          {draft.intent === "concurrents" && <label className="v7-field v1-market-input">Ton activité ou un concurrent à étudier<textarea rows={2} maxLength={600} value={draft.idea} onChange={e=>set("idea",e.target.value)}/></label>}
           <div className="t-secteurs" role="group" aria-label="Secteur">
             {["",...options].map(n=>{const Icone=iconeSecteur(n);return <button type="button" className="t-secteur" key={n||"tous"} onClick={()=>set("category",n)} aria-pressed={draft.category===n}><Icone size={20} strokeWidth={1.75}/><strong>{n||"Tous les domaines"}</strong>{draft.category===n&&<Check className="t-coche" size={16}/>}</button>;})}
           </div>

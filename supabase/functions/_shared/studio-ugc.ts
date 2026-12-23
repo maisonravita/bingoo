@@ -163,8 +163,10 @@ export async function rendreAvatar(wsId: string, id: string, choix: string | nul
     throw new HttpError(502, "La vidéo avec avatar n'a pas pu démarrer. Réessaie plus tard.");
   }
   await admin.from("ugc_videos").update({ statut: "rendu_en_cours", fournisseur_id: vid, erreur: null, maj: new Date().toISOString() }).eq("id", id);
-  // Coût estimé (environ 1 $ la minute d'après HeyGen, 15 caractères par seconde) : compte dans le plafond du jour. À recaler sur la facture HeyGen.
-  await admin.from("ai_usage").insert({ workspace_id: wsId, feature: "studio/avatar", model: "heygen", input_tokens: 0, output_tokens: 0, searches: 0, cost_eur: Math.round((texte.length / 15 / 60) * 0.92 * 1000) / 1000 }).then(() => null, () => null);
+  // Prix par minute selon le moteur (help.heygen.com, 23 déc. 2026), 15 caractères par seconde. Moteur inconnu : le plus cher, jamais une sous-estimation.
+  // shortcut: le prix d'Avatar 6 n'est pas confirmé (1 $ annoncé dans le code), à recaler sur la première facture HeyGen
+  const minute = /avatar-6/.test(moteur) ? 1 : /avatar_?-?iii|avatar-3/i.test(moteur) ? 0.6 : /avatar_?-?iv|avatar-4/i.test(moteur) ? 4.83 : 7.2;
+  await admin.from("ai_usage").insert({ workspace_id: wsId, feature: "studio/avatar", model: "heygen", input_tokens: 0, output_tokens: 0, searches: 0, cost_eur: Math.round((texte.length / 15 / 60) * minute * 0.94 * 1000) / 1000 }).then(() => null, () => null);
   return { statut: "rendu_en_cours" };
 }
 

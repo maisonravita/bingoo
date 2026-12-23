@@ -1,0 +1,8 @@
+import assert from "node:assert/strict"; import { codeSecours, controlerEcran, estDur } from "../supabase/functions/_shared/qualite-ecran.mjs"; import { manquesEcran } from "../supabase/functions/_shared/couverture.mjs";
+const spec = { collections: [{ nom: "chiens", label: "Chiens" }, { nom: "proprietaires", label: "Propriétaires" }], ecrans: [{ id: "chiens" }] }, e = spec.ecrans[0], q = (c) => controlerEcran("function Ecran(){ return html`" + c + "`; }", e, spec), dedans = (c) => q(c).finition.some((x) => /intérieur de Entete/.test(x));
+// Le cas qui a fait perdre Pensio : une fiche, puis la liste
+assert.equal(dedans('${v ? html`<${Entete} titre="Rex" sous=${n > 1 ? "a" : "b"}/><${Carte}>a</${Carte}>` : html`<${Entete} titre="Chiens"><${Bouton} onClick=${() => f()}>Ajouter</${Bouton}></${Entete}>`}'), false);
+assert.equal(dedans('<${Entete} titre="A"><${Bouton}>x</${Bouton}></${Entete}><${Carte}>a</${Carte}>'), false); assert.equal(dedans('<${Entete} titre="A" sous=${n > 1}><${Bouton}>x</${Bouton}><${Carte}>a</${Carte}></${Entete}>'), true, "la vraie faute est toujours vue"); assert.deepEqual(q('<${Entete} titre="A"><${Carte}>a</${Carte}></${Entete}>').bloquant, [], "une remarque de mise en page ne bloque plus");
+assert.ok(estDur("Erreur de syntaxe : x") && estDur("ui.Zut n'existe pas.") && !estDur("Aucun moyen de créer « chiens »"));
+const role = { gere: ["proprietaires", "chiens"], suit: [] }, code = codeSecours(role, spec); new Function("html", "useState", "Onglets", "Gestion", code); assert.deepEqual(controlerEcran(code, e, spec).bloquant, []); assert.deepEqual(manquesEcran(code, role, spec), [], "le secours permet de tout gérer"); assert.equal(codeSecours({ gere: [] }, spec), null);
+console.log("contrôle d'écran : ok");

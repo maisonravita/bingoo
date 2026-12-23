@@ -2,6 +2,8 @@
 // d'un membre Pro (creer_saas, ecrire_ecran…). Même contrôle du code, même hébergement, même robot de vérification :
 // la seule différence est qui tient le clavier. La conversation est gardée en base et avance par tours
 // (r/build-v1-tour, relancé chaque minute par cron_minute tant qu'une construction est en cours).
+// @ts-ignore module JS partagé
+import { MSG_PLAFOND_PROJET } from "./caisse-projet.mjs";
 import { admin, iaMessages } from "./core.ts";
 import { HttpError } from "./http.ts";
 import { aiCtx } from "./ai-ctx.ts";
@@ -50,6 +52,15 @@ const etapeDe = (nom: string, input: Record<string, unknown>) =>
   nom === "creer_saas" ? "Création du SaaS et de ses données" : nom === "ecrire_ecran" ? `Écriture de l'écran ${String(input?.ecran_id ?? "").replace(/^pub_/, "public · ")}` :
   nom === "lire_fichier_import" ? "Lecture de ton projet importé" : nom === "modifier_saas" ? "Ajustements du SaaS" : nom === "voir_saas" || nom === "mes_saas" ? "Relecture du SaaS" : nom === "ouvrir_dossier" ? "Lecture de ta conception" : "Construction";
 
+/** Réglage d'ouverture lu en base : bêta privée, pause d'urgence. */
+export async function accesBuild(wsId: string | null, correction = false) {
+  const { decisionAcces } = await import("./acces-build.mjs"), { data, error } = await admin.from("app_secrets").select("name, value").in("name", ["build_acces", "build_beta"]);
+  if (error) throw new HttpError(503, "Vérification impossible pour l'instant, réessaie dans une minute.");
+  const v = (n: string) => (data ?? []).find((x: any) => x.name === n)?.value, emails: string[] = [];
+  // L'adresse du compte de connexion, jamais celle qu'un membre peut écrire lui-même
+  if (wsId && v("build_acces") === "beta") { const { data: w } = await admin.from("workspaces").select("created_by").eq("id", wsId).maybeSingle(), u = w?.created_by ? (await admin.auth.admin.getUserById(w.created_by)).data?.user : null; if (u?.email) emails.push(u.email); }
+  return decisionAcces({ mode: v("build_acces"), liste: v("build_beta"), emails, correction }) as { ok: boolean; neuf: boolean; message: string | null };
+}
 /** Le membre lance la construction par Bingoo (ou une correction d'un SaaS déjà construit). */
 // deno-lint-ignore no-explicit-any
 export async function lancerBuild(ws: any, b: any) {
@@ -59,6 +70,7 @@ export async function lancerBuild(ws: any, b: any) {
   const nom = String(d.projectName || d.conception?.nom || "Mon SaaS").slice(0, 60);
   const correction = typeof b.correction === "string" && b.correction.trim() ? b.correction.trim().slice(0, 600) : null;
   const dossierId = typeof b.dossier_id === "string" && b.dossier_id ? b.dossier_id.slice(0, 80) : null;
+  const acces = await accesBuild(ws.id, !!correction); if (!acces.ok) throw new HttpError(403, acces.message!);
   const importId = typeof b.import_id === "string" && /^[0-9a-f-]{36}$/i.test(b.import_id) ? b.import_id : null;
   // Enveloppe IA du mois du membre (corrections comprises : elles sont illimitées en nombre). Vérifiée au lancement seulement :
   // une construction commencée va toujours au bout.
@@ -105,7 +117,7 @@ ${liste.map((f) => `- ${f.chemin} (${f.contenu.length} caractères)`).join("\n")
   // Méthode v2 : construction neuve d'une conception validée. Offre réécrite par le membre, import ou correction : conversation.
   // Interrupteur (app_secrets.build_methode) : « 2 » pour tous, « essai:<espace> » pour un seul, coupée par défaut, on revient à la méthode conversationnelle sans redéployer.
   const { data: methode } = await admin.from("app_secrets").select("value").eq("name", "build_methode").maybeSingle();
-  const v2 = (methode?.value === "2" || methode?.value === `essai:${ws.id}`) && !correction && !importId && !!dossier && !String(d.offre ?? "").trim();
+  const v2 = (acces.neuf || methode?.value === "2" || methode?.value === `essai:${ws.id}`) && !correction && !importId && !!dossier && !String(d.offre ?? "").trim();
   if (!v2 && !correction && !importId && dossier) {
     const resultat = await appelerConstruire(ws.id,"ouvrir_dossier",{dossier_id:dossier});
     const outilId = "toolu_bingoo_dossier_initial";
@@ -135,6 +147,7 @@ export async function arreterBuild(wsId: string) {
 /** Constructions en échec : Bingoo les reprend seul (2 fois), puis prévient l'administrateur. Jamais décomptées du mois du membre. */
 export async function reprendreEchecs() {
   const { decisionReprise, messagesReprise } = await import("./faisabilite-regles.mjs");
+  const { MSG_PAUSE } = await import("./acces-build.mjs"); if ((await accesBuild(null)).message === MSG_PAUSE) return 0;
   const avant = new Date(Date.now() - 2 * 60_000).toISOString(), depuis = new Date(Date.now() - 14 * 86_400_000).toISOString();
   const { data } = await admin.from("build_v1_jobs").select("id, workspace_id, dossier_id, messages, erreur, reprises, reprise_demandee, alerte_at, cree, plan")
     .eq("statut", "erreur").is("alerte_at", null).lt("maj", avant).gt("cree", depuis).order("maj").limit(3);
@@ -176,9 +189,17 @@ export async function reprendreEchecs() {
   return n;
 }
 
+/** Plafond de l'ancienne méthode, en euros : app_secrets « build_v1_plafond_eur », 2 € par défaut (mesuré : 0,80 à 1,26 € aux tarifs officiels). 0 = sans plafond. */
+async function plafondAncien(): Promise<number | undefined> {
+  const { data } = await admin.from("app_secrets").select("value").eq("name", "build_v1_plafond_eur").maybeSingle();
+  const v = data?.value == null ? 2 : Number(String(data.value).replace(",", ".")); return v > 0 ? v : undefined;
+}
 /** Fait avancer une construction (celle donnée, sinon la plus ancienne en attente). Appelé par la minute et au lancement. */
 export async function avancerBuild(id: string | null = null) {
   const maintenant = new Date().toISOString();
+  // Arrêt d'urgence : rien n'avance, chaque projet garde ce qui est déjà payé et repart à la réouverture
+  { const { MSG_PAUSE } = await import("./acces-build.mjs"); if ((await accesBuild(null)).message === MSG_PAUSE) { await admin.from("build_v1_jobs").update({ erreur: MSG_PAUSE }).eq("statut", "en_cours").is("erreur", null); return { pause: true }; }
+    await admin.from("build_v1_jobs").update({ erreur: null }).eq("statut", "en_cours").eq("erreur", MSG_PAUSE); }
   let q = admin.from("build_v1_jobs").select("id").eq("statut", "en_cours").or(`verrou.is.null,verrou.lt.${maintenant}`).order("maj").limit(1);
   if (id) q = q.eq("id", id);
   const { data: cand } = await q.maybeSingle();
@@ -187,7 +208,7 @@ export async function avancerBuild(id: string | null = null) {
   const { data: pris } = await admin.from("build_v1_jobs").update({ verrou: new Date(Date.now() + VERROU_MS).toISOString() })
     .eq("id", cand.id).eq("statut", "en_cours").or(`verrou.is.null,verrou.lt.${maintenant}`).select("id, workspace_id, plan").maybeSingle();
   if (!pris) return { rien: true };
-  return await aiCtx.run({ ws: pris.workspace_id, feature: "build/v1", live: true }, async () => {
+  return await aiCtx.run({ ws: pris.workspace_id, feature: "build/v1", live: true, contexte: { projet: pris.id, phase: "ecran", plafond: (pris as any).plan?.methode === 2 ? undefined : await plafondAncien() } }, async () => {
     if ((pris as any).plan?.methode !== 2) return await tours(pris.id, pris.workspace_id);
     const { toursV2 } = await import("./build-v2.ts");
     const r = await toursV2(pris.id, pris.workspace_id);
@@ -236,6 +257,11 @@ async function tours(jobId: string, wsId: string) {
         // Une panne de facturation ou de quota ne doit pas marteler le fournisseur chaque minute.
         // On garde la conversation et l'app intactes ; aucune nouvelle construction n'est créée.
         const { estPauseIA, MSG_PLAFOND_IA } = await import("./plafond-ia.mjs");
+        // Plafond du projet : attendre n'y changerait rien. On s'arrête net, avec ce qui est déjà écrit.
+        if (msg === MSG_PLAFOND_PROJET) {
+          await admin.from("build_v1_jobs").update({ statut: "erreur", erreur: "Construction arrêtée : l'étape suivante aurait dépassé le budget de ce projet. Ce qui est écrit est gardé.", verrou: null, maj: new Date().toISOString() }).eq("id", jobId).eq("statut", "en_cours");
+          return { fini: true };
+        }
         const creditBloque = (e instanceof HttpError && e.status === 402) || estPauseIA(msg);
         const delai = creditBloque ? 30 * 60_000 : 5 * 60_000;
         const erreur = msg === MSG_PLAFOND_IA ? "Construction en pause : le budget IA du jour de Bingoo est atteint. Ton projet est conservé et reprend tout seul." : creditBloque ? "Construction en pause : le crédit ou le quota IA est indisponible. Ton projet est conservé." : "Construction en pause temporaire : Bingoo réessaiera automatiquement.";

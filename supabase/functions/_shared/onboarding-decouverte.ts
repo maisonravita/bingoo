@@ -50,7 +50,7 @@ export async function decouvrir(ws:Workspace,mode:unknown,idee:unknown){
  let lignes:any[]=[];
  const termes=mode==="idee"?mots(court(idee,400)):[];
  if(mode==="idee"){
-   if(typeof idee!=="string"||idee.trim().length<15||idee.length>400)throw new HttpError(400,"Décris ton idée en 15 à 400 caractères.");
+   if(typeof idee!=="string"||idee.trim().length<15||idee.length>600)throw new HttpError(400,"Décris ton idée en 15 à 600 caractères.");
    if(!termes.length)return {cartes:[]};
    await limiter(ws.id,"onboarding_idee_recherche",["pro","build"].includes(regimeV1(ws))?10:2);
    // L'index de recherche de l'Explorer est interrogé par mots métier, jamais par un filtre de revenu arbitraire.

@@ -5,6 +5,7 @@ name: Bingoo CI
 
 on:
   push:
+    paths-ignore: ["**/*.md", "vendor/**", "supabase/rollback/**", "scripts/preprod/**"]   # rien de tout cela n'est mis en ligne
     branches: ["main"]   # seulement la branche principale (pas captures-robot, où le robot pousse ses images)
   workflow_dispatch:
 

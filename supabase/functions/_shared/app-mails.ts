@@ -13,7 +13,7 @@ const T = `${Deno.env.get("SUPABASE_URL")}/functions/v1/t/app`;
 /** Modèles par défaut. Variables : {prenom}, {app}, {jours}, {formule}, {de}. */
 export const MODELES: Record<string, { nom: string; quand: string; sujet: string; texte: string; bouton: string; pub?: boolean }> = {
   bienvenue: { nom: "Bienvenue", quand: "à l'inscription", sujet: "Bienvenue sur {app}", texte: "Bonjour {prenom},\n\nVotre compte {app} est prêt. Des exemples vous attendent déjà dans l'application pour vous montrer comment tout fonctionne.\n\nUne question ? Réponds simplement à cet e-mail.", bouton: "Ouvrir {app}" },
-  essai: { nom: "Fin d'essai", quand: "3 jours avant la fin de l'essai", sujet: "Votre essai {app} se termine dans 3 jours", texte: "Bonjour {prenom},\n\nVotre essai gratuit de {app} se termine dans 3 jours. Pour garder l'accès à vos données, choisissez une formule dans « Mon abonnement ».\n\nSans engagement : tu peux résilier quand tu veux.", bouton: "Choisir ma formule" },
+  essai: { nom: "Fin d'essai", quand: "3 jours avant la fin de l'essai", sujet: "Votre essai {app} se termine dans 3 jours", texte: "Bonjour {prenom},\n\nVotre essai gratuit de {app} se termine dans 3 jours. Pour garder l'accès à vos données, choisissez une formule dans « Mon abonnement ».\n\nSans engagement : vous pouvez résilier quand vous voulez.", bouton: "Choisir ma formule" },
   relance: { nom: "Relance", quand: "après 7 jours sans visite, une fois", sujet: "Tout est prêt sur {app}", texte: "Bonjour {prenom},\n\nCela fait une semaine que nous ne vous avons pas vu sur {app}. Vos données sont là où vous les avez laissées.", bouton: "Revenir sur {app}", pub: true },
   merci: { nom: "Merci", quand: "au premier paiement", sujet: "Merci pour votre confiance", texte: "Bonjour {prenom},\n\nVotre abonnement {formule} à {app} est actif. Merci !\n\nVos factures et votre carte se gèrent dans « Mon abonnement ».", bouton: "Ouvrir {app}" },
   paiement: { nom: "Paiement échoué", quand: "quand un paiement ne passe pas", sujet: "Votre paiement {app} n'est pas passé", texte: "Bonjour {prenom},\n\nLe dernier paiement de votre abonnement {app} n'est pas passé. Mettez à jour votre carte dans « Mon abonnement » pour garder l'accès.", bouton: "Mettre à jour ma carte" },
@@ -229,7 +229,7 @@ export async function mailRecu(app: any, slug: string, titulaire: { id: string; 
 /** Automatisation d'un logiciel : un e-mail au titulaire du compte (jamais à un tiers), une seule fois par fiche et par règle. */
 export async function mailAutomatisation(app: any, slug: string, titulaire: { email: string }, sujet: string, texte: string, cle: string) {
   if (!titulaire?.email || /@demo\.local$/.test(titulaire.email)) return;
-  await envoyerBrut(app, titulaire.email, sujet, texte, "Ouvrir mon espace", lien(app, slug), cle, null, "E-mail envoyé par une automatisation de ton logiciel.");
+  await envoyerBrut(app, titulaire.email, sujet, texte, "Ouvrir mon espace", lien(app, slug), cle, null, "E-mail envoyé par une automatisation de votre logiciel.");
 }
 
 /** Site web : une demande vient d'arriver par le formulaire, au gérant (il répond directement à la personne). */

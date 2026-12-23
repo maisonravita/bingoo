@@ -415,6 +415,8 @@ export async function checkout(ws: Workspace, userId: string, planKey: string, y
   }
   // Jamais de paiement pour un projet que Bingoo ne sait pas livrer (ou qu'on ne peut pas vérifier maintenant)
   if (planKey === "bingoo_premium" && !(ws.plan === planKey && ["active", "trialing", "past_due"].includes(ws.plan_status))) {
+    // Bêta privée ou pause : personne ne paie pour une construction qui ne démarrerait pas
+    const { accesBuild } = await import("./build-v1.ts"), acces = await accesBuild(ws.id); if (!acces.ok) throw new HttpError(403, acces.message!);
     const { exigerLivrable } = await import("./faisabilite.ts");
     const demande = await exigerLivrable(ws, accord);
     if (demande) return demande;

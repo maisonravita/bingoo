@@ -21,18 +21,26 @@ export function usages(code) {
   for (const m of c.matchAll(/\{([^}]*)\}\s*=\s*useCollection\(\s*["'](\w+)["']/g)) if (/\bupdate\b/.test(m[1])) modifie.add(m[2]);
   for (const m of c.matchAll(/\bdb\.update\(\s*["'](\w+)["']/g)) modifie.add(m[1]);
   for (const m of c.matchAll(/(?:ui\.Fiches|\bGestion\b)[^>]*?\bcol=(?:\$\{)?["'](\w+)["']/g)) { modifie.add(m[1]); cree.add(m[1]); lit.add(m[1]); }
+  for (const m of c.matchAll(/\bReservations\b[^>]*?\bcree="(\w+)"(?:\s+traite="(\w+)")?/g)) { for (const n of [m[1], m[2]].filter(Boolean)) { lit.add(n); modifie.add(n); } cree.add(m[1]); }
+  for (const m of c.matchAll(/\b(?:Rendezvous|Affaires|Stock|Factures|Sessions|Lecons|Contenus|Membres|Mesures|Projets|Travaux|EspacePrive|Reglages)\b[^`]*?\bcree="([\w ]+)"/g)) for (const n of m[1].split(" ")) { cree.add(n); lit.add(n); modifie.add(n); }
+  for (const m of c.matchAll(/\bDossiers\b[^>]*?\bcol="(\w+)"(?:\s+lie="(\w+)")?/g)) for (const n of [m[1], m[2]].filter(Boolean)) { cree.add(n); lit.add(n); modifie.add(n); }
   if (!modifie.size && /\.update\(/.test(c)) for (const n of lit) modifie.add(n); // modification indirecte : on ne condamne pas sans preuve
   return { cree, lit, modifie };
 }
 /** Attribue chaque collection à un écran privé : gere (la créer et la modifier) ou suit (traiter ce que les visiteurs envoient). */
+const plat = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 export function repartir(spec, archi = []) {
   const prives = liste(spec.ecrans).filter((e) => !e.public), publics = liste(spec.ecrans).filter((e) => e.public), out = Object.fromEntries(prives.map((e) => [e.id, { gere: [], suit: [] }]));
   if (!prives.length) return out;
   const demande = new Map(liste(archi).map((e) => [e.id, new Set(liste(e.gere))])), envoyees = new Set(publics.map((e) => e.ecriture).filter(Boolean));
   for (const col of liste(spec.collections)) {
-    const m = mots(col.nom + " " + (col.label ?? "")), note = (e, i) => (demande.get(e.id)?.has(col.nom) ? 10 : 0) + [...mots(e.titre + " " + e.id)].filter((x) => m.has(x)).length * 4 + [...mots(e.but)].filter((x) => m.has(x)).length - (i === 0 && prives.length > 1 ? 0.9 : 0) - out[e.id].gere.length * 0.4;
+    const m = mots(col.nom + " " + (col.label ?? "")), note = (e, i) => (demande.get(e.id)?.has(col.nom) ? 10 : 0) + (i && plat(e.titre) === plat(col.label ?? col.nom) ? 9 : 0) + [...mots(e.titre + " " + e.id)].filter((x) => m.has(x)).length * 4 + [...mots(e.but)].filter((x) => m.has(x)).length - (i === 0 && prives.length > 1 ? 0.9 : 0) - out[e.id].gere.length * 0.4
+      // Une demande qui porte le code d'une autre fiche (annuler ce rendez-vous) se traite là où cette fiche se modifie
+      + (champJeton(col) && liste(spec.collections).some((c) => c !== col && champJeton(c) && usages(e.code).modifie.has(c.nom)) ? 5 : 0);
     const choisi = prives.map((e, i) => ({ e, n: note(e, i), i })).sort((a, b) => b.n - a.n || a.i - b.i)[0].e;
-    out[choisi.id][envoyees.has(col.nom) ? "suit" : "gere"].push(col.nom);
+    // Ce qu'un visiteur envoie se traite ; ce que le professionnel tient aussi lui-même (un rendez-vous, une réparation) se crée et s'avance en plus
+    const tenu = demande.get(choisi.id)?.has(col.nom) && !/demande|message|contact|reponse|avis|inscri|candidat|lead/.test(plat(col.nom));
+    out[choisi.id][envoyees.has(col.nom) && !tenu ? "suit" : "gere"].push(col.nom);
   }
   return out;
 }
@@ -41,7 +49,7 @@ export function manquesEcran(code, role, spec) {
   const u = usages(code), pbs = [];
   for (const n of liste(role?.gere)) if (!u.cree.has(n)) pbs.push(`Aucun moyen de créer « ${n} » : c'est cet écran qui doit le permettre (bouton, formulaire, .add).`);
   for (const n of liste(role?.suit)) if (!u.lit.has(n)) pbs.push(`Les « ${n} » envoyées par les visiteurs ne sont visibles nulle part : cet écran doit les afficher et les traiter.`);
-  for (const n of liste(role?.gere)) if (champJeton(liste(spec?.collections).find((c) => c.nom === n)) && !/lienPublic\(/.test(code) && !new RegExp(`Gestion[^>]*col=(?:\\$\\{)?["']${n}["']`).test(code)) pbs.push(`« ${n} » s'ouvre par un lien privé : propose « Copier le lien » avec lienPublic(page, jeton).`);
+  for (const n of liste(role?.gere)) if (champJeton(liste(spec?.collections).find((c) => c.nom === n)) && !/lienPublic\(/.test(code) && !new RegExp(`(?:Gestion|Dossiers)[^>]*(?:col|lie)=(?:\\$\\{)?["']${n}["']`).test(code)) pbs.push(`« ${n} » s'ouvre par un lien privé : propose « Copier le lien » avec lienPublic(page, jeton).`);
   return pbs;
 }
 /** Vue d'ensemble, une fois tout écrit : ce que personne ne peut créer, ce que personne ne voit. */
@@ -51,12 +59,29 @@ export function orphelines(spec) {
 }
 // Promesses de la page de vente vérifiables dans le code : si rien ne les tient, la phrase est retirée (jamais une fonction annoncée et absente)
 export const PREUVES = [
+  // Règles du métier : la preuve est la règle que le serveur applique, ou le composant du kit qui la montre (codeProuve)
+  [/en double|double r[ée]servation|surbook|d[ée]j[àa] pris|vraiment libre|places? libres?/i, /REGLE_DOUBLE/], [/vaccins?|p[ée]rim[ée]|date de validit[ée]|expir/i, /REGLE_VALIDITE/],
+  [/se calcule|calcul[ée]?\b.{0,40}(?:acompte|prix|montant|s[ée]jour|tarif)|(?:acompte|prix|montant).{0,40}\bcalcul/i, /REGLE_PRIX|tarif\w*\s*[)*]|\*\s*\(?\s*(?:pct|taux|prix|tarif)/i], [/reconna[iî]t|d[ée]j[àa] (?:client|connu|enregistr[ée])/i, /REGLE_RECONNAIT/],
+  [/e-?mail.{0,60}(?:part|envoy|confirm|refus)|(?:confirmation|refus|r[ée]ponse).{0,40}par e-?mail/i, /\bemail\s*\(|confirmation\s*:/],
   [/\brappels?\b|relances? automatiques?|vous pr[ée]vient/i, /\bquand\s*:|rappels?\s*:\s*\[|url_surveillee/], [/alertes? (?:par )?e-?mail/i, /\bemail\s*\(|url_surveillee/],
   [/\bpdf\b/i, /\bpdf\s*\(/], [/\bIA\b|intelligence artificielle/, /\bia\s*\(/], [/\bsms\b|whatsapp/i, /(?!)/],
   [/signature [ée]lectronique/i, /(?!)/], [/par (?:consultant|collaborateur|commercial|utilisateur)\b|attribu\w+ .{0,30}(?:consultant|collaborateur)/i, /consultant|collaborateur|responsable|assigne/],
 ];
+// Ce que les composants des familles prouvent quand ils sont là. Leur absence ne condamne rien : un autre écran peut tenir la même promesse autrement
+export const PREUVES_KIT = [[/relances?\b(?!.{0,12}automatique)|histoire|historique/i, /REGLE_RELANCE/], [/e-?mail/i, /\bemail\s*\(/], [/seuil|rupture|r[ée]approvision|mouvements?|inventaire|stock/i, /REGLE_STOCK/], [/places?\b|capacit[ée]|complet/i, /REGLE_PLACES/], [/pr[ée]sences?|[ée]margement/i, /REGLE_PRESENCE/], [/progression|avanc|le[çc]ons?\b/i, /REGLE_PROGRESSION/], [/calendrier|publi|choix de sa date|programm/i, /REGLE_CALENDRIER/], [/renouvel|cotisation|adh[ée]sion/i, /REGLE_RENOUVELLEMENT/], [/courbe|[ée]volution|compar|objectif|r[ée]sultat|performance/i, /REGLE_COURBE/], [/t[âa]ches?\b|avancement|[ée]ch[ée]ance|projets?\b/i, /REGLE_AVANCEMENT/], [/espace (?:client|priv[ée])|valid/i, /REGLE_ESPACE/], [/num[ée]rot|tva|[ée]ch[ée]ance|encaiss|retard/i, /REGLE_FACTURE/]];
+// Ce que chaque composant du kit sait réellement faire, dit une fois : la page de vente ne peut promettre que cela
+const CAPACITE_KIT = [[/\bFactures\b/, "email( pdf( .reduce( REGLE_PRIX REGLE_FACTURE"], [/\bAffaires\b/, "email( .reduce( ui.Select REGLE_RELANCE"], [/\bStock\b/, "email( .reduce( REGLE_STOCK"], [/\bRendezvous\b/, "email( quand: REGLE_DOUBLE"], [/\bSessions\b/, "REGLE_PLACES REGLE_PRESENCE"], [/\bLecons\b/, "REGLE_PROGRESSION"], [/\bContenus\b/, "REGLE_CALENDRIER"], [/\bMembres\b/, "email( .reduce( REGLE_VALIDITE REGLE_RENOUVELLEMENT"], [/\bMesures\b/, "pdf( .reduce( ui.Ligne REGLE_COURBE"], [/\bProjets\b/, ".reduce( REGLE_AVANCEMENT"], [/\bTravaux\b/, "email( .reduce( ui.Select REGLE_AVANCEMENT REGLE_ESPACE REGLE_TRAVAUX"], [/\bEspacePrive\b/, "REGLE_ESPACE"]];
+/** Ce que le code et les règles du serveur prouvent ensemble : un composant du kit apporte ses capacités, une règle aussi. */
+export function codeProuve(spec) {
+  const c = liste(spec.ecrans).map((e) => e.code ?? "").join("\n"), m = spec.metier, kit = [];
+  if (m?.periode) kit.push("REGLE_DOUBLE");
+  if (Object.keys(m?.validites ?? {}).length && (/\b(Reservations|Dossiers)\b|"forme":"periode"/.test(c) || Object.values(m.validites).flat().some((v) => c.includes(v.champ)))) kit.push("REGLE_VALIDITE");
+  if (/\bReservations\b/.test(c)) kit.push("email( pdf( .reduce( REGLE_PRIX", m?.periode?.demandes ? "REGLE_RECONNAIT" : "");
+  for (const [r, x] of CAPACITE_KIT) if (r.test(c)) kit.push(x);
+  return c + "\n" + kit.join(" ");
+}
 export function promessesTenues(spec) {
-  const code = liste(spec.ecrans).map((e) => e.code ?? "").join("\n"), faux = PREUVES.filter(([, p]) => !p.test(code)).map(([r]) => r), ment = (...t) => faux.some((r) => r.test(t.filter(Boolean).join(" "))), retires = [];
+  const code = codeProuve(spec), faux = PREUVES.filter(([, p]) => !p.test(code)).map(([r]) => r), ment = (...t) => faux.some((r) => r.test(t.filter(Boolean).join(" "))), retires = [];
   const garde = (xs, f) => liste(xs).filter((x) => { const m = ment(...f(x)); if (m) retires.push(f(x).filter(Boolean).join(" : ").slice(0, 140)); return !m; });
   const phrase = (t) => { if (!t || !ment(t)) return t; const p = String(t).split(/(?<=[.!?])\s+/).filter((x) => { if (ment(x)) { retires.push(x.slice(0, 140)); return false; } return true; }); return p.join(" "); };
   const sections = liste(spec.page?.sections).map((s, i) => { const items = s.items ? garde(s.items, (x) => [x.titre, x.texte]) : undefined; return { ...s, ...(s.texte ? { texte: phrase(s.texte) } : {}), ...(s.titre && i && ment(s.titre) ? { titre: "" } : {}), ...(items ? { items } : {}) }; })

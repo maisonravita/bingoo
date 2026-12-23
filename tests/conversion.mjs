@@ -1,0 +1,10 @@
+import assert from "node:assert/strict"; import { entonnoir, etapesAbonnement } from "../supabase/functions/_shared/conversion.mjs";
+const l = (etape, n, x = {}) => ({ etape, n, source: "direct", essai: "", variante: "A", ...x });
+let r = entonnoir([l("visite", 12), l("inscription", 1)]); assert.equal(r.frein, null, "12 visites : on ne conclut pas"); assert.equal(r.suffisant, false); assert.equal(r.fidelite.retour_7, null);
+r = entonnoir([l("visite", 400), l("visite", 100, { source: "tiktok" }), l("inscription", 60), l("accueil_termine", 40), l("premiere_valeur", 10), l("offre_vue", 9), l("abonnement", 3), l("retour_7", 15)]);
+assert.equal(r.etapes[1].taux, 12); assert.equal(r.frein.etape, "inscription"); assert.equal(r.fidelite.retour_7, 25); assert.equal(r.sources[1].source, "tiktok");
+r = entonnoir([l("visite", 50, { essai: "prix:2026-12-01" }), l("visite", 48, { essai: "prix:2026-12-01", variante: "B" }), l("visite", 900)]); assert.equal(r.essais.length, 1); assert.equal(r.essais[0].A[0].n, 50, "les jours sans test ne comptent pas dans le test"); assert.equal(r.essais[0].B[0].n, 48);
+const a = (statut, fin, annule = false) => ({ statut, fin_periode: fin, annule }), J = "2027-01-01T00:00:00Z", F = "2027-02-01T00:00:00Z";
+assert.deepEqual(etapesAbonnement(null, a("active", J)), [["abonnement", null]]); assert.deepEqual(etapesAbonnement(a("active", J), a("active", J)), []); assert.equal(etapesAbonnement(a("active", J), a("active", F))[0][0], "renouvellement");
+assert.equal(etapesAbonnement(a("active", J), a("active", J, true))[0][0], "resiliation"); assert.deepEqual(etapesAbonnement(a("active", J, true), a("canceled", J, true)), [], "une résiliation déjà vue ne recompte pas"); assert.deepEqual(etapesAbonnement(null, a("incomplete", J)), []); assert.deepEqual(etapesAbonnement(a("past_due", J), a("active", J)), []);
+console.log("conversion : ok");

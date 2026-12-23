@@ -25,7 +25,7 @@ export function creerFlux() {
       const tous = [...blocs.entries()].sort((a, b) => a[0] - b[0]).map(([, b]) => b);
       return { content: tous.filter((b) => b.fini).map((b) => b.bloc), stop_reason: arret ?? "coupe", coupe, inacheves: tous.filter((b) => !b.fini).length, erreur,
         // Réponse coupée : la sortie n'a pas été annoncée par l'API, on la compte d'après ce qui est arrivé (elle est facturée)
-        usage: coupe ? { ...usage, output_tokens: Math.max(Number(usage.output_tokens) || 0, Math.ceil(lettres / 3)) } : usage };
+        usage: coupe ? { ...usage, output_tokens: Math.max(Number(usage.output_tokens) || 0, Math.ceil(lettres / 2.5)) } : usage };
     },
   };
 }

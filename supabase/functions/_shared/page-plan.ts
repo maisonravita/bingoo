@@ -5,10 +5,12 @@
 import { admin } from "./core.ts";
 // @ts-ignore module JS partagé
 import { coupeAuMot } from "./methode-v2.mjs";
+// @ts-ignore module JS partagé
+import { calculSur } from "./composition.mjs";
 import { tropProches } from "./anti-reprise.mjs";
 export { empreintes, tropProches } from "./anti-reprise.mjs";
 
-export const TYPES_SECTION = ["hero", "probleme", "fonctions", "etapes", "avant_apres", "cas_usage", "integrations", "tarifs", "faq", "cta"] as const;
+export const TYPES_SECTION = ["hero", "probleme", "fonctions", "etapes", "avant_apres", "cas_usage", "journee", "simulateur", "integrations", "tarifs", "faq", "cta"] as const;
 type TypeSection = typeof TYPES_SECTION[number];
 export type Section = { type: TypeSection; variante: number; surtitre?: string; titre?: string; texte?: string; items?: { titre: string; texte: string }[]; bouton?: string };
 
@@ -55,8 +57,10 @@ export function nettoyerPage(p: any): { sections: Section[] } | null {
     ...(court(s.titre, 110) ? { titre: court(s.titre, 110) } : {}),
     ...(court(s.texte, 420) ? { texte: court(s.texte, 420) } : {}),
     ...(Array.isArray(s.items) && s.items.length ? { items: s.items.slice(0, 8).map((x: any) => ({ titre: court(x?.titre, 70), texte: court(x?.texte, 260) })).filter((x: any) => x.titre || x.texte) } : {}),
+    ...(s.type === "simulateur" ? { calcul: calculSur(s.calcul) } : {}),
     ...(court(s.bouton, 32) ? { bouton: court(s.bouton, 32) } : {}),
   }));
+  for (let i = sections.length - 1; i >= 0; i--) if (sections[i].type === "simulateur" && !(sections[i] as any).calcul) sections.splice(i, 1); // un calcul qui ne tombe pas juste ne sort pas
   if (!sections.length) return null;
   if (sections[0].type !== "hero") throw new Error("La page doit commencer par une section « hero » (le haut de page).");
   return { sections };

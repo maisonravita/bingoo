@@ -1,7 +1,8 @@
 // Bingoo Quality Engine (22 déc. 2026) : le contrat de parcours d'un SaaS. Décidé AVANT la construction, joué APRÈS par le robot
 // (scripts/qualite/robot.mjs), exigé avant toute mise en ligne. Kelvo était validé « 7 écrans sur 7 » alors qu'on ne pouvait pas y créer
 // un poste : le robot regardait des écrans, pas ce que l'utilisateur vient y faire. Fonctions pures, sans IA.
-import { champJeton, repartir, usages, PREUVES } from "./couverture.mjs";
+import { champJeton, codeProuve, orphelines, repartir, usages, PREUVES, PREUVES_KIT } from "./couverture.mjs";
+import { engagementDe, engagementsAJouer } from "./regles-metier.mjs";
 const liste = (x) => Array.isArray(x) ? x : [];
 const plat = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const racine = (m) => m.replace(/(aux|x|s|es)$/, "");
@@ -43,6 +44,7 @@ export function contratParcours(spec, { roles = null, metier = [], fonctions = [
   for (const n of ordreNaturel(spec)) {
     const c = cols.find((x) => x.nom === n), ecran = responsable(n), recu = publics.find((e) => e.ecriture === n);
     if (recu) ajouter({ id: "recevoir:" + n, type: "recevoir", titre: `Recevoir et traiter : ${nomCol(c)}`, collection: n, page: recu.id, ecran, etapes: [`Un visiteur remplit « ${titre(recu.id)} »`, `L'équipe retrouve son envoi dans « ${titre(ecran)} »`] });
+    for (const e of publics.filter((x) => x.ecriture === n && x.id !== recu?.id)) ajouter({ id: `recevoir:${n}:${e.id}`, type: "recevoir", titre: `Recevoir depuis « ${e.titre} »`, collection: n, page: e.id, ecran, etapes: [`Un visiteur remplit « ${e.titre} »`, `L'équipe retrouve son envoi dans « ${titre(ecran)} »`] });
     // Réglage unique (profil de l'entreprise, préférences) : une seule fiche, qu'on modifie
     const seule = !recu && !c.partage && (unique(c) || (liste(spec.demo?.[n]).length === 1 && liste(spec.ecrans).some((e) => new RegExp(`useCollection\\(\\s*["']${n}["']`).test(e.code ?? "") && /\.rows(?:\?\.)?\[0\]/.test(e.code))));
     if (seule) ajouter({ id: "regler:" + n, type: "regler", titre: `Régler : ${nomCol(c)}`, collection: n, ecran, etapes: [`Modifier ${nomCol(c)}`, "Enregistrer et relire"] });
@@ -52,8 +54,15 @@ export function contratParcours(spec, { roles = null, metier = [], fonctions = [
     if (page) ajouter({ id: "lien:" + n, type: "lien", titre: `Partager par lien privé : ${nomCol(c)}`, collection: n, page: page.id, ecran, etapes: ["Copier le lien privé", `Ouvrir « ${titre(page.id)} » comme le client`, "Vérifier qu'un autre lien ne montre rien de ce client"] });
   }
   for (const e of prives) if (/\bemail\s*\(/.test(e.code ?? "")) ajouter({ id: "email:" + e.id, type: "email", titre: `Écrire à quelqu'un depuis « ${e.titre} »`, ecran: e.id, etapes: ["Ouvrir une fiche", "Lancer l'e-mail", "Vérifier qu'il a un vrai contenu"] });
+  // Ce que la page de vente promet au-delà des écrans : un geste joué contre le serveur, et qui bloque la mise en ligne s'il échoue
+  for (const e of engagementsAJouer(spec)) ajouter({ id: "engagement:" + e.id, type: "engagement", titre: e.titre, etapes: [e.titre, "Faire le geste, puis relire ce qui a changé"] });
+  if (Number(spec.metier?.version) >= 3 && liste(spec.formules).some((f) => Number(f?.prix) > 0 && liste(f.inclus).some((t) => !/illimit|plus de/i.test(t) && cols.some((c) => { const m = /(\d[\d\s\u202f.]*)\s+([a-zà-ÿ'’-]+)/i.exec(t); return m && motsCles(m[2]).size && commun(motsCles(m[2]), motsCles(c.nom.replace(/_/g, " ") + " " + (c.label ?? ""))); })))) ajouter({ id: "engagement:limites", type: "engagement", titre: "Les limites de chaque formule sont appliquées", etapes: ["Atteindre la limite", "Vérifier que la fiche suivante est refusée"] });
   ajouter({ id: "isolation", type: "isolation", titre: "Un client ne voit jamais les données d'un autre", etapes: ["Créer un deuxième compte", "Tenter de lire, modifier et supprimer les données du premier"] });
   ajouter({ id: "permissions", type: "permissions", titre: "Chacun n'a que ses droits", etapes: ["Un membre en lecture seule tente d'écrire", "Un visiteur sans compte tente de lire", "Une page publique tente de lire une donnée non prévue"] });
+  ajouter({ id: "reconnexion", type: "reconnexion", titre: "Revenir plus tard et tout retrouver", etapes: ["Se déconnecter", "Se reconnecter avec son mot de passe", "Retrouver ses données"] });
+  if (liste(spec.formules).some((f) => Number(f?.prix) > 0)) ajouter({ id: "paiement", type: "paiement", titre: "Payer son abonnement", etapes: ["Finir son essai", "Choisir une formule et payer", "Retrouver l'accès", "Résilier et perdre l'accès, sans perdre ses données"] });
+  ajouter({ id: "ordinateur", type: "ordinateur", titre: "Tout tient sur un ordinateur", etapes: ["Ouvrir chaque écran à 1366 px de large", "Vérifier que rien ne dépasse et que rien n'est écrasé"] });
+  ajouter({ id: "telephone", type: "telephone", titre: "Tout tient sur un téléphone", etapes: ["Ouvrir chaque écran à 390 px de large", "Vérifier que rien ne dépasse, que rien n'est écrasé et que chaque bouton a un nom"] });
   // Parcours métier : une suite d'étapes prouvables. Une étape qui ne mène à rien de vérifiable est écartée, jamais supposée réussie.
   const connus = new Map(P.map((p) => [p.id, p])), FAIRE = { creer: "creer", changer: "changer", recevoir: "recevoir", partager: "lien" };
   for (const [i, m] of liste(metier).slice(0, 8).entries()) {
@@ -75,7 +84,7 @@ function parcoursDe(texte, parcours, spec) {
   const pages = liste(spec.ecrans).filter((e) => e.public && commun(motsCles(e.titre), m) >= 2).map((e) => e.id), partage = /lien priv|page publique|en ligne|sans (?:cr[ée]er de )?compte|r[ée]pond/i.test(texte);
   // À défaut d'une donnée citée, l'écran que la phrase nomme (« Pipeline », « Planning »)
   const ecrans = cols.length || pages.length ? [] : liste(spec.ecrans).filter((e) => !e.public && commun(motsCles(e.titre), m) >= 1).map((e) => e.id);
-  return parcours.filter((p) => ecrans.includes(p.ecran) && ["creer", "changer", "regler"].includes(p.type) || !["metier", "compte", "isolation", "permissions", "email"].includes(p.type) && ((cols.includes(p.collection) && (p.type !== "lien" || partage)) || (p.page && pages.includes(p.page)))).map((p) => p.id).slice(0, 6);
+  return parcours.filter((p) => ecrans.includes(p.ecran) && ["creer", "changer", "regler"].includes(p.type) || !["metier", "compte", "isolation", "permissions", "email", "engagement"].includes(p.type) && ((cols.includes(p.collection) && (p.type !== "lien" || partage)) || (p.page && pages.includes(p.page)))).map((p) => p.id).slice(0, 6);
 }
 
 // Fonctions annoncées qui ne se voient pas dans les données : la preuve est dans le code, ou n'existe pas
@@ -83,7 +92,7 @@ const TOUJOURS = /(?!)/, CAPACITES = [
   ["Import de fichier", /\bimport/i, /import(er|ation)?\b[\s\S]{0,1500}\.add\(/i], ["Aux couleurs du client", /aux couleurs|votre logo|marque blanche|personnalis[ée]e? (?:à|avec|aux)/i, /logo|couleur_/i],
   ["Application à installer depuis un magasin", /app store|google play|application mobile native|hors[- ]ligne|hors connexion/i, TOUJOURS],
   ["Connexion à un autre logiciel", /\bapi\b|webhook|zapier|\bmake\b|slack|teams\b|salesforce|hubspot|\bsage\b|quickbooks|pennylane/i, TOUJOURS],
-  ["Messagerie instantanée ou visio", /temps r[ée]el|messagerie instantan|visio|appel vid[ée]o/i, TOUJOURS],
+  ["Messagerie instantanée ou visio", /temps r[ée]el|messagerie instantan|\bvisio(?:conf\w*)?\b|appel vid[ée]o/i, TOUJOURS],
 ["Conformité garantie", /conforme (?:à|aux?) |mise en conformit|garantit? (?:la|votre) conformit/i, TOUJOURS], ["Qualiopi ou certification", /qualiopi|certifi[ée]|agr[ée]ment/i, /qualiopi|certif/i],
   ["Statistiques", /statistiq|graphique|courbe|moyenne|calcul|score|not[ée]e? selon|tableau de bord/i, /\bKpi\b|ui\.(?:Stat|Bar|Ligne|Donut|Anneau)|\.reduce\(/], ["Export", /export|t[ée]l[ée]charg/i, /[\s\S]/],
   ["Personnalisation", /personnalis|logo|couleur/i, /logo|couleur/i], ["Choix d'une personne", /choix d(?:u|e la|'un)|au choix/i, /ui\.Select|<select|Segments/],
@@ -95,14 +104,18 @@ const GENERAL = /^tout (?:ce qui|essentiel|solo|le|de)|inclus dans|support|assis
  * → [{ texte, ou, preuve: "parcours"|"code"|"general"|null, parcours?, tenue }]. tenue === false : la phrase ne doit pas être publiée.
  */
 export function relierPromesses(spec, contrat, resultats = null) {
-  const code = liste(spec.ecrans).map((e) => e.code ?? "").join("\n") + (liste(spec.automatisations).length ? "\nAUTOMATISATION" : ""), out = [], pleine = liste(spec.ecrans).some((e) => e.code);
+  const code = codeProuve(spec) + (liste(spec.automatisations).length ? "\nAUTOMATISATION" : ""), out = [], pleine = liste(spec.ecrans).some((e) => e.code);
   const absent = [...PREUVES.map(([r, p]) => ["", r, p]), ...CAPACITES].filter(([, , p]) => pleine ? !p.test(code) : p === TOUJOURS || String(p) === "/(?!)/");
   const juger = (texte, ou) => {
     const t = String(texte ?? "").trim(); if (t.length < 4) return;
+    // Un engagement précis se juge sur le comportement, pas sur l'écran qui porte le même nom
+    const g = spec.metier?.exigences ? engagementDe(t, spec) : null;
+    if (g && (!g.tenu || resultats?.["engagement:" + g.id] === false)) { out.push({ texte: t, ou, preuve: "engagement", engagement: g.id, manque: g.titre, tenue: false }); return; }
+    if (g) { out.push({ texte: t, ou, preuve: "engagement", engagement: g.id, tenue: true }); return; }
     const faux = absent.find(([, r]) => r.test(t)); if (faux) { out.push({ texte: t, ou, preuve: "code", manque: faux[0] || "Fonction absente du code", tenue: false }); return; }
     const ids = parcoursDe(t, contrat, spec);
     if (ids.length) { const rates = resultats ? ids.filter((i) => resultats[i] === false) : []; out.push({ texte: t, ou, preuve: "parcours", parcours: ids, tenue: !rates.length, ...(rates.length ? { rates } : {}) }); return; }
-    if ([...PREUVES, ...CAPACITES.map(([, r, p]) => [r, p])].some(([r, p]) => r.test(t) && p.test(code))) { out.push({ texte: t, ou, preuve: "code", tenue: true }); return; }
+    if ([...PREUVES, ...PREUVES_KIT, ...CAPACITES.map(([, r, p]) => [r, p])].some(([r, p]) => r.test(t) && p.test(code))) { out.push({ texte: t, ou, preuve: "code", tenue: true }); return; }
     // Une fonction vendue (liste des fonctions, formules) que ni un parcours ni le code ne prouve n'est pas annoncée ; ailleurs, c'est un texte
     const vendue = pleine && !GENERAL.test(t) && /^(page:fonctions|formule:)/.test(ou);
     out.push({ texte: t, ou, preuve: GENERAL.test(t) ? "general" : null, ...(vendue ? { manque: "Aucun parcours ni code ne le prouve" } : {}), tenue: !vendue });
@@ -127,14 +140,44 @@ export function retirerPromesses(spec, contrat, resultats = null) {
 }
 
 /**
+ * Un SaaS est complet quand chacune de ses fonctions clés est prouvée. Sinon : ce qui manque, en clair, et l'écran concerné.
+ * Rien n'est supposé : une fonction que ni une règle, ni un composant, ni un parcours ne porte compte comme manquante.
+ */
+export function completude(spec, contrat = liste(spec?.parcours)) {
+  const seule = (t, ou) => relierPromesses({ ...spec, page: null, atouts: [], faq: [], formules: [{ nom: ou, inclus: [t] }] }, contrat)[0], manques = [], fonctions = liste(spec?.qualite?.fonctions);
+  for (const f of fonctions) { const p = seule(String(f), "cle"); if (p && !p.tenue) manques.push({ quoi: String(f).slice(0, 160), pourquoi: p.manque ?? "Rien ne le prouve", ecran: null }); }
+  for (const e of liste(spec?.ecrans)) {
+    if (!e.code) manques.push({ quoi: `L'écran « ${e.titre} »`, pourquoi: "Il n'est pas écrit", ecran: e.id });
+    else if (/Écran de secours composé/.test(e.code)) manques.push({ quoi: `L'écran « ${e.titre} »`, pourquoi: "Il n'a que sa gestion de base, pas ce qui était prévu", ecran: e.id });
+  }
+  for (const id of Object.keys(spec?.qualite?.roles ?? {})) if (!liste(spec.ecrans).some((e) => e.id === id)) manques.push({ quoi: `L'écran « ${id} »`, pourquoi: "Prévu à la conception, absent du SaaS", ecran: id });
+  for (const n of orphelines(spec ?? {})) manques.push({ quoi: `Gérer « ${liste(spec.collections).find((c) => c.nom === n)?.label ?? n} »`, pourquoi: "Aucun écran ne le permet", ecran: null });
+  return { complet: !manques.length, prouvees: fonctions.length - manques.filter((m) => fonctions.some((f) => String(f).startsWith(m.quoi.slice(0, 80)))).length, fonctions: fonctions.length, manques };
+}
+
+/** Une page où le client retrouve SA fiche par un code la lit sans que ce soit déclaré : « Recherche impossible ». L'accès est accordé seulement
+ *  aux données protégées par un code (le serveur ne rend alors que la fiche de ce code) ; toute autre lecture reste refusée. */
+const nonDeclarees = (spec) => liste(spec?.ecrans).filter((e) => e.public).flatMap((e) => [...new Set([...String(e.code ?? "").matchAll(/\b(?:db\.(?:list|get)|useCollection)\(\s*["'](\w+)["']/g)].map((m) => m[1]))].filter((n) => !liste(e.lecture).includes(n)).map((n) => ({ page: e.id, collection: n, code: !!champJeton(liste(spec.collections).find((c) => c.nom === n)) })));
+export function accorderLectures(spec) {
+  const poses = nonDeclarees(spec).filter((x) => x.code).map((x) => ({ ...x, ecran: x.page }));
+  return !poses.length ? { spec, poses } : { poses, spec: { ...spec, ecrans: spec.ecrans.map((e) => { const l = poses.filter((x) => x.page === e.id); return l.length ? { ...e, lecture: [...liste(e.lecture), ...l.map((x) => x.collection)] } : e; }) } };
+}
+/** Ce qu'aucun SaaS livré ne doit contenir : bloquant, sans IA. */
+export function refus(spec) {
+  return [...liste(spec?.ecrans).filter((e) => /\bfetch\s*\(|localStorage|window\.parent|document\.cookie|\beval\s*\(/.test(e.code ?? "")).map((e) => `« ${e.titre} » utilise un accès interdit`),
+    ...nonDeclarees(spec).map((x) => `La page « ${liste(spec.ecrans).find((e) => e.id === x.page)?.titre} » lit « ${x.collection} » sans y avoir droit`)];
+}
+
+/**
  * Correction sans IA : une donnée que l'écran responsable ne sait pas créer, traiter ou partager y reçoit un onglet de gestion complet
  * (composant Gestion du kit, dessiné comme le reste du SaaS). Gratuit, immédiat, toujours identique. L'IA n'intervient que pour ce qui reste.
  */
 export function completer(spec, echecs, contrat) {
-  const complements = structuredClone(spec.complements ?? {}), poses = [];
+  const complements = structuredClone(spec.complements ?? {}), acces = accorderLectures(spec), poses = [...acces.poses]; spec = acces.spec;
   for (const id of echecs) {
     const p = liste(contrat).find((x) => x.id === id); if (!p?.collection || !p.ecran || !["creer", "changer", "recevoir", "lien"].includes(p.type)) continue;
-    if (p.type === "recevoir" && liste(echecs).includes("envoi:" + p.collection)) continue;
+    if (p.type === "recevoir" && liste(echecs).includes("envoi:" + p.id)) continue;
+    if (["creer", "lien"].includes(p.type) && usages(liste(spec.ecrans).find((e) => e.id === p.ecran)?.code).cree.has(p.collection) && spec.metier) continue; // l'écran sait déjà le faire : un second onglet cacherait le défaut au lieu de le corriger
     const l = (complements[p.ecran] ??= []), deja = l.find((x) => x.col === p.collection), recu = contrat.some((x) => x.id === "recevoir:" + p.collection);
     if (Object.values(complements).flat().some((x) => x.col === p.collection && x !== deja)) continue;
     if (!deja) { l.push({ col: p.collection, recu }); poses.push({ ecran: p.ecran, collection: p.collection }); }
@@ -162,8 +205,10 @@ export const esthetique = (erreur) => { const l = String(erreur ?? "").split(/(?
 /** Peut-on mettre en ligne ? Ne concerne que les SaaS construits avec un contrat de parcours : les autres gardent leur règle. */
 export function refusDeLivraison(app) {
   const c = liste(app?.spec?.parcours); if (!c.length) return null;
-  const v = app?.verif?.parcours;
+  const v = app?.verif?.parcours, plein = app.spec.metier ? completude(app.spec, c) : null; // recalculé à chaque fois : corriger le manque suffit à lever le refus
+  if (plein && !plein.complet) return `Ton SaaS n'est pas complet : ${plein.manques.slice(0, 2).map((m) => m.quoi.replace(/\.$/, "")).join(" ; ")}. La mise en ligne s'ouvre quand c'est fait.`;
   if (!v || Number(v.version) !== Number(app.version)) return "Bingoo joue encore les parcours de tes futurs clients. La mise en ligne s'ouvre dès qu'ils passent tous.";
+  if (v.note && v.ok && !v.note.livrable) return v.note.revue_faite ? `Mise en ligne retenue : ${v.note.bloquants?.[0] ?? String(v.note.total).replace(".", ",") + "/100, il en faut 90"}. Bingoo reprend ce qui manque.` : "Bingoo termine la revue visuelle de ton SaaS. La mise en ligne s'ouvre juste après.";
   if (!v.ok) return `Mise en ligne retenue : ${v.echecs.length > 1 ? v.echecs.length + " parcours essentiels ne fonctionnent" : "un parcours essentiel ne fonctionne"} pas encore (${v.echecs.slice(0, 3).map((e) => e.titre).join(", ")}). Bingoo les corrige.`;
   return null;
 }
