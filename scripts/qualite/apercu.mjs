@@ -1,0 +1,30 @@
+// Un SaaS construit, jouable dans une seule page : la vraie coque et le vrai serveur (app-runtime.ts), avec les données gardées dans le navigateur du visiteur.
+// Ni e-mail, ni IA, ni paiement ne partent. Usage : node scripts/qualite/apercu.mjs spec.json sortie.html
+import { readFileSync, writeFileSync } from "node:fs"; import { build } from "esbuild"; import { chargerCoque } from "./rejouer.mjs";
+const spec = JSON.parse(readFileSync(process.argv[2])), pub = spec.ecrans.find((e) => e.public), dehors = /_shared\/(core|ai-ctx|app-mails|mail|createur-alertes|connexions|automatisations)\.ts$/; delete spec.vues;
+const memoire = readFileSync("scripts/qualite/serveur-memoire.mjs", "utf8"), bloc = memoire.slice(memoire.indexOf("const lire = (l, champ)"), memoire.indexOf("// Réponse d'essai de l'IA"));
+const entree = `import { appApi } from "./supabase/functions/_shared/app-runtime.ts";
+${bloc}
+const CLE = "apercu:" + BOOT.slug, garde = (() => { try { return JSON.parse(localStorage.getItem(CLE)) ?? {}; } catch { return {}; } })();
+const app = { id: garde.app ?? crypto.randomUUID(), slug: BOOT.slug, workspace_id: "apercu", spec: BOOT.spec, statut: "pret", paiement: null, domaine: null, ab: null, emails: null, validation: null, connexions: null, attente_validation: false };
+const base = baseMemoire({ ...(garde.tables ?? {}), saas_apps: [app] }, { saas_proprio_suspendu: false, saas_app_verrouille: false, saas_app_ia_compter: true, saas_ia_budget: { mois: 0, eur: 0, budget: 2 } });
+let jeton = garde.jeton ?? null, ip = 0; const garder = () => { try { const { saas_apps, ...tables } = base.tables; localStorage.setItem(CLE, JSON.stringify({ app: app.id, jeton, tables })); } catch { /* navigation privée : les données vivent le temps de la page */ } };
+const vrai = window.fetch.bind(window); window.confirm = () => true;
+window.fetch = async (u, o = {}) => { const a = String(u?.url ?? u); if (!a.startsWith(BOOT.api)) return vrai(u, o); const action = a.split("/").pop(), h = new Headers(o.headers);
+  const r = await appApi(base, new Request("https://serveur.test/api", { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": "10.0.0." + (++ip % 250), ...(h.get("x-app-token") ? { "x-app-token": h.get("x-app-token") } : {}) }, body: o.body }), BOOT.slug, action);
+  if (r.body?.token) jeton = r.body.token; if (action === "logout") jeton = null; garder(); return new Response(JSON.stringify(r.body), { status: r.status, headers: { "content-type": "application/json" } }); };
+const espace = () => (base.tables.saas_app_sessions ?? []).at(-1)?.user_id ?? (base.tables.saas_app_users ?? []).at(-1)?.id;
+let cote = null; try { cote = sessionStorage.getItem("apercu-cote"); } catch { /* sans stockage */ }
+window.VOIR = (c) => { try { sessionStorage.setItem("apercu-cote", c); } catch { /* sans stockage */ } location.reload(); };
+window.APERCU = cote === "client" && espace() ? { token: null, page: { id: BOOT.pub, espace: espace() } } : { token: jeton };`;
+const r = await build({ stdin: { contents: entree, resolveDir: process.cwd(), loader: "ts" }, bundle: true, write: false, format: "iife", platform: "browser", minify: true, logLevel: "error", define: { Deno: "globalThis.__DENO" },
+  plugins: [{ name: "dehors", setup(b) { b.onResolve({ filter: /^npm:/ }, (a) => ({ path: a.path, namespace: "vide" })); b.onLoad({ filter: /.*/, namespace: "vide" }, () => ({ contents: "export default {}" }));
+    b.onLoad({ filter: dehors }, (a) => { const src = readFileSync(a.path, "utf8"), noms = [...src.matchAll(/^export (?:async )?(?:const|let|function|class) (\w+)/gm)].map((m) => m[1]), auto = /automatisations/.test(a.path); return { loader: "js", contents: `const t=async(...a)=>${auto ? "a[0]?.row?.data" : "null"};` + noms.map((n) => `export const ${n}=${n === "aiCtx" ? "{run:(_c,f)=>f()}" : n === "ask" ? `async()=>"Texte d'exemple."` : n === "askJson" ? "async()=>({})" : "t"};`).join("") }; }); } }] });
+const API = "https://api.apercu.invalid/app", surete = (x) => x.replace(/<\/script/gi, "<\\/script").replace(/<!--/g, "<\\!--");
+let h = (await chargerCoque())({ spec, slug: "pensio-apercu", api: API });
+const lib = { "https://esm.sh/preact@10.24.3/hooks": "https://cdn.jsdelivr.net/npm/preact@10.24.3/hooks/dist/hooks.module.js", "https://esm.sh/preact@10.24.3": "https://cdn.jsdelivr.net/npm/preact@10.24.3/dist/preact.module.js", "https://esm.sh/htm@3.1.1": "https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.module.js" };
+for (const [a, b] of Object.entries(lib)) h = h.replaceAll(a, b);
+if (!h.includes("const B = window.__BOOT,")) throw new Error("démarrage de la coque introuvable"); h = h.replace("const B = window.__BOOT,", "const B = Object.assign(window.__BOOT, window.APERCU),");
+h = h.replace("<head>", () => `<head><script type="importmap">{"imports":{"preact":"${lib["https://esm.sh/preact@10.24.3"]}"}}</script>`).replace(/<\/title>/, () => `</title><meta name="claude:search" content="Aperçu jouable d'un logiciel de démonstration construit par Bingoo : page de vente, inscription, espace connecté et page publique. Les données restent dans le navigateur."><script>globalThis.__DENO={env:{get(){}}};const BOOT=${surete(JSON.stringify({ spec, slug: "pensio-apercu", api: API, pub: pub?.id }))};${surete(r.outputFiles[0].text)}</script>`);
+h = h.replace(/<body([^>]*)>/, (x) => `${x}<div style="display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;background:#10243E;color:#fff;font:14px/1.4 system-ui,sans-serif;padding:8px 16px"><b>Aperçu d'essai</b><span>Données gardées dans ce navigateur, aucun e-mail ni paiement. Invente un mot de passe.</span><button type="button" onclick="VOIR('pro')" style="color:#9CC7FF;min-height:44px;text-decoration:underline">Le logiciel</button><button type="button" onclick="VOIR('client')" style="color:#9CC7FF;min-height:44px;text-decoration:underline">La page de demande, côté client (après inscription)</button></div>`);
+writeFileSync(process.argv[3], h); console.log(Math.round(h.length / 1024) + " Ko");
