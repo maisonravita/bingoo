@@ -29,3 +29,36 @@ export function conceptionAReprendre(c, regime) {
   if (!c || !Array.isArray(c.ecrans) || !c.ecrans.length) return true;
   return c.source !== "ia" || !correspondanceValide(c.correspondance);
 }
+
+// ---------------------------------------------------------------- Lecture tolérante (23 déc. 2026)
+// Le 23 déc., quatre conceptions de suite ont été payées puis refusées en silence. Une forme un peu différente (« 49 €/mois » au lieu de 49,
+// une correspondance écrite « a → b », un objet autour de la réponse) se lit ; un vrai manque est nommé, pour que l'IA corrige au lieu de recommencer.
+const objet = (x) => x && typeof x === "object" && !Array.isArray(x);
+const enListe = (x) => Array.isArray(x) ? x : objet(x) ? Object.entries(x).map(([k, v]) => objet(v) ? { nom: k, ...v } : { original: k, chez_nous: v }) : [];
+const enTexte = (x) => typeof x === "string" ? x : Array.isArray(x) ? x.map(enTexte).filter(Boolean).join(", ") : objet(x) ? Object.values(x).map(enTexte).filter(Boolean).join(" : ") : x == null ? "" : String(x);
+const premier = (o, ...cles) => { for (const c of cles) if (o?.[c] != null && o[c] !== "") return o[c]; };
+export const lirePrix = (x) => { const m = /\d+(?:[.,]\d+)?/.exec(String(objet(x) ? premier(x, "mensuel", "mois", "montant", "valeur", "eur") ?? "" : x ?? "").replace(/(\d)[\s\u00a0\u202f](?=\d{3})/g, "$1")); return m ? Number(m[0].replace(",", ".")) : NaN; };
+export function lireConception(brut) {
+  let r = brut;
+  if (Array.isArray(r) && r.length === 1) r = r[0];
+  if (objet(r) && !r.ecrans) r = Object.values(r).find((v) => objet(v) && v.ecrans) ?? r;
+  if (!objet(r)) return null;
+  const vue = (e) => typeof e === "string" ? { titre: e.split(/\s*[:–]\s*/)[0], but: e } : { ...e, titre: enTexte(premier(e, "titre", "nom", "id")), but: enTexte(premier(e, "but", "description", "objectif", "contenu", "titre")) };
+  return { ...r, concept: enTexte(r.concept), qui_paie: enTexte(r.qui_paie), clientele: enTexte(r.clientele),
+    ecrans: enListe(r.ecrans).map(vue), pages_publiques: enListe(r.pages_publiques).map(vue),
+    formules: enListe(r.formules).map((f) => ({ ...f, nom: enTexte(premier(f, "nom", "titre")), prix: lirePrix(premier(f, "prix", "prix_mensuel", "prix_eur", "prix_mois", "tarif", "chez_nous")), pour: enTexte(f.pour), inclus: enListe(f.inclus).map(enTexte) })),
+    donnees: enListe(premier(r, "donnees", "collections")).map((c) => ({ ...c, champs: enListe(c.champs).map((f) => typeof f === "string" ? { nom: f.split(/\s*[:(]/)[0], type: "texte" } : f.chez_nous != null && f.nom == null ? { nom: f.original, type: enTexte(f.chez_nous) } : f) })),
+    fonctions_cles: enListe(r.fonctions_cles).map(enTexte), ameliorations: enListe(r.ameliorations).map(enTexte), hors_v1: enListe(r.hors_v1).map(enTexte),
+    correspondance: enListe(r.correspondance).map((l) => { if (typeof l === "string") { const [a, ...b] = l.split(/\s*(?:→|->|=>|⇒)\s*/); return { original: a, chez_nous: b.join(" ") }; } if (Array.isArray(l)) return { original: enTexte(l[0]), chez_nous: enTexte(l[1]) }; const o = premier(l, "original", "fonction_originale", "fonction", "source", "nom"); return { original: enTexte(o), chez_nous: enTexte(premier(l, "chez_nous", "notre_version", "v1", "ecran", "couverture") ?? Object.values(l).find((v) => v !== o)) }; }) };
+}
+/** Ce qui manque, en clair. Liste vide : la conception peut être construite. */
+export function defautsConception({ ecrans, donnees, formules, qui_paie, correspondance }, modeles) {
+  return [
+    ecrans.length < 2 && "ecrans : au moins 2 écrans avec id, titre et but",
+    !donnees.length && "donnees : au moins une collection avec nom, label et champs [{nom, type}]",
+    !formules.length && "formules : au moins une formule avec nom et prix (un nombre supérieur à 0)",
+    !qui_paie && "qui_paie : une phrase",
+    !correspondanceValide(correspondance) && "correspondance : au moins 3 lignes différentes {original, chez_nous}",
+    ecrans.length >= 2 && estModeleType(ecrans, modeles) && "ecrans : ce sont ceux d'un modèle générique ; reprends les écrans du métier de l'original",
+  ].filter(Boolean);
+}

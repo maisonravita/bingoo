@@ -30,3 +30,12 @@ assert.equal(correspondanceValide([{ original: "Alertes", chez_nous: "Alertes e-
 assert.equal(correspondanceValide(fidele.correspondance).length, 3);
 
 console.log("conformite-conception : ok");
+
+// 23 déc. 2026 : une réponse correcte mais de forme un peu différente se lit ; un vrai manque est nommé
+import { defautsConception, lireConception, lirePrix } from "../supabase/functions/_shared/conformite-conception.mjs";
+assert.deepEqual(["49 €/mois", 49, "1 200,50 €", { mensuel: 39 }, "sur devis"].map(lirePrix), [49, 49, 1200.5, 39, NaN]);
+const lue = lireConception({ conception: { qui_paie: ["Les organismes", "de formation"], ecrans: [{ id: "a", nom: "Sessions", description: "Planning" }, "Stagiaires : le carnet"], formules: { Solo: { prix: "39 €" } }, donnees: { sessions: { champs: { intitule: "texte" } } }, correspondance: ["Émargement → feuille de présence", ["Catalogue", "Page des sessions"], { fonction: "Conventions", ecran: "Écran Conventions" }] } });
+assert.deepEqual(lue.ecrans.map((e) => e.titre), ["Sessions", "Stagiaires"]); assert.deepEqual([lue.formules[0].nom, lue.formules[0].prix], ["Solo", 39]); assert.deepEqual(lue.donnees[0].champs[0], { nom: "intitule", type: "texte" }); assert.deepEqual(defautsConception(lue, MODELES), []);
+assert.deepEqual(lireConception({ ...fidele, formules: [{ nom: "Pro", prix: 29 }] }).correspondance, fidele.correspondance, "la forme attendue n'est pas modifiée");
+assert.equal(defautsConception(lireConception({ ecrans: alvorieo.ecrans, qui_paie: "x", formules: [], donnees: [], correspondance: [] }), MODELES).length, 4); assert.equal(lireConception("non"), null);
+console.log("lecture tolérante : ok");
