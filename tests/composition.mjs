@@ -23,3 +23,4 @@ assert.equal(planAccueil({ collections: [c("idees", "texte")], ecrans: [] }), nu
 console.log(`composition : ok, 600 SaaS tous différents, distance au plus proche voisin ${min} à ${DISTANCE_MAX} (moyenne ${(somme / n).toFixed(1)})`);
 // Une classe Tailwind mal formée ne produit aucun style et passe inaperçue (« @2@5xl:grid-cols-3 »)
 const { readFileSync: lireF } = await import("node:fs"); for (const f of ["_pro", "_site", "_socle"]) assert.deepEqual(lireF(`modeles/${f}.js`, "utf8").match(/@\d*[a-z]*@[^ "]*:/g), null, f + " : classe mal formée");
+for (let i = 0; i < 400; i++) for (const univers of Object.keys(GRILLES)) { const c = composer({ univers, nom: "n" + i }); assert.ok(!(c.cadre === "couverture" && c.matiere === "trait"), "texte illisible sur la façade"); }

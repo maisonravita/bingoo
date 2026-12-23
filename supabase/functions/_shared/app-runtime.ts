@@ -863,7 +863,7 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
     };
     if (!u0.vu_at || Date.now() - new Date(u0.vu_at).getTime() > 3600e3) await admin.from("saas_app_users").update({ vu_at: new Date().toISOString() }).eq("id", u0.id);
     // Étapes que seul l'écran connaît : accueil et offre. Tout le reste est constaté par le serveur.
-    if (action === "etape") { const e = String(b.etape ?? ""); if (["accueil_commence", "accueil_termine", "offre_vue"].includes(e) && espace === u0.id) await mesurer(admin, app, e, u0.id); return { status: 200, body: { ok: true } }; }
+    if (action === "etape") { const e = String(b.etape ?? ""); if (["accueil_commence", "offre_vue"].includes(e) && espace === u0.id) await mesurer(admin, app, e, u0.id); return { status: 200, body: { ok: true } }; }
     if (espace === u0.id) { const j = (Date.now() - new Date(u0.at).getTime()) / 864e5; for (const n of [1, 7, 30]) if (j >= n && j < n + 60) await mesurer(admin, app, `retour_${n}`, u0.id); }
 
     if (action === "me") {
@@ -1241,6 +1241,8 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
         if (RG.perdantSimultane(regles, col, data as any, (L ?? []) as any)) { await admin.from("saas_app_rows").delete().eq("id", (data as any).id); throw new Err(409, `Déjà pris : une autre fiche vient d'être enregistrée avec les mêmes ${r.champs.join(" et ")}.`); } }
       if (data && ((app.spec as any)?.automatisations ?? []).length) (data as any).data = await autos("fiche_creee", col, data as any);
       if ((app as any).connexions?.liste?.length) { const { prevenir } = await import("./connexions.ts"); prevenir(admin, app as any, "fiche_creee", { id: data?.id, ...((data?.data as object) ?? {}) }, col); }
+      // Première ligne à lui (les données d'exemple ne passent pas par ici) : il a quitté l'accueil
+      await mesurer(admin, app, "accueil_termine", espace);
       if (col === colValeur(app)) await mesurer(admin, app, "premiere_valeur", espace);
       return { status: 200, body: partagee(col) ? (await auteurs([data]))[0] : parties(col) ? (await avecRecu([data]))[0] : ligne(data) };
     }

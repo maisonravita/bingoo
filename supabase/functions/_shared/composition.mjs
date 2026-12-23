@@ -40,6 +40,8 @@ const G = {
 };
 // Une ouverture sombre ou pleine couleur impose sa barre ; deux gros effets se gênent
 const ACCORDS = (c) => {
+  // Les cartes sans fond (« trait ») laissent passer la façade de couleur : leur texte y serait illisible
+  if (c.cadre === "couverture" && c.matiere === "trait") c = { ...c, matiere: "aplat" };
   if (c.ouverture === "affiche") { c.titre = "affiche"; if (c.barre === "flottante") c.barre = "simple"; }
   if (c.ouverture !== "affiche" && c.titre === "affiche") c.titre = "ample";
   if (["journal", "registre", "cote", "telephone"].includes(c.ouverture) && c.page === "centre") c.page = "classique";

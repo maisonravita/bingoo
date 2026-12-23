@@ -6,7 +6,9 @@ import { admin } from "./core.ts";
 const BUREAU = "https://www.bingoo.fr/#/explorer/bureau";
 export type Moment = "pret" | "premier_inscrit" | "premier_abonne";
 
-export function texteAlerte(moment: Moment, nom: string, verrouille: boolean): { subject: string; text: string } {
+export function texteAlerte(moment: Moment, nom: string, verrouille: boolean, aValider = false): { subject: string; text: string } {
+  // Construit par Bingoo : rien n'est public tant que les parcours ne passent pas et que le créateur n'a pas publié
+  if (moment === "pret" && aValider && !verrouille) return { subject: `${nom} est construit`, text: `${nom} est construit. Bingoo! essaie maintenant chaque écran comme le ferait un client et corrige ce qui ne marche pas.\n\nTu peux déjà le voir dans ton bureau (étape « Ton SaaS »). Il est visible par toi seul : c'est toi qui le publies, une fois les essais réussis.\n\n${BUREAU}\n\nBingoo!` };
   if (moment === "pret") return verrouille
     ? { subject: `${nom} est construit`, text: `Ton IA a terminé : ${nom} est construit dans Bingoo!.\n\nTu peux le voir en vrai, sur ordinateur et sur téléphone, dans ton bureau (étape « Ton SaaS »). Il est visible par toi seul.\n\nPour le mettre en ligne, connecter ton Stripe et encaisser tes premiers clients, passe à Bingoo Premium (29,99 € par mois) depuis ton bureau : ton SaaS et ses données restent tels quels.\n\n${BUREAU}\n\nBingoo!` }
     : { subject: `${nom} est en ligne`, text: `Ton IA a terminé : ${nom} est en ligne.\n\nProchaine étape dans ton bureau : connecte ton Stripe (onglet « Encaisser ») pour recevoir les paiements de tes abonnés, puis suis ton plan pour tes 10 premiers clients.\n\nLe robot de Bingoo! vérifie chaque écran dans les 15 minutes : s'il trouve quelque chose à corriger, tu le verras dans ton bureau.\n\n${BUREAU}\n\nBingoo!` };
@@ -16,7 +18,7 @@ export function texteAlerte(moment: Moment, nom: string, verrouille: boolean): {
 
 export async function alerterCreateur(appId: string, moment: Moment) {
   try {
-    const { data: app } = await admin.from("saas_apps").select("id, workspace_id, spec, brouillon, lancement").eq("id", appId).single();
+    const { data: app } = await admin.from("saas_apps").select("id, workspace_id, spec, brouillon, lancement, attente_validation").eq("id", appId).single();
     if (!app) return false;
     const deja = ((app.lancement as any)?.alertes ?? {}) as Record<string, string>;
     if (deja[moment]) return false;
@@ -27,7 +29,7 @@ export async function alerterCreateur(appId: string, moment: Moment) {
     const { sendSystem, teamAddress } = await import("./mail.ts");
     const to = await teamAddress(w as never);
     if (!to) return false;
-    const m = texteAlerte(moment, nom, !!verrou);
+    const m = texteAlerte(moment, nom, !!verrou, !!(app as any).attente_validation);
     await sendSystem({ to, ...m, key: `createur-${moment}-${appId}` });
     await admin.from("saas_apps").update({ lancement: { ...((app.lancement ?? {}) as any), alertes: { ...deja, [moment]: new Date().toISOString() } } }).eq("id", appId);
     return true;

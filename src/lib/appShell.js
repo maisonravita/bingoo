@@ -753,7 +753,7 @@ function PremiersPas({ user, publiques, lien }) {
   const [n0, setN0] = useState(null);
   const c0 = (S.collections ?? [])[0];
   useEffect(() => { if (c0) db.list(c0.nom).then((r) => setN0(r.length), () => setN0(0)); }, []);
-  useEffect(() => { if (n0 === 0) etapeVue("accueil_commence"); if (n0 > 0) etapeVue("accueil_termine"); }, [n0]);
+  useEffect(() => { etapeVue("accueil_commence"); }, []);
   if (cache || S.type === "site" || /@demo\\.local$/.test(user.email ?? "") || !c0) return null;
   const cacher = () => { setCache(true); try { localStorage.setItem(cle, "1"); } catch (e) {} };
   const etapes = [[n0 > 0, "Remplissez « " + c0.label + " »", "À la main, ou depuis un fichier Excel.", () => nav("_donnees")], [false, "Invitez votre équipe", "Chacun a son accès, vous choisissez ce qu'il peut faire.", () => nav("_equipe")], ...(publiques[0] ? [[false, "Partagez « " + publiques[0].titre + " »", "Envoyez ce lien à vos clients.", () => { try { navigator.clipboard.writeText(lien(publiques[0])); toast("Lien copié"); } catch (e) {} }]] : [])];

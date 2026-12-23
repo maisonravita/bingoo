@@ -107,7 +107,7 @@ await preuve("Entonnoir : chaque étape comptée une seule fois", "RÉEL (abonne
   await appeler("vue", { source: "tiktok" }); const s = await appeler("signup", { email: mail, password: "Robot-Essai-9", nom: "Nora", source: "tiktok" }); assert.equal(s.status, 200, JSON.stringify(s.body)); const j = s.body.token, u = s.body.user?.id ?? (await bien(base.from("saas_app_users").select("id").eq("email", mail).single())).id;
   // Le même geste envoyé dix fois au même instant ne compte qu'une fois
   await Promise.all(Array.from({ length: 10 }, () => base.rpc("saas_app_etape", { p_app: appId, p_etape: "accueil_commence", p_user: u })));
-  for (let k = 0; k < 2; k++) for (const e of ["accueil_commence", "accueil_termine", "offre_vue"]) await appeler("etape", { etape: e }, j); await appeler("etape", { etape: "abonnement" }, j); assert.equal((await lire()).abonnement, undefined, "le navigateur ne peut pas déclarer un abonnement");
+  for (let k = 0; k < 2; k++) for (const e of ["accueil_commence", "offre_vue"]) await appeler("etape", { etape: e }, j); await appeler("etape", { etape: "abonnement" }, j); assert.equal((await lire()).abonnement, undefined, "le navigateur ne peut pas déclarer un abonnement");
   for (let k = 0; k < 2; k++) { const r = await appeler("add", { col: spec.accueil?.col ?? col, data: { [champ]: "Premier " + k } }, j); assert.equal(r.status, 200, JSON.stringify(r.body)); }
   await bien(base.from("saas_app_users").update({ at: new Date(Date.now() - 8 * 864e5).toISOString() }).eq("id", u)); await appeler("me", {}, j); await appeler("me", {}, j);
   // Comptes d'essai et robots : jamais comptés
