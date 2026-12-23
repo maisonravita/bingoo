@@ -1,7 +1,7 @@
 name: Explorer – décortiquer (REA)
 on:
   workflow_dispatch:
-  schedule: [{ cron: "41 */3 * * *" }]
+  schedule: [{ cron: "*/10 * * * *" }]
 concurrency: { group: explorer-decortiquer, cancel-in-progress: false }
 jobs:
   decortiquer:

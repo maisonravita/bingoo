@@ -9,6 +9,7 @@ select json_build_object(
 'indexes',(select json_agg(pg_get_indexdef(i.indexrelid)) from pg_index i join rel r on r.oid=i.indrelid where not exists (select 1 from pg_constraint k where k.conindid=i.indexrelid and k.contype in ('p','u','x'))),
 'views',(select json_agg(json_build_object('n',relname,'k',relkind,'d',pg_get_viewdef(oid))) from rel where relkind in ('v','m')),
 'functions',(select json_agg(pg_get_functiondef(p.oid)) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.prokind in ('f','p') and not exists (select 1 from pg_depend d where d.objid=p.oid and d.deptype='e')),
+'annexes',(select json_agg(pg_get_functiondef(p.oid)) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='mingoo_v1' and p.prokind='f'),
 'triggers',(select json_agg(pg_get_triggerdef(t.oid)) from pg_trigger t join rel r on r.oid=t.tgrelid where not t.tgisinternal),
 'policies',(select json_agg(json_build_object('t',tablename,'n',policyname,'p',permissive,'r',roles,'c',cmd,'q',qual,'w',with_check)) from pg_policies where schemaname='public')) j`;
 const id = (x) => '"' + String(x).replace(/"/g, '""') + '"', L = (x) => x ?? [];
@@ -24,11 +25,11 @@ export function enSql(s) {
   // Une colonne calculée a besoin de sa fonction avant la table
   const nomF = (f) => /FUNCTION public\.(\w+)/i.exec(f)?.[1], calculees = L(s.tables).flatMap((t) => t.c.filter((c) => c.g).map((c) => c.d)).join(" "), avant = L(s.functions).filter((f) => calculees.includes(nomF(f) + "("));
   for (const n of new Set([...L(s.functions).join(" ").matchAll(/\b(mingoo_v1)\./g)].map((m) => m[1]))) o.push(`create schema if not exists ${n}`);
-  o.push(...avant); for (const t of L(s.tables)) o.push(`create table public.${id(t.n)} (${t.c.map((c) => col(c, t, tard(c))).join(", ")})`);
+  o.push(...L(s.annexes), ...avant); for (const t of L(s.tables)) o.push(`create table public.${id(t.n)} (${t.c.map((c) => col(c, t, tard(c))).join(", ")})`);
   o.push(...L(s.functions).filter((f) => !avant.includes(f)));
   for (const t of L(s.tables)) for (const c of t.c.filter(tard)) o.push(`alter table public.${id(t.n)} alter column ${id(c.n)} set default ${c.d}`);
-  for (const k of ["p", "u", "c", "index", "f"]) if (k === "index") o.push(...L(s.indexes)); else for (const c of L(s.constraints).filter((x) => x.k === k)) o.push(`alter table public.${id(c.t)} add constraint ${id(c.n)} ${c.d}`);
-  for (const v of L(s.views)) o.push(`create ${v.k === "m" ? "materialized " : ""}view public.${id(v.n)} as ${v.d.replace(/;\s*$/, "")}`);
+  const vue = (v) => `create ${v.k === "m" ? "materialized " : ""}view public.${id(v.n)} as ${v.d.replace(/;\s*$/, "")}`;
+  for (const k of ["p", "u", "c", "index", "f"]) if (k === "index") o.push(...L(s.views).map(vue), ...L(s.indexes)); else for (const c of L(s.constraints).filter((x) => x.k === k)) o.push(`alter table public.${id(c.t)} add constraint ${id(c.n)} ${c.d}`);
   o.push(...L(s.triggers)); for (const t of L(s.tables).filter((x) => x.rls)) o.push(`alter table public.${id(t.n)} enable row level security`);
   for (const p of L(s.policies)) { const r = Array.isArray(p.r) ? p.r : String(p.r).replace(/[{}]/g, "").split(","); o.push(`create policy ${id(p.n)} on public.${id(p.t)} as ${p.p} for ${p.c} to ${r.join(", ")}${p.q ? ` using (${p.q})` : ""}${p.w ? ` with check (${p.w})` : ""}`); }
   return o;

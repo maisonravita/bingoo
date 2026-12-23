@@ -1,7 +1,10 @@
 # Préproduction isolée, sans abonnement : un Supabase complet et vide, ouvert dans Docker le temps de l'essai, puis effacé.
 # La production n'est touchée qu'en LECTURE, et seulement pour sa structure (tables, règles, fonctions) : ni donnée, ni clé. Lancement manuel.
 name: Préproduction isolée
-on: { workflow_dispatch: {} }
+on:
+  workflow_dispatch: {}
+  push: { branches: [qualite/mobile-et-porte-livraison], paths: [".github/workflows/preprod.yml", "scripts/preprod/**", "supabase/migrations/20261223*", "supabase/functions/_shared/**"] }
+concurrency: { group: preprod, cancel-in-progress: true }
 permissions: { contents: read }
 jobs:
   essai:
@@ -19,13 +22,17 @@ jobs:
       - name: Structure de la production, sans données
         env: { SUPABASE_ACCESS_TOKEN: "${{ secrets.SUPABASE_ACCESS_TOKEN2 || secrets.SUPABASE_ACCESS_TOKEN }}" }
         run: node -e 'import("./scripts/preprod/schema.mjs").then(async (m) => require("fs").writeFileSync("/tmp/pp/schema.sql", m.enSql(await m.lireStructure({ ref:"fbsjbnnmzazylmquzryo", jeton:process.env.SUPABASE_ACCESS_TOKEN })).join(";\n") + ";\n"))'
-      - name: Charger la structure, puis les migrations de la branche
+      - name: Charger la structure (la moindre erreur SQL arrête tout), puis la migration, son retour arrière, et la migration de nouveau
         run: |
-          source /tmp/pp/env
-          psql "$DB_URL" -qAtX -f /tmp/pp/schema.sql 2>&1 | grep -c ERROR || true
-          psql "$DB_URL" -qX -v ON_ERROR_STOP=1 -c "grant all on all tables in schema public to service_role; grant all on all sequences in schema public to service_role;"
-          psql "$DB_URL" -qX -v ON_ERROR_STOP=1 -f supabase/migrations/20261223090000_cout_par_projet.sql -c "notify pgrst, 'reload schema'"
-      - name: Vrai code, vraie base, aucun SaaS existant
-        run: source /tmp/pp/env && PREPROD_URL="$API_URL" PREPROD_CLE="$SERVICE_ROLE_KEY" node scripts/preprod/essai.mjs | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Construction v2 simulée et plafond
-        run: node tests/build-v2-simule.mjs && node tests/caisse-projet.mjs
+          source /tmp/pp/env; M=20261223090000_cout_par_projet.sql
+          psql "$DB_URL" -qX -v ON_ERROR_STOP=1 -c "create extension if not exists btree_gist schema extensions; create extension if not exists pg_trgm schema extensions; create extension if not exists pg_net; create extension if not exists pg_cron;"
+          psql "$DB_URL" -qAtX -v ON_ERROR_STOP=1 -f /tmp/pp/schema.sql
+          for f in migrations rollback migrations; do psql "$DB_URL" -qX -v ON_ERROR_STOP=1 -f supabase/$f/$M; done
+          psql "$DB_URL" -qX -v ON_ERROR_STOP=1 -c "grant usage on schema public to anon, authenticated, service_role; grant all on all tables in schema public to service_role; grant all on all sequences in schema public to service_role; grant execute on all functions in schema public to service_role; notify pgrst, 'reload schema'"
+          echo "Structure : $(grep -c ';$' /tmp/pp/schema.sql) lignes d'instructions, aucune erreur" | tee -a "$GITHUB_STEP_SUMMARY"; sleep 3
+      - name: Vrai code, vraie base vide, aucun SaaS existant
+        env: { STRIPE_TEST_KEY: "${{ secrets.STRIPE_TEST_KEY }}", RESEND_ESSAI: "${{ secrets.RESEND_ESSAI }}" }
+        run: source /tmp/pp/env; set -o pipefail; SUPABASE_URL="$API_URL" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" node scripts/preprod/essai.mjs 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: preprod-rapport, path: preprod-rapport.json, retention-days: 7, if-no-files-found: ignore }

@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       video: { description: "Une seule vidéo (id, facultatif)", required: false, default: "" }
-  schedule: [{ cron: "11 */3 * * *" }]
+  schedule: [{ cron: "*/15 * * * *" }]
 concurrency: { group: ugc-montage, cancel-in-progress: false }
 jobs:
   montage:
