@@ -21,3 +21,5 @@ const cas = { journee: [c("visites", "client_nom", "date:date", "heure", "techni
 for (const [forme, collections] of Object.entries(cas)) { const p = planAccueil({ collections, ecrans: [{ id: "accueil", titre: "Accueil" }, { id: collections[0].nom, titre: collections[0].nom }] }); assert.equal(p?.forme, forme); assert.equal(p.ecran, collections[0].nom); new Function("html", "Accueil", codeAccueil(p)); }
 assert.equal(planAccueil({ collections: [c("idees", "texte")], ecrans: [] }), null, "forme inconnue : l'écran reste à écrire");
 console.log(`composition : ok, 600 SaaS tous différents, distance au plus proche voisin ${min} à ${DISTANCE_MAX} (moyenne ${(somme / n).toFixed(1)})`);
+// Une classe Tailwind mal formée ne produit aucun style et passe inaperçue (« @2@5xl:grid-cols-3 »)
+const { readFileSync: lireF } = await import("node:fs"); for (const f of ["_pro", "_site", "_socle"]) assert.deepEqual(lireF(`modeles/${f}.js`, "utf8").match(/@\d*[a-z]*@[^ "]*:/g), null, f + " : classe mal formée");
