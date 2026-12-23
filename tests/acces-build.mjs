@@ -3,6 +3,7 @@ import assert from "node:assert/strict"; import { readFileSync } from "node:fs";
 const liste = "Ana@ex.fr,\n paul@ex.fr ; pas-une-adresse";
 assert.deepEqual(emailsDe(liste), ["ana@ex.fr", "paul@ex.fr"]);
 assert.deepEqual(decisionAcces({ mode: undefined, liste: "", emails: ["x@ex.fr"] }), { ok: true, neuf: false, message: null }, "sans réglage, rien ne change");
+assert.deepEqual(decisionAcces({ mode: "ouvert", liste: "", emails: [] }), { ok: true, neuf: true, message: null }, "ouvert à tous : personne ne retombe sur l'ancien moteur");
 assert.deepEqual(decisionAcces({ mode: "beta", liste, emails: ["ANA@ex.fr"] }), { ok: true, neuf: true, message: null });
 assert.equal(decisionAcces({ mode: "beta", liste, emails: ["xana@ex.fr"] }).message, MSG_BETA); assert.equal(decisionAcces({ mode: "beta", liste, emails: [] }).ok, false);
 assert.equal(decisionAcces({ mode: "beta", liste, emails: ["x@ex.fr"], correction: true }).ok, true, "corriger un SaaS déjà livré reste permis");

@@ -7,7 +7,7 @@ export const emailsDe = (texte) => [...new Set(String(texte ?? "").split(/[\s,;]
 /** ok : peut construire. neuf : avec le nouveau moteur. Une valeur inconnue ferme au lieu d'ouvrir. */
 export function decisionAcces({ mode, liste, emails = [], correction = false }) {
   const m = propre(mode) || "ouvert";
-  if (m === "ouvert") return { ok: true, neuf: false, message: null };
+  if (m === "ouvert") return { ok: true, neuf: !!propre(mode), message: null }; // sans réglage : comme avant ; « Ouvrir à tous » : le nouveau moteur pour tous
   if (m !== "beta") return { ok: false, neuf: false, message: MSG_PAUSE };
   const invite = emails.map(propre).some((e) => emailsDe(liste).includes(e));
   return invite ? { ok: true, neuf: true, message: null } : { ok: correction, neuf: false, message: correction ? null : MSG_BETA }; // corriger un SaaS déjà livré reste possible
