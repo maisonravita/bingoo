@@ -481,7 +481,7 @@ const codeSaisi = (col) => {
 const dbPublic = {
   list: async (col) => { const c = PAGE?.jeton ? null : codeSaisi(col), lire = (jeton) => call("public-list", { page: PAGE?.id, espace: PAGE?.espace, col, jeton: jeton ?? undefined }); const l = await lire(PAGE?.jeton ?? c); return c && !l.length && c !== c.toUpperCase() ? lire(c.toUpperCase()) : l; },
   get: (col, id) => call("public-list", { page: PAGE?.id, espace: PAGE?.espace, col, jeton: PAGE?.jeton ?? undefined }).then((r) => r.find((x) => x.id === id) ?? null),
-  add: async (col, data, o = {}) => { const r = await call("public-add", { page: PAGE?.id, espace: PAGE?.espace, col, data, mails: [o.confirmation, ...(o.rappels ?? (o.rappel ? [o.rappel] : []))].filter(Boolean) }); bus.emit("col:" + col); return r; },
+  add: async (col, data, o = {}) => { const r = await call("public-add", { page: PAGE?.id, espace: PAGE?.espace, col, data, jeton: PAGE?.jeton ?? undefined, mails: [o.confirmation, ...(o.rappels ?? (o.rappel ? [o.rappel] : []))].filter(Boolean) }); bus.emit("col:" + col); return r; },
   update: refuse, remove: refuse,
 };
 const toast = (msg, type = "ok") => bus.emit("toast", { msg, type, id: Math.random() });

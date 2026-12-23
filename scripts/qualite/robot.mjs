@@ -6,6 +6,7 @@ import { champJeton, usages } from "../../supabase/functions/_shared/couverture.
 import { contratParcours, relations, verdict } from "../../supabase/functions/_shared/parcours.mjs";
 import { noteLivraison } from "../../supabase/functions/_shared/note-livraison.mjs";
 import { readFileSync } from "node:fs"; import { createRequire } from "node:module";
+import { cheminPrive } from "../../supabase/functions/_shared/metier-familles.mjs";
 const AXE = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 const liste = (x) => Array.isArray(x) ? x : [], attendre = (ms) => new Promise((r) => setTimeout(r, ms));
 const ORIGINE = "https://saas.test/", API = "https://serveur.test/api";
@@ -320,12 +321,13 @@ export async function jouerParcours({ spec, navigateur, appHtml, contrat = null,
     async lien(p) {
       const n = p.collection, ch = champJeton(def(n)), pub = spec.ecrans.find((e) => e.id === p.page), fin = Date.now() + 30000; let url = null, ou = null; await page.evaluate(() => { window.__copies = []; window.__ouverts = []; });
       const mots = motsDe(n), prendre = async () => { for (const t of (await page.R("marquer", "lien", mots)).slice(0, 3)) { const i = (await page.R("marquer", "lien", mots)).indexOf(t); if (i < 0) continue; await cliquer(page, i); const u = (await page.evaluate(() => [...window.__copies, ...window.__ouverts])).find((x) => x.includes("page=" + p.page) && /jeton=[^&]{6,}/.test(x)); if (u) return u; } return null; };
-      for (const id of createurs(n, p.ecran)) { if (url || Date.now() > fin) break; const c = prives.find((e) => e.id === id).code, compl = liste(spec.complements?.[id]).some((x) => x.col === n); if (!compl && !/lienPublic\(|\?page=|clipboard/.test(c)) continue;
+      for (const id of createurs(n, p.ecran)) { if (url || Date.now() > fin) break; const c = prives.find((e) => e.id === id).code, compl = liste(spec.complements?.[id]).some((x) => x.col === n); if (!compl && !/lienPublic\(|\?page=|clipboard|\bDossiers\b/.test(c)) continue;
         for (let r = 0; r < 4 && !url && Date.now() < fin; r++) for (const genre of [null, "ouvrir", "menus"]) { await aller(page, id); if (compl) await onglet(def(n)?.label ?? n); if (genre) { const o = await page.R("marquer", genre, [plat(crees[n]?.marque ?? "\u0000")]); if (r >= o.length) continue; await cliquer(page, r); } else if (r) continue; url = await prendre(); if (url) { ou = id; break; } } }
       if (!url) return [false, `Aucun bouton ne donne le lien privé vers « ${pub.titre} » : la page existe, mais personne ne peut l'envoyer au bon client.`];
       const j = new URL(url).searchParams.get("jeton"), miennes = S.lignes(n, espace).filter((l) => l.data[ch] === j); if (!miennes.length) return [false, "Le lien copié ne correspond à aucune fiche."];
       const autre = (await S.appeler("public-list", { page: p.page, espace, col: n, jeton: "jeton-inconnu-000" })).body, sans = (await S.appeler("public-list", { page: p.page, espace, col: n })).body, bon = (await S.appeler("public-list", { page: p.page, espace, col: n, jeton: j })).body, drapeau = liste(def(n).champs).some((c) => c.type === "booleen" && /publi|en_ligne|visible/.test(c.nom));
       if (!Array.isArray(bon) || !bon.length) return [false, "Le client ouvre son lien et ne voit rien."]; if (bon.some((x) => !miennes.some((l) => l.id === x.id))) return [false, "Le lien d'un client montre les fiches d'un autre."]; if (liste(autre).length || (!drapeau && liste(sans).length)) return [false, "Un lien faux ou absent montre des fiches privées."];
+      for (const col of liste(pub.lecture).filter((x) => x !== n && cheminPrive(spec, pub, x))) if (liste((await S.appeler("public-list", { page: p.page, espace, col, jeton: "jeton-inconnu-000" })).body).length) return [false, `Un lien faux montre « ${def(col)?.label ?? col} » d'un client.`];
       const v = await ouvrirPage({ page: { id: p.page, espace, jeton: j } }, { width: 390, height: 844 }), t = await v.R("texte"); await v.fermer();
       const signe = miennes.flatMap((l) => Object.entries(l.data).filter(([c, x]) => typeof x === "string" && x.length > 5 && !/^_|jeton|date|statut|client|email|note/.test(c)).map(([, x]) => x)); if (signe.length && !signe.some((x) => t.includes(x.slice(0, 40)))) return [false, `Avec son lien, le client n'affiche pas ses propres informations dans « ${pub.titre} ».`];
       return [true, `Lien copié dans « ${nomEcran(ou)} », ouvert comme le client : ${bon.length} fiche(s) à lui, 0 avec un faux lien`];

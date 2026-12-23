@@ -363,6 +363,23 @@ async function numeroUnique(admin: SupabaseClient, app: any, espace: string, col
   }
   return ligne;
 }
+/** Page ouverte par le lien d'un client : les lignes qui lui appartiennent, retrouvées par les liens entre données. null : la donnée n'est pas privée. rend : le champ voulu à la place de l'identifiant. */
+async function lignesPrivees(admin: SupabaseClient, app: any, espace: string, page: any, col: string, jeton: string, rend: string | null = null): Promise<string[] | null> {
+  const { cheminPrive, cleFiche } = await import("./metier-familles.mjs"), fiche = cleFiche(app.spec, page, col) as string | null, chemin = (fiche ? [{ col, jeton: fiche }] : cheminPrive(app.spec, page, col)) as any[] | null; if (!chemin) return null; if (jeton.length < 6) return [];
+  const lire = (c: string) => admin.from("saas_app_rows").select("id, data").eq("app_id", app.id).eq("espace_id", espace).eq("col", c), bout = chemin.at(-1);
+  let L = ((await lire(bout.col).eq(`data->>${bout.jeton}`, jeton).limit(20)).data ?? []) as any[];
+  for (const x of chemin.slice(0, -1).reverse()) { if (!L.length) return []; const l = x.lien, v = [...new Set(L.map((y) => l.parId ? y.id : String(y.data[l.nom] ?? "")).filter(Boolean))] as string[];
+    // Deux clients du même nom, reliés par leur nom : impossible de savoir à qui est la ligne, elle n'est montrée à personne
+    if (!l.parId && (((await lire(l.col).in(`data->>${l.nom}`, v).limit(v.length + 1)).data ?? []) as any[]).length > v.length) return [];
+    L = v.length ? ((await lire(x.col).in(`data->>${l.champ}`, v).limit(1000)).data ?? []) as any[] : []; }
+  return L.map((y) => rend ? String(y.data[rend] ?? "") : y.id);
+}
+/** La réponse d'un client à un contenu qui l'attendait. */
+async function appliquerValidation(admin: SupabaseClient, app: any, espace: string, col: string, ligne: Record<string, unknown>) {
+  if (!app.spec?.metier?.familles?.contenus?.validation) return; const { effetValidation } = await import("./metier-familles.mjs"), e = effetValidation(app.spec.metier, col, ligne) as any; if (!e) return;
+  let q = admin.from("saas_app_rows").select("id, data").eq("app_id", app.id).eq("espace_id", espace).eq("col", e.col); q = e.id ? q.eq("id", e.id) : q.eq(`data->>${e.champ}`, e.valeur);
+  const x = ((await q.limit(1)).data as any)?.[0]; if (x && x.data[e.statut] === e.si) await admin.from("saas_app_rows").update({ data: { ...x.data, [e.statut]: e.vers }, maj: new Date().toISOString() }).eq("id", x.id).eq(`data->>${e.statut}`, e.si);
+}
 /** Un mouvement de stock change la quantité de l'article, sans perdre celui qu'un collègue enregistre au même instant. */
 async function appliquerEffet(admin: SupabaseClient, app: any, espace: string, col: string, ligne: Record<string, unknown>) {
   if (!app.spec?.metier?.familles?.stock) return;
@@ -503,6 +520,8 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
         const chJeton = champs.find((c) => JETON.test(c.nom))?.nom, jeton = String(b.jeton ?? "").slice(0, 80);
         const parLien = !!chJeton && jeton.length >= 6;
         if (chJeton && !parLien && !drapeau) return { status: 200, body: [] };
+        // Donnée rattachée à la fiche du client (ses projets, ses résultats) : seulement les siennes, et rien sans son lien
+        const prives = parLien ? null : await lignesPrivees(admin, app, espace, page, col, jeton); if (prives) q = q.in("id", prives.length ? prives : ["00000000-0000-0000-0000-000000000000"]);
         if (parLien) q = q.eq(`data->>${chJeton}`, jeton);
         else if (drapeau) q = q.eq(`data->>${drapeau}`, "true");
         const { data } = await q.order("at", { ascending: false }).limit(300);
@@ -521,6 +540,7 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       const { count: parIp } = await admin.from("saas_app_rows").select("id", { count: "exact", head: true }).eq("app_id", app.id).eq("data->>_ip", ip).gte("at", depuis);
       if ((parIp ?? 0) >= 10) throw new Err(429, "Trop d'envois depuis cette connexion, réessaie dans une heure");
       await verifierQuota(admin, app, t, espace, col, true);
+      { const { liensPrives } = await import("./metier-familles.mjs"); for (const l of liensPrives(app.spec, page, col) as any[]) { const miens = await lignesPrivees(admin, app, espace, page, l.col, String(b.jeton ?? ""), l.parId ? null : l.nom); if (miens && !miens.includes(String((b.data as any)?.[l.champ] ?? ""))) { if (l.fiche && miens.length === 1) (b.data as any)[l.champ] = miens[0]; else throw new Err(403, "Cet élément n'est pas dans votre espace"); } } }
       // Règle d'unicité (un créneau = une réservation) : vérifiée avant, puis après l'enregistrement (deux visiteurs au même instant)
       const RGp = await import("./regles-donnees.ts"), rgp = RGp.reglesDe(app.spec), ru = (rgp.uniques ?? []).find((x) => x.col === col);
       const memes = async () => { if (!ru) return []; let q = admin.from("saas_app_rows").select("id, data, at").eq("app_id", app.id).eq("espace_id", espace).eq("col", col); for (const c of ru.champs.slice(0, 4)) q = q.eq(`data->>${c}`, String((b.data as any)?.[c] ?? "")); return ((await q.limit(20)).data ?? []) as any[]; };
@@ -528,6 +548,7 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       if (ru && RGp.conflitUnique(rgp, col, propre(b.data), await memes())) throw new Err(409, "Ce créneau vient d'être pris, choisissez-en un autre.");
       const { data: r } = await admin.from("saas_app_rows").insert({ app_id: app.id, user_id: espace, espace_id: espace, col, data: { ...propre(b.data), _public: true, _ip: ip } }).select("id, data, at, maj").single();
       if (ru && r && RGp.perdantSimultane(rgp, col, r as any, await memes())) { await admin.from("saas_app_rows").delete().eq("id", (r as any).id); throw new Err(409, "Ce créneau vient d'être pris, choisissez-en un autre."); }
+      if (r) await appliquerValidation(admin, app, espace, col, (r as any).data);
       await mesurer(admin, app, "premiere_valeur", espace); // un client a écrit au compte : le SaaS a servi
       const { mailRecu } = await import("./app-mails.ts");
       await mailRecu(app, slug, t, page, r!.id, (r!.data ?? {}) as Record<string, unknown>).catch((e) => console.error("recu", e));

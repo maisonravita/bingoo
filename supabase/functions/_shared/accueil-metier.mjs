@@ -1,5 +1,6 @@
 // L'accueil d'un logiciel, déduit de la FORME de ses données (23 déc. 2026). Avant : quatre chiffres et deux graphiques pour tout le monde.
 // Un planning s'ouvre sur la journée, un parc locatif sur la grille des loyers, un stock sur ce qui manque. Aucune IA, aucun coût.
+import { cheminPrive } from "./metier-familles.mjs";
 const plat = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(), rac = (t) => plat(t).replace(/(aux|x|s)$/, "");
 const REGLAGE = /reglage|parametre|preference|^profil|^entreprise$|^mon_/;
 const champ = (c, r, types) => (c.champs ?? []).find((f) => r.test(f.nom) && (!types || types.includes(f.type)))?.nom;
@@ -12,7 +13,7 @@ const FORMES = [
   // Une place occupée d'une date à une autre : la journée se lit en arrivées, départs et places libres
   (cols, demo, metier) => metier?.periode ? { forme: "periode", col: metier.periode.col, date: metier.periode.debut } : null,
   // Un métier reconnu s'ouvre sur ce qu'il y a à faire aujourd'hui, toutes familles réunies : la plus vivante en grand, les autres à côté
-  (cols, demo, metier) => { const k = ["rendezvous", "sessions", "affaires", "factures", "stock", "contenus", "membres", "devis", "lecons", "mesures"].filter((x) => metier?.familles?.[x]); return k.length ? { forme: "famille", col: metier.familles[k[0]].col, familles: k } : null; },
+  (cols, demo, metier) => { const k = ["rendezvous", "sessions", "affaires", "projets", "factures", "stock", "contenus", "membres", "devis", "lecons", "mesures"].filter((x) => metier?.familles?.[x]); return k.length ? { forme: "famille", col: metier.familles[k[0]].col, familles: k } : null; },
   // Rendez-vous, interventions, séances : une date et une heure
   (cols) => { for (const c of cols) { const date = champ(c, /^(date|jour|debut)$/, DATE), heure = champ(c, /^heure/, TEXTE), iso = !date && champ(c, /^debut$/, TEXTE) && champ(c, /^duree/, NB) ? "debut" : null; if ((date && heure && !champ(c, /^(places|capacite|jauge)/, NB)) || iso) return { forme: "journee", col: c.nom, date: date ?? iso, heure: iso ? null : heure, duree: champ(c, /^(duree|temps)/, NB), qui: champ(c, /^(technicien|intervenant|praticien|membre|coach|formateur|employe|collaborateur|ressource|salle)/, TEXTE) }; } },
   // Dates à remplir : des places, et des inscrits
@@ -42,16 +43,19 @@ export function planAccueil(spec) {
 export const codeAccueil = (plan) => `// Accueil composé par Bingoo d'après la forme des données (accueil-metier.mjs)\nconst PLAN = ${JSON.stringify(plan)};\nfunction Ecran({ user }) { return html\`<\${Accueil} plan=\${PLAN} user=\${user}/>\`; }`;
 
 /** Composant complet de chaque famille (modeles/_familles.js, _periode.js). */
-export const COMPOSANT = { rendezvous: "Rendezvous", affaires: "Affaires", stock: "Stock", factures: "Factures", devis: "Factures", sessions: "Sessions", lecons: "Lecons", contenus: "Contenus", membres: "Membres", mesures: "Mesures" };
+export const COMPOSANT = { rendezvous: "Rendezvous", affaires: "Affaires", stock: "Stock", factures: "Factures", devis: "Factures", sessions: "Sessions", lecons: "Lecons", contenus: "Contenus", membres: "Membres", mesures: "Mesures", projets: "Projets" };
 const propre = (t, n = 160) => String(t ?? "").replace(/["`$<>\\{}]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
 /** Écrans que le kit sait faire mieux que l'IA parce que le métier est reconnu. L'IA garde les noms, les champs, les états et l'assemblage ; null : l'écran est vraiment propre à ce produit, elle l'écrit. */
 export function composerEcran(spec, e, role = {}) {
-  const m = spec?.metier, p = m?.periode; if (e?.public || !m) return null;
+  const m = spec?.metier, p = m?.periode; if (!m) return null;
+  // Espace privé d'un client : ce qui lui est rattaché, famille par famille. Une page publique d'un autre genre reste à écrire
+  if (e?.public) { const lus = e.lecture ?? [], F = m.familles ?? {}, montre = ["projets", "contenus", "mesures", "devis", "factures"].filter((k) => F[k] && lus.includes(F[k].col)), siens = new Set(montre.flatMap((k) => [F[k].col, F[k].taches?.col, F[k].validation?.col])), racine = lus.find((n) => (spec.collections ?? []).some((c) => c.nom === n && champ(c, /^(jeton|token|code_acces|cle_acces)/)));
+    return racine && montre.length && montre.every((k) => cheminPrive(spec, e, F[k].col)) && lus.every((n) => n === racine || siens.has(n) || REGLAGE.test(n)) ? `// Espace privé composé par Bingoo : ce que le client peut voir et ce qu'il peut répondre (metier-familles.mjs), sans IA\nfunction Ecran({ jeton }) { return html\`<\${EspacePrive} jeton=\${jeton} fiche="${racine}" familles=\${${JSON.stringify(montre)}} titre="${String(e.titre ?? "").replace(/["`$<>\\{}]/g, "").slice(0, 60)}"${e.ecriture ? ` cree="${e.ecriture}"` : ""}/>\`; }` : null; }
   const gere = role.gere ?? [], suit = role.suit ?? [], tous = [...gere, ...suit], nom = plat(e.titre), prives = (spec.ecrans ?? []).filter((x) => !x.public), titre = propre(e.titre, 60), dit = ` titre="${titre}"`, col = (n) => (spec.collections ?? []).find((c) => c.nom === n), label = (n) => propre(col(n)?.label ?? n, 40);
   if (prives[0]?.id === e.id && !tous.length) { const plan = planAccueil(spec); return plan && codeAccueil(plan); }
   const blocs = [], reste = new Set(tous), prendre = (code, ...cols) => { for (const n of cols) reste.delete(n); blocs.push([cols.find((n) => tous.includes(n)) ?? cols[0], code]); };
   if (p && (tous.some((n) => [p.col, p.demandes?.col].includes(n)) || (!tous.length && nom.includes(rac(plat(p.label)))))) prendre(`Reservations} vue="${/planning|calendrier|occupation|agenda|disponib/.test(nom) ? "planning" : "suivi"}"${dit} cree="${p.col}"${p.demandes ? ` traite="${p.demandes.col}"` : ""}`, p.col, p.demandes?.col);
-  for (const [k, f] of Object.entries(m.familles ?? {})) { const siens = [f.col, f.mouvements?.col, f.inscriptions?.col, f.progression?.col, f.cours?.col].filter(Boolean); if (!siens.slice(0, k === "lecons" ? 5 : 3).some((n) => tous.includes(n))) continue; prendre(`${COMPOSANT[k]}${k === "devis" ? '} type="devis"' : "}"}${dit} cree="${siens.join(" ")}"`, ...siens); }
+  for (const [k, f] of Object.entries(m.familles ?? {})) { const siens = [f.col, f.mouvements?.col, f.inscriptions?.col, f.progression?.col, f.cours?.col, f.taches?.col, f.validation?.col].filter(Boolean); if (!siens.slice(0, k === "lecons" ? 5 : 3).some((n) => tous.includes(n))) continue; prendre(`${COMPOSANT[k]}${k === "devis" ? '} type="devis"' : "}"}${dit} cree="${siens.join(" ")}"`, ...siens); }
   // Fiches rattachées à d'autres données (un client, un chien, un article) : liste, validités et historique
   const designee = (n) => (spec.collections ?? []).some((c) => c.nom !== n && (c.champs ?? []).some((f) => f.type === "texte" && rac(f.nom.replace(/_(id|nom)$/, "")) === rac(n)));
   const fiches = [...reste].filter((n) => gere.includes(n) && col(n) && !REGLAGE.test(n) && (designee(n) || champ(col(n), /^(email|telephone)$/)));

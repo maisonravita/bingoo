@@ -22,7 +22,7 @@ export function usages(code) {
   for (const m of c.matchAll(/\bdb\.update\(\s*["'](\w+)["']/g)) modifie.add(m[1]);
   for (const m of c.matchAll(/(?:ui\.Fiches|\bGestion\b)[^>]*?\bcol=(?:\$\{)?["'](\w+)["']/g)) { modifie.add(m[1]); cree.add(m[1]); lit.add(m[1]); }
   for (const m of c.matchAll(/\bReservations\b[^>]*?\bcree="(\w+)"(?:\s+traite="(\w+)")?/g)) { for (const n of [m[1], m[2]].filter(Boolean)) { lit.add(n); modifie.add(n); } cree.add(m[1]); }
-  for (const m of c.matchAll(/\b(?:Rendezvous|Affaires|Stock|Factures|Sessions|Lecons|Contenus|Membres|Mesures|Reglages)\b[^`]*?\bcree="([\w ]+)"/g)) for (const n of m[1].split(" ")) { cree.add(n); lit.add(n); modifie.add(n); }
+  for (const m of c.matchAll(/\b(?:Rendezvous|Affaires|Stock|Factures|Sessions|Lecons|Contenus|Membres|Mesures|Projets|EspacePrive|Reglages)\b[^`]*?\bcree="([\w ]+)"/g)) for (const n of m[1].split(" ")) { cree.add(n); lit.add(n); modifie.add(n); }
   for (const m of c.matchAll(/\bDossiers\b[^>]*?\bcol="(\w+)"(?:\s+lie="(\w+)")?/g)) for (const n of [m[1], m[2]].filter(Boolean)) { cree.add(n); lit.add(n); modifie.add(n); }
   if (!modifie.size && /\.update\(/.test(c)) for (const n of lit) modifie.add(n); // modification indirecte : on ne condamne pas sans preuve
   return { cree, lit, modifie };
@@ -46,7 +46,7 @@ export function manquesEcran(code, role, spec) {
   const u = usages(code), pbs = [];
   for (const n of liste(role?.gere)) if (!u.cree.has(n)) pbs.push(`Aucun moyen de créer « ${n} » : c'est cet écran qui doit le permettre (bouton, formulaire, .add).`);
   for (const n of liste(role?.suit)) if (!u.lit.has(n)) pbs.push(`Les « ${n} » envoyées par les visiteurs ne sont visibles nulle part : cet écran doit les afficher et les traiter.`);
-  for (const n of liste(role?.gere)) if (champJeton(liste(spec?.collections).find((c) => c.nom === n)) && !/lienPublic\(/.test(code) && !new RegExp(`Gestion[^>]*col=(?:\\$\\{)?["']${n}["']`).test(code)) pbs.push(`« ${n} » s'ouvre par un lien privé : propose « Copier le lien » avec lienPublic(page, jeton).`);
+  for (const n of liste(role?.gere)) if (champJeton(liste(spec?.collections).find((c) => c.nom === n)) && !/lienPublic\(/.test(code) && !new RegExp(`(?:Gestion|Dossiers)[^>]*(?:col|lie)=(?:\\$\\{)?["']${n}["']`).test(code)) pbs.push(`« ${n} » s'ouvre par un lien privé : propose « Copier le lien » avec lienPublic(page, jeton).`);
   return pbs;
 }
 /** Vue d'ensemble, une fois tout écrit : ce que personne ne peut créer, ce que personne ne voit. */
@@ -65,9 +65,9 @@ export const PREUVES = [
   [/signature [ée]lectronique/i, /(?!)/], [/par (?:consultant|collaborateur|commercial|utilisateur)\b|attribu\w+ .{0,30}(?:consultant|collaborateur)/i, /consultant|collaborateur|responsable|assigne/],
 ];
 // Ce que les composants des familles prouvent quand ils sont là. Leur absence ne condamne rien : un autre écran peut tenir la même promesse autrement
-export const PREUVES_KIT = [[/relances?\b(?!.{0,12}automatique)|histoire|historique/i, /REGLE_RELANCE/], [/e-?mail/i, /\bemail\s*\(/], [/seuil|rupture|r[ée]approvision|mouvements?|inventaire|stock/i, /REGLE_STOCK/], [/places?\b|capacit[ée]|complet/i, /REGLE_PLACES/], [/pr[ée]sences?|[ée]margement/i, /REGLE_PRESENCE/], [/progression|avanc|le[çc]ons?\b/i, /REGLE_PROGRESSION/], [/calendrier|publi|choix de sa date|programm/i, /REGLE_CALENDRIER/], [/renouvel|cotisation|adh[ée]sion/i, /REGLE_RENOUVELLEMENT/], [/courbe|[ée]volution|compar|objectif/i, /REGLE_COURBE/], [/num[ée]rot|tva|[ée]ch[ée]ance|encaiss|retard/i, /REGLE_FACTURE/]];
+export const PREUVES_KIT = [[/relances?\b(?!.{0,12}automatique)|histoire|historique/i, /REGLE_RELANCE/], [/e-?mail/i, /\bemail\s*\(/], [/seuil|rupture|r[ée]approvision|mouvements?|inventaire|stock/i, /REGLE_STOCK/], [/places?\b|capacit[ée]|complet/i, /REGLE_PLACES/], [/pr[ée]sences?|[ée]margement/i, /REGLE_PRESENCE/], [/progression|avanc|le[çc]ons?\b/i, /REGLE_PROGRESSION/], [/calendrier|publi|choix de sa date|programm/i, /REGLE_CALENDRIER/], [/renouvel|cotisation|adh[ée]sion/i, /REGLE_RENOUVELLEMENT/], [/courbe|[ée]volution|compar|objectif|r[ée]sultat|performance/i, /REGLE_COURBE/], [/t[âa]ches?\b|avancement|[ée]ch[ée]ance|projets?\b/i, /REGLE_AVANCEMENT/], [/espace (?:client|priv[ée])|valid/i, /REGLE_ESPACE/], [/num[ée]rot|tva|[ée]ch[ée]ance|encaiss|retard/i, /REGLE_FACTURE/]];
 // Ce que chaque composant du kit sait réellement faire, dit une fois : la page de vente ne peut promettre que cela
-const CAPACITE_KIT = [[/\bFactures\b/, "email( pdf( .reduce( REGLE_PRIX REGLE_FACTURE"], [/\bAffaires\b/, "email( .reduce( ui.Select REGLE_RELANCE"], [/\bStock\b/, "email( .reduce( REGLE_STOCK"], [/\bRendezvous\b/, "email( quand: REGLE_DOUBLE"], [/\bSessions\b/, "REGLE_PLACES REGLE_PRESENCE"], [/\bLecons\b/, "REGLE_PROGRESSION"], [/\bContenus\b/, "REGLE_CALENDRIER"], [/\bMembres\b/, "email( .reduce( REGLE_VALIDITE REGLE_RENOUVELLEMENT"], [/\bMesures\b/, "pdf( .reduce( ui.Ligne REGLE_COURBE"]];
+const CAPACITE_KIT = [[/\bFactures\b/, "email( pdf( .reduce( REGLE_PRIX REGLE_FACTURE"], [/\bAffaires\b/, "email( .reduce( ui.Select REGLE_RELANCE"], [/\bStock\b/, "email( .reduce( REGLE_STOCK"], [/\bRendezvous\b/, "email( quand: REGLE_DOUBLE"], [/\bSessions\b/, "REGLE_PLACES REGLE_PRESENCE"], [/\bLecons\b/, "REGLE_PROGRESSION"], [/\bContenus\b/, "REGLE_CALENDRIER"], [/\bMembres\b/, "email( .reduce( REGLE_VALIDITE REGLE_RENOUVELLEMENT"], [/\bMesures\b/, "pdf( .reduce( ui.Ligne REGLE_COURBE"], [/\bProjets\b/, ".reduce( REGLE_AVANCEMENT"], [/\bEspacePrive\b/, "REGLE_ESPACE"]];
 /** Ce que le code et les règles du serveur prouvent ensemble : un composant du kit apporte ses capacités, une règle aussi. */
 export function codeProuve(spec) {
   const c = liste(spec.ecrans).map((e) => e.code ?? "").join("\n"), m = spec.metier, kit = [];

@@ -66,9 +66,9 @@ export function metierDe(spec, transitions = null, regles = null) {
 /** Tout ce que le moteur fait avant le premier écran : structure complétée, règles posées, exemples cohérents. neuves : données ajoutées et l'écran qui les porte. */
 export function preparer(brouillon, conception = {}) {
   const { spec, ajouts } = completer(brouillon), metier = metierDe(spec, conception?.transitions, conception?.regles), { demo, corrige } = accorderDemo(spec, metier), neuves = [];
-  for (const f of Object.values(metier.familles)) for (const x of [f.mouvements, f.progression]) if (x && !liste(brouillon.collections).some((c) => c.nom === x.col)) neuves.push({ col: x.col, avec: f.col });
+  for (const f of Object.values(metier.familles)) for (const x of [f.mouvements, f.progression, f.validation]) if (x && !liste(brouillon.collections).some((c) => c.nom === x.col)) neuves.push({ col: x.col, avec: f.col, ...(x === f.validation ? { recu: true } : {}) });
   corrige.push(...accorderExemples(demo, metier.familles));
-  const roles = structuredClone(spec.qualite?.roles ?? {}); for (const n of neuves) for (const r of Object.values(roles)) if (liste(r?.gere).includes(n.avec) && !r.gere.includes(n.col)) r.gere.push(n.col);
+  const roles = structuredClone(spec.qualite?.roles ?? {}); for (const n of neuves) for (const r of Object.values(roles)) if (liste(r?.gere).includes(n.avec) && !r.gere.includes(n.col)) (n.recu ? (r.suit ??= []) : r.gere).push(n.col);
   return { spec: { ...spec, demo, metier, ...(spec.qualite ? { qualite: { ...spec.qualite, roles } } : {}) }, metier, ajouts, corrige, neuves };
 }
 /** États proposés depuis v : lui-même, ses suites, puis la correction d'un pas. */
