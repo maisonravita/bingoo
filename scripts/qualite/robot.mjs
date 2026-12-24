@@ -3,7 +3,7 @@
 // Aucun crédit IA, aucun e-mail, aucune donnée réelle. Un doute compte comme un échec : ce qui n'est pas prouvé n'est pas livré.
 import { jouerEngagement } from "./engagements.mjs";
 import { serveurMemoire } from "./serveur-memoire.mjs";
-import { champJeton, usages } from "../../supabase/functions/_shared/couverture.mjs";
+import { champJeton, fichierDePersonnes, usages } from "../../supabase/functions/_shared/couverture.mjs";
 import { contratParcours, natureEchec, relations, verdict } from "../../supabase/functions/_shared/parcours.mjs";
 import { noteLivraison } from "../../supabase/functions/_shared/note-livraison.mjs";
 import { readFileSync } from "node:fs"; import { createRequire } from "node:module";
@@ -372,6 +372,10 @@ export async function jouerParcours({ spec, navigateur, appHtml, contrat = null,
       for (const [a, b] of [["add", { col: c.nom, data: { nom: "x" } }], ["update", { col: c.nom, id, data: { nom: "x" } }], ["remove", { col: c.nom, id }]]) if ((await S.appeler(a, b, L)).status !== 403) return [false, "Un membre en lecture seule peut modifier les données."];
       if ((await S.appeler("inviter", { role: "admin" }, L)).status !== 403) return [false, "Un membre en lecture seule peut inviter."];
       for (const pub of liste(spec.ecrans).filter((e) => e.public)) for (const x of cols.filter((x) => !liste(pub.lecture).includes(x.nom))) if ((await S.appeler("public-list", { page: pub.id, espace, col: x.nom })).status === 200) return [false, `La page publique « ${pub.titre} » donne accès à « ${x.label ?? x.nom} ».`];
+      // Aucune page ouverte à tous ne montre le nom ou les coordonnées d'une personne du fichier, quel que soit le champ qui les porte
+      const equipe = new Set(cols.filter((x) => !fichierDePersonnes(x)).flatMap((x) => S.lignes(x.nom, espace).map((l) => l.data.nom))); // un praticien présenté au public n'est pas un client
+      const gens = cols.filter(fichierDePersonnes).flatMap((x) => S.lignes(x.nom, espace).map((l) => l.data)).flatMap((d) => [[d.prenom, d.nom].filter(Boolean).join(" "), d.email, d.telephone]).filter((v) => String(v ?? "").length >= 7 && !equipe.has(v));
+      for (const pub of liste(spec.ecrans).filter((e) => e.public)) for (const n of liste(pub.lecture)) { const x = await S.appeler("public-list", { page: pub.id, espace, col: n }), t = JSON.stringify(x.body ?? ""), fuite = gens.find((v) => t.includes(String(v))); if (fuite) return [false, `La page publique « ${pub.titre} » montre à tous des personnes de votre fichier (« ${n} »).`]; }
       return [true, "Lecture seule respectée, visiteur sans compte refusé, pages publiques limitées à leurs données"];
     },
     // Revenir le lendemain : déconnexion, mot de passe, et tout est là

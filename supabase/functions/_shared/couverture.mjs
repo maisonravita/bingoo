@@ -5,6 +5,43 @@ const mots = (t) => new Set(String(t ?? "").normalize("NFD").replace(/[\u0300-\u
 export const JETON = /^(jeton|token|code_acces|cle_acces)(_|$)/;
 export const champJeton = (col) => liste(col?.champs).find((c) => JETON.test(c.nom))?.nom ?? null;
 
+const memesMots = (a, b) => { const m = (x) => String(x).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).sort().join(" "); return m(a) === m(b); };
+const vide = (v) => v == null || v === "" || v === false || v === "false" || v === 0 || v === "0";
+/** Réponse reçue par un lien personnel : ce que l'équipe a déjà rempli reste, la réponse remplit le reste. null si elle parle d'autre chose
+ *  (autre jour, autre créneau, autre personne) : elle devient alors une ligne à part, rien n'est perdu ni écrasé. */
+export function completerLigne(col, ligne, envoi) {
+  const d = { ...ligne }; let dit = false;
+  for (const c of liste(col?.champs)) {
+    const v = envoi?.[c.nom]; if (vide(v) || JETON.test(c.nom)) continue; dit = true;
+    if (/^(statut|etat)/.test(c.nom)) { if (!/pay|regl|encaiss|rembours/i.test(String(v))) d[c.nom] = v; } // un visiteur ne se déclare pas payé
+    else if (vide(ligne?.[c.nom])) d[c.nom] = v;
+    else if (!memesMots(v, ligne[c.nom])) return null;
+  }
+  return dit ? d : null;
+}
+
+/** Même personne, même date, même créneau : textes et choix envoyés tous présents et identiques sur la ligne (une date encore vide est celle de la signature). */
+export const memeConfirmation = (col, ligne, envoi) => { const c = liste(col?.champs).filter((x) => ["texte", "choix"].includes(x.type) && !JETON.test(x.nom) && !/^(statut|etat|note|commentaire|message)/.test(x.nom) && !vide(envoi?.[x.nom])); return c.some((x) => x.type === "texte") && c.every((x) => !vide(ligne?.[x.nom]) && memesMots(ligne[x.nom], envoi[x.nom])) && !!completerLigne(col, ligne, envoi); };
+
+// ---------------------------------------------------------------- Ce qu'une page ouverte à tous peut montrer (24 déc. 2026)
+// Décidé ici, appliqué par le serveur à TOUS les SaaS, anciens compris : ni le code écrit par l'IA ni le type d'un champ ne peuvent l'ouvrir.
+const GENS = "stagiaire|client|patient|eleve|etudiant|apprenant|adherent|candidat|locataire|participant|inscrit|salarie|beneficiaire|enfant|resident|voyageur|abonne|donateur|benevole|licencie|usager|prospect|acheteur|passager|emprunteur|convive|tuteur|acquereur|victime|signataire";
+const FICHIER = new RegExp(`^(${GENS})`), AMBIGU = /^(membre|contact|parent|proprietaire|invite|personne|famille)/, D_UN = new RegExp(`^(nom|prenom|email|mail|tel|telephone|adresse|contact|coordonnees)_(du_|de_la_|de_l_|des_|de_)?(${GENS})|^(${GENS})s?(_|$)`);
+const COORD = /^(e_?mail|mail|courriel|tel|telephone|portable|mobile|date_naissance|naissance|num(ero)?_secu)/, CALCUL = /date|heure|debut|fin|duree|creneau|statut|type|jour|_id$/;
+export const DRAPEAU = /^(publie|publiee|visible|publique|en_ligne|publiee?_en_ligne|visible_en_ligne|affiche|approuve)$/;
+/** Fichier de personnes : par son nom, ou parce que ses fiches ont un prénom, ou un nom ambigu avec des coordonnées. */
+export function fichierDePersonnes(col) {
+  const n = String(col?.nom ?? ""), ch = liste(col?.champs);
+  return FICHIER.test(n) || (AMBIGU.test(n) && ch.some((c) => ["email", "telephone"].includes(c.type) || COORD.test(c.nom))) || (ch.some((c) => c.nom === "prenom") && !/^(equipe|formateur|praticien|intervenant|coach|employe|collaborateur|professeur|enseignant|artisan|conseiller|auteur|artiste)/.test(n));
+}
+/** Champs lisibles sans lien personnel : une fonction (champ) => oui/non, ou null si la liste entière reste fermée. */
+export function lisibleParTous(spec, col) {
+  const ch = liste(col?.champs), drapeau = ch.some((c) => c.type === "booleen" && DRAPEAU.test(c.nom)), type = new Map(ch.map((c) => [c.nom, c.type]));
+  if (fichierDePersonnes(col) && !drapeau) return null;
+  const recu = !drapeau && liste(spec?.ecrans).some((e) => e.public && e.ecriture === col?.nom); // envoyé par d'autres visiteurs : de quoi calculer une disponibilité, rien d'autre
+  return (k) => !["email", "telephone"].includes(type.get(k)) && !JETON.test(k) && !/^_/.test(k) && (!recu || CALCUL.test(k)) && !(D_UN.test(k) && !/_id$/.test(k) && !["nombre", "booleen", "montant", "date", "choix"].includes(type.get(k)));
+}
+
 /** Ce qu'un écran fait de chaque collection : { cree, lit }. */
 export function usages(code) {
   const c = String(code ?? ""), cree = new Set(), lit = new Set(), modifie = new Set();

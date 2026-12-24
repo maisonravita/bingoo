@@ -12,7 +12,7 @@ import { finPeriode } from "./stripe-evenements.mjs";
 import { signeSur } from "./signe.mjs";
 // @ts-ignore module JS partagé (testé dans tests/conversion.mjs)
 import { etapesAbonnement } from "./conversion.mjs";
-import { JETON } from "./couverture.mjs";
+import { champJeton, completerLigne, memeConfirmation, DRAPEAU, JETON, lisibleParTous } from "./couverture.mjs";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.45.4";
 
 const LIM = { inscriptionsParHeure: 15, rows: 20000, taille: 20000, mailsJourEspace: 100, mailsJourApp: 1000, fichiersEspace: 500, octetsFichier: 4_500_000 };
@@ -513,7 +513,24 @@ export async function appFichier(admin: SupabaseClient, slug: string, quoi: stri
 // ---------------------------------------------------------------- API
 // Actions permises tant que le SaaS n'est pas en ligne (offre gratuite) : la démo animée et la lecture/écriture de ses
 // données d'exemple (compte de démo jetable). Tout le reste (inscription, paiement, IA, e-mails, fichiers) attend l'abonnement.
-const PERSONNES = /^(stagiaire|client|patient|eleve|apprenant|adherent|membre|candidat|locataire|participant|inscrit|contact|salarie|beneficiaire|parent)/;
+/** La ligne préparée par l'équipe que cette réponse complète : par son lien personnel, ou, pour une confirmation (présence cochée), même personne, même date, même créneau.
+ *  Sinon null, et la réponse est ajoutée. */
+async function ligneAttendue(admin: SupabaseClient, app: any, espace: string, col: string, def: any, jeton: string, envoi: Record<string, any>) {
+  const cle = champJeton(def); if (!cle) return null;
+  const { champActif, lienOuvert } = await import("./regles-metier.mjs"), actif = champActif(def, !!app.spec?.metier), fiches = () => admin.from("saas_app_rows").select("id, data").eq("app_id", app.id).eq("espace_id", espace).eq("col", col);
+  const signer = (l: any) => {
+    const complete = completerLigne(def, l.data, envoi); if (!complete) return null;
+    if (l.data._repondu || JSON.stringify(complete) === JSON.stringify(l.data)) throw new Err(409, "Votre réponse est déjà enregistrée.");
+    return { ligne: l, data: complete };
+  };
+  if (jeton.length >= 6) {
+    const equipe = (((await fiches().eq(`data->>${cle}`, jeton).limit(3)).data ?? []) as any[]).filter((l) => l.data?._public !== true);
+    if (equipe.length === 1) { if (!lienOuvert(equipe[0].data, actif)) throw new Err(403, "Ce lien n'est plus actif."); const x = signer(equipe[0]); if (x) return x; }
+  }
+  const date = ((def.champs ?? []) as any[]).find((c) => c.type === "date" && envoi[c.nom])?.nom; if (!date || !((def.champs ?? []) as any[]).some((c) => c.type === "booleen" && envoi[c.nom] === true)) return null;
+  const memes = (((await fiches().eq(`data->>${date}`, String(envoi[date])).limit(300)).data ?? []) as any[]).filter((l) => memeConfirmation(def, l.data, envoi) && lienOuvert(l.data, actif));
+  return memes.length === 1 ? signer(memes[0]) : memes.length ? (() => { throw new Err(409, "Votre réponse est déjà enregistrée."); })() : null;
+}
 export const ACTIONS_APERCU = new Set(["demo", "me", "list", "get", "add", "update", "remove", "logout", "vue", "site-info", "public-info", "public-list", "agenda", "tableur", "vider-exemples", "equipe"]);
 export async function appApi(admin: SupabaseClient, req: Request, slug: string, action: string): Promise<{ status: number; body: unknown }> {
   try {
@@ -578,9 +595,7 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       if (action === "public-list") {
         if (!(page.lecture ?? []).includes(col)) throw new Err(403, "Lecture non autorisée");
         const champs = (def.champs ?? []) as any[];
-        const drapeau = champs.find((c) => c.type === "booleen" && /^(publie|publiee|visible|publique|en_ligne|publiee?_en_ligne|visible_en_ligne|affiche|approuve)$/.test(c.nom))?.nom;
-        // Fichier de personnes (stagiaires, clients, patients…) sur une page ouverte à tous : leurs noms ne sortent pas (Elsa, 23 déc. 2026)
-        if (app.spec?.metier && !drapeau && !champs.some((c) => JETON.test(c.nom)) && PERSONNES.test(col) && champs.some((c) => ["email", "telephone"].includes(c.type))) return { status: 200, body: [] };
+        const drapeau = champs.find((c) => c.type === "booleen" && DRAPEAU.test(c.nom))?.nom;
         let q = admin.from("saas_app_rows").select("id, data, at, maj").eq("app_id", app.id).eq("espace_id", espace).eq("col", col);
         // Lien privé (dossier, sélection, devis d'UN client) : le tri se fait ici. Avant, tout partait et le navigateur cachait le reste.
         const chJeton = champs.find((c) => JETON.test(c.nom))?.nom, jeton = String(b.jeton ?? "").slice(0, 80);
@@ -594,11 +609,12 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
         if (parLien) { const { champActif, lienOuvert } = await import("./regles-metier.mjs"), a = champActif(def, !!app.spec?.metier); data = (data ?? []).filter((r: any) => lienOuvert(r.data, a)); }
         // Ce que d'autres visiteurs ont envoyé (réservations…) : seulement les champs utiles au calcul (dates, durées, statut), jamais leurs coordonnées
         const prive = new Set(champs.filter((c) => ["email", "telephone"].includes(c.type)).map((c) => c.nom));
-        const recu = col === page.ecriture && !drapeau && !parLien;
-        const garde = (k: string) => !prive.has(k) && (parLien || !JETON.test(k)) && !/^_/.test(k) && (!recu || /date|heure|debut|fin|duree|creneau|statut|type|jour|_id$/.test(k));
+        // Son propre lien : ses informations, sauf les coordonnées. Page ouverte à tous : la règle commune (couverture.mjs)
+        const siens = parLien || !!prives, garde = siens ? (k: string) => !prive.has(k) && (parLien || !JETON.test(k)) && !/^_/.test(k) : lisibleParTous(app.spec, def); if (!garde) return { status: 200, body: [] };
         return { status: 200, body: (data ?? []).map((r: any) => ({ ...Object.fromEntries(Object.entries(r.data ?? {}).filter(([k]) => garde(k))), id: r.id, created_at: r.at })) };
       }
       if (col !== page.ecriture) throw new Err(403, "Envoi non autorisé");
+      b.data = Object.fromEntries(Object.entries(propre(b.data)).filter(([k]) => !k.startsWith("_"))); // un visiteur ne pose jamais une marque interne (« payé », « exemple »…)
       const depuis = new Date(Date.now() - 3600e3).toISOString();
       const { count } = await admin.from("saas_app_rows").select("id", { count: "exact", head: true }).eq("app_id", app.id).eq("espace_id", espace).eq("data->>_public", "true").gte("at", depuis);
       if ((count ?? 0) >= 60) throw new Err(429, "Trop d'envois en ce moment, réessaie dans une heure");
@@ -611,10 +627,20 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       // Règle d'unicité (un créneau = une réservation) : vérifiée avant, puis après l'enregistrement (deux visiteurs au même instant)
       const RGp = await import("./regles-donnees.ts"), rgp = RGp.reglesDe(app.spec), ru = (rgp.uniques ?? []).find((x) => x.col === col);
       const memes = async () => { if (!ru) return []; let q = admin.from("saas_app_rows").select("id, data, at").eq("app_id", app.id).eq("espace_id", espace).eq("col", col); for (const c of ru.champs.slice(0, 4)) q = q.eq(`data->>${c}`, String((b.data as any)?.[c] ?? "")); return ((await q.limit(20)).data ?? []) as any[]; };
-      { const m = await regleMetier(admin, app, espace, col, null, propre(b.data)); if (m.erreur) throw new Err(409, m.erreur.replace(/ \([^)]*\)\.$/, ".")); b.data = m.donnees; } // un visiteur ne voit jamais le nom d'un autre client
-      if (ru && RGp.conflitUnique(rgp, col, propre(b.data), await memes())) throw new Err(409, "Ce créneau vient d'être pris, choisissez-en un autre.");
-      const { data: r } = await admin.from("saas_app_rows").insert({ app_id: app.id, user_id: espace, espace_id: espace, col, data: { ...propre(b.data), _public: true, _ip: ip } }).select("id, data, at, maj").single();
-      if (ru && r && RGp.perdantSimultane(rgp, col, r as any, await memes())) { await admin.from("saas_app_rows").delete().eq("id", (r as any).id); throw new Err(409, "Ce créneau vient d'être pris, choisissez-en un autre."); }
+      // Lien personnel d'une ligne préparée par l'équipe (présence à signer, avis demandé) : la réponse la complète, sans en créer une deuxième
+      const attendue = await ligneAttendue(admin, app, espace, col, def, String(b.jeton ?? ""), propre(b.data));
+      let r: any;
+      if (!attendue) {
+        { const m = await regleMetier(admin, app, espace, col, null, propre(b.data)); if (m.erreur) throw new Err(409, m.erreur.replace(/ \([^)]*\)\.$/, ".")); b.data = m.donnees; } // un visiteur ne voit jamais le nom d'un autre client
+        if (ru && RGp.conflitUnique(rgp, col, propre(b.data), await memes())) throw new Err(409, "Ce créneau vient d'être pris, choisissez-en un autre.");
+      }
+      if (attendue) {
+        const m = await regleMetier(admin, app, espace, col, attendue.ligne.data, attendue.data, { id: attendue.ligne.id }); if (m.erreur) throw new Err(409, m.erreur.replace(/ \([^)]*\)\.$/, "."));
+        // « _repondu » absent dans la condition : deux envois au même instant n'en laissent passer qu'un
+        ({ data: r } = await admin.from("saas_app_rows").update({ data: { ...m.donnees, _repondu: new Date().toISOString() }, maj: new Date().toISOString() }).eq("id", attendue.ligne.id).is("data->>_repondu", null).select("id, data, at, maj").maybeSingle());
+        if (!r) throw new Err(409, "Votre réponse est déjà enregistrée.");
+      } else ({ data: r } = await admin.from("saas_app_rows").insert({ app_id: app.id, user_id: espace, espace_id: espace, col, data: { ...propre(b.data), _public: true, _ip: ip } }).select("id, data, at, maj").single());
+      if (ru && r && !attendue && RGp.perdantSimultane(rgp, col, r as any, await memes())) { await admin.from("saas_app_rows").delete().eq("id", (r as any).id); throw new Err(409, "Ce créneau vient d'être pris, choisissez-en un autre."); }
       if (r) { const d = { ...(r as any).data }; await rattacherVisiteur(admin, app, t, espace, col, d); if (JSON.stringify(d) !== JSON.stringify((r as any).data)) { await admin.from("saas_app_rows").update({ data: d }).eq("id", (r as any).id); (r as any).data = d; } await appliquerValidation(admin, app, espace, col, d); }
       await mesurer(admin, app, "premiere_valeur", espace); // un client a écrit au compte : le SaaS a servi
       const { mailRecu } = await import("./app-mails.ts");
@@ -628,7 +654,8 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       if (emailOk(visiteur) && (dejaVisiteur ?? 0) < 6) for (const m of (Array.isArray(b.mails) ? b.mails : []).slice(0, 3)) {
         await programmerMail(admin, app, espace, { ...m, a: visiteur, repeter: null }, { nom: t.nom, email: t.email }).catch((e) => console.error("mail visiteur", e?.message ?? e));
       }
-      return { status: 200, body: ligne(r) };
+      // Ligne préparée par l'équipe : le visiteur ne reçoit que ce qu'il a envoyé, jamais les notes internes
+      return { status: 200, body: attendue ? { ...(b.data as object), id: r!.id, created_at: r!.at } : ligne(r) };
     }
 
     // ---- Site web : payer un service en ligne (le prix vient de la base, jamais du navigateur ; l'argent va sur le Stripe du commerçant)

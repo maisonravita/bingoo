@@ -18,7 +18,7 @@ export function squelette({ conception: c, nom, dossierId, archi = {}, vitrine =
   return {
     nom, dossier_id: dossierId, pitch: c.concept, cible: c.clientele, famille: c.famille, formules: c.formules, slogan: mots(vitrine.slogan || c.concept, 88),
     collections,
-    ecrans: liste(c.ecrans).map((e) => ({ id: e.id, titre: mots(ecransIA.get(cle(e.id))?.titre_menu || e.titre, 24), but: e.but, icone: ecransIA.get(cle(e.id))?.icone })),
+    ecrans: liste(c.ecrans).map((e) => ({ id: e.id, titre: mots(ecransIA.get(cle(e.id))?.titre_menu || e.titre, 40), but: e.but, icone: ecransIA.get(cle(e.id))?.icone })),
     pages_publiques: liste(c.pages_publiques).map((p) => { const x = publiquesIA.get(cle(p.id)) ?? {}; return { id: p.id, titre: p.titre, but: p.but, lecture: liste(x.lecture).map(cle).filter((n) => cols.has(n)), ecriture: cols.has(cle(x.ecriture)) ? cle(x.ecriture) : null }; }),
     demo: demoPropre(archi.demo, collections),
     atouts: vitrine.atouts, faq: vitrine.faq,

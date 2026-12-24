@@ -1147,7 +1147,10 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
         const noter100 = (revue: any) => noteLivraison({ spec, contrat, resultats: q.resultats, mesures: q.mesures ?? null, revue });
         let revue = dejaVue, note = noter100(revue);
         const { data: jobN } = await admin.from("build_v1_jobs").select("id, app_id, dossier_id, statut, cree, maj, workspace_id").eq("app_id", app.id).order("cree").limit(1).maybeSingle();
-        if (!revue && !note.bloquants.length && note.technique >= SEUIL - 5 && Array.isArray(q.captures)) {
+        // Contrôle de routine d'un SaaS déjà livré : aucune dépense, la dernière revue reste valable
+        const recent = jobN && ["cree", "maj"].some((k) => Date.now() - Date.parse(String((jobN as any)[k] ?? 0)) < 6 * 3600e3);
+        if (!revue && !recent && avant.revue) { revue = avant.revue; note = noter100(revue); }
+        if (!revue && recent && !note.bloquants.length && note.technique >= SEUIL - 5 && Array.isArray(q.captures)) {
           const { revueVisuelle } = await import("../_shared/revue-visuelle.ts");
           revue = await revueVisuelle({ ws: ws.id, projet: jobN?.id ?? `app:${app.id}`, plafond: await (await import("../_shared/core.ts")).plafondProjet(), spec, captures: q.captures }).catch((e) => { console.warn("revue visuelle", (e as Error)?.message); return null; });
           if (revue) { revue = { ...revue, version: app.version }; note = noter100(revue); }
