@@ -1,4 +1,4 @@
-// Bingoo Studio — vidéos UGC (Build : 4 par mois). Une vidéo UGC = un script écrit par Bingoo pour le SaaS du membre
+// Bingoo Studio — vidéos UGC (Premium : 3 par mois). Une vidéo UGC = un script écrit par Bingoo pour le SaaS du membre
 // (accroche, plans, texte à dire, plan de tournage), à tourner soi-même ; ou rendu par un avatar (HeyGen) quand la clé
 // du service est branchée. Le rendu avatar d'un script ne compte pas une 2e fois.
 import { admin, askJson } from "./core.ts";
@@ -7,9 +7,11 @@ import { HttpError } from "./http.ts";
 
 const debutMois = () => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString(); };
 
-async function plafondUgc() {
-  const { data } = await admin.rpc("bingoo_v1_plafonds", { p_formule: "build" });
-  return Number((data as Record<string, unknown>)?.ugc ?? 4);
+/** 3 vidéos par mois (Jean, 24 déc. 2026) ; les abonnés d'avant l'ouverture (app_secrets « ugc_anciens ») et l'ancienne offre Build gardent leurs 4. */
+async function plafondUgc(wsId: string) {
+  const [{ data: w, error }, { data: a, error: e2 }] = await Promise.all([admin.from("workspaces").select("plan").eq("id", wsId).maybeSingle(), admin.from("app_secrets").select("value").eq("name", "ugc_anciens").maybeSingle()]);
+  if (error || e2) throw new HttpError(503, "Studio indisponible un instant, réessaie.");
+  return w?.plan === "bingoo_build" || String(a?.value ?? "").includes(wsId) ? 4 : 3;
 }
 async function secret(nom: string) {
   const { data } = await admin.from("app_secrets").select("value").eq("name", nom).maybeSingle();
@@ -19,7 +21,7 @@ async function secret(nom: string) {
 export async function listerUgc(wsId: string) {
   const [{ data }, max, { count }, cle, { data: w }] = await Promise.all([
     admin.from("ugc_videos").select("id, statut, script, video_url, montage_url, montage_erreur, erreur, cree, maj").eq("workspace_id", wsId).order("cree", { ascending: false }).limit(30),
-    plafondUgc(),
+    plafondUgc(wsId),
     admin.from("ugc_videos").select("id", { count: "exact", head: true }).eq("workspace_id", wsId).gte("cree", debutMois()),
     secret("heygen_api_key"),
     admin.from("workspaces").select("profile").eq("id", wsId).maybeSingle(),
@@ -33,7 +35,7 @@ export async function listerUgc(wsId: string) {
 // deno-lint-ignore no-explicit-any
 export async function ecrireScript(ws: any, b: any) {
   const { count } = await admin.from("ugc_videos").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).gte("cree", debutMois());
-  const max = await plafondUgc();
+  const max = await plafondUgc(ws.id);
   if ((count ?? 0) >= max) throw new HttpError(402, `Tu as utilisé tes ${max} vidéos UGC du mois. Elles reviennent le 1er du mois prochain.`);
   const d = ws.profile?.onboarding_v1 ?? {};
   const c = d.conception ?? {};

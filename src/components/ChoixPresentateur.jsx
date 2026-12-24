@@ -16,7 +16,7 @@ function Tuile({ a, actif, onChoix, i }) {
   </button>;
 }
 
-/** Choix du présentateur des deux vidéos de lancement, avant le paiement. Vrais avatars HeyGen, ou « Laisser Bingoo choisir ». */
+/** Choix du présentateur des trois vidéos de lancement, avant le paiement. Vrais avatars HeyGen, ou « Laisser Bingoo choisir ». */
 export default function ChoixPresentateur({ workspaceId, choix, onChoix, onSuite }) {
   const [liste, setListe] = useState(null);
   useEffect(() => {

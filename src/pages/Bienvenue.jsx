@@ -57,7 +57,7 @@ const TITRES = {
   opportunites: ["Ta sélection", "Ta sélection d’entreprises", "Des entreprises qui gagnent déjà de l’argent. Choisis celle qui t’inspire pour créer la tienne."],
   projet: ["Ton futur business", "Ton futur business", "Même besoin, même clientèle : donne une identité à ton propre produit."],
   apercu: ["Ton aperçu", "Voici à quoi pourrait ressembler ton SaaS", "Une prévisualisation de ton futur produit, à partir de ton concept. Il n'est pas encore construit."],
-  presentateur: ["Tes vidéos", "Qui présentera ton SaaS ?", "Ce présentateur apparaîtra dans tes deux vidéos de lancement. Bingoo écrit le texte et montre les vrais écrans de ton produit."],
+  presentateur: ["Tes vidéos", "Qui présentera ton SaaS ?", "Ce présentateur apparaîtra dans tes trois vidéos de lancement. Bingoo écrit le texte et montre les vrais écrans de ton produit."],
   offres: ["Ton lancement", "Débloque ton business", "Ton SaaS, ta stratégie de lancement et tes vidéos. Tout dans un seul abonnement."],
 };
 function ApercuSaas({ c }) {
@@ -149,7 +149,7 @@ function PlanCards({ onChoose, busy, selected, status, paid }) {
         <ul className="t-kit" aria-label="Ton kit de lancement">
           <li><Monitor size={22}/><div><strong>Ton SaaS personnalisé</strong><span>Construit automatiquement après paiement ou avec ta propre IA.</span></div></li>
           <li><TrendingUp size={22}/><div><strong>Ton plan d’acquisition sur 30 jours</strong><span>Pour savoir quoi faire et à qui vendre.</span></div></li>
-          <li><Video size={22}/><div><strong>2 vidéos UGC de lancement</strong><span>Générées après la construction de ton SaaS.</span></div></li>
+          <li><Video size={22}/><div><strong>3 vidéos UGC de lancement</strong><span>Générées après la construction de ton SaaS.</span></div></li>
         </ul>
         {status && <p className="t-message" role="status">{status}</p>}
         {!paid && <button className="v7-primary t-cta" onClick={() => onChoose(offer.key)} disabled={busy !== null}>{busy === offer.key ? (APERCU_OFFRES_TEMPORAIRE ? "Ouverture du bureau…" : "Vérification de l’offre…") : selected === offer.key ? "Reprendre mon choix" : "Lancer mon business"} <ArrowRight size={18}/></button>}
@@ -550,7 +550,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
             {!paid&&<div className="v1-launch-inclus">
               <span><Check size={16}/> Mon SaaS personnalisé</span>
               <span><Check size={16}/> Mon plan d’acquisition sur 30 jours</span>
-              <span><Check size={16}/> Mes 2 vidéos UGC de lancement</span>
+              <span><Check size={16}/> Mes 3 vidéos UGC de lancement</span>
             </div>}
             <button className="v7-primary w-full" disabled={busy!==null} onClick={()=>{const nom=draft.projectName.trim()||proposerNomProjet(source)||"Mon nouveau SaaS";if(paid&&versOffres==="offres"){onFinish({...draft,projectName:nom});return;}set("projectName",nom);aller(versOffres);}}>{paid?"Choisir mon présentateur":"Débloquer mon business"} <ArrowRight size={17}/></button>
           </div>

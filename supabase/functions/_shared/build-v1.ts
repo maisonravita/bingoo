@@ -241,7 +241,7 @@ export async function resteUnePlace(wsId: string) {
   const attente = enCours + echecs + lancements + paiements, jour = lirePlafond(plaf.data?.value) - depense, videosEur = VIDEOS_CLIENT_USD * 0.94;
   // Trois réserves : le compte Anthropic (construction), le budget du jour (construction et vidéos), le compte HeyGen (vidéos). HeyGen injoignable : la vente passe, les vidéos partent plus tard.
   const libre = placesPremium({ solde: solde?.restant ?? null, jour: Infinity, besoin, attente }) > 0 && placesPremium({ solde: Infinity, jour, besoin: besoin + videosEur, attente }) > 0 && (avatar == null || placesPremium({ solde: avatar, jour: Infinity, besoin: VIDEOS_CLIENT_USD, attente: attente + videos }) > 0);
-  return { ok: await iaDisponible(wsId) && libre, detail: `crédit restant ${solde ? solde.restant.toFixed(2) + " €" : "non déclaré"}, budget du jour restant ${jour.toFixed(2)} €, HeyGen ${avatar == null ? "non lu" : avatar.toFixed(2) + " $"}, ${besoin.toFixed(2)} € par construction et ${videosEur.toFixed(2)} € pour ses deux vidéos, ${attente} déjà attendue(s)` };
+  return { ok: await iaDisponible(wsId) && libre, detail: `crédit restant ${solde ? solde.restant.toFixed(2) + " €" : "non déclaré"}, budget du jour restant ${jour.toFixed(2)} €, HeyGen ${avatar == null ? "non lu" : avatar.toFixed(2) + " $"}, ${besoin.toFixed(2)} € par construction et ${videosEur.toFixed(2)} € pour ses trois vidéos, ${attente} déjà attendue(s)` };
 }
 
 /** Un nouveau passage, dans sa propre tâche (la minute planifiée reste le secours). */

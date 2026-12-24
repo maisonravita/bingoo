@@ -43,7 +43,7 @@ export default function BienvenuePremium(){
           <h2>{projet?"Ce qui t’attend maintenant":"Tout ce que tu peux faire maintenant"}</h2>
           <div><Rocket size={22}/><span><strong>Ton SaaS personnalisé</strong><small>{projet?"Analyse et construction de ton produit":"Trouver et construire ton prochain projet"}</small></span></div>
           <div><TrendingUp size={22}/><span><strong>Ton plan d’acquisition sur 30 jours</strong><small>Les actions pour préparer tes premiers clients</small></span></div>
-          <div><Video size={22}/><span><strong>2 vidéos UGC de lancement</strong><small>Créées après la construction de ton SaaS</small></span></div>
+          <div><Video size={22}/><span><strong>3 vidéos UGC de lancement</strong><small>Créées après la construction de ton SaaS</small></span></div>
         </div>
         <button className="v7-primary v1-welcome-cta" onClick={bureau}>Découvrir mon bureau <ArrowRight size={19}/></button>
         <p className="v1-welcome-footer">Ton aventure commence maintenant.</p>

@@ -1320,7 +1320,7 @@ await test("offres : mêmes prix et volumes au serveur et à l'écran, marge vis
   const premium = T.OFFRES.find(o => o.key === "bingoo_premium");
   assert.equal(premium.prix, eur(T.PLANS.bingoo_premium.price));
   assert.equal(T.PROJETS_COMPRIS.bingoo_premium, 3);
-  assert.ok(premium.points.some(p => p.includes("4 vidéos UGC")));
+  assert.ok(premium.points.some(p => p.includes("3 vidéos UGC")));
   // Les anciens abonnés gardent leur prix, leurs plafonds et leurs droits.
   for (const k of ["bingoo_premium", "bingoo_pro", "bingoo_build", "student", "entrepreneur", "biz", "max"]) {
     assert.equal(T.periodesDe(k).mois.parMois, T.PLANS[k].price, k);

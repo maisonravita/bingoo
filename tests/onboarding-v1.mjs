@@ -27,7 +27,7 @@ test("les nouvelles offres ne recyclent pas les anciens abonnements", () => {
   assert.equal(OFFRES_V1.length,1);
   assert.equal(OFFRES_V1[0].key,"bingoo_premium");
   assert.equal(OFFRES_V1[0].price,29.99);
-  assert.ok(OFFRES_V1[0].limites.includes("3 constructions") && OFFRES_V1[0].limites.includes("4 vidéos UGC"));
+  assert.ok(OFFRES_V1[0].limites.includes("3 constructions") && OFFRES_V1[0].limites.includes("3 vidéos UGC"));
   assert.equal(offreDisponible({payments:true,plans:[{key:"entrepreneur",label:"Entrepreneur",price:19.99}]},"bingoo_premium"),false);
   const plan={key:"bingoo_premium",label:"Bingoo Premium",price:29.99,periodes:[{key:"mois",parMois:29.99}]};
   assert.equal(offreDisponible({payments:true,plans:[plan]},"bingoo_premium"),true);

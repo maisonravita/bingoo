@@ -61,7 +61,7 @@ function Script({ v, avatarDispo, avatars, onAvatar }) {
   </li>;
 }
 
-// Bingoo Studio · vidéos UGC (Bingoo Build : 4 par mois)
+// Bingoo Studio · vidéos UGC (Bingoo Premium : 3 par mois)
 export default function StudioUgc({ workspaceId, regime, onOffres }) {
   const [avatars, setAvatars] = useState([]);
   const [etat, setEtat] = useState(null), [angle, setAngle] = useState(""), [messageId, setMessageId] = useState(null), [busy, setBusy] = useState(false), [erreur, setErreur] = useState("");
@@ -92,7 +92,7 @@ export default function StudioUgc({ workspaceId, regime, onOffres }) {
       {regime === "build" && etat && <p className="mt-4 inline-flex rounded-full bg-white/10 px-3 py-1 text-[13px]">{etat.ce_mois} / {etat.max} vidéos UGC ce mois-ci</p>}
     </div>
     {regime !== "build" ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D5E3F2] bg-white p-5">
-      <p className="flex items-start gap-2 text-[15px] text-[#26476F]"><Lock size={18} className="mt-0.5 shrink-0"/> Les vidéos UGC (4 par mois) sont comprises dans Bingoo Premium.</p>
+      <p className="flex items-start gap-2 text-[15px] text-[#26476F]"><Lock size={18} className="mt-0.5 shrink-0"/> Les vidéos UGC (3 par mois) sont comprises dans Bingoo Premium.</p>
       <button onClick={onOffres} className="rounded-xl bg-[#1765E8] px-4 py-2.5 text-[14px] font-semibold text-white">Voir Bingoo Premium</button>
     </div> : <>
       <div className="rounded-2xl border border-[#E3E8F0] bg-white p-5">

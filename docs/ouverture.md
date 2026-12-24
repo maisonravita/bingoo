@@ -4,8 +4,8 @@ Aujourd'hui `build_acces = beta` avec une liste vide : inscriptions ouvertes, ac
 
 ## Avant de cliquer
 1. Recharger Anthropic, puis Administration > Dépenses IA > « J'ai rechargé », avec le solde réel.
-2. Régler le budget du jour. Un nouveau client demande jusqu'à 1,50 € de construction et 2,26 € de vidéos, soit 3,76 €. 5 € par jour = 1 vente à la fois ; 20 € = 5 ; 40 € = 10.
-3. Recharger HeyGen (platform.heygen.com, Billing) : 2,40 $ retenus par nouveau client pour ses deux vidéos de 20 secondes au plus, environ 1 $ chacune. Sous 2,40 $, les ventes se ferment, sauf si la recharge automatique HeyGen est activée.
+2. Régler le budget du jour. Un nouveau client demande jusqu'à 1,50 € de construction et 3,38 € de vidéos, soit 4,88 €. 5 € par jour = 1 vente à la fois ; 20 € = 4 ; 50 € = 10.
+3. Recharger HeyGen (platform.heygen.com, Billing) : 3,60 $ retenus par nouveau client pour ses trois vidéos de 20 secondes au plus, environ 1 $ chacune. Sous 3,60 $, les ventes se ferment, sauf si la recharge automatique HeyGen est activée.
 4. Vérifier qu'aucun code promo à 100 % n'est actif dans Stripe.
 
 ## Ce qui se règle seul

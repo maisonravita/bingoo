@@ -30,8 +30,8 @@ export const STRATEGIES = [
 export const OFFRES_V1 = [
   // 21 déc. 2026 : une seule offre payante. Premium réunit Pro et Build ; les abonnés Pro et Build gardent leur offre.
   { key: "bingoo_premium", label: "Bingoo Premium", price: 29.99, methode: "Bingoo construit, lance et fait grandir ton SaaS", cta: "Lancer mon SaaS", recommended: true,
-    points: ["Construction automatique dès le paiement (ou avec ta propre IA)", "Plan d'acquisition sur 30 jours", "2 vidéos UGC créées au lancement, 4 par mois", "Hébergement, publication et paiements sur ton Stripe", "Explorer complet et bibliothèque de publicités", "Bingoo Intelligence, Analytics et Growth Engine"],
-    limites: "Inclus chaque mois : 3 constructions complètes, 3 SaaS hébergés, 4 vidéos UGC, 200 fiches, 50 rapports et 150 publicités dans Explorer." }
+    points: ["Construction automatique dès le paiement (ou avec ta propre IA)", "Plan d'acquisition sur 30 jours", "3 vidéos UGC créées au lancement, puis 3 par mois", "Hébergement, publication et paiements sur ton Stripe", "Explorer complet et bibliothèque de publicités", "Bingoo Intelligence, Analytics et Growth Engine"],
+    limites: "Inclus chaque mois : 3 constructions complètes, 3 SaaS hébergés, 3 vidéos UGC, 200 fiches, 50 rapports et 150 publicités dans Explorer." }
 ];
 export const OFFRE_GRATUITE = { label: "Bingoo Gratuit", price: 0, methode: "Découvre ton futur business",
   points: ["Questionnaire personnalisé", "Une opportunité recommandée pour toi", "Le concept et l'identité de ton SaaS", "La prévisualisation de ton projet", "Explorer en accès limité"] };
@@ -190,7 +190,7 @@ export function normaliserBrouillon(raw = {}) {
     // L'offre du membre, avec ses mots (ce qu'il vend, à qui, à quel prix, ce que son SaaS doit faire) : Bingoo et son IA la suivent
     offre: text(raw.offre,1500),
     // Qui construit : Bingoo (par défaut) ou l'IA du membre, par le connecteur
-    // Présentateur des deux vidéos de lancement (avatar HeyGen) ; absent = Bingoo choisit
+    // Présentateur des trois vidéos de lancement (avatar HeyGen) ; absent = Bingoo choisit
     ...(lirePresentateur(raw.avatarUgc) ? { avatarUgc: lirePresentateur(raw.avatarUgc) } : {}),
     ...(raw.mode === "ia" ? { mode: "ia" } : {}),
     selectedPlan: OFFRES_V1.some(x => x.key === raw.selectedPlan) ? raw.selectedPlan : null,

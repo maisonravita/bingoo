@@ -22,7 +22,7 @@ export function filePrete(jobs, max = SIMULTANEES, maintenant = Date.now()) {
   return { actives: presents.slice(0, max), attente: presents.slice(max).map((j, i) => ({ id: j.id, avant: i + max, etape: j.etape })) };
 }
 export const texteFile = (avant) => `En file d'attente : ${avant} construction${avant > 1 ? "s" : ""} avant la tienne`;
-/** Les deux vidéos de lancement d'un nouveau client : 2 × 20 s à 0,05 $ la seconde (HeyGen, 24 déc. 2026), avec une marge pour les voix lentes. */
-export const VIDEOS_CLIENT_USD = 2.4;
+/** Les trois vidéos de lancement d'un nouveau client : 3 × 20 s à 0,05 $ la seconde (HeyGen, 24 déc. 2026), avec une marge pour les voix lentes. */
+export const VIDEOS_CLIENT_USD = 3.6;
 /** Combien de nouvelles constructions peuvent encore être vendues, au prix maximal chacune. solde null : aucun crédit déclaré, on ne vend pas. */
 export const placesPremium = ({ solde, jour, besoin, attente }) => solde == null || !(besoin > 0) ? 0 : Math.max(0, Math.floor((Math.min(solde, jour) + 1e-6) / besoin) - attente);
