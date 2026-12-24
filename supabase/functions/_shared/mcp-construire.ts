@@ -371,6 +371,7 @@ export async function appelerConstruire(wsId: string, nom: string, a: any) {
     return {
       app_id: app.id, nom: s?.nom, famille: s?.famille ?? null, statut: app.statut, adresse: app.statut === "pret" ? adresse(app.slug) : null, version: app.version,
       collections: s?.collections ?? [], ecrans: (s?.ecrans ?? []).map((x: any) => ({ ecran_id: x.id, titre: x.titre, public: !!x.public, ecrit: !!x.code, lignes: x.code ? String(x.code).split("\n").length : 0 })),
+      ...(e ? {} : { presentation: { slogan: s?.slogan ?? null, accroche: s?.pitch ?? null, page: s?.page ?? null, formules: s?.formules ?? [], atouts: s?.atouts ?? [], faq: s?.faq ?? [] } }),
       ...(e ? { ecran: { ecran_id: e.id, titre: e.titre, but: e.but, code: e.code ?? null } } : {}),
       verification: aJour ? { ok: v.ok, a_corriger: (v.resultats ?? []).filter((r: any) => !r.ok).map((r: any) => ({ ecran_id: r.id, probleme: r.erreur })) } : app.statut === "pret" ? "en attente : le robot vérifie cette version dans les 10 minutes" : "le SaaS n'est pas encore en ligne",
     };

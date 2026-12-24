@@ -284,6 +284,7 @@ Deno.serve(wrap(async (req) => {
     if (b.action === "etat") return json(await m.etatBuild(ws.id));
     if (regimeV1(ws) !== "build") throw new HttpError(402, "La construction par Bingoo est comprise dans Bingoo Premium.");
     if (b.action === "arreter") return json(await m.arreterBuild(ws.id));
+    if (b.action === "annuler-modification") return json(await m.annulerModification(ws.id, String(b.id ?? "")));
     return json(await m.lancerBuild(ws, b));
   }
   if (name === "admin-marges") {
