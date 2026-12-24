@@ -467,9 +467,11 @@ export const isTestSpace = (w: { plan?: string | null }) => w.plan === "fondateu
 // Sous 0,50 € : tout s'arrête proprement, avant que le compte Anthropic ne soit à zéro.
 let soldeCache: { at: number; restant: number | null } = { at: 0, restant: null };
 export async function iaSolde(): Promise<{ credit: number; depense: number; restant: number; reserve: number } | null> {
-  const { data } = await admin.from("app_secrets").select("name, value").in("name", ["ia_credit_eur", "ia_credit_depuis", "ia_reserve_eur", "ia_credit_epuise_at"]);
+  const { data } = await admin.from("app_secrets").select("name, value").in("name", ["ia_credit_eur", "ia_credit_depuis", "ia_reserve_eur", "ia_credit_epuise_at", "ia_recharge_auto"]);
   const v = (k: string) => (data ?? []).find((x: { name: string }) => x.name === k)?.value ?? null;
   const credit = Number(v("ia_credit_eur")), depuis = v("ia_credit_depuis");
+  // Recharge automatique activée chez Anthropic : plus de solde à déclarer. Le budget du jour borne la dépense ; un vrai refus « solde vide » (carte refusée) arrête tout jusqu'à la prochaine réponse de l'IA.
+  if (v("ia_recharge_auto") === "1") { const restant = v("ia_credit_epuise_at") ? 0 : 1000; return { credit: 1000, depense: 1000 - restant, restant, reserve: Number(v("ia_reserve_eur") ?? 3) }; }
   if (!credit || !depuis) return null;
   // Les vidéos se paient chez HeyGen, pas sur le compte Anthropic. La base rend 1 000 lignes au plus par lecture : tout est lu, sinon le crédit restant serait surestimé
   let depense = 0; for (let k = 0; ; k++) { const { data: u, error } = await admin.from("ai_usage").select("cost_eur").gte("at", depuis).neq("model", "heygen").order("id").range(k * 1000, k * 1000 + 999); if (error) throw error; depense += (u ?? []).reduce((a: number, r: { cost_eur: number | null }) => a + Number(r.cost_eur ?? 0), 0) * 1.3; if ((u ?? []).length < 1000) break; }

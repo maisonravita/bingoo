@@ -28,7 +28,7 @@ function Depenses() {
       <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Chiffre label="Aujourd'hui" valeur={eur(auj)} detail={`sur ${eur(max)} autorisés`} alerte={pct >= 80} />
         <Chiffre label="État de l'IA" valeur={pause ? "En pause" : d.epuise ? "Crédit vide" : "Active"} detail={pause ? "plafond du jour atteint" : d.epuise ? "recharge Anthropic" : "tout fonctionne"} alerte={pause || d.epuise} />
-        <Chiffre label="Crédit Anthropic (estimé)" valeur={d.epuise ? eur(0) : eur(Math.max(0, restant))} detail={`recharge du ${jour(d.depuis)}`} alerte={d.epuise || restant <= 1} />
+        {d.recharge_auto && !d.epuise ? <Chiffre label="Crédit Anthropic" valeur="Automatique" detail="rechargé par ta carte, dans la limite du plafond du jour" /> : <Chiffre label="Crédit Anthropic (estimé)" valeur={d.epuise ? eur(0) : eur(Math.max(0, restant))} detail={`recharge du ${jour(d.depuis)}`} alerte={d.epuise || restant <= 1} />}
         <Chiffre label="Dépensé depuis la recharge" valeur={eur(d.depense_reelle)} detail={`sur ${eur(d.credit)}`} />
       </div>
       <div className="mt-3 h-2 overflow-hidden rounded-full bg-paper"><div className={cx("h-full rounded-full", pct >= 100 ? "bg-bad" : pct >= 80 ? "bg-warn" : "bg-good")} style={{ width: `${pct}%` }} /></div>

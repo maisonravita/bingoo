@@ -169,10 +169,11 @@ export async function rendreAvatar(wsId: string, id: string, choix: string | nul
   return { statut: "rendu_en_cours" };
 }
 
-/** Solde HeyGen prépayé, en dollars ; null s'il n'est pas branché ou pas lisible. */
+/** Solde HeyGen prépayé, en dollars ; sans limite si la recharge automatique y est activée ; null s'il n'est pas branché ou pas lisible. */
 export async function soldeAvatar(): Promise<number | null> {
   const cle = await secret("heygen_api_key"); if (!cle) return null;
   const r = await fetch("https://api.heygen.com/v3/users/me", { headers: { "X-Api-Key": cle }, signal: AbortSignal.timeout(6000) }).then((x) => x.json()).catch(() => null);
+  if (r?.data?.wallet?.auto_reload?.enabled === true) return Infinity;
   const n = r?.data?.wallet?.remaining_balance; return typeof n === "number" ? n : null;
 }
 
