@@ -15,6 +15,8 @@ import "./Lancement.css";
 // Un chapitre apparaît quand il existe. Le défilement ne fait que présenter ce qui est déjà là ; il n'attend rien et ne retarde rien.
 const LECTURE_MS = 5200;
 const HEX = /^#[0-9a-f]{6}$/i, hex = (x, d) => HEX.test(x ?? "") ? x : d;
+// Place prise par le nom, en lettres : des capitales espacées sont plus larges
+const largeurNom = (s) => Math.max(5, s.nom.length) * (s.art?.mot?.casse === "uppercase" ? 1.3 : 1);
 const eur = (n) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(Number(n) || 0) + " €";
 
 function Signe({ spec, clair }) {
@@ -43,7 +45,7 @@ function Idee({ conception }) {
   return <div className="lan-idee"><p className="lan-grand">{une}</p>{reste.length > 0 && <p className="lan-doux">{reste.join(" ").slice(0, 260)}</p>}{conception.clientele && <p className="lan-doux">Pour : {String(conception.clientele).slice(0, 160)}</p>}</div>;
 }
 function Nom({ spec }) {
-  return <div className="lan-nom"><Motif spec={spec}/><div className="lan-plaque"><Signe spec={spec}/><p className="lan-mot" style={{ "--n": Math.max(5, spec.nom.length) }}>{spec.nom}</p>{spec.slogan && <p className="lan-slogan">{spec.slogan}</p>}</div></div>;
+  return <div className="lan-nom"><Motif spec={spec}/><div className="lan-plaque"><Signe spec={spec}/><p className="lan-mot" style={{ "--n": largeurNom(spec) }}>{spec.nom}</p>{spec.slogan && <p className="lan-slogan">{spec.slogan}</p>}</div></div>;
 }
 function Identite({ spec }) {
   const c = spec.design.couleurs, teintes = [...new Set([c.primary, spec.art?.vive ?? c.seconde, c.foreground, c.muted, c.background].filter((x) => HEX.test(x ?? "")))], p = spec.design.polices ?? {};
@@ -75,7 +77,7 @@ function Videos({ videos }) {
   return <div className="lan-videos">{videos.filter((v) => v.montage_url || v.video_url).slice(0, 3).map((v) => <video key={v.id} src={v.montage_url || v.video_url} controls playsInline preload="metadata"/>)}</div>;
 }
 function Final({ app, spec, growth, videos, onAction }) {
-  return <div className="lan-final"><Motif spec={spec}/><div className="lan-final-corps"><div className="lan-plaque"><Signe spec={spec}/><p className="lan-mot" style={{ "--n": Math.max(5, spec.nom.length) }}>{spec.nom}</p><p className="lan-slogan">Ton business est construit.</p></div>
+  return <div className="lan-final"><Motif spec={spec}/><div className="lan-final-corps"><div className="lan-plaque"><Signe spec={spec}/><p className="lan-mot" style={{ "--n": largeurNom(spec) }}>{spec.nom}</p><p className="lan-slogan">Ton business est construit.</p></div>
     <ul>{bilan({ app, growth, videos }).map((x) => <li key={x.id}><h3>{x.ok && <Check size={17}/>}{x.titre}</h3><p>{x.texte}</p>{x.action && <button type="button" onClick={() => onAction(x.id)}>{x.action} <ArrowRight size={16}/></button>}</li>)}</ul></div></div>;
 }
 

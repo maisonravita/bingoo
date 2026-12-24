@@ -70,6 +70,6 @@
   .lan-logiciel{grid-template-columns:1fr;width:100%!important}.lan-logiciel ul{grid-template-columns:1fr 1fr}.lan-logiciel li button{font-size:15px;padding:0 10px}.lan-logiciel .lan-tel{width:min(270px,74%);justify-self:center}
   .lan-offres{flex-direction:column;align-items:center}.lan-offres>div{width:100%}.lan-essais ul,.lan-plan ol{grid-template-columns:1fr}.lan-plan ol{gap:10px}
   .lan-videos{justify-content:flex-start;overflow-x:auto;scroll-snap-type:x mandatory}.lan-videos video{max-width:none;width:72vw;height:auto;aspect-ratio:9/16;scroll-snap-align:center}
-  .lan-final{height:auto;min-height:100%;padding:14px}.lan-final-corps{grid-template-columns:1fr}.lan-final ul{grid-template-columns:1fr}.lan-final li{min-height:0}.lan-final .lan-mot{font-size:min(4.6rem,calc(80vw / var(--n) * 1.4))}
+  .lan-final{height:auto;min-height:100%;padding:14px}.lan-final-corps,.lan-final ul{grid-template-columns:minmax(0,1fr)}.lan-final li{min-height:0}.lan-final .lan-mot{font-size:min(4.6rem,calc(80vw / var(--n) * 1.4))}
 }
 @media (prefers-reduced-motion:reduce){.lan *{animation:none!important}}
