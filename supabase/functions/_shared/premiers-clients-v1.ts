@@ -92,7 +92,7 @@ export function planGrowth(e: { nom: string; inspiration: string | null; cliente
   ];
   const messages = [
     { id: "probleme", angle: "Le problème", texte: `${clientele} : moins de temps perdu, plus de résultats. Avec ${e.nom} : ${minus(f1)}${f2 !== f1 ? ", " + minus(f2) : ""}, en quelques clics.` },
-    { id: "difference", angle: "La différence", texte: `Tout ce que vous attendez de ${original}, avec en plus : ${minus(mieux)}.` },
+    { id: "difference", angle: "La différence", texte: `Tout ce que vous attendez ${e.inspiration ? (/^[aeiouyhàâéèêëîïôû]/i.test(original) ? "d’" : "de ") + original : "des outils existants"}, avec en plus : ${minus(mieux)}.` },
     { id: "resultat", angle: "Le résultat", texte: `${f2} en quelques clics${e.prix ? `, dès ${e.prix} € par mois` : ""}. Essayez ${e.nom} gratuitement.` },
   ].map((m) => ({ ...m, texte: court(m.texte, 220) }));
   const c = [...e.canaux.map((x) => x.titre), "Vidéos courtes (TikTok, Reels, Shorts)"];

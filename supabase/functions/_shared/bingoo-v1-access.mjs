@@ -34,6 +34,8 @@ const COMPTE = new Set([
 // sont ouverts à l'offre gratuite V1 (1 projet, 1 SaaS construit par l'IA du membre, non publié).
 const GRATUIT = new Set(['v/conception-v1','v/bureau-v1','v/projets-v1','v/opportunite-v1','v/presentateurs']);
 const PAYANT = new Set(['v/publier-v1','v/build-v1','v/import-zip','v/studio-ugc','v/onboarding-amplifier','v/premiers-clients-v1','v/explorer-accueil','v/explorer-detail','v/explorer-fiche','v/connecteurs','v/etude-url-v1','v/fiches-fr-v1','r/saas-app-reglages']);
+/** Réglages d'un SaaS livré ouverts à Premium (r/saas-app-reglages) : tout ce que ses écrans appellent, vérifié par tests/routes-v1.mjs */
+export const REGLAGES_V1 = ['paiement','stripe-connect','chiffres','textes','legal','diagnostic','diagnostic-appliquer','entonnoir','ia-etat','ia-cle'];
 export function autoriseRouteV1(regime, pathname) {
   if (regime === 'legacy') return true;
   const route=String(pathname).replace(/^\/functions\/v1\//,'').replace(/^\//,'');

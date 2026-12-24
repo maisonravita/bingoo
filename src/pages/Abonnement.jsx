@@ -1,3 +1,4 @@
+import { planV1 } from "../lib/bingooV1Access";
 import brand from "../../brand.json";
 import GrilleOffres from "../components/GrilleOffres";
 import { useEffect, useState } from "react";
@@ -383,7 +384,7 @@ export default function Abonnement() {
           <a href={`mailto:${CONTACT}?subject=${encodeURIComponent("Bingoo! Entreprise : demande de devis")}`} className="rounded-full border border-white/30 px-5 py-2.5 text-[14px] font-medium hover:bg-white hover:text-black">Nous écrire</a>
         </div>
         {arret && !arret.arret_prevu && !arret.en_pause && <div className="mt-8"><Arret ws={ws} etat={arret} onChange={() => { chargerArret(); reload(); }} /></div>}
-        <CodePromo ws={ws} onOk={reload} />
+        {planV1(ws) === "legacy" && <CodePromo ws={ws} onOk={reload} />}
         <p className="mt-6 text-[12px] text-white/35">Paiement sécurisé par Stripe. Facture envoyée chaque mois. Code promo accepté à l'étape de paiement.</p>
       </div>
     </div>
