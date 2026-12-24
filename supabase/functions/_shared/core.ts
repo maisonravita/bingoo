@@ -146,7 +146,7 @@ export const PRIX_TTC = ["bingoo_premium", "bingoo_pro", "bingoo_build", "studen
 /** « Trouver » : seulement les chiffres (pas de construction), au mois, sans engagement. Les autres formules suivent PERIODES. */
 export const PERIODES_PAR_PLAN: Record<string, typeof PERIODES> = {
   bingoo_pro: { mois: { label: "1 mois", mois: 1, parMois: 9.99, inclus: ["Explorer complet", "Connecteur pour ton IA", "1 SaaS hébergé"] } },
-  bingoo_premium: { mois: { label: "1 mois", mois: 1, parMois: 29.99, inclus: ["Bingoo construit ton SaaS (ou ton IA)", "3 SaaS hébergés, 3 constructions par mois", "4 vidéos UGC par mois, dont 2 au lancement"] } },
+  bingoo_premium: { mois: { label: "1 mois", mois: 1, parMois: 29.99, inclus: ["Bingoo construit ton SaaS (ou ton IA)", "3 SaaS hébergés, 3 constructions par mois", "3 vidéos UGC par mois, créées dès le lancement"] } },
   bingoo_build: { mois: { label: "1 mois", mois: 1, parMois: 34.99, inclus: ["Bingoo construit ton SaaS", "3 SaaS hébergés", "Studio UGC : 4 vidéos par mois"] } },
   explorer: { mois: { label: "1 mois", mois: 1, parMois: 9.99, inclus: ["Tous les revenus vérifiés, la croissance et le trafic", "Le classement et les SaaS à vendre", "Valider une idée, les applis, les niches", "Le connecteur Claude / ChatGPT (5 000 questions par mois)", "Sans engagement"] } },
 };
