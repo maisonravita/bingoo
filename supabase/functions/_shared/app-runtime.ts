@@ -55,7 +55,7 @@ async function iaSurSaCle(cle: string, prompt: string, json: boolean, max: numbe
 }
 
 /** Un e-mail vers un client final (tout de suite ou plus tard), dans les plafonds anti-abus. */
-async function programmerMail(admin: SupabaseClient, app: any, espace: string, m: any, signature: { nom?: string | null; email?: string | null }) {
+async function programmerMail(admin: SupabaseClient, app: any, espace: string, m: any, signature: { nom?: string | null; email?: string | null }, garde?: Record<string, unknown>) {
   const a = String(m?.a ?? "").trim().toLowerCase();
   if (!emailOk(a)) throw new Err(400, "Adresse e-mail du destinataire invalide");
   const sujet = String(m?.sujet ?? "").trim().slice(0, 150), texte = String(m?.texte ?? "").trim().slice(0, 6000);
@@ -78,7 +78,7 @@ async function programmerMail(admin: SupabaseClient, app: any, espace: string, m
   const limEspace = Math.min(domPropre ? LIM.mailsJourEspace : 30, await essaiEspace(admin, app, espace) ? ESSAI_MAILS : Infinity), limApp = domPropre ? LIM.mailsJourApp : 200;
   if ((ce ?? 0) >= limEspace || (ca ?? 0) >= limApp) throw new Err(429, domPropre ? "Limite d'e-mails atteinte pour aujourd'hui" : "Limite d'e-mails atteinte pour aujourd'hui, réessayez demain");
   const repeter = ["jour", "semaine", "mois"].includes(m?.repeter) ? m.repeter : null;
-  const payload = { texte, bouton: String(m?.bouton ?? "").slice(0, 60), lien: /^https?:\/\//.test(String(m?.lien ?? "")) ? String(m.lien).slice(0, 500) : "", signature: String(signature.nom ?? "").slice(0, 80), repondre: emailOk(signature.email) && !/@demo\.local$/.test(String(signature.email)) ? signature.email : null, repeter };
+  const payload = { texte, bouton: String(m?.bouton ?? "").slice(0, 60), lien: /^https?:\/\//.test(String(m?.lien ?? "")) ? String(m.lien).slice(0, 500) : "", signature: String(signature.nom ?? "").slice(0, 80), repondre: emailOk(signature.email) && !/@demo\.local$/.test(String(signature.email)) ? signature.email : null, repeter, ...(garde ? { garde } : {}) };
   const { data } = await admin.from("saas_app_envois").insert({ app_id: app.id, espace_id: espace, a, sujet, quand: quand.toISOString(), payload }).select("id").single();
   if (quand.getTime() <= Date.now() + 60e3) {
     const { appEnvoisCron } = await import("./app-mails.ts");
@@ -1369,7 +1369,8 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
     const autos = async (evenement: "fiche_creee" | "fiche_modifiee", col: string, row: { id: string; data: Record<string, unknown> }, avant?: Record<string, unknown>) => {
       const { lancerAutos } = await import("./automatisations.ts");
       return await lancerAutos({ admin, app, evenement, col, row, avant, espace, userId: user.id, limite: LIM.rows,
-        email: async (sujet, texte, cle) => { const { mailAutomatisation } = await import("./app-mails.ts"); await mailAutomatisation(app, slug, titulaire as any, sujet, texte, cle); } });
+        email: async (sujet, texte, cle) => { const { mailAutomatisation } = await import("./app-mails.ts"); await mailAutomatisation(app, slug, titulaire as any, sujet, texte, cle); },
+        client: (m) => programmerMail(admin, app, espace, m, { nom: titulaire.nom, email: titulaire.email }, m.garde) });
     };
     if (action === "add") {
       const col = colOk(b.col);

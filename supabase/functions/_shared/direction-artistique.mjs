@@ -73,6 +73,13 @@ export function appliquer(spec, { direction: d, couleur, recents = [] }) {
     ...(spec.page?.sections?.length ? { page: { ...spec.page, sections: spec.page.sections.map((s, i) => i === 0 ? { ...s, variante: d.hero } : s) } } : {}) };
 }
 
+/** Le membre choisit sa couleur : la palette entière suit (boutons, liens, anneaux), le fond, l'encre et les polices restent. Un ton trop clair pour un texte blanc est assombri. */
+export function recolorer(spec, couleur) {
+  const c = spec.design?.couleurs; if (!c) return { ...spec, couleur };
+  const couleurs = { ...c, ...palette(couleur, c.background, c.foreground) };
+  return { ...spec, couleur: couleurs.primary, design: { ...spec.design, couleurs } };
+}
+
 /** Emblème du logo : l'icône du métier, quand l'architecte n'en a pas choisi. */
 const EMBLEMES = [[/recrut|candidat/i, "personne"], [/r[ée]serv|rendez-vous|agenda/i, "agenda"], [/formation|cours|[ée]l[èe]ve|stagiaire/i, "ecole"], [/villa|immobil|loyer|locati|logement|conciergerie/i, "cle"], [/reddit|discussion|communaut|avis|support/i, "message"], [/chantier|b[âa]timent|artisan/i, "chantier"], [/restaurant|cuisine|traiteur/i, "assiette"], [/coiff|beaut|salon/i, "ciseaux"], [/sport|club|fitness/i, "sport"], [/sant[ée]|patient|soin/i, "sante"], [/facture|devis|comptab/i, "facture"], [/contrat|juridi|avocat/i, "contrat"], [/vid[ée]o|youtube/i, "video"], [/vente|prospect|crm/i, "poignee"], [/stock|produit|colis/i, "boite"], [/donn[ée]e|statist|analy|rapport|indicateur/i, "tendance"], [/projet|t[âa]che/i, "etapes"], [/document|note|[ée]cri/i, "plume"]];
 export const emblemeDe = (texte) => EMBLEMES.map(([r, n], i) => ({ n, k: (String(texte ?? "").match(new RegExp(r.source, "gi")) ?? []).length, i })).sort((a, b) => b.k - a.k || a.i - b.i).find((x) => x.k)?.n ?? null;

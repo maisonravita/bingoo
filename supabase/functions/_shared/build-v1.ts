@@ -27,6 +27,22 @@ type Msg = { role: "user" | "assistant"; content: any };
 const OUTIL_IMPORT = { name: "lire_fichier_import", description: "Lit un fichier du projet importé par le membre (chemin exact tel que listé). Lis d'abord les fichiers qui décrivent les écrans, les données et les textes.", input_schema: { type: "object", properties: { chemin: { type: "string" } }, required: ["chemin"] } };
 const outils = (avecImport = false) => [...OUTILS_CONSTRUIRE.filter((o) => OUTILS_BUILD.includes(o.name)).map((o) => ({ name: o.name, description: o.description, input_schema: o.inputSchema })), ...(avecImport ? [OUTIL_IMPORT] : [])];
 
+/** Ce que l'IA doit savoir pour modifier un SaaS construit par Bingoo : les mêmes composants que ceux de ses écrans, les pages privées et les automatisations. */
+async function consigneModification() {
+  const [{ KIT }, { DOC_PUBLIC }] = await Promise.all([import("./build-v2.ts"), import("./app-build.ts")]);
+  return `Tu es Bingoo, le développeur personnel du membre. Tu modifies son SaaS déjà construit, avec les outils fournis. Le membre n'est pas là pour répondre et n'est pas technique.
+- Lis avant d'écrire : voir_saas, puis l'écran concerné. Un écran composé par Bingoo tient en peu de lignes : garde ses composants et ajoute autour, ne réécris jamais ce qu'ils font déjà.
+- Un nouveau champ doit pouvoir être rempli ET lu : si l'écran ne l'affiche pas tout seul, ajoute-le au formulaire et à la fiche.
+- Espace client : une page publique ouverte par un lien privé. La collection du client porte un champ « jeton » ; tout ce que la page montre ou reçoit est rattaché à ce client ; un écran interne crée le jeton et propose « Copier le lien ». Le client n'a pas de mot de passe : dis-le dans ta réponse. Jamais une page qui montrerait les données d'un autre client.
+- Automatisation (relance, rappel, tâche créée seule) : modifier_saas avec automatisations. Jamais un bouton qui fait semblant.
+- Ce que Bingoo ne sait pas faire (SMS, connexion à un autre logiciel, application mobile, génération d'images, paiement par le client final hors Stripe) : dis-le, ne le simule pas.
+- Un écran par réponse. Si un outil renvoie une erreur, corrige et renvoie. N'annonce que ce que les outils ont confirmé.
+
+${KIT}
+
+PAGES PUBLIQUES (écrans dont l'id commence par pub_)
+${DOC_PUBLIC({ lecture: ["<collections en lecture>"], ecriture: "<collection en écriture>" })}`;
+}
 async function consigne(wsId: string) {
   const guide = await appelerConstruire(wsId, "guide_construction", {});
   const texte = typeof guide === "string" ? guide : String((guide as Record<string, unknown>)?.guide ?? JSON.stringify(guide));
@@ -47,7 +63,8 @@ ${correction === "robot" ? "Corrige ce que le robot de vérification signale." :
 - Fais cette modification partout où elle a un effet (écrans, page de présentation, formules, champs), et rien d'autre : garde le reste du code, le style et les textes tels quels.
 - Écran : ecrire_ecran avec le code complet de l'écran. Nouvel écran, nouveau champ, texte de présentation, formule : modifier_saas.
 - Ne retire jamais une collection, un champ ou un écran que la demande ne vise pas : de vrais clients peuvent y avoir des données.
-- Si c'est impossible, ne change rien et explique pourquoi en une phrase simple. Sinon, termine par une ou deux phrases simples qui disent ce qui a changé et où le voir.`;
+- Si une partie seulement est faisable, fais-la et dis franchement ce qui ne l'est pas.
+- Si c'est impossible, ne change rien et explique pourquoi en une phrase simple, avec ce que tu proposes à la place. Sinon, termine par une ou deux phrases simples qui disent ce qui a changé et où le voir.`;
 function demandeInitiale(dossierId: string | null, nom: string, offre = "") {
   const sienne = offre ? `\nL'OFFRE DU MEMBRE, avec ses mots (prioritaire : si la conception du dossier la contredit, c'est son offre qui compte ; adapte écrans, textes, formules et prix pour la respecter, et note chaque adaptation avec noter_decision) : « ${offre} »` : "";
   return `Ouvre le dossier ${dossierId} (ouvrir_dossier). Construis « ${nom} » tel que conçu : creer_saas avec ce dossier_id (ses collections, ses écrans, ses pages publiques, ses formules, et une page de présentation sur mesure qui suit structure_page_origine du dossier, avec des textes originaux), puis ecrire_ecran pour chaque écran et chaque page publique jusqu'à la mise en ligne.${sienne}`;
@@ -80,8 +97,10 @@ export async function lancerBuild(ws: any, b: any) {
   // Modification : toujours un SaaS précis de cet espace, déjà construit
   let cible: any = null;
   if (correction) {
-    let q = admin.from("saas_apps").select("id, spec, version").eq("workspace_id", ws.id).eq("statut", "pret"); if (typeof b.app_id === "string") q = q.eq("id", b.app_id);
+    let q = admin.from("saas_apps").select("id, spec, version, verif, publie, attente_validation").eq("workspace_id", ws.id).eq("statut", "pret"); if (typeof b.app_id === "string") q = q.eq("id", b.app_id);
     const { data } = await q.order("at", { ascending: false }).limit(1).maybeSingle(); cible = data; if (!cible?.spec) throw new HttpError(404, "SaaS introuvable : il doit être construit avant d'être modifié.");
+    // Une modification à la fois : la précédente doit avoir passé les essais du robot (30 minutes au plus)
+    const enTest = cible.verif?.atelier; if (enTest && Date.now() - Date.parse(enTest.debut) < 30 * 60e3) throw new HttpError(409, "Bingoo essaie encore ta modification précédente. Attends la fin du contrôle, quelques minutes, puis renvoie ta demande.");
   }
   const importId = !correction && typeof b.import_id === "string" && /^[0-9a-f-]{36}$/i.test(b.import_id) ? b.import_id : null;
   // Enveloppe IA du mois du membre (corrections comprises : elles sont illimitées en nombre). Vérifiée au lancement seulement :
@@ -144,15 +163,30 @@ ${liste.map((f) => `- ${f.chemin} (${f.contenu.length} caractères)`).join("\n")
   }
   const { data: job, error } = await admin.from("build_v1_jobs").insert({ workspace_id: ws.id, dossier_id: correction ? null : dossier, import_id: importId, messages, ...(v2 ? { plan: { methode: 2, nom } } : {}),
     // La version d'avant est gardée : le membre peut y revenir d'un clic
-    ...(correction ? { app_id: cible.id, plan: { modification: correction.slice(0, 300), avant: { version: cible.version, spec: cible.spec } } } : {}), etape: importId ? "Lecture de ton projet importé" : correction ? "Lecture de ta demande" : "Lecture de ta conception" }).select("id").single();
+    ...(correction ? { app_id: cible.id, plan: { modification: correction.slice(0, 300), avant: { version: cible.version, spec: cible.spec, reste: cible.verif?.reste ?? [], masque: !cible.attente_validation } } } : {}), etape: importId ? "Lecture de ton projet importé" : correction ? "Lecture de ta demande" : "Lecture de ta conception" }).select("id").single();
   // Deux lancements simultanés (paiement, bureau, minute) : la base n'accepte qu'une construction en cours par espace
   if (error?.code === "23505") { const { data: deja } = await admin.from("build_v1_jobs").select("id").eq("workspace_id", ws.id).eq("statut", "en_cours").maybeSingle(); if (deja) return { id: deja.id, deja: true }; }
   if (importId && job) await admin.from("imports_zip").update({ job_id: job.id }).eq("id", importId);
   if (error) throw new HttpError(500, error.message);
   await admin.from("activity").insert({ workspace_id: ws.id, kind: "build_v1", summary: correction ? `Bingoo modifie « ${String(cible.spec.nom ?? nom)} »` : `Bingoo construit « ${nom} »` }).then(() => null, () => null);
   // La construction avance dans sa propre tâche, chaque minute : ici, la conception a déjà consommé une partie du temps permis
+  // SaaS déjà publié : ses clients gardent la version qui marche jusqu'à ce que le robot ait validé la nouvelle
+  if (correction && !cible.attente_validation && !cible.publie) await admin.from("saas_apps").update({ publie: cible.spec, publie_at: new Date().toISOString() }).eq("id", cible.id);
   if (v2 || correction) await relancerTour();
   return { id: job!.id };
+}
+
+/** Modification non aboutie (arrêt, échec, refus) : le SaaS redevient exactement celui d'avant, jamais une moitié de changement. */
+async function rendreVersion(appId: string, avant: any) {
+  const { data: app } = await admin.from("saas_apps").select("version, verif").eq("id", appId).maybeSingle(); if (!app) return;
+  const { atelier: _, ...verif } = (app.verif ?? {}) as any;
+  await admin.from("saas_apps").update({ ...(Number(app.version) !== Number(avant.version) ? { spec: avant.spec, version: (app.version ?? 1) + 1 } : {}), verif, ...(avant.masque ? { publie: null } : {}), maj: new Date().toISOString() }).eq("id", appId);
+}
+/** Modification écrite : le robot rejoue tout, répare, et remet seul la version d'avant si quelque chose qui marchait ne marche plus. */
+async function confierAuRobot(appId: string, plan: any) {
+  const { data: app } = await admin.from("saas_apps").select("verif").eq("id", appId).single(), v = (app?.verif ?? {}) as any;
+  await admin.from("saas_apps").update({ verif: { ...v, phase: "en_cours", essais: {}, dernieres: {}, en_reparation: [], passages: 0, injouable: 0, atelier: { version_avant: plan.avant.version, titre: plan.modification, reste_avant: plan.avant.reste ?? [], masque: !!plan.avant.masque, debut: new Date().toISOString() } } }).eq("id", appId);
+  const { lancerRobotVerif } = await import("./robots.ts"); await lancerRobotVerif(5).catch(() => null);
 }
 
 /** Revenir à la version d'avant la dernière modification. Les données des utilisateurs ne bougent pas ; le robot rejoue tout. */
@@ -160,8 +194,7 @@ export async function annulerModification(wsId: string, jobId: string) {
   const { data: j } = await admin.from("build_v1_jobs").select("id, app_id, statut, plan").eq("workspace_id", wsId).eq("id", jobId).maybeSingle(), plan = (j as any)?.plan;
   if (!plan?.avant?.spec || !j?.app_id) throw new HttpError(404, "Aucune version précédente à reprendre.");
   if (j.statut === "en_cours") throw new HttpError(409, "La modification est en cours : arrête-la d'abord.");
-  const { data: app } = await admin.from("saas_apps").select("version").eq("id", j.app_id).eq("workspace_id", wsId).eq("statut", "pret").maybeSingle(); if (!app) throw new HttpError(404, "SaaS introuvable.");
-  const { error } = await admin.from("saas_apps").update({ spec: plan.avant.spec, version: (app.version ?? 1) + 1, maj: new Date().toISOString() }).eq("id", j.app_id).eq("workspace_id", wsId); if (error) throw new HttpError(500, error.message);
+  await rendreVersion(j.app_id, plan.avant);
   await admin.from("build_v1_jobs").update({ plan: { modification: plan.modification, annulee: true }, etape: "Version précédente remise", maj: new Date().toISOString() }).eq("id", j.id);
   return { ok: true };
 }
@@ -172,7 +205,8 @@ export async function etatBuild(wsId: string) {
 }
 
 export async function arreterBuild(wsId: string) {
-  await admin.from("build_v1_jobs").update({ statut: "arrete", verrou: null, maj: new Date().toISOString() }).eq("workspace_id", wsId).eq("statut", "en_cours");
+  const { data } = await admin.from("build_v1_jobs").update({ statut: "arrete", verrou: null, maj: new Date().toISOString() }).eq("workspace_id", wsId).eq("statut", "en_cours").select("app_id, plan");
+  for (const j of (data ?? []) as any[]) if (j.plan?.avant && j.app_id) await rendreVersion(j.app_id, j.plan.avant);
   return { ok: true };
 }
 
@@ -226,6 +260,11 @@ async function plafondAncien(): Promise<number | undefined> {
   const { data } = await admin.from("app_secrets").select("value").eq("name", "build_v1_plafond_eur").maybeSingle();
   const v = data?.value == null ? 2 : Number(String(data.value).replace(",", ".")); return v > 0 ? v : undefined;
 }
+/** Plafond d'une modification demandée par un membre : app_secrets « build_modif_plafond_eur », 1 € par défaut. */
+async function plafondModif(): Promise<number> {
+  const { data } = await admin.from("app_secrets").select("value").eq("name", "build_modif_plafond_eur").maybeSingle();
+  return Number(String(data?.value ?? "").replace(",", ".")) || 1;
+}
 /** Fait avancer une construction (celle donnée, sinon la plus ancienne en attente). Appelé par la minute et au lancement. */
 export async function avancerBuild(id: string | null = null, minute = false) {
   const maintenant = new Date().toISOString();
@@ -252,7 +291,15 @@ export async function avancerBuild(id: string | null = null, minute = false) {
   const { data: pris } = await admin.from("build_v1_jobs").update({ verrou: new Date(Date.now() + VERROU_MS).toISOString() })
     .eq("id", cand.id).eq("statut", "en_cours").or(`verrou.is.null,verrou.lt.${maintenant}`).select("id, workspace_id, plan").maybeSingle();
   if (!pris) return { rien: true };
-  return await aiCtx.run({ ws: pris.workspace_id, feature: "build/v1", live: true, contexte: { projet: pris.id, phase: "ecran", plafond: (pris as any).plan?.methode === 2 ? undefined : await plafondAncien() } }, async () => {
+  return await aiCtx.run({ ws: pris.workspace_id, feature: "build/v1", live: true, contexte: { projet: pris.id, phase: "ecran", plafond: (pris as any).plan?.methode === 2 ? undefined : (pris as any).plan?.avant ? await plafondModif() : await plafondAncien() } }, async () => {
+    if ((pris as any).plan?.avant) {
+      const r = await tours(pris.id, pris.workspace_id), { data: j } = await admin.from("build_v1_jobs").select("statut, app_id, plan, erreur").eq("id", pris.id).single() as any;
+      if (j?.statut === "fini") await confierAuRobot(j.app_id, j.plan);
+      // Un échec ne se reprend pas en payant de nouveau : rien n'a changé, et le membre sait quoi faire
+      else if (j && ["erreur", "arrete"].includes(j.statut)) { await rendreVersion(j.app_id, j.plan.avant); if (j.statut === "erreur") await admin.from("build_v1_jobs").update({ statut: "arrete", etape: "Aucun changement", erreur: "Cette demande est trop grande pour être faite d'un coup : ton SaaS n'a pas changé. Découpe-la en deux demandes plus simples." }).eq("id", pris.id); }
+      else if ((r as any)?.suite) await relancerTour();
+      return r;
+    }
     if ((pris as any).plan?.methode !== 2) return await tours(pris.id, pris.workspace_id);
     const { toursV2 } = await import("./build-v2.ts");
     const r = await toursV2(pris.id, pris.workspace_id);
@@ -286,9 +333,8 @@ export async function relancerTour() {
 
 async function tours(jobId: string, wsId: string) {
   const debut = Date.now();
-  const systeme = await consigne(wsId);
   const { data: j0 } = await admin.from("build_v1_jobs").select("import_id, dossier_id, messages, app_id, plan").eq("id", jobId).single();
-  const modif = !!(j0 as any)?.plan?.modification;
+  const modif = !!(j0 as any)?.plan?.modification, systeme = modif ? await consigneModification() : await consigne(wsId);
   const importId = (j0?.import_id as string | null) ?? null;
   // Le membre peut remplacer sa conception par sa propre offre : ne pas imposer l'ancienne structure.
   const standard = !importId && j0?.dossier_id && String(j0?.messages?.[0]?.content ?? "").startsWith("Ouvre le dossier ") && !String(j0?.messages?.[0]?.content ?? "").includes("L'OFFRE DU MEMBRE");

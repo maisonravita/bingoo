@@ -1166,6 +1166,8 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
         b.resultats = (Array.isArray(b.resultats) ? b.resultats : []).map((r: any) => { const l = parcours.echecs.filter((e: any) => e.ecran === r.id && !/^metier:/.test(e.id)); return l.length ? { ...r, ok: false, erreur: [r.ok ? "" : r.erreur, ...l.map((e: any) => `Parcours « ${e.titre} » : ${e.erreur}`)].filter(Boolean).join(" ").slice(0, 700) } : r; });
       } else parcours = Number(avant.parcours?.version) === Number(app.version) ? avant.parcours : { version: app.version, ok: false, total: spec.parcours.length, reussis: 0, echecs: [{ id: "robot", titre: "Parcours non joués", ecran: null, erreur: "Le robot n'a pas pu jouer les parcours." }], liste: [] };
     }
+    // Le robot n'a rien pu jouer (sa machine, le réseau) : ça ne juge pas la modification. Il repasse ; au troisième échec d'affilée, elle est tenue pour fautive
+    if (avant.atelier?.titre && parcours?.echecs?.[0]?.id === "robot" && (avant.injouable ?? 0) < 2) { const attente = { ...avant, injouable: (avant.injouable ?? 0) + 1 }; await admin.from("saas_apps").update({ verif: attente }).eq("id", app.id); return attente; }
     let resultats = (Array.isArray(b.resultats) ? b.resultats : []).filter((r: any) => ids.has(r?.id)).map((r: any) => sansEmojiModele({ id: String(r.id), ok: !!r.ok, erreur: r.erreur ? String(r.erreur).slice(0, 700) : null }));
     if (!resultats.length) return avant; // aucun écran testé : rien à conclure (jamais « tout est propre » sans test)
     // Même standard que le Studio : les défauts visuels structurés font partie du verdict de construction.
@@ -1249,10 +1251,12 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
     let retour = false;
     if (atelier) {
       const casses = restants.filter((r: any) => !(atelier.reste_avant ?? []).includes(r.id));
+      // Un parcours qui échoue sans écran attitré (accès aux données d'un autre client, inscription) compte aussi comme une casse
+      if (!casses.length && atelier.titre && parcours && !parcours.ok && avant.parcours?.ok) casses.push({ id: parcours.echecs[0]?.titre ?? "un parcours" });
       if (casses.length) {
         const { data: v } = await admin.from("saas_app_versions").select("spec").eq("app_id", app.id).eq("version", Number(atelier.version_avant)).maybeSingle();
         if (v?.spec) {
-          await admin.from("saas_apps").update({ spec: v.spec, version: (app.version ?? 1) + 1, maj: new Date().toISOString() }).eq("id", app.id);
+          await admin.from("saas_apps").update({ spec: v.spec, ...(atelier.masque ? { publie: null } : {}), version: (app.version ?? 1) + 1, maj: new Date().toISOString() }).eq("id", app.id);
           // Rendu : les modifications du mois comptées et les crédits payés pour cette demande
           const depuis = String(atelier.debut ?? avant.mesure?.atelier_debut ?? new Date().toISOString());
           const depuisLarge = new Date(new Date(depuis).getTime() - 10 * 60e3).toISOString();
@@ -1264,7 +1268,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
           await log(ws.id, "app_reglage", `Robot de l'atelier : modification annulée (${casses.length} écran(s) cassé(s)), version ${atelier.version_avant} remise`);
           retour = true;
         }
-      } else noter(`Modification testée : les ${resultats.length} écrans fonctionnent${restants.length ? ` (sauf ${restants.length} déjà en souci avant)` : ""}. Elle reste en ligne.`, "ok");
+      } else { if (atelier.masque) await admin.from("saas_apps").update({ publie: null, publie_at: new Date().toISOString() }).eq("id", app.id); noter(`Modification testée : les ${resultats.length} écrans fonctionnent${restants.length ? ` (sauf ${restants.length} déjà en souci avant)` : ""}. Elle reste en ligne.`, "ok"); }
     }
     if (fini && !atelier) {
       const equipe = restants.filter(parEquipe), membre = restants.filter((r: any) => !parEquipe(r));
@@ -1300,7 +1304,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
       } catch (e) { console.error("mail fin de vérification", e); }
     }
     const mobile = Array.isArray(b.mobile) && b.version != null ? b.mobile.filter((r: any) => ids.has(r?.id)).map((r: any) => ({ id: String(r.id), ok: r.ok === true, erreur: String(r.erreur ?? "").slice(0,700) })) : null;
-    const verif = { ...avant, version: app.version, ...(mobile ? { mobile, mobile_version: app.version } : {}), at: new Date().toISOString(), resultats, essais, dernieres, passages, journal: journal.slice(-40), mesure, ...(atelier ? { atelier: null, dernier_atelier: { ...atelier, annule: retour, at: new Date().toISOString() } } : {}),
+    const verif = { ...avant, version: app.version, ...(mobile ? { mobile, mobile_version: app.version } : {}), at: new Date().toISOString(), resultats, essais, dernieres, passages, journal: journal.slice(-40), mesure, ...(atelier ? { atelier: null, dernier_atelier: { ...atelier, annule: retour, ...(retour ? { casse: restants.map((r: any) => titre(r.id)).slice(0, 4) } : {}), at: new Date().toISOString() } } : {}),
       // Version remise : ses écrans en souci sont ceux d'avant la modification, pas ceux que la modification avait cassés
       ...(retour ? { reste_force: atelier.reste_avant ?? [] } : {}),
       en_reparation: [...enRep, ...aReparer.map((r: any) => r.id), ...(reparerPage ? ["__page"] : [])], repare: aReparer.map((r: any) => r.id),
