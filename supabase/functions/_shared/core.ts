@@ -4,7 +4,7 @@ import { HttpError } from "./http.ts";
 import { regimeV1, autoriseRouteV1 } from "./bingoo-v1-access.mjs";
 // @ts-ignore module JS partagé (testé dans tests/plafond-ia.mjs)
 import { enveloppeApps } from "./quota-ia.mjs";
-import { decisionPlafond, dejaAlerte, lirePlafond, MSG_PLAFOND_IA } from "./plafond-ia.mjs";
+import { compteBloque, decisionPlafond, dejaAlerte, lirePlafond, MSG_PLAFOND_IA } from "./plafond-ia.mjs";
 import { aiCtx, setAi } from "./ai-ctx.ts";
 // @ts-ignore module JS partagé
 import { ouvrirCaisse, PLAFOND_PROJET } from "./caisse-projet.mjs";
@@ -516,8 +516,8 @@ async function noterCreditVide() {
     soldeCache = { at: Date.now(), restant: 0 };
     if (dejaAlerte(data?.value, maintenant)) return;
     await admin.from("app_secrets").upsert({ name: "ia_alerte_vide", value: maintenant });
-    await admin.from("admin_alertes").insert({ texte: "Crédit Anthropic épuisé : IA en pause jusqu'à la recharge" }).then(() => null, () => null);
-    await alerteJean("Bingoo! : crédit IA épuisé, IA en pause", "Anthropic refuse les demandes : le crédit du compte est à zéro. Les constructions en cours sont en pause, sans perte. Recharge sur console.anthropic.com (Billing) : Bingoo! réessaie toutes les 30 minutes et reprend tout seul.");
+    await admin.from("admin_alertes").insert({ texte: "Anthropic refuse de facturer (crédit épuisé ou limite mensuelle atteinte) : IA et ventes en pause" }).then(() => null, () => null);
+    await alerteJean("Bingoo! : crédit IA épuisé, IA en pause", "Anthropic refuse les demandes : le crédit du compte est à zéro (carte refusée ?) ou la limite de dépenses mensuelle fixée dans la Console est atteinte. Les ventes sont fermées et les constructions en cours sont en pause, sans perte. Recharge ou relève la limite sur platform.claude.com (Facturation, Limites de dépenses) : Bingoo! réessaie chaque heure et reprend tout seul.");
   } catch (_) { /* une alerte ratée ne doit rien casser */ }
 }
 /** L'IA répond : la recharge est passée, le marqueur « épuisé » est levé (sinon les tâches de fond restaient bloquées). */
@@ -525,6 +525,15 @@ async function finCreditVide() {
   if (soldeCache.restant !== 0) return;
   await admin.from("app_secrets").delete().eq("name", "ia_credit_epuise_at").then(() => null, () => null);
   soldeCache = { at: 0, restant: null };
+}
+/** Chaque heure, tant que le compte est bloqué : un appel d'un jeton (moins de 0,0001 €) dit s'il répond de nouveau. Sans lui, les ventes resteraient fermées après une recharge si personne n'utilise l'IA. */
+export async function essaiReprise(): Promise<boolean | null> {
+  const { data } = await admin.from("app_secrets").select("value").eq("name", "ia_credit_epuise_at").maybeSingle(), cle = env("ANTHROPIC_API_KEY");
+  if (!data?.value || !cle) return null;
+  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(15000), headers: { "x-api-key": cle, "anthropic-version": "2023-06-01", "content-type": "application/json" }, body: JSON.stringify({ model: FAST_MODEL(), max_tokens: 1, messages: [{ role: "user", content: "ok" }] }) }).catch(() => null);
+  if (!r?.ok) return false;
+  await admin.from("app_secrets").delete().in("name", ["ia_credit_epuise_at", "ia_panne_at"]); soldeCache = { at: 0, restant: null }; panneCache = { at: 0, val: false };
+  return true;
 }
 async function gardeCredit(live: boolean) {
   if (Date.now() - soldeCache.at > 30000) soldeCache = { at: Date.now(), restant: (await iaSolde().catch(() => null))?.restant ?? null };
@@ -849,8 +858,8 @@ export async function ask(prompt: string, opts: AskOpts = {}): Promise<string> {
   if (r.ok) await finCreditVide();
   if (!r.ok) {
     const msg = r.data?.error?.message ?? `erreur ${r.status}`;
-    if (/credit balance/i.test(msg) || r.status === 401 || r.status === 402 || r.status === 429 || r.status >= 500 || /overloaded|x-api-key|authentication/i.test(msg)) await noterPanne(true);
-    if (/credit balance/i.test(msg)) {
+    if (compteBloque(msg) || r.status === 401 || r.status === 402 || r.status === 429 || r.status >= 500 || /overloaded|x-api-key|authentication/i.test(msg)) await noterPanne(true);
+    if (compteBloque(msg)) {
       await noterCreditVide();
       throw new HttpError(503, MSG_PAUSE_IA); // Jean est prévenu par e-mail
     }
@@ -884,10 +893,10 @@ export async function iaMessages(body: Record<string, any>, echeance = 0): Promi
   if (!r.ok && r.status === 400 && /thinking/i.test(r.data?.error?.message ?? "")) { delete (corps as Record<string, unknown>).thinking; r = await appel(corps, key); }
   if (!r.ok) {
     const msg = r.data?.error?.message ?? `erreur ${r.status}`;
-    if (/credit balance/i.test(msg) || r.status === 401 || r.status >= 500 || /overloaded/i.test(msg)) await noterPanne(true);
-    if (/credit balance/i.test(msg)) await noterCreditVide();
+    if (compteBloque(msg) || r.status === 401 || r.status >= 500 || /overloaded/i.test(msg)) await noterPanne(true);
+    if (compteBloque(msg)) await noterCreditVide();
     // Demande refusée telle quelle (400) : réessayer à l'identique ne sert à rien, ce n'est pas une panne passagère
-    throw new HttpError(/credit balance|overloaded/i.test(msg) || r.status >= 500 ? 503 : r.status === 400 ? 422 : 502, "IA : " + msg);
+    throw new HttpError(compteBloque(msg) || /overloaded/i.test(msg) || r.status >= 500 ? 503 : r.status === 400 ? 422 : 502, "IA : " + msg);
   }
   if (panneCache.val) await noterPanne(false);
   await finCreditVide();

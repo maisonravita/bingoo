@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { decisionPlafond, dejaAlerte, estPauseIA, lirePlafond, MSG_PLAFOND_IA } from "../supabase/functions/_shared/plafond-ia.mjs";
+import { compteBloque, decisionPlafond, dejaAlerte, estPauseIA, lirePlafond, MSG_PLAFOND_IA } from "../supabase/functions/_shared/plafond-ia.mjs";
 
 assert.equal(lirePlafond("5"), 5); assert.equal(lirePlafond("7,5"), 7.5); assert.equal(lirePlafond("0"), 0);
 for (const v of [null, undefined, "", " ", "abc", "-3"]) assert.equal(lirePlafond(v), 5, String(v));
@@ -17,6 +17,10 @@ assert.equal(decisionPlafond({ depense: NaN, plafond: 5, live: true }).bloque, t
 assert.equal(dejaAlerte("2026-12-21T23:59:00Z", "2026-12-22T00:01:00Z"), false);
 assert.equal(dejaAlerte("2026-12-22T00:01:00Z", "2026-12-22T18:00:00Z"), true);
 assert.ok(estPauseIA(MSG_PLAFOND_IA)); assert.ok(estPauseIA("IA : Your credit balance is too low")); assert.ok(!estPauseIA("Conception pas assez fidèle"));
+
+// Limite de dépenses fixée dans la Console Anthropic : une pause et des ventes fermées, pas un échec du projet
+for (const m of ["Your credit balance is too low to access the API", "You have reached your specified API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.", "You have reached your specified workspace API usage limits.", "You have reached your API usage limits: your organization has crossed its monthly API usage threshold"]) assert.ok(compteBloque(m) && estPauseIA("IA : " + m), m);
+for (const m of ["This request would exceed your organization's rate limit", "Overloaded", "messages: text content blocks must be non-empty", null]) assert.ok(!compteBloque(m), String(m));
 
 // Rien ne passe à côté : la garde globale est la première chose que fait aiGuard, avant toute sortie anticipée (Build, UGC…),
 // et chaque appel payant hors Anthropic la passe aussi

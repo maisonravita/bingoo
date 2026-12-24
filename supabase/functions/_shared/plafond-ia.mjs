@@ -25,4 +25,6 @@ export const dejaAlerte = (envoyeeLe, maintenant) => !!envoyeeLe && String(envoy
 
 /** Une pause de l'IA (plafond du jour, crédit vide, IA coupée) : on attend, ce n'est pas un échec du projet. */
 export const MSG_PLAFOND_IA = "Pause de sécurité : le budget IA du jour de Bingoo! est atteint. Ton projet est conservé et reprend tout seul après minuit (heure UTC).";
-export const estPauseIA = (msg) => /pause de sécurité|est en pause quelques instants|credit balance|crédit ou le quota IA|insufficient credit|insufficient_quota|billing|authentication|x-api-key|ANTHROPIC_API_KEY manquante|Plafonds IA indisponibles/i.test(String(msg ?? ""));
+/** Anthropic refuse parce que le compte ne peut plus payer : solde vide, limite de dépenses fixée dans la Console (400), ou plafond du palier (429). */
+export const compteBloque = (msg) => /credit balance|reached your (?:specified )?(?:workspace )?API usage limits|enforced_spend_limit/i.test(String(msg ?? ""));
+export const estPauseIA = (msg) => compteBloque(msg) || /pause de sécurité|est en pause quelques instants|credit balance|crédit ou le quota IA|insufficient credit|insufficient_quota|billing|authentication|x-api-key|ANTHROPIC_API_KEY manquante|Plafonds IA indisponibles/i.test(String(msg ?? ""));

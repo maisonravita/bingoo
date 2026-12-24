@@ -1,3 +1,5 @@
+// @ts-ignore module JS partagé (testé dans tests/plafond-ia.mjs)
+import { compteBloque } from "./plafond-ia.mjs";
 import { commercialFlow } from "./mingoo-commercial.ts";
 import { salesReply } from "./mingoo-sales.ts";
 import { readOpportunities } from "./mingoo-opportunities.ts";
@@ -244,7 +246,7 @@ async function claude(body: Record<string, unknown>) {
   if (!r.ok && [503,529].includes(r.status)) throw new ProviderBusy();
   if (!r.ok) {
     const msg = data?.error?.message ?? `erreur ${r.status}`;
-    if (/credit balance/i.test(msg)) throw new HttpError(402, "Service momentanément indisponible, réessaie plus tard");
+    if (compteBloque(msg)) throw new HttpError(402, "Service momentanément indisponible, réessaie plus tard");
     throw new HttpError(502, "Service indisponible : " + msg);
   }
   return data;
