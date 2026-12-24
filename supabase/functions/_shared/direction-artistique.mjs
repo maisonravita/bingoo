@@ -69,7 +69,7 @@ export function appliquer(spec, { direction: d, couleur, recents = [] }) {
   // Le fond et l'encre prennent un soupçon de la couleur propre au SaaS : la page entière lui appartient, pas seulement ses boutons
   const couleurs = { ...palette(teinte, melange(d.fond, teinte, compo.teinte === "bain" ? 0.05 : 0.015), melange(d.encre, teinte, 0.12)), seconde: lisible(d.seconde ?? seconde(teinte, spec.nom)) };
   return { ...spec, couleur: couleurs.primary, style: d.style, forme: { vif: "carre", net: "carre", doux: "arrondi", rond: "pilule" }[compo.rayon], fond: "gris", direction: { id: d.id, nom: d.nom }, cadre: compo.cadre, compo, signe: signe(d.id, spec.nom),
-    design: { mode: "light", couleurs, polices: paireDe(d.id, spec.nom) },
+    design: { mode: "light", couleurs, polices: paireDe(d.id, spec.nom, recents) },
     ...(spec.page?.sections?.length ? { page: { ...spec.page, sections: spec.page.sections.map((s, i) => i === 0 ? { ...s, variante: d.hero } : s) } } : {}) };
 }
 

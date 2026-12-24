@@ -76,8 +76,17 @@ const CSS_FINITION = "@layer base{:root *,:root ::before,:root ::after{border-co
 /** Finition propre aux SaaS qui ont une direction artistique : titres, tableaux et page de vente (les anciens gardent leur rendu) */
 /** Direction artistique par geste (art.mjs) : couleurs qui ont un rôle, titres qui ont une voix, surfaces neutres. Les SaaS d'avant n'ont pas de spec.art. */
 function cssArt(spec) {
-  const a = spec?.art, c = spec?.design?.couleurs; if (!a || !c) return ""; const { poids: w, serre: k, ligne: l } = a.titre;
-  return `:root{--v:${a.vive};--ov:${c.foreground}}
+  const a = spec?.art, c = spec?.design?.couleurs; if (!a || !c) return ""; const { poids: w, serre: k, ligne: l } = a.titre, m = a.mot;
+  // Image de marque (motif.mjs) : couleurs du motif, enseigne, poses. Absente des SaaS livrés avant : rien ne change pour eux.
+  const image = !a.motif ? "" : `.mk{display:block;width:100%;height:100%}.mk-c{fill:var(--c)}.mk-v{fill:var(--v)}.mk-e{fill:var(--ds-fg)}.mk-w{fill:#fff}.mk-p{fill:color-mix(in srgb,var(--v) 42%,#fff)}.mk-s{fill:color-mix(in srgb,var(--c) 78%,#000)}
+.mot{font-family:var(--fh);font-weight:${Math.max(w, 600)};text-transform:${m.casse};letter-spacing:${m.serre}em;font-size:${m.taille}em;line-height:1.05}
+.mot-geant{font-family:var(--fh);font-weight:${w};text-transform:${m.casse};letter-spacing:${Math.min(m.serre, 0.02)}em;line-height:.86;white-space:nowrap}
+.pose-eventail .o-scene-3 .o-place-1,.pose-eventail .o-scene-2 .o-place-1{grid-area:1/3/2/11;z-index:3;margin:3.2rem 0 0}.pose-eventail .o-place-2{grid-area:1/1/2/7;margin:0;transform:rotate(-7deg);transform-origin:bottom center;z-index:1}.pose-eventail .o-place-3{grid-area:1/7/2/13;margin:0;transform:rotate(7deg);transform-origin:bottom center;z-index:2}
+.pose-rang .o-scene{align-items:end;gap:1rem}.pose-rang .o-scene-3 .o-place-1{grid-area:1/1/2/6}.pose-rang .o-scene-3 .o-place-2{grid-area:1/6/2/10;margin:0}.pose-rang .o-scene-3 .o-place-3{grid-area:1/10/2/13;margin:0}.pose-rang .o-scene-2 .o-place-1{grid-area:1/1/2/8}.pose-rang .o-scene-2 .o-place-2{grid-area:1/8/2/13;margin:0}
+@media (max-width:1100px){.pose-rang .o-scene-3 .o-place-1{grid-area:1/1/2/8}.pose-rang .o-scene-3 .o-place-2{grid-area:1/8/2/13}.pose-rang .o-scene-3 .o-place-3{display:none}}
+@media (max-width:640px){.pose-eventail .o-place{transform:none!important}}
+`;
+  return image + `:root{--v:${a.vive};--ov:${c.foreground}}
 .art .o-titre,.sp.art .o-titre,.o-objet .o-titre{font-family:var(--fh);font-weight:${w};letter-spacing:${k * 0.7}em;line-height:${Math.max(1.02, l + 0.06)}}
 .sp.art :is(.sp-h1,.sp-h2,.sp-enonce,.sp-h1-affiche){font-weight:${w};letter-spacing:${k}em!important}.sp.art .sp-h1{line-height:${l}}.sp.art .sp-h2{line-height:${l + 0.05}}.sp.art .sp-h3{font-weight:${w};letter-spacing:${k * 0.6}em}
 .sp.art .sp-h1-art{font-size:clamp(2.65rem,1.1rem + 5.6vw,5.6rem)}.sp.art .sp-h1-large{font-size:clamp(2.8rem,1rem + 7.4vw,7.2rem)}
@@ -227,7 +236,7 @@ function cssTaste(spec) {
 .gab-taste [class*="divide-slate-1"] > *{border-color:var(--t-line)}
 .gab-taste .rounded-2xl[class*="border-slate-200"]{border-color:var(--t-line)}`;
 }
-const policeUrl = (st) => "https://fonts.googleapis.com/css2?" + [...new Set([st.police, st.titres])].map((p) => "family=" + p.replace(/ /g, "+") + (p === "Fraunces" ? ":opsz,wght@9..144,500;9..144,700" : p === "Playfair Display" || p === "Bebas Neue" || p === "DM Serif Display" ? (p === "Playfair Display" ? ":wght@500;700;800" : "") : ":wght@400;500;600;700;800")).join("&") + "&display=swap";
+const policeUrl = (st) => "https://fonts.googleapis.com/css2?" + [...new Set([st.police, st.titres])].map((p) => "family=" + p.replace(/ /g, "+") + (p === "Fraunces" ? ":opsz,wght@9..144,500;9..144,700" : p === "Playfair Display" || p === "Bebas Neue" || p === "DM Serif Display" || p === "Young Serif" || p === "Gloock" ? (p === "Playfair Display" ? ":wght@500;700;800" : "") : ":wght@400;500;600;700;800")).join("&") + "&display=swap";
 
 /** Couleur de marque lisible : texte blanc dessus (boutons) et texte dessus du blanc (liens) à 4,5:1 au moins. Une couleur trop
  * claire est assombrie juste ce qu'il faut, en gardant sa teinte ; une couleur déjà lisible ne change pas. */
@@ -937,6 +946,10 @@ const Logo = ({ taille = "w-8 h-8", clair = false }) => COUCHES
   ? html\`<img src=\${S.logo} alt=\${S.nom} class=\${cls(taille, "rounded-xl object-contain", clair ? "bg-white p-0.5" : "")}/>\`
   : S.signe ? html\`<span aria-hidden="true" class=\${cls(taille, "inline-block shrink-0", clair ? "text-white" : "text-[var(--c)]")} style=\${"background:currentColor;-webkit-mask:" + SIGNE + ";mask:" + SIGNE}></span>\`
   : html\`<span class=\${cls(taille, "rounded-xl grid place-items-center font-bold", clair ? "bg-white text-[var(--c)]" : "bg-[var(--c)] text-white", S.embleme && { carre: "!rounded-md", pilule: "!rounded-full" }[S.forme])}>\${S.embleme ? html\`<\${Icone} nom=\${S.embleme} class="h-[58%] w-[58%]"/>\` : (S.nom ?? "S")[0]}</span>\`;
+// Image de marque : le motif est contrôlé (formes et classes connues seulement) avant d'être posé dans la page
+const MOTIF = S.art && typeof S.art.motif === "string" && S.art.motif.length < 40000 && /^(?:<(?:path|rect|circle|g)(?: (?:d|x|y|cx|cy|r|rx|width|height|transform|class)="[\\w\\s.,()-]*")*\\/?>|<\\/g>)+$/.test(S.art.motif) ? S.art.motif : null;
+const Motif = ({ c = "" }) => MOTIF ? h("svg", { class: "mk " + c, viewBox: "0 0 1200 800", preserveAspectRatio: "xMidYMid slice", "aria-hidden": "true", dangerouslySetInnerHTML: { __html: MOTIF } }) : null;
+const Mot = ({ c = "" }) => html\`<span class=\${cls(MOTIF ? "mot" : "", c)}>\${S.nom}</span>\`;
 // Icône d'une fonctionnalité, devinée d'après ses mots
 const ICONE_MOTS = [["agenda", "planning|agenda|rendez|réserv|calend|créneau|séance"], ["graphique", "tableau de bord|statist|chiffre|analy|rapport|suivi"], ["contacts", "client|équipe|membre|contact|patient|élève|candidat"], ["mail", "e-mail|mail|relance|newsletter|notif"], ["fichier", "facture|devis|pdf|document|contrat|attestation"], ["panier", "paiement|vente|commande|boutique|encaiss|stripe"], ["message", "message|chat|avis|commentaire|support|réponse|assistant|question|conversation|échange|discussion"], ["reglages", "limite|règle|paramètr|contrôle|effac|supprim|confidenti|sécur|privé|accès|droit|légal"], ["horloge", "temps|heure|récurr|automati|rappel"], ["etoile", "avis|note|qualité|premium"], ["carte", "lien|page|site|en ligne|partag"], ["tag", "prix|tarif|prestation|catalogue|produit"]];
 const iconeDe = (t, t2) => { const x = String(t ?? "").toLowerCase(); const r = (ICONE_MOTS.find(([, m]) => m.split("|").some((w) => x.includes(w))) ?? ["liste"])[0]; return r === "liste" && t2 ? iconeDe(t2) : r; };
@@ -2224,7 +2237,7 @@ function Appli({ user, etat, onLogout, tour, onFinTour }) {
   // En haut : bandeau (accueil d'un salon), console (barre dense d'un outil de pilotage), couverture (façade de couleur qui porte le titre)
   const Haut = () => { const fonce = CADRE !== "bandeau"; return html\`<header class=\${cls("cadre-haut relative z-30", CADRE === "console" && "sticky top-0")} style=\${CADRE === "console" ? "background:var(--ds-fg);color:#fff" : CADRE === "couverture" ? "background:var(--c);color:#fff" : "background:color-mix(in srgb,var(--c) 9%,var(--ds-bg));color:var(--ds-fg)"}>
     <div class=\${cls("mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-6 px-4 sm:px-8", CADRE === "console" ? "min-h-[56px]" : "pt-3 " + (CADRE === "bandeau" ? "pb-0" : "pb-2"))}>
-      <div class=\${cls("fh flex shrink-0 items-center gap-2.5 font-bold", CADRE === "bandeau" ? "text-xl" : "text-base")}><\${Logo} clair=\${fonce} taille=\${CADRE === "bandeau" ? "w-10 h-10" : "w-8 h-8"}/>\${S.nom}</div>
+      <div class=\${cls("fh flex shrink-0 items-center gap-2.5 font-bold", CADRE === "bandeau" ? "text-xl" : "text-base")}><\${Logo} clair=\${fonce} taille=\${CADRE === "bandeau" ? "w-10 h-10" : "w-8 h-8"}/><\${Mot}/></div>
       <nav class=\${cls("hidden min-w-0 items-stretch gap-1 lg:flex", CADRE === "bandeau" ? "order-last mt-3 basis-full" : "flex-1")}>\${PRIVES.map((e) => { const ici = e.id === E?.id; return html\`<button onClick=\${() => nav(e.id)} aria-current=\${ici ? "page" : null} class=\${cls("shrink-0 whitespace-nowrap px-3.5 text-sm font-medium", CADRE === "console" ? "min-h-[56px] border-b-[3px] " + (ici ? "border-white text-white" : "border-transparent text-white/75 hover:text-white") : CADRE === "couverture" ? "min-h-[40px] rounded-full " + (ici ? "bg-white text-[var(--c)]" : "text-white hover:bg-white/15") : "min-h-[46px] rounded-t-2xl px-5 " + (ici ? "bg-[var(--ds-bg)] font-semibold" : "hover:bg-white/60"))}>\${e.titre}</button>\`; })}</nav>
       <div class="ml-auto flex items-center gap-2 py-1.5"><\${Plus} class=\${cls("rounded-full px-3", fonce ? "text-white hover:bg-white/15" : "hover:bg-white/60")}/><\${Moi} clair=\${fonce}/></div>
     </div></header>\`; };
@@ -2233,7 +2246,7 @@ function Appli({ user, etat, onLogout, tour, onFinTour }) {
     \${CADRE && etat.exemples > 0 && !B.verif && !B.capture && EN_HAUT && html\`<\${BandeauExemples} n=\${etat.exemples}/>\`}
     \${EN_HAUT ? html\`<\${Haut}/>\` : DISPO === "rail" ? html\`<\${Rail}/>\` : DISPO !== "barre" && html\`<\${Entete}/>\`}
     <aside class=\${cls("w-60 shrink-0 p-4 flex-col gap-6", DISPO === "barre" && "lg:flex lg:sticky lg:top-0 lg:h-screen", MENU_FONCE ? "menu-fonce" : "", GAB_TASTE ? "u-aside border-r border-slate-200" : STY.menu === "sombre" ? "bg-slate-900 text-slate-200" : STY.menu === "couleur" ? "bg-[var(--c)] text-white" : STY.menu === "teinte" ? "border-r border-slate-200" : "bg-white border-r border-slate-200", menu ? "flex fixed inset-y-0 left-0 z-40 overflow-y-auto" : "hidden")} style=\${S.direction?.id && STY.menu === "sombre" ? "background:var(--ds-fg);color:var(--ds-bg)" : !GAB_TASTE && STY.menu === "teinte" ? "background:" + (S.direction?.id ? "var(--ds-bg)" : "color-mix(in srgb,var(--c) 6%,white)") : ""}>
-      <div class="fh flex items-center gap-2 font-bold"><\${Logo} clair=\${MENU_FONCE}/>\${S.nom}</div>
+      <div class="fh flex items-center gap-2 font-bold"><\${Logo} clair=\${MENU_FONCE}/><\${Mot}/></div>
       <\${Nav}/>
       <\${Partage}/>
       <\${Agenda}/>

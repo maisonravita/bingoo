@@ -74,17 +74,18 @@ const versHex = ([h, s, l]) => { const f = (n) => { const k = (n + h / 30) % 12,
 export function nuancer(couleur, nom) { const g = graine("teinte|" + nom), [h, s, l] = hsl(couleur); const t = (h + (g % 9 - 4) * 1.5 + 360) % 360; return versHex([t > 34 && t < 80 ? 26 : t, /* assombri pour le texte blanc, un jaune vire à la moutarde */ Math.max(0.2, Math.min(0.92, s + ((g >>> 5) % 3 - 1) * 0.07)), l]); }
 /** Seconde couleur (axe « duo ») : assez loin pour se voir, assez sombre pour porter du texte blanc après passage dans lisible(). */
 export function seconde(couleur, nom) { const g = graine("duo|" + nom), [h, s] = hsl(couleur); return versHex([(h + [32, 150, 180, 210, 328][g % 5]) % 360, Math.max(0.35, Math.min(0.7, s)), 0.34]); }
-/** Associations de caractères par univers : trois au lieu d'une. [titres, texte] */
+/** Associations de caractères par univers : six. [titres, texte] */
 export const PAIRES = {
-  atelier: [["Archivo", "Archivo"], ["Work Sans", "Work Sans"], ["Barlow Condensed", "Barlow"]], salon: [["Fraunces", "DM Sans"], ["Playfair Display", "Figtree"], ["Outfit", "DM Sans"]],
-  cabinet: [["Playfair Display", "Source Sans 3"], ["Newsreader", "Public Sans"], ["Source Sans 3", "Source Sans 3"]], clinique: [["Figtree", "Figtree"], ["Nunito", "Nunito"], ["Plus Jakarta Sans", "Plus Jakarta Sans"]],
-  terroir: [["DM Serif Display", "DM Sans"], ["Fraunces", "Work Sans"], ["Bricolage Grotesque", "DM Sans"]], studio: [["Bricolage Grotesque", "Public Sans"], ["Space Grotesk", "DM Sans"], ["Outfit", "Outfit"]],
-  campus: [["Lexend", "Lexend"], ["Nunito", "Nunito"], ["Bricolage Grotesque", "Figtree"]], club: [["Barlow Condensed", "Barlow"], ["Archivo", "Archivo"], ["Space Grotesk", "Work Sans"]],
-  pilotage: [["Manrope", "Manrope"], ["Plus Jakarta Sans", "Plus Jakarta Sans"], ["Figtree", "Inter"]], logis: [["Outfit", "Outfit"], ["Work Sans", "Work Sans"], ["Fraunces", "Public Sans"]],
-  compagnon: [["Bricolage Grotesque", "Nunito"], ["Nunito", "Nunito"], ["Outfit", "Figtree"]],
-  signal: [["Space Grotesk", "Inter"], ["Archivo", "Inter"], ["Manrope", "Inter"]], carnet: [["Newsreader", "Source Sans 3"], ["Fraunces", "Source Sans 3"], ["Playfair Display", "Work Sans"]],
+  atelier: [["Archivo", "Archivo"], ["Work Sans", "Work Sans"], ["Barlow Condensed", "Barlow"], ["Zilla Slab", "Work Sans"], ["Red Hat Display", "Work Sans"], ["Familjen Grotesk", "Work Sans"]], salon: [["Fraunces", "DM Sans"], ["Playfair Display", "Figtree"], ["Outfit", "DM Sans"], ["Bodoni Moda", "Figtree"], ["Lora", "DM Sans"], ["Syne", "DM Sans"]],
+  cabinet: [["Playfair Display", "Source Sans 3"], ["Newsreader", "Public Sans"], ["Source Sans 3", "Source Sans 3"], ["Bodoni Moda", "Public Sans"], ["Literata", "Source Sans 3"], ["Instrument Sans", "Instrument Sans"]], clinique: [["Figtree", "Figtree"], ["Nunito", "Nunito"], ["Plus Jakarta Sans", "Plus Jakarta Sans"], ["Onest", "Onest"], ["Hanken Grotesk", "Hanken Grotesk"], ["Lora", "Figtree"]],
+  terroir: [["DM Serif Display", "DM Sans"], ["Fraunces", "Work Sans"], ["Bricolage Grotesque", "DM Sans"], ["Young Serif", "Work Sans"], ["Gloock", "DM Sans"], ["Bitter", "DM Sans"]], studio: [["Bricolage Grotesque", "Public Sans"], ["Space Grotesk", "DM Sans"], ["Outfit", "Outfit"], ["Syne", "DM Sans"], ["Unbounded", "Figtree"], ["Epilogue", "Public Sans"]],
+  campus: [["Lexend", "Lexend"], ["Nunito", "Nunito"], ["Bricolage Grotesque", "Figtree"], ["Gabarito", "Figtree"], ["Sora", "Figtree"], ["Bitter", "Nunito"]], club: [["Barlow Condensed", "Barlow"], ["Archivo", "Archivo"], ["Space Grotesk", "Work Sans"], ["Unbounded", "Work Sans"], ["Red Hat Display", "Barlow"], ["Epilogue", "Barlow"]],
+  pilotage: [["Manrope", "Manrope"], ["Plus Jakarta Sans", "Plus Jakarta Sans"], ["Figtree", "Inter"], ["Sora", "Inter"], ["Schibsted Grotesk", "Schibsted Grotesk"], ["Hanken Grotesk", "Hanken Grotesk"]], logis: [["Outfit", "Outfit"], ["Work Sans", "Work Sans"], ["Fraunces", "Public Sans"], ["Bitter", "Public Sans"], ["Familjen Grotesk", "Work Sans"], ["Literata", "Outfit"]],
+  compagnon: [["Bricolage Grotesque", "Nunito"], ["Nunito", "Nunito"], ["Outfit", "Figtree"], ["Gabarito", "Nunito"], ["Young Serif", "Nunito"], ["Onest", "Nunito"]],
+  signal: [["Space Grotesk", "Inter"], ["Archivo", "Inter"], ["Manrope", "Inter"], ["Schibsted Grotesk", "Inter"], ["Instrument Sans", "Inter"], ["Epilogue", "Inter"]], carnet: [["Newsreader", "Source Sans 3"], ["Fraunces", "Source Sans 3"], ["Playfair Display", "Work Sans"], ["Literata", "Source Sans 3"], ["Young Serif", "Source Sans 3"], ["Lora", "Work Sans"]],
 };
-export const paireDe = (univers, nom) => { const l = PAIRES[univers] ?? PAIRES.pilotage, [titres, texte] = l[graine("police|" + nom) % l.length]; return { titres, texte }; };
+/** recents : les polices des derniers SaaS livrés ; à choix égal, un titre pas encore servi passe devant. */
+export const paireDe = (univers, nom, recents = []) => { const l = PAIRES[univers] ?? PAIRES.pilotage, g = graine("police|" + nom), pris = recents.slice(0, 6).map((r) => r?.police).filter(Boolean), [titres, texte] = l.map((x, i) => ({ x, n: pris.filter((p) => p === x[0]).length, r: (i + g) % l.length })).sort((a, b) => a.n - b.n || a.r - b.r)[0].x; return { titres, texte }; };
 
 /** Calcul d'un simulateur (page de vente) : nombres, + - * / et parenthèses, sur les seules valeurs saisies par le visiteur. Rend null si la formule est douteuse. */
 export function calculer(formule, v) {

@@ -128,7 +128,7 @@ const SYSTEME = [{ type: "text", text: "Tu es l'équipe produit de Bingoo : tu �
 /** Étape 1 : direction artistique et structure, en parallèle ; le serveur crée ensuite le SaaS à partir de la conception validée. */
 async function fondations(job: any, wsId: string, c: any, nom: string, domaine: string | null, echeance: number) {
   const metier = [c.concept, c.clientele, c.qui_paie, ...(c.fonctions_cles ?? [])].join(" ");
-  const { data: derniers } = await admin.from("saas_apps").select("id:spec->direction->>id, couleur:spec->>couleur, compo:spec->compo, art:spec->art").not("spec->direction", "is", null).order("at", { ascending: false }).limit(12);
+  const { data: derniers } = await admin.from("saas_apps").select("id:spec->direction->>id, couleur:spec->>couleur, compo:spec->compo, art:spec->art, police:spec->design->polices->>titres").not("spec->direction", "is", null).order("at", { ascending: false }).limit(12);
   const recents = (derniers ?? []) as { id: string; couleur: string; compo?: unknown }[];
   const univers = candidats(metier, nom, recents), socle = socleDuDomaine(domaine);
   const origine = domaine ? await structureOrigine(domaine).catch(() => null) : null;
