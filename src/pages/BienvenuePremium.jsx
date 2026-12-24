@@ -27,7 +27,7 @@ export default function BienvenuePremium(){
   },[actif,reload,essai]);
   const draft=ws?.profile?.onboarding_v1;
   const projet=!!(draft?.inspiration||draft?.idea)&&!["concurrents","publicites"].includes(draft?.intent);
-  const bureau=()=>nav("/explorer/bureau",{replace:true});
+  const bureau=()=>nav("/explorer/bureau",{replace:true}), construction=()=>nav("/explorer/bureau",{replace:true,state:{module:"build"}});
   return <div className="v7-onboarding v1-onboarding bingoo-night-page v1-premium-welcome">
     <CielNuit/>
     <header className="v1-welcome-logo"><Logo inverse height={48}/></header>
@@ -45,7 +45,7 @@ export default function BienvenuePremium(){
           <div><TrendingUp size={22}/><span><strong>Ton plan d’acquisition sur 30 jours</strong><small>Les actions pour préparer tes premiers clients</small></span></div>
           <div><Video size={22}/><span><strong>3 vidéos UGC de lancement</strong><small>Créées après la construction de ton SaaS</small></span></div>
         </div>
-        <button className="v7-primary v1-welcome-cta" onClick={bureau}>Découvrir mon bureau <ArrowRight size={19}/></button>
+        <button className="v7-primary v1-welcome-cta" onClick={projet?construction:bureau}>{projet?"Voir mon SaaS se construire":"Découvrir mon bureau"} <ArrowRight size={19}/></button>
         <p className="v1-welcome-footer">Ton aventure commence maintenant.</p>
       </section>:<section className="v1-welcome-card v1-welcome-pending" aria-live="polite">
         <div className="v1-welcome-orbit" aria-hidden="true"><div><Loader2 size={37} className={delai?"":"v1-welcome-spinner"}/></div></div>

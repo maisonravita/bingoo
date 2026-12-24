@@ -14,7 +14,7 @@ export default function BureauV1({ workspaceId, onAller, apercu }) {
   }, [workspaceId]);
   useEffect(() => { charger(); }, [charger]);
   // Une étape en cours (analyse, construction) : le bureau se met à jour seul
-  useEffect(() => { if (!etat?.action?.enCours) return; const t = setInterval(() => { if (!document.hidden) charger(); }, 15000); return () => clearInterval(t); }, [etat?.action?.enCours, charger]);
+  useEffect(() => { if (!etat) return; const t = setInterval(() => { if (!document.hidden) charger(); }, etat.action?.enCours ? 15000 : 45000); return () => clearInterval(t); }, [!etat, etat?.action?.enCours, charger]);
 
   if (!etat) return <div className="v1-bureau-project">{erreur ? <p>{erreur}</p> : <p className="v1-bureau-attente"><Loader2 size={18} className="animate-spin"/> Bingoo regarde où en est ton projet…</p>}</div>;
   const a = etat.action;

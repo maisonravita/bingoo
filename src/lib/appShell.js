@@ -236,7 +236,7 @@ function cssTaste(spec) {
 .gab-taste [class*="divide-slate-1"] > *{border-color:var(--t-line)}
 .gab-taste .rounded-2xl[class*="border-slate-200"]{border-color:var(--t-line)}`;
 }
-const policeUrl = (st) => "https://fonts.googleapis.com/css2?" + [...new Set([st.police, st.titres])].map((p) => "family=" + p.replace(/ /g, "+") + (p === "Fraunces" ? ":opsz,wght@9..144,500;9..144,700" : p === "Playfair Display" || p === "Bebas Neue" || p === "DM Serif Display" || p === "Young Serif" || p === "Gloock" ? (p === "Playfair Display" ? ":wght@500;700;800" : "") : ":wght@400;500;600;700;800")).join("&") + "&display=swap";
+export const policeUrl = (st) => "https://fonts.googleapis.com/css2?" + [...new Set([st.police, st.titres])].map((p) => "family=" + p.replace(/ /g, "+") + (p === "Fraunces" ? ":opsz,wght@9..144,500;9..144,700" : p === "Playfair Display" || p === "Bebas Neue" || p === "DM Serif Display" || p === "Young Serif" || p === "Gloock" ? (p === "Playfair Display" ? ":wght@500;700;800" : "") : ":wght@400;500;600;700;800")).join("&") + "&display=swap";
 
 /** Couleur de marque lisible : texte blanc dessus (boutons) et texte dessus du blanc (liens) à 4,5:1 au moins. Une couleur trop
  * claire est assombrie juste ce qu'il faut, en gardant sa teinte ; une couleur déjà lisible ne change pas. */

@@ -14,6 +14,8 @@ import { etatVerif } from "../lib/verifRobot.js";
 import ScoreOpportunite from "./ScoreOpportunite.jsx";
 import ApresMiseEnLigne from "./ApresMiseEnLigne.jsx";
 import ImportZip from "./ImportZip.jsx";
+import Lancement from "./Lancement.jsx";
+import { revelable } from "../lib/constructionDirecte.js";
 
 const fr = (n) => new Intl.NumberFormat("fr-FR").format(n);
 // www : bingoo.fr redirige, et une redirection casse les requêtes POST des IA
@@ -253,17 +255,21 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
   const copierSecours = async () => { const ok = await copier(instructions); setCopieSecours(ok); if (ok) setTimeout(() => setCopieSecours(false), 2500); };
 
   // Construction par Bingoo (Build) : état suivi toutes les 5 s pendant qu'elle tourne
-  const [job, setJob] = useState(null), [busyBuild, setBusyBuild] = useState(false), [erreurBuild, setErreurBuild] = useState("");
+  const [job, setJob] = useState(null), [etude, setEtude] = useState(false), [busyBuild, setBusyBuild] = useState(false), [erreurBuild, setErreurBuild] = useState("");
   const chargerJob = useCallback(async () => {
     if (!workspaceId || !build) return;
     const { data } = await supabase.from("build_v1_jobs").select("id, statut, tours, etape, app_id, erreur, cree, maj, journal").eq("workspace_id", workspaceId).order("cree", { ascending: false }).limit(1).maybeSingle();
     setJob(data ?? null);
+    // Juste après le paiement, aucune construction n'existe encore : l'état réel du lancement dit si Bingoo étudie le projet
+    if (data) return setEtude(false);
+    const { data: w } = await supabase.from("workspaces").select("auto:profile->onboarding_v1->auto").eq("id", workspaceId).maybeSingle();
+    setEtude(!!w?.auto?.demande && ["attente", "analyse"].includes(w.auto.etat));
   }, [workspaceId, build]);
   useEffect(() => { chargerJob(); }, [chargerJob, conception]);
   useEffect(() => {
-    const t = setInterval(() => { if (!document.hidden) { chargerJob(); if (job?.statut === "en_cours") chargerSaas(); } }, job?.statut === "en_cours" ? 5000 : 20000);
+    const t = setInterval(() => { if (!document.hidden) { chargerJob(); if (job?.statut === "en_cours") chargerSaas(); } }, job?.statut === "en_cours" || etude ? 5000 : 20000);
     return () => clearInterval(t);
-  }, [job?.statut, chargerJob, chargerSaas]);
+  }, [job?.statut, etude, chargerJob, chargerSaas]);
   const lancerBingoo = async (correction = null) => {
     setBusyBuild(true); setErreurBuild("");
     try { await fn("v/build-v1", { workspace_id: workspaceId, dossier_id: dossierId, ...(correction ? { correction } : {}) }); await chargerJob(); aller(4); }
@@ -273,6 +279,24 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
   const arreterBingoo = async () => { try { await fn("v/build-v1", { workspace_id: workspaceId, action: "arreter" }); } finally { chargerJob(); } };
   const enCoursBingoo = job?.statut === "en_cours";
   const ecransEcrits = new Set((job?.journal ?? []).filter((x) => x.outil === "ecrire_ecran" && x.ok).map((x) => x.ecran)).size;
+
+  // Plein écran : la construction en direct, puis la révélation, une seule fois par SaaS (rejouable ensuite)
+  const appJob = (saas ?? []).find((x) => x.id === job?.app_id) ?? null, pretAVoir = build && !!appJob && !enCoursBingoo && revelable(appJob);
+  const [scene, setScene] = useState(null);
+  useEffect(() => { if (enCoursBingoo || etude) setScene((s) => s ?? "construction"); }, [enCoursBingoo, etude]);
+  // La conception vient d'être écrite par le lancement automatique : on la relit (lecture seule)
+  useEffect(() => { if (enCoursBingoo && !conception) preparerDossier(); }, [enCoursBingoo]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!pretAVoir) return;
+    // Un SaaS livré depuis longtemps n'est pas « révélé » par surprise à un membre qui le connaît déjà
+    const cle = `bingoo-revele:${appJob.id}`; let vu = Date.now() - Date.parse(job.cree) > 3 * 864e5;
+    try { vu ||= !!localStorage.getItem(cle); localStorage.setItem(cle, "1"); } catch { /* stockage indisponible */ }
+    setScene((s) => vu ? (s === "construction" ? "ferme" : s) : "revelation");
+  }, [pretAVoir, appJob?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Entre la fin de l'écriture et la livraison, le robot essaie le logiciel : on suit de près
+  const essaiEnCours = build && job?.statut === "fini" && !!appJob && !pretAVoir;
+  useEffect(() => { if (!essaiEnCours || !scene) return; const t = setInterval(() => { if (!document.hidden) chargerSaas(); }, 5000); return () => clearInterval(t); }, [essaiEnCours, scene, chargerSaas]);
+  const agir = (id) => { setScene("ferme"); if (id === "videos") return onStudio?.(); if (id === "lien" && !appJob.attente_validation) return void window.open(`https://www.bingoo.fr/#/app/${appJob.slug}`, "_blank", "noopener"); if (id === "encaisser") { aller(4); return ouvrirOnglet(appJob.id, "encaisser"); } aller(id === "plan" ? 5 : 4); };
 
   const aCle = !!adresse || (cles?.length ?? 0) > 0;
   const utilisee = (cles ?? []).some((k) => (k.appels ?? 0) > 0);
@@ -304,6 +328,8 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
   const props = (n) => { const e = etapes[n - 1]; return { n, fait: e.fait, resume: e.resume, ouvert: estOuverte(n), onToggle: () => basculer(n) }; };
 
   return <div className="space-y-3 text-[#10243E]">
+    {(scene === "revelation" || scene === "construction") && (pretAVoir || etude || (scene === "construction" && job && job.statut !== "erreur" && !/incomplet/.test(job.etape ?? ""))) && <Lancement revelation={pretAVoir} job={job} app={appJob} conception={conception} workspaceId={workspaceId} onFermer={() => setScene("ferme")} onAction={agir} onArreter={arreterBingoo}/>}
+    {build && (enCoursBingoo || etude || pretAVoir) && <button type="button" onClick={() => setScene(pretAVoir ? "revelation" : "construction")} className="flex min-h-[52px] w-full items-center justify-between gap-3 rounded-2xl bg-white px-5 py-3 text-left text-[16px] font-bold text-[#1765E8]">{pretAVoir ? "Revoir la présentation de ton SaaS" : "Voir ton SaaS se construire"} <Rocket size={18}/></button>}
     <section className="rounded-2xl bg-[#0E2546] p-5 text-white sm:p-7">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">

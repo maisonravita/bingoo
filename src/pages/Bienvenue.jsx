@@ -1,6 +1,6 @@
 import { lirePreuve } from "../lib/preuve";
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { fn, supabase } from "../lib/supabase";
 import { useWs } from "../lib/ws";
 import { estPayant } from "../lib/formules";
@@ -631,7 +631,7 @@ export function BureauApercuV1(){
   // Offre choisie (mode test) ou abonnement actif : le bureau s'ouvre sur la construction du projet
   const construction=constructionOuverte(draft,planV1(ws))&&!!(draft.inspiration||draft.idea);
   // Mon bureau est le centre : on y arrive toujours, et il dit quelle est LA prochaine action
-  const [moduleId,setModuleId]=useState(null), [cibleBuild,setCibleBuild]=useState(null);
+  const lieu=useLocation(), [moduleId,setModuleId]=useState(()=>lieu.state?.module==="build"&&construction?"build":null), [cibleBuild,setCibleBuild]=useState(null);
   // Téléphone : l'onglet ouvert reste visible dans le menu qui défile
   useEffect(()=>{document.querySelector('.v7-onboarding [aria-current="page"], nav [aria-current="page"]')?.scrollIntoView?.({inline:"center",block:"nearest"});},[moduleId]);
   const allerA=(c)=>{if(!c)return;if(c.module==="offres"){setReprendre("offres");return;}setCibleBuild(c.module==="build"?{...c,t:Date.now()}:null);setModuleId(c.module);};
