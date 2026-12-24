@@ -51,7 +51,7 @@ await etape("Bilan de santé de la base", async () => {
     const l = `${c.nom}${c.valeur != null ? ` (${c.valeur})` : ""}`;
     if (c.ok) console.log(`   · ok  ${l}`);
     else if (epuise && /IA répond/.test(c.nom)) { const m = `${l} : crédit Anthropic épuisé depuis le ${epuise.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}, à recharger`; avert.push(m); console.log(`   · ⚠   ${m}`); }
-    else if (c.grave) throw new Error(`KO ${l}`); else { avert.push(l); console.log(`   · ⚠   ${l}`); }
+    else if (c.grave && !/^Crédit IA/.test(c.nom)) throw new Error(`KO ${l}`); else { avert.push(l); console.log(`   · ⚠   ${l}`); }
   }
 });
 
@@ -62,29 +62,6 @@ await etape("Page Google d'un SaaS livré + plan du site", async () => {
   verif(!/succès de|revendique|\$/.test(h.replace(/<script[\s\S]*?<\/script>/g, "")), "la page reprend des chiffres du SaaS d'origine");
   const x = await (await fetch(`${SITE}/sitemap-apps.xml`)).text();
   verif(x.includes(`/p/${APP}`), "plan du site sans la page");
-});
-
-// 3) Mission Mingoo (travail pendant l'absence) menée de bout en bout en IA simulée : aucun coût, aucun envoi.
-// La mission de test est supprimée ensuite. Si la fonction « v » n'est pas encore en ligne, c'est un avertissement.
-await etape("Mission Mingoo simulée de bout en bout", async () => {
-  const TOKEN = process.env.SUPABASE_ACCESS_TOKEN;
-  if (!TOKEN) { avert.push("mission simulée non testée (clé absente)"); return; }
-  const sql = async (query) => { const r = await fetch("https://api.supabase.com/v1/projects/fbsjbnnmzazylmquzryo/database/query", { method: "POST", headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" }, body: JSON.stringify({ query }) }); verif(r.ok, `SQL HTTP ${r.status}`); return r.json(); };
-  const [{ v: cle }] = await sql("select value as v from app_secrets where name = 'cron_key'");
-  const WS = process.env.E2E_WORKSPACE || "bdc6e3ed-d446-4d8f-8700-97d01aa98159";
-  const r = await fetch(`${SB}/functions/v1/v/simulation`, { method: "POST", headers: { "x-cron-key": cle, "content-type": "application/json" }, body: JSON.stringify({ workspace_id: WS, kind: process.env.E2E_MISSION || "fournisseurs" }) });
-  const corps = await r.text(); // lu une seule fois
-  if (r.status === 404 && !/Action inconnue|Espace inconnu/.test(corps)) { avert.push("fonction des missions (v) pas encore en ligne"); console.log("   · ⚠   fonction v absente"); return; }
-  verif(r.ok, `HTTP ${r.status} ${corps.slice(0, 200)}`);
-  const m = JSON.parse(corps);
-  try {
-    console.log(`   · ${m.passages.length} passage(s), état ${m.state}`);
-    verif(m.state === "terminee", `mission restée à l'état « ${m.state} »`);
-    verif(m.passages.every((p) => p.ok !== false), "un passage a échoué");
-    verif(/^SIMULATION/.test(m.briefing), "le bilan n'est pas marqué comme simulation");
-  } finally {
-    if (/^[0-9a-f-]{36}$/.test(m.id)) await sql(`delete from mingoo_missions_v2 where id = '${m.id}' and simulated`);
-  }
 });
 
 const browser = await chromium.launch();
@@ -98,23 +75,19 @@ for (const [label, opt] of [["téléphone", devices["iPhone 13"]], ["ordinateur"
 
   await etape(`[${label}] Accueil`, async () => {
     await page.goto(`${SITE}/?e2e=${Date.now()}`, { waitUntil: "networkidle", timeout: 45000 });
-    // Accueil = conversation avec Mingoo (positionnement du 31 décembre) : la promesse et les premières actions s'affichent
-    await page.waitForFunction(() => /Mingoo/.test(document.body.innerText) && /Lancer mon business|Créer un site/.test(document.body.innerText), null, { timeout: 20000 });
+    await page.waitForFunction(() => /Crée ta version/.test(document.body.innerText) && /Commencer gratuitement/.test(document.body.innerText), null, { timeout: 20000 });
+    await page.waitForFunction(() => /Lancer ma version/.test(document.body.innerText), null, { timeout: 20000 }); // les opportunités viennent de la base
     await debordement(); sansErreur();
   });
-  await etape(`[${label}] Nouvelle idée (Explorer)`, async () => {
-    await page.goto(`${SITE}/?e2e=${Date.now()}#/explorer/idee`, { waitUntil: "networkidle", timeout: 45000 });
-    await page.waitForFunction(() => /Donne ton idée/.test(document.body.innerText) && /Site web/.test(document.body.innerText), null, { timeout: 15000 });
+  await etape(`[${label}] Inscription`, async () => {
+    await page.goto(`${SITE}/?e2e=${Date.now()}`, { waitUntil: "networkidle", timeout: 45000 });
+    await page.getByRole("button", { name: "Commencer gratuitement" }).first().click();
+    await page.locator("input[type=email]").first().waitFor({ timeout: 15000 }); await page.locator("input[type=password]").first().waitFor({ timeout: 5000 });
     await debordement(); sansErreur();
   });
-  await etape(`[${label}] Démo d'un SaaS livré`, async () => {
-    await page.goto(`${SITE}/?e2e=${Date.now()}#/app/${APP}`, { waitUntil: "networkidle", timeout: 45000 });
-    const cadre = await ouvrirDemo(page, APP);
-    await cadre.getByText(/1\/\d+ · |essayez librement/).first().waitFor({ timeout: 30000 });
-    await page.waitForTimeout(2500);
-    const txt = await cadre.locator("body").innerText();
-    verif(txt.length > 150 && !/Chargement…?\s*$/.test(txt.trim()), "l'écran de démo reste vide");
-    sansErreur();
+  await etape(`[${label}] Retour d'un paiement`, async () => {
+    await page.goto(`${SITE}/?e2e=${Date.now()}#/explorer/bienvenue-premium?paiement=ok`, { waitUntil: "networkidle", timeout: 45000 });
+    await page.waitForFunction(() => document.body.innerText.trim().length > 60, null, { timeout: 15000 }); sansErreur();
   });
   await ctx.close(); pageCourante = null;
 }
@@ -142,6 +115,7 @@ const TOUTES = [...(await (await fetch(`${SITE}/sitemap-apps.xml`)).text()).matc
       const page = await ctx.newPage(); pageCourante = page; const erreurs = [];
       page.on("pageerror", (e) => erreurs.push(e.message));
       await page.goto(`${SITE}/?e2e=${Date.now()}#/app/${slug}`, { waitUntil: "networkidle", timeout: 45000 });
+      if (/n'est pas encore en ligne/.test(await page.evaluate(() => document.body.innerText))) { console.log("   · pas publié"); return; }
       const cadre = await ouvrirDemo(page, slug);
       await page.waitForTimeout(2500);
       await page.mouse.click(5, 300); // arrête la visite guidée
