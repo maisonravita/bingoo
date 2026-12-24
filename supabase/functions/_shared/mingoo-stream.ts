@@ -1,6 +1,8 @@
 // Mingoo en streaming : la réponse s'affiche mot à mot, les étapes (outils, recherche web) apparaissent en direct,
 // et la conversation est enregistrée côté serveur (reprise sur un autre appareil, après fermeture du navigateur).
 // Le membre peut arrêter une génération : ce qui a déjà été écrit est gardé avec le statut « stopped ».
+// @ts-ignore module JS partagé (testé dans tests/plafond-ia.mjs)
+import { compteBloque } from "./plafond-ia.mjs";
 import { HttpError } from "./http.ts";
 import { admin, aiGuard, aiRecord, env, type Workspace } from "./core.ts";
 import { chooseAssistantRoute } from "./mingoo-routing.ts";
@@ -101,7 +103,7 @@ async function claudeStream(body: Record<string, unknown>, onText: (t: string) =
     // Selon le modèle, « disabled » est refusé avec des outils : on essaie « between_tools », puis sans réglage
     if (r.status === 400 && /thinking/i.test(msg) && next !== undefined) { thinking = next; continue; }
     if ([503, 529].includes(r.status)) throw new HttpError(503, "Mingoo est très demandé en ce moment. Réessaie dans un instant.");
-    if (/credit balance/i.test(msg)) throw new HttpError(402, "Mingoo est en pause quelques instants. Ta conversation est enregistrée : clique sur « Régénérer » un peu plus tard.");
+    if (compteBloque(msg)) throw new HttpError(402, "Mingoo est en pause quelques instants. Ta conversation est enregistrée : clique sur « Régénérer » un peu plus tard.");
     throw new HttpError(502, "Service indisponible : " + msg);
   }
   throw new HttpError(502, "Service indisponible");
