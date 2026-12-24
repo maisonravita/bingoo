@@ -62,14 +62,14 @@ export async function ecrireScript(ws: any, b: any) {
   // Ce que le SaaS fait vraiment (écrans, données, formules) : le script montre des actions réelles, pas des promesses
   const ecrans = (construit?.ecrans ?? []).filter((e: Record<string,unknown>) => !!e.code).map((e: Record<string, unknown>) => `${e.titre} (${e.but})`).join(" ; ");
   const ameliorations = (c.ameliorations ?? []).join(" ; ");
-  const script = await (aiCtx.run({ ws: ws.id, feature: "studio/ugc", live: true }, () => askJson<Record<string, unknown>>(`Tu es un stratège UGC qui a produit des centaines de vidéos TikTok, Reels et Shorts rentables pour des SaaS. Tu écris le script d'une vidéo verticale de 30 à 40 secondes pour « ${nom} », un SaaS vendu en France.
+  const script = await (aiCtx.run({ ws: ws.id, feature: "studio/ugc", live: true }, () => askJson<Record<string, unknown>>(`Tu es un stratège UGC qui a produit des centaines de vidéos TikTok, Reels et Shorts rentables pour des SaaS. Tu écris le script d'une vidéo verticale de 15 à 20 secondes, JAMAIS plus, pour « ${nom} », un SaaS vendu en France.
 
 MÉTHODE (à suivre dans cet ordre, sans la citer dans le script)
 1. Choisis UN client précis dans la clientèle ci-dessous (métier, situation, moment de la journée) et UN problème concret qu'il vit chaque semaine, avec ses conséquences (argent perdu, temps, stress, image). Jamais de problème vague.
-2. Choisis UN format d'accroche parmi : aveu (« J'ai perdu… »), chiffre choc vérifiable par le spectateur, question qui pique, « arrête de… », avant/après, « POV : … », réaction à une idée reçue. L'accroche tient en moins de 12 mots et se comprend sans le son.
-3. Développe le problème en 1 ou 2 phrases que la cible pense déjà tout bas.
-4. Montre ${nom} en action avec un écran RÉEL du produit (liste ci-dessous) : un geste précis, un résultat visible. Pas d'adjectifs creux (« révolutionnaire », « incroyable », « facile »).
-5. Lève l'objection la plus probable (prix, temps d'installation, « j'ai déjà un outil »).
+2. Choisis UN format d'accroche parmi : aveu (« J'ai perdu… »), chiffre choc vérifiable par le spectateur, question qui pique, « arrête de… », avant/après, « POV : … », réaction à une idée reçue. L'accroche tient en moins de 10 mots et se comprend sans le son.
+3. Dis le problème en UNE phrase courte que la cible pense déjà tout bas.
+4. Montre ${nom} en action avec un écran RÉEL du produit (liste ci-dessous) : UN seul geste précis, UN résultat visible. Pas d'adjectifs creux (« révolutionnaire », « incroyable », « facile »).
+5. Lève l'objection la plus probable (prix, temps d'installation, « j'ai déjà un outil ») seulement si elle tient en quelques mots.
 6. Appel à l'action simple et unique.
 Ton : quelqu'un qui parle à un ami, phrases courtes, rythme oral, ${/particulier|grand public|b2c/i.test(String(c.clientele ?? "")) ? "tutoiement" : "tutoiement sauf si la cible est très formelle"}. Aucune promesse de revenus, aucun chiffre inventé présenté comme un fait sur ${nom}, aucun nom de concurrent.
 
@@ -86,9 +86,9 @@ ${d.offre ? `- L'offre du membre, avec ses mots (PRIORITAIRE sur tout le reste) 
 Rends un objet JSON :
 - titre : 4 à 7 mots pour retrouver la vidéo
 - angle : l'angle en une phrase
-- accroche : la phrase des 3 premières secondes (moins de 12 mots), qui arrête le défilement
-- plans : 4 à 7 objets { temps (ex. "0-3 s"), a_dire (texte exact à dire), a_montrer (ce qu'on voit : visage, écran du SaaS, geste) }
-- texte_complet : tout le texte parlé, d'un seul tenant (sert aussi à l'avatar) : 80 à 110 mots, pour 30 à 40 secondes à l'oral (c'est la somme des a_dire)
+- accroche : la phrase des 3 premières secondes (moins de 10 mots), qui arrête le défilement
+- plans : 3 à 5 objets { temps (ex. "0-3 s"), a_dire (texte exact à dire), a_montrer (ce qu'on voit : visage, écran du SaaS, geste) }
+- texte_complet : tout le texte parlé, d'un seul tenant (sert aussi à l'avatar) : 45 à 55 mots et 320 caractères au maximum, pour 15 à 20 secondes à l'oral (c'est la somme des a_dire)
 - legende : la légende de la publication (2 phrases + appel à l'action)
 - hashtags : 5 hashtags en français
 - tournage : { lieu, cadrage, lumiere, materiel } en mots simples (un téléphone suffit)
@@ -103,7 +103,8 @@ Rends un objet JSON :
   const { data: dossier } = app?.id ? await admin.from("dossiers_projet").select("reference, brouillon").eq("workspace_id", ws.id).eq("app_id", app.id).order("maj", { ascending: false }).limit(1).maybeSingle() : { data: null };
   const { data: frais } = await admin.from("workspaces").select("profile").eq("id", ws.id).maybeSingle();
   const presentateur = "presentateur" in b ? lirePresentateurServeur(b.presentateur) : presentateurProjet((frais as any)?.profile ?? ws.profile, dossier as any);
-  const scriptLie = { ...script, projet_app_id: construit ? app.id : null, presentateur };
+  const { tenirDuree } = await import("./duree-ugc.mjs");
+  const scriptLie = { ...tenirDuree(script), projet_app_id: construit ? app.id : null, presentateur };
   const { data, error } = await admin.from("ugc_videos").insert({ workspace_id: ws.id, script: scriptLie }).select("id, statut, script, cree").single();
   if (error) throw new HttpError(500, error.message);
   return { video: data };
@@ -141,7 +142,10 @@ export async function rendreAvatar(wsId: string, id: string, choix: string | nul
     voix = (fr.find((x: Record<string, unknown>) => !genre || x.gender === genre) ?? fr[0])?.voice_id ?? "";
   }
   if (!avatar || !voix) throw new HttpError(503, "Le service d'avatar n'a pas répondu. Réessaie dans un instant.");
-  const texte = String((v.script as Record<string, unknown>)?.texte_complet ?? "").slice(0, 1400);
+  // 20 secondes au plus, même pour un script écrit avant cette règle ; le script raccourci est gardé, le montage suit ses plans
+  const { tenirDuree } = await import("./duree-ugc.mjs"), court = tenirDuree(v.script);
+  if (court !== v.script) { const { error } = await admin.from("ugc_videos").update({ script: court }).eq("id", id); if (error) throw new HttpError(500, error.message); }
+  const texte = String(court?.texte_complet ?? "");
   const r = await fetch("https://api.heygen.com/v3/videos", { method: "POST", headers: h, body: JSON.stringify({
     type: "avatar", avatar_id: avatar, script: texte, voice_id: voix, aspect_ratio: "9:16", resolution: moteur ? "1080p" : "720p",
     ...(moteur ? { engine: { type: moteur } } : {}),

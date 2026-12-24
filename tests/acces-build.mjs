@@ -19,7 +19,7 @@ avant(lire("auto-v1.ts"), "accesBuild(ws.id)", "verifierProjet(d)"); { const t =
   const f = filePrete([J("c", 3), J("a", 1), J("b", 2), J("d", 4, { app_id: "x" })], 2, T + 9e5); assert.equal(ids(f.actives), "d,a", "une construction commencée garde sa place"); assert.deepEqual(f.attente.map((x) => [x.id, x.avant]), [["b", 2], ["c", 3]]);
   assert.equal(ids(filePrete([J("a", 1, { app_id: "x", verrou: new Date(T + 30 * 60e3).toISOString() }), J("b", 2), J("c", 3)], 2, T).actives), "b,c", "une construction en pause longue ne bloque personne");
   assert.equal(filePrete([], 2).actives.length, 0); }
-// Vidéos comprises : au vrai prix HeyGen, 5 € par jour ne suffisent plus à un nouveau client, 20 € en servent trois
-assert.equal(placesPremium({ solde: Infinity, jour: 5, besoin: 1.5 + VIDEOS_CLIENT_USD * 0.94, attente: 0 }), 0); assert.equal(placesPremium({ solde: Infinity, jour: 20, besoin: 1.5 + VIDEOS_CLIENT_USD * 0.94, attente: 0 }), 3); assert.equal(placesPremium({ solde: 0.8, jour: Infinity, besoin: VIDEOS_CLIENT_USD, attente: 0 }), 0, "solde HeyGen vide : pas de vente");
+// Vidéos comprises : au vrai prix HeyGen, 5 € par jour servent un nouveau client, 20 € en servent cinq
+assert.equal(placesPremium({ solde: Infinity, jour: 5, besoin: 1.5 + VIDEOS_CLIENT_USD * 0.94, attente: 0 }), 1); assert.equal(placesPremium({ solde: Infinity, jour: 20, besoin: 1.5 + VIDEOS_CLIENT_USD * 0.94, attente: 0 }), 5); assert.equal(placesPremium({ solde: 0.8, jour: Infinity, besoin: VIDEOS_CLIENT_USD, attente: 0 }), 0, "solde HeyGen vide : pas de vente");
 assert.equal(placesPremium({ solde: 10, jour: 5, besoin: 1.5, attente: 0 }), 3); assert.equal(placesPremium({ solde: 10, jour: 5, besoin: 1.5, attente: 3 }), 0); assert.equal(placesPremium({ solde: 1.49, jour: 5, besoin: 1.5, attente: 0 }), 0); assert.equal(placesPremium({ solde: null, jour: 5, besoin: 1.5, attente: 0 }), 0);
 console.log("acces-build : ok");

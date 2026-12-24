@@ -120,7 +120,7 @@ async function etapeAuto(ws: Workspace): Promise<string> {
     if (!(rendus ?? []).every((v: any) => v.statut === "pret" && v.montage_url)) { await noter(ws, { etat: "erreur", erreur: "Certaines vidéos nécessitent une intervention dans Studio UGC." }); await alerteJean("Bingoo! : vidéo de lancement en échec", `Espace ${ws.id} : ${(rendus ?? []).map((v: any) => String(v.montage_erreur ?? v.erreur ?? v.statut)).join(" ; ").slice(0, 400)}. Le SaaS est livré ; le membre peut relancer la vidéo depuis Studio UGC.`); return "erreur"; }
     await noter(ws, { etat: "fini" }); return "fini";
   }
-  const angles = ["Le problème du quotidien que ton SaaS règle, montré en 30 secondes", "Avant / après : la même tâche sans et avec ton SaaS"];
+  const angles = ["Le problème du quotidien que ton SaaS règle, montré en 15 secondes", "Avant / après : la même tâche sans et avec ton SaaS"];
   // Un script illisible était redemandé chaque minute, et payé à chaque fois (24 déc. 2026) : trois essais par vidéo, comptés avant de payer
   if (!(await iaDisponible(ws.id))) { if (auto.etat !== "videos") await noter(ws, { etat: "videos" }); return "videos"; }
   const essais = auto.scripts?.n === faites.length ? auto.scripts.essais : 0;
