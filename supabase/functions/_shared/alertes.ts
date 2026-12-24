@@ -37,6 +37,7 @@ export async function livraisonsEnRetard() {
 
 /** Prévenir avant la fermeture des ventes : limite Anthropic, solde HeyGen, plafond global, file trop longue. */
 export async function alertesCapacite() {
+  const { data: acces } = await admin.from("app_secrets").select("value").eq("name", "build_acces").maybeSingle(); if (acces?.value !== "ouvert") return null; // ventes fermées : rien à anticiper
   const { etatCapacite } = await import("./build-v1.ts"), { delaiMinutes, placesRestantes, texteDelai } = await import("./capacite.mjs"), e = await etatCapacite(), places = placesRestantes(e, 200), dites: string[] = [];
   const dire = async (cle: string, sujet: string, texte: string) => { dites.push(cle); await alerterPanne(cle, sujet, texte); };
   if (e.solde != null && e.solde < Math.max(Number(e.limite) * 0.3, (e.attente + 5) * e.coutIA)) await dire("cap-anthropic", "Anthropic : bientôt à la limite", `Il reste ${e.solde.toFixed(2)} € avant la limite, soit environ ${Math.max(0, Math.floor(e.solde / e.coutIA) - e.attente)} nouveaux clients. Relève la limite mensuelle (platform.claude.com, Limites de dépenses), puis « ia_limite_mois_usd ».`);

@@ -166,7 +166,7 @@ await preuve("Recharge automatique : on vend dans la limite du budget du jour, j
   await pose({ ia_plafond_jour: "20", ia_credit_epuise_at: new Date().toISOString() }); assert.equal(await ok(), false, "carte refusée : plus de vente"); await bien(base.from("app_secrets").delete().in("name", ["ia_recharge_auto", "ia_credit_epuise_at"])); return "4 situations";
 });
 await preuve("100 clients le même jour : chaque vente ouvre son budget, le plafond global tient, les remboursements se retirent", "RÉEL sur la base (Stripe imité)", async () => {
-  const pose = (o) => Promise.all(Object.entries(o).map(([name, value]) => bien(base.from("app_secrets").upsert({ name, value })))), CLES = ["ia_recharge_auto", "ia_credit_epuise_at", "ia_plafond_global_jour", "budget_depuis", "ia_limite_mois_usd", "ia_panne_at"], net = async () => bien(base.from("app_secrets").delete().in("name", CLES));
+  const pose = (o) => Promise.all(Object.entries(o).map(([name, value]) => bien(base.from("app_secrets").upsert({ name, value })))), CLES = ["ia_recharge_auto", "ia_credit_epuise_at", "ia_plafond_global_jour", "budget_depuis", "ia_limite_mois_usd", "ia_panne_at", "build_acces"], net = async () => bien(base.from("app_secrets").delete().in("name", CLES));
   await net(); await bien(base.from("ai_usage").delete().gte("at", "2000-01-01")); await bien(base.from("build_v1_jobs").delete().in("statut", ["en_cours", "erreur"])); await bien(base.from("saas_relances").delete().eq("type", "achat-ouvert")); await bien(base.from("workspaces").update({ plan_status: "canceled" }).eq("plan_status", "active"));
   await pose({ ia_recharge_auto: "1", ia_plafond_jour: "10", ia_plafond_global_jour: "250", budget_depuis: new Date(Date.now() - 3600e3).toISOString() });
   const ids = []; for (let k = 0; k < 110; k++) ids.push(await espace({ plan: "essai", plan_status: "trialing", stripe_customer: "cus_cent_" + k }));
@@ -180,7 +180,7 @@ await preuve("100 clients le même jour : chaque vente ouvre son budget, le plaf
   // Emballement : au plafond global, tout s'arrête, même l'argent des ventes
   await bien(base.from("ai_usage").insert({ workspace_id: ids[0], feature: "build/v1", model: "claude-sonnet-5-5", input_tokens: 0, output_tokens: 0, searches: 0, cost_eur: 250.5 })); await assert.rejects(V.gardeDepense(true), /Pause de sécurité/); await bien(base.from("ai_usage").delete().gte("at", "2000-01-01"));
   // Limite Anthropic déclarée : on arrête de vendre avant de la toucher, et l'alerte part avant
-  await pose({ ia_limite_mois_usd: "10" }); assert.match((await V.resteUnePlace(ids[0])).detail, /Anthropic/); assert.ok((await V.alertesCapacite()).dites.includes("cap-anthropic"));
+  assert.equal(await V.alertesCapacite(), null, "ventes fermées : pas d'e-mail"); await pose({ ia_limite_mois_usd: "10", build_acces: "ouvert" }); assert.match((await V.resteUnePlace(ids[0])).detail, /Anthropic/); assert.ok((await V.alertesCapacite()).dites.includes("cap-anthropic"));
   await pose({ ia_plafond_jour: "0" }); await assert.rejects(V.gardeDepense(true)); await net(); await pose({ ia_plafond_jour: "20" }); await bien(base.from("saas_relances").delete().eq("type", "achat-ouvert")); await bien(base.from("encaissements").delete().gte("at", "2000-01-01")); return `${acceptes} acceptés sur 110, puis « plafond global autorisé » ; budget 10 → 31,97 € pour 3 ventes, 24,47 € après un remboursement, 250 € au plus`;
 });
 await preuve("Client payé sans livraison : prévenu à 48 h puis à 72 h, une fois chacun", "RÉEL", async () => {
