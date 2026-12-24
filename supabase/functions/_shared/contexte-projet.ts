@@ -30,7 +30,7 @@ export async function contexteProjet(wsId: string) {
     score: o ? { global: o.global, verdict: o.verdict, conseils: o.conseils } : null,
     messages_valides: g ? g.messages.map((m: any) => `${m.angle} : ${m.texte}`) : [],
     decisions: (decisions ?? []).map((x: any) => court(x.texte, 200)),
-    etat_saas: app ? (app.statut !== "pret" ? "construction en cours ou interrompue" : app.attente_validation || !app.public ? "construit, à valider" : "en ligne") : "pas encore construit",
+    etat_saas: app ? (app.statut !== "pret" ? "construction en cours ou interrompue" : app.attente_validation ? "construit, à valider" : "en ligne") : "pas encore construit",
     deja_essaye: (essais ?? []).map((x: any) => `${x.action?.libelle ?? x.obstacle} (${String(x.applique_at).slice(0, 10)})${x.avant?.effet?.statut === "observe" ? ` : conversion observée ${x.avant.effet.avant.conversion}% → ${x.avant.effet.apres.conversion}% (sans preuve de causalité)` : x.avant?.effet?.statut === "non_concluant" ? " : données insuffisantes" : ""}`),
   };
 }

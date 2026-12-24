@@ -254,6 +254,11 @@ export async function appEnvoisCron(max = 200, seul?: string) {
       if (!apps.has(e.app_id)) apps.set(e.app_id, (await admin.from("saas_apps").select("id, slug, spec, email_dom, domaine, domaine_statut").eq("id", e.app_id).single()).data);
       const app = apps.get(e.app_id);
       const p = e.payload ?? {};
+      // Relance automatique : elle ne part que si la fiche existe encore, que sa condition tient toujours et que l'automatisation n'a pas été retirée
+      if (p.garde) {
+        const { conditionVraie } = await import("./automatisations.ts"), { data: f } = await admin.from("saas_app_rows").select("data").eq("app_id", e.app_id).eq("espace_id", e.espace_id).eq("id", String(p.garde.fiche)).maybeSingle();
+        if (!f || !conditionVraie(p.garde.si, f.data as any) || !((app?.spec as any)?.automatisations ?? []).some((x: any) => x.id === p.garde.auto && x.actif !== false)) { await admin.from("saas_app_envois").update({ statut: "annule" }).eq("id", e.id); continue; }
+      }
       const s = app?.spec ?? {};
       const couleur = /^#[0-9a-f]{6}$/i.test(s.couleur ?? "") ? s.couleur : "#4F46E5";
       const de = app.email_dom?.statut === "ok" ? `bonjour@${app.email_dom.domaine}` : `apps@${PLATFORM_DOMAIN()}`;

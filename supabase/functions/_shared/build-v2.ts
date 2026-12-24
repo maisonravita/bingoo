@@ -48,7 +48,7 @@ const modele = (m: string) => { if (!biblio.has(m)) { try { biblio.set(m, BIBLIO
 const referenceDe = (id: string) => { const [m, e] = String(id ?? "").split("/"); if (m === "metier") return METIERS_ECRANS[e] ?? ""; const x = modele(m)?.ecrans?.find((y: any) => y.id === e); return x ? String(x.code).replace(PRELUDE, "").trim() : ""; };
 const catalogueEcrans = () => Object.entries(METIERS_ECRANS).map(([k, c]) => `metier/${k}${k.startsWith("pub_") ? " (page publique)" : ""} : ${c.split("\n")[0].replace(/^\/\/ /, "")} (à préférer)`).join("\n") + "\n" + Object.keys(BIBLIOTHEQUE).flatMap((m) => (modele(m)?.ecrans ?? []).map((e: any) => `${m}/${e.id}${e.public ? " (page publique)" : ""} : ${String(e.but ?? e.titre).slice(0, 110)}`)).join("\n");
 
-const KIT = `${DOC}
+export const KIT = `${DOC}
 
 COMPOSANTS PROFESSIONNELS BINGOO (déjà fournis, à utiliser en priorité ; ne les redéfinis jamais) :
 - <\${Entete} titre sous>boutons</\${Entete}> : haut de chaque écran privé, une seule fois : seulement les boutons entre ses balises, la page vient APRÈS, pas dedans. Il remplace ui.Page.

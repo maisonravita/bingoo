@@ -5,7 +5,7 @@ export type Condition = { champ: string; op: "=" | "!=" | "contient" | ">" | "<"
 export type Action =
   | { type: "modifier"; champ: string; valeur: string }
   | { type: "creer"; collection: string; data: Record<string, string> }
-  | { type: "email"; sujet: string; texte: string };
+  | { type: "email"; sujet: string; texte: string; a?: string; apres_jours?: number };
 export type Auto = { id: string; nom: string; actif: boolean; evenement: "fiche_creee" | "fiche_modifiee"; collection: string; si?: Condition; alors: Action[] };
 
 const t = (x: unknown, n: number) => String(x ?? "").replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
@@ -26,7 +26,12 @@ export function nettoyerAutos(liste: unknown, spec: any): Auto[] {
         const cible = cols.get(String(x.collection))!;
         const data = Object.fromEntries(Object.entries(x.data && typeof x.data === "object" ? x.data : {}).filter(([k]) => cible.has(k)).slice(0, 12).map(([k, v]) => [k, t(v, 300)]));
         if (Object.keys(data).length) alors.push({ type: "creer", collection: String(x.collection), data });
-      } else if (x?.type === "email" && t(x.sujet, 120)) alors.push({ type: "email", sujet: t(x.sujet, 120), texte: String(x.texte ?? "").replace(/[<>]/g, "").trim().slice(0, 1200) });
+      } else if (x?.type === "email" && t(x.sujet, 120)) {
+        // « a » : l'adresse lue dans la fiche ({{email}}) ou dans la fiche liée ({{client.email}}) ; sans « a », l'e-mail va au titulaire du compte
+        const m = /^\{\{\s*([a-z0-9_]+)(?:\.([a-z0-9_]+))?\s*\}\}$/.exec(String(x.a ?? "").trim()), jours = Math.round(Number(x.apres_jours) || 0);
+        if (x.a && !(m && champs.has(m[1]) && (!m[2] || [...cols.values()].some((c) => c.has(m[2]))))) continue;
+        alors.push({ type: "email", sujet: t(x.sujet, 120), texte: String(x.texte ?? "").replace(/[<>]/g, "").trim().slice(0, 1200), ...(m ? { a: String(x.a).trim() } : {}), ...(m && jours > 0 ? { apres_jours: Math.min(90, jours) } : {}) });
+      }
     }
     if (!alors.length) continue;
     out.push({ id: /^[a-z0-9]{6,12}$/.test(String(a.id ?? "")) ? String(a.id) : crypto.randomUUID().replace(/-/g, "").slice(0, 8), nom: t(a.nom, 80) || "Automatisation", actif: a.actif !== false, evenement: a.evenement, collection: String(a.collection), ...(si ? { si } : {}), alors });
@@ -51,29 +56,43 @@ export function remplir(modele: string, d: Record<string, unknown>): string {
   return String(modele ?? "").replace(/\{\{\s*([a-z0-9_]+)\s*\}\}/gi, (_m, k) => k === "aujourdhui" ? new Date().toISOString().slice(0, 10) : String(d?.[k] ?? "").slice(0, 300));
 }
 
+/** L'adresse du destinataire : dans la fiche, ou dans la fiche qu'elle désigne (par son identifiant ou par son nom), toujours dans le même espace. */
+async function adresseDe(e: { admin: any; app: any; espace: string }, a: string, d: Record<string, unknown>): Promise<string> {
+  const [, champ, lie] = /^\{\{\s*([a-z0-9_]+)(?:\.([a-z0-9_]+))?\s*\}\}$/.exec(a) ?? [];
+  const v = String(d?.[champ] ?? "").trim(); if (!lie || !v) return v;
+  const lire = () => e.admin.from("saas_app_rows").select("data").eq("app_id", e.app.id).eq("espace_id", e.espace).not(`data->>${lie}`, "is", null).limit(1);
+  const { data } = await (/^[0-9a-f-]{36}$/i.test(v) ? lire().eq("id", v) : lire().eq("data->>nom", v));
+  return String(data?.[0]?.data?.[lie] ?? "").trim();
+}
+
 /** Lance les automatisations d'un événement. Rend les données de la fiche (modifiées si une action « modifier » a joué). */
 export async function lancerAutos(e: {
   admin: any; app: any; evenement: "fiche_creee" | "fiche_modifiee"; col: string; row: { id: string; data: Record<string, unknown> }; avant?: Record<string, unknown>;
   espace: string; userId: string; limite: number; email?: (sujet: string, texte: string, cle: string) => Promise<void>;
+  client?: (m: { a: string; sujet: string; texte: string; quand?: string; garde?: Record<string, unknown> }) => Promise<unknown>;
 }): Promise<Record<string, unknown>> {
   let data = { ...(e.row.data ?? {}) };
   const autos = ((e.app.spec?.automatisations ?? []) as Auto[]).filter((a) => a?.actif !== false && a.evenement === e.evenement && a.collection === e.col).slice(0, 12);
   const faits: string[] = [];
-  for (const a of autos) {
+  for (const auto of autos) {
     try {
-      if (!conditionVraie(a.si, data)) continue;
+      if (!conditionVraie(auto.si, data)) continue;
       // Modification : seulement quand la condition devient vraie (sinon chaque retouche de la fiche relancerait l'action)
-      if (e.evenement === "fiche_modifiee" && a.si && e.avant && conditionVraie(a.si, e.avant)) continue;
-      for (const x of a.alors) {
+      if (e.evenement === "fiche_modifiee" && auto.si && e.avant && conditionVraie(auto.si, e.avant)) continue;
+      for (const x of auto.alors) {
         if (x.type === "modifier") data = { ...data, [x.champ]: remplir(x.valeur, data) };
         else if (x.type === "creer") {
           const { count } = await e.admin.from("saas_app_rows").select("id", { count: "exact", head: true }).eq("app_id", e.app.id).eq("espace_id", e.espace);
           if ((count ?? 0) >= e.limite) continue;
           await e.admin.from("saas_app_rows").insert({ app_id: e.app.id, user_id: e.userId, espace_id: e.espace, col: x.collection, data: Object.fromEntries(Object.entries(x.data).map(([k, v]) => [k, remplir(v, data)])) });
-        } else if (x.type === "email" && e.email) await e.email(remplir(x.sujet, data).slice(0, 120), remplir(x.texte, data), `auto-${a.id}-${e.row.id}`);
+        } else if (x.type === "email" && x.a) {
+          const a = await adresseDe(e, x.a, data); if (!a || !e.client) continue;
+          // Relance plus tard : au moment de partir, la condition est relue (un devis accepté entre-temps n'est jamais relancé)
+          await e.client({ a, sujet: remplir(x.sujet, data).slice(0, 120), texte: remplir(x.texte, data), ...(x.apres_jours ? { quand: new Date(Date.now() + x.apres_jours * 864e5).toISOString(), garde: { fiche: e.row.id, auto: auto.id, ...(auto.si ? { si: auto.si } : {}) } } : {}) });
+        } else if (x.type === "email" && e.email) await e.email(remplir(x.sujet, data).slice(0, 120), remplir(x.texte, data), `auto-${auto.id}-${e.row.id}`);
       }
-      faits.push(a.id);
-    } catch (x) { console.error("automatisation", a.id, String((x as any)?.message ?? x).slice(0, 120)); }
+      faits.push(auto.id);
+    } catch (x) { console.error("automatisation", auto.id, String((x as any)?.message ?? x).slice(0, 120)); }
   }
   if (faits.length) {
     if (JSON.stringify(data) !== JSON.stringify(e.row.data ?? {})) await e.admin.from("saas_app_rows").update({ data, maj: new Date().toISOString() }).eq("id", e.row.id);

@@ -4,7 +4,7 @@
 // deno-lint-ignore-file no-explicit-any
 // @ts-ignore module JS partagé
 // @ts-ignore module JS partagé (testé dans tests/signe.mjs)
-import { soignerCode } from "./direction-artistique.mjs";
+import { recolorer, soignerCode } from "./direction-artistique.mjs";
 import { coupeAuMot } from "./methode-v2.mjs";
 import { alignerCode } from "./contrat-donnees.ts";
 import { admin, limitesDe, limiteMois } from "./core.ts";
@@ -50,6 +50,9 @@ export const OUTILS_CONSTRUIRE = [
     retirer_ecrans: { type: "array", items: { type: "string" } },
     renommer_ecrans: { type: "array", items: { type: "object", description: "{ id, titre?, icone? }" } },
     ordre_ecrans: { type: "array", items: { type: "string" }, description: "Nouvel ordre des écrans (ids)" },
+    embleme: { type: "string", enum: ICONES, description: "Icône du logo" },
+    automatisations: { type: "array", description: "Automatisations à ajouter ou remplacer (même nom = remplacée). Jouées par le serveur quand un utilisateur crée ou modifie une fiche, sans rien coder. Une relance attendue sans écran passe par ici, jamais par un bouton.", items: { type: "object", description: "{ nom, evenement: 'fiche_creee'|'fiche_modifiee', collection, si?: { champ, op: '='|'!='|'contient'|'>'|'<'|'rempli', valeur }, alors: [ { type: 'modifier', champ, valeur } | { type: 'creer', collection, data } | { type: 'email', a?: '{{email}}' (champ de la fiche) ou '{{client.email}}' (champ de la fiche désignée par le champ client), sujet, texte, apres_jours?: 1 à 90 } ] }. Dans sujet et texte, {{champ}} prend la valeur de la fiche. Sans 'a', l'e-mail va au titulaire du compte. Avec apres_jours, l'e-mail ne part que si la condition 'si' est encore vraie ce jour-là : « relancer un devis sans réponse » = quand le statut devient envoyé, e-mail au client après 7 jours." } },
+    retirer_automatisations: { type: "array", items: { type: "string" }, description: "Noms des automatisations à retirer" },
     demo: { type: "object", description: "Données d'exemple à remplacer : { <collection>: [éléments] }" },
   }, required: ["app_id"] } },
   { name: "voir_saas", description: "Un SaaS du membre : sa conception, ses écrans (avec leur code si ecran_id est donné), son état et ce que le robot de vérification a trouvé à corriger.", inputSchema: { type: "object", properties: { app_id: { type: "string" }, ecran_id: { type: "string" } }, required: ["app_id"] } },
@@ -319,7 +322,8 @@ export async function appelerConstruire(wsId: string, nom: string, a: any) {
     if (a?.nom) { s.nom = String(a.nom).slice(0, 40); fait.push("nom"); }
     if (a?.pitch) { s.pitch = String(a.pitch).slice(0, 300); fait.push("accroche"); }
     if (a?.slogan) { s.slogan = String(a.slogan).slice(0, 90); fait.push("slogan"); }
-    if (/^#[0-9a-f]{6}$/i.test(a?.couleur ?? "")) { s.couleur = a.couleur; fait.push("couleur"); }
+    if (/^#[0-9a-f]{6}$/i.test(a?.couleur ?? "")) { Object.assign(s, recolorer(s, a.couleur)); fait.push("couleur"); }
+    if (ICONES.includes(a?.embleme)) { s.embleme = a.embleme; fait.push("logo"); }
     if (a?.style) { s.style = String(a.style).slice(0, 20); fait.push("style"); }
     if (Array.isArray(a?.atouts)) { s.atouts = a.atouts.slice(0, 6).filter((x: any) => x?.titre).map((x: any) => ({ titre: String(x.titre).slice(0, 50), texte: String(x.texte ?? "").slice(0, 200) })); fait.push("atouts"); }
     if (Array.isArray(a?.faq)) { s.faq = a.faq.slice(0, 6).filter((x: any) => x?.q && x?.r).map((x: any) => ({ q: String(x.q).slice(0, 140), r: String(x.r).slice(0, 400) })); fait.push("questions fréquentes"); }
@@ -349,6 +353,14 @@ export async function appelerConstruire(wsId: string, nom: string, a: any) {
       fait.push(`écran ${id} ajouté`);
     }
     if (Array.isArray(a?.ordre_ecrans) && a.ordre_ecrans.length) { const rang = new Map(a.ordre_ecrans.map((id: any, i: number) => [String(id), i])); s.ecrans.sort((x: any, y: any) => (rang.get(x.id) ?? 99) - (rang.get(y.id) ?? 99)); fait.push("ordre des écrans"); }
+    if (Array.isArray(a?.retirer_automatisations) && a.retirer_automatisations.length) { const n = new Set(a.retirer_automatisations.map(String)); s.automatisations = (s.automatisations ?? []).filter((x: any) => !n.has(x.nom)); fait.push("automatisation retirée"); }
+    if (Array.isArray(a?.automatisations) && a.automatisations.length) {
+      const { nettoyerAutos } = await import("./automatisations.ts"), neuves = nettoyerAutos(a.automatisations, s);
+      // Jamais d'automatisation écartée en silence : l'IA l'annoncerait alors qu'elle n'existe pas
+      if (neuves.length !== a.automatisations.length || neuves.some((x, i) => x.alors.length !== (a.automatisations[i]?.alors ?? []).length || !!x.si !== !!a.automatisations[i]?.si)) throw new Error("Automatisation refusée : vérifie la collection, les noms de champs, l'événement et l'adresse « a » ({{email}} ou {{client.email}}). Collections : " + s.collections.map((c: any) => `${c.nom} (${c.champs.map((x: any) => x.nom).join(", ")})`).join(" ; "));
+      const noms = new Set(neuves.map((x) => x.nom)), garde = (s.automatisations ?? []).filter((x: any) => !noms.has(x.nom)); if (garde.length + neuves.length > 12) throw new Error("12 automatisations au plus.");
+      s.automatisations = [...garde, ...neuves]; fait.push(`automatisation ${[...noms].join(", ")}`);
+    }
     if (!s.ecrans.some((e: any) => !e.public)) throw new Error("Il faut garder au moins un écran.");
     if (s.ecrans.length > 16) throw new Error("16 écrans au plus : regroupe des fonctions dans un même écran.");
     if (a?.demo && typeof a.demo === "object") { s.demo = { ...(s.demo ?? {}), ...Object.fromEntries(Object.entries(a.demo).filter(([k, v]) => cols.has(k) && Array.isArray(v)).map(([k, v]) => [k, (v as any[]).slice(0, 30)])) }; fait.push("données d'exemple"); }
@@ -371,7 +383,7 @@ export async function appelerConstruire(wsId: string, nom: string, a: any) {
     return {
       app_id: app.id, nom: s?.nom, famille: s?.famille ?? null, statut: app.statut, adresse: app.statut === "pret" ? adresse(app.slug) : null, version: app.version,
       collections: s?.collections ?? [], ecrans: (s?.ecrans ?? []).map((x: any) => ({ ecran_id: x.id, titre: x.titre, public: !!x.public, ecrit: !!x.code, lignes: x.code ? String(x.code).split("\n").length : 0 })),
-      ...(e ? {} : { presentation: { slogan: s?.slogan ?? null, accroche: s?.pitch ?? null, page: s?.page ?? null, formules: s?.formules ?? [], atouts: s?.atouts ?? [], faq: s?.faq ?? [] } }),
+      ...(e ? {} : { presentation: { slogan: s?.slogan ?? null, accroche: s?.pitch ?? null, page: s?.page ?? null, formules: s?.formules ?? [], atouts: s?.atouts ?? [], faq: s?.faq ?? [], couleur: s?.design?.couleurs?.primary ?? s?.couleur ?? null, embleme: s?.embleme ?? null }, automatisations: s?.automatisations ?? [] }),
       ...(e ? { ecran: { ecran_id: e.id, titre: e.titre, but: e.but, code: e.code ?? null } } : {}),
       verification: aJour ? { ok: v.ok, a_corriger: (v.resultats ?? []).filter((r: any) => !r.ok).map((r: any) => ({ ecran_id: r.id, probleme: r.erreur })) } : app.statut === "pret" ? "en attente : le robot vérifie cette version dans les 10 minutes" : "le SaaS n'est pas encore en ligne",
     };
