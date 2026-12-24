@@ -85,6 +85,8 @@ const gGroupe = (b) => { const p = b.parentElement; return !!p && [...p.children
 async function gVidesReels(zone, titreDe) {
   const vides = [];
   for (const el of [...(zone ? zone.querySelectorAll("[data-vide]") : [])]) {
+    // « Choisissez une discussion à gauche » : une consigne, pas un calcul raté (la liste, si elle est vide, est signalée à part)
+    if (/^(choisis|sélectionne|selectionne)/i.test((el.innerText || "").trim())) continue;
     const titre = titreDe(el) || "un bloc";
     const b = [...el.querySelectorAll("button")].find((x) => gVisible(x) && !x.disabled && !G_EVITER.test(gLibelle(x)) && !G_CREER.test(gLibelle(x)));
     if (b) { const ia0 = VAPPELS.ia; try { b.click(); } catch (e) {} await gPause(450); if (VAPPELS.ia > ia0) continue; }
