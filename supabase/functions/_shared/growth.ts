@@ -375,6 +375,21 @@ async function stripe(path: string, params?: Record<string, string>, method = "P
   return data;
 }
 
+/** Argent réellement reçu depuis l'ouverture, frais déduits, remboursements et litiges en négatif : il fait grandir le budget du jour. Chaque ligne Stripe n'est comptée qu'une fois. */
+export async function majEncaissements() {
+  const { data: d } = await admin.from("app_secrets").select("value").eq("name", "budget_depuis").maybeSingle(); if (!d?.value) return null;
+  const { lignesNettes } = await import("./capacite.mjs"), { data: der } = await admin.from("encaissements").select("at").order("at", { ascending: false }).limit(1).maybeSingle();
+  const debut = Math.floor(Math.max(Date.parse(d.value), der ? Date.parse(der.at) - 2 * 3600e3 : 0) / 1000); let apres = "", n = 0;
+  for (let i = 0; i < 50; i++) {
+    const p = await stripe(`/balance_transactions?limit=100&created[gte]=${debut}&expand[]=data.source&expand[]=data.source.charge${apres ? `&starting_after=${apres}` : ""}`, undefined, "GET"), l = lignesNettes(p.data);
+    const { data: ws, error } = l.length ? await admin.from("workspaces").select("id, stripe_customer").in("stripe_customer", [...new Set(l.map((x: any) => x.client))]) : { data: [], error: null }; if (error) throw error;
+    const a = l.flatMap((x: any) => { const w = (ws ?? []).find((y: any) => y.stripe_customer === x.client); return w ? [{ id: x.id, workspace_id: w.id, net_eur: x.net_eur, at: x.at }] : []; });
+    if (a.length) { const { error: e } = await admin.from("encaissements").upsert(a); if (e) throw e; n += a.length; }
+    if (!p.has_more) break; apres = p.data?.at(-1)?.id ?? "";
+  }
+  return n;
+}
+
 /** Espace administrateur : argent encaissé et frais Stripe du mois (UTC), par espace. Rien n'est estimé. */
 export async function encaissementsDuMois() {
   const { parClient } = await import("./marges.mjs");
@@ -414,6 +429,7 @@ export async function checkout(ws: Workspace, userId: string, planKey: string, y
     if (!EMAIL_ETUDIANT.test(String(u?.user?.email ?? "").trim())) throw new HttpError(403, "L'offre Student Entrepreneur est réservée aux étudiants : crée ton compte avec l'adresse e-mail de ton école ou de ta fac, ou choisis Entrepreneur.");
   }
   // Jamais de paiement pour un projet que Bingoo ne sait pas livrer (ou qu'on ne peut pas vérifier maintenant)
+  let delai = "";
   if (planKey === "bingoo_premium" && !(ws.plan === planKey && ["active", "trialing", "past_due"].includes(ws.plan_status))) {
     // Bêta privée ou pause : personne ne paie pour une construction qui ne démarrerait pas
     const { accesBuild } = await import("./build-v1.ts"), { MSG_BETA } = await import("./acces-build.mjs"), acces = await accesBuild(ws.id); if (!acces.achat) throw new HttpError(403, acces.message ?? MSG_BETA);
@@ -425,9 +441,10 @@ export async function checkout(ws: Workspace, userId: string, planKey: string, y
     const { resteUnePlace } = await import("./build-v1.ts"), place = await resteUnePlace(ws.id);
     if (!place.ok) {
       await admin.from("saas_relances").delete().eq("workspace_id", ws.id).eq("type", "achat-ouvert");
-      await (await import("./alertes.ts")).alerterPanne("credit-premium", "un membre n'a pas pu payer Premium, faute de place", `${place.detail}. Pour rouvrir les ventes, selon ce qui manque : recharger Anthropic et mettre le compteur à jour, recharger HeyGen, ou relever le budget du jour dans l'administration.`);
-      throw new HttpError(503, "Toutes les places de construction du moment sont prises. Rien ne t'a été facturé et ton projet est gardé : réessaie un peu plus tard.");
+      await (await import("./alertes.ts")).alerterPanne("credit-premium", "un membre n'a pas pu payer Premium, faute de place", `${place.detail}. Pour rouvrir les ventes, selon ce qui bloque : relever la limite ou recharger Anthropic, recharger HeyGen, ou relever le plafond global autorisé.`);
+      throw new HttpError(503, "Bingoo a déjà trop de projets à livrer pour te garantir le tien à temps, et préfère ne pas t'encaisser. Rien ne t'a été facturé et ton projet est gardé : réessaie un peu plus tard.");
     }
+    delai = (await import("./capacite.mjs")).texteDelai(place.minutes);
   }
   let customer = ws.stripe_customer;
   if (!customer) {
@@ -467,6 +484,7 @@ export async function checkout(ws: Workspace, userId: string, planKey: string, y
     "metadata[workspace_id]": ws.id, "metadata[plan]": planKey, "metadata[periode]": perKey, "metadata[fondateur]": fondateur ? "1" : "0",
     "subscription_data[metadata][workspace_id]": ws.id, "subscription_data[metadata][plan]": planKey, "subscription_data[metadata][periode]": perKey,
     ...(planKey === "bingoo_premium" ? { expires_at: String(Math.floor(Date.now() / 1000) + 31 * 60) } : {}),
+    ...(delai ? { "custom_text[submit][message]": `Délai de livraison estimé en ce moment : ${delai} après ton paiement. C'est une estimation. Sans logiciel fonctionnel sous 72 heures, tu peux demander le remboursement intégral.` } : {}),
     allow_promotion_codes: "true", billing_address_collection: "required",
     "tax_id_collection[enabled]": "true", "customer_update[name]": "auto", "customer_update[address]": "auto",
     // Depuis « Trouver mon SaaS » : retour sur la révélation (le flou disparaît, la construction démarre)

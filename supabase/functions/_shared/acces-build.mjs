@@ -14,15 +14,12 @@ export function decisionAcces({ mode, liste, emails = [], correction = false, ab
 }
 
 // File d'attente (24 déc. 2026) : assez de constructions à la fois pour aller vite, jamais plus que la charge et le budget n'en supportent
-export const SIMULTANEES = 2;
 /** Qui avance, qui attend. Une construction commencée garde sa place ; une construction en pause longue (IA indisponible) la rend. */
-export function filePrete(jobs, max = SIMULTANEES, maintenant = Date.now()) {
+export function filePrete(jobs, max = 2, maintenant = Date.now()) {
   const verrou = (j) => j.verrou ? Date.parse(j.verrou) : 0, enCours = (j) => !!j.app_id || Number(j.tours) > 0 || verrou(j) > maintenant;
   const presents = (jobs ?? []).filter((j) => verrou(j) <= maintenant + 4 * 60e3).sort((a, b) => enCours(b) - enCours(a) || Date.parse(a.cree) - Date.parse(b.cree));
   return { actives: presents.slice(0, max), attente: presents.slice(max).map((j, i) => ({ id: j.id, avant: i + max, etape: j.etape })) };
 }
-export const texteFile = (avant) => `En file d'attente : ${avant} construction${avant > 1 ? "s" : ""} avant la tienne`;
+export const texteFile = (avant, attente = "") => `En file d'attente : ${avant} construction${avant > 1 ? "s" : ""} avant la tienne${attente ? `, ${attente}` : ""}`;
 /** Les trois vidéos de lancement d'un nouveau client : 3 × 20 s à 0,05 $ la seconde (HeyGen, 24 déc. 2026), avec une marge pour les voix lentes. */
 export const VIDEOS_CLIENT_USD = 3.6;
-/** Combien de nouvelles constructions peuvent encore être vendues, au prix maximal chacune. solde null : aucun crédit déclaré, on ne vend pas. */
-export const placesPremium = ({ solde, jour, besoin, attente }) => solde == null || !(besoin > 0) ? 0 : Math.max(0, Math.floor((Math.min(solde, jour) + 1e-6) / besoin) - attente);

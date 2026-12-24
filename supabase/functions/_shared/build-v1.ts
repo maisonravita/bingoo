@@ -201,7 +201,7 @@ async function plafondAncien(): Promise<number | undefined> {
   const v = data?.value == null ? 2 : Number(String(data.value).replace(",", ".")); return v > 0 ? v : undefined;
 }
 /** Fait avancer une construction (celle donnée, sinon la plus ancienne en attente). Appelé par la minute et au lancement. */
-export async function avancerBuild(id: string | null = null) {
+export async function avancerBuild(id: string | null = null, minute = false) {
   const maintenant = new Date().toISOString();
   // Arrêt d'urgence : rien n'avance, chaque projet garde ce qui est déjà payé et repart à la réouverture
   { const { MSG_PAUSE } = await import("./acces-build.mjs"); if ((await accesBuild(null)).message === MSG_PAUSE) { await admin.from("build_v1_jobs").update({ erreur: MSG_PAUSE }).eq("statut", "en_cours").is("erreur", null); return { pause: true }; }
@@ -209,12 +209,17 @@ export async function avancerBuild(id: string | null = null) {
   let cand: { id: string } | null | undefined;
   if (id) cand = (await admin.from("build_v1_jobs").select("id").eq("id", id).eq("statut", "en_cours").or(`verrou.is.null,verrou.lt.${maintenant}`).maybeSingle()).data;
   else {
-    const { filePrete, SIMULTANEES, texteFile } = await import("./acces-build.mjs");
-    const [{ data: jobs }, { data: reglage }] = await Promise.all([admin.from("build_v1_jobs").select("id, cree, maj, verrou, app_id, tours, etape").eq("statut", "en_cours").order("cree").limit(500), admin.from("app_secrets").select("value").eq("name", "build_simultanes").maybeSingle()]);
-    const file = filePrete(jobs ?? [], Math.max(1, Number(reglage?.value) || SIMULTANEES));
+    const { filePrete, texteFile } = await import("./acces-build.mjs"), { MINUTES_PROJET, simultaneesPour, SIMULTANEES_MAX, texteAttente } = await import("./capacite.mjs");
+    const [{ data: jobs }, { data: reglage }] = await Promise.all([admin.from("build_v1_jobs").select("id, cree, maj, verrou, app_id, tours, etape").eq("statut", "en_cours").order("cree").limit(500), admin.from("app_secrets").select("name, value").in("name", ["build_simultanes", "ia_panne_at"])]);
+    // Le nombre monte avec la file et redescend à un dès que l'IA refuse (« build_simultanes » : le maximum)
+    const reg = (k: string) => (reglage as any[] ?? []).find((x) => x.name === k)?.value, places = simultaneesPour({ total: jobs?.length ?? 0, panneRecente: Date.now() - Date.parse(reg("ia_panne_at") ?? "") < 15 * 60e3, max: Math.max(1, Number(reg("build_simultanes")) || SIMULTANEES_MAX) });
+    const file = filePrete(jobs ?? [], places), etapeFile = (avant: number) => texteFile(avant, texteAttente(Math.ceil((avant + 1) / places) * MINUTES_PROJET));
     // Le membre voit sa place avancer ; « maj » reste intact, rien d'autre ne bouge tant que son tour n'est pas venu
-    for (const x of file.attente) if (x.etape !== texteFile(x.avant)) await admin.from("build_v1_jobs").update({ etape: texteFile(x.avant) }).eq("id", x.id).eq("statut", "en_cours").is("app_id", null);
-    cand = file.actives.filter((j: any) => !j.verrou || Date.parse(j.verrou) < Date.now()).sort((a: any, b: any) => Date.parse(a.maj) - Date.parse(b.maj))[0];
+    for (const x of file.attente) if (x.etape !== etapeFile(x.avant)) await admin.from("build_v1_jobs").update({ etape: etapeFile(x.avant) }).eq("id", x.id).eq("statut", "en_cours").is("app_id", null);
+    const libres = file.actives.filter((j: any) => !j.verrou || Date.parse(j.verrou) < Date.now()).sort((a: any, b: any) => Date.parse(a.maj) - Date.parse(b.maj));
+    cand = libres[0];
+    // La minute remplit toutes les places libres d'un coup ; une suite n'en ouvre jamais d'autre (pas d'appels en cascade)
+    if (minute) for (let k = 1; k < libres.length; k++) await relancerTour();
   }
   if (!cand) return { rien: true };
   // Prise du verrou : si une autre exécution vient de le prendre, on s'arrête
@@ -230,25 +235,27 @@ export async function avancerBuild(id: string | null = null) {
   });
 }
 
-/** Reste-t-il de quoi construire un SaaS de plus, une fois servis tous ceux qui ont déjà payé ou qui sont en train de payer ? */
-export async function resteUnePlace(wsId: string) {
-  const { aiSpent, iaDisponible, iaSolde, plafondProjet } = await import("./core.ts"), { placesPremium, VIDEOS_CLIENT_USD } = await import("./acces-build.mjs"), { soldeAvatar } = await import("./studio-ugc.ts"), { lirePlafond } = await import("./plafond-ia.mjs");
+/** Où en est Bingoo, tous clients confondus : argent autorisé, comptes fournisseurs, projets déjà promis. wsId : l'espace qui veut payer, compté à part. */
+export async function etatCapacite(wsId = "00000000-0000-0000-0000-000000000000") {
+  const { aiSpent, budgetDuJour, iaSolde, plafondProjet } = await import("./core.ts"), { VIDEOS_CLIENT_USD } = await import("./acces-build.mjs"), { soldeAvatar } = await import("./studio-ugc.ts"), { SIMULTANEES_MAX } = await import("./capacite.mjs");
   const combien = async (q: any) => { const { count, error } = await q; if (error) throw error; return count ?? 0; }, tete = { count: "exact" as const, head: true };
-  const [avatar, videos, solde, depense, plaf, besoin, enCours, echecs, lancements, paiements] = await Promise.all([soldeAvatar(), combien(admin.from("workspaces").select("id", tete).eq("plan_status", "active").in("profile->onboarding_v1->auto->>etat", ["videos", "rendus"]).neq("id", wsId)), iaSolde(), aiSpent(null), admin.from("app_secrets").select("value").eq("name", "ia_plafond_jour").maybeSingle(), plafondProjet(),
+  const [avatar, videos, solde, depense, budget, coutIA, reglage, enCours, echecs, lancements, paiements] = await Promise.all([soldeAvatar(), combien(admin.from("workspaces").select("id", tete).eq("plan_status", "active").in("profile->onboarding_v1->auto->>etat", ["videos", "rendus"]).neq("id", wsId)), iaSolde(), aiSpent(null), budgetDuJour(), plafondProjet(), admin.from("app_secrets").select("value").eq("name", "build_simultanes").maybeSingle(),
     combien(admin.from("build_v1_jobs").select("id", tete).eq("statut", "en_cours")), combien(admin.from("build_v1_jobs").select("id", tete).eq("statut", "erreur").is("alerte_at", null).gt("cree", new Date(Date.now() - 14 * 864e5).toISOString())),
     combien(admin.from("workspaces").select("id", tete).eq("plan_status", "active").in("profile->onboarding_v1->auto->>etat", ["attente", "analyse", "conception", "pause"]).neq("id", wsId)),
     combien(admin.from("saas_relances").select("workspace_id", tete).eq("type", "achat-ouvert").gt("at", new Date(Date.now() - 32 * 60e3).toISOString()).neq("workspace_id", wsId))]);
-  const attente = enCours + echecs + lancements + paiements, jour = lirePlafond(plaf.data?.value) - depense, videosEur = VIDEOS_CLIENT_USD * 0.94;
-  // Trois réserves : le compte Anthropic (construction), le budget du jour (construction et vidéos), le compte HeyGen (vidéos). HeyGen injoignable : la vente passe, les vidéos partent plus tard.
-  const libre = placesPremium({ solde: solde?.restant ?? null, jour: Infinity, besoin, attente }) > 0 && placesPremium({ solde: Infinity, jour, besoin: besoin + videosEur, attente }) > 0 && (avatar == null || placesPremium({ solde: avatar, jour: Infinity, besoin: VIDEOS_CLIENT_USD, attente: attente + videos }) > 0);
-  return { ok: await iaDisponible(wsId) && libre, detail: `crédit restant ${solde ? solde.restant.toFixed(2) + " €" : "non déclaré"}, budget du jour restant ${jour.toFixed(2)} €, HeyGen ${avatar == null ? "non lu" : avatar.toFixed(2) + " $"}, ${besoin.toFixed(2)} € par construction et ${videosEur.toFixed(2)} € pour ses trois vidéos, ${attente} déjà attendue(s)` };
+  return { avatar, videos, solde: solde?.restant ?? null, limite: solde?.credit ?? null, depense, budget, coutIA, cout: coutIA + VIDEOS_CLIENT_USD * 0.94, avatarClient: VIDEOS_CLIENT_USD, max: Math.max(1, Number(reglage.data?.value) || SIMULTANEES_MAX), attente: enCours + echecs + lancements + paiements, paiements };
+}
+/** Peut-on encaisser ce client ? Tous ceux qui ont déjà payé, ou qui sont en train de payer, sont servis avant lui. */
+export async function resteUnePlace(wsId: string) {
+  const { iaDisponible } = await import("./core.ts"), { delaiMinutes, peutVendre } = await import("./capacite.mjs"), e = await etatCapacite(wsId), v = peutVendre(e), ia = await iaDisponible(wsId);
+  return { ok: ia && v.ok, minutes: delaiMinutes(e.attente, e.max), detail: `ce qui bloque : ${ia ? v.raison ?? "rien" : "IA indisponible"} ; ${e.attente} projet(s) déjà promis ; budget du jour ${e.budget.plafond.toFixed(2)} € dont ${e.depense.toFixed(2)} € dépensés, plafond global ${e.budget.global ?? "non fixé"} ; Anthropic ${e.solde == null ? "non déclaré" : e.solde.toFixed(2) + " €"} ; HeyGen ${e.avatar == null ? "non lu" : e.avatar === Infinity ? "recharge automatique" : e.avatar.toFixed(2) + " $"} ; ${e.cout.toFixed(2)} € retenus par client` };
 }
 
 /** Un nouveau passage, dans sa propre tâche (la minute planifiée reste le secours). */
 export async function relancerTour() {
   const { data } = await admin.from("app_secrets").select("value").eq("name", "cron_key").maybeSingle();
   if (!data?.value) return;
-  await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/r/build-v1-tour`, { method: "POST", headers: { "x-cron-key": String(data.value), "content-type": "application/json" }, body: "{}", signal: AbortSignal.timeout(8000) }).then((x) => x.body?.cancel(), () => null);
+  await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/r/build-v1-tour`, { method: "POST", headers: { "x-cron-key": String(data.value), "content-type": "application/json" }, body: '{"suite":1}', signal: AbortSignal.timeout(8000) }).then((x) => x.body?.cancel(), () => null);
 }
 
 async function tours(jobId: string, wsId: string) {

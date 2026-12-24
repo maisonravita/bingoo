@@ -561,7 +561,13 @@ Deno.serve(wrap(async (req) => {
     const ics = await calendarFeed(new URL(req.url).searchParams.get("t") ?? "");
     return new Response(ics, { headers: { "Content-Type": "text/calendar; charset=utf-8", "Cache-Control": "max-age=900", "Access-Control-Allow-Origin": "*" } });
   }
-  if (name === "stripe-webhook" && req.method === "POST") return json(await stripeWebhook(req));
+  if (name === "stripe-webhook" && req.method === "POST") {
+      const r = await stripeWebhook(req);
+      // L'argent reçu ouvre tout de suite le budget de ce client (repris chaque heure si Stripe tarde)
+      // deno-lint-ignore no-explicit-any
+      (globalThis as any).EdgeRuntime?.waitUntil((await import("../_shared/growth.ts")).majEncaissements().catch((e) => console.error("encaissements", e)));
+      return json(r);
+    }
   const h = routes[name];
   if (!h) throw new HttpError(404, "Action inconnue");
   if (req.method !== "POST") throw new HttpError(405, "POST attendu");

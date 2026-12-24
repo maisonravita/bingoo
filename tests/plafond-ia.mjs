@@ -1,9 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { compteBloque, decisionPlafond, dejaAlerte, estPauseIA, lirePlafond, MSG_PLAFOND_IA } from "../supabase/functions/_shared/plafond-ia.mjs";
-
-assert.equal(lirePlafond("5"), 5); assert.equal(lirePlafond("7,5"), 7.5); assert.equal(lirePlafond("0"), 0);
-for (const v of [null, undefined, "", " ", "abc", "-3"]) assert.equal(lirePlafond(v), 5, String(v));
+import { compteBloque, decisionPlafond, dejaAlerte, estPauseIA, MSG_PLAFOND_IA } from "../supabase/functions/_shared/plafond-ia.mjs";
 
 // Le jour réel du 21 décembre : 5,23 € dépensés pour un plafond de 5 €. Un membre aussi est arrêté.
 assert.deepEqual(decisionPlafond({ depense: 5.23, plafond: 5, live: true }), { bloque: true, alerte: "stop" });
@@ -14,6 +11,7 @@ assert.equal(decisionPlafond({ depense: 3.6, plafond: 5, live: false }).bloque, 
 assert.equal(decisionPlafond({ depense: 0, plafond: 0, live: true }).bloque, true, "0 = tout en pause");
 assert.equal(decisionPlafond({ depense: NaN, plafond: 5, live: true }).bloque, true);
 
+assert.equal(decisionPlafond({ depense: 8, plafond: 200, base: 10, live: false }).bloque, true, "les tâches de fond ne touchent jamais à l'argent des clients"); assert.equal(decisionPlafond({ depense: 8, plafond: 200, base: 10, live: true }).bloque, false);
 assert.equal(dejaAlerte("2026-12-21T23:59:00Z", "2026-12-22T00:01:00Z"), false);
 assert.equal(dejaAlerte("2026-12-22T00:01:00Z", "2026-12-22T18:00:00Z"), true);
 assert.ok(estPauseIA(MSG_PLAFOND_IA)); assert.ok(estPauseIA("IA : Your credit balance is too low")); assert.ok(!estPauseIA("Conception pas assez fidèle"));
