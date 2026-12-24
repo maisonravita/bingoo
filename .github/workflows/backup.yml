@@ -7,12 +7,36 @@ name: Sauvegarde de la base
 #   BACKUP_PASSPHRASE   phrase secrète pour chiffrer la copie (à garder précieusement : sans elle, la copie est illisible)
 #   R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET   accès Cloudflare R2 (jeton limité à ce seul bucket)
 # Sans les accès R2 : copie d'appoint, chiffrée elle aussi, dans un seau PRIVÉ de Supabase (jamais dans GitHub), et un avertissement.
+# Du lundi au samedi : copie légère des données des membres et de leurs comptes de connexion (7 jours gardés).
 on:
-  schedule: [{ cron: "0 3 * * 0" }]
-  workflow_dispatch: {}
+  schedule: [{ cron: "0 3 * * 0" }, { cron: "0 3 * * 1-6" }]
+  workflow_dispatch: { inputs: { legere: { type: boolean, default: false } } }
 
 jobs:
+  membres:
+    if: github.event.schedule == '0 3 * * 1-6' || inputs.legere
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Données des membres, chiffrées
+        env:
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN2 || secrets.SUPABASE_ACCESS_TOKEN }}
+          LEGER: "1"
+        run: |
+          set -euo pipefail
+          [ -n "$PASS" ] || { echo "Phrase secrète absente : AUCUNE sauvegarde faite"; exit 1; }
+          node scripts/backup-api.mjs | tail -1 | tee -a $GITHUB_STEP_SUMMARY
+          for t in workspaces saas_apps saas_app_rows build_v1_jobs connexion/users; do [ -s "sauvegarde/$t.ndjson" ] || { echo "$t absent de la copie"; exit 1; }; done
+          f="bingoo-membres-$(date -u +%Y-%m-%d).tar.gz"; tar czf "$f" sauvegarde; rm -rf sauvegarde
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in "$f" -out "$f.enc" -pass env:PASS
+          [ "$(sha256sum < "$f")" = "$(openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in "$f.enc" -pass env:PASS | sha256sum)" ] || { echo "déchiffrement non conforme"; exit 1; }
+          rm "$f"; node scripts/backup-supabase.mjs "$f.enc" | tee -a $GITHUB_STEP_SUMMARY; rm -f "$f.enc"
   backup:
+    if: github.event.schedule != '0 3 * * 1-6' && !inputs.legere
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

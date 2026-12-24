@@ -11,7 +11,12 @@ async function q(sql, essai = 0) {
   return r.json();
 }
 mkdirSync("sauvegarde", { recursive: true });
-const tables = (await q("select tablename t from pg_tables where schemaname = 'public' order by 1")).map((x) => x.t);
+// LEGER=1 (chaque jour) : tout ce qui appartient aux membres, sans le catalogue public, qui se reconstruit et pèse 95 % de la base
+const CATALOGUE = /^(_|explorer_|radar_|saas$|saas_(trustmrr|visibilite|releves|evenements|emails|pages|decortique))/;
+const tables = (await q("select tablename t from pg_tables where schemaname = 'public' order by 1")).map((x) => x.t).filter((t) => process.env.LEGER !== "1" || !CATALOGUE.test(t));
+// Comptes de connexion : sans eux, un membre restauré ne pourrait plus entrer. Rangés à part, dans la copie chiffrée.
+mkdirSync("sauvegarde/connexion", { recursive: true });
+for (const t of ["users", "identities"]) { const l = await q(`select translate(row_to_json(x)::text, chr(10) || chr(13), '  ') j from auth.${t} x`); writeFileSync(`sauvegarde/connexion/${t}.ndjson`, l.map((x) => x.j + "\n").join("")); console.log(`connexion/${t} : ${l.length}`); }
 let total = 0;
 for (const t of tables) {
   const f = `sauvegarde/${t}.ndjson`; writeFileSync(f, "");

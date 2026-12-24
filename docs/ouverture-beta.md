@@ -1,13 +1,26 @@
-# Ouvrir la bêta privée
+# Ouvrir la bêta privée au premier membre
 
-Ordre obligatoire. Tout se fait après l'accord de Jean, sauf ce qui est marqué « retour arrière ».
+Le réglage actuel est `build_acces = beta` avec une liste vide : personne ne peut payer Premium ni construire. C'est voulu (personne ne paie sans pouvoir construire). Les abonnements, leur facturation et les SaaS déjà livrés ne dépendent pas de cette liste ; les corrections d'un SaaS livré restent permises.
 
-1. Base de production : `20261223090000_cout_par_projet.sql`, `20261223120000_mesure_conversion.sql`, `20261223160000_beta_privee.sql` (additives, rejouées avec leur retour arrière en préproduction).
-2. Avant toute mise en ligne du code : `build_acces = beta` et `build_beta` vide. Personne ne peut ni payer Premium ni construire tant que la liste est vide.
-3. Fusion de `qualite/mobile-et-porte-livraison` dans `main` : le site et les fonctions partent seuls.
-4. Contrôle après mise en ligne, sans IA : accueil, connexion, bureau, les six SaaS déjà livrés, la page Aide, l'administration.
-5. Administration > « Qui peut construire » : ajouter les adresses, une par ligne. Un membre à la fois ; le suivant quand le précédent est livré.
+## Avant d'inviter
+1. Recharger Anthropic, puis Administration > Dépenses IA > « J'ai rechargé » avec le solde réel. Sous le coût maximal d'une construction, le paiement Premium se refuse tout seul et un e-mail d'alerte part.
+2. GitHub > Actions > « Sauvegarde de la base » : lancer, avec « legere » coché. Elle doit finir au vert.
+3. Administration : aucune alerte ouverte, aucune construction en cours.
 
-En cas de problème : « Suspendre toutes les constructions » (effet en une minute, rien n'est perdu). Si le site lui-même est en cause : annuler la fusion (`git revert -m 1`), les migrations peuvent rester.
+## Inviter (un seul membre à la fois)
+4. Le membre crée son compte gratuit et confirme son adresse.
+5. Administration > « Qui peut construire » : ajouter exactement cette adresse. C'est celle du compte de connexion qui compte.
+6. Il choisit son projet, Bingoo vérifie qu'il sait le livrer, il paie, la construction démarre.
 
-Alertes reçues par e-mail tout de suite : lancement arrêté, construction en échec après deux reprises, livraison retenue, avis d'un membre, demande au support, 80 % puis 100 % du budget IA du jour.
+## Pendant la construction
+7. Coût bloqué à 1,50 € par projet et 5 € par jour. Une coupure reprend à l'étape en cours, sans refaire les écrans finis.
+8. Les défauts sont corrigés seuls ; un vrai défaut restant retient la livraison et envoie un e-mail. Le membre valide lui-même avant la mise en ligne.
+9. Alertes par e-mail : lancement arrêté, échec après deux reprises, livraison retenue, avis ou demande du membre, 80 % puis 100 % du budget du jour.
+
+## En cas de problème
+- « Suspendre toutes les constructions » : effet en une minute, rien n'est perdu, tout reprend ensuite.
+- Retirer l'adresse de la liste : son abonnement et son SaaS restent, il ne peut plus lancer de nouvelle construction.
+- Site ou moteur en cause : annuler le dernier envoi sur `main` (`git revert`).
+- Bingoo ne livre pas : remboursement dans Stripe, à la main.
+
+Deuxième membre : seulement quand le premier est livré et qu'aucune alerte n'est ouverte.

@@ -417,6 +417,9 @@ export async function checkout(ws: Workspace, userId: string, planKey: string, y
   if (planKey === "bingoo_premium" && !(ws.plan === planKey && ["active", "trialing", "past_due"].includes(ws.plan_status))) {
     // Bêta privée ou pause : personne ne paie pour une construction qui ne démarrerait pas
     const { accesBuild } = await import("./build-v1.ts"), acces = await accesBuild(ws.id); if (!acces.ok) throw new HttpError(403, acces.message!);
+    // Une construction entière doit tenir dans le crédit IA restant (estimé avec marge) : sinon il paierait pour attendre
+    { const { iaSolde, plafondProjet } = await import("./core.ts"), solde = await iaSolde().catch(() => null), besoin = await plafondProjet();
+      if (solde && solde.restant < besoin) { await (await import("./alertes.ts")).alerterPanne("credit-premium", "un membre invité n'a pas pu payer Premium", `Crédit IA restant estimé : ${solde.restant.toFixed(2)} €, il faut ${besoin.toFixed(2)} € pour une construction. Recharge Anthropic puis mets le compteur à jour.`); throw new HttpError(503, "Le paiement est momentanément indisponible, le temps de préparer ta construction. Rien ne t'a été facturé."); } }
     const { exigerLivrable } = await import("./faisabilite.ts");
     const demande = await exigerLivrable(ws, accord);
     if (demande) return demande;
