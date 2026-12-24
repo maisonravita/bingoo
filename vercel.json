@@ -3,7 +3,7 @@
   "outputDirectory": "dist-single",
   "installCommand": "npm install --no-audit --no-fund",
   "framework": null,
-  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ':(exclude)supabase' ':(exclude)scripts/e2e' ':(exclude).github'",
+  "ignoreCommand": "git diff --quiet ${VERCEL_GIT_PREVIOUS_SHA:-HEAD^} HEAD -- . ':(exclude)supabase' ':(exclude)scripts/e2e' ':(exclude).github'",
   "rewrites": [
     {
       "source": "/mcp",
