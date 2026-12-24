@@ -416,13 +416,18 @@ export async function checkout(ws: Workspace, userId: string, planKey: string, y
   // Jamais de paiement pour un projet que Bingoo ne sait pas livrer (ou qu'on ne peut pas vérifier maintenant)
   if (planKey === "bingoo_premium" && !(ws.plan === planKey && ["active", "trialing", "past_due"].includes(ws.plan_status))) {
     // Bêta privée ou pause : personne ne paie pour une construction qui ne démarrerait pas
-    const { accesBuild } = await import("./build-v1.ts"), acces = await accesBuild(ws.id); if (!acces.ok) throw new HttpError(403, acces.message!);
-    // Une construction entière doit tenir dans le crédit IA restant (estimé avec marge) : sinon il paierait pour attendre
-    { const { iaSolde, plafondProjet } = await import("./core.ts"), solde = await iaSolde().catch(() => null), besoin = await plafondProjet();
-      if (solde && solde.restant < besoin) { await (await import("./alertes.ts")).alerterPanne("credit-premium", "un membre invité n'a pas pu payer Premium", `Crédit IA restant estimé : ${solde.restant.toFixed(2)} €, il faut ${besoin.toFixed(2)} € pour une construction. Recharge Anthropic puis mets le compteur à jour.`); throw new HttpError(503, "Le paiement est momentanément indisponible, le temps de préparer ta construction. Rien ne t'a été facturé."); } }
+    const { accesBuild } = await import("./build-v1.ts"), { MSG_BETA } = await import("./acces-build.mjs"), acces = await accesBuild(ws.id); if (!acces.achat) throw new HttpError(403, acces.message ?? MSG_BETA);
     const { exigerLivrable } = await import("./faisabilite.ts");
     const demande = await exigerLivrable(ws, accord);
     if (demande) return demande;
+    // Bingoo n'encaisse que ce qu'il peut construire : la place est retenue pendant le paiement (30 minutes)
+    const { error: retenue } = await admin.from("saas_relances").upsert({ workspace_id: ws.id, type: "achat-ouvert", at: new Date().toISOString() }); if (retenue) throw retenue;
+    const { resteUnePlace } = await import("./build-v1.ts"), place = await resteUnePlace(ws.id);
+    if (!place.ok) {
+      await admin.from("saas_relances").delete().eq("workspace_id", ws.id).eq("type", "achat-ouvert");
+      await (await import("./alertes.ts")).alerterPanne("credit-premium", "un membre n'a pas pu payer Premium, faute de place", `${place.detail}. Pour rouvrir les ventes : recharger Anthropic et mettre le compteur à jour, ou relever le budget du jour dans l'administration.`);
+      throw new HttpError(503, "Toutes les places de construction du moment sont prises. Rien ne t'a été facturé et ton projet est gardé : réessaie un peu plus tard.");
+    }
   }
   let customer = ws.stripe_customer;
   if (!customer) {
@@ -447,6 +452,9 @@ export async function checkout(ws: Workspace, userId: string, planKey: string, y
   const perKey = Object.keys(grille).find((k) => grille[k] === per) ?? "mois";
   const fondateur = planKey === FOUNDER.plan && per.mois === 1 && FOUNDER.price < per.parMois && ((ws as { founder_price?: boolean }).founder_price || (await founderSlots()).left > 0);
   const total = fondateur ? FOUNDER.price : Math.round(per.parMois * per.mois * 100) / 100;
+  // Un paiement laissé ouvert dans un autre onglet se ferme : jamais deux abonnements payés pour le même espace
+  const ouvertes = await stripe(`/checkout/sessions?customer=${encodeURIComponent(String(customer))}&status=open&limit=20`, undefined, "GET");
+  for (const x of (ouvertes?.data ?? []) as any[]) if (x.mode === "subscription") await stripe(`/checkout/sessions/${x.id}/expire`, {}).catch((e: unknown) => console.error("paiement ouvert", e));
   const s = await stripe("/checkout/sessions", {
     mode: "subscription", customer, locale: "fr",
     "line_items[0][quantity]": "1",
@@ -458,6 +466,7 @@ export async function checkout(ws: Workspace, userId: string, planKey: string, y
     "line_items[0][price_data][tax_behavior]": PRIX_TTC.includes(planKey) ? "inclusive" : "exclusive",
     "metadata[workspace_id]": ws.id, "metadata[plan]": planKey, "metadata[periode]": perKey, "metadata[fondateur]": fondateur ? "1" : "0",
     "subscription_data[metadata][workspace_id]": ws.id, "subscription_data[metadata][plan]": planKey, "subscription_data[metadata][periode]": perKey,
+    ...(planKey === "bingoo_premium" ? { expires_at: String(Math.floor(Date.now() / 1000) + 31 * 60) } : {}),
     allow_promotion_codes: "true", billing_address_collection: "required",
     "tax_id_collection[enabled]": "true", "customer_update[name]": "auto", "customer_update[address]": "auto",
     // Depuis « Trouver mon SaaS » : retour sur la révélation (le flou disparaît, la construction démarre)
@@ -630,12 +639,18 @@ export async function stripeWebhook(req: Request) {
       await log(id, "abonnement", "Paiement en cours de validation : l'abonnement démarre dès qu'il est confirmé");
       return { ok: true, pending: true };
     }
-    await admin.from("workspaces").update({ plan, plan_status: "active", stripe_subscription: String(o.subscription ?? ""), stripe_customer: String(o.customer ?? ""), trial_ends: null, pack_ends: null, ...(["mois", "trimestre", "an"].includes(String(o.metadata?.periode ?? "")) ? { periode: String(o.metadata.periode) } : {}), ...(o.metadata?.fondateur === "1" ? { founder_price: true } : {}) }).eq("id", id);
+    // Toute erreur ici remonte à Stripe, qui renvoie l'événement : un membre qui a payé ne reste jamais sans ses droits
+    const { data: avant, error: lu } = await admin.from("workspaces").select("plan_status, stripe_subscription").eq("id", id).maybeSingle(); if (lu) throw lu;
+    if (avant?.plan_status === "active" && avant.stripe_subscription && o.subscription && avant.stripe_subscription !== String(o.subscription)) await alerteJean("Bingoo! : deux abonnements pour le même espace", `L'espace ${id} avait déjà l'abonnement ${avant.stripe_subscription} et vient de payer ${String(o.subscription)}. Dans Stripe : résilier l'ancien et rembourser le doublon.`);
+    const { error: droits } = await admin.from("workspaces").update({ plan, plan_status: "active", stripe_subscription: String(o.subscription ?? ""), stripe_customer: String(o.customer ?? ""), trial_ends: null, pack_ends: null, ...(["mois", "trimestre", "an"].includes(String(o.metadata?.periode ?? "")) ? { periode: String(o.metadata.periode) } : {}), ...(o.metadata?.fondateur === "1" ? { founder_price: true } : {}) }).eq("id", id); if (droits) throw droits;
     // Fin de période lue chez Stripe : les droits Premium en dépendent et l'événement « subscription » peut arriver avant ou être ignoré
-    if (o.subscription) await stripe(`/subscriptions/${String(o.subscription)}`, undefined, "GET").then(async (s: any) => { const fin = finPeriode(s); if (fin) await admin.from("workspaces").update({ period_end: fin }).eq("id", id); }).catch((e: unknown) => console.error("période", e));
-    await log(id, "abonnement", `Abonnement ${PLANS[o.metadata?.plan]?.label ?? ""} activé`);
+    if (o.subscription) await stripe(`/subscriptions/${String(o.subscription)}`, undefined, "GET").then(async (s: any) => { const fin = finPeriode(s); if (!fin) throw new Error("Fin de période absente"); const { error } = await admin.from("workspaces").update({ period_end: fin }).eq("id", id); if (error) throw error; });
     // Bingoo Premium (et Build) : analyse, conception, construction puis vidéos de lancement s'enchaînent seules
-    if (["bingoo_premium", "bingoo_build"].includes(plan)) await import("./auto-v1.ts").then((m) => m.demanderAuto(id)).catch((e) => console.error("auto v1", e));
+    if (["bingoo_premium", "bingoo_build"].includes(plan)) await import("./auto-v1.ts").then((m) => m.demanderAuto(id));
+    await admin.from("saas_relances").delete().eq("workspace_id", id).eq("type", "achat-ouvert");
+    // Même paiement annoncé deux fois par Stripe : ni second journal, ni second e-mail
+    { const { error } = await admin.from("saas_relances").insert({ workspace_id: id, type: `paiement-${String(o.id)}`, at: new Date().toISOString() }); if (error?.code === "23505") return { ok: true, deja: true }; if (error) throw error; }
+    await log(id, "abonnement", `Abonnement ${PLANS[o.metadata?.plan]?.label ?? ""} activé`);
     { const montant = Number(o.amount_total ?? 0) / 100; const { data: w } = await admin.from("workspaces").select("name").eq("id", id).maybeSingle();
       await alerteJean(`Bingoo! : nouvel abonnement ${PLANS[o.metadata?.plan]?.label ?? ""} (${montant.toLocaleString("fr-FR")} €)`,
         `${w?.name ?? "Un client"} vient de s'abonner à ${PLANS[o.metadata?.plan]?.label ?? "Bingoo!"} (${periodesDe(String(o.metadata?.plan ?? ""))[String(o.metadata?.periode ?? "")]?.label ?? "1 mois"}, ${montant.toLocaleString("fr-FR")} € encaissés).\n\nPense à recharger le crédit IA avec une partie de ce paiement pour que sa version puisse être construite, puis dis-le à Claude pour mettre le compteur à jour.`); }

@@ -1,0 +1,28 @@
+# Restauration des comptes de connexion, avec un compte inventé, dans un Supabase vide et isolé. Aucune donnée ni aucun secret de production ici.
+# (Les données elles-mêmes sont restaurées dans une base jetable à chaque sauvegarde complète, voir backup.yml.)
+name: Essai de restauration
+on:
+  workflow_dispatch: {}
+  push: { branches: [preprod-ouverture], paths: [".github/workflows/restauration.yml", "scripts/restaurer-json.sh"] }
+permissions: { contents: read }
+jobs:
+  restauration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: supabase/setup-cli@v1
+        with: { version: 3.1.0 }
+      - name: Supabase vide et isolé
+        run: mkdir -p /tmp/pp && cd /tmp/pp && supabase init --force && supabase start -x studio,imgproxy,vector,logflare,realtime,edge-runtime,inbucket && supabase status -o env > /tmp/pp/env
+      - name: Un compte sauvegardé, effacé puis restauré se reconnecte
+        run: |
+          set -euo pipefail; source /tmp/pp/env; M=robot-restauration@maisonravita.fr; Q() { psql "$DB_URL" -qAtX -v ON_ERROR_STOP=1 "$@"; }
+          connexion() { curl -s -o /dev/null -w "%{http_code}" "$API_URL/auth/v1/token?grant_type=password" -H "apikey: $ANON_KEY" -H "content-type: application/json" -d "{\"email\":\"$M\",\"password\":\"Essai-Restauration-9\"}"; }
+          curl -s -o /dev/null "$API_URL/auth/v1/signup" -H "apikey: $ANON_KEY" -H "content-type: application/json" -d "{\"email\":\"$M\",\"password\":\"Essai-Restauration-9\"}"; avant=$(connexion)
+          mkdir -p /tmp/un/connexion; for t in users identities; do c=$([ $t = users ] && echo id || echo user_id); Q -c "select translate(row_to_json(x)::text, chr(10) || chr(13), '  ') from auth.$t x where $c = (select id from auth.users where email='$M')" > /tmp/un/connexion/$t.ndjson; done
+          Q -c "delete from auth.users where email='$M'"; efface=$(connexion)
+          sed -n '/^# Comptes de connexion/,/^fi$/p' scripts/restaurer-json.sh > /tmp/comptes.sh; d=/tmp/un ko=0 bash -c 'P() { psql "'"$DB_URL"'" -qAtX "$@"; }; . /tmp/comptes.sh; exit $ko'
+          apres=$(connexion); echo "Connexion avec le même mot de passe : avant $avant, compte effacé $efface, compte restauré $apres" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$avant" = 200 ] && [ "$efface" != 200 ] && [ "$apres" = 200 ]

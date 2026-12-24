@@ -2,7 +2,7 @@
 name: Paiement Stripe en mode test
 on:
   workflow_dispatch:
-  push: { branches: [qualite/mobile-et-porte-livraison], paths: [".github/workflows/stripe-essai.yml"] }
+  push: { branches: [preprod-ouverture], paths: [".github/workflows/stripe-essai.yml"] }
 permissions: { contents: read }
 jobs:
   paiement:

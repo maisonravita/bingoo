@@ -56,10 +56,10 @@ const etapeDe = (nom: string, input: Record<string, unknown>) =>
 export async function accesBuild(wsId: string | null, correction = false) {
   const { decisionAcces } = await import("./acces-build.mjs"), { data, error } = await admin.from("app_secrets").select("name, value").in("name", ["build_acces", "build_beta"]);
   if (error) throw new HttpError(503, "Vérification impossible pour l'instant, réessaie dans une minute.");
-  const v = (n: string) => (data ?? []).find((x: any) => x.name === n)?.value, emails: string[] = [];
+  const v = (n: string) => (data ?? []).find((x: any) => x.name === n)?.value, emails: string[] = []; let abonne = false;
   // L'adresse du compte de connexion, jamais celle qu'un membre peut écrire lui-même
-  if (wsId && v("build_acces") === "beta") { const { data: w } = await admin.from("workspaces").select("created_by").eq("id", wsId).maybeSingle(), u = w?.created_by ? (await admin.auth.admin.getUserById(w.created_by)).data?.user : null; if (u?.email) emails.push(u.email); }
-  return decisionAcces({ mode: v("build_acces"), liste: v("build_beta"), emails, correction }) as { ok: boolean; neuf: boolean; message: string | null };
+  if (wsId && v("build_acces") === "beta") { const { data: w } = await admin.from("workspaces").select("*").eq("id", wsId).maybeSingle(), u = w?.created_by ? (await admin.auth.admin.getUserById(w.created_by)).data?.user : null; if (u?.email) emails.push(u.email); abonne = (await import("./bingoo-v1-access.mjs")).regimeV1(w) === "build"; }
+  return decisionAcces({ mode: v("build_acces"), liste: v("build_beta"), emails, correction, abonne }) as { ok: boolean; neuf: boolean; achat: boolean; message: string | null };
 }
 /** Le membre lance la construction par Bingoo (ou une correction d'un SaaS déjà construit). */
 // deno-lint-ignore no-explicit-any
@@ -100,6 +100,12 @@ ${liste.map((f) => `- ${f.chemin} (${f.contenu.length} caractères)`).join("\n")
       if (prete.analyse) throw new HttpError(409, `Bingoo analyse encore ${prete.analyse.nom} page par page (${prete.analyse.pages ? prete.analyse.pages + " pages lues" : "quelques minutes"}) : la construction démarrera sur cette analyse. Rien n'a été facturé.`);
       if (conceptionAReprendre(prete.conception, regime)) throw new HttpError(409, "Bingoo n'a pas réussi à concevoir un SaaS fidèle à l'original : rien n'a été construit ni facturé. Clique « Proposer une autre conception » à l'étape 1, puis relance.");
       dossier = prete.dossier_id;
+      // Construction échouée du même projet : elle reprend où elle s'est arrêtée (écrans finis gardés), sous le même plafond
+      const { data: echec } = await admin.from("build_v1_jobs").select("id, statut, dossier_id, cree").eq("workspace_id", ws.id).order("cree", { ascending: false }).limit(1).maybeSingle();
+      if (echec?.statut === "erreur" && echec.dossier_id === dossier && !String(d.offre ?? "").trim() && Date.parse(echec.cree) >= Date.parse(String((prete.conception as any)?.at ?? 0))) {
+        const { error } = await admin.from("build_v1_jobs").update({ reprise_demandee: true }).eq("id", echec.id).eq("statut", "erreur"); if (error) throw new HttpError(500, error.message);
+        await reprendreEchecs(); await relancerTour(); return { id: echec.id, reprise: true };
+      }
     }
     contenu = demandeInitiale(dossier, nom, correction, String(d.offre ?? "").slice(0, 1500));
   }
@@ -200,9 +206,16 @@ export async function avancerBuild(id: string | null = null) {
   // Arrêt d'urgence : rien n'avance, chaque projet garde ce qui est déjà payé et repart à la réouverture
   { const { MSG_PAUSE } = await import("./acces-build.mjs"); if ((await accesBuild(null)).message === MSG_PAUSE) { await admin.from("build_v1_jobs").update({ erreur: MSG_PAUSE }).eq("statut", "en_cours").is("erreur", null); return { pause: true }; }
     await admin.from("build_v1_jobs").update({ erreur: null }).eq("statut", "en_cours").eq("erreur", MSG_PAUSE); }
-  let q = admin.from("build_v1_jobs").select("id").eq("statut", "en_cours").or(`verrou.is.null,verrou.lt.${maintenant}`).order("maj").limit(1);
-  if (id) q = q.eq("id", id);
-  const { data: cand } = await q.maybeSingle();
+  let cand: { id: string } | null | undefined;
+  if (id) cand = (await admin.from("build_v1_jobs").select("id").eq("id", id).eq("statut", "en_cours").or(`verrou.is.null,verrou.lt.${maintenant}`).maybeSingle()).data;
+  else {
+    const { filePrete, SIMULTANEES, texteFile } = await import("./acces-build.mjs");
+    const [{ data: jobs }, { data: reglage }] = await Promise.all([admin.from("build_v1_jobs").select("id, cree, maj, verrou, app_id, tours, etape").eq("statut", "en_cours").order("cree").limit(500), admin.from("app_secrets").select("value").eq("name", "build_simultanes").maybeSingle()]);
+    const file = filePrete(jobs ?? [], Math.max(1, Number(reglage?.value) || SIMULTANEES));
+    // Le membre voit sa place avancer ; « maj » reste intact, rien d'autre ne bouge tant que son tour n'est pas venu
+    for (const x of file.attente) if (x.etape !== texteFile(x.avant)) await admin.from("build_v1_jobs").update({ etape: texteFile(x.avant) }).eq("id", x.id).eq("statut", "en_cours").is("app_id", null);
+    cand = file.actives.filter((j: any) => !j.verrou || Date.parse(j.verrou) < Date.now()).sort((a: any, b: any) => Date.parse(a.maj) - Date.parse(b.maj))[0];
+  }
   if (!cand) return { rien: true };
   // Prise du verrou : si une autre exécution vient de le prendre, on s'arrête
   const { data: pris } = await admin.from("build_v1_jobs").update({ verrou: new Date(Date.now() + VERROU_MS).toISOString() })
@@ -215,6 +228,18 @@ export async function avancerBuild(id: string | null = null) {
     if (r.suite) await relancerTour(); // la suite part tout de suite, sans attendre la minute
     return r;
   });
+}
+
+/** Reste-t-il de quoi construire un SaaS de plus, une fois servis tous ceux qui ont déjà payé ou qui sont en train de payer ? */
+export async function resteUnePlace(wsId: string) {
+  const { aiSpent, iaDisponible, iaSolde, plafondProjet } = await import("./core.ts"), { placesPremium } = await import("./acces-build.mjs"), { lirePlafond } = await import("./plafond-ia.mjs");
+  const combien = async (q: any) => { const { count, error } = await q; if (error) throw error; return count ?? 0; }, tete = { count: "exact" as const, head: true };
+  const [solde, depense, plaf, besoin, enCours, echecs, lancements, paiements] = await Promise.all([iaSolde(), aiSpent(null), admin.from("app_secrets").select("value").eq("name", "ia_plafond_jour").maybeSingle(), plafondProjet(),
+    combien(admin.from("build_v1_jobs").select("id", tete).eq("statut", "en_cours")), combien(admin.from("build_v1_jobs").select("id", tete).eq("statut", "erreur").is("alerte_at", null).gt("cree", new Date(Date.now() - 14 * 864e5).toISOString())),
+    combien(admin.from("workspaces").select("id", tete).eq("plan_status", "active").in("profile->onboarding_v1->auto->>etat", ["attente", "analyse", "conception", "pause"]).neq("id", wsId)),
+    combien(admin.from("saas_relances").select("workspace_id", tete).eq("type", "achat-ouvert").gt("at", new Date(Date.now() - 32 * 60e3).toISOString()).neq("workspace_id", wsId))]);
+  const attente = enCours + echecs + lancements + paiements, jour = lirePlafond(plaf.data?.value) - depense;
+  return { ok: await iaDisponible(wsId) && placesPremium({ solde: solde?.restant ?? null, jour, besoin, attente }) > 0, detail: `crédit restant ${solde ? solde.restant.toFixed(2) + " €" : "non déclaré"}, budget du jour restant ${jour.toFixed(2)} €, ${besoin.toFixed(2)} € par construction, ${attente} déjà attendue(s)` };
 }
 
 /** Un nouveau passage, dans sa propre tâche (la minute planifiée reste le secours). */

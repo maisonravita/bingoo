@@ -5,8 +5,8 @@
 import { admin, alerteJean, estPanneIA, iaDisponible, type Workspace } from "./core.ts";
 import { regimeV1 } from "./bingoo-v1-access.mjs";
 
-type Auto = { conceptions?: { cle: string; n: number }; refus?: string | null; essais?: number; demande?: string; etat?: string; videos?: string[]; maj?: string; erreur?: string };
-const VIDEOS_LANCEMENT = 2;
+type Auto = { scripts?: { n: number; essais: number }; info?: string; conceptions?: { cle: string; n: number }; refus?: string | null; essais?: number; demande?: string; etat?: string; videos?: string[]; maj?: string; erreur?: string };
+const VIDEOS_LANCEMENT = 2, ESSAIS_SCRIPT = 3;
 
 async function noter(ws: Workspace, auto: Auto) {
   const { data: frais } = await admin.from("workspaces").select("profile").eq("id", ws.id).single();
@@ -121,6 +121,15 @@ async function etapeAuto(ws: Workspace): Promise<string> {
     await noter(ws, { etat: "fini" }); return "fini";
   }
   const angles = ["Le problème du quotidien que ton SaaS règle, montré en 30 secondes", "Avant / après : la même tâche sans et avec ton SaaS"];
+  // Un script illisible était redemandé chaque minute, et payé à chaque fois (24 déc. 2026) : trois essais par vidéo, comptés avant de payer
+  if (!(await iaDisponible(ws.id))) { if (auto.etat !== "videos") await noter(ws, { etat: "videos" }); return "videos"; }
+  const essais = auto.scripts?.n === faites.length ? auto.scripts.essais : 0;
+  if (essais >= ESSAIS_SCRIPT) {
+    await noter(ws, { etat: "fini", erreur: "", info: "Ton SaaS est prêt. Une de tes vidéos de lancement n'a pas pu être écrite : lance-la depuis Studio UGC." });
+    await alerteJean("Bingoo! : vidéo de lancement non écrite", `Espace ${ws.id} : le script n° ${faites.length + 1} a échoué ${ESSAIS_SCRIPT} fois. Le SaaS est livré ; le membre peut relancer la vidéo depuis Studio UGC.`);
+    return "fini";
+  }
+  await noter(ws, { etat: "videos", scripts: { n: faites.length, essais: essais + 1 } });
   try {
     // La deuxième vidéo garde le présentateur de la première, même si le membre a ouvert un autre projet entre-temps
     const { data: premiere } = faites.length ? await admin.from("ugc_videos").select("script").eq("id", faites[0]).eq("workspace_id", ws.id).maybeSingle() : { data: null };
@@ -132,7 +141,8 @@ async function etapeAuto(ws: Workspace): Promise<string> {
     return ids.length >= VIDEOS_LANCEMENT ? "rendus" : "videos";
   } catch (e) {
     // IA en pause : les vidéos restent à faire, la minute suivante réessaie sans rien dépenser
-    if (estPanneIA(e)) { if (auto.etat !== "videos") await noter(ws, { etat: "videos" }); return "videos"; }
+    if ((e as any)?.status === 503) { await noter(ws, { etat: "videos", scripts: { n: faites.length, essais } }); return "videos"; }
+    if (estPanneIA(e)) return "videos"; // l'essai a pu être payé : il compte
     // Vidéos du mois déjà utilisées (2e projet) : le SaaS est livré, ce n'est pas un échec
     if ((e as any)?.status === 402) { await noter(ws, { etat: "fini", erreur: null, info: "Tes vidéos UGC du mois sont déjà utilisées : crée celles de ce projet le mois prochain dans Studio UGC." }); return "fini"; }
     await noter(ws, { etat: "erreur", erreur: ((e as Error)?.message ?? "").slice(0, 200) });
@@ -156,11 +166,11 @@ export async function autoCron() {
 
 /** Au paiement d'une offre qui construit (Premium, Build) : le lancement automatique est demandé. */
 export async function demanderAuto(wsId: string) {
-  const { data: w } = await admin.from("workspaces").select("profile").eq("id", wsId).single();
+  const { data: w, error: lu } = await admin.from("workspaces").select("profile").eq("id", wsId).single(); if (lu) throw lu;
   const p = ((w as any)?.profile ?? {}) as any;
   if (p.onboarding_v1?.auto?.demande) return;
   const profil = { ...p, onboarding_v1: { ...(p.onboarding_v1 ?? {}), auto: { demande: new Date().toISOString(), etat: "attente" } } };
-  await admin.from("workspaces").update({ profile: profil }).eq("id", wsId);
+  const { error } = await admin.from("workspaces").update({ profile: profil }).eq("id", wsId); if (error) throw error;
 }
 
 /** Bouton « Lancer » du membre : le lancement automatique reprend là où il en est (analyse et conception déjà payées gardées). */
