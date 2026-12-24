@@ -1019,6 +1019,7 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     const { data: ia } = await admin.from("ai_usage").select("cost_eur").gte("at", debut.toISOString()).limit(20000);
     const eur = Math.round((ia ?? []).reduce((t: number, x: any) => t + Number(x.cost_eur ?? 0), 0) * 100) / 100;
     out.ia_eur_jour = eur;
+    out.retards = await (await import("../_shared/alertes.ts")).livraisonsEnRetard().catch((e) => { console.error("livraisons en retard", e); return null; });
     if (eur >= 40) await alerterPanne("ia-jour", "dépenses d'IA élevées aujourd'hui", `Les appels d'IA ont coûté ${eur} € depuis minuit (habituellement moins de 10 € par jour). Vérifie qu'aucun robot ne tourne en boucle.`);
     return out;
   },

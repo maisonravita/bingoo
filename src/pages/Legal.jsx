@@ -63,7 +63,7 @@ export function Opposition() {
 }
 
 const editor = () => isPerson ? `${L.company}, personne physique, ${L.address}` : `${L.company}${L.form ? `, ${L.form}` : ""}${L.capital ? ` au capital de ${L.capital}` : ""}, dont le siège est situé ${L.address}${L.rcs ? `, immatriculée au RCS de ${L.rcs}` : ""}, SIRET ${L.siret}${L.vat ? `, TVA intracommunautaire ${L.vat}` : ""}`;
-const UPDATED = "22 décembre 2026";
+const UPDATED = "24 décembre 2026";
 const contact = () => L.contact_email || L.privacy_email;
 
 export function MentionsLegales() {
@@ -191,6 +191,8 @@ export function Conditions() {
       <p><b>Logiciels hébergés.</b> Bingoo Premium comprend 3 logiciels hébergés (Bingoo Pro : 1, Bingoo Build : 3). Un logiciel construit reste privé (visible par vous seul) jusqu'à ce que vous le publiiez depuis votre bureau.</p>
       <p><b>Paiement refusé.</b> Si un renouvellement n'est pas payé, vous en êtes informé par e-mail et dans l'application, et de nouvelles tentatives de prélèvement ont lieu pendant environ deux semaines. Dès le refus, les fonctions d'intelligence artificielle sont suspendues. <b>Cinq jours après le premier refus</b>, l'accès à {brand.name} et votre logiciel construit avec {brand.name} sont mis en pause (vos clients voient une page « service momentanément indisponible »). Tout est rétabli dès le paiement. Si aucune tentative n'aboutit, l'abonnement est résilié.</p>
       <p><b>Parrainage.</b> Quand une entreprise s'inscrit avec votre lien de parrainage puis règle son premier abonnement, vous recevez chacun un mois offert, déduit de la facture suivante. Le parrainage d'une entreprise que vous contrôlez ou de votre propre compte n'ouvre aucun droit.</p>
+
+      <p><b>Livraison de votre logiciel.</b> Si Bingoo Premium ne vous a pas livré un logiciel fonctionnel dans les 72 heures suivant votre premier paiement, vous pouvez demander le remboursement intégral de ce paiement en écrivant à {contact()}. Ce remboursement s'ajoute à vos autres droits, notamment ceux de l'article 3 bis, et ne les limite pas.</p>
 
       <h2>3 bis. Si vous êtes un consommateur</h2>
       <p><b>Droit de rétractation.</b> Vous disposez de 14 jours à compter de votre souscription pour vous rétracter, sans avoir à vous justifier (articles L221-18 et suivants du Code de la consommation). Il suffit de nous l'écrire à {contact()} (un simple message suffit) ; le remboursement intervient dans les 14 jours, par le moyen de paiement utilisé.</p>

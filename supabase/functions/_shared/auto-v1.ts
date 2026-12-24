@@ -117,7 +117,7 @@ async function etapeAuto(ws: Workspace): Promise<string> {
       return "rendus";
     }
     if ((rendus ?? []).some((v: any) => v.statut === "rendu_en_cours" || (v.statut === "pret" && !v.montage_url && !v.montage_erreur))) { if (auto.etat !== "rendus") await noter(ws, { etat: "rendus" }); return "rendus"; }
-    if (!(rendus ?? []).every((v: any) => v.statut === "pret" && v.montage_url)) { await noter(ws, { etat: "erreur", erreur: "Certaines vidéos nécessitent une intervention dans Studio UGC." }); return "erreur"; }
+    if (!(rendus ?? []).every((v: any) => v.statut === "pret" && v.montage_url)) { await noter(ws, { etat: "erreur", erreur: "Certaines vidéos nécessitent une intervention dans Studio UGC." }); await alerteJean("Bingoo! : vidéo de lancement en échec", `Espace ${ws.id} : ${(rendus ?? []).map((v: any) => String(v.montage_erreur ?? v.erreur ?? v.statut)).join(" ; ").slice(0, 400)}. Le SaaS est livré ; le membre peut relancer la vidéo depuis Studio UGC.`); return "erreur"; }
     await noter(ws, { etat: "fini" }); return "fini";
   }
   const angles = ["Le problème du quotidien que ton SaaS règle, montré en 30 secondes", "Avant / après : la même tâche sans et avec ton SaaS"];
@@ -146,6 +146,7 @@ async function etapeAuto(ws: Workspace): Promise<string> {
     // Vidéos du mois déjà utilisées (2e projet) : le SaaS est livré, ce n'est pas un échec
     if ((e as any)?.status === 402) { await noter(ws, { etat: "fini", erreur: null, info: "Tes vidéos UGC du mois sont déjà utilisées : crée celles de ce projet le mois prochain dans Studio UGC." }); return "fini"; }
     await noter(ws, { etat: "erreur", erreur: ((e as Error)?.message ?? "").slice(0, 200) });
+    await alerteJean("Bingoo! : vidéo de lancement en échec", `Espace ${ws.id} : ${((e as Error)?.message ?? "").slice(0, 300)}. Le SaaS est livré ; le membre peut relancer la vidéo depuis Studio UGC.`);
     return "erreur";
   }
 }
