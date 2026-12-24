@@ -12,7 +12,7 @@ globalThis.fetch = async (u, o = {}) => {
   const a = String(u?.url ?? u);
   if (a.startsWith("https://api.anthropic.com/")) return await fausseIA(JSON.parse(o.body), o.signal);
   if (a.startsWith("https://api.resend.com/")) { const c = JSON.parse(o.body ?? "{}"); if (o.method === "POST" && a.endsWith("/emails")) courriers.push(c); return RESEND ? vrai(u, o) : js({ id: randomUUID() }); }
-  if (a.startsWith("https://api.stripe.com/")) { demandesStripe++; if (listeStripe) return js({ data: listeStripe }); if (STRIPE) return vrai(u, o); const s = /subscriptions\/([^?]+)/.exec(a)?.[1]; return s && abonnementsStripe[s] ? js(abonnementsStripe[s]) : js({ data: [] }); }
+  if (a.startsWith("https://api.stripe.com/")) { demandesStripe++; if (listeStripe) return js({ data: listeStripe }); const s = /subscriptions\/([^?]+)/.exec(a)?.[1]; if (STRIPE && !abonnementsStripe[s]) return vrai(u, o); return s && abonnementsStripe[s] ? js(abonnementsStripe[s]) : js({ data: [] }); }
   if (a.startsWith(url)) return vrai(u, o);
   return js({ message: "hors préproduction : " + new URL(a).host }, 503);
 };
@@ -181,8 +181,9 @@ if (STRIPE) {
       const M = { "metadata[workspace_id]": id, "metadata[plan]": "bingoo_build", "metadata[periode]": "mois" }, s = await api("POST", "subscriptions", { customer: client.id, "items[0][price]": prix.id, ...M }); assert.equal(s.status, "active");
       const vus = new Set(), rejouer = async () => { const l = (await api("GET", `events?limit=100&created[gte]=${t0 - 60}`)).data.filter((e) => !vus.has(e.id) && (e.data.object.customer === client.id) && /^(invoice\.(paid|payment_failed)|customer\.subscription\.)/.test(e.type)).reverse(); for (const e of l) { vus.add(e.id); await V.stripeWebhook(signer(e)); } return l.map((e) => e.type); };
       const avancer = async (jours) => { const cible = (avancer.t ??= t0); avancer.t = cible + jours * 86400; await api("POST", `test_helpers/test_clocks/${horloge.id}/advance`, { frozen_time: avancer.t }); for (let k = 0; k < 60; k++) { if ((await api("GET", "test_helpers/test_clocks/" + horloge.id)).status === "ready") return; await new Promise((r) => setTimeout(r, 2000)); } throw new Error("horloge Stripe bloquée"); };
-      const recus = [await rejouer()]; const e1 = await etatWs(id); assert.equal(e1.plan_status, "active"); await avancer(32); recus.push(await rejouer()); const e2 = await etatWs(id); assert.equal(e2.plan_status, "active"); assert.ok(e2.period_end > e1.period_end, "renouvelé");
-      await carte("pm_card_chargeCustomerFail"); await avancer(31); recus.push(await rejouer()); assert.equal((await etatWs(id)).plan_status, "past_due", "carte refusée au renouvellement"); await api("DELETE", "subscriptions/" + s.id); recus.push(await rejouer()); assert.equal((await etatWs(id)).plan_status, "canceled");
+      const recus = [], attendre = async (quoi, ok) => { const l = []; for (let k = 0; k < 30; k++) { l.push(...await rejouer()); const e = await etatWs(id); if (ok(e)) { recus.push(l); return e; } await new Promise((r) => setTimeout(r, 3000)); } throw new Error(`${quoi} : jamais atteint, état ${JSON.stringify(await etatWs(id))}, événements ${l.join("+") || "aucun"}`); }; // Stripe publie ses événements avec un léger retard
+      const e1 = await attendre("activation", (e) => e.plan_status === "active" && !!e.period_end); await avancer(32); await attendre("renouvellement", (e) => e.plan_status === "active" && e.period_end > e1.period_end);
+      await carte("pm_card_chargeCustomerFail"); await avancer(31); await attendre("carte refusée au renouvellement", (e) => e.plan_status === "past_due"); await api("DELETE", "subscriptions/" + s.id); await attendre("résiliation", (e) => e.plan_status === "canceled");
       return `horloge de test avancée de 63 jours ; événements réels reçus : ${recus.map((x) => x.join("+")).join(" puis ")}`;
     } finally { await api("DELETE", "test_helpers/test_clocks/" + horloge.id).catch(() => null); }
   });
