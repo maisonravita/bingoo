@@ -232,14 +232,16 @@ export async function avancerBuild(id: string | null = null) {
 
 /** Reste-t-il de quoi construire un SaaS de plus, une fois servis tous ceux qui ont déjà payé ou qui sont en train de payer ? */
 export async function resteUnePlace(wsId: string) {
-  const { aiSpent, iaDisponible, iaSolde, plafondProjet } = await import("./core.ts"), { placesPremium } = await import("./acces-build.mjs"), { lirePlafond } = await import("./plafond-ia.mjs");
+  const { aiSpent, iaDisponible, iaSolde, plafondProjet } = await import("./core.ts"), { placesPremium, VIDEOS_CLIENT_USD } = await import("./acces-build.mjs"), { soldeAvatar } = await import("./studio-ugc.ts"), { lirePlafond } = await import("./plafond-ia.mjs");
   const combien = async (q: any) => { const { count, error } = await q; if (error) throw error; return count ?? 0; }, tete = { count: "exact" as const, head: true };
-  const [solde, depense, plaf, besoin, enCours, echecs, lancements, paiements] = await Promise.all([iaSolde(), aiSpent(null), admin.from("app_secrets").select("value").eq("name", "ia_plafond_jour").maybeSingle(), plafondProjet(),
+  const [avatar, videos, solde, depense, plaf, besoin, enCours, echecs, lancements, paiements] = await Promise.all([soldeAvatar(), combien(admin.from("workspaces").select("id", tete).eq("plan_status", "active").in("profile->onboarding_v1->auto->>etat", ["videos", "rendus"]).neq("id", wsId)), iaSolde(), aiSpent(null), admin.from("app_secrets").select("value").eq("name", "ia_plafond_jour").maybeSingle(), plafondProjet(),
     combien(admin.from("build_v1_jobs").select("id", tete).eq("statut", "en_cours")), combien(admin.from("build_v1_jobs").select("id", tete).eq("statut", "erreur").is("alerte_at", null).gt("cree", new Date(Date.now() - 14 * 864e5).toISOString())),
     combien(admin.from("workspaces").select("id", tete).eq("plan_status", "active").in("profile->onboarding_v1->auto->>etat", ["attente", "analyse", "conception", "pause"]).neq("id", wsId)),
     combien(admin.from("saas_relances").select("workspace_id", tete).eq("type", "achat-ouvert").gt("at", new Date(Date.now() - 32 * 60e3).toISOString()).neq("workspace_id", wsId))]);
-  const attente = enCours + echecs + lancements + paiements, jour = lirePlafond(plaf.data?.value) - depense;
-  return { ok: await iaDisponible(wsId) && placesPremium({ solde: solde?.restant ?? null, jour, besoin, attente }) > 0, detail: `crédit restant ${solde ? solde.restant.toFixed(2) + " €" : "non déclaré"}, budget du jour restant ${jour.toFixed(2)} €, ${besoin.toFixed(2)} € par construction, ${attente} déjà attendue(s)` };
+  const attente = enCours + echecs + lancements + paiements, jour = lirePlafond(plaf.data?.value) - depense, videosEur = VIDEOS_CLIENT_USD * 0.94;
+  // Trois réserves : le compte Anthropic (construction), le budget du jour (construction et vidéos), le compte HeyGen (vidéos). HeyGen injoignable : la vente passe, les vidéos partent plus tard.
+  const libre = placesPremium({ solde: solde?.restant ?? null, jour: Infinity, besoin, attente }) > 0 && placesPremium({ solde: Infinity, jour, besoin: besoin + videosEur, attente }) > 0 && (avatar == null || placesPremium({ solde: avatar, jour: Infinity, besoin: VIDEOS_CLIENT_USD, attente: attente + videos }) > 0);
+  return { ok: await iaDisponible(wsId) && libre, detail: `crédit restant ${solde ? solde.restant.toFixed(2) + " €" : "non déclaré"}, budget du jour restant ${jour.toFixed(2)} €, HeyGen ${avatar == null ? "non lu" : avatar.toFixed(2) + " $"}, ${besoin.toFixed(2)} € par construction et ${videosEur.toFixed(2)} € pour ses deux vidéos, ${attente} déjà attendue(s)` };
 }
 
 /** Un nouveau passage, dans sa propre tâche (la minute planifiée reste le secours). */

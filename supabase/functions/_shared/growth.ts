@@ -425,7 +425,7 @@ export async function checkout(ws: Workspace, userId: string, planKey: string, y
     const { resteUnePlace } = await import("./build-v1.ts"), place = await resteUnePlace(ws.id);
     if (!place.ok) {
       await admin.from("saas_relances").delete().eq("workspace_id", ws.id).eq("type", "achat-ouvert");
-      await (await import("./alertes.ts")).alerterPanne("credit-premium", "un membre n'a pas pu payer Premium, faute de place", `${place.detail}. Pour rouvrir les ventes : recharger Anthropic et mettre le compteur à jour, ou relever le budget du jour dans l'administration.`);
+      await (await import("./alertes.ts")).alerterPanne("credit-premium", "un membre n'a pas pu payer Premium, faute de place", `${place.detail}. Pour rouvrir les ventes, selon ce qui manque : recharger Anthropic et mettre le compteur à jour, recharger HeyGen, ou relever le budget du jour dans l'administration.`);
       throw new HttpError(503, "Toutes les places de construction du moment sont prises. Rien ne t'a été facturé et ton projet est gardé : réessaie un peu plus tard.");
     }
   }

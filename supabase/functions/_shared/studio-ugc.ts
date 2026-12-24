@@ -163,11 +163,17 @@ export async function rendreAvatar(wsId: string, id: string, choix: string | nul
     throw new HttpError(502, "La vidéo avec avatar n'a pas pu démarrer. Réessaie plus tard.");
   }
   await admin.from("ugc_videos").update({ statut: "rendu_en_cours", fournisseur_id: vid, erreur: null, maj: new Date().toISOString() }).eq("id", id);
-  // Prix par minute selon le moteur (help.heygen.com, 23 déc. 2026), 15 caractères par seconde. Moteur inconnu : le plus cher, jamais une sous-estimation.
-  // shortcut: le prix d'Avatar 6 n'est pas confirmé (1 $ annoncé dans le code), à recaler sur la première facture HeyGen
-  const minute = /avatar-6/.test(moteur) ? 1 : /avatar_?-?iii|avatar-3/i.test(moteur) ? 0.6 : /avatar_?-?iv|avatar-4/i.test(moteur) ? 4.83 : 7.2;
+  // Prix par minute selon le moteur (platform.heygen.com/pricing, 24 déc. 2026 ; facturé 1,65 à 1,70 $ pour 600 caractères), 15 caractères par seconde. Moteur inconnu : le plus cher, jamais une sous-estimation.
+  const minute = /avatar-6-turbo/.test(moteur) ? 3 : /avatar-6/.test(moteur) ? 6 : /avatar_?-?iii|avatar-3/i.test(moteur) ? 1 : /avatar_?-?iv|avatar-4/i.test(moteur) ? 4.83 : 7.2;
   await admin.from("ai_usage").insert({ workspace_id: wsId, feature: "studio/avatar", model: "heygen", input_tokens: 0, output_tokens: 0, searches: 0, cost_eur: Math.round((texte.length / 15 / 60) * minute * 0.94 * 1000) / 1000 }).then(() => null, () => null);
   return { statut: "rendu_en_cours" };
+}
+
+/** Solde HeyGen prépayé, en dollars ; null s'il n'est pas branché ou pas lisible. */
+export async function soldeAvatar(): Promise<number | null> {
+  const cle = await secret("heygen_api_key"); if (!cle) return null;
+  const r = await fetch("https://api.heygen.com/v3/users/me", { headers: { "X-Api-Key": cle }, signal: AbortSignal.timeout(6000) }).then((x) => x.json()).catch(() => null);
+  const n = r?.data?.wallet?.remaining_balance; return typeof n === "number" ? n : null;
 }
 
 // Les présentateurs proposés au membre : looks en portrait, prêts, avec leur image d'aperçu

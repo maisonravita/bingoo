@@ -471,8 +471,8 @@ export async function iaSolde(): Promise<{ credit: number; depense: number; rest
   const v = (k: string) => (data ?? []).find((x: { name: string }) => x.name === k)?.value ?? null;
   const credit = Number(v("ia_credit_eur")), depuis = v("ia_credit_depuis");
   if (!credit || !depuis) return null;
-  // La base rend 1 000 lignes au plus par lecture : tout est lu, sinon le crédit restant serait surestimé
-  let depense = 0; for (let k = 0; ; k++) { const { data: u, error } = await admin.from("ai_usage").select("cost_eur").gte("at", depuis).order("id").range(k * 1000, k * 1000 + 999); if (error) throw error; depense += (u ?? []).reduce((a: number, r: { cost_eur: number | null }) => a + Number(r.cost_eur ?? 0), 0) * 1.3; if ((u ?? []).length < 1000) break; }
+  // Les vidéos se paient chez HeyGen, pas sur le compte Anthropic. La base rend 1 000 lignes au plus par lecture : tout est lu, sinon le crédit restant serait surestimé
+  let depense = 0; for (let k = 0; ; k++) { const { data: u, error } = await admin.from("ai_usage").select("cost_eur").gte("at", depuis).neq("model", "heygen").order("id").range(k * 1000, k * 1000 + 999); if (error) throw error; depense += (u ?? []).reduce((a: number, r: { cost_eur: number | null }) => a + Number(r.cost_eur ?? 0), 0) * 1.3; if ((u ?? []).length < 1000) break; }
   const epuise = v("ia_credit_epuise_at");
   if (epuise && new Date(epuise).getTime() > new Date(depuis).getTime()) return { credit, depense: credit, restant: 0, reserve: Number(v("ia_reserve_eur") ?? 3) };
   return { credit, depense: Math.round(depense * 100) / 100, restant: Math.round((credit - depense) * 100) / 100, reserve: Number(v("ia_reserve_eur") ?? 3) };
