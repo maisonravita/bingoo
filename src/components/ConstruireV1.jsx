@@ -95,10 +95,32 @@ function ValiderPublication({ app, nom, workspaceId, onPublie }) {
     <ul className="mt-3 space-y-1 text-[14px] text-[#26476F]">{["Les écrans font ce que tu attends", "Les textes parlent à ta clientèle", "Les prix sont les bons"].map((t) => <li key={t} className="flex items-start gap-2"><Check size={16} className="mt-0.5 shrink-0 text-[#1765E8]"/>{t}</li>)}</ul>
     <div className="mt-4 flex flex-wrap items-center gap-3">
       <button onClick={publier} disabled={busy || !!refus} className="inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-5 py-3 text-[15px] font-semibold text-white disabled:opacity-60">{busy ? <Loader2 size={17} className="animate-spin"/> : <Rocket size={17}/>} Publier {nom}</button>
-      <span className="text-[13px] text-[#52647B]">{refus ?? "Un écran à revoir ? Demande la correction plus bas avant de publier."}</span>
+      <span className="text-[13px] text-[#52647B]">{refus ?? "Quelque chose à changer ? Demande-le juste en dessous, avant ou après la publication."}</span>
     </div>
     {err && <p role="alert" className="mt-2 text-[14px] text-[#B42318]">{err}</p>}
   </div>;
+}
+
+// Le membre dit ce qu'il veut changer, avec ses mots ; Bingoo modifie, le robot rejoue les parcours, et la version d'avant reste à un clic
+const EXEMPLES = ["Ajoute un champ « téléphone » aux clients", "Mets les rendez-vous du jour en premier", "Change la phrase d'accueil de ma page de vente"];
+function DemanderModification({ app, nom, job, occupe, onDemander, onAnnuler }) {
+  const [texte, setTexte] = useState(""), [busy, setBusy] = useState(false), [err, setErr] = useState("");
+  const ici = job?.app_id === app.id && job?.modification, enCours = ici && job.statut === "en_cours", fin = ici ? (job.journal ?? []).findLast((x) => x.fin)?.fin : null;
+  const faire = async (f) => { setBusy(true); setErr(""); try { await f(); setTexte(""); } catch (e) { setErr(e?.message || "La demande n'est pas partie. Réessaie."); } finally { setBusy(false); } };
+  return <section className="mt-4 rounded-xl border border-[#BFD6F6] bg-[#F5F9FF] p-4 sm:p-5" aria-label={`Modifier ${nom}`}>
+    <h3 className="text-[17px] font-bold text-[#10243E]">Modifier {nom}</h3>
+    {enCours ? <p role="status" className="mt-2 flex items-start gap-2 text-[15px] text-[#26476F]"><Loader2 size={17} className="mt-0.5 shrink-0 animate-spin"/><span>« {job.modification} »<span className="block text-[14px] text-[#52647B]">{job.erreur ?? job.etape}. Tu peux fermer la page.</span></span></p>
+      : <form onSubmit={(e) => { e.preventDefault(); if (texte.trim()) faire(() => onDemander(texte.trim())); }}>
+        <label htmlFor={`modif-${app.id}`} className="mt-1 block text-[14px] text-[#52647B]">Dis ce que tu veux changer, avec tes mots. Une demande à la fois donne le meilleur résultat.</label>
+        <textarea id={`modif-${app.id}`} value={texte} onChange={(e) => setTexte(e.target.value.slice(0, 1000))} rows={3} placeholder={`Ex. : ${EXEMPLES[0]}`} className="mt-2 w-full resize-y rounded-xl border border-[#D5E3F2] bg-white p-3 text-[15px] leading-relaxed text-[#10243E] outline-none focus:border-[#1765E8]"/>
+        <div className="mt-2 flex flex-wrap gap-2">{EXEMPLES.slice(1).map((x) => <button key={x} type="button" onClick={() => setTexte(x)} className="min-h-[40px] rounded-lg border border-[#D5E3F2] bg-white px-3 text-[14px] text-[#26476F]">{x}</button>)}</div>
+        <button disabled={busy || occupe || !texte.trim()} className="mt-3 inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-[#1765E8] px-5 text-[15px] font-semibold text-white disabled:opacity-60">{busy && <Loader2 size={17} className="animate-spin"/>} Demander à Bingoo</button>
+        {occupe && <p className="mt-2 text-[14px] text-[#52647B]">Bingoo travaille déjà sur un de tes projets : ta demande pourra partir juste après.</p>}
+      </form>}
+    {ici && !enCours && (job.statut === "fini" ? <div role="status" className="mt-3 rounded-xl bg-white p-3 text-[14px] text-[#26476F]"><p><strong>{job.annulee ? "Version précédente remise." : "C'est fait."}</strong> {!job.annulee && fin}</p>{!job.annulee && <button type="button" disabled={busy} onClick={() => faire(() => onAnnuler(job.id))} className="mt-1 min-h-[40px] font-semibold text-[#1765E8] underline underline-offset-4">Revenir à la version d'avant</button>}</div>
+      : job.erreur && <p role="status" className="mt-3 rounded-xl bg-[#FFF4E5] p-3 text-[14px] text-[#7A4A00]">{job.erreur}</p>)}
+    {err && <p role="alert" className="mt-2 text-[14px] text-[#B42318]">{err}</p>}
+  </section>;
 }
 
 // Une étape repliable : repliée, elle tient sur une ligne (titre + où on en est) ; ouverte, elle montre son contenu
@@ -256,7 +278,7 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
   const [job, setJob] = useState(null), [busyBuild, setBusyBuild] = useState(false), [erreurBuild, setErreurBuild] = useState("");
   const chargerJob = useCallback(async () => {
     if (!workspaceId || !build) return;
-    const { data } = await supabase.from("build_v1_jobs").select("id, statut, tours, etape, app_id, erreur, cree, maj, journal").eq("workspace_id", workspaceId).order("cree", { ascending: false }).limit(1).maybeSingle();
+    const { data } = await supabase.from("build_v1_jobs").select("id, statut, tours, etape, app_id, erreur, cree, maj, journal, modification:plan->>modification, annulee:plan->annulee").eq("workspace_id", workspaceId).order("cree", { ascending: false }).limit(1).maybeSingle();
     setJob(data ?? null);
   }, [workspaceId, build]);
   useEffect(() => { chargerJob(); }, [chargerJob, conception]);
@@ -264,9 +286,9 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
     const t = setInterval(() => { if (!document.hidden) { chargerJob(); if (job?.statut === "en_cours") chargerSaas(); } }, job?.statut === "en_cours" ? 5000 : 20000);
     return () => clearInterval(t);
   }, [job?.statut, chargerJob, chargerSaas]);
-  const lancerBingoo = async (correction = null) => {
+  const lancerBingoo = async (correction = null, appId = null) => {
     setBusyBuild(true); setErreurBuild("");
-    try { await fn("v/build-v1", { workspace_id: workspaceId, dossier_id: dossierId, ...(correction ? { correction } : {}) }); await chargerJob(); aller(4); }
+    try { await fn("v/build-v1", { workspace_id: workspaceId, dossier_id: dossierId, ...(correction ? { correction, app_id: appId } : {}) }); await chargerJob(); aller(4); }
     catch (e) { setErreurBuild(e?.message || "La construction n'a pas pu démarrer. Réessaie dans un instant."); }
     finally { setBusyBuild(false); }
   };
@@ -285,7 +307,7 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
   const etapes = [
     { n: 1, court: "Conception", fait: !!conception && !!offreEnregistree.trim(), resume: conception ? `${conception.ecrans.length} écrans · ${conception.formules.map((f) => `${fr(f.prix)} €`).join(" / ")} par mois · ${offreEnregistree.trim() ? "ton offre enregistrée" : "écris ton offre"}` : busyConception ? "Bingoo conçoit ton SaaS…" : "À préparer" },
     { n: 2, court: "Ton IA", fait: build || (aCle && utilisee), resume: build ? (aCle && utilisee ? "Branché : ton IA voit Bingoo" : "Facultatif : avec Build, Bingoo construit pour toi") : aCle && utilisee ? "Branché : ton IA voit Bingoo" : aCle ? "Adresse créée, pas encore utilisée par ton IA" : "Une seule fois, 2 minutes" },
-    { n: 3, court: "Construction", fait: !enCoursBingoo && (!!envoye?.ok || !!saas?.length || job?.statut === "fini"), resume: enCoursBingoo ? `Bingoo construit · ${job.etape ?? "en cours"}` : job?.statut === "erreur" ? "Arrêtée : relance-la" : saas?.length ? (build ? "Construite" : "Lancée : ton IA construit") : envoye ? `Demande copiée pour ${envoye.nom}` : build ? "Un clic : Bingoo construit tout" : "Un clic : ton IA fait le reste" },
+    { n: 3, court: "Construction", fait: !enCoursBingoo && (!!envoye?.ok || !!saas?.length || job?.statut === "fini"), resume: enCoursBingoo ? `Bingoo ${job.modification ? "modifie" : "construit"} · ${job.etape ?? "en cours"}` : job?.statut === "erreur" && !job.modification ? "Arrêtée : relance-la" : saas?.length ? (build ? "Construite" : "Lancée : ton IA construit") : envoye ? `Demande copiée pour ${envoye.nom}` : build ? "Un clic : Bingoo construit tout" : "Un clic : ton IA fait le reste" },
     { n: 4, court: "Ton SaaS", fait: !!enLigne, resume: enLigne ? `${nomSaas} · ${gratuit ? "prêt, visible par toi seul" : "en ligne"}` : aValider && !gratuit ? `${(aValider.spec ?? aValider.brouillon)?.nom ?? "Ton SaaS"} · construit, à valider puis publier` : saas?.length ? `${nomSaas ?? "Ton SaaS"} · en construction` : "Il apparaît ici pendant la construction" },
     { n: 5, court: "Acquisition", fait: false, resume: gratuit ? "Inclus dans Bingoo Premium" : "Cibles, messages, calendrier de tests à valider" },
   ];
@@ -416,16 +438,16 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
       {build && <div className="mb-5 rounded-2xl border border-[#BFD6F6] bg-[#F5F9FF] p-5">
         {enCoursBingoo ? <>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="flex items-center gap-2 text-[16px] font-bold text-[#10243E]"><Loader2 size={18} className="animate-spin text-[#1765E8]"/> Bingoo construit ton SaaS</p>
+            <p className="flex items-center gap-2 text-[16px] font-bold text-[#10243E]"><Loader2 size={18} className="animate-spin text-[#1765E8]"/> {job.modification ? "Bingoo modifie ton SaaS" : "Bingoo construit ton SaaS"}</p>
             <button onClick={arreterBingoo} className="text-[13px] font-semibold text-[#52647B] underline underline-offset-4">Arrêter</button>
           </div>
           <p className="mt-1 text-[14px] text-[#26476F]">{job.etape ?? "En cours"}{ecransEcrits ? ` · ${ecransEcrits} écran${ecransEcrits > 1 ? "s" : ""} écrit${ecransEcrits > 1 ? "s" : ""}` : ""}</p>
           {job.erreur ? <p className="mt-2 rounded-lg bg-[#FFF4E5] px-3 py-2 text-[13px] text-[#7A4A00]">Bingoo est en pause quelques instants : il reprend tout seul, sans rien perdre de ce qui est déjà fait.</p>
-            : <p className="mt-2 text-[13px] text-[#52647B]">Tu peux fermer la page : la construction continue, et on t'envoie un e-mail dès que ton SaaS est prêt.</p>}
+            : <p className="mt-2 text-[13px] text-[#52647B]">Tu peux fermer la page : {job.modification ? "la modification continue sans toi." : "la construction continue, et on t'envoie un e-mail dès que ton SaaS est prêt."}</p>}
         </> : <>
           <p className="text-[16px] font-bold text-[#10243E]">{job?.statut === "fini" ? "Ton SaaS est construit" : "Bingoo construit ton SaaS pour toi"}</p>
           <p className="mt-1 text-[14px] leading-relaxed text-[#26476F]">{job?.statut === "fini" ? "Retrouve-le à l'étape 4. Pour le reconstruire depuis ta conception, relance la construction." : offreEnregistree.trim() ? "Bingoo suit ton offre et ta conception de l'étape 1 : ses données, ses écrans, ses pages publiques et ses formules." : <>Bingoo suit ta conception de l'étape 1. <button onClick={() => aller(1)} className="font-semibold text-[#1765E8] underline underline-offset-2">Écris d'abord ton offre</button> pour qu'il la respecte.</>}</p>
-          {job?.statut === "erreur" && <Message ok={false}>{job.erreur || "La construction s'est arrêtée."} Relance-la : Bingoo reprend depuis ta conception.</Message>}
+          {job?.statut === "erreur" && !job.modification && <Message ok={false}>{job.erreur || "La construction s'est arrêtée."} Relance-la : Bingoo reprend depuis ta conception.</Message>}
           <button onClick={() => lancerBingoo()} disabled={busyBuild || !dossierId} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-5 py-3 text-[15px] font-semibold text-white disabled:opacity-60">{busyBuild ? <Loader2 size={18} className="animate-spin"/> : <Rocket size={18}/>} {job ? "Relancer la construction" : "Lancer la construction par Bingoo"}</button>
           {!dossierId && <p className="mt-2 text-[13px] text-[#52647B]">Ta conception se prépare…</p>}
         </>}
@@ -450,7 +472,7 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
       </div>}
     </Etape>
 
-    <Etape {...props(4)} titre="Ton SaaS" sousTitre={gratuit ? "Ton SaaS, en vrai, sur ordinateur et sur téléphone. Il reste visible par toi seul jusqu'à sa mise en ligne." : build ? "Stripe, chiffres, prix, infos légales : tout se règle ici. Pour corriger un écran, Bingoo s'en charge depuis la vérification." : "Stripe, chiffres, prix, infos légales : tout se règle ici. Pour les écrans et le design, demande à ton IA."}>
+    <Etape {...props(4)} titre="Ton SaaS" sousTitre={gratuit ? "Ton SaaS, en vrai, sur ordinateur et sur téléphone. Il reste visible par toi seul jusqu'à sa mise en ligne." : build ? "Modifications, Stripe, chiffres, prix, infos légales : tout se règle ici." : "Stripe, chiffres, prix, infos légales : tout se règle ici. Pour les écrans et le design, demande à ton IA."}>
       {saas === null ? <p className="flex items-center gap-2 text-[14px] text-[#7A8AA0]"><Loader2 size={16} className="animate-spin"/> Chargement…</p>
         : !saas.length ? <p className="rounded-xl border-2 border-dashed border-[#D5E3F2] bg-[#F8FAFD] px-4 py-6 text-center text-[15px] text-[#52647B]">{enCoursBingoo ? "Bingoo construit ton SaaS : il s'affichera ici dès que ses données et ses écrans seront créés." : "Pas encore de SaaS. Lance la construction à l'étape 3 : il s'affichera ici automatiquement."}</p>
         : <ul className="space-y-3">{saas.map((x) => {
@@ -463,7 +485,8 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
             {x.statut === "pret" && <RapportQualite app={x}/>}
             {x.statut === "pret" && <ParcoursJoues app={x}/>}
              {x.statut === "pret" && x.attente_validation && !gratuit && <ValiderPublication app={x} nom={nom} workspaceId={workspaceId} onPublie={chargerSaas}/>}
-            {x.statut === "pret" && <VerifRobot app={x} nom={nom} onBingoo={build ? (enCoursBingoo ? "encours" : () => lancerBingoo("robot")) : null}/>}
+            {x.statut === "pret" && <VerifRobot app={x} nom={nom} onBingoo={build ? (enCoursBingoo ? "encours" : () => lancerBingoo("robot", x.id)) : null}/>}
+            {x.statut === "pret" && build && <DemanderModification app={x} nom={nom} job={job} occupe={enCoursBingoo} onDemander={async (correction) => { await fn("v/build-v1", { workspace_id: workspaceId, app_id: x.id, correction }); await chargerJob(); }} onAnnuler={async (id) => { await fn("v/build-v1", { workspace_id: workspaceId, action: "annuler-modification", id }); await Promise.all([chargerJob(), chargerSaas()]); }}/>}
             {x.statut === "pret" && <ApercuSaasV1 app={x} prive={gratuit || !!x.attente_validation}/>}
             {x.statut === "pret" && !gratuit && !x.attente_validation && <ApresMiseEnLigne app={x} onOnglet={(o) => ouvrirOnglet(x.id, o)} onClients={() => aller(5)}/>}
             {x.statut === "pret" && (gratuit ? <MettreEnLigne nom={nom} onOffres={onOffres}/> : <div id={`reglages-${x.id}`}><MonSaasV1 app={x} workspaceId={workspaceId} onChange={chargerSaas} onglet={onglets[x.id] ?? "encaisser"} onOnglet={(o) => setOnglets((v) => ({ ...v, [x.id]: o }))}/></div>)}

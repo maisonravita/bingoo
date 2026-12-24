@@ -41,9 +41,15 @@ Règles propres à Bingoo Build :
 ${texte}`;
 }
 
-function demandeInitiale(dossierId: string | null, nom: string, correction: string | null, offre = "") {
+/** Le SaaS existe déjà : ses utilisateurs et leurs données comptent plus que la demande. */
+const demandeModification = (appId: string, nom: string, correction: string) => `Le SaaS « ${nom} » est construit (app_id ${appId}). Ouvre-le avec voir_saas, puis ouvre chaque écran concerné avec voir_saas (ecran_id) avant de le réécrire.
+${correction === "robot" ? "Corrige ce que le robot de vérification signale." : `Voici ce que demande son créateur, avec ses mots : « ${correction} »`}
+- Fais cette modification partout où elle a un effet (écrans, page de présentation, formules, champs), et rien d'autre : garde le reste du code, le style et les textes tels quels.
+- Écran : ecrire_ecran avec le code complet de l'écran. Nouvel écran, nouveau champ, texte de présentation, formule : modifier_saas.
+- Ne retire jamais une collection, un champ ou un écran que la demande ne vise pas : de vrais clients peuvent y avoir des données.
+- Si c'est impossible, ne change rien et explique pourquoi en une phrase simple. Sinon, termine par une ou deux phrases simples qui disent ce qui a changé et où le voir.`;
+function demandeInitiale(dossierId: string | null, nom: string, offre = "") {
   const sienne = offre ? `\nL'OFFRE DU MEMBRE, avec ses mots (prioritaire : si la conception du dossier la contredit, c'est son offre qui compte ; adapte écrans, textes, formules et prix pour la respecter, et note chaque adaptation avec noter_decision) : « ${offre} »` : "";
-  if (correction) return `Le SaaS « ${nom} » est déjà en ligne. Ouvre-le avec mes_saas puis voir_saas, et corrige ce que le robot de vérification signale${correction === "robot" ? "" : ` ainsi que ceci : ${correction}`}. Réécris les écrans concernés avec ecrire_ecran. Ne change rien d'autre.${sienne}`;
   return `Ouvre le dossier ${dossierId} (ouvrir_dossier). Construis « ${nom} » tel que conçu : creer_saas avec ce dossier_id (ses collections, ses écrans, ses pages publiques, ses formules, et une page de présentation sur mesure qui suit structure_page_origine du dossier, avec des textes originaux), puis ecrire_ecran pour chaque écran et chaque page publique jusqu'à la mise en ligne.${sienne}`;
 }
 
@@ -68,10 +74,16 @@ export async function lancerBuild(ws: any, b: any) {
   if (cours) return { id: cours.id, deja: true };
   const d = ws.profile?.onboarding_v1 ?? {};
   const nom = String(d.projectName || d.conception?.nom || "Mon SaaS").slice(0, 60);
-  const correction = typeof b.correction === "string" && b.correction.trim() ? b.correction.trim().slice(0, 600) : null;
+  const correction = typeof b.correction === "string" && b.correction.trim() ? b.correction.trim().slice(0, 1000) : null;
   const dossierId = typeof b.dossier_id === "string" && b.dossier_id ? b.dossier_id.slice(0, 80) : null;
   const acces = await accesBuild(ws.id, !!correction); if (!acces.ok) throw new HttpError(403, acces.message!);
-  const importId = typeof b.import_id === "string" && /^[0-9a-f-]{36}$/i.test(b.import_id) ? b.import_id : null;
+  // Modification : toujours un SaaS précis de cet espace, déjà construit
+  let cible: any = null;
+  if (correction) {
+    let q = admin.from("saas_apps").select("id, spec, version").eq("workspace_id", ws.id).eq("statut", "pret"); if (typeof b.app_id === "string") q = q.eq("id", b.app_id);
+    const { data } = await q.order("at", { ascending: false }).limit(1).maybeSingle(); cible = data; if (!cible?.spec) throw new HttpError(404, "SaaS introuvable : il doit être construit avant d'être modifié.");
+  }
+  const importId = !correction && typeof b.import_id === "string" && /^[0-9a-f-]{36}$/i.test(b.import_id) ? b.import_id : null;
   // Enveloppe IA du mois du membre (corrections comprises : elles sont illimitées en nombre). Vérifiée au lancement seulement :
   // une construction commencée va toujours au bout.
   { const { aiBalance, aiBudget, aiSpent } = await import("./core.ts");
@@ -87,9 +99,10 @@ export async function lancerBuild(ws: any, b: any) {
     contenu = `Le membre a importé le code d'un projet qu'il a fait ailleurs : « ${imp.nom} ». C'est SON projet : garde son nom, ses textes, ses écrans, ses données et ses parcours. Reconstruis-le en SaaS Bingoo (creer_saas sans dossier_id, puis ecrire_ecran pour chaque écran et chaque page publique jusqu'à la mise en ligne), avec le kit Bingoo : les comptes, les paiements et l'hébergement sont fournis par Bingoo, ne les recode pas.
 Lis les fichiers utiles avec lire_fichier_import (pas besoin de tout lire : les écrans, les modèles de données, les textes). Fichiers du projet :
 ${liste.map((f) => `- ${f.chemin} (${f.contenu.length} caractères)`).join("\n").slice(0, 12000)}${d.offre ? `\nL'OFFRE DU MEMBRE, avec ses mots (prioritaire) : « ${String(d.offre).slice(0, 1500)} »` : ""}`;
-  } else {
-    if (!correction && !dossierId) throw new HttpError(400, "Ta conception n'est pas encore prête : attends qu'elle s'affiche à l'étape 1.");
-    if (!correction) {
+  } else if (correction) contenu = demandeModification(cible.id, String(cible.spec.nom ?? nom), correction);
+  else {
+    if (!dossierId) throw new HttpError(400, "Ta conception n'est pas encore prête : attends qu'elle s'affiche à l'étape 1.");
+    {
       // Garde-fou : Bingoo Build ne construit jamais sur une conception par règles ou sans correspondance avec l'original.
       // conceptionV1 la refait d'abord par l'IA si besoin (cas d'Alvorieo, conçu par modèle type puis construit hors sujet).
       const { conceptionV1 } = await import("./conception-v1.ts");
@@ -107,7 +120,7 @@ ${liste.map((f) => `- ${f.chemin} (${f.contenu.length} caractères)`).join("\n")
         await reprendreEchecs(); await relancerTour(); return { id: echec.id, reprise: true };
       }
     }
-    contenu = demandeInitiale(dossier, nom, correction, String(d.offre ?? "").slice(0, 1500));
+    contenu = demandeInitiale(dossier, nom, String(d.offre ?? "").slice(0, 1500));
   }
   // Constructions complètes du mois (coût IA réel ≈ 1,65 € chacune) : plafond de l'offre ; les corrections ne comptent pas
   if (!correction) {
@@ -129,15 +142,28 @@ ${liste.map((f) => `- ${f.chemin} (${f.contenu.length} caractères)`).join("\n")
     const outilId = "toolu_bingoo_dossier_initial";
     messages.push({role:"assistant",content:[{type:"tool_use",id:outilId,name:"ouvrir_dossier",input:{dossier_id:dossier}}]}, {role:"user",content:[{type:"tool_result",tool_use_id:outilId,content:JSON.stringify(resultat??null).slice(0,20000)}]});
   }
-  const { data: job, error } = await admin.from("build_v1_jobs").insert({ workspace_id: ws.id, dossier_id: dossier, import_id: importId, messages, ...(v2 ? { plan: { methode: 2, nom } } : {}), etape: importId ? "Lecture de ton projet importé" : correction ? "Correction de ton SaaS" : "Lecture de ta conception" }).select("id").single();
+  const { data: job, error } = await admin.from("build_v1_jobs").insert({ workspace_id: ws.id, dossier_id: correction ? null : dossier, import_id: importId, messages, ...(v2 ? { plan: { methode: 2, nom } } : {}),
+    // La version d'avant est gardée : le membre peut y revenir d'un clic
+    ...(correction ? { app_id: cible.id, plan: { modification: correction.slice(0, 300), avant: { version: cible.version, spec: cible.spec } } } : {}), etape: importId ? "Lecture de ton projet importé" : correction ? "Lecture de ta demande" : "Lecture de ta conception" }).select("id").single();
   // Deux lancements simultanés (paiement, bureau, minute) : la base n'accepte qu'une construction en cours par espace
   if (error?.code === "23505") { const { data: deja } = await admin.from("build_v1_jobs").select("id").eq("workspace_id", ws.id).eq("statut", "en_cours").maybeSingle(); if (deja) return { id: deja.id, deja: true }; }
   if (importId && job) await admin.from("imports_zip").update({ job_id: job.id }).eq("id", importId);
   if (error) throw new HttpError(500, error.message);
-  await admin.from("activity").insert({ workspace_id: ws.id, kind: "build_v1", summary: correction ? `Bingoo corrige « ${nom} »` : `Bingoo construit « ${nom} »` }).then(() => null, () => null);
+  await admin.from("activity").insert({ workspace_id: ws.id, kind: "build_v1", summary: correction ? `Bingoo modifie « ${String(cible.spec.nom ?? nom)} »` : `Bingoo construit « ${nom} »` }).then(() => null, () => null);
   // La construction avance dans sa propre tâche, chaque minute : ici, la conception a déjà consommé une partie du temps permis
-  if (v2) await relancerTour();
+  if (v2 || correction) await relancerTour();
   return { id: job!.id };
+}
+
+/** Revenir à la version d'avant la dernière modification. Les données des utilisateurs ne bougent pas ; le robot rejoue tout. */
+export async function annulerModification(wsId: string, jobId: string) {
+  const { data: j } = await admin.from("build_v1_jobs").select("id, app_id, statut, plan").eq("workspace_id", wsId).eq("id", jobId).maybeSingle(), plan = (j as any)?.plan;
+  if (!plan?.avant?.spec || !j?.app_id) throw new HttpError(404, "Aucune version précédente à reprendre.");
+  if (j.statut === "en_cours") throw new HttpError(409, "La modification est en cours : arrête-la d'abord.");
+  const { data: app } = await admin.from("saas_apps").select("version").eq("id", j.app_id).eq("workspace_id", wsId).eq("statut", "pret").maybeSingle(); if (!app) throw new HttpError(404, "SaaS introuvable.");
+  const { error } = await admin.from("saas_apps").update({ spec: plan.avant.spec, version: (app.version ?? 1) + 1, maj: new Date().toISOString() }).eq("id", j.app_id).eq("workspace_id", wsId); if (error) throw new HttpError(500, error.message);
+  await admin.from("build_v1_jobs").update({ plan: { modification: plan.modification, annulee: true }, etape: "Version précédente remise", maj: new Date().toISOString() }).eq("id", j.id);
+  return { ok: true };
 }
 
 export async function etatBuild(wsId: string) {
@@ -261,7 +287,8 @@ export async function relancerTour() {
 async function tours(jobId: string, wsId: string) {
   const debut = Date.now();
   const systeme = await consigne(wsId);
-  const { data: j0 } = await admin.from("build_v1_jobs").select("import_id, dossier_id, messages").eq("id", jobId).single();
+  const { data: j0 } = await admin.from("build_v1_jobs").select("import_id, dossier_id, messages, app_id, plan").eq("id", jobId).single();
+  const modif = !!(j0 as any)?.plan?.modification;
   const importId = (j0?.import_id as string | null) ?? null;
   // Le membre peut remplacer sa conception par sa propre offre : ne pas imposer l'ancienne structure.
   const standard = !importId && j0?.dossier_id && String(j0?.messages?.[0]?.content ?? "").startsWith("Ouvre le dossier ") && !String(j0?.messages?.[0]?.content ?? "").includes("L'OFFRE DU MEMBRE");
@@ -323,6 +350,12 @@ async function tours(jobId: string, wsId: string) {
     if (!appels.length) {
       // L'IA a fini de parler : le SaaS est-il en ligne ?
       const { data: app } = appId ? await admin.from("saas_apps").select("statut, attente_validation, spec").eq("id", appId).eq("workspace_id", wsId).maybeSingle() : { data: null };
+      // Modification : finie seulement si quelque chose a vraiment changé. Un refus expliqué s'arrête là, sans reprise payante.
+      if (modif) {
+        const change = journal.some((x: any) => x?.ok && ["ecrire_ecran", "modifier_saas"].includes(x.outil)), dit = contenu.filter((x) => x.type === "text").map((x) => String(x.text ?? "")).join("\n").trim().slice(0, 800);
+        await admin.from("build_v1_jobs").update({ statut: change ? "fini" : "arrete", etape: change ? "Modification faite : Bingoo rejoue les parcours" : "Aucun changement", erreur: change ? null : dit || "Bingoo n'a rien changé. Reformule ta demande avec le nom de l'écran.", journal: [...journal, { t: Date.now(), fin: dit }], verrou: null, maj: new Date().toISOString() }).eq("id", jobId).eq("statut", "en_cours");
+        return { fini: true };
+      }
       if (app?.statut === "pret" && plan) {
         const audit = auditStructure(plan, app.spec);
         if (audit.disponible && !audit.ok) {
@@ -358,6 +391,8 @@ async function tours(jobId: string, wsId: string) {
             sortie = { chemin: f.chemin, contenu: f.contenu.slice(0, 40000) };
           } else {
             if (!OUTILS_BUILD.includes(nom)) throw new Error("Outil non disponible pendant une construction Bingoo Build.");
+            // Une modification ne touche que le SaaS demandé, même si l'IA en vise un autre
+            if (modif) { if (nom === "creer_saas") throw new Error("Le SaaS existe déjà : modifie-le avec ecrire_ecran ou modifier_saas."); if (["ecrire_ecran", "modifier_saas", "voir_saas"].includes(nom)) input.app_id = appId; }
             // Reprise sans doublon : un SaaS déjà créé par cette construction n'est jamais recréé (un 2e SaaS coûtait un hébergement et des jetons)
             if (nom === "creer_saas" && appId) {
               const { data: deja } = await admin.from("saas_apps").select("statut").eq("id", appId).maybeSingle();
