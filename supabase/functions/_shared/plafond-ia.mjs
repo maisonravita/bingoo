@@ -1,23 +1,16 @@
 // Protection globale des dépenses IA : la règle, sans accès réseau (testée dans tests/plafond-ia.mjs).
-// Réglage : app_secrets « ia_plafond_jour » (euros par jour, minuit UTC à minuit UTC), modifiable sans redéploiement.
+// Réglage lu en base par ia_plafond_du_jour() : app_secrets « ia_plafond_jour » (euros par jour, minuit UTC à minuit UTC), modifiable sans redéploiement.
 //   0          → toute l'IA est en pause
 //   vide/faux  → 5 € (jamais « sans limite » par accident)
-export const PLAFOND_DEFAUT = 5;
 export const PART_TACHES_DE_FOND = 0.7; // les tâches de fond s'arrêtent avant, pour laisser la place aux membres
 export const PART_ALERTE = 0.8;
 
-export function lirePlafond(valeur) {
-  if (valeur === null || valeur === undefined || String(valeur).trim() === "") return PLAFOND_DEFAUT;
-  const n = Number(String(valeur).trim().replace(",", "."));
-  return Number.isFinite(n) && n >= 0 ? n : PLAFOND_DEFAUT;
-}
-
-/** { bloque, alerte: null | "80" | "stop" } */
-export function decisionPlafond({ depense, plafond, live }) {
+/** base : budget sans les ventes. Les tâches de fond n'ont droit qu'à lui, jamais à l'argent réservé aux clients. */
+export function decisionPlafond({ depense, plafond, live, base = plafond }) {
   if (!Number.isFinite(depense)) return { bloque: true, alerte: null }; // compteur illisible : on ne dépense pas à l'aveugle
   if (depense >= plafond) return { bloque: true, alerte: "stop" };
   const alerte = depense >= plafond * PART_ALERTE ? "80" : null;
-  return { bloque: !live && depense >= plafond * PART_TACHES_DE_FOND, alerte };
+  return { bloque: !live && depense >= Math.min(base, plafond) * PART_TACHES_DE_FOND, alerte };
 }
 
 /** L'alerte du jour a-t-elle déjà été envoyée ? (une par niveau et par jour UTC) */

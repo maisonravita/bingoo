@@ -20,13 +20,13 @@ function Depenses() {
   useEffect(() => { charger(); const t = setInterval(charger, 60000); return () => clearInterval(t); }, [charger]);
   const appel = async (rpc, args) => { setOccupe(true); setErr(""); const { data, error } = await supabase.rpc(rpc, args); setOccupe(false); if (error) { setErr(error.message); return false; } setD(data); return true; };
   if (!d) return <Card className="p-5">{err ? <p role="alert" className="text-sm text-bad">{err}</p> : <Spinner />}</Card>;
-  const max = Number(d.plafond_jour ?? 5), auj = Number(d.aujourdhui ?? 0), restant = Number(d.restant_reel ?? 0), pause = max === 0 || auj >= max;
+  const b = d.budget_jour ?? {}, max = Number(b.plafond ?? d.plafond_jour ?? 5), auj = Number(d.aujourdhui ?? 0), restant = Number(d.restant_reel ?? 0), pause = max === 0 || auj >= max;
   const pct = max > 0 ? Math.min(100, Math.round((auj / max) * 100)) : 100;
   return (
     <Card className="p-5">
       <Titre droite="mis à jour chaque minute">Dépenses IA</Titre>
       <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Chiffre label="Aujourd'hui" valeur={eur(auj)} detail={`sur ${eur(max)} autorisés`} alerte={pct >= 80} />
+        <Chiffre label="Aujourd'hui" valeur={eur(auj)} detail={`sur ${eur(max)} autorisés${b.global != null ? `, ${eur(b.global)} au plus` : ""}`} alerte={pct >= 80} />
         <Chiffre label="État de l'IA" valeur={pause ? "En pause" : d.epuise ? "Crédit vide" : "Active"} detail={pause ? "plafond du jour atteint" : d.epuise ? "recharge Anthropic" : "tout fonctionne"} alerte={pause || d.epuise} />
         {d.recharge_auto && !d.epuise ? <Chiffre label="Crédit Anthropic" valeur="Automatique" detail="rechargé par ta carte, dans la limite du plafond du jour" /> : <Chiffre label="Crédit Anthropic (estimé)" valeur={d.epuise ? eur(0) : eur(Math.max(0, restant))} detail={`recharge du ${jour(d.depuis)}`} alerte={d.epuise || restant <= 1} />}
         <Chiffre label="Dépensé depuis la recharge" valeur={eur(d.depense_reelle)} detail={`sur ${eur(d.credit)}`} />
@@ -34,11 +34,11 @@ function Depenses() {
       <div className="mt-3 h-2 overflow-hidden rounded-full bg-paper"><div className={cx("h-full rounded-full", pct >= 100 ? "bg-bad" : pct >= 80 ? "bg-warn" : "bg-good")} style={{ width: `${pct}%` }} /></div>
       <div className="mt-5 grid gap-5 border-t border-line pt-4 md:grid-cols-2">
         <form onSubmit={async (e) => { e.preventDefault(); if (await appel("admin_ia_plafond", { p_eur: Number(plafond) })) setPlafond(""); }}>
-          <label className="text-sm font-medium" htmlFor="adm-plafond">Plafond par jour (€)</label>
-          <div className="mt-1 flex flex-wrap gap-2"><input id="adm-plafond" type="number" min="0" max="200" step="0.5" value={plafond} onChange={(e) => setPlafond(e.target.value)} placeholder={String(max)} className="w-28 rounded-lg border border-line px-3 py-2" />
+          <label className="text-sm font-medium" htmlFor="adm-plafond">Budget de base par jour (€)</label>
+          <div className="mt-1 flex flex-wrap gap-2"><input id="adm-plafond" type="number" min="0" max="200" step="0.5" value={plafond} onChange={(e) => setPlafond(e.target.value)} placeholder={String(b.base ?? max)} className="w-28 rounded-lg border border-line px-3 py-2" />
             <Button disabled={occupe || plafond === "" || Number(plafond) < 0}>Enregistrer</Button>
             {max > 0 ? <Button type="button" variant="secondary" disabled={occupe} onClick={() => appel("admin_ia_plafond", { p_eur: 0 })}>Mettre l'IA en pause</Button> : <Button type="button" variant="secondary" disabled={occupe} onClick={() => appel("admin_ia_plafond", { p_eur: 5 })}>Reprendre à 5 €</Button>}</div>
-          <p className="mt-1 text-[12.5px] text-ink-soft">Au plafond, toute l'IA s'arrête jusqu'à minuit UTC. Aucun projet n'est perdu. Tu reçois un e-mail à 80 % puis à l'arrêt.</p>
+          <p className="mt-1 text-[12.5px] text-ink-soft">{b.global != null && `Les ventes encaissées s'y ajoutent : ${eur(b.caisse)} disponibles (${eur(b.net)} nets reçus depuis l'ouverture). `}Au plafond, toute l'IA s'arrête jusqu'à minuit UTC. Aucun projet n'est perdu. Tu reçois un e-mail à 80 % puis à l'arrêt.</p>
         </form>
         <form onSubmit={async (e) => { e.preventDefault(); if (await appel("admin_ia_recharge", { p_montant: Number(recharge) })) setRecharge(""); }}>
           <label className="text-sm font-medium" htmlFor="adm-recharge">J'ai rechargé : solde Anthropic actuel (€)</label>

@@ -34,3 +34,15 @@ export async function livraisonsEnRetard() {
   }
   return n;
 }
+
+/** Prévenir avant la fermeture des ventes : limite Anthropic, solde HeyGen, plafond global, file trop longue. */
+export async function alertesCapacite() {
+  const { data: acces } = await admin.from("app_secrets").select("value").eq("name", "build_acces").maybeSingle(); if (acces?.value !== "ouvert") return null; // ventes fermées : rien à anticiper
+  const { etatCapacite } = await import("./build-v1.ts"), { delaiMinutes, placesRestantes, texteDelai } = await import("./capacite.mjs"), e = await etatCapacite(), places = placesRestantes(e, 200), dites: string[] = [];
+  const dire = async (cle: string, sujet: string, texte: string) => { dites.push(cle); await alerterPanne(cle, sujet, texte); };
+  if (e.solde != null && e.solde < Math.max(Number(e.limite) * 0.3, (e.attente + 5) * e.coutIA)) await dire("cap-anthropic", "Anthropic : bientôt à la limite", `Il reste ${e.solde.toFixed(2)} € avant la limite, soit environ ${Math.max(0, Math.floor(e.solde / e.coutIA) - e.attente)} nouveaux clients. Relève la limite mensuelle (platform.claude.com, Limites de dépenses), puis « ia_limite_mois_usd ».`);
+  if (e.avatar != null && e.avatar !== Infinity && e.avatar < (e.attente + e.videos + 5) * e.avatarClient) await dire("cap-heygen", "HeyGen : solde bientôt trop bas", `Il reste ${e.avatar.toFixed(2)} $, pour ${e.attente + e.videos} projet(s) déjà promis (${e.avatarClient} $ retenus chacun). Recharge HeyGen avant que les ventes se ferment.`);
+  if (e.budget.global != null && places < 5) await dire("cap-places", "Bingoo approche de sa capacité", `Encore ${places} client(s) possibles avant fermeture automatique des ventes. ${e.attente} projet(s) à livrer, ${e.depense.toFixed(2)} € dépensés aujourd'hui sur ${e.budget.global} € de plafond global.`);
+  if (delaiMinutes(e.attente, e.max) > 12 * 60) await dire("cap-delai", "Délai de livraison long", `${e.attente} projets en attente : ${texteDelai(delaiMinutes(e.attente, e.max))}.`);
+  return { places: e.budget.global == null ? null : places, attente: e.attente, dites };
+}

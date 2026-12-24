@@ -4,7 +4,7 @@ import { HttpError } from "./http.ts";
 import { regimeV1, autoriseRouteV1 } from "./bingoo-v1-access.mjs";
 // @ts-ignore module JS partagé (testé dans tests/plafond-ia.mjs)
 import { enveloppeApps } from "./quota-ia.mjs";
-import { compteBloque, decisionPlafond, dejaAlerte, lirePlafond, MSG_PLAFOND_IA } from "./plafond-ia.mjs";
+import { compteBloque, decisionPlafond, dejaAlerte, MSG_PLAFOND_IA } from "./plafond-ia.mjs";
 import { aiCtx, setAi } from "./ai-ctx.ts";
 // @ts-ignore module JS partagé
 import { ouvrirCaisse, PLAFOND_PROJET } from "./caisse-projet.mjs";
@@ -467,11 +467,17 @@ export const isTestSpace = (w: { plan?: string | null }) => w.plan === "fondateu
 // Sous 0,50 € : tout s'arrête proprement, avant que le compte Anthropic ne soit à zéro.
 let soldeCache: { at: number; restant: number | null } = { at: 0, restant: null };
 export async function iaSolde(): Promise<{ credit: number; depense: number; restant: number; reserve: number } | null> {
-  const { data } = await admin.from("app_secrets").select("name, value").in("name", ["ia_credit_eur", "ia_credit_depuis", "ia_reserve_eur", "ia_credit_epuise_at", "ia_recharge_auto"]);
+  const { data } = await admin.from("app_secrets").select("name, value").in("name", ["ia_credit_eur", "ia_credit_depuis", "ia_reserve_eur", "ia_credit_epuise_at", "ia_recharge_auto", "ia_limite_mois_usd"]);
   const v = (k: string) => (data ?? []).find((x: { name: string }) => x.name === k)?.value ?? null;
   const credit = Number(v("ia_credit_eur")), depuis = v("ia_credit_depuis");
   // Recharge automatique activée chez Anthropic : plus de solde à déclarer. Le budget du jour borne la dépense ; un vrai refus « solde vide » (carte refusée) arrête tout jusqu'à la prochaine réponse de l'IA.
-  if (v("ia_recharge_auto") === "1") { const restant = v("ia_credit_epuise_at") ? 0 : 1000; return { credit: 1000, depense: 1000 - restant, restant, reserve: Number(v("ia_reserve_eur") ?? 3) }; }
+  if (v("ia_recharge_auto") === "1") {
+    // Limite mensuelle fixée dans la Console Anthropic (déclarée ici, en dollars) : on s'arrête de vendre avant de la toucher, pas après
+    const limite = Number(v("ia_limite_mois_usd")) * 0.94 || 1000; let pris = 0;
+    if (v("ia_limite_mois_usd")) { const { data: d, error } = await admin.rpc("ia_depense_anthropic", { p_since: monthStart() }); if (error) throw error; pris = Number(d ?? 0); }
+    const restant = v("ia_credit_epuise_at") ? 0 : Math.max(0, Math.round((limite - pris) * 100) / 100);
+    return { credit: limite, depense: limite - restant, restant, reserve: Number(v("ia_reserve_eur") ?? 3) };
+  }
   if (!credit || !depuis) return null;
   // Les vidéos se paient chez HeyGen, pas sur le compte Anthropic. La base rend 1 000 lignes au plus par lecture : tout est lu, sinon le crédit restant serait surestimé
   let depense = 0; for (let k = 0; ; k++) { const { data: u, error } = await admin.from("ai_usage").select("cost_eur").gte("at", depuis).neq("model", "heygen").order("id").range(k * 1000, k * 1000 + 999); if (error) throw error; depense += (u ?? []).reduce((a: number, r: { cost_eur: number | null }) => a + Number(r.cost_eur ?? 0), 0) * 1.3; if ((u ?? []).length < 1000) break; }
@@ -517,7 +523,7 @@ async function noterCreditVide() {
     if (dejaAlerte(data?.value, maintenant)) return;
     await admin.from("app_secrets").upsert({ name: "ia_alerte_vide", value: maintenant });
     await admin.from("admin_alertes").insert({ texte: "Anthropic refuse de facturer (crédit épuisé ou limite mensuelle atteinte) : IA et ventes en pause" }).then(() => null, () => null);
-    await alerteJean("Bingoo! : crédit IA épuisé, IA en pause", "Anthropic refuse les demandes : le crédit du compte est à zéro (carte refusée ?) ou la limite de dépenses mensuelle fixée dans la Console est atteinte. Les ventes sont fermées et les constructions en cours sont en pause, sans perte. Recharge ou relève la limite sur platform.claude.com (Facturation, Limites de dépenses) : Bingoo! réessaie chaque heure et reprend tout seul.");
+    await alerteJean("Bingoo! : crédit IA épuisé, IA en pause", "Anthropic refuse les demandes : le crédit du compte est à zéro (carte refusée ?) ou la limite de dépenses mensuelle fixée dans la Console est atteinte. Les ventes sont fermées et les constructions en cours sont en pause, sans perte. Recharge ou relève la limite sur platform.claude.com (Facturation, Limites de dépenses) : Bingoo! réessaie chaque minute et reprend tout seul.");
   } catch (_) { /* une alerte ratée ne doit rien casser */ }
 }
 /** L'IA répond : la recharge est passée, le marqueur « épuisé » est levé (sinon les tâches de fond restaient bloquées). */
@@ -526,7 +532,7 @@ async function finCreditVide() {
   await admin.from("app_secrets").delete().eq("name", "ia_credit_epuise_at").then(() => null, () => null);
   soldeCache = { at: 0, restant: null };
 }
-/** Chaque heure, tant que le compte est bloqué : un appel d'un jeton (moins de 0,0001 €) dit s'il répond de nouveau. Sans lui, les ventes resteraient fermées après une recharge si personne n'utilise l'IA. */
+/** Chaque minute, tant que le compte est bloqué : un appel d'un jeton (moins de 0,0001 €) dit s'il répond de nouveau. Sans lui, les ventes resteraient fermées après une recharge si personne n'utilise l'IA. */
 export async function essaiReprise(): Promise<boolean | null> {
   const { data } = await admin.from("app_secrets").select("value").eq("name", "ia_credit_epuise_at").maybeSingle(), cle = env("ANTHROPIC_API_KEY");
   if (!data?.value || !cle) return null;
@@ -557,19 +563,26 @@ async function gardeCredit(live: boolean) {
 // Un seul plafond par jour pour TOUT ce qui coûte (Anthropic, images, avatars, voix) : construction Bingoo Build et vidéos UGC
 // comprises, alors qu'elles passaient à côté. Au plafond : tout s'arrête, même les demandes des membres, et Jean est prévenu
 // par e-mail (à 80 %, puis à l'arrêt ; une fois par jour chacun). Reprise automatique à minuit UTC.
+export type BudgetJour = { base: number; global: number | null; part: number; net: number; caisse: number; plafond: number };
+/** Budget du jour : la base, plus la part des ventes encaissées pas encore dépensée, sous le plafond global autorisé (migration budget_evolutif). */
+export async function budgetDuJour(): Promise<BudgetJour> {
+  const { data, error } = await admin.rpc("ia_plafond_du_jour"); const b = data as BudgetJour | null;
+  if (error || !b || !Number.isFinite(Number(b.plafond))) throw new HttpError(503, "Plafonds IA indisponibles.");
+  return { ...b, base: Number(b.base), global: b.global == null ? null : Number(b.global), part: Number(b.part), net: Number(b.net), caisse: Number(b.caisse), plafond: Number(b.plafond) };
+}
 export async function gardeDepense(live = !!(aiCtx.getStore() ?? {}).live) {
-  const { data, error } = await admin.from("app_secrets").select("name, value").in("name", ["ia_plafond_jour", "ia_plafond_alerte_80", "ia_plafond_alerte_stop"]);
+  const [{ data, error }, budget] = await Promise.all([admin.from("app_secrets").select("name, value").in("name", ["ia_plafond_alerte_80", "ia_plafond_alerte_stop"]), budgetDuJour()]);
   if (error || !data) throw new HttpError(503, "Plafonds IA indisponibles.");
   const v = (k: string) => (data as { name: string; value: string }[]).find((x) => x.name === k)?.value ?? null;
-  const plafond = lirePlafond(v("ia_plafond_jour")), depense = await aiSpent(null);
-  const { bloque, alerte } = decisionPlafond({ depense, plafond, live });
+  const { plafond, base } = budget, depense = await aiSpent(null);
+  const { bloque, alerte } = decisionPlafond({ depense, plafond, live, base });
   const maintenant = new Date().toISOString();
   if (alerte && !dejaAlerte(v(`ia_plafond_alerte_${alerte}`), maintenant)) {
     await admin.from("app_secrets").upsert({ name: `ia_plafond_alerte_${alerte}`, value: maintenant }).then(() => null, () => null);
     await admin.from("admin_alertes").insert({ texte: alerte === "stop" ? `IA en pause : ${depense.toFixed(2)} € dépensés aujourd'hui, plafond ${plafond.toFixed(2)} €` : `IA à 80 % du plafond du jour : ${depense.toFixed(2)} € sur ${plafond.toFixed(2)} €` }).then(() => null, () => null);
     await alerteJean(alerte === "stop" ? `Bingoo! : IA en pause, plafond de ${plafond.toFixed(2)} € atteint` : `Bingoo! : 80 % du budget IA du jour utilisé`,
       alerte === "stop"
-        ? `Bingoo! a dépensé ${depense.toFixed(2)} € d'IA aujourd'hui, pour un plafond de ${plafond.toFixed(2)} €. Toute l'IA est en pause, constructions comprises. Aucun projet n'est perdu : tout reprend seul à minuit UTC (1 h à Paris en hiver).\n\nPour reprendre plus tôt : augmente « ia_plafond_jour » dans Supabase (table app_secrets), en euros par jour.`
+        ? `Bingoo! a dépensé ${depense.toFixed(2)} € d'IA aujourd'hui, pour un plafond de ${plafond.toFixed(2)} €. Toute l'IA est en pause, constructions comprises. Aucun projet n'est perdu : tout reprend seul à minuit UTC (1 h à Paris en hiver).\n\nPour reprendre plus tôt : augmente le budget de base dans l'administration, ou « ia_plafond_global_jour » (plafond global autorisé) dans Supabase, table app_secrets.`
         : `Bingoo! a dépensé ${depense.toFixed(2)} € d'IA aujourd'hui, sur un plafond de ${plafond.toFixed(2)} €. À ${plafond.toFixed(2)} €, toute l'IA se mettra en pause jusqu'à minuit UTC.\n\nPlafond réglable : « ia_plafond_jour » dans Supabase (table app_secrets), en euros par jour.`);
   }
   if (bloque) throw new HttpError(503, live ? MSG_PLAFOND_IA : "Pause de sécurité : les tâches de fond s'arrêtent avant le plafond IA du jour.");

@@ -572,8 +572,8 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
   },
   async "build-v1-tour"(req) {
     await cron(req);
-    const { avancerBuild, reprendreEchecs } = await import("../_shared/build-v1.ts");
-    return await enArrierePlan("build-v1-tour", (async () => { await reprendreEchecs().catch((e) => console.error("reprises", e)); return await avancerBuild(null); })());
+    const { avancerBuild, reprendreEchecs } = await import("../_shared/build-v1.ts"), minute = !(await req.json().catch(() => ({})))?.suite;
+    return await enArrierePlan("build-v1-tour", (async () => { if (minute) await (await import("../_shared/core.ts")).essaiReprise().catch((e) => console.error("essai de reprise", e)); await reprendreEchecs().catch((e) => console.error("reprises", e)); return await avancerBuild(null, minute); })());
   },
   async "saas-lancement-cron"(req) {
     await cron(req);
@@ -1019,9 +1019,11 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     const { data: ia } = await admin.from("ai_usage").select("cost_eur").gte("at", debut.toISOString()).limit(20000);
     const eur = Math.round((ia ?? []).reduce((t: number, x: any) => t + Number(x.cost_eur ?? 0), 0) * 100) / 100;
     out.ia_eur_jour = eur;
-    out.reprise = await (await import("../_shared/core.ts")).essaiReprise().catch((e) => { console.error("essai de reprise", e); return null; });
+    out.encaissements = await (await import("../_shared/growth.ts")).majEncaissements().catch((e) => { console.error("encaissements", e); return null; });
+    out.capacite = await (await import("../_shared/alertes.ts")).alertesCapacite().catch((e) => { console.error("capacité", e); return null; });
     out.retards = await (await import("../_shared/alertes.ts")).livraisonsEnRetard().catch((e) => { console.error("livraisons en retard", e); return null; });
-    if (eur >= 40) await alerterPanne("ia-jour", "dépenses d'IA élevées aujourd'hui", `Les appels d'IA ont coûté ${eur} € depuis minuit (habituellement moins de 10 € par jour). Vérifie qu'aucun robot ne tourne en boucle.`);
+    const budget = await (await import("../_shared/core.ts")).budgetDuJour().catch(() => null);
+    if (eur >= Math.max(40, (budget?.plafond ?? 0) * 0.9)) await alerterPanne("ia-jour", "dépenses d'IA élevées aujourd'hui", `Les appels d'IA ont coûté ${eur} € depuis minuit, pour un budget de ${budget?.plafond ?? "?"} €. Vérifie qu'aucun robot ne tourne en boucle.`);
     return out;
   },
   async "oeil-relance"(req) {
@@ -2967,9 +2969,7 @@ JSON seul : { "objets": ["description anglaise courte et précise de l'objet 1 (
     const { data: pauses } = await admin.from("saas_apps").select("id, workspace_id, brouillon, etape").eq("statut", "en_cours").like("etape", "En pause%").or(horsBuild).lt("maj", new Date(Date.now() - 15 * 60e3).toISOString()).limit(5);
     // L'IA est-elle disponible ? (plafond du jour atteint ou compte vide : on attend sans relancer, sans compter de tour)
     const { iaSolde } = await import("../_shared/core.ts");
-    const { data: plaf } = await admin.from("app_secrets").select("value").eq("name", "ia_plafond_jour").maybeSingle();
-    const { lirePlafond } = await import("../_shared/plafond-ia.mjs");
-    const plafond = lirePlafond(plaf?.value), soldeIa = await iaSolde().catch(() => null);
+    const plafond = (await (await import("../_shared/core.ts")).budgetDuJour()).plafond, soldeIa = await iaSolde().catch(() => null);
     const iaBloquee = ((await aiSpent(null)) >= plafond) || (soldeIa != null && soldeIa.restant <= 0);
     for (const a of (pauses ?? []) as any[]) {
       const vides = ((a.brouillon?.ecrans ?? []) as any[]).filter((e) => !e.code).map((e) => e.id);

@@ -4,13 +4,15 @@ Aujourd'hui `build_acces = beta` avec une liste vide : inscriptions ouvertes, ac
 
 ## Avant de cliquer
 1. Recharger Anthropic, puis Administration > Dépenses IA > « J'ai rechargé », avec le solde réel.
-2. Régler le budget du jour. Un nouveau client demande jusqu'à 1,50 € de construction et 3,38 € de vidéos, soit 4,88 €. 5 € par jour = 1 vente à la fois ; 20 € = 4 ; 50 € = 10.
-3. Recharger HeyGen (platform.heygen.com, Billing) : 3,60 $ retenus par nouveau client pour ses trois vidéos de 20 secondes au plus, environ 1 $ chacune. Sous 3,60 $, les ventes se ferment, sauf si la recharge automatique HeyGen est activée.
+2. Fixer l'argent autorisé (`app_secrets`) : `ia_plafond_jour` = base quotidienne (visiteurs, premières ventes) ; `ia_plafond_global_jour` = maximum absolu par jour, tous clients confondus ; `budget_depuis` = date d'ouverture. Chaque vente ajoute 25 % de son net encaissé (environ 7,32 €) au budget, pour une livraison qui coûte au plus 4,88 €. Remboursements et litiges sont retirés. Sans plafond global, rien ne grandit : seule la base compte.
+3. Crédits : recharge automatique Anthropic (`ia_recharge_auto = 1`) avec une limite mensuelle dans la Console, recopiée dans `ia_limite_mois_usd` pour que les ventes se ferment avant elle. HeyGen : recharge automatique, ou solde prépayé (3,60 $ retenus par client).
 4. Vérifier qu'aucun code promo à 100 % n'est actif dans Stripe.
 
 ## Ce qui se règle seul
-- **File d'attente** : 2 constructions à la fois (`app_secrets.build_simultanes`), les autres dans l'ordre d'arrivée ; le membre voit combien passent avant lui.
-- **Vente impossible** : crédit, budget du jour ou IA indisponibles, le paiement se refuse avant Stripe, rien n'est encaissé, un e-mail part (un toutes les 3 heures au plus). La place est retenue 30 minutes pendant le paiement.
+- **File d'attente** : 2 constructions à la fois au calme, jusqu'à 6 quand la file grandit (`app_secrets.build_simultanes` = maximum), une seule si l'IA vient de refuser. Ordre d'arrivée ; le membre voit combien passent avant lui et le temps estimé, et le délai du moment s'affiche sur la page de paiement.
+- **Pas de quota de clients** : la vente se ferme seulement si l'argent autorisé, un compte fournisseur ou le délai de 48 h ne suivent plus.
+- **Alertes avant la fermeture** (chaque heure) : limite Anthropic, solde HeyGen, moins de 5 places, plus de 12 h d'attente.
+- **Vente impossible** : crédit, argent autorisé ou IA indisponibles, le paiement se refuse avant Stripe, rien n'est encaissé, un e-mail part (un toutes les 3 heures au plus). La place est retenue 30 minutes pendant le paiement.
 - **Échec** : deux reprises automatiques sur la même construction, sous le même plafond de 1,50 €, écrans finis gardés. « Relancer » reprend la même construction. Jamais de second paiement.
 - **Publication** : un parcours essentiel en échec retient la mise en ligne.
 
