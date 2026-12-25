@@ -30,7 +30,7 @@ import { constructionOuverte } from "../lib/construireV1.js";
 import ChoixPresentateur from "../components/ChoixPresentateur";
 import { ICONES_REPONSES, iconeSecteur, modeleProche, nomPays } from "../lib/tunnel.js";
 import CompanyLogo from "../components/CompanyLogo";
-import { propositions, BRIQUES } from "../lib/adaptations.js";
+import { propositions, BRIQUES, ADAPTATIONS } from "../lib/adaptations.js";
 import { horsPerimetre } from "../../supabase/functions/_shared/cibles-metier.mjs";
 import "./Bienvenue.css";
 import "./Tunnel.css";
@@ -447,7 +447,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
   const correspond=!!resultSelection && resultSelection.filtres.categorie===(draft.category||null) && resultSelection.filtres.jeune===(draft.strategy==="jeune") && resultSelection.filtres.objectif===draft.goal;
   const total = creation&&page==="opportunites" ? (correspond?resultSelection.total:currentPreview?.data?.total??null) : currentPreview?.data?.total ?? null;
   const choix = propositions(draft.category, resultSelection?.cartes ?? []);
-  const options = categories.length ? categories : SECTEURS_DEFAUT;
+  const options = [...new Set([...(categories.length ? categories : SECTEURS_DEFAUT), ...(creation ? Object.keys(ADAPTATIONS) : [])])]; // les secteurs sans SaaS livrable ont une version adaptée
   const choose = async key => {
     if (choosing.current) return;
     choosing.current = true;
