@@ -18,19 +18,27 @@ export async function alerterPanne(cle: string, sujet: string, texte: string) {
   } catch (e) { console.error("alerte de panne", e); }
 }
 
-/** Engagement de l'ouverture (24 déc. 2026) : remboursement proposé après 72 h sans SaaS livré. Prévenu à 48 h (il reste un jour pour agir) puis à 72 h, une fois chacun. */
+/** Aucun client payé ne reste bloqué sans réponse (25 déc. 2026). Livré = SaaS prêt et trois vidéos montées. Sinon, une fois par étape, le membre ET Jean sont prévenus :
+ *  plafond de livraison atteint (7,50 €), 48 h, puis 72 h, où le remboursement intégral est proposé si le logiciel n'est pas livré. Le remboursement se fait dans Stripe, par Jean (docs/ouverture.md). */
 export async function livraisonsEnRetard() {
-  const { data: payes, error } = await admin.from("saas_relances").select("workspace_id, at").like("type", "paiement-%").lt("at", new Date(Date.now() - 48 * 3600e3).toISOString()).gt("at", new Date(Date.now() - 30 * 864e5).toISOString()).limit(1000);
+  const { data: payes, error } = await admin.from("saas_relances").select("workspace_id, at").like("type", "paiement-%").gt("at", new Date(Date.now() - 30 * 864e5).toISOString()).limit(1000);
   if (error) throw error;
-  let n = 0;
+  const { aiSpent } = await import("./core.ts"), { sendSystem, teamAddress } = await import("./mail.ts"), { COUT_MAX_CLIENT } = await import("./capacite.mjs"); let n = 0;
   for (const p of (payes ?? []) as any[]) {
-    const [{ data: w }, { count: livres, error: lu }] = await Promise.all([admin.from("workspaces").select("name, plan_status, profile").eq("id", p.workspace_id).maybeSingle(), admin.from("saas_apps").select("id", { count: "exact", head: true }).eq("workspace_id", p.workspace_id).eq("statut", "pret")]);
-    if (lu || !w || w.plan_status !== "active" || livres) continue;
-    const h = Date.now() - Date.parse(p.at) >= 72 * 3600e3 ? 72 : 48;
-    const { error: deja } = await admin.from("saas_relances").insert({ workspace_id: p.workspace_id, type: `retard-${h}`, at: new Date().toISOString() });
+    const combien = { count: "exact" as const, head: true };
+    const [{ data: w }, { count: livres, error: lu }, { count: videos, error: lv }] = await Promise.all([admin.from("workspaces").select("*").eq("id", p.workspace_id).maybeSingle(), admin.from("saas_apps").select("id", combien).eq("workspace_id", p.workspace_id).eq("statut", "pret"), admin.from("ugc_videos").select("id", combien).eq("workspace_id", p.workspace_id).not("montage_url", "is", null)]);
+    const etat = (w?.profile as any)?.onboarding_v1?.auto?.etat;
+    if (lu || lv || !w || w.plan_status !== "active" || (livres && (etat === "fini" || (videos ?? 0) >= 3))) continue;
+    const age = Date.now() - Date.parse(p.at), etape = age >= 72 * 3600e3 ? "retard-72" : age >= 48 * 3600e3 ? "retard-48" : (await aiSpent(p.workspace_id, p.at)) >= COUT_MAX_CLIENT ? "plafond-livraison" : null; if (!etape) continue;
+    const { error: deja } = await admin.from("saas_relances").insert({ workspace_id: p.workspace_id, type: etape, at: new Date().toISOString() });
     if (deja) continue;
     n++;
-    await alerterPanne(`retard${h}-${p.workspace_id}`, h === 72 ? "72 h sans livraison : remboursement à proposer" : "48 h sans livraison", `« ${w.name} » (espace ${p.workspace_id}) a payé le ${new Date(p.at).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })} et n'a pas de SaaS livré. État : ${(w.profile as any)?.onboarding_v1?.auto?.etat ?? "inconnu"}. ${h === 72 ? "Propose-lui le remboursement complet ou l'attente (docs/ouverture.md)." : "Ouvre l'administration et relance la construction."}`);
+    const quoi = livres ? "tes vidéos de lancement" : "ton logiciel", rembourser = etape === "retard-72" && !livres;
+    const texte = livres ? "Ton logiciel est prêt et utilisable dès maintenant. Tes vidéos de lancement demandent plus de temps que prévu : nous nous en occupons, tu n'as rien à faire et rien à payer de plus.\n\nSi tu préfères une autre solution, réponds simplement à cet e-mail."
+      : rembourser ? "Ton logiciel n'est toujours pas livré, 72 heures après ton paiement. Ce n'est pas ce que nous t'avions promis. Tu as le choix :\n\n- le remboursement intégral de ton paiement : réponds « remboursement » à cet e-mail ;\n- continuer : réponds « j'attends », nous terminons ton projet et tu peux changer d'avis à tout moment.\n\nTon projet est gardé dans les deux cas."
+      : "Ton logiciel demande plus de temps que prévu. Ton projet est gardé, nous nous en occupons, tu n'as rien à faire et rien à payer de plus.\n\nS'il n'est pas livré 72 heures après ton paiement, tu pourras demander le remboursement intégral. Une question ? Réponds à cet e-mail.";
+    const prevenu = await teamAddress(w as any).then((to) => sendSystem({ to: to!, replyTo: "bingoo@maisonravita.fr", subject: rembourser ? "Ton logiciel est en retard : remboursement ou suite, tu choisis" : `Bingoo : ${quoi} ${livres ? "prennent" : "prend"} du retard`, text: `Bonjour,\n\n${texte}`, key: `${etape}-${p.workspace_id}` })).then(() => true, (e) => { console.error(etape, (e as Error)?.message); return false; });
+    await alerterPanne(`${etape}-${p.workspace_id}`, rembourser ? "72 h sans livraison : remboursement proposé au membre" : `client payé en attente de ${livres ? "ses vidéos" : "son logiciel"}`, `« ${w.name} » (espace ${p.workspace_id}) a payé le ${new Date(p.at).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}. ${etape === "plafond-livraison" ? `Sa livraison a déjà coûté ${COUT_MAX_CLIENT} €, le maximum prévu, sans être terminée.` : `Livraison incomplète après ${etape.slice(7)} h.`} État : ${etat ?? "inconnu"}. ${prevenu ? "Le membre vient d'être prévenu par e-mail." : "ATTENTION : l'e-mail au membre n'est pas parti, écris-lui."} ${rembourser ? "S'il répond « remboursement » : Stripe > Paiements > Rembourser (total), puis Abonnements > Annuler immédiatement." : livres ? "Vérifie le solde HeyGen, puis relance la vidéo depuis Studio UGC ou propose-lui une autre solution." : "Ouvre l'administration et relance la construction."}`);
   }
   return n;
 }

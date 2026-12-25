@@ -38,7 +38,7 @@ Aujourd'hui `build_acces = beta` avec une liste vide : inscriptions ouvertes, ac
 
 ## Remboursement, si Bingoo ne livre pas
 1. L'e-mail « n'arrive pas à se construire » arrive après deux reprises. Ouvrir l'administration, lire l'erreur, relancer une fois.
-2. Une alerte arrive à 48 h puis à 72 h sans livraison. Toujours pas livré 72 heures après le paiement : écrire au membre et lui proposer le remboursement complet ou l'attente. Il peut aussi le demander avant ; un consommateur a 14 jours pour se rétracter.
+2. Plafond de livraison atteint (7,50 €), puis 48 h et 72 h sans livraison complète : le membre reçoit un e-mail, et Jean une alerte. À 72 h sans logiciel, l'e-mail du membre lui propose le remboursement intégral ou d'attendre ; sa réponse arrive sur bingoo@maisonravita.fr. Toujours pas livré 72 heures après le paiement : écrire au membre et lui proposer le remboursement complet ou l'attente. Il peut aussi le demander avant ; un consommateur a 14 jours pour se rétracter.
 3. Stripe > Paiements > le paiement > Rembourser (total). Puis Abonnements > Annuler immédiatement. L'ordre compte : annuler seul ne rembourse pas.
 4. Bingoo reçoit l'annulation et coupe Premium. Le compte, le projet et ce qui est déjà écrit restent.
 5. Noter la cause, corriger le moteur, pas seulement ce SaaS.
