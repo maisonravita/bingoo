@@ -2,6 +2,8 @@
 const texte = (v, n) => typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, n) : "";
 
 export const parIdee = (d) => d?.intent === "idee_personnelle" && texte(d?.idea, 400).length >= 15;
+/** Ce qui distingue deux projets d'un même membre (dossiers_projet.reference) : son idée s'il part d'elle, sinon l'entreprise d'inspiration. */
+export const refProjet = (d) => { const domaine = texte(d?.inspiration?.domaine, 120).toLowerCase(), idee = texte(d?.idea, 290).toLowerCase(); return parIdee(d) || (!domaine && idee) ? "idee:" + idee : domaine; };
 /** Clé stable du projet choisi : le SaaS d'inspiration, sinon l'idée ; null sans projet. */
 export function cleProjet(d) {
   // Parti de sa propre idée : c'est elle qu'on vérifie, même si un SaaS du catalogue lui sert d'exemple

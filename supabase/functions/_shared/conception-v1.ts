@@ -3,7 +3,7 @@
 // ce que Bingoo! fournit déjà et ce qui n'est pas dans la V1. L'IA du membre n'a plus qu'à construire.
 // Une conception sur mesure par l'IA de Bingoo! (Pro/Build), avec un repli par règles si l'IA ne répond pas.
 // @ts-ignore module JS partagé
-import { parIdee } from "./faisabilite-regles.mjs";
+import { parIdee, refProjet } from "./faisabilite-regles.mjs";
 import { admin, askJson, estPanneIA, garderRefus, setAi, type Workspace, cleAvant, plafondProjet } from "./core.ts";
 import { HttpError } from "./http.ts";
 import { regimeV1 } from "./bingoo-v1-access.mjs";
@@ -207,6 +207,7 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
   const d = (ws.profile as any)?.onboarding_v1 ?? {};
   let nom = court(d?.projectName, 80) || "Mon SaaS";
   const domaine = court(d?.inspiration?.domaine, 120).toLowerCase();
+  const reference = refProjet(d);
   if (!domaine && !court(d?.idea, 20)) throw new HttpError(400, "Aucun projet enregistré dans ton parcours.");
 
   // Une conception n'est réutilisée que pour le même projet (même SaaS d'inspiration, même nom) : un nouveau choix dans Explorer en refait une
@@ -219,7 +220,7 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
   if (regimeV1(ws) === "free") {
     const { data: seuls } = await admin.from("dossiers_projet").select("id, app_id, reference").eq("workspace_id", ws.id).eq("origine", "explorer").order("created_at", { ascending: false }).limit(1);
     const x = (seuls as any)?.[0];
-    if (x && !x.app_id && x.reference !== domaine.slice(0, 300)) remplacable = x.id;
+    if (x && !x.app_id && x.reference !== reference) remplacable = x.id;
   }
   if (!conception) {
     // Bingoo construit : jamais d'analyse ni de construction pour un projet qu'il ne sait pas livrer
@@ -232,7 +233,7 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
       adaptation = v?.adaptation ?? "";
     }
     // Nouveau projet au-delà de l'offre : on le dit avant de concevoir, avec la marche à suivre
-    const { data: deja } = await admin.from("dossiers_projet").select("id").eq("workspace_id", ws.id).eq("origine", "explorer").eq("reference", domaine.slice(0, 300)).limit(1);
+    const { data: deja } = await admin.from("dossiers_projet").select("id").eq("workspace_id", ws.id).eq("origine", "explorer").eq("reference", reference).limit(1);
     if (!deja?.length && !remplacable) {
       const { data: plaf } = await admin.rpc("bingoo_v1_plafonds", { p_formule: regimeV1(ws) });
       const { count } = await admin.from("dossiers_projet").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id);
@@ -338,7 +339,7 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
 
   // Le dossier partagé avec l'IA du membre reflète toujours la dernière conception
   const brouillon = { ...d, conception };
-  const contenu = { workspace_id: ws.id, origine: "explorer", reference: domaine.slice(0, 300), ...dossierDepuisConception(conception, nom), brouillon, maj: new Date().toISOString() };
+  const contenu = { workspace_id: ws.id, origine: "explorer", reference, ...dossierDepuisConception(conception, nom), brouillon, maj: new Date().toISOString() };
   const { data: existant } = await admin.from("dossiers_projet").select("id").eq("workspace_id", ws.id).eq("origine", "explorer").eq("reference", contenu.reference).order("created_at", { ascending: false }).limit(1);
   let dossierId = ((existant as any)?.[0]?.id ?? remplacable) as string | undefined;
   if (dossierId) {
@@ -360,7 +361,7 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
 
 // ---------------------------------------------------------------- Mes projets (V1)
 // Un projet = un dossier de lancement. Le projet actif est celui du parcours en cours (workspaces.profile.onboarding_v1).
-const actifDe = (ws: Workspace) => court(((ws.profile as any)?.onboarding_v1?.inspiration?.domaine) ?? "", 300).toLowerCase();
+const actifDe = (ws: Workspace) => refProjet((ws.profile as any)?.onboarding_v1);
 export async function mesProjets(ws: Workspace) {
   if (!["free", "pro", "build"].includes(regimeV1(ws))) throw new HttpError(402, "Mes projets n'est pas disponible pour ce compte.");
   const [{ data: dossiers, error }, { data: plaf }] = await Promise.all([
@@ -375,7 +376,7 @@ export async function mesProjets(ws: Workspace) {
     limite: Number((plaf as any)?.projets ?? 0),
     projets: (dossiers ?? []).map((x: any) => {
       const app = (apps ?? []).find((a: any) => a.id === x.app_id && !["remplace", "retire"].includes(a.statut));
-      return { id: x.id, nom: court(x.brouillon?.projectName, 80) || court((app as any)?.spec?.nom, 80) || "Mon projet", inspiration: x.brouillon?.inspiration?.nom ?? null, domaine: x.reference,
+      return { id: x.id, nom: court(x.brouillon?.projectName, 80) || court((app as any)?.spec?.nom, 80) || "Mon projet", inspiration: x.brouillon?.inspiration?.nom ?? null, domaine: String(x.reference).startsWith("idee:") ? "Ton idée" : x.reference,
         actif: !!actif && x.reference === actif, reprenable: !!x.brouillon, saas: app ? { slug: (app as any).slug, statut: (app as any).statut, a_valider: !!(app as any).attente_validation, nom: (app as any).spec?.nom ?? null } : null, cree: x.created_at };
     }),
   };

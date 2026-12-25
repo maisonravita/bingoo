@@ -1,3 +1,4 @@
+import { refProjet } from "../../supabase/functions/_shared/faisabilite-regles.mjs";
 // Contrat de la nouvelle offre — clés distinctes des abonnements historiques.
 // Ces clés ne déclenchent un paiement que si le serveur renvoie le contrat correspondant.
 export const INTENTIONS = [
@@ -264,7 +265,7 @@ export function resumeProjet(raw) {
 export function avecLancementAuto(ancien, nouveau) {
   const auto = ancien?.auto;
   if (!auto?.demande) return nouveau;
-  const cle = (d) => String(d?.inspiration?.domaine || d?.idea || "").trim().toLowerCase();
+  const cle = refProjet;
   const servi = ["fini", "construction", "videos", "rendus"].includes(auto.etat);
   // Construction avec l'IA du membre : Bingoo ne lance rien tout seul. Il repart si le membre revient à « Bingoo le construit ».
   if (nouveau?.mode === "ia") return servi ? (cle(ancien) === cle(nouveau) ? { ...nouveau, auto } : nouveau) : { ...nouveau, auto: { demande: auto.demande, etat: "stop" } };

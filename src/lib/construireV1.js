@@ -1,3 +1,4 @@
+import { refProjet } from "../../supabase/functions/_shared/faisabilite-regles.mjs";
 import { lirePreuve } from "./preuve.js";
 // Bingoo V1 — après le choix de l'offre : dossier de lancement et instructions de construction.
 // Tout est assemblé par le code à partir du parcours (aucun appel IA payé par Bingoo).
@@ -101,7 +102,7 @@ export function dossierPourConnecteur(raw) {
   const liste = (a) => a.map((f) => "- " + f).join("\n");
   return {
     origine: "explorer",
-    reference: (d.inspiration?.domaine || "").slice(0, 300),
+    reference: refProjet(d),
     concept: [`Nom du projet : ${x.nom}.`, x.concept, x.ce_que_fait_inspiration && `Ce que fait le produit d'inspiration : ${x.ce_que_fait_inspiration}`].filter(Boolean).join("\n").slice(0, 8000),
     clientele: x.clientele.slice(0, 4000),
     fonctionnalites: liste(x.fonctionnalites).slice(0, 4000),
