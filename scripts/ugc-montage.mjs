@@ -67,7 +67,7 @@ for (const v of videos) {
       page = appHtml({ spec: v.spec, slug: v.slug, api: "https://exemple.invalid/api", capture: [id, id, id, id, id] });
       await p.goto(`http://localhost:${port}/?e=${encodeURIComponent(id)}`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null);
       await p.waitForFunction(() => { const t = document.querySelector("#cap main, #cap")?.innerText ?? ""; return t.trim().length > 60 && !/Chargement/.test(t); }, null, { timeout: 15000 }).catch(() => null);
-      await p.addStyleTag({ content: "*,*::before,*::after{animation:none!important;transition:none!important}#cap{width:100%!important;height:auto!important;min-height:100vh;display:block!important}#cap>:not(main):not(:has(main)){display:none!important}#cap main{width:100%!important;max-width:none!important;padding:22px 18px!important}" }).catch(() => null);
+      await p.addStyleTag({ content: "*,*::before,*::after{animation:none!important;transition:none!important}#cap{width:100%!important;height:auto!important;min-height:100vh;display:block!important}#cap:has(main)>:not(main):not(:has(main)){display:none!important}#cap main{width:100%!important;max-width:none!important;padding:22px 18px!important}" }).catch(() => null);
       await p.waitForTimeout(600);
       if (!(await p.locator("#cap").count())) throw new Error(`écran « ${id} » non affiché`);
       images[id] = await dessiner(id, scene(v.spec, (await p.screenshot()).toString("base64")));

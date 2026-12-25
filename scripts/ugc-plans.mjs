@@ -14,7 +14,7 @@ export function bornes(temps) {
  * à recouvrir et l'écran à montrer. Les temps du script sont recalés sur la durée réelle de la vidéo rendue.
  */
 export function segmentsEcrans(plans, spec, duree) {
-  const ecrans = (spec?.ecrans ?? []).filter((e) => e?.id && e?.titre && !e.public);
+  const ecrans = (spec?.ecrans ?? []).filter((e) => e?.id && e?.titre && (!e.public || /EspacePrive/.test(e.code ?? ""))); // la page que le client ouvre par son lien se montre aussi
   if (!ecrans.length || !Array.isArray(plans) || !plans.length) return [];
   const fin = Math.max(...plans.map((p) => bornes(p?.temps)?.[1] ?? 0));
   const k = fin > 0 && duree > 0 ? duree / fin : 1;
@@ -23,13 +23,13 @@ export function segmentsEcrans(plans, spec, duree) {
   for (const p of plans) {
     const b = bornes(p?.temps); if (!b) continue;
     const quoi = norm(p?.a_montrer);
-    // Le titre le plus long qui apparaît (« Brouillon de réponse » avant « Réponse »)
-    let e = [...ecrans].sort((x, y) => y.titre.length - x.titre.length).find((x) => norm(x.titre).length >= 4 && quoi.includes(norm(x.titre)));
+    // Les écrans nommés, dans l'ordre où le plan les cite ; un titre contenu dans un autre (« Réponse » dans « Brouillon de réponse ») ne compte pas
+    const vus = [...ecrans].sort((x, y) => y.titre.length - x.titre.length).reduce((l, x) => { const t = norm(x.titre), i = t.length >= 4 ? quoi.indexOf(t) : -1; return i < 0 || l.some((y) => i >= y.i && i < y.i + y.n) ? l : [...l, { x, i, n: t.length }]; }, []).sort((a, b) => a.i - b.i).slice(0, 2).map((y) => y.x);
     // Sans titre : seulement « l'écran de <nom> » ou un enregistrement d'écran (pas « le haut de l'écran », ni un texte à l'écran)
-    if (!e && nomSaas && (quoi.includes(`ecran de ${nomSaas}`) || quoi.includes(`ecran d ${nomSaas}`) || (/enregistrement d (l )?ecran/.test(quoi) && quoi.includes(nomSaas)))) e = ecrans[0];
-    if (!e) continue;
-    const debut = Math.max(0, b[0] * k), finSeg = Math.min(duree || Infinity, b[1] * k);
-    if (finSeg - debut >= 1) out.push({ debut: Math.round(debut * 10) / 10, fin: Math.round(finSeg * 10) / 10, ecran: e.id, titre: e.titre });
+    if (!vus.length && nomSaas && (quoi.includes(`ecran de ${nomSaas}`) || quoi.includes(`ecran d ${nomSaas}`) || (/enregistrement d (l )?ecran/.test(quoi) && quoi.includes(nomSaas)))) vus.push(ecrans.find((e) => !e.public) ?? ecrans[0]);
+    if (!vus.length) continue;
+    const debut = Math.max(0, b[0] * k), finSeg = Math.min(duree || Infinity, b[1] * k), part = (finSeg - debut) / vus.length;
+    if (finSeg - debut >= 1) vus.forEach((e, n) => out.push({ debut: Math.round((debut + n * part) * 10) / 10, fin: Math.round((debut + (n + 1) * part) * 10) / 10, ecran: e.id, titre: e.titre }));
   }
   return out;
 }
@@ -53,6 +53,6 @@ export function sousTitres(texte, voix) {
 /** Les segments d'écran calés sur ce qui est dit pendant chaque plan, plus sûrs que les temps annoncés par le script. */
 export function calerSegments(plans, spec, duree, voix) {
   const segs = segmentsEcrans(plans, spec, duree), dits = (plans ?? []).map((p) => poids(p?.a_dire ?? "")); if (!segs.length || dits.some((n) => !n)) return segs;
-  const total = dits.reduce((a, b) => a + b, 0), a = horloge(voix); let n = 0; const temps = plans.map((p, i) => { const d = n / total; n += dits[i]; return { un: segmentsEcrans([{ ...p, temps: "0-10 s" }], spec, 10)[0], debut: a(d), fin: a(n / total) }; });
-  return temps.filter((x) => x.un && x.fin - x.debut >= 0.8).map((x) => ({ debut: Math.round(x.debut * 100) / 100, fin: Math.round(x.fin * 100) / 100, ecran: x.un.ecran, titre: x.un.titre }));
+  const total = dits.reduce((a, b) => a + b, 0), a = horloge(voix); let n = 0; const temps = plans.map((p, i) => { const d = n / total; n += dits[i]; return { vus: segmentsEcrans([{ ...p, temps: "0-10 s" }], spec, 10), debut: a(d), fin: a(n / total) }; });
+  const r = (v) => Math.round(v * 100) / 100; return temps.filter((x) => x.fin - x.debut >= 0.8).flatMap((x) => x.vus.map((v, i) => { const p = (x.fin - x.debut) / x.vus.length; return { debut: r(x.debut + i * p), fin: r(x.debut + (i + 1) * p), ecran: v.ecran, titre: v.titre }; }));
 }

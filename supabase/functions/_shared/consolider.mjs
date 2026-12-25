@@ -1,7 +1,7 @@
 // Après une modification demandée par le membre : ce que l'IA a changé redevient un SaaS complet, puis ce qui a VRAIMENT changé est écrit (24 déc. 2026).
 // Avant : un champ ou une page ajoutés n'entraient ni dans les règles, ni dans les liens privés, ni dans les parcours du robot ; et l'IA annonçait un logo que l'écran ne montrait pas.
 // Aucune IA, aucun coût. Le même assemblage que la construction, sans retoucher l'allure choisie.
-import { composerEcran } from "./accueil-metier.mjs"; import { contratParcours, retirerPromesses } from "./parcours.mjs"; import { preparer } from "./metier.mjs"; import { liensVrais } from "./liens-vrais.mjs";
+import { composerEcran } from "./accueil-metier.mjs"; import { contratParcours, retirerPromesses } from "./parcours.mjs"; import { preparer } from "./metier.mjs"; import { usages } from "./couverture.mjs"; import { liensVrais } from "./liens-vrais.mjs";
 const liste = (x) => Array.isArray(x) ? x : [], egal = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 export const compose = (code) => /composé[e]? par Bingoo/.test(code ?? "");
 /** Les règles déjà posées, redites sous la forme que la conception emploie. Un état ajouté libère l'ordre des étapes : il n'aurait aucune suite. */
@@ -18,6 +18,8 @@ export function consolider(spec, avant = null) {
     const vaines = liste(spec.collections).filter((c) => !liste(avant.collections).some((x) => x.nom === c.nom) && !lue(c.nom)).map((c) => c.nom); if (vaines.length) spec = { ...spec, collections: spec.collections.filter((c) => !vaines.includes(c.nom)) }; }
   const p = preparer(spec, conceptionDe(spec)), s = { ...p.spec, art: spec.art, page: spec.page }; for (const k of ["mois", "relance_due", "accord_requis", "regles", "regles_libres"]) if (spec.metier[k]) s.metier[k] = spec.metier[k]; else delete s.metier[k];
   s.ecrans = liste(s.ecrans).map((e) => { if (e.code && !compose(e.code)) return e; const code = composerEcran(s, e, s.qualite?.roles?.[e.id]); return code ? { ...e, code, ok: true } : e.code ? e : { ...e, code: undefined }; }).filter((e) => e.code);
+  // Un onglet de secours posé avant que l'écran sache faire la même chose ne reste pas à côté : il doublait « Devis » et « Factures »
+  if (s.complements) { s.complements = Object.fromEntries(Object.entries(s.complements).map(([id, L]) => { const u = usages(s.ecrans.find((e) => e.id === id)?.code); return [id, liste(L).filter((x) => s.collections.some((c) => c.nom === x.col) && !u.cree.has(x.col) && !u.modifie.has(x.col))]; }).filter(([, L]) => L.length)); if (!Object.keys(s.complements).length) delete s.complements; }
   if (s.automatisations) s.automatisations = s.automatisations.map((a) => ({ ...a, alors: liste(a.alors).map((x) => x.type === "email" ? { ...x, texte: liensVrais(x.texte) } : x) }));
   const contrat = contratParcours(s, s.qualite ?? {}), t = retirerPromesses(s, contrat); return { spec: { ...t.spec, parcours: contrat }, ajouts: p.ajouts, retires: t.retires };
 }
