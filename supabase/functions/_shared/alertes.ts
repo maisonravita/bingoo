@@ -35,6 +35,15 @@ export async function livraisonsEnRetard() {
   return n;
 }
 
+/** Trafic et stockage Supabase : prévenu à 80 %, ou dès que le rythme du cycle mène au dépassement. Limites de l'offre dans app_secrets : « supabase_trafic_go » (5 en gratuit, 250 en Pro) et « stockage_max_mo ». Un rappel par jour. */
+export async function alertesConsommation() {
+  const { bilanTrafic } = await import("./consommation.mjs"), { data, error } = await admin.from("app_secrets").select("name, value").in("name", ["conso_trafic", "supabase_trafic_go", "stockage_max_mo", "conso_alerte_le"]); if (error) throw error;
+  const v = Object.fromEntries((data ?? []).map((x: any) => [x.name, x.value])), { data: mo, error: e } = await admin.rpc("bingoo_stockage_mo"); if (e) throw e;
+  const max = Number(v.stockage_max_mo) || 1000, b = bilanTrafic(JSON.parse(v.conso_trafic ?? "{}").jours, { limiteGo: Number(v.supabase_trafic_go) || 5 }), alertes = [...b.alertes, ...(Number(mo) >= max * 0.8 ? [`fichiers : ${Math.round(Number(mo))} Mo sur ${max}`] : [])], jour = new Date().toISOString().slice(0, 10);
+  if (alertes.length && v.conso_alerte_le !== jour) { await admin.from("app_secrets").upsert({ name: "conso_alerte_le", value: jour }); await alerterPanne("consommation", "Supabase : limite de l'offre en vue", `${alertes.join(" ; ")}. Au-delà, Supabase peut bloquer Bingoo et les SaaS des membres. Détail : tableau de bord Supabase > Usage. Après un changement d'offre, mets « supabase_trafic_go » et « stockage_max_mo » à jour dans app_secrets.`); }
+  return { ...b, alertes, stockage_mo: Number(mo) };
+}
+
 /** Prévenir avant la fermeture des ventes, au rythme de la demande : le seuil est le double des ventes et des inscrits en attente des dernières 24 heures (5 au moins). Puis inviter la liste d'attente. */
 export async function alertesCapacite() {
   const { data: acces } = await admin.from("app_secrets").select("value").eq("name", "build_acces").maybeSingle(); if (acces?.value !== "ouvert") return null; // ventes fermées : rien à anticiper, personne à inviter

@@ -78,13 +78,13 @@ export async function appDesabonner(slug: string, token: string) {
 const ACTIFS = ["active", "trialing", "past_due"];
 /** Tâche : fin d'essai (J-3), relance (7 jours sans visite, une fois), merci (premier paiement), paiement échoué (une fois par semaine au plus). */
 export async function appMailsCron(max = 200) {
-  const { data: apps } = await admin.from("saas_apps").select("id, slug, spec, paiement, domaine, domaine_statut, email_dom, emails").not("spec->ecrans", "is", null);
+  // Nom et couleur seulement : le contenu complet de tous les SaaS, relu toutes les 2 heures, a fait dépasser le trafic Supabase (déc. 2026)
+  const { data: apps } = await admin.from("saas_apps").select("id, slug, nom:spec->>nom, couleur:spec->>couleur, paiement, domaine, domaine_statut, email_dom, emails").not("spec->ecrans->0", "is", null);
   let n = 0;
   const COLS = "id, email, nom, desabo, abonnement, mail_off";
-  for (const app of (apps ?? []) as any[]) {
+  for (const a of (apps ?? []) as any[]) {
     if (n >= max) break;
-    const s = app.spec ?? {};
-    if (!s.ecrans?.length) continue;
+    const app = { ...a, spec: { nom: a.nom, couleur: a.couleur } };
     const marquer = (id: string, champ: string) => admin.from("saas_app_users").update({ [champ]: new Date().toISOString() }).eq("id", id);
     if (app.paiement?.actif) {
       const j = Number(app.paiement.essai_jours ?? 14);

@@ -1021,6 +1021,7 @@ Les accroches et les conseils ne promettent QUE ce que fait le logiciel décrit 
     out.ia_eur_jour = eur;
     out.encaissements = await (await import("../_shared/growth.ts")).majEncaissements().catch((e) => { console.error("encaissements", e); return null; });
     out.capacite = await (await import("../_shared/alertes.ts")).alertesCapacite().catch((e) => { console.error("capacité", e); return null; });
+    out.trafic = await (await import("../_shared/alertes.ts")).alertesConsommation().catch((e) => { console.error("consommation", e); return null; });
     out.retards = await (await import("../_shared/alertes.ts")).livraisonsEnRetard().catch((e) => { console.error("livraisons en retard", e); return null; });
     const budget = await (await import("../_shared/core.ts")).budgetDuJour().catch(() => null);
     if (eur >= Math.max(40, (budget?.plafond ?? 0) * 0.9)) await alerterPanne("ia-jour", "dépenses d'IA élevées aujourd'hui", `Les appels d'IA ont coûté ${eur} € depuis minuit, pour un budget de ${budget?.plafond ?? "?"} €. Vérifie qu'aucun robot ne tourne en boucle.`);
@@ -3030,9 +3031,14 @@ Réponds en JSON : {"saas": [{"i": 0, "categorie": "texte exact de la liste"}]}`
   async "modeles-maj"(req) {
     await cron(req);
     const { MODELES_CODE } = await import("../_shared/modeles-code.ts");
-    const { data: apps } = await admin.from("saas_apps").select("id, spec, version").not("spec->>modele", "is", null).not("statut", "in", "(remplace,retire,erreur)");
+    // Modèles inchangés depuis le dernier passage : rien à relire. Cette tâche relisait chaque heure le contenu complet de tous les SaaS, première cause du dépassement de trafic (déc. 2026)
+    const somme = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(MODELES_CODE)))), (x) => x.toString(16).padStart(2, "0")).join("");
+    const { data: vu } = await admin.from("app_secrets").select("value").eq("name", "modeles_maj_somme").maybeSingle(); if (vu?.value === somme) return { apps: 0, maj: 0, inchange: true };
+    const { data: apps, error: lu } = await admin.from("saas_apps").select("id, modele:spec->>modele").not("spec->>modele", "is", null).not("statut", "in", "(remplace,retire,erreur)"); if (lu) throw lu;
     let maj = 0;
-    for (const a of apps ?? []) {
+    for (const x of (apps ?? []) as any[]) {
+      if (!(MODELES_CODE as any)[x.modele]) continue;
+      const { data: a, error: e } = await admin.from("saas_apps").select("id, spec, version").eq("id", x.id).single(); if (e) throw e;
       const spec = a.spec as any, code = (MODELES_CODE as any)[spec.modele];
       if (!code) continue;
       let change = false;
@@ -3049,6 +3055,7 @@ Réponds en JSON : {"saas": [{"i": 0, "categorie": "texte exact de la liste"}]}`
       await admin.from("saas_apps").update({ spec: { ...spec, ecrans }, version: (a.version ?? 1) + 1 }).eq("id", a.id);
       maj++;
     }
+    await admin.from("app_secrets").upsert({ name: "modeles_maj_somme", value: somme });
     return { apps: (apps ?? []).length, maj };
   },
   async "saas-pitch-fr"(req) {

@@ -19,6 +19,9 @@ export async function resend(path: string, method = "GET", body?: unknown, extra
     });
   } catch (e) { if (!envoi) throw e; }
   const data = res ? await res.json().catch(() => ({})) : {};
+  // Offre gratuite Resend : 100 e-mails par jour, 3 000 par mois. Prévenu à 80 %, avant que les suivants attendent (l'alerte se tait 3 heures : pas de boucle)
+  const jour = Number(res?.headers.get("x-resend-daily-quota")), mois = Number(res?.headers.get("x-resend-monthly-quota"));
+  if (envoi && (jour >= 80 && jour <= 100 || mois >= 2400 && mois <= 3000)) await import("./alertes.ts").then((m) => m.alerterPanne("resend", "Resend : limite d'e-mails en vue", `${jour || "?"} e-mails aujourd'hui sur 100, ${mois || "?"} ce mois-ci sur 3 000. Au-delà, les e-mails attendent au lieu de partir.`)).catch(() => null);
   // Resend refuse un moment (quota du jour atteint, trop d'envois d'un coup, panne) : l'e-mail n'est pas perdu, il attend
   // et la tâche planifiée le renvoie (même clé d'idempotence : jamais de doublon). Pour l'appelant, il est parti.
   if (envoi && (!res || res.status === 429 || res.status >= 500)) {

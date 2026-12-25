@@ -24,6 +24,13 @@ Aujourd'hui `build_acces = beta` avec une liste vide : inscriptions ouvertes, ac
 - **Limites à lever avant un pic** : e-mails Resend (100 par jour en gratuit ; au-delà ils attendent), stockage Supabase (60 Mo par client et par mois, `stockage_max_mo` à relever après changement d'offre), solde HeyGen (6 $ réservés par client : 3 vidéos et 2 reprises ; 3,60 $ si rien n'est repris), solde Anthropic (1,50 € au plus par client).
 - Rejouer la simulation : `node tests/pic-demande.mjs --tableau`.
 
+- **Client payé** : le plafond du jour lui laisse toujours 7,50 € au plus pour être livré, reprises comprises, même si les 5 € de base sont dépensés.
+
+## Limites Supabase et Resend
+- Trafic relevé chaque nuit (« Test de nuit »), fichiers chaque heure. Alerte à 80 %, ou dès que le rythme du cycle mène au dépassement. Resend : alerte à 80 e-mails par jour ou 2 400 par mois.
+- Au passage à Supabase Pro : `supabase_trafic_go` = 250 et `stockage_max_mo` = 100000 dans app_secrets.
+- Cause du dépassement de décembre 2026 : deux tâches relisaient le contenu complet de tous les SaaS (une chaque heure, l'autre toutes les 2 heures). Corrigé ; `tests/consommation.mjs` empêche le retour.
+
 ## Créateur qui arrête Bingoo
 - 5 jours après la fin (ou l'impayé) : les abonnements de ses clients à ce SaaS sont mis en pause dans son Stripe, aucun nouveau prélèvement, aucun nouvel abonné. Chaque client est prévenu par e-mail. Le SaaS reste ouvert jusqu'à la fin de la dernière période payée, abonnements annuels compris (achat unique : un an depuis l'achat, 90 jours au moins). S'il revient, tout reprend et les clients sont prévenus avant leur prochain prélèvement.
 - Clé Stripe révoquée : la pause échoue, une alerte part et l'essai recommence chaque jour.
