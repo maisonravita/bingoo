@@ -17,3 +17,7 @@ export function tenirDuree(script) {
   let t = 0; plans = plans.map((p) => { const debut = Math.round(t); t += String(p?.a_dire ?? "").length / SIGNES_PAR_SECONDE; return { ...p, temps: `${debut}-${Math.max(debut + 1, Math.round(t))} s` }; });
   return { ...script, plans, texte_complet: court };
 }
+
+/** Un présentateur généré par IA qui dit « je » se fait passer pour un client : faux témoignage (Suie, 25 déc. 2026). Rend les phrases en cause. */
+export const fauxTemoignage = (textes) => [...new Set((textes ?? []).filter(Boolean).flatMap((t) => String(t).split(/(?<=[.!?…])\s+/)).filter((p) => /(?<![\p{L}-])(?:je|moi|j['’]\p{L}+)(?!\p{L})/iu.test(p) || /(?:Madame|Monsieur|Mme) \p{Lu}/u.test(p)))];
+export const mentionIA = (l) => { const t = String(l ?? "").trim(); return /IA\b/.test(t) ? t : `${t} Présentateur généré par IA.`.trim(); };

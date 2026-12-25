@@ -74,12 +74,12 @@ export async function ecrireScript(ws: any, b: any) {
 
 MÉTHODE (à suivre dans cet ordre, sans la citer dans le script)
 1. Choisis UN client précis dans la clientèle ci-dessous (métier, situation, moment de la journée) et UN problème concret qu'il vit chaque semaine, avec ses conséquences (argent perdu, temps, stress, image). Jamais de problème vague.
-2. Choisis UN format d'accroche parmi : aveu (« J'ai perdu… »), chiffre choc vérifiable par le spectateur, question qui pique, « arrête de… », avant/après, réaction à une idée reçue. L'accroche se dit à voix haute (jamais « POV » : la voix le lit lettre par lettre), tient en moins de 10 mots et se comprend sans le son.
+2. Choisis UN format d'accroche parmi : chiffre choc vérifiable par le spectateur, question qui pique, « arrête de… », avant/après, réaction à une idée reçue. L'accroche se dit à voix haute (jamais « POV » : la voix le lit lettre par lettre), tient en moins de 10 mots et se comprend sans le son.
 3. Dis le problème en UNE phrase courte que la cible pense déjà tout bas.
 4. Montre ${nom} en action avec un écran RÉEL du produit (liste ci-dessous) : UN seul geste précis, UN résultat visible. Pas d'adjectifs creux (« révolutionnaire », « incroyable », « facile »).
 5. Lève l'objection la plus probable (prix, temps d'installation, « j'ai déjà un outil ») seulement si elle tient en quelques mots.
 6. Appel à l'action simple et unique.
-Ton : quelqu'un qui parle à un ami, phrases courtes, rythme oral, ${/particulier|grand public|b2c/i.test(String(c.clientele ?? "")) ? "tutoiement" : "tutoiement sauf si la cible est très formelle"}. Aucune promesse de revenus, aucun chiffre inventé présenté comme un fait sur ${nom}, aucun nom de concurrent.
+Ton : quelqu'un qui parle à un ami, phrases courtes, rythme oral, ${/particulier|grand public|b2c/i.test(String(c.clientele ?? "")) ? "tutoiement" : "tutoiement sauf si la cible est très formelle"}. Le présentateur est généré par IA : il présente ${nom} au spectateur (« tu ouvres », « ton client accepte ») et ne se fait JAMAIS passer pour un client, un utilisateur ou un professionnel du métier (pas de « je », « moi », « mon »), et ne cite aucun client, prénom ou histoire vécue inventés. Aucune promesse de revenus, aucun chiffre inventé présenté comme un fait sur ${nom}, aucun nom de concurrent.
 
 LE PRODUIT
 - Ce que c'est : ${c.concept ?? d.idea ?? ""}
@@ -107,7 +107,8 @@ Rends un objet JSON :
     throw e;
   });
   let script = await ecrire(); const fausses = (x: any): string[] => construit ? phrasesFausses(construit, [x?.accroche, x?.texte_complet, x?.legende].filter(Boolean).join(" ")) as string[] : [];
-  { const f = fausses(script); if (f.length) { script = await ecrire(`\n\nTa version précédente promettait ce que le produit ne fait pas : ${f.map((x) => `« ${x} »`).join(" ; ")}. Réécris sans ces promesses.`); if (fausses(script).length) throw new HttpError(502, "Le script promettait une fonction absente : il n'a pas été gardé. Réessaie."); } }
+  const { fauxTemoignage } = await import("./duree-ugc.mjs"), vecu = (x: any): string[] => fauxTemoignage([x?.accroche, x?.texte_complet, x?.legende]);
+  { const f = fausses(script), t = vecu(script); if (f.length || t.length) { script = await ecrire(`${f.length ? `\n\nTa version précédente promettait ce que le produit ne fait pas : ${f.map((x) => `« ${x} »`).join(" ; ")}. Réécris sans ces promesses.` : ""}${t.length ? `\n\nTa version précédente faisait parler le présentateur comme un utilisateur : ${t.map((x) => `« ${x} »`).join(" ; ")}. Réécris en t'adressant au spectateur, sans « je » ni « moi ».` : ""}`); if (fausses(script).length) throw new HttpError(502, "Le script promettait une fonction absente : il n'a pas été gardé. Réessaie."); if (vecu(script).length) throw new HttpError(502, "Le script ressemblait à un faux témoignage : il n'a pas été gardé. Réessaie."); } }
   if (!script?.texte_complet || !Array.isArray(script?.plans)) throw new HttpError(502, "Le script n'a pas pu être écrit. Réessaie.");
   // Le présentateur du projet est figé avec la vidéo : un nouvel essai, même des jours plus tard, reprend le même
   const { lirePresentateurServeur, presentateurProjet } = await import("./presentateur.mjs");
@@ -156,8 +157,8 @@ export async function rendreAvatar(wsId: string, id: string, choix: string | nul
   }
   if (!avatar || !voix) throw new HttpError(503, "Le service d'avatar n'a pas répondu. Réessaie dans un instant.");
   // 20 secondes au plus, même pour un script écrit avant cette règle ; le script raccourci est gardé, le montage suit ses plans
-  const { tenirDuree } = await import("./duree-ugc.mjs"), court = tenirDuree(v.script);
-  if (court !== v.script) { const { error } = await admin.from("ugc_videos").update({ script: court }).eq("id", id); if (error) throw new HttpError(500, error.message); }
+  const { tenirDuree, mentionIA } = await import("./duree-ugc.mjs"), tenu = tenirDuree(v.script), court = { ...tenu, legende: mentionIA(tenu?.legende) }; // la légende à publier dit que le présentateur est généré
+  { const { error } = await admin.from("ugc_videos").update({ script: court }).eq("id", id); if (error) throw new HttpError(500, error.message); }
   const texte = String(court?.texte_complet ?? "");
   const r = await fetch("https://api.heygen.com/v3/videos", { method: "POST", headers: h, body: JSON.stringify({
     type: "avatar", avatar_id: avatar, script: texte, voice_id: voix, aspect_ratio: "9:16", resolution: moteur ? "1080p" : "720p",
