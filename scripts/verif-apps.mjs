@@ -28,6 +28,13 @@ execFileSync("npx", ["esbuild", "supabase/functions/_shared/fidelite.ts", "--bun
 const { fidelite: fideliteF } = await import("/tmp/fidelite.verif.mjs");
 const fidelite = (spec) => fideliteF(spec, FAMILLES);
 
+// Mise à niveau d'un SaaS livré avant une amélioration du moteur : même remise d'aplomb qu'après une modification, sans IA. La version d'avant reste dans l'historique.
+if (process.env.NIVEAU === "1" && SLUG) {
+  const { consolider, constat, pertes } = await import("../supabase/functions/_shared/consolider.mjs"), { METIER_SIGNE, signe } = await import("../supabase/functions/_shared/signe.mjs"), [a] = await q(`select id, version, spec from saas_apps where slug = ${lit(SLUG)} and statut = 'pret'`);
+  if (a) { const c = consolider(a.spec), texte = [a.spec.pitch, a.spec.cible].join(" "); if (METIER_SIGNE.some(([m]) => m.test(texte)) && !a.spec.logo) c.spec.signe = signe(a.spec.direction?.id, a.spec.nom, texte); const perdu = pertes(a.spec, c.spec);
+    console.log("Mise à niveau :", c.ajouts.join(", ") || "rien à ajouter", "|", constat(a.spec, c.spec).join(" "), perdu.length ? "| REFUSÉE, pertes : " + perdu.join(", ") : "");
+    if (!perdu.length && JSON.stringify(c.spec) !== JSON.stringify(a.spec)) await q(`update saas_apps set spec = ${lit(JSON.stringify(c.spec))}::jsonb, version = version + 1, maj = now() - interval '1 minute', verif = verif || '{"phase":"en_cours","essais":{},"dernieres":{},"en_reparation":[],"passages":0,"injouable":0}'::jsonb where id = ${lit(a.id)} and version = ${Number(a.version)}`); }
+}
 const enLigne = await q(`select id, workspace_id, slug, version, spec, attente_validation from saas_apps where statut = 'pret'
   ${SLUG ? `and slug = ${lit(SLUG)}` : BLANC ? "" : `and (verif is null or coalesce((verif->>'version')::int, -1) <> version or coalesce((verif->>'at')::timestamptz, 'epoch') < now() - interval '1 day' or (verif->>'phase' = 'en_cours' and jsonb_array_length(coalesce(verif->'en_reparation', '[]'::jsonb)) = 0)) and maj < now() - interval '20 seconds'`}
   order by (verif is null or coalesce((verif->>'version')::int, -1) <> version) desc, maj desc limit ${MAX}`);

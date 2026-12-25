@@ -4,6 +4,7 @@ on:
     inputs:
       max: { description: "Nombre de SaaS au plus", required: false, default: "15" }
       slug: { description: "Un seul SaaS (facultatif)", required: false, default: "" }
+      niveau: { description: "1 = mettre ce SaaS au niveau du moteur d'aujourd'hui avant de le vérifier (avec slug)", required: false, default: "0" }
       blanc: { description: "1 = mesurer sans rien modifier", required: false, default: "0" }
       debug: { description: "Diagnostic de lisibilité d'un mot affiché (facultatif)", required: false, default: "" }
   schedule: [{ cron: "*/10 * * * *" }]
@@ -24,6 +25,7 @@ jobs:
           STRIPE_TEST_KEY: ${{ secrets.STRIPE_TEST_KEY }}   # clé sk_test_ seulement : sans elle, le paiement reste « simulé »
           MAX: ${{ github.event.inputs.max || '15' }}
           SLUG: ${{ github.event.inputs.slug || '' }}
+          NIVEAU: ${{ github.event.inputs.niveau || '0' }}
           BLANC: ${{ github.event.inputs.blanc || '0' }}
           DEBUG_TEXTE: ${{ github.event.inputs.debug || '' }}
       - name: Captures du diagnostic des zones vides
