@@ -94,6 +94,7 @@ const TOUJOURS = /(?!)/, CAPACITES = [
   ["Connexion à un autre logiciel", /\bapi\b|webhook|zapier|\bmake\b|slack|teams\b|salesforce|hubspot|\bsage\b|quickbooks|pennylane/i, TOUJOURS],
   ["Messagerie instantanée ou visio", /temps r[ée]el|messagerie instantan|\bvisio(?:conf\w*)?\b|appel vid[ée]o/i, TOUJOURS],
 ["Tournée regroupée par lieu", /(?:class|regroup|tri|rang|organis)\w*[^.]{0,50}\b(?:commune|quartier|secteur|proximit\w*|proches)|foyers proches|itin[ée]raire|optimis\w*[^.]{0,30}(?:tourn[ée]e|trajet|d[ée]placement)/i, TOUJOURS],
+  ["Planning rempli par l'accord du client", /(?:accept|accord|sign)\w*[^.]{0,70}\b(?:plac|cr[ée]|ajout|entr|appara|inscri|tomb)\w*[^.]{0,50}(?:planning|agenda)|\b(?:plac|cr[ée]e|ajout|entre|appara|inscri|tombe)\w*[^.]{0,60}(?:planning|agenda)[^.]{0,60}(?:accept|accord|sign)/i, TOUJOURS],
   ["Rendez-vous créé depuis une autre fiche", /rendez-vous[^.]{0,50} depuis (?:une? |la |sa |le )?(?:fiche|rappel)/i, TOUJOURS],
   ["Conformité garantie", /conforme (?:à|aux?) |mise en conformit|garantit? (?:la|votre) conformit/i, TOUJOURS], ["Qualiopi ou certification", /qualiopi|certifi[ée]|agr[ée]ment/i, /qualiopi|certif/i],
   ["Statistiques", /statistiq|graphique|courbe|moyenne|calcul|score|not[ée]e? selon|tableau de bord/i, /\bKpi\b|ui\.(?:Stat|Bar|Ligne|Donut|Anneau)|\.reduce\(/], ["Export", /export|t[ée]l[ée]charg/i, /[\s\S]/],
@@ -114,7 +115,7 @@ export function relierPromesses(spec, contrat, resultats = null) {
     const g = spec.metier?.exigences ? engagementDe(t, spec) : null;
     if (g && (!g.tenu || resultats?.["engagement:" + g.id] === false)) { out.push({ texte: t, ou, preuve: "engagement", engagement: g.id, manque: g.titre, tenue: false }); return; }
     // Un engagement tenu ne couvre que lui : « le devis devient acompte » ne prouve pas « le client règle l'acompte en ligne », écrit dans la même réponse
-    const faux = absent.find(([nom, r]) => g ? (nom === "Paiement en ligne" && r.test(t)) || t.split(/(?<=[.!?])\s+/).some((x) => r.test(x) && !engagementDe(x, spec)) : r.test(t));
+    const faux = absent.find(([nom, r]) => g ? (/^(?:Paiement en ligne|Planning rempli|Tournée)/.test(nom) && r.test(t)) || t.split(/(?<=[.!?])\s+/).some((x) => r.test(x) && !engagementDe(x, spec)) : r.test(t));
     if (g && !faux) { out.push({ texte: t, ou, preuve: "engagement", engagement: g.id, tenue: true }); return; }
     if (faux) { out.push({ texte: t, ou, preuve: "code", manque: faux[0] || "Fonction absente du code", tenue: false }); return; }
     const ids = parcoursDe(t, contrat, spec);
@@ -138,7 +139,7 @@ export function retirerPromesses(spec, contrat, resultats = null) {
   const phrases = (t) => !t || !faux(t) ? t : String(t).split(/(?<=[.!?])\s+/).filter((x) => { if (!faux(x)) return true; retires.push(x.slice(0, 160)); return false; }).join(" ");
   // Une fonction dont une phrase sur deux est fausse garde la phrase vraie
   const item = (x, t, d, ou) => { if (ou === "fonctions" && faux(joint(x[t], x[d]), ou) && !faux(joint(x[t], x[d]))) { retires.push(joint(x[t], x[d]).slice(0, 160)); return null; } const v = { ...x, [d]: phrases(x[d]) }; return !v[d] || faux(joint(v[t], "")) ? null : v; };
-  const sections = liste(spec.page?.sections).map((s, i) => ({ ...s, ...(s.type !== "probleme" && s.texte ? { texte: phrases(s.texte) } : {}), ...(s.items && s.type !== "probleme" ? { items: s.type === "avant_apres" ? garde(s.items, (x) => x.texte) : liste(s.items).map((x) => item(x, "titre", "texte", s.type)).filter(Boolean) } : {}) }))
+  const sections = liste(spec.page?.sections).map((s, i) => ({ ...s, ...(s.type !== "probleme" && s.texte ? { texte: phrases(s.texte) || (s.type === "hero" ? String(spec.slogan ?? "") : "") } : {}), ...(s.items && s.type !== "probleme" ? { items: s.type === "avant_apres" ? garde(s.items, (x) => x.texte) : liste(s.items).map((x) => item(x, "titre", "texte", s.type)).filter(Boolean) } : {}) }))
     .filter((s, i) => !i || !("items" in s) || s.items.length > (s.type === "avant_apres" ? 0 : 1) || !liste(spec.page.sections[i]?.items).length);
   return { retires, spec: { ...spec, ...(spec.page ? { page: { ...spec.page, sections } } : {}), atouts: liste(spec.atouts).map((x) => item(x, "titre", "texte")).filter(Boolean), faq: liste(spec.faq).map((x) => ({ ...x, r: phrases(x.r) })).filter((x) => x.r), formules: liste(spec.formules).map((f) => ({ ...f, inclus: garde(f.inclus, (x) => x, "formule") })) } };
 }

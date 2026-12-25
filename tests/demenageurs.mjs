@@ -25,4 +25,7 @@ const avecDevis = base(true); avecDevis.collections.push({ nom: "clients", champ
 const { pertes } = await import("../supabase/functions/_shared/consolider.mjs"), page = (id, lecture, ecriture = null) => ({ id, titre: id, public: true, lecture, ecriture });
 assert.deepEqual(pertes({ ecrans: [page("pub_devis", ["clients", "devis"], "reponses"), page("pub_facture", ["clients", "factures"])] }, { ecrans: [page("pub_devis", ["clients", "devis", "factures"], "reponses")] }), []);
 assert.equal(pertes({ ecrans: [page("pub_photos", ["photos"])] }, { ecrans: [page("pub_devis", ["clients"])] }).length, 1);
+// « place le déménagement dans le planning dès que le devis est accepté » : le devis est bien accepté en ligne, mais rien ne remplit le planning
+const { retirerPromesses, relierPromesses } = await import("../supabase/functions/_shared/parcours.mjs"), vend = (t) => retirerPromesses({ slogan: "Du devis au camion.", collections: [], ecrans: [], metier: { exigences: [], familles: {} }, page: { sections: [{ type: "hero", titre: "x", texte: t }] } }, []).spec.page.sections[0].texte;
+assert.equal(vend("Cartons place le déménagement dans le planning dès que le devis est accepté."), "Du devis au camion."); assert.equal(vend("Cartons range vos équipes dans un planning."), "Cartons range vos équipes dans un planning.");
 console.log("demenageurs : ok");

@@ -74,7 +74,7 @@ export async function ecrireScript(ws: any, b: any) {
 
 MÉTHODE (à suivre dans cet ordre, sans la citer dans le script)
 1. Choisis UN client précis dans la clientèle ci-dessous (métier, situation, moment de la journée) et UN problème concret qu'il vit chaque semaine, avec ses conséquences (argent perdu, temps, stress, image). Jamais de problème vague.
-2. Choisis UN format d'accroche parmi : aveu (« J'ai perdu… »), chiffre choc vérifiable par le spectateur, question qui pique, « arrête de… », avant/après, « POV : … », réaction à une idée reçue. L'accroche tient en moins de 10 mots et se comprend sans le son.
+2. Choisis UN format d'accroche parmi : aveu (« J'ai perdu… »), chiffre choc vérifiable par le spectateur, question qui pique, « arrête de… », avant/après, réaction à une idée reçue. L'accroche se dit à voix haute (jamais « POV » : la voix le lit lettre par lettre), tient en moins de 10 mots et se comprend sans le son.
 3. Dis le problème en UNE phrase courte que la cible pense déjà tout bas.
 4. Montre ${nom} en action avec un écran RÉEL du produit (liste ci-dessous) : UN seul geste précis, UN résultat visible. Pas d'adjectifs creux (« révolutionnaire », « incroyable », « facile »).
 5. Lève l'objection la plus probable (prix, temps d'installation, « j'ai déjà un outil ») seulement si elle tient en quelques mots.
@@ -214,7 +214,7 @@ export async function listerAvatars() {
 export async function suivreRendus(wsId: string) {
   const cle = await secret("heygen_api_key");
   if (!cle) return;
-  const { data } = await admin.from("ugc_videos").select("id, fournisseur_id").eq("workspace_id", wsId).eq("statut", "rendu_en_cours").limit(5);
+  const { data } = await admin.from("ugc_videos").select("id, fournisseur_id").eq("workspace_id", wsId).eq("statut", "rendu_en_cours").limit(5); let pretes = 0;
   for (const v of data ?? []) {
     const r = await fetch(`https://api.heygen.com/v3/videos/${encodeURIComponent(String(v.fournisseur_id))}`, { headers: { "X-Api-Key": cle } }).then((x) => x.json()).catch(() => null);
     const st = r?.data?.status;
@@ -229,8 +229,10 @@ export async function suivreRendus(wsId: string) {
           if (!error) url = admin.storage.from("apps").getPublicUrl(chemin).data.publicUrl;
         }
       } catch (e) { console.error("copie vidéo ugc", e); }
-      await admin.from("ugc_videos").update({ statut: "pret", video_url: url, maj: new Date().toISOString() }).eq("id", v.id);
+      await admin.from("ugc_videos").update({ statut: "pret", video_url: url, maj: new Date().toISOString() }).eq("id", v.id); pretes++;
     }
     else if (st === "failed") await admin.from("ugc_videos").update({ statut: "erreur", erreur: String(r?.data?.failure_message ?? "Rendu échoué").slice(0, 300), maj: new Date().toISOString() }).eq("id", v.id);
   }
+  // Le montage avec les vrais écrans part tout de suite : la tâche planifiée de GitHub peut attendre des heures (25 déc. 2026)
+  if (pretes) { const { lancerTache } = await import("./robots.ts"); await lancerTache(admin, "ugc-montage.yml", 0).catch(() => null); }
 }
