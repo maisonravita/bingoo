@@ -32,8 +32,10 @@ async function consigneModification() {
   const [{ KIT }, { DOC_PUBLIC }] = await Promise.all([import("./build-v2.ts"), import("./app-build.ts")]);
   return `Tu es Bingoo, le développeur personnel du membre. Tu modifies son SaaS déjà construit, avec les outils fournis. Le membre n'est pas là pour répondre et n'est pas technique.
 - Lis avant d'écrire : voir_saas, puis l'écran concerné. Un écran composé par Bingoo tient en peu de lignes : garde ses composants et ajoute autour, ne réécris jamais ce qu'ils font déjà.
-- Un nouveau champ doit pouvoir être rempli ET lu : si l'écran ne l'affiche pas tout seul, ajoute-le au formulaire et à la fiche.
-- Espace client : une page publique ouverte par un lien privé. La collection du client porte un champ « jeton » ; tout ce que la page montre ou reçoit est rattaché à ce client ; un écran interne crée le jeton et propose « Copier le lien ». Le client n'a pas de mot de passe : dis-le dans ta réponse. Jamais une page qui montrerait les données d'un autre client.
+- Un nouveau champ se pose avec modifier_saas (ajouter_champs, avec son label). Un écran composé par Bingoo l'affiche et le fait remplir tout seul : ne réécris pas l'écran pour ça. Un écran écrit à la main : ajoute-le au formulaire et à la fiche.
+- Espace client : si une page « pub_ » existe déjà et lit les clients, c'est lui ; il montre seul les devis à accepter, les factures, les rendez-vous, les projets et les contenus à valider. Ajoute au besoin la collection à lire, ne le réécris pas. Sinon ajoute UNE page publique qui lit la collection des clients et ce qui leur est rattaché : Bingoo pose les liens privés. Le client n'a pas de mot de passe. Jamais une page qui montrerait les données d'un autre client.
+- Un lien dans un e-mail s'écrit {{lien}} : n'invente jamais une adresse.
+- Ce qui ne peut pas être fait, ou seulement en partie : une ligne à la fin, qui commence par « Pas fait : ». Bingoo constate le reste lui-même.
 - Automatisation (relance, rappel, tâche créée seule) : modifier_saas avec automatisations. Jamais un bouton qui fait semblant.
 - Ce que Bingoo ne sait pas faire (SMS, connexion à un autre logiciel, application mobile, génération d'images, paiement par le client final hors Stripe) : dis-le, ne le simule pas.
 - Un écran par réponse. Si un outil renvoie une erreur, corrige et renvoie. N'annonce que ce que les outils ont confirmé.
@@ -294,7 +296,15 @@ export async function avancerBuild(id: string | null = null, minute = false) {
   return await aiCtx.run({ ws: pris.workspace_id, feature: "build/v1", live: true, contexte: { projet: pris.id, phase: "ecran", plafond: (pris as any).plan?.methode === 2 ? undefined : (pris as any).plan?.avant ? await plafondModif() : await plafondAncien() } }, async () => {
     if ((pris as any).plan?.avant) {
       const r = await tours(pris.id, pris.workspace_id), { data: j } = await admin.from("build_v1_jobs").select("statut, app_id, plan, erreur").eq("id", pris.id).single() as any;
-      if (j?.statut === "fini") await confierAuRobot(j.app_id, j.plan);
+      if (j?.statut === "fini") {
+        // Remise d'aplomb sans IA, puis compte rendu tiré des deux versions : ce que le membre lit est ce qui a changé, pas ce que l'IA croit avoir fait
+        const { data: a } = await admin.from("saas_apps").select("spec, version").eq("id", j.app_id).single() as any, { consolider, constat, pertes } = await import("./consolider.mjs"), avant = j.plan.avant.spec, c = consolider(a.spec, avant) as any, perdu = pertes(avant, c.spec, j.plan.modification) as string[];
+        if (perdu.length) { await rendreVersion(j.app_id, j.plan.avant); await admin.from("build_v1_jobs").update({ statut: "arrete", etape: "Aucun changement", erreur: `Cette modification aurait fait perdre ${perdu.slice(0, 3).join(", ")} : ton SaaS n'a pas changé. Reformule ta demande, ou découpe-la en deux.` }).eq("id", pris.id); return r; }
+        if (JSON.stringify(c.spec) !== JSON.stringify(a.spec)) await admin.from("saas_apps").update({ spec: c.spec, version: (a.version ?? 1) + 1, maj: new Date().toISOString() }).eq("id", j.app_id);
+        const { data: k } = await admin.from("build_v1_jobs").select("journal").eq("id", pris.id).single() as any, J = (k?.journal ?? []) as any[], dit = String(J.findLast((x) => x.fin)?.fin ?? ""), faits = constat((consolider(avant) as any).spec, c.spec) as string[], pas = /pas fait\s*:\s*([^\n]+)/i.exec(dit)?.[1];
+        await admin.from("build_v1_jobs").update({ journal: [...J.filter((x) => !x.fin), { t: Date.now(), fin: [...faits, ...(pas ? [`Pas fait : ${pas.trim()}`] : [])].join("\n") || "Rien n'a changé dans ton SaaS.", dit_ia: dit.slice(0, 600) }] }).eq("id", pris.id);
+        await confierAuRobot(j.app_id, j.plan);
+      }
       // Un échec ne se reprend pas en payant de nouveau : rien n'a changé, et le membre sait quoi faire
       else if (j && ["erreur", "arrete"].includes(j.statut)) { await rendreVersion(j.app_id, j.plan.avant); if (j.statut === "erreur") await admin.from("build_v1_jobs").update({ statut: "arrete", etape: "Aucun changement", erreur: "Cette demande est trop grande pour être faite d'un coup : ton SaaS n'a pas changé. Découpe-la en deux demandes plus simples." }).eq("id", pris.id); }
       else if ((r as any)?.suite) await relancerTour();
@@ -398,7 +408,7 @@ async function tours(jobId: string, wsId: string) {
       const { data: app } = appId ? await admin.from("saas_apps").select("statut, attente_validation, spec").eq("id", appId).eq("workspace_id", wsId).maybeSingle() : { data: null };
       // Modification : finie seulement si quelque chose a vraiment changé. Un refus expliqué s'arrête là, sans reprise payante.
       if (modif) {
-        const change = journal.some((x: any) => x?.ok && ["ecrire_ecran", "modifier_saas"].includes(x.outil)), dit = contenu.filter((x) => x.type === "text").map((x) => String(x.text ?? "")).join("\n").trim().slice(0, 800);
+        const change = journal.some((x: any) => x?.ok && ["ecrire_ecran", "modifier_saas"].includes(x.outil)), dit = contenu.filter((x) => x.type === "text").map((x) => String(x.text ?? "")).join("\n").replace(/\*\*/g, "").trim().slice(0, 1200);
         await admin.from("build_v1_jobs").update({ statut: change ? "fini" : "arrete", etape: change ? "Modification faite : Bingoo rejoue les parcours" : "Aucun changement", erreur: change ? null : dit || "Bingoo n'a rien changé. Reformule ta demande avec le nom de l'écran.", journal: [...journal, { t: Date.now(), fin: dit }], verrou: null, maj: new Date().toISOString() }).eq("id", jobId).eq("statut", "en_cours");
         return { fini: true };
       }

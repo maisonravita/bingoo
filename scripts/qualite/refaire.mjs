@@ -1,10 +1,10 @@
 // Refait un SaaS livré avec le moteur d'aujourd'hui, sans IA : on garde ce que l'IA avait écrit (données, textes, règles, formules), le moteur repose le reste.
 // Aucune ligne propre à un SaaS ici : ce qui s'améliore, c'est le moteur. Usage : node scripts/qualite/refaire.mjs avant.json apres.json [avant2.json apres2.json…]
-import { readFileSync, writeFileSync } from "node:fs"; import { appliquer, choisir } from "../../supabase/functions/_shared/direction-artistique.mjs"; import { preparer } from "../../supabase/functions/_shared/metier.mjs"; import { composerEcran } from "../../supabase/functions/_shared/accueil-metier.mjs"; import { contratParcours, relierPromesses, retirerPromesses } from "../../supabase/functions/_shared/parcours.mjs";
+import { readFileSync, writeFileSync } from "node:fs"; import { appliquer, choisir } from "../../supabase/functions/_shared/direction-artistique.mjs"; import { preparer } from "../../supabase/functions/_shared/metier.mjs"; import { conceptionDe } from "../../supabase/functions/_shared/consolider.mjs"; import { composerEcran } from "../../supabase/functions/_shared/accueil-metier.mjs"; import { contratParcours, relierPromesses, retirerPromesses } from "../../supabase/functions/_shared/parcours.mjs";
 export function refaire(avant, recents = []) {
-  const { metier: m, vues: _v, compo: _c, direction, design: _d, signe: _s, cadre: _k, complements: _p, parcours: _q, art: _a, ...s } = structuredClone(avant), auto = (c) => /composé[e]? par Bingoo/.test(c ?? "");
+  const { metier: _m, vues: _v, compo: _c, direction, design: _d, signe: _s, cadre: _k, complements: _p, parcours: _q, art: _a, ...s } = structuredClone(avant), auto = (c) => /composé[e]? par Bingoo/.test(c ?? "");
   s.ecrans = s.ecrans.map(({ code, ok: _o, ...e }) => auto(code) ? e : { ...e, code });
-  const conception = { regles: m?.regles ?? [], transitions: Object.entries(m?.cycles ?? {}).filter(([, c]) => c.strict).flatMap(([collection, c]) => Object.entries(c.suites).flatMap(([de, xs]) => xs.map((vers) => ({ collection, de, vers })))) };
+  const conception = conceptionDe(avant);
   const texte = [s.pitch, s.cible, ...(s.qualite?.fonctions ?? [])].join(" "), choix = choisir({ texte, nom: s.nom, id: direction?.id, recents }), p = preparer(appliquer(s, { ...choix, recents }), conception, { recents }), x = p.spec;
   x.ecrans = x.ecrans.map((e) => ({ ...e, code: e.code ?? composerEcran(x, e, x.qualite.roles[e.id]) })); const contrat = contratParcours(x, x.qualite), t = retirerPromesses(x, contrat);
   return { spec: { ...t.spec, parcours: contrat }, prepare: p, retires: t.retires, contrat, promesses: relierPromesses(x, contrat) };

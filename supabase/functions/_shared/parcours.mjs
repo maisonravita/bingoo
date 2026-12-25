@@ -139,6 +139,11 @@ export function retirerPromesses(spec, contrat, resultats = null) {
   return { retires, spec: { ...spec, ...(spec.page ? { page: { ...spec.page, sections } } : {}), atouts: liste(spec.atouts).map((x) => item(x, "titre", "texte")).filter(Boolean), faq: liste(spec.faq).map((x) => ({ ...x, r: phrases(x.r) })).filter((x) => x.r), formules: liste(spec.formules).map((f) => ({ ...f, inclus: garde(f.inclus, (x) => x, "formule") })) } };
 }
 
+/** Les phrases d'un texte (script de vidéo, message d'acquisition) qui promettent ce que ce SaaS ne fait pas. */
+export const phrasesFausses = (spec, texte, contrat = liste(spec?.parcours)) => String(texte ?? "").split(/(?<=[.!?…])\s+/).filter((t) => t.trim().length > 3 && relierPromesses({ ...spec, page: null, formules: [], faq: [], atouts: [{ texte: t }] }, contrat).some((p) => !p.tenue));
+/** Les fonctions qu'on peut montrer et vendre : celles qu'une preuve tient. */
+export const fonctionsProuvees = (spec, contrat = liste(spec?.parcours)) => [...new Set([...liste(spec?.qualite?.fonctions).map(String), ...engagementsAJouer(spec).filter((e) => !["regles", "limites", "confidentiel", "acces"].includes(e.id)).map((e) => e.titre)])].filter((f) => !phrasesFausses(spec, f, contrat).length);
+
 /**
  * Un SaaS est complet quand chacune de ses fonctions clés est prouvée. Sinon : ce qui manque, en clair, et l'écran concerné.
  * Rien n'est supposé : une fonction que ni une règle, ni un composant, ni un parcours ne porte compte comme manquante.
@@ -177,7 +182,9 @@ export function completer(spec, echecs, contrat) {
   for (const id of echecs) {
     const p = liste(contrat).find((x) => x.id === id); if (!p?.collection || !p.ecran || !["creer", "changer", "recevoir", "lien"].includes(p.type)) continue;
     if (p.type === "recevoir" && liste(echecs).includes("envoi:" + p.id)) continue;
-    if (["creer", "lien"].includes(p.type) && usages(liste(spec.ecrans).find((e) => e.id === p.ecran)?.code).cree.has(p.collection) && spec.metier) continue; // l'écran sait déjà le faire : un second onglet cacherait le défaut au lieu de le corriger
+    const e0 = liste(spec.ecrans).find((e) => e.id === p.ecran), u0 = usages(e0?.code);
+    if (["creer", "lien"].includes(p.type) && u0.cree.has(p.collection) && spec.metier) continue;
+    if (/composé[e]? par Bingoo/.test(e0?.code ?? "") && (u0.cree.has(p.collection) || u0.modifie.has(p.collection))) continue; // l'écran sait déjà le faire : un second onglet cacherait le défaut au lieu de le corriger
     const l = (complements[p.ecran] ??= []), deja = l.find((x) => x.col === p.collection), recu = contrat.some((x) => x.id === "recevoir:" + p.collection);
     if (Object.values(complements).flat().some((x) => x.col === p.collection && x !== deja)) continue;
     if (!deja) { l.push({ col: p.collection, recu }); poses.push({ ecran: p.ecran, collection: p.collection }); }

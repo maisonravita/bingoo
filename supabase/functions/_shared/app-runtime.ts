@@ -97,7 +97,7 @@ async function pbkdf2(pass: string, salt: string) {
 const egal = (a: string, b: string) => a.length === b.length && [...a].reduce((d, c, i) => d | (c.charCodeAt(0) ^ b.charCodeAt(i)), 0) === 0;
 const estDemo = (email: string) => /@demo\.local$/.test(email);
 
-class Err extends Error { constructor(public status: number, msg: string) { super(msg); } }
+class Err extends Error { constructor(public status: number, msg: string, public plus: Record<string, unknown> = {}) { super(msg); } }
 const colOk = (c: unknown) => { const s = String(c ?? ""); if (!/^[a-z][a-z0-9_]{0,39}$/.test(s)) throw new Err(400, "Collection invalide"); return s; };
 const propre = (d: unknown) => {
   if (!d || typeof d !== "object" || Array.isArray(d)) throw new Err(400, "Données invalides");
@@ -364,9 +364,9 @@ function quotaDe(app: any, f: any, col: string): Quota | null {
   return null;
 }
 /** Règles du métier (spec.metier) : la phrase à montrer si l'enregistrement les contredit, sinon les données complétées par le serveur (montants, numéro, histoire). Les SaaS livrés avant n'ont pas de spec.metier. */
-async function regleMetier(admin: SupabaseClient, app: any, espace: string, col: string, avant: Record<string, unknown> | null, apres: Record<string, unknown>, moi: { id: string; at?: string } | null = null): Promise<{ erreur: string | null; donnees: Record<string, unknown> }> {
+async function regleMetier(admin: SupabaseClient, app: any, espace: string, col: string, avant: Record<string, unknown> | null, apres: Record<string, unknown>, moi: { id: string; at?: string } | null = null): Promise<{ erreur: string | null; donnees: Record<string, unknown>; manque?: string[] }> {
   const metier = app.spec?.metier; if (!metier) return { erreur: null, donnees: apres };
-  const [{ controler }, { deriverFamille, lecturesFamille }, { deriverExigences, lecturesExigences }] = await Promise.all([import("./metier.mjs"), import("./metier-familles.mjs"), import("./regles-metier.mjs")]), p = metier.periode?.col === col ? metier.periode : null, lieu = p && String(apres[p.ressource.champ] ?? "");
+  const [{ controler }, { deriverFamille, lecturesFamille, neuveCle }, { deriverExigences, lecturesExigences, champsManquants }] = await Promise.all([import("./metier.mjs"), import("./metier-familles.mjs"), import("./regles-metier.mjs")]), p = metier.periode?.col === col ? metier.periode : null, lieu = p && String(apres[p.ressource.champ] ?? "");
   const lire = (c: string) => admin.from("saas_app_rows").select("id, data, at").eq("app_id", app.id).eq("espace_id", espace).eq("col", c);
   // shortcut: 1 000 lignes relues à chaque enregistrement, à borner par date si un client dépasse ce volume
   const [v, l] = lieu ? await Promise.all([lire(col).eq(`data->>${p.ressource.champ}`, lieu).limit(1000), p.ressource.parId ? lire(p.ressource.col).eq("id", lieu).limit(1) : lire(p.ressource.col).eq(`data->>${p.ressource.nom}`, lieu).limit(1)]) : [{ data: [] }, { data: [] }];
@@ -375,7 +375,9 @@ async function regleMetier(admin: SupabaseClient, app: any, espace: string, col:
   const anciens = (xs: any[]) => xs.filter((x) => !moi?.at || x.at < moi.at || (x.at === moi.at && x.id < moi.id));
   if (lus.memes) lus.memes = anciens(lus.memes);
   const erreur = controler(metier, col, { avant, apres, id: moi?.id ?? null, voisins: anciens((v.data ?? []) as any[]), ressource: ((l.data ?? []) as any[])[0]?.data ?? null, lus }) as string | null;
-  return { erreur, donnees: erreur ? apres : deriverExigences(metier, col, { avant, apres: deriverFamille(metier, col, { avant, apres, lus }) }) as Record<string, unknown> };
+  // La fiche qui ouvre une page privée a toujours sa clé : le lien d'un e-mail n'est jamais vide
+  { const k = (metier.cles ?? []).find((x: any) => x.col === col); if (k && !apres[k.jeton]) apres = { ...apres, [k.jeton]: neuveCle() }; }
+  return { erreur, ...(erreur ? { manque: champsManquants(metier, col, { avant, apres }) as string[] } : {}), donnees: erreur ? apres : deriverExigences(metier, col, { avant, apres: deriverFamille(metier, col, { avant, apres, lus }) }) as Record<string, unknown> };
 }
 /** Deux factures émises au même instant auraient le même numéro : la plus récente prend le suivant. */
 async function numeroUnique(admin: SupabaseClient, app: any, espace: string, col: string, ligne: any) {
@@ -405,7 +407,7 @@ async function lignesPrivees(admin: SupabaseClient, app: any, espace: string, pa
 }
 /** La réponse d'un client à un contenu qui l'attendait. */
 async function appliquerValidation(admin: SupabaseClient, app: any, espace: string, col: string, ligne: Record<string, unknown>) {
-  const FM = app.spec?.metier?.familles; if (!FM?.contenus?.validation && !FM?.travaux?.reponse) return; const { effetValidation } = await import("./metier-familles.mjs"), e = effetValidation(app.spec.metier, col, ligne) as any; if (!e) return;
+  const FM = app.spec?.metier?.familles; if (!FM?.contenus?.validation && !FM?.travaux?.reponse && !FM?.devis?.reponse) return; const { effetValidation } = await import("./metier-familles.mjs"), e = effetValidation(app.spec.metier, col, ligne) as any; if (!e) return;
   let q = admin.from("saas_app_rows").select("id, data").eq("app_id", app.id).eq("espace_id", espace).eq("col", e.col); q = e.id ? q.eq("id", e.id) : q.eq(`data->>${e.champ}`, e.valeur);
   const x = ((await q.limit(1)).data as any)?.[0]; if (!x || x.data[e.statut] !== e.si) return;
   const neuf = { ...x.data, [e.statut]: e.vers, ...(e.plus ?? {}) }, { data: fait } = await admin.from("saas_app_rows").update({ data: neuf, maj: new Date().toISOString() }).eq("id", x.id).eq(`data->>${e.statut}`, e.si).select("id");
@@ -611,7 +613,9 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
         const prive = new Set(champs.filter((c) => ["email", "telephone"].includes(c.type)).map((c) => c.nom));
         // Son propre lien : ses informations, sauf les coordonnées. Page ouverte à tous : la règle commune (couverture.mjs)
         const siens = parLien || !!prives, garde = siens ? (k: string) => !prive.has(k) && (parLien || !JETON.test(k)) && !/^_/.test(k) : lisibleParTous(app.spec, def); if (!garde) return { status: 200, body: [] };
-        return { status: 200, body: (data ?? []).map((r: any) => ({ ...Object.fromEntries(Object.entries(r.data ?? {}).filter(([k]) => garde(k))), id: r.id, created_at: r.at })) };
+        // Même par son propre lien, un client ne reçoit ni les notes ni les coûts du professionnel, ni un brouillon : la page les cachait, le navigateur les avait quand même
+        const { champInterne, nonEnvoye } = await import("./metier-familles.mjs");
+        return { status: 200, body: (data ?? []).filter((r: any) => !siens || !nonEnvoye(app.spec?.metier, col, r.data ?? {})).map((r: any) => ({ ...Object.fromEntries(Object.entries(r.data ?? {}).filter(([k]) => garde(k) && !(siens && champInterne(k)))), id: r.id, created_at: r.at })) };
       }
       if (col !== page.ecriture) throw new Err(403, "Envoi non autorisé");
       b.data = Object.fromEntries(Object.entries(propre(b.data)).filter(([k]) => !k.startsWith("_"))); // un visiteur ne pose jamais une marque interne (« payé », « exemple »…)
@@ -1393,7 +1397,7 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       }
       { const c = await unique(col, donnees); if (c) throw new Err(409, `Déjà pris : une autre fiche a les mêmes ${c.regle.champs.join(" et ")}.`); }
       { const h = horsFormule(app, titulaire, col, donnees); if (h) throw new Err(403, h); }
-      { const m = await regleMetier(admin, app, espace, col, null, donnees); if (m.erreur) throw new Err(409, m.erreur); donnees = m.donnees; }
+      { const m = await regleMetier(admin, app, espace, col, null, donnees); if (m.erreur) throw new Err(409, m.erreur, m.manque?.length ? { manque: m.manque } : {}); donnees = m.donnees; }
       const { data } = await admin.from("saas_app_rows").insert({ app_id: app.id, user_id: user.id, espace_id: espace, col, data: donnees }).select("id, data, at, maj, espace_id, user_id").single();
       let cree: any = null;
       if (data && (app.spec as any)?.metier) {
@@ -1422,7 +1426,7 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       { const c = await unique(col, { ...(cur.data as object), ...propre(b.data) }, cur.id); if (c) throw new Err(409, `Déjà pris : une autre fiche a les mêmes ${c.regle.champs.join(" et ")}.`); }
       const gp = gardePaye(cur.data, propre(b.data));
       { const h = horsFormule(app, titulaire, col, gp.nouv as any, cur.data as any); if (h) throw new Err(403, h); }
-      { const m = await regleMetier(admin, app, espace, col, cur.data as any, { ...(cur.data as object), ...gp.nouv }, { id: cur.id }); if (m.erreur) throw new Err(409, m.erreur); gp.nouv = m.donnees; }
+      { const m = await regleMetier(admin, app, espace, col, cur.data as any, { ...(cur.data as object), ...gp.nouv }, { id: cur.id }); if (m.erreur) throw new Err(409, m.erreur, m.manque?.length ? { manque: m.manque } : {}); gp.nouv = m.donnees; }
       const garde = { ...(parties(col) ? { _pour: (cur.data as any)?._pour } : {}), ...gp.garde };
       const { data } = await admin.from("saas_app_rows").update({ data: { ...sansCalcul(propre({ ...(cur.data as object), ...gp.nouv })), ...garde }, maj: new Date().toISOString() }).eq("id", cur.id).select("id, data, at, maj").single();
       if (data) Object.assign(data as any, await numeroUnique(admin, app, espace, col, data));
@@ -1440,7 +1444,7 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
     }
     throw new Err(404, "Action inconnue");
   } catch (e) {
-    if (e instanceof Err) return { status: e.status, body: { error: e.message } };
+    if (e instanceof Err) return { status: e.status, body: { error: e.message, ...e.plus } };
     if (e instanceof SyntaxError) return { status: 400, body: { error: "Requête invalide" } };
     console.error("app", e);
     return { status: 500, body: { error: "Erreur du serveur, réessaie" } };

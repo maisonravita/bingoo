@@ -37,6 +37,8 @@ const SIGNES = {
   // La page cornée, la citation, le fil
   carnet: [() => p("M10 7h17v12h11v22H10z") + p("M30 7l8 9h-8z", P), () => p("M8 12h14v14c0 6-4 10-11 11v-6c3-1 5-3 5-5H8z") + p("M26 12h14v14c0 6-4 10-11 11v-6c3-1 5-3 5-5h-8z", P), (v) => r(8, 9, 32, 6.500) + r(8, 20.800, 20 + v * 8, 6.500, 0, P) + r(8, 32.500, 12 + v * 5, 6.500)],
 };
+/** Le boîtier, le diaphragme, le cadre : des dessins liés à un métier précis, au-delà de l'univers. */
+const PROPRES = { photo: [() => p("M17 13l3-6h8l3 6z") + r(5, 13, 38, 27, 5, P) + c(24, 26.5, 8.5), () => autour(6, "M24 5a19 19 0 0 1 16.45 9.5L27.5 22z", (i) => i % 2 ? P : 1), () => p("M7 7h12v6h-6v6H7zM41 41H29v-6h6v-6h6zM41 7v12h-6v-6h-6V7zM7 41V29h6v6h6v6z") + c(24, 24, 6.5, P)] };
 const SENS_FIXE = new Set(["campus", "club", "studio", "carnet"]); // des marches ou une flèche retournées diraient le contraire
 const inverser = (x) => x.includes(` opacity="${P}"`) ? x.replace(/<(?:path|rect|circle)[^>]*\/>/g, (e) => e.includes(` opacity="${P}"`) ? e.replace(` opacity="${P}"`, "") : / opacity=/.test(e) ? e : e.replace("/>", ` opacity="${P}"/>`)) : x;
 // Lettres taillées dans une forme : l'initiale appartient au nom, la forme au métier. Tracés dessinés ici (20 x 24), jamais une police.
@@ -50,7 +52,12 @@ export function monogramme(univers, nom) {
   return `<path fill-rule="evenodd" d="${FORMES[f]}${deplacer(LETTRES[L], 24 - (LARGE[L] ?? 20) / 2, f === "ecu" ? 10 : f === "arche" ? 14 : 12)}"/>`;
 }
 /** Contenu SVG du signe (viewBox 0 0 48 48, couleur : currentColor), ou null si l'univers est inconnu. */
-export function signe(univers, nom) {
+/** Dessins qu'un membre peut demander par leur nom. */
+export const SIGNES_CHOIX = Object.fromEntries(["appareil_photo", "objectif", "cadre_photo"].map((k, i) => [k, PROPRES.photo[i](0)]));
+/** Un métier dont le geste a son dessin : l'univers seul donnait un entonnoir à un photographe. */
+export const METIER_SIGNE = [[/photograph/i, "photo"]];
+export function signe(univers, nom, texte = "") {
+  const propre = METIER_SIGNE.find(([m]) => m.test(texte))?.[1]; if (propre) return PROPRES[propre][graine(nom) % PROPRES[propre].length](0);
   const l = SIGNES[univers]; if (!l) return null;
   const g = graine(nom); if (g % 5 < 2) { const m = monogramme(univers, nom); if (m) return m; } // deux SaaS sur cinq portent leur initiale
   let x = l[g % l.length]((g >>> 8) % 101 / 100);

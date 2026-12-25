@@ -33,3 +33,26 @@ export function segmentsEcrans(plans, spec, duree) {
   }
   return out;
 }
+
+// ---- Sous-titres et calage sur la voix (25 déc. 2026). HeyGen ne donne pas l'heure des mots : elle se déduit du temps vraiment parlé, silences exclus.
+const poids = (t) => [...String(t)].reduce((n, c) => n + (/[\p{L}]/u.test(c) ? 1 : /\d/.test(c) ? 3 : /[.!?…:]/.test(c) ? 0.6 : 0.35), 0);
+/** Intervalles parlés, à partir de la sortie « silencedetect » de ffmpeg. */
+export function parole(journal, duree) {
+  const d = [...String(journal).matchAll(/silence_start: (-?[\d.]+)/g)].map((m) => Math.max(0, +m[1])), f = [...String(journal).matchAll(/silence_end: ([\d.]+)/g)].map((m) => +m[1]), out = []; let t = 0;
+  d.forEach((s, i) => { if (s - t > 0.05) out.push([t, s]); t = f[i] ?? duree; }); if (duree - t > 0.05) out.push([t, duree]); return out.length ? out : [[0, duree]];
+}
+/** Position dans le texte (0 à 1) → seconde dans la vidéo. */
+export const horloge = (voix) => { const total = voix.reduce((n, [a, b]) => n + b - a, 0); return (x) => { let r = Math.min(1, Math.max(0, x)) * total; for (const [a, b] of voix) { if (r <= b - a) return a + r; r -= b - a; } return voix.at(-1)[1]; }; };
+/** Le texte parlé en morceaux de deux à cinq mots, coupés à la ponctuation, avec leur début et leur fin. */
+export function sousTitres(texte, voix) {
+  const mots = String(texte ?? "").replace(/\s+([!?;:»])/g, "\u00a0$1").replace(/«\s+/g, "«\u00a0").trim().split(/\s+/).filter(Boolean), total = poids(mots.join(" ")) || 1, a = horloge(voix), out = []; let ligne = [], lu = 0, debut = 0;
+  const poser = () => { if (!ligne.length) return; out.push({ texte: ligne.join(" "), debut: a(debut / total), fin: a(lu / total) }); ligne = []; debut = lu; };
+  mots.forEach((m, i) => { const long = [...ligne, m].join(" ").length; if (ligne.length && long > 26) poser(); ligne.push(m); lu += poids(m) + 0.35; if (/[.!?…;:]$/.test(m) || (/,$/.test(m) && ligne.length > 1) || (ligne.length >= 5 && i < mots.length - 2)) poser(); }); poser();
+  return out.map((x, i) => ({ texte: x.texte, debut: Math.round(x.debut * 100) / 100, fin: Math.round(Math.max(x.debut + 0.35, out[i + 1] ? Math.min(out[i + 1].debut, x.fin + 0.4) : x.fin + 0.3) * 100) / 100 }));
+}
+/** Les segments d'écran calés sur ce qui est dit pendant chaque plan, plus sûrs que les temps annoncés par le script. */
+export function calerSegments(plans, spec, duree, voix) {
+  const segs = segmentsEcrans(plans, spec, duree), dits = (plans ?? []).map((p) => poids(p?.a_dire ?? "")); if (!segs.length || dits.some((n) => !n)) return segs;
+  const total = dits.reduce((a, b) => a + b, 0), a = horloge(voix); let n = 0; const temps = plans.map((p, i) => { const d = n / total; n += dits[i]; return { un: segmentsEcrans([{ ...p, temps: "0-10 s" }], spec, 10)[0], debut: a(d), fin: a(n / total) }; });
+  return temps.filter((x) => x.un && x.fin - x.debut >= 0.8).map((x) => ({ debut: Math.round(x.debut * 100) / 100, fin: Math.round(x.fin * 100) / 100, ecran: x.un.ecran, titre: x.un.titre }));
+}

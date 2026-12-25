@@ -1,7 +1,7 @@
 // Règles du métier (23 déc. 2026), partagées par le serveur, l'accueil, les écrans, le robot et la page de vente. Pensio, premier SaaS
 // construit de bout en bout, laissait passer un séjour « Terminé » à « Refusé » et deux chiens dans le même box : chaque écran avait sa
 // propre idée du métier. Ici : une seule description, déduite des données (ou donnée par la conception), appliquée partout. Sans IA.
-import { colsDe, controlerFamille, cycleFamille, accorderExemples, completerStructure, DITS, famillesDe } from "./metier-familles.mjs";
+import { clesPrivees, colsDe, controlerFamille, cycleFamille, accorderExemples, completerStructure, DITS, famillesDe } from "./metier-familles.mjs";
 import { artDe, resserrer } from "./art.mjs";
 import { accorderRegles, compilerRegles, controlerExigences, conversionDe } from "./regles-metier.mjs";
 const liste = (x) => Array.isArray(x) ? x : [];
@@ -28,6 +28,8 @@ function periodeDe(cols, publics) {
   for (const c of cols) {
     const debut = champ(c, /^(date_)?(arrivee|debut|depart_le|retrait|entree)|^date_(debut|retrait|entree)/, ["date"]), fin = champ(c, /^(date_)?(fin|retour|sortie)|^date_depart$/, ["date"]), s = statutDe(c);
     if (!debut || !fin || debut === fin || !s) continue;
+    // Une session avec des places et des inscrits n'est pas une ressource occupée : deux dates de la même formation peuvent se chevaucher
+    if (champ(c, /^(places|capacite|jauge|nb_places)/, NB) && cols.some((x) => x !== c && /inscri|particip|reserv|presence|billet|stagiaire/.test(x.nom) && liste(x.champs).some((f) => f.type === "texte" && cibleDe(cols, x, f) === c))) continue;
     const liens = liste(c.champs).filter((f) => f.type === "texte").map((f) => ({ f, c: cibleDe(cols, c, f) })).filter((x) => x.c);
     // La ressource est ce qu'on compte : elle a un prix, une taille ou un état « en service », et rien ne la rattache à quelqu'un
     const note = ({ c: x }) => (champ(x, /^(tarif|prix|loyer)/, NB) ? 3 : 0) + (champ(x, /^(actif|en_service|disponible)/, ["booleen"]) ? 2 : 0) + (champ(x, /^(capacite|taille|places)/) ? 1 : 0) - (champ(x, /^(email|telephone)$/) ? 4 : 0);
@@ -63,9 +65,10 @@ export function metierDe(spec, transitions = null, regles = null) {
   const familles = famillesDe(spec, prisesDe(periode));
   for (const [k, f] of Object.entries(familles)) if (cycles[f.col] && !liste(transitions).some((t) => t?.collection === f.col)) cycles[f.col] = { ...cycleFamille(k, f, cycles[f.col]), strict: k === "factures" || k === "devis" };
   { const i = familles.sessions?.inscriptions?.col; if (i && cycles[i] && !liste(transitions).some((t) => t?.collection === i)) cycles[i] = { ...cycleFamille("sessions", familles.sessions, cycles[i]), strict: false }; }
-  const m = { version: 3, cycles, periode, familles, validites: validitesDe(cols) }, { exigences, poses, libres } = compilerRegles(regles, spec, m), k = familles.contenus, conversion = conversionDe(spec, familles);
+  const m = { version: 3, cycles, periode, familles, validites: validitesDe(cols), cles: clesPrivees(spec) }, { exigences, poses, libres } = compilerRegles(regles, spec, m), k = familles.contenus, conversion = conversionDe(spec, familles);
   // Les dates que le serveur pose lui-même (devis envoyé, accepté) ne sont jamais réclamées à la personne
-  { const w = familles.travaux; if (w) for (const x of exigences) if (x.col === w.col) x.exige = x.exige.filter((n) => n !== w.envoye_le && n !== w.accepte_le); }
+  { const w = familles.travaux; if (w) for (const x of exigences) if (x.col === w.col) x.exige = x.exige.filter((n) => n !== w.envoye_le && n !== w.accepte_le);
+    for (const f of [familles.factures, familles.devis].filter(Boolean)) for (const x of exigences) if (x.col === f.col) x.exige = x.exige.filter((n) => ![f.paye_le, f.accepte_le, f.total, f.numero].includes(n)); }
   // « Programmé seulement si le client l'a validé » : l'état ne se choisit plus à la main, il vient de l'accord enregistré
   if (poses.accord_requis && k?.validation && cycles[k.col]) { const cy = cycles[k.col]; for (const v of Object.keys(cy.suites)) cy.suites[v] = cy.suites[v].filter((x) => x !== k.valide); cy.strict = true; }
   const phrases = liste(regles).map((x) => String(x?.texte ?? x)).slice(0, 6);

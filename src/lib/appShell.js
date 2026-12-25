@@ -317,7 +317,7 @@ async function call(action, body = {}) {
   const d = await r.json().catch(() => ({}));
   if (r.status === 401 && action !== "login") { persist(null); bus.emit("auth"); }
   if (r.status === 402) bus.emit("acces");
-  if (!r.ok) throw Object.assign(new Error(d.error || "Erreur " + r.status), { serveur: true });
+  if (!r.ok) throw Object.assign(new Error(d.error || "Erreur " + r.status), { serveur: true, ...(Array.isArray(d.manque) ? { manque: d.manque } : {}) });
   return d;
 }
 const ACTIONS_PAGE = new Set(["vue", "me", "login", "signup", "logout", "demo", "paye-membre"]);
@@ -484,11 +484,14 @@ addEventListener("load", () => {
 const bus = { l: {}, on(e, f) { (this.l[e] ??= new Set()).add(f); return () => this.l[e].delete(f); }, emit(e, x) { (this.l[e] ?? []).forEach((f) => f(x)); } };
 // Ce que le serveur a fait en plus du geste (une affaire gagnée a créé son client) : dit et rechargé
 const suiteDe = (r) => { const c = r?._cree, v = S.metier?.conversion?.vers; if (S.metier?.familles?.contenus?.validation) bus.emit("col:" + S.metier.familles.contenus.col); if (!c) return; if (c.refus) return toast(c.refus, "bad"); if (v) bus.emit("col:" + v); toast(c.deja ? c.nom + " a déjà sa fiche client" : "Fiche client créée : " + c.nom); };
+// Le serveur refuse un passage parce qu'il manque une information : elle est demandée ici, puis le geste reprend. Vrai pour tous les écrans
+let demanderChamps = null;
+const avecManquants = async (col, d, faire) => { try { return await faire(d); } catch (e) { if (!e.manque?.length || !demanderChamps) throw e; const plus = await demanderChamps(col, e.manque, e.message); if (!plus) throw Object.assign(new Error("Rien n'a été changé."), { serveur: true }); return await faire({ ...d, ...plus }); } };
 const db = {
   list: (col, where) => call("list", { col, where }),
   get: (col, id) => call("get", { col, id }),
-  add: async (col, data) => { const r = await call("add", { col, data }); bus.emit("col:" + col); suiteDe(r); return r; },
-  update: async (col, id, data) => { const r = await call("update", { col, id, data }); bus.emit("col:" + col); suiteDe(r); return r; },
+  add: async (col, data) => { const r = await avecManquants(col, data, (d) => call("add", { col, data: d })); bus.emit("col:" + col); suiteDe(r); return r; },
+  update: async (col, id, data) => { const r = await avecManquants(col, data, (d) => call("update", { col, id, data: d })); bus.emit("col:" + col); suiteDe(r); return r; },
   remove: async (col, id) => { const r = await call("remove", { col, id }); bus.emit("col:" + col); return r; },
   // Place de marché : régler une fiche (réservation, commande…) à l'autre membre, par carte ; l'argent va directement chez lui
   payer: async (col, id) => { const r = await call("payer-membre", { col, id, retour: RETOUR() }); if (r?.url) allerVers(r.url); else toast("Paiement simulé (aperçu)"); return r; },
@@ -2889,6 +2892,18 @@ if (OUTIL) { const tenir = () => { try {
   const tour = () => { if (Date.now() - t0 > 6000 || pret()) (document.fonts?.ready ?? Promise.resolve()).then(() => requestAnimationFrame(fin)); else setTimeout(tour, 60); };
   tour(); } }
 { const d = document.createElement("div"); document.body.appendChild(d); render(html\`<\${FenetreLegale}/>\`, d); }
+function ChampsManquants() {
+  const [q, setQ] = useState(null), [v, setV] = useState({}); demanderChamps = (col, noms, message) => new Promise((ok) => { setV({}); setQ({ champs: noms.map((n) => (S.collections.find((c) => c.nom === col)?.champs ?? []).find((f) => f.nom === n)).filter(Boolean), col, message, ok }); });
+  const choix = useCollectionsLiees(q); if (!q) return null; const fin = (x) => { q.ok(x); setQ(null); }, dit = (n) => String(n).replace(/_(id|nom)$/, "").replace(/_/g, " ").replace(/^./, (m) => m.toUpperCase()), pret = q.champs.every((f) => String(v[f.nom] ?? "").trim());
+  return html\`<\${ui.Modal} open=\${true} onClose=\${() => fin(null)} titre="Il manque une information" actions=\${html\`<\${ui.Button} variant="secondary" onClick=\${() => fin(null)}>Annuler</\${ui.Button}><\${ui.Button} disabled=\${!pret} onClick=\${() => fin(Object.fromEntries(q.champs.map((f) => [f.nom, ["nombre", "montant"].includes(f.type) ? Number(v[f.nom]) || 0 : v[f.nom]])))}>Continuer</\${ui.Button}>\`}><div class="grid gap-4">\${q.champs.map((f) => { const maj = (x) => setV((a) => ({ ...a, [f.nom]: x })), l = dit(f.nom) + (f.type === "montant" ? " (€)" : ""), O = f.type === "choix" ? f.valeurs.map((x) => [x, x]) : choix[f.nom]; return O ? html\`<\${ui.Select} key=\${f.nom} label=\${l} value=\${v[f.nom] ?? ""} onChange=\${maj} options=\${[["", "Choisir"], ...O]}/>\` : html\`<\${ui.Input} key=\${f.nom} label=\${l} type=\${{ nombre: "number", montant: "number", date: "date", email: "email", telephone: "tel" }[f.type] ?? "text"} value=\${v[f.nom] ?? ""} onInput=\${maj}/>\`; })}</div></\${ui.Modal}>\`;
+}
+// Un champ qui désigne une autre fiche (le client) propose les vraies fiches
+function useCollectionsLiees(q) {
+  const [o, setO] = useState({}), rac = (t) => String(t).toLowerCase().replace(/(aux|x|s)$/, "");
+  useEffect(() => { setO({}); for (const f of q?.champs ?? []) { const c = f.type === "texte" && S.collections.find((x) => x.nom !== q.col && rac(x.nom) === rac(f.nom.replace(/_(id|nom)$/, ""))); if (!c) continue; const n = c.champs.find((x) => /^(nom|titre|reference|intitule|numero)/.test(x.nom))?.nom ?? c.champs[0].nom; db.list(c.nom).then((L) => setO((a) => ({ ...a, [f.nom]: L.map((l) => [/_id$/.test(f.nom) ? l.id : String(l[n] ?? ""), String(l[n] ?? "")]) }))).catch(() => null); } }, [q]);
+  return o;
+}
+{ const d = document.createElement("div"); document.body.appendChild(d); render(html\`<\${ChampsManquants}/>\`, d); }
 </script></body></html>`;
 }
 

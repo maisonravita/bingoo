@@ -45,13 +45,13 @@ export const OUTILS_CONSTRUIRE = [
     atouts: { type: "array", items: { type: "object", description: "{ titre, texte }" } }, faq: { type: "array", items: { type: "object", description: "{ q, r }" } },
     page: { type: "object", description: "Page de présentation sur mesure : { sections: [{ type, variante, surtitre, titre, texte, items: [{ titre, texte }], bouton }] } en suivant structure_page_origine (voir guide_construction). Textes originaux obligatoires." },
     ajouter_collections: { type: "array", items: { type: "object", description: "{ nom, label, partage?, champs: [{ nom, type, valeurs? }] }" } },
-    ajouter_champs: { type: "array", items: { type: "object", description: "{ collection, champs: [{ nom, type, valeurs? }] }" } },
+    ajouter_champs: { type: "array", items: { type: "object", description: "{ collection, champs: [{ nom, label (le nom affiché, avec ses accents), type, valeurs? }] } : le champ apparaît seul dans les formulaires et les fiches des écrans composés par Bingoo" } },
     ajouter_ecrans: { type: "array", items: { type: "object", description: "{ id, titre, icone, but, code, public?: true, lecture?: [collections], ecriture?: collection } : le code est obligatoire" } },
     retirer_ecrans: { type: "array", items: { type: "string" } },
     renommer_ecrans: { type: "array", items: { type: "object", description: "{ id, titre?, icone? }" } },
     ordre_ecrans: { type: "array", items: { type: "string" }, description: "Nouvel ordre des écrans (ids)" },
-    embleme: { type: "string", enum: ICONES, description: "Icône du logo" },
-    automatisations: { type: "array", description: "Automatisations à ajouter ou remplacer (même nom = remplacée). Jouées par le serveur quand un utilisateur crée ou modifie une fiche, sans rien coder. Une relance attendue sans écran passe par ici, jamais par un bouton.", items: { type: "object", description: "{ nom, evenement: 'fiche_creee'|'fiche_modifiee', collection, si?: { champ, op: '='|'!='|'contient'|'>'|'<'|'rempli', valeur }, alors: [ { type: 'modifier', champ, valeur } | { type: 'creer', collection, data } | { type: 'email', a?: '{{email}}' (champ de la fiche) ou '{{client.email}}' (champ de la fiche désignée par le champ client), sujet, texte, apres_jours?: 1 à 90 } ] }. Dans sujet et texte, {{champ}} prend la valeur de la fiche. Sans 'a', l'e-mail va au titulaire du compte. Avec apres_jours, l'e-mail ne part que si la condition 'si' est encore vraie ce jour-là : « relancer un devis sans réponse » = quand le statut devient envoyé, e-mail au client après 7 jours." } },
+    embleme: { type: "string", description: "Logo : appareil_photo, objectif, cadre_photo, ou une icône parmi " + ICONES.join(", ") + ". Si rien ne correspond à la demande, choisis le plus proche et dis-le." },
+    automatisations: { type: "array", description: "Automatisations à ajouter ou remplacer (même nom = remplacée). Jouées par le serveur quand un utilisateur crée ou modifie une fiche, sans rien coder. Une relance attendue sans écran passe par ici, jamais par un bouton.", items: { type: "object", description: "{ nom, evenement: 'fiche_creee'|'fiche_modifiee', collection, si?: { champ, op: '='|'!='|'contient'|'>'|'<'|'rempli', valeur }, alors: [ { type: 'modifier', champ, valeur } | { type: 'creer', collection, data } | { type: 'email', a?: '{{email}}' (champ de la fiche) ou '{{client.email}}' (champ de la fiche désignée par le champ client), sujet, texte, apres_jours?: 1 à 90 } ] }. Dans sujet et texte, {{champ}} prend la valeur de la fiche ; {{lien}} devient le lien personnel du client vers son espace (n'écris jamais une adresse toi-même). Sans 'a', l'e-mail va au titulaire du compte. Avec apres_jours, l'e-mail ne part que si la condition 'si' est encore vraie ce jour-là : « relancer un devis sans réponse » = quand le statut devient envoyé, e-mail au client après 7 jours." } },
     retirer_automatisations: { type: "array", items: { type: "string" }, description: "Noms des automatisations à retirer" },
     demo: { type: "object", description: "Données d'exemple à remplacer : { <collection>: [éléments] }" },
   }, required: ["app_id"] } },
@@ -118,7 +118,7 @@ async function codeControle(app: any, spec: any, brut: unknown, id: string) {
 const DERNIERES_ALERTES = new Map<string, string[]>();
 const colDe = (c: any, i: number) => ({
   nom: snake(c?.nom, `donnees_${i + 1}`), label: String(c?.label ?? c?.nom ?? "").slice(0, 40), ...(c?.partage === true ? { partage: true } : {}),
-  champs: (Array.isArray(c?.champs) ? c.champs : []).slice(0, 14).map((x: any, j: number) => ({ nom: snake(x?.nom, `champ_${j + 1}`), type: TYPES.includes(x?.type) ? x.type : "texte", ...(x?.type === "choix" && Array.isArray(x?.valeurs) ? { valeurs: x.valeurs.slice(0, 12).map(String) } : {}) })),
+  champs: (Array.isArray(c?.champs) ? c.champs : []).slice(0, 14).map((x: any, j: number) => ({ nom: snake(x?.nom, `champ_${j + 1}`), type: TYPES.includes(x?.type) ? x.type : "texte", ...(typeof x?.label === "string" && x.label.trim() ? { label: x.label.trim().slice(0, 40) } : {}), ...(x?.type === "choix" && Array.isArray(x?.valeurs) ? { valeurs: x.valeurs.slice(0, 12).map(String) } : {}) })),
 });
 
 async function projetEnCours(wsId: string) {
@@ -291,6 +291,7 @@ export async function appelerConstruire(wsId: string, nom: string, a: any) {
     const spec = (app.brouillon ?? app.spec) as any;
     if (!spec?.ecrans?.some((e: any) => e.id === a?.ecran_id)) throw new Error(`Écran inconnu : ${a?.ecran_id}. Écrans : ${(spec?.ecrans ?? []).map((e: any) => e.id).join(", ")}`);
     const propre = await codeControle(app, spec, a?.code, a?.ecran_id);
+    { const { composantsPerdus } = await import("./consolider.mjs"), perdus = app.statut === "pret" ? composantsPerdus(spec.ecrans.find((e: any) => e.id === a.ecran_id)?.code, propre) as string[] : []; if (perdus.length) throw new Error(`Refusé : cette version perd ${perdus.map((n) => `<\${${n}}>`).join(", ")}, qui porte les règles, les rappels et les liens de cet écran. Garde ce composant tel quel et ajoute ta demande autour. Un champ ajouté avec modifier_saas y apparaît tout seul ; le planning a déjà ses vues jour, semaine et mois.`); }
     if (app.brouillon && app.statut !== "pret") {
       const { data: fin } = await admin.rpc("saas_app_ecran_set", { p_app: app.id, p_id: a.ecran_id, p_code: propre, p_ok: true });
       const { data: apres } = await admin.from("saas_apps").select("brouillon, slug").eq("id", app.id).single();
@@ -323,7 +324,9 @@ export async function appelerConstruire(wsId: string, nom: string, a: any) {
     if (a?.pitch) { s.pitch = String(a.pitch).slice(0, 300); fait.push("accroche"); }
     if (a?.slogan) { s.slogan = String(a.slogan).slice(0, 90); fait.push("slogan"); }
     if (/^#[0-9a-f]{6}$/i.test(a?.couleur ?? "")) { Object.assign(s, recolorer(s, a.couleur)); fait.push("couleur"); }
-    if (ICONES.includes(a?.embleme)) { s.embleme = a.embleme; fait.push("logo"); }
+    if (a?.embleme) { const { SIGNES_CHOIX } = await import("./signe.mjs"), dessin = (SIGNES_CHOIX as any)[a.embleme]; if (!dessin && !ICONES.includes(a.embleme)) throw new Error(`Logo inconnu : ${a.embleme}. Possibles : ${[...Object.keys(SIGNES_CHOIX), ...ICONES].join(", ")}`);
+      // Le dessin propre au SaaS passait avant l'icône demandée : le logo ne changeait pas à l'écran (Déclic, 24 déc. 2026)
+      if (dessin) { s.signe = dessin; delete s.embleme; } else { s.embleme = a.embleme; delete s.signe; } fait.push("logo"); }
     if (a?.style) { s.style = String(a.style).slice(0, 20); fait.push("style"); }
     if (Array.isArray(a?.atouts)) { s.atouts = a.atouts.slice(0, 6).filter((x: any) => x?.titre).map((x: any) => ({ titre: String(x.titre).slice(0, 50), texte: String(x.texte ?? "").slice(0, 200) })); fait.push("atouts"); }
     if (Array.isArray(a?.faq)) { s.faq = a.faq.slice(0, 6).filter((x: any) => x?.q && x?.r).map((x: any) => ({ q: String(x.q).slice(0, 140), r: String(x.r).slice(0, 400) })); fait.push("questions fréquentes"); }

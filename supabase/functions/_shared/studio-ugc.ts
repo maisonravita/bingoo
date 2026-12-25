@@ -63,8 +63,10 @@ export async function ecrireScript(ws: any, b: any) {
   const nom = String(d.projectName || c.nom || "le SaaS");
   // Ce que le SaaS fait vraiment (écrans, données, formules) : le script montre des actions réelles, pas des promesses
   const ecrans = (construit?.ecrans ?? []).filter((e: Record<string,unknown>) => !!e.code).map((e: Record<string, unknown>) => `${e.titre} (${e.but})`).join(" ; ");
-  const ameliorations = (c.ameliorations ?? []).join(" ; ");
-  const script = await (aiCtx.run({ ws: ws.id, feature: "studio/ugc", live: true }, () => askJson<Record<string, unknown>>(`Tu es un stratège UGC qui a produit des centaines de vidéos TikTok, Reels et Shorts rentables pour des SaaS. Tu écris le script d'une vidéo verticale de 15 à 20 secondes, JAMAIS plus, pour « ${nom} », un SaaS vendu en France.
+  // Une vidéo ne montre et ne promet que ce que le SaaS fait, preuve à l'appui (Déclic, 24 déc. 2026 : trois vidéos vendaient une acceptation en ligne absente)
+  const { fonctionsProuvees, phrasesFausses } = await import("./parcours.mjs"), vraies = construit ? fonctionsProuvees(construit) as string[] : [];
+  const ameliorations = (c.ameliorations ?? []).filter((x: unknown) => !construit || !phrasesFausses(construit, x).length).join(" ; ");
+  const ecrire = (refus = "") => (aiCtx.run({ ws: ws.id, feature: "studio/ugc", live: true }, () => askJson<Record<string, unknown>>(`Tu es un stratège UGC qui a produit des centaines de vidéos TikTok, Reels et Shorts rentables pour des SaaS. Tu écris le script d'une vidéo verticale de 15 à 20 secondes, JAMAIS plus, pour « ${nom} », un SaaS vendu en France.
 
 MÉTHODE (à suivre dans cet ordre, sans la citer dans le script)
 1. Choisis UN client précis dans la clientèle ci-dessous (métier, situation, moment de la journée) et UN problème concret qu'il vit chaque semaine, avec ses conséquences (argent perdu, temps, stress, image). Jamais de problème vague.
@@ -80,7 +82,8 @@ LE PRODUIT
 - Clientèle : ${c.clientele ?? d.clientele ?? ""}
 - Qui paie : ${c.qui_paie ?? ""}
 - Écrans réels : ${ecrans || "aucun écran confirmé ; ne prétends pas montrer une fonction déjà construite"}
-- Ce qu'il fait mieux que l'existant : ${ameliorations || "non précisé"}
+${vraies.length ? `- FONCTIONS PROUVÉES, les seules que tu peux dire ou montrer : ${vraies.join(" ; ")}
+` : ""}- Ce qu'il fait mieux que l'existant : ${ameliorations || "non précisé"}
 - Formules : ${(c.formules ?? []).map((f: Record<string, unknown>) => `${f.nom} ${f.prix} €/mois`).join(", ")}
 ${d.offre ? `- L'offre du membre, avec ses mots (PRIORITAIRE sur tout le reste) : ${String(d.offre).slice(0, 1200)}
 ` : ""}${angle ? `- Angle imposé par le membre : ${angle}
@@ -94,11 +97,13 @@ Rends un objet JSON :
 - legende : la légende de la publication (2 phrases + appel à l'action)
 - hashtags : 5 hashtags en français
 - tournage : { lieu, cadrage, lumiere, materiel } en mots simples (un téléphone suffit)
-- appel_action : la dernière phrase dite`, { maxTokens: 7000, fort: true }))).catch((e) => {
+- appel_action : la dernière phrase dite${refus}`, { maxTokens: 7000, fort: true }))).catch((e) => {
     // Pause du service : un message propre au Studio, et rien n'est décompté (la vidéo n'est enregistrée qu'une fois écrite)
     if ((e as { status?: number })?.status === 503) throw new HttpError(503, "Bingoo est en pause quelques instants : réessaie dans quelques minutes. Rien n'a été décompté de tes vidéos du mois.");
     throw e;
   });
+  let script = await ecrire(); const fausses = (x: any): string[] => construit ? phrasesFausses(construit, [x?.accroche, x?.texte_complet, x?.legende].filter(Boolean).join(" ")) as string[] : [];
+  { const f = fausses(script); if (f.length) { script = await ecrire(`\n\nTa version précédente promettait ce que le produit ne fait pas : ${f.map((x) => `« ${x} »`).join(" ; ")}. Réécris sans ces promesses.`); if (fausses(script).length) throw new HttpError(502, "Le script promettait une fonction absente : il n'a pas été gardé. Réessaie."); } }
   if (!script?.texte_complet || !Array.isArray(script?.plans)) throw new HttpError(502, "Le script n'a pas pu être écrit. Réessaie.");
   // Le présentateur du projet est figé avec la vidéo : un nouvel essai, même des jours plus tard, reprend le même
   const { lirePresentateurServeur, presentateurProjet } = await import("./presentateur.mjs");

@@ -29,7 +29,7 @@ const { fidelite: fideliteF } = await import("/tmp/fidelite.verif.mjs");
 const fidelite = (spec) => fideliteF(spec, FAMILLES);
 
 const enLigne = await q(`select id, workspace_id, slug, version, spec, attente_validation from saas_apps where statut = 'pret'
-  ${SLUG ? `and slug = ${lit(SLUG)}` : BLANC ? "" : `and (verif is null or coalesce((verif->>'version')::int, -1) <> version or coalesce((verif->>'at')::timestamptz, 'epoch') < now() - interval '1 day' or (verif->>'phase' = 'en_cours' and jsonb_array_length(coalesce(verif->'en_reparation', '[]'::jsonb)) = 0)) and maj < now() - interval '1 minute'`}
+  ${SLUG ? `and slug = ${lit(SLUG)}` : BLANC ? "" : `and (verif is null or coalesce((verif->>'version')::int, -1) <> version or coalesce((verif->>'at')::timestamptz, 'epoch') < now() - interval '1 day' or (verif->>'phase' = 'en_cours' and jsonb_array_length(coalesce(verif->'en_reparation', '[]'::jsonb)) = 0)) and maj < now() - interval '20 seconds'`}
   order by (verif is null or coalesce((verif->>'version')::int, -1) <> version) desc, maj desc limit ${MAX}`);
 // Tour quotidien (1er déc. 2026) : un SaaS ou un site déjà vérifié est revu chaque jour, même sans changement
 // (une bibliothèque externe, la coque ou un service peuvent casser ce qui marchait la veille)
@@ -37,7 +37,7 @@ const enLigne = await q(`select id, workspace_id, slug, version, spec, attente_v
 // et publiées seulement si tout passe (r/saas-app-verif-brouillon)
 const apercus = BLANC ? [] : (await q(`select id, workspace_id, slug, version, brouillon - '_modif' - '_test' as spec, coalesce((brouillon->'_test'->>'passages')::int, 0) passage from saas_apps
   where brouillon->'_test'->>'phase' = 'en_cours' and jsonb_array_length(coalesce(brouillon->'_test'->'en_reparation', '[]'::jsonb)) = 0
-  ${SLUG ? `and slug = ${lit(SLUG)}` : `and maj < now() - interval '1 minute'`} limit ${MAX}`)).map((a) => ({ ...a, apercu: true }));
+  ${SLUG ? `and slug = ${lit(SLUG)}` : `and maj < now() - interval '20 seconds'`} limit ${MAX}`)).map((a) => ({ ...a, apercu: true }));
 const apps = [...apercus, ...enLigne];
 console.log(apps.length, "SaaS à vérifier");
 async function verifierBlogs() {

@@ -26,3 +26,7 @@ assert.equal(segmentsEcrans([{ temps: "0-5 s", a_montrer: "Enregistrement de l'�
 // Pas d'écran : pas de segment
 assert.deepEqual(segmentsEcrans(plans, { nom: "X", ecrans: [] }, 30), []);
 console.log("ugc-plans : ok");
+{ const { calerSegments, parole, sousTitres } = await import("../scripts/ugc-plans.mjs"), a = (await import("node:assert/strict")).default;
+  const voix = parole("silence_start: 4.0\nsilence_end: 5.0\nsilence_start: 9.8\n", 10); a.deepEqual(voix, [[0, 4], [5, 9.8]]);
+  const texte = "J'ai perdu un mariage à cause d'une relance. Maintenant, Déclic relance mes clients tout seul ! Essaie gratuitement.", st = sousTitres(texte, voix); a.equal(st.map((x) => x.texte).join(" ").replace(/\u00a0/g, " "), texte, "aucun mot perdu"); a.ok(st.every((x, i) => x.fin > x.debut && x.texte.length <= 32 && (!i || x.debut >= st[i - 1].debut)), JSON.stringify(st)); a.ok(st.at(-1).fin <= 10.2);
+  const spec = { nom: "Déclic", ecrans: [{ id: "devis", titre: "Devis" }] }, segs = calerSegments([{ temps: "0-3 s", a_dire: "Bonjour à tous mes amis.", a_montrer: "visage" }, { temps: "3-6 s", a_dire: "Je relance mes devis ici.", a_montrer: "l'écran Devis" }], spec, 10, [[0, 10]]); a.equal(segs.length, 1); a.ok(segs[0].debut > 4 && segs[0].debut < 6 && segs[0].fin > 9.5, JSON.stringify(segs)); console.log("sous-titres : ok"); }

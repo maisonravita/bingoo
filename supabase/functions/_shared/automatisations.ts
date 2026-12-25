@@ -1,6 +1,8 @@
 // Automatisations d'un logiciel : « quand une fiche est créée ou modifiée dans telle liste (et que telle condition est vraie),
 // alors… ». Tout est déclaratif (aucun code du membre n'est exécuté) et tourne côté serveur, dans l'espace de l'utilisateur.
 // Garde-fous : 12 automatisations par projet, 3 actions chacune, une action d'automatisation n'en déclenche jamais une autre.
+import { liensVrais } from "./liens-vrais.mjs";
+export { liensVrais };
 export type Condition = { champ: string; op: "=" | "!=" | "contient" | ">" | "<" | "rempli"; valeur?: string };
 export type Action =
   | { type: "modifier"; champ: string; valeur: string }
@@ -30,7 +32,7 @@ export function nettoyerAutos(liste: unknown, spec: any): Auto[] {
         // « a » : l'adresse lue dans la fiche ({{email}}) ou dans la fiche liée ({{client.email}}) ; sans « a », l'e-mail va au titulaire du compte
         const m = /^\{\{\s*([a-z0-9_]+)(?:\.([a-z0-9_]+))?\s*\}\}$/.exec(String(x.a ?? "").trim()), jours = Math.round(Number(x.apres_jours) || 0);
         if (x.a && !(m && champs.has(m[1]) && (!m[2] || [...cols.values()].some((c) => c.has(m[2]))))) continue;
-        alors.push({ type: "email", sujet: t(x.sujet, 120), texte: String(x.texte ?? "").replace(/[<>]/g, "").trim().slice(0, 1200), ...(m ? { a: String(x.a).trim() } : {}), ...(m && jours > 0 ? { apres_jours: Math.min(90, jours) } : {}) });
+        alors.push({ type: "email", sujet: t(x.sujet, 120), texte: liensVrais(String(x.texte ?? "").replace(/[<>]/g, "").trim()).slice(0, 1200), ...(m ? { a: String(x.a).trim() } : {}), ...(m && jours > 0 ? { apres_jours: Math.min(90, jours) } : {}) });
       }
     }
     if (!alors.length) continue;
@@ -65,6 +67,16 @@ async function adresseDe(e: { admin: any; app: any; espace: string }, a: string,
   return String(data?.[0]?.data?.[lie] ?? "").trim();
 }
 
+/** Le lien personnel du destinataire vers son espace, avec la clé que le serveur lui a donnée. "" : ce SaaS n'a pas de page privée pour lui. */
+async function lienDe(e: { admin: any; app: any; espace: string; col: string }, a: string, d: Record<string, unknown>): Promise<string> {
+  const [, champ, lie] = /^\{\{\s*([a-z0-9_]+)(?:\.([a-z0-9_]+))?\s*\}\}$/.exec(a) ?? [], cles = (e.app.spec?.metier?.cles ?? []) as any[]; let k = lie ? null : cles.find((x) => x.col === e.col), jeton = k ? String(d?.[k.jeton] ?? "") : "";
+  if (lie) { const v = String(d?.[champ] ?? "").trim(); if (!v) return ""; for (const c of cles) { const q = e.admin.from("saas_app_rows").select("id, data").eq("app_id", e.app.id).eq("espace_id", e.espace).eq("col", c.col), { data } = await (/^[0-9a-f-]{36}$/i.test(v) ? q.eq("id", v) : q.eq("data->>nom", v)).limit(1), x = data?.[0]; if (!x) continue; k = c; jeton = String(x.data?.[c.jeton] ?? "");
+    if (!jeton) { jeton = crypto.randomUUID().replace(/-/g, "").slice(0, 24); await e.admin.from("saas_app_rows").update({ data: { ...x.data, [c.jeton]: jeton } }).eq("id", x.id); } break; } }
+  if (!k || !jeton) return "";
+  const base = e.app.domaine && e.app.domaine_statut === "ok" ? `https://${e.app.domaine}/` : `https://www.bingoo.fr/#/app/${e.app.slug}`;
+  return `${base}?page=${encodeURIComponent(k.page)}&e=${e.espace}&jeton=${encodeURIComponent(jeton)}`;
+}
+
 /** Lance les automatisations d'un événement. Rend les données de la fiche (modifiées si une action « modifier » a joué). */
 export async function lancerAutos(e: {
   admin: any; app: any; evenement: "fiche_creee" | "fiche_modifiee"; col: string; row: { id: string; data: Record<string, unknown> }; avant?: Record<string, unknown>;
@@ -88,7 +100,8 @@ export async function lancerAutos(e: {
         } else if (x.type === "email" && x.a) {
           const a = await adresseDe(e, x.a, data); if (!a || !e.client) continue;
           // Relance plus tard : au moment de partir, la condition est relue (un devis accepté entre-temps n'est jamais relancé)
-          await e.client({ a, sujet: remplir(x.sujet, data).slice(0, 120), texte: remplir(x.texte, data), ...(x.apres_jours ? { quand: new Date(Date.now() + x.apres_jours * 864e5).toISOString(), garde: { fiche: e.row.id, auto: auto.id, ...(auto.si ? { si: auto.si } : {}) } } : {}) });
+          const texte = liensVrais(x.texte), lien = /\{\{\s*lien\s*\}\}/.test(texte) ? await lienDe(e, x.a, data) : "";
+          await e.client({ a, sujet: remplir(x.sujet, data).slice(0, 120), texte: remplir(texte.replace(/\{\{\s*lien\s*\}\}/g, lien), data), ...(x.apres_jours ? { quand: new Date(Date.now() + x.apres_jours * 864e5).toISOString(), garde: { fiche: e.row.id, auto: auto.id, ...(auto.si ? { si: auto.si } : {}) } } : {}) });
         } else if (x.type === "email" && e.email) await e.email(remplir(x.sujet, data).slice(0, 120), remplir(x.texte, data), `auto-${auto.id}-${e.row.id}`);
       }
       faits.push(auto.id);

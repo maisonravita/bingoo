@@ -56,10 +56,10 @@ export const vraiServeur = () => charge ??= (async () => {
   const r = await build({ entryPoints: [join(RACINE, "supabase/functions/_shared/app-runtime.ts")], bundle: true, write: false, format: "esm", platform: "node", logLevel: "error", external: ["npm:*"],
     plugins: [{ name: "dehors", setup(b) {
       // E-mails, IA, paiement, messagerie : remplacés par une trace. Le reste du serveur est le vrai code.
-      b.onLoad({ filter: /_shared\/(core|ai-ctx|app-mails|mail|createur-alertes|connexions|automatisations)\.ts$/ }, async (a) => {
+      b.onLoad({ filter: /_shared\/(core|ai-ctx|app-mails|mail|createur-alertes|connexions)\.ts$/ }, async (a) => {
         const f = a.path.split("/").pop(), src = (await import("node:fs")).readFileSync(a.path, "utf8");
         const noms = [...src.matchAll(/^export (?:async )?(?:const|let|function|class) (\w+)/gm)].map((m) => m[1]);
-        const trace = `const t=(n)=>async(...a)=>{(globalThis.__DEHORS??=[]).push(n);return ${f === "automatisations.ts" ? "a[0]?.row?.data" : "null"}};`;
+        const trace = `const t=(n)=>async(...a)=>{(globalThis.__DEHORS??=[]).push(n);return null};`;
         return { contents: trace + noms.map((n) => `export const ${n}=${n === "aiCtx" ? "{run:(_c,f)=>f()}" : n === "ask" ? `async()=>"Texte d'essai."` : n === "askJson" ? "async(p)=>globalThis.__IA_ESSAI(p)" : `t("${f}:${n}")`};`).join("\n"), loader: "js" };
       });
     } }] });

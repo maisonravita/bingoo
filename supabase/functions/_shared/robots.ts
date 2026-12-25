@@ -4,7 +4,7 @@
 export async function lancerRobotVerif(max = 15): Promise<{ lance: boolean; raison?: string }> {
   // Même clé de secours que les autres tâches : sans elle, le robot n'est jamais parti après la construction de Kelvo (22 déc. 2026)
   const { admin } = await import("./core.ts");
-  const jeton = Deno.env.get("GITHUB_ACTIONS_TOKEN") || (await admin.from("app_secrets").select("value").eq("name", "github_dispatch_token").maybeSingle()).data?.value;
+  const jeton = (await admin.from("app_secrets").select("value").eq("name", "github_dispatch_token").maybeSingle()).data?.value || Deno.env.get("GITHUB_ACTIONS_TOKEN"); // le jeton tenu à jour d'abord : l'autre, périmé, empêchait le départ immédiat
   if (!jeton) return { lance: false, raison: "clé GitHub absente" };
   const h = { authorization: `Bearer ${jeton}`, accept: "application/vnd.github+json", "user-agent": "bingoo" };
   const base = "https://api.github.com/repos/maisonravita/bingoo/actions";
@@ -16,7 +16,7 @@ export async function lancerRobotVerif(max = 15): Promise<{ lance: boolean; rais
 }
 
 async function declencher(admin: any, fichier: string) {
-  const jeton = Deno.env.get("GITHUB_ACTIONS_TOKEN") || (await admin.from("app_secrets").select("value").eq("name", "github_dispatch_token").maybeSingle()).data?.value;
+  const jeton = (await admin.from("app_secrets").select("value").eq("name", "github_dispatch_token").maybeSingle()).data?.value || Deno.env.get("GITHUB_ACTIONS_TOKEN"); // le jeton tenu à jour d'abord : l'autre, périmé, empêchait le départ immédiat
   return jeton ? await fetch(`https://api.github.com/repos/maisonravita/bingoo/actions/workflows/${fichier}/dispatches`, { method: "POST", headers: { authorization: `Bearer ${jeton}`, accept: "application/vnd.github+json", "user-agent": "bingoo" }, body: JSON.stringify({ ref: "main" }) }).catch(() => null) : null;
 }
 /** Une tâche GitHub attendue par un membre part tout de suite, au plus une fois toutes les `minutes`. */
