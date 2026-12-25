@@ -326,7 +326,10 @@ export async function etatCapacite(wsId = "00000000-0000-0000-0000-000000000000"
     combien(admin.from("build_v1_jobs").select("id", tete).eq("statut", "en_cours")), combien(admin.from("build_v1_jobs").select("id", tete).eq("statut", "erreur").is("alerte_at", null).gt("cree", new Date(Date.now() - 14 * 864e5).toISOString())),
     combien(admin.from("workspaces").select("id", tete).eq("plan_status", "active").in("profile->onboarding_v1->auto->>etat", ["attente", "analyse", "conception", "pause"]).neq("id", wsId)),
     combien(admin.from("saas_relances").select("workspace_id", tete).eq("type", "achat-ouvert").gt("at", new Date(Date.now() - 32 * 60e3).toISOString()).neq("workspace_id", wsId))]);
-  return { avatar, videos, solde: solde?.restant ?? null, limite: solde?.credit ?? null, depense, budget, coutIA, cout: coutIA + VIDEOS_CLIENT_USD * 0.94, avatarClient: VIDEOS_CLIENT_USD, stockage, max: Math.max(1, Number(reglage.data?.value) || SIMULTANEES_MAX), attente: enCours + echecs + lancements + paiements, paiements };
+  // Exception accordée par Jean pour l'examen final (app_secrets « heygen_exception_usd ») : sans effet dès que l'achat est ouvert à tous
+  const { data: exc } = await admin.from("app_secrets").select("name, value").in("name", ["heygen_exception_usd", "build_acces"]), regle = (n: string) => (exc ?? []).find((x: any) => x.name === n)?.value;
+  const avatarClient = regle("build_acces") === "beta" && Number(regle("heygen_exception_usd")) >= 3.6 ? Number(regle("heygen_exception_usd")) : VIDEOS_CLIENT_USD;
+  return { avatar, videos, solde: solde?.restant ?? null, limite: solde?.credit ?? null, depense, budget, coutIA, cout: coutIA + avatarClient * 0.94, avatarClient, stockage, max: Math.max(1, Number(reglage.data?.value) || SIMULTANEES_MAX), attente: enCours + echecs + lancements + paiements, paiements };
 }
 /** Fichiers rangés et maximum de l'offre Supabase, en Mo (app_secrets « stockage_max_mo », 1 000 sur l'offre gratuite). */
 async function espaceStockage() {
