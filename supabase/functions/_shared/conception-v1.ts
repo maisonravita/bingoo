@@ -15,7 +15,8 @@ import { FAMILLES, familleParDefaut } from "./familles.ts";
 import { FORMES_CONNUES } from "./metier-familles.mjs";
 import { correspondanceValide, defautsConception, lireConception, conceptionAReprendre } from "./conformite-conception.mjs";
 
-const court = (v: unknown, n: number) => typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, n) : "";
+// Une phrase se coupe entre deux mots : « laisse l'envoi se f » se lisait dans la conception du membre (25 déc. 2026)
+const court = (v: unknown, n: number) => { const x = typeof v === "string" ? v.replace(/\s+/g, " ").trim() : ""; return x.length <= n ? x : n < 120 ? x.slice(0, n) : x.slice(0, n).replace(/[\s,;:]+\S*$/, "") + "…"; };
 const TYPES = ["texte", "nombre", "montant", "date", "choix", "booleen", "email", "telephone", "lien"];
 
 // Ce que Bingoo! fournit à tout SaaS hébergé : l'IA du membre ne le recode jamais.
@@ -28,8 +29,6 @@ export const FOURNI_PAR_BINGOO = [
   "Envoi de vrais e-mails et de documents PDF",
 ];
 
-/** Coupé entre deux mots, jamais au milieu : « les relanc » se lisait dans la conception du membre. */
-const phraseEntiere = (t: unknown, n: number) => { const x = court(t, 2000); return x.length <= n ? x : x.slice(0, n + 1).replace(/[\s,;:]+\S*$/, "") + "…"; };
 export type Conception = {
   concept: string; qui_paie: string; clientele: string; famille: string;
   formules: { nom: string; prix: number; pour: string; inclus: string[] }[];
@@ -139,7 +138,7 @@ export function conceptionParRegles(d: any, saas: any, r: any = null): Omit<Conc
 function valider(brut: any, base: Omit<Conception, "source" | "at">, defauts: string[] = []): Omit<Conception, "source" | "at"> | null {
   const raw: any = sansReglementEnLigne(lireConception(brut));
   if (!raw) { defauts.push("la réponse n'est pas un objet JSON"); return null; }
-  const ecrans = (Array.isArray(raw.ecrans) ? raw.ecrans : []).slice(0, 6).map((e: any) => ({ id: slug(court(e?.id || e?.titre, 30)), titre: court(e?.titre, 40), but: phraseEntiere(e?.but, 320) })).filter((e: any) => e.titre && e.but);
+  const ecrans = (Array.isArray(raw.ecrans) ? raw.ecrans : []).slice(0, 6).map((e: any) => ({ id: slug(court(e?.id || e?.titre, 30)), titre: court(e?.titre, 40), but: court(e?.but, 320) })).filter((e: any) => e.titre && e.but);
   const donnees = (Array.isArray(raw.donnees) ? raw.donnees : []).slice(0, 8).map((c: any) => ({
     nom: slug(court(c?.nom || c?.label, 30)), label: court(c?.label || c?.nom, 40),
     champs: (Array.isArray(c?.champs) ? c.champs : []).slice(0, CHAMPS_MAX).map((f: any) => ({ nom: slug(court(f?.nom, 30)), type: TYPES.includes(f?.type) ? f.type : "texte", ...(Array.isArray(f?.valeurs) && f.valeurs.length ? { valeurs: f.valeurs.slice(0, 8).map((v: any) => court(v, 30)).filter(Boolean) } : {}) })).filter((f: any) => f.nom),

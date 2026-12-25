@@ -42,9 +42,9 @@ export function contratParcours(spec, { roles = null, metier = [], fonctions = [
   const responsable = (n) => Object.keys(R).find((id) => [...liste(R[id]?.gere), ...liste(R[id]?.suit)].includes(n)) ?? prives[0]?.id;
   ajouter({ id: "compte", type: "compte", titre: "S'inscrire depuis la page de vente", ecran: prives[0]?.id, etapes: ["Ouvrir la page de vente", "Créer un compte", "Arriver dans l'application"] });
   for (const n of ordreNaturel(spec)) {
-    const c = cols.find((x) => x.nom === n), ecran = responsable(n), recu = publics.find((e) => e.ecriture === n);
+    const c = cols.find((x) => x.nom === n), ecran = responsable(n), recu = publics.find((e) => e.ecriture === n || liste(e.aussi).includes(n));
     if (recu) ajouter({ id: "recevoir:" + n, type: "recevoir", titre: `Recevoir et traiter : ${nomCol(c)}`, collection: n, page: recu.id, ecran, etapes: [`Un visiteur remplit « ${titre(recu.id)} »`, `L'équipe retrouve son envoi dans « ${titre(ecran)} »`] });
-    for (const e of publics.filter((x) => x.ecriture === n && x.id !== recu?.id)) ajouter({ id: `recevoir:${n}:${e.id}`, type: "recevoir", titre: `Recevoir depuis « ${e.titre} »`, collection: n, page: e.id, ecran, etapes: [`Un visiteur remplit « ${e.titre} »`, `L'équipe retrouve son envoi dans « ${titre(ecran)} »`] });
+    for (const e of publics.filter((x) => (x.ecriture === n || liste(x.aussi).includes(n)) && x.id !== recu?.id)) ajouter({ id: `recevoir:${n}:${e.id}`, type: "recevoir", titre: `Recevoir depuis « ${e.titre} »`, collection: n, page: e.id, ecran, etapes: [`Un visiteur remplit « ${e.titre} »`, `L'équipe retrouve son envoi dans « ${titre(ecran)} »`] });
     // Réglage unique (profil de l'entreprise, préférences) : une seule fiche, qu'on modifie
     const seule = !recu && !c.partage && (unique(c) || (liste(spec.demo?.[n]).length === 1 && liste(spec.ecrans).some((e) => new RegExp(`useCollection\\(\\s*["']${n}["']`).test(e.code ?? "") && /\.rows(?:\?\.)?\[0\]/.test(e.code))));
     if (seule) ajouter({ id: "regler:" + n, type: "regler", titre: `Régler : ${nomCol(c)}`, collection: n, ecran, etapes: [`Modifier ${nomCol(c)}`, "Enregistrer et relire"] });
@@ -157,6 +157,7 @@ export function completude(spec, contrat = liste(spec?.parcours)) {
     if (!e.code) manques.push({ quoi: `L'écran « ${e.titre} »`, pourquoi: "Il n'est pas écrit", ecran: e.id });
     else if (/Écran de secours composé/.test(e.code)) manques.push({ quoi: `L'écran « ${e.titre} »`, pourquoi: "Il n'a que sa gestion de base, pas ce qui était prévu", ecran: e.id });
   }
+  { const un = liste(spec?.ecrans).find((e) => !e.public), blocs = [...String(un?.code ?? "").matchAll(/<\$\{([A-Z]\w+)\}/g)].map((m) => m[1]); if (blocs.length && blocs.every((x) => x === "Reglages")) manques.push({ quoi: `L'écran « ${un.titre} »`, pourquoi: "Le premier écran n'affiche que des réglages", ecran: un.id }); }
   for (const id of Object.keys(spec?.qualite?.roles ?? {})) if (!liste(spec.ecrans).some((e) => e.id === id)) manques.push({ quoi: `L'écran « ${id} »`, pourquoi: "Prévu à la conception, absent du SaaS", ecran: id });
   for (const n of orphelines(spec ?? {})) manques.push({ quoi: `Gérer « ${liste(spec.collections).find((c) => c.nom === n)?.label ?? n} »`, pourquoi: "Aucun écran ne le permet", ecran: null });
   return { complet: !manques.length, prouvees: fonctions.length - manques.filter((m) => fonctions.some((f) => String(f).startsWith(m.quoi.slice(0, 80)))).length, fonctions: fonctions.length, manques };

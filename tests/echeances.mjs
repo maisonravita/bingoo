@@ -1,0 +1,23 @@
+// Le rappel qui revient (« chaque année »), promis par le premier SaaS pour ramoneurs et que rien n'envoyait (25 déc. 2026).
+import assert from "node:assert/strict";
+import { deriverEcheance, echeanceDe, fenetre, plusMois, travailFait } from "../supabase/functions/_shared/echeances.mjs";
+import { completerStructure } from "../supabase/functions/_shared/metier-familles.mjs"; import { metierDe } from "../supabase/functions/_shared/metier.mjs"; import { engagementDe } from "../supabase/functions/_shared/regles-metier.mjs";
+const T = (nom, type = "texte", valeurs) => ({ nom, type, ...(valeurs ? { valeurs } : {}) });
+const cols = () => [{ nom: "clients", champs: [T("nom"), T("email", "email"), T("jeton"), T("rappel_actif", "booleen")] }, { nom: "installations", champs: [T("client_id"), T("type_appareil"), T("date_dernier_ramonage", "date"), T("prochaine_relance", "date")] }, { nom: "rendez_vous", champs: [T("date", "date"), T("heure"), T("client"), T("installation_id"), T("statut", "choix", ["Prévu", "Réalisé", "Annulé"])] }];
+const spec = { collections: cols(), ecrans: [] }, e = echeanceDe(spec); assert.deepEqual([e.col, e.dernier, e.prochain, e.client.col, e.refus, e.source.col, e.source.faits], ["installations", "date_dernier_ramonage", "prochaine_relance", "clients", "rappel_actif", "rendez_vous", ["Réalisé"]]);
+assert.equal(plusMois("2028-02-29", 12), "2029-02-28"); assert.equal(plusMois("2026-08-31", 6), "2027-02-28");
+const d = (avant, apres) => deriverEcheance(e, "installations", { avant, apres }).prochaine_relance;
+assert.equal(d(null, { date_dernier_ramonage: "2026-01-10" }), "2027-01-10"); assert.equal(d(null, { date_dernier_ramonage: "2026-01-10", prochaine_relance: "2026-09-01" }), "2026-09-01", "une date écrite à la main reste");
+assert.equal(d({ date_dernier_ramonage: "2026-01-10", prochaine_relance: "2027-01-10" }, { date_dernier_ramonage: "2026-12-01", prochaine_relance: "2027-01-10" }), "2027-12-01");
+assert.ok(travailFait(e, "rendez_vous", { statut: "Prévu" }, { statut: "Réalisé", installation_id: "i", date: "2026-12-25" })); assert.equal(travailFait(e, "rendez_vous", { statut: "Réalisé" }, { statut: "Réalisé", installation_id: "i", date: "2026-12-25" }), null, "une remarque ajoutée après coup ne repousse rien");
+assert.deepEqual(fenetre(15, "2026-12-25"), ["2026-12-18", "2027-01-09"]);
+const dit = "Le rappel annuel part tout seul par e-mail"; assert.equal(engagementDe(dit, { ...spec, metier: metierDe(spec) }).tenu, true); const sans = { collections: cols().slice(0, 1), ecrans: [] }; assert.equal(engagementDe(dit, { ...sans, metier: metierDe(sans) }).tenu, false, "sans échéance, la phrase n'est pas publiée");
+// Une page privée qui reçoit déjà les demandes de rendez-vous reçoit aussi la réponse au devis : une seule page, un seul identifiant
+const devis = { collections: [...cols(), { nom: "devis", champs: [T("numero"), T("client_id"), T("objet"), T("date", "date"), T("total_ttc", "montant"), T("statut", "choix", ["Brouillon", "Envoyé", "Accepté", "Refusé"])] }, { nom: "demandes_rdv", champs: [T("client_id"), T("date_souhaitee", "date"), T("message")] }], ecrans: [{ id: "pub_espace_client", titre: "Mon espace", public: true, lecture: ["clients", "installations", "devis"], ecriture: "demandes_rdv" }], demo: {} };
+const p = completerStructure(devis).spec.ecrans.filter((x) => x.public); assert.equal(p.length, 1); assert.equal(p[0].ecriture, "reponses_devis"); assert.deepEqual(p[0].aussi, ["demandes_rdv"]);
+// L'accueil montre la journée, jamais un formulaire de réglages
+const { preparer } = await import("../supabase/functions/_shared/metier.mjs"), { composerEcran } = await import("../supabase/functions/_shared/accueil-metier.mjs"), { completude } = await import("../supabase/functions/_shared/parcours.mjs");
+const suie = { collections: [...cols(), { nom: "reglages", champs: [T("capacite_par_jour", "nombre"), T("jours_fermes")] }], demo: {}, ecrans: [["aujourdhui", "Aujourd'hui"], ["clients", "Clients"], ["planning", "Planning"]].map(([id, titre]) => ({ id, titre, but: "" })), qualite: { roles: { aujourdhui: { gere: ["reglages"], suit: [] }, clients: { gere: ["clients", "installations"], suit: [] }, planning: { gere: ["rendez_vous"], suit: [] } } } };
+const pr = preparer(suie).spec; assert.deepEqual(pr.qualite.roles.aujourdhui.gere, []); assert.ok(pr.qualite.roles.clients.gere.includes("reglages")); assert.match(composerEcran(pr, pr.ecrans[0], pr.qualite.roles.aujourdhui), /Accueil/);
+assert.match(completude({ ...suie, ecrans: [{ id: "aujourdhui", titre: "Aujourd'hui", code: "function Ecran() { return html`<${Reglages} col=\"reglages\"/>`; }" }], qualite: {} }).manques.map((m) => m.pourquoi).join(), /que des réglages/);
+console.log("echeances : ok");

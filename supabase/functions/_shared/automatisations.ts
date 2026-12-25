@@ -68,7 +68,7 @@ async function adresseDe(e: { admin: any; app: any; espace: string }, a: string,
 }
 
 /** Le lien personnel du destinataire vers son espace, avec la clé que le serveur lui a donnée. "" : ce SaaS n'a pas de page privée pour lui. */
-async function lienDe(e: { admin: any; app: any; espace: string; col: string }, a: string, d: Record<string, unknown>): Promise<string> {
+export async function lienDe(e: { admin: any; app: any; espace: string; col: string }, a: string, d: Record<string, unknown>): Promise<string> {
   const [, champ, lie] = /^\{\{\s*([a-z0-9_]+)(?:\.([a-z0-9_]+))?\s*\}\}$/.exec(a) ?? [], cles = (e.app.spec?.metier?.cles ?? []) as any[]; let k = lie ? null : cles.find((x) => x.col === e.col), jeton = k ? String(d?.[k.jeton] ?? "") : "";
   if (lie) { const v = String(d?.[champ] ?? "").trim(); if (!v) return ""; for (const c of cles) { const q = e.admin.from("saas_app_rows").select("id, data").eq("app_id", e.app.id).eq("espace_id", e.espace).eq("col", c.col), { data } = await (/^[0-9a-f-]{36}$/i.test(v) ? q.eq("id", v) : q.eq("data->>nom", v)).limit(1), x = data?.[0]; if (!x) continue; k = c; jeton = String(x.data?.[c.jeton] ?? "");
     if (!jeton) { jeton = crypto.randomUUID().replace(/-/g, "").slice(0, 24); await e.admin.from("saas_app_rows").update({ data: { ...x.data, [c.jeton]: jeton } }).eq("id", x.id); } break; } }

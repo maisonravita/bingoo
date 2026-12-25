@@ -46,7 +46,7 @@ export function controlerEcran(code, ecran, spec) {
   bloquant.push(...liensMorts(c, spec));
   if (ecran?.public) {
     for (const n of lues) if (cols.has(n) && !(ecran.lecture ?? []).includes(n)) bloquant.push(`Page publique : la collection « ${n} » n'est pas lisible ici (lisibles : ${(ecran.lecture ?? []).join(", ")}).`);
-    for (const n of ecrites) if (n !== ecran.ecriture) bloquant.push(`Page publique : écriture possible seulement dans « ${ecran.ecriture ?? "aucune"} ».`);
+    for (const n of ecrites) if (![ecran.ecriture, ...(ecran.aussi ?? [])].includes(n)) bloquant.push(`Page publique : écriture possible seulement dans « ${[ecran.ecriture, ...(ecran.aussi ?? [])].filter(Boolean).join(", ") || "aucune"} ».`);
     if (/\bdb\.(update|remove)\(|\.(update|remove)\(/.test(c)) bloquant.push("Page publique : ni update ni remove, seulement db.add.");
     if (/[^.\w]go\(/.test(c)) bloquant.push("Page publique : pas de go(), tout se passe sur la page.");
   } else if (!COMPOSE.test(c) && !/\$\{Entete\}|\$\{ui\.Page\}/.test(c)) finition.push("Commence l'écran par Entete (titre, phrase, actions).");

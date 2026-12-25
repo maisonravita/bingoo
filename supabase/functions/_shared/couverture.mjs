@@ -38,7 +38,7 @@ export function fichierDePersonnes(col) {
 export function lisibleParTous(spec, col) {
   const ch = liste(col?.champs), drapeau = ch.some((c) => c.type === "booleen" && DRAPEAU.test(c.nom)), type = new Map(ch.map((c) => [c.nom, c.type]));
   if (fichierDePersonnes(col) && !drapeau) return null;
-  const recu = !drapeau && liste(spec?.ecrans).some((e) => e.public && e.ecriture === col?.nom); // envoyé par d'autres visiteurs : de quoi calculer une disponibilité, rien d'autre
+  const recu = !drapeau && liste(spec?.ecrans).some((e) => e.public && [e.ecriture, ...liste(e.aussi)].includes(col?.nom)); // envoyé par d'autres visiteurs : de quoi calculer une disponibilité, rien d'autre
   return (k) => !["email", "telephone"].includes(type.get(k)) && !JETON.test(k) && !/^_/.test(k) && (!recu || CALCUL.test(k)) && !(D_UN.test(k) && !/_id$/.test(k) && !["nombre", "booleen", "montant", "date", "choix"].includes(type.get(k)));
 }
 
@@ -69,7 +69,7 @@ const plat = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g,
 export function repartir(spec, archi = []) {
   const prives = liste(spec.ecrans).filter((e) => !e.public), publics = liste(spec.ecrans).filter((e) => e.public), out = Object.fromEntries(prives.map((e) => [e.id, { gere: [], suit: [] }]));
   if (!prives.length) return out;
-  const demande = new Map(liste(archi).map((e) => [e.id, new Set(liste(e.gere))])), envoyees = new Set(publics.map((e) => e.ecriture).filter(Boolean));
+  const demande = new Map(liste(archi).map((e) => [e.id, new Set(liste(e.gere))])), envoyees = new Set(publics.flatMap((e) => [e.ecriture, ...liste(e.aussi)]).filter(Boolean));
   for (const col of liste(spec.collections)) {
     const m = mots(col.nom + " " + (col.label ?? "")), note = (e, i) => (demande.get(e.id)?.has(col.nom) ? 10 : 0) + (i && plat(e.titre) === plat(col.label ?? col.nom) ? 9 : 0) + [...mots(e.titre + " " + e.id)].filter((x) => m.has(x)).length * 4 + [...mots(e.but)].filter((x) => m.has(x)).length - (i === 0 && prives.length > 1 ? 0.9 : 0) - out[e.id].gere.length * 0.4
       // Une demande qui porte le code d'une autre fiche (annuler ce rendez-vous) se traite là où cette fiche se modifie
@@ -91,7 +91,7 @@ export function manquesEcran(code, role, spec) {
 }
 /** Vue d'ensemble, une fois tout écrit : ce que personne ne peut créer, ce que personne ne voit. */
 export function orphelines(spec) {
-  const prives = liste(spec.ecrans).filter((e) => !e.public), publics = liste(spec.ecrans).filter((e) => e.public), P = prives.map((e) => usages(e.code)), envoyees = new Set(publics.map((e) => e.ecriture).filter(Boolean));
+  const prives = liste(spec.ecrans).filter((e) => !e.public), publics = liste(spec.ecrans).filter((e) => e.public), P = prives.map((e) => usages(e.code)), envoyees = new Set(publics.flatMap((e) => [e.ecriture, ...liste(e.aussi)]).filter(Boolean));
   return liste(spec.collections).filter((c) => envoyees.has(c.nom) ? !P.some((u) => u.lit.has(c.nom)) : !P.some((u) => u.cree.has(c.nom))).map((c) => c.nom);
 }
 // Promesses de la page de vente vérifiables dans le code : si rien ne les tient, la phrase est retirée (jamais une fonction annoncée et absente)

@@ -2,6 +2,7 @@
 // construit de bout en bout, laissait passer un séjour « Terminé » à « Refusé » et deux chiens dans le même box : chaque écran avait sa
 // propre idée du métier. Ici : une seule description, déduite des données (ou donnée par la conception), appliquée partout. Sans IA.
 import { clesPrivees, colsDe, controlerFamille, cycleFamille, accorderExemples, capaciteDe, completerStructure, DITS, famillesDe, jourPlein } from "./metier-familles.mjs";
+import { echeanceDe } from "./echeances.mjs";
 import { artDe, resserrer } from "./art.mjs";
 import { accorderRegles, compilerRegles, controlerExigences, conversionDe } from "./regles-metier.mjs";
 const liste = (x) => Array.isArray(x) ? x : [];
@@ -21,10 +22,10 @@ export function cycleDe(valeurs) {
 }
 /** Une collection désignée par un champ : « box », « box_id », « chien_nom ». */
 const cibleDe = (cols, c, f) => cols.find((x) => x !== c && !REGLAGE.test(x.nom) && rac(x.nom) === rac(f.nom.replace(/_(id|nom)$/, "")));
-const nomDans = (c) => champ(c, /^(nom|nom_complet|titre|libelle|reference|numero)$/) ?? champ(c, /_nom$|^nom_/) ?? c?.champs?.[0]?.nom ?? null;
+const nomDans = (c) => champ(c, /^(nom|nom_complet|titre|libelle|reference|numero)$/) ?? champ(c, /_nom$|^nom_/) ?? (liste(c?.champs).find((x) => !/_id$|^(jeton|token)/.test(x.nom)) ?? c?.champs?.[0])?.nom ?? null;
 
 /** Un devis, une facture ou une demande accompagne le travail : ce n'est ni ce qu'on confie ni ce qu'on doit choisir avant de planifier. */
-const PIECE = /devis|facture|demande|contrat|commande|reponse|message/;
+const JOUR = /aujourd'hui|accueil|tableau de bord|que (?:dois|faire)|ce matin/, PIECE = /devis|facture|demande|contrat|commande|reponse|message/;
 /** Séjours, locations, prêts : une ressource occupée d'une date à une autre. C'est la forme qui manquait à Pensio. */
 function periodeDe(cols, publics) {
   for (const c of cols) {
@@ -44,7 +45,7 @@ function periodeDe(cols, publics) {
       total: champ(c, /^(montant_total|total|montant|prix)/, NB), acompte: champ(c, /^acompte(_demande|_montant)?$|^montant_acompte/, NB), recu: champ(c, /^acompte_(recu|paye|regle)$/, ["booleen"]), recu_le: champ(c, /^date_acompte|^acompte_.*_le$/, ["date"]), mode: champ(c, /^mode_paiement/), notes: champ(c, /^(remarques?|notes?|commentaire)/),
       taux: reglages && { col: reglages.nom, champ: champ(reglages, /pourcentage_acompte|acompte_(pct|pourcent)|taux_acompte/), modalites: champ(reglages, /^modalites/), nom: champ(reglages, /^nom/) } };
     // Les demandes déposées sur la page publique, et la correspondance de leurs champs avec ceux du séjour
-    const d = cols.find((x) => x !== c && publics.some((e) => e.ecriture === x.nom) && champ(x, new RegExp("^" + debut + "$")) && champ(x, new RegExp("^" + fin + "$")));
+    const d = cols.find((x) => x !== c && publics.some((e) => [e.ecriture, ...liste(e.aussi)].includes(x.nom)) && champ(x, new RegExp("^" + debut + "$")) && champ(x, new RegExp("^" + fin + "$")));
     if (d) { const sd = statutDe(d), sg = sujet && rac(sujet.c.nom), cg = contact && rac(contact.c.nom), dn = (g) => g && champ(d, new RegExp(`^nom_${g}$|^${g}_nom$|^${g}$`)); p.demandes = { col: d.nom, label: d.label ?? d.nom, statut: sd?.nom ?? null, neuve: sd?.valeurs[0] ?? null, faite: sd?.valeurs.find((v) => FINI.test(plat(v)) || ACCEPTE.test(plat(v))) ?? sd?.valeurs.at(-1) ?? null, sujet: dn(sg), contact: dn(cg) ?? champ(d, /^nom/), email: champ(d, /^email/), telephone: champ(d, /^telephone/), notes: champ(d, /^(remarques?|message|notes?)/), taille: champ(d, /^taille/), ajour: champ(d, /a_jour|valide/, ["booleen"]) }; }
     return p;
   }
@@ -68,7 +69,7 @@ export function metierDe(spec, transitions = null, regles = null) {
   const familles = famillesDe(spec, prisesDe(periode));
   for (const [k, f] of Object.entries(familles)) if (cycles[f.col] && !liste(transitions).some((t) => t?.collection === f.col)) cycles[f.col] = { ...cycleFamille(k, f, cycles[f.col]), strict: k === "factures" || k === "devis" };
   { const i = familles.sessions?.inscriptions?.col; if (i && cycles[i] && !liste(transitions).some((t) => t?.collection === i)) cycles[i] = { ...cycleFamille("sessions", familles.sessions, cycles[i]), strict: false }; }
-  const m = { version: 3, cycles, periode, familles, validites: validitesDe(cols), cles: clesPrivees(spec) }, { exigences, poses, libres } = compilerRegles(regles, spec, m), k = familles.contenus, conversion = conversionDe(spec, familles);
+  const m = { version: 3, cycles, periode, familles, validites: validitesDe(cols), echeance: echeanceDe(spec), cles: clesPrivees(spec) }, { exigences, poses, libres } = compilerRegles(regles, spec, m), k = familles.contenus, conversion = conversionDe(spec, familles);
   // Les dates que le serveur pose lui-même (devis envoyé, accepté) ne sont jamais réclamées à la personne
   { const w = familles.travaux; if (w) for (const x of exigences) if (x.col === w.col) x.exige = x.exige.filter((n) => n !== w.envoye_le && n !== w.accepte_le);
     for (const f of [familles.factures, familles.devis].filter(Boolean)) for (const x of exigences) if (x.col === f.col) x.exige = x.exige.filter((n) => ![f.paye_le, f.accepte_le, f.total, f.numero].includes(n)); }
@@ -84,7 +85,9 @@ export function preparer(brouillon, conception = {}, { recents = [] } = {}) {
   corrige.push(...accorderExemples(demo, metier.familles), ...accorderRegles(demo, metier));
   const roles = structuredClone(spec.qualite?.roles ?? {}), prives = liste(spec.ecrans).filter((e) => !e.public), un = prives[0], r1 = roles[un?.id];
   // Le premier écran dit quoi faire aujourd'hui : ce qu'on lui avait confié passe à l'écran de la même famille, sinon il n'en montrerait qu'une
-  if (r1 && prives.length > 2 && /aujourd'hui|accueil|tableau de bord|que (?:dois|faire)|ce matin/.test(plat(un.titre + " " + un.but).replace(/’/g, "'"))) for (const cle of ["gere", "suit"]) for (const n of [...liste(r1[cle])]) { const f = Object.values(metier.familles).find((x) => colsDe(x).includes(n)), ailleurs = f && prives.slice(1).find((e) => liste(roles[e.id]?.gere).some((x) => colsDe(f).includes(x))); if (ailleurs) { r1[cle] = r1[cle].filter((x) => x !== n); (roles[ailleurs.id][cle] ??= []).push(n); } }
+  if (r1 && prives.length > 2 && JOUR.test(plat(un.titre + " " + un.but).replace(/’/g, "'"))) for (const cle of ["gere", "suit"]) for (const n of [...liste(r1[cle])]) { const f = Object.values(metier.familles).find((x) => colsDe(x).includes(n)), ailleurs = f && prives.slice(1).find((e) => liste(roles[e.id]?.gere).some((x) => colsDe(f).includes(x))); if (ailleurs) { r1[cle] = r1[cle].filter((x) => x !== n); (roles[ailleurs.id][cle] ??= []).push(n); } }
+  // Les réglages ne sont jamais ce qu'on voit en ouvrant son logiciel : « Aujourd'hui » n'affichait qu'un formulaire de réglages (Suie, 25 déc. 2026)
+  if (r1 && prives.length > 1 && JOUR.test(plat(un.titre + " " + un.but).replace(/’/g, "'"))) for (const n of liste(r1.gere).filter((x) => REGLAGE.test(x))) { const gerable = prives.slice(1).filter((e) => !e.code || /composé[e]? par Bingoo/.test(e.code)), vers = gerable.find((e) => REGLAGE.test(plat(e.titre))) ?? gerable.find((e) => liste(roles[e.id]?.gere).some((x) => champ(liste(spec.collections).find((c) => c.nom === x), /^email/))) ?? gerable.at(-1); if (vers) { r1.gere = r1.gere.filter((x) => x !== n); ((roles[vers.id] ??= { gere: [], suit: [] }).gere ??= []).push(n); } }
   for (const n of neuves) for (const r of Object.values(roles)) if (liste(r?.gere).includes(n.avec) && !r.gere.includes(n.col)) (n.recu ? (r.suit ??= []) : r.gere).push(n.col);
   const fini = { ...spec, demo, metier, ...(spec.qualite ? { qualite: { ...spec.qualite, roles } } : {}) }, art = artDe(fini, { recents }); // le geste se lit dans les données : il se choisit une fois le métier posé
   return { spec: art ? { ...fini, art, ...(fini.page?.sections ? { page: { ...fini.page, sections: resserrer(fini.page.sections) } } : {}) } : fini, metier, ajouts, corrige, neuves };
@@ -122,6 +125,8 @@ const NUIT = 864e5, dec = (d, n) => new Date(Date.parse(d + "T12:00Z") + n * NUI
 export function accorderDemo(spec, metier = spec?.metier) {
   const demo = structuredClone(spec?.demo ?? {}), corrige = [], publiques = liste(spec?.ecrans).some((e) => e.public);
   for (const c of liste(spec?.collections)) for (const f of liste(c.champs)) if (f.type === "lien" && publiques && /page_publique|lien_public|lien_page|lien_reservation|lien_demande/.test(f.nom)) for (const l of liste(demo[c.nom])) if (l[f.nom]) { l[f.nom] = ""; corrige.push(`${c.nom} : faux lien retiré`); }
+  // « client: c3 » : l'exemple pointait par référence un champ qui se lit comme un nom, et l'écran montrait un identifiant (Suie, 25 déc. 2026)
+  for (const c of liste(spec?.collections)) for (const f of liste(c.champs)) { if (f.type !== "texte" || /_id$/.test(f.nom)) continue; const cible = cibleDe(liste(spec.collections), c, f), n = cible && nomDans(cible); if (!n) continue; for (const l of liste(demo[c.nom])) { const x = l[f.nom] && liste(demo[cible.nom]).find((y) => y.ref && y.ref === l[f.nom]); if (x?.[n]) { l[f.nom] = x[n]; corrige.push(`${c.nom}.${f.nom} : nom au lieu de la référence`); } } }
   const p = metier?.periode; if (!p || !liste(demo[p.col]).length) return { demo, corrige };
   const L = demo[p.col], R = liste(demo[p.ressource.col]), auj = spec.demo_ancre ?? new Date().toISOString().slice(0, 10), cle = (r) => p.ressource.parId ? r.ref : r[p.ressource.nom], ok = (r) => !p.ressource.actif || r[p.ressource.actif] !== false, taux = Number(liste(demo[p.taux?.col])[0]?.[p.taux?.champ]) || 30;
   for (const l of L) {

@@ -100,7 +100,7 @@ function outils() {
 }
 
 /** Joue tout le contrat. → { verdict, resultats, contrat, ms, journal }. navigateur : instance Playwright ; servir(route) : fichiers locaux (hors ligne). */
-export async function jouerParcours({ spec, navigateur, appHtml, contrat = null, conception = null, servir = null, version = 0, voir = null, captures = null, revue = null }) {
+export async function jouerParcours({ spec, navigateur, appHtml, contrat = null, conception = null, servir = null, version = 0, voir = null, captures = null, revue = null, direct = null }) {
   // Adresses d'exemple : le vrai serveur refuse de leur écrire (exemple.fr existe). Le robot utilise les siennes, qui ne reçoivent rien non plus.
   spec = { ...spec, demo: JSON.parse(JSON.stringify(spec.demo ?? {}).replace(/@(exemple|example)\.(fr|com|org|net)/g, "@essai-bingoo.fr")) };
   const t0 = Date.now(), C = contrat ?? (spec.parcours?.length ? spec.parcours : contratParcours(spec, { fonctions: conception?.fonctions_cles }));
@@ -135,7 +135,9 @@ export async function jouerParcours({ spec, navigateur, appHtml, contrat = null,
     p.fermer = () => ctx.close();
     await p.recharger(); return p;
   };
-  const cliquer = async (p, i) => {  if (process.env.TRACE) console.log("   clic", await p.locator(`[data-r="${i}"]`).first().innerText().then((t) => t.replace(/\s+/g, " ").slice(0, 60)).catch(() => "?")); const el = p.locator(`[data-r="${i}"]`).first(); try { await el.click({ timeout: 1500 }); } catch { await el.evaluate((x) => x.click()).catch(() => {}); } await attendre(230); };
+  // En direct : ce que le robot voit après son geste, et où il a cliqué. Le membre regarde son SaaS se faire essayer (25 déc. 2026). Une image ratée ne gêne jamais l'essai.
+  const filmer = async (p, ou = null) => { if (!direct?.libre()) return; const v = p.viewportSize(), img = await p.screenshot({ type: "jpeg", quality: 55, timeout: 2500 }).catch(() => null); if (img) direct.image(img, { l: v?.width, h: v?.height, ...(ou && v ? { x: Math.round((ou.x + ou.width / 2) / v.width * 1000) / 10, y: Math.round((ou.y + ou.height / 2) / v.height * 1000) / 10 } : {}) }); };
+  const cliquer = async (p, i) => {  if (process.env.TRACE) console.log("   clic", await p.locator(`[data-r="${i}"]`).first().innerText().then((t) => t.replace(/\s+/g, " ").slice(0, 60)).catch(() => "?")); const el = p.locator(`[data-r="${i}"]`).first(), ou = direct ? await el.scrollIntoViewIfNeeded({ timeout: 400 }).then(() => el.boundingBox({ timeout: 300 })).catch(() => null) : null; if (direct) await filmer(p, ou); try { await el.click({ timeout: 1500 }); } catch { await el.evaluate((x) => x.click()).catch(() => {}); } await attendre(230); if (direct) await filmer(p); };
   const aller = async (p, id) => { const i = prives.findIndex((e) => e.id === id), n = (spec.cadre ? ["bandeau", "console", "couverture"].includes(spec.cadre) : ["haut", "onglets"].includes(spec.disposition)) ? "header nav button" : "aside nav button"; for (let k = 0; k < 3 && await p.R("dialogue").catch(() => null); k++) { await p.keyboard.press("Escape"); await attendre(120); } await p.locator(n).nth(Math.max(0, i)).evaluate((b) => b.click()); await attendre(420); /* comme en ouvrant l'écran : premier onglet, pas le dernier visité */ if (await p.evaluate(() => { const t = document.querySelector("main .u-vues [role=tab]"); if (!t || t.getAttribute("aria-selected") === "true") return false; t.click(); return true; }).catch(() => false)) await attendre(200); if (spec.complements?.[id]) await onglet(prives[i].titre); };
   // Onglet par son nom exact : l'écran lui-même, ou une donnée ajoutée par le contrôle qualité
   const onglet = async (t) => { await page.locator('main [role=tab]').filter({ hasText: new RegExp('^\\s*' + String(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*$', 'i') }).first().evaluate((b) => b.click()).catch(() => {}); await attendre(200); };
@@ -143,9 +145,9 @@ export async function jouerParcours({ spec, navigateur, appHtml, contrat = null,
 
   // 1. Inscription depuis la page de vente
   let token = null; const pCompte = C.find((p) => p.type === "compte");
-  { const t = Date.now(); let err = null;
+  { const t = Date.now(); let err = null; if (pCompte) direct?.etape(pCompte.titre);
     try {
-      const p = await ouvrirPage({}); const b = p.locator('button:visible, a:visible').filter({ hasText: /essayer|commencer|cr[ée]er (?:un|mon|votre) compte|d[ée]marrer|s'inscrire/i });
+      const p = await ouvrirPage({}); await filmer(p); const b = p.locator('button:visible, a:visible').filter({ hasText: /essayer|commencer|cr[ée]er (?:un|mon|votre) compte|d[ée]marrer|s'inscrire/i });
       if (!(await b.count())) err = "Aucun bouton d'inscription sur la page de vente."; else {
         await b.first().click(); await attendre(400);
         if (!(await p.locator('input[type=password]').count())) err = "Le bouton de la page de vente n'ouvre pas l'inscription."; else {
@@ -308,14 +310,14 @@ export async function jouerParcours({ spec, navigateur, appHtml, contrat = null,
         const v = await ouvrirPage({ page: { id: pub.id, espace, ...(jeton ? { jeton } : {}) } }, { width: 390, height: 844 }), deja = new Set(), codes = jeton || miens[0] ? [{ code: true, mots: ["\u0000"], valeur: jeton ?? miens[0].data[chJ] }] : []; let avant = [];
         try {
           // Un geste à la fois, comme un visiteur : remplir ce qui est visible, puis le bouton le plus prometteur (envoyer > continuer > un choix nouveau)
-          const fois = new Map(), m0 = await mercis(v), note = (t) => { const x = plat(t), n = fois.get(t) ?? 0; return (/envoy|confirm|command|reserv|postul|valid|demand|recevoir|contact|termin|inscri|payer|retrouver|obtenir|calcul/.test(x) ? 30 : /continu|suivant|panier|etape/.test(x) ? 24 : /ajout|choisir|voir|\+/.test(x) ? 14 : /^\d{1,2} ?[h:] ?\d{0,2}$/.test(x) ? 19 : 8) + (avant.includes(t) ? 0 : 9) - n * (/continu|suivant/.test(x) ? 3 : 13); };
+          let m0 = await mercis(v); const fois = new Map(), note = (t) => { const x = plat(t), n = fois.get(t) ?? 0; return (/envoy|confirm|command|reserv|postul|valid|demand|recevoir|contact|termin|inscri|payer|retrouver|obtenir|calcul/.test(x) ? 30 : /continu|suivant|panier|etape/.test(x) ? 24 : /ajout|choisir|voir|\+/.test(x) ? 14 : /^\d{1,2} ?[h:] ?\d{0,2}$/.test(x) ? 19 : 8) + (avant.includes(t) ? 0 : 9) - n * (/continu|suivant/.test(x) ? 3 : 13); };
           for (let tour = 0; tour < 26 && !ok; tour++) {
             await v.R("remplir", marque, codes, tour % 3 === 2);
             const c = await v.R("marquer", "visiteur"); if (!c.length) break;
             const i = c.map((t, i) => [note(t), i]).sort((x, y) => y[0] - x[0] || x[1] - y[1])[0]; if (i[0] < -8) break;
             fois.set(c[i[1]], (fois.get(c[i[1]]) ?? 0) + 1); avant = c;
             if (!/envoy|confirm|valid|demand|retrouver/.test(plat(c[i[1]]))) for (const t of fois.keys()) if (/envoy|confirm|valid|demand/.test(plat(t))) fois.delete(t); // un nouveau choix (créneau, option) : le bouton d'envoi mérite un nouvel essai
-            await cliquer(v, i[1]); await attendre(80); ok = depuis(k, "public-add").find((x) => x.status === 200); if (!ok && await mercis(v) > m0) { muet = true; break; }
+            await cliquer(v, i[1]); await attendre(80); ok = depuis(k, "public-add").find((x) => x.status === 200 && (x.corps?.col ?? n) === n); if (!ok && await mercis(v) > m0) { if (!depuis(k, "public-add").some((x) => x.status === 200)) { muet = true; break; } m0 = await mercis(v); } /* une page à deux envois : l'autre est parti, on continue vers celui qu'on teste */
           }
         } finally { await v.fermer(); }
         if (ok) break;
@@ -425,12 +427,13 @@ export async function jouerParcours({ spec, navigateur, appHtml, contrat = null,
       await attendre(500); const d = await q.evaluate(() => {
         const W = innerWidth, vu = (e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 1 && r.height > 1 && s.visibility !== "hidden"; }, l = document.documentElement.scrollWidth;
         const e = [...document.querySelectorAll("p,span,h1,h2,h3,li,td")].find((x) => { if (!vu(x) || x.childElementCount || x.textContent.trim().length < 25 || x.closest("[inert]")) return false; const r = x.getBoundingClientRect(); return r.width < 70 && r.height > 160; });
-        return { debord: l > W + 4 ? l : 0, ecrase: e ? e.textContent.replace(/\s+/g, " ").trim().slice(0, 40) : null }; });
+        return { debord: l > W + 4 ? l : 0, ecrase: e ? e.textContent.replace(/\s+/g, " ").trim().slice(0, 40) : null, brut: /(?<![=/\w-])[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-|\[object Object\]|\bundefined\b|\bNaN\b|Invalid Date/.exec(document.body.innerText)?.[0] ?? null }; });
       if (!(await q.evaluate(() => !!window.axe))) await q.evaluate(AXE);
       const a = await q.evaluate(async () => (await axe.run({ exclude: [["[inert]"]] }, { runOnly: ["wcag2a", "wcag2aa"], resultTypes: ["violations"] })).violations.map((v) => ({ id: v.id, n: v.nodes.length, ex: v.nodes[0].html.replace(/\s+/g, " ").slice(0, 140) })));
       const noms = a.filter((x) => /name|label|alt/.test(x.id)), autres = a.filter((x) => !noms.includes(x) && x.id !== "color-contrast");
       mesures.vues.push({ ecran: id, vue, ...d, contraste: a.find((x) => x.id === "color-contrast")?.n ?? 0, sansNom: noms.reduce((t, x) => t + x.n, 0), detail: a });
       if (d.debord) defauts.push([titre, `la page s'élargit à ${d.debord} px au lieu de ${taille.width}`]); if (d.ecrase) defauts.push([titre, `texte écrasé en colonne : « ${d.ecrase} »`]);
+      if (d.brut) defauts.push([titre, `une valeur technique affichée telle quelle (« ${d.brut} »)`]);
       if (noms.length) defauts.push([titre, `un élément sans nom (${noms[0].id}), illisible par un lecteur d'écran`]);
       await captures?.(`${vue}-${id}`, await q.screenshot({ type: "jpeg", quality: 80 })); };
     const v = await ouvrirPage({}, taille); await voirIci(v, "_vente", "Page de vente"); await captures?.(`${vue}-_vente-entiere`, await v.screenshot({ type: "jpeg", quality: 70, fullPage: true })); await v.fermer();
@@ -454,7 +457,7 @@ export async function jouerParcours({ spec, navigateur, appHtml, contrat = null,
   };
   const ordre = ["engagement", "regler", "changer", "creer", "recevoir", "lien", "email", "isolation", "permissions", "paiement", "reconnexion", "ordinateur", "telephone"];
   for (const type of ordre) for (const p of C.filter((x) => x.type === type)) {
-    const t = Date.now(), e0 = erreursJs.length, j0 = repere(); muet = false; let r; await page.recharger({ token }).catch(() => {}); try { r = await jouer[type](p); } catch (e) { r = [false, "Parcours interrompu : " + String(e?.message ?? e).split("\n")[0].slice(0, 140)]; await page.recharger({ token }).catch(() => {}); }
+    const t = Date.now(), e0 = erreursJs.length, j0 = repere(); muet = false; direct?.etape(p.titre); let r; await page.recharger({ token }).catch(() => {}); try { r = await jouer[type](p); } catch (e) { r = [false, "Parcours interrompu : " + String(e?.message ?? e).split("\n")[0].slice(0, 140)]; await page.recharger({ token }).catch(() => {}); }
     if (r[0] && erreursJs.length > e0) r = [false, "Une erreur survient pendant ce parcours : " + erreursJs[e0]];
     // null : le robot n'a pas pu conclure. Sur un parcours essentiel, un doute bloque ; l'e-mail non déclenché est signalé sans bloquer.
     if (r[0] === null) { if (p.type === "email") p.essentiel = false; noter(p, null, r[1], null, Date.now() - t); } else noter(p, r[0], r[0] ? null : r[1], r[0] ? r[1] : null, Date.now() - t, !!r[3], r[0] ? null : await nature(p, r[1], j0, e0));

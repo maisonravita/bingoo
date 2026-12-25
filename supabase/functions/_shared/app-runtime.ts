@@ -11,6 +11,7 @@ import { finPeriode } from "./stripe-evenements.mjs";
 // @ts-ignore module JS partagé (testé dans tests/signe.mjs)
 import { signeSur } from "./signe.mjs";
 // @ts-ignore module JS partagé (testé dans tests/conversion.mjs)
+import { suiteEcheance } from "./echeances.ts";
 import { etapesAbonnement } from "./conversion.mjs";
 import { champJeton, completerLigne, memeConfirmation, DRAPEAU, JETON, lisibleParTous } from "./couverture.mjs";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.45.4";
@@ -55,7 +56,7 @@ async function iaSurSaCle(cle: string, prompt: string, json: boolean, max: numbe
 }
 
 /** Un e-mail vers un client final (tout de suite ou plus tard), dans les plafonds anti-abus. */
-async function programmerMail(admin: SupabaseClient, app: any, espace: string, m: any, signature: { nom?: string | null; email?: string | null }, garde?: Record<string, unknown>) {
+export async function programmerMail(admin: SupabaseClient, app: any, espace: string, m: any, signature: { nom?: string | null; email?: string | null }, garde?: Record<string, unknown>) {
   const a = String(m?.a ?? "").trim().toLowerCase();
   if (!emailOk(a)) throw new Err(400, "Adresse e-mail du destinataire invalide");
   const sujet = String(m?.sujet ?? "").trim().slice(0, 150), texte = String(m?.texte ?? "").trim().slice(0, 6000);
@@ -375,6 +376,7 @@ async function regleMetier(admin: SupabaseClient, app: any, espace: string, col:
   const anciens = (xs: any[]) => xs.filter((x) => !moi?.at || x.at < moi.at || (x.at === moi.at && x.id < moi.id));
   if (lus.memes) lus.memes = anciens(lus.memes);
   const erreur = controler(metier, col, { avant, apres, id: moi?.id ?? null, voisins: anciens((v.data ?? []) as any[]), ressource: ((l.data ?? []) as any[])[0]?.data ?? null, lus }) as string | null;
+  if (!erreur && metier.echeance?.col === col) { const { deriverEcheance } = await import("./echeances.mjs"); apres = deriverEcheance(metier.echeance, col, { avant, apres }) as Record<string, unknown>; }
   // La fiche qui ouvre une page privée a toujours sa clé : le lien d'un e-mail n'est jamais vide
   { const k = (metier.cles ?? []).find((x: any) => x.col === col); if (k && !apres[k.jeton]) apres = { ...apres, [k.jeton]: neuveCle() }; }
   return { erreur, ...(erreur ? { manque: champsManquants(metier, col, { avant, apres }) as string[] } : {}), donnees: erreur ? apres : deriverExigences(metier, col, { avant, apres: deriverFamille(metier, col, { avant, apres, lus }) }) as Record<string, unknown> };
@@ -617,7 +619,7 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
         const { champInterne, nonEnvoye } = await import("./metier-familles.mjs");
         return { status: 200, body: (data ?? []).filter((r: any) => !siens || !nonEnvoye(app.spec?.metier, col, r.data ?? {})).map((r: any) => ({ ...Object.fromEntries(Object.entries(r.data ?? {}).filter(([k]) => garde(k) && !(siens && champInterne(k)))), id: r.id, created_at: r.at })) };
       }
-      if (col !== page.ecriture) throw new Err(403, "Envoi non autorisé");
+      if (![page.ecriture, ...(page.aussi ?? [])].includes(col)) throw new Err(403, "Envoi non autorisé");
       b.data = Object.fromEntries(Object.entries(propre(b.data)).filter(([k]) => !k.startsWith("_"))); // un visiteur ne pose jamais une marque interne (« payé », « exemple »…)
       const depuis = new Date(Date.now() - 3600e3).toISOString();
       const { count } = await admin.from("saas_app_rows").select("id", { count: "exact", head: true }).eq("app_id", app.id).eq("espace_id", espace).eq("data->>_public", "true").gte("at", depuis);
@@ -1404,7 +1406,7 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
         const annuler = async (m: string) => { await admin.from("saas_app_rows").delete().eq("id", (data as any).id); throw new Err(409, m); };
         const m = await regleMetier(admin, app, espace, col, null, donnees, data as any); if (m.erreur) await annuler(m.erreur);
         await appliquerValidation(admin, app, espace, col, donnees); // accord reçu au téléphone et noté par le professionnel : même effet que celui du client
-        cree = await convertirAffaire(admin, app, titulaire, user.id, espace, col, null, donnees); await suiteTravaux(admin, app, espace, user.id, col, null, data);
+        cree = await convertirAffaire(admin, app, titulaire, user.id, espace, col, null, donnees); await suiteTravaux(admin, app, espace, user.id, col, null, data); await suiteEcheance(admin, app, espace, user.id, col, null, data);
         await appliquerEffet(admin, app, espace, col, donnees).catch((e) => annuler(e instanceof Err ? e.message : "Le stock n'a pas pu être mis à jour."));
         Object.assign(data as any, await numeroUnique(admin, app, espace, col, data));
       }
@@ -1430,7 +1432,7 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       const garde = { ...(parties(col) ? { _pour: (cur.data as any)?._pour } : {}), ...gp.garde };
       const { data } = await admin.from("saas_app_rows").update({ data: { ...sansCalcul(propre({ ...(cur.data as object), ...gp.nouv })), ...garde }, maj: new Date().toISOString() }).eq("id", cur.id).select("id, data, at, maj").single();
       if (data) Object.assign(data as any, await numeroUnique(admin, app, espace, col, data));
-      const cree = data ? await convertirAffaire(admin, app, titulaire, user.id, espace, col, cur.data, (data as any).data) : null; if (data) await suiteTravaux(admin, app, espace, user.id, col, cur.data, data);
+      const cree = data ? await convertirAffaire(admin, app, titulaire, user.id, espace, col, cur.data, (data as any).data) : null; if (data) { await suiteTravaux(admin, app, espace, user.id, col, cur.data, data); await suiteEcheance(admin, app, espace, user.id, col, cur.data, data); }
       if (data && ((app.spec as any)?.automatisations ?? []).length) (data as any).data = await autos("fiche_modifiee", col, data as any, cur.data as any);
       if ((app as any).connexions?.liste?.length) { const { prevenir } = await import("./connexions.ts"); prevenir(admin, app as any, "fiche_modifiee", { id: data?.id, ...((data?.data as object) ?? {}) }, col); }
       return { status: 200, body: { ...ligne(data), ...(cree ? { _cree: cree } : {}) } };

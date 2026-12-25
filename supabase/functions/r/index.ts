@@ -2945,6 +2945,8 @@ JSON seul : { "objets": ["description anglaise courte et précise de l'objet 1 (
   async "saas-app-envois"(req) {
     await cron(req);
     const { appEnvoisCron } = await import("../_shared/app-mails.ts");
+    // Échéances qui reviennent : le rappel du client part le matin (7 h à 17 h UTC), par la même file que les autres e-mails
+    if (new Date().getUTCHours() >= 7 && new Date().getUTCHours() < 17) { const { rappelsEcheance } = await import("../_shared/echeances.ts"), { programmerMail } = await import("../_shared/app-runtime.ts"); const x = await rappelsEcheance(admin, (app, espace, m, t) => programmerMail(admin as any, app, espace, m, t)).catch((e) => { console.error("rappels", e); return null; }); if (x?.envoyes) console.log(`rappels d'échéance : ${x.envoyes}`); }
     const envois = await appEnvoisCron();
     // E-mails refusés un moment par Resend (quota, panne) : renvoyés
     const { renvoyerMailsAttente, sendSystem } = await import("../_shared/mail.ts");

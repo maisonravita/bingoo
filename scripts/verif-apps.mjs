@@ -15,6 +15,7 @@ async function q(sql) {
   if (!r.ok) throw new Error(`SQL ${r.status} ${(await r.text()).slice(0, 300)}`);
   return r.json();
 }
+const MOTEUR = String(process.env.GITHUB_SHA ?? "local").slice(0, 12); // un essai de mise à niveau par version du moteur
 const lit = (v) => "'" + String(v).replace(/'/g, "''") + "'";
 
 // La coque des SaaS (src/lib/appShell.js) est regroupée en un module importable par Node
@@ -29,12 +30,15 @@ const { fidelite: fideliteF } = await import("/tmp/fidelite.verif.mjs");
 const fidelite = (spec) => fideliteF(spec, FAMILLES);
 
 // Mise à niveau d'un SaaS livré avant une amélioration du moteur : même remise d'aplomb qu'après une modification, sans IA. La version d'avant reste dans l'historique.
-if (process.env.NIVEAU === "1" && SLUG) {
+// D'office pour un SaaS pas encore publié et refusé au contrôle : le membre n'attend plus que quelqu'un relance quoi que ce soit (Suie, Cartons, 25 déc. 2026)
+async function niveler(SLUG) {
   const { consolider, constat, pertes } = await import("../supabase/functions/_shared/consolider.mjs"), { METIER_SIGNE, signe } = await import("../supabase/functions/_shared/signe.mjs"), [a] = await q(`select id, version, spec from saas_apps where slug = ${lit(SLUG)} and statut = 'pret'`);
   if (a) { const c = consolider(a.spec), texte = [a.spec.pitch, a.spec.cible].join(" "); if (METIER_SIGNE.some(([m]) => m.test(texte)) && !a.spec.logo) c.spec.signe = signe(a.spec.direction?.id, a.spec.nom, texte); const perdu = pertes(a.spec, c.spec);
     console.log("Mise à niveau :", c.ajouts.join(", ") || "rien à ajouter", "|", constat(a.spec, c.spec).join(" "), perdu.length ? "| REFUSÉE, pertes : " + perdu.join(", ") : "");
     if (!perdu.length && JSON.stringify(c.spec) !== JSON.stringify(a.spec)) await q(`update saas_apps set spec = ${lit(JSON.stringify(c.spec))}::jsonb, version = version + 1, maj = now() - interval '1 minute', verif = verif || '{"phase":"en_cours","essais":{},"dernieres":{},"en_reparation":[],"passages":0,"injouable":0}'::jsonb where id = ${lit(a.id)} and version = ${Number(a.version)}`); }
 }
+if (process.env.NIVEAU === "1" && SLUG) await niveler(SLUG);
+else if (!BLANC) for (const x of await q(`select slug from saas_apps where statut = 'pret' and attente_validation and coalesce((spec->'metier'->>'version')::int, 0) >= 3 and verif->'parcours'->>'ok' = 'false' and coalesce(verif->>'moteur', '') <> ${lit(MOTEUR)} ${SLUG ? `and slug = ${lit(SLUG)}` : ""} order by maj desc limit 5`)) await niveler(x.slug).then(() => q(`update saas_apps set verif = coalesce(verif, '{}'::jsonb) || jsonb_build_object('moteur', ${lit(MOTEUR)}::text) where slug = ${lit(x.slug)}`)).catch((e) => console.log("  mise à niveau impossible :", x.slug, String(e?.message ?? e).slice(0, 120)));
 const enLigne = await q(`select id, workspace_id, slug, version, spec, attente_validation from saas_apps where statut = 'pret'
   ${SLUG ? `and slug = ${lit(SLUG)}` : BLANC ? "" : `and (verif is null or coalesce((verif->>'version')::int, -1) <> version or coalesce((verif->>'at')::timestamptz, 'epoch') < now() - interval '1 day' or (verif->>'phase' = 'en_cours' and jsonb_array_length(coalesce(verif->'en_reparation', '[]'::jsonb)) = 0)) and maj < now() - interval '20 seconds'`}
   order by (verif is null or coalesce((verif->>'version')::int, -1) <> version) desc, maj desc limit ${MAX}`);
@@ -234,7 +238,8 @@ async function jouerContrat(a) {
   try {
     const { jouerParcours } = await import("./qualite/robot.mjs"), { completer, contratParcours } = await import("../supabase/functions/_shared/parcours.mjs");
     const voir = (p, ok, e, pr) => console.log(`    ${ok ? "✓" : ok === null ? "?" : "✗"} ${p.titre}${ok ? "" : " : " + e}`), corrige = [];
-    let spec = a.spec, r = await jouerParcours({ spec, contrat: contratParcours(spec, spec.qualite ?? {}), navigateur: browser, appHtml, version: a.version, voir, captures });
+    const direct = BLANC || !a.attente_validation ? null : await enDirect(a), voirD = (p, ok, e, pr) => { voir(p, ok, e, pr); direct?.resultat(p.titre, ok); };
+    let spec = a.spec, r = await jouerParcours({ spec, contrat: contratParcours(spec, spec.qualite ?? {}), navigateur: browser, appHtml, version: a.version, voir: voirD, captures, direct }); await direct?.fin();
     for (let k = 0; k < 2 && !r.verdict.ok; k++) {
       const c = completer(spec, r.resultats.filter((x) => x.ok === false).map((x) => x.id), r.contrat); if (!c.poses.length) break;
       corrige.push(...c.poses); spec = c.spec; console.log("    corrigé sans IA :", c.poses.map((x) => x.collection).join(", "));
@@ -250,6 +255,15 @@ async function jouerContrat(a) {
     console.log(`  technique : ${r.note.technique}/100 ; à prouver en réel : ${r.note.a_verifier.map((x) => x.titre).join(", ") || "rien"}${r.note.bloquants.length ? " ; bloquant : " + r.note.bloquants.slice(0, 3).join(", ") : ""}`);
     return { contrat: r.contrat, resultats: r.resultats, corrige, mesures: { vues: r.mesures.vues.map(({ detail: _d, ...v }) => v), erreursJs: r.mesures.erreursJs }, captures: urls, vues, ...(spec.complements ? { complements: spec.complements } : {}) };
   } catch (e) { console.log("  parcours impossibles à jouer :", String(e?.stack ?? e).slice(0, 400)); return null; }
+}
+/** Le robot vu en direct par le membre pendant « Les essais » : douze images au plus, remplacées à chaque passage, et l'avancement (données d'essai seulement). */
+async function enDirect(a) {
+  const cle = await cleService().catch(() => null); if (!cle) return null;
+  const base = `https://${REF}.supabase.co/storage/v1/object/apps/essais/${a.id}`, etat = { version: a.version, etape: "", resultats: [], image: null }; let n = 0, der = 0, envoi = Promise.resolve();
+  const poser = (nom, corps, type) => fetch(`${base}/${nom}`, { method: "POST", headers: { Authorization: `Bearer ${cle}`, apikey: cle, "content-type": type, "cache-control": "max-age=0", "x-upsert": "true" }, body: corps, signal: AbortSignal.timeout(8000) }).then((r) => r.ok).catch(() => false);
+  const ecrire = () => { envoi = envoi.then(() => poser("direct.json", JSON.stringify({ ...etat, at: new Date().toISOString() }), "application/json")); return envoi; };
+  return { libre: () => Date.now() - der > 500, etape: (t) => { etat.etape = t; ecrire(); }, resultat: (titre, ok) => { etat.resultats.push({ titre, ok }); ecrire(); }, fin: () => { etat.fini = true; return ecrire(); },
+    image: (img, infos) => { der = Date.now(); const k = n++ % 12, i = n; envoi = envoi.then(() => poser(`${k}.jpg`, img, "image/jpeg")).then((ok) => { if (ok) { etat.image = { k, n: i, ...infos }; } }); ecrire(); } };
 }
 /** Le vrai serveur et la vraie base : deux comptes de démonstration, l'un écrit, l'autre ne doit rien voir. Tout est effacé ensuite. */
 async function isolationReelle(a) {

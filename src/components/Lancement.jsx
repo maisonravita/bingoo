@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Loader2, Minimize2 } from "lucide-react";
-import { fn } from "../lib/supabase";
+import { fn, supabase } from "../lib/supabase";
 import { charger } from "../lib/charger";
 import { bilan, chapitres, ecransDe, enCours, essaisDe, specDe } from "../lib/constructionDirecte.js";
 import { motifSur } from "../../supabase/functions/_shared/motif.mjs";
@@ -65,9 +65,24 @@ function Logiciel({ app, fini }) {
 function Offres({ spec }) {
   return <div className="lan-offres">{spec.formules.slice(0, 3).map((f, i, l) => <div key={f.nom} className={"lan-case" + (i === l.length - 1 && l.length > 1 ? " fort" : "")} style={{ "--i": i }}><h3>{f.nom}</h3><p className="lan-prix">{eur(f.prix)}<small>par mois</small></p><p>{f.pour}</p><ul>{(f.inclus ?? []).slice(0, 5).map((x) => <li key={x}><Check size={16}/>{x}</li>)}</ul></div>)}</div>;
 }
+/** Le robot en direct : ses vraies captures du SaaS et la ligne qu'il joue (scripts/verif-apps.mjs, enDirect). null tant qu'il n'a pas commencé, ou s'il s'est tu depuis une minute. */
+function useDirect(app, actif) {
+  const [d, setD] = useState(null);
+  useEffect(() => { if (!actif || !app?.id) return; let vivant = true, minuteur; const base = supabase.storage.from("apps").getPublicUrl(`essais/${app.id}/`).data.publicUrl.replace(/\/$/, "");
+    const lire = async () => { try { const r = await fetch(`${base}/direct.json?t=${Date.now()}`, { cache: "no-store" }), x = r.ok ? await r.json() : null; if (!vivant) return; if (x && Number(x.version) === Number(app.version) && Date.now() - Date.parse(x.at) < 60e3) { const src = x.image ? `${base}/${x.image.k}.jpg?n=${x.image.n}-${x.version}-${String(x.at).slice(0, 13)}` : null; if (src) await new Promise((f) => { const i = new Image(); i.onload = i.onerror = f; i.src = src; }); if (vivant) setD({ ...x, src }); } } catch { /* le robot n'a pas commencé */ } if (vivant) minuteur = setTimeout(lire, 1300); };
+    lire(); return () => { vivant = false; clearTimeout(minuteur); }; }, [app?.id, app?.version, actif]);
+  return d;
+}
+function EnDirect({ d, prevus, nom }) {
+  const faits = new Map(d.resultats.map((x) => [x.titre, x.ok])), i = d.image, tel = i.l < 600, L = [...new Set([...d.resultats.slice(-5).map((x) => x.titre), d.etape].filter(Boolean))];
+  return <div className="lan-direct"><Titre texte={`Des gestes réels, sur des données d'essai. ${d.resultats.length} essai${d.resultats.length > 1 ? "s" : ""} joué${d.resultats.length > 1 ? "s" : ""} sur ${Math.max(prevus, d.resultats.length)}.`}>Le robot essaie {nom} en ce moment</Titre>
+    <div className="lan-direct-corps"><ul aria-live="polite">{L.map((t) => <li key={t} className={faits.has(t) ? faits.get(t) ? "ok" : "non" : "ici"}>{!faits.has(t) ? <Loader2 size={17} className="animate-spin"/> : faits.get(t) ? <Check size={17}/> : <span aria-hidden="true">·</span>}<span>{t}{faits.get(t) === false ? " (Bingoo va corriger)" : ""}</span></li>)}</ul>
+      <figure className={tel ? "tel" : ""} style={{ aspectRatio: `${i.l} / ${i.h}` }}><img src={d.src} alt={`Le robot dans ${nom} : ${d.etape}`}/>{i.x != null && <i key={i.n} aria-hidden="true" style={{ left: `${i.x}%`, top: `${i.y}%` }}/>}</figure></div></div>;
+}
 function Essais({ app }) {
-  const t = essaisDe(app), l = t.joue ? t.resultats : t.prevus.map((titre) => ({ titre }));
-  return <div className="lan-essais"><Titre texte="Un robot s'inscrit, crée, modifie, puis recharge la page pour vérifier que tout est gardé.">{t.joue ? t.ok ? "Les parcours essentiels fonctionnent" : "Bingoo corrige ce qui a échoué" : "Bingoo essaie ton logiciel"}</Titre>
+  const t = essaisDe(app), d = useDirect(app, !t.joue); if (!t.joue && d?.src) return <EnDirect d={d} prevus={t.prevus.length} nom={specDe(app)?.nom ?? "ton SaaS"}/>;
+  const l = t.joue ? t.resultats : t.prevus.map((titre) => ({ titre }));
+  return <div className="lan-essais"><Titre texte={t.joue ? "Un robot s'inscrit, crée, modifie, puis recharge la page pour vérifier que tout est gardé." : "Un robot va s'inscrire, créer, modifier, puis recharger la page. Il ouvre son navigateur : tu le verras faire ici dans une à deux minutes."}>{t.joue ? t.ok ? "Les parcours essentiels fonctionnent" : "Bingoo corrige ce qui a échoué" : "Bingoo essaie ton logiciel"}</Titre>
     <ul>{l.slice(0, 12).map((x, i) => <li key={i} className={t.joue ? x.ok ? "ok" : "non" : ""}>{!t.joue ? <Loader2 size={17} className="animate-spin"/> : x.ok ? <Check size={17}/> : <span aria-hidden="true">·</span>}<span>{x.titre}{t.joue && !x.ok ? x.limite ? " (à essayer toi-même)" : " (en correction)" : ""}</span></li>)}</ul></div>;
 }
 function Plan({ growth }) {
