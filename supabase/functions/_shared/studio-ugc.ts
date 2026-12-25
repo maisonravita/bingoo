@@ -124,12 +124,13 @@ Rends un objet JSON :
   if (manques.length) throw new HttpError(502, "Le script n'était pas au niveau : il n'a pas été gardé. Réessaie.");
   if (!script?.texte_complet || !Array.isArray(script?.plans)) throw new HttpError(502, "Le script n'a pas pu être écrit. Réessaie.");
   // Le présentateur du projet est figé avec la vidéo : un nouvel essai, même des jours plus tard, reprend le même
-  const { lirePresentateurServeur, presentateurProjet } = await import("./presentateur.mjs");
+  const { lirePresentateurServeur, presentateurProjet, tenueMetier } = await import("./presentateur.mjs"), metier = metierVise(c.clientele, d.idea, c.concept, d.inspiration?.pour_qui);
+  let tenues = null; try { tenues = JSON.parse(await secret("ugc_tenues")); } catch { /* pas encore créées */ }
   const { data: dossier } = app?.id ? await admin.from("dossiers_projet").select("reference, brouillon").eq("workspace_id", ws.id).eq("app_id", app.id).order("maj", { ascending: false }).limit(1).maybeSingle() : { data: null };
   const { data: frais } = await admin.from("workspaces").select("profile").eq("id", ws.id).maybeSingle();
-  const presentateur = "presentateur" in b ? lirePresentateurServeur(b.presentateur) : presentateurProjet((frais as any)?.profile ?? ws.profile, dossier as any)
-    // Le membre a laissé Bingoo choisir : quelqu'un de crédible pour sa clientèle, le même dans ses trois vidéos
-    ?? presentateurPour((await listerAvatars().catch(() => ({ avatars: [] }))).avatars, metierVise(c.clientele, d.idea, c.concept, d.inspiration?.pour_qui));
+  const presentateur = b.presentateur?.id?.startsWith?.("tenue:") ? b.presentateur : "presentateur" in b ? lirePresentateurServeur(b.presentateur) : presentateurProjet((frais as any)?.profile ?? ws.profile, dossier as any)
+    // Le membre a laissé Bingoo choisir : quelqu'un du métier, dans sa tenue et son décor, le même dans ses trois vidéos
+    ?? tenueMetier(tenues, metier) ?? presentateurPour((await listerAvatars().catch(() => ({ avatars: [] }))).avatars, metier);
   const { tenirDuree } = await import("./duree-ugc.mjs");
   const scriptLie = { ...tenirDuree(script), projet_app_id: construit ? app.id : null, presentateur };
   const { data, error } = await (refaire ? admin.from("ugc_videos").update({ script: { ...scriptLie, presentateur: refaire.presentateur ?? presentateur }, statut: "script", video_url: null, montage_url: null, montage_erreur: null, controle: null, erreur: null, fournisseur_id: null, maj: new Date().toISOString() }).eq("id", refaire.id).eq("workspace_id", ws.id) : admin.from("ugc_videos").insert({ workspace_id: ws.id, script: scriptLie })).select("id, statut, script, cree").single();
@@ -153,14 +154,15 @@ export async function rendreAvatar(wsId: string, id: string, choix: string | nul
   if (!avatar || choix) {
     // Présentateur choisi (groupe) : ses tenues seulement, la première en portrait
     const groupe = choix?.startsWith("groupe:") ? choix.slice(7).replace(/[^a-z0-9]/gi, "") : "";
-    const r = await fetch(`https://api.heygen.com/v3/avatars/looks?limit=50${groupe ? `&group_id=${groupe}` : ""}`, { headers: h }).then((x) => x.json()).catch(() => null);
-    const looks = (r?.data ?? []).filter((x: Record<string, unknown>) => x.status === "completed");
+    const tenue = choix?.startsWith("tenue:") ? choix.slice(6).replace(/[^\w-]/g, "") : "";
+    const r = await fetch(tenue ? `https://api.heygen.com/v3/avatars/looks/${tenue}` : `https://api.heygen.com/v3/avatars/looks?limit=50${groupe ? `&group_id=${groupe}` : ""}`, { headers: h }).then((x) => x.json()).catch(() => null);
+    const looks = (tenue ? [r?.data].filter(Boolean) : r?.data ?? []).filter((x: Record<string, unknown>) => x.status === "completed");
     // Le présentateur choisi par le membre, sinon le premier en portrait
     const look = (choix && looks.find((x: Record<string, unknown>) => x.id === choix)) || looks.find((x: Record<string, unknown>) => x.preferred_orientation === "portrait") || looks[0];
     // Moteur accepté par ce look (Avatar 6 pour les looks récents : environ 1 $ la minute, d'après HeyGen)
     const moteurs = (look?.supported_api_engines ?? []) as string[];
     moteur = moteurs.includes("heygen-avatar-6-turbo") ? "heygen-avatar-6-turbo" : moteurs.includes("heygen-avatar-6") ? "heygen-avatar-6" : moteurs[0] ?? "";
-    avatar = look?.id ?? ""; genre = /^(f|w)/i.test(String(look?.gender ?? "")) ? "female" : look?.gender ? "male" : "";
+    avatar = look?.id ?? ""; { const g = String((v.script as any)?.presentateur?.genre ?? look?.gender ?? ""); genre = /^(f|w)/i.test(g) ? "female" : g ? "male" : ""; }
   }
   if (!voix) {
     // Une voix française du même genre que l'avatar
