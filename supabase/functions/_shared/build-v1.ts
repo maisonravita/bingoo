@@ -136,7 +136,7 @@ ${liste.map((f) => `- ${f.chemin} (${f.contenu.length} caractères)`).join("\n")
       dossier = prete.dossier_id;
       // Construction échouée du même projet : elle reprend où elle s'est arrêtée (écrans finis gardés), sous le même plafond
       const { data: echec } = await admin.from("build_v1_jobs").select("id, statut, dossier_id, cree").eq("workspace_id", ws.id).order("cree", { ascending: false }).limit(1).maybeSingle();
-      if (echec?.statut === "erreur" && echec.dossier_id === dossier && !String(d.offre ?? "").trim() && Date.parse(echec.cree) >= Date.parse(String((prete.conception as any)?.at ?? 0))) {
+      if (echec?.statut === "erreur" && echec.dossier_id === dossier && Date.parse(echec.cree) >= Date.parse(String((prete.conception as any)?.at ?? 0))) {
         const { error } = await admin.from("build_v1_jobs").update({ reprise_demandee: true }).eq("id", echec.id).eq("statut", "erreur"); if (error) throw new HttpError(500, error.message);
         await reprendreEchecs(); await relancerTour(); return { id: echec.id, reprise: true };
       }
@@ -154,10 +154,10 @@ ${liste.map((f) => `- ${f.chemin} (${f.contenu.length} caractères)`).join("\n")
   }
   // Précharge le dossier avec le même outil : un tour IA de moins, sans retirer une donnée.
   const messages: Msg[] = [{ role: "user", content: contenu }];
-  // Méthode v2 : construction neuve d'une conception validée. Offre réécrite par le membre, import ou correction : conversation.
+  // Méthode v2 : construction neuve d'une conception validée. L'offre écrite par le membre est déjà dans la conception. Import ou correction : conversation.
   // Interrupteur (app_secrets.build_methode) : « 2 » pour tous, « essai:<espace> » pour un seul, coupée par défaut, on revient à la méthode conversationnelle sans redéployer.
   const { data: methode } = await admin.from("app_secrets").select("value").eq("name", "build_methode").maybeSingle();
-  const v2 = (acces.neuf || methode?.value === "2" || methode?.value === `essai:${ws.id}`) && !correction && !importId && !!dossier && !String(d.offre ?? "").trim();
+  const v2 = (acces.neuf || methode?.value === "2" || methode?.value === `essai:${ws.id}`) && !correction && !importId && !!dossier;
   if (!v2 && !correction && !importId && dossier) {
     const resultat = await appelerConstruire(ws.id,"ouvrir_dossier",{dossier_id:dossier});
     const outilId = "toolu_bingoo_dossier_initial";
@@ -417,7 +417,7 @@ async function tours(jobId: string, wsId: string) {
         if (audit.disponible && !audit.ok) {
           const deja = journal.some((x) => (x as Record<string, unknown>)?.controle_qualite === "reprise");
           if (deja) {
-            await admin.from("build_v1_jobs").update({ statut: "erreur", etape: "Conception incomplète", erreur: audit.manquants.join(" ; ").slice(0, 400), verrou: null, maj: new Date().toISOString() }).eq("id", jobId);
+            await admin.from("build_v1_jobs").update({ statut: "erreur", etape: "Conception incomplète", erreur: `Bingoo n'a pas fini tout ce que ta conception prévoit (${audit.manquants.length} élément${audit.manquants.length > 1 ? "s" : ""}). Relance la construction : elle reprend où elle s'est arrêtée.`, journal: [...journal, { t: Date.now(), manquants: audit.manquants.join(" ; ").slice(0, 800) }], verrou: null, maj: new Date().toISOString() }).eq("id", jobId);
             return { fini: true };
           }
           messages.push({ role: "user", content: "Contrôle de livraison : il manque des éléments du dossier. Corrige seulement ces éléments avec modifier_saas ou ecrire_ecran, sans recréer le SaaS : " + audit.manquants.join(" ; ") });

@@ -341,7 +341,9 @@ Deno.serve(wrap(async (req) => {
     // L'offre écrite par le membre (ce qu'il vend, à qui, à quel prix) : enregistrée dans son parcours, suivie à la construction
     if (typeof b.offre === "string") {
       const offre = b.offre.replace(/\s+/g, " ").trim().slice(0, 1500);
-      const profil = { ...(ws.profile as any ?? {}), onboarding_v1: { ...((ws.profile as any)?.onboarding_v1 ?? {}), offre } };
+      // Pas encore construit : la conception est à refaire avec cette offre (au lancement, jamais ici : enregistrer ne paie rien)
+      const ob = (ws.profile as any)?.onboarding_v1 ?? {}, { projetActif } = await import("../_shared/projet-actif.mjs"), actif = await projetActif(admin, ws.id, ob) as any;
+      const profil = { ...(ws.profile as any ?? {}), onboarding_v1: { ...ob, offre, ...(ob.conception && offre !== String(ob.offre ?? "") && !actif?.app && actif?.job?.statut !== "en_cours" ? { conception: { ...ob.conception, pour: "offre modifiée" } } : {}) } };
       const { error } = await admin.from("workspaces").update({ profile: profil }).eq("id", ws.id);
       if (error) throw new HttpError(503, "Ton offre n'a pas pu être enregistrée. Réessaie.");
       return json({ offre });

@@ -57,7 +57,7 @@ export default function PremiersClientsV1({ workspaceId, onPubs, onStudio }) {
   const pct = Math.round((plan.fait / Math.max(1, plan.total)) * 100);
   return <div className="space-y-4">
     {plan.growth && <PlanGrowth growth={plan.growth} onStudio={onStudio} onValider={(messages) => lire({ action: "valider_growth", messages })}/>}
-    {plan.canaux_origine?.length > 0 && <p className="rounded-xl bg-[#F0F6FE] p-3 text-[14px] leading-relaxed text-[#26476F]"><strong>{plan.inspiration}</strong> trouve ses clients avec : {plan.canaux_origine.join(", ")}. Ton plan commence par ces canaux.</p>}
+    {plan.canaux_origine?.length > 0 && <p className="rounded-xl bg-[#F0F6FE] p-3 text-[14px] leading-relaxed text-[#26476F]"><strong>{plan.inspiration}</strong> trouve ses clients avec : {plan.canaux_origine.join(", ")}. Ton plan part d'abord des endroits où se trouve ta clientèle.</p>}
     <OrganiqueEtapes/>
     <div className="grid gap-3 md:grid-cols-3">{plan.canaux.map((c) => <div key={c.id} className="rounded-xl border border-[#E3E8F0] bg-white p-4">
       <p className="flex items-center gap-2 font-bold text-[#10243E]"><Target size={16} className="text-[#1765E8]"/> {c.titre}</p>

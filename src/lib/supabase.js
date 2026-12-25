@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { messageMembre } from "./messageMembre.js";
 import { QUOTA_LABEL, QUOTA_OF, quotaMax, refreshQuotas } from "./quota";
 
 export const supabase = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY);
@@ -37,13 +38,14 @@ export async function fn(name, body) {
       message = `Tu as utilisé toutes les ${label ?? "actions de ce type"} prévues par ta formule aujourd'hui. Tu peux continuer demain matin, ou passer à une formule plus grande dans Abonnement.`;
     }
     if (/^Crée ton compte/.test(message) && navigator.userActivation?.isActive !== false) window.dispatchEvent(new CustomEvent("bingoo-compte", { detail: null }));
-    const err = new Error(message);
+    const err = new Error(messageMembre(message));
+    if (err.message !== message) console.warn(name, message);
     // Coupure réseau (la requête n'est jamais arrivée, ou la réponse s'est perdue) : l'appelant peut renvoyer le même geste
     err.reseau = error.name === "FunctionsFetchError" || /Failed to (fetch|send)/i.test(String(error.message ?? ""));
     err.statut = error.context?.status ?? null;
     throw err;
   }
-  if (data?.error) throw new Error(data.error);
+  if (data?.error) throw new Error(messageMembre(data.error));
   if (QUOTA_OF[name.split("/").pop()]) refreshQuotas();
   return data;
 }

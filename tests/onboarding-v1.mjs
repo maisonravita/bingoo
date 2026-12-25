@@ -1,7 +1,7 @@
 import { lirePreuve } from "../src/lib/preuve.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { lireApercu, nombreClients, parcoursPour, normaliserBrouillon, requeteApercu, OFFRES_V1, offreDisponible, resumeProjet, lireSelection, lireVitrine, lireCompteurCatalogue, proposerNomProjet, preparerProjet, pistesProjet } from "../src/lib/onboardingV1.js";
+import { lireApercu, nombreClients, parcoursPour, normaliserBrouillon, requeteApercu, OFFRES_V1, offreDisponible, resumeProjet, lireSelection, lireVitrine, lireCompteurCatalogue, proposerNomProjet, expliquerCarte, preparerProjet, pistesProjet } from "../src/lib/onboardingV1.js";
 import { apercuOnboarding, selectionOnboarding } from "../supabase/functions/_shared/onboarding-apercu.ts";
 
 test("parcours Premium : profil, objectif, niche, opportunité, concept et offre directe ; parcours direct pour ads/concurrents", () => {
@@ -169,4 +169,13 @@ test("aperçu gratuit : le nom, le concept, la clientèle et les tarifs ne sont 
   assert.deepEqual(gratuit,{masque:true,nom:null,concept:null,clientele:null,prix:null});
   const premium=detailsApercuProjet(draft,true);
   assert.deepEqual(premium,{masque:false,nom:"Nom privé",concept:"Description privée",clientele:"Clientèle privée",prix:39});
+});
+
+test("progression gardée, écran inconnu ignoré ; l'écart avec la demande est dit", () => {
+  assert.equal(normaliserBrouillon({ etape: "marche" }).etape, "marche");
+  assert.equal(normaliserBrouillon({ intent: "idee_personnelle", etape: "marche" }).etape, undefined);
+  assert.equal(normaliserBrouillon({ intent: "idee_personnelle", etape: "idee", idea: "Un outil" }).etape, "idee");
+  const c = { categorie: "BTP et artisans", revenu_30j: 500000 };
+  assert.match(expliquerCarte(c, { category: "Santé", goal: 3000 }).ecart, /pas dans ton secteur : BTP et artisans.*dépasse de loin/);
+  assert.equal(expliquerCarte({ ...c, revenu_30j: 4000 }, { category: "BTP et artisans", goal: 3000 }).ecart, "");
 });

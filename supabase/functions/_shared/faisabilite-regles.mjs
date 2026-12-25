@@ -1,8 +1,11 @@
 // Règles sans réseau du contrôle « livrable ou pas » et de la reprise des constructions (tests/faisabilite.mjs).
 const texte = (v, n) => typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, n) : "";
 
+export const parIdee = (d) => d?.intent === "idee_personnelle" && texte(d?.idea, 400).length >= 15;
 /** Clé stable du projet choisi : le SaaS d'inspiration, sinon l'idée ; null sans projet. */
 export function cleProjet(d) {
+  // Parti de sa propre idée : c'est elle qu'on vérifie, même si un SaaS du catalogue lui sert d'exemple
+  if (parIdee(d)) return "i:" + texte(d.idea, 400).toLowerCase();
   const domaine = texte(d?.inspiration?.domaine, 120).toLowerCase();
   if (domaine) return "d:" + domaine;
   const idee = texte(d?.idea, 400).toLowerCase();
@@ -21,7 +24,7 @@ export function lireVerdict(r) {
   if (r.niveau === "adaptable" && adaptation.length < 20) return { niveau: "non_constructible", raison, adaptation: "" };
   return { niveau: r.niveau, raison, adaptation };
 }
-export const texteAdaptation = (v) => `Bingoo ne reproduit pas tout ${v.nom}${v.raison ? ` (${v.raison.replace(/[.\s]+$/, "")})` : ""}. Il te livrera une version simplifiée et originale : ${v.adaptation}`;
+export const texteAdaptation = (v) => `${v.nom === "ton idée" ? "Bingoo ne sait pas encore tout faire dans ton idée" : `Bingoo ne reproduit pas tout ${v.nom}`}${v.raison ? ` (${v.raison.replace(/[.\s]+$/, "")})` : ""}. Il te livrera une version simplifiée et originale : ${v.adaptation}`;
 
 export const REPRISES_MAX = 2;
 /** Reprise d'une construction en échec : automatique 2 fois, puis seulement si l'administrateur la demande. */

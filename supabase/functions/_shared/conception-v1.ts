@@ -2,6 +2,8 @@
 // Le dossier de lancement tranche : qui paie, les formules, les écrans, les données, les pages publiques,
 // ce que Bingoo! fournit déjà et ce qui n'est pas dans la V1. L'IA du membre n'a plus qu'à construire.
 // Une conception sur mesure par l'IA de Bingoo! (Pro/Build), avec un repli par règles si l'IA ne répond pas.
+// @ts-ignore module JS partagé
+import { parIdee } from "./faisabilite-regles.mjs";
 import { admin, askJson, estPanneIA, garderRefus, setAi, type Workspace, cleAvant, plafondProjet } from "./core.ts";
 import { HttpError } from "./http.ts";
 import { regimeV1 } from "./bingoo-v1-access.mjs";
@@ -280,7 +282,7 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
     // Pas encore de relevé des pages publiques : Bingoo le lance (quelques minutes) ; « Proposer une autre conception » en profitera
     if (!r && domaine && !dec) await admin.from("saas_decortique").upsert({ domaine, statut: "attente", essais: 0, at: new Date().toISOString(), demande_par: ws.id, erreur: null }, { onConflict: "domaine", ignoreDuplicates: true });
     const contexte = {
-      projet: { nom, objectif_mensuel_eur: d?.goal ?? null, prix_envisage_eur: d?.price ?? null, idee: court(d?.idea, 600) || null, clientele_parcours: court(d?.clientele, 300) || null },
+      projet: { nom, ...(["tendances", "idee_personnelle"].includes(d?.intent) ? {} : { objectif_mensuel_eur: d?.goal ?? null, prix_envisage_eur: d?.price ?? null }), idee: court(d?.idea, 600) || null, clientele_parcours: parIdee(d) ? null : court(d?.clientele, 300) || null, ...(court(d?.offre, 1500) ? { offre_du_membre: court(d.offre, 1500) } : {}) },
       inspiration: saas ? { nom: (saas as any).nom, categorie: (saas as any).categorie, cible: (saas as any).cible, description: court((saas as any).description, 400), formules: (saas as any).formules ?? null, ce_qu_il_fait: court(d?.inspiration?.fait, 300), pour_qui: court(d?.inspiration?.pour_qui, 300) } : null,
       canaux_acquisition_origine: canaux,
       releve_pages_publiques: r ? { resume: r.resume ?? null, fonctionnalites: (r.fonctionnalites ?? []).slice(0, 20), parcours: (r.parcours ?? []).slice(0, 8), tarifs: r.tarifs ?? [], pages: (r.pages ?? []).slice(0, 20), points_faibles_de_l_original: (r.points_faibles ?? []).slice(0, 5) } : null,
@@ -303,6 +305,8 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
         FORMES_CONNUES + " " +
         // Le métier d'abord : ce qui coûte cher quand on se trompe, dans quel ordre les choses arrivent. Même appel, quelques lignes de plus
         "AVANT d'écrire les écrans, comprends la journée de travail : ce que la personne regarde en arrivant, ce qui change d'état et dans quel ordre, l'erreur qui lui coûte un client. Traduis-le en deux champs : transitions [{collection, de, vers}] = tous les passages autorisés entre les valeurs de statut (jamais d'un état final vers un autre ; les valeurs exactes de donnees), et regles [] = 3 à 6 règles métier que le serveur appliquera, une phrase chacune (« un box ne reçoit qu'un chien à la fois »). Une règle qui bloque un changement d'état s'écrit { texte, donnee, quand: { champ, vaut }, exige: [champs à remplir avant] } ou, si elle dépend d'éléments rattachés, enfants: { donnee, champ, vaut } (« livré » seulement quand toutes les tâches sont à « Fait »). Le premier écran répond à : que dois-je faire aujourd'hui ? " +
+        (court(d?.offre, 20) ? "projet.offre_du_membre, écrite par lui, l'emporte sur tout le reste : clientèle, prix, fonctions. Si elle demande ce que Bingoo! ne fait pas (SMS, agenda synchronisé dans les deux sens, signature qualifiée, connexion à un autre logiciel), mets-le dans hors_v1 et n'en parle nulle part ailleurs. " : "") +
+        (domaine && parIdee(d) ? "Le membre part de SA propre idée (projet.idee) : elle fixe le métier, la clientèle et les fonctions. L'entreprise d'inspiration n'est qu'un exemple proche ; dans correspondance, original = un besoin écrit dans l'idée ou une fonction de l'exemple. " : "") +
         // Projet parti d'une idée : il n'y a pas d'entreprise d'origine, et le parcours ne demande aucun nom
         (domaine ? "" : "Il n'y a PAS d'entreprise d'inspiration ici : pars de projet.idee. Dans correspondance, original = un besoin écrit dans cette idée. ") +
         (court(d?.projectName, 80) ? "" : "Ajoute aussi nom : un nom de produit inventé, court (1 ou 2 mots), facile à dire en français, propre à ce métier, jamais une marque connue. ") +

@@ -1,27 +1,16 @@
 import { admin, askJson, setAi, type Workspace } from "./core.ts";
 import { HttpError } from "./http.ts";
-import { motsProjet, horsExplorer } from "./explorer-accueil.ts";
+import { horsExplorer } from "./explorer-accueil.ts";
+// @ts-ignore module JS partagé (tests/cibles-metier.mjs)
+import { comparer, horsPerimetre } from "./cibles-metier.mjs";
 import { regimeV1 } from "./bingoo-v1-access.mjs";
 const court=(v:unknown,n:number)=>typeof v==="string"?v.trim().slice(0,n):"";
-const normal=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
-const synonymes:Record<string,string[]>={reservations:["reservation","booking","appointment"],restaurant:["restaurants","restauration","restaurant","dining"],facturation:["invoice","invoicing","billing"],comptabilite:["accounting","bookkeeping"],gestion:["management"],immobilier:["real estate","property"],livraison:["delivery"],rendezvous:["appointment","scheduling"],recrutement:["recruiting","recruitment","hiring"],education:["learning","education"],commerce:["retail","ecommerce"],clients:["customer","clients"],publicite:["advertising","ads"],planning:["scheduling","calendar"]};
-function mots(idee:string){
-  const base=(motsProjet(null,idee)||"").split(" ").filter(Boolean).map(normal).filter(x=>!["outil","application","plateforme","business","saas","permet","permettre","aider","logiciel","creer","faire","personnes","nouveau","intelligent"].includes(x));
-  return [...new Set(base.flatMap(m=>[m,...Object.entries(synonymes).filter(([k])=>m.startsWith(k)||k.startsWith(m)).flatMap(([,a])=>a)]))].slice(0,18);
-}
 function carte(l:any){
   const domaine=court(l?.domaine,120).toLowerCase().replace(/^www\./,""), nom=court(l?.nom,100), revenu=Number(l?.revenu_30j), date=Date.parse(l?.verifie_at);
   if(!nom||!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domaine)||!Number.isFinite(revenu)||revenu<=0||!Number.isFinite(date)||date>Date.now()||horsExplorer(l))return null;
   let vignette=null;
   try {const u=new URL(l.vignette);if(u.protocol==="https:"&&!u.username&&!u.password&&u.href.length<=2000)vignette=u.href;}catch{}
   return {domaine,nom,revenu_30j:revenu,verifie_at:new Date(date).toISOString(),g:typeof l.g==="number"&&Number.isFinite(l.g)?l.g:null,categorie:court(l.categorie,60),pays:court(l.pays,3),fait:court(l.fait,280),pour_qui:court(l.pour_qui,180),vignette,montant_affiche:court(l.montant_affiche,60),preuve:court(l.preuve,20),date_chiffre:court(l.date_chiffre,30),source:court(l.source,500)};
-}
-async function accueil(q:string|null){
- const p={categorie:null,pays:null,anciennete:null,revenu_min:null,q};
- let {data,error}=await admin.rpc("explorer_accueil_v3c",{p});
- if(error)({data,error}=await admin.rpc("explorer_accueil_v3",{p}));
- if(error)throw new HttpError(503,"Catalogue indisponible pour le moment.");
- return data;
 }
 // Budget quotidien distinct du catalogue. Le journal est contrôlé côté serveur.
 async function limiter(ws:string,kind:string,max:number){
@@ -32,48 +21,31 @@ async function limiter(ws:string,kind:string,max:number){
  const reserve=await admin.from("activity").insert({workspace_id:ws,kind,summary:"Recherche onboarding"});
  if(reserve.error)throw new HttpError(503,"Impossible de préparer la recherche.");
 }
-// Seulement ce que Bingoo sait livrer (en entier ou en version simplifiée)
-const livrable=(s:any)=>(s?.constructible_ia??s?.constructible)===true;
 // Cinq SaaS de notre catalogue, tirés au hasard côté serveur.
-async function tendancesAleatoires(){
+async function livrables(){
  const {data,error}=await admin.from("explorer_reussites_v2").select("domaine,nom,categorie,pays,fait,pour_qui,revenu_30j,verifie_at,montant_affiche,preuve,date_chiffre,source").limit(500);
  if(error)throw new HttpError(503,"Suggestions indisponibles pour le moment.");
- const candidats=[...(data??[])];
- for(let i=candidats.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[candidats[i],candidats[j]]=[candidats[j],candidats[i]];}
+ return data??[];
+}
+async function avecImages(candidats:any[]){
  const {data:images}=await admin.from("saas").select("domaine,image").in("domaine",candidats.map(c=>c.domaine));
  const parDomaine=new Map((images??[]).map((s:any)=>[s.domaine,s.image]));
- return {cartes:candidats.map(c=>carte({...c,vignette:parDomaine.get(c.domaine)})).filter(Boolean).slice(0,5)};
+ return candidats.map(c=>({...c,vignette:parDomaine.get(c.domaine)}));
+}
+async function tendancesAleatoires(){
+ const candidats=[...await livrables()];
+ for(let i=candidats.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[candidats[i],candidats[j]]=[candidats[j],candidats[i]];}
+ return {cartes:(await avecImages(candidats)).map(carte).filter(Boolean).slice(0,5)};
 }
 export async function decouvrir(ws:Workspace,mode:unknown,idee:unknown){
  if(mode!=="tendances"&&mode!=="idee")throw new HttpError(400,"Mode invalide.");
  if(mode==="tendances")return await tendancesAleatoires();
- let lignes:any[]=[];
- const termes=mode==="idee"?mots(court(idee,400)):[];
- if(mode==="idee"){
-   if(typeof idee!=="string"||idee.trim().length<15||idee.length>600)throw new HttpError(400,"Décris ton idée en 15 à 600 caractères.");
-   if(!termes.length)return {cartes:[]};
-   await limiter(ws.id,"onboarding_idee_recherche",["pro","build"].includes(regimeV1(ws))?10:2);
-   // L'index de recherche de l'Explorer est interrogé par mots métier, jamais par un filtre de revenu arbitraire.
-   const requetes=[...new Set([termes.slice(0,8).join(" "),...termes.filter(t=>Object.values(synonymes).flat().includes(t)).slice(0,3)])].filter(Boolean);
-   const reponses=await Promise.all(requetes.map(accueil));
-   lignes=reponses.flatMap(r=>Array.isArray(r?.pour_toi)?r.pour_toi:[]);
- }
- // Les RPC historiques d’accueil n’incluent pas toujours la date de vérification individuelle.
- const domaines=[...new Set(lignes.map(l=>court(l?.domaine,120)).filter(Boolean))].slice(0,200);
- if(!domaines.length)return {cartes:[]};
- const {data:dates,error:dateErreur}=await admin.from("explorer_reussites_v2").select("domaine,verifie_at").in("domaine",domaines);
- if(dateErreur)throw new HttpError(503,"Dates de vérification indisponibles.");
- const {data:faisables,error:faisableErreur}=await admin.from("saas").select("domaine,constructible,constructible_ia").in("domaine",domaines);
- if(faisableErreur)throw new HttpError(503,"Catalogue indisponible pour le moment.");
- const ok=new Set((faisables??[]).filter(livrable).map(s=>s.domaine));
- lignes=lignes.filter(l=>ok.has(l.domaine));
- const parDomaine=new Map((dates??[]).map(d=>[d.domaine,d.verifie_at]));
- lignes=lignes.map(l=>({...l,verifie_at:parDomaine.get(l.domaine)}));
- const uniques=new Map<string,NonNullable<ReturnType<typeof carte>>>();
- for(const l of lignes){const c=carte(l);if(c&&!uniques.has(c.domaine))uniques.set(c.domaine,c);}
- const score=(c:NonNullable<ReturnType<typeof carte>>)=>termes.reduce((n,t)=>n+(normal([c.nom,c.fait,c.pour_qui,c.categorie].join(" ")).includes(t)?1:0),0);
- const cartes=[...uniques.values()];
- return {cartes:cartes.filter(c=>score(c)>0).sort((a,b)=>score(b)-score(a)||b.revenu_30j-a.revenu_30j).slice(0,2)};
+ if(typeof idee!=="string"||idee.trim().length<15||idee.length>600)throw new HttpError(400,"Décris ton idée en 15 à 600 caractères.");
+ // Comparés au métier et au besoin de l'idée, parmi ce que Bingoo sait livrer. Rien de proche : on le dit, sans combler avec du hors sujet.
+ const proches=(await livrables()).map(l=>({l,c:comparer(idee,l)})).filter((x):x is {l:any;c:NonNullable<ReturnType<typeof comparer>>}=>!!x.c).sort((a,b)=>b.c.score-a.c.score||b.l.revenu_30j-a.l.revenu_30j).slice(0,4);
+ const raisons=new Map(proches.map(x=>[court(x.l.domaine,120).toLowerCase().replace(/^www\./,""),x.c]));
+ const cartes=(await avecImages(proches.map(x=>x.l))).map(carte).filter((c):c is NonNullable<ReturnType<typeof carte>>=>!!c).slice(0,2);
+ return {cartes:cartes.map(c=>({...c,commun:raisons.get(c.domaine)?.commun??"",ecart:raisons.get(c.domaine)?.ecart??""})),limites:horsPerimetre(idee)};
 }
 export async function amplifier(ws:Workspace){
  if(!["pro","build"].includes(regimeV1(ws)))throw new HttpError(402,"Abonnement requis.");

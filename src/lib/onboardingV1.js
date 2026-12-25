@@ -94,11 +94,21 @@ export function lireSelection(raw) {
       objectif}};
 }
 export const INTENTIONS_ACCUEIL = INTENTIONS.slice(0,3);
+/** Pourquoi cette entreprise est proposée, et en quoi elle s'éloigne de ce que le membre a demandé. Rien n'est arrondi en sa faveur. */
+export function expliquerCarte(c, { category, goal }) {
+  if (c.commun || c.ecart) return { pour: c.commun, ecart: c.ecart };
+  const memeSecteur = !!category && c.categorie === category, r = goal > 0 && c.revenu_30j > 0 ? c.revenu_30j / goal : 0;
+  return {
+    pour: memeSecteur ? `Elle est dans le secteur que tu as choisi : ${category}.` : category ? "" : "Son activité fait partie de celles que Bingoo sait construire.",
+    ecart: [category && !memeSecteur ? `Elle n'est pas dans ton secteur : ${c.categorie || "secteur non précisé"} au lieu de ${category}. Bingoo n'a rien de plus proche à te proposer aujourd'hui.` : "",
+      r >= 5 ? "Son chiffre d'affaires dépasse de loin ton objectif : c'est une entreprise installée, pas un niveau à attendre au début." : r > 0 && r <= 0.5 ? "Son chiffre d'affaires est en dessous de ton objectif." : ""].filter(Boolean).join(" "),
+  };
+}
 export function lireCartesDecouverte(raw,mode) {
   const max=mode==="tendances"?5:2, cartes=[], vus=new Set();
   for(const item of Array.isArray(raw?.cartes)?raw.cartes:[]){
     const c=lireCarteSaas(item); if(!c||vus.has(c.domaine))continue;
-    vus.add(c.domaine);cartes.push(c);if(cartes.length===max)break;
+    vus.add(c.domaine);cartes.push({...c,...(mode==="tendances"?{}:{commun:text(item.commun,200),ecart:text(item.ecart,300)})});if(cartes.length===max)break;
   }
   return cartes;
 }
@@ -194,6 +204,8 @@ export function normaliserBrouillon(raw = {}) {
     ...(lirePresentateur(raw.avatarUgc) ? { avatarUgc: lirePresentateur(raw.avatarUgc) } : {}),
     ...(raw.mode === "ia" ? { mode: "ia" } : {}),
     selectedPlan: OFFRES_V1.some(x => x.key === raw.selectedPlan) ? raw.selectedPlan : null,
+    // Écran où le membre en était : retrouvé s'il ferme la page. Un écran qui n'existe pas dans son parcours est ignoré.
+    ...(parcoursPour(raw.intent || "idee").includes(raw.etape) ? { etape: raw.etape } : {}),
   };
 }
 // Présentation uniquement : les droits et la génération restent contrôlés côté serveur.

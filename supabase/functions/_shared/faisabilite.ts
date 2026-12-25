@@ -6,7 +6,7 @@ import { HttpError } from "./http.ts";
 // @ts-ignore module JS partagé
 import { CAPACITES } from "./capacites.mjs";
 // @ts-ignore module JS partagé (testé dans tests/faisabilite.mjs)
-import { cleProjet, refusProjet, lireVerdict, texteAdaptation, MSG_VERIF_INDISPONIBLE } from "./faisabilite-regles.mjs";
+import { parIdee, cleProjet, refusProjet, lireVerdict, texteAdaptation, MSG_VERIF_INDISPONIBLE } from "./faisabilite-regles.mjs";
 import { projetActif } from "./projet-actif.mjs";
 
 export type Niveau = "constructible" | "adaptable" | "non_constructible";
@@ -21,7 +21,7 @@ export async function verifierProjet(d: any, projet?: string): Promise<Verdict |
   const { data: s } = domaine ? await admin.from("saas").select("id, nom, description, cible, constructible_ia").eq("domaine", domaine).maybeSingle() : { data: null };
   // deno-lint-ignore no-explicit-any
   const saas = s as any;
-  const nom = String(saas?.nom ?? d?.inspiration?.nom ?? "ce projet").slice(0, 60);
+  const nom = parIdee(d) ? "ton idée" : String(saas?.nom ?? d?.inspiration?.nom ?? "ce projet").slice(0, 60);
   const verdict = (niveau: Niveau, raison = "", adaptation = ""): Verdict => ({ niveau, ok: niveau !== "non_constructible", raison, adaptation, nom, cle });
   const { data: garde, error } = await admin.from("faisabilite").select("niveau, raison, adaptation").eq("cle", cle).maybeSingle();
   if (error) throw new HttpError(503, MSG_VERIF_INDISPONIBLE);

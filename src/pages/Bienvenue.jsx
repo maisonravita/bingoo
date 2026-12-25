@@ -10,12 +10,12 @@ import CielNuit from "../components/CielNuit";
 import StudioUgc from "../components/StudioUgc.jsx";
 import {
   ArrowLeft, ArrowRight, ArrowUpRight, BarChart3, Check, Compass, FileText,
-  Globe2, Lock, Megaphone, Monitor, PencilLine, Search, ShieldCheck,
+  Globe2, Lightbulb, Lock, Megaphone, Monitor, PencilLine, Search, ShieldCheck,
   TrendingUp, Rocket, Code, Users, Briefcase, Video,
   ChevronUp,
 } from "lucide-react";
 import {
-  INTENTIONS, INTENTIONS_ACCUEIL, lireCartesDecouverte, QUESTIONS_PROFIL, OBJECTIFS, OFFRES_V1, OFFRE_GRATUITE, SECTEURS_DEFAUT, STRATEGIES,
+  INTENTIONS, INTENTIONS_ACCUEIL, lireCartesDecouverte, expliquerCarte, QUESTIONS_PROFIL, OBJECTIFS, OFFRES_V1, OFFRE_GRATUITE, SECTEURS_DEFAUT, STRATEGIES,
   lireApercu, lireSelection, lireVitrine, lireCompteurCatalogue, nombreClients, avecLancementAuto, normaliserBrouillon, offreDisponible, estAnglais, parcoursPour, requeteApercu, preparerProjet, proposerNomProjet, pistesProjet, appliquerMiniAnalyse, detailsApercuProjet
 } from "../lib/onboardingV1";
 import { MODULES_BINGOO, ModuleBingoo } from "../components/ModulesBingoo";
@@ -30,6 +30,7 @@ import { constructionOuverte } from "../lib/construireV1.js";
 import ChoixPresentateur from "../components/ChoixPresentateur";
 import { ICONES_REPONSES, iconeSecteur, modeleProche, nomPays } from "../lib/tunnel.js";
 import CompanyLogo from "../components/CompanyLogo";
+import { horsPerimetre } from "../../supabase/functions/_shared/cibles-metier.mjs";
 import "./Bienvenue.css";
 import "./Tunnel.css";
 
@@ -76,13 +77,15 @@ function RevenuSaas({c}) {
     <small>{p.source?<a href={p.source} target="_blank" rel="noopener noreferrer">{origine} ↗</a>:origine}</small>
   </div>;
 }
-function CarteSaas({ c, onAction, busy, action="Créer le mien", recommandee=false }) {
+function CarteSaas({ c, onAction, busy, action="Créer le mien", recommandee=false, raison=null }) {
   return <article className={"t-saas"+(recommandee?" t-saas-reco":"")}>
     <ApercuSaas key={c.domaine} c={c}/>
     <div className="t-saas-corps">
       {recommandee&&<p className="t-reco">Recommandé par Bingoo pour ton objectif</p>}
       <div className="t-saas-tete"><CompanyLogo name={c.nom} url={"https://"+c.domaine} className="h-11 w-11" pad="p-1"/><div><h2>{c.nom}</h2><a href={"https://"+c.domaine} target="_blank" rel="noopener noreferrer">{c.domaine} ↗</a></div></div>
       {c.fait&&<p className="t-saas-fait"><TexteSource t={c.fait}/></p>}
+      {raison?.pour&&<p className="t-saas-raison"><Check size={16}/> <span>{raison.pour}</span></p>}
+      {raison?.ecart&&<p className="t-saas-ecart">{raison.ecart}</p>}
       <RevenuSaas c={c}/>
       <div className="t-saas-pied"><span>{[c.categorie,nomPays(c.pays)].filter(Boolean).join(", ")}</span><button className="v7-primary" disabled={busy!==null} onClick={()=>onAction(c)}>{busy===c.domaine?"Préparation…":action} <ArrowRight size={17}/></button></div>
     </div>
@@ -247,9 +250,13 @@ function ApercuFutur({ draft, source, paid, onSuite, onGratuit, busy }) {
     <button className="v1-free-link" disabled={busy !== null} onClick={onGratuit}>Continuer avec Bingoo Gratuit</button>
   </>;
 }
-function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoosePlan }) {
+// Partir de sa propre idée est possible à chaque moment du parcours, sans perdre ce qui est déjà répondu
+function MonIdee({ titre, onClick }) {
+  return <button type="button" className="t-mon-idee" onClick={onClick}><Lightbulb size={22}/><span><strong>{titre}</strong><small>Décris-la : Bingoo vérifie qu’il sait la construire avant tout paiement.</small></span><ArrowRight size={18}/></button>;
+}
+function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoosePlan, onProgres, onQuitter }) {
   const [draft, setDraft] = useState(() => normaliserBrouillon(initial));
-  const [page, setPage] = useState((initialPage==="apercu"?"projet":initialPage) || parcoursPour(normaliserBrouillon(initial).intent)[0]);
+  const [page, setPage] = useState((initialPage==="apercu"?"projet":initialPage) || (onProgres && normaliserBrouillon(initial).etape) || parcoursPour(normaliserBrouillon(initial).intent)[0]);
   const [categories, setCategories] = useState([]);
   const [globalCount,setGlobalCount] = useState(()=>lireCompteurCatalogue(lireCacheVitrine("bingoo-count-v2")));
   const [vitrine,setVitrine] = useState(()=>workspaceId?lireVitrine(lireCacheVitrine("bingoo-vitrine-v2:"+workspaceId)):[]);
@@ -257,7 +264,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
   const [retry, setRetry] = useState(0);
   const [selection,setSelection] = useState({key:"",data:null,error:false});
   const [busy, setBusy] = useState(null);
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState(""), [garde, setGarde] = useState("");
   const [analyseEnCours,setAnalyseEnCours]=useState(false);
   const [decouverte,setDecouverte]=useState({key:"",cartes:null,error:false});
   const [choisie,setChoisie]=useState(null), [fouille,setFouille]=useState(false);
@@ -294,6 +301,15 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
       ctx.resume().then(() => { if (Date.now() - started < 700) play(); }).catch(() => {});
     }
   };
+  // Progression enregistrée toute seule, réponse après réponse. En cas d'échec, on le dit : le membre ne croit pas à tort que c'est gardé.
+  const premier = useRef(true);
+  useEffect(() => {
+    if (!onProgres || !workspaceId) return;
+    if (premier.current) { premier.current = false; return; }
+    const t = setTimeout(() => { onProgres({ ...draft, etape: page }).then((ok) => setGarde(ok ? "Progression enregistrée" : ""), () => setGarde("Progression non enregistrée : vérifie ta connexion")); }, 500);
+    return () => clearTimeout(t);
+  }, [draft, page, workspaceId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const partirDeMonIdee = () => { setDraft((p) => normaliserBrouillon({ ...p, intent: "idee_personnelle", inspiration: null, projectName: "", miniAnalyse: null, clientele: "" })); aller("idee"); };
   useEffect(() => () => { audio.current?.close().catch(() => {}); }, []);
   const aller = next => { ring(); setStatus(""); if(next==="tendances")setDecouverte({key:"",cartes:null,error:false}); setPage(next); };
   // La réponse se colore avant le changement d'écran : le membre voit ce qu'il vient de choisir.
@@ -433,9 +449,10 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
     <header className="t-tete">
       <Logo inverse height={40}/>
       <div className="t-progres">
-        <p><span>{info[0]}</span><span>{index + 1} sur {stages.length}</span></p>
+        <p><span>{info[0]}{garde&&<small className="t-garde" role="status">{garde}</small>}</span><span>{index + 1} sur {stages.length}</span></p>
         <div role="progressbar" aria-label="Progression" aria-valuenow={index+1} aria-valuemin={1} aria-valuemax={stages.length}>{stages.map((x,i)=><i key={x} className={i<index?"fait":i===index?"ici":""}/>)}</div>
       </div>
+      {onQuitter&&<button type="button" className="t-quitter" onClick={onQuitter}>Se déconnecter</button>}
     </header>
     <div className="t-scene" ref={scroll}>
     <main className="t-main">
@@ -452,12 +469,15 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
             <span className={"t-icone t-teinte-"+i%4}><Icone size={26} strokeWidth={1.75}/></span><strong>{c.label}</strong>{active&&<Check className="t-coche" size={18}/>}
           </button>;})}
         </div>}
-        {page==="idee"&&<div className="v7-goal v1-goal"><label className="v7-field">Mon idée de business<textarea rows={5} maxLength={600} value={draft.idea} onChange={e=>set("idea",e.target.value)} placeholder="Ex. Un outil de réservation pour les restaurants qui permet de réduire les absences…"/></label><small>{draft.idea.length}/600</small><button className="v7-primary w-full" disabled={draft.idea.trim().length<15} onClick={()=>aller("idee_resultats")}>Rechercher des SaaS similaires <ArrowRight size={17}/></button></div>}
+        {index===0&&questionProfil&&<MonIdee titre="J’ai déjà mon idée de SaaS" onClick={partirDeMonIdee}/>}
+        {page==="idee"&&<div className="v7-goal v1-goal"><label className="v7-field">Mon idée de business<textarea rows={5} maxLength={600} value={draft.idea} onChange={e=>set("idea",e.target.value)} placeholder="Ex. Un outil de réservation pour les restaurants qui permet de réduire les absences…"/></label><small>{draft.idea.trim().length<15?"Encore "+(15-draft.idea.trim().length)+" caractères au moins : dis pour qui c’est et ce que ça règle.":draft.idea.length+"/600"}</small>
+          {horsPerimetre(draft.idea).length>0&&<div className="t-limites-idee" role="status"><strong>Bingoo ne fait pas encore :</strong><ul>{horsPerimetre(draft.idea).map(x=><li key={x}>{x}</li>)}</ul><p>Le reste de ton idée peut être construit. Tu verras exactement ce que tu recevras avant de payer.</p></div>}
+          <button className="v7-primary w-full" disabled={draft.idea.trim().length<15} onClick={()=>aller("idee_resultats")}>Rechercher des SaaS similaires <ArrowRight size={17}/></button></div>}
         {["tendances","idee_resultats"].includes(page)&&<>
           {page==="idee_resultats"&&<div className="v1-dossier"><span className="v7-badge"><Rocket size={22}/></span><div><strong>Ton idée</strong><small>{draft.idea}</small></div></div>}
           {decouverte.error?<p className="v1-status" role="status">{decouverte.message||"Recherche indisponible."} <button className="v7-secondary" onClick={()=>setRetry(x=>x+1)}>Réessayer</button></p>:decouverte.key!==cleDecouverte||decouverte.cartes===null?<p className="v1-status" role="status">Recherche dans le catalogue…</p>:<>
-            {page==="idee_resultats"&&<p className="v1-status">{decouverte.cartes.length?"Des business similaires génèrent déjà des revenus. C’est un signal de marché, pas une validation de ton idée ni une garantie de réussite.":"Aucun SaaS suffisamment proche dans le catalogue vérifié. Tu peux quand même approfondir ton concept et préparer sa construction avec Bingoo."}</p>}
-            <div className="v1-real-list">{decouverte.cartes.map(c=><CarteSaas key={c.domaine} c={c} busy={busy} onAction={ouvrirProjet} action={page==="idee_resultats"?"M’inspirer de ce SaaS":"Créer le mien"}/>)}</div>
+            {page==="idee_resultats"&&<p className="v1-status">{decouverte.cartes.length?"Des business similaires génèrent déjà des revenus. C’est un signal de marché, pas une validation de ton idée ni une garantie de réussite.":"Aucun SaaS du catalogue ne ressemble assez à ton idée, et Bingoo préfère te le dire. Ça ne la condamne pas : tu peux la construire telle quelle, sans modèle."}</p>}
+            <div className="v1-real-list">{decouverte.cartes.map(c=><CarteSaas key={c.domaine} c={c} busy={busy} onAction={ouvrirProjet} raison={page==="idee_resultats"?expliquerCarte(c,{}):null} action={page==="idee_resultats"?"M’inspirer de ce SaaS":"Créer le mien"}/>)}</div>
             {page==="tendances"&&!decouverte.cartes.length&&<p className="v1-status">Aucune suggestion disponible pour le moment.</p>}
           </>}
           {page==="idee_resultats"?<>
@@ -493,6 +513,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
             {["",...options].map(n=>{const Icone=iconeSecteur(n);return <button type="button" className="t-secteur" key={n||"tous"} onClick={()=>set("category",n)} aria-pressed={draft.category===n}><Icone size={20} strokeWidth={1.75}/><strong>{n||"Tous les domaines"}</strong>{draft.category===n&&<Check className="t-coche" size={16}/>}</button>;})}
           </div>
           <div className="t-bas"><button className="v7-primary w-full" onClick={()=>aller("opportunites")}>Découvrir mes opportunités <ArrowRight size={17}/></button></div>
+          {creation&&<MonIdee titre="Partir plutôt de ma propre idée" onClick={partirDeMonIdee}/>}
         </>}
         {page === "opportunites" && <>
           {creation&&!currentSelection?.error&&(fouille||!resultSelection) ? <Recherche cartes={vitrine} criteres={["Ton objectif : "+format(draft.goal)+" € par mois","Ton secteur : "+(draft.category||"tous les domaines"),"Ce que Bingoo sait construire"]}/> : <>
@@ -505,7 +526,8 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
               {!correspond ? <div className="v1-status"><strong>Tu as déjà validé une sélection pour ton projet.</strong><p>Retrouve les deux entreprises de ta sélection à {format(resultSelection.filtres.objectif??draft.goal)} € par mois, ou débloque le catalogue.</p><button className="v7-secondary" onClick={()=>setDraft(p=>({...p,goal:resultSelection.filtres.objectif??p.goal,category:resultSelection.filtres.categorie||"",strategy:resultSelection.filtres.jeune?"jeune":"prouve"}))}>Reprendre ma sélection</button><button className="v7-secondary" onClick={()=>aller("offres")}>Débloquer le catalogue</button></div> : <>
               <p className="v7-source-note">{draft.category&&!resultSelection.cartes.some(c=>c.categorie===draft.category)?"Pas encore de SaaS dans ce secteur : voici ce que Bingoo sait construire de plus proche de ton objectif.":"Bingoo a regardé ton secteur d’abord, puis ce qu’il sait construire de plus proche de ton objectif."}</p>
               {status&&<p role="status" className="v1-status">{status}</p>}
-              <div className="v1-real-list">{resultSelection.cartes.map((c,i)=><CarteSaas key={c.domaine} c={c} onAction={ouvrirProjet} busy={busy} recommandee={i===0}/>)}</div>
+              <div className="v1-real-list">{resultSelection.cartes.map((c,i)=><CarteSaas key={c.domaine} c={c} onAction={ouvrirProjet} busy={busy} recommandee={i===0&&(!draft.category||c.categorie===draft.category)} raison={expliquerCarte(c,draft)}/>)}</div>
+              <MonIdee titre="Aucune ne me correspond : partir de ma propre idée" onClick={partirDeMonIdee}/>
               {resultSelection.cartes.length===0&&<p className="v1-status">Aucun SaaS disponible pour ces critères. <button className="v7-secondary" onClick={()=>aller("marche")}>Modifier mes critères</button> <button className="v7-secondary" onClick={()=>setRetry(x=>x+1)}>Réessayer</button></p>}
               {resultSelection.cartes.length===1&&<p className="v7-source-note">Un seul SaaS est disponible pour cet aperçu.</p>}
               {resultSelection.total!==null&&resultSelection.total>resultSelection.cartes.length&&<div className="v1-remaining">
@@ -593,10 +615,13 @@ export default function Bienvenue({ initialPage, initialDraft, onFinished }) {
     if(e)throw e;
     return workspace;
   }
+  // Une sauvegarde à la fois, dans l'ordre : une réponse ancienne n'écrase jamais une plus récente, ni le choix final
+  const file=useRef(Promise.resolve());
+  const progresser=draft=>{const p=file.current.catch(()=>null).then(()=>lock.current?false:enregistrer(draft,false).then(()=>true));file.current=p;return p;};
   async function finir(draft,destination="/explorer/bureau"){
     if(lock.current)return;
     lock.current=true;setError("");
-    try{await enregistrer(draft,true);await reload();nav(destination,{replace:true});onFinished?.(draft);}
+    try{await file.current.catch(()=>null);const{etape:_,...d}=draft;draft=d;await enregistrer(draft,true);await reload();nav(destination,{replace:true});onFinished?.(draft);}
     catch{lock.current=false;setError("Impossible d’enregistrer ton parcours. Réessaie.");}
   }
   async function choisirOffre(draft,key){
@@ -605,6 +630,7 @@ export default function Bienvenue({ initialPage, initialDraft, onFinished }) {
       await finir(draft);
       return "";
     }
+    await file.current.catch(()=>null);
     const workspace=await enregistrer(draft,false);
     // Les nouveaux quotas ne sont pas encore implémentés côté serveur : ne pas les vendre.
     if (!OFFRES_COMMERCIALES_PRETES) return "Ton choix est enregistré. Ces nouvelles offres ne sont pas encore ouvertes au paiement.";
@@ -622,7 +648,7 @@ export default function Bienvenue({ initialPage, initialDraft, onFinished }) {
     return "Ouverture du paiement…";
   }
   const paid=(planV1(ws) === "legacy" ? estPayant(ws) : ["pro","build"].includes(planV1(ws)));
-  return <><ParcoursV1 initial={initialDraft??ws?.profile?.onboarding_v1} initialPage={initialPage} workspaceId={workspaceId} paid={paid} onFinish={finir} onChoosePlan={choisirOffre}/>{error&&<div role="alert" className="fixed bottom-4 left-4 z-[70] rounded-xl bg-white p-4 text-red-700">{error}{!workspaceId&&<button className="ml-3 underline" onClick={()=>{setError("");setRetry(n=>n+1);}}>Réessayer</button>}</div>}</>;
+  return <><ParcoursV1 initial={initialDraft??ws?.profile?.onboarding_v1} initialPage={initialPage} workspaceId={workspaceId} paid={paid} onFinish={finir} onChoosePlan={choisirOffre} onProgres={ws?.onboarded||initialPage?null:progresser} onQuitter={ws?.onboarded||initialPage?null:()=>file.current.catch(()=>null).then(()=>supabase.auth.signOut())}/>{error&&<div role="alert" className="fixed bottom-4 left-4 z-[70] rounded-xl bg-white p-4 text-red-700">{error}{!workspaceId&&<button className="ml-3 underline" onClick={()=>{setError("");setRetry(n=>n+1);}}>Réessayer</button>}</div>}</>;
 }
 
 export function BureauApercuV1(){

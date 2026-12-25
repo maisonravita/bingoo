@@ -34,6 +34,7 @@ export { texteDocx, texteXlsx, lirePage, piecesValides } from "./${S}/mingoo-pj.
 export { TOOLS as MINGOO_TOOLS, system as mingooSystem } from "./${S}/assistant.ts";
 export { studioDecisions } from "./${S}/mingoo-studio-plan.ts";
 export { conceptionParRegles, dossierDepuisConception, FOURNI_PAR_BINGOO } from "./${S}/conception-v1.ts";
+export { metierVise } from "./${S}/cibles-metier.mjs";
 export { planPremiersClients, planGrowth } from "./${S}/premiers-clients-v1.ts";
 export { memoryTurn } from "./${S}/mingoo-chat-memory.ts";
 export { runToolsV1 } from "./${S}/mingoo-tools.ts";
@@ -161,6 +162,9 @@ await test("Premiers clients : canaux du SaaS d'origine d'abord, cases automatiq
   assert.equal(p.total, 11);
   assert.match(p.organique.titre, /3 vidéos par jour/);
   assert.ok(p.checklist.some((x) => x.id === "organique"));
+  const photo = T.planPremiersClients({ canaux_origine: ["LinkedIn", "SEO"], audience: "B2B", stripe: false, legal: false, coches: [], metier: T.metierVise("Photographes de mariage") });
+  assert.deepEqual(photo.canaux.map((c) => c.id), ["instagram", "communautes", "bouche"]); // pas LinkedIn pour des photographes de mariage
+  assert.match(photo.canaux[1].actions[0], /photographes/);
   const vide = T.planPremiersClients({ canaux_origine: [], audience: "B2C", stripe: false, legal: false, coches: [] });
   assert.deepEqual(vide.canaux.map((c) => c.id), ["pubs", "communautes", "lancement"]);
   assert.ok(vide.checklist.some((x) => x.id === "pubs_adapter"));
@@ -172,6 +176,8 @@ await test("growth : cibles, 3 messages et 4 semaines tirés du SaaS d'origine e
   assert.match(g.messages[0].texte, /coachs indépendants.*Avec Agendo : page publique de réservation, rappels par e-mail/); assert.match(g.messages[1].texte, /rappels SMS/); assert.match(g.messages[2].texte, /11 €/);
   assert.match(g.calendrier[0].actions.join(" "), /Référencement/);
   for (const m of g.messages) assert.ok(m.texte.length <= 220);
+  const seul = JSON.stringify(T.planGrowth({ nom: "Déclic", inspiration: null, clientele: "Photographes de mariage", qui_paie: "", fonctions: [], mieux: [], prix: 19, canaux: [], b2c: false, metier: T.metierVise("Photographes de mariage") }));
+  assert.ok(!/\s(de|à) les?\s|null|undefined/.test(seul), seul);
 });
 await test("Conception V1 : place de marché B2C, les professionnels paient et le dossier interdit de recoder le fourni", () => {
   const d = { projectName: "Velunieo", price: 39, inspiration: { nom: "Bali Villa Hub", domaine: "balivillahub.com", categorie: "Immobilier", fait: "Location longue durée de villas", pour_qui: "Expatriés" } };

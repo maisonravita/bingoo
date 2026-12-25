@@ -39,7 +39,8 @@ function fonctionsMetier(d) {
 export function dossierLancement(raw) {
   const d = normaliserBrouillon(raw);
   const insp = d.inspiration;
-  const clients = nombreClients(d.goal, d.price);
+  // Le curseur d'objectif n'existe pas dans ces deux parcours : on n'affiche pas un montant que le membre n'a pas choisi
+  const clients = ["tendances", "idee_personnelle"].includes(d.intent) ? null : nombreClients(d.goal, d.price);
   return {
     nom: d.projectName || "Mon futur business",
     inspiration: insp ? { nom: insp.nom, domaine: insp.domaine, montant: lirePreuve(insp)?.court ?? null } : null,
