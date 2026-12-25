@@ -10,7 +10,7 @@ export const commun = (a, b) => [...a].filter((x) => b.has(x)).length;
 export function accord(demo, dit, montre = "") {
   const v = racines(dit), m = racines(montre), g = racines(`${demo.geste} ${demo.confirme ?? ""}`), t = racines(demo.titre), e = racines(`${demo.apres} ${demo.sur ?? ""}`);
   const n = commun(g, v) * 5 + commun(g, m) * 2 + commun(t, v) * 2 + (t.size && commun(t, m) === t.size ? 3 : 0) + Math.min(3, commun(e, v));
-  if (!n) return 0; const client = /\b(ton|ta|votre) client\w*\b|\bil (lit|clique|touche|ouvre|accepte)|le client|client accepte/i.test(dit); return n + (demo.client ? (client ? 3 : -2) : 0) - (demo.onglet ? 1 : 0);
+  if (!n) return 0; const client = /\b(ton|ta|votre) client\w*\b|\bil (lit|clique|touche|ouvre|accepte)|le client|client accepte/i.test(dit); return n + (demo.client ? (client ? 3 : -2) : 0) - (demo.onglet ? 1 : 0) - (/^(nouve|ajout)/i.test(demo.geste) && !/nouve|ajout|cr[ée]/i.test(dit) ? 3 : 0);
 }
 /** Les démonstrations présentées à l'IA : celles qui prouvent quelque chose d'abord (un statut change, le client répond), une fenêtre qui s'ouvre ensuite. */
 export const rangerDemos = (demos) => { const force = (d) => (d.client ? 4 : 0) + (d.avant && !d.onglet ? 3 : 0) + (/envoy|accept|pay[ée]|valid|relanc|confirm|fait|termin/i.test(`${d.geste} ${d.apres}`) ? 3 : 0) - (/refus/i.test(d.geste) ? 6 : 0) - (/^(nouve|ajout)/i.test(d.geste) ? 1 : 0); return [...(demos ?? [])].filter((d) => d?.geste && d?.ecran).sort((a, b) => force(b) - force(a)).slice(0, 10); };

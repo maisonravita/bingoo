@@ -38,7 +38,7 @@ console.log(`${videos.length} vidéo(s) à monter`);
 if (!videos.length) process.exit(0);
 
 
-const nav = process.env.CHROME ? await navigateurLocal() : await (await import("playwright")).chromium.launch(), appHtml = await chargerCoque();
+const nav = process.env.CHROME ? await navigateurLocal() : await (await import("playwright")).chromium.launch({ args: ["--lang=fr-FR"], env: { ...process.env, LANG: "fr_FR.UTF-8", LANGUAGE: "fr" } }), appHtml = await chargerCoque();
 const PY = process.env.PYTHON || "python3", IPS = 30, sh = (c, a) => spawnSync(c, a, { encoding: "utf8", maxBuffer: 1 << 26 });
 
 /** L'heure de chaque mot : transcription locale gratuite (faster-whisper) ; à défaut, estimée d'après les silences. */
