@@ -2,7 +2,7 @@
 // Chaque vente apporte de quoi payer sa propre livraison ; ce qui limite, ce sont le plafond global autorisé, les comptes fournisseurs et le délai promis, jamais un nombre de clients.
 /** Une première vente nette de frais Stripe (29,99 € moins 1,5 % et 0,25 €). Sert avant l'encaissement ; ensuite, seul l'argent réellement reçu compte. */
 export const NET_VENTE = 29.29;
-export const JOURS_LIVRAISON = 2, MINUTES_PROJET = 15, MINUTES_BASE = 60, MINUTES_ROBOT = 5, ROBOTS = 8, COUT_MAX_CLIENT = 6, MO_CLIENT = 30, SIMULTANEES_MIN = 2, SIMULTANEES_MAX = 6;
+export const JOURS_LIVRAISON = 2, MINUTES_PROJET = 15, MINUTES_BASE = 60, MINUTES_ROBOT = 5, ROBOTS = 8, COUT_MAX_CLIENT = 6, MO_CLIENT = 60, SIMULTANEES_MIN = 2, SIMULTANEES_MAX = 6;
 
 /** Combien de constructions avancent ensemble : 2 au calme, une de plus tous les 3 projets en attente. Dès que l'IA a refusé récemment, on revient à une seule. */
 export const simultaneesPour = ({ total = 0, panneRecente = false, max = SIMULTANEES_MAX }) => Math.max(1, Math.min(max, panneRecente ? 1 : SIMULTANEES_MIN + Math.floor(Math.max(0, total - SIMULTANEES_MIN) / 3)));
