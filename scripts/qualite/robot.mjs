@@ -424,7 +424,7 @@ export async function jouerParcours({ spec, navigateur, appHtml, contrat = null,
   /** Page de vente, pages publiques et chaque écran à une taille : débordement, texte écrasé, contrastes et noms accessibles (axe-core), capture. Kelvo passait 25 parcours sur 25 avec un bandeau écrasé qui remplissait le téléphone. */
   async function regarder(vue, taille) {
     const defauts = [], voirIci = async (q, id, titre) => {
-      await attendre(500); const d = await q.evaluate(() => {
+      await attendre(500); await filmer(q); const d = await q.evaluate(() => {
         const W = innerWidth, vu = (e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 1 && r.height > 1 && s.visibility !== "hidden"; }, l = document.documentElement.scrollWidth;
         const e = [...document.querySelectorAll("p,span,h1,h2,h3,li,td")].find((x) => { if (!vu(x) || x.childElementCount || x.textContent.trim().length < 25 || x.closest("[inert]")) return false; const r = x.getBoundingClientRect(); return r.width < 70 && r.height > 160; });
         return { debord: l > W + 4 ? l : 0, ecrase: e ? e.textContent.replace(/\s+/g, " ").trim().slice(0, 40) : null, brut: /(?<![=/\w-])[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-|\[object Object\]|\bundefined\b|\bNaN\b|Invalid Date/.exec(document.body.innerText)?.[0] ?? null }; });
