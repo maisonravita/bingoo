@@ -28,7 +28,7 @@ export default function ChoixPresentateur({ workspaceId, choix, onChoix, onSuite
   return <>
     <button type="button" className="t-auto" aria-pressed={!choix} onClick={() => onChoix(null)}>
       <span className="t-icone t-teinte-0"><Sparkles size={22} /></span>
-      <span><strong>Laisser Bingoo choisir</strong><small>Un présentateur adapté, avec une voix française.</small></span>
+      <span><strong>Laisser Bingoo choisir</strong><small>Le présentateur habituel de Bingoo, avec une voix française.</small></span>
       {!choix && <Check className="t-coche" size={18} />}
     </button>
     {liste === null ? <div className="t-visages" aria-label="Chargement des présentateurs">{Array.from({ length: 8 }, (_, i) => <span key={i} className="t-visage t-visage-attente" />)}</div>

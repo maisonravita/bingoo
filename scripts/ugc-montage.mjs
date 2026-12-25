@@ -30,8 +30,8 @@ const LOCAL = process.env.LOCAL;
 const videos = LOCAL ? JSON.parse(fs.readFileSync(LOCAL)) : await q(`select v.id, v.workspace_id, v.video_url, v.script->'plans' as plans, v.script->>'texte_complet' as texte, a.spec, a.slug
   from ugc_videos v
   join lateral (select spec, slug from saas_apps where workspace_id = v.workspace_id and id::text = v.script->>'projet_app_id' and statut = 'pret' and spec ? 'ecrans' limit 1) a on true
-  where v.statut = 'pret' and v.video_url is not null and v.montage_url is null
-  ${VIDEO ? `and v.id = ${lit(VIDEO)}` : "and v.montage_erreur is null"}
+  where v.statut = 'pret' and v.video_url is not null
+  ${VIDEO ? `and v.id = ${lit(VIDEO)}` : "and v.montage_url is null and v.montage_erreur is null"}
   order by v.maj desc limit ${MAX}`);
 console.log(`${videos.length} vidéo(s) à monter`);
 if (!videos.length) process.exit(0);
@@ -79,10 +79,11 @@ for (const v of videos) {
     const fin = await dessiner("fin", bandeauFin(v.spec));
     await p.close(); await dessin.close();
 
+    // Présentateur plein cadre : cadré à la poitrine, comme une vidéo filmée au téléphone. Son décor (salon, chalet) n'a rien à voir avec le métier du membre.
     // 3. Montage 9:16 : écran du SaaS en grand et présentateur en médaillon pendant les plans d'écran ; présentateur plein cadre sinon ; sous-titres du début à la fin
     const ids = Object.keys(images), calques = [...ids.map((id) => images[id]), ...lignes.map((x) => x.image), fin], quand = (a, b) => `between(t,${a},${b})`, montre = segs.map((s) => quand(s.debut, s.fin)).join("+");
     const entrees = ["-i", brut, ...calques.flatMap((f) => ["-loop", "1", "-t", String(Math.ceil(duree) + 1), "-i", f])];
-    let g = `[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30,split=2[base][av];[av]crop=760:760:160:150,scale=300:300,format=rgba,geq=lum='p(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='if(lte(hypot(X-150,Y-150),148),255,0)'[rond];[base]null[c0];`, n = 0;
+    let g = `[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30,split=2[base][av];[av]crop=760:760:160:150,scale=300:300,format=rgba,geq=lum='p(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='if(lte(hypot(X-150,Y-150),148),255,0)'[rond];[base]crop=720:1280:180:100,scale=1080:1920:flags=lanczos,unsharp=5:5:0.5[c0];`, n = 0;
     segs.forEach((s) => { g += `[c${n}][${ids.indexOf(s.ecran) + 1}:v]overlay=0:0:enable='${quand(s.debut, s.fin)}'[c${n + 1}];`; n++; });
     g += `[c${n}][rond]overlay=700:1195:enable='${montre}'[c${n + 1}];`; n++;
     lignes.forEach((x, i) => { g += `[c${n}][${ids.length + 1 + i}:v]overlay=0:0:enable='${quand(x.debut, x.fin)}'[c${n + 1}];`; n++; });
