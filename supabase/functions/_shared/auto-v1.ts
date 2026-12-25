@@ -132,6 +132,7 @@ async function etapeAuto(ws: Workspace): Promise<string> {
     await alerteJean("Bingoo! : vidéo de lancement non écrite", `Espace ${ws.id} : le script n° ${faites.length + 1} a échoué ${ESSAIS_SCRIPT} fois. Le SaaS est livré ; le membre peut relancer la vidéo depuis Studio UGC.`);
     return "fini";
   }
+  if (!faites.length) { const { preparerPresentateur } = await import("./studio-ugc.ts"); if (await preparerPresentateur(ws, app).catch((e) => { console.warn("présentateur :", (e as Error)?.message); return false; })) { if (auto.etat !== "videos") await noter(ws, { etat: "videos" }); return "videos"; } }
   await noter(ws, { etat: "videos", scripts: { n: faites.length, essais: essais + 1 } });
   try {
     // La deuxième vidéo garde le présentateur de la première, même si le membre a ouvert un autre projet entre-temps

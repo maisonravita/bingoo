@@ -125,17 +125,45 @@ Rends un objet JSON :
   if (!script?.texte_complet || !Array.isArray(script?.plans)) throw new HttpError(502, "Le script n'a pas pu être écrit. Réessaie.");
   // Le présentateur du projet est figé avec la vidéo : un nouvel essai, même des jours plus tard, reprend le même
   const { lirePresentateurServeur, presentateurProjet, tenueMetier } = await import("./presentateur.mjs"), metier = metierVise(c.clientele, d.idea, c.concept, d.inspiration?.pour_qui);
-  let tenues = null; try { tenues = JSON.parse(await secret("ugc_tenues")); } catch { /* pas encore créées */ }
   const { data: dossier } = app?.id ? await admin.from("dossiers_projet").select("reference, brouillon").eq("workspace_id", ws.id).eq("app_id", app.id).order("maj", { ascending: false }).limit(1).maybeSingle() : { data: null };
   const { data: frais } = await admin.from("workspaces").select("profile").eq("id", ws.id).maybeSingle();
   const presentateur = b.presentateur?.id?.startsWith?.("tenue:") ? b.presentateur : "presentateur" in b ? lirePresentateurServeur(b.presentateur) : presentateurProjet((frais as any)?.profile ?? ws.profile, dossier as any)
     // Le membre a laissé Bingoo choisir : quelqu'un du métier, dans sa tenue et son décor, le même dans ses trois vidéos
-    ?? tenueMetier(tenues, metier) ?? presentateurPour((await listerAvatars().catch(() => ({ avatars: [] }))).avatars, metier);
+    ?? (metier ? tenueMetier(await secret(`ugc_tenue_${metier.id}`), metier) : null) ?? presentateurPour((await listerAvatars().catch(() => ({ avatars: [] }))).avatars, metier);
   const { tenirDuree } = await import("./duree-ugc.mjs");
   const scriptLie = { ...tenirDuree(script), projet_app_id: construit ? app.id : null, presentateur };
   const { data, error } = await (refaire ? admin.from("ugc_videos").update({ script: { ...scriptLie, presentateur: refaire.presentateur ?? presentateur }, statut: "script", video_url: null, montage_url: null, montage_erreur: null, controle: null, erreur: null, fournisseur_id: null, maj: new Date().toISOString() }).eq("id", refaire.id).eq("workspace_id", ws.id) : admin.from("ugc_videos").insert({ workspace_id: ws.id, script: scriptLie })).select("id, statut, script, cree").single();
   if (error) throw new HttpError(500, error.message);
   return { video: data };
+}
+
+/** Avant la première vidéo d'un SaaS : le présentateur de son métier est créé s'il manque (environ 1 $, une seule fois pour tous les membres), puis réutilisé.
+ *  Rend true tant que sa création est en cours. Tout refus ou solde trop juste laisse le présentateur de la bibliothèque : une vidéo n'attend jamais pour une tenue.
+ *  Interrupteur : app_secrets « ugc_tenues_auto » = 1 (coupé par défaut). */
+export async function preparerPresentateur(ws: any, app: any): Promise<boolean> {
+  const { presentateurProjet, promptTenue, TENUES } = await import("./presentateur.mjs"), d = ws.profile?.onboarding_v1 ?? {}, c = d.conception ?? {}, metier = metierVise(c.clientele, d.idea, c.concept, d.inspiration?.pour_qui);
+  if (!metier || !promptTenue(metier.id)) return false;
+  const { data: dossier } = await admin.from("dossiers_projet").select("reference, brouillon").eq("workspace_id", ws.id).eq("app_id", app.id).order("maj", { ascending: false }).limit(1).maybeSingle();
+  if (presentateurProjet(ws.profile, dossier as any)) return false; // le membre a choisi le sien
+  const name = `ugc_tenue_${metier.id}`, cle = await secret("heygen_api_key"), h = { "X-Api-Key": cle, "content-type": "application/json" }, ecrire = (v: unknown) => admin.from("app_secrets").update({ value: JSON.stringify(v) }).eq("name", name);
+  const deja = await secret(name);
+  if (deja) {
+    let t: any = null; try { t = JSON.parse(deja); } catch { return false; } if (t?.etat !== "en_cours") return false;
+    const age = Date.now() - Date.parse(t.at), l = t.id ? await fetch(`https://api.heygen.com/v3/avatars/looks/${t.id}`, { headers: h }).then((x) => x.json()).catch(() => null) : null, st = l?.data?.status;
+    if (st === "completed") { await ecrire({ ...t, etat: "pret" }); return false; }
+    if (st === "failed" || age > 15 * 60e3) { await ecrire({ ...t, etat: "echec" }); return false; }
+    return true;
+  }
+  if (!cle || (await secret("ugc_tenues_auto")) !== "1") return false;
+  const { VIDEOS_CLIENT_USD } = await import("./acces-build.mjs"), solde = await soldeAvatar(); if (solde == null || solde < VIDEOS_CLIENT_USD + 1) return false; // les vidéos du membre passent avant
+  { const { gardeDepense } = await import("./core.ts"); await gardeDepense(true); }
+  // La ligne est prise avant de payer : deux membres du même métier au même instant n'en créent qu'un
+  const { error } = await admin.from("app_secrets").insert({ name, value: JSON.stringify({ etat: "en_cours", at: new Date().toISOString() }) }); if (error) return true;
+  const r = await fetch("https://api.heygen.com/v3/avatars", { method: "POST", headers: { ...h, "Idempotency-Key": `bingoo-tenue-${metier.id}` }, body: JSON.stringify({ type: "prompt", name: `Bingoo ${TENUES[metier.id][0]} (${metier.id})`, prompt: promptTenue(metier.id), aspect_ratio: "9:16" }) }).catch(() => null), j = await r?.json().catch(() => null);
+  const id = j?.data?.avatar_item?.id ?? j?.data?.look_id ?? j?.data?.id; if (!r?.ok || !id) { console.warn("présentateur refusé :", r?.status, JSON.stringify(j).slice(0, 200)); await ecrire({ etat: "echec", at: new Date().toISOString() }); return false; }
+  await ecrire({ etat: "en_cours", id, at: new Date().toISOString() });
+  await admin.from("ai_usage").insert({ workspace_id: ws.id, feature: "studio/presentateur", model: "heygen", input_tokens: 0, output_tokens: 0, searches: 0, cost_eur: 0.94 }).then(() => null, () => null);
+  return true;
 }
 
 // Rendu par avatar (HeyGen) : vidéo verticale, voix française

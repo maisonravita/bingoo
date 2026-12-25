@@ -1,6 +1,6 @@
-// Planches des tenues disponibles chez HeyGen (lecture seule, gratuit) : sert à choisir à l'œil la tenue et le décor de chaque métier (presentateur.mjs → TENUES).
-import fs from "node:fs"; import { execFileSync } from "node:child_process"; import { TENUES, promptTenue } from "../supabase/functions/_shared/presentateur.mjs";
-const TOK = process.env.SUPABASE_ACCESS_TOKEN, REF = "fbsjbnnmzazylmquzryo", G = JSON.parse(process.env.GROUPES || "{}"), CREER = (process.env.CREER || "").split(",").map((x) => x.trim()).filter(Boolean);
+// Planches des tenues disponibles chez HeyGen (lecture seule, gratuit) : sert à choisir à l'œil la tenue et le décor de chaque métier .
+import fs from "node:fs"; import { execFileSync } from "node:child_process";
+const TOK = process.env.SUPABASE_ACCESS_TOKEN, REF = "fbsjbnnmzazylmquzryo", G = JSON.parse(process.env.GROUPES);
 const q = async (sql) => (await fetch(`https://api.supabase.com/v1/projects/${REF}/database/query`, { method: "POST", headers: { Authorization: `Bearer ${TOK}`, "Content-Type": "application/json" }, body: JSON.stringify({ query: sql }) })).json();
 const cle = (await q("select value from app_secrets where name = 'heygen_api_key'"))[0].value, service = (await (await fetch(`https://api.supabase.com/v1/projects/${REF}/api-keys?reveal=true`, { headers: { Authorization: `Bearer ${TOK}` } })).json()).find((x) => x.name === "service_role").api_key;
 for (const [nom, id] of Object.entries(G)) {
@@ -9,17 +9,4 @@ for (const [nom, id] of Object.entries(G)) {
   for (const x of P) { const r = await fetch(x.preview_image_url).catch(() => null); if (!r?.ok) continue; fs.writeFileSync(`${d}/b`, Buffer.from(await r.arrayBuffer())); try { execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", `${d}/b`, "-vf", `scale=170:300:force_original_aspect_ratio=increase,crop=170:300,drawtext=text='${n}':x=6:y=6:fontsize=30:fontcolor=yellow:box=1:boxcolor=black`, `${d}/${String(n).padStart(3, "0")}.jpg`]); ids.push(x.id); n++; } catch { /* image illisible */ } }
   if (!n) { console.log(nom, "aucune tenue en portrait", L.length); continue; } execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", `${d}/%03d.jpg`, "-vf", `tile=12x${Math.ceil(n / 12)}`, "-frames:v", "1", `${d}/planche.jpg`]);
   await fetch(`https://${REF}.supabase.co/storage/v1/object/apps/essais/tenues/${nom}.jpg`, { method: "POST", headers: { Authorization: `Bearer ${service}`, "content-type": "image/jpeg", "x-upsert": "true" }, body: fs.readFileSync(`${d}/planche.jpg`) }); console.log(nom, L.length, "looks,", n, "en portrait\n" + ids.map((x, i) => `${i}:${x}`).join(" "));
-}
-// CREER=batiment,beaute : crée le présentateur de ces métiers (PAYANT, environ 1 $ chacun, une seule fois). Un métier déjà créé n'est jamais repayé.
-if (CREER.length) {
-  const h = { "X-Api-Key": cle, "content-type": "application/json" }, lire = async () => { try { return JSON.parse((await q("select value from app_secrets where name = 'ugc_tenues'"))[0]?.value ?? "{}"); } catch { return {}; } }, lit = (x) => "'" + String(x).replace(/'/g, "''") + "'";
-  for (const m of CREER) {
-    const T = await lire(); if (!TENUES[m]) { console.log(m, ": métier inconnu"); continue; } if (T[m]?.id) { console.log(m, ": déjà créé"); continue; }
-    const r = await fetch("https://api.heygen.com/v3/avatars", { method: "POST", headers: { ...h, "Idempotency-Key": `bingoo-tenue-${m}-1` }, body: JSON.stringify({ type: "prompt", name: `Bingoo ${TENUES[m][0]} (${m})`, prompt: promptTenue(m), aspect_ratio: "9:16" }) }), j = await r.json().catch(() => ({}));
-    const id = j?.data?.avatar_item?.id ?? j?.data?.look_id ?? j?.data?.look?.id ?? j?.data?.id; if (!r.ok || !id) { console.log(m, ": refusé", r.status, JSON.stringify(j).slice(0, 400)); break; } // un refus arrête tout : on ne paie pas à l'aveugle
-    let l = null; for (let k = 0; k < 40; k++) { await new Promise((x) => setTimeout(x, 10000)); l = (await (await fetch(`https://api.heygen.com/v3/avatars/looks/${id}`, { headers: h })).json())?.data; if (l && l.status !== "processing" && l.status !== "pending") break; }
-    console.log(m, ":", l?.status, id, "moteurs", JSON.stringify(l?.supported_api_engines), JSON.stringify(j).slice(0, 300)); if (l?.status !== "completed") break;
-    const img = l.preview_image_url && await fetch(l.preview_image_url); if (img?.ok) await fetch(`https://${REF}.supabase.co/storage/v1/object/apps/ugc/tenues/${m}.jpg`, { method: "POST", headers: { Authorization: `Bearer ${service}`, "content-type": img.headers.get("content-type") ?? "image/webp", "x-upsert": "true" }, body: Buffer.from(await img.arrayBuffer()) });
-    await q(`insert into app_secrets (name, value) values ('ugc_tenues', ${lit(JSON.stringify({ ...await lire(), [m]: { id, nom: TENUES[m][0], genre: TENUES[m][1] } }))}) on conflict (name) do update set value = excluded.value`);
-  }
 }

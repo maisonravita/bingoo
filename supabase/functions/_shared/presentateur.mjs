@@ -14,8 +14,8 @@ export const lirePresentateurServeur = lire;
 const VOIX = { male: ["Loïc", "Gaston", "Tanguy", "Benoit"], female: ["Chantal - Warm", "Alexia", "Solange", "Pascale"] };
 export const voixPour = (liste, genre) => { const L = (liste ?? []).filter((x) => !genre || x.gender === genre); for (const n of VOIX[genre] ?? [...VOIX.female, ...VOIX.male]) { const v = L.find((x) => String(x.name ?? "").startsWith(n)); if (v) return v; } return L[0] ?? (liste ?? [])[0] ?? null; };
 
-// Un présentateur par métier, tenue et décor compris : créés une seule fois chez HeyGen (scripts/ugc-tenues.mjs), partagés par tous les SaaS du métier.
-// Rangés dans app_secrets « ugc_tenues » : { batiment: { id, nom, genre } }. Un métier absent garde le présentateur de la bibliothèque.
+// Un présentateur par métier, tenue et décor compris : créé chez HeyGen au premier membre qui en a besoin, puis réutilisé pour tous les SaaS du métier.
+// Rangé dans app_secrets « ugc_tenue_<métier> » (studio-ugc.ts → preparerPresentateur). Tant qu'il n'existe pas : le présentateur de la bibliothèque.
 const SCENE = "Photorealistic vertical portrait, eye-level, waist-up, facing the camera with a natural friendly expression, mouth closed, hands free and relaxed, soft daylight, real skin texture, shot on a phone, uncluttered background slightly out of focus, no text, no logo, no brand.";
 export const TENUES = {
   batiment: ["Marc", "homme", "French craftsman in his forties, short beard, sturdy charcoal work jacket over a grey t-shirt, standing in a house under renovation with a fireplace, a ladder and tools behind him"],
@@ -35,5 +35,5 @@ export const TENUES = {
   commerce: ["Manon", "femme", "French shop owner in her thirties, denim apron, standing in a small independent shop with wooden shelves and the counter behind her"],
 };
 export const promptTenue = (metier) => TENUES[metier] ? `${TENUES[metier][2]}. ${SCENE}` : null;
-/** Le présentateur en tenue du métier visé, s'il a été créé ; sinon null. */
-export const tenueMetier = (liste, metier) => { const t = liste?.[metier?.id]; return t && /^[\w-]{16,64}$/.test(t.id ?? "") ? { id: `tenue:${t.id}`, nom: String(t.nom ?? TENUES[metier.id]?.[0] ?? "").slice(0, 40), genre: t.genre } : null; };
+/** Lit la ligne d'un métier : le présentateur prêt à l'emploi, sinon null. */
+export const tenueMetier = (valeur, metier) => { let t = null; try { t = JSON.parse(valeur || "null"); } catch { return null; } return t?.etat === "pret" && /^[\w-]{16,64}$/.test(t.id ?? "") ? { id: `tenue:${t.id}`, nom: TENUES[metier?.id]?.[0] ?? "", genre: TENUES[metier?.id]?.[1] } : null; };
