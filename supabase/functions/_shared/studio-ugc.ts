@@ -9,11 +9,13 @@ import { HttpError } from "./http.ts";
 
 const debutMois = () => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString(); };
 
+/** Vidéos accordées à un seul espace pour un seul mois (app_secrets « ugc_bonus » : « espace:nombre:2026-12 »). Vide pour tous les autres. */
+export const bonusUgc = (regle: string, wsId: string, mois = debutMois().slice(0, 7)) => { const [e, n, m] = regle.split(":"); return e === wsId && m === mois ? Math.min(3, Math.max(0, Number(n) || 0)) : 0; };
 /** 3 vidéos par mois (Jean, 24 déc. 2026) ; les abonnés d'avant l'ouverture (app_secrets « ugc_anciens ») et l'ancienne offre Build gardent leurs 4. */
 async function plafondUgc(wsId: string) {
   const [{ data: w, error }, { data: a, error: e2 }] = await Promise.all([admin.from("workspaces").select("plan").eq("id", wsId).maybeSingle(), admin.from("app_secrets").select("value").eq("name", "ugc_anciens").maybeSingle()]);
   if (error || e2) throw new HttpError(503, "Studio indisponible un instant, réessaie.");
-  return w?.plan === "bingoo_build" || String(a?.value ?? "").includes(wsId) ? 4 : 3;
+  return (w?.plan === "bingoo_build" || String(a?.value ?? "").includes(wsId) ? 4 : 3) + bonusUgc(await secret("ugc_bonus"), wsId);
 }
 async function secret(nom: string) {
   const { data } = await admin.from("app_secrets").select("value").eq("name", nom).maybeSingle();
