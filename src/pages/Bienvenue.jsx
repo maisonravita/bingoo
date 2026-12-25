@@ -30,6 +30,7 @@ import { constructionOuverte } from "../lib/construireV1.js";
 import ChoixPresentateur from "../components/ChoixPresentateur";
 import { ICONES_REPONSES, iconeSecteur, modeleProche, nomPays } from "../lib/tunnel.js";
 import CompanyLogo from "../components/CompanyLogo";
+import { propositions, BRIQUES } from "../lib/adaptations.js";
 import { horsPerimetre } from "../../supabase/functions/_shared/cibles-metier.mjs";
 import "./Bienvenue.css";
 import "./Tunnel.css";
@@ -88,6 +89,21 @@ function CarteSaas({ c, onAction, busy, action="Créer le mien", recommandee=fal
       {raison?.ecart&&<p className="t-saas-ecart">{raison.ecart}</p>}
       <RevenuSaas c={c}/>
       <div className="t-saas-pied"><span>{[c.categorie,nomPays(c.pays)].filter(Boolean).join(", ")}</span><button className="v7-primary" disabled={busy!==null} onClick={()=>onAction(c)}>{busy===c.domaine?"Préparation…":action} <ArrowRight size={17}/></button></div>
+    </div>
+  </article>;
+}
+// Une version que Bingoo règle pour le secteur choisi, avec ses briques certifiées. Le modèle affiché est un vrai SaaS du catalogue qui répond au même besoin.
+function CarteAdaptee({ x, secteur, workspaceId, onAction, recommandee }) {
+  const [modele, setModele] = useState(null);
+  useEffect(() => { let actif = true; fn("v/onboarding-decouverte", { workspace_id: workspaceId, mode: "idee", idee: x.idee }).then((r) => { if (actif) setModele(lireCartesDecouverte(r, "idee_personnelle")[0] ?? null); }, () => {}); return () => { actif = false; }; }, [x.idee, workspaceId]);
+  return <article className={"t-saas t-adaptee"+(recommandee?" t-saas-reco":"")}>
+    <div className="t-briques"><p>Ce que ton SaaS contiendrait</p><ul>{x.briques.map((b)=><li key={b}><Check size={17}/> {BRIQUES[b]}</li>)}</ul></div>
+    <div className="t-saas-corps">
+      <p className="t-reco">{recommandee?"Recommandé par Bingoo dans ton secteur : ":"Dans ton secteur : "}{secteur}</p>
+      <h2 className="t-adaptee-titre">{x.titre}</h2>
+      <p className="t-saas-fait">{x.idee}</p>
+      {modele&&<div className="t-modele"><p>Même besoin, déjà vendu par <a href={"https://"+modele.domaine} target="_blank" rel="noopener noreferrer">{modele.nom} ↗</a>{modele.pour_qui?` (${modele.pour_qui.charAt(0).toLowerCase()+modele.pour_qui.slice(1)})`:""}</p><RevenuSaas c={modele}/></div>}
+      <div className="t-saas-pied"><span>Modifiable avant de continuer</span><button className="v7-primary" onClick={()=>onAction(x)}>Partir de cette version <ArrowRight size={17}/></button></div>
     </div>
   </article>;
 }
@@ -309,7 +325,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
     const t = setTimeout(() => { onProgres({ ...draft, etape: page }).then((ok) => setGarde(ok ? "Progression enregistrée" : ""), () => setGarde("Progression non enregistrée : vérifie ta connexion")); }, 500);
     return () => clearTimeout(t);
   }, [draft, page, workspaceId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const partirDeMonIdee = () => { setDraft((p) => normaliserBrouillon({ ...p, intent: "idee_personnelle", inspiration: null, projectName: "", miniAnalyse: null, clientele: "" })); aller("idee"); };
+  const partirDeMonIdee = (x) => { setDraft((p) => normaliserBrouillon({ ...p, ...(x?.idee ? { idea: x.idee } : {}), intent: "idee_personnelle", inspiration: null, projectName: "", miniAnalyse: null, clientele: "" })); aller("idee"); };
   useEffect(() => () => { audio.current?.close().catch(() => {}); }, []);
   const aller = next => { ring(); setStatus(""); if(next==="tendances")setDecouverte({key:"",cartes:null,error:false}); setPage(next); };
   // La réponse se colore avant le changement d'écran : le membre voit ce qu'il vient de choisir.
@@ -430,6 +446,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
 
   const correspond=!!resultSelection && resultSelection.filtres.categorie===(draft.category||null) && resultSelection.filtres.jeune===(draft.strategy==="jeune") && resultSelection.filtres.objectif===draft.goal;
   const total = creation&&page==="opportunites" ? (correspond?resultSelection.total:currentPreview?.data?.total??null) : currentPreview?.data?.total ?? null;
+  const choix = propositions(draft.category, resultSelection?.cartes ?? []);
   const options = categories.length ? categories : SECTEURS_DEFAUT;
   const choose = async key => {
     if (choosing.current) return;
@@ -524,12 +541,12 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
           {creation ? <>
             {currentSelection?.error ? <p role="status" className="v1-status">La sélection est indisponible. <button className="v7-secondary" onClick={()=>setRetry(x=>x+1)}>Réessayer</button></p> : <>
               {!correspond ? <div className="v1-status"><strong>Tu as déjà validé une sélection pour ton projet.</strong><p>Retrouve les deux entreprises de ta sélection à {format(resultSelection.filtres.objectif??draft.goal)} € par mois, ou débloque le catalogue.</p><button className="v7-secondary" onClick={()=>setDraft(p=>({...p,goal:resultSelection.filtres.objectif??p.goal,category:resultSelection.filtres.categorie||"",strategy:resultSelection.filtres.jeune?"jeune":"prouve"}))}>Reprendre ma sélection</button><button className="v7-secondary" onClick={()=>aller("offres")}>Débloquer le catalogue</button></div> : <>
-              <p className="v7-source-note">{draft.category&&!resultSelection.cartes.some(c=>c.categorie===draft.category)?"Pas encore de SaaS dans ce secteur : voici ce que Bingoo sait construire de plus proche de ton objectif.":"Bingoo a regardé ton secteur d’abord, puis ce qu’il sait construire de plus proche de ton objectif."}</p>
+              <p className="v7-source-note">{choix.adaptees.length?(choix.cartes.length?"Les entreprises de ton secteur d’abord, puis les versions que Bingoo sait construire pour lui.":"Aucune entreprise du catalogue ne correspond à la fois à ton secteur et à ce que Bingoo sait livrer. Il adapte donc ses briques à ton secteur, à partir de besoins qui se vendent déjà."):"Bingoo a regardé ton secteur d’abord, puis ce qu’il sait construire de plus proche de ton objectif."}</p>
               {status&&<p role="status" className="v1-status">{status}</p>}
-              <div className="v1-real-list">{resultSelection.cartes.map((c,i)=><CarteSaas key={c.domaine} c={c} onAction={ouvrirProjet} busy={busy} recommandee={i===0&&(!draft.category||c.categorie===draft.category)} raison={expliquerCarte(c,draft)}/>)}</div>
+              <div className="v1-real-list">{choix.cartes.map((c,i)=><CarteSaas key={c.domaine} c={c} onAction={ouvrirProjet} busy={busy} recommandee={i===0&&(!draft.category||c.categorie===draft.category)} raison={expliquerCarte(c,draft)}/>)}{choix.adaptees.map((x,i)=><CarteAdaptee key={x.titre} x={x} secteur={draft.category} workspaceId={workspaceId} onAction={partirDeMonIdee} recommandee={i===0&&!choix.cartes.length}/>)}</div>
               <MonIdee titre="Aucune ne me correspond : partir de ma propre idée" onClick={partirDeMonIdee}/>
-              {resultSelection.cartes.length===0&&<p className="v1-status">Aucun SaaS disponible pour ces critères. <button className="v7-secondary" onClick={()=>aller("marche")}>Modifier mes critères</button> <button className="v7-secondary" onClick={()=>setRetry(x=>x+1)}>Réessayer</button></p>}
-              {resultSelection.cartes.length===1&&<p className="v7-source-note">Un seul SaaS est disponible pour cet aperçu.</p>}
+              {choix.cartes.length+choix.adaptees.length===0&&<p className="v1-status">Aucun SaaS disponible pour ces critères. <button className="v7-secondary" onClick={()=>aller("marche")}>Modifier mes critères</button> <button className="v7-secondary" onClick={()=>setRetry(x=>x+1)}>Réessayer</button></p>}
+              {resultSelection.cartes.length===1&&!choix.adaptees.length&&<p className="v7-source-note">Un seul SaaS est disponible pour cet aperçu.</p>}
               {resultSelection.total!==null&&resultSelection.total>resultSelection.cartes.length&&<div className="v1-remaining">
                 <Verrou label={(n=>format(n)+(n>1?" autres pistes à débloquer":" autre piste à débloquer"))(resultSelection.total-resultSelection.cartes.length)} detail="Fiches, rapports détaillés et publicités réservés aux abonnés"/>
                 <button className="v7-secondary" disabled={busy!==null} onClick={()=>aller("offres")}>Débloquer la sélection <ArrowRight size={17}/></button>
