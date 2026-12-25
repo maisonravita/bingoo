@@ -3,7 +3,7 @@
 // @ts-ignore module JS partagé
 // @ts-ignore module JS partagé (testé dans tests/conversion.mjs)
 import { entonnoir } from "./conversion.mjs";
-import { finPeriode } from "./stripe-evenements.mjs";
+import { changeDeMonde, cleDeTest, finPeriode, ranger } from "./stripe-evenements.mjs";
 import { garderApparence, revenirApparence, resumeApparences } from "./apparence.ts";
 import { admin, ask, askJson } from "./core.ts";
 import { HttpError } from "./http.ts";
@@ -24,8 +24,16 @@ export async function appPaiement(appId: string, b: any) {
       const r = await fetch("https://api.stripe.com/v1/account", { headers: { authorization: `Bearer ${cle}` } });
       const acc = await r.json().catch(() => ({}));
       if (!r.ok) throw new HttpError(400, `Stripe refuse cette clé : ${acc?.error?.message ?? r.status}`);
+      const branche = { id: acc?.id ?? null, test: cleDeTest(cle) }; // gardé même si la clé est retirée : la suivante est comparée à celle-ci
+      if (changeDeMonde(pay.branche, branche)) {
+        const { count, error } = await admin.from("saas_app_users").select("id", { count: "exact", head: true }).eq("app_id", appId).not("stripe_customer", "is", null).in("abonnement->>statut", ["active", "trialing", "past_due"]); if (error) throw error;
+        if (count) throw new HttpError(409, `${count} client${count > 1 ? "s paient" : " paie"} déjà ton SaaS avec le compte Stripe branché : en changer couperait leur accès. Garde ce compte.`);
+        // Abonnements fictifs et clients d'un autre compte : oubliés, sinon le vrai paiement échoue et l'accès d'essai reste ouvert
+        const { error: e1 } = await admin.from("saas_app_users").update({ abonnement: null }).eq("app_id", appId).like("abonnement->>statut", "test_%"); if (e1) throw e1;
+        const { error: e2 } = await admin.from("saas_app_users").update({ stripe_customer: null, verifie_at: null }).eq("app_id", appId).not("stripe_customer", "is", null); if (e2) throw e2;
+      }
       await admin.from("saas_app_secrets").upsert({ app_id: appId, stripe_key: cle, maj: new Date().toISOString() });
-      Object.assign(pay, { actif: true, test: cle.includes("_test_"), compte: acc?.settings?.dashboard?.display_name ?? acc?.business_profile?.name ?? acc?.email ?? acc?.id ?? null });
+      Object.assign(pay, { actif: true, branche, test: branche.test, compte: acc?.settings?.dashboard?.display_name ?? acc?.business_profile?.name ?? acc?.email ?? acc?.id ?? null });
     }
   }
   // Clé publique (pk_…) : sert dans le navigateur du membre à transmettre son identité à Stripe (paiements entre membres)
@@ -214,6 +222,7 @@ export async function appChiffres(appId: string) {
   const { data: us } = await admin.from("saas_app_users").select("email, at, abonnement").eq("app_id", appId).not("email", "like", "demo-%@demo.local").limit(10000);
   const prix = Object.fromEntries((((app?.spec as any)?.formules ?? []) as any[]).map((f) => [f.nom, Number(f.prix) || 0]));
   const abonnes = (us ?? []).filter((u: any) => ["active", "past_due"].includes(u.abonnement?.statut));
+  const fictifs = (us ?? []).filter((u: any) => ["test_active", "test_past_due"].includes(u.abonnement?.statut));
   const essaiJours = Number((app?.paiement as any)?.essai_jours ?? 14);
   const essais = (us ?? []).filter((u: any) => !["active", "past_due"].includes(u.abonnement?.statut) && Date.now() - new Date(u.at).getTime() < essaiJours * 864e5).length;
   const { data: vis } = await admin.from("saas_app_visites").select("jour, source, vues").eq("app_id", appId).gte("jour", new Date(Date.now() - 49 * 864e5).toISOString().slice(0, 10));
@@ -232,6 +241,8 @@ export async function appChiffres(appId: string) {
     comptes: (us ?? []).length,
     nouveaux_7j: (us ?? []).filter((u: any) => Date.now() - new Date(u.at).getTime() < 7 * 864e5).length,
     abonnes: abonnes.length,
+    // Paiements faits avec une carte de test : montrés à part, jamais additionnés au revenu
+    test: { actif: !!(app?.paiement as any)?.test, abonnes: fictifs.length, mrr: Math.round(fictifs.reduce((a: number, u: any) => a + Number(u.abonnement?.montant ?? 0), 0) * 100) / 100 },
     mrr: Math.round(abonnes.reduce((a: number, u: any) => a + (prix[u.abonnement?.formule] ?? 0), 0) * 100) / 100,
   };
 }
@@ -529,7 +540,7 @@ export async function appStripeSync(appId: string) {
     if (!s) continue;
     const it = s.items?.data?.[0]?.price;
     const montant = it?.unit_amount != null ? Math.round((it.unit_amount / 100) * (it.recurring?.interval === "year" ? 1 / 12 : 1) * 100) / 100 : null;
-    await admin.from("saas_app_users").update({ verifie_at: maintenant, abonnement: { statut: s.status, formule: s.metadata?.formule ?? null, montant, fin_periode: finPeriode(s), annule: !!s.cancel_at_period_end, depuis: s.start_date ? new Date(s.start_date * 1000).toISOString() : null } }).eq("id", u.id);
+    await admin.from("saas_app_users").update({ verifie_at: maintenant, abonnement: ranger({ statut: s.status, formule: s.metadata?.formule ?? null, montant, fin_periode: finPeriode(s), annule: !!s.cancel_at_period_end, depuis: s.start_date ? new Date(s.start_date * 1000).toISOString() : null }, cleDeTest(cleStripe)) }).eq("id", u.id);
   }
   await admin.from("saas_apps").update({ stripe_sync_at: maintenant }).eq("id", appId);
   return { synchro: true, abonnements: subs.length };

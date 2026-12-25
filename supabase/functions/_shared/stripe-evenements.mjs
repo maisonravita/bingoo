@@ -17,3 +17,12 @@ export function autreAbonnement({ courant, statut, recu }) {
   return !!recu && !!courant && courant !== recu && VIVANTS.includes(String(statut ?? ""));
 }
 export const finPeriode = (sub) => { const f = sub?.current_period_end ?? sub?.items?.data?.[0]?.current_period_end; return f ? new Date(f * 1000).toISOString() : null; };
+
+// ---- Mode test de Stripe : un abonnement payé avec une fausse carte est rangé « test_active », « test_past_due »… Tout ce qui compte l'argent, les abonnés ou les alertes
+// cherche « active » : il l'ignore donc sans exception (25 déc. 2026 : les paiements de test gonflaient le revenu affiché). Le SaaS, lui, ouvre l'accès tant qu'il est en mode test.
+export const cleDeTest = (cle) => /^(sk|rk)_test_/.test(String(cle ?? ""));
+export const ranger = (ab, test) => ab && test && !/^test_/.test(ab.statut ?? "") ? { ...ab, statut: "test_" + ab.statut } : ab;
+/** L'abonnement tel que le SaaS doit le comprendre : un abonnement de test ne vaut plus rien dès que la vraie clé est branchée. */
+export const relire = (ab, test) => !/^test_/.test(ab?.statut ?? "") ? ab ?? null : test ? { ...ab, statut: ab.statut.slice(5) } : null;
+/** Une nouvelle clé change-t-elle de monde (test ou réel, autre compte) ? Les identifiants clients de l'ancien n'existent pas dans le nouveau. */
+export const changeDeMonde = (avant, apres) => !!avant && (avant.test !== apres.test || (!!avant.id && !!apres.id && avant.id !== apres.id));

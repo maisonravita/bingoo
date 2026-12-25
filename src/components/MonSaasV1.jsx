@@ -227,6 +227,7 @@ export function Chiffres({ app, reglage, onOnglet }) {
   return <div>
     <Diagnostic reglage={reglage} onOnglet={onOnglet}/>
     {!app.paiement?.actif && <p className="mb-3 rounded-xl bg-[#FFF6E5] px-3 py-2 text-[14px] text-[#8A5A00]">Encaissement pas encore connecté : le revenu restera à 0 tant que Stripe n'est pas branché.</p>}
+    {c.test?.actif && <p className="mb-3 rounded-xl bg-[#FFF6E5] px-3 py-2 text-[14px] text-[#8A5A00]"><b>Stripe en mode test.</b> {c.test.abonnes ? `${c.test.abonnes} abonnement${c.test.abonnes > 1 ? "s" : ""} fictif${c.test.abonnes > 1 ? "s" : ""} (${eur(c.test.mrr)} par mois) : aucun argent encaissé, rien n'est compté dans ton revenu.` : "Les paiements d'essai ne seront jamais comptés dans ton revenu."}</p>}
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{cartes.map(([t, v, s]) => <div key={t} className="rounded-xl bg-white p-4">
       <p className="text-[13px] font-semibold uppercase tracking-wide text-[#7A8AA0]">{t}</p><p className="mt-1 text-[24px] font-bold text-[#0B1B33]">{v}</p><p className="text-[13px] text-[#52647B]">{s}</p></div>)}</div>
     <div className="mt-3 rounded-xl bg-white p-4">

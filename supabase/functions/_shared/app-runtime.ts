@@ -13,6 +13,7 @@ import { signeSur } from "./signe.mjs";
 // @ts-ignore module JS partagé (testé dans tests/conversion.mjs)
 import { suiteEcheance } from "./echeances.ts";
 import { etapesAbonnement } from "./conversion.mjs";
+import { cleDeTest, ranger, relire } from "./stripe-evenements.mjs";
 import { champJeton, completerLigne, memeConfirmation, DRAPEAU, JETON, lisibleParTous } from "./couverture.mjs";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.45.4";
 
@@ -145,6 +146,9 @@ const cleStripe = async (admin: SupabaseClient, appId: string) => (await admin.r
 const ACTIF = ["active", "trialing", "past_due"];
 const COLS = "id, email, nom, at, stripe_customer, abonnement, verifie_at, espace_id, role, variante, vu_at";
 
+/** Un compte lu en base : ses abonnements de test ne comptent que si le SaaS est encore en mode test. */
+const compteLu = (app: any, u: any) => u && { ...u, abonnement: relire(u.abonnement, app.paiement?.test === true) };
+
 /** Accès de l'espace : application gratuite, compte de démo, abonnement en cours, ou essai pas encore terminé. */
 function etat(app: any, titulaire: any) {
   const pay = app.paiement ?? {};
@@ -181,7 +185,7 @@ async function rafraichir(admin: SupabaseClient, app: any, u: any, force = false
   if (!app.paiement?.actif || !u.stripe_customer) return u;
   if (!force && u.verifie_at && Date.now() - new Date(u.verifie_at).getTime() < 10 * 60e3) return u;
   const key = await cleStripe(admin, app.id);
-  if (!key) return u;
+  if (!key) return u; const test = cleDeTest(key);
   // Paiement unique (appli web) : l'accès est acquis dès qu'un paiement réussi existe pour cette app
   if (app.paiement?.modele === "unique") {
     if (u.abonnement?.unique && u.abonnement?.statut === "active") return u;
@@ -189,9 +193,9 @@ async function rafraichir(admin: SupabaseClient, app: any, u: any, force = false
       const d = await stripe(key, "payment_intents", { customer: u.stripe_customer, limit: "20" }, "GET");
       const pi = ((d.data ?? []) as any[]).find((x) => x.status === "succeeded" && x.metadata?.app === app.slug);
       const abonnement = pi ? { statut: "active", formule: pi.metadata?.formule ?? null, montant: pi.amount_received / 100, unique: true, fin_periode: null, annule: false, depuis: pi.created ? new Date(pi.created * 1000).toISOString() : null } : u.abonnement ?? null;
-      await admin.from("saas_app_users").update({ abonnement, verifie_at: new Date().toISOString() }).eq("id", u.id);
-      await premierPaiement(app, u, abonnement);
-      for (const [e, cle] of etapesAbonnement(u.abonnement, abonnement)) await mesurer(admin, app, e, u.id, { cle });
+      await admin.from("saas_app_users").update({ abonnement: ranger(abonnement, test), verifie_at: new Date().toISOString() }).eq("id", u.id);
+      if (!test) await premierPaiement(app, u, abonnement);
+      if (!test) for (const [e, cle] of etapesAbonnement(u.abonnement, abonnement)) await mesurer(admin, app, e, u.id, { cle });
       return { ...u, abonnement };
     } catch (e) { console.error("stripe", e); return u; }
   }
@@ -202,9 +206,9 @@ async function rafraichir(admin: SupabaseClient, app: any, u: any, force = false
     const it = s?.items?.data?.[0]?.price;
     const montant = it?.unit_amount != null ? (it.unit_amount / 100) * (it.recurring?.interval === "year" ? 1 / 12 : 1) : null;
     const abonnement = s ? { statut: s.status, formule: s.metadata?.formule ?? null, montant, fin_periode: finPeriode(s), annule: !!s.cancel_at_period_end, depuis: s.start_date ? new Date(s.start_date * 1000).toISOString() : null } : null;
-    await admin.from("saas_app_users").update({ abonnement, verifie_at: new Date().toISOString() }).eq("id", u.id);
-    await premierPaiement(app, u, abonnement);
-    for (const [e, cle] of etapesAbonnement(u.abonnement, abonnement)) await mesurer(admin, app, e, u.id, { cle });
+    await admin.from("saas_app_users").update({ abonnement: ranger(abonnement, test), verifie_at: new Date().toISOString() }).eq("id", u.id);
+    if (!test) await premierPaiement(app, u, abonnement); // un paiement de test n'est ni un premier abonné, ni une vente dans l'entonnoir
+    if (!test) for (const [e, cle] of etapesAbonnement(u.abonnement, abonnement)) await mesurer(admin, app, e, u.id, { cle });
     return { ...u, abonnement };
   } catch (e) { console.error("stripe", e); return u; }
 }
@@ -312,7 +316,7 @@ function places(app: any, titulaire: any): number | null {
 }
 const ROLES = ["admin", "membre", "lecture"];
 
-async function essaiEspace(admin: SupabaseClient, app: any, espace: string) { if (!app.paiement?.actif || !essaiReglable(app)) return false; const { data } = await admin.from("saas_app_users").select("abonnement").eq("id", espace).maybeSingle(); return enEssai(app, data ?? {}); }
+async function essaiEspace(admin: SupabaseClient, app: any, espace: string) { if (!app.paiement?.actif || !essaiReglable(app)) return false; const { data } = await admin.from("saas_app_users").select("abonnement").eq("id", espace).maybeSingle(); return enEssai(app, compteLu(app, data) ?? {}); }
 // ---------------------------------------------------------------- Quotas : « 10 témoignages », « 40 000 mots par mois »…
 const sansAccent = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const racine = (s: string) => sansAccent(s).replace(/[^a-z]/g, "").replace(/(aux|eaux|s|x)$/, "");
@@ -568,7 +572,7 @@ export async function appApi(admin: SupabaseClient, req: Request, slug: string, 
       const page = ((app.spec as any)?.ecrans ?? []).find((e: any) => e.public && e.id === String(b.page ?? ""));
       const espace = String(b.espace ?? "");
       if (!page || !/^[0-9a-f-]{36}$/.test(espace)) throw new Err(404, "Page introuvable");
-      const { data: t } = await admin.from("saas_app_users").select(COLS).eq("app_id", app.id).eq("id", espace).maybeSingle();
+      const t = compteLu(app, (await admin.from("saas_app_users").select(COLS).eq("app_id", app.id).eq("id", espace).maybeSingle()).data);
       if (!t || (t.espace_id && t.espace_id !== t.id)) throw new Err(404, "Page introuvable");
       if (!etat(app, t).acces) throw new Err(402, "Cette page n'est pas disponible pour le moment");
       if (action === "public-info") return { status: 200, body: { nom: t.nom ?? "" } };
@@ -948,7 +952,7 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
         ({ data: invite } = await admin.from("saas_app_invites").select("code, espace_id, utilise_at, role, at").eq("app_id", app.id).eq("code", String(b.invite)).maybeSingle());
         if (!invite || invite.utilise_at || Date.now() - new Date(invite.at).getTime() > 14 * 864e5) throw new Err(400, "Cette invitation n'est plus valable : demande un nouveau lien");
         const { data: tit } = await admin.from("saas_app_users").select("abonnement").eq("id", invite.espace_id).maybeSingle();
-        const max = places(app, tit ?? {});
+        const max = places(app, compteLu(app, tit) ?? {});
         const { count: deja } = await admin.from("saas_app_users").select("id", { count: "exact", head: true }).eq("espace_id", invite.espace_id);
         if (max != null && (deja ?? 0) >= max) throw new Err(403, `L'équipe a déjà ses ${max} places : demande à l'administrateur de passer à une formule supérieure`);
       }
@@ -1003,7 +1007,7 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
     if (action === "logout") { await admin.from("saas_app_users").update({ jeton: null }).eq("id", u0.id); return { status: 200, body: { ok: true } }; }
     const espace = u0.espace_id ?? u0.id;
     // Le titulaire de l'espace porte l'essai et l'abonnement de toute l'équipe
-    const t0 = espace === u0.id ? u0 : (await admin.from("saas_app_users").select(COLS).eq("id", espace).maybeSingle()).data ?? u0;
+    const t0 = compteLu(app, espace === u0.id ? u0 : (await admin.from("saas_app_users").select(COLS).eq("id", espace).maybeSingle()).data ?? u0);
     const titulaire = await rafraichir(admin, app, t0, action === "me" && b.verifier === true);
     const user = { id: u0.id, email: u0.email, nom: u0.nom, role: u0.role ?? "admin" };
     const et = etat(app, titulaire);
@@ -1046,7 +1050,7 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       if (!key) throw new Err(400, "Le paiement n'est pas encore configuré");
       const retour = retourOk(String(b.retour ?? ""));
       if (!retour) throw new Err(400, "Adresse de retour invalide");
-      if (action !== "portail") await mesurer(admin, app, "paiement_ouvert", titulaire.id);
+      if (action !== "portail" && !cleDeTest(key)) await mesurer(admin, app, "paiement_ouvert", titulaire.id);
       let customer = titulaire.stripe_customer;
       if (!customer) {
         customer = (await stripe(key, "customers", { email: titulaire.email, name: titulaire.nom ?? "", "metadata[app]": slug, "metadata[compte]": titulaire.id })).id;
