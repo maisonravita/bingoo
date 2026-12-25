@@ -143,12 +143,12 @@ export const totalPostes = (f, L) => arr(L.reduce((t, x) => t + arr((Number(x[f.
 
 const mn = (l, f) => { const m = /(?:T|^|\s)(\d{1,2})\s*[:hH]\s*(\d{2})?/.exec(String(f.iso ? l[f.date] : l[f.heure] ?? "")); return m ? +m[1] * 60 + +(m[2] ?? 0) : null; }, jour = (x) => String(x ?? "").slice(0, 10), neg = (v) => NEG.test(plat(v)), heure = (n) => `${Math.floor(n / 60)} h${n % 60 ? " " + String(n % 60).padStart(2, "0") : ""}`;
 const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"], ferme = (c, reglage, date) => { const j = JOURS[new Date(jour(date) + "T12:00Z").getUTCDay()], o = plat(c.ouverts && reglage?.[c.ouverts]); const f = plat(c.fermes && reglage?.[c.fermes]), d = jour(date); /* « dimanche », mais aussi « 25/12/2026 » */ return f.includes(j) || (d.length === 10 && (f.includes(d) || f.includes(d.split("-").reverse().join("/")))) || (o.includes("di") && !o.includes(j) && JOURS.some((x) => o.includes(x))); };
-/** Un travail de plusieurs jours prend une place chaque jour : le premier jour fermé ou complet refuse. compte : ceux qui tiennent déjà une place. */
+/** Un travail de plusieurs jours prend une place chaque jour : un jour complet refuse, comme un premier ou un dernier jour fermé (un chantier peut enjamber un dimanche). compte : ceux qui tiennent déjà une place. */
 export function jourPlein(p, reglage, ligne, compte) {
   const c = p.capacite, max = Number(reglage?.[c?.champ]) || 0, a = Date.parse(jour(ligne[p.debut]) + "T12:00Z"), z = Date.parse(jour(ligne[p.fin]) + "T12:00Z"); if (!max || !(a <= z)) return null;
   // shortcut: 366 jours examinés au plus, à revoir si un métier réserve plus d'un an d'un coup
   for (let t = a, k = 0; k < 366 && (t < z || (t === z && (!p.nuits || a === z))); t += 864e5, k++) { const d = new Date(t).toISOString().slice(0, 10), dit = d.split("-").reverse().join("/");
-    if (!p.nuits && ferme(c, reglage, d)) return `Le ${JOURS[new Date(t).getUTCDay()]} ${dit} est un jour fermé : choisissez une autre date.`;
+    if (!p.nuits && (t === a || t === z) && ferme(c, reglage, d)) return `Le ${JOURS[new Date(t).getUTCDay()]} ${dit} est un jour fermé : choisissez une autre date.`;
     const n = compte.filter((x) => jour(x[p.debut]) <= d && (p.nuits ? d < jour(x[p.fin]) : d <= jour(x[p.fin]))).length; if (n >= max) return `Le ${dit} est complet : ${n} sur ${max}. Choisissez une autre date.`; }
   return null;
 }

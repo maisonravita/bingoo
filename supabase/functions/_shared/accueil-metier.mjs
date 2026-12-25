@@ -11,7 +11,7 @@ const enfants = (cols, p) => cols.filter((c) => c !== p).map((c) => ({ c, lien: 
 
 const FORMES = [
   // Une place occupée d'une date à une autre : la journée se lit en arrivées, départs et places libres
-  (cols, demo, metier) => metier?.periode && !metier.familles?.travaux ? { forme: "periode", col: metier.periode.col, date: metier.periode.debut } : null,
+  (cols, demo, metier) => metier?.periode && !metier.familles?.travaux ? { forme: "periode", col: metier.periode.col, date: metier.periode.debut, familles: ["affaires", "devis", "factures", "stock", "contenus"].filter((x) => metier.familles?.[x]) } : null,
   // Un métier reconnu s'ouvre sur ce qu'il y a à faire aujourd'hui, toutes familles réunies : la plus vivante en grand, les autres à côté
   (cols, demo, metier) => { const k = ["travaux", "rendezvous", "sessions", "affaires", "projets", "factures", "stock", "contenus", "membres", "devis", "lecons", "mesures"].filter((x) => metier?.familles?.[x]); return k.length ? { forme: "famille", col: metier.familles[k[0]].col, familles: k } : null; },
   // Rendez-vous, interventions, séances : une date et une heure

@@ -198,7 +198,7 @@ function FicheRapide({ col, ligne, C, plan, onFermer }) {
 const Progres = ({ v, ton }) => html`<span class="block h-1.5 overflow-hidden rounded-full" style="background:color-mix(in srgb,var(--ds-fg,#0f172a) 9%,transparent)"><span class="block h-full rounded-full" style=${"width:" + Math.max(0, Math.min(100, v)) + "%;background:" + (ton ?? "var(--c)")}></span></span>`;
 const TETES = { journee: "Aujourd'hui", file: "À traiter", seuils: "À reprendre" };
 function Accueil({ plan, user }) {
-  if (plan.forme === "periode") return html`<${Reservations} vue="accueil"/>`;
+  if (plan.forme === "periode") return html`<${Fragment}><${Reservations} vue="accueil"/>${plan.familles?.length > 0 && html`<${AccueilMetier} familles=${plan.familles} suite=${true}/>`}</${Fragment}>`;
   if (plan.forme === "famille") return html`<${AccueilMetier} familles=${plan.familles}/>`;
   const C = useCollection(plan.col), E = useCollection(plan.enfant ?? plan.col), D = useCollection(plan.depenses ?? plan.col), G = useCollection(plan.courbe?.col ?? plan.col), [ouvert, setOuvert] = useState(null), [vue, setVue] = useState(null), def = DEFS.find((c) => c.nom === plan.col), auj = jourISO(new Date());
   if (C.loading || E.loading || G.loading) return html`<${ui.Loading}/>`;
