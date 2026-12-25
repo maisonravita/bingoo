@@ -16,7 +16,8 @@ const VIVANTS = ["active", "trialing", "past_due"];
 export function autreAbonnement({ courant, statut, recu }) {
   return !!recu && !!courant && courant !== recu && VIVANTS.includes(String(statut ?? ""));
 }
-export const finPeriode = (sub) => { const f = sub?.current_period_end ?? sub?.items?.data?.[0]?.current_period_end; return f ? new Date(f * 1000).toISOString() : null; };
+// Abonnement mis en pause par Bingoo : Stripe avance la date sans rien encaisser, seule la période vraiment payée compte (clients-suspendus.ts)
+export const finPeriode = (sub) => { if (sub?.pause_collection && sub.metadata?.bingoo_fin) return sub.metadata.bingoo_fin; const f = sub?.current_period_end ?? sub?.items?.data?.[0]?.current_period_end; return f ? new Date(f * 1000).toISOString() : null; };
 
 // ---- Mode test de Stripe : un abonnement payé avec une fausse carte est rangé « test_active », « test_past_due »… Tout ce qui compte l'argent, les abonnés ou les alertes
 // cherche « active » : il l'ignore donc sans exception (25 déc. 2026 : les paiements de test gonflaient le revenu affiché). Le SaaS, lui, ouvre l'accès tant qu'il est en mode test.

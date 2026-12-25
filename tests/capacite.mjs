@@ -4,13 +4,13 @@ import { delaiMinutes, lignesNettes, NET_VENTE, peutVendre, placesRestantes, sim
 const coutIA = 1.5, cout = coutIA + VIDEOS_CLIENT_USD * 0.94, budget = { base: 10, global: 250, part: 0.25, caisse: 0, plafond: 10 }, e = { budget, depense: 0, solde: 1000, avatar: Infinity, avatarClient: VIDEOS_CLIENT_USD, cout, coutIA, attente: 0, paiements: 0 };
 assert.ok(NET_VENTE * 0.25 > cout, "une vente paie toujours sa propre livraison, au prix maximal");
 assert.ok(placesRestantes(e) >= 100, "100 clients d'affilée le même jour : " + placesRestantes(e));
-const cent = { ...e, attente: 100, budget: { ...budget, caisse: 100 * 0.25 * NET_VENTE, plafond: 250 } }; assert.equal(peutVendre({ ...cent, attente: 101 }).ok, true); assert.equal(peutVendre({ ...cent, attente: 110 }).ok, true, "le plafond global suit les ventes : jamais un quota"); assert.equal(peutVendre({ ...cent, attente: 160 }).raison, "ventes encaissées insuffisantes", "sans argent encaissé, rien ne s'engage");
+const cent = { ...e, attente: 100, budget: { ...budget, caisse: 100 * 0.25 * NET_VENTE, plafond: 250 } }; assert.equal(peutVendre({ ...cent, attente: 101 }).ok, true); assert.equal(peutVendre({ ...cent, attente: 110, budget: { ...cent.budget, caisse: 110 * 0.25 * NET_VENTE } }).ok, true, "le plafond global suit les ventes : jamais un quota"); assert.equal(peutVendre({ ...cent, attente: 160 }).raison, "ventes encaissées insuffisantes", "sans argent encaissé, rien ne s'engage");
 // Chaque sécurité ferme la vente à elle seule
 for (const [x, raison] of [[{ solde: 1.4 }, /Anthropic/], [{ solde: null }, /Anthropic/], [{ avatar: 3.5 }, /HeyGen/], [{ depense: 498 }, /insuffisantes|global/], [{ budget: { ...budget, base: 0 } }, /pause/], [{ budget: null }, /illisible/], [{ depense: NaN }, /illisible/], [{ attente: 40 }, /insuffisantes/], [{ attente: 5, solde: 7 }, /Anthropic/], [{ attente: 1, videos: 1, avatar: 10 }, /HeyGen/]]) { const r = peutVendre({ ...e, ...x }); assert.equal(r.ok, false, JSON.stringify(x)); assert.match(r.raison, raison); }
 assert.equal(peutVendre({ ...e, avatar: null }).ok, true, "HeyGen injoignable : les vidéos partent plus tard");
 assert.equal(peutVendre({ ...e, budget: { ...budget, global: 100000, caisse: 1e6 }, solde: 1e6, attente: 1200, max: 1 }).raison, "délai de livraison");
 // Sans plafond global autorisé : l'ancienne règle, rien ne grandit
-{ const b = (n) => ({ ...e, budget: { base: n, global: null, part: 0.25, caisse: 500, plafond: n } }); assert.equal(placesRestantes(b(5)), 1); assert.equal(placesRestantes(b(20)), 4); assert.equal(placesRestantes(b(4)), 0); }
+{ const b = (n) => ({ ...e, budget: { base: n, global: null, part: 0.25, caisse: 500, plafond: n } }); assert.equal(placesRestantes(b(8)), 1); assert.equal(placesRestantes(b(20)), 2); assert.equal(placesRestantes(b(5)), 0); }
 // Remboursements : l'argent rendu ne finance plus rien
 assert.equal(placesRestantes({ ...e, attente: 3, budget: { ...budget, caisse: 0 } }) , 0);
 // File : monte avec la demande, une seule dès que l'IA refuse, jamais plus que le maximum

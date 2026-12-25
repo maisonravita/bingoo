@@ -22,4 +22,5 @@ export function filePrete(jobs, max = 2, maintenant = Date.now()) {
 }
 export const texteFile = (avant, attente = "") => `En file d'attente : ${avant} construction${avant > 1 ? "s" : ""} avant la tienne${attente ? `, ${attente}` : ""}`;
 /** Les trois vidéos de lancement d'un nouveau client : 3 × 20 s à 0,05 $ la seconde (HeyGen, 24 déc. 2026), avec une marge pour les voix lentes. */
-export const VIDEOS_CLIENT_USD = 3.6;
+// Trois vidéos à 1,20 $, plus les deux reprises que le contrôle qualité peut demander dans le mois (refaireRetenues) : tout est réservé avant d'encaisser
+export const VIDEOS_CLIENT_USD = 6;

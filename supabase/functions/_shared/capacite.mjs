@@ -2,7 +2,7 @@
 // Chaque vente apporte de quoi payer sa propre livraison ; ce qui limite, ce sont le plafond global autorisé, les comptes fournisseurs et le délai promis, jamais un nombre de clients.
 /** Une première vente nette de frais Stripe (29,99 € moins 1,5 % et 0,25 €). Sert avant l'encaissement ; ensuite, seul l'argent réellement reçu compte. */
 export const NET_VENTE = 29.29;
-export const JOURS_LIVRAISON = 2, MINUTES_PROJET = 15, MINUTES_BASE = 60, MINUTES_ROBOT = 5, ROBOTS = 8, COUT_MAX_CLIENT = 6, MO_CLIENT = 60, SIMULTANEES_MIN = 2, SIMULTANEES_MAX = 6;
+export const JOURS_LIVRAISON = 2, MINUTES_PROJET = 15, MINUTES_BASE = 60, MINUTES_ROBOT = 5, ROBOTS = 8, COUT_MAX_CLIENT = 7.5, MO_CLIENT = 60, SIMULTANEES_MIN = 2, SIMULTANEES_MAX = 6;
 
 /** Combien de constructions avancent ensemble : 2 au calme, une de plus tous les 3 projets en attente. Dès que l'IA a refusé récemment, on revient à une seule. */
 export const simultaneesPour = ({ total = 0, panneRecente = false, max = SIMULTANEES_MAX }) => Math.max(1, Math.min(max, panneRecente ? 1 : SIMULTANEES_MIN + Math.floor(Math.max(0, total - SIMULTANEES_MIN) / 3)));
@@ -24,7 +24,7 @@ export function peutVendre({ budget, depense, solde, avatar, avatarClient, cout,
   // Sans plafond global autorisé, l'ancienne règle : le budget du jour seul
   if (budget.global == null) return budget.plafond - depense + marge >= aPayer ? { ok: true } : { ok: false, raison: "budget du jour" };
   if (budget.base + budget.caisse - depense + (paiements + 1) * budget.part * NET_VENTE + marge < aPayer) return { ok: false, raison: "ventes encaissées insuffisantes" };
-  // Le plafond global suit les ventes (6 € par client à livrer, comme en base) : c'est une sécurité, jamais un quota
+  // Le plafond global suit les ventes (7,5 € par client à livrer, comme en base) : c'est une sécurité, jamais un quota
   if (Math.max(budget.global * JOURS_LIVRAISON, budget.base + n * COUT_MAX_CLIENT) - depense + marge < aPayer) return { ok: false, raison: "plafond global autorisé" };
   if (delaiMinutes(attente, max) > JOURS_LIVRAISON * 24 * 60) return { ok: false, raison: "délai de livraison" };
   return { ok: true };

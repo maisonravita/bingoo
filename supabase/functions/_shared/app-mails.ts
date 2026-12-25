@@ -232,6 +232,12 @@ export async function mailAutomatisation(app: any, slug: string, titulaire: { em
   await envoyerBrut(app, titulaire.email, sujet, texte, "Ouvrir mon espace", lien(app, slug), cle, null, "E-mail envoyé par une automatisation de votre logiciel.");
 }
 
+/** Le créateur a arrêté son abonnement (ou l'a repris) : ses clients payants sont prévenus, avec sa vraie adresse pour toute question. */
+export async function mailArret(app: any, slug: string, client: { email: string }, sujet: string, texte: string, cle: string) {
+  if (!client?.email || /@demo\.local$/.test(client.email)) return;
+  await envoyerBrut(app, client.email, sujet, texte, "Ouvrir mon espace", lien(app, slug), cle, null);
+}
+
 /** Site web : une demande vient d'arriver par le formulaire, au gérant (il répond directement à la personne). */
 export async function mailDemandeSite(app: any, slug: string, gerant: { email: string }, rowId: string, lignes: string, nom: string) {
   if (!gerant?.email || /@demo\.local$/.test(gerant.email)) return;

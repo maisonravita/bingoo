@@ -5,7 +5,7 @@ Aujourd'hui `build_acces = beta` avec une liste vide : inscriptions ouvertes, ac
 ## Avant de cliquer
 1. Recharger Anthropic, puis Administration > Dépenses IA > « J'ai rechargé », avec le solde réel.
 2. Fixer l'argent autorisé (`app_secrets`) : `ia_plafond_jour` = base quotidienne (visiteurs, premières ventes) ; `ia_plafond_global_jour` = maximum absolu par jour, tous clients confondus ; `budget_depuis` = date d'ouverture. Chaque vente ajoute 25 % de son net encaissé (environ 7,32 €) au budget, pour une livraison qui coûte au plus 4,88 €. Remboursements et litiges sont retirés. Sans plafond global, rien ne grandit : seule la base compte.
-3. Crédits : recharge automatique Anthropic (`ia_recharge_auto = 1`) avec une limite mensuelle dans la Console, recopiée dans `ia_limite_mois_usd` pour que les ventes se ferment avant elle. HeyGen : recharge automatique, ou solde prépayé (3,60 $ retenus par client).
+3. Crédits : recharge automatique Anthropic (`ia_recharge_auto = 1`) avec une limite mensuelle dans la Console, recopiée dans `ia_limite_mois_usd` pour que les ventes se ferment avant elle. HeyGen : recharge automatique, ou solde prépayé (6 $ retenus par client).
 4. Vérifier qu'aucun code promo à 100 % n'est actif dans Stripe.
 
 ## Ce qui se règle seul
@@ -17,17 +17,17 @@ Aujourd'hui `build_acces = beta` avec une liste vide : inscriptions ouvertes, ac
 - **Publication** : un parcours essentiel en échec retient la mise en ligne.
 
 ## Pic de demande (25 déc. 2026)
-- **Plafond** : `ia_plafond_global_jour` n'est qu'un départ. Chaque client payant des 3 derniers jours l'élève de 6 €, toujours dans la limite de 25 % du net encaissé. Aucune vente : rien ne monte.
+- **Plafond** : `ia_plafond_global_jour` n'est qu'un départ. Chaque client payant des 3 derniers jours l'élève de 7,50 €, toujours dans la limite de 25 % du net encaissé. Aucune vente : rien ne monte.
 - **Réservation** : argent, crédits Anthropic et HeyGen, stockage et délai sont vérifiés, puis la place est prise en base (`reserver_achat`, un membre à la fois) avant d'ouvrir Stripe.
 - **Pas de place** : liste d'attente gratuite, dans l'ordre. Dès qu'une place revient (contrôle chaque heure), e-mail automatique et place gardée 24 h. Passé 24 h, le membre se réinscrit en recliquant.
 - **Robots** : 1 au calme, jusqu'à 8 pour vérifier les SaaS et 10 pour monter les vidéos.
-- **Limites à lever avant un pic** : e-mails Resend (100 par jour en gratuit ; au-delà ils attendent), stockage Supabase (60 Mo par client et par mois, `stockage_max_mo` à relever après changement d'offre), solde HeyGen (3,60 $ par client), solde Anthropic (1,50 € au plus par client).
+- **Limites à lever avant un pic** : e-mails Resend (100 par jour en gratuit ; au-delà ils attendent), stockage Supabase (60 Mo par client et par mois, `stockage_max_mo` à relever après changement d'offre), solde HeyGen (6 $ réservés par client : 3 vidéos et 2 reprises ; 3,60 $ si rien n'est repris), solde Anthropic (1,50 € au plus par client).
 - Rejouer la simulation : `node tests/pic-demande.mjs --tableau`.
 
 ## Créateur qui arrête Bingoo
-- 5 jours après la fin (ou l'impayé) : les abonnements de ses clients à ce SaaS sont mis en pause dans son Stripe, aucun nouveau prélèvement, aucun nouvel abonné. Le SaaS reste ouvert tant qu'un client a payé sa période, 35 jours au plus. S'il revient, tout reprend.
+- 5 jours après la fin (ou l'impayé) : les abonnements de ses clients à ce SaaS sont mis en pause dans son Stripe, aucun nouveau prélèvement, aucun nouvel abonné. Chaque client est prévenu par e-mail. Le SaaS reste ouvert jusqu'à la fin de la dernière période payée, abonnements annuels compris (achat unique : un an depuis l'achat, 90 jours au moins). S'il revient, tout reprend et les clients sont prévenus avant leur prochain prélèvement.
 - Clé Stripe révoquée : la pause échoue, une alerte part et l'essai recommence chaque jour.
-- Données : avis à 60 jours, dernier avis à 83 jours, effacement à 90 jours au plus tôt. Sans dernier avis parti depuis 6 jours, la base refuse d'effacer.
+- Données : avis à 60 jours, dernier avis à 83 jours, effacement à 90 jours au plus tôt, comptés depuis l'arrêt ou la dernière période payée par un client. Sans dernier avis parti depuis 6 jours, la base refuse d'effacer.
 
 ## Remboursement, si Bingoo ne livre pas
 1. L'e-mail « n'arrive pas à se construire » arrive après deux reprises. Ouvrir l'administration, lire l'erreur, relancer une fois.

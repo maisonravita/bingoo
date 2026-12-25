@@ -219,7 +219,7 @@ function Arret({ ws, etat, onChange }) {
   };
   if (etat.arret_prevu) return (
     <Card className="p-5 sm:p-6 mb-6 flex flex-wrap items-center gap-4 border-warn/40">
-      <p className="flex-1 min-w-[220px] text-sm"><b>Ton abonnement s'arrête le {jour(etat.fin)}.</b> D'ici là, tout reste ouvert. Ensuite, tes sites passeront hors ligne (rien n'est effacé pendant 90 jours).</p>
+      <p className="flex-1 min-w-[220px] text-sm"><b>Ton abonnement s'arrête le {jour(etat.fin)}.</b> D'ici là, tout reste ouvert. Ensuite, tes sites passeront hors ligne (rien n'est effacé pendant 90 jours). Si des clients t'ont déjà payé, ils sont prévenus, ne sont plus prélevés et gardent leur accès jusqu'à la fin de leur période.</p>
       <Button variant="accent" loading={busy === "reprendre"} onClick={() => agir("reprendre")}>Continuer mon abonnement</Button>
     </Card>);
   if (etat.en_pause) return (
@@ -251,7 +251,7 @@ function Arret({ ws, etat, onChange }) {
         </>}
         {etape === 3 && <>
           <h2 className="text-lg font-semibold">Confirmer l'arrêt</h2>
-          <p className="text-sm text-ink-soft mt-2">Ton abonnement s'arrêtera le <b>{etat.fin ? jour(etat.fin) : "jour de ta prochaine échéance"}</b>. Tu gardes tout jusque-là. Ensuite, tes sites passeront hors ligne ; rien n'est effacé pendant 90 jours, tu peux revenir quand tu veux.</p>
+          <p className="text-sm text-ink-soft mt-2">Ton abonnement s'arrêtera le <b>{etat.fin ? jour(etat.fin) : "jour de ta prochaine échéance"}</b>. Tu gardes tout jusque-là. Ensuite, tes sites passeront hors ligne ; rien n'est effacé pendant 90 jours, tu peux revenir quand tu veux. Si des clients t'ont déjà payé, ils sont prévenus, ne sont plus prélevés et gardent leur accès jusqu'à la fin de leur période.</p>
           <div className="mt-5 flex justify-end gap-2"><Button onClick={() => setOuvert(false)}>Je garde mon abonnement</Button><Button loading={busy === "arreter"} onClick={() => agir("arreter")}>Arrêter</Button></div>
         </>}
       </div>
