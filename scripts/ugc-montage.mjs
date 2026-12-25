@@ -32,8 +32,8 @@ const videos = LOCAL ? JSON.parse(fs.readFileSync(LOCAL)) : await q(`select v.id
   from ugc_videos v
   join lateral (select spec, slug, demos from saas_apps where workspace_id = v.workspace_id and id::text = v.script->>'projet_app_id' and statut = 'pret' and spec ? 'ecrans' limit 1) a on true
   where v.statut = 'pret' and v.video_url is not null
-  ${VIDEO ? `and v.id = ${lit(VIDEO)}` : "and v.montage_url is null and v.montage_erreur is null"}
-  order by v.maj desc limit ${MAX}`);
+  ${VIDEO ? `and v.id = ${lit(VIDEO)}` : `and v.montage_url is null and v.montage_erreur is null and mod(abs(hashtext(v.id::text)), ${Math.max(1, Number(process.env.PARTS) || 1)}) = ${Number(process.env.PART) || 0}`}
+  order by v.maj limit ${MAX}`);
 console.log(`${videos.length} vidéo(s) à monter`);
 if (!videos.length) process.exit(0);
 
@@ -70,7 +70,7 @@ async function monter(v, dossier, refus = []) {
   const sortie = `${dossier}/montage.mp4`, tic = shots.flatMap((s) => [s.geste, s.geste2].filter(Boolean)), garde = R.garder.map(([a, b], i) => `[0:a]atrim=${a.toFixed(3)}:${b.toFixed(3)},asetpts=PTS-STARTPTS[a${i}]`).join(";");
   // Voix à -14 LUFS (niveau des réseaux) ; un léger « tic » à chaque toucher
   const son = `${garde};${R.garder.map((_, i) => `[a${i}]`).join("")}concat=n=${R.garder.length}:v=0:a=1,aresample=48000,loudnorm=I=-14:TP=-1.5:LRA=9,aresample=48000[voix];${tic.map((t, i) => `sine=f=1500:d=0.045:r=48000,afade=t=out:st=0.004:d=0.04,volume=0.5,adelay=${Math.round(t * 1000)}:all=1[c${i}];`).join("")}[voix]${tic.map((_, i) => `[c${i}]`).join("")}amix=inputs=${tic.length + 1}:normalize=0:duration=first,alimiter=limit=0.85[a]`;
-  const ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-i", brut, "-f", "image2pipe", "-framerate", String(IPS), "-c:v", "mjpeg", "-i", "-", "-filter_complex", son, "-map", "1:v", "-map", "[a]", "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p", "-color_range", "tv", "-vf", "scale=in_range=full:out_range=tv", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", "-t", R.total.toFixed(3), sortie], { stdio: ["pipe", "inherit", "inherit"] }), fini = new Promise((ok, ko) => ff.on("close", (c) => c ? ko(new Error("encodage " + c)) : ok()));
+  const ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-i", brut, "-f", "image2pipe", "-framerate", String(IPS), "-c:v", "mjpeg", "-i", "-", "-filter_complex", son, "-map", "1:v", "-map", "[a]", "-c:v", "libx264", "-preset", "medium", "-crf", "23", "-maxrate", "5M", "-bufsize", "10M", "-pix_fmt", "yuv420p", "-color_range", "tv", "-vf", "scale=in_range=full:out_range=tv", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", "-t", R.total.toFixed(3), sortie], { stdio: ["pipe", "inherit", "inherit"] }), fini = new Promise((ok, ko) => ff.on("close", (c) => c ? ko(new Error("encodage " + c)) : ok()));
   for (let i = 0; i < total; i++) { await page.evaluate(([t, u]) => window.rendre(t, u), [i / IPS, `${H}f/${image(i)}.jpg`]); if (i % 6 === 3) { const m = await page.evaluate(() => window.mesures()); if (m) sousTitres.push({ t: i / IPS, ...m }); } if (!ff.stdin.write(await page.screenshot({ type: "jpeg", quality: 93 }))) await new Promise((r) => ff.stdin.once("drain", r)); }
   ff.stdin.end(); await fini; await page.close();
   return { sortie, bilan: await controler({ sortie, script, spec: v.spec, plans: P, demos, shots: shots.map(({ haut, avant, milieu, apres, ...s }) => s), rates, lignes: L, sousTitres, fidelite, entendu, mesure, cta, total: R.total }) };
@@ -88,6 +88,8 @@ for (const v of videos) {
     const essai = !!process.env.ESSAI, chemin = `ugc/${v.workspace_id}/${v.id}-${essai ? "essai" : "montage"}.mp4`;
     const up = await fetch(`${BASE}/storage/v1/object/apps/${chemin}`, { method: "POST", headers: { Authorization: `Bearer ${await cleService()}`, "content-type": "video/mp4", "x-upsert": "true", "cache-control": "60" }, body: fs.readFileSync(r.sortie) }); if (!up.ok) throw new Error(`dépôt ${up.status} ${(await up.text()).slice(0, 200)}`);
     const url = `${BASE}/storage/v1/object/public/apps/${chemin}`, bilan = lit(JSON.stringify(r.bilan)); console.log(r.bilan.ok ? "✓ livrable" : "✗ retenue", url, `(${(fs.statSync(r.sortie).size / 1e6).toFixed(1)} Mo)`); if (essai) continue;
+    // Le présentateur seul ne sert plus qu'à refaire un montage : gardé, mais léger (le stockage est la première limite d'un pic de ventes)
+    if (r.bilan.ok && v.video_url.startsWith(`${BASE}/storage/`)) { const leger = `${dossier}/leger.mp4`, z = sh("ffmpeg", ["-y", "-loglevel", "error", "-i", `${dossier}/avatar.mp4`, "-c:v", "libx264", "-preset", "medium", "-crf", "26", "-maxrate", "2500k", "-bufsize", "5M", "-c:a", "copy", "-movflags", "+faststart", leger]); if (!z.status && fs.statSync(leger).size < fs.statSync(`${dossier}/avatar.mp4`).size * 0.8) await fetch(v.video_url.replace("/object/public/", "/object/").split("?")[0], { method: "POST", headers: { Authorization: `Bearer ${await cleService()}`, "content-type": "video/mp4", "x-upsert": "true" }, body: fs.readFileSync(leger) }).catch(() => null); }
     await q(r.bilan.ok ? `update ugc_videos set montage_url = ${lit(url + "?v=" + Date.now())}, montage_at = now(), montage_erreur = null, controle = ${bilan}::jsonb where id = ${lit(v.id)}` : `update ugc_videos set montage_url = null, controle = ${bilan}::jsonb, montage_erreur = ${lit(("À refaire : " + r.bilan.defauts.map((d) => d.quoi).join(" ; ")).slice(0, 300))} where id = ${lit(v.id)}`);
   } catch (e) {
     console.log("✗", v.id, e.stack); if (!LOCAL && !process.env.ESSAI) await q(`update ugc_videos set montage_erreur = ${lit(String(e.message).slice(0, 300))} where id = ${lit(v.id)}`).catch(() => {});

@@ -16,6 +16,19 @@ Aujourd'hui `build_acces = beta` avec une liste vide : inscriptions ouvertes, ac
 - **Échec** : deux reprises automatiques sur la même construction, sous le même plafond de 1,50 €, écrans finis gardés. « Relancer » reprend la même construction. Jamais de second paiement.
 - **Publication** : un parcours essentiel en échec retient la mise en ligne.
 
+## Pic de demande (25 déc. 2026)
+- **Plafond** : `ia_plafond_global_jour` n'est qu'un départ. Chaque client payant des 3 derniers jours l'élève de 6 €, toujours dans la limite de 25 % du net encaissé. Aucune vente : rien ne monte.
+- **Réservation** : argent, crédits Anthropic et HeyGen, stockage et délai sont vérifiés, puis la place est prise en base (`reserver_achat`, un membre à la fois) avant d'ouvrir Stripe.
+- **Pas de place** : liste d'attente gratuite, dans l'ordre. Dès qu'une place revient (contrôle chaque heure), e-mail automatique et place gardée 24 h. Passé 24 h, le membre se réinscrit en recliquant.
+- **Robots** : 1 au calme, jusqu'à 8 pour vérifier les SaaS et 10 pour monter les vidéos.
+- **Limites à lever avant un pic** : e-mails Resend (100 par jour en gratuit ; au-delà ils attendent), stockage Supabase (`stockage_max_mo` à relever après changement d'offre), solde HeyGen (3,60 $ par client), solde Anthropic (1,50 € au plus par client).
+- Rejouer la simulation : `node tests/pic-demande.mjs --tableau`.
+
+## Créateur qui arrête Bingoo
+- 5 jours après la fin (ou l'impayé) : les abonnements de ses clients à ce SaaS sont mis en pause dans son Stripe, aucun nouveau prélèvement, aucun nouvel abonné. Le SaaS reste ouvert tant qu'un client a payé sa période, 35 jours au plus. S'il revient, tout reprend.
+- Clé Stripe révoquée : la pause échoue, une alerte part et l'essai recommence chaque jour.
+- Données : avis à 60 jours, dernier avis à 83 jours, effacement à 90 jours au plus tôt. Sans dernier avis parti depuis 6 jours, la base refuse d'effacer.
+
 ## Remboursement, si Bingoo ne livre pas
 1. L'e-mail « n'arrive pas à se construire » arrive après deux reprises. Ouvrir l'administration, lire l'erreur, relancer une fois.
 2. Une alerte arrive à 48 h puis à 72 h sans livraison. Toujours pas livré 72 heures après le paiement : écrire au membre et lui proposer le remboursement complet ou l'attente. Il peut aussi le demander avant ; un consommateur a 14 jours pour se rétracter.

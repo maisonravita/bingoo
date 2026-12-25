@@ -322,16 +322,27 @@ export async function avancerBuild(id: string | null = null, minute = false) {
 export async function etatCapacite(wsId = "00000000-0000-0000-0000-000000000000") {
   const { aiSpent, budgetDuJour, iaSolde, plafondProjet } = await import("./core.ts"), { VIDEOS_CLIENT_USD } = await import("./acces-build.mjs"), { soldeAvatar } = await import("./studio-ugc.ts"), { SIMULTANEES_MAX } = await import("./capacite.mjs");
   const combien = async (q: any) => { const { count, error } = await q; if (error) throw error; return count ?? 0; }, tete = { count: "exact" as const, head: true };
-  const [avatar, videos, solde, depense, budget, coutIA, reglage, enCours, echecs, lancements, paiements] = await Promise.all([soldeAvatar(), combien(admin.from("workspaces").select("id", tete).eq("plan_status", "active").in("profile->onboarding_v1->auto->>etat", ["videos", "rendus"]).neq("id", wsId)), iaSolde(), aiSpent(null), budgetDuJour(), plafondProjet(), admin.from("app_secrets").select("value").eq("name", "build_simultanes").maybeSingle(),
+  const [avatar, videos, solde, depense, budget, coutIA, reglage, stockage, enCours, echecs, lancements, paiements] = await Promise.all([soldeAvatar(), combien(admin.from("workspaces").select("id", tete).eq("plan_status", "active").in("profile->onboarding_v1->auto->>etat", ["videos", "rendus"]).neq("id", wsId)), iaSolde(), aiSpent(null), budgetDuJour(), plafondProjet(), admin.from("app_secrets").select("value").eq("name", "build_simultanes").maybeSingle(), espaceStockage(),
     combien(admin.from("build_v1_jobs").select("id", tete).eq("statut", "en_cours")), combien(admin.from("build_v1_jobs").select("id", tete).eq("statut", "erreur").is("alerte_at", null).gt("cree", new Date(Date.now() - 14 * 864e5).toISOString())),
     combien(admin.from("workspaces").select("id", tete).eq("plan_status", "active").in("profile->onboarding_v1->auto->>etat", ["attente", "analyse", "conception", "pause"]).neq("id", wsId)),
     combien(admin.from("saas_relances").select("workspace_id", tete).eq("type", "achat-ouvert").gt("at", new Date(Date.now() - 32 * 60e3).toISOString()).neq("workspace_id", wsId))]);
-  return { avatar, videos, solde: solde?.restant ?? null, limite: solde?.credit ?? null, depense, budget, coutIA, cout: coutIA + VIDEOS_CLIENT_USD * 0.94, avatarClient: VIDEOS_CLIENT_USD, max: Math.max(1, Number(reglage.data?.value) || SIMULTANEES_MAX), attente: enCours + echecs + lancements + paiements, paiements };
+  return { avatar, videos, solde: solde?.restant ?? null, limite: solde?.credit ?? null, depense, budget, coutIA, cout: coutIA + VIDEOS_CLIENT_USD * 0.94, avatarClient: VIDEOS_CLIENT_USD, stockage, max: Math.max(1, Number(reglage.data?.value) || SIMULTANEES_MAX), attente: enCours + echecs + lancements + paiements, paiements };
 }
-/** Peut-on encaisser ce client ? Tous ceux qui ont déjà payé, ou qui sont en train de payer, sont servis avant lui. */
-export async function resteUnePlace(wsId: string) {
-  const { iaDisponible } = await import("./core.ts"), { delaiMinutes, peutVendre } = await import("./capacite.mjs"), e = await etatCapacite(wsId), v = peutVendre(e), ia = await iaDisponible(wsId);
-  return { ok: ia && v.ok, minutes: delaiMinutes(e.attente, e.max), detail: `ce qui bloque : ${ia ? v.raison ?? "rien" : "IA indisponible"} ; ${e.attente} projet(s) déjà promis ; budget du jour ${e.budget.plafond.toFixed(2)} € dont ${e.depense.toFixed(2)} € dépensés, plafond global ${e.budget.global ?? "non fixé"} ; Anthropic ${e.solde == null ? "non déclaré" : e.solde.toFixed(2) + " €"} ; HeyGen ${e.avatar == null ? "non lu" : e.avatar === Infinity ? "recharge automatique" : e.avatar.toFixed(2) + " $"} ; ${e.cout.toFixed(2)} € retenus par client` };
+/** Fichiers rangés et maximum de l'offre Supabase, en Mo (app_secrets « stockage_max_mo », 1 000 sur l'offre gratuite). */
+async function espaceStockage() {
+  const [{ data: pris, error }, { data: m }] = await Promise.all([admin.rpc("bingoo_stockage_mo"), admin.from("app_secrets").select("value").eq("name", "stockage_max_mo").maybeSingle()]);
+  return error ? null : { pris: Number(pris ?? 0), max: Number(m?.value) || 1000 };
+}
+/** Clients que Bingoo peut encore livrer et payer, paiements déjà ouverts compris. Une demande groupée ne se compte jamais deux fois : la place se prend en base (reserver_achat). */
+export async function placesOuvertes(wsId?: string) {
+  const { iaDisponible } = await import("./core.ts"), { delaiMinutes, peutVendre, placesRestantes } = await import("./capacite.mjs"), e = await etatCapacite(wsId), hors = { ...e, attente: e.attente - e.paiements, paiements: 0 }, ia = await iaDisponible(wsId ?? null);
+  const places = ia ? placesRestantes(hors) : 0, v = peutVendre({ ...hors, attente: hors.attente + places, paiements: places });
+  return { places, etat: e, minutes: delaiMinutes(e.attente, e.max), detail: `ce qui bloque : ${ia ? v.raison ?? "rien" : "IA indisponible"} ; ${places} place(s) ; ${e.attente} projet(s) déjà promis ; budget du jour ${e.budget.plafond.toFixed(2)} € dont ${e.depense.toFixed(2)} € dépensés, plafond global ${e.budget.global ?? "non fixé"} ; Anthropic ${e.solde == null ? "non déclaré" : e.solde.toFixed(2) + " €"} ; HeyGen ${e.avatar == null ? "non lu" : e.avatar === Infinity ? "recharge automatique" : e.avatar.toFixed(2) + " $"} ; stockage ${e.stockage ? `${Math.round(e.stockage.pris)} Mo sur ${e.stockage.max}` : "non lu"} ; ${e.cout.toFixed(2)} € retenus par client` };
+}
+/** Réserve la place avant d'ouvrir le paiement (30 minutes), sinon inscrit gratuitement sur la liste d'attente et rend le rang. */
+export async function reserverPlace(wsId: string, email: string) {
+  const p = await placesOuvertes(wsId), { data, error } = await admin.rpc("reserver_achat", { p_ws: wsId, p_places: p.places, p_email: email }); if (error) throw error;
+  return { ...p, ok: !!(data as any)?.ok, rang: Number((data as any)?.rang ?? 0) };
 }
 
 /** Un nouveau passage, dans sa propre tâche (la minute planifiée reste le secours). */

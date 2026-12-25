@@ -431,18 +431,18 @@ export async function checkout(ws: Workspace, userId: string, planKey: string, y
   // Jamais de paiement pour un projet que Bingoo ne sait pas livrer (ou qu'on ne peut pas vérifier maintenant)
   let delai = "";
   if (planKey === "bingoo_premium" && !(ws.plan === planKey && ["active", "trialing", "past_due"].includes(ws.plan_status))) {
-    // Bêta privée ou pause : personne ne paie pour une construction qui ne démarrerait pas
-    const { accesBuild } = await import("./build-v1.ts"), { MSG_BETA } = await import("./acces-build.mjs"), acces = await accesBuild(ws.id); if (!acces.achat) throw new HttpError(403, acces.message ?? MSG_BETA);
+    const { accesBuild, reserverPlace } = await import("./build-v1.ts"), { data: u } = await admin.auth.admin.getUserById(userId), adresse = u?.user?.email ?? "";
+    const attendre = async (rang: number) => new HttpError(503, `${rang === 1 ? "Tu es le prochain" : `Tu es n° ${rang}`} sur la liste d'attente, gratuite. Bingoo préfère ne pas t'encaisser tant qu'il ne peut pas te livrer à temps : rien ne t'a été facturé et ton projet est gardé. Dès qu'une place se libère, tu reçois un e-mail à ${adresse} et elle t'est réservée 24 heures.`);
+    // Bêta privée ou pause : personne ne paie pour une construction qui ne démarrerait pas, et personne n'est perdu
+    const acces = await accesBuild(ws.id); if (!acces.achat) { const { data: r, error } = await admin.rpc("reserver_achat", { p_ws: ws.id, p_places: 0, p_email: adresse }); if (error) throw error; throw await attendre(Number((r as any)?.rang ?? 1)); }
     const { exigerLivrable } = await import("./faisabilite.ts");
     const demande = await exigerLivrable(ws, accord);
     if (demande) return demande;
-    // Bingoo n'encaisse que ce qu'il peut construire : la place est retenue pendant le paiement (30 minutes)
-    const { error: retenue } = await admin.from("saas_relances").upsert({ workspace_id: ws.id, type: "achat-ouvert", at: new Date().toISOString() }); if (retenue) throw retenue;
-    const { resteUnePlace } = await import("./build-v1.ts"), place = await resteUnePlace(ws.id);
+    // Bingoo n'encaisse que ce qu'il peut construire : argent, crédits, stockage et délai sont réservés pendant le paiement (30 minutes)
+    const place = await reserverPlace(ws.id, adresse);
     if (!place.ok) {
-      await admin.from("saas_relances").delete().eq("workspace_id", ws.id).eq("type", "achat-ouvert");
-      await (await import("./alertes.ts")).alerterPanne("credit-premium", "un membre n'a pas pu payer Premium, faute de place", `${place.detail}. Pour rouvrir les ventes, selon ce qui bloque : relever la limite ou recharger Anthropic, recharger HeyGen, ou relever le plafond global autorisé.`);
-      throw new HttpError(503, "Bingoo a déjà trop de projets à livrer pour te garantir le tien à temps, et préfère ne pas t'encaisser. Rien ne t'a été facturé et ton projet est gardé : réessaie un peu plus tard.");
+      await (await import("./alertes.ts")).alerterPanne("credit-premium", "des membres veulent payer Premium et attendent une place", `${place.detail}. ${place.rang} personne(s) sur la liste d'attente. Pour les servir, selon ce qui bloque : recharger HeyGen ou Anthropic, ou agrandir le stockage Supabase. Elles seront prévenues seules.`);
+      throw await attendre(place.rang);
     }
     delai = (await import("./capacite.mjs")).texteDelai(place.minutes);
   }
@@ -665,7 +665,7 @@ export async function stripeWebhook(req: Request) {
     if (o.subscription) await stripe(`/subscriptions/${String(o.subscription)}`, undefined, "GET").then(async (s: any) => { const fin = finPeriode(s); if (!fin) throw new Error("Fin de période absente"); const { error } = await admin.from("workspaces").update({ period_end: fin }).eq("id", id); if (error) throw error; });
     // Bingoo Premium (et Build) : analyse, conception, construction puis vidéos de lancement s'enchaînent seules
     if (["bingoo_premium", "bingoo_build"].includes(plan)) await import("./auto-v1.ts").then((m) => m.demanderAuto(id));
-    await admin.from("saas_relances").delete().eq("workspace_id", id).eq("type", "achat-ouvert");
+    await admin.from("saas_relances").delete().eq("workspace_id", id).eq("type", "achat-ouvert"); await admin.from("attente_premium").delete().eq("workspace_id", id);
     // Même paiement annoncé deux fois par Stripe : ni second journal, ni second e-mail
     { const { error } = await admin.from("saas_relances").insert({ workspace_id: id, type: `paiement-${String(o.id)}`, at: new Date().toISOString() }); if (error?.code === "23505") return { ok: true, deja: true }; if (error) throw error; }
     await log(id, "abonnement", `Abonnement ${PLANS[o.metadata?.plan]?.label ?? ""} activé`);

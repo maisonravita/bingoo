@@ -1050,6 +1050,8 @@ Consigne : ${consigne}${texte ? `\n\nTexte ou données fournis :\n"""\n${texte}\
       if (!key) throw new Err(400, "Le paiement n'est pas encore configuré");
       const retour = retourOk(String(b.retour ?? ""));
       if (!retour) throw new Err(400, "Adresse de retour invalide");
+      // Le créateur a arrêté Bingoo : on n'encaisse plus personne pour un service qui va fermer
+      if (action === "checkout" && (await admin.rpc("saas_proprio_arrete", { p_ws: app.workspace_id })).data) throw new Err(503, "Les nouveaux abonnements sont fermés pour le moment. Rien ne vous a été facturé.");
       if (action !== "portail" && !cleDeTest(key)) await mesurer(admin, app, "paiement_ouvert", titulaire.id);
       let customer = titulaire.stripe_customer;
       if (!customer) {

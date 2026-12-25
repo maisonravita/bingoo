@@ -223,6 +223,8 @@ export async function rendreAvatar(wsId: string, id: string, choix: string | nul
       await admin.from("activity").insert({ workspace_id: wsId, kind: "studio_avatar_solde", summary: "Vidéo avatar refusée : solde HeyGen de Bingoo vide" }).then(() => null, () => null);
       throw new HttpError(503, "La vidéo avec avatar est momentanément indisponible. Ton script reste prêt à tourner.");
     }
+    // Trop de vidéos à la fois chez HeyGen (pic de ventes) : le script garde sa place et repart une minute plus tard
+    const { avatarOccupe } = await import("./lecteur-pages.mjs"); if (avatarOccupe(`${r.status} ${msg}`)) { await admin.from("ugc_videos").update({ erreur: `429 ${msg}`.slice(0, 300), maj: new Date().toISOString() }).eq("id", id); throw new HttpError(503, "Beaucoup de vidéos sont en cours : la tienne attend son tour et part toute seule."); }
     await admin.from("ugc_videos").update({ statut: "erreur", erreur: msg.slice(0, 300), maj: new Date().toISOString() }).eq("id", id);
     throw new HttpError(502, "La vidéo avec avatar n'a pas pu démarrer. Réessaie plus tard.");
   }

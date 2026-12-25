@@ -2,7 +2,7 @@ name: Vérification des SaaS livrés
 on:
   workflow_dispatch:
     inputs:
-      max: { description: "Nombre de SaaS au plus", required: false, default: "15" }
+      max: { description: "Nombre de SaaS au plus", required: false, default: "10" }
       slug: { description: "Un seul SaaS (facultatif)", required: false, default: "" }
       niveau: { description: "1 = mettre ce SaaS au niveau du moteur d'aujourd'hui avant de le vérifier (avec slug)", required: false, default: "0" }
       blanc: { description: "1 = mesurer sans rien modifier", required: false, default: "0" }
@@ -10,7 +10,23 @@ on:
   schedule: [{ cron: "*/10 * * * *" }]
 concurrency: { group: verif-apps, cancel-in-progress: false }
 jobs:
+  # Combien de robots ? Un au calme, jusqu'à 8 quand la file grandit : un pic de ventes ne doit pas attendre un seul robot.
+  file:
+    runs-on: ubuntu-latest
+    outputs: { parts: "${{ steps.n.outputs.parts }}", total: "${{ steps.n.outputs.total }}", n: "${{ steps.n.outputs.n }}" }
+    steps:
+      - id: n
+        run: |
+          n=$(curl -s -X POST "https://api.supabase.com/v1/projects/fbsjbnnmzazylmquzryo/database/query" -H "Authorization: Bearer $TOK" -H "Content-Type: application/json" -d "$SQL" | grep -o '"n":[0-9]*' | cut -d: -f2)
+          n=${n:-0}; t=1; if [ -z "$UN" ]; then t=$(( (n + 5) / 6 )); [ $t -lt 1 ] && t=1; [ $t -gt 8 ] && t=8; fi
+          echo "n=$n" >> "$GITHUB_OUTPUT"; echo "total=$t" >> "$GITHUB_OUTPUT"; echo "parts=[$(seq -s, 0 $((t - 1)))]" >> "$GITHUB_OUTPUT"; echo "en attente : $n, robots : $t"
+        env:
+          TOK: ${{ secrets.SUPABASE_ACCESS_TOKEN2 || secrets.SUPABASE_ACCESS_TOKEN }}
+          UN: ${{ github.event.inputs.slug || '' }}
+          SQL: '{"query":"select count(*)::int as n from saas_apps where statut = $$pret$$ and (verif is null or coalesce((verif->>$$version$$)::int, -1) <> version)"}'
   verif:
+    needs: file
+    strategy: { fail-fast: false, matrix: { part: "${{ fromJson(needs.file.outputs.parts) }}" } }
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
@@ -23,7 +39,9 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN2 || secrets.SUPABASE_ACCESS_TOKEN }}
           STRIPE_TEST_KEY: ${{ secrets.STRIPE_TEST_KEY }}   # clé sk_test_ seulement : sans elle, le paiement reste « simulé »
-          MAX: ${{ github.event.inputs.max || '15' }}
+          MAX: ${{ github.event.inputs.max || '10' }}
+          PART: ${{ matrix.part }}
+          PARTS: ${{ needs.file.outputs.total }}
           SLUG: ${{ github.event.inputs.slug || '' }}
           NIVEAU: ${{ github.event.inputs.niveau || '0' }}
           BLANC: ${{ github.event.inputs.blanc || '0' }}
@@ -31,4 +49,4 @@ jobs:
       - name: Captures du diagnostic des zones vides
         if: ${{ github.event.inputs.debug == 'vide' }}
         uses: actions/upload-artifact@v4
-        with: { name: zones-vides, path: /tmp/vide, retention-days: 1, if-no-files-found: ignore }
+        with: { name: "zones-vides-${{ matrix.part }}", path: /tmp/vide, retention-days: 1, if-no-files-found: ignore }

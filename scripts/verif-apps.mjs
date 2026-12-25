@@ -38,10 +38,12 @@ async function niveler(SLUG) {
     if (!perdu.length && JSON.stringify(c.spec) !== JSON.stringify(a.spec)) await q(`update saas_apps set spec = ${lit(JSON.stringify(c.spec))}::jsonb, version = version + 1, maj = now() - interval '1 minute', verif = verif || '{"phase":"en_cours","essais":{},"dernieres":{},"en_reparation":[],"passages":0,"injouable":0}'::jsonb where id = ${lit(a.id)} and version = ${Number(a.version)}`); }
 }
 if (process.env.NIVEAU === "1" && SLUG) await niveler(SLUG);
-else if (!BLANC) for (const x of await q(`select slug from saas_apps where statut = 'pret' and attente_validation and coalesce((spec->'metier'->>'version')::int, 0) >= 3 and verif->'parcours'->>'ok' = 'false' and coalesce(verif->>'moteur', '') <> ${lit(MOTEUR)} ${SLUG ? `and slug = ${lit(SLUG)}` : ""} order by maj desc limit 5`)) await niveler(x.slug).then(() => q(`update saas_apps set verif = coalesce(verif, '{}'::jsonb) || jsonb_build_object('moteur', ${lit(MOTEUR)}::text) where slug = ${lit(x.slug)}`)).catch((e) => console.log("  mise à niveau impossible :", x.slug, String(e?.message ?? e).slice(0, 120)));
+else if (!BLANC && !Number(process.env.PART)) for (const x of await q(`select slug from saas_apps where statut = 'pret' and attente_validation and coalesce((spec->'metier'->>'version')::int, 0) >= 3 and verif->'parcours'->>'ok' = 'false' and coalesce(verif->>'moteur', '') <> ${lit(MOTEUR)} ${SLUG ? `and slug = ${lit(SLUG)}` : ""} order by maj desc limit 5`)) await niveler(x.slug).then(() => q(`update saas_apps set verif = coalesce(verif, '{}'::jsonb) || jsonb_build_object('moteur', ${lit(MOTEUR)}::text) where slug = ${lit(x.slug)}`)).catch((e) => console.log("  mise à niveau impossible :", x.slug, String(e?.message ?? e).slice(0, 120)));
+// Plusieurs robots à la fois quand la file grandit : chacun sa part des SaaS, jamais le même (PART/PARTS, voir verif-apps.yml)
+const PARTS = Math.max(1, Number(process.env.PARTS) || 1), PART = Number(process.env.PART) || 0;
 const enLigne = await q(`select id, workspace_id, slug, version, spec, attente_validation from saas_apps where statut = 'pret'
-  ${SLUG ? `and slug = ${lit(SLUG)}` : BLANC ? "" : `and (verif is null or coalesce((verif->>'version')::int, -1) <> version or coalesce((verif->>'at')::timestamptz, 'epoch') < now() - interval '1 day' or (verif->>'phase' = 'en_cours' and jsonb_array_length(coalesce(verif->'en_reparation', '[]'::jsonb)) = 0)) and maj < now() - interval '20 seconds'`}
-  order by (verif is null or coalesce((verif->>'version')::int, -1) <> version) desc, maj desc limit ${MAX}`);
+  ${SLUG ? `and slug = ${lit(SLUG)}` : BLANC ? "" : `and (verif is null or coalesce((verif->>'version')::int, -1) <> version or coalesce((verif->>'at')::timestamptz, 'epoch') < now() - interval '1 day' or (verif->>'phase' = 'en_cours' and jsonb_array_length(coalesce(verif->'en_reparation', '[]'::jsonb)) = 0)) and maj < now() - interval '20 seconds' and mod(abs(hashtext(id::text)), ${PARTS}) = ${PART}`}
+  order by (verif is null or coalesce((verif->>'version')::int, -1) <> version) desc, maj limit ${MAX}`); // le plus ancien d'abord : personne n'est doublé pendant un pic
 // Tour quotidien (1er déc. 2026) : un SaaS ou un site déjà vérifié est revu chaque jour, même sans changement
 // (une bibliothèque externe, la coque ou un service peuvent casser ce qui marchait la veille)
 // Modifications de l'atelier en attente de test sur leur version d'aperçu (le membre a fermé la page) : testées ici,
@@ -52,6 +54,7 @@ const apercus = BLANC ? [] : (await q(`select id, workspace_id, slug, version, b
 const apps = [...apercus, ...enLigne];
 console.log(apps.length, "SaaS à vérifier");
 async function verifierBlogs() {
+  if (Number(process.env.PART)) return; // un seul robot s'en charge
   if (BLANC) return;
 // Blogs des membres, une fois par jour : la liste, le flux RSS et le dernier article doivent répondre
 // (une alerte dans l'administration sinon ; aucune donnée de la base dans les journaux, seulement des compteurs)

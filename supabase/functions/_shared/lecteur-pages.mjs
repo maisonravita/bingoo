@@ -8,4 +8,6 @@ export function decisionLecteur({ demande, dernier, maintenant }) {
   return "attendre";
 }
 /** Refus du service d'avatar faute de crédit (et non une vidéo ratée). */
+/** HeyGen ne filme que quelques vidéos à la fois : la suivante attend son tour, ce n'est pas un échec. */
+export const avatarOccupe = (e) => /429|too many|rate.?limit|concurren|quota.*(simult|concurr)/i.test(String(e ?? ""));
 export const sansCreditAvatar = (e) => /balance|insufficient|credit|payment|402/i.test(String(e ?? ""));

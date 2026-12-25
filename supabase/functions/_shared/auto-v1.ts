@@ -6,7 +6,7 @@ import { admin, alerteJean, estPanneIA, iaDisponible, type Workspace } from "./c
 import { regimeV1 } from "./bingoo-v1-access.mjs";
 
 type Auto = { scripts?: { n: number; essais: number }; info?: string; conceptions?: { cle: string; n: number }; refus?: string | null; essais?: number; demande?: string; etat?: string; videos?: string[]; maj?: string; erreur?: string };
-const VIDEOS_LANCEMENT = 3, ESSAIS_SCRIPT = 3;
+const VIDEOS_LANCEMENT = 3, ESSAIS_SCRIPT = 3, DUREE_PASSAGE = 50e3; // rien de nouveau n'est commencé après 50 s : le passage suivant est déjà là
 
 async function noter(ws: Workspace, auto: Auto) {
   const { data: frais } = await admin.from("workspaces").select("profile").eq("id", ws.id).single();
@@ -109,10 +109,10 @@ async function etapeAuto(ws: Workspace): Promise<string> {
     if (error || (rendus ?? []).length !== VIDEOS_LANCEMENT) { await noter(ws, { etat: "erreur", erreur: "Vidéos de lancement à vérifier dans Studio UGC." }); return "erreur"; }
     if ((rendus ?? []).some((v: any) => v.statut === "pret" && !v.montage_url && !v.montage_erreur)) { const { lancerTache } = await import("./robots.ts"); await lancerTache(admin, "ugc-montage.yml", 10).catch(() => null); }
     // Service d'avatar sans crédit : le script est gardé et le rendu retenté chaque heure. C'est à Bingoo de recharger, pas au membre d'intervenir.
-    const { sansCreditAvatar } = await import("./lecteur-pages.mjs");
-    const attente = (rendus ?? []).filter((v: any) => v.statut === "script" && sansCreditAvatar(v.erreur));
+    const { avatarOccupe, sansCreditAvatar } = await import("./lecteur-pages.mjs");
+    const attente = (rendus ?? []).filter((v: any) => v.statut === "script" && (sansCreditAvatar(v.erreur) || avatarOccupe(v.erreur)));
     if (attente.length) {
-      for (const v of attente as any[]) if (Date.now() - Date.parse(v.maj ?? 0) > 3600e3) await rendreAvatar(ws.id, String(v.id)).catch(() => null);
+      for (const v of attente as any[]) if (Date.now() - Date.parse(v.maj ?? 0) > (avatarOccupe(v.erreur) ? 60e3 : 3600e3)) await rendreAvatar(ws.id, String(v.id)).catch(() => null);
       if (auto.etat !== "rendus") await noter(ws, { etat: "rendus" });
       return "rendus";
     }
@@ -155,17 +155,18 @@ async function etapeAuto(ws: Workspace): Promise<string> {
   }
 }
 
-/** Minute : les espaces dont le lancement automatique est en cours (5 au plus par passage). */
+/** Minute : tous les espaces dont le lancement est en cours, huit à la fois, dans un ordre tiré au sort. Avant (25 déc. 2026), les 25 plus anciens passaient l'un après l'autre :
+ *  25 clients en construction suffisaient à bloquer le 26e. Le verrou par espace empêche deux passages de payer la même étape. */
 export async function autoCron() {
-  const { data } = await admin.from("workspaces").select("*")
+  const { data } = await admin.from("workspaces").select("id")
     .not("profile->onboarding_v1->auto->>demande", "is", null)
-    .not("profile->onboarding_v1->auto->>etat", "in", "(fini,erreur,stop,hors_offre,projet_a_choisir)")
-    // Les moins récemment suivis d'abord, et assez large : cinq projets en attente ne bloquent plus le sixième
-    .order("profile->onboarding_v1->auto->>maj", { ascending: true, nullsFirst: true }).limit(25);
-  const out: Record<string, string> = {};
-  for (const ws of (data ?? []) as Workspace[]) {
-    try { out[ws.id] = await demarrerAuto(ws); } catch (e) { out[ws.id] = "erreur: " + String((e as Error)?.message).slice(0, 80); }
-  }
+    .not("profile->onboarding_v1->auto->>etat", "in", "(fini,erreur,stop,hors_offre,projet_a_choisir)").limit(1000);
+  const out: Record<string, string> = {}, file = (data ?? []).map((x: any) => ({ id: x.id as string, r: Math.random() })).sort((a, b) => a.r - b.r), fin = Date.now() + DUREE_PASSAGE;
+  await Promise.all(Array.from({ length: 8 }, async () => {
+    for (let x = file.pop(); x && Date.now() < fin; x = file.pop()) {
+      try { const { data: ws } = await admin.from("workspaces").select("*").eq("id", x.id).single(); out[x.id] = await demarrerAuto(ws as Workspace); } catch (e) { out[x.id] = "erreur: " + String((e as Error)?.message).slice(0, 80); }
+    }
+  }));
   return out;
 }
 

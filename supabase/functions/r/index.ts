@@ -2990,7 +2990,7 @@ JSON seul : { "objets": ["description anglaise courte et précise de l'objet 1 (
     }
     return { ...envois, relances: (bloquees ?? []).length };
   },
-  async "relances-impayes"(req, b) { await cron(req); const { relancesImpayes } = await import("../_shared/growth.ts"); return await relancesImpayes(b.workspace_id ? String(b.workspace_id) : undefined, !!b.apercu); },
+  async "relances-impayes"(req, b) { await cron(req); const { relancesImpayes } = await import("../_shared/growth.ts"); const envoyes = await relancesImpayes(b.workspace_id ? String(b.workspace_id) : undefined, !!b.apercu); if (b.workspace_id || b.apercu) return envoyes; const { suivreArrets } = await import("../_shared/clients-suspendus.ts"); return { envoyes, arrets: await suivreArrets() }; },
   async "saas-recap-mensuel"(req, b) { await cron(req); const { saasRecapMensuel } = await import("../_shared/saas-base.ts"); return await saasRecapMensuel(b.workspace_id ? String(b.workspace_id) : undefined, !!b.apercu); },
   // Fiches rangées dans « Autre » : l'IA choisit la bonne catégorie (ou confirme « Autre »), une seule fois par fiche
   async "saas-categories-autre"(req) {

@@ -8,34 +8,45 @@ on:
   schedule: [{ cron: "*/15 * * * *" }]
 concurrency: { group: ugc-montage, cancel-in-progress: false }
 jobs:
+  # Combien de robots ? Un au calme, jusqu'à 10 quand la file grandit : un pic de ventes ne doit pas attendre un seul robot.
+  file:
+    runs-on: ubuntu-latest
+    outputs: { parts: "${{ steps.n.outputs.parts }}", total: "${{ steps.n.outputs.total }}", n: "${{ steps.n.outputs.n }}" }
+    steps:
+      - id: n
+        run: |
+          n=$(curl -s -X POST "https://api.supabase.com/v1/projects/fbsjbnnmzazylmquzryo/database/query" -H "Authorization: Bearer $TOK" -H "Content-Type: application/json" -d "$SQL" | grep -o '"n":[0-9]*' | cut -d: -f2)
+          n=${n:-0}; t=1; if [ -z "$UN" ]; then t=$(( (n + 5) / 6 )); [ $t -lt 1 ] && t=1; [ $t -gt 10 ] && t=10; fi
+          echo "n=$n" >> "$GITHUB_OUTPUT"; echo "total=$t" >> "$GITHUB_OUTPUT"; echo "parts=[$(seq -s, 0 $((t - 1)))]" >> "$GITHUB_OUTPUT"; echo "en attente : $n, robots : $t"
+        env:
+          TOK: ${{ secrets.SUPABASE_ACCESS_TOKEN2 || secrets.SUPABASE_ACCESS_TOKEN }}
+          UN: ${{ github.event.inputs.video || github.event.inputs.tenues || '' }}
+          SQL: '{"query":"select count(*)::int as n from ugc_videos where statut = $$pret$$ and video_url is not null and montage_url is null and montage_erreur is null"}'
   montage:
+    needs: file
+    if: ${{ needs.file.outputs.n != '0' || github.event.inputs.video != '' || github.event.inputs.tenues != '' }}
+    strategy: { fail-fast: false, matrix: { part: "${{ fromJson(needs.file.outputs.parts) }}" } }
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
-      - name: Vidéos en attente ?
-        id: file
-        run: |
-          n=$(curl -s -X POST "https://api.supabase.com/v1/projects/fbsjbnnmzazylmquzryo/database/query" -H "Authorization: Bearer $TOK" -H "Content-Type: application/json" \
-            -d '{"query":"select count(*)::int as n from ugc_videos where statut = '"'"'pret'"'"' and video_url is not null and montage_url is null and montage_erreur is null"}' | grep -o '"n":[0-9]*' | cut -d: -f2)
-          echo "n=${n:-0}" >> "$GITHUB_OUTPUT"; echo "en attente : ${n:-0}"
-        env:
-          TOK: ${{ secrets.SUPABASE_ACCESS_TOKEN2 || secrets.SUPABASE_ACCESS_TOKEN }}
-      - if: ${{ steps.file.outputs.n != '0' || github.event.inputs.video != '' }}
+      - if: ${{ needs.file.outputs.n != '0' || github.event.inputs.video != '' }}
         run: |
           which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
           npm i --no-save --ignore-scripts esbuild@0.24.0 playwright@1.48.2 playwright-core@1.48.2 axe-core@4.14.1 && npx playwright install --with-deps chromium
           pip install -q "faster-whisper==1.2.1" "opencv-python-headless==4.10.0.84" || pip install -q --break-system-packages "faster-whisper==1.2.1" "opencv-python-headless==4.10.0.84"
-      - if: ${{ steps.file.outputs.n != '0' || github.event.inputs.video != '' }}
+      - if: ${{ needs.file.outputs.n != '0' || github.event.inputs.video != '' }}
         name: Monter
         run: node scripts/ugc-montage.mjs
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN2 || secrets.SUPABASE_ACCESS_TOKEN }}
           VIDEO: ${{ github.event.inputs.video || '' }}
           ESSAI: ${{ github.event.inputs.essai || '' }}
-          MAX: ${{ github.event.inputs.max || '12' }}
+          MAX: ${{ github.event.inputs.max || '15' }}
+          PART: ${{ matrix.part }}
+          PARTS: ${{ needs.file.outputs.total }}
       - if: ${{ github.event.inputs.tenues != '' }}
         run: node scripts/ugc-tenues.mjs
         env:
