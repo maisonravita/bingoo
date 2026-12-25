@@ -9,3 +9,7 @@ export function presentateurProjet(profil, dossier) {
   return lire(d?.avatarUgc);
 }
 export const lirePresentateurServeur = lire;
+
+// Voix françaises de HeyGen, les plus vivantes d'abord (liste relevée le 25/12/2026) : la première de la liste était la plus neutre.
+const VOIX = { male: ["Loïc", "Gaston", "Tanguy", "Benoit"], female: ["Chantal - Warm", "Alexia", "Solange", "Pascale"] };
+export const voixPour = (liste, genre) => { const L = (liste ?? []).filter((x) => !genre || x.gender === genre); for (const n of VOIX[genre] ?? [...VOIX.female, ...VOIX.male]) { const v = L.find((x) => String(x.name ?? "").startsWith(n)); if (v) return v; } return L[0] ?? (liste ?? [])[0] ?? null; };

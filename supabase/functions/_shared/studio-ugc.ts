@@ -24,7 +24,7 @@ async function secret(nom: string) {
 
 export async function listerUgc(wsId: string) {
   const [{ data }, max, { count }, cle, { data: w }] = await Promise.all([
-    admin.from("ugc_videos").select("id, statut, script, video_url, montage_url, montage_erreur, erreur, cree, maj").eq("workspace_id", wsId).order("cree", { ascending: false }).limit(30),
+    admin.from("ugc_videos").select("id, statut, script, video_url, montage_url, montage_erreur, controle, reprises, erreur, cree, maj").eq("workspace_id", wsId).order("cree", { ascending: false }).limit(30),
     plafondUgc(wsId),
     admin.from("ugc_videos").select("id", { count: "exact", head: true }).eq("workspace_id", wsId).gte("cree", debutMois()),
     secret("heygen_api_key"),
@@ -38,9 +38,10 @@ export async function listerUgc(wsId: string) {
 
 // deno-lint-ignore no-explicit-any
 export async function ecrireScript(ws: any, b: any) {
-  const { count } = await admin.from("ugc_videos").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).gte("cree", debutMois());
+  // refaire : une vidéo retenue par le contrôle qualité est réécrite sur la même ligne (elle ne compte pas une 2e fois)
+  const refaire = b.refaire ?? null, { count } = await admin.from("ugc_videos").select("id", { count: "exact", head: true }).eq("workspace_id", ws.id).gte("cree", debutMois());
   const max = await plafondUgc(ws.id);
-  if ((count ?? 0) >= max) throw new HttpError(402, `Tu as utilisé tes ${max} vidéos UGC du mois. Elles reviennent le 1er du mois prochain.`);
+  if (!refaire && (count ?? 0) >= max) throw new HttpError(402, `Tu as utilisé tes ${max} vidéos UGC du mois. Elles reviennent le 1er du mois prochain.`);
   const d = ws.profile?.onboarding_v1 ?? {};
   const c = d.conception ?? {};
   const { projetActif } = await import("./projet-actif.mjs");
@@ -62,8 +63,14 @@ export async function ecrireScript(ws: any, b: any) {
       pubs = (p ?? []).map((x) => `${x.titre ?? ""} ${x.body ?? ""}`.replace(/\s+/g, " ").trim().slice(0, 300)).filter(Boolean);
     }
   }
-  const { data: deja } = await admin.from("ugc_videos").select("script").eq("workspace_id", ws.id).order("cree", { ascending: false }).limit(6);
-  const accroches = (deja ?? []).map((x) => (x.script as Record<string, unknown>)?.accroche).filter(Boolean);
+  const { data: deja } = await admin.from("ugc_videos").select("id, script").eq("workspace_id", ws.id).order("cree", { ascending: false }).limit(6);
+  // deno-lint-ignore no-explicit-any
+  const faites = (deja ?? []).filter((x) => x.id !== refaire?.id).map((x) => x.script as any), memes = faites.filter((x) => !app?.id || x?.projet_app_id === app.id);
+  const accroches = faites.map((x) => x?.accroche).filter(Boolean);
+  // Les gestes que le robot a vraiment faits dans ce SaaS, avec leur résultat à l'écran : le script en raconte un, le montage le refait
+  const { rangerDemos, decrireDemo, relierScript, defautsScript } = await import("./script-ugc.mjs");
+  const { data: rel } = construit ? await admin.from("saas_apps").select("demos").eq("id", app.id).maybeSingle() : { data: null };
+  const demos = rangerDemos((rel?.demos as any)?.liste);
   const nom = String(d.projectName || c.nom || "le SaaS");
   // Ce que le SaaS fait vraiment (écrans, données, formules) : le script montre des actions réelles, pas des promesses
   const ecrans = (construit?.ecrans ?? []).filter((e: Record<string,unknown>) => !!e.code).map((e: Record<string, unknown>) => `${e.titre} (${e.but})`).join(" ; ");
@@ -73,12 +80,12 @@ export async function ecrireScript(ws: any, b: any) {
   const ecrire = (refus = "") => (aiCtx.run({ ws: ws.id, feature: "studio/ugc", live: true }, () => askJson<Record<string, unknown>>(`Tu es un stratège UGC qui a produit des centaines de vidéos TikTok, Reels et Shorts rentables pour des SaaS. Tu écris le script d'une vidéo verticale de 15 à 20 secondes, JAMAIS plus, pour « ${nom} », un SaaS vendu en France.
 
 MÉTHODE (à suivre dans cet ordre, sans la citer dans le script)
-1. Choisis UN client précis dans la clientèle ci-dessous (métier, situation, moment de la journée) et UN problème concret qu'il vit chaque semaine, avec ses conséquences (argent perdu, temps, stress, image). Jamais de problème vague.
-2. Choisis UN format d'accroche parmi : chiffre choc vérifiable par le spectateur, question qui pique, « arrête de… », avant/après, réaction à une idée reçue. L'accroche se dit à voix haute (jamais « POV » : la voix le lit lettre par lettre), tient en moins de 10 mots et se comprend sans le son.
-3. Dis le problème en UNE phrase courte que la cible pense déjà tout bas.
-4. Montre ${nom} en action avec un écran RÉEL du produit (liste ci-dessous) : UN seul geste précis, UN résultat visible. Pas d'adjectifs creux (« révolutionnaire », « incroyable », « facile »).
-5. Lève l'objection la plus probable (prix, temps d'installation, « j'ai déjà un outil ») seulement si elle tient en quelques mots.
-6. Appel à l'action simple et unique.
+1. Choisis UN client précis dans la clientèle ci-dessous et UN problème concret qu'il vit chaque semaine, avec ce qu'il lui coûte (argent perdu, temps, image). Jamais de problème vague.
+2. ACCROCHE, dite en 2 secondes, 9 mots au plus, sans virgule d'introduction. Elle montre une perte, une erreur ou une tension que la cible reconnaît tout de suite. Formats : question qui pique, « arrête de… », avant/après, idée reçue renversée. Jamais « POV », jamais de bonjour, jamais le nom du logiciel.
+3. Dis la conséquence en UNE phrase courte.
+4. DÉMONSTRATION : ${demos.length ? "raconte un ou deux gestes de la liste DÉMONSTRATIONS, exactement comme ils se passent : ce qu'on touche (avec le mot du bouton), puis ce qui change à l'écran. Rien d'autre : l'image montrera ce geste pendant que la voix le dit. 60 à 110 caractères par démonstration." : `montre ${nom} en action avec un écran RÉEL du produit : UN geste précis, UN résultat visible.`} Pas d'adjectifs creux (« révolutionnaire », « incroyable », « facile »).
+5. Une raison d'essayer maintenant (le prix d'entrée, « ton client n'a pas de compte à créer »…) seulement si elle tient en quelques mots.
+6. APPEL À L'ACTION : un verbe, le nom ${nom}, et « lien en bio ».
 Ton : quelqu'un qui parle à un ami, phrases courtes, rythme oral, ${/particulier|grand public|b2c/i.test(String(c.clientele ?? "")) ? "tutoiement" : "tutoiement sauf si la cible est très formelle"}. Le présentateur est généré par IA : il présente ${nom} au spectateur (« tu ouvres », « ton client accepte ») et ne se fait JAMAIS passer pour un client, un utilisateur ou un professionnel du métier (pas de « je », « moi », « mon »), et ne cite aucun client, prénom ou histoire vécue inventés. Aucune promesse de revenus, aucun chiffre inventé présenté comme un fait sur ${nom}, aucun nom de concurrent.
 
 LE PRODUIT
@@ -87,16 +94,17 @@ LE PRODUIT
 - Qui paie : ${c.qui_paie ?? ""}
 - Écrans réels : ${ecrans || "aucun écran confirmé ; ne prétends pas montrer une fonction déjà construite"}
 ${vraies.length ? `- FONCTIONS PROUVÉES, les seules que tu peux dire ou montrer : ${vraies.join(" ; ")}
+` : ""}${demos.length ? `- DÉMONSTRATIONS relevées dans le vrai logiciel (les noms affichés sont des exemples : ne les dis jamais) :\n${demos.map((x: any) => "  " + decrireDemo(x)).join("\n")}
 ` : ""}- Ce qu'il fait mieux que l'existant : ${ameliorations || "non précisé"}
 - Formules : ${(c.formules ?? []).map((f: Record<string, unknown>) => `${f.nom} ${f.prix} €/mois`).join(", ")}
 ${d.offre ? `- L'offre du membre, avec ses mots (PRIORITAIRE sur tout le reste) : ${String(d.offre).slice(0, 1200)}
 ` : ""}${angle ? `- Angle imposé par le membre : ${angle}
-` : ""}${memoire ? `\n${memoire}\n` : ""}${pubs.length ? `\nPUBS OBSERVÉES DANS CE MARCHÉ (leur rentabilité n'est pas vérifiée) — reprends leurs ANGLES et leurs leviers, jamais leurs phrases ni leurs marques : ${pubs.join(" | ")}\n` : ""}${accroches.length ? `\nAccroches déjà utilisées par ce membre (change de format et d'angle) : ${accroches.join(" | ")}\n` : ""}
+` : ""}${memoire ? `\n${memoire}\n` : ""}${pubs.length ? `\nPUBS OBSERVÉES DANS CE MARCHÉ (leur rentabilité n'est pas vérifiée) — reprends leurs ANGLES et leurs leviers, jamais leurs phrases ni leurs marques : ${pubs.join(" | ")}\n` : ""}${accroches.length ? `\nVidéos déjà faites (prends un AUTRE problème, un AUTRE argument et une AUTRE démonstration) :\n${faites.map((x) => `- ${x?.accroche} — ${x?.angle ?? ""}`).join("\n")}\n` : ""}
 Rends un objet JSON :
 - titre : 4 à 7 mots pour retrouver la vidéo
 - angle : l'angle en une phrase
-- accroche : la phrase des 3 premières secondes (moins de 10 mots), qui arrête le défilement
-- plans : 3 à 5 objets { temps (ex. "0-3 s"), a_dire (texte exact à dire), a_montrer (ce qu'on voit : visage, écran du SaaS, geste) }
+- accroche : la phrase des 2 premières secondes, identique au a_dire du premier plan (9 mots au plus), qui arrête le défilement
+- plans : 3 à 5 objets { temps (ex. "0-2 s"), a_dire (texte exact à dire), demo (le numéro de la démonstration racontée par ce plan, sinon null), a_montrer (ce qu'on voit : visage, ou écran et geste) }. Le premier plan (l'accroche) et le dernier (l'appel à l'action) montrent le présentateur : demo null${demos.length ? " ; au moins un plan au milieu cite une démonstration" : ""}
 - texte_complet : tout le texte parlé, d'un seul tenant (sert aussi à l'avatar) : 45 à 55 mots et 320 caractères au maximum, pour 15 à 20 secondes à l'oral (c'est la somme des a_dire)
 - legende : la légende de la publication (2 phrases + appel à l'action)
 - hashtags : 5 hashtags en français
@@ -106,9 +114,14 @@ Rends un objet JSON :
     if ((e as { status?: number })?.status === 503) throw new HttpError(503, "Bingoo est en pause quelques instants : réessaie dans quelques minutes. Rien n'a été décompté de tes vidéos du mois.");
     throw e;
   });
-  let script = await ecrire(); const fausses = (x: any): string[] => construit ? phrasesFausses(construit, [x?.accroche, x?.texte_complet, x?.legende].filter(Boolean).join(" ")) as string[] : [];
-  const { fauxTemoignage } = await import("./duree-ugc.mjs"), vecu = (x: any): string[] => fauxTemoignage([x?.accroche, x?.texte_complet, x?.legende]);
-  { const f = fausses(script), t = vecu(script); if (f.length || t.length) { script = await ecrire(`${f.length ? `\n\nTa version précédente promettait ce que le produit ne fait pas : ${f.map((x) => `« ${x} »`).join(" ; ")}. Réécris sans ces promesses.` : ""}${t.length ? `\n\nTa version précédente faisait parler le présentateur comme un utilisateur : ${t.map((x) => `« ${x} »`).join(" ; ")}. Réécris en t'adressant au spectateur, sans « je » ni « moi ».` : ""}`); if (fausses(script).length) throw new HttpError(502, "Le script promettait une fonction absente : il n'a pas été gardé. Réessaie."); if (vecu(script).length) throw new HttpError(502, "Le script ressemblait à un faux témoignage : il n'a pas été gardé. Réessaie."); } }
+  // Contrôlé avant de payer le rendu : promesses, faux témoignage, accroche, démonstration racontée telle quelle, angle neuf. Deux corrections au plus.
+  const defauts = (x: any): string[] => [...(construit ? (phrasesFausses(construit, [x?.accroche, x?.texte_complet, x?.legende].filter(Boolean).join(" ")) as string[]).map((f) => `le produit ne fait pas ça : « ${f} »`) : []), ...defautsScript(x, { nom, demos, deja: memes, formules: c.formules ?? [] })];
+  let script: any = null, manques: string[] = refaire?.defauts ?? [];
+  for (let k = 0; k < 3; k++) {
+    script = relierScript(await ecrire(manques.length ? `\n\nTa version précédente a été refusée :\n- ${manques.join("\n- ")}${script ? `\nVersion refusée : ${script.texte_complet}` : ""}\nCorrige chaque point et rends l'objet JSON complet.` : ""), demos);
+    manques = defauts(script); if (!manques.length) break; console.warn("script ugc refusé :", manques.join(" | "));
+  }
+  if (manques.length) throw new HttpError(502, "Le script n'était pas au niveau : il n'a pas été gardé. Réessaie.");
   if (!script?.texte_complet || !Array.isArray(script?.plans)) throw new HttpError(502, "Le script n'a pas pu être écrit. Réessaie.");
   // Le présentateur du projet est figé avec la vidéo : un nouvel essai, même des jours plus tard, reprend le même
   const { lirePresentateurServeur, presentateurProjet } = await import("./presentateur.mjs");
@@ -119,7 +132,7 @@ Rends un objet JSON :
     ?? presentateurPour((await listerAvatars().catch(() => ({ avatars: [] }))).avatars, metierVise(c.clientele, d.idea, c.concept, d.inspiration?.pour_qui));
   const { tenirDuree } = await import("./duree-ugc.mjs");
   const scriptLie = { ...tenirDuree(script), projet_app_id: construit ? app.id : null, presentateur };
-  const { data, error } = await admin.from("ugc_videos").insert({ workspace_id: ws.id, script: scriptLie }).select("id, statut, script, cree").single();
+  const { data, error } = await (refaire ? admin.from("ugc_videos").update({ script: { ...scriptLie, presentateur: refaire.presentateur ?? presentateur }, statut: "script", video_url: null, montage_url: null, montage_erreur: null, controle: null, erreur: null, fournisseur_id: null, maj: new Date().toISOString() }).eq("id", refaire.id).eq("workspace_id", ws.id) : admin.from("ugc_videos").insert({ workspace_id: ws.id, script: scriptLie })).select("id, statut, script, cree").single();
   if (error) throw new HttpError(500, error.message);
   return { video: data };
 }
@@ -153,18 +166,21 @@ export async function rendreAvatar(wsId: string, id: string, choix: string | nul
     // Une voix française du même genre que l'avatar
     const r = await fetch("https://api.heygen.com/v3/voices?language=French&limit=50", { headers: h }).then((x) => x.json()).catch(() => null);
     const fr = (r?.data ?? []).filter((x: Record<string, unknown>) => /french/i.test(String(x.language ?? "")));
-    voix = (fr.find((x: Record<string, unknown>) => !genre || x.gender === genre) ?? fr[0])?.voice_id ?? "";
+    const { voixPour } = await import("./presentateur.mjs"); voix = voixPour(fr, genre)?.voice_id ?? "";
   }
   if (!avatar || !voix) throw new HttpError(503, "Le service d'avatar n'a pas répondu. Réessaie dans un instant.");
   // 20 secondes au plus, même pour un script écrit avant cette règle ; le script raccourci est gardé, le montage suit ses plans
   const { tenirDuree, mentionIA } = await import("./duree-ugc.mjs"), tenu = tenirDuree(v.script), court = { ...tenu, legende: mentionIA(tenu?.legende) }; // la légende à publier dit que le présentateur est généré
   { const { error } = await admin.from("ugc_videos").update({ script: court }).eq("id", id); if (error) throw new HttpError(500, error.message); }
   const texte = String(court?.texte_complet ?? "");
-  const r = await fetch("https://api.heygen.com/v3/videos", { method: "POST", headers: h, body: JSON.stringify({
+  const corps = {
     type: "avatar", avatar_id: avatar, script: texte, voice_id: voix, aspect_ratio: "9:16", resolution: moteur ? "1080p" : "720p",
     ...(moteur ? { engine: { type: moteur } } : {}),
     title: String((v.script as Record<string, unknown>)?.titre ?? "UGC").slice(0, 80),
-  }) });
+  }, envoyer = (x: Record<string, unknown>) => fetch("https://api.heygen.com/v3/videos", { method: "POST", headers: h, body: JSON.stringify(x) });
+  // Voix plus vivante et un peu plus rapide, accent de France ; un réglage refusé par HeyGen ne bloque jamais la vidéo (rien n'est facturé sur un refus)
+  let r = await envoyer({ ...corps, voice_settings: { speed: 1.06, locale: "fr-FR", engine_settings: { engine_type: "heygen_voice", expressiveness: 0.75 } } });
+  if (r.status === 400 || r.status === 422) { console.warn("réglages de voix refusés :", (await r.clone().text()).slice(0, 200)); r = await envoyer(corps); }
   const j = await r.json().catch(() => ({}));
   const vid = j?.data?.video_id;
   if (!r.ok || !vid) {
@@ -234,6 +250,23 @@ export async function suivreRendus(wsId: string) {
     }
     else if (st === "failed") await admin.from("ugc_videos").update({ statut: "erreur", erreur: String(r?.data?.failure_message ?? "Rendu échoué").slice(0, 300), maj: new Date().toISOString() }).eq("id", v.id);
   }
+  await refaireRetenues(wsId).catch((e) => console.error("reprise vidéo", (e as Error)?.message));
   // Le montage avec les vrais écrans part tout de suite : la tâche planifiée de GitHub peut attendre des heures (25 déc. 2026)
   if (pretes) { const { lancerTache } = await import("./robots.ts"); await lancerTache(admin, "ugc-montage.yml", 0).catch(() => null); }
+}
+
+/** Une vidéo dont le contrôle qualité refuse le script ou la voix est réécrite et refilmée une fois, sans que le membre ait rien à faire.
+ *  Budget : une reprise par vidéo, deux par espace et par mois ; le plafond du jour s'applique aussi. */
+async function refaireRetenues(wsId: string) {
+  const { data } = await admin.from("ugc_videos").select("id, script, controle, reprises").eq("workspace_id", wsId).eq("statut", "pret").eq("reprises", 0).like("montage_erreur", "À refaire%").limit(3);
+  for (const v of data ?? []) {
+    const { count } = await admin.from("ugc_videos").select("id", { count: "exact", head: true }).eq("workspace_id", wsId).gt("reprises", 0).gte("maj", debutMois());
+    if ((count ?? 0) >= 2) { await admin.from("ugc_videos").update({ montage_erreur: "Retenue par le contrôle qualité." }).eq("id", v.id); continue; }
+    // Compté avant de payer, par un seul passage à la fois
+    const { data: pris } = await admin.from("ugc_videos").update({ reprises: 1, maj: new Date().toISOString() }).eq("id", v.id).eq("reprises", 0).select("id"); if (!pris?.length) continue;
+    try {
+      const { data: ws } = await admin.from("workspaces").select("*").eq("id", wsId).single(), s = v.script as any, defauts = ((v.controle as any)?.defauts ?? []).map((d: any) => String(d.quoi)).slice(0, 8);
+      await ecrireScript(ws, { angle: s?.angle, refaire: { id: v.id, defauts, presentateur: s?.presentateur ?? null } }); await rendreAvatar(wsId, String(v.id));
+    } catch (e) { if ((e as any)?.status === 503) await admin.from("ugc_videos").update({ reprises: 0 }).eq("id", v.id).eq("statut", "pret"); throw e; }
+  }
 }

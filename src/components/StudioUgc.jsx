@@ -15,17 +15,17 @@ function Script({ v, avatarDispo, avatars, onAvatar }) {
       <span className="min-w-0 flex-1">
         <span className="block text-[15px] font-bold text-[#10243E]">{s.titre ?? "Vidéo UGC"}</span>
         <span className="mt-0.5 block text-[14px] text-[#26476F]">« {s.accroche} »</span>
-        <span className="mt-1 block text-[12px] text-[#7A8AA0]">{s.presentateur?.nom ? `Présenté par ${s.presentateur.nom} · ` : ""}{v.statut === "pret" ? "Vidéo avatar prête" : v.statut === "rendu_en_cours" ? "Vidéo avatar en cours de rendu…" : v.statut === "erreur" ? "Rendu avatar échoué" : "Script prêt à tourner"} · {new Date(v.cree).toLocaleDateString("fr-FR")}</span>
+        <span className="mt-1 block text-[12px] text-[#7A8AA0]">{s.presentateur?.nom ? `Présenté par ${s.presentateur.nom} · ` : ""}{v.statut === "pret" ? (v.montage_url ? "Vidéo prête à publier" : "Montage et contrôle en cours") : v.statut === "rendu_en_cours" ? "Vidéo avatar en cours de rendu…" : v.statut === "erreur" ? "Rendu avatar échoué" : "Script prêt à tourner"} · {new Date(v.cree).toLocaleDateString("fr-FR")}</span>
       </span>
       <ChevronDown size={18} className={`mt-1 shrink-0 text-[#7A8AA0] ${ouvert ? "rotate-180" : ""}`}/>
     </button>
     {ouvert && <div className="border-t border-[#EEF2F7] p-4 text-[14px] text-[#10243E]">
-      {v.statut === "pret" && v.video_url && <div className="mb-4 flex flex-wrap items-end gap-4">
-        {/* La version montée montre les vrais écrans du SaaS pendant les plans qui les citent ; sinon l'avatar seul */}
-        <video src={v.montage_url || v.video_url} controls playsInline className="aspect-[9/16] w-[200px] rounded-xl bg-black"/>
+      {v.statut === "pret" && !v.montage_url && <p className="mb-4 rounded-xl bg-[#F1F6FD] px-4 py-3 text-[14px] text-[#26476F]">{!v.montage_erreur ? "Bingoo monte la vidéo avec ton vrai logiciel, puis la contrôle (quelques minutes)." : /^À refaire/.test(v.montage_erreur) && !v.reprises ? "Le contrôle qualité a retenu cette vidéo : Bingoo la refait, tu n'as rien à faire." : "Cette vidéo n'a pas passé le contrôle qualité : Bingoo ne te la livre pas. L'équipe est prévenue."}</p>}
+      {v.statut === "pret" && v.montage_url && <div className="mb-4 flex flex-wrap items-end gap-4">
+        <video src={v.montage_url} controls playsInline className="aspect-[9/16] w-[200px] rounded-xl bg-black"/>
         <div className="grid gap-2">
-          {v.montage_url ? <p className="text-[13px] font-semibold text-[#15803D]">Avec les vrais écrans de ton SaaS</p> : !v.montage_erreur && <p className="text-[13px] text-[#52647B]">Bingoo ajoute les vrais écrans de ton SaaS (quelques minutes).</p>}
-          <a href={v.montage_url || v.video_url} download className="inline-flex items-center gap-2 rounded-xl border border-[#D5E3F2] px-4 py-2 font-semibold text-[#164781]"><Download size={16}/> Télécharger</a>
+          <p className="text-[13px] font-semibold text-[#15803D]">Avec ton vrai logiciel{v.controle?.ok ? `, contrôlée sur ${v.controle.controles.length} points` : ""}</p>
+          <a href={v.montage_url} download className="inline-flex items-center gap-2 rounded-xl border border-[#D5E3F2] px-4 py-2 font-semibold text-[#164781]"><Download size={16}/> Télécharger</a>
           {v.montage_url && <a href={v.video_url} download className="text-[13px] text-[#52647B] underline">Version avatar seul</a>}
         </div>
       </div>}
@@ -72,7 +72,7 @@ export default function StudioUgc({ workspaceId, regime, onOffres }) {
   useEffect(() => { charger(); }, [charger]);
   useEffect(() => { if (etat?.avatar_dispo && !avatars.length) fn("v/studio-ugc", { workspace_id: workspaceId, action: "avatars" }).then((r) => setAvatars(r?.avatars ?? [])).catch(() => null); }, [etat?.avatar_dispo, avatars.length, workspaceId]);
   useEffect(() => {
-    if (!etat?.videos?.some((v) => v.statut === "rendu_en_cours")) return;
+    if (!etat?.videos?.some((v) => v.statut === "rendu_en_cours" || (v.statut === "pret" && !v.montage_url && !v.reprises))) return;
     const t = setInterval(() => { if (!document.hidden) charger(); }, 15000);
     return () => clearInterval(t);
   }, [etat, charger]);

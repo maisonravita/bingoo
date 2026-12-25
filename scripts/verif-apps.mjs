@@ -405,6 +405,11 @@ for (const a of apps) {
     } catch (e) { console.log("  œil impossible :", String(e?.message ?? e).slice(0, 160)); }
   }
   const qualite = await jouerContrat(a);
+  // Ce qu'une vidéo pourra montrer de ce SaaS : relevé une fois par version livrable, avant l'écriture des scripts
+  if (!BLANC && !a.apercu && a.spec?.type !== "site" && qualite?.resultats?.every((x) => x.ok !== false)) try {
+    const [d] = await q(`select (demos->>'version')::int as v from saas_apps where id = ${lit(a.id)}`);
+    if (d?.v !== a.version) { const { releverDemos } = await import("./ugc-demos.mjs"), l = await releverDemos({ spec: a.spec, navigateur: browser, appHtml }); await q(`update saas_apps set demos = ${lit(JSON.stringify({ version: a.version, liste: l }))}::jsonb where id = ${lit(a.id)} and version = ${Number(a.version)}`); console.log(`  démonstrations filmables : ${l.length}`); }
+  } catch (e) { console.log("  démonstrations non relevées :", String(e?.message ?? e).slice(0, 160)); }
   // Envoi à Bingoo! (clé interne lue dans la base, jamais affichée) : enregistre le résultat et lance la réparation
   if (BLANC) continue;
   // Même contrat que le robot ouvert dans l'Atelier : le serveur transmet aussi les défauts visuels structurés.

@@ -1,12 +1,13 @@
-// Vidéos UGC avec les VRAIS écrans du SaaS (roadmap, point 22).
-// HeyGen ne filme que l'avatar. Ici, pour chaque vidéo rendue : les plans du script qui nomment un écran du SaaS sont
-// recouverts par la capture de cet écran (mêmes données d'exemple que le robot de vérification), l'avatar restant visible
-// en dessous et la voix intacte. Le résultat (9:16) est déposé chez Bingoo et proposé au membre dans Studio UGC.
-import { execFileSync, spawnSync } from "node:child_process";
+// Vidéos UGC avec le VRAI logiciel du SaaS. HeyGen ne filme que le présentateur ; ici la vidéo est montée image par image (ugc-film.mjs) :
+// voix calée au mot près, vrai logiciel touché au doigt (ugc-demos.mjs), carte de fin, puis contrôlée (ugc-controle.mjs). Un défaut réparable est réparé
+// et remonté ; un défaut du script ou de la voix n'est jamais livré : la vidéo part « à refaire » (une seule fois, dans le budget).
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
-import http from "node:http";
-import { calerSegments, parole, sousTitres, ongletDit } from "./ugc-plans.mjs";
-import { bandeauFin, scene, sousTitre } from "./ugc-scenes.mjs";
+import { horloge, parole } from "./ugc-plans.mjs";
+import { capturerDemo, ouvrirSaas, releverDemos } from "./ugc-demos.mjs";
+import { FACE, alignerMots, choisirDemos, lignes, momentGeste, pageFilm, rythme, tempsPlans } from "./ugc-film.mjs";
+import { controler } from "./ugc-controle.mjs";
+import { chargerCoque, horsLigne, navigateurLocal } from "./qualite/rejouer.mjs";
 
 const TOK = process.env.SUPABASE_ACCESS_TOKEN, REF = "fbsjbnnmzazylmquzryo", BASE = `https://${REF}.supabase.co`;
 const MAX = Number(process.env.MAX || 3), VIDEO = process.env.VIDEO || "";
@@ -27,81 +28,69 @@ async function cleService() {
 
 // LOCAL=fichier.json ([{ id, video_url, plans, texte, spec, slug }]) : montage d'essai sur cette machine, rien n'est lu ni écrit chez Bingoo
 const LOCAL = process.env.LOCAL;
-const videos = LOCAL ? JSON.parse(fs.readFileSync(LOCAL)) : await q(`select v.id, v.workspace_id, v.video_url, v.script->'plans' as plans, v.script->>'texte_complet' as texte, a.spec, a.slug
+const videos = LOCAL ? JSON.parse(fs.readFileSync(LOCAL)) : await q(`select v.id, v.workspace_id, v.video_url, v.script, a.spec, a.slug, a.demos
   from ugc_videos v
-  join lateral (select spec, slug from saas_apps where workspace_id = v.workspace_id and id::text = v.script->>'projet_app_id' and statut = 'pret' and spec ? 'ecrans' limit 1) a on true
+  join lateral (select spec, slug, demos from saas_apps where workspace_id = v.workspace_id and id::text = v.script->>'projet_app_id' and statut = 'pret' and spec ? 'ecrans' limit 1) a on true
   where v.statut = 'pret' and v.video_url is not null
   ${VIDEO ? `and v.id = ${lit(VIDEO)}` : "and v.montage_url is null and v.montage_erreur is null"}
   order by v.maj desc limit ${MAX}`);
 console.log(`${videos.length} vidéo(s) à monter`);
 if (!videos.length) process.exit(0);
 
-execFileSync("npx", ["esbuild", "src/lib/appShell.js", "--bundle", "--format=esm", "--platform=node", "--outfile=/tmp/appShell.montage.mjs", "--log-level=warning"], { stdio: "inherit" });
-const { appHtml } = await import("/tmp/appShell.montage.mjs");
-const { chromium } = await import("playwright").catch(() => import("playwright-core"));
-let page = "";
-const srv = http.createServer((req, res) => { res.writeHead(200, { "content-type": "text/html; charset=utf-8" }); res.end(page); }).listen(0);
-const port = srv.address().port;
-const nav = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+
+const nav = process.env.CHROME ? await navigateurLocal() : await (await import("playwright")).chromium.launch(), appHtml = await chargerCoque();
+const PY = process.env.PYTHON || "python3", IPS = 30, sh = (c, a) => spawnSync(c, a, { encoding: "utf8", maxBuffer: 1 << 26 });
+
+/** L'heure de chaque mot : transcription locale gratuite (faster-whisper) ; à défaut, estimée d'après les silences. */
+function ecouter(brut, texte, duree) {
+  const r = sh(PY, ["scripts/ugc-ecoute.py", brut]); let dits = null; try { dits = JSON.parse(r.stdout.trim().split("\n").pop()); } catch { console.log("  transcription indisponible :", String(r.stderr).trim().split("\n").pop()?.slice(0, 160)); }
+  if (dits?.length) return { ...alignerMots(texte, dits), entendu: dits.map((d) => d.mot).join(" "), mesure: true };
+  const voix = parole(sh("ffmpeg", ["-hide_banner", "-i", brut, "-af", "silencedetect=noise=-34dB:d=0.16", "-f", "null", "-"]).stderr, duree), a = horloge(voix), M = texte.trim().split(/\s+/), tot = M.reduce((n, m) => n + m.length + 1, 0); let n = 0;
+  return { mots: alignerMots(texte, M.map((mot) => { const d = a(n / tot); n += mot.length + 1; return { mot, debut: d, fin: a(n / tot) }; })).mots, fidelite: null, mesure: false };
+}
+
+async function monter(v, dossier, refus = []) {
+  const brut = `${dossier}/avatar.mp4`, script = typeof v.script === "string" ? JSON.parse(v.script) : v.script, plans = script.plans, texte = script.texte_complet || plans.map((p) => p.a_dire).join(" ");
+  const duree = Number(sh("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", brut]).stdout.trim());
+  // 1. La voix, au mot près, silences raccourcis
+  const { mots: M0, fidelite, entendu, mesure } = v.voix ??= ecouter(brut, texte, duree), R = rythme(M0, duree), mots = M0.map((m) => ({ mot: m.mot, debut: R.vers(m.debut), fin: R.vers(m.fin) })), temps = tempsPlans(plans, mots), L = lignes(mots);
+  // 2. Le vrai logiciel : la démonstration que chaque phrase raconte, jouée et photographiée
+  const demos = v.demos_vues ??= (v.demos?.liste?.length ? v.demos.liste : await releverDemos({ spec: v.spec, navigateur: nav, appHtml, servir: horsLigne })), choix = choisirDemos(plans, demos.filter((d) => !refus.includes(d.n)), v.spec), shots = [], P = [], rates = [];
+  if (choix.some(Boolean)) { const p = await ouvrirSaas({ spec: v.spec, navigateur: nav, appHtml, servir: horsLigne }); for (const [i, d] of choix.entries()) { let shot = null; if (d && temps[i].fin - temps[i].debut >= 1.6) { try { const s = await capturerDemo(p, d); shot = shots.push({ ...s, n: d.n, geste: momentGeste(d, temps[i]) }) - 1; if (s.cible2) shots[shot].geste2 = Math.min(shots[shot].geste + 1.1, temps[i].fin - 0.5); } catch (e) { rates.push({ n: d.n, pourquoi: e.message }); } } P.push({ ...temps[i], mots: undefined, shot, demo: shot == null ? null : d }); } await p.fermer(); }
+  else P.push(...temps.map((t) => ({ debut: t.debut, fin: t.fin, shot: null, demo: null })));
+  P.forEach((p, i) => { if (P[i + 1]) p.fin = P[i + 1].debut; });
+  // 3. Les images : présentateur (visage repéré) et logiciel composés dans une page, puis filmés
+  const vis = sh(PY, ["scripts/ugc-visage.py", brut]).stdout.trim().split(" ").map(Number), face = vis.length === 3 && vis.every((x) => x > 0) ? { cx: vis[0], cy: vis[1], h: vis[2] } : FACE, cta = P.length > 1 && P.at(-1).shot == null ? Math.max(P.at(-1).debut, R.total - 4.5) : Math.max(0, R.total - 2.6); if (P.at(-1).shot != null) { P.at(-1).fin = cta; if (cta - P.at(-1).debut < 1.6) P.at(-1).shot = P.at(-1).demo = null; } // la carte de fin ne recouvre jamais une démonstration
+  fs.rmSync(`${dossier}/f`, { recursive: true, force: true }); fs.mkdirSync(`${dossier}/f`); execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", brut, "-vf", `fps=${IPS},scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1920`, "-q:v", "2", `${dossier}/f/%05d.jpg`]);
+  const nb = fs.readdirSync(`${dossier}/f`).length, total = Math.round(R.total * IPS), film = { spec: v.spec, total: R.total, lignes: L, plans: P.map(({ debut, fin, shot }) => ({ debut, fin, shot })), shots, face, cta, coupes: L.filter((l, i) => i && /[.!?…]$/.test(L[i - 1].mots.at(-1).mot)).map((l) => l.debut) };
+  const image = (i) => String(Math.min(nb, Math.max(1, Math.round(R.depuis(i / IPS) * IPS) + 1))).padStart(5, "0");
+  const page = await nav.newPage({ viewport: { width: 1080, height: 1920 } }), H = "https://montage.test/";
+  await page.route("**/*", async (r) => { const u = r.request().url(); if (u === H) return r.fulfill({ contentType: "text/html; charset=utf-8", body: pageFilm(film) }); if (u.startsWith(H + "f/")) return r.fulfill({ contentType: "image/jpeg", body: fs.readFileSync(`${dossier}/${u.slice(H.length)}`) }); if (horsLigne && (await horsLigne(r, u))) return; return /^https:\/\/fonts\./.test(u) ? r.continue() : r.abort(); });
+  await page.goto(H, { waitUntil: "load" }); await page.evaluate(() => window.pret); const sousTitres = [];
+  const sortie = `${dossier}/montage.mp4`, tic = shots.flatMap((s) => [s.geste, s.geste2].filter(Boolean)), garde = R.garder.map(([a, b], i) => `[0:a]atrim=${a.toFixed(3)}:${b.toFixed(3)},asetpts=PTS-STARTPTS[a${i}]`).join(";");
+  // Voix à -14 LUFS (niveau des réseaux) ; un léger « tic » à chaque toucher
+  const son = `${garde};${R.garder.map((_, i) => `[a${i}]`).join("")}concat=n=${R.garder.length}:v=0:a=1,aresample=48000,loudnorm=I=-14:TP=-1.5:LRA=9,aresample=48000[voix];${tic.map((t, i) => `sine=f=1500:d=0.045:r=48000,afade=t=out:st=0.004:d=0.04,volume=0.5,adelay=${Math.round(t * 1000)}:all=1[c${i}];`).join("")}[voix]${tic.map((_, i) => `[c${i}]`).join("")}amix=inputs=${tic.length + 1}:normalize=0:duration=first,alimiter=limit=0.85[a]`;
+  const ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-i", brut, "-f", "image2pipe", "-framerate", String(IPS), "-c:v", "mjpeg", "-i", "-", "-filter_complex", son, "-map", "1:v", "-map", "[a]", "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p", "-color_range", "tv", "-vf", "scale=in_range=full:out_range=tv", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", "-t", R.total.toFixed(3), sortie], { stdio: ["pipe", "inherit", "inherit"] }), fini = new Promise((ok, ko) => ff.on("close", (c) => c ? ko(new Error("encodage " + c)) : ok()));
+  for (let i = 0; i < total; i++) { await page.evaluate(([t, u]) => window.rendre(t, u), [i / IPS, `${H}f/${image(i)}.jpg`]); if (i % 6 === 3) { const m = await page.evaluate(() => window.mesures()); if (m) sousTitres.push({ t: i / IPS, ...m }); } if (!ff.stdin.write(await page.screenshot({ type: "jpeg", quality: 93 }))) await new Promise((r) => ff.stdin.once("drain", r)); }
+  ff.stdin.end(); await fini; await page.close();
+  return { sortie, bilan: await controler({ sortie, script, spec: v.spec, plans: P, demos, shots: shots.map(({ haut, avant, milieu, apres, ...s }) => s), rates, lignes: L, sousTitres, fidelite, entendu, mesure, cta, total: R.total }) };
+}
 
 for (const v of videos) {
-  const dossier = `/tmp/montage-${v.id}`; fs.mkdirSync(dossier, { recursive: true });
+  const dossier = `/tmp/montage-${v.id}`; fs.mkdirSync(dossier, { recursive: true }); const debut = Date.now();
   try {
-    // 1. La vidéo avatar et sa durée réelle
-    const brut = `${dossier}/avatar.mp4`;
-    if (LOCAL) fs.copyFileSync(v.video_url, brut);
-    else { const f = await fetch(v.video_url); if (!f.ok) throw new Error(`vidéo avatar introuvable (${f.status})`); fs.writeFileSync(brut, Buffer.from(await f.arrayBuffer())); }
-    const duree = Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", brut]).toString().trim());
-    const plans = typeof v.plans === "string" ? JSON.parse(v.plans) : v.plans;
-    // La voix, silences exclus : les écrans et les sous-titres suivent ce qui est dit
-    const ecoute = spawnSync("ffmpeg", ["-hide_banner", "-i", brut, "-af", "silencedetect=noise=-34dB:d=0.16", "-f", "null", "-"], { encoding: "utf8" }).stderr, voix = parole(ecoute, duree);
-    const segs = calerSegments(plans, v.spec, duree, voix), st = sousTitres(v.texte || plans.map((p) => p.a_dire).join(" "), voix);
-    console.log(v.id, `${duree.toFixed(1)} s`, segs.map((s) => `${s.titre} ${s.debut}-${s.fin}s`).join(" · ") || "aucun écran nommé", `${st.length} sous-titres`);
-    if (!segs.length) { await q(`update ugc_videos set montage_erreur = 'Le script ne montre aucun écran du SaaS' where id = ${lit(v.id)}`); continue; }
-
-    // 2. Les vrais écrans, comme sur un téléphone : lisibles dans une vidéo verticale, aux couleurs et avec le logo du SaaS
-    const p = await nav.newPage({ viewport: { width: 390, height: 600 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
-    if (LOCAL) { const { horsLigne } = await import("./qualite/rejouer.mjs"); await p.route("**/*", async (r) => { const u = r.request().url(); if (u.startsWith("http://localhost")) return r.continue(); if (horsLigne && (await horsLigne(r, u))) return; return r.abort(); }); }
-    const dessin = await nav.newPage({ viewport: { width: 1080, height: 1920 } }), images = {}, dessiner = async (nom, html) => { await dessin.setContent(html, { waitUntil: "networkidle", timeout: 20000 }).catch(() => null); await dessin.evaluate(() => document.fonts?.ready).catch(() => null); const f = `${dossier}/${nom}.png`; await dessin.screenshot({ path: f, omitBackground: true }); return f; };
-    for (const id of [...new Set(segs.map((s) => s.ecran))]) {
-      page = appHtml({ spec: v.spec, slug: v.slug, api: "https://exemple.invalid/api", capture: [id, id, id, id, id] });
-      await p.goto(`http://localhost:${port}/?e=${encodeURIComponent(id)}`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null);
-      await p.waitForFunction(() => { const t = document.querySelector("#cap main, #cap")?.innerText ?? ""; return t.trim().length > 60 && !/Chargement/.test(t); }, null, { timeout: 15000 }).catch(() => null);
-      await p.addStyleTag({ content: "*,*::before,*::after{animation:none!important;transition:none!important}#cap{width:100%!important;height:auto!important;min-height:100vh;display:block!important}#cap:has(main)>:not(main):not(:has(main)){display:none!important}#cap main{width:100%!important;max-width:none!important;padding:22px 18px!important}" }).catch(() => null);
-      // L'écran montre ce que la voix raconte : le bon onglet, puis les lignes concernées en haut de l'image
-      const boutons = p.locator('#cap main :is([role="tab"], button[aria-pressed])'), choix = ongletDit(await boutons.allInnerTexts().catch(() => []), segs.filter((s) => s.ecran === id).map((s) => s.dit).join(" "));
-      if (choix >= 0) { await boutons.nth(choix).click({ timeout: 3000 }).catch(() => null); }
-      await p.waitForTimeout(600);
-      if (!(await p.locator("#cap").count())) throw new Error(`écran « ${id} » non affiché`);
-      images[id] = await dessiner(id, scene(v.spec, (await p.screenshot()).toString("base64")));
-    }
-    const lignes = []; for (const [i, x] of st.entries()) lignes.push({ ...x, image: await dessiner(`st${i}`, sousTitre(v.spec, x.texte)) });
-    const fin = await dessiner("fin", bandeauFin(v.spec));
-    await p.close(); await dessin.close();
-
-    // Présentateur plein cadre : cadré à la poitrine, comme une vidéo filmée au téléphone. Son décor (salon, chalet) n'a rien à voir avec le métier du membre.
-    // 3. Montage 9:16 : écran du SaaS en grand et présentateur en médaillon pendant les plans d'écran ; présentateur plein cadre sinon ; sous-titres du début à la fin
-    const ids = Object.keys(images), calques = [...ids.map((id) => images[id]), ...lignes.map((x) => x.image), fin], quand = (a, b) => `between(t,${a},${b})`, montre = segs.map((s) => quand(s.debut, s.fin)).join("+");
-    const entrees = ["-i", brut, ...calques.flatMap((f) => ["-loop", "1", "-t", String(Math.ceil(duree) + 1), "-i", f])];
-    let g = `[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30,split=2[base][av];[av]crop=760:760:160:150,scale=300:300,format=rgba,geq=lum='p(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='if(lte(hypot(X-150,Y-150),148),255,0)'[rond];[base]crop=720:1280:180:100,scale=1080:1920:flags=lanczos,unsharp=5:5:0.5[c0];`, n = 0;
-    segs.forEach((s) => { g += `[c${n}][${ids.indexOf(s.ecran) + 1}:v]overlay=0:0:enable='${quand(s.debut, s.fin)}'[c${n + 1}];`; n++; });
-    g += `[c${n}][rond]overlay=700:1195:enable='${montre}'[c${n + 1}];`; n++;
-    lignes.forEach((x, i) => { g += `[c${n}][${ids.length + 1 + i}:v]overlay=0:0:enable='${quand(x.debut, x.fin)}'[c${n + 1}];`; n++; });
-    g += `[c${n}][${calques.length}:v]overlay=0:0:enable='gte(t,${Math.max(0, duree - 2.6).toFixed(2)})'[v]`;
-    const sortie = `${dossier}/montage.mp4`;
-    execFileSync("ffmpeg", ["-y", "-loglevel", "error", ...entrees, "-filter_complex", g, "-map", "[v]", "-map", "0:a?", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", "-t", String(duree), sortie], { stdio: "inherit" });
-
-    if (LOCAL) { console.log("✓ monté :", sortie); continue; }
-    // 4. Dépôt chez Bingoo (le membre la télécharge depuis Studio UGC)
-    const chemin = `ugc/${v.workspace_id}/${v.id}-montage.mp4`;
-    const up = await fetch(`${BASE}/storage/v1/object/apps/${chemin}`, { method: "POST", headers: { Authorization: `Bearer ${await cleService()}`, "content-type": "video/mp4", "x-upsert": "true" }, body: fs.readFileSync(sortie) });
-    if (!up.ok) throw new Error(`dépôt ${up.status} ${(await up.text()).slice(0, 200)}`);
-    const url = `${BASE}/storage/v1/object/public/apps/${chemin}`;
-    await q(`update ugc_videos set montage_url = ${lit(url)}, montage_at = now(), montage_erreur = null where id = ${lit(v.id)}`);
-    console.log("✓ monté :", url, `(${(fs.statSync(sortie).size / 1e6).toFixed(1)} Mo)`);
+    if (LOCAL) fs.copyFileSync(v.video_url, `${dossier}/avatar.mp4`);
+    else { const f = await fetch(v.video_url); if (!f.ok) throw new Error(`vidéo avatar introuvable (${f.status})`); fs.writeFileSync(`${dossier}/avatar.mp4`, Buffer.from(await f.arrayBuffer())); }
+    // Réparation gratuite : une démonstration refusée est remplacée par la suivante, trois montages au plus
+    let r, refus = []; for (let essai = 1; essai <= 3; essai++) { r = await monter(v, dossier, refus); console.log(v.id, `montage ${essai} (${Math.round((Date.now() - debut) / 1000)} s) :`, r.bilan.ok ? "conforme" : r.bilan.defauts.map((d) => d.quoi).join(" ; ")); if (r.bilan.ok || !r.bilan.remplacer.length) break; refus = [...refus, ...r.bilan.remplacer]; }
+    for (const c of r.bilan.controles) console.log(`  ${c.ok ? "✓" : "✗"} ${c.nom} : ${c.mesure}`);
+    if (LOCAL) { console.log("✓ monté :", r.sortie); continue; }
+    const essai = !!process.env.ESSAI, chemin = `ugc/${v.workspace_id}/${v.id}-${essai ? "essai" : "montage"}.mp4`;
+    const up = await fetch(`${BASE}/storage/v1/object/apps/${chemin}`, { method: "POST", headers: { Authorization: `Bearer ${await cleService()}`, "content-type": "video/mp4", "x-upsert": "true", "cache-control": "60" }, body: fs.readFileSync(r.sortie) }); if (!up.ok) throw new Error(`dépôt ${up.status} ${(await up.text()).slice(0, 200)}`);
+    const url = `${BASE}/storage/v1/object/public/apps/${chemin}`, bilan = lit(JSON.stringify(r.bilan)); console.log(r.bilan.ok ? "✓ livrable" : "✗ retenue", url, `(${(fs.statSync(r.sortie).size / 1e6).toFixed(1)} Mo)`); if (essai) continue;
+    await q(r.bilan.ok ? `update ugc_videos set montage_url = ${lit(url + "?v=" + Date.now())}, montage_at = now(), montage_erreur = null, controle = ${bilan}::jsonb where id = ${lit(v.id)}` : `update ugc_videos set montage_url = null, controle = ${bilan}::jsonb, montage_erreur = ${lit(("À refaire : " + r.bilan.defauts.map((d) => d.quoi).join(" ; ")).slice(0, 300))} where id = ${lit(v.id)}`);
   } catch (e) {
-    console.log("✗", v.id, e.message);
-    await q(`update ugc_videos set montage_erreur = ${lit(String(e.message).slice(0, 300))} where id = ${lit(v.id)}`).catch(() => {});
+    console.log("✗", v.id, e.stack); if (!LOCAL && !process.env.ESSAI) await q(`update ugc_videos set montage_erreur = ${lit(String(e.message).slice(0, 300))} where id = ${lit(v.id)}`).catch(() => {});
   }
 }
-await nav.close(); srv.close();
+await nav.close(); process.exit(0);

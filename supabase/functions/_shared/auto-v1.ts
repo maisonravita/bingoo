@@ -105,7 +105,7 @@ async function etapeAuto(ws: Workspace): Promise<string> {
   if (faites.length >= VIDEOS_LANCEMENT) {
     // Les rendus avatar se terminent chez HeyGen : on les relève ici (membre absent) ; le montage avec les vrais écrans suit (GitHub Actions)
     await suivreRendus(ws.id).catch(() => {});
-    const { data: rendus, error } = await admin.from("ugc_videos").select("id, statut, montage_url, montage_erreur, erreur, maj").eq("workspace_id", ws.id).in("id", faites).eq("script->>projet_app_id", app.id);
+    const { data: rendus, error } = await admin.from("ugc_videos").select("id, statut, montage_url, montage_erreur, reprises, erreur, maj").eq("workspace_id", ws.id).in("id", faites).eq("script->>projet_app_id", app.id);
     if (error || (rendus ?? []).length !== VIDEOS_LANCEMENT) { await noter(ws, { etat: "erreur", erreur: "Vidéos de lancement à vérifier dans Studio UGC." }); return "erreur"; }
     if ((rendus ?? []).some((v: any) => v.statut === "pret" && !v.montage_url && !v.montage_erreur)) { const { lancerTache } = await import("./robots.ts"); await lancerTache(admin, "ugc-montage.yml", 10).catch(() => null); }
     // Service d'avatar sans crédit : le script est gardé et le rendu retenté chaque heure. C'est à Bingoo de recharger, pas au membre d'intervenir.
@@ -116,11 +116,14 @@ async function etapeAuto(ws: Workspace): Promise<string> {
       if (auto.etat !== "rendus") await noter(ws, { etat: "rendus" });
       return "rendus";
     }
-    if ((rendus ?? []).some((v: any) => v.statut === "rendu_en_cours" || (v.statut === "pret" && !v.montage_url && !v.montage_erreur))) { if (auto.etat !== "rendus") await noter(ws, { etat: "rendus" }); return "rendus"; }
+    if ((rendus ?? []).some((v: any) => v.statut === "rendu_en_cours" || (v.statut === "pret" && !v.montage_url && (!v.montage_erreur || (/^À refaire/.test(v.montage_erreur) && !v.reprises))))) { if (auto.etat !== "rendus") await noter(ws, { etat: "rendus" }); return "rendus"; }
     if (!(rendus ?? []).every((v: any) => v.statut === "pret" && v.montage_url)) { await noter(ws, { etat: "erreur", erreur: "Certaines vidéos nécessitent une intervention dans Studio UGC." }); await alerteJean("Bingoo! : vidéo de lancement en échec", `Espace ${ws.id} : ${(rendus ?? []).map((v: any) => String(v.montage_erreur ?? v.erreur ?? v.statut)).join(" ; ").slice(0, 400)}. Le SaaS est livré ; le membre peut relancer la vidéo depuis Studio UGC.`); return "erreur"; }
     await noter(ws, { etat: "fini" }); return "fini";
   }
-  const angles = ["Le problème du quotidien que ton SaaS règle, montré en 15 secondes", "Avant / après : la même tâche sans et avec ton SaaS", "La réponse à l'objection la plus fréquente de la cible, prouvée par un geste dans ton SaaS"];
+  // Les gestes réels du SaaS (relevés par le robot après ses essais) avant d'écrire : sans eux, la voix et l'image peuvent se contredire. Trois quarts d'heure au plus.
+  const { data: rel } = await admin.from("saas_apps").select("demos, maj").eq("id", app.id).maybeSingle();
+  if ((rel?.demos as any)?.version !== app.version && Date.now() - Date.parse(String(rel?.maj ?? 0)) < 45 * 60e3) { if (auto.etat !== "videos") await noter(ws, { etat: "videos" }); return "videos"; }
+  const angles = ["LA PERTE : ce que le problème fait perdre (un client, de l'argent, une date), puis le geste qui l'évite", "LE GAIN DE TEMPS : la corvée répétée chaque semaine, avant / après, réglée en un geste", "LE CLIENT FINAL ou L'OBJECTION : ce que le client du professionnel vit de son côté, ou la raison qui fait hésiter, levée par un geste dans le logiciel"];
   // Un script illisible était redemandé chaque minute, et payé à chaque fois (24 déc. 2026) : trois essais par vidéo, comptés avant de payer
   if (!(await iaDisponible(ws.id))) { if (auto.etat !== "videos") await noter(ws, { etat: "videos" }); return "videos"; }
   const essais = auto.scripts?.n === faites.length ? auto.scripts.essais : 0;
