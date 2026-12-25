@@ -21,4 +21,8 @@ const { demo } = accorderDemo({ ...base(true), demo_ancre: "2027-02-01", demo: {
 // « Planifié » tient la place (deux chantiers planifiés tombaient sur la même équipe) et un devis lié n'est pas l'objet du planning : le titre l'est
 assert.equal(m.periode.accepte, "Planifié"); assert.equal(m.periode.demande, null); assert.match(controler(m, "demenagements", { apres: l("x", "A", "2027-03-02", "2027-03-02").data, voisins: [memes[0]], ressource: { nom: "A", actif: true } }), /A est déjà pris/);
 const avecDevis = base(true); avecDevis.collections.push({ nom: "clients", champs: [T("nom"), T("email", "email")] }, { nom: "devis", champs: [T("numero"), T("total", "montant")] }); avecDevis.collections[1].champs.push(T("client_id"), T("devis_id")); const pd = metierDe(avecDevis).periode; assert.equal(pd.sujet, null); assert.equal(pd.contact.col, "clients"); assert.equal(pd.titre, "titre");
+// Trois pages client réunies en une seule : ce n'est pas une perte, la remise à niveau gratuite passe
+const { pertes } = await import("../supabase/functions/_shared/consolider.mjs"), page = (id, lecture, ecriture = null) => ({ id, titre: id, public: true, lecture, ecriture });
+assert.deepEqual(pertes({ ecrans: [page("pub_devis", ["clients", "devis"], "reponses"), page("pub_facture", ["clients", "factures"])] }, { ecrans: [page("pub_devis", ["clients", "devis", "factures"], "reponses")] }), []);
+assert.equal(pertes({ ecrans: [page("pub_photos", ["photos"])] }, { ecrans: [page("pub_devis", ["clients"])] }).length, 1);
 console.log("demenageurs : ok");

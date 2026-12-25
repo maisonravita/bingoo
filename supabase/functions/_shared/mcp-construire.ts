@@ -13,6 +13,8 @@ import { FAMILLES, familleParDefaut } from "./familles.ts";
 import { DOC, DOC_PUBLIC, ICONES, erreurSyntaxe, nouveauSlug } from "./app-build.ts";
 import { sansIdentite } from "./identite.ts";
 
+/** Un texte trop long s'arrête à la fin d'une phrase : « ses factures, sans » se lisait sur la page du SaaS (25 déc. 2026). */
+const finDePhrase = (t: unknown, n: number) => { const x = String(t ?? "").trim(); if (x.length <= n) return x; const c = x.slice(0, n), k = Math.max(c.lastIndexOf(". "), c.lastIndexOf("! "), c.lastIndexOf("? ")); return k > n / 3 ? c.slice(0, k + 1) : c.replace(/[\s,;:]+\S*$/, "") + "…"; };
 const SITE = "https://www.bingoo.fr";
 import { controlerPage, GUIDE_PAGE, nettoyerPage, structureOrigine } from "./page-plan.ts";
 const TYPES = ["texte", "nombre", "montant", "date", "choix", "booleen", "email", "telephone", "lien", "json"];
@@ -250,7 +252,7 @@ export async function appelerConstruire(wsId: string, nom: string, a: any) {
     if (origine && nomSaas.toLowerCase().includes(String((origine as any).nom).toLowerCase())) throw new Error(`Le nom doit être original : pas « ${(origine as any).nom} ».`);
     const demo = a?.demo && typeof a.demo === "object" && !Array.isArray(a.demo) ? Object.fromEntries(Object.entries(a.demo).filter(([k, v]) => cols.has(k) && Array.isArray(v)).map(([k, v]) => [k, (v as any[]).slice(0, 30)])) : {};
     const spec0: any = {
-      nom: nomSaas, pitch: String(a?.pitch ?? "").slice(0, 300), cible: String(a?.cible ?? "").slice(0, 200), slogan: String(a?.slogan ?? a?.pitch ?? "").slice(0, 90),
+      nom: nomSaas, pitch: finDePhrase(a?.pitch, 300), cible: String(a?.cible ?? "").slice(0, 200), slogan: String(a?.slogan ?? a?.pitch ?? "").slice(0, 90),
       couleur: /^#[0-9a-f]{6}$/i.test(a?.couleur ?? "") ? a.couleur : "#4338CA", ...(a?.style ? { style: String(a.style) } : {}),
       famille, interface: F.interface, disposition: F.disposition, forme: "arrondi", fond: "blanc",
       formules: (Array.isArray(a?.formules) ? a.formules : []).slice(0, 3).filter((f: any) => f?.nom).map((f: any) => ({ nom: String(f.nom).slice(0, 40), prix: Number(f.prix) || 0, pour: String(f.pour ?? "").slice(0, 120), inclus: (Array.isArray(f.inclus) ? f.inclus : []).slice(0, 8).map((x: any) => String(x).slice(0, 90)) })),
@@ -321,7 +323,7 @@ export async function appelerConstruire(wsId: string, nom: string, a: any) {
     const s: any = structuredClone(s0);
     const fait: string[] = [];
     if (a?.nom) { s.nom = String(a.nom).slice(0, 40); fait.push("nom"); }
-    if (a?.pitch) { s.pitch = String(a.pitch).slice(0, 300); fait.push("accroche"); }
+    if (a?.pitch) { s.pitch = finDePhrase(a.pitch, 300); fait.push("accroche"); }
     if (a?.slogan) { s.slogan = String(a.slogan).slice(0, 90); fait.push("slogan"); }
     if (/^#[0-9a-f]{6}$/i.test(a?.couleur ?? "")) { Object.assign(s, recolorer(s, a.couleur)); fait.push("couleur"); }
     if (a?.embleme) { const { SIGNES_CHOIX } = await import("./signe.mjs"), dessin = (SIGNES_CHOIX as any)[a.embleme]; if (!dessin && !ICONES.includes(a.embleme)) throw new Error(`Logo inconnu : ${a.embleme}. Possibles : ${[...Object.keys(SIGNES_CHOIX), ...ICONES].join(", ")}`);

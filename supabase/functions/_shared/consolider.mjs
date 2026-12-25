@@ -45,7 +45,7 @@ export function constat(avant, apres) {
 export function pertes(avant, apres, demande = "") {
   const retire = /retir|supprim|enl[eè]v|efface|sans l|plus besoin/i.test(demande), dit = []; const range = new Set(liste(avant.collections).filter((c) => /^(ligne|poste|prestation|article)s?_/.test(c.nom)).map((c) => c.nom));
   for (const c of liste(avant.collections)) { const b = liste(apres.collections).find((x) => x.nom === c.nom); if (!b) { if (!range.has(c.nom)) dit.push(`la liste « ${c.label ?? c.nom} »`); continue; } for (const f of liste(c.champs)) if (!liste(b.champs).some((x) => x.nom === f.nom) && !/^(jeton|token|espace_actif)/.test(f.nom)) dit.push(`le champ « ${f.nom} » de « ${c.label ?? c.nom} »`); }
-  if (!retire) for (const e of liste(avant.ecrans)) if (!liste(apres.ecrans).some((x) => x.id === e.id)) dit.push(`l'écran « ${e.titre} »`);
+  if (!retire) for (const e of liste(avant.ecrans)) if (!liste(apres.ecrans).some((x) => x.id === e.id || (e.public && x.public && liste(e.lecture).length && liste(e.lecture).every((n) => liste(x.lecture).includes(n)) && [e.ecriture, ...liste(e.aussi)].filter(Boolean).every((n) => [x.ecriture, ...liste(x.aussi)].includes(n) || liste(e.lecture).includes(n))))) dit.push(`l'écran « ${e.titre} »`); // réunie dans une page qui montre et reçoit tout ce qu'elle faisait : rien n'est perdu
   for (const k of Object.keys(avant.metier?.familles ?? {})) if (!apres.metier?.familles?.[k] && !(k === "contenus" && apres.metier?.familles?.affaires)) dit.push(`les règles de « ${avant.metier.familles[k].label} »`);
   return dit;
 }
