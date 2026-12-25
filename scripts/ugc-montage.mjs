@@ -5,7 +5,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
-import { calerSegments, parole, sousTitres } from "./ugc-plans.mjs";
+import { calerSegments, parole, sousTitres, ongletDit } from "./ugc-plans.mjs";
 import { bandeauFin, scene, sousTitre } from "./ugc-scenes.mjs";
 
 const TOK = process.env.SUPABASE_ACCESS_TOKEN, REF = "fbsjbnnmzazylmquzryo", BASE = `https://${REF}.supabase.co`;
@@ -68,6 +68,9 @@ for (const v of videos) {
       await p.goto(`http://localhost:${port}/?e=${encodeURIComponent(id)}`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => null);
       await p.waitForFunction(() => { const t = document.querySelector("#cap main, #cap")?.innerText ?? ""; return t.trim().length > 60 && !/Chargement/.test(t); }, null, { timeout: 15000 }).catch(() => null);
       await p.addStyleTag({ content: "*,*::before,*::after{animation:none!important;transition:none!important}#cap{width:100%!important;height:auto!important;min-height:100vh;display:block!important}#cap:has(main)>:not(main):not(:has(main)){display:none!important}#cap main{width:100%!important;max-width:none!important;padding:22px 18px!important}" }).catch(() => null);
+      // L'écran montre ce que la voix raconte : le bon onglet, puis les lignes concernées en haut de l'image
+      const boutons = p.locator('#cap main :is([role="tab"], button[aria-pressed])'), choix = ongletDit(await boutons.allInnerTexts().catch(() => []), segs.filter((s) => s.ecran === id).map((s) => s.dit).join(" "));
+      if (choix >= 0) { await boutons.nth(choix).click({ timeout: 3000 }).catch(() => null); }
       await p.waitForTimeout(600);
       if (!(await p.locator("#cap").count())) throw new Error(`écran « ${id} » non affiché`);
       images[id] = await dessiner(id, scene(v.spec, (await p.screenshot()).toString("base64")));
@@ -81,7 +84,7 @@ for (const v of videos) {
     const entrees = ["-i", brut, ...calques.flatMap((f) => ["-loop", "1", "-t", String(Math.ceil(duree) + 1), "-i", f])];
     let g = `[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30,split=2[base][av];[av]crop=760:760:160:150,scale=300:300,format=rgba,geq=lum='p(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='if(lte(hypot(X-150,Y-150),148),255,0)'[rond];[base]null[c0];`, n = 0;
     segs.forEach((s) => { g += `[c${n}][${ids.indexOf(s.ecran) + 1}:v]overlay=0:0:enable='${quand(s.debut, s.fin)}'[c${n + 1}];`; n++; });
-    g += `[c${n}][rond]overlay=700:1130:enable='${montre}'[c${n + 1}];`; n++;
+    g += `[c${n}][rond]overlay=700:1195:enable='${montre}'[c${n + 1}];`; n++;
     lignes.forEach((x, i) => { g += `[c${n}][${ids.length + 1 + i}:v]overlay=0:0:enable='${quand(x.debut, x.fin)}'[c${n + 1}];`; n++; });
     g += `[c${n}][${calques.length}:v]overlay=0:0:enable='gte(t,${Math.max(0, duree - 2.6).toFixed(2)})'[v]`;
     const sortie = `${dossier}/montage.mp4`;

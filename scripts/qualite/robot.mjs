@@ -198,7 +198,9 @@ export async function jouerParcours({ spec, navigateur, appHtml, contrat = null,
   const creerDepuisFiche = async (n, marque, fin, id) => {
     for (let r = 0; r < 3 && Date.now() < fin; r++) {
       await page.recharger(); await aller(page, id); const o = await page.R("marquer", "ouvrir", motsDe(n)); if (r >= o.length) return false;
-      await cliquer(page, r); if (await creerIci(n, marque, fin, 0, true)) return true;
+      // Les fiches d'exemple d'abord : elles ont déjà leurs éléments liés (inscrits, lignes). Celles que le robot vient de créer sont vides, et ne doivent pas épuiser le temps.
+      const rang = o.map((t, k) => k).sort((a, b) => /\bEssai \S/.test(o[a]) - /\bEssai \S/.test(o[b]))[r], part = Date.now() + (fin - Date.now()) / (3 - r);
+      await cliquer(page, rang); if (await creerIci(n, marque, part, 0, true)) return true;
       await aller(page, id); const m = await page.R("marquer", "menus"); if (r < m.length) { await cliquer(page, r); if (await creerIci(n, marque, fin, 1)) return true; }
     }
     return false;

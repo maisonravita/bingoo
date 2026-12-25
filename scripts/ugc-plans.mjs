@@ -22,7 +22,7 @@ export function segmentsEcrans(plans, spec, duree) {
   const out = [];
   for (const p of plans) {
     const b = bornes(p?.temps); if (!b) continue;
-    const quoi = norm(p?.a_montrer);
+    const quoi = norm(String(p?.a_montrer ?? "").replace(/texte (à|a) l['’]écran\s*:?\s*«[^»]*»/gi, "")); // une phrase affichée n'est pas un écran
     // Les écrans nommés, dans l'ordre où le plan les cite ; un titre contenu dans un autre (« Réponse » dans « Brouillon de réponse ») ne compte pas
     const vus = [...ecrans].sort((x, y) => y.titre.length - x.titre.length).reduce((l, x) => { const t = norm(x.titre), i = t.length >= 4 ? quoi.indexOf(t) : -1; return i < 0 || l.some((y) => i >= y.i && i < y.i + y.n) ? l : [...l, { x, i, n: t.length }]; }, []).sort((a, b) => a.i - b.i).slice(0, 2).map((y) => y.x);
     // Sans titre : seulement « l'écran de <nom> » ou un enregistrement d'écran (pas « le haut de l'écran », ni un texte à l'écran)
@@ -53,6 +53,13 @@ export function sousTitres(texte, voix) {
 /** Les segments d'écran calés sur ce qui est dit pendant chaque plan, plus sûrs que les temps annoncés par le script. */
 export function calerSegments(plans, spec, duree, voix) {
   const segs = segmentsEcrans(plans, spec, duree), dits = (plans ?? []).map((p) => poids(p?.a_dire ?? "")); if (!segs.length || dits.some((n) => !n)) return segs;
-  const total = dits.reduce((a, b) => a + b, 0), a = horloge(voix); let n = 0; const temps = plans.map((p, i) => { const d = n / total; n += dits[i]; return { vus: segmentsEcrans([{ ...p, temps: "0-10 s" }], spec, 10), debut: a(d), fin: a(n / total) }; });
-  const r = (v) => Math.round(v * 100) / 100; return temps.filter((x) => x.fin - x.debut >= 0.8).flatMap((x) => x.vus.map((v, i) => { const p = (x.fin - x.debut) / x.vus.length; return { debut: r(x.debut + i * p), fin: r(x.debut + (i + 1) * p), ecran: v.ecran, titre: v.titre }; }));
+  const total = dits.reduce((a, b) => a + b, 0), a = horloge(voix); let n = 0; const temps = plans.map((p, i) => { const d = n / total; n += dits[i]; return { vus: segmentsEcrans([{ ...p, temps: "0-10 s" }], spec, 10), dit: p?.a_dire ?? "", debut: a(d), fin: a(n / total) }; });
+  const r = (v) => Math.round(v * 100) / 100; return temps.filter((x) => x.fin - x.debut >= 0.8).flatMap((x) => x.vus.map((v, i) => { const p = (x.fin - x.debut) / x.vus.length; return { debut: r(x.debut + i * p), fin: r(x.debut + (i + 1) * p), ecran: v.ecran, titre: v.titre, dit: x.dit }; }));
+}
+
+/** L'onglet ou le filtre dont la voix parle en dernier (« la facture d'acompte est prête » → Factures) ; -1 : aucun, l'écran reste tel qu'il s'ouvre. */
+export function ongletDit(libelles, dit) {
+  const t = norm(dit); let ou = -1, i = -1;
+  libelles.forEach((l, k) => { const r = norm(l).replace(/ \d+$/, "").replace(/s$/, ""), j = r.length >= 5 && !r.includes(" ") ? t.lastIndexOf(r) : -1; if (j > i) { i = j; ou = k; } });
+  return ou;
 }
