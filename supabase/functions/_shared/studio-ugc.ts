@@ -2,6 +2,8 @@
 // (accroche, plans, texte à dire, plan de tournage), à tourner soi-même ; ou rendu par un avatar (HeyGen) quand la clé
 // du service est branchée. Le rendu avatar d'un script ne compte pas une 2e fois.
 import { admin, askJson } from "./core.ts";
+// @ts-ignore module JS partagé
+import { metierVise, presentateurPour } from "./cibles-metier.mjs";
 import { aiCtx } from "./ai-ctx.ts";
 import { HttpError } from "./http.ts";
 
@@ -109,7 +111,9 @@ Rends un objet JSON :
   const { lirePresentateurServeur, presentateurProjet } = await import("./presentateur.mjs");
   const { data: dossier } = app?.id ? await admin.from("dossiers_projet").select("reference, brouillon").eq("workspace_id", ws.id).eq("app_id", app.id).order("maj", { ascending: false }).limit(1).maybeSingle() : { data: null };
   const { data: frais } = await admin.from("workspaces").select("profile").eq("id", ws.id).maybeSingle();
-  const presentateur = "presentateur" in b ? lirePresentateurServeur(b.presentateur) : presentateurProjet((frais as any)?.profile ?? ws.profile, dossier as any);
+  const presentateur = "presentateur" in b ? lirePresentateurServeur(b.presentateur) : presentateurProjet((frais as any)?.profile ?? ws.profile, dossier as any)
+    // Le membre a laissé Bingoo choisir : quelqu'un de crédible pour sa clientèle, le même dans ses trois vidéos
+    ?? presentateurPour((await listerAvatars().catch(() => ({ avatars: [] }))).avatars, metierVise(c.clientele, d.idea, c.concept, d.inspiration?.pour_qui));
   const { tenirDuree } = await import("./duree-ugc.mjs");
   const scriptLie = { ...tenirDuree(script), projet_app_id: construit ? app.id : null, presentateur };
   const { data, error } = await admin.from("ugc_videos").insert({ workspace_id: ws.id, script: scriptLie }).select("id, statut, script, cree").single();

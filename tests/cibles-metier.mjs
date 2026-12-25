@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { comparer, metierVise, horsPerimetre, QUI } from "../supabase/functions/_shared/cibles-metier.mjs";
+import { comparer, metierVise, horsPerimetre, QUI, presentateurPour } from "../supabase/functions/_shared/cibles-metier.mjs";
 const F = [
   { nom: "Tolteck", pour_qui: "Artisans du bâtiment", fait: "Prépare les devis et suit les chantiers des artisans." },
   { nom: "Guestonline", pour_qui: "Restaurants", fait: "Prend les réservations de table d’un restaurant en ligne." },
@@ -22,4 +22,6 @@ assert.equal(metierVise("Petites entreprises"), null);
 assert.equal(horsPerimetre("Rappels par SMS et synchronisation avec Google Agenda").length, 2);
 assert.deepEqual(horsPerimetre("Un agenda en ligne avec rappels par e-mail et devis acceptés d'un clic"), []);
 for (const q of QUI) assert.equal(q.canaux.length, 3);
+{ const L = ["Annie", "Rafi", "Elio"].map((nom) => ({ id: "groupe:" + nom, nom })); assert.equal(presentateurPour(L, metierVise("Un logiciel pour les petits déménageurs")).nom, "Rafi"); assert.equal(presentateurPour(L, metierVise("Photographes de mariage")).nom, "Elio"); assert.equal(presentateurPour(L.slice(0, 1), null).nom, "Annie"); assert.equal(presentateurPour([], null), null); }
 console.log("cibles-metier : ok");
+assert.match(comparer("Devis pour déménageurs", { fait: "Suit les devis.", pour_qui: "TPE et PME" }).ecart || "(TPE et PME)", /\(TPE et PME\)/);

@@ -31,7 +31,7 @@ import ChoixPresentateur from "../components/ChoixPresentateur";
 import { ICONES_REPONSES, iconeSecteur, modeleProche, nomPays } from "../lib/tunnel.js";
 import CompanyLogo from "../components/CompanyLogo";
 import { propositions, BRIQUES, ADAPTATIONS } from "../lib/adaptations.js";
-import { horsPerimetre } from "../../supabase/functions/_shared/cibles-metier.mjs";
+import { horsPerimetre, enPhrase } from "../../supabase/functions/_shared/cibles-metier.mjs";
 import "./Bienvenue.css";
 import "./Tunnel.css";
 
@@ -102,7 +102,7 @@ function CarteAdaptee({ x, secteur, workspaceId, onAction, recommandee }) {
       <p className="t-reco">{recommandee?"Recommandé par Bingoo dans ton secteur : ":"Dans ton secteur : "}{secteur}</p>
       <h2 className="t-adaptee-titre">{x.titre}</h2>
       <p className="t-saas-fait">{x.idee}</p>
-      {modele&&<div className="t-modele"><p>Même besoin, déjà vendu par <a href={"https://"+modele.domaine} target="_blank" rel="noopener noreferrer">{modele.nom} ↗</a>{modele.pour_qui?` (${modele.pour_qui.charAt(0).toLowerCase()+modele.pour_qui.slice(1)})`:""}</p><RevenuSaas c={modele}/></div>}
+      {modele&&<div className="t-modele"><p>Même besoin, déjà vendu par <a href={"https://"+modele.domaine} target="_blank" rel="noopener noreferrer">{modele.nom} ↗</a>{modele.pour_qui?` (${enPhrase(modele.pour_qui)})`:""}</p><RevenuSaas c={modele}/></div>}
       <div className="t-saas-pied"><span>Modifiable avant de continuer</span><button className="v7-primary" onClick={()=>onAction(x)}>Partir de cette version <ArrowRight size={17}/></button></div>
     </div>
   </article>;

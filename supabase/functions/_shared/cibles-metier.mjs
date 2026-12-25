@@ -16,6 +16,7 @@ export const QUI = [
   { id: "recrutement", nom: "les recruteurs", re: / (recrut\w*|candidats?|candidatures?|rh|ressources humaines|embauch\w*|conges) /, canaux: ["linkedin", "prospection", "seo"], lieux: "les groupes LinkedIn de recruteurs", relais: "les cabinets et consultants RH" },
   { id: "immobilier", nom: "les propriétaires et professionnels de l'immobilier", re: / (immobili\w*|bailleurs?|locataires?|loyers?|locations? (courte|saisonniere)\w*|conciergeries?|agences? immobili\w*|copropriet\w*|syndics?) /, canaux: ["communautes", "seo", "bouche"], lieux: "les groupes Facebook de propriétaires et d'investisseurs", relais: "les agences, notaires et comptables" },
   { id: "conseil", nom: "les agences et consultants", re: / (agences?|freelances?|consultants?|conseil|avocats?|comptables?|architectes?|studios?) /, canaux: ["linkedin", "prospection", "communautes"], lieux: "les groupes LinkedIn et Slack de freelances et d'agences", relais: "les comptables et les réseaux d'indépendants" },
+  { id: "transport", nom: "les déménageurs et transporteurs", re: / (demenag\w*|transporteurs?|livreurs?|coursiers?|taxis?|vtc|chauffeurs?|logistique|entrepots?) /, canaux: ["terrain", "prospection", "bouche"], lieux: "les groupes Facebook de leur métier", relais: "les agences immobilières, garde-meubles et loueurs de camions" },
   { id: "maintenance", nom: "les équipes techniques et de terrain", re: / (maintenance|machines?|usines?|techniciens?|interventions?|nettoyage|menage|garages?|mecanicien\w*|securite au travail) /, canaux: ["prospection", "terrain", "linkedin"], lieux: "les groupes LinkedIn de leur métier", relais: "les fournisseurs de matériel" },
   { id: "commerce", nom: "les commerçants", re: / (commerces?|commercants?|boutiques?|magasins?|e commerce|ecommerce|vendeurs?|fleurist\w*) /, canaux: ["terrain", "instagram", "communautes"], lieux: "les groupes Facebook de commerçants", relais: "les associations de commerçants" },
 ];
@@ -36,6 +37,12 @@ export const QUOI = [
   { id: "conformite", nom: "le suivi qualité et sécurité", re: / (audits?|risques?|conformite|qualite|accidents?|prevention) / },
   { id: "frais", nom: "les notes de frais", re: / (notes? de frais|depenses?|justificatifs?) / },
 ];
+/** « Artisans du bâtiment » au milieu d'une phrase ; un sigle (TPE, PME) garde ses majuscules. */
+export const enPhrase = (t) => /^[A-ZÀ-Ý][a-zà-ÿ’']/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t;
+// Présentateurs montrés au membre (HeyGen), rangés par métier : quelqu'un qu'on imagine parler à cette clientèle. Prénoms relevés à l'écran le 25/12/2026.
+const PAR_METIER = { batiment: ["Floyd", "Rafi"], maintenance: ["Rafi", "Floyd"], transport: ["Rafi", "Floyd"], creatif: ["Elio", "Livia"], evenement: ["Livia", "Cora"], restauration: ["Rafi", "Cora"], beaute: ["Brianna", "Marieke"], sport: ["Brianna", "Elio"], association: ["Cora", "Floyd"], animaux: ["Brianna", "Rafi"], formation: ["Maren", "Sawyer"], recrutement: ["Teresa", "Annie"], immobilier: ["Teresa", "Floyd"], conseil: ["Annie", "Sawyer"], commerce: ["Cora", "Rafi"] };
+/** « Laisser Bingoo choisir » : le premier disponible pour ce métier, sinon le premier de la liste. */
+export const presentateurPour = (liste, metier) => { const L = liste ?? []; for (const n of PAR_METIER[metier?.id] ?? ["Cora", "Rafi"]) { const a = L.find((x) => x.nom === n); if (a) return { id: a.id, nom: a.nom }; } return L[0] ? { id: L[0].id, nom: L[0].nom } : null; };
 const lus = (L, t) => { const x = plat(t); return L.filter((g) => g.re.test(x)); };
 /** Le métier visé, le premier nommé dans le texte ; null si rien n'est reconnu. */
 export const metierVise = (...textes) => { for (const t of textes) { const x = plat(t), l = QUI.map((g) => [g, x.search(g.re)]).filter(([, i]) => i >= 0).sort((a, b) => a[1] - b[1]); if (l.length) return l[0][0]; } return null; };
@@ -51,7 +58,7 @@ export function comparer(idee, fiche) {
   const pour = String(fiche?.pour_qui ?? "").trim();
   return { score: b.length * 3 + (m.length ? 2 : 0) + (fMetiers.length && metiers.length && !m.length ? -1 : 0),
     commun: [b.length ? `Même besoin : ${b.slice(0, 2).map((x) => x.nom).join(" et ")}.` : "", m.length ? `Même clientèle : ${m[0].nom}.` : ""].filter(Boolean).join(" "),
-    ecart: m.length || !pour ? "" : `Il s'adresse à une autre clientèle (${pour.charAt(0).toLowerCase() + pour.slice(1)}). Bingoo en garde le besoin et construit pour la tienne.` };
+    ecart: m.length || !pour ? "" : `Il s'adresse à une autre clientèle (${enPhrase(pour)}). Bingoo en garde le besoin et construit pour la tienne.` };
 }
 
 /** Ce que Bingoo ne fait pas encore, repéré dans une idée dès qu'elle est écrite. Le contrôle complet reste fait avant le paiement. */
