@@ -261,7 +261,7 @@ function ApercuFutur({ draft, source, paid, onSuite, onGratuit, busy }) {
       {details.concept && <div><small>Concept</small><p>{details.concept}</p></div>}
       <div><small>Offre envisagée</small><strong>À partir de {details.prix} € par mois</strong></div>
     </div>}
-    <p className="v7-source-note">Avec Bingoo Premium, Bingoo analyse {source?.nom || "le SaaS choisi"} page par page, conçoit ta version améliorée, la construit, puis prépare ton plan d’acquisition et tes deux premières vidéos.</p>
+    <p className="v7-source-note">Avec Bingoo Premium, Bingoo analyse {source?.nom || "le SaaS choisi"} page par page, conçoit ta version améliorée, la construit, puis prépare ton plan d’acquisition et tes trois premières vidéos.</p>
     <div className="v1-project-actions"><button className="v7-primary w-full" disabled={busy !== null} onClick={onSuite}>Débloquer mon projet avec Premium <ArrowRight size={17}/></button></div>
     <button className="v1-free-link" disabled={busy !== null} onClick={onGratuit}>Continuer avec Bingoo Gratuit</button>
   </>;

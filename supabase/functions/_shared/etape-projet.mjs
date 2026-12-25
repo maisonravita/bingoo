@@ -18,7 +18,7 @@ export const ETAPES = [
  */
 export function etatProjet(f) {
   const nom = f.app?.nom || f.nomProjet || "ton SaaS";
-  const insp = f.inspiration || "le SaaS choisi";
+  const insp = f.inspiration || "ton idée";
   let etape, action;
 
   if (!f.projet) {

@@ -1,3 +1,4 @@
+import { refProjet } from "../../supabase/functions/_shared/faisabilite-regles.mjs";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Copy, ExternalLink, FileText, Link2, Loader2, Lock, Plug, Rocket } from "lucide-react";
 import { dossierLancement, demandeConnecteur, miseEnLigneOuverte, instructionsConstruction, IA_CONSTRUCTION, IAS } from "../lib/construireV1.js";
@@ -210,11 +211,16 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
     const { data } = await supabase.from("saas_api_cles").select("id, debut, appels, revoquee, created_at, dernier_usage").eq("workspace_id", workspaceId).order("created_at", { ascending: false });
     setCles((data ?? []).filter((k) => !k.revoquee));
   }, [workspaceId]);
+  // Un membre peut avoir plusieurs projets : cette page ne montre que celui qui est ouvert (jamais le SaaS d'un autre)
+  const reference = refProjet(draft);
+  const autresProjets = useCallback(async () => { const { data } = await supabase.from("dossiers_projet").select("id, app_id, reference").eq("workspace_id", workspaceId).eq("origine", "explorer").neq("reference", reference); return data ?? []; }, [workspaceId, reference]);
   const chargerSaas = useCallback(async () => {
     if (!workspaceId) return;
+    const ailleurs = (await autresProjets()).map((x) => x.app_id).filter(Boolean);
     // Suivi léger (quelques octets) toutes les 20 s ; la conception complète (spec, plusieurs dizaines de Ko) n'est
     // relue que si le SaaS a changé. Avant (ancien bureau), relire la spec en boucle coûtait ~350 Mo de trafic par jour.
-    const { data: legers } = await supabase.from("saas_apps").select("id, statut, etape, maj, version, paiement, verif, attente_validation").eq("workspace_id", workspaceId).not("statut", "in", "(remplace,retire)").order("maj", { ascending: false }).limit(5);
+    const { data: tous } = await supabase.from("saas_apps").select("id, statut, etape, maj, version, paiement, verif, attente_validation").eq("workspace_id", workspaceId).not("statut", "in", "(remplace,retire)").order("maj", { ascending: false }).limit(12);
+    const legers = (tous ?? []).filter((x) => !ailleurs.includes(x.id)).slice(0, 5);
     const avant = saasRef.current ?? [];
     const changes = (legers ?? []).filter((l) => { const a = avant.find((x) => x.id === l.id); return !a || a.maj !== l.maj || a.version !== l.version || a.statut !== l.statut || a.attente_validation !== l.attente_validation; }).map((l) => l.id);
     let complets = [], dossiers = [];
@@ -225,7 +231,7 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
     const suivant = (legers ?? []).map((l) => ({ ...(avant.find((x) => x.id === l.id) ?? {}), ...((complets ?? []).find((x) => x.id === l.id) ?? {}), ...(changes.includes(l.id) ? { qualite_dossier: dossiers.find(d => d.app_id === l.id)?.brouillon ?? null } : {}), ...l }));
     saasRef.current = suivant;
     setSaas(suivant);
-  }, [workspaceId]);
+  }, [workspaceId, autresProjets]);
   // Conception tranchée par Bingoo (qui paie, formules, écrans, données) et dossier partagé avec l'IA, préparés côté serveur
   const preparerDossier = useCallback(async (refaire = false, lancer = false) => {
     if (!workspaceId) return;
@@ -283,13 +289,15 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
   const [job, setJob] = useState(null), [etude, setEtude] = useState(false), [busyBuild, setBusyBuild] = useState(false), [erreurBuild, setErreurBuild] = useState("");
   const chargerJob = useCallback(async () => {
     if (!workspaceId || !build) return;
-    const { data } = await supabase.from("build_v1_jobs").select("id, statut, tours, etape, app_id, erreur, cree, maj, journal, modification:plan->>modification, annulee:plan->annulee").eq("workspace_id", workspaceId).order("cree", { ascending: false }).limit(1).maybeSingle();
+    const ailleurs = (await autresProjets()).map((x) => x.id);
+    const { data: passes } = await supabase.from("build_v1_jobs").select("id, dossier_id, statut, tours, etape, app_id, erreur, cree, maj, journal, modification:plan->>modification, annulee:plan->annulee").eq("workspace_id", workspaceId).order("cree", { ascending: false }).limit(12);
+    const data = (passes ?? []).find((x) => !ailleurs.includes(x.dossier_id));
     setJob(data ?? null);
     // Juste après le paiement, aucune construction n'existe encore : l'état réel du lancement dit si Bingoo étudie le projet
     if (data) return setEtude(false);
     const { data: w } = await supabase.from("workspaces").select("auto:profile->onboarding_v1->auto").eq("id", workspaceId).maybeSingle();
     setEtude(!!w?.auto?.demande && ["attente", "analyse"].includes(w.auto.etat));
-  }, [workspaceId, build]);
+  }, [workspaceId, build, autresProjets]);
   useEffect(() => { chargerJob(); }, [chargerJob, conception]);
   useEffect(() => {
     const t = setInterval(() => { if (!document.hidden) { chargerJob(); if (job?.statut === "en_cours") chargerSaas(); } }, job?.statut === "en_cours" || etude ? 5000 : 20000);
@@ -381,7 +389,7 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
     </p>}
 
 
-    <Etape {...props(1)} titre="Ta conception" sousTitre={`Qui paie, les formules, les écrans et les données : tout est décidé. En construisant, ${build ? "Bingoo" : "ton IA"} adapte les mots à ton métier et à ton offre.`}>
+    <Etape {...props(1)} titre="Ta conception" sousTitre={`Qui paie, les formules, les écrans et les données : ${conception ? "tout est décidé" : "Bingoo décide de tout avant de construire"}. En construisant, ${build ? "Bingoo" : "ton IA"} adapte les mots à ton métier et à ton offre.`}>
       {conception?.opportunite && <ScoreOpportunite score={conception.opportunite}/>}
       <div className="mb-5 rounded-2xl border border-[#BFD6F6] bg-[#F5F9FF] p-4 sm:p-5">
         <label htmlFor="offre-membre" className="text-[15px] font-bold text-[#10243E]">Ton offre, avec tes mots</label>
@@ -394,12 +402,12 @@ export default function ConstruireV1({ draft: raw, workspaceId, onPubs, onStudio
         {erreurOffre && <Message ok={false}>{erreurOffre}</Message>}
       </div>
       {analyse && !conception && <div className="rounded-2xl border border-[#BFD6F6] bg-[#F5F9FF] p-4 sm:p-5">
-        <p className="flex items-center gap-2 text-[16px] font-bold text-[#10243E]"><Loader2 size={18} className="animate-spin text-[#1765E8]"/> Bingoo analyse {analyse.nom} page par page</p>
-        <p className="mt-1 text-[14px] leading-relaxed text-[#52647B]">{analyse.pages ? `${analyse.pages} pages lues. ` : ""}Bingoo lit l'accueil, les tarifs, les fonctionnalités, la documentation et l'aide, puis repère ce qu'il fait et ce qu'il fait mal. Ta conception part de cette analyse, pas d'un modèle type. Compte quelques minutes : cette page se met à jour toute seule.</p>
+        <p className="flex items-center gap-2 text-[16px] font-bold text-[#10243E]"><Loader2 size={18} className="animate-spin text-[#1765E8]"/> {draft.inspiration ? `Bingoo analyse ${analyse.nom} page par page` : "Bingoo conçoit ton SaaS à partir de ton idée"}</p>
+        <p className="mt-1 text-[14px] leading-relaxed text-[#52647B]">{analyse.pages ? `${analyse.pages} pages lues. ` : ""}{draft.inspiration ? "Bingoo lit l'accueil, les tarifs, les fonctionnalités, la documentation et l'aide, puis repère ce qu'il fait et ce qu'il fait mal. Ta conception part de cette analyse, pas d'un modèle type." : "Il décide qui paie, les formules, les écrans et les données, puis lance la construction."} Compte quelques minutes : cette page se met à jour toute seule.</p>
       </div>}
       {aLancer && !conception && !busyConception && <div className="rounded-2xl border border-[#BFD6F6] bg-[#F5F9FF] p-4 sm:p-5">
         <p className="text-[16px] font-bold text-[#10243E]">Ton SaaS n'est pas encore conçu</p>
-        <p className="mt-1 text-[14px] leading-relaxed text-[#52647B]">Bingoo étudie l'original, conçoit ta version puis la construit, sans rien te redemander.</p>
+        <p className="mt-1 text-[14px] leading-relaxed text-[#52647B]">{draft.inspiration ? "Bingoo étudie l'original, conçoit ta version puis la construit" : "Bingoo part de ton idée, conçoit ton SaaS puis le construit"}, sans rien te redemander.</p>
         <button onClick={() => preparerDossier(false, true)} className="mt-3 inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-5 py-3 text-[15px] font-semibold text-white"><Rocket size={18}/> Concevoir et construire mon SaaS</button>
       </div>}
       {busyConception && !conception && !analyse && <p className="flex items-center gap-2 text-[15px] text-[#52647B]"><Loader2 size={17} className="animate-spin"/> Bingoo conçoit ton SaaS…</p>}

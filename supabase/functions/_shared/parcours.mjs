@@ -96,7 +96,7 @@ const TOUJOURS = /(?!)/, CAPACITES = [
 ["Conformité garantie", /conforme (?:à|aux?) |mise en conformit|garantit? (?:la|votre) conformit/i, TOUJOURS], ["Qualiopi ou certification", /qualiopi|certifi[ée]|agr[ée]ment/i, /qualiopi|certif/i],
   ["Statistiques", /statistiq|graphique|courbe|moyenne|calcul|score|not[ée]e? selon|tableau de bord/i, /\bKpi\b|ui\.(?:Stat|Bar|Ligne|Donut|Anneau)|\.reduce\(/], ["Export", /export|t[ée]l[ée]charg/i, /[\s\S]/],
   ["Personnalisation", /personnalis|logo|couleur/i, /logo|couleur/i], ["Choix d'une personne", /choix d(?:u|e la|'un)|au choix/i, /ui\.Select|<select|Segments/],
-  ["Mise à jour automatique", /\bmet(?:tent)? (?:aussitôt |directement )?[àa] jour\b/i, /AUTOMATISATION/], ["Paiement en ligne", /paie(?:ment|nt)? en ligne|carte bancaire en ligne|encaiss(?:er|ez) en ligne/i, /BoutonPayer|encaisser\(/],
+  ["Mise à jour automatique", /\bmet(?:tent)? (?:aussitôt |directement )?[àa] jour\b/i, /AUTOMATISATION/], ["Paiement en ligne", /paie(?:ment|nt)? en ligne|carte bancaire en ligne|encaiss(?:er|ez) en ligne|(?:r[èe]gl|pai|vers)\w* (?:l[’']|le |la |son |sa |leur )?(?:acompte|solde|facture)[^.;]{0,20}en ligne/i, /BoutonPayer|encaisser\(/],
 ];
 const GENERAL = /^tout (?:ce qui|essentiel|solo|le|de)|inclus dans|support|assistance|sans engagement|essai|illimit|utilisateurs?|jusqu'à|\d+\s+\w+|prix|tarif|formule|frais|cr[ée]dits?|h[ée]berg|sauvegarde|mise? à jour/i;
 /**
@@ -111,8 +111,10 @@ export function relierPromesses(spec, contrat, resultats = null) {
     // Un engagement précis se juge sur le comportement, pas sur l'écran qui porte le même nom
     const g = spec.metier?.exigences ? engagementDe(t, spec) : null;
     if (g && (!g.tenu || resultats?.["engagement:" + g.id] === false)) { out.push({ texte: t, ou, preuve: "engagement", engagement: g.id, manque: g.titre, tenue: false }); return; }
-    if (g) { out.push({ texte: t, ou, preuve: "engagement", engagement: g.id, tenue: true }); return; }
-    const faux = absent.find(([, r]) => r.test(t)); if (faux) { out.push({ texte: t, ou, preuve: "code", manque: faux[0] || "Fonction absente du code", tenue: false }); return; }
+    // Un engagement tenu ne couvre que lui : « le devis devient acompte » ne prouve pas « le client règle l'acompte en ligne », écrit dans la même réponse
+    const faux = absent.find(([nom, r]) => g ? (nom === "Paiement en ligne" && r.test(t)) || t.split(/(?<=[.!?])\s+/).some((x) => r.test(x) && !engagementDe(x, spec)) : r.test(t));
+    if (g && !faux) { out.push({ texte: t, ou, preuve: "engagement", engagement: g.id, tenue: true }); return; }
+    if (faux) { out.push({ texte: t, ou, preuve: "code", manque: faux[0] || "Fonction absente du code", tenue: false }); return; }
     const ids = parcoursDe(t, contrat, spec);
     if (ids.length) { const rates = resultats ? ids.filter((i) => resultats[i] === false) : []; out.push({ texte: t, ou, preuve: "parcours", parcours: ids, tenue: !rates.length, ...(rates.length ? { rates } : {}) }); return; }
     if ([...PREUVES, ...PREUVES_KIT, ...CAPACITES.map(([, r, p]) => [r, p])].some(([r, p]) => r.test(t) && p.test(code))) { out.push({ texte: t, ou, preuve: "code", tenue: true }); return; }

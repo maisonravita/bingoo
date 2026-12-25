@@ -3,6 +3,8 @@
 // ce que Bingoo! fournit déjà et ce qui n'est pas dans la V1. L'IA du membre n'a plus qu'à construire.
 // Une conception sur mesure par l'IA de Bingoo! (Pro/Build), avec un repli par règles si l'IA ne répond pas.
 // @ts-ignore module JS partagé
+import { sansReglementEnLigne, CHAMPS_MAX } from "./metier-familles.mjs";
+// @ts-ignore module JS partagé
 import { parIdee, refProjet } from "./faisabilite-regles.mjs";
 import { admin, askJson, estPanneIA, garderRefus, setAi, type Workspace, cleAvant, plafondProjet } from "./core.ts";
 import { HttpError } from "./http.ts";
@@ -26,6 +28,8 @@ export const FOURNI_PAR_BINGOO = [
   "Envoi de vrais e-mails et de documents PDF",
 ];
 
+/** Coupé entre deux mots, jamais au milieu : « les relanc » se lisait dans la conception du membre. */
+const phraseEntiere = (t: unknown, n: number) => { const x = court(t, 2000); return x.length <= n ? x : x.slice(0, n + 1).replace(/[\s,;:]+\S*$/, "") + "…"; };
 export type Conception = {
   concept: string; qui_paie: string; clientele: string; famille: string;
   formules: { nom: string; prix: number; pour: string; inclus: string[] }[];
@@ -133,12 +137,12 @@ export function conceptionParRegles(d: any, saas: any, r: any = null): Omit<Conc
 }
 
 function valider(brut: any, base: Omit<Conception, "source" | "at">, defauts: string[] = []): Omit<Conception, "source" | "at"> | null {
-  const raw: any = lireConception(brut);
+  const raw: any = sansReglementEnLigne(lireConception(brut));
   if (!raw) { defauts.push("la réponse n'est pas un objet JSON"); return null; }
-  const ecrans = (Array.isArray(raw.ecrans) ? raw.ecrans : []).slice(0, 6).map((e: any) => ({ id: slug(court(e?.id || e?.titre, 30)), titre: court(e?.titre, 40), but: court(e?.but, 220) })).filter((e: any) => e.titre && e.but);
+  const ecrans = (Array.isArray(raw.ecrans) ? raw.ecrans : []).slice(0, 6).map((e: any) => ({ id: slug(court(e?.id || e?.titre, 30)), titre: court(e?.titre, 40), but: phraseEntiere(e?.but, 320) })).filter((e: any) => e.titre && e.but);
   const donnees = (Array.isArray(raw.donnees) ? raw.donnees : []).slice(0, 8).map((c: any) => ({
     nom: slug(court(c?.nom || c?.label, 30)), label: court(c?.label || c?.nom, 40),
-    champs: (Array.isArray(c?.champs) ? c.champs : []).slice(0, 14).map((f: any) => ({ nom: slug(court(f?.nom, 30)), type: TYPES.includes(f?.type) ? f.type : "texte", ...(Array.isArray(f?.valeurs) && f.valeurs.length ? { valeurs: f.valeurs.slice(0, 8).map((v: any) => court(v, 30)).filter(Boolean) } : {}) })).filter((f: any) => f.nom),
+    champs: (Array.isArray(c?.champs) ? c.champs : []).slice(0, CHAMPS_MAX).map((f: any) => ({ nom: slug(court(f?.nom, 30)), type: TYPES.includes(f?.type) ? f.type : "texte", ...(Array.isArray(f?.valeurs) && f.valeurs.length ? { valeurs: f.valeurs.slice(0, 8).map((v: any) => court(v, 30)).filter(Boolean) } : {}) })).filter((f: any) => f.nom),
   })).filter((c: any) => c.nom && c.champs.length);
   const formules = (Array.isArray(raw.formules) ? raw.formules : []).slice(0, 3).map((f: any) => ({ nom: court(f?.nom, 30), prix: Math.round(Number(f?.prix)), pour: court(f?.pour, 120), inclus: (Array.isArray(f?.inclus) ? f.inclus : []).slice(0, 8).map((x: any) => court(x, 80)).filter(Boolean) })).filter((f: any) => f.nom && f.prix > 0 && f.prix < 10000);
   const liste = (v: any, n: number, m = 160) => (Array.isArray(v) ? v : []).slice(0, n).map((x: any) => court(x, m)).filter(Boolean);
@@ -301,7 +305,7 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
         "Tranche toi-même, il ne doit plus rien avoir à décider : QUI PAIE (le client payant n'est pas forcément l'utilisateur final : sur une place de marché, ce sont généralement les professionnels qui paient), les formules en euros par mois, 3 à 5 écrans (le premier est l'accueil de l'outil), les pages publiques ouvertes sans compte si les clients du membre doivent consulter ou demander quelque chose, les données (collections et champs typés), les fonctions clés, 2 à 4 améliorations par rapport à l'existant (en priorité sur ses points faibles relevés) et ce qui n'est PAS dans la V1. " +
         "Pars de ce que fait RÉELLEMENT l'entreprise d'inspiration (ce_qu_il_fait, description, relevé, même en anglais) : même produit, même clientèle, même usage ; la famille n'est qu'un indice, et un tableau de bord générique n'est jamais une réponse si l'original n'en est pas un. " +
         "Dans formules.inclus, cite seulement des fonctions présentes dans tes écrans et des limites de volume (« Jusqu'à 300 candidats ») : jamais une fonction absente de la V1. Cinq fonctions clés au plus, toutes réellement opérationnelles : jamais une fonction décorative, simulée ou « bientôt disponible ». Si version_simplifiee_a_construire est présent, construis exactement cette version et ne promets rien d'autre. " +
-        "Ne prévois jamais ce que Bingoo! fournit déjà (fourni_par_bingoo). Reste simple et réaliste : une V1 qui marche vaut mieux qu'une V1 complète. Tout en français, vouvoiement pour les utilisateurs finaux. N'invente aucun chiffre de marché. " +
+        "Pour des devis et des factures : le client final lit, accepte ou refuse en ligne, mais ne règle ni acompte ni facture en ligne (le professionnel marque ce qu'il a reçu) ; une seule page par lien personnel réunit ses devis et ses factures. Toute donnée suivie par étapes a son champ d'étape (type choix) et, si elle se relance, sa date de prochaine relance. Ne prévois jamais ce que Bingoo! fournit déjà (fourni_par_bingoo). Reste simple et réaliste : une V1 qui marche vaut mieux qu'une V1 complète. Tout en français, vouvoiement pour les utilisateurs finaux. N'invente aucun chiffre de marché. " +
         "Réponds en JSON avec exactement : concept (2 phrases), qui_paie, clientele, famille (une clé de familles_possibles), formules [{nom, prix, pour, inclus[]}], ecrans [{id, titre, but}], pages_publiques [{id, titre, but}], donnees [{nom, label, champs [{nom, type (" + TYPES.join("|") + "), valeurs?[]}]}], fonctions_cles [], ameliorations [], hors_v1 [], correspondance [{original (une fonction réelle de l'original), chez_nous (l'écran ou la fonction de ta V1 qui la couvre)}] avec 3 à 6 lignes. " +
         FORMES_CONNUES + " " +
         // Le métier d'abord : ce qui coûte cher quand on se trompe, dans quel ordre les choses arrivent. Même appel, quelques lignes de plus

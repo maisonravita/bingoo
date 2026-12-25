@@ -1,14 +1,14 @@
 // Règles du métier (23 déc. 2026), partagées par le serveur, l'accueil, les écrans, le robot et la page de vente. Pensio, premier SaaS
 // construit de bout en bout, laissait passer un séjour « Terminé » à « Refusé » et deux chiens dans le même box : chaque écran avait sa
 // propre idée du métier. Ici : une seule description, déduite des données (ou donnée par la conception), appliquée partout. Sans IA.
-import { clesPrivees, colsDe, controlerFamille, cycleFamille, accorderExemples, completerStructure, DITS, famillesDe } from "./metier-familles.mjs";
+import { clesPrivees, colsDe, controlerFamille, cycleFamille, accorderExemples, capaciteDe, completerStructure, DITS, famillesDe, jourPlein } from "./metier-familles.mjs";
 import { artDe, resserrer } from "./art.mjs";
 import { accorderRegles, compilerRegles, controlerExigences, conversionDe } from "./regles-metier.mjs";
 const liste = (x) => Array.isArray(x) ? x : [];
 const plat = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(), rac = (t) => plat(t).split(/[_\s]+/).map((m) => m.replace(/(aux|x|s)$/, "")).join("_");
 const champ = (c, r, types) => liste(c?.champs).find((f) => r.test(f.nom) && (!types || types.includes(f.type)))?.nom ?? null;
 const NB = ["nombre", "montant"], REGLAGE = /reglage|parametre|preference|profil/;
-export const REFUS = /refus|rejet|decline/, ABANDON = /annul|abandon|perdu|sans suite|absent/, COURS = /en cours|sur place|present|arrive|loue|sorti/, FINI = /termin|clos|fini|parti|rendu|livr|traite|paye|gagn/, ACCEPTE = /confirm|accept|valid|reserve/;
+export const REFUS = /refus|rejet|decline/, ABANDON = /annul|abandon|perdu|sans suite|absent/, COURS = /en cours|sur place|present|arrive|loue|sorti/, FINI = /termin|clos|fini|parti|rendu|livr|traite|paye|gagn/, ACCEPTE = /confirm|accept|valid|reserve|planifi|programme|prevu/;
 const statutDe = (c) => liste(c?.champs).find((f) => f.type === "choix" && /^(statut|etape|etat|avancement|phase)/.test(f.nom) && liste(f.valeurs).length > 1);
 const negatif = (v) => REFUS.test(plat(v)) || ABANDON.test(plat(v));
 
@@ -23,6 +23,8 @@ export function cycleDe(valeurs) {
 const cibleDe = (cols, c, f) => cols.find((x) => x !== c && !REGLAGE.test(x.nom) && rac(x.nom) === rac(f.nom.replace(/_(id|nom)$/, "")));
 const nomDans = (c) => champ(c, /^(nom|nom_complet|titre|libelle|reference|numero)$/) ?? champ(c, /_nom$|^nom_/) ?? c?.champs?.[0]?.nom ?? null;
 
+/** Un devis, une facture ou une demande accompagne le travail : ce n'est ni ce qu'on confie ni ce qu'on doit choisir avant de planifier. */
+const PIECE = /devis|facture|demande|contrat|commande|reponse|message/;
 /** Séjours, locations, prêts : une ressource occupée d'une date à une autre. C'est la forme qui manquait à Pensio. */
 function periodeDe(cols, publics) {
   for (const c of cols) {
@@ -34,9 +36,9 @@ function periodeDe(cols, publics) {
     // La ressource est ce qu'on compte : elle a un prix, une taille ou un état « en service », et rien ne la rattache à quelqu'un
     const note = ({ c: x }) => (champ(x, /^(tarif|prix|loyer)/, NB) ? 3 : 0) + (champ(x, /^(actif|en_service|disponible)/, ["booleen"]) ? 2 : 0) + (champ(x, /^(capacite|taille|places)/) ? 1 : 0) - (champ(x, /^(email|telephone)$/) ? 4 : 0);
     const r = [...liens].sort((a, b) => note(b) - note(a))[0]; if (!r || note(r) < 1) continue;
-    const personnes = liens.filter((x) => x !== r), contact = personnes.find((x) => champ(x.c, /^email/)) ?? null, sujet = personnes.find((x) => x !== contact) ?? null, lien = (x) => x && { champ: x.f.nom, col: x.c.nom, nom: nomDans(x.c), parId: /_id$/.test(x.f.nom) };
+    const personnes = liens.filter((x) => x !== r), contact = personnes.find((x) => champ(x.c, /^email/)) ?? null, sujet = personnes.find((x) => x !== contact && !PIECE.test(x.c.nom)) ?? null, lien = (x) => x && { champ: x.f.nom, col: x.c.nom, nom: nomDans(x.c), parId: /_id$/.test(x.f.nom) };
     const V = s.valeurs, de = (re) => V.find((v) => re.test(plat(v)) && !negatif(v)) ?? null, reglages = cols.find((x) => champ(x, /pourcentage_acompte|acompte_(pct|pourcent)|taux_acompte/, ["nombre"])) ?? null;
-    const p = { col: c.nom, label: c.label ?? c.nom, debut, fin, nuits: /arrivee|nuit/.test(debut + JSON.stringify(r.c.champs)), statut: s.nom, demande: ACCEPTE.test(plat(cycleDe(V).initial)) ? null : cycleDe(V).initial, accepte: de(ACCEPTE), encours: de(COURS), fini: de(FINI), refuse: V.find((v) => REFUS.test(plat(v))) ?? null, annule: V.find((v) => ABANDON.test(plat(v))) ?? null,
+    const p = { col: c.nom, label: c.label ?? c.nom, debut, fin, titre: champ(c, /^(titre|objet|intitule)$/, ["texte"]), nuits: /arrivee|nuit/.test(debut + JSON.stringify(r.c.champs)), statut: s.nom, demande: ACCEPTE.test(plat(cycleDe(V).initial)) ? null : cycleDe(V).initial, accepte: de(ACCEPTE), encours: de(COURS), fini: de(FINI), refuse: V.find((v) => REFUS.test(plat(v))) ?? null, annule: V.find((v) => ABANDON.test(plat(v))) ?? null,
       ressource: { ...lien(r), label: r.c.label ?? r.c.nom, tarif: champ(r.c, /^(tarif|prix|loyer)/, ["montant", "nombre"]), taille: champ(r.c, /^(taille|type|categorie|capacite)/), actif: champ(r.c, /^(actif|en_service|disponible)/, ["booleen"]) },
       sujet: lien(sujet), contact: contact && { ...lien(contact), email: champ(contact.c, /^email/), telephone: champ(contact.c, /^telephone/) },
       total: champ(c, /^(montant_total|total|montant|prix)/, NB), acompte: champ(c, /^acompte(_demande|_montant)?$|^montant_acompte/, NB), recu: champ(c, /^acompte_(recu|paye|regle)$/, ["booleen"]), recu_le: champ(c, /^date_acompte|^acompte_.*_le$/, ["date"]), mode: champ(c, /^mode_paiement/), notes: champ(c, /^(remarques?|notes?|commentaire)/),
@@ -58,6 +60,7 @@ const completer = (spec) => completerStructure(spec, prisesDe(periodeDe(liste(sp
 /** La description complète, posée une fois dans spec.metier. transitions : celles données par la conception, prioritaires et strictes. */
 export function metierDe(spec, transitions = null, regles = null) {
   const cols = liste(spec?.collections), publics = liste(spec?.ecrans).filter((e) => e.public), periode = periodeDe(cols, publics), cycles = {};
+  if (periode) { const c = capaciteDe(spec); if (c) periode.capacite = c; }
   for (const c of cols) { const s = statutDe(c); if (!s) continue;
     const dit = liste(transitions).filter((t) => t?.collection === c.nom && s.valeurs.includes(t.de) && s.valeurs.includes(t.vers)), cy = cycleDe(s.valeurs);
     if (dit.length) for (const v of s.valeurs) cy.suites[v] = dit.filter((t) => t.de === v).map((t) => t.vers);
@@ -110,6 +113,7 @@ export function controler(metier, col, { avant = null, apres, id = null, voisins
   const nom = ressource?.[p.ressource.nom] ?? lieu;
   if (ressource && p.ressource.actif && ressource[p.ressource.actif] === false && apres[p.statut] !== p.fini) return `${nom} n'est pas en service : choisissez-en un autre.`;
   const pris = liste(voisins).find((v) => v.id !== id && v.data?.[p.ressource.champ] === lieu && bloque(p, v.data) && chevauche(p, apres, v.data));
+  if (!pris && p.capacite && bloque(p, apres)) return jourPlein(p, liste(lus.reglage)[0]?.data, apres, liste(lus.memes).filter((x) => x.id !== id && bloque(p, x.data)).map((x) => x.data));
   return pris ? `${nom} est déjà pris du ${fr(pris.data[p.debut])} au ${fr(pris.data[p.fin])}${p.sujet && pris.data[p.sujet.champ] && !p.sujet.parId ? ` (${pris.data[p.sujet.champ]})` : ""}.` : null;
 }
 
@@ -136,6 +140,8 @@ export function accorderDemo(spec, metier = spec?.metier) {
     poses.push(l);
     if (p.ressource.tarif && p.total) { const t = duree(p, l) * (Number(garde[p.ressource.tarif]) || 0); if (t && t !== Number(l[p.total])) { l[p.total] = t; corrige.push("montant recalculé"); } if (p.acompte) l[p.acompte] = Math.round(l[p.total] * taux) / 100; }
   }
+  // La capacité d'exemple couvre le planning d'exemple : un jour montré n'est jamais au-delà de ce qui est annoncé
+  if (p.capacite) { const g = liste(demo[p.capacite.col])[0], k = p.capacite.champ, engages = L.filter((x) => bloque(p, x)), pointe = Math.max(0, ...engages.map((x) => engages.filter((y) => chevauche(p, x, y)).length)); if (g && Number(g[k]) > 0 && Number(g[k]) < pointe) { g[k] = pointe; corrige.push("capacité d'exemple relevée"); } }
   return { demo, corrige };
 }
 /** Ce que l'IA doit savoir avant d'écrire un écran : les règles que le serveur appliquera de toute façon. */

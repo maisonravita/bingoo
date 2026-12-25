@@ -118,7 +118,7 @@ async function codeControle(app: any, spec: any, brut: unknown, id: string) {
 const DERNIERES_ALERTES = new Map<string, string[]>();
 const colDe = (c: any, i: number) => ({
   nom: snake(c?.nom, `donnees_${i + 1}`), label: String(c?.label ?? c?.nom ?? "").slice(0, 40), ...(c?.partage === true ? { partage: true } : {}),
-  champs: (Array.isArray(c?.champs) ? c.champs : []).slice(0, 14).map((x: any, j: number) => ({ nom: snake(x?.nom, `champ_${j + 1}`), type: TYPES.includes(x?.type) ? x.type : "texte", ...(typeof x?.label === "string" && x.label.trim() ? { label: x.label.trim().slice(0, 40) } : {}), ...(x?.type === "choix" && Array.isArray(x?.valeurs) ? { valeurs: x.valeurs.slice(0, 12).map(String) } : {}) })),
+  champs: (Array.isArray(c?.champs) ? c.champs : []).slice(0, 24).map((x: any, j: number) => ({ nom: snake(x?.nom, `champ_${j + 1}`), type: TYPES.includes(x?.type) ? x.type : "texte", ...(typeof x?.label === "string" && x.label.trim() ? { label: x.label.trim().slice(0, 40) } : {}), ...(x?.type === "choix" && Array.isArray(x?.valeurs) ? { valeurs: x.valeurs.slice(0, 12).map(String) } : {}) })),
 });
 
 async function projetEnCours(wsId: string) {

@@ -63,18 +63,24 @@ function suiteDocument(c, cols) { const devis = /devis|proposition|estimation/.t
   if (devis) { const rep = cols.find((x) => x !== c && lienVers(x, c) && val(F(x, /^(decision|reponse)/, ["choix"]), /accept/)), d = rep && F(rep, /^(decision|reponse)/, ["choix"]), oui = d && val(d, /accept/); return { accepte_le: ch(c, /accepte?e?_le$|^date_accord/, D), acompte: ch(c, /^(acompte|taux_acompte|pourcentage_acompte)/, NB), reponse: rep ? { col: rep.nom, lien: lienVers(rep, c), decision: d.nom, oui, non: d.valeurs.find((v) => v !== oui), commentaire: ch(rep, /^(commentaire|message|remarque|note|texte)/) } : null }; }
   const src = cols.find((x) => x !== c && /devis|proposition|estimation/.test(x.nom) && lienVers(c, x)), n = F(c, /^(type|nature)/, ["choix"]), a = val(n, /acompte/); return { devis: src ? lienVers(c, src) : null, nature: a ? { champ: n.nom, acompte: a, solde: val(n, /solde/), total: val(n, /total|complet|standard|classique/) ?? n.valeurs.find((v) => v !== a) } : null }; }
 
+/** La capacité par jour réglée par le professionnel, avec ses jours fermés. */
+export function capaciteDe(spec) { for (const c of liste(spec?.collections)) { const n = REGLAGE.test(c?.nom) && ch(c, /^(capacite|max|nb|nombre|places)\w*(jour|depot|rdv|rendez)|^capacite/, NB); if (n) return { col: c.nom, champ: n, fermes: ch(c, /jours?_?(de_)?ferme/, T), ouverts: ch(c, /jours?_?ouvert/, T) }; } return null; }
 /** Familles présentes : au plus une collection principale par famille, au plus une famille par collection. prises : collections déjà tenues (période). */
 export function famillesDe(spec, prises = []) {
   const cols = liste(spec?.collections).filter((c) => c?.champs?.length && !REGLAGE.test(c.nom)), out = {}, pris = new Set(prises);
   for (const [f, lire] of Object.entries(RECONNAITRE)) for (const c of cols) { if (pris.has(c.nom) || out[f]) continue; const x = lire(c, cols); if (x) { out[f] = { col: c.nom, label: c.label ?? c.nom, ...x }; pris.add(c.nom); for (const k of ["mouvements", "inscriptions", "progression", "taches", "validation", "postes", "reponse"]) if (x[k]) pris.add(x[k].col); } }
   // Une capacité par jour réglée par le professionnel : elle remplace la règle du créneau unique
-  if (out.rendezvous) for (const c of liste(spec?.collections)) { const n = REGLAGE.test(c?.nom) && ch(c, /^(capacite|max|nb|nombre|places)\w*(jour|depot|rdv|rendez)|^capacite/, NB); if (n) { out.rendezvous.capacite = { col: c.nom, champ: n, fermes: ch(c, /jours?_?(de_)?ferme/, T), ouverts: ch(c, /jours?_?ouvert/, T) }; break; } }
+  if (out.rendezvous) { const c = capaciteDe(spec); if (c) out.rendezvous.capacite = c; }
   return out;
 }
 /** Collections dont une famille s'occupe entièrement. */
 export const colsDe = (f) => [f.col, f.mouvements?.col, f.inscriptions?.col, f.progression?.col, f.cours?.col, f.taches?.col, f.validation?.col, f.postes?.col, f.reponse?.col].filter(Boolean);
 
 const iso = (n = 0, base = new Date().toISOString().slice(0, 10)) => new Date(Date.parse(base + "T12:00Z") + n * 864e5).toISOString().slice(0, 10), arr = (x) => Math.round((Number(x) || 0) * 100) / 100;
+/** Champs gardés par fiche. À 14, un devis de déménagement (deux adresses, étages, ascenseurs, volume) perdait son étape et sa date de relance. */
+export const CHAMPS_MAX = 24;
+/** Le client final accepte en ligne mais ne paie pas en ligne : une conception qui l'écrit quand même ne doit le promettre nulle part. */
+export const sansReglementEnLigne = (x) => typeof x === "string" ? x.replace(/\s*(?:,|et|puis)?\s*(?:le client )?(?:r[eè]gle|paie|verse)r?\s+(?:l['’]acompte|le solde|sa facture|son acompte|l['’]acompte et le solde)(?:\s+(?:en ligne|par carte|depuis (?:ce|le|son) lien[^.,;]*))*/gi, "").replace(/[\s,]+([.,;])/g, "$1") : Array.isArray(x) ? x.map(sansReglementEnLigne) : x && typeof x === "object" ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, sansReglementEnLigne(v)])) : x;
 /** Ce qui manque pour que la famille fonctionne vraiment (lignes d'une facture, mouvements d'un stock…) est ajouté à la structure et aux exemples. */
 export function completerStructure(spec, prises = []) {
   let s = { ...spec, collections: structuredClone(liste(spec?.collections)), demo: structuredClone(spec?.demo ?? {}) }; const ajouts = [], fam = famillesDe(s, prises), col = (n) => s.collections.find((c) => c.nom === n), auj = s.demo_ancre ?? iso();
@@ -95,8 +101,10 @@ export function completerStructure(spec, prises = []) {
     if (k?.col && k.email && fam.devis.accepte && !fam.travaux) { let nomR = fam.devis.reponse?.col; if (!nomR) { nomR = col("reponses_devis") ? "accords_devis" : "reponses_devis"; s.collections.push({ nom: nomR, label: "Réponses aux devis", champs: [{ nom: unDe(c.nom) + "_id", type: "texte" }, { nom: "decision", type: "choix", valeurs: ["Accepté", "Refusé"] }, { nom: "commentaire", type: "texte" }] }); s.demo[nomR] = []; ajouts.push(nomR); }
       // La clé est celle du client : une seule page réunit ses devis, ses factures et ses rendez-vous
       const kc = col(k.col); for (const y of [c, fam.factures && col(fam.factures.col)].filter(Boolean)) { const n = ch(y, JETON), a = champActif(y, false); y.champs = y.champs.filter((f) => f.nom !== n && f.nom !== a); for (const l of liste(s.demo[y.nom])) { delete l[n]; delete l[a]; } } champ(kc, "jeton", "texte", JETON);
-      const lit = (e, n) => liste(e.lecture).includes(n), siens = [k.col, c.nom, ...(fam.factures?.client?.col === k.col ? [fam.factures.col] : []), ...(fam.rendezvous?.client?.col === k.col ? [fam.rendezvous.col] : [])], libre = (e) => e.public && (!e.ecriture || e.ecriture === nomR), page = liste(s.ecrans).find((e) => libre(e) && lit(e, c.nom)) ?? liste(s.ecrans).find((e) => libre(e) && lit(e, k.col));
-      if (page) s.ecrans = s.ecrans.map((e) => e === page ? { ...e, ecriture: nomR, lecture: [...new Set([...siens, ...liste(e.lecture).filter((n) => col(n))])], ...(/composé[e]? par Bingoo/.test(e.code ?? "") || !lit(e, k.col) ? { code: undefined } : {}) } : e.public && e !== page && lit(e, c.nom) ? { ...e, lecture: e.lecture.filter((n) => n !== c.nom) } : e);
+      const lit = (e, n) => liste(e.lecture).includes(n), siens = [k.col, c.nom, ...(fam.factures?.client?.col === k.col ? [fam.factures.col] : []), ...(fam.rendezvous?.client?.col === k.col ? [fam.rendezvous.col] : [])], libre = (e) => e.public && (!e.ecriture || e.ecriture === nomR || e.ecriture === c.nom), page = liste(s.ecrans).find((e) => libre(e) && lit(e, c.nom)) ?? liste(s.ecrans).find((e) => libre(e) && lit(e, k.col));
+      if (page) s.ecrans = s.ecrans.map((e) => e === page ? { ...e, ecriture: nomR, lecture: [...new Set([...siens, ...liste(e.lecture).filter((n) => col(n))])], ...(/composé[e]? par Bingoo/.test(e.code ?? "") || !lit(e, k.col) || e.ecriture === c.nom ? { code: undefined } : {}) } : e.public && e !== page && lit(e, c.nom) ? { ...e, lecture: e.lecture.filter((n) => n !== c.nom) } : e);
+      // « Votre facture » à côté de « Votre devis » : la même page, avec la même clé. Une seule reste, elle montre tout.
+      if (page) { const doubles = liste(s.ecrans).filter((e) => e.public && e.id !== page.id && (!e.ecriture || e.ecriture === nomR) && liste(e.lecture).length && e.lecture.some((n) => n === c.nom || n === fam.factures?.col) && e.lecture.every((n) => siens.includes(n) || REGLAGE.test(n))).map((e) => e.id); if (doubles.length) { s.ecrans = s.ecrans.filter((e) => !doubles.includes(e.id)).map((e) => e.id === page.id ? { ...e, titre: "Votre espace", but: "Le client lit son devis, l'accepte ou le refuse, et retrouve ses factures." } : e); ajouts.push(`${doubles.join(", ")} réunie dans ${page.id}`); } }
       else { s.ecrans = [...liste(s.ecrans), { id: "pub_espace_client", titre: "Votre espace", icone: "cle", but: "Le client lit son devis, l'accepte ou le refuse, et retrouve ses factures et ses rendez-vous.", public: true, lecture: siens, ecriture: nomR }]; ajouts.push("pub_espace_client"); } } }
   if (fam.stock && !fam.stock.mouvements) { const c = col(fam.stock.col), un = rac(c.nom), nom = "mouvements_stock"; s.collections.push({ nom, label: "Mouvements", champs: [{ nom: un + "_id", type: "texte" }, { nom: "type", type: "choix", valeurs: ["Entrée", "Sortie"] }, { nom: "quantite", type: "nombre" }, { nom: "date", type: "date" }, { nom: "motif", type: "texte" }] }); ajouts.push(nom);
     const A = liste(s.demo[c.nom]); A.forEach((l, i) => { l.ref ??= "st" + i; }); s.demo[nom] = A.slice(0, 7).map((l, i) => ({ [un + "_id"]: l.ref, type: i % 3 ? "Sortie" : "Entrée", quantite: 1 + (i * 3) % 5, date: iso(-i, auj), motif: i % 3 ? "Utilisation" : "Livraison" })); }
@@ -132,10 +140,20 @@ export const totalPostes = (f, L) => arr(L.reduce((t, x) => t + arr((Number(x[f.
 
 const mn = (l, f) => { const m = /(?:T|^|\s)(\d{1,2})\s*[:hH]\s*(\d{2})?/.exec(String(f.iso ? l[f.date] : l[f.heure] ?? "")); return m ? +m[1] * 60 + +(m[2] ?? 0) : null; }, jour = (x) => String(x ?? "").slice(0, 10), neg = (v) => NEG.test(plat(v)), heure = (n) => `${Math.floor(n / 60)} h${n % 60 ? " " + String(n % 60).padStart(2, "0") : ""}`;
 const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"], ferme = (c, reglage, date) => { const j = JOURS[new Date(jour(date) + "T12:00Z").getUTCDay()], o = plat(c.ouverts && reglage?.[c.ouverts]); return plat(c.fermes && reglage?.[c.fermes]).includes(j) || (o.includes("di") && !o.includes(j) && JOURS.some((x) => o.includes(x))); };
+/** Un travail de plusieurs jours prend une place chaque jour : le premier jour fermé ou complet refuse. compte : ceux qui tiennent déjà une place. */
+export function jourPlein(p, reglage, ligne, compte) {
+  const c = p.capacite, max = Number(reglage?.[c?.champ]) || 0, a = Date.parse(jour(ligne[p.debut]) + "T12:00Z"), z = Date.parse(jour(ligne[p.fin]) + "T12:00Z"); if (!max || !(a <= z)) return null;
+  // shortcut: 366 jours examinés au plus, à revoir si un métier réserve plus d'un an d'un coup
+  for (let t = a, k = 0; k < 366 && (t < z || (t === z && (!p.nuits || a === z))); t += 864e5, k++) { const d = new Date(t).toISOString().slice(0, 10), dit = d.split("-").reverse().join("/");
+    if (!p.nuits && ferme(c, reglage, d)) return `Le ${JOURS[new Date(t).getUTCDay()]} ${dit} est un jour fermé : choisissez une autre date.`;
+    const n = compte.filter((x) => jour(x[p.debut]) <= d && (p.nuits ? d < jour(x[p.fin]) : d <= jour(x[p.fin]))).length; if (n >= max) return `Le ${dit} est complet : ${n} sur ${max}. Choisissez une autre date.`; }
+  return null;
+}
 const famDe = (metier, col) => Object.entries(metier?.familles ?? {}).flatMap(([k, f]) => f.col === col ? [[k, f]] : f.mouvements?.col === col ? [["mouvements", f]] : f.inscriptions?.col === col ? [["inscriptions", f]] : f.progression?.col === col ? [["progression", f]] : f.taches?.col === col ? [["taches", f]] : f.validation?.col === col ? [["validation", f]] : f.postes?.col === col ? [["postes", f]] : f.reponse?.col === col ? [["reponse", f]] : [])[0] ?? null;
 /** Ce que le serveur doit relire avant de juger : [{ cle, col, champ?, valeur?, id? }]. */
 const adresse = (x) => String(x ?? "").trim().toLowerCase();
 export function lecturesFamille(metier, col, apres) {
+  if (metier?.periode?.col === col && metier.periode.capacite) return [{ cle: "memes", col }, { cle: "reglage", col: metier.periode.capacite.col }];
   const [k, f] = famDe(metier, col) ?? []; if (!k) return [];
   if (k === "rendezvous" && !f.iso) return [{ cle: "memes", col, champ: f.date, valeur: jour(apres[f.date]) }, ...(f.capacite ? [{ cle: "reglage", col: f.capacite.col }] : [])];
   if (k === "postes") { const l = f.postes.lien, v = String(apres[l.champ] ?? ""); return v ? [{ cle: "dossier", col: f.col, ...(l.parId ? { id: v } : { champ: f.nom, valeur: v }) }] : []; }
