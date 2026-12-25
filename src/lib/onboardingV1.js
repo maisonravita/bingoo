@@ -169,6 +169,11 @@ export function appliquerMiniAnalyse(raw, result) {
   const clientele=d.inspiration?.pour_qui || (d.clientele && d.clientele!==d.miniAnalyse?.clientele ? d.clientele : a.clientele);
   return normaliserBrouillon({...d,miniAnalyse:a,clientele});
 }
+/** Une autre idée est un autre projet : le nom, le secteur et l'offre du précédent ne le suivent pas (les ramoneurs s'appelaient « Cartons », 25 déc. 2026). */
+export function changerIdee(raw, avant) {
+  const d = normaliserBrouillon(raw), net = (t) => String(t ?? "").replace(/\s+/g, " ").trim().toLowerCase();
+  return !net(avant) || net(avant) === net(d.idea) ? d : normaliserBrouillon({ ...d, projectName: "", category: "", clientele: "", difference: "", offre: "", miniAnalyse: null, avatarUgc: null });
+}
 export function preparerProjet(raw, source) {
   const carte=lireCarteSaas(source);
   if(!carte)return normaliserBrouillon(raw);

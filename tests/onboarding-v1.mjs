@@ -1,7 +1,7 @@
 import { lirePreuve } from "../src/lib/preuve.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { lireApercu, nombreClients, parcoursPour, normaliserBrouillon, requeteApercu, OFFRES_V1, offreDisponible, resumeProjet, lireSelection, lireVitrine, lireCompteurCatalogue, proposerNomProjet, expliquerCarte, preparerProjet, pistesProjet } from "../src/lib/onboardingV1.js";
+import { lireApercu, nombreClients, parcoursPour, normaliserBrouillon, requeteApercu, OFFRES_V1, offreDisponible, resumeProjet, lireSelection, lireVitrine, lireCompteurCatalogue, proposerNomProjet, expliquerCarte, preparerProjet, pistesProjet, changerIdee } from "../src/lib/onboardingV1.js";
 import { apercuOnboarding, selectionOnboarding } from "../supabase/functions/_shared/onboarding-apercu.ts";
 
 test("parcours Premium : profil, objectif, niche, opportunité, concept et offre directe ; parcours direct pour ads/concurrents", () => {
@@ -178,4 +178,9 @@ test("progression gardée, écran inconnu ignoré ; l'écart avec la demande est
   const c = { categorie: "BTP et artisans", revenu_30j: 500000 };
   assert.match(expliquerCarte(c, { category: "Santé", goal: 3000 }).ecart, /pas dans ton secteur : BTP et artisans.*dépasse de loin/);
   assert.equal(expliquerCarte({ ...c, revenu_30j: 4000 }, { category: "BTP et artisans", goal: 3000 }).ecart, "");
+});
+test("une autre idée est un autre projet : ni l'ancien nom, ni l'ancienne offre", () => {
+  const a = { intent: "idee_personnelle", idea: "Un logiciel pour les ramoneurs", projectName: "Cartons", offre: "19 € par mois", category: "Logistique et transport", goal: 3000 };
+  const b = changerIdee(a, "Un logiciel pour les déménageurs"); assert.deepEqual([b.projectName, b.offre, b.category, b.goal], ["", "", "", 3000]);
+  assert.equal(changerIdee(a, " un logiciel pour les  ramoneurs ").projectName, "Cartons"); assert.equal(changerIdee(a, "").projectName, "Cartons");
 });

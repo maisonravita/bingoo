@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import {
   INTENTIONS, INTENTIONS_ACCUEIL, lireCartesDecouverte, expliquerCarte, QUESTIONS_PROFIL, OBJECTIFS, OFFRES_V1, OFFRE_GRATUITE, SECTEURS_DEFAUT, STRATEGIES,
-  lireApercu, lireSelection, lireVitrine, lireCompteurCatalogue, nombreClients, avecLancementAuto, normaliserBrouillon, offreDisponible, estAnglais, parcoursPour, requeteApercu, preparerProjet, proposerNomProjet, pistesProjet, appliquerMiniAnalyse, detailsApercuProjet
+  lireApercu, lireSelection, lireVitrine, lireCompteurCatalogue, nombreClients, avecLancementAuto, normaliserBrouillon, offreDisponible, estAnglais, parcoursPour, requeteApercu, changerIdee, preparerProjet, proposerNomProjet, pistesProjet, appliquerMiniAnalyse, detailsApercuProjet
 } from "../lib/onboardingV1";
 import { MODULES_BINGOO, ModuleBingoo } from "../components/ModulesBingoo";
 import { ExplorerApercu } from "../components/ExplorerWorkspace";
@@ -271,7 +271,7 @@ function MonIdee({ titre, onClick }) {
   return <button type="button" className="t-mon-idee" onClick={onClick}><Lightbulb size={22}/><span><strong>{titre}</strong><small>Décris-la : Bingoo vérifie qu’il sait la construire avant tout paiement.</small></span><ArrowRight size={18}/></button>;
 }
 function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoosePlan, onProgres, onQuitter }) {
-  const [draft, setDraft] = useState(() => normaliserBrouillon(initial));
+  const [draft, setDraft] = useState(() => normaliserBrouillon(initial)), ideeAvant = useRef(normaliserBrouillon(initial).idea);
   const [page, setPage] = useState((initialPage==="apercu"?"projet":initialPage) || (onProgres && normaliserBrouillon(initial).etape) || parcoursPour(normaliserBrouillon(initial).intent)[0]);
   const [categories, setCategories] = useState([]);
   const [globalCount,setGlobalCount] = useState(()=>lireCompteurCatalogue(lireCacheVitrine("bingoo-count-v2")));
@@ -489,7 +489,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, onFinish, onChoos
         {index===0&&questionProfil&&<MonIdee titre="J’ai déjà mon idée de SaaS" onClick={partirDeMonIdee}/>}
         {page==="idee"&&<div className="v7-goal v1-goal"><label className="v7-field">Mon idée de business<textarea rows={5} maxLength={600} value={draft.idea} onChange={e=>set("idea",e.target.value)} placeholder="Ex. Un outil de réservation pour les restaurants qui permet de réduire les absences…"/></label><small>{draft.idea.trim().length<15?"Encore "+(15-draft.idea.trim().length)+" caractères au moins : dis pour qui c’est et ce que ça règle.":draft.idea.length+"/600"}</small>
           {horsPerimetre(draft.idea).length>0&&<div className="t-limites-idee" role="status"><strong>Bingoo ne fait pas encore :</strong><ul>{horsPerimetre(draft.idea).map(x=><li key={x}>{x}</li>)}</ul><p>Le reste de ton idée peut être construit. Tu verras exactement ce que tu recevras avant de payer.</p></div>}
-          <button className="v7-primary w-full" disabled={draft.idea.trim().length<15} onClick={()=>aller("idee_resultats")}>Rechercher des SaaS similaires <ArrowRight size={17}/></button></div>}
+          <button className="v7-primary w-full" disabled={draft.idea.trim().length<15} onClick={()=>{setDraft(p=>changerIdee(p,ideeAvant.current));ideeAvant.current=draft.idea;aller("idee_resultats");}}>Rechercher des SaaS similaires <ArrowRight size={17}/></button></div>}
         {["tendances","idee_resultats"].includes(page)&&<>
           {page==="idee_resultats"&&<div className="v1-dossier"><span className="v7-badge"><Rocket size={22}/></span><div><strong>Ton idée</strong><small>{draft.idea}</small></div></div>}
           {decouverte.error?<p className="v1-status" role="status">{decouverte.message||"Recherche indisponible."} <button className="v7-secondary" onClick={()=>setRetry(x=>x+1)}>Réessayer</button></p>:decouverte.key!==cleDecouverte||decouverte.cartes===null?<p className="v1-status" role="status">Recherche dans le catalogue…</p>:<>
