@@ -47,6 +47,9 @@ const lus = (L, t) => { const x = plat(t); return L.filter((g) => g.re.test(x));
 /** Le métier visé, le premier nommé dans le texte ; null si rien n'est reconnu. */
 export const metierVise = (...textes) => { for (const t of textes) { const x = plat(t), l = QUI.map((g) => [g, x.search(g.re)]).filter(([, i]) => i >= 0).sort((a, b) => a[1] - b[1]); if (l.length) return l[0][0]; } return null; };
 
+/** Ce que dit une idée : le premier métier nommé et les besoins reconnus. */
+export const comprendre = (idee) => ({ metier: metierVise(idee), besoins: lus(QUOI, idee) });
+
 /** Ce qu'une fiche du catalogue a en commun avec une idée, et ce qui diffère. null : rien de précis en commun, on ne la montre pas. */
 export function comparer(idee, fiche) {
   const besoins = lus(QUOI, idee), metiers = lus(QUI, idee), texte = [fiche?.fait, fiche?.pour_qui].join(" "), fBesoins = lus(QUOI, texte), fMetiers = lus(QUI, texte);

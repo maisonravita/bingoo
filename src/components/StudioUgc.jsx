@@ -1,3 +1,4 @@
+import { visage } from "./ChoixPresentateur";
 import { useCallback, useEffect, useState } from "react";
 import { Check, ChevronDown, Clapperboard, Copy, Download, Loader2, Lock, UserRound, Video } from "lucide-react";
 import { fn } from "../lib/supabase";
@@ -48,7 +49,7 @@ function Script({ v, avatarDispo, avatars, onAvatar }) {
         <p className="text-[14px] font-semibold">Choisis ton présentateur</p>
         <p className="mt-0.5 text-[13px] text-[#52647B]">Prends quelqu'un qui ressemble à ta clientèle : la voix française suit automatiquement.</p>
         <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-6">{avatars.map((a) => <button key={a.id} type="button" onClick={() => setChoix(a.id)} aria-pressed={choix === a.id} className={`overflow-hidden rounded-xl border-2 bg-white text-left ${choix === a.id ? "border-[#1765E8]" : "border-transparent"}`}>
-          <img src={a.image} alt="" loading="lazy" className="aspect-[3/4] w-full object-cover"/>
+          <img src={visage(a)} alt="" loading="lazy" className="aspect-[3/4] w-full object-cover"/>
           <span className="block truncate px-2 py-1 text-[12px] font-semibold">{a.nom}</span>
         </button>)}</div>
         <div className="mt-3 flex flex-wrap gap-2">

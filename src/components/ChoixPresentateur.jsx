@@ -2,14 +2,23 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, Sparkles } from "lucide-react";
 import { fn } from "../lib/supabase";
 import { lirePresentateur } from "../lib/onboardingV1";
+import { VIGNETTES } from "../lib/vignettesPresentateurs";
+
+// Notre vignette (20 Ko) au lieu de l'original HeyGen (jusqu'à 35 Mo, affiché bande par bande)
+export const visage = (a) => { const id = String(a.id).replace(/^groupe:/, ""); return VIGNETTES.has(id) ? `/presentateurs/${id}.webp` : a.image; };
+let attente = null;
+/** Demandés dès l'étape d'avant : la liste et les visages sont déjà là quand l'écran s'ouvre. */
+export function chargerPresentateurs(workspaceId) {
+  return attente ??= fn("v/presentateurs", { workspace_id: workspaceId }).then((r) => { const l = (r?.avatars ?? []).map(lirePresentateur).filter(Boolean).map((a) => ({ ...a, image: visage(a) })); for (const a of l) if (a.image) new Image().src = a.image; return l; }).catch((e) => { attente = null; throw e; });
+}
 
 function Tuile({ a, actif, onChoix, i }) {
-  const video = useRef(null), [ko, setKo] = useState(false);
+  const video = useRef(null), [ko, setKo] = useState(false), [vu, setVu] = useState(false);
   const jouer = () => { video.current?.play().catch(() => {}); };
   const pause = () => { if (video.current && !actif) { video.current.pause(); video.current.currentTime = 0; } };
   useEffect(() => { if (actif) jouer(); else pause(); }, [actif]);
   return <button type="button" className="t-visage" style={{ "--i": i }} aria-pressed={actif} onClick={() => onChoix(a)} onMouseEnter={jouer} onMouseLeave={pause} onFocus={jouer} onBlur={pause}>
-    {!ko && a.image ? <img src={a.image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setKo(true)} /> : <span className="t-visage-nom">{a.nom.slice(0, 1)}</span>}
+    {!ko && a.image ? <img src={a.image} alt="" className={vu ? "vu" : ""} ref={(n) => { if (n?.complete && n.naturalWidth && !vu) setVu(true); }} onLoad={() => setVu(true)} referrerPolicy="no-referrer" onError={() => setKo(true)} /> : <span className="t-visage-nom">{a.nom.slice(0, 1)}</span>}
     {a.video && !ko && <video ref={video} src={a.video} muted loop playsInline preload="none" aria-hidden="true" />}
     <strong>{a.nom}</strong>
     {actif && <Check className="t-coche" size={18} />}
@@ -22,7 +31,7 @@ export default function ChoixPresentateur({ workspaceId, choix, onChoix, onSuite
   useEffect(() => {
     let ici = true;
     if (!workspaceId) return;
-    fn("v/presentateurs", { workspace_id: workspaceId }).then((r) => { if (ici) setListe((r?.avatars ?? []).map(lirePresentateur).filter(Boolean)); }, () => { if (ici) setListe([]); });
+    chargerPresentateurs(workspaceId).then((l) => { if (ici) setListe(l); }, () => { if (ici) setListe([]); });
     return () => { ici = false; };
   }, [workspaceId]);
   return <>

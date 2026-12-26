@@ -1,3 +1,4 @@
+import { comprendre } from "../../supabase/functions/_shared/cibles-metier.mjs";
 // Quand un secteur n'a pas assez de SaaS livrables, Bingoo propose les siens : ses briques certifiées, réglées sur un métier du secteur.
 // Règle : uniquement des briques du périmètre V1, un métier précis, jamais de fonction hors périmètre (vérifié par tests/adaptations.mjs).
 export const BRIQUES = { clients: "Fiches clients", demandes: "Demandes reçues en ligne", rdv: "Rendez-vous", reservations: "Réservations en ligne", stock: "Stock et matériel", devis: "Devis et factures", projets: "Suivi des projets", formations: "Formations et progression", adherents: "Adhérents et cotisations", contenus: "Contenus à valider", chiffres: "Suivi des chiffres", espace: "Espace client", relances: "Relances par e-mail" };
@@ -83,4 +84,14 @@ export const ADAPTATIONS = {
 export function propositions(categorie, cartes) {
   const duSecteur = categorie ? cartes.filter((c) => c.categorie === categorie) : cartes, adaptees = categorie ? ADAPTATIONS[categorie] ?? [] : [];
   return adaptees.length ? { cartes: duSecteur, adaptees: adaptees.slice(0, Math.max(1, 3 - duSecteur.length)) } : { cartes, adaptees: [] };
+}
+
+// Son idée en SaaS : le besoin et le métier reconnus dans ses mots (cibles-metier), traduits en briques certifiées. Aucune IA, aucune fonction hors périmètre.
+const BRIQUES_PAR_BESOIN = { reservation: ["reservations", "rdv", "relances"], devis: ["devis", "relances", "espace"], clients: ["clients", "demandes", "relances"], projets: ["projets", "espace"], planning: ["rdv", "projets"], stock: ["stock", "clients"], formation: ["formations", "reservations"], adherents: ["adherents", "relances"], evenements: ["reservations", "clients"], candidatures: ["demandes", "rdv"], avis: ["demandes", "relances"], contenus: ["contenus", "espace"], location: ["devis", "clients", "relances"], conformite: ["projets", "relances"], frais: ["chiffres", "projets"] };
+export function creerDepuisIdee(idee) {
+  const { metier, besoins } = comprendre(idee), listes = besoins.map((b) => BRIQUES_PAR_BESOIN[b.id] ?? []), briques = [];
+  for (let i = 0; i < 3; i++) for (const l of listes) if (l[i]) briques.push(l[i]);
+  const de = (nom) => nom.replace(/^les /, "des ").replace(/^le /, "du ").replace(/^la /, "de la "), pour = metier?.nom, quoi = besoins.slice(0, 2).map((b) => de(b.nom)).join(" et ");
+  return { titre: pour ? `Ton SaaS pour ${pour}` : "Ton SaaS sur mesure", briques: [...new Set([...briques, "clients", "espace", "chiffres", "demandes"])].slice(0, 4),
+    compris: pour || quoi ? ["un outil", pour && `pour ${pour}`, quoi && `qui s'occupe ${quoi}`].filter(Boolean).join(" ") : "" };
 }

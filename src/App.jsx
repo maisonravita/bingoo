@@ -75,6 +75,7 @@ function Gate() {
   if (!session) return <Auth invited={!!pendingJoin} />;
   if (pendingJoin) return <Join token={pendingJoin} />;
   // Nouvelle inscription : le TrendTrack des SaaS (une question, l'adresse du SaaS)
+  if (estInvite(session) && inscriptionV1) return <Bienvenue key={session.user.id} />; // questionnaire sans compte
   if (estInvite(session) && (!ws || !ws.onboarded)) return <EspaceInvite />;
   // Compte créé juste après avoir écrit une idée ou une adresse sur l'accueil : on file droit à la construction
   // L’inscription générique ouvre le parcours V1, même après confirmation par e-mail.

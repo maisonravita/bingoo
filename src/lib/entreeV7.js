@@ -4,6 +4,7 @@ export const CLE_DEPART_V7 = "bingoo-depart";
 export const CLE_CHAT_VISITEUR = "bingoo-mingoo-attente";
 export const CLE_INSCRIPTION_V1 = "bingoo-inscription-v1";
 export const VERS_INSCRIPTION_V1 = "/connexion?mode=signup&parcours=v1";
+export const VERS_PARCOURS = "/explorer/parcours"; // questionnaire sans compte : le compte se crée juste avant l'offre (26 déc. 2026)
 export const VERS_IDEE = "/explorer/mingoo"; // ancienne entrée, conservée pour les inscriptions déjà commencées
 export const VERS_ANALYSE = "/explorer/valider";
 export const VERS_EXPLORER = "/explorer/decouvrir";
@@ -18,6 +19,7 @@ export function preparerInscriptionV1(storage, maintenant = Date.now()) {
   return VERS_INSCRIPTION_V1;
 }
 export function inscriptionV1Demandee(storage, pathname, search, maintenant = Date.now()) {
+  if (pathname === VERS_PARCOURS) return true;
   if (pathname === "/connexion" && new URLSearchParams(search).get("parcours") === "v1") return true;
   try {
     const at = Number(storage.getItem(CLE_INSCRIPTION_V1));

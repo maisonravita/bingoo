@@ -5,7 +5,7 @@ import AffichesSaas from "../components/AffichesSaas";
 import Logo from "../components/Logo";
 import CielNuit from "../components/CielNuit";
 import GrilleOffres from "../components/GrilleOffres";
-import { CLE_DEPART_V7, CLE_CHAT_VISITEUR, intentionV7, preparerEntreeV7, enregistrerEntreeV7, VERS_EXPLORER, CLE_INSCRIPTION_V1, VERS_INSCRIPTION_V1, preparerInscriptionV1 } from "../lib/entreeV7";
+import { CLE_DEPART_V7, CLE_CHAT_VISITEUR, intentionV7, preparerEntreeV7, enregistrerEntreeV7, VERS_EXPLORER, CLE_INSCRIPTION_V1, VERS_INSCRIPTION_V1, VERS_PARCOURS, preparerInscriptionV1 } from "../lib/entreeV7";
 
 // Accueil public V7 : la saisie est conservée jusqu’au compte, sans analyse automatique.
 // Les deux fonds historiques de Bingoo!, enregistrés localement pour un premier affichage fiable.
@@ -50,6 +50,11 @@ export default function MingooVisiteur() {
         localStorage.removeItem(CLE_CHAT_VISITEUR);
       }
     } catch { if (entree) { setErreur("Ton navigateur empêche de garder ta saisie. Autorise le stockage local avant de continuer."); return; } }
+    // « Commencer » : le questionnaire s'ouvre tout de suite, sans compte. Une visite déjà commencée reprend où elle en était.
+    if (nouveau) {
+      const { data } = await supabase.auth.getSession(), { error: ko } = data.session ? {} : await supabase.auth.signInAnonymously();
+      if (!ko) { try { localStorage.removeItem("bingoo-connexion"); } catch { /* stockage indisponible */ } nav(VERS_PARCOURS); return; }
+    }
     const { error } = await supabase.auth.signOut();
     if (error && error.name !== "AuthSessionMissingError") throw error;
     nav(nouveau ? VERS_INSCRIPTION_V1 : vers ?? (mode === "login" ? "/connexion?mode=login" : "/connexion"));

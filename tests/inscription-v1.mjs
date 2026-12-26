@@ -32,6 +32,7 @@ test("une nouvelle intention explicite remplace le départ générique sans cass
 test("route d'inscription explicite fonctionne sans stockage et pas sur un autre écran",()=>{
   assert.equal(inscriptionV1Demandee(null,"/connexion","?mode=signup&parcours=v1",now),true);
   assert.equal(inscriptionV1Demandee(null,"/","?parcours=v1",now),false);
+  assert.equal(inscriptionV1Demandee(null,"/explorer/parcours","",now),true);
   assert.equal(inscriptionV1Demandee(null,"/connexion","?mode=login",now),false);
   assert.equal(inscriptionV1Demandee(storage({[CLE_INSCRIPTION_V1]:String(now+1)}),"/","",now),false);
 });

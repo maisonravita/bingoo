@@ -44,7 +44,7 @@ export function estAnglais(t){
   const en=(t.match(MOTS_EN)??[]).length, fr=(t.match(MOTS_FR)??[]).length;
   return en>=2&&en>fr;
 }
-export const SECTEURS_DEFAUT = ["Gestion de projet", "Réseaux sociaux", "Marketing et SEO", "Développeurs et no-code", "IA et automatisation", "CRM et ventes", "Éducation", "Santé"];
+export const SECTEURS_DEFAUT = ["Gestion de projet", "Réseaux sociaux et contenu", "Marketing et SEO", "Développeurs et no-code", "IA et automatisation", "CRM et ventes", "Éducation et formation", "Santé"];
 const text = (value, max) => typeof value === "string" ? value.trim().slice(0, max) : "";
 const finite = (v, fallback, min, max) => {
   const num = Number(v);
