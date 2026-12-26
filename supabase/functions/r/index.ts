@@ -1116,7 +1116,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
   },
   async "saas-app-verif"(req, b) {
     const { ws } = await membreOuCron(req, b.workspace_id);
-    const { data: app } = await admin.from("saas_apps").select("id, version, verif, spec, at, slug, domaine, domaine_statut").eq("id", String(b.app_id ?? "")).eq("workspace_id", ws.id).maybeSingle();
+    const { data: app } = await admin.from("saas_apps").select("id, version, verif, spec, demos, at, slug, domaine, domaine_statut").eq("id", String(b.app_id ?? "")).eq("workspace_id", ws.id).maybeSingle();
     if (!app) throw new HttpError(404, "Application introuvable");
     const avant = (app.verif ?? {}) as any;
     // Résultats d'une ancienne version (une correction est arrivée entre-temps) : ignorés, le robot repassera sur la nouvelle
@@ -1143,7 +1143,7 @@ JSON : { "note_globale": 1-10, "sections": [{ "id": "...", "note": 1-10, "defaut
         const net = P.retirerPromesses({ ...P.accorderLectures(spec).spec, ...(complements ? { complements } : {}) }, contrat, par), vues = Object.entries(q.vues && typeof q.vues === "object" ? q.vues : {}).filter(([id, u]) => (spec.ecrans ?? []).some((e: any) => e.id === id) && u === `${Deno.env.get("SUPABASE_URL")}/storage/v1/object/public/apps/vues/${app.id}-${id}.jpg`),
           neuf = { ...net.spec, parcours: contrat, ...(vues.length ? { vues: Object.fromEntries(vues) } : {}) };
         if (JSON.stringify(neuf) !== JSON.stringify(spec)) {
-          await admin.from("saas_apps").update({ spec: neuf, version: (app.version ?? 1) + 1, maj: new Date().toISOString() }).eq("id", app.id);
+          await admin.from("saas_apps").update({ spec: neuf, version: (app.version ?? 1) + 1, maj: new Date().toISOString(), /* seuls des textes de vente changent : les gestes déjà relevés restent vrais, les vidéos ne les attendent pas de nouveau */ ...(Number((app as any).demos?.version) === Number(app.version) ? { demos: { ...(app as any).demos, version: (app.version ?? 1) + 1 } } : {}) }).eq("id", app.id);
           app.version = (app.version ?? 1) + 1; Object.assign(spec, neuf);
         }
         parcours = { ...P.verdict(contrat, q.resultats, app.version), liste: q.resultats.map((r: any) => ({ id: r.id, titre: contrat.find((p: any) => p.id === r.id)?.titre ?? r.id, ok: r.ok, ...(r.nature ? { nature: r.nature } : {}), note: String(r.preuve ?? r.erreur ?? "").slice(0, 200) })).slice(0, 60), corrige: q.corrige ?? [], promesses_retirees: net.retires.slice(0, 12) };

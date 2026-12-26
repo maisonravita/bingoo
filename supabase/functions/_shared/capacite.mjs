@@ -12,13 +12,13 @@ export const texteDelai = (minutes) => { const h = Math.ceil(minutes / 60); retu
 export const texteAttente = (minutes) => minutes < 60 ? `environ ${minutes} minutes` : `environ ${Math.round(minutes / 60)} h`;
 
 /** Peut-on encaisser un client de plus ? budget : réponse de ia_plafond_du_jour(). attente : projets payés ou en cours de paiement, pas encore livrés, hors celui-ci.
- *  solde : reste avant la limite Anthropic (€, null = inconnu : on ne vend pas). avatar : solde HeyGen ($, Infinity = recharge automatique, null = illisible : les vidéos partiront plus tard). */
-export function peutVendre({ budget, depense, solde, avatar, avatarClient, cout, coutIA, attente, videos = 0, paiements = 0, stockage = null, max }) {
+ *  solde : reste avant la limite Anthropic (€, null = inconnu : on ne vend pas). */
+export function peutVendre({ budget, depense, solde, cout, coutIA, attente, videos = 0, paiements = 0, stockage = null, max }) {
   const n = attente + 1, marge = 1e-6, aPayer = n * cout + videos * (cout - coutIA); // les SaaS livrés attendent encore leurs vidéos
   if (!budget || !Number.isFinite(depense) || !(cout > 0) || !(coutIA > 0)) return { ok: false, raison: "budget illisible" };
   if (budget.base <= 0) return { ok: false, raison: "IA en pause" };
   if (solde == null || solde + marge < n * coutIA) return { ok: false, raison: "crédit ou limite Anthropic" };
-  if (avatar != null && avatar + marge < (n + videos) * avatarClient) return { ok: false, raison: "solde HeyGen" };
+  // 26 déc. 2026 (Jean) : le solde HeyGen ne ferme plus l'achat. Le SaaS se livre, les vidéos partent dès la recharge, et l'alerte « cap-heygen » prévient avant.
   // Les vidéos du client doivent avoir où être rangées
   if (stockage && stockage.pris + (n + videos) * MO_CLIENT > stockage.max) return { ok: false, raison: "espace de stockage" };
   // Sans plafond global autorisé, l'ancienne règle : le budget du jour seul
