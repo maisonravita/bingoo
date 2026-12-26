@@ -1,0 +1,12 @@
+name: Vignettes des présentateurs
+on: { workflow_dispatch: {} }
+jobs:
+  vignettes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: which convert || sudo apt-get install -y imagemagick
+      - run: node scripts/vignettes-presentateurs.mjs
+        env: { SUPABASE_ACCESS_TOKEN: "${{ secrets.SUPABASE_ACCESS_TOKEN2 || secrets.SUPABASE_ACCESS_TOKEN }}" }
+      - uses: actions/upload-artifact@v4
+        with: { name: vignettes, path: vignettes, retention-days: 3 }
