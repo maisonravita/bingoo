@@ -1,5 +1,5 @@
 // Vignettes des présentateurs (questionnaire et Studio) : HeyGen sert des originaux de plusieurs Mo par des liens signés qui changent chaque jour, d'où un affichage par bandes.
-// À relancer si HeyGen change ses présentateurs : gh workflow run vignettes-presentateurs.yml, puis ranger l'artefact dans public/presentateurs et la liste dans src/lib/vignettesPresentateurs.js.
+// À relancer si HeyGen change ses présentateurs : gh workflow run vignettes-presentateurs.yml (range tout dans public/presentateurs et src/lib/vignettesPresentateurs.js).
 import { execFileSync as x } from "node:child_process"; import fs from "node:fs";
 const r = await fetch("https://api.supabase.com/v1/projects/fbsjbnnmzazylmquzryo/database/query", { method: "POST", headers: { Authorization: `Bearer ${process.env.SUPABASE_ACCESS_TOKEN}`, "content-type": "application/json" }, body: JSON.stringify({ query: "select value from app_secrets where name = 'heygen_api_key'" }) }), [{ value }] = await r.json();
 const liste = (await (await fetch("https://api.heygen.com/v3/avatars?limit=50", { headers: { "X-Api-Key": value } })).json()).data.filter((a) => a.id && a.preview_image_url); fs.mkdirSync("vignettes", { recursive: true });
