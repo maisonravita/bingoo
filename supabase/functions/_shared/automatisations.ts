@@ -8,7 +8,7 @@ export type Action =
   | { type: "modifier"; champ: string; valeur: string }
   | { type: "creer"; collection: string; data: Record<string, string> }
   | { type: "email"; sujet: string; texte: string; a?: string; apres_jours?: number };
-export type Auto = { id: string; nom: string; actif: boolean; evenement: "fiche_creee" | "fiche_modifiee"; collection: string; si?: Condition; alors: Action[] };
+export type Auto = { id: string; nom: string; actif: boolean; evenement: "fiche_creee" | "fiche_modifiee"; collection: string; si?: Condition; alors: Action[]; reglage?: { col: string; jours?: string | null; message?: string | null } };
 
 const t = (x: unknown, n: number) => String(x ?? "").replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
 const OPS = ["=", "!=", "contient", ">", "<", "rempli"];
@@ -36,7 +36,7 @@ export function nettoyerAutos(liste: unknown, spec: any): Auto[] {
       }
     }
     if (!alors.length) continue;
-    out.push({ id: /^[a-z0-9]{6,12}$/.test(String(a.id ?? "")) ? String(a.id) : crypto.randomUUID().replace(/-/g, "").slice(0, 8), nom: t(a.nom, 80) || "Automatisation", actif: a.actif !== false, evenement: a.evenement, collection: String(a.collection), ...(si ? { si } : {}), alors });
+    out.push({ id: /^[a-z0-9]{6,12}$/.test(String(a.id ?? "")) ? String(a.id) : crypto.randomUUID().replace(/-/g, "").slice(0, 8), nom: t(a.nom, 80) || "Automatisation", actif: a.actif !== false, evenement: a.evenement, collection: String(a.collection), ...(si ? { si } : {}), ...(a.reglage && cols.has(String(a.reglage.col)) ? { reglage: { col: String(a.reglage.col), jours: a.reglage.jours ? String(a.reglage.jours) : null, message: a.reglage.message ? String(a.reglage.message) : null } } : {}), alors });
   }
   return out;
 }
@@ -100,8 +100,10 @@ export async function lancerAutos(e: {
         } else if (x.type === "email" && x.a) {
           const a = await adresseDe(e, x.a, data); if (!a || !e.client) continue;
           // Relance plus tard : au moment de partir, la condition est relue (un devis accepté entre-temps n'est jamais relancé)
-          const texte = liensVrais(x.texte), lien = /\{\{\s*lien\s*\}\}/.test(texte) ? await lienDe(e, x.a, data) : "";
-          await e.client({ a, sujet: remplir(x.sujet, data).slice(0, 120), texte: remplir(texte.replace(/\{\{\s*lien\s*\}\}/g, lien), data), ...(x.apres_jours ? { quand: new Date(Date.now() + x.apres_jours * 864e5).toISOString(), garde: { fiche: e.row.id, auto: auto.id, ...(auto.si ? { si: auto.si } : {}) } } : {}) });
+          // Le délai et le message que le professionnel a choisis dans ses réglages passent avant ceux d'origine ; le lien reste toujours dans l'e-mail
+          const g = auto.reglage ? (await e.admin.from("saas_app_rows").select("data").eq("app_id", e.app.id).eq("espace_id", e.espace).eq("col", auto.reglage.col).limit(1)).data?.[0]?.data ?? {} : {}, mot = auto.reglage?.message ? String(g[auto.reglage.message] ?? "").trim() : "", delai = auto.reglage?.jours ? Math.min(90, Math.round(Number(g[auto.reglage.jours]) || 0)) : 0, jours = x.apres_jours ? (delai > 0 ? delai : x.apres_jours) : 0;
+          const texte = mot ? `${mot}\n\nVotre devis : {{lien}}` : liensVrais(x.texte), lien = /\{\{\s*lien\s*\}\}/.test(texte) ? await lienDe(e, x.a, data) : "";
+          await e.client({ a, sujet: remplir(x.sujet, data).slice(0, 120), texte: remplir(texte.replace(/\{\{\s*lien\s*\}\}/g, lien), data), ...(jours ? { quand: new Date(Date.now() + jours * 864e5).toISOString(), garde: { fiche: e.row.id, auto: auto.id, ...(auto.si ? { si: auto.si } : {}) } } : {}) });
         } else if (x.type === "email" && e.email) await e.email(remplir(x.sujet, data).slice(0, 120), remplir(x.texte, data), `auto-${auto.id}-${e.row.id}`);
       }
       faits.push(auto.id);

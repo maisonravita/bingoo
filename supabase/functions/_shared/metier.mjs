@@ -57,7 +57,7 @@ const libelleValidite = (n) => { const t = n.replace(/_?(date_)?(valide|validite
 
 const prisesDe = (p) => p ? [p.col, p.ressource.col, p.demandes?.col].filter(Boolean) : [];
 /** Structure complétée de ce que ses familles exigent (metier-familles.mjs), sans toucher à une période déjà reconnue. */
-const completer = (spec) => completerStructure(spec, prisesDe(periodeDe(liste(spec?.collections), liste(spec?.ecrans).filter((e) => e.public))));
+const completer = (spec, options) => completerStructure(spec, prisesDe(periodeDe(liste(spec?.collections), liste(spec?.ecrans).filter((e) => e.public))), options);
 /** La description complète, posée une fois dans spec.metier. transitions : celles données par la conception, prioritaires et strictes. */
 export function metierDe(spec, transitions = null, regles = null) {
   const cols = liste(spec?.collections), publics = liste(spec?.ecrans).filter((e) => e.public), periode = periodeDe(cols, publics), cycles = {};
@@ -79,8 +79,8 @@ export function metierDe(spec, transitions = null, regles = null) {
   return { ...m, exigences: exigences.filter((x) => x.exige.length || x.enfants || x.existe), ...poses, ...(conversion ? { conversion } : {}), ...(phrases.length ? { regles: phrases } : {}), ...(libres.length ? { regles_libres: libres } : {}) };
 }
 /** Tout ce que le moteur fait avant le premier écran : structure complétée, règles posées, exemples cohérents. neuves : données ajoutées et l'écran qui les porte. */
-export function preparer(brouillon, conception = {}, { recents = [] } = {}) {
-  const { spec, ajouts } = completer(brouillon), metier = metierDe(spec, conception?.transitions, conception?.regles), { demo, corrige } = accorderDemo(spec, metier), neuves = [];
+export function preparer(brouillon, conception = {}, { recents = [], garder = false } = {}) {
+  const { spec, ajouts } = completer(brouillon, { garder }), metier = metierDe(spec, conception?.transitions, conception?.regles), { demo, corrige } = accorderDemo(spec, metier), neuves = [];
   for (const f of Object.values(metier.familles)) for (const x of [f.mouvements, f.progression, f.validation, f.reponse]) if (x && !liste(brouillon.collections).some((c) => c.nom === x.col)) neuves.push({ col: x.col, avec: f.col, ...(x === f.validation || x === f.reponse ? { recu: true } : {}) });
   corrige.push(...accorderExemples(demo, metier.familles), ...accorderRegles(demo, metier));
   const roles = structuredClone(spec.qualite?.roles ?? {}), prives = liste(spec.ecrans).filter((e) => !e.public), un = prives[0], r1 = roles[un?.id];

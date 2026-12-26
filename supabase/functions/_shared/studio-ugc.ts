@@ -33,7 +33,9 @@ export async function listerUgc(wsId: string) {
   // Les messages du plan d'acquisition validé : chacun devient un angle de vidéo à tester
   const g = (w as any)?.profile?.onboarding_v1?.growth;
   const messages = g?.valide && Array.isArray(g.messages) ? g.messages.slice(0, 3).map((m: any) => ({ id: String(m.id ?? ""), angle: String(m.angle ?? ""), texte: String(m.texte ?? "") })) : [];
-  return { videos: data ?? [], ce_mois: count ?? 0, max, avatar_dispo: !!cle, messages_growth: messages };
+  // Les vidéos de lancement se font seules : l'écran disait « Pas encore de vidéo, écris ton premier script » pendant ce temps (26 déc. 2026)
+  const auto = (w as any)?.profile?.onboarding_v1?.auto ?? {}, en_preparation = ["attente", "analyse", "construction", "videos"].includes(auto.etat) ? ((auto.videos ?? []).length ? "videos" : "verification") : auto.etat === "rendus" ? "videos" : null;
+  return { videos: data ?? [], ce_mois: count ?? 0, en_preparation, max, avatar_dispo: !!cle, messages_growth: messages };
 }
 
 // deno-lint-ignore no-explicit-any

@@ -73,7 +73,7 @@ export default function StudioUgc({ workspaceId, regime, onOffres }) {
   useEffect(() => { charger(); }, [charger]);
   useEffect(() => { if (etat?.avatar_dispo && !avatars.length) fn("v/studio-ugc", { workspace_id: workspaceId, action: "avatars" }).then((r) => setAvatars(r?.avatars ?? [])).catch(() => null); }, [etat?.avatar_dispo, avatars.length, workspaceId]);
   useEffect(() => {
-    if (!etat?.videos?.some((v) => v.statut === "rendu_en_cours" || (v.statut === "pret" && !v.montage_url && !v.reprises))) return;
+    if (!etat?.en_preparation && !etat?.videos?.some((v) => v.statut === "rendu_en_cours" || (v.statut === "pret" && !v.montage_url && !v.reprises))) return;
     const t = setInterval(() => { if (!document.hidden) charger(); }, 15000);
     return () => clearInterval(t);
   }, [etat, charger]);
@@ -96,7 +96,11 @@ export default function StudioUgc({ workspaceId, regime, onOffres }) {
       <p className="flex items-start gap-2 text-[15px] text-[#26476F]"><Lock size={18} className="mt-0.5 shrink-0"/> Les vidéos UGC (3 par mois) sont comprises dans Bingoo Premium.</p>
       <button onClick={onOffres} className="rounded-xl bg-[#1765E8] px-4 py-2.5 text-[14px] font-semibold text-white">Voir Bingoo Premium</button>
     </div> : <>
-      <div className="rounded-2xl border border-[#E3E8F0] bg-white p-5">
+      {etat?.en_preparation && <div role="status" className="flex items-start gap-3 rounded-2xl border border-[#BFD6F6] bg-[#EAF2FF] p-5">
+        <Loader2 size={18} className="mt-0.5 shrink-0 animate-spin text-[#1765E8]"/>
+        <p className="text-[15px] leading-relaxed text-[#26476F]"><b className="block text-[#10243E]">Bingoo prépare tes 3 vidéos de lancement</b>{etat.en_preparation === "verification" ? "Ton SaaS est d'abord vérifié, puis filmé : tes vidéos montrent ses vrais écrans. Les scripts suivent tout seuls." : "Les scripts sont écrits, puis chaque vidéo est tournée et montée. Elles apparaissent ici dès qu'elles sont prêtes."} Tu n'as rien à faire et tu peux fermer cette page.</p>
+      </div>}
+      {!etat?.en_preparation && <div className="rounded-2xl border border-[#E3E8F0] bg-white p-5">
         <label htmlFor="angle-ugc" className="text-[15px] font-bold">Nouvelle vidéo UGC</label>
         <p className="mt-1 text-[13px] text-[#52647B]">Facultatif : un angle précis (« le gérant débordé le lundi matin », « avant / après »…). Sinon, Bingoo choisit un angle différent des précédents.</p>
         {etat?.messages_growth?.length > 0 && <div className="mt-3">
@@ -107,10 +111,10 @@ export default function StudioUgc({ workspaceId, regime, onOffres }) {
         <input id="angle-ugc" value={angle} onChange={(e) => { setAngle(e.target.value.slice(0, 300)); setMessageId(null); }} placeholder="Ton angle, en une phrase" className="mt-3 w-full rounded-xl border border-[#D5E3F2] px-3 py-2.5 text-[14px] outline-none focus:border-[#1765E8]"/>
         <button onClick={ecrire} disabled={busy || !etat || etat.ce_mois >= etat.max} className="mt-3 inline-flex items-center gap-2 rounded-xl bg-[#1765E8] px-5 py-3 text-[15px] font-semibold text-white disabled:opacity-50">{busy ? <Loader2 size={17} className="animate-spin"/> : <Clapperboard size={17}/>} {etat && etat.ce_mois >= etat.max ? "Tes vidéos du mois sont utilisées" : busy ? "Bingoo écrit ton script…" : "Écrire le script"}</button>
         {erreur && <p role="alert" className="mt-3 rounded-xl bg-[#FFF4E5] px-4 py-3 text-[14px] text-[#7A4A00]">{erreur}</p>}
-      </div>
+      </div>}
       {etat === null ? <p className="flex items-center gap-2 text-[14px] text-[#52647B]"><Loader2 size={16} className="animate-spin"/> Chargement…</p>
         : etat.videos.length ? <ul className="space-y-3">{etat.videos.map((v) => <Script key={v.id} v={v} avatarDispo={etat.avatar_dispo} avatars={avatars} onAvatar={avatar}/>)}</ul>
-        : <p className="rounded-2xl border-2 border-dashed border-[#D5E3F2] bg-white px-4 py-6 text-center text-[14px] text-[#52647B]">Pas encore de vidéo. Écris ton premier script juste au-dessus.</p>}
+        : !etat.en_preparation && <p className="rounded-2xl border-2 border-dashed border-[#D5E3F2] bg-white px-4 py-6 text-center text-[14px] text-[#52647B]">Pas encore de vidéo. Écris ton premier script juste au-dessus.</p>}
     </>}
   </section>;
 }
