@@ -457,10 +457,8 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, invite = false, o
     return()=>{active=false;};
   },[page,workspaceId,source?.domaine]);
 
-  // Une sélection déjà validée reste la même quel que soit l’objectif ; dans un autre secteur, Bingoo propose ses propres SaaS au lieu de bloquer
-  const correspond=!!resultSelection && (resultSelection.filtres.categorie===(draft.category||null) || !resultSelection.verrouille);
-  const total = creation&&page==="opportunites" ? (correspond?resultSelection.total:currentPreview?.data?.total??null) : currentPreview?.data?.total ?? null;
-  const choix = propositions(draft.category, correspond ? resultSelection.cartes : []);
+  const total = creation&&page==="opportunites" ? (resultSelection?.total??null) : currentPreview?.data?.total ?? null;
+  const choix = propositions(draft.category, resultSelection?.cartes ?? []);
   const options = [...new Set([...(categories.length ? categories : SECTEURS_DEFAUT), ...(creation ? Object.keys(ADAPTATIONS) : [])])]; // les secteurs sans SaaS livrable ont une version adaptée
   const choose = async key => {
     if (choosing.current) return;
@@ -555,19 +553,17 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, invite = false, o
           </div>
           {creation ? <>
             {currentSelection?.error ? <p role="status" className="v1-status">La sélection est indisponible. <button className="v7-secondary" onClick={()=>setRetry(x=>x+1)}>Réessayer</button></p> : <>
-              {!correspond&&!choix.adaptees.length ? <div className="v1-status"><strong>Tu as déjà choisi une entreprise pour ton projet.</strong><p>Retrouve ta sélection, choisis un secteur précis, ou débloque le catalogue.</p><button className="v7-secondary" onClick={()=>setDraft(p=>({...p,goal:resultSelection.filtres.objectif??p.goal,category:resultSelection.filtres.categorie||"",strategy:resultSelection.filtres.jeune?"jeune":"prouve"}))}>Reprendre ma sélection</button><button className="v7-secondary" onClick={()=>aller("offres")}>Débloquer le catalogue</button></div> : <>
               <p className="v7-source-note">{choix.adaptees.length?(choix.cartes.length?"Les entreprises de ton secteur d’abord, puis des SaaS que Bingoo a imaginés pour lui.":"Des SaaS que Bingoo a imaginés pour ton secteur, à partir de besoins qui se vendent déjà."):"Ton secteur d’abord, puis ce qui se rapproche le plus de ton objectif."}</p>
               {status&&<p role="status" className="v1-status">{status}</p>}
               <div className="v1-real-list">{choix.cartes.map((c,i)=><CarteSaas key={c.domaine} c={c} onAction={ouvrirProjet} busy={busy} recommandee={i===0&&(!draft.category||c.categorie===draft.category)} raison={expliquerCarte(c,draft)}/>)}{choix.adaptees.map((x,i)=><CarteAdaptee key={x.titre} x={x} secteur={draft.category} workspaceId={workspaceId} onAction={partirDeMonIdee} recommandee={i===0&&!choix.cartes.length}/>)}</div>
               <MonIdee titre="Aucune ne me correspond : partir de ma propre idée" onClick={partirDeMonIdee}/>
               {choix.cartes.length+choix.adaptees.length===0&&<p className="v1-status">Aucun SaaS disponible pour ces critères. <button className="v7-secondary" onClick={()=>aller("marche")}>Modifier mes critères</button> <button className="v7-secondary" onClick={()=>setRetry(x=>x+1)}>Réessayer</button></p>}
-              {correspond&&resultSelection.cartes.length===1&&!choix.adaptees.length&&<p className="v7-source-note">Un seul SaaS est disponible pour cet aperçu.</p>}
-              {!correspond&&<button className="v7-secondary" onClick={()=>setDraft(p=>({...p,goal:resultSelection.filtres.objectif??p.goal,category:resultSelection.filtres.categorie||""}))}>Revoir ma première sélection</button>}
+              {resultSelection.cartes.length===1&&!choix.adaptees.length&&<p className="v7-source-note">Un seul SaaS est disponible pour cet aperçu.</p>}
               {resultSelection.total!==null&&resultSelection.total>resultSelection.cartes.length&&<div className="v1-remaining">
                 <Verrou label="Débloque d’autres SaaS" detail="Fiches, rapports détaillés et publicités réservés aux abonnés"/>
                 <button className="v7-secondary" disabled={busy!==null} onClick={()=>aller("offres")}>Débloquer la sélection <ArrowRight size={17}/></button>
               </div>}
-              <p className="v7-source-note">Deux aperçus maximum par recherche. Ta sélection est enregistrée quand tu choisis de créer ton business. Chaque chiffre vient d’une source publique : ce n’est ni un bénéfice, ni une prévision pour toi.</p></>}
+              <p className="v7-source-note">Deux aperçus maximum par recherche. Ta sélection est enregistrée quand tu choisis de créer ton business. Chaque chiffre vient d’une source publique : ce n’est ni un bénéfice, ni une prévision pour toi.</p>
             </>}
           </> : <>
             {currentPreview?.error?<p role="status" className="v1-status">La sélection en direct est momentanément indisponible. <button className="v7-secondary" onClick={()=>setRetry(x=>x+1)}>Réessayer</button></p>:total===null&&<p role="status" className="v1-status">Recherche dans Explorer…</p>}
