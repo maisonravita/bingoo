@@ -35,7 +35,7 @@ import { ICONES_REPONSES, iconeSecteur, modeleProche, nomPays } from "../lib/tun
 import CompanyLogo from "../components/CompanyLogo";
 import { encouragement } from "../lib/encouragements.js";
 import { BadgePreuve, CarteOpportunite, Compteur, JaugeRevenu, LienPreuve } from "../components/Jauges";
-import { calme, reglerSons, reveillerSons, sonEtape, sonsCoupes } from "../lib/sons.js";
+import { calme, reglerSons, reveillerSons, sonChoix, sonDuClic, sonGoutte, sonsCoupes, sonSuite, vibrer } from "../lib/sons.js";
 import { propositions, creerDepuisIdee, BRIQUES, ADAPTATIONS } from "../lib/adaptations.js";
 import { horsPerimetre, enPhrase } from "../../supabase/functions/_shared/cibles-metier.mjs";
 import "./Bienvenue.css";
@@ -332,7 +332,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, invite = false, o
   }, [draft, etape, workspaceId]); // eslint-disable-line react-hooks/exhaustive-deps
   const avantIdee = useRef(null); // d'où il vient, pour que « Retour » l'y ramène
   const partirDeMonIdee = (x) => { avantIdee.current = { etape, intent: draft.intent }; setDraft((p) => normaliserBrouillon({ ...p, ...(x?.idee ? { idea: x.idee } : {}), intent: "idee_personnelle", inspiration: null, projectName: "", miniAnalyse: null, clientele: "" })); aller("idee"); };
-  const aller = next => { sonEtape(); setStatus(""); if(next==="tendances")setDecouverte({key:"",cartes:null,error:false}); setPage(next); };
+  const aller = next => { setStatus(""); if(next==="tendances")setDecouverte({key:"",cartes:null,error:false}); setPage(next); };
   // La réponse se colore avant le changement d'écran : le membre voit ce qu'il vient de choisir.
   const repondre = id => {
     if(choisie)return;
@@ -455,10 +455,12 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, invite = false, o
     finally { choosing.current = false; setBusy(null); }
   };
   const mot = creation && !paid ? encouragement(page, draft, touche === page) : null;
+  // Un son par geste, posé une fois pour tous les boutons du parcours
+  const bruiter = (e) => { const s = sonDuClic(e.target); if (!s) return; if (s === "suite") sonSuite(); else if (s === "choix") sonChoix(rang); else sonGoutte(); vibrer(); };
   const question = !creation && page === "marche" ? "Quel marché veux-tu étudier ?" :
     !creation && page === "opportunites" ? (draft.intent === "publicites" ? "Les publicités de ton marché." : "Les entreprises de ton marché.") :
     !creation && page === "offres" ? (draft.intent === "publicites" ? "Débloque les publicités des SaaS." : "Débloque les données de ton marché.") : info[1];
-  return <div className={"v7-onboarding v1-onboarding bingoo-night-page v1-tunnel t-page-"+page} style={{"--alt":stages.length>1?index/(stages.length-1):0}}>
+  return <div className={"v7-onboarding v1-onboarding bingoo-night-page v1-tunnel t-page-"+page} onClickCapture={bruiter} style={{"--alt":stages.length>1?index/(stages.length-1):0}}>
     <CielNuit />
     <header className="t-tete">
       <Logo inverse height={40}/>
@@ -466,7 +468,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, invite = false, o
         <p><span>{info[0]}{garde&&<small className={"t-garde"+(/non/.test(garde)?" t-garde-ko":"")} role="status">{garde}</small>}</span><span>{rang + 1} sur {affichees.length}</span></p>
         <div role="progressbar" aria-label="Progression" aria-valuenow={rang+1} aria-valuemin={1} aria-valuemax={affichees.length}>{affichees.map((x,i)=><i key={x} className={i<rang?"fait":i===rang?"ici":""}/>)}</div>
       </div>
-      <div className="t-outils"><button type="button" className="t-son" aria-pressed={!muet} aria-label={muet?"Activer les sons":"Couper les sons"} title={muet?"Activer les sons":"Couper les sons"} onClick={()=>{reglerSons(muet);setMuet(!muet);if(muet)sonEtape();}}>{muet?<VolumeX size={19}/>:<Volume2 size={19}/>}</button>
+      <div className="t-outils"><button type="button" className="t-son" aria-pressed={!muet} aria-label={muet?"Activer les sons":"Couper les sons"} title={muet?"Activer les sons":"Couper les sons"} onClick={()=>{reglerSons(muet);setMuet(!muet);if(muet)sonChoix(rang);}}>{muet?<VolumeX size={19}/>:<Volume2 size={19}/>}</button>
       {onQuitter&&<button type="button" className="t-quitter" onClick={onQuitter}>{invite?"Se connecter":"Se déconnecter"}</button>}</div>
     </header>
     <div className="t-scene" ref={scroll}>
@@ -523,7 +525,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, invite = false, o
         {page === "marche" && <>
           {draft.intent === "concurrents" && <label className="v7-field v1-market-input">Ton activité ou un concurrent à étudier<textarea rows={2} maxLength={600} value={draft.idea} onChange={e=>set("idea",e.target.value)}/></label>}
           <div className="t-nuage" role="group" aria-label="Domaine" onPointerMove={suivreLumiere}>
-            {["",...options].map((n,i)=>{const Icone=iconeSecteur(n), pris=draft.category===n;return <button type="button" className="t-pastille" style={{"--i":i}} key={n||"tous"} onClick={()=>{sonEtape();setTouche(page);set("category",n);}} aria-pressed={pris}><Icone size={19} strokeWidth={1.75} aria-hidden="true"/>{n||"Tous les domaines"}</button>;})}
+            {["",...options].map((n,i)=>{const Icone=iconeSecteur(n), pris=draft.category===n;return <button type="button" className="t-pastille" style={{"--i":i}} key={n||"tous"} onClick={()=>{setTouche(page);set("category",n);}} aria-pressed={pris}><Icone size={19} strokeWidth={1.75} aria-hidden="true"/>{n||"Tous les domaines"}</button>;})}
           </div>
           <div className="t-bas"><button className="v7-primary w-full" onClick={()=>aller("opportunites")}>Découvrir mes opportunités <ArrowRight size={17}/></button></div>
           {creation&&<MonIdee titre="Partir plutôt de ma propre idée" onClick={partirDeMonIdee}/>}
