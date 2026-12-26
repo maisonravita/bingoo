@@ -83,7 +83,8 @@ function cssArt(spec) {
 .mot-geant{font-family:var(--fh);font-weight:${w};text-transform:${m.casse};letter-spacing:${Math.min(m.serre, 0.02)}em;line-height:.86;white-space:nowrap}
 .pose-eventail .o-scene-3 .o-place-1,.pose-eventail .o-scene-2 .o-place-1{grid-area:1/3/2/11;z-index:3;margin:3.2rem 0 0}.pose-eventail .o-place-2{grid-area:1/1/2/7;margin:0;transform:rotate(-7deg);transform-origin:bottom center;z-index:1}.pose-eventail .o-place-3{grid-area:1/7/2/13;margin:0;transform:rotate(7deg);transform-origin:bottom center;z-index:2}
 .pose-rang .o-scene{align-items:end;gap:1rem}.pose-rang .o-scene-3 .o-place-1{grid-area:1/1/2/6}.pose-rang .o-scene-3 .o-place-2{grid-area:1/6/2/10;margin:0}.pose-rang .o-scene-3 .o-place-3{grid-area:1/10/2/13;margin:0}.pose-rang .o-scene-2 .o-place-1{grid-area:1/1/2/8}.pose-rang .o-scene-2 .o-place-2{grid-area:1/8/2/13;margin:0}
-@media (max-width:1100px){.pose-rang .o-scene-3 .o-place-1{grid-area:1/1/2/8}.pose-rang .o-scene-3 .o-place-2{grid-area:1/8/2/13}.pose-rang .o-scene-3 .o-place-3{display:none}}
+.pose-rang{container-type:inline-size}
+@container (max-width:900px){.pose-rang .o-scene-3 .o-place-1{grid-area:1/1/2/8}.pose-rang .o-scene-3 .o-place-2{grid-area:1/8/2/13}.pose-rang .o-scene-3 .o-place-3{display:none}}
 @media (max-width:640px){.pose-eventail .o-place{transform:none!important}}
 `;
   return image + `:root{--v:${a.vive};--ov:${c.foreground}}

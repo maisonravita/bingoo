@@ -1,6 +1,6 @@
 import Preuve from "./Preuve";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Bookmark, ChevronLeft, ChevronRight, Clock, Database, ExternalLink, FileText, Flame, Lock, Megaphone, ShieldCheck, TrendingUp, X } from "lucide-react";
+import { ArrowRight, Bookmark, Compass, ChevronLeft, ChevronRight, Clock, Database, ExternalLink, FileText, Flame, Lock, Megaphone, Search, ShieldCheck, SlidersHorizontal, TrendingUp, X } from "lucide-react";
 import { IA_CONSTRUCTION } from "../lib/construireV1.js";
 import { copierEtOuvrir, demandeAdapterPub, joursDiffusion } from "../lib/presse.js";
 import CompanyLogo from "./CompanyLogo";
@@ -10,9 +10,10 @@ import { Niveau, useNiveau } from "./Niveau.jsx";
 import { AdresseSaas, ChoixConstruction, Etude, etudier } from "./EtudeSaas.jsx";
 import ScoreOpportunite from "./ScoreOpportunite.jsx";
 import { REVENUS, paramsRevenu } from "../lib/filtresExplorer.js";
-import { ExplorerHeader, EXPLORER_GRID } from "./ExplorerWorkspace";
+import { EXPLORER_GRID } from "./ExplorerWorkspace";
+import { CarteOpportunite } from "./Jauges";
 import { fn, supabase } from "../lib/supabase";
-import { estAnglais, lireCartesDecouverte, normaliserBrouillon, preparerProjet } from "../lib/onboardingV1";
+import { estAnglais, lireCartesDecouverte, lireSelection, normaliserBrouillon, preparerProjet } from "../lib/onboardingV1";
 
 // Explorer des abonnés Pro / Build : tout le catalogue (recherche, filtres, pages), fiches et rapports complets,
 // publicités, favoris, et « Créer le mien » qui relance la conception dans Build.
@@ -24,7 +25,7 @@ const select = "min-h-10 rounded-xl border border-[#D7E2EE] bg-white px-3 text-s
 const PAYS = [["", "Tous les pays"], ["FR", "France"], ["US", "États-Unis"], ["GB", "Royaume-Uni"], ["DE", "Allemagne"], ["ES", "Espagne"], ["IT", "Italie"], ["NL", "Pays-Bas"], ["CA", "Canada"], ["IN", "Inde"], ["AU", "Australie"]];
 const PREUVES = [["", "Tous les types de revenus"], ["comptes", "Comptes déposés"], ["fondateur", "Déclarés par le fondateur"], ["inconnu", "Revenus inconnus"]];
 const croissance = (c) => { const m = /^([+-]?\d+(?:\.\d+)?)%$/.exec(String(c?.croissance_30j ?? "")); return Number.isFinite(c?.g) ? c.g : m ? Number(m[1]) : null; };
-const TABS = [["catalogue", "Catalogue", Database], ["pubs", "Pubs qui marchent", Flame], ["tendances", "À découvrir", TrendingUp], ["favoris", "Favoris", Bookmark]];
+const TABS = [["pour_toi", "Pour toi", Compass], ["catalogue", "Catalogue", Database], ["pubs", "Publicités", Flame], ["tendances", "À découvrir", TrendingUp], ["favoris", "Favoris", Bookmark]];
 
 function Texte({ t }) {
   if (!t) return null;
@@ -45,7 +46,7 @@ function Carte({ c, favori, onFavori, onFiche, onCreer, busy }) {
       <div className="flex flex-wrap gap-1.5">{c.pour_toi && <span className="rounded-md bg-[#1765E8] px-2 py-1 text-xs font-bold text-white">Pour ton profil</span>}{[c.categorie, c.pays].filter(Boolean).map((t) => <span key={t} className="rounded-md bg-[#EFF4FB] px-2 py-1 text-xs text-[#426082]">{t}</span>)}<Niveau n={n}/></div>
       <Preuve c={c}/>
       {c.fait && <p className="line-clamp-3 text-sm leading-relaxed text-[#52647B]"><Texte t={c.fait}/></p>}
-      <div className="mt-auto grid gap-2 pt-2">{n.niveau !== "non_constructible" && <button type="button" onClick={() => pret ? onCreer(c) : onFiche({ ...c, lancer: true })} disabled={busy} className={primary}>Créer le mien <ArrowRight size={16}/></button>}<button type="button" onClick={() => onFiche(c)} className={outline}>Voir la fiche</button></div>
+      <div className="mt-auto grid gap-2 pt-2">{n.niveau !== "non_constructible" && <button type="button" onClick={() => pret ? onCreer(c) : onFiche({ ...c, lancer: true })} disabled={busy} className={primary}>Créer ma version <ArrowRight size={16}/></button>}<button type="button" onClick={() => onFiche(c)} className={outline}>Voir la fiche</button></div>
     </div>
   </article>;
 }
@@ -176,13 +177,21 @@ function Fiche({ c, ws, onClose, onCreer, onAutres, busy, projet }) {
 
 export default function ExplorerPro({ ws, userId, draft: initial, onCreate }) {
   const draft = normaliserBrouillon(initial);
-  const [tab, setTab] = useState(() => { try { const t = sessionStorage.getItem("bingoo-explorer-onglet"); sessionStorage.removeItem("bingoo-explorer-onglet"); return TABS.some(([id]) => id === t) ? t : "catalogue"; } catch { return "catalogue"; } });
+  const [tab, setTab] = useState(() => { try { const t = sessionStorage.getItem("bingoo-explorer-onglet"); sessionStorage.removeItem("bingoo-explorer-onglet"); return TABS.some(([id]) => id === t) ? t : "pour_toi"; } catch { return "pour_toi"; } });
   const [query, setQuery] = useState(""), [filtres, setFiltres] = useState({ q: "", categorie: "", pays: "", revenu: "", niveau: "", preuve: "" });
-  const [page, setPage] = useState(0), [res, setRes] = useState(null), [count, setCount] = useState(null), [categories, setCategories] = useState([]);
+  const [page, setPage] = useState(0), [res, setRes] = useState(null), [categories, setCategories] = useState([]);
   const [pubs, setPubs] = useState(null), [pubsCat, setPubsCat] = useState(""), [pubsPage, setPubsPage] = useState(0);
+  const [filtrer, setFiltrer] = useState(false), [selection, setSelection] = useState(null), [essai, setEssai] = useState(0);
   const [tendances, setTendances] = useState(null), [fiche, setFiche] = useState(null), [busy, setBusy] = useState(false), [erreur, setErreur] = useState("");
   const cle = "bingoo-explorer-pro-favoris:" + userId + ":" + ws.id;
   const [favoris, setFavoris] = useState(() => { try { const v = JSON.parse(localStorage.getItem(cle) || "[]"); return Array.isArray(v) ? v.filter((x) => x && typeof x.domaine === "string").slice(0, 60) : []; } catch { return []; } });
+  // Pour toi : le même Bingoo Opportunity Score que le parcours, calculé par le serveur sur les réponses du membre
+  const profil = JSON.stringify({ categorie: draft.category || null, objectif: draft.goal, reponses: draft.profilEntrepreneur });
+  useEffect(() => {
+    let a = true; setSelection(null);
+    fn("v/onboarding-decouverte", { workspace_id: ws.id, mode: "selection", profil: JSON.parse(profil) }).then((r) => a && setSelection(lireSelection(r))).catch(() => a && setSelection({ erreur: true }));
+    return () => { a = false; };
+  }, [ws.id, profil, essai]);
   useEffect(() => {
     if (tab !== "catalogue") return;
     let a = true; setRes(null);
@@ -192,8 +201,6 @@ export default function ExplorerPro({ ws, userId, draft: initial, onCreate }) {
       if (!a) return;
       if (error) { setRes({ erreur: error.message || "Catalogue indisponible." }); return; }
       setRes(data);
-      // Compteur d'en-tête : ce que l'abonné peut réellement parcourir (le chiffre public compte aussi les fiches non vérifiées masquées)
-      if (!Object.values(filtres).some(Boolean) && Number.isFinite(Number(data?.total))) setCount(Number(data.total));
       if (Array.isArray(data?.categories) && data.categories.length) setCategories(data.categories);
     });
     return () => { a = false; };
@@ -236,32 +243,40 @@ export default function ExplorerPro({ ws, userId, draft: initial, onCreate }) {
   const cartes = useMemo(() => tab === "catalogue" ? (Array.isArray(res?.cartes) ? res.cartes.filter((c) => !c.verrouille) : []) : tab === "tendances" ? tendances?.cartes ?? [] : favoris, [tab, res, tendances, favoris]);
   const total = Number(res?.total) || 0, pages = Math.max(1, Math.ceil(total / 12));
   const chargement = tab === "catalogue" ? res === null : tab === "tendances" ? tendances === null : false;
-  return <section className="min-w-0 space-y-5 text-[#10243E]">
-    <div className="space-y-4 rounded-2xl border border-[#DFE8F3] bg-white p-4 sm:p-5">
-    <ExplorerHeader onglets={false} tab={null} onTab={() => {}} query={query} onQuery={setQuery} onSearch={() => { setTab("catalogue"); changer("q", query.trim()); }} count={count} countLabel="SaaS que tu peux explorer"/>
-    <div className="flex flex-wrap gap-1 border-b border-[#DAE4F0]" role="group" aria-label="Rubriques Explorer">
-      {TABS.map(([id, label, Icon]) => <button type="button" key={id} aria-pressed={tab === id} onClick={() => setTab(id)} className={"inline-flex min-h-11 items-center gap-2 border-b-2 px-3 text-sm font-semibold sm:px-4 " + (tab === id ? "border-[#1765E8] text-[#1765E8]" : "border-transparent text-[#52647B] hover:text-[#1765E8]")}><Icon size={17}/>{label}{id === "favoris" && favoris.length ? ` (${favoris.length})` : ""}</button>)}
+  const actifs = [filtres.categorie, filtres.pays, filtres.revenu, filtres.niveau, filtres.preuve].filter(Boolean).length;
+  return <section className="min-w-0 text-[#10243E]">
+    <header className="e-tete !mb-5"><div><h1>Trouve ton prochain business.</h1></div></header>
+    <form className="e-recherche" role="search" onSubmit={(e) => { e.preventDefault(); setTab("catalogue"); changer("q", query.trim()); }}>
+      <label><Search size={20}/><input aria-label="Rechercher un SaaS, un secteur ou un marché" maxLength={120} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Un SaaS, un secteur, un marché…"/></label>
+      <button className="e-btn" type="submit">Rechercher</button>
+      <button type="button" className="e-btn e-btn-2" aria-expanded={filtrer} onClick={() => { setFiltrer(!filtrer); if (!filtrer) setTab("catalogue"); }}><SlidersHorizontal size={17}/> Filtres{actifs ? ` (${actifs})` : ""}</button>
+    </form>
+    <div className="e-onglets mt-4" role="group" aria-label="Rubriques Explorer">
+      {TABS.map(([id, label, Icon]) => <button type="button" key={id} aria-pressed={tab === id} aria-selected={tab === id} onClick={() => setTab(id)}><Icon size={17}/>{label}{id === "favoris" && favoris.length ? ` (${favoris.length})` : ""}</button>)}
     </div>
-    <QuotaBingoo workspaceId={ws.id} fields={["fiches", "rapports", "publicites"]}/>
-    {tab === "catalogue" && <div className="flex flex-wrap gap-2" role="group" aria-label="Ce que Bingoo sait construire">
-      {[["", "Tout le catalogue", Object.values(res?.niveaux ?? {}).reduce((a, n) => a + n, 0)], ["bingoo", "Constructible par Bingoo", (res?.niveaux?.constructible ?? 0) + (res?.niveaux?.adaptable ?? 0)]].map(([v, l, n]) => <button key={l} type="button" aria-pressed={filtres.niveau === v} onClick={() => changer("niveau", v)} className={"inline-flex min-h-10 items-center gap-2 rounded-xl border px-4 text-sm font-semibold " + (filtres.niveau === v ? "border-[#1765E8] bg-[#1765E8] text-white" : "border-[#D7E2EE] bg-white text-[#163252] hover:bg-[#EEF5FF]")}>{l}{n > 0 && <span className="tabular-nums opacity-75">{montant(n)}</span>}</button>)}
-    </div>}
-    {tab === "catalogue" && <div className="flex flex-wrap gap-2">
+    <div className="space-y-5">
+    {erreur && <p role="alert" className="e-bande">{erreur}</p>}
+    {tab === "pour_toi" && <>
+      {selection === null ? <div role="status" aria-label="Bingoo note les opportunités" className="h-96 animate-pulse rounded-[28px] bg-[#E4EBF5]"/>
+        : selection.erreur ? <p role="alert" className="e-bande">Ta sélection est indisponible pour le moment. <button className="e-lien" onClick={() => setEssai((n) => n + 1)}>Réessayer</button></p>
+        : !selection.cartes.length ? <div className="e-bloc"><h2>Rien à recommander pour l'instant</h2><p className="mt-1">Parcours le catalogue pour choisir toi-même.</p><button className="e-btn mt-4" onClick={() => setTab("catalogue")}>Ouvrir le catalogue</button></div>
+        : <>{selection.sous_seuil && <p className="text-[15px] text-[#52647B]">Aucune opportunité n'atteint 80/100 pour ton profil. Voici la plus proche, avec sa vraie note.</p>}
+          <div className="t-opportunites">{selection.cartes.map((c, i) => <CarteOpportunite key={c.domaine} c={c} premier={i === 0} rang={i} busy={busy ? c.domaine : null} onAction={creer}/>)}</div>
+          <p className="text-[14px] text-[#52647B]">La note mesure l'intérêt du marché et son accord avec ton profil. Ce n'est pas une chance de réussite.</p></>}
+    </>}
+    {tab === "catalogue" && filtrer && <div className="e-bloc e-filtres !mb-0"><div className="flex flex-wrap gap-2">
       <select aria-label="Secteur" className={select} value={filtres.categorie} onChange={(e) => changer("categorie", e.target.value)}><option value="">Tous les secteurs</option>{categories.map((x) => <option key={x} value={x}>{x}</option>)}</select>
+      <select aria-label="Pays" className={select} value={filtres.pays} onChange={(e) => changer("pays", e.target.value)}>{PAYS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
       <select aria-label="Preuve des revenus" className={select} value={filtres.preuve} onChange={(e) => changer("preuve", e.target.value)}>{PREUVES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
       <select aria-label="Taille des revenus" className={select} value={filtres.revenu} onChange={(e) => changer("revenu", e.target.value)}>{REVENUS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-      <select aria-label="Pays" className={select} value={filtres.pays} onChange={(e) => changer("pays", e.target.value)}>{PAYS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-      {(filtres.q || filtres.categorie || filtres.pays || filtres.revenu || filtres.niveau || filtres.preuve) && <button className={outline} onClick={() => { setQuery(""); setPage(0); setFiltres({ q: "", categorie: "", pays: "", revenu: "", niveau: "", preuve: "" }); }}>Effacer les filtres</button>}
-    </div>}
-    {tab === "catalogue" && <AdresseSaas workspaceId={ws.id} onEtude={(e) => setFiche({ ...e, etude: e })}/>}
-    {erreur && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{erreur}</p>}
-    {tab === "catalogue" && res && !res.erreur && <p className="text-sm text-[#52647B]"><strong className="text-[#10243E]">{montant(total)}</strong> résultat{total > 1 ? "s" : ""}{filtres.q ? ` pour « ${filtres.q} »` : ""} · ceux que Bingoo construit tout seul d’abord</p>
-    }
-    </div>
+      <select aria-label="Constructibilité" className={select} value={filtres.niveau} onChange={(e) => changer("niveau", e.target.value)}><option value="">Tout le catalogue</option><option value="bingoo">Constructible par Bingoo</option></select>
+      {(filtres.q || actifs > 0) && <button className="e-lien px-2" onClick={() => { setQuery(""); setPage(0); setFiltres({ q: "", categorie: "", pays: "", revenu: "", niveau: "", preuve: "" }); }}>Effacer les filtres</button>}
+    </div></div>}
+    {tab === "catalogue" && res && !res.erreur && <p className="text-[15px] text-[#52647B]"><strong className="text-[#10243E]">{montant(total)}</strong> résultat{total > 1 ? "s" : ""}{filtres.q ? ` pour « ${filtres.q} »` : ""}. Ceux que Bingoo construit tout seul d'abord.</p>}
     {res?.erreur && tab === "catalogue" && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{res.erreur}</p>}
     {tendances?.erreur && tab === "tendances" && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">Suggestions indisponibles pour le moment. <button className="underline" onClick={() => setTendances(null)}>Réessayer</button></p>}
     {tab === "pubs" && <section className="space-y-4">
-      <div className="rounded-2xl border border-[#DFE8F3] bg-white p-4 text-sm leading-relaxed text-[#26476F]">Les publicités Meta des SaaS du catalogue, <strong>les plus durables d’abord</strong> : une pub qui tourne depuis longtemps rapporte en général plus qu’elle ne coûte, sinon l’annonceur l’aurait coupée. Meta ne publie ni le budget ni les résultats des pubs commerciales. Chaque pub affichée compte dans ton quota du mois.</div>
+      <div className="rounded-2xl border border-[#DFE8F3] bg-white p-4 text-sm leading-relaxed text-[#26476F]">Les publicités Meta des SaaS du catalogue, <strong>les plus durables d’abord</strong> : une pub qui tourne depuis longtemps rapporte en général plus qu’elle ne coûte, sinon l’annonceur l’aurait coupée. Meta ne publie ni le budget ni les résultats des pubs commerciales. Chaque pub affichée compte dans ton quota du mois.<QuotaBingoo workspaceId={ws.id} fields={["publicites"]}/></div>
       <div className="flex flex-wrap items-center gap-2"><select aria-label="Secteur des publicités" className={select} value={pubsCat} onChange={(e) => { setPubsPage(0); setPubsCat(e.target.value); }}><option value="">Tous les secteurs</option>{categories.map((x) => <option key={x} value={x}>{x}</option>)}</select>{pubs?.total > 0 && <span className="text-sm text-[#52647B]">{montant(pubs.total)} publicités relevées</span>}</div>
       {pubs === null ? <div role="status" aria-label="Chargement" className={EXPLORER_GRID}>{Array.from({ length: 3 }, (_, i) => <div key={i} className="h-64 animate-pulse rounded-2xl bg-[#E4EBF5]"/>)}</div>
         : pubs.erreur ? <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{pubs.erreur}</p>
@@ -269,7 +284,7 @@ export default function ExplorerPro({ ws, userId, draft: initial, onCreate }) {
         : <div className={EXPLORER_GRID}>{pubs.liste.map((p) => <CartePub key={p.ext_id} p={p} projet={draft.projectName} avecSaas/>)}</div>}
       {pubs?.total > 12 && <div className="flex items-center justify-center gap-3"><button className={outline} disabled={pubsPage === 0} onClick={() => setPubsPage((p) => p - 1)} aria-label="Page précédente"><ChevronLeft size={16}/></button><span className="text-sm text-[#52647B]">Page {pubsPage + 1} sur {montant(Math.ceil(pubs.total / 12))}</span><button className={outline} disabled={(pubsPage + 1) * 12 >= pubs.total} onClick={() => setPubsPage((p) => p + 1)} aria-label="Page suivante"><ChevronRight size={16}/></button></div>}
     </section>}
-    {tab === "pubs" ? null : chargement ? <div role="status" aria-label="Chargement" className={EXPLORER_GRID}>{Array.from({ length: 6 }, (_, i) => <div key={i} className="h-72 animate-pulse rounded-2xl bg-[#E4EBF5]"/>)}</div>
+    {["pubs", "pour_toi"].includes(tab) ? null : chargement ? <div role="status" aria-label="Chargement" className={EXPLORER_GRID}>{Array.from({ length: 6 }, (_, i) => <div key={i} className="h-72 animate-pulse rounded-2xl bg-[#E4EBF5]"/>)}</div>
       : !cartes.length ? <div className="rounded-2xl border border-[#DFE8F3] bg-white p-5 text-sm text-[#52647B]">{tab === "favoris" ? "Pas encore de favori : clique sur le marque-page d’un SaaS pour le retrouver ici." : "Aucun SaaS ne correspond à ces critères. Essaie d’élargir ta recherche."}</div>
       : <div className={EXPLORER_GRID}>{cartes.map((c) => <Carte key={c.domaine} c={c} favori={favoris.some((x) => x.domaine === c.domaine)} onFavori={basculer} onFiche={setFiche} onCreer={creer} busy={busy}/>)}</div>}
     {tab === "catalogue" && res && !res.erreur && pages > 1 && <div className="flex items-center justify-center gap-3">
@@ -277,7 +292,9 @@ export default function ExplorerPro({ ws, userId, draft: initial, onCreate }) {
       <span className="text-sm text-[#52647B]">Page {page + 1} sur {montant(pages)}</span>
       <button className={outline} disabled={page + 1 >= pages} onClick={() => setPage((p) => p + 1)} aria-label="Page suivante"><ChevronRight size={16}/></button>
     </div>}
-    <p className="text-xs text-[#52647B]">Chaque chiffre vient d’une source publique, à la date indiquée. Le chiffre d’affaires d’une entreprise n’est ni son bénéfice, ni une prévision pour toi. Ouvrir une fiche utilise 1 fiche de ton quota du mois, un rapport 1 rapport (une fiche déjà ouverte ce mois-ci ne recompte pas).</p>
+    {["pour_toi", "catalogue"].includes(tab) && <details className="e-plus"><summary>Tu as déjà un SaaS en tête ? Colle son adresse</summary><AdresseSaas workspaceId={ws.id} onEtude={(e) => setFiche({ ...e, etude: e })}/></details>}
+    <p className="text-[13px] leading-relaxed text-[#52647B]">Chaque chiffre vient d’une source publique, à la date indiquée. Le chiffre d’affaires d’une entreprise n’est ni son bénéfice, ni une prévision pour toi. Ouvrir une fiche utilise 1 fiche de ton quota du mois, un rapport 1 rapport (une fiche déjà ouverte ce mois-ci ne recompte pas).</p>
+    </div>
     {fiche && <Fiche key={fiche.domaine} c={fiche} ws={ws} onClose={() => setFiche(null)} onCreer={creer} onAutres={() => { setFiche(null); setTab("catalogue"); setQuery(""); setPage(0); setFiltres({ q: "", categorie: "", pays: "", revenu: "", niveau: "bingoo", preuve: "" }); }} busy={busy} projet={draft.projectName}/>}
   </section>;
 }

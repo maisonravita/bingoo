@@ -22,6 +22,8 @@ assert.equal(cas({ app: { statut: "pret", public: true, encaisse: false } }).act
 assert.equal(cas({ app: { statut: "pret", public: true, encaisse: true } }).action.cible.etape, 5);
 assert.equal(cas({ app: { statut: "pret", public: true, encaisse: true }, plan_valide: true }).action.cible.module, "studio");
 assert.equal(cas({ app: { statut: "pret", public: true, encaisse: true }, plan_valide: true, videos: 2 }).action.cible.module, "analytics");
+assert.match(cas({ app: { statut: "pret", a_valider: true, refus: "Mise en ligne retenue : x." } }).action.titre, /^Finalise/);
+assert.equal(cas({ app: { statut: "pret", a_valider: true, verification: true } }).action.enCours, true);
 // Une seule action, toujours
 for (const x of [{ projet: false }, {}, { app: { statut: "pret", a_valider: true } }]) assert.equal(typeof cas(x).action.titre, "string");
 assert.equal(cas({ auto: { etat: "erreur", erreur: "Plafond atteint" } }).action.texte, "Plafond atteint");

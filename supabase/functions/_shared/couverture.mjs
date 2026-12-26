@@ -97,7 +97,7 @@ export function orphelines(spec) {
 // Promesses de la page de vente vérifiables dans le code : si rien ne les tient, la phrase est retirée (jamais une fonction annoncée et absente)
 export const PREUVES = [
   // Règles du métier : la preuve est la règle que le serveur applique, ou le composant du kit qui la montre (codeProuve)
-  [/en double|double r[ée]servation|surbook|d[ée]j[àa] pris|vraiment libre|places? libres?/i, /REGLE_DOUBLE/], [/vaccins?|p[ée]rim[ée]|date de validit[ée]|expir/i, /REGLE_VALIDITE/],
+  [/en double|double r[ée]servation|surbook|d[ée]j[àa] pris|vraiment libre|places? libres?/i, /REGLE_DOUBLE/], [/vaccins?|p[ée]rim[ée]|date de validit[ée]/i, /REGLE_VALIDITE/], [/expir/i, /REGLE_VALIDITE|REGLE_EXPIRE/],
   [/se calcule|calcul[ée]?\b.{0,40}(?:acompte|prix|montant|s[ée]jour|tarif)|(?:acompte|prix|montant).{0,40}\bcalcul/i, /REGLE_PRIX|tarif\w*\s*[)*]|\*\s*\(?\s*(?:pct|taux|prix|tarif)/i], [/reconna[iî]t|d[ée]j[àa] (?:client|connu|enregistr[ée])/i, /REGLE_RECONNAIT/],
   [/e-?mail.{0,60}(?:part|envoy|confirm|refus)|(?:confirmation|refus|r[ée]ponse).{0,40}par e-?mail/i, /\bemail\s*\(|confirmation\s*:/],
   [/\brappels?\b|relances? automatiques?|vous pr[ée]vient/i, /\bquand\s*:|rappels?\s*:\s*\[|url_surveillee/], [/alertes? (?:par )?e-?mail/i, /\bemail\s*\(|url_surveillee/],
@@ -114,6 +114,8 @@ export function codeProuve(spec) {
   if (m?.periode) kit.push("REGLE_DOUBLE");
   if (Object.keys(m?.validites ?? {}).length && (/\b(Reservations|Dossiers)\b|"forme":"periode"/.test(c) || Object.values(m.validites).flat().some((v) => c.includes(v.champ)))) kit.push("REGLE_VALIDITE");
   if (/\bReservations\b/.test(c)) kit.push("email( pdf( .reduce( REGLE_PRIX", m?.periode?.demandes ? "REGLE_RECONNAIT" : "");
+  // Un devis qui a une date de validité : l'écran Devis classe les expirés, l'accueil montre ceux qui expirent d'abord (Nonoon, 26 déc. 2026)
+  if (m?.familles?.devis?.echeance && /\b(Factures|Accueil)\b/.test(c)) kit.push("REGLE_EXPIRE");
   for (const [r, x] of CAPACITE_KIT) if (r.test(c)) kit.push(x);
   return c + "\n" + kit.join(" ");
 }

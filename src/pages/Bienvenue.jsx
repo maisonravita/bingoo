@@ -40,6 +40,7 @@ import { propositions, creerDepuisIdee, BRIQUES, ADAPTATIONS } from "../lib/adap
 import { horsPerimetre, enPhrase } from "../../supabase/functions/_shared/cibles-metier.mjs";
 import "./Bienvenue.css";
 import "./Tunnel.css";
+import "./Espace.css";
 
 // 20 déc. 2026 (accord de Jean) : paiement Stripe ouvert pour Bingoo Pro et Build (le bouton mène au paiement).
 const APERCU_OFFRES_TEMPORAIRE = false;
@@ -675,33 +676,35 @@ export function BureauApercuV1(){
   const lieu=useLocation(), [moduleId,setModuleId]=useState(()=>lieu.state?.module==="build"&&construction?"build":null), [cibleBuild,setCibleBuild]=useState(null);
   // Téléphone : l'onglet ouvert reste visible dans le menu qui défile
   useEffect(()=>{document.querySelector('.v7-onboarding [aria-current="page"], nav [aria-current="page"]')?.scrollIntoView?.({inline:"center",block:"nearest"});},[moduleId]);
-  const allerA=(c)=>{if(!c)return;if(c.module==="offres"){setReprendre("offres");return;}setCibleBuild(c.module==="build"?{...c,t:Date.now()}:null);setModuleId(c.module);};
+  const allerA=(c)=>{if(!c)return;if(c.module==="offres"){setReprendre("offres");return;}if(c.module==="build"&&c.etape===5){setModuleId("publicite");return;}setCibleBuild(c.module==="build"?{...c,t:Date.now()}:null);setModuleId(c.module);};
   const regime=planV1(ws), abonne=regime==="pro"||regime==="build";
   const offreBureau=ws?.plan==="bingoo_premium"?"Bingoo Premium":regime==="pro"?"Bingoo Pro":regime==="build"?"Bingoo Build":"Bingoo Gratuit";
   if(reprendre)return <Bienvenue initialPage={reprendre} initialDraft={projetExplorer} onFinished={(d)=>{setReprendre(null);setProjetExplorer(null);setModuleId(null);}}/>;
-  const email=session?.user?.email||"";
+  const email=session?.user?.email||"", nomMembre=String(ws?.profile?.nom||ws?.name||"").trim()||email||"Mon compte";
+  const versPubs=()=>{try{sessionStorage.setItem("bingoo-explorer-onglet","pubs")}catch{/* stockage indisponible */}setModuleId("explorer")};
   const upsell=regime==="build"?null:{titre:"Passe à Bingoo Premium",texte:"Bingoo construit et lance ton SaaS · 29,99 € / mois"};
   return <div className="v7-onboarding v1-workspace v1-workspace-ciel"><CielNuit /><main className="v1-bureau">
     <aside className="v1-side">
     <div className="v1-side-logo"><Logo inverse height={42}/></div>
     <nav aria-label="Navigation principale" className="v1-bureau-nav">
       <button className="v1-bureau-home" aria-current={moduleId===null?"page":undefined} onClick={()=>setModuleId(null)}><Monitor size={18}/> Mon bureau</button>
-      {MODULES_BINGOO.map(({id,label,Icon,actif})=><button key={id} aria-current={moduleId===id?"page":undefined} onClick={()=>setModuleId(id)}><Icon size={18}/><span>{label}</span>{actif?(id==="explorer"||(id==="build"&&construction)||(id==="studio"&&regime==="build")||(["publicite","analytics"].includes(id)&&abonne)?null:<Lock size={14}/>):<span className="v1-module-dot" title="En développement" aria-label="En développement"/>}</button>)}
+      {MODULES_BINGOO.map(({id,label,Icon,actif})=><button key={id} aria-current={moduleId===id?"page":undefined} onClick={()=>setModuleId(id)}><Icon size={18}/><span>{label}</span>{actif?(id==="explorer"||(id==="build"&&(construction||abonne))||(id==="studio"&&regime==="build")||(["publicite","analytics"].includes(id)&&abonne)?null:<Lock size={14}/>):<span className="v1-module-dot" title="En développement" aria-label="En développement"/>}</button>)}
     </nav>
     <div className="v1-side-bas">
       {upsell&&<button className="v1-side-upsell" onClick={()=>setReprendre("offres")}><Rocket size={18}/><span><strong>{upsell.titre}</strong><small>{upsell.texte}</small></span></button>}
-      <details className="v1-side-compte"><summary><span className="v1-side-avatar">{(email[0]||"B").toUpperCase()}</span><span className="v1-side-id"><strong>{email||"Mon compte"}</strong><small>{offreBureau}</small></span><ChevronUp size={16}/></summary>
-        <div className="v1-side-menu"><button onClick={()=>nav("/reglages")}>Mon compte</button>{ws?.stripe_customer&&<button onClick={()=>nav("/abonnement")}>Facturation</button>}<button onClick={deconnecter}>Se déconnecter</button></div>
+      <details className="v1-side-compte"><summary><span className="v1-side-avatar">{nomMembre[0].toUpperCase()}</span><span className="v1-side-id"><strong>{nomMembre}</strong><small>{offreBureau}</small></span><ChevronUp size={16}/></summary>
+        <div className="v1-side-menu"><button onClick={()=>nav("/reglages")}>Paramètres</button>{ws?.stripe_customer&&<button onClick={()=>nav("/abonnement")}>Facturation</button>}<button onClick={deconnecter}>Se déconnecter</button></div>
       </details>
     </div>
     </aside>
-    <div className="v1-panneau">
-    {moduleId==="explorer"&&abonne ? <ExplorerPro key={ws.id+":"+session?.user?.id} ws={ws} userId={session?.user?.id} draft={draft} onCreate={(project,page)=>{setProjetExplorer(project);setReprendre(page)}}/> : moduleId==="explorer" ? <ExplorerApercu key={ws.id+":"+session?.user?.id} ws={ws} userId={session?.user?.id} draft={draft} onOffers={()=>setReprendre("offres")} onResume={setReprendre} onCreate={(project,page)=>{setProjetExplorer(project);setReprendre(page)}}/> : moduleId==="studio" ? <StudioUgc workspaceId={ws?.id} regime={regime} onOffres={()=>setReprendre("offres")}/> : moduleId==="build"&&construction ? <ConstruireV1 draft={draft} workspaceId={ws?.id} regime={regime} cible={cibleBuild} onOffres={()=>setReprendre("offres")} onPubs={()=>{try{sessionStorage.setItem("bingoo-explorer-onglet","pubs")}catch{/* stockage indisponible */}setModuleId("explorer")}} onStudio={()=>setModuleId("studio")}/> : moduleId==="analytics" ? <AnalyticsV1 workspaceId={ws?.id} regime={regime} onBuild={()=>setModuleId("build")} onOffres={()=>setReprendre("offres")}/> : moduleId ? <ModuleBingoo module={MODULES_BINGOO.find(m=>m.id===moduleId)} free={!abonne} onOffers={()=>setReprendre("offres")} onExplorer={()=>{if(moduleId==="publicite"){try{sessionStorage.setItem("bingoo-explorer-onglet","pubs")}catch{/* stockage indisponible */}}setModuleId("explorer")}}/> : <section className="v1-bureau-main"><h1>Bienvenue dans ton bureau.</h1><p className="v7-lead">Bingoo suit ton projet à chaque étape et te dit quoi faire ensuite.</p>
-      <BureauV1 workspaceId={ws?.id} apercu={!abonne} onAller={allerA}/>
-      {abonne&&<QuotaBingoo workspaceId={ws?.id} fields={["fiches","rapports"]}/>}{construction&&<MesProjetsV1 onOuvrir={()=>setModuleId("build")} onNouveau={()=>setModuleId("explorer")}/>}{!abonne&&<div className="v1-locked-grid">{["Mon dossier","Mes publicités","Mes concurrents","Mon lancement"].map(t=><button className="v1-bureau-tile" key={t} onClick={()=>setReprendre("offres")}><Lock size={20}/><strong>{t}</strong></button>)}</div>}
-      <button className="v7-secondary" onClick={()=>setReprendre("intention")}>Modifier mon parcours</button>
-    </section>}
-    </div>
+    <div className="v1-panneau esp"><div key={moduleId??"bureau"}>
+    {moduleId==="explorer"&&abonne ? <ExplorerPro key={ws.id+":"+session?.user?.id} ws={ws} userId={session?.user?.id} draft={draft} onCreate={(project,page)=>{setProjetExplorer(project);setReprendre(page)}}/> : moduleId==="explorer" ? <ExplorerApercu key={ws.id+":"+session?.user?.id} ws={ws} userId={session?.user?.id} draft={draft} onOffers={()=>setReprendre("offres")} onResume={setReprendre} onCreate={(project,page)=>{setProjetExplorer(project);setReprendre(page)}}/> : moduleId==="studio" ? <StudioUgc workspaceId={ws?.id} regime={regime} onOffres={()=>setReprendre("offres")} onSaas={()=>setModuleId("build")}/> : moduleId==="build"&&construction ? <ConstruireV1 draft={draft} workspaceId={ws?.id} regime={regime} cible={cibleBuild} onOffres={()=>setReprendre("offres")} onAcquisition={()=>setModuleId("publicite")} onStudio={()=>setModuleId("studio")}/> : moduleId==="analytics" ? <AnalyticsV1 workspaceId={ws?.id} regime={regime} onAller={allerA} onOffres={()=>setReprendre("offres")}/> : moduleId ? <ModuleBingoo module={MODULES_BINGOO.find(m=>m.id===moduleId)} free={!abonne} projet={construction} onOffers={()=>setReprendre("offres")} onExplorer={moduleId==="publicite"?versPubs:()=>setModuleId("explorer")} onStudio={regime==="build"?()=>setModuleId("studio"):null}/> : <>
+      <BureauV1 workspaceId={ws?.id} gratuit={!abonne} onAller={allerA}/>
+      <div className="e-pile mt-[18px]">{construction&&<MesProjetsV1 onOuvrir={()=>setModuleId("build")} onNouveau={()=>setModuleId("explorer")}/>}
+      {abonne&&<details className="e-plus"><summary>Mon abonnement ce mois-ci</summary><QuotaBingoo workspaceId={ws?.id} fields={["fiches","rapports","publicites","projets"]}/></details>}
+      <div><button className="e-lien" onClick={()=>setReprendre("intention")}>Modifier mon parcours</button></div></div>
+    </>}
+    </div></div>
   </main></div>;
 }
 

@@ -16,3 +16,6 @@ assert.ok(controlerEcran('function Ecran(){ email({ a: m.email, sujet: "Votre ca
 const rt = fs.readFileSync("supabase/functions/_shared/app-runtime.ts", "utf8"); assert.ok(/if \(chJeton && !parLien && !drapeau\) return/.test(rt) && /q\.eq\(`data->>\$\{chJeton\}`, jeton\)/.test(rt), "lien privé : le tri est fait par le serveur");
 assert.ok(/coeurAilleurs/.test(fs.readFileSync("supabase/functions/_shared/fidelite.ts", "utf8")));
 console.log("couverture : ok");
+{ // « les devis qui expirent » : tenu par un devis qui a une date de validité, jamais par n'importe quel écran
+  const { codeProuve: cp, PREUVES: P } = await import("../supabase/functions/_shared/couverture.mjs"), s = (echeance) => ({ ecrans: [{ code: "<${Factures} type=\"devis\"/>" }], metier: { familles: { devis: { col: "devis", echeance } } } }), tenu = (x) => P.filter(([r]) => r.test("les devis qui expirent")).every(([, p]) => p.test(cp(x)));
+  if (!tenu(s("echeance")) || tenu(s(null))) throw new Error("devis qui expirent"); if (P.filter(([r]) => r.test("date de validité des vaccins")).every(([, p]) => p.test(cp(s("echeance"))))) throw new Error("vaccins"); }

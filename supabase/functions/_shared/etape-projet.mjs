@@ -13,7 +13,7 @@ export const ETAPES = [
 /**
  * f : { regime: "free"|"pro"|"build", projet: bool, inspiration: string|null, nomProjet: string|null,
  *       analyse: { statut, pages }|null, conception: { source }|null,
- *       job: { statut, etape }|null, app: { statut, a_valider, public, encaisse, nom, verif_ok }|null,
+ *       job: { statut, etape }|null, app: { statut, a_valider, public, encaisse, nom, verif_ok, refus, verification }|null,
  *       plan_valide: bool, videos: number }
  */
 export function etatProjet(f) {
@@ -39,7 +39,9 @@ export function etatProjet(f) {
       : { titre: `Regarde ce qui bouge sur ${nom}`, texte: "Visiteurs, inscriptions et paiements de la semaine, avec le prochain réglage conseillé quand les chiffres suffisent.", bouton: "Voir mes chiffres", cible: { module: "analytics" } };
   } else if (f.app?.statut === "pret") {
     etape = "lancement";
-    if (f.app.a_valider || !f.app.public) action = { titre: `Valide ${nom} et mets-le en ligne`, texte: "Il est construit. Consulte le rapport du robot et teste ton aperçu avant de publier : rien n'est public avant.", bouton: "Voir mon SaaS", cible: { module: "build", etape: 4 } };
+    if (f.app.refus) action = { titre: `Finalise ${nom} avant de le publier`, texte: f.app.refus, bouton: "Voir le point à régler", cible: { module: "build", onglet: "fonctionnalites" } };
+    else if (f.app.verification) action = { titre: `Bingoo vérifie ${nom}`, texte: "Il est construit. Le robot joue les gestes de tes futurs clients : la publication s'ouvre dès que tout passe.", bouton: "Voir mon SaaS", cible: { module: "build", etape: 4 }, enCours: true };
+    else if (f.app.a_valider || !f.app.public) action = { titre: `Valide ${nom} et mets-le en ligne`, texte: "Il est construit. Consulte le rapport du robot et teste ton aperçu avant de publier : rien n'est public avant.", bouton: "Voir mon SaaS", cible: { module: "build", etape: 4 } };
     else if (!f.app.encaisse) action = { titre: "Branche ton Stripe pour encaisser", texte: `Tes clients paient leur abonnement à ${nom} directement sur ton compte Stripe.`, bouton: "Brancher mon Stripe", cible: { module: "build", etape: 4, onglet: "encaisser" } };
     else action = { titre: "Valide ton plan d'acquisition", texte: "Tes cibles, tes messages et ton calendrier de tests : Bingoo s'en sert ensuite pour tes vidéos et tes réglages.", bouton: "Voir mon plan", cible: { module: "build", etape: 5 } };
   } else if (f.regime === "free" && !f.app && f.job?.statut !== "en_cours") {

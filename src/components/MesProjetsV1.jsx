@@ -20,15 +20,15 @@ export default function MesProjetsV1({ onOuvrir, onNouveau }) {
     finally { setCharge(""); }
   };
   if (!etat && !erreur) return <p className="flex items-center gap-2 text-sm text-[#7A8AA0]"><Loader2 size={16} className="animate-spin"/> Chargement de tes projets…</p>;
-  const projets = etat?.projets ?? [], limite = etat?.limite ?? 0, plein = limite > 0 && projets.length >= limite;
-  return <section aria-label="Mes projets" className="rounded-2xl border border-[#E3E8F0] bg-white p-5 text-[#10243E]">
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 className="flex items-center gap-2 text-[20px] font-bold"><FolderOpen size={20} className="text-[#1765E8]"/> Mes projets</h2>
+  // Le projet ouvert est déjà en haut du bureau : seuls les autres sont listés
+  const projets = etat?.projets ?? [], limite = etat?.limite ?? 0, plein = limite > 0 && projets.length >= limite, autres = projets.filter((p) => !p.actif);
+  return <section aria-label="Mes autres projets" className={autres.length ? "e-bloc" : ""}>
+    {autres.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 className="flex items-center gap-2"><FolderOpen size={20} className="text-[#1765E8]"/> Mes autres projets</h2>
       {limite > 0 && <span className={`rounded-full px-3 py-1 text-[13px] font-semibold ${plein ? "bg-[#FFF6E5] text-[#8A5A00]" : "bg-[#EEF2F7] text-[#52647B]"}`}>{projets.length} / {limite} projet{limite > 1 ? "s" : ""}</span>}
-    </div>
+    </div>}
     {erreur && <p role="alert" className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{erreur}</p>}
-    {!projets.length && !erreur && <p className="mt-3 text-sm text-[#52647B]">Pas encore de projet. Choisis un SaaS dans Explorer et clique sur « Créer le mien ».</p>}
-    <ul className="mt-3 space-y-2">{projets.map((p) => <li key={p.id} className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3 ${p.actif ? "border-[#1765E8] bg-[#F4F8FF]" : "border-[#E3E8F0]"}`}>
+    {autres.length > 0 && <ul className="mt-3 space-y-2">{autres.map((p) => <li key={p.id} className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3 ${p.actif ? "border-[#1765E8] bg-[#F4F8FF]" : "border-[#E3E8F0]"}`}>
       <div className="min-w-0">
         <p className="flex items-center gap-2 font-bold">{p.nom}{p.actif && <span className="inline-flex items-center gap-1 rounded-full bg-[#1765E8] px-2 py-0.5 text-[11px] font-semibold text-white"><Check size={12}/> En cours</span>}</p>
         <p className="text-[13px] text-[#52647B]">{p.inspiration ? `Inspiré de ${p.inspiration}` : p.domaine}{p.saas ? ` · SaaS ${p.saas.statut === "pret" ? (p.saas.a_valider ? "construit, à valider" : "en ligne") : "en construction"}` : " · pas encore de SaaS"}</p>
@@ -40,7 +40,7 @@ export default function MesProjetsV1({ onOuvrir, onNouveau }) {
           ? <><button disabled={!!charge} onClick={() => agir("supprimer", p.id)} className="rounded-lg bg-[#B42318] px-3 py-2 text-[13px] font-semibold text-white disabled:opacity-60">Confirmer la suppression</button><button onClick={() => setConfirmer(null)} className="rounded-lg border border-[#D5E3F2] px-3 py-2 text-[13px] font-semibold text-[#52647B]">Annuler</button></>
           : <button onClick={() => setConfirmer(p.id)} aria-label={`Supprimer ${p.nom}`} className="inline-flex items-center gap-1.5 rounded-lg border border-[#F1D4D0] px-3 py-2 text-[13px] font-semibold text-[#B42318]"><Trash2 size={14}/> Supprimer</button>)}
       </div>
-    </li>)}</ul>
+    </li>)}</ul>}
     {plein ? <p className="mt-3 text-[13px] text-[#8A5A00]">{limite === 1 ? "Tu as 1 projet à la fois : en choisir un autre dans Explorer remplace celui-ci, tant que son SaaS n'est pas construit." : `Tes ${limite} places sont utilisées : supprime un projet sans SaaS pour en lancer un nouveau.`}</p>
       : <button onClick={onNouveau} className="mt-3 inline-flex items-center gap-2 text-[14px] font-semibold text-[#1765E8]">Nouveau projet depuis Explorer <ArrowRight size={15}/></button>}
   </section>;

@@ -4,10 +4,10 @@ import { Check } from "lucide-react";
 // Score d'opportunité : plusieurs axes, chacun avec la donnée qui le justifie, et deux conseils. Bingoo conseille, le membre décide.
 export default function ScoreOpportunite({ score }) {
   const [detail, setDetail] = useState(false);
-  const couleur = (n) => n >= 70 ? "#167A3E" : n >= 55 ? "#8A5A00" : "#B42318";
+  const couleur = (n) => n >= 70 ? "#7fe0a8" : n >= 55 ? "#ffd48a" : "#ffb4a6";
   return <div className="mb-5 rounded-2xl border border-[#E3E8F0] bg-white p-4 sm:p-5">
     <div className="flex flex-wrap items-center gap-4">
-      <div className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl text-[24px] font-extrabold text-white" style={{ background: couleur(score.global) }}>{score.global}</div>
+      <div className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl text-[24px] font-extrabold" style={{ background: couleur(score.global), color: "#06112e" }}>{score.global}</div>
       <div className="min-w-0 flex-1 basis-40"><p className="text-[13px] font-semibold uppercase tracking-wide text-[#52647B]">Score d'opportunité</p><p className="text-[18px] font-bold text-[#10243E]">{score.verdict}</p></div>
       <button type="button" onClick={() => setDetail(!detail)} className="rounded-xl border border-[#D5E3F2] px-3 py-2 text-[14px] font-semibold text-[#164781]">{detail ? "Masquer le détail" : "Voir le détail"}</button>
     </div>

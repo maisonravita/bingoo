@@ -27,7 +27,7 @@ export function useNiveau(domaine) {
 /** Un verdict tout juste rendu met à jour les cartes suivantes. */
 export function noterNiveau(domaine, v) { connus.set(domaine, { domaine, niveau: v.niveau, confirme: true, adaptation: v.adaptation || null }); }
 const TXT = {
-  constructible: ["Bingoo Build", "bg-[#DCFCE7] text-[#14672F]", "Bingoo peut construire ta version tout seul."],
+  constructible: ["Constructible par Bingoo", "bg-[#DCFCE7] text-[#14672F]", "Bingoo peut construire ta version tout seul."],
   adaptable: ["Version simplifiée", "bg-[#DBEAFE] text-[#1D4ED8]", "Bingoo te proposera une version plus simple et originale, décrite avant tout paiement."],
   non_constructible: ["Projet avancé", "bg-[#FFEDD5] text-[#8A4B00]", "Bingoo ne sait pas encore livrer ce projet : il t’en propose d’autres, prêts à construire."],
   inspiration: ["Inspiration", "bg-[#EEF2F7] text-[#52647B]", "Bingoo vérifie ce qu’il peut te livrer et te le montre avant de commencer."],

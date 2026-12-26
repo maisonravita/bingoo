@@ -1,0 +1,15 @@
+import assert from "node:assert/strict"; import { etatLivraison, etatPaiement } from "../supabase/functions/_shared/livraison.mjs";
+const spec = { parcours: [{ id: "a", titre: "Envoyer un devis" }] }, v = (x) => ({ parcours: { version: 5, ok: true, echecs: [], note: { livrable: true, revue_faite: true }, ...x } });
+const app = (x) => ({ statut: "pret", version: 5, attente_validation: true, spec, verif: v(), ...x }), id = (a, j) => etatLivraison(a, j).id;
+assert.equal(id(null), "vide");
+assert.equal(id(null, { statut: "erreur" }), "arrete");
+assert.equal(id({ statut: "en_cours" }, { statut: "en_cours" }), "construction");
+assert.equal(id(app()), "pret");
+assert.equal(id(app({ version: 6 })), "verification", "une version pas encore essayée n'est pas prête");
+assert.equal(id(app({ verif: v({ note: { livrable: false, revue_faite: false } }) })), "verification");
+const bloque = etatLivraison(app({ verif: v({ ok: false, echecs: [{ titre: "Envoyer un devis" }] }) }));
+assert.equal(bloque.id, "bloque"); assert.match(bloque.texte, /Envoyer un devis/, "le point restant est nommé");
+assert.equal(id(app({ attente_validation: false }), { statut: "en_cours", modification: "x" }), "en_ligne", "une modification ne retire pas le SaaS en ligne");
+assert.equal(id(app({ attente_validation: false, verif: v({ ok: false, echecs: [{ titre: "x" }] }) })), "en_ligne");
+assert.deepEqual([null, { paiement: { actif: true, test: true } }, { paiement: { actif: true } }].map((a) => etatPaiement(a).id), ["absent", "test", "reel"]);
+console.log("livraison : ok");
