@@ -643,7 +643,8 @@ export default function Bienvenue({ initialPage, initialDraft, onFinished }) {
     const { data: current, error: lecture } = await supabase.from("workspaces").select("profile").eq("id",workspace).single();
     if(lecture)throw lecture;
     const profile={...current?.profile,invite:invite||undefined,mode:"explorer",type:current?.profile?.type||"saas",apparence:"ciel",onboarding_v1:avecLancementAuto(current?.profile?.onboarding_v1,propre),objectif:propre.intent==="concurrents"||propre.intent==="publicites"?"vendre":["validation","idee_personnelle"].includes(propre.intent)?"creer":"idee"};
-    const {error:e}=await supabase.from("workspaces").update({profile,...(terminer?{onboarded:true}:{})}).eq("id",workspace).select("id").single();
+    // Visite sans compte : un autre onglet de Bingoo peut l'avoir marquée terminée, le questionnaire en cours fait foi
+    const {error:e}=await supabase.from("workspaces").update({profile,...(terminer?{onboarded:true}:invite?{onboarded:false}:{})}).eq("id",workspace).select("id").single();
     if(e)throw e;
     return workspace;
   }
@@ -680,7 +681,7 @@ export default function Bienvenue({ initialPage, initialDraft, onFinished }) {
     return "Ouverture du paiement…";
   }
   const paid=(planV1(ws) === "legacy" ? estPayant(ws) : ["pro","build"].includes(planV1(ws)));
-  return <><ParcoursV1 initial={initialDraft??transfert??ws?.profile?.onboarding_v1} initialPage={initialPage??(transfert?"offres":undefined)} workspaceId={workspaceId} paid={paid} invite={invite} onAccueil={()=>nav("/")} onFinish={finir} onChoosePlan={choisirOffre} onProgres={ws?.onboarded||initialPage?null:progresser} onQuitter={ws?.onboarded||initialPage?null:()=>file.current.catch(()=>null).then(async()=>{if(invite)try{localStorage.setItem("bingoo-connexion","1");localStorage.removeItem(CLE_INSCRIPTION_V1);}catch{/* stockage indisponible */}if(!invite)return deconnecter();await supabase.auth.signOut();nav("/connexion?mode=login");})}/>{error&&<div role="alert" className="fixed bottom-4 left-4 z-[70] rounded-xl bg-white p-4 text-red-700">{error}{!workspaceId&&<button className="ml-3 underline" onClick={()=>{setError("");setRetry(n=>n+1);}}>Réessayer</button>}</div>}</>;
+  return <><ParcoursV1 initial={initialDraft??transfert??ws?.profile?.onboarding_v1} initialPage={initialPage??(transfert?"offres":undefined)} workspaceId={workspaceId} paid={paid} invite={invite} onAccueil={()=>nav("/")} onFinish={finir} onChoosePlan={choisirOffre} onProgres={(ws?.onboarded&&!invite)||initialPage?null:progresser} onQuitter={ws?.onboarded||initialPage?null:()=>file.current.catch(()=>null).then(async()=>{if(invite)try{localStorage.setItem("bingoo-connexion","1");localStorage.removeItem(CLE_INSCRIPTION_V1);}catch{/* stockage indisponible */}if(!invite)return deconnecter();await supabase.auth.signOut();nav("/connexion?mode=login");})}/>{error&&<div role="alert" className="fixed bottom-4 left-4 z-[70] rounded-xl bg-white p-4 text-red-700">{error}{!workspaceId&&<button className="ml-3 underline" onClick={()=>{setError("");setRetry(n=>n+1);}}>Réessayer</button>}</div>}</>;
 }
 
 export function BureauApercuV1(){
