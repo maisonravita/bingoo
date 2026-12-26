@@ -20,7 +20,7 @@ export async function bureauV1(ws: Workspace) {
   const a = app as any;
   const { count: videos } = a?.id ? await admin.from("ugc_videos").select("id", {count:"exact",head:true}).eq("workspace_id",ws.id).eq("script->>projet_app_id",a.id).eq("statut","pret").not("montage_url","is",null) : {count:0};
   const qualite = qualiteProjet(a, etatResultats);
-  const c = d?.conception ?? null;
+  const cache = regime === "free" && !a?.id, c = cache ? null : d?.conception ?? null; // avant de payer, ni nom ni conception
   const pages = ((dec as any)?.rea?.pages ?? []).length;
   const faits = {
     regime, projet: !!(d?.inspiration || d?.idea), inspiration: court(d?.inspiration?.nom, 60) || null, nomProjet: court(d?.projectName, 60) || null,
@@ -40,5 +40,5 @@ export async function bureauV1(ws: Workspace) {
     faits.plan_valide ? "Plan d'acquisition validé" : null,
     faits.videos ? `${faits.videos} vidéo${faits.videos > 1 ? "s" : ""} UGC montée${faits.videos > 1 ? "s" : ""}` : null,
   ].filter(Boolean);
-  return { ...etat, contexte, projet: faits.nomProjet ?? faits.app?.nom ?? null };
+  return { ...etat, contexte, projet: cache ? null : faits.nomProjet ?? faits.app?.nom ?? null };
 }

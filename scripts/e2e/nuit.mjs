@@ -82,6 +82,14 @@ for (const [label, opt] of [["téléphone", devices["iPhone 13"]], ["ordinateur"
   await etape(`[${label}] Inscription`, async () => {
     await page.goto(`${SITE}/?e2e=${Date.now()}`, { waitUntil: "networkidle", timeout: 45000 });
     await page.getByRole("button", { name: "Commencer gratuitement" }).first().click();
+    // Le compte se crée juste avant l'offre : le parcours s'ouvre donc sur sa première question, sans rien demander
+    await page.getByText("Première fois").first().waitFor({ timeout: 20000 }); verif(!(await page.locator("input[type=email]").count()), "le compte est demandé avant le parcours");
+    await debordement(); sansErreur();
+  });
+  await etape(`[${label}] Connexion`, async () => {
+    await page.context().clearCookies(); await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+    await page.goto(`${SITE}/?e2e=${Date.now()}`, { waitUntil: "networkidle", timeout: 45000 });
+    await page.getByRole("button", { name: "Se connecter" }).or(page.getByRole("link", { name: "Se connecter" })).first().click();
     await page.locator("input[type=email]").first().waitFor({ timeout: 15000 }); await page.locator("input[type=password]").first().waitFor({ timeout: 5000 });
     await debordement(); sansErreur();
   });

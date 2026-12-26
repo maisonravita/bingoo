@@ -8,6 +8,7 @@ assert.equal(cas({ projet: false }).etape, "decouverte");
 assert.equal(cas({ conception: null, analyse: { statut: "en_cours", pages: 8 } }).action.titre, "Bingoo analyse Rankhog page par page");
 assert.equal(cas({ conception: null, analyse: null }).etape, "conception");
 assert.equal(cas({ regime: "free" }).action.cible.module, "offres");
+assert.ok(!/Temera/.test(JSON.stringify(cas({ regime: "free", conception: null }).action)) && cas({ regime: "free", conception: null }).action.cible.module === "offres", "rien de son SaaS avant paiement");
 assert.equal(cas({ regime: "pro" }).action.cible.etape, 2);
 assert.equal(cas({}).action.bouton, "Lancer la construction");
 assert.equal(cas({ job: { statut: "en_cours", etape: "Écriture de l'écran produits" } }).action.enCours, true);

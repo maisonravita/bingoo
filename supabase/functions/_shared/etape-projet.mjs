@@ -42,6 +42,10 @@ export function etatProjet(f) {
     if (f.app.a_valider || !f.app.public) action = { titre: `Valide ${nom} et mets-le en ligne`, texte: "Il est construit. Consulte le rapport du robot et teste ton aperçu avant de publier : rien n'est public avant.", bouton: "Voir mon SaaS", cible: { module: "build", etape: 4 } };
     else if (!f.app.encaisse) action = { titre: "Branche ton Stripe pour encaisser", texte: `Tes clients paient leur abonnement à ${nom} directement sur ton compte Stripe.`, bouton: "Brancher mon Stripe", cible: { module: "build", etape: 4, onglet: "encaisser" } };
     else action = { titre: "Valide ton plan d'acquisition", texte: "Tes cibles, tes messages et ton calendrier de tests : Bingoo s'en sert ensuite pour tes vidéos et tes réglages.", bouton: "Voir mon plan", cible: { module: "build", etape: 5 } };
+  } else if (f.regime === "free" && !f.app && f.job?.statut !== "en_cours") {
+    // Avant de payer, rien de son SaaS n'est montré : ni son nom, ni sa conception (26 déc. 2026)
+    etape = "conception";
+    action = { titre: "Débloque ton SaaS", texte: "Avec Bingoo Premium, Bingoo le conçoit, le construit et prépare tes vidéos de lancement.", bouton: "Voir Bingoo Premium", cible: { module: "offres" } };
   } else if (f.job?.pause || (f.auto?.etat === "pause" && !f.app && !f.job)) {
     etape = f.job ? "construction" : "conception";
     action = { titre: `${nom} est en pause`, texte: "L'IA de Bingoo est momentanément indisponible. Rien n'est perdu et tu n'as rien à faire : le travail reprend tout seul là où il s'est arrêté.", bouton: "Voir mon projet", cible: { module: "build", etape: f.job ? 3 : 1 }, enCours: true };
@@ -64,9 +68,6 @@ export function etatProjet(f) {
   } else if (!f.conception) {
     etape = "conception";
     action = { titre: "Découvre la conception de ton SaaS", texte: `Qui paie, les formules, les écrans et les données, pensés à partir de ${insp}.`, bouton: "Voir ma conception", cible: { module: "build", etape: 1 } };
-  } else if (f.regime === "free") {
-    etape = "construction";
-    action = { titre: "Fais construire ton SaaS", texte: "Avec Bingoo Premium, Bingoo le construit pour toi ou tu utilises ta propre IA.", bouton: "Voir les offres", cible: { module: "offres" } };
   } else {
     etape = "construction";
     action = f.regime === "build"
