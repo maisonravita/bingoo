@@ -52,28 +52,17 @@ export async function alertesConsommation() {
   return { ...b, alertes, stockage_mo: Number(mo) };
 }
 
-/** Prévenir avant la fermeture des ventes, au rythme de la demande : le seuil est le double des ventes et des inscrits en attente des dernières 24 heures (5 au moins). Puis inviter la liste d'attente. */
+/** Prévenir avant la fermeture des ventes, au rythme de la demande : le seuil est le double des ventes des dernières 24 heures (5 au moins). */
 export async function alertesCapacite() {
-  const { data: acces } = await admin.from("app_secrets").select("value").eq("name", "build_acces").maybeSingle(); if (acces?.value !== "ouvert") return null; // ventes fermées : rien à anticiper, personne à inviter
+  const { data: acces } = await admin.from("app_secrets").select("value").eq("name", "build_acces").maybeSingle(); if (acces?.value !== "ouvert") return null; // ventes fermées : rien à anticiper
   const { placesOuvertes } = await import("./build-v1.ts"), { MO_CLIENT, delaiMinutes, texteDelai } = await import("./capacite.mjs"), { places, etat: e } = await placesOuvertes(), dites: string[] = [], hier = new Date(Date.now() - 864e5).toISOString();
   const compter = async (q: any) => { const { count, error } = await q; if (error) throw error; return count ?? 0; }, tete = { count: "exact" as const, head: true };
-  const [ventes, attendent] = await Promise.all([compter(admin.from("saas_relances").select("workspace_id", tete).like("type", "paiement-%").gt("at", hier)), compter(admin.from("attente_premium").select("workspace_id", tete).is("invite_at", null))]), voulu = Math.max(5, 2 * (ventes + attendent)), promis = e.attente + e.videos;
-  const dire = async (cle: string, sujet: string, texte: string) => { dites.push(cle); await alerterPanne(cle, sujet, texte); }, rythme = `${ventes} vente(s) en 24 h, ${attendent} personne(s) en attente.`;
+  const ventes = await compter(admin.from("saas_relances").select("workspace_id", tete).like("type", "paiement-%").gt("at", hier)), voulu = Math.max(5, 2 * ventes), promis = e.attente + e.videos;
+  const dire = async (cle: string, sujet: string, texte: string) => { dites.push(cle); await alerterPanne(cle, sujet, texte); }, rythme = `${ventes} vente(s) en 24 h.`;
   if (e.solde != null && e.solde < Math.max(Number(e.limite) * 0.3, (e.attente + voulu) * e.coutIA)) await dire("cap-anthropic", "Anthropic : bientôt à la limite", `Il reste ${e.solde.toFixed(2)} €. ${rythme} Pour tenir demain, il faut ${Math.ceil((e.attente + voulu) * e.coutIA)} € au plus : recharge ou relève la limite mensuelle, puis « ia_limite_mois_usd ».`);
   if (e.avatar != null && e.avatar !== Infinity && e.avatar < (promis + voulu) * e.avatarClient) await dire("cap-heygen", "HeyGen : solde bientôt trop bas", `Il reste ${e.avatar.toFixed(2)} $, pour ${promis} projet(s) déjà promis (${e.avatarClient} $ retenus chacun). ${rythme} Pour tenir demain : recharge ${Math.ceil((promis + voulu) * e.avatarClient - e.avatar)} $.`);
   if (e.stockage && e.stockage.pris + (promis + voulu) * MO_CLIENT > e.stockage.max) await dire("cap-stockage", "Stockage des vidéos bientôt plein", `${Math.round(e.stockage.pris)} Mo utilisés sur ${e.stockage.max}. ${rythme} Passe à l'offre Supabase supérieure, puis mets « stockage_max_mo » à jour dans app_secrets.`);
-  if (places < voulu) await dire("cap-places", "Bingoo approche de sa capacité", `Encore ${places} client(s) possibles avant que les suivants passent sur la liste d'attente. ${rythme} ${e.attente} projet(s) à livrer.`);
+  if (places < voulu) await dire("cap-places", "Bingoo approche de sa capacité", `Encore ${places} client(s) possibles avant que l'achat se mette en pause. ${rythme} ${e.attente} projet(s) à livrer.`);
   if (delaiMinutes(e.attente, e.max) > 12 * 60) await dire("cap-delai", "Délai de livraison long", `${e.attente} projets en attente : ${texteDelai(delaiMinutes(e.attente, e.max))}.`);
-  return { places, attente: e.attente, attendent, dites, invites: await inviterAttente(places) };
-}
-
-/** Une place libre : la première personne de la liste est prévenue et la garde 24 heures. Un e-mail qui ne part pas remet la personne à sa place. */
-export async function inviterAttente(places: number) {
-  const { data, error } = await admin.rpc("inviter_attente", { p_places: places }); if (error) throw error;
-  const { sendSystem } = await import("./mail.ts"); let n = 0;
-  for (const x of (data ?? []) as any[]) {
-    try { await sendSystem({ to: x.email, subject: "Ta place sur Bingoo Premium est prête", key: `attente-${x.workspace_id}-${String(x.invite_at).slice(0, 13)}`, text: "Bonjour,\n\nTu voulais lancer ton SaaS et Bingoo était complet. Une place vient de se libérer : elle t'est réservée pendant 24 heures.\n\nTon projet est gardé tel que tu l'as laissé. Reprends-le ici : https://www.bingoo.fr/#/explorer/bureau\n\nRien ne t'a été facturé. Passé ce délai, la place revient à la personne suivante et tu peux redemander la tienne quand tu veux." }); n++; }
-    catch (e) { console.error("liste d'attente", (e as Error)?.message); await admin.from("attente_premium").update({ invite_at: null }).eq("workspace_id", x.workspace_id); }
-  }
-  return n;
+  return { places, attente: e.attente, dites };
 }

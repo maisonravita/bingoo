@@ -342,10 +342,10 @@ export async function placesOuvertes(wsId?: string) {
   const places = ia ? placesRestantes(hors) : 0, v = peutVendre({ ...hors, attente: hors.attente + places, paiements: places });
   return { places, etat: e, minutes: delaiMinutes(e.attente, e.max), detail: `ce qui bloque : ${ia ? v.raison ?? "rien" : "IA indisponible"} ; ${places} place(s) ; ${e.attente} projet(s) déjà promis ; budget du jour ${e.budget.plafond.toFixed(2)} € dont ${e.depense.toFixed(2)} € dépensés, plafond global ${e.budget.global ?? "non fixé"} ; Anthropic ${e.solde == null ? "non déclaré" : e.solde.toFixed(2) + " €"} ; HeyGen ${e.avatar == null ? "non lu" : e.avatar === Infinity ? "recharge automatique" : e.avatar.toFixed(2) + " $"} ; stockage ${e.stockage ? `${Math.round(e.stockage.pris)} Mo sur ${e.stockage.max}` : "non lu"} ; ${e.cout.toFixed(2)} € retenus par client` };
 }
-/** Réserve la place avant d'ouvrir le paiement (30 minutes), sinon inscrit gratuitement sur la liste d'attente et rend le rang. */
+/** Réserve la place avant d'ouvrir le paiement (30 minutes), sinon refuse avant tout encaissement. */
 export async function reserverPlace(wsId: string, email: string) {
   const p = await placesOuvertes(wsId), { data, error } = await admin.rpc("reserver_achat", { p_ws: wsId, p_places: p.places, p_email: email }); if (error) throw error;
-  return { ...p, ok: !!(data as any)?.ok, rang: Number((data as any)?.rang ?? 0) };
+  return { ...p, ok: !!(data as any)?.ok };
 }
 
 /** Un nouveau passage, dans sa propre tâche (la minute planifiée reste le secours). */

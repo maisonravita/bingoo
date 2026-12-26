@@ -19,7 +19,7 @@ Aujourd'hui `build_acces = beta` avec une liste vide : inscriptions ouvertes, ac
 ## Pic de demande (25 déc. 2026)
 - **Plafond** : `ia_plafond_global_jour` n'est qu'un départ. Chaque client payant des 3 derniers jours l'élève de 7,50 €, toujours dans la limite de 25 % du net encaissé. Aucune vente : rien ne monte.
 - **Réservation** : argent, crédits Anthropic et HeyGen, stockage et délai sont vérifiés, puis la place est prise en base (`reserver_achat`, un membre à la fois) avant d'ouvrir Stripe.
-- **Pas de place** : liste d'attente gratuite, dans l'ordre. Dès qu'une place revient (contrôle chaque heure), e-mail automatique et place gardée 24 h. Passé 24 h, le membre se réinscrit en recliquant.
+- **Pas de place** : l'achat est en pause, rien n'est encaissé, projet gardé, Jean est prévenu avec l'adresse du membre. Aucune liste d'attente (26 déc. 2026).
 - **Robots** : 1 au calme, jusqu'à 8 pour vérifier les SaaS et 10 pour monter les vidéos.
 - **Limites à lever avant un pic** : e-mails Resend (100 par jour en gratuit ; au-delà ils attendent), stockage Supabase (60 Mo par client et par mois, `stockage_max_mo` à relever après changement d'offre), solde HeyGen (6 $ réservés par client : 3 vidéos et 2 reprises ; 3,60 $ si rien n'est repris), solde Anthropic (1,50 € au plus par client).
 - Rejouer la simulation : `node tests/pic-demande.mjs --tableau`.
