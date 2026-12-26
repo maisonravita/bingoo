@@ -2,7 +2,7 @@
 import {
   BriefcaseBusiness, Building2, CalendarDays, ChartPie, Clock3, Code, Coins, CreditCard, DoorOpen, FileText, GraduationCap, Globe2, HardHat,
   HeartPulse, House, Hourglass, Kanban, Megaphone, MessageSquareText, Plane, Receipt, RotateCcw, Rocket, ShieldCheck, ShoppingBag, Sparkles,
-  Sprout, Store, Sun, TimerReset, UserPlus, Users, Wallet, Workflow, Share2, Handshake, Blocks, Bird, Compass,
+  Sprout, Store, Sun, TimerReset, UserPlus, Users, Wallet, Workflow, Share2, Handshake, Blocks, Bird, Compass, Headphones, Scale, Send, Truck,
 } from "lucide-react";
 
 export const ICONES_REPONSES = {
@@ -17,6 +17,7 @@ const SECTEURS = [
   [/ducation|formation/i, GraduationCap], [/marketing|seo/i, Megaphone], [/sociaux/i, Share2], [/factur|compta/i, Receipt],
   [/projet/i, Kanban], [/e-commerce/i, ShoppingBag], [/commerce|restaur/i, Store], [/donn|analytic/i, ChartPie], [/collab|document/i, FileText],
   [/sant/i, HeartPulse], [/s.curit|conformit/i, ShieldCheck], [/v.nement/i, CalendarDays], [/ia |automati/i, Workflow], [/d.velopp|no-code/i, Code], [/crm|vente/i, Handshake],
+  [/support/i, Headphones], [/juridi/i, Scale], [/prospect|mailing/i, Send], [/logisti|transport/i, Truck],
 ];
 export const iconeSecteur = (nom) => !nom ? Globe2 : (SECTEURS.find(([r]) => r.test(nom))?.[1] ?? Wallet);
 
