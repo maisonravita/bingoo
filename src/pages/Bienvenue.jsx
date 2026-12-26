@@ -342,7 +342,8 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, invite = false, o
     const t = setTimeout(() => { onProgres({ ...draft, etape }).then((ok) => setGarde(ok ? "Progression enregistrée" : ""), () => setGarde("Progression non enregistrée : vérifie ta connexion")); }, 500);
     return () => clearTimeout(t);
   }, [draft, etape, workspaceId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const partirDeMonIdee = (x) => { setDraft((p) => normaliserBrouillon({ ...p, ...(x?.idee ? { idea: x.idee } : {}), intent: "idee_personnelle", inspiration: null, projectName: "", miniAnalyse: null, clientele: "" })); aller("idee"); };
+  const avantIdee = useRef(null); // d'où il vient, pour que « Retour » l'y ramène
+  const partirDeMonIdee = (x) => { avantIdee.current = { etape, intent: draft.intent }; setDraft((p) => normaliserBrouillon({ ...p, ...(x?.idee ? { idea: x.idee } : {}), intent: "idee_personnelle", inspiration: null, projectName: "", miniAnalyse: null, clientele: "" })); aller("idee"); };
   useEffect(() => () => { audio.current?.close().catch(() => {}); }, []);
   const aller = next => { ring(); setStatus(""); if(next==="tendances")setDecouverte({key:"",cartes:null,error:false}); setPage(next); };
   // La réponse se colore avant le changement d'écran : le membre voit ce qu'il vient de choisir.
@@ -379,7 +380,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, invite = false, o
     }catch{setStatus("Impossible de confirmer ton choix. Réessaie.");}
     finally{choosing.current=false;setBusy(null);}
   };
-  const retour = () => index > 0 ? aller(etape==="offres"&&draft.intent==="tendances"&&!draft.inspiration?"tendances":etape==="offres"&&creation&&!nouvelleDecouverte&&!draft.inspiration?"opportunites":stages[index - 1]) : invite ? onAccueil() : onFinish(draft);
+  const retour = () => etape==="idee"&&avantIdee.current ? (setDraft((p) => normaliserBrouillon({ ...p, intent: avantIdee.current.intent })), aller(avantIdee.current.etape)) : index > 0 ? aller(etape==="offres"&&draft.intent==="tendances"&&!draft.inspiration?"tendances":etape==="offres"&&creation&&!nouvelleDecouverte&&!draft.inspiration?"opportunites":stages[index - 1]) : invite ? onAccueil() : onFinish(draft);
   useEffect(() => { scroll.current?.scrollTo(0,0); heading.current?.focus({preventScroll:true}); }, [page]);
   useEffect(()=>{
     if(!workspaceId)return;

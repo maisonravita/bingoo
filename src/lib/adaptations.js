@@ -91,7 +91,7 @@ const BRIQUES_PAR_BESOIN = { reservation: ["reservations", "rdv", "relances"], d
 export function creerDepuisIdee(idee) {
   const { metier, besoins } = comprendre(idee), listes = besoins.map((b) => BRIQUES_PAR_BESOIN[b.id] ?? []), briques = [];
   for (let i = 0; i < 3; i++) for (const l of listes) if (l[i]) briques.push(l[i]);
-  const de = (nom) => nom.replace(/^les /, "des ").replace(/^le /, "du ").replace(/^la /, "de la "), pour = metier?.nom, quoi = besoins.slice(0, 2).map((b) => de(b.nom)).join(" et ");
+  const pour = metier?.nom, quoi = besoins.slice(0, 2).map((b) => b.nom).join(", ");
   return { titre: pour ? `Ton SaaS pour ${pour}` : "Ton SaaS sur mesure", briques: [...new Set([...briques, "clients", "espace", "chiffres", "demandes"])].slice(0, 4),
-    compris: pour || quoi ? ["un outil", pour && `pour ${pour}`, quoi && `qui s'occupe ${quoi}`].filter(Boolean).join(" ") : "" };
+    compris: pour || quoi ? ["un outil", pour && ` pour ${pour}`, quoi && `, avec ${quoi}`].filter(Boolean).join("") : "" };
 }
