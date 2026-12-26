@@ -564,7 +564,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, invite = false, o
               {correspond&&resultSelection.cartes.length===1&&!choix.adaptees.length&&<p className="v7-source-note">Un seul SaaS est disponible pour cet aperçu.</p>}
               {!correspond&&<button className="v7-secondary" onClick={()=>setDraft(p=>({...p,goal:resultSelection.filtres.objectif??p.goal,category:resultSelection.filtres.categorie||""}))}>Revoir ma première sélection</button>}
               {resultSelection.total!==null&&resultSelection.total>resultSelection.cartes.length&&<div className="v1-remaining">
-                <Verrou label={(n=>format(n)+(n>1?" autres SaaS à débloquer":" autre SaaS à débloquer"))(resultSelection.total-resultSelection.cartes.length)} detail="Fiches, rapports détaillés et publicités réservés aux abonnés"/>
+                <Verrou label="Débloque d’autres SaaS" detail="Fiches, rapports détaillés et publicités réservés aux abonnés"/>
                 <button className="v7-secondary" disabled={busy!==null} onClick={()=>aller("offres")}>Débloquer la sélection <ArrowRight size={17}/></button>
               </div>}
               <p className="v7-source-note">Deux aperçus maximum par recherche. Ta sélection est enregistrée quand tu choisis de créer ton business. Chaque chiffre vient d’une source publique : ce n’est ni un bénéfice, ni une prévision pour toi.</p></>}
