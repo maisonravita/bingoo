@@ -29,7 +29,7 @@ import MesProjetsV1 from "../components/MesProjetsV1";
 import { constructionOuverte } from "../lib/construireV1.js";
 import ChoixPresentateur, { chargerPresentateurs } from "../components/ChoixPresentateur";
 import CreerCompte, { lireTransfert, oublierTransfert } from "../components/CreerCompte";
-import { estInvite } from "../lib/invite";
+import { deconnecter, estInvite } from "../lib/invite";
 import { CLE_INSCRIPTION_V1 } from "../lib/entreeV7";
 import { ICONES_REPONSES, iconeSecteur, modeleProche, nomPays } from "../lib/tunnel.js";
 import CompanyLogo from "../components/CompanyLogo";
@@ -680,7 +680,7 @@ export default function Bienvenue({ initialPage, initialDraft, onFinished }) {
     return "Ouverture du paiement…";
   }
   const paid=(planV1(ws) === "legacy" ? estPayant(ws) : ["pro","build"].includes(planV1(ws)));
-  return <><ParcoursV1 initial={initialDraft??transfert??ws?.profile?.onboarding_v1} initialPage={initialPage??(transfert?"offres":undefined)} workspaceId={workspaceId} paid={paid} invite={invite} onAccueil={()=>nav("/")} onFinish={finir} onChoosePlan={choisirOffre} onProgres={ws?.onboarded||initialPage?null:progresser} onQuitter={ws?.onboarded||initialPage?null:()=>file.current.catch(()=>null).then(async()=>{if(invite)try{localStorage.setItem("bingoo-connexion","1");localStorage.removeItem(CLE_INSCRIPTION_V1);}catch{/* stockage indisponible */}await supabase.auth.signOut();if(invite)nav("/connexion?mode=login");})}/>{error&&<div role="alert" className="fixed bottom-4 left-4 z-[70] rounded-xl bg-white p-4 text-red-700">{error}{!workspaceId&&<button className="ml-3 underline" onClick={()=>{setError("");setRetry(n=>n+1);}}>Réessayer</button>}</div>}</>;
+  return <><ParcoursV1 initial={initialDraft??transfert??ws?.profile?.onboarding_v1} initialPage={initialPage??(transfert?"offres":undefined)} workspaceId={workspaceId} paid={paid} invite={invite} onAccueil={()=>nav("/")} onFinish={finir} onChoosePlan={choisirOffre} onProgres={ws?.onboarded||initialPage?null:progresser} onQuitter={ws?.onboarded||initialPage?null:()=>file.current.catch(()=>null).then(async()=>{if(invite)try{localStorage.setItem("bingoo-connexion","1");localStorage.removeItem(CLE_INSCRIPTION_V1);}catch{/* stockage indisponible */}if(!invite)return deconnecter();await supabase.auth.signOut();nav("/connexion?mode=login");})}/>{error&&<div role="alert" className="fixed bottom-4 left-4 z-[70] rounded-xl bg-white p-4 text-red-700">{error}{!workspaceId&&<button className="ml-3 underline" onClick={()=>{setError("");setRetry(n=>n+1);}}>Réessayer</button>}</div>}</>;
 }
 
 export function BureauApercuV1(){
@@ -709,7 +709,7 @@ export function BureauApercuV1(){
     <div className="v1-side-bas">
       {upsell&&<button className="v1-side-upsell" onClick={()=>setReprendre("offres")}><Rocket size={18}/><span><strong>{upsell.titre}</strong><small>{upsell.texte}</small></span></button>}
       <details className="v1-side-compte"><summary><span className="v1-side-avatar">{(email[0]||"B").toUpperCase()}</span><span className="v1-side-id"><strong>{email||"Mon compte"}</strong><small>{offreBureau}</small></span><ChevronUp size={16}/></summary>
-        <div className="v1-side-menu"><button onClick={()=>nav("/reglages")}>Mon compte</button>{ws?.stripe_customer&&<button onClick={()=>nav("/abonnement")}>Facturation</button>}<button onClick={()=>supabase.auth.signOut()}>Se déconnecter</button></div>
+        <div className="v1-side-menu"><button onClick={()=>nav("/reglages")}>Mon compte</button>{ws?.stripe_customer&&<button onClick={()=>nav("/abonnement")}>Facturation</button>}<button onClick={deconnecter}>Se déconnecter</button></div>
       </details>
     </div>
     </aside>
