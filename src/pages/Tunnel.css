@@ -113,6 +113,7 @@
   animation:t-eclot .6s cubic-bezier(.2,.9,.3,1.15) calc(var(--i)*26ms + 100ms) both,t-flotte calc(5s + mod(var(--i),5)*.7s) ease-in-out calc(var(--i)*-.83s) infinite}
 @keyframes t-eclot{from{opacity:0;transform:translateY(46px) scale(.7)}to{opacity:1;transform:none}}
 .t-nuage .t-pastille{--haut:-4px}
+.t-nuage:is(:hover,:focus-within) .t-pastille{animation-play-state:running,paused} /* on ne vise pas une cible qui bouge */
 .t-pastille svg{flex:none;color:#9cc7ff;transition:rotate .4s cubic-bezier(.2,.9,.3,1.6)}
 .t-pastille:hover{scale:1.06;box-shadow:inset 0 0 0 1px rgba(176,206,255,.6)}
 .t-pastille:hover svg{rotate:-10deg}
