@@ -11,19 +11,22 @@ export const INTENTIONS = [
 ];
 export const QUESTIONS_PROFIL = [
   { id: "experience", titre: "Ton expérience", question: "As-tu déjà lancé un business en ligne ?", aide: "Bingoo s’adapte à ton niveau.", choix: [
-    { id: "debutant", label: "Première fois" }, { id: "essai", label: "J’ai déjà essayé, sans résultat" }, { id: "entrepreneur", label: "Oui, je veux lancer un nouveau projet" }
+    { id: "debutant", label: "C’est ma première fois" }, { id: "essai", label: "J’ai déjà essayé, sans résultat" }, { id: "entrepreneur", label: "Oui, je veux lancer un nouveau projet" }
   ] },
-  { id: "motivation", titre: "Ta motivation", question: "Pourquoi veux-tu lancer ton propre business ?", aide: "Choisis ce qui te motive le plus.", choix: [
-    { id: "complement", label: "Générer un revenu complémentaire" }, { id: "independance", label: "Devenir indépendant" }, { id: "reconversion", label: "Quitter mon travail à terme" }, { id: "entreprise", label: "Créer une véritable entreprise" }
+  { id: "motivation", titre: "Ta motivation", question: "Pourquoi veux-tu lancer ton propre business ?", aide: "Bingoo adapte ses recommandations à tes ambitions.", choix: [
+    { id: "complement", label: "Générer un revenu complémentaire" }, { id: "independance", label: "Devenir indépendant" }, { id: "reconversion", label: "Quitter mon travail à terme" }, { id: "entreprise", label: "Créer une véritable entreprise" }, { id: "liberte", label: "Avoir plus de liberté" }, { id: "explorer", label: "Explorer de nouvelles opportunités" }
   ] },
   { id: "disponibilite", titre: "Ton temps", question: "Combien de temps peux-tu consacrer à ton projet ?", aide: "Choisis le rythme qui te correspond.", choix: [
-    { id: "30min", label: "Moins de 30 minutes par jour" }, { id: "1h", label: "1 à 2 heures par jour" }, { id: "3h", label: "3 à 5 heures par jour" }, { id: "temps_plein", label: "À temps plein" }
+    { id: "30min", label: "Moins de 30 minutes par jour" }, { id: "30a60", label: "30 minutes à 1 heure par jour" }, { id: "1a3h", label: "1 à 3 heures par jour" }, { id: "temps_plein", label: "Je suis prêt à m’y consacrer pleinement" }
   ] },
   { id: "technique", titre: "Tes compétences", question: "Quel est ton niveau technique ?", aide: "Pas besoin de savoir coder pour commencer.", choix: [
-    { id: "aucune", label: "Aucune connaissance technique" }, { id: "ia", label: "Je sais utiliser ChatGPT ou Claude" }, { id: "nocode", label: "Je maîtrise les outils no-code" }, { id: "dev", label: "Je sais développer" }
+    { id: "aucune", label: "Je n’ai aucune connaissance technique" }, { id: "outils", label: "Je suis à l’aise avec les outils numériques" }, { id: "ia", label: "J’utilise déjà des outils d’intelligence artificielle" }, { id: "dev", label: "Je sais développer des applications" }
   ] }
 ];
-export const OBJECTIFS = [500, 1000, 2000, 3000, 5000, 10000, 25000, 50000, 100000, 1000000];
+// Réponses d'avant le 26 déc. 2026, gardées pour les membres déjà inscrits
+const ANCIENNES = { "1h": "1a3h", "3h": "temps_plein", nocode: "outils" };
+/** Jauge de revenu : 500 à 20 000 € par mois, par paliers de 500 €. */
+export const JAUGE = { min: 500, max: 20000, pas: 500 };
 export const STRATEGIES = [
   { id: "prouve", titre: "Un marché déjà prouvé", description: "Des entreprises aux revenus prouvés, que Bingoo sait construire." }
 ];
@@ -35,7 +38,7 @@ export const OFFRES_V1 = [
     limites: "Inclus chaque mois : 3 constructions complètes, 3 SaaS hébergés, 3 vidéos UGC, 200 fiches, 50 rapports et 150 publicités dans Explorer." }
 ];
 export const OFFRE_GRATUITE = { label: "Bingoo Gratuit", price: 0, methode: "Découvre ton futur business",
-  points: ["Questionnaire personnalisé", "Une opportunité recommandée pour toi", "De vraies entreprises de ton secteur et leurs revenus", "Un aperçu flouté de ton futur SaaS", "Explorer en accès limité"] };
+  points: ["Questionnaire personnalisé", "Des opportunités notées pour toi", "La preuve que ces modèles se vendent déjà", "Un aperçu flouté de ton futur SaaS", "Explorer en accès limité"] };
 // Les fiches du catalogue reprennent souvent le texte d'origine du SaaS, en anglais : on le signale au lieu de le présenter comme une analyse.
 const MOTS_EN=/\b(the|your|you|and|with|for|that|tired|build|get|our|from|into|without|instantly|easily|free|of|through|to|is|are|all|more|any|this|it)\b/gi;
 const MOTS_FR=/\b(le|la|les|des|une|pour|avec|vos|votre|sans|qui|est|dans|du|aux|et)\b/gi;
@@ -63,7 +66,13 @@ export function lireCarteSaas(raw) {
   return {domaine,nom,revenu_30j:inconnu?0:revenu,verifie_at:raw.verifie_at,vignette,
     categorie:text(raw.categorie,60),pays:text(raw.pays,3),fait:text(raw.fait,280),
     pour_qui:text(raw.pour_qui,180),g:Number.isFinite(raw.g)?raw.g:null,
-    montant_affiche:text(raw.montant_affiche,60),preuve:text(raw.preuve,20),date_chiffre:text(raw.date_chiffre,30),source:text(raw.source??raw.source_url,500)};
+    montant_affiche:text(raw.montant_affiche,60),preuve:text(raw.preuve,20),date_chiffre:text(raw.date_chiffre,30),source:text(raw.source??raw.source_url,500),...(lireScore(raw.score)?{score:lireScore(raw.score)}:{})};
+}
+/** Le score calculé par le serveur. Une note absente ou hors bornes ne s'affiche pas. */
+export function lireScore(s) {
+  if (!Number.isInteger(s?.note) || s.note < 0 || s.note > 100) return null;
+  return { note: s.note, label: text(s.label, 60), pour_toi: (Array.isArray(s.pour_toi) ? s.pour_toi : []).map(x => text(x, 160)).filter(Boolean).slice(0, 4), a_savoir: (Array.isArray(s.a_savoir) ? s.a_savoir : []).map(x => text(x, 160)).filter(Boolean).slice(0, 2), methode: text(s.methode, 500),
+    axes: (Array.isArray(s.axes) ? s.axes : []).slice(0, 10).map(a => ({ id: text(a?.id, 20), titre: text(a?.titre, 60), note: Number.isInteger(a?.note) ? a.note : null, pourquoi: text(a?.pourquoi, 400) })).filter(a => a.titre) };
 }
 export function lireVitrine(raw) {
   const cartes=[],vus=new Set();
@@ -90,7 +99,7 @@ export function lireSelection(raw) {
     vues.add(c.domaine);cartes.push(c);
     if(cartes.length===2)break;
   }
-  return {cartes,verrouille:raw?.verrouille===true,total:Number.isSafeInteger(raw?.total)&&raw.total>=cartes.length?raw.total:null,
+  return {cartes,sous_seuil:raw?.sous_seuil===true,verrouille:raw?.verrouille===true,total:Number.isSafeInteger(raw?.total)&&raw.total>=cartes.length?raw.total:null,
     filtres:{categorie:text(raw?.filtres?.categorie,60)||null,jeune:raw?.filtres?.jeune===true,
       objectif}};
 }
@@ -193,7 +202,7 @@ export function normaliserBrouillon(raw = {}) {
   return {
     version: 1,
     intent: INTENTIONS.some(x => x.id === raw.intent) ? raw.intent : "idee",
-    profilEntrepreneur: Object.fromEntries(QUESTIONS_PROFIL.filter(q=>q.choix.some(c=>c.id===raw.profilEntrepreneur?.[q.id])).map(q=>[q.id,raw.profilEntrepreneur[q.id]])),
+    profilEntrepreneur: Object.fromEntries(QUESTIONS_PROFIL.map(q=>{const v=raw.profilEntrepreneur?.[q.id];return [q.id,ANCIENNES[v]??v];}).filter(([id,v])=>QUESTIONS_PROFIL.find(q=>q.id===id).choix.some(c=>c.id===v))),
     goal: finite(raw.goal, 10000, 500, 1000000),
     price: finite(raw.price, 39, 0.01, 100000),
     category: text(raw.category, 60),

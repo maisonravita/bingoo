@@ -19,3 +19,10 @@ for (const f of ["build-v2.ts", "build-v1.ts", "core.ts"]) assert.ok(!/tool_choi
 const { autoriseRouteV1 } = await import("../supabase/functions/_shared/bingoo-v1-access.mjs");
 for (const r of ["free", "build"]) assert.ok(autoriseRouteV1(r, "/v/presentateurs"), "la liste des présentateurs s'ouvre avant le paiement (" + r + ")");
 console.log("presentateur-ugc : ok");
+
+// Trois vidéos : même personne, trois tenues, même moteur ; et le lot est vérifié ensemble (26 déc. 2026)
+{ const { tenuePour, moteurDe } = await import("../supabase/functions/_shared/presentateur.mjs"), { verifierLot } = await import("../supabase/functions/_shared/script-ugc.mjs");
+  const l = (id, o = "portrait", m = "heygen-avatar-6-turbo") => ({ id, preferred_orientation: o, supported_api_engines: ["avatar_iv", m] }), L = [l("p", "landscape"), l("a"), l("cher", "portrait", "heygen-avatar-6"), l("b"), l("c")];
+  assert.deepEqual([0, 1, 2, 3].map((r) => tenuePour(L, r).id), ["a", "b", "c", "a"]); assert.equal(moteurDe(L[2]), "heygen-avatar-6"); assert.equal(tenuePour([l("x", "landscape")], 2).id, "x"); assert.equal(tenuePour([], 1), null);
+  const v = (accroche, geste, id = "groupe:elio") => ({ script: { accroche, presentateur: { id }, plans: [{ demo: null }, ...(geste ? [{ demo: { ecran: "devis", geste } }] : [])] } });
+  assert.deepEqual(verifierLot([v("Un", "A"), v("Deux", "B"), v("Trois", "C")]), []); assert.equal(verifierLot([v("Un", "A"), v("un !", "A"), v("Trois", null, "groupe:autre")]).length, 4); }

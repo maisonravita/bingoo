@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Check, Eye, EyeOff, Loader2 } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import { typeLogiciel } from "../../supabase/functions/_shared/cibles-metier.mjs";
 
 const CLE = "bingoo-parcours-transfert";
 /** Réponses emportées vers un compte qui existait déjà (une heure au plus, effacées à la première lecture). */
@@ -10,8 +11,8 @@ export function lireTransfert() {
 export const oublierTransfert = () => { try { sessionStorage.removeItem(CLE); } catch { /* stockage indisponible */ } };
 
 /** Compte demandé juste avant l'offre (26 déc. 2026) : l'adresse est rattachée à la visite en cours, toutes les réponses sont gardées. */
-export default function CreerCompte({ draft, onEnCours, onFini }) {
-  const [existe, setExiste] = useState(false), [email, setEmail] = useState(""), [mdp, setMdp] = useState(""), [busy, setBusy] = useState(false), [msg, setMsg] = useState("");
+export default function CreerCompte({ draft, objectif, onEnCours, onFini }) {
+  const [existe, setExiste] = useState(false), [email, setEmail] = useState(""), [mdp, setMdp] = useState(""), [busy, setBusy] = useState(false), [msg, setMsg] = useState(""), [vu, setVu] = useState(false);
   const creer = async () => {
     const { data, error } = await supabase.auth.updateUser({ email: email.trim() });
     if (error) { if (/already|registered|exists/i.test(error.message)) { setExiste(true); throw new Error("Cette adresse a déjà un compte : entre ton mot de passe pour continuer. Tes réponses sont gardées."); } throw error; }
@@ -30,13 +31,16 @@ export default function CreerCompte({ draft, onEnCours, onFini }) {
     try { await (existe ? connecter() : creer()); onFini(); }
     catch (x) { setMsg(/password/i.test(x.message) ? "Choisis un mot de passe plus sûr, de 8 caractères au moins." : x.message || "Impossible de créer ton compte. Réessaie."); setBusy(false); }
   };
-  return <form className="v7-goal v1-goal t-compte" onSubmit={envoyer}>
-    <label className="v7-field">Ton e-mail<input type="email" required autoComplete="email" placeholder="ton@email.fr" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-    <label className="v7-field">Mot de passe<input type="password" required minLength={8} autoComplete={existe ? "current-password" : "new-password"} value={mdp} onChange={(e) => setMdp(e.target.value)} /></label>
-    {!existe && <small>8 caractères minimum.</small>}
+  const gardes = [objectif && `${new Intl.NumberFormat("fr-FR").format(draft.goal)} € par mois visés`, draft.category || null, draft.inspiration ? typeLogiciel(draft.inspiration) : draft.idea ? "Ton idée de SaaS" : null].filter(Boolean);
+  return <form className="t-espace-membre" onSubmit={envoyer}>
+    {gardes.length > 0 && <ul className="t-gardes" aria-label="Déjà enregistré">{gardes.map((x) => <li key={x}><Check size={16} aria-hidden="true" /> {x}</li>)}</ul>}
+    <label className="t-champ"><span>Adresse e-mail</span><input type="email" required autoComplete="email" placeholder="toi@exemple.fr" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+    <label className="t-champ"><span>Mot de passe</span><span className="t-mdp"><input type={vu ? "text" : "password"} required minLength={8} aria-describedby={existe ? undefined : "t-mdp-aide"} autoComplete={existe ? "current-password" : "new-password"} value={mdp} onChange={(e) => setMdp(e.target.value)} />
+      <button type="button" aria-label={vu ? "Masquer le mot de passe" : "Afficher le mot de passe"} onClick={() => setVu(!vu)}>{vu ? <EyeOff size={19} /> : <Eye size={19} />}</button></span></label>
+    {!existe && <small id="t-mdp-aide" className={mdp.length >= 8 ? "ok" : ""}>{mdp.length >= 8 ? "Longueur suffisante." : "8 caractères minimum."}</small>}
     {msg && <p className="t-message" role="alert">{msg}</p>}
-    <button className="v7-primary w-full" disabled={busy}>{busy ? "Un instant…" : existe ? "Me connecter et continuer" : "Créer mon compte et voir l’offre"} <ArrowRight size={17} /></button>
-    <button type="button" className="v1-free-link" onClick={() => { setExiste(!existe); setMsg(""); }}>{existe ? "Créer un nouveau compte" : "J’ai déjà un compte"}</button>
+    <button className="v7-primary w-full" disabled={busy}>{busy ? <><Loader2 size={18} className="animate-spin" /> {existe ? "Connexion…" : "Création de ton espace…"}</> : <>{existe ? "Me connecter" : "Créer mon espace"} <ArrowRight size={17} /></>}</button>
+    <p className="t-deja">{existe ? "Pas encore d’espace ?" : "Déjà membre ?"} <button type="button" disabled={busy} onClick={() => { setExiste(!existe); setMsg(""); }}>{existe ? "En créer un" : "Se connecter"}</button></p>
     {!existe && <p className="v7-source-note">En créant un compte, tu acceptes les <a href="#/conditions">conditions d’utilisation</a> et la <a href="#/confidentialite">politique de confidentialité</a>.</p>}
   </form>;
 }

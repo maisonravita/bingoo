@@ -229,7 +229,7 @@ Deno.serve(wrap(async (req) => {
       if (!["pro","build"].includes(regimeV1(ws))) throw new HttpError(402,"L’amélioration de ton idée est réservée à Bingoo Premium.");
       return json(await amplifier(ws));
     }
-    return json(await decouvrir(ws,b.mode,b.idee));
+    return json(await decouvrir(ws,b.mode,b.idee,b.profil,b.choix));
   }
   if (name === "premiers-clients-v1") {
     const { ws } = await requireMember(req, b.workspace_id);

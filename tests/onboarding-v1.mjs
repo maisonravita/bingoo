@@ -1,7 +1,7 @@
 import { lirePreuve } from "../src/lib/preuve.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { lireApercu, nombreClients, parcoursPour, normaliserBrouillon, requeteApercu, OFFRES_V1, offreDisponible, resumeProjet, lireSelection, lireVitrine, lireCompteurCatalogue, proposerNomProjet, expliquerCarte, preparerProjet, pistesProjet, changerIdee } from "../src/lib/onboardingV1.js";
+import { lireApercu, nombreClients, parcoursPour, normaliserBrouillon, requeteApercu, OFFRES_V1, offreDisponible, resumeProjet, lireSelection, lireVitrine, lireCompteurCatalogue, proposerNomProjet, expliquerCarte, preparerProjet, pistesProjet, changerIdee, lireScore } from "../src/lib/onboardingV1.js";
 import { apercuOnboarding, selectionOnboarding } from "../supabase/functions/_shared/onboarding-apercu.ts";
 
 test("parcours Premium : profil, objectif, niche, opportunité, concept et offre directe ; parcours direct pour ads/concurrents", () => {
@@ -153,11 +153,13 @@ test("nouveau compte sans intention : envoie bien l'objectif exigé par la séle
 });
 
 test("les quatre réponses du membre survivent à la normalisation et alimentent le dossier",()=>{
-  const answers={experience:"debutant",motivation:"independance",disponibilite:"1h",technique:"aucune"};
+  const answers={experience:"debutant",motivation:"independance",disponibilite:"30a60",technique:"aucune"};
   const draft=normaliserBrouillon({profilEntrepreneur:answers});
   assert.deepEqual(draft.profilEntrepreneur,answers);
   const dossier=resumeProjet(draft);
-  for(const label of ["Première fois","Devenir indépendant","1 à 2 heures par jour","Aucune connaissance technique"]) assert.ok(dossier.includes(label));
+  for(const label of ["C’est ma première fois","Devenir indépendant","30 minutes à 1 heure par jour","aucune connaissance technique"]) assert.ok(dossier.includes(label));
+  assert.deepEqual(normaliserBrouillon({profilEntrepreneur:{disponibilite:"3h",technique:"nocode"}}).profilEntrepreneur,{disponibilite:"temps_plein",technique:"outils"},"les anciennes réponses restent valables");
+  assert.equal(lireScore({note:180}),null); assert.equal(lireScore({note:88,label:"Fort potentiel",axes:[{titre:"Concurrence",note:null}]}).axes[0].note,null);
   assert.deepEqual(normaliserBrouillon({profilEntrepreneur:{experience:"inconnu",secret:"invalide"}}).profilEntrepreneur,{});
 });
 

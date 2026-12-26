@@ -4,6 +4,8 @@ import { horsExplorer } from "./explorer-accueil.ts";
 // @ts-ignore module JS partagé (tests/cibles-metier.mjs)
 import { comparer, horsPerimetre } from "./cibles-metier.mjs";
 import { regimeV1 } from "./bingoo-v1-access.mjs";
+import { scoreOpportunite, SEUIL_SELECTION } from "./opportunite.mjs";
+import { familleParDefaut } from "./familles.ts";
 const court=(v:unknown,n:number)=>typeof v==="string"?v.trim().slice(0,n):"";
 function carte(l:any){
   const domaine=court(l?.domaine,120).toLowerCase().replace(/^www\./,""), nom=court(l?.nom,100), revenu=Number(l?.revenu_30j), date=Date.parse(l?.verifie_at);
@@ -37,7 +39,35 @@ async function tendancesAleatoires(){
  for(let i=candidats.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[candidats[i],candidats[j]]=[candidats[j],candidats[i]];}
  return {cartes:(await avecImages(candidats)).map(carte).filter(Boolean).slice(0,5)};
 }
-export async function decouvrir(ws:Workspace,mode:unknown,idee:unknown){
+/** Les réponses du questionnaire, telles que le score les lit. */
+export function lireProfil(p:any){
+ const objectif=Number(p?.objectif), r=p?.reponses??{};
+ return {categorie:court(p?.categorie,60)||null,objectif:Number.isFinite(objectif)&&objectif>0?Math.min(1e6,objectif):null,reponses:Object.fromEntries(["experience","motivation","disponibilite","technique"].map(k=>[k,court(r[k],20)]).filter(x=>x[1]))};
+}
+/** Le score public d'une carte : la note, les raisons et le détail. Jamais le montant exact. */
+export function noter(l:any,niveau:string|null,mieux:unknown,profil:ReturnType<typeof lireProfil>){
+ const s=scoreOpportunite({fiche:l,niveau,profil,famille:familleParDefaut([l.categorie,l.fait].filter(Boolean).join(" ")),mieux:Array.isArray(mieux)?mieux:[]}) as any;
+ const m=court(l.montant_affiche,60), net=(t:string)=>m?t.replace(m,"Revenus publics"):t;
+ return {note:s.global,label:s.verdict,pour_toi:s.pour_toi,a_savoir:s.a_savoir,axes:s.axes.map((a:any)=>({id:a.id,titre:a.titre,note:a.note,pourquoi:net(a.pourquoi)})),methode:s.methode};
+}
+/** La sélection du questionnaire : le catalogue livrable, noté pour CE membre, trié par note. Seules les notes d'au moins 80 sont recommandées ; sinon la plus proche est montrée, et on le dit. */
+async function selection(ws:Workspace,p:any,choix:unknown){
+ const profil=lireProfil(p), lignes=await livrables(), cles=lignes.map((l:any)=>"d:"+l.domaine);
+ const [f,d]=await Promise.all([admin.from("faisabilite").select("cle,niveau").in("cle",cles),admin.from("saas_decortique").select("domaine,mieux:resultat->plan->pour_faire_mieux").in("domaine",lignes.map((l:any)=>l.domaine))]);
+ if(f.error)throw new HttpError(503,"Sélection indisponible pour le moment.");
+ const niveaux=new Map((f.data??[]).map((x:any)=>[x.cle,x.niveau])), mieux=new Map((d.data??[]).map((x:any)=>[x.domaine,x.mieux]));
+ const {ranger}=await import("./opportunite.mjs");
+ const notees=lignes.filter((l:any)=>["constructible","adaptable"].includes(niveaux.get("d:"+l.domaine))).map((l:any)=>({l,score:noter(l,niveaux.get("d:"+l.domaine),mieux.get(l.domaine),profil)}));
+ const {retenues,sous_seuil}=ranger(notees,profil);
+ const cartes=(await avecImages(retenues.map((x:any)=>({...x.l,score:x.score})))).map((l:any)=>{const c=carte(l);return c?{...c,score:l.score}:null;}).filter(Boolean) as any[];
+ const reponse={version:3,verrouille:false,cartes,total:notees.length,sous_seuil,seuil:SEUIL_SELECTION,filtres:{categorie:profil.categorie,jeune:false,objectif:profil.objectif,revenu_min:profil.objectif}};
+ if(typeof choix!=="string"||!cartes.some(c=>c.domaine===choix))return reponse;
+ const snapshot={...reponse,verrouille:true}, {error}=await admin.from("onboarding_saas_previews").upsert({workspace_id:ws.id,snapshot,created_at:new Date().toISOString()},{onConflict:"workspace_id"});
+ if(error)throw new HttpError(503,"Impossible d’enregistrer ton choix.");
+ return snapshot;
+}
+export async function decouvrir(ws:Workspace,mode:unknown,idee:unknown,profil?:unknown,choix?:unknown){
+ if(mode==="selection")return await selection(ws,profil,choix);
  if(mode!=="tendances"&&mode!=="idee")throw new HttpError(400,"Mode invalide.");
  if(mode==="tendances")return await tendancesAleatoires();
  if(typeof idee!=="string"||idee.trim().length<15||idee.length>600)throw new HttpError(400,"Décris ton idée en 15 à 600 caractères.");

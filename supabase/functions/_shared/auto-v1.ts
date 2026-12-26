@@ -118,6 +118,9 @@ async function etapeAuto(ws: Workspace): Promise<string> {
     }
     if ((rendus ?? []).some((v: any) => v.statut === "rendu_en_cours" || (v.statut === "pret" && !v.montage_url && (!v.montage_erreur || (/^À refaire/.test(v.montage_erreur) && !v.reprises))))) { if (auto.etat !== "rendus") await noter(ws, { etat: "rendus" }); return "rendus"; }
     if (!(rendus ?? []).every((v: any) => v.statut === "pret" && v.montage_url)) { await noter(ws, { etat: "erreur", erreur: "Certaines vidéos nécessitent une intervention dans Studio UGC." }); await alerteJean("Bingoo! : vidéo de lancement en échec", `Espace ${ws.id} : ${(rendus ?? []).map((v: any) => String(v.montage_erreur ?? v.erreur ?? v.statut)).join(" ; ").slice(0, 400)}. Le SaaS est livré ; le membre peut relancer la vidéo depuis Studio UGC.`); return "erreur"; }
+    // Vérifiées une par une au montage, puis ensemble : même visage, trois angles, trois gestes réels
+    const { data: lot } = await admin.from("ugc_videos").select("script").in("id", faites), { verifierLot } = await import("./script-ugc.mjs"), ecarts = verifierLot(lot ?? []) as string[];
+    if (ecarts.length) await alerteJean("Bingoo! : trois vidéos trop proches", `Espace ${ws.id} : ${ecarts.join(" ; ")}. Elles sont livrées ; à regarder.`);
     await noter(ws, { etat: "fini" }); return "fini";
   }
   // Les gestes réels du SaaS (relevés par le robot après ses essais) avant d'écrire : sans eux, la voix et l'image peuvent se contredire. Trois quarts d'heure au plus.

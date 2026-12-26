@@ -172,7 +172,7 @@ export async function preparerPresentateur(ws: any, app: any): Promise<boolean> 
 export async function rendreAvatar(wsId: string, id: string, choix: string | null = null) {
   const cle = await secret("heygen_api_key");
   if (!cle) throw new HttpError(503, "La vidéo avec avatar arrive bientôt. En attendant, tourne ce script toi-même : il est prêt.");
-  const { data: v } = await admin.from("ugc_videos").select("id, statut, script").eq("id", id).eq("workspace_id", wsId).maybeSingle();
+  const { data: v } = await admin.from("ugc_videos").select("id, statut, script, cree").eq("id", id).eq("workspace_id", wsId).maybeSingle();
   if (!v) throw new HttpError(404, "Vidéo introuvable.");
   if (v.statut === "rendu_en_cours" || v.statut === "pret") return { statut: v.statut };
   // Sans choix explicite dans le Studio : le présentateur du projet, sinon celui de Bingoo
@@ -187,11 +187,11 @@ export async function rendreAvatar(wsId: string, id: string, choix: string | nul
     const tenue = choix?.startsWith("tenue:") ? choix.slice(6).replace(/[^\w-]/g, "") : "";
     const r = await fetch(tenue ? `https://api.heygen.com/v3/avatars/looks/${tenue}` : `https://api.heygen.com/v3/avatars/looks?limit=50${groupe ? `&group_id=${groupe}` : ""}`, { headers: h }).then((x) => x.json()).catch(() => null);
     const looks = (tenue ? [r?.data].filter(Boolean) : r?.data ?? []).filter((x: Record<string, unknown>) => x.status === "completed");
-    // Le présentateur choisi par le membre, sinon le premier en portrait
-    const look = (choix && looks.find((x: Record<string, unknown>) => x.id === choix)) || looks.find((x: Record<string, unknown>) => x.preferred_orientation === "portrait") || looks[0];
-    // Moteur accepté par ce look (Avatar 6 pour les looks récents : environ 1 $ la minute, d'après HeyGen)
-    const moteurs = (look?.supported_api_engines ?? []) as string[];
-    moteur = moteurs.includes("heygen-avatar-6-turbo") ? "heygen-avatar-6-turbo" : moteurs.includes("heygen-avatar-6") ? "heygen-avatar-6" : moteurs[0] ?? "";
+    // Le même présentateur dans toutes les vidéos de ce SaaS, avec une tenue et un cadrage différents à chaque fois
+    const { moteurDe, tenuePour } = await import("./presentateur.mjs"), projet = (v.script as any)?.projet_app_id;
+    const { count: rang } = projet ? await admin.from("ugc_videos").select("id", { count: "exact", head: true }).eq("workspace_id", wsId).eq("script->>projet_app_id", projet).lt("cree", (v as any).cree) : { count: 0 };
+    const look = (choix && looks.find((x: Record<string, unknown>) => x.id === choix)) || tenuePour(looks, groupe ? rang ?? 0 : 0);
+    moteur = moteurDe(look);
     avatar = look?.id ?? ""; { const g = String((v.script as any)?.presentateur?.genre ?? look?.gender ?? ""); genre = /^(f|w)/i.test(g) ? "female" : g ? "male" : ""; }
   }
   if (!voix) {

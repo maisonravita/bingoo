@@ -47,6 +47,11 @@ const lus = (L, t) => { const x = plat(t); return L.filter((g) => g.re.test(x));
 /** Le métier visé, le premier nommé dans le texte ; null si rien n'est reconnu. */
 export const metierVise = (...textes) => { for (const t of textes) { const x = plat(t), l = QUI.map((g) => [g, x.search(g.re)]).filter(([, i]) => i >= 0).sort((a, b) => a[1] - b[1]); if (l.length) return l[0][0]; } return null; };
 
+// Le type de logiciel, dit simplement : le premier besoin nommé dans la fiche, puis à qui il s'adresse. Rien de reconnu : le secteur suffit.
+const TYPES = { reservation: "Logiciel de réservation", devis: "Logiciel de devis et de factures", clients: "Logiciel de suivi des clients", projets: "Logiciel de suivi de projets", planning: "Logiciel de planning", stock: "Logiciel de gestion du matériel", formation: "Logiciel de formation", adherents: "Logiciel de gestion des adhérents", evenements: "Logiciel d'événements", candidatures: "Logiciel de recrutement", avis: "Logiciel de formulaires et d'avis", contenus: "Logiciel de contenus et de documents", location: "Logiciel de gestion locative", conformite: "Logiciel de qualité et de sécurité", frais: "Logiciel de notes de frais" };
+const TYPES_PRECIS = [[/ (conges|absences) /, "Logiciel de congés et d'absences"], [/ feuilles de presence /, "Logiciel de feuilles de présence"], [/ comptes rendus /, "Logiciel de comptes rendus de terrain"], [/ (wiki|connaissances) /, "Logiciel de partage des connaissances"], [/ scripts? /, "Logiciel d'écriture de scripts"], [/ pannes? /, "Logiciel de maintenance"], [/ licencies /, "Logiciel de gestion de club"], [/ (aide a )?ecrire /, "Logiciel d'écriture"], [/ questions? aux acheteurs /, "Logiciel de questionnaires clients"], [/ actualites /, "Logiciel d'intranet"]];
+export const typeLogiciel = (fiche) => { const x = plat(fiche?.fait), t = QUOI.map((g) => [g.id, x.search(g.re)]).filter(([, i]) => i >= 0).sort((a, b) => a[1] - b[1])[0]?.[0], pour = String(fiche?.pour_qui ?? "").trim(); return (TYPES_PRECIS.find(([re]) => re.test(x))?.[1] ?? TYPES[t] ?? "Logiciel en ligne") + (pour ? ` pour ${enPhrase(pour)}` : ""); };
+
 /** Ce que dit une idée : le premier métier nommé et les besoins reconnus. */
 export const comprendre = (idee) => ({ metier: metierVise(idee), besoins: lus(QUOI, idee) });
 

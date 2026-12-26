@@ -2,14 +2,14 @@
 import {
   BriefcaseBusiness, Building2, CalendarDays, ChartPie, Clock3, Code, Coins, CreditCard, DoorOpen, FileText, GraduationCap, Globe2, HardHat,
   HeartPulse, House, Hourglass, Kanban, Megaphone, MessageSquareText, Plane, Receipt, RotateCcw, Rocket, ShieldCheck, ShoppingBag, Sparkles,
-  Sprout, Store, Sun, TimerReset, UserPlus, Users, Wallet, Workflow, Share2, Handshake, Blocks,
+  Sprout, Store, Sun, TimerReset, UserPlus, Users, Wallet, Workflow, Share2, Handshake, Blocks, Bird, Compass,
 } from "lucide-react";
 
 export const ICONES_REPONSES = {
   debutant: Sprout, essai: RotateCcw, entrepreneur: Rocket,
-  complement: Coins, independance: Plane, reconversion: DoorOpen, entreprise: Building2,
-  "30min": TimerReset, "1h": Clock3, "3h": Hourglass, temps_plein: Sun,
-  aucune: Sparkles, ia: MessageSquareText, nocode: Blocks, dev: Code,
+  complement: Coins, independance: Plane, reconversion: DoorOpen, entreprise: Building2, liberte: Bird, explorer: Compass,
+  "30min": TimerReset, "30a60": Clock3, "1a3h": Hourglass, temps_plein: Sun,
+  aucune: Sparkles, ia: MessageSquareText, outils: Blocks, dev: Code,
 };
 
 const SECTEURS = [

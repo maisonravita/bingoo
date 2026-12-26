@@ -326,7 +326,8 @@ export async function conceptionV1(ws: Workspace, refaire = false): Promise<{ co
       }
     } catch (e) { if (estPanneIA(e)) throw new HttpError(503, MSG_IA_EN_PAUSE); console.warn("conception IA indisponible, repli par règles :", (e as Error)?.message); } }
     const choisie = valide ?? base;
-    const opportunite = fiche ? scoreOpportunite({ fiche, famille: choisie.famille, mieux: Array.isArray(r?.plan?.pour_faire_mieux) ? r.plan.pour_faire_mieux : [] }) : null;
+    const { data: fa } = domaine ? await admin.from("faisabilite").select("niveau").eq("cle", "d:" + domaine).maybeSingle() : { data: null }, niveauFiche = (fa as any)?.niveau ?? null;
+    const opportunite = fiche ? scoreOpportunite({ fiche, niveau: niveauFiche, profil: { categorie: d.category || null, objectif: Number(d.goal) || null, reponses: d.profilEntrepreneur ?? {} }, famille: choisie.famille, mieux: Array.isArray(r?.plan?.pour_faire_mieux) ? r.plan.pour_faire_mieux : [] }) : null;
     const lecture = r?.pages?.length ? { pages: (r.pages as any[]).slice(0, 20).map((x) => ({ url: court(x?.url, 200), role: court(x?.role, 30), apprend: court(x?.apprend, 220) })).filter((x) => x.url), points_faibles: (Array.isArray(r.points_faibles) ? r.points_faibles : []).slice(0, 5).map((x: unknown) => court(x, 200)).filter(Boolean) } : null;
     empreinte = `${domaine}|${nom}`;
     conception = { ...choisie, ...(lecture ? { lecture } : {}), source: valide ? "ia" : "regles", at: new Date().toISOString(), pour: empreinte, ...(canaux.length ? { canaux_origine: canaux } : {}), ...(opportunite ? { opportunite } : {}) } as Conception;

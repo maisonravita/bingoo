@@ -37,3 +37,11 @@ export const TENUES = {
 export const promptTenue = (metier) => TENUES[metier] ? `${TENUES[metier][2]}. ${SCENE}` : null;
 /** Lit la ligne d'un métier : le présentateur prêt à l'emploi, sinon null. */
 export const tenueMetier = (valeur, metier) => { let t = null; try { t = JSON.parse(valeur || "null"); } catch { return null; } return t?.etat === "pret" && /^[\w-]{16,64}$/.test(t.id ?? "") ? { id: `tenue:${t.id}`, nom: TENUES[metier?.id]?.[0] ?? "", genre: TENUES[metier?.id]?.[1] } : null; };
+
+const MOTEURS = ["heygen-avatar-6-turbo", "heygen-avatar-6"];
+export const moteurDe = (look) => { const m = look?.supported_api_engines ?? []; return MOTEURS.find((x) => m.includes(x)) ?? m[0] ?? ""; };
+/** Même personne, autre tenue et autre cadrage à chaque vidéo : la première tenue en portrait, puis les suivantes, toujours au même moteur (donc au même prix). Une seule tenue : elle resservira. */
+export function tenuePour(looks, rang = 0) {
+  const portraits = (looks ?? []).filter((x) => x.preferred_orientation === "portrait"), L = portraits.length ? portraits : looks ?? [], memes = L.filter((x) => moteurDe(x) === moteurDe(L[0]));
+  return memes[rang % (memes.length || 1)] ?? null;
+}

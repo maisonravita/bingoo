@@ -41,3 +41,10 @@ export function defautsScript(script, { nom = "", demos = [], deja = [], formule
   const vecu = fauxTemoignage([script?.accroche, t, script?.legende]); if (vecu.length) out.push(`le présentateur est généré par IA, il ne parle pas comme un client (ni « je » ni « moi », aucun client nommé) : ${vecu.map((x) => `« ${x} »`).join(" ; ")}`);
   return out;
 }
+
+/** Les trois vidéos ensemble, avant de les annoncer : un seul présentateur, trois accroches, trois démonstrations. Rend les défauts en clair. */
+export function verifierLot(videos) {
+  const S = (videos ?? []).map((v) => v?.script ?? {}), gestes = S.map((s) => (s.plans ?? []).filter((p) => p?.demo).map((p) => `${p.demo.ecran}|${p.demo.geste}`)), net = (t) => String(t ?? "").toLowerCase().replace(/[^a-zà-ÿ0-9]+/g, " ").trim();
+  return [new Set(S.map((s) => s.presentateur?.id ?? "")).size > 1 && "le présentateur change d'une vidéo à l'autre", new Set(S.map((s) => net(s.accroche))).size < S.length && "deux vidéos commencent pareil",
+    gestes.some((g) => !g.length) && "une vidéo ne montre pas le logiciel en action", new Set(gestes.map((g) => g[0])).size < gestes.length && "deux vidéos montrent le même geste"].filter(Boolean);
+}
