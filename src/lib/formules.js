@@ -2,7 +2,7 @@
 // Mêmes prix et volumes que le serveur (PLANS, LIMITES et PERIODES_PAR_PLAN dans supabase/functions/_shared/core.ts).
 // Prix TTC, au mois, sans engagement. Volumes provisoires, à valider sur les coûts réels.
 export const OFFRES = [
-  { key: "essai", nom: "Gratuit", prix: "0 €", sous: "sans carte bancaire", points: ["Trouve une opportunité adaptée à ton profil", "Découvre et prévisualise ton futur SaaS", "Accède à la sélection gratuite d'Explorer"] },
+  { key: "essai", nom: "Gratuit", prix: "0 €", sous: "sans carte bancaire", points: ["Trouve une opportunité adaptée à ton profil", "Découvre de vraies entreprises et leurs revenus", "Accède à la sélection gratuite d'Explorer"] },
   { key: "bingoo_premium", nom: "Bingoo Premium", prix: "29,99 €", sous: "/ mois", vedette: true, points: ["Construction automatique de ton SaaS ou avec ta propre IA", "Plan d'acquisition sur 30 jours", "3 vidéos UGC par mois, créées dès le lancement", "Jusqu'à 3 SaaS hébergés et 3 constructions par mois", "Explorer, Analytics et Bingoo Intelligence"] },
 ];
 export const OFFRES_PAYANTES = OFFRES.filter((o) => o.key !== "essai");

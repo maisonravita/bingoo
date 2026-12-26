@@ -35,7 +35,7 @@ export const OFFRES_V1 = [
     limites: "Inclus chaque mois : 3 constructions complètes, 3 SaaS hébergés, 3 vidéos UGC, 200 fiches, 50 rapports et 150 publicités dans Explorer." }
 ];
 export const OFFRE_GRATUITE = { label: "Bingoo Gratuit", price: 0, methode: "Découvre ton futur business",
-  points: ["Questionnaire personnalisé", "Une opportunité recommandée pour toi", "Le concept et l'identité de ton SaaS", "La prévisualisation de ton projet", "Explorer en accès limité"] };
+  points: ["Questionnaire personnalisé", "Une opportunité recommandée pour toi", "De vraies entreprises de ton secteur et leurs revenus", "Un aperçu flouté de ton futur SaaS", "Explorer en accès limité"] };
 // Les fiches du catalogue reprennent souvent le texte d'origine du SaaS, en anglais : on le signale au lieu de le présenter comme une analyse.
 const MOTS_EN=/\b(the|your|you|and|with|for|that|tired|build|get|our|from|into|without|instantly|easily|free|of|through|to|is|are|all|more|any|this|it)\b/gi;
 const MOTS_FR=/\b(le|la|les|des|une|pour|avec|vos|votre|sans|qui|est|dans|du|aux|et)\b/gi;
