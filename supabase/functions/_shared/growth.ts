@@ -429,7 +429,7 @@ export async function checkout(ws: Workspace, userId: string, planKey: string, y
     if (!EMAIL_ETUDIANT.test(String(u?.user?.email ?? "").trim())) throw new HttpError(403, "L'offre Student Entrepreneur est réservée aux étudiants : crée ton compte avec l'adresse e-mail de ton école ou de ta fac, ou choisis Entrepreneur.");
   }
   // Jamais de paiement pour un projet que Bingoo ne sait pas livrer (ou qu'on ne peut pas vérifier maintenant)
-  let delai = "";
+  let delai = "", contenu = "";
   if (planKey === "bingoo_premium" && !(ws.plan === planKey && ["active", "trialing", "past_due"].includes(ws.plan_status))) {
     const { accesBuild, reserverPlace } = await import("./build-v1.ts"), { data: u } = await admin.auth.admin.getUserById(userId), adresse = u?.user?.email ?? "";
     const pasMaintenant = () => new HttpError(503, "Bingoo Premium n'est pas ouvert à l'achat en ce moment. Rien ne t'a été facturé et ton projet est gardé : réessaie un peu plus tard.");
@@ -437,7 +437,9 @@ export async function checkout(ws: Workspace, userId: string, planKey: string, y
     if (!(await accesBuild(ws.id)).achat) throw pasMaintenant();
     const { exigerLivrable } = await import("./faisabilite.ts");
     const demande = await exigerLivrable(ws, accord);
-    if (demande) return demande;
+    // 26 déc. 2026 (Jean) : inspiré d'une entreprise, on crée sa version, sans avertissement ; son contenu est écrit près du bouton payer. Sa propre idée qu'on ne sait pas faire en entier : il le lit et confirme.
+    if (demande?.idee) return demande;
+    contenu = demande?.contenu ?? "";
     // Bingoo n'encaisse que ce qu'il peut construire : argent, crédits, stockage et délai sont réservés pendant le paiement (30 minutes)
     const place = await reserverPlace(ws.id, adresse);
     if (!place.ok) {
@@ -484,7 +486,7 @@ export async function checkout(ws: Workspace, userId: string, planKey: string, y
     "metadata[workspace_id]": ws.id, "metadata[plan]": planKey, "metadata[periode]": perKey, "metadata[fondateur]": fondateur ? "1" : "0",
     "subscription_data[metadata][workspace_id]": ws.id, "subscription_data[metadata][plan]": planKey, "subscription_data[metadata][periode]": perKey,
     ...(planKey === "bingoo_premium" ? { expires_at: String(Math.floor(Date.now() / 1000) + 31 * 60) } : {}),
-    ...(delai ? { "custom_text[submit][message]": `Délai de livraison estimé en ce moment : ${delai} après ton paiement. C'est une estimation. Sans logiciel fonctionnel sous 72 heures, tu peux demander le remboursement intégral.` } : {}),
+    ...(delai ? { "custom_text[submit][message]": `${contenu ? `Ta version comprend : ${contenu}\n\n` : ""}Délai de livraison estimé en ce moment : ${delai} après ton paiement. C'est une estimation. Sans logiciel fonctionnel sous 72 heures, tu peux demander le remboursement intégral.` } : {}),
     allow_promotion_codes: "true", billing_address_collection: "required",
     "tax_id_collection[enabled]": "true", "customer_update[name]": "auto", "customer_update[address]": "auto",
     // Depuis « Trouver mon SaaS » : retour sur la révélation (le flou disparaît, la construction démarre)

@@ -52,7 +52,7 @@ Réponds en JSON : {"niveau": "constructible", "raison": "", "adaptation": ""}`,
 }
 
 /** Avant paiement. Non livrable (ou invérifiable) : refus. Version simplifiée : renvoie le texte à accepter, tant que le membre ne l'a pas fait. */
-export async function exigerLivrable(ws: Workspace, accord = false): Promise<{ accord_requis: true; texte: string } | null> {
+export async function exigerLivrable(ws: Workspace, accord = false): Promise<{ accord_requis: true; texte: string; idee: boolean; contenu: string } | null> {
   // deno-lint-ignore no-explicit-any
   const d = ((ws.profile as any)?.onboarding_v1 ?? {}) as any;
   // Déjà construit (par l'IA du membre, par exemple) : la preuve est faite
@@ -62,5 +62,5 @@ export async function exigerLivrable(ws: Workspace, accord = false): Promise<{ a
   const v = await verifierProjet(d);
   if (!v) return null;
   if (!v.ok) throw new HttpError(409, refusProjet(v, true));
-  return v.niveau === "adaptable" && !accord ? { accord_requis: true, texte: texteAdaptation(v) } : null;
+  return v.niveau === "adaptable" && !accord ? { accord_requis: true, texte: texteAdaptation(v), idee: v.nom === "ton idée", contenu: v.adaptation } : null;
 }
