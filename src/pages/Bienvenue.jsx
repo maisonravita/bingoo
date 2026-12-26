@@ -33,6 +33,7 @@ import { deconnecter, estInvite } from "../lib/invite";
 import { CLE_INSCRIPTION_V1 } from "../lib/entreeV7";
 import { ICONES_REPONSES, iconeSecteur, modeleProche, nomPays } from "../lib/tunnel.js";
 import CompanyLogo from "../components/CompanyLogo";
+import { encouragement } from "../lib/encouragements.js";
 import { BadgePreuve, CarteOpportunite, Compteur, JaugeRevenu, LienPreuve } from "../components/Jauges";
 import { calme, reglerSons, reveillerSons, sonEtape, sonsCoupes } from "../lib/sons.js";
 import { propositions, creerDepuisIdee, BRIQUES, ADAPTATIONS } from "../lib/adaptations.js";
@@ -319,6 +320,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, invite = false, o
   const creation = isCreation(draft.intent);
   const seuil = 80, versOffres = stages.includes("presentateur") ? "presentateur" : "offres";
   const set = (key, value) => setDraft(prev => ({ ...prev, [key]: value }));
+  const [touche, setTouche] = useState(""); // écran où il vient de régler la jauge ou de choisir un domaine
   const [muet, setMuet] = useState(sonsCoupes);
   // Progression enregistrée toute seule, réponse après réponse. En cas d'échec, on le dit : le membre ne croit pas à tort que c'est gardé.
   const premier = useRef(true);
@@ -452,6 +454,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, invite = false, o
     catch (err) { setStatus(err?.message || "Impossible de vérifier l'offre. Réessaie."); }
     finally { choosing.current = false; setBusy(null); }
   };
+  const mot = creation && !paid ? encouragement(page, draft, touche === page) : null;
   const question = !creation && page === "marche" ? "Quel marché veux-tu étudier ?" :
     !creation && page === "opportunites" ? (draft.intent === "publicites" ? "Les publicités de ton marché." : "Les entreprises de ton marché.") :
     !creation && page === "offres" ? (draft.intent === "publicites" ? "Débloque les publicités des SaaS." : "Débloque les données de ton marché.") : info[1];
@@ -472,6 +475,7 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, invite = false, o
         <button className="t-retour" onClick={retour} disabled={busy !== null}>{index ? <><ArrowLeft size={16}/> Retour</> : invite ? <><ArrowLeft size={16}/> Accueil</> : "Passer au bureau"}</button>
         <h1 tabIndex={-1} ref={heading}>{question.split(/(\S+-tu)/).map((x,i)=>i%2?<span key={i}>{x}</span>:x)}</h1>{/* « peux-tu » ne se coupe pas en deux */}
         <p className="v7-lead">{!creation && page === "offres" ? "Accède aux données correspondant à ton marché avec l’offre adaptée." : !creation && page === "opportunites" ? "Les résultats détaillés et les créations publicitaires sont réservés aux abonnés." : info[2]}</p>
+        {mot&&<div className="t-mot" aria-live="polite"><Logo inverse height={34}/><p key={mot}>{mot}</p></div>}
         {page === "intention" && <div className="v7-grid v7-intents">{INTENTIONS_ACCUEIL.map((it,i) => {const Icon=icons[i];return <button className="v7-tile" key={it.id} onClick={() => {setDraft(p => normaliserBrouillon({...p,intent:it.id,idea:it.id===p.intent?p.idea:"",inspiration:it.id===p.intent?p.inspiration:null,projectName:it.id===p.intent?p.projectName:"",miniAnalyse:it.id===p.intent?p.miniAnalyse:null,clientele:it.id===p.intent?p.clientele:""})); const chemin=parcoursPour(it.id); aller(chemin[0]==="intention"?chemin[1]:chemin[0]);}}>
           <div className="v7-tile-label"><span className="v7-badge"><Icon size={22}/></span><span><strong>{it.titre}</strong><small>{it.description}</small></span><ArrowUpRight size={19}/></div>
           <IntentionArt i={i} cartes={vitrine}/>
@@ -513,15 +517,14 @@ function ParcoursV1({ initial, initialPage, workspaceId, paid, invite = false, o
         </>}
         {page === "ambition" && <div className="t-ambition-page">
           {draft.intent === "validation" && <label className="v7-field">Ton idée<textarea rows={2} maxLength={600} value={draft.idea} onChange={e=>set("idea",e.target.value)} placeholder="Décris ton concept…"/></label>}
-          <JaugeRevenu valeur={draft.goal} onChange={n=>set("goal",n)}/>
+          <JaugeRevenu valeur={draft.goal} onChange={n=>{setTouche(page);set("goal",n);}}/>
           <button className="v7-primary w-full" onClick={()=>aller("marche")}>Continuer <ArrowRight size={17}/></button>
         </div>}
         {page === "marche" && <>
           {draft.intent === "concurrents" && <label className="v7-field v1-market-input">Ton activité ou un concurrent à étudier<textarea rows={2} maxLength={600} value={draft.idea} onChange={e=>set("idea",e.target.value)}/></label>}
           <div className="t-nuage" role="group" aria-label="Domaine" onPointerMove={suivreLumiere}>
-            {["",...options].map((n,i)=>{const Icone=iconeSecteur(n), pris=draft.category===n;return <button type="button" className="t-pastille" style={{"--i":i}} key={n||"tous"} onClick={()=>{sonEtape();set("category",n);}} aria-pressed={pris}><Icone size={19} strokeWidth={1.75} aria-hidden="true"/>{n||"Tous les domaines"}</button>;})}
+            {["",...options].map((n,i)=>{const Icone=iconeSecteur(n), pris=draft.category===n;return <button type="button" className="t-pastille" style={{"--i":i}} key={n||"tous"} onClick={()=>{sonEtape();setTouche(page);set("category",n);}} aria-pressed={pris}><Icone size={19} strokeWidth={1.75} aria-hidden="true"/>{n||"Tous les domaines"}</button>;})}
           </div>
-          <p className="t-domaine" aria-live="polite"><span key={draft.category}>{draft.category||"Tous les domaines"}</span></p>
           <div className="t-bas"><button className="v7-primary w-full" onClick={()=>aller("opportunites")}>Découvrir mes opportunités <ArrowRight size={17}/></button></div>
           {creation&&<MonIdee titre="Partir plutôt de ma propre idée" onClick={partirDeMonIdee}/>}
         </>}
