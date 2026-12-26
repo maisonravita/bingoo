@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { alignerMots, choisirDemos, lignes, momentGeste, pageFilm, rythme, tempsPlans } from "../scripts/ugc-film.mjs";
 import { accord, defautsScript, rangerDemos, relierScript } from "../supabase/functions/_shared/script-ugc.mjs";
+import { consolider } from "../supabase/functions/_shared/consolider.mjs";
+import { readFileSync } from "node:fs";
 import { juger } from "../scripts/ugc-controle.mjs"; import { bornes, parole } from "../scripts/ugc-plans.mjs"; import { voixPour } from "../supabase/functions/_shared/presentateur.mjs";
 
 assert.deepEqual(bornes("11-21 s"), [11, 21]); assert.deepEqual(parole("silence_start: 4.0\nsilence_end: 5.0\nsilence_start: 9.8\n", 10), [[0, 4], [5, 9.8]]);
@@ -36,3 +38,6 @@ assert.equal(voixPour([{ name: "Tanguy - Balanced", gender: "male" }, { name: "L
 const { TENUES, promptTenue, tenueMetier } = await import("../supabase/functions/_shared/presentateur.mjs"), { QUI } = await import("../supabase/functions/_shared/cibles-metier.mjs"); for (const g of QUI) assert.ok(TENUES[g.id] && promptTenue(g.id).length <= 1000, g.id + " a sa tenue");
 assert.equal(tenueMetier('{"etat":"pret","id":"abcdef0123456789abcd"}', { id: "batiment" }).id, "tenue:abcdef0123456789abcd"); for (const v of ["", "pas du json", '{"etat":"en_cours","id":"abcdef0123456789abcd"}', '{"etat":"echec"}']) assert.equal(tenueMetier(v, { id: "batiment" }), null);
 console.log("ugc-film : ok");
+// La mention légale n'est pas une fonction promise (Nonoon, 26 déc. 2026) ; une vraie promesse d'IA reste arrêtée
+{ const n = consolider(JSON.parse(readFileSync(new URL("../scripts/qualite/references/nonoon.json", import.meta.url)))).spec, promesse = (legende) => juger({ ...base, spec: { ...n, couleur: "#0A6E56" }, script: { ...bon, accroche: "", texte_complet: "", legende } }).controles.find((c) => /promesse/.test(c.nom)).ok;
+  assert.equal(promesse("Essaie Nonoon, lien en bio. Présentateur généré par IA."), true); assert.equal(promesse("Nonoon écrit tes devis par IA. Présentateur généré par IA."), false); }

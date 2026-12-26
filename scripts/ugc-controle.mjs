@@ -11,10 +11,12 @@ export const mesurerFichier = (f) => {
   const [n, d] = String(v?.avg_frame_rate ?? "0/1").split("/").map(Number);
   return { l: v?.width, h: v?.height, codec: v?.codec_name, pix: v?.pix_fmt, son: a?.codec_name ?? null, ips: Math.round(n / (d || 1)), duree: Number(j.format.duration), mo: Number(j.format.size) / 1e6, volume: Number(/I:\s+(-?[\d.]+) LUFS[^]*$/.exec(t.slice(t.lastIndexOf("Integrated loudness")))?.[1] ?? NaN), noir: (t.match(/black_start/g) ?? []).length, fige: (t.match(/freeze_start/g) ?? []).length };
 };
+/** La mention légale parle de la vidéo, pas du logiciel : elle a fait refaire deux bonnes vidéos payantes (Nonoon, 26 déc. 2026). */
+export const MENTION_IA = /(?:présentat(?:eur|rice)|personnage|vidéo)[^.]{0,30}(?:générée?|créée?) par (?:l['’])?(?:IA|intelligence artificielle)\.?/gi;
 /** Décision à partir de mesures (pure, testée) : { ok, controles, defauts, remplacer, refaire }. */
 export function juger({ f, script, spec, plans, shots, rates, sousTitres, lignes, fidelite, cta, total }) {
   const C = [], dire = (nom, ok, mesure, quoi, action = "refaire", n = null) => C.push({ nom, ok: !!ok, mesure: String(mesure), ...(ok ? {} : { quoi, action, ...(n == null ? {} : { n }) }) });
-  const textes = [script.accroche, script.texte_complet, script.legende], faux = spec.parcours?.length ? phrasesFausses(spec, textes.filter(Boolean).join(" ")) : [], vecu = fauxTemoignage(textes), D = plans.filter((p) => p.demo);
+  const textes = [script.accroche, script.texte_complet, script.legende], faux = spec.parcours?.length ? phrasesFausses(spec, textes.filter(Boolean).join(" ").replace(MENTION_IA, " ")) : [], vecu = fauxTemoignage(textes), D = plans.filter((p) => p.demo);
   dire("Format vertical 1080 × 1920", f.l === 1080 && f.h === 1920 && f.codec === "h264" && f.pix === "yuv420p" && f.son === "aac" && f.ips === 30, `${f.l} × ${f.h}, ${f.ips} images/s, ${f.codec}, son ${f.son}`, "Le format n'est pas publiable", "technique");
   dire("Durée 10 à 22 s", f.duree >= 10 && f.duree <= 22, `${f.duree.toFixed(1)} s`, "La durée sort du format court");
   dire("Son au niveau des réseaux", Math.abs(f.volume + 14) <= 2.5, `${f.volume} LUFS`, "Le volume est mal réglé", "technique");
